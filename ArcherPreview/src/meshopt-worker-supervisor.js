@@ -11,9 +11,18 @@ export function meshoptWorkerMain(){
  self.onmessage=event=>{
   const data=event.data;
   if(data.action==='init'){
-   Promise.resolve().then(()=>{importScripts(data.url);const value=self.MeshoptDecoder;if(!value?.supported)throw Error('Meshopt WASM is unavailable');return value.ready.then(()=>{value.useWorkers(0);decoder=value;});}).then(()=>self.postMessage({action:'ready'}),error=>self.postMessage({action:'init-error',message:String(error?.message??error)}));
+   Promise.resolve().then(()=>{importScripts(data.url);const value=self.MeshoptDecoder;if(!value?.supported)throw Error('Meshopt WASM is unavailable');return value.ready.then(()=>{value.useWorkers(0);decoder=value;});}).then(()=>self.postMessage({action:'ready',batch:true}),error=>self.postMessage({action:'init-error',message:String(error?.message??error)}));
   }else if(data.action==='decode'){
-   try{if(!decoder)throw Error('Meshopt decoder is not ready');const value=new Uint8Array(data.count*data.stride);decoder.decodeGltfBuffer(value,data.count,data.stride,data.source,data.mode,data.filter);self.postMessage({action:'decoded',id:data.id,value},[value.buffer]);}
+   // batch: more small jobs carried by this message (MeshoptWorkerSupervisor.send); they are
+   // answered together, each with its value or the message of its own failure.
+   const one=item=>{const value=new Uint8Array(item.count*item.stride);decoder.decodeGltfBuffer(value,item.count,item.stride,item.source,item.mode,item.filter);return value;};
+   try{
+    if(!decoder)throw Error('Meshopt decoder is not ready');const value=one(data);
+    if(!Array.isArray(data.batch)){self.postMessage({action:'decoded',id:data.id,value},[value.buffer]);return;}
+    const batch=[],transfer=[value.buffer];
+    for(const item of data.batch){try{const decoded=one(item);batch.push({id:item.id,value:decoded});transfer.push(decoded.buffer);}catch(error){batch.push({id:item.id,message:String(error?.message??error)});}}
+    self.postMessage({action:'decoded',id:data.id,value,batch},transfer);
+   }
    catch(error){self.postMessage({action:'decode-error',id:data.id,message:String(error?.message??error)});}
   }
  };
@@ -25,11 +34,18 @@ export function meshoptWorkerMain(){
 // Streaming scenery decodes in bursts seconds apart; a 1 s release recreated
 // the worker (and its WASM) dozens of times per visit.
 export const MESHOPT_WORKER_IDLE_MS=8000;
+// One message may carry many small jobs. A monster model asks for about 1,200 buffer views
+// of a few hundred bytes (its animation channels); sent one at a time the plains' seven
+// species queued 6,356 jobs whose decoding took 21 ms in all while each waited 0.5-0.8 s for
+// its turn (Astra 2026-11-29, travel-breakdown-44ac24f9/WARM-PROFILE.md). Jobs up to
+// MESHOPT_BATCH_ITEM_BYTES ride with the job being sent, in order, up to these limits; a
+// worker that does not announce `batch` gets one job a message as before.
+export const MESHOPT_BATCH_JOBS=128,MESHOPT_BATCH_ITEM_BYTES=32*1024,MESHOPT_BATCH_BYTES=512*1024;
 export class MeshoptWorkerSupervisor{
- constructor({createWorker,decoderUrl,timeoutMs=45000,queueTimeoutMs=45000,initTimeoutMs=45000,decodeTimeoutMs=45000,idleMs=MESHOPT_WORKER_IDLE_MS,timers={}}){
-  Object.assign(this,{createWorker,decoderUrl,timeoutMs,queueTimeoutMs,initTimeoutMs,decodeTimeoutMs,idleMs});const clock=runtimeTimers(timers);this.now=clock.now;this.schedule=clock.setTimeout;this.unschedule=clock.clearTimeout;
-  this.queue=[];this.active=null;this.lease=null;this.failed=null;this.disposed=false;this.sequence=0;
-  this.counts={created:0,terminated:0,completed:0,failed:0,recoveries:0,workerFaults:0};
+ constructor({createWorker,decoderUrl,timeoutMs=45000,queueTimeoutMs=45000,initTimeoutMs=45000,decodeTimeoutMs=45000,idleMs=MESHOPT_WORKER_IDLE_MS,batchJobs=MESHOPT_BATCH_JOBS,timers={}}){
+  Object.assign(this,{createWorker,decoderUrl,timeoutMs,queueTimeoutMs,initTimeoutMs,decodeTimeoutMs,idleMs,batchJobs});const clock=runtimeTimers(timers);this.now=clock.now;this.schedule=clock.setTimeout;this.unschedule=clock.clearTimeout;
+  this.queue=[];this.active=null;this.riders=[];this.lease=null;this.failed=null;this.disposed=false;this.sequence=0;
+  this.counts={created:0,terminated:0,completed:0,failed:0,recoveries:0,workerFaults:0,messages:0,batched:0};
  }
  times(job){const now=this.now();return {queueMs:Math.max(0,(job.startedAt??now)-job.queuedAt),initMs:job.initAt==null?0:Math.max(0,(job.decodeAt??job.endedAt??now)-job.initAt),decodeMs:job.decodeAt==null?0:Math.max(0,(job.endedAt??now)-job.decodeAt),totalMs:Math.max(0,(job.endedAt??now)-job.queuedAt)};}
  decodeGltfBufferAsync(source,count,stride,mode,filter){
@@ -46,6 +62,7 @@ export class MeshoptWorkerSupervisor{
  }
  finish(job,error,value){
   if(job.done)return;job.done=true;job.endedAt=this.now();this.unschedule(job.queueTimer);this.unschedule(job.phaseTimer);this.unschedule(job.totalTimer);const index=this.queue.indexOf(job);if(index>=0)this.queue.splice(index,1);if(this.active===job)this.active=null;
+  const riding=this.riders.indexOf(job);if(riding>=0)this.riders.splice(riding,1);
   const record={id:job.id,stage:job.stage,bytes:job.bytes,...this.times(job)};job.source=null;
   if(error){this.counts.failed++;if(!this.failed)this.lastFailure={...record,name:error.name,code:error.code,meshoptStage:error.meshoptStage,message:String(error.message).slice(0,240)};job.reject(error);}else{this.counts.completed++;this.lastCompleted=record;job.resolve(value);}
   this.schedulePump();
@@ -63,7 +80,7 @@ export class MeshoptWorkerSupervisor{
   // waiter is rejected with the same shared worker failure.
   this.lastFailure={...(job?{id:job.id,bytes:job.bytes,...this.times(job)}:{}),stage:error.meshoptStage,name:error.name,code:error.code,detail:error.detail,message:String(error.message).slice(0,240)};
   this.failed=error;this.counts.workerFaults++;this.retire();
-  if(this.active)this.finish(this.active,copyError(error));for(const job of [...this.queue])this.finish(job,copyError(error));
+  if(this.active)this.finish(this.active,copyError(error));for(const job of [...this.riders,...this.queue])this.finish(job,copyError(error));
  }
  arm(job,stage,ms){job.stage=stage;this.unschedule(job.phaseTimer);job.phaseTimer=this.schedule(()=>{if(this.active===job&&job.stage===stage)this.fail(failure('모델 디코더 응답 시간이 초과되었습니다.','MESHOPT_WORKER_TIMEOUT',stage,{name:'TimeoutError',timeoutMs:ms}));},ms);}
  pump(){
@@ -77,13 +94,20 @@ export class MeshoptWorkerSupervisor{
    const health=event=>{if(this.lease!==lease)return;event.preventDefault?.();this.fail(failure('모델 디코더 작업자가 중단되었습니다.','MESHOPT_WORKER_ERROR',this.active?.stage??'idle',{detail:String(event.message??event.type??event).slice(0,160)}));};
    const message=event=>{
     if(this.lease!==lease)return;const data=event.data;
-    if(data?.action==='ready'&&!lease.ready){lease.ready=true;if(this.active===job&&!job.done)this.send(job);return;}
+    if(data?.action==='ready'&&!lease.ready){lease.ready=true;lease.batch=data.batch===true;if(this.active===job&&!job.done)this.send(job);return;}
     if(data?.action==='init-error'){this.fail(failure('모델 디코더 초기화에 실패했습니다.','MESHOPT_WORKER_INIT','worker-init',{detail:String(data.message).slice(0,160)}));return;}
     const current=this.active;if(!current||data?.id!==current.id)return;
     if(data.action==='decode-error'){this.fail(failure('모델 압축 해제에 실패했습니다.','MESHOPT_DECODE_ERROR','decode',{detail:String(data.message).slice(0,160)}));return;}
     if(data.action==='decoded'){
      if(!(data.value instanceof Uint8Array)||data.value.byteLength!==current.count*current.stride){this.fail(failure('모델 디코더 응답이 올바르지 않습니다.','MESHOPT_WORKER_RESPONSE','decode'));return;}
-     this.finish(current,null,data.value);
+     // Every job that rode with this one is answered in the same message, or the worker is at fault.
+     const riders=this.riders.slice(),answers=riders.length?new Map((Array.isArray(data.batch)?data.batch:[]).map(answer=>[answer?.id,answer])):null;
+     for(const rider of riders){
+      const answer=answers.get(rider.id);
+      if(typeof answer?.message==='string'){this.fail(failure('모델 압축 해제에 실패했습니다.','MESHOPT_DECODE_ERROR','decode',{detail:answer.message.slice(0,160)}));return;}
+      if(!(answer?.value instanceof Uint8Array)||answer.value.byteLength!==rider.count*rider.stride){this.fail(failure('모델 디코더 응답이 올바르지 않습니다.','MESHOPT_WORKER_RESPONSE','decode'));return;}
+     }
+     this.finish(current,null,data.value);for(const rider of riders)this.finish(rider,null,answers.get(rider.id).value);
     }
    };
    lease.listeners=[['message',message],['error',health],['messageerror',health]];for(const[type,fn]of lease.listeners)lease.worker.addEventListener(type,fn);
@@ -92,7 +116,18 @@ export class MeshoptWorkerSupervisor{
  }
  send(job){
   if(this.active!==job||job.done||!this.lease)return;job.decodeAt=this.now();this.arm(job,'decode',this.decodeTimeoutMs);
-  try{const source=new Uint8Array(job.source.byteLength);source.set(new Uint8Array(job.source.buffer,job.source.byteOffset,job.source.byteLength));this.lease.worker.postMessage({action:'decode',id:job.id,source,count:job.count,stride:job.stride,mode:job.mode,filter:job.filter},[source.buffer]);job.source=null;}
+  try{
+   const copy=view=>{const bytes=new Uint8Array(view.byteLength);bytes.set(new Uint8Array(view.buffer,view.byteOffset,view.byteLength));return bytes;};
+   const source=copy(job.source),transfer=[source.buffer],batch=[];let bytes=job.bytes;
+   if(this.lease.batch&&this.batchJobs>1)while(this.queue.length&&batch.length<this.batchJobs-1){
+    const next=this.queue[0];if(next.done||next.bytes>MESHOPT_BATCH_ITEM_BYTES||bytes+next.bytes>MESHOPT_BATCH_BYTES)break;
+    this.queue.shift();this.unschedule(next.queueTimer);next.startedAt=next.decodeAt=this.now();next.stage='decode';
+    const carried=copy(next.source);next.source=null;bytes+=next.bytes;transfer.push(carried.buffer);this.riders.push(next);
+    batch.push({id:next.id,source:carried,count:next.count,stride:next.stride,mode:next.mode,filter:next.filter});
+   }
+   this.counts.messages++;this.counts.batched+=batch.length;
+   this.lease.worker.postMessage({action:'decode',id:job.id,source,count:job.count,stride:job.stride,mode:job.mode,filter:job.filter,...(batch.length?{batch}:null)},transfer);job.source=null;
+  }
   catch(error){this.fail(failure('모델 디코더로 자료를 전달하지 못했습니다.','MESHOPT_WORKER_POST','decode',{detail:String(error?.message??error).slice(0,160)}));}
  }
  recover(){if(this.disposed||!this.failed)return false;this.failed=null;this.counts.recoveries++;return true;}

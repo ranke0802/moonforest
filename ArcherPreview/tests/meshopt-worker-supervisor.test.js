@@ -79,3 +79,65 @@ test('actual pinned decoder in the owned worker produces byte-identical generate
  assert.equal(nodes.length,1);assert.equal(pool.inspect().counts.completed,views+1);assert.equal(stats.nested,0);
  const dir=new URL('../reports/map-transfer-root-cause-2026-11-02/',import.meta.url);mkdirSync(dir,{recursive:true});writeFileSync(new URL('meshopt-owned-worker-validation.json',dir),JSON.stringify({scope:'Actual pinned decoder worker body+WASM over Node WebWorker API adapter, no browser/device/GPU claim.',shippedModelViews:views,models:paths,generatedViewByteIdentical:true,allShippedViewsByteIdentical:true,physicalWorkersCreated:nodes.length,nestedWorkers:0,diagnostics:pool.inspect()},null,2));
 });
+
+// ---- many small jobs in one message (2026-11-29) --------------------------------
+test('small queued jobs ride with the job being sent, in order, and are answered together; a worker that does not announce batches gets one job a message',async t=>{
+ const {MESHOPT_BATCH_JOBS,MESHOPT_BATCH_ITEM_BYTES}=await import('../src/meshopt-worker-supervisor.js');
+ const f=fixture(t),small=n=>f.pool.decodeGltfBufferAsync(new Uint8Array([n,n,n,n]),1,4,'ATTRIBUTES','NONE'),order=[];
+ const jobs=[1,2,3,4,5].map(n=>small(n).then(value=>{order.push(n);return value;}));
+ f.workers[0].emit('message',{action:'ready',batch:true});
+ const sent=f.workers[0].messages.filter(m=>m.action==='decode');assert.equal(sent.length,1,'one message for the five');
+ assert.deepEqual([sent[0].source[0],...sent[0].batch.map(item=>item.source[0])],[1,2,3,4,5]);assert.equal(sent[0].batch.length,4);
+ assert.ok(sent[0].batch.every(item=>item.count===1&&item.stride===4&&item.mode==='ATTRIBUTES'&&item.filter==='NONE'));
+ f.workers[0].emit('message',{action:'decoded',id:sent[0].id,value:new Uint8Array(4).fill(1),batch:sent[0].batch.map(item=>({id:item.id,value:new Uint8Array(4).fill(item.source[0])}))});
+ assert.deepEqual((await Promise.all(jobs)).map(value=>value[0]),[1,2,3,4,5]);assert.deepEqual(order,[1,2,3,4,5]);
+ let report=f.pool.inspect();assert.equal(report.counts.completed,5);assert.equal(report.counts.messages,1);assert.equal(report.counts.batched,4);assert.equal(report.queued,0);
+ // Only small jobs ride, behind whichever job is being sent; a large job waits its turn and is sent as the lead.
+ const big=new Uint8Array(MESHOPT_BATCH_ITEM_BYTES+4),a=small(6),b=f.pool.decodeGltfBufferAsync(big,1,4,'ATTRIBUTES','NONE'),c=small(7);
+ await tick();let now=f.workers[0].messages.filter(m=>m.action==='decode');assert.equal(now.length,2);assert.equal(now[1].batch,undefined,'the large job behind it does not ride');
+ f.workers[0].emit('message',{action:'decoded',id:now[1].id,value:new Uint8Array(4)});await a;await tick();
+ now=f.workers[0].messages.filter(m=>m.action==='decode');assert.equal(now.length,3);assert.equal(now[2].source.byteLength,big.byteLength);assert.equal(now[2].batch.length,1,'the small job behind the large one rides with it');
+ f.workers[0].emit('message',{action:'decoded',id:now[2].id,value:new Uint8Array(4),batch:[{id:now[2].batch[0].id,value:new Uint8Array(4)}]});await b;await c;
+ // No more than MESHOPT_BATCH_JOBS a message.
+ // (An idle worker is sent the first job at once, alone; the rest queue behind it.)
+ const many=Array.from({length:1+MESHOPT_BATCH_JOBS+10},(_,i)=>small(i%200));await tick();
+ const alone=f.workers[0].messages.findLast(m=>m.action==='decode');assert.equal(alone.batch,undefined);f.workers[0].emit('message',{action:'decoded',id:alone.id,value:new Uint8Array(4)});await tick();
+ const last=f.workers[0].messages.findLast(m=>m.action==='decode');assert.equal(1+last.batch.length,MESHOPT_BATCH_JOBS);assert.equal(f.pool.inspect().queued,10);
+ f.workers[0].emit('message',{action:'decoded',id:last.id,value:new Uint8Array(4),batch:last.batch.map(item=>({id:item.id,value:new Uint8Array(4)}))});await tick();
+ const rest=f.workers[0].messages.findLast(m=>m.action==='decode');assert.equal(1+rest.batch.length,10);
+ f.workers[0].emit('message',{action:'decoded',id:rest.id,value:new Uint8Array(4),batch:rest.batch.map(item=>({id:item.id,value:new Uint8Array(4)}))});await Promise.all(many);
+ assert.equal(f.timers.size,1,'only the idle timer is left');
+ // The old protocol: no announcement, one job a message.
+ const plain=fixture(t),x=plain.decode(),y=plain.decode();plain.workers[0].ready();assert.equal(plain.workers[0].messages.filter(m=>m.action==='decode').length,1);assert.equal(plain.workers[0].messages[1].batch,undefined);
+ plain.workers[0].complete();await x;await tick();plain.workers[0].complete();await y;assert.equal(plain.pool.inspect().counts.batched,0);
+});
+
+test('a batch with a missing, wrong-sized or failed answer fails the worker and every job that rode with it; a job that timed out while riding stays failed',async t=>{
+ for(const [name,spoil,code] of [['missing',batch=>batch.slice(1),'MESHOPT_WORKER_RESPONSE'],['wrong size',batch=>batch.map((a,i)=>i?a:{id:a.id,value:new Uint8Array(3)}),'MESHOPT_WORKER_RESPONSE'],['decode error',batch=>batch.map((a,i)=>i?a:{id:a.id,message:'bad stream'}),'MESHOPT_DECODE_ERROR'],['no batch at all',()=>undefined,'MESHOPT_WORKER_RESPONSE']]){
+  const f=fixture(t),jobs=[1,2,3].map(()=>f.decode().catch(error=>error)),queued=f.decode().catch(error=>error);
+  f.workers[0].emit('message',{action:'ready',batch:true});const sent=f.workers[0].messages.findLast(m=>m.action==='decode');
+  f.workers[0].emit('message',{action:'decoded',id:sent.id,value:new Uint8Array(4),batch:spoil(sent.batch.map(item=>({id:item.id,value:new Uint8Array(4)})))});
+  const results=await Promise.all([...jobs,queued]);assert.ok(results.every(error=>error instanceof Error&&error.code===code),name+': '+results.map(r=>r?.code??typeof r));
+  assert.equal(f.workers[0].terminated,1,name);assert.equal(f.pool.inspect().counts.completed,0);assert.equal(f.pool.inspect().status,'failed');assert.equal(f.timers.size,0,name+': no timer left');
+ }
+ const f=fixture(t,{timeoutMs:1000,decodeTimeoutMs:5000}),first=f.decode().catch(error=>error);f.workers[0].emit('message',{action:'ready',batch:true});
+ f.timers.advance(600);const late=[f.decode().catch(error=>error),f.decode().catch(error=>error)];await tick();
+ f.workers[0].emit('message',{action:'decoded',id:f.workers[0].messages.findLast(m=>m.action==='decode').id,value:new Uint8Array(4)});assert.deepEqual(await first,new Uint8Array(4));await tick();
+ const sent=f.workers[0].messages.findLast(m=>m.action==='decode');assert.equal(sent.batch.length,1);
+ f.timers.advance(1001);const failed=await Promise.all(late);assert.ok(failed.every(error=>error?.name==='TimeoutError'),'the sent job timed out and took its rider with it');assert.equal(f.pool.inspect().status,'failed');
+});
+
+test('actual pinned decoder: hundreds of small views decoded in a few messages are byte-identical to one at a time',async t=>{
+ const base=new URL('../public/assets/',import.meta.url),config=JSON.parse(readFileSync(new URL('meshopt-decoder.json',base),'utf8')),decoderSource=readFileSync(new URL(config.url,base),'utf8'),nodes=[];
+ const bootstrap=`const{parentPort,workerData}=require('node:worker_threads');globalThis.self=globalThis;self.postMessage=(data,transfer)=>parentPort.postMessage(data,transfer);globalThis.importScripts=url=>{if(url!==workerData.decoderUrl)throw Error('Unpinned import');(0,eval)(workerData.decoderSource);};(${meshoptWorkerMain})();parentPort.on('message',data=>self.onmessage({data}));`;
+ function factory(){const worker=new NodeWorker(bootstrap,{eval:true,workerData:{decoderSource,decoderUrl:'https://pinned.test/meshopt.js'}}),events=new Map();nodes.push(worker);worker.on('message',data=>{for(const fn of events.get('message')??[])fn({data});});worker.on('error',error=>{for(const fn of events.get('error')??[])fn(error);});return {addEventListener(type,fn){if(!events.has(type))events.set(type,new Set());events.get(type).add(fn);},removeEventListener:(type,fn)=>events.get(type)?.delete(fn),postMessage:(...args)=>worker.postMessage(...args),terminate:()=>worker.terminate()};}
+ const pool=new MeshoptWorkerSupervisor({decoderUrl:'https://pinned.test/meshopt.js',createWorker:factory});t.after(async()=>{pool.dispose();for(const worker of nodes)await worker.terminate();});await MeshoptEncoder.ready;await MeshoptDecoder.ready;
+ const views=Array.from({length:700},(_,i)=>{const count=4+(i%29),stride=i%3?16:4,original=Uint8Array.from({length:count*stride},(_,k)=>(k*(i+7)+i)%251);return {count,stride,original,encoded:MeshoptEncoder.encodeVertexBuffer(original,count,stride)};});
+ const decoded=await Promise.all(views.map(view=>pool.decodeGltfBufferAsync(view.encoded,view.count,view.stride,'ATTRIBUTES','NONE')));
+ for(const [i,view] of views.entries())assert.deepEqual(decoded[i],view.original,'view '+i);
+ const counts=pool.inspect().counts;assert.equal(counts.completed,700);assert.ok(counts.messages<=10,'700 jobs in '+counts.messages+' messages');assert.equal(counts.batched,700-counts.messages);
+ // A corrupt view in the middle of a batch fails as a corrupt view alone always did.
+ const broken=views.slice(0,5).map((view,i)=>pool.decodeGltfBufferAsync(i===3?new Uint8Array([9,9,9]):view.encoded,view.count,view.stride,'ATTRIBUTES','NONE').catch(error=>error));
+ const results=await Promise.all(broken);assert.deepEqual(results[0],views[0].original,'the job sent before the corrupt one was queued behind it is unaffected');
+ assert.ok(results.slice(1).every(error=>error?.code==='MESHOPT_DECODE_ERROR'),results.map(r=>r?.code??'ok').join());
+});
