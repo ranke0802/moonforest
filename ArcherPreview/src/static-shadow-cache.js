@@ -17,14 +17,18 @@ uniform sampler2D staticDepth;
 void main(void){gl_FragDepth=texture2D(staticDepth,vUV).r;gl_FragColor=vec4(1.0);}`;
 const ALWAYS=519;
 // Off by default since 2026-11-19: shadows flickered on every step while
-// walking (PC and phone), the cache refresh being the suspect. ?shadowcache=1
-// turns it back on for comparison.
+// walking (PC and phone). The cause was a VAO the cache shared with the live
+// pass (0001/0003, fixed by isolateCachedVertexArrays). Since 2026-11-29 the
+// cache is on by default for 0.3 on touch devices (0004); elsewhere it stays
+// opt-in. ?shadowcache=1 / ?shadowcache=0 force it either way; the GPU
+// requirements below apply in every case.
 export const STATIC_SHADOW_CACHE_OPT_IN=true;
+export const staticShadowCacheDefault=({touch=false,v03=false}={})=>touch===true&&v03===true;
 
-export function staticShadowCacheAllowed(engine){
+export function staticShadowCacheAllowed(engine,device={}){
   const forced=new URLSearchParams(globalThis.location?.search??'').get('shadowcache');
   if(forced==='0')return false;
-  if(STATIC_SHADOW_CACHE_OPT_IN&&forced!=='1')return false;
+  if(STATIC_SHADOW_CACHE_OPT_IN&&forced!=='1'&&!staticShadowCacheDefault(device))return false;
   return !engine.isWebGPU&&engine.webGLVersion>=2&&!!engine._features?.supportDepthStencilTexture;
 }
 
@@ -68,7 +72,7 @@ export function isolateCachedVertexArrays(generator){
 
 export function installStaticShadowCache(lighting,{decorate}={}){
   const scene=lighting.scene,engine=scene.getEngine(),main=lighting.shadows,mainMap=main.getShadowMap();
-  if(!staticShadowCacheAllowed(engine)||main.filter!==ShadowGenerator.FILTER_PCF)return null;
+  if(!staticShadowCacheAllowed(engine,{touch:lighting.touchDevice===true,v03:lighting.gameplayV03===true})||main.filter!==ShadowGenerator.FILTER_PCF)return null;
   const light=lighting.key,size=mainMap.getSize().width,key={};
   // A camera key keeps the light's own (null) slot pointing at the live map;
   // dropping the entry afterwards keeps Babylon from rendering it by itself.
