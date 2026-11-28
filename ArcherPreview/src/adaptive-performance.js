@@ -45,6 +45,14 @@ const CATCH_UP_PAIR=2.2;
 // become the target, until frames arrive faster again. Work that does not fit a slot is the
 // game's own cost (S23, 2026-11-27) and keeps the sustained-slowdown levels as before.
 const PIN_LOW=1.7,PIN_HIGH=2.3,PIN_SHARE=.85,PIN_AVERAGE_LOW=1.85,PIN_AVERAGE_HIGH=2.2,CAP_RELEASE=.8;
+// The level that comes back is the one held while frames last arrived a slot apart (or the
+// session's first): a window of heavy work on the way down - a model being prepared - must
+// not make the level it interrupted look like where the descent began (Astra 2026-11-29:
+// 0 -> 4 -> 5, cap concluded, stayed on 5).
+const AT_SPEED=1.3;
+// Under the cap one late frame is a third slot, half as much again, not double: a steady
+// 28 fps (35.7 ms) passed the usual 10 % / 20 % tolerances unnoticed (same review).
+const DOWN_AVERAGE=1.1,DOWN_SLOW=.2,CAPPED_DOWN_AVERAGE=1.06,CAPPED_DOWN_SLOW=.15;
 export const DISPLAY_CAP_SLOTS=2;
 
 // The level to start a session at. The stored level is where the last session
@@ -59,7 +67,7 @@ export function resumeAdaptiveLevel(stored){
 export class AdaptivePerformance {
  constructor({enabled=true,now=()=>performance.now(),level=0}={}){
   // level: the level to start at (see resumeAdaptiveLevel).
-  this.enabled=enabled;this.now=now;this.level=enabled&&Number.isInteger(level)?Math.min(ADAPTIVE_LEVELS.length-1,Math.max(0,level)):0;this.floor=0;this.calm=0;this.severe=0;this.probeAt=null;this.changes=0;this.history=[];this.windows={down:0,calm:0,neutral:0,calmBlockedBySlow:0,forgiven:0,displayCap:0};this.lastWindow=null;this.previous=0;this.cap=1;this.pinRun=0;this.pinOrigin=null;this.reset();
+  this.enabled=enabled;this.now=now;this.level=enabled&&Number.isInteger(level)?Math.min(ADAPTIVE_LEVELS.length-1,Math.max(0,level)):0;this.floor=0;this.calm=0;this.severe=0;this.probeAt=null;this.changes=0;this.history=[];this.windows={down:0,calm:0,neutral:0,calmBlockedBySlow:0,forgiven:0,displayCap:0};this.lastWindow=null;this.previous=0;this.cap=1;this.pinRun=0;this.origin=this.level;this.reset();
  }
  get settings(){return ADAPTIVE_LEVELS[this.level];}
  reset(){this.sum=0;this.count=0;this.slow=0;this.forgiven=0;this.elapsed=0;this.previous=0;this.pin=0;this.work=0;this.worked=0;}
@@ -83,30 +91,32 @@ export class AdaptivePerformance {
   let next=this.level,reason=null;
   if(this.cap>1){
    // Frames arrive faster than the cap again: the real target is back.
-   if(average<targetMs*CAP_RELEASE){this.cap=1;this.pinRun=0;this.pinOrigin=null;this.calm=0;this.severe=0;targetMs=slotMs;}
-  }else if(pinned&&workFits){
-   if(!this.pinRun++)this.pinOrigin=this.level;
+   if(average<targetMs*CAP_RELEASE){this.cap=1;this.pinRun=0;this.origin=this.level;this.calm=0;this.severe=0;targetMs=slotMs;}
+  }else if(average<slotMs*AT_SPEED){this.pinRun=0;this.origin=this.level;}
+  else if(pinned&&workFits){
+   this.pinRun++;
    if(this.level>=ADAPTIVE_NORMAL_LAST&&this.pinRun>1){
     // Pinned on every normal level: quality does not move it. Give the picture back.
     this.cap=DISPLAY_CAP_SLOTS;this.pinRun=0;this.calm=0;this.severe=0;this.probeAt=null;this.windows.displayCap++;
     this.lastWindow={averageMs:Math.round(average*100)/100,slowShare:Math.round(slowShare*1000)/1000,forgiven,verdict:'display-cap'};
-    next=Math.max(this.floor,Math.min(this.level,this.pinOrigin??this.level));this.pinOrigin=null;
+    next=Math.max(this.floor,Math.min(this.level,this.origin));
     if(next===this.level)return null;
     this.history.push({atMs:Math.round(this.now()),from:this.level,to:next,reason:'display-cap',averageMs:Math.round(average*100)/100,slowShare:Math.round(slowShare*1000)/1000,forgiven,targetMs:Math.round(slotMs*this.cap*100)/100,floor:this.floor});
     if(this.history.length>HISTORY)this.history.shift();
     this.level=next;this.changes++;return this.settings;
    }
-  }else{this.pinRun=0;this.pinOrigin=null;}
+  }else this.pinRun=0;
+  const downAverage=this.cap>1?CAPPED_DOWN_AVERAGE:DOWN_AVERAGE,downSlow=this.cap>1?CAPPED_DOWN_SLOW:DOWN_SLOW;
   // Window verdicts for the diagnostics (2026-11-27: the S23 record could not tell which condition held the level).
-  const verdict=average>targetMs*1.1||slowShare>.2?'down':average<targetMs*1.04&&slowShare<.05?'calm':'neutral';this.windows[verdict]++;this.windows.forgiven+=forgiven;if(verdict==='neutral'&&average<targetMs*1.04)this.windows.calmBlockedBySlow++;
+  const verdict=average>targetMs*downAverage||slowShare>downSlow?'down':average<targetMs*1.04&&slowShare<.05?'calm':'neutral';this.windows[verdict]++;this.windows.forgiven+=forgiven;if(verdict==='neutral'&&average<targetMs*1.04)this.windows.calmBlockedBySlow++;
   this.lastWindow={averageMs:Math.round(average*100)/100,slowShare:Math.round(slowShare*1000)/1000,forgiven,verdict};
   if(average>targetMs*1.5)this.severe+=window;else this.severe=0;
-  if(average>targetMs*1.1||slowShare>.2){
+  if(average>targetMs*downAverage||slowShare>downSlow){
    this.calm=0;
    if(this.level<ADAPTIVE_NORMAL_LAST||(this.level<ADAPTIVE_LEVELS.length-1&&this.severe>=SEVERE_MS)){
     // Dropping right after a step up: that lighter level is the real limit.
     if(this.probeAt!==null&&this.now()-this.probeAt<PROBE_MS)this.floor=this.level+1;
-    next=this.level+1;reason=this.level>=ADAPTIVE_NORMAL_LAST?'severe':average>targetMs*1.1?'average':'slow';
+    next=this.level+1;reason=this.level>=ADAPTIVE_NORMAL_LAST?'severe':average>targetMs*downAverage?'average':'slow';
     if(this.level>=ADAPTIVE_NORMAL_LAST)this.severe=0;
    }
    this.probeAt=null;

@@ -132,7 +132,7 @@ export class MeshoptWorkerSupervisor{
  }
  recover(){if(this.disposed||!this.failed)return false;this.failed=null;this.counts.recoveries++;return true;}
  inspect(){return {status:this.disposed?'disposed':this.failed?'failed':this.active?.stage??(this.lease?'idle':'ready'),maxWorkers:1,totalAwaitTimeoutMs:this.timeoutMs,queueTimeoutMs:this.queueTimeoutMs,initTimeoutMs:this.initTimeoutMs,decodeTimeoutMs:this.decodeTimeoutMs,idleReleaseMs:this.idleMs,queued:this.queue.length,active:this.active?{id:this.active.id,stage:this.active.stage,bytes:this.active.bytes,...this.times(this.active)}:null,counts:{...this.counts},lastFailure:this.lastFailure?{...this.lastFailure}:null,lastCompleted:this.lastCompleted?{...this.lastCompleted}:null};}
- dispose(){if(this.disposed)return;this.disposed=true;this.retire();const error=failure('모델 디코더가 종료되었습니다.','MESHOPT_DISPOSED','dispose');if(this.active)this.finish(this.active,error);for(const job of [...this.queue])this.finish(job,error);this.releaseFactory?.();}
+ dispose(){if(this.disposed)return;this.disposed=true;this.retire();const error=failure('모델 디코더가 종료되었습니다.','MESHOPT_DISPOSED','dispose');if(this.active)this.finish(this.active,error);for(const job of [...this.riders,...this.queue])this.finish(job,error);this.releaseFactory?.();}
 }
 
 export function installMeshoptWorkerSupervisor(Meshopt,{decoderUrl,WorkerClass=globalThis.Worker,createWorker,timers,timeoutMs,queueTimeoutMs,initTimeoutMs,decodeTimeoutMs,idleMs}={}){

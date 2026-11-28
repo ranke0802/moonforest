@@ -114,3 +114,22 @@ test('the frame loop reports how long a frame\'s own work took and the game hand
  assert.equal(loop.workMs,null);loop.setPaused(false);loops[0]();assert.equal(loop.workMs,7);time+=26;loops[0]();assert.equal(loop.workMs,7);assert.equal(loop.intervalMs,33);
  assert.match(readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),/targetMs:1000\/Math\.min\(engine\.maxFPS\|\|60,60\),workMs:frameLoop\.workMs\?\?undefined\}/);
 });
+
+// ---- Astra's review of 47b4cd1f (2026-11-29) ----
+test('heavy work on the way down does not change which level comes back; under the cap a steady 28 fps is a miss',()=>{
+ let clock=0;const guard=new AdaptivePerformance({now:()=>clock}),play=(ms,seconds,work)=>{for(let t=0;t<seconds*1000;t+=ms){clock+=ms;guard.sample(ms,{workMs:work});}};
+ // 30 Hz: light work for 8 s, a model being prepared for 2 s (work 20 ms), light again.
+ play(33.33,8.3,8);assert.equal(guard.level,ADAPTIVE_NORMAL_LAST);play(33.33,2.1,20);play(33.33,14,8);
+ const report=guard.inspect();assert.equal(report.displayCapSlots,2);assert.equal(report.level,0,'back on the level held before the cadence fell to two slots, not the one the heavy window interrupted');
+ assert.equal(report.history.at(-1).reason,'display-cap');assert.equal(report.shadows,true);
+ // Restored, a GPU that only manages 28 fps (35.7 ms, every frame) steps down again; 30 Hz with the record's jitter does not.
+ play(35.714,10,8);assert.ok(guard.level>=1,'28 fps under a 30 Hz target is a miss');assert.equal(guard.history.at(-1).targetMs,33.33);
+ const steady=new AdaptivePerformance({now:()=>clock});for(let t=0;t<12000;t+=33.33){clock+=33.33;steady.sample(33.33,{workMs:8});}
+ assert.equal(steady.level,0);const cadence=[33,34,33,33,34,33,42,33,34,33,33,30,33,34,33,33,34,33,33,34,33,50,33,34,33];
+ for(let t=0,i=0;t<60000;i++){const ms=cadence[i%cadence.length];t+=ms;clock+=ms;steady.sample(ms,{workMs:8});}
+ assert.equal(steady.level,0);assert.equal(steady.inspect().displayCapSlots,2);
+ // A session that ran at 60 on level 2 and then met the cap comes back to level 2, not to 0.
+ const later=new AdaptivePerformance({now:()=>clock,level:2});for(let t=0;t<4200;t+=16.7){clock+=16.7;later.sample(16.7,{workMs:6});}
+ for(let t=0;t<12000;t+=33.33){clock+=33.33;later.sample(33.33,{workMs:8});}
+ assert.equal(later.inspect().displayCapSlots,2);assert.equal(later.level,2);
+});

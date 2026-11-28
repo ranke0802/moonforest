@@ -141,3 +141,10 @@ test('actual pinned decoder: hundreds of small views decoded in a few messages a
  const results=await Promise.all(broken);assert.deepEqual(results[0],views[0].original,'the job sent before the corrupt one was queued behind it is unaffected');
  assert.ok(results.slice(1).every(error=>error?.code==='MESHOPT_DECODE_ERROR'),results.map(r=>r?.code??'ok').join());
 });
+
+test('dispose ends every job riding in the message at once, not at its 45 s timeout (Astra, review of 47b4cd1f)',async t=>{
+ const f=fixture(t),jobs=[1,2,3].map(()=>f.decode().catch(error=>error));
+ f.workers[0].emit('message',{action:'ready',batch:true});assert.equal(f.workers[0].messages.findLast(m=>m.action==='decode').batch.length,2);
+ f.pool.dispose();const results=await Promise.all(jobs);
+ assert.ok(results.every(error=>error?.code==='MESHOPT_DISPOSED'),results.map(r=>r?.code).join());assert.equal(f.timers.size,0,'no timer is left');assert.equal(f.pool.inspect().queued,0);
+});
