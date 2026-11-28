@@ -87,12 +87,12 @@ done < "$3"; echo "COMPLETE $(grep -c . "$2")"
 - 요청은 Codex 창(앱 표시 이름 "ChatGPT", 스레드 "통합 최적화")에 넣는다: `computer_resolve_access(["ChatGPT"])` → `computer_open_application("ChatGPT")` → 스크린샷으로 **입력란 오른쪽 버튼이 파란색 ▶/음성(유휴)인지 확인**(실행 중 ■이면 누르지 않는다 — 중단 버튼이다) → 입력란 클릭 → `computer_batch`의 `type`으로 **줄바꿈 없이** 본문 입력 → 전송 버튼 클릭 → `computer_release_lock`. 클립보드 권한을 새로 요청하면 사용자의 승인을 기다리느라 몇 시간 멈출 수 있으니 `type`을 쓴다.
 - 요청에 항상 넣는 것: 대상 커밋, 무엇이 바뀌었는지 두세 줄, 번호 붙인 확인 항목(수치·조건), 보고서 폴더 이름(`.cache/handoff/astra-play-61bda196/<주제>-<sha>/`), 통과 시 배포 조건("archer+warrior atomic fast-forward, 강제 푸시 금지, CI 성공 확인")과 결함 시 행동("보류하고 재현 조건만").
 - 보내고 나면 `send_later`로 25~40분 뒤 확인을 예약한다. 보고서(`*.md`)를 읽고, 숫자를 그대로 사용자에게 옮긴다.
-- 예정: `.cache/handoff/requests/`에 요청 파일을 두는 방식으로 바꾼다(사용자 승인됨). 만들면 이 절을 갱신한다.
+- **검수 요청은 `.cache/handoff/requests/`에 파일로 남긴다**(2026-11-29 시작, 규칙은 그 폴더의 `README.md`; 사용자가 아스트라에게 전달함). 창 조작은 급할 때만. 요청을 쓴 뒤 25~40분 뒤 확인을 예약해 파일의 `상태`와 `## 결과`를 읽는다.
 
 ## 6. 전화기 기록 읽는 법
 
-- 사용자가 올린 `moonforest-performance-*.json`은 클라우드 `/mnt/user-data/uploads/`에 있다. `seconds[].probe`의 `map`, `hz`(화면이 준 프레임 수), `calibrationMs`(고정 연산 시간 — 기기 자체가 느려졌는지), `adaptiveLevel`, 그리고 `frames/frameTotalMs/workTotalMs`, `render.sceneMs/drawCalls/submittedTriangles`를 맵별 중앙값으로 낸다. 이전 기록과 **나란히** 비교한다(분석 예: `.cache/handoff/IPHONE-FPS-1129.md`).
-- 작업 시간이 여유인데 fps가 30에 붙어 있고 `calibrationMs`가 평소의 2배면 기기 쪽 제한(예: 저전력 모드)이다. 그래도 **게임 쪽에 남는 문제를 따로 찾는다**(그 기록에서도 마을은 제한 없이 26~32fps였다).
+- 사용자가 올린 `moonforest-performance-*.json`은 클라우드 `/mnt/user-data/uploads/`에 있다. `seconds[].probe`의 `map`, `hz`(화면이 준 프레임 수), `calibrationMs`(고정 연산 시간 — 기기 자체가 느려졌는지), `adaptiveLevel`, 그리고 `frames/frameTotalMs/workTotalMs`, `render.sceneMs/drawCalls/submittedTriangles`를 맵별 중앙값으로 낸다. 이전 기록과 **나란히** 비교한다(분석 예: `.cache/handoff/IPHONE-FPS-1129.md`). 기준점과 판독법은 `Docs/0.3/PERF-BASELINE.md`.
+- `calibrationMs`는 **조건으로만 적고 원인 근거로 쓰지 않는다**(CLAUDE.md, `Docs/0.3/PERF-BASELINE.md`: 폰 상태로 단정했다가 철회한 일이 있다). 작업 시간이 여유인데 fps가 30에 붙어 있으면 "화면이 30Hz로만 프레임을 줬다"까지만 사실로 말하고, 기기 상태는 사용자에게 한 번 묻는다. 그리고 **게임 쪽에 남는 문제를 따로 찾는다**(11/29 기록에서도 마을은 제한이 없던 때 26~32fps였고, 사용자는 기기 탓으로 길게 말한 것을 지적했다).
 
 ## 7. 지금 상태와 다음 일 (2026-11-29 07:00)
 
