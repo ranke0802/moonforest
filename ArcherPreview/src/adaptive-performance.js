@@ -34,6 +34,18 @@ const WINDOW_MS=2000,CALM_MS=20000,PROBE_MS=8000,SEVERE_MS=10000,HISTORY=20;
 // record of 2026-11-27 showed pairs such as 20+13 ms and 22+13 ms at 60 fps;
 // counted as slow they kept the share at ~5 % and the guard never stepped up.
 const CATCH_UP_PAIR=2.2;
+// A display that hands the page a frame only every second refresh. iPhone record of
+// 2026-11-29: 293 s never above 30.9 fps, 30.0 fps in the 85 s whose frame work was under
+// 12 ms; the same phone ran the plains at 60 Hz in two earlier records. The guard read the
+// 33 ms cadence as a miss and walked from level 0 to 6 in 18 s (shadows off) while every
+// window averaged the same 33.2-33.9 ms: giving quality up bought nothing.
+// A window is pinned when nearly every frame lasts two frame slots. If the cadence stays
+// pinned all the way down the normal levels while the frame's own work would fit one slot,
+// quality is not what holds the rate: the level it started from comes back and two slots
+// become the target, until frames arrive faster again. Work that does not fit a slot is the
+// game's own cost (S23, 2026-11-27) and keeps the sustained-slowdown levels as before.
+const PIN_LOW=1.7,PIN_HIGH=2.3,PIN_SHARE=.85,PIN_AVERAGE_LOW=1.85,PIN_AVERAGE_HIGH=2.2,CAP_RELEASE=.8;
+export const DISPLAY_CAP_SLOTS=2;
 
 // The level to start a session at. The stored level is where the last session
 // ended, often after a slow spell (heat, a busy device); trusting it pinned a
@@ -47,23 +59,44 @@ export function resumeAdaptiveLevel(stored){
 export class AdaptivePerformance {
  constructor({enabled=true,now=()=>performance.now(),level=0}={}){
   // level: the level to start at (see resumeAdaptiveLevel).
-  this.enabled=enabled;this.now=now;this.level=enabled&&Number.isInteger(level)?Math.min(ADAPTIVE_LEVELS.length-1,Math.max(0,level)):0;this.floor=0;this.calm=0;this.severe=0;this.probeAt=null;this.changes=0;this.history=[];this.windows={down:0,calm:0,neutral:0,calmBlockedBySlow:0,forgiven:0};this.lastWindow=null;this.previous=0;this.reset();
+  this.enabled=enabled;this.now=now;this.level=enabled&&Number.isInteger(level)?Math.min(ADAPTIVE_LEVELS.length-1,Math.max(0,level)):0;this.floor=0;this.calm=0;this.severe=0;this.probeAt=null;this.changes=0;this.history=[];this.windows={down:0,calm:0,neutral:0,calmBlockedBySlow:0,forgiven:0,displayCap:0};this.lastWindow=null;this.previous=0;this.cap=1;this.pinRun=0;this.pinOrigin=null;this.reset();
  }
  get settings(){return ADAPTIVE_LEVELS[this.level];}
- reset(){this.sum=0;this.count=0;this.slow=0;this.forgiven=0;this.elapsed=0;this.previous=0;}
+ reset(){this.sum=0;this.count=0;this.slow=0;this.forgiven=0;this.elapsed=0;this.previous=0;this.pin=0;this.work=0;this.worked=0;}
  // intervalMs: real time since the previous frame. targetMs: the frame cap.
+ // workMs (optional): how long the last frame's own work took; without it a display cap is never concluded.
  // Returns the new settings when the level changes, otherwise null.
- sample(intervalMs,{active=true,targetMs=1000/60}={}){
+ sample(intervalMs,{active=true,targetMs=1000/60,workMs}={}){
   if(!this.enabled)return null;
   // Loading, pauses and hitches longer than 1/4 s say nothing about steady cost.
   if(!active||!(intervalMs>0)||intervalMs>250){this.reset();return null;}
+  const slotMs=targetMs;targetMs=slotMs*this.cap;
   this.sum+=intervalMs;this.count++;this.elapsed+=intervalMs;
+  if(intervalMs>=slotMs*PIN_LOW&&intervalMs<=slotMs*PIN_HIGH)this.pin++;
+  if(workMs>=0){this.work+=workMs;this.worked++;}
   if(intervalMs>targetMs*1.2)this.slow++;
   else if(this.previous>targetMs*1.2&&this.previous+intervalMs<=targetMs*CATCH_UP_PAIR&&this.slow>0){this.slow--;this.forgiven++;}
   this.previous=intervalMs;
   if(this.elapsed<WINDOW_MS)return null;
-  const average=this.sum/this.count,slowShare=this.slow/this.count,window=this.elapsed,forgiven=this.forgiven;this.reset();
+  const average=this.sum/this.count,slowShare=this.slow/this.count,window=this.elapsed,forgiven=this.forgiven;
+  const pinned=this.pin/this.count>=PIN_SHARE&&average>=slotMs*PIN_AVERAGE_LOW&&average<=slotMs*PIN_AVERAGE_HIGH,workFits=this.worked>0&&this.work/this.worked<slotMs;this.reset();
   let next=this.level,reason=null;
+  if(this.cap>1){
+   // Frames arrive faster than the cap again: the real target is back.
+   if(average<targetMs*CAP_RELEASE){this.cap=1;this.pinRun=0;this.pinOrigin=null;this.calm=0;this.severe=0;targetMs=slotMs;}
+  }else if(pinned&&workFits){
+   if(!this.pinRun++)this.pinOrigin=this.level;
+   if(this.level>=ADAPTIVE_NORMAL_LAST&&this.pinRun>1){
+    // Pinned on every normal level: quality does not move it. Give the picture back.
+    this.cap=DISPLAY_CAP_SLOTS;this.pinRun=0;this.calm=0;this.severe=0;this.probeAt=null;this.windows.displayCap++;
+    this.lastWindow={averageMs:Math.round(average*100)/100,slowShare:Math.round(slowShare*1000)/1000,forgiven,verdict:'display-cap'};
+    next=Math.max(this.floor,Math.min(this.level,this.pinOrigin??this.level));this.pinOrigin=null;
+    if(next===this.level)return null;
+    this.history.push({atMs:Math.round(this.now()),from:this.level,to:next,reason:'display-cap',averageMs:Math.round(average*100)/100,slowShare:Math.round(slowShare*1000)/1000,forgiven,targetMs:Math.round(slotMs*this.cap*100)/100,floor:this.floor});
+    if(this.history.length>HISTORY)this.history.shift();
+    this.level=next;this.changes++;return this.settings;
+   }
+  }else{this.pinRun=0;this.pinOrigin=null;}
   // Window verdicts for the diagnostics (2026-11-27: the S23 record could not tell which condition held the level).
   const verdict=average>targetMs*1.1||slowShare>.2?'down':average<targetMs*1.04&&slowShare<.05?'calm':'neutral';this.windows[verdict]++;this.windows.forgiven+=forgiven;if(verdict==='neutral'&&average<targetMs*1.04)this.windows.calmBlockedBySlow++;
   this.lastWindow={averageMs:Math.round(average*100)/100,slowShare:Math.round(slowShare*1000)/1000,forgiven,verdict};
@@ -90,5 +123,5 @@ export class AdaptivePerformance {
   if(this.history.length>HISTORY)this.history.shift();
   this.level=next;this.changes++;return this.settings;
  }
- inspect(){return {enabled:this.enabled,level:this.level,floor:this.floor,changes:this.changes,history:this.history.map(entry=>({...entry})),windows:{...this.windows},lastWindow:this.lastWindow&&{...this.lastWindow},...this.settings};}
+ inspect(){return {enabled:this.enabled,level:this.level,floor:this.floor,changes:this.changes,displayCapSlots:this.cap,history:this.history.map(entry=>({...entry})),windows:{...this.windows},lastWindow:this.lastWindow&&{...this.lastWindow},...this.settings};}
 }

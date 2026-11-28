@@ -68,3 +68,49 @@ test('a sustained slowdown reaches the extra levels; ordinary misses do not; rec
  for(let i=0;i<40;i++){run(guard,30,2);clock+=2000;run(guard,16.7,22);clock+=22000;}
  assert.equal(guard.inspect().history.length,20,'the history keeps the last 20 changes');
 });
+
+// ---- a display that gives a frame every second refresh (iPhone record 2026-11-29) ----
+test('a 30 Hz cadence that no quality level moves, with work that fits a 60 Hz slot, is a display cap: the picture comes back and 30 becomes the target',async()=>{
+ const {DISPLAY_CAP_SLOTS}=await import('../src/adaptive-performance.js');
+ let clock=0;const guard=new AdaptivePerformance({now:()=>clock});
+ // The record's cadence: mostly 33-34 ms, now and then 30, 42 or 50; frame work about 10 ms.
+ const cadence=[33,34,33,33,34,33,42,33,34,33,33,30,33,34,33,33,34,33,33,34,33,50,33,34,33];let at=0;
+ const play=(seconds,work=10)=>{let changed=0;for(let t=0;t<seconds*1000;){const ms=cadence[at++%cadence.length];t+=ms;clock+=ms;if(guard.sample(ms,{workMs:work}))changed++;}return changed;};
+ play(8.6);assert.equal(guard.level,ADAPTIVE_NORMAL_LAST,'it first tries the normal levels, as for any miss');assert.equal(guard.inspect().displayCapSlots,1);
+ play(2.2);assert.equal(guard.level,0,'pinned all the way down: the level it started from is back');
+ const report=guard.inspect();assert.equal(report.displayCapSlots,DISPLAY_CAP_SLOTS);assert.equal(report.history.at(-1).reason,'display-cap');assert.equal(report.history.at(-1).to,0);assert.equal(report.history.at(-1).targetMs,33.33);assert.equal(report.windows.displayCap,1);
+ assert.equal(report.shadows,true);assert.equal(report.emergency,undefined);
+ assert.equal(play(120),0,'two minutes at 30 Hz: nothing is given up again');assert.equal(guard.level,0);assert.ok(guard.history.every(entry=>entry.to<=ADAPTIVE_NORMAL_LAST),'the sustained-slowdown levels were never entered');
+ // Under the cap a scene that really is too heavy (the village: work 34 ms, frames 50-66 ms) still steps down.
+ const heavy=()=>{for(let t=0;t<2100;t+=55){clock+=55;guard.sample(55,{workMs:34});}};heavy();heavy();assert.ok(guard.level>=1,'(the first window still held frames from before)');assert.equal(guard.history.at(-1).reason,'average');assert.equal(guard.history.at(-1).targetMs,33.33);
+ for(let i=0;i<12;i++)heavy();assert.ok(guard.level>ADAPTIVE_NORMAL_LAST,'and a sustained one reaches the slowdown levels, measured against 30');
+ // Frames arrive at 60 Hz again: the cap is gone and 60 is the target once more.
+ for(let t=0;t<4500;t+=16.7){clock+=16.7;guard.sample(16.7,{workMs:6});}
+ assert.equal(guard.inspect().displayCapSlots,1);
+ for(let t=0;t<4500;t+=22){clock+=22;guard.sample(22,{workMs:6});}assert.equal(guard.lastWindow.verdict,'down','45 fps is a miss again');
+});
+
+test('a 30 fps cadence held by the game\'s own work is not a display cap; without work times nothing changes',()=>{
+ // S23, 2026-11-27: frame work 19 ms while the device slowed. The slowdown levels cut that work and must still be reached.
+ let clock=0;const busy=new AdaptivePerformance({now:()=>clock});
+ for(let t=0;t<40000;t+=33.3){clock+=33.3;busy.sample(33.3,{workMs:19});}
+ assert.equal(busy.inspect().displayCapSlots,1);assert.ok(busy.level>ADAPTIVE_NORMAL_LAST);assert.equal(busy.inspect().windows.displayCap,0);
+ const blind=new AdaptivePerformance({now:()=>clock});
+ for(let t=0;t<40000;t+=33.3){clock+=33.3;blind.sample(33.3);}
+ assert.equal(blind.inspect().displayCapSlots,1);assert.ok(blind.level>ADAPTIVE_NORMAL_LAST,'as before this change');
+ // A device that alternates one and two slots (really missing frames) is not pinned.
+ const mixed=new AdaptivePerformance({now:()=>clock});
+ for(let t=0,i=0;t<40000;i++){const ms=i%2?33.3:16.7;t+=ms;clock+=ms;mixed.sample(ms,{workMs:9});}
+ assert.equal(mixed.inspect().displayCapSlots,1);assert.equal(mixed.level,ADAPTIVE_NORMAL_LAST);
+ // Pinned, but quality did move it (60 Hz from level 2 on): no cap, it stays where it helped.
+ const helped=new AdaptivePerformance({now:()=>clock});
+ for(let t=0;t<30000;){const ms=helped.level>=2?16.7:33.3;t+=ms;clock+=ms;helped.sample(ms,{workMs:9});}
+ assert.equal(helped.inspect().displayCapSlots,1);assert.equal(helped.level,2);
+});
+
+test('the frame loop reports how long a frame\'s own work took and the game hands it to the guard',async()=>{
+ const {FrameLoop}=await import('../src/frame-loop.js'),{readFileSync}=await import('node:fs');
+ let time=0;const loops=[],loop=new FrameLoop({runRenderLoop:fn=>loops.push(fn),stopRenderLoop(){}},()=>{time+=7;},()=>time);
+ assert.equal(loop.workMs,null);loop.setPaused(false);loops[0]();assert.equal(loop.workMs,7);time+=26;loops[0]();assert.equal(loop.workMs,7);assert.equal(loop.intervalMs,33);
+ assert.match(readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),/targetMs:1000\/Math\.min\(engine\.maxFPS\|\|60,60\),workMs:frameLoop\.workMs\?\?undefined\}/);
+});
