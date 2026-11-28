@@ -83,6 +83,9 @@ done < "$3"; echo "COMPLETE $(grep -c . "$2")"
 
 ## 5. 아스트라(Codex)와 일하기
 
+- **2026-11-29 07:12부터 지휘는 아스트라다.** 작업 순서·범위·배포를 아스트라가 정하고, Claude는 아스트라의 지시(이 대화창에 직접 들어오는 것과 `requests/`의 `요청자: Astra` 파일)를 따른다. 끝나면 결과(커밋, 패치 경로, 확인한 것/못 한 것)를 같은 경로로 돌려준다. 인계 목록: `.cache/handoff/requests/0002-handover-command.md`.
+- 브라우저 자동조작: 주말(토·일, KST) 허용, 평일 사용자 업무시간 금지.
+
 - 아스트라는 PC에서 실제 Chrome·WebKit으로 빌드·플레이·계측을 한다. 나는 화면을 못 본다. **브라우저 사실은 아스트라가 기준**이다. 아스트라가 원인을 잡은 일이 많다(검은 풍경, 마을 그림자 캐시, 30Hz 재현).
 - 요청은 Codex 창(앱 표시 이름 "ChatGPT", 스레드 "통합 최적화")에 넣는다: `computer_resolve_access(["ChatGPT"])` → `computer_open_application("ChatGPT")` → 스크린샷으로 **입력란 오른쪽 버튼이 파란색 ▶/음성(유휴)인지 확인**(실행 중 ■이면 누르지 않는다 — 중단 버튼이다) → 입력란 클릭 → `computer_batch`의 `type`으로 **줄바꿈 없이** 본문 입력 → 전송 버튼 클릭 → `computer_release_lock`. 클립보드 권한을 새로 요청하면 사용자의 승인을 기다리느라 몇 시간 멈출 수 있으니 `type`을 쓴다.
 - 요청에 항상 넣는 것: 대상 커밋, 무엇이 바뀌었는지 두세 줄, 번호 붙인 확인 항목(수치·조건), 보고서 폴더 이름(`.cache/handoff/astra-play-61bda196/<주제>-<sha>/`), 통과 시 배포 조건("archer+warrior atomic fast-forward, 강제 푸시 금지, CI 성공 확인")과 결함 시 행동("보류하고 재현 조건만").

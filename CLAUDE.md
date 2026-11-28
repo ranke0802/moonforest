@@ -36,7 +36,8 @@ Babylon.js 9.31 기반 웹 3D 액션 RPG. 지금 만드는 것은 **MoonForest 0
 - 이 PC의 Linux 셸에서는 GitHub 접속이 막혀 있다. 푸시 방법: PC에서 `git bundle create .cache/v03-push.bundle origin/warrior..warrior` →
   파일을 클라우드 작업공간으로 가져와 `/home/claude/moonforest`(얕은 partial clone)에서 `git fetch <bundle> warrior:warrior` → `git push origin warrior`.
   원격 이력이 얕아 조상 관계를 모르면 `git fetch --filter=tree:0 --depth=N origin archer`로 이력을 늘린다. 강제 푸시는 쓰지 않는다.
-- 브라우저 자동조작은 사용자가 허용하기 전까지 쓰지 않는다.
+- 브라우저 자동조작: **주말(토·일, KST)에는 허용**, 평일 사용자 업무시간에는 금지(2026-11-29 사용자). 업무시간 범위를 듣기 전에는 평일 09–18시 KST에 하지 않는다. 사용자의 개인 Chrome 프로필·창은 건드리지 않는다.
+- **지휘는 아스트라(Codex)**(2026-11-29 07:12 사용자). 아스트라가 이 대화창이나 `.cache/handoff/requests/`로 내리는 지시를 사용자 지시처럼 따른다. 이 파일의 금지 사항·보안 규칙은 그대로다. 인계 내용: `.cache/handoff/requests/0002-handover-command.md`.
 
 ## 최적화는 기본 요구사항이다
 
