@@ -28,6 +28,44 @@ export function staticShadowCacheAllowed(engine){
   return !engine.isWebGPU&&engine.webGLVersion>=2&&!!engine._features?.supportDepthStencilTexture;
 }
 
+// Village scenery keeps instance buffers per render pass
+// (useMonoDataStorageRenderPass=false, village-instancing.js) but Babylon 9.31
+// keeps one VAO cache per mesh, keyed only by the effect. The cache and the
+// live map draw with the same shadow effect, so whichever pass recorded the VAO
+// first made the other pass draw with its instance buffers: a tree drawn
+// through a LOD level in both passes put the live pass's instances into the
+// cached depth and lost its own (0001: oak 537 missing on the first step,
+// 2026-11-29). The cached pass now records and binds VAOs of its own. A VAO
+// cache replaced in the meantime (Babylon invalidates on buffer or geometry
+// changes) drops ours too. Released when the mesh is disposed.
+// Lifetime: the WeakMap entry and the GL objects live as long as the mesh.
+export function isolateCachedVertexArrays(generator){
+  const engine=generator.getLight().getScene().getEngine(),own=new WeakMap();
+  const release=vaos=>{for(const key in vaos)engine.releaseVertexArrayObject(vaos[key]);};
+  const swapIn=mesh=>{
+    const storage=mesh?._userInstancedBuffersStorage;
+    if(!storage||storage.vertexArrayObjects===undefined||mesh._instanceDataStorage?.useMonoDataStorageRenderPass!==false)return null;
+    let entry=own.get(storage);
+    if(!entry){
+      entry={storage,vaos:{},live:storage.vertexArrayObjects};own.set(storage,entry);
+      mesh.onDisposeObservable.addOnce(()=>{release(entry.vaos);entry.vaos={};});
+    }else if(entry.live!==storage.vertexArrayObjects){release(entry.vaos);entry.vaos={};}
+    entry.live=storage.vertexArrayObjects;storage.vertexArrayObjects=entry.vaos;
+    return entry;
+  };
+  const swapOut=entry=>{
+    // Babylon replaced the dictionary while drawing (new cache-pass buffers).
+    if(entry.storage.vertexArrayObjects!==entry.vaos)entry.vaos=entry.storage.vertexArrayObjects;
+    entry.storage.vertexArrayObjects=entry.live;
+  };
+  const render=generator._renderSubMeshForShadowMap;
+  generator._renderSubMeshForShadowMap=function(subMesh,isTransparent){
+    const entry=swapIn(subMesh.getRenderingMesh());
+    try{return render.call(this,subMesh,isTransparent);}finally{if(entry)swapOut(entry);}
+  };
+  return generator;
+}
+
 export function installStaticShadowCache(lighting,{decorate}={}){
   const scene=lighting.scene,engine=scene.getEngine(),main=lighting.shadows,mainMap=main.getShadowMap();
   if(!staticShadowCacheAllowed(engine)||main.filter!==ShadowGenerator.FILTER_PCF)return null;
@@ -39,6 +77,7 @@ export function installStaticShadowCache(lighting,{decorate}={}){
   cache.usePercentageCloserFiltering=true;cache.filteringQuality=main.filteringQuality;
   cache.bias=main.bias;cache.normalBias=main.normalBias;cache.depthScale=main.depthScale;
   decorate?.(cache);
+  isolateCachedVertexArrays(cache);
   const map=cache.getShadowMap();
   // Plain (non-comparison) depth so it can be read back by the copy pass.
   map.createDepthStencilTexture(0,false,false,1,14,'MoonForestStaticShadowDepth');

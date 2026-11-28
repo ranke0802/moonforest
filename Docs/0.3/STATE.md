@@ -1,5 +1,11 @@
 # 0.3 현재 상태
 
+## 2026-11-29 08:10 · 지휘 아스트라 · 0003 그림자 캐시 수정 후보 (warrior, 미배포)
+
+- 지휘권은 아스트라(`.cache/handoff/requests/0002-handover-command.md`). 사용자는 Claude 창으로만 말하고, 아스트라의 응답은 Claude가 요청 파일에서 읽어 전한다.
+- 0001 결과: 캐시를 켜면 첫걸음에 참나무 537 그림자가 사라짐(실화면 재현). 원인: 패스별 인스턴스 버퍼 + 메시당 하나인 VAO 캐시(효과 키) → 같은 그림자 효과를 쓰는 캐시·실시간 패스가 서로의 인스턴스 버퍼로 그림. Node에서 VAO를 흉내 내 재현(`tests/static-shadow-cache-vao.test.js`).
+- 수정 후보: `isolateCachedVertexArrays`(캐시 패스 전용 VAO). 기본값은 그대로(캐시 꺼짐). 아스트라가 첫걸음·정지 재갱신·승마 북문을 다시 찍어 기본 켬 여부를 정한다.
+
 ## 2026-11-29 07:00 · 인수인계 (Fable → 다음 세션/모델)
 
 - **먼저 `Docs/0.3/PLAYBOOK.md`를 읽는다.** 사용자 결정은 `.cache/handoff/DECISIONS.md`, 체크리스트는 `.cache/handoff/NOV24-RPG-CHECKLIST.md`.
