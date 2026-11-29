@@ -54,7 +54,7 @@ export default {
   'toast.failed':'无法继续，请重试。','toast.noStorage':'无法使用存储，因此无法打开记录。','toast.wipeFailed':'无法清除记录。','toast.preparing':'世界正在准备中，请稍候。',
   'meta.dream':'梦',
   'place.warrior-v3':'蒙特海姆村','place.warrior-plains':'温德蒙大平原','place.warrior-v4':'魔物之森','place.warrior-v5':'魔女洞窟',
-  'dialogue.next':'下一句','dialogue.close':'关闭',
+  'dialogue.next':'下一句','dialogue.close':'关闭','dialogue.skip':'跳过',
   'opening.skip':'跳过',
   'opening.tapLead':'……那个梦，又来了。',
   'opening.tapToBegin':'闭上眼睛 ▸',

@@ -257,6 +257,10 @@ html[lang=ko] .v03-confirm p{word-break:keep-all}
 .v03-dialogue-hint{flex:none;margin-left:auto;font-size:clamp(12px,calc(1.2vmin / var(--v03-ui,1)),16px);letter-spacing:.06em;white-space:nowrap;color:var(--v03-gold);opacity:.7}
 .v03-dialogue-hint:empty{display:none}
 @media (pointer:coarse){.v03-dialogue-hint{display:none}}
+/* Skip (U21): a small text button after the key hint; on touch it is the only thing at the right. */
+.v03-dialogue-skip{flex:none;margin-left:12px;padding:2px 10px;min-height:28px;font:inherit;font-size:clamp(12px,calc(1.2vmin / var(--v03-ui,1)),16px);letter-spacing:.06em;color:var(--v03-gold);background:transparent;border:1px solid color-mix(in srgb,var(--v03-gold) 45%,transparent);border-radius:4px;cursor:pointer;opacity:.85}
+.v03-dialogue-skip:hover{opacity:1}
+@media (pointer:coarse){.v03-dialogue-skip{margin-left:auto;min-height:36px;padding:4px 14px}}
 
 .v03-tip{position:absolute;right:max(18px,env(safe-area-inset-right));top:clamp(150px,calc(34vh / var(--v03-ui,1)),260px);width:min(380px,calc(42vw / var(--v03-ui,1)));padding:10px 26px 11px 14px;background:linear-gradient(90deg,#101a14e6,#101a1499 70%,#101a1400);border-left:2px solid var(--v03-gold);opacity:0}
 .v03-tip.is-shown{animation:v03-tip 7.5s ease forwards}

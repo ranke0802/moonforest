@@ -54,7 +54,7 @@ export default {
   'toast.failed':'Something went wrong. Please try again.','toast.noStorage':'Storage is unavailable, so records cannot be opened.','toast.wipeFailed':'Could not erase the record.','toast.preparing':'The world is still being prepared. Please wait a moment.',
   'meta.dream':'Dream',
   'place.warrior-v3':'Mondheim Village','place.warrior-plains':'Windmourn Plains','place.warrior-v4':'Forest of Fiends','place.warrior-v5':"Witch's Cave",
-  'dialogue.next':'Next','dialogue.close':'Close',
+  'dialogue.next':'Next','dialogue.close':'Close','dialogue.skip':'Skip',
   'opening.skip':'Skip',
   'opening.tapLead':'The dream is coming back…',
   'opening.tapToBegin':'Close your eyes ▸',

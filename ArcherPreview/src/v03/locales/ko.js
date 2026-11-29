@@ -56,7 +56,7 @@ export default {
   'toast.failed':'진행하지 못했습니다. 다시 시도해 주세요.','toast.noStorage':'저장소를 사용할 수 없어 기록을 열 수 없습니다.','toast.wipeFailed':'기록을 지우지 못했습니다.','toast.preparing':'세계를 준비하고 있습니다. 잠시만 기다려 주세요.',
   'meta.dream':'꿈',
   'place.warrior-v3':'몬트하임 마을','place.warrior-plains':'윈드몬 대평원','place.warrior-v4':'마물의 숲','place.warrior-v5':'마녀의 동굴',
-  'dialogue.next':'다음','dialogue.close':'닫기',
+  'dialogue.next':'다음','dialogue.close':'닫기','dialogue.skip':'건너뛰기',
   'opening.skip':'건너뛰기',
   'opening.tapLead':'…다시, 그 꿈이 밀려온다.',
   'opening.tapToBegin':'눈을 감는다 ▸',

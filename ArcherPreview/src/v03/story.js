@@ -752,7 +752,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
    // youth): asked, first line shown, closed, then reward/saved from emit().
    stage=questLine&&stageMark?'talk:'+log.quest()?.id+'/'+log.step()?.id:null;
    if(stage)stageMark(stage);
-   const playing=dialogue.play(lines);if(stage&&dialogue.open)stageMark(stage+':line1');
+   const playing=dialogue.play(lines,{skippable:true});if(stage&&dialogue.open)stageMark(stage+':line1');
    if(questLine?.startsWith('journal-')&&dialogue.open)onScene?.(questLine);
    const played=await playing;if(stage)stageMark(stage+(played?':end':':cancel'));
    if(played&&!disposed){
@@ -772,16 +772,21 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   try{
    if(!services)await converse();
    else if(content.REUNIONS!==false&&!greeted.has(npc)&&content.DIALOGUES[member.npc.greet]&&!await dialogue.play(content.DIALOGUES[member.npc.greet])){}
-   else while(!disposed){
+   else for(let after=null;!disposed;){
     markGreeted(npc);
     const waiting=script();
     // The same window as any talk: the speaker's art, one greeting line, the choices below it.
     const hello=content.DIALOGUES[member.npc.menu]?.[0];
-    const choice=await dialogue.choose(serviceMenu(npc,waiting.questLine||waiting.errand),{who:hello?.who??member.npc.name,line:hello?.text??null});
+    // Back from a talk, the next entry is highlighted, not the talk again: pressing E through the
+    // lines no longer replays the same chat (checklist U22, 2026-11-29).
+    const options=serviceMenu(npc,waiting.questLine||waiting.errand),at=after?options.findIndex(option=>option.id===after):-1;
+    const choice=await dialogue.choose(options,{who:hello?.who??member.npc.name,line:hello?.text??null,selected:at>=0?at+1:0});
     if(disposed||!choice||choice==='leave')break;
+    after=choice;
     if(choice==='talk')await converse();
     else if(choice==='rest'){restAtInn();break;}
-    else await api.openTownShop(npc,choice);
+    // Closing a shop or the forge ends the visit; no second "end the talk" (U23).
+    else{await api.openTownShop(npc,choice);break;}
    }
   }finally{talking=false;member.visual.talk?.(false);if(!disposed)api.input.setSuspended(false);}
   if(stage&&!disposed)stageMark('play');

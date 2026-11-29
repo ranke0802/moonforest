@@ -54,7 +54,7 @@ export default {
   'toast.failed':'進められませんでした。もう一度お試しください。','toast.noStorage':'ストレージが使えないため、記録を開けません。','toast.wipeFailed':'記録を消せませんでした。','toast.preparing':'世界を準備しています。少々お待ちください。',
   'meta.dream':'夢',
   'place.warrior-v3':'モントハイム村','place.warrior-plains':'ウィンドモーン大平原','place.warrior-v4':'魔物の森','place.warrior-v5':'魔女の洞窟',
-  'dialogue.next':'次へ','dialogue.close':'閉じる',
+  'dialogue.next':'次へ','dialogue.close':'閉じる','dialogue.skip':'スキップ',
   'opening.skip':'スキップ',
   'opening.tapLead':'…また、あの夢が来る。',
   'opening.tapToBegin':'目を閉じる ▸',

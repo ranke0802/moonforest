@@ -294,7 +294,9 @@ function village(npc,{met=true}={}){
  return {document,story,visits,suspended,menu,entries:()=>[...menu().querySelectorAll('.v03-dialogue-choice')],closeShop:()=>leaveShop?.()};
 }
 
-test('the smith: talk, shop and tempering each return to the menu, and only "end the talk" leaves it',async()=>{
+// 2026-11-29 (checklist U22/U23): closing the shop or the forge ends the visit, and back from a
+// talk the next entry is highlighted, so pressing E through the lines does not replay the chat.
+test('the smith: shop and tempering end the visit when closed; after a talk the next entry is highlighted',async()=>{
  setPack('ko',ko);
  const v=village('smith');
  try{
@@ -307,17 +309,19 @@ test('the smith: talk, shop and tempering each return to the menu, and only "end
   assert.equal(v.document.querySelector('.v03-dialogue-who').textContent,'대장장이');
   assert.match(v.document.querySelector('.v03-dialogue-portrait').getAttribute('src')??'',/portraits\/driver\.webp$/,'the smith is pictured');
   assert.deepEqual(v.suspended,[true],'play input waits while the menu is up');assert.deepEqual(v.visits,[],'no shop opens by itself');
-  // Shop, then back to the menu when it closes.
+  // Shop: closing it ends the visit (no second "end the talk").
   await armed();v.entries()[1].click();await tick();
   assert.deepEqual(v.visits,[['smith','shop']]);assert.equal(v.menu().hidden,true,'the menu is away while the shop is open');
-  v.closeShop();await tick();assert.equal(v.menu().hidden,false);assert.equal(v.entries().length,4);assert.equal(said(),hello,'the same greeting again');
-  // Tempering.
-  await armed();v.entries()[2].click();await tick();
+  v.closeShop();await tick();
+  assert.equal(v.story.dialogueOpen,false,'closing the shop ends the visit');assert.equal(v.suspended.at(-1),false,'play input is back');
+  // Tempering, the same.
+  v.document.querySelector('.v03-prompt').click();await armed();v.entries()[2].click();await tick();
   assert.deepEqual(v.visits,[['smith','shop'],['smith','forge']]);
-  v.closeShop();await tick();assert.equal(v.menu().hidden,false);
-  // Talk: the lines play, then the menu again; the shop does not follow.
+  v.closeShop();await tick();assert.equal(v.story.dialogueOpen,false);
+  // Talk: the lines play, then the menu again with the next entry (the shop) highlighted.
   // story.js plays the talk right after the pick and asks again right after the lines:
   // the window never closes in between.
+  v.document.querySelector('.v03-prompt').click();await tick();
   const layer=v.document.querySelector('.v03-dialogue'),hides=[];
   const own=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Object.getPrototypeOf(layer)),'hidden')??Object.getOwnPropertyDescriptor(v.document.defaultView.HTMLElement.prototype,'hidden');
   Object.defineProperty(layer,'hidden',{configurable:true,get(){return own.get.call(this);},set(value){if(value)hides.push('hidden');own.set.call(this,value);}});
@@ -326,6 +330,7 @@ test('the smith: talk, shop and tempering each return to the menu, and only "end
   for(let i=0;i<40&&v.menu().hidden;i++){v.document.querySelector('.v03-dialogue-next').click();await tick(1);}
   assert.equal(v.menu().hidden,false,'back at the menu after the talk');assert.equal(v.visits.length,2);assert.equal(said(),hello);
   await tick();assert.deepEqual(hides,[],'no close between the pick, the lines and the choices');assert.equal(layer.hidden,false);
+  assert.ok(v.entries()[1].classList.contains('is-selected'),'the shop is highlighted, not the talk again');
   // The last entry ends it.
   await armed();v.entries()[3].click();await tick();
   assert.equal(v.story.dialogueOpen,false);assert.equal(v.suspended.at(-1),false,'play input is back');

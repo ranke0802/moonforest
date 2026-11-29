@@ -54,7 +54,7 @@ export default {
   'toast.failed':'Không thể tiếp tục. Vui lòng thử lại.','toast.noStorage':'Không dùng được bộ nhớ trình duyệt nên không mở được dữ liệu.','toast.wipeFailed':'Không xóa được dữ liệu.','toast.preparing':'Thế giới đang được chuẩn bị. Vui lòng chờ một chút.',
   'meta.dream':'Giấc mơ',
   'place.warrior-v3':'Làng Mondheim','place.warrior-plains':'Đại Bình Nguyên Windmourn','place.warrior-v4':'Rừng Ma Vật','place.warrior-v5':'Hang Phù Thủy',
-  'dialogue.next':'Tiếp','dialogue.close':'Đóng',
+  'dialogue.next':'Tiếp','dialogue.close':'Đóng','dialogue.skip':'Bỏ qua',
   'opening.skip':'Bỏ qua',
   'opening.tapLead':'…Giấc mơ ấy lại đến.',
   'opening.tapToBegin':'Nhắm mắt lại ▸',
