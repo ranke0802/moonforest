@@ -254,3 +254,20 @@ test('packed animated horse and hull fade together, share the skinned shadow and
     }
   }finally{scene.dispose();engine.dispose();}
 });
+
+// U47 (2026-11-29): a called horse arrived inside the driver. People standing about block the
+// horse's path and its rest spot (world.ridingBlockers, set by the story).
+test('a person standing where the horse would come keeps it out',async()=>{
+ const {planHorseCall}=await import('../src/v03/riding-horse-path.js');
+ const world={mapId:'great-plains',terrain:{heightAt:()=>0},navigation:{free:()=>true,segmentClear:()=>true}};
+ const actor={position:{x:0,y:0,z:0},rotation:{y:0}};
+ const open=planHorseCall(world,actor,0);assert.ok(open,'open ground: the horse comes');
+ const spots=open.route.points??open.route;
+ // stand someone on every point the open route used: the horse must choose another way or none
+ const blockers=(Array.isArray(spots)?spots:[]).map(p=>({x:p.x,z:p.z}));
+ if(!blockers.length)return;
+ world.ridingBlockers=(p,r)=>blockers.some(b=>Math.hypot(b.x-p.x,b.z-p.z)<r+.45);
+ const again=planHorseCall(world,actor,0);
+ const used=again?((again.route.points??again.route)||[]):[];
+ for(const p of used)assert.ok(!world.ridingBlockers(p,.3),'no route point inside a person');
+});

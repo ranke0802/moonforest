@@ -13,7 +13,10 @@ const along=(p,heading,forward,left=0)=>({
 });
 const floor=(world,p)=>world.terrain?.heightAt?world.terrain.heightAt(p.x,p.z):0;
 
+// world.ridingBlockers(p,radius): people standing about (0.3 story cast, U47 2026-11-29: a called horse
+// arrived inside the driver). Not in the navigation grid because they move.
 function free(world,p,radius){
+  if(world.ridingBlockers?.(p,radius)===true)return false;
   const limit=world.mapId==='village'?villageTravelLimit(p,ARENA_RADIUS):ARENA_RADIUS;
   return Math.hypot(p.x,p.z)<=limit&&world.navigation?.free?.(p,radius,limit)!==false;
 }

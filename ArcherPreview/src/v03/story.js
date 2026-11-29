@@ -143,6 +143,9 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  // U26 (2026-11-29): the play HUD steps back while the opening scene plays, as it does in a talk
  // (html[data-v03-cinema], v03.css). Written only when it changes.
  let cinemaShown=false,bossBarCheck=0,bossBarShown=false;
+ // People standing about keep a called horse (and a dismount) out of them (U47): radius 0.45 m each.
+ const CAST_BODY=.45;
+ function castBlocks(p,radius){for(let i=0;i<cast.length;i++){const m=cast[i];if(!Number.isFinite(m.x)||!Number.isFinite(m.z))continue;const r=radius+CAST_BODY,dx=m.x-p.x,dz=m.z-p.z;if(dx*dx+dz*dz<r*r)return true;}return false;}
  function cinema(on){if(on===cinemaShown)return;cinemaShown=on;const data=doc.documentElement?.dataset;if(!data)return;if(on)data.v03Cinema='';else delete data.v03Cinema;}
  function flushRewardNotices(dt){
   if(!rewardNotices.length)return;
@@ -1766,6 +1769,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   get replaying(){return replaying;},
   get log(){return log;},
   start({fresh=false,key,replay=false,onComplete=null}={}){
+   if(api.world)api.world.ridingBlockers=castBlocks;
    if(openingCast){
     if(fresh){unbindOpening(openingCast);openingCast=null;}else cancelOpeningCast();
    }
@@ -1894,6 +1898,6 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   // five 2048 px uploads at +5.5 s). A promise for the models, else null.
   arrive(id){if(!started||disposed||!id)return null;if(castMap!==id)buildCast(id);return castMap===id?castSettled:null;},
   inspect:()=>({sceneTime:scene.active?+scene.time.toFixed(2):null,driver:fallen.state,lift:lift.active?{x:lift.spot.x,z:lift.spot.z,count:lift.count}:null,started,mapId,cast:cast.map(member=>({id:member.npc.id,x:member.x,z:member.z})),near:near?.npc.id??null,quest:log.quest()?.id??null,step:log.step()?.id??null,objective:log.objective(),dialogue:dialogue.open,hint:coachState.index,guideVisible:guide.visual?.visible===true,guide:guide.key,guideAt:guide.key?{x:+guide.track.position.x.toFixed(1),z:+guide.track.position.z.toFixed(1)}:null,tips:[...tips.seen],tip:tips.showing?.id??null,justGuards:combatState.justCount}),
-  dispose(){if(disposed)return;disposed=true;cinema(false);hudSpace?.dispose();hudSpace=null;restoreSlowZoom();zoom.camera=null;cancelOpeningCast();cancelRaidWarning();api.onTownEvent?.(null);stopSleepPose();doc.removeEventListener('keydown',onKey,true);guide.visual?.dispose();guide.visual=null;clearCast();markers?.dispose();markers=null;api.setMapMarkers?.([]);dialogue.dispose();hud.dispose();},
+  dispose(){if(disposed)return;disposed=true;cinema(false);if(api.world?.ridingBlockers===castBlocks)api.world.ridingBlockers=null;hudSpace?.dispose();hudSpace=null;restoreSlowZoom();zoom.camera=null;cancelOpeningCast();cancelRaidWarning();api.onTownEvent?.(null);stopSleepPose();doc.removeEventListener('keydown',onKey,true);guide.visual?.dispose();guide.visual=null;clearCast();markers?.dispose();markers=null;api.setMapMarkers?.([]);dialogue.dispose();hud.dispose();},
  };
 }
