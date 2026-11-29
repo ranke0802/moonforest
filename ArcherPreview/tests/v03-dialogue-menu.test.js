@@ -250,7 +250,7 @@ test('the smith keeps the blacksmith sheet; the coachman has his own picture sin
  assert.notEqual(portraitFor('대장장이'),null);
  assert.equal(portraitFor('대장장이'),PORTRAITS.driver);assert.equal(portraitFor('마부'),PORTRAITS.coachman);assert.match(PORTRAITS.coachman,/portraits\/coachman\.webp$/);assert.notEqual(PORTRAITS.coachman,PORTRAITS.driver);
  assert.equal(portraitFor('약초사'),PORTRAITS.herbalist);
- assert.equal(portraitFor('양아버지'),PORTRAITS.fosterFather);assert.match(PORTRAITS.fosterFather,/portraits\/foster-father\.webp$/);
+ assert.equal(portraitFor('양아버지'),PORTRAITS.fosterFather);assert.equal(portraitFor('엘레나'),PORTRAITS.elena);assert.match(PORTRAITS.elena,/portraits\/elena\.webp$/);assert.equal(portraitFor('비비앙'),PORTRAITS.vivian);assert.match(PORTRAITS.fosterFather,/portraits\/foster-father\.webp$/);
 });
 
 test('the service people greet in one short line of their own, in every language',()=>{
