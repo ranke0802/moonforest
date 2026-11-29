@@ -527,7 +527,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  // ----- quest markers: ? = quest waiting, ! = report back -----
  let markers=null,markerKey='';const mapMarks=[];
  function markFor(id,npc=null){const step=log.step();return step?.type==='talk'&&log.isTarget(id)?(step.turnIn?'!':'?'):(npc?.waves===false?quietMarks:errandMarks).get(id)??null;}
- function updateMarkers(){
+ function updateMarkers(player){
   if(createMarkers&&!markers&&cast.length){try{markers=createMarkers(api.world.scene);}catch(error){console.warn('[MoonForest 0.3] quest markers unavailable',error);createMarkers=null;}}
   mapMarks.length=0;let key=mapId??'';
   for(const member of cast){
@@ -544,6 +544,13 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   const step=log.step(),away=step&&(step.type==='reach'?step.map:step.type==='defeat'?step.map:step.type==='talk'?step.targets.map(id=>log.isTarget(id)&&!cast.some(row=>row.npc.id===id)?npcHome(id)?.map:null).find(Boolean):null);
   const exit=away&&away!==mapId?content.ROUTES?.[mapId]?.[away]:null;
   if(exit){mapMarks.push({x:exit.x,z:exit.z,glyph:'>'});key+=`|exit:${away}`;}
+  // U11 (2026-11-29 player review: no goal on the minimap): a fight on this map is marked where it
+  // is fought, or for a hunt at the nearest plains den (the guide light's own choice). The opening
+  // fight is beside the player. Written only when the goal moves (markerKey).
+  if(step?.type==='defeat'&&(!step.map||step.map===mapId)&&step.id!=='fight'){
+   const den=!step.at&&!step.kind&&mapId==='great-plains'&&player?nearestDen(player,step.quota?openKinds:null):null,goal=step.at??den;
+   if(goal){mapMarks.push({x:goal.x,z:goal.z,glyph:'*'});key+=`|goal:${Math.round(goal.x)},${Math.round(goal.z)}`;}
+  }
   if(key!==markerKey){markerKey=key;api.setMapMarkers?.(mapMarks.slice());}
   markers?.update(guide.time);
  }
@@ -1884,7 +1891,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
     }else hud.setPrompt(null);
    }
    if((errandPoll-=dt)<=0){errandPoll=1;if(errands.active().some(errand=>errands.step(errand.id)?.type==='deliver'))refreshErrands();}
-   updateBubble(dt);shieldTalk();coach(dt);updateSlow(dt);configureCombat();contextTips();runTips(dt);stageFight(player);updateGuide(dt,player);updateMarkers();
+   updateBubble(dt);shieldTalk();coach(dt);updateSlow(dt);configureCombat();contextTips();runTips(dt);stageFight(player);updateGuide(dt,player);updateMarkers(player);
   },
   // QA: a cast member's visual (gesture, position) by NPC id.
   castVisual:id=>cast.find(member=>member.npc.id===id)?.visual??null,

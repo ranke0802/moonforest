@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {PLAINS_MONSTER_GROUPS} from '../src/plains-monster-spawns.js';
 import {createStory} from '../src/v03/story.js';
 import {NPCS,DIALOGUES} from '../src/v03/data/chapter1.js';
 import assert from 'node:assert/strict';
@@ -146,6 +147,25 @@ test('village quest markers sample only visible heads; talk range drops out imme
  assert.equal(shown.size,0);assert.deepEqual(events,[{id:'elder',glyph:null}]);assert.equal(heights.length,0);assert.deepEqual(pins.at(-1),[]);
  assert.equal(menuShown(document),true,'the innkeeper asks first');await pickEntry(document,-1);
  assert.equal(story.dialogueOpen,false);frame();assert.deepEqual([...shown.keys()],['elder']);assert.equal(pins.at(-1)[0].x,at.x);
+});
+
+// U11 (2026-11-29 player review): the minimap had no goal for a fight. Its spot, or for a hunt the
+// nearest plains den (as the guide light picks), is marked '*'; the opening fight is beside the player.
+test('a fight on this map is marked on the minimap where it is fought',t=>{
+ const {document}=dom(),pins=[];
+ const run=(mapId,step,position)=>{
+  pins.length=0;const player={position};
+  const api={world:{scene:{isDisposed:false},mapId,terrain:{heightAt:()=>0}},battle:{encounters:[],combatCount:0},input:{setSuspended(){}},getPlayer:()=>player,getController:()=>null,setMapMarkers:rows=>pins.push(rows)};
+  const story=createStory({api,doc:document,save:{journey:memory(),touch(){}},content:{QUESTS:[{id:'goal-qa',title:'Goal',steps:[step]}],NPCS,DIALOGUES:{}},createMarkers:null,
+   createVisual:()=>({place(x,y,z){this.position={x,y,z};},dispose(){}})});
+  try{story.start();story.update(1/60,{ready:true,mapId,character:mapId==='village'?'warrior-v3':'warrior-plains'});return pins.at(-1)??[];}finally{story.dispose();}
+ };
+ assert.deepEqual(run('village',{id:'bear-qa',type:'defeat',kind:'bear',count:1,map:'village',at:{x:12,z:-7,radius:10}},{x:0,z:0}).filter(m=>m.glyph==='*'),[{x:12,z:-7,glyph:'*'}]);
+ const from={x:0,z:0},den=PLAINS_MONSTER_GROUPS.map(g=>g.territory).filter(p=>(p.x-from.x)**2+(p.z-from.z)**2>=64).sort((a,b)=>((a.x-from.x)**2+(a.z-from.z)**2)-((b.x-from.x)**2+(b.z-from.z)**2))[0];
+ const hunt=run('great-plains',{id:'hunt-qa',type:'defeat',map:'great-plains',count:2},from).filter(m=>m.glyph==='*');
+ assert.deepEqual(hunt,[{x:den.x,z:den.z,glyph:'*'}]);
+ assert.deepEqual(run('great-plains',{id:'fight',type:'defeat',count:1,map:'great-plains',at:{x:5,z:5,radius:120}},from).filter(m=>m.glyph==='*'),[],'not for the opening fight');
+ assert.deepEqual(run('village',{id:'far-qa',type:'defeat',kind:'bear',count:1,map:'great-plains',at:{x:1,z:1,radius:5}},from).filter(m=>m.glyph==='*'),[],'a fight on another map shows the way out instead');
 });
 
 function harness({local=memory(),session=memory(),ready=true,inPlace=false,stopWorld=false,reloadProgress=false,travel=null,iphone=false,wait=instant}={}){
