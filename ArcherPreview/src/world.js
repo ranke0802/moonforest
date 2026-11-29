@@ -68,7 +68,8 @@ export function mapNavigation({cave,forest,plains,village,placements,gameplayV03
   const townBase=village&&!plains&&!forest&&!cave?(gameplayV03&&placements?placements.filter(p=>!p.villagePlainsOutskirts):villagePlacements()):[];
   const boundaryTrees=village&&!plains&&!forest&&!cave?townBase.filter(p=>isVillageBoundaryTree(p)&&Math.hypot(p.x,p.z)>=50&&p.z>=43&&Math.abs(p.x)<26).flatMap(p=>villageObstacles([{...p,x:0,z:0}]).map(o=>({...o,x:o.x+p.x,z:o.z+p.z}))):[];
   const obstacles=plains?[...plainsObstacles(gameplayV03&&placements?placements:plainsPlacements()),...plainsCliffObstacles()]:cave?caveObstacles():forest?forestObstacles():village?[...villageObstacles(townBase),...boundaryTrees]:FOREST_OBSTACLES;
-  const training=TRAINING_OBSTACLES.map(o=>plains?{...o,x:-55,z:37}:cave?{...o,x:caveTrainingSpawn.x,z:caveTrainingSpawn.z}:o);
+  // 0.3 has no practice scarecrow (user, 2026-11-29), so no body to walk around either (Astra 0014).
+  const training=gameplayV03?[]:TRAINING_OBSTACLES.map(o=>plains?{...o,x:-55,z:37}:cave?{...o,x:caveTrainingSpawn.x,z:caveTrainingSpawn.z}:o);
   if(gameplayV03&&placements&&!cave)fitOutdoorRockBodies(obstacles,placements);
   const Navigation=cave?CaveNavigation:village?VillageNavigation:ArenaNavigation;
   const navigation=new Navigation([...obstacles,...training]);
