@@ -193,10 +193,16 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   const cost=economy.repairCost(id);
   addButton(box,t('shop.repair',{cost}),()=>{const ok=economy.repair(id);receipt.textContent=ok?t('shop.repaired'):t('shop.failed');if(ok){onChange();traded='repair';sound?.('gold_pickup',{volume:.7});}render();},!cost||economy.gold<cost);
   if(cost&&economy.gold<cost){const why=element('small',t('shop.noGold'));why.className='mf-shop-why';box.lastElementChild.previousElementSibling?.append(why);}
-  const forge=row(scroll,t('shop.temper'),t('forge.temperNote',{maxLevel:FORGE_RULES.maxLevel,minDurability:FORGE_RULES.minDurability}));
+  // U51 (2026-11-29): one short line here; the gains and the wear are on the temper screen itself.
+  const forge=row(scroll,t('shop.temper'),t('forge.temperNoteShort',{maxLevel:FORGE_RULES.maxLevel}));
   const saved=element('small',t('shop.forgeSaved'));saved.className='mf-forge-saved';
   forge.querySelector('span').append(saved,forgeStock());
   addButton(forge,w.level>=FORGE_RULES.maxLevel?t('shop.forgeMaxed',FORGE_RULES):t('shop.forge',{cost:economy.forgeCost(id)}),()=>beginForge(id),!economy.canForge(id));
+  // Why it cannot be tempered now (U51: the button was only greyed out). Full: the button says so itself.
+  if(w.level<FORGE_RULES.maxLevel&&!economy.canForge(id)){
+   const short=!FORGE_MATERIALS.some(key=>state.bag[key])?'shop.noMaterial':'shop.noGold';
+   const why=element('small',t(short));why.className='mf-shop-why';forge.querySelector('span').append(why);
+  }
   if(economy.canForge(id))prepareBench(id);
  }
  // The temper (2026-11-27, user review: "no background sound, no effect, too plain").

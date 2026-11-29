@@ -6,7 +6,9 @@ export const SPREAD_RECENT=.45;
 // spread (0.3): a burst's numbers sit one number-width apart (ch = a digit of the number's own font, so
 // no layout read), and a quick follow-up hit on the same target steps aside instead of landing on the
 // number still rising. Off (0.2) keeps the old 24px burst offsets.
-export function createDamageNumbers(scene,host,{visibleAt=()=>true,keepOut=null,spread=false}={}){
+// criticalLabel: the word before a critical hit's number (0.3: in the player's language); null keeps 'Critical'.
+export function createDamageNumbers(scene,host,{visibleAt=()=>true,keepOut=null,spread=false,criticalLabel=null}={}){
+  const critWord=criticalLabel||'Critical';
   const records=[],pool=[],anchor=new Vector3(),spot={x:0,y:0};
   const release=record=>{record.element.remove();pool.push(record.element);};
   return {
@@ -16,7 +18,7 @@ export function createDamageNumbers(scene,host,{visibleAt=()=>true,keepOut=null,
       const element=pool.pop()??document.createElement('span');element.className=`damage-number ${kind}${heavy?' heavy':''}${critical?' critical':''}`;
       element.style.left='0';element.style.top='0';
       element.style.transform='translate(-50%,-100%)';element.style.opacity='1';
-      element.style.display='';const text=critical?`Critical ${damage}`:String(damage);element.textContent=text;host.append(element);
+      element.style.display='';const text=critical?`${critWord} ${damage}`:String(damage);element.textContent=text;host.append(element);
       let offsetX=burstIndex?(burstIndex-2)*24:0,shift='';
       if(spread){
         let lane=0;offsetX=0;

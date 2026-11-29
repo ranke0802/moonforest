@@ -90,7 +90,7 @@ html:has(#app[data-character-menu]) .v03-hud{visibility:hidden}
 .mf-character-menu .mf-skill-node.is-ready{background:#1c2a20;border-color:var(--gold);color:var(--gold)}
 .mf-skill-node.is-ready b{color:var(--ink)}.mf-skill-node.is-ready em{color:var(--gold)}
 .mf-character-menu .mf-skill-node.is-open{grid-template-columns:1fr;place-items:center;min-height:30px;font-style:normal;font-size:13px;text-align:center;
-  letter-spacing:.06em;background:none;border-style:dashed;color:#f2ebd866;cursor:default}
+  letter-spacing:.06em;background:none;border-style:dashed;color:#f2ebd866;cursor:default;opacity:.55}
 .mf-character-menu .mf-skill-node[aria-pressed=true]{background:#18231c;border-color:#f5d897;box-shadow:0 0 0 1px #f5d897,0 0 12px #cfb77b55}
 .mf-character-menu .mf-skill-node.is-ready[aria-pressed=true]{background:#22331f}
 .mf-skill-icon{display:grid;place-items:center;box-sizing:border-box;width:26px;aspect-ratio:1;border:1px solid currentColor;border-radius:4px;background:#0b0f0d}

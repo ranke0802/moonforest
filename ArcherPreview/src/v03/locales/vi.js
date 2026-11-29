@@ -110,7 +110,7 @@ export default {
   'shop.sell':'Bán','shop.temperTitle':'Rèn {name}',
   'shop.strike':'Đập','shop.forgeCost':'Phí {cost} G · dùng {material} (có {n})','shop.forgeNeedsMaterial':'Không có nguyên liệu rèn','shop.forgeAgain':'Rèn lại · {cost} G','shop.forgeMaxed':'Đã rèn tối đa +{maxLevel}','shop.forgeDurability':'Độ bền','shop.forgeOnPerfect':'Đại thành công: {value}','shop.gradeGain':'{stat} +{n}','shop.forgeWore':'Độ bền tối đa −{d}','shop.forgeCount':'Số lần rèn','shop.forgeSaved':'Mỗi lần rèn được lưu ngay và không thể hoàn tác.','shop.total':'Tổng {n} G','shop.totalGain':'Nhận {n} G','shop.makeAction':'Chế tạo','shop.boughtItems':'Đã mua · {items}','shop.soldItems':'Đã bán · {items}','shop.madeItems':'Đã làm · {items}','shop.blessedMade':'Được ban phước: {name}','shop.nothingToSell':'Không có gì để bán.','shop.less':'Giảm số lượng {name}','shop.more':'Tăng số lượng {name}','item.blessed':'{name} được ban phước','talk.menu.talk':'Trò chuyện','talk.menu.shop':'Cửa hàng','talk.menu.forge':'Rèn đồ','talk.menu.leave':'Kết thúc','talk.hint.move':'Di chuyển','talk.hint.pick':'Chọn','travel.returnTitle':'Di chuyển','travel.returnConfirm':'Quay lại {place}?','travel.returnAccept':'Đi',
   // Forge bench (2026-11-27): ring timing, four grades, result.
-  'forge.grade.perfect':'Đại thành công','forge.grade.success':'Thành công','forge.grade.near':'Tiếc quá','forge.grade.failed':'Thất bại','forge.tap':'Chạm màn hình khi vòng tròn thu về tâm để đập','forge.speed':'Tốc độ vòng {n}%','forge.temperNote':'+N là số lần rèn đã thử, tối đa +{maxLevel}. Mỗi lần dùng 1 nguyên liệu. Kết quả quyết định chỉ số tăng bao nhiêu và độ bền tối đa giảm bao nhiêu (không dưới {minDurability}).','forge.wearRange':'Độ bền tối đa −{min}~−{max}','forge.noWear':'Giữ nguyên độ bền tối đa','forge.ring':'Vòng phán định co giãn trên lưỡi kiếm','forge.maxDurability':'Độ bền tối đa','forge.kept':'giữ nguyên',
+  'forge.grade.perfect':'Đại thành công','forge.grade.success':'Thành công','forge.grade.near':'Tiếc quá','forge.grade.failed':'Thất bại','forge.tap':'Chạm màn hình khi vòng tròn thu về tâm để đập','forge.speed':'Tốc độ vòng {n}%','forge.temperNote':'+N là số lần rèn đã thử, tối đa +{maxLevel}. Mỗi lần dùng 1 nguyên liệu. Kết quả quyết định chỉ số tăng bao nhiêu và độ bền tối đa giảm bao nhiêu (không dưới {minDurability}).','forge.temperNoteShort':'+N là số lần rèn (tối đa +{maxLevel}) · mỗi lần dùng 1 nguyên liệu','forge.wearRange':'Độ bền tối đa −{min}~−{max}','forge.noWear':'Giữ nguyên độ bền tối đa','forge.ring':'Vòng phán định co giãn trên lưỡi kiếm','forge.maxDurability':'Độ bền tối đa','forge.kept':'giữ nguyên',
   'treasure.open':'Mở · Bậc {tier}',
   // Optional errands (2026-11-24).
   'hud.errand':'Việc nhờ','errand.accepted':'Việc nhờ · {title}','errand.done':'Hoàn thành việc nhờ','errand.received':'Đã nhận · {items}',
@@ -258,6 +258,7 @@ export default {
   },
  },
  legacy:{
+  '일시정지':'Tạm dừng','실행 오류':'Lỗi','치명타':'Chí mạng',
   '고블린 전사':'Chiến binh Goblin','고블린 궁수':'Cung thủ Goblin','고블린 주술사':'Pháp sư Goblin','홉고블린':'Hobgoblin','구울 전사':'Chiến binh Ghoul','좀비':'Thây ma','검은 늑대':'Sói đen','마물화된 검은곰':'Gấu đen bị tha hóa',
   '최대 확대에서 1인칭으로 전환':'Chuyển sang góc nhìn thứ nhất khi phóng to hết mức',
   '전투 루프와 짧은 전환음으로 편집했습니다.':'Được biên tập thành nhạc chiến đấu lặp lại và các đoạn chuyển cảnh ngắn.',

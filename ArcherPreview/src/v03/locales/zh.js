@@ -102,7 +102,7 @@ export default {
   'shop.temperTitle':'锻造{name}','shop.strike':'敲击',
   'shop.forgeCost':'费用 {cost} G · 材料 {material}(持有 {n})','shop.forgeNeedsMaterial':'没有锻造材料','shop.forgeAgain':'再次锻造 · {cost} G','shop.forgeMaxed':'已锻造至最高 +{maxLevel}','shop.forgeDurability':'耐久','shop.forgeOnPerfect':'大成功时 {value}','shop.gradeGain':'{stat} +{n}','shop.forgeWore':'最大耐久 −{d}','shop.forgeCount':'锻造次数','shop.forgeSaved':'每次锻造都会立即保存，无法撤销。','shop.total':'合计 {n} G','shop.totalGain':'获得 {n} G','shop.makeAction':'制作','shop.boughtItems':'已购买 · {items}','shop.soldItems':'已出售 · {items}','shop.madeItems':'已制作 · {items}','shop.blessedMade':'获得了祝福：{name}','shop.nothingToSell':'没有可出售的物品。','shop.less':'减少{name}','shop.more':'增加{name}','item.blessed':'受祝福的{name}','talk.menu.talk':'交谈','talk.menu.shop':'商店','talk.menu.forge':'锻造','talk.menu.leave':'结束对话','talk.hint.move':'移动','talk.hint.pick':'选择','travel.returnTitle':'地区移动','travel.returnConfirm':'要返回{place}吗？','travel.returnAccept':'移动','treasure.open':'打开 · {tier}级',
   // Forge bench (2026-11-27): ring timing, four grades, result.
-  'forge.grade.perfect':'大成功','forge.grade.success':'成功','forge.grade.near':'可惜','forge.grade.failed':'失败','forge.tap':'圆环收拢到中心时点击屏幕敲下','forge.speed':'圆环速度 {n}%','forge.temperNote':'+数字是尝试锻造的次数，最多+{maxLevel}。每次消耗1个材料。判定决定属性提升多少以及最大耐久下降多少（最低{minDurability}）。','forge.wearRange':'最大耐久 −{min}~−{max}','forge.noWear':'最大耐久不变','forge.ring':'在剑身上扩大缩小的判定圆环','forge.maxDurability':'最大耐久','forge.kept':'不变',
+  'forge.grade.perfect':'大成功','forge.grade.success':'成功','forge.grade.near':'可惜','forge.grade.failed':'失败','forge.tap':'圆环收拢到中心时点击屏幕敲下','forge.speed':'圆环速度 {n}%','forge.temperNote':'+数字是尝试锻造的次数，最多+{maxLevel}。每次消耗1个材料。判定决定属性提升多少以及最大耐久下降多少（最低{minDurability}）。','forge.temperNoteShort':'+数字为锻造次数(最多+{maxLevel})·每次消耗1个材料','forge.wearRange':'最大耐久 −{min}~−{max}','forge.noWear':'最大耐久不变','forge.ring':'在剑身上扩大缩小的判定圆环','forge.maxDurability':'最大耐久','forge.kept':'不变',
   // Optional errands (2026-11-24).
   'hud.errand':'委托','errand.accepted':'委托 · {title}','errand.done':'委托完成','errand.received':'获得 · {items}',
   'hud.errandCount':'委托 {n}','hud.questPage':'任务第 {n}/{total} 页',
@@ -249,6 +249,7 @@ export default {
   },
  },
  legacy:{
+  '일시정지':'已暂停','실행 오류':'错误','치명타':'暴击',
   '고블린 전사':'哥布林战士','고블린 궁수':'哥布林弓手','고블린 주술사':'哥布林萨满','홉고블린':'大哥布林','구울 전사':'食尸鬼战士','좀비':'僵尸','검은 늑대':'黑狼','마물화된 검은곰':'魔化黑熊',
   '최대 확대에서 1인칭으로 전환':'放大至上限后切换为第一人称',
   '전투 루프와 짧은 전환음으로 편집했습니다.':'已剪辑为战斗循环配乐和短转场音效。',

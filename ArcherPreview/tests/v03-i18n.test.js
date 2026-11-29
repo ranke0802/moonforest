@@ -2,6 +2,7 @@
 // runtime lays translations over the Korean source without losing structure.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {LANGUAGES,t,tr,setPack,useLanguage,language,cloneChapter,localizeChapter,speaker,readLanguage,writeLanguage,LANG_KEY} from '../src/v03/i18n.js';
 import ko from '../src/v03/locales/ko.js';
 import * as chapter1 from '../src/v03/data/chapter1.js';
@@ -48,4 +49,16 @@ test('the chosen language is stored and validated',async()=>{
  assert.equal(writeLanguage(storage,'ja'),true);assert.equal(store.get(LANG_KEY),'ja');assert.equal(readLanguage(storage),'ja');
  assert.equal(await useLanguage('vi'),'vi');assert.equal(language(),'vi');assert.equal(t('menu.new'),'Chơi mới');
  assert.equal(await useLanguage('nope'),'ko');assert.equal(t('menu.new'),'새로하기');
+});
+
+// U52·U54 (2026-11-29): the paused meter and a critical hit's word were English in every language.
+test('the paused meter and the critical word come in the player\'s language',async()=>{
+ const {createDamageNumbers}=await import('../src/damage-numbers.js');
+ for(const lang of ['en','ja','vi','zh']){
+  const pack=(await import(`../src/v03/locales/${lang}.js`)).default;
+  for(const key of ['일시정지','실행 오류','치명타'])assert.ok(pack.legacy[key],lang+' '+key);
+ }
+ const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+ assert.doesNotMatch(main,/'Paused'/);assert.match(main,/criticalLabel:versionRoute\.edition\?tr\('치명타'\):null/);
+ assert.equal(typeof createDamageNumbers,'function');
 });

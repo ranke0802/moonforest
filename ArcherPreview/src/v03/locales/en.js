@@ -110,7 +110,7 @@ export default {
   'shop.sell':'Sell','shop.temperTitle':'Temper {name}',
   'shop.strike':'Strike','shop.forgeCost':'Cost {cost} G · uses {material} (have {n})','shop.forgeNeedsMaterial':'No tempering material','shop.forgeAgain':'Temper again · {cost} G','shop.forgeMaxed':'Fully tempered +{maxLevel}','shop.forgeDurability':'Durability','shop.forgeOnPerfect':'Great success: {value}','shop.gradeGain':'{stat} +{n}','shop.forgeWore':'Max durability −{d}','shop.forgeCount':'Attempts','shop.forgeSaved':'Every tempering attempt is saved at once and cannot be undone.','shop.total':'Total {n} G','shop.totalGain':'You receive {n} G','shop.makeAction':'Make','shop.boughtItems':'Purchased · {items}','shop.soldItems':'Sold · {items}','shop.madeItems':'Made · {items}','shop.blessedMade':'A blessing settled on it: {name}','shop.nothingToSell':'Nothing to sell.','shop.less':'Fewer {name}','shop.more':'More {name}','item.blessed':'Blessed {name}','talk.menu.talk':'Talk','talk.menu.shop':'Shop','talk.menu.forge':'Temper','talk.menu.leave':'Leave','talk.hint.move':'Move','talk.hint.pick':'Select','travel.returnTitle':'Travel','travel.returnConfirm':'Go back to {place}?','travel.returnAccept':'Go',
   // Forge bench (2026-11-27): ring timing, four grades, result.
-  'forge.grade.perfect':'Great success','forge.grade.success':'Success','forge.grade.near':'Near miss','forge.grade.failed':'Failed','forge.tap':'Tap when the ring closes on the centre to strike','forge.speed':'Ring speed {n}%','forge.temperNote':'+N counts temper attempts, up to +{maxLevel}. Each attempt uses 1 material. The grade decides how much the stat grows and how much maximum durability is lost (never below {minDurability}).','forge.wearRange':'Max durability −{min}~−{max}','forge.noWear':'Max durability kept','forge.ring':'Timing ring that grows and shrinks over the blade','forge.maxDurability':'Max durability','forge.kept':'kept',
+  'forge.grade.perfect':'Great success','forge.grade.success':'Success','forge.grade.near':'Near miss','forge.grade.failed':'Failed','forge.tap':'Tap when the ring closes on the centre to strike','forge.speed':'Ring speed {n}%','forge.temperNote':'+N counts temper attempts, up to +{maxLevel}. Each attempt uses 1 material. The grade decides how much the stat grows and how much maximum durability is lost (never below {minDurability}).','forge.temperNoteShort':'+N counts tempers (up to +{maxLevel}) · each try uses 1 material','forge.wearRange':'Max durability −{min}~−{max}','forge.noWear':'Max durability kept','forge.ring':'Timing ring that grows and shrinks over the blade','forge.maxDurability':'Max durability','forge.kept':'kept',
   'treasure.open':'Open · Tier {tier}',
   // Optional errands (2026-11-24).
   'hud.errand':'Errand','errand.accepted':'Errand · {title}','errand.done':'Errand complete','errand.received':'Received · {items}',
@@ -258,6 +258,7 @@ export default {
   },
  },
  legacy:{
+  '일시정지':'Paused','실행 오류':'Error','치명타':'Critical',
   '고블린 전사':'Goblin Warrior','고블린 궁수':'Goblin Archer','고블린 주술사':'Goblin Shaman','홉고블린':'Hobgoblin','구울 전사':'Ghoul Warrior','좀비':'Zombie','검은 늑대':'Black Wolf','마물화된 검은곰':'Corrupted Black Bear',
   '최대 확대에서 1인칭으로 전환':'Enter first person past maximum zoom',
   '전투 루프와 짧은 전환음으로 편집했습니다.':'Edited into a combat loop and short transition cues.',

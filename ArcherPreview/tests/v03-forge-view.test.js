@@ -159,7 +159,7 @@ test('a tap strikes once where the ring is; the grade and the changes show large
   assert.equal(h.dialog.querySelector('.mf-bench'),null);assert.equal(h.dialog.dataset.mode,'forge');assert.equal(h.dialog.classList.contains('is-bench'),false);
   assert.equal(h.document.getElementById('app').dataset.forgeBench,undefined);assert.ok(h.pauses>pauses,'playback is reconciled on leaving');
   assert.match(h.dialog.querySelector('.mf-shop-receipt').textContent,new RegExp(itemName('goblin-cleaver')));
-  assert.ok([...h.dialog.querySelectorAll('.mf-shop-row')][1].querySelector('small').textContent.startsWith(t('forge.temperNote',{maxLevel:20,minDurability:32}).slice(0,12)));
+  assert.ok([...h.dialog.querySelectorAll('.mf-shop-row')][1].querySelector('small').textContent===t('forge.temperNoteShort',{maxLevel:20}),'U51: one short line on the bench');
   void back;
  }finally{h.shop.dispose();}
 });

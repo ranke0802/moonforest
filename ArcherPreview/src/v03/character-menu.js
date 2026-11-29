@@ -324,7 +324,8 @@ export function createCharacterMenu({root,read,equip,equipItem,registerItem,unre
     }
     for(const [row,col] of SKILL_OPEN){
       if(progress&&PASSIVE_CELLS.some(skill=>skill.row===row&&skill.col===col))continue;
-      const slot=make('i','mf-skill-node is-open',t('char.skill.later'));slot.style.gridArea=row+' / '+col;
+      // U59 (2026-11-29): an empty dashed place keeps the tree's shape; it no longer reads "추후 추가".
+      const slot=make('i','mf-skill-node is-open');slot.style.gridArea=row+' / '+col;
       slot.setAttribute('aria-hidden','true');grid.append(slot);
     }
     tree.append(branches,grid);body.append(tree,detail);

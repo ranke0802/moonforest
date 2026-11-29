@@ -103,7 +103,7 @@ export default {
   'shop.temperTitle':'{name}を鍛える','shop.strike':'打つ',
   'shop.forgeCost':'費用 {cost} G · 素材 {material}(所持 {n})','shop.forgeNeedsMaterial':'鍛錬の素材がありません','shop.forgeAgain':'もう一度鍛える · {cost} G','shop.forgeMaxed':'最大強化 +{maxLevel}','shop.forgeDurability':'耐久','shop.forgeOnPerfect':'大成功なら {value}','shop.gradeGain':'{stat} +{n}','shop.forgeWore':'最大耐久 −{d}','shop.forgeCount':'鍛錬回数','shop.forgeSaved':'鍛錬は試すたびにすぐ保存されます。元には戻せません。','shop.total':'合計 {n} G','shop.totalGain':'受け取り {n} G','shop.makeAction':'製作','shop.boughtItems':'購入しました · {items}','shop.soldItems':'売却しました · {items}','shop.madeItems':'作りました · {items}','shop.blessedMade':'祝福が宿りました: {name}','shop.nothingToSell':'売れる物がありません。','shop.less':'{name}を減らす','shop.more':'{name}を増やす','item.blessed':'祝福された{name}','talk.menu.talk':'話す','talk.menu.shop':'ショップ','talk.menu.forge':'鍛える','talk.menu.leave':'会話終了','talk.hint.move':'移動','talk.hint.pick':'決定','travel.returnTitle':'地域移動','travel.returnConfirm':'{place}へ戻りますか？','travel.returnAccept':'移動','treasure.open':'開ける · ランク{tier}',
   // Forge bench (2026-11-27): ring timing, four grades, result.
-  'forge.grade.perfect':'大成功','forge.grade.success':'成功','forge.grade.near':'惜しい','forge.grade.failed':'失敗','forge.tap':'輪が中心に集まった瞬間に画面をタップして打ち下ろしてください','forge.speed':'輪の速さ {n}%','forge.temperNote':'+数字は鍛錬を試した回数で、+{maxLevel}まで行えます。1回ごとに素材を1つ使います。上がる数値と減る最大耐久度(最低{minDurability})は判定で変わります。','forge.wearRange':'最大耐久度 −{min}〜−{max}','forge.noWear':'最大耐久度そのまま','forge.ring':'刀身の上で広がって縮む判定の輪','forge.maxDurability':'最大耐久度','forge.kept':'そのまま',
+  'forge.grade.perfect':'大成功','forge.grade.success':'成功','forge.grade.near':'惜しい','forge.grade.failed':'失敗','forge.tap':'輪が中心に集まった瞬間に画面をタップして打ち下ろしてください','forge.speed':'輪の速さ {n}%','forge.temperNote':'+数字は鍛錬を試した回数で、+{maxLevel}まで行えます。1回ごとに素材を1つ使います。上がる数値と減る最大耐久度(最低{minDurability})は判定で変わります。','forge.temperNoteShort':'+数字は鍛錬回数(最大+{maxLevel})・1回ごとに素材1個','forge.wearRange':'最大耐久度 −{min}〜−{max}','forge.noWear':'最大耐久度そのまま','forge.ring':'刀身の上で広がって縮む判定の輪','forge.maxDurability':'最大耐久度','forge.kept':'そのまま',
   // Optional errands (2026-11-24).
   'hud.errand':'依頼','errand.accepted':'依頼 · {title}','errand.done':'依頼達成','errand.received':'受け取った · {items}',
   'hud.errandCount':'依頼 {n}','hud.questPage':'依頼 {n}/{total}ページ',
@@ -250,6 +250,7 @@ export default {
   },
  },
  legacy:{
+  '일시정지':'一時停止','실행 오류':'エラー','치명타':'クリティカル',
   '고블린 전사':'ゴブリン戦士','고블린 궁수':'ゴブリン弓兵','고블린 주술사':'ゴブリン呪術師','홉고블린':'ホブゴブリン','구울 전사':'グール戦士','좀비':'ゾンビ','검은 늑대':'黒狼','마물화된 검은곰':'魔物化した黒熊',
   '최대 확대에서 1인칭으로 전환':'最大ズームを超えると一人称に切り替える',
   '전투 루프와 짧은 전환음으로 편집했습니다.':'戦闘ループと短い転換音に編集しています。',
