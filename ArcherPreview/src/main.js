@@ -712,7 +712,8 @@ function resetBeforeBoss(){
   syncCaveFog(true);
   animator.transition('idle',{clipTime:0,loop:true,blendDuration:.001});animator.update(.2);
   applyHitFlash(container.meshes,0);resetCamera();updateButtons();canvas.focus({preventScroll:true});
-  if(isCave())boss.activateResident(actor,{reset:true}).then(()=>prepareElenaReview()).catch(error=>{console.error('[Elena resident]',error);toast('엘레나를 불러오지 못했습니다.');});
+  // 0.3 M08: after Elena has turned, a restart brings back the witch, not the saint (elena-fight.js).
+  if(isCave())boss.activateResident(actor,{reset:true,phase:world.v03?.elenaRetryPhase?.()??1}).then(()=>prepareElenaReview()).catch(error=>{console.error('[Elena resident]',error);toast('엘레나를 불러오지 못했습니다.');});
 }
 
 function setAttackHeld(source, held, pointerType) {

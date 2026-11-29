@@ -766,6 +766,7 @@ export function setupV03(api){
   defeat(event){if(state.screen==='play'){gallery.encounter(event);story.defeat(event);}},
   // main.js, before the death screen: true when the story takes the fall (Jeffrey's defense errand).
   interceptDeath(){return state.screen==='play'&&story.interceptDeath?.()===true;},
+  elenaRetryPhase(){return state.screen==='play'?story.elenaRetryPhase?.()??1:1;},
   decorateFoeBar(element,foe){if(state.screen==='play'){
    if(!element.hidden&&foe?.brain?.hp>0&&foe.renderVisible!==false&&foe.fogVisible!==false)gallery.encounter(foe);
    vitality.decorate(element,foe);

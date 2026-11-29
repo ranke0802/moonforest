@@ -307,6 +307,9 @@ html[lang=ko] .v03-confirm p{word-break:keep-all}
    on phones (2026-11-23, user), a little less on PC. The width cap leaves room
    for the nearly square upper-body art, so the height sets its size. */
 @media (pointer:coarse),(max-height:520px){.v03-dialogue-portrait{height:90vh;max-width:48vw}}
+/* A full-body portrait stands on the box's top edge (its least height, a fifth of it overlapped) so the
+   chair and the sword at it stay in sight; a longer line may cover the feet. */
+.v03-dialogue-portrait[data-fit=full]{--v03-box-top:calc(max(22px,env(safe-area-inset-bottom)) + clamp(118px,calc(15vh / var(--v03-ui,1)),240px)*.8);bottom:var(--v03-box-top);height:min(86vh,calc(97vh - var(--v03-box-top)));max-width:48vw;-webkit-mask-image:none;mask-image:none}
 
 /* Languages: the pixel UI font covers Korean and Latin; other scripts fall
    back per glyph to the platform's CJK/Vietnamese faces. */
@@ -692,6 +695,12 @@ html[data-v03-early-dream] #loading:not(.error){opacity:0;pointer-events:none}
 @keyframes v03-tap-pulse{0%,100%{opacity:.35}50%{opacity:.95}}
 
 /* Opening: the warrior's eyes opening after the driver's scream (story.js wakeVeil). */
+/* Elena's turn (elena-fight.js): a short dark veil over the swap to the witch. Opacity only; the element
+   is removed when the cut ends. Boss bars stay hidden for the cut like the rest of the HUD. */
+.v03-turn-veil{position:fixed;inset:0;z-index:850;pointer-events:none;background:#000;opacity:0;transition:opacity .35s ease-in}
+.v03-turn-veil.is-on{opacity:.9}
+.v03-turn-veil:not(.is-on){transition:opacity .55s ease-out}
+html[data-v03-cinema] #app>.boss-hud{opacity:0!important;visibility:hidden!important}
 .v03-wake-veil{position:fixed;inset:0;z-index:850;pointer-events:none;background:radial-gradient(ellipse 70% 55% at 50% 50%,#000000c0 0%,#000 78%);animation:v03-wake-veil 3.1s ease-in-out both}
 @keyframes v03-wake-veil{0%{opacity:1}24%{opacity:1}38%{opacity:.3}47%{opacity:.92}63%{opacity:.12}73%{opacity:.45}100%{opacity:0}}
 @media (prefers-reduced-motion:reduce){.v03-wake-veil{animation-duration:.8s}}

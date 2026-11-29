@@ -19,7 +19,7 @@ function nextFrame(view){
  if(typeof globalThis.setImmediate==='function')return fn=>{const id=globalThis.setImmediate(fn);return ()=>globalThis.clearImmediate(id);};
  return fn=>{const id=setTimeout(fn,0);return ()=>clearTimeout(id);};
 }
-export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultView),portraitFor=()=>null,blip=createTextBlip({view:doc.defaultView??globalThis}),typewriter=createTypewriter({doc,onChar:(ch,count,who)=>blip?.onChar(ch,count,who)}),
+export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultView),portraitFor=()=>null,fullBody=()=>false,blip=createTextBlip({view:doc.defaultView??globalThis}),typewriter=createTypewriter({doc,onChar:(ch,count,who)=>blip?.onChar(ch,count,who)}),
  now=()=>doc.defaultView?.performance?.now?.()??Date.now(),trusted=trustedInput,
  // A touch screen (no keyboard in use): the choices show no highlight until a key is used.
  coarse=()=>{try{return !!doc.defaultView?.matchMedia?.('(pointer:coarse)')?.matches;}catch{return false;}}}){
@@ -60,7 +60,8 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
  function showArt(art){
   if(art===shownArt)return;
   shownArt=art;portrait.hidden=!art;
-  if(art){portrait.src=art;portrait.classList.remove('is-in');void portrait.offsetWidth;portrait.classList.add('is-in');}
+  // A full-body picture stands on the box's top edge instead of behind it (v03.css data-fit).
+  if(art){portrait.src=art;if(fullBody(art))portrait.dataset.fit='full';else delete portrait.dataset.fit;portrait.classList.remove('is-in');void portrait.offsetWidth;portrait.classList.add('is-in');}
  }
  function mark(){
   [...menu.children].forEach((node,i)=>{node.classList.toggle('is-selected',i===chosen);if(i===chosen)node.setAttribute('aria-current','true');else node.removeAttribute('aria-current');});

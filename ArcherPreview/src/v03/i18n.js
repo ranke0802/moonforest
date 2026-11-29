@@ -93,6 +93,7 @@ export function localizeChapter(target,source){
   quest.steps.forEach((step,si)=>{
    copy.steps[si].text=out?.steps?.[step.id]??step.text;
    if(step.arrival)copy.steps[si].arrival=out?.arrivals?.[step.id]??step.arrival;
+   if(step.fight)copy.steps[si].fight=out?.fight?.[step.id]??step.fight;
   });
  });
  source.ERRANDS?.forEach((errand,ei)=>{

@@ -74,11 +74,13 @@ export function createQuestLog({quests,storage=null,key=STORE_KEY,settle=null}){
   isDone(id){const index=quests.findIndex(quest=>quest.id===id);return index>=0&&(state.quest>index);},
   snapshot:()=>({...state,done:[...state.done]}),
   // Text for the tracker, e.g. "늑대를 물리치기 (1/2)".
-  objective(){
+  // text: what the step asks right now, when its stage changes it (Elena's fight, elena-fight.js).
+  objective(text=null){
    const current=step();if(!current)return '';
-   if(current.type==='defeat')return `${current.text} (${Math.min(state.count,current.count)}/${current.count})`;
-   if(current.type==='talk'&&current.targets.length>1)return `${current.text} (${state.done.length}/${current.targets.length})`;
-   return current.text;
+   const label=text??current.text;
+   if(current.type==='defeat')return `${label} (${Math.min(state.count,current.count)}/${current.count})`;
+   if(current.type==='talk'&&current.targets.length>1)return `${label} (${state.done.length}/${current.targets.length})`;
+   return label;
   },
   // Which dialogue an NPC speaks now: its quest line if it is a pending
   // target of the current step, otherwise null (the caller uses the idle line).

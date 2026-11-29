@@ -50,22 +50,46 @@ export class ElenaBrain {
   }
   start(state,mode){this.state=state;this.mode=mode;this.time=0;this.serial++;this.impacted=false;this.castLeadInRemaining=mode==='attack'&&this.mourning?MOURNING_CAST_LEAD_IN:0;this.visited.add(state);if(mode!=='move')this.repositioning=false;if(mode==='attack'&&!this.mourning)this.spell=this.spells.find(s=>s.name===state);}
   configureAttacks(config={}){const old=this.attackSettings;if(old?.custom!==config.custom||old?.sequence?.join('|')!==config.sequence?.join('|'))this.customSpellIndex=0;this.attackSettings=config;}
-  cast(){
+  // 0.3 story fight (v03/elena-fight.js sets v03Phases; 0.2 never does): phase one shows each
+  // spell once in order, then draws them from a shuffled bag (no spell twice in a row); from half
+  // health its moves between casts are a quarter shorter. Phase two follows a charge with the
+  // ring of loss from 30 % health. pattern: that spell now, outside the rotation.
+  cast(pattern=null){
     const config=this.attackSettings,sequence=config?.custom?config.sequence:null;
-    const id=sequence?.length?sequence[(this.customSpellIndex??0)%sequence.length]:null;
+    const forced=pattern?this.spells.find(s=>s.pattern===pattern)??null:null;
+    const id=!forced&&sequence?.length?sequence[(this.customSpellIndex??0)%sequence.length]:null;
     if(id)this.customSpellIndex=(this.customSpellIndex??0)+1;
-    this.spell=(id&&this.spells.find(s=>(this.mourning?s.pattern:s.name)===id))||this.spells[this.nextSpell%this.spells.length];this.nextSpell++;
+    if(forced)this.spell=forced;
+    else{
+      const index=this.v03Phases===true&&!this.mourning&&this.nextSpell>=this.spells.length?this.drawSpell():this.nextSpell%this.spells.length;
+      this.spell=(id&&this.spells.find(s=>(this.mourning?s.pattern:s.name)===id))||this.spells[index];this.lastSpell=index;this.nextSpell++;
+    }
     // Snapshot on cast entry: changing the slider mid-telegraph cannot jump
     // release time or make warning progress run backwards.
     this.castSpeed=Number.isFinite(config?.speed)?Math.max(.5,Math.min(2,config.speed)):1;
     this.start(this.spell.name,'attack');return this.spell;
   }
+  drawSpell(){
+    const bag=this.bag??=[],n=this.spells.length,random=this.random??Math.random;
+    if(!bag.length){
+      for(let i=0;i<n;i++)bag.push(i);
+      for(let i=n-1;i>0;i--){const j=Math.floor(random()*(i+1)),k=bag[i];bag[i]=bag[j];bag[j]=k;}
+      // pop() takes from the end: the first draw of a new bag is never the spell just cast.
+      if(n>1&&bag[n-1]===this.lastSpell){const k=bag[0];bag[0]=bag[n-1];bag[n-1]=k;}
+    }
+    return bag.pop();
+  }
+  get hasted(){return this.v03Phases===true&&!this.mourning&&this.hp>0&&this.hp<=this.maxHp*.5;}
   reposition(){
     this.start(this.walk,'move');this.repositioning=true;
     if(this.mourning){this.moveKind=MOURNING_MOVE_ORDER[this.movementTurn++%MOURNING_MOVE_ORDER.length];this.repositionRemaining=this.moveKind==='charge'?2.2:this.moveKind==='skitter'?1.45:2.3;}
-    else this.repositionRemaining=2.2+(this.nextSpell%3)*.25;
+    else this.repositionRemaining=(2.2+(this.nextSpell%3)*.25)*(this.hasted?.75:1);
   }
-  finishReposition(){this.repositionRemaining=0;if(this.mourning)this.cast();else{this.start(this.idle,'idle');this.wait=.4;}}
+  finishReposition(){
+    this.repositionRemaining=0;
+    if(this.mourning)this.cast(this.v03Phases===true&&this.moveKind==='charge'&&this.hp>0&&this.hp<=this.maxHp*.3?'ring':null);
+    else{this.start(this.idle,'idle');this.wait=this.hasted?.25:.4;}
+  }
   redirectMovement(kind='walk'){
     this.start(this.walk,'move');this.repositioning=true;this.moveKind=kind;
     this.repositionRemaining=kind==='skitter'?1.45:2.3;

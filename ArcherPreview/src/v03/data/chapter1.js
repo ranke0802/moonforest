@@ -384,6 +384,24 @@ export const DIALOGUES=Object.freeze({
  'youth-cave-wait':[
   {who:'제프리',text:'저는 여기서 기다릴게요. …꼭 돌아와요, 누나.'},
  ],
+ // 2026-11-29 (user-approved draft): Elena's fight. Before it; at half health (over her head);
+ // her turn into the witch (over her head); her fall.
+ 'elena-start':[
+  {who:'엘레나',text:'…요아힘? 돌아왔구나. 내가 얼마나 기다렸는지 알아?'},
+  {who:'나',text:'성녀님, 저는 요아힘이 아니에요. 같은 스승님께 검을 배웠을 뿐이에요.'},
+  {who:'엘레나',text:'…그 손잡이 매듭. 그 사람도 꼭 그렇게 감았어.'},
+  {who:'엘레나',text:'그 사람은 돌아오지 못했는데… 왜 너는 여기 서 있어?'},
+ ],
+ 'elena-half':[
+  {who:'엘레나',text:'돌려줘… 그 사람을 돌려줘!'},
+ ],
+ 'elena-turn':[
+  {who:'엘레나',text:'기도로는 그 사람을 살릴 수 없었어. 그날 알았어.'},
+ ],
+ 'elena-end':[
+  {who:'엘레나',text:'요아힘… 이제야… 네 곁으로 가는구나.'},
+  {who:'나',text:'(…편히 쉬세요, 성녀님.)'},
+ ],
  'hobgoblin-start':[
   {who:'나',text:'(저 덩치… 고블린들을 부리던 놈이야.)'},
  ],
@@ -461,7 +479,9 @@ export const QUESTS=Object.freeze([
   {id:'cave',text:'숲 깊은 곳의 동굴로 들어가기',type:'reach',map:'witch-cave'},
  ]},
  {id:'M08',reward:{gold:300},title:'타락의 성소',steps:[
-  {id:'saint',text:'동굴 깊은 곳의 성녀와 마주하기',type:'defeat',kind:'elena',count:1,map:'witch-cave'},
+  // fight: the objective once she fights (phase 1, phase 2), elena-fight.js. at: her altar (ELENA_HOME); the
+  // talk starts inside 11 m, before she turns on the hero at 8 m.
+  {id:'saint',text:'동굴 깊은 곳의 성녀와 마주하기',fight:['타락한 성녀 엘레나 막기','비탄의 마녀 엘레나 쓰러뜨리기'],type:'defeat',kind:'elena',count:1,map:'witch-cave',at:{x:29,z:-25.5,radius:11},intro:'elena-start'},
  ]},
  {id:'M09',reward:{gold:100},title:'남겨진 방',steps:[
   {id:'report',text:'여관 주인에게 돌아가기',type:'talk',targets:['innkeeper'],turnIn:true,dialogues:{innkeeper:'inn-ending'}},

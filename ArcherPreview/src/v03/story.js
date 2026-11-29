@@ -14,7 +14,7 @@ import {keepOnScreen} from './guide-on-screen.js';
 import {createHudOccupancy} from './hud-occupancy.js';
 import {createGuideTrack} from './guide-track.js';
 import {PLAINS_MONSTER_GROUPS} from '../plains-monster-spawns.js';
-import {portraitFor} from './portraits.js';
+import {portraitFor,isFullBodyPortrait} from './portraits.js';
 import {t,speaker} from './i18n.js';
 import {SERVICE_MENUS,STORY_SERVICES,serviceMenu} from './service-menu.js';
 import {clearAlpha} from './title-camera.js';
@@ -31,6 +31,7 @@ import {reducedMotion} from './accessibility.js';
 import {GREAT_ATTACK_SLOW} from './great-attack.js';
 import {pinScreenArea,unpinScreenArea} from './zoom-lod-pin.js';
 import {MapLoadLifetime,mapLoadAbortError} from '../map-load-lifetime.js';
+import {createElenaFight,ELENA_FIGHT} from './elena-fight.js';
 
 const TALK_RANGE=2.7,TALK_RANGE_SQ=TALK_RANGE*TALK_RANGE;
 // The kinds living in each plains den (spawn definition 'fox.r1' -> 'fox'; the alpha's kind is 'wolf').
@@ -55,7 +56,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  // A quest's reward pick (QUESTS choice, 2026-11-27): {questId: optionId}, per record.
  const PICK_KEY='v03-reward-pick-v1';let pickKey=PICK_KEY;
  const PAGE_KEY='v03-quest-page-v1';let pageKey=PAGE_KEY,questPage=null,firstErrand=null;// firstErrand: the panel's first errand page (refreshErrands)
- const dialogue=createDialogue({doc,portraitFor});
+ const dialogue=createDialogue({doc,portraitFor,fullBody:isFullBodyPortrait});
  // Warm the art cache so the first line never shows an empty frame.
  for(const npc of content.NPCS??[]){const art=portraitFor(npc.name);if(art&&view?.Image){const image=new view.Image();image.decoding='async';image.src=art;}}
  const hud=createPlayHud({doc,onInteract:()=>interact(),onQuestPage:id=>selectPage(id)});
@@ -182,7 +183,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  }
  function refresh(){
   const quest=log.quest();
-  if(quest)hud.setQuest(quest.title,log.objective());else hud.setQuest(t('hud.chapterNext'),content.CHAPTER_END_NOTE);
+  if(quest)hud.setQuest(quest.title,log.objective(elenaFight.stepText(log.step())));else hud.setQuest(t('hud.chapterNext'),content.CHAPTER_END_NOTE);
   syncOpenKinds();refreshErrands();syncClues();
  }
  // ----- optional errands (선택 의뢰, errands.js) -----
@@ -388,6 +389,17 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  // Story fights: a defeat step with {at,summon} calls its foes once the player
  // is inside the spot, and again after a retreat or death left none alive.
  const staged={key:null,busy:false,next:0,introduced:new Set()};
+ // M08: Elena's fight beats (elena-fight.js). Its lines are story dialogues, so they are translated
+ // like the rest; the last two open the talk box when nothing else fights, else a line over her.
+ const elenaFight=createElenaFight({api,doc,line:(id,index)=>content.DIALOGUES[id]?.[index]?.text??'',
+  say:(member,text,seconds)=>{if(text)sayOver(member,text,seconds);},onStage:()=>refresh(),playLines:playFightLines,
+  introduced:()=>staged.introduced.has(ELENA_FIGHT.quest+'/'+ELENA_FIGHT.step)});
+ function playFightLines(id,member){
+  const lines=content.DIALOGUES[id];if(!lines?.length)return;
+  if(dialogue.open||talking||api.battle.combatCount>0){sayOver(member,lines[0].text,3);return;}
+  talking=true;api.input.setSuspended(true);
+  void dialogue.play(lines).catch(()=>{}).finally(()=>{talking=false;if(started&&!disposed)api.input.setSuspended(false);});
+ }
  // Kinds felled on this map visit (QUESTS defeat early).
  const visitKills=new Set();
  let raidWarning=null;
@@ -1752,7 +1764,9 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   get sceneActive(){return scene.active;},
   // True while a new game's opening scene has not been able to start yet.
   get scenePending(){return scene.pending;},
-  get cameraFocus(){return scene.active?scene.cameraFocus:null;},
+  get cameraFocus(){return scene.active?scene.cameraFocus:elenaFight.cameraFocus;},
+  // main.js death restart: Elena's phase to bring back (2 once she has turned in M08).
+  elenaRetryPhase:()=>elenaFight.retryPhase(),
   // The warrior lies in the wagon bed during the opening: main.js keeps him off the ground snap.
   get holdsPlayer(){return scene.active&&scene.sleeping===true;},
   cancelGreatAttackFocus,
@@ -1823,6 +1837,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
    if(scene.active){try{endScene();}catch(error){console.warn('[MoonForest 0.3] scene left open',error);scene.active=false;showPlayer(true);api.input.setSuspended(false);}}
    scene.pending=false;scene.pendingFor=0;
    try{dialogue.cancel();}catch{/* nothing open */}talking=false;
+   elenaFight.reset();
    clearCast();mapId=null;started=false;
    api.onTownEvent?.(null);hud.setQuestPages(null);errandMarks.clear();waves.stop();
    guide.visual?.hide();guide.key=null;guide.shown=false;
@@ -1873,7 +1888,10 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
    waves.update(dt,mapId,talking||dialogue.open);
    hidePlacedWagon();updateCover(dt);
    if(scene.active){try{updateScene(dt);}catch(error){console.warn('[MoonForest 0.3] ambush scene stopped',error);try{endScene();}catch{scene.active=false;showPlayer(true);api.input.setSuspended(false);}}cinema(scene.active);coach(0);updateGuide(dt,null);updateBubble(dt);return;}
-   cinema(false);
+   // Elena's turn plays as a short cut: captions and lines only, nothing else moves on.
+   elenaFight.update(dt,{mapId,step:log.step()});
+   cinema(elenaFight.cutActive);
+   if(elenaFight.cutActive){updateBubble(dt);updateGuide(dt,null);return;}
    // Strolling actors: talk range and markers follow where they stand now.
    for(const member of cast){const at=member.visual.position;if(at){member.x=at.x;member.z=at.z;}}
    const player=api.getPlayer()?.position;
@@ -1910,6 +1928,6 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   // five 2048 px uploads at +5.5 s). A promise for the models, else null.
   arrive(id){if(!started||disposed||!id)return null;if(castMap!==id)buildCast(id);return castMap===id?castSettled:null;},
   inspect:()=>({sceneTime:scene.active?+scene.time.toFixed(2):null,driver:fallen.state,lift:lift.active?{x:lift.spot.x,z:lift.spot.z,count:lift.count}:null,started,mapId,cast:cast.map(member=>({id:member.npc.id,x:member.x,z:member.z})),near:near?.npc.id??null,quest:log.quest()?.id??null,step:log.step()?.id??null,objective:log.objective(),dialogue:dialogue.open,hint:coachState.index,guideVisible:guide.visual?.visible===true,guide:guide.key,guideAt:guide.key?{x:+guide.track.position.x.toFixed(1),z:+guide.track.position.z.toFixed(1)}:null,tips:[...tips.seen],tip:tips.showing?.id??null,justGuards:combatState.justCount}),
-  dispose(){if(disposed)return;disposed=true;cinema(false);if(api.world?.ridingBlockers===castBlocks)api.world.ridingBlockers=null;hudSpace?.dispose();hudSpace=null;restoreSlowZoom();zoom.camera=null;cancelOpeningCast();cancelRaidWarning();api.onTownEvent?.(null);stopSleepPose();doc.removeEventListener('keydown',onKey,true);guide.visual?.dispose();guide.visual=null;clearCast();markers?.dispose();markers=null;api.setMapMarkers?.([]);dialogue.dispose();hud.dispose();},
+  dispose(){if(disposed)return;disposed=true;elenaFight.dispose();cinema(false);if(api.world?.ridingBlockers===castBlocks)api.world.ridingBlockers=null;hudSpace?.dispose();hudSpace=null;restoreSlowZoom();zoom.camera=null;cancelOpeningCast();cancelRaidWarning();api.onTownEvent?.(null);stopSleepPose();doc.removeEventListener('keydown',onKey,true);guide.visual?.dispose();guide.visual=null;clearCast();markers?.dispose();markers=null;api.setMapMarkers?.([]);dialogue.dispose();hud.dispose();},
  };
 }
