@@ -81,4 +81,5 @@ html[lang=ko] .mf-town-shop{word-break:keep-all}
 @keyframes mf-shop-gold{0%{transform:scale(1)}40%{transform:scale(1.25)}100%{transform:scale(1)}}
 @keyframes mf-shop-delta{0%{opacity:0;transform:translateY(.3em)}15%{opacity:1}100%{opacity:0;transform:translateY(-1.6em)}}
 @keyframes mf-shop-receipt{0%{opacity:.2;transform:translateY(.4em) scale(.96)}100%{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){.mf-shop-purse>strong.is-changed,.mf-shop-delta,.mf-shop-receipt.is-done{animation:none}.mf-shop-delta{opacity:1}}
+/* Reduced motion (html[data-mf-motion=reduce], device or game setting): the script adds no floating tag; nothing moves. */
+html[data-mf-motion=reduce] :is(.mf-shop-purse>strong.is-changed,.mf-shop-receipt.is-done){animation:none}

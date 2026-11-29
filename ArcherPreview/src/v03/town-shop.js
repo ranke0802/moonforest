@@ -143,7 +143,9 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   const head=element('header');
   const purse=element('span'),gold=element('strong',price(economy.gold));purse.className='mf-shop-purse';purse.append(gold);head.append(element('h2',title),purse);
   // After a trade: the balance pops and the change floats up from it (transform/opacity only).
-  if(shownGold!==null&&shownGold!==economy.gold){
+  // With motion reduced (the device or the game's setting) the new balance and the receipt say it
+  // plainly: no floating tag over the balance (Astra 0016: it stayed on top of the number).
+  if(shownGold!==null&&shownGold!==economy.gold&&!reducedMotion()){
    const delta=economy.gold-shownGold,tag=element('span',(delta>0?'+':'−')+price(Math.abs(delta)));
    tag.className='mf-shop-delta';tag.dataset.sign=delta>0?'up':'down';gold.classList.add('is-changed');purse.append(tag);
    tag.addEventListener('animationend',()=>tag.remove(),{once:true});   // nothing stays behind once it has floated off
@@ -163,7 +165,7 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   }
   const scroll=element('section');scroll.className='mf-shop-scroll';dialog.append(tabs,scroll,receipt,bar);
   // A trade just went through: the receipt line pops once (layout read only here, at the trade).
-  if(traded){receipt.classList.remove('is-done');void receipt.offsetWidth;receipt.classList.add('is-done');traded=null;}
+  if(traded){receipt.classList.remove('is-done');if(!reducedMotion()){void receipt.offsetWidth;receipt.classList.add('is-done');}traded=null;}
   if(tab==='buy')for(const [id,cost] of Object.entries(STOCK[current]))stepRow(scroll,id,itemName(id),itemNote(id)??t('shop.inBag',{n:state.bag[id]??0}),price(cost));
   else if(tab==='sell'){
    for(const [id,n] of Object.entries(state.bag))if(n&&TOWN_ITEMS[id]?.sell)stepRow(scroll,id,itemName(id),t('shop.inBag',{n}),price(TOWN_ITEMS[id].sell));
@@ -182,7 +184,7 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
  function renderBench(state){
   header(t('shop.workbench'));
   const scroll=element('section');scroll.className='mf-shop-scroll';dialog.append(scroll,receipt);
-  if(traded){receipt.classList.remove('is-done');void receipt.offsetWidth;receipt.classList.add('is-done');traded=null;}
+  if(traded){receipt.classList.remove('is-done');if(!reducedMotion()){void receipt.offsetWidth;receipt.classList.add('is-done');}traded=null;}
   const id=smithTarget??state.equipped.sword,w=economy.gear(id),item=TOWN_ITEMS[id],name=gearName(id,w.blessed);
   const select=element('select');select.setAttribute('aria-label',t('shop.target'));
   for(const key of Object.keys(state.bag).filter(k=>!!TOWN_ITEMS[k].slot)){const option=element('option',gearName(key,economy.gear(key).blessed));option.value=key;option.selected=key===id;select.append(option);}

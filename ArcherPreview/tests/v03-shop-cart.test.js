@@ -11,6 +11,7 @@ import {createTownEconomy} from '../src/v03/town-economy.js';
 import {createTownShop} from '../src/v03/town-shop.js';
 import {STOCK,RECIPES,TOWN_ITEMS,itemName} from '../src/v03/town-items.js';
 import {setPack,t} from '../src/v03/i18n.js';
+import {setAccessibility} from '../src/v03/accessibility.js';
 import ko from '../src/v03/locales/ko.js';
 
 const store=()=>{const values=new Map();return {getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)};};
@@ -306,4 +307,23 @@ test('the smith\'s repair says when the purse is short',()=>{
  const button=[...dialog.querySelectorAll('button')].find(b=>b.textContent===t('shop.repair',{cost:economy.repairCost('goblin-cleaver')}));
  assert.equal(button.disabled,true);
  assert.equal(button.parentElement.querySelector('.mf-shop-why')?.textContent,t('shop.noGold'));
+});
+
+// Astra 0016 (2026-11-29): with motion reduced the −15 G tag never ended (no animationend) and sat on the balance.
+test('with motion reduced a trade shows the new balance and the receipt, nothing floats',()=>{
+ setPack('ko',ko);setAccessibility({motion:'on'});
+ try{
+  const {document,window}=parseHTML('<html lang="ko"><body><main id="app"></main></body></html>');
+  const gold=new GoldLoot({storage:store()});gold.creditCumulative('cart',20);
+  const economy=createTownEconomy(gold,{},{random:()=>.5});
+  const shop=createTownShop({root:document.getElementById('app'),economy,onChange(){},onPause(){}});
+  const dialog=document.querySelector('dialog');dialog.showModal=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;dialog.dispatchEvent(new window.Event('close'));};
+  shop.show('herbalist');
+  dialog.querySelector('.mf-shop-row[data-item="potion"] .mf-shop-step button:last-child').click();
+  [...dialog.querySelectorAll('button')].find(b=>b.textContent===t('shop.buy')&&!b.closest('.mf-shop-tabs'))?.click();
+  assert.equal(dialog.querySelector('header strong').textContent,'5 G');
+  assert.equal(dialog.querySelector('.mf-shop-delta'),null,'no tag over the balance');
+  assert.equal(dialog.querySelector('header strong').classList.contains('is-changed'),false);
+  const receipt=dialog.querySelector('.mf-shop-receipt');assert.ok(receipt.textContent.length>0);assert.equal(receipt.classList.contains('is-done'),false);
+ }finally{setAccessibility({motion:'system'});}
 });

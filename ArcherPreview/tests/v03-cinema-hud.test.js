@@ -7,14 +7,18 @@ import postcss from 'postcss';
 
 const css=postcss.parse(readFileSync(new URL('../src/v03/v03.css',import.meta.url),'utf8'));
 
-test('everything a talk hides is hidden during the opening scene too',()=>{
- let rule=null;css.walkRules(r=>{if(!rule&&r.selector.includes('html[data-v03-talk] #app .action-controls'))rule=r;});
- assert.ok(rule);
- const selectors=rule.selector.split(',').map(s=>s.trim());
- const talk=selectors.filter(s=>s.startsWith('html[data-v03-talk]'));
- assert.ok(talk.length>=10);
- for(const s of talk)assert.ok(selectors.includes(s.replace('html[data-v03-talk]','html[data-v03-cinema]')),s);
- assert.match(rule.toString(),/opacity:0!important/);assert.match(rule.toString(),/pointer-events:none!important/);
+test('everything a talk hides is hidden during the opening scene too, and the top bar with it',()=>{
+ let talk=null,cinema=null;
+ css.walkRules(r=>{if(!talk&&r.selector.includes('html[data-v03-talk] #app .action-controls'))talk=r;if(!cinema&&r.selector.startsWith('html[data-v03-cinema]'))cinema=r;});
+ assert.ok(talk&&cinema);
+ assert.doesNotMatch(talk.selector,/data-v03-cinema/,'a talk keeps the top bar (menu); the scene has its own rule');
+ const targets=talk.selector.split(',').map(s=>s.trim().replace('html[data-v03-talk] ','').replace('#app ','').replace(/^#app>/,''));
+ for(const target of targets)assert.ok(cinema.selector.includes(target.replace(/^#app /,'')),target);
+ assert.match(cinema.selector,/\.topbar/,'Astra 0016: the fullscreen button and menu go during the scene');
+ assert.doesNotMatch(cinema.selector,/v03-caption/,'the captions stay');
+ const text=cinema.toString();
+ assert.match(text,/visibility:hidden!important/,'hidden buttons cannot take keyboard focus');
+ assert.match(text,/opacity:0!important/);assert.match(text,/pointer-events:none!important/);
 });
 
 // U27 (2026-11-29): the lesson words sat at 30% of the height, on the wolf and the driver in

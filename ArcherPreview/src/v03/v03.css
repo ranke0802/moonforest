@@ -470,9 +470,11 @@ html[data-v03-vital] #app #gold-balance:before{content:'';display:inline-block;w
 }
 
 /* ----- While a conversation is open the play HUD steps back: only the
-   speaker, the line and the top-right menu remain. The opening scene
-   (data-v03-cinema, U26 2026-11-29) does the same. ----- */
-html[data-v03-talk] #app .action-controls,html[data-v03-talk] #app #joystick-hint,html[data-v03-talk] #app #joystick,html[data-v03-talk] .v03-quest,html[data-v03-talk] .v03-tip,html[data-v03-talk] .v03-hint,html[data-v03-talk] .v03-prompt,html[data-v03-talk] #app #dot-minimap,html[data-v03-talk] #app #live-fps,html[data-v03-talk] #app #gold-balance,html[data-v03-talk] #app #player-hud,html[data-v03-cinema] #app .action-controls,html[data-v03-cinema] #app #joystick-hint,html[data-v03-cinema] #app #joystick,html[data-v03-cinema] .v03-quest,html[data-v03-cinema] .v03-tip,html[data-v03-cinema] .v03-hint,html[data-v03-cinema] .v03-prompt,html[data-v03-cinema] #app #dot-minimap,html[data-v03-cinema] #app #live-fps,html[data-v03-cinema] #app #gold-balance,html[data-v03-cinema] #app #player-hud{opacity:0!important;pointer-events:none!important;transition:opacity .25s ease}
+   speaker, the line and the top-right menu remain. ----- */
+html[data-v03-talk] #app .action-controls,html[data-v03-talk] #app #joystick-hint,html[data-v03-talk] #app #joystick,html[data-v03-talk] .v03-quest,html[data-v03-talk] .v03-tip,html[data-v03-talk] .v03-hint,html[data-v03-talk] .v03-prompt,html[data-v03-talk] #app #dot-minimap,html[data-v03-talk] #app #live-fps,html[data-v03-talk] #app #gold-balance,html[data-v03-talk] #app #player-hud{opacity:0!important;pointer-events:none!important;transition:opacity .25s ease}
+/* The 3D opening scene (data-v03-cinema, U26; Astra 0016): only the captions stay. Unlike a talk,
+   the top bar (menu, fullscreen, fps) goes too, and nothing hidden can take keyboard focus. */
+html[data-v03-cinema] #app :is(.topbar,#live-fps,.right-tools,.keyboard-hint,.action-controls,#joystick-hint,#joystick,#dot-minimap,#gold-balance,#player-hud,#map-travel,#frame-diagnostics),html[data-v03-cinema] :is(.v03-quest,.v03-tip,.v03-hint,.v03-prompt,.v03-place,.mf-pickup-notice){opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:opacity .25s ease,visibility 0s linear .25s}
 
 /* ----- Controls guide (settings → controls): one row per action, showing
    the touch wording on touch screens and the keys elsewhere. ----- */

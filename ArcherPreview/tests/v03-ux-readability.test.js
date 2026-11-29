@@ -82,7 +82,7 @@ test('shared stylesheets are overridden only under the 0.3 edition',()=>{
  assert.equal(releaseRoute('http://127.0.0.1:4173/moonforest-0.2.html').edition,null);
  assert.equal(releaseRoute('http://127.0.0.1:4173/moonforest-0.3.html').edition,'moonforest-0.3');
  const shared=['#dot-minimap','#potion-count','.keyboard-hint strong','#motion-speed-dialog'];
- const loose=rules(V03).filter(r=>shared.some(name=>r.selector.includes(name))&&!/html\[data-v03-talk\]|html\[data-v03-zoom\]/.test(r.selector))
+ const loose=rules(V03).filter(r=>shared.some(name=>r.selector.includes(name))&&!/html\[data-v03-talk\]|html\[data-v03-zoom\]|html\[data-v03-cinema\]/.test(r.selector))
   .flatMap(r=>r.selector.split(/,(?![^()]*\))/)).filter(sel=>shared.some(name=>sel.includes(name))&&!sel.trim().startsWith(EDITION));
  assert.deepEqual(loose,[]);
  for(const name of ['#dot-minimap>strong','#potion-count','.keyboard-hint strong'])
