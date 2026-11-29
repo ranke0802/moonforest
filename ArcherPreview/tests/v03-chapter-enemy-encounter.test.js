@@ -114,6 +114,9 @@ test('real chapter GLB clones share a source and release bones, materials and gr
     assert.notEqual(a.encounter.asset.skeletons[0],b.encounter.asset.skeletons[0]);
     assert.notEqual(a.encounter.nodes.Head,b.encounter.nodes.Head);
     assert.equal(a.encounter.hurtCapsules().length,4);
+    // Astra 0022: the 0.3 hit number anchor read mixamorig bones and threw on the first hit.
+    const chest=a.encounter.nodes.Chest.getAbsolutePosition(),near=a.encounter.damageNumberNear(),high=a.encounter.damageNumberPosition();
+    assert.ok(Number.isFinite(near.y)&&near.y>chest.y&&near.y<high.y,'just over the chest, under the 0.2 anchor');
     const held=a.encounter.asset.meshes.find(m=>m.name==='goblin-warrior-held-weapon');
     assert.equal(held.parent.parent,a.encounter.nodes['Hand.R']);
     a.encounter.update(.1,f.player);a.encounter.poseAndContacts(f.player,{state:'idle'},null,null);

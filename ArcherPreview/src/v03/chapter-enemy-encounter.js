@@ -83,6 +83,8 @@ class ChapterEncounter extends BossEncounter {
     return [capsule('Hips','Chest',.19),capsule('Chest','Head',.16),capsule('Thigh.L','Foot.L',.105),capsule('Thigh.R','Foot.R',.105)];
   }
   damageNumberPosition(){this.damageAnchor.copyFrom(this.nodes.Chest.getAbsolutePosition());this.damageAnchor.y+=.24;return this.damageAnchor;}
+  // 0.3 hit numbers start just over the chest (U53); its own bones, not the mixamorig ones.
+  damageNumberNear(){this.nearAnchor??=new Vector3();this.nearAnchor.copyFrom(this.nodes.Chest.getAbsolutePosition());this.nearAnchor.y+=.1;return this.nearAnchor;}
   healthBarPosition(){this.healthAnchor.copyFrom(this.actor.position);this.healthAnchor.y+=this.model.height+.12;return this.healthAnchor;}
   attackContactPoints(){return [this.nodes['Hand.R'].getAbsolutePosition()];}
   attackBodyContact(event){

@@ -279,10 +279,12 @@ export class BossEncounter {
     return this.damageAnchor;
   }
   // 0.3 hit numbers (U53): over the upper torso rather than well above it (large foes scale the gap).
+  // Built on damageNumberPosition(), which each foe kind fits to its own skeleton: reading the
+  // mixamorig bones here threw for a chapter goblin (Hips/Chest/Head) and froze the game on the
+  // first hit (Astra 0022, public 3ec232dd). Same height as before for mixamorig foes.
   damageNumberNear(){
-    const hips=this.nodes['mixamorig:Hips'].getAbsolutePosition(),chest=this.nodes['mixamorig:Spine2']?.getAbsolutePosition()??hips;
-    this.nearAnchor??=new Vector3();this.nearAnchor.copyFrom(hips).addInPlace(chest).scaleInPlace(.5);
-    this.nearAnchor.y=Math.max(hips.y,chest.y)+.15*(this.sizeScale??1);
+    this.nearAnchor??=new Vector3();this.nearAnchor.copyFrom(this.damageNumberPosition());
+    this.nearAnchor.y-=.30*(this.sizeScale??1);
     return this.nearAnchor;
   }
   skillHurtCapsule(){
