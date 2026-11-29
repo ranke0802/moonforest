@@ -107,7 +107,7 @@ test('hit numbers keep out of the HUD corners; boxes are measured on change, nev
  keep.dispose();
 });
 
-test('0.2 hit numbers are where they were; 0.3 numbers go through the keep-out',()=>{
+test('hit numbers are where they were; a keep-out moves them only when one is given',()=>{
  const {document}=parseHTML('<html><body><div id="host"></div></body></html>');
  const saved=globalThis.document;globalThis.document=document;
  try{
@@ -118,7 +118,10 @@ test('0.2 hit numbers are where they were; 0.3 numbers go through the keep-out',
   kept.show({clone(){return {x:0,y:0,z:0};}},23);kept.update(1/60,projection);
   assert.deepEqual(placed,[100]);assert.match(host.lastChild.style.transform,/translate3d\(300px,50px,0\)/);kept.dispose();
  }finally{globalThis.document=saved;}
- assert.match(read('main.js'),/keepOut:versionRoute\.edition\?damageKeepOut\(document\):null/);
+ // 2026-11-29 user: in play the numbers float over what was hit and overlap (no keep-out, no lanes).
+ const main=read('main.js');
+ assert.doesNotMatch(main,/damageKeepOut\(|spread:!!versionRoute/);
+ assert.ok(main.includes("{visibleAt:p=>world.caveFog?.allowsPoint(p)??true,criticalLabel:versionRoute.edition?tr('치명타'):null}"),'only the cave fog and the critical word');
 });
 
 test('the shop on short landscape phones: one header row, two columns of 44 px controls, 13 px words on touch',()=>{

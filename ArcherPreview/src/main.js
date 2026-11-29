@@ -100,7 +100,6 @@ import { PlayerStrikeSampler, PLAYER_STRIKE_AIM_YAW, PLAYER_STRIKES } from './pl
 import {createSwordTrail,setupSwordTrailSettings} from './sword-trail.js';
 import {configurePlayerSize,playerDimensions,WARRIOR_DIMENSIONS} from './player-dimensions.js';
 import { createDamageNumbers } from './damage-numbers.js';
-import {damageKeepOut} from './v03/damage-keep-out.js';
 import { BossHealthBars } from './boss-health-bar.js';
 import { PlayerHealthBar } from './player-health-bar.js';
 import { setupSettingsPanel } from './settings-panel.js';
@@ -1416,7 +1415,9 @@ try {
   world.lighting.setQuality(qualityMode);applyAdaptiveShadows();
   screenProjection=new ScreenProjection(world.scene);
   resizeScreenProjection();
-  damageNumbers=createDamageNumbers(world.scene,$('#damage-numbers'),{visibleAt:p=>world.caveFog?.allowsPoint(p)??true,keepOut:versionRoute.edition?damageKeepOut(document):null,spread:!!versionRoute.edition,criticalLabel:versionRoute.edition?tr('치명타'):null});
+  // 2026-11-29 user: hit numbers float up over what was hit and overlap, as they always did. The 0.3
+  // side-by-side lanes and the HUD keep-out (11-27) pinned them in a row at the top edge; both are off.
+  damageNumbers=createDamageNumbers(world.scene,$('#damage-numbers'),{visibleAt:p=>world.caveFog?.allowsPoint(p)??true,criticalLabel:versionRoute.edition?tr('치명타'):null});
   goldLootView=world.goldLootView=createGoldLootView(world.scene,$('#loot-labels'),{visibleAt:p=>world.caveFog?.allowsPoint(p)??true});
   if(world.gameplayV03)world.sceneryStrikes=createSceneryStrikes(world,audio);
   const damageFeedback=(...args)=>{
