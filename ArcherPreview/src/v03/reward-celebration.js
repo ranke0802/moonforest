@@ -69,7 +69,9 @@ export function createRewardCelebration({doc,mount,reduced=reducedMotion,playCue
    if(current){
     age+=dt;fx?.tick();
     if(!free||age>=LEVEL_SECONDS)endLevel();
-   }else if(pending&&free)startLevel();
+   // The top-centre lane (play-hud.js): a banner already up keeps its place; the level-up
+   // banner takes the lane for its seconds once it starts (2026-11-29, U13).
+   }else if(pending&&free&&state.bannerFree?.()!==false){startLevel();state.onLevelBanner?.(LEVEL_SECONDS);}
    if(rewardAge>=0){
     rewardAge+=dt;hud.tick(dt);
     if(!free||rewardAge>=REWARD_SECONDS)endReward();

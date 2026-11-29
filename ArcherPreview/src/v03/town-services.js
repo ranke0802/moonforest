@@ -92,6 +92,7 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
  }
  return {economy,bag,canDrink,apply,
   collectGold(amount){getTreasure().collectGold(amount);},
+  noticeReward(text){return getTreasure().noticeReward(text);},
   updatePotionHud(playing,unlocked){potionHud?.update(playing,unlocked);},
   get remaining(){const s=items();return s.bag[s.quickSlots[s.selectedQuickSlot]]??0;},
   get open(){return !!shop?.open||!!potionHud?.open;},

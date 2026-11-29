@@ -3,14 +3,16 @@ import {language,t} from './i18n.js';
 import {townItemIcon} from './town-item-art.js';
 import {itemName} from './town-items.js';
 
-const SHOW_MS=4800,MIN_UPDATE_MS=1200;
+const SHOW_MS=4800,MIN_UPDATE_MS=1200,REWARD_MS=6000,REWARD_WAITING=3;
 
 export function createPickupNotice(root){
  const doc=root.ownerDocument,stack=doc.createElement('div');
  stack.className='acquisition-stack mf-pickup-notice';
  stack.setAttribute('role','status');stack.setAttribute('aria-live','polite');stack.setAttribute('aria-atomic','false');
  root.append(stack);
- const visible=new Map(),waiting=new Map();
+ // Quest and errand rewards share this place (2026-11-29, U13~U19): one row for the
+ // whole reward (experience, gold, items), so it never stacks with a second copy.
+ const visible=new Map(),waiting=new Map(),rewards=[];let rewardSeq=0;
  function name(id,n){
   const count=n.toLocaleString(language());
   return id==='gold'?t('reward.gold',{n:count}):itemName(id)+(n>1?' × '+count:'');
@@ -22,6 +24,12 @@ export function createPickupNotice(root){
  }
  function reveal(){
   const limit=doc.defaultView.matchMedia?.('(max-height:500px)')?.matches?2:3;
+  while(rewards.length&&visible.size<limit){
+   const id='reward#'+(++rewardSeq),row=createAcquisitionRow(doc,'gold',rewards.shift(),t('reward.got',{items:'{item}'}),townItemIcon);
+   row.classList.add('is-reward');
+   const entry={row,count:0,timer:null,extended:true};
+   visible.set(id,entry);stack.append(row);expireAfter(id,entry,REWARD_MS);
+  }
   for(const [id,count] of waiting){
    if(visible.size>=limit)break;
    if(visible.has(id))continue;
@@ -33,7 +41,7 @@ export function createPickupNotice(root){
  }
  function clear(){
   for(const {timer} of visible.values())clearTimeout(timer);
-  visible.clear();waiting.clear();stack.replaceChildren();
+  visible.clear();waiting.clear();rewards.length=0;stack.replaceChildren();
  }
  return {
   show(gains){
@@ -47,6 +55,12 @@ export function createPickupNotice(root){
     if(nearExpiry){entry.extended=true;expireAfter(id,entry,MIN_UPDATE_MS);}
    }
    reveal();
+  },
+  // text: the reward already joined ("경험치 +60 · 30 G · 회복 물약 1개").
+  reward(text){
+   if(typeof text!=='string'||!text)return false;
+   rewards.push(text);if(rewards.length>REWARD_WAITING)rewards.shift();
+   reveal();return true;
   },
   clear,dispose(){clear();stack.remove();},
  };

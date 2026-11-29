@@ -106,7 +106,7 @@ export function setupV03(api){
  const playerCombatLock=createPlayerCombatLock();
  // Hit stop, camera kick, dodge counter and the heavy-attack lesson (combat-feel.js, 1127-combat).
  const combatFeel=createCombatFeel({camera:()=>api.world?.camera??null,controller:()=>api.getController?.()??null,battle:()=>battle,player:()=>api.getPlayer?.()??null,
-  onTip:when=>story.tip(when),onFlash:text=>story.flash(text),sound:(cue,options)=>api.playSound?.(cue,options),text:key=>t(key),
+  onTip:when=>story.tip(when),onFlash:text=>story.flash(text,{now:true}),sound:(cue,options)=>api.playSound?.(cue,options),text:key=>t(key),
   lessonsOpen:()=>story.started&&story.log?.quest?.()?.id!=='M00'});
  const combatLocksTravel=()=>api.world?.gameplayV03 ? playerCombatLock.active(api.world.mapId,battle) : battle.combatCount>0;
  let returnQuestion=null;
@@ -171,7 +171,9 @@ export function setupV03(api){
  // cutscenes, loading and open dialogs. allowed() is read only while one waits or plays.
  const rewards=createRewardCelebration({doc,playCue:cue=>playRewardCue(cue,api.playSound)});
  const rewardFrame={scene:null,player:null,mapId:null,s:null,
-  allowed(){const s=this.s;return state.screen==='play'&&!!s?.ready&&!s.failed&&!doc.hidden&&!story.sceneActive&&!story.dialogueOpen&&!gate.active&&!opening.covering&&!doc.querySelector?.('dialog[open]');}};
+  allowed(){const s=this.s;return state.screen==='play'&&!!s?.ready&&!s.failed&&!doc.hidden&&!story.sceneActive&&!story.dialogueOpen&&!gate.active&&!opening.covering&&!doc.querySelector?.('dialog[open]');},
+  bannerFree(){return !story.bannerBusy()&&!story.tipHoldsTop;},
+  onLevelBanner(seconds){story.holdBanner(seconds);story.yieldTip(seconds);}};
  const slowFx=createSlowFx((()=>{try{return view.localStorage;}catch{return null;}})());
  const story=createStory({api,doc,save,content:sharedStory,combatLocksTravel,createVisual:api.createVisual??(castPreview()?createCastVisuals({getWorld:()=>api.world}):createActorVisual),createGuide:api.createGuide===undefined?createGuideWisp:api.createGuide,createMarkers:api.createMarkers===undefined?createQuestMarkers:api.createMarkers,slowFx,
   // Quest talk/reward/save stages into the run trail, only while frame diagnostics are on (Astra #211).

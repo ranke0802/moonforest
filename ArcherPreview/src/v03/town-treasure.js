@@ -81,6 +81,8 @@ export function createTownTreasure({root,world,economy,canInteract,player,sound,
  }
  return {clear,
   collectGold(amount){if(world.v03?.playing&&amount>0)pickup.show({gold:amount});},
+  // A quest or errand reward, as one row with the pickups (story.js announceReward).
+  noticeReward(text){return !!world.v03?.playing&&pickup.reward(text);},
   defeat(event,experience=0){if(!world.v03?.playing||!event?.position)return false;const rewards=monsterRewards(event.kind);
    // The field has a fixed pickup budget across maps. Preserve the guaranteed boss trophy
    // and its kill XP in one ledger write when every ground slot is occupied.

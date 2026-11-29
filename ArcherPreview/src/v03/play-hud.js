@@ -23,7 +23,7 @@ export function paintFocus(canvas){
  }
  return true;
 }
-export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=()=>{}}){
+export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=()=>{},now=null}){
  const make=(tag,className)=>{const node=doc.createElement(tag);node.className=className;return node;};
  const root=make('div','v03-hud');root.dataset.v03Hud='';
  const quest=make('section','v03-quest'),kicker=make('small','v03-quest-kicker'),title=make('strong','v03-quest-title'),objective=make('p','v03-quest-objective');
@@ -44,6 +44,30 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
  // The banner is one-shot: once its animation ends it is hidden, so hiding
  // and showing the HUD (map loading) cannot replay the last message.
  banner.addEventListener('animationend',()=>{banner.classList.remove('is-shown');banner.hidden=true;});
+ // Top-centre lane (2026-11-29, U13~U19): this banner and the level-up banner
+ // (reward-celebration.js, held through holdBanner) share the place above the hero,
+ // so one waits for the other instead of covering it. A line stays longer the more
+ // it says. One timer at most; it runs only while a line waits.
+ const lane={until:0,queue:[],timer:null,seconds:0};
+ const clock=now??(()=>doc.defaultView?.performance?.now?.()??Date.now());
+ const bannerSeconds=text=>Math.min(6,Math.max(3.6,2.4+String(text).length*.06));
+ function laneSchedule(){
+  if(lane.timer!==null||!lane.queue.length)return;
+  lane.timer=setTimeout(laneNext,Math.max(0,lane.until-clock()));
+ }
+ function laneNext(){
+  lane.timer=null;
+  if(clock()<lane.until){laneSchedule();return;}
+  const text=lane.queue.shift();if(text!==undefined)showBanner(text);
+ }
+ function showBanner(text){
+  const seconds=bannerSeconds(text);lane.until=clock()+seconds*1000;
+  if(!place.hidden){place.hidden=true;place.classList.remove('is-shown');}
+  banner.textContent=text;banner.hidden=false;
+  if(lane.seconds!==seconds){lane.seconds=seconds;banner.style.animationDuration=seconds+'s';}
+  banner.classList.remove('is-shown');void banner.offsetWidth;banner.classList.add('is-shown');
+  laneSchedule();
+ }
  // Cutscene subtitle: speaker + line, bottom centre.
  const caption=make('div','v03-caption'),captionWho=make('strong','v03-caption-who'),captionText=make('p','v03-caption-text');caption.append(captionWho,captionText);caption.hidden=true;
  // Title plus one body paragraph clamped to two lines (v03.css): a guide card stays within three lines.
@@ -146,7 +170,17 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
   },
   // One-shot message (quest complete, saved). CSS runs the whole animation.
   // An arrival line wins over a region name still on screen (both sit in the upper middle).
-  flash(text){if(!place.hidden){place.hidden=true;place.classList.remove('is-shown');}banner.textContent=text;banner.hidden=false;banner.classList.remove('is-shown');void banner.offsetWidth;banner.classList.add('is-shown');},
+  // now: combat feedback (a just guard) shows at once over whatever is up; it is gone in moments.
+  flash(text,{now=false}={}){
+   if(text==null||text==='')return;
+   if(now||clock()>=lane.until&&!lane.queue.length){showBanner(text);return;}
+   // The same line twice in a row is one; at most three wait, the oldest goes first.
+   if(lane.queue.at(-1)===text||banner.textContent===text&&!lane.queue.length&&clock()<lane.until)return;
+   lane.queue.push(text);if(lane.queue.length>3)lane.queue.shift();laneSchedule();
+  },
+  // reward-celebration.js: the level-up banner takes the lane for its seconds.
+  bannerBusy(){return clock()<lane.until||lane.queue.length>0;},
+  holdBanner(seconds){lane.until=Math.max(lane.until,clock()+seconds*1000);laneSchedule();},
   showPlace(name){placeName.textContent=name;place.hidden=false;place.classList.remove('is-shown');void place.offsetWidth;place.classList.add('is-shown');},
   // A boss bar fixed at the top centre is up (boss-health-bar.js). story.js asks only while a fight is on and a
   // tip is up or waiting: no layout read, one selector match.
@@ -164,6 +198,6 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
    const size=Math.max(box.width,box.height)+18;
    ring.style.width=ring.style.height=size+'px';ring.style.left=box.left+box.width/2-size/2+'px';ring.style.top=box.top+box.height/2-size/2+'px';ring.hidden=false;
   },
-  dispose(){if(combat.on)writeCombat(false);releasePrompt();interactButton.dispose();pager.dispose();root.remove();},
+  dispose(){clearTimeout(lane.timer);lane.timer=null;lane.queue.length=0;if(combat.on)writeCombat(false);releasePrompt();interactButton.dispose();pager.dispose();root.remove();},
  };
 }

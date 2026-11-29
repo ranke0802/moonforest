@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {parseHTML} from 'linkedom';
+import {createPlayHud} from '../src/v03/play-hud.js';
+import {createPickupNotice} from '../src/v03/pickup-notice.js';
+import {createRewardCelebration,LEVEL_SECONDS} from '../src/v03/reward-celebration.js';
+import {t,useLanguage} from '../src/v03/i18n.js';
+
+// 2026-11-29 (U13~U19, user: "알림이 한 자리에 겹침", recommended option): each kind has
+// its own place. Top centre: one banner at a time (this line or the level-up banner),
+// later ones wait. Bottom left: rewards as one row with the pickups.
+
+function hudFixture(ctx){
+ const {document}=parseHTML('<html><body></body></html>');
+ ctx.mock.timers.enable({apis:['setTimeout','Date']});
+ const hud=createPlayHud({doc:document,now:()=>Date.now()});
+ const banner=()=>document.querySelector('.v03-banner');
+ ctx.after(()=>hud.dispose());
+ return {hud,banner};
+}
+
+test('top-centre lines take turns instead of covering each other, and stay longer when longer',ctx=>{
+ const {hud,banner}=hudFixture(ctx);
+ hud.flash('여관에서 쉬었습니다.');
+ assert.equal(banner().textContent,'여관에서 쉬었습니다.');assert.equal(banner().hidden,false);
+ hud.flash('말을 얻었습니다. 가방 옆 말 아이콘이나 H를 눌러 타세요.');
+ hud.flash('말을 얻었습니다. 가방 옆 말 아이콘이나 H를 눌러 타세요.');
+ assert.equal(banner().textContent,'여관에서 쉬었습니다.','the second line waits');
+ assert.equal(hud.bannerBusy(),true);
+ ctx.mock.timers.tick(3599);assert.equal(banner().textContent,'여관에서 쉬었습니다.');
+ ctx.mock.timers.tick(1);
+ assert.equal(banner().textContent,'말을 얻었습니다. 가방 옆 말 아이콘이나 H를 눌러 타세요.');
+ assert.ok(parseFloat(banner().style.animationDuration)>3.6,'a longer line stays longer');
+ ctx.mock.timers.tick(6000);
+ assert.equal(hud.bannerBusy(),false,'the repeated line was shown once');
+});
+
+test('the level-up banner holds the lane; combat feedback shows at once',ctx=>{
+ const {hud,banner}=hudFixture(ctx);
+ hud.holdBanner(LEVEL_SECONDS);
+ hud.flash('퀘스트 완료');
+ assert.notEqual(banner().textContent,'퀘스트 완료','waits for the level-up banner');
+ hud.flash('저스트 가드!',{now:true});
+ assert.equal(banner().textContent,'저스트 가드!');
+ ctx.mock.timers.tick(3600);
+ assert.equal(banner().textContent,'퀘스트 완료');
+});
+
+test('a waiting level-up starts only when the lane is free, then holds it',()=>{
+ const {document}=parseHTML('<html><body></body></html>');
+ const shown=[],celebration=createRewardCelebration({doc:document,createFx:()=>null,createHud:()=>({showLevel:v=>shown.push(v.level),hideLevel(){},updateLevel(){},showReward:()=>true,hideReward(){},tick(){},dispose(){}})});
+ let busy=true;const held=[];
+ const state={scene:null,player:null,mapId:'village',allowed:()=>true,bannerFree:()=>!busy,onLevelBanner:s=>held.push(s)};
+ celebration.levelUp({level:3,points:1});
+ celebration.update(.1,state);assert.deepEqual(shown,[],'a banner is up: the level-up waits');
+ busy=false;celebration.update(.1,state);
+ assert.deepEqual(shown,[3]);assert.deepEqual(held,[LEVEL_SECONDS]);
+ celebration.dispose();
+});
+
+test('a quest reward is one row with the pickups, not a second copy',ctx=>{
+ useLanguage('ko');
+ const {document,window}=parseHTML('<main></main>'),root=document.querySelector('main');
+ ctx.mock.timers.enable({apis:['setTimeout','Date']});
+ const original=window.matchMedia;window.matchMedia=()=>({matches:false});
+ const feed=createPickupNotice(root);
+ try{
+  assert.equal(feed.reward('경험치 +60 · 30 G · 회복 물약 1개'),true);
+  const rows=[...root.querySelectorAll('.acquisition-row')];
+  assert.equal(rows.length,1);assert.ok(rows[0].classList.contains('is-reward'));
+  assert.equal(rows[0].lastChild.textContent,t('reward.got',{items:'경험치 +60 · 30 G · 회복 물약 1개'}));assert.equal(rows[0].querySelector('strong').textContent,'경험치 +60 · 30 G · 회복 물약 1개');
+  feed.show({potion:1});
+  assert.equal(root.querySelectorAll('.acquisition-row').length,2,'pickups share the place');
+  ctx.mock.timers.tick(6000);
+  assert.equal(root.querySelectorAll('.acquisition-row.is-reward').length,0,'the reward row leaves after its time');
+  assert.equal(feed.reward(''),false);
+ }finally{feed.dispose();if(original===undefined)delete window.matchMedia;else window.matchMedia=original;}
+});

@@ -64,7 +64,9 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  let castMap=null,castSettled=null;
  // Tutorial state: sequential fight coaching and one-time tips (saved per slot).
  const TIP_KEY='v03-tips-v1',TIP_SECONDS=7.5;
- const HINT_SECONDS=40,coachState={index:0,moved:0,lastX:null,lastZ:null,alpha:null,shown:0,held:0},tips={seen:new Set(),queue:[],showing:null,left:0,step:null,engaged:false};
+ const HINT_SECONDS=40,coachState={index:0,moved:0,lastX:null,lastZ:null,alpha:null,shown:0,held:0},tips={seen:new Set(),queue:[],showing:null,left:0,step:null,engaged:false,yieldFor:0};
+ // The quest's end card is shorter than a lesson: it says one thing (U15, 2026-11-29).
+ const QUEST_DONE_SECONDS=5;
  function loadTips(){tips.seen=new Set();try{const value=JSON.parse(save.journey.getItem(TIP_KEY)??'[]');if(Array.isArray(value))for(const id of value)if(typeof id==='string')tips.seen.add(id);}catch{/* start fresh */}}
  function trigger(when){
   for(const tip of content.TIPS??[]){
@@ -77,6 +79,9 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  // over the bar, the boss or the fight's banners on a phone). A tip already up steps back into the queue and
  // is shown again whole once that is over (2026-11-27 R2 review).
  function runTips(dt){
+  // On a touch screen the card sits at the top, where the level-up banner plays: a card
+  // steps back while it does (yieldTip) and comes back whole after (U13, 2026-11-29).
+  if(tips.yieldFor>0){tips.yieldFor-=dt;if(!tips.showing)return;}
   const engaged=tips.engaged===true,boss=engaged&&(tips.showing!==null||tips.queue.length>0)&&hud.bossBarUp?.()===true;
   if(tips.showing){
    if(boss||engaged&&tips.showing.combat!==true){tips.queue.unshift(tips.showing);tips.showing=null;hud.setTip(null);hud.setRing(null);return;}
@@ -85,7 +90,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   if(!tips.queue.length||dialogue.open||boss)return;
   let at=0;
   if(engaged){at=-1;for(let i=0;i<tips.queue.length;i++)if(tips.queue[i].combat===true){at=i;break;}if(at<0)return;}
-  const tip=at?tips.queue.splice(at,1)[0]:tips.queue.shift();tips.showing=tip;tips.left=TIP_SECONDS;hud.setTip({title:tip.title,lead:touch?tip.touch:tip.keys,text:tip.text});if(touch&&tip.target)hud.setRing(tip.target);
+  const tip=at?tips.queue.splice(at,1)[0]:tips.queue.shift();tips.showing=tip;tips.left=tip.seconds??TIP_SECONDS;hud.setTip({title:tip.title,lead:touch?tip.touch:tip.keys,text:tip.text});if(touch&&tip.target)hud.setRing(tip.target);
  }
  // Commit the 0.3 reward (and any final delivery) before advancing the log.
  // If the log write is interrupted its wallet receipt restores the completion.
@@ -129,7 +134,9 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  function announceReward(parts,summary=null){
   if(!parts.length)return;
   api.playSound?.('gold_pickup',{volume:.9});
-  setTimeout(()=>{if(!disposed){api.toast?.(t('reward.got',{items:parts.join(' · ')}));if(summary)onReward?.(summary);}},1400);
+  // One row with the pickups (bottom left) when the town shows it; the old toast and
+  // the middle chips otherwise. Never both: that was the double reward (U14, 2026-11-29).
+  setTimeout(()=>{if(disposed)return;if(api.noticeReward?.(parts.join(' · '))===true)return;api.toast?.(t('reward.got',{items:parts.join(' · ')}));if(summary)onReward?.(summary);},1400);
  }
  function grantReward(quest){
   if(!quest||replaying||api.settleQuest)return;
@@ -230,7 +237,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
    // guide notices, clear of the yellow messages in the middle). It comes
    // first; a card it cuts short is shown again after it.
    if(tips.showing){tips.queue.unshift(tips.showing);tips.showing=null;hud.setRing(null);}
-   tips.queue.unshift({title:t('hud.questDone'),keys:done.title,touch:done.title,text:next?t('hud.questNext',{next:next.title}):''});
+   tips.queue.unshift({title:t('hud.questDone'),keys:done.title,touch:done.title,text:next?t('hud.questNext',{next:next.title}):'',questDone:true,seconds:QUEST_DONE_SECONDS});
    if(!api.settleQuest)stageMark?.('reward:'+done.id);
    grantReward(done);
    const metaSaved=save.touch({title:next?.title??done.title,titleKey:(next??done).id});
@@ -1369,7 +1376,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  // lifted wagon stood in the air on its own): from the first heave both men
  // lean into the wagon with their hands on it (story-poses.js), keep hold of
  // it between heaves and step in after it as it comes up.
- const PUSHES=3,HEAVE_SECONDS=.55,PUSH_RANGE=1.7,PUSH_RANGE_SQ=PUSH_RANGE*PUSH_RANGE;
+ const PUSHES=3,HEAVE_SECONDS=.55,PUSH_RANGE=2.5,PUSH_RANGE_SQ=PUSH_RANGE*PUSH_RANGE;
  // [tip, metres out from the wagon's centre line on its fall side, hand height]:
  // beyond the roof while it lies, under the roof edge half way up, at the side
  // wall as it comes upright (from the model's cross section).
@@ -1567,7 +1574,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  function justGuard(){
   combatState.justCount++;if(slowSetting().on)slow.left=Math.max(slow.left,JUST_SLOW);
   const controller=api.getController?.();if(controller&&Number.isFinite(controller.stamina))controller.stamina=Math.min(controller.maxStamina??100,controller.stamina+JUST_REFUND);
-  hud.flash(t('combat.justGuard'));api.playSound?.('charge_ready',{volume:.45,rate:1.25});
+  hud.flash(t('combat.justGuard'),{now:true});api.playSound?.('charge_ready',{volume:.45,rate:1.25});
  }
  // ----- first-fight tutorial -----
  // Each lesson allows only its own action (main.js asks allows()), the wolf
@@ -1667,7 +1674,17 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  return {
   // combat-feel.js: a one-time tip by its when (TIPS), and the short banner line.
   tip(when){if(started)trigger(when);},
-  flash(text){if(started&&!disposed)hud.flash(text);},
+  flash(text,options){if(started&&!disposed)hud.flash(text,options);},
+  // The top-centre lane (play-hud.js), for the level-up banner in boot.js.
+  bannerBusy(){return hud.bannerBusy();},holdBanner(seconds){hud.holdBanner(seconds);},
+  // Touch layout only (the card is at the top there): the quest's end card goes before the
+  // level-up banner, any other card makes way for it.
+  get tipHoldsTop(){return touch&&tips.showing?.questDone===true;},
+  yieldTip(seconds){
+   if(!touch)return;
+   if(tips.showing){tips.queue.unshift(tips.showing);tips.showing=null;hud.setTip(null);hud.setRing(null);}
+   tips.yieldFor=Math.max(tips.yieldFor,seconds);
+  },
   get dialogueOpen(){return dialogue.open;},
   get near(){return near!==null;},
   allows,

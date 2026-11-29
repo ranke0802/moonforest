@@ -21,14 +21,14 @@ function disk(){
   }};
 }
 const road={quest:0,step:3,count:0,done:[]};
-function open(storage,{replay=false}={}){
+function open(storage,{replay=false,extra={}}={}){
  const wallet=new GoldLoot({storage}),town=createTownEconomy(wallet);
  if(!replay)town.creditQuests(recordedQuestIds(storage,{1:QUESTS}),true,{QUESTS,ERRANDS});
  const {document}=parseHTML('<html><body><main id="app"></main></body></html>'),player={position:{x:0,z:0}};
  const world={scene:{isDisposed:false},mapId:'village',terrain:{heightAt:()=>0},navigation:{free:()=>true,path:()=>null}};
  const api={world,battle:{encounters:[],combatCount:0},input:{setSuspended(){}},getPlayer:()=>player,getController:()=>null,
   itemCount:id=>town.state.bag[id]??0,spendItem:()=>assert.fail('a final delivery must only be charged inside the reward transaction'),
-  settleQuest:(quest,step)=>town.settleQuest(quest,step),hasSettledQuest:id=>town.hasSettledQuest(id)};
+  settleQuest:(quest,step)=>town.settleQuest(quest,step),hasSettledQuest:id=>town.hasSettledQuest(id),...extra};
  const story=createStory({api,doc:document,save:{journey:storage,touch(){}},content:{QUESTS,ERRANDS,NPCS,DIALOGUES},
   createVisual:()=>({place(x,y,z){this.position={x,y,z};},dispose(){}})});
  story.start({key:questKey(1,replay),replay});
@@ -177,5 +177,20 @@ test('a stale cursor and only one surviving payment marker cannot settle a deliv
   const {town,story}=open(storage);
   assert.equal(town.hasSettledQuest('S03'),false);assert.ok(JSON.parse(storage.getItem(errands)).active.S03);
   assert.deepEqual(town.state.bag,saved.town.bag);assert.equal(town.gold,saved.balance);story.dispose();
+ }
+});
+
+// 2026-11-29 (U14): the reward was a toast in the middle and the same numbers again as
+// chips. With the town's pickup place it is one row there and nothing else.
+test('a settled quest reward is shown once: in the pickup place when the town shows it, else the toast',async()=>{
+ for(const shown of [true,false]){
+  const raw=disk(),storage=slotStorage(raw,'test03',1),notices=[],toasts=[];
+  storage.setItem(main,JSON.stringify(road));
+  const {story}=open(storage,{extra:{noticeReward:text=>{notices.push(text);return shown;},toast:message=>toasts.push(message)}});
+  assert.equal(story.log.notify({type:'reach',map:'village'}).questDone,'M00');
+  await new Promise(resolve=>setTimeout(resolve,1500));
+  assert.equal(notices.length,1,'one reward notice');assert.match(notices[0],/30 G/);
+  assert.equal(toasts.length,shown?0:1,shown?'no second copy as a toast':'the toast when the town cannot show it');
+  story.dispose();
  }
 });

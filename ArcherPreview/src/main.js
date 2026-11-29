@@ -1991,7 +1991,7 @@ try {
       const {createRidingHorse}=await import('./v03/riding-horse.js');
       world.riding=createRidingHorse({world,audio,root:$('#app'),storage:v03Save.journey,player:()=>actor,diagnostics:frameDiagnostics,
         battle:()=>boss,canRam:()=>!!(world.v03?.playing&&!world.v03.story?.sceneActive&&boss.playerAlive&&!mapTransition?.busy),
-        forwardYaw:()=>config?.forwardYaw??0,tell:toast,riderAlive:()=>!controller?.dead&&boss.playerHp>0,
+        forwardYaw:()=>config?.forwardYaw??0,tell:text=>{if(world.v03?.playing&&world.v03.story?.flash)world.v03.story.flash(text);else toast(text);},riderAlive:()=>!controller?.dead&&boss.playerHp>0,
         ridingAllowed:(onArrival=false)=>!!(ready&&!loadingAsset&&world.v03?.playing&&(onArrival||
           !mapTransition?.busy&&!world.v03.blocksGame&&!world.v03.story?.sceneActive&&!input.suspended&&!controller?.captured&&!controller?.groggy))});
       boss.combat.onPlayerDamaged=world.riding.playerDamaged;
@@ -2040,6 +2040,7 @@ try {
       addPotions:count=>{if(townServices)return townServices.addPotions(count);if(!boss)return 0;const before=boss.potions.remaining;boss.potions.remaining=Math.min(POTION.uses,before+count);updateButtons();return boss.potions.remaining-before;},
       // Errands (v03/errands.js): bag items, village service events.
       grantItem:(id,count)=>{if(!townServices?.economy.grant(id,count))return false;townServices.apply();return true;},
+      noticeReward:text=>townServices?.noticeReward(text)===true,
       spendItem:(id,count)=>!!townServices?.economy.spend(id,count),itemCount:id=>townServices?.economy.state.bag[id]??0,
       // Jeffrey's defense errand: a lost stage puts the gear wear back as it was at the talk.
       gearCondition:()=>townServices?.economy.wearSnapshot()??null,restoreGearCondition:snapshot=>{if(townServices?.economy.restoreWear(snapshot))townServices.apply();},

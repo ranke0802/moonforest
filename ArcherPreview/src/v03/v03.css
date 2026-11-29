@@ -216,7 +216,7 @@ html[data-loading] .v03-hud{display:none}
 .v03-prompt-action{font-size:clamp(12px,calc(1.9vmin / var(--v03-ui,1)),14px);letter-spacing:.08em;color:#e8dfc8;opacity:.85}
 .v03-prompt-mark{position:absolute;right:12px;top:50%;margin-top:-9px;width:12px;height:18px;display:grid;place-items:center;font-size:14px;font-weight:700;color:#f2dc9c;text-shadow:1px 0 #0b080c,-1px 0 #0b080c,0 1px #0b080c,0 -1px #0b080c}
 .v03-prompt-mark[data-mark='!']{color:#bff0dc}
-.v03-banner{position:absolute;left:50%;top:clamp(70px,calc(16vh / var(--v03-ui,1)),130px);transform:translateX(-50%);padding:10px 26px;font-size:clamp(15px,calc(2.6vmin / var(--v03-ui,1)),20px);letter-spacing:.1em;white-space:nowrap;color:#fff4d6;background:linear-gradient(90deg,#0000,#0b0f0de6 18%,#0b0f0de6 82%,#0000);opacity:0}
+.v03-banner{position:absolute;left:50%;top:clamp(70px,calc(16vh / var(--v03-ui,1)),130px);transform:translateX(-50%);padding:10px 26px;font-size:clamp(15px,calc(2.6vmin / var(--v03-ui,1)),20px);letter-spacing:.1em;width:max-content;max-width:min(720px,calc(92vw / var(--v03-ui,1)));text-align:center;line-height:1.45;color:#fff4d6;background:linear-gradient(90deg,#0000,#0b0f0de6 18%,#0b0f0de6 82%,#0000);opacity:0}
 .v03-banner.is-shown{animation:v03-banner 3.6s ease forwards}
 @keyframes v03-banner{0%{opacity:0;transform:translate(-50%,8px)}12%,78%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-6px)}}
 .v03-dialogue{z-index:20005;display:flex;align-items:flex-end;justify-content:center;padding:0 16px max(22px,env(safe-area-inset-bottom));background:linear-gradient(0deg,#000000b0 0%,#00000000 46%)}
