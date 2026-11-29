@@ -23,6 +23,7 @@ import {createOrientationGate,isIos} from './orientation-gate.js';
 import {setupUiScale} from './ui-scale.js';
 import {setupAccessibility,disposeAccessibility,mountAccessibilitySettings} from './accessibility.js';
 import {mountPlayerTextureSettings} from './player-texture-choice.js';
+import {simplifyPlainsDistance} from './plains-distance-choice.js';
 import {createHudBlurDiagnostic} from './hud-blur-diagnostic.js';
 import {createVitalityHud} from './vitality-hud.js';
 import {createCombatTarget} from './combat-target.js';
@@ -545,6 +546,7 @@ export function setupV03(api){
  }
  function tidySettings(dialog){
   const host=dialog.querySelector('.settings-sections');if(!host)return;
+  simplifyPlainsDistance(dialog.querySelector('#plains-view-distance-select'),t);
   mountSlowFxSettings({doc,host,fx:slowFx,t});
   mountAccessibilitySettings({doc,host,t});
   mountPlayerTextureSettings({doc,host,t,storage:prefs});
