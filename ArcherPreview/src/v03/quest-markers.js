@@ -39,6 +39,10 @@ function glyphMaterial(scene,glyph){
  material.specularColor=Color3.Black();material.backFaceCulling=false;material.fogEnabled=false;material.freeze();
  return material;
 }
+// U02 (2026-11-29 player review): a mark the camera passed close to filled the top of the screen
+// with three big orange blocks. Nearer than NEAR_FULL metres a mark keeps the size it has on screen
+// at NEAR_FULL; nearer than NEAR_HIDE (inside the camera's own space, past the NPC's head) it is not drawn.
+export const MARKER_NEAR=Object.freeze({full:4.5,hide:1.6});
 export function createQuestMarkers(scene){
  const materials={},marks=new Map(),probes=new Map();
  const material=glyph=>materials[glyph]??=glyphMaterial(scene,glyph);
@@ -50,14 +54,24 @@ export function createQuestMarkers(scene){
    if(!mark){
     const mesh=MeshBuilder.CreatePlane(`v03-marker-${id}`,{width:.4,height:.4*MARKER_TEXELS.height/MARKER_TEXELS.width},scene);
     mesh.billboardMode=7;mesh.isPickable=false;mesh.doNotSyncBoundingInfo=true;mesh.alwaysSelectAsActiveMesh=true;mesh.renderingGroupId=1;
-    mark={mesh,glyph:null,x,y,z};marks.set(id,mark);
+    mark={mesh,glyph:null,x,y,z,size:1};marks.set(id,mark);
    }
    mark.x=x;mark.y=y;mark.z=z;
    if(mark.glyph!==glyph){mark.glyph=glyph;mark.mesh.material=material(glyph);}
    mark.mesh.setEnabled(true);
   },
   // A stepped bob (whole pixels, a few frames per step) suits the pixel glyph.
-  update(time){for(const [,mark] of marks)if(mark.glyph){const bob=Math.round(Math.sin(time*2.4+mark.x)*3)*.03;mark.mesh.position.set(mark.x,mark.y+bob,mark.z);}},
+  // Every frame: no allocation; the scale and visibility are written only when they change.
+  update(time){
+   const eye=scene.activeCamera?.globalPosition;
+   for(const [,mark] of marks)if(mark.glyph){
+    const bob=Math.round(Math.sin(time*2.4+mark.x)*3)*.03,y=mark.y+bob;mark.mesh.position.set(mark.x,y,mark.z);
+    let size=1,shown=true;
+    if(eye){const dx=mark.x-eye.x,dy=y-eye.y,dz=mark.z-eye.z,d=Math.sqrt(dx*dx+dy*dy+dz*dz);if(d<MARKER_NEAR.full)size=Math.round(d/MARKER_NEAR.full*50)/50;shown=d>MARKER_NEAR.hide;}
+    if(mark.size!==size){mark.size=size;mark.mesh.scaling.setAll(size);}
+    if(mark.mesh.isVisible!==shown)mark.mesh.isVisible=shown;
+   }
+  },
   clear(){for(const [,mark] of marks)mark.mesh.dispose();marks.clear();},
   // Builds the glyph shaders ahead of first use (see guide-wisp.js warm).
   // The probe planes stay (disabled) until dispose: Babylon 9.31 counts an
