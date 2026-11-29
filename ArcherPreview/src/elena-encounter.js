@@ -96,6 +96,9 @@ export class ElenaEncounter extends BossEncounter {
           this.chargeResolved=true;
           const from=this.actor.position.add(new Vector3(0,1,0));
           this.receiveBossHit({damage:MOURNING_MOVEMENT.chargeDamage,bodyContact:true,shieldContact:shieldIntercepts(from,player.position.add(new Vector3(0,playerDimensions(player).guardHeight,0)),shield),action:result,source:this.chargeOrigin});
+          // 0.3 from 30 %: the charge that struck ends there and the ring of loss follows at once
+          // (Astra 0024: she ran on about 1.7 m first). ringDue is never set in 0.2.
+          if(this.brain.ringDue&&this.brain.repositioning&&this.locomotion?.finish){this.locomotion.finish(this,result);return stop;}
         }
         this.chargePrevious?.copyFrom(this.actor.position);
       }

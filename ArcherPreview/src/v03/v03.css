@@ -309,7 +309,7 @@ html[lang=ko] .v03-confirm p{word-break:keep-all}
 @media (pointer:coarse),(max-height:520px){.v03-dialogue-portrait{height:90vh;max-width:48vw}}
 /* A full-body portrait stands on the box's top edge (dialogue.js measures the box: --v03-box-h) so the
    chair and the sword at it stay in sight. */
-.v03-dialogue-portrait[data-fit=full]{--v03-box-top:calc(max(22px,env(safe-area-inset-bottom)) + var(--v03-box-h,clamp(118px,calc(15vh / var(--v03-ui,1)),240px)) - 4px);bottom:var(--v03-box-top);height:min(86vh,calc(97vh - var(--v03-box-top)));max-width:48vw;-webkit-mask-image:none;mask-image:none}
+.v03-dialogue-portrait[data-fit=full]{--v03-box-top:calc(max(22px,env(safe-area-inset-bottom)) + var(--v03-box-h,clamp(118px,calc(15vh / var(--v03-ui,1)),240px)) + 6px);bottom:var(--v03-box-top);height:min(86vh,calc(97vh - var(--v03-box-top)));max-width:48vw;-webkit-mask-image:none;mask-image:none}
 
 /* Languages: the pixel UI font covers Korean and Latin; other scripts fall
    back per glyph to the platform's CJK/Vietnamese faces. */

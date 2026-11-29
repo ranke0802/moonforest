@@ -21,10 +21,11 @@ export const ELENA_FIGHT=Object.freeze({
  half:.5,veilAt:.9,reveal:1.7,veilCap:6,minCut:4,afterReveal:2,cutCap:8,pull:2.2,
  // Her fall: seconds of the witch's collapse before the veil, the longest wait for the saint,
  // the pauses before the rift and the shroud, the vanishing.
- collapse:2.2,swapWait:4,riftPause:.7,shroudPause:.5,vanish:[.5,.9,1.4],fallPull:1.4,
+ // The swap is asked for only once the veil is dark (its fade is .35 s: Astra 0024 saw opacity 0).
+ collapse:2.2,dark:.45,swapWait:4,revealAfter:.5,riftPause:.7,shroudPause:.5,vanish:[.5,.9,1.4],fallPull:2,
 });
 
-export function createElenaFight({api,doc=globalThis.document,line,say,onStage=()=>{},playScene=()=>Promise.resolve(),introduced=()=>false,ground=()=>0}){
+export function createElenaFight({api,doc=globalThis.document,line,say,onStage=()=>{},onCutEnd=()=>{},playScene=()=>Promise.resolve(),introduced=()=>false,ground=()=>0}){
  const F=ELENA_FIGHT;
  const cut={active:false,done:false,kind:null,time:0,revealAt:null,radius:null,limit:null,veil:null,veilOn:false,held:null,lineSaid:false,focus:{x:0,y:0,z:0,snap:false,altar:false}};
  const fall={phase:null,done:false,at:{x:0,z:0},away:{x:0,z:1},summoned:null,talking:false,blocks:[]};
@@ -68,6 +69,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,onStage=(
   for(const block of fall.blocks)block.dispose();fall.blocks.length=0;
   if(kind==='turn')cut.done=true;else if(kind==='fall'){fall.done=true;fall.phase=null;}
   api.input?.setSuspended?.(false);
+  onCutEnd(kind);
  }
  function common(dt,pull){
   cut.time+=dt;
@@ -106,8 +108,12 @@ export function createElenaFight({api,doc=globalThis.document,line,say,onStage=(
   switch(fall.phase){
    case 'collapse':{
     const p=second?.actor?.position;look(dt,p?.x??at.x,(p?.y??gy)+MOURNING_SIZE.bodyHeight*.4,p?.z??at.z);
-    if(now>=F.collapse){
-     veil(true);fall.phase='swap';cut.time=0;fall.summoned=null;
+    if(now>=F.collapse){veil(true);fall.phase='dark';cut.time=0;}
+    break;
+   }
+   case 'dark':{
+    if(now>=F.dark){
+     fall.phase='swap';cut.time=0;fall.summoned=null;
      // The saint again, where the witch fell (BossBattle hides the witch as she comes).
      Promise.resolve(api.battle?.activateResident?.(player,{reset:true,phase:1,home:{x:at.x,z:at.z}})).then(ok=>{fall.summoned=ok!==false;},()=>{fall.summoned=false;});
     }
@@ -116,8 +122,10 @@ export function createElenaFight({api,doc=globalThis.document,line,say,onStage=(
    case 'swap':{
     const saint=fall.summoned?findSaint():null;
     if(saint)hold(saint,'down');
-    if((fall.summoned!==null&&now>=.5)||now>=F.swapWait){
-     jump(at.x,gy+.7,at.z);veil(false);talk('elena-fall','rift');
+    // The veil lifts on her already down (held a few frames), or at the cap.
+    if((fall.summoned!==null&&(cut.held||fall.summoned===false)&&now>=F.revealAfter)||now>=F.swapWait){
+     // Low focus: the bodies on the ground sit above the talk box on a phone (Astra 0024).
+     jump(at.x,gy-.2,at.z);veil(false);talk('elena-fall','rift');
     }
     break;
    }
@@ -127,7 +135,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,onStage=(
      const a=fall.away,qx=at.x+a.x*2.2,qz=at.z+a.z*2.2;
      block('rift',qx+a.x*.7,qz+a.z*.7,Math.atan2(a.x,a.z)+Math.PI/2);block('vivian',qx,qz,Math.atan2(-a.x,-a.z));
     }
-    look(dt,at.x+fall.away.x*1.1,gy+1.1,at.z+fall.away.z*1.1);
+    look(dt,at.x+fall.away.x*1.1,gy+.3,at.z+fall.away.z*1.1);
     if(now>=F.riftPause)talk('elena-vivian','shroud');
     break;
    }
@@ -178,6 +186,16 @@ export function createElenaFight({api,doc=globalThis.document,line,say,onStage=(
     let ax=from?p.x-from.x:0,az=from?p.z-from.z:1;const n=Math.hypot(ax,az)||1;fall.away.x=ax/n;fall.away.z=az/n;
     fall.phase='collapse';start('fall',p.x,p.y+2,p.z);updateFall(0,second);
    }
+  },
+  // story.js: the witch's defeat counts for M08 only when her fall has played (Astra 0024: the quest
+  // was done 33 ms after the blow, so a save then skipped the ending).
+  // Only when her fall plays or is about to (the witch is down); otherwise the defeat counts at once.
+  holdsDefeat(step){
+   if(!isFightStep(step)||stage!==2||fall.done)return false;
+   if(fall.phase!==null)return true;
+   const foes=api.battle?.encounters;
+   if(foes)for(let i=0;i<foes.length;i++){const foe=foes[i];if(foe.kind==='elena'&&foe.phase===2&&foe.active&&foe.brain&&foe.brain.hp<=0)return true;}
+   return false;
   },
   // story.js and main.js: once she is taken (M08 done), her resident does not come back.
   residentWanted(done){return !done&&!fall.done;},

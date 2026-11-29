@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {parseHTML} from 'linkedom';
+import {readFileSync} from 'node:fs';
 import {NullEngine,Scene} from '@babylonjs/core';
 import {ElenaBrain,ELENA_SPELLS,MOURNING_SPELLS} from '../src/elena-spec.js';
 import {createElenaFight,ELENA_FIGHT} from '../src/v03/elena-fight.js';
@@ -36,19 +37,19 @@ function rig(){
  const {document}=parseHTML('<html><body></body></html>');
  const foe=(phase,hp)=>({kind:'elena',phase,active:true,engaged:false,risesAgain:phase===1,onTransform:phase===1?()=>{}:undefined,
   brain:{hp,maxHp:hp,idle:'idle'},actor:{position:{x:29,y:0,z:-25.5}},animator:{clips:[],transition(c){this.clips.push(c);},update(){}}});
- const calls=[],hidden=[];let closeTalk=null;
+ const calls=[],hidden=[],ended=[];let closeTalk=null;
  const battle={encounters:[],combat:{invulnerable:0},residentPhase:1,combatCount:0,
   activateResident(player,options){calls.push(options);const saint=foe(1,1200);saint.actor.position={x:options.home.x,y:0,z:options.home.z};saint.brain.durations={Knock_Down:2};this.encounters.splice(0,this.encounters.length,saint);this.residentPhase=1;return Promise.resolve(true);},
   hide(){hidden.push(this.encounters.length);for(const f of this.encounters)f.active=false;this.encounters.length=0;}};
  const camera={radius:6,upperRadiusLimit:6,target:{x:20,y:1,z:-20}},suspended=[],said=[],stages=[],played=[];let intro=false;
  const engine=new NullEngine(),scene=new Scene(engine);
  const api={battle,world:{camera,scene},input:{setSuspended:on=>suspended.push(on)}};
- const fight=createElenaFight({api,doc:document,line:(id,i)=>`${id}:${i}`,say:(m,text)=>said.push([text,m.visual.height]),onStage:s=>stages.push(s),playScene:id=>{played.push(id);return new Promise(resolve=>{closeTalk=resolve;});},introduced:()=>intro});
+ const fight=createElenaFight({api,doc:document,line:(id,i)=>`${id}:${i}`,say:(m,text)=>said.push([text,m.visual.height]),onStage:s=>stages.push(s),onCutEnd:kind=>ended.push(kind),playScene:id=>{played.push(id);return new Promise(resolve=>{closeTalk=resolve;});},introduced:()=>intro});
  const step=chapter1.QUESTS.find(q=>q.id==='M08').steps[0];
  const player={position:{x:29,y:0,z:-20}};
  const frame=(dt=.1,map='witch-cave',s=step)=>fight.update(dt,{mapId:map,step:s,player});
  const tick=async(n,dt=.1)=>{for(let i=0;i<n;i++){frame(dt);for(let k=0;k<4;k++)await Promise.resolve();}};
- return {document,foe,battle,camera,suspended,said,stages,played,fight,step,frame,tick,scene,engine,calls,hidden,close:()=>{closeTalk?.();closeTalk=null;},setIntro:v=>{intro=v;}};
+ return {document,foe,battle,camera,suspended,said,stages,played,fight,step,frame,tick,scene,engine,calls,hidden,ended,close:()=>{closeTalk?.();closeTalk=null;},setIntro:v=>{intro=v;}};
 }
 
 test('M08 data: the talk at her altar, two objectives, five-language lines',()=>{
@@ -57,6 +58,11 @@ test('M08 data: the talk at her altar, two objectives, five-language lines',()=>
  for(const [id,n] of [['elena-start',6],['elena-half',1],['elena-turn',1],['elena-fall',4],['elena-vivian',3],['elena-shroud',3],['elena-gone',1]])assert.equal(chapter1.DIALOGUES[id].length,n,id);
  assert.equal(chapter1.DIALOGUES['elena-end'],undefined,'she is not killed: Vivian takes her (CAVE-DUNGEON-BRIEF)');
  assert.ok(chapter1.DIALOGUES['elena-vivian'].some(l=>l.who==='비비앙')&&chapter1.DIALOGUES['inn-ending'].some(l=>/비비앙/.test(l.text)),'the inn hears who took her');
+ // Astra 0024: M08 is done only after her fall plays (a save right after the blow skipped it); a charge that strikes ends there.
+ const story=readFileSync(new URL('../src/v03/story.js',import.meta.url),'utf8'),encounter=readFileSync(new URL('../src/elena-encounter.js',import.meta.url),'utf8');
+ assert.match(story,/if\(event\.kind==='elena'&&event\.phase===2&&elenaFight\.holdsDefeat\(step\)\)\{heldDefeat=row;return;\}/);
+ assert.match(story,/const row=heldDefeat;heldDefeat=null;hud\.holdBanner\(1\.6\);emit\(row\);/);
+ assert.match(encounter,/if\(this\.brain\.ringDue&&this\.brain\.repositioning&&this\.locomotion\?\.finish\)\{this\.locomotion\.finish\(this,result\);return stop;\}/);
 });
 
 test('stages, the half line, the turn cut and her fall with Vivian',async()=>{
@@ -84,8 +90,10 @@ test('stages, the half line, the turn cut and her fall with Vivian',async()=>{
  // the shroud, the vanishing; then everything handed back.
  witch.actor.position={x:31,y:0,z:-24};witch.brain.hp=0;await r.tick(1);
  assert.equal(r.fight.cutActive,true);assert.deepEqual(r.suspended.slice(2),[true]);
- await r.tick(23);assert.deepEqual(r.calls,[{reset:true,phase:1,home:{x:31,z:-24}}]);
- assert.ok(r.document.querySelector('.v03-turn-veil').classList.contains('is-on'));
+ assert.equal(r.fight.holdsDefeat(r.step),true,'M08 waits for her fall to play');
+ await r.tick(23);assert.ok(r.document.querySelector('.v03-turn-veil').classList.contains('is-on'));
+ assert.deepEqual(r.calls,[],'the saint is asked for only once the veil is dark');
+ await r.tick(5);assert.deepEqual(r.calls,[{reset:true,phase:1,home:{x:31,z:-24}}]);
  await r.tick(6);const fallen=r.battle.encounters[0];
  assert.equal(typeof fallen.storyHold,'function');fallen.storyHold(.1);assert.equal(fallen.animator.clips.at(-1),'Knock_Down');
  assert.deepEqual(r.played,['elena-fall']);await r.tick(5);assert.deepEqual(r.played,['elena-fall'],'the talk holds the scene');
@@ -97,6 +105,7 @@ test('stages, the half line, the turn cut and her fall with Vivian',async()=>{
  assert.deepEqual(r.played,['elena-fall','elena-vivian','elena-shroud','elena-gone']);
  r.close(); await r.tick(2);assert.equal(r.fight.cutActive,false);assert.deepEqual(r.suspended.slice(2),[true,false]);
  assert.equal(r.camera.radius,6);assert.equal(r.camera.upperRadiusLimit,6,'the zoom limit is back');assert.equal(r.document.querySelector('.v03-turn-veil'),null);
+ assert.equal(r.fight.holdsDefeat(r.step),false);assert.deepEqual(r.ended,['turn','fall']);
  assert.equal(r.fight.residentWanted(false),false,'she does not come back to the altar');assert.equal(r.fight.residentWanted(true),false);
  // Leaving the cave lets go of everything; a later visit asks the quest log (M08 done: not wanted).
  r.frame(.1,'monster-forest');assert.equal(r.fight.stage,0);assert.equal(r.fight.retryPhase(),1);assert.equal(r.fight.residentWanted(false),true);

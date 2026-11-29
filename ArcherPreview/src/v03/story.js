@@ -392,8 +392,15 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  // M08: Elena's fight beats and her fall (elena-fight.js). Its lines are story dialogues, so they
  // are translated like the rest. The cut holds the input; a scene talk does not hand it back.
  const elenaFight=createElenaFight({api,doc,line:(id,index)=>content.DIALOGUES[id]?.[index]?.text??'',
-  say:(member,text,seconds)=>{if(text)sayOver(member,text,seconds);},onStage:()=>refresh(),playScene:sceneTalk,ground:(x,z)=>heightAt(x,z),
+  say:(member,text,seconds)=>{if(text)sayOver(member,text,seconds);},onStage:()=>refresh(),playScene:sceneTalk,ground:(x,z)=>heightAt(x,z),onCutEnd:fallEnded,
   introduced:()=>staged.introduced.has(ELENA_FIGHT.quest+'/'+ELENA_FIGHT.step)});
+ // Her fall has played: the held defeat finishes M08 now; the level-up waits for the quest card
+ // and the rewards (Astra 0024: all three started together when control came back).
+ let heldDefeat=null;
+ function fallEnded(kind){
+  if(kind!=='fall'||!heldDefeat)return;
+  const row=heldDefeat;heldDefeat=null;hud.holdBanner(1.6);emit(row);
+ }
  function sceneTalk(id){
   const lines=content.DIALOGUES[id];if(!lines?.length||disposed)return Promise.resolve(null);
   talking=true;return dialogue.play(lines).catch(()=>null).finally(()=>{talking=false;});
@@ -1839,7 +1846,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
    if(scene.active){try{endScene();}catch(error){console.warn('[MoonForest 0.3] scene left open',error);scene.active=false;showPlayer(true);api.input.setSuspended(false);}}
    scene.pending=false;scene.pendingFor=0;
    try{dialogue.cancel();}catch{/* nothing open */}talking=false;
-   elenaFight.reset();
+   elenaFight.reset();heldDefeat=null;
    clearCast();mapId=null;started=false;
    api.onTownEvent?.(null);hud.setQuestPages(null);errandMarks.clear();waves.stop();
    guide.visual?.hide();guide.key=null;guide.shown=false;
@@ -1858,6 +1865,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
    if(!started||!event)return;
    const step=log.step(),row={type:'defeat',kind:event.family&&step?.kind===event.family?event.family:event.kind,family:event.family??null,source:event.kind,actor:event.actorDefinitionId??null,map:mapId};
    if(event.kind)visitKills.add(event.kind);
+   if(event.kind==='elena'&&event.phase===2&&elenaFight.holdsDefeat(step)){heldDefeat=row;return;}
    if(!step?.phase||event.phase===step.phase)emit(row);else errandEvent(row);
   },
   // Called behind the prologue: scenery and the path grid are ready before
