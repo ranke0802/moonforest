@@ -21,16 +21,24 @@ test('everything a talk hides is hidden during the opening scene too, and the to
  assert.match(text,/opacity:0!important/);assert.match(text,/pointer-events:none!important/);
 });
 
-// U27 (2026-11-29): the lesson words sat at 30% of the height, on the wolf and the driver in
-// front of the hero. They stay big and centred, higher up; the banner yields the top edge.
-test('the lesson line sits in the upper middle and the banner moves out of its way',()=>{
- const decls=sel=>{const out=[];css.walkRules(r=>{if(r.selector===sel)r.walkDecls('top',d=>out.push({value:d.value,media:r.parent?.type==='atrule'?r.parent.params:''}));});return out;};
- const hint=decls('.v03-hint');
- const base=hint.find(d=>!d.media),touch=hint.find(d=>/coarse/.test(d.media));
- assert.match(base.value,/15vh/);assert.doesNotMatch(base.value,/30%/);
- assert.equal(touch.value,'max(64px,15%)');
- const banner=decls('.v03-hud:has(.v03-hint:not([hidden])) .v03-banner');
+// U27 (2026-11-29) and Astra 0019: the lesson words sat on the wolf ahead of the hero, first at 30%
+// of the height, then in the upper middle (PC 2/15, touch 15/15 frames). A PC shows them under the
+// hero above the bottom edge; touch, under the quest panel on the left (its end measured by
+// play-hud.js). The banner still yields the top edge. Measured in Chrome with the real stylesheets
+// against Astra's wolf and driver boxes: no overlap at 1280x720 and 760x350.
+test('the lesson line sits under the hero on a PC and under the quest on touch; the banner moves out of its way',()=>{
+ const decls=(sel,prop)=>{const out=[];css.walkRules(r=>{if(r.selector===sel)r.walkDecls(prop,d=>out.push({value:d.value,media:r.parent?.type==='atrule'?r.parent.params:''}));});return out;};
+ const base=decls('.v03-hint','bottom').find(d=>!d.media);
+ assert.match(base.value,/12vh/);
+ assert.equal(decls('.v03-hint','top').filter(d=>!d.media).length,0,'nothing pins a PC line to the top');
+ const touchTop=decls('.v03-hint','top').find(d=>/coarse/.test(d.media));
+ assert.match(touchTop.value,/var\(--v03-quest-end/);
+ assert.equal(decls('.v03-hint','left').find(d=>/coarse/.test(d.media))?.value,'max(18px,env(safe-area-inset-left))');
+ const banner=decls('.v03-hud:has(.v03-hint:not([hidden])) .v03-banner','top');
  assert.ok(banner.some(d=>!d.media),'on every screen, not only touch');
+ // A spoken line on a short PC window rises above the lesson line; the talk prompt follows the line.
+ assert.match(decls('.v03-caption','bottom')[0].value,/var\(--v03-caption-bottom\)/);
+ assert.match(decls('.v03-hud.has-caption .v03-prompt','bottom')[0].value,/var\(--v03-caption-bottom\)/);
 });
 
 // U29 (2026-11-29): in a fight a tip card on a PC window keeps to the right edge (measured with the
@@ -39,4 +47,27 @@ test('in a fight the tip card on a PC window is narrower and keeps to the right 
  let rule=null;css.walkRules(r=>{if(r.selector==='html[data-v03-combat] .v03-tip')rule=r;});
  assert.ok(rule);assert.equal(rule.parent.type,'atrule');assert.match(rule.parent.params,/not \(pointer:coarse\)/,'touch keeps its top card');
  let width='';rule.walkDecls('width',d=>{width=d.value;});assert.match(width,/26vw/);
+});
+
+// 0019: play-hud keeps --v03-quest-end on the HUD where the quest panel ends, read only when the
+// panel changes size or the window does, and lets go of both watchers on dispose.
+test('the HUD tracks where the quest panel ends without reading layout every frame',async()=>{
+ const {parseHTML}=await import('linkedom');const {createPlayHud}=await import('../src/v03/play-hud.js');
+ const {document}=parseHTML('<html><body></body></html>');
+ const watched=[];let resize=null,removed=null;
+ // The page's window as play-hud sees it (doc.defaultView), with a ResizeObserver and resize events to drive.
+ const view={performance:globalThis.performance,matchMedia:()=>({matches:false})};
+ view.ResizeObserver=class{constructor(cb){this.cb=cb;}observe(node){watched.push([this,node]);}disconnect(){watched.length=0;}};
+ view.addEventListener=(type,fn)=>{if(type==='resize')resize=fn;};view.removeEventListener=(type,fn)=>{if(type==='resize')removed=fn;};
+ Object.defineProperty(document,'defaultView',{configurable:true,get:()=>view});
+ const hud=createPlayHud({doc:document});
+ const quest=document.querySelector('.v03-quest');let bottom=131.4,reads=0;
+ quest.getBoundingClientRect=()=>{reads++;return {bottom,height:40};};
+ assert.equal(watched.length,1);assert.equal(watched[0][1],quest);
+ hud.setQuest('늑대와 마차','늑대를 물리치기 (0/1)');for(let i=0;i<30;i++)hud.setHint('이동','W A S D');
+ assert.equal(reads,0,'no layout read from frame calls');
+ watched[0][0].cb();assert.equal(hud.element.style.getPropertyValue('--v03-quest-end'),'131px');
+ bottom=98;resize();assert.equal(hud.element.style.getPropertyValue('--v03-quest-end'),'98px');
+ hud.setQuest(null,null);watched[0][0].cb();assert.equal(hud.element.style.getPropertyValue('--v03-quest-end'),'','a hidden panel leaves the CSS fallback');
+ hud.dispose();assert.equal(watched.length,0);assert.equal(removed,resize);
 });
