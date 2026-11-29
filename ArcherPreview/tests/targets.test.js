@@ -127,3 +127,21 @@ test('replacement model removes old dummy pieces and retains flash, sway and pla
  f.training.dispose();assert.equal(outline.isDisposed(),true);
  f.close();
 });
+
+// 2026-11-29 (user): 0.3 has no practice scarecrow on any map; 0.2 keeps it.
+test('0.3 builds no practice target, and the game calls still work with none',async()=>{
+  const {NullEngine:Engine,Scene:S,Vector3:V}=await import('@babylonjs/core');
+  const {createTrainingTargets:create,TRAINING_DEFINITIONS}=await import('../src/targets.js');
+  const engine=new Engine(),scene=new S(engine);
+  try{
+    const none=create(scene,null,()=>{},null,{definitions:[]});
+    assert.equal(none.targets.length,0);assert.equal(scene.meshes.length,0,'no scarecrow mesh');
+    assert.equal(none.selectNearest(new V(0,0,0)),null);assert.equal(none.setSelected(null),null);
+    none.relocate({x:3,z:4});none.update?.(.016);
+    const legacy=create(scene,null,()=>{},null);
+    assert.deepEqual(legacy.targets.map(t=>t.id),TRAINING_DEFINITIONS.map(d=>d.id),'0.2 keeps its scarecrow');
+  }finally{engine.dispose();}
+  const {readFileSync}=await import('node:fs'),main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+  assert.match(main,/createTrainingTargets\(world\.scene, world\.shadows,damageFeedback,world\.terrain,world\.gameplayV03\?\{definitions:\[\]\}:undefined\)/);
+  assert.match(main,/if\(!world\.gameplayV03\)await loadVillageTrainingTarget\(world,training\);/);
+});

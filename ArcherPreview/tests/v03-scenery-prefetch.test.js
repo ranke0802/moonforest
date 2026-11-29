@@ -36,7 +36,9 @@ test('0.3 prepares only used inputs, while the real GLTF hook still selects each
   try{
     KhronosTextureContainer2.URLConfig=Object.freeze({...urls});
     await boot();await world.prefetchResources(grass.resources);
-    assert.ok(originals.every(path=>checked.includes(path)));
+    assert.ok(checked.includes(originals[0]),'the grass JPG stays in the plan');
+    // 0.3 has no practice scarecrow (user, 2026-11-29): none of its files is in the startup plan.
+    assert.ok(!target.resources.some(path=>checked.includes(path)||fetched.includes(path)),'no scarecrow file at 0.3 startup');
   }finally{KhronosTextureContainer2.URLConfig=urls;}
   for(const path of originals)cached.delete(path);
   checked.length=0;

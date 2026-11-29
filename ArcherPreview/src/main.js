@@ -865,7 +865,8 @@ async function loadCharacter() {
     if(isVillage()){
       await loadVillage(world);
       await world.loadAuthoredMap?.();
-      await loadVillageTrainingTarget(world,training);
+      // 0.3 has no practice scarecrow (user, 2026-11-29): its model is not loaded either.
+      if(!world.gameplayV03)await loadVillageTrainingTarget(world,training);
     }
     else await loadTrainingGround(world,training);
     await migrateCachedGlb(config, manifestUrl);
@@ -1483,7 +1484,7 @@ try {
     const targetStop=!controller.captured&&!controller.staggerRemaining&&(!cast||controller.action?.greatAttack===cast)?training.melee(sample,boss.combat.onBladeContact,world.navigation):0;
     if(isV2())controller.pauseOnImpact(Math.max(bossStop||0,targetStop||0));
   });
-  training = createTrainingTargets(world.scene, world.shadows,damageFeedback,world.terrain);
+  training = createTrainingTargets(world.scene, world.shadows,damageFeedback,world.terrain,world.gameplayV03?{definitions:[]}:undefined);
   world.trainingTargets=training;
   training.relocate(world.trainingSpawn);
   projectiles = createProjectiles(world.scene, target => training.hit(target));

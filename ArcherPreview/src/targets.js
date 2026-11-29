@@ -3,7 +3,11 @@ import { MeleeContactGate } from './melee-collision.js';
 import { attachCharacterOutlines } from './character-outlines.js';
 
 /** One stationary practice target. All positions and distances use scene metres. */
-export function createTrainingTargets(scene, shadows, onDamage = () => {}, terrain) {
+export const TRAINING_DEFINITIONS = Object.freeze([
+  Object.freeze({ id: 'dummy-south', name: '남쪽 허수아비', position: [-1, 0, -4], cloth: [.34, .41, .28] }),
+]);
+// definitions: 0.3 passes [] (no practice scarecrow on any map; user, 2026-11-29).
+export function createTrainingTargets(scene, shadows, onDamage = () => {}, terrain, { definitions = TRAINING_DEFINITIONS } = {}) {
   const materials = [];
   const casters = [];
   const records = [];
@@ -26,10 +30,6 @@ export function createTrainingTargets(scene, shadows, onDamage = () => {}, terra
   const ivory = material('target-ivory', [.87, .82, .66]);
   const violet = material('target-violet', [.26, .17, .4]);
   const hat = material('hat', [.24, .19, .32]);
-
-  const definitions = [
-    { id: 'dummy-south', name: '남쪽 허수아비', position: [-1, 0, -4], cloth: [.34, .41, .28] },
-  ];
 
   for (const definition of definitions) {
     const prefix = `training-${definition.id}`;

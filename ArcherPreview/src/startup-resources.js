@@ -96,7 +96,7 @@ export async function prepareStartupResources(world,playerUrl,onProgress,onStrea
     }));
     check();
   }
-  const resources=[...loadingArtResources,...player.resources,...village.resources,...ground.resources,...(resident?.resources??[]),...(world.cave?[]:[sky.texture]),...environment.assets.scarecrow.resources,...Object.values(ktx.urls),meshopt.url];
+  const resources=[...loadingArtResources,...player.resources,...village.resources,...ground.resources,...(resident?.resources??[]),...(world.cave?[]:[sky.texture]),...(world.gameplayV03?[]:environment.assets.scarecrow.resources),...Object.values(ktx.urls),meshopt.url];
   await prepareDownloads(world,base,sizes,resources,village.plan,onProgress,onStream,context);
   return player;
   },options);
