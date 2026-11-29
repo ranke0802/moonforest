@@ -98,8 +98,8 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
  // Touch: the attack button stands in for the prompt while one can be acted on (interact-button.js).
  const interactButton=createInteractButton({doc,onInteract});
  const last={title:null,objective:null,hint:null,hintHow:null,prompt:null,ring:null,bubble:null,bubbleX:NaN,bubbleY:NaN,bubbleHalf:0,bubbleTall:0};
- // The bubble's centre while it is placed (device coordinates), reused (no allocation per frame).
- const bubbleSpot={x:0,y:0};
+ // Steps from the bubble's place toward the screen's middle when the HUD covers it (U40).
+ const BUBBLE_STEPS=16;
  // Combat (2026-11-27 player review, 844×390: health, stamina, the quest and hit numbers
  // crowded the left side in a fight). Engaged, the quest folds to its one objective line
  // and the page strip steps aside (v03.css "Combat HUD"). It folds at once and opens again
@@ -156,9 +156,15 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
   moveBubble(x,y,width,height,space=null){
    const half=Math.max(90,last.bubbleHalf+10),lift=last.bubbleTall+9;
    let px=Math.max(half,Math.min(width-half,x)),py=Math.max(Math.max(64,lift+10),Math.min(height-40,y));
-   if(space&&width>0&&height>0){
-    bubbleSpot.x=px/width*2-1;bubbleSpot.y=1-(py-lift/2)/height*2;
-    if(space.avoid(bubbleSpot)){px=Math.max(half,Math.min(width-half,(bubbleSpot.x+1)/2*width));py=Math.max(lift+10,Math.min(height-40,(1-bubbleSpot.y)/2*height+lift/2));}
+   if(space&&width>0&&height>0&&space.covers){
+    // The whole body, not only its middle: slide toward the screen's middle until no corner is on a HUD box.
+    const cx=px/width*2-1,cy=1-(py-9-last.bubbleTall/2)/height*2,hx=(last.bubbleHalf+6)/width*2,hy=(last.bubbleTall/2+6)/height*2;
+    for(let i=0;i<=BUBBLE_STEPS;i++){
+     const k=1-i/BUBBLE_STEPS,x=cx*k,y=cy*k;
+     if(space.covers(x-hx,y+hy)||space.covers(x+hx,y+hy)||space.covers(x-hx,y-hy)||space.covers(x+hx,y-hy)||space.covers(x,y))continue;
+     if(i){px=Math.max(half,Math.min(width-half,(x+1)/2*width));py=Math.max(lift+10,Math.min(height-40,(1-y)/2*height+9+last.bubbleTall/2));}
+     break;
+    }
    }
    px=Math.round(px);py=Math.round(py);
    if(px===last.bubbleX&&py===last.bubbleY)return;last.bubbleX=px;last.bubbleY=py;

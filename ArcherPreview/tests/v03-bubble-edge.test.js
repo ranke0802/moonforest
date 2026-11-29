@@ -22,10 +22,12 @@ test('a bubble off the left edge stays whole on screen',()=>{
  h.moveBubble(1400,200,800,400);assert.equal(at()[0],650);
 });
 
-test('a bubble over a HUD box slides toward the middle; nothing moves when the place is free',()=>{
+test('a bubble whose body touches a HUD box slides toward the middle until no corner does',()=>{
  const {h,at}=hud(200,50);h.setBubble('살려 주세요!');
- const calls=[];const space={avoid(p){calls.push([p.x,p.y]);if(p.x<-.5){p.x*=.4;p.y*=.4;return true;}return false;}};
+ // a quest panel: x -1..-0.55, y 0.2..0.7 in device coordinates
+ const space={covers:(x,y)=>x>-1&&x<-.55&&y>.2&&y<.7};
  h.moveBubble(-400,120,800,400,space);
- const [x]=at();assert.ok(x>110,'pushed out of the panel: '+x);assert.equal(calls.length,1);
+ const [x,y]=at(),left=(x-100)/800*2-1,top=1-(y-9-50)/400*2,bottom=1-(y-9)/400*2;
+ assert.ok(left>=-.55||bottom>=.7||top<=.2,'clear of the panel: '+[x,y]);
  h.moveBubble(400,200,800,400,space);assert.equal(at()[0],400,'free: where the projection put it');
 });
