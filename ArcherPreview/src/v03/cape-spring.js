@@ -12,8 +12,9 @@
 // when the body moves or turns, swings past and settles, streams back a
 // little when running, and breathes in a light wind when idle. The top row
 // stays where the clip puts it.
-//   - No stretching: a point is never further from the one above it than the
-//     clip has it (so the cloth cannot pull like cheese).
+//   - No stretching: a point is never further from the one above it, or from
+//     its neighbours in the row, than the clip has it (so the cloth cannot pull
+//     like cheese, down or across).
 //   - A leash: a point never strays more than a few centimetres (more toward
 //     the hem) from its baked place.
 //   - A few spheres (hips, spine, thighs, calves) keep it out of the body.
@@ -42,7 +43,7 @@ export function createCapeSim({rows=CAPE_ROWS,cols=CAPE_COLS,tuning=CAPE_TUNING}
  const count=rows*cols,rest=new Float32Array(count*3),was=new Float32Array(count*3),pos=new Float32Array(count*3),vel=new Float32Array(count*3);
  const spring=new Float32Array(rows),damp=new Float32Array(rows),leash=new Float32Array(rows);
  for(let r=1;r<rows;r++){const k=(r-1)/Math.max(1,rows-2);spring[r]=tuning.springTop+(tuning.springHem-tuning.springTop)*k;damp[r]=2*tuning.damping*Math.sqrt(spring[r]);leash[r]=tuning.leashTop+tuning.leashStep*r;}
- const end=new Float32Array(count*3);let started=false,clock=0;
+ const end=new Float32Array(count*3),row=new Float32Array(cols*3),down=new Float32Array(cols),across=new Float32Array(cols);let started=false,clock=0;
  function reset(){pos.set(rest);was.set(rest);vel.fill(0);started=true;}
  // One step of h seconds toward `rest` (already this frame's baked places).
  function advance(h,colliders,colliderCount){
@@ -50,7 +51,7 @@ export function createCapeSim({rows=CAPE_ROWS,cols=CAPE_COLS,tuning=CAPE_TUNING}
   for(let r=1;r<rows;r++){
    const k=spring[r],c=damp[r],reach=leash[r],gust=tuning.gust*r/(rows-1);
    for(let col=0;col<cols;col++){
-    const i=(r*cols+col)*3,up=i-cols*3;
+    const i=(r*cols+col)*3,up=i-cols*3,o=col*3;
     // Where the clip moves this point this step: damping works against that, not against the world.
     const rvx=(rest[i]-was[i])/h,rvy=(rest[i+1]-was[i+1])/h,rvz=(rest[i+2]-was[i+2])/h;
     let vx=vel[i],vy=vel[i+1],vz=vel[i+2];
@@ -65,12 +66,37 @@ export function createCapeSim({rows=CAPE_ROWS,cols=CAPE_COLS,tuning=CAPE_TUNING}
     let dx=x-rest[i],dy=y-rest[i+1],dz=z-rest[i+2],d=Math.hypot(dx,dy,dz);
     if(d>reach){const s=reach/d;x=rest[i]+dx*s;y=rest[i+1]+dy*s;z=rest[i+2]+dz*s;}
     // Out of the body.
-    for(let n=0;n<colliderCount;n++){const o=n*4,radius=colliders[o+3];dx=x-colliders[o];dy=y-colliders[o+1];dz=z-colliders[o+2];d=dx*dx+dy*dy+dz*dz;
-     if(d<radius*radius&&d>1e-10){const s=radius/Math.sqrt(d);x=colliders[o]+dx*s;y=colliders[o+1]+dy*s;z=colliders[o+2]+dz*s;}}
-    // No stretching: never further from the point above than the clip has it (the row above is final by now).
-    const limit=Math.hypot(rest[i]-rest[up],rest[i+1]-rest[up+1],rest[i+2]-rest[up+2])*tuning.stretch;
-    dx=x-pos[up];dy=y-pos[up+1];dz=z-pos[up+2];d=Math.hypot(dx,dy,dz);
-    if(d>limit&&d>1e-8){const s=limit/d;x=pos[up]+dx*s;y=pos[up+1]+dy*s;z=pos[up+2]+dz*s;}
+    for(let n=0;n<colliderCount;n++){const o4=n*4,radius=colliders[o4+3];dx=x-colliders[o4];dy=y-colliders[o4+1];dz=z-colliders[o4+2];d=dx*dx+dy*dy+dz*dz;
+     if(d<radius*radius&&d>1e-10){const s=radius/Math.sqrt(d);x=colliders[o4]+dx*s;y=colliders[o4+1]+dy*s;z=colliders[o4+2]+dz*s;}}
+    row[o]=x;row[o+1]=y;row[o+2]=z;
+   }
+   // No stretching across (U43, 2026-11-29): neighbouring columns never further apart than the clip
+   // has them. Each lagged on its own leash, so a turning dodge pulled the hem half again as wide.
+   // Both ends of a long link move halfway (one sweep each way), then no stretching down: never
+   // further from the point above than the clip has it (the row above is final by now). Twice, as
+   // each undoes a little of the other.
+   for(let col=0;col<cols;col++){
+    const i=(r*cols+col)*3,up=i-cols*3;let dx=rest[i]-rest[up],dy=rest[i+1]-rest[up+1],dz=rest[i+2]-rest[up+2];
+    down[col]=Math.sqrt(dx*dx+dy*dy+dz*dz)*tuning.stretch;
+    if(col<cols-1){dx=rest[i+3]-rest[i];dy=rest[i+4]-rest[i+1];dz=rest[i+5]-rest[i+2];across[col]=Math.sqrt(dx*dx+dy*dy+dz*dz)*tuning.stretch;}
+   }
+   for(let pass=0;pass<2;pass++){
+    for(let sweep=0;sweep<2;sweep++)for(let n=0;n<cols-1;n++){
+     const col=sweep?cols-2-n:n,a=col*3,b=a+3,limit=across[col];
+     const dx=row[b]-row[a],dy=row[b+1]-row[a+1],dz=row[b+2]-row[a+2],dd=dx*dx+dy*dy+dz*dz;
+     if(dd>limit*limit&&dd>1e-16){const d=Math.sqrt(dd),s=(d-limit)/d*.5;row[a]+=dx*s;row[a+1]+=dy*s;row[a+2]+=dz*s;row[b]-=dx*s;row[b+1]-=dy*s;row[b+2]-=dz*s;}
+    }
+    for(let col=0;col<cols;col++){
+     const up=((r-1)*cols+col)*3,o=col*3,limit=down[col];
+     const dx=row[o]-pos[up],dy=row[o+1]-pos[up+1],dz=row[o+2]-pos[up+2],dd=dx*dx+dy*dy+dz*dz;
+     if(dd>limit*limit&&dd>1e-16){const s=limit/Math.sqrt(dd);row[o]=pos[up]+dx*s;row[o+1]=pos[up+1]+dy*s;row[o+2]=pos[up+2]+dz*s;}
+    }
+   }
+   for(let col=0;col<cols;col++){
+    const i=(r*cols+col)*3,o=col*3;let x=row[o],y=row[o+1],z=row[o+2];
+    // The body has the last word: a link pulled back into a hip or a thigh is pushed out again.
+    for(let n=0;n<colliderCount;n++){const o4=n*4,radius=colliders[o4+3],dx=x-colliders[o4],dy=y-colliders[o4+1],dz=z-colliders[o4+2],d=dx*dx+dy*dy+dz*dz;
+     if(d<radius*radius&&d>1e-10){const s=radius/Math.sqrt(d);x=colliders[o4]+dx*s;y=colliders[o4+1]+dy*s;z=colliders[o4+2]+dz*s;}}
     vel[i]=(x-pos[i])/h;vel[i+1]=(y-pos[i+1])/h;vel[i+2]=(z-pos[i+2])/h;pos[i]=x;pos[i+1]=y;pos[i+2]=z;
    }
   }
