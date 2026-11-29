@@ -64,7 +64,10 @@ export class CaveFogRuntime {
     if(this.disposed||this.materials.has(material)||!['PBRMaterial','StandardMaterial'].includes(material.getClassName()))return;
     this.materials.add(material);const frozen=material.isFrozen;material.unfreeze();
     const plugin=material.pluginManager?.getPlugin('CaveFogOfWar')??new CaveFogShade(material,this);plugin.runtime=this;this.plugins.add(plugin);if(frozen)material.freeze();
-    this.materialDisposals.set(material,material.onDisposeObservable.addOnce(()=>{this.plugins.delete(plugin);this.materialDisposals.delete(material);}));
+    // A disposed material's plugin can outlive it: a shared program keeps the
+    // material's plugin manager (Effect._processCodeAfterIncludes). Let go of
+    // this runtime there, or the program keeps the whole cave (0006, 2026-11-29).
+    this.materialDisposals.set(material,material.onDisposeObservable.addOnce(()=>{this.plugins.delete(plugin);this.materialDisposals.delete(material);if(plugin.runtime===this)plugin.runtime=null;}));
   }
   bind(material,effect=null){
     if(this.disposed){bindCaveFogMaterial(this.world.scene,material,effect);return;}
@@ -194,6 +197,8 @@ export class CaveFogRuntime {
     this.cover?.dispose();this.coverMaterial?.dispose();this.texture.dispose();this.fog.dispose();
     if(scene.clearColor===this.clearColor)scene.clearColor=this.previousClearColor;
     if(scene.metadata?.caveFogRuntime===this)scene.metadata.caveFogRuntime=null;
+    // Nothing of the cave stays reachable through a runtime someone still holds.
+    this.dynamic=[];this.patches.length=0;this.hidden.clear();this.hiddenOverlays.clear();this.owned.clear();this.shadowScratch.length=0;this.shadowOriginal=null;this.playerRoot=null;this.ground=null;this.cover=null;this.coverMaterial=null;
   }
 }
 export function configureCaveFog(world){world.caveFog?.dispose();world.caveFog=null;world.caveFogMemory??=new CaveFogMemory(4);if(world.cave)world.caveFog=new CaveFogRuntime(world);return world.caveFog;}

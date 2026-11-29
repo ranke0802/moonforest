@@ -159,3 +159,20 @@ test('pooled frozen material and outline bind a complete shared fallback after f
  bindCaveFogMaterial(scene,outline.material);assert.equal(outline.material._textures.caveFogMap,fallback);assert.equal(caveFogFallback(scene),fallback);
  assert.equal(fallback.getSize().width,1);assert.equal(fallback.getSize().height,1);assert.equal(scene.textures.filter(t=>t.name==='cave-fog-inactive-sampler').length,1);
 });
+
+// 0006 (2026-11-29): a shared program kept a disposed material's plugin manager,
+// whose cave fog plugin still pointed at the runtime, whose mesh list held the
+// whole cave after the map was gone.
+test('a disposed material\'s fog plugin lets go of the runtime, and a disposed runtime holds no meshes',t=>{
+ const {scene,fog}=fixture(t);
+ const material=new StandardMaterial('cave-rock',scene);fog.attach(material);const plugin=material.pluginManager.getPlugin('CaveFogOfWar');
+ assert.equal(plugin.runtime,fog);
+ material.dispose();
+ assert.equal(plugin.runtime,null,'the plugin of a disposed material still points at the runtime');
+ const kept=new StandardMaterial('cave-kept',scene);fog.attach(kept);const keptPlugin=kept.pluginManager.getPlugin('CaveFogOfWar');
+ MeshBuilder.CreateBox('cave-wall',{size:1},scene);fog.beforeRender();fog.restore();
+ assert.ok(fog.dynamic.length>0,'fixture: the runtime tracks scene meshes');
+ fog.dispose();
+ assert.equal(keptPlugin.runtime,null);
+ assert.equal(fog.dynamic.length,0);assert.equal(fog.ground,null);assert.equal(fog.playerRoot,null);
+});

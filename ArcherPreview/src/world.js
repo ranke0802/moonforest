@@ -3,6 +3,7 @@ import { ArenaNavigation } from './navigation.js';
 import { FOREST_OBSTACLES, TRAINING_OBSTACLES } from './forest-layout.js';
 import { SceneLighting } from './scene-lighting.js';
 import { TerrainHeightField } from './terrain.js';
+import {installEffectSourceRelease} from './effect-source-release.js';
 import { createTerrainGround } from './terrain-mesh.js';
 import { ENEMY_ARENA_RADIUS, SCENERY_VIEW_DISTANCE, SKYLINE_VIEW_DISTANCE, FOG_START, FOG_END,setWorldCharacter,enemyWarmLimits } from './world-limits.js';
 import { MovingSky, SKY_HORIZON } from './sky.js';
@@ -77,6 +78,7 @@ export function mapNavigation({cave,forest,plains,village,placements,gameplayV03
 }
 
 export function createWorld(engine, {village=false,forest=false,cave=false,plains=false,gameplayV03=false,warrior=village||forest||cave||plains,touchDevice=matchMedia('(pointer:coarse)').matches}={}) {
+  installEffectSourceRelease();
   village=village||forest||cave||plains;
   setWorldCharacter(plains?'warrior-plains':cave?'warrior-v5':forest?'warrior-v4':village?'warrior-v3':'archer');
   const scene = new Scene(engine);
