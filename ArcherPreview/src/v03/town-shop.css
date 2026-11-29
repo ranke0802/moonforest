@@ -50,7 +50,7 @@ html[lang=ko] .mf-town-shop{word-break:keep-all}
  .mf-town-shop[data-mode=shop][open]{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr) auto auto;column-gap:.6rem;align-items:center}
  .mf-town-shop[data-mode=shop]>header{display:contents}
  .mf-town-shop[data-mode=shop]>header>h2{grid-column:1;grid-row:1;margin:0;font-size:1.1rem;white-space:nowrap}
- .mf-town-shop[data-mode=shop]>header>strong{grid-column:2;grid-row:1;white-space:nowrap;color:#eed493;font-size:.95rem}
+ .mf-town-shop[data-mode=shop]>header>.mf-shop-purse{grid-column:2;grid-row:1;white-space:nowrap;color:#eed493;font-size:.95rem}
  .mf-town-shop[data-mode=shop]>header>button{grid-column:4;grid-row:1}
  .mf-town-shop[data-mode=shop]>.mf-shop-tabs{grid-column:3;grid-row:1;padding:0}
  .mf-town-shop[data-mode=shop]>.mf-shop-tabs button{padding:.2rem .4rem;line-height:1.15}
@@ -69,3 +69,16 @@ html[lang=ko] .mf-town-shop{word-break:keep-all}
  .mf-town-shop[data-mode=shop]>.mf-shop-bar{grid-column:1/-1;grid-row:4;margin-top:.3rem;padding-top:.35rem}
 }
 @media (max-height:500px) and (orientation:landscape) and (pointer:coarse){.mf-shop-row strong,.mf-shop-row small,.mf-town-shop[data-mode=shop]>.mf-shop-receipt{font-size:13px}}
+
+/* U24 (2026-11-29): why + is greyed out. U25: a trade answers — the balance pops, the change
+   floats up from it, the receipt line pops once. transform/opacity only; none with reduced motion. */
+.mf-shop-row .mf-shop-why{color:#f0a070;font-size:.82em}
+.mf-shop-purse{position:relative}.mf-shop-purse>strong{display:inline-block}
+.mf-shop-purse>strong.is-changed{animation:mf-shop-gold .5s cubic-bezier(.2,.8,.3,1.4)}
+.mf-shop-delta{position:absolute;right:0;top:-.2em;font-size:.85em;white-space:nowrap;pointer-events:none;opacity:0;animation:mf-shop-delta 1.4s ease-out}
+.mf-shop-delta[data-sign=down]{color:#f0a070}.mf-shop-delta[data-sign=up]{color:#8df3b1}
+.mf-shop-receipt.is-done{animation:mf-shop-receipt .45s cubic-bezier(.2,.8,.3,1.4)}
+@keyframes mf-shop-gold{0%{transform:scale(1)}40%{transform:scale(1.25)}100%{transform:scale(1)}}
+@keyframes mf-shop-delta{0%{opacity:0;transform:translateY(.3em)}15%{opacity:1}100%{opacity:0;transform:translateY(-1.6em)}}
+@keyframes mf-shop-receipt{0%{opacity:.2;transform:translateY(.4em) scale(.96)}100%{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.mf-shop-purse>strong.is-changed,.mf-shop-delta,.mf-shop-receipt.is-done{animation:none}.mf-shop-delta{opacity:1}}

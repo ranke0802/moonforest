@@ -17,6 +17,8 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
  dialog.className='mf-town-shop';root.append(dialog);
  let current=null,mode='shop',tab='buy',cart={},cursor=0,rows=[],resolveClose=null,frame=0,started=0,smithTarget=null,forging=null,armTimer=0,sparkTimer=0;
  let bench=null,benchFor=null,benchCanvas=null;
+ // The last trade (U25, 2026-11-29): the next render shows what changed (gold delta, a pop on the receipt).
+ let shownGold=null,traded=null;
  const element=(tag,text)=>{const node=doc.createElement(tag);if(text!==undefined)node.textContent=text;return node;};
  function addButton(parent,label,action,disabled=false){
   const node=element('button',label);node.type='button';node.disabled=disabled;node.onclick=action;parent.append(node);return node;
@@ -66,6 +68,15 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   for(const [id,n] of entries){const recipe=RECIPES[current][id];gold+=recipe.gold*n;for(const [key,each] of Object.entries(recipe.inputs))need[key]=(need[key]??0)+each*n;}
   return gold<=economy.gold&&Object.entries(need).every(([key,n])=>(state.bag[key]??0)>=n);
  }
+ // Why one more of an item does not fit (U24, 2026-11-29: + only greyed out, no reason).
+ function whyNot(id){
+  if(tab==='sell')return null;
+  const n=(cart[id]??0)+1;if(n>limit(id))return 'shop.atLimit';
+  if(tab==='buy')return 'shop.noGold';
+  let gold=0;const need={};
+  for(const [key,count] of Object.entries({...cart,[id]:n})){const recipe=RECIPES[current][key];gold+=recipe.gold*count;for(const [input,each] of Object.entries(recipe.inputs))need[input]=(need[input]??0)+each*count;}
+  return gold>economy.gold?'shop.noGold':'shop.noMaterial';
+ }
  const unit=id=>tab==='buy'?STOCK[current][id]:tab==='sell'?TOWN_ITEMS[id].sell:RECIPES[current][id].gold;
  const total=()=>Object.entries(cart).reduce((all,[id,n])=>all+unit(id)*n,0);
  function change(id,delta){
@@ -87,6 +98,8 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   rows.forEach((row,index)=>{
    const n=cart[row.id]??0;
    row.count.textContent=String(n);row.less.disabled=!n;row.more.disabled=!fits({...cart,[row.id]:n+1});
+   const reason=row.more.disabled?whyNot(row.id):null,why=reason?t(reason):'';
+   if(row.why.textContent!==why){row.why.textContent=why;row.why.hidden=!why;}
    row.line.classList.toggle('is-selected',index===cursor);row.line.classList.toggle('is-picked',n>0);
   });
   sum.textContent=t(tab==='sell'?'shop.totalGain':'shop.total',{n:total().toLocaleString(lang())});
@@ -104,7 +117,7 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
    if(made?.blessed.length)text+=' '+t('shop.blessedMade',{name:made.blessed.map(id=>gearName(id,true)).join(', ')});
   }
   receipt.textContent=ok?text:t('shop.failed');
-  if(ok){cart={};onChange();}
+  if(ok){cart={};onChange();traded=tab;sound?.(tab==='make'?'equip':'gold_pickup',{volume:.7});}
   render();
  }
  const row=(parent,name,detail,id)=>{const line=element('div'),meta=element('span');meta.append(element('strong',name),element('small',detail));
@@ -114,6 +127,7 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
  function stepRow(parent,id,name,detail,cost){
   const line=row(parent,name,detail,id),index=rows.length,tag=element('b',cost),step=element('div'),count=element('output','0');
   line.dataset.item=id;tag.className='mf-shop-price';step.className='mf-shop-step';
+  const why=element('small','');why.className='mf-shop-why';why.hidden=true;line.lastElementChild.append(why);   // the name/detail column, after the icon
   line.tabIndex=-1;line.setAttribute('role','group');line.setAttribute('aria-label',name);
   line.addEventListener('focusin',()=>{if(cursor!==index)select(index);});
   function stepBy(event,delta){
@@ -123,11 +137,19 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   const less=addButton(step,'−',event=>stepBy(event,-1));step.append(count);
   const more=addButton(step,'+',event=>stepBy(event,1));
   less.setAttribute('aria-label',t('shop.less',{name}));more.setAttribute('aria-label',t('shop.more',{name}));
-  line.append(tag,step);rows.push({id,line,less,more,count});
+  line.append(tag,step);rows.push({id,line,less,more,count,why});
  }
  function header(title){
   const head=element('header');
-  head.append(element('h2',title),element('strong',price(economy.gold)));addButton(head,t('dialogue.close'),()=>dialog.close());dialog.append(head);
+  const purse=element('span'),gold=element('strong',price(economy.gold));purse.className='mf-shop-purse';purse.append(gold);head.append(element('h2',title),purse);
+  // After a trade: the balance pops and the change floats up from it (transform/opacity only).
+  if(shownGold!==null&&shownGold!==economy.gold){
+   const delta=economy.gold-shownGold,tag=element('span',(delta>0?'+':'−')+price(Math.abs(delta)));
+   tag.className='mf-shop-delta';tag.dataset.sign=delta>0?'up':'down';gold.classList.add('is-changed');purse.append(tag);
+   tag.addEventListener('animationend',()=>tag.remove(),{once:true});   // nothing stays behind once it has floated off
+  }
+  shownGold=economy.gold;
+  addButton(head,t('dialogue.close'),()=>dialog.close());dialog.append(head);
  }
  function render(){
   const leaving=!!forging;stop();endForge();if(leaving)onPause();rows=[];dialog.classList.remove('is-forging');dialog.replaceChildren();dialog.setAttribute('aria-label',t('shop.aria'));dialog.dataset.mode=mode;
@@ -140,6 +162,8 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
    button.setAttribute('role','tab');button.setAttribute('aria-selected',String(tab===key));
   }
   const scroll=element('section');scroll.className='mf-shop-scroll';dialog.append(tabs,scroll,receipt,bar);
+  // A trade just went through: the receipt line pops once (layout read only here, at the trade).
+  if(traded){receipt.classList.remove('is-done');void receipt.offsetWidth;receipt.classList.add('is-done');traded=null;}
   if(tab==='buy')for(const [id,cost] of Object.entries(STOCK[current]))stepRow(scroll,id,itemName(id),itemNote(id)??t('shop.inBag',{n:state.bag[id]??0}),price(cost));
   else if(tab==='sell'){
    for(const [id,n] of Object.entries(state.bag))if(n&&TOWN_ITEMS[id]?.sell)stepRow(scroll,id,itemName(id),t('shop.inBag',{n}),price(TOWN_ITEMS[id].sell));
@@ -158,13 +182,15 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
  function renderBench(state){
   header(t('shop.workbench'));
   const scroll=element('section');scroll.className='mf-shop-scroll';dialog.append(scroll,receipt);
+  if(traded){receipt.classList.remove('is-done');void receipt.offsetWidth;receipt.classList.add('is-done');traded=null;}
   const id=smithTarget??state.equipped.sword,w=economy.gear(id),item=TOWN_ITEMS[id],name=gearName(id,w.blessed);
   const select=element('select');select.setAttribute('aria-label',t('shop.target'));
   for(const key of Object.keys(state.bag).filter(k=>!!TOWN_ITEMS[k].slot)){const option=element('option',gearName(key,economy.gear(key).blessed));option.value=key;option.selected=key===id;select.append(option);}
   select.onchange=()=>{smithTarget=select.value;render();};scroll.append(select);
   const box=row(scroll,name+' +'+w.level,(item.slot==='sword'?t('shop.attack',{n:w.attack}):t('shop.defense',{n:w.defense}))+' · '+t('char.durability',{hp:w.hp,max:w.max}),id);
   const cost=economy.repairCost(id);
-  addButton(box,t('shop.repair',{cost}),()=>{const ok=economy.repair(id);receipt.textContent=ok?t('shop.repaired'):t('shop.failed');if(ok)onChange();render();},!cost||economy.gold<cost);
+  addButton(box,t('shop.repair',{cost}),()=>{const ok=economy.repair(id);receipt.textContent=ok?t('shop.repaired'):t('shop.failed');if(ok){onChange();traded='repair';sound?.('gold_pickup',{volume:.7});}render();},!cost||economy.gold<cost);
+  if(cost&&economy.gold<cost){const why=element('small',t('shop.noGold'));why.className='mf-shop-why';box.lastElementChild.previousElementSibling?.append(why);}
   const forge=row(scroll,t('shop.temper'),t('forge.temperNote',{maxLevel:FORGE_RULES.maxLevel,minDurability:FORGE_RULES.minDurability}));
   const saved=element('small',t('shop.forgeSaved'));saved.className='mf-forge-saved';
   forge.querySelector('span').append(saved,forgeStock());
@@ -360,7 +386,7 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
  // view: 'shop' (buy, sell, make) or 'forge' (the smith's bench).
  return {get open(){return dialog.open;},get forging(){return !!forging;},show(shop,view='shop'){
   if(!STOCK[shop]||dialog.open)return Promise.resolve();
-  current=shop;mode=view==='forge'&&shop==='smith'?'forge':'shop';tab='buy';cart={};cursor=0;smithTarget=null;receipt.textContent='';render();dialog.showModal();onPause();
+  current=shop;mode=view==='forge'&&shop==='smith'?'forge':'shop';tab='buy';cart={};cursor=0;smithTarget=null;receipt.textContent='';shownGold=null;traded=null;receipt.classList.remove('is-done');render();dialog.showModal();onPause();
   if(mode==='shop')focusList();
   return new Promise(res=>{resolveClose=res;});
  },close(){if(dialog.open)dialog.close();},dispose(){if(dialog.open)dialog.close();finish();dialog.remove();}};

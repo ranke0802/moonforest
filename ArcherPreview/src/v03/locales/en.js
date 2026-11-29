@@ -100,7 +100,7 @@ export default {
   'item.burial-clasp':'Burial Clasp','item.ghoul-mail':'Ghoul Mail Link','item.usage.field-bow':'The warrior uses the reinforced bow as a close-range striking weapon.',
   'item.usage.crooked-staff':'The warrior grips this carved staff for melee strikes.','item.note.potion':'Restores up to {amount} HP over {seconds} seconds.',
   'item.note.boost':'Raises stamina recovery by {pct}% for {seconds} seconds.','item.boosted':'Stamina recovery +{pct}% · {seconds}s','shop.aria':'Village services',
-  'shop.smith':'Blacksmith','shop.herbalist':'Herbalist','shop.failed':'Could not complete the transaction.','shop.workbench':'Workbench','shop.target':'Equipment to work on',
+  'shop.smith':'Blacksmith','shop.herbalist':'Herbalist','shop.failed':'Could not complete the transaction.','shop.noGold':'Not enough gold','shop.noMaterial':'Missing materials','shop.atLimit':'Can\u2019t carry more','shop.workbench':'Workbench','shop.target':'Equipment to work on',
   'shop.attack':'Strike +{n}','shop.defense':'Defense +{n}','shop.repair':'Repair · {cost} G','shop.repaired':'Equipment repaired.','reward.xp':'+{n} XP','reward.levelUp':'Level {level} reached · Skill points available.',
   // Level-up banner (reward-hud.js, 2026-11-27).
   'levelup.title':'LEVEL UP','levelup.level':'Lv {level}','levelup.points':'Skill points +{n}','levelup.max':'Max level reached','levelup.hint':'Raise your skills in the character window.',

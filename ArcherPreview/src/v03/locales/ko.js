@@ -96,7 +96,7 @@ export default {
   'item.fox-pelt':'여우 가죽','item.iron-scrap':'쇳조각','item.grave-dust':'무덤 흙','item.rune-shard':'룬 조각','item.tainted-fang':'오염된 송곳니','item.arrow-fletching':'정찰병의 화살깃',
   'item.ward-cord':'주술사의 결계끈','item.iron-stud':'흑철 징','item.burial-clasp':'장례 걸쇠','item.ghoul-mail':'구울 사슬 고리','item.usage.field-bow':'전사는 이 보강된 활을 근접 타격 무기로 씁니다.',
   'item.usage.crooked-staff':'전사는 이 조각된 지팡이를 쥐고 근접 공격에 씁니다.','item.note.potion':'{seconds}초 동안 체력을 최대 {amount} 회복합니다.','item.note.boost':'{seconds}초 동안 스태미나 회복이 {pct}% 빨라집니다.',
-  'item.boosted':'스태미나 회복 +{pct}% · {seconds}초','shop.aria':'마을 상점','shop.smith':'대장장이','shop.herbalist':'약초사','shop.failed':'거래하지 못했습니다.','shop.workbench':'작업대',
+  'item.boosted':'스태미나 회복 +{pct}% · {seconds}초','shop.aria':'마을 상점','shop.smith':'대장장이','shop.herbalist':'약초사','shop.failed':'거래하지 못했습니다.','shop.noGold':'골드 부족','shop.noMaterial':'재료 부족','shop.atLimit':'더 가질 수 없음','shop.workbench':'작업대',
   'shop.target':'손볼 장비','shop.attack':'공격력 +{n}','shop.defense':'방어력 +{n}','shop.repair':'수리 · {cost} G','shop.repaired':'장비를 수리했습니다.','reward.xp':'경험치 +{n}','reward.levelUp':'레벨 {level} 달성 · 스킬 포인트를 확인하세요.',
   // Level-up banner (reward-hud.js, 2026-11-27).
   'levelup.title':'LEVEL UP','levelup.level':'Lv {level}','levelup.points':'스킬 포인트 +{n}','levelup.max':'최고 레벨 달성','levelup.hint':'캐릭터 창에서 스킬을 올릴 수 있습니다.',

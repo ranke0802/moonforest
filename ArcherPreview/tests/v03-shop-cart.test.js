@@ -259,3 +259,51 @@ test('the list scrolls inside the dialog and the bottom bar stays in view; the t
  const heights=[];css.walkRules(rule=>{if(rule.selector==='.mf-town-shop button,.mf-treasure-prompt')rule.walkDecls('min-height',decl=>{heights.push([rule.parent.type==='atrule'?rule.parent.params:'',decl.value]);});});
  assert.deepEqual(heights,[['','2.65rem'],['(pointer:coarse)','2.75rem']]);
 });
+
+// 2026-11-29 (checklist U24/U25): a greyed-out + says why, and a trade answers on screen.
+test('a greyed-out + says why: gold, materials, or how many can be carried',()=>{
+ const g=open('herbalist',{gold:20});
+ const why=id=>g.line(id).querySelector('.mf-shop-why');
+ assert.equal(why('potion').hidden,true,'15 G fits in 20 G');
+ g.more('potion').click();
+ assert.equal(g.more('potion').disabled,true);assert.equal(why('potion').textContent,t('shop.noGold'));assert.equal(why('potion').hidden,false);
+ g.less('potion').click();assert.equal(why('potion').hidden,true,'the reason goes with the limit');
+ g.tabs()[2].click();   // brew: potion needs 2 moon herbs
+ assert.equal(why('potion').textContent,t('shop.noMaterial'));
+});
+
+test('a purchase pops the balance, floats the change and the receipt, with a sound',()=>{
+ const sounds=[];
+ setPack('ko',ko);
+ const {document,window}=parseHTML('<html lang="ko"><body><main id="app"></main></body></html>');
+ const gold=new GoldLoot({storage:store()});gold.creditCumulative('cart',100);
+ const economy=createTownEconomy(gold,{},{random:()=>.5});
+ const shop=createTownShop({root:document.getElementById('app'),economy,onChange(){},onPause(){},sound:(cue,o)=>sounds.push(cue)});
+ const dialog=document.querySelector('dialog');dialog.showModal=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;dialog.dispatchEvent(new window.Event('close'));};
+ shop.show('herbalist');
+ const balance=()=>dialog.querySelector('header strong');
+ assert.equal(balance().classList.contains('is-changed'),false,'nothing pops on opening');
+ dialog.querySelector('.mf-shop-row[data-item="potion"] .mf-shop-step button:last-child').click();
+ dialog.querySelector('.mf-shop-buy, .mf-shop-bar button:last-child')?.click();
+ if(!sounds.length)[...dialog.querySelectorAll('button')].find(b=>b.textContent===t('shop.buy')&&!b.closest('.mf-shop-tabs'))?.click();
+ assert.deepEqual(sounds,['gold_pickup']);
+ assert.ok(balance().classList.contains('is-changed'));
+ const delta=dialog.querySelector('header .mf-shop-delta');assert.equal(delta.dataset.sign,'down');assert.match(delta.textContent,/^−15/);
+ assert.ok(dialog.querySelector('.mf-shop-receipt').classList.contains('is-done'));
+ shop.show('herbalist');
+});
+
+test('the smith\'s repair says when the purse is short',()=>{
+ setPack('ko',ko);
+ const {document,window}=parseHTML('<html lang="ko"><body><main id="app"></main></body></html>');
+ const gold=new GoldLoot({storage:store()});gold.creditCumulative('cart',1);
+ const economy=createTownEconomy(gold,{},{random:()=>.5});economy.grant('goblin-cleaver');economy.equip('goblin-cleaver');
+ const piece=economy.state.condition['goblin-cleaver'];piece.hp=Math.max(0,piece.max-40);
+ assert.ok(economy.repairCost('goblin-cleaver')>economy.gold,'the repair costs more than the purse');
+ const shop=createTownShop({root:document.getElementById('app'),economy,onChange(){},onPause(){}});
+ const dialog=document.querySelector('dialog');dialog.showModal=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;dialog.dispatchEvent(new window.Event('close'));};
+ shop.show('smith','forge');
+ const button=[...dialog.querySelectorAll('button')].find(b=>b.textContent===t('shop.repair',{cost:economy.repairCost('goblin-cleaver')}));
+ assert.equal(button.disabled,true);
+ assert.equal(button.parentElement.querySelector('.mf-shop-why')?.textContent,t('shop.noGold'));
+});

@@ -93,7 +93,7 @@ export default {
   'item.iron-scrap':'鉄くず','item.grave-dust':'墓土','item.rune-shard':'ルーンの欠片','item.tainted-fang':'穢れた牙','item.arrow-fletching':'斥候の矢羽','item.ward-cord':'呪術師の結界紐',
   'item.iron-stud':'黒鉄の鋲','item.burial-clasp':'埋葬の留め金','item.ghoul-mail':'グールの鎖帷子の輪','item.usage.field-bow':'戦士はこの補強された弓を近接打撃の武器として使います。',
   'item.usage.crooked-staff':'戦士はこの彫刻入りの杖を握り、近接攻撃に使います。','item.note.potion':'{seconds}秒かけて体力を最大{amount}回復します。','item.note.boost':'{seconds}秒間、スタミナの回復が{pct}%速くなります。',
-  'item.boosted':'スタミナ回復 +{pct}% · {seconds}秒','shop.aria':'村の店','shop.smith':'鍛冶屋','shop.herbalist':'薬草師','shop.failed':'取引できませんでした。','shop.workbench':'作業台','shop.target':'手入れする装備',
+  'item.boosted':'スタミナ回復 +{pct}% · {seconds}秒','shop.aria':'村の店','shop.smith':'鍛冶屋','shop.herbalist':'薬草師','shop.failed':'取引できませんでした。','shop.noGold':'ゴールド不足','shop.noMaterial':'素材不足','shop.atLimit':'これ以上持てません','shop.workbench':'作業台','shop.target':'手入れする装備',
   'shop.attack':'攻撃力 +{n}','shop.defense':'防御力 +{n}','shop.repair':'修理 · {cost} G','shop.repaired':'装備を修理しました。','reward.xp':'経験値 +{n}','reward.levelUp':'レベル{level}に到達 · スキルポイントを確認できます。',
   // Level-up banner (reward-hud.js, 2026-11-27).
   'levelup.title':'LEVEL UP','levelup.level':'Lv {level}','levelup.points':'スキルポイント +{n}','levelup.max':'最高レベル到達','levelup.hint':'キャラクター画面でスキルを上げられます。',

@@ -92,7 +92,7 @@ export default {
   'item.wolf-fang':'狼牙','item.fox-pelt':'狐皮','item.iron-scrap':'废铁','item.grave-dust':'墓土','item.rune-shard':'符文碎片','item.tainted-fang':'污染之牙','item.arrow-fletching':'斥候箭羽',
   'item.ward-cord':'萨满结界绳','item.iron-stud':'黑铁铆钉','item.burial-clasp':'陪葬搭扣','item.ghoul-mail':'食尸鬼链甲环','item.usage.field-bow':'战士把这把加固的弓当作近身打击武器使用。',
   'item.usage.crooked-staff':'战士握着这根雕纹法杖进行近战攻击。','item.note.potion':'{seconds}秒内恢复最多{amount}点生命。','item.note.boost':'{seconds}秒内体力恢复加快{pct}%。',
-  'item.boosted':'体力恢复 +{pct}% · {seconds}秒','shop.aria':'村庄商店','shop.smith':'铁匠','shop.herbalist':'草药师','shop.failed':'交易未能完成。','shop.workbench':'工作台','shop.target':'要处理的装备',
+  'item.boosted':'体力恢复 +{pct}% · {seconds}秒','shop.aria':'村庄商店','shop.smith':'铁匠','shop.herbalist':'草药师','shop.failed':'交易未能完成。','shop.noGold':'金币不足','shop.noMaterial':'材料不足','shop.atLimit':'无法携带更多','shop.workbench':'工作台','shop.target':'要处理的装备',
   'shop.attack':'攻击力 +{n}','shop.defense':'防御力 +{n}','shop.repair':'修理 · {cost} G','shop.repaired':'装备已修好。','reward.xp':'经验 +{n}','reward.levelUp':'达到 {level} 级，可分配技能点。',
   // Level-up banner (reward-hud.js, 2026-11-27).
   'levelup.title':'升级','levelup.level':'Lv {level}','levelup.points':'技能点 +{n}','levelup.max':'已达最高等级','levelup.hint':'可在角色界面提升技能。',

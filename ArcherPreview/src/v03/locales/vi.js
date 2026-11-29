@@ -100,7 +100,7 @@ export default {
   'item.ghoul-mail':'Mắt xích giáp quỷ ăn xác','item.usage.field-bow':'Chiến binh dùng cây cung gia cố này làm vũ khí đánh cận chiến.',
   'item.usage.crooked-staff':'Chiến binh nắm cây gậy chạm khắc này để đánh cận chiến.','item.note.potion':'Hồi tối đa {amount} máu trong {seconds} giây.',
   'item.note.boost':'Tăng tốc hồi thể lực thêm {pct}% trong {seconds} giây.','item.boosted':'Hồi thể lực +{pct}% · {seconds} giây','shop.aria':'Cửa hàng trong làng',
-  'shop.smith':'Thợ rèn','shop.herbalist':'Thầy thuốc','shop.failed':'Không thể hoàn tất giao dịch.','shop.workbench':'Bàn làm việc','shop.target':'Trang bị cần xử lý',
+  'shop.smith':'Thợ rèn','shop.herbalist':'Thầy thuốc','shop.failed':'Không thể hoàn tất giao dịch.','shop.noGold':'Không đủ vàng','shop.noMaterial':'Thiếu nguyên liệu','shop.atLimit':'Không thể mang thêm','shop.workbench':'Bàn làm việc','shop.target':'Trang bị cần xử lý',
   'shop.attack':'Tấn công +{n}','shop.defense':'Phòng thủ +{n}','shop.repair':'Sửa · {cost} G','shop.repaired':'Đã sửa trang bị.','reward.xp':'+{n} XP','reward.levelUp':'Đạt cấp {level} · Có điểm kỹ năng để phân bổ.',
   // Level-up banner (reward-hud.js, 2026-11-27).
   'levelup.title':'LÊN CẤP','levelup.level':'Cấp {level}','levelup.points':'Điểm kỹ năng +{n}','levelup.max':'Đã đạt cấp tối đa','levelup.hint':'Có thể nâng kỹ năng trong bảng nhân vật.',
