@@ -113,6 +113,11 @@ export function createOpening({doc,mount=doc.body,flat=false,onCut=()=>{},wait=m
   if(prev.sharp.hasAttribute('src'))retireTimer=setTimeout(recycle,1650);else recycle();
  };
  const clear=()=>{for(const p of planes)p.plane.classList.remove('is-in');};
+ // U31 (2026-11-29): continuing a record covered the swap in plain black. The game's own loading
+ // card (with its picture and percent) sits under this layer and stayed hidden for the whole trip
+ // to the record's map. A resuming cover steps aside while that card is up (v03.css
+ // html[data-loading] .v03-opening[data-resume]) and says what it waits for after a moment.
+ const waiting=on=>{if(on){layer.dataset.resume='';layer.dataset.wait=t('opening.resuming');}else{delete layer.dataset.resume;delete layer.dataset.wait;}};
  const dropPictures=()=>{clearTimeout(retireTimer);clear();for(const p of planes){setPicture(p,null);if(p.haze)p.haze.style.backgroundImage='';}};
  return {
   element:layer,
@@ -225,12 +230,12 @@ export function createOpening({doc,mount=doc.body,flat=false,onCut=()=>{},wait=m
    const id=run;
    layer.classList.add('is-releasing');await wait(layer.dataset.woke==='1'?1350:900);
    if(id!==run)return;
-   layer.hidden=true;layer.classList.remove('is-releasing','is-flash','is-white','is-shading');delete layer.dataset.woke;delete layer.dataset.tone;delete layer.dataset.dream;dropPictures();hidePrep();delete bar.dataset.shown;skip.hidden=false;
+   layer.hidden=true;layer.classList.remove('is-releasing','is-flash','is-white','is-shading');delete layer.dataset.woke;delete layer.dataset.tone;delete layer.dataset.dream;waiting(false);dropPictures();hidePrep();delete bar.dataset.shown;skip.hidden=false;
   },
   // Shows the black stage without captions (used to hide a stage swap).
   // art: keep the prologue cover painting up (new game, before the dream).
-  cover({art=false}={}){run++;typewriter.stop();doc.removeEventListener('keydown',hurry);layer.classList.remove('is-releasing','is-flash','is-white','is-shading');delete layer.dataset.woke;delete layer.dataset.tone;delete layer.dataset.dream;line.textContent='';said.textContent='';dropPictures();layer.hidden=false;if(art)show({image:PROLOGUE_COVER,drift:'breathe',seconds:30});},
-  cancel(){run++;typewriter.stop();doc.removeEventListener('keydown',hurry);dropPictures();hidePrep();delete bar.dataset.shown;layer.hidden=true;},
+  cover({art=false,resuming=false}={}){run++;typewriter.stop();doc.removeEventListener('keydown',hurry);layer.classList.remove('is-releasing','is-flash','is-white','is-shading');delete layer.dataset.woke;delete layer.dataset.tone;delete layer.dataset.dream;waiting(resuming);line.textContent='';said.textContent='';dropPictures();layer.hidden=false;if(art)show({image:PROLOGUE_COVER,drift:'breathe',seconds:30});},
+  cancel(){run++;typewriter.stop();doc.removeEventListener('keydown',hurry);dropPictures();hidePrep();delete bar.dataset.shown;waiting(false);layer.hidden=true;},
   dispose(){this.cancel();layer.removeEventListener('click',hurry);layer.remove();},
  };
 }

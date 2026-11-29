@@ -393,7 +393,7 @@ export function setupV03(api){
  }
  async function continueHere(){
   const back=state.returnPose?.map===gameState().mapId?state.returnPose:undefined;state.returnPose=null;
-  state.busy=true;await title.leave();stopAttract();api.resetStage(back);opening.cover();title.hide();
+  state.busy=true;await title.leave();stopAttract();api.resetStage(back);opening.cover({resuming:true});title.hide();
   const meta=save.meta(),s=gameState(),elsewhere=!!(meta.character&&meta.character!==s.character&&PLACE_NAMES[meta.character]);
   state.arriving=elsewhere;
   try{

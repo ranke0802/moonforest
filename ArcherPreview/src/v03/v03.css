@@ -124,6 +124,12 @@ html[data-v03-screen="opening"] #app>:not(#viewport):not(#loading):not(dialog){v
 
 /* ---------- prologue ---------- */
 .v03-opening{z-index:20010;display:grid;place-items:center;overflow:hidden;background:#000;opacity:1;transition:opacity .85s ease}
+/* U31 (2026-11-29): the cover for continuing a record. The loading card under it shows through while
+   it is up; until then (and after) a quiet line says what is happening, after a short moment. */
+html[data-loading] .v03-opening[data-resume]{visibility:hidden}
+.v03-opening[data-resume]::after{content:attr(data-wait);position:absolute;left:50%;bottom:max(28px,env(safe-area-inset-bottom));transform:translateX(-50%);font-family:var(--v03-font);font-size:clamp(13px,calc(2.2vmin / var(--v03-ui,1)),17px);letter-spacing:.08em;white-space:nowrap;color:#f4ead0;opacity:0;animation:v03-resume-wait .4s ease .7s forwards}
+@keyframes v03-resume-wait{to{opacity:.75}}
+@media (prefers-reduced-motion:reduce){.v03-opening[data-resume]::after{animation:none;opacity:.75}}
 .v03-opening.is-releasing{opacity:0;pointer-events:none}
 .v03-opening[data-woke].is-releasing{transition:opacity 1.3s ease-in-out}
 .v03-opening.is-releasing .v03-opening-skip{display:none}

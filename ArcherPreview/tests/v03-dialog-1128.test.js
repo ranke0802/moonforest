@@ -245,3 +245,18 @@ test('a talk can be skipped whole; a cutscene cannot',async()=>{
  played=dialogue.play([script[0]],{skippable:true});assert.equal(skip().hidden,true,'one line: nothing to skip');dialogue.cancel();await played;
  dialogue.dispose();
 });
+
+// U31 (2026-11-29): continuing a record covered the trip to its map in plain black; the
+// loading card (picture and percent) under the cover stayed hidden all the way.
+test('a resuming cover steps aside for the loading card and says what it waits for',async()=>{
+ const {document}=dom();const opening=createOpening({doc:document,blip:null,wait:()=>Promise.resolve()});
+ const layer=opening.element;
+ opening.cover();assert.equal('resume' in layer.dataset,false,'a plain cover (title return, stage swap) stays as it was');
+ opening.cover({resuming:true});
+ assert.equal(layer.dataset.resume,'');assert.equal(layer.dataset.wait,t('opening.resuming'));
+ await opening.release();
+ assert.equal(layer.hidden,true);assert.equal('resume' in layer.dataset,false);assert.equal('wait' in layer.dataset,false);
+ opening.cover({resuming:true});opening.cancel();assert.equal('resume' in layer.dataset,false);
+ assert.match(css,/html\[data-loading\] \.v03-opening\[data-resume\]\{visibility:hidden\}/);
+ assert.match(css,/\.v03-opening\[data-resume\]::after\{content:attr\(data-wait\)/);
+});
