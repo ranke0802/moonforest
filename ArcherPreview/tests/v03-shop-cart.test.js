@@ -15,7 +15,7 @@ import {setAccessibility} from '../src/v03/accessibility.js';
 import ko from '../src/v03/locales/ko.js';
 
 const store=()=>{const values=new Map();return {getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)};};
-function open(kind='herbalist',{gold:amount=200,grant={},view}={}){
+function open(kind='herbalist',{gold:amount=200,grant={},view,height}={}){
  setPack('ko',ko);
  const {document,window}=parseHTML('<html lang="ko"><body><main id="app"></main></body></html>');
  // Linkedom dispatches focus events but supplies neither activeElement nor native
@@ -31,6 +31,8 @@ function open(kind='herbalist',{gold:amount=200,grant={},view}={}){
  let changes=0,pauses=0;
  const shop=createTownShop({root:document.getElementById('app'),economy,onChange:()=>changes++,onPause:()=>pauses++});
  const dialog=document.querySelector('dialog');dialog.showModal=()=>{dialog.open=true;dialog.querySelector('button').focus();};dialog.close=()=>{dialog.open=false;dialog.dispatchEvent(new window.Event('close'));};
+ // Linkedom has no layout: a test that needs the dialog's height supplies one.
+ if(height)Object.defineProperty(dialog,'offsetHeight',{configurable:true,get:()=>height(dialog)});
  const closed=shop.show(kind,view);
  const line=id=>dialog.querySelector('.mf-shop-row[data-item="'+id+'"]');
  const press=(code,target=document.activeElement)=>{
@@ -326,4 +328,32 @@ test('with motion reduced a trade shows the new balance and the receipt, nothing
   assert.equal(dialog.querySelector('header strong').classList.contains('is-changed'),false);
   const receipt=dialog.querySelector('.mf-shop-receipt');assert.ok(receipt.textContent.length>0);assert.equal(receipt.classList.contains('is-done'),false);
  }finally{setAccessibility({motion:'system'});}
+});
+
+// U50 (2026-11-29, player review): the window changed height from tab to tab, so the bottom
+// button moved. It is measured once on opening (and after a resize): the tallest tab wins.
+test('the shop keeps one height for its three tabs; the bottom button stays where it is',async()=>{
+ const natural=dialog=>dialog.style.height?parseFloat(dialog.style.height):60+dialog.querySelectorAll('.mf-shop-scroll>*').length*48;
+ const s=open('smith',{gold:500,grant:{'wolf-pelt':3,'wolf-fang':4,'iron-scrap':5},height:natural});
+ try{
+  const sell=Object.entries(s.economy.state.bag).filter(([id,n])=>n&&TOWN_ITEMS[id]?.sell).length||1;
+  const tallest=60+48*Math.max(Object.keys(STOCK.smith).length,sell,Object.keys(RECIPES.smith).length);
+  assert.equal(s.dialog.style.height,tallest+'px');
+  assert.equal(s.tabs()[0].getAttribute('aria-selected'),'true','it opens on the buy tab, as before');
+  assert.ok(s.document.activeElement.closest('.mf-shop-row'),'the first item still has the focus');
+  for(const index of [1,2,0]){
+   s.tabs()[index].click();
+   assert.equal(s.dialog.style.height,tallest+'px','the same height on every tab');
+  }
+  // A resize measures again and keeps what the player has picked.
+  const first=Object.keys(STOCK.smith)[0];
+  s.more(first).click();assert.equal(s.count(first),'1');
+  s.window.dispatchEvent(new s.window.Event('resize'));
+  await new Promise(done=>setTimeout(done,220));
+  assert.equal(s.dialog.style.height,tallest+'px');
+  assert.equal(s.count(first),'1','the picked quantity survives the measuring');
+  assert.equal(s.tabs()[0].getAttribute('aria-selected'),'true');
+ }finally{s.shop.close();}
+ assert.equal(s.dialog.style.height,'','a closed shop forgets the height (the smith bench lays itself out)');
+ s.shop.dispose();
 });

@@ -109,8 +109,11 @@ for(const id of Object.keys(PACKS))test(`village shops and the forge read ${id}`
    const limits={maxLevel:FORGE_RULES.maxLevel,minDurability:FORGE_RULES.minDurability};
    for(const gear of ['field-sword','leather-coat','field-shield']){
     const picker=dialog.querySelector('select');[...picker.options].find(o=>o.value===gear).selected=true;picker.dispatchEvent(new window.Event('change'));
-    const note=byText(dialog,'.mf-shop-row small',t('forge.temperNote',limits));
-    for(const value of Object.values(limits))assert.ok(note.textContent.includes(String(value)),id+' temper note: '+value);
+    // U51 (2026-11-29): one short line on the row; the whole rule, with the durability floor, is its tooltip.
+    const note=byText(dialog,'.mf-shop-row small',t('forge.temperNoteShort',limits));
+    assert.ok(note.textContent.includes(String(limits.maxLevel)),id+' temper note: '+limits.maxLevel);
+    assert.equal(note.title,t('forge.temperNote',limits));
+    for(const value of Object.values(limits))assert.ok(note.title.includes(String(value)),id+' temper rule: '+value);
     assert.equal(dialog.querySelector('.mf-shop-row .mf-forge-saved').textContent,PACKS[id].ui['shop.forgeSaved']);
    }
    const select=dialog.querySelector('select');

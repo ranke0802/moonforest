@@ -9,7 +9,7 @@ import {reducedMotion} from './accessibility.js';
 // 2026-11-26, user: every shop works the same way. Pick a quantity beside each
 // item, then press the one button that stays at the bottom. The smith's bench
 // (repair, temper) is its own view, reached from the conversation menu.
-const GEAR_PER_TRADE=1,GOODS_PER_TRADE=99;
+const GEAR_PER_TRADE=1,GOODS_PER_TRADE=99,TAB_KEYS=['buy','sell','make'];
 // sound(cue, options): the game's sound hook. stage(): {scene, camera, canvas, piece(id)}
 // for the 3D smith's bench, or null (the 2D bench).
 export function createTownShop({root,economy,onChange,onPause,sound=null,stage=null}){
@@ -32,8 +32,28 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
  // The bar under the list: what the chosen quantities come to, and the one button.
  const bar=element('footer'),sum=element('strong'),act=element('button');
  bar.className='mf-shop-bar';act.type='button';act.className='mf-shop-act';act.onclick=()=>commit();bar.append(sum,act);
- function finish(){stop();endForge();dropBench();delete root.dataset.forgeStale;current=null;onPause();resolveClose?.();resolveClose=null;}
+ function finish(){stop();endForge();dropBench();if(relockTimer)win.clearTimeout(relockTimer);relockTimer=0;dialog.style.height='';delete root.dataset.forgeStale;current=null;onPause();resolveClose?.();resolveClose=null;}
  dialog.addEventListener('close',finish);
+ // U50 (2026-11-29): one height for the three tabs, so the bottom button stays put when the
+ // player changes tab. Measured when the shop opens and after the window is resized (layout
+ // read only then): each tab is laid out once and the tallest wins; a list that grows later scrolls.
+ let measuring=false,relockTimer=0;
+ function lockHeight(){
+  dialog.style.height='';
+  if(mode!=='shop'||!dialog.open)return;
+  const keepTab=tab,keepCart={...cart},keepCursor=cursor;let tallest=0;
+  measuring=true;
+  try{for(const key of TAB_KEYS){tab=key;render();tallest=Math.max(tallest,dialog.offsetHeight||0);}}
+  finally{measuring=false;tab=keepTab;cart=keepCart;cursor=keepCursor;}
+  render();
+  if(tallest>0)dialog.style.height=tallest+'px';
+ }
+ const onResize=()=>{
+  if(!dialog.open||mode!=='shop')return;
+  if(relockTimer)win.clearTimeout(relockTimer);
+  relockTimer=win.setTimeout(()=>{relockTimer=0;lockHeight();},150);
+ };
+ win.addEventListener('resize',onResize);
  // The temper strikes on a tap or click anywhere on the dialog (its backdrop
  // included) or Space/Enter, never on its own buttons (2026-11-25, user).
  const outsideControls=target=>!target?.closest?.('button,select');
@@ -159,7 +179,8 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   if(mode==='forge'){renderBench(state);return;}
   header(t(current==='smith'?'shop.smith':'shop.herbalist'));
   const tabs=element('nav');tabs.className='mf-shop-tabs';tabs.setAttribute('role','tablist');
-  for(const [key,label] of [['buy',t('shop.buy')],['sell',t('shop.sell')],['make',t(current==='smith'?'shop.makeGear':'shop.brew')]]){
+  for(const key of TAB_KEYS){
+   const label=key==='buy'?t('shop.buy'):key==='sell'?t('shop.sell'):t(current==='smith'?'shop.makeGear':'shop.brew');
    const button=addButton(tabs,label,()=>{if(tab===key)return;tab=key;cart={};cursor=0;receipt.textContent='';render();});
    button.setAttribute('role','tab');button.setAttribute('aria-selected',String(tab===key));
   }
@@ -178,7 +199,7 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   }
   cursor=Math.min(cursor,Math.max(0,rows.length-1));
   for(const id of Object.keys(cart))if(!rows.some(line=>line.id===id))delete cart[id];
-  refresh();if(dialog.open)focusList();
+  refresh();if(dialog.open&&!measuring)focusList();
  }
  // The smith's bench: choose a piece, repair it, temper it.
  function renderBench(state){
@@ -195,6 +216,7 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   if(cost&&economy.gold<cost){const why=element('small',t('shop.noGold'));why.className='mf-shop-why';box.lastElementChild.previousElementSibling?.append(why);}
   // U51 (2026-11-29): one short line here; the gains and the wear are on the temper screen itself.
   const forge=row(scroll,t('shop.temper'),t('forge.temperNoteShort',{maxLevel:FORGE_RULES.maxLevel}));
+  forge.querySelector('small').title=t('forge.temperNote',FORGE_RULES);   // the whole rule (the durability floor) on hover
   const saved=element('small',t('shop.forgeSaved'));saved.className='mf-forge-saved';
   forge.querySelector('span').append(saved,forgeStock());
   addButton(forge,w.level>=FORGE_RULES.maxLevel?t('shop.forgeMaxed',FORGE_RULES):t('shop.forge',{cost:economy.forgeCost(id)}),()=>beginForge(id),!economy.canForge(id));
@@ -394,8 +416,8 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
  // view: 'shop' (buy, sell, make) or 'forge' (the smith's bench).
  return {get open(){return dialog.open;},get forging(){return !!forging;},show(shop,view='shop'){
   if(!STOCK[shop]||dialog.open)return Promise.resolve();
-  current=shop;mode=view==='forge'&&shop==='smith'?'forge':'shop';tab='buy';cart={};cursor=0;smithTarget=null;receipt.textContent='';shownGold=null;traded=null;receipt.classList.remove('is-done');render();dialog.showModal();onPause();
-  if(mode==='shop')focusList();
+  current=shop;mode=view==='forge'&&shop==='smith'?'forge':'shop';tab='buy';cart={};cursor=0;smithTarget=null;receipt.textContent='';shownGold=null;traded=null;receipt.classList.remove('is-done');dialog.style.height='';render();dialog.showModal();onPause();
+  if(mode==='shop'){lockHeight();focusList();}
   return new Promise(res=>{resolveClose=res;});
- },close(){if(dialog.open)dialog.close();},dispose(){if(dialog.open)dialog.close();finish();dialog.remove();}};
+ },close(){if(dialog.open)dialog.close();},dispose(){if(dialog.open)dialog.close();finish();win.removeEventListener('resize',onResize);dialog.remove();}};
 }
