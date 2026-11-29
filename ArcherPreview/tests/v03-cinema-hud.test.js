@@ -32,3 +32,11 @@ test('the lesson line sits in the upper middle and the banner moves out of its w
  const banner=decls('.v03-hud:has(.v03-hint:not([hidden])) .v03-banner');
  assert.ok(banner.some(d=>!d.media),'on every screen, not only touch');
 });
+
+// U29 (2026-11-29): in a fight a tip card on a PC window keeps to the right edge (measured with the
+// real stylesheets in Chrome: 900x600 from 504..882 px to 648..882 px; 1280x720 942..1262 px).
+test('in a fight the tip card on a PC window is narrower and keeps to the right edge',()=>{
+ let rule=null;css.walkRules(r=>{if(r.selector==='html[data-v03-combat] .v03-tip')rule=r;});
+ assert.ok(rule);assert.equal(rule.parent.type,'atrule');assert.match(rule.parent.params,/not \(pointer:coarse\)/,'touch keeps its top card');
+ let width='';rule.walkDecls('width',d=>{width=d.value;});assert.match(width,/26vw/);
+});
