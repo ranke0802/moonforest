@@ -158,6 +158,7 @@ export default {
    'driver-alpha':["Ồ, cháu tới rồi! Nhờ cháu mà xe ngựa sửa xong hết rồi. Nghe nói con gấu trên đồi cũng là cháu hạ hả?","Nhưng có chuyện lớn rồi. Giữa đồng cỏ có con sói đầu đàn dẫn cả bầy xuất hiện. To bằng con gấu.","Chừng nào nó còn dẫn bầy đi lại thì xe chú chẳng nhích nổi một bước. Phiền cháu giúp chú với.","(Kẻ dẫn đầu bầy… có khi lý do thú hoang trở nên hung dữ nằm ở đó.)"],
    'alpha-start':['(Ánh mắt đó… cùng màu tím với thứ cắm trên cổ con gấu.)'],
    'forest-camp':['(Khói bốc lên giữa những tán cây. Trại yêu tinh.)','(Lũ vượt hàng rào chắc cũng từ đây mà ra.)'],
+   'chief-ghoul':["…Về rồi à. Đã tìm thấy Thánh nữ chưa?", "Cháu tìm thấy rồi. Nhưng có người khác đã mang cô ấy đi. Còn nữa… cháu đã nghe chuyện về Halian.", "Chính Thánh nữ nói vậy. Cô ấy đã biến Halian thành chiến binh ghoul. Trong hang quả thật có chiến binh ghoul.", "…Cái gì? Không thể nào. Thằng bé bị bọn quái vật lôi đi. Ai cũng nói thế.", "…Không, có lẽ ta đã biết. Từ ngày ta giao hàng rào cho Joachim chỉ huy, ánh mắt thằng bé đã khác đi.", "Ta không trách cháu. Chỉ là… hôm nay hãy để ta một mình.", "(Trưởng làng cũng biết điều gì đó. Chuyện ngày hôm ấy có lẽ nằm trong những gì Thánh nữ để lại.)"],
    'inn-ending':["…Về rồi đấy à. Nhìn mặt là biết đã tìm thấy rồi.", "Thánh nữ Elena ở sâu trong hang. …Cô ấy đã thành phù thủy.", "Cháu khó khăn lắm mới hạ được cô ấy, nhưng một người phụ nữ tên Vivian xuất hiện và mang Thánh nữ đi. Cả một người quấn trong vải nữa.", "Vivian… chú chưa nghe cái tên đó bao giờ.", "Đêm trước khi con bé biến mất, đèn trong phòng nó sáng đến khuya. Chú chỉ thấy có vậy.", "Căn phòng đó chú vẫn để nguyên. Chắc còn một cuốn nhật ký trong đó. Đọc hay không là tùy cháu.", "(Vì sao cô ấy lại thành ra như thế, và đã đi đâu. Mình phải đọc những gì cô ấy để lại.)"],
    'chief-idle':['Thiếu người sửa hàng rào lắm. Ai có sức thì lúc nào cũng được hoan nghênh.'],
    'elder-idle':["Dạo này ngoài hàng rào cứ tối là đáng sợ lắm. Về sớm nhé cháu."],
@@ -229,7 +230,7 @@ export default {
    M07:{"title":"Rừng Ma Vật","steps":{"forest":"Vào Rừng Ma Vật ở rìa phía đông đồng bằng","goblins":"Quét sạch trại yêu tinh trong rừng","clues":"Xem xét quanh trại","hobgoblin":"Hạ Hobgoblin sâu trong rừng","trace":"Xem dấu vết dẫn tới hang","report":"Nói chuyện với Jeffrey vừa theo tới"},"arrivals":{"goblins":"Trại yêu tinh!","hobgoblin":"Hobgoblin chắn đường"}},
    M12:{"title":"Đến hang phù thủy","steps":{"cave":"Vào hang động sâu trong rừng"}},
    M08:{title:"Thánh đường sa ngã",steps:{saint:"Đối mặt thánh nữ nơi sâu nhất của hang"},fight:{saint:["Ngăn Elena, Thánh nữ sa ngã", "Đánh bại Elena, Phù thủy bi ai"]}},
-   M09:{title:"Căn phòng bị bỏ lại",steps:{report:"Quay về gặp chủ quán trọ"}},
+   M09:{title:"Căn phòng bị bỏ lại",steps:{chief:"Báo tin về Halian cho trưởng làng",report:"Quay về gặp chủ quán trọ"}},
   },
   errands:{
    M06:{"title":"Sói đầu đàn","steps":{"alpha":"Hạ sói đầu đàn giữa đồng bằng","report":"Báo cho người đánh xe"}},

@@ -657,7 +657,9 @@ test('quest log: defeat counts, multi-target talks in any order, reach, persiste
  assert.equal(log.notify({type:'defeat',kind:'goblin',map:'monster-forest'}).changed,false,'only the hobgoblin counts');assert.equal(log.notify({type:'defeat',kind:'hobgoblin-boss',map:'monster-forest'}).stepDone,true);
  assert.equal(log.notify({type:'talk',npc:'clue-cave'}).stepDone,true);assert.equal(log.notify({type:'talk',npc:'youth'}).questDone,'M07');
  assert.equal(log.quest().title,'마녀의 동굴로');assert.equal(log.notify({type:'reach',map:'witch-cave'}).questDone,'M12');
- assert.equal(log.notify({type:'defeat',kind:'elena',map:'witch-cave'}).questDone,'M08');assert.equal(log.notify({type:'talk',npc:'innkeeper'}).questDone,'M09');assert.equal(log.finished,true);assert.equal(log.objective(),'');
+ assert.equal(log.notify({type:'defeat',kind:'elena',map:'witch-cave'}).questDone,'M08');
+ // 2026-11-30: the chief hears about Halian before the innkeeper closes the chapter.
+ assert.equal(log.step().id,'chief');assert.equal(log.notify({type:'talk',npc:'innkeeper'}).stepDone??false,false,'the inn waits for the chief');assert.equal(log.notify({type:'talk',npc:'chief'}).stepDone,true);assert.equal(log.notify({type:'talk',npc:'innkeeper'}).questDone,'M09');assert.equal(log.finished,true);assert.equal(log.objective(),'');
  // Data integrity: every referenced dialogue and NPC exists.
  const ids=new Set(NPCS.map(n=>n.id));
  for(const quest of QUESTS)for(const step of quest.steps)if(step.type==='talk')for(const target of step.targets){assert.ok(ids.has(target),target);assert.ok(DIALOGUES[step.dialogues[target]]?.length,step.dialogues[target]);}

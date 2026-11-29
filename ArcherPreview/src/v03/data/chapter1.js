@@ -123,6 +123,18 @@ export const DIALOGUES=Object.freeze({
   {who:'나',text:'(나무 사이로 연기가 올라와. 고블린 야영지야.)'},
   {who:'나',text:'(목책을 넘던 놈들도 여기서 왔겠지.)'},
  ],
+ // After M08 (2026-11-30, user): the chief hears what Elena said of Halian. He had been told the
+ // monsters took him; the note in Halian's armour (M07, "목책 지휘는 요아힘에게 맡긴다") is his own.
+ // The truth of that day stays for Elena's journal (chapter 2).
+ 'chief-ghoul':[
+  {who:'촌장',text:'…돌아왔군. 성녀님은 찾았나.'},
+  {who:'나',text:'찾았어요. 하지만 다른 사람이 데려갔어요. 그보다… 할리안 얘기를 들었어요.'},
+  {who:'나',text:'성녀님이 그랬어요. 할리안을 구울 전사로 만들었다고요. 동굴에는 정말 구울 전사들이 있었어요.'},
+  {who:'촌장',text:'…뭐라고? 그럴 리가. 그 아이는 마물들이 끌고 간 거야. 다들 그렇게 말했네.'},
+  {who:'촌장',text:'…아니, 알고 있었는지도 모르지. 목책을 요아힘에게 맡긴 날부터 그 아이 눈빛이 달라졌으니까.'},
+  {who:'촌장',text:'자네를 탓하진 않겠네. 다만… 오늘은 혼자 있게 해 주게.'},
+  {who:'나',text:'(촌장님도 무언가를 알고 있었어. 그날의 일은 성녀님이 남긴 기록에 있을지도 몰라.)'},
+ ],
  // After M08 (2026-11-29): Elena was not killed; Vivian took her and the shrouded Joachim.
  'inn-ending':[
   {who:'여관 주인',text:'…돌아왔구나. 얼굴 보니 찾긴 찾은 모양이다.'},
@@ -505,6 +517,8 @@ export const QUESTS=Object.freeze([
   {id:'saint',text:'동굴 깊은 곳의 성녀와 마주하기',fight:['타락한 성녀 엘레나 막기','비탄의 마녀 엘레나 쓰러뜨리기'],type:'defeat',kind:'elena',count:1,map:'witch-cave',at:{x:29,z:-25.5,radius:11},intro:'elena-start'},
  ]},
  {id:'M09',reward:{gold:100},title:'남겨진 방',steps:[
+  // 2026-11-30 (user): Elena let slip that Halian was made a ghoul warrior; the chief hears it first.
+  {id:'chief',text:'촌장에게 할리안의 소식 전하기',type:'talk',targets:['chief'],dialogues:{chief:'chief-ghoul'}},
   {id:'report',text:'여관 주인에게 돌아가기',type:'talk',targets:['innkeeper'],turnIn:true,dialogues:{innkeeper:'inn-ending'}},
  ]},
 ]);

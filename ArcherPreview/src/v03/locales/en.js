@@ -158,6 +158,7 @@ export default {
    'driver-alpha':["Oh, there you are! Thanks to you, the wagon’s all mended. Heard you took down the bear on the hill, too?","But we’ve got big trouble. An alpha wolf’s shown up in the middle of the grassland with its pack. Big as a bear.","As long as that beast leads the pack around, my wagon can’t move an inch. Sorry to ask, but I need your help.","(A beast that leads the pack… maybe that’s why the animals have turned so savage.)"],
    'alpha-start':['(Those eyes… the same violet as the iron in the bear’s neck.)'],
    'forest-camp':['(Smoke rising through the trees. A goblin camp.)','(The ones that came over the palisade must’ve come from here.)'],
+   'chief-ghoul':["…You’re back. Did you find the saint?", "I did. But someone else took her away. More than that… I heard about Halian.", "The saint told me. She made Halian into a ghoul warrior. There really were ghoul warriors in the cave.", "…What? That can’t be. The monsters dragged him off. That’s what everyone said.", "…No. Perhaps I knew. From the day I gave Joachim the palisade, the look in his eyes changed.", "I won’t blame you. Only… leave me alone today.", "(The chief knew something too. What happened that day may be in what the saint left behind.)"],
    'inn-ending':["…You’re back. By your face, you found her.", "Saint Elena was deep in the cave. …She had become a witch.", "I barely brought her down, but a woman called Vivian appeared and took her away. Someone wrapped in cloth, too.", "Vivian… I’ve never heard that name.", "The night before she disappeared, the lamp in her room burned late. That’s all I saw.", "I left her room as it was. There should be a journal in it. Whether you read it is up to you.", "(Why she became that, and where she went. I need to read what she left behind.)"],
    'chief-idle':['We’re short of hands to fix the palisade. Anyone who can lift is always welcome.'],
    'elder-idle':["Outside the palisade it’s frightening once the sun goes down. Come in early, dear."],
@@ -229,7 +230,7 @@ export default {
    M07:{"title":"The Forest of Fiends","steps":{"forest":"Enter the Forest of Fiends at the plains’ eastern edge","goblins":"Clear the goblin camp in the forest","clues":"Search around the camp","hobgoblin":"Defeat the hobgoblin deeper in the forest","trace":"Examine the tracks toward the cave","report":"Talk to Jeffrey, who followed you"},"arrivals":{"goblins":"A goblin camp!","hobgoblin":"A hobgoblin blocks the way"}},
    M12:{"title":"To the Witch’s Cave","steps":{"cave":"Enter the cave deep in the forest"}},
    M08:{title:"The Fallen Sanctuary",steps:{saint:"Face the saint in the depths of the cave"},fight:{saint:["Stop Elena, the Fallen Saint", "Defeat Elena, Witch of Sorrow"]}},
-   M09:{title:"The Room Left Behind",steps:{report:"Return to the innkeeper"}},
+   M09:{title:"The Room Left Behind",steps:{chief:"Tell the chief about Halian",report:"Return to the innkeeper"}},
   },
   errands:{
    M06:{"title":"The Alpha Wolf","steps":{"alpha":"Defeat the alpha wolf in the middle of the plains","report":"Report to the driver"}},
