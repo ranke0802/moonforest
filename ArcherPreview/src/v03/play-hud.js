@@ -106,6 +106,18 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
  // COMBAT_CALM seconds after the last foe lets go, so a fight between two foes does not
  // flicker. One attribute on <html>, written only when it changes.
  const combat={on:false,calm:0},html=doc.documentElement;
+ // 0019 (Astra, 2026-11-29): on touch the lesson line sits just under the quest panel (at the top
+ // centre it covered the wolf ahead of the hero). Where the panel ends is read only when it changes
+ // size (ResizeObserver) or the window does, never in the frame, and written as --v03-quest-end on
+ // the HUD only when it moves. A hidden panel leaves the CSS fallback.
+ const view=doc.defaultView;let questEnd='';
+ function placeUnderQuest(){
+  const box=quest.hidden?null:quest.getBoundingClientRect?.(),next=box&&box.height>0?Math.round(box.bottom)+'px':'';
+  if(next===questEnd)return;questEnd=next;
+  if(next)root.style.setProperty('--v03-quest-end',next);else root.style.removeProperty('--v03-quest-end');
+ }
+ const questSize=view?.ResizeObserver?new view.ResizeObserver(placeUnderQuest):null;questSize?.observe(quest);
+ view?.addEventListener?.('resize',placeUnderQuest);
  function writeCombat(on){combat.on=on;if(on)html.dataset.v03Combat='';else delete html.dataset.v03Combat;}
  return {
   element:root,
@@ -138,7 +150,8 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
   setHint(text,how=null){
    if(last.hint===text&&last.hintHow===how)return;
    const fresh=last.hint!==text;last.hint=text;last.hintHow=how;hint.hidden=!text;hintWhat.textContent=text??'';hintHow.textContent=text&&how?how:'';hintHow.hidden=!(text&&how);
-   if(text&&fresh)try{hint.animate?.([{opacity:0,transform:'translateX(-50%) scale(.86)'},{opacity:1,transform:'translateX(-50%) scale(1.06)',offset:.6},{opacity:1,transform:'translateX(-50%) scale(1)'}],{duration:420,easing:'ease-out'});}catch{}
+   // The pop animates `scale` on its own: the line's place (its CSS transform: centred on a PC, left on touch) stays.
+   if(text&&fresh)try{hint.animate?.([{opacity:0,scale:.86},{opacity:1,scale:1.06,offset:.6},{opacity:1,scale:1}],{duration:420,easing:'ease-out'});}catch{}
   },
   setFocus(on){on=!!on;if(last.focus===on)return;last.focus=on;focus.classList.toggle('is-on',on);},
   // The bubble's line (null hides it). A new line pops in.
@@ -216,6 +229,6 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
    const size=Math.max(box.width,box.height)+18;
    ring.style.width=ring.style.height=size+'px';ring.style.left=box.left+box.width/2-size/2+'px';ring.style.top=box.top+box.height/2-size/2+'px';ring.hidden=false;
   },
-  dispose(){clearTimeout(lane.timer);lane.timer=null;lane.queue.length=0;if(combat.on)writeCombat(false);releasePrompt();interactButton.dispose();pager.dispose();root.remove();},
+  dispose(){questSize?.disconnect();view?.removeEventListener?.('resize',placeUnderQuest);clearTimeout(lane.timer);lane.timer=null;lane.queue.length=0;if(combat.on)writeCombat(false);releasePrompt();interactButton.dispose();pager.dispose();root.remove();},
  };
 }
