@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DirectionalLight,FreeCamera,MeshBuilder,NullEngine,Scene,ShadowGenerator,StandardMaterial,Vector3} from '@babylonjs/core';
+import {readFileSync} from 'node:fs';
 import {releaseCachedRenderLists} from '../src/static-shadow-cache.js';
+import {SceneLighting} from '../src/scene-lighting.js';
 import {installVillageShadowFade} from '../src/village-shadow-fade.js';
 
 // 0005 (2026-11-29): after village -> plains -> village -> plains a disposed
@@ -57,4 +59,40 @@ async function survivors(release,t){
 test('the previous map\'s casters are collected after a shorter cached draw',{skip:typeof globalThis.gc!=='function'&&'needs --expose-gc'},async t=>{
  assert.ok(await survivors(false,t)>0,'native lists keep the previous map (the 0005 report)');
  assert.equal(await survivors(true,t),0,'a disposed village mesh is still reachable');
+});
+
+// 0007 (2026-11-29): the live shadow pass draws every frame, but its arrays keep
+// the casters of the left map's busiest frame past the current length.
+function liveSetup(t){
+ const engine=new NullEngine(),scene=new Scene(engine);new FreeCamera('eye',new Vector3(0,6,-14),scene);
+ const light=new DirectionalLight('sun',new Vector3(-.4,-1,-.6),scene);light.position=new Vector3(8,20,12);
+ const live=new ShadowGenerator(256,light);t.after(()=>engine.dispose());
+ return {scene,map:live.getShadowMap(),live};
+}
+// Counted in the renderer's own arrays (the owner Astra found), not by WeakRef:
+// in Node a WeakRef made in the same job can keep its target past a GC.
+function disposedInLists(map){
+ const renderer=map._objectRenderer,lists=[renderer._activeMeshes];
+ for(const group of renderer._renderingManager._renderingGroups)if(group)lists.push(group._opaqueSubMeshes,group._alphaTestSubMeshes,group._transparentSubMeshes,group._depthOnlySubMeshes);
+ let count=0;for(const list of lists)for(const item of list.data)if(item&&(item.isDisposed?.()||item.getMesh?.().isDisposed?.()))count++;
+ return count;
+}
+function liveRun(release,t){
+ const {scene,map,live}=liveSetup(t);
+ const lighting={shadows:live,staticShadows:{released:0,releaseLists(){this.released++;}}};
+ leave(visit(scene,map,'village-',26,false));
+ // Map replaced: the transition releases the left map, then the new map draws.
+ if(release){SceneLighting.prototype.releaseRenderLists.call(lighting);assert.equal(lighting.staticShadows.released,1);}
+ visit(scene,map,'plains-',10,false);visit(scene,map,'plains-again-',10,false);
+ assert.equal(map._objectRenderer._activeMeshes.length,10,'the arriving map still draws its casters');
+ return disposedInLists(map);
+}
+test('replacing the map releases the live shadow pass\'s previous casters',t=>{
+ assert.ok(liveRun(false,t)>0,'native live lists keep the left map (the 0007 report)');
+ assert.equal(liveRun(true,t),0,'a disposed village mesh is still in the live pass lists');
+});
+test('replaceWorldMap releases the render lists once, after the old ground goes',()=>{
+ const source=readFileSync(new URL('../src/world.js',import.meta.url),'utf8');
+ const body=source.slice(source.indexOf('export function replaceWorldMap'),source.indexOf('world.ground=createTerrainGround',source.indexOf('export function replaceWorldMap')));
+ assert.ok(body.indexOf('world.ground.dispose()')<body.indexOf('world.lighting?.releaseRenderLists?.()'),'release after the left ground is disposed');
 });

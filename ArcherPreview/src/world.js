@@ -188,6 +188,8 @@ export function replaceWorldMap(world,character){
   world.caveFog?.dispose();world.caveFog=null;
   retainMapEffect(world.floorMaterial.getEffect());
   world.releaseGround?.();world.ground.dispose();world.floorMaterial.dispose(true,true);
+  // The left map's scenery is already released (map transition `release`) and frames are paused.
+  world.lighting?.releaseRenderLists?.();
   Object.assign(world.terrain,cachedMapTerrain(world.scene.getEngine(),mapTerrainFactory(plains?'great-plains':cave?'witch-cave':forest?'monster-forest':'village',world.gameplayV03)));
   const mapId=plains?'great-plains':cave?'witch-cave':forest?'monster-forest':'village';
   Object.assign(world,{forest,cave,plains,mapId,environmentManifest:mapId,groundManifest:mapId+'-ground',placements:mapPlacements(mapId),trainingSpawn:plains?{x:-55,z:37}:cave?caveTrainingSpawn:null,environment:null});

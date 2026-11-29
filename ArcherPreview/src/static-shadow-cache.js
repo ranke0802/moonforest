@@ -147,6 +147,8 @@ export function installStaticShadowCache(lighting,{decorate}={}){
     renderer.restoreStates();state.copies++;
   });
   state.invalidate=()=>{state.dirty=true;};
+  // Map replaced (SceneLighting.releaseRenderLists): forget the last casters; the next draw redoes the cache.
+  state.releaseLists=()=>{forget();releaseCachedRenderLists(map);};
   state.dispose=()=>{
     scene.onBeforeRenderTargetsRenderObservable.remove(before);mainMap.onClearObservable.remove(clear);
     copy.dispose();renderer.dispose();cache.dispose();state.active=false;

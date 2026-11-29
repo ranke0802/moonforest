@@ -1,6 +1,6 @@
 import { MaterialPluginBase, ShadowGenerator, Vector3 } from '@babylonjs/core';
 import {installVillageShadowFade,prepareShadowFade,shadowFadeAttribute} from './village-shadow-fade.js';
-import {installStaticShadowCache,staticShadowCasters} from './static-shadow-cache.js';
+import {installStaticShadowCache,releaseCachedRenderLists,staticShadowCasters} from './static-shadow-cache.js';
 
 // Painted character maps are emissive to retain their authored colors. Reuse the
 // existing PBR normals and shadow result instead of adding another render pass.
@@ -154,6 +154,10 @@ export class SceneLighting {
     for(const material of dirty)material.markDirty(true);
   }
   invalidateStaticShadows(){this.staticShadows?.invalidate();}
+  // Called once when a map is replaced (world.js replaceWorldMap), never per frame.
+  // Babylon resets render-list lengths but keeps the arrays, so the live shadow
+  // pass kept the casters of the left map's busiest frame in the unused tail (0007).
+  releaseRenderLists(){releaseCachedRenderLists(this.shadows?.getShadowMap?.());this.staticShadows?.releaseLists?.();}
   setSceneShadows(enabled){
     if(this.scene.shadowsEnabled===enabled)return;
     this.scene.shadowsEnabled=enabled;
