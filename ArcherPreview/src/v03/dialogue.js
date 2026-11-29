@@ -72,7 +72,12 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
  // (not set again), no entrance of the box. Anything else (a shop panel) sees it closed in
  // the same frame. cancel() and dispose() close at once.
  let closing=null;
- const hideNow=()=>{closing?.();closing=null;layer.hidden=true;talking(false);hideArt();};
+ // A full-body portrait stands on the box (v03.css data-fit=full, Astra 0023: a fixed guess still hid
+ // the chair and scabbard). The box's tallest height in this talk, read only when its size changes.
+ let boxTall=0;
+ const View=doc.defaultView?.ResizeObserver??null,boxSize=View?new View(()=>{const h=box.offsetHeight;if(h>boxTall){boxTall=h;layer.style.setProperty('--v03-box-h',h+'px');}}):null;
+ boxSize?.observe(box);
+ const hideNow=()=>{closing?.();closing=null;layer.hidden=true;talking(false);hideArt();boxTall=0;};
  function close(){closing?.();closing=later(()=>{closing=null;if(!lines&&!choices)hideNow();});}
  // Returns true when the window was still up (a continuation).
  function reopen(){const kept=!!closing&&!layer.hidden;closing?.();closing=null;layer.hidden=false;talking(true);return kept;}
@@ -169,6 +174,6 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
    if(!lines){if(closing)hideNow();return;}
    typewriter.stop();const done=finish;lines=null;finish=null;skip.hidden=true;hideNow();done?.(null);
   },
-  dispose(){this.cancel();closing?.();closing=null;doc.removeEventListener('keydown',onKey,true);layer.remove();},
+  dispose(){this.cancel();closing?.();closing=null;boxSize?.disconnect();doc.removeEventListener('keydown',onKey,true);layer.remove();},
  };
 }

@@ -145,7 +145,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  }
  // summary: the same reward as numbers, for the gold burst and chips (reward-celebration.js).
  const REWARD_NOTICE_DELAY=1.4,rewardNotices=[];
- function screenCovered(){return talking||dialogue.open||scene.active||!!doc.querySelector?.('dialog[open]');}
+ function screenCovered(){return talking||dialogue.open||scene.active||elenaFight.cutActive||!!doc.querySelector?.('dialog[open]');}
  // U26 (2026-11-29): the play HUD steps back while the opening scene plays, as it does in a talk
  // (html[data-v03-cinema], v03.css). Written only when it changes.
  let cinemaShown=false,bossBarCheck=0,bossBarShown=false;
@@ -389,16 +389,14 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  // Story fights: a defeat step with {at,summon} calls its foes once the player
  // is inside the spot, and again after a retreat or death left none alive.
  const staged={key:null,busy:false,next:0,introduced:new Set()};
- // M08: Elena's fight beats (elena-fight.js). Its lines are story dialogues, so they are translated
- // like the rest; the last two open the talk box when nothing else fights, else a line over her.
+ // M08: Elena's fight beats and her fall (elena-fight.js). Its lines are story dialogues, so they
+ // are translated like the rest. The cut holds the input; a scene talk does not hand it back.
  const elenaFight=createElenaFight({api,doc,line:(id,index)=>content.DIALOGUES[id]?.[index]?.text??'',
-  say:(member,text,seconds)=>{if(text)sayOver(member,text,seconds);},onStage:()=>refresh(),playLines:playFightLines,
+  say:(member,text,seconds)=>{if(text)sayOver(member,text,seconds);},onStage:()=>refresh(),playScene:sceneTalk,ground:(x,z)=>heightAt(x,z),
   introduced:()=>staged.introduced.has(ELENA_FIGHT.quest+'/'+ELENA_FIGHT.step)});
- function playFightLines(id,member){
-  const lines=content.DIALOGUES[id];if(!lines?.length)return;
-  if(dialogue.open||talking||api.battle.combatCount>0){sayOver(member,lines[0].text,3);return;}
-  talking=true;api.input.setSuspended(true);
-  void dialogue.play(lines).catch(()=>{}).finally(()=>{talking=false;if(started&&!disposed)api.input.setSuspended(false);});
+ function sceneTalk(id){
+  const lines=content.DIALOGUES[id];if(!lines?.length||disposed)return Promise.resolve(null);
+  talking=true;return dialogue.play(lines).catch(()=>null).finally(()=>{talking=false;});
  }
  // Kinds felled on this map visit (QUESTS defeat early).
  const visitKills=new Set();
@@ -1767,6 +1765,10 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   get cameraFocus(){return scene.active?scene.cameraFocus:elenaFight.cameraFocus;},
   // main.js death restart: Elena's phase to bring back (2 once she has turned in M08).
   elenaRetryPhase:()=>elenaFight.retryPhase(),
+  // main.js cave arrival: Vivian took her at the end of M08; the saint no longer waits at the altar.
+  // Not in chapter two either (no M08 there): its replayed fight summons her itself (stageFight).
+  elenaResidentWanted:()=>elenaFight.residentWanted(!content.QUESTS.some(quest=>quest.id===ELENA_FIGHT.quest)||log.isDone(ELENA_FIGHT.quest)),
+  get cutActive(){return elenaFight.cutActive;},
   // The warrior lies in the wagon bed during the opening: main.js keeps him off the ground snap.
   get holdsPlayer(){return scene.active&&scene.sleeping===true;},
   cancelGreatAttackFocus,
@@ -1889,7 +1891,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
    hidePlacedWagon();updateCover(dt);
    if(scene.active){try{updateScene(dt);}catch(error){console.warn('[MoonForest 0.3] ambush scene stopped',error);try{endScene();}catch{scene.active=false;showPlayer(true);api.input.setSuspended(false);}}cinema(scene.active);coach(0);updateGuide(dt,null);updateBubble(dt);return;}
    // Elena's turn plays as a short cut: captions and lines only, nothing else moves on.
-   elenaFight.update(dt,{mapId,step:log.step()});
+   elenaFight.update(dt,{mapId,step:log.step(),player:api.getPlayer?.()??null});
    cinema(elenaFight.cutActive);
    if(elenaFight.cutActive){updateBubble(dt);updateGuide(dt,null);return;}
    // Strolling actors: talk range and markers follow where they stand now.

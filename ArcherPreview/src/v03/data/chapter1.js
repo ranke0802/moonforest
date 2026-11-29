@@ -123,12 +123,15 @@ export const DIALOGUES=Object.freeze({
   {who:'나',text:'(나무 사이로 연기가 올라와. 고블린 야영지야.)'},
   {who:'나',text:'(목책을 넘던 놈들도 여기서 왔겠지.)'},
  ],
+ // After M08 (2026-11-29): Elena was not killed; Vivian took her and the shrouded Joachim.
  'inn-ending':[
   {who:'여관 주인',text:'…돌아왔구나. 얼굴 보니 찾긴 찾은 모양이다.'},
-  {who:'나',text:'성녀 엘레나는… 동굴 깊은 곳에 있었어요. 더는 사람이 아니었어요.'},
-  {who:'여관 주인',text:'…그랬구나. 그 아이가 사라지기 전날 밤, 방에 늦게까지 불이 켜져 있었다. 내가 본 건 그게 다다.'},
+  {who:'나',text:'성녀 엘레나는 동굴 깊은 곳에 있었어요. …마녀가 되어 있었어요.'},
+  {who:'나',text:'겨우 쓰러뜨렸는데, 비비앙이라는 여자가 나타나 성녀님을 데려갔어요. 천에 싸인 누군가도 함께요.'},
+  {who:'여관 주인',text:'비비앙… 처음 듣는 이름이다.'},
+  {who:'여관 주인',text:'그 아이가 사라지기 전날 밤, 방에 늦게까지 불이 켜져 있었다. 내가 본 건 그게 다다.'},
   {who:'여관 주인',text:'그 방은 그대로 뒀다. 일지가 한 권 남아 있을 거다. 읽고 말고는 네 몫이다.'},
-  {who:'나',text:'(그녀가 왜 그렇게 됐는지, 남긴 걸 읽어 봐야겠어.)'},
+  {who:'나',text:'(그녀가 왜 그렇게 됐는지, 그리고 어디로 갔는지. 남긴 걸 읽어 봐야겠어.)'},
  ],
  'chief-idle':[
   {who:'촌장',text:'목책 고칠 일손이 모자라네. 힘쓸 사람이면 언제든 환영일세.'},
@@ -384,13 +387,16 @@ export const DIALOGUES=Object.freeze({
  'youth-cave-wait':[
   {who:'제프리',text:'저는 여기서 기다릴게요. …꼭 돌아와요, 누나.'},
  ],
- // 2026-11-29 (user-approved draft): Elena's fight. Before it; at half health (over her head);
- // her turn into the witch (over her head); her fall.
+ // 2026-11-29: Elena's fight, from the user's brief (Docs/0.3/CAVE-DUNGEON-BRIEF.md). She raves at the
+ // altar and the two do not understand each other; at half health and at her turn, a line over her
+ // head; her fall is the brief's "Vivian's intervention (improved)": she is taken with Joachim's body.
  'elena-start':[
-  {who:'엘레나',text:'…요아힘? 돌아왔구나. 내가 얼마나 기다렸는지 알아?'},
-  {who:'나',text:'성녀님, 저는 요아힘이 아니에요. 같은 스승님께 검을 배웠을 뿐이에요.'},
-  {who:'엘레나',text:'…그 손잡이 매듭. 그 사람도 꼭 그렇게 감았어.'},
-  {who:'엘레나',text:'그 사람은 돌아오지 못했는데… 왜 너는 여기 서 있어?'},
+  {who:'엘레나',text:'아니야… 이것도 아니야. 아무리 실험해도 방법이 보이지 않아.'},
+  {who:'엘레나',text:'난 요아힘을 좀비나 구울처럼 일으켜 세우고 싶은 게 아니야. 정말로 그를 되돌리고 싶은 거야.'},
+  {who:'나',text:'성녀 엘레나님? 교회에서 당신을 찾고 있어요. 저와 함께 마을로 돌아가요.'},
+  {who:'엘레나',text:'내게서 여신님을 빼앗아 간 찌꺼기 같은 할리안처럼… 구울 전사 따위로 만들고 싶은 게 아니라고!'},
+  {who:'나',text:'할리안이… 구울이 됐다고요? 무슨 말이에요?'},
+  {who:'엘레나',text:'…누구야. 그 사람 곁에는 아무도 못 가.'},
  ],
  'elena-half':[
   {who:'엘레나',text:'돌려줘… 그 사람을 돌려줘!'},
@@ -398,9 +404,24 @@ export const DIALOGUES=Object.freeze({
  'elena-turn':[
   {who:'엘레나',text:'기도로는 그 사람을 살릴 수 없었어. 그날 알았어.'},
  ],
- 'elena-end':[
-  {who:'엘레나',text:'요아힘… 이제야… 네 곁으로 가는구나.'},
-  {who:'나',text:'(…편히 쉬세요, 성녀님.)'},
+ 'elena-fall':[
+  {who:'나',text:'성녀님, 이제 그만해요. 검은 거둘게요. 당신을 해치러 온 게 아니에요.'},
+  {who:'엘레나',text:'내가 지켜 준 사람들이… 그 사람을 앗아갔어. 여신님도 나를 버렸고.'},
+  {who:'엘레나',text:'아무것도 되찾지 못했는데… 이대로 끝낼 수는 없어. 요아힘… 요아힘…'},
+  {who:'엘레나',text:'보고 있지? 다 알아… 도와줘, 비비앙. 아직 끝낼 수 없어!'},
+ ],
+ 'elena-vivian':[
+  {who:'나',text:'(…공간이 찢어졌어. 저 여자는 누구지?)'},
+  {who:'엘레나',text:'저 안쪽 방에… 요아힘도…… 함께……'},
+  {who:'비비앙',text:'그래. 혼자 두지 않을게.'},
+ ],
+ 'elena-shroud':[
+  {who:'나',text:'(천에 싸인 사람이야. 얼굴은 보이지 않아.)'},
+  {who:'나',text:'(막아야 해… 아니, 마력이 너무 불안정해. 지금 베면 성녀님까지 휩쓸려. 통로부터 막자.)'},
+  {who:'비비앙',text:'이 인과율에 엮이다니. 너도 참 안됐구나.'},
+ ],
+ 'elena-gone':[
+  {who:'나',text:'(…사라졌어. 동굴엔 아직 위험이 남아 있어. 먼저 마을에 알리고, 그녀가 남긴 걸 찾아보자.)'},
  ],
  'hobgoblin-start':[
   {who:'나',text:'(저 덩치… 고블린들을 부리던 놈이야.)'},

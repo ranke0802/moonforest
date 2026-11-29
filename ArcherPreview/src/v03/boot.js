@@ -173,7 +173,7 @@ export function setupV03(api){
  // cutscenes, loading and open dialogs. allowed() is read only while one waits or plays.
  const rewards=createRewardCelebration({doc,playCue:cue=>playRewardCue(cue,api.playSound)});
  const rewardFrame={scene:null,player:null,mapId:null,s:null,
-  allowed(){const s=this.s;return state.screen==='play'&&!!s?.ready&&!s.failed&&!doc.hidden&&!story.sceneActive&&!story.dialogueOpen&&!gate.active&&!opening.covering&&!doc.querySelector?.('dialog[open]');},
+  allowed(){const s=this.s;return state.screen==='play'&&!!s?.ready&&!s.failed&&!doc.hidden&&!story.sceneActive&&!story.cutActive&&!story.dialogueOpen&&!gate.active&&!opening.covering&&!doc.querySelector?.('dialog[open]');},
   bannerFree(){return !story.bannerBusy()&&!story.tipHoldsTop;},
   onLevelBanner(seconds){story.holdBanner(seconds);story.yieldTip(seconds);}};
  const slowFx=createSlowFx((()=>{try{return view.localStorage;}catch{return null;}})());
@@ -767,6 +767,7 @@ export function setupV03(api){
   // main.js, before the death screen: true when the story takes the fall (Jeffrey's defense errand).
   interceptDeath(){return state.screen==='play'&&story.interceptDeath?.()===true;},
   elenaRetryPhase(){return state.screen==='play'?story.elenaRetryPhase?.()??1:1;},
+  elenaResidentWanted(){return story.elenaResidentWanted?.()??true;},
   decorateFoeBar(element,foe){if(state.screen==='play'){
    if(!element.hidden&&foe?.brain?.hp>0&&foe.renderVisible!==false&&foe.fogVisible!==false)gallery.encounter(foe);
    vitality.decorate(element,foe);

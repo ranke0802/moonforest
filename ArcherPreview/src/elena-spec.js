@@ -53,7 +53,8 @@ export class ElenaBrain {
   // 0.3 story fight (v03/elena-fight.js sets v03Phases; 0.2 never does): phase one shows each
   // spell once in order, then draws them from a shuffled bag (no spell twice in a row); from half
   // health its moves between casts are a quarter shorter. Phase two follows a charge with the
-  // ring of loss from 30 % health. pattern: that spell now, outside the rotation.
+  // ring of loss from 30 % health, also when the charge was cut short (a hit, a parry: Astra 0023).
+  // pattern: that spell now, outside the rotation.
   cast(pattern=null){
     const config=this.attackSettings,sequence=config?.custom?config.sequence:null;
     const forced=pattern?this.spells.find(s=>s.pattern===pattern)??null:null;
@@ -64,6 +65,7 @@ export class ElenaBrain {
       const index=this.v03Phases===true&&!this.mourning&&this.nextSpell>=this.spells.length?this.drawSpell():this.nextSpell%this.spells.length;
       this.spell=(id&&this.spells.find(s=>(this.mourning?s.pattern:s.name)===id))||this.spells[index];this.lastSpell=index;this.nextSpell++;
     }
+    this.afterCharge=false;
     // Snapshot on cast entry: changing the slider mid-telegraph cannot jump
     // release time or make warning progress run backwards.
     this.castSpeed=Number.isFinite(config?.speed)?Math.max(.5,Math.min(2,config.speed)):1;
@@ -80,14 +82,15 @@ export class ElenaBrain {
     return bag.pop();
   }
   get hasted(){return this.v03Phases===true&&!this.mourning&&this.hp>0&&this.hp<=this.maxHp*.5;}
+  get ringDue(){return this.v03Phases===true&&this.mourning&&this.afterCharge===true&&this.hp>0&&this.hp<=this.maxHp*.3;}
   reposition(){
     this.start(this.walk,'move');this.repositioning=true;
-    if(this.mourning){this.moveKind=MOURNING_MOVE_ORDER[this.movementTurn++%MOURNING_MOVE_ORDER.length];this.repositionRemaining=this.moveKind==='charge'?2.2:this.moveKind==='skitter'?1.45:2.3;}
+    if(this.mourning){this.moveKind=MOURNING_MOVE_ORDER[this.movementTurn++%MOURNING_MOVE_ORDER.length];this.repositionRemaining=this.moveKind==='charge'?2.2:this.moveKind==='skitter'?1.45:2.3;this.afterCharge=this.moveKind==='charge';}
     else this.repositionRemaining=(2.2+(this.nextSpell%3)*.25)*(this.hasted?.75:1);
   }
   finishReposition(){
     this.repositionRemaining=0;
-    if(this.mourning)this.cast(this.v03Phases===true&&this.moveKind==='charge'&&this.hp>0&&this.hp<=this.maxHp*.3?'ring':null);
+    if(this.mourning)this.cast(this.ringDue?'ring':null);
     else{this.start(this.idle,'idle');this.wait=this.hasted?.25:.4;}
   }
   redirectMovement(kind='walk'){
@@ -142,7 +145,7 @@ export class ElenaBrain {
     }
     // Phase two has no idle gap. Each movement action leads to a fresh cast,
     // preserving frame-zero aim locking and the full ground-spell warning.
-    if(this.mourning){this.reposition();return {events,speed:0};}
+    if(this.mourning){if(this.ringDue)this.cast('ring');else this.reposition();return {events,speed:0};}
     this.wait-=dt;
     if(distance<=10&&this.wait<=0){this.cast();return {events,speed:0};}
     if(distance>5){const state=this.mourning?'walk':distance>7?'Running':'Walking';if(this.state!==state)this.start(state,'move');return {events,speed:this.mourning?.673:distance>7?2.1:1.1};}

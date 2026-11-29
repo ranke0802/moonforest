@@ -713,7 +713,7 @@ function resetBeforeBoss(){
   animator.transition('idle',{clipTime:0,loop:true,blendDuration:.001});animator.update(.2);
   applyHitFlash(container.meshes,0);resetCamera();updateButtons();canvas.focus({preventScroll:true});
   // 0.3 M08: after Elena has turned, a restart brings back the witch, not the saint (elena-fight.js).
-  if(isCave())boss.activateResident(actor,{reset:true,phase:world.v03?.elenaRetryPhase?.()??1}).then(()=>prepareElenaReview()).catch(error=>{console.error('[Elena resident]',error);toast('엘레나를 불러오지 못했습니다.');});
+  if(isCave()&&world.v03?.elenaResidentWanted?.()!==false)boss.activateResident(actor,{reset:true,phase:world.v03?.elenaRetryPhase?.()??1}).then(()=>prepareElenaReview()).catch(error=>{console.error('[Elena resident]',error);toast('엘레나를 불러오지 못했습니다.');});
 }
 
 function setAttackHeld(source, held, pointerType) {
@@ -983,7 +983,8 @@ async function loadCharacter() {
     if(isV2()&&!arrival&&!resumePose&&!villageOverview&&!villageHorizon&&!elenaReviewMode){world.camera.alpha=Math.PI/2+actor.rotation.y-(config.forwardYaw||0);world.camera.beta=1.25;syncCameraFocus(0,{snap:true});}
     restoreMapCamera(); updateButtons();
     await skyReady;
-    if(isCave())await boss.activateResident(actor);
+    // 0.3: after M08 Vivian has taken Elena; she no longer waits in the cave (elena-fight.js).
+    if(isCave()&&world.v03?.elenaResidentWanted?.()!==false)await boss.activateResident(actor);
     await prepareElenaReview();world.authoredPlacements?.update(0,actor);
     loadDiagnostics.phase('screen');
     const preparedPlayer=container,preparedGeneration=world.toolGeneration;
@@ -1570,7 +1571,7 @@ try {
       $('#character-name').textContent=isCave()?'Violet Vanguard v5':isPlains()?'Violet Vanguard · 대평원':isForest()?'Violet Vanguard v4':'Violet Vanguard v3';
       $('#character-subtitle').textContent=isCave()?'마녀의 동굴':isPlains()?'대평원':isForest()?'마물의 숲':'숲의 경계 마을';
       $('#character-select').value=releaseSelectionValue(releaseEnabled,character,uiTestEnabled,world?.release);bindMapPortal(handoff?.from??null,context?.playerTravelFrom);
-      if(isCave())await boss.activateResident(actor);
+      if(isCave()&&world.v03?.elenaResidentWanted?.()!==false)await boss.activateResident(actor);
       await prepareElenaReview();world.authoredPlacements?.update(0,actor);
       await skyReady;
       assertFrameHealthy();loadDiagnostics.phase('screen');syncCaveFog(true);world.scene.render();await chapterQuests?.prepareEffects();await world.goldLootView?.prepare();await preloadMapMonsters();await waitForSceneReady(world.scene,{onProgress:progress=>loadingView.preparing(progress,loadingGeneration)});assertFrameHealthy();world.scene.render();
