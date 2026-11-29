@@ -555,6 +555,9 @@ html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings :is(selec
 html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings :is(input[type=range],input[type=checkbox],input[type=radio]){accent-color:var(--mf-gold-hi);background:transparent}
 html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings :is(.status-pill,.tool-switch,.attack-speed-control,.equipment-panel,.diagnostic-help,.boss-catalog,.v03-language-row){border-color:var(--mf-line-soft);border-radius:var(--mf-radius);background:#ffffff06}
 html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings .status-divider{background:var(--mf-line-soft)}
+/* U56 (2026-11-29): 0.3 wears what is in the bag (the character menu). The 0.2 look picker in
+   settings showed other numbers (its plain sword +5, the bag's field sword +3) and Korean only: not in 0.3. */
+html[data-edition="moonforest-0.3"] #equipment-panel{display:none}
 html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings .settings-sections>.v03-settings-leave.is-armed{background:#cfb77b2e;border-color:var(--v03-gold,#cfb77b);color:#fff4d6}
 html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings :is(button,select,input,summary,a):focus-visible{outline:2px solid var(--mf-focus);outline-offset:2px}
 /* Its inner groups (camera, speeds, diagnostics, credits) were drawn at 9-11 px:

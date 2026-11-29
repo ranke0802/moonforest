@@ -100,3 +100,8 @@ test('the settings dialog is drawn with the 0.3 tokens',()=>{
  assert.ok(own.some(r=>/:focus-visible/.test(r.selector)&&/outline:2px solid var\(--mf-focus\)/.test(r.body)),'one focus ring');
  for(const r of own)assert.doesNotMatch(r.body,/#(131b2b|111a2c|171e31|252b42|726286)/i,'no 0.1/0.2 navy');
 });
+
+// U56 (2026-11-29): the settings showed the 0.2 sword picker (plain sword +5) while the bag's field sword is +3.
+test('0.3 settings do not show the 0.2 equipment picker; the bag is where gear is worn',()=>{
+ assert.ok(rules(V03).some(r=>r.selector===`${EDITION} #equipment-panel`&&/display:none/.test(r.body)));
+});
