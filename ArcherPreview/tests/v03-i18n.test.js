@@ -51,14 +51,15 @@ test('the chosen language is stored and validated',async()=>{
  assert.equal(await useLanguage('nope'),'ko');assert.equal(t('menu.new'),'새로하기');
 });
 
-// U52·U54 (2026-11-29): the paused meter and a critical hit's word were English in every language.
-test('the paused meter and the critical word come in the player\'s language',async()=>{
+// U52 (2026-11-29): the paused meter was English in every language. A critical hit keeps the word
+// "Critical" everywhere (user, 2026-11-29 18:14; U54 had localized it).
+test('the paused meter comes in the player\'s language; a critical hit reads Critical',async()=>{
  const {createDamageNumbers}=await import('../src/damage-numbers.js');
  for(const lang of ['en','ja','vi','zh']){
   const pack=(await import(`../src/v03/locales/${lang}.js`)).default;
   for(const key of ['일시정지','실행 오류','치명타'])assert.ok(pack.legacy[key],lang+' '+key);
  }
  const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
- assert.doesNotMatch(main,/'Paused'/);assert.match(main,/criticalLabel:versionRoute\.edition\?tr\('치명타'\):null/);
+ assert.doesNotMatch(main,/'Paused'/);assert.doesNotMatch(main,/criticalLabel/,'the damage numbers keep their own word, Critical');
  assert.equal(typeof createDamageNumbers,'function');
 });
