@@ -10,6 +10,7 @@ import {createWaveErrand} from './defense-waves.js';
 import {itemName,STOCK,RECIPES} from './town-items.js';
 import {createDialogue} from './dialogue.js';
 import {createPlayHud} from './play-hud.js';
+import {keepOnScreen} from './guide-on-screen.js';
 import {createGuideTrack} from './guide-track.js';
 import {PLAINS_MONSTER_GROUPS} from '../plains-monster-spawns.js';
 import {portraitFor} from './portraits.js';
@@ -451,7 +452,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
    const angle=time*.55;let wantX=player.x+Math.cos(angle)*1.6,wantZ=player.z+Math.sin(angle)*1.6;
    if(!walkable(wantX,wantZ)||!clearLine(player,wantX,wantZ)){wantX=player.x+.35;wantZ=player.z+.35;}
    const wantY=(api.world.terrain?.heightAt?.(wantX,wantZ)??0)+guide.lift+Math.sin(time*1.9)*.18;
-   chase(dt,wantX,wantY,wantZ);guide.visual.show(guide.x,guide.y,guide.z,time,false);return;
+   chase(dt,wantX,wantY,wantZ);showGuide(time,false);return;
   }
   guide.age+=dt;
   const moved=Math.hypot(player.x-guide.originX,player.z-guide.originZ);
@@ -479,7 +480,13 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   // where they stand (the light comes back along it) instead of cutting across.
   if(Math.hypot(p.x-player.x,p.z-player.z)>GUIDE_MAX_GAP&&guide.age>.5)guide.key=null;
   const wantY=(api.world.terrain?.heightAt?.(wantX,wantZ)??0)+guide.lift+sy;
-  chase(dt,wantX,wantY,wantZ);guide.visual.show(guide.x,guide.y,guide.z,time,moving);
+  chase(dt,wantX,wantY,wantZ);showGuide(time,moving);
+ }
+ // Drawn where the player can see it: off screen it waits at the nearest edge (U10).
+ const guideShown={x:0,y:0,z:0,moved:false};
+ function showGuide(time,moving){
+  const p=keepOnScreen(api.world?.camera,guide.x,guide.y,guide.z,guideShown);
+  guide.visual.show(p.x,p.y,p.z,time,moving);
  }
  // The visible light chases its goal with a smooth lag: path rebuilds,
  // corners and mode changes become curves instead of jumps.
