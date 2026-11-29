@@ -7,7 +7,9 @@ export const SPREAD_RECENT=.45;
 // no layout read), and a quick follow-up hit on the same target steps aside instead of landing on the
 // number still rising. Off (0.2) keeps the old 24px burst offsets.
 // criticalLabel: the word before a critical hit's number (0.3: in the player's language); null keeps 'Critical'.
-export function createDamageNumbers(scene,host,{visibleAt=()=>true,keepOut=null,spread=false,criticalLabel=null}={}){
+// near (0.3, U53): a number that follows its target starts at the target's damageNumberNear() (just over
+// the head or torso) when it has one; 0.2 keeps damageNumberPosition() (well above the body).
+export function createDamageNumbers(scene,host,{visibleAt=()=>true,keepOut=null,spread=false,criticalLabel=null,near=false}={}){
   const critWord=criticalLabel||'Critical';
   const records=[],pool=[],anchor=new Vector3(),spot={x:0,y:0};
   const release=record=>{record.element.remove();pool.push(record.element);};
@@ -26,7 +28,8 @@ export function createDamageNumbers(scene,host,{visibleAt=()=>true,keepOut=null,
         else if(owner){let recent=0;for(let i=0;i<records.length;i++)if(records[i].owner===owner&&records[i].age<SPREAD_RECENT)recent++;lane=recent?(recent%2?1:-1)*Math.ceil(recent/2):0;}
         if(lane)shift=` translateX(${(lane*(text.length+.6)).toFixed(1)}ch)`;
       }
-      records.push({element,position:position.clone(),owner,brain:owner?.brain,age:0,offsetX,shift});
+      const at=near&&owner?.damageNumberNear?owner.damageNumberNear():position;
+      records.push({element,position:at.clone(),owner,brain:owner?.brain,age:0,offsetX,shift});
     },
     update(dt,projection){
       if(!records.length)return;
@@ -34,7 +37,7 @@ export function createDamageNumbers(scene,host,{visibleAt=()=>true,keepOut=null,
         const r=records[i];r.age+=dt;if(r.age>=1.1){release(r);records.splice(i,1);continue;}
         if(r.owner){
           if(!r.owner.active||r.owner.corpseGone||r.brain!==r.owner.brain){release(r);records.splice(i,1);continue;}
-          r.position.copyFrom(r.owner.damageNumberPosition());
+          r.position.copyFrom(near&&r.owner.damageNumberNear?r.owner.damageNumberNear():r.owner.damageNumberPosition());
         }
         anchor.copyFrom(r.position);anchor.y+=r.age*.65;
         const p=projection.project(anchor);

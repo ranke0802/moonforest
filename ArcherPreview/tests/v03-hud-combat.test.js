@@ -121,7 +121,7 @@ test('hit numbers are where they were; a keep-out moves them only when one is gi
  // 2026-11-29 user: in play the numbers float over what was hit and overlap (no keep-out, no lanes).
  const main=read('main.js');
  assert.doesNotMatch(main,/damageKeepOut\(|spread:!!versionRoute/);
- assert.ok(main.includes("{visibleAt:p=>world.caveFog?.allowsPoint(p)??true,criticalLabel:versionRoute.edition?tr('치명타'):null}"),'only the cave fog and the critical word');
+ assert.ok(main.includes("{visibleAt:p=>world.caveFog?.allowsPoint(p)??true,criticalLabel:versionRoute.edition?tr('치명타'):null,near:!!versionRoute.edition}"),'the cave fog, the critical word and the near anchor only');
 });
 
 test('the shop on short landscape phones: one header row, two columns of 44 px controls, 13 px words on touch',()=>{

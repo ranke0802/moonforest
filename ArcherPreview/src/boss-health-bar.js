@@ -10,6 +10,8 @@ export function projectBossHealth(scene,position,width,height){
 }
 
 const PAWS=['fore.L.paw','fore.R.paw','hind.L.paw','hind.R.paw'];
+// U42: the hero's head on screen and a world bar's box, in CSS px (estimates; the bar is about 128 x 26).
+const HEAD=new Vector3(),HERO_HEAD=1.5,HEAD_HALF=24,HEAD_ABOVE=30,HEAD_BELOW=20,BAR_HALF=64,BAR_TALL=26;
 const FEET=['Foot.L','Foot.R'];
 const CHAPTER_GOBLIN_FEET=[...FEET,'Toe.L','Toe.R'];
 const MIXAMO_FEET=['mixamorig:LeftFoot','mixamorig:RightFoot'];
@@ -22,10 +24,13 @@ function footJoints(encounter){
   return encounter.kind==='goblin'?GOBLIN_FEET:MIXAMO_FEET;
 }
 
+// Where the last world-following bar was drawn (CSS px; visible false when none). Reused, frame path.
+const placed={x:0,y:0,visible:false};
 export function updateBossHealthPosition(scene,encounter,element,projection,{fixed=false,underFeet=false}={}){
-  if(!encounter?.active||encounter.corpseGone||!encounterInCombat(encounter)||encounter.renderVisible===false||encounter.fogVisible===false){element.hidden=true;return;}
+  placed.visible=false;
+  if(!encounter?.active||encounter.corpseGone||!encounterInCombat(encounter)||encounter.renderVisible===false||encounter.fogVisible===false){element.hidden=true;return placed;}
   if(element.dataset)element.dataset.hud=fixed?'fixed':'world';
-  if(fixed){element.hidden=false;element.style.left='';element.style.top='';element.style.transform='translateX(-50%)';return;}
+  if(fixed){element.hidden=false;element.style.left='';element.style.top='';element.style.transform='translateX(-50%)';return placed;}
   element.style.left='0';element.style.top='0';
   const engine=projection?null:scene.getEngine(),canvas=engine?.getRenderingCanvas();
   const width=canvas?.clientWidth??engine?.getRenderWidth(),height=canvas?.clientHeight??engine?.getRenderHeight();
@@ -46,18 +51,28 @@ export function updateBossHealthPosition(scene,encounter,element,projection,{fix
     if(right>=left){x=(left+right)/2;y=bottom;visible=true;}
   }
   element.hidden=!visible;
-  if(!visible)return;
+  if(!visible)return placed;
   const transform=underFeet
     ?`translate3d(${x}px,${y+4}px,0) translateX(-50%) scale(var(--v03-ui,1))`
     :`translate3d(${x}px,${y+8}px,0) translateX(-50%)`;
   if(element.style.transform!==transform)element.style.transform=transform;
+  placed.x=x;placed.y=y;placed.visible=true;return placed;
 }
 
 export class BossHealthBars {
   // showNumbers:false (0.3) hides the "hp / max" figures; the bar alone shows health.
-  constructor(template,{showNumbers=true,underFeet=false}={}) { this.template = template; this.items = new Map(); this.showNumbers = showNumbers; this.underFeet=underFeet; }
+  // yieldToPlayer (0.3, U42): a world bar of a foe behind the hero (farther from the camera) that lands on
+  // the hero's head on screen fades while it does. Estimated boxes, no layout read; class written on change.
+  constructor(template,{showNumbers=true,underFeet=false,yieldToPlayer=false}={}) { this.template = template; this.items = new Map(); this.showNumbers = showNumbers; this.underFeet=underFeet; this.yieldToPlayer=yieldToPlayer; }
   update(scene, encounters, projection, {playerPosition}={}) {
     const primary=primaryHealthBoss(encounters,playerPosition??scene.activeCamera?.target,this.primaryId);this.primaryId=primary?.id;
+    const eye=this.yieldToPlayer&&projection&&playerPosition?scene.activeCamera?.globalPosition:null;
+    let headX=0,headY=0,heroDistance=0,headShown=false;
+    if(eye){
+      HEAD.set(playerPosition.x,playerPosition.y+HERO_HEAD,playerPosition.z);
+      const head=projection.project(HEAD);headShown=head.visible;headX=head.x;headY=head.y;
+      heroDistance=Vector3.DistanceSquared(eye,playerPosition);
+    }
     const visible = new Set();
     for (const boss of encounters) {
       if (!boss.active||boss.corpseGone||!encounterInCombat(boss)) continue;
@@ -88,7 +103,12 @@ export class BossHealthBars {
         item.element.dataset.state = boss.brain.stagger > 0 ? 'stagger' : boss.brain.mode;
       }
       this.decorate?.(item.element,boss);
-      updateBossHealthPosition(scene, boss, item.element, projection,{fixed:boss===primary,underFeet:this.underFeet});
+      const at=updateBossHealthPosition(scene, boss, item.element, projection,{fixed:boss===primary,underFeet:this.underFeet});
+      if(eye){
+        // The bar's box: centred on x, starting just below y (under the feet) - about 128 x 26 px.
+        const top=at.y+4,behind=at.visible&&headShown&&Math.abs(at.x-headX)<BAR_HALF+HEAD_HALF&&top<headY+HEAD_BELOW&&top+BAR_TALL>headY-HEAD_ABOVE&&Vector3.DistanceSquared(eye,boss.actor.position)>heroDistance;
+        if(item.behind!==behind){item.behind=behind;item.element.classList.toggle('is-behind',behind);}
+      }else if(item.behind){item.behind=false;item.element.classList.remove('is-behind');}
     }
     for (const [id, item] of this.items) if (!visible.has(id)) {
       item.element.hidden = true;

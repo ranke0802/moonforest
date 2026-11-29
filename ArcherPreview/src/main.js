@@ -1417,7 +1417,7 @@ try {
   resizeScreenProjection();
   // 2026-11-29 user: hit numbers float up over what was hit and overlap, as they always did. The 0.3
   // side-by-side lanes and the HUD keep-out (11-27) pinned them in a row at the top edge; both are off.
-  damageNumbers=createDamageNumbers(world.scene,$('#damage-numbers'),{visibleAt:p=>world.caveFog?.allowsPoint(p)??true,criticalLabel:versionRoute.edition?tr('치명타'):null});
+  damageNumbers=createDamageNumbers(world.scene,$('#damage-numbers'),{visibleAt:p=>world.caveFog?.allowsPoint(p)??true,criticalLabel:versionRoute.edition?tr('치명타'):null,near:!!versionRoute.edition});
   goldLootView=world.goldLootView=createGoldLootView(world.scene,$('#loot-labels'),{visibleAt:p=>world.caveFog?.allowsPoint(p)??true});
   if(world.gameplayV03)world.sceneryStrikes=createSceneryStrikes(world,audio);
   const damageFeedback=(...args)=>{
@@ -1429,7 +1429,7 @@ try {
     if(!isWarrior()&&args[3]==='enemy')audio.play('arrow_hit',{position:args[0]});
     else actionAudio.damage(...args);
   };
-  bossHealthBars=new BossHealthBars($('#boss-hud'),{showNumbers:!versionRoute.edition,underFeet:!!versionRoute.edition&&!versionRoute.worldRevision});
+  bossHealthBars=new BossHealthBars($('#boss-hud'),{showNumbers:!versionRoute.edition,underFeet:!!versionRoute.edition&&!versionRoute.worldRevision,yieldToPlayer:!!versionRoute.edition});
   playerHealthBar=new PlayerHealthBar($('#player-health'));
   boss=new BossBattle(world,encounter=>{
     const snapshot=[encounter.loading,encounter.active,encounter.encounters.length,encounter.livingCount,encounter.playerHp,encounter.lastHit].join('|');

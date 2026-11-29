@@ -64,3 +64,19 @@ test('the HUD sees a boss bar fixed at the top, not one under a boss\'s feet or 
  hud.showPlace('윈드몬 대평원');const place=document.querySelector('.v03-place'),banner=document.querySelector('.v03-banner');assert.equal(place.hidden,false);
  hud.flash('대평원의 곰이 모습을 드러냈다');assert.equal(place.hidden,true);assert.equal(banner.hidden,false);
 });
+
+// U53 (2026-11-29, Astra on real screens: plains wolf numbers started 101-212 px above the wolf's head).
+// 0.3 asks the target for its near anchor (just over the head or torso); 0.2 keeps the old one.
+test('0.3 numbers start at the target\'s near anchor and follow it; 0.2 keeps the old anchor',()=>{
+ const projected=[];
+ const run=options=>{
+  const {document}=parseHTML('<html><body><div id="n"></div></body></html>');globalThis.document=document;
+  const numbers=createDamageNumbers(null,document.getElementById('n'),options);projected.length=0;
+  const projection={project:p=>{projected.push(p.y);return {x:100,y:100,visible:true};}};
+  const owner={active:true,brain:{},damageNumberPosition:()=>new Vector3(0,2,0),damageNumberNear:()=>new Vector3(0,1.2,0)};
+  numbers.show(new Vector3(0,2,0),12,false,'enemy',0,false,owner);numbers.update(0,projection);
+  return projected[0];
+ };
+ assert.equal(run({near:true}),1.2);
+ assert.equal(run({}),2);
+});

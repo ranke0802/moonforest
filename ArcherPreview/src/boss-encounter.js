@@ -278,6 +278,13 @@ export class BossEncounter {
     this.damageAnchor.y=Math.max(hips.y,chest.y)+.45*(this.sizeScale??1);
     return this.damageAnchor;
   }
+  // 0.3 hit numbers (U53): over the upper torso rather than well above it (large foes scale the gap).
+  damageNumberNear(){
+    const hips=this.nodes['mixamorig:Hips'].getAbsolutePosition(),chest=this.nodes['mixamorig:Spine2']?.getAbsolutePosition()??hips;
+    this.nearAnchor??=new Vector3();this.nearAnchor.copyFrom(hips).addInPlace(chest).scaleInPlace(.5);
+    this.nearAnchor.y=Math.max(hips.y,chest.y)+.15*(this.sizeScale??1);
+    return this.nearAnchor;
+  }
   skillHurtCapsule(){
     if(this.kind==='goblin'||this.brain.mode!=='attack')return null;
     // Spell/airborne poses keep a compact, reachable body core. This is a real

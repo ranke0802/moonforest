@@ -72,6 +72,8 @@ export class WolfEncounter extends BossEncounter{
  }
  hurtCapsules(){const pairs=[['pelvis','chest',.34],['chest','neck',.32],['neck','head',.28],['fore.L.upper','fore.L.lower',.14],['fore.R.upper','fore.R.lower',.14],['hind.L.upper','hind.L.lower',.18],['hind.R.upper','hind.R.lower',.18]];return pairs.map(([a,b,r])=>({points:[this.nodes[a].getAbsolutePosition().asArray(),this.nodes[b].getAbsolutePosition().asArray()],radius:r*this.config.scale}));}
  damageNumberPosition(){this.damageAnchor.copyFrom(this.nodes.chest.getAbsolutePosition());this.damageAnchor.y+=.45*this.config.scale;return this.damageAnchor;}
+ // 0.3 hit numbers (U53): just over the head, where the blow is seen (the chest anchor floated 100-210 px above it).
+ damageNumberNear(){this.nearAnchor??=new Vector3();this.nearAnchor.copyFrom((this.nodes.head??this.nodes.chest).getAbsolutePosition());this.nearAnchor.y+=.12*this.config.scale;return this.nearAnchor;}
  attackContactPoints(aim){return ['jaw','head','fore.L.paw','fore.R.paw'].map(n=>this.nodes[n].getAbsolutePosition()).sort((a,b)=>Vector3.DistanceSquared(a,aim)-Vector3.DistanceSquared(b,aim));}
  attackBodyContact(event,aim,points){const low=this.player.position.y+.15,high=this.player.position.y+playerDimensions(this.player).headHeight;return points.some(p=>Math.hypot(p.x-aim.x,p.z-aim.z,Math.max(low-p.y,p.y-high,0))<=this.balance.biteContactRadius);}
  receiveBossHit(options){

@@ -389,6 +389,8 @@ html[data-v03-vital] #player-hud[data-low=true] .v03-vital{box-shadow:0 0 0 1px 
 @keyframes v03-low{50%{box-shadow:0 0 0 1px #ff8a6a,0 0 10px #d0604a88,inset 0 1px 3px #000c}}
 /* Monster bars */
 .boss-hud[data-v03-vital] progress{display:none!important}
+/* U42: a foe's bar that lands on the hero's head while the foe stands behind the hero fades (boss-health-bar.js yieldToPlayer). */
+#app>.boss-hud[data-hud="world"]{transition:opacity .15s ease}#app>.boss-hud[data-hud="world"].is-behind{opacity:.22}
 .boss-hud .v03-vital-foe{height:5px;margin:2px auto 0}
 #app>.boss-hud[data-hud="fixed"] .v03-vital-foe{height:8px}
 
