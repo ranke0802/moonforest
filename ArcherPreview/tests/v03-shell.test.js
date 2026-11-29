@@ -156,7 +156,7 @@ function harness({local=memory(),session=memory(),ready=true,inPlace=false,stopW
  const player={position:{x:0,z:0}},controller={captured:false,groggy:false,dead:false};
  const wolf={active:true,radius:1.8,actor:{position:{x:0,z:6}},brain:{hp:100,maxHp:900,mode:'idle'}};
  const battle={encounters:[],combat:{hp:120,maxHp:500},loading:false,livingCount:0,
-  summon:async(_p,count,kind)=>{log.push(`summon:${kind}:${count}`);battle.encounters=Array.from({length:count},()=>({...wolf,brain:{...wolf.brain}}));battle.livingCount=count;return true;},
+  summon:async(_p,count,kind)=>{log.push(`summon:${kind}:${count}`);battle.encounters=Array.from({length:count},()=>({...wolf,brain:{...wolf.brain},ring:{enabled:true,isEnabled(){return this.enabled;},setEnabled(v){this.enabled=v;}}}));battle.livingCount=count;return true;},
   resetBattle:()=>{log.push('resetBattle');battle.encounters=[];battle.livingCount=0;}};
  const state={ready,failed:false,character:'warrior-plains',mapId:'great-plains'};
  const camera={alpha:1,beta:.9,radius:17,lowerRadiusLimit:4,upperRadiusLimit:30};
@@ -404,6 +404,8 @@ test('first run: logo → title → attract battle → new game without reload �
  assert.equal(h.document.querySelector('[data-action="load"]').disabled,false);
  h.shell.update(.016);await settle();
  assert.ok(h.log.includes('suspend:true'));assert.ok(h.log.includes(`summon:${TITLE_FOE.kind}:${TITLE_FOE.count}`));
+ for(let i=0;i<3;i++)h.shell.update(.016);
+ assert.ok(h.battle.encounters.every(foe=>foe.ring.enabled===false),'U37: no attack-warning ring on the title picture');
  // The menu waits, black, until the scene is drawn and streaming is quiet.
  h.state.pending=3;for(let i=0;i<120;i++)h.shell.update(.016);assert.equal(h.document.querySelector('.v03-title').classList.contains('scene-ready'),false);
  h.click('[data-action="new"]');await settle();assert.equal(h.shell.screen,'title','menu clicks wait for the reveal');

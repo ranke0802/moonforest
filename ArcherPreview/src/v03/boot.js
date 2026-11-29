@@ -241,6 +241,9 @@ export function setupV03(api){
   battle.combat.hp=battle.combat.maxHp;
   let target=null;
   for(const foe of battle.encounters){
+   // U37 (2026-11-29): the foe's attack-warning ring (boss-attack-warning, gold) lay under the hero on the
+   // title picture. The showcase shows no warnings; a later summon enables the ring again (boss-battle.js).
+   if(foe.ring?.isEnabled?.())foe.ring.setEnabled(false);
    const brain=foe.brain;if(!foe.active||!brain)continue;
    const floor=brain.maxHp*TITLE_FOE.hpFloor;if(brain.hp<floor)brain.hp=floor;
    target??=foe;
