@@ -1236,9 +1236,10 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   point.set(at.x,heightAt(at.x,at.z)+(riding?1.05+tall:lying?.45:tall)+.06,at.z);
   const scale=engine.getHardwareScalingLevel(),width=engine.getRenderWidth()*scale,height=engine.getRenderHeight()*scale;
   // Behind the camera there is no place on screen: top centre.
-  if((point.x-eye.x)*(look.x-eye.x)+(point.y-eye.y)*(look.y-eye.y)+(point.z-eye.z)*(look.z-eye.z)<=0){hud.moveBubble(width/2,height*.18,width,height);return;}
+  hudSpace??=createHudOccupancy({doc,canvas:engine.getRenderingCanvas?.()??null});
+  if((point.x-eye.x)*(look.x-eye.x)+(point.y-eye.y)*(look.y-eye.y)+(point.z-eye.z)*(look.z-eye.z)<=0){hud.moveBubble(width/2,height*.18,width,height,hudSpace);return;}
   Vector3.TransformCoordinatesToRef(point,bscene.getTransformMatrix(),bubble.screen);
-  hud.moveBubble((bubble.screen.x*.5+.5)*width,(1-(bubble.screen.y*.5+.5))*height,width,height);
+  hud.moveBubble((bubble.screen.x*.5+.5)*width,(1-(bubble.screen.y*.5+.5))*height,width,height,hudSpace);
  }
  // ----- the wolf on the fallen horse -----
  // Where it stands to tear at the horse (beside the legs, at the chest) and

@@ -97,7 +97,9 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
  const releasePrompt=releaseFocusAfterPointer(prompt);
  // Touch: the attack button stands in for the prompt while one can be acted on (interact-button.js).
  const interactButton=createInteractButton({doc,onInteract});
- const last={title:null,objective:null,hint:null,hintHow:null,prompt:null,ring:null,bubble:null,bubbleX:NaN,bubbleY:NaN};
+ const last={title:null,objective:null,hint:null,hintHow:null,prompt:null,ring:null,bubble:null,bubbleX:NaN,bubbleY:NaN,bubbleHalf:0,bubbleTall:0};
+ // The bubble's centre while it is placed (device coordinates), reused (no allocation per frame).
+ const bubbleSpot={x:0,y:0};
  // Combat (2026-11-27 player review, 844×390: health, stamina, the quest and hit numbers
  // crowded the left side in a fight). Engaged, the quest folds to its one objective line
  // and the page strip steps aside (v03.css "Combat HUD"). It folds at once and opens again
@@ -143,12 +145,22 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
   setBubble(text){
    if(last.bubble===text)return;last.bubble=text;bubble.hidden=!text;bubbleBody.textContent=text??'';
    if(!text){last.bubbleX=last.bubbleY=NaN;return;}
+   // U40 (2026-11-29): its size, read once per line (not per frame), keeps the whole bubble on screen.
+   last.bubbleHalf=(bubbleBody.offsetWidth||0)/2;last.bubbleTall=bubbleBody.offsetHeight||0;last.bubbleX=last.bubbleY=NaN;
    try{bubbleBody.animate?.([{opacity:0,transform:'scale(.8)'},{opacity:1,transform:'scale(1.05)',offset:.6},{opacity:1,transform:'scale(1)'}],{duration:260,easing:'ease-out'});}catch{}
   },
   // Where the speaker's head is on screen (CSS pixels), kept inside the view
   // (width, height). Written only when it moved.
-  moveBubble(x,y,width,height){
-   const px=Math.round(Math.max(90,Math.min(width-90,x))),py=Math.round(Math.max(64,Math.min(height-40,y)));
+  // space: the HUD's measured boxes (v03/hud-occupancy.js), or null. U40 (2026-11-29): the driver's bubble,
+  // pinned to the left edge while he was off screen, was cut in half there and lay on the quest panel.
+  moveBubble(x,y,width,height,space=null){
+   const half=Math.max(90,last.bubbleHalf+10),lift=last.bubbleTall+9;
+   let px=Math.max(half,Math.min(width-half,x)),py=Math.max(Math.max(64,lift+10),Math.min(height-40,y));
+   if(space&&width>0&&height>0){
+    bubbleSpot.x=px/width*2-1;bubbleSpot.y=1-(py-lift/2)/height*2;
+    if(space.avoid(bubbleSpot)){px=Math.max(half,Math.min(width-half,(bubbleSpot.x+1)/2*width));py=Math.max(lift+10,Math.min(height-40,(1-bubbleSpot.y)/2*height+lift/2));}
+   }
+   px=Math.round(px);py=Math.round(py);
    if(px===last.bubbleX&&py===last.bubbleY)return;last.bubbleX=px;last.bubbleY=py;
    bubble.style.transform=`translate3d(${px}px,${py}px,0)`;
   },
