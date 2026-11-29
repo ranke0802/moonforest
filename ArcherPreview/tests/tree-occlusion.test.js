@@ -109,3 +109,29 @@ test('only an obstructing tree fades, restores, and retains the same LOD instanc
     assert.equal(blocked.getChildMeshes()[0].instancedBuffers.treeCoverage,1);
   } finally {scene.dispose();engine.dispose();}
 });
+
+// 2026-11-29 (user, checklist U05): with the camera inside a crown 0.3 hides the crown
+// (an eighth of the leaves still read as a green film); 0.2 keeps its eighth.
+test('a camera inside a crown hides it in 0.3 and keeps an eighth by default',()=>{
+  const engine=new NullEngine(),scene=new Scene(engine);
+  try {
+    const crown=MeshBuilder.CreateBox('crown',{size:4},scene);crown.material=new PBRMaterial('leaves',scene);prepareTreeOcclusion([crown]);
+    const root=new TransformNode('tree',scene);root.metadata={viewCrown:true};root.position.set(0,4,0);
+    const instance=crown.createInstance('crown-1');instance.parent=root;instance.computeWorldMatrix(true);
+    const inside=new Vector3(0,4.5,0),player=new Vector3(0,0,6);
+    for(const [options,expected] of [[undefined,.125],[{crownCoverage:0},0]]){
+      const occlusion=new TreeOcclusion([root],options);
+      for(let i=0;i<12;i++)occlusion.update(inside,player,.05);
+      assert.equal(instance.instancedBuffers.treeCoverage,expected);
+      for(let i=0;i<12;i++)occlusion.update(new Vector3(0,2,14),player,.05);
+      assert.equal(instance.instancedBuffers.treeCoverage,1,'comes back when the camera leaves');
+    }
+  } finally { engine.dispose(); }
+});
+test('0.3 lists low roadside props for the view check',async()=>{
+  const {LOW_COVER_PROPS}=await import('../src/tree-occlusion.js');
+  assert.deepEqual([...LOW_COVER_PROPS],['firewood','handcart','crate-barrel-cluster']);
+  const source=(await import('node:fs')).readFileSync(new URL('../src/village-streamed-environment.js',import.meta.url),'utf8');
+  assert.match(source,/world\.gameplayV03===true&&LOW_COVER_PROPS\.has\(id\)/);
+  assert.match(source,/new TreeOcclusion\(\[\],\{crownCoverage:world\.gameplayV03===true\?0:undefined\}\)/);
+});

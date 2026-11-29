@@ -10,7 +10,7 @@ import {createVillageTransform} from './village-environment.js';
 import {placementBounds,villageDemand,VillageGeometryStreaming} from './village-demand.js';
 import {villageLodSources,hasVillageGeometry,VILLAGE_LOD_COVERAGE} from './village-lod.js';
 import {VillageVisibility} from './village-visibility.js';
-import {TreeOcclusion,prepareTreeOcclusion,TALL_PROPS} from './tree-occlusion.js';
+import {TreeOcclusion,prepareTreeOcclusion,TALL_PROPS,LOW_COVER_PROPS} from './tree-occlusion.js';
 import {exitRoadX} from './map-travel.js';
 import {VillageOutlines} from './village-outlines.js';
 import {VillageTextureStreaming} from './village-texture-streaming.js';
@@ -91,7 +91,7 @@ export async function prepareVillageStart(world,{signal,lifetime,timeoutMs,timer
   const manifest=sceneryManifestFor(world,original);
   if(world.villagePrepared)return world.villagePrepared;
   if(!manifest.complete||manifest.developmentFixture)throw new Error('완성된 마을 에셋이 필요합니다.');
-  const assets=new Map(Object.entries(manifest.assets).map(([id,config])=>[id,{config,levels:villageLodSources(config,world.touchDevice,world.gameplayV03),tiers:new Map(),baseLevel:Infinity,cover:['building','tree','rock'].includes(config.category)||tallProps.has(id)}]));
+  const assets=new Map(Object.entries(manifest.assets).map(([id,config])=>[id,{config,levels:villageLodSources(config,world.touchDevice,world.gameplayV03),tiers:new Map(),baseLevel:Infinity,cover:['building','tree','rock'].includes(config.category)||tallProps.has(id)||world.gameplayV03===true&&LOW_COVER_PROPS.has(id)}]));
   const records=vistaRenderPlacements(world,world.placements??villagePlacements()).map(placement=>{
     const asset=assets.get(placement.asset);if(!asset)throw new Error('Missing village asset '+placement.asset);
     const {root,facing}=createVillageTransform(world,placement,asset.config),bounds=placementBounds(world,placement,asset.config);
@@ -210,7 +210,7 @@ export function loadStreamedVillage(world,{
     // Diagnostic handle only (render-target-diagnostics.js inspectVillageInk): a WeakRef, so the
     // scene-lived world never keeps this map's ink, materials or meshes alive.
     world.villageOutlinesRef=new WeakRef(outlines);
-    world.villageVisibility=visibility;stats.visibility=visibility.stats;world.treeOcclusion=new TreeOcclusion([]);
+    world.villageVisibility=visibility;stats.visibility=visibility.stats;world.treeOcclusion=new TreeOcclusion([],{crownCoverage:world.gameplayV03===true?0:undefined});
     let textures,disposed=false,initializing=true;const pendingLoads=new Set();
     const retryTimeouts=world.gameplayV03&&(world.mapId==='village'||world.mapId==='great-plains');
     // 0.3: one preparation for the whole first load of a map. That load runs behind the

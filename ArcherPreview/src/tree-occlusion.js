@@ -57,6 +57,10 @@ class TreeCoverage extends MaterialPluginBase {
 // Props tall and wide enough to hide the player: they fade like trees and
 // buildings when they stand between the camera and the player.
 export const TALL_PROPS=new Set(['watchtower','well','market-stall','covered-wagon','wood-03-plank-gate']);
+// 0.3 (2026-11-29, user, checklist U04): low roadside props also fade when they come
+// between the camera and the hero (the firewood after a dodge covered half the screen).
+// Their meshes already carry the coverage plugin; this only lists them for the check.
+export const LOW_COVER_PROPS=new Set(['firewood','handcart','crate-barrel-cluster']);
 export function prepareTreeOcclusion(meshes) {
   for (const mesh of meshes) {
     if (!mesh.getTotalVertices?.()) continue;
@@ -77,7 +81,10 @@ const CROWN_INSET=0,CROWN_TRUNK=.3,CROWN_COVERAGE=.125;
 // It was .45: a crown in the way laid a dense dot screen over the whole view.
 const VIEW_COVERAGE=.15;
 export class TreeOcclusion {
-  constructor(roots) {
+  // crownCoverage: what is left of a crown with the camera inside it. 0.3 passes 0: a
+  // screen-door eighth of the leaves still read as a green film over the view (U05).
+  constructor(roots,{crownCoverage=CROWN_COVERAGE}={}) {
+    this.crownCoverage=crownCoverage;
     const surfaces=new WeakMap();
     const surfaceFor=mesh=>{
       if (!mesh) return null;
@@ -148,7 +155,7 @@ export class TreeOcclusion {
         // A camera inside a crown sees leaves across the whole screen even
         // when its line to the player passes between them (village arrival).
         const crown=tree.crown;
-        if(crown&&camera.x>crown.minX&&camera.x<crown.maxX&&camera.y>crown.minY&&camera.y<crown.maxY&&camera.z>crown.minZ&&camera.z<crown.maxZ){tree.target=CROWN_COVERAGE;continue;}
+        if(crown&&camera.x>crown.minX&&camera.x<crown.maxX&&camera.y>crown.minY&&camera.y<crown.maxY&&camera.z>crown.minZ&&camera.z<crown.maxZ){tree.target=this.crownCoverage;continue;}
         tree.target = this.obstructs(tree,camera,this.head) ||
           this.obstructs(tree,camera,this.chest) ? VIEW_COVERAGE : 1;
       }

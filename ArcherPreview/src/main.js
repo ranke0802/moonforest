@@ -1,5 +1,6 @@
 import {devControlsHidden} from './v03/dev-controls.js';
 import {strikeLungeStep,applyStrikeTravel,strikeAimRange,STARFALL_REACH_SCALE} from './v03/strike-approach.js';
+import {createFoeLift} from './v03/camera-foe-lift.js';
 import {PlayerMeleeAim,meleeNeckPoint,meleeApproachPoint} from './player-melee-aim.js';
 import {createStoryboardEvents} from './storyboard-events.js';
 import {validateStoryboard} from './storyboard-document.js';
@@ -261,6 +262,8 @@ async function settleWorldBehindCover(maxMs=2500){
 async function preloadMapMonsters(){try{const runtime=world?.authoredMonsters??await world?.authoredMonstersTask?.catch?.(()=>null);if(!runtime?.preload)return;let timer;await Promise.race([runtime.active&&runtime.prepareForLoading?runtime.prepareForLoading({deadlineMs:20000}):runtime.preload(),new Promise(resolve=>{timer=setTimeout(resolve,22000);})]);clearTimeout(timer);}catch(error){console.error('[몬스터 준비]',error);}}
 let boss, combatResult, swordNode, shieldNode, damageNumbers, frameLoop, swordTrail,meleeAim,meleeAimDt=1/60;
 const meleeTargetPoint=new Vector3();
+// 0.3: a foe between the camera and the hero lifts the camera a little (U06, v03/camera-foe-lift.js).
+const foeLift=createFoeLift(),foeLiftFocus=new Vector3();
 const staminaFeedback=new StaminaFailureFeedback();
 const staminaNoticeAnchor=new StaminaNoticeAnchor($('#toast'));
 const wolfMaulNotice=setupWolfMaulNotice($('#app'));
@@ -1249,6 +1252,9 @@ function render(dt) {
     // worldUpdateMs stays the whole block; the four parts name where a long one went
     // (S23 2026-11-25: 226 ms and 98 ms frames here, part unknown). Marks are null when not recording.
     const worldUpdateStart=frameDiagnostics.mark();syncCameraFocus(dt);
+    {const lift=!!(world.v03?.playing&&actor&&boss&&!world.v03.cameraFocus&&!world.firstPerson?.active&&!mapTransition?.busy);
+     if(lift){foeLiftFocus.copyFrom(actor.position);foeLiftFocus.y+=playerDimensions(actor).chestHeight;}
+     foeLift.update(world.camera,foeLiftFocus,boss?.encounters,dt,lift);}
     world.caveCamera?.beginFrame();
     if(isVillage()){world.camera.getViewMatrix();world.camera.getProjectionMatrix();}
     updatePlainsBoundaryAtmosphere(world,actor.position);world.lighting.follow(actor.position);
