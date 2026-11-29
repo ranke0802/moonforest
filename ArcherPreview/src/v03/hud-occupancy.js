@@ -35,6 +35,7 @@ export function createHudOccupancy({doc,canvas,selectors=HUD_SELECTORS,margin=14
   get boxes(){return boxes;},
   // Parts built later (a map's HUD, the story HUD): look for them again. Map arrival, not per frame.
   rescan(){watch();measure();},
+  covers(x,y){return count>0&&inside(x,y);},
   // p {x,y} in device coordinates: if a HUD part covers it, slide it toward the middle of the
   // screen (the same side keeps the direction) to the first free place. True when moved.
   avoid(p){

@@ -59,3 +59,26 @@ test('the guide light is drawn clear of the HUD at both camera radii',t=>{
   camera.dispose();
  }
 });
+
+// Astra 0013 (2026-11-29): at a 2.5 m radius the pulled point sat 0.2-0.55 m under the
+// plains, so the ground hid the light. A moved point must be above the ground as well.
+test('a pulled light stays above the ground and clear of the HUD, close and far',t=>{
+ const engine=new NullEngine({renderWidth:W,renderHeight:H}),scene=new Scene(engine);scene.useRightHandedSystem=true;t.after(()=>engine.dispose());
+ const f=touchHud(),hud=createHudOccupancy({doc:f.doc,canvas:f.canvas,Observer:f.Observer});
+ const hills=(x,z)=>.6*Math.sin(x*.3)+.4*Math.cos(z*.25);
+ let checked=0;
+ for(const [radius,beta] of [[2.5,1.3],[2.5,1.1],[8.5,1.1],[8.5,.9]])for(let a=0;a<6.28;a+=.2){
+  const target=new Vector3(0,hills(0,0)+1.5,0),camera=new ArcRotateCamera('c',a,beta,radius,target,scene);camera.fov=.65;
+  for(const goal of [[40,1,0],[-40,1,0],[0,1,40],[0,1,-40],[25,1,-25],[-30,1,10]]){
+   const out=keepOnScreen(camera,goal[0],hills(goal[0],goal[2])+1.2,goal[2],{},hud,hills);
+   if(!out.moved)continue;checked++;
+   assert.ok(out.y>=hills(out.x,out.z)+.45-1e-6,`r ${radius} b ${beta} a ${a.toFixed(1)}: ${(out.y-hills(out.x,out.z)).toFixed(2)} m above the ground`);
+   const v=Vector3.TransformCoordinates(new Vector3(out.x,out.y,out.z),camera.getViewMatrix().multiply(camera.getProjectionMatrix()));
+   assert.ok(Math.abs(v.x)<1&&Math.abs(v.y)<1,'on screen');
+   const [sx,sy]=px(v);
+   for(const el of f.els){const b=el.box;assert.ok(!(sx>b.left&&sx<b.right&&sy>b.top&&sy<b.bottom),`r ${radius} a ${a.toFixed(1)} behind ${el.selector}`);}
+  }
+  camera.dispose();
+ }
+ assert.ok(checked>100,`enough pulled points (${checked})`);
+});

@@ -507,7 +507,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  const guideShown={x:0,y:0,z:0,moved:false};let hudSpace=null;
  function showGuide(time,moving){
   hudSpace??=createHudOccupancy({doc,canvas:api.world?.scene?.getEngine?.()?.getRenderingCanvas?.()??null});
-  const p=keepOnScreen(api.world?.camera,guide.x,guide.y,guide.z,guideShown,hudSpace);
+  const p=keepOnScreen(api.world?.camera,guide.x,guide.y,guide.z,guideShown,hudSpace,heightAt);
   guide.visual.show(p.x,p.y,p.z,time,moving);
  }
  // The visible light chases its goal with a smooth lag: path rebuilds,
