@@ -142,7 +142,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  function screenCovered(){return talking||dialogue.open||scene.active||!!doc.querySelector?.('dialog[open]');}
  // U26 (2026-11-29): the play HUD steps back while the opening scene plays, as it does in a talk
  // (html[data-v03-cinema], v03.css). Written only when it changes.
- let cinemaShown=false;
+ let cinemaShown=false,bossBarCheck=0,bossBarShown=false;
  function cinema(on){if(on===cinemaShown)return;cinemaShown=on;const data=doc.documentElement?.dataset;if(!data)return;if(on)data.v03Cinema='';else delete data.v03Cinema;}
  function flushRewardNotices(dt){
   if(!rewardNotices.length)return;
@@ -1548,7 +1548,12 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   const mine=attacking&&!ATTACK_STATES.has(slow.player);let theirs=false;slow.player=state;
   for(const foe of api.battle.encounters??[]){const mode=foe.brain?.mode;if(mode==='attack'&&slow.foes.get(foe)!=='attack')theirs=true;slow.foes.set(foe,mode);}
   // One combat read per frame serves the slow beat, the HUD's folded quest (play-hud.js setCombat) and runTips.
-  const engaged=api.battle.combatCount>0;tips.engaged=engaged;const fighting=first||engaged;hud.setCombat(engaged&&!scene.active,dt);
+  const engaged=api.battle.combatCount>0;tips.engaged=engaged;const fighting=first||engaged;
+  // U33 (2026-11-29): the fixed boss bar (top centre) covered a long quest objective whenever it was up
+  // while the quest stood unfolded (a corpse still showing its bar, a boss in sight before a hit). The quest
+  // folds while the bar is up too; the bar is looked up five times a second, not every frame.
+  if((bossBarCheck-=dt)<=0){bossBarCheck=.2;bossBarShown=hud.bossBarUp?.()===true;}
+  hud.setCombat((engaged||bossBarShown)&&!scene.active,dt);
   if(first!==slow.first){slow.first=first;if(first)slow.used=false;}
   if(fighting)slow.calm=0;else if(slow.calm<SLOW_CALM&&(slow.calm+=dt)>=SLOW_CALM)slow.used=false;
   if(!fx.on)slow.left=0;

@@ -546,6 +546,17 @@ test('a document opened with an intent skips logo and title',async()=>{
  const r=harness({local:local2,session:session2});assert.equal(r.shell.screen,'resume');await settle();r.shell.update(.016);await settle();
  assert.equal(r.shell.screen,'play');assert.ok(r.log.includes('startWorld'));assert.equal(r.log.some(x=>x.startsWith('summon')),false);
 });
+// U33 (2026-11-29): the fixed boss bar (top centre) covered a long objective while the quest stood unfolded.
+test('the quest folds while the fixed boss bar is up, and unfolds after it goes',async()=>{
+ const local=memory(),session=memory();const s=createSaveSession({local,session,edition:E});s.commit({title:'x',character:'warrior-v3'});s.journey.setItem('v03-story-v1','{"quest":1,"step":0,"count":0,"done":[]}');s.request(1,'load');
+ const h=harness({local,session});await settle();h.shell.update(.016);await settle();
+ assert.equal(h.shell.screen,'play');const data=h.document.documentElement.dataset;
+ for(let i=0;i<20;i++)h.shell.update(.016);assert.equal('v03Combat' in data,false,'no fight, no bar: unfolded');
+ const bar=h.document.createElement('div');bar.className='boss-hud';bar.dataset.hud='fixed';h.document.getElementById('app').append(bar);
+ for(let i=0;i<20;i++)h.shell.update(.016);assert.ok('v03Combat' in data,'the bar is up: the quest folds (checked five times a second)');
+ bar.hidden=true;for(let i=0;i<160;i++)h.shell.update(.016);assert.equal('v03Combat' in data,false,'it unfolds after the calm once the bar is gone');
+});
+
 test('a map trip builds the next place\'s cast behind the loading picture',async()=>{
  // main.js reports ready only after the trip ends, so the story's frame update cannot
  // build the cast while the picture covers the stage; arrival() builds it (2026-11-23).
