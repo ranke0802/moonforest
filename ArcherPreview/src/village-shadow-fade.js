@@ -49,6 +49,9 @@ if (vVillageShadowFade < 0.999) {
     effect.setFloat('villageShadowUniform',mesh?.instancedBuffers?.[shadowFadeAttribute]??1);
     const laboratory=activeLaboratoryClip(mesh?.getScene(),mesh?.material),rect=laboratory?.bounds;
     effect.setFloat('villageLegacyLabClip',laboratory?1:0);effect.setFloat4('villageLaboratoryRect',rect?.minX??0,rect?.minZ??0,rect?.maxX??0,rect?.maxZ??0);
+    // Read once per draw; a generator that draws rarely (the static cache)
+    // must not keep the last mesh, and its map, alive until the next draw (0005).
+    mesh=null;
   });
 }
 

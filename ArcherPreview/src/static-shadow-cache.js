@@ -70,6 +70,19 @@ export function isolateCachedVertexArrays(generator){
   return generator;
 }
 
+// After a cached draw the renderer's lists are not needed until the next one
+// (rare: focus moves, list changes). Babylon only resets their lengths, so the
+// arrays kept the meshes drawn last, across map changes too (0005: a disposed
+// village bush stayed in _activeMeshes.data[25] after village -> plains ->
+// village -> plains). Truncating after each cached draw costs nothing per frame.
+const RENDER_GROUP_LISTS=Object.freeze(['_opaqueSubMeshes','_transparentSubMeshes','_alphaTestSubMeshes','_depthOnlySubMeshes','_particleSystems','_spriteManagers','_edgesRenderers']);
+const truncateList=list=>{if(list?.data){list.length=0;list.data.length=0;}};
+export function releaseCachedRenderLists(target){
+  const renderer=target?._objectRenderer;if(!renderer)return;
+  truncateList(renderer._activeMeshes);truncateList(renderer._activeBoundingBoxes);
+  for(const group of renderer._renderingManager?._renderingGroups??[])if(group)for(const key of RENDER_GROUP_LISTS)truncateList(group[key]);
+}
+
 export function installStaticShadowCache(lighting,{decorate}={}){
   const scene=lighting.scene,engine=scene.getEngine(),main=lighting.shadows,mainMap=main.getShadowMap();
   if(!staticShadowCacheAllowed(engine,{touch:lighting.touchDevice===true,v03:lighting.gameplayV03===true})||main.filter!==ShadowGenerator.FILTER_PCF)return null;
@@ -107,16 +120,19 @@ export function installStaticShadowCache(lighting,{decorate}={}){
   const copy=new EffectWrapper({engine,name:'moonforest-static-shadow-copy',fragmentShader:COPY_DEPTH,samplerNames:['staticDepth'],uniformNames:[]});
   copy.onApplyObservable.add(()=>copy.effect.setDepthStencilTexture('staticDepth',map));
 
+  const forget=()=>{if(state.last.length){state.last=[];state.statics=state.last;state.dirty=true;}};
   const sameList=(a,b)=>{if(a.length!==b.length)return false;for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false;return true;};
   const before=scene.onBeforeRenderTargetsRenderObservable.add(()=>{
-    if(!state.active||!scene.shadowsEnabled||!lighting.shadowsActive||!light.isEnabled())return;
-    const lists=lighting.shadowCasterLists?.();if(!lists)return;
+    // Off (or no lists): drop the remembered casters too; they may belong to a
+    // map that is gone. The next draw redoes the cache anyway.
+    if(!state.active||!scene.shadowsEnabled||!lighting.shadowsActive||!light.isEnabled()){forget();return;}
+    const lists=lighting.shadowCasterLists?.();if(!lists){forget();return;}
     state.statics=lists.statics;
     if(!sameList(state.statics,state.last)){state.dirty=true;state.last=state.statics.slice();}
     if(!light.position.equals(state.position)||!light.direction.equals(state.direction)){state.dirty=true;state.position.copyFrom(light.position);state.direction.copyFrom(light.direction);}
     if(!state.dirty)return;
     state.missing=false;
-    map.render(false);state.renders++;
+    map.render(false);state.renders++;releaseCachedRenderLists(map);
     state.dirty=state.missing;
   });
   // The live map's own clear (depth = 1) runs first; then the cached depth
