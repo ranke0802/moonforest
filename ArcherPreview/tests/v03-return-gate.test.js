@@ -10,13 +10,13 @@ import {useLanguage,t} from '../src/v03/i18n.js';
 
 // 2026-11-26, user: "맵 이동 직후 3초 이내에 다시 이전 맵으로 돌아가려고 하면
 // xxx 지역으로 다시 이동하시겠습니까? 확인 모달 하나 띄워줘."
-function village(t,{gate=true,answers=[],loading=()=>false}={}){
+function village(t,{gate=true,answers=[],loading=()=>false,roadDepth=0}={}){
  const engine=new NullEngine(),scene=new Scene(engine),world={mapId:'village',scene,navigation:new VillageNavigation(villageObstacles())};
  const {document}=parseHTML('<button id="travel"></button>'),previousDocument=globalThis.document,previousLocation=globalThis.location;
  globalThis.document=document;globalThis.location={href:'https://gate.test/game/?character=warrior-v3'};
  // The arrival from the plains: on the exit road, three metres inside the return strip (z 73..78).
  const actor={position:new Vector3(exitRoadX(70),0,70)},asked=[],trips=[],pending=[];
- const portal=createMapPortal(world,{button:document.querySelector('button'),persistTravel:false,disarmRoadDestination:'warrior-plains',
+ const portal=createMapPortal(world,{button:document.querySelector('button'),persistTravel:false,disarmRoadDestination:'warrior-plains',roadDepth,
   returnGate:gate?{destination:'warrior-plains',seconds:3,confirm:to=>{asked.push(to.destination);return answers.length?answers.shift():new Promise(resolve=>pending.push(resolve));}}:null,
   getState:()=>({position:actor.position,hp:500,potions:3,loading:loading()}),onTravel:url=>trips.push(new URL(url).searchParams.get('character'))});
  t.after(()=>{portal.dispose();scene.dispose();engine.dispose();globalThis.document=previousDocument;globalThis.location=previousLocation;});
@@ -113,4 +113,18 @@ test('the question names the place in five languages, starts on the refusal and 
  dialog.dispatchEvent(Object.assign(new window.Event('keydown',{bubbles:true}),{code:'KeyA'}));assert.equal(focused,yes);
  dialog.dispatchEvent(Object.assign(new window.Event('keydown',{bubbles:true}),{code:'ArrowRight'}));assert.equal(focused,no);
  dialogs.dispose();assert.equal(await fourth,false);assert.equal(document.querySelector('dialog.v03-confirm'),null);
+});
+
+// 2026-11-29 (checklist U20, user: "입구 경계가 예민함"): in 0.3 a road takes the player away only
+// after two metres into its strip toward the destination; 0.2 keeps the strip's edge.
+test('0.3 needs two metres into the road strip before the road takes the player away',async t=>{
+ const g=village(t,{gate:false,roadDepth:2});
+ g.wait(4);
+ g.walkTo(74.8);assert.deepEqual(g.trips,[],'a step or two past the entrance stays in the village');
+ g.walkTo(72);g.walkTo(74.8);assert.deepEqual(g.trips,[],'back and forth near the edge stays');
+ g.walkTo(75.4);assert.deepEqual(g.trips,['warrior-plains'],'walking on down the road leaves');
+});
+test('0.2 keeps the strip edge',async t=>{
+ const g=village(t,{gate:false});
+ g.wait(4);g.walkTo(73.3);assert.deepEqual(g.trips,['warrior-plains']);
 });

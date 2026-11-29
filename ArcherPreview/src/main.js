@@ -1303,7 +1303,7 @@ function travelCombatCount(){
 
 function bindMapPortal(disarmRoadDestination=null,cameFrom=null){
   mapPortal?.dispose();
-  mapPortal=createMapPortal(world,{button:$('#map-travel'),persistTravel:false,disarmRoadDestination,
+  mapPortal=createMapPortal(world,{button:$('#map-travel'),persistTravel:false,disarmRoadDestination,roadDepth:world.gameplayV03?2:0,
     returnGate:cameFrom&&world.gameplayV03?{destination:cameFrom,seconds:3,confirm:portal=>world.v03?.playing&&world.v03.confirmReturn?world.v03.confirmReturn(portal.destination):true}:null,
     getState:()=>({position:actor?.position,loading:!ready||loadingAsset||mapTransition?.busy||boss.loading,dead:controller?.dead||boss.playerHp<=0,captured:controller?.captured||controller?.groggy,healing:boss.potions.active,enemies:travelCombatCount(),hp:boss.playerHp,potions:boss.potions.remaining}),
     onTravel:(url,portal)=>{world.firstPerson?.exit();const boundary=portal.roadPassage?captureVillagePlainsHandoff(character,portal.destination,actor,world.camera,input.panOffset):null;mapTransition.travel(url,{boundary,playerTravelFrom:character});}});

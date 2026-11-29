@@ -43,6 +43,13 @@ function roadOutwardProgress(mapId,portal,position){
  return null;
 }
 const RETURN_ROAD_MOVEMENT=0.3;
+// Where each road strip starts, in the same outward measure (0.3 roadDepth below).
+const ROAD_START=Object.freeze({'village>warrior-plains':73,'monster-forest>warrior-plains':48,'great-plains>warrior-v3':-77.5,'great-plains>warrior-v4':-54});
+// How far into its strip the player has walked toward the destination (metres).
+export function roadDepth(mapId,portal,position){
+ const progress=roadOutwardProgress(mapId,portal,position),start=ROAD_START[mapId+'>'+portal?.destination];
+ return Number.isFinite(progress)&&Number.isFinite(start)?progress-start:Infinity;
+}
 export function safeRoadArrival(world,position,radius,limitFor){
  const legal=p=>{
   if(world.mapId==='village'){const bounded=clampVillageExit({...p},p);if(Math.hypot(bounded.x-p.x,bounded.z-p.z)>.001)return false;}
@@ -67,7 +74,9 @@ export function consumeTravel(storage,character,now=Date.now()){
 // returnGate (0.3, user 2026-11-26): {destination,seconds,confirm(portal)->boolean|Promise}. Going
 // straight back to the map just left within `seconds` of arriving asks first. The clock runs only
 // while the player can act, and a refusal re-arms the road like a fresh arrival.
-export function createMapPortal(world,{button,getState,onTravel,storage,persistTravel=true,disarmRoadDestination=null,returnGate=null}){
+// roadDepth (0.3, user 2026-11-29, checklist U20): a road takes the player away only after walking this
+// far into its strip toward the destination; stepping back near a village entrance no longer swaps maps.
+export function createMapPortal(world,{button,getState,onTravel,storage,persistTravel=true,disarmRoadDestination=null,returnGate=null,roadDepth:depthNeeded=0}){
   const portals=mapPortals(world.mapId);if(!portals.length)return null;
   let portal=portals[0];const mists=portals.filter(p=>!p.roadPassage).map(p=>createPortalMist(world,p));button.hidden=true;
   let available=false,disposed=false,automaticPending=false,sinceArrival=0,asking=false;
@@ -77,7 +86,8 @@ export function createMapPortal(world,{button,getState,onTravel,storage,persistT
   let disarmed=portals.find(p=>p.roadPassage&&p.destination===disarmRoadDestination)??null;
   let inwardProgress=disarmed?roadOutwardProgress(world.mapId,disarmed,getState().position):null;
   const inside=(p,state)=>p.roadPassage?roadPortalContains(world.mapId,p,state.position):portalAvailable(state.position,p,{});
-  const canUse=(p,state)=>p.roadPassage?inside(p,state)&&portalAvailable({x:p.x,z:p.z},p,state):portalAvailable(state.position,p,state);
+  const deepEnough=(p,state)=>!(depthNeeded>0)||roadDepth(world.mapId,p,state.position)>=depthNeeded;
+  const canUse=(p,state)=>p.roadPassage?inside(p,state)&&deepEnough(p,state)&&portalAvailable({x:p.x,z:p.z},p,state):portalAvailable(state.position,p,state);
   const travel=(to,state)=>{
     if(persistTravel)try{storage?.setItem(key,JSON.stringify({destination:to.destination,hp:state.hp,potions:state.potions,time:Date.now()}));}catch{}
     onTravel(travelUrl(location.href,to.destination),to);
