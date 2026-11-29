@@ -66,3 +66,54 @@ test('level-up, forge and horse events name the new cues',()=>{
  assert.match(main,/options\?\.loop\?audio\.loop\(cue,options\):options\?\.stopLoop\?audio\.stopLoop\(cue\)/);
  assert.match(main,/addSounds:entries=>audio\.addSounds\(entries\)/);
 });
+
+// Astra 0017 (2026-11-29): a joined URL string is not bundled (12 files missing from the release);
+// sounds added during the first load waited for another gesture; the fire could start late.
+test('each sound URL is a literal the bundler can see',()=>{
+ const src=readFileSync(new URL('../src/v03/sfx-extra.js',import.meta.url),'utf8');
+ const literal=src.match(/new URL\('\.\/audio\/sfx\/[a-z-]+\.(mp3|wav)',import\.meta\.url\)/g)??[];
+ assert.equal(literal.length,Object.keys(V03_SOUNDS).length);
+ assert.doesNotMatch(src,/new URL\([^)]*\+/,'no joined strings inside new URL()');
+});
+
+test('sounds added while the first load runs are read when it ends, without another gesture',async()=>{
+ const ctx=fakeContext(),fetched=[];let release;
+ const a=new GameAudio({contextFactory:()=>ctx,manifestUrl:new URL('https://example.test/audio.json'),fetcher:async url=>{
+  if(String(url).endsWith('audio.json'))return {ok:true,json:async()=>({sounds:{slash:'./slash.wav'}})};
+  fetched.push(String(url));if(String(url).endsWith('slash.wav'))await new Promise(r=>{release=r;});
+  return {ok:true,arrayBuffer:async()=>new ArrayBuffer(4)};
+ }});
+ const unlocking=a.unlock();await new Promise(r=>setTimeout(r,5));
+ a.addSounds({late:{url:'https://example.test/late.mp3'}});
+ assert.ok(!fetched.includes('https://example.test/late.mp3'),'the running queue was fixed');
+ release();await unlocking;await a.loading;for(let i=0;i<5&&a.sfxLoading;i++)await a.sfxLoading;
+ assert.ok(fetched.includes('https://example.test/late.mp3'),'read as soon as the first run ended');
+ assert.ok(a.buffers.has('late'));
+ a.dispose();
+});
+
+test('a loop asked for before its sound is decoded starts when it arrives, unless stopped first',async()=>{
+ const ctx=fakeContext();let release;
+ const a=new GameAudio({contextFactory:()=>ctx,manifestUrl:new URL('https://example.test/audio.json'),fetcher:async url=>{
+  if(String(url).endsWith('audio.json'))return {ok:true,json:async()=>({sounds:{}})};
+  await new Promise(r=>{release=r;});return {ok:true,arrayBuffer:async()=>new ArrayBuffer(4)};
+ }});
+ a.addSounds({fire:{url:'https://example.test/fire.wav'}});
+ const unlocking=a.unlock();await new Promise(r=>setTimeout(r,5));
+ assert.equal(a.loop('fire'),false,'not decoded yet');
+ release();await unlocking;await a.loading;await a.sfxLoading;
+ assert.equal(a.loops.size,1,'the bench is open: the fire starts on arrival');assert.equal(ctx.sources.at(-1).loop,true);
+ a.stopLoop('fire');assert.equal(a.loops.size,0);
+ a.dispose();
+ const ctx2=fakeContext();let release2;
+ const b=new GameAudio({contextFactory:()=>ctx2,manifestUrl:new URL('https://example.test/audio.json'),fetcher:async url=>{
+  if(String(url).endsWith('audio.json'))return {ok:true,json:async()=>({sounds:{}})};
+  await new Promise(r=>{release2=r;});return {ok:true,arrayBuffer:async()=>new ArrayBuffer(4)};
+ }});
+ b.addSounds({fire:{url:'https://example.test/fire.wav'}});
+ const u2=b.unlock();await new Promise(r=>setTimeout(r,5));
+ b.loop('fire');assert.equal(b.stopLoop('fire'),true,'closed before it arrived');
+ release2();await u2;await b.loading;await b.sfxLoading;
+ assert.equal(b.loops.size,0,'a closed bench stays quiet');assert.equal(ctx2.sources.length,0);
+ b.dispose();
+});

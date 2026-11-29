@@ -26,7 +26,7 @@ export class GameAudio {
     this.suspended=false;this.requestedSuspended=false;this.starved=false;this.liveGuard=false;this.guard=null;this.beatAt=-Infinity;this.sfxMuted=false;this.score=null;this.played=0;this.dropped=0;this.failed=0;this.peakVoices=0;this.disposed=false;
     this.loadTimeoutMs=loadTimeoutMs;this.retryDelayMs=retryDelayMs;this.timers=timers;this.audioGeneration=0;this.audioLifetimes=new Set();this.sfxSources=new Map();this.sfxDecodeJobs=new Set();this.sfxLoading=null;
     // Cues added by an edition at run time (addSounds) and the looping voices started by loop().
-    this.extraSounds=new Map();this.loops=new Map();
+    this.extraSounds=new Map();this.loops=new Map();this.loopWanted=new Map();
   }
   bindUnlock(target){
     this.gestureCleanup?.();
@@ -153,13 +153,16 @@ export class GameAudio {
   loop(name,{volume=1}={}){
     const playing=this.loops.get(name);if(playing&&!playing.cleaned)return true;
     this.loops.delete(name);
-    const buffer=this.buffers.get(name);if(!buffer){this.dropped++;return false;}
+    const buffer=this.buffers.get(name);
+    // Not decoded yet (Astra 0017): it starts when its buffer arrives, unless stopLoop came first.
+    if(!buffer){this.loopWanted.set(name,volume);return false;}
+    this.loopWanted.delete(name);
     const settings={...DEFAULTS,...this.cueSettings?.[name],...this.extraSounds.get(name),...SETTINGS[name]};
     const voice=this.startEffectVoice(buffer,{volume:settings.volume*volume,priority:settings.priority,loop:true});
     if(!voice)return false;
     this.loops.set(name,voice);return true;
   }
-  stopLoop(name){const voice=this.loops.get(name);if(!voice)return false;this.loops.delete(name);voice.stop();return true;}
+  stopLoop(name){const wanted=this.loopWanted.delete(name),voice=this.loops.get(name);if(!voice)return wanted;this.loops.delete(name);voice.stop();return true;}
   loadSoundEffects(){
     if(this.disposed||!this.context||this.context.state==='closed'||this.sfxLoading)return this.sfxLoading;
     const queue=[...this.sfxSources.values()].filter(source=>source.status==='new'||source.status==='failed'&&this.now()>=source.retryAt);
@@ -177,12 +180,17 @@ export class GameAudio {
         const decode=Promise.resolve(context.decodeAudioData(bytes));this.sfxDecodeJobs.add(decode);
         decode.then(()=>this.sfxDecodeJobs.delete(decode),()=>this.sfxDecodeJobs.delete(decode));
         const buffer=await lifetime.wait(decode);this.checkAudioLoad(generation,context,lifetime);
-        for(const key of source.keys)this.buffers.set(key,buffer);source.status='loaded';
+        for(const key of source.keys){this.buffers.set(key,buffer);if(this.loopWanted.has(key))this.loop(key,{volume:this.loopWanted.get(key)});}source.status='loaded';
       }catch(error){
         lifetime.abort(error);
         if(!this.disposed&&this.audioGeneration===generation){source.status='failed';source.retryAt=this.now()+this.retryDelayMs;this.failed++;}
       }finally{this.closeLoadLifetime(lifetime);}
-    }})).finally(()=>{if(this.sfxLoading===pending)this.sfxLoading=null;});
+    }})).finally(()=>{
+      if(this.sfxLoading!==pending)return;
+      this.sfxLoading=null;
+      // Sources added while this run's queue was fixed (addSounds during the first load, Astra 0017) are read now, without waiting for another gesture.
+      if(!this.disposed&&this.audioGeneration===generation){for(const source of this.sfxSources.values())if(source.status==='new'){this.loadSoundEffects();break;}}
+    });
     this.sfxLoading=pending;return pending;
   }
   setSuspended(value){this.requestedSuspended=!!value;this.applySuspended(!!value||this.starved);}
@@ -199,7 +207,7 @@ export class GameAudio {
   stopVoices(){
     for(const callback of this.effectStopListeners??[])callback();
     for(const voice of this.voices)voice.stop();
-    this.loops.clear();this.lastPlayed.clear();
+    this.loops.clear();this.loopWanted.clear();this.lastPlayed.clear();
   }
   stopAll(){this.stopVoices();this.environment=null;this.combatMode=null;this.bossTheme=null;this.musicWanted=false;this.beds.stop();}
   setEnvironment(character){
