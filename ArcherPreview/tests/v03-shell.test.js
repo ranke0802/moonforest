@@ -643,10 +643,12 @@ test('story: first fight coaching, driver talk, village cast, rest effect and sa
  assert.equal(h.shell.story.sceneActive,true);assert.equal(h.shell.allows('move'),false);assert.equal(h.shell.allows('attack'),false);
  assert.equal(h.document.documentElement.dataset.v03Lock,'move camera attack dodge guard potion');
  h.shell.update(.016);assert.ok(h.shell.story.cameraFocus,'the first shot frames the wolf, not the player');
+ assert.ok('v03Cinema' in h.document.documentElement.dataset,'U26: the play HUD steps back while the scene plays');
  // The driver's scream comes after the slow approach and the sleeping warrior (9 s).
  for(let i=0;i<560;i++)h.shell.update(.016);assert.equal(hud('.v03-caption').hidden,true,'no line over the opening shots');
  for(let i=0;i<30;i++)h.shell.update(.016);assert.match(hud('.v03-caption-text').textContent,/으아악/);
  for(let i=0;i<650;i++)h.shell.update(.016);assert.equal(h.shell.story.sceneActive,false);assert.equal(hud('.v03-caption').hidden,true);
+ assert.equal('v03Cinema' in h.document.documentElement.dataset,false,'and comes back when it ends');
  // Coaching runs in the order the user set (2026-11-20): move → camera →
  // dodge → guard stance (held) → normal attack → shield shove → heavy attack,
  // each allowing only its own action.

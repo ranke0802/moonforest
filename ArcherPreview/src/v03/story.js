@@ -140,6 +140,10 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  // summary: the same reward as numbers, for the gold burst and chips (reward-celebration.js).
  const REWARD_NOTICE_DELAY=1.4,rewardNotices=[];
  function screenCovered(){return talking||dialogue.open||scene.active||!!doc.querySelector?.('dialog[open]');}
+ // U26 (2026-11-29): the play HUD steps back while the opening scene plays, as it does in a talk
+ // (html[data-v03-cinema], v03.css). Written only when it changes.
+ let cinemaShown=false;
+ function cinema(on){if(on===cinemaShown)return;cinemaShown=on;const data=doc.documentElement?.dataset;if(!data)return;if(on)data.v03Cinema='';else delete data.v03Cinema;}
  function flushRewardNotices(dt){
   if(!rewardNotices.length)return;
   for(const notice of rewardNotices)notice.wait-=dt;
@@ -1846,7 +1850,8 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
    }
    waves.update(dt,mapId,talking||dialogue.open);
    hidePlacedWagon();updateCover(dt);
-   if(scene.active){try{updateScene(dt);}catch(error){console.warn('[MoonForest 0.3] ambush scene stopped',error);try{endScene();}catch{scene.active=false;showPlayer(true);api.input.setSuspended(false);}}coach(0);updateGuide(dt,null);updateBubble(dt);return;}
+   if(scene.active){try{updateScene(dt);}catch(error){console.warn('[MoonForest 0.3] ambush scene stopped',error);try{endScene();}catch{scene.active=false;showPlayer(true);api.input.setSuspended(false);}}cinema(scene.active);coach(0);updateGuide(dt,null);updateBubble(dt);return;}
+   cinema(false);
    // Strolling actors: talk range and markers follow where they stand now.
    for(const member of cast){const at=member.visual.position;if(at){member.x=at.x;member.z=at.z;}}
    const player=api.getPlayer()?.position;
@@ -1883,6 +1888,6 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   // five 2048 px uploads at +5.5 s). A promise for the models, else null.
   arrive(id){if(!started||disposed||!id)return null;if(castMap!==id)buildCast(id);return castMap===id?castSettled:null;},
   inspect:()=>({sceneTime:scene.active?+scene.time.toFixed(2):null,driver:fallen.state,lift:lift.active?{x:lift.spot.x,z:lift.spot.z,count:lift.count}:null,started,mapId,cast:cast.map(member=>({id:member.npc.id,x:member.x,z:member.z})),near:near?.npc.id??null,quest:log.quest()?.id??null,step:log.step()?.id??null,objective:log.objective(),dialogue:dialogue.open,hint:coachState.index,guideVisible:guide.visual?.visible===true,guide:guide.key,guideAt:guide.key?{x:+guide.track.position.x.toFixed(1),z:+guide.track.position.z.toFixed(1)}:null,tips:[...tips.seen],tip:tips.showing?.id??null,justGuards:combatState.justCount}),
-  dispose(){if(disposed)return;disposed=true;hudSpace?.dispose();hudSpace=null;restoreSlowZoom();zoom.camera=null;cancelOpeningCast();cancelRaidWarning();api.onTownEvent?.(null);stopSleepPose();doc.removeEventListener('keydown',onKey,true);guide.visual?.dispose();guide.visual=null;clearCast();markers?.dispose();markers=null;api.setMapMarkers?.([]);dialogue.dispose();hud.dispose();},
+  dispose(){if(disposed)return;disposed=true;cinema(false);hudSpace?.dispose();hudSpace=null;restoreSlowZoom();zoom.camera=null;cancelOpeningCast();cancelRaidWarning();api.onTownEvent?.(null);stopSleepPose();doc.removeEventListener('keydown',onKey,true);guide.visual?.dispose();guide.visual=null;clearCast();markers?.dispose();markers=null;api.setMapMarkers?.([]);dialogue.dispose();hud.dispose();},
  };
 }

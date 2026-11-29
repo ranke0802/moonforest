@@ -197,8 +197,10 @@ html[data-loading] .v03-hud{display:none}
 .v03-errand-step{margin:2px 0 0;font-size:clamp(12px,calc(1.8vmin / var(--v03-ui,1)),13px);line-height:1.4;text-shadow:0 1px 4px #000}
 .v03-quest-errand.is-updated .v03-errand-step{animation:v03-pulse .9s ease}
 @keyframes v03-pulse{0%{color:#fff4b8;transform:translateX(6px)}100%{color:inherit;transform:none}}
-/* Tutorial steps (2026-11-20, user): big gold words in the middle like the stamina notice, not a small box at the bottom. */
-.v03-hint{position:absolute;left:50%;top:30%;transform:translateX(-50%);width:max-content;max-width:calc(94vw / var(--v03-ui,1));padding:0 12px;display:flex;flex-direction:column;align-items:center;gap:.15em;font-weight:700;line-height:1.3;letter-spacing:.04em;text-align:center;color:#ffe8ad;background:none;border:0;text-shadow:0 1px 2px #000,0 0 14px #000c,0 0 2px #000;pointer-events:none}
+/* Tutorial steps (2026-11-20, user): big gold words in the middle like the stamina notice, not a small box at the bottom.
+   U27 (2026-11-29): at 30% they sat on the wolf and the driver in front of the hero; raised to the upper
+   middle, and the quest banner goes to the top edge while a step shows. */
+.v03-hint{position:absolute;left:50%;top:clamp(72px,calc(15vh / var(--v03-ui,1)),150px);transform:translateX(-50%);width:max-content;max-width:calc(94vw / var(--v03-ui,1));padding:0 12px;display:flex;flex-direction:column;align-items:center;gap:.15em;font-weight:700;line-height:1.3;letter-spacing:.04em;text-align:center;color:#ffe8ad;background:none;border:0;text-shadow:0 1px 2px #000,0 0 14px #000c,0 0 2px #000;pointer-events:none}
 /* What to do, then how: one line each, never broken inside (2026-11-20, user: at most two lines). The sizes follow the screen's width too, so the longest line still fits. */
 .v03-hint[hidden],.v03-hint-how[hidden]{display:none}
 .v03-hint-what{font-size:clamp(17px,min(calc(3.8vmin / var(--v03-ui,1)),calc(2.6vw / var(--v03-ui,1))),38px);white-space:nowrap}
@@ -278,7 +280,7 @@ html[lang=ko] .v03-confirm p{word-break:keep-all}
 /* Small touch screens: keep the lesson line clear of the action buttons and
    the tip card clear of the minimap. */
 @media (pointer:coarse){
- .v03-hint{top:max(64px,26%)}.v03-hint-what{font-size:clamp(18px,min(calc(5vmin / var(--v03-ui,1)),calc(2.6vw / var(--v03-ui,1))),26px)}.v03-hint-how{font-size:clamp(14px,min(calc(3.4vmin / var(--v03-ui,1)),calc(1.75vw / var(--v03-ui,1))),18px)}
+ .v03-hint{top:max(64px,15%)}.v03-hint-what{font-size:clamp(18px,min(calc(5vmin / var(--v03-ui,1)),calc(2.6vw / var(--v03-ui,1))),26px)}.v03-hint-how{font-size:clamp(14px,min(calc(3.4vmin / var(--v03-ui,1)),calc(1.75vw / var(--v03-ui,1))),18px)}
  .v03-tip{top:max(10px,env(safe-area-inset-top));right:auto;left:50%;margin-left:calc(min(320px,calc(60vw / var(--v03-ui,1)))/-2);width:min(320px,calc(60vw / var(--v03-ui,1)));padding:8px 12px 9px}
  .v03-prompt{bottom:clamp(120px,calc(34vh / var(--v03-ui,1)),220px);min-height:52px;padding:9px 38px 9px 18px}
  .v03-quest{top:clamp(64px,calc(17vh / var(--v03-ui,1)),120px);max-width:calc(46vw / var(--v03-ui,1))}
@@ -462,8 +464,9 @@ html[data-v03-vital] #app #gold-balance:before{content:'';display:inline-block;w
 }
 
 /* ----- While a conversation is open the play HUD steps back: only the
-   speaker, the line and the top-right menu remain. ----- */
-html[data-v03-talk] #app .action-controls,html[data-v03-talk] #app #joystick-hint,html[data-v03-talk] #app #joystick,html[data-v03-talk] .v03-quest,html[data-v03-talk] .v03-tip,html[data-v03-talk] .v03-hint,html[data-v03-talk] .v03-prompt,html[data-v03-talk] #app #dot-minimap,html[data-v03-talk] #app #live-fps,html[data-v03-talk] #app #gold-balance,html[data-v03-talk] #app #player-hud{opacity:0!important;pointer-events:none!important;transition:opacity .25s ease}
+   speaker, the line and the top-right menu remain. The opening scene
+   (data-v03-cinema, U26 2026-11-29) does the same. ----- */
+html[data-v03-talk] #app .action-controls,html[data-v03-talk] #app #joystick-hint,html[data-v03-talk] #app #joystick,html[data-v03-talk] .v03-quest,html[data-v03-talk] .v03-tip,html[data-v03-talk] .v03-hint,html[data-v03-talk] .v03-prompt,html[data-v03-talk] #app #dot-minimap,html[data-v03-talk] #app #live-fps,html[data-v03-talk] #app #gold-balance,html[data-v03-talk] #app #player-hud,html[data-v03-cinema] #app .action-controls,html[data-v03-cinema] #app #joystick-hint,html[data-v03-cinema] #app #joystick,html[data-v03-cinema] .v03-quest,html[data-v03-cinema] .v03-tip,html[data-v03-cinema] .v03-hint,html[data-v03-cinema] .v03-prompt,html[data-v03-cinema] #app #dot-minimap,html[data-v03-cinema] #app #live-fps,html[data-v03-cinema] #app #gold-balance,html[data-v03-cinema] #app #player-hud{opacity:0!important;pointer-events:none!important;transition:opacity .25s ease}
 
 /* ----- Controls guide (settings → controls): one row per action, showing
    the touch wording on touch screens and the keys elsewhere. ----- */
@@ -487,6 +490,7 @@ html[data-edition] #help-dialog .v03-guide-row dt{margin:0;font-size:13px;line-h
    under it steps aside while the card is up. Desktop keeps the card at the right.
    Korean text wraps between words, not inside. ----- */
 .v03-hint{transition:opacity .2s ease}
+.v03-hud:has(.v03-hint:not([hidden])) .v03-banner{top:max(10px,env(safe-area-inset-top))}
 @media (pointer:coarse){.v03-hud:has(.v03-tip.is-shown) .v03-hint{opacity:0}}
 html[lang=ko] .v03-tip,html[lang=ko] .v03-dialogue-text,html[lang=ko] .v03-quest,html[lang=ko] .v03-hint,html[lang=ko] .v03-guide-row,html[lang=ko] .v03-caption-text{word-break:keep-all}
 
