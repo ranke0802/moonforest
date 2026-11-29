@@ -249,21 +249,21 @@ test('the 3D bench uses the game scene: the worn piece, hands, hammer and anvil 
  }finally{engine.dispose();}
 });
 
-test('sound: strikes and the great success use effects the game already plays; the bench bed is a named hook with nothing connected',()=>{
+// 2026-11-29: the approved forge sounds (v03/sfx-extra.js) replaced the borrowed combat cues.
+test('sound: each strike and result plays its approved forge cue; the fire loops while the bench is up',()=>{
  assert.deepEqual(Object.keys(FORGE_SOUNDS),['forge:ambience','forge:ambience:end','forge:strike:perfect','forge:strike:success','forge:strike:near','forge:strike:failed',
   'forge:result:perfect','forge:result:success','forge:result:near','forge:result:failed']);
- assert.equal(FORGE_SOUNDS['forge:ambience'],null,'no new sound until one is approved');
- let audio=null;try{audio=JSON.parse(readFileSync(new URL('../public/assets/audio.json',import.meta.url),'utf8'));}catch{}
- if(audio)for(const cue of Object.values(FORGE_SOUNDS))if(cue)assert.ok(audio.sounds[cue[0]],cue[0]+' is an existing cue');
- const calls=[];const h=forge({level:2,sound:(cue,options)=>calls.push([cue,options?.volume])});
+ const calls=[];const h=forge({level:2,sound:(cue,options)=>calls.push([cue,options])});
+ const hits=()=>calls.filter(([cue])=>cue!=='v03_forge_ambience').map(([cue])=>cue);
  try{
-  assert.deepEqual(calls,[],'the bed hook plays nothing yet');
+  assert.deepEqual(calls.map(([cue,o])=>[cue,!!o?.loop]),[['v03_forge_ambience',true]],'the fire starts with the bench');
   h.at(forgeSweepMs(2)/2);h.tap();
-  assert.deepEqual(calls.map(([cue])=>cue),['parry','critical']);
+  assert.deepEqual(hits(),['v03_forge_hit_great','v03_forge_result_great']);
   h.timers.find(timer=>timer.ms===450).fn();
   h.button(t('shop.forgeAgain',{cost:h.economy.forgeCost(h.id)})).click();h.at(forgeSweepMs(2)/2+2*forgeSweepMs(3));h.tap();
-  assert.deepEqual(calls.slice(2).map(([cue])=>cue),['land']);
+  assert.deepEqual(hits().slice(2),['v03_forge_hit_fail','v03_forge_result_fail'],'a failed attempt is graded too: its strike and its result');
  }finally{h.shop.dispose();}
+ assert.ok(calls.some(([cue,o])=>cue==='v03_forge_ambience'&&o?.stopLoop),'the fire stops when the bench goes');
 });
 
 test('reduced motion keeps the ring and drops the 2D sparks; the bench CSS keeps touch targets, the ring stroke and the hidden HUD',()=>{

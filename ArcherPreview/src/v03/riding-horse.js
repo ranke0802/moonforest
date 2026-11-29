@@ -103,7 +103,7 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
   }
   function startGallop() {
     if (!active || travellingTo || !available || !ridingAllowed()) return false;
-    if (!gallopRemaining) {gallopRemaining=GALLOP_SECONDS;ram.begin();launchPending=true;endPending=false;}
+    if (!gallopRemaining) {gallopRemaining=GALLOP_SECONDS;ram.begin();launchPending=true;endPending=false;try{audio?.play?.('v03_ride_gallop_start');}catch{/* sound is optional */}}
     return true;
   }
   function setRunHeld(held) {
@@ -422,6 +422,8 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
   function ramContacts(p,fx,fz){
     const measuring=diagnostics?.collecting,started=measuring?diagnostics.mark():0;
     const hits=ram.sweep(battle()?.encounters,p,fx,fz,struckAt);
+    // One thud per sweep that meets a foe (approved candidate, 2026-11-29); the hit sounds stay the encounter's.
+    if(hits>0)try{audio?.play?.('v03_ride_ram_impact',{position:struckAt[0]});}catch{/* sound is optional */}
     for(let i=0;i<hits;i++){
       rams++;
       if(i>=RAM_MAX||!chargeFx)continue;

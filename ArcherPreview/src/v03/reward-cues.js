@@ -5,7 +5,7 @@
 // under the cue name, then put that name here. Quest completion already plays
 // 'gold_pickup' in story.js announceReward(); that stays as it is.
 export const REWARD_CUES=Object.freeze({
- levelup:null,
+ levelup:'v03_levelup',// candidate B, approved 2026-11-29 (v03/sfx-extra.js)
  'quest:complete':null,
 });
 export function playRewardCue(event,play,cues=REWARD_CUES){

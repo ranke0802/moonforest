@@ -154,10 +154,12 @@ test('reward chips: gold and experience count up with few writes, items pop in, 
  hud.dispose();
 });
 
-test('sound places are event names only: no new sound is joined yet',()=>{
+// 2026-11-29: level-up plays the approved candidate B; quest completion waits for its lowered version.
+test('sound places: level-up has its approved cue, quest completion none yet',()=>{
  assert.deepEqual(Object.keys(REWARD_CUES).sort(),['levelup','quest:complete']);
  const played=[];
- assert.equal(playRewardCue('levelup',cue=>played.push(cue)),false);
+ assert.equal(playRewardCue('quest:complete',cue=>played.push(cue)),false);
+ assert.equal(playRewardCue('levelup',cue=>played.push(cue)),true);assert.deepEqual(played.splice(0),['v03_levelup']);
  assert.equal(playRewardCue('levelup',cue=>played.push(cue),{levelup:'levelup_fanfare'}),true);
  assert.deepEqual(played,['levelup_fanfare']);
 });

@@ -38,6 +38,7 @@ import {recordedQuestIds} from './character-progression.js';
 import {LEGACY_TITLE_IDS} from './quest-migration.js';
 import {CHAPTERS,chapterProgress,questKey} from './chapter-progress.js';
 import {chapterWords} from './chapter-select.js';
+import {V03_SOUNDS} from './sfx-extra.js';
 import {watchTranslations,translateLabels} from './live-translate.js';
 import {createRunTrail} from './run-trail.js';
 import {createDrawingProgress,drawStage} from './drawing-veil.js';
@@ -813,6 +814,8 @@ export function setupV03(api){
    state.vitalsIn=(state.vitalsIn??0)-dt;if(state.vitalsIn<=0){state.vitalsIn=VITALS_SECONDS;const vitals=api.vitals?.();if(vitals){vitals.screen=state.screen;trail.vitals(vitals);}}
    if(s.failed&&!state.failed){fail();return;}
    if(s.ready)bindCape();
+   // 0.3's own effects (level-up, forge, horse) are fetched once the first loading card has closed, whatever the entry.
+   if(!state.soundsAdded&&s.ready&&!html.dataset.loading){state.soundsAdded=true;try{api.addSounds?.(V03_SOUNDS);}catch(error){console.warn('[MoonForest 0.3] sounds unavailable',error);}}
    if(state.screen==='title'){
     if(s.ready&&!state.sceneShown){state.sceneShown=true;void startAttract();}
     if(state.sceneShown&&!state.revealed){

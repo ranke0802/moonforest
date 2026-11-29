@@ -25,6 +25,8 @@ export class GameAudio {
     this.audioSession=audioSession;this.now=now;this.resumeAttempts=0;this.resumePending=null;this.gestureCleanup=null;
     this.suspended=false;this.requestedSuspended=false;this.starved=false;this.liveGuard=false;this.guard=null;this.beatAt=-Infinity;this.sfxMuted=false;this.score=null;this.played=0;this.dropped=0;this.failed=0;this.peakVoices=0;this.disposed=false;
     this.loadTimeoutMs=loadTimeoutMs;this.retryDelayMs=retryDelayMs;this.timers=timers;this.audioGeneration=0;this.audioLifetimes=new Set();this.sfxSources=new Map();this.sfxDecodeJobs=new Set();this.sfxLoading=null;
+    // Cues added by an edition at run time (addSounds) and the looping voices started by loop().
+    this.extraSounds=new Map();this.loops=new Map();
   }
   bindUnlock(target){
     this.gestureCleanup?.();
@@ -114,6 +116,7 @@ export class GameAudio {
         const variants=(Array.isArray(paths)?paths:[paths]).map((path,i)=>({key:i?`${name}_${i}`:name,path}));
         this.variants.set(name,variants.map(v=>v.key));for(const v of variants){const url=new URL(v.path,manifestUrl).href;let source=this.sfxSources.get(url);if(!source){source={url,keys:[],status:'new',retryAt:0};this.sfxSources.set(url,source);}source.keys.push(v.key);}
       }
+      for(const [name,entry] of this.extraSounds)this.addSource(name,entry.url);
       const soundsLoading=this.loadSoundEffects();
       // A stalled effect must not hold the selected map's music/ambience hostage.
       // AudioBeds still owns suspension, map selection and stale-load checks.
@@ -127,6 +130,36 @@ export class GameAudio {
   checkAudioLoad(generation,context,lifetime){
     if(this.disposed||generation!==this.audioGeneration||this.context!==context||context?.state==='closed')lifetime.abort(mapLoadAbortError());lifetime.check();
   }
+  // Cues an edition adds at run time (0.3: src/v03/sfx-extra.js), outside assets/audio.json:
+  // {name:{url,volume,priority,cooldown}}. Loaded like the manifest's effects, kept across a
+  // manifest reload, and their settings join play()'s. Nothing is fetched until the manifest is in.
+  addSounds(entries){
+    let added=false;
+    for(const [name,entry] of Object.entries(entries??{})){
+      if(!entry?.url||this.extraSounds.has(name))continue;
+      this.extraSounds.set(name,entry);added=true;
+      if(this.resolvedManifestUrl)this.addSource(name,entry.url);
+    }
+    if(added&&this.resolvedManifestUrl)this.loadSoundEffects();
+    return added;
+  }
+  addSource(name,url){
+    if(!this.variants.has(name))this.variants.set(name,[name]);
+    let source=this.sfxSources.get(url);if(!source){source={url,keys:[],status:'new',retryAt:0};this.sfxSources.set(url,source);}
+    if(!source.keys.includes(name))source.keys.push(name);
+  }
+  // A cue that repeats until stopLoop(name) (0.3: the forge's fire). One voice per cue: a
+  // second call while it plays does nothing. Returns whether it plays.
+  loop(name,{volume=1}={}){
+    const playing=this.loops.get(name);if(playing&&!playing.cleaned)return true;
+    this.loops.delete(name);
+    const buffer=this.buffers.get(name);if(!buffer){this.dropped++;return false;}
+    const settings={...DEFAULTS,...this.cueSettings?.[name],...this.extraSounds.get(name),...SETTINGS[name]};
+    const voice=this.startEffectVoice(buffer,{volume:settings.volume*volume,priority:settings.priority,loop:true});
+    if(!voice)return false;
+    this.loops.set(name,voice);return true;
+  }
+  stopLoop(name){const voice=this.loops.get(name);if(!voice)return false;this.loops.delete(name);voice.stop();return true;}
   loadSoundEffects(){
     if(this.disposed||!this.context||this.context.state==='closed'||this.sfxLoading)return this.sfxLoading;
     const queue=[...this.sfxSources.values()].filter(source=>source.status==='new'||source.status==='failed'&&this.now()>=source.retryAt);
@@ -166,7 +199,7 @@ export class GameAudio {
   stopVoices(){
     for(const callback of this.effectStopListeners??[])callback();
     for(const voice of this.voices)voice.stop();
-    this.lastPlayed.clear();
+    this.loops.clear();this.lastPlayed.clear();
   }
   stopAll(){this.stopVoices();this.environment=null;this.combatMode=null;this.bossTheme=null;this.musicWanted=false;this.beds.stop();}
   setEnvironment(character){
@@ -212,7 +245,7 @@ export class GameAudio {
     const variants=this.variants.get(name)||[name],index=this.variantIndex.get(name)||0;
     const context=this.context,buffer=this.buffers.get(variants[index%variants.length])||this.buffers.get(name);
     if(this.suspended||this.sfxMuted||context?.state!=='running'||!buffer){this.dropped++;return false;}
-    const settings={...DEFAULTS,...this.cueSettings?.[name],...SETTINGS[name]},now=context.currentTime;
+    const settings={...DEFAULTS,...this.cueSettings?.[name],...this.extraSounds.get(name),...SETTINGS[name]},now=context.currentTime;
     if(now-(this.lastPlayed.get(name)??-Infinity)<settings.cooldown)return false;
     const distance=position?Math.hypot(position.x-this.listener.x,position.z-this.listener.z):0;
     if(distance>18)return false;

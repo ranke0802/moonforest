@@ -1,0 +1,68 @@
+// 2026-11-29: the effects the user approved that morning (level-up B, forge strikes/results/fire,
+// horse gallop start and ram) ship with 0.3 and are added to the game's audio at run time.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync,statSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {GameAudio} from '../src/game-audio.js';
+import {V03_SOUNDS} from '../src/v03/sfx-extra.js';
+import {REWARD_CUES} from '../src/v03/reward-cues.js';
+import {FORGE_SOUNDS,forgeSound} from '../src/v03/forge-sound.js';
+
+const fakeContext=()=>({state:'running',currentTime:0,destination:{},decoded:0,sources:[],
+ createGain(){return {gain:{value:0,cancelScheduledValues(){},setValueAtTime(v){this.value=v;},linearRampToValueAtTime(v){this.value=v;}},connect(){},disconnect(){}};},
+ createBufferSource(){const s={playbackRate:{value:1},connect(){},disconnect(){},start(){},stop(){this.stopped=true;}};this.sources.push(s);return s;},
+ async decodeAudioData(){this.decoded++;return {duration:.2};},async resume(){this.state='running';},async suspend(){this.state='suspended';},async close(){this.state='closed';}});
+function audio(){
+ const ctx=fakeContext(),fetched=[];
+ const a=new GameAudio({contextFactory:()=>ctx,manifestUrl:new URL('https://example.test/audio.json'),fetcher:async url=>{
+  if(String(url).endsWith('audio.json'))return {ok:true,json:async()=>({sounds:{slash:'./slash.wav'}})};
+  fetched.push(String(url));return {ok:true,arrayBuffer:async()=>new ArrayBuffer(4)};
+ }});
+ return {a,ctx,fetched};
+}
+
+test('every approved file is in the bundle, small, and named once',()=>{
+ const urls=Object.values(V03_SOUNDS).map(e=>e.url);
+ assert.equal(new Set(urls).size,urls.length);
+ for(const url of urls){const size=statSync(fileURLToPath(url)).size;assert.ok(size>2000&&size<400000,url+' '+size);}
+ assert.match(V03_SOUNDS.v03_forge_ambience.url,/\.wav$/,'the fire loops: a wav, not an mp3 (gap at the seam)');
+});
+
+test('the game adds 0.3 cues at run time: nothing fetched before the manifest, all once after, settings applied',async()=>{
+ const {a,ctx,fetched}=audio();
+ assert.equal(a.addSounds({x_one:{url:'https://example.test/one.mp3',volume:.3,priority:3,cooldown:1}}),true);
+ assert.equal(fetched.length,0,'waits for the manifest');
+ await a.unlock();await a.loading;await a.sfxLoading;
+ assert.ok(fetched.includes('https://example.test/one.mp3'));
+ assert.equal(a.addSounds({x_one:{url:'https://example.test/one.mp3'}}),false,'added once');
+ a.addSounds({x_two:{url:'https://example.test/two.mp3'}});await a.sfxLoading;
+ assert.ok(fetched.includes('https://example.test/two.mp3'),'after the manifest: fetched at once');
+ assert.equal(a.play('x_one'),true);assert.equal(ctx.sources.at(-1).connect.length>=0,true);
+ assert.equal(a.play('x_one'),false,'its own cooldown (1 s)');
+ a.dispose();
+});
+
+test('a loop plays once per cue, stops on request and with every voice',async()=>{
+ const {a,ctx}=audio();a.addSounds({fire:{url:'https://example.test/fire.wav',volume:.2,priority:1}});
+ await a.unlock();await a.loading;await a.sfxLoading;
+ assert.equal(a.loop('fire'),true);const source=ctx.sources.at(-1);assert.equal(source.loop,true);
+ assert.equal(a.loop('fire'),true);assert.equal(ctx.sources.length,1,'a second start does nothing');
+ assert.equal(a.stopLoop('fire'),true);assert.equal(source.stopped,true);assert.equal(a.voices.size,0);assert.equal(a.loops.size,0);
+ a.loop('fire');a.stopVoices();assert.equal(a.loops.size,0);assert.equal(a.voices.size,0);
+ assert.equal(a.loop('missing'),false);
+ a.dispose();
+});
+
+test('level-up, forge and horse events name the new cues',()=>{
+ assert.equal(REWARD_CUES.levelup,'v03_levelup');
+ assert.equal(REWARD_CUES['quest:complete'],null,'quest completion waits for the lowered candidate');
+ for(const [event,cue] of Object.entries(FORGE_SOUNDS)){assert.ok(cue,event);assert.ok(V03_SOUNDS[cue[0]],event+' → '+cue[0]);}
+ const calls=[];forgeSound((cue,o)=>calls.push([cue,o]),'forge:ambience');forgeSound((cue,o)=>calls.push([cue,o]),'forge:ambience:end');
+ assert.deepEqual(calls.map(c=>[c[0],!!c[1].loop,!!c[1].stopLoop]),[['v03_forge_ambience',true,false],['v03_forge_ambience',false,true]]);
+ const horse=readFileSync(new URL('../src/v03/riding-horse.js',import.meta.url),'utf8');
+ assert.match(horse,/play\?\.\('v03_ride_gallop_start'\)/);assert.match(horse,/play\?\.\('v03_ride_ram_impact'/);
+ const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+ assert.match(main,/options\?\.loop\?audio\.loop\(cue,options\):options\?\.stopLoop\?audio\.stopLoop\(cue\)/);
+ assert.match(main,/addSounds:entries=>audio\.addSounds\(entries\)/);
+});

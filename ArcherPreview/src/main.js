@@ -1985,7 +1985,7 @@ try {
         usePotion:actions.potion,canOpenPotionPicker:()=>actions.potionSlotsEnabled()&&ready&&!input.suspended&&!document.hidden&&!document.querySelector('dialog[open]')&&allowed('potion')&&!controller.dead&&!controller.captured&&!controller.groggy,onPotionLayout:()=>hudLayout?.refresh(),
         legacy:()=>v03Save.meta().used?{...equipmentChoices,armor:journeyStorage.getItem(V03_ARMOR_KEY)}:{},
         canInteract:()=>!!world.v03?.playing&&!world.v03.blocksGame&&!world.v03.story?.sceneActive&&!world.v03.story?.dialogueOpen&&!loadingAsset&&!mapTransition?.busy&&boss.playerAlive&&!boss.combatCount&&!controller?.captured&&!controller?.groggy&&!document.querySelector('dialog[open]'),
-        onPause:()=>reconcilePlayback(),notify:message=>toast(message),sound:(cue,options)=>audio.play(cue,options),onLevelUp:event=>world.v03?.celebrateLevel?.(event)===true});
+        onPause:()=>reconcilePlayback(),notify:message=>toast(message),sound:(cue,options)=>options?.loop?audio.loop(cue,options):options?.stopLoop?audio.stopLoop(cue):audio.play(cue,options),onLevelUp:event=>world.v03?.celebrateLevel?.(event)===true});
       world.scene.onDisposeObservable.addOnce(()=>{townServices?.dispose();townServices=null;});
     }
     if(world.gameplayV03){
@@ -2054,6 +2054,8 @@ try {
       onTownEvent:fn=>{if(townServices)townServices.economy.onEvent=fn;},
       grantArmor:id=>{if(townServices)return townServices.grantArmor(id);if(!V03_ARMOR_DEFENSE[id])return false;try{if(journeyStorage?.getItem(V03_ARMOR_KEY)===id)return false;journeyStorage?.setItem(V03_ARMOR_KEY,id);}catch{return false;}if(boss)boss.combat.defense=playerDefense();audio.play('equip');return true;},
       playSound:(cue,options)=>{try{audio.play(cue,options);}catch{/* sound is optional */}},
+      // 0.3's own effects (v03/sfx-extra.js), added once the loading card has closed (boot.js).
+      addSounds:entries=>audio.addSounds(entries),
       // Starts sound without a tap where the browser already allows it (a reloaded new game).
       // A new game in place (0.3): the slot storage was wiped and rebound; drop what memory still holds from the old record.
       // Another record was bound to this page (save.bindTo): read again what is kept in memory from the record.
