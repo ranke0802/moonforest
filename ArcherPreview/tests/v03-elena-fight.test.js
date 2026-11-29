@@ -41,7 +41,7 @@ function rig(){
  const battle={encounters:[],combat:{invulnerable:0},residentPhase:1,combatCount:0,
   activateResident(player,options){calls.push(options);const saint=foe(1,1200);saint.actor.position={x:options.home.x,y:0,z:options.home.z};saint.brain.durations={Knock_Down:2};this.encounters.splice(0,this.encounters.length,saint);this.residentPhase=1;return Promise.resolve(true);},
   hide(){hidden.push(this.encounters.length);for(const f of this.encounters)f.active=false;this.encounters.length=0;}};
- const camera={radius:6,upperRadiusLimit:6,target:{x:20,y:1,z:-20}},suspended=[],said=[],stages=[],played=[];let intro=false;
+ const camera={radius:6,upperRadiusLimit:6,alpha:0,beta:1.2,target:{x:20,y:1,z:-20}},suspended=[],said=[],stages=[],played=[];let intro=false;
  const engine=new NullEngine(),scene=new Scene(engine);
  const api={battle,world:{camera,scene},input:{setSuspended:on=>suspended.push(on)}};
  const fight=createElenaFight({api,doc:document,line:(id,i)=>`${id}:${i}`,say:(m,text)=>said.push([text,m.visual.height]),onStage:s=>stages.push(s),onCutEnd:kind=>ended.push(kind),playScene:id=>{played.push(id);return new Promise(resolve=>{closeTalk=resolve;});},introduced:()=>intro});
@@ -96,7 +96,7 @@ test('stages, the half line, the turn cut and her fall with Vivian',async()=>{
  await r.tick(5);assert.deepEqual(r.calls,[{reset:true,phase:1,home:{x:31,z:-24}}]);
  await r.tick(6);const fallen=r.battle.encounters[0];
  assert.equal(typeof fallen.storyHold,'function');fallen.storyHold(.1);assert.equal(fallen.animator.clips.at(-1),'Knock_Down');
- assert.deepEqual(r.played,['elena-fall']);await r.tick(5);assert.deepEqual(r.played,['elena-fall'],'the talk holds the scene');
+ assert.deepEqual(r.played,['elena-fall']);await r.tick(5);assert.deepEqual(r.played,['elena-fall'],'the talk holds the scene');assert.ok(r.camera.beta<1.2,'looks down on the bodies');
  r.close();await r.tick(2);const named=()=>r.scene.transformNodes.map(n=>n.name);
  assert.ok(named().includes('v03-actor-elena-fall-rift')&&named().includes('v03-actor-elena-fall-vivian'),named().join());
  await r.tick(7);assert.deepEqual(r.played,['elena-fall','elena-vivian']);
@@ -104,7 +104,7 @@ test('stages, the half line, the turn cut and her fall with Vivian',async()=>{
  r.close();await r.tick(16);assert.deepEqual(r.hidden,[1],'the saint goes with Vivian');assert.equal(named().filter(n=>n.startsWith('v03-actor-elena-fall')).length,0,'blocks disposed');
  assert.deepEqual(r.played,['elena-fall','elena-vivian','elena-shroud','elena-gone']);
  r.close(); await r.tick(2);assert.equal(r.fight.cutActive,false);assert.deepEqual(r.suspended.slice(2),[true,false]);
- assert.equal(r.camera.radius,6);assert.equal(r.camera.upperRadiusLimit,6,'the zoom limit is back');assert.equal(r.document.querySelector('.v03-turn-veil'),null);
+ assert.equal(r.camera.radius,6);assert.equal(r.camera.upperRadiusLimit,6,'the zoom limit is back');assert.equal(r.camera.beta,1.2,'the pitch is back');assert.equal(r.document.querySelector('.v03-turn-veil'),null);
  assert.equal(r.fight.holdsDefeat(r.step),false);assert.deepEqual(r.ended,['turn','fall']);
  assert.equal(r.fight.residentWanted(false),false,'she does not come back to the altar');assert.equal(r.fight.residentWanted(true),false);
  // Leaving the cave lets go of everything; a later visit asks the quest log (M08 done: not wanted).
@@ -119,4 +119,17 @@ test('the cut ends at its cap when the witch never comes; nothing outside M08 or
  const other=rig(),s2=other.foe(1,1200);other.battle.encounters.push(s2);
  other.frame(.1,'witch-cave',{id:'report',type:'talk'});assert.equal(s2.brain.v03Phases,undefined,'not her fight step');
  other.frame(.1,'village');assert.equal(other.fight.stage,0);
+});
+
+test('her fall cut short (a stop, a map change) counts nothing; a late saint still lies down (Astra 0026)',async()=>{
+ const r=rig(),witch=r.foe(2,1800);r.battle.encounters.push(witch);r.battle.residentPhase=2;r.setIntro(true);
+ r.frame();assert.equal(r.fight.stage,2);
+ // Slow load: the saint comes only after the old 4 s cap.
+ let release;r.battle.activateResident=function(player,options){r.calls.push(options);return new Promise(res=>{release=()=>{const saint=r.foe(1,1200);saint.brain.durations={Knock_Down:2};this.encounters.splice(0,this.encounters.length,saint);res(true);};});};
+ witch.brain.hp=0;await r.tick(30);assert.equal(r.calls.length,1);
+ await r.tick(50);assert.deepEqual(r.played,[],'still waiting under the veil at 5 s');
+ release();await r.tick(8);assert.deepEqual(r.played,['elena-fall']);const saint=r.battle.encounters[0];assert.equal(typeof saint.storyHold,'function');
+ r.fight.reset();assert.equal(r.fight.cutActive,false);assert.deepEqual(r.ended,[],'a reset is not her fall playing out');
+ assert.equal(r.camera.radius,6);assert.equal(r.camera.beta,1.2);assert.equal(saint.storyHold,null);
+ r.scene.dispose();r.engine.dispose();
 });
