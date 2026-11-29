@@ -199,7 +199,9 @@ export function setupV03(api){
   const placeKey=meta.placeKey||Object.keys(PLACE_NAMES).find(key=>PLACE_NAMES[key]===meta.place);
   // Records without a place name still know their map (character): named from it.
   const placeId=placeKey||(PLACE_NAMES[meta.character]?meta.character:null);
-  return {title:titleKey==='dream'?t('meta.dream'):titleKey?questTitle(titleKey):undefined,place:placeId?t('place.'+placeId):undefined};
+  // U36 (2026-11-29): a record started from the chapter list keeps the chapter's name in the language
+  // of that day and no quest key; without a quest it reads as its chapter in today's language.
+  return {title:titleKey==='dream'?t('meta.dream'):(titleKey&&questTitle(titleKey))||chapterWords().chapters[(meta.chapter||1)-1],place:placeId?t('place.'+placeId):undefined};
  };
  // "이어하기": the record this page has bound if it is used, else the last one saved.
  const continueSlot=()=>{const index=save.index();if(index[save.slot-1]?.used)return save.slot;return [...index].filter(meta=>meta.used).sort((a,b)=>(b.savedAt??0)-(a.savedAt??0))[0]?.slot??null;};

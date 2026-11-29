@@ -168,3 +168,16 @@ test('load previews the selected slot, can cancel, and opens the actual second-c
   assert.equal(h.wallet.town.equipped.sword,'bronze-blade');
   assert.equal(h.save.inspectSlot(1).getItem(GOLD_LEDGER_KEY),oldWallet(1));
 });
+
+// U36 (2026-11-29 player review): a record begun from the chapter list in English kept "The Warrior"
+// (no quest key) in its slot after the player switched to Korean.
+test('a slot without a quest key reads as its chapter in the current language',async context=>{
+  await useLanguage('ko');
+  const local=memory();saved(local,1);
+  writeSlotMeta(local,edition,1,{chapter:1,character:'warrior-v3',title:chapterWords('en').chapters[0],titleKey:'',playSeconds:481,savedAt:27,createdAt:11});
+  const h=await game(context,local,'ko');
+  await h.click('[data-action="load"]');
+  const title=h.find('[data-slot="1"] .v03-slot-title').textContent;
+  assert.ok(title.includes(chapterWords('ko').chapters[0]),title);
+  assert.ok(!title.includes(chapterWords('en').chapters[0]),title);
+});
