@@ -134,4 +134,8 @@ test('0.3 lists low roadside props for the view check',async()=>{
   const source=(await import('node:fs')).readFileSync(new URL('../src/village-streamed-environment.js',import.meta.url),'utf8');
   assert.match(source,/world\.gameplayV03===true&&LOW_COVER_PROPS\.has\(id\)/);
   assert.match(source,/new TreeOcclusion\(\[\],\{crownCoverage:world\.gameplayV03===true\?0:undefined\}\)/);
+  // Editor-placed trees and props (authored placements) follow the same 0.3 rules (Astra, 2026-11-29).
+  const authored=(await import('node:fs')).readFileSync(new URL('../src/authored-placement-runtime.js',import.meta.url),'utf8');
+  assert.match(authored,/crownCoverage:this\.world\.gameplayV03===true\?0:undefined/);
+  assert.match(authored,/this\.world\.gameplayV03===true&&LOW_COVER_PROPS\.has\(instance\.assetId\)/);
 });

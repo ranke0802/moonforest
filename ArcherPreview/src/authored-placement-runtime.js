@@ -6,7 +6,7 @@ import {MapLoadLifetime,mapLoadAbortError} from './map-load-lifetime.js';
 import {instantiateStaticMap} from './static-map-instances.js';
 import {prepareVillageInstancing} from './village-instancing.js';
 import {applyVillageToon} from './village-toon.js';
-import {prepareTreeOcclusion,TreeOcclusion,TALL_PROPS} from './tree-occlusion.js';
+import {prepareTreeOcclusion,TreeOcclusion,TALL_PROPS,LOW_COVER_PROPS} from './tree-occlusion.js';
 import {configureVillageSurfaceCulling,installVillageGeometry} from './village-streamed-environment.js';
 import {villageLodSources,hasVillageGeometry} from './village-lod.js';
 import {VillageGeometryStreaming} from './village-demand.js';
@@ -258,7 +258,7 @@ export class AuthoredPlacementRuntime {
    const meshes=root.getChildMeshes().filter(mesh=>mesh.getTotalVertices()>0);
    for(const mesh of meshes){mesh.isPickable=true;mesh.metadata={...mesh.metadata,placementInstanceId:instance.instanceId,authoredPlacement:true};}
    root.metadata={placementInstanceId:instance.instanceId,authoredPlacement:true};
-   const record={root,facing,meshes,entry,instance:clone(instance),placement:{id:instance.instanceId,asset:entry.key,kind:entry.catalog.placement.sourceKind??'prop',scale:instance.transform.scale,...(instance.assetId==='chest-common'?{lootTier:instance.chest?.tier??1}:{})},blocksPlayerView:['tree','rock'].includes(entry.catalog.placement.sourceKind)||TALL_PROPS.has(instance.assetId)};if(entry.catalog.placement.sourceKind==='tree')root.metadata={...root.metadata,viewCrown:true};
+   const record={root,facing,meshes,entry,instance:clone(instance),placement:{id:instance.instanceId,asset:entry.key,kind:entry.catalog.placement.sourceKind??'prop',scale:instance.transform.scale,...(instance.assetId==='chest-common'?{lootTier:instance.chest?.tier??1}:{})},blocksPlayerView:['tree','rock'].includes(entry.catalog.placement.sourceKind)||TALL_PROPS.has(instance.assetId)||this.world.gameplayV03===true&&LOW_COVER_PROPS.has(instance.assetId)};if(entry.catalog.placement.sourceKind==='tree')root.metadata={...root.metadata,viewCrown:true};
    this._setTransform(record,instance,terrain);if(instance.assetId==='chest-common')record.chestOpening=createChestOpening(root,{opened:this.lootedChests.has(instance.instanceId)||this.world.isAuthoredChestOpened?.(instance.instanceId)===true,meshes});this.stats.instancesCreated++;return record;
   }catch(error){root.dispose();this._release(entry);throw error;}
  }
@@ -291,7 +291,7 @@ export class AuthoredPlacementRuntime {
  }
  _disposeRecord(record){if(!record||record.disposed)return;record.disposed=true;if(record.chestOpening)this.openingChests.delete(record.chestOpening);for(const mesh of record.meshes)this.world.shadows?.removeShadowCaster(mesh,false);record.root.dispose(false,false);this._release(record.entry);this.stats.instancesDisposed++;}
  _refreshRecords(){this.renderRecords.splice(0,this.renderRecords.length,...[...this.records.values()].filter(record=>!record.authoredSuppressed),...(this.previewRecord?[this.previewRecord]:[]));this.streaming.demand.invalidate();this.textureStreaming.nextCheck=0;}
- _rebuildVisibility(){this.visibility?.dispose();this.visibility=new VillageVisibility(this.proxy,[...this.records.values()],{touch:this.world.touchDevice});for(const record of this.records.values())record.visibilityKey=cellKey(record.placement.x,record.placement.z);this.world.caveFog?.updateRecords([...this.records.values()]);this.treeOcclusion=this.publish?new TreeOcclusion([...this.records.values()].filter(record=>record.blocksPlayerView).map(record=>record.root)):null;}
+ _rebuildVisibility(){this.visibility?.dispose();this.visibility=new VillageVisibility(this.proxy,[...this.records.values()],{touch:this.world.touchDevice});for(const record of this.records.values())record.visibilityKey=cellKey(record.placement.x,record.placement.z);this.world.caveFog?.updateRecords([...this.records.values()]);this.treeOcclusion=this.publish?new TreeOcclusion([...this.records.values()].filter(record=>record.blocksPlayerView).map(record=>record.root),{crownCoverage:this.world.gameplayV03===true?0:undefined}):null;}
  _relocateVisibility(record){
   const visibility=this.visibility;if(!visibility)return;
   const oldKey=record.visibilityKey,nextKey=cellKey(record.placement.x,record.placement.z),old=visibility.cells.get(oldKey),index=visibility.records.indexOf(record);
