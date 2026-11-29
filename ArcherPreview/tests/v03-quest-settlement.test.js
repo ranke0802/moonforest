@@ -21,10 +21,11 @@ function disk(){
   }};
 }
 const road={quest:0,step:3,count:0,done:[]};
-function open(storage,{replay=false,extra={}}={}){
+function open(storage,{replay=false,extra={},touch=false}={}){
  const wallet=new GoldLoot({storage}),town=createTownEconomy(wallet);
  if(!replay)town.creditQuests(recordedQuestIds(storage,{1:QUESTS}),true,{QUESTS,ERRANDS});
  const {document}=parseHTML('<html><body><main id="app"></main></body></html>'),player={position:{x:0,z:0}};
+ if(touch)document.defaultView.matchMedia=query=>({matches:query.includes('coarse')});
  const world={scene:{isDisposed:false},mapId:'village',terrain:{heightAt:()=>0},navigation:{free:()=>true,path:()=>null}};
  const api={world,battle:{encounters:[],combatCount:0},input:{setSuspended(){}},getPlayer:()=>player,getController:()=>null,
   itemCount:id=>town.state.bag[id]??0,spendItem:()=>assert.fail('a final delivery must only be charged inside the reward transaction'),
@@ -39,7 +40,7 @@ function open(storage,{replay=false,extra={}}={}){
   for(let i=0;i<30&&story.dialogueOpen;i++)document.querySelector('.v03-dialogue-next').click();
   await new Promise(resolve=>setTimeout(resolve,0));
  }
- return {town,story,talkTo};
+ return {town,story,talkTo,document,api};
 }
 const balance=town=>[town.gold,town.state.bag.potion??0,town.progression.totalXp];
 test('quest completion and the full payout survive each write boundary and retry once',()=>{
@@ -182,15 +183,42 @@ test('a stale cursor and only one surviving payment marker cannot settle a deliv
 
 // 2026-11-29 (U14): the reward was a toast in the middle and the same numbers again as
 // chips. With the town's pickup place it is one row there and nothing else.
-test('a settled quest reward is shown once: in the pickup place when the town shows it, else the toast',async()=>{
+test('a settled quest reward is shown once: in the pickup place when the town shows it, else the toast',()=>{
  for(const shown of [true,false]){
   const raw=disk(),storage=slotStorage(raw,'test03',1),notices=[],toasts=[];
   storage.setItem(main,JSON.stringify(road));
-  const {story}=open(storage,{extra:{noticeReward:text=>{notices.push(text);return shown;},toast:message=>toasts.push(message)}});
+  const {story,document}=open(storage,{extra:{noticeReward:text=>{notices.push(text);return shown;},toast:message=>toasts.push(message)}});
   assert.equal(story.log.notify({type:'reach',map:'village'}).questDone,'M00');
-  await new Promise(resolve=>setTimeout(resolve,1500));
+  // Frame time, not wall time; nothing while a window covers the screen (Astra 0009).
+  const frame=()=>story.update(1/60,{ready:true,mapId:'village',character:'warrior-v3'});
+  const dialog=document.createElement('dialog');dialog.setAttribute('open','');document.body.append(dialog);
+  for(let i=0;i<240;i++)frame();
+  assert.equal(notices.length+toasts.length,0,'held while the window is open');
+  dialog.remove();frame();
   assert.equal(notices.length,1,'one reward notice');assert.match(notices[0],/30 G/);
   assert.equal(toasts.length,shown?0:1,shown?'no second copy as a toast':'the toast when the town cannot show it');
   story.dispose();
  }
+});
+
+// Astra 0009 (2026-11-29): on touch the level-up came 3 s before the quest's end card. The
+// card holds the top from the moment it is queued, for at most 4 s while it cannot start.
+test('on touch a queued quest-end card goes before the level-up, without holding it forever',async()=>{
+ const raw=disk(),storage=slotStorage(raw,'test03',1);storage.setItem(main,JSON.stringify(road));
+ const {story,api,document}=open(storage,{touch:true});
+ const frame=()=>story.update(1/60,{ready:true,mapId:'village',character:'warrior-v3'});
+ // Arriving home plays the homecoming line; closing it ends M00 and queues its end card.
+ frame();
+ for(let i=0;i<30&&story.dialogueOpen;i++){document.querySelector('.v03-dialogue-next')?.click();await new Promise(resolve=>setTimeout(resolve,0));}
+ assert.equal(story.dialogueOpen,false,'fixture: the homecoming line closes');
+ assert.equal(story.log.quest().id,'M01','fixture: M00 is done');
+ api.battle.combatCount=1;   // a fight keeps the (non-combat) card from starting
+ assert.equal(story.tipHoldsTop,true,'held from the moment it is queued');
+ for(let i=0;i<60*3;i++)frame();
+ assert.equal(story.tipHoldsTop,true,'still within the hold');
+ for(let i=0;i<60*1.5;i++)frame();
+ assert.equal(story.tipHoldsTop,false,'the level-up is not held for ever by a card that cannot start');
+ api.battle.combatCount=0;for(let i=0;i<5;i++)frame();
+ assert.equal(story.tipHoldsTop,true,'the card is up: the level-up waits for it');
+ story.dispose();
 });

@@ -76,3 +76,18 @@ test('a quest reward is one row with the pickups, not a second copy',ctx=>{
   assert.equal(feed.reward(''),false);
  }finally{feed.dispose();if(original===undefined)delete window.matchMedia;else window.matchMedia=original;}
 });
+
+// Astra 0009 (2026-11-29): touch screens have no H key, Space or J.
+test('the horse lines on a touch screen name the on-screen buttons, in every language',async()=>{
+ const {ridingLabels}=await import('../src/v03/riding-locale.js');
+ for(const lang of ['ko','en','ja','vi','zh']){
+  const doc=coarse=>({documentElement:{lang},defaultView:{matchMedia:query=>({matches:coarse&&query.includes('coarse')})}});
+  const touch=ridingLabels(doc(true)),keys=ridingLabels(doc(false));
+  for(const key of ['acquired','ready','controlsHint']){
+   assert.doesNotMatch(touch[key],/\bH\b|Space|\bJ\b|H키|H キー|H 键|(?<![A-Za-z])H(?![A-Za-z])/,lang+' '+key);
+   assert.notEqual(touch[key],keys[key]);
+  }
+  assert.equal(touch.mounted,keys.mounted,'the other lines are shared');
+  assert.equal(ridingLabels(doc(true)),touch,'one object per language (riding-horse.js compares by identity)');
+ }
+});

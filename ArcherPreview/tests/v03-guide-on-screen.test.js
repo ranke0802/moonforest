@@ -29,7 +29,9 @@ test('points to the side, far ahead and behind the camera are drawn inside the v
   const p=ndc(camera,out);
   assert.ok(out.moved,`${x},${y},${z} was outside`);
   assert.ok(p.depth>=8-1e-6,`in front, not at the lens (${p.depth})`);
-  assert.ok(Math.abs(p.x)<=.81&&p.y<=.63&&p.y>=-.56,`inside the screen (${p.x.toFixed(2)},${p.y.toFixed(2)}) for ${x},${y},${z}`);
+  assert.ok(Math.abs(p.x)<=.61&&p.y<=.31&&p.y>=-.41,`inside the middle of the screen (${p.x.toFixed(2)},${p.y.toFixed(2)}) for ${x},${y},${z}`);
+  // Astra 0009 (1280x720 PC): minimap at (1152,137), quest panel at (128,137).
+  const px=(p.x+1)/2*1280,py=(1-p.y)/2*720;assert.ok(!(py<200&&(px>1060||px<300)),`clear of the corner HUD (${px.toFixed(0)},${py.toFixed(0)})`);
  }
  // The side is kept: a point far to one side stays on that side of the screen.
  const right=ndc(camera,keepOnScreen(camera,60,1,0,{})),left=ndc(camera,keepOnScreen(camera,-60,1,0,{}));

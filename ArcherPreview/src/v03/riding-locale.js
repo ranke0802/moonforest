@@ -28,7 +28,20 @@ for(const [lang,values] of Object.entries(strings)){
  const [run,gallopCharge,controlsHint]=charge[lang];
  labels[lang]={space:space[lang],mount,dismount,cancel,acquired,ready,saveError,poseError,loadError,mounted,dismounted,gallop,parked,run,charge:gallopCharge,controlsHint};
 }
-export function ridingLabels(doc) {
+// Touch screens (2026-11-29, Astra 0009): no H key and no Space/J. The lines name the
+// on-screen horse icon and the dodge/attack buttons instead.
+const touchWords={
+  ko:['말을 얻었습니다. 가방 옆 말 아이콘을 눌러 타세요.','말이 준비됐습니다. 가방 옆 말 아이콘을 눌러 타세요.','회피 버튼을 누르고 있으면 달리고, 공격 버튼을 누르면 쾌속 질주로 적을 들이받습니다.'],
+  en:['Horse acquired. Tap the horse beside your bag to mount.','Your horse is ready. Tap the horse beside your bag to mount.','Hold Dodge to run. Tap Attack to gallop at full speed and ram enemies.'],
+  ja:['馬を入手しました。バッグの横の馬アイコンをタップして乗れます。','馬の準備ができました。バッグの横の馬アイコンをタップして乗れます。','回避ボタンを押し続けると走り、攻撃ボタンで全速疾走して敵に体当たりします。'],
+  zh:['已获得坐骑。点按背包旁的马形图标上马。','坐骑已就绪。点按背包旁的马形图标上马。','按住闪避键奔跑，点按攻击键全速疾驰并冲撞敌人。'],
+  vi:['Bạn đã nhận được ngựa. Chạm biểu tượng ngựa bên cạnh túi đồ để lên ngựa.','Ngựa đã sẵn sàng. Chạm biểu tượng ngựa bên cạnh túi đồ để lên ngựa.','Giữ nút Né để chạy. Chạm nút Tấn công để phi nước đại và húc kẻ địch.']
+};
+const touchLabels={};
+for(const [lang,[acquired,ready,controlsHint]] of Object.entries(touchWords))touchLabels[lang]=Object.freeze({...labels[lang],acquired,ready,controlsHint});
+const coarse=doc=>doc.defaultView?.matchMedia?.('(pointer: coarse)')?.matches===true;
+export function ridingLabels(doc,{touch=coarse(doc)}={}) {
   const lang = doc.documentElement?.dataset?.lang ?? doc.documentElement?.lang ?? 'ko';
-  return labels[lang] ?? (lang==='zh-Hans' ? labels.zh : labels.ko);
+  const set=touch?touchLabels:labels;
+  return set[lang] ?? (lang==='zh-Hans' ? set.zh : set.ko);
 }

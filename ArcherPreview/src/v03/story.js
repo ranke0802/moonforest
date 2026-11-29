@@ -65,9 +65,12 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  let castMap=null,castSettled=null;
  // Tutorial state: sequential fight coaching and one-time tips (saved per slot).
  const TIP_KEY='v03-tips-v1',TIP_SECONDS=7.5;
- const HINT_SECONDS=40,coachState={index:0,moved:0,lastX:null,lastZ:null,alpha:null,shown:0,held:0},tips={seen:new Set(),queue:[],showing:null,left:0,step:null,engaged:false,yieldFor:0};
+ const HINT_SECONDS=40,coachState={index:0,moved:0,lastX:null,lastZ:null,alpha:null,shown:0,held:0},tips={seen:new Set(),queue:[],showing:null,left:0,step:null,engaged:false,yieldFor:0,questDoneWait:0};
  // The quest's end card is shorter than a lesson: it says one thing (U15, 2026-11-29).
  const QUEST_DONE_SECONDS=5;
+ // A queued end card holds the level-up back at most this long (a boss, a cutscene or a
+ // paused screen can keep the card from starting; the level-up then goes first).
+ const QUEST_DONE_HOLD=4;
  function loadTips(){tips.seen=new Set();try{const value=JSON.parse(save.journey.getItem(TIP_KEY)??'[]');if(Array.isArray(value))for(const id of value)if(typeof id==='string')tips.seen.add(id);}catch{/* start fresh */}}
  function trigger(when){
   for(const tip of content.TIPS??[]){
@@ -79,10 +82,12 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  // In a fight only combat:true tips show, and none while a boss bar is fixed at the top (the card would sit
  // over the bar, the boss or the fight's banners on a phone). A tip already up steps back into the queue and
  // is shown again whole once that is over (2026-11-27 R2 review).
+ function queuedQuestDone(){for(let i=0;i<tips.queue.length;i++)if(tips.queue[i].questDone===true)return true;return false;}
  function runTips(dt){
   // On a touch screen the card sits at the top, where the level-up banner plays: a card
   // steps back while it does (yieldTip) and comes back whole after (U13, 2026-11-29).
   if(tips.yieldFor>0){tips.yieldFor-=dt;if(!tips.showing)return;}
+  tips.questDoneWait=queuedQuestDone()?tips.questDoneWait+dt:0;
   const engaged=tips.engaged===true,boss=engaged&&(tips.showing!==null||tips.queue.length>0)&&hud.bossBarUp?.()===true;
   if(tips.showing){
    if(boss||engaged&&tips.showing.combat!==true){tips.queue.unshift(tips.showing);tips.showing=null;hud.setTip(null);hud.setRing(null);return;}
@@ -132,12 +137,26 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   announceReward(parts,{xp:paid.xp,gold:paid.gold,potions:paid.potions,armor:paid.armor});return true;
  }
  // summary: the same reward as numbers, for the gold burst and chips (reward-celebration.js).
+ const REWARD_NOTICE_DELAY=1.4,rewardNotices=[];
+ function screenCovered(){return talking||dialogue.open||scene.active||!!doc.querySelector?.('dialog[open]');}
+ function flushRewardNotices(dt){
+  if(!rewardNotices.length)return;
+  for(const notice of rewardNotices)notice.wait-=dt;
+  if(rewardNotices[0].wait>0||screenCovered())return;
+  while(rewardNotices.length&&rewardNotices[0].wait<=0){
+   const {text,summary}=rewardNotices.shift();
+   if(api.noticeReward?.(text)===true)continue;
+   api.toast?.(t('reward.got',{items:text}));if(summary)onReward?.(summary);
+  }
+ }
  function announceReward(parts,summary=null){
   if(!parts.length)return;
   api.playSound?.('gold_pickup',{volume:.9});
-  // One row with the pickups (bottom left) when the town shows it; the old toast and
-  // the middle chips otherwise. Never both: that was the double reward (U14, 2026-11-29).
-  setTimeout(()=>{if(disposed)return;if(api.noticeReward?.(parts.join(' · '))===true)return;api.toast?.(t('reward.got',{items:parts.join(' · ')}));if(summary)onReward?.(summary);},1400);
+  // Shown 1.4 s later as one row with the pickups (bottom left) when the town shows it; the
+  // old toast and the middle chips otherwise. Never both: that was the double reward (U14).
+  // It waits while a conversation, a menu or a window covers the screen, so its seconds
+  // are not spent unseen behind the inn's menu (Astra 0009, 2026-11-29).
+  rewardNotices.push({text:parts.join(' · '),summary,wait:REWARD_NOTICE_DELAY});
  }
  function grantReward(quest){
   if(!quest||replaying||api.settleQuest)return;
@@ -1686,7 +1705,8 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   bannerBusy(){return hud.bannerBusy();},holdBanner(seconds){hud.holdBanner(seconds);},
   // Touch layout only (the card is at the top there): the quest's end card goes before the
   // level-up banner, any other card makes way for it.
-  get tipHoldsTop(){return touch&&tips.showing?.questDone===true;},
+  // From the moment the end card is queued (Astra 0009: the level-up came 3 s before it).
+  get tipHoldsTop(){return touch&&(tips.showing?.questDone===true||queuedQuestDone()&&tips.questDoneWait<QUEST_DONE_HOLD);},
   yieldTip(seconds){
    if(!touch)return;
    if(tips.showing){tips.queue.unshift(tips.showing);tips.showing=null;hud.setTip(null);hud.setRing(null);}
@@ -1753,7 +1773,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
    // A new game opens on the wolf at the wagon (once the cast is placed).
    scene.pending=fresh===true&&log.quest()?.id==='M00';scene.pendingFor=0;
    started=true;mapId=null;warmStoryVisuals();warmLoot();Object.assign(coachState,{index:0,moved:0,lastX:null,lastZ:null,alpha:null,shown:0,held:0});
-   tips.queue.length=0;tips.showing=null;tips.step=null;hud.setTip(null);loadTips();if(fresh&&!replay){tips.seen.clear();try{save.journey.removeItem(TIP_KEY);}catch{/* optional */}}
+   rewardNotices.length=0;tips.queue.length=0;tips.showing=null;tips.step=null;hud.setTip(null);loadTips();if(fresh&&!replay){tips.seen.clear();try{save.journey.removeItem(TIP_KEY);}catch{/* optional */}}
    refresh();
    const quest=log.quest();if(quest)save.touch({title:quest.title,titleKey:quest.id});
   },
@@ -1773,7 +1793,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
    api.onTownEvent?.(null);hud.setQuestPages(null);errandMarks.clear();waves.stop();
    guide.visual?.hide();guide.key=null;guide.shown=false;
    try{api.setMapMarkers?.([]);}catch{/* optional */}
-   tips.queue.length=0;tips.showing=null;tips.step=null;
+   rewardNotices.length=0;tips.queue.length=0;tips.showing=null;tips.step=null;
    hud.setTip(null);hud.setCaption(null);hud.setPrompt(null);hud.setHint(null);hud.setRing(null);hud.setFocus(false);
    slow.left=0;slow.calm=0;
    restoreSlowZoom();
@@ -1797,6 +1817,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   prepareOpeningCast,cancelOpeningCast,
   update(dt,s){
    if(!started||disposed||!s.ready)return;
+   flushRewardNotices(dt);
    if(s.mapId!==mapId){
     // arrive() may have built this place's cast behind the loading picture already.
     mapId=s.mapId;visitKills.clear();if(castMap!==mapId)buildCast(mapId);if(!log.step()?.reading)emit({type:'reach',map:mapId});

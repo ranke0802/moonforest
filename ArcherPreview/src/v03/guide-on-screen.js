@@ -2,9 +2,14 @@ import {Matrix} from '@babylonjs/core/Maths/math.vector.js';
 // The guide light is always on screen (2026-11-29, user, checklist U10/U12). The light
 // still follows its route; only where it is drawn moves: a point outside the view (or
 // behind the camera) is pulled to the nearest place inside it, at least NEAR metres in
-// front, clear of the screen edges where the HUD sits. Per frame: one view transform;
+// front, inside the middle of the screen where no HUD sits. Per frame: one view transform;
 // the inverse only when the point is moved. No allocation.
-const NEAR=2.2,SIDE=.8,TOP=.62,BOTTOM=.55;
+// The kept area is the middle of the screen, clear of the HUD in its corners and along
+// the top (quest panel left, minimap right, touch potion and action buttons below).
+// Astra 0009: at 80%/62% the light sat behind the PC minimap (1152,137 of 1280x720)
+// and the quest panel (128,137). Fixed fractions, not the HUD's live boxes: reading
+// layout every frame is not allowed (CLAUDE.md), and the corners are where the HUD is.
+const NEAR=2.2,SIDE=.6,SIDE_PORTRAIT=.45,TOP=.3,BOTTOM=.4;
 const inverse=new Matrix();
 export function keepOnScreen(camera,x,y,z,out){
  out.x=x;out.y=y;out.z=z;out.moved=false;
@@ -20,7 +25,7 @@ export function keepOnScreen(camera,x,y,z,out){
  let moved=false;
  if(!(depth>=near)){depth=near;moved=true;}
  const halfH=depth*tan,halfW=halfH*aspect;
- const maxX=halfW*SIDE,maxY=halfH*TOP,minY=-halfH*BOTTOM;
+ const maxX=halfW*(aspect<1?SIDE_PORTRAIT:SIDE),maxY=halfH*TOP,minY=-halfH*BOTTOM;
  if(vx>maxX){vx=maxX;moved=true;}else if(vx<-maxX){vx=-maxX;moved=true;}
  if(vy>maxY){vy=maxY;moved=true;}else if(vy<minY){vy=minY;moved=true;}
  if(!moved)return out;
