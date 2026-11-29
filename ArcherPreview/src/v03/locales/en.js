@@ -220,7 +220,7 @@ export default {
    M04:{"title":"The Bear of the Windmourn Plains","steps":{"father":"Ask your father about that day","ask":"Find Jeffrey the scout","bear":"Defeat the bear on the plains hill","report":"Report to Jeffrey"},"arrivals":{"bear":"The bear of the Windmourn Plains appears"}},
    M11:{"title":"As If Paralysed","steps":{"herbalist":"Ask the herbalist","chief":"Ask the chief about Halian"}},
    M07:{"title":"The Forest of Fiends","steps":{"forest":"Enter the Forest of Fiends at the plains’ eastern edge","goblins":"Clear the goblin camp in the forest","clues":"Search around the camp","hobgoblin":"Defeat the hobgoblin deeper in the forest","trace":"Examine the tracks toward the cave","report":"Talk to Jeffrey, who followed you"},"arrivals":{"goblins":"A goblin camp!","hobgoblin":"A hobgoblin blocks the way"}},
-   M12:{"title":"Investigate the Witch’s Cave","steps":{"cave":"Enter the cave deep in the forest"}},
+   M12:{"title":"To the Witch’s Cave","steps":{"cave":"Enter the cave deep in the forest"}},
    M08:{title:"The Fallen Sanctuary",steps:{saint:"Face the saint in the depths of the cave"}},
    M09:{title:"The Room Left Behind",steps:{report:"Return to the innkeeper"}},
   },

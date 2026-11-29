@@ -457,7 +457,7 @@ export const QUESTS=Object.freeze([
   {id:'trace',text:'동굴 쪽으로 이어진 흔적 살피기',type:'talk',targets:['clue-cave'],dialogues:{'clue-cave':'clue-cave'}},
   {id:'report',text:'따라온 제프리와 이야기하기',type:'talk',targets:['youth'],turnIn:true,dialogues:{youth:'jeffrey-witch'}},
  ]},
- {id:'M12',reward:{gold:50},title:'마녀의 동굴 조사',steps:[
+ {id:'M12',reward:{gold:50},title:'마녀의 동굴로',steps:[
   {id:'cave',text:'숲 깊은 곳의 동굴로 들어가기',type:'reach',map:'witch-cave'},
  ]},
  {id:'M08',reward:{gold:300},title:'타락의 성소',steps:[

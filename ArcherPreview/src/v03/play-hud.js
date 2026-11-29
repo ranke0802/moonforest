@@ -48,20 +48,58 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
  // (reward-celebration.js, held through holdBanner) share the place above the hero,
  // so one waits for the other instead of covering it. A line stays longer the more
  // it says. One timer at most; it runs only while a line waits.
- const lane={until:0,queue:[],timer:null,seconds:0};
+ // The place name on arrival takes the lane too, first (Astra 0020, 2026-11-29: on the first
+ // village arrival LEVEL UP, the horse line and the place name showed at once).
+ // Under the loading card (html[data-loading]) the HUD is display:none and a CSS animation
+ // there starts over when the card lifts, so a line shown under it was not seen. The lane is
+ // busy while covered; lines wait. When the card lifts a waiting place name goes first and a
+ // line not yet seen to its end (still not hidden) goes again after it; with no place name
+ // waiting, a line still up holds the lane anew for its seconds.
+ const lane={until:0,queue:[],timer:null,seconds:0,holder:null,covered:false};
  const clock=now??(()=>doc.defaultView?.performance?.now?.()??Date.now());
  const bannerSeconds=text=>Math.min(6,Math.max(3.6,2.4+String(text).length*.06));
+ const PLACE_SECONDS=4.2,COVER_RETRY=250,docEl=doc.documentElement;
+ function laneCovered(){
+  const on=docEl?.hasAttribute?.('data-loading')===true;
+  if(on===lane.covered)return on;
+  lane.covered=on;
+  if(!on){
+   const at=clock();
+   if(lane.queue.length&&typeof lane.queue[0]!=='string'){
+    yieldBanner();if(!place.hidden){place.classList.remove('is-shown');place.hidden=true;}
+    if(lane.holder!=='level')lane.until=at;
+   }else{
+    if(!banner.hidden)lane.until=Math.max(lane.until,at+lane.seconds*1000);
+    if(!place.hidden)lane.until=Math.max(lane.until,at+PLACE_SECONDS*1000);
+   }
+   clearTimeout(lane.timer);lane.timer=null;laneSchedule();
+  }
+  return on;
+ }
+ // A place name goes first: a line still on screen (its animation has not ended) steps
+ // back to right after it and plays again.
+ function yieldBanner(){
+  if(banner.hidden)return;
+  const text=banner.textContent;banner.classList.remove('is-shown');banner.hidden=true;
+  if(text&&lane.queue[0]!==text&&lane.queue[1]!==text)lane.queue.splice(lane.queue.length&&typeof lane.queue[0]!=='string'?1:0,0,text);
+ }
  function laneSchedule(){
   if(lane.timer!==null||!lane.queue.length)return;
-  lane.timer=setTimeout(laneNext,Math.max(0,lane.until-clock()));
+  lane.timer=setTimeout(laneNext,lane.covered?COVER_RETRY:Math.max(0,lane.until-clock()));
  }
  function laneNext(){
   lane.timer=null;
-  if(clock()<lane.until){laneSchedule();return;}
-  const text=lane.queue.shift();if(text!==undefined)showBanner(text);
+  if(laneCovered()||clock()<lane.until){laneSchedule();return;}
+  const next=lane.queue.shift();
+  if(typeof next==='string')showBanner(next);else if(next){yieldBanner();showPlaceNow(next.place);}
+ }
+ function showPlaceNow(name){
+  lane.until=clock()+PLACE_SECONDS*1000;lane.holder='place';
+  placeName.textContent=name;place.hidden=false;place.classList.remove('is-shown');void place.offsetWidth;place.classList.add('is-shown');
+  laneSchedule();
  }
  function showBanner(text){
-  const seconds=bannerSeconds(text);lane.until=clock()+seconds*1000;
+  const seconds=bannerSeconds(text);lane.until=clock()+seconds*1000;lane.holder='banner';
   if(!place.hidden){place.hidden=true;place.classList.remove('is-shown');}
   banner.textContent=text;banner.hidden=false;
   if(lane.seconds!==seconds){lane.seconds=seconds;banner.style.animationDuration=seconds+'s';}
@@ -200,19 +238,32 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
    prompt.hidden=false;prompt.classList.remove('is-in');void prompt.offsetWidth;prompt.classList.add('is-in');
   },
   // One-shot message (quest complete, saved). CSS runs the whole animation.
-  // An arrival line wins over a region name still on screen (both sit in the upper middle).
-  // now: combat feedback (a just guard) shows at once over whatever is up; it is gone in moments.
+  // An arrival line wins over a region name on screen (both sit in the upper middle); a waiting
+  // line does not cut it short. now: combat feedback (a just guard) shows at once over whatever
+  // is up; it is gone in moments.
   flash(text,{now=false}={}){
    if(text==null||text==='')return;
-   if(now||clock()>=lane.until&&!lane.queue.length){showBanner(text);return;}
-   // The same line twice in a row is one; at most three wait, the oldest goes first.
+   const covered=laneCovered();
+   if(!covered&&(now||!lane.queue.length&&(clock()>=lane.until||lane.holder==='place'))){showBanner(text);return;}
+   // The same line twice in a row is one; at most three lines wait, the oldest line goes first.
    if(lane.queue.at(-1)===text||banner.textContent===text&&!lane.queue.length&&clock()<lane.until)return;
-   lane.queue.push(text);if(lane.queue.length>3)lane.queue.shift();laneSchedule();
+   lane.queue.push(text);
+   if(lane.queue.length>3){let i=0;while(i<lane.queue.length-1&&typeof lane.queue[i]!=='string')i++;lane.queue.splice(i,1);}
+   laneSchedule();
   },
   // reward-celebration.js: the level-up banner takes the lane for its seconds.
-  bannerBusy(){return clock()<lane.until||lane.queue.length>0;},
-  holdBanner(seconds){lane.until=Math.max(lane.until,clock()+seconds*1000);laneSchedule();},
-  showPlace(name){placeName.textContent=name;place.hidden=false;place.classList.remove('is-shown');void place.offsetWidth;place.classList.add('is-shown');},
+  bannerBusy(){return laneCovered()||clock()<lane.until||lane.queue.length>0;},
+  holdBanner(seconds){lane.until=Math.max(lane.until,clock()+seconds*1000);lane.holder='level';laneSchedule();},
+  // story.js, every frame: notices the loading card lifting while nothing else asks.
+  watchCover(){laneCovered();},
+  // The arrival name goes first: over a line (that line plays again after it) and over an
+  // older place name. Only a level-up banner keeps the lane; the name waits at the front.
+  // Covered: it waits at the front for the card to lift. One waits at most (the newest).
+  showPlace(name){
+   for(let i=lane.queue.length-1;i>=0;i--)if(typeof lane.queue[i]!=='string')lane.queue.splice(i,1);
+   if(laneCovered()||lane.holder==='level'&&clock()<lane.until){lane.queue.unshift({place:name});laneSchedule();return;}
+   yieldBanner();showPlaceNow(name);
+  },
   // A boss bar fixed at the top centre is up (boss-health-bar.js). story.js asks only while a fight is on and a
   // tip is up or waiting: no layout read, one selector match.
   bossBarUp(){return !!doc.querySelector('#app>.boss-hud[data-hud="fixed"]:not([hidden])');},

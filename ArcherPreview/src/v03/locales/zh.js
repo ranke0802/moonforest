@@ -211,7 +211,7 @@ export default {
    M04:{"title":"温德蒙大平原之熊","steps":{"father":"向父亲打听那天的事","ask":"去找哨兵杰弗里","bear":"打倒平原山丘上的熊","report":"告诉杰弗里"},"arrivals":{"bear":"温德蒙大平原之熊现身了"}},
    M11:{"title":"像被麻住一样","steps":{"herbalist":"询问草药师","chief":"向村长问哈利安的事"}},
    M07:{"title":"魔物之森","steps":{"forest":"从平原东端进入魔物之森","goblins":"扫荡森林里的哥布林营地","clues":"调查营地周围","hobgoblin":"打倒森林深处的大哥布林","trace":"察看通往洞窟的痕迹","report":"和跟来的杰弗里谈谈"},"arrivals":{"goblins":"是哥布林营地！","hobgoblin":"大哥布林挡住了去路"}},
-   M12:{"title":"调查魔女的洞窟","steps":{"cave":"进入森林深处的洞窟"}},
+   M12:{"title":"前往魔女的洞窟","steps":{"cave":"进入森林深处的洞窟"}},
    M08:{title:"堕落的圣所",steps:{saint:"在洞窟深处面对圣女"}},
    M09:{title:"被留下的房间",steps:{report:"回到旅店老板身边"}},
   },

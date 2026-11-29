@@ -9,7 +9,9 @@ export const SPREAD_RECENT=.45;
 // criticalLabel: the word before a critical hit's number (0.3: in the player's language); null keeps 'Critical'.
 // near (0.3, U53): a number that follows its target starts at the target's damageNumberNear() (just over
 // the head or torso) when it has one; 0.2 keeps damageNumberPosition() (well above the body).
-export function createDamageNumbers(scene,host,{visibleAt=()=>true,keepOut=null,spread=false,criticalLabel=null,near=false}={}){
+// burstStep: px between a heavy combo's numbers. 0.2: 24 (side by side). 0.3: 8, so they overlap like
+// single hits and still show there were three (user 2026-11-29: numbers overlap, no row).
+export function createDamageNumbers(scene,host,{visibleAt=()=>true,keepOut=null,spread=false,criticalLabel=null,near=false,burstStep=24}={}){
   const critWord=criticalLabel||'Critical';
   const records=[],pool=[],anchor=new Vector3(),spot={x:0,y:0};
   const release=record=>{record.element.remove();pool.push(record.element);};
@@ -21,7 +23,7 @@ export function createDamageNumbers(scene,host,{visibleAt=()=>true,keepOut=null,
       element.style.left='0';element.style.top='0';
       element.style.transform='translate(-50%,-100%)';element.style.opacity='1';
       element.style.display='';const text=critical?`${critWord} ${damage}`:String(damage);element.textContent=text;host.append(element);
-      let offsetX=burstIndex?(burstIndex-2)*24:0,shift='';
+      let offsetX=burstIndex?(burstIndex-2)*burstStep:0,shift='';
       if(spread){
         let lane=0;offsetX=0;
         if(burstIndex)lane=burstIndex-2;

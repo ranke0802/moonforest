@@ -46,6 +46,59 @@ test('the level-up banner holds the lane; combat feedback shows at once',ctx=>{
  assert.equal(banner().textContent,'퀘스트 완료');
 });
 
+// Astra 0020 (2026-11-29, first village arrival): LEVEL UP, the horse line and the place name
+// showed at once. The place name takes the lane; under the loading card nothing starts, and a
+// line that was up when the card lifts plays again, so it holds the lane again.
+test('the place name takes the lane first; under the loading card lines wait and the place goes first',ctx=>{
+ const {hud,banner}=hudFixture(ctx);
+ const doc=banner().ownerDocument,place=()=>doc.querySelector('.v03-place'),name=()=>doc.querySelector('.v03-place-name').textContent,html=doc.documentElement;
+ const ended=node=>node.dispatchEvent(new doc.defaultView.Event('animationend'));
+ hud.showPlace('몬트하임 마을');
+ assert.equal(place().hidden,false);assert.equal(hud.bannerBusy(),true,'a level-up waits for the place name');
+ ctx.mock.timers.tick(4200);ended(place());assert.equal(hud.bannerBusy(),false);
+ // A line up: the place name goes first, the line plays again right after it.
+ hud.flash('퀘스트 완료');hud.showPlace('윈드몬 대평원');
+ assert.equal(name(),'윈드몬 대평원');assert.equal(place().hidden,false);assert.equal(banner().hidden,true);
+ ctx.mock.timers.tick(4200);ended(place());assert.equal(banner().hidden,false);assert.equal(banner().textContent,'퀘스트 완료');
+ ctx.mock.timers.tick(3600);ended(banner());
+ // A level-up banner keeps the lane: the name waits at the front, before an earlier line.
+ hud.holdBanner(LEVEL_SECONDS);hud.flash('여관에서 쉬었습니다.');hud.showPlace('몬트하임 마을');
+ assert.equal(place().hidden,true);
+ ctx.mock.timers.tick(LEVEL_SECONDS*1000);assert.equal(place().hidden,false);assert.equal(name(),'몬트하임 마을');assert.equal(banner().hidden,true);
+ ctx.mock.timers.tick(4200);ended(place());assert.equal(banner().textContent,'여관에서 쉬었습니다.');
+ ctx.mock.timers.tick(3600);ended(banner());
+ // Covered: nothing starts; when the card lifts the place goes first, then the line.
+ html.setAttribute('data-loading','');hud.watchCover();
+ hud.flash('말을 얻었습니다. 가방 옆 말 아이콘이나 H를 눌러 타세요.');hud.showPlace('윈드몬 대평원');
+ assert.equal(hud.bannerBusy(),true);assert.equal(banner().hidden,true,'the horse line waits');
+ ctx.mock.timers.tick(5000);assert.equal(banner().hidden,true,'still covered');assert.equal(place().hidden,true);
+ html.removeAttribute('data-loading');hud.watchCover();
+ ctx.mock.timers.tick(0);
+ assert.equal(name(),'윈드몬 대평원');assert.equal(place().hidden,false);assert.equal(banner().hidden,true);
+ ctx.mock.timers.tick(4200);ended(place());
+ assert.equal(banner().textContent,'말을 얻었습니다. 가방 옆 말 아이콘이나 H를 눌러 타세요.');assert.equal(banner().hidden,false);assert.equal(hud.bannerBusy(),true);
+});
+
+test('a line shown under the loading card plays after the arrival name when the card lifts',ctx=>{
+ const {hud,banner}=hudFixture(ctx);
+ const doc=banner().ownerDocument,html=doc.documentElement;
+ html.setAttribute('data-loading','');hud.watchCover();
+ hud.flash('말을 얻었습니다. 가방 옆 말 아이콘이나 H를 눌러 타세요.');
+ hud.showPlace('몬트하임 마을');
+ html.removeAttribute('data-loading');hud.watchCover();ctx.mock.timers.tick(0);
+ assert.equal(doc.querySelector('.v03-place').hidden,false);assert.equal(banner().hidden,true);
+});
+
+test('a line still up when the loading card lifts holds the lane again (it plays from its start)',ctx=>{
+ const {hud,banner}=hudFixture(ctx);
+ const html=banner().ownerDocument.documentElement;
+ hud.flash('여관에서 쉬었습니다.');
+ html.setAttribute('data-loading','');hud.watchCover();ctx.mock.timers.tick(10000);
+ html.removeAttribute('data-loading');hud.watchCover();
+ assert.equal(hud.bannerBusy(),true,'the banner is on screen again for its seconds');
+ ctx.mock.timers.tick(3600);assert.equal(hud.bannerBusy(),false);
+});
+
 test('a waiting level-up starts only when the lane is free, then holds it',()=>{
  const {document}=parseHTML('<html><body></body></html>');
  const shown=[],celebration=createRewardCelebration({doc:document,createFx:()=>null,createHud:()=>({showLevel:v=>shown.push(v.level),hideLevel(){},updateLevel(){},showReward:()=>true,hideReward(){},tick(){},dispose(){}})});

@@ -1418,7 +1418,7 @@ try {
   // 2026-11-29 user: hit numbers float up over what was hit and overlap, as they always did. The 0.3
   // side-by-side lanes and the HUD keep-out (11-27) pinned them in a row at the top edge; both are off.
   // A critical hit reads "Critical" in every language (user, 2026-11-29 18:14).
-  damageNumbers=createDamageNumbers(world.scene,$('#damage-numbers'),{visibleAt:p=>world.caveFog?.allowsPoint(p)??true,near:!!versionRoute.edition});
+  damageNumbers=createDamageNumbers(world.scene,$('#damage-numbers'),{visibleAt:p=>world.caveFog?.allowsPoint(p)??true,near:!!versionRoute.edition,burstStep:versionRoute.edition?8:24});
   goldLootView=world.goldLootView=createGoldLootView(world.scene,$('#loot-labels'),{visibleAt:p=>world.caveFog?.allowsPoint(p)??true});
   if(world.gameplayV03)world.sceneryStrikes=createSceneryStrikes(world,audio);
   const damageFeedback=(...args)=>{
@@ -2009,6 +2009,8 @@ try {
     world.v03=setupV03({root:$('#app'),save:v03Save,world,input,actions,battle:boss,toast,
       projectFeet:point=>screenProjection?.transform?screenProjection.project(point):null,
       offerMount:()=>world.riding?.offer(),
+      // U48: trees between the camera and the one being talked to fade like those before the hero.
+      viewPartner:point=>{if(point)world.treeOcclusion?.setPartner?.(point.x,point.z);else world.treeOcclusion?.clearPartner?.();},
       getPlayer:()=>actor,getController:()=>controller,openTownShop:(id,view)=>townServices?.openShop(id,view),
       getState:()=>({ready:ready&&!loadingAsset&&!mapTransition?.busy,failed:frameLoop?.failed===true||frameLoop?.loadingFailed===true||mapTransition?.failed===true,character,mapId:world.mapId,
         // Scenery still streaming in (models and higher-resolution textures).

@@ -96,7 +96,12 @@ export class TreeOcclusion {
     this.checkIn = 0;
     this.head = new Vector3(); this.chest = new Vector3();
     this.localCamera=new Vector3();this.localTarget=new Vector3();
+    // 0.3 conversations (U48, 2026-11-29): the one being talked to is kept in view too
+    // (an oak hid the seated foster father). Numbers only, no reference to the NPC.
+    this.partner=false;this.partnerX=0;this.partnerZ=0;this.partnerUpper=new Vector3();this.partnerLower=new Vector3();
   }
+  setPartner(x,z){this.partner=Number.isFinite(x)&&Number.isFinite(z);this.partnerX=x;this.partnerZ=z;this.checkIn=0;}
+  clearPartner(){if(this.partner){this.partner=false;this.checkIn=0;}}
   refreshRoots(roots){
     const surfaceFor=this.surfaceFor;
     for(const root of roots){
@@ -146,10 +151,13 @@ export class TreeOcclusion {
       this.checkIn = .1;
       this.head.copyFrom(player); this.head.y += dimensions.headHeight;
       this.chest.copyFrom(player); this.chest.y += dimensions.chestHeight;
+      // The partner's chest and the middle of chest and head: a seated or a standing NPC.
+      const partner=this.partner,px=partner?this.partnerX:player.x,pz=partner?this.partnerZ:player.z;
+      if(partner){this.partnerLower.set(px,player.y+dimensions.chestHeight,pz);this.partnerUpper.set(px,player.y+(dimensions.chestHeight+dimensions.headHeight)/2,pz);}
       // Both eye rays end at the same XZ point. A disjoint XZ bounding box
       // cannot intersect either segment, even for rotated/scaled geometry.
       // Keep exact 3D and surface/LOD tests for every overlapping box.
-      const minX=Math.min(camera.x,player.x),maxX=Math.max(camera.x,player.x),minZ=Math.min(camera.z,player.z),maxZ=Math.max(camera.z,player.z);
+      const minX=Math.min(camera.x,player.x,px),maxX=Math.max(camera.x,player.x,px),minZ=Math.min(camera.z,player.z,pz),maxZ=Math.max(camera.z,player.z,pz);
       for (const tree of this.trees) {
         if(maxX<tree.min.x||minX>tree.max.x||maxZ<tree.min.z||minZ>tree.max.z){tree.target=1;continue;}
         // A camera inside a crown sees leaves across the whole screen even
@@ -157,7 +165,8 @@ export class TreeOcclusion {
         const crown=tree.crown;
         if(crown&&camera.x>crown.minX&&camera.x<crown.maxX&&camera.y>crown.minY&&camera.y<crown.maxY&&camera.z>crown.minZ&&camera.z<crown.maxZ){tree.target=this.crownCoverage;continue;}
         tree.target = this.obstructs(tree,camera,this.head) ||
-          this.obstructs(tree,camera,this.chest) ? VIEW_COVERAGE : 1;
+          this.obstructs(tree,camera,this.chest) ||
+          partner&&(this.obstructs(tree,camera,this.partnerUpper)||this.obstructs(tree,camera,this.partnerLower)) ? VIEW_COVERAGE : 1;
       }
     }
     const step = Math.min(dt, .1) * 4;

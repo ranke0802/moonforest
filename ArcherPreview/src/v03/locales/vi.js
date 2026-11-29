@@ -220,7 +220,7 @@ export default {
    M04:{"title":"Con gấu của Đại Bình Nguyên Windmourn","steps":{"father":"Hỏi cha chuyện hôm đó","ask":"Đi tìm lính trinh sát Jeffrey","bear":"Hạ con gấu trên đồi bình nguyên","report":"Báo cho Jeffrey"},"arrivals":{"bear":"Con gấu của Đại Bình Nguyên Windmourn xuất hiện"}},
    M11:{"title":"Như bị tê liệt","steps":{"herbalist":"Hỏi thầy thuốc","chief":"Hỏi trưởng làng chuyện Halian"}},
    M07:{"title":"Rừng Ma Vật","steps":{"forest":"Vào Rừng Ma Vật ở rìa phía đông đồng bằng","goblins":"Quét sạch trại yêu tinh trong rừng","clues":"Xem xét quanh trại","hobgoblin":"Hạ Hobgoblin sâu trong rừng","trace":"Xem dấu vết dẫn tới hang","report":"Nói chuyện với Jeffrey vừa theo tới"},"arrivals":{"goblins":"Trại yêu tinh!","hobgoblin":"Hobgoblin chắn đường"}},
-   M12:{"title":"Điều tra hang phù thủy","steps":{"cave":"Vào hang động sâu trong rừng"}},
+   M12:{"title":"Đến hang phù thủy","steps":{"cave":"Vào hang động sâu trong rừng"}},
    M08:{title:"Thánh đường sa ngã",steps:{saint:"Đối mặt thánh nữ nơi sâu nhất của hang"}},
    M09:{title:"Căn phòng bị bỏ lại",steps:{report:"Quay về gặp chủ quán trọ"}},
   },

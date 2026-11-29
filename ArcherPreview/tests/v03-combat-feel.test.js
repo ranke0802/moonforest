@@ -64,6 +64,14 @@ test('a heavy burst stops once per action, a felling blow stops longer and prais
  assert.deepEqual(plain.flashes,[]);assert.equal(plain.feel.takeFinish('fox'),false);
 });
 
+test('Elena\'s first phase falling to a heavy blow is no finish: she rises again (Astra 0020)',()=>{
+ const r=rig(),f=foe(0,'elena');f.risesAgain=true;r.ctrl.state='judgment';r.ctrl.action={id:4};
+ r.feel.note('enemy',f,40,true);
+ assert.deepEqual(r.flashes,[]);assert.equal(r.feel.takeFinish('elena'),false);
+ const last=foe(0,'elena');last.risesAgain=false;r.ctrl.action={id:5};r.feel.note('enemy',last,40,true);
+ assert.deepEqual(r.flashes,['combat.heavyFinish']);assert.equal(r.feel.takeFinish('elena'),true);
+});
+
 test('the heavy attack hits harder in 0.3, Starfall keeps its own numbers',()=>{
  const r=rig();r.ctrl.state='judgment';r.ctrl.action={id:4};assert.equal(r.feel.strikeBonus,HEAVY_BONUS);
  r.ctrl.action={id:5,greatAttack:{}};assert.equal(r.feel.strikeBonus,0);

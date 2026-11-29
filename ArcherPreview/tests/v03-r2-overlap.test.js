@@ -17,7 +17,7 @@ function setup(options){
  return {numbers,projection,owner,transforms};
 }
 
-test('0.3: a burst sits one number-width apart, quick follow-ups on one target step aside',()=>{
+test('spread option (unused since 2026-11-29): a burst sits one number-width apart, quick follow-ups step aside',()=>{
  const s=setup({spread:true});
  for(let i=1;i<=3;i++)s.numbers.show(new Vector3(0,1,0),34,i===3,'enemy',i,false,s.owner);
  s.numbers.update(.016,s.projection);
@@ -41,6 +41,15 @@ test('0.2 keeps its 24px burst offsets and no ch shift',()=>{
  assert.equal(a,'translate3d(76px,100px,0) translate(-50%,-100%)');assert.equal(c,'translate3d(124px,100px,0) translate(-50%,-100%)');
 });
 
+test('0.3 heavy combo: three numbers 8px apart overlap; main.js passes the step only for 0.3',()=>{
+ const s=setup({near:true,burstStep:8});
+ for(let i=1;i<=3;i++)s.numbers.show(new Vector3(0,1,0),34,i===3,'enemy',i,false,s.owner);
+ s.numbers.update(.016,s.projection);
+ assert.deepEqual(s.transforms(),['translate3d(92px,100px,0) translate(-50%,-100%)','translate3d(100px,100px,0) translate(-50%,-100%)','translate3d(108px,100px,0) translate(-50%,-100%)']);
+ const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+ assert.ok(main.includes('burstStep:versionRoute.edition?8:24'));
+});
+
 test('fight lessons are marked; calm tips wait for the fight; no tip while a boss bar is fixed at the top',()=>{
  const combat=chapter1.TIPS.filter(t=>t.combat===true).map(t=>t.id).sort();
  assert.deepEqual(combat,['boss','counter','heavy-hunt','potion','stamina']);
@@ -48,6 +57,10 @@ test('fight lessons are marked; calm tips wait for the fight; no tip while a bos
  assert.match(story,/boss=engaged&&\(tips\.showing!==null\|\|tips\.queue\.length>0\)&&hud\.bossBarUp\?\.\(\)===true/);
  assert.match(story,/if\(boss\|\|engaged&&tips\.showing\.combat!==true\)\{tips\.queue\.unshift\(tips\.showing\)/);
  assert.match(story,/if\(!tips\.queue\.length\|\|dialogue\.open\|\|boss\)return;/);
+ // Astra 0020: a step's lesson (the bear's dodge-and-guard card) is dropped, or taken down, once the step is over.
+ assert.equal(chapter1.TIPS.find(t=>t.id==='boss').when,'step:M04/bear');
+ assert.match(story,/const staleTip=tip=>typeof tip\.when==='string'&&tip\.when\.startsWith\('step:'\)&&tip\.when!==tips\.step;/);
+ assert.match(story,/function runTips\(dt\)\{\n  for\(let i=tips\.queue\.length-1;i>=0;i--\)if\(staleTip\(tips\.queue\[i\]\)\)tips\.queue\.splice\(i,1\);\n  if\(tips\.showing&&staleTip\(tips\.showing\)\)/);
  assert.match(story,/tips\.engaged=engaged/,'the one combat read per frame is shared');
 });
 

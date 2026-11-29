@@ -97,7 +97,8 @@ export function createCombatFeel({camera=()=>null,controller=()=>null,battle=()=
     stats.kills++;
     // Starfall keeps its own timing: no stop for the foes it fells.
     if(!skill)freeze(heavy?HIT_STOP.heavyKill:HIT_STOP.kill);kick(KICK.kill,0,-1);vibrate(heavy?40:24);
-    if(heavy&&!skill){stats.heavyKills++;finishKind=foe.summonKind??foe.kind??null;finishAt=clock;onFlash(text('combat.heavyFinish'));}
+    // A foe that rises again (Elena's first phase) is not finished: no finish line or bonus (Astra 0020).
+    if(heavy&&!skill&&foe.risesAgain!==true){stats.heavyKills++;finishKind=foe.summonKind??foe.kind??null;finishAt=clock;onFlash(text('combat.heavyFinish'));}
     return;
    }
    if(skill){if(first)kick(KICK.heavy,0,-1);return;}

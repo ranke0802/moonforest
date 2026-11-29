@@ -84,7 +84,12 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  // over the bar, the boss or the fight's banners on a phone). A tip already up steps back into the queue and
  // is shown again whole once that is over (2026-11-27 R2 review).
  function queuedQuestDone(){for(let i=0;i<tips.queue.length;i++)if(tips.queue[i].questDone===true)return true;return false;}
+ // A lesson for one quest step (when:'step:…') is over with that step: the guardian bear's
+ // dodge-and-guard card no longer shows, or stays, after the bear is down (Astra 0020, 2026-11-29).
+ const staleTip=tip=>typeof tip.when==='string'&&tip.when.startsWith('step:')&&tip.when!==tips.step;
  function runTips(dt){
+  for(let i=tips.queue.length-1;i>=0;i--)if(staleTip(tips.queue[i]))tips.queue.splice(i,1);
+  if(tips.showing&&staleTip(tips.showing)){tips.showing=null;hud.setTip(null);hud.setRing(null);}
   // On a touch screen the card sits at the top, where the level-up banner plays: a card
   // steps back while it does (yieldTip) and comes back whole after (U13, 2026-11-29).
   if(tips.yieldFor>0){tips.yieldFor-=dt;if(!tips.showing)return;}
@@ -782,7 +787,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
    }
   }
   talking=true;hud.setPrompt(null);api.input.setSuspended(true);
-  member.visual.talk?.(true,()=>api.getPlayer?.()?.position??null);
+  member.visual.talk?.(true,()=>api.getPlayer?.()?.position??null);api.viewPartner?.(member.visual.position??null);
   try{
    if(!services)await converse();
    else if(content.REUNIONS!==false&&!greeted.has(npc)&&content.DIALOGUES[member.npc.greet]&&!await dialogue.play(content.DIALOGUES[member.npc.greet])){}
@@ -802,7 +807,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
     // Closing a shop or the forge ends the visit; no second "end the talk" (U23).
     else{await api.openTownShop(npc,choice);break;}
    }
-  }finally{talking=false;member.visual.talk?.(false);if(!disposed)api.input.setSuspended(false);}
+  }finally{talking=false;member.visual.talk?.(false);api.viewPartner?.(null);if(!disposed)api.input.setSuspended(false);}
   if(stage&&!disposed)stageMark('play');
   return true;
  }
@@ -1846,7 +1851,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   prepareOpeningCast,cancelOpeningCast,
   update(dt,s){
    if(!started||disposed||!s.ready)return;
-   flushRewardNotices(dt);
+   hud.watchCover?.();flushRewardNotices(dt);
    if(s.mapId!==mapId){
     // arrive() may have built this place's cast behind the loading picture already.
     mapId=s.mapId;hudSpace?.rescan();visitKills.clear();if(castMap!==mapId)buildCast(mapId);if(!log.step()?.reading)emit({type:'reach',map:mapId});

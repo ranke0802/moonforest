@@ -110,6 +110,23 @@ test('only an obstructing tree fades, restores, and retains the same LOD instanc
   } finally {scene.dispose();engine.dispose();}
 });
 
+// U48 (2026-11-29): in a 0.3 conversation a tree between the camera and the one talked to fades too.
+test('a conversation partner is kept in view; clearing the partner restores the tree',()=>{
+  const engine=new NullEngine(),scene=new Scene(engine);
+  try {
+    const full=MeshBuilder.CreateBox('tree',{size:3},scene);full.material=new PBRMaterial('bark',scene);prepareTreeOcclusion([full]);
+    const root=new TransformNode('oak',scene);root.position.set(6,1.5,-5);const instance=full.createInstance('oak-1');instance.parent=root;instance.computeWorldMatrix(true);
+    const occlusion=new TreeOcclusion([root]),camera=new Vector3(0,2,-10),player=Vector3.Zero(),coverage=()=>root.getChildMeshes()[0].instancedBuffers.treeCoverage;
+    for(let i=0;i<6;i++)occlusion.update(camera,player,.05);
+    assert.equal(coverage(),1,'nothing between the camera and the hero');
+    occlusion.setPartner(12,0);for(let i=0;i<6;i++)occlusion.update(camera,player,.05);
+    assert.equal(coverage(),.15,'the oak between the camera and the partner fades');
+    occlusion.clearPartner();for(let i=0;i<10;i++)occlusion.update(camera,player,.05);
+    assert.equal(coverage(),1);
+    occlusion.setPartner(NaN,0);assert.equal(occlusion.partner,false,'no position, no partner');
+  } finally {scene.dispose();engine.dispose();}
+});
+
 // 2026-11-29 (user, checklist U05): with the camera inside a crown 0.3 hides the crown
 // (an eighth of the leaves still read as a green film); 0.2 keeps its eighth.
 test('a camera inside a crown hides it in 0.3 and keeps an eighth by default',()=>{

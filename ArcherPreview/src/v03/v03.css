@@ -323,6 +323,8 @@ html[data-v03-lock~=attack] #attack-button,html[data-v03-lock~=dodge] #dodge-but
 .mf-potion-bar{display:none}
 #app[data-potion-slots][data-hud-input=pc] .action-controls[data-character] #potion-button{display:none}
 #app[data-potion-slots][data-hud-input=pc] .mf-potion-bar{position:absolute;left:calc(env(safe-area-inset-left) + var(--hud-v1-edge));bottom:calc(env(safe-area-inset-bottom) + 22px);display:flex;gap:4px;pointer-events:auto}
+/* The streaming bar ("불러오는 중 … MB") sat behind slots 1-3 (Astra 0020): it goes just above them. */
+#app[data-potion-slots][data-hud-input=pc]>#stream-loading{bottom:calc(env(safe-area-inset-bottom) + 72px)}
 .mf-potion-picker button{font:inherit;color:#f4e7c2;background:#1b2b20ef;border:1px solid #897c56;border-radius:5px}
 .mf-potion-bar button{font:inherit;color:#f4e7c2;background:#14271ef0;border:1px solid var(--mf-line-soft);border-radius:var(--mf-radius);transition:transform .08s ease}
 .mf-potion-bar button:active:not(:disabled){transform:scale(var(--mf-press-scale))}
@@ -391,6 +393,8 @@ html[data-v03-vital] #player-hud[data-low=true] .v03-vital{box-shadow:0 0 0 1px 
 .boss-hud[data-v03-vital] progress{display:none!important}
 /* U42: a foe's bar that lands on the hero's head while the foe stands behind the hero fades (boss-health-bar.js yieldToPlayer). */
 #app>.boss-hud[data-hud="world"]{transition:opacity .15s ease}#app>.boss-hud[data-hud="world"].is-behind{opacity:.22}
+/* A foe's name and "격파" stay on one line over its bar (Astra 0020: "격 / 파" split on a goblin archer; U44: "회색 늑대 …" cut on touch). */
+html[data-edition="moonforest-0.3"] #app>.boss-hud[data-hud="world"]>span:last-child{display:block;width:max-content;margin-left:50%;translate:-50% 0;white-space:nowrap;overflow:visible;text-overflow:clip}
 .boss-hud .v03-vital-foe{height:5px;margin:2px auto 0}
 #app>.boss-hud[data-hud="fixed"] .v03-vital-foe{height:8px}
 
