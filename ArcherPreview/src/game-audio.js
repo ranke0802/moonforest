@@ -75,7 +75,7 @@ export class GameAudio {
     this.context=this.contextFactory();this.master=this.context.createGain();this.master.gain.value=.75;this.guard=null;this.beatAt=-Infinity;
     if(this.liveGuard)this.wireGuard();else this.master.connect(this.context.destination);
     const context=this.context;
-    this.contextStateChanged=()=>{if(!this.disposed&&this.context===context&&context.state==='running'&&!this.suspended)this.syncMusic();};
+    this.contextStateChanged=()=>{if(!this.disposed&&this.context===context&&context.state==='running'&&!this.suspended){this.syncMusic();this.startWantedLoops();}};
     context.addEventListener?.('statechange',this.contextStateChanged);
     // A one-frame silent source is started in the same gesture as resume,
     // rather than waiting for the first downloaded sound to unlock the route.
@@ -83,13 +83,13 @@ export class GameAudio {
   }
   resumeContext({gesture=false}={}){
     const context=this.context;if(!context||context.state==='closed'||this.suspended||this.disposed)return Promise.resolve();
-    if(context.state==='running'){this.syncMusic();return Promise.resolve();}
+    if(context.state==='running'){this.syncMusic();this.startWantedLoops();return Promise.resolve();}
     // A fresh trusted tap must be able to retry a WebKit resume promise which
     // never settled. Automatic visibility updates still share one request.
     if(this.resumePending&&!gesture)return this.resumePending;
     this.selectAudioSession();this.resumeAttempts++;
     let pending;try{pending=Promise.resolve(context.resume());}catch{this.failed++;return Promise.resolve();}
-    const settled=pending.then(()=>{if(this.disposed||this.context!==context)return;if(this.suspended&&context.state==='running')context.suspend().catch(()=>{});else if(context.state==='running')this.syncMusic();},()=>{if(!this.disposed)this.failed++;}).finally(()=>{if(this.resumePending===settled)this.resumePending=null;});
+    const settled=pending.then(()=>{if(this.disposed||this.context!==context)return;if(this.suspended&&context.state==='running')context.suspend().catch(()=>{});else if(context.state==='running'){this.syncMusic();this.startWantedLoops();}},()=>{if(!this.disposed)this.failed++;}).finally(()=>{if(this.resumePending===settled)this.resumePending=null;});
     this.resumePending=settled;return settled;
   }
   unlock(){
@@ -154,13 +154,19 @@ export class GameAudio {
     const playing=this.loops.get(name);if(playing&&!playing.cleaned)return true;
     this.loops.delete(name);
     const buffer=this.buffers.get(name);
-    // Not decoded yet (Astra 0017): it starts when its buffer arrives, unless stopLoop came first.
-    if(!buffer){this.loopWanted.set(name,volume);return false;}
+    // Not decoded yet (Astra 0017), or the output is paused or not running yet (Astra 0018): it starts once both
+    // are ready, unless stopLoop came first. Pausing the output (applySuspended -> stopVoices) drops the wish.
+    if(!buffer||this.suspended||this.sfxMuted||this.context?.state!=='running'){this.loopWanted.set(name,volume);return false;}
     this.loopWanted.delete(name);
     const settings={...DEFAULTS,...this.cueSettings?.[name],...this.extraSounds.get(name),...SETTINGS[name]};
     const voice=this.startEffectVoice(buffer,{volume:settings.volume*volume,priority:settings.priority,loop:true});
     if(!voice)return false;
     this.loops.set(name,voice);return true;
+  }
+  // Loops asked for while the output was not running start now (resume settled, statechange to running).
+  startWantedLoops(){
+    if(!this.loopWanted.size||this.suspended||this.sfxMuted||this.context?.state!=='running')return;
+    for(const [name,volume] of [...this.loopWanted])if(this.buffers.has(name))this.loop(name,{volume});
   }
   stopLoop(name){const wanted=this.loopWanted.delete(name),voice=this.loops.get(name);if(!voice)return wanted;this.loops.delete(name);voice.stop();return true;}
   loadSoundEffects(){

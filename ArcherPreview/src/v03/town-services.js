@@ -97,7 +97,10 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
   get remaining(){const s=items();return s.bag[s.quickSlots[s.selectedQuickSlot]]??0;},
   get open(){return !!shop?.open||!!potionHud?.open;},
   // The smith's bench keeps the game's sound while the world is paused (2026-11-27).
-  get forgeAudible(){return !!shop?.forging;},get armorDefense(){return economy.gear(items().equipped.armor)?.defense??0;},
+  get forgeAudible(){return !!shop?.forging;},
+  // The whole shop keeps the game's sound (Astra 0018, 2026-11-29: a purchase's chime and the forge's fire
+  // were lost while the open shop paused the audio).
+  get shopAudible(){return !!shop?.open;},get armorDefense(){return economy.gear(items().equipped.armor)?.defense??0;},
   get equippedFinishes(){const e=items().equipped;return {sword:TOWN_ITEMS[e.sword].finish,shield:TOWN_ITEMS[e.shield].finish};},
   drink(slot=items().selectedQuickSlot){
    if(!canDrink(slot))return false;

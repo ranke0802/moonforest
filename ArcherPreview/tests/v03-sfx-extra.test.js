@@ -117,3 +117,46 @@ test('a loop asked for before its sound is decoded starts when it arrives, unles
  assert.equal(b.loops.size,0,'a closed bench stays quiet');assert.equal(ctx2.sources.length,0);
  b.dispose();
 });
+
+// Astra 0018 (2026-11-29): the forge's fire was asked for while the open shop held the output paused;
+// the voice failed and nothing started once the output resumed. Trade chimes were silent the same way.
+async function decoded(){
+ const ctx=fakeContext();let resolveResume=null;
+ ctx.resume=function(){return new Promise(r=>{resolveResume=()=>{this.state='running';r();};});};
+ const a=new GameAudio({contextFactory:()=>ctx,manifestUrl:new URL('https://example.test/audio.json'),fetcher:async url=>{
+  if(String(url).endsWith('audio.json'))return {ok:true,json:async()=>({sounds:{}})};
+  return {ok:true,arrayBuffer:async()=>new ArrayBuffer(4)};
+ }});
+ a.addSounds({fire:{url:'https://example.test/fire.wav'}});
+ ctx.state='suspended';const u=a.unlock();resolveResume?.();await u;await a.loading;await a.sfxLoading;
+ assert.ok(a.buffers.has('fire'));
+ return {a,ctx,resume:()=>resolveResume?.()};
+}
+
+test('a loop asked for while the output is paused starts once the output runs again',async()=>{
+ const {a,ctx,resume}=await decoded();
+ a.setSuspended(true);ctx.state='suspended';
+ assert.equal(a.loop('fire'),false,'paused: remembered, not started');assert.equal(ctx.sources.length,0);
+ a.setSuspended(false);assert.equal(a.loops.size,0,'the resume has not settled yet');
+ resume();await a.resumePending;await Promise.resolve();
+ assert.equal(a.loops.size,1,'started once the output runs');assert.equal(ctx.sources.at(-1).loop,true);
+ a.dispose();
+});
+
+test('closed before the resume settles, or paused again: it never sounds late',async()=>{
+ const {a,ctx,resume}=await decoded();
+ a.setSuspended(true);ctx.state='suspended';a.loop('fire');a.setSuspended(false);
+ a.stopLoop('fire');resume();await a.resumePending;await Promise.resolve();
+ assert.equal(a.loops.size,0,'the bench closed first');assert.equal(ctx.sources.length,0);
+ a.setSuspended(true);ctx.state='suspended';a.loop('fire');
+ a.setSuspended(true);   // hidden page: the wish goes with the voices
+ assert.equal(a.loopWanted.size,0);
+ a.dispose();
+});
+
+test('the open shop keeps the sound (trade chimes, the fire)',()=>{
+ const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+ assert.match(main,/settingsOpen&&!\(townServices\?\.shopAudible\|\|townServices\?\.forgeAudible\)/);
+ const services=readFileSync(new URL('../src/v03/town-services.js',import.meta.url),'utf8');
+ assert.match(services,/get shopAudible\(\)\{return !!shop\?\.open;\}/);
+});
