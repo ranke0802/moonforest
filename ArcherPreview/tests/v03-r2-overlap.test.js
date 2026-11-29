@@ -33,6 +33,13 @@ test('0.3: a burst sits one number-width apart, quick follow-ups on one target s
  assert.doesNotMatch(t.transforms().at(-1),/translateX/,'an older number no longer pushes a new one aside');
 });
 
+test('the near anchor is built on each foe kind\'s own damageNumberPosition (Astra 0022: chapter goblins froze the game)',async()=>{
+ const {BossEncounter}=await import('../src/boss-encounter.js');
+ const foe={sizeScale:2,damageNumberPosition:()=>new Vector3(1,3,4)};
+ const near=BossEncounter.prototype.damageNumberNear.call(foe);
+ assert.deepEqual([near.x,near.y,near.z],[1,3-.6,4]);
+});
+
 test('0.2 keeps its 24px burst offsets and no ch shift',()=>{
  const s=setup({});
  for(let i=1;i<=3;i++)s.numbers.show(new Vector3(0,1,0),34,false,'enemy',i,false,s.owner);
