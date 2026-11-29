@@ -11,7 +11,9 @@ import {Matrix} from '@babylonjs/core/Maths/math.vector.js';
 // layout every frame is not allowed (CLAUDE.md), and the corners are where the HUD is.
 const NEAR=2.2,SIDE=.6,SIDE_PORTRAIT=.45,TOP=.3,BOTTOM=.4;
 const inverse=new Matrix();
-export function keepOnScreen(camera,x,y,z,out){
+// hud: an occupancy (hud-occupancy.js); the drawn point also stays out of its boxes.
+const point={x:0,y:0};
+export function keepOnScreen(camera,x,y,z,out,hud=null){
  out.x=x;out.y=y;out.z=z;out.moved=false;
  if(!camera?.getViewMatrix)return out;
  const m=camera.getViewMatrix().m,rh=camera.getScene?.()?.useRightHandedSystem===true;
@@ -28,6 +30,7 @@ export function keepOnScreen(camera,x,y,z,out){
  const maxX=halfW*(aspect<1?SIDE_PORTRAIT:SIDE),maxY=halfH*TOP,minY=-halfH*BOTTOM;
  if(vx>maxX){vx=maxX;moved=true;}else if(vx<-maxX){vx=-maxX;moved=true;}
  if(vy>maxY){vy=maxY;moved=true;}else if(vy<minY){vy=minY;moved=true;}
+ if(hud){point.x=vx/halfW;point.y=vy/halfH;if(hud.avoid(point)){vx=point.x*halfW;vy=point.y*halfH;moved=true;}}
  if(!moved)return out;
  vz=depth*sign;
  camera.getViewMatrix().invertToRef(inverse);const w=inverse.m;

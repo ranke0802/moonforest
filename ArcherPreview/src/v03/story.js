@@ -11,6 +11,7 @@ import {itemName,STOCK,RECIPES} from './town-items.js';
 import {createDialogue} from './dialogue.js';
 import {createPlayHud} from './play-hud.js';
 import {keepOnScreen} from './guide-on-screen.js';
+import {createHudOccupancy} from './hud-occupancy.js';
 import {createGuideTrack} from './guide-track.js';
 import {PLAINS_MONSTER_GROUPS} from '../plains-monster-spawns.js';
 import {portraitFor} from './portraits.js';
@@ -502,9 +503,11 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   chase(dt,wantX,wantY,wantZ);showGuide(time,moving);
  }
  // Drawn where the player can see it: off screen it waits at the nearest edge (U10).
- const guideShown={x:0,y:0,z:0,moved:false};
+ // ...and out from behind the HUD that is actually up (Astra 0012): measured when it changes.
+ const guideShown={x:0,y:0,z:0,moved:false};let hudSpace=null;
  function showGuide(time,moving){
-  const p=keepOnScreen(api.world?.camera,guide.x,guide.y,guide.z,guideShown);
+  hudSpace??=createHudOccupancy({doc,canvas:api.world?.scene?.getEngine?.()?.getRenderingCanvas?.()??null});
+  const p=keepOnScreen(api.world?.camera,guide.x,guide.y,guide.z,guideShown,hudSpace);
   guide.visual.show(p.x,p.y,p.z,time,moving);
  }
  // The visible light chases its goal with a smooth lag: path rebuilds,
@@ -1820,7 +1823,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
    flushRewardNotices(dt);
    if(s.mapId!==mapId){
     // arrive() may have built this place's cast behind the loading picture already.
-    mapId=s.mapId;visitKills.clear();if(castMap!==mapId)buildCast(mapId);if(!log.step()?.reading)emit({type:'reach',map:mapId});
+    mapId=s.mapId;hudSpace?.rescan();visitKills.clear();if(castMap!==mapId)buildCast(mapId);if(!log.step()?.reading)emit({type:'reach',map:mapId});
     // The place's name in the middle of the screen on arrival (2026-11-20,
     // user). Not over the opening scene.
     if(!scene.pending&&!scene.active){const key='place.'+s.character,name=t(key);if(name!==key)hud.showPlace(name);}
@@ -1875,6 +1878,6 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   // five 2048 px uploads at +5.5 s). A promise for the models, else null.
   arrive(id){if(!started||disposed||!id)return null;if(castMap!==id)buildCast(id);return castMap===id?castSettled:null;},
   inspect:()=>({sceneTime:scene.active?+scene.time.toFixed(2):null,driver:fallen.state,lift:lift.active?{x:lift.spot.x,z:lift.spot.z,count:lift.count}:null,started,mapId,cast:cast.map(member=>({id:member.npc.id,x:member.x,z:member.z})),near:near?.npc.id??null,quest:log.quest()?.id??null,step:log.step()?.id??null,objective:log.objective(),dialogue:dialogue.open,hint:coachState.index,guideVisible:guide.visual?.visible===true,guide:guide.key,guideAt:guide.key?{x:+guide.track.position.x.toFixed(1),z:+guide.track.position.z.toFixed(1)}:null,tips:[...tips.seen],tip:tips.showing?.id??null,justGuards:combatState.justCount}),
-  dispose(){if(disposed)return;disposed=true;restoreSlowZoom();zoom.camera=null;cancelOpeningCast();cancelRaidWarning();api.onTownEvent?.(null);stopSleepPose();doc.removeEventListener('keydown',onKey,true);guide.visual?.dispose();guide.visual=null;clearCast();markers?.dispose();markers=null;api.setMapMarkers?.([]);dialogue.dispose();hud.dispose();},
+  dispose(){if(disposed)return;disposed=true;hudSpace?.dispose();hudSpace=null;restoreSlowZoom();zoom.camera=null;cancelOpeningCast();cancelRaidWarning();api.onTownEvent?.(null);stopSleepPose();doc.removeEventListener('keydown',onKey,true);guide.visual?.dispose();guide.visual=null;clearCast();markers?.dispose();markers=null;api.setMapMarkers?.([]);dialogue.dispose();hud.dispose();},
  };
 }
