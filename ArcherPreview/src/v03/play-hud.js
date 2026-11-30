@@ -165,7 +165,9 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
  function placeUnderQuest(){
   const box=quest.hidden?null:quest.getBoundingClientRect?.(),next=box&&box.height>0?Math.round(box.bottom)+'px':'';
   if(next===questEnd)return;questEnd=next;
-  if(next)root.style.setProperty('--v03-quest-end',next);else root.style.removeProperty('--v03-quest-end');
+  // Also on <html>: the PC reward and pickup notices (in #app) sit under the panel (2026-11-30, user:
+  // at the bottom left they covered the potion slots).
+  for(const node of [root,html]){if(next)node.style.setProperty('--v03-quest-end',next);else node.style.removeProperty('--v03-quest-end');}
  }
  const questSize=view?.ResizeObserver?new view.ResizeObserver(placeUnderQuest):null;questSize?.observe(quest);
  view?.addEventListener?.('resize',placeUnderQuest);
@@ -298,6 +300,6 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
    const size=Math.max(box.width,box.height)+18;
    ring.style.width=ring.style.height=size+'px';ring.style.left=box.left+box.width/2-size/2+'px';ring.style.top=box.top+box.height/2-size/2+'px';ring.hidden=false;
   },
-  dispose(){clearTimeout(guideTimer);guideTimer=0;guideText=null;questSize?.disconnect();view?.removeEventListener?.('resize',placeUnderQuest);clearTimeout(lane.timer);lane.timer=null;lane.queue.length=0;if(combat.on)writeCombat(false);releasePrompt();interactButton.dispose();pager.dispose();root.remove();},
+  dispose(){clearTimeout(guideTimer);guideTimer=0;guideText=null;questSize?.disconnect();html.style.removeProperty('--v03-quest-end');view?.removeEventListener?.('resize',placeUnderQuest);clearTimeout(lane.timer);lane.timer=null;lane.queue.length=0;if(combat.on)writeCombat(false);releasePrompt();interactButton.dispose();pager.dispose();root.remove();},
  };
 }

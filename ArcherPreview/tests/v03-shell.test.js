@@ -1,6 +1,6 @@
 import test from 'node:test';
 import {PLAINS_MONSTER_GROUPS} from '../src/plains-monster-spawns.js';
-import {createStory} from '../src/v03/story.js';
+import {createStory,GUIDE_LEAD} from '../src/v03/story.js';
 import {NPCS,DIALOGUES} from '../src/v03/data/chapter1.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -837,17 +837,18 @@ test('the displayed guide leads a 14 m/s gallop through a turn and route rebuild
   const lead=()=>shown.x+shown.z-travel;
   for(let i=0;i<2*fps;i++)frame(0);
   for(let i=0;i<3*fps;i++)frame(3);
-  assert.ok(lead()>3&&lead()<6,'walking lead at '+fps+' FPS: '+lead());
+  // 2026-11-30: with no camera the way counts as ahead, so the light keeps its long lead.
+  assert.ok(lead()>GUIDE_LEAD.far-2.2&&lead()<GUIDE_LEAD.far+1,'walking lead at '+fps+' FPS: '+lead());
   riding.active=true;const before=paths;
   for(let i=0;i<Math.round(2.4*fps);i++){
    const last=shown;frame(14);
-   assert.ok(lead()>3&&lead()<7,'visible lead during gallop at '+fps+' FPS: '+lead());
+   assert.ok(lead()>3&&lead()<GUIDE_LEAD.far+1.5,'visible lead during gallop at '+fps+' FPS: '+lead());
    assert.ok(Math.hypot(shown.x-last.x,shown.z-last.z)<20*dt,'the light jumps at a turn or route rebuild');
    assert.ok(shown.y>world.terrain.heightAt(shown.x,shown.z)+.7);
   }
   assert.ok(paths>=before+2,'the gallop crosses two navigation updates');
   for(let i=0;i<3*fps;i++)frame(0);
-  assert.ok(lead()>4.5&&lead()<6.5,'the light waits within its usual lead');
+  assert.ok(lead()>GUIDE_LEAD.far-1.2&&lead()<GUIDE_LEAD.far+1,'the light waits within its usual lead: '+lead());
   riding.active=false;
   while(travel<goal.x+goal.z)frame(3);
   for(let i=0;i<2*fps;i++)frame(0);

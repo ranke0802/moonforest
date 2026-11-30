@@ -62,8 +62,11 @@ test('the HUD tracks where the quest panel ends without reading layout every fra
  assert.equal(reads,0,'no layout read from frame calls');
  watched[0][0].cb();assert.equal(hud.element.style.getPropertyValue('--v03-quest-end'),'131px');
  bottom=98;resize();assert.equal(hud.element.style.getPropertyValue('--v03-quest-end'),'98px');
+ // 2026-11-30: also on <html>, where the PC reward notices in #app read it.
+ assert.equal(document.documentElement.style.getPropertyValue('--v03-quest-end'),'98px');
  hud.setQuest(null,null);watched[0][0].cb();assert.equal(hud.element.style.getPropertyValue('--v03-quest-end'),'','a hidden panel leaves the CSS fallback');
- hud.dispose();assert.equal(watched.length,0);assert.equal(removed,resize);
+ bottom=120;watched[0][0].cb();hud.dispose();assert.equal(watched.length,0);assert.equal(removed,resize);
+ assert.equal(document.documentElement.style.getPropertyValue('--v03-quest-end'),'','released with the HUD');
 });
 
 // U41 (Astra: the hero's last thought in the ambush covered his cape and feet on a PC, his chest on touch).

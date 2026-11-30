@@ -38,6 +38,11 @@ const TALK_RANGE=2.7,TALK_RANGE_SQ=TALK_RANGE*TALK_RANGE;
 // The kinds living in each plains den (spawn definition 'fox.r1' -> 'fox'; the alpha's kind is 'wolf').
 const DEN_POINTS=PLAINS_MONSTER_GROUPS.map(({id,territory:{x,z}})=>({id,x,z}));
 const DEN_KINDS=new Map(PLAINS_MONSTER_GROUPS.map(group=>[group.id,group.members.map(([id])=>id==='alpha-wolf.r8'?'wolf':id.split('.')[0])]));
+// How far ahead the light keeps (2026-11-30, user: it hung just in front of the character instead
+// of showing the way). far: the way lies ahead in the view; near: it lies to the side or behind, so the
+// light stays by the player on that side. beckon: a slow swing out and back along the way. stray: the
+// player this far off the route has the route rebuilt from where they stand (at most every `every` s).
+export const GUIDE_LEAD=Object.freeze({far:7.2,near:2.6,beckon:.7,beckonRate:1.1,stray:3,every:.9});
 // Walking in (2026-11-30, user: Jeffrey popped up at the cave mouth; come in on foot, the way the
 // called horse does). A person (NPCS walkIn) whose step starts during the visit begins out of sight
 // behind the camera and walks a clear line or a navigation path to their spot, past the player.
@@ -344,7 +349,18 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  const walkable=(x,z)=>{const nav=api.world.navigation;if(!nav?.free)return true;try{return nav.free({x,z},.22);}catch{return true;}};
  // Straight hop from the player to a point, used only for the short orbit.
  const clearLine=(from,x,z)=>{for(let i=1;i<=3;i++){const k=i/3;if(!walkable(from.x+(x-from.x)*k,from.z+(z-from.z)*k))return false;}return true;};
- const guide={visual:null,track:createGuideTrack(),key:null,originX:0,originZ:0,age:0,time:0,failed:false,shown:false,x:0,y:0,z:0,sway:0,lift:1.25},guidePoint={x:0,z:0};
+ const guide={visual:null,track:createGuideTrack(),key:null,originX:0,originZ:0,age:0,time:0,failed:false,shown:false,x:0,y:0,z:0,sway:0,lift:1.25,lead:GUIDE_LEAD.far},guidePoint={x:0,z:0};
+ // The lead for the way ahead: long while the route runs into the view, short when it turns off to the side or back.
+ function guideLead(player,blend,time){
+  const camera=api.world?.camera,eye=camera?.globalPosition??camera?.position,aim=camera?.getTarget?.(),way=guide.track.ahead;
+  let want=GUIDE_LEAD.far;
+  if(eye&&aim){
+   const fx=aim.x-eye.x,fz=aim.z-eye.z,dx=way.x-player.x,dz=way.z-player.z,size=Math.hypot(fx,fz)*Math.hypot(dx,dz);
+   if(size>1e-6){const cos=(fx*dx+fz*dz)/size,k=Math.max(0,Math.min(1,(cos+.2)/.7));want=GUIDE_LEAD.near+(GUIDE_LEAD.far-GUIDE_LEAD.near)*k;}
+  }
+  guide.lead+=(want-guide.lead)*blend;
+  return Math.max(GUIDE_LEAD.near*.8,guide.lead+Math.sin(time*GUIDE_LEAD.beckonRate)*GUIDE_LEAD.beckon*(guide.lead-GUIDE_LEAD.near)/(GUIDE_LEAD.far-GUIDE_LEAD.near));
+ }
  // A quota hunt (QUESTS defeat quota): the kinds whose part is still open, worked out on changes.
  let openKinds=null;
  function syncOpenKinds(){
@@ -566,7 +582,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   }
   guide.age+=dt;
   const moved=Math.hypot(player.x-guide.originX,player.z-guide.originZ);
-  if(target.key!==guide.key||guide.age>1.2&&(target.chase||moved>5)){
+  if(target.key!==guide.key||guide.age>1.2&&(target.chase||moved>5)||guide.age>GUIDE_LEAD.every&&guide.track.offRoute>GUIDE_LEAD.stray){
    const points=[{x:player.x,z:player.z}];
    // Walkable route at the player's own width, so the light only goes where the player can.
    try{for(const p of api.world.navigation?.path?.(player,guidePoint,GUIDE_PATH_RADIUS)??[])points.push({x:p.x,z:p.z});}catch{/* fall back to a straight line */}
@@ -576,7 +592,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    if(points.length<2||Math.hypot(last.x-guidePoint.x,last.z-guidePoint.z)>1)points.push({x:guidePoint.x,z:guidePoint.z});
    guide.track.setPath(points);guide.key=target.key;guide.originX=player.x;guide.originZ=player.z;guide.age=0;
   }
-  const before=guide.track.distance,arrived=guide.track.update(dt,player,{stopShort:target.stopShort,mounted:api.world.riding?.active}),moving=guide.track.distance-before>dt*1.5;
+  const before=guide.track.distance,arrived=guide.track.update(dt,player,{stopShort:target.stopShort,mounted:api.world.riding?.active,lead:guideLead(player,blend,time)}),moving=guide.track.distance-before>dt*1.5;
   const p=guide.track.position;
   // Every wobble blends in and out; nothing switches in one frame.
   guide.sway+=((moving?GUIDE_DRIFT.moving:GUIDE_DRIFT.waiting)-guide.sway)*blend;guide.lift+=((arrived?1.7:1.3)-guide.lift)*blend;
