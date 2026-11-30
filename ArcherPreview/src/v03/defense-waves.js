@@ -10,7 +10,7 @@
 //    no map object past a stage: the raid is looked up when a stage starts and
 //    dropped when it ends, is cancelled or the map changes.
 import {t,speaker} from './i18n.js';
-import {ENEMY_ARENA_RADIUS} from '../world-limits.js';
+import {ENEMY_ARENA_RADIUS,enemyLimitAt} from '../world-limits.js';
 import {stacklessError} from '../map-load-lifetime.js';
 
 const STORE_KEY='v03-waves-v1';
@@ -47,7 +47,8 @@ export function wavePlan(step,stage){
 function spot(navigation,point,index,spacing,dx,dz){
  const col=index%3-1,row=Math.floor(index/3)%4,side=col+(row%2)*.5;
  const x=point.x+(dx*row-dz*side)*spacing,z=point.z+(dz*row+dx*side)*spacing;
- const free=(px,pz)=>{if(!navigation?.free)return true;try{return navigation.free({x:px,z:pz},SPAWN_CLEARANCE);}catch{return true;}};
+ // The enemy limit where the slot is: in 0.3 the village's north exit road reaches past the 48 m circle.
+ const free=(px,pz)=>{if(!navigation?.free)return true;try{const p={x:px,z:pz};return navigation.free(p,SPAWN_CLEARANCE,enemyLimitAt(p));}catch{return true;}};
  if(free(x,z))return {x,z};
  for(let ring=1;ring<=4;ring++)for(let i=0;i<8;i++){
   const angle=i/8*Math.PI*2,cx=x+Math.cos(angle)*ring*.7,cz=z+Math.sin(angle)*ring*.7;
@@ -91,7 +92,8 @@ export function createWaveRaid({world,battle,getPlayer,onDefeat,loadEnemies,onEr
  function pump(r){
   if(r!==run||!current()||r.ended||r.pending||!r.queue.length||clock<r.retryAt||alive(r)>=r.plan.maxAlive)return;
   const kind=r.queue.shift(),index=r.spawned++,plan=r.plan,navigation=world.navigation;
-  const from=spot(navigation,r.origin,index,1.5,r.dx,r.dz),rally=spot(navigation,r.rally,index,1.7,-r.dx,-r.dz);
+  // Rows stack away from the palisade, so every foe arrives outside it (2026-11-30, user: they appeared inside).
+  const from=spot(navigation,r.origin,index,1.5,-r.dx,-r.dz),rally=spot(navigation,r.rally,index,1.7,-r.dx,-r.dz);
   const id=`wave-${plan.stage}-${index+1}`,valid=()=>current()&&run===r;
   r.pending++;
   getFactory().then(made=>valid()?made.create({kind,id,x:from.x,z:from.z,yaw:Math.atan2(plan.at.x-from.x,plan.at.z-from.z),
@@ -150,9 +152,10 @@ export function createWaveRaid({world,battle,getPlayer,onDefeat,loadEnemies,onEr
   begin(plan){
    if(!current()||!plan?.queue?.length)return false;
    stop();
-   // Spawns stay inside the map's enemy circle (summon would push them onto its edge,
-   // one on top of another); rows run from there toward the palisade.
-   const radius=Math.max(1,(ENEMY_ARENA_RADIUS??48)-1.5),far=Math.hypot(plan.from.x,plan.from.z),k=far>radius?radius/far:1;
+   // Spawns stay inside the enemies' reach where they stand (summon would push them onto its edge,
+   // one on top of another). 2026-11-30 (user): the plain 48 m circle pulled (-1.2, 58) in to z 46,
+   // inside the 0.3 gate (towers at z 55.7); the north exit road is within their reach in 0.3.
+   const radius=Math.max(1,(enemyLimitAt(plan.from)??ENEMY_ARENA_RADIUS??48)-1.5),far=Math.hypot(plan.from.x,plan.from.z),k=far>radius?radius/far:1;
    const origin={x:plan.from.x*k,z:plan.from.z*k},length=Math.hypot(plan.at.x-origin.x,plan.at.z-origin.z)||1,dx=(plan.at.x-origin.x)/length,dz=(plan.at.z-origin.z)/length;
    run={plan,queue:[...plan.queue],total:plan.queue.length,killed:0,pending:0,spawned:0,records:[],byId:new Map(),engaged:false,ended:false,failures:0,retryAt:0,
     origin,dx,dz,rally:{x:plan.at.x-dx*2,z:plan.at.z-dz*2}};
@@ -175,12 +178,14 @@ export function createWaveRaid({world,battle,getPlayer,onDefeat,loadEnemies,onEr
 export function createWaveErrand({api,storage=()=>null,hud,content,results=()=>{},focus=()=>{},announce=()=>{},refresh=()=>{}}){
  const errand=(content.ERRANDS??[]).find(row=>row.steps.some(step=>step.type==='waves'))??null;
  const id=errand?.id??null,step=errand?.steps.find(row=>row.type==='waves')??null,total=step?.stages.length??0;
- let log=null,key=STORE_KEY,receipts=new Set(),replaying=false,run=null,lost=false;
+ // owed: the stage just held, waiting for Jeffrey's thanks (2026-11-30, user: the report talk started the
+ // next stage at once; now it thanks and ends, and the next talk starts the next stage). Kept with the receipts.
+ let log=null,key=STORE_KEY,receipts=new Set(),replaying=false,run=null,lost=false,owed=0;
  function loadReceipts(){
-  receipts=new Set();
-  try{const value=JSON.parse(storage()?.getItem(key)??'null');if(Array.isArray(value?.paid))for(const n of value.paid)if(Number.isInteger(n)&&n>=1&&n<=total)receipts.add(n);}catch{/* none paid */}
+  receipts=new Set();owed=0;
+  try{const value=JSON.parse(storage()?.getItem(key)??'null');if(Array.isArray(value?.paid))for(const n of value.paid)if(Number.isInteger(n)&&n>=1&&n<=total)receipts.add(n);if(Number.isInteger(value?.owed)&&value.owed>=1&&value.owed<total)owed=value.owed;}catch{/* none paid */}
  }
- function saveReceipts(){try{storage()?.setItem(key,JSON.stringify({paid:[...receipts]}));return true;}catch{return false;}}
+ function saveReceipts(){try{storage()?.setItem(key,JSON.stringify(owed?{paid:[...receipts],owed}:{paid:[...receipts]}));return true;}catch{return false;}}
  const ready=()=>!!(errand&&log);
  const cleared=()=>!ready()?0:log.isFinished(id)?total:log.count(id);
  const onStep=()=>ready()&&log.isActive(id)&&log.step(id)===step;
@@ -219,7 +224,9 @@ export function createWaveErrand({api,storage=()=>null,hud,content,results=()=>{
  }
  function clear(){
   const stage=run.stage;run.raid.end();run=null;
-  pay(stage);
+  // The last stage is reported through the errand's own hand-in; the others are thanked first.
+  if(stage<total)owed=stage;
+  pay(stage);if(stage<total)saveReceipts();
   hud.flash?.(stage>=total?t('waves.allCleared',{n:stage}):t('waves.cleared',{n:stage}));
   results([log.clear(id,stage)]);
  }
@@ -249,7 +256,7 @@ export function createWaveErrand({api,storage=()=>null,hud,content,results=()=>{
   get phase(){return run?.phase??null;},
   get lost(){return lost;},
   cleared,
-  bind(errands,storeKey,replay=false,fresh=false){stop();log=errands;replaying=replay;lost=false;key=storeKey?storeKey+':waves':STORE_KEY;loadReceipts();if(fresh&&receipts.size){receipts.clear();saveReceipts();}},
+  bind(errands,storeKey,replay=false,fresh=false){stop();log=errands;replaying=replay;lost=false;key=storeKey?storeKey+':waves':STORE_KEY;loadReceipts();if(fresh&&(receipts.size||owed)){receipts.clear();owed=0;saveReceipts();}},
   // What the giver says now, or null (offer, the last report: errands.js).
   talk(npc,mainDone){
    if(!ready()||!step.targets.includes(npc))return null;
@@ -257,6 +264,7 @@ export function createWaveErrand({api,storage=()=>null,hud,content,results=()=>{
    if(!onStep())return null;
    const done=cleared();if(done>=total)return null;
    if(run&&run.phase!=='warm')return {kind:'wave-hold',errand,dialogue:errand.wait};
+   if(owed&&owed===done)return {kind:'wave-thanks',errand,stage:done,dialogue:step.lines?.thanks??errand.wait};
    const stage=done+1;warm(stage);
    return {kind:'wave',errand,stage,dialogue:lost&&step.lines?.retry?step.lines.retry:step.stages[stage-1].line??errand.wait};
   },
@@ -265,6 +273,7 @@ export function createWaveErrand({api,storage=()=>null,hud,content,results=()=>{
    if(!talk||talk.errand!==errand||!errand)return false;
    if(talk.kind==='offer'){begin(1);return true;}
    if(talk.kind==='wave'){begin(talk.stage);return true;}
+   if(talk.kind==='wave-thanks'){owed=0;saveReceipts();refresh();return true;}
    return talk.kind==='wave-hold';
   },
   // The HUD line: "3/10단계 · 남은 마물 4" during a stage.

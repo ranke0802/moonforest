@@ -152,8 +152,17 @@ test('stages 1→10 are kept in the record, paid once, then reported for the fin
  g.after(g.talk());await g.winStage();
  assert.equal(g.errands.count('W01'),1);
  assert.deepEqual(g.paid,[['v03-errand-W01-1',60]]);
- // Talking during warm-up and again: the same stage, the band's line.
+ // Talking during warm-up and again: the same stage, the band's line. Each held stage is first
+ // thanked (that talk ends there and prepares no foes); the next talk brings the next wave.
  for(let n=2;n<=10;n++){
+  const thanks=g.talk();assert.equal(thanks.kind,'wave-thanks');assert.equal(thanks.stage,n-1);assert.equal(thanks.dialogue,'jeffrey-waves-thanks');
+  assert.ok(!g.raid.running,'no foes come with the thanks');assert.equal(g.waves.phase,null);
+  if(n===2){
+   // Reloaded between the stage and the thanks: still thanked first.
+   const again=createErrandLog({errands:ERRANDS,storage:g.storage});assert.ok(again.load());g.waves.bind(again,undefined);
+   assert.equal(g.waves.talk('youth',()=>true).kind,'wave-thanks');g.waves.bind(g.errands,undefined);
+  }
+  g.after(thanks);
   const row=g.talk();assert.equal(row.kind,'wave');assert.equal(row.stage,n);assert.equal(row.dialogue,STEP.stages[n-1].line);
   g.after(row);await g.winStage();assert.equal(g.errands.count('W01'),n,'stage '+n);
  }
@@ -182,6 +191,7 @@ test('a reward already paid is not paid again',async()=>{
 test('falling in a stage puts everything back as at the talk; cleared stages stay',async()=>{
  const g=errandGame();g.errands.accept('S01');
  g.after(g.talk());await g.winStage();// stage 1 cleared
+ g.after(g.talk());// Jeffrey's thanks
  g.player.position={x:-4,z:5};g.combat.hp=410;g.controller.stamina=55;g.bag.potion=4;g.gear['old-sword']={hp:38,wearUnits:5};
  const row=g.talk();g.after(row);await flush(30);
  // The fight: potions drunk, wear, then down.
@@ -208,7 +218,7 @@ test('leaving the village mid-stage cancels it without loss',async()=>{
 
 test('a talk cut short drops the foes prepared for it',async()=>{
  const g=errandGame();g.errands.accept('S01');
- g.after(g.talk());await g.winStage();
+ g.after(g.talk());await g.winStage();g.after(g.talk());// the thanks
  g.talk();await flush(20);assert.ok(g.raid.running);
  g.waves.update(.5,'village',false);g.waves.update(.5,'village',false);
  assert.ok(!g.raid.running);assert.equal(g.waves.phase,null);
@@ -282,4 +292,29 @@ test('the W01 page shows "n/10단계 · 남은 마물 k"; the light leads to Jef
   enemies.kill(enemies.made[0]);raid.update(.3);await flush(10);at();
   assert.match(document.body.textContent,/3\/10단계 · 남은 마물 4/);
  }finally{story.dispose();raid.dispose();}
+});
+
+// 2026-11-30 (user): the stages' goblins appeared inside the palisade. In 0.3 the village gate
+// stands at z 55.7 and the enemies may use the north exit road (main.js enemy travel rule), so
+// they must arrive outside the gate, on free ground, and only then march in.
+test('every stage\'s foes arrive outside the 0.3 village gate, on free ground',async t=>{
+ const limits=await import('../src/world-limits.js'),{villageTravelLimit}=await import('../src/map-travel.js');
+ const {ArenaNavigation}=await import('../src/navigation.js'),{villageGate}=await import('../src/v03/settlement-scenery.js');
+ limits.setWorldCharacter('warrior-v3');
+ limits.setEnemyTravelRule({limit:(position,normal)=>limits.VILLAGE_MAP?villageTravelLimit(position,normal+.5)-.5:normal});
+ t.after(()=>limits.setEnemyTravelRule(null));
+ const gateZ=Math.max(...villageGate.filter(part=>part.kind==='tower').map(part=>part.z));
+ const obstacles=villageGate.map(part=>({id:part.id,x:part.x,z:part.z,radius:Math.max(...(part.footprint??[1,1]))/2,height:4}));
+ for(const stage of [1,5,10]){
+  const {raid,enemies,world}=raidWorld();world.navigation=new ArenaNavigation(obstacles);
+  assert.ok(raid.begin(wavePlan(STEP,stage)));await flush(40);
+  assert.ok(enemies.made.length>0);
+  for(const handle of enemies.made){
+   // Where it was made (encounter.spawn is then set to its rally point at the palisade).
+   const {x,z}=handle.encounter.actor.position;
+   assert.ok(z>gateZ+1,`stage ${stage} ${handle.id} outside the gate (z ${z.toFixed(2)} > ${gateZ})`);
+   assert.ok(world.navigation.free({x,z},.42,limits.enemyLimitAt({x,z})),`${handle.id} on free ground`);
+  }
+  raid.stop?.();
+ }
 });

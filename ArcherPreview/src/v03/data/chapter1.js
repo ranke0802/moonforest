@@ -249,6 +249,11 @@ export const DIALOGUES=Object.freeze({
  'jeffrey-waves-hold':[
   {who:'제프리',text:'목책이에요! 놈들이 아직 남았어요!'},
  ],
+ // After a held stage (2026-11-30, user): thanks, and the talk ends; the next talk brings the next wave.
+ 'jeffrey-waves-thanks':[
+  {who:'제프리',text:'막았어요! 누나 덕분에 목책이 멀쩡해요. 고마워요.'},
+  {who:'제프리',text:'놈들이 다시 모이면 바로 알려 줄게요. 그때 또 부탁해요.'},
+ ],
  'jeffrey-waves-done':[
   {who:'제프리',text:'…다 막았어요. 열 번을, 정말로 다요.'},
   {who:'제프리',text:'요아힘 형이 지키던 목책을 누나가 지켜 줬네요. 고마워요, 누나.'},
@@ -576,7 +581,7 @@ export const ERRANDS=Object.freeze([
  // (500 gold) when it is reported to him.
  {id:'W01',giver:'youth',after:'M04',reward:{gold:500},title:'마물들이 몰려오고 있어요',offer:'jeffrey-waves-offer',wait:'jeffrey-waves-hold',done:'jeffrey-waves-done',steps:[
   {id:'waves',text:'목책에서 몰려오는 마물 막아내기',type:'waves',map:'village',targets:['youth'],at:{x:0,z:28,radius:11},from:{x:-1.2,z:58},maxAlive:6,
-   kinds:{goblin:'goblin-warrior',archer:'goblin-archer',elite:'hobgoblin-boss'},lines:{retry:'jeffrey-waves-retry'},stages:[
+   kinds:{goblin:'goblin-warrior',archer:'goblin-archer',elite:'hobgoblin-boss'},lines:{retry:'jeffrey-waves-retry',thanks:'jeffrey-waves-thanks'},stages:[
    {goblin:3,archer:0,elite:0,hp:1,damage:1,gold:60,line:'jeffrey-waves-early'},
    {goblin:4,archer:0,elite:0,hp:1,damage:1,gold:80,line:'jeffrey-waves-early'},
    {goblin:4,archer:1,elite:0,hp:1.1,damage:1,gold:100,potions:1,line:'jeffrey-waves-early'},
