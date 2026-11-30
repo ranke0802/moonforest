@@ -247,7 +247,7 @@ export function createSceneryStrikes(world,audio) {
       if(!hit)return null;
       const {record,point}=hit,material=strikeMaterial(record.placement,record.instance?.assetId??record.placement.asset);
       spent=true;
-      const absorbsHit=world.destruction?.melee(record,sample,player,radialCast);
+      const absorbsHit=world.destruction?.melee(record,sample,player,radialCast,point);
       if(material==='stone'){
         sparks??=sparkFan(world.scene);sparks.position.copyFrom(point);sparks.scaling.setAll(.58);
         sparks.material.emissiveColor.set(1,1,1);sparks.setEnabled(true);sparkTime=.14;

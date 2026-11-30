@@ -848,6 +848,10 @@ export function setupV03(api){
   // then (uploads keep moving) so the ambush wolf's preparation and the
   // prologue's own animation get the frame time.
   prepareGreatAttack,greatAttackFrame,resetGreatAttackFx,prepareHitMarks,
+  surfaceImpact(point,heavy){
+   if(state.screen!=='play'||story.sceneActive||!point)return;
+   if(hitMarks?.flash(heavy?'heavy':'light',point.x,point.y,point.z))hitMap=api.world?.mapId??null;
+  },
   // main.js, each warrior frame after the strike sample: the plain heavy's landing leaves a sword mark.
   strikeFrame(result,blade,feet,heading,attackBonus=0,strikeLift=0){
    if(state.screen!=='play'||story.sceneActive)return;

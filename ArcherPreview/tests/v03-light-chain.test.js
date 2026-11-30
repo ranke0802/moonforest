@@ -104,8 +104,14 @@ test('equipping the chain swaps the shield button: a throw instead of the guard;
   assert.equal(s.scene.onBeforeRenderObservable.observers.length,observers+1,'one before-render observer draws the links');
   assert.equal(s.shield.isEnabled(false),false,'the shield is hidden');assert.equal(s.rivet.isEnabled(false),false,'with its rivets and straps');
   const coil=chain.visual.coil;assert.equal(coil.parent,s.hand,'a small coil on the left hand');assert.ok(coil.isEnabled(false));
-  assert.equal(coil.geometry,chain.visual.chain.geometry,'the coil shares the link geometry');assert.equal(coil.material,chain.visual.chain.material,'and its material');
-  assert.equal(chain.visual.wrap.geometry,chain.visual.chain.geometry,'so do the rings');assert.equal(chain.visual.wrap.material,chain.visual.chain.material);
+  // A shared Geometry would bind the last mesh's 12 wrist matrices for all three draws.
+  const {chain:line,wrap,matrices,ringMatrices}=chain.visual;
+  assert.equal(coil.material,line.material);assert.equal(wrap.material,line.material);
+  for(const attr of ['world0','world1','world2','world3']){
+   assert.equal(line.getVertexBuffer(attr).getData(),matrices);
+   assert.equal(wrap.getVertexBuffer(attr).getData(),ringMatrices);
+   assert.equal(coil.getVertexBuffer(attr).getData().length,CHAIN_RULES.coilLinks*16);
+  }
   await chain.visual.preparation;
   assert.deepEqual(prepared,[['v03-light-chain','v03-light-chain-coil','v03-light-chain-rings']],'the shader is prepared on equip');
   assert.equal(chain.tap(),true);assert.equal(s.controller.action.state,'chainThrow');

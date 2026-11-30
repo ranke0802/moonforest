@@ -2162,7 +2162,10 @@ try {
     if(!versionRoute.worldRevision){
       const [{createDestruction},{heavyImpacts}]=await Promise.all([import('./v03/destruction.js'),import('./v03/heavy-impact.js')]);
       world.heavyImpacts=heavyImpacts;
-      world.onHeavyBodyContact=(position,speed)=>audio.play('v03_ride_ram_impact',{position,volume:Math.min(.8,speed/16)});
+      world.onHeavyBodyContact=(position,speed)=>{
+        world.v03?.surfaceImpact?.(position,true);
+        audio.play('v03_ride_ram_impact',{position,volume:Math.min(.8,speed/16)});
+      };
       world.destruction=createDestruction(world,{storage:journeyStorage,onNavigationChanged:()=>minimap.invalidate(world)});
       world.scene.onDisposeObservable.addOnce(()=>world.destruction.dispose());
       const {setupTownServices}=await import('./v03/town-services.js');

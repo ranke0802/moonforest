@@ -105,14 +105,18 @@ export function createDestruction(world,{storage,onNavigationChanged,progress=cr
 
   return {
     enter,leave,recordInstalled,
-    melee(record,sample,player,radialCast=false){
+    melee(record,sample,player,radialCast=false,contactPoint){
       const map=current,entry=map?.entries.get(record.placement.id);
       if(!entry||sample.actionId==null||map.id!==world.mapId||map.destroyed.has(entry.target.id))return false;
       // A charged attack is adjudicated at its impact, once, including this surface.
       // It must not recoil and cancel the cast against its intended breakable surface.
       if(radialCast)return true;
       entry.record=record;
-      return strike(map,entry,sample.actionId,sample.contacts.some(c=>c.window?.heavy)?3:1,player);
+      if(entry.lastAction===sample.actionId)return false;
+      const heavy=sample.contacts.some(c=>c.window?.heavy);
+      const broken=strike(map,entry,sample.actionId,heavy?3:1,player);
+      if(contactPoint)world.v03?.surfaceImpact?.(contactPoint,heavy);
+      return broken;
     },
     bodyImpact({obstacle,position,strength}){
       const map=current,id=obstacle?.id;

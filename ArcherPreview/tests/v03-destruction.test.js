@@ -56,3 +56,15 @@ test('a launched monster can collapse the designated building through a componen
  assert.deepEqual([...f.completed],[f.id]);assert.equal(body(f.id+'-rubble-0',12),false);
  assert.equal(f.poses.length,1);
 });
+
+test('only a damaging blade contact flashes at the struck surface, including a hit before collapse',async t=>{
+ const f=village(t);await finish();
+ const flashes=[],point={x:4,y:1,z:-26};
+ f.world.v03={surfaceImpact:(p,heavy)=>flashes.push([p,heavy])};
+ f.destruction.melee(f.record,hit(1),f.feet,false,point);
+ f.destruction.melee(f.record,hit(1),f.feet,false,point);
+ f.destruction.melee(f.record,hit(2,true),f.feet,false,point);
+ f.destruction.melee(f.record,hit(3,true),f.feet,true,point);
+ assert.deepEqual(flashes,[[point,false],[point,true]]);
+ assert.equal(f.completed.size,0);
+});

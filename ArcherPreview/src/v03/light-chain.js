@@ -17,7 +17,7 @@
 //   flight). A new chain that takes hold lets the old one go; one that misses lets the warrior fall.
 // - A miss flies the full 30 m, its head falls for a moment and the chain comes back with its sag.
 // Drawing: one mesh of thin instances of one link geometry (two lines at most), one mesh of rings for
-// the bound foe, both bounded, one emissive material; a small coil on the left hand shares both (the
+// the bound foe, both bounded, one emissive material; a small coil on the left hand shares the material (the
 // shield is hidden while the chain is worn). The links are written before render, after the animation
 // and the pose layers, from the hand's final pose. Idle: neither mesh draws.
 // Lifetime: created when the chain is worn on a map (boot.js), its shader prepared then; everything
@@ -118,12 +118,15 @@ function coilMatrices(count){
 }
 const defaultPrepare=meshes=>prepareModelShaders({meshes},{includeInstanceVariants:false,keepPrograms:false});
 
-// The chain lines (one mesh), the rings on a bound foe (one mesh) and the coil, over one geometry
+// The chain lines (one mesh), the rings on a bound foe (one mesh) and the coil, using the same link shape
 // and one material. Lines and rings are written between begin() and end().
 export function createChainVisual(scene,{cave=false,links=CHAIN_RULES.links,lines=2,coilLinks=CHAIN_RULES.coilLinks,
  rings=CHAIN_RULES.rings,ringLinks=CHAIN_RULES.ringLinks,prepare=defaultPrepare}={}){
  const chain=new Mesh('v03-light-chain',scene),coil=new Mesh('v03-light-chain-coil',scene),wrap=new Mesh('v03-light-chain-rings',scene),material=chainMaterial(scene,cave);
- linkGeometry().applyToMesh(chain);chain.geometry.applyToMesh(coil);chain.geometry.applyToMesh(wrap);
+ // Babylon stores thin-instance world0..3 attributes on Geometry. Each draw needs its own
+ // geometry so the wrist coil cannot replace the flight or binding ring matrices.
+ const shape=linkGeometry();
+ for(const mesh of [chain,coil,wrap])shape.applyToMesh(mesh);
  const capacity=links*lines,ringCapacity=rings*ringLinks,matrices=new Float32Array(capacity*16),ringMatrices=new Float32Array(ringCapacity*16),coilData=coilMatrices(coilLinks);
  for(const mesh of [chain,coil,wrap]){mesh.material=material;mesh.isPickable=false;mesh.receiveShadows=false;mesh.checkCollisions=false;}
  // World-space instances: no culling box to keep in step, never culled while shown.
