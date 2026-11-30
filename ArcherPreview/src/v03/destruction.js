@@ -110,23 +110,47 @@ export function createDestruction(world,{storage,onNavigationChanged,progress=cr
     for(const record of world.villagePrepared?.records??[])recordInstalled(record);
   }
 
-  function forwardContact(records,player,heading){
+  function cacheColliders(map,nav){
+    if(map.waveNav===nav)return;
+    map.waveNav=nav;
+    for(const entry of map.targets){
+      const {target,colliders}=entry;
+      colliders.length=0;
+      for(const obstacle of nav?.obstacles??[]){
+        if(obstacle.id===target.id||target.kind==='house'&&obstacle.id?.startsWith(target.id+'-')&&/^\d+$/.test(obstacle.id.slice(target.id.length+1)))colliders.push(obstacle);
+      }
+    }
+  }
+
+  const swingDelta={x:0,z:0},swingEnd={x:0,z:0};
+  function forwardContact(records,player,heading,reach=1.5){
     const map=current;
     if(!map||map.id!==world.mapId||!records.some(r=>map.entries.has(r.placement.id)))return null;
-    const delta={x:1.5*Math.sin(heading),z:1.5*Math.cos(heading)};
-    const end={x:player.x+delta.x,z:player.z+delta.z};
+    const fx=Math.sin(heading),fz=Math.cos(heading);
+    swingDelta.x=reach*fx;swingDelta.z=reach*fz;
+    swingEnd.x=player.x+swingDelta.x;swingEnd.z=player.z+swingDelta.z;
     let first=null,time=Infinity;
-    for(const obstacle of world.navigation?.segmentObstacles?.(player,end)??[]){
-      const contact=sweepObstacle(player,delta,obstacle,.015);
+    for(const obstacle of world.navigation?.segmentObstacles?.(player,swingEnd)??[]){
+      const contact=sweepObstacle(player,swingDelta,obstacle,.015);
       if(contact&&contact.time<time){first=obstacle;time=contact.time;}
+    }
+    // Some small props have no movement collider. Use their authored footprint only
+    // up to the first solid along the swing, including cover that cannot break.
+    if(world.navigation?.obstacles){
+      cacheColliders(map,world.navigation);
+      for(const entry of map.targets){
+        if(entry.colliders.length||!entry.record||!records.includes(entry.record)||map.destroyed.has(entry.target.id))continue;
+        const distance=rayDistance(entry.fallback,player.x,player.z,fx,fz);
+        if(distance<=reach&&distance/reach<time){time=distance/reach;first=entry.target;}
+      }
     }
     if(!first)return null;
     for(const entry of map.entries.values()){
       const {target,record}=entry;
       if(first.id!==target.id&&!(target.kind==='house'&&first.id?.startsWith(target.id+'-')))continue;
-      if(!record||record.authoredSuppressed||!records.includes(record)||map.destroyed.has(target.id)||
+      if(!record||record.authoredSuppressed||record.root?.isEnabled?.()===false||!records.includes(record)||map.destroyed.has(target.id)||
         record.max.y<player.y-.2||record.min.y>player.y+1.6)return null;
-      return {record,point:{x:player.x+delta.x*time,y:Math.max(record.min.y,Math.min(record.max.y,player.y+.8)),z:player.z+delta.z*time}};
+      return {record,point:{x:player.x+swingDelta.x*time,y:Math.max(record.min.y,Math.min(record.max.y,player.y+.8)),z:player.z+swingDelta.z*time}};
     }
     return null;
   }
@@ -150,15 +174,7 @@ export function createDestruction(world,{storage,onNavigationChanged,progress=cr
     waveContact(x,z,fx,fz,length,groundY,air,out){
       const map=current;if(!map||map.id!==world.mapId)return;
       const nav=world.navigation;
-      if(map.waveNav!==nav){
-        map.waveNav=nav;
-        for(const entry of map.targets){
-          const {target,colliders}=entry;colliders.length=0;
-          for(const o of nav?.obstacles??[]){
-            if(o.id===target.id||target.kind==='house'&&o.id?.startsWith(target.id+'-')&&/^\d+$/.test(o.id.slice(target.id.length+1)))colliders.push(o);
-          }
-        }
-      }
+      cacheColliders(map,nav);
       let best=length;
       for(let i=0;i<map.targets.length;i++){
         const e=map.targets[i],r=e.record;

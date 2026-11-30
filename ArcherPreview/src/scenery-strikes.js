@@ -249,22 +249,22 @@ export function createSceneryStrikes(world,audio) {
       }
       if(!near.length)return null;
       let hit=bladeContact(world,near,sample,scratch);
-      if(!hit && world.destruction && state==='judgment' && !radialCast && Number.isFinite(heading) &&
-        sample.contacts.some(contact=>contact.window?.heavy) &&
-        near.some(record=>world.destruction.reachableLowStone(record,player))){
-        // The standing finisher passes above knee-high stones. Test its short downward reach
-        // against actual surfaces so a fence or another prop in front still takes precedence.
+      const lightSwing=state==='slash'||state==='attack';
+      const finisher=state==='judgment'&&sample.contacts.some(contact=>contact.window?.heavy);
+      const groundSwing=!radialCast&&Number.isFinite(heading)&&(lightSwing||finisher);
+      if(!hit && groundSwing && world.destruction && near.some(record=>world.destruction.reachableLowStone(record,player))){
+        // Standing swings pass above low stones. Check the downward segment against cover too.
         const {ray}=scratch;
         ray.origin.set(player.x,player.y+.9,player.z);
         ray.direction.set(Math.sin(heading),-.55,Math.cos(heading)).normalize();
-        ray.length=1.65;
+        ray.length=lightSwing?1.35:1.65;
         const low=nearestSceneryFace(world,near,scratch);
         if(low && world.destruction.reachableLowStone(low.record,player))hit=low;
       }
-      if(!hit && state==='judgment' && Number.isFinite(heading) && sample.contacts.some(c=>c.window?.heavy)){
+      if(!hit && groundSwing){
         // Match the front solid that actually stopped the player's feet, including a sloped face
         // whose painted triangles lie behind its movement collider.
-        hit=world.destruction?.forwardContact?.(near,player,heading);
+        hit=world.destruction?.forwardContact?.(near,player,heading,lightSwing?1.15:1.5);
       }
       if(!hit)return null;
       const {record,point}=hit,material=strikeMaterial(record.placement,record.instance?.assetId??record.placement.asset);

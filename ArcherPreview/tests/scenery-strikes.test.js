@@ -91,7 +91,7 @@ test('only the contacted instance reacts, once per swing; geometry, pool and mat
   fx.dispose();scene.dispose();engine.dispose();
 });
 
-test('standing finisher reaches the low forest stone only in front and through a clear path',async t=>{
+test('grounded light swings and the finisher reach a low stone only in front and through a clear path',async t=>{
   const engine=new NullEngine(),scene=new Scene(engine);
   const target=DESTRUCTIBLES.find(row=>row.kind==='stone');
   const {x,z}=target;
@@ -119,13 +119,25 @@ test('standing finisher reaches the low forest stone only in front and through a
   }
   assert.equal(swing(),null,'fence intercepts the downward reach');
   fence.root.setEnabled(false);
-  for(const options of [{heading:0},{heading:Math.PI/2},{range:3},{state:'attack'},{heavy:false},{charged:true}]){
+  for(const options of [{heading:0},{heading:Math.PI/2},{range:3},{state:'shieldPush'},{heavy:false},{charged:true}]){
     assert.equal(swing(options),null,JSON.stringify(options));
   }
   world.navigation={segmentObstacles:()=>[{id:'other-wall',x,z:z+.9,radius:.13,height:2,shape:'circle'}]};
   assert.equal(swing(),null,'intervening collision wall');
+  const obstacle={id:'cover',shape:'circle',radius:.10,x,z:z+.8};
+  world.navigation={obstacles:[obstacle],segmentObstacles:()=>[obstacle]};
+  const position=new Vector3(x,0,z+1.1);
+  const contact=()=>world.destruction.forwardContact([stone],position,Math.PI,1.15);
+  assert.equal(contact(),null,'cover in front of a walkable stone blocks the light swing');
+  world.navigation={obstacles:[],segmentObstacles:()=>[]};
+  assert.equal(contact()?.record,stone,'a short light swing reaches its authored footprint');
+  assert.equal(world.destruction.forwardContact([stone],position,0,1.15),null,'behind the warrior');
+  position.z+=2;
+  assert.equal(contact(),null,'outside light reach');
   world.navigation=null;
   assert.deepEqual(broken,[]);
+  assert.equal(swing({state:'slash',heavy:false}),'stone');
+  assert.deepEqual(broken,[],'one light swing cracks the stone');
   assert.equal(swing(),'breakable');
   assert.deepEqual(broken,[target.id]);
   assert.equal(swing(),null,'already destroyed');
