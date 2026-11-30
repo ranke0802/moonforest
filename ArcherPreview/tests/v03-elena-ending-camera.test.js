@@ -8,6 +8,7 @@ import {createElenaFight,ELENA_FIGHT} from '../src/v03/elena-fight.js';
 import {CaveCameraGuard,caveCameraBlocked,prepareCaveCameraField} from '../src/witch-cave-camera.js';
 import {createWitchCaveTerrain} from '../src/witch-cave-terrain.js';
 import * as chapter1 from '../src/v03/data/chapter1.js';
+import {caveFogFallback} from '../src/cave-fog-binding.js';
 
 const E=ELENA_FIGHT.ending,DT=1/30,CLIP=5.2;
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -133,6 +134,8 @@ test('cut short (a map change mid-turn, a stop while she lies still, dispose): t
   const r=rig();
   try{
    const counts=()=>[r.scene.meshes.length,r.scene.materials.length,r.scene.geometries.length,r.scene.textures.length,r.scene.transformNodes.length].join('/');
+   // The cave's 1x1 fog fallback is one per scene (cave-fog-binding.js, freed with the scene); the limbs share it.
+   caveFogFallback(r.scene);
    const shapes=counts();await r.tick(1);r.witch.brain.hp=0;await r.tick(Math.round(seconds/DT));
    assert.equal(r.fight.inspect().fall,'collapse',label);assert.notEqual(r.camera.fov,r.before.fov,label+': the cut had moved the lens');
    if(seconds>CLIP)assert.equal(typeof r.witch.storyHold,'function',label+': she was held still');
