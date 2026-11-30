@@ -97,7 +97,7 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
   const transferring=()=>phase==='mounting'||phase==='dismounting';
   const locksRider=()=>phase==='approaching'||transferring();
   let gallopRemaining=0, gallopStrength=0, trail=null, chargeFx=null;
-  // Run: the held run input (dodge button / Space), a sustained faster gait with
+  // Run: the held run input (dodge button / Shift in 0.3), a sustained faster gait with
   // no charge effects or contact. Charge: the attack input only (2026-11-27).
   let runHeld=false, runStrength=0, launchPending=false, endPending=false, rams=0;
   const ram=createRidingRam({random});

@@ -13,10 +13,19 @@ export const PLAYER_STRIKES={
   judgment:[{id:'jump-cut',from:.94,to:JUDGMENT_CONTACT_END,damage:64,heavy:true,burst:[20,20,24],interval:.055}],
   shieldPush:[{id:'shield-push',from:1.10,to:1.15,damage:10,stun:1.5}],
 };
+// 0.3 jump: how far the player's model is lifted above its feet (v03/jump-pose.js). The shield is
+// judged as if on the ground, so an air guard blocks what the same guard blocks standing.
+// 0.2 never sets it (0).
+let guardLift=0;
+export function setPlayerGuardLift(value){guardLift=Number.isFinite(value)&&value>0?value:0;}
+export function playerGuardLift(){return guardLift;}
+const liftedFrom=new Vector3(),liftedTo=new Vector3();
 /** Clip-time sweeps are clipped to the strike window, including slow frames at 2x. */
 export class PlayerStrikeSampler{
   reset(){this.last=null;}
-  sample(result,sword,shield,multiHit=true,heading=0,attackBonus=0,dimensions=LEGACY_PLAYER_DIMENSIONS){
+  // lift (0.3 jump): metres the model is above its feet; the blade is judged that much lower,
+  // so a slash in the air meets the foes it would meet on the ground. The trail adds it back.
+  sample(result,sword,shield,multiHit=true,heading=0,attackBonus=0,dimensions=LEGACY_PLAYER_DIMENSIONS,lift=0){
     // A pressed/held shield only blocks. The outgoing push belongs to a
     // released short tap, even if a slow frame crosses its strike window.
     if(result.actionId==null||result.staggered||result.state==='dodge'||result.shieldPending||result.guarding){this.reset();return null;}
@@ -29,6 +38,7 @@ export class PlayerStrikeSampler{
     const reach=hitScale.playerStrike;
     if(reach!==1){if(result.state==='shieldPush'){local[0][0]*=reach;local[1][0]*=reach;}else local[1]=local[0].map((v,i)=>v+(local[1][i]-v)*reach);}
     const blade=local.map(p=>Vector3.TransformCoordinates(Vector3.FromArray(p),node.getWorldMatrix()).asArray());
+    if(lift>0)for(const point of blade)point[1]-=lift;
     const last=this.last?.actionId===result.actionId?this.last:null,from=last?.time??result.clipTime;
     const strikes=!multiHit&&result.state==='attack'?[{id:'thrust-cut',from:.55,to:1.65,damage:18,interruptsBoss:false}]:PLAYER_STRIKES[result.state];
     const windows=(strikes?.filter(w=>result.clipTime>=w.from&&from<=w.to)||[])
@@ -53,6 +63,7 @@ export function segmentBoxHit(a,b,min,max){
 }
 export function shieldIntercepts(from,to,shield){
   if(!shield)return false;shield.computeWorldMatrix(true);
+  if(guardLift>0){liftedFrom.copyFrom(from);liftedFrom.y+=guardLift;liftedTo.copyFrom(to);liftedTo.y+=guardLift;from=liftedFrom;to=liftedTo;}
   const inverse=shield.getWorldMatrix().clone().invert(),a=Vector3.TransformCoordinates(from,inverse).asArray(),b=Vector3.TransformCoordinates(to,inverse).asArray();
   // Rear contacts do not count as a block, and the shield must actually lie in the path.
   if(a[2]<.10||b[2]>a[2])return false;

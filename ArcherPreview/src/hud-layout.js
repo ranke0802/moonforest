@@ -46,6 +46,8 @@ export const HUD_GROUPS=Object.freeze([
   ['authoredInteraction','.authored-interaction-button','상호작용',false,.6,2],
   ['authoredDialog','.authored-interaction-dialog','상호작용 창',false,.6,1.4],
   ['streamLoading','#stream-loading','추가 로딩 표시',false,.6,2],
+  // 0.3 only (moonforest-0.3.html): absent elsewhere, so nothing is placed there.
+  ['jump','#jump-button','점프',false,.85,1.25],
 ].map(([id,selector,label,locked,min])=>Object.freeze({id,selector,label,locked,min,max:5})));
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 // 0.3 enlarges HUD panels with CSS zoom on large PC windows (v03/ui-scale.js).
@@ -53,10 +55,10 @@ const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 // its own translate lengths, so written offsets are divided by its zoom, and
 // the responsive scale is taken on the window as the zoomed panels see it.
 const cssZoom=node=>{const zoom=node?.currentCSSZoom;return zoom>0&&Number.isFinite(zoom)?zoom:1;};
-const combatControls=new Set(['shield','potion','dodge','attack']);
+const combatControls=new Set(['shield','potion','dodge','attack','jump']);
 // Nested elements inherit their parent's responsive scale. The saved scale is
 // still an independent multiplier so an edited HUD follows later resizes.
-const responsiveGroups=new Set(['health','gold','quest','tools','map','diagnostics','shield','potion','dodge','attack','boss','brand']);
+const responsiveGroups=new Set(['health','gold','quest','tools','map','diagnostics','shield','potion','dodge','attack','boss','brand','jump']);
 export function responsiveHudScale(viewport){
   if(!viewport?.width||!viewport?.height)return 1;
   return clamp(Math.min(viewport.width/1280,viewport.height/720),.8,1.2);

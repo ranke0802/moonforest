@@ -24,7 +24,7 @@ export default {
   'char.skill.endurance':'지구력',
   'char.skillText.weaponCare':'검이 적중해 내구도 1이 닳기까지 필요한 횟수가 단계마다 5회 늘어납니다. 기본은 10회입니다.',
   'char.skillText.guardTraining':'단계마다 방어력이 1 증가합니다.',
-  'char.skillText.endurance':'단계마다 스태미나 회복 속도가 2% 증가합니다.',
+  'char.skillText.endurance':'단계마다 스태미나 회복 속도가 2% 증가합니다.','char.skill.doubleJump':'이단 점프','char.skillText.doubleJump':'점프 중에 점프를 한 번 더 누르면 다시 도약하며 방향키 쪽으로 앞구르기하듯 몸을 돌립니다. 점프마다 한 번, 스태미나 5를 씁니다.','guide.jump':'점프','guide.jumpKeys':'Space · 공중에서 한 번 더: 이단 점프(스킬)','guide.jumpTouch':'점프 버튼 · 공중에서 한 번 더: 이단 점프(스킬)','guide.air':'공중 동작','guide.airKeys':'J 공중 베기(점프마다 한 번) · J 길게 낙하 강타 · F 공중 방어','guide.airTouch':'검 버튼: 공중 베기 · 길게: 낙하 강타 · 방패 버튼: 공중 방어',
   'char.skill.passive':'패시브',
   'char.skill.points':'남은 SP {n}',
   'char.skill.rank':'{rank}/{max}',

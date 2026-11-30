@@ -316,7 +316,7 @@ html[lang=en]{--v03-font:MoonforestUI,'Segoe UI',sans-serif}
 .v03-language.is-current{border-color:var(--v03-gold)}
 .v03-settings-game{width:100%;margin-top:6px}
 /* Tutorial locks: controls a lesson does not use are dimmed and inert. */
-html[data-v03-lock~=attack] #attack-button,html[data-v03-lock~=dodge] #dodge-button,html[data-v03-lock~=guard] #guard-button,html[data-v03-lock~=potion] #potion-button{opacity:.22!important;filter:grayscale(1);pointer-events:none}
+html[data-v03-lock~=attack] #attack-button,html[data-v03-lock~=dodge] #dodge-button,html[data-v03-lock~=guard] #guard-button,html[data-v03-lock~=potion] #potion-button,html[data-v03-lock~=jump] #jump-button{opacity:.22!important;filter:grayscale(1);pointer-events:none}
 .mf-potion-bar{display:none}
 #app[data-potion-slots][data-hud-input=pc] .action-controls[data-character] #potion-button{display:none}
 #app[data-potion-slots][data-hud-input=pc] .mf-potion-bar{position:absolute;left:calc(env(safe-area-inset-left) + var(--hud-v1-edge));bottom:calc(env(safe-area-inset-bottom) + 22px);display:flex;gap:4px;pointer-events:auto}
@@ -936,3 +936,13 @@ html[data-v03-combat] .v03-quest-held{display:-webkit-box;-webkit-box-orient:ver
 #guard-button>.v03-chain-badge>.v03-chain-cool{position:absolute;inset:0;display:block;background:#090a14c4;transform-origin:50% 100%}
 #guard-button>.v03-chain-badge>.v03-chain-cool[hidden]{display:none}
 #app[data-raster-hud][data-hud-input=pc] #guard-button>.v03-chain-badge{left:20px;width:28px;height:28px}
+
+/* 0.3 jump (2026-11-30): touch only, a small disc left of the dodge button; every other button keeps
+   its place. PC jumps with Space (key hints). Press feedback is transform/opacity on the small face. */
+#app #jump-button{display:none}
+#app[data-raster-hud][data-hud-input=touch] .action-controls[data-character] #jump-button:not([hidden]){position:absolute;display:block;left:calc(79% - var(--hud-v1-small,64px) * 1.02);top:88.5%;right:auto;bottom:auto;width:calc(var(--hud-v1-small,64px) * .78);min-width:44px;aspect-ratio:1;height:auto;transform:translate(-50%,-50%)!important;padding:0;border:0;background:none;box-shadow:none;pointer-events:auto;color:var(--mf-disc-ink);touch-action:none}
+#app #jump-button .jump-face{position:absolute;inset:6%;display:grid;place-items:center;border-radius:50%;border:2px solid var(--mf-disc-rim);background:var(--mf-disc-face);opacity:var(--mf-touch-art)}
+#app #jump-button:active .jump-face{opacity:var(--mf-touch-art-press);transform:scale(var(--mf-press-scale))}
+#app #jump-button .jump-face svg{width:54%;height:auto;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#app #jump-button>span,#app #jump-button>kbd{display:none}
+#app #jump-button:disabled .jump-face{opacity:calc(var(--mf-touch-art) * .55)}

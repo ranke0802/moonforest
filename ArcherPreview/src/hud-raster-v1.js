@@ -15,7 +15,8 @@ export const HUD_RASTER_SPRITES=Object.freeze({
 });
 export function hudRasterFrame({held=false,elapsed=0,released=false}={}){return released?(elapsed<70?'release':'idle'):held?(elapsed<45?'press':'held'):'idle';}
 
-export function setupHudRasterV1({root,touchDevice=false,now=()=>performance.now(),onLayoutChange=()=>{}}={}){
+// keys: per-sprite key codes in place of HUD_RASTER_SPRITES' (0.3: the dodge is Shift).
+export function setupHudRasterV1({root,touchDevice=false,now=()=>performance.now(),onLayoutChange=()=>{},keys=null}={}){
  if(!root)return {update(){},refresh(){},clear(){},dispose(){}};
  if(instances.has(root))return instances.get(root);
  const doc=root.ownerDocument,win=doc.defaultView,entries=new Map(),sources=new Map(),cleanups=[],owned=[];
@@ -51,7 +52,7 @@ export function setupHudRasterV1({root,touchDevice=false,now=()=>performance.now
  listen(win,'pointerup',event=>finish('pointer:'+event.pointerId),true);
  listen(win,'pointercancel',event=>finish('pointer:'+event.pointerId,true),true);
  for(const type of ['pointercancel','lostpointercapture'])listen(root,type,event=>finish('pointer:'+event.pointerId,true),true);
- listen(doc,'keydown',event=>{if(event.repeat||/INPUT|TEXTAREA|SELECT/.test(event.target?.tagName)||doc.querySelector('dialog[open]'))return;const target=entryFor(event.target),entry=target&&['Enter','Space'].includes(event.code)?target:[...entries.values()].find(entry=>HUD_RASTER_SPRITES[entry.name].key===event.code);begin(entry,'key:'+event.code);},true);
+ listen(doc,'keydown',event=>{if(event.repeat||/INPUT|TEXTAREA|SELECT/.test(event.target?.tagName)||doc.querySelector('dialog[open]'))return;const target=entryFor(event.target),entry=target&&['Enter','Space'].includes(event.code)?target:[...entries.values()].find(entry=>keys?.[entry.name]?keys[entry.name].includes(event.code):HUD_RASTER_SPRITES[entry.name].key===event.code);begin(entry,'key:'+event.code);},true);
  listen(doc,'keyup',event=>finish('key:'+event.code),true);
  listen(win,'blur',clear);listen(win,'pagehide',clear);listen(win,'orientationchange',clear);
  listen(root,'focusout',event=>{const entry=entryFor(event.target);if(entry)for(const source of [...entry.sources])if(source.startsWith('key:'))finish(source,true);});

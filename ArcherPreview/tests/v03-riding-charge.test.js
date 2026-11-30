@@ -153,7 +153,7 @@ test('mounted controls name the run and the charge apart in every language',asyn
     assert.equal(h.root.querySelector('#attack-button').getAttribute('aria-label'),words.charge);
     assert.equal(h.root.querySelector('#attack-button').title,words.charge+' (J)');
     assert.equal(h.root.querySelector('#dodge-button').getAttribute('aria-label'),words.run);
-    assert.equal(h.root.querySelector('#dodge-button').title,words.run+' (Space)');
+    assert.equal(h.root.querySelector('#dodge-button').title,words.run+' (Shift)');
     assert.equal(h.notices.at(-1),ridingLesson(words));assert.match(h.notices.at(-1),/\n.+\n/,lang+': the lesson comes in three lines');
     h.ride.dispose();
   }

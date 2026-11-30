@@ -30,6 +30,7 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
   if(c){
    c.staminaRecoveryScale=economy.regen;
    c.greatAttackLevel=s.progression.skills.greatAttack;
+   c.doubleJumpLevel=s.progression.skills.doubleJump??0;
    world.v03?.prepareGreatAttack?.(c.greatAttackLevel);
   }
   syncDurability();

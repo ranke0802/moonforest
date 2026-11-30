@@ -96,7 +96,8 @@ import { loadVillageTrainingTarget } from './village-training.js';
 import { GOBLIN_MOTIONS } from './goblin-spec.js';
 import { BOSS_ACTIVE_MOTIONS } from './boss-spec.js';
 import {createSceneryStrikes} from './scenery-strikes.js';
-import { PlayerStrikeSampler, PLAYER_STRIKE_AIM_YAW, PLAYER_STRIKES } from './player-strikes.js';
+import { PlayerStrikeSampler, PLAYER_STRIKE_AIM_YAW, PLAYER_STRIKES, setPlayerGuardLift } from './player-strikes.js';
+import {createJumpPose} from './v03/jump-pose.js';
 import {createSwordTrail,setupSwordTrailSettings} from './sword-trail.js';
 import {configurePlayerSize,playerDimensions,WARRIOR_DIMENSIONS} from './player-dimensions.js';
 import { createDamageNumbers } from './damage-numbers.js';
@@ -177,7 +178,7 @@ audio.bindUnlock(document);
 const loading = $('#loading');
 const loadingView=createLoadingView();
 // The hit/death test buttons exist only in development on 0.3 (v03/dev-controls.js).
-const buttons = ['#run-button', '#attack-button', '#hit-button', '#death-button', '#guard-button', '#dodge-button'].map($).filter(Boolean);
+const buttons = ['#run-button', '#attack-button', '#hit-button', '#death-button', '#guard-button', '#dodge-button', '#jump-button'].map($).filter(Boolean);
 const validCharacters = ['archer', 'warrior', 'warrior-v2', 'warrior-v3', 'warrior-plains', 'warrior-v4', 'warrior-v5'];
 const versionRoute=releaseRoute(location.href),releaseEnabled=versionRoute.enabled;
 const splitUploadOverride=splitUploadPreference(location.search); // before the route rewrites the address
@@ -297,6 +298,15 @@ function applyAdaptiveShadows(){
 function applyAdaptivePerformance(){try{globalThis.localStorage?.setItem(ADAPTIVE_LEVEL_KEY,String(adaptivePerformance.level));}catch{/* storage optional */}applyRenderQuality();if(world){applyPlainsViewDistance(world,effectivePlainsView(plainsViewDistanceControl.value));applyAdaptiveRange(world,adaptivePerformance.settings.rangeScale);world.detailCullRange=adaptivePerformance.settings.detailRange??0;}applyAdaptiveShadows();}
 let rollDirection={x:0,z:1};
 const strikeSampler=new PlayerStrikeSampler();
+// 0.3 jump (v03/jump-pose.js): the lift node's pose layer for the loaded player, and a scratch anchor.
+let jumpPose=null;const jumpBefore=new Vector3();
+// Existing action sounds (no new audio): the push, the roll, the landing; the plunge drop swings.
+const jumpEffects={
+  onTakeoff(){audio.play('jump',{position:actor.position,volume:.5});},
+  onDouble(){audio.play('roll',{position:actor.position,volume:.6});},
+  onPlunge(){audio.play('slash_heavy',{position:actor.position});},
+  onLand(view,plunged,strength){audio.play('land',{position:actor.position,volume:plunged?1:.3+.35*strength});},
+};
 let equipment, equipmentStorage;
 try { equipmentStorage = localStorage; } catch { /* Private browsing can disable storage. */ }
 const v03RawStorage=equipmentStorage;
@@ -684,6 +694,14 @@ const actions = {
     return input?.dodgeSprintGesture?.begin(source,{pointerType});
   },
   cancelDodgeInput(source){world?.riding?.setRunHeld?.(false);return input?.dodgeSprintGesture?.cancel(source);},
+  // 0.3: Space jumps, Shift is the dodge/sprint press (input.js). 0.2 keeps Space for the dodge.
+  jumpKeys(){return !!controller?.jump;},
+  jump(){
+    if(!ready||!isV2()||!controller?.jump||!allowed('jump')||(boss?.active&&!boss.playerAlive)||boss?.playerHp<=0)return false;
+    if(world?.riding?.active||elenaReview||world.v03?.blocksGame||world.v03?.story?.dialogueOpen||world.v03?.story?.sceneActive)return false;
+    const direction=dodgeDirection(world.v03?.pilotMovement??input.value(),world.camera.alpha,actor.rotation.y);
+    return controller.requestJump(direction);
+  },
   isHudDodgeHeld(pointerType){return input?.dodgeSprintGesture?.hasTouchHud(pointerType)??false;},
   potionSlotsEnabled(){return !!world?.v03?.playing&&!!townServices;},
   potion(slot) {
@@ -905,7 +923,7 @@ async function loadCharacter() {
     await migrateCachedGlb(config, manifestUrl);
     const modelUrl = new URL(config.model, manifestUrl);
     const rootUrl = new URL('.', modelUrl).href;
-    meleeAim?.reset();meleeAim=null;swordTrail?.clear();if (animator) animator.dispose();
+    meleeAim?.reset();meleeAim=null;jumpPose?.dispose();jumpPose=null;setPlayerGuardLift(0);swordTrail?.clear();if (animator) animator.dispose();
     equipment?.dispose(); equipment = null;
     if (container) { for (const mesh of container.meshes) world.shadows.removeShadowCaster(mesh, false); container.dispose(); }
     boss?.combat?.v02Impact?.reset();
@@ -930,6 +948,12 @@ async function loadCharacter() {
       const carrier=new TransformNode('player-v02-impact-carrier',world.scene);
       carrier.parent=actor;actor.metadata={...actor.metadata,moonforestV02ImpactCarrier:carrier};
       playerModelParent=carrier;
+    }
+    if(world.gameplayV03){
+      // 0.3 jump: height and somersault below the ground anchor (v03/jump-pose.js). Disposed with the actor.
+      const jumpLift=new TransformNode('player-jump-lift',world.scene);
+      jumpLift.parent=playerModelParent;playerModelParent=jumpLift;
+      actor.metadata={...actor.metadata,jumpLift};
     }
     if(world.gameplayV03){
       const saddle=new TransformNode('rider-saddle-offset',world.scene);
@@ -978,6 +1002,12 @@ async function loadCharacter() {
     swordNode = container.transformNodes.find(node => node.name === 'Golden_Oathblade') || container.meshes.find(node => node.name === 'Golden_Oathblade');
     boss.playerNodes=Object.fromEntries(container.transformNodes.map(node=>[node.name,node]));
     if(isV2())meleeAim=new PlayerMeleeAim(container);
+    // 0.3: the controller jumps; the pose layer lives as long as this player (released above on reload).
+    if(isV2()&&world.gameplayV03&&actor.metadata?.jumpLift){
+      controller.enableJump();
+      jumpPose=createJumpPose({scene:world.scene,actor,lift:actor.metadata.jumpLift,nodes:container.transformNodes,animator,mapId:()=>world?.mapId});
+      jumpPose.adoptClips(container.animationGroups);
+    }
     attackSources.clear();attackPointerTypes.clear(); shotTarget = null; shotActionId = null; hiddenArrowForAction = null;
     projectiles.clear();
     animator.transition('idle', { clipTime: 0, loop: true });
@@ -997,14 +1027,15 @@ async function loadCharacter() {
     if($('.secondary-actions')){$('.secondary-actions').hidden = isWarrior();
     $('#hit-button').hidden = isWarrior(); $('#death-button').hidden = isWarrior();}
     $('.keyboard-hint strong').textContent = tr(isWarrior() ? '달리기 이동' : '이동');
-    $('.keyboard-hint small').textContent = isV2() ? 'J 공격 · 길게 심판 · F 짧게 밀치기 / 길게 방어 · Space 짧게 회피 / 길게 질주' : isWarrior() ? 'J 공격 · 공격 후 이동 재개' : 'Shift 달리기 · J 공격';
+    $('.keyboard-hint small').textContent = tr(isV2() ? (world.gameplayV03?'J 공격 · 길게 심판 · F 짧게 밀치기 / 길게 방어 · Space 점프 · Shift 짧게 회피 / 길게 질주':'J 공격 · 길게 심판 · F 짧게 밀치기 / 길게 방어 · Space 짧게 회피 / 길게 질주') : isWarrior() ? 'J 공격 · 공격 후 이동 재개' : 'Shift 달리기 · J 공격');
     $('#attack-label').textContent = isWarrior() ? '검 공격' : '활 공격';
     $('#attack-hint').textContent = isV2() ? '짧게 일반 · 길게 심판 · J' : isWarrior() ? '길게 눌러 연속 검술 · J' : '길게 눌러 연사 · J';
     $('#attack-button').title = isV2() ? '짧게 누르면 일반 공격 · 0.45초 길게 누르면 심판의 검' : '길게 누르면 연속 공격';
     $('#attack-icon').setAttribute('d', isWarrior() ? 'M9 35 31 13 35 5 27 9 5 31m3-6 11 11m-10-5-5 5' : 'M12 5c21 7 21 27 0 34M12 5l11 17-11 17M5 22h34m-6-5 6 5-6 5');
     $('#guard-button').hidden = !isV2();
     $('#dodge-button').hidden = !isV2();
-    $('#dodge-button').title='짧게 누르고 떼면 회피 · 0.2초 이상 누르는 동안 질주 · Space';
+    $('#dodge-button').title=tr(world.gameplayV03?'짧게 누르고 떼면 회피 · 0.2초 이상 누르는 동안 질주 · Shift':'짧게 누르고 떼면 회피 · 0.2초 이상 누르는 동안 질주 · Space');
+    if($('#jump-button')){$('#jump-button').hidden=!(isV2()&&world.gameplayV03);$('#jump-button').title=tr('점프 · 공중에서 한 번 더 누르면 이단 점프(습득 시) · Space');$('#jump-button').setAttribute('aria-label',tr('점프'));}
     $('#dodge-button').setAttribute('aria-label','회피, 길게 누르면 질주');
     $('#guard-button span').textContent = '방패 밀치기';
     $('#guard-button').title='짧게 누르고 떼면 방패 밀치기 · 0.2초 이상 누르는 동안 방어 · 스태미나 초당 5 · F';
@@ -1105,6 +1136,8 @@ function syncCameraFocus(dt,{snap=false}={}){
   else{
     const enemy=cameraFollow.settings.followMotion?boss?.nearestTarget(actor.position):null;
     target.copyFrom(cameraFollow.focus(actor,playerHead,enemy?.actor.position,world.camera.radius));
+    // 0.3 jump: a smoothed share of the height and the landing kick, never the raw bob.
+    if(jumpPose)target.y+=jumpPose.cameraOffset(cameraFollow.settings.followMotion);
   }
   const pan=input?.panOffset;
   if(pan){target.x+=pan.x;target.y+=pan.y;target.z+=pan.z;}
@@ -1178,6 +1211,8 @@ function render(dt) {
     if(boss?.active&&!boss.playerAlive)cancelAttackInput();
     input.dodgeSprintGesture?.advance(dt);
     movement.alive=!controller.dead&&boss.playerHp>0;
+    // 0.3 jump: the stick in world axes (the same mapping as the run below), for air steering.
+    if(controller.jump){const a=world.camera.alpha,mx=movement.x||0,my=movement.y||0;movement.worldX=-Math.cos(a)*my+Math.sin(a)*mx;movement.worldZ=-Math.sin(a)*my-Math.cos(a)*mx;}
     const playerControllerStart=frameDiagnostics.mark();
     const result = controller.update(dt, movement);
     if(world.v03&&shownGreatAttack&&result.greatAttack!==shownGreatAttack)clearGreatAttack();
@@ -1202,8 +1237,10 @@ function render(dt) {
     const frameLimit=renderActivity.limit({busy,quality:qualityMode});
     if(engine.maxFPS!==frameLimit)engine.maxFPS=frameLimit;
     const playerAnimationStart=frameDiagnostics.mark();
-    meleeAim?.restore();meleeAimDt=dt;
-    animator.transition(result.state==='chainThrow'?'shieldPush':result.state, result); animator.update(result.captured||result.staggered||result.hitStopped?0:dt);
+    jumpPose?.restore();meleeAim?.restore();meleeAimDt=dt;
+    // 0.3 jump: a Blender jump clip (or the plunge's fallback clip) when one covers this frame.
+    const jumpShown=jumpPose?.animation(result)??null;
+    animator.transition(jumpShown?jumpShown.state:result.state==='chainThrow'?'shieldPush':result.state, jumpShown??result); animator.update(result.captured||result.staggered||result.hitStopped?0:dt);
     frameDiagnostics.measure('playerAnimationMs',playerAnimationStart);
     const attacking = !result.captured&&!result.staggered&&['attack', 'moveAttack','slash','judgment','shieldPush'].includes(result.state);
     if (attacking && !result.greatAttack?.charging && result.actionId !== shotActionId) {
@@ -1238,7 +1275,7 @@ function render(dt) {
     // 0.3 light combo: the warrior steps into each swing (profile from the edition),
     // eased over the opening of the clip, stopping short of the locked foe.
     const lunge=world.v03?.lunge?.[result.state];
-    if(isV2()&&lunge&&attacking&&result.actionId!=null&&!result.hitStopped){
+    if(isV2()&&lunge&&attacking&&result.actionId!=null&&!result.hitStopped&&!result.airborne){
       const fitted=!versionRoute.worldRevision,nearest=fitted?null:boss.nearestTarget(actor.position);
       const target=world.v03.chainFoe;
       const step=strikeLungeStep(lungeState,actor,result,lunge,target,nearest,strikeByInput,playerDimensions(actor).ratio,controller.durations?.[result.state]||1,dt,fitted,world.v03.aimReach);
@@ -1250,6 +1287,11 @@ function render(dt) {
     const selectedTarget = controller.dead ? null : attacking ? shotTarget : isWarrior() ? null : training.selectNearest(actor.position);
     training.setSelected(selectedTarget);
     let sprintRequested=0,sprintActual=0;
+    // 0.3 jump: the air velocity moves the ground anchor through navigation (no jumping over obstacles).
+    if(result.airborne&&result.jump&&(result.jump.dx||result.jump.dz)){
+      jumpBefore.copyFrom(actor.position);actor.position.x+=result.jump.dx;actor.position.z+=result.jump.dz;constrainPlayerPosition(jumpBefore);
+      controller.jump.commitTravel(Math.hypot(result.jump.dx,result.jump.dz),Math.hypot(actor.position.x-jumpBefore.x,actor.position.z-jumpBefore.z));
+    }
     if (result.moving) {
       const beforeMove=actor.position.clone();
       const alpha = world.camera.alpha;
@@ -1266,6 +1308,10 @@ function render(dt) {
     // Authored jump/roll poses remain local to the actor. Only its ground anchor
     // follows terrain; a boss holding or throwing the actor owns its altitude.
     if(!result.captured&&!boss.grab.active&&!world.v03?.holdsPlayer)world.terrain.place(actor.position);
+    if(jumpPose){
+      jumpPose.face(controller.jump,dt,attacking||!!result.guarding);
+      jumpPose.update(result,dt,jumpEffects);setPlayerGuardLift(jumpPose.strikeLift());
+    }
     world.riding?.afterMove(result,dt>0?sprintActual/dt:0,dt);
     if (attacking && shotTarget && !isWarrior()) {
       const direction = shotTarget.aimPoint.subtract(actor.position);
@@ -1505,11 +1551,14 @@ try {
     if(!simulateFrame)return;
     if(!ready||!isWarrior()||!combatResult){swordTrail?.clear();return;}
     const meleeAimStart=frameDiagnostics.mark();
-    meleeAim?.apply(combatResult,actor,meleeAimDt);
+    // In the air the blade is judged at foot height (jump-pose strikeLift): no low-target arm fit.
+    if(combatResult.airborne)meleeAim?.restore();else meleeAim?.apply(combatResult,actor,meleeAimDt);
+    jumpPose?.apply(combatResult);
     frameDiagnostics.measure('playerMeleeAimMs',meleeAimStart);
     const attackBonus=(world.v03?.playing&&townServices)?townServices.attackPower+(world.v03.strikeBonus??0):equipmentStats(equipmentChoices).attackBonus;
-    let sample=strikeSampler.sample(combatResult,swordNode,shieldNode,isV2(),actor.rotation.y,attackBonus,playerDimensions(actor));
-    try{swordTrail?.update(sample,combatResult.state,elapsed,equipmentChoices.sword);}catch(error){swordTrail?.setEnabled(false);console.warn('[검격 잔상]',error);}
+    const strikeLift=jumpPose?.strikeLift()??0;
+    let sample=strikeSampler.sample(combatResult,swordNode,shieldNode,isV2(),actor.rotation.y,attackBonus,playerDimensions(actor),strikeLift);
+    try{swordTrail?.update(sample,combatResult.state,elapsed,equipmentChoices.sword,strikeLift);}catch(error){swordTrail?.setEnabled(false);console.warn('[검격 잔상]',error);}
     const contactsStart=frameDiagnostics.mark();
     if(sample?.contacts.length && world.sceneryStrikes && world.v03?.playing && !world.v03.story?.sceneActive &&
        !loadingAsset && !mapTransition?.busy && boss.playerAlive && !controller.captured && !controller.staggerRemaining){
@@ -1519,6 +1568,8 @@ try {
         sample=null;strikeSampler.reset();swordTrail?.clear();
       }else if(surface)controller.pauseOnImpact(.025);
     }
+    // 0.3 plunge: its landing frame carries the area hit (as the Starfall cast below).
+    jumpPose?.strikeFrame(sample,combatResult,controller.jump,attackBonus);
     const cast=combatResult.greatAttack;
     if(cast){
       if(sample&&cast.center&&controller.action?.greatAttack===cast&&boss.playerAlive){
@@ -1758,6 +1809,12 @@ try {
     for(const name of ['pointercancel','lostpointercapture'])button.addEventListener(name,event=>actions.cancelDodgeInput('button:'+event.pointerId));
     button.addEventListener('click',event=>{if(event.detail===0&&performance.now()-lastPress>350)actions.dodge();});
   }
+  // 0.3 touch jump button (moonforest-0.3.html), beside the dodge button: a press jumps at once.
+  if($('#jump-button')){
+    const button=$('#jump-button');let lastPress=-Infinity;
+    button.addEventListener('pointerdown',event=>{if(event.button!==0||button.disabled)return;event.preventDefault();lastPress=performance.now();actions.jump();});
+    button.addEventListener('click',event=>{if(event.detail===0&&performance.now()-lastPress>350)actions.jump();});
+  }
   $('#boss-kind').addEventListener('change',()=>{bossSelection.choose($('#boss-kind').value);updateSummonControls();});
   $('#boss-count').addEventListener('change',()=>{bossSelection.setCount($('#boss-count').value);updateSummonControls();});
   $('#monster-kind')?.addEventListener('change',()=>{monsterSelection.choose($('#monster-kind').value);updateSummonControls();});
@@ -1869,7 +1926,7 @@ try {
   if(isWorldCharacter(character)){
     commercialUi=setupCommercialUi({root:$('#app'),onDiagnostics:()=>$('#diagnostic-expand')?.click()});
     if(world.release==='moonforest-0.2'){
-      world.hudRaster=setupHudRasterV1({root:$('#app'),touchDevice,onLayoutChange:()=>hudLayout?.refresh()});
+      world.hudRaster=setupHudRasterV1({root:$('#app'),touchDevice,onLayoutChange:()=>hudLayout?.refresh(),keys:versionRoute.edition?{dodge:['ShiftLeft','ShiftRight']}:null});
       world.scene.onDisposeObservable.addOnce(()=>world.hudRaster?.dispose());
       if(import.meta.hot)import.meta.hot.dispose(()=>world.hudRaster?.dispose());
     }

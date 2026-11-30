@@ -68,7 +68,7 @@ export function createRidingControls(root, toggle) {
       override(guard, 'aria-keyshortcuts', 'F');
       override(guard, 'aria-pressed', null);
       override(dodge, 'aria-label', labels.run);
-      override(dodge, 'title', labels.run + ' (Space)');
+      override(dodge, 'title', labels.run + ' (Shift)');
     } else if (wasMounted) {
       restore();
       change();

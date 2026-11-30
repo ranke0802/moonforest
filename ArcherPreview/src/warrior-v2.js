@@ -2,6 +2,7 @@ import { normalizeAttackSpeed } from './controller.js';
 import {GreatAttackCast,GREAT_ATTACK_CHARGE_SECONDS,STARFALL_FROM,starfallGather} from './v03/great-attack.js';
 import { JUDGMENT_CONTACT_END } from './player-strike-timings.js';
 import {CHAIN_RULES} from './v03/data/light-chain.js';
+import {JUMP,PLUNGE_FALLBACK,WarriorJump} from './v03/warrior-jump.js';
 export const V2_ATTACKS = ['slash', 'attack', 'judgment'];
 export const V2_COMBO = ['slash', 'attack'];
 export const V2_ATTACK_BASE_RATE = 1.8;
@@ -22,7 +23,7 @@ export const V2_CHAIN_THROW=CHAIN_RULES.clip;
 // Share the real blade window; recovery starts only once all heavy contacts
 // have finished, independent of animation playback speed or a missed swing.
 export const V2_JUDGMENT_RECOVERY_START=JUDGMENT_CONTACT_END;
-export const V2_LABELS = {idle:'대기',run:'달리기',attack:'베고 찌르기 · 2타',slash:'한손 베기 · 1타',judgment:'심판의 검 · 3타',shieldPush:'방패 밀치기',dodge:'회피 구르기',knockdown:'넉다운',getUp:'기상'};
+export const V2_LABELS = {idle:'대기',run:'달리기',attack:'베고 찌르기 · 2타',slash:'한손 베기 · 1타',judgment:'심판의 검 · 3타',shieldPush:'방패 밀치기',dodge:'회피 구르기',knockdown:'넉다운',getUp:'기상',plunge:'낙하 강타'};
 export const V2_MOTION_DEFAULTS = {idle:1,run:1,attack:1.6,slash:1,judgment:1,shieldPush:1,dodge:1.7,knockdown:1,getUp:1};
 
 export class WarriorV2Controller {
@@ -41,6 +42,36 @@ export class WarriorV2Controller {
     this.combo=V2_COMBO;this.comboCost=null;this.greatAttackLevel=0;
     // 0.3 (story.js sets it): a heavy that filled behind another motion fires only while still held.
     this.heldHeavyOnly=false;
+    // 0.3 (v03/warrior-jump.js): enableJump() gives the controller a jump; 0.2 never does.
+    // doubleJumpLevel: the learned double jump (skill points, like greatAttackLevel).
+    this.jump=null;this.doubleJumpLevel=0;
+  }
+  enableJump(){this.jump??=new WarriorJump();return this.jump;}
+  get airborne(){return !!this.jump?.airborne;}
+  // Space (0.3). A press during an attack or roll is kept for bufferSeconds; in the air it is the
+  // double jump when learned (once per jump). direction: the roll's unit world direction {x,z}.
+  requestJump(direction){
+    const j=this.jump;
+    if(!j||this.dead||this.captured||this.knockedDown||this.groggy)return false;
+    if(j.airborne){
+      if(j.phase!=='air'||!(this.doubleJumpLevel>0)||j.doubleUsed||j.plunge||this.staggerRemaining>0)return false;
+      if(!this.spendStamina('doubleJump',JUMP.stamina.doubleJump))return false;
+      const x=Number.isFinite(direction?.x)?direction.x:j.inputMagnitude>.08?j.inputX:j.headingX,z=Number.isFinite(direction?.z)?direction.z:j.inputMagnitude>.08?j.inputZ:j.headingZ;
+      j.startDouble(x,z);return 'double';
+    }
+    // A raised guard goes up with the warrior (air guard); other actions buffer the press.
+    if(this.staggerRemaining>0||(this.action&&!this.shieldPending&&!this.guarding)){j.buffer=JUMP.bufferSeconds;return 'buffered';}
+    if(!this.spendStamina('jump',JUMP.stamina.jump))return false;
+    j.startCrouch();return 'jump';
+  }
+  // Heavy in the air: the hang, then the fast drop (a plunge has no Starfall).
+  startPlunge(){
+    const j=this.jump;
+    if(!j?.flying||j.plunge||this.captured||this.knockedDown||this.groggy||this.guarding||this.shieldPending)return false;
+    if(!this.spendStamina('plunge',JUMP.stamina.plunge))return false;
+    this.comboRemaining=0;this.lastAttack='plunge';
+    this.action={id:++this.serial,state:'plunge',time:PLUNGE_FALLBACK.raiseFrom,elapsed:0,hitStop:0};
+    j.startPlunge();return true;
   }
   setMovementSpeed({walk=1,sprint=V2_SPRINT_MULTIPLIER}={}){this.walkSpeedFactor=Number.isFinite(walk)?Math.max(.5,Math.min(2,walk)):1;this.sprintSpeedFactor=Number.isFinite(sprint)?Math.max(.5,Math.min(3,sprint)):V2_SPRINT_MULTIPLIER;}
   setAttackSpeed(value){this.attackSpeed=normalizeAttackSpeed(value)*V2_ATTACK_BASE_RATE;}
@@ -71,7 +102,17 @@ export class WarriorV2Controller {
   }
   startAttack(kind,chargeProgress=0) {
     if(this.captured||this.knockedDown||this.groggy||this.shieldPending||this.guarding)return false;
-    const normal=kind==null;kind??=this.combo[this.attackIndex%this.combo.length];
+    const normal=kind==null;
+    if(this.jump?.airborne&&(kind==null||kind==='slash'||kind==='judgment')){
+      // In the air a heavy is the plunge, and a normal attack is one slash per jump.
+      if(kind==='judgment')return this.startPlunge();
+      if(this.jump.airSlashUsed||this.jump.plunge)return false;
+      if(!this.spendStamina('slash',this.comboCost?.slash))return false;
+      this.jump.airSlashUsed=true;this.lastAttack='slash';this.comboRemaining=0;
+      this.action={id:++this.serial,state:'slash',time:0,elapsed:0,hitStop:0,air:true};
+      return true;
+    }
+    kind??=this.combo[this.attackIndex%this.combo.length];
     if(!this.spendStamina(kind,normal?this.comboCost?.[kind]:undefined))return false;
     if(normal)this.attackIndex++;
     this.lastAttack=kind;this.comboRemaining=0;this.action={id:++this.serial,state:kind,time:0,elapsed:0,hitStop:0};
@@ -130,8 +171,9 @@ export class WarriorV2Controller {
     if(this.captured||this.knockedDown)return false;
     // Further damage can reduce HP, but cannot shorten a block's control lock.
     if(this.groggy&&reason!=='blocked')return false;
-    if(!force&&['judgment','dodge'].includes(this.action?.state))return false;
+    if(!force&&['judgment','dodge','plunge'].includes(this.action?.state))return false;
     const buffered=!force&&reason!=='blocked'?this.heavyIntent():null;
+    if(this.jump?.airborne||this.jump?.plunge)this.jump.interrupt('hit');
     this.hitPose={state:this.action?.state??this.state,clipTime:this.action?.time??this.time};
     this.cancelAttack();this.staggerRemaining=Math.max(this.groggy?this.staggerRemaining:0,duration);this.staggerLocked=reason==='blocked';
     // Keep the physical hold and completed heavy through ordinary recovery.
@@ -141,6 +183,8 @@ export class WarriorV2Controller {
   }
   attack(){
     if(this.dead||this.captured||this.knockedDown||this.groggy||this.held)return false;
+    // In the air there is one slash and nothing waits for the landing.
+    if(this.jump?.airborne&&(this.action||this.staggerRemaining>0||this.shieldHeld))return true;
     if(this.action||this.staggerRemaining>0||this.shieldHeld){if(this.queuedAttack!=='judgment')this.queuedAttack='normal';}
     else return this.startAttack();
     return true;
@@ -172,6 +216,8 @@ export class WarriorV2Controller {
     // Repeated defense input must not reset its clip, travel, or hit window.
     // Ignore it entirely rather than buffering another cast after completion.
     if(this.action?.state===kind)return false;
+    // 0.3 jump: no roll or shield push in the air; a plunge commits until it lands.
+    if(this.jump&&(this.jump.airborne||this.jump.plunge&&this.jump.plunge!=='land')&&(kind==='dodge'||kind==='shieldPush'||this.action?.state==='plunge'))return false;
     if(!this.canSpendStamina(kind)){this.staminaRejectSerial++;return false;}
     const intent=this.heavyIntent();
     this.cancelAttack();Object.assign(this,intent);this.staggerRemaining=0;this.hitPose=null;this.startAttack(kind);return true;
@@ -201,12 +247,14 @@ export class WarriorV2Controller {
   setShieldHeld(held){
     if(held){
       if(this.shieldHeld)return !this.shieldExhausted;
-      if(this.dead||this.captured||this.knockedDown||this.groggy||this.action?.state==='shieldPush')return false;
+      if(this.dead||this.captured||this.knockedDown||this.groggy||this.action?.state==='shieldPush'||this.action?.state==='plunge')return false;
       // Own the physical press even when empty, so the input owner delivers its release.
       if(this.staminaEnabled&&this.stamina<=1e-8){this.shieldHeld=true;this.shieldExhausted=true;this.staminaRejectSerial++;return true;}
       const intent=this.heavyIntent();this.cancelAttack();Object.assign(this,intent);
       this.shieldHeld=true;this.shieldStartedAt=this.holdNow?.()??null;this.staggerRemaining=0;this.hitPose=null;
       this.action={id:++this.serial,state:'shieldPush',time:0,elapsed:0,hitStop:0,shieldMode:'pending'};
+      // In the air the shield only guards (no push): raised at once, drained from now.
+      if(this.jump?.airborne){this.action.shieldMode='guard';this.shieldHoldTime=V2_SHIELD_HOLD_SECONDS;}
     }else{
       if(!this.shieldHeld)return true;
       // Classify using physical time even when release arrives before another frame.
@@ -232,19 +280,84 @@ export class WarriorV2Controller {
   }
   releaseChain(id){const a=this.action;if(a?.state!=='chainThrow'||(id!=null&&a.id!==id))return false;a.chainHeld=false;return true;}
   capture(){
-    this.capturePose={state:this.action?.state??this.state,clipTime:this.action?.time??this.time};
+    this.jump?.interrupt('capture');
+    this.capturePose={state:this.action?.state==='plunge'?'idle':this.action?.state??this.state,clipTime:this.action?.state==='plunge'?0:this.action?.time??this.time};
     this.cancelAttack();this.setSprintHeld(false);this.staggerRemaining=0;this.staggerLocked=false;this.hitPose=null;this.captured=true;
   }
   releaseCapture(){this.captured=false;this.capturePose=null;this.cancelAttack();this.staggerRemaining=0;this.staggerLocked=false;this.hitPose=null;this.state='idle';this.time=0;}
   get knockedDown(){return ['knockdown','getUp'].includes(this.action?.state);}
   knockdown({landed=false}={}){
     if(this.dead||this.captured||this.knockedDown)return false;
+    this.jump?.interrupt('knockdown');
     this.cancelAttack();this.setSprintHeld(false);this.staggerRemaining=0;this.staggerLocked=false;this.hitPose=null;
     // A thrown character has already fallen in flight; enter the grounded part.
     this.action={id:++this.serial,state:'knockdown',time:landed?this.durations.knockdown*.55:0,elapsed:0,hitStop:0};
     this.state='knockdown';return true;
   }
-  update(dt,input={}) {
+  update(dt,input={}){
+    const j=this.jump;
+    if(!j)return this.advance(dt,input);
+    dt=Number.isFinite(dt)?Math.max(0,dt):0;
+    j.readInput(input);
+    this.jumpBegin(j,dt,input);
+    const result=this.advance(dt,input);
+    return this.jumpFinish(j,result,dt,input);
+  }
+  // Ground speed the takeoff carries and the air steering aims for (m/s, the sprint included).
+  jumpGroundSpeed(){
+    const sprint=this.sprintHeld&&!this.sprintExhausted&&(!this.staminaEnabled||this.stamina>1e-8);
+    return this.runSpeed*(this.motionSpeeds.run??1)*(sprint?this.sprintSpeedFactor:this.walkSpeedFactor);
+  }
+  jumpBegin(j,dt){
+    if(j.phase==='crouch'){
+      j.phaseTime+=dt;
+      if(j.phaseTime+1e-9>=JUMP.crouchSeconds){const rest=j.phaseTime-JUMP.crouchSeconds;j.takeoff(this.jumpGroundSpeed());if(rest>0&&j.fly(rest))j.land();}
+    }else if(j.phase==='air'){if(j.fly(dt))j.land();}
+    else if(j.phase==='land'){j.phaseTime+=dt;if(j.phaseTime>=JUMP.landSeconds){j.phase='ground';j.phaseTime=0;}}
+  }
+  jumpFinish(j,result,dt){
+    // Landing contact: a move, an action or a new jump ends it at once.
+    if(j.phase==='land'&&(j.inputMagnitude>.08||this.action||this.held||this.staggerRemaining>0))j.phase='ground';
+    if(j.buffer>0){
+      j.buffer=Math.max(0,j.buffer-dt);
+      if(!j.airborne&&!this.action&&this.staggerRemaining<=0&&!this.dead&&!this.captured){j.buffer=0;j.startCrouch();}
+    }
+    if(j.flying){
+      const locked=this.staggerRemaining>0||this.knockedDown||j.plunge;
+      if(!locked&&!j.flipping)j.steer(dt,this.jumpGroundSpeed());
+      else if(!j.plunge){const k=Math.exp(-4*dt);j.vx*=k;j.vz*=k;}
+      j.advanceFlip(dt,!!this.action);
+      // Heavy held in the air: the plunge as soon as the hold is long enough.
+      if(this.held&&!this.holdTriggered&&this.holdTime+1e-9>=JUMP.plungeHold&&!j.plunge&&this.startPlunge()){
+        this.holdTriggered=true;this.queuedAttack=null;this.queuedChargeProgress=0;
+        result=this.plungeResult();
+      }
+    }
+    // Anything that ended the plunge action (a forced hit, a roll out of its recovery) ends the plunge.
+    if(j.plunge&&this.action?.state!=='plunge')j.plunge=null;
+    if(j.airborne&&result.state==='run')result.state='idle';
+    if(j.airborne){result.moving=false;result.speed=0;result.loop=!this.action;}
+    result.jump=j.publish(dt);result.airborne=j.airborne;
+    return result;
+  }
+  // The plunge action: its clock follows the fall and the landing, not a clip length.
+  advancePlunge(dt){
+    const j=this.jump,a=this.action;a.elapsed+=dt;
+    if(j.plunge==='land'){
+      j.plungeTime+=dt;
+      if(j.plungeTime>=JUMP.plungeRecoverySeconds){this.action=null;j.plunge=null;return true;}
+      const p=Math.min(1,j.plungeTime/JUMP.plungeRecoverySeconds);a.time=PLUNGE_FALLBACK.landFrom+(PLUNGE_FALLBACK.landTo-PLUNGE_FALLBACK.landFrom)*p;
+    }else if(j.plunge){
+      const p=Math.min(1,a.elapsed/PLUNGE_FALLBACK.raiseSeconds);a.time=PLUNGE_FALLBACK.raiseFrom+(PLUNGE_FALLBACK.raiseTo-PLUNGE_FALLBACK.raiseFrom)*p;
+    }else{this.action=null;return true;}
+    return false;
+  }
+  plungeResult(){
+    const a=this.action,j=this.jump;this.state='plunge';
+    return {state:'plunge',clipTime:a.time,timeScale:1,moving:false,speed:0,loop:false,actionId:a.id,actionElapsed:a.elapsed,hitStopped:false,
+      chargeProgress:0,guarding:false,shieldPending:false,rollFrom:null,rollTo:null,movementDt:0,plunge:j.plunge,blendDuration:.08,events:[]};
+  }
+  advance(dt,input={}) {
     this.pendingSprint=null;this.sprinting=false;
     if(this.captured)return {...this.capturePose,captured:true,moving:false,speed:0,loop:false,actionId:null,chargeProgress:0,events:[]};
     dt=Number.isFinite(dt)?Math.max(0,dt):0;const magnitude=Math.min(1,Math.hypot(input.x||0,input.y||0));const previous=this.state;
@@ -302,6 +415,10 @@ export class WarriorV2Controller {
       }
       this.staggerRemaining=0;this.staggerLocked=false;this.hitPose=null;
     }
+    if(this.action?.state==='plunge'){
+      if(!this.advancePlunge(dt))return this.plungeResult();
+      dt=0;
+    }
     let idleDt=dt,recoveredBeforeAttack=0;
     let hitStopped=false;
     if(this.action){
@@ -318,7 +435,7 @@ export class WarriorV2Controller {
       if(dt<left){this.action.time+=dt*rate;idleDt=0;}
       else {idleDt=dt-left;this.comboRemaining=this.combo.includes(this.action.state)?V2_COMBO_GRACE:0;this.action=null;}
     }
-    if(!this.action&&this.queuedAttack&&!this.shieldHeld){
+    if(!this.action&&this.queuedAttack&&!this.shieldHeld&&this.jump?.phase!=='crouch'){
       const kind=this.queuedAttack,charge=this.queuedChargeProgress;
       this.queuedAttack=null;this.queuedChargeProgress=0;
       const available=Math.max(0,idleDt-Math.max(0,readyAt-(frameDt-idleDt)));
@@ -329,15 +446,19 @@ export class WarriorV2Controller {
       }
       if(kind==='judgment')this.attackIndex=0;
       if(alive&&this.startAttack(kind==='normal'?undefined:kind,charge)){
+        // 0.3: a heavy that comes due in the air is the plunge; its clock is the fall.
+        if(this.action.state==='plunge')idleDt=0;
+        else{
         const duration=this.durations[this.action.state],rate=this.playbackRate(this.action.state);
         const playable=this.action.greatAttack?this.action.greatAttack.clipStep(0,available,rate):available;
         this.action.elapsed=available;this.action.time=Math.min(duration,playable*rate);idleDt=0;
         if(kind==='judgment')this.restoreJudgmentRecovery(0,this.action.time,rate);
         if(this.action.time>=duration){idleDt=Math.max(0,playable-duration/rate);this.comboRemaining=kind==='normal'?V2_COMBO_GRACE:0;this.action=null;}
+        }
       }
     }
     if(!this.action){this.comboRemaining=Math.max(0,this.comboRemaining-idleDt);if(!this.comboRemaining)this.attackIndex=0;}
-    this.state=this.action?.state||(this.held&&!this.holdTriggered?'idle':magnitude>.08?'run':'idle');if(this.state!==previous)this.time=0;
+    this.state=this.action?.state||(this.held&&!this.holdTriggered?'idle':magnitude>.08&&!this.jump?.airborne?'run':'idle');if(this.state!==previous)this.time=0;
     let sprintSeconds=0;
     if(alive&&this.state==='run'&&this.sprintHeld&&!this.sprintExhausted&&idleDt>0){
       const window=sprintInitial===null?idleDt:Math.min(idleDt,sprintInitial);

@@ -591,6 +591,7 @@ export function setupV03(api){
   const rows=[
    [hint('move')?.text,hint('move')],[hint('camera')?.text,hint('camera')],
    [t('guide.dodge'),hint('dodge')],[tip('sprint')?.title,tip('sprint')],
+   [t('guide.jump'),{touch:t('guide.jumpTouch'),keys:t('guide.jumpKeys')}],[t('guide.air'),{touch:t('guide.airTouch'),keys:t('guide.airKeys')}],
    [hint('guard')?.text,hint('guard')],[t('guide.justGuard'),both('guide.justGuardText')],
    [hint('attack')?.text,hint('attack')],[t('guide.combo'),both('guide.comboText')],
    [hint('push')?.text,hint('push')],[hint('heavy')?.text,hint('heavy')],

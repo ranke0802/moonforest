@@ -42,7 +42,9 @@ export class PlaygroundInput {
       this.keys.delete(e.code);
       if (e.code === 'KeyJ') this.callbacks.setAttackHeld?.(false);
       if (e.code === 'KeyF') this.callbacks.setShieldHeld?.(false,'keyboard');
-      if (e.code === 'Space') this.callbacks.setDodgeHeld?.(false,'keyboard');
+      // 0.3 (callbacks.jumpKeys): Shift is the dodge/sprint press, Space jumps on press only.
+      if (this.callbacks.jumpKeys?.()) { if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.callbacks.setDodgeHeld?.(false,'keyboard:'+e.code); }
+      else if (e.code === 'Space') this.callbacks.setDodgeHeld?.(false,'keyboard');
     }, opts);
     // Captured pointers can keep reporting outside the canvas; keyup may never
     // arrive after a browser menu/window exit. Cancel at the application edge.
@@ -88,6 +90,12 @@ export class PlaygroundInput {
       }
     } else if(e.code==='KeyF'){
       if(!wasDown&&!e.repeat){if(this.callbacks.setShieldHeld)this.callbacks.setShieldHeld(true,'keyboard');else this.callbacks.guard?.();}
+    } else if(this.callbacks.jumpKeys?.()&&(e.code==='Space'||e.code==='ShiftLeft'||e.code==='ShiftRight')){
+      // 0.3: Space = jump. Shift: a short press (released within 0.2 s) rolls, a held one sprints.
+      if(!wasDown&&!e.repeat){
+        if(e.code==='Space')this.callbacks.jump?.();
+        else if(this.callbacks.setDodgeHeld)this.callbacks.setDodgeHeld(true,'keyboard:'+e.code);else this.callbacks.dodge?.();
+      }
     } else if(e.code==='Space'){
       if(!wasDown&&!e.repeat){if(this.callbacks.setDodgeHeld)this.callbacks.setDodgeHeld(true,'keyboard');else this.callbacks.dodge?.();}
     } else if(potionSlot!==null){

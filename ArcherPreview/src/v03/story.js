@@ -1787,7 +1787,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  // shield lesson) and neither side can die until the lessons are done.
  const lessonActive=()=>started&&log.quest()?.id==='M00'&&log.step()?.id==='fight'&&coachState.index<(content.COMBAT_HINTS?.length??0);
  const lessonWolf=()=>lessonActive()?content.COMBAT_HINTS[coachState.index]?.wolf??null:null;
- const LOCKABLE=['move','camera','attack','dodge','guard','potion'];
+ const LOCKABLE=['move','camera','attack','dodge','guard','potion','jump'];
  let finishLine=null;
  let lockKey='';
  function allows(kind){

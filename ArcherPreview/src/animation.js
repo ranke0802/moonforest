@@ -67,6 +67,30 @@ export class CharacterAnimator {
     this.bindingCounts.prewarmed+=warmed;
     return warmed;
   }
+  // A clip added after construction (0.3: the jump clips that arrive as their own asset, bound to
+  // this skeleton by bone name). One with the same complete channels as the others joins the binding
+  // cache and is warmed now; any other one switches the cache off on its first use (transition).
+  addClip(state,group){
+    if(!group||this.clips[state])return false;
+    group.stop();this.clips[state]=group;
+    const fps=group.targetedAnimations[0]?.animation.framePerSecond||60;
+    this.durations[state]=(group.to-group.from)/fps;
+    if(!this.bindingCacheCompatible||!this.bindingCacheOwners)return true;
+    const first=Object.values(this.bindingCacheOwners)[0],channels=new Map();
+    for(const {target,animation}of first?.targetedAnimations??[]){let properties=channels.get(target);if(!properties)channels.set(target,properties=new Set());properties.add(animation.targetProperty);}
+    let compatible=!!first&&group.targetedAnimations.length===first.targetedAnimations.length;
+    const seen=new Set();
+    for(const {target,animation}of group.targetedAnimations){const key=channels.get(target)?.has(animation.targetProperty)?target.uniqueId+':'+animation.targetProperty:null;if(!key||seen.has(key)){compatible=false;break;}seen.add(key);}
+    if(!compatible)return true;
+    // The cache held every clip: it grows by this one.
+    if(this.bindingCacheSize>=Object.keys(this.clips).length-1)this.bindingCacheSize++;
+    this.bindingCacheOwners[state]=group;
+    if(this.bindingCacheSize>this.bindingCache.size&&!group.isStarted){
+      const entry=this.startBindings(group,false,{group,weight:0,target:0,clipTime:0,blendDuration:.14});
+      if(this.cacheBindings(state,entry))this.bindingCounts.prewarmed+=group.animatables?.length??0;else group.stop();
+    }
+    return true;
+  }
   canCacheBindings(entry){
     const group=entry.group;
     if(!this.bindingCacheCompatible||!group.isStarted||group.isAdditive||group.enableBlending||group.mask||group.from!==entry.bindingFrom||group.to!==entry.bindingTo)return false;

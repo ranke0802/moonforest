@@ -2,7 +2,7 @@ import {Matrix,Quaternion,Vector3,VertexBuffer} from '@babylonjs/core';
 import {segmentDistanceSquared} from './melee-collision.js';
 import {playerDimensions,playerHurtRadius} from './player-dimensions.js';
 import {refreshPoseMatrices} from './pose-matrices.js';
-import {segmentBoxHit} from './player-strikes.js';
+import {segmentBoxHit,playerGuardLift} from './player-strikes.js';
 
 const hands=['rightHand','leftHand'],feet=['rightFoot','leftFoot'];
 export const BEAR_ATTACK_PARTS=Object.freeze({
@@ -88,7 +88,9 @@ export class BearCombatContact{
  shieldContact(event,shield){
   if(!shield||!this.valid)return false;const parts=BEAR_ATTACK_PARTS[event.name];if(!parts)return false;
   shield.computeWorldMatrix(true);shield.getWorldMatrix().invertToRef(this.inverse);
-  for(const a of this.points){if(!parts.includes(a.part))continue;Vector3.FromArrayToRef(a.old,0,this.from);Vector3.FromArrayToRef(a.now,0,this.to);Vector3.TransformCoordinatesToRef(this.from,this.inverse,this.from);Vector3.TransformCoordinatesToRef(this.to,this.inverse,this.to);
+  // 0.3 jump: a lifted shield is judged at its standing height (player-strikes.js).
+  const lift=playerGuardLift();
+  for(const a of this.points){if(!parts.includes(a.part))continue;Vector3.FromArrayToRef(a.old,0,this.from);Vector3.FromArrayToRef(a.now,0,this.to);if(lift){this.from.y+=lift;this.to.y+=lift;}Vector3.TransformCoordinatesToRef(this.from,this.inverse,this.from);Vector3.TransformCoordinatesToRef(this.to,this.inverse,this.to);
    if(this.from.z<.10||this.to.z>this.from.z)continue;this.from.toArray(this.shieldFrom);this.to.toArray(this.shieldTo);
    if(segmentBoxHit(this.shieldFrom,this.shieldTo,[-.69,-1.04,-.03],[.69,1.04,.42]))return true;
   }return false;

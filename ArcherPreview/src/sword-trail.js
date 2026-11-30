@@ -51,20 +51,21 @@ export function createSwordTrail(scene,{enabled=true,prepare=true,onError=()=>{}
  function warm(){if(prepared||preparing||disposed||failed)return;preparing=Promise.resolve().then(()=>disposed?null:compile(material,mesh)).then(()=>{if(!disposed)prepared=true;},error=>{failed=true;safeError(error);}).finally(()=>{preparing=null;});}
  if(enabled)warm();
  function clear(){if(!active&&lastTime===null)return;for(const segment of segments)segment.active=false;cursor=0;active=0;lastTime=null;mesh.setEnabled(false);}
- function add(contact,time){
+ function add(contact,time,lift=0){
   const a=contact?.previous,b=contact?.blade;if(!a||!b||a.length!==2||b.length!==2)return;
   let distance=0;for(let j=0;j<2;j++)for(let k=0;k<3;k++){if(!Number.isFinite(a[j]?.[k])||!Number.isFinite(b[j]?.[k]))return;distance+=(a[j][k]-b[j][k])**2;}
   if(distance<EPSILON)return;
   const segment=segments[cursor];if(!segment.active)active++;segment.active=true;segment.born=time;let n=0;
-  for(let j=0;j<4;j++){const point=j<2?a[j]:b[j-2];for(let i=0;i<3;i++)segment.points[n++]=point[i];}
+  // lift (0.3 jump): the samples are judged at foot height; the ribbon is drawn at the blade.
+  for(let j=0;j<4;j++){const point=j<2?a[j]:b[j-2];for(let i=0;i<3;i++)segment.points[n++]=point[i]+(i===1?lift:0);}
   cursor=(cursor+1)%SEGMENTS;
  }
- function update(sample,state,time,style='original'){
+ function update(sample,state,time,style='original',lift=0){
   if(disposed||!enabled||!prepared)return;if(!Number.isFinite(time))return;
   const swordState=state==='slash'||state==='attack'||state==='judgment';
   if(!active&&(!swordState||!sample?.contacts?.length)){lastTime=null;return;}
   if(lastTime!==null&&(time<lastTime||time-lastTime>.5))clear();lastTime=time;
-  if(swordState&&sample?.contacts)for(const contact of sample.contacts)add(contact,time);
+  if(swordState&&sample?.contacts)for(const contact of sample.contacts)add(contact,time,lift);
   const color=SWORD_TRAIL_COLORS[style]??SWORD_TRAIL_COLORS.original;let count=0;
   for(let i=0;i<SEGMENTS;i++){
    const segment=segments[i],age=time-segment.born;
