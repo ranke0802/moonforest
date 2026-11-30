@@ -632,3 +632,21 @@ test('the held shield button reports its finger\'s moves to the chain aim; a sti
  const plain=new Surface(),plainWin=new Surface();bindShieldHoldButton(plain,{setHeld:()=>true,cancel:()=>{},tap:()=>{},windowTarget:plainWin});
  assert.equal(plainWin.l.has('pointermove'),false);
 });
+
+test('the aim scratch outlives maps but keeps none of their objects: a struck placement record is collectable',{skip:typeof globalThis.gc!=='function'&&'run with node --expose-gc'},async()=>{
+ const s=stage();let ref;
+ try{
+  (()=>{
+   const wall=MeshBuilder.CreateBox('wall',{width:4,height:4,depth:.5},s.scene);wall.position.set(0,2,6);wall.computeWorldMatrix(true);
+   const record={meshes:[wall],min:{x:-2,y:0,z:5.75},max:{x:2,y:4,z:6.25},root:{isEnabled:()=>true},placement:{kind:'building',asset:'house-1'}};
+   s.world.villageVisibility={cells:new Map([['a',{min:{x:-3,z:3},max:{x:3,z:8},records:[record]}]])};
+   const {chain}=chainFor(s);chain.equip(true);aimAt(s,{x:0,y:2,z:6});
+   chain.press('test');for(let t=0;t<.3;t+=DT)frame(s,chain);assert.equal(chain.aimHook,'hook','the crosshair sees the wall');
+   chain.release('test');assert.equal(chain.target.kind,'hook');assert.ok(Math.abs(chain.target.point.z-5.75)<.02,'its face');
+   run(s,chain,[],4);chain.dispose();
+   ref=new WeakRef(record);s.world.villageVisibility=null;wall.dispose();
+  })();
+  for(let i=0;i<3;i++){await tick();globalThis.gc();}
+  assert.equal(ref.deref(),undefined,'nothing keeps the record');
+ }finally{s.engine.dispose();}
+});

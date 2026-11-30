@@ -32,6 +32,8 @@ import {prepareModelShaders} from '../boss-shader-warmup.js';
 import {CHAIN_RULES,foeWeight,foeBind,foeBeat,foeHoldHeight,playerWeight,pullMover} from './data/light-chain.js';
 import {JUMP} from './warrior-jump.js';
 import {cameraRay,castChainRay,livingFoe} from './chain-ray.js';
+// Math.hypot boxes its arguments (about 17 bytes a call in V8); the frame paths use this instead.
+const hyp=(a,b,c=0)=>Math.sqrt(a*a+b*b+c*c);
 
 // One link: a stadium-shaped ring in the local X-Z plane, long axis +Z (metres). Sized to read on a
 // phone at the default camera distance (2026-11-30: the first links, 1.4 cm tube, drew 2.5 px).
@@ -147,14 +149,14 @@ export function createChainVisual(scene,{cave=false,links=CHAIN_RULES.links,line
   // link along the curve. At most `links` per line; a longer line spaces them out. Returns the count.
   line(from,to,sag=0){
    if(disposed)return 0;
-   const dx=to.x-from.x,dy=to.y-from.y,dz=to.z-from.z,length=Math.hypot(dx,dy,dz);
+   const dx=to.x-from.x,dy=to.y-from.y,dz=to.z-from.z,length=hyp(dx,dy,dz);
    if(length<.05)return 0;
    const count=Math.min(links,capacity-cursor,Math.max(1,Math.ceil(length/LINK_PITCH)));
    for(let i=0;i<count;i++){
     const t=(i+.5)/count,drop=sag*4*t*(1-t),slope=sag*4*(1-2*t);
-    let fx=dx,fy=dy-slope,fz=dz;const f=Math.hypot(fx,fy,fz);fx/=f;fy/=f;fz/=f;
+    let fx=dx,fy=dy-slope,fz=dz;const f=hyp(fx,fy,fz);fx/=f;fy/=f;fz/=f;
     // Side axis: level and across the chain (a straight-up chain takes world X).
-    let sx=fz,sz=-fx;const side=Math.hypot(sx,sz);if(side<1e-4){sx=1;sz=0;}else{sx/=side;sz/=side;}
+    let sx=fz,sz=-fx;const side=hyp(sx,sz);if(side<1e-4){sx=1;sz=0;}else{sx/=side;sz/=side;}
     const ux=fy*sz,uy=fz*sx-fx*sz,uz=-fy*sx;
     const px=from.x+dx*t,py=from.y+dy*t-drop,pz=from.z+dz*t,j=cursor+i;
     if(j&1)writeLink(matrices,j,px,py,pz,fx,fy,fz,ux,uy,uz,-sx,0,-sz);
@@ -170,7 +172,7 @@ export function createChainVisual(scene,{cave=false,links=CHAIN_RULES.links,line
    for(let i=0;i<count;i++){
     const a=turn+2*Math.PI*i/count,c=Math.cos(a),s=Math.sin(a);
     const px=cx+radius*c,py=cy+radius*(tiltX*c+tiltZ*s),pz=cz+radius*s;
-    let fx=-s,fy=tiltZ*c-tiltX*s,fz=c;const f=Math.hypot(fx,fy,fz)/scale;fx/=f;fy/=f;fz/=f;
+    let fx=-s,fy=tiltZ*c-tiltX*s,fz=c;const f=hyp(fx,fy,fz)/scale;fx/=f;fy/=f;fz/=f;
     const j=ringCursor+i;
     if(j&1)writeLink(ringMatrices,j,px,py,pz,fx,fy,fz,0,scale,0,-c*scale,0,-s*scale);
     else writeLink(ringMatrices,j,px,py,pz,fx,fy,fz,c*scale,0,s*scale,0,scale,0);
@@ -192,7 +194,7 @@ export function createChainVisual(scene,{cave=false,links=CHAIN_RULES.links,line
    hand=node??null;coil.parent=hand;
    if(!hand){coil.setEnabled(false);return;}
    hand.computeWorldMatrix?.(true);scratch.m=hand.getWorldMatrix?.()?.m;
-   const scale=scratch.m?Math.hypot(scratch.m[0],scratch.m[1],scratch.m[2]):1;
+   const scale=scratch.m?hyp(scratch.m[0],scratch.m[1],scratch.m[2]):1;
    coil.scaling.setAll(scale>1e-6?1/scale:1);coil.position.setAll(0);coil.setEnabled(true);
   },
   get hand(){return hand;},
@@ -210,12 +212,12 @@ export function createChainVisual(scene,{cave=false,links=CHAIN_RULES.links,line
 // nothing in between. findScenery(origin, dirX, dirZ, range, cosHalf): a tree or rock {point, material}.
 export function pickChainTarget({origin,yaw,lock=null,foes=[],sight=()=>true,findScenery=()=>null,rules=CHAIN_RULES}){
  const fx=Math.sin(yaw),fz=Math.cos(yaw),half=rules.coneDegrees*Math.PI/360,range=rules.range;
- const reach=foe=>{const p=foe.actor.position;return Math.hypot(p.x-origin.x,p.z-origin.z)-(foe.radius??.5);};
+ const reach=foe=>{const p=foe.actor.position;return hyp(p.x-origin.x,p.z-origin.z)-(foe.radius??.5);};
  if(livingFoe(lock)&&reach(lock)<=range&&sight(origin,lock.actor.position))return {kind:'foe',foe:lock};
  let best=null,nearest=Infinity;
  for(let i=0;i<foes.length;i++){
   const foe=foes[i];if(!livingFoe(foe))continue;
-  const p=foe.actor.position,dx=p.x-origin.x,dz=p.z-origin.z,d=Math.hypot(dx,dz),r=foe.radius??.5;
+  const p=foe.actor.position,dx=p.x-origin.x,dz=p.z-origin.z,d=hyp(dx,dz),r=foe.radius??.5;
   if(d-r>range||d>=nearest)continue;
   // The cone widens by the foe's own body; a foe touching the warrior counts when it is in front.
   const ahead=d>1e-4?(dx*fx+dz*fz)/d:1,allowed=d<=r+.6?0:Math.cos(Math.min(Math.PI/2,half+Math.atan2(r,d)));
@@ -231,7 +233,7 @@ export function pickChainTarget({origin,yaw,lock=null,foes=[],sight=()=>true,fin
 // the player stops zipTo from a heavier foe, close weights meet in the middle. Never closer than the
 // two bodies allow.
 export function planPull({player,foe,playerRadius=.34,foeRadius=.5,playerWeight:pw,foeWeight:fw,anchored=false,rules=CHAIN_RULES}){
- let dx=foe.x-player.x,dz=foe.z-player.z;const d=Math.hypot(dx,dz);
+ let dx=foe.x-player.x,dz=foe.z-player.z;const d=hyp(dx,dz);
  if(d>1e-6){dx/=d;dz/=d;}else{dx=0;dz=1;}
  const bodies=playerRadius+foeRadius+.15,mover=anchored?'player':pullMover(pw,fw,rules);
  const out={mover,distance:d,playerTo:{x:player.x,z:player.z},foeTo:{x:foe.x,z:foe.z}};
@@ -323,7 +325,7 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
   const player=getPlayer?.(),j=jump();if(!player)return false;
   const height=j&&(j.airborne||j.carried)?Math.max(0,j.height):0;
   flight.from.set(player.position.x,player.position.y+height,player.position.z);flight.to.set(tx,ty,tz);
-  const travel=Math.hypot(tx-flight.from.x,ty-flight.from.y,tz-flight.from.z);
+  const travel=hyp(tx-flight.from.x,ty-flight.from.y,tz-flight.from.z);
   if(travel<.05)return false;
   flight.seconds=Math.max(rules.minMove,Math.min(rules.maxMove,travel/rules.zipSpeed));flight.time=0;flight.stalls=0;flight.arc=arc;
   flight.line=index;flight.active=true;flight.worldY=flight.from.y;hang.active=false;hang.line=-1;
@@ -345,7 +347,7 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
   flight.worldY=ground+height;
   if(j?.carry)j.carry(height,vx,vy,vz);
   // Something in the way (a tree, a rock, a wall): when the height is reached too, stop there.
-  const wanted=Math.hypot(x-before.x,z-before.z),moved=Math.hypot(player.position.x-before.x,player.position.z-before.z);
+  const wanted=hyp(x-before.x,z-before.z),moved=hyp(player.position.x-before.x,player.position.z-before.z);
   if(wanted>.02&&moved<wanted*.25&&Math.abs(to.y-lineY)<.1){if(++flight.stalls>=2){arrive();return;}}else flight.stalls=0;
   if(t>=1)arrive();
  }
@@ -372,7 +374,7 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
   if(!foe||!line.held||!(foe.externalHold>0)||!(foe.brain?.hp>0)){pull.active=false;if(line&&!flight.active)finishFoe(line);return;}
   pull.time+=dt;const t=Math.min(1,pull.time/pull.seconds),k=ease(t),p=foe.actor.position;
   const x=pull.from.x+(pull.to.x-pull.from.x)*k,z=pull.from.z+(pull.to.z-pull.from.z)*k;
-  const wanted=Math.hypot(x-p.x,z-p.z),moved=foe.moveExternally(x,z);
+  const wanted=hyp(x-p.x,z-p.z),moved=foe.moveExternally(x,z);
   if(wanted>.02&&moved<wanted*.25){if(++pull.stalls>=2){pull.active=false;if(!flight.active)finishFoe(line);return;}}else pull.stalls=0;
   if(t>=1){pull.active=false;if(!flight.active)finishFoe(line);}
  }
@@ -414,7 +416,7 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
   // A miss: its head falls a moment, then the chain comes back. Whatever held the warrior lets go.
   line.phase='drop';line.timer=rules.missFall;
   line.vel.set(line.head.x-hand.x,0,line.head.z-hand.z);
-  const along=Math.hypot(line.vel.x,line.vel.z);if(along>1e-6)line.vel.scaleInPlace(rules.flySpeed*.1/along);
+  const along=hyp(line.vel.x,line.vel.z);if(along>1e-6)line.vel.scaleInPlace(rules.flySpeed*.1/along);
   if(player&&(flight.active||hang.active)){releaseOthers(index);endFlight();}
  }
  // After the bite: who moves where.
@@ -429,7 +431,7 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
    const plan=planPull({player:player.position,foe:p,playerRadius:playerRadius(),foeRadius:foe.radius??.5,
     playerWeight:playerWeight(armor?.()),foeWeight:foeWeight(foe),anchored:line.anchored,rules});
    line.mover=plan.mover;
-   const foeTravel=Math.hypot(plan.foeTo.x-p.x,plan.foeTo.z-p.z),playerTravel=Math.hypot(plan.playerTo.x-player.position.x,plan.playerTo.z-player.position.z);
+   const foeTravel=hyp(plan.foeTo.x-p.x,plan.foeTo.z-p.z),playerTravel=hyp(plan.playerTo.x-player.position.x,plan.playerTo.z-player.position.z);
    const speed=plan.mover==='foe'?rules.pullSpeed:rules.zipSpeed,seconds=Math.max(rules.minMove,Math.min(rules.maxMove,Math.max(foeTravel,playerTravel)/speed));
    if(plan.mover!=='player'&&foeTravel>.05&&line.held){pull.active=true;pull.line=index;pull.time=0;pull.stalls=0;pull.seconds=seconds;pull.from.copyFrom(p);pull.to.set(plan.foeTo.x,p.y,plan.foeTo.z);}
    if(plan.mover!=='foe'&&playerTravel>.05){
@@ -441,7 +443,7 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
    return;
   }
   // A hooked point: the feet end hookStop before it, on the ground when it is low, else hanging below it.
-  const a=line.aim,dx=a.x-player.position.x,dz=a.z-player.position.z,d=Math.hypot(dx,dz);
+  const a=line.aim,dx=a.x-player.position.x,dz=a.z-player.position.z,d=hyp(dx,dz);
   const k=d>rules.hookStop?(d-rules.hookStop)/d:0,tx=player.position.x+dx*k,tz=player.position.z+dz*k;
   const ground=w?.terrain?.heightAt?.(tx,tz)??player.position.y;
   const high=a.y-ground>rules.hangDrop+.3,ty=high?a.y-rules.hangDrop:ground;
@@ -455,7 +457,7 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
   switch(line.phase){
    case 'out':{
     if(line.kind==='foe'){if(livingFoe(line.foe))foePoint(line.foe,line.aim);else{line.kind='miss';line.foe=null;}}
-    const a=line.aim,dx=a.x-line.head.x,dy=a.y-line.head.y,dz=a.z-line.head.z,left=Math.hypot(dx,dy,dz),step=rules.flySpeed*dt;
+    const a=line.aim,dx=a.x-line.head.x,dy=a.y-line.head.y,dz=a.z-line.head.z,left=hyp(dx,dy,dz),step=rules.flySpeed*dt;
     if(left<=step||left<1e-3){line.head.copyFrom(a);resolve(index);}
     else{const k=step/left;line.head.x+=dx*k;line.head.y+=dy*k;line.head.z+=dz*k;}
     break;
@@ -480,7 +482,7 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
    }
   }
   if(line.phase==='back'){
-   const dx=hand.x-line.head.x,dy=hand.y-line.head.y,dz=hand.z-line.head.z,left=Math.hypot(dx,dy,dz),step=rules.returnSpeed*dt;
+   const dx=hand.x-line.head.x,dy=hand.y-line.head.y,dz=hand.z-line.head.z,left=hyp(dx,dy,dz),step=rules.returnSpeed*dt;
    if(left<=step||left<.06){line.phase='idle';line.kind=null;line.foe=null;line.held=false;return;}
    const k=step/left;line.head.x+=dx*k;line.head.y+=dy*k;line.head.z+=dz*k;
   }
@@ -522,7 +524,8 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
   if(air?airChains>=rules.airChains:cooldown>0||busyOnGround()){sound('ui_error');return false;}
   // A throw still in the hand is replaced; otherwise a line that holds nothing is taken.
   const index=shot>=0?shot:freeSlot(),line=lines[index];
-  const id=controller.chainThrow({again:controller.action?.state==='chainThrow'});if(!id){sound('ui_error');return false;}
+  // From the air (a jump, a flight, a hang) the chain leaves the hand almost at once.
+  const id=controller.chainThrow({again:air||controller.action?.state==='chainThrow'});if(!id){sound('ui_error');return false;}
   actionId=id;
   if(air)airChains++;else cooldown=rules.cooldown;
   line.phase='throw';line.kind=null;line.foe=null;line.held=false;line.anchored=false;line.mover=null;line.timer=0;line.vel.set(0,0,0);
@@ -572,7 +575,7 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
   for(let i=0;i<lines.length;i++){
    const line=lines[i],phase=line.phase;if(phase==='idle'||phase==='throw')continue;
    if(TAUT.has(phase)&&line.kind==='foe'&&line.foe?.actor)foePoint(line.foe,line.head);
-   const length=Math.hypot(line.head.x-drawHand.x,line.head.y-drawHand.y,line.head.z-drawHand.z);
+   const length=hyp(line.head.x-drawHand.x,line.head.y-drawHand.y,line.head.z-drawHand.z);
    const sag=TAUT.has(phase)?0:phase==='drop'?Math.min(2.5,length*.1*(1-Math.max(0,line.timer)/rules.missFall)+length*.02):Math.min(phase==='back'?.6:.35,length*.03);
    if(TAUT.has(phase))glow=1;
    visual.line(drawHand,line.head,sag);if(length>lastLength)lastLength=length;
@@ -635,7 +638,7 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
   // The finger on the button moved (CSS pixels). True when it turns the camera (aiming).
   drag(dx,dy){
    if(!press.down)return false;
-   if(!press.aiming){press.drag+=Math.hypot(dx,dy);if(press.drag>=rules.dragAim)startAim();return press.aiming;}
+   if(!press.aiming){press.drag+=hyp(dx,dy);if(press.drag>=rules.dragAim)startAim();return press.aiming;}
    return true;
   },
   // A press and release at once (the button activated from the keyboard).
@@ -666,7 +669,7 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
    // what it is on ten times a second.
    if(press.down&&press.aiming){
     const player=getPlayer?.(),camera=getCamera?.();
-    if(player&&!flight.active&&cameraRay(camera,rayO,rayD)&&Math.hypot(rayD.x,rayD.z)>1e-3){
+    if(player&&!flight.active&&cameraRay(camera,rayO,rayD)&&hyp(rayD.x,rayD.z)>1e-3){
      const yaw=Math.atan2(rayD.x,rayD.z),delta=Math.atan2(Math.sin(yaw-player.rotation.y),Math.cos(yaw-player.rotation.y));
      player.rotation.y+=delta*(1-Math.exp(-rules.aimTurn*dt));
     }

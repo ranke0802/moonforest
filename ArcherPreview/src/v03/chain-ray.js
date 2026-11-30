@@ -8,6 +8,8 @@
 // height samples. Nothing allocates unless exact=true (the throw itself picks the struck meshes).
 import {castSceneryRay} from '../scenery-strikes.js';
 import {foeHoldHeight} from './data/light-chain.js';
+// Math.hypot boxes its arguments (about 17 bytes a call in V8); the frame paths use this instead.
+const hyp=(a,b,c=0)=>Math.sqrt(a*a+b*b+c*c);
 
 export const AIM_STEP=.4;
 const NONE=Object.freeze([]);
@@ -22,7 +24,7 @@ export function cameraRay(camera,o,d){
  const m=camera?.getWorldMatrix?.()?.m;if(!m)return false;
  const sign=camera.getScene?.()?.useRightHandedSystem?-1:1;
  o.x=m[12];o.y=m[13];o.z=m[14];
- let x=m[8]*sign,y=m[9]*sign,z=m[10]*sign;const length=Math.hypot(x,y,z);if(!(length>1e-9))return false;
+ let x=m[8]*sign,y=m[9]*sign,z=m[10]*sign;const length=hyp(x,y,z);if(!(length>1e-9))return false;
  d.x=x/length;d.y=y/length;d.z=z/length;return true;
 }
 
@@ -82,5 +84,7 @@ export function castChainRay({o,d,hand,range,foes,world=null,assist=.25,exact=fa
  if(kind==='foe'){const p=foe.actor.position;out.x=p.x;out.y=p.y+foeHoldHeight(foe);out.z=p.z;}
  else if(kind==='hook'&&material!=='ground'&&exact){out.x=scenery.x;out.y=scenery.y;out.z=scenery.z;}
  else{out.x=o.x+d.x*best;out.y=o.y+d.y*best;out.z=o.z+d.z*best;}
+ // The scratch outlives every map: it keeps no placement record.
+ scenery.record=null;scenery.material=null;
  return out;
 }
