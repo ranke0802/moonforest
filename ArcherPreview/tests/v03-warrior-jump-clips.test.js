@@ -1,0 +1,151 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync,statSync} from 'node:fs';
+import {gzipSync} from 'node:zlib';
+import {Animation,AnimationGroup,NullEngine,Quaternion,Scene,TransformNode,Vector3} from '@babylonjs/core';
+import {CharacterAnimator} from '../src/animation.js';
+import {readRuntimeGltf} from './helpers/read-runtime-gltf.js';
+import {readAccessor} from '../scripts/web-geometry.js';
+import {WARRIOR_JUMP_ANIMATIONS,WARRIOR_JUMP_CLIP_NAMES,WARRIOR_JUMP_LOOPS,WARRIOR_JUMP_SOURCE,installWarriorJumpClips,loadWarriorJumpClipData} from '../src/v03/warrior-jump-clips.js';
+
+const assets=new URL('../public/assets/',import.meta.url);
+const dataUrl=new URL('../src/v03/data/warrior-jump-clips.json',import.meta.url);
+const data=JSON.parse(readFileSync(dataUrl,'utf8'));
+// Shipped size budget (stated in the delivery report): 193,976 B raw / 46,988 B gzip.
+const MAX_RAW=200_000,MAX_GZIP=50_000;
+const DURATIONS={Jump_Start:6/60,Jump_Air:30/60,Jump_Land:15/60,Jump_Flip:30/60,Jump_Plunge:21/60,Jump_Plunge_Land:18/60};
+
+const config=JSON.parse(readFileSync(new URL('warrior-v2.json',assets)));
+const {gltf,files}=await readRuntimeGltf(new URL(config.model,assets));
+const property={translation:'position',rotation:'rotationQuaternion',scale:'scaling'};
+const vector=(path,values)=>path==='rotation'?Quaternion.FromArray(values):Vector3.FromArray(values);
+const accessor=index=>{const a=gltf.accessors[index],width={SCALAR:1,VEC3:3,VEC4:4}[a.type],values=readAccessor(gltf,files,index);return Array.from({length:a.count},(_,i)=>Array.from(values.subarray(i*width,(i+1)*width)));};
+
+// The game's own clips on plain TransformNodes (what the glTF loader gives the animator).
+function fixture(){
+ const engine=new NullEngine(),scene=new Scene(engine);scene.useRightHandedSystem=true;
+ const nodes=gltf.nodes.map(n=>{const node=new TransformNode(n.name,scene);node.position.copyFromFloats(...(n.translation??[0,0,0]));node.rotationQuaternion=Quaternion.FromArray(n.rotation??[0,0,0,1]);node.scaling.copyFromFloats(...(n.scale??[1,1,1]));return node;});
+ gltf.nodes.forEach((n,i)=>(n.children??[]).forEach(child=>nodes[child].parent=nodes[i]));
+ const animationGroups=gltf.animations.map(clip=>{const group=new AnimationGroup(clip.name,scene);for(const channel of clip.channels){const sampler=clip.samplers[channel.sampler],times=accessor(sampler.input).flat(),values=accessor(sampler.output),path=channel.target.path;
+  const animation=new Animation(clip.name+'-'+channel.target.node+'-'+path,property[path],60,path==='rotation'?Animation.ANIMATIONTYPE_QUATERNION:Animation.ANIMATIONTYPE_VECTOR3);
+  animation.setKeys(times.map((time,i)=>({frame:time*60,value:vector(path,values[i])})));group.addTargetedAnimation(animation,nodes[channel.target.node]);}return group;});
+ return {engine,scene,nodes,animationGroups,dispose(){scene.dispose();engine.dispose();}};
+}
+const value=(group,target,prop,frame)=>{const t=group.targetedAnimations.find(a=>a.target===target&&a.animation.targetProperty===prop);return t.animation.evaluate(frame);};
+function maxDiff(a,b){
+ let pos=0,rot=0;
+ for(const [node,prop,x,y]of a)if(prop==='rotationQuaternion'){const d=Math.abs(Quaternion.Dot(x.normalizeToNew(),y.normalizeToNew()));rot=Math.max(rot,2*Math.acos(Math.min(1,d))*180/Math.PI);}else pos=Math.max(pos,x.subtract(y).length());
+ return {pos,rot};
+}
+function channelPairs(group,frame,other,otherFrame){
+ return group.targetedAnimations.map(({target,animation})=>[target.name,animation.targetProperty,animation.evaluate(frame),value(other,target,animation.targetProperty,otherFrame)]);
+}
+
+test('jump clip data is small, complete and authored on the shipped warrior-v2 rig',()=>{
+ const raw=statSync(dataUrl).size,gz=gzipSync(readFileSync(dataUrl),{level:9}).length;
+ assert.ok(raw<=MAX_RAW,`raw ${raw} B`);assert.ok(gz<=MAX_GZIP,`gzip ${gz} B`);
+ assert.equal(data.sourceContentHash,WARRIOR_JUMP_SOURCE);
+ assert.ok(config.model.includes(WARRIOR_JUMP_SOURCE),'catalog model must be the rig the clips were authored on');
+ assert.deepEqual(data.clips.map(c=>c.name),[...WARRIOR_JUMP_CLIP_NAMES]);
+ for(const clip of data.clips){
+  assert.equal(clip.fps,60);
+  assert.ok(Math.abs(clip.duration-DURATIONS[clip.name])<1e-6,clip.name+' duration');
+  assert.equal(clip.frames,Math.round(DURATIONS[clip.name]*60));
+ }
+});
+
+test('every channel binds to a bone of the real warrior rig animated by its own clips',()=>{
+ const names=new Set(gltf.nodes.map(n=>n.name));
+ const idle=gltf.animations.find(a=>a.name==='Idle_02');
+ const animated=new Set(idle.channels.map(c=>gltf.nodes[c.target.node].name+'|'+c.target.path));
+ const used=new Set();
+ for(const clip of data.clips)for(const channel of clip.channels){
+  assert.ok(names.has(channel.node),'unknown node '+channel.node);
+  assert.ok(animated.has(channel.node+'|'+channel.path),'not an Idle_02 channel '+channel.node+'/'+channel.path);
+  assert.notEqual(channel.path,'scale');
+  assert.ok(channel.frames.every((f,i)=>Number.isInteger(f)&&f>=0&&f<=clip.frames&&(!i||f>channel.frames[i-1])));
+  assert.ok(channel.values.every(Number.isFinite));
+  used.add(channel.node);
+ }
+ for(const bone of ['mixamorig:Hips','mixamorig:LeftUpLeg','mixamorig:RightLeg','mixamorig:RightHand','mixamorig:LeftForeArm','mixamorig:Spine2','DEF-Cloth.08.02'])assert.ok(used.has(bone),bone+' moves');
+ // The equipment hangs on the hands and is never animated by the clips (it rides along).
+ for(const gear of ['Golden_Oathblade','Bunnyguard_Shield'])assert.ok(!used.has(gear));
+});
+
+test('installed groups mirror Idle_02 channel for channel and keep the animator binding cache valid',()=>{
+ const f=fixture(),container={animationGroups:f.animationGroups,scene:f.scene};
+ const before=f.animationGroups.length;
+ const result=installWarriorJumpClips(container,data,{model:config.model});
+ assert.equal(installWarriorJumpClips(container,data),result,'idempotent');
+ assert.equal(f.animationGroups.length,before+6);
+ const idle=f.animationGroups.find(g=>g.name==='Idle_02');
+ for(const name of WARRIOR_JUMP_CLIP_NAMES){
+  const group=result.groups[name];
+  assert.equal(group.targetedAnimations.length,idle.targetedAnimations.length);
+  const want=new Set(idle.targetedAnimations.map(t=>t.target.name+'|'+t.animation.targetProperty));
+  assert.deepEqual(new Set(group.targetedAnimations.map(t=>t.target.name+'|'+t.animation.targetProperty)),want);
+  assert.ok(Math.abs((group.to-group.from)/60-DURATIONS[name])<1e-6);
+ }
+ for(const group of Object.values(result.groups))for(const {animation}of group.targetedAnimations)if(animation.targetProperty==='rotationQuaternion')for(const key of animation.getKeys())assert.ok(Math.abs(key.value.length()-1)<1e-6,'unit rotation keys');
+ const animator=new CharacterAnimator(f.animationGroups,{...config.animations,...WARRIOR_JUMP_ANIMATIONS},{bindingCacheSize:16,prewarmBindings:true});
+ assert.equal(animator.bindingCacheCompatible,true,'complete TRS channels like the model clips');
+ for(const [state,name]of Object.entries(WARRIOR_JUMP_ANIMATIONS))assert.ok(Math.abs(animator.durations[state]-DURATIONS[name])<1e-6);
+ // Cross-fade idle -> jump start -> air -> land -> idle through the real animator.
+ for(const [state,loop]of [['idle',true],['jumpStart',false],['jumpAir',true],['jumpLand',false],['idle',true]]){animator.transition(state,{loop});for(let i=0;i<20;i++){animator.update(1/60);f.scene._animate(0);}}
+ animator.dispose();f.dispose();
+});
+
+test('loops close, the air pose is shared, and the landings end on the idle pose',()=>{
+ const f=fixture(),container={animationGroups:f.animationGroups,scene:f.scene};
+ const {groups}=installWarriorJumpClips(container,data);
+ const idle=f.animationGroups.find(g=>g.name==='Idle_02');
+ assert.deepEqual([...WARRIOR_JUMP_LOOPS],['Jump_Air']);
+ const air=groups.Jump_Air,loop=maxDiff(channelPairs(air,0,air,30));
+ assert.ok(loop.pos<1e-6&&loop.rot<1e-3,`Jump_Air first/last ${JSON.stringify(loop)}`);
+ for(const name of ['Jump_Land','Jump_Plunge_Land']){
+  const g=groups[name],d=maxDiff(channelPairs(g,g.to,idle,0));
+  assert.ok(d.pos<5e-4&&d.rot<0.1,`${name} last frame vs idle ${JSON.stringify(d)}`);
+ }
+ const start=maxDiff(channelPairs(groups.Jump_Start,0,idle,0));
+ assert.ok(start.pos<5e-4&&start.rot<0.1,`Jump_Start first frame vs idle ${JSON.stringify(start)}`);
+ // The double jump leaves and returns to the same pose, the air pose (Jump_Air's frame 0 carries
+ // its breathing and arm lag, under a degree; the cape's ripple aside).
+ const body=pairs=>pairs.filter(([name])=>!name.startsWith('DEF-Cloth.'));
+ const closed=maxDiff(channelPairs(groups.Jump_Flip,0,groups.Jump_Flip,30));
+ assert.ok(closed.pos<1e-6&&closed.rot<0.01,`Jump_Flip ends where it starts ${JSON.stringify(closed)}`);
+ for(const frame of [0,30]){const d=maxDiff(body(channelPairs(groups.Jump_Flip,frame,air,0)));assert.ok(d.pos<5e-4&&d.rot<1,`Jump_Flip f${frame} vs air ${JSON.stringify(d)}`);}
+ const plunge=maxDiff(body(channelPairs(groups.Jump_Plunge,0,air,0)));
+ assert.ok(plunge.pos<5e-4&&plunge.rot<1,`Jump_Plunge starts from the air pose ${JSON.stringify(plunge)}`);
+ // In place: no root travel. The hips only sway for balance (the somersault turns about a point
+ // near the centre of mass, so its hips circle it) and every clip ends where it began.
+ const hips=f.nodes.find(n=>n.name==='mixamorig:Hips'),base=value(idle,hips,'position',0);
+ for(const name of WARRIOR_JUMP_CLIP_NAMES){
+  const g=groups[name],limit=name==='Jump_Flip'?0.17:0.03;
+  for(let frame=0;frame<=g.to;frame++){const p=value(g,hips,'position',frame);assert.ok(Math.hypot(p.x-base.x,p.z-base.z)<limit,`${name} f${frame} hips travel`);}
+  const a=value(g,hips,'position',0),z=value(g,hips,'position',g.to);assert.ok(Math.hypot(a.x-z.x,a.z-z.z)<0.03,name+' net travel');
+ }
+ f.dispose();
+});
+
+test('the somersault turns the body a full forward circle about the side axis',()=>{
+ const f=fixture(),{groups}=installWarriorJumpClips({animationGroups:f.animationGroups,scene:f.scene},data);
+ const node=name=>f.nodes.find(n=>n.name===name),hips=node('mixamorig:Hips'),head=node('mixamorig:Head'),g=groups.Jump_Flip;
+ const apply=frame=>{for(const {target,animation}of g.targetedAnimations){const v=animation.evaluate(frame);if(animation.targetProperty==='rotationQuaternion')target.rotationQuaternion.copyFrom(v);else target[animation.targetProperty].copyFrom(v);}};
+ let lowest=Infinity,upright=0;
+ for(let frame=0;frame<=30;frame++){apply(frame);const d=head.computeWorldMatrix(true).getTranslation().y-hips.computeWorldMatrix(true).getTranslation().y;lowest=Math.min(lowest,d);if(frame===0)upright=d;}
+ assert.ok(upright>0.2,'starts upright '+upright);
+ assert.ok(lowest<-0.15,'head passes below the hips (upside down) '+lowest);
+ f.dispose();
+});
+
+test('the key data is a lazy 0.3 chunk, not part of the module graph that imports the installer',async()=>{
+ const source=readFileSync(new URL('../src/v03/warrior-jump-clips.js',import.meta.url),'utf8');
+ assert.ok(!/^import[^\n]*warrior-jump-clips\.json/m.test(source),'no static import of the data');
+ assert.match(source,/import\('\.\/warrior-jump-clip-data\.js'\)/);
+ const loaded=await loadWarriorJumpClipData();
+ assert.equal(loaded.clips.length,6);assert.equal(await loadWarriorJumpClipData(),loaded,'cached');
+ const f=fixture();
+ assert.throws(()=>installWarriorJumpClips({animationGroups:f.animationGroups.filter(g=>g.name!=='Idle_02'),scene:f.scene},data),/Idle_02/);
+ assert.throws(()=>installWarriorJumpClips({animationGroups:f.animationGroups,scene:f.scene},data,{model:'./content/other.gltf'}),/model revision/);
+ f.dispose();
+});
