@@ -3,7 +3,7 @@ import {createBossPreparation} from '../boss-preparation.js';
 import {rubbleFootprint} from './rubble-footprint.js';
 import {prepareMapMaterials} from '../map-shader-cache.js';
 
-// All five placements are static. Cut their already-decoded scenery into closed pieces
+// The designated placements are static. Cut their already-decoded scenery into closed pieces
 // ahead of contact, preserving the exterior paint/UVs. Only transforms change on impact.
 const EPS = 1e-5;
 const identity = Quaternion.Identity();
@@ -18,6 +18,8 @@ function fracturePlan(kind) {
   const panels = () => split('x', .49, 0, .08,
     split('z', .47, .11, 0, split('x', .24, 0, .14)), split('z', .54, -.13, 0, null, split('x', .76, 0, -.12)));
   switch (kind) {
+    case 'fence': return split('x', .34, 0, .06, null, split('x', .69, 0, -.07));
+    case 'cart': return split('x', .5, 0, .06, split('z', .45), split('z', .53));
     case 'tree': return split('y', .065, .065);
     case 'house': return split('y', .53, -.035, 0, panels(), panels());
     case 'cave-wall': return split('x', .52, 0, -.21, split('y', .46, .29, 0, null, split('x', .28, 0, .18)), split('y', .59, -.23, 0, split('x', .72, 0, -.22)));

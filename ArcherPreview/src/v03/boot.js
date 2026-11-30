@@ -157,7 +157,7 @@ export function setupV03(api){
   if(strikeWhip&&(!(level>0)||strikeWhip.scene!==scene||scene?.isDisposed)){strikeWhip.dispose();strikeWhip=null;}
   if(!(level>0)||!scene?.getEngine||scene.isDisposed)return;
   try{
-   swordWave??=createSwordWave({scene,ground:(x,z)=>api.world?.terrain?.heightAt?.(x,z),
+   swordWave??=createSwordWave({scene,navigation:()=>api.world?.navigation,ground:(x,z)=>api.world?.terrain?.heightAt?.(x,z),
     clear:(from,to)=>api.world?.navigation?.segmentClear?.(from,to,0,true)??true,
     encounters:()=>battle?.encounters??null,lightHit:()=>battle?.combat?.lightHit??null,
     onBurst:(x,y,z)=>{if(hitMarks?.flash('waveBurst',x,y,z))hitMap=api.world?.mapId??null;},
@@ -848,18 +848,18 @@ export function setupV03(api){
   // then (uploads keep moving) so the ambush wolf's preparation and the
   // prologue's own animation get the frame time.
   prepareGreatAttack,greatAttackFrame,resetGreatAttackFx,prepareHitMarks,
-  surfaceImpact(point,heavy){
+  surfaceImpact(point,heavy,cracked){
    if(state.screen!=='play'||story.sceneActive||!point)return;
-   if(hitMarks?.flash(heavy?'heavy':'light',point.x,point.y,point.z))hitMap=api.world?.mapId??null;
+   if(hitMarks?.flash(cracked?'fracture':heavy?'heavy':'light',point.x,point.y,point.z))hitMap=api.world?.mapId??null;
   },
   // main.js, each warrior frame after the strike sample: the plain heavy's landing leaves a sword mark.
-  strikeFrame(result,blade,feet,heading,attackBonus=0,strikeLift=0){
+  strikeFrame(result,blade,feet,heading,attackBonus=0,strikeLift=0,facing=heading){
    if(state.screen!=='play'||story.sceneActive)return;
    if(hitMarks){hitMarks.strike(result,blade,feet,heading);if(hitMarks.active)hitMap=api.world?.mapId??null;}
-   // Hit marks use the blade's corrected bearing. The wave retains the input's world-space heading.
+   // Hit marks use the blade's corrected bearing. The wave takes its own launch bearing from the living targets or the actor.
    const level=waveLevel();
    if(level>0&&(!swordWave||swordWave.scene!==api.world?.scene))prepareSwordWave(level);
-   if(swordWave?.strike(result,blade,feet,heading,level,attackBonus,strikeLift))waveMap=api.world?.mapId??null;
+   if(swordWave?.strike(result,blade,feet,facing,level,attackBonus,strikeLift))waveMap=api.world?.mapId??null;
   },
   // The shield slot (town-services apply): the Chain of Light takes the shield button.
   setOffhand(id){offhand=id??null;syncChain();},

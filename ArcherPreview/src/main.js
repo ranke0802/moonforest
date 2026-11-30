@@ -733,7 +733,7 @@ const actions = {
     }else audio.play('ui_error');
     updateButtons();
   },
-  attack() { if(consumeGrabPress())return; if (world?.riding?.active) {world.riding.startGallop();return;} if (ready && allowed('attack') && (!boss?.active || boss.playerAlive)) {if(elenaReview)elenaReview.requestReviewCast();else controller.attack(swordWaveInputHeading());} },
+  attack() { if(consumeGrabPress())return; if (world?.riding?.active) {world.riding.startGallop();return;} if (ready && allowed('attack') && (!boss?.active || boss.playerAlive)) {if(elenaReview)elenaReview.requestReviewCast();else controller.attack();} },
   setAttackHeld(held, source = 'keyboard') { setAttackHeld(source, held); },
   cancelAttackInput(source) { cancelAttackInput(source); },
   isHudAttackHeld(pointerType) { return isHudAttackHeld(pointerType); },
@@ -766,7 +766,7 @@ function resetBeforeBoss(){
   controller.resetStamina?.();
   staminaNoticeAnchor.reset();staminaFeedback.reset(controller);
   input.reset();attackSources.clear();strikeSampler.reset();combatResult=null;shotActionId=null;
-  actor.rotationQuaternion=null;actor.rotation.set(0,config.forwardYaw||0,0);actor.position.setAll(0);
+  posedYaw=NaN;actor.rotationQuaternion=null;actor.rotation.set(0,config.forwardYaw||0,0);actor.position.setAll(0);
   if(isVillage()){actor.position.set(mapSpawn().x,0,mapSpawn().z);world.terrain.place(actor.position);}
   syncCaveFog(true);
   animator.transition('idle',{clipTime:0,loop:true,blendDuration:.001});animator.update(.2);
@@ -783,20 +783,12 @@ function consumeGrabPress(){
   return true;
 }
 
-function swordWaveInputHeading(){
-  if(!world?.v03||!(controller?.swordWaveLevel>0))return undefined;
-  const move=allowed('move')?(world.v03.pilotMovement??input.value()):null;
-  const facing=world.firstPerson?.active?world.firstPerson.heading():actor.rotation.y-(config.forwardYaw||0);
-  const direction=dodgeDirection(move,world.camera.alpha,facing);
-  return Math.atan2(direction.x,direction.z);
-}
-
 function setAttackHeld(source, held, pointerType) {
   if(held&&consumeGrabPress())return;
   if(held&&world?.riding?.active){world.riding.startGallop();return;}
   if(elenaReview){if(held&&ready)elenaReview.requestReviewCast();return;}
   if (held) {
-    if (!ready || !allowed('attack') || controller.dead || (boss?.active && !boss.playerAlive) || controller.setAttackHeld(true,swordWaveInputHeading()) === false) return;
+    if (!ready || !allowed('attack') || controller.dead || (boss?.active && !boss.playerAlive) || controller.setAttackHeld(true) === false) return;
     attackSources.add(source);
     if(source.startsWith('button:'))attackPointerTypes.set(source,pointerType??'unknown');
   } else {attackPointerTypes.delete(source);if(attackSources.delete(source))controller?.setAttackHeld(attackSources.size > 0);}
@@ -836,10 +828,19 @@ function cancelAttackInput(source,{preserveCompletedCharge=false}={}) {
 }
 
 function faceHeading(heading, dt) {
+  posedYaw=NaN;
   const delta = Math.atan2(Math.sin(heading - actor.rotation.y), Math.cos(heading - actor.rotation.y));
   actor.rotation.y += delta * (1 - Math.exp(-18 * dt));
 }
 
+let posedYaw=NaN,poseOffset=0;
+function faceStrike(bearing,state){
+  poseOffset=PLAYER_STRIKE_AIM_YAW[state]??0;
+  posedYaw=actor.rotation.y=bearing+poseOffset;
+}
+function waveFacing(){
+  return actor.rotation.y-(config.forwardYaw||0)-(actor.rotation.y===posedYaw?poseOffset:0);
+}
 function strikeHeading(state){
   return actor.rotation.y-(config.forwardYaw||0)-(PLAYER_STRIKE_AIM_YAW[state]??0);
 }
@@ -870,7 +871,7 @@ function v03ResetStage(stage){
   if(near){stage={...stage,x:near.x,z:near.z};}
   const spawn=mapSpawn(),staged=onMap;
   const yaw=staged&&Number.isFinite(stage.yaw)?stage.yaw:null;
-  actor.rotationQuaternion=null;actor.rotation.set(0,(config.forwardYaw||0)+(yaw??0),0);
+  posedYaw=NaN;actor.rotationQuaternion=null;actor.rotation.set(0,(config.forwardYaw||0)+(yaw??0),0);
   actor.position.set(staged?stage.x:spawn.x,0,staged?stage.z:spawn.z);world.terrain.place(actor.position);
   animator.transition('idle',{clipTime:0,loop:true,blendDuration:.001});animator.update(.2);
   applyHitFlash(container.meshes,0);resetCamera();
@@ -996,7 +997,7 @@ async function loadCharacter() {
     for (const node of new Set([...container.meshes, ...container.transformNodes])) if (!node.parent) node.parent = playerModelParent;
     const dimensions=configurePlayerSize(actor,config,{warrior:isV2()});
     cameraPitch.setBodyScale(dimensions.ratio);
-    actor.rotation.y = config.forwardYaw || 0;
+    posedYaw=NaN;actor.rotation.y = config.forwardYaw || 0;
     maxInfluences = 0;
     for (const mesh of container.meshes) {
       if (!mesh.getTotalVertices()) continue;
@@ -1305,21 +1306,18 @@ function render(dt) {
       shotActionId = result.actionId;
       shotTarget = isWarrior() ? null : training.selectNearest(actor.position);
       hiddenArrowForAction = null;
-      // Scripted actions can start without a button event. Capture their facing once, before melee assists.
-      if(controller.swordWaveLevel>0&&result.waveHeading==null&&controller.action?.id===result.actionId)
-        result.waveHeading=controller.action.waveHeading=swordWaveInputHeading();
       // 0.3: without a direction the strike turns to the foe being fought (the one hit or hitting), a chain to the foe of its first swing.
       const reachScale=result.greatAttack?STARFALL_REACH_SCALE:1;
       const nearest=isV2()?boss.nearestTarget(actor.position):null,target=nearest&&world.v03?.aimTarget?world.v03.aimTarget(actor.position,nearest,true,reachScale):nearest;
       strikeByInput=isV2()&&Math.hypot(movement.x||0,movement.y||0)>.08;
       if(strikeByInput){
         const d=dodgeDirection(movement,world.camera.alpha,actor.rotation.y);
-        actor.rotation.y=Math.atan2(d.x,d.z)+(PLAYER_STRIKE_AIM_YAW[result.state]??0);
+        faceStrike(Math.atan2(d.x,d.z),result.state);
       }else if(target){
         const reach=strikeAimRange(target,world.v03?.aimReach,reachScale),distance=Vector3.Distance(actor.position,target.actor.position);
         if(result.greatAttack?distance<=reach:distance<reach){
           const point=result.greatAttack?target.actor.position:versionRoute.edition&&!versionRoute.worldRevision?meleeApproachPoint(target,meleeTargetPoint):meleeNeckPoint(target,meleeTargetPoint)??target.actor.position;
-          actor.rotation.y=Math.atan2(point.x-actor.position.x,point.z-actor.position.z)+(PLAYER_STRIKE_AIM_YAW[result.state]??0);
+          faceStrike(Math.atan2(point.x-actor.position.x,point.z-actor.position.z),result.state);
         }
       }
       meleeAim?.begin(result,actor,target,!!versionRoute.edition&&!versionRoute.worldRevision);
@@ -1652,7 +1650,7 @@ try {
       world.destruction?.impact(sample);
     }
     // 0.3 hit feel: the plain heavy's landing leaves a sword mark; the blade is kept for contact flashes.
-    world.v03?.strikeFrame?.(combatResult,sample?.blade??null,actor.position,strikeHeading(combatResult.state),attackBonus,strikeLift);
+    world.v03?.strikeFrame?.(combatResult,sample?.blade??null,actor.position,strikeHeading(combatResult.state),attackBonus,strikeLift,waveFacing());
     const bossStop=isV2()?boss.poseAndContacts(actor,combatResult,sample,world.v03?.chainEquipped?null:shieldNode):0;
     frameDiagnostics.measure('contactsMs',contactsStart);
     const targetStop=!controller.captured&&!controller.staggerRemaining&&(!cast||controller.action?.greatAttack===cast)?training.melee(sample,boss.combat.onBladeContact,world.navigation):0;

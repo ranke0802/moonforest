@@ -50,6 +50,7 @@ export const FLASH_CAPACITY=8;
 export const FLASH_KINDS=Object.freeze({
  light:Object.freeze({size:.36,seconds:.10,tint:0}),
  // The second and third pulse of one heavy burst.
+ fracture:Object.freeze({size:.80,seconds:.42,tint:6}),
  echo:Object.freeze({size:.26,seconds:.08,tint:0}),
  heavy:Object.freeze({size:.64,seconds:.13,tint:1}),
  counter:Object.freeze({size:.52,seconds:.12,tint:2}),
@@ -189,7 +190,7 @@ const flashVertex=`
    float part=position.z;
    if(part<0.5){
      q=position.xy*size*(0.42+0.35*k);
-     flashLook=vec4(position.xy,k,0.);
+     flashLook=vec4(position.xy,k,tint>5.5?2.:0.);
    }else{
      float i=part-1.;
      float angle=6.2831853*(seed+i*0.125)+0.35*sin(seed*91.+i*7.3);
@@ -198,7 +199,7 @@ const flashVertex=`
      float width=size*0.075*(1.-0.6*k);
      vec2 d=vec2(cos(angle),sin(angle)),n=vec2(-d.y,d.x);
      q=d*(len*position.x+size*0.08)+n*position.y*width*(1.-position.x*0.9);
-     flashLook=vec4(position.y,position.x,k,1.);
+     flashLook=vec4(position.y,position.x,k,tint>5.5?3.:1.);
    }
    vec3 p=center+right*q.x+up*q.y;
    flashPoint=p;
@@ -215,6 +216,18 @@ const flashFragment=`
    // Holds its strength for most of its short life, then drops.
    float k=flashLook.z,fade=1.-k*k*(0.4+0.6*k),glow;
    vec3 c;
+   if(flashLook.w>1.5){
+     if(flashLook.w>2.5)discard;
+     vec2 q=flashLook.xy;
+     float r=length(q);
+     float a=atan(q.y,q.x+0.0001)*3.+r*2.8+abs(r-.43)*4.;
+     float crack=abs(sin(a)) * r;
+     float branch=abs(sin(a-3.1*(r-.4))) * r;
+     if(r>.4&&r<.74)crack=min(crack,branch);
+     float line=(1.-smoothstep(.018,.065,crack))*(1.-smoothstep(.66,1.,r))*fade;
+     gl_FragColor=vec4(vec3(.97,.58,.20)*line,line);
+     return;
+   }
    if(flashLook.w<0.5){
      float r2=dot(flashLook.xy,flashLook.xy);
      if(r2>1.)discard;

@@ -18,7 +18,7 @@ import {setWorldCharacter} from '../src/world-limits.js';
 import {linksOf} from '../src/navigation.js';
 
 const assets=new URL('../public/assets/',import.meta.url);
-const placements=[...settlementPlacements('village',VILLAGE_PLACEMENTS),
+const placements=[...mapScenePlacements('great-plains',true),...settlementPlacements('village',VILLAGE_PLACEMENTS),
   ...settlementPlacements('monster-forest',FOREST_PLACEMENTS),CAVE_BREACH_PLACEMENT];
 const rounded=value=>Math.round(value*1000);
 const signature=(p,u,v)=>[p.x,p.y,p.z,u,v].map(rounded).join(',');
@@ -65,7 +65,7 @@ for (const d of DESTRUCTIBLES) test(d.kind+' cuts the shipped textured surface, 
   const promise=visual.prepare(record,d); assert.equal(visual.prepare(record,d),promise);
   assert.equal(await promise,true);
   const owner=scene.getTransformNodeByName('wreck-'+d.id), pieces=owner.getChildTransformNodes(true), meshes=owner.getChildMeshes();
-  assert.equal(pieces.length,({house:12,tree:2,stone:3,boulder:5,'cave-wall':6})[d.kind]);
+  assert.equal(pieces.length,({cart:4,fence:3,house:12,tree:2,stone:3,boulder:5,'cave-wall':6})[d.kind]);
   assert.ok(meshes.every(m=>!m.isEnabled()&&m.material===paint&&m.hasVertexAlpha===false));
   const readyCounts=[scene.meshes.length,scene.geometries.length,scene.materials.length,Object.keys(scene.getEngine()._compiledEffects).length];
   const sourcePoints=new Set(),surface=new Set(), witness=[];
@@ -87,10 +87,10 @@ for (const d of DESTRUCTIBLES) test(d.kind+' cuts the shipped textured surface, 
   visual.update(2);
   const inv=owner.computeWorldMatrix(true).clone().invert();
   const blockers=visual.getBlockers(record);
-  assert.ok(d.kind==='stone'?blockers.length===0:blockers.length>0);
-  const cave=d.mapId==='witch-cave',forest=d.mapId==='monster-forest';
-  setWorldCharacter(cave?'warrior-v5':forest?'warrior-v4':'warrior-v3');
-  Object.assign(world,{ground:{},gameplayV03:true,village:true,cave,forest,placements:mapScenePlacements(d.mapId,true)});
+  assert.ok(['stone','fence','cart'].includes(d.kind)?blockers.length===0:blockers.length>0);
+  const cave=d.mapId==='witch-cave',forest=d.mapId==='monster-forest',plains=d.mapId==='great-plains';
+  setWorldCharacter(cave?'warrior-v5':forest?'warrior-v4':plains?'warrior-plains':'warrior-v3');
+  Object.assign(world,{ground:{},gameplayV03:true,village:true,cave,forest,plains,placements:mapScenePlacements(d.mapId,true)});
   const originalNavigation=world.navigation=mapNavigation(world);
   originalNavigation.grid(.34,52);
   // Restoring a save can open the route before the far LOD and rubble are ready.

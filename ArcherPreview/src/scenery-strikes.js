@@ -261,12 +261,17 @@ export function createSceneryStrikes(world,audio) {
         const low=nearestSceneryFace(world,near,scratch);
         if(low && world.destruction.reachableLowStone(low.record,player))hit=low;
       }
+      if(!hit && state==='judgment' && Number.isFinite(heading) && sample.contacts.some(c=>c.window?.heavy)){
+        // Match the front solid that actually stopped the player's feet, including a sloped face
+        // whose painted triangles lie behind its movement collider.
+        hit=world.destruction?.forwardContact?.(near,player,heading);
+      }
       if(!hit)return null;
       const {record,point}=hit,material=strikeMaterial(record.placement,record.instance?.assetId??record.placement.asset);
       spent=true;
       const absorbsHit=world.destruction?.melee(record,sample,player,radialCast,point);
       if(material==='stone'){
-        sparks??=sparkFan(world.scene);sparks.position.copyFrom(point);sparks.scaling.setAll(.58);
+        sparks??=sparkFan(world.scene);sparks.position.set(point.x,point.y,point.z);sparks.scaling.setAll(.58);
         sparks.material.emissiveColor.set(1,1,1);sparks.setEnabled(true);sparkTime=.14;
         audio.play('parry',{position:point,volume:.55,rate:1.12,duck:false});
       }else{

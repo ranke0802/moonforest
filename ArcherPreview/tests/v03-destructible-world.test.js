@@ -12,25 +12,25 @@ import {applyDestroyed} from '../src/v03/destruction-world.js';
 import {DESTRUCTIBLES,CAVE_BREACH,createCaveBreachOccluder,getDestructible} from '../src/v03/data/destructibles.js';
 
 function visit(mapId,v03=true){
- const cave=mapId==='witch-cave',forest=mapId==='monster-forest';
- setWorldCharacter(cave?'warrior-v5':forest?'warrior-v4':'warrior-v3');
- const world={ground:{},cave,forest,village:true,gameplayV03:v03,mapId,placements:mapScenePlacements(mapId,v03),terrain:{heightAt:witchCaveHeight}};
+ const cave=mapId==='witch-cave',forest=mapId==='monster-forest',plains=mapId==='great-plains';
+ setWorldCharacter(cave?'warrior-v5':forest?'warrior-v4':plains?'warrior-plains':'warrior-v3');
+ const world={ground:{},cave,forest,plains,village:true,gameplayV03:v03,mapId,placements:mapScenePlacements(mapId,v03),terrain:{heightAt:witchCaveHeight}};
  if(v03&&cave)world.terrain.destructibleWall=createCaveBreachOccluder(world.terrain);
  world.navigation=mapNavigation(world);
  return world;
 }
 
-test('all five real release targets own solids, retain other solids and restore on a slot change',()=>{
+test('all designated real release targets own solids, retain other solids and restore on a slot change',()=>{
  for(const target of DESTRUCTIBLES){
   const world=visit(target.mapId),base=world.navigation;
   const placement=world.placements.find(p=>p.id===target.id);
   assert.ok(placement,target.id);
   const before=base.obstacles.find(o=>o.id===target.id||o.id===target.id+'-0');
   assert.ok(before,target.id);
-  assert.equal(base.free(before,.34,65),false);
+  assert.equal(base.free(before,.34,135),false);
   base.grid(.34,52);
   assert.ok(applyDestroyed(world,[target.id,'invalid','home-18']));
-  assert.equal(world.navigation.free(before,.34,65),true,target.id);
+  assert.equal(world.navigation.free(before,.34,135),true,target.id);
   assert.deepEqual(world.navigation.obstacles,base.obstacles.filter(o=>o!==before));
   const control=new base.constructor(base.obstacles.filter(o=>o!==before));
   for(const radius of [.34,.7]){
@@ -42,7 +42,7 @@ test('all five real release targets own solids, retain other solids and restore 
   assert.equal(applyDestroyed(world,[target.id]),false);
   assert.equal(world.placementRevision,revision);
   assert.ok(applyDestroyed(world,[]));
-  assert.equal(world.navigation.free(before,.34,65),false);
+  assert.equal(world.navigation.free(before,.34,135),false);
   assert.equal(world.navigation.grids,base.grids);
  }
  for(const map of ['village','monster-forest','witch-cave']){

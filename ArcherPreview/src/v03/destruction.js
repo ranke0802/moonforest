@@ -4,7 +4,7 @@ import {createDestructionVisual} from './destruction-visual.js';
 import {applyDestroyed} from './destruction-world.js';
 import {obstacleClearance,sweepObstacle} from '../village-collision.js';
 
-const health=Object.freeze({house:8,tree:3,stone:2,boulder:5,'cave-wall':6});
+const health=Object.freeze({house:8,fence:3,cart:5,tree:3,stone:2,boulder:5,'cave-wall':6});
 
 // A shockwave reaches the near face of a solid. Its own blocker is the surface we want
 // to hit, but a second wall between the strike and that face still stops the impact.
@@ -89,6 +89,27 @@ export function createDestruction(world,{storage,onNavigationChanged,progress=cr
     for(const record of world.villagePrepared?.records??[])recordInstalled(record);
   }
 
+  function forwardContact(records,player,heading){
+    const map=current;
+    if(!map||map.id!==world.mapId||!records.some(r=>map.entries.has(r.placement.id)))return null;
+    const delta={x:1.5*Math.sin(heading),z:1.5*Math.cos(heading)};
+    const end={x:player.x+delta.x,z:player.z+delta.z};
+    let first=null,time=Infinity;
+    for(const obstacle of world.navigation?.segmentObstacles?.(player,end)??[]){
+      const contact=sweepObstacle(player,delta,obstacle,.015);
+      if(contact&&contact.time<time){first=obstacle;time=contact.time;}
+    }
+    if(!first)return null;
+    for(const entry of map.entries.values()){
+      const {target,record}=entry;
+      if(first.id!==target.id&&!(target.kind==='house'&&first.id?.startsWith(target.id+'-')))continue;
+      if(!record||record.authoredSuppressed||!records.includes(record)||map.destroyed.has(target.id)||
+        record.max.y<player.y-.2||record.min.y>player.y+1.6)return null;
+      return {record,point:{x:player.x+delta.x*time,y:Math.max(record.min.y,Math.min(record.max.y,player.y+.8)),z:player.z+delta.z*time}};
+    }
+    return null;
+  }
+
   function strike(map,entry,actionId,power,from){
     if(map.destroyed.has(entry.target.id)||(actionId!=null&&entry.lastAction===actionId))return false;
     if(actionId!=null)entry.lastAction=actionId;
@@ -104,7 +125,7 @@ export function createDestruction(world,{storage,onNavigationChanged,progress=cr
   }
 
   return {
-    enter,leave,recordInstalled,
+    enter,leave,recordInstalled,forwardContact,
     reachableLowStone(record,player){
       const entry=current?.entries.get(record.placement.id);
       return entry?.target.kind==='stone' && current.id===world.mapId &&
@@ -120,8 +141,8 @@ export function createDestruction(world,{storage,onNavigationChanged,progress=cr
       if(entry.lastAction===sample.actionId)return false;
       const heavy=sample.contacts.some(c=>c.window?.heavy);
       const broken=strike(map,entry,sample.actionId,heavy?3:1,player);
-      if(contactPoint)world.v03?.surfaceImpact?.(contactPoint,heavy);
-      return broken;
+      if(contactPoint)world.v03?.surfaceImpact?.(contactPoint,heavy,!broken);
+      return heavy||broken;
     },
     bodyImpact({obstacle,position,strength}){
       const map=current,id=obstacle?.id;
@@ -141,8 +162,13 @@ export function createDestruction(world,{storage,onNavigationChanged,progress=cr
       if(!map||map.id!==world.mapId||sample.actionId==null||!area?.center||!sample.contacts?.length)return;
       for(const entry of map.entries.values()){
         if(!entry.record||map.destroyed.has(entry.target.id)||entry.lastAction===sample.actionId)continue;
-        if(inBlast(world,entry.record,entry.target,area.center,area.radius))
-          strike(map,entry,sample.actionId,area.impacted?4:3,area.center);
+        if(inBlast(world,entry.record,entry.target,area.center,area.radius)){
+          const broken=strike(map,entry,sample.actionId,area.impacted?4:3,area.center);
+          if(!broken){
+            const {min,max}=entry.record,c=area.center;
+            world.v03?.surfaceImpact?.({x:Math.max(min.x,Math.min(c.x,max.x)),y:Math.max(min.y,Math.min(c.y+.7,max.y)),z:Math.max(min.z,Math.min(c.z,max.z))},true,true);
+          }
+        }
       }
     },
     update(dt){current?.visual.update(dt);},

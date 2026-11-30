@@ -10,11 +10,12 @@ import {strikeLungeStep,applyStrikeTravel,STRIKE_LUNGE,SWORD_WAVE_LUNGE,SWORD_WA
 import {createCombatFeel,HIT_STOP} from '../src/v03/combat-feel.js';
 import {createHitMarks,MARK_SECONDS,MARK_STATIONS} from '../src/v03/hit-marks.js';
 import {PLAYER_STRIKES} from '../src/player-strikes.js';
+import {VillageNavigation} from '../src/village-navigation.js';
 import {ArenaNavigation} from '../src/navigation.js';
 import {LEGACY_PLAYER_DIMENSIONS} from '../src/player-dimensions.js';
 import {WarriorV2Controller} from '../src/warrior-v2.js';
 import {caveFogFallback} from '../src/cave-fog-binding.js';
-import {dodgeDirection} from '../src/dodge.js';
+import {WAVE_TURN_RATE} from '../src/v03/sword-wave.js';
 
 const deg=Math.PI/180;
 function foe(x,z,{kind='wolf',hp=500,defense=null,radius=.5,y=0}={}){
@@ -24,14 +25,14 @@ function foe(x,z,{kind='wolf',hp=500,defense=null,radius=.5,y=0}={}){
   onDamage(_at,damage,heavy,kind_){e.damage.push({damage,heavy,kind:kind_});},onChange(){}};
  return e;
 }
-function fixture({ground=()=>0,clear=()=>true,foes=[]}={}){
+function fixture({ground=()=>0,clear=()=>true,foes=[],navigation=null}={}){
  const engine=new NullEngine();Object.assign(engine.getCaps(),{instancedArrays:true});
  const scene=new Scene(engine);
  const camera=new FreeCamera('camera',new Vector3(0,4,-6),scene);camera.setTarget(new Vector3(0,1,4));
  // NullEngine never uploads the shared one-texel cave sampler; the game marks it ready on first use.
  caveFogFallback(scene).getInternalTexture().isReady=true;
  const bursts=[],scars=[],trims=[];
- const wave=createSwordWave({scene,ground,clear,encounters:()=>foes,lightHit:()=>({push:2.5,skip:['bear']}),
+ const wave=createSwordWave({scene,ground,clear,navigation,encounters:()=>foes,lightHit:()=>({push:2.5,skip:['bear']}),
   onBurst:(x,y,z)=>bursts.push({x,y,z}),onScar:(feet,heading,from,length,reveal)=>{scars.push({feet:{...feet},heading,from,length,reveal});return scars.length;},
   onScarTrim:(id,cut)=>trims.push({id,cut})});
  const mesh=scene.getMeshByName('v03-sword-wave');
@@ -122,41 +123,66 @@ test('learned: the first normal swing and every swing of the combo fire at their
  assert.equal(swing(f.wave,'shieldPush',6,frames(0,2)),0);
 });
 
-test('a press locks world-space forward through the combo even as a target, camera and clip change the melee bearing',async t=>{
- const durations={idle:1,run:1,slash:1.5,attack:3,judgment:4.33};
- const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
- const inputCode=main.slice(main.indexOf('function swordWaveInputHeading('),main.indexOf('function setAttackHeld('));
- const bindInput=new Function('world','controller','input','actor','config','allowed','dodgeDirection',inputCode+';return swordWaveInputHeading;');
- for(const withTarget of [false,true]){
-  const ahead=foe(0,4),left=foe(-4,0),behind=foe(0,-4);
-  const f=fixture({foes:withTarget?[ahead,left,behind]:[]});t.after(()=>f.dispose());await f.wave.preparation;
-  const c=new WarriorV2Controller({durations,staminaEnabled:false});c.swordWaveLevel=2;
-  const world={v03:{},camera:{alpha:.8}},config={forwardYaw:Math.PI},actor={rotation:{y:Math.PI}},stick={x:0,y:0};
-  const heading=bindInput(world,c,{value:()=>stick},actor,config,()=>true,dodgeDirection);
-  c.setAttackHeld(true,heading());c.setAttackHeld(false);
-  const headings=[];
-  for(let i=0;i<160;i++){
-   if(i===4){
-    // World -X at press. The player swings the orbit to the other side before release.
-    stick.y=1;world.camera.alpha=0;c.setAttackHeld(true,heading());
-    world.camera.alpha=Math.PI;c.setAttackHeld(true,heading());
-    c.setAttackHeld(false);
-   }
-   const result=c.update(1/60);
-   const raw=(withTarget?Math.PI:.3)-(result.state==='attack'?25*deg:0);
-   if(f.wave.strike(result,null,feet0,raw,2)){
-    const wave=f.wave.waves().filter(w=>w.actionId===result.actionId).at(-1);
-    headings.push(wave.heading);
-   }
-   f.wave.update(1/60);
-  }
-  assert.equal(headings.length,3);
-  for(const [i,expected] of [0,-Math.PI/2,-Math.PI/2].entries())assert.ok(Math.abs(headings[i]-expected)<1e-8);
-  if(withTarget)assert.deepEqual([ahead.damage.length,left.damage.length,behind.damage.length],[1,2,0]);
+test('each release chooses the nearest living foe in rank range, otherwise the current facing',async t=>{
+ const far=foe(0,6.01),near=foe(-3,0),other=foe(0,4),dead=foe(1,0,{hp:0});
+ const f=fixture({foes:[far,other,dead,near]});t.after(()=>f.dispose());await f.wave.preparation;
+ swing(f.wave,'slash',1,[.6],{heading:.4});
+ assert.equal(f.wave.waves()[0].heading,-Math.PI/2);
+ f.wave.reset();near.active=other.active=false;
+ swing(f.wave,'attack',2,[.2],{heading:-1});
+ swing(f.wave,'attack',2,[.9,1.56],{heading:.4});
+ for(const w of f.wave.waves())assert.ok(Math.abs(w.heading-.4)<1e-9);
+ f.wave.reset();
+ swing(f.wave,'slash',3,[.6],{level:2,heading:.4});
+ assert.equal(f.wave.waves()[0].heading,0);
+});
+
+test('a tracked wave turns at the rate limit, then keeps its bearing when its target dies',async t=>{
+ const target=foe(0,6),other=foe(-4,4);
+ const f=fixture({foes:[target]});t.after(()=>f.dispose());await f.wave.preparation;
+ swing(f.wave,'slash',1,[.6]);target.actor.position.x=4;f.foes.push(other);
+ f.wave.update(.01);
+ const w=f.wave.waves()[0];
+ assert.ok(Math.abs(w.heading-WAVE_TURN_RATE*.01)<1e-7);
+ target.brain.hp=0;f.wave.update(.03);
+ assert.equal(f.wave.waves()[0].heading,w.heading);
+ f.wave.update(.03);assert.equal(f.wave.waves()[0].heading,w.heading);
+});
+
+test('a curved wave stops on a rotated wall or a ledge on the new route',async t=>{
+ for(const kind of ['wall','ledge']){
+  const nav=new VillageNavigation([{id:'wall',shape:'box',x:1.25,z:3.6,yaw:.2,halfWidth:.43,halfDepth:.38,radius:.58,height:2}]);
+  const target=foe(0,6);
+  const f=fixture({foes:[target],navigation:kind==='wall'?()=>nav:null,
+   clear:(a,b)=>kind!=='wall'||nav.segmentClear(a,b,0,true),ground:(x,z)=>kind==='ledge'&&x>.15&&z>2?2:0});
+  t.after(()=>f.dispose());await f.wave.preparation;
+  swing(f.wave,'slash',1,[.6]);assert.ok(!f.wave.waves()[0].blocked);
+  target.actor.position.x=4;
+  f.fly(.8);assert.equal(f.bursts.length,1,kind);assert.equal(target.damage.length,0);
  }
 });
 
-test('ordinary Judgment releases three consecutive waves at the native damage intervals and reuses one path',async t=>{
+test('a removed target leaves the front travelling straight without selecting its replacement',async t=>{
+ const target=foe(2,4),f=fixture({foes:[target]});t.after(()=>f.dispose());await f.wave.preparation;
+ swing(f.wave,'slash',1,[.6]);
+ const heading=f.wave.waves()[0].heading;
+ target.actor.position.x=-2;f.foes[0]=foe(-3,0);
+ f.wave.update(.02);
+ assert.equal(f.wave.waves()[0].heading,heading);
+});
+
+test('each delayed heavy wave makes its own lock at launch',async t=>{
+ const front=foe(0,5),side=foe(-4,0);
+ const f=fixture({foes:[front]});t.after(()=>f.dispose());await f.wave.preparation;
+ swing(f.wave,'judgment',7,[PLAYER_STRIKES.judgment[0].from],{heading:.3});
+ assert.equal(f.wave.waves()[0].heading,0);
+ front.active=false;f.foes.push(side);f.wave.update(PLAYER_STRIKES.judgment[0].interval);
+ assert.equal(f.wave.waves()[1].heading,-Math.PI/2);
+ side.active=false;f.wave.update(PLAYER_STRIKES.judgment[0].interval);
+ assert.ok(Math.abs(f.wave.waves()[2].heading-.3)<1e-8);
+});
+
+test('ordinary Judgment releases three consecutive waves at the native damage intervals and checks each new launch path once',async t=>{
  const target=foe(0,4),melee=foe(0,2);
  let groundReads=0,wallChecks=0;
  const f=fixture({foes:[target,melee],ground:()=>{groundReads++;return 0;},clear:()=>{wallChecks++;return true;}});
@@ -175,7 +201,7 @@ test('ordinary Judgment releases three consecutive waves at the native damage in
  const before=groundReads;f.fly(.8);
  assert.deepEqual(target.damage.map(hit=>hit.damage),heavy.burst.map(n=>waveDamage(n+bonus,4)));
  assert.equal(melee.damage.length,0);assert.equal(f.scars.length,1);
- assert.equal(wallChecks,1);assert.equal(groundReads,before);
+ assert.equal(wallChecks,3);assert.equal(groundReads,before);
  assert.equal(f.wave.inspect().fired,3);
 });
 
@@ -473,7 +499,7 @@ test('main.js and boot.js wire the wave, the whip and the glide at their connect
  const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
  const aim=main.indexOf('meleeAim?.apply(combatResult,actor,meleeAimDt);'),pose=main.indexOf('world.v03?.strikePose?.(combatResult,actor,animator,meleeAimDt);'),sample=main.indexOf('let sample=strikeSampler.sample(');
  assert.ok(aim>0&&pose>aim&&sample>pose,'the whip after the melee aim, before the blade is sampled');
- assert.ok(main.includes('world.v03?.strikeFrame?.(combatResult,sample?.blade??null,actor.position,strikeHeading(combatResult.state),attackBonus,strikeLift);'));
+ assert.ok(main.includes('world.v03?.strikeFrame?.(combatResult,sample?.blade??null,actor.position,strikeHeading(combatResult.state),attackBonus,strikeLift,waveFacing());'));
  assert.match(main,/world\.v03\?\.prepareHitMarks\?\.\(\);[^\n]*world\.v03\?\.prepareSwordWave\?\.\(controller\.swordWaveLevel\);/,'made behind each map-loading cover');
  const boot=readFileSync(new URL('../src/v03/boot.js',import.meta.url),'utf8');
  assert.match(boot,/function resetGreatAttackFx\(\)\{[^}]*swordWave\?\.reset\(\)/,'map leave empties the waves');

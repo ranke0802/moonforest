@@ -239,7 +239,7 @@ test('making and releasing hit marks four times leaves the scene as it was',asyn
 
 test('main.js reports every warrior frame after the strike sample, and boot wires and releases the effect',()=>{
  const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
- const hook=main.indexOf('world.v03?.strikeFrame?.(combatResult,sample?.blade??null,actor.position,strikeHeading(combatResult.state),attackBonus,strikeLift)');
+ const hook=main.indexOf('world.v03?.strikeFrame?.(combatResult,sample?.blade??null,actor.position,strikeHeading(combatResult.state),attackBonus,strikeLift,waveFacing())');
  assert.ok(hook>0);
  assert.ok(hook>main.indexOf('const cast=combatResult.greatAttack;')&&hook<main.indexOf('const bossStop=isV2()?boss.poseAndContacts'),'after Starfall takes the sample, before contacts');
  const boot=readFileSync(new URL('../src/v03/boot.js',import.meta.url),'utf8');

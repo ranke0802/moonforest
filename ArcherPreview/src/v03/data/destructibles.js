@@ -10,6 +10,11 @@ export const DESTRUCTIBLES=Object.freeze([
  target('monster-forest','forest-rock-01-mossy-boulder-71','stone',10.848300743637129,28.515323264695645,4.9254972338388425,1.48,1.48),
  target('monster-forest','forest-rock-02-jagged-outcrop-19','boulder',-16.8928122860959,7.834175519484687,1.7847511826448659,5.23,3.81),
  CAVE_BREACH,
+ target('great-plains','forest-east-99','tree',-17,-4,6.030158013682812,1.2,1.2),
+ target('great-plains','rail-12','fence',-25,11,-.6,3.23,.35),
+ target('great-plains','landscape-rock-9','boulder',-34,7,6.029030862523957,3.75,3.75),
+ target('great-plains','river-stone-112','stone',-20,2,5.2727862762101,.52,.52),
+ target('great-plains','grove-gate-cart','cart',-80,-22,-.7,2.6,2.3),
 ]);
 const byId=new Map(DESTRUCTIBLES.map(t=>[t.id,t]));
 export function getDestructible(mapId,id){const target=byId.get(id);return target?.mapId===mapId?target:null;}

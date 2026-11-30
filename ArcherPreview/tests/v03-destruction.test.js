@@ -45,7 +45,7 @@ test('finishing work from a previous map cannot open a passage in another visit'
  let release;const f=village(t,()=>new Promise(r=>{release=r;}));await finish();
  for(let i=1;i<=3;i++)f.destruction.melee(f.record,hit(i,true),f.feet);
  f.destruction.leave();f.world.mapId='great-plains';f.destruction.enter();
- release(true);await finish();assert.deepEqual(f.publishes,[[]]);assert.equal(f.poses.length,0);
+ release(true);await finish();assert.deepEqual(f.publishes,[[],[]]);assert.equal(f.poses.length,0);
 });
 
 test('a launched monster can collapse the designated building through a component collider, and settled debris takes no further damage',async t=>{
@@ -67,4 +67,17 @@ test('only a damaging blade contact flashes at the struck surface, including a h
  f.destruction.melee(f.record,hit(3,true),f.feet,true,point);
  assert.deepEqual(flashes,[[point,false],[point,true]]);
  assert.equal(f.completed.size,0);
+});
+
+test('a heavy can reach a designated solid ahead only when it is the nearest blocker',async t=>{
+ const f=village(t);await finish();
+ const o={id:f.record.placement.id,x:0,z:2,radius:1,height:2};
+ const wall={id:'unbreakable',x:0,z:.4,radius:.12,height:2};
+ f.world.navigation={segmentObstacles:()=>[o]};
+ Object.assign(f.record,{min:{x:-1,y:0,z:1},max:{x:1,y:2,z:3}});
+ const feet={x:0,y:0,z:0},near=[f.record];
+ assert.equal(f.destruction.forwardContact(near,feet,0).record,f.record);
+ assert.equal(f.destruction.forwardContact(near,feet,Math.PI),null);
+ f.world.navigation.segmentObstacles=()=>[o,wall];
+ assert.equal(f.destruction.forwardContact(near,feet,0),null);
 });
