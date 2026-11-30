@@ -25,7 +25,8 @@ import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {TOWN_ITEMS} from './town-items.js';
 import {pieceAxes} from './forge-bench.js';
 
-const ATLAS_URL=new URL('./art/town-item-icons.webp',import.meta.url).href;
+// The picture's URL comes from a module loaded on first use (drop-atlas.js): not a startup request.
+const atlasUrl=()=>import('./drop-atlas.js').then(module=>module.DROP_ATLAS_URL);
 // The atlas (scripts/build-town-item-icons.py): 8 × 6 cells of 128 px, in the catalog's order.
 export const DROP_ATLAS=Object.freeze({columns:8,rows:6,cell:128,inset:2});
 const ORDER=Object.keys(TOWN_ITEMS);
@@ -53,7 +54,8 @@ export function createDropLooks(scene,{gear=null}={}){
  }
  function cardMaterial(){
   if(material)return material;
-  texture=new Texture(ATLAS_URL,scene,{noMipmap:false,samplingMode:Texture.TRILINEAR_SAMPLINGMODE});
+  const made=texture=new Texture(null,scene,{noMipmap:false,samplingMode:Texture.TRILINEAR_SAMPLINGMODE});
+  atlasUrl().then(url=>{if(texture===made&&!scene.isDisposed)made.updateURL(url);},()=>{});
   texture.hasAlpha=true;texture.wrapU=texture.wrapV=Texture.CLAMP_ADDRESSMODE;
   material=new StandardMaterial('v03-drop-card',scene);
   material.diffuseTexture=texture;material.useAlphaFromDiffuseTexture=false;
