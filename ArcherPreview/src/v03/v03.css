@@ -689,6 +689,22 @@ html[data-v03-early-dream] #loading:not(.error){opacity:0;pointer-events:none}
 /* Opening: the warrior's eyes opening after the driver's scream (story.js wakeVeil). */
 /* Elena's turn (elena-fight.js): a short dark veil over the swap to the witch. Opacity only; the element
    is removed when the cut ends. Boss bars stay hidden for the cut like the rest of the HUD. */
+/* Elena's cuts (elena-cinema.js, 2026-11-30): letterbox bars, a title card and a coloured flash. The bars
+   move by transform; the flash and the card animate opacity/transform only and go hidden when done. */
+.v03-cine{position:fixed;inset:0;z-index:845;pointer-events:none;overflow:hidden}
+.v03-cine[hidden],.v03-cine-title[hidden],.v03-cine-flash[hidden]{display:none}
+.v03-cine-bar{position:absolute;left:0;right:0;height:11vh;background:#000;transition:transform .5s ease}
+.v03-cine-bar.is-top{top:0;transform:translateY(-101%)}
+.v03-cine-bar.is-bottom{bottom:0;transform:translateY(101%)}
+.v03-cine.is-bars .v03-cine-bar{transform:none}
+.v03-cine-title{position:absolute;left:0;right:0;top:58%;display:flex;flex-direction:column;align-items:center;gap:.2em;font-family:var(--v03-font);color:#f3e2b5;text-align:center;-webkit-text-stroke:.8px #10160e;paint-order:stroke fill;text-shadow:0 2px 8px #000c;opacity:0}
+.v03-cine-title small{font-size:clamp(14px,2.6vmin,22px);letter-spacing:.32em;color:#d9b8b8}
+.v03-cine-title strong{font-size:clamp(30px,7vmin,64px);letter-spacing:.12em}
+.v03-cine-title.is-shown{animation:v03-cine-title 3.4s ease forwards}
+@keyframes v03-cine-title{0%{opacity:0;transform:translateY(10px) scale(.96)}14%{opacity:1;transform:none}82%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-6px)}}
+.v03-cine-flash{position:absolute;inset:0;background:var(--v03-flash,#fff);opacity:0}
+.v03-cine-flash.is-shown{animation:v03-cine-flash var(--v03-flash-ms,420ms) ease-out forwards}
+@keyframes v03-cine-flash{0%{opacity:0}16%{opacity:var(--v03-flash-peak,1)}100%{opacity:0}}
 .v03-turn-veil{position:fixed;inset:0;z-index:850;pointer-events:none;background:#000;opacity:0;transition:opacity .35s ease-in}
 .v03-turn-veil.is-on{opacity:.9}
 .v03-turn-veil:not(.is-on){transition:opacity .55s ease-out}

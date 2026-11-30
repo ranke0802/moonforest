@@ -19,7 +19,7 @@ function nextFrame(view){
  if(typeof globalThis.setImmediate==='function')return fn=>{const id=globalThis.setImmediate(fn);return ()=>globalThis.clearImmediate(id);};
  return fn=>{const id=setTimeout(fn,0);return ()=>clearTimeout(id);};
 }
-export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultView),portraitFor=()=>null,blip=createTextBlip({view:doc.defaultView??globalThis}),typewriter=createTypewriter({doc,onChar:(ch,count,who)=>blip?.onChar(ch,count,who)}),
+export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultView),portraitFor=()=>null,onLine=null,blip=createTextBlip({view:doc.defaultView??globalThis}),typewriter=createTypewriter({doc,onChar:(ch,count,who)=>blip?.onChar(ch,count,who)}),
  now=()=>doc.defaultView?.performance?.now?.()??Date.now(),trusted=trustedInput,
  // A touch screen (no keyboard in use): the choices show no highlight until a key is used.
  coarse=()=>{try{return !!doc.defaultView?.matchMedia?.('(pointer:coarse)')?.matches;}catch{return false;}}}){
@@ -88,6 +88,8 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
   portrait.classList.toggle('is-journal',!!line.illustration);showArt(line.illustration??portraitFor(line.who));
   next.textContent=t(index===lines.length-1?'dialogue.close':'dialogue.next');setHint('E '+next.textContent);
   if(enter){box.classList.remove('is-in');void box.offsetWidth;box.classList.add('is-in');}
+  // Each line as it shows (story.js: a cut sets its shot by it, elena-fight.js).
+  try{onLine?.(index,line);}catch(error){console.warn('[Dialogue] line hook',error);}
  }
  function step(event){
   if(!lines)return;
