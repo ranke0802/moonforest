@@ -1006,7 +1006,11 @@ async function loadCharacter() {
     if(isV2()&&world.gameplayV03&&actor.metadata?.jumpLift){
       controller.enableJump();
       jumpPose=createJumpPose({scene:world.scene,actor,lift:actor.metadata.jumpLift,nodes:container.transformNodes,animator,mapId:()=>world?.mapId});
-      jumpPose.adoptClips(container.animationGroups);
+      jumpPose.adoptClips(container.animationGroups);jumpPose.adoptClips();
+      // Hook for the Blender jump clips (src/v03/warrior-jump-clips.js): AnimationGroups named
+      // Jump_Start/Air/Land/Flip/Plunge/Plunge_Land, bound to this warrior's nodes. Reads the
+      // current pose each call, so it never holds a previous player.
+      world.adoptJumpClips=groups=>jumpPose?.adoptClips(groups)??[];
     }
     attackSources.clear();attackPointerTypes.clear(); shotTarget = null; shotActionId = null; hiddenArrowForAction = null;
     projectiles.clear();
