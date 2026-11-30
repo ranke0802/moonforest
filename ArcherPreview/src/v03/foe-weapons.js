@@ -1,5 +1,6 @@
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode.js';
+import {initializeVillageMeshopt} from '../village-meshopt.js';
 import {loadOwnedModel} from './owned-model.js';
 
 export const FOE_WEAPON_MODELS=Object.freeze({
@@ -27,7 +28,8 @@ export async function acquireFoeWeapon(scene,id,load=loadOwnedModel){
   if(!records){records=new Map();scenes.set(scene,records);}
   let record=records.get(id);
   if(!record){
-    record={refs:0,ready:Promise.resolve().then(()=>load(scene,url)).then(source=>{
+    const decoder=typeof __MOONFOREST_PACKED_ARCHER__!=='undefined'&&__MOONFOREST_PACKED_ARCHER__&&id==='goblin-archer-bow'?initializeVillageMeshopt():Promise.resolve();
+    record={refs:0,ready:decoder.then(()=>load(scene,url)).then(source=>{
       for(const root of source.rootNodes)root.setEnabled(false);
       const mesh=source.meshes.find(m=>m.getTotalVertices?.()>0);
       if(!mesh){source.dispose();throw Error('Missing field weapon geometry '+id);}

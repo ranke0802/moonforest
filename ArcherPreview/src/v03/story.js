@@ -35,6 +35,7 @@ import {createElenaFight,ELENA_FIGHT} from './elena-fight.js';
 
 const TALK_RANGE=2.7,TALK_RANGE_SQ=TALK_RANGE*TALK_RANGE;
 // The kinds living in each plains den (spawn definition 'fox.r1' -> 'fox'; the alpha's kind is 'wolf').
+const DEN_POINTS=PLAINS_MONSTER_GROUPS.map(({id,territory:{x,z}})=>({id,x,z}));
 const DEN_KINDS=new Map(PLAINS_MONSTER_GROUPS.map(group=>[group.id,group.members.map(([id])=>id==='alpha-wolf.r8'?'wolf':id.split('.')[0])]));
 // A walkable spot at or near the authored point: the point itself, then rings.
 export function findFreeSpot(navigation,point,radius=.42){
@@ -296,7 +297,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  function denHas(id,kinds){for(const kind of DEN_KINDS.get(id)??[])if(kinds.has(kind))return true;return false;}
  function nearestDen(player,kinds=null){
   let den=null,bestSq=Infinity;
-  for(const group of PLAINS_MONSTER_GROUPS){if(kinds&&!denHas(group.id,kinds))continue;const {x,z}=group.territory,sq=(x-player.x)**2+(z-player.z)**2;if(sq<64||sq>=bestSq)continue;bestSq=sq;den={id:group.id,x,z};}
+  for(const point of DEN_POINTS){if(kinds&&!denHas(point.id,kinds))continue;const sq=(point.x-player.x)**2+(point.z-player.z)**2;if(sq<64||sq>=bestSq)continue;bestSq=sq;den=point;}
   return den;
  }
  // A defeat step's way: out toward its map, its spot, the nearest living foe of
@@ -547,33 +548,45 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   const follow=1-Math.exp(-dt*(api.world.riding?.active?8:3.2));guide.x+=(x-guide.x)*follow;guide.y+=(y-guide.y)*follow;guide.z+=(z-guide.z)*follow;
  }
  // ----- quest markers: ? = quest waiting, ! = report back -----
- let markers=null,markerKey='';const mapMarks=[];
+ let markers=null,markerMap=null,markCount=0,marksChanged=false;
+ const mapMarks=[];
+ function addMapMark(x,z,glyph){
+  const previous=mapMarks[markCount++];
+  if(previous&&previous.x===x&&previous.z===z&&previous.glyph===glyph)return;
+  mapMarks[markCount-1]={x,z,glyph};marksChanged=true;
+ }
  function markFor(id,npc=null){const step=log.step();return step?.type==='talk'&&log.isTarget(id)?(step.turnIn?'!':'?'):(npc?.waves===false?quietMarks:errandMarks).get(id)??null;}
  function updateMarkers(player){
   if(createMarkers&&!markers&&cast.length){try{markers=createMarkers(api.world.scene);}catch(error){console.warn('[MoonForest 0.3] quest markers unavailable',error);createMarkers=null;}}
-  mapMarks.length=0;let key=mapId??'';
+  markCount=0;marksChanged=markerMap!==mapId;markerMap=mapId;
   for(const member of cast){
    // No quest mark over a head that has a speech bubble on it.
    const glyph=dialogue.open||bubble.member===member?null:markFor(member.npc.id,member.npc);
    if(glyph){
     markers?.set(member.npc.id,glyph,member.x,(api.world.terrain?.heightAt?.(member.x,member.z)??0)+2.55,member.z);
-    member.showingQuestMark=true;mapMarks.push({x:member.x,z:member.z,glyph});key+=`|${member.npc.id}${glyph}`;
+    member.showingQuestMark=true;addMapMark(member.x,member.z,glyph);
    }else if(member.showingQuestMark){
     markers?.set(member.npc.id,null);member.showingQuestMark=false;
    }
   }
   // Goals on another map: mark the way out instead.
-  const step=log.step(),away=step&&(step.type==='reach'?step.map:step.type==='defeat'?step.map:step.type==='talk'?step.targets.map(id=>log.isTarget(id)&&!cast.some(row=>row.npc.id===id)?npcHome(id)?.map:null).find(Boolean):null);
+  const step=log.step();let away=null;
+  if(step?.type==='reach'||step?.type==='defeat')away=step.map;
+  else if(step?.type==='talk')for(const id of step.targets){
+   if(!log.isTarget(id))continue;
+   let present=false;for(const member of cast)if(member.npc.id===id){present=true;break;}
+   if(!present&&(away=npcHome(id)?.map))break;
+  }
   const exit=away&&away!==mapId?content.ROUTES?.[mapId]?.[away]:null;
-  if(exit){mapMarks.push({x:exit.x,z:exit.z,glyph:'>'});key+=`|exit:${away}`;}
+  if(exit)addMapMark(exit.x,exit.z,'>');
   // U11 (2026-11-29 player review: no goal on the minimap): a fight on this map is marked where it
   // is fought, or for a hunt at the nearest plains den (the guide light's own choice). The opening
-  // fight is beside the player. Written only when the goal moves (markerKey).
+  // fight is beside the player. Written only when the goal moves.
   if(step?.type==='defeat'&&(!step.map||step.map===mapId)&&step.id!=='fight'){
    const den=!step.at&&!step.kind&&mapId==='great-plains'&&player?nearestDen(player,step.quota?openKinds:null):null,goal=step.at??den;
-   if(goal){mapMarks.push({x:goal.x,z:goal.z,glyph:'*'});key+=`|goal:${Math.round(goal.x)},${Math.round(goal.z)}`;}
+   if(goal)addMapMark(goal.x,goal.z,'*');
   }
-  if(key!==markerKey){markerKey=key;api.setMapMarkers?.(mapMarks.slice());}
+  if(marksChanged||mapMarks.length!==markCount){mapMarks.length=markCount;api.setMapMarkers?.(mapMarks.slice());}
   markers?.update(guide.time);
  }
  // The guide light and the quest marks first show in the frame the opening
@@ -599,7 +612,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   wagonHorse?.dispose();wagonHorse=null;wagonModel?.dispose();wagonModel=null;
   wagonMap=null;wagonScene=null;hiddenWagon=null;wagonRig.dispose();
  }
- function clearCast(keepWagon=false){clearCover();if(!keepWagon)clearWagon();endLift();resetDriver();stopRoute();clearBubble();thanks.done=false;driverMember=null;for(const member of cast)member.visual.dispose();cast.length=0;castMap=null;castSettled=null;near=null;hud.setPrompt(null);markers?.clear();markerKey='';}
+ function clearCast(keepWagon=false){clearCover();if(!keepWagon)clearWagon();endLift();resetDriver();stopRoute();clearBubble();thanks.done=false;driverMember=null;for(const member of cast)member.visual.dispose();cast.length=0;castMap=null;castSettled=null;near=null;hud.setPrompt(null);markers?.clear();markerMap=null;}
  function placeProps(id,signal){
   const props=(content.PROPS??[]).filter(prop=>prop.map===id);
   // The wolf's hiding place: a bush clump on open ground with a clear run to

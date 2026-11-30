@@ -52,7 +52,9 @@ for(const config of VILLAGE_PETS)test(config.id+' uses its toy-sized rig, shared
     {models:{[config.id]:url},view:{prepare(){},hidden:()=>false}});
   try{
     const player={x:config.origin[0],z:config.origin[1]};pets.update(.016,player);
-    for(let i=0;i<200&&!scene.getMeshByName(config.id+'-painted / silhouette');i++)await delay(5);
+    for(let i=0;i<200&&!scene.getTransformNodeByName('v03-pet-'+config.id)?.isEnabled();i++){
+      await delay(5);pets.update(0,player);
+    }
     assert.equal(reads,1);
     const body=scene.getMeshByName(config.id+'-painted'),shell=scene.getMeshByName(config.id+'-painted / silhouette');
     assert.ok(body&&shell);assert.ok(body.material.unlit&&body.material.metadata.moonforestMonsterToon);
@@ -85,7 +87,9 @@ test('an actual dog behind the camera stops its skin tracks; camera orbit restor
   const pets=createVillagePets(world,{models:{[cfg.id]:url}});
   try{
     pets.update(0,player);
-    for(let i=0;i<200&&!scene.getMeshByName(cfg.id+'-painted / silhouette');i++)await delay(5);
+    for(let i=0;i<200&&!scene.getTransformNodeByName('v03-pet-'+cfg.id)?.isEnabled();i++){
+      await delay(5);pets.update(0,player);
+    }
     const body=scene.getMeshByName(cfg.id+'-painted'),shell=scene.getMeshByName(cfg.id+'-painted / silhouette');
     const gait=scene.animationGroups.find(g=>g.name==='Walk');
     const idle=scene.animationGroups.find(g=>g.name==='Idle');

@@ -31,7 +31,7 @@ export function createDamageNumbers(scene,host,{visibleAt=()=>true,keepOut=null,
         if(lane)shift=` translateX(${(lane*(text.length+.6)).toFixed(1)}ch)`;
       }
       const at=near&&owner?.damageNumberNear?owner.damageNumberNear():position;
-      records.push({element,position:at.clone(),owner,brain:owner?.brain,age:0,offsetX,shift});
+      records.push({element,position:at.clone(),owner,brain:owner?.brain,age:0,offsetX,shift,shown:true,opacity:1});
     },
     update(dt,projection){
       if(!records.length)return;
@@ -43,10 +43,13 @@ export function createDamageNumbers(scene,host,{visibleAt=()=>true,keepOut=null,
         }
         anchor.copyFrom(r.position);anchor.y+=r.age*.65;
         const p=projection.project(anchor);
-        r.element.style.display=p.visible&&visibleAt(r.position)?'':'none';
+        const shown=!!(p.visible&&visibleAt(r.position));
+        if(r.shown!==shown){r.shown=shown;r.element.style.display=shown?'':'none';}
+        if(!shown)continue;
         spot.x=p.x;spot.y=p.y;if(keepOut)keepOut.place(spot);
         r.element.style.transform=`translate3d(${spot.x+r.offsetX}px,${spot.y}px,0) translate(-50%,-100%)${r.shift}`;
-        r.element.style.opacity=String(Math.min(1,(1.1-r.age)/.4));
+        const opacity=Math.min(1,(1.1-r.age)/.4);
+        if(r.opacity!==opacity){r.opacity=opacity;r.element.style.opacity=String(opacity);}
       }
     },
     inspect(){return {active:records.length,pooled:pool.length,created:records.length+pool.length};},

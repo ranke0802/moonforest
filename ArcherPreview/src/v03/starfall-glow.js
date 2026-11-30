@@ -134,7 +134,7 @@ export function createStarfallGlow(scene,{cave,anchors,groundFrame,born,impactCh
   const capacity=born.length,template=buildTemplate(faults,branchCharge),vertices=template.kinds.length;
   const stride=template.indices.length,data=new VertexData();
   data.positions=new Float32Array(capacity*vertices*3);data.uvs=new Float32Array(capacity*vertices*2);
-  data.uvs2=new Float32Array(capacity*vertices*2);data.indices=new Uint16Array(capacity*stride);
+  data.uvs2=new Float32Array(capacity*vertices*2);data.indices=new Uint16Array((2*capacity-1)*stride);
   for(let slot=0;slot<capacity;slot++){
     data.positions.set(template.positions,slot*vertices*3);data.uvs2.set(template.coords,slot*vertices*2);
     for(let i=0;i<vertices;i++){
@@ -142,6 +142,7 @@ export function createStarfallGlow(scene,{cave,anchors,groundFrame,born,impactCh
     }
     for(let i=0;i<stride;i++)data.indices[slot*stride+i]=slot*vertices+template.indices[i];
   }
+  data.indices.set(data.indices.subarray(0,(capacity-1)*stride),capacity*stride);
   const mesh=new Mesh('v03-starfall-glow',scene);
   data.applyToMesh(mesh);mesh.isPickable=false;mesh.alwaysSelectAsActiveMesh=true;mesh.setEnabled(false);
   const material=new ShaderMaterial(mesh.name,scene,{vertexSource:vertexSource(cave),fragmentSource:fragmentSource(cave)},{
@@ -159,7 +160,7 @@ export function createStarfallGlow(scene,{cave,anchors,groundFrame,born,impactCh
   const heights=new Float32Array(capacity*vertices);
   mesh.setVerticesData('sampleY',heights,true,1);
   const buffer=mesh.getVertexBuffer('sampleY'),engine=scene.getEngine(),draw=mesh.subMeshes[0];
-  let count=0;
+  let head=0,count=0;
   function upload(first,end){
     const at=first*vertices;
     engine.updateDynamicVertexBuffer(buffer.getBuffer(),heights.subarray(at,end*vertices),at*heights.BYTES_PER_ELEMENT);
@@ -176,19 +177,16 @@ export function createStarfallGlow(scene,{cave,anchors,groundFrame,born,impactCh
     }
     upload(slot,slot+1);
   }
-  function shift(n,remaining){
-    if(remaining){heights.copyWithin(0,n*vertices,(n+remaining)*vertices);upload(0,remaining);}
-  }
-  function sync(occupied,bounds){
-    count=occupied;mesh.setBoundingInfo(bounds);draw.setBoundingInfo(bounds);
+  function sync(first,occupied,bounds){
+    head=first;count=occupied;mesh.setBoundingInfo(bounds);draw.setBoundingInfo(bounds);
     if(!count){draw.indexCount=0;mesh.setEnabled(false);}
   }
   function tick(elapsed){
     let first=0;
-    while(first<count&&elapsed-born[first]>=LIFETIME)first++;
-    draw.indexStart=first*stride;draw.indexCount=(count-first)*stride;
+    while(first<count&&elapsed-born[(head+first)%capacity]>=LIFETIME)first++;
+    draw.indexStart=(head+first)%capacity*stride;draw.indexCount=(count-first)*stride;
     mesh.setEnabled(first<count);
     if(first<count)material.setFloat('elapsed',elapsed);
   }
-  return {mesh,add,shift,sync,tick};
+  return {mesh,add,sync,tick};
 }

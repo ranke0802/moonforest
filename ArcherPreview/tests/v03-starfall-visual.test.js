@@ -96,14 +96,18 @@ test('Starfall gathers on the blade throughout a full hold and preserves two ind
  assert.ok(glow.getBoundingInfo().intersectsPoint(actor));assert.ok(glowDraw.getBoundingInfo().intersectsPoint(actor));
  advance(1300);assert.equal(glow.isEnabled(),false);assert.equal(glowDraw.indexCount,0);
  advance(2098);assert.equal(scars.subMeshes[0].indexCount,one*2);assert.equal(fixture.queries,beforeSecond+secondQueries,'terrain is read on landing frames only');
- advance(1);assert.equal(scars.subMeshes[0].indexCount,one);assert.deepEqual([...anchors.subarray(0,3)],[12,1,3]);
+ const beforeExpiry=[];
+ const upload=engine.updateDynamicVertexBuffer.bind(engine);
+ engine.updateDynamicVertexBuffer=(...args)=>{beforeExpiry.push(args[1].byteLength);return upload(...args);};
+ advance(1);assert.equal(scars.subMeshes[0].indexCount,one);assert.equal(scars.subMeshes[0].indexStart,one);
+ assert.deepEqual([...anchors.subarray(4,7)],[12,1,3]);assert.deepEqual(beforeExpiry,[]);
  advance(1301);assert.equal(scars.isEnabled(),false);assert.equal(fx.active,false);
  await scene.whenReadyAsync();
  fx.dispose();assert.equal(scene.meshes.length,0);assert.equal(scene.geometries.length,0);assert.equal(gauge.removed,true);scene.dispose();engine.dispose();
 });
 test('the first impact, partial and full batches, expiry and the first hit after a map reset all render',async()=>{
  const {engine,scene,fx,light,scars,glow,gauge,advance}=visualFixture(),actor=new Vector3(4,1,3);
- const geometry=scars.geometry,glowGeometry=glow.geometry,limit=scars.getTotalIndices();
+ const geometry=scars.geometry,glowGeometry=glow.geometry,limit=scars.getTotalIndices()/23*12;
  let glowDraws=0,groundDraws=0;
  glow.onAfterRenderObservable.add(()=>glowDraws++);scars.onAfterRenderObservable.add(()=>groundDraws++);
  await scene.whenReadyAsync();scene.render();
@@ -118,9 +122,10 @@ test('the first impact, partial and full batches, expiry and the first hit after
  }
  assert.equal(scene.meshes.length,3);assert.equal(scene.geometries.length,3);
  assert.equal(scars.geometry,geometry);assert.equal(glow.geometry,glowGeometry);
- assert.equal(glow.subMeshes[0].indexCount,glow.getTotalIndices());
+ assert.equal(glow.subMeshes[0].indexCount,glow.getTotalIndices()/23*12);
  assert.ok(glowDraws>0&&groundDraws>0);
- assert.equal(scars.subMeshes[0].indexCount,limit);assert.equal(scars.material._vectors4Arrays.anchors[0],8);
+ assert.equal(scars.subMeshes[0].indexCount,limit);assert.equal(scars.material._vectors4Arrays.anchors[8*4],8);
+ assert.equal(scars.subMeshes[0].indexStart,8*limit/12);
  advance(4800);scene.render();
  assert.ok(scars.subMeshes[0].indexCount>0&&scars.subMeshes[0].indexCount<limit);
  fx.reset();assert.equal(fx.active,false);assert.equal(scars.subMeshes[0].indexCount,0);assert.equal(glow.subMeshes[0].indexCount,0);
@@ -251,7 +256,8 @@ test('simultaneous rock volleys keep their own release charge, sampled reach and
  assert.deepEqual([...power.slice(0,4)],[0,.5,1,1]);
  assert.ok(range[0]<range[1]&&range[1]<range[2]);assert.equal(range[2],range[3]);
  assert.ok(flight[0]<flight[1]&&flight[1]<flight[2]);assert.equal(flight[2],flight[3]);
- advance(4600);assert.deepEqual([...power.slice(0,3)],[.5,1,1]);
+ advance(4600);assert.deepEqual([...power.slice(1,4)],[.5,1,1]);
+ assert.equal(scars.subMeshes[0].indexStart,scars.getTotalIndices()/23);
  fx.dispose();scene.dispose();engine.dispose();
 });
 test('all launch silhouettes start outside a boss wider than the rank-one damage radius',()=>{

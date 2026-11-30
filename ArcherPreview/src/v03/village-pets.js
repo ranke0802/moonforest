@@ -2,6 +2,8 @@ import {TransformNode} from '@babylonjs/core/Meshes/transformNode.js';
 import {AmbientView} from '../ambient-view.js';
 import {applyMonsterToon} from '../monster-toon.js';
 import {attachCharacterOutlines} from '../character-outlines.js';
+import {createBossPreparation} from '../boss-preparation.js';
+import {prepareModelShaders} from '../boss-shader-warmup.js';
 import {loadOwnedModel} from './owned-model.js';
 import {PET_MODELS} from './village-pet-assets.js';
 
@@ -50,14 +52,18 @@ async function loadVisual(scene,url,id,signal){
     root=new TransformNode('v03-pet-'+id,scene);root.setEnabled(false);
     for(const node of owner.rootNodes)node.parent=root;
     for(const mesh of owner.meshes){mesh.isPickable=false;mesh.receiveShadows=true;}
-    applyMonsterToon(owner);
-    for(const mesh of owner.meshes){
-      mesh.metadata={...mesh.metadata,characterStyleOverrideGroup:'wolf',exteriorInkOnly:true};
-      if(mesh.material?.metadata?.moonforestMonsterToon)owner.own(mesh.material);
-    }
-    attachCharacterOutlines(owner,'wolf',{skipBoneProof:true});
+    const job=createBossPreparation({scene,isCurrent:()=>!signal?.aborted&&!scene.isDisposed});
+    for(const group of owner.animationGroups)group.stop();
+    await job.step('pet-paint',()=>{
+      applyMonsterToon(owner);
+      for(const mesh of owner.meshes){
+        mesh.metadata={...mesh.metadata,characterStyleOverrideGroup:'wolf',exteriorInkOnly:true};
+        if(mesh.material?.metadata?.moonforestMonsterToon)owner.own(mesh.material);
+      }
+    });
+    await job.step('pet-outline',()=>attachCharacterOutlines(owner,'wolf',{skipBoneProof:true}));
+    await prepareModelShaders(owner,{preparation:job,includeInstanceVariants:false,keepPrograms:false});
     const clips=new Map(owner.animationGroups.map(g=>[g.name,g]));
-    for(const group of clips.values())group.stop();
     let current,sleepClip=null,sleepFrame=0,sleepTime=0;
     return {
       pose(x,y,z,yaw,walking,speed,visible,clock=0){

@@ -363,12 +363,14 @@ function impactGeometry(){
     for(let slot=0;slot<IMPACT_CAPACITY;slot++)array.set(source,slot*source.length);
     repeated[key]=array;
   }
-  repeated.indices=new Uint16Array(indices.length*IMPACT_CAPACITY);
+  // Repeat indices so a wrapped set of live slots is still drawn in one call.
+  repeated.indices=new Uint16Array(indices.length*(2*IMPACT_CAPACITY-1));
   for(let slot=0;slot<IMPACT_CAPACITY;slot++){
     for(let i=0;i<vertices;i++)repeated.uvs[(slot*vertices+i)*2]=slot;
     for(let j=0;j<indices.length;j++)repeated.indices[slot*indices.length+j]=indices[j]+slot*vertices;
   }
-  return {repeated,template,vertices};
+  repeated.indices.set(repeated.indices.subarray(0,indices.length*(IMPACT_CAPACITY-1)),indices.length*IMPACT_CAPACITY);
+  return {repeated,template,vertices,indicesPerImpact:indices.length};
 }
 
 function batch(scene,name,data,shader,uniforms,cave,impact=false){
@@ -390,12 +392,11 @@ function batch(scene,name,data,shader,uniforms,cave,impact=false){
 
 export function createGreatAttackFx({scene,root,project,ground,now=()=>performance.now(),cave=!!scene.metadata?.caveFogRuntime,groundTone=cave?CAVE_GROUND:PLAINS_GROUND}){
   const light=batch(scene,'v03-starfall',chargeGeometry(),vertexSource,['grip','tip','charge','clock','swing'],cave);
-  const {repeated:shape,template,vertices}=impactGeometry();
+  const {repeated:shape,template,vertices,indicesPerImpact}=impactGeometry();
   const scars=batch(scene,'v03-starfall-ground',shape,impactVertexSource,['anchors','groundFrame','born','impactCharge','clearRadius','elapsed','groundTone'],cave,true);
-  const draw=scars.subMeshes[0],indicesPerImpact=draw.indexCount/IMPACT_CAPACITY;
+  const draw=scars.subMeshes[0];
   const engine=scene.getEngine();
-  // The crack block of every slot is rewritten per landing; the debris after it
-  // repeats the template, so shifting whole slots keeps both correct.
+  // A landing owns its physical slot until expiry.
   const heights=new Float32Array(IMPACT_CAPACITY*vertices*2);
   const dynamic=[['position',shape.positions,3],['color',shape.colors,4],['uv2',shape.uvs2,2],['sampleY',heights,2]];
   for(const [kind,array,stride] of dynamic)scars.setVerticesData(kind,array,true,stride);
@@ -408,7 +409,7 @@ export function createGreatAttackFx({scene,root,project,ground,now=()=>performan
   const impactCharge=new Float32Array(IMPACT_CAPACITY),clearRadius=new Float32Array(IMPACT_CAPACITY),reach=new Float32Array(IMPACT_CAPACITY);
   function upload(first,end){
     // Keep the complete CPU arrays on the vertex buffers for context restoration,
-    // and transfer only the inserted or shifted slots to the existing GPU buffers.
+    // and transfer only the newly written slot to the existing GPU buffers.
     for(let k=0;k<dynamic.length;k++){
       const array=dynamic[k][1],stride=dynamic[k][2],start=first*vertices*stride;
       engine.updateDynamicVertexBuffer(buffers[k].getBuffer(),array.subarray(start,end*vertices*stride),start*array.BYTES_PER_ELEMENT);
@@ -423,15 +424,16 @@ export function createGreatAttackFx({scene,root,project,ground,now=()=>performan
   const gauge=root.ownerDocument.createElement('div'),fill=root.ownerDocument.createElement('div');
   gauge.className='mf-starfall-gauge';gauge.hidden=true;gauge.setAttribute('aria-hidden','true');gauge.append(fill);root.append(gauge);
   const grip=new Vector3(),tip=new Vector3();
-  let count=0,epoch=0,action=null,chargeAt=0,lastCharge=0,lastImpact=null;
+  let head=0,count=0,epoch=0,action=null,chargeAt=0,lastCharge=0,lastImpact=null;
 
   function syncImpactDraw(){
-    draw.indexCount=count*indicesPerImpact;scars.setEnabled(count>0);glow.sync(count,bounds);
+    draw.indexStart=head*indicesPerImpact;draw.indexCount=count*indicesPerImpact;
+    scars.setEnabled(count>0);glow.sync(head,count,bounds);
     if(!count)return;
     minimum.set(Infinity,Infinity,Infinity);maximum.set(-Infinity,-Infinity,-Infinity);
     // Includes the crack web, the farthest gravel and the width and drift of the dust fans.
-    for(let slot=0;slot<count;slot++){
-      const i=slot*4,x=anchors[i],y=anchors[i+1],z=anchors[i+2],span=anchors[i+3];
+    for(let n=0;n<count;n++){
+      const slot=(head+n)%IMPACT_CAPACITY,i=slot*4,x=anchors[i],y=anchors[i+1],z=anchors[i+2],span=anchors[i+3];
       const power=impactCharge[slot],clear=clearRadius[slot];
       const origin=Math.max(span*.73,clear?clear+.20:span*.35)+.66*(.72+.58*power);
       const r=Math.max(span*1.8,1.4*span*(AIR_REACH+AIR_CHARGE_REACH*power),origin+span*(.28+.54*power)*1.35,reach[slot]+.3)+1.05;
@@ -441,18 +443,14 @@ export function createGreatAttackFx({scene,root,project,ground,now=()=>performan
     bounds.reConstruct(minimum,maximum,scars.getWorldMatrix());
   }
   function removeOldest(n){
-    count-=n;glow.shift(n,count);
-    if(count){
-      anchors.copyWithin(0,n*4);groundFrame.copyWithin(0,n*4);born.copyWithin(0,n);impactCharge.copyWithin(0,n);clearRadius.copyWithin(0,n);reach.copyWithin(0,n);
-      for(const [,array,stride] of dynamic)array.copyWithin(0,n*vertices*stride,(n+count)*vertices*stride);
-      upload(0,count);
-    }
+    count-=n;
+    head=count?(head+n)%IMPACT_CAPACITY:0;
   }
   function tick(){
     if(disposed||!count)return;
     const elapsed=(now()-epoch)/1000;
     let expired=0;
-    while(expired<count&&elapsed-born[expired]>=IMPACT_SECONDS)expired++;
+    while(expired<count&&elapsed-born[(head+expired)%IMPACT_CAPACITY]>=IMPACT_SECONDS)expired++;
     if(expired){removeOldest(expired);syncImpactDraw();}
     if(count){scars.material.setFloat('elapsed',elapsed);glow.tick(elapsed);}
   }
@@ -461,15 +459,16 @@ export function createGreatAttackFx({scene,root,project,ground,now=()=>performan
     const stamp=now();
     if(!count)epoch=stamp;
     if(count===IMPACT_CAPACITY)removeOldest(1);
-    const {x,y,z}=cast.center,r=cast.radius,offset=count*4;
+    const slot=(head+count)%IMPACT_CAPACITY;
+    const {x,y,z}=cast.center,r=cast.radius,offset=slot*4;
     anchors[offset]=x;anchors[offset+1]=y;anchors[offset+2]=z;anchors[offset+3]=r;
     // Legacy/direct impact events have no release sample and used full-strength art.
-    const power=impactCharge[count]=Math.max(0,Math.min(1,cast.releaseCharge??1));
-    const bodyRadius=clearRadius[count]=Math.max(0,cast.clearRadius??0);
+    const power=impactCharge[slot]=Math.max(0,Math.min(1,cast.releaseCharge??1));
+    const bodyRadius=clearRadius[slot]=Math.max(0,cast.clearRadius??0);
     const clearance=bodyRadius?bodyRadius+.20:r*.35,level=cast.level??3;
-    reach[count]=crackReach(r,level,power,bodyRadius);
-    born[count]=(stamp-epoch)/1000;
-    const angle=(x*.235+z*.373+born[count]*.29)*2*Math.PI;
+    reach[slot]=crackReach(r,level,power,bodyRadius);
+    born[slot]=(stamp-epoch)/1000;
+    const angle=(x*.235+z*.373+born[slot]*.29)*2*Math.PI;
     const c=groundFrame[offset]=Math.fround(Math.cos(angle)),s=groundFrame[offset+1]=Math.fround(Math.sin(angle));
     let low=Infinity,high=-Infinity;
     function elevation(dx,dz){
@@ -480,7 +479,7 @@ export function createGreatAttackFx({scene,root,project,ground,now=()=>performan
     // The web is seeded by the landing, so two strikes never share a pattern.
     const seed=(Math.round(x*97)*73856093^Math.round(z*89)*19349663^Math.round(stamp*7)*83492791)|0;
     const used=buildCrackField(seed,r,level,power,bodyRadius),centre=elevation(0,0);
-    const base=count*vertices;
+    const base=slot*vertices;
     // Trace both trench edges at every station; lips extrapolate from them.
     for(let i=0;i<CRACK_STATIONS;i++){
       const sx=station.x[i],sz=station.z[i],nx=station.nx[i],nz=station.nz[i];
@@ -512,11 +511,11 @@ export function createGreatAttackFx({scene,root,project,ground,now=()=>performan
       }
       heights[at]=sourceY;heights[at+1]=landingY;
     }
-    glow.add(count,elevation);
+    glow.add(slot,elevation);
     groundFrame[offset+2]=low;groundFrame[offset+3]=high;
-    upload(count,count+1);
-    scars.material.setFloat('elapsed',born[count]);
-    count++;syncImpactDraw();glow.tick(born[count-1]);
+    upload(slot,slot+1);
+    scars.material.setFloat('elapsed',born[slot]);
+    count++;syncImpactDraw();glow.tick(born[slot]);
     const doc=root.ownerDocument,view=doc.defaultView;
     if(!doc.hidden&&view?.matchMedia?.('(pointer: coarse)')?.matches){
       vibrate(55,view.navigator); // honours the 진동 switch (accessibility.js)
@@ -525,7 +524,7 @@ export function createGreatAttackFx({scene,root,project,ground,now=()=>performan
   function hideBlade(){action=null;light.setEnabled(false);gauge.hidden=true;}
   function reset(){
     hideBlade();lastImpact=null;
-    if(count){count=0;syncImpactDraw();}
+    if(count){head=0;count=0;syncImpactDraw();}
   }
   function update(cast,blade,player){
     if(disposed)return;

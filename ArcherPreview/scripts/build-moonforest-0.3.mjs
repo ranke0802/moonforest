@@ -2,6 +2,7 @@ import {readFile,writeFile,readdir,mkdir,realpath} from 'node:fs/promises';
 import {resolve,relative,dirname,isAbsolute,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {build} from 'vite';
+import {packedForestArcher} from './pack-chapter-glb.mjs';
 import {collectVillageSiteFiles} from './build-village-site.mjs';
 import {verifyResourceBundles} from './resource-bundles.mjs';
 import {verifyRuntimeModuleGraph} from './runtime-module-graph.mjs';
@@ -46,10 +47,10 @@ export async function buildMoonforestV3(){
  }
  let runtimeGraph;
  const cacheGraph=releaseCacheGraph(resourceIndex,files.keys());
- const define={__MOONFOREST_CACHE_GRAPH__:JSON.stringify(cacheGraph)};
+ const define={__MOONFOREST_CACHE_GRAPH__:JSON.stringify(cacheGraph),__MOONFOREST_PACKED_ARCHER__:'true'};
  // The game ships the prebuilt layouts in src/generated/; never package stale ones.
  await assertFixedLayoutsCurrent();
- await build({root:project,publicDir:publicRoot,define,plugins:[{name:'verify-moonforest-0.3-runtime',generateBundle(_options,bundle){runtimeGraph=verifyRuntimeModuleGraph(bundle);}}],build:{outDir,emptyOutDir:true,copyPublicDir:false,rolldownOptions:{input:{moonforestV3:resolve(project,'moonforest-0.3.html'),moonforestV4:resolve(project,'moonforest-0.4.html'),moonforestShell:resolve(project,'moonforest-shell.html')}}}});
+ await build({root:project,publicDir:publicRoot,define,plugins:[packedForestArcher(project),{name:'verify-moonforest-0.3-runtime',generateBundle(_options,bundle){runtimeGraph=verifyRuntimeModuleGraph(bundle);}}],build:{outDir,emptyOutDir:true,copyPublicDir:false,rolldownOptions:{input:{moonforestV3:resolve(project,'moonforest-0.3.html'),moonforestV4:resolve(project,'moonforest-0.4.html'),moonforestShell:resolve(project,'moonforest-shell.html')}}}});
  for(const {item,bytes}of pending){const target=deploymentPath(outDir,item.path);await mkdir(dirname(target),{recursive:true});await writeFile(target,bytes);}
  const deploymentFiles=[...reused];let stagedBytes=0;
  async function inventory(directory){

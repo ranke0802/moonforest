@@ -8,6 +8,7 @@ import {createBossPreparation,bossPreparationCancelled} from '../boss-preparatio
 import {prepareModelShaders} from '../boss-shader-warmup.js';
 import {playerDimensions} from '../player-dimensions.js';
 import {shieldIntercepts} from '../player-strikes.js';
+import {initializeVillageMeshopt} from '../village-meshopt.js';
 import {initializeVillageKtx2} from '../village-ktx2.js';
 import {CHAPTER_MONSTER_MODELS} from './chapter-monster-models.js';
 import {ChapterEnemyBrain,CHAPTER_COMBAT} from './chapter-enemy-brain.js';
@@ -18,7 +19,9 @@ const sight=(world,a,b)=>!world.navigation||world.navigation.segmentClear(a,b,0,
 const noop=()=>{};
 
 async function loadChapterModel(scene,url,signal){
-  await initializeVillageKtx2();
+  if(typeof __MOONFOREST_PACKED_ARCHER__!=='undefined'&&__MOONFOREST_PACKED_ARCHER__&&url===CHAPTER_MONSTER_MODELS['goblin-archer'].url){
+    await Promise.all([initializeVillageMeshopt(),initializeVillageKtx2()]);
+  }else await initializeVillageKtx2();
   const response=await fetch(url,{signal,cache:'force-cache'});
   if(!response.ok)throw new Error('몬스터 모델을 열 수 없습니다. '+response.status);
   const bytes=new Uint8Array(await response.arrayBuffer());
@@ -106,7 +109,7 @@ class ChapterEncounter extends BossEncounter {
         const equipment={meshes:held};
         await attachCharacterOutlinesAsync(equipment,this.outlineProfile,job);
         enableEnemyFade(equipment);
-        await prepareModelShaders(equipment,{preparation:job,shadows:this.world.shadows,keepPrograms:this.keepPreparedPrograms});
+        await prepareModelShaders(equipment,{preparation:job,shadows:this.world.shadows,keepPrograms:this.keepPreparedPrograms,instanceProgramOwner:this.instanceProgramOwner});
         this.asset.meshes.push(...held);
         for(const mesh of held)this.deathVisibility.push([mesh,mesh.visibility]);
       }
@@ -297,6 +300,7 @@ export function createChapterEnemyFactory({world,battle,onDefeat=noop,loadModel=
         // Settle asset acquisition on cancellation even if the source loader
         // never responds. Disposing the encounter can then release the source.
         const source=await preparation.wait(entry.ready,'chapter-foe-source');
+        if(warmOnly&&kind==='goblin-archer'&&world.mapId==='monster-forest')enc.instanceProgramOwner=source.meshes.find(mesh=>mesh.getTotalVertices?.()>0);
         await preparation.step('chapter-foe-clone',()=>{owned=instantiateBossModel(source);});preparation.check();
         const catalog=Object.keys(model.clips).map(name=>({name,fps:1,rootTrack:[[0,0,0]]}));
         return {asset:owned,config:{scale:1,catalog,animations:model.clips}};
@@ -309,6 +313,7 @@ export function createChapterEnemyFactory({world,battle,onDefeat=noop,loadModel=
       territoryState:{enabled:true,engaged:false},sightTimer:0,sightPlayerX:Infinity,sightPlayerZ:Infinity,healthAnchor:new Vector3(),aim:new Vector3(x,0,z),
       origin:new Vector3(),endpoint:new Vector3(),previousShot:new Vector3(),shotAim:new Vector3()});
     function free(){
+      enc.instanceProgramOwner=null;
       enc.weapon?.dispose();enc.bolt?.dispose();
       enc.animator?.dispose();enc.ring?.material?.dispose();enc.ring?.dispose();
       const asset=owned??enc.asset;

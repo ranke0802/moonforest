@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Observable,NullEngine,Scene,Mesh,ShaderMaterial} from '@babylonjs/core';
+import {prepareModelShaders} from '../src/boss-shader-warmup.js';
 import {createPreparedEffectLease,inspectPreparedEffects} from '../src/prepared-effect-lifetime.js';
 
 function fixture(){
@@ -42,6 +43,24 @@ test('forced disposal and releaseEffects clear stale pins without decrementing d
  const replacement=f.effect(),next=createPreparedEffectLease();next.retain(mesh,replacement);next.commit();
  f.engine.onReleaseEffectsObservable.notifyObservers(f.engine);assert.equal(replacement._refCount,1);assert.equal(inspectPreparedEffects(f.engine).liveOwners,0);
  mesh.onDisposeObservable.notifyObservers(mesh);assert.equal(replacement.calls,1);
+});
+
+test('the forest visit keeps only the opaque instanced body and bow after the warm actor leaves',async()=>{
+ const f=fixture(),source=f.mesh(),effects=new Map();
+ f.engine.getCaps=()=>({instancedArrays:true});
+ const meshes=['body','bow','outline'].map(name=>{
+  const mesh=Object.assign(f.mesh(),{name,visibility:1,getTotalVertices:()=>3,
+   metadata:name==='outline'?{moonforestOutline:true}:{moonforestEnemyFade:true}});
+  let current;
+  mesh.material={isReady(m,instances){const key=[name,m.visibility,instances].join('/');current=f.effect();effects.set(key,current);return true;},getEffect:()=>current};
+  return mesh;
+ });
+ await prepareModelShaders({meshes},{frame:async()=>{},now:()=>0,keepPrograms:false,instanceProgramOwner:source});
+ for(const mesh of meshes)mesh.onDisposeObservable.notifyObservers(mesh);
+ assert.deepEqual([...effects].filter(([,effect])=>effect._refCount>1).map(([key])=>key).sort(),['body/1/true','bow/1/true']);
+ assert.equal(inspectPreparedEffects(f.engine).kept,0);
+ source.onDisposeObservable.notifyObservers(source);
+ assert.equal(inspectPreparedEffects(f.engine).refs,0);
 });
 
 test('invalid and not-ready effects are never pinned',()=>{

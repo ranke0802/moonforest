@@ -266,7 +266,8 @@ const foeLift=createFoeLift(),foeLiftFocus=new Vector3();
 const staminaFeedback=new StaminaFailureFeedback();
 const staminaNoticeAnchor=new StaminaNoticeAnchor($('#toast'));
 const wolfMaulNotice=setupWolfMaulNotice($('#app'));
-let simulateFrame=false,buttonSnapshot,healthSnapshot,bossHealthBars,playerHealthBar,playerHead;
+let buttonSnapshot=[],nextButtonSnapshot=[],lastDisplayedSpeed=NaN;
+let simulateFrame=false,healthSnapshot,bossHealthBars,playerHealthBar,playerHead;
 let screenProjection;
 let reconcilePlayback=()=>{};
 let contextRecovery;
@@ -601,8 +602,29 @@ function updateButtons() {
   const potionCount=liveTown?liveTown.remaining:boss?.potions.remaining??3,canDrink=liveTown?liveTown.canDrink():boss?.canUsePotion;
   townServices?.updatePotionHud(!!liveTown,ready&&!dead&&!boss?.loading&&!!boss?.playerAlive&&!input?.suspended&&!controller?.captured&&!controller?.groggy&&allowed('potion'));
   if(staminaFeedback.observe(controller)){if(world?.v03?.playing&&world.v03.story?.guide)world.v03.story.guide(t('guide.stamina'));else toast('스테미나가 부족합니다.',{stamina:true});audio.play('ui_error');applyPlayerFlash(container?.meshes,boss?.playerReaction,staminaFeedback);}
-  const snapshot=[character,ready,dead,controller?.captured,controller?.groggy,controller?.runToggled,controller?.guardToggled,controller?.shieldHeld,controller?.guarding,boss?.active,boss?.playerAlive,boss?.loading,canDrink,boss?.canEscapeGrab,potionCount,!!liveTown,boss?.potions.pulsesLeft,rejected].join('|');
-  if(snapshot===buttonSnapshot)return;buttonSnapshot=snapshot;
+  const current=nextButtonSnapshot;
+  current[0]=character;
+  current[1]=ready;
+  current[2]=dead;
+  current[3]=controller?.captured;
+  current[4]=controller?.groggy;
+  current[5]=controller?.runToggled;
+  current[6]=controller?.guardToggled;
+  current[7]=controller?.shieldHeld;
+  current[8]=controller?.guarding;
+  current[9]=boss?.active;
+  current[10]=boss?.playerAlive;
+  current[11]=boss?.loading;
+  current[12]=canDrink;
+  current[13]=boss?.canEscapeGrab;
+  current[14]=potionCount;
+  current[15]=!!liveTown;
+  current[16]=boss?.potions.pulsesLeft;
+  current[17]=rejected;
+  let i=0;
+  while(i<current.length&&current[i]===buttonSnapshot[i])i++;
+  if(i===current.length)return;
+  nextButtonSnapshot=buttonSnapshot;buttonSnapshot=current;
   $('#run-button').setAttribute('aria-pressed', String(controller?.runToggled || false));
   if($('#death-button')){
   $('#death-label').textContent = dead ? '부활' : '사망';
@@ -1064,8 +1086,16 @@ function syncCameraFocus(dt,{snap=false}={}){
   if(eye){cameraPitch.follow(eye,dt,{snap:true,exact:true});world.firstPerson.limitPitch();return;}
   // 0.3 cutscenes may frame another point (a snarling wolf, the driver).
   const scripted=world.v03?.cameraFocus??null;
-  const focus=scripted?new Vector3(scripted.x,scripted.y,scripted.z):elenaReview?elenaReview.actor.position.add(new Vector3(0,elenaReview.reviewFocusHeight??1.45,0)):cameraFollow.focus(actor,playerHead,boss?.nearestTarget(actor.position)?.actor.position,world.camera.radius),pan=input?.panOffset??{x:0,y:0,z:0};
-  const target=(isVillage()&&villageOverview?Vector3.Zero():focus).add(new Vector3(pan.x,pan.y,pan.z));
+  const target=cameraFollow.panTarget??=new Vector3();
+  if(isVillage()&&villageOverview)target.setAll(0);
+  else if(scripted)target.set(scripted.x,scripted.y,scripted.z);
+  else if(elenaReview){target.copyFrom(elenaReview.actor.position);target.y+=elenaReview.reviewFocusHeight??1.45;}
+  else{
+    const enemy=cameraFollow.settings.followMotion?boss?.nearestTarget(actor.position):null;
+    target.copyFrom(cameraFollow.focus(actor,playerHead,enemy?.actor.position,world.camera.radius));
+  }
+  const pan=input?.panOffset;
+  if(pan){target.x+=pan.x;target.y+=pan.y;target.z+=pan.z;}
   cameraPitch.follow(target,dt,{snap:snap||scripted?.snap===true,exact:!!scripted});
   world.caveCamera?.follow(target,dt,{stable:!cameraFollow.settings.followMotion});
 }
@@ -1274,7 +1304,7 @@ function render(dt) {
     frameDiagnostics.measure('worldUpdateMs',worldUpdateStart);
     const hudUpdateStart=frameDiagnostics.mark();
     text('#state-label', result.captured?boss.grab.label:result.groggy?'그로기 · 행동 불가':result.staggered?'피격 · 경직':result.guarding?'방어 태세':result.chargeProgress>0?'심판 준비':isV2() ? V2_LABELS[result.state] : isWarrior() ? { idle:'대기', run:'달리기', attack:'찌르기·베기' }[result.state] : STATE_LABELS[result.state]);
-    text('#speed-label', `${result.speed.toFixed(2)} m/s`);
+    if(lastDisplayedSpeed!==result.speed){lastDisplayedSpeed=result.speed;text('#speed-label', `${result.speed.toFixed(2)} m/s`);}
     text('#target-label', isV2() ? '검·방패 장착 · 검술 3종 / 방패 밀치기' : isWarrior() ? '검·방패 장착 · 달리기 / 찌르기·베기' : selectedTarget ? `${selectedTarget.name} · 명중 ${selectedTarget.hits}` : controller.dead ? '부활하면 전투를 재개합니다' : '허수아비 가까이 이동하세요');
     updateButtons();mapPortal?.update(dt);minimap.update(actor,elapsed);saveMapPosition();uiTest?.update(elapsed);world.authoredInteractions?.update(elapsed);
     frameDiagnostics.measure('hudUpdateMs',hudUpdateStart);
