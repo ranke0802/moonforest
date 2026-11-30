@@ -100,6 +100,20 @@ test('the first meeting: his reunion once before the choices, then the choices a
  }finally{v.story.dispose();}
 });
 
+test('the first meeting with his quest line waiting: the reunion runs straight into it, no menu between (2026-11-30)',async()=>{
+ const v=inn({quest:'M01',step:1,met:false});
+ try{
+  await v.open();assert.equal(v.menuUp(),false,'the reunion comes first');
+  const said=await v.lines(DIALOGUES['inn-greet'].length+DIALOGUES['inn-arrive'].length);
+  assert.deepEqual(said,[...DIALOGUES['inn-greet'],...DIALOGUES['inn-arrive']].map(line=>line.text),'one window: hello, then the M01 talk');
+  assert.equal(v.story.log.quest().id,'M10','M01 done');assert.deepEqual(v.rests,[],'no rest from the quest line');
+  assert.equal(v.menuUp(),true,'then his choices');
+  assert.equal(v.$('.v03-dialogue-choice.is-selected')?.textContent,'숙박','after the talk the next entry is ready');
+  await armed();v.entries()[2].click();await tick();v.frame();await v.open();
+  assert.equal(v.menuUp(),true,'the second visit opens on the choices');
+ }finally{v.story.dispose();}
+});
+
 test('without the town shops (the shell) the inn menu still stands: resting needs no shop window',async()=>{
  const v=inn({shop:false});
  try{await v.open();assert.equal(v.menuUp(),true);assert.deepEqual(v.entries().map(node=>node.textContent),['대화하기','숙박','대화 종료']);}finally{v.story.dispose();}

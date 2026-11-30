@@ -170,7 +170,7 @@ export const DIALOGUES=Object.freeze({
  ],
  // M01 (2026-11-30): a light hello at the gate before the inn (his reunion lines, youth-greet, come first).
  'jeffrey-gate':[
-  {who:'제프리',text:'여관 아저씨한테 먼저 들러요. 누나 온다는 소식에 아침부터 문밖만 내다보시던데요.'},
+  {who:'제프리',text:'여관 아주머니한테 먼저 들러요. 누나 온다는 소식에 아침부터 문밖만 내다보시던데요.'},
   {who:'나',text:'그래, 이따 보자.'},
  ],
  'youth-idle':[
@@ -324,7 +324,7 @@ export const DIALOGUES=Object.freeze({
  'inn-greet':[
   {who:'여관 주인',text:'…이게 누구야. 문소리가 낯익다 했더니.'},
   {who:'여관 주인',text:'삼 년이다. 편지 한 장 없이 삼 년. 살아는 있었구나.'},
-  {who:'나',text:'용병단 일이 바빠서요. 아저씨는 그대로시네요.'},
+  {who:'나',text:'용병단 일이 바빠서요. 아주머니는 그대로시네요.'},
   {who:'여관 주인',text:'나야 늘 이 자리지. 앉아라, 따뜻한 거 한 잔 내주마.'},
  ],
  'inn-menu':[

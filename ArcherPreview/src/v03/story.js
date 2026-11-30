@@ -796,9 +796,11 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   if(!services&&!script().lines)return false;
   if(member===driverMember){thanks.done=true;if(route.member===member)stopRoute();}
   let stage=null;
-  async function converse(){
-   const {questLine,errand,lines}=script();
-   if(!lines)return;
+  // before: lines said first in the same window (a service NPC's reunion ahead of a waiting quest line).
+  async function converse(before=null){
+   const {questLine,errand,lines:own}=script();
+   if(!own)return null;
+   const lines=before?[...before,...own]:own;
    // Quest conversations leave their stages in the run trail (boot: only while
    // frame diagnostics are on; Astra #211, an iPhone page died after the M05
    // youth): asked, first line shown, closed, then reward/saved from emit().
@@ -820,13 +822,19 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
     // the first visit (M10); after that, a talk with him gives it to a record that has none yet.
     if(member.npc.id==='foster-father'&&(questLine==='instructor-call'||log.isDone('M10')&&api.ownsMount?.()===false))api.offerMount?.();
    }
+   return played;
   }
   talking=true;hud.setPrompt(null);api.input.setSuspended(true);
   member.visual.talk?.(true,()=>api.getPlayer?.()?.position??null);api.viewPartner?.(member.visual.position??null);
   try{
    if(!services)await converse();
-   else if(content.REUNIONS!==false&&!greeted.has(npc)&&content.DIALOGUES[member.npc.greet]&&!await dialogue.play(content.DIALOGUES[member.npc.greet])){}
-   else for(let after=null;!disposed;){
+   else{
+   const reunion=content.REUNIONS!==false&&!greeted.has(npc)?content.DIALOGUES[member.npc.greet]:null;
+   // A quest line waiting at the first meeting follows the reunion in the same window, with no
+   // menu between (2026-11-30, user: the innkeeper's hello, then 대화하기 again, then the M01 talk).
+   const straight=!!(reunion&&script().questLine);
+   if(reunion&&!await(straight?converse(reunion):dialogue.play(reunion))){}
+   else for(let after=straight?'talk':null;!disposed;){
     markGreeted(npc);
     const waiting=script();
     // The same window as any talk: the speaker's art, one greeting line, the choices below it.
@@ -841,6 +849,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
     else if(choice==='rest'){restAtInn();break;}
     // Closing a shop or the forge ends the visit; no second "end the talk" (U23).
     else{await api.openTownShop(npc,choice);break;}
+   }
    }
   }finally{talking=false;member.visual.talk?.(false);api.viewPartner?.(null);if(!disposed)api.input.setSuspended(false);}
   if(stage&&!disposed)stageMark('play');

@@ -786,10 +786,10 @@ test('story: first fight coaching, driver talk, village cast, rest effect and sa
  h.shell.update(.016);assert.equal(hud('.v03-dialogue').hidden,true);assert.equal(hud('.v03-quest-objective').textContent,'여관 주인과 이야기하기');
  assert.deepEqual(h.marks.at(-1),[{x:-3.4,z:10.6,glyph:'?'}],'then the innkeeper carries the ? on the minimap');
  h.player.position={x:-3.4,z:10.6};h.shell.update(.016);assert.equal(hud('.v03-prompt').getAttribute('aria-label'),'여관 주인과 이야기하기');assert.equal(hud('.v03-prompt-mark').hidden,true);assert.equal(h.document.documentElement.dataset.v03Cursor,'talk','the cursor offers a conversation');hud('.v03-prompt').dispatchEvent(new h.window.Event('click',{bubbles:true,cancelable:true}));await settle();
- // The first meeting: the innkeeper's reunion comes before his choices (as with the smith and herbalist),
- // then 대화하기 plays his quest line, which does not rest by itself (2026-11-27).
+ // The first meeting: her reunion runs straight into the waiting quest line in one window, no menu
+ // between (2026-11-30, user); the quest line does not rest by itself (2026-11-27).
  for(let i=0;i<DIALOGUES['inn-greet'].length;i++)key('Space');await settle();
- assert.equal(menuShown(h.document),true);await armed();key('KeyE');await settle();
+ assert.equal(menuShown(h.document),false,'no menu between the hello and the quest talk');
  for(let i=0;i<DIALOGUES['inn-arrive'].length;i++)key('Space');await settle();
  assert.equal(h.log.includes('rest'),false,'talking does not rest');assert.equal(menuShown(h.document),true,'back at his choices');
  // Back from the talk the next entry (숙박) is already highlighted (checklist U22, 2026-11-29).
