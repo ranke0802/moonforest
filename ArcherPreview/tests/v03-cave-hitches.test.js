@@ -180,6 +180,11 @@ async function visitCamps(f){
 
 test('cave arrival: every camp kind, cave beasts included, is shader-prepared behind the cover; the camps met in play build no program',async t=>{
   const f=caveFixture(t);
+  // Scene-lifetime singletons made on first use are not the visit's: the shared outline
+  // materials (character-outlines.js) and Babylon's PBR BRDF lookup texture.
+  const shared=item=>/^moonforest-character-outline/.test(item.name)||/EnvironmentBRDFTexture/.test(item.name);
+  const counts=()=>Object.fromEntries(['meshes','materials','textures','geometries','transformNodes','skeletons','animationGroups','morphTargetManagers'].map(key=>[key,f.scene[key].filter(item=>!shared(item)).length]));
+  const baseline=counts();
   const uncover=coverPreparation();f.setCovered(true);
   let warmed;try{warmed=await f.wildlife.prepare();await f.frameEnd();await f.frameEnd();}finally{uncover();f.setCovered(false);}
   assert.deepEqual(warmed,['corrupted-wolf','zombie','corrupted-bear','ghoul-warrior'],'nearest camp first, beasts included');
@@ -193,8 +198,9 @@ test('cave arrival: every camp kind, cave beasts included, is shader-prepared be
   assert.ok(f.beasts.libraries.every(library=>!library.disposed));
   t.diagnostic(`programs built behind the cover: ${behind}; after it: ${inPlay.length}`);
   // The visit releases what it held.
-  f.wildlife.dispose();await settle(5);
+  f.wildlife.dispose();await settle(5);await f.frameEnd();
   assert.ok(f.beasts.libraries.every(library=>library.disposed),'held beast models are released with the visit');
+  assert.deepEqual(counts(),baseline,'the visit leaves no mesh, material, texture, geometry, node, skeleton or animation behind');
 });
 
 test('control: without the covered preparation the same camps build their programs in play',async t=>{
