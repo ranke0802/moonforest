@@ -91,7 +91,9 @@ export function strikeLungeStep(state,player,action,profile,foe,nearest,manual,r
   if(state.foe&&state.foe===track&&live)state.span=Math.min(state.reach,Math.max(state.span,state.done+gap-stop));
   const glide=state.glide?glideFraction(state.glide.segments,action.clipTime??0):-1;
   const want=state.span*(glide>=0?glide:1-(1-phase)**2);
-  if(phase<1&&!manual&&foe&&goal){
+  // A remote nearest foe can still be recorded in chainFoe. Only turn for a
+  // reachable melee assist; otherwise forward travel and the next wave keep the facing.
+  if(phase<1&&!manual&&foe&&goal&&(!fitted||rootGap<=strikeAimRange(foe,aimReach))){
     const turn=Math.atan2(goal.x-p.x,goal.z-p.z)+(PLAYER_STRIKE_AIM_YAW[action.state]??0)-player.rotation.y;
     player.rotation.y+=Math.max(-4*dt,Math.min(4*dt,Math.atan2(Math.sin(turn),Math.cos(turn))));
   }

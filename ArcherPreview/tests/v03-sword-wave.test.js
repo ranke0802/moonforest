@@ -479,6 +479,14 @@ test('with the skill and no foe near, each swing glides forward inside its airbo
  }
 });
 
+test('a far chain candidate cannot turn the warrior away from a prop or an empty forward shot',()=>{
+ for(const state of ['slash','attack','judgment']){
+  const actor=player(),lock=foe(35,28),ledger={},profile=SWORD_WAVE_LUNGE[state];
+  for(let i=0;i<40;i++)strikeLungeStep(ledger,actor,{actionId:1,state,clipTime:i/60},profile,lock,null,false,1,2,1/60,true,0);
+  assert.equal(actor.rotation.y,0,state);
+ }
+});
+
 test('the glide is navigation-checked: a rock on the line stops the warrior at its edge',()=>{
  const navigation=new ArenaNavigation([{id:'rock',x:0,z:1,radius:.5,height:2}]);
  const world={navigation,terrain:null},who=player(),ledger={};
