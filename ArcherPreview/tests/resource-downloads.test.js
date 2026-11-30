@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {parseHTML} from 'linkedom';
 import {ResourceDownloads,resourceUrl,recentResourceDownloadStats} from '../src/resource-downloads.js';
+import {modelByteProgress} from '../src/v03/model-byte-progress.js';
 import {createLoadingView} from '../src/loading-view.js';
 const base='https://example.test/ArcherPreviewSite/assets/',a='content/'+'a'.repeat(64)+'.bin',b='content/'+'b'.repeat(64)+'.ktx2';
 function setup(){
@@ -240,4 +241,21 @@ test('adaptive map preparation validates only requested keys on a warm revisit a
    assert.equal(listCalls,5);assert.equal(stalled.stats.cacheAdaptiveFallbacks,1);assert.equal(probeCalls,223);
  }finally{resume();}
  assert.equal(fetches,1);
+});
+
+test('0.3 shows actual transfer and completed model MB on cold and cached retries',()=>{
+ const {document}=parseHTML(readFileSync(new URL('../moonforest-0.3.html',import.meta.url),'utf8'));
+ const view=createLoadingView(document),bytes=document.getElementById('loading-bytes');
+ view.enableEstimate({setInterval:()=>1,clearInterval:()=>{}});
+ const first=view.begin('warrior-plains');
+ view.download({loaded:1e6,total:3e6},first);
+ assert.equal(bytes.textContent,'다운로드 1.0 / 3.0 MB');
+ const plan=modelByteProgress(['a.bin','b.gltf','a.bin','c.png'],{'a.bin':2e6,'b.gltf':1e6,'c.png':8e6});
+ view.preparing(undefined,first);plan.finish(['a.bin','a.bin']);view.modelBytes(plan,first);
+ assert.equal(bytes.textContent,'모델 처리 2.0 / 3.0 MB');
+ plan.finish(['b.gltf']);view.modelBytes(plan,first);view.preparing({completed:2,total:8},first);
+ assert.equal(bytes.textContent,'모델 처리 3.0 / 3.0 MB');
+ const retry=view.begin('warrior-plains');view.download({loaded:0,total:0,cached:3e6},retry);
+ view.modelBytes(plan,first);assert.equal(bytes.textContent,'저장된 리소스 사용');
+ view.reveal(retry);
 });

@@ -8,6 +8,7 @@ import {prepareCaveCameraField} from './witch-cave-camera.js';
 import {initializeVillageKtx2} from './village-ktx2.js';
 import {sceneryPrefetchPaths} from './texture-replacements.js';
 import {startupFileSizes} from './startup-file-sizes.js';
+import {modelByteProgress} from './v03/model-byte-progress.js';
 import {PLAYER_2K_KTX2} from './player-texture-profile.js';
 
 async function prepareDownloads(world,base,sizes,resources,plan,onProgress,onStream,context){
@@ -56,6 +57,7 @@ async function prepareDownloads(world,base,sizes,resources,plan,onProgress,onStr
     return downloads.prepare(missing,progress(onStream));
   }).catch(error=>{try{check();onStream?.({complete:true,loaded:0,total:0,ratio:0});}catch{}throw error;});
   world.startupResources={files:new Set(resources).size,downloadBytes:state.total,cachedBytes:state.cached,initialLodModels:plan.length};
+  return fileSizes;
 }
 
 async function resourceSetup(world,task,{signal,timeoutMs,timers}={}){
@@ -97,7 +99,11 @@ export async function prepareStartupResources(world,playerUrl,onProgress,onStrea
     check();
   }
   const resources=[...loadingArtResources,...player.resources,...village.resources,...ground.resources,...(resident?.resources??[]),...(world.cave?[]:[sky.texture]),...(world.gameplayV03?[]:environment.assets.scarecrow.resources),...Object.values(ktx.urls),meshopt.url];
-  await prepareDownloads(world,base,sizes,resources,village.plan,onProgress,onStream,context);
+  const fileSizes=await prepareDownloads(world,base,sizes,resources,village.plan,onProgress,onStream,context);
+  if(options?.onModelPlan){
+    const modelFiles=world.villagePromise?player.resources:[...village.resources,...player.resources];
+    options.onModelPlan(modelByteProgress(modelFiles,fileSizes));
+  }
   return player;
   },options);
 }

@@ -472,7 +472,7 @@ function recordingProbe(){
     covered:document.documentElement.dataset.loading!==undefined};
 }
 const shaderBirths=createShaderBirthWatch(()=>engine);
-const frameDiagnostics=createFrameDiagnostics({probe:recordingProbe,cameraYaw:()=>world?.camera?.alpha,storage:equipmentStorage,loads:loadDiagnostics,
+const frameDiagnostics=createFrameDiagnostics({autoRecord:!!versionRoute.edition&&versionRoute.url.searchParams.get('perf')==='record',probe:recordingProbe,cameraYaw:()=>world?.camera?.alpha,storage:equipmentStorage,loads:loadDiagnostics,
   contentRuntime:()=>inspectContentRuntimeBudget({world,battle:boss,audio,playerTextureProfile:playerTextureSelection,decodeCache:inspectMapDecodeCache(engine)}),
   onEnabled:enabled=>sceneDiagnostics.setEnabled(enabled,world?.scene),
   onDrawCpuEnabled:enabled=>sceneDiagnostics.setDrawCpuEnabled(enabled),
@@ -801,6 +801,7 @@ function shootAtTarget() {
 // 0.3 stage reset: same state clearing as resetBeforeBoss, without its sound,
 // and optionally at an authored stage point when that point is walkable.
 function v03ResetStage(stage){
+  damageNumbers?.clear();
   world?.v03?.resetGreatAttackFx?.();
   world.riding?.leave();
   goldLoot.clearDrops();goldLootView.clear();actionAudio.reset();
@@ -855,6 +856,7 @@ async function loadCharacter() {
   const arrival=consumeTravel(travelStorage,character);
   resumePose=readMapResume(journeyStorage,character,world,{radius:WARRIOR_DIMENSIONS.moveRadius,portalArrival:!!arrival});
   world.caveFog?.update(mapSpawn(),elapsed,{force:true});
+  let modelBytes=null;
   const loadingGeneration=loadingView.begin(character);if(world.villageStreaming)world.villageStreaming.active=false;
   boss?.hide();combatResult=null;strikeSampler.reset();
   goldLoot.clearDrops();goldLootView?.clear();$('#gold-balance').hidden=!isV2();
@@ -880,12 +882,17 @@ async function loadCharacter() {
     resetCamera();
     if(isVillage()&&!villageOverview){world.camera.setTarget(new Vector3(mapSpawn().x,world.terrain.heightAt(mapSpawn().x,mapSpawn().z)+WARRIOR_DIMENSIONS.stableFocusHeight,mapSpawn().z));world.camera.getViewMatrix();world.camera.getProjectionMatrix();}
     loadDiagnostics.phase('download');
-    if(isVillage()&&!villageReviewEnabled)config=await prepareStartupResources(world,manifestUrl,s=>{loadingView.download(s,loadingGeneration);loadDiagnostics.download(s);},s=>loadingView.stream(s));
+    if(isVillage()&&!villageReviewEnabled)config=await prepareStartupResources(world,manifestUrl,s=>{loadingView.download(s,loadingGeneration);loadDiagnostics.download(s);},s=>loadingView.stream(s),versionRoute.edition?{onModelPlan:plan=>{modelBytes=plan;}}:undefined);
     else {const response=await fetch(manifestUrl,{cache:'no-cache'});if(!response.ok)throw new Error('캐릭터 설정 파일을 불러오지 못했습니다.');config=await response.json();}
     loadDiagnostics.phase('model');loadingView.preparing(undefined,loadingGeneration);
+    const modelReady=resources=>{
+      modelBytes.finish(resources);
+      loadingView.modelBytes(modelBytes,loadingGeneration);
+    };
+    if(modelBytes)loadingView.modelBytes(modelBytes,loadingGeneration);
     const skyReady=world.cave?Promise.resolve():world.sky.load(new URL(`${import.meta.env.BASE_URL}assets/sky.json`, location.href));
     if(isVillage()){
-      await loadVillage(world);
+      await loadVillage(world,modelBytes?{onInitialModelReady:modelReady}:undefined);
       await world.loadAuthoredMap?.();
       // 0.3 has no practice scarecrow (user, 2026-11-29): its model is not loaded either.
       if(!world.gameplayV03)await loadVillageTrainingTarget(world,training);
@@ -901,6 +908,7 @@ async function loadCharacter() {
     if (actor) actor.dispose();
     container = await SceneLoader.LoadAssetContainerAsync(rootUrl, modelUrl.pathname.split('/').pop() + modelUrl.search, world.scene, null, modelUrl.pathname.endsWith('.gltf') ? '.gltf' : '.glb');
     container.addAllToScene();
+    if(modelBytes)modelReady(config.resources);
     // 0.3: join rigid shield parts and same-material baked outlines (35 → ~19 player draws). ?mergeplayer=0 turns it off.
     if (isWarrior()&&versionRoute.edition) mergePlayerMeshes(container,{keep:['Bunnyguard_Shield','Golden_Oathblade'],enabled:new URLSearchParams(location.search).get('mergeplayer')!=='0'});
     if (isWarrior()) equipment = new WarriorEquipment(container, equipmentChoices);
@@ -1458,7 +1466,7 @@ try {
     if(world.v03?.playing&&townServices&&(args[3]==='block'||args[3]==='player')&&townServices.economy.wearDefense(args[3]==='block'))boss.combat.defense=townServices.economy.defense;
     gameplayTrail()?.hit(world.mapId,args[3],target,boss?.playerHp,frameDiagnostics.enabled&&args[3]==='enemy'?{damage:args[1],weapon:townServices?.weaponMark()??null}:null);
     world?.v03?.combatEvent?.(args[3],target,args[1],args[2]===true);
-    damageNumbers.show(...args);
+    if(!world.v03||(world.v03.playing&&!world.v03.story.sceneActive))damageNumbers.show(...args);
     if(!isWarrior()&&args[3]==='enemy')audio.play('arrow_hit',{position:args[0]});
     else actionAudio.damage(...args);
   };

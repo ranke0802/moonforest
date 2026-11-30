@@ -1,7 +1,7 @@
 import {downloadText} from './resource-downloads.js';
 import {loadingArtFor} from './loading-art.js';
 // Visible lines follow the 0.3 player's language (identity in Korean / 0.2).
-import {tr} from './v03/i18n.js';
+import {t,tr} from './v03/i18n.js';
 import {phaseShare,expectedPhaseMs,rememberPhaseMs} from './phase-share.js';
 // Where the bar stands when the download ends and when the counted screen stage begins.
 // With the estimate (0.3) the uncounted model stage between them has a stretch of its own.
@@ -47,6 +47,12 @@ export function createLoadingView(doc=document,{clipboard=globalThis.navigator?.
   const cancelDeferred=()=>{if(deferred!==null){clearTimeout(deferred);deferred=null;}};
   const show=()=>{shown=true;doc.documentElement.dataset.loading='true';overlay.hidden=false;};
   const progressTo=value=>{progress=Math.max(progress,Math.max(0,Math.min(100,value)));get('loading-progress').style.width=progress+'%';track.setAttribute('aria-valuenow',String(Math.round(progress)));};
+  const byteNode=get('loading-bytes');
+  let modelText='';
+  function showBytes(text,kind){
+    if(byteNode.textContent!==text)byteNode.textContent=text;
+    if(byteNode.dataset)byteNode.dataset.phase=kind;
+  }
   const current=expected=>!failed&&(expected===undefined||expected===generation);
   // The model stage reports no counts. With enableEstimate() the bar moves through it by how
   // long that stage took last time on this device (phase-share.js), on one timer that lives
@@ -94,7 +100,7 @@ export function createLoadingView(doc=document,{clipboard=globalThis.navigator?.
       stopCreep(false);counted=false;creepKey='card:'+String(character??'');cancelDeferred();
       failed=false;resetError();phase='download';progress=0;overlay.classList.remove('error');
       if(deferMs>0){shown=false;const id=generation;deferred=setTimeout(()=>{deferred=null;if(id===generation&&!failed){show();onShow?.();}},deferMs);}else show();
-      get('retry-load').hidden=true;get('retry-load').textContent=tr('다시 불러오기');get('loading-title').textContent=tr('불러오는 중');get('loading-text').textContent=tr('불러오는 중');get('loading-bytes').textContent=tr('0.0 / 0.0 MB');get('loading-progress').style.width='0%';track.setAttribute('aria-valuenow','0');
+      get('retry-load').hidden=true;get('retry-load').textContent=tr('다시 불러오기');get('loading-title').textContent=tr('불러오는 중');get('loading-text').textContent=tr('불러오는 중');modelText='';showBytes(estimate?tr('용량 확인 중'):tr('0.0 / 0.0 MB'),'pending');get('loading-progress').style.width='0%';track.setAttribute('aria-valuenow','0');
       if(art){let image;try{image=loadingArtFor(character);}catch{image=null;}if(image?.url){art.hidden=false;art.style.objectPosition=image.position||'center';overlay.dataset.art='pending';art.src=image.url;}else{art.hidden=true;art.removeAttribute('src');overlay.dataset.art='none';}
         // Which place the art shows (0.3 adds its name and a line about it).
         if(image?.id)overlay.dataset.place=image.id;else delete overlay.dataset.place;}
@@ -103,15 +109,23 @@ export function createLoadingView(doc=document,{clipboard=globalThis.navigator?.
     download(state={},expectedGeneration){
       if(!current(expectedGeneration)||phase!=='download')return;
       const validBytes=Number.isFinite(state.loaded)&&state.loaded>=0&&Number.isFinite(state.total)&&state.total>=0;
-      get('loading-bytes').textContent=tr(state.unavailable||!validBytes?'용량 확인 중':downloadText(state));
+      if(state.unavailable||!validBytes)showBytes(tr('용량 확인 중'),'pending');
+      else if(!estimate)showBytes(downloadText(state),'transfer');
+      else if(state.total===0)showBytes(t('load.cached'),'cached');
+      else showBytes(t('load.downloadBytes',{mb:downloadText(state)}),'transfer');
       get('loading-text').textContent=tr(state.complete||(!state.unavailable&&state.total===0)?'화면 준비하는 중':validBytes&&!state.unavailable?`불러오는 중 (${(state.loaded/1e6).toFixed(1)}/${(state.total/1e6).toFixed(1)}MB)`:'불러오는 중');
       const ratio=state.unavailable?0:state.complete||state.total===0?1:Number.isFinite(state.ratio)?state.ratio:validBytes&&state.total>0?state.loaded/state.total:0;
       progressTo(Math.max(0,Math.min(1,ratio))*span().download);
     },
     preparing(state,expectedGeneration){
-      if(!current(expectedGeneration))return;phase='preparing';const s=span();progressTo(s.download);get('loading-bytes').textContent=tr('');
+      if(!current(expectedGeneration))return;phase='preparing';const s=span();progressTo(s.download);if(!modelText)showBytes('','scene');
       if(Number.isFinite(state?.completed)&&Number.isFinite(state?.total)&&state.total>0&&state.completed>=0){const total=Math.floor(state.total),completed=Math.min(total,Math.floor(state.completed));if(total>0){get('loading-text').textContent=tr(`화면 준비하는 중 (${completed}/${total})`);counted=true;stopCreep(true);progressTo(s.model+(99-s.model)*completed/total);return;}}
       get('loading-text').textContent=tr('화면 준비하는 중');startCreep();
+    },
+    modelBytes(state,expectedGeneration){
+      if(!current(expectedGeneration)||!estimate||phase!=='preparing'||!state.total)return;
+      modelText=t('load.modelBytes',{mb:downloadText(state)});
+      showBytes(modelText,'model');
     },
     reveal(expectedGeneration){if(!current(expectedGeneration))return false;cancelDeferred();stopCreep(true);progressTo(100);overlay.hidden=true;if(art){art.hidden=true;art.removeAttribute('src');}delete overlay.dataset.art;delete doc.documentElement.dataset.loading;return true;},
     fail(title,message,{retry=true,retryLabel='다시 불러오기',error,phase}={}){

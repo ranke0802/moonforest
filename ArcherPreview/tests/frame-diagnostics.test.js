@@ -42,15 +42,16 @@ test('paused/hidden time and FPS cap changes are not reported as gameplay stalls
  m.reset();assert.equal(m.summary().samples,0);assert.equal(m.summary().frameMs,null);assert.equal(m.events.length,0);
 });
 
-function ui({stored='0',clipboard={writeText:async()=>{}},metadata=()=>({character:'warrior-v3'}),loads,memory,contentRuntime,zoom,renderMetrics,onEnabled,onCollecting,onMapChanged,onReset}={}){
+function ui({autoRecord=false,stored='0',clipboard={writeText:async()=>{}},metadata=()=>({character:'warrior-v3'}),loads,memory,contentRuntime,zoom,renderMetrics,onEnabled,onCollecting,onMapChanged,onReset}={}){
  let time=0,clockCalls=0,contextCalls=0,writes=0;
  const ids=['frame-diagnostics','frame-diagnostics-toggle','copy-frame-diagnostics','reset-frame-diagnostics','frame-diagnostics-status','frame-diagnostics-export','diagnostic-fps','diagnostic-frame','diagnostic-stalls','diagnostic-detail','diagnostic-load','diagnostic-load-phases','diagnostic-memory','diagnostic-textures','diagnostic-zoom','diagnostic-zoom-range'];
  ids.push('diagnostic-render','diagnostic-detail-frame','diagnostic-gpu','diagnostic-boss-gpu','diagnostic-boss-comparison','diagnostic-boss-title','diagnostic-boss-frame','diagnostic-boss-peak','diagnostic-boss-draw','diagnostic-boss-memory','diagnostic-boss-cpu','diagnostic-boss-live','diagnostic-boss-stages','diagnostic-boss-note');
+ ids.push('long-frame-start','long-frame-stop','long-frame-download','long-frame-status');
  const nodes=Object.fromEntries(ids.map(id=>[id,{dataset:{},hidden:false,disabled:false,checked:false,value:'',listeners:{},_text:'',
   get textContent(){return this._text;},set textContent(v){writes++;this._text=v;},
   addEventListener(type,listener){this.listeners[type]=listener;},focus(){this.focused=true;},select(){this.selected=true;}}]));
  const storage={getItem:()=>stored,setItem:(_,v)=>stored=v};
- const diagnostic=createFrameDiagnostics({doc:{getElementById:id=>nodes[id]},storage,now:()=>{clockCalls++;return time;},clipboard,metadata,loads,memory,contentRuntime,zoom,renderMetrics,onEnabled,onCollecting,onMapChanged,onReset,
+ const diagnostic=createFrameDiagnostics({autoRecord,doc:{getElementById:id=>nodes[id]},storage,now:()=>{clockCalls++;return time;},clipboard,metadata,loads,memory,contentRuntime,zoom,renderMetrics,onEnabled,onCollecting,onMapChanged,onReset,
   context:()=>{contextCalls++;return {position:[3,-5],activity:'회전/시점 조작'};}});
  const frame=(at,active=true)=>{time=at;diagnostic.beginFrame(active,30);time=at+4;diagnostic.endFrame();};
  const toggle=on=>{nodes['frame-diagnostics-toggle'].checked=on;nodes['frame-diagnostics-toggle'].listeners.change();};
@@ -232,4 +233,14 @@ test('the world update parts, defeat time and the new shader count are recorded 
  assert.deepEqual([e.worldCameraMs,e.worldRangeMs,e.worldOcclusionMs,e.worldVisibilityMs,e.worldUpdateMs,e.defeatMs,e.shaderCompileAttempts,e.shaderCompileAttemptsBetweenFrames],[1,7,2,3,13,6,3,2]);
  f.setTime(200);f.diagnostic.beginFrame(true,60);f.setTime(202);f.diagnostic.endFrame();
  e=f.diagnostic.snapshot().recentDelays.at(-1);assert.deepEqual([e.worldRangeMs,e.defeatMs,e.shaderCompileAttempts,e.shaderCompileAttemptsBetweenFrames],[0,0,0,0]);
+});
+
+test('review link starts once on an active frame and leaves the saved preference alone',async()=>{
+ const f=ui({autoRecord:true});
+ await new Promise(resolve=>setImmediate(resolve));
+ f.frame(0,false);assert.equal(f.nodes['long-frame-stop'].disabled,true);
+ f.frame(100);assert.equal(f.nodes['long-frame-stop'].disabled,false);
+ f.nodes['long-frame-stop'].listeners.click();f.frame(120);
+ assert.equal(f.nodes['long-frame-stop'].disabled,true);
+ assert.equal(f.counts().stored,'0');
 });

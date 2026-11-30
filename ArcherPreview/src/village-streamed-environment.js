@@ -184,7 +184,7 @@ export function installVillageGeometry(asset,container,level,world){
 export function loadStreamedVillage(world,{
   initialize=async options=>{await initializeVillageKtx2(options);await initializeVillageMeshopt(options);},
   ground=applyVillageGround,
-  loadContainer=loadMapContainer,
+  loadContainer=loadMapContainer,onInitialModelReady=null,
   signal,modelTimeoutMs=MAP_MODEL_TIMEOUT_MS,modelTimers,setupTimeoutMs=modelTimeoutMs,setupTimers=modelTimers,
 }={}){
   if(world.villagePromise)return world.villagePromise;
@@ -322,6 +322,7 @@ export function loadStreamedVillage(world,{
       }
       if(asset.tiers.has(level))stats.loadedLods[level]++;
       stats.loadedAssets=[...assets.values()].filter(a=>a.source).length;stats.largestTexture=Math.max(stats.largestTexture,config.textureSize);
+      if(initializing)onInitialModelReady?.(config.resources);
       });pendingLoads.add(operation);
       try{return await operation;}catch(error){
         if(retryTimeouts&&!initializing&&error.name==='TimeoutError'&&beforeInstall){
@@ -360,7 +361,7 @@ export function loadStreamedVillage(world,{
     world.releaseEnvironment=async()=>{stop();await Promise.allSettled([...pendingLoads,streaming.pending,textures?.pendingTask].filter(Boolean));cleanup();};
     try{
       await streaming.initial(plan);
-      initializing=false;
+      initializing=false;onInitialModelReady=null;
       if(disposed)throw stacklessError(()=>Object.assign(new Error('Map load was released'),{name:'AbortError'}));
       textures=new VillageTextureStreaming(world,assets,records,url,stats,{cacheCandidates:true});
       world.villageRenderRecords=records;stats.ready=true;return stats;

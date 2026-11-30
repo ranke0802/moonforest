@@ -46,7 +46,7 @@ import {createDrawingProgress,drawStage} from './drawing-veil.js';
 import {expectedPhaseMs,rememberPhaseMs} from '../phase-share.js';
 import {setMonsterCombatLeashScale} from '../monster-territory.js';
 import {setHitScale} from '../hit-scale.js';
-import {LANGUAGES,readLanguage,writeLanguage,useLanguage,startLanguage,language,t,cloneChapter,localizeChapter,translateTree} from './i18n.js';
+import {LANGUAGES,readLanguage,writeLanguage,useLanguage,startLanguage,language,t,tr,cloneChapter,localizeChapter,translateTree} from './i18n.js';
 
 // Map character → place. Saved records keep the Korean name as a fallback and
 // the key (placeKey) for display in any language.
@@ -618,27 +618,31 @@ export function setupV03(api){
  // Fed every frame while the title is black: one input object reused, the
  // stage's words looked up only when the stage changes (no per-frame strings).
  const drawInput={dt:0,ready:false,pending:0,summoning:false,quietTime:0,prepareTime:0},drawIdle=Object.freeze({});
- let stageKey='',stageWords='';
+ let stageKey='',stageWords='',lastBytes='';
  function showProgress(p){
   let text=p.remaining;
-  if(typeof text!=='string'){const key=drawStage(p.ratio);if(key!==stageKey){stageKey=key;stageWords=t('title.stage.'+key);}text=stageWords;}
+  if(typeof text!=='string'){const key=drawStage(p.ratio);if(key!==stageKey){stageKey=key;stageWords=[lastBytes,t('title.stage.'+key)].filter(Boolean).join(' · ');}text=stageWords;}
   title.setProgress(p.ratio,text);
  }
  function watchDownload(){
-  const bar=doc.getElementById('loading-progress'),bytes=doc.getElementById('loading-bytes'),Watch=view?.MutationObserver;
+  const bar=doc.getElementById('loading-progress'),bytes=doc.getElementById('loading-bytes'),detail=doc.getElementById('loading-text'),Watch=view?.MutationObserver;
   const sync=()=>{
    if(!html.dataset.loading||state.screen!=='title'){downloadWatch?.disconnect();downloadWatch=null;drawing.download(null);return;}
-   const value=(parseFloat(bar?.style?.width)||0)/100,numbers=String(bytes?.textContent??'').match(/[\d.]+/g)?.map(Number)??[];
-   // "3.2 / 5.4MB" while files are still coming; a download means a first drawing.
-   const bytesText=numbers.length>=2&&numbers[1]>0&&numbers[0]<numbers[1]?`${numbers[0].toFixed(1)} / ${numbers[1].toFixed(1)}MB`:'';
-   if(bytesText)title.veil.setFirst(true);
-   drawing.download(value,bytesText);
+   const value=(parseFloat(bar?.style?.width)||0)/100;
+   const phase=bytes?.dataset?.phase;
+   if(phase==='transfer')title.veil.setFirst(true);
+   if(phase==='model'&&lastBytes!==bytes.textContent){lastBytes=bytes.textContent;stageKey='';}
+   const status=phase==='model'?[bytes.textContent,detail?.textContent].filter(Boolean).join(' · '):bytes?.textContent;
+   drawing.download(value,status||tr('용량 확인 중'));
    showProgress(drawing.update(drawIdle));
    // The card writes only when its value changes; while the shown value is still running up to it, come back (one timer).
    if(drawing.gliding&&!glideTimer)glideTimer=view.setTimeout(()=>{glideTimer=0;sync();},50);
   };
-  if(!html.dataset.loading)return;
-  if(Watch){downloadWatch=new Watch(sync);for(const node of [bar,bytes])if(node)downloadWatch.observe(node,{attributes:true,attributeFilter:['style'],childList:true,characterData:true,subtree:true});downloadWatch.observe(html,{attributes:true,attributeFilter:['data-loading']});}
+  if(!html.dataset.loading){
+   lastBytes=bytes?.dataset?.phase==='model'?bytes.textContent:'';
+   stageKey='';showProgress(drawing.update(drawIdle));return;
+  }
+  if(Watch){downloadWatch=new Watch(sync);for(const node of [bar,bytes,detail])if(node)downloadWatch.observe(node,{attributes:true,attributeFilter:['style','data-phase'],childList:true,characterData:true,subtree:true});downloadWatch.observe(html,{attributes:true,attributeFilter:['data-loading']});}
   sync();
  }
  // Runs next() once the game's own download/loading card has closed.
@@ -677,13 +681,17 @@ export function setupV03(api){
   const source=doc.getElementById('loading-progress'),Watch=view?.MutationObserver;
   earlyLine=doc.createElement('div');earlyLine.className='v03-download-line';earlyLine.setAttribute('aria-hidden','true');
   const fill=doc.createElement('i');earlyLine.append(fill);(doc.body??doc.documentElement).append(earlyLine);
+  const bytes=doc.getElementById('loading-bytes'),caption=doc.createElement('span');
+  earlyLine.append(caption);
   let last=-1;
   const sync=()=>{
    if(!html.dataset.loading){endEarlyLine();return;}
    const value=Math.max(0,Math.min(100,parseFloat(source?.style?.width)||0));
+   const text=bytes?.textContent||tr('용량 확인 중');
+   if(caption.textContent!==text)caption.textContent=text;
    if(value!==last){last=value;fill.style.transform=`scaleX(${value/100})`;}
   };
-  if(Watch){earlyWatch=new Watch(sync);if(source)earlyWatch.observe(source,{attributes:true,attributeFilter:['style']});earlyWatch.observe(html,{attributes:true,attributeFilter:['data-loading']});}
+  if(Watch){earlyWatch=new Watch(sync);if(bytes)earlyWatch.observe(bytes,{childList:true,characterData:true,subtree:true});if(source)earlyWatch.observe(source,{attributes:true,attributeFilter:['style']});earlyWatch.observe(html,{attributes:true,attributeFilter:['data-loading']});}
   sync();
   // A reloaded page has had no tap yet: browsers keep its sound off (no music,
   // no typing blips) until one. Unless the browser already allows audio, the

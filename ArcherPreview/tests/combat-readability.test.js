@@ -173,3 +173,14 @@ test('actual camera projection preserves overlapping hit anchors without an auto
  for(const [i,p]of [a,b].entries()){const projected=f.projection.project(p),[,x,y]=nodes[i].style.transform.match(/translate3d\(([^p]+)px,([^p]+)px/);assert.ok(Math.abs(+x-projected.x)<1e-6);assert.ok(Math.abs(+y-projected.y)<1e-6);}
  numbers.dispose();
 });
+
+test('guard break is hidden until projection and a stage reset clears and reuses its span',t=>{
+ const f=fixture(t),host=f.doc.getElementById('damage-numbers'),numbers=createDamageNumbers(f.scene,host);
+ const p=new Vector3(1,1,1),projection={project:()=>({visible:true,x:240,y:160})};
+ numbers.show(p,'BREAK',false,'guard-break');
+ const first=host.firstElementChild;
+ assert.equal(first.style.display,'none');numbers.clear();assert.equal(host.children.length,0);
+ numbers.show(p,'BREAK',false,'guard-break');assert.equal(host.firstElementChild,first);
+ numbers.update(0,projection);assert.equal(first.style.display,'');
+ assert.match(first.style.transform,/240px,160px/);numbers.dispose();
+});

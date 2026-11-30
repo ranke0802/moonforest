@@ -71,7 +71,8 @@ export function createDrawingVeil({doc,mount,label=()=>'',memory=()=>'',left=n=>
  const note=el(doc,'p','v03-veil-note'),word=el(doc,'span','v03-veil-word'),pct=el(doc,'b','v03-veil-pct'),rest=el(doc,'span','v03-veil-left');
  note.append(word,pct,rest);
  const remember=el(doc,'p','v03-veil-memory');
- root.append(bar,remember,note);mount.append(root);
+ const footer=el(doc,'div','v03-veil-footer');footer.append(remember,note);
+ root.append(bar,footer);mount.append(root);
  root.classList.toggle('is-first',!!first);
 
  let active=false,disposed=false,next=0,bursted=0,shownPct=-1,shownLeft=-1,fadeTimer=0;

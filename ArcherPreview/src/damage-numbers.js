@@ -22,7 +22,7 @@ export function createDamageNumbers(scene,host,{visibleAt=()=>true,keepOut=null,
       const element=pool.pop()??document.createElement('span');element.className=`damage-number ${kind}${heavy?' heavy':''}${critical?' critical':''}`;
       element.style.left='0';element.style.top='0';
       element.style.transform='translate(-50%,-100%)';element.style.opacity='1';
-      element.style.display='';const text=critical?`${critWord} ${damage}`:String(damage);element.textContent=text;host.append(element);
+      element.style.display='none';const text=critical?`${critWord} ${damage}`:String(damage);element.textContent=text;host.append(element);
       let offsetX=burstIndex?(burstIndex-2)*burstStep:0,shift='';
       if(spread){
         let lane=0;offsetX=0;
@@ -31,7 +31,7 @@ export function createDamageNumbers(scene,host,{visibleAt=()=>true,keepOut=null,
         if(lane)shift=` translateX(${(lane*(text.length+.6)).toFixed(1)}ch)`;
       }
       const at=near&&owner?.damageNumberNear?owner.damageNumberNear():position;
-      records.push({element,position:at.clone(),owner,brain:owner?.brain,age:0,offsetX,shift,shown:true,opacity:1});
+      records.push({element,position:at.clone(),owner,brain:owner?.brain,age:0,offsetX,shift,shown:false,opacity:1});
     },
     update(dt,projection){
       if(!records.length)return;
@@ -52,6 +52,7 @@ export function createDamageNumbers(scene,host,{visibleAt=()=>true,keepOut=null,
         if(r.opacity!==opacity){r.opacity=opacity;r.element.style.opacity=String(opacity);}
       }
     },
+    clear(){while(records.length)release(records.pop());},
     inspect(){return {active:records.length,pooled:pool.length,created:records.length+pool.length};},
     dispose(){for(const r of records)r.element.remove();for(const element of pool)element.remove();records.length=pool.length=0;},
   };

@@ -84,7 +84,7 @@ export function readFrameDiagnosticPreference(storage,key='moonforest-frame-diag
 export const DRAW_CPU_DIAGNOSTICS_KEY='moonforest-draw-cpu-diagnostics-v1';
 export function readDrawCpuDiagnosticPreference(storage){try{return storage?.getItem(DRAW_CPU_DIAGNOSTICS_KEY)==='1';}catch{return false;}}
 
-export function createFrameDiagnostics({probe=null,cameraYaw=null,doc=document,storage,now=()=>performance.now(),clipboard=globalThis.navigator?.clipboard,metadata=()=>({}),context=()=>({}),loads,memory=()=>({}),contentRuntime=()=>null,zoom=()=>null,renderMetrics=()=>({}),onEnabled=()=>{},onDrawCpuEnabled=()=>{},onContinuousDraw=()=>{},onCollecting=()=>{},onMapChanged=()=>{},onReset=()=>{}}={}){
+export function createFrameDiagnostics({autoRecord=false,probe=null,cameraYaw=null,doc=document,storage,now=()=>performance.now(),clipboard=globalThis.navigator?.clipboard,metadata=()=>({}),context=()=>({}),loads,memory=()=>({}),contentRuntime=()=>null,zoom=()=>null,renderMetrics=()=>({}),onEnabled=()=>{},onDrawCpuEnabled=()=>{},onContinuousDraw=()=>{},onCollecting=()=>{},onMapChanged=()=>{},onReset=()=>{}}={}){
   const get=id=>doc.getElementById(id),panel=get('frame-diagnostics'),toggle=get('frame-diagnostics-toggle'),copy=get('copy-frame-diagnostics'),reset=get('reset-frame-diagnostics'),status=get('frame-diagnostics-status'),fallback=get('frame-diagnostics-export');
   const monitor=new FrameDiagnostics(),key='moonforest-frame-diagnostics-v1';let enabled=false,paused=true,collecting=false,next=0;
   const bosses=new BossDiagnostics(),comparison=get('diagnostic-boss-comparison');
@@ -116,7 +116,8 @@ export function createFrameDiagnostics({probe=null,cameraYaw=null,doc=document,s
   // Paused preview renders can change Babylon's shared CPU counters. Keep the
   // last play snapshot and refresh only asynchronous GPU state/retained age.
   const refreshGpu=()=>{const sample=renderMetrics();if(sample&&Object.hasOwn(sample,'gpu'))metrics={...metrics,gpu:sample.gpu};if(sample&&Object.hasOwn(sample,'drawCpu'))metrics={...metrics,drawCpu:sample.drawCpu};};
-  enabled=readFrameDiagnosticPreference(storage,key);
+  enabled=autoRecord||readFrameDiagnosticPreference(storage,key);
+  let startFromLink=autoRecord,carryChecked=false;
   let drawCpuEnabled=!!drawCpuToggle&&readDrawCpuDiagnosticPreference(storage);
   const recording=new LongFrameRecording({now});recording.probe=probe;recording.cameraYaw=cameraYaw;let recordingTimer=null,burstUntil=0,burstBudget=null;
   const finishBurst=at=>{if(!burstUntil)return;onContinuousDraw(false);recording.detailBursts.at(-1).endedAtMs=at;burstUntil=0;};
@@ -128,7 +129,13 @@ export function createFrameDiagnostics({probe=null,cameraYaw=null,doc=document,s
   const longStart=get('long-frame-start'),longStop=get('long-frame-stop'),longDownload=get('long-frame-download'),longStatus=get('long-frame-status');
   const syncRecording=()=>{const active=recording.state==='recording';if(longStart)longStart.disabled=!enabled||active;if(longStop)longStop.disabled=!active;if(longDownload)longDownload.disabled=recording.state==='idle';if(longStatus)longStatus.textContent=active?'기록 중 · 최대 20분':recording.state==='complete'?'기록 종료 · 파일을 다운로드하세요.':'성능 진단을 켜고 기록을 시작하세요.';};
   const stopRecording=reason=>{if(recording.state!=='recording')return;clearTimeout(recordingTimer);recordingTimer=null;finishBurst(now());recording.stop(reason);onDrawCpuEnabled(enabled&&drawCpuEnabled);syncRecording();};
-  longStart?.addEventListener('click',()=>{if(!enabled||recording.state==='recording')return;recording.start(reportMetadata());burstUntil=0;burstBudget=new DiagnosticBurstBudget({durationMs:recording.durationMs});recordingTimer=setTimeout(()=>stopRecording('duration-limit'),recording.durationMs);syncRecording();});
+  const startRecording=()=>{
+    startFromLink=false;
+    if(!enabled||recording.state==='recording')return;
+    recording.start(reportMetadata());burstUntil=0;burstBudget=new DiagnosticBurstBudget({durationMs:recording.durationMs});
+    recordingTimer=setTimeout(()=>stopRecording('duration-limit'),recording.durationMs);syncRecording();
+  };
+  longStart?.addEventListener('click',startRecording);
   longStop?.addEventListener('click',()=>stopRecording('manual'));
   // Continue a recording across the game's own reloads (new game, load, language,
   // back to title): saved before the navigation, resumed on the next document.
@@ -139,10 +146,11 @@ export function createFrameDiagnostics({probe=null,cameraYaw=null,doc=document,s
     if(!saved||recording.state==='recording'||Date.now()-saved.savedAtWallMs>120000||Date.now()-saved.wallStartMs>=recording.durationMs)return;
     if(!enabled){enabled=true;try{storage?.setItem(key,'1');}catch{/* session only */}sync();}
     if(!recording.importState(saved))return;
+    startFromLink=false;
     burstUntil=0;burstBudget=new DiagnosticBurstBudget({durationMs:recording.durationMs});
     recordingTimer=setTimeout(()=>stopRecording('duration-limit'),Math.max(0,recording.durationMs-(now()-recording.startMs)));
     syncRecording();if(longStatus)longStatus.textContent='새로고침 전 기록을 이어서 기록하는 중입니다.';
-  }).catch(()=>{});
+  }).catch(()=>{}).finally(()=>{carryChecked=true;});
   longDownload?.addEventListener('click',()=>{
     if(recording.state==='idle')return;
     try{
@@ -192,7 +200,7 @@ export function createFrameDiagnostics({probe=null,cameraYaw=null,doc=document,s
     if(!drawCpuEnabled)finishBurst(now());onDrawCpuEnabled(enabled&&drawCpuEnabled);if(enabled)refreshGpu();paint();
   });
   toggle.addEventListener('change',()=>{
-    enabled=toggle.checked;if(!enabled)stopRecording('diagnostics-off');setCollecting(false);monitor.reset();resetDiagnosticCpu();bosses.reset();metrics={};next=0;nextMemory=0;fallback.hidden=true;status.textContent='';if(!enabled&&detailDialog?.open)detailDialog.close();if(comparison)comparison.open=false;
+    startFromLink=false;enabled=toggle.checked;if(!enabled)stopRecording('diagnostics-off');setCollecting(false);monitor.reset();resetDiagnosticCpu();bosses.reset();metrics={};next=0;nextMemory=0;fallback.hidden=true;status.textContent='';if(!enabled&&detailDialog?.open)detailDialog.close();if(comparison)comparison.open=false;
     try{storage?.setItem(key,enabled?'1':'0');}catch{/* Keep session choice. */}sync();
   });
   reset.addEventListener('click',()=>{monitor.reset();resetDiagnosticCpu();bosses.reset();onReset();metrics={};next=0;status.textContent='기록을 초기화했습니다.';fallback.hidden=true;paint();});
@@ -258,6 +266,7 @@ export function createFrameDiagnostics({probe=null,cameraYaw=null,doc=document,s
     mapChanged(){compactView();setCollecting(false);onMapChanged();metrics={};if(!enabled)return;bosses.interrupt('맵 이동');bosses.clearBaseline();paint();},
     beginFrame(active,targetFps){
       if(panel.dataset?.expanded!=='false'||panel.dataset?.presentation!=='compact')compactView();
+      if(startFromLink&&active&&carryChecked)startRecording();
       setCollecting(enabled&&active);
       if(!collecting){if(enabled){monitor.suspend();if(!paused){refreshGpu();bosses.suspend();paused=true;paint();}}return;}
       paused=false;for(const name in sections)sections[name]=0;monitor.begin(now(),targetFps);

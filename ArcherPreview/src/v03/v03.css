@@ -75,10 +75,11 @@ html[data-v03-screen="opening"] #app>:not(#viewport):not(#loading):not(dialog){v
 /* Every loading bar is the map-travel one (user, 2026-11-21): 3px, track #ffffff35, flat #e9d8af fill, .12s linear. */
 .v03-veil-bar{position:absolute;left:0;right:0;bottom:0;height:3px;background:#ffffff35}
 .v03-veil-bar>i{position:absolute;inset:0;background:#e9d8af;transform:scaleX(0);transform-origin:0 50%;transition:transform .12s linear}
-.v03-veil-note{position:absolute;left:max(28px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));margin:0;display:flex;align-items:baseline;gap:.9em;font-size:12px;letter-spacing:.24em;color:#ece0bc;opacity:.7;pointer-events:none;white-space:nowrap}
+.v03-veil-footer{position:absolute;left:max(24px,env(safe-area-inset-left));right:max(18px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));pointer-events:none}
+.v03-veil-note{flex-wrap:wrap;margin:0;display:flex;align-items:baseline;gap:.9em;font-size:12px;letter-spacing:.24em;color:#ece0bc;opacity:.7;pointer-events:none;row-gap:.25em}
 .v03-veil-pct{font-weight:400;color:#f6d566;letter-spacing:.08em;min-width:3.2em}
-.v03-veil-left{opacity:.65;letter-spacing:.12em}
-.v03-veil-memory{position:absolute;left:max(28px,env(safe-area-inset-left));bottom:calc(max(18px,env(safe-area-inset-bottom)) + 26px);margin:0;font-size:12px;letter-spacing:.2em;color:#ece0bc;opacity:0;pointer-events:none;transition:opacity 1.2s ease}
+.v03-veil-left{color:#ebe3cb;letter-spacing:.04em;font-variant-numeric:tabular-nums}
+.v03-veil-memory{margin:0 0 .55em;font-size:12px;letter-spacing:.2em;color:#ece0bc;opacity:0;pointer-events:none;transition:opacity 1.2s ease}
 .v03-veil.is-first .v03-veil-memory{opacity:.5}
 .v03-title.has-panel .v03-title-inner{opacity:.25;pointer-events:none}
 .v03-title-kicker{margin:0 0 6px;font-size:clamp(12px,1.6vmin,16px);letter-spacing:.42em;color:var(--v03-gold);opacity:.9}
@@ -673,6 +674,7 @@ html[data-v03-ios][data-v03-screen="opening"] #loading:not(.error)::after,html[d
    loading card hides behind it and a thin line at the bottom shows progress. */
 html[data-v03-early-dream] #loading:not(.error){opacity:0;pointer-events:none}
 .v03-download-line{position:fixed;left:0;right:0;bottom:0;height:3px;z-index:20020;pointer-events:none;background:#ffffff35}
+.v03-download-line span{position:absolute;left:max(18px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom));color:#f1e5c6;font:14px var(--v03-font);text-shadow:0 1px 3px #000}
 .v03-download-line i{position:absolute;inset:0;background:#e9d8af;transform:scaleX(0);transform-origin:left center;transition:transform .12s linear}
 /* A reloaded new game: sound needs one gesture on the new page. Instead of a
    technical prompt, the cover offers the story's first action (close your
@@ -707,7 +709,7 @@ html[data-v03-early-dream] #loading:not(.error){opacity:0;pointer-events:none}
 .v03-turn-veil{position:fixed;inset:0;z-index:850;pointer-events:none;background:#000;opacity:0;transition:opacity .35s ease-in}
 .v03-turn-veil.is-on{opacity:.9}
 .v03-turn-veil:not(.is-on){transition:opacity .55s ease-out}
-html[data-v03-cinema] #app>.boss-hud{opacity:0!important;visibility:hidden!important}
+html[data-v03-cinema] #damage-numbers,html[data-v03-cinema] #app>.boss-hud{opacity:0!important;visibility:hidden!important}
 .v03-wake-veil{position:fixed;inset:0;z-index:850;pointer-events:none;background:radial-gradient(ellipse 70% 55% at 50% 50%,#000000c0 0%,#000 78%);animation:v03-wake-veil 3.1s ease-in-out both}
 @keyframes v03-wake-veil{0%{opacity:1}24%{opacity:1}38%{opacity:.3}47%{opacity:.92}63%{opacity:.12}73%{opacity:.45}100%{opacity:0}}
 @media (prefers-reduced-motion:reduce){.v03-wake-veil{animation-duration:.8s}}
