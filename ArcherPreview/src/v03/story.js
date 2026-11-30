@@ -285,6 +285,10 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  }
  // ----- guide light -----
  const GUIDE_MAX_GAP=8,GUIDE_PATH_RADIUS=.34;
+// The guide light's wander (2026-11-30, user: it swung left and right too far): metres at most off its
+// route while it leads (moving) and while it waits, its bob, and the slow close circle when there is
+// no goal (1.6 m at 0.55 rad/s before).
+const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitRate:.35});
  const walkable=(x,z)=>{const nav=api.world.navigation;if(!nav?.free)return true;try{return nav.free({x,z},.22);}catch{return true;}};
  // Straight hop from the player to a point, used only for the short orbit.
  const clearLine=(from,x,z)=>{for(let i=1;i<=3;i++){const k=i/3;if(!walkable(from.x+(x-from.x)*k,from.z+(z-from.z)*k))return false;}return true;};
@@ -500,12 +504,12 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   trigger('guide-shown');
   const target=guideTarget(player),time=guide.time,blend=1-Math.exp(-dt*1.6);
   if(!target){
-   guide.key=null;guide.sway+=(.3-guide.sway)*blend;guide.lift+=(1.9-guide.lift)*blend;
-   // Circle the player, but never inside a wall, tree or prop: fall back to
+   guide.key=null;guide.sway+=(GUIDE_DRIFT.waiting-guide.sway)*blend;guide.lift+=(1.9-guide.lift)*blend;
+   // Circle the player slowly and close, but never inside a wall, tree or prop: fall back to
    // hovering just above the player's shoulder.
-   const angle=time*.55;let wantX=player.x+Math.cos(angle)*1.6,wantZ=player.z+Math.sin(angle)*1.6;
+   const angle=time*GUIDE_DRIFT.orbitRate;let wantX=player.x+Math.cos(angle)*GUIDE_DRIFT.orbit,wantZ=player.z+Math.sin(angle)*GUIDE_DRIFT.orbit;
    if(!walkable(wantX,wantZ)||!clearLine(player,wantX,wantZ)){wantX=player.x+.35;wantZ=player.z+.35;}
-   const wantY=(api.world.terrain?.heightAt?.(wantX,wantZ)??0)+guide.lift+Math.sin(time*1.9)*.18;
+   const wantY=(api.world.terrain?.heightAt?.(wantX,wantZ)??0)+guide.lift+Math.sin(time*1.3)*GUIDE_DRIFT.bob;
    chase(dt,wantX,wantY,wantZ);showGuide(time,false);return;
   }
   guide.age+=dt;
@@ -523,10 +527,11 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   const before=guide.track.distance,arrived=guide.track.update(dt,player,{stopShort:target.stopShort,mounted:api.world.riding?.active}),moving=guide.track.distance-before>dt*1.5;
   const p=guide.track.position;
   // Every wobble blends in and out; nothing switches in one frame.
-  guide.sway+=((moving?.45:.7)-guide.sway)*blend;guide.lift+=((arrived?1.7:1.3)-guide.lift)*blend;
-  // Drift: two incommensurate sines per axis, so the path never looks mechanical.
-  const sx=(Math.sin(time*1.13)+Math.sin(time*.71+1.3)*.6)*guide.sway*.6,sz=(Math.cos(time*.97+.4)+Math.sin(time*.53+2.1)*.6)*guide.sway*.6;
-  const sy=Math.sin(time*1.9)*.22+Math.sin(time*.83+.7)*.14;
+  guide.sway+=((moving?GUIDE_DRIFT.moving:GUIDE_DRIFT.waiting)-guide.sway)*blend;guide.lift+=((arrived?1.7:1.3)-guide.lift)*blend;
+  // Drift: two incommensurate sines per axis, so the path never looks mechanical, kept within a
+  // hand's breadth of the route (GUIDE_DRIFT; it used to swing up to 0.7 m each way, user 2026-11-30).
+  const sx=(Math.sin(time*.83)+Math.sin(time*.51+1.3)*.6)*guide.sway/1.6,sz=(Math.cos(time*.71+.4)+Math.sin(time*.43+2.1)*.6)*guide.sway/1.6;
+  const sy=(Math.sin(time*1.3)+Math.sin(time*.67+.7)*.5)*GUIDE_DRIFT.bob/1.5;
   let wantX=p.x+sx,wantZ=p.z+sz;
   // The drift never pushes the light into scenery: near walls it stays on the route.
   if(!walkable(wantX,wantZ)){wantX=p.x;wantZ=p.z;}
@@ -1676,7 +1681,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  const combatState={controller:null,combat:null,justCount:0};
  function configureCombat(){
   const controller=api.getController?.();
-  if(controller&&controller!==combatState.controller&&'combo' in controller){controller.combo=COMBAT_COMBO;controller.comboCost=COMBO_COST;combatState.controller=controller;}
+  if(controller&&controller!==combatState.controller&&'combo' in controller){controller.combo=COMBAT_COMBO;controller.comboCost=COMBO_COST;controller.heldHeavyOnly=true;combatState.controller=controller;}
   const combat=api.battle?.combat;
   if(combat&&combat!==combatState.combat){combat.justGuard={window:JUST_WINDOW,stagger:JUST_STAGGER};combat.lightHit=LIGHT_HIT;
    // Foes that are neither drawn nor near the player update every third frame.

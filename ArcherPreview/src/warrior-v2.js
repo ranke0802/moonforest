@@ -35,6 +35,8 @@ export class WarriorV2Controller {
     this.walkSpeedFactor=1;this.sprintSpeedFactor=V2_SPRINT_MULTIPLIER;
     // Tap chain and per-step stamina override (an edition may lengthen the chain).
     this.combo=V2_COMBO;this.comboCost=null;this.greatAttackLevel=0;
+    // 0.3 (story.js sets it): a heavy that filled behind another motion fires only while still held.
+    this.heldHeavyOnly=false;
   }
   setMovementSpeed({walk=1,sprint=V2_SPRINT_MULTIPLIER}={}){this.walkSpeedFactor=Number.isFinite(walk)?Math.max(.5,Math.min(2,walk)):1;this.sprintSpeedFactor=Number.isFinite(sprint)?Math.max(.5,Math.min(3,sprint)):V2_SPRINT_MULTIPLIER;}
   setAttackSpeed(value){this.attackSpeed=normalizeAttackSpeed(value)*V2_ATTACK_BASE_RATE;}
@@ -147,6 +149,9 @@ export class WarriorV2Controller {
       // A short press fires on release; a completed hold never also fires a normal attack.
       this.syncHeldCharge();const tap=this.held&&!this.holdTriggered;
       if(this.held&&this.holdTriggered)this.action?.greatAttack?.release();
+      // 0.3 (2026-11-30, user): let go before the motion in front ends and the filled heavy is dropped;
+      // the next press starts fresh. A heavy that is free to start now (nothing in front) still fires.
+      if(this.heldHeavyOnly&&this.held&&this.holdTriggered&&this.queuedAttack==='judgment'&&(this.action||this.staggerRemaining>0||this.shieldHeld)){this.queuedAttack=null;this.queuedChargeProgress=0;}
       this.releaseHold();
       if(tap)this.attack();
     }
