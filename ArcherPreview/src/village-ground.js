@@ -5,10 +5,37 @@ import {MapLoadLifetime,mapLoadAbortError,mapLoadSnapshot,checkMapLoadSnapshot} 
 import {releaseMapTexture} from './map-texture-lifetime.js';
 import {repairCachedResource} from './resource-repair.js';
 
+// Hex tiling of the detail (2026-11-30, user asked whether the ground's repeat can be broken; shown
+// before/after first): each detail read becomes three reads at random offsets on a hex grid, blended
+// by distance, so the 5.5 m and 3.2 m repeats of the 256 px detail stop lining up. No texture memory,
+// no draw call; four more texture reads per ground pixel. WebGL2 only (textureGrad keeps the mip
+// level across cell edges); WebGL1 keeps the two plain reads. Off until approved: ?antitile=1.
+export const GROUND_HEX_TILING=(()=>{try{return new URLSearchParams(globalThis.location?.search??'').get('antitile')==='1';}catch{return false;}})();
+const HEX_FUNCTIONS=`
+#if defined(MOONFOREST_GROUND_HEX) && defined(WEBGL2)
+vec2 mfHexHash(vec2 p){return fract(sin(vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3))))*43758.5453);}
+vec2 mfHexDetail(vec2 uv){
+  vec2 dx=dFdx(uv),dy=dFdy(uv);
+  vec2 skewed=vec2(uv.x-0.57735027*uv.y,1.15470054*uv.y)*1.7320508;
+  vec2 base=floor(skewed);vec3 f=vec3(fract(skewed),0.0);f.z=1.0-f.x-f.y;
+  vec3 w;vec2 v1,v2,v3;
+  if(f.z>0.0){w=vec3(f.z,f.y,f.x);v1=base;v2=base+vec2(0.0,1.0);v3=base+vec2(1.0,0.0);}
+  else{w=vec3(-f.z,1.0-f.y,1.0-f.x);v1=base+vec2(1.0,1.0);v2=base+vec2(1.0,0.0);v3=base+vec2(0.0,1.0);}
+  w=w*w*w;w/=dot(w,vec3(1.0));
+  return textureGrad(villageSurfaceSampler,uv+mfHexHash(v1),dx,dy).rg*w.x
+    +textureGrad(villageSurfaceSampler,uv+mfHexHash(v2),dx,dy).rg*w.y
+    +textureGrad(villageSurfaceSampler,uv+mfHexHash(v3),dx,dy).rg*w.z;
+}
+#define MF_DETAIL(uv) mfHexDetail(uv)
+#else
+#define MF_DETAIL(uv) texture2D(villageSurfaceSampler,uv).rg
+#endif
+`;
 // One small packed texture, two differently rotated scales, zero new draw calls.
 // Macro colors and the road mask are unique across the entire terrain.
 export class VillageGroundDetail extends MaterialPluginBase {
-  constructor(material,texture){super(material,'MoonforestGroundDetail',305,{MOONFOREST_GROUND_DETAIL:true},true,true);this.doNotSerialize=true;this.texture=texture;}
+  constructor(material,texture,{hex=GROUND_HEX_TILING}={}){super(material,'MoonforestGroundDetail',305,{MOONFOREST_GROUND_DETAIL:true,MOONFOREST_GROUND_HEX:false},true,true);this.doNotSerialize=true;this.texture=texture;this.hex=hex===true;}
+  prepareDefines(defines){defines.MOONFOREST_GROUND_HEX=this.hex;}
   getClassName(){return 'MoonforestVillageGroundDetail';}
   getSamplers(samplers){samplers.push('villageSurfaceSampler');}
   getActiveTextures(textures){textures.push(this.texture);}
@@ -18,10 +45,10 @@ export class VillageGroundDetail extends MaterialPluginBase {
   getCustomCode(type){
     if(type!=='fragment')return null;
     return {
-      CUSTOM_FRAGMENT_DEFINITIONS:'uniform sampler2D villageSurfaceSampler;',
+      CUSTOM_FRAGMENT_DEFINITIONS:'uniform sampler2D villageSurfaceSampler;'+HEX_FUNCTIONS,
       CUSTOM_FRAGMENT_BEFORE_FOG:`
-        vec2 villageDetailA = texture2D(villageSurfaceSampler, vPositionW.xz * 0.18).rg;
-        vec2 villageDetailB = texture2D(villageSurfaceSampler, mat2(0.8,0.6,-0.6,0.8) * vPositionW.xz * 0.311 + vec2(0.271,0.639)).rg;
+        vec2 villageDetailA = MF_DETAIL(vPositionW.xz * 0.18);
+        vec2 villageDetailB = MF_DETAIL(mat2(0.8,0.6,-0.6,0.8) * vPositionW.xz * 0.311 + vec2(0.271,0.639));
         vec2 villageDetail = villageDetailA * 0.68 + villageDetailB * 0.32;
         float villageSoilMask = clamp((baseColor.a * 255.0 - 64.0) / 191.0, 0.0, 1.0);
         float villageSurface = mix(villageDetail.r, villageDetail.g, villageSoilMask);

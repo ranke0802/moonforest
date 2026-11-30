@@ -45,3 +45,16 @@ test('slender trunks have narrower physical collision without changing authored 
     assert.ok(after.radius<before.radius);assert.equal(after.height,before.height);
   }
 });
+
+// 2026-11-30: hex tiling of the ground detail, shown before/after first (?antitile=1 until approved).
+test('the ground detail can break its repeat with hex tiling, off unless asked, WebGL2 only',t=>{
+  const engine=new NullEngine(),scene=new Scene(engine);t.after(()=>{scene.dispose();engine.dispose();});
+  const material=new StandardMaterial('ground',scene),texture=new Texture(null,scene);
+  const plain=new VillageGroundDetail(material,texture),defines={};plain.prepareDefines(defines);assert.equal(defines.MOONFOREST_GROUND_HEX,false);
+  const other=new StandardMaterial('ground-hex',scene),hex=new VillageGroundDetail(other,texture,{hex:true}),set={};hex.prepareDefines(set);assert.equal(set.MOONFOREST_GROUND_HEX,true);
+  const code=hex.getCustomCode('fragment');
+  assert.match(code.CUSTOM_FRAGMENT_DEFINITIONS,/#if defined\(MOONFOREST_GROUND_HEX\) && defined\(WEBGL2\)/);
+  assert.equal((code.CUSTOM_FRAGMENT_DEFINITIONS.match(/textureGrad\(/g)??[]).length,3,'three reads per detail sample');
+  assert.match(code.CUSTOM_FRAGMENT_DEFINITIONS,/#define MF_DETAIL\(uv\) texture2D\(villageSurfaceSampler,uv\)\.rg/,'the plain path stays for WebGL1');
+  assert.equal((code.CUSTOM_FRAGMENT_BEFORE_FOG.match(/MF_DETAIL\(/g)??[]).length,2);
+});
