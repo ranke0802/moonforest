@@ -56,9 +56,10 @@ export function caveCameraBlocked(terrain,x,y,z,padding=.3){
 }
 // Trace the family of valid orbit eyes, including CameraPitch's upward lift.
 // No picking, render-mesh access or allocation is performed per sample.
-export function caveSafeCameraRadius(terrain,base,alpha,beta,requested,{padding=.3,step=.3,minimum=.15,bodyScale=1}={}){
+// upward:false traces a scripted 0.3 shot's eye, which has no lift (CameraPitch follow exact).
+export function caveSafeCameraRadius(terrain,base,alpha,beta,requested,{padding=.3,step=.3,minimum=.15,bodyScale=1,upward=true}={}){
  const cos=Math.cos(beta),sin=Math.sin(beta),dx=Math.cos(alpha)*sin,dz=Math.sin(alpha)*sin;
- const blocked=r=>{const lift=Math.max(0,-.35*bodyScale-r*cos);return caveCameraBlocked(terrain,base.x+dx*r,base.y+lift+cos*r,base.z+dz*r,padding);};
+ const blocked=r=>{const lift=upward?Math.max(0,-.35*bodyScale-r*cos):0;return caveCameraBlocked(terrain,base.x+dx*r,base.y+lift+cos*r,base.z+dz*r,padding);};
  let safe=Math.min(minimum,requested);
  if(blocked(safe))return safe;
  for(let r=Math.min(safe+step,requested);r<=requested;){
@@ -111,7 +112,9 @@ export class CaveCameraGuard {
   this.world=world;this.base=new Vector3();this.savedTarget=new Vector3();this.renderTarget=new Vector3();this.lastKey=new Float64Array(6).fill(NaN);this.applied=false;this.ready=false;this.effectiveRadius=Infinity;this.pitchCorrection=0;this.dt=0;this.disposed=false;
   this.sceneDispose=world.scene.onDisposeObservable.addOnce(()=>this.dispose());
  }
- follow(baseFocus,dt=0,{stable=false}={}){this.base.copyFrom(baseFocus);this.dt=Math.max(0,Math.min(.1,dt));this.stable=stable;this.ready=true;}
+ // exact: a scripted 0.3 shot (world.v03.cameraFocus) places its own eye, also below the pivot (a low
+ // look up at Mourning Elena's fall): no upward lift, the same rock/terrain/ceiling tests.
+ follow(baseFocus,dt=0,{stable=false,exact=false}={}){this.base.copyFrom(baseFocus);this.dt=Math.max(0,Math.min(.1,dt));this.stable=stable;this.exact=exact===true;this.ready=true;}
  beginFrame(){
   this.endFrame();const {world}=this,camera=world.camera;
   if(this.disposed||!this.ready||!world.cave){this.effectiveRadius=Infinity;this.pitchCorrection=0;this.framing=null;this.lastKey.fill(NaN);return false;}
@@ -135,9 +138,9 @@ export class CaveCameraGuard {
   // camera padding intersects the floor before any radius is tested.
   const floor=world.terrain.heightAt(actor?.x??this.base.x,actor?.z??this.base.z),roof=caveCameraCeilingHeight(this.base.x,this.base.z);
   this.base.y=Math.max(floor+minimumFocus,Math.min(roof-.65,this.base.y));
-  const key=this.lastKey;
-  if(this.lastTerrain!==world.terrain||this.lastCollision!==world.terrain.authoredCaveCollision||this.base.x!==key[0]||this.base.y!==key[1]||this.base.z!==key[2]||camera.alpha!==key[3]||camera.beta!==key[4]||this.savedRadius!==key[5]){
-   this.framing=caveReadableCamera(world.terrain,this.base,camera.alpha,camera.beta,this.savedRadius,{bodyScale:dimensions.ratio});key[0]=this.base.x;key[1]=this.base.y;key[2]=this.base.z;key[3]=camera.alpha;key[4]=camera.beta;key[5]=this.savedRadius;this.lastTerrain=world.terrain;this.lastCollision=world.terrain.authoredCaveCollision;
+  const key=this.lastKey,upward=this.exact!==true;
+  if(this.lastTerrain!==world.terrain||this.lastCollision!==world.terrain.authoredCaveCollision||this.lastUpward!==upward||this.base.x!==key[0]||this.base.y!==key[1]||this.base.z!==key[2]||camera.alpha!==key[3]||camera.beta!==key[4]||this.savedRadius!==key[5]){
+   this.framing=caveReadableCamera(world.terrain,this.base,camera.alpha,camera.beta,this.savedRadius,{bodyScale:dimensions.ratio,upward});key[0]=this.base.x;key[1]=this.base.y;key[2]=this.base.z;key[3]=camera.alpha;key[4]=camera.beta;key[5]=this.savedRadius;this.lastTerrain=world.terrain;this.lastCollision=world.terrain.authoredCaveCollision;this.lastUpward=upward;
   }
   const targetCorrection=this.framing.beta-this.savedBeta;
   // Requested input remains authoritative. The transient correction eases in
@@ -146,11 +149,11 @@ export class CaveCameraGuard {
   this.pitchCorrection+=(targetCorrection-this.pitchCorrection)*(1-Math.exp(-this.dt*8));
   if(Math.abs(this.pitchCorrection-targetCorrection)<.001)this.pitchCorrection=targetCorrection;
   camera.beta=Math.max(.25,this.savedBeta+this.pitchCorrection);
-  const allowed=camera.beta===this.framing.beta?this.framing.radius:caveSafeCameraRadius(world.terrain,this.base,camera.alpha,camera.beta,this.savedRadius,{bodyScale:dimensions.ratio});
+  const allowed=camera.beta===this.framing.beta?this.framing.radius:caveSafeCameraRadius(world.terrain,this.base,camera.alpha,camera.beta,this.savedRadius,{bodyScale:dimensions.ratio,upward});
   this.allowed=allowed;
   const recovered=Number.isFinite(this.effectiveRadius)?this.effectiveRadius+(allowed-this.effectiveRadius)*(1-Math.exp(-this.dt*8)):allowed;
   this.effectiveRadius=Math.min(allowed,recovered);
-  camera.radius=this.effectiveRadius;this.renderTarget.copyFrom(this.base);this.renderTarget.y+=upwardFocusLift(camera,true,dimensions.ratio);camera.setTarget(this.renderTarget,false,false,true);
+  camera.radius=this.effectiveRadius;this.renderTarget.copyFrom(this.base);if(upward)this.renderTarget.y+=upwardFocusLift(camera,true,dimensions.ratio);camera.setTarget(this.renderTarget,false,false,true);
   camera.getViewMatrix(true);world.scene.updateTransformMatrix(true);this.applied=true;
   return true;
  }

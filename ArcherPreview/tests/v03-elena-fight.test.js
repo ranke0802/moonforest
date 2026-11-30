@@ -99,7 +99,9 @@ test('stages, the half line, the turn cut and her fall with Vivian',async()=>{
  witch.actor.position={x:31,y:0,z:-24};witch.brain.hp=0;await r.tick(1);
  assert.equal(r.fight.cutActive,true);assert.deepEqual(r.suspended.slice(2),[true]);
  assert.equal(r.fight.holdsDefeat(r.step),true,'M08 waits for her fall to play');
- await r.tick(23);assert.ok(r.document.querySelector('.v03-turn-veil').classList.contains('is-on'));
+ // 2026-11-30: her whole collapse and a while on her before the veil (ELENA_FIGHT.ending; was 2.2 s).
+ const E=ELENA_FIGHT.ending;await r.tick(Math.round((E.clip+E.hold)/.1)-2);assert.equal(r.document.querySelector('.v03-turn-veil'),null,'no veil while she goes down');
+ await r.tick(3);assert.ok(r.document.querySelector('.v03-turn-veil').classList.contains('is-on'));
  assert.deepEqual(r.calls,[],'the saint is asked for only once the veil is dark');
  await r.tick(5);assert.deepEqual(r.calls,[{reset:true,phase:1,home:{x:31,z:-24}}]);
  await r.tick(6);const fallen=r.battle.encounters[0];
@@ -116,7 +118,9 @@ test('stages, the half line, the turn cut and her fall with Vivian',async()=>{
  r.close();await r.tick(22);assert.deepEqual(r.hidden,[1],'the saint goes with Vivian');assert.equal(named().filter(n=>n.startsWith('v03-actor-elena-fall')).length,0,'blocks disposed');
  assert.equal(enabled('v03-elena-rift'),false,'the rift closed');
  assert.deepEqual(r.played,['elena-fall','elena-vivian','elena-shroud','elena-gone']);
- r.close(); await r.tick(2);assert.equal(r.fight.cutActive,false);assert.deepEqual(r.suspended.slice(2),[true,false]);
+ // A quiet beat on the empty altar after her last line before control comes back.
+ r.close();await r.tick(Math.round(E.after/.1)-3);assert.equal(r.fight.cutActive,true,'a beat after the last line');assert.deepEqual(r.ended,['turn']);
+ await r.tick(6);assert.equal(r.fight.cutActive,false);assert.deepEqual(r.suspended.slice(2),[true,false]);
  assert.equal(r.camera.radius,6);assert.equal(r.camera.upperRadiusLimit,6,'the zoom limit is back');assert.equal(r.camera.beta,1.2,'the pitch is back');assert.equal(r.document.querySelector('.v03-turn-veil'),null);
  assert.equal(r.fight.holdsDefeat(r.step),false);assert.deepEqual(r.ended,['turn','fall']);
  assert.equal(r.fight.residentWanted(false),false,'she does not come back to the altar');assert.equal(r.fight.residentWanted(true),false);
@@ -173,7 +177,7 @@ test('her fall cut short (a stop, a map change) counts nothing; a late saint sti
  r.frame();assert.equal(r.fight.stage,2);
  // Slow load: the saint comes only after the old 4 s cap.
  let release;r.battle.activateResident=function(player,options){r.calls.push(options);return new Promise(res=>{release=()=>{const saint=r.foe(1,1200);saint.brain.durations={Knock_Down:2};this.encounters.splice(0,this.encounters.length,saint);res(true);};});};
- witch.brain.hp=0;await r.tick(30);assert.equal(r.calls.length,1);
+ const E=ELENA_FIGHT.ending;witch.brain.hp=0;await r.tick(Math.round((E.clip+E.hold+ELENA_FIGHT.dark)/.1)+3);assert.equal(r.calls.length,1);
  await r.tick(50);assert.deepEqual(r.played,[],'still waiting under the veil at 5 s');
  release();await r.tick(8);assert.deepEqual(r.played,['elena-fall']);const saint=r.battle.encounters[0];assert.equal(typeof saint.storyHold,'function');
  r.fight.reset();assert.equal(r.fight.cutActive,false);assert.deepEqual(r.ended,[],'a reset is not her fall playing out');

@@ -1105,7 +1105,7 @@ function syncCameraFocus(dt,{snap=false}={}){
   const pan=input?.panOffset;
   if(pan){target.x+=pan.x;target.y+=pan.y;target.z+=pan.z;}
   cameraPitch.follow(target,dt,{snap:snap||scripted?.snap===true,exact:!!scripted});
-  world.caveCamera?.follow(target,dt,{stable:!cameraFollow.settings.followMotion});
+  world.caveCamera?.follow(target,dt,{stable:!cameraFollow.settings.followMotion,exact:!!scripted});
 }
 
 function render(dt) {
