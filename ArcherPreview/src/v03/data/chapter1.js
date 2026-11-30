@@ -43,8 +43,9 @@ export const NPCS=Object.freeze([
  // and stays there until the warrior has gone in. waves:false: the palisade stages
  // (W01) are not started there; his other errands are.
  // 2026-11-30 (user): the scout keeps the village gate, at the foot of its west tower (v03 gate,
- // settlement-scenery.js -5.4,55.7), facing the road in; the first greeting of the homecoming (M01).
- {id:'youth',name:'제프리',visual:'youth',map:'village',x:-4.3,z:53.2,yaw:.5,idle:'youth-idle',greet:'youth-greet',absent:['M07/report','M12/cave']},
+ // settlement-scenery.js -5.4,55.7), facing the gate's opening (free ground 1.2 and 2 m ahead); he keeps
+ // his post (roam:false). The first greeting of the homecoming (M01).
+ {id:'youth',name:'제프리',visual:'youth',map:'village',x:-4.3,z:53.2,yaw:1.2,roam:false,idle:'youth-idle',greet:'youth-greet',absent:['M07/report','M12/cave']},
  {id:'youth',name:'제프리',visual:'youth',map:'monster-forest',x:22,z:-34,yaw:.8,roam:false,waves:false,idle:'youth-cave-wait',greet:'youth-greet',during:['M07/report','M12/cave']},
  // clue: things to look at in the forest (M07). They stand only while their step waits on
  // them; temporary blocks from placeholder-actor.js until models exist (ASSETS.md).

@@ -95,7 +95,7 @@ test('M04: the bear is introduced with dodge-then-strike, and its report ends wi
 test('M07 report: Jeffrey waits at the cave mouth (not in the village) until the warrior has gone in',async()=>{
  const youths=NPCS.filter(n=>n.id==='youth');
  assert.deepEqual(youths.map(n=>n.map),['village','monster-forest']);
- const village=youths[0];assert.deepEqual([village.x,village.z],[-5.8,6.3],'off the crate pile');
+ const village=youths[0];assert.deepEqual([village.x,village.z],[-4.3,53.2],'at the foot of the west gate tower (2026-11-30)');
  const v=play('M07','report',{map:'village'});
  try{
   assert.ok(!v.cast().some(r=>r.id==='youth'),'not in the village during the report');
