@@ -254,7 +254,7 @@ test('the pose layer: rotations only, moderate angles, lift and roll on the whol
  assert.equal(withClips.animation(air)?.state,'jumpAir');assert.equal(withClips.animation({...air,state:'plunge',jump:{...air.jump,plunge:'dive'},actionId:3,clipTime:.8})?.state,'judgment','plunge fallback clip');
  withClips.dispose();pose.dispose();
  // main.js: the clip hook goes through the same animator path.
- assert.match(main,/animator\.transition\(jumpShown\?jumpShown\.state:result\.state, jumpShown\?\?result\)/);
+ assert.match(main,/animator\.transition\(jumpShown\?jumpShown\.state:result\.state==='chainThrow'\?'shieldPush':result\.state, jumpShown\?\?result\)/);
 });
 
 test('the temporary pose stays in human range, eases in and out, and leaves the arms to a strike',async t=>{
