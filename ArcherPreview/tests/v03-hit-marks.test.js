@@ -114,7 +114,8 @@ test('contact flashes take their size from the hit kind and share one pooled mes
   f.fx.flash(kind,1,2,3);
   const m=matrices();
   assert.equal(Math.fround(spec.size),m[0],kind);assert.deepEqual([m[12],m[13],m[14]],[1,2,3]);
-  assert.ok(spec.seconds>=.08&&spec.seconds<=.16,kind+' lasts about a tenth of a second');
+  if(kind==='fracture')assert.equal(spec.seconds,.42);
+  else assert.ok(spec.seconds>=.08&&spec.seconds<=.20,kind+' has a brief bounded lifetime');
  }
  assert.ok(FLASH_KINDS.light.size<FLASH_KINDS.heavy.size&&FLASH_KINDS.heavy.size<FLASH_KINDS.kill.size&&FLASH_KINDS.kill.size<FLASH_KINDS.starfall.size);
  assert.ok(FLASH_KINDS.echo.size<FLASH_KINDS.light.size&&FLASH_KINDS.counter.size>FLASH_KINDS.light.size);

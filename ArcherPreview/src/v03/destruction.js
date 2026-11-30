@@ -26,6 +26,25 @@ function inBlast(world,record,descriptor,center,radius){
   return true;
 }
 
+// Distance along a horizontal unit ray to the standing collider. A ground wave also
+// clips low stones which navigation deliberately lets ordinary attacks pass over.
+function rayDistance(o,x,z,fx,fz){
+  const dx=x-o.x,dz=z-o.z;
+  if(o.shape!=='box'){
+    const along=-(dx*fx+dz*fz),side=dx*fz-dz*fx,disc=o.radius*o.radius-side*side;
+    if(disc<0||along+Math.sqrt(disc)<0)return Infinity;
+    return Math.max(0,along-Math.sqrt(disc));
+  }
+  const c=Math.cos(o.yaw),s=Math.sin(o.yaw);
+  const u=c*dx-s*dz,v=s*dx+c*dz,du=c*fx-s*fz,dv=s*fx+c*fz;
+  let near=0,far=Infinity;
+  if(Math.abs(du)<1e-8){if(Math.abs(u)>o.halfWidth)return Infinity;}
+  else{const a=(-o.halfWidth-u)/du,b=(o.halfWidth-u)/du;near=Math.max(near,Math.min(a,b));far=Math.min(far,Math.max(a,b));}
+  if(Math.abs(dv)<1e-8){if(Math.abs(v)>o.halfDepth)return Infinity;}
+  else{const a=(-o.halfDepth-v)/dv,b=(o.halfDepth-v)/dv;near=Math.max(near,Math.min(a,b));far=Math.min(far,Math.max(a,b));}
+  return near<=far?near:Infinity;
+}
+
 export function createDestruction(world,{storage,onNavigationChanged,progress=createDestructionProgress(storage),
   visualFactory=createDestructionVisual,publish=applyDestroyed}={}){
   let current=null;
@@ -80,11 +99,12 @@ export function createDestruction(world,{storage,onNavigationChanged,progress=cr
     for(const target of DESTRUCTIBLES){
       if(target.mapId!==world.mapId)continue;
       if(progress.has(target.mapId,target.id))destroyed.add(target.id);
-      entries.set(target.id,{target,hp:health[target.kind],lastAction:null,record:null,
+      const fallback={...target,shape:'box',halfWidth:target.footprint[0]/2,halfDepth:target.footprint[1]/2};
+      entries.set(target.id,{target,colliders:[],fallback,hp:health[target.kind],lastAction:null,record:null,
         preparing:false,ready:false,shown:false,direction:null});
     }
     if(!entries.size)return;
-    const map=current={id:world.mapId,entries,destroyed,open:new Set(destroyed),blockers:new Map(),visual:visualFactory(world)};
+    const map=current={id:world.mapId,entries,targets:Array.from(entries.values()),waveNav:null,destroyed,open:new Set(destroyed),blockers:new Map(),visual:visualFactory(world)};
     publishState(map);
     for(const record of world.villagePrepared?.records??[])recordInstalled(record);
   }
@@ -126,6 +146,36 @@ export function createDestruction(world,{storage,onNavigationChanged,progress=cr
 
   return {
     enter,leave,recordInstalled,forwardContact,
+    waveContact(x,z,fx,fz,length,groundY,air,out){
+      const map=current;if(!map||map.id!==world.mapId)return;
+      const nav=world.navigation;
+      if(map.waveNav!==nav){
+        map.waveNav=nav;
+        for(const entry of map.targets){
+          const {target,colliders}=entry;colliders.length=0;
+          for(const o of nav?.obstacles??[]){
+            if(o.id===target.id||target.kind==='house'&&o.id.startsWith(target.id+'-')&&/^\d+$/.test(o.id.slice(target.id.length+1)))colliders.push(o);
+          }
+        }
+      }
+      let best=length;
+      for(let i=0;i<map.targets.length;i++){
+        const e=map.targets[i],r=e.record;
+        if(!r||r.authoredSuppressed||map.destroyed.has(e.target.id))continue;
+        if(groundY+air>r.max.y+.45||groundY+air+1.8<r.min.y)continue;
+        const count=e.colliders.length;
+        for(let j=0;j<(count||1);j++){
+          const distance=rayDistance(count?e.colliders[j]:e.fallback,x,z,fx,fz);
+          if(distance<=best){best=distance;out.distance=distance;out.id=e.target.id;}
+        }
+      }
+    },
+    waveHit(id,point,heavy){
+      const map=current,entry=map?.entries.get(id);
+      if(!entry?.record||map.id!==world.mapId||map.destroyed.has(id))return;
+      const broken=strike(map,entry,null,heavy?3:2,point);
+      world.v03?.surfaceImpact?.(point,heavy,!broken);
+    },
     reachableLowStone(record,player){
       const entry=current?.entries.get(record.placement.id);
       return entry?.target.kind==='stone' && current.id===world.mapId &&
@@ -163,7 +213,7 @@ export function createDestruction(world,{storage,onNavigationChanged,progress=cr
       for(const entry of map.entries.values()){
         if(!entry.record||map.destroyed.has(entry.target.id)||entry.lastAction===sample.actionId)continue;
         if(inBlast(world,entry.record,entry.target,area.center,area.radius)){
-          const broken=strike(map,entry,sample.actionId,area.impacted?4:3,area.center);
+          const broken=strike(map,entry,sample.actionId,area.impacted?health[entry.target.kind]:3,area.center);
           if(!broken){
             const {min,max}=entry.record,c=area.center;
             world.v03?.surfaceImpact?.({x:Math.max(min.x,Math.min(c.x,max.x)),y:Math.max(min.y,Math.min(c.y+.7,max.y)),z:Math.max(min.z,Math.min(c.z,max.z))},true,true);

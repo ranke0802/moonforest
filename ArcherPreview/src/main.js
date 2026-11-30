@@ -1595,7 +1595,7 @@ try {
     $('#player-combat-status').hidden=!encounter.active;
     if(!encounter.active){bossHealthBars.update(world.scene,[]);return;}
     $('#combat-feedback').textContent=encounter.lastHit||'방패 밀치기 시전 중 블록';
-    if(encounter.playerHp<=0){world.developmentStoryboardLive?.update();if(!world.storyboardDeathPlayback&&!deathScreen.isOpen()&&!world.v03?.interceptDeath?.()){const events=world.storyboardEvents?.inspect();const count=!events?.active&&!events?.queued?world.storyboardEvents?.emit('death',{mapId:world.mapId})??0:0;if(count){world.storyboardDeathPlayback=true;input?.reset();cancelAttackInput();}else deathScreen.show();}}
+    if(encounter.playerHp<=0){world.v03?.resetChainHold?.();world.developmentStoryboardLive?.update();if(!world.storyboardDeathPlayback&&!deathScreen.isOpen()&&!world.v03?.interceptDeath?.()){const events=world.storyboardEvents?.inspect();const count=!events?.active&&!events?.queued?world.storyboardEvents?.emit('death',{mapId:world.mapId})??0:0;if(count){world.storyboardDeathPlayback=true;input?.reset();cancelAttackInput();}else deathScreen.show();}}
   },damageFeedback,(duration,options={})=>{
     if('captured' in options){
       if(options.captured){world.riding?.playerCaptured?.();if(shownGreatAttack)clearGreatAttack();actions.cancelDodgeInput();actions.cancelShieldInput();controller.capture();audio.play('grab_caught');}else controller.releaseCapture();
@@ -1627,7 +1627,7 @@ try {
     let sample=strikeSampler.sample(combatResult,swordNode,shieldNode,isV2(),actor.rotation.y,attackBonus,playerDimensions(actor),strikeLift);
     try{swordTrail?.update(sample,combatResult.state,elapsed,equipmentChoices.sword,strikeLift);}catch(error){swordTrail?.setEnabled(false);console.warn('[검격 잔상]',error);}
     const contactsStart=frameDiagnostics.mark();
-    if(sample?.contacts.length && world.sceneryStrikes && world.v03?.playing && !world.v03.story?.sceneActive &&
+    if(sample?.contacts.length && !combatResult.greatAttack && world.sceneryStrikes && world.v03?.playing && !world.v03.story?.sceneActive &&
        !loadingAsset && !mapTransition?.busy && boss.playerAlive && !controller.captured && !controller.staggerRemaining){
       const surface=world.sceneryStrikes.hit(sample,combatResult.state,actor.position,!boss.combatCount,!!combatResult.greatAttack,
         combatResult.state==='judgment'?strikeHeading(combatResult.state):undefined);

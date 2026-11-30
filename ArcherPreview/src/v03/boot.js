@@ -157,7 +157,7 @@ export function setupV03(api){
   if(strikeWhip&&(!(level>0)||strikeWhip.scene!==scene||scene?.isDisposed)){strikeWhip.dispose();strikeWhip=null;}
   if(!(level>0)||!scene?.getEngine||scene.isDisposed)return;
   try{
-   swordWave??=createSwordWave({scene,navigation:()=>api.world?.navigation,ground:(x,z)=>api.world?.terrain?.heightAt?.(x,z),
+   swordWave??=createSwordWave({scene,scenery:()=>api.world?.destruction,navigation:()=>api.world?.navigation,ground:(x,z)=>api.world?.terrain?.heightAt?.(x,z),
     clear:(from,to)=>api.world?.navigation?.segmentClear?.(from,to,0,true)??true,
     encounters:()=>battle?.encounters??null,lightHit:()=>battle?.combat?.lightHit??null,
     onBurst:(x,y,z)=>{if(hitMarks?.flash('waveBurst',x,y,z))hitMap=api.world?.mapId??null;},
@@ -206,7 +206,8 @@ export function setupV03(api){
  const chainHud=createChainHud(root);
  const chainWanted=()=>!state.disposed&&state.screen==='play'&&TOWN_ITEMS[offhand]?.chain===true;
  // No throw or aim in a cutscene, a dialogue or behind a gate (riding: main.js dismounts first).
- const chainCan=()=>state.screen==='play'&&!story.sceneActive&&!story.cutActive&&!story.dialogueOpen&&!gate.active;
+ const chainCan=()=>state.screen==='play'&&!story.sceneActive&&!story.cutActive&&!story.dialogueOpen&&!gate.active&&!api.world?.riding?.active&&!api.world?.riding?.locksRider&&battle?.playerAlive!==false&&!api.getController?.()?.dead;
+ function resetChainHold(){if(lightChain?.engaged)lightChain.reset();}
  function dropChain(){lightChain?.dispose();lightChain=null;chainScene=null;}
  function syncChain(){
   const scene=api.world?.scene,cave=!!api.world?.cave,wanted=chainWanted()&&!!scene?.getEngine&&!scene.isDisposed;
@@ -875,7 +876,8 @@ export function setupV03(api){
   chainDrag(dx,dy){return chainCan()&&lightChain?.drag(dx,dy)===true;},
   get chainAiming(){return !!lightChain?.aiming;},
   // main.js, each simulated frame before the warrior's own step and before the foes move.
-  chainFrame(dt){lightChain?.update(dt);},
+  chainFrame(dt){if(chainCan())lightChain?.update(dt);else resetChainHold();},
+  resetChainHold,
   runningThrowPose(result,animator){lightChain?.runningThrowPose(result,animator);},
   leaveChainMap(){dropChain();},
   prepareChain(){syncChain();},
@@ -959,6 +961,8 @@ export function setupV03(api){
     if(!s.ready||state.screen!=='play'||hitMap!==s.mapId){hitMarks.reset();hitMap=null;}
     else hitMarks.tick();
    }
+   // Expire the preceding frame's hit stop before this frame can register a new wave hit.
+   if(state.screen==='play'&&s.ready)combatFeel.update(dt);
    if(swordWave?.active){
     if(!s.ready||state.screen!=='play'||story.sceneActive||waveMap!==s.mapId){swordWave.reset();waveMap=null;}
     // Game time, as the swing itself: hit stop and slow motion hold the wave too.
@@ -969,6 +973,7 @@ export function setupV03(api){
    if(s.failed&&!state.failed){fail();return;}
    if(s.ready)bindCape();
    if(lightChain?chainScene!==api.world?.scene||!chainWanted():s.ready&&chainWanted())syncChain();
+   if(lightChain?.engaged&&!chainCan())resetChainHold();
    chainHud.update(!!lightChain?.equipped,lightChain?.cooldownRatio??0,dt,!!lightChain?.aiming&&chainCan(),lightChain?.aimHook??'miss',lightChain?.aimScreenY);
    // 0.3's own effects (level-up, forge, horse) are fetched once the first loading card has closed, whatever the entry.
    if(!state.soundsAdded&&s.ready&&!html.dataset.loading){state.soundsAdded=true;try{api.addSounds?.(V03_SOUNDS);}catch(error){console.warn('[MoonForest 0.3] sounds unavailable',error);}}
@@ -995,7 +1000,7 @@ export function setupV03(api){
     state.busy=true;void enterPlay({resume:true}).catch(report).finally(()=>{state.busy=false;});
    }else if(state.screen==='play'&&s.ready){
     if(battle.playerAlive===false)playerCombatLock.reset();
-    state.playSeconds+=dt;state.sinceSave+=dt;story.update(dt,s);combatFeel.update(dt);
+    state.playSeconds+=dt;state.sinceSave+=dt;story.update(dt,s);
     combatTarget.update(dt,api.getController()?.state,api.getPlayer()?.position,s.mapId);
     if(story.sceneActive!==state.trailScene){state.trailScene=story.sceneActive;state.wagonShown=false;trail.mark(state.trailScene?'play:opening-scene':'play');}
     if(story.sceneActive&&!state.wagonShown&&!opening.covering&&!doc.hidden){gallery.scene('wagon');state.wagonShown=true;}

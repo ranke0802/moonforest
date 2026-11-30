@@ -180,6 +180,7 @@ test('a thrown chain is drawn from the left hand to the foe the whole bind; the 
   const seen=new Set(),v=chain.visual;let ringFrames=0,tightest=Infinity,widest=0,spanned=0,mostRingLinks=0;
   for(let i=0;i<300&&!(i>20&&chain.phase==='idle');i++){
    frame(s,chain,[foe]);
+   if(i===240){assert.equal(chain.phase,'bound');assert.ok(foe.externallyHeld);assert.ok(chain.tap());}
    const phase=chain.phase;seen.add(phase);
    const active=s.scene.getActiveMeshes().data.slice(0,s.scene.getActiveMeshes().length);
    if(['bite','pull','bound'].includes(phase)){
@@ -236,7 +237,7 @@ test('a throw moves both bodies in inverse proportion to mass on every pulling f
    assert.equal(chain.phase,'bound');assert.equal(chain.inspect().mover,'both');
    assert.ok(foe.externalHold>0);frame(s,chain,[foe]);frame(s,chain,[foe]);
    assert.notEqual(s.controller.action?.state,'chainThrow');assert.ok(chain.visual.shownLinks>0);
-   run(s,chain,[foe],2);assert.equal(chain.phase,'idle');assert.equal(foe.externalHold,0);
+   run(s,chain,[foe],2);assert.equal(chain.phase,'bound');assert.equal(foe.externallyHeld,!['bear','hobgoblin-boss'].includes(kind));assert.ok(chain.tap());run(s,chain,[foe],1);assert.equal(chain.phase,'idle');assert.equal(foe.externalHold,0);
   }finally{chain.dispose();s.engine.dispose();}
  }
  const large=planPull({player:{x:0,z:0},foe:{x:3,z:4},playerRadius:.34,foeRadius:1.4,foeWeight:320});
@@ -259,6 +260,16 @@ test('air throws still pull both bodies; a paused pull stays still, and losing t
   assert.equal(chain.flying,false);assert.equal(s.controller.jump.carried,false);
   assert.equal(s.player.position.z,px);assert.equal(foe.actor.position.z,fz);
   chain.reset();assert.equal(foe.externalHold,0);
+ }finally{chain.dispose();s.engine.dispose();}
+});
+
+test('an ordinary hit interrupting the throw animation after contact keeps the same foe latched',()=>{
+ const s=stage(),foe=foeAt(s,{kind:'gray-wolf',z:6,radius:.5}),{chain}=chainFor(s,{foes:[foe]});
+ try{
+  chain.equip(true);assert.ok(chain.tap());
+  run(s,chain,[foe],2,()=>chain.phase==='bite');assert.equal(chain.phase,'bite');
+  s.controller.knockdown();run(s,chain,[foe],12);assert.equal(chain.phase,'bound');assert.ok(foe.externallyHeld);
+  assert.ok(chain.tap());run(s,chain,[foe],1);assert.equal(foe.externalHold,0);assert.equal(chain.phase,'idle');
  }finally{chain.dispose();s.engine.dispose();}
 });
 
@@ -327,7 +338,7 @@ test('navigation blocks the pull path: nobody ends inside a tree, rock or wall',
    assert.ok(s.navigation.free(foe.actor.position,foe.radius),kind+': the foe is outside the rock '+JSON.stringify(foe.actor.position));
    assert.ok(foe.actor.position.z>4&&foe.actor.position.z<8,'the foe moved and stayed on its side');
    assert.ok(s.player.position.z<4&&s.player.position.z>0,'the warrior moved and stayed on her side');
-   assert.equal(chain.phase,'idle');chain.dispose();
+   assert.equal(chain.phase,'bound');assert.ok(chain.tap());run(s,chain,[foe],1);assert.equal(chain.phase,'idle');chain.dispose();
   }finally{s.engine.dispose();}
  }
 });
@@ -433,6 +444,7 @@ test('aimed at a cliff face: the warrior is pulled up to the point, the chain le
   let top=0,rolled=null,landed=false;
   for(let i=0;i<300;i++){
    frame(s,chain);top=Math.max(top,s.controller.jump.height);
+   if(chain.hanging)assert.ok(chain.tap(),'release to fall');
    if(s.controller.action?.breakfall)rolled??={state:s.controller.action.state,serial:s.controller.breakfallSerial,x:s.controller.breakfallX,z:s.controller.breakfallZ};
    if(rolled&&!s.controller.jump.airborne){landed=true;break;}
   }
@@ -467,14 +479,16 @@ test('held through the arrival: the warrior hangs there without gravity; let go,
  }finally{s.engine.dispose();}
 });
 
-test('the hang ends by itself after hangSeconds',()=>{
+test('a hook stays on past the controller safety timer and a short press drops it for free',()=>{
  const s=stage({terrain:cliff,obstacles:cliffWall()}),{chain}=chainFor(s);
  try{
   chain.equip(true);aimMarkAt(s,{x:0,y:4,z:10});chain.press('test');for(let t=0;t<.25;t+=DT)frame(s,chain);
-  chain.release('test');for(let i=0;i<60&&!chain.flying;i++)frame(s,chain);assert.equal(chain.press('test'),true);
+  chain.release('test');
   for(let i=0;i<200&&!chain.hanging;i++)frame(s,chain);assert.ok(chain.hanging);
-  for(let t=0;t<CHAIN_RULES.hangSeconds+.1;t+=DT)frame(s,chain);
-  assert.equal(chain.hanging,false,'let go after '+CHAIN_RULES.hangSeconds+' s');assert.equal(s.controller.jump.carried,false);
+  for(let t=0;t<15;t+=DT)frame(s,chain);
+  assert.ok(chain.hanging);const stamina=s.controller.stamina;
+  assert.ok(chain.tap());assert.equal(s.controller.stamina,stamina);
+  assert.equal(chain.hanging,false,'a tap lets go');assert.equal(s.controller.jump.carried,false);
   chain.cancel('test');run(s,chain,[],4);chain.dispose();
  }finally{s.engine.dispose();}
 });
@@ -487,18 +501,20 @@ test('in flight a press throws again at once along the view: the new chain takes
   const first=chain.lines.findIndex(line=>line.phase==='pull');
   // Tap in flight toward a point to the right on the same face.
   aimAt(s,{x:5,y:4.5,z:10},new Vector3(s.player.position.x,s.player.position.y+s.controller.jump.height+1.6,s.player.position.z));
-  assert.equal(chain.tap(),true,'no cooldown in the air');
+  chain.press('test');chain.drag(12,0);assert.equal(chain.release('test'),true,'a deliberate aimed replacement');
   for(let i=0;i<6;i++)frame(s,chain);
-  assert.equal(chain.lines.filter(line=>line.phase!=='idle').length,2,'two chains for a moment');
+  assert.ok(chain.lines.some(line=>line.phase!=='idle'),'the new throw is active');
   for(let i=0;i<20&&chain.lines[first].phase!=='back'&&chain.lines[first].phase!=='idle';i++)frame(s,chain);
   assert.ok(['back','idle'].includes(chain.lines[first].phase),'the first lets go when the second takes hold');
   for(let i=0;i<180&&(chain.flying||chain.lines.some(line=>line.phase==='bite'||line.phase==='out'||line.phase==='throw'));i++)frame(s,chain);
   assert.ok(s.player.position.x>3,'carried on to the second point: '+s.player.position.x.toFixed(2));
   assert.equal(chain.airChainsLeft,CHAIN_RULES.airChains-1);
   // Two more, then the air chains are spent until the feet touch the ground.
-  for(let k=0;k<2;k++){aimAt(s,{x:-3+k*2,y:4.5,z:10},new Vector3(s.player.position.x,s.player.position.y+s.controller.jump.height+1.6,s.player.position.z));assert.equal(chain.tap(),true,'air throw '+(k+2));for(let i=0;i<10;i++)frame(s,chain);}
+  for(let k=0;k<2;k++){aimAt(s,{x:-3+k*2,y:4.5,z:10},new Vector3(s.player.position.x,s.player.position.y+s.controller.jump.height+1.6,s.player.position.z));chain.press('test');chain.drag(12,0);assert.equal(chain.release('test'),true,'air throw '+(k+2));for(let i=0;i<10;i++)frame(s,chain);}
   assert.equal(chain.airChainsLeft,0);
-  const before=s.controller.action?.id;assert.equal(chain.tap(),false,'a fourth is refused');assert.equal(s.controller.action?.id,before);
+  const before=s.controller.action?.id;chain.press('test');chain.drag(12,0);assert.equal(chain.release('test'),false,'a fourth throw is refused');assert.equal(s.controller.action?.id,before);
+  run(s,chain,[],2,()=>chain.hanging||(!chain.engaged&&!s.controller.jump.airborne));
+  if(chain.hanging)chain.tap();
   run(s,chain,[],6,()=>chain.phase==='idle'&&!s.controller.jump.airborne);
   for(let i=0;i<5;i++)frame(s,chain);
   assert.equal(chain.airChainsLeft,CHAIN_RULES.airChains,'landing gives them back');
@@ -559,6 +575,7 @@ test('the shader is prepared on equip; throwing, wrapping and flying compile not
   aimMarkAt(s,{x:0,y:0,z:9});hold(s,chain,[foe],.25);chain.release('test');run(s,chain,[foe],4);
   assert.equal(effects(),before,'no program built at first use');
   assert.ok(most>0&&most<=CHAIN_RULES.links*2,'bounded links: '+most);assert.equal(draws,2,'chain and rings: two draws');
+  assert.ok(chain.tap());run(s,chain,[foe],1);
   assert.equal(v.chain.isEnabled(false),false,'hidden at rest');assert.equal(v.wrap.isEnabled(false),false);
   const visual=createChainVisual(s.scene,{prepare:()=>Promise.resolve(),links:8});
   assert.equal(visual.draw({x:0,y:1,z:0},{x:0,y:1,z:100}),8,'a long line is capped at its share of the buffer');

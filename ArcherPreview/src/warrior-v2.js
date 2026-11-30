@@ -426,7 +426,7 @@ export class WarriorV2Controller {
     if(this.action?.state==='chainThrow'){
       const a=this.action,rate=V2_CHAIN_THROW.rate*(this.motionSpeeds.shieldPush??1);
       a.elapsed+=dt;a.time=Math.min(V2_CHAIN_THROW.hold,a.time+dt*rate);
-      if((a.chainHeld&&a.elapsed<V2_CHAIN_THROW.maxSeconds)||a.time<V2_CHAIN_THROW.hold){
+      if((a.chainHeld&&(a.chainHanging||a.elapsed<V2_CHAIN_THROW.maxSeconds))||a.time<V2_CHAIN_THROW.hold){
         this.state='chainThrow';
         const moving=alive&&magnitude>.08&&!this.jump?.airborne&&!a.chainPulling;
         const gait=moving?this.groundRunRate(dt,sprintInitial,true,false):0;

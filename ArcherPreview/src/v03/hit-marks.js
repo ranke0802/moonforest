@@ -57,7 +57,8 @@ export const FLASH_KINDS=Object.freeze({
  kill:Object.freeze({size:.80,seconds:.16,tint:3}),
  starfall:Object.freeze({size:.90,seconds:.16,tint:4}),
  // Sword wave (sword-wave.js): a foe it cuts, and the small burst where a wall or rock stops it.
- wave:Object.freeze({size:.30,seconds:.09,tint:5}),
+ wave:Object.freeze({size:.68,seconds:.17,tint:7}),
+ waveKill:Object.freeze({size:.86,seconds:.20,tint:7}),
  waveBurst:Object.freeze({size:.46,seconds:.12,tint:5}),
 });
 // A copied blade older than this is not used for a contact point (the foe's body is used instead).
@@ -190,7 +191,7 @@ const flashVertex=`
    float part=position.z;
    if(part<0.5){
      q=position.xy*size*(0.42+0.35*k);
-     flashLook=vec4(position.xy,k,tint>5.5?2.:0.);
+     flashLook=vec4(position.xy,k,tint>5.5&&tint<6.5?2.:0.);
    }else{
      float i=part-1.;
      float angle=6.2831853*(seed+i*0.125)+0.35*sin(seed*91.+i*7.3);
@@ -198,8 +199,14 @@ const flashVertex=`
      float len=size*reach*(0.55+0.9*(1.-(1.-k)*(1.-k)));
      float width=size*0.075*(1.-0.6*k);
      vec2 d=vec2(cos(angle),sin(angle)),n=vec2(-d.y,d.x);
+     // Two opposing rays make one tapered cut across the struck body.
+     if(tint>6.5&&i<1.5){
+       float slashAngle=.58+.35*seed;
+       d=vec2(cos(slashAngle),sin(slashAngle))*(i<.5?1.:-1.);
+       n=vec2(-d.y,d.x);len=size*(.95+.65*k);width=size*.13*(1.-.55*k);
+     }
      q=d*(len*position.x+size*0.08)+n*position.y*width*(1.-position.x*0.9);
-     flashLook=vec4(position.y,position.x,k,tint>5.5?3.:1.);
+     flashLook=vec4(position.y,position.x,k,tint>5.5&&tint<6.5?3.:1.);
    }
    vec3 p=center+right*q.x+up*q.y;
    flashPoint=p;
@@ -590,7 +597,7 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
   flashFoe(kind,foe,from){
    if(disposed)return false;
    // Starfall's shock and a sword wave meet the body, not the blade.
-   const fresh=kind!=='starfall'&&kind!=='wave'&&(now()-bladeAt)/1000<=BLADE_FRESH;
+   const fresh=kind!=='starfall'&&kind!=='wave'&&kind!=='waveKill'&&(now()-bladeAt)/1000<=BLADE_FRESH;
    const at=contactPoint(foe,fresh?blade:null,from,point);
    return at?flashAt(kind,at.x,at.y,at.z):false;
   },

@@ -25,13 +25,12 @@ export const CHAIN_RULES=Object.freeze({
  hookStop:.8,         // a hooked point: the warrior stops this far before it
  hookArc:.45,         // metres of lift at the middle of a flight along the ground
  hangDrop:1.15,       // a high point: the feet end this far below it (the hand is at the point)
- hangSeconds:4,       // the press kept after arriving hangs there at most this long
  airChains:3,         // throws from the air before the feet touch the ground again
  breakfallHeight:.6,  // a fall from a chain flight higher than this lands in a roll
  missFall:.5,         // a miss: seconds its head falls before the chain comes back
  aimHz:10,aimTurn:12, // crosshair check rate; the warrior turns to the aim at this rate (1/s)
  aimAssist:.25,       // a foe counts this far outside its body for the crosshair
- beat:.4,bossBeat:.25,// the foe stays bound this long after the pull (a follow-up hit)
+ beat:.4,bossBeat:.25,// minimum recovery delay after the pull; bosses then regain control
  // Drawing: links per line (two lines: the one held and a new one going out), on the hand, and
  // the rings wrapped around a bound foe (rings x ringLinks at most).
  links:150,coilLinks:12,rings:3,ringLinks:24,
@@ -99,4 +98,5 @@ export const knownChainKind=foe=>Object.hasOwn(CHAIN_WEIGHTS,chainKind(foe)??'')
 export const foeWeight=foe=>chainRow(foe).weight;
 export const foeHoldHeight=foe=>chainRow(foe).height;
 export function foeBind(foe){const kind=chainKind(foe);return Object.hasOwn(CHAIN_BIND,kind)?CHAIN_BIND[kind]:CHAIN_BIND.default;}
+export const resistsSustainedBind=foe=>Object.hasOwn(CHAIN_BIND,chainKind(foe));
 export const foeBeat=foe=>BOSSES.has(chainKind(foe))?CHAIN_RULES.bossBeat:CHAIN_RULES.beat;

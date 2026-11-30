@@ -38,7 +38,8 @@ test('the radial impact counts a single action at the nearest face and respects 
  f.world.navigation={segmentObstacles:()=>[{id:'other-wall',shape:'circle',radius:1,x:f.feet.x,z:f.feet.z-.5,height:2}]};
  f.destruction.impact(shock(2,f.feet.x));f.world.navigation=null;
  assert.equal(f.destruction.melee(f.record,hit(3),f.feet,true),true);
- f.destruction.impact(shock(3,f.feet.x));f.destruction.impact(shock(3,f.feet.x));assert.equal(f.completed.size,0);
+ assert.equal(f.completed.size,0);f.destruction.impact(shock(3,f.feet.x));assert.deepEqual([...f.completed],[f.id]);
+ f.destruction.impact(shock(3,f.feet.x));
  f.destruction.impact(shock(4,f.feet.x));assert.deepEqual([...f.completed],[f.id]);assert.equal(f.poses.length,1);
 });
 test('finishing work from a previous map cannot open a passage in another visit',async t=>{

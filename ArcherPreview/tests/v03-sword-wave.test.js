@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {FreeCamera,NullEngine,Scene,Vector3} from '@babylonjs/core';
+import {createDestruction} from '../src/v03/destruction.js';
+import {DESTRUCTIBLES} from '../src/v03/data/destructibles.js';
 import {createSwordWave,WAVE_VERTICES,WAVE_INDICES} from '../src/v03/sword-wave.js';
 import {SWORD_WAVE_CAPACITY,SWORD_WAVE_LEVELS,SWORD_WAVE_MAX,WAVE_FLIGHT,WAVE_SWINGS,swordWaveStats,swordWaveText,waveDamage} from '../src/v03/sword-wave-data.js';
 import {PASSIVE_LIMITS,normalizeProgression,progressionStatus} from '../src/v03/character-progression.js';
@@ -25,14 +27,14 @@ function foe(x,z,{kind='wolf',hp=500,defense=null,radius=.5,y=0}={}){
   onDamage(_at,damage,heavy,kind_){e.damage.push({damage,heavy,kind:kind_});},onChange(){}};
  return e;
 }
-function fixture({ground=()=>0,clear=()=>true,foes=[],navigation=null}={}){
+function fixture({ground=()=>0,clear=()=>true,foes=[],navigation=null,scenery=()=>null}={}){
  const engine=new NullEngine();Object.assign(engine.getCaps(),{instancedArrays:true});
  const scene=new Scene(engine);
  const camera=new FreeCamera('camera',new Vector3(0,4,-6),scene);camera.setTarget(new Vector3(0,1,4));
  // NullEngine never uploads the shared one-texel cave sampler; the game marks it ready on first use.
  caveFogFallback(scene).getInternalTexture().isReady=true;
  const bursts=[],scars=[],trims=[];
- const wave=createSwordWave({scene,ground,clear,navigation,encounters:()=>foes,lightHit:()=>({push:2.5,skip:['bear']}),
+ const wave=createSwordWave({scene,ground,clear,navigation,scenery,encounters:()=>foes,lightHit:()=>({push:2.5,skip:['bear']}),
   onBurst:(x,y,z)=>bursts.push({x,y,z}),onScar:(feet,heading,from,length,reveal)=>{scars.push({feet:{...feet},heading,from,length,reveal});return scars.length;},
   onScarTrim:(id,cut)=>trims.push({id,cut})});
  const mesh=scene.getMeshByName('v03-sword-wave');
@@ -121,6 +123,27 @@ test('learned: the first normal swing and every swing of the combo fire at their
  assert.equal(f.wave.strike({state:'judgment',actionId:5,clipTime:1,greatAttack:{}},null,feet0,0,1),0);
  assert.equal(swing(f.wave,'plunge',7,frames(0,2)),0);
  assert.equal(swing(f.wave,'shieldPush',6,frames(0,2)),0);
+});
+
+test('the flying wave hits the first standing prop on arrival, with cover and guard taking priority',async t=>{
+ const target=DESTRUCTIBLES.find(row=>row.kind==='house'),{id,mapId,x,z}=target;
+ const rec={placement:{id},meshes:[{}],min:{x:x-4,y:0,z:z-4},max:{x:x+4,y:5,z:z+4}};
+ const closed=new Set(),impacts=[],world={mapId,villagePrepared:{records:[rec]},v03:{surfaceImpact:(p,h)=>impacts.push(h)}};
+ const scenery=createDestruction(world,{progress:{has:()=>false,destroy:(_,k)=>closed.add(k)},
+  visualFactory:()=>({prepare:()=>true,dispose(){},collapse:()=>true}),publish:()=>true});
+ scenery.enter();t.after(()=>scenery.dispose());
+ let wall=true;const guards=[],f=fixture({foes:guards,scenery:()=>scenery,clear:(a,b)=>!wall||b.z>z+5});
+ t.after(()=>f.dispose());await f.wave.preparation;
+ const origin={feet:{x,y:0,z:z+7},heading:Math.PI,level:5};
+ const fire=id=>swing(f.wave,'slash',id,[.6],origin);
+ fire(1);f.fly(.8);assert.deepEqual(impacts,[],'solid cover intercepts');
+ wall=false;guards.push(foe(x,z+5.6,{defense:'block'}));fire(2);f.fly(.8);
+ assert.deepEqual(impacts,[],'the guard stops the front before the wall of the house');
+ guards.length=0;fire(3);assert.deepEqual(impacts,[],'launch alone does not hurt it');f.fly(.8);
+ assert.deepEqual(impacts,[false]);
+ swing(f.wave,'judgment',4,[.94],origin);f.fly(1);
+ assert.deepEqual(impacts,[false,true,true],'two of the three bolts finish the six remaining health');
+ assert.ok(closed.has(id));
 });
 
 test('each release chooses the nearest living foe in rank range, otherwise the current facing',async t=>{
@@ -402,12 +425,12 @@ test('combat-feel: a wave\'s first cut stops briefly, later ones do not; a felle
  const feel=createCombatFeel({controller:()=>ctrl,onImpact:kind=>impacts.push(kind),reduced:()=>true,vibrate:()=>false,lessonsOpen:()=>true,onTip:()=>{throw Error('no tip');}});
  const live={brain:{hp:10}},dead={brain:{hp:0}};
  feel.wave(live,true);
- assert.equal(feel.inspect().stop,HIT_STOP.wave);assert.ok(HIT_STOP.wave<HIT_STOP.light);
+ assert.equal(feel.inspect().stop,HIT_STOP.wave);assert.ok(HIT_STOP.wave>HIT_STOP.light&&HIT_STOP.wave<HIT_STOP.heavy);
  feel.update(1);feel.wave(live,false);
  assert.equal(feel.inspect().stop,0,'no stop for the foes it passes on');
  feel.wave(dead,false);
  assert.equal(feel.inspect().stop,HIT_STOP.waveKill);
- assert.deepEqual(impacts,['wave','wave','kill']);
+ assert.deepEqual(impacts,['wave','wave','waveKill']);
  for(let i=0;i<10;i++)feel.wave(live,true);
  const state=feel.inspect();
  assert.equal(state.light,0,'not a plain hit for the heavy lesson');assert.equal(state.counterHits,0);assert.equal(state.waves,13);

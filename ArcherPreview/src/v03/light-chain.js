@@ -8,12 +8,12 @@
 // - A foe is bound through the one outside hold every encounter honours (BossEncounter.holdExternally:
 //   rooted, AI paused, attack cancelled, no damage), wrapped in rings and pulled towards the warrior
 //   as the warrior is pulled towards it. Their masses determine both distances. The line stays for the whole
-//   bind (out, wrap, pull and the bound beat after it), then comes back.
+//   bind until released. Bosses recover control while the tether remains visible.
 // - A hooked point pulls the warrior to it, up as well: the jump carries him (warrior-jump.js carry,
 //   so the air rules, gravity and landing are the jump's own). Horizontal travel goes through the
-//   map's navigation. The press kept on arrival hangs him there; otherwise the chain lets go and he
-//   falls, a high fall landing in a roll (breakfall).
-// - In the air, a press throws again at once along the view (no cooldown; CHAIN_RULES.airChains per
+//   map's navigation. The anchor stays latched on arrival; a short press releases it.
+//   A high fall lands in a roll (breakfall).
+// - While attached, holding and releasing aims a replacement; an unattached airborne tap throws along the view (no cooldown; CHAIN_RULES.airChains per
 //   flight). A new chain that takes hold lets the old one go; one that misses lets the warrior fall.
 // - A miss flies the full 30 m, its head falls for a moment and the chain comes back with its sag.
 // Drawing: one mesh of thin instances of one link geometry (two lines at most), one mesh of rings for
@@ -31,7 +31,7 @@ import '@babylonjs/core/Shaders/ShadersInclude/instancesVertex.js';
 import {CAVE_FOG_GLSL} from '../cave-fog-cover.js';
 import {bindCaveFogMaterial} from '../cave-fog-binding.js';
 import {prepareModelShaders} from '../boss-shader-warmup.js';
-import {CHAIN_RULES,CHAIN_PLAYER_KG,foeWeight,foeBind,foeBeat,foeHoldHeight} from './data/light-chain.js';
+import {CHAIN_RULES,CHAIN_PLAYER_KG,foeWeight,foeBind,foeBeat,resistsSustainedBind,foeHoldHeight} from './data/light-chain.js';
 import {JUMP} from './warrior-jump.js';
 import {cameraRay,castChainRay,livingFoe} from './chain-ray.js';
 // Math.hypot boxes its arguments (about 17 bytes a call in V8); the frame paths use this instead.
@@ -263,8 +263,8 @@ const WORKING=new Set(['throw','out','bite','pull','hang']);
 // A point reached lower than this above the ground is stood on, not hung from.
 const HANG_FROM=.3;
 const NONE=Object.freeze([]);
-const TAUT=new Set(['bite','pull','hang','bound']);
-const PHASE_ORDER=['idle','back','drop','bound','throw','out','bite','pull','hang'];
+const TAUT=new Set(['bite','pull','hang','anchor','bound']);
+const PHASE_ORDER=['idle','back','drop','anchor','bound','throw','out','bite','pull','hang'];
 function makeLine(){return {phase:'idle',kind:null,foe:null,held:false,anchored:false,mover:null,material:'stone',timer:0,
  head:new Vector3(),aim:new Vector3(),vel:new Vector3()};}
 
@@ -304,9 +304,9 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
  }
  let equipped=false,visual=null,disposed=false,cooldown=0,actionId=null,shot=-1,airChains=0,observer=null,lastLength=0;
  const lines=[makeLine(),makeLine()];
- const press={down:false,source:null,time:0,screenY:rules.aimScreenY,aiming:false,drag:0,hook:'miss',clock:0};
+ const press={down:false,attached:-1,source:null,time:0,screenY:rules.aimScreenY,aiming:false,drag:0,hook:'miss',clock:0};
  const flight={active:false,line:-1,time:0,seconds:0,arc:0,stalls:0,from:new Vector3(),to:new Vector3(),worldY:0};
- const hang={active:false,line:-1,left:0};
+ const hang={active:false,line:-1,height:0};
  const pull={active:false,line:-1,time:0,seconds:0,progress:0,grounded:false,foeDelta:new Vector3(),playerDelta:new Vector3()};
  const rings={foe:null,phase:'off',t:0,turn:0};
  const shield=[],hidden=[];let shieldHand=null;
@@ -389,22 +389,28 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
   if(wanted>.02&&moved<wanted*.25&&Math.abs(to.y-lineY)<.1){if(++flight.stalls>=2){arrive();return;}}else flight.stalls=0;
   if(t>=1)arrive();
  }
- // The flight is over: a foe's line keeps its bind; a hooked point hangs while the press is kept,
- // otherwise the chain lets go and the warrior falls.
+ // On arrival keep the selected target latched until the next tap or deliberate replacement.
  function arrive(){
   const index=flight.line,line=lines[index];flight.active=false;flight.line=-1;
   if(!line||line.kind==='foe'){jump()?.uncarry?.();if(line&&!pull.active)finishFoe(line);return;}
-  const j=jump();
-  if(press.down&&j?.carried&&j.height>HANG_FROM){hang.active=true;hang.line=index;hang.left=rules.hangSeconds;line.phase='hang';j.carry(j.height,0,0,0);return;}
-  letLineGo(line);jump()?.uncarry?.();
+  latchHook(index);
  }
- function stepHang(dt){
+ function latchHook(index){
   const j=jump();
-  if(!j?.carried){hang.active=false;return;}
-  j.carry(j.height,0,0,0);
-  if((hang.left-=dt)<=0)releaseHang();
+  if(j?.carried&&j.height>HANG_FROM){
+   hang.active=true;hang.line=index;hang.height=j.height;lines[index].phase='hang';j.carry(j.height,0,0,0);
+  }else{lines[index].phase='anchor';j?.uncarry?.();}
  }
- function releaseHang(){const line=lines[hang.line];hang.active=false;hang.line=-1;if(line)letLineGo(line);jump()?.uncarry?.();}
+ function attachedLine(){
+  for(let i=0;i<lines.length;i++)if(TAUT.has(lines[i].phase))return i;
+  return -1;
+ }
+ function detach(index){
+  if(index<0)return;
+  if(hang.line===index||flight.line===index)endFlight();
+  if(pull.line===index)pull.active=false;
+  letLineGo(lines[index]);
+ }
 
  // ----- a foe pulled in -----
  function stepPull(dt){
@@ -421,18 +427,25 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
   }
   if(t>=1){pull.active=false;if(!flight.active)finishFoe(line);}
  }
- // The pull is over: a bound foe stays bound a short beat for a follow-up hit, the chain on it.
+ // End the pull. Ordinary foes remain restrained; bosses can act once their initial hold expires.
  function finishFoe(line){
   const foe=line.foe;
-  if(line.held&&livingFoe(foe)&&foe.externalHold>0&&foe.holdExternally(foeBeat(foe)))line.phase='bound';
+  if(line.held&&livingFoe(foe)){foe.holdExternally(foeBeat(foe));line.phase='bound';}
   else letLineGo(line);
  }
 
  // ----- lines -----
- function letLineGo(line){if(line.phase!=='idle'&&line.phase!=='back'&&line.phase!=='drop')line.phase='back';}
+ function letLineGo(line){
+  if(line.held){
+   if(line.foe?.externalHold>0)line.foe.releaseExternalHold?.();
+   line.held=false;
+   if(rings.foe===line.foe&&rings.phase!=='off'){rings.phase='unwrap';rings.t=0;}
+  }
+  if(line.phase!=='idle'&&line.phase!=='back'&&line.phase!=='drop')line.phase='back';
+ }
  // Every other line that still holds something lets go (a new chain took hold).
  function releaseOthers(index){
-  for(let i=0;i<lines.length;i++){if(i===index)continue;const line=lines[i];if(TAUT.has(line.phase)&&line.phase!=='bound')letLineGo(line);}
+  for(let i=0;i<lines.length;i++){if(i===index)continue;const line=lines[i];if(TAUT.has(line.phase))letLineGo(line);}
   if(hang.active&&hang.line!==index){hang.active=false;hang.line=-1;}
   if(flight.active&&flight.line!==index){flight.active=false;flight.line=-1;}
   if(pull.active&&pull.line!==index)pull.active=false;
@@ -497,8 +510,7 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
   const ground=w?.terrain?.heightAt?.(tx,tz)??player.position.y;
   const high=a.y-ground>rules.hangDrop+.3,ty=high?a.y-rules.hangDrop:ground;
   if(!startFlight(tx,ty,tz,high?0:rules.hookArc*Math.min(1,d/6),index)){
-   if(press.down&&jump()?.carried&&jump().height>HANG_FROM){hang.active=true;hang.line=index;hang.left=rules.hangSeconds;line.phase='hang';}
-   else letLineGo(line);
+   latchHook(index);
   }
  }
  function stepLine(index,dt){
@@ -519,8 +531,10 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
     if(line.kind==='foe'&&line.foe?.actor)foePoint(line.foe,line.head);
     break;
    case 'bound':
-    if(line.foe?.actor&&line.foe.externalHold>0&&livingFoe(line.foe))foePoint(line.foe,line.head);
-    else{line.held=false;line.phase='back';}
+    if(livingFoe(line.foe)&&battle?.encounters?.includes(line.foe)){
+     if(!resistsSustainedBind(line.foe))line.foe.holdExternally(.15);
+     foePoint(line.foe,line.head);
+    }else letLineGo(line);
     break;
    case 'drop':{
     const ground=world()?.terrain?.heightAt?.(line.head.x,line.head.z);
@@ -539,7 +553,7 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
  // Rings around the bound foe: tighten on the hit, hold while it is bound, unwrap after.
  function stepRings(dt){
   if(rings.phase==='off')return;
-  const foe=rings.foe,bound=!!foe?.actor&&foe.externalHold>0&&livingFoe(foe);
+  const foe=rings.foe,bound=livingFoe(foe)&&((lines[0].held&&lines[0].foe===foe)||(lines[1].held&&lines[1].foe===foe));
   rings.turn=(rings.turn+dt*1.6)%(Math.PI*2);
   if(rings.phase==='tighten'){rings.t=Math.min(1,rings.t+dt/.18);if(rings.t>=1)rings.phase='hold';}
   if(rings.phase!=='unwrap'&&!bound){rings.phase='unwrap';rings.t=0;}
@@ -567,14 +581,15 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
   query.foes=battle?.encounters??NONE;query.world=world();query.exact=exact;
   try{return castChainRay(query,hit);}finally{query.foes=null;query.world=null;}
  }
- function fire(aimed){
+ function fire(aimed,replace=-1){
   const controller=getController?.(),player=getPlayer?.();if(!controller?.chainThrow||!player)return false;
   const air=airborne();
-  if(air?airChains>=rules.airChains:cooldown>0||busyOnGround()){sound('ui_error');return false;}
+  if(air?airChains>=rules.airChains:cooldown>0||(replace<0&&busyOnGround())){sound('ui_error');return false;}
   // A throw still in the hand is replaced; otherwise a line that holds nothing is taken.
   const index=shot>=0?shot:freeSlot(),line=lines[index];
   // From the air (a jump, a flight, a hang) the chain leaves the hand almost at once.
   const id=controller.chainThrow({again:air||controller.action?.state==='chainThrow'});if(!id){sound('ui_error');return false;}
+  if(replace>=0)detach(replace);
   actionId=id;
   if(air)airChains++;else cooldown=rules.cooldown;
   line.phase='throw';line.kind=null;line.foe=null;line.held=false;line.anchored=false;line.mover=null;line.timer=0;line.vel.set(0,0,0);
@@ -595,7 +610,7 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
   if(!flight.active&&!hang.active&&line.kind!=='miss')face(player,line.aim);
   return true;
  }
- function endPress(){press.down=false;press.source=null;press.time=0;press.aiming=false;press.drag=0;press.hook='miss';}
+ function endPress(){press.down=false;press.attached=-1;press.source=null;press.time=0;press.aiming=false;press.drag=0;press.hook='miss';}
  // Pick the sight height once per hold. Following the head while the camera pitches
  // would move the target out from under a stationary finger or mouse.
  function startAim(){
@@ -609,12 +624,11 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
   const projected=.5-.5*(x*v[1]+y*v[5]+z*v[9]+v[13])*camera.getProjectionMatrix().m[5]/depth;
   press.screenY=Math.max(.12,Math.min(press.screenY,projected-.055));
  }
- // A throw that was taken away (a hit, a dodge, a knockdown): the chain comes back, a bind keeps its time.
+ // An interrupted wind-up or missed throw returns. Once hooked, the line owns the pull and hold.
  function lose(){
   actionId=null;
   if(shot>=0){const pending=lines[shot];pending.phase='idle';pending.kind=null;pending.foe=null;shot=-1;}
-  for(let i=0;i<lines.length;i++){const line=lines[i];if(WORKING.has(line.phase))letLineGo(line);}
-  pull.active=false;endFlight();
+  for(const line of lines){if(line.phase==='out')letLineGo(line);}
  }
  // Map left, unequipped, disposed: nothing stays held or lifted.
  function reset(){
@@ -670,6 +684,7 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
   get target(){const line=lines[shot>=0?shot:0];return line.kind?{kind:line.kind,foe:line.foe,point:line.aim}:null;},
   get visual(){return visual;},get lines(){return lines;},
   get aiming(){return press.down&&press.aiming;},get pressed(){return press.down;},get aimHook(){return press.hook;},get aimScreenY(){return press.screenY;},
+  get engaged(){return press.down||actionId!=null||lines[0].phase!=='idle'||lines[1].phase!=='idle'||rings.phase!=='off';},
   get hanging(){return hang.active;},get flying(){return flight.active;},get airChainsLeft(){return Math.max(0,rules.airChains-airChains);},
   equip(on){
    on=!!on&&!disposed;if(on===equipped)return;equipped=on;
@@ -681,22 +696,23 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
    if(!equipped||disposed)return false;
    if(press.down)return true;
    const air=airborne();
-   if(air?airChains>=rules.airChains:cooldown>0||busyOnGround()){sound('ui_error');return false;}
+   press.attached=attachedLine();
+   if(press.attached<0&&(air?airChains>=rules.airChains:cooldown>0||busyOnGround())){sound('ui_error');return false;}
    press.down=true;press.source=source;press.time=0;press.aiming=false;press.drag=0;press.hook='miss';press.clock=0;
    return true;
   },
   // Its release: a tap throws as before (from the air, along the view), an aim at the crosshair.
   release(source){
    if(!press.down||(source!==undefined&&source!==press.source))return false;
-   const aimed=press.aiming;endPress();
-   const thrown=fire(aimed);
-   if(!thrown&&hang.active)releaseHang();
-   return thrown;
+   const aimed=press.aiming,index=press.attached;endPress();
+   if(index>=0&&!TAUT.has(lines[index].phase))return false;
+   if(index>=0&&!aimed){detach(index);return true;}
+   return fire(aimed,index);
   },
-  // Lost focus or a cancelled pointer: no throw; a hang lets go.
+  // Cancel only this input gesture. A settled tether needs an explicit release.
   cancel(source){
    if(!press.down||(source!==undefined&&source!==press.source))return false;
-   endPress();if(hang.active)releaseHang();return true;
+   endPress();return true;
   },
   // The finger on the button moved (CSS pixels). True when it turns the camera (aiming).
   drag(dx,dy){
@@ -726,9 +742,12 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
     const line=lines[shot];shot=-1;line.phase='out';line.head.copyFrom(hand);
    }
    for(let i=0;i<lines.length;i++)stepLine(i,dt);
-   if(controller?.action?.state==='chainThrow')controller.action.chainPulling=pull.active||flight.active||hang.active;
+   if(controller?.action?.state==='chainThrow'){
+    controller.action.chainPulling=pull.active||flight.active||hang.active;
+    controller.action.chainHanging=hang.active;
+   }
    if(pull.active)stepPull(dt);
-   if(flight.active)stepFlight(dt);else if(hang.active)stepHang(dt);
+   if(flight.active)stepFlight(dt);else if(hang.active)j?.carry(hang.height,0,0,0);
    stepRings(dt);
    // Aiming: the warrior turns with the view (not while the chain carries him); the crosshair learns
    // what it is on ten times a second.
