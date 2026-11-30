@@ -6,6 +6,11 @@
 - 제프리 방어 등장 위치·단계 감사 수정(warrior). 에이전트 진행: 빛의 사슬, 점프(조작·블렌더 모션), 엘레나 클리어 연출·팔, 동굴 끊김, 검기. 칼자국·접촉 섬광 완료(opus/hit-marks).
 - 운영: 수정마다 배포 후 내장 브라우저로 확인(사용자 승인). 5분마다 보고.
 
+## 2026-11-30 · Opus · 빛의 사슬 (opus/light-chain, 공개 전)
+
+- 방패 자리 장비 `light-chain`: 방패 버튼으로 사슬을 던져 적을 속박하고 무게로 끌어오거나 끌려가며, 나무·바위에 걸면 날아간다. 공용 보류 훅 `BossEncounter.holdExternally`. 시험 `tests/v03-light-chain.test.js` 13개.
+- 미확인(실화면): 사슬·손 고리의 모양과 크기, 던지기 자세(방패 밀치기 클립 0.55~1.3초), 버튼 위 사슬 표시. 아이콘 전용 그림 필요(ASSETS 요청 후보).
+
 ## 2026-11-30 16:10 · Opus · 0.3 주소·제프리 등장 (warrior)
 
 - 0.3 주소에서 `release=moonforest-0.2` 제거(`release-route.js`), 제프리 숲 등장 걷기(`story.js` `walkInRoute`/`walkIn`, `cast-models.js` `walkTo via`). 배포 대기.

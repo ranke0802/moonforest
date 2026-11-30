@@ -95,6 +95,7 @@
 | R1 | 상단 말 버튼, `menu-press-4x4.png` 1~3행 화풍(크림 #efe1b4, 선 셀의 4%, 번짐), 1024×256 4프레임 | **받음**: `src/v03/art/menu-press-ride-1x4.png` (sha256 c7a27af5…) |
 | R2 | 기승 질주·하차 원판, `combat-press-4x4.png` 화풍(원판 80%, 면 #524937, 테두리 #dfb481), 1024×512 2행×4프레임 | **받음**: `src/v03/art/combat-press-ride-2x4.png` (sha256 44052740…) |
 | R3 | (선택) 전체화면 아이콘 래스터 | 요청 안 함: CSS 선(둥근 끝, #efe1b4, 번짐)으로 대신했다 |
+| R4 | 빛의 사슬 아이템 그림, 투명 PNG(`equipment/light-chain.png`, 아이템 그림판 화풍), 그리고 방패 버튼의 사슬 판(`combat-press-4x4.png` 2행 화풍, 1024×256 4프레임) | **요청 전**(2026-11-30): 지금은 구울 사슬 고리 그림에 금빛을 입혀 쓰고(`v03.css`), 버튼은 방패 판 위에 CSS 사슬 표시를 얹는다(`chain-hud.js`). 그림이 오면 `scripts/build-town-item-icons.py`로 다시 묶고 `v03.css`의 대체 규칙을 지운다 |
 
 원본은 `Sources/ui/moonforest-hud/2026-11-26-ride-v1/`에 두고 `Sources/source-inputs.json`에 등록한다(미완료).
 
