@@ -6,6 +6,7 @@ import {readFileSync} from 'node:fs';
 import {NullEngine,Scene} from '@babylonjs/core';
 import {ElenaBrain,ELENA_SPELLS,MOURNING_SPELLS,ELENA_SIZE} from '../src/elena-spec.js';
 import {createElenaFight,ELENA_FIGHT} from '../src/v03/elena-fight.js';
+import {caveFogFallback} from '../src/cave-fog-binding.js';
 import * as chapter1 from '../src/v03/data/chapter1.js';
 
 test('0.3 phase one: each spell once in order, then a shuffled bag with no repeat; quicker from half health',()=>{
@@ -152,7 +153,8 @@ test('the entrance: a cut over her talk, a shot per line, her title after it',()
 // The arms and the rift are made and compiled on arriving in her cave; leaving takes them; four visits
 // leave the scene as it was.
 test('the cut pieces live for the cave visit and leave nothing behind',async()=>{
- const r=rig(),count=()=>[r.scene.meshes.length,r.scene.materials.length,r.scene.geometries.length,r.scene.textures.length].join('/'),before=count();
+ // The 1x1 cave-fog sampler is the scene's, shared by every cave material (the witch's limbs bind it).
+ const r=rig();caveFogFallback(r.scene);const count=()=>[r.scene.meshes.length,r.scene.materials.length,r.scene.geometries.length,r.scene.textures.length].join('/'),before=count();
  for(let round=0;round<4;round++){
   assert.equal(r.fight.prepare('monster-forest'),null,'only her cave');
   const ready=r.fight.prepare('witch-cave');assert.ok(ready);assert.equal(r.fight.prepare('witch-cave'),ready,'once per visit');

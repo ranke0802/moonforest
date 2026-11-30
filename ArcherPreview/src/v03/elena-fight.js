@@ -16,7 +16,8 @@
 // reaching arms out of the saint; the torn space):
 //  · entrance: shots follow the talk's lines (her face, the hero's shoulder), her outburst shakes;
 //  · turn: arms grow out of the falling saint, a white flash covers the swap (black veil only if the
-//    witch is late), the arms draw back into the witch while the camera pulls back and up;
+//    witch is late), the arms draw back into the witch while the camera pulls back and up; the arms
+//    are the witch's own limbs once her model is in (elena-limbs.js), the stand-in ones before;
 //  · her fall: the rift tears open before Vivian steps out of it, the shroud is carried out of it,
 //    everything implodes into it in a white flash.
 // 2026-11-30 (user: the clear was over too soon) her fall opens on the witch going down: the camera
@@ -30,7 +31,8 @@
 import {ELENA_HOME,ELENA_SIZE,MOURNING_SIZE} from '../elena-spec.js';
 import {caveSafeCameraRadius} from '../witch-cave-camera.js';
 import {createActorVisual} from './placeholder-actor.js';
-import {createCinemaFrame,createReachingArms,createRift} from './elena-cinema.js';
+import {createCinemaFrame,createRift} from './elena-cinema.js';
+import {createTurnArms} from './elena-limbs.js';
 import {reducedMotion} from './accessibility.js';
 
 export const ELENA_FIGHT=Object.freeze({
@@ -106,7 +108,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
  function effects(){
   const scene=api.world?.scene;if(!scene||scene.isDisposed)return null;
   if(fx&&fxScene===scene)return fx;
-  disposeEffects();fxScene=scene;fx={arms:createReachingArms(scene),rift:createRift(scene)};return fx;
+  disposeEffects();fxScene=scene;fx={arms:createTurnArms(scene),rift:createRift(scene)};return fx;
  }
  function disposeEffects(){fx?.arms.dispose();fx?.rift.dispose();fx=null;fxScene=null;fxReady=null;}
  function setStage(next){if(next!==stage){stage=next;onStage(stage);}}
@@ -499,6 +501,8 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
    if(fall.done||done)return;
    if(second||cut.done||api.battle?.residentPhase===2)setStage(2);
    else if(fightStep&&first&&(introduced()||first.engaged||first.brain.hp<first.brain.maxHp))setStage(Math.max(stage,1));
+   // The witch's model in (preloaded once phase 1 is under way): her limbs are cut for the turn.
+   if(stage===1&&fightStep)effects()?.arms.feed(api.battle?.mourningModels);
    if(first&&stage===1){
     const hp=first.brain.hp;
     if(!halfSaid&&hp>0&&hp<=first.brain.maxHp*F.half){halfSaid=true;say(over(first,ELENA_SIZE.bodyHeight),line('elena-half',0),2.6);}

@@ -7,6 +7,7 @@
 //   opacity only; every layer goes back to hidden when its animation ends.
 // - createReachingArms(scene): pale arms with hands that grow out of a body, writhe and draw back.
 //   Two thin-instance meshes (arms, hands), ARM_COUNT instances each: two draw calls while shown.
+//   Since 2026-11-30 the stand-in for the witch's own limbs (elena-limbs.js) until her model is in.
 // - createRift(scene): a vertical tear of light (inner lens and a wider glow, one additive mesh with
 //   vertex colours, no texture): one draw call while shown.
 //
@@ -65,8 +66,9 @@ function handData(){
  const merged=parts[0];for(let i=1;i<parts.length;i++)merged.merge(parts[i]);
  return merged;
 }
-// A fixed scatter so every play looks the same (and tests can measure it).
-function armLayout(count){
+// A fixed scatter so every play looks the same (and tests can measure it). Shared with the witch's
+// limbs (elena-limbs.js), which take the stand-in's place once her model is in.
+export function armLayout(count){
  const rows=[];let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646;};
  for(let i=0;i<count;i++){
   const turn=i/count*Math.PI*2+rnd()*.5,height=.25+rnd()*1.2,low=height<.55;
@@ -109,7 +111,8 @@ export function createReachingArms(scene){
    arms.thinInstanceBufferUpdated('matrix');hands.thinInstanceBufferUpdated('matrix');
   },
   hide(){if(shown){shown=false;arms.setEnabled(false);hands.setEnabled(false);}},
-  prepare(){return Promise.all([arms,hands].map(mesh=>material.forceCompilationAsync(mesh).catch(()=>{})));},
+  // The instanced variant (thin instances are drawn with it; without the option a plain one was built).
+  prepare(){return Promise.all([arms,hands].map(mesh=>material.forceCompilationAsync(mesh,{useInstances:true}).catch(()=>{})));},
   dispose(){arms.dispose();hands.dispose();material.dispose();},
  };
 }
