@@ -60,7 +60,9 @@ export function atlasCell(id){
 }
 
 // The picture: inside its alpha it is the picture; within DROP_OUTLINE.pixels outside it, the
-// grade colour (36 samples on three rings, kept inside the item's own cell); beyond, discarded.
+// grade colour (36 samples on three rings; the atlas outside the item's own cell counts as empty);
+// beyond, discarded. The quad reaches past the cell by the outline (2026-11-30, user: in the cave the
+// border was cut off; those pictures fill their cell, so the ring had no room inside it).
 // 10 px read as a clear border in the game (5 px was a hairline; checked on the public build 2026-11-30).
 const CARD_VERTEX=`precision highp float;
 attribute vec3 position;attribute vec2 uv;attribute vec4 color;attribute vec4 cell;
@@ -70,9 +72,10 @@ void main(){vUV=uv;vCell=cell;vTint=color.rgb;gl_Position=viewProjection*world*v
 const CARD_FRAGMENT=`precision highp float;
 uniform sampler2D atlas;uniform vec2 reach;uniform float cut;
 varying vec2 vUV;varying vec4 vCell;varying vec3 vTint;
-float near(vec2 o){return texture2D(atlas,clamp(vUV+o,vCell.xy,vCell.zw)).a;}
+float inCell(vec2 p){return step(vCell.x,p.x)*step(vCell.y,p.y)*step(p.x,vCell.z)*step(p.y,vCell.w);}
+float near(vec2 o){vec2 p=vUV+o;return texture2D(atlas,p).a*inCell(p);}
 void main(){
- vec4 c=texture2D(atlas,vUV);
+ vec4 c=texture2D(atlas,vUV);c.a*=inCell(vUV);
  if(c.a>=cut){gl_FragColor=vec4(c.rgb,1.0);return;}
  float edge=0.0;
  for(int i=0;i<12;i++){float a=float(i)*0.523599;vec2 d=vec2(cos(a),sin(a))*reach;edge=max(edge,max(near(d),max(near(d*0.66),near(d*0.33))));}
@@ -108,9 +111,12 @@ export function createDropLooks(scene,{gear=null}={}){
  function quad(id){
   let source=quads.get(id);if(source)return source;
   const uv=atlasCell(id),s=DROP_SIZE.card,lift=DROP_SIZE.lift,c=tierColor(itemTier(id)),data=new VertexData();
-  data.positions=[-s/2,lift,0, s/2,lift,0, s/2,lift+s,0, -s/2,lift+s,0];
+  // Room for the outline all round: its width plus a pixel, in atlas UVs and in metres.
+  const {columns,rows,cell}=DROP_ATLAS,mu=(DROP_OUTLINE.pixels+1)/(columns*cell),mv=(DROP_OUTLINE.pixels+1)/(rows*cell);
+  const mx=s*mu/(uv.u1-uv.u0),my=s*mv/(uv.v1-uv.v0),x0=-s/2-mx,x1=s/2+mx,y0=lift-my,y1=lift+s+my;
+  data.positions=[x0,y0,0, x1,y0,0, x1,y1,0, x0,y1,0];
   data.indices=[0,1,2,0,2,3];data.normals=[0,0,1,0,0,1,0,0,1,0,0,1];
-  data.uvs=[uv.u0,uv.v0,uv.u1,uv.v0,uv.u1,uv.v1,uv.u0,uv.v1];data.colors=[0,1,2,3].flatMap(()=>[...c,1]);
+  data.uvs=[uv.u0-mu,uv.v0-mv,uv.u1+mu,uv.v0-mv,uv.u1+mu,uv.v1+mv,uv.u0-mu,uv.v1+mv];data.colors=[0,1,2,3].flatMap(()=>[...c,1]);
   source=new Mesh('v03-drop-card-source-'+id,scene);data.applyToMesh(source);
   source.setVerticesData('cell',[0,1,2,3].flatMap(()=>[uv.u0,uv.v0,uv.u1,uv.v1]),false,4);
   source.setEnabled(false);source.isPickable=false;

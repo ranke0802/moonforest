@@ -63,6 +63,15 @@ test('cards and pieces in the drop view: real shape on the ground, picture facin
    assert.equal(card.material.getClassName(),'ShaderMaterial');assert.ok(card.isVerticesDataPresent('cell')&&card.isVerticesDataPresent('color'),'its cell and grade colour ride on the quad');
    assert.deepEqual(Array.from(card.getVerticesData('color').slice(0,3)).map(v=>Math.round(v*255)),tierColor(itemTier('wolf-pelt')).map(v=>Math.round(v*255)));
    assert.equal(scene.meshes.filter(m=>/v03-drop-(frame|ring)/.test(m.name)).length,0);
+   // 2026-11-30 (user, cave): pictures reach their cell's edges, so the quad reaches past the cell by the
+   // outline and the shader reads the atlas outside the cell as empty (the ring is not cut off).
+   if(round===0){
+    const uv=card.getVerticesData('uv'),cell=card.getVerticesData('cell'),at=atlasCell('wolf-pelt'),pos=card.getVerticesData('position');
+    assert.deepEqual(Array.from(cell.slice(0,4)).map(v=>+v.toFixed(5)),[at.u0,at.v0,at.u1,at.v1].map(v=>+v.toFixed(5)));
+    assert.ok(uv[0]<at.u0&&uv[1]<at.v0&&uv[4]>at.u1&&uv[5]>at.v1,'the quad samples past the cell');
+    assert.ok(pos[3]-pos[0]>DROP_SIZE.card,'and is wider than the picture');
+    assert.match(readFileSync(new URL('../src/v03/drop-looks.js',import.meta.url),'utf8'),/texture2D\(atlas,p\)\.a\*inCell\(p\)/);
+   }
    assert.equal(scene.getTransformNodeByName('v03-drop-float-chest:card'),null,'the float waits for the landing');
    assert.equal(scene.getMeshByName('v03-drop-piece-chest:blade'),null,'the piece waits for its shape');
    for(let i=0;i<20&&!looks.inspect().pieces.length;i++)await tick();await tick();
