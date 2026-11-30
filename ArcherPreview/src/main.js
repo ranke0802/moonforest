@@ -1013,9 +1013,9 @@ async function loadCharacter() {
       world.adoptJumpClips=groups=>jumpPose?.adoptClips(groups)??[];
       // The Blender jump clips: their own chunk, built on this container while the loading cover is
       // still up (Idle_02's full channel set, so the binding cache stays on and adoption prewarms).
-      // A failure keeps the temporary pose.
+      // A failure keeps the temporary pose. No model-path check: a release renames the model (live, 2026-11-30).
       const jumpOwner=container;
-      try{const {prepareWarriorJumpClips}=await import('./v03/warrior-jump-clips.js');const {groups}=await prepareWarriorJumpClips(jumpOwner,{model:config.model});if(container===jumpOwner)jumpPose?.adoptClips(Object.values(groups));}
+      try{const {prepareWarriorJumpClips}=await import('./v03/warrior-jump-clips.js');const {groups}=await prepareWarriorJumpClips(jumpOwner);if(container===jumpOwner)jumpPose?.adoptClips(Object.values(groups));}
       catch(error){console.warn('[jump clips]',error);}
     }
     attackSources.clear();attackPointerTypes.clear(); shotTarget = null; shotActionId = null; hiddenArrowForAction = null;

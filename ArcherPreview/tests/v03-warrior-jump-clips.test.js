@@ -163,6 +163,6 @@ test('main.js builds the clips for the 0.3 warrior only, from the lazy chunk, an
  assert.ok(!/^import[^\n]*warrior-jump-clips/m.test(main),'never in the start bundle');
  const at=main.indexOf("import('./v03/warrior-jump-clips.js')"),branch=main.lastIndexOf('if(isV2()&&world.gameplayV03&&actor.metadata?.jumpLift){',at);
  assert.ok(at>0&&branch>0&&at-branch<1200,'inside the 0.3 jump branch');
- assert.match(main.slice(at,at+400),/prepareWarriorJumpClips\(jumpOwner,\{model:config\.model\}\)/);
- assert.match(main.slice(at,at+400),/jumpPose\?\.adoptClips\(Object\.values\(groups\)\)/);
+ assert.match(main.slice(at,at+600),/prepareWarriorJumpClips\(jumpOwner\)/);
+ assert.match(main.slice(at,at+600),/jumpPose\?\.adoptClips\(Object\.values\(groups\)\)/);
 });
