@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {parseHTML} from 'linkedom';
 import {readFileSync} from 'node:fs';
 import {NullEngine,Scene} from '@babylonjs/core';
-import {ElenaBrain,ELENA_SPELLS,MOURNING_SPELLS} from '../src/elena-spec.js';
+import {ElenaBrain,ELENA_SPELLS,MOURNING_SPELLS,ELENA_SIZE} from '../src/elena-spec.js';
 import {createElenaFight,ELENA_FIGHT} from '../src/v03/elena-fight.js';
 import * as chapter1 from '../src/v03/data/chapter1.js';
 
@@ -67,27 +67,35 @@ test('M08 data: the talk at her altar, two objectives, five-language lines',()=>
 
 test('stages, the half line, the turn cut and her fall with Vivian',async()=>{
  const r=rig(),saint=r.foe(1,1200);r.battle.encounters.push(saint);
+ const $=sel=>r.document.querySelector(sel),enabled=name=>!!r.scene.getMeshByName(name)?.isEnabled();
  r.frame();assert.equal(r.fight.stage,0);assert.equal(r.fight.stepText(r.step),null,'facing her: the step text');
  assert.equal(saint.brain.v03Phases,true,'the 0.3 beats are on for her brain');
  r.setIntro(true);r.frame();assert.equal(r.fight.stage,1);assert.equal(r.fight.stepText(r.step),r.step.fight[0]);assert.deepEqual(r.stages,[1]);
  saint.brain.hp=600;r.frame();r.frame();assert.deepEqual(r.said,[['elena-half:0',1.7]],'once, over her head');
- // She falls: the cut holds the hero, pulls the camera back, veils the swap.
+ // She falls (2026-11-30): letterbox, arms out of her, a red pulse, then a white flash when the swap is asked for.
  saint.brain.hp=0;r.frame();
  assert.equal(r.fight.cutActive,true);assert.deepEqual(r.suspended,[true]);assert.ok(r.battle.combat.invulnerable>0);assert.ok(r.fight.cameraFocus);
+ assert.equal(saint.transformDelay,ELENA_FIGHT.turn.flash,'the swap waits for the arms');assert.ok($('.v03-cine').classList.contains('is-bars'),'letterbox');
+ for(let i=0;i<12;i++)r.frame();
+ assert.ok(enabled('v03-elena-arms')&&enabled('v03-elena-hands'),'arms reach out of her');assert.ok($('.v03-cine-flash').classList.contains('is-shown'),'the red pulse');
+ assert.ok(r.camera.radius<6,'close on her');
  for(let i=0;i<11;i++)r.frame();
- const veil=r.document.querySelector('.v03-turn-veil');assert.ok(veil?.classList.contains('is-on'),'dark over the swap');
- assert.ok(r.camera.radius>6,'pulled back past the default zoom limit (Astra 0023)');assert.ok(r.camera.upperRadiusLimit>6);
+ assert.equal($('.v03-cine-flash').style.getPropertyValue('--v03-flash'),'#ffffff','the white flash over the swap');
+ assert.equal(r.document.querySelector('.v03-turn-veil'),null,'no dark veil while the witch comes in time');
  // The witch stands (BossBattle swapped them): held in her prayer until the cut ends.
  const witch=r.foe(2,1800);r.battle.encounters.splice(0,1,witch);r.battle.residentPhase=2;
  r.frame();assert.equal(typeof witch.storyHold,'function');witch.storyHold(.1);assert.deepEqual(witch.animator.clips,['idle']);
- for(let i=0;i<8;i++)r.frame();
- assert.equal(veil.classList.contains('is-on'),false,'the veil lifts on her');assert.deepEqual(r.said.at(-1),['elena-turn:0',4.5]);
- for(let i=0;i<25&&r.fight.cutActive;i++)r.frame();
- assert.equal(r.fight.cutActive,false);assert.equal(witch.storyHold,null,'her own AI again');assert.equal(r.camera.radius,6,'camera back');
+ for(let i=0;i<10;i++)r.frame();assert.deepEqual(r.said.at(-1),['elena-turn:0',4.5]);
+ for(let i=0;i<14;i++)r.frame();
+ assert.ok(r.camera.radius>6,'pulled back to her whole height, past the default zoom limit (Astra 0023)');assert.ok(r.camera.upperRadiusLimit>6);
+ assert.ok(!$('.v03-cine-title').hidden&&/cine\.witch/.test($('.v03-cine-title').textContent),'her title');
+ for(let i=0;i<40&&r.fight.cutActive;i++)r.frame();
+ assert.equal(r.fight.cutActive,false);assert.equal(witch.storyHold,null,'her own AI again');assert.equal(r.camera.radius,6,'camera back');assert.equal(r.camera.alpha,0);
  assert.deepEqual(r.suspended,[true,false]);assert.equal(r.document.querySelector('.v03-turn-veil'),null,'veil removed');
+ assert.equal($('.v03-cine').classList.contains('is-bars'),false,'letterbox gone');assert.equal(enabled('v03-elena-arms'),false,'arms gone');
  assert.equal(r.fight.stage,2);assert.equal(r.fight.stepText(r.step),r.step.fight[1]);assert.equal(r.fight.retryPhase(),2,'a restart brings the witch back');
- // Her fall (Vivian's intervention): the saint again where the witch fell, the talk, the rift and Vivian,
- // the shroud, the vanishing; then everything handed back.
+ // Her fall (Vivian's intervention): the saint again where the witch fell, the talk, the rift tearing open
+ // and Vivian stepping out of it, the shroud carried out, everything drawn into the rift; then handed back.
  witch.actor.position={x:31,y:0,z:-24};witch.brain.hp=0;await r.tick(1);
  assert.equal(r.fight.cutActive,true);assert.deepEqual(r.suspended.slice(2),[true]);
  assert.equal(r.fight.holdsDefeat(r.step),true,'M08 waits for her fall to play');
@@ -97,14 +105,16 @@ test('stages, the half line, the turn cut and her fall with Vivian',async()=>{
  await r.tick(6);const fallen=r.battle.encounters[0];
  assert.equal(typeof fallen.storyHold,'function');fallen.storyHold(.1);assert.equal(fallen.animator.clips.at(-1),'Knock_Down');
  assert.deepEqual(r.played,['elena-fall']);await r.tick(5);assert.deepEqual(r.played,['elena-fall'],'the talk holds the scene');assert.ok(r.camera.beta<1.2,'looks down on the bodies');
- r.close();await r.tick(2);const named=()=>r.scene.transformNodes.map(n=>n.name);
+ r.close();await r.tick(2);const named=()=>r.scene.transformNodes.map(n=>n.name),node=name=>r.scene.transformNodes.find(n=>n.name===name);
  assert.ok(named().includes('v03-actor-elena-fall-rift')&&named().includes('v03-actor-elena-fall-vivian'),named().join());
- await r.tick(7);assert.deepEqual(r.played,['elena-fall','elena-vivian']);
- r.close();await r.tick(6);assert.ok(named().includes('v03-actor-elena-fall-joachim-shroud'));assert.deepEqual(r.played.at(-1),'elena-shroud');
+ assert.ok(enabled('v03-elena-rift'),'the space tears');assert.equal(node('v03-actor-elena-fall-vivian').isEnabled(),false,'Vivian is not out yet');
+ await r.tick(10);assert.equal(node('v03-actor-elena-fall-vivian').isEnabled(),true,'she steps out of it');
+ assert.equal(r.played.length,1,'no talk while it opens');await r.tick(16);assert.deepEqual(r.played,['elena-fall','elena-vivian']);
+ r.close();await r.tick(20);assert.ok(named().includes('v03-actor-elena-fall-joachim-shroud'));assert.deepEqual(r.played.at(-1),'elena-shroud');
  // Astra 0026: all that comes after her stands beyond her as seen from the camera (alpha 0: the camera is on +x).
- const node=name=>r.scene.transformNodes.find(n=>n.name===name);
  for(const key of ['rift','vivian','joachim-shroud'])assert.ok(node('v03-actor-elena-fall-'+key).position.x<31,key+' beyond her');
- r.close();await r.tick(16);assert.deepEqual(r.hidden,[1],'the saint goes with Vivian');assert.equal(named().filter(n=>n.startsWith('v03-actor-elena-fall')).length,0,'blocks disposed');
+ r.close();await r.tick(22);assert.deepEqual(r.hidden,[1],'the saint goes with Vivian');assert.equal(named().filter(n=>n.startsWith('v03-actor-elena-fall')).length,0,'blocks disposed');
+ assert.equal(enabled('v03-elena-rift'),false,'the rift closed');
  assert.deepEqual(r.played,['elena-fall','elena-vivian','elena-shroud','elena-gone']);
  r.close(); await r.tick(2);assert.equal(r.fight.cutActive,false);assert.deepEqual(r.suspended.slice(2),[true,false]);
  assert.equal(r.camera.radius,6);assert.equal(r.camera.upperRadiusLimit,6,'the zoom limit is back');assert.equal(r.camera.beta,1.2,'the pitch is back');assert.equal(r.document.querySelector('.v03-turn-veil'),null);
@@ -112,7 +122,41 @@ test('stages, the half line, the turn cut and her fall with Vivian',async()=>{
  assert.equal(r.fight.residentWanted(false),false,'she does not come back to the altar');assert.equal(r.fight.residentWanted(true),false);
  // Leaving the cave lets go of everything; a later visit asks the quest log (M08 done: not wanted).
  r.frame(.1,'monster-forest');assert.equal(r.fight.stage,0);assert.equal(r.fight.retryPhase(),1);assert.equal(r.fight.residentWanted(false),true);
+ assert.equal(r.scene.getMeshByName('v03-elena-arms'),null,'the cut pieces go with the cave');assert.equal($('.v03-cine'),null);
  r.scene.dispose();r.engine.dispose();
+});
+
+// 2026-11-30 (user: her entrance was plain): the entrance talk is a cut. Each line takes its shot
+// (her face, the hero's shoulder); her outburst shakes and flashes red; her title follows the talk.
+test('the entrance: a cut over her talk, a shot per line, her title after it',()=>{
+ const r=rig(),saint=r.foe(1,1200);r.battle.encounters.push(saint);const $=sel=>r.document.querySelector(sel);
+ r.frame();assert.equal(r.fight.beginIntro(),true);assert.equal(r.fight.cutActive,true);assert.deepEqual(r.suspended,[true]);
+ assert.equal(typeof saint.storyHold,'function','she waits at the altar');assert.ok($('.v03-cine').classList.contains('is-bars'));
+ r.fight.line(0,{who:'엘레나'});for(let i=0;i<30;i++)r.frame();
+ assert.ok(r.camera.radius<4.5,'close on her');assert.ok(Math.abs(r.fight.cameraFocus.y-ELENA_SIZE.bodyHeight*.84)<.15,'her face');
+ r.fight.line(2,{who:'나'});for(let i=0;i<30;i++)r.frame();
+ assert.ok(r.fight.cameraFocus.z>-25.5+1,'toward the hero for his line');
+ r.fight.line(3,{who:'엘레나'});assert.equal($('.v03-cine-flash').style.getPropertyValue('--v03-flash'),'#7a0a1c','her outburst flashes red');
+ r.fight.endIntro(true);assert.equal(r.fight.cutActive,false);assert.deepEqual(r.ended,['intro']);assert.deepEqual(r.suspended,[true,false]);
+ assert.equal(r.camera.radius,6);assert.equal(r.camera.alpha,0);assert.equal(saint.storyHold,null);
+ assert.ok(/cine\.saint/.test($('.v03-cine-title').textContent));assert.equal(r.fight.beginIntro(),false,'once');
+ const s=rig();s.battle.encounters.push(s.foe(1,1200));s.frame();s.fight.beginIntro();s.fight.endIntro(false);
+ assert.deepEqual(s.ended,[],'cut short: nothing counted');assert.equal(s.document.querySelector('.v03-cine-title').hidden,true,'no title');
+ r.scene.dispose();r.engine.dispose();s.scene.dispose();s.engine.dispose();
+});
+
+// The arms and the rift are made and compiled on arriving in her cave; leaving takes them; four visits
+// leave the scene as it was.
+test('the cut pieces live for the cave visit and leave nothing behind',async()=>{
+ const r=rig(),count=()=>[r.scene.meshes.length,r.scene.materials.length,r.scene.geometries.length,r.scene.textures.length].join('/'),before=count();
+ for(let round=0;round<4;round++){
+  assert.equal(r.fight.prepare('monster-forest'),null,'only her cave');
+  const ready=r.fight.prepare('witch-cave');assert.ok(ready);assert.equal(r.fight.prepare('witch-cave'),ready,'once per visit');
+  await Promise.race([ready,new Promise(resolve=>setTimeout(resolve,200))]);
+  assert.equal(r.scene.getMeshByName('v03-elena-rift').isEnabled(),false,'hidden until a cut');
+  r.frame(.1,'monster-forest');
+ }
+ assert.equal(count(),before);r.scene.dispose();r.engine.dispose();
 });
 
 test('the cut ends at its cap when the witch never comes; nothing outside M08 or the cave',()=>{

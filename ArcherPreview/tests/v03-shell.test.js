@@ -773,14 +773,14 @@ test('story: first fight coaching, driver talk, village cast, rest effect and sa
  h.shell.update(.016);assert.equal(hud('.v03-dialogue').hidden,false,'one line on arriving home');assert.equal(hud('.v03-quest-title').textContent,'늑대와 마차');
  key('KeyE');await settle();h.shell.update(.016);
  assert.equal(hud('.v03-quest-title').textContent,'달빛 여관');assert.ok(h.log.includes('startWorld'),'the world wakes after the opening quest');assert.equal(h.made[0].disposed,true);assert.deepEqual(h.made.slice(1).map(v=>v.id),NPCS.filter(npc=>npc.map==='village').map(npc=>npc.id));
- assert.deepEqual(h.marks.at(-1),[{x:-4.3,z:53.2,glyph:'?'}],'Jeffrey at the gate carries the ? first (2026-11-30)');
+ assert.deepEqual(h.marks.at(-1),[{x:-2.6,z:55,glyph:'?'}],'Jeffrey at the gate carries the ? first (2026-11-30)');
  assert.equal(h.save.meta().title,'달빛 여관');
  // The quest's end is a guide card (not the banner in the middle): title, the quest, what comes next.
  h.shell.update(.016);assert.equal(hud('.v03-tip-title').textContent,'퀘스트 완료');assert.equal(hud('.v03-tip-lead').textContent,'늑대와 마차');assert.equal(hud('.v03-tip-text').textContent,'다음 · 달빛 여관');assert.doesNotMatch(hud('.v03-banner').textContent,/완료/);
  // Arriving in the village shows its name in the middle of the screen.
  assert.equal(hud('.v03-place-name').textContent,'몬트하임 마을');assert.equal(hud('.v03-place').hidden,false);assert.ok(hud('.v03-place').classList.contains('is-shown'));
  // A light hello at the gate first: his reunion, then the pointer to the inn (2026-11-30).
- h.player.position={x:-4.3,z:53.2};h.shell.update(.016);assert.match(hud('.v03-prompt').getAttribute('aria-label'),/제프리/);
+ h.player.position={x:-2.6,z:55};h.shell.update(.016);assert.match(hud('.v03-prompt').getAttribute('aria-label'),/제프리/);
  key('KeyE');await settle();
  for(let i=0;i<DIALOGUES['youth-greet'].length+DIALOGUES['jeffrey-gate'].length;i++){key('KeyE');await settle(2);}await settle();
  h.shell.update(.016);assert.equal(hud('.v03-dialogue').hidden,true);assert.equal(hud('.v03-quest-objective').textContent,'여관 주인과 이야기하기');

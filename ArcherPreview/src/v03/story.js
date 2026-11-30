@@ -57,7 +57,8 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  // A quest's reward pick (QUESTS choice, 2026-11-27): {questId: optionId}, per record.
  const PICK_KEY='v03-reward-pick-v1';let pickKey=PICK_KEY;
  const PAGE_KEY='v03-quest-page-v1';let pageKey=PAGE_KEY,questPage=null,firstErrand=null;// firstErrand: the panel's first errand page (refreshErrands)
- const dialogue=createDialogue({doc,portraitFor});
+ // onLine: the entrance cut of Elena's fight takes a shot per line (elena-fight.js line).
+ const dialogue=createDialogue({doc,portraitFor,onLine:(index,said)=>elenaFight?.line(index,said)});
  // Warm the art cache so the first line never shows an empty frame.
  for(const npc of content.NPCS??[]){const art=portraitFor(npc.name);if(art&&view?.Image){const image=new view.Image();image.decoding='async';image.src=art;}}
  const hud=createPlayHud({doc,onInteract:()=>interact(),onQuestPage:id=>selectPage(id)});
@@ -392,7 +393,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  const staged={key:null,busy:false,next:0,introduced:new Set()};
  // M08: Elena's fight beats and her fall (elena-fight.js). Its lines are story dialogues, so they
  // are translated like the rest. The cut holds the input; a scene talk does not hand it back.
- const elenaFight=createElenaFight({api,doc,line:(id,index)=>content.DIALOGUES[id]?.[index]?.text??'',
+ const elenaFight=createElenaFight({api,doc,t,line:(id,index)=>content.DIALOGUES[id]?.[index]?.text??'',
   say:(member,text,seconds)=>{if(text)sayOver(member,text,seconds);},onStage:()=>refresh(),playScene:sceneTalk,ground:(x,z)=>heightAt(x,z),onCutEnd:fallEnded,
   introduced:()=>staged.introduced.has(ELENA_FIGHT.quest+'/'+ELENA_FIGHT.step)});
  // Her fall has played: the held defeat finishes M08 now; the level-up waits for the quest card
@@ -429,7 +430,9 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
    staged.key=key;staged.since=null;if(tune)tuneFoes(step.kind,tune);
    if(inside&&step.intro&&!staged.introduced.has(key)&&content.DIALOGUES[step.intro]&&api.battle.combatCount===0){
     staged.introduced.add(key);staged.busy=true;talking=true;api.input.setSuspended(true);
-    void dialogue.play(content.DIALOGUES[step.intro]).catch(()=>{}).finally(()=>{talking=false;staged.busy=false;if(!disposed){api.input.setSuspended(false);if(step.arrival)hud.flash(step.arrival);}});
+    // Elena's entrance is a cut: the camera takes her lines and the hero's (elena-fight.js).
+    const framed=step.intro==='elena-start'&&elenaFight.beginIntro();
+    void dialogue.play(content.DIALOGUES[step.intro]).catch(()=>null).then(played=>{if(framed)elenaFight.endIntro(!!played&&!disposed);}).finally(()=>{talking=false;staged.busy=false;if(!disposed){api.input.setSuspended(false);if(step.arrival)hud.flash(step.arrival);}});
    }
    return;
   }
@@ -1953,7 +1956,12 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   // for it only ran out the wait: the cover stayed 4 s longer and the five
   // village folk still loaded in play (2026-11-23 record: a 235 ms task and
   // five 2048 px uploads at +5.5 s). A promise for the models, else null.
-  arrive(id){if(!started||disposed||!id)return null;if(castMap!==id)buildCast(id);return castMap===id?castSettled:null;},
+  arrive(id){
+   if(!started||disposed||!id)return null;if(castMap!==id)buildCast(id);
+   // The cut pieces of Elena's fight (arms, rift) compile behind the loading picture in her cave.
+   const cut=log.quest?.()?.id===ELENA_FIGHT.quest&&!log.isDone(ELENA_FIGHT.quest)?elenaFight.prepare(id):null,cast=castMap===id?castSettled:null;
+   return cut&&cast?Promise.all([cast,cut]).then(([settled])=>settled):cast??cut;
+  },
   inspect:()=>({sceneTime:scene.active?+scene.time.toFixed(2):null,driver:fallen.state,lift:lift.active?{x:lift.spot.x,z:lift.spot.z,count:lift.count}:null,started,mapId,cast:cast.map(member=>({id:member.npc.id,x:member.x,z:member.z})),near:near?.npc.id??null,quest:log.quest()?.id??null,step:log.step()?.id??null,objective:log.objective(),dialogue:dialogue.open,hint:coachState.index,guideVisible:guide.visual?.visible===true,guide:guide.key,guideAt:guide.key?{x:+guide.track.position.x.toFixed(1),z:+guide.track.position.z.toFixed(1)}:null,tips:[...tips.seen],tip:tips.showing?.id??null,justGuards:combatState.justCount}),
   dispose(){if(disposed)return;disposed=true;elenaFight.dispose();cinema(false);if(api.world?.ridingBlockers===castBlocks)api.world.ridingBlockers=null;hudSpace?.dispose();hudSpace=null;restoreSlowZoom();zoom.camera=null;cancelOpeningCast();cancelRaidWarning();api.onTownEvent?.(null);stopSleepPose();doc.removeEventListener('keydown',onKey,true);guide.visual?.dispose();guide.visual=null;clearCast();markers?.dispose();markers=null;api.setMapMarkers?.([]);dialogue.dispose();hud.dispose();},
  };

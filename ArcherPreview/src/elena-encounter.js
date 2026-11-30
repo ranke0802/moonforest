@@ -156,7 +156,8 @@ export class ElenaEncounter extends BossEncounter {
     if(this.phase!==1||!this.onTransform){super.updateDeath(dt);return;}
     // Phase one does not grant a kill/reward. Keep its authored fall visible
     // until the next phase is ready; failed downloads never remove both actors.
-    if(!this.transformRequested&&this.brain.time>=1.25){this.transformRequested=true;this.onTransform(this);}
+    // transformDelay: 0.3's turn cut (v03/elena-fight.js) lets the reaching arms play first.
+    if(!this.transformRequested&&this.brain.time>=(this.transformDelay??1.25)){this.transformRequested=true;this.onTransform(this);}
   }
   requestReviewCast(){if(this.reviewMode&&this.brain.hp>0&&this.brain.mode!=='attack'){this.brain.cast();return true;}return false;}
   updateReview(dt,player){
