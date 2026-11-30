@@ -120,7 +120,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
   // once its map bookkeeping moves on, and this actor is owned by the story.
   const apply=record=>{const root=record.encounter.actor,yaw=pose.yaw;root.position.copyFromFloats(...pose.position);root.rotationQuaternion?.copyFromFloats(0,Math.sin(yaw/2),0,Math.cos(yaw/2));root.computeWorldMatrix(true);};
   // Behaviour state (all per actor, no per-frame allocation).
-  const live={walkYaw:null,walkHeight:null,walkSpeed:WALK_SPEED,gestureLeft:0,mode:'idle',clip:IDLE,from:null,fromTime:0,fade:0,clipTime:0,next:2+Math.random()*4,target:{x:0,z:0},roam:null,talking:false,talkIndex:0,yaw:null,face:null};
+  const live={walkYaw:null,walkHeight:null,walkSpeed:WALK_SPEED,route:null,routeIndex:0,gestureLeft:0,mode:'idle',clip:IDLE,from:null,fromTime:0,fade:0,clipTime:0,next:2+Math.random()*4,target:{x:0,z:0},roam:null,talking:false,talkIndex:0,yaw:null,face:null};
   const skip=SKIP_CLIPS[assetId];
   const length=(record,clip)=>skip?.has(clip)?0:record.entry.geometry.clipDurations?.[clip]??0;
   const play=(record,clip)=>{if(clip===live.clip||!length(record,clip))return;live.from=live.clip;live.fromTime=live.clipTime;live.fade=FADE;live.clip=clip;live.clipTime=0;};
@@ -157,7 +157,9 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    if(live.gestureLeft>0){live.gestureLeft-=dt;if(live.gestureLeft<=0)chooseIdle(record);return;}
    if(live.mode==='walk'){
     const tx=live.target.x-pose.position[0],tz=live.target.z-pose.position[2],gap=Math.hypot(tx,tz);
-    if(gap<.15||live.next<=0){if(live.walkYaw!==null){live.yaw=live.walkYaw;pose.yaw=live.walkYaw;live.walkYaw=null;}scriptedWalk=false;chooseIdle(record);return;}
+    // A route (walkTo via): the next corner follows on without stopping.
+    if(gap<.15&&live.route&&++live.routeIndex<live.route.length){const p=live.route[live.routeIndex];live.target.x=p.x;live.target.z=p.z;live.next=20;return;}
+    if(gap<.15||live.next<=0){live.route=null;if(live.walkYaw!==null){live.yaw=live.walkYaw;pose.yaw=live.walkYaw;live.walkYaw=null;}scriptedWalk=false;chooseIdle(record);return;}
     const aligned=turnToward(Math.atan2(tx,tz),dt);const pace=live.walkYaw!==null?live.walkSpeed:WALK_SPEED,speed=aligned?pace:pace*.35,step=Math.min(gap,speed*dt);
     const x=pose.position[0]+tx/gap*step,z=pose.position[2]+tz/gap*step;
     pose.position[0]=x;pose.position[2]=z;pose.position[1]=(live.walkHeight??live.roam?.heightAt)?.(x,z)??pose.position[1];
@@ -229,7 +231,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    },
    place(x,y,z,yaw=0){
     if(sleeping)actor.tick(0,true);
-    scriptedWalk=false;
+    scriptedWalk=false;live.route=null;
     pose={position:[x,y,z],yaw};live.yaw=yaw;if(live.roam){live.roam.home.x=x;live.roam.home.z=z;}if(live.mode==='walk')live.mode='idle';
     if(block)return block.place(x,y,z,yaw);
     if(wake){const resolve=wake;wake=null;resolve();}
@@ -242,10 +244,13 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    get position(){return pose?{x:pose.position[0],z:pose.position[2]}:null;},
    // Story moves: walk to a spot (then face yaw), or play one gesture.
    // speed: metres a second (the clip keeps step with it).
-   walkTo(x,z,{yaw=null,heightAt=null,speed=WALK_SPEED}={}){
+   // via: corners ({x,z}) to pass on the way, in order (a navigation path).
+   walkTo(x,z,{yaw=null,heightAt=null,speed=WALK_SPEED,via=null}={}){
     if(!pose)return;
     if(sleeping)actor.tick(0,true);
-    scriptedWalk=true;live.walkSpeed=speed;live.target.x=x;live.target.z=z;live.walkYaw=yaw;
+    live.route=via?.length?[...via,{x,z}]:null;live.routeIndex=0;
+    const first=live.route?.[0];
+    scriptedWalk=true;live.walkSpeed=speed;live.target.x=first?.x??x;live.target.z=first?.z??z;live.walkYaw=yaw;
     live.walkHeight=heightAt;live.mode='walk';live.next=20;live.gestureLeft=0;
     const record=npc?.get?.(instanceId);if(record?.ready)play(record,WALK);else live.clip=WALK;
    },

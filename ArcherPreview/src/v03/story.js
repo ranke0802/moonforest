@@ -38,6 +38,58 @@ const TALK_RANGE=2.7,TALK_RANGE_SQ=TALK_RANGE*TALK_RANGE;
 // The kinds living in each plains den (spawn definition 'fox.r1' -> 'fox'; the alpha's kind is 'wolf').
 const DEN_POINTS=PLAINS_MONSTER_GROUPS.map(({id,territory:{x,z}})=>({id,x,z}));
 const DEN_KINDS=new Map(PLAINS_MONSTER_GROUPS.map(group=>[group.id,group.members.map(([id])=>id==='alpha-wolf.r8'?'wolf':id.split('.')[0])]));
+// Walking in (2026-11-30, user: Jeffrey popped up at the cave mouth; come in on foot, the way the
+// called horse does). A person (NPCS walkIn) whose step starts during the visit begins out of sight
+// behind the camera and walks a clear line or a navigation path to their spot, past the player.
+export const WALK_IN=Object.freeze({speed:1.35,radius:.34,body:.4,rear:[1.5,3.5,6],side:[2.5,-2.5,0,5,-5],near:4,far:26,searches:3,pass:.85,climb:2.5});
+export function walkInRoute(world,spot,player){
+ const nav=world.navigation,camera=world.camera;if(!nav?.free||!camera?.getTarget)return null;
+ camera.getViewMatrix?.();
+ const eye=camera.globalPosition??camera.position,target=camera.getTarget();
+ let bx=eye.x-target.x,bz=eye.z-target.z;const back=Math.hypot(bx,bz);if(!(back>.02))return null;bx/=back;bz/=back;
+ const floor=(x,z)=>world.terrain?.heightAt?.(x,z)??0,ground=floor(spot.x,spot.z);
+ const open=p=>{try{return nav.free(p,WALK_IN.body);}catch{return false;}};
+ const clear=(a,b)=>{try{return nav.segmentClear?.(a,b,WALK_IN.radius)!==false;}catch{return false;}};
+ // The ground along the way: no step up a cliff or off a ledge.
+ const level=points=>{
+  let previous=floor(points[0].x,points[0].z);
+  for(let i=1;i<points.length;i++){
+   const a=points[i-1],b=points[i],steps=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/.55));
+   for(let k=1;k<=steps;k++){const t=k/steps,y=floor(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t);if(!Number.isFinite(y)||Math.abs(y-previous)>.45)return false;previous=y;}
+  }
+  return true;
+ };
+ const length=points=>{let sum=0;for(let i=1;i<points.length;i++)sum+=Math.hypot(points[i].x-points[i-1].x,points[i].z-points[i-1].z);return sum;};
+ // A straight walk that would pass through the player steps round them.
+ const around=(start)=>{
+  if(!player)return [];
+  const dx=spot.x-start.x,dz=spot.z-start.z,span=dx*dx+dz*dz||1,t=Math.max(0,Math.min(1,((player.x-start.x)*dx+(player.z-start.z)*dz)/span));
+  const cx=start.x+dx*t-player.x,cz=start.z+dz*t-player.z;if(cx*cx+cz*cz>=WALK_IN.pass*WALK_IN.pass)return [];
+  const unit=Math.sqrt(span);
+  for(const sign of cx*dz-cz*dx>=0?[1,-1]:[-1,1]){
+   const corner={x:player.x+dz/unit*sign*(WALK_IN.pass+.25),z:player.z-dx/unit*sign*(WALK_IN.pass+.25)};
+   if(open(corner)&&clear(start,corner)&&clear(corner,spot))return [corner];
+  }
+  return null;
+ };
+ const starts=[];
+ for(const rear of WALK_IN.rear)for(const side of WALK_IN.side){
+  const start={x:eye.x+bx*rear-bz*side,z:eye.z+bz*rear+bx*side},gap=Math.hypot(start.x-spot.x,start.z-spot.z);
+  if(gap<WALK_IN.near||gap>WALK_IN.far||!open(start)||Math.abs(floor(start.x,start.z)-ground)>WALK_IN.climb)continue;
+  starts.push(start);
+  if(!clear(start,spot))continue;
+  const via=around(start);
+  if(via&&level([start,...via,spot]))return {start,via};
+ }
+ // Nothing straight: a navigation path from the nearest few starts.
+ for(let i=0;i<starts.length&&i<WALK_IN.searches;i++){
+  let path=null;try{path=nav.path?.(starts[i],spot,WALK_IN.radius);}catch{path=null;}
+  if(!path?.length)continue;
+  const points=[starts[i],...path.slice(0,-1),spot];
+  if(length(points)<=WALK_IN.far*1.5&&level(points))return {start:starts[i],via:points.slice(1,-1)};
+ }
+ return null;
+}
 // A walkable spot at or near the authored point: the point itself, then rings.
 export function findFreeSpot(navigation,point,radius=.42){
  if(!navigation?.free||navigation.free(point,radius))return {x:point.x,z:point.z};
@@ -667,6 +719,26 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   if(!npc.clue&&npc.roam!==false&&npc.id!=='driver')visual.roam?.({radius:npc.roam??2.2,free:(x,z)=>{try{return world.navigation?.free?.({x,z},.4)??true;}catch{return true;}},heightAt:(x,z)=>world.terrain?.heightAt?.(x,z)??0,player:()=>api.getPlayer?.()?.position??null});
   const member={npc,visual,x:spot.x,z:spot.z};cast.push(member);return member;
  }
+ function walkIn(member,world){
+  const {npc,visual}=member,spot={x:member.x,z:member.z};
+  if(!visual.walkTo)return;
+  const route=walkInRoute(world,spot,api.getPlayer?.()?.position??null);if(!route)return;
+  const heightAt=(x,z)=>world.terrain?.heightAt?.(x,z)??0,{start,via}=route;
+  visual.place(start.x,heightAt(start.x,start.z),start.z,Math.atan2(spot.x-start.x,spot.z-start.z));
+  visual.walkTo(spot.x,spot.z,{yaw:npc.yaw??0,heightAt,speed:WALK_IN.speed,via});
+  let distance=0,from=start;for(const p of [...via,spot]){distance+=Math.hypot(p.x-from.x,p.z-from.z);from=p;}
+  // A walk that cannot finish (a model that never stands up, a blocked step) ends on the spot.
+  // The clock runs once the model stands there (it loads behind the camera).
+  const walk=member.walkingIn={spot,left:distance/WALK_IN.speed+6,ready:!visual.settled};member.x=start.x;member.z=start.z;
+  void visual.settled?.then(()=>{walk.ready=true;},()=>{walk.ready=true;});
+ }
+ function walkingIn(member,dt){
+  const walk=member.walkingIn;
+  if(Math.hypot(member.x-walk.spot.x,member.z-walk.spot.z)<.3){member.walkingIn=null;return;}
+  if(!walk.ready||(walk.left-=dt)>0)return;
+  member.walkingIn=null;const {x,z}=walk.spot;
+  member.visual.place(x,api.world.terrain?.heightAt?.(x,z)??0,z,member.npc.yaw??0);member.x=x;member.z=z;
+ }
  function buildCast(id,openingSignal){
   // The prologue may have imported both GLBs already, or still be importing
   // them on a skip. Transfer ownership for this map visit in either case.
@@ -688,7 +760,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    if(!npc.clue&&!npc.during&&!npc.absent||npc.map!==castMap)continue;
    const index=cast.findIndex(member=>member.npc===npc),want=npc.clue?log.isTarget(npc.id):npcHere(npc);
    if(want&&index<0){
-    try{addMember(npc,world,scene);}
+    try{const member=addMember(npc,world,scene);if(npc.walkIn)walkIn(member,world);}
     catch(error){console.warn('[MoonForest 0.3] clue unavailable',npc.id,error);}
    }else if(!want&&index>=0){
     const [member]=cast.splice(index,1);if(near===member){near=null;hud.setPrompt(null);}
@@ -1946,7 +2018,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    cinema(elenaFight.cutActive);
    if(elenaFight.cutActive){updateBubble(dt);updateGuide(dt,null);return;}
    // Strolling actors: talk range and markers follow where they stand now.
-   for(const member of cast){const at=member.visual.position;if(at){member.x=at.x;member.z=at.z;}}
+   for(const member of cast){const at=member.visual.position;if(at){member.x=at.x;member.z=at.z;}if(member.walkingIn)walkingIn(member,dt);}
    const player=api.getPlayer()?.position;
    if(wagonDown())poseWagonForStory();horseMotion(dt);wagonCollision(scene.active?null:wagonDown()||lift.active?'down':'up');
    driverMotion();

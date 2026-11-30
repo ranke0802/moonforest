@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {releaseRoute,releaseSelectionUrl,releaseSelectionValue,MOONFOREST_RELEASE} from '../src/release-route.js';
+import {releaseRoute,releaseSelectionUrl,releaseSelectionValue,MOONFOREST_RELEASE,MOONFOREST_RELEASE_V2,MOONFOREST_EDITION_V3} from '../src/release-route.js';
 import {travelUrl} from '../src/map-route.js';
 import {uiTestRoute,uiTestSelectionUrl} from '../src/ui-test-route.js';
 
@@ -32,4 +32,21 @@ test('selecting another version or UI test exits release mode; legacy links rema
  assert.equal(releaseSelectionValue(true,'warrior-v3',true),'ui-test');
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
  assert.match(html,/<option value="moonforest-0\.1">MoonForest 0\.1 ver<\/option>/);
+});
+
+test('a 0.3 game stays on the 0.3 entry across portal travel and its address never names 0.2',()=>{
+  // Old addresses (bookmarks, history, records made before 2026-11-30) still carry the marker.
+  for(const start of ['https://x.invalid/ArcherPreviewSite/moonforest-0.3.html?rev=f9d347f3&release=moonforest-0.2&character=warrior-plains',
+    'https://x.invalid/ArcherPreviewSite/moonforest-0.3.html']){
+    let href=releaseRoute(start).url.href;
+    for(const map of ['warrior-v4','warrior-v5','warrior-v4','warrior-plains','warrior-v3','warrior-plains']){
+      const route=releaseRoute(travelUrl(href,map));href=route.url.href;
+      assert.equal(route.edition,MOONFOREST_EDITION_V3);assert.equal(route.release,MOONFOREST_RELEASE_V2,'0.3 keeps the 0.2 combat ruleset inside');
+      assert.equal(route.label,'MoonForest 0.3');assert.equal(route.url.pathname,'/ArcherPreviewSite/moonforest-0.3.html');
+      assert.equal(route.url.searchParams.get('character'),map);assert.equal(route.url.searchParams.has('release'),false);
+      assert.doesNotMatch(href,/0\.2/);
+    }
+  }
+  // 0.2 itself keeps its marker.
+  assert.equal(releaseRoute('https://x.invalid/moonforest-0.2.html').url.searchParams.get('release'),MOONFOREST_RELEASE_V2);
 });

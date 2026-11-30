@@ -46,7 +46,7 @@ export const NPCS=Object.freeze([
  // settlement-scenery.js -5.4,55.7), facing the gate's opening (free ground 1.2 and 2 m ahead); he keeps
  // his post (roam:false). The first greeting of the homecoming (M01).
  {id:'youth',name:'제프리',visual:'youth',map:'village',x:-2.6,z:55,yaw:.5,roam:false,idle:'youth-idle',greet:'youth-greet',absent:['M07/report','M12/cave']},
- {id:'youth',name:'제프리',visual:'youth',map:'monster-forest',x:22,z:-34,yaw:.8,roam:false,waves:false,idle:'youth-cave-wait',greet:'youth-greet',during:['M07/report','M12/cave']},
+ {id:'youth',name:'제프리',visual:'youth',map:'monster-forest',x:22,z:-34,yaw:.8,roam:false,waves:false,walkIn:true,idle:'youth-cave-wait',greet:'youth-greet',during:['M07/report','M12/cave']},
  // clue: things to look at in the forest (M07). They stand only while their step waits on
  // them; temporary blocks from placeholder-actor.js until models exist (ASSETS.md).
  {id:'clue-poison',name:'고블린의 약병',visual:'clue-poison',map:'monster-forest',x:2.8,z:4.6,yaw:.4,roam:false,clue:true},

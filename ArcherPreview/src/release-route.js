@@ -32,11 +32,13 @@ export function releaseRoute(href){
  const worldRevision=url.pathname.endsWith(MOONFOREST_WORLD_V4_ENTRY)?MOONFOREST_WORLD_V4:null;
  const edition=worldRevision||url.pathname.endsWith(MOONFOREST_EDITION_V3_ENTRY)?MOONFOREST_EDITION_V3:null;
  if(edition){
-  url.searchParams.set('release',MOONFOREST_RELEASE_V2);
+  // The ruleset stays 0.2 inside, but a 0.3 address never names 0.2 (2026-11-30, user: a game
+  // started as 0.3 goes on as 0.3; the old marker read as a jump into 0.2). The entry decides.
+  url.searchParams.delete('release');
   if(!url.searchParams.has('character'))url.searchParams.set('character','warrior-plains');
   for(const key of ['uiTest','elenaReview'])url.searchParams.delete(key);
  }
- const release=url.searchParams.get('release');
+ const release=edition?MOONFOREST_RELEASE_V2:url.searchParams.get('release');
  return {url,enabled:isMoonforestRelease(release),release:isMoonforestRelease(release)?release:null,edition,worldRevision,label:worldRevision?'MoonForest '+worldRevision:edition?MOONFOREST_EDITION_V3_LABEL:releaseLabels.get(release)??null};
 }
 
