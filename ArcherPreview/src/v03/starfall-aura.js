@@ -307,7 +307,7 @@ export function createStarfallAura({scene,cave=!!scene.metadata?.caveFogRuntime,
       if(cast.charging)mode='charge';else{charge=clamp01(cast.releaseCharge??0);startRelease(charge,t);}
     }
     if(mode==='charge'){
-      if(cast.charging)charge=clamp01(Number.isFinite(cast.chargeProgress)?cast.chargeProgress:cast.progress);
+      if(cast.charging)charge=clamp01(Number.isFinite(cast.chargeProgress)?cast.gather??cast.chargeProgress:cast.progress);
       else startRelease(cast.releaseCharge??charge,t);
     }
     tick();

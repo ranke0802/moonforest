@@ -29,7 +29,7 @@ import {createLiePose,createCrouchPose,createPushPose} from './story-poses.js';
 import {layOnBack} from './bone-pose.js';
 import {SLOW_FX_DEFAULT} from './slow-fx.js';
 import {reducedMotion} from './accessibility.js';
-import {GREAT_ATTACK_SLOW} from './great-attack.js';
+import {GREAT_ATTACK_SLOW,starfallGather} from './great-attack.js';
 import {pinScreenArea,unpinScreenArea} from './zoom-lod-pin.js';
 import {MapLoadLifetime,mapLoadAbortError} from '../map-load-lifetime.js';
 import {createElenaFight,ELENA_FIGHT} from './elena-fight.js';
@@ -1640,7 +1640,8 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  function chargingGreatAttack(){
   if(!started||disposed||scene.active||dialogue.open)return null;
   const cast=api.getController?.()?.action?.greatAttack;
-  return cast?.charging?cast:null;
+  // The slow motion and zoom come with the gathering light, from the gauge's first third.
+  return cast?.charging&&starfallGather(cast.chargeProgress)>0?cast:null;
  }
  function restoreSlowZoom(){
   if(zoom.base!==null&&zoom.camera){zoom.camera.fov=zoom.base;unpinScreenArea(zoom.camera);}

@@ -7,6 +7,13 @@ export const GREAT_ATTACK_CHARGE_SECONDS=3;
 export const GREAT_ATTACK_SLOW=.48;
 export const GREAT_ATTACK_BASE_RADIUS=1.25;
 export const GREAT_ATTACK_IMPACT=1.10;
+// The hold gauge (2026-11-30, user): its first third is the ordinary heavy; a release there swings the
+// plain Judgment. From the third on the light gathers and the release is Starfall, its strength (the
+// gauge near the warrior, the glow, the damage bonus) rising from nothing at the third to full at the end.
+// Written in whole parts so the third and two thirds map to exactly 0 and 0.5.
+const STARFALL_PARTS=3;
+export const STARFALL_FROM=1/STARFALL_PARTS;
+export const starfallGather=charge=>Math.max(0,Math.min(1,((Number.isFinite(charge)?charge:0)*STARFALL_PARTS-1)/(STARFALL_PARTS-1)));
 
 export class GreatAttackCast{
   constructor(actionId,level,charging=true,chargeProgress=0){
@@ -19,15 +26,21 @@ export class GreatAttackCast{
     this.center={x:0,y:0,z:0};
     this.radius=GREAT_ATTACK_BASE_RADIUS*(100+this.rankBonusPercent)/100;
     this.clearRadius=0;
-    this.progress=charging?chargeProgress:0;
+    this.progress=charging?starfallGather(chargeProgress):0;
     this.phase='windup';
     this.impacted=false;
+    // plain: let go within the gauge's first third: the action swings an ordinary Judgment instead.
+    this.plain=false;
     if(!charging)this.release(); // A buffered press may already have ended.
   }
 
+  // How far the light has gathered (0 below the gauge's first third).
+  get gather(){return starfallGather(this.chargeProgress);}
+
   release(){
     if(!this.charging)return;
-    this.releaseCharge=Math.max(0,Math.min(1,this.chargeProgress||0));
+    this.plain=(this.chargeProgress||0)<STARFALL_FROM;
+    this.releaseCharge=starfallGather(this.chargeProgress);
     this.charging=false;
     this.phase='release';
   }
@@ -81,7 +94,7 @@ export class GreatAttackCast{
     sample.contacts.length=0;
     if(this.charging){
       this.phase='windup';
-      this.progress=this.chargeProgress;
+      this.progress=starfallGather(this.chargeProgress);
     }else if(clipTime<GREAT_ATTACK_IMPACT){
       this.phase='release';this.progress=Math.max(0,(clipTime-GREAT_ATTACK_POSE)/(GREAT_ATTACK_IMPACT-GREAT_ATTACK_POSE));
     }else if(!this.impacted){

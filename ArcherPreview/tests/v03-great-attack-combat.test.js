@@ -11,7 +11,7 @@ import {RegularWolfEncounter} from '../src/regular-wolf-encounter.js';
 import {WolfV02Encounter} from '../src/wolf-v02-encounter.js';
 import {BossBrain} from '../src/boss-spec.js';
 import {WolfV02ContactGate} from '../src/wolf-v02-hurt.js';
-import {GreatAttackCast,GREAT_ATTACK_CHARGE_SECONDS,GREAT_ATTACK_POSE,GREAT_ATTACK_SLOW} from '../src/v03/great-attack.js';
+import {GreatAttackCast,GREAT_ATTACK_CHARGE_SECONDS,GREAT_ATTACK_POSE,GREAT_ATTACK_SLOW,STARFALL_FROM,starfallGather} from '../src/v03/great-attack.js';
 import {ChapterEnemyBrain,CHAPTER_COMBAT} from '../src/v03/chapter-enemy-brain.js';
 import {TOWN_ITEMS} from '../src/v03/town-items.js';
 import {createTrainingTargets} from '../src/targets.js';
@@ -71,7 +71,7 @@ test('Starfall fills in exactly three wall-clock seconds from the physical press
       assert.equal(cast.charging,true);almost(cast.chargeProgress,expected);
       const sample={contacts:[]};
       cast.sample(r.clipTime,sample,PLAYER_STRIKES.judgment[0],0,{x:0,y:0,z:0});
-      almost(cast.progress,expected);assert.deepEqual(sample.contacts,[]);
+      almost(cast.progress,starfallGather(expected));assert.deepEqual(sample.contacts,[]);
       if(ms>=1500)almost(r.clipTime,GREAT_ATTACK_POSE);
       assert.equal(c.stamina,70);
     }
@@ -103,14 +103,52 @@ test('a physical release before a frame or during shield recovery is remembered 
   for(const buffered of [false,true]){
     let now=0;const c=new WarriorV2Controller({durations,holdNow:()=>now});
     c.greatAttackLevel=1;if(buffered)c.shieldPush();
-    c.setAttackHeld(true);now=550;c.setAttackHeld(false);
+    c.setAttackHeld(true);now=1550;c.setAttackHeld(false);
     assert.equal(c.queuedAttack,'judgment');
     c.update(buffered?durations.shieldPush:0);
     assert.equal(c.action.greatAttack.charging,false);
-    almost(c.action.greatAttack.chargeProgress,.55/GREAT_ATTACK_CHARGE_SECONDS);
+    almost(c.action.greatAttack.chargeProgress,1.55/GREAT_ATTACK_CHARGE_SECONDS);
+    almost(c.action.greatAttack.releaseCharge,starfallGather(1.55/GREAT_ATTACK_CHARGE_SECONDS));
     assert.ok(c.update(.4).clipTime>GREAT_ATTACK_POSE);
     assert.equal(c.stamina,buffered?50:70);
   }
+});
+
+test('a release within the gauge\'s first third swings an ordinary Judgment; from the third on it is Starfall',()=>{
+  assert.equal(STARFALL_FROM,1/3);
+  const plain=new WarriorV2Controller({durations});plain.setAttackHeld(true);plain.update(V2_HOLD_SECONDS);plain.setAttackHeld(false);
+  const sampler=new PlayerStrikeSampler(),sword={computeWorldMatrix(){},getWorldMatrix:()=>Matrix.Identity()};
+  const contacts=c=>{
+    const windows=new Set();
+    for(let frame=0;frame<300&&c.action;frame++){
+      const r=c.update(1/60);if(r.greatAttack)return null;
+      for(const contact of sampler.sample(r,sword,null,true,0,0)?.contacts??[])windows.add(contact.window.id+':'+contact.window.damage);
+    }
+    return [...windows].sort();
+  };
+  const ordinary=contacts(plain);
+  for(const ms of [500,900,999]){
+    // Held: the crouch was paused at the Starfall pose, and the release lets the Judgment go on.
+    let now=0;const c=new WarriorV2Controller({durations,holdNow:()=>now});c.greatAttackLevel=3;
+    c.setAttackHeld(true);now=450;c.update(.45);assert.equal(c.action.greatAttack.charging,true);
+    now=ms;c.update((ms-450)/1000*GREAT_ATTACK_SLOW);
+    assert.equal(c.action.greatAttack.gather,0,'no light gathers before the third');
+    c.setAttackHeld(false);
+    assert.equal(c.action.state,'judgment');assert.equal(c.action.greatAttack,null);
+    assert.equal(c.chargeProgress,0);
+    assert.ok(c.update(.4).clipTime>GREAT_ATTACK_POSE,'the swing continues from the crouch');
+    // Buffered behind a shield push and let go before the third: no cast is made at all.
+    now=0;const b=new WarriorV2Controller({durations,holdNow:()=>now});b.greatAttackLevel=3;b.shieldPush();
+    b.setAttackHeld(true);now=ms;b.setAttackHeld(false);assert.equal(b.queuedAttack,'judgment');
+    b.update(durations.shieldPush);assert.equal(b.action.state,'judgment');assert.equal(b.action.greatAttack,undefined);
+  }
+  // The same ordinary heavy damage as an untrained warrior's.
+  const c=new WarriorV2Controller({durations});c.greatAttackLevel=5;c.startAttack('judgment');
+  assert.equal(c.action.greatAttack,undefined);assert.deepEqual(contacts(c),ordinary);
+  assert.ok(ordinary.length>0);
+  // From the third on the release is Starfall.
+  const s=new WarriorV2Controller({durations});s.greatAttackLevel=1;s.startAttack('judgment',STARFALL_FROM);
+  assert.equal(s.action.greatAttack.plain,false);assert.equal(s.action.greatAttack.releaseCharge,0);
 });
 
 test('releasing between frames keeps the exact partial charge for the blade effect',()=>{
@@ -170,21 +208,21 @@ test('the target-centred blast deals one equipped, rank-scaled three-hit burst t
 test('each displayed Starfall hit removes its equipped, rank- and release-scaled damage from chapter HP',()=>{
   const player=actor(0,0),sword={computeWorldMatrix(){},getWorldMatrix:()=>Matrix.Identity()};
   const cases=[
-    // The zero-charge lower bound can also be sampled without a physical hold.
-    {ms:0,rank:5,gear:'oathblade',kind:'goblin-shaman',hits:[25,25,29]},
-    {ms:450,rank:5,gear:'oathblade',kind:'hobgoblin-boss',hits:[29,29,33]},
-    {ms:1500,rank:1,gear:'oathblade',kind:'hobgoblin-boss',hits:[28,28,32]},
-    {ms:1500,rank:3,gear:'oathblade',kind:'hobgoblin-boss',hits:[33,33,38]},
-    {ms:1500,rank:5,gear:'oathblade',kind:'hobgoblin-boss',hits:[38,38,44]},
+    // Starfall starts at the gauge's first third (one second) with no bonus yet; the bonus
+    // is spread over the remaining two seconds.
+    {ms:1000,rank:5,gear:'oathblade',kind:'goblin-shaman',hits:[25,25,29]},
+    {ms:1300,rank:5,gear:'oathblade',kind:'hobgoblin-boss',hits:[29,29,33]},
+    {ms:2000,rank:1,gear:'oathblade',kind:'hobgoblin-boss',hits:[28,28,32]},
+    {ms:2000,rank:3,gear:'oathblade',kind:'hobgoblin-boss',hits:[33,33,38]},
+    {ms:2000,rank:5,gear:'oathblade',kind:'hobgoblin-boss',hits:[38,38,44]},
     {ms:3000,rank:5,gear:'oathblade',kind:'ghoul-warrior',hits:[50,50,58]},
     {ms:8000,rank:5,gear:'bronze-blade',kind:'ghoul-warrior',hits:[58,58,66]},
-    {ms:1500,rank:1,gear:'oathblade',kind:'hobgoblin-boss',buffered:true,rear:true,hits:[36,36,41]},
+    {ms:2000,rank:1,gear:'oathblade',kind:'hobgoblin-boss',buffered:true,rear:true,hits:[36,36,41]},
   ];
   for(const {ms,rank,gear,kind,buffered,rear,hits} of cases){
     let now=0;
     const c=new WarriorV2Controller({durations,holdNow:()=>now});c.greatAttackLevel=rank;
-    if(ms===0)c.startAttack('judgment');
-    else{
+    {
       if(buffered)c.shieldPush();
       c.setAttackHeld(true);now=450;c.update(.45);
       if(ms>3000){now=3000;c.update(1);}
@@ -213,10 +251,10 @@ test('each displayed Starfall hit removes its equipped, rank- and release-scaled
 });
 
 test('release clamps charge and later samples or a duplicate release cannot change the damage or radius',()=>{
-  for(const [progress,scale] of [[-.2,1],[.5,1.5],[1.2,2]]){
+  for(const [progress,scale] of [[-.2,1],[2/3,1.5],[1.2,2]]){
     for(const buffered of [false,true]){
       const cast=new GreatAttackCast(1,5,!buffered,progress);
-      cast.release();cast.chargeProgress=1-progress;cast.release();
+      cast.release();assert.equal(cast.plain,progress<STARFALL_FROM);cast.chargeProgress=1-progress;cast.release();
       const sample={contacts:[]};
       cast.sample(1.1,sample,PLAYER_STRIKES.judgment[0],0,{x:0,y:0,z:0});
       const expected=[20,20,24].map(value=>value*scale);
@@ -240,7 +278,7 @@ test('the practice dummy displays three rounded Starfall numbers at ranks one, t
   const blade=[feet.asArray(),target.position.asArray()];
   let id=0;
   for(const [rank,expected] of [[1,[28,28,32]],[3,[33,33,38]],[5,[38,38,44]]]){
-    const cast=new GreatAttackCast(++id,rank,false,.5);
+    const cast=new GreatAttackCast(++id,rank,false,2/3);
     for(const elapsed of [0,.055,.11,.5]){
       const sample={actionId:id,elapsed,blade,contacts:[]};
       cast.sample(1.1+elapsed,sample,PLAYER_STRIKES.judgment[0],TOWN_ITEMS.oathblade.attack,feet);
@@ -261,7 +299,8 @@ test('interrupted input clears the rendered charge and camera, ordinary button r
     const c=new WarriorV2Controller({durations});c.greatAttackLevel=1;
     const events=[],world={v03:{greatAttackFrame:cast=>events.push(cast),story:{cancelGreatAttackFocus:()=>events.push('focus')}}};
     const input=create(new Set(),new Map(),c,world,true,()=>true,null,null);
-    const source='button:7';input.setAttackHeld(source,true,'touch');c.update(V2_HOLD_SECONDS);input.show(c.action.greatAttack);
+    // Held past the gauge's first third, so a release is Starfall rather than an ordinary Judgment.
+    const source='button:7';input.setAttackHeld(source,true,'touch');c.update(V2_HOLD_SECONDS);c.update(.75);input.show(c.action.greatAttack);
     if(cancel==='release'){input.setAttackHeld(source,false);input.cancelAttackInput(source,{preserveCompletedCharge:true});}
     else if(cancel==='lostpointercapture')input.cancelAttackInput(source,{preserveCompletedCharge:true});
     else if(cancel==='unrelated pointer')input.cancelAttackInput('mouse:52');
@@ -415,10 +454,13 @@ test('windup slows the world with the selected camera zoom and restores the view
   t.after(()=>story.dispose());
   let now=1000;t.mock.method(performance,'now',()=>now);
   story.start();const frame=()=>{now+=50;story.update(.05,{ready:true,mapId:'great-plains'});};
+  // The gauge's first third is still the ordinary heavy: no slow motion or zoom yet.
+  for(let i=0;i<4;i++)frame();almost(story.timeScale,1);almost(camera.fov,.85);
+  controller.action.greatAttack.chargeProgress=.5;
   for(let i=0;i<8;i++)frame();almost(story.timeScale,GREAT_ATTACK_SLOW);almost(camera.fov,.85*.8*.90);
   assert.deepEqual([camera.alpha,camera.beta,camera.radius],[1,2,8]);assert.equal(Object.hasOwn(camera,'screenArea'),true);
   controller.knockdown();story.cancelGreatAttackFocus();almost(camera.fov,.85);almost(story.timeScale,1);assert.equal(Object.hasOwn(camera,'screenArea'),false);
-  controller=heavy(1,{held:true});
+  controller=heavy(1,{held:true});controller.action.greatAttack.chargeProgress=.5;
   for(let i=0;i<8;i++)frame();
   controller.action.greatAttack.chargeProgress=1;frame();
   almost(story.timeScale,1);almost(camera.fov,.85*.8*.90);

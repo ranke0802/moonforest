@@ -1,5 +1,5 @@
 import { normalizeAttackSpeed } from './controller.js';
-import {GreatAttackCast,GREAT_ATTACK_CHARGE_SECONDS} from './v03/great-attack.js';
+import {GreatAttackCast,GREAT_ATTACK_CHARGE_SECONDS,STARFALL_FROM,starfallGather} from './v03/great-attack.js';
 import { JUDGMENT_CONTACT_END } from './player-strike-timings.js';
 export const V2_ATTACKS = ['slash', 'attack', 'judgment'];
 export const V2_COMBO = ['slash', 'attack'];
@@ -73,7 +73,9 @@ export class WarriorV2Controller {
     this.lastAttack=kind;this.comboRemaining=0;this.action={id:++this.serial,state:kind,time:0,elapsed:0,hitStop:0};
     if(!normal&&kind==='judgment'&&Number.isInteger(this.greatAttackLevel)&&this.greatAttackLevel>0){
       // A heavy buffered behind another action can already have received its keyup.
-      this.action.greatAttack=new GreatAttackCast(this.serial,this.greatAttackLevel,this.held&&this.holdTriggered,chargeProgress);
+      // Let go within the gauge's first third before it could start: an ordinary Judgment (no cast).
+      const held=this.held&&this.holdTriggered;
+      if(held||chargeProgress>=STARFALL_FROM)this.action.greatAttack=new GreatAttackCast(this.serial,this.greatAttackLevel,held,chargeProgress);
     }
     return true;
   }
@@ -97,7 +99,7 @@ export class WarriorV2Controller {
       const progress=this.holdTime/GREAT_ATTACK_CHARGE_SECONDS;
       if(this.queuedAttack==='judgment')this.queuedChargeProgress=progress;
       const cast=this.action?.greatAttack;
-      if(cast?.charging){cast.chargeProgress=progress;cast.progress=progress;}
+      if(cast?.charging){cast.chargeProgress=progress;cast.progress=starfallGather(progress);}
     }
     return readyAt;
   }
@@ -148,7 +150,11 @@ export class WarriorV2Controller {
     }else{
       // A short press fires on release; a completed hold never also fires a normal attack.
       this.syncHeldCharge();const tap=this.held&&!this.holdTriggered;
-      if(this.held&&this.holdTriggered)this.action?.greatAttack?.release();
+      if(this.held&&this.holdTriggered){
+        const cast=this.action?.greatAttack;cast?.release();
+        // Released within the gauge's first third: the crouch goes on as an ordinary Judgment.
+        if(cast?.plain)this.action.greatAttack=null;
+      }
       // 0.3 (2026-11-30, user): let go before the motion in front ends and the filled heavy is dropped;
       // the next press starts fresh. A heavy that is free to start now (nothing in front) still fires.
       if(this.heldHeavyOnly&&this.held&&this.holdTriggered&&this.queuedAttack==='judgment'&&(this.action||this.staggerRemaining>0||this.shieldHeld)){this.queuedAttack=null;this.queuedChargeProgress=0;}

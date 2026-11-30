@@ -547,7 +547,8 @@ export function createGreatAttackFx({scene,root,project,ground,now=()=>performan
     maximum.set(Math.max(grip.x,tip.x)+4.2,Math.max(grip.y,tip.y)+2.8,Math.max(grip.z,tip.z)+4.2);
     light.getBoundingInfo().reConstruct(minimum,maximum,light.getWorldMatrix());
     const windup=cast.charging, swing=windup?0:cast.progress;
-    if(Number.isFinite(cast.chargeProgress))lastCharge=cast.chargeProgress;
+    // The light gathers from the gauge's first third (great-attack.js STARFALL_FROM).
+    if(Number.isFinite(cast.chargeProgress))lastCharge=cast.gather??cast.chargeProgress;
     else if(windup)lastCharge=cast.progress;
     light.material.setVector3('grip',grip).setVector3('tip',tip).setFloat('charge',windup?lastCharge:Math.max(.5,lastCharge))
       .setFloat('clock',(stamp-chargeAt)/1000).setFloat('swing',swing);

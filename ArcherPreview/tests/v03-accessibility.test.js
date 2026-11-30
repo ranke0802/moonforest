@@ -139,7 +139,7 @@ test('reduced motion: Starfall windup keeps its slow motion but no zoom and no f
  const {WarriorV2Controller,V2_HOLD_SECONDS}=await import('../src/warrior-v2.js');
  const {GREAT_ATTACK_SLOW}=await import('../src/v03/great-attack.js');
  const durations={idle:2,run:1,attack:3,slash:1.5,judgment:4.33,shieldPush:2.37,dodge:2.46,knockdown:1.7,getUp:2};
- const heavy=()=>{const c=new WarriorV2Controller({durations});c.greatAttackLevel=1;c.setAttackHeld(true);c.update(V2_HOLD_SECONDS);return c;};
+ const heavy=()=>{const c=new WarriorV2Controller({durations});c.greatAttackLevel=1;c.setAttackHeld(true);c.update(V2_HOLD_SECONDS);c.action.greatAttack.chargeProgress=.5;return c;}; // past the gauge's first third
  const {document}=parseHTML('<main id="app"></main>');
  setupAccessibility({doc:document,view:device(false).view,storage:memory()});t0.after(disposeAccessibility);
  setAccessibility({motion:'on'});

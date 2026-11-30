@@ -5,6 +5,7 @@ import {createTitleScreen} from './title-screen.js';
 import {createSaveTransfer} from './save-transfer.js';
 import {createGreatAttackFx} from './great-attack-fx.js';
 import {createStarfallAura} from './starfall-aura.js';
+import {starfallGather} from './great-attack.js';
 import {createRewardCelebration} from './reward-celebration.js';
 import {playRewardCue} from './reward-cues.js';
 import {createGallery} from './gallery.js';
@@ -138,8 +139,10 @@ export function setupV03(api){
    if(greatAttackMap!==api.world?.mapId)resetGreatAttackFx();
    greatAttackMap=api.world?.mapId;
   }
-  greatAttackFx?.update(cast,blade,api.getPlayer?.()?.position);
-  starfallAura?.update(cast);
+  // Below the gauge's first third the crouch is still an ordinary heavy: no light gathers yet.
+  const shown=cast&&(!cast.charging||starfallGather(cast.chargeProgress)>0)?cast:null;
+  greatAttackFx?.update(shown,blade,api.getPlayer?.()?.position);
+  starfallAura?.update(shown);
  }
  const capeWanted=(()=>{try{return !!import.meta.env?.DEV||new URLSearchParams(view?.location?.search??'').get('cape')==='1';}catch{return false;}})();
  function bindCape(){

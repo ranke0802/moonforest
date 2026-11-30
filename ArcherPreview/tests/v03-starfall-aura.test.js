@@ -209,6 +209,9 @@ test('boot: rank 0 creates nothing; a learned Starfall prepares the aura on the 
  const shells=scene.meshes.filter(m=>m.name.startsWith(AURA_NAME_PREFIX));
  assert.equal(shells.length,2);assert.ok(scene.getMeshByName(AURA_HALO_NAME));
  shell.prepareGreatAttack(2);assert.equal(scene.meshes.filter(m=>m.name.startsWith(AURA_NAME_PREFIX)).length,2,'no duplicate on the per-frame call');
+ // The gauge's first third is the ordinary heavy: the aura waits for the third.
+ shell.greatAttackFrame(cast({level:2,chargeProgress:.3}),null);
+ assert.ok(shells.every(m=>!m.isEnabled(false)));
  shell.greatAttackFrame(cast({level:2,chargeProgress:.5}),null);
  assert.ok(shells.every(m=>m.isEnabled(false)));
  shell.resetGreatAttackFx();assert.ok(shells.every(m=>!m.isEnabled(false)));
