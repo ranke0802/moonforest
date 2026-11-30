@@ -99,7 +99,9 @@ void main(){
 function placeholder(){const data=new VertexData();data.positions=[0,0,0,.01,0,0,0,.01,0];data.normals=[0,0,1,0,0,1,0,0,1];data.uvs=[0,0,1,0,0,1];data.indices=[0,1,2];return data;}
 // The body mesh of her model: the skinned one with the most vertices.
 function bodyOf(container){let best=null;for(const mesh of container?.meshes??[]){if(!mesh?.skeleton||mesh.metadata?.moonforestOutline)continue;if(!best||(mesh.getTotalVertices?.()??0)>(best.getTotalVertices?.()??0))best=mesh;}return best;}
-export function limbTextureOf(mesh){const material=mesh?.material;return material?.albedoTexture??material?.diffuseTexture??null;}
+// Her colour map: the loader's material (the source keeps it; her clones wear the paint material),
+// or the paint material's own sampler if the source ever wears it.
+export function limbTextureOf(mesh){const material=mesh?.material;return material?.albedoTexture??material?.diffuseTexture??material?._textures?.paintSampler??null;}
 // Which limb each row of the stand-in's layout gets: the low rows the foot, the rest the arms in turn.
 export function limbSlots(layout,types=ELENA_LIMBS.types){
  const used=types.map(()=>0),slots=[];let turn=0;
