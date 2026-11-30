@@ -73,7 +73,7 @@ function fixture(t,{storage=saved(),character='warrior-v3'}={}){
   engine,setFrameWorkContext,releaseNpcInteriorInkResources,prepareFixedLayouts,fixedLayoutsForCharacter,applyAdaptiveRange,
   adaptivePerformance:{settings:{rangeScale:1}},effectivePlainsView:value=>value,applyAdaptiveShadows:noop,
   mapResourceInspector:{begin:noop,captureReady:noop},preloadMapMonsters:async()=>{},settleWorldBehindCover:async()=>{},
-  townServices:null,characterMenu:null,contextRecovery:null,meleeAim:null,lungeState:{},swordTrail:null,
+  townServices:null,characterMenu:null,contextRecovery:null,meleeAim:null,jumpPose:null,lungeState:{},swordTrail:null,
   staminaNoticeAnchor:{reset:noop,dispose:noop,setOffset:noop},
   assertFrameHealthy:noop,initialCharacter:character,isWorldCharacter,worldSpawn,VILLAGE_SPAWN,replaceWorldMap,carryPortalPose,applyPlainsViewDistance,plainsViewDistanceControl:{value:2},
   createMapTransition:options=>createMapTransition({...options,frame:async()=>{}}),

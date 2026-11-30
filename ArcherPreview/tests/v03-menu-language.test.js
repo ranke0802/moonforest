@@ -26,7 +26,7 @@ const PACKS={ko,en,ja,vi,zh};
 const byText=(parent,selector,label)=>{const node=[...parent.querySelectorAll(selector)].find(el=>el.textContent===label);assert.ok(node,'control: '+label);return node;};
 const latinWord=/[A-Za-z]{3,}/,hangul=/[가-힣]/;
 // Key caps are printed as on the keyboard in every language (the Korean lessons say Space too).
-const keyCaps=/\bSpace\b/g;
+const keyCaps=/\b(?:Space|Shift)\b/g;
 // Everything a player can read or hear: text, labels and tooltips.
 function readable(node){
  const parts=[node.textContent];
