@@ -61,6 +61,8 @@ class Rig:
             s.hinge_sign[side + 'Knee'] = s._probe_knee(side)
             s.hinge_sign[side + 'Elbow'] = s._probe_elbow(side)
         s.idle = measure(s, s.base)
+        # toe push pivot (ToeRoll): the toe tip unless a caller measures the front of the sole
+        s.toe_pivot = {side: T(s.base, MX + side + 'Toe_End') for side in ('Left', 'Right')}
         # blade direction (grip -> tip) in the right hand's frame, from the sword mesh in the idle pose
         sw = bpy.data.objects['Golden_Oathblade']; s._show_base()
         hand = s.a.matrix_world @ s.a.pose.bones[MX + 'RightHand'].matrix
@@ -206,7 +208,50 @@ for _s in SIDES:
     DEFAULTS.update({_s + k: 0.0 for k in (
         'ThighAzD', 'ThighElD', 'ThighOut', 'KneeD', 'Ankle', 'Toe',
         'FootX', 'FootY', 'FootZ', 'HeelLift', 'KneePole',
-        'Clav', 'ArmAzD', 'ArmElD', 'ArmTwist', 'ElbowD', 'WristFlex', 'WristDev', 'WristTwist')})
+        'Clav', 'ArmAzD', 'ArmElD', 'ArmTwist', 'ElbowD', 'WristFlex', 'WristDev', 'WristTwist', 'ToeRoll')})
+    # per-leg planted weight (1 planted IK, 0 free FK, between: the foot peels off); -1 = follow legMode
+    DEFAULTS[_s + 'LegIK'] = -1.0
+
+def leg_pose(rig, P, v, side, sg, planted, L, F, U, feet_idle, ankle_toe):
+    """One leg: free (FK thigh direction, knee twist and bend) or planted (IK to the idle foot moved
+    by FootX/Y/Z, heel lifted about the ball, then rolled over the toe pivot)."""
+    idle = rig.idle
+    up, leg, foot = MX + side + 'UpLeg', MX + side + 'Leg', MX + side + 'Foot'
+    if not planted:
+        az = idle[side + 'ThighAz'] + v[side + 'ThighAzD']; el = idle[side + 'ThighEl'] + v[side + 'ThighElD']
+        aim(rig, P, up, leg, dir_from(L, F, U, sg, az, el))
+        # knee direction: hinge axis toward the pelvis side axis, turned outwards by ThighOut
+        thigh = (T(P, leg) - T(P, up)).normalized()
+        want = Quaternion(thigh, math.radians(-sg * (idle[side + 'Out'] + v[side + 'ThighOut']))) @ L
+        twist_to(rig, P, up, leg, rig.knee_axis(P, side), want)
+        set_hinge(rig, P, side, 'Knee', idle[side + 'Knee'] + v[side + 'KneeD'])
+    else:
+        ank0, fq0, toe0 = feet_idle[side]
+        off = Vector((v[side + 'FootX'], v[side + 'FootY'], v[side + 'FootZ']))
+        # heel lift rotates the idle foot about the ball of the foot (toe base)
+        axis = (toe0 - ank0).cross(Vector((0, 0, 1))).normalized()
+        lift = Quaternion(axis, math.radians(-v[side + 'HeelLift']))
+        ank_t = toe0 + off + lift @ (ank0 - toe0); foot_q = lift @ fq0
+        toe_q = rig.base[MX + side + 'ToeBase'].to_quaternion()
+        if abs(v[side + 'ToeRoll']) > 1e-7:
+            # toe push: the whole foot turns about the front of the sole (rig.toe_pivot), lifting the ball
+            piv = rig.toe_pivot[side] + off
+            roll = Quaternion(axis, math.radians(-v[side + 'ToeRoll']))
+            ank_t = piv + roll @ (ank_t - piv); foot_q = roll @ foot_q; toe_q = roll @ toe_q
+        if (ank_t - T(P, foot)).length > 1e-5:
+            for _ in range(4):
+                leg_ik(rig, P, side, ank_t)
+        # knee direction: turn the leg about the hip-ankle line (positive = knee outwards)
+        rot_sub(rig, P, up, (ank_t - T(P, up)), -sg * v[side + 'KneePole'], pivot=T(P, up))
+        q = foot_q @ P[foot].to_quaternion().inverted()
+        if abs(q.angle) > 1e-6: rot_sub_q(rig, P, foot, q)
+        toe = MX + side + 'ToeBase'
+        q = toe_q @ P[toe].to_quaternion().inverted()
+        if abs(q.angle) > 1e-6: rot_sub_q(rig, P, toe, q)
+    if ankle_toe:
+        ax = rig.knee_axis(P, side)
+        rot_sub(rig, P, foot, ax, v[side + 'Ankle'])
+        rot_sub(rig, P, MX + side + 'ToeBase', ax, v[side + 'Toe'])
 
 def build(rig, c):
     """Pose (armature-space bone matrices) for control dict c (missing = default)."""
@@ -232,35 +277,27 @@ def build(rig, c):
     # heel lift rolls the foot over the ball (toe joint), and the toes stay flat on the ground
     feet_idle = {s: (T(rig.base, MX + s + 'Foot'), rig.base[MX + s + 'Foot'].to_quaternion(), T(rig.base, MX + s + 'ToeBase')) for s in SIDES}
     for side, sg in SIDES.items():
-        up, leg, foot = MX + side + 'UpLeg', MX + side + 'Leg', MX + side + 'Foot'
-        if v['legMode'] < 0.5:
-            az = idle[side + 'ThighAz'] + v[side + 'ThighAzD']; el = idle[side + 'ThighEl'] + v[side + 'ThighElD']
-            aim(rig, P, up, leg, dir_from(L, F, U, sg, az, el))
-            # knee direction: hinge axis toward the pelvis side axis, turned outwards by ThighOut
-            thigh = (T(P, leg) - T(P, up)).normalized()
-            want = Quaternion(thigh, math.radians(-sg * (idle[side + 'Out'] + v[side + 'ThighOut']))) @ L
-            twist_to(rig, P, up, leg, rig.knee_axis(P, side), want)
-            set_hinge(rig, P, side, 'Knee', idle[side + 'Knee'] + v[side + 'KneeD'])
+        w = v[side + 'LegIK']
+        if w < 0:
+            # legacy: one switch for both legs, ankle / toe controls on top of either mode
+            leg_pose(rig, P, v, side, sg, v['legMode'] >= 0.5, L, F, U, feet_idle, True)
+        elif w >= 1 - 1e-6:
+            leg_pose(rig, P, v, side, sg, True, L, F, U, feet_idle, False)
+        elif w <= 1e-6:
+            leg_pose(rig, P, v, side, sg, False, L, F, U, feet_idle, True)
         else:
-            ank0, fq0, toe0 = feet_idle[side]
-            off = Vector((v[side + 'FootX'], v[side + 'FootY'], v[side + 'FootZ']))
-            # heel lift rotates the idle foot about the ball of the foot (toe base)
-            axis = (toe0 - ank0).cross(Vector((0, 0, 1))).normalized()
-            lift = Quaternion(axis, math.radians(-v[side + 'HeelLift']))
-            ank_t = toe0 + off + lift @ (ank0 - toe0); foot_q = lift @ fq0
-            if (ank_t - T(P, foot)).length > 1e-5:
-                for _ in range(4):
-                    leg_ik(rig, P, side, ank_t)
-            # knee direction: turn the leg about the hip-ankle line (positive = knee outwards)
-            rot_sub(rig, P, up, (ank_t - T(P, up)), -sg * v[side + 'KneePole'], pivot=T(P, up))
-            q = foot_q @ P[foot].to_quaternion().inverted()
-            if abs(q.angle) > 1e-6: rot_sub_q(rig, P, foot, q)
-            toe = MX + side + 'ToeBase'
-            q = rig.base[toe].to_quaternion() @ P[toe].to_quaternion().inverted()
-            if abs(q.angle) > 1e-6: rot_sub_q(rig, P, toe, q)
-        ax = rig.knee_axis(P, side)
-        rot_sub(rig, P, foot, ax, v[side + 'Ankle'])
-        rot_sub(rig, P, MX + side + 'ToeBase', ax, v[side + 'Toe'])
+            # a foot leaving (or reaching) the ground: blend the planted and the free leg per bone
+            # in parent space (rotations slerped down the chain), so the foot peels off smoothly
+            Pk = dict(P); Pf = dict(P)
+            leg_pose(rig, Pk, v, side, sg, True, L, F, U, feet_idle, False)
+            leg_pose(rig, Pf, v, side, sg, False, L, F, U, feet_idle, True)
+            for b in rig.sub[MX + side + 'UpLeg']:
+                par = rig.parent[b]
+                lk = Pk[par].inverted() @ Pk[b]; lf = Pf[par].inverted() @ Pf[b]
+                tk, qk, sk = lk.decompose(); tf, qf, sf = lf.decompose()
+                if qk.dot(qf) < 0: qf = -qf
+                lb = Matrix.LocRotScale(tf.lerp(tk, w), qf.slerp(qk, w), sf.lerp(sk, w))
+                P[b] = P[par] @ lb
     # arms
     cL, cF, cU = chest(P)
     for side, sg in SIDES.items():
