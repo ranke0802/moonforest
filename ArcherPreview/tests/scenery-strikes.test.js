@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {MeshBuilder,NullEngine,Scene,TransformNode,Vector3} from '@babylonjs/core';
+import {createDestruction} from '../src/v03/destruction.js';
+import {DESTRUCTIBLES} from '../src/v03/data/destructibles.js';
 import {createSceneryStrikes,strikeMaterial} from '../src/scenery-strikes.js';
 import {createPlayerCombatLock} from '../src/v03/player-combat-lock.js';
 import {WarriorV2Controller} from '../src/warrior-v2.js';
@@ -87,4 +89,44 @@ test('only the contacted instance reacts, once per swing; geometry, pool and mat
   assert.equal(strikeMaterial({asset:'well',kind:'landmark'}),'stone');
   assert.equal(strikeMaterial({asset:'chapel',kind:'building'}),'stone');
   fx.dispose();scene.dispose();engine.dispose();
+});
+
+test('standing finisher reaches the low forest stone only in front and through a clear path',async t=>{
+  const engine=new NullEngine(),scene=new Scene(engine);
+  const target=DESTRUCTIBLES.find(row=>row.kind==='stone');
+  const {x,z}=target;
+  function box(id,kind,atZ,width,height,depth){
+    const mesh=MeshBuilder.CreateBox(id,{width,height,depth},scene);
+    mesh.position.set(x,height/2,atZ);mesh.computeWorldMatrix(true);
+    const bounds=mesh.getBoundingInfo().boundingBox;
+    return {root:mesh,meshes:[mesh],placement:{id,asset:id,kind},min:bounds.minimumWorld,max:bounds.maximumWorld};
+  }
+  const stone=box(target.id,'rock',z,1,.72,.8),fence=box('rail-fence','fence',z+.64,1,.98,.12);
+  const cell={min:stone.min,max:fence.max,records:[stone,fence]};
+  const world={scene,mapId:target.mapId,villagePrepared:{records:cell.records,assets:new Map()},
+    villageVisibility:{cells:new Map([[0,cell]])}};
+  const broken=[];
+  world.destruction=createDestruction(world,{progress:{has:()=>false,destroy:(_,id)=>broken.push(id)},
+    publish:()=>false,visualFactory:()=>({prepare:()=>true,collapse:()=>true,dispose(){}})});
+  world.destruction.enter();
+  const fx=createSceneryStrikes(world,{play(){}});
+  t.after(()=>{fx.dispose();world.destruction.dispose();scene.dispose();engine.dispose();});
+  await new Promise(resolve=>setImmediate(resolve));
+  let id=0;
+  function swing({heading=Math.PI,range=1.1,state='judgment',heavy=true,charged=false}={}){
+    const player=new Vector3(x,0,z+range),blade=[[x,1.25,z+.6],[x,1.5,z-.3]];
+    return fx.hit({actionId:++id,contacts:[{blade,window:{heavy}}]},state,player,false,charged,heading);
+  }
+  assert.equal(swing(),null,'fence intercepts the downward reach');
+  fence.root.setEnabled(false);
+  for(const options of [{heading:0},{heading:Math.PI/2},{range:3},{state:'attack'},{heavy:false},{charged:true}]){
+    assert.equal(swing(options),null,JSON.stringify(options));
+  }
+  world.navigation={segmentObstacles:()=>[{id:'other-wall',x,z:z+.9,radius:.13,height:2,shape:'circle'}]};
+  assert.equal(swing(),null,'intervening collision wall');
+  world.navigation=null;
+  assert.deepEqual(broken,[]);
+  assert.equal(swing(),'breakable');
+  assert.deepEqual(broken,[target.id]);
+  assert.equal(swing(),null,'already destroyed');
 });

@@ -1631,7 +1631,8 @@ try {
     const contactsStart=frameDiagnostics.mark();
     if(sample?.contacts.length && world.sceneryStrikes && world.v03?.playing && !world.v03.story?.sceneActive &&
        !loadingAsset && !mapTransition?.busy && boss.playerAlive && !controller.captured && !controller.staggerRemaining){
-      const surface=world.sceneryStrikes.hit(sample,combatResult.state,actor.position,!boss.combatCount,!!combatResult.greatAttack);
+      const surface=world.sceneryStrikes.hit(sample,combatResult.state,actor.position,!boss.combatCount,!!combatResult.greatAttack,
+        combatResult.state==='judgment'?strikeHeading(combatResult.state):undefined);
       if(surface)boss.combat.onBladeContact?.(sample.actionId);
       if(surface==='stone'&&controller.deflectSword(sample.actionId)){
         sample=null;strikeSampler.reset();swordTrail?.clear();

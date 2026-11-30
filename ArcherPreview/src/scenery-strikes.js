@@ -21,11 +21,25 @@ export function contactMesh(world,record,mesh) {
   return asset?.tiers?.get(2)?.meshes[i]??mesh.sourceMesh??mesh;
 }
 
+function nearestSceneryFace(world,records,{ray,inverse,local}) {
+  let hit=null;
+  for (const record of records) {
+    if(record.authoredSuppressed||!record.root.isEnabled()||!ray.intersectsBoxMinMax(record.min,record.max))continue;
+    for(const mesh of record.meshes) {
+      const matrix=mesh.getWorldMatrix(),proxy=contactMesh(world,record,mesh);
+      matrix.invertToRef(inverse);Ray.TransformToRef(ray,inverse,local);
+      const pick=proxy.intersects(local,false,undefined,false,matrix);
+      if(pick.hit && pick.distance<=ray.length+.001 && (!hit||pick.distance<hit.distance))
+        hit={record,point:pick.pickedPoint,distance:pick.distance};
+    }
+  }
+  return hit;
+}
+
 // Short blade segments in their actual animation window. Sample the swept
 // surface too, so a low frame rate need not land a frame exactly on a fence.
-function bladeContact(world,records,sample,{ray,local,inverse,end}) {
-  const origin=ray.origin;
-  let hit=null;
+function bladeContact(world,records,sample,scratch) {
+  const {ray,end}=scratch,origin=ray.origin;
   for (const {blade,previous=blade} of sample.contacts) {
     const travel=Math.max(endpointDistance(previous[0],blade[0]),endpointDistance(previous[1],blade[1]));
     const steps=Math.max(1,Math.min(6,Math.ceil(travel/.16)));
@@ -35,16 +49,7 @@ function bladeContact(world,records,sample,{ray,local,inverse,end}) {
       end.subtractToRef(origin,ray.direction);
       ray.length=ray.direction.length();if(ray.length<1e-5)continue;
       ray.direction.scaleInPlace(1/ray.length);
-      for (const record of records) {
-        if(record.authoredSuppressed||!record.root.isEnabled()||!ray.intersectsBoxMinMax(record.min,record.max))continue;
-        for(const mesh of record.meshes) {
-          const matrix=mesh.getWorldMatrix(),proxy=contactMesh(world,record,mesh);
-          matrix.invertToRef(inverse);Ray.TransformToRef(ray,inverse,local);
-          const pick=proxy.intersects(local,false,undefined,false,matrix);
-          if(pick.hit && pick.distance<=ray.length+.001 && (!hit||pick.distance<hit.distance))
-            hit={record,point:pick.pickedPoint,distance:pick.distance};
-        }
-      }
+      const hit=nearestSceneryFace(world,records,scratch);
       if(hit)return hit;
     }
   }
@@ -222,7 +227,7 @@ export function createSceneryStrikes(world,audio) {
   }
   const observer=world.scene.onDisposeObservable.addOnce(leave);
   return {
-    hit(sample,state,player,leavesAllowed,radialCast=false){
+    hit(sample,state,player,leavesAllowed,radialCast=false,heading){
       if(!sample?.contacts?.length||state==='shieldPush')return null;
       if(action!==sample.actionId){
         action=sample.actionId;spent=false;fromX=Infinity;
@@ -243,7 +248,19 @@ export function createSceneryStrikes(world,audio) {
         }
       }
       if(!near.length)return null;
-      const hit=bladeContact(world,near,sample,scratch);
+      let hit=bladeContact(world,near,sample,scratch);
+      if(!hit && world.destruction && state==='judgment' && !radialCast && Number.isFinite(heading) &&
+        sample.contacts.some(contact=>contact.window?.heavy) &&
+        near.some(record=>world.destruction.reachableLowStone(record,player))){
+        // The standing finisher passes above knee-high stones. Test its short downward reach
+        // against actual surfaces so a fence or another prop in front still takes precedence.
+        const {ray}=scratch;
+        ray.origin.set(player.x,player.y+.9,player.z);
+        ray.direction.set(Math.sin(heading),-.55,Math.cos(heading)).normalize();
+        ray.length=1.65;
+        const low=nearestSceneryFace(world,near,scratch);
+        if(low && world.destruction.reachableLowStone(low.record,player))hit=low;
+      }
       if(!hit)return null;
       const {record,point}=hit,material=strikeMaterial(record.placement,record.instance?.assetId??record.placement.asset);
       spent=true;

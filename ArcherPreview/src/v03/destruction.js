@@ -105,6 +105,11 @@ export function createDestruction(world,{storage,onNavigationChanged,progress=cr
 
   return {
     enter,leave,recordInstalled,
+    reachableLowStone(record,player){
+      const entry=current?.entries.get(record.placement.id);
+      return entry?.target.kind==='stone' && current.id===world.mapId &&
+        !current.destroyed.has(entry.target.id) && inBlast(world,record,entry.target,player,1.5);
+    },
     melee(record,sample,player,radialCast=false,contactPoint){
       const map=current,entry=map?.entries.get(record.placement.id);
       if(!entry||sample.actionId==null||map.id!==world.mapId||map.destroyed.has(entry.target.id))return false;
