@@ -75,7 +75,7 @@ test('ending the talk or Escape never rests',async()=>{
 });
 
 test('a quest line with him comes first under 대화하기 (marked), as with the smith; the quest completes without resting',async()=>{
- for(const [quest,step,dialogue,next] of [['M01',0,'inn-arrive','M10']]){
+ for(const [quest,step,dialogue,next] of [['M01',1,'inn-arrive','M10']]){
   const v=inn({quest,step});
   try{
    await v.open();

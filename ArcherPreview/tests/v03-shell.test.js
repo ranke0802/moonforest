@@ -633,6 +633,8 @@ test('quest log: defeat counts, multi-target talks in any order, reach, persiste
  const again=createQuestLog({quests:QUESTS,storage:store});assert.equal(again.load(),true);assert.equal(again.step().id,'wagon');
  log.notify({type:'talk',npc:'driver'});assert.equal(log.dialogueFor('driver'),'driver-thanks');log.notify({type:'talk',npc:'driver'});assert.equal(log.notify({type:'reach',map:'great-plains'}).changed,false);
  assert.equal(log.notify({type:'reach',map:'village'}).questDone,'M00');assert.equal(log.quest().id,'M01');
+ assert.equal(log.notify({type:'talk',npc:'innkeeper'}).changed,false,'Jeffrey at the gate first (2026-11-30)');
+ assert.equal(log.notify({type:'talk',npc:'youth'}).stepDone,true);
  assert.equal(log.notify({type:'talk',npc:'innkeeper'}).questDone,'M01');
  // 2026-11-27 homecoming line: father → chief → father → Jeffrey (bear) → herbalist → chief → forest → Jeffrey → cave.
  assert.equal(log.notify({type:'talk',npc:'chief'}).changed,false,'the father first');assert.equal(log.notify({type:'talk',npc:'foster-father'}).questDone,'M10');
@@ -689,6 +691,9 @@ test('story: first fight coaching, driver talk, village cast, rest effect and sa
  // each allowing only its own action.
  assert.equal(h.shell.allows('move'),true);assert.equal(h.shell.allows('attack'),false);assert.equal(h.shell.allows('camera'),false);
  assert.equal(h.document.documentElement.dataset.v03Lock,'camera attack dodge guard potion');
+ // The scene's order (2026-11-30): the guide line in the centre says it first, then the lesson takes the line.
+ assert.equal(hud('.v03-hint-what').textContent,'마부를 지켜라');assert.equal(hud('.v03-hint-how').hidden,true);
+ await new Promise(resolve=>setTimeout(resolve,2900));h.shell.update(.016);
  assert.equal(hud('.v03-hint-what').textContent,'이동');assert.equal(hud('.v03-hint-how').textContent,'W A S D','what to do and how are two lines, never one joined string');
  h.controller.state='slash';h.shell.update(.016);assert.match(hud('.v03-hint').textContent,/^이동/,'attacking early does not skip the movement lesson');
  h.controller.state='idle';const from={...h.player.position};h.player.position={...from,x:from.x+2};h.shell.update(.016);assert.match(hud('.v03-hint').textContent,/^이동/,'a couple of steps are not enough: the walk lasts eight metres');
@@ -768,12 +773,18 @@ test('story: first fight coaching, driver talk, village cast, rest effect and sa
  h.shell.update(.016);assert.equal(hud('.v03-dialogue').hidden,false,'one line on arriving home');assert.equal(hud('.v03-quest-title').textContent,'늑대와 마차');
  key('KeyE');await settle();h.shell.update(.016);
  assert.equal(hud('.v03-quest-title').textContent,'달빛 여관');assert.ok(h.log.includes('startWorld'),'the world wakes after the opening quest');assert.equal(h.made[0].disposed,true);assert.deepEqual(h.made.slice(1).map(v=>v.id),NPCS.filter(npc=>npc.map==='village').map(npc=>npc.id));
- assert.deepEqual(h.marks.at(-1),[{x:-3.4,z:10.6,glyph:'?'}],'the innkeeper carries a ? on the minimap');
+ assert.deepEqual(h.marks.at(-1),[{x:-4.3,z:53.2,glyph:'?'}],'Jeffrey at the gate carries the ? first (2026-11-30)');
  assert.equal(h.save.meta().title,'달빛 여관');
  // The quest's end is a guide card (not the banner in the middle): title, the quest, what comes next.
  h.shell.update(.016);assert.equal(hud('.v03-tip-title').textContent,'퀘스트 완료');assert.equal(hud('.v03-tip-lead').textContent,'늑대와 마차');assert.equal(hud('.v03-tip-text').textContent,'다음 · 달빛 여관');assert.doesNotMatch(hud('.v03-banner').textContent,/완료/);
  // Arriving in the village shows its name in the middle of the screen.
  assert.equal(hud('.v03-place-name').textContent,'몬트하임 마을');assert.equal(hud('.v03-place').hidden,false);assert.ok(hud('.v03-place').classList.contains('is-shown'));
+ // A light hello at the gate first: his reunion, then the pointer to the inn (2026-11-30).
+ h.player.position={x:-4.3,z:53.2};h.shell.update(.016);assert.match(hud('.v03-prompt').getAttribute('aria-label'),/제프리/);
+ key('KeyE');await settle();
+ for(let i=0;i<DIALOGUES['youth-greet'].length+DIALOGUES['jeffrey-gate'].length;i++){key('KeyE');await settle(2);}await settle();
+ h.shell.update(.016);assert.equal(hud('.v03-dialogue').hidden,true);assert.equal(hud('.v03-quest-objective').textContent,'여관 주인과 이야기하기');
+ assert.deepEqual(h.marks.at(-1),[{x:-3.4,z:10.6,glyph:'?'}],'then the innkeeper carries the ? on the minimap');
  h.player.position={x:-3.4,z:10.6};h.shell.update(.016);assert.equal(hud('.v03-prompt').getAttribute('aria-label'),'여관 주인과 이야기하기');assert.equal(hud('.v03-prompt-mark').hidden,true);assert.equal(h.document.documentElement.dataset.v03Cursor,'talk','the cursor offers a conversation');hud('.v03-prompt').dispatchEvent(new h.window.Event('click',{bubbles:true,cancelable:true}));await settle();
  // The first meeting: the innkeeper's reunion comes before his choices (as with the smith and herbalist),
  // then 대화하기 plays his quest line, which does not rest by itself (2026-11-27).
@@ -854,7 +865,7 @@ test('errands: a first greeting once, an errand offered after its main quest, th
  const story=h.shell.story,hud=sel=>h.document.querySelector(sel),key=code=>h.document.dispatchEvent(Object.assign(new h.window.Event('keydown',{bubbles:true,cancelable:true}),{code}));
  assert.equal(typeof townEvent,'function','the story listens to village services while it plays');
  // Up to the father's talk (M10) by events (the talks themselves are covered by the story test above).
- for(const event of [{type:'defeat',kind:'wolf'},{type:'talk',npc:'driver'},{type:'talk',npc:'driver'},{type:'reach',map:'village'},{type:'talk',npc:'innkeeper'}])story.log.notify(event);
+ for(const event of [{type:'defeat',kind:'wolf'},{type:'talk',npc:'driver'},{type:'talk',npc:'driver'},{type:'reach',map:'village'},{type:'talk',npc:'youth'},{type:'talk',npc:'innkeeper'}])story.log.notify(event);
  h.state.mapId='village';h.state.character='warrior-v3';for(let i=0;i<3;i++)h.shell.update(.016);await settle();
  const talk=async(id,lines)=>{
   const member=h.shell.inspect().story.cast.find(row=>row.id===id);h.player.position={x:member.x,z:member.z};h.shell.update(.016);

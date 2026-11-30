@@ -14,7 +14,7 @@ import {keepOnScreen} from './guide-on-screen.js';
 import {createHudOccupancy} from './hud-occupancy.js';
 import {createGuideTrack} from './guide-track.js';
 import {PLAINS_MONSTER_GROUPS} from '../plains-monster-spawns.js';
-import {portraitFor,isFullBodyPortrait} from './portraits.js';
+import {portraitFor} from './portraits.js';
 import {t,speaker} from './i18n.js';
 import {SERVICE_MENUS,STORY_SERVICES,serviceMenu} from './service-menu.js';
 import {clearAlpha} from './title-camera.js';
@@ -56,7 +56,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  // A quest's reward pick (QUESTS choice, 2026-11-27): {questId: optionId}, per record.
  const PICK_KEY='v03-reward-pick-v1';let pickKey=PICK_KEY;
  const PAGE_KEY='v03-quest-page-v1';let pageKey=PAGE_KEY,questPage=null,firstErrand=null;// firstErrand: the panel's first errand page (refreshErrands)
- const dialogue=createDialogue({doc,portraitFor,fullBody:isFullBodyPortrait});
+ const dialogue=createDialogue({doc,portraitFor});
  // Warm the art cache so the first line never shows an empty frame.
  for(const npc of content.NPCS??[]){const art=portraitFor(npc.name);if(art&&view?.Image){const image=new view.Image();image.decoding='async';image.src=art;}}
  const hud=createPlayHud({doc,onInteract:()=>interact(),onQuestPage:id=>selectPage(id)});
@@ -788,7 +788,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
    // youth): asked, first line shown, closed, then reward/saved from emit().
    stage=questLine&&stageMark?'talk:'+log.quest()?.id+'/'+log.step()?.id:null;
    if(stage)stageMark(stage);
-   const playing=dialogue.play(lines,{skippable:true});if(stage&&dialogue.open)stageMark(stage+':line1');
+   const playing=dialogue.play(lines);if(stage&&dialogue.open)stageMark(stage+':line1');
    if(questLine?.startsWith('journal-')&&dialogue.open)onScene?.(questLine);
    const played=await playing;if(stage)stageMark(stage+(played?':end':':cancel'));
    if(played&&!disposed){
@@ -800,7 +800,9 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
     if(disposed)return;
     if(heave&&startLift(member)){}else if(questLine)emit({type:'talk',npc:member.npc.id});
     if(!member.npc.clue)markGreeted(npc);afterErrandTalk(errand,npc);
-    if(member.npc.id==='driver'&&(questLine==='driver-thanks'||log.quest()?.id!=='M00'||log.step()?.id==='road'))api.offerMount?.();
+    // The horse (2026-11-30, user): the foster father kept the foal she left behind and hands it over at
+    // the first visit (M10); after that, a talk with him gives it to a record that has none yet.
+    if(member.npc.id==='foster-father'&&(questLine==='instructor-call'||log.isDone('M10')&&api.ownsMount?.()===false))api.offerMount?.();
    }
   }
   talking=true;hud.setPrompt(null);api.input.setSuspended(true);
@@ -1208,7 +1210,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   if(fallen.state==='thrown')fallen.time=Math.max(fallen.time,DRIVER_DOWN.throwSeconds);
   // The scene state outlives the map: drop what it borrowed (CLAUDE.md, memory review 4).
   scene.wolf=null;scene.driver=null;scene.points=null;
-  hud.setCaption(null);clearBubble();api.input.setSuspended(false);hud.flash(t('scene.protect'));coachState.alpha=camera?.alpha??coachState.alpha;
+  hud.setCaption(null);clearBubble();api.input.setSuspended(false);hud.guide(t('scene.protect'));coachState.alpha=camera?.alpha??coachState.alpha;
  }
  // ----- the wagon's own collision -----
  // The map's placed wagon does not collide (its box was the rotated model's
@@ -1751,6 +1753,8 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   // combat-feel.js: a one-time tip by its when (TIPS), and the short banner line.
   tip(when){if(started)trigger(when);},
   flash(text,options){if(started&&!disposed)hud.flash(text,options);},
+  // What the player must do or why an action failed: the centre guide line (play-hud.js guide()).
+  guide(text,options){if(started&&!disposed)hud.guide(text,options);},
   // The top-centre lane (play-hud.js), for the level-up banner in boot.js.
   bannerBusy(){return hud.bannerBusy();},holdBanner(seconds){hud.holdBanner(seconds);},
   // Touch layout only (the card is at the top there): the quest's end card goes before the

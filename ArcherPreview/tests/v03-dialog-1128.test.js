@@ -225,25 +225,20 @@ test('first gesture: a non-activating touch pointerdown no longer drops the list
  delete view.__v03BlipArmed;resetTextBlip();
 });
 
-// 2026-11-29 (checklist U21): a talk with a person can be skipped (button or Escape); every line
-// still counts as played. Cutscene lines (not skippable) show no button.
-test('a talk can be skipped whole; a cutscene cannot',async()=>{
+// 2026-11-30 (user): no talk can be skipped any more (skipping lost the story). No skip
+// button, and Escape leaves the lines where they are; the story plays talks plainly.
+test('a talk has no skip: no button, Escape does nothing',async()=>{
  const {document}=dom(),later=fn=>{fn();return ()=>{};};
  const dialogue=createDialogue({doc:document,later,trusted:()=>false,blip:null});
  const script=[{who:'촌장',text:'하나'},{who:'촌장',text:'둘'},{who:'촌장',text:'셋'}];
- const skip=()=>document.querySelector('.v03-dialogue-skip');
  const escape=()=>{const e=new document.defaultView.Event('keydown',{bubbles:true,cancelable:true});Object.defineProperty(e,'code',{value:'Escape'});Object.defineProperty(e,'repeat',{value:false});document.dispatchEvent(e);};
- let played=dialogue.play(script,{skippable:true});
- assert.equal(skip().hidden,false);assert.equal(skip().textContent,t('dialogue.skip'));
- skip().click();assert.deepEqual(await played,script,'every line counts as played');
- assert.equal(dialogue.open,false);assert.equal(skip().hidden,true);
- played=dialogue.play(script,{skippable:true});escape();
- assert.deepEqual(await played,script,'Escape skips too');
- played=dialogue.play(script);assert.equal(skip().hidden,true,'a cutscene has no skip');
- escape();assert.equal(dialogue.open,true,'Escape does not skip a cutscene');
+ const played=dialogue.play(script);
+ assert.equal(document.querySelector('.v03-dialogue-skip'),null);
+ escape();assert.equal(dialogue.open,true,'Escape does not end a talk');
  dialogue.cancel();assert.equal(await played,null);
- played=dialogue.play([script[0]],{skippable:true});assert.equal(skip().hidden,true,'one line: nothing to skip');dialogue.cancel();await played;
  dialogue.dispose();
+ const story=readFileSync(new URL('../src/v03/story.js',import.meta.url),'utf8');
+ assert.doesNotMatch(story,/skippable/);
 });
 
 // U31 (2026-11-29): continuing a record covered the trip to its map in plain black; the

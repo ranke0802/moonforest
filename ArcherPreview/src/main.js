@@ -600,7 +600,7 @@ function updateButtons() {
   const rejected=controller?.staminaRejectSerial??0, liveTown=world?.v03?.playing?townServices:null;
   const potionCount=liveTown?liveTown.remaining:boss?.potions.remaining??3,canDrink=liveTown?liveTown.canDrink():boss?.canUsePotion;
   townServices?.updatePotionHud(!!liveTown,ready&&!dead&&!boss?.loading&&!!boss?.playerAlive&&!input?.suspended&&!controller?.captured&&!controller?.groggy&&allowed('potion'));
-  if(staminaFeedback.observe(controller)){toast('스테미나가 부족합니다.',{stamina:true});audio.play('ui_error');applyPlayerFlash(container?.meshes,boss?.playerReaction,staminaFeedback);}
+  if(staminaFeedback.observe(controller)){if(world?.v03?.playing&&world.v03.story?.guide)world.v03.story.guide(t('guide.stamina'));else toast('스테미나가 부족합니다.',{stamina:true});audio.play('ui_error');applyPlayerFlash(container?.meshes,boss?.playerReaction,staminaFeedback);}
   const snapshot=[character,ready,dead,controller?.captured,controller?.groggy,controller?.runToggled,controller?.guardToggled,controller?.shieldHeld,controller?.guarding,boss?.active,boss?.playerAlive,boss?.loading,canDrink,boss?.canEscapeGrab,potionCount,!!liveTown,boss?.potions.pulsesLeft,rejected].join('|');
   if(snapshot===buttonSnapshot)return;buttonSnapshot=snapshot;
   $('#run-button').setAttribute('aria-pressed', String(controller?.runToggled || false));
@@ -2002,7 +2002,8 @@ try {
       const {createRidingHorse}=await import('./v03/riding-horse.js');
       world.riding=createRidingHorse({world,audio,root:$('#app'),storage:v03Save.journey,player:()=>actor,diagnostics:frameDiagnostics,
         battle:()=>boss,canRam:()=>!!(world.v03?.playing&&!world.v03.story?.sceneActive&&boss.playerAlive&&!mapTransition?.busy),
-        forwardYaw:()=>config?.forwardYaw??0,tell:text=>{if(world.v03?.playing&&world.v03.story?.flash)world.v03.story.flash(text);else toast(text);},riderAlive:()=>!controller?.dead&&boss.playerHp>0,
+        forwardYaw:()=>config?.forwardYaw??0,tell:text=>{if(world.v03?.playing&&world.v03.story?.flash)world.v03.story.flash(text);else toast(text);},
+        guide:text=>{if(world.v03?.playing&&world.v03.story?.guide)world.v03.story.guide(text,{seconds:text.includes('\n')?5:2.8});else toast(text);},riderAlive:()=>!controller?.dead&&boss.playerHp>0,
         ridingAllowed:(onArrival=false)=>!!(ready&&!loadingAsset&&world.v03?.playing&&(onArrival||
           !mapTransition?.busy&&!world.v03.blocksGame&&!world.v03.story?.sceneActive&&!input.suspended&&!controller?.captured&&!controller?.groggy))});
       boss.combat.onPlayerDamaged=world.riding.playerDamaged;
@@ -2010,7 +2011,7 @@ try {
     }
     world.v03=setupV03({root:$('#app'),save:v03Save,world,input,actions,battle:boss,toast,
       projectFeet:point=>screenProjection?.transform?screenProjection.project(point):null,
-      offerMount:()=>world.riding?.offer(),
+      offerMount:()=>world.riding?.offer(),ownsMount:()=>world.riding?.owned??null,
       // U48: trees between the camera and the one being talked to fade like those before the hero.
       viewPartner:point=>{if(point)world.treeOcclusion?.setPartner?.(point.x,point.z);else world.treeOcclusion?.clearPartner?.();},
       getPlayer:()=>actor,getController:()=>controller,openTownShop:(id,view)=>townServices?.openShop(id,view),

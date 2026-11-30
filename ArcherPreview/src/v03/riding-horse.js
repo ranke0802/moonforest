@@ -34,6 +34,11 @@ function keepRenderedMountPrograms(saddle,horseRoot){
 }
 
 const OWNED = 'v03:stable:horse';
+// The first mount teaches the controls once per record (2026-11-30, user: every mount repeated it,
+// joined in one line). Later mounts and every dismount say nothing: the screen shows them.
+const TAUGHT = 'v03:stable:taught';
+// The lesson in lines: "Mounted." then the two controls, broken at the first clause break.
+export const ridingLesson=words=>words.mounted+'\n'+words.controlsHint.replace(/(, |、|，|\. )/,mark=>mark.trimEnd()+'\n');
 const OUTDOORS = new Set(['village', 'great-plains', 'monster-forest']);
 const {gallopSeconds:GALLOP_SECONDS,gallopSpeed:GALLOP_SPEED,speedMultiplier,runMultiplier:RUN_MULTIPLIER,gallopOverRun:GALLOP_OVER_RUN}=RIDING_STATS;
 // Mounted run (2026-11-27): the held run input eases in/out over this time.
@@ -66,13 +71,13 @@ for(const [strand,spread] of [['L',.12],['C',0],['R',-.12]]){
     [bone(3),bone(4),[-.15,-1,spread]]);
 }
 
-export function createRidingHorse({ world, root, storage, player, ridingAllowed, riderAlive=()=>true, tell, forwardYaw, diagnostics, audio, makeHorse = createWagonHorse, pose = createBonePose,
+export function createRidingHorse({ world, root, storage, player, ridingAllowed, riderAlive=()=>true, tell, guide=tell, forwardYaw, diagnostics, audio, makeHorse = createWagonHorse, pose = createBonePose,
   battle=()=>null, canRam=()=>true, random=Math.random, makeChargeFx=createRidingChargeFx,
   enabled = new URLSearchParams(globalThis.location?.search).get('riding') !== '0' }) {
   // A URL-only comparison: no horse load, listeners or reads/writes to the player's save.
   if(!enabled){
     const noop=()=>{};
-    return {offer:()=>false,reload:noop,leave:noop,beginTravel:noop,finishTravel:noop,updateAvailability:noop,afterMove:noop,active:false,
+    return {owned:false,offer:()=>false,reload:noop,leave:noop,beginTravel:noop,finishTravel:noop,updateAvailability:noop,afterMove:noop,active:false,
       inspect:()=>({state:'disabled',mounts:0,gait:null}),dispose:noop};
   }
   const doc = root.ownerDocument;
@@ -165,13 +170,19 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
     display();
     return true;
   }
+  function teach(){
+    let taught=false;try{taught=storage.getItem(TAUGHT)==='1';}catch{/* say it */}
+    if(taught)return;
+    try{storage.setItem(TAUGHT,'1');}catch{/* shown this time; may show again */}
+    guide(ridingLesson(labels));
+  }
   function dismount() {
     if (travellingTo || phase!=='mounted' || !riderAlive() || !ridingAllowed()) return;
     const heading=rider.rotation.y-forwardYaw();
     const landing=findHorseDismount(world,rider.position,heading);
-    if(!landing){tell(labels.space);return;}
+    if(!landing){guide(labels.space);return;}
     departRoute=planHorseDeparture(world,rider.position,heading);
-    if(!departRoute){tell(labels.space);return;}
+    if(!departRoute){guide(labels.space);return;}
     standing=landing;transferTime=DISMOUNT_SECONDS;phase='dismounting';active=false;
     // Retain the opaque draw before the rider leaves and the horse fades.
     if(saddle){keepRenderedMountPrograms(saddle,horse.root);savedPrograms=true;}
@@ -221,7 +232,7 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
         // The horse may need another facing than the caller's (a tree at that flank): the
         // caller turns to it while whistling (2026-11-26, user: calls were refused on open ground).
         const call=planHorseCall(world,actor,actor.rotation.y-forwardYaw());
-        if(!call){leave();tell(labels.space);return;}
+        if(!call){leave();guide(labels.space);return;}
         route=call.route;turning=call.turn?{actor,from:actor.rotation.y,by:call.turn}:null;
         standing={x:actor.position.x,y:actor.position.y??world.terrain.heightAt(actor.position.x,actor.position.z),z:actor.position.z};
         sounds?.call();
@@ -330,7 +341,7 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
       if(transferTime>=MOUNT_SECONDS){
         rider.position.x=route.end.x;rider.position.z=route.end.z;
         rider.position.y=world.terrain.heightAt(route.end.x,route.end.z);
-        phase='mounted';active=true;++mounts;display();tell(labels.mounted+' '+labels.controlsHint);
+        phase='mounted';active=true;++mounts;display();teach();
         afterMove({state:'idle'},0);
       }
     }else if(phase==='dismounting'){
@@ -338,7 +349,7 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
       if(transferTime<=0){
         Object.assign(rider.position,standing);releaseRider();
         phase='departing';travel=startHorseTravel(horse,departRoute,{departing:true,saddle});
-        clip=departRoute.stationary?'Horse_Idle':'Horse_Gallop';display();tell(labels.dismounted);
+        clip=departRoute.stationary?'Horse_Idle':'Horse_Gallop';display();
       }
     }
   }
@@ -365,7 +376,7 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
     if(!travellingTo)return false;
     if(world.mapId!==travellingTo||!owned){leave();return false;}
     if(travellingTo==='witch-cave'){
-      travellingTo=null;tell(ridingLabels(doc).parked);return false;
+      travellingTo=null;guide(ridingLabels(doc).parked);return false;
     }
     const actor=player();
     if(!actor||(active&&actor!==rider)||!riderAlive()||!ridingAllowed(true)){leave();return false;}
@@ -484,7 +495,7 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
   }
   doc.addEventListener('keydown',hotkey);
   reload();
-  return { wardrobe, offer, reload, leave, dismount, playerDamaged, playerCaptured, beginTravel, finishTravel, updateAvailability, afterMove, startGallop, stopGallop, steerGallop, travelSpeed, setRunHeld, get active(){return active&&!travellingTo;},get locksRider(){return locksRider()&&!travellingTo;},
+  return { get owned(){return owned;}, wardrobe, offer, reload, leave, dismount, playerDamaged, playerCaptured, beginTravel, finishTravel, updateAvailability, afterMove, startGallop, stopGallop, steerGallop, travelSpeed, setRunHeld, get active(){return active&&!travellingTo;},get locksRider(){return locksRider()&&!travellingTo;},
     get blocksFirstPerson(){return phase!=='on-foot'&&phase!=='departing'&&phase!=='falling';},
     inspect:()=>({state:travellingTo?'travelling':phase,mounts,gait:clip||null,...(gallopRemaining>0?{galloping:true}:{}),...(runHeld?{running:true}:{}),...(rams?{rams}:{})}),
     dispose(){leave(false);sounds?.dispose();doc.removeEventListener('keydown',hotkey);controls.dispose();}

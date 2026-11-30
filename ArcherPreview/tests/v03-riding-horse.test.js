@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {parseHTML} from 'linkedom';
-import {createRidingHorse} from '../src/v03/riding-horse.js';
+import {createRidingHorse,ridingLesson} from '../src/v03/riding-horse.js';
 import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {ridingLabels} from '../src/v03/riding-locale.js';
 import {createInteractButton} from '../src/v03/interact-button.js';
@@ -67,12 +67,18 @@ test('mount controls and acquisition/save/load messages follow all five game lan
     h.doc.documentElement.lang=lang;h.stable.updateAvailability();assert.equal(h.button.textContent,mount);
     const words=ridingLabels(h.doc);assert.ok(Object.values(words).every(Boolean));
     assert.equal(h.button.getAttribute('aria-label'),mount);assert.equal(h.button.getAttribute('aria-pressed'),'false');
-    await h.click();assert.equal(h.button.textContent,dismount);assert.equal(h.notices.at(-1),words.mounted+' '+words.controlsHint);
+    // 2026-11-30 (user): the controls are taught on the first mount only, in lines; later mounts
+    // and every dismount add no line.
+    const said=h.notices.length;
+    await h.click();assert.equal(h.button.textContent,dismount);
+    if(lang==='ko'){assert.equal(h.notices.length,said+1);assert.equal(h.notices.at(-1),ridingLesson(words));assert.equal(h.notices.at(-1).split('\n').length,3);}
+    else assert.equal(h.notices.length,said,'taught once per record');
     assert.equal(h.button.getAttribute('aria-label'),dismount);assert.equal(h.button.getAttribute('aria-pressed'),'true');
     assert.equal(h.attack.getAttribute('aria-label'),words.charge);assert.equal(h.attack.title,words.charge+' (J)');
     assert.equal(guard.getAttribute('aria-label'),dismount);assert.equal(guard.title,dismount+' (F)');
     assert.equal(guard.getAttribute('aria-keyshortcuts'),'F');assert.ok(!guard.hasAttribute('aria-pressed'));
-    await h.click();assert.equal(h.notices.at(-1),words.dismounted);assert.equal(h.attack.title,'Attack');
+    const mounted=h.notices.length;
+    await h.click();assert.equal(h.notices.length,mounted,'no dismount line');assert.equal(h.attack.title,'Attack');
     assert.equal(h.attack.getAttribute('aria-label'),'Attack');assert.equal(h.root.dataset.v03Riding,'on-foot');
     assert.equal(guard.getAttribute('aria-label'),'Shield push');assert.equal(guard.title,'Shield push (F)');
     assert.equal(guard.getAttribute('aria-pressed'),'false');assert.ok(!guard.hasAttribute('aria-keyshortcuts'));

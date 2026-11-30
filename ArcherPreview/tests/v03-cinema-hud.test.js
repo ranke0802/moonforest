@@ -21,24 +21,18 @@ test('everything a talk hides is hidden during the opening scene too, and the to
  assert.match(text,/opacity:0!important/);assert.match(text,/pointer-events:none!important/);
 });
 
-// U27 (2026-11-29) and Astra 0019: the lesson words sat on the wolf ahead of the hero, first at 30%
-// of the height, then in the upper middle (PC 2/15, touch 15/15 frames). A PC shows them under the
-// hero above the bottom edge; touch, under the quest panel on the left (its end measured by
-// play-hud.js). The banner still yields the top edge. Measured in Chrome with the real stylesheets
-// against Astra's wolf and driver boxes: no overlap at 1280x720 and 760x350.
-test('the lesson line sits under the hero on a PC and under the quest on touch; the banner moves out of its way',()=>{
+// U27 (2026-11-29) moved the lesson line off the wolf; 2026-11-30 the user put it back in the dead
+// centre on every device (asked with U27 in view), the 0.2 way, and passing guides use it too.
+test('the guide line sits in the dead centre on every device; the banner moves out of its way',()=>{
  const decls=(sel,prop)=>{const out=[];css.walkRules(r=>{if(r.selector===sel)r.walkDecls(prop,d=>out.push({value:d.value,media:r.parent?.type==='atrule'?r.parent.params:''}));});return out;};
- const base=decls('.v03-hint','bottom').find(d=>!d.media);
- assert.match(base.value,/12vh/);
- assert.equal(decls('.v03-hint','top').filter(d=>!d.media).length,0,'nothing pins a PC line to the top');
- const touchTop=decls('.v03-hint','top').find(d=>/coarse/.test(d.media));
- assert.match(touchTop.value,/var\(--v03-quest-end/);
- assert.equal(decls('.v03-hint','left').find(d=>/coarse/.test(d.media))?.value,'max(18px,env(safe-area-inset-left))');
+ assert.equal(decls('.v03-hint','top').find(d=>!d.media)?.value,'50%');
+ assert.equal(decls('.v03-hint','left').find(d=>!d.media)?.value,'50%');
+ assert.equal(decls('.v03-hint','transform').find(d=>!d.media)?.value,'translate(-50%,-50%)');
+ for(const prop of ['top','left','bottom','transform'])assert.equal(decls('.v03-hint',prop).filter(d=>d.media).length,0,'no screen moves it: '+prop);
+ assert.equal(decls('.v03-hint-what','white-space').find(d=>!d.media)?.value,'pre');
  const banner=decls('.v03-hud:has(.v03-hint:not([hidden])) .v03-banner','top');
  assert.ok(banner.some(d=>!d.media),'on every screen, not only touch');
- // A spoken line on a short PC window rises above the lesson line; the talk prompt follows the line.
  assert.match(decls('.v03-caption','bottom')[0].value,/var\(--v03-caption-bottom\)/);
- assert.match(decls('.v03-hud.has-caption .v03-prompt','bottom')[0].value,/var\(--v03-caption-bottom\)/);
 });
 
 // U29 (2026-11-29): in a fight a tip card on a PC window keeps to the right edge (measured with the

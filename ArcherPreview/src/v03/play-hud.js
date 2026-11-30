@@ -136,6 +136,19 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
  // Touch: the attack button stands in for the prompt while one can be acted on (interact-button.js).
  const interactButton=createInteractButton({doc,onInteract});
  const last={title:null,objective:null,hint:null,hintHow:null,prompt:null,ring:null,bubble:null,bubbleX:NaN,bubbleY:NaN,bubbleHalf:0,bubbleTall:0};
+ // The guide line in the middle of the screen (2026-11-30, user: what the player must do or why an
+ // action failed is a yellow line at the centre, not a notice). It shows the step's lesson (setHint)
+ // or, for a few seconds, a passing guide (guide()): a stamina shortfall, the first ride, no room for
+ // the horse. shown: what is on screen; the DOM is written only when that changes.
+ const shown={text:null,how:null};let guideText=null,guideTimer=0;
+ function paintHint(){
+  const text=guideText??last.hint,how=guideText!=null?null:last.hintHow;
+  if(shown.text===text&&shown.how===how)return;
+  const fresh=shown.text!==text;shown.text=text;shown.how=how;
+  hint.hidden=!text;hintWhat.textContent=text??'';hintHow.textContent=text&&how?how:'';hintHow.hidden=!(text&&how);
+  // The pop animates `scale` on its own: the line's place (its CSS transform) stays.
+  if(text&&fresh)try{hint.animate?.([{opacity:0,scale:.86},{opacity:1,scale:1.06,offset:.6},{opacity:1,scale:1}],{duration:420,easing:'ease-out'});}catch{}
+ }
  // Steps from the bubble's place toward the screen's middle when the HUD covers it (U40).
  const BUBBLE_STEPS=16;
  // Combat (2026-11-27 player review, 844×390: health, stamina, the quest and hit numbers
@@ -187,9 +200,14 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
   // two arguments, no joined string, DOM written only when either changes.
   setHint(text,how=null){
    if(last.hint===text&&last.hintHow===how)return;
-   const fresh=last.hint!==text;last.hint=text;last.hintHow=how;hint.hidden=!text;hintWhat.textContent=text??'';hintHow.textContent=text&&how?how:'';hintHow.hidden=!(text&&how);
-   // The pop animates `scale` on its own: the line's place (its CSS transform: centred on a PC, left on touch) stays.
-   if(text&&fresh)try{hint.animate?.([{opacity:0,scale:.86},{opacity:1,scale:1.06,offset:.6},{opacity:1,scale:1}],{duration:420,easing:'ease-out'});}catch{}
+   last.hint=text;last.hintHow=how;paintHint();
+  },
+  // A passing guide line for `seconds`; it stands over the lesson, which comes back after it.
+  // A line break in text breaks the line on screen.
+  guide(text,{seconds=2.8}={}){
+   if(text==null||text==='')return;
+   clearTimeout(guideTimer);guideText=text;paintHint();
+   guideTimer=setTimeout(()=>{guideTimer=0;guideText=null;paintHint();},seconds*1000);
   },
   setFocus(on){on=!!on;if(last.focus===on)return;last.focus=on;focus.classList.toggle('is-on',on);},
   // The bubble's line (null hides it). A new line pops in.
@@ -280,6 +298,6 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
    const size=Math.max(box.width,box.height)+18;
    ring.style.width=ring.style.height=size+'px';ring.style.left=box.left+box.width/2-size/2+'px';ring.style.top=box.top+box.height/2-size/2+'px';ring.hidden=false;
   },
-  dispose(){questSize?.disconnect();view?.removeEventListener?.('resize',placeUnderQuest);clearTimeout(lane.timer);lane.timer=null;lane.queue.length=0;if(combat.on)writeCombat(false);releasePrompt();interactButton.dispose();pager.dispose();root.remove();},
+  dispose(){clearTimeout(guideTimer);guideTimer=0;guideText=null;questSize?.disconnect();view?.removeEventListener?.('resize',placeUnderQuest);clearTimeout(lane.timer);lane.timer=null;lane.queue.length=0;if(combat.on)writeCombat(false);releasePrompt();interactButton.dispose();pager.dispose();root.remove();},
  };
 }

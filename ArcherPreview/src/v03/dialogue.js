@@ -19,7 +19,7 @@ function nextFrame(view){
  if(typeof globalThis.setImmediate==='function')return fn=>{const id=globalThis.setImmediate(fn);return ()=>globalThis.clearImmediate(id);};
  return fn=>{const id=setTimeout(fn,0);return ()=>clearTimeout(id);};
 }
-export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultView),portraitFor=()=>null,fullBody=()=>false,blip=createTextBlip({view:doc.defaultView??globalThis}),typewriter=createTypewriter({doc,onChar:(ch,count,who)=>blip?.onChar(ch,count,who)}),
+export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultView),portraitFor=()=>null,blip=createTextBlip({view:doc.defaultView??globalThis}),typewriter=createTypewriter({doc,onChar:(ch,count,who)=>blip?.onChar(ch,count,who)}),
  now=()=>doc.defaultView?.performance?.now?.()??Date.now(),trusted=trustedInput,
  // A touch screen (no keyboard in use): the choices show no highlight until a key is used.
  coarse=()=>{try{return !!doc.defaultView?.matchMedia?.('(pointer:coarse)')?.matches;}catch{return false;}}}){
@@ -34,10 +34,8 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
  // The keys, as small text at the top right on the name's line (2026-11-26, user: instead of
  // the boxed E beside the button). Hidden on touch screens (CSS). Not part of any button's name.
  const hint=doc.createElement('span');hint.className='v03-dialogue-hint';hint.setAttribute('aria-hidden','true');
- // Skip (2026-11-29, checklist U21): conversations with people end at once; every line still counts
- // as played (its effects run). Cutscene lines are not skippable (their timing is the scene).
- const skip=doc.createElement('button');skip.type='button';skip.className='v03-dialogue-skip';skip.hidden=true;
- const head=doc.createElement('div');head.className='v03-dialogue-head';head.append(who,hint,skip);
+ // No skip (2026-11-30, user: skipping a talk lost the story; the U21 skip button is gone).
+ const head=doc.createElement('div');head.className='v03-dialogue-head';head.append(who,hint);
  const setHint=value=>{if(hint.textContent!==value)hint.textContent=value;};
  next.setAttribute('aria-keyshortcuts','E Enter Space');
  // A short choice (2026-11-26, user: the smith and the herbalist ask what the visit is for,
@@ -52,7 +50,7 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
  const portrait=doc.createElement('img');portrait.className='v03-dialogue-portrait';portrait.alt='';portrait.decoding='async';portrait.draggable=false;portrait.hidden=true;
  layer.append(portrait,box);mount.append(layer);
  let shownArt=null;
- let lines=null,index=0,finish=null,skippable=false;
+ let lines=null,index=0,finish=null;
  let choices=null,chosen=0,pick=null,armedAt=0,shownAt=-Infinity;
  // A held press: one from a person inside the minimum hold of the line now up.
  const held=event=>trusted(event)&&holding(shownAt,now());
@@ -60,8 +58,7 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
  function showArt(art){
   if(art===shownArt)return;
   shownArt=art;portrait.hidden=!art;
-  // A full-body picture stands on the box's top edge instead of behind it (v03.css data-fit).
-  if(art){portrait.src=art;if(fullBody(art))portrait.dataset.fit='full';else delete portrait.dataset.fit;portrait.classList.remove('is-in');void portrait.offsetWidth;portrait.classList.add('is-in');}
+  if(art){portrait.src=art;portrait.classList.remove('is-in');void portrait.offsetWidth;portrait.classList.add('is-in');}
  }
  function mark(){
   [...menu.children].forEach((node,i)=>{node.classList.toggle('is-selected',i===chosen);if(i===chosen)node.setAttribute('aria-current','true');else node.removeAttribute('aria-current');});
@@ -72,12 +69,7 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
  // (not set again), no entrance of the box. Anything else (a shop panel) sees it closed in
  // the same frame. cancel() and dispose() close at once.
  let closing=null;
- // A full-body portrait stands on the box (v03.css data-fit=full, Astra 0023: a fixed guess still hid
- // the chair and scabbard). The box's tallest height in this talk, read only when its size changes.
- let boxTall=0;
- const View=doc.defaultView?.ResizeObserver??null,boxSize=View?new View(()=>{const h=box.offsetHeight;if(h>boxTall){boxTall=h;layer.style.setProperty('--v03-box-h',h+'px');}}):null;
- boxSize?.observe(box);
- const hideNow=()=>{closing?.();closing=null;layer.hidden=true;talking(false);hideArt();boxTall=0;};
+ const hideNow=()=>{closing?.();closing=null;layer.hidden=true;talking(false);hideArt();};
  function close(){closing?.();closing=later(()=>{closing=null;if(!lines&&!choices)hideNow();});}
  // Returns true when the window was still up (a continuation).
  function reopen(){const kept=!!closing&&!layer.hidden;closing?.();closing=null;layer.hidden=false;talking(true);return kept;}
@@ -97,23 +89,18 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
   next.textContent=t(index===lines.length-1?'dialogue.close':'dialogue.next');setHint('E '+next.textContent);
   if(enter){box.classList.remove('is-in');void box.offsetWidth;box.classList.add('is-in');}
  }
- function skipAll(){
-  if(!lines||!skippable)return;
-  typewriter.stop();const done=finish,played=lines;lines=null;finish=null;skip.hidden=true;close();done?.(played);
- }
- skip.addEventListener('click',event=>{event.stopPropagation();skipAll();});
  function step(event){
   if(!lines)return;
   if(typewriter.complete())return;
   if(held(event))return;
   if(++index<lines.length){show();return;}
-  typewriter.stop();const done=finish,played=lines;lines=null;finish=null;skip.hidden=true;close();done?.(played);
+  typewriter.stop();const done=finish,played=lines;lines=null;finish=null;close();done?.(played);
  }
  next.addEventListener('click',event=>step(event));
  // Touching anywhere on the box advances too (thumb-friendly on phones); the
  // button keeps its own click, so one tap never advances twice.
  // While the choices are up a tap there only completes the greeting; only a button picks.
- box.addEventListener('click',event=>{if(choices){if(!menu.contains(event.target))typewriter.complete();return;}if(!next.contains(event.target)&&!skip.contains(event.target))step(event);});
+ box.addEventListener('click',event=>{if(choices){if(!menu.contains(event.target))typewriter.complete();return;}if(!next.contains(event.target))step(event);});
  // Anywhere else on the screen as well, the speaker's picture included (user, 2026-11-21).
  layer.addEventListener('click',event=>{if(box.contains(event.target))return;if(choices){typewriter.complete();return;}step(event);});
  const onKey=event=>{
@@ -131,7 +118,6 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
    event.preventDefault();event.stopImmediatePropagation();return;
   }
   if(!lines||event.repeat)return;
-  if(event.code==='Escape'&&skippable){event.preventDefault();event.stopImmediatePropagation();skipAll();return;}
   // Stop every other listener too: the key that closes the last line must not
   // reach the story's own E handler and reopen the conversation.
   if(event.code==='Enter'||event.code==='Space'||event.code==='KeyE'){event.preventDefault();event.stopImmediatePropagation();step(event);}
@@ -141,10 +127,9 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
   element:layer,
   get open(){return lines!==null||choices!==null;},
   // Resolves with the played lines when the last one is dismissed.
-  // skippable: a talk with a person (story converse), not a cutscene.
-  play(script,{skippable:canSkip=false}={}){
+  play(script){
    if(lines||choices||!Array.isArray(script)||!script.length)return Promise.resolve(null);
-   lines=script;index=0;skippable=canSkip===true&&script.length>1;skip.hidden=!skippable;if(skippable)skip.textContent=t('dialogue.skip');blip?.prime?.();const kept=reopen();show(!kept);next.focus?.({preventScroll:true});
+   lines=script;index=0;blip?.prime?.();const kept=reopen();show(!kept);next.focus?.({preventScroll:true});
    return new Promise(resolve=>{finish=resolve;});
   },
   // options: [{id,label,mark?}]. line: what the speaker says above the choices (typed like
@@ -152,7 +137,7 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
   // selected: the entry highlighted first (story: the one after what was just done, U22).
   choose(options,{who:name=null,line=null,selected=0}={}){
    if(lines||choices||!Array.isArray(options)||!options.length)return Promise.resolve(null);
-   choices=options;chosen=Math.max(0,Math.min(options.length-1,selected|0));skip.hidden=true;armedAt=now()+CHOICE_ARM_MS;shownAt=now();blip?.prime?.();const kept=reopen();
+   choices=options;chosen=Math.max(0,Math.min(options.length-1,selected|0));armedAt=now()+CHOICE_ARM_MS;shownAt=now();blip?.prime?.();const kept=reopen();
    who.textContent=name?speaker(name):'';who.hidden=!name;next.hidden=true;box.classList.add('is-choosing');
    if(line){text.hidden=false;said.textContent=line;typewriter.start(text,line,{who:name});text.scrollTop=0;}
    else{typewriter.stop();said.textContent='';text.textContent='';text.hidden=true;}
@@ -172,8 +157,8 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
   cancel(){
    if(choices){settle(null,{now:true});return;}
    if(!lines){if(closing)hideNow();return;}
-   typewriter.stop();const done=finish;lines=null;finish=null;skip.hidden=true;hideNow();done?.(null);
+   typewriter.stop();const done=finish;lines=null;finish=null;hideNow();done?.(null);
   },
-  dispose(){this.cancel();closing?.();closing=null;boxSize?.disconnect();doc.removeEventListener('keydown',onKey,true);layer.remove();},
+  dispose(){this.cancel();closing?.();closing=null;doc.removeEventListener('keydown',onKey,true);layer.remove();},
  };
 }

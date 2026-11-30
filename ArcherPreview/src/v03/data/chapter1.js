@@ -27,7 +27,9 @@ export const REUNIONS=true;
 export const NPCS=Object.freeze([
  // greet: the first meeting in a save (a reunion after three years; the driver is a stranger).
  // Before a quest or errand line it is played first, once (story.js interact).
- {id:'foster-father',name:'양아버지',visual:'sword-instructor',map:'village',x:7.3,z:-7.5,yaw:-.92,roam:false,idle:'instructor-idle',greet:'instructor-greet'},
+ // 2026-11-30 (user): 7.3,-7.5 sat behind the oak at 5,-6 from the well and the road; now at the chapel's
+ // north-west corner, facing the well, in sight from the plaza and the north road.
+ {id:'foster-father',name:'양아버지',visual:'sword-instructor',map:'village',x:6.3,z:-1.2,yaw:-1.38,roam:false,idle:'instructor-idle',greet:'instructor-greet'},
  {id:'driver',name:'마부',visual:'driver',map:'great-plains',x:-72.87,z:-30.14,yaw:.42,idle:'driver-idle'},
  {id:'innkeeper',name:'여관 주인',visual:'innkeeper',map:'village',x:-3.4,z:10.6,yaw:1.2,idle:'inn-idle',greet:'inn-greet',menu:'inn-menu'},
  {id:'elder',name:'노년 여성',visual:'elder',map:'village',x:4.2,z:-2.6,yaw:-1.9,idle:'elder-idle',greet:'elder-greet'},
@@ -40,7 +42,9 @@ export const NPCS=Object.freeze([
  // (story.js npcHere): he follows the warrior to the cave mouth, so the forest report needs no walk home,
  // and stays there until the warrior has gone in. waves:false: the palisade stages
  // (W01) are not started there; his other errands are.
- {id:'youth',name:'제프리',visual:'youth',map:'village',x:-5.8,z:6.3,yaw:1.6,idle:'youth-idle',greet:'youth-greet',absent:['M07/report','M12/cave']},
+ // 2026-11-30 (user): the scout keeps the village gate, at the foot of its west tower (v03 gate,
+ // settlement-scenery.js -5.4,55.7), facing the road in; the first greeting of the homecoming (M01).
+ {id:'youth',name:'제프리',visual:'youth',map:'village',x:-4.3,z:53.2,yaw:.5,idle:'youth-idle',greet:'youth-greet',absent:['M07/report','M12/cave']},
  {id:'youth',name:'제프리',visual:'youth',map:'monster-forest',x:22,z:-34,yaw:.8,roam:false,waves:false,idle:'youth-cave-wait',greet:'youth-greet',during:['M07/report','M12/cave']},
  // clue: things to look at in the forest (M07). They stand only while their step waits on
  // them; temporary blocks from placeholder-actor.js until models exist (ASSETS.md).
@@ -63,7 +67,6 @@ export const DIALOGUES=Object.freeze({
   {who:'마부',text:'어이쿠, 섰다 섰어! …아이고, 바퀴가 아주 박살이 났구나.'},
   {who:'마부',text:'그래도 다행이다. 몬트하임이 바로 저기니 여기서부턴 조금만 걸으면 된다.'},
   {who:'마부',text:'목숨을 구해 줬으니 뭐라도 줘야 할 판이구나. 하나밖에 없는 딸을 아비 없는 자식 만들 뻔했다… 정말 고맙다.'},
-  {who:'마부',text:'마을 마구간에 내 말이 한 필 더 있다. 오늘부터 네 말이다. 길에선 불러 타거라.'},
   {who:'마부',text:'삼 년 만의 고향이라 했지? 달빛 여관부터 들르거라. 이 길로 드는 사람은 다 거기서 짐을 푼다.'},
  ],
  // Prologue → first fight: the wagon ride and the wolf (played by story.beginAmbushScene).
@@ -80,11 +83,11 @@ export const DIALOGUES=Object.freeze({
  'inn-arrive':[
   {who:'나',text:'아버지 기별을 받고 왔어요. 교회 편지도 같이요. 엘레나 성녀님이 여섯 달째 소식이 없대요.'},
   {who:'여관 주인',text:'…그 이름 오랜만에 듣는다. 네가 떠난 이듬해에 이 마을에 온 아이다. 다친 사람 곁을 밤새 지키곤 했지.'},
-  {who:'여관 주인',text:'난 장부만 들여다보는 사람이라 그날 일은 모른다. 네 아버지부터 뵈어라. 기별을 넣은 것도 그 양반이다.'},
+  {who:'여관 주인',text:'그날 일은 나도 소문으로만 들었다. 네 아버지부터 뵈어라. 기별을 넣은 것도 그 양반이다.'},
   {who:'여관 주인',text:'2층 끝방을 치워 두마. 쉬고 싶으면 언제든 말하고.',effects:['rest']},
  ],
  'inn-idle':[
-  {who:'여관 주인',text:'좀 쉬었다 가라. 오늘 일은 장부에 적어 두마.',effects:['rest']},
+  {who:'여관 주인',text:'좀 쉬었다 가라. 네 방은 늘 비워 두마.',effects:['rest']},
  ],
  'chief-request':[
   {who:'나',text:'성녀님 일을 여쭤보러 왔어요. 아버지가 촌장님께 먼저 가 보라고 하셔서요.'},
@@ -163,6 +166,11 @@ export const DIALOGUES=Object.freeze({
  ],
  'herbalist-idle':[
   {who:'약초사',text:'숲 근처에 가시면 물은 절대 마시지 마세요.'},
+ ],
+ // M01 (2026-11-30): a light hello at the gate before the inn (his reunion lines, youth-greet, come first).
+ 'jeffrey-gate':[
+  {who:'제프리',text:'여관 아저씨한테 먼저 들러요. 누나 온다는 소식에 아침부터 문밖만 내다보시던데요.'},
+  {who:'나',text:'그래, 이따 보자.'},
  ],
  'youth-idle':[
   {who:'제프리',text:'정찰 나갈 때마다 짐승 발자국이 늘어요. 누나도 조심해요.'},
@@ -316,7 +324,7 @@ export const DIALOGUES=Object.freeze({
   {who:'여관 주인',text:'…이게 누구야. 문소리가 낯익다 했더니.'},
   {who:'여관 주인',text:'삼 년이다. 편지 한 장 없이 삼 년. 살아는 있었구나.'},
   {who:'나',text:'용병단 일이 바빠서요. 아저씨는 그대로시네요.'},
-  {who:'여관 주인',text:'나야 장부랑 같이 늙지. 앉아라, 따뜻한 거 한 잔 내주마.'},
+  {who:'여관 주인',text:'나야 늘 이 자리지. 앉아라, 따뜻한 거 한 잔 내주마.'},
  ],
  'inn-menu':[
   {who:'여관 주인',text:'왔냐. 쉬어 갈 거냐, 할 얘기가 있냐?'},
@@ -333,6 +341,9 @@ export const DIALOGUES=Object.freeze({
   {who:'나',text:'성녀님 일도 여쭤보려고요. 아버지도 그분을 아셨어요?'},
   {who:'양아버지',text:'비 오는 날이면 묻지도 않고 와서 이 다리에 약을 갈아 주던 아이다. …그 아이 얘기는 아직 쉽게 안 나오는구나.'},
   {who:'양아버지',text:'그날 일은 나도 끝난 뒤에 들은 게 전부다. 들은 말을 옮기면 너만 헷갈린다.'},
+  {who:'양아버지',text:'그리고 네 말 말이다. 네가 떠나던 해에 난 망아지, 내가 여태 돌봤다. 이젠 제법 든든하게 컸다.'},
+  {who:'나',text:'그 망아지가요? 아직 데리고 계셨어요?'},
+  {who:'양아버지',text:'이 다리로는 탈 일이 없으니 너 오기만 기다렸지. 오늘부터 다시 네 말이다. 길에선 불러 타거라.'},
   {who:'양아버지',text:'촌장부터 찾아가라. 마을 일은 그 사람이 제일 잘 안다. 짐승 일로도 네 손이 필요할 게다.'},
  ],
  'instructor-joachim':[
@@ -476,6 +487,8 @@ export const QUESTS=Object.freeze([
   {id:'road',text:'길을 따라 몬트하임 마을로 가기',type:'reach',map:'village',reading:'village-return'},
  ]},
  {id:'M01',reward:{potions:1},title:'달빛 여관',steps:[
+  // 2026-11-30 (user): at the gate Jeffrey says hello first, then the inn.
+  {id:'jeffrey',text:'정문 목탑의 제프리와 인사하기',type:'talk',targets:['youth'],dialogues:{youth:'jeffrey-gate'}},
   {id:'inn',text:'여관 주인과 이야기하기',type:'talk',targets:['innkeeper'],dialogues:{innkeeper:'inn-arrive'}},
  ]},
  {id:'M10',reward:{gold:10},title:'양아버지의 집',steps:[

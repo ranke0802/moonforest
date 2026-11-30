@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {parseHTML} from 'linkedom';
 import {FreeCamera, NullEngine, Scene, Vector3} from '@babylonjs/core';
-import {createRidingHorse} from '../src/v03/riding-horse.js';
+import {createRidingHorse,ridingLesson} from '../src/v03/riding-horse.js';
 import {createRidingRam, ramDamage, isRamBoss, RAM_DAMAGE} from '../src/v03/riding-charge.js';
 import {createRidingChargeFx, PULSE_CAPACITY} from '../src/v03/riding-charge-fx.js';
 import {ridingLabels} from '../src/v03/riding-locale.js';
@@ -154,7 +154,7 @@ test('mounted controls name the run and the charge apart in every language',asyn
     assert.equal(h.root.querySelector('#attack-button').title,words.charge+' (J)');
     assert.equal(h.root.querySelector('#dodge-button').getAttribute('aria-label'),words.run);
     assert.equal(h.root.querySelector('#dodge-button').title,words.run+' (Space)');
-    assert.equal(h.notices.at(-1),words.mounted+' '+words.controlsHint);
+    assert.equal(h.notices.at(-1),ridingLesson(words));assert.match(h.notices.at(-1),/\n.+\n/,lang+': the lesson comes in three lines');
     h.ride.dispose();
   }
 });

@@ -28,7 +28,7 @@ function stage({typing=false,coarse=false}={}){
  // typing: start() leaves the line half shown until complete() (the real typewriter's contract).
  const typewriter={start(node,text){if(typing){node.textContent=text.slice(0,1);pending=text;}else node.textContent=text;return Promise.resolve();},
   complete(){if(!pending)return false;document.querySelector('.v03-dialogue-text').textContent=pending;pending=false;return true;},stop(){pending=false;},get typing(){return !!pending;}};
- const dialogue=createDialogue({doc:document,blip:null,typewriter,portraitFor:who=>who?'art/'+who+'.webp':null,fullBody:url=>url==='art/양아버지.webp',now:()=>time,later,coarse:()=>coarse});
+ const dialogue=createDialogue({doc:document,blip:null,typewriter,portraitFor:who=>who?'art/'+who+'.webp':null,now:()=>time,later,coarse:()=>coarse});
  const press=(code,extra={})=>{
   const event=new window.Event('keydown',{bubbles:true,cancelable:true});
   Object.defineProperty(event,'code',{value:code});Object.defineProperty(event,'repeat',{value:!!extra.repeat});
@@ -233,17 +233,15 @@ test('a tap on the box or the picture never picks: it only completes the greetin
  k.press('KeyE');assert.equal(await p,'shop');k.dialogue.dispose();
 });
 
-// Astra 0022: on touch the box hid 63 % of the seated foster father. A full-body picture stands on the box.
-test('a full-body portrait is marked to stand above the box; an upper-body one is not',async()=>{
+// 2026-11-30 (user): the foster father's picture is cut to the framing of the rest and shown the same
+// way (behind the box); no portrait stands above it any more.
+test('every portrait shares one framing: no full-body mark',()=>{
  const s=stage(),portrait=()=>s.document.querySelector('.v03-dialogue-portrait');
- const talk=s.dialogue.play([{who:'양아버지',text:'a'},{who:'대장장이',text:'b'}]);
- await Promise.resolve();assert.equal(portrait().dataset.fit,'full');
- s.press('KeyE');await Promise.resolve();s.frame();assert.equal(portrait().getAttribute('src'),'art/대장장이.webp');assert.equal(portrait().dataset.fit,undefined);
- s.dialogue.cancel?.();void talk.catch(()=>{});
- const {isFullBodyPortrait}=await import('../src/v03/portraits.js');
- assert.equal(isFullBodyPortrait(PORTRAITS.fosterFather),true);assert.equal(isFullBodyPortrait(PORTRAITS.joachim),false);
+ const talk=s.dialogue.play([{who:'양아버지',text:'a'}]);
+ assert.equal(portrait().dataset.fit,undefined);s.dialogue.cancel?.();void talk.catch(()=>{});
  const css=readFileSync(new URL('../src/v03/v03.css',import.meta.url),'utf8');
- assert.match(css,/\.v03-dialogue-portrait\[data-fit=full\]\{--v03-box-top:/);
+ assert.doesNotMatch(css,/data-fit=full/);
+ assert.equal(portraitFor('양아버지'),PORTRAITS.fosterFather);
 });
 
 test('the smith keeps the blacksmith sheet; the coachman has his own picture since 2026-11-26',()=>{
