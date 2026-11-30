@@ -32,8 +32,9 @@ function rayDistance(o,x,z,fx,fz){
   const dx=x-o.x,dz=z-o.z;
   if(o.shape!=='box'){
     const along=-(dx*fx+dz*fz),side=dx*fz-dz*fx,disc=o.radius*o.radius-side*side;
-    if(disc<0||along+Math.sqrt(disc)<0)return Infinity;
-    return Math.max(0,along-Math.sqrt(disc));
+    if(disc<0)return Infinity;
+    const halfChord=Math.sqrt(disc);
+    return along+halfChord<0 ? Infinity : Math.max(0,along-halfChord);
   }
   const c=Math.cos(o.yaw),s=Math.sin(o.yaw);
   const u=c*dx-s*dz,v=s*dx+c*dz,du=c*fx-s*fz,dv=s*fx+c*fz;
@@ -154,7 +155,7 @@ export function createDestruction(world,{storage,onNavigationChanged,progress=cr
         for(const entry of map.targets){
           const {target,colliders}=entry;colliders.length=0;
           for(const o of nav?.obstacles??[]){
-            if(o.id===target.id||target.kind==='house'&&o.id.startsWith(target.id+'-')&&/^\d+$/.test(o.id.slice(target.id.length+1)))colliders.push(o);
+            if(o.id===target.id||target.kind==='house'&&o.id?.startsWith(target.id+'-')&&/^\d+$/.test(o.id.slice(target.id.length+1)))colliders.push(o);
           }
         }
       }
@@ -162,11 +163,13 @@ export function createDestruction(world,{storage,onNavigationChanged,progress=cr
       for(let i=0;i<map.targets.length;i++){
         const e=map.targets[i],r=e.record;
         if(!r||r.authoredSuppressed||map.destroyed.has(e.target.id))continue;
-        if(groundY+air>r.max.y+.45||groundY+air+1.8<r.min.y)continue;
         const count=e.colliders.length;
         for(let j=0;j<(count||1);j++){
           const distance=rayDistance(count?e.colliders[j]:e.fallback,x,z,fx,fz);
-          if(distance<=best){best=distance;out.distance=distance;out.id=e.target.id;}
+          if(distance>best)continue;
+          const floor=world.terrain?.heightAt?.(x+fx*distance,z+fz*distance)??groundY;
+          if(floor+air>r.max.y+.45||floor+air+1.8<r.min.y)continue;
+          best=distance;out.distance=distance;out.id=e.target.id;
         }
       }
     },

@@ -42,6 +42,12 @@ test('the radial impact counts a single action at the nearest face and respects 
  f.destruction.impact(shock(3,f.feet.x));
  f.destruction.impact(shock(4,f.feet.x));assert.deepEqual([...f.completed],[f.id]);assert.equal(f.poses.length,1);
 });
+test('a descending wave tests altitude at the prop face, while a wave high above it passes over',t=>{
+ const f=village(t),out={};f.world.terrain={heightAt:()=>0};
+ f.destruction.waveContact(f.feet.x,f.feet.z+4,0,-1,10,9,0,out);assert.equal(out.id,f.id);
+ out.id=null;f.destruction.waveContact(f.feet.x,f.feet.z+4,0,-1,10,9,6,out);assert.equal(out.id,null);
+});
+
 test('finishing work from a previous map cannot open a passage in another visit',async t=>{
  let release;const f=village(t,()=>new Promise(r=>{release=r;}));await finish();
  for(let i=1;i<=3;i++)f.destruction.melee(f.record,hit(i,true),f.feet);
