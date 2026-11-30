@@ -42,7 +42,7 @@ test('a late village manifest cannot create roots or replace the prepared plan o
 });
 
 test('failed decoder configuration promises reset once for explicit retry and do not start workers',async t=>{
- locationFor(t,'decoder-config-retry.test');const timers=clock(),counts=new Map();t.mock.method(globalThis,'fetch',async url=>{const name=new URL(url).pathname.split('/').at(-1),count=(counts.get(name)??0)+1;counts.set(name,count);return count===1?new Response('',{status:503}):new Response(JSON.stringify(read(name)));});
+ locationFor(t,'decoder-config-retry.test');const timers=clock(),counts=new Map();t.mock.method(globalThis,'fetch',async url=>{const name=new URL(url).pathname.split('/').at(-1),count=(counts.get(name)??0)+1;counts.set(name,count);return count===1?new Response('',{status:503,headers:{'Retry-After':'10'}}):new Response(JSON.stringify(read(name)));});
  const ktx=await import('../src/village-ktx2.js?configuration-retry'),meshopt=await import('../src/village-meshopt.js?configuration-retry');
  for(const initialize of [ktx.initializeVillageKtx2,meshopt.initializeVillageMeshopt]){await assert.rejects(initialize({timers}),/503/);const a=initialize({timers}),b=initialize({timers});assert.equal(a,b);await a;}
  assert.equal(counts.get('ktx2-decoder.json'),2);assert.equal(counts.get('meshopt-decoder.json'),2);assert.equal(timers.size,0);

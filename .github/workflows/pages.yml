@@ -82,6 +82,7 @@ jobs:
           ArcherPreview/tests/v03-destruction-visual.test.js
           ArcherPreview/tests/v03-destruction-progress.test.js
           ArcherPreview/tests/v03-destructible-world.test.js
+          ArcherPreview/tests/map-manifest-retry.test.js
           ArcherPreview/tests/v03-module-recovery.test.js
           ArcherPreview/tests/v03-jump.test.js
           ArcherPreview/tests/v03-jump-surfaces.test.js

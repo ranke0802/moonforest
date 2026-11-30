@@ -48,7 +48,7 @@ export class BossModelLibrary {
       const pending=(async()=>{
         check();
         const url=new URL(`${import.meta.env?.BASE_URL??'/'}assets/${this.manifest}.json`,location.href);
-        const config=await lifetime.wait(readMapManifest(url,{timeoutMs,timers}));check();
+        const config=await lifetime.wait(readMapManifest(url,{timeoutMs,timers,signal:lifetime.signal}));check();
         // This loader owns partial/late containers through the same lifetime.
         // A decoder latched failed by an earlier scenery timeout must not make
         // every later monster model fail; start this load on a clean worker.

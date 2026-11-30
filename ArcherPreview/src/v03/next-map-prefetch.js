@@ -133,7 +133,7 @@ export function prefetchAllowed(){
 export async function nextMapResources(world,portal,base,{signal,pause=nextTask}={}){
   const check=()=>{if(signal?.aborted)throw signal.reason;};
   const destination=portal.destination,mapId=mapForCharacter(destination),edition=!!world.gameplayV03,touch=!!world.touchDevice;
-  const read=name=>readMapManifest(new URL(name+'.json',base));
+  const read=name=>readMapManifest(new URL(name+'.json',base),{signal});
   await prepareFixedLayouts(fixedLayoutsForCharacter(destination));check();
   const [original,index,ground,resident]=await Promise.all([read(mapId),read('resource-index'),read(mapId+'-ground'),mapId==='witch-cave'?read('elena'):null]);check();
   // The destination as the range and vista rules see it. Every other field

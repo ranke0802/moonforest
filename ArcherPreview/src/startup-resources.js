@@ -13,7 +13,6 @@ import {PLAYER_2K_KTX2} from './player-texture-profile.js';
 
 async function prepareDownloads(world,base,sizes,resources,plan,onProgress,onStream,context){
   const {lifetime,check}=context;check();const scene=world.scene;
-  world.releaseResourceDownloads?.();
   const fileSizes=startupFileSizes(sizes.files,{edition:world.gameplayV03,mobile:world.touchDevice,usesPlayer2k:context.usesPlayer2k});
   const selectedPaths=paths=>world.gameplayV03?sceneryPrefetchPaths(paths):paths;
   resources=selectedPaths(resources);
@@ -61,17 +60,26 @@ async function prepareDownloads(world,base,sizes,resources,plan,onProgress,onStr
 }
 
 async function resourceSetup(world,task,{signal,timeoutMs,timers}={}){
+  // Make cancellation effective during the manifest phase, before a downloads
+  // ledger exists. A new setup supersedes the previous map's entire ledger.
+  world.cancelResourceDownloads?.();
+  world.releaseResourceDownloads?.();
   const owner={};world.resourcePrepareOwner=owner;const snapshot=mapLoadSnapshot(world,{loadOwner:false}),previous=world.villagePrepared,lifetime=new MapLoadLifetime({signal,timeoutMs,timers,stage:'resource-manifests'});
   const check=()=>{if(world.resourcePrepareOwner!==owner)lifetime.abort(mapLoadAbortError());checkMapLoadSnapshot(world,snapshot,lifetime);};
   const observer=snapshot.scene.onDisposeObservable.addOnce(()=>lifetime.abort(mapLoadAbortError()));
+  const cancelSetup=()=>lifetime.abort(mapLoadAbortError());
+  world.cancelResourceDownloads=cancelSetup;
   const context={lifetime,check,timeoutMs,timers,prepared:null};
-  try{return await task(context);}catch(error){lifetime.abort(error);if(world.resourcePrepareOwner===owner&&context.prepared&&world.villagePrepared===context.prepared&&context.prepared!==previous){for(const r of context.prepared.records??[])r.root.dispose();world.villagePrepared=null;}throw error;}finally{lifetime.close();snapshot.scene.onDisposeObservable.remove(observer);}
+  try{return await task(context);}catch(error){lifetime.abort(error);if(world.resourcePrepareOwner===owner&&context.prepared&&world.villagePrepared===context.prepared&&context.prepared!==previous){for(const r of context.prepared.records??[])r.root.dispose();world.villagePrepared=null;}throw error;}finally{
+    if(world.cancelResourceDownloads===cancelSetup)world.cancelResourceDownloads=null;
+    lifetime.close();snapshot.scene.onDisposeObservable.remove(observer);
+  }
 }
 
 export async function prepareMapResources(world,base,onProgress,onStream,options){
   return resourceSetup(world,async context=>{
   const {lifetime,check,timeoutMs,timers}=context;
-  const read=name=>readMapManifest(new URL(name+'.json',base),{timeoutMs,timers});
+  const read=name=>readMapManifest(new URL(name+'.json',base),{timeoutMs,timers,signal:lifetime.signal});
   const [village,sizes,ground,resident]=await lifetime.run(()=>Promise.all([prepareVillageStart(world,{lifetime,timeoutMs,timers}).then(value=>{context.prepared=value;return value;}),read('resource-index'),read(world.groundManifest),world.cave?read('elena'):null,world.cave?prepareCaveCameraField():null]));check();
   // The manifest/setup wait is bounded. Do not impose a total 45s ceiling on
   // a healthy large 8K download that continues making byte progress.
@@ -84,7 +92,7 @@ export async function prepareMapResources(world,base,onProgress,onStream,options
 
 export async function prepareStartupResources(world,playerUrl,onProgress,onStream,options){
   return resourceSetup(world,async context=>{
-  const {lifetime,check,timeoutMs,timers}=context,base=new URL('./',playerUrl),read=name=>readMapManifest(new URL(name+'.json',base),{timeoutMs,timers});
+  const {lifetime,check,timeoutMs,timers}=context,base=new URL('./',playerUrl),read=name=>readMapManifest(new URL(name+'.json',base),{timeoutMs,timers,signal:lifetime.signal});
   const playerName=playerUrl.pathname.split('/').at(-1).replace('.json','');
   const player=await lifetime.run(()=>read(playerName));check();
   context.usesPlayer2k=playerName===PLAYER_2K_KTX2;

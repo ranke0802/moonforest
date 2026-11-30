@@ -195,7 +195,7 @@ export class AuthoredPlacementRuntime {
     const lifetime=new MapLoadLifetime({signal:entry.controller.signal,stage:'placement-manifest'});this.lifetimes.add(lifetime);
     try{
      this._check(generation);this.initialized??=this.initialize();await lifetime.wait(this.initialized);this._check(generation);
-     entry.url=new URL(catalog.runtime.manifest,this.baseUrl);const manifest=await lifetime.wait(this.readManifest(entry.url));this._check(generation);
+     entry.url=new URL(catalog.runtime.manifest,this.baseUrl);const manifest=await lifetime.wait(this.readManifest(entry.url,{signal:lifetime.signal}));this._check(generation);
      const config=manifest.assets?.[catalog.runtime.assetKey];if(!config)throw new Error('Placement asset missing from runtime manifest');
      if(new URL(config.lods?.[0]?.model??config.model,entry.url).href!==new URL(catalog.runtime.model,this.baseUrl).href)throw new Error('Placement catalog/runtime asset version conflict');
      entry.config=config;entry.levels=config.geometryLod?villageLodSources(config,this.world.touchDevice,this.world.gameplayV03):config.lods?.length?config.lods:[{...config,level:0}];

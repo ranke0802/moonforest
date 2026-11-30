@@ -234,7 +234,7 @@ export function createCinematicSceneHost({world,getPlayer=()=>null,battle,catalo
      prepared.actors.set(actor.actorId,{kind:'animated',slot});
     }
     if(staticActors.length){
-     const readManifest=placementOptions.readManifest??readMapManifest,runtime=createPlacementRuntime(world,{...placementOptions,readManifest:async url=>cinematicStaticManifest(await readManifest(url),url),catalog:cinematicStaticCatalog(catalog),publish:false});session.staticRuntime=runtime;prepared.staticRuntime=runtime;
+     const readManifest=placementOptions.readManifest??readMapManifest,runtime=createPlacementRuntime(world,{...placementOptions,readManifest:async (url,options)=>cinematicStaticManifest(await readManifest(url,options),url),catalog:cinematicStaticCatalog(catalog),publish:false});session.staticRuntime=runtime;prepared.staticRuntime=runtime;
      const instances=staticActors.map(({actor,initial})=>({instanceId:'cinematic-'+(token?.id??'preview')+'-'+actor.actorId,assetId:actor.assetId,assetVersion:actor.assetVersion,transform:{position:initial.position,rotation:initial.rotation,scale:initial.scale},attachment:{surface:'free',normal:[0,1,0],offset:0},collision:'none'}));
      await lifetime.wait(runtime.apply({...createEmptyPlacementDocument(runtime.baseManifest),revision:1,instances}));check(session);
      staticActors.forEach(({actor,initial},index)=>{const target={kind:'static',instanceId:instances[index].instanceId,visible:initial.visible!==false},root=runtime.records.get(target.instanceId).root,setEnabled=root.setEnabled;root.setEnabled=function(){return setEnabled.call(this,target.visible);};root.setEnabled(target.visible);prepared.actors.set(actor.actorId,target);});

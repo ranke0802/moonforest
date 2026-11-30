@@ -38,6 +38,15 @@ test('a transient JS module response is retried once, keeping the URL and bypass
  }
  const repeat=worker([503,503]);assert.equal((await repeat.load(shader)).status,503);assert.equal(repeat.calls.length,2);
 });
+test('hashed imports recover in the Galaxy shell and its 0.3 game frame',async()=>{
+ for(const page of ['moonforest-shell.html?rev=build','moonforest-shell.html?game=moonforest-0.3.html','moonforest-0.3.html?character=warrior-plains']){
+  const sw=worker([503,200],{page});assert.equal((await sw.load(shader)).status,200);assert.equal(sw.calls.length,2);
+ }
+ for(const page of ['moonforest-shell.html?game=moonforest-0.4.html','moonforest-0.4.html','elsewhere/moonforest-shell.html']){
+  const sw=worker([503],{page});assert.equal((await sw.load(shader)).status,503);assert.equal(sw.calls.length,1);
+ }
+});
+
 test('only a retryable response for an eligible client and JS URL gets another request',async()=>{
  for(const status of [200,401,404,429,500]){
   const sw=worker([status]);assert.equal((await sw.load(shader)).status,status);assert.equal(sw.calls.length,1);

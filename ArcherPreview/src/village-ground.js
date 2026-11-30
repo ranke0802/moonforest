@@ -74,7 +74,7 @@ export async function applyVillageGround(world,{signal,lifetime,timeoutMs,timers
   const check=()=>{checkMapLoadSnapshot(world,snapshot,lifetime);if(released)throw mapLoadAbortError();};
   try{
   check();const url=new URL(`${import.meta.env?.BASE_URL??'/'}assets/${snapshot.groundManifest??'village-ground'}.json`,location.href);
-  const config=await lifetime.run(()=>readMapManifest(url,{timeoutMs,timers}));check();
+  const config=await lifetime.run(()=>readMapManifest(url,{timeoutMs,timers,signal:lifetime.signal}));check();
   if(config.span!==world.terrain.size||config.color.width!==2048||config.detail.width!==256||config.soilMaskAlphaRange?.join(',')!=='64,255')throw new Error('마을 바닥 재질 규격이 다릅니다.');
   const loadOnce=(role,resource)=>lifetime.run(()=>new Promise((resolve,reject)=>{
     let texture,settled=false;

@@ -85,7 +85,7 @@ export async function prepareVillageStart(world,{signal,lifetime,timeoutMs,timer
   try{
   checkMapLoadSnapshot(world,snapshot,lifetime);
   const url=new URL(`${import.meta.env?.BASE_URL??'/'}assets/${world.environmentManifest??'village'}.json`,location.href);
-  const original=await lifetime.run(()=>readMapManifest(url,{timeoutMs,timers}));checkMapLoadSnapshot(world,snapshot,lifetime);
+  const original=await lifetime.run(()=>readMapManifest(url,{timeoutMs,timers,signal:lifetime.signal}));checkMapLoadSnapshot(world,snapshot,lifetime);
   // The village's approved 25-asset graph stays intact. A bounded reciprocal
   // vista reuses its sources and this same streaming/lifetime path, town only.
   const manifest=sceneryManifestFor(world,original);

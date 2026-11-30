@@ -3,6 +3,7 @@ importScripts('./resource-cache.js');
 
 const moduleDirectory=new URL('./assets/',self.registration.scope);
 const editionDocument=new URL('./moonforest-0.3.html',self.registration.scope);
+const shellDocument=new URL('./moonforest-shell.html',self.registration.scope);
 const hashedModule=/^[^/]+-[A-Za-z0-9_-]{8}\.js$/;
 const transient=new Set([502,503,504]);
 function retryDelay(response){
@@ -32,7 +33,11 @@ async function fetchModule(event){
  try{client=event.clientId&&await self.clients.get(event.clientId);}catch{/* Closing tab. */}
  const page=client&&new URL(client.url);
  const delay=retryDelay(first);
- if(!page||page.origin!==editionDocument.origin||page.pathname!==editionDocument.pathname||delay===null){
+ // Game imports belong to the iframe; the shell also loads a viewport module
+ // of its own. Keep the 0.4 shell outside the 0.3 recovery path.
+ const eligible=page?.origin===editionDocument.origin&&(page.pathname===editionDocument.pathname||
+   (page.pathname===shellDocument.pathname&&page.searchParams.get('game')!=='moonforest-0.4.html'));
+ if(!eligible||delay===null){
   if(first)return first;
   throw error;
  }
