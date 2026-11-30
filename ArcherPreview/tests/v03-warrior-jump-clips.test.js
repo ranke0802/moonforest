@@ -4,6 +4,7 @@ import {readFileSync,statSync} from 'node:fs';
 import {gzipSync} from 'node:zlib';
 import {Animation,AnimationGroup,NullEngine,Quaternion,Scene,TransformNode,Vector3} from '@babylonjs/core';
 import {CharacterAnimator} from '../src/animation.js';
+import {adoptJumpClips,JUMP_CLIP_NAMES} from '../src/v03/jump-pose.js';
 import {readRuntimeGltf} from './helpers/read-runtime-gltf.js';
 import {readAccessor} from '../scripts/web-geometry.js';
 import {WARRIOR_JUMP_ANIMATIONS,WARRIOR_JUMP_CLIP_NAMES,WARRIOR_JUMP_LOOPS,WARRIOR_JUMP_SOURCE,installWarriorJumpClips,loadWarriorJumpClipData} from '../src/v03/warrior-jump-clips.js';
@@ -90,6 +91,13 @@ test('installed groups mirror Idle_02 channel for channel and keep the animator 
  const animator=new CharacterAnimator(f.animationGroups,{...config.animations,...WARRIOR_JUMP_ANIMATIONS},{bindingCacheSize:16,prewarmBindings:true});
  assert.equal(animator.bindingCacheCompatible,true,'complete TRS channels like the model clips');
  for(const [state,name]of Object.entries(WARRIOR_JUMP_ANIMATIONS))assert.ok(Math.abs(animator.durations[state]-DURATIONS[name])<1e-6);
+ // The game's own path: an animator built for the model's clips adopts the jump clips later.
+ const late=new CharacterAnimator(f.animationGroups,config.animations,{bindingCacheSize:Object.keys(config.animations).length,prewarmBindings:true});
+ assert.deepEqual(JUMP_CLIP_NAMES,WARRIOR_JUMP_ANIMATIONS,'same names as the jump pose layer');
+ assert.deepEqual(adoptJumpClips(late,Object.values(result.groups)).sort(),Object.keys(WARRIOR_JUMP_ANIMATIONS).sort());
+ assert.equal(late.bindingCacheCompatible,true,'adopted clips keep the binding cache');
+ assert.equal(late.bindingCache.size,Object.keys(late.clips).length,'every clip, the jump clips included, prewarmed');
+ late.dispose();
  // Cross-fade idle -> jump start -> air -> land -> idle through the real animator.
  for(const [state,loop]of [['idle',true],['jumpStart',false],['jumpAir',true],['jumpLand',false],['idle',true]]){animator.transition(state,{loop});for(let i=0;i<20;i++){animator.update(1/60);f.scene._animate(0);}}
  animator.dispose();f.dispose();
@@ -148,4 +156,13 @@ test('the key data is a lazy 0.3 chunk, not part of the module graph that import
  assert.throws(()=>installWarriorJumpClips({animationGroups:f.animationGroups.filter(g=>g.name!=='Idle_02'),scene:f.scene},data),/Idle_02/);
  assert.throws(()=>installWarriorJumpClips({animationGroups:f.animationGroups,scene:f.scene},data,{model:'./content/other.gltf'}),/model revision/);
  f.dispose();
+});
+
+test('main.js builds the clips for the 0.3 warrior only, from the lazy chunk, and adopts them',()=>{
+ const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+ assert.ok(!/^import[^\n]*warrior-jump-clips/m.test(main),'never in the start bundle');
+ const at=main.indexOf("import('./v03/warrior-jump-clips.js')"),branch=main.lastIndexOf('if(isV2()&&world.gameplayV03&&actor.metadata?.jumpLift){',at);
+ assert.ok(at>0&&branch>0&&at-branch<1200,'inside the 0.3 jump branch');
+ assert.match(main.slice(at,at+400),/prepareWarriorJumpClips\(jumpOwner,\{model:config\.model\}\)/);
+ assert.match(main.slice(at,at+400),/jumpPose\?\.adoptClips\(Object\.values\(groups\)\)/);
 });

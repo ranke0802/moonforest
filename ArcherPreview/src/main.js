@@ -1011,6 +1011,12 @@ async function loadCharacter() {
       // Jump_Start/Air/Land/Flip/Plunge/Plunge_Land, bound to this warrior's nodes. Reads the
       // current pose each call, so it never holds a previous player.
       world.adoptJumpClips=groups=>jumpPose?.adoptClips(groups)??[];
+      // The Blender jump clips: their own chunk, built on this container while the loading cover is
+      // still up (Idle_02's full channel set, so the binding cache stays on and adoption prewarms).
+      // A failure keeps the temporary pose.
+      const jumpOwner=container;
+      try{const {prepareWarriorJumpClips}=await import('./v03/warrior-jump-clips.js');const {groups}=await prepareWarriorJumpClips(jumpOwner,{model:config.model});if(container===jumpOwner)jumpPose?.adoptClips(Object.values(groups));}
+      catch(error){console.warn('[jump clips]',error);}
     }
     attackSources.clear();attackPointerTypes.clear(); shotTarget = null; shotActionId = null; hiddenArrowForAction = null;
     projectiles.clear();
