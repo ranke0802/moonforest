@@ -1,0 +1,68 @@
+// The shield button while the Chain of Light is worn (light-chain.js): a chain glyph over the button
+// picture, its name in the labels, and the cooldown as a veil that shrinks (transform only). The
+// labels the button had are put back when the chain is taken off. DOM is written only on change;
+// the labels are checked twice a second (a character reload rewrites them in main.js).
+import {t} from './i18n.js';
+import {CHAIN_RULES} from './data/light-chain.js';
+
+const SVG='http://www.w3.org/2000/svg';
+const STEPS=48;
+export function createChainHud(root){
+ const doc=root?.ownerDocument,button=root?.querySelector?.('#guard-button');
+ if(!doc||!button)return {update(){},sync(){},dispose(){},inspect:()=>null};
+ const badge=doc.createElement('i'),veil=doc.createElement('b'),svg=doc.createElementNS(SVG,'svg');
+ badge.className='v03-chain-badge';badge.setAttribute('aria-hidden','true');badge.hidden=true;
+ veil.className='v03-chain-cool';veil.hidden=true;
+ svg.setAttribute('viewBox','0 0 32 32');
+ for(const [x,cx] of [[3,10.5],[14,21.5]]){
+  const link=doc.createElementNS(SVG,'rect');
+  link.setAttribute('x',String(x));link.setAttribute('y','11');link.setAttribute('width','15');link.setAttribute('height','10');link.setAttribute('rx','5');
+  link.setAttribute('transform',`rotate(-45 ${cx} 16)`);svg.append(link);
+ }
+ badge.append(svg,veil);button.append(badge);
+ let on=false,shownStep=-1,prior=null,clock=0,expected=null;
+ const label=()=>{for(const child of button.children)if(child.tagName==='SPAN')return child;return null;};
+ function labels(){
+  const name=t('item.light-chain');
+  return {span:name,title:t('chain.buttonTitle',{seconds:CHAIN_RULES.cooldown}),aria:t('chain.buttonAria',{name})};
+ }
+ function riding(){return root.dataset?.v03Riding==='mounted';}
+ function apply(){
+  if(!on||riding())return;
+  expected??=labels();
+  const span=label();if(span&&span.textContent!==expected.span)span.textContent=expected.span;
+  if(button.title!==expected.title)button.title=expected.title;
+  if(button.getAttribute('aria-label')!==expected.aria)button.setAttribute('aria-label',expected.aria);
+ }
+ function set(value){
+  value=!!value;if(value===on)return;on=value;
+  if(on){
+   prior={span:label()?.textContent??null,title:button.title,aria:button.getAttribute('aria-label')};
+   expected=null;root.dataset.v03Offhand='chain';badge.hidden=false;apply();
+  }else{
+   delete root.dataset.v03Offhand;badge.hidden=true;veil.hidden=true;shownStep=-1;
+   if(prior&&!riding()){
+    const span=label();if(span&&prior.span!==null)span.textContent=prior.span;
+    button.title=prior.title;if(prior.aria===null)button.removeAttribute('aria-label');else button.setAttribute('aria-label',prior.aria);
+   }
+   prior=null;expected=null;
+  }
+ }
+ return {
+  // equipped: the chain is worn; ratio: the cooldown left (1 just thrown .. 0 ready).
+  update(equipped,ratio=0,dt=0){
+   set(equipped);if(!on)return;
+   const step=ratio>0?Math.max(1,Math.ceil(Math.min(1,ratio)*STEPS)):0;
+   if(step!==shownStep){
+    shownStep=step;
+    if(step){veil.hidden=false;veil.style.transform=`scaleY(${(step/STEPS).toFixed(4)})`;}
+    else veil.hidden=true;
+   }
+   if((clock+=dt)>=.5){clock=0;apply();}
+  },
+  // A language change or a reload of the buttons: write the labels again.
+  sync(){expected=null;apply();},
+  inspect:()=>({on,step:shownStep,veil:!veil.hidden,label:label()?.textContent??null,aria:button.getAttribute('aria-label')}),
+  dispose(){set(false);badge.remove();},
+ };
+}

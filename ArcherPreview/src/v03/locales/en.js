@@ -91,6 +91,7 @@ export default {
   'item.violet-blade':'Silver Oathblade','item.bronze-blade':'Bronze Oathblade','item.wolf-blade':'Wolf-Fang Blade','item.goblin-cleaver':'Goblin Cleaver',
   'item.hunter-knife':'Tracker’s Longknife','item.ritual-blade':'Shaman’s Ritual Blade','item.war-blade':'Hobgoblin Warblade','item.rust-blade':'Rusted Falchion',
   'item.alpha-wolf-fang':'Alpha Wolf Fang','item.alpha-fang-blade':'Alpha Fangblade',
+  'item.light-chain':'Chain of Light','item.usage.light-chain':'Worn in the shield slot. The shield button throws the chain: it binds a monster, then weight decides whether you pull it in or are pulled to it. Hook a tree or a rock to fly to it. No guard or shield bash while it is worn.','item.note.light-chain':'A thrown chain that binds and pulls · {seconds}s cooldown','chain.buttonTitle':'Throw the Chain of Light · {seconds}s cooldown · F','chain.buttonAria':'Throw {name}',
   'item.ghoul-blade':'Ghoul Cleaver','item.raider-dagger':'Raider’s Dagger','item.field-bow':'Scout’s Field Bow','item.crooked-staff':'Rune Staff',
   'item.spiked-club':'Hobgoblin War Club','item.cave-claw':'Black Bear Clawblade','item.cave-fang':'Black Wolf Fangblade','item.field-shield':'Field Shield',
   'item.oak-shield':'Oaken Shield','item.silver-shield':'Silver Shield','item.leather-coat':'Leather Armor','item.hunter-coat':'Hunter’s Coat','item.guard-armor':'Guard Armor',

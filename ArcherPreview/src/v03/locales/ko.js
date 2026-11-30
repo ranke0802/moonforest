@@ -90,6 +90,7 @@ export default {
   'char.potionNote':'{seconds}초 동안 매초 체력을 최대 {amount} 회복합니다.','item.field-sword':'야전 장검','item.oathblade':'맹세의 검','item.violet-blade':'은빛 맹세의 검','item.bronze-blade':'청동 맹세의 검',
   'item.wolf-blade':'늑대 송곳니 검','item.goblin-cleaver':'고블린 넓적칼','item.hunter-knife':'추적자의 긴 칼','item.ritual-blade':'주술사의 의식검','item.war-blade':'홉고블린 전투검','item.rust-blade':'녹슨 곡도',
   'item.alpha-wolf-fang':'우두머리 늑대의 송곳니','item.alpha-fang-blade':'우두머리 송곳니검',
+  'item.light-chain':'빛의 사슬','item.usage.light-chain':'방패 자리에 착용합니다. 방패 버튼으로 사슬을 던져 몬스터를 묶고, 무게를 겨루어 끌어오거나 그쪽으로 끌려갑니다. 나무나 바위에 걸면 그곳으로 날아갑니다. 착용 중에는 막기와 방패 밀치기를 할 수 없습니다.','item.note.light-chain':'던져서 묶고 끌어당기는 사슬 · 재사용 {seconds}초','chain.buttonTitle':'빛의 사슬 던지기 · 재사용 {seconds}초 · F','chain.buttonAria':'{name} 던지기',
   'item.ghoul-blade':'구울 넓적칼','item.raider-dagger':'약탈자의 단검','item.field-bow':'정찰병의 야전 활','item.crooked-staff':'룬 지팡이','item.spiked-club':'홉고블린 전투 곤봉','item.cave-claw':'검은곰 발톱검',
   'item.cave-fang':'검은 늑대 송곳니검','item.field-shield':'야전 방패','item.oak-shield':'참나무 방패','item.silver-shield':'은 방패','item.leather-coat':'가죽 갑옷','item.hunter-coat':'사냥꾼의 외투',
   'item.guard-armor':'경비대 갑옷','item.potion':'회복약','item.stamina-tonic':'스태미나 강장제','item.bear-bile':'곰 쓸개','item.moon-herb':'달이슬 약초','item.boar-meat':'멧돼지 고기',

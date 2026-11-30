@@ -77,6 +77,7 @@ export class WolfEncounter extends BossEncounter{
  attackContactPoints(aim){return ['jaw','head','fore.L.paw','fore.R.paw'].map(n=>this.nodes[n].getAbsolutePosition()).sort((a,b)=>Vector3.DistanceSquared(a,aim)-Vector3.DistanceSquared(b,aim));}
  attackBodyContact(event,aim,points){const low=this.player.position.y+.15,high=this.player.position.y+playerDimensions(this.player).headHeight;return points.some(p=>Math.hypot(p.x-aim.x,p.z-aim.z,Math.max(low-p.y,p.y-high,0))<=this.balance.biteContactRadius);}
  receiveBossHit(options){
+  if(this.externalHold>0)return false; // held (BossEncounter.holdExternally): no bite, no capture
   if(options.event?.capture&&options.bodyContact){
    const action=options.action,defended=action?.state==='dodge'||action?.state==='shieldPush'||options.shieldContact;
    if(defended)return super.receiveBossHit({...options,damage:0,grab:false});

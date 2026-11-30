@@ -42,14 +42,14 @@ export function createCorruptedBeastFactory({world,battle,onDefeat}){
       const profile=beasts[row.kind];
       const adapter=factory(profile.id,{mapId:world.mapId,isCurrent:row.isCurrent});
       let restore,retired=false;
-      const dispose=()=>{if(retired)return;retired=true;lives.delete(adapter.id);restore?.();return adapter.dispose();};
+      const dispose=()=>{if(retired)return;retired=true;lives.delete(adapter.id);restore?.();if(adapter.encounter)adapter.encounter.chainKind=undefined;return adapter.dispose();};
       try{
         await adapter.warm({isCurrent:row.isCurrent});
         restore=tintCoat(adapter.encounter.asset,profile);
         await adapter.prepareVisible({isCurrent:row.isCurrent});
         await adapter.activate({player:row.player,position:new Vector3(row.x,world.terrain.heightAt(row.x,row.z),row.z),
           rotationY:row.yaw,row:{territory:row.home}},{isCurrent:row.isCurrent});
-        adapter.encounter.displayName=profile.label;
+        adapter.encounter.displayName=profile.label;adapter.encounter.chainKind=row.kind;   // its weight for the Chain of Light
         lives.set(adapter.id,row);
         return {encounter:adapter.encounter,dispose};
       }catch(error){await dispose();throw error;}

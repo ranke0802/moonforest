@@ -3,6 +3,7 @@
 // item.note.*) in locales/*.js; read them with itemName/itemNote/itemUsage.
 import {t} from './i18n.js';
 import {POTION} from '../healing-potion.js';
+import {CHAIN_RULES} from './data/light-chain.js';
 
 const mat=sell=>({type:'Materials',sell});
 const blade=(attack,max,finish,profile)=>({type:'Gear',slot:'sword',attack,max,finish,profile});
@@ -41,6 +42,10 @@ export const TOWN_ITEMS=Object.freeze({
  'iron-stud':mat(9),'burial-clasp':mat(6),'ghoul-mail':mat(12),
  'alpha-wolf-fang':mat(20),
  'alpha-fang-blade':blade(17,100,'violet-silver','fang'),
+ // The Chain of Light (2026-11-30, user): worn in the shield slot, it replaces the guard and the push
+ // with a thrown chain (v03/light-chain.js). It never wears (nothing strikes it) and is not tempered.
+ // Last in the catalog: the item pictures follow the catalog order (town-item-icons.css).
+ 'light-chain':{type:'Gear',slot:'shield',defense:0,max:100,finish:'original',chain:true,usage:true},
 });
 const wolf=[['wolf-pelt',.6],['wolf-bone',.45],['wolf-fang',.28]];
 const bear=[['bear-meat',.85],['bear-hide',.55],['bear-fur',.48],['bear-bile',.27]];
@@ -69,12 +74,14 @@ export function treasureRewards(tier,random=Math.random){
  return reward==='potion'?{potion:2}:{[reward]:1,potion:1};
 }
 export const STOCK={
- smith:{'oathblade':55,'goblin-cleaver':95,'oak-shield':65,'silver-shield':155,'leather-coat':55,'guard-armor':165,'iron-scrap':7},
+ smith:{'oathblade':55,'goblin-cleaver':95,'oak-shield':65,'silver-shield':155,'light-chain':120,'leather-coat':55,'guard-armor':165,'iron-scrap':7},
  herbalist:{potion:15,'stamina-tonic':29,'moon-herb':4}
 };
 export const RECIPES={
  smith:{'alpha-fang-blade':{gold:0,inputs:{'alpha-wolf-fang':1,'iron-scrap':2}},
-  'wolf-blade':{gold:22,inputs:{'wolf-fang':2,'iron-scrap':2}},'hunter-knife':{gold:12,inputs:{'boar-tusk':1,'iron-scrap':1}},'hunter-coat':{gold:12,inputs:{'wolf-pelt':2,'fox-pelt':1}}},
+  'wolf-blade':{gold:22,inputs:{'wolf-fang':2,'iron-scrap':2}},'hunter-knife':{gold:12,inputs:{'boar-tusk':1,'iron-scrap':1}},'hunter-coat':{gold:12,inputs:{'wolf-pelt':2,'fox-pelt':1}},
+  // About half the shop price in gold and materials (iron 3 × 7 G at the smith, wolf bone, a shaman's rune shard).
+  'light-chain':{gold:25,inputs:{'iron-scrap':3,'wolf-bone':2,'rune-shard':1}}},
  herbalist:{potion:{gold:2,inputs:{'moon-herb':2}},'stamina-tonic':{gold:4,inputs:{'moon-herb':1,'boar-meat':1}}}
 };
 // Stamina boosts: how long and how much faster stamina recovers (town-economy drink()).
@@ -84,6 +91,7 @@ export const BOOSTS=Object.freeze({'stamina-tonic':Object.freeze({seconds:45,rat
 // everything else by its price (supplies without one are common).
 export function itemTier(id){
  const item=TOWN_ITEMS[id];if(!item)return 1;
+ if(item.chain)return 3;
  if(item.slot==='sword'){const a=item.attack;return a>=17?5:a>=14?4:a>=10?3:a>=6?2:1;}
  if(item.slot){const d=item.defense;return d>=6?3:d>=4?2:1;}
  const sell=item.sell??0;return sell>=20?4:sell>=12?3:sell>=8?2:1;
@@ -96,6 +104,7 @@ export const boostText=(key,id)=>{const b=BOOSTS[id];return t(key,{seconds:b.sec
 // What a supply does, or null for gear and materials.
 export function itemNote(id){
  if(id==='potion')return t('item.note.potion',{amount:POTION.amount*POTION.pulses,seconds:POTION.pulses*POTION.interval});
+ if(TOWN_ITEMS[id]?.chain)return t('item.note.'+id,{seconds:CHAIN_RULES.cooldown});
  return BOOSTS[id]?boostText('item.note.boost',id):null;
 }
 export const FORGE_RULES=Object.freeze({

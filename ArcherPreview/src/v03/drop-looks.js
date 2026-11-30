@@ -90,7 +90,7 @@ export function createDropLooks(scene,{gear=null}={}){
  function kind(drop){
   const id=dropItem(drop),item=TOWN_ITEMS[id];
   if(!item||item.quick||MODEL_KEEPS.has(id))return null;
-  if((item.slot==='sword'||item.slot==='shield')&&gear&&!failed.has(id))return 'gear';
+  if((item.slot==='sword'||item.slot==='shield')&&!item.chain&&gear&&!failed.has(id))return 'gear';
   return 'card';
  }
  function cardMaterial(){

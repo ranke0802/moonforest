@@ -454,6 +454,8 @@ export class BossBattle {
       // A story shot owns this actor (position, facing and clip): its own AI
       // must not also turn/move/re-clip it, or the two alternate frame by frame.
       if(boss.storyHold&&boss.active){boss._ambientSleeping=false;boss._ambientPending=0;try{boss.storyHold(step);}catch(error){boss.storyHold=null;console.warn('[story hold]',error);}continue;}
+      // An outside hold (BossEncounter.holdExternally: 0.3's Chain of Light) runs on the frame's own time.
+      const held=boss.externalHold>0;if(held)boss.stepExternalHold(dt);
       const managed=!!(this.ambientUpdates&&boss.territoryState?.enabled&&boss.ambientUpdatePeriod);
       const keepCombatRate=this.ambientUpdates&&(boss.engaged===true||activeTravelModes.has(boss.brain?.mode));
       const far=boss._far=!managed&&!keepCombatRate&&interval>1&&boss.active&&boss.renderVisible===false&&boss.brain?.hp>0&&!boss.grab?.active&&boss.actor&&(boss.actor.position.x-player.position.x)**2+(boss.actor.position.z-player.position.z)**2>FAR_UPDATE_DISTANCE**2;
@@ -472,6 +474,7 @@ export class BossBattle {
       const navBefore=profile?navigationWork.gridMs+navigationWork.pathMs:0,animatablesBefore=profile?this.world.scene?._activeAnimatables?.length??0:0,wokeBefore=profile?!!boss._ambientWake:false,modeBefore=profile?boss.brain?.mode??'':'';
       boss._battleUpdateToken=updateToken;boss._ambientLogicalOnly=!!(managed&&boss._ambientSleeping);
       try{boss.update(step, player);}finally{boss._battleUpdateToken=null;boss._ambientLogicalOnly=false;boss._ambientWake=false;}
+      if(held)boss.pinExternalHold();
       if(profile){const spent=clock()-began;if(far||boss._ambientSleeping){profile.farMs+=spent;profile.far++;}else{profile.nearMs+=spent;profile.near++;}if(boss.brain?.mode==='attack'||boss.brain?.mode==='chase'||boss.engaged)profile.engaged++;if(spent>profile.maxMs){profile.maxMs=spent;profile.maxKind=boss.summonKind??boss.kind??'';profile.maxFrom=stateBefore??'';profile.maxState=boss.brain?.state??'';profile.maxNavMs=navigationWork.gridMs+navigationWork.pathMs-navBefore;profile.maxAnimatables=(this.world.scene?._activeAnimatables?.length??0)-animatablesBefore;profile.maxWoke=wokeBefore;profile.maxFar=!!far;profile.maxModeFrom=modeBefore;profile.maxMode=boss.brain?.mode??'';}}
     }
     if(this.world.prefetchResources&&this.encounters.some(b=>b.kind==='elena'&&b.phase===1&&b.engaged))this.preloadMourning({modelsOnly:this.encounters.some(b=>b.kind==='elena'&&b.manualSummon)});

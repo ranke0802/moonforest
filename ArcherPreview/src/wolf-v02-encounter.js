@@ -402,6 +402,7 @@ export class WolfV02Encounter extends WolfEncounter{
   }
 
   receiveBossHit(options){
+    if(this.externalHold>0)return false; // held (BossEncounter.holdExternally): nothing lands or resolves
     const serial=this.brain.serial,before=this.playerHp,wasCaptured=this.grab.active,phase=this.v02RamPhase,key=phase?.key??serial,sourceTime=phase?wolfRamContactTime(this.brain):this.brain.time;
     if(phase&&!this.v02Ram.matches())return false;
     const ignoresGuard=phase?.config.kind==='ram'&&this.combatProfile.ramIgnoresGuard===true;

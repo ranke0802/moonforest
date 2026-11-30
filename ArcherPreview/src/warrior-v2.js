@@ -1,6 +1,7 @@
 import { normalizeAttackSpeed } from './controller.js';
 import {GreatAttackCast,GREAT_ATTACK_CHARGE_SECONDS,STARFALL_FROM,starfallGather} from './v03/great-attack.js';
 import { JUDGMENT_CONTACT_END } from './player-strike-timings.js';
+import {CHAIN_RULES} from './v03/data/light-chain.js';
 export const V2_ATTACKS = ['slash', 'attack', 'judgment'];
 export const V2_COMBO = ['slash', 'attack'];
 export const V2_ATTACK_BASE_RATE = 1.8;
@@ -14,7 +15,10 @@ export const V2_STAMINA_MAX=100;
 export const V2_STAMINA_REGEN=15;
 export const V2_SPRINT_COST=5;
 export const V2_SPRINT_MULTIPLIER=1.8;
-export const V2_STAMINA_COST=Object.freeze({slash:10,attack:10,judgment:30,shieldPush:20,dodge:10});
+export const V2_STAMINA_COST=Object.freeze({slash:10,attack:10,judgment:30,shieldPush:20,dodge:10,chainThrow:CHAIN_RULES.stamina});
+// 0.3 Chain of Light throw (v03/light-chain.js): the shield push clip (main.js draws 'chainThrow' with it)
+// from the raised arm to the arm held out, at this rate; it holds there while the chain works.
+export const V2_CHAIN_THROW=CHAIN_RULES.clip;
 // Share the real blade window; recovery starts only once all heavy contacts
 // have finished, independent of animation playback speed or a missed swing.
 export const V2_JUDGMENT_RECOVERY_START=JUDGMENT_CONTACT_END;
@@ -215,6 +219,18 @@ export class WarriorV2Controller {
     return true;
   }
   dodge(){return this.interruptWith('dodge');}
+  // 0.3 Chain of Light (v03/light-chain.js): a throw that starts from any state the warrior controls,
+  // including later a jump; never while knocked down, captured, dead or guard-stunned. It interrupts
+  // a swing like a shield push. Returns the action id, or false. The chain ends it (releaseChain);
+  // a hit, a dodge or a knockdown ends it too, and the chain sees that the action is gone.
+  chainThrow(){
+    if(this.dead||this.captured||this.knockedDown||this.groggy||this.action?.state==='chainThrow')return false;
+    if(!this.spendStamina('chainThrow'))return false;
+    const intent=this.heavyIntent();this.cancelAttack();Object.assign(this,intent);this.staggerRemaining=0;this.hitPose=null;
+    this.action={id:++this.serial,state:'chainThrow',time:V2_CHAIN_THROW.from,elapsed:0,hitStop:0,chainHeld:true};
+    return this.action.id;
+  }
+  releaseChain(id){const a=this.action;if(a?.state!=='chainThrow'||(id!=null&&a.id!==id))return false;a.chainHeld=false;return true;}
   capture(){
     this.capturePose={state:this.action?.state??this.state,clipTime:this.action?.time??this.time};
     this.cancelAttack();this.setSprintHeld(false);this.staggerRemaining=0;this.staggerLocked=false;this.hitPose=null;this.captured=true;
@@ -263,6 +279,17 @@ export class WarriorV2Controller {
     }
     // An exhausted guard ends immediately, without recovering stamina in its final frame.
     if(shieldActive)dt=0;
+    if(this.action?.state==='chainThrow'){
+      const a=this.action,rate=V2_CHAIN_THROW.rate*(this.motionSpeeds.shieldPush??1);
+      a.elapsed+=dt;a.time=Math.min(V2_CHAIN_THROW.hold,a.time+dt*rate);
+      if((a.chainHeld&&a.elapsed<V2_CHAIN_THROW.maxSeconds)||a.time<V2_CHAIN_THROW.hold){
+        this.state='chainThrow';
+        return {state:'chainThrow',clipTime:a.time,timeScale:rate,moving:false,speed:0,loop:false,actionId:a.id,actionElapsed:a.elapsed,
+          chargeProgress:this.chargeProgress,movementDt:0,blendDuration:.1,freezeOnExit:true,events:[]};
+      }
+      // Let go: the rest of the frame is free (a buffered attack starts at once).
+      this.action=null;
+    }
     if(this.staggerRemaining>0){
       const consumed=Math.min(dt,this.staggerRemaining);this.staggerRemaining-=consumed;dt-=consumed;
       if(alive&&!spentAtStart)this.restoreStamina(consumed);

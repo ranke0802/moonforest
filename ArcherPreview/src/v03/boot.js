@@ -29,6 +29,10 @@ import {simplifyPlainsDistance} from './plains-distance-choice.js';
 import {createHudBlurDiagnostic} from './hud-blur-diagnostic.js';
 import {createVitalityHud} from './vitality-hud.js';
 import {createCombatTarget} from './combat-target.js';
+import {createLightChain} from './light-chain.js';
+import {createChainHud} from './chain-hud.js';
+import {TOWN_ITEMS} from './town-items.js';
+import {findSceneryHook} from '../scenery-strikes.js';
 import {createCapeSpring} from './cape-spring.js';
 import {createActorVisual} from './placeholder-actor.js';
 import {createCastVisuals} from './cast-models.js';
@@ -169,6 +173,29 @@ export function setupV03(api){
   const shown=cast&&(!cast.charging||starfallGather(cast.chargeProgress)>0)?cast:null;
   greatAttackFx?.update(shown,blade,api.getPlayer?.()?.position);
   starfallAura?.update(shown);
+ }
+ // The Chain of Light (light-chain.js) in the shield slot: built for the map while it is worn in play
+ // (its shader is prepared then: equipping it, or behind the loading picture of a map trip), released
+ // on unequip, on leaving the map and on dispose. The shield button's HUD follows it (chain-hud.js).
+ let lightChain=null,chainScene=null,chainCave=false,chainFailedScene=null,offhand=null,offhandArmor=null;
+ const chainHud=createChainHud(root);
+ const chainWanted=()=>!state.disposed&&state.screen==='play'&&TOWN_ITEMS[offhand]?.chain===true;
+ function dropChain(){lightChain?.dispose();lightChain=null;chainScene=null;}
+ function syncChain(){
+  const scene=api.world?.scene,cave=!!api.world?.cave,wanted=chainWanted()&&!!scene?.getEngine&&!scene.isDisposed;
+  if(lightChain&&(!wanted||chainScene!==scene||chainCave!==cave))dropChain();
+  if(!wanted||lightChain||chainFailedScene===scene)return;
+  try{
+   lightChain=createLightChain({scene,cave,battle,getWorld:()=>api.world,getPlayer:()=>api.getPlayer?.()??null,getController:()=>api.getController?.()??null,
+    getHand:()=>battle?.playerNodes?.['mixamorig:LeftHand']??null,getLift:()=>api.getPlayer?.()?.metadata?.saddleOffset??null,
+    lockFoe:()=>combatTarget.chainFoe??combatTarget.foe,noteFoe:foe=>combatTarget.note('enemy',foe),
+    findScenery:(world,origin,fx,fz,range,cosHalf)=>findSceneryHook(world,origin,fx,fz,{range,cosHalf}),
+    constrainPlayer:api.constrainPlayer??null,playerRadius:()=>api.playerRadius?.()??.34,armor:()=>offhandArmor,
+    feel:()=>combatFeel.chain(),sound:(cue,options)=>api.playSound?.(cue,options)});
+   chainScene=scene;chainCave=cave;
+   // A guard held when the chain went on is let go: the shield is no longer there.
+   actions?.cancelShieldInput?.();lightChain.equip(true);
+  }catch(error){chainFailedScene=scene;dropChain();console.warn('[MoonForest 0.3] light chain unavailable',error);}
  }
  const capeWanted=(()=>{try{return !!import.meta.env?.DEV||new URLSearchParams(view?.location?.search??'').get('cape')==='1';}catch{return false;}})();
  function bindCape(){
@@ -799,6 +826,15 @@ export function setupV03(api){
    hitMarks.strike(result,blade,feet,heading);
    if(hitMarks.active)hitMap=api.world?.mapId??null;
   },
+  // The shield slot (town-services apply): the Chain of Light takes the shield button.
+  setOffhand(id,armor=null){offhand=id??null;offhandArmor=armor??null;syncChain();},
+  get chainEquipped(){return !!lightChain?.equipped;},
+  // main.js, the shield button with the chain worn: true when a throw began.
+  castChain(){return state.screen==='play'&&!story.sceneActive&&lightChain?.press()===true;},
+  // main.js, each simulated frame after the warrior moved and before the foes do.
+  chainFrame(dt){lightChain?.update(dt);},
+  leaveChainMap(){dropChain();},
+  prepareChain(){syncChain();},
   get stageHidden(){return (state.screen==='opening'||state.screen==='resume')&&opening.covering;},
   // The simulation is frozen while the prologue covers the stage.
   // Dialogue no longer stops the world (2026-11-20, user: the player and the NPC
@@ -871,6 +907,8 @@ export function setupV03(api){
    state.vitalsIn=(state.vitalsIn??0)-dt;if(state.vitalsIn<=0){state.vitalsIn=VITALS_SECONDS;const vitals=api.vitals?.();if(vitals){vitals.screen=state.screen;trail.vitals(vitals);}}
    if(s.failed&&!state.failed){fail();return;}
    if(s.ready)bindCape();
+   if(lightChain?chainScene!==api.world?.scene||!chainWanted():s.ready&&chainWanted())syncChain();
+   chainHud.update(!!lightChain?.equipped,lightChain?.cooldownRatio??0,dt);
    // 0.3's own effects (level-up, forge, horse) are fetched once the first loading card has closed, whatever the entry.
    if(!state.soundsAdded&&s.ready&&!html.dataset.loading){state.soundsAdded=true;try{api.addSounds?.(V03_SOUNDS);}catch(error){console.warn('[MoonForest 0.3] sounds unavailable',error);}}
    if(state.screen==='title'){
@@ -918,7 +956,7 @@ export function setupV03(api){
    castVisual:id=>story.castVisual?.(id)??null,
    foes:()=>(battle.encounters??[]).map(foe=>({kind:foe.summonKind??foe.kind,active:!!foe.active,hp:Math.round(foe.brain?.hp??0),x:+(foe.actor?.position.x??0).toFixed(1),z:+(foe.actor?.position.z??0).toFixed(1)})),
   },
-  inspect:()=>({story:story.inspect(),combat:combatTarget.inspect(),feel:combatFeel.inspect(),screen:state.screen,attract:state.attract,slot:save.slot,intent:save.intent,playSeconds:Math.floor(state.playSeconds),worldStarted:state.worldStarted}),
-  dispose(){if(state.disposed)return;state.disposed=true;combatFeel.dispose();hudBlur.dispose();disposeAccessibility();greatAttackFx?.dispose();greatAttackFx=null;hitMarks?.dispose();hitMarks=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();cape?.dispose();cape=null;liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();loadingWait?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
+  inspect:()=>({story:story.inspect(),combat:combatTarget.inspect(),feel:combatFeel.inspect(),chain:lightChain?.inspect()??null,screen:state.screen,attract:state.attract,slot:save.slot,intent:save.intent,playSeconds:Math.floor(state.playSeconds),worldStarted:state.worldStarted}),
+  dispose(){if(state.disposed)return;state.disposed=true;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();disposeAccessibility();greatAttackFx?.dispose();greatAttackFx=null;hitMarks?.dispose();hitMarks=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();cape?.dispose();cape=null;liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();loadingWait?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
  };
 }

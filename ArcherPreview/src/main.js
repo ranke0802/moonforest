@@ -656,6 +656,8 @@ const actions = {
   guard() {
     if(!ready||!allowed('guard')||(boss?.active&&!boss.playerAlive))return;
     if(world?.riding?.active){world.riding.dismount();return;}
+    // 0.3 Chain of Light worn in the shield slot: the button throws it (no guard, no push).
+    if(world?.v03?.chainEquipped){world.v03.castChain();updateButtons();return;}
     if(isV2())startDefense('shieldPush');else controller.toggleGuard?.();
     updateButtons();
   },
@@ -663,6 +665,8 @@ const actions = {
     if(!isV2()){if(held)actions.guard();return false;}
     if(held&&(!ready||!allowed('guard')||controller.dead||controller.captured||controller.groggy||boss?.playerHp<=0))return false;
     if(held&&world?.riding?.active){world.riding.dismount();return true;}
+    // The Chain of Light: a press throws it (a guard already held when it went on still gets its release).
+    if(world?.v03?.chainEquipped&&!shieldInput.sources.size){if(held)world.v03.castChain();return held;}
     return shieldInput.setHeld(source,held,pointerType);
   },
   cancelShieldInput(source){return shieldInput.cancel(source);},
@@ -1199,7 +1203,7 @@ function render(dt) {
     if(engine.maxFPS!==frameLimit)engine.maxFPS=frameLimit;
     const playerAnimationStart=frameDiagnostics.mark();
     meleeAim?.restore();meleeAimDt=dt;
-    animator.transition(result.state, result); animator.update(result.captured||result.staggered||result.hitStopped?0:dt);
+    animator.transition(result.state==='chainThrow'?'shieldPush':result.state, result); animator.update(result.captured||result.staggered||result.hitStopped?0:dt);
     frameDiagnostics.measure('playerAnimationMs',playerAnimationStart);
     const attacking = !result.captured&&!result.staggered&&['attack', 'moveAttack','slash','judgment','shieldPush'].includes(result.state);
     if (attacking && !result.greatAttack?.charging && result.actionId !== shotActionId) {
@@ -1279,6 +1283,7 @@ function render(dt) {
     const actionAudioStart=frameDiagnostics.mark();
     actionAudio.player(result,dt,{character,position:actor.position,duration:animator.durations[result.state],clipTime:animator.active.get(result.state)?.clipTime,strideScale:playerDimensions(actor).ratio,mounted:world.riding?.active});
     frameDiagnostics.measure('actionAudioMs',actionAudioStart);
+    world.v03?.chainFrame?.(dt);
     world.developmentActors?.beforeBattle(dt,actor);world.authoredMonsters?.beforeBattle(dt,actor);
     frameDiagnostics.measure('framePreludeMs',framePreludeStart);
     if(boss)gameplayTrail()?.sample(dt,world.mapId,boss.encounters,boss.playerHp);
@@ -1523,7 +1528,7 @@ try {
     }
     // 0.3 hit feel: the plain heavy's landing leaves a sword mark; the blade is kept for contact flashes.
     world.v03?.strikeFrame?.(combatResult,sample?.blade??null,actor.position,strikeHeading(combatResult.state));
-    const bossStop=isV2()?boss.poseAndContacts(actor,combatResult,sample,shieldNode):0;
+    const bossStop=isV2()?boss.poseAndContacts(actor,combatResult,sample,world.v03?.chainEquipped?null:shieldNode):0;
     frameDiagnostics.measure('contactsMs',contactsStart);
     const targetStop=!controller.captured&&!controller.staggerRemaining&&(!cast||controller.action?.greatAttack===cast)?training.melee(sample,boss.combat.onBladeContact,world.navigation):0;
     if(isV2())controller.pauseOnImpact(Math.max(bossStop||0,targetStop||0));
@@ -1551,7 +1556,7 @@ try {
   window.addEventListener('pagehide',leaveFullscreenPage);
   world.scene.onDisposeObservable.addOnce(releaseFullscreen);
   mapDeparture=createMapDeparture({
-    prepare:href=>{world.v03?.resetGreatAttackFx?.();townServices?.clear();characterMenu?.close();world.firstPerson?.exit();world.storyboardEvents?.leaveMap();world.toolRecovery=null;world.toolGeneration=(world.toolGeneration??0)+1;world.toolLease?.cancel('map-departure',{restore:false});world.developmentEditor?.leaveMap();world.developmentCinema?.leaveMap();world.developmentActorEditor?.leaveMap();world.npcWorld?.leaveMap();ready=false;loadingView.begin(new URL(href,location.href).searchParams.get('character'));input.reset();cancelAttackInput();frameLoop?.setPaused(true);frameDiagnostics.suspend();audio.stopAll();world.nextMapPrefetch?.cancel();world.cancelResourceDownloads?.();},
+    prepare:href=>{world.v03?.resetGreatAttackFx?.();world.v03?.leaveChainMap?.();townServices?.clear();characterMenu?.close();world.firstPerson?.exit();world.storyboardEvents?.leaveMap();world.toolRecovery=null;world.toolGeneration=(world.toolGeneration??0)+1;world.toolLease?.cancel('map-departure',{restore:false});world.developmentEditor?.leaveMap();world.developmentCinema?.leaveMap();world.developmentActorEditor?.leaveMap();world.npcWorld?.leaveMap();ready=false;loadingView.begin(new URL(href,location.href).searchParams.get('character'));input.reset();cancelAttackInput();frameLoop?.setPaused(true);frameDiagnostics.suspend();audio.stopAll();world.nextMapPrefetch?.cancel();world.cancelResourceDownloads?.();},
     release:()=>{staminaNoticeAnchor.dispose();input.dispose();audio.dispose();engine.dispose();},
     navigate:url=>{void runBeforePageReload().finally(()=>location.replace(url));},
     onError:error=>{console.error('[Map departure]',error);loading.classList.add('error');$('#loading-title').textContent='맵 이동을 완료하지 못했습니다';$('#loading-text').textContent='연결을 확인한 후 새로고침해 주세요.';},
@@ -1563,7 +1568,7 @@ try {
       // loading screen on only if the change runs long (v03/next-map-prefetch.js quietFor).
       const quiet=world.nextMapPrefetch?.quietFor?.(new URL(href,location.href).searchParams.get('character'),context)??0;
       world.v03?.story?.cancelRaidWarning?.();
-      world.v03?.resetGreatAttackFx?.();townServices?.clear();world.firstPerson?.exit();world.storyboardEvents?.leaveMap();world.toolRecovery=null;world.toolGeneration=(world.toolGeneration??0)+1;world.toolLease?.cancel('map-change',{restore:false});world.developmentEditor?.leaveMap();world.developmentCinema?.leaveMap();world.authoredDataLifetime?.abort();world.authoredPlacements?.leaveMap();
+      world.v03?.resetGreatAttackFx?.();world.v03?.leaveChainMap?.();townServices?.clear();world.firstPerson?.exit();world.storyboardEvents?.leaveMap();world.toolRecovery=null;world.toolGeneration=(world.toolGeneration??0)+1;world.toolLease?.cancel('map-change',{restore:false});world.developmentEditor?.leaveMap();world.developmentCinema?.leaveMap();world.authoredDataLifetime?.abort();world.authoredPlacements?.leaveMap();
       world.chapterResidents?.leave();
       if(context?.playerTravelFrom&&world.v03?.playing&&!world.v03.story?.sceneActive){
         world.riding?.beginTravel(mapForCharacter(new URL(href,location.href).searchParams.get('character')));
@@ -1592,7 +1597,7 @@ try {
       if(travelResume){travelResume=false;resumePose=readMapResume(journeyStorage,destination,world,{radius:WARRIOR_DIMENSIONS.moveRadius,portalArrival:false});}
       const spawn=handoff?.position??waypoint?.position??mapSpawn();actor.position.set(spawn.x,0,spawn.z);world.terrain.place(actor.position);
       syncCaveFog(true);
-      world.v03?.prepareGreatAttack?.(controller.greatAttackLevel);world.v03?.prepareHitMarks?.();
+      world.v03?.prepareGreatAttack?.(controller.greatAttackLevel);world.v03?.prepareHitMarks?.();world.v03?.prepareChain?.();
       if(handoff){actor.rotation.y=handoff.yaw;world.camera.alpha=handoff.alpha;if(handoff.pan&&input.panOffset)Object.assign(input.panOffset,handoff.pan);}
       if(context?.minimap)applyMinimapArrivalPose(actor,world.camera,input.panOffset,{destination,position:spawn,waypoint});
       else carryPortalPose(actor,world.camera,input.panOffset,{from:handoff?.from??sourceCharacter,to:destination});
@@ -2055,6 +2060,8 @@ try {
       // U48: trees between the camera and the one being talked to fade like those before the hero.
       viewPartner:point=>{if(point)world.treeOcclusion?.setPartner?.(point.x,point.z);else world.treeOcclusion?.clearPartner?.();},
       getPlayer:()=>actor,getController:()=>controller,openTownShop:(id,view)=>townServices?.openShop(id,view),
+      // The Chain of Light moves the warrior through the same checks as walking (v03/light-chain.js).
+      constrainPlayer:previous=>constrainPlayerPosition(previous),playerRadius:()=>playerDimensions(actor).moveRadius,
       getState:()=>({ready:ready&&!loadingAsset&&!mapTransition?.busy,failed:frameLoop?.failed===true||frameLoop?.loadingFailed===true||mapTransition?.failed===true,character,mapId:world.mapId,
         // Scenery still streaming in (models and higher-resolution textures).
         pending:(world.environment?.geometryPending??0)+(world.environment?.highTexturePending??0)}),

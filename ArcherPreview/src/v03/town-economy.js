@@ -234,7 +234,8 @@ export function createTownEconomy(wallet,legacy={},{random=Math.random}={}){
   repairCost(id){const w=gear(id);return w?Math.ceil((w.max-w.hp)/7):0;},
   repair(id=state.equipped.sword){const cost=api.repairCost(id);return told(cost>0&&transact(-cost,s=>{s.condition[id].hp=gear(id).max;delete s.condition[id].wearUnits;}),'repair',id);},
   forgeCost(id){return 12+4*(gear(id)?.level??0);},
-  canForge(id){const w=gear(id);return !!w&&w.level<FORGE_RULES.maxLevel&&wallet.balance>=api.forgeCost(id)&&FORGE_MATERIALS.some(key=>own(state,key));},
+  // The Chain of Light has nothing to temper (no attack or defence; it does not wear).
+  canForge(id){const w=gear(id);return !!w&&!TOWN_ITEMS[id].chain&&w.level<FORGE_RULES.maxLevel&&wallet.balance>=api.forgeCost(id)&&FORGE_MATERIALS.some(key=>own(state,key));},
   // Every attempt counts towards +N and is written at once, whatever its grade; the grade
   // decides the gain and how much of the rolled wear it takes (FORGE_RULES.gradeWear).
   forge(position,id=state.equipped.sword){if(!Number.isFinite(position)||!api.canForge(id))return null;

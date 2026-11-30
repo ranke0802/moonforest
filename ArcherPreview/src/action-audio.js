@@ -1,6 +1,8 @@
 import { BOSS_BY_NAME } from './boss-spec.js';
 import { CombatMusicGate } from './combat-music-gate.js';
-const attacks={slash:[[.30,'slash']],attack:[[.48,'slash'],[1.04,'slash']],judgment:[[.2,'jump'],[.86,'slash_heavy'],[1.42,'land']],shieldPush:[[0,'shield_up'],[1.0,'slash_heavy']]};
+const attacks={slash:[[.30,'slash']],attack:[[.48,'slash'],[1.04,'slash']],judgment:[[.2,'jump'],[.86,'slash_heavy'],[1.42,'land']],shieldPush:[[0,'shield_up'],[1.0,'slash_heavy']],
+  // 0.3 Chain of Light: the throw starts in the push clip at .55 and lets go at 1.05 (v03/data/light-chain.js).
+  chainThrow:[[.55,'shield_up'],[1.05,'slash']]};
 export class ActionAudio {
   constructor(audio){this.audio=audio;this.reset();}
   reset(){this.playerKey=null;this.playerTime=0;this.bossStates=new WeakMap();this.musicGate=new CombatMusicGate();this.footDistance=0;this.foot=0;this.charged=false;this.bossDefeated=false;this.combatHold=0;this.heldBoss=false;this.lowHealth=false;}

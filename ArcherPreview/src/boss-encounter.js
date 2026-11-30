@@ -188,7 +188,7 @@ export class BossEncounter {
     }catch(error){this.active=false;this.actor?.setEnabled(false);throw error;}
     finally{this.loading=false;this.onChange(this);}
   }
-  hide(){this.bearLocomotion?.reset();this.bearCombatContact?.reset();this.grab.reset();if(this.ownsCombat){this.potions.cancel();this.playerReaction.reset();}this.active=false;this.bossReaction.reset();this.knockTurn=null;if(!this.retainAnimatorForPool)this.animator?.dispose();this.actor?.setEnabled(false);this.setShadowCasting(false);if(this.ring)this.ring.isVisible=false;this.pendingEvents=[];this.gate.reset();this.onChange(this);}
+  hide(){this.externalHold=0;this.bearLocomotion?.reset();this.bearCombatContact?.reset();this.grab.reset();if(this.ownsCombat){this.potions.cancel();this.playerReaction.reset();}this.active=false;this.bossReaction.reset();this.knockTurn=null;if(!this.retainAnimatorForPool)this.animator?.dispose();this.actor?.setEnabled(false);this.setShadowCasting(false);if(this.ring)this.ring.isVisible=false;this.pendingEvents=[];this.gate.reset();this.onChange(this);}
   setShadowCasting(enabled){
     enabled=enabled&&this.renderVisible!==false&&!(this.death.started&&this.death.opacity<1);
     // Retain pooled geometry for a warm return, but do not keep retired phases
@@ -295,6 +295,50 @@ export class BossEncounter {
     const volume=this.skillHurtVolume??={points:[[0,0,0],[0,0,0]],radius:r};
     volume.points[0][0]=volume.points[1][0]=p.x;volume.points[0][2]=volume.points[1][2]=p.z;
     volume.points[0][1]=p.y+r;volume.points[1][1]=p.y+h;volume.radius=r;return volume;
+  }
+  // External hold: one hook every encounter kind honours (0.3's Chain of Light binds and pulls with
+  // it, v03/light-chain.js; nothing sets it in 0.2). While held the foe stays where the holder puts
+  // it, its brain waits in its own stagger (each brain leaves that by itself when the hold ends),
+  // its attack in progress is cancelled the way a shield block cancels it (brain.parry), and it
+  // deals no damage. The hold counts itself down (BossBattle.update) and ends on hide().
+  holdExternally(seconds){
+    if(!this.active||this.corpseGone||!(this.brain?.hp>0)||!(seconds>0)||this.grab?.active||!this.actor)return false;
+    if(!(this.externalHold>0)){
+      this.brain.parry?.();
+      this.knockVelocity?.setAll(0);this.knockTurn=null;this.pendingEvents=[];
+      (this.externalAnchor??=new Vector3()).copyFrom(this.actor.position);
+    }
+    this.externalHold=Math.max(this.externalHold||0,seconds);this.keepBrainHeld();
+    return true;
+  }
+  get externallyHeld(){return this.externalHold>0;}
+  keepBrainHeld(){
+    const b=this.brain;if(!b||!(b.hp>0)||b.mode==='down'||b.mode==='recover'||b.mode==='dead')return;
+    if(!(b.stagger>=this.externalHold))b.stagger=this.externalHold;
+  }
+  stepExternalHold(dt){
+    if(!(this.externalHold>0))return;
+    if(!this.active||this.corpseGone||!(this.brain?.hp>0)){this.releaseExternalHold();return;}
+    this.externalHold=Math.max(0,this.externalHold-(dt>0?dt:0));
+    if(this.externalHold>0)this.keepBrainHeld();
+  }
+  // Ends now. Whatever stagger the brain has left (at most one frame after a natural end) runs out on its own.
+  releaseExternalHold(){this.externalHold=0;}
+  // After the foe's own update: back where the holder keeps it.
+  pinExternalHold(){
+    if(!(this.externalHold>0)||!this.externalAnchor||!this.actor)return;
+    const p=this.actor.position;p.x=this.externalAnchor.x;p.z=this.externalAnchor.z;this.world.terrain?.place(p);
+  }
+  // The holder moves the foe toward (x,z) through the map's navigation: never into a tree, rock or
+  // wall. Returns the distance it moved.
+  moveExternally(x,z){
+    if(!(this.externalHold>0)||!this.externalAnchor||!this.actor)return 0;
+    const from=this.externalAnchor,to=this.externalTarget??=new Vector3(),fx=from.x,fz=from.z,navigation=this.movementNavigation??this.world.navigation;
+    to.set(x,from.y,z);
+    if(navigation){navigation.constrain(to,from,this.radius,enemyLimitAt(from));clampEnemyTravel(to,from);}else capPosition(to);
+    from.x=to.x;from.z=to.z;this.world.terrain?.place(from);
+    this.actor.position.copyFrom(from);
+    return Math.hypot(from.x-fx,from.z-fz);
   }
   get playerHp(){return this.combat.hp;} set playerHp(value){this.combat.hp=value;}
   get playerMaxHp(){return this.combat.maxHp;} set playerMaxHp(value){this.combat.maxHp=value;}
@@ -515,6 +559,8 @@ export class BossEncounter {
     this.lastHit=`전사 공격 BLOCK · ${duration}초 그로기`;
   }
   receiveBossHit({damage,grab=false,heavy=false,bodyContact=false,shieldContact=false,action,source=this.actor?.position}){
+    // A held foe (holdExternally) deals no damage: a blow or a missile already on its way lands on nothing.
+    if(this.externalHold>0)return false;
     if(this.grab.active||(this.combat.grabOwner&&this.combat.grabOwner!==this)||!this.playerAlive||(!bodyContact&&!shieldContact))return false;
     // A grab checks range at its cast frame. Neither a dodge nor a shield can
     // block it; moving outside the capture radius is the way to escape.
@@ -549,6 +595,7 @@ export class BossEncounter {
     return true;
   }
   hitPlayer(damage,source,{superArmor=false,critical:fixedCritical,grabImpact=false,knockdown=false,landed=false}={}){
+    if(this.externalHold>0)return;
     if((this.playerInvulnerable&&!grabImpact)||!this.playerAlive)return;
     const critical=fixedCritical??(source?rearDamage(damage,source,this.player.position,facingYaw(this.playerNodes,this.player.rotation?.y||0)).critical:false);
     damage=armoredDamage(damage*(critical?1.3:1),this.combat.defense);

@@ -51,6 +51,58 @@ function bladeContact(world,records,sample,{ray,local,inverse,end}) {
   return null;
 }
 
+// 0.3 Chain of Light (v03/light-chain.js): the nearest tree or stone ahead of `origin` (the feet),
+// from the same placement records and contact meshes a sword swing uses. A record counts when its
+// centre is inside the cone or the forward line crosses its box. The hooked point is where a ray at
+// chest height meets its surface (the box's near side when nothing is picked). Called once per throw.
+const HOOK_MATERIALS=Object.freeze(['tree','stone']);
+const hookScratch={ray:Ray.Zero(),local:Ray.Zero(),inverse:Matrix.Identity(),point:new Vector3()};
+function lineCrossesBox(o,dx,dz,range,min,max){
+  let lo=0,hi=range;
+  for(const [p,d,a,b] of [[o.x,dx,min.x,max.x],[o.z,dz,min.z,max.z]]){
+    if(Math.abs(d)<1e-9){if(p<a||p>b)return false;continue;}
+    let t0=(a-p)/d,t1=(b-p)/d;if(t0>t1){const t=t0;t0=t1;t1=t;}
+    lo=Math.max(lo,t0);hi=Math.min(hi,t1);if(lo>hi)return false;
+  }
+  return true;
+}
+export function findSceneryHook(world,origin,dirX,dirZ,{range=12,cosHalf=Math.cos(Math.PI/9),height=1.1,materials=HOOK_MATERIALS}={}){
+  let best=null,nearest=Infinity,aimX=0,aimZ=0;
+  for(const visibility of [world?.villageVisibility,world?.authoredPlacements?.visibility]){
+    if(!visibility?.cells)continue;
+    for(const cell of visibility.cells.values()){
+      if(!inReach(cell,origin,range))continue;
+      for(const record of cell.records){
+        if(!record.meshes?.length||record.authoredSuppressed||record.root?.isEnabled?.()===false)continue;
+        const material=strikeMaterial(record.placement,record.instance?.assetId??record.placement.asset);
+        if(!materials.includes(material))continue;
+        const nx=Math.max(record.min.x,Math.min(origin.x,record.max.x)),nz=Math.max(record.min.z,Math.min(origin.z,record.max.z));
+        const near=Math.hypot(nx-origin.x,nz-origin.z);if(near>range||near>=nearest)continue;
+        const cx=(record.min.x+record.max.x)/2,cz=(record.min.z+record.max.z)/2,d=Math.hypot(cx-origin.x,cz-origin.z);
+        const crosses=lineCrossesBox(origin,dirX,dirZ,range,record.min,record.max);
+        if(!crosses&&(d<1e-6||((cx-origin.x)*dirX+(cz-origin.z)*dirZ)/d<cosHalf))continue;
+        best={record,material};nearest=near;
+        if(crosses){const along=Math.max(0,(cx-origin.x)*dirX+(cz-origin.z)*dirZ);aimX=origin.x+dirX*along;aimZ=origin.z+dirZ*along;}else{aimX=cx;aimZ=cz;}
+      }
+    }
+  }
+  if(!best)return null;
+  const {record}=best,{ray,local,inverse,point}=hookScratch,y=Math.max(record.min.y,Math.min(origin.y+height,record.max.y));
+  ray.origin.set(origin.x,origin.y+height,origin.z);point.set(aimX-origin.x,y-ray.origin.y,aimZ-origin.z);
+  const length=point.length();if(length<1e-5)return null;
+  ray.direction.copyFrom(point).scaleInPlace(1/length);ray.length=length+Math.max(record.max.x-record.min.x,record.max.z-record.min.z)+.5;
+  let hit=null;
+  for(const mesh of record.meshes){
+    const matrix=mesh.getWorldMatrix(),proxy=contactMesh(world,record,mesh);
+    matrix.invertToRef(inverse);Ray.TransformToRef(ray,inverse,local);
+    const pick=proxy.intersects(local,false,undefined,false,matrix);
+    if(pick.hit&&(!hit||pick.distance<hit.distance))hit={x:pick.pickedPoint.x,y:pick.pickedPoint.y,z:pick.pickedPoint.z,distance:pick.distance};
+  }
+  // Nothing picked (a proxy without that face): the near side of the box, at chest height.
+  const at=hit??{x:Math.max(record.min.x,Math.min(origin.x,record.max.x)),y,z:Math.max(record.min.z,Math.min(origin.z,record.max.z))};
+  return {material:best.material,record,point:{x:at.x,y:at.y,z:at.z},distance:Math.hypot(at.x-origin.x,at.z-origin.z)};
+}
+
 function endpointDistance(a,b){return Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]);}
 function lerpPoint(a,b,t,out){out.set(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t);}
 
