@@ -21,7 +21,7 @@ function worker(responses,{page='moonforest-0.3.html',onDelay}={}){
   },
  });
  context.importScripts=path=>vm.runInContext(source(path),context);
- vm.runInContext(source('resource-cache-0.3-r1.js'),context);
+ vm.runInContext(source('resource-cache-0.3-r2.js'),context);
  return {calls,delays,load(path,init){
   let found;const event={clientId:'tab',request:new Request(new URL(path,scope),init),respondWith(p){assert.equal(found,undefined);found=p;}};
   for(const fn of listeners)fn(event);

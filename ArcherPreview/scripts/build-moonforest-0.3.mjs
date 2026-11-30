@@ -29,7 +29,7 @@ export async function buildMoonforestV3(){
  assertDescriptor(indexBytes,baseline.get('assets/resource-index.json'));
  const bundleAudit=await verifyResourceBundles(publicRoot,resourceIndex);
  const {files,manifestCount}=await collectVillageSiteFiles(publicRoot);
- for(const path of ['assets/resource-index.json',...resourceIndex.bundles.map(pack=>'assets/'+pack.url),'assets/content/'+SMITH_COLOR_KTX2,'moonforest-0.3.webmanifest','resource-cache-0.3-r1.js','v03/horse-audio-r1/AUDIO_CREDITS.txt']){
+ for(const path of ['assets/resource-index.json',...resourceIndex.bundles.map(pack=>'assets/'+pack.url),'assets/content/'+SMITH_COLOR_KTX2,'moonforest-0.3.webmanifest','resource-cache-0.3-r1.js','resource-cache-0.3-r2.js','v03/horse-audio-r1/AUDIO_CREDITS.txt']){
   const absolute=deploymentPath(publicRoot,path);files.set(path,{absolute,bytes:(await readFile(absolute)).length});
  }
  const reused=[],pending=[];

@@ -51,7 +51,7 @@ export function initializeResourceCache() {
   return initialized ||= (async () => {
     if (!('serviceWorker' in navigator) || !window.isSecureContext) return false;
     try {
-      const workerFile=new URL(location.href).pathname.endsWith('/moonforest-0.3.html')?'resource-cache-0.3-r1.js':'resource-cache.js';
+      const workerFile=new URL(location.href).pathname.endsWith('/moonforest-0.3.html')?'resource-cache-0.3-r2.js':'resource-cache.js';
       await navigator.serviceWorker.register(new URL(`${import.meta.env.BASE_URL}${workerFile}`, location.href), { updateViaCache:'none' });
       if (!navigator.serviceWorker.controller) await new Promise(resolve => {
         const done = () => { clearTimeout(timer); navigator.serviceWorker.removeEventListener('controllerchange', done); resolve(); };
