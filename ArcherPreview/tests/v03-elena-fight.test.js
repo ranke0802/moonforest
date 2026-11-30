@@ -101,6 +101,9 @@ test('stages, the half line, the turn cut and her fall with Vivian',async()=>{
  assert.ok(named().includes('v03-actor-elena-fall-rift')&&named().includes('v03-actor-elena-fall-vivian'),named().join());
  await r.tick(7);assert.deepEqual(r.played,['elena-fall','elena-vivian']);
  r.close();await r.tick(6);assert.ok(named().includes('v03-actor-elena-fall-joachim-shroud'));assert.deepEqual(r.played.at(-1),'elena-shroud');
+ // Astra 0026: all that comes after her stands beyond her as seen from the camera (alpha 0: the camera is on +x).
+ const node=name=>r.scene.transformNodes.find(n=>n.name===name);
+ for(const key of ['rift','vivian','joachim-shroud'])assert.ok(node('v03-actor-elena-fall-'+key).position.x<31,key+' beyond her');
  r.close();await r.tick(16);assert.deepEqual(r.hidden,[1],'the saint goes with Vivian');assert.equal(named().filter(n=>n.startsWith('v03-actor-elena-fall')).length,0,'blocks disposed');
  assert.deepEqual(r.played,['elena-fall','elena-vivian','elena-shroud','elena-gone']);
  r.close(); await r.tick(2);assert.equal(r.fight.cutActive,false);assert.deepEqual(r.suspended.slice(2),[true,false]);

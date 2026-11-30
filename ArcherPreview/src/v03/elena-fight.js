@@ -147,12 +147,17 @@ export function createElenaFight({api,doc=globalThis.document,line,say,onStage=(
      const a=fall.away,qx=at.x+a.x*2.2,qz=at.z+a.z*2.2;
      block('rift',qx+a.x*.7,qz+a.z*.7,Math.atan2(a.x,a.z)+Math.PI/2);block('vivian',qx,qz,Math.atan2(-a.x,-a.z));
     }
-    framed(dt,at.x+fall.away.x*1.1,gy,at.z+fall.away.z*1.1);
+    // The view stays on her: she is the nearest to the camera, so the lowest on screen (Astra 0026:
+    // turning toward Vivian put 59 % of her behind a phone's talk box). Vivian and the rift stand
+    // farther off, higher up.
+    framed(dt,at.x,gy,at.z);
     if(now>=F.riftPause)talk('elena-vivian','shroud');
     break;
    }
    case 'shroud':{
-    if(fall.blocks.length<3){const a=fall.away;block('joachim-shroud',at.x-a.z*1.1,at.z+a.x*1.1,Math.atan2(a.x,a.z));}
+    // Brought out beside Vivian, beyond her (0026: laid beside her, nearer the camera, 97.7 % of it was
+    // behind the talk box).
+    if(fall.blocks.length<3){const a=fall.away;block('joachim-shroud',at.x+a.x*1.4-a.z*.9,at.z+a.z*1.4+a.x*.9,Math.atan2(a.x,a.z));}
     if(now>=F.shroudPause)talk('elena-shroud','vanish');
     break;
    }
@@ -195,7 +200,11 @@ export function createElenaFight({api,doc=globalThis.document,line,say,onStage=(
    if(stage===2&&second&&second.brain.hp<=0&&!fall.phase){
     const p=second.actor.position,from=player?.position;
     fall.at.x=p.x;fall.at.z=p.z;
-    let ax=from?p.x-from.x:0,az=from?p.z-from.z:1;const n=Math.hypot(ax,az)||1;fall.away.x=ax/n;fall.away.z=az/n;
+    // "Away" is away from the camera (it looks along -cos/-sin of alpha), so all that comes after her
+    // stands beyond her on screen; without a camera, away from the hero.
+    const alpha=api.world?.camera?.alpha;
+    let ax=Number.isFinite(alpha)?-Math.cos(alpha):from?p.x-from.x:0,az=Number.isFinite(alpha)?-Math.sin(alpha):from?p.z-from.z:1;
+    const n=Math.hypot(ax,az)||1;fall.away.x=ax/n;fall.away.z=az/n;
     fall.phase='collapse';start('fall',p.x,p.y+2,p.z);updateFall(0,second);
    }
   },
