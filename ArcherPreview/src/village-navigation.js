@@ -244,12 +244,12 @@ export class VillageNavigation extends ArenaNavigation {
     return [];
     }finally{workspace.end();}
   }
-  free(p,radius,limit=ARENA_RADIUS){
+  free(p,radius,limit=ARENA_RADIUS,over){
     if(Math.hypot(p.x,p.z)>limit+1e-6||offEnemyTravelShape(p,limit))return false;
     // Wider actors used to test every solid at every grid node. Query the
     // same conservative spatial index; malformed legacy bounds retain fallback.
     const near=radius<=1.5?(this.cells.get(key(p.x,p.z))??[]):Number.isFinite(radius)&&this.segmentCellPruningSafe?this.nearby(p,p,radius):this.obstacles;
-    for(const obstacle of near)if(!(obstacleClearance(p,obstacle)>=radius+EPS))return false;
+    for(const obstacle of near)if(!over?.has(obstacle)&&!(obstacleClearance(p,obstacle)>=radius+EPS))return false;
     return true;
   }
   nearby(a,b,radius=0){
@@ -282,18 +282,19 @@ export class VillageNavigation extends ArenaNavigation {
   }
   // Shared by regular travel, thrown-player landing and v3 dodge contacts.
   // radius on a box is only its broad-phase bound, never its collision shape.
-  obstacleContact(from,delta,radius){
+  obstacleContact(from,delta,radius,over){
     const to={x:from.x+delta.x,z:from.z+delta.z};let closest=null;
     for(const o of this.nearby(from,to,radius)){
+      if(over?.has(o))continue;
       const hit=sweepObstacle(from,delta,o,radius);
-      if(hit&&(!closest||hit.time<closest.time))closest={...hit,enemy:false};
+      if(hit&&(!closest||hit.time<closest.time))closest={...hit,enemy:false,obstacle:o};
     }
     return closest;
   }
-  move(from,to,radius,limit=ARENA_RADIUS){
-    let p=this.findFree(from,radius,limit),remaining={x:to.x-from.x,z:to.z-from.z};
+  move(from,to,radius,limit=ARENA_RADIUS,over){
+    let p=over&&this.free(from,radius,limit,over)?{x:from.x,z:from.z}:this.findFree(from,radius,limit),remaining={x:to.x-from.x,z:to.z-from.z};
     for(let step=0;step<6&&Math.hypot(remaining.x,remaining.z)>1e-6;step++){
-      const hit=this.obstacleContact(p,remaining,radius+EPS);
+      const hit=this.obstacleContact(p,remaining,radius+EPS,over);
       let nearest=hit?.time??1,normal=hit?{x:hit.nx,z:hit.nz}:null;
       const end={x:p.x+remaining.x,z:p.z+remaining.z};
       if(Math.hypot(end.x,end.z)>limit){
@@ -308,6 +309,6 @@ export class VillageNavigation extends ArenaNavigation {
       const inward=remaining.x*normal.x+remaining.z*normal.z;
       if(inward<0){remaining.x-=normal.x*inward;remaining.z-=normal.z*inward;}
     }
-    return this.free(p,radius,limit)?p:this.findFree(p,radius,limit);
+    return this.free(p,radius,limit,over)?p:over?from:this.findFree(p,radius,limit);
   }
 }

@@ -97,7 +97,7 @@ test('authored toe-off and the second leap match the travel of the controller',(
   const first=travel(Infinity);
   for(const secondAt of [.12,.35,.55]){
    const second=travel(secondAt);
-   assert.ok(Math.abs(second.peak-2.2)<.01);
+   assert.ok(Math.abs(second.peak-1.32)<.01);
    assert.ok(Math.abs(second.distance/first.distance-2)<.12,JSON.stringify({hz,first,second}));
   }
  }
@@ -123,9 +123,10 @@ test('air control is reduced steering; the takeoff carries the run speed',()=>{
  c.jump.commitTravel(.1,0);assert.equal(Math.hypot(c.jump.vx,c.jump.vz),0);
 });
 
-test('obstacles still block in the air: the anchor moves only through navigation',()=>{
+test('air travel still gives wall contacts back to the controller',()=>{
  // The frame's air travel (main.js) constrains like the run and gives the blocked part back.
- const block=main.slice(main.indexOf('// 0.3 jump: the air velocity moves the ground anchor'),main.indexOf('    if (result.moving) {'));
+ const start=main.indexOf('if(result.airborne&&result.jump&&');
+ const block=main.slice(start,main.indexOf('    if (result.moving) {',start));
  assert.match(block,/constrainPlayerPosition\(jumpBefore\)/);assert.match(block,/commitTravel/);
  const c=warrior();run(c,.2,{x:0,y:1});c.requestJump();
  const position={x:0,z:0},wall=.5,navigation={constrain(p){if(p.z>wall)p.z=wall;}};
@@ -325,7 +326,7 @@ test('the temporary pose stays in human range, eases in and out, and leaves the 
 test('0.2 is untouched: no jump on the controller or in the frame',()=>{
  const c=warrior({jump:false});const r=c.update(.1,{x:0,y:1});
  assert.equal(r.jump,undefined);assert.equal(r.airborne,undefined);assert.equal(c.requestJump(),false);
- assert.match(main,/if\(isV2\(\)&&world\.gameplayV03&&actor\.metadata\?\.jumpLift\)\{\n\s+controller\.enableJump\(\);/);
+ assert.match(main,/if\(isV2\(\)&&world\.gameplayV03&&actor\.metadata\?\.jumpLift\)\{\r?\n\s+controller\.enableJump\(\);/);
 });
 
 // A minimal warrior skeleton: actor (scaled) → lift → Hips → legs, spine → shoulders → arms.

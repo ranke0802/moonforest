@@ -1,0 +1,58 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createDestruction} from '../src/v03/destruction.js';
+import {DESTRUCTIBLES} from '../src/v03/data/destructibles.js';
+
+function village(t,prepare=()=>true){
+ const target=DESTRUCTIBLES.find(row=>row.kind==='house');
+ const {id,mapId,x,z}=target;
+ const record={placement:{id},meshes:[{}],min:{x:x-3,y:0,z:z-3},max:{x:x+3,y:4,z:z+3}};
+ const world={mapId,villagePrepared:{records:[record]}};
+ const completed=new Set(),publishes=[],poses=[];
+ const progress={has:(_,key)=>completed.has(key),destroy:(_,key)=>completed.add(key)};
+ const destruction=createDestruction(world,{progress,visualFactory:()=>({prepare,update(){},dispose(){},collapse(r,d,dir,instant){
+  poses.push({id:d.id,instant});return true;}}),publish:(_,ids)=>{publishes.push([...ids]);return true;}});
+ destruction.enter();t.after(()=>destruction.dispose());
+ return {record,world,id,target,completed,publishes,poses,destruction,feet:{x,y:0,z:z+4}};
+}
+const finish=()=>new Promise(resolve=>setImmediate(resolve));
+const hit=(actionId,heavy=false)=>({actionId,contacts:[{window:{heavy}}]});
+test('each swing hurts its designated building once; a slow prepare keeps the standing collision until the rubble can replace it',async t=>{
+ let release;const f=village(t,()=>new Promise(r=>{release=r;}));await finish();
+ for(let i=1;i<=7;i++){
+  assert.equal(f.destruction.melee(f.record,hit(i),f.feet),false);
+  assert.equal(f.destruction.melee(f.record,hit(i),f.feet),false);
+ }
+ assert.equal(f.completed.size,0);
+ assert.equal(f.destruction.melee(f.record,hit(8),f.feet),true);
+ assert.deepEqual([...f.completed],[f.id]);assert.deepEqual(f.publishes,[[]]);
+ release(true);await finish();assert.deepEqual(f.publishes,[[],[f.id]]);assert.equal(f.poses[0].instant,false);
+ f.destruction.enter();await finish();release(true);await finish();
+ assert.equal(f.poses.at(-1).instant,true);
+ f.completed.clear();f.destruction.enter();assert.deepEqual(f.publishes.at(-1),[]);
+});
+test('the radial impact counts a single action at the nearest face and respects range and intervening walls',async t=>{
+ const f=village(t);await finish();
+ const shock=(id,x)=>({...hit(id),radialAttack:{center:{...f.feet,x},radius:2.5,impacted:true}});
+ f.destruction.impact(shock(1,99));
+ f.world.navigation={segmentObstacles:()=>[{id:'other-wall',shape:'circle',radius:1,x:f.feet.x,z:f.feet.z-.5,height:2}]};
+ f.destruction.impact(shock(2,f.feet.x));f.world.navigation=null;
+ assert.equal(f.destruction.melee(f.record,hit(3),f.feet,true),true);
+ f.destruction.impact(shock(3,f.feet.x));f.destruction.impact(shock(3,f.feet.x));assert.equal(f.completed.size,0);
+ f.destruction.impact(shock(4,f.feet.x));assert.deepEqual([...f.completed],[f.id]);assert.equal(f.poses.length,1);
+});
+test('finishing work from a previous map cannot open a passage in another visit',async t=>{
+ let release;const f=village(t,()=>new Promise(r=>{release=r;}));await finish();
+ for(let i=1;i<=3;i++)f.destruction.melee(f.record,hit(i,true),f.feet);
+ f.destruction.leave();f.world.mapId='great-plains';f.destruction.enter();
+ release(true);await finish();assert.deepEqual(f.publishes,[[]]);assert.equal(f.poses.length,0);
+});
+
+test('a launched monster can collapse the designated building through a component collider, and settled debris takes no further damage',async t=>{
+ const f=village(t);await finish();
+ const body=(id,strength)=>f.destruction.bodyImpact({obstacle:{id},position:f.feet,strength});
+ assert.equal(body('unrelated-house',12),false);assert.equal(body(f.id,1),false);
+ assert.equal(body(f.id+'-0',8),false);assert.equal(body(f.id+'-1',8),true);
+ assert.deepEqual([...f.completed],[f.id]);assert.equal(body(f.id+'-rubble-0',12),false);
+ assert.equal(f.poses.length,1);
+});

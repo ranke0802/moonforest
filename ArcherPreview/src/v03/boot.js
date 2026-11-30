@@ -214,7 +214,7 @@ export function setupV03(api){
   if(!wanted||lightChain||chainFailedScene===scene)return;
   try{
    lightChain=createLightChain({scene,cave,battle,getWorld:()=>api.world,getPlayer:()=>api.getPlayer?.()??null,getController:()=>api.getController?.()??null,
-    getHand:()=>battle?.playerNodes?.['mixamorig:LeftHand']??null,getCamera:()=>api.world?.camera??null,
+    getHand:()=>battle?.playerNodes?.['mixamorig:LeftHand']??null,getHead:()=>battle?.playerNodes?.['mixamorig:Head']??null,getCamera:()=>api.world?.camera??null,
     lockFoe:()=>combatTarget.chainFoe??combatTarget.foe,noteFoe:foe=>combatTarget.note('enemy',foe),
     findScenery:(world,origin,fx,fz,range,cosHalf)=>findSceneryHook(world,origin,fx,fz,{range,cosHalf}),
     constrainPlayer:api.constrainPlayer??null,playerRadius:()=>api.playerRadius?.()??.34,
@@ -852,7 +852,7 @@ export function setupV03(api){
   strikeFrame(result,blade,feet,heading,attackBonus=0,strikeLift=0){
    if(state.screen!=='play'||story.sceneActive)return;
    if(hitMarks){hitMarks.strike(result,blade,feet,heading);if(hitMarks.active)hitMap=api.world?.mapId??null;}
-   // Sword wave: every normal swing sends one at its contact moment (any grounded state).
+   // Hit marks use the blade's corrected bearing. The wave retains the input's world-space heading.
    const level=waveLevel();
    if(level>0&&(!swordWave||swordWave.scene!==api.world?.scene))prepareSwordWave(level);
    if(swordWave?.strike(result,blade,feet,heading,level,attackBonus,strikeLift))waveMap=api.world?.mapId??null;
@@ -872,6 +872,7 @@ export function setupV03(api){
   get chainAiming(){return !!lightChain?.aiming;},
   // main.js, each simulated frame before the warrior's own step and before the foes move.
   chainFrame(dt){lightChain?.update(dt);},
+  runningThrowPose(result,animator){lightChain?.runningThrowPose(result,animator);},
   leaveChainMap(){dropChain();},
   prepareChain(){syncChain();},
   // main.js, after the melee aim and before the strike sample: the whip and the elbow limit of the
@@ -923,8 +924,6 @@ export function setupV03(api){
   get pilotMovement(){return state.attract?pilot.movement:null;},
   // Tutorial gate for main.js actions; everything is allowed outside play.
   allows(kind){
-   // Aiming the chain from the ground plants the feet (no strafe motion to show a walk sideways).
-   if(kind==='move'&&state.screen==='play'&&lightChain?.aiming&&!lightChain.flying&&!lightChain.hanging)return false;
    return state.screen!=='play'||story.allows(kind);
   },
   // Cutscene camera target and short slow motion (read by main.js each frame).
@@ -966,7 +965,7 @@ export function setupV03(api){
    if(s.failed&&!state.failed){fail();return;}
    if(s.ready)bindCape();
    if(lightChain?chainScene!==api.world?.scene||!chainWanted():s.ready&&chainWanted())syncChain();
-   chainHud.update(!!lightChain?.equipped,lightChain?.cooldownRatio??0,dt,!!lightChain?.aiming&&chainCan(),lightChain?.aimHook??'miss');
+   chainHud.update(!!lightChain?.equipped,lightChain?.cooldownRatio??0,dt,!!lightChain?.aiming&&chainCan(),lightChain?.aimHook??'miss',lightChain?.aimScreenY);
    // 0.3's own effects (level-up, forge, horse) are fetched once the first loading card has closed, whatever the entry.
    if(!state.soundsAdded&&s.ready&&!html.dataset.loading){state.soundsAdded=true;try{api.addSounds?.(V03_SOUNDS);}catch(error){console.warn('[MoonForest 0.3] sounds unavailable',error);}}
    if(state.screen==='title'){

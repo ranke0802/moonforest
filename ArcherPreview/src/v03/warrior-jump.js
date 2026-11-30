@@ -5,7 +5,7 @@
 // The actor stays the ground anchor: terrain, monsters and grabs keep reading its feet.
 // Nothing here allocates per frame; the frame view is one reused object.
 
-const APEX=1.1,AIRTIME=.7,DOUBLE_APEX=2*APEX;
+const APEX=1.1,AIRTIME=.7,DOUBLE_APEX=1.32;
 const CROUCH=.06,PUSH=7/60-CROUCH,PUSH_POWER=1.5;
 // The trailing toe stays on the ground through frame 7 of Jump_Start. Match the
 // lift baked by jump_stagger.py, then join the ballistic arc at the same speed.
@@ -78,7 +78,7 @@ export class WarriorJump{
     this.headingX=0;this.headingZ=1;this.plunge=null;this.plungeTime=0;this.plungeFrom=0;this.plungeClip=0;
     this.landingSpeed=0;this.landingPlunge=false;this.landStrength=1;this.impactStrength=0;
     this.inputX=0;this.inputZ=0;this.inputMagnitude=0;this.dx=0;this.dz=0;this.peak=0;this.quietLanding=false;
-    this.pushTime=PUSH;this.airSpeedFactor=1;
+    this.pushTime=PUSH;this.pushFloorOffset=0;this.airSpeedFactor=1;
     this.carried=false;this.chainFlight=false;this.breakfall=false;this.breakfallX=0;this.breakfallZ=1;
   }
   // 0.3 Chain of Light: the chain carries the warrior (v03/light-chain.js). It sets the height above
@@ -134,11 +134,21 @@ export class WarriorJump{
     this.inputMagnitude=magnitude;
   }
   takeoff(groundSpeed){
-    this.phase='air';this.phaseTime=0;this.pushTime=0;this.airSpeedFactor=1;this.vy=0;this.height=0;this.peak=0;
+    this.phase='air';this.phaseTime=0;this.pushTime=0;this.pushFloorOffset=0;this.airSpeedFactor=1;this.vy=0;this.height=0;this.peak=0;
     const speed=this.inputMagnitude>.08?groundSpeed:0;
     this.vx=this.inputX*speed;this.vz=this.inputZ*speed;
     if(speed>0){this.headingX=this.inputX;this.headingZ=this.inputZ;}
     this.takeoffSerial++;
+  }
+  // Change the floor under a flight without moving the feet in world space.
+  shiftFloor(delta){
+    this.height+=delta;this.peak+=delta;
+    if(this.pushTime<PUSH)this.pushFloorOffset+=delta;
+    if(this.plunge)this.plungeFrom+=delta;
+  }
+  fallFromLedge(height){
+    this.startCrouch();this.phase='air';this.phaseTime=0;this.pushTime=PUSH;this.airSpeedFactor=1;
+    this.height=height;this.peak=height;this.vy=0;this.vx=0;this.vz=0;
   }
   // Vertical travel for t seconds. Returns true when the feet touch the terrain.
   fly(t){
@@ -149,7 +159,7 @@ export class WarriorJump{
       this.pushTime=Math.min(PUSH,this.pushTime+used);
       const fraction=this.pushTime/PUSH;
       this.vy=JUMP.takeoffSpeed*fraction**PUSH_POWER;
-      this.height=JUMP.pushHeight*fraction**(PUSH_POWER+1);
+      this.height=this.pushFloorOffset+JUMP.pushHeight*fraction**(PUSH_POWER+1);
       this.peak=this.height;
       t-=used;
       if(t<=0)return false;

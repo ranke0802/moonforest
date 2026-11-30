@@ -73,7 +73,7 @@ test('Pages rejects conflicting release graphs and changes to the frozen deploym
 });
 test('sync and Pages refuse a reviewed build whose source has since changed',async()=>{
  const f=await fixture();try{
-  for(const path of ['src','scripts'])await mkdir(join(f.root,'ArcherPreview',path),{recursive:true});
+  for(const path of ['src','scripts','public'])await mkdir(join(f.root,'ArcherPreview',path),{recursive:true});
   for(const path of [...SOURCE_ENTRY_FILES,'ArcherPreview/src/main.js'])await writeFile(join(f.root,path),'reviewed source\n');
   f.manifest.sourceProvenance=await captureSourceProvenance(f.root);
   await writeFile(join(f.dist,RELEASE_V2_MANIFEST),JSON.stringify(f.manifest));

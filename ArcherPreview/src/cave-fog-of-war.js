@@ -46,15 +46,17 @@ export class CaveFogOfWar {
     this.rebuildOccluders();
     for(let i=0;i<length;i++){this.rgba[i*4+1]=this.explored[i]?255:0;this.rgba[i*4+3]=255;}
   }
-  rebuildOccluders(isOpaque=this.isOpaque){
+  rebuildOccluders(isOpaque=this.isOpaque,bounds=null){
     if(this.disposed)return;
     if(typeof isOpaque!=='function')throw new TypeError('isOpaque must be a callback');
     this.isOpaque=isOpaque;
-    for(let z=0;z<this.rows;z++)for(let x=0;x<this.cols;x++){
+    const x0=bounds?Math.max(0,Math.floor((bounds.minX-this.minX)/this.cellSize)):0,x1=bounds?Math.min(this.cols,Math.ceil((bounds.maxX-this.minX)/this.cellSize)):this.cols;
+    const z0=bounds?Math.max(0,Math.floor((bounds.minZ-this.minZ)/this.cellSize)):0,z1=bounds?Math.min(this.rows,Math.ceil((bounds.maxZ-this.minZ)/this.cellSize)):this.rows;
+    for(let z=z0;z<z1;z++)for(let x=x0;x<x1;x++){
       const wx=this.minX+(x+.5)*this.cellSize,wz=this.minZ+(z+.5)*this.cellSize;
       this.opaque[z*this.cols+x]=isOpaque(wx,wz)?1:0;
     }
-    this.stats.opaqueSamples+=this.opaque.length;this.dirty=true;
+    this.stats.opaqueSamples+=Math.max(0,x1-x0)*Math.max(0,z1-z0);this.dirty=true;
   }
   // Seconds; call before visibility/shadow selection. Camera motion never enters
   // this API. A cell-scale move or teleport refreshes immediately, even throttled.

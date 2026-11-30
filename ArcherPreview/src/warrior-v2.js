@@ -40,8 +40,8 @@ export class WarriorV2Controller {
     this.walkSpeedFactor=1;this.sprintSpeedFactor=V2_SPRINT_MULTIPLIER;
     // Tap chain and per-step stamina override (an edition may lengthen the chain).
     this.combo=V2_COMBO;this.comboCost=null;this.greatAttackLevel=0;
-    // 0.3 sword wave rank (town-services.js sets it; 0 = not learned). The controller only carries it.
-    this.swordWaveLevel=0;
+    // The world-space aim of a physical press follows that press through a hold or buffered swing.
+    this.swordWaveLevel=0;this.heldWaveHeading=undefined;this.queuedWaveHeading=undefined;
     // 0.3 (story.js sets it): a heavy that filled behind another motion fires only while still held.
     this.heldHeavyOnly=false;
     // 0.3 (v03/warrior-jump.js): enableJump() gives the controller a jump; 0.2 never does.
@@ -104,7 +104,7 @@ export class WarriorV2Controller {
       if(this.stamina<=1e-8){this.stamina=0;this.sprintExhausted=true;this.staminaRejectSerial++;}
     }
   }
-  startAttack(kind,chargeProgress=0) {
+  startAttack(kind,chargeProgress=0,waveHeading) {
     if(this.captured||this.knockedDown||this.groggy||this.shieldPending||this.guarding)return false;
     const normal=kind==null;
     if(this.jump?.airborne&&(kind==null||kind==='slash'||kind==='judgment')){
@@ -113,13 +113,13 @@ export class WarriorV2Controller {
       if(this.jump.airSlashUsed||this.jump.plunge)return false;
       if(!this.spendStamina('slash',this.comboCost?.slash))return false;
       this.jump.airSlashUsed=true;this.lastAttack='slash';this.comboRemaining=0;
-      this.action={id:++this.serial,state:'slash',time:0,elapsed:0,hitStop:0,air:true};
+      this.action={id:++this.serial,state:'slash',time:0,elapsed:0,hitStop:0,air:true,waveHeading};
       return true;
     }
     kind??=this.combo[this.attackIndex%this.combo.length];
     if(!this.spendStamina(kind,normal?this.comboCost?.[kind]:undefined))return false;
     if(normal)this.attackIndex++;
-    this.lastAttack=kind;this.comboRemaining=0;this.action={id:++this.serial,state:kind,time:0,elapsed:0,hitStop:0};
+    this.lastAttack=kind;this.comboRemaining=0;this.action={id:++this.serial,state:kind,time:0,elapsed:0,hitStop:0,waveHeading};
     if(!normal&&kind==='judgment'&&Number.isInteger(this.greatAttackLevel)&&this.greatAttackLevel>0){
       // A heavy buffered behind another action can already have received its keyup.
       // Let go within the gauge's first third before it could start: an ordinary Judgment (no cast).
@@ -128,8 +128,8 @@ export class WarriorV2Controller {
     }
     return true;
   }
-  releaseHold(){this.held=false;this.holdTime=0;this.holdTriggered=false;this.holdStartedAt=null;}
-  heavyIntent(){return {held:this.held,holdTime:this.holdTime,holdTriggered:this.holdTriggered,holdStartedAt:this.holdStartedAt,queuedAttack:this.queuedAttack==='judgment'?'judgment':null,queuedChargeProgress:this.queuedChargeProgress};}
+  releaseHold(){this.held=false;this.holdTime=0;this.holdTriggered=false;this.holdStartedAt=null;this.heldWaveHeading=undefined;}
+  heavyIntent(){return {held:this.held,holdTime:this.holdTime,holdTriggered:this.holdTriggered,holdStartedAt:this.holdStartedAt,heldWaveHeading:this.heldWaveHeading,queuedAttack:this.queuedAttack==='judgment'?'judgment':null,queuedChargeProgress:this.queuedChargeProgress,queuedWaveHeading:this.queuedAttack==='judgment'?this.queuedWaveHeading:undefined};}
   heldSeconds(){
     if(!this.holdNow||!Number.isFinite(this.holdStartedAt))return null;
     const now=this.holdNow();return Number.isFinite(now)?Math.max(0,(now-this.holdStartedAt)/1000):null;
@@ -143,7 +143,7 @@ export class WarriorV2Controller {
     const missed=Math.max(0,elapsed-advanced);
     const readyAt=this.holdTriggered?0:Math.max(0,V2_HOLD_SECONDS-before-missed);
     this.holdTime=Math.min(limit,Math.max(before,elapsed));
-    if(!this.holdTriggered&&this.holdTime>=V2_HOLD_SECONDS-1e-8){this.holdTriggered=true;this.queuedAttack='judgment';}
+    if(!this.holdTriggered&&this.holdTime>=V2_HOLD_SECONDS-1e-8){this.holdTriggered=true;this.queuedAttack='judgment';this.queuedWaveHeading=this.heldWaveHeading;}
     if(trained&&this.holdTriggered){
       const progress=this.holdTime/GREAT_ATTACK_CHARGE_SECONDS;
       if(this.queuedAttack==='judgment')this.queuedChargeProgress=progress;
@@ -154,7 +154,7 @@ export class WarriorV2Controller {
   }
   cancelAttackInput(){
     if(this.action?.greatAttack?.charging)this.action=null;
-    this.releaseHold();this.queuedAttack=null;this.queuedChargeProgress=0;
+    this.releaseHold();this.queuedAttack=null;this.queuedChargeProgress=0;this.queuedWaveHeading=undefined;
   }
   cancelAttack(){this.cancelShieldInput();this.action=null;this.cancelAttackInput();this.attackIndex=0;this.comboRemaining=0;}
   requestMovement(){
@@ -185,19 +185,21 @@ export class WarriorV2Controller {
     if(buffered)Object.assign(this,buffered);
     return true;
   }
-  attack(){
+  attack(waveHeading){
     if(this.dead||this.captured||this.knockedDown||this.groggy||this.held)return false;
     // In the air there is one slash and nothing waits for the landing.
     if(this.jump?.airborne&&(this.action||this.staggerRemaining>0||this.shieldHeld))return true;
-    if(this.action||this.staggerRemaining>0||this.shieldHeld){if(this.queuedAttack!=='judgment')this.queuedAttack='normal';}
-    else return this.startAttack();
+    if(this.action||this.staggerRemaining>0||this.shieldHeld){
+      if(this.queuedAttack!=='judgment'){this.queuedAttack='normal';this.queuedWaveHeading=waveHeading;}
+    }else return this.startAttack(undefined,0,waveHeading);
     return true;
   }
-  setAttackHeld(held){
+  setAttackHeld(held,waveHeading){
     if(held){
       if(this.held)return true;
       if(this.dead||this.captured||this.knockedDown||this.groggy)return false;
       this.held=true;this.holdTime=0;this.holdTriggered=false;this.holdStartedAt=this.holdNow?.()??null;
+      this.heldWaveHeading=waveHeading;
       if(this.queuedAttack==='normal')this.queuedAttack=null;
     }else{
       // A short press fires on release; a completed hold never also fires a normal attack.
@@ -210,8 +212,9 @@ export class WarriorV2Controller {
       // 0.3 (2026-11-30, user): let go before the motion in front ends and the filled heavy is dropped;
       // the next press starts fresh. A heavy that is free to start now (nothing in front) still fires.
       if(this.heldHeavyOnly&&this.held&&this.holdTriggered&&this.queuedAttack==='judgment'&&(this.action||this.staggerRemaining>0||this.shieldHeld)){this.queuedAttack=null;this.queuedChargeProgress=0;}
+      const heading=this.heldWaveHeading;
       this.releaseHold();
-      if(tap)this.attack();
+      if(tap)this.attack(heading);
     }
     return true;
   }
@@ -374,6 +377,20 @@ export class WarriorV2Controller {
     return {state:'plunge',clipTime:a.time,timeScale:1,moving:false,speed:0,loop:false,actionId:a.id,actionElapsed:a.elapsed,hitStopped:false,
       chargeProgress:0,guarding:false,shieldPending:false,rollFrom:null,rollTo:null,movementDt:0,plunge:j.plunge,blendDuration:.08,events:[]};
   }
+  groundRunRate(dt,sprintInitial,canSprint,allowRestore){
+    let sprintSeconds=0;
+    if(canSprint&&this.sprintHeld&&!this.sprintExhausted&&dt>0){
+      const window=sprintInitial===null?dt:Math.min(dt,sprintInitial);
+      sprintSeconds=this.staminaEnabled?Math.min(window,this.stamina/V2_SPRINT_COST):window;
+      if(sprintSeconds>0){
+        this.sprinting=true;
+        const pending=this.sprintRecord;
+        pending.sprintSeconds=sprintSeconds;pending.idleSeconds=dt;pending.allowRestore=allowRestore;
+        this.pendingSprint=pending;
+      }else if(this.staminaEnabled&&this.stamina<=1e-8){this.sprintExhausted=true;this.staminaRejectSerial++;}
+    }
+    return this.playbackRate('run')*(dt>0?this.walkSpeedFactor+(this.sprintSpeedFactor-this.walkSpeedFactor)*sprintSeconds/dt:1);
+  }
   advance(dt,input={}) {
     this.pendingSprint=null;this.sprinting=false;
     if(this.captured)return {...this.capturePose,captured:true,moving:false,speed:0,loop:false,actionId:null,chargeProgress:0,events:[]};
@@ -414,8 +431,11 @@ export class WarriorV2Controller {
       a.elapsed+=dt;a.time=Math.min(V2_CHAIN_THROW.hold,a.time+dt*rate);
       if((a.chainHeld&&a.elapsed<V2_CHAIN_THROW.maxSeconds)||a.time<V2_CHAIN_THROW.hold){
         this.state='chainThrow';
-        return {state:'chainThrow',clipTime:a.time,timeScale:rate,moving:false,speed:0,loop:false,actionId:a.id,actionElapsed:a.elapsed,
-          chargeProgress:this.chargeProgress,movementDt:0,blendDuration:.1,freezeOnExit:true,events:[]};
+        const moving=alive&&magnitude>.08&&!this.jump?.airborne&&!a.chainPulling;
+        const gait=moving?this.groundRunRate(dt,sprintInitial,true,false):0;
+        if(moving)this.time=(this.time+dt*gait*magnitude)%this.durations.run;
+        return {state:'chainThrow',clipTime:a.time,timeScale:rate,moving,speed:this.runSpeed*magnitude*gait,loop:false,actionId:a.id,actionElapsed:a.elapsed,
+          runClipTime:moving?this.time:null,chargeProgress:this.chargeProgress,movementDt:moving?dt:0,blendDuration:.1,freezeOnExit:true,events:[]};
       }
       // Let go: the rest of the frame is free (a buffered attack starts at once).
       this.action=null;
@@ -453,8 +473,8 @@ export class WarriorV2Controller {
       else {idleDt=dt-left;this.comboRemaining=this.combo.includes(this.action.state)?V2_COMBO_GRACE:0;this.action=null;}
     }
     if(!this.action&&this.queuedAttack&&!this.shieldHeld&&this.jump?.phase!=='crouch'){
-      const kind=this.queuedAttack,charge=this.queuedChargeProgress;
-      this.queuedAttack=null;this.queuedChargeProgress=0;
+      const kind=this.queuedAttack,charge=this.queuedChargeProgress,heading=this.queuedWaveHeading;
+      this.queuedAttack=null;this.queuedChargeProgress=0;this.queuedWaveHeading=undefined;
       const available=Math.max(0,idleDt-Math.max(0,readyAt-(frameDt-idleDt)));
       // If a held attack becomes ready partway through an otherwise free
       // frame, regenerate only the time before its actual execution.
@@ -462,7 +482,7 @@ export class WarriorV2Controller {
         recoveredBeforeAttack=Math.max(0,idleDt-available);this.restoreStamina(recoveredBeforeAttack);
       }
       if(kind==='judgment')this.attackIndex=0;
-      if(alive&&this.startAttack(kind==='normal'?undefined:kind,charge)){
+      if(alive&&this.startAttack(kind==='normal'?undefined:kind,charge,heading)){
         // 0.3: a heavy that comes due in the air is the plunge; its clock is the fall.
         if(this.action.state==='plunge')idleDt=0;
         else{
@@ -475,19 +495,13 @@ export class WarriorV2Controller {
       }
     }
     if(!this.action){this.comboRemaining=Math.max(0,this.comboRemaining-idleDt);if(!this.comboRemaining)this.attackIndex=0;}
-    this.state=this.action?.state||(this.held&&!this.holdTriggered?'idle':magnitude>.08&&!this.jump?.airborne?'run':'idle');if(this.state!==previous)this.time=0;
-    let sprintSeconds=0;
-    if(alive&&this.state==='run'&&this.sprintHeld&&!this.sprintExhausted&&idleDt>0){
-      const window=sprintInitial===null?idleDt:Math.min(idleDt,sprintInitial);
-      sprintSeconds=this.staminaEnabled?Math.min(window,this.stamina/V2_SPRINT_COST):window;
-      if(sprintSeconds>0){this.sprinting=true;const pending=this.sprintRecord;pending.sprintSeconds=sprintSeconds;pending.idleSeconds=idleDt;pending.allowRestore=!spentAtStart&&!this.staminaSpent;this.pendingSprint=pending;}
-      else if(this.staminaEnabled&&this.stamina<=1e-8){this.sprintExhausted=true;this.staminaRejectSerial++;}
-    }
+    this.state=this.action?.state||(this.held&&!this.holdTriggered?'idle':magnitude>.08&&!this.jump?.airborne?'run':'idle');if(this.state!==previous&&!(previous==='chainThrow'&&this.state==='run'))this.time=0;
+    const runRate=this.state==='run'?this.groundRunRate(idleDt,sprintInitial,alive,!spentAtStart&&!this.staminaSpent):0;
     if(alive&&!this.action&&!this.pendingSprint&&!spentAtStart&&!this.staminaSpent)this.restoreStamina(Math.max(0,idleDt-recoveredBeforeAttack));
-    const playbackRate=this.playbackRate(this.state)*(this.state==='run'&&idleDt>0?this.walkSpeedFactor+(this.sprintSpeedFactor-this.walkSpeedFactor)*sprintSeconds/idleDt:1);
+    const playbackRate=this.state==='run'?runRate:this.playbackRate(this.state);
     if(!this.action)this.time=(this.time+idleDt*playbackRate*(this.state==='run'?magnitude:1))%this.durations[this.state];
     return {state:this.state,clipTime:this.action?.time??this.time,timeScale:playbackRate,moving:this.state==='run',speed:this.state==='run'?this.runSpeed*magnitude*playbackRate:0,
-      loop:!this.action,greatAttack:this.action?.greatAttack,actionId:this.action?.id??null,actionElapsed:this.action?.elapsed??0,hitStopped,chargeProgress:this.chargeProgress,
+      loop:!this.action,greatAttack:this.action?.greatAttack,waveHeading:this.action?.waveHeading,actionId:this.action?.id??null,actionElapsed:this.action?.elapsed??0,hitStopped,chargeProgress:this.chargeProgress,
       guarding:this.guarding,shieldPending:this.shieldPending,
       rollFrom,rollTo,movementDt:idleDt,blendDuration:this.state==='dodge'?.06:this.state==='idle'?.24:.16,events:[]};
   }

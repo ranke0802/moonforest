@@ -21,7 +21,7 @@ export function createAttractPilot({random=Math.random}={}){
   update(dt,{player,target,targetRadius=1,targetAttacking=false,cameraAlpha=0,captured=false,busy=false,actions}){
    dt=Number.isFinite(dt)?Math.max(0,Math.min(.1,dt)):0;
    attackWait-=dt;commit-=dt;defendWait-=dt;escapeWait-=dt;strafeWait-=dt;
-   if(captured){stop();moving=false;if(escapeWait<=0){escapeWait=.16;actions.dodge();}return;}
+   if(captured){stop();moving=false;if(escapeWait<=0){escapeWait=.16;actions.attack();}return;}
    if(!target||!player){stop();moving=false;return;}
    const dx=target.x-player.x,dz=target.z-player.z,gap=Math.hypot(dx,dz)||1e-6,nx=dx/gap,nz=dz/gap,reach=gap-targetRadius;
    if(strafeWait<=0){strafe=random()<.5?-1:1;strafeWait=1.4+random()*1.8;}

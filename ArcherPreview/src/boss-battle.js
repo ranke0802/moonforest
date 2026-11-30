@@ -84,6 +84,7 @@ export class BossBattle {
     this.elenaModels=elenaModels??new BossModelLibrary(world.scene,'elena');this.elenaPool=[];this.residentRevision=0;
     this.mourningModels=mourningModels??new BossModelLibrary(world.scene,'mourning-elena');this.mourningPool=[];this.residentPhase=1;this.residentHome=ELENA_HOME;
     this.combat = new PlayerCombat(); this.pool = []; this.encounters = [];this.frameEncounters=[];this.separationWorkspace=new EnemySeparationWorkspace();
+    if(world.gameplayV03)this.combat.impactOpponents=()=>this.encounters;
     this.active = false; this.loading = false; this.revision = 0; this.actionVersion = 0;this.motionToken={generation:0};
     this.noGrab = { active: false, label: '' };
   }
@@ -99,7 +100,7 @@ export class BossBattle {
     if(!this.canEscapeGrab||!owner?.grab.escape())return false;
     owner.pendingEvents=[];
     this.actionVersion++;
-    this.lastHit='잡기 탈출 · 회피';this.onChange(this);
+    this.lastHit=this.world?.gameplayV03?'잡기 탈출':'잡기 탈출 · 회피';this.onChange(this);
     return true;
   }
   get playerNodes() { return this.combat.nodes; }
@@ -453,7 +454,7 @@ export class BossBattle {
       let step=dt;slot++;
       // A story shot owns this actor (position, facing and clip): its own AI
       // must not also turn/move/re-clip it, or the two alternate frame by frame.
-      if(boss.storyHold&&boss.active){boss._ambientSleeping=false;boss._ambientPending=0;try{boss.storyHold(step);}catch(error){boss.storyHold=null;console.warn('[story hold]',error);}continue;}
+      if(boss.storyHold&&boss.active){if(boss.impactFlight){this.world.heavyImpacts.cancel(boss);boss.v14Air?.reset();}boss._ambientSleeping=false;boss._ambientPending=0;try{boss.storyHold(step);}catch(error){boss.storyHold=null;console.warn('[story hold]',error);}continue;}
       // An outside hold (BossEncounter.holdExternally: 0.3's Chain of Light) runs on the frame's own time.
       const held=boss.externalHold>0;if(held)boss.stepExternalHold(dt);
       const managed=!!(this.ambientUpdates&&boss.territoryState?.enabled&&boss.ambientUpdatePeriod);
@@ -490,7 +491,7 @@ export class BossBattle {
       // unchanged pose. Unknown implementations, stale tokens, subclass
       // movement and separation all keep the original second reconciliation.
       const unchanged=proof?.token===updateToken&&proof.generation===generation&&proof.actor===boss.actor&&proof.scene===this.world.scene&&proof.mapId===this.world.mapId&&proof.navigation===navigation&&proof.obstacles===navigation?.obstacles&&proof.cells===navigation?.cells&&proof.terrain===terrain&&proof.heights===terrain?.heights&&proof.size===terrain?.size&&proof.subdivisions===terrain?.subdivisions&&proof.radius===boss.radius&&position.x===proof.x&&position.y===proof.y&&position.z===proof.z&&position.x===boss.separationFrom.x&&position.y===boss.separationFrom.y&&position.z===boss.separationFrom.z&&stableMapCollision(navigation,terrain);
-      if(!unchanged){navigation?.constrain(position,boss.separationFrom,boss.radius,enemyLimitAt(boss.separationFrom??position));if(boss.separationFrom)clampEnemyTravel(position,boss.separationFrom);terrain?.place(position);}
+      if(!unchanged){navigation?.constrain(position,boss.separationFrom,boss.radius,enemyLimitAt(boss.separationFrom??position),boss.impactFlight?.over);if(boss.separationFrom)clampEnemyTravel(position,boss.separationFrom);terrain?.place(position);}
       boss.warningRing.update(position,boss.attackRange(boss.motionSpec(boss.brain.state)));
       if(proof){proof.token=proof.actor=proof.scene=proof.navigation=proof.obstacles=proof.cells=proof.terrain=proof.heights=null;}
     }

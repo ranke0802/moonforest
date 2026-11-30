@@ -188,7 +188,7 @@ export class BossEncounter {
     }catch(error){this.active=false;this.actor?.setEnabled(false);throw error;}
     finally{this.loading=false;this.onChange(this);}
   }
-  hide(){this.externalHold=0;this.bearLocomotion?.reset();this.bearCombatContact?.reset();this.grab.reset();if(this.ownsCombat){this.potions.cancel();this.playerReaction.reset();}this.active=false;this.bossReaction.reset();this.knockTurn=null;if(!this.retainAnimatorForPool)this.animator?.dispose();this.actor?.setEnabled(false);this.setShadowCasting(false);if(this.ring)this.ring.isVisible=false;this.pendingEvents=[];this.gate.reset();this.onChange(this);}
+  hide(){if(this.impactFlight)this.world.heavyImpacts.cancel(this);this.lastLaunchAction=null;this.externalHold=0;this.bearLocomotion?.reset();this.bearCombatContact?.reset();this.grab.reset();if(this.ownsCombat){this.potions.cancel();this.playerReaction.reset();}this.active=false;this.bossReaction.reset();this.knockTurn=null;if(!this.retainAnimatorForPool)this.animator?.dispose();this.actor?.setEnabled(false);this.setShadowCasting(false);if(this.ring)this.ring.isVisible=false;this.pendingEvents=[];this.gate.reset();this.onChange(this);}
   setShadowCasting(enabled){
     enabled=enabled&&this.renderVisible!==false&&!(this.death.started&&this.death.opacity<1);
     // Retain pooled geometry for a warm return, but do not keep retired phases
@@ -304,6 +304,7 @@ export class BossEncounter {
   holdExternally(seconds){
     if(!this.active||this.corpseGone||!(this.brain?.hp>0)||!(seconds>0)||this.grab?.active||!this.actor)return false;
     if(!(this.externalHold>0)){
+      if(this.impactFlight){this.world.heavyImpacts.cancel(this);this.v14Air?.reset();}
       this.brain.parry?.();
       this.knockVelocity?.setAll(0);this.knockTurn=null;this.pendingEvents=[];
       (this.externalAnchor??=new Vector3()).copyFrom(this.actor.position);
@@ -380,20 +381,21 @@ export class BossEncounter {
       const t=turn.elapsed/.15;this.actor.rotation.y=turn.start+turn.delta*t*t*(3-2*t);
       if(t>=1)this.knockTurn=null;
     }
-    if(result.speed&&travelDistance>motion.stopDistance&&travel.lengthSquared()>.0001)this.actor.position.addInPlace(travel.normalize().scale(Math.min(result.speed*dt,travelDistance-motion.stopDistance)));
+    if(!this.impactFlight&&result.speed&&travelDistance>motion.stopDistance&&travel.lengthSquared()>.0001)this.actor.position.addInPlace(travel.normalize().scale(Math.min(result.speed*dt,travelDistance-motion.stopDistance)));
     if(!this._ambientLogicalOnly){
       this.animator.transition(this.brain.state,{clipTime:this.brain.time,castVariant:this.brain.spell?.motion,actionId:this.brain.serial,staggerRemaining:this.brain.stagger,loop:['move','approach'].includes(this.brain.mode),blendDuration:['down','recover'].includes(this.brain.mode)?.10:.16});
       this.animator.update(this._ambientWake?Math.max(dt,.2):dt);
     }
     const root=rootSample(this.config,this.brain.state,this.brain.time);
-    this.applyMotionRoot(root);
+    if(!this.impactFlight||this.impactFlight.native)this.applyMotionRoot(root);
+    if(this.impactFlight)this.world.heavyImpacts.update(this,dt);
     this.lastRoot=root;this.lastSerial=this.brain.serial;
     // Shield pushes and large enemies can be staggered without entering the
     // down state. Apply their bounded recoil through the same navigation guard.
     if(this.knockVelocity.lengthSquared()>1e-6)this.actor.position.addInPlace(this.knockVelocity.scale(dt));
     this.bossReaction.update(dt,this.actor);
     this.knockVelocity.scaleInPlace(Math.exp(-6*dt));
-    if(navigation){navigation.constrain(this.actor.position,beforeMove,this.radius,enemyLimitAt(beforeMove));clampEnemyTravel(this.actor.position,beforeMove);}else capPosition(this.actor.position);
+    if(navigation){navigation.constrain(this.actor.position,beforeMove,this.radius,enemyLimitAt(beforeMove),this.impactFlight?.over);clampEnemyTravel(this.actor.position,beforeMove);}else capPosition(this.actor.position);
     this.world.terrain?.place(this.actor.position);
     if(this.kind==='bear'&&this.bearSize)this.bearLocomotion?.synchronize(beforeMove);
     // Only the battle-owned update may certify this exact post-collision pose.
@@ -507,7 +509,10 @@ export class BossEncounter {
         if(hit.heavy||shieldPush){
           this.heavyCount++;const away=this.actor.position.subtract(player.position);away.y=0;
           if(away.lengthSquared()<1e-8)away.set(Math.sin(player.rotation?.y??0),0,Math.cos(player.rotation?.y??0));
-          this.knockVelocity.copyFrom(away.normalize().scale(8));
+          away.normalize();
+          if(this.world.heavyImpacts){
+            if(!grounded)this.world.heavyImpacts.begin(this,away,sample.actionId,shieldPush);
+          }else this.knockVelocity.copyFrom(away.scale(8));
           // These authored knockdown clips fall toward local -Z; face the source
           // so the falling body and the already existing outward impulse agree.
           if(!grounded&&(this.brain.mode==='down'||(this.kind==='elena'&&this.phase===2&&this.brain.hp>0))){
@@ -539,7 +544,10 @@ export class BossEncounter {
       duration:this.brain.durations[this.brain.state],interrupted:this.brain.stagger>0||this.brain.hp<=0});
     if(!player.position.equals(beforeGrab))this.world.navigation?.constrain(player.position,beforeGrab,playerDimensions(player).moveRadius,ARENA_RADIUS);
     // 0.3 opening: the warrior lies in the wagon bed, off the ground (story holdsPlayer).
-    if(!this.combat.grabOwner&&!this.world.v03?.holdsPlayer){this.world.terrain?.place(player.position);player.computeWorldMatrix(true);}
+    if(!this.combat.grabOwner&&!this.world.v03?.holdsPlayer){
+      if(!this.world.playerJumpSurfaces?.anchor(this.world,player.position))this.world.terrain?.place(player.position);
+      player.computeWorldMatrix(true);
+    }
     return hitStop;
   }
   showDefense(kind,actionId){

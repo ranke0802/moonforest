@@ -1,7 +1,5 @@
-// Sword wave (검기, 2026-11-30 user request): a skill-tree passive learned with skill points like
-// Starfall. Once learned, every normal swing from the first sends a crescent of light along the
-// strike heading at its contact moment. Pure data (no Babylon): read by the skill menu, the effect
-// (sword-wave.js) and the tests.
+import {JUDGMENT_STRIKE} from '../player-strike-timings.js';
+// Skill menu and combat share these ranks and the ordinary Judgment hit timings.
 //
 // Balance: the wave never hits a foe the same swing already cut in melee, so a foe in front of the
 // warrior takes the melee blow only; the wave is for the foes behind it and beyond the blade. Its
@@ -10,11 +8,11 @@ export const SWORD_WAVE_MAX=5;
 // range: metres flown past the blade tip; damage: part of the firing blow; hits: foes one wave can cut.
 export const SWORD_WAVE_LEVELS=Object.freeze([
  null,
- Object.freeze({range:6,damage:.40,hits:2}),
- Object.freeze({range:7,damage:.45,hits:3}),
- Object.freeze({range:8,damage:.50,hits:4}),
- Object.freeze({range:9,damage:.55,hits:5}),
- Object.freeze({range:10,damage:.60,hits:6}),
+ Object.freeze({range:6,damage:.6,hits:2,width:1}),
+ Object.freeze({range:7,damage:.7,hits:3,width:1.15}),
+ Object.freeze({range:8,damage:.8,hits:4,width:1.30}),
+ Object.freeze({range:9,damage:.9,hits:5,width:1.45}),
+ Object.freeze({range:10,damage:1,hits:6,width:1.60}),
 ]);
 export function swordWaveLevel(level){
  const n=Math.trunc(Number(level));
@@ -25,7 +23,7 @@ export function swordWaveStats(level){return SWORD_WAVE_LEVELS[swordWaveLevel(le
 // the first point is spent, like the other passives.
 export function swordWaveText(rank){
  const stats=SWORD_WAVE_LEVELS[Math.max(1,swordWaveLevel(rank))];
- return {range:stats.range,damage:Math.round(stats.damage*100),hits:stats.hits};
+ return {range:stats.range,damage:Math.round(stats.damage*100),hits:stats.hits,width:Math.round(stats.width*100)};
 }
 export const waveDamage=(blow,level)=>{
  const stats=swordWaveStats(level);
@@ -45,6 +43,12 @@ export const WAVE_SWINGS=Object.freeze({
   Object.freeze({window:'thrust',at:.90,roll:90*deg,thrust:true}),
   Object.freeze({window:'follow-cut',at:1.56,roll:-20*deg,thrust:false}),
  ]),
+ // The blade descends once. Its three hits are separated in game time, even while a
+ // contact has frozen the animation clock. Each wave uses only its share of damage.
+ judgment:Object.freeze(JUDGMENT_STRIKE.burst.map((_,i)=>Object.freeze({
+  window:JUDGMENT_STRIKE.id,at:JUDGMENT_STRIKE.from,roll:[-16,4,19][i]*deg,
+  burstIndex:i,delay:i*JUDGMENT_STRIKE.interval,
+ }))),
 });
 // Flight: speed (m/s), the crescent's half span (m) for a cut and a thrust, the height it settles to
 // above the ground, and the soonest a wave may start ahead of the feet.

@@ -1,0 +1,152 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {ArcRotateCamera, Color3, NullEngine, Ray, Scene, StandardMaterial, Vector3} from '@babylonjs/core';
+import {GLTFFileLoader} from '@babylonjs/loaders/glTF/glTFFileLoader.js';
+import '@babylonjs/loaders/glTF/index.js';
+import {VILLAGE_PLACEMENTS} from '../src/village-layout.js';
+import {FOREST_PLACEMENTS} from '../src/monster-forest-layout.js';
+import {createVillageTransform} from '../src/village-environment.js';
+import {instantiateStaticMap} from '../src/static-map-instances.js';
+import {CAVE_BREACH_PLACEMENT,DESTRUCTIBLES} from '../src/v03/data/destructibles.js';
+import {settlementPlacements} from '../src/v03/settlement-scenery.js';
+import {createDestructionVisual} from '../src/v03/destruction-visual.js';
+import {readRuntimeGltf} from './helpers/read-runtime-gltf.js';
+import {applyDestroyed} from '../src/v03/destruction-world.js';
+import {mapNavigation,mapScenePlacements} from '../src/world.js';
+import {setWorldCharacter} from '../src/world-limits.js';
+import {linksOf} from '../src/navigation.js';
+
+const assets=new URL('../public/assets/',import.meta.url);
+const placements=[...settlementPlacements('village',VILLAGE_PLACEMENTS),
+  ...settlementPlacements('monster-forest',FOREST_PLACEMENTS),CAVE_BREACH_PLACEMENT];
+const rounded=value=>Math.round(value*1000);
+const signature=(p,u,v)=>[p.x,p.y,p.z,u,v].map(rounded).join(',');
+
+async function fixture(t,d) {
+  const engine=new NullEngine(), scene=new Scene(engine);
+  t.after(()=>engine.dispose());
+  const world={mapId:d.mapId,scene,terrain:{heightAt:(x,z)=>.01*x-.015*z}};
+  world.camera=scene.activeCamera=new ArcRotateCamera('camera',0,.8,14,new Vector3(d.x,1,d.z),scene);
+  const placement=placements.find(p=>p.id===d.id);
+  assert.ok(placement,'actual release placement '+d.id);
+  const config=JSON.parse(readFileSync(new URL(d.mapId+'.json',assets))).assets[placement.asset];
+  const lod=config.lods.find(l=>l.level===2);
+  const {gltf,files}=await readRuntimeGltf(new URL(lod.model,assets));
+  for (const b of gltf.buffers) if (b.uri) b.uri='data:application/octet-stream;base64,'+Buffer.from(files.get(b.uri).data).toString('base64');
+  const loader=new GLTFFileLoader(); loader.skipMaterials=true;
+  const container=await loader.loadAssetContainerAsync(scene,{json:gltf},'');
+  const sources=container.meshes.filter(m=>m.getTotalVertices());
+  const paint=new StandardMaterial('paint',scene); paint.diffuseColor=new Color3(.48,.35,.19);
+  for (const m of sources) m.material=paint;
+  const {root,facing}=createVillageTransform(world,placement,config);
+  const instance=instantiateStaticMap(container,name=>name+'-test');
+  for (const n of instance.rootNodes) n.parent=facing;
+  const record={root,placement,meshes:root.getChildMeshes().filter(m=>m.getTotalVertices()>0)};
+  t.after(()=>{root.dispose();container.dispose();});
+  return {world,record,paint};
+}
+function vertices(mesh, matrix, callback) {
+  const p=mesh.getVerticesData('position'),uv=mesh.getVerticesData('uv'),point=Vector3.Zero();
+  for (let i=0;i<p.length/3;i++) {
+    Vector3.FromArrayToRef(p,i*3,point); Vector3.TransformCoordinatesToRef(point,matrix,point);
+    callback(point,uv[i*2],uv[i*2+1],i);
+  }
+}
+
+for (const d of DESTRUCTIBLES) test(d.kind+' cuts the shipped textured surface, settles on the ground, restores and releases only owned resources',async t=>{
+  const {world,record,paint}=await fixture(t,d), {scene}=world;
+  // Save restore may suppress the original before its LOD finishes installing.
+  record.root.setEnabled(false);
+  const visual=createDestructionVisual(world);
+  t.after(()=>visual.dispose());
+  const before=[scene.meshes.length,scene.geometries.length,scene.materials.length,scene.textures.length,scene.transformNodes.length];
+  assert.equal(await visual.prepare({...record,meshes:[]},d),false);
+  const promise=visual.prepare(record,d); assert.equal(visual.prepare(record,d),promise);
+  assert.equal(await promise,true);
+  const owner=scene.getTransformNodeByName('wreck-'+d.id), pieces=owner.getChildTransformNodes(true), meshes=owner.getChildMeshes();
+  assert.equal(pieces.length,({house:12,tree:2,stone:3,boulder:5,'cave-wall':6})[d.kind]);
+  assert.ok(meshes.every(m=>!m.isEnabled()&&m.material===paint&&m.hasVertexAlpha===false));
+  const readyCounts=[scene.meshes.length,scene.geometries.length,scene.materials.length,Object.keys(scene.getEngine()._compiledEffects).length];
+  const sourcePoints=new Set(),surface=new Set(), witness=[];
+  for (const m of record.meshes) vertices(m,m.computeWorldMatrix(true),(p,u,v)=>sourcePoints.add(signature(p,u,v)));
+  assert.equal(visual.collapse(record,d,{x:-1,z:.1}),true);
+  let heightBefore=-Infinity,heightAfter=-Infinity, cutVertices=0;
+  for (const m of meshes) {
+    const colors=m.getVerticesData('color');
+    vertices(m,m.computeWorldMatrix(true),(p,u,v,i)=>{
+      if (colors[i*4]<.99) cutVertices++; else surface.add(signature(p,u,v));
+      heightBefore=Math.max(heightBefore,p.y);
+    });
+  }
+  assert.ok(cutVertices>10,'cut faces close the interior');
+  let originals=0; for (const s of sourcePoints) if(surface.has(s)) originals++;
+  assert.ok(originals/sourcePoints.size>.98,'actual painted vertices and UVs survive the placement rotation and glTF handedness');
+  visual.update(.26);
+  assert.ok(pieces.some(p=>Math.abs(p.rotationQuaternion.w-1)>.00001));
+  visual.update(2);
+  const inv=owner.computeWorldMatrix(true).clone().invert();
+  const blockers=visual.getBlockers(record);
+  assert.ok(d.kind==='stone'?blockers.length===0:blockers.length>0);
+  const cave=d.mapId==='witch-cave',forest=d.mapId==='monster-forest';
+  setWorldCharacter(cave?'warrior-v5':forest?'warrior-v4':'warrior-v3');
+  Object.assign(world,{ground:{},gameplayV03:true,village:true,cave,forest,placements:mapScenePlacements(d.mapId,true)});
+  const originalNavigation=world.navigation=mapNavigation(world);
+  originalNavigation.grid(.34,52);
+  // Restoring a save can open the route before the far LOD and rubble are ready.
+  assert.ok(applyDestroyed(world,[d.id]));
+  const footprints=new Map([[d.id,blockers]]);
+  assert.equal(applyDestroyed(world,[d.id],footprints),!!blockers.length);
+  assert.equal(applyDestroyed(world,[d.id],footprints),false);
+  for(const blocker of blockers){
+    const r=owner.getChildren().find(node=>node.name.endsWith('-'+blocker.id.split(':').at(-1)));
+    const top=world.terrain.heightAt(blocker.x,blocker.z)+blocker.height;
+    const ray=new Ray(new Vector3(blocker.x,top+8,blocker.z),Vector3.Down(),16);
+    const surfaces=r.getChildMeshes().map(mesh=>{mesh.computeWorldMatrix(true);return ray.intersectsMesh(mesh).pickedPoint?.y??-Infinity;});
+    assert.ok(Math.abs(top-Math.max(...surfaces))<.15,'box centre supports a real rendered surface');
+    assert.ok(world.navigation.obstacles.includes(blocker));
+    assert.equal(world.navigation.free(blocker,.34,65),false);
+  }
+  const control=new originalNavigation.constructor(world.navigation.obstacles);
+  const actual=world.navigation.grid(.34,52),reference=control.grid(.34,52);
+  assert.deepEqual(actual.map(n=>n.free),reference.map(n=>n.free));
+  assert.deepEqual(linksOf(actual).mask,linksOf(reference).mask);
+  if(d.kind==='cave-wall'){
+    const along=t=>({x:d.x+Math.sin(d.yaw)*t,z:d.z+Math.cos(d.yaw)*t});
+    assert.ok(world.navigation.segmentClear(along(-4),along(4),.7),'rubble leaves the crosscut open');
+  }
+  applyDestroyed(world,[]);
+  assert.ok(!world.navigation.obstacles.some(o=>o.source==='destruction-rubble'));
+  for (const m of meshes) {
+    const local=m.computeWorldMatrix(true).multiply(inv);
+    const min={x:Infinity,h:Infinity}, max={x:-Infinity};
+    vertices(m,local,p=>{min.x=Math.min(min.x,p.x);max.x=Math.max(max.x,p.x);});
+    vertices(m,m.getWorldMatrix(),p=>{heightAfter=Math.max(heightAfter,p.y);min.h=Math.min(min.h,p.y-world.terrain.heightAt(p.x,p.z));});
+    if (d.kind==='house'||d.kind==='cave-wall') assert.ok(min.x>1.049||max.x< -1.049,'2m walkable aisle');
+    if (d.kind!=='tree') assert.ok(min.h<.055&&min.h>-.22,'debris rests against the sloping ground; clearance '+min.h);
+    witness.push([...m.getWorldMatrix().m]);
+  }
+  if (['house','tree','cave-wall'].includes(d.kind)) assert.ok(heightAfter<heightBefore-.55,'standing silhouette is gone');
+  record.fogVisible=false; visual.update(0); assert.equal(owner.isEnabled(),false);
+  record.fogVisible=true; visual.update(0); assert.equal(owner.isEnabled(),true);
+  assert.deepEqual([scene.meshes.length,scene.geometries.length,scene.materials.length,Object.keys(scene.getEngine()._compiledEffects).length],readyCounts);
+  assert.equal(visual.collapse(record,d,{x:0,z:-1},true),true);
+  visual.dispose();
+  assert.deepEqual([scene.meshes.length,scene.geometries.length,scene.materials.length,scene.textures.length,scene.transformNodes.length],before);
+  const restore=createDestructionVisual(world);
+  assert.equal(await restore.prepare(record,d),true);
+  assert.equal(record.root.isEnabled(),false);
+  assert.equal(restore.collapse(record,d,{x:0,z:1},true),true);
+  const again=scene.getTransformNodeByName('wreck-'+d.id).getChildMeshes();
+  again.forEach((m,i)=>assert.deepEqual([...m.computeWorldMatrix(true).m],witness[i]));
+  restore.dispose();
+});
+
+test('map disposal during preparation cancels the owned work and leaves no partly built wreck',async t=>{
+  const d=DESTRUCTIBLES[0],{world,record}=await fixture(t,d);
+  const visual=createDestructionVisual(world), before=world.scene.meshes.length;
+  const pending=visual.prepare(record,d);visual.dispose();
+  assert.equal(await pending,false);
+  assert.equal(world.scene.getTransformNodeByName('wreck-'+d.id),null);
+  assert.equal(world.scene.meshes.length,before);
+});

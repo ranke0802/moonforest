@@ -70,7 +70,7 @@ test('attract pilot attacks in range, defends against an attack and escapes a gr
  pilot.update(.016,{...near,targetAttacking:true});assert.deepEqual(calls.filter(name=>name!=='move'),['dodge'],'defence has a cooldown');
  roll=.95;calls.length=0;pilot.reset();pilot.update(.016,{...near,targetAttacking:true});assert.deepEqual(calls,['guard']);
  calls.length=0;pilot.reset();for(let i=0;i<30;i++)pilot.update(.016,{...near,captured:true});
- assert.ok(calls.length>=2&&calls.every(name=>name==='dodge'));
+ assert.ok(calls.length>=2&&calls.every(name=>name==='attack'));
  calls.length=0;pilot.reset();pilot.update(.016,{player:{x:0,z:0},target:null,actions});assert.deepEqual(calls,[]);assert.equal(pilot.movement.x,0);
 });
 test('title screen: five menu entries, keyboard order, slot panel and confirm',async()=>{

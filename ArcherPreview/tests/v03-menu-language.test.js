@@ -190,12 +190,13 @@ for(const [id,pack] of Object.entries(PACKS))test(`owned equipment, quick-bar re
  const tab=name=>byText(dialog,'nav button',pack.ui['char.tab.'+name]).click();
  const tile=item=>{const name=pack.ui['item.'+item],node=[...dialog.querySelectorAll('.mf-menu-grid button')].find(b=>b.title===name);assert.ok(node,id+' tile '+name);node.click();};
  try{
-  menu.show('Status');tab('Inventory');
+  menu.show('Status');assert.ok(![...dialog.querySelectorAll('nav button')].some(b=>b.textContent===pack.ui['char.tab.Inventory']));
+  menu.show('Inventory');assert.equal(dialog.querySelectorAll('nav button').length,1,'bag has only the close button');
   tile('field-bow');const note=dialog.querySelector('.mf-menu-item p').textContent;
   assert.ok(note.includes(pack.ui['item.usage.field-bow']),id+' contextual weapon description');
   byText(dialog,'.mf-menu-item button',pack.ui['char.equip']).click();assert.equal(economy.state.equipped.sword,'field-bow');
   assert.equal(dialog.querySelector('.mf-menu-equipped').textContent,pack.ui['char.equipped']);
-  tab('Status');const worn=[...dialog.querySelectorAll('.mf-menu-slots button')].find(el=>el.title===pack.ui['item.field-bow']);assert.ok(worn);worn.click();
+  menu.show('Status');const worn=[...dialog.querySelectorAll('.mf-menu-slots button')].find(el=>el.title===pack.ui['item.field-bow']);assert.ok(worn);worn.click();
   assert.equal(dialog.dataset.page,'Inventory');assert.equal(dialog.querySelector('.mf-menu-item h2').textContent,pack.ui['item.field-bow']);
   byText(dialog,'.mf-menu-filters button',pack.ui['char.type.Supplies']).click();tile('bear-bile');
   dialog.querySelectorAll('.mf-menu-potion-slots button')[2].click();assert.deepEqual(economy.state.quickSlots,['potion',null,'bear-bile',null]);
@@ -205,7 +206,7 @@ for(const [id,pack] of Object.entries(PACKS))test(`owned equipment, quick-bar re
   byText(dialog,'.mf-menu-filters button',pack.ui['char.type.Materials']).click();tile('wolf-fang');
   assert.equal(dialog.querySelector('.mf-menu-item p').textContent,pack.ui['char.materialNote']);
   for(touch of [true,false]){
-   tab('Skills');const nodes=[...dialog.querySelectorAll('.mf-skill-node:not(.is-open)')];
+   menu.show('Status');tab('Skills');const nodes=[...dialog.querySelectorAll('.mf-skill-node:not(.is-open)')];
    const mode=touch?'touch':'keys';
    const hints=id==='ko'?Object.fromEntries(COMBAT_HINTS.map(h=>[h.id,h])):pack.story.hints;
    const sprint=id==='ko'?TIPS.find(x=>x.id==='sprint'):pack.story.tips.sprint;

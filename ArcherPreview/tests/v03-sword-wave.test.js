@@ -14,6 +14,7 @@ import {ArenaNavigation} from '../src/navigation.js';
 import {LEGACY_PLAYER_DIMENSIONS} from '../src/player-dimensions.js';
 import {WarriorV2Controller} from '../src/warrior-v2.js';
 import {caveFogFallback} from '../src/cave-fog-binding.js';
+import {dodgeDirection} from '../src/dodge.js';
 
 const deg=Math.PI/180;
 function foe(x,z,{kind='wolf',hp=500,defense=null,radius=.5,y=0}={}){
@@ -65,11 +66,10 @@ test('the skill: a fifth passive, five ranks, five languages; an older record lo
  assert.ok(combo.col===cell.col&&combo.row<cell.row,'straight under the normal attack');
  const used=new Set([...SKILL_TREE,...PASSIVE_CELLS].map(row=>row.row+'/'+row.col));
  assert.equal(used.size,SKILL_TREE.length+PASSIVE_CELLS.length,'its own cell');
- // Range grows 6 → 10 m, damage 40 → 60 % of the blow, foes cut 2 → 6.
- assert.deepEqual(SWORD_WAVE_LEVELS.slice(1).map(s=>[s.range,s.damage,s.hits]),[[6,.4,2],[7,.45,3],[8,.5,4],[9,.55,5],[10,.6,6]]);
+ assert.deepEqual(SWORD_WAVE_LEVELS.slice(1).map(s=>[s.range,s.damage,s.hits,s.width]),[[6,.6,2,1],[7,.7,3,1.15],[8,.8,4,1.3],[9,.9,5,1.45],[10,1,6,1.6]]);
  assert.equal(swordWaveStats(0),null);assert.equal(swordWaveStats(9),SWORD_WAVE_LEVELS[5]);
- assert.deepEqual(swordWaveText(0),{range:6,damage:40,hits:2},'the first rank is shown before a point is spent');
- assert.deepEqual(swordWaveText(3),{range:8,damage:50,hits:4});
+ assert.deepEqual(swordWaveText(0),{range:6,damage:60,hits:2,width:100},'the first rank is shown before a point is spent');
+ assert.deepEqual(swordWaveText(3),{range:8,damage:80,hits:4,width:130});
 });
 
 test('every language names the skill and carries the numbers',async()=>{
@@ -78,7 +78,8 @@ test('every language names the skill and carries the numbers',async()=>{
   const ui=pack.ui??pack;
   assert.ok(ui['char.skill.swordWave'],lang+' name');
   const text=ui['char.skillText.swordWave'];
-  for(const key of ['{range}','{damage}','{hits}'])assert.ok(text?.includes(key),lang+' '+key);
+  for(const key of ['{range}','{damage}','{hits}','{width}'])assert.ok(text?.includes(key),lang+' '+key);
+  assert.ok(text.includes(ui['char.skill.greatAttack']),lang+' names the excluded skill');
  }
 });
 
@@ -114,10 +115,91 @@ test('learned: the first normal swing and every swing of the combo fire at their
  // The next slash of the chain (a new action) fires again; a slow frame that jumps the moment still fires once.
  assert.equal(swing(f.wave,'slash',3,[.3,.9],{heading}),1);
  assert.equal(f.wave.inspect().fired,4);
- // Hit-stun, capture or a heavy: nothing.
+ // Hit-stun, Starfall, a plunge and the shield do not fire.
  assert.equal(f.wave.strike({state:'slash',actionId:4,clipTime:.7,staggered:true},null,feet0,0,1,0),0);
- assert.equal(swing(f.wave,'judgment',5,frames(0,2)),0);
+ assert.equal(f.wave.strike({state:'judgment',actionId:5,clipTime:1,greatAttack:{}},null,feet0,0,1),0);
+ assert.equal(swing(f.wave,'plunge',7,frames(0,2)),0);
  assert.equal(swing(f.wave,'shieldPush',6,frames(0,2)),0);
+});
+
+test('a press locks world-space forward through the combo even as a target, camera and clip change the melee bearing',async t=>{
+ const durations={idle:1,run:1,slash:1.5,attack:3,judgment:4.33};
+ const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+ const inputCode=main.slice(main.indexOf('function swordWaveInputHeading('),main.indexOf('function setAttackHeld('));
+ const bindInput=new Function('world','controller','input','actor','config','allowed','dodgeDirection',inputCode+';return swordWaveInputHeading;');
+ for(const withTarget of [false,true]){
+  const ahead=foe(0,4),left=foe(-4,0),behind=foe(0,-4);
+  const f=fixture({foes:withTarget?[ahead,left,behind]:[]});t.after(()=>f.dispose());await f.wave.preparation;
+  const c=new WarriorV2Controller({durations,staminaEnabled:false});c.swordWaveLevel=2;
+  const world={v03:{},camera:{alpha:.8}},config={forwardYaw:Math.PI},actor={rotation:{y:Math.PI}},stick={x:0,y:0};
+  const heading=bindInput(world,c,{value:()=>stick},actor,config,()=>true,dodgeDirection);
+  c.setAttackHeld(true,heading());c.setAttackHeld(false);
+  const headings=[];
+  for(let i=0;i<160;i++){
+   if(i===4){
+    // World -X at press. The player swings the orbit to the other side before release.
+    stick.y=1;world.camera.alpha=0;c.setAttackHeld(true,heading());
+    world.camera.alpha=Math.PI;c.setAttackHeld(true,heading());
+    c.setAttackHeld(false);
+   }
+   const result=c.update(1/60);
+   const raw=(withTarget?Math.PI:.3)-(result.state==='attack'?25*deg:0);
+   if(f.wave.strike(result,null,feet0,raw,2)){
+    const wave=f.wave.waves().filter(w=>w.actionId===result.actionId).at(-1);
+    headings.push(wave.heading);
+   }
+   f.wave.update(1/60);
+  }
+  assert.equal(headings.length,3);
+  for(const [i,expected] of [0,-Math.PI/2,-Math.PI/2].entries())assert.ok(Math.abs(headings[i]-expected)<1e-8);
+  if(withTarget)assert.deepEqual([ahead.damage.length,left.damage.length,behind.damage.length],[1,2,0]);
+ }
+});
+
+test('ordinary Judgment releases three consecutive waves at the native damage intervals and reuses one path',async t=>{
+ const target=foe(0,4),melee=foe(0,2);
+ let groundReads=0,wallChecks=0;
+ const f=fixture({foes:[target,melee],ground:()=>{groundReads++;return 0;},clear:()=>{wallChecks++;return true;}});
+ t.after(()=>f.dispose());await f.wave.preparation;
+ const heavy=PLAYER_STRIKES.judgment[0],bonus=3;
+ assert.equal(swing(f.wave,'judgment',1,[heavy.from-.03]),0);f.wave.noteMelee(melee);
+ assert.equal(swing(f.wave,'judgment',1,[heavy.from],{level:4,bonus}),3);
+ assert.equal(f.wave.inspect().fired,1);assert.equal(f.wave.inspect().pending,2);
+ assert.equal(f.frame().instances,1);
+ assert.equal(swing(f.wave,'judgment',1,[heavy.from,heavy.from+.05],{level:4,bonus}),0);
+ f.wave.update(heavy.interval-.001);assert.equal(f.wave.waves().length,1);
+ f.wave.update(.001);assert.equal(f.frame().instances,2);
+ f.wave.update(heavy.interval);assert.equal(f.frame().instances,3);
+ const waves=f.wave.waves();
+ assert.ok(waves[0].along>waves[1].along&&waves[1].along>waves[2].along,'separate moving fronts');
+ const before=groundReads;f.fly(.8);
+ assert.deepEqual(target.damage.map(hit=>hit.damage),heavy.burst.map(n=>waveDamage(n+bonus,4)));
+ assert.equal(melee.damage.length,0);assert.equal(f.scars.length,1);
+ assert.equal(wallChecks,1);assert.equal(groundReads,before);
+ assert.equal(f.wave.inspect().fired,3);
+});
+
+test('each rank expands both the horizontal glowing mesh and collision across slash and upright thrust',async t=>{
+ for(const [state,at] of [['slash',.6],['attack',.9]]){
+  let baseGlow,baseReach;
+  for(let level=1;level<=5;level++){
+   const f=fixture();t.after(()=>f.dispose());await f.wave.preparation;
+   swing(f.wave,state,1,[at],{level});
+   const {reach}=f.wave.waves()[0],scale=SWORD_WAVE_LEVELS[level].width;
+   const positions=f.mesh.getVerticesData('position'),matrix=f.mesh.thinInstanceGetWorldMatrices()[0].m;
+   let min=Infinity,max=-Infinity;
+   for(let i=0;i<positions.length;i+=3){
+    const x=matrix[0]*positions[i]+matrix[4]*positions[i+1]+matrix[8]*positions[i+2];
+    min=Math.min(min,x);max=Math.max(max,x);
+   }
+   baseGlow??=max-min;baseReach??=reach;
+   assert.ok(Math.abs((max-min)/baseGlow-scale)<1e-6,state+' visible width rank '+level);
+   assert.ok(Math.abs(reach/baseReach-scale)<1e-6,state+' hit width rank '+level);
+   const inside=foe(reach-.01,4,{radius:0}),outside=foe(reach+.01,4,{radius:0});
+   f.foes.push(inside,outside);f.fly(.8);
+   assert.equal(inside.damage.length,1);assert.equal(outside.damage.length,0);
+  }
+ }
 });
 
 test('a wave starts at the blade tip and keeps the height of a swing made in the air',async t=>{
@@ -179,10 +261,8 @@ test('damage is a part of the blow that fired it; each foe is cut once per wave,
   assert.equal(f.wave.inspect().hits,hit.length);
   if(level===1)assert.ok(f.trims.length===1&&f.trims[0].cut<1,'its scar ends with the wave');
  }
- // Melee stays the main damage: the wave is at most 60 % of the blow.
- for(let level=1;level<=5;level++)assert.ok(SWORD_WAVE_LEVELS[level].damage<=.6);
  // The thrust and the follow-cut use their own windows.
- assert.equal(waveDamage(PLAYER_STRIKES.attack[0].damage,1),Math.round(18*.4));
+ assert.equal(waveDamage(PLAYER_STRIKES.attack[0].damage,1),Math.round(18*.6));
 });
 
 test('a foe beside the line, behind the start or far above is not cut; one that keeps pace is cut once',async t=>{

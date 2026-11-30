@@ -15,7 +15,7 @@ function inReach(box,p,r) {
 
 // Use the loaded far proxy of the same primitive for contact (no requests).
 // Its vertices stay shared. The transform is always the struck instance's.
-function contactMesh(world,record,mesh) {
+export function contactMesh(world,record,mesh) {
   const asset=record.entry??world.villagePrepared?.assets.get(record.placement.asset);
   const i=asset?.baseMeshes?.indexOf(mesh.sourceMesh??mesh)??-1;
   return asset?.tiers?.get(2)?.meshes[i]??mesh.sourceMesh??mesh;
@@ -222,7 +222,7 @@ export function createSceneryStrikes(world,audio) {
   }
   const observer=world.scene.onDisposeObservable.addOnce(leave);
   return {
-    hit(sample,state,player,leavesAllowed){
+    hit(sample,state,player,leavesAllowed,radialCast=false){
       if(!sample?.contacts?.length||state==='shieldPush')return null;
       if(action!==sample.actionId){
         action=sample.actionId;spent=false;fromX=Infinity;
@@ -247,13 +247,14 @@ export function createSceneryStrikes(world,audio) {
       if(!hit)return null;
       const {record,point}=hit,material=strikeMaterial(record.placement,record.instance?.assetId??record.placement.asset);
       spent=true;
+      const absorbsHit=world.destruction?.melee(record,sample,player,radialCast);
       if(material==='stone'){
         sparks??=sparkFan(world.scene);sparks.position.copyFrom(point);sparks.scaling.setAll(.58);
         sparks.material.emissiveColor.set(1,1,1);sparks.setEnabled(true);sparkTime=.14;
         audio.play('parry',{position:point,volume:.55,rate:1.12,duck:false});
       }else{
         audio.play('land',{position:point,volume:material==='tree'?.67:.48,rate:material==='tree'?.83:1.04,duck:false});
-        if(material==='tree'){
+        if(material==='tree'&&!absorbsHit){
           stopSway(sway);sway=startSway(record,player);
           if(leavesAllowed){
             if(world.plainsDecor)world.plainsDecor.strikeLeaves(record,point);
@@ -261,7 +262,7 @@ export function createSceneryStrikes(world,audio) {
           }
         }
       }
-      return material;
+      return absorbsHit?'breakable':material;
     },
     update(dt,player,battle){
       if(sway){

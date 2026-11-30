@@ -1,12 +1,14 @@
 // Tiếng Việt. Keys mirror ko.js (ui) and data/chapter1.js (story ids).
 export default {
  ui:{
+  'hud.tip.status':'Trạng thái, kỹ năng và thú cưỡi (C)',
+  'combat.escapeMaul':'Nhấn liên tục nút nhảy hoặc tấn công để thoát',
   'graphicsRecovery.title':'Đang khôi phục đồ họa','graphicsRecovery.waiting':'Kết nối đồ họa tạm thời bị gián đoạn. Trò chơi sẽ tạm dừng cho đến khi khôi phục.','graphicsRecovery.failed':'Không thể khôi phục đồ họa','graphicsRecovery.retryBody':'Hãy tải lại để thử lại. Tiến trình đã lưu và các tệp trò chơi đã tải xuống sẽ được giữ lại.','graphicsRecovery.reload':'Tải lại',
   'potion.slots':'Ô thuốc','potion.slot':'Ô {n}','potion.empty':'Ô trống','potion.choose':'Chọn thuốc mặc định cho ô 1','potion.remove':'Gỡ khỏi ô','potion.gesture':'Chạm để dùng. Nhấn giữ để chọn thuốc.',
   'char.skill.greatAttack':'Trọng kích tinh quang',
   'char.skillText.greatAttack':'Giữ nút đánh để tụ ánh sao trên lưỡi kiếm, sau 3 giây sẽ đầy. Thả nút để lao tới mục tiêu và đánh ba lần vào vùng xung quanh. Nếu không có mục tiêu, đòn đánh giáng thẳng về phía trước. Mỗi đòn gây từ 100% đến {percent}% sát thương của đòn đánh mạnh cơ bản tùy mức tụ lực. Bán kính đạt {percent}% bán kính cơ bản. Vẫn nhận sát thương khi tụ lực. Bị đánh ngã hoặc bị tóm sẽ hủy chiêu.',
   'char.skill.swordWave':'Kiếm khí',
-  'char.skillText.swordWave':'Mỗi đòn đánh thường, ngay từ đòn đầu, phóng ra một vầng kiếm khí hình trăng khuyết từ mũi kiếm. Đánh liên tiếp sẽ tiến lên từng bước và tiếp tục phóng. Kiếm khí bay {range} m tính từ mũi kiếm, xuyên tối đa {hits} kẻ địch và gây {damage}% sát thương của nhát chém đó. Kẻ địch đã trúng chính nhát chém đó sẽ không bị trúng thêm. Tường, đá và cây sẽ chặn nó.',
+  'char.skillText.swordWave':'Đòn đánh thường phóng kiếm khí hình trăng khuyết theo hướng di chuyển đã nhập, hoặc thẳng về phía trước nếu không chọn hướng. Đòn đánh mạnh thông thường phóng ba đợt, mỗi nhát một đợt. Mỗi đợt bay {range} m từ mũi kiếm, xuyên tối đa {hits} kẻ địch và gây {damage}% sát thương của nhát đánh đó. Bề rộng bằng {width}% mức cơ bản. Kiếm khí bỏ qua kẻ đã trúng cùng nhát kiếm và dừng ở tường, đá hoặc cây. Chiêu Trọng kích tinh quang không phóng kiếm khí.',
   'opening.castLoading':'Đang chuẩn bị xe ngựa và trận đánh đầu tiên…','opening.resuming':'Đang tải bản lưu…','opening.castFailed':'Không thể tải cảnh mở đầu.','opening.castRetry':'Thử lại',
   'gallery.noTitles':'Hiện chưa có danh hiệu để nhận.',
   'hud.tip.bag':'Mở túi để xem trang bị và vật phẩm (I).',

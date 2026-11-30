@@ -23,7 +23,8 @@
 // Lifetime: created when the chain is worn on a map (boot.js), its shader prepared then; everything
 // it made (meshes, material, the before-render observer) is released on unequip, on leaving the map
 // and on dispose. Nothing here allocates per frame.
-import {Mesh,ShaderMaterial,Vector3,VertexData} from '@babylonjs/core';
+import {sampleRotationKeys} from './strike-whip.js';
+import {Mesh,Quaternion,ShaderMaterial,Vector3,VertexData} from '@babylonjs/core';
 import {TimingTools} from '@babylonjs/core/Misc/timingTools.js';
 import '@babylonjs/core/Shaders/ShadersInclude/instancesDeclaration.js';
 import '@babylonjs/core/Shaders/ShadersInclude/instancesVertex.js';
@@ -264,12 +265,43 @@ const PHASE_ORDER=['idle','back','drop','bound','throw','out','bite','pull','han
 function makeLine(){return {phase:'idle',kind:null,foe:null,held:false,anchored:false,mover:null,material:'stone',timer:0,
  head:new Vector3(),aim:new Vector3(),vel:new Vector3()};}
 
-export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null,getPlayer=()=>null,getController=()=>null,getHand=()=>null,getCamera=()=>null,
+export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null,getPlayer=()=>null,getController=()=>null,getHand=()=>null,getHead=()=>null,getCamera=()=>null,
  lockFoe=()=>null,noteFoe=()=>{},findScenery=()=>null,constrainPlayer=null,playerRadius=()=>.34,
  feel=()=>{},sound=()=>{},prepare=defaultPrepare,rules=CHAIN_RULES}={}){
+ // The stride plays on the whole rig. Sample only the throwing arm from the
+ // authored shield push while moving, using the same clip clock as the throw.
+ let armClip=null,armTracks=[],armApplied=false;
+ function restoreArm(){
+  if(!armApplied)return;
+  for(const row of armTracks){
+   const q=row.node.rotationQuaternion;
+   if(q&&q.equals(row.written))q.copyFrom(row.before);
+  }
+  armApplied=false;
+ }
+ function runningThrowPose(result,animator){
+  if(!equipped||result.state!=='chainThrow'||!result.moving||result.airborne)return;
+  const group=animator?.clips?.shieldPush;
+  if(!group)return;
+  if(armClip!==group){
+   armClip=group;armTracks=[];
+   for(const {target,animation} of group.targetedAnimations){
+    if(animation.targetProperty!=='rotationQuaternion'||!/^mixamorig:Left(Shoulder|Arm|ForeArm|Hand.*)$/.test(target.name))continue;
+    const keys=animation.getKeys();
+    if(keys.length&&target.rotationQuaternion)armTracks.push({node:target,keys,fps:animation.framePerSecond,before:new Quaternion(),written:new Quaternion()});
+   }
+  }
+  const blend=Math.min(1,result.actionElapsed/.10);
+  for(const row of armTracks){
+   const q=row.node.rotationQuaternion;row.before.copyFrom(q);
+   sampleRotationKeys(row.keys,group.from+result.clipTime*row.fps,row.written);
+   Quaternion.SlerpToRef(row.before,row.written,blend,q);row.written.copyFrom(q);
+  }
+  armApplied=true;
+ }
  let equipped=false,visual=null,disposed=false,cooldown=0,actionId=null,shot=-1,airChains=0,observer=null,lastLength=0;
  const lines=[makeLine(),makeLine()];
- const press={down:false,source:null,time:0,aiming:false,drag:0,hook:'miss',clock:0};
+ const press={down:false,source:null,time:0,screenY:rules.aimScreenY,aiming:false,drag:0,hook:'miss',clock:0};
  const flight={active:false,line:-1,time:0,seconds:0,arc:0,stalls:0,from:new Vector3(),to:new Vector3(),worldY:0};
  const hang={active:false,line:-1,left:0};
  const pull={active:false,line:-1,time:0,seconds:0,progress:0,grounded:false,foeDelta:new Vector3(),playerDelta:new Vector3()};
@@ -522,10 +554,10 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
  // The view's centre ray from the hand (aimed throws, and every throw from the air).
  // One query object, rewritten per cast (the crosshair asks ten times a second).
  const query={o:rayO,d:rayD,hand,range:rules.range,foes:null,world:null,assist:rules.aimAssist,exact:false,skip:null};
- function aimAlong(exact){
+ function aimAlong(exact,screenY){
   const camera=getCamera?.();
   handPosition(hand);
-  if(!cameraRay(camera,rayO,rayD)){
+  if(!cameraRay(camera,rayO,rayD,screenY)){
    const player=getPlayer?.(),yaw=player?.rotation.y??0;
    rayO.copyFrom(hand);rayD.set(Math.sin(yaw),0,Math.cos(yaw));
   }
@@ -544,7 +576,7 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
   if(air)airChains++;else cooldown=rules.cooldown;
   line.phase='throw';line.kind=null;line.foe=null;line.held=false;line.anchored=false;line.mover=null;line.timer=0;line.vel.set(0,0,0);
   if(aimed||air){
-   aimAlong(true);
+   aimAlong(true,aimed?press.screenY:.5);
    line.kind=hit.kind;line.foe=hit.foe;hit.foe=null;line.material=hit.material??'stone';line.aim.set(hit.x,hit.y,hit.z);
   }else{
    const w=world();
@@ -561,7 +593,19 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
   return true;
  }
  function endPress(){press.down=false;press.source=null;press.time=0;press.aiming=false;press.drag=0;press.hook='miss';}
- function startAim(){press.aiming=true;press.clock=0;}
+ // Pick the sight height once per hold. Following the head while the camera pitches
+ // would move the target out from under a stationary finger or mouse.
+ function startAim(){
+  press.aiming=true;press.clock=0;press.screenY=rules.aimScreenY;
+  const camera=getCamera?.(),head=getHead?.();
+  if(!head||!camera)return;
+  const p=head.computeWorldMatrix(true).m,v=camera.getViewMatrix().m;
+  const x=p[12],y=p[13]+.19,z=p[14];
+  const depth=(x*v[2]+y*v[6]+z*v[10]+v[14])*(scene.useRightHandedSystem?-1:1);
+  if(depth<=.65)return;
+  const projected=.5-.5*(x*v[1]+y*v[5]+z*v[9]+v[13])*camera.getProjectionMatrix().m[5]/depth;
+  press.screenY=Math.max(.12,Math.min(press.screenY,projected-.055));
+ }
  // A throw that was taken away (a hit, a dodge, a knockdown): the chain comes back, a bind keeps its time.
  function lose(){
   actionId=null;
@@ -571,6 +615,7 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
  }
  // Map left, unequipped, disposed: nothing stays held or lifted.
  function reset(){
+  restoreArm();armClip=null;armTracks=[];
   if(actionId!=null)getController?.()?.releaseChain?.(actionId);
   actionId=null;shot=-1;endPress();pull.active=false;endFlight();
   for(const line of lines){if(line.held&&line.foe?.externalHold>0)line.foe.releaseExternalHold?.();line.phase='idle';line.kind=null;line.foe=null;line.held=false;}
@@ -608,6 +653,7 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
  }
 
  const api={
+  runningThrowPose,
   get equipped(){return equipped;},get cooldown(){return cooldown;},
   get cooldownRatio(){return cooldown>0?cooldown/rules.cooldown:0;},
   // The furthest along of the lines (tests and inspect()).
@@ -620,7 +666,7 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
   get foe(){for(const line of lines)if(line.kind==='foe'&&line.foe&&line.phase!=='idle')return line.foe;return null;},
   get target(){const line=lines[shot>=0?shot:0];return line.kind?{kind:line.kind,foe:line.foe,point:line.aim}:null;},
   get visual(){return visual;},get lines(){return lines;},
-  get aiming(){return press.down&&press.aiming;},get pressed(){return press.down;},get aimHook(){return press.hook;},
+  get aiming(){return press.down&&press.aiming;},get pressed(){return press.down;},get aimHook(){return press.hook;},get aimScreenY(){return press.screenY;},
   get hanging(){return hang.active;},get flying(){return flight.active;},get airChainsLeft(){return Math.max(0,rules.airChains-airChains);},
   equip(on){
    on=!!on&&!disposed;if(on===equipped)return;equipped=on;
@@ -659,6 +705,7 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
   tap(){return api.press('tap')&&api.release('tap');},
   update(dt){
    if(disposed)return;
+   restoreArm();
    dt=dt>0?dt:0;
    if(cooldown>0)cooldown=Math.max(0,cooldown-dt);
    if(!equipped)return;
@@ -676,6 +723,7 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
     const line=lines[shot];shot=-1;line.phase='out';line.head.copyFrom(hand);
    }
    for(let i=0;i<lines.length;i++)stepLine(i,dt);
+   if(controller?.action?.state==='chainThrow')controller.action.chainPulling=pull.active||flight.active||hang.active;
    if(pull.active)stepPull(dt);
    if(flight.active)stepFlight(dt);else if(hang.active)stepHang(dt);
    stepRings(dt);
@@ -687,7 +735,7 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
      const yaw=Math.atan2(rayD.x,rayD.z),delta=Math.atan2(Math.sin(yaw-player.rotation.y),Math.cos(yaw-player.rotation.y));
      player.rotation.y+=delta*(1-Math.exp(-rules.aimTurn*dt));
     }
-    if((press.clock-=dt)<=0){press.clock=1/rules.aimHz;press.hook=aimAlong(false).kind;hit.foe=null;}
+    if((press.clock-=dt)<=0){press.clock=1/rules.aimHz;press.hook=aimAlong(false,press.screenY).kind;hit.foe=null;}
    }
    // Control comes back once nothing is thrown, flying or pulling; nothing carries the warrior then.
    let working=shot>=0||flight.active||hang.active||pull.active,biting=false;

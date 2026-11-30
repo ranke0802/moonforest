@@ -1,3 +1,4 @@
+import {t} from './v03/i18n.js';
 import {WolfGrab} from './wolf-grab.js';
 import {WOLF_CLIPS} from './wolf-spec.js';
 
@@ -11,7 +12,8 @@ export class WolfV02Grab extends WolfGrab{
   get active(){return super.active&&!this.contactPass;}
   get holding(){return this.maulHolding||super.holding;}
   get canEscape(){return this.maulHolding||this.active&&!this.impacted;}
-  get escapePrompt(){return this.maulHolding?'회피를 눌러 탈출하세요':'';}
+  get escapePrompt(){return this.maulHolding?(this.encounter.world?.gameplayV03?t('combat.escapeMaul'):'회피를 눌러 탈출하세요'):'';}
+  get label(){return this.active&&this.encounter.world?.gameplayV03?t('combat.escapeMaul'):super.label;}
   get escapeProgress(){return this.maulHolding?Math.min(1,this.tapCount/5):0;}
   start(...args){const e=this.encounter;if(e.combat.grabOwner&&e.combat.grabOwner!==e||!(e.combat.canStartWolfRam?.(e,args[0])??true))return false;const started=super.start(...args);if(started)this.captureClock=e.brain.actionElapsed;return started;}
   startMaul(player){

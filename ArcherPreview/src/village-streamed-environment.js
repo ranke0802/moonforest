@@ -320,6 +320,7 @@ export function loadStreamedVillage(world,{
         if(work.due('occlusion:'+id))await lifetime.run(()=>work.yield());lifetime.check();
         since=performance.now();world.treeOcclusion.refreshRoots([record.root]);stageTime('occlusion',since,id,level);
       }
+      if(world.destruction)for(const record of instances)world.destruction.recordInstalled(record);
       if(asset.tiers.has(level))stats.loadedLods[level]++;
       stats.loadedAssets=[...assets.values()].filter(a=>a.source).length;stats.largestTexture=Math.max(stats.largestTexture,config.textureSize);
       if(initializing)onInitialModelReady?.(config.resources);

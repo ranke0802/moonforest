@@ -58,6 +58,7 @@
     "creature-audio-r1": "Sources/audio/creatures-2026-11-17",
     "town-item-icons-2026-11-24": "Sources/ui/town-item-icons/2026-11-24",
     "v03-horse-audio": "Sources/audio/horse-call-2026-11-25",
+    "hud-status-2026-11-30": "Sources/ui/moonforest-hud/2026-11-30-status-v1",
     "hud-ride-sprites-2026-11-26-v1": "Sources/ui/moonforest-hud/2026-11-26-ride-v1",
     "v03-portraits": "Sources/story/portraits/2026-11-26"
   },
@@ -48785,6 +48786,32 @@
       "status": "bundled"
     },
     {
+      "id": "file:Sources/ui/moonforest-hud/2026-11-30-status-v1/menu-press-status-1x4.png",
+      "path": "Sources/ui/moonforest-hud/2026-11-30-status-v1/menu-press-status-1x4.png",
+      "bytes": 60522,
+      "sha256": "a29a0e2a95b4a4525fce4c3808a8b6cb37daad14ec62628afdef5108ac41d85a",
+      "origins": [
+        "MoonForest character status HUD, authored from paths using the adjacent bag stroke palette"
+      ],
+      "requiredBy": [
+        "hud-status-2026-11-30"
+      ],
+      "status": "bundled"
+    },
+    {
+      "id": "file:Sources/ui/town-item-icons/2026-11-24/equipment/light-chain.png",
+      "path": "Sources/ui/town-item-icons/2026-11-24/equipment/light-chain.png",
+      "bytes": 1102964,
+      "sha256": "71a65d02c79acd57527c1c07a029a87357d1bd9c230f629529202c7cc5da5c84",
+      "origins": [
+        "MoonForest Chain of Light inventory illustration, generated 2026-11-30"
+      ],
+      "requiredBy": [
+        "town-item-icons-2026-11-24"
+      ],
+      "status": "bundled"
+    },
+    {
       "id": "file:Sources/ui/moonforest-hud/2026-11-26-ride-v1/menu-press-ride-1x4.png",
       "path": "Sources/ui/moonforest-hud/2026-11-26-ride-v1/menu-press-ride-1x4.png",
       "bytes": 221629,
@@ -48838,8 +48865,8 @@
     }
   ],
   "summary": {
-    "files": 3755,
-    "bytes": 14022867486,
+    "files": 3757,
+    "bytes": 14024030972,
     "missing": [],
     "layoutDuplicates": 44
   },

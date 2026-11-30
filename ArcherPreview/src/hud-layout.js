@@ -18,6 +18,7 @@ export const HUD_GROUPS=Object.freeze([
   ['story','.chapter-story','이야기 버튼',false,.6,2],
   ['interact','.chapter-context','상호작용 버튼',false,.6,2],
   ['fps','.top-actions [data-top-action="fps"]','FPS 표시',false,.6,2],
+  ['status','.top-actions [data-top-action="status"]','상태',false,.6,2],
   ['bag','.top-actions [data-top-action="bag"]','가방',false,.6,2],
   ['journal','.top-actions [data-top-action="journal"]','수첩',false,.6,2],
   ['summon','.top-actions [data-top-action="summon"]','소환',false,.6,2],

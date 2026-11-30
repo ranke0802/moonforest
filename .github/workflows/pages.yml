@@ -76,7 +76,15 @@ jobs:
           ArcherPreview/tests/v03-great-attack-combat.test.js
           ArcherPreview/tests/v03-light-chain.test.js
           ArcherPreview/tests/v03-light-chain-rig.test.js
+          ArcherPreview/tests/v03-grab-controls.test.js
+          ArcherPreview/tests/v03-destruction.test.js
+          ArcherPreview/tests/v03-heavy-impact.test.js
+          ArcherPreview/tests/v03-destruction-visual.test.js
+          ArcherPreview/tests/v03-destruction-progress.test.js
+          ArcherPreview/tests/v03-destructible-world.test.js
+          ArcherPreview/tests/v03-module-recovery.test.js
           ArcherPreview/tests/v03-jump.test.js
+          ArcherPreview/tests/v03-jump-surfaces.test.js
           ArcherPreview/tests/v03-warrior-jump-clips.test.js
           ArcherPreview/tests/v03-sword-wave.test.js
           ArcherPreview/tests/v03-sword-wave-motion.test.js

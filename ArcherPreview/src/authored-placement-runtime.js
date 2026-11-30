@@ -37,15 +37,15 @@ const CELL=4;
 // of solids, so its grids are the base grids with only the cells those solids
 // can reach decided again: same node order, neighbour order and edge costs as
 // ArenaNavigation.grid builds.
-export function deriveRouteGrids(base,navigation,changed){
+export function deriveRouteGrids(base,navigation,changed,onlyRemoved=false){
  for(const [key,source]of base.grids??[]){
   const [radius,limit]=key.split(':').map(Number),n=Math.round(Math.sqrt(source.length));
   if(!Number.isFinite(radius)||!Number.isFinite(limit)||n<3||n*n!==source.length)continue;
   const step=source[1].x-source[0].x,origin=source[0].x,baseLinks=linksOf(source);if(!(step>0)||!baseLinks)continue;
-  const nodes=source.slice(),decide=new Uint8Array(nodes.length),connect=new Uint8Array(nodes.length);
+  const nodes=source.slice(),decide=new Set(),connect=new Set();
   const mark=(flags,obstacle,reach)=>{
    const x0=Math.max(0,Math.floor((obstacle.x-reach-origin)/step)),x1=Math.min(n-1,Math.ceil((obstacle.x+reach-origin)/step)),z0=Math.max(0,Math.floor((obstacle.z-reach-origin)/step)),z1=Math.min(n-1,Math.ceil((obstacle.z+reach-origin)/step));
-   for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++)flags[z*n+x]=1;
+   for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++)flags.add(z*n+x);
   };
   for(const obstacle of changed){
    // The navigator's own index treats a solid as reaching radius + 1.5 m.
@@ -56,12 +56,12 @@ export function deriveRouteGrids(base,navigation,changed){
   if(!nodes.length)continue;
   // Untouched cells stay the base grid's own (read-only) nodes; only the cells
   // decided again get nodes of their own.
-  for(let i=0;i<nodes.length;i++)if(connect[i]){const node=source[i];nodes[i]={x:node.x,z:node.z,free:decide[i]?navigation.free(node,radius+.035,limit):node.free};}
+  for(const i of decide){const node=source[i];if(onlyRemoved&&node.free)continue;const free=navigation.free(node,radius+.035,limit);if(free!==node.free)nodes[i]={x:node.x,z:node.z,free};}
   const links={...baseLinks,mask:baseLinks.mask.slice()};
-  for(let i=0;i<nodes.length;i++){
-   if(!connect[i])continue;
-   const node=nodes[i],x=i%n,z=(i-x)/n;let bits=0;
+  for(const i of connect){
+   const node=nodes[i],x=i%n,z=(i-x)/n;let bits=onlyRemoved?baseLinks.mask[i]:0;
    if(node.free)for(let d=0;d<8;d++){
+    if(bits&(1<<d))continue;
     const xx=x+GRID_DIRECTIONS[d][0],zz=z+GRID_DIRECTIONS[d][1],j=zz*n+xx;if(xx<0||xx>=n||zz<0||zz>=n||!nodes[j].free)continue;
     if(navigation.segmentClear(node,nodes[j],radius+.025))bits|=1<<d;
    }
@@ -74,22 +74,38 @@ export function deriveRouteGrids(base,navigation,changed){
 // Inherit every original navigator method, including cave baked clearance.
 // Only owned obstacle/index/path-cache fields change on a COMMIT. Eligible
 // source colliders can be replaced by exact ID; baked clearance stays intact.
-export function createAuthoredPlacementNavigation(base,obstacles,revision,{removedIds=[],force=false}={}){
- const removed=new Set(removedIds);if(!obstacles.length&&!removed.size&&!force)return base;
- const retained=base.obstacles.filter(obstacle=>!removed.has(obstacle.id)),navigation=Object.create(base);navigation.obstacles=[...retained,...obstacles];navigation.grids=new Map();navigation.gridMetadata=new WeakMap();navigation.pathsBuilt=base.pathsBuilt??0;
- if(base.cells){
+export function createAuthoredPlacementNavigation(base,obstacles,revision,{removedIds=[],force=false,resetRoutes=false,addedGridBuilder=null}={}){
+ const removed=new Set(removedIds);if(!obstacles.length&&!removed.size&&!force)return resetRoutes?invalidateCachedRoutes(Object.create(base),base,revision):base;
+ const removedObstacles=[],retained=base.obstacles.filter(obstacle=>{if(!removed.has(obstacle.id))return true;removedObstacles.push(obstacle);return false;}),navigation=Object.create(base);navigation.obstacles=[...retained,...obstacles];navigation.grids=new Map();navigation.routeCells=null;navigation.gridMetadata=new WeakMap();navigation.pathsBuilt=base.pathsBuilt??0;
+ if(base.cells&&!obstacles.length&&removed.size){
+  // Removing solids preserves every surviving index entry and its relative order.
+  navigation.cells=new Map(base.cells);
+  for(const o of removedObstacles){const span=o.radius+1.5;
+   for(let x=Math.floor((o.x-span)/CELL);x<=Math.floor((o.x+span)/CELL);x++)for(let z=Math.floor((o.z-span)/CELL);z<=Math.floor((o.z+span)/CELL);z++){
+    const key=x+':'+z,bucket=navigation.cells.get(key);if(!bucket)continue;
+    const kept=bucket.filter(other=>!removed.has(other.id));if(kept.length)navigation.cells.set(key,kept);else navigation.cells.delete(key);
+   }
+  }
+ }else if(base.cells){
   navigation.cells=removed.size?new Map():new Map(base.cells);navigation.obstacleCells=new WeakMap();navigation.segmentCellPruningSafe=base.segmentCellPruningSafe;
-  if(!removed.size)for(const obstacle of retained){const metadata=base.obstacleCells?.get(obstacle);if(metadata)navigation.obstacleCells.set(obstacle,metadata);}
+  let nextOrder=retained.length;
+  if(!removed.size)for(const obstacle of retained){const metadata=base.obstacleCells?.get(obstacle);if(metadata){navigation.obstacleCells.set(obstacle,metadata);nextOrder=Math.max(nextOrder,metadata.order+1);}}
   for(const [index,obstacle]of (removed.size?navigation.obstacles:obstacles).entries()){
    const extent=obstacle.radius+1.5,minX=Math.floor((obstacle.x-extent)/CELL),minZ=Math.floor((obstacle.z-extent)/CELL);
-   navigation.obstacleCells.set(obstacle,{x:minX,z:minZ,order:removed.size?index:retained.length+index});
+   navigation.obstacleCells.set(obstacle,{x:minX,z:minZ,order:removed.size?index:nextOrder+index});
    for(let x=minX;x<=Math.floor((obstacle.x+extent)/CELL);x++)for(let z=minZ;z<=Math.floor((obstacle.z+extent)/CELL);z++){
     const key=`${x}:${z}`;navigation.cells.set(key,[...(navigation.cells.get(key)??[]),obstacle]);
    }
   }
  }
  // A cave clearance edit changes free space everywhere; those grids are rebuilt on demand.
- if(!force)deriveRouteGrids(base,navigation,[...obstacles,...base.obstacles.filter(obstacle=>removed.has(obstacle.id))]);
+ if(!force){
+  if(addedGridBuilder&&!removed.size)addedGridBuilder(base,navigation,obstacles);
+  else deriveRouteGrids(base,navigation,[...obstacles,...removedObstacles],!obstacles.length);
+ }
+ return invalidateCachedRoutes(navigation,base,revision);
+}
+function invalidateCachedRoutes(navigation,base,revision){
  const routeRevisions=new WeakMap();
  navigation.steer=function(from,goal,radius,cache,dt,limit){
   if(cache&&routeRevisions.get(cache)!==revision){cache.route=null;cache.age=Infinity;routeRevisions.set(cache,revision);}
@@ -105,7 +121,7 @@ export class AuthoredPlacementRuntime {
   this.publish=publish;this.baseUrl=new URL(baseUrl??import.meta.env?.BASE_URL??'/',globalThis.location?.href??'http://localhost/');
   this.baseManifest=createBasePlacementManifest(this.mapId,{catalog,placements:world.placements});this.document=createEmptyPlacementDocument(this.baseManifest);this.applied=false;
   this.limits={instances:Math.min(128,limits.instances??128),assets:Math.min(8,limits.assets??8)};
-  this.records=new Map();this.assets=new Map();this.renderRecords=[];this.openingChests=new Set();this.lootedChests=new Set();this.previewRecord=null;this.existingPreview=null;this.baseNavigation=world.navigation;this.navigation=null;this.suppressedBase=new Map();this.baseObstacleOwnership=new Map();
+  this.records=new Map();this.assets=new Map();this.renderRecords=[];this.openingChests=new Set();this.lootedChests=new Set();this.previewRecord=null;this.existingPreview=null;this.baseNavigation=world.destructionNavigation?.base(world.navigation)??world.navigation;this.navigation=null;this.suppressedBase=new Map();this.baseObstacleOwnership=new Map();
   this.controller=new AbortController();this.generation=0;this.request=0;this.previewRequest=0;this.disposed=false;this.lifetimes=new Set();this.pending=new Set();this.stats={commits:0,previews:0,sourceLoads:0,sourceReleases:0,instancesCreated:0,instancesDisposed:0,geometryPending:0};
   this.proxy=Object.create(world);this.proxy.environment=this.stats;
   this.streaming=new VillageGeometryStreaming(this.proxy,this.renderRecords,request=>this._loadTier(this.assets.get(request.id),request.level),request=>{const entry=this.assets.get(request.id);return !entry||!entry.levels.some(level=>level.level===request.level)||hasVillageGeometry(entry,request.level);},this.stats);this.proxy.villageStreaming=this.streaming;this.streaming.active=true;
@@ -163,8 +179,8 @@ export class AuthoredPlacementRuntime {
   const x=(start.x+end.x)/2,z=(start.z+end.z)/2,halfWidth=Math.abs(end.x-start.x)/2+radius,halfDepth=Math.abs(end.z-start.z)/2+radius;return {id:'authored-'+record.instance.instanceId,instanceId:record.instance.instanceId,shape:'box',x,z,yaw:0,halfWidth,halfDepth,radius:Math.hypot(halfWidth,halfDepth),height:Math.max(start.y,end.y)+radius-this.world.terrain.heightAt(x,z),source:'conservative-tilted-tree-trunk'};
  }
  _suppressBase(ids){
-  const wanted=new Set(ids);for(const [record,previous]of this.suppressedBase)if(!wanted.has(record.placement.id)){if(record.authoredSuppressionOwner===this){if(previous===undefined)delete record.authoredSuppressed;else record.authoredSuppressed=previous;delete record.authoredSuppressionOwner;if(!record.root.isDisposed())record.root.setEnabled(caveFogRootEnabled(record));}this.suppressedBase.delete(record);}
-  for(const id of wanted){const record=this._baseRecord(id);if(!record||this.suppressedBase.has(record))continue;this.suppressedBase.set(record,record.authoredSuppressed);record.authoredSuppressionOwner=this;record.authoredSuppressed=true;record.root.setEnabled(false);const visibility=this.world.villageVisibility;visibility?.shadowFade?.active.delete(record);visibility?.shadowFade?.desired.delete(record);visibility?.castRecords?.delete(record);record.shadowCaster=false;for(const mesh of record.meshes){visibility?.cast?.delete(mesh);this.world.shadows?.removeShadowCaster(mesh,false);}}
+  const wanted=new Set(ids);for(const [record,previous]of this.suppressedBase)if(!wanted.has(record.placement.id)){if(record.authoredSuppressionOwner===this){if(record.destructionHidden)record.authoredSuppressed=true;else if(previous===undefined)delete record.authoredSuppressed;else record.authoredSuppressed=previous;delete record.authoredSuppressionOwner;if(!record.root.isDisposed())record.root.setEnabled(caveFogRootEnabled(record));}this.suppressedBase.delete(record);}
+  for(const id of wanted){const record=this._baseRecord(id);if(!record||this.suppressedBase.has(record))continue;this.suppressedBase.set(record,record.destructionHidden?undefined:record.authoredSuppressed);record.authoredSuppressionOwner=this;record.authoredSuppressed=true;record.root.setEnabled(false);const visibility=this.world.villageVisibility;visibility?.shadowFade?.active.delete(record);visibility?.shadowFade?.desired.delete(record);visibility?.castRecords?.delete(record);record.shadowCaster=false;for(const mesh of record.meshes){visibility?.cast?.delete(mesh);this.world.shadows?.removeShadowCaster(mesh,false);}}
   const visibility=this.world.villageVisibility;if(visibility){visibility.timer=0;visibility.shadowTimer=0;}if(this.world.villageOutlines)this.world.villageOutlines.next=0;
  }
  _key(instance){return instance.assetId+'@'+instance.assetVersion;}
@@ -419,11 +435,11 @@ export class AuthoredPlacementRuntime {
   // Same solids, same removed base colliders, no cave clearance: nothing a route can see changed.
   let signature=null;
   if(this.world.gameplayV03&&!clearance&&!this.world.cave)try{signature=JSON.stringify([removedIds,obstacles]);}catch{signature=null;}
-  if(signature!==null&&signature===this.navigationSignature&&this.navigation&&this.world.navigation===this.navigation){this.stats.navigationReused=(this.stats.navigationReused??0)+1;return replaced;}
+  if(signature!==null&&signature===this.navigationSignature&&this.navigation&&(this.world.destructionNavigation?.base(this.world.navigation)??this.world.navigation)===this.navigation){this.stats.navigationReused=(this.stats.navigationReused??0)+1;return replaced;}
   this.navigationSignature=signature;
   this.navigation=createAuthoredPlacementNavigation(this.baseNavigation,obstacles,revision,{removedIds,force:!!clearance});
   if(clearance)this.navigation.clearanceAt=clearance.clearanceAt;
-  this.world.navigation=this.navigation;
+  this.world.navigation=this.world.destructionNavigation?.publish(this.world,this.navigation)??this.navigation;
   if(this.world.cave)this._publishCaveCollision(clearance);
   return replaced;
  }
@@ -511,7 +527,7 @@ export class AuthoredPlacementRuntime {
   this.caveEditorMasks?.clear();this.caveEditorGround=null;this.caveEditorMask=null;this.caveEditorPrepared=null;this.caveEditorMaskBytes=0;this.caveCollision=null;this.caveCollisionTerrain=null;this.previousCaveCollision=null;
   if(this.terrainEdited&&this.world.mapId===this.mapId&&this.world.ground===this.ground&&!this.scene.isDisposed){publishEditedTerrain(this.world,this.editedTerrain([]));this.terrainEdited=false;}
   if(this.suppressedBase.size)this._suppressBase([]);
-  if(this.publish&&this.world.navigation===this.navigation)this.world.navigation=this.baseNavigation;
+  if(this.publish&&(this.world.destructionNavigation?.base(this.world.navigation)??this.world.navigation)===this.navigation)this.world.navigation=this.world.destructionNavigation?.publish(this.world,this.baseNavigation)??this.baseNavigation;
   if(this.publish&&this.world.mapId===this.mapId&&this.world.ground===this.ground){this.world.authoredPlacementRecords=[];this.world.placementOverlay=null;this.world.placementRevision=(this.world.placementRevision??0)+1;}
  }
 }

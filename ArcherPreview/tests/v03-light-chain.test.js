@@ -69,6 +69,14 @@ function aimAt(s,point,from=s.camera.target){
  s.camera.beta=Math.acos(Math.max(-1,Math.min(1,-d.y)));s.camera.alpha=Math.atan2(-d.z,-d.x);s.camera.radius=5;
  s.camera.getViewMatrix(true);
 }
+// Tilt the orbit camera until its raised crosshair (rather than its centre) lies on the point.
+function aimMarkAt(s,point,from=s.camera.target){
+ aimAt(s,point,from);
+ const distance=Math.hypot(point.x-from.x,point.y-from.y,point.z-from.z);
+ const angle=Math.atan((1-2*CHAIN_RULES.aimScreenY)/s.camera.getProjectionMatrix().m[5]);
+ s.camera.beta-=angle+Math.asin(s.camera.radius*Math.sin(angle)/distance);
+ s.camera.getViewMatrix(true);
+}
 // One game frame in the order main.js runs it: the chain, the warrior, the jump lift, the battle's
 // hold step, then the render (the chain is drawn before render, from the hand's final pose).
 function frame(s,chain,foes=[],dt=DT,input={x:0,y:0}){
@@ -370,7 +378,7 @@ test('aim excludes a foe whose entire intersection with the ray is behind the ha
  }finally{s.engine.dispose();}
 });
 
-test('a held press aims (crosshair, the warrior turns with the view, no walking); a short one is a tap; a finger that moves aims at once',()=>{
+test('a held press aims (crosshair, the warrior turns with the view); a short one is a tap; a finger that moves aims at once',()=>{
  const s=stage(),foe=foeAt(s,{kind:'fox',x:1.5,z:5});
  const {chain}=chainFor(s,{foes:[foe]});
  try{
@@ -379,12 +387,12 @@ test('a held press aims (crosshair, the warrior turns with the view, no walking)
   assert.equal(chain.aiming,false,'0.08 s: still a tap');
   assert.equal(chain.release('keyboard'),true);assert.equal(chain.target.kind,'foe','a tap takes the foe by the cone, not the view');
   run(s,chain,[foe],4);for(let t=0;t<CHAIN_RULES.cooldown;t+=DT)frame(s,chain,[foe]);
-  s.player.rotation.y=0;aimAt(s,{x:-5,y:1.6,z:5});
+  s.player.rotation.y=0;aimMarkAt(s,{x:-5,y:1.6,z:5});
   chain.press('keyboard');for(let i=0;i<14;i++)frame(s,chain,[foe]);
   assert.equal(chain.aiming,true,'0.23 s: aiming');assert.equal(chain.aimHook,'miss','nothing on the crosshair');
   for(let i=0;i<40;i++)frame(s,chain,[foe]);
   assert.ok(Math.abs(s.player.rotation.y-Math.atan2(-1,1))<.05,'the warrior faces the view: '+s.player.rotation.y.toFixed(3));
-  aimAt(s,{x:0,y:0,z:8});for(let i=0;i<8;i++)frame(s,chain,[foe]);
+  aimMarkAt(s,{x:0,y:0,z:8});for(let i=0;i<8;i++)frame(s,chain,[foe]);
   assert.equal(chain.aimHook,'hook','the ground under the crosshair is a hook');
   chain.cancel('keyboard');assert.equal(chain.aiming,false);assert.equal(s.controller.action,null,'a cancelled aim throws nothing');
   chain.press('button:3');assert.equal(chain.drag(4,3),false,'5 px: not yet');assert.equal(chain.drag(6,8),true,'past 10 px: aiming, the drag turns the camera');
@@ -396,7 +404,7 @@ test('a held press aims (crosshair, the warrior turns with the view, no walking)
 test('aimed at the ground: the warrior is pulled to the point and stops before it; the chain is the aim ray\'s',()=>{
  const s=stage(),{chain}=chainFor(s);
  try{
-  chain.equip(true);aimAt(s,{x:0,y:0,z:9});
+  chain.equip(true);aimMarkAt(s,{x:0,y:0,z:9});
   hold(s,chain,[],.25);assert.equal(chain.aiming,true);chain.release('test');
   assert.ok(Math.abs(chain.target.point.z-9)<.05&&Math.abs(chain.target.point.y)<.05,'the hooked point: '+JSON.stringify(chain.target.point));
   run(s,chain,[],4);
@@ -413,7 +421,7 @@ const cliffWall=()=>Array.from({length:21},(_,i)=>({id:'cliff-'+i,x:-8+i*.8,z:10
 test('aimed at a cliff face: the warrior is pulled up to the point, the chain lets go, he falls and lands in a roll',()=>{
  const s=stage({terrain:cliff,obstacles:cliffWall()}),{chain}=chainFor(s);
  try{
-  chain.equip(true);aimAt(s,{x:0,y:3.2,z:10});
+  chain.equip(true);aimMarkAt(s,{x:0,y:3.2,z:10});
   hold(s,chain,[],.25);chain.release('test');
   assert.ok(Math.abs(chain.target.point.z-10)<.3&&chain.target.point.y>2.8,'the face at the crosshair: '+JSON.stringify(chain.target.point));
   let top=0,rolled=null,landed=false;
@@ -433,7 +441,7 @@ test('aimed at a cliff face: the warrior is pulled up to the point, the chain le
 test('held through the arrival: the warrior hangs there without gravity; let go, the next chain leaves at once along the view',()=>{
  const s=stage({terrain:cliff,obstacles:cliffWall()}),{chain}=chainFor(s);
  try{
-  chain.equip(true);aimAt(s,{x:0,y:4,z:10});
+  chain.equip(true);aimMarkAt(s,{x:0,y:4,z:10});
   hold(s,chain,[],.25);chain.release('test');
   for(let i=0;i<60&&!chain.flying;i++)frame(s,chain);assert.ok(chain.flying);
   assert.equal(chain.press('test'),true,'pressed again in flight and kept');
@@ -444,7 +452,7 @@ test('held through the arrival: the warrior hangs there without gravity; let go,
   assert.ok(Math.abs(s.controller.jump.height-height)<1e-6,'no gravity while hanging');
   assert.ok(chain.visual.shownLinks>0,'the chain holds');assert.equal(chain.aiming,true,'the crosshair is up');
   // Let go aimed at the sky: the new chain misses, the hang lets go, he falls.
-  const cooldown=chain.cooldown;aimAt(s,{x:0,y:30,z:15},new Vector3(0,height+1.6,9));
+  const cooldown=chain.cooldown;aimMarkAt(s,{x:0,y:30,z:15},new Vector3(0,height+1.6,9));
   assert.equal(chain.release('test'),true,'a throw from the air needs no cooldown');assert.equal(chain.cooldown,cooldown,'and starts none');
   for(let k=0;k<12;k++)frame(s,chain);
   assert.ok(s.controller.jump.height<height,'the miss lets him fall: '+s.controller.jump.height.toFixed(3));
@@ -456,7 +464,7 @@ test('held through the arrival: the warrior hangs there without gravity; let go,
 test('the hang ends by itself after hangSeconds',()=>{
  const s=stage({terrain:cliff,obstacles:cliffWall()}),{chain}=chainFor(s);
  try{
-  chain.equip(true);aimAt(s,{x:0,y:4,z:10});chain.press('test');for(let t=0;t<.25;t+=DT)frame(s,chain);
+  chain.equip(true);aimMarkAt(s,{x:0,y:4,z:10});chain.press('test');for(let t=0;t<.25;t+=DT)frame(s,chain);
   chain.release('test');for(let i=0;i<60&&!chain.flying;i++)frame(s,chain);assert.equal(chain.press('test'),true);
   for(let i=0;i<200&&!chain.hanging;i++)frame(s,chain);assert.ok(chain.hanging);
   for(let t=0;t<CHAIN_RULES.hangSeconds+.1;t+=DT)frame(s,chain);
@@ -468,7 +476,7 @@ test('the hang ends by itself after hangSeconds',()=>{
 test('in flight a press throws again at once along the view: the new chain takes hold, the old lets go; three per flight',()=>{
  const s=stage({terrain:cliff,obstacles:cliffWall()}),{chain}=chainFor(s);
  try{
-  chain.equip(true);aimAt(s,{x:0,y:4,z:10});hold(s,chain,[],.25);chain.release('test');
+  chain.equip(true);aimMarkAt(s,{x:0,y:4,z:10});hold(s,chain,[],.25);chain.release('test');
   for(let i=0;i<90&&!chain.flying;i++)frame(s,chain);assert.ok(chain.flying,'flying to the first point');
   const first=chain.lines.findIndex(line=>line.phase==='pull');
   // Tap in flight toward a point to the right on the same face.
@@ -495,7 +503,7 @@ test('in flight a press throws again at once along the view: the new chain takes
 test('a miss: the chain flies 30 m from the hand along the view, its head falls, then it comes back; the warrior stays',()=>{
  const s=stage(),{chain}=chainFor(s);
  try{
-  chain.equip(true);aimAt(s,{x:0,y:12,z:20});hold(s,chain,[],.25);chain.release('test');
+  chain.equip(true);aimMarkAt(s,{x:0,y:12,z:20});hold(s,chain,[],.25);chain.release('test');
   assert.equal(chain.target.kind,'miss');
   const hand=handAt(s);let far=0,dropped=null,headY=[];
   for(let i=0;i<240&&!(i>20&&chain.phase==='idle');i++){
@@ -542,7 +550,7 @@ test('the shader is prepared on equip; throwing, wrapping and flying compile not
    frame(s,chain,[foe]);most=Math.max(most,v.shownLinks);
    draws=Math.max(draws,Number(v.chain.isEnabled(false))+Number(v.wrap.isEnabled(false)));
   }
-  aimAt(s,{x:0,y:0,z:9});hold(s,chain,[foe],.25);chain.release('test');run(s,chain,[foe],4);
+  aimMarkAt(s,{x:0,y:0,z:9});hold(s,chain,[foe],.25);chain.release('test');run(s,chain,[foe],4);
   assert.equal(effects(),before,'no program built at first use');
   assert.ok(most>0&&most<=CHAIN_RULES.links*2,'bounded links: '+most);assert.equal(draws,2,'chain and rings: two draws');
   assert.equal(v.chain.isEnabled(false),false,'hidden at rest');assert.equal(v.wrap.isEnabled(false),false);
@@ -723,7 +731,7 @@ test('a cancelled aim releases a removed foe while the chain is still equipped',
  try{
   const ref=(()=>{
    const foe=foeAt(s,{z:5});foes.push(foe);chain.equip(true);
-   aimAt(s,{x:0,y:foeHoldHeight(foe),z:5});hold(s,chain,foes,.3);
+   aimMarkAt(s,{x:0,y:foeHoldHeight(foe),z:5});hold(s,chain,foes,.3);
    assert.equal(chain.aimHook,'foe');chain.cancel();foes.length=0;foe.actor.dispose();
    return new WeakRef(foe);
   })();
@@ -739,7 +747,7 @@ test('the aim scratch outlives maps but keeps none of their objects: a struck pl
    const wall=MeshBuilder.CreateBox('wall',{width:4,height:4,depth:.5},s.scene);wall.position.set(0,2,6);wall.computeWorldMatrix(true);
    const record={meshes:[wall],min:{x:-2,y:0,z:5.75},max:{x:2,y:4,z:6.25},root:{isEnabled:()=>true},placement:{kind:'building',asset:'house-1'}};
    s.world.villageVisibility={cells:new Map([['a',{min:{x:-3,z:3},max:{x:3,z:8},records:[record]}]])};
-   const {chain}=chainFor(s);chain.equip(true);aimAt(s,{x:0,y:2,z:6});
+   const {chain}=chainFor(s);chain.equip(true);aimMarkAt(s,{x:0,y:2,z:6});
    chain.press('test');for(let t=0;t<.3;t+=DT)frame(s,chain);assert.equal(chain.aimHook,'hook','the crosshair sees the wall');
    chain.release('test');assert.equal(chain.target.kind,'hook');assert.ok(Math.abs(chain.target.point.z-5.75)<.02,'its face');
    run(s,chain,[],4);chain.dispose();
@@ -748,4 +756,42 @@ test('the aim scratch outlives maps but keeps none of their objects: a struck pl
   for(let i=0;i<3;i++){await tick();globalThis.gc();}
   assert.equal(ref.deref(),undefined,'nothing keeps the record');
  }finally{s.engine.dispose();}
+});
+
+test('held F and a dragging touch can aim, then throw, without losing run speed or the sprint cost',()=>{
+ for(const source of ['keyboard','button:7']){
+  const s=stage(),{chain}=chainFor(s);
+  try{
+   chain.equip(true);s.controller.setSprintHeld(true);
+   const step=()=>{
+    chain.update(DT);const r=s.controller.update(DT,{x:1,y:0});
+    const distance=r.speed*r.movementDt;
+    s.player.position.x+=distance;s.controller.commitSprintMovement(distance,distance);return r;
+   };
+   const normal=step();assert.ok(normal.moving&&s.controller.sprinting);
+   assert.ok(chain.press(source));if(source!=='keyboard')chain.drag(12,0);
+   for(let i=0;i<16;i++)assert.equal(step().speed,normal.speed);
+   assert.ok(chain.aiming);const at=s.player.position.x,stamina=s.controller.stamina;
+   assert.ok(chain.release(source));let out=false;
+   for(let i=0;i<22;i++){const r=step();assert.ok(r.moving&&r.runClipTime!=null);assert.equal(r.speed,normal.speed);out||=chain.lines.some(l=>l.phase==='out');}
+   assert.ok(out);assert.ok(s.player.position.x-at>normal.speed*.3);assert.ok(stamina-s.controller.stamina>CHAIN_RULES.stamina);
+  }finally{chain.dispose();s.engine.dispose();}
+ }
+});
+
+test('the fired ray projects to the HUD crosshair above the head at both phone and desktop aspect ratios',()=>{
+ for(const [width,height] of [[844,390],[1280,720]]){
+  const s=stage();s.engine.setSize(width,height);
+  const head=new TransformNode('head',s.scene);head.parent=s.player;head.position.y=1.75;
+  const {chain}=chainFor(s,{getHead:()=>head});
+  try{
+   chain.equip(true);chain.press();chain.drag(20,0);
+   const y=chain.aimScreenY,o=new Vector3(),d=new Vector3();
+   assert.ok(y<.5);cameraRay(s.camera,o,d,y);
+   const v=s.camera.getViewMatrix(),p=s.camera.getProjectionMatrix();
+   const projectY=point=>{const view=Vector3.TransformCoordinates(point,v);return .5-.5*Vector3.TransformCoordinates(view,p).y;};
+   assert.ok(projectY(head.getAbsolutePosition())>y+.045);
+   assert.ok(chain.release());assert.ok(Math.abs(projectY(chain.target.point)-y)<.005);
+  }finally{chain.dispose();s.engine.dispose();}
+ }
 });

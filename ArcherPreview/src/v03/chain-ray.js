@@ -20,11 +20,12 @@ export const livingFoe=foe=>!!foe&&foe.active!==false&&!foe.corpseGone&&foe.brai
 
 // The camera's screen-centre ray into o and d (unit). Babylon's camera world matrix is the inverse of
 // its view matrix: its translation is the eye, -Z (right-handed scene) or +Z is the view direction.
-export function cameraRay(camera,o,d){
+export function cameraRay(camera,o,d,screenY=.5){
  const m=camera?.getWorldMatrix?.()?.m;if(!m)return false;
  const sign=camera.getScene?.()?.useRightHandedSystem?-1:1;
  o.x=m[12];o.y=m[13];o.z=m[14];
- let x=m[8]*sign,y=m[9]*sign,z=m[10]*sign;const length=hyp(x,y,z);if(!(length>1e-9))return false;
+ const up=screenY===.5?0:(1-2*screenY)/camera.getProjectionMatrix().m[5];
+ const x=m[8]*sign+m[4]*up,y=m[9]*sign+m[5]*up,z=m[10]*sign+m[6]*up;const length=hyp(x,y,z);if(!(length>1e-9))return false;
  d.x=x/length;d.y=y/length;d.z=z/length;return true;
 }
 

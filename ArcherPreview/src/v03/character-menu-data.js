@@ -32,6 +32,10 @@ export function characterItems(state){
 export function bagContents(items,filter,sort,lang='ko'){
   const list=items.filter(item=>filter==='All'||item.type===filter);
   if(sort==='Name')list.sort((a,b)=>a.name.localeCompare(b.name,lang));
+  else{
+    const group=row=>row.worn?0:row.type==='Gear'?1:row.type==='Supplies'?2:3;
+    list.sort((a,b)=>group(a)-group(b)||(b.level??0)-(a.level??0));
+  }
   return list;
 }
 

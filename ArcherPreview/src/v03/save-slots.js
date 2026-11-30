@@ -8,10 +8,12 @@ export const INHERITED_PREFERENCES=Object.freeze(['archer-render-quality','moonf
 const usable=raw=>!!raw&&typeof raw.getItem==='function'&&typeof raw.setItem==='function';
 function prefixed(raw,prefix,fallback=null,inherited=[]){
  const inherit=new Set(inherited);
+ let bindingRevision=0;
  return {
   // Points the same object at another namespace (a new game in another slot
   // without a page reload: every holder of this storage follows).
-  rebind(next){prefix=next;},
+  rebind(next){prefix=next;bindingRevision++;},
+  get bindingRevision(){return bindingRevision;},
   get available(){return usable(raw);},
   getItem(key){
    let value=null;try{value=raw?.getItem(prefix+key)??null;}catch{value=null;}
@@ -108,7 +110,11 @@ export function createSaveSession({local,session,edition,now=()=>Date.now()}){
   commit(patch={}){const at=now();try{local?.setItem(editionPrefix(edition)+LAST_KEY,String(slot));}catch{/* optional */}return writeSlotMeta(local,edition,slot,{...patch,savedAt:at,createdAt:at});},
   // Updates an existing save only: a slot becomes a save through commit().
   touch(patch={}){if(!readSlotIndex(local,edition)[slot-1].used)return false;return writeSlotMeta(local,edition,slot,{...patch,savedAt:now()});},
-  wipe:target=>wipeSlot(local,edition,target),
+  wipe(target){
+   if(!wipeSlot(local,edition,target))return false;
+   if(target===slot)journey.rebind(slotPrefix(edition,slot));
+   return true;
+  },
   // A different slot, or restarting a used one, needs a clean document.
   request(target,mode){return writeIntent(session,edition,{slot:target,mode});},
  };

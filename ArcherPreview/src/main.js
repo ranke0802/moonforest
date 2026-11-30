@@ -98,6 +98,7 @@ import { BOSS_ACTIVE_MOTIONS } from './boss-spec.js';
 import {createSceneryStrikes} from './scenery-strikes.js';
 import { PlayerStrikeSampler, PLAYER_STRIKE_AIM_YAW, PLAYER_STRIKES, setPlayerGuardLift } from './player-strikes.js';
 import {createJumpPose} from './v03/jump-pose.js';
+import {JumpSurfaces} from './v03/jump-surfaces.js';
 import {createSwordTrail,setupSwordTrailSettings} from './sword-trail.js';
 import {configurePlayerSize,playerDimensions,WARRIOR_DIMENSIONS} from './player-dimensions.js';
 import { createDamageNumbers } from './damage-numbers.js';
@@ -177,6 +178,7 @@ const audio=new GameAudio(),actionAudio=new ActionAudio(audio);
 audio.bindUnlock(document);
 const loading = $('#loading');
 const loadingView=createLoadingView();
+$('#retry-load').addEventListener('click', retryLoading);
 // The hit/death test buttons exist only in development on 0.3 (v03/dev-controls.js).
 const buttons = ['#run-button', '#attack-button', '#hit-button', '#death-button', '#guard-button', '#dodge-button', '#jump-button'].map($).filter(Boolean);
 const validCharacters = ['archer', 'warrior', 'warrior-v2', 'warrior-v3', 'warrior-plains', 'warrior-v4', 'warrior-v5'];
@@ -274,6 +276,7 @@ let reconcilePlayback=()=>{};
 let contextRecovery;
 let frameFailure=null;
 function assertFrameHealthy(){
+  if(loadingView.moduleFailure)throw loadingView.moduleFailure;
   if(frameLoop?.failed===true||frameFailure)throw new Error('게임 실행 오류: '+(frameFailure?.message??'화면 준비 중 실행이 중단되었습니다.'));
 }
 const touchDevice=villageForceMobile||matchMedia('(pointer: coarse)').matches;
@@ -299,7 +302,7 @@ function applyAdaptivePerformance(){try{globalThis.localStorage?.setItem(ADAPTIV
 let rollDirection={x:0,z:1},breakfallSeen=0;
 const strikeSampler=new PlayerStrikeSampler();
 // 0.3 jump (v03/jump-pose.js): the lift node's pose layer for the loaded player, and a scratch anchor.
-let jumpPose=null;const jumpBefore=new Vector3();
+let jumpPose=null,jumpSurfaces=null;const jumpBefore=new Vector3();
 // Existing action sounds (no new audio): the push, the roll, the landing; the plunge drop swings.
 const jumpEffects={
   onTakeoff(){audio.play('jump',{position:actor.position,volume:.5});},
@@ -392,6 +395,10 @@ const renderScaleControl=setupRenderScaleControl({host:$('.settings-display-opti
 if(import.meta.hot)import.meta.hot.dispose(()=>renderScaleControl.dispose());
 const renderResolution=()=>renderResolutionSnapshot({engine,canvas,deviceRatio:window.devicePixelRatio,quality:qualityMode,touchDevice,percent:renderScaleControl.value});
 const loadDiagnostics=new LoadDiagnostics();
+if(versionRoute.edition&&!versionRoute.worldRevision){
+  const stopWatching=loadingView.watchModuleFailures(window,()=>!ready||loadingAsset||mapTransition?.busy,()=>loadDiagnostics.snapshot()?.phase??'engine-initialization');
+  if(import.meta.hot)import.meta.hot.dispose(stopWatching);
+}
 const sceneDiagnostics=new SceneDiagnostics({uploadContext:()=>({map:world?.mapId??null,covered:document.documentElement.dataset.loading!==undefined})});
 const mapResourceInspector=createMapResourceInspector({getWorld:()=>world,getLoad:()=>loadDiagnostics.snapshot()});
 if(import.meta.hot)import.meta.hot.dispose(()=>mapResourceInspector.dispose());
@@ -643,7 +650,10 @@ function updateButtons() {
   }
   if(!world?.riding?.active)$('#guard-button').setAttribute('aria-pressed',String(isV2()?!!controller?.guarding:!!controller?.guardToggled));
   for (const button of buttons) button.disabled = !ready || controller?.captured || controller?.groggy || (dead && button.id !== 'death-button') || (boss?.active && !boss.playerAlive);
-  if(ready&&isV2()&&!dead&&boss?.canEscapeGrab)$('#dodge-button').disabled=false;
+  if(ready&&isV2()&&!dead&&boss?.canEscapeGrab){
+    if(world?.gameplayV03){$('#attack-button').disabled=false;$('#jump-button').disabled=false;}
+    else $('#dodge-button').disabled=false;
+  }
   updateSummonControls();
   $('#summon-goblin').disabled=$('#goblin-count').disabled=$('#summon-boss').disabled;
   $('#boss-controls').hidden = !isV2();
@@ -692,7 +702,7 @@ const actions = {
   setDodgeHeld(held,source='keyboard',pointerType){
     if(!held){world?.riding?.setRunHeld?.(false);return input?.dodgeSprintGesture?.end(source);}
     if(!ready||!isV2()||!allowed('dodge')||controller.dead||boss.playerHp<=0||controller.groggy)return false;
-    if(controller.captured){actions.dodge();return false;}
+    if(controller.captured){if(!world.gameplayV03)actions.dodge();return false;}
     if(world?.riding?.active){world.riding.setRunHeld(true);return true;}
     return input?.dodgeSprintGesture?.begin(source,{pointerType});
   },
@@ -700,8 +710,10 @@ const actions = {
   // 0.3: Space jumps, Shift is the dodge/sprint press (input.js). 0.2 keeps Space for the dodge.
   jumpKeys(){return !!controller?.jump;},
   jump(){
-    if(!ready||!isV2()||!controller?.jump||!allowed('jump')||(boss?.active&&!boss.playerAlive)||boss?.playerHp<=0)return false;
+    if(!ready||!isV2()||!controller?.jump||(boss?.active&&!boss.playerAlive)||boss?.playerHp<=0)return false;
     if(world?.riding?.active||elenaReview||world.v03?.blocksGame||world.v03?.story?.dialogueOpen||world.v03?.story?.sceneActive)return false;
+    if(consumeGrabPress())return true;
+    if(!allowed('jump'))return false;
     const direction=dodgeDirection(world.v03?.pilotMovement??input.value(),world.camera.alpha,actor.rotation.y);
     return controller.requestJump(direction);
   },
@@ -721,7 +733,7 @@ const actions = {
     }else audio.play('ui_error');
     updateButtons();
   },
-  attack() { if (world?.riding?.active) {world.riding.startGallop();return;} if (ready && allowed('attack') && (!boss?.active || boss.playerAlive)) {if(elenaReview)elenaReview.requestReviewCast();else controller.attack();} },
+  attack() { if(consumeGrabPress())return; if (world?.riding?.active) {world.riding.startGallop();return;} if (ready && allowed('attack') && (!boss?.active || boss.playerAlive)) {if(elenaReview)elenaReview.requestReviewCast();else controller.attack(swordWaveInputHeading());} },
   setAttackHeld(held, source = 'keyboard') { setAttackHeld(source, held); },
   cancelAttackInput(source) { cancelAttackInput(source); },
   isHudAttackHeld(pointerType) { return isHudAttackHeld(pointerType); },
@@ -737,7 +749,7 @@ const actions = {
 
 function startDefense(kind){
   const directionInput=world.v03?.pilotMovement??input.value();
-  if(kind==='dodge'&&controller.captured){if(!boss.escapeGrab())return;audio.play('grab_escape');}
+  if(kind==='dodge'&&controller.captured){if(world.gameplayV03||!boss.escapeGrab())return;audio.play('grab_escape');}
   if(!controller[kind]())return;
   questLive()?.action(kind);
   if(!controller.held){attackSources.clear();attackPointerTypes.clear();}strikeSampler.reset();boss?.playerReaction.cancelRecoil();
@@ -763,11 +775,28 @@ function resetBeforeBoss(){
   if(isCave()&&world.v03?.elenaResidentWanted?.()!==false)boss.activateResident(actor,{reset:true,phase:world.v03?.elenaRetryPhase?.()??1}).then(()=>prepareElenaReview()).catch(error=>{console.error('[Elena resident]',error);toast('엘레나를 불러오지 못했습니다.');});
 }
 
+// Consume the press even while the bite still needs more taps. Releasing the
+// final press must not also queue a sword swing or a jump.
+function consumeGrabPress(){
+  if(!ready||!world?.gameplayV03||!controller?.captured)return false;
+  if(!input.suspended&&boss?.canEscapeGrab&&boss.escapeGrab())audio.play('grab_escape');
+  return true;
+}
+
+function swordWaveInputHeading(){
+  if(!world?.v03||!(controller?.swordWaveLevel>0))return undefined;
+  const move=allowed('move')?(world.v03.pilotMovement??input.value()):null;
+  const facing=world.firstPerson?.active?world.firstPerson.heading():actor.rotation.y-(config.forwardYaw||0);
+  const direction=dodgeDirection(move,world.camera.alpha,facing);
+  return Math.atan2(direction.x,direction.z);
+}
+
 function setAttackHeld(source, held, pointerType) {
+  if(held&&consumeGrabPress())return;
   if(held&&world?.riding?.active){world.riding.startGallop();return;}
   if(elenaReview){if(held&&ready)elenaReview.requestReviewCast();return;}
   if (held) {
-    if (!ready || !allowed('attack') || controller.dead || (boss?.active && !boss.playerAlive) || controller.setAttackHeld(true) === false) return;
+    if (!ready || !allowed('attack') || controller.dead || (boss?.active && !boss.playerAlive) || controller.setAttackHeld(true,swordWaveInputHeading()) === false) return;
     attackSources.add(source);
     if(source.startsWith('button:'))attackPointerTypes.set(source,pointerType??'unknown');
   } else {attackPointerTypes.delete(source);if(attackSources.delete(source))controller?.setAttackHeld(attackSources.size > 0);}
@@ -865,10 +894,10 @@ function resetCamera() {
 }
 
 async function loadCharacter() {
-  if (loadingAsset) return;
+  if (loadingAsset||loadingView.moduleFailure) return;
   world?.firstPerson?.exit();
   world?.v03?.resetGreatAttackFx?.();
-  effectReviewGeneration++;world?.effectWorld?.clear();world?.sceneryStrikes?.leave();setFrameWorkContext(world?.scene,{active:false,frameId:engine?.frameId,generation:world?.toolGeneration});
+  effectReviewGeneration++;world?.effectWorld?.clear();world?.sceneryStrikes?.leave();world?.destruction?.leave();setFrameWorkContext(world?.scene,{active:false,frameId:engine?.frameId,generation:world?.toolGeneration});
   originalTextureRetry.hidden=true;
   mapResourceInspector.begin();
   world.storyboardEvents?.leaveMap();world.toolRecovery=null;world.toolGeneration=(world.toolGeneration??0)+1;world.toolLease?.cancel('reload',{restore:false});world.developmentEditor?.leaveMap();world.developmentCinema?.leaveMap();world.authoredDataLifetime?.abort();world.authoredPlacements?.leaveMap();
@@ -919,6 +948,7 @@ async function loadCharacter() {
     if(isVillage()){
       await loadVillage(world,modelBytes?{onInitialModelReady:modelReady}:undefined);
       await world.loadAuthoredMap?.();
+      world.destruction?.enter();
       // 0.3 has no practice scarecrow (user, 2026-11-29): its model is not loaded either.
       if(!world.gameplayV03)await loadVillageTrainingTarget(world,training);
     }
@@ -926,7 +956,7 @@ async function loadCharacter() {
     await migrateCachedGlb(config, manifestUrl);
     const modelUrl = new URL(config.model, manifestUrl);
     const rootUrl = new URL('.', modelUrl).href;
-    meleeAim?.reset();meleeAim=null;jumpPose?.dispose();jumpPose=null;setPlayerGuardLift(0);swordTrail?.clear();if (animator) animator.dispose();
+    meleeAim?.reset();meleeAim=null;jumpPose?.dispose();jumpPose=null;jumpSurfaces?.reset();jumpSurfaces=world.playerJumpSurfaces=null;setPlayerGuardLift(0);swordTrail?.clear();if (animator) animator.dispose();
     equipment?.dispose(); equipment = null;
     if (container) { for (const mesh of container.meshes) world.shadows.removeShadowCaster(mesh, false); container.dispose(); }
     boss?.combat?.v02Impact?.reset();
@@ -1008,6 +1038,7 @@ async function loadCharacter() {
     // 0.3: the controller jumps; the pose layer lives as long as this player (released above on reload).
     if(isV2()&&world.gameplayV03&&actor.metadata?.jumpLift){
       controller.enableJump();
+      jumpSurfaces=world.playerJumpSurfaces=new JumpSurfaces();
       jumpPose=createJumpPose({scene:world.scene,actor,lift:actor.metadata.jumpLift,nodes:container.transformNodes,animator,mapId:()=>world?.mapId});
       jumpPose.adoptClips(container.animationGroups);jumpPose.adoptClips();
       // Hook for the Blender jump clips (src/v03/warrior-jump-clips.js): AnimationGroups named
@@ -1069,13 +1100,13 @@ async function loadCharacter() {
     await prepareModelShaders(preparedPlayer,{preparation:createBossPreparation({scene:world.scene,isCurrent:()=>container===preparedPlayer&&world.toolGeneration===preparedGeneration&&!world.scene.isDisposed}),shadows:world.shadows});
     // Keep the loading artwork through shader readiness and the first correctly
     // configured character/UI frame. Do not expose the legacy default scene.
-    assertFrameHealthy();updatePlainsBoundaryAtmosphere(world,actor.position,true);syncCaveFog(true);world.scene.render();await chapterQuests?.prepareEffects();await world.goldLootView?.prepare();await townServices?.prepareDrops?.();await preloadMapMonsters();await waitForSceneReady(world.scene,{onProgress:progress=>loadingView.preparing(progress,loadingGeneration)});
+    assertFrameHealthy();updatePlainsBoundaryAtmosphere(world,actor.position,true);syncCaveFog(true);world.scene.render();await chapterQuests?.prepareEffects();await world.goldLootView?.prepare();await townServices?.prepareDrops?.();await preloadMapMonsters();await waitForSceneReady(world.scene,{onProgress:progress=>{assertFrameHealthy();loadingView.preparing(progress,loadingGeneration);}});
     assertFrameHealthy();world.scene.render();ready=true;audio.setEnvironment(character);updateButtons();render(0);
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     assertFrameHealthy();
     loadDiagnostics.finish();
     mapResourceInspector.captureReady();
-    if(world.villageStreaming)world.villageStreaming.active=true;await settleWorldBehindCover();
+    if(world.villageStreaming)world.villageStreaming.active=true;await settleWorldBehindCover();assertFrameHealthy();
     loadingView.reveal(loadingGeneration);showMinimap();
     if (!motionSpeedControls.isOpen()) canvas.focus({ preventScroll: true });
     frameLoop?.invalidate();
@@ -1094,15 +1125,17 @@ async function loadCharacter() {
 }
 
 async function retryLoading(){
-  if(loadingAsset||mapTransition?.busy)return;
   if(loadingView.retryPageIfRequired(location))return;
+  if(loadingAsset||mapTransition?.busy)return;
   if(mapTransition?.failed&&!frameFailure)await mapTransition.retry();
   else await loadCharacter();
 }
 
 function constrainPlayerPosition(previous){
   const radius=playerDimensions(actor).moveRadius;
-  world.navigation.constrain(actor.position,previous,world.riding?.active?Math.max(.64,radius):radius,movementLimit(previous));
+  const limit=movementLimit(previous);
+  if(world.riding?.active||!jumpSurfaces?.constrain(world,actor.position,previous,controller?.jump,radius,limit))
+    world.navigation.constrain(actor.position,previous,world.riding?.active?Math.max(.64,radius):radius,limit);
   if(world.mapId==='village')clampVillageExit(actor.position,previous);
 }
 
@@ -1201,7 +1234,9 @@ function render(dt) {
   if(world.dayCycle&&world.v03?.playing!==false)world.dayCycle.update(dt);
   world.effectWorld?.update(dt);
   if(world.sceneryStrikes){
-    if(world.v03?.playing&&ready&&!loadingAsset&&!mapTransition?.busy&&!world.v03.story?.sceneActive)world.sceneryStrikes.update(dt,actor.position,boss);
+    if(world.v03?.playing&&ready&&!loadingAsset&&!mapTransition?.busy&&!world.v03.story?.sceneActive){
+      world.sceneryStrikes.update(dt,actor.position,boss);world.destruction?.update(dt);
+    }
     else world.sceneryStrikes.clear();
   }
   training.update(dt);
@@ -1260,13 +1295,19 @@ function render(dt) {
     jumpPose?.restore();meleeAim?.restore();meleeAimDt=dt;
     // 0.3 jump: a Blender jump clip (or the plunge's fallback clip) when one covers this frame.
     const jumpShown=jumpPose?.animation(result)??null;
-    animator.transition(jumpShown?jumpShown.state:result.state==='chainThrow'?'shieldPush':result.state, jumpShown??result); animator.update(result.captured||result.staggered||result.hitStopped?0:dt);
+    if(!jumpShown&&result.state==='chainThrow'&&result.moving){
+      animator.transition('run',{clipTime:result.runClipTime,loop:true,blendDuration:.12});
+    }else animator.transition(jumpShown?jumpShown.state:result.state==='chainThrow'?'shieldPush':result.state, jumpShown??result);
+    animator.update(result.captured||result.staggered||result.hitStopped?0:dt);
     frameDiagnostics.measure('playerAnimationMs',playerAnimationStart);
     const attacking = !result.captured&&!result.staggered&&['attack', 'moveAttack','slash','judgment','shieldPush'].includes(result.state);
     if (attacking && !result.greatAttack?.charging && result.actionId !== shotActionId) {
       shotActionId = result.actionId;
       shotTarget = isWarrior() ? null : training.selectNearest(actor.position);
       hiddenArrowForAction = null;
+      // Scripted actions can start without a button event. Capture their facing once, before melee assists.
+      if(controller.swordWaveLevel>0&&result.waveHeading==null&&controller.action?.id===result.actionId)
+        result.waveHeading=controller.action.waveHeading=swordWaveInputHeading();
       // 0.3: without a direction the strike turns to the foe being fought (the one hit or hitting), a chain to the foe of its first swing.
       const reachScale=result.greatAttack?STARFALL_REACH_SCALE:1;
       const nearest=isV2()?boss.nearestTarget(actor.position):null,target=nearest&&world.v03?.aimTarget?world.v03.aimTarget(actor.position,nearest,true,reachScale):nearest;
@@ -1307,7 +1348,7 @@ function render(dt) {
     const selectedTarget = controller.dead ? null : attacking ? shotTarget : isWarrior() ? null : training.selectNearest(actor.position);
     training.setSelected(selectedTarget);
     let sprintRequested=0,sprintActual=0;
-    // 0.3 jump: the air velocity moves the ground anchor through navigation (no jumping over obstacles).
+    // Air travel clears solids only where the feet clear their actual top.
     if(result.airborne&&result.jump&&(result.jump.dx||result.jump.dz)){
       jumpBefore.copyFrom(actor.position);actor.position.x+=result.jump.dx;actor.position.z+=result.jump.dz;constrainPlayerPosition(jumpBefore);
       controller.jump.commitTravel(Math.hypot(result.jump.dx,result.jump.dz),Math.hypot(actor.position.x-jumpBefore.x,actor.position.z-jumpBefore.z));
@@ -1322,12 +1363,18 @@ function render(dt) {
       actor.position.addInPlace(direction.scale(travelSpeed * (result.movementDt??dt)));
       constrainPlayerPosition(beforeMove);
       sprintRequested=travelSpeed*(result.movementDt??dt);sprintActual=Math.hypot(actor.position.x-beforeMove.x,actor.position.z-beforeMove.z);
-      if (!attacking || !shotTarget) faceHeading(Math.atan2(direction.x, direction.z) + (config.forwardYaw || 0), dt);
+      if ((!attacking || !shotTarget)&&!world.v03?.chainAiming&&result.state!=='chainThrow') faceHeading(Math.atan2(direction.x, direction.z) + (config.forwardYaw || 0), dt);
     }
     controller.commitSprintMovement?.(sprintRequested,sprintActual);
     // Authored jump/roll poses remain local to the actor. Only its ground anchor
     // follows terrain; a boss holding or throwing the actor owns its altitude.
-    if(!result.captured&&!boss.grab.active&&!world.v03?.holdsPlayer)world.terrain.place(actor.position);
+    if(!result.captured&&!boss.grab.active&&!world.v03?.holdsPlayer){
+      if(jumpSurfaces&&controller.jump&&!world.riding?.active){
+        if(jumpSurfaces.place(world,actor.position,controller.jump,dt)){
+          result.jump=controller.jump.publish(dt);result.airborne=controller.jump.airborne;
+        }
+      }else{if(jumpSurfaces?.navigation)jumpSurfaces.reset();world.terrain.place(actor.position);}
+    }else if(jumpSurfaces?.supportSolid)jumpSurfaces.reset();
     if(jumpPose){
       jumpPose.face(controller.jump,dt,attacking||!!result.guarding);
       jumpPose.update(result,dt,jumpEffects);setPlayerGuardLift(jumpPose.strikeLift());
@@ -1573,6 +1620,7 @@ try {
     // In the air the blade is judged at foot height (jump-pose strikeLift): no low-target arm fit.
     if(combatResult.airborne)meleeAim?.restore();else meleeAim?.apply(combatResult,actor,meleeAimDt);
     jumpPose?.apply(combatResult);
+    if(combatResult.moving&&combatResult.state==='chainThrow')world.v03?.runningThrowPose?.(combatResult,animator);
     // 0.3 sword wave: the light combo's whip and elbow limit, before the blade is sampled.
     world.v03?.strikePose?.(combatResult,actor,animator,meleeAimDt);
     frameDiagnostics.measure('playerMeleeAimMs',meleeAimStart);
@@ -1583,7 +1631,7 @@ try {
     const contactsStart=frameDiagnostics.mark();
     if(sample?.contacts.length && world.sceneryStrikes && world.v03?.playing && !world.v03.story?.sceneActive &&
        !loadingAsset && !mapTransition?.busy && boss.playerAlive && !controller.captured && !controller.staggerRemaining){
-      const surface=world.sceneryStrikes.hit(sample,combatResult.state,actor.position,!boss.combatCount);
+      const surface=world.sceneryStrikes.hit(sample,combatResult.state,actor.position,!boss.combatCount,!!combatResult.greatAttack);
       if(surface)boss.combat.onBladeContact?.(sample.actionId);
       if(surface==='stone'&&controller.deflectSword(sample.actionId)){
         sample=null;strikeSampler.reset();swordTrail?.clear();
@@ -1597,6 +1645,10 @@ try {
         cast.sample(combatResult.clipTime,sample,PLAYER_STRIKES.judgment[0],attackBonus,actor.position,world,strikeHeading(combatResult.state));
         shownGreatAttack=cast;world.v03?.greatAttackFrame?.(cast,sample.blade);
       }else{sample=null;if(shownGreatAttack)clearGreatAttack();}
+    }
+    if(sample?.radialAttack&&sample.contacts.length&&world.v03?.playing&&!world.v03.story?.sceneActive&&
+      !loadingAsset&&!mapTransition?.busy&&boss.playerAlive&&!controller.captured&&!controller.staggerRemaining){
+      world.destruction?.impact(sample);
     }
     // 0.3 hit feel: the plain heavy's landing leaves a sword mark; the blade is kept for contact flashes.
     world.v03?.strikeFrame?.(combatResult,sample?.blade??null,actor.position,strikeHeading(combatResult.state),attackBonus,strikeLift);
@@ -1636,6 +1688,7 @@ try {
   let mapLoadingGeneration;
   mapTransition=createMapTransition({
     prepare:(href,context)=>{
+      world.playerJumpSurfaces?.reset();controller?.jump?.reset();
       // 0.3: a road crossed with the next map staged keeps the last frame up and brings the
       // loading screen on only if the change runs long (v03/next-map-prefetch.js quietFor).
       const quiet=world.nextMapPrefetch?.quietFor?.(new URL(href,location.href).searchParams.get('character'),context)??0;
@@ -1648,7 +1701,7 @@ try {
       world.developmentActors?.leaveMap();world.authoredMonsters?.leaveMap();world.developmentActorEditor?.leaveMap();world.npcWorld?.leaveMap();
       if(!travelResume)saveMapPosition(true);resumePose=null;hudLayout?.close();minimapTravel?.close();if(!quiet)minimap.hide();chapterQuests?.releaseMap();
       leaveElenaReview();
-      frameDiagnostics.mapChanged();mapResourceInspector.begin();effectReviewGeneration++;world.effectWorld?.clear();world.sceneryStrikes?.leave();setFrameWorkContext(world.scene,{active:false,frameId:engine.frameId,generation:world.toolGeneration??0});loadDiagnostics.begin('지역 이동');
+      frameDiagnostics.mapChanged();mapResourceInspector.begin();effectReviewGeneration++;world.effectWorld?.clear();world.sceneryStrikes?.leave();world.destruction?.leave();setFrameWorkContext(world.scene,{active:false,frameId:engine.frameId,generation:world.toolGeneration??0});loadDiagnostics.begin('지역 이동');
       ready=false;loadingAsset=true;staminaNoticeAnchor.reset();staminaFeedback.reset(controller);mapLoadingGeneration=loadingView.begin(new URL(href,location.href).searchParams.get('character'),quiet?{deferMs:quiet,onShow:()=>world.nextMapPrefetch?.screenShown?.()}:undefined);updateButtons();if(!quiet)input.reset();cancelAttackInput();
       boss.combat?.passiveRecovery?.reset();
       frameLoop?.setPaused(true);frameDiagnostics.suspend();if(!quiet){audio.stopAll();audio.play('portal_depart');}actionAudio.reset();
@@ -1682,6 +1735,7 @@ try {
       await prepareMapResources(world,new URL(`${import.meta.env.BASE_URL}assets/`,location.href),s=>{loadingView.download(s,loadingGeneration);loadDiagnostics.download(s);},s=>loadingView.stream(s));
       loadDiagnostics.phase('model');loadingView.preparing(undefined,loadingGeneration);await loadVillage(world);
       await world.loadAuthoredMap?.();
+      world.destruction?.enter();
       if(handoff){const safe=safeRoadArrival(world,actor.position,playerDimensions(actor).moveRadius,movementLimit);actor.position.x=safe.x;actor.position.z=safe.z;world.terrain.place(actor.position);syncCameraFocus(0,{snap:true});}
       world.environment.legacyTrainingModel='scarecrow';updatePlainsBoundaryAtmosphere(world,actor.position,true);world.lighting.follow(actor.position,true);
       $('#build-tag').textContent=isCave()?'CAVERN / 05':isPlains()?'PLAINS / 06':isForest()?'FOREST / 04':'VILLAGE / 03';
@@ -1691,7 +1745,7 @@ try {
       if(isCave()&&world.v03?.elenaResidentWanted?.()!==false)await boss.activateResident(actor);
       await prepareElenaReview();world.authoredPlacements?.update(0,actor);
       await skyReady;
-      assertFrameHealthy();loadDiagnostics.phase('screen');syncCaveFog(true);world.scene.render();await chapterQuests?.prepareEffects();await world.goldLootView?.prepare();await townServices?.prepareDrops?.();await preloadMapMonsters();await waitForSceneReady(world.scene,{onProgress:progress=>loadingView.preparing(progress,loadingGeneration)});assertFrameHealthy();world.scene.render();
+      assertFrameHealthy();loadDiagnostics.phase('screen');syncCaveFog(true);world.scene.render();await chapterQuests?.prepareEffects();await world.goldLootView?.prepare();await townServices?.prepareDrops?.();await preloadMapMonsters();await waitForSceneReady(world.scene,{onProgress:progress=>{assertFrameHealthy();loadingView.preparing(progress,loadingGeneration);}});assertFrameHealthy();world.scene.render();
     },
     finish:async()=>{
       assertFrameHealthy();
@@ -1703,7 +1757,7 @@ try {
       const modalOpen=townServices?.open||characterMenu?.open||hudLayout?.isOpen()||minimapTravel?.isOpen()||uiTest?.isOpen()||motionSpeedControls.isOpen()||$('#help-dialog').open||$('#summon-dialog').open||$('#boss-pattern-dialog').open||$('#character-style-dialog').open||$('#diagnostic-detail-dialog').open;
       frameLoop.setPaused(document.hidden||modalOpen||deathScreen.isOpen()||contextRecovery?.blocked===true);
       audio.setSuspended(document.hidden||modalOpen||contextRecovery?.blocked===true);
-      world.villageStreaming.active=true;await world.v03?.arrival?.();await settleWorldBehindCover();
+      world.villageStreaming.active=true;await world.v03?.arrival?.();await settleWorldBehindCover();assertFrameHealthy();
       if(await world.riding?.finishTravel(position=>{
         const safe=safeRoadArrival(world,position,Math.max(.64,playerDimensions(actor).moveRadius),movementLimit);
         return {...safe,y:world.terrain.heightAt(safe.x,safe.z)};
@@ -1901,7 +1955,6 @@ try {
   document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAttack(); });
   $('#hit-button')?.addEventListener('click', actions.hit);
   $('#death-button')?.addEventListener('click', () => controller?.dead ? actions.revive() : actions.death());
-  $('#retry-load').addEventListener('click', retryLoading);
   for (const mode of ['orbit', 'pan']) $(`#${mode}-mode`).addEventListener('click', () => {
     input.cameraMode = mode;
     for (const candidate of ['orbit', 'pan']) { $(`#${candidate}-mode`).classList.toggle('selected', mode === candidate); $(`#${candidate}-mode`).setAttribute('aria-pressed', String(mode === candidate)); }
@@ -2107,6 +2160,11 @@ try {
   if(versionRoute.edition){
     const {setupV03,setupHudTooltips}=await import('./v03/index.js');
     if(!versionRoute.worldRevision){
+      const [{createDestruction},{heavyImpacts}]=await Promise.all([import('./v03/destruction.js'),import('./v03/heavy-impact.js')]);
+      world.heavyImpacts=heavyImpacts;
+      world.onHeavyBodyContact=(position,speed)=>audio.play('v03_ride_ram_impact',{position,volume:Math.min(.8,speed/16)});
+      world.destruction=createDestruction(world,{storage:journeyStorage,onNavigationChanged:()=>minimap.invalidate(world)});
+      world.scene.onDisposeObservable.addOnce(()=>world.destruction.dispose());
       const {setupTownServices}=await import('./v03/town-services.js');
       townServices=setupTownServices({world,root:$('#app'),wallet:goldLoot,player:()=>actor?.position,battle:()=>boss,controls:()=>controller,appearance:()=>equipment,
         usePotion:actions.potion,canOpenPotionPicker:()=>actions.potionSlotsEnabled()&&ready&&!input.suspended&&!document.hidden&&!document.querySelector('dialog[open]')&&allowed('potion')&&!controller.dead&&!controller.captured&&!controller.groggy,onPotionLayout:()=>hudLayout?.refresh(),
@@ -2191,8 +2249,8 @@ try {
       // Starts sound without a tap where the browser already allows it (a reloaded new game).
       // A new game in place (0.3): the slot storage was wiped and rebound; drop what memory still holds from the old record.
       // Another record was bound to this page (save.bindTo): read again what is kept in memory from the record.
-      reloadProgress:()=>{goldLoot.reload();world.riding?.reload();townServices?.reset(true);resumeStore.last='';resumePose=readMapResume(journeyStorage,character,world,{radius:WARRIOR_DIMENSIONS.moveRadius,portalArrival:false});if(boss){boss.combat.defense=playerDefense();boss.potions.reset?.();boss.combat.hp=boss.playerMaxHp;}controller?.resetStamina?.();world.authoredMonsters?.reloadSaved?.();updateHealthBars?.();return true;},
-      restartProgress:()=>{goldLoot.reload();world.riding?.reload();townServices?.reset(false);resumePose=null;resumeStore.last='';if(boss){boss.combat.defense=playerDefense();boss.potions.reset?.();boss.combat.hp=boss.playerMaxHp;}controller?.resetStamina?.();updateHealthBars?.();return true;},
+      reloadProgress:()=>{world.destruction?.enter();goldLoot.reload();world.riding?.reload();townServices?.reset(true);resumeStore.last='';resumePose=readMapResume(journeyStorage,character,world,{radius:WARRIOR_DIMENSIONS.moveRadius,portalArrival:false});if(boss){boss.combat.defense=playerDefense();boss.potions.reset?.();boss.combat.hp=boss.playerMaxHp;}controller?.resetStamina?.();world.authoredMonsters?.reloadSaved?.();updateHealthBars?.();return true;},
+      restartProgress:()=>{world.destruction?.enter();goldLoot.reload();world.riding?.reload();townServices?.reset(false);resumePose=null;resumeStore.last='';if(boss){boss.combat.defense=playerDefense();boss.potions.reset?.();boss.combat.hp=boss.playerMaxHp;}controller?.resetStamina?.();updateHealthBars?.();return true;},
       unlockAudio:()=>{try{return audio.unlock();}catch{return null;}},
       exit:()=>world.showGameExit?.(),wake:()=>wakeRendering()});
     world.scene.onDisposeObservable.addOnce(()=>{interruptGreatAttack();world.v03?.dispose();});
@@ -2200,7 +2258,11 @@ try {
       const root=$('#app'),scene=world.scene,launch=document.createElement('button');
       launch.type='button';launch.dataset.chapter='bag';launch.id='character-menu-toggle';
       launch.setAttribute('aria-label',tr('가방'));launch.setAttribute('aria-keyshortcuts','I');launch.setAttribute('aria-haspopup','dialog');
-      root.querySelector('.top-actions').append(launch);commercialUi?.refresh();world.hudRaster?.refresh();
+      const statusLaunch=document.createElement('button');
+      statusLaunch.type='button';statusLaunch.dataset.chapter='status';statusLaunch.id='character-status-toggle';
+      statusLaunch.setAttribute('aria-label',t('char.tab.Status'));statusLaunch.setAttribute('aria-keyshortcuts','C');
+      statusLaunch.setAttribute('aria-haspopup','dialog');statusLaunch.title=t('hud.tip.status');
+      root.querySelector('.top-actions').append(statusLaunch,launch);commercialUi?.refresh();world.hudRaster?.refresh();
       const hudTooltips=setupHudTooltips(root);
       const canOpen=()=>!scene.isDisposed&&ready&&world.v03?.playing&&!world.v03.blocksGame&&!world.v03.story?.sceneActive&&!world.v03.story?.scenePending&&!world.v03.story?.dialogueOpen&&
         !loadingAsset&&!mapTransition?.busy&&!frameLoop.failed&&!world.gameExited&&!contextRecovery?.blocked&&!world.toolLease?.active&&!controller?.dead&&!controller?.captured&&!document.hidden&&!document.querySelector('dialog[open]');
@@ -2240,13 +2302,14 @@ try {
         finally{characterMenuOpening=false;delete root.dataset.characterMenuOpening;if(!scene.isDisposed)reconcilePlayback();}
       };
       launch.addEventListener('click',()=>open('Inventory'));
+      statusLaunch.addEventListener('click',()=>open('Status'));
       const hotkeys={KeyI:'Inventory',KeyC:'Status',KeyU:'Skills'};
       const shortcut=event=>{
         if(event.repeat||event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey||event.target?.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(event.target?.tagName))return;
         if(hotkeys[event.code]&&canOpen()){event.preventDefault();void open(hotkeys[event.code]);}
       };
       window.addEventListener('keydown',shortcut);
-      const dispose=()=>{window.removeEventListener('keydown',shortcut);hudTooltips.dispose();launch.remove();characterMenu?.dispose();characterMenu=null;};
+      const dispose=()=>{window.removeEventListener('keydown',shortcut);hudTooltips.dispose();statusLaunch.remove();launch.remove();characterMenu?.dispose();characterMenu=null;};
       scene.onDisposeObservable.addOnce(dispose);
       if(import.meta.hot)import.meta.hot.dispose(dispose);
     }

@@ -18,6 +18,9 @@ import {CHAPTER_MONSTER_MODELS} from '../src/v03/chapter-monster-models.js';
 import {CHAPTER_COMBAT,ChapterEnemyBrain} from '../src/v03/chapter-enemy-brain.js';
 import {CHAPTER_BOSS_ATTACKS} from '../src/v03/chapter-boss-attacks.js';
 import {createChapterEnemyFactory} from '../src/v03/chapter-enemy-encounter.js';
+import {heavyImpacts} from '../src/v03/heavy-impact.js';
+import {PlungeImpact} from '../src/v03/warrior-jump.js';
+import {VillageNavigation} from '../src/village-navigation.js';
 
 const clips={idle:1,walk:1,hit:1,death:3.5,attack:2};
 test('all six chapter rigs telegraph before one contact and can be interrupted',()=>{
@@ -130,6 +133,25 @@ test('real chapter GLB clones share a source and release bones, materials and gr
     assert.equal(f.battle.active,false);assert.equal(f.scene.meshes.length,0);
   }finally{f.dispose();}
 });
+test('a plunge really launches the fitted forest archer into one wall, leaves its grounded collider in place vertically and frees the lifted rig',async t=>{
+  const f=fixture();t.after(()=>f.dispose());f.world.heavyImpacts=heavyImpacts;
+  const handle=await f.factory.create(f.params('goblin-archer','sentry')),foe=handle.encounter;
+  const wall={id:'home-03-0',shape:'box',halfWidth:2,halfDepth:.1,yaw:0,radius:2.01,height:3,x:0,z:1.4};
+  const hits=[];f.world.navigation=new VillageNavigation([wall]);f.world.destruction={bodyImpact:h=>hits.push(h)};
+  f.player.position.set(0,0,-1);foe.update(.01,f.player);
+  const area=new PlungeImpact();area.place(0,0,0,1);
+  const action={state:'jump',actionId:9},sample={actionId:9,elapsed:0,radialAttack:area,contacts:[{window:{id:'plunge-slam',heavy:true,damage:12}}]};
+  const hp=foe.brain.hp,meshes=f.scene.meshes.length;foe.poseAndContacts(f.player,action,sample,null);
+  assert.ok(foe.brain.hp<hp);assert.ok(foe.impactFlight);
+  let peak=0;for(let i=0;i<31;i++){
+    foe.update(1/60,f.player);foe.poseAndContacts(f.player,action,sample,null);
+    assert.equal(foe.actor.position.y,0);foe.carrier.computeWorldMatrix(true);peak=Math.max(peak,foe.impactLift.getAbsolutePosition().y);
+  }
+  assert.ok(peak>.35,'rendered lift '+peak);assert.equal(hits.length,1);assert.equal(hits[0].obstacle,wall);
+  assert.equal(foe.impactFlight,null);assert.equal(foe.impactLift.position.y,0);assert.equal(f.scene.meshes.length,meshes);
+  const lift=foe.impactLift;handle.dispose();assert.ok(lift.isDisposed());
+});
+
 test('six chapter foes submit body and held equipment silhouettes under the monster outline setting',async t=>{
   const f=fixture();t.after(()=>f.dispose());
   f.scene.activeCamera.position.set(0,1.1,3);

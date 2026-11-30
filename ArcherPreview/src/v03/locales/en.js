@@ -1,12 +1,14 @@
 // English. Keys mirror ko.js (ui) and data/chapter1.js (story ids).
 export default {
  ui:{
+  'hud.tip.status':'Status, skills and mount (C)',
+  'combat.escapeMaul':'Tap jump or attack repeatedly to escape',
   'graphicsRecovery.title':'Restoring graphics','graphicsRecovery.waiting':'The graphics connection was interrupted. The game is paused while it recovers.','graphicsRecovery.failed':'Graphics could not be restored','graphicsRecovery.retryBody':'Reload to try again. Your saved progress and downloaded game files will be kept.','graphicsRecovery.reload':'Reload',
   'potion.slots':'Potion slots','potion.slot':'Slot {n}','potion.empty':'Empty slot','potion.choose':'Choose a potion for slot 1','potion.remove':'Remove from slot','potion.gesture':'Tap to use. Hold to choose a potion.',
   'char.skill.greatAttack':'Starfall Strike',
   'char.skillText.greatAttack':'Hold attack to gather starlight. The blade reaches full charge in 3 seconds. Release to rush the target and hit the area three times, or strike straight ahead without a target. Charge scales each hit from 100% to {percent}% of normal heavy attack damage. Radius is {percent}% of the base radius. You still take damage while charging. Knockdown or capture cancels the charge.',
   'char.skill.swordWave':'Sword Wave',
-  'char.skillText.swordWave':'Every normal swing, from the first, sends a crescent of light from the blade tip. Chained swings step forward and keep firing. The wave flies {range} m past the tip, cuts through up to {hits} foes and deals {damage}% of the swing\'s damage. A foe the same swing already cut is not hit again. Walls, rocks and trees stop it.',
+  'char.skillText.swordWave':'Normal swings send a crescent in the direction you press, or straight ahead with no direction held. A regular heavy attack sends three, one per hit. Each wave travels {range} m from the blade, pierces up to {hits} foes and deals {damage}% of that hit’s damage. Width is {width}% of base. It passes through foes already struck by that blow and stops at walls, rocks and trees. Starfall Strike does not release waves.',
   'opening.castLoading':'Preparing the wagon and the first fight…','opening.resuming':'Loading your record…','opening.castFailed':'The opening scene could not be loaded.','opening.castRetry':'Retry',
   'gallery.noTitles':'There are currently no titles to earn.',
   'hud.tip.bag':'Open your bag to view gear and items (I).',

@@ -236,7 +236,7 @@ test('mount ownership, cancelled loads, disposal and timeouts follow the selecte
  t.mock.method(window,'setTimeout',(fn,delay)=>{const id=++timerCount;fakeTimers.set(id,{fn,delay});return id;});
  t.mock.method(window,'clearTimeout',id=>fakeTimers.delete(id));setPack('en',en);
  try{
-  menu.show('Status');root.querySelectorAll('nav button')[3].click();
+  menu.show('Status');root.querySelectorAll('nav button')[2].click();
   assert.equal(root.querySelector('dialog').dataset.page,'Mount');assert.ok(root.textContent.includes(labels.locked));assert.equal(loads.length,0);
   world.owned=true;menu.show('Mount');assert.equal(loads.length,1);
   assert.deepEqual([...root.querySelectorAll('.mf-mount-details dd')].map(n=>n.textContent),['1.7 ×','14 m/s','2.4 s']);
@@ -320,4 +320,10 @@ test('the live horse portrait orbits, fits a narrow frame and previews or commit
   assert.equal(panel(),null);assert.equal(wardrobe.coat,'original');assert.equal(scene.getMeshByName('wagon_horse'),null);
   menu.show('Mount');await wardrobe.preview();scene.dispose();assert.equal(menu.open,false,'scene teardown releases the modal immediately');
  }finally{menu.dispose();wardrobe.closePreview();scene.dispose();engine.dispose();setPack('ko',ko);}
+});
+
+test('default bag order is worn gear, remaining gear by enhancement, supplies, then materials',()=>{
+ const rows=[['fang','Materials'],['tonic','Supplies'],['sword','Gear',false,3],['armor','Gear',true,1],['axe','Gear',false,9],['shield','Gear',true,4]].map(([id,type,worn=false,level=0])=>({id,name:id,type,worn,level}));
+ assert.deepEqual(bagContents(rows,'All','Type').map(i=>i.id),['shield','armor','axe','sword','tonic','fang']);
+ assert.equal(rows[0].id,'fang');
 });

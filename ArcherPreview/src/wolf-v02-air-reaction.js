@@ -9,7 +9,7 @@ export class WolfV02AirReaction{
  begin(source,contact=null,attackYaw=null){
   const e=this.e,clip=e.config.catalog.find(clip=>clip.name===WOLF_V02_AIR_REACTION),vector=clip?.endpointModelGlTF?.headMinusPelvis;
   if(!clip||!vector)return false;
-  this.brain=e.brain;this.scene=e.world.scene;this.map=e.world.mapId;this.basis=true;this.previousCurve=this.height=this.travelled=0;this.previous.copyFrom(e.actor.position);
+  this.brain=e.brain;this.scene=e.world.scene;this.map=e.world.mapId;this.basis=true;this.swept=!!e.impactFlight||!!(e.world.heavyImpacts&&!(e.brain.hp>0));if(e.impactFlight){e.impactFlight.native=true;e.impactFlight.arc=WOLF_V02_AIR_IMPULSE.arc*(e.runtimeProfile?.spatialScale??1);}this.previousCurve=this.height=this.travelled=0;this.previous.copyFrom(e.actor.position);
   // A long wolf can overlap the attacker's root while its struck chest/head is
   // still in front. Root-to-root direction then reverses the actual shield/blade
   // impulse. Lock the confirmed attack's heading for the whole airborne fall.
@@ -24,9 +24,11 @@ export class WolfV02AirReaction{
  valid(){const e=this.e;if(!this.basis)return false;if(this.brain!==e.brain||this.scene!==e.world.scene||this.map!==e.world.mapId){this.reset();return false;}return true;}
  applyMotion(){
   if(!this.valid())return false;const e=this.e,b=e.brain;if(b.state!==WOLF_V02_AIR_REACTION&&b.state!==WOLF_V02_GET_UP)return false;
+  if(this.swept&&!(b.hp>0)){this.height=0;return true;}
   const time=b.state===WOLF_V02_AIR_REACTION?b.time:Infinity,t=clamp((time-WOLF_V02_AIR_IMPULSE.start)/WOLF_V02_AIR_IMPULSE.duration),curve=t*(2-t),delta=curve-this.previousCurve;
   const configured=e.runtimeProfile?.airReactionDistance,distance=Number.isFinite(configured)&&configured>0?configured:WOLF_V02_AIR_IMPULSE.distance*(e.runtimeProfile?.spatialScale??1);
-  if(delta>0){e.actor.position.x+=this.direction.x*distance*delta;e.actor.position.z+=this.direction.z*distance*delta;}this.previousCurve=curve;
+  if(this.swept){if(e.impactFlight)e.world.heavyImpacts.nativeStep(e,t,this.direction.x,this.direction.z);}
+  else if(delta>0){e.actor.position.x+=this.direction.x*distance*delta;e.actor.position.z+=this.direction.z*distance*delta;}this.previousCurve=curve;
   const smooth=t*t*(3-2*t);this.yaw=this.startYaw+angle(this.targetYaw,this.startYaw)*smooth;e.actor.rotation.y=this.yaw;this.height=4*WOLF_V02_AIR_IMPULSE.arc*(e.runtimeProfile?.spatialScale??1)*t*(1-t);return true;
  }
  afterMotion(){if(!this.valid())return;const p=this.e.actor.position;if(this.e.brain.state===WOLF_V02_AIR_REACTION)this.travelled+=Math.hypot(p.x-this.previous.x,p.z-this.previous.z);this.previous.copyFrom(p);}

@@ -8,9 +8,9 @@ export const CHAIN_RULES=Object.freeze({
  coneDegrees:40,      // a tap's forward cone (20 degrees either side)
  cooldown:3.5,        // seconds; only a throw from the ground starts it
  stamina:15,          // each throw, the ground's and the air's (like a dodge 10, a shield push 20)
- // A press held this long is an aim (crosshair at the screen centre); a shorter one is a tap.
+ // A press held this long is an aim (crosshair above the warrior’s head); a shorter one is a tap.
  // A finger that travels dragAim pixels on the button aims at once (the drag turns the camera).
- holdSeconds:.2,dragAim:10,
+ holdSeconds:.2,dragAim:10,aimScreenY:.42,
  // The throw reuses the shield push clip (Shield_Push_Left): from the raised arm to just past the
  // push, where the arm is out; the chain leaves the hand at `release`. A throw from the air starts at
  // `againFrom` (it leaves almost at once). maxSeconds: the controller's safety cap on one throw.

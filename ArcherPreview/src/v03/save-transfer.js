@@ -8,6 +8,7 @@
 // integrity value, and no path from its text to markup. Restoring writes only
 // into a slot that is empty at the moment of writing, all or nothing.
 import {t} from './i18n.js';
+import {validDestructionRecord} from './destruction-progress.js';
 import {SLOT_COUNT,readSlotIndex,slotPrefix,editionPrefix} from './save-slots.js';
 import {slotSummary} from './title-screen.js';
 
@@ -66,7 +67,10 @@ export function readSlotPayload(raw,edition,slot){
  const prefix=slotPrefix(edition,slot),keys=[];
  for(let i=0;i<(raw.length??0);i++){const key=raw.key(i);if(typeof key==='string'&&key.startsWith(prefix))keys.push(key);}
  keys.sort();const data={};
- for(const key of keys){const value=raw.getItem(key);if(typeof value==='string')data[key.slice(prefix.length)]=value;}
+ for(const key of keys){
+  const name=key.slice(prefix.length),value=raw.getItem(key);
+  if(typeof value==='string'&&validDestructionRecord(name,value))data[name]=value;
+ }
  return {meta,data};
 }
 function pad(n){return String(n).padStart(2,'0');}
@@ -106,7 +110,7 @@ function cleanData(data){
  for(const key of keys){
   if(!key||key.length>MAX_KEY_LENGTH||FORBIDDEN.has(key)||typeof data[key]!=='string')return null;
   // Control characters never occur in the game's own key names.
-  if(/[\u0000-\u001f]/.test(key))return null;
+  if(/[\u0000-\u001f]/.test(key)||!validDestructionRecord(key,data[key]))return null;
  }
  return data;
 }

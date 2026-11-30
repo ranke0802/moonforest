@@ -3,12 +3,14 @@
 import {particle} from '../korean.js';
 export default {
  ui:{
+  'hud.tip.status':'상태 · 스킬 · 탈것 (C)',
+  'combat.escapeMaul':'점프 또는 공격 버튼을 연타해 탈출하세요',
   'graphicsRecovery.title':'화면을 복구하고 있습니다','graphicsRecovery.waiting':'그래픽 연결이 일시적으로 끊겼습니다. 복구하는 동안 게임을 멈춥니다.','graphicsRecovery.failed':'화면을 복구하지 못했습니다','graphicsRecovery.retryBody':'다시 불러오기를 눌러 주세요. 브라우저에 저장된 진행과 리소스는 지우지 않습니다.','graphicsRecovery.reload':'다시 불러오기',
   'potion.slots':'물약 슬롯','potion.slot':'{n}번 슬롯','potion.empty':'빈 슬롯','potion.choose':'1번 슬롯에 둘 기본 물약','potion.remove':'등록 해제','potion.gesture':'짧게 눌러 사용하고 길게 눌러 물약을 선택합니다.',
   'char.skill.greatAttack':'별빛 강타',
   'char.skillText.greatAttack':'공격을 길게 누르면 3초에 검의 별빛이 가득 찬다. 손을 떼면 대상에게 달려들어 주변을 세 번 타격한다. 대상이 없으면 정면을 내려찍는다. 차징량에 따라 각 타의 피해가 기본 강공격의 100%에서 최대 {percent}%까지 오른다. 범위 반경은 {percent}%. 차징 중에도 피해를 받으며 넘어지거나 붙잡히면 취소된다.',
   'char.skill.swordWave':'검기',
-  'char.skillText.swordWave':'평타를 휘두를 때마다 첫 타부터 칼끝에서 초승달 모양의 검기가 날아간다. 연속으로 베면 한 걸음씩 나아가며 계속 쏜다. 검기는 칼끝에서 {range}m를 날아가며 적을 {hits}명까지 꿰뚫고, 그 베기 피해의 {damage}%를 준다. 같은 베기에 이미 맞은 적은 검기에 맞지 않는다. 벽·바위·나무에 막힌다.',
+  'char.skillText.swordWave':'평타를 휘두르면 입력한 방향으로 초승달 검기를 쏜다. 방향 입력이 없으면 바라보는 쪽으로 쏜다. 일반 강공격은 3타에 맞춰 검기를 세 번 쏜다. 검기는 칼끝에서 {range}m를 날아가 적을 {hits}명까지 꿰뚫고, 해당 타격 피해의 {damage}%를 준다. 검기의 폭은 기본의 {width}%다. 같은 타격에 베인 적은 지나치며 벽·바위·나무에 막힌다. 별빛 강타에는 적용되지 않는다.',
   'opening.castLoading':'마차와 첫 전투를 준비하고 있습니다.','opening.resuming':'기록을 불러오는 중…','opening.castFailed':'첫 장면을 불러오지 못했습니다.','opening.castRetry':'다시 시도',
   'gallery.noTitles':'현재 획득할 수 있는 칭호가 없습니다.',
   'hud.tip.bag':'가방을 열어 장비와 소지품을 확인합니다 (I).',

@@ -292,7 +292,7 @@ test('the practice dummy displays three rounded Starfall numbers at ranks one, t
 
 test('interrupted input clears the rendered charge and camera, ordinary button release lets it finish',()=>{
   const source=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
-  const bindings=source.slice(source.indexOf('function setAttackHeld('),source.indexOf('function faceHeading('));
+  const bindings=source.slice(source.indexOf('function consumeGrabPress('),source.indexOf('function faceHeading('));
   const create=new Function('attackSources','attackPointerTypes','controller','world','ready','allowed','boss','elenaReview',
     bindings+';return {setAttackHeld,cancelAttackInput,show(cast){shownGreatAttack=cast;}};');
   for(const cancel of ['pointercancel','lostpointercapture','global reset','release','unrelated pointer']){

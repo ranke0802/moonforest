@@ -422,7 +422,7 @@ test('touch stick: direction changes do not interrupt; releasing stick avoids de
 
 function attackButtonFixture(){
  const source=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
- const functions=source.slice(source.indexOf('function setAttackHeld('),source.indexOf('function faceHeading('));
+ const functions=source.slice(source.indexOf('function consumeGrabPress('),source.indexOf('function faceHeading('));
  const binding=source.slice(source.indexOf('  let lastPointerAttack'),source.indexOf('  const releaseAttack'));
  const controller=new WarriorV2Controller({durations:{idle:2,run:1,slash:1.5,attack:3,judgment:4.33,shieldPush:2.37,dodge:2.46}}),attackSources=new Set();
  const actions=new Function('attackSources','attackPointerTypes','controller','ready','boss','elenaReview','allowed','world',functions+';return {setAttackHeld,cancelAttackInput};')(attackSources,new Map(),controller,true,null,null,()=>true,{riding:null});

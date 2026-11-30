@@ -1,0 +1,110 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+import {parseHTML} from 'linkedom';
+import {createLoadingView} from '../src/loading-view.js';
+
+const source=name=>readFileSync(new URL('../public/'+name,import.meta.url),'utf8');
+const scope='https://example.test/game/';
+function worker(responses,{page='moonforest-0.3.html',onDelay}={}){
+ const calls=[],delays=[],listeners=[];
+ const context=vm.createContext({URL,Response,console,
+  setTimeout(fn,ms){delays.push(ms);onDelay?.();return setTimeout(fn,0);},clearTimeout,
+  self:{registration:{scope},clients:{get:async()=>({url:scope+page})},
+   addEventListener(type,fn){if(type==='fetch')listeners.push(fn);}},
+  fetch:async(request,options)=>{
+   calls.push({url:request.url,options});
+   const next=responses[calls.length-1];
+   if(next instanceof Error)throw next;
+   return new Response('module',{status:next.status??next,headers:next.headers});
+  },
+ });
+ context.importScripts=path=>vm.runInContext(source(path),context);
+ vm.runInContext(source('resource-cache-0.3-r1.js'),context);
+ return {calls,delays,load(path,init){
+  let found;const event={clientId:'tab',request:new Request(new URL(path,scope),init),respondWith(p){assert.equal(found,undefined);found=p;}};
+  for(const fn of listeners)fn(event);
+  return found;
+ }};
+}
+const shader='assets/shadows.fragment-Cm7EQpx0.js';
+test('a transient JS module response is retried once, keeping the URL and bypassing the failed response',async()=>{
+ for(const problem of [502,503,504,new TypeError('Failed to fetch')]){
+  const sw=worker([problem,200]);
+  assert.equal((await sw.load(shader)).status,200);
+  assert.equal(sw.calls.length,2);assert.deepEqual(sw.delays,[160]);
+  assert.equal(sw.calls[0].url,sw.calls[1].url);assert.equal(sw.calls[1].options.cache,'reload');
+ }
+ const repeat=worker([503,503]);assert.equal((await repeat.load(shader)).status,503);assert.equal(repeat.calls.length,2);
+});
+test('only a retryable response for an eligible client and JS URL gets another request',async()=>{
+ for(const status of [200,401,404,429,500]){
+  const sw=worker([status]);assert.equal((await sw.load(shader)).status,status);assert.equal(sw.calls.length,1);
+ }
+ for(const page of ['moonforest-0.2.html','index.html']){
+  const sw=worker([503],{page});assert.equal((await sw.load(shader)).status,503);assert.equal(sw.calls.length,1);
+ }
+ const sw=worker([]);
+ for(const path of ['assets/scene.js','assets/nested/scene-Cm7EQpx0.js','https://other.test/game/'+shader,'assets/tree-Cm7EQpx0.glb']){
+  assert.equal(sw.load(path),undefined);
+ }
+ assert.equal(sw.load(shader,{method:'POST'}),undefined);
+ assert.equal(sw.load(shader,{headers:{Range:'bytes=2-3'}}),undefined);
+ const wait=worker([{status:503,headers:{'Retry-After':'1'}},200]);await wait.load(shader);assert.deepEqual(wait.delays,[1000]);
+ const later=worker([{status:503,headers:{'Retry-After':'20'}}]);assert.equal((await later.load(shader)).status,503);assert.equal(later.calls.length,1);
+ const controller=new AbortController();
+ const stopped=worker([503],{onDelay:()=>queueMicrotask(()=>controller.abort())});
+ await assert.rejects(stopped.load(shader,{signal:controller.signal}),e=>e.name==='AbortError');
+ assert.equal(stopped.calls.length,1);
+});
+test('a detached lazy import rejection during screen preparation immediately retains its URL through the later timeout',async()=>{
+ const {document,window}=parseHTML(readFileSync(new URL('../index.html',import.meta.url),'utf8'));
+ let report;
+ const card=createLoadingView(document,{clipboard:{writeText:async s=>{report=JSON.parse(s);}}});
+ const target=new EventTarget();let preparing=false;
+ const stop=card.watchModuleFailures(target,()=>preparing,()=> 'screen');
+ const error=new TypeError('Failed to fetch dynamically imported module: '+new URL(shader,scope).href);
+ const reject=reason=>target.dispatchEvent(Object.assign(new Event('unhandledrejection'),{reason}));
+ card.begin();
+ reject(error);assert.equal(card.failed,false);
+ preparing=true;reject(new Error('ordinary renderer warning'));assert.equal(card.failed,false);
+ reject(error);assert.equal(card.failed,true);assert.equal(card.moduleFailure,error);
+ card.fail('time out','time out',{error:new Error('screen timed out after 45000ms')});
+ document.getElementById('copy-loading-diagnostics').dispatchEvent(new window.Event('click'));await Promise.resolve();
+ assert.equal(report.failure.phase,'screen');assert.equal(report.failure.message,error.message);
+ assert.equal(report.failure.recovery,'reload-page');assert.equal(document.getElementById('retry-load').hidden,false);
+ const navigations=[],page={href:scope+'moonforest-0.3.html?character=warrior-plains',replace:url=>navigations.push(url)};
+ assert.equal(card.retryPageIfRequired(page),true);assert.equal(card.retryPageIfRequired(page),true);assert.equal(navigations.length,1);
+ stop();card.begin();reject(error);assert.equal(card.failed,false);
+});
+
+test('an uncontrolled first visit may auto-refresh once; repeat failures and unavailable storage allow manual retry',t=>{
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ const switches=[],values=new Map();
+ const prior=Object.fromEntries(['sessionStorage','location'].map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]));
+ const page={href:scope+'moonforest-0.3.html',replace(url){switches.push(url);this.href=url;}};
+ const storage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)};
+ Object.defineProperty(globalThis,'sessionStorage',{configurable:true,value:storage});
+ Object.defineProperty(globalThis,'location',{configurable:true,value:page});
+ t.mock.timers.enable({apis:['setTimeout','Date'],now:Date.UTC(2026,10,30)});
+ try{
+  const fail=()=>{
+   const view=createLoadingView(parseHTML(html).document);
+   view.fail('','',{error:new Error('Importing a module script failed.'),retry:false});
+   t.mock.timers.tick(401);
+   return view;
+  };
+  fail();assert.equal(switches.length,1);
+  t.mock.timers.tick(90000);
+  fail();assert.equal(switches.length,1,'an automatic reload marker survives a slow repeat startup');
+  Object.defineProperty(globalThis,'sessionStorage',{configurable:true,get(){throw new Error('disabled');}});
+  page.href=scope+'moonforest-0.3.html';
+  const view=fail();assert.equal(switches.length,1);
+  assert.equal(view.retryPageIfRequired(page),true);assert.equal(switches.length,2);
+ }finally{
+  for(const [key,descriptor] of Object.entries(prior)){
+   if(descriptor)Object.defineProperty(globalThis,key,descriptor);else delete globalThis[key];
+  }
+ }
+});

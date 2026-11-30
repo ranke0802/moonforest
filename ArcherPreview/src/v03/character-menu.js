@@ -43,7 +43,8 @@ export function createCharacterMenu({root,read,equip,equipItem,registerItem,unre
     tabs.forEach((name,i)=>{tabButtons[i].textContent=name==='Mount'?mountMenuLabels(language()).tab:t('char.tab.'+name);});
     exit.setAttribute('aria-label',t('dialogue.close'));exit.title=t('dialogue.close');
   }
-  nav.append(...tabButtons,gold,exit);dialog.append(nav,body);root.append(dialog);
+  const bagTitle=make('strong','mf-menu-bag-title');
+  nav.append(gold,exit);dialog.append(nav,body);root.append(dialog);
   const warriorView={alpha:0,beta:PORTRAIT_PITCH,zoom:1},horseView={alpha:-Math.PI*.37,beta:PORTRAIT_PITCH,zoom:1};
   let orbit=warriorView,mountPage=null,mountModel=null;
   let page='Status',filter='All',sort='Type',selected='',poseFrame=null;
@@ -342,7 +343,15 @@ export function createCharacterMenu({root,read,equip,equipItem,registerItem,unre
     orbit=name==='Mount'?horseView:warriorView;
     const state=read();
     gold.textContent=state.gold.toLocaleString(lang())+' G';dialog.dataset.page=name;
-    for(let i=0;i<tabs.length;i++)tabButtons[i].setAttribute('aria-pressed',String(tabs[i]===name));
+    bagTitle.textContent=t('char.tab.Inventory');
+    if(name==='Inventory'){
+      dialog.setAttribute('aria-label',bagTitle.textContent);
+      nav.replaceChildren(bagTitle,gold,exit);
+    }else{
+      const pages=tabButtons.filter((_,i)=>tabs[i]!=='Inventory');
+      nav.replaceChildren(...pages,gold,exit);
+      for(let i=0;i<tabs.length;i++)tabButtons[i].setAttribute('aria-pressed',String(tabs[i]===name));
+    }
     body.replaceChildren();
     if(name==='Skills')skills(state);
     else if(name==='Status')status(state,characterItems(state));

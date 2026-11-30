@@ -16,7 +16,7 @@ export function createChainHud(root){
  const aim=doc.createElement('i');aim.className='v03-chain-aim';aim.setAttribute('aria-hidden','true');aim.hidden=true;
  for(const part of ['n','e','s','w','c']){const b=doc.createElement('b');b.className='v03-chain-aim-'+part;aim.append(b);}
  root.append(aim);
- let aimShown=false,aimHook='';
+ let aimShown=false,aimHook='',aimY=null;
  const hint=()=>root.querySelector?.('.keyboard-hint small')??null;
  let hintPrior=null,hintNode=null;
  const badge=doc.createElement('i'),veil=doc.createElement('b'),svg=doc.createElementNS(SVG,'svg');
@@ -72,7 +72,8 @@ export function createChainHud(root){
  return {
   // equipped: the chain is worn; ratio: the cooldown left (1 just thrown .. 0 ready); aiming: a held
   // press shows the crosshair; hook: what it is on ('foe', 'hook' or 'miss').
-  update(equipped,ratio=0,dt=0,aiming=false,hook='miss'){
+  update(equipped,ratio=0,dt=0,aiming=false,hook='miss',screenY=CHAIN_RULES.aimScreenY){
+   if(aiming&&screenY!==aimY){aimY=screenY;aim.style.top=(screenY*100)+'%';}
    set(equipped);showAim(on&&aiming,hook);if(!on)return;
    const step=ratio>0?Math.max(1,Math.ceil(Math.min(1,ratio)*STEPS)):0;
    if(step!==shownStep){

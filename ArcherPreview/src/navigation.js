@@ -75,7 +75,7 @@ export class ArenaNavigation {
     }
     return this.free(p,radius,limit)?p:this.findFree(p,radius,limit);
   }
-  constrain(position,from,radius,limit=ARENA_RADIUS){const p=from?this.move(from,position,radius,limit):this.findFree(position,radius,limit);position.x=p.x;position.z=p.z;return position;}
+  constrain(position,from,radius,limit=ARENA_RADIUS,over){const p=from?this.move(from,position,radius,limit,over):this.findFree(position,radius,limit);position.x=p.x;position.z=p.z;return position;}
   grid(radius,limit){
     const key=`${radius}:${limit}`;if(this.grids.has(key))return this.grids.get(key);
     // Coarser waypoints bound route-search cost in the larger arena. Actual

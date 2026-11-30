@@ -7,7 +7,7 @@ import {captureSourceProvenance,verifySourceProvenance,SOURCE_ENTRY_FILES} from 
 
 async function fixture(){
  const root=await mkdtemp(join(tmpdir(),'moonforest-source-'));
- for(const path of ['ArcherPreview/src','ArcherPreview/scripts'])await mkdir(join(root,path),{recursive:true});
+ for(const path of ['ArcherPreview/src','ArcherPreview/scripts','ArcherPreview/public'])await mkdir(join(root,path),{recursive:true});
  for(const path of [...SOURCE_ENTRY_FILES,'ArcherPreview/src/main.js'])await writeFile(join(root,path),'approved\r\n');
  return root;
 }

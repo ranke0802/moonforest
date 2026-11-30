@@ -2,6 +2,7 @@ import {villageToPlains,VILLAGE_PLAINS_BOUNDARY} from '../village-plains-boundar
 import {villageHeight} from '../village-terrain.js';
 import vistaModels from './gate-vista-assets.json' with {type:'json'};
 import {COLLIDER_SHAPES} from '../village-layout-base.js';
+import {CAVE_BREACH_PLACEMENT} from './data/destructibles.js';
 
 // Seven cliff buttresses were planted at sea level. These four either pierce
 // the bear's fighting shelf or place an invisible solid underneath its path.
@@ -57,14 +58,21 @@ const farGate = villageGate.map(p=>{
 });
 
 export function settlementPlacements(mapId,base) {
-  if(mapId!=='village'&&mapId!=='great-plains')return base;
-  let result=extensions.get(base);
-  if(!result) {
-    result=mapId==='village'
-      ? [...base.filter(p=>!excludedVillagePlacements.has(p.id)),inn,...villageGate]
-      : [...base.filter(p=>!summitRocks.has(p.id)),...farGate];
-    extensions.set(base,result);
-    immutableBases.set(result,base);
+  if(mapId!=='village'&&mapId!=='great-plains'&&mapId!=='witch-cave'&&mapId!=='monster-forest')return base;
+  const cached=extensions.get(base);
+  if(cached)return cached.mapId===mapId?cached.placements:base;
+  let placements;
+  if(mapId==='witch-cave'){
+    if(!base.some(p=>p.asset===CAVE_BREACH_PLACEMENT.asset))return base;
+    placements=[...base,CAVE_BREACH_PLACEMENT];
+  }else if(mapId==='monster-forest'){
+    placements=base.map(p=>p.id==='forest-rock-01-mossy-boulder-71'?{...p,scale:.38}:p);
+  }else if(mapId==='village'){
+    placements=[...base.filter(p=>!excludedVillagePlacements.has(p.id)),inn,...villageGate];
+  }else{
+    placements=[...base.filter(p=>!summitRocks.has(p.id)),...farGate];
   }
-  return result;
+  extensions.set(base,{mapId,placements});
+  immutableBases.set(placements,base);
+  return placements;
 }

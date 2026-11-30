@@ -7,6 +7,7 @@ export function arrangeTopActions(root){
   for(const [key,selector]of [
     ['fps','#live-fps'],
     ['riding','.v03-ride-toggle'],
+    ['status','[data-chapter="status"]'],
     ['bag','[data-chapter="bag"],[data-uit-action="inventory"]'],
     ['journal','[data-chapter="journal"],[data-uit-action="journal"]'],
     ['summon','#open-summon'],

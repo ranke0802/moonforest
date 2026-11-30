@@ -40,7 +40,7 @@ export function createLoadingView(doc=document,{clipboard=globalThis.navigator?.
   const get=id=>doc.getElementById(id),overlay=get('loading'),track=overlay.querySelector('[role="progressbar"]');
   const detail=get('loading-error'),summary=get('loading-error-message'),stack=get('loading-error-stack'),copy=get('copy-loading-diagnostics'),status=get('loading-copy-status'),fallback=get('loading-diagnostics-export');
   const art=get('loading-art');
-  let failed=false,reloadRequired=false,reloadRequested=false,generation=0,diagnostics=()=>({}),report=null,phase='download',progress=0;
+  let failed=false,moduleFailure=null,reloadRequested=false,generation=0,diagnostics=()=>({}),report=null,phase='download',progress=0;
   // begin({deferMs}): the screen is prepared but stays off until that long has passed
   // (0.3 road travel with the next map staged: a short change shows nothing at all).
   let deferred=null,shown=false;
@@ -72,7 +72,7 @@ export function createLoadingView(doc=document,{clipboard=globalThis.navigator?.
   art?.addEventListener?.('error',()=>{art.hidden=true;overlay.dataset.art='none';});
   // data-art: 'pending' until the picture is on screen (0.3 shows the words only after it), then 'ready'; 'none' without a picture.
   art?.addEventListener?.('load',()=>{if(!art.hidden&&overlay.dataset.art==='pending')overlay.dataset.art='ready';});
-  const resetError=()=>{generation++;report=null;reloadRequired=false;reloadRequested=false;if(detail){detail.hidden=true;const disclosure=detail.querySelector('details');if(disclosure)disclosure.open=false;}if(summary)summary.textContent='';if(stack)stack.textContent='';if(copy){copy.hidden=true;copy.disabled=false;}if(status)status.textContent='';if(fallback){fallback.hidden=true;fallback.value='';}};
+  const resetError=()=>{generation++;report=null;moduleFailure=null;reloadRequested=false;if(detail){detail.hidden=true;const disclosure=detail.querySelector('details');if(disclosure)disclosure.open=false;}if(summary)summary.textContent='';if(stack)stack.textContent='';if(copy){copy.hidden=true;copy.disabled=false;}if(status)status.textContent='';if(fallback){fallback.hidden=true;fallback.value='';}};
   const copyReport=async()=>{
     if(!failed||!report||copy?.disabled)return;const id=generation,value=report;if(copy)copy.disabled=true;
     try{if(!clipboard?.writeText)throw Error('Clipboard unavailable');await clipboard.writeText(value);if(id!==generation)return;if(fallback)fallback.hidden=true;if(status)status.textContent='진단을 복사했습니다. 채팅에 붙여 주세요.';}
@@ -82,10 +82,19 @@ export function createLoadingView(doc=document,{clipboard=globalThis.navigator?.
   copy?.addEventListener?.('click',copyReport);
   return {
     get failed(){return failed;},
-    // A failed module import remains rejected in this document. Only an explicit
-    // user retry may refresh it; ordinary resource retries stay in the same map.
+    get moduleFailure(){return moduleFailure;},
+    watchModuleFailures(target,isPreparing,currentPhase){
+      const onRejected=event=>{
+        if(!isPreparing()||!needsModuleReload(event.reason)||moduleFailure)return;
+        this.fail('','',{error:event.reason,phase:currentPhase()});
+      };
+      target.addEventListener('unhandledrejection',onRejected);
+      return ()=>target.removeEventListener('unhandledrejection',onRejected);
+    },
+    // A failed module import remains rejected in this document. Only a page
+    // refresh can re-import it; ordinary resource retries stay in the same map.
     retryPageIfRequired(page=globalThis.location,now=Date.now){
-      if(!failed||!reloadRequired)return false;
+      if(!failed||!moduleFailure)return false;
       if(!reloadRequested){const url=new URL(page.href);url.searchParams.set('_reload',String(now()));reloadRequested=true;page.replace(url.href);}
       return true;
     },
@@ -129,9 +138,10 @@ export function createLoadingView(doc=document,{clipboard=globalThis.navigator?.
     },
     reveal(expectedGeneration){if(!current(expectedGeneration))return false;cancelDeferred();stopCreep(true);progressTo(100);overlay.hidden=true;if(art){art.hidden=true;art.removeAttribute('src');}delete overlay.dataset.art;delete doc.documentElement.dataset.loading;return true;},
     fail(title,message,{retry=true,retryLabel='다시 불러오기',error,phase}={}){
+      if(failed&&moduleFailure)return;
       resetError();const failure={...loadingErrorRecord(error??message),phase:phase??null,at:new Date().toISOString()};
-      reloadRequired=needsModuleReload(error);
-      if(reloadRequired){title='실행 파일을 불러오지 못했습니다';message='페이지를 새로 불러와 다시 시도해 주세요. 저장된 리소스는 유지됩니다.';retryLabel='페이지 새로 불러오기';failure.recovery='reload-page';}
+      moduleFailure=needsModuleReload(error)?error:null;
+      if(moduleFailure){retry=true;title='실행 파일을 불러오지 못했습니다';message='페이지를 새로 불러와 다시 시도해 주세요. 저장된 리소스는 유지됩니다.';retryLabel='페이지 새로 불러오기';failure.recovery='reload-page';}
       let context;try{context=diagnostics();report=JSON.stringify({...context,kind:'loading-failure',failure},null,2);}catch(captureError){report=JSON.stringify({kind:'loading-failure',failure,diagnosticCaptureError:loadingErrorRecord(captureError)},null,2);}
       failed=true;stopCreep(false);cancelDeferred();shown=true;
       doc.documentElement.dataset.loading='true';overlay.hidden=false;overlay.classList.add('error');
@@ -139,7 +149,13 @@ export function createLoadingView(doc=document,{clipboard=globalThis.navigator?.
       // still names the previous build fails its lazy import. Reload once on
       // its own with a fresh URL (no tap needed); a repeat within a minute
       // waits for the player's tap as before.
-      if(reloadRequired)try{const key='moonforest-module-auto-reload',store=globalThis.sessionStorage,last=Number(store?.getItem(key)??0),now=Date.now();if(!(now-last<60000)){store?.setItem(key,String(now));setTimeout(()=>{try{this.retryPageIfRequired();}catch{}},400);}}catch{}
+      if(moduleFailure)try{
+        const key='moonforest-module-auto-reload',store=globalThis.sessionStorage,page=globalThis.location,now=Date.now();
+        if(store&&page&&!new URL(page.href).searchParams.has('_reload')&&now-Number(store.getItem(key)??0)>=60000){
+          store.setItem(key,String(now));
+          setTimeout(()=>{try{this.retryPageIfRequired(page);}catch{/* Manual retry remains available. */}},400);
+        }
+      }catch{/* Storage can be unavailable in private browsing. */}
       get('loading-title').textContent=tr(title);get('loading-text').textContent=tr(message);
       get('retry-load').hidden=!retry;get('retry-load').textContent=tr(retryLabel);get('loading-progress').style.width='0%';track.setAttribute('aria-valuenow','0');
       if(detail)detail.hidden=false;if(summary)summary.textContent=`${failure.name}: ${failure.message}`+(failure.code?`\n코드: ${failure.code}`:'')+(failure.stage||phase?`\n단계: ${failure.stage??phase}`:'')+(failure.loaderMessage?`\n상세: ${failure.loaderMessage}`:'');if(stack)stack.textContent=[failure.stack,failure.cause?.stack].filter(Boolean).join('\n\n원인:\n')||'추가 호출 기록이 없습니다.';if(copy)copy.hidden=false;

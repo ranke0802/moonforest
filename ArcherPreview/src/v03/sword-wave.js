@@ -7,9 +7,8 @@ import {boostSwordStrike} from '../equipment-stats.js';
 import {PLAYER_STRIKES} from '../player-strikes.js';
 import {SWORD_WAVE_CAPACITY,WAVE_FLIGHT,WAVE_SWINGS,swordWaveStats,waveDamage} from './sword-wave-data.js';
 
-// Sword wave (검기, 2026-11-30): with the skill learned, every normal swing (sword-wave-data.js
-// WAVE_SWINGS: the slash's cut, the thrust and the follow-cut) sends a crescent of light along the
-// strike heading at its contact moment, lying the way the blade swept.
+// The slash, thrust, follow-cut and each ordinary Judgment hit send a crescent along
+// the heading chosen on attack input. Its roll follows the blade's sweep.
 //
 // Flight: it starts at the blade tip's forward reach and flies WAVE_FLIGHT.speed m/s for the level's
 // range, settling from the tip's height to a little under waist height over the ground (it keeps
@@ -159,13 +158,13 @@ export function createSwordWave({scene,ground=()=>NaN,clear=()=>true,encounters=
  const waves=[];
  for(let i=0;i<SWORD_WAVE_CAPACITY;i++)waves.push({live:false,fading:false,blocked:false,actionId:null,serial:0,
   ox:0,oy:0,oz:0,fx:0,fz:1,px:1,pz:0,start:0,along:0,end:0,lift:0,goal:0,air:0,cos:1,sin:0,span:1,depth:1,reach:1,band:BAND,thrust:false,
-  damage:0,hitsLeft:0,hits:0,age:0,fadeAge:0,seed:0,scar:0,scarLength:0,heights:new Float32Array(STATIONS),stations:0,
+  damage:0,hitsLeft:0,hits:0,age:0,delay:0,width:1,fadeAge:0,seed:0,scar:0,scarLength:0,heights:new Float32Array(STATIONS),stations:0,
   struck:new Array(8).fill(null),struckCount:0,melee:new Array(8).fill(null),meleeCount:0,window:null});
  // Melee hits before release go to the upcoming wave; an in-flight wave keeps its own
  // exclusions when the next swing starts (including the follow-cut of the same action).
  const melee=new Array(8).fill(null);let meleeCount=0,meleeWindow=null;
  const from={x:0,y:0,z:0},to={x:0,y:0,z:0},burstAt={x:0,y:0,z:0};
- let watch=null,lastClip=Infinity,serial=0,live=0,drawn=0,disposed=false,striking=false,firstStrike=false;
+ let watch=null,watchHeading=0,lastClip=Infinity,serial=0,live=0,drawn=0,disposed=false,striking=false,firstStrike=false;
  const stats={fired:0,hits:0,blocked:0,bursts:0,kills:0};
 
  let ready=false;
@@ -202,38 +201,42 @@ export function createSwordWave({scene,ground=()=>NaN,clear=()=>true,encounters=
   if(w.scar&&w.scarLength>0&&w.along<w.start+w.scarLength-.05)onScarTrim?.(w.scar,(w.along-w.start)/w.scarLength);
  }
 
- function fire(swing,state,actionId,blade,feet,heading,level,attackBonus,strikeLift){
+ function fire(swing,state,actionId,blade,feet,heading,level,attackBonus,strikeLift,burstPath){
   const stats_=swordWaveStats(level);if(!stats_)return false;
   const window=strikeWindow(state,swing.window);
-  const blow=window?boostSwordStrike(window,attackBonus).damage:0,damage=waveDamage(blow,level);
+  const blow=swing.burstIndex!=null?window.burst[swing.burstIndex]+attackBonus:boostSwordStrike(window,attackBonus).damage;
+  const damage=waveDamage(blow,level);
   const fx=Math.sin(heading),fz=Math.cos(heading),tip=blade?.[1];
   let start=WAVE_FLIGHT.startMin,lift=WAVE_FLIGHT.cruise;
   if(tip){
    start=Math.max(WAVE_FLIGHT.startMin,Math.min(WAVE_FLIGHT.startMax,(tip[0]-feet.x)*fx+(tip[2]-feet.z)*fz));
    lift=Math.max(.4,Math.min(2.6,tip[1]-feet.y));
   }
-  let base=ground(feet.x,feet.z);if(!Number.isFinite(base))base=feet.y;
+  let base=burstPath?burstPath.heights[0]:ground(feet.x,feet.z);if(!Number.isFinite(base))base=feet.y;
   // Melee uses a blade projected down by the jump lift. Restore that height for the
   // projectile's visible arc and its collision band, including a high second jump.
   const air=Math.max(0,feet.y-base)+Math.max(0,strikeLift),far=start+stats_.range;
-  const w=take();serial++;stats.fired++;
+  const w=take();serial++;
   w.heights[0]=base;w.stations=1;
   let end=far,previous=base;
-  for(let k=1;k<STATIONS;k++){
-   const d=k*STATION;
-   let h=ground(feet.x+fx*d,feet.z+fz*d);if(!Number.isFinite(h))h=previous;
-   // A ledge or a bank too steep for the wave ends it before the step.
-   if(Math.abs(h-previous)>LEDGE){end=Math.min(end,(k-1)*STATION);break;}
-   w.heights[k]=h;w.stations=k+1;previous=h;
-   if(d>=far)break;
-  }
-  // Walls, rocks and trees on the line: the far end comes back to the warrior's side of them.
-  from.x=feet.x;from.y=feet.y;from.z=feet.z;
-  const point=t=>{to.x=feet.x+fx*end*t;to.z=feet.z+fz*end*t;to.y=heightAt(w,end*t);return to;};
-  if(!clear(from,point(1))){
-   let low=0,high=1;
-   for(let i=0;i<8;i++){const mid=(low+high)/2;if(clear(from,point(mid)))low=mid;else high=mid;}
-   end*=low;
+  if(burstPath){
+   w.stations=burstPath.stations;w.heights.set(burstPath.heights);end=burstPath.end;
+  }else{
+   for(let k=1;k<STATIONS;k++){
+    const d=k*STATION;
+    let h=ground(feet.x+fx*d,feet.z+fz*d);if(!Number.isFinite(h))h=previous;
+    if(Math.abs(h-previous)>LEDGE){end=Math.min(end,(k-1)*STATION);break;}
+    w.heights[k]=h;w.stations=k+1;previous=h;
+    if(d>=far)break;
+   }
+   // Clip the common path once for the whole burst.
+   from.x=feet.x;from.y=feet.y;from.z=feet.z;
+   const point=t=>{to.x=feet.x+fx*end*t;to.z=feet.z+fz*end*t;to.y=heightAt(w,end*t);return to;};
+   if(!clear(from,point(1))){
+    let low=0,high=1;
+    for(let i=0;i<8;i++){const mid=(low+high)/2;if(clear(from,point(mid)))low=mid;else high=mid;}
+    end*=low;
+   }
   }
   w.live=true;w.fading=false;w.blocked=end<far-1e-3;w.actionId=actionId;w.serial=serial;
   w.window=swing.window;
@@ -245,22 +248,27 @@ export function createSwordWave({scene,ground=()=>NaN,clear=()=>true,encounters=
   w.start=start;w.along=Math.min(start,end);w.end=end;w.air=air;w.goal=air+WAVE_FLIGHT.cruise;w.lift=air+lift;
   w.cos=Math.cos(swing.roll);w.sin=Math.sin(swing.roll);w.thrust=!!swing.thrust;
   w.span=w.thrust?WAVE_FLIGHT.thrustSpan:WAVE_FLIGHT.span;w.depth=ARC_DEPTH*(w.thrust?1.6:1);
-  w.reach=Math.max(NARROW,w.span*Math.abs(w.cos));w.band=BAND+w.span*Math.abs(w.sin);
+  w.width=stats_.width;w.reach=w.width*Math.max(NARROW,w.span*Math.abs(w.cos));w.band=BAND+w.span*Math.abs(w.sin);
   w.damage=damage;w.hitsLeft=stats_.hits;w.hits=0;w.age=0;w.fadeAge=0;w.seed=(serial*.618034)%1;
-  w.scar=0;w.scarLength=0;
-  if(end<=start+.05){
+  w.scar=0;w.scarLength=0;w.delay=swing.delay??0;
+  if(!w.delay)launch(w,true);
+  return w;
+ }
+ function launch(w,scar){
+  stats.fired++;
+  if(w.end<=w.start+.05){
    // The blade is already at a wall: the light breaks there.
-   stats.blocked++;w.along=Math.max(0,end-.05);finish(w);
+   stats.blocked++;w.along=Math.max(0,w.end-.05);finish(w);
   }else{
    if(w.blocked)stats.blocked++;
    // A wave low over the ground cuts a scar along its path, opening at its own speed.
-   if(air<.6&&onScar){
-    from.y=base;
-    const id=onScar(from,heading,start,end-start,(end-start)/WAVE_FLIGHT.speed);
-    if(id){w.scar=id;w.scarLength=end-start;}
+   if(scar&&w.air<.6&&onScar){
+    from.x=w.ox;from.y=w.heights[0];from.z=w.oz;
+    const length=w.end-w.start;
+    const id=onScar(from,Math.atan2(w.fx,w.fz),w.start,length,length/WAVE_FLIGHT.speed);
+    if(id){w.scar=id;w.scarLength=length;}
    }
   }
-  return true;
  }
 
  // The foes the wave passes between `before` and `after` (fronts along its line), nearest first.
@@ -278,7 +286,7 @@ export function createSwordWave({scene,ground=()=>NaN,clear=()=>true,encounters=
     const r=Number.isFinite(e.radius)?e.radius:.5;
     if(Math.abs(across)>w.reach+r)continue;
     // The horns trail behind the front: a foe to the side is met a little later.
-    const side=Math.min(1,Math.abs(across)/Math.max(w.span,.01)),lag=w.depth*side*side*w.span;
+    const side=Math.min(1,Math.abs(across)/(w.span*w.width)),lag=w.depth*side*side*w.span;
     if(along+r<before-lag||along-r>after-lag)continue;
     if(along<w.start-r||(w.blocked&&along>w.end))continue;
     const y=heightAt(w,along)+w.lift,feet=p.y,top=feet+Math.max(1,e.height??1.8);
@@ -319,7 +327,7 @@ export function createSwordWave({scene,ground=()=>NaN,clear=()=>true,encounters=
   let n=0;
   minimum.set(Infinity,Infinity,Infinity);maximum.set(-Infinity,-Infinity,-Infinity);
   for(let i=0;i<waves.length;i++){
-   const w=waves[i];if(!w.live)continue;
+   const w=waves[i];if(!w.live||w.delay>0)continue;
    const fade=w.fading?unit(1-w.fadeAge/WAVE_FLIGHT.burst):1;
    const tail=w.blocked?1:unit((w.end-w.along)/1.2)*.85+.15;
    const alpha=unit((w.age+.016)/.04)*fade*(w.fading?1:tail);
@@ -328,12 +336,12 @@ export function createSwordWave({scene,ground=()=>NaN,clear=()=>true,encounters=
    const x=w.ox+w.fx*w.along,z=w.oz+w.fz*w.along,y=heightAt(w,w.along)+w.lift;
    const m=n*16,c=w.cos,s=w.sin;
    // Rows: the crescent's span axis (left turned toward up by the roll), its thickness axis, forward.
-   matrices[m]=w.px*c*sx;matrices[m+1]=s*sx;matrices[m+2]=w.pz*c*sx;matrices[m+3]=0;
-   matrices[m+4]=-w.px*s*sy;matrices[m+5]=c*sy;matrices[m+6]=-w.pz*s*sy;matrices[m+7]=0;
+   matrices[m]=w.px*c*sx*w.width;matrices[m+1]=s*sx;matrices[m+2]=w.pz*c*sx*w.width;matrices[m+3]=0;
+   matrices[m+4]=-w.px*s*sy*w.width;matrices[m+5]=c*sy;matrices[m+6]=-w.pz*s*sy*w.width;matrices[m+7]=0;
    matrices[m+8]=w.fx*sz;matrices[m+9]=0;matrices[m+10]=w.fz*sz;matrices[m+11]=0;
    matrices[m+12]=x;matrices[m+13]=y;matrices[m+14]=z;matrices[m+15]=1;
    const k=n*4;info[k]=alpha;info[k+1]=w.age;info[k+2]=w.seed;info[k+3]=w.thrust?1:0;
-   const r=sx+sz;
+   const r=sx*w.width+sz;
    minimum.minimizeInPlaceFromFloats(x-r,y-r,z-r);maximum.maximizeInPlaceFromFloats(x+r,y+r,z+r);
    n++;
   }
@@ -367,21 +375,25 @@ export function createSwordWave({scene,ground=()=>NaN,clear=()=>true,encounters=
   // level: the skill's rank (0: nothing); attackBonus: the sword's attack added to the swing's damage.
   strike(result,blade,feet,heading,level,attackBonus=0,strikeLift=0){
    const swings=result&&WAVE_SWINGS[result.state];
-   if(disposed||!swings||result.actionId==null||result.staggered||result.captured||!(level>0)||!feet){
+   if(disposed||!swings||result.greatAttack||result.actionId==null||result.staggered||result.captured||!(level>0)||!feet){
     if(meleeCount){melee.fill(null,0,meleeCount);meleeCount=0;}
     watch=null;meleeWindow=null;return 0;
    }
    if(watch!==result.actionId){
     watch=result.actionId;lastClip=-Infinity;meleeWindow=null;
+    watchHeading=Number.isFinite(result.waveHeading)?result.waveHeading:heading;
    }
-   const clip=result.clipTime??0;let fired=0;
+   const clip=result.clipTime??0;let fired=0,burstPath=null;
    for(let i=0;i<swings.length;i++){
     const swing=swings[i];
-    const windowStart=PLAYER_STRIKES[result.state][i].from;
-    if(meleeWindow===null||(i>0&&lastClip<windowStart&&clip>=windowStart)){
+    const windowStart=strikeWindow(result.state,swing.window).from;
+    if(meleeWindow===null||(swing.window!==meleeWindow&&lastClip<windowStart&&clip>=windowStart)){
      melee.fill(null,0,meleeCount);meleeCount=0;meleeWindow=swing.window;
     }
-    if(lastClip<swing.at&&clip>=swing.at&&fire(swing,result.state,result.actionId,blade,feet,heading,level,attackBonus,strikeLift))fired++;
+    if(lastClip<swing.at&&clip>=swing.at){
+     const w=fire(swing,result.state,result.actionId,blade,feet,watchHeading,level,attackBonus,strikeLift,burstPath);
+     if(w){fired++;if(swing.burstIndex===0)burstPath=w;}
+    }
    }
    lastClip=clip;
    // Shown in this very frame (strikeFrame runs after the animations, before the meshes are drawn).
@@ -408,9 +420,16 @@ export function createSwordWave({scene,ground=()=>NaN,clear=()=>true,encounters=
      if(w.fadeAge>=WAVE_FLIGHT.burst){release(w);continue;}
      live++;continue;
     }
-    w.age+=step;
-    w.lift+=(w.goal-w.lift)*(1-Math.exp(-step/WAVE_FLIGHT.settle));
-    const before=w.along,after=Math.min(w.end,before+WAVE_FLIGHT.speed*step);
+    let flightStep=step;
+    if(w.delay>0){
+     const delay=w.delay;w.delay=Math.max(0,delay-step);
+     if(w.delay>1e-9){live++;continue;}
+     w.delay=0;launch(w,false);flightStep=Math.max(0,step-delay);
+     if(w.fading){live++;continue;}
+    }
+    w.age+=flightStep;
+    w.lift+=(w.goal-w.lift)*(1-Math.exp(-flightStep/WAVE_FLIGHT.settle));
+    const before=w.along,after=Math.min(w.end,before+WAVE_FLIGHT.speed*flightStep);
     if(after>before)sweep(w,before,after);
     w.along=Math.min(after,w.end);
     if(w.along>=w.end-1e-6)finish(w);
@@ -426,17 +445,17 @@ export function createSwordWave({scene,ground=()=>NaN,clear=()=>true,encounters=
    live=0;write();
   },
   inspect(){
-   let flying=0,fading=0;
-   for(const w of waves)if(w.live){if(w.fading)fading++;else flying++;}
-   return {...stats,flying,fading,ready,enabled:mesh.isEnabled(false),instances:mesh.thinInstanceCount,
+   let flying=0,fading=0,pending=0;
+   for(const w of waves)if(w.live){if(w.delay>0)pending++;else if(w.fading)fading++;else flying++;}
+   return {...stats,flying,fading,pending,ready,enabled:mesh.isEnabled(false),instances:mesh.thinInstanceCount,
     vertices:mesh.getTotalVertices(),indices:mesh.getTotalIndices(),capacity:SWORD_WAVE_CAPACITY};
   },
   // Read-only view of the slots (tests, QA): front point, heading, roll and damage.
   waves(){
    const out=[];
-   for(const w of waves)if(w.live)out.push({actionId:w.actionId,x:w.ox+w.fx*w.along,y:heightAt(w,w.along)+w.lift,z:w.oz+w.fz*w.along,
+   for(const w of waves)if(w.live&&w.delay===0)out.push({actionId:w.actionId,x:w.ox+w.fx*w.along,y:heightAt(w,w.along)+w.lift,z:w.oz+w.fz*w.along,
     along:w.along,start:w.start,end:w.end,heading:Math.atan2(w.fx,w.fz),roll:Math.atan2(w.sin,w.cos),thrust:w.thrust,damage:w.damage,
-    hitsLeft:w.hitsLeft,hits:w.hits,blocked:w.blocked,fading:w.fading,span:w.span});
+    hitsLeft:w.hitsLeft,hits:w.hits,blocked:w.blocked,fading:w.fading,span:w.span,width:w.width,reach:w.reach});
    return out;
   },
   dispose,

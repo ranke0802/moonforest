@@ -57,7 +57,7 @@ export function whipWeight(state,clipTime){
 export function elbowLimit(angle){return angle>=0?angle:-ELBOW_LIMIT*(1-Math.exp(angle/ELBOW_LIMIT));}
 
 // Babylon keys of one node's rotation in a group, sampled at a clip time (slerp between keys).
-function sampleKeys(keys,frame,out){
+export function sampleRotationKeys(keys,frame,out){
  const last=keys.length-1;
  if(frame<=keys[0].frame)return out.copyFrom(keys[0].value);
  if(frame>=keys[last].frame)return out.copyFrom(keys[last].value);
@@ -183,7 +183,7 @@ export function createStrikeWhip({scene}){
      const row=chain[i],keys=clip.chain[i],slot=slots[i];
      if(!keys||lag===0){slot.offset.set(0,0,0,1);continue;}
      const fps=clip.fps,at=clip.from+t*fps,warped=clip.from+Math.max(0,t-row.lag*lag)*fps;
-     sampleKeys(keys,at,scratch.a);sampleKeys(keys,warped,scratch.b);
+     sampleRotationKeys(keys,at,scratch.a);sampleRotationKeys(keys,warped,scratch.b);
      // offset = q(t)^-1 * q(tau): what the warp changes, applied on whatever the pose is now.
      Quaternion.InverseToRef(scratch.a,scratch.c);scratch.c.multiplyToRef(scratch.b,slot.offset);
      row.node.rotationQuaternion.multiplyToRef(slot.offset,scratch.d);

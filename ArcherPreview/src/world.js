@@ -25,6 +25,7 @@ import {villageOutskirtsSkirtHeight} from './village-outskirts-skirt.js';
 import {createGreatPlainsTerrain,createGreatPlainsV03Terrain} from './great-plains-terrain.js';
 import {configurePlainsDecor} from './great-plains-decor.js';
 import {settlementPlacements} from './v03/settlement-scenery.js';
+import {CAVE_BREACH_OBSTACLE,createCaveBreachOccluder} from './v03/data/destructibles.js';
 import {fitOutdoorRockBodies} from './scenery-rock-bodies.js';
 import {retainMapEffect} from './map-shader-cache.js';
 import {CAVE_PLACEMENTS,caveObstacles} from './witch-cave-layout.js';
@@ -50,7 +51,10 @@ function villageWithOutskirts(){
 function mapPlacements(mapId){return mapId==='great-plains'?plainsPlacements():mapId==='witch-cave'?CAVE_PLACEMENTS:mapId==='monster-forest'?FOREST_PLACEMENTS:villageWithOutskirts();}
 export function mapScenePlacements(mapId,gameplayV03=false){const base=mapPlacements(mapId);return gameplayV03?settlementPlacements(mapId,base):base;}
 function installSettlementLayout(world){
-  if(world.gameplayV03)world.placements=settlementPlacements(world.mapId,world.placements);
+  if(world.gameplayV03){
+    world.placements=settlementPlacements(world.mapId,world.placements);
+    world.terrain.destructibleWall=world.cave?createCaveBreachOccluder(world.terrain):null;
+  }
 }
 const caveTrainingSpawn={x:-39,z:39};
 // Cover the 240% desktop fog end from the playable rim plus the normal maximum
@@ -72,6 +76,7 @@ export function mapNavigation({cave,forest,plains,village,placements,gameplayV03
   const training=gameplayV03?[]:TRAINING_OBSTACLES.map(o=>plains?{...o,x:-55,z:37}:cave?{...o,x:caveTrainingSpawn.x,z:caveTrainingSpawn.z}:o);
   if(gameplayV03&&placements&&!cave)fitOutdoorRockBodies(obstacles,placements);
   const Navigation=cave?CaveNavigation:village?VillageNavigation:ArenaNavigation;
+  if(gameplayV03&&cave)obstacles.push(CAVE_BREACH_OBSTACLE);
   const navigation=new Navigation([...obstacles,...training]);
   // 0.3 builds its route grids on the faster, byte-identical path (village-navigation.js).
   if(gameplayV03)navigation.fastRouteGrids=true;
