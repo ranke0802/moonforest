@@ -34,6 +34,9 @@ export const JUMP=Object.freeze({
   plungeHold:.2,plungeHangSeconds:.08,plungeSpeed:16,plungeCarry:.25,plungeRecoverySeconds:.32,
   plungeRadius:1.6,plungeDamage:36,
   stamina:Object.freeze({jump:0,doubleJump:5,plunge:25}),
+  // Chain of Light flights (v03/light-chain.js): a fall from higher than this (metres) after the
+  // chain lets go lands in a roll (breakfall) in the travel direction, never a hard landing.
+  breakfallHeight:.6,
 });
 
 // Clip time on the existing Sword_Judgment clip while no Jump_Plunge clips are present:
@@ -58,7 +61,7 @@ export class WarriorJump{
     // What the frame reads (pose layer, camera, effects). Reused every frame.
     this.view={phase:'ground',airborne:false,height:0,vy:0,airTime:0,phaseTime:0,crouch:0,tuck:0,land:0,landStrength:1,
       flipping:false,flipAngle:0,flipProgress:0,plunge:null,plungeTime:0,dx:0,dz:0,
-      takeoffSerial:0,doubleSerial:0,landingSerial:0,impactSerial:0,headingX:0,headingZ:1,landingSpeed:0,landingPlunge:false,impactStrength:0};
+      takeoffSerial:0,doubleSerial:0,landingSerial:0,impactSerial:0,headingX:0,headingZ:1,landingSpeed:0,landingPlunge:false,impactStrength:0,carried:false};
     this.impact=new PlungeImpact();
     this.takeoffSerial=0;this.doubleSerial=0;this.landingSerial=0;this.impactSerial=0;
     this.reset();
@@ -69,7 +72,23 @@ export class WarriorJump{
     this.headingX=0;this.headingZ=1;this.plunge=null;this.plungeTime=0;this.plungeFrom=0;this.plungeClip=0;
     this.landingSpeed=0;this.landingPlunge=false;this.landStrength=1;this.impactStrength=0;
     this.inputX=0;this.inputZ=0;this.inputMagnitude=0;this.dx=0;this.dz=0;this.peak=0;this.quietLanding=false;
+    this.carried=false;this.chainFlight=false;this.breakfall=false;this.breakfallX=0;this.breakfallZ=1;
   }
+  // 0.3 Chain of Light: the chain carries the warrior (v03/light-chain.js). It sets the height above
+  // the ground anchor and the velocity every frame and moves the anchor itself through navigation;
+  // while carried there is no gravity, no steering and no landing. The air rules (one slash, the
+  // plunge, the guard) are the jump's own.
+  carry(height,vx=0,vy=0,vz=0){
+    if(this.phase!=='air'){
+      this.phase='air';this.phaseTime=0;this.airTime=0;this.doubleUsed=false;this.airSlashUsed=false;this.plunge=null;this.buffer=0;
+      this.flipping=false;this.flipTime=0;this.flipFinish=false;this.flipRate=0;this.peak=0;
+    }
+    this.carried=true;this.chainFlight=true;this.quietLanding=false;
+    this.height=Math.max(0,height);this.vx=vx;this.vy=vy;this.vz=vz;
+    if(Math.hypot(vx,vz)>.5){const speed=Math.hypot(vx,vz);this.headingX=vx/speed;this.headingZ=vz/speed;}
+  }
+  // The chain lets go: gravity from here, the velocity carries on; the fall is measured from here.
+  uncarry(){if(!this.carried)return;this.carried=false;this.peak=this.height;}
   get airborne(){return this.phase==='crouch'||this.phase==='air';}
   // Feet off the ground (the crouch has not left it yet).
   get flying(){return this.phase==='air';}
@@ -87,7 +106,8 @@ export class WarriorJump{
   // a capture (the grab owns the warrior's altitude) puts him on the ground at once.
   interrupt(kind){
     this.plunge=null;this.buffer=0;this.flipping=false;this.flipTime=0;this.flipFinish=false;this.flipRate=0;
-    if(kind==='capture'){if(this.airborne||this.phase==='land')this.phase='ground';this.height=0;this.vy=0;this.vx=this.vz=0;this.phaseTime=0;return;}
+    if(this.carried){this.carried=false;this.peak=this.height;}
+    if(kind==='capture'){this.chainFlight=false;if(this.airborne||this.phase==='land')this.phase='ground';this.height=0;this.vy=0;this.vx=this.vz=0;this.phaseTime=0;return;}
     if(this.phase==='crouch'){this.phase='ground';this.phaseTime=0;return;}
     if(this.phase==='land'){this.phase='ground';this.phaseTime=0;return;}
     if(this.phase==='air'){if(this.vy>0)this.vy=0;this.quietLanding=true;}
@@ -110,6 +130,7 @@ export class WarriorJump{
   // Vertical travel for t seconds. Returns true when the feet touch the terrain.
   fly(t){
     this.airTime+=t;this.phaseTime+=t;
+    if(this.carried)return false;
     if(this.plunge==='hang'){
       const before=this.plungeTime;this.plungeTime+=t;
       const hang=Math.min(t,Math.max(0,JUMP.plungeHangSeconds-before));this.vy=0;t-=hang;
@@ -124,6 +145,13 @@ export class WarriorJump{
   }
   land(){
     this.landingSpeed=Math.max(0,-this.vy);const plunged=this.plunge==='dive'||this.plunge==='hang';
+    // A chain flight's fall: from high enough, a roll on in the travel direction (warrior-v2.js startBreakfall).
+    const roll=this.chainFlight&&!plunged&&this.peak>JUMP.breakfallHeight;
+    if(roll){
+      const speed=Math.hypot(this.vx,this.vz);
+      if(speed>.3){this.breakfallX=this.vx/speed;this.breakfallZ=this.vz/speed;}else{this.breakfallX=this.headingX;this.breakfallZ=this.headingZ;}
+    }
+    this.breakfall=roll;this.chainFlight=false;
     this.height=0;this.vy=0;this.vx=0;this.vz=0;this.phaseTime=0;
     this.doubleUsed=false;this.airSlashUsed=false;this.flipping=false;this.flipTime=0;this.flipFinish=false;this.flipRate=0;
     this.landingPlunge=plunged;this.landingSerial++;
@@ -131,7 +159,7 @@ export class WarriorJump{
     if(plunged){
       this.plunge='land';this.plungeTime=0;this.phase='ground';
       this.impactStrength=Math.max(.4,Math.min(1,.4+.6*this.plungeFrom/JUMP.apex));this.impactSerial++;
-    }else this.phase=this.quietLanding?'ground':'land';
+    }else this.phase=this.quietLanding||roll?'ground':'land';
     this.quietLanding=false;
   }
   // Air control: bend the air velocity toward the stick at the carried ground speed.
@@ -176,7 +204,8 @@ export class WarriorJump{
     const land=this.phase==='land'?clamp01(1-this.phaseTime/JUMP.landSeconds):0;v.land=land*land*(3-2*land);v.landStrength=this.landStrength;
     v.flipping=this.flipping;v.flipAngle=this.flipAngle();v.flipProgress=this.flipping?clamp01(this.flipTime/JUMP.flipSeconds):0;
     v.plunge=this.plunge;v.plungeTime=this.plungeTime;
-    v.dx=this.phase==='air'?this.vx*dt:0;v.dz=this.phase==='air'?this.vz*dt:0;this.dx=v.dx;this.dz=v.dz;
+    // Carried by the chain, the chain moves the anchor itself.
+    v.dx=this.phase==='air'&&!this.carried?this.vx*dt:0;v.dz=this.phase==='air'&&!this.carried?this.vz*dt:0;this.dx=v.dx;this.dz=v.dz;v.carried=this.carried;
     v.takeoffSerial=this.takeoffSerial;v.doubleSerial=this.doubleSerial;v.landingSerial=this.landingSerial;v.impactSerial=this.impactSerial;
     v.headingX=this.headingX;v.headingZ=this.headingZ;v.landingSpeed=this.landingSpeed;v.landingPlunge=this.landingPlunge;v.impactStrength=this.impactStrength;
     return v;

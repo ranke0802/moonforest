@@ -180,6 +180,8 @@ export function setupV03(api){
  let lightChain=null,chainScene=null,chainCave=false,chainFailedScene=null,offhand=null,offhandArmor=null;
  const chainHud=createChainHud(root);
  const chainWanted=()=>!state.disposed&&state.screen==='play'&&TOWN_ITEMS[offhand]?.chain===true;
+ // No throw or aim in a cutscene, a dialogue or behind a gate (riding: main.js dismounts first).
+ const chainCan=()=>state.screen==='play'&&!story.sceneActive&&!story.cutActive&&!story.dialogueOpen&&!gate.active;
  function dropChain(){lightChain?.dispose();lightChain=null;chainScene=null;}
  function syncChain(){
   const scene=api.world?.scene,cave=!!api.world?.cave,wanted=chainWanted()&&!!scene?.getEngine&&!scene.isDisposed;
@@ -187,7 +189,7 @@ export function setupV03(api){
   if(!wanted||lightChain||chainFailedScene===scene)return;
   try{
    lightChain=createLightChain({scene,cave,battle,getWorld:()=>api.world,getPlayer:()=>api.getPlayer?.()??null,getController:()=>api.getController?.()??null,
-    getHand:()=>battle?.playerNodes?.['mixamorig:LeftHand']??null,getLift:()=>api.getPlayer?.()?.metadata?.saddleOffset??null,
+    getHand:()=>battle?.playerNodes?.['mixamorig:LeftHand']??null,getCamera:()=>api.world?.camera??null,
     lockFoe:()=>combatTarget.chainFoe??combatTarget.foe,noteFoe:foe=>combatTarget.note('enemy',foe),
     findScenery:(world,origin,fx,fz,range,cosHalf)=>findSceneryHook(world,origin,fx,fz,{range,cosHalf}),
     constrainPlayer:api.constrainPlayer??null,playerRadius:()=>api.playerRadius?.()??.34,armor:()=>offhandArmor,
@@ -830,9 +832,17 @@ export function setupV03(api){
   // The shield slot (town-services apply): the Chain of Light takes the shield button.
   setOffhand(id,armor=null){offhand=id??null;offhandArmor=armor??null;syncChain();},
   get chainEquipped(){return !!lightChain?.equipped;},
-  // main.js, the shield button with the chain worn: true when a throw began.
-  castChain(){return state.screen==='play'&&!story.sceneActive&&lightChain?.press()===true;},
-  // main.js, each simulated frame after the warrior moved and before the foes do.
+  // main.js, the shield button with the chain worn. A tap (the button activated from the keyboard):
+  // true when a throw began. press/release/cancel: the held button (F, the touch button); a press
+  // held past CHAIN_RULES.holdSeconds aims, its release throws. drag: the finger on the button moved;
+  // true when that turns the camera.
+  castChain(){return chainCan()&&lightChain?.tap()===true;},
+  chainPress(source){return chainCan()&&lightChain?.press(source)===true;},
+  chainRelease(source){return lightChain?.release(source)===true;},
+  chainCancel(source){return lightChain?.cancel(source)===true;},
+  chainDrag(dx,dy){return chainCan()&&lightChain?.drag(dx,dy)===true;},
+  get chainAiming(){return !!lightChain?.aiming;},
+  // main.js, each simulated frame before the warrior's own step and before the foes move.
   chainFrame(dt){lightChain?.update(dt);},
   leaveChainMap(){dropChain();},
   prepareChain(){syncChain();},
@@ -875,7 +885,11 @@ export function setupV03(api){
   story,
   get pilotMovement(){return state.attract?pilot.movement:null;},
   // Tutorial gate for main.js actions; everything is allowed outside play.
-  allows(kind){return state.screen!=='play'||story.allows(kind);},
+  allows(kind){
+   // Aiming the chain from the ground plants the feet (no strafe motion to show a walk sideways).
+   if(kind==='move'&&state.screen==='play'&&lightChain?.aiming&&!lightChain.flying&&!lightChain.hanging)return false;
+   return state.screen!=='play'||story.allows(kind);
+  },
   // Cutscene camera target and short slow motion (read by main.js each frame).
   get cameraFocus(){return state.screen==='play'?story.cameraFocus:null;},
   get holdsPlayer(){return state.screen==='play'&&story.holdsPlayer===true;},
@@ -909,7 +923,7 @@ export function setupV03(api){
    if(s.failed&&!state.failed){fail();return;}
    if(s.ready)bindCape();
    if(lightChain?chainScene!==api.world?.scene||!chainWanted():s.ready&&chainWanted())syncChain();
-   chainHud.update(!!lightChain?.equipped,lightChain?.cooldownRatio??0,dt);
+   chainHud.update(!!lightChain?.equipped,lightChain?.cooldownRatio??0,dt,!!lightChain?.aiming&&chainCan(),lightChain?.aimHook??'miss');
    // 0.3's own effects (level-up, forge, horse) are fetched once the first loading card has closed, whatever the entry.
    if(!state.soundsAdded&&s.ready&&!html.dataset.loading){state.soundsAdded=true;try{api.addSounds?.(V03_SOUNDS);}catch(error){console.warn('[MoonForest 0.3] sounds unavailable',error);}}
    if(state.screen==='title'){

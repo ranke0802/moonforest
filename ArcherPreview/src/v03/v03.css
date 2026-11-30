@@ -936,6 +936,16 @@ html[data-v03-combat] .v03-quest-held{display:-webkit-box;-webkit-box-orient:ver
 #guard-button>.v03-chain-badge>.v03-chain-cool{position:absolute;inset:0;display:block;background:#090a14c4;transform-origin:50% 100%}
 #guard-button>.v03-chain-badge>.v03-chain-cool[hidden]{display:none}
 #app[data-raster-hud][data-hud-input=pc] #guard-button>.v03-chain-badge{left:20px;width:28px;height:28px}
+/* Chain of Light aim (chain-hud.js): a 34px crosshair at the screen centre, only while a press is held. */
+#app>.v03-chain-aim{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;display:block;pointer-events:none;z-index:3}
+#app>.v03-chain-aim[hidden]{display:none}
+#app>.v03-chain-aim>b{position:absolute;display:block;background:#e9e4f7;box-shadow:0 0 0 1px #100e1ab0;border-radius:1px;opacity:.72}
+#app>.v03-chain-aim>.v03-chain-aim-n{left:16px;top:0;width:2px;height:10px}
+#app>.v03-chain-aim>.v03-chain-aim-s{left:16px;bottom:0;width:2px;height:10px}
+#app>.v03-chain-aim>.v03-chain-aim-w{top:16px;left:0;width:10px;height:2px}
+#app>.v03-chain-aim>.v03-chain-aim-e{top:16px;right:0;width:10px;height:2px}
+#app>.v03-chain-aim>.v03-chain-aim-c{left:15px;top:15px;width:4px;height:4px;border-radius:50%}
+#app>.v03-chain-aim:is([data-hook=foe],[data-hook=hook])>b{background:#ffd76a;opacity:1}
 
 /* 0.3 jump (2026-11-30): touch only, a small disc left of the dodge button; every other button keeps
    its place. PC jumps with Space (key hints). Press feedback is transform/opacity on the small face. */

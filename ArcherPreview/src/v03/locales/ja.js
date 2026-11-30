@@ -87,7 +87,7 @@ export default {
   'char.potionNote':'{seconds}秒間、毎秒最大{amount}の体力を回復します。','item.field-sword':'野戦の長剣','item.oathblade':'誓いの剣','item.violet-blade':'銀の誓いの剣','item.bronze-blade':'青銅の誓いの剣',
   'item.wolf-blade':'狼牙の剣','item.goblin-cleaver':'ゴブリンの鉈','item.hunter-knife':'追跡者の長ナイフ','item.ritual-blade':'呪術師の儀式剣','item.war-blade':'ホブゴブリンの戦剣','item.rust-blade':'錆びた曲刀',
   'item.alpha-wolf-fang':'群れの長の牙','item.alpha-fang-blade':'群れの長の牙剣',
-  'item.light-chain':'光の鎖','item.usage.light-chain':'盾の枠に装備します。盾ボタンで鎖を投げ、魔物を縛ります。重さを比べて引き寄せるか、こちらが引き寄せられます。木や岩に掛けるとそこへ飛び移ります。装備中は防御も盾押しもできません。','item.note.light-chain':'投げて縛り、引き寄せる鎖 · 再使用 {seconds}秒','chain.buttonTitle':'光の鎖を投げる · 再使用 {seconds}秒 · F','chain.buttonAria':'{name}を投げる',
+  'item.light-chain':'光の鎖','item.usage.light-chain':'盾の枠に装備します。盾ボタンを短く押すと鎖を投げて魔物を縛り、重さを比べて引き寄せるか、こちらが引き寄せられます。長押しすると画面の中央に照準が出て、離すとそこへ30メートルまで飛び、魔物・木・岩・壁・地面に掛かって高い所へも上がります。飛んでいる間にもう一度押すと見ている方へすぐ投げ直し、押し続けるとその場にぶら下がります。装備中は防御も盾押しもできません。','item.note.light-chain':'投げて縛り、引き寄せる鎖 · 再使用 {seconds}秒','chain.buttonTitle':'光の鎖 · 短押しで投げる · 長押しで照準 · 再使用 {seconds}秒 · F','chain.keyHint':'J 攻撃 · 長押しで審判 · F 鎖 · 長押しで照準 · Space ジャンプ · Shift 短押しで回避 / 長押しで疾走','chain.buttonAria':'{name}を投げる',
   'item.ghoul-blade':'グールの鉈','item.raider-dagger':'略奪者の短剣','item.field-bow':'斥候の野戦弓','item.crooked-staff':'ルーンの杖','item.spiked-club':'ホブゴブリンの戦棍','item.cave-claw':'黒熊の爪剣',
   'item.cave-fang':'黒狼の牙剣','item.field-shield':'野戦の盾','item.oak-shield':'樫の盾','item.silver-shield':'銀の盾','item.leather-coat':'革の鎧','item.hunter-coat':'狩人の外套',
   'item.guard-armor':'衛兵の鎧','item.potion':'回復薬','item.stamina-tonic':'スタミナ強壮剤','item.bear-bile':'熊の胆','item.moon-herb':'月露草','item.boar-meat':'猪肉','item.boar-tusk':'猪の牙',

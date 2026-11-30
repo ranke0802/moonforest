@@ -45,6 +45,8 @@ export class WarriorV2Controller {
     // 0.3 (v03/warrior-jump.js): enableJump() gives the controller a jump; 0.2 never does.
     // doubleJumpLevel: the learned double jump (skill points, like greatAttackLevel).
     this.jump=null;this.doubleJumpLevel=0;
+    // The last breakfall roll (startBreakfall): its world direction and a counter main.js follows.
+    this.breakfallSerial=0;this.breakfallX=0;this.breakfallZ=1;
   }
   enableJump(){this.jump??=new WarriorJump();return this.jump;}
   get airborne(){return !!this.jump?.airborne;}
@@ -52,7 +54,7 @@ export class WarriorV2Controller {
   // double jump when learned (once per jump). direction: the roll's unit world direction {x,z}.
   requestJump(direction){
     const j=this.jump;
-    if(!j||this.dead||this.captured||this.knockedDown||this.groggy)return false;
+    if(!j||this.dead||this.captured||this.knockedDown||this.groggy||j.carried)return false;
     if(j.airborne){
       if(j.phase!=='air'||!(this.doubleJumpLevel>0)||j.doubleUsed||j.plunge||this.staggerRemaining>0)return false;
       if(!this.spendStamina('doubleJump',JUMP.stamina.doubleJump))return false;
@@ -271,12 +273,23 @@ export class WarriorV2Controller {
   // including later a jump; never while knocked down, captured, dead or guard-stunned. It interrupts
   // a swing like a shield push. Returns the action id, or false. The chain ends it (releaseChain);
   // a hit, a dodge or a knockdown ends it too, and the chain sees that the action is gone.
-  chainThrow(){
-    if(this.dead||this.captured||this.knockedDown||this.groggy||this.action?.state==='chainThrow')return false;
+  // again: a throw from the air (or while the chain carries the warrior) replaces the one held and
+  // leaves the hand almost at once (CHAIN_RULES.clip.againFrom).
+  chainThrow({again=false}={}){
+    if(this.dead||this.captured||this.knockedDown||this.groggy||(!again&&this.action?.state==='chainThrow'))return false;
     if(!this.spendStamina('chainThrow'))return false;
     const intent=this.heavyIntent();this.cancelAttack();Object.assign(this,intent);this.staggerRemaining=0;this.hitPose=null;
-    this.action={id:++this.serial,state:'chainThrow',time:V2_CHAIN_THROW.from,elapsed:0,hitStop:0,chainHeld:true};
+    this.action={id:++this.serial,state:'chainThrow',time:again?V2_CHAIN_THROW.againFrom:V2_CHAIN_THROW.from,elapsed:0,hitStop:0,chainHeld:true};
     return this.action.id;
+  }
+  // Landing from a chain flight's fall (warrior-jump.js breakfall): the roll clip in the travel
+  // direction (main.js reads breakfallSerial for it), free of stamina, never while stunned.
+  startBreakfall(x,z){
+    if(this.dead||this.captured||this.knockedDown||this.groggy||this.staggerRemaining>0||this.action?.state==='plunge')return false;
+    const intent=this.heavyIntent();this.cancelAttack();Object.assign(this,intent);this.hitPose=null;
+    this.action={id:++this.serial,state:'dodge',time:0,elapsed:0,hitStop:0,breakfall:true};
+    this.breakfallX=x;this.breakfallZ=z;this.breakfallSerial++;
+    return true;
   }
   releaseChain(id){const a=this.action;if(a?.state!=='chainThrow'||(id!=null&&a.id!==id))return false;a.chainHeld=false;return true;}
   capture(){
@@ -300,6 +313,7 @@ export class WarriorV2Controller {
     dt=Number.isFinite(dt)?Math.max(0,dt):0;
     j.readInput(input);
     this.jumpBegin(j,dt,input);
+    if(j.breakfall){j.breakfall=false;this.startBreakfall(j.breakfallX,j.breakfallZ);}
     const result=this.advance(dt,input);
     return this.jumpFinish(j,result,dt,input);
   }
@@ -324,8 +338,9 @@ export class WarriorV2Controller {
     }
     if(j.flying){
       const locked=this.staggerRemaining>0||this.knockedDown||j.plunge;
-      if(!locked&&!j.flipping)j.steer(dt,this.jumpGroundSpeed());
-      else if(!j.plunge){const k=Math.exp(-4*dt);j.vx*=k;j.vz*=k;}
+      // Carried by the Chain of Light: the chain sets the velocity (no steering, no drag).
+      if(!j.carried&&!locked&&!j.flipping)j.steer(dt,this.jumpGroundSpeed());
+      else if(!j.carried&&!j.plunge){const k=Math.exp(-4*dt);j.vx*=k;j.vz*=k;}
       j.advanceFlip(dt,!!this.action);
       // Heavy held in the air: the plunge as soon as the hold is long enough.
       if(this.held&&!this.holdTriggered&&this.holdTime+1e-9>=JUMP.plungeHold&&!j.plunge&&this.startPlunge()){

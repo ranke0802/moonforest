@@ -1,14 +1,28 @@
 // The Chain of Light (빛의 사슬, 2026-11-30, user): worn in the shield slot, the shield button throws it.
-// - Target: the foe being fought (combat-target.js), else the nearest foe in a forward cone, else a
-//   tree or rock in that cone (scenery-strikes.js findSceneryHook), else the chain flies out and back.
+// - Tap (shorter than CHAIN_RULES.holdSeconds): the foe being fought (combat-target.js), else the
+//   nearest foe in a forward cone, else a tree or rock in that cone (scenery-strikes.js
+//   findSceneryHook), else the chain flies out and falls.
+// - Hold: a crosshair at the screen centre (chain-hud.js); the warrior turns with the camera (the
+//   touch finger on the button turns it, main.js). Let go: the chain flies along the camera's centre
+//   ray (chain-ray.js) to a foe, a tree, rock, building, wall, cliff face or the ground, 30 m at most.
 // - A foe is bound through the one outside hold every encounter honours (BossEncounter.holdExternally:
-//   rooted, AI paused, attack cancelled, no damage), then weight decides who is pulled
-//   (data/light-chain.js). A tree or rock: the warrior flies to it.
-// - All movement goes through the map's navigation; heights follow the terrain.
-// Drawing: one mesh of thin instances of one link geometry (bounded count) with one emissive material,
-// plus a small coil on the left hand that shares both (the shield is hidden while the chain is worn).
+//   rooted, AI paused, attack cancelled, no damage), wrapped in rings of chain, then weight decides who
+//   is pulled (data/light-chain.js). The chain stays between the left hand and the foe for the whole
+//   bind (out, wrap, pull and the bound beat after it), then comes back.
+// - A hooked point pulls the warrior to it, up as well: the jump carries him (warrior-jump.js carry,
+//   so the air rules, gravity and landing are the jump's own). Horizontal travel goes through the
+//   map's navigation. The press kept on arrival hangs him there; otherwise the chain lets go and he
+//   falls, a high fall landing in a roll (breakfall).
+// - In the air, a press throws again at once along the view (no cooldown; CHAIN_RULES.airChains per
+//   flight). A new chain that takes hold lets the old one go; one that misses lets the warrior fall.
+// - A miss flies the full 30 m, its head falls for a moment and the chain comes back with its sag.
+// Drawing: one mesh of thin instances of one link geometry (two lines at most), one mesh of rings for
+// the bound foe, both bounded, one emissive material; a small coil on the left hand shares both (the
+// shield is hidden while the chain is worn). The links are written before render, after the animation
+// and the pose layers, from the hand's final pose. Idle: neither mesh draws.
 // Lifetime: created when the chain is worn on a map (boot.js), its shader prepared then; everything
-// it made is released on unequip, on leaving the map and on dispose. Nothing here allocates per frame.
+// it made (meshes, material, the before-render observer) is released on unequip, on leaving the map
+// and on dispose. Nothing here allocates per frame.
 import {Mesh,ShaderMaterial,Vector3,VertexData} from '@babylonjs/core';
 import '@babylonjs/core/Shaders/ShadersInclude/instancesDeclaration.js';
 import '@babylonjs/core/Shaders/ShadersInclude/instancesVertex.js';
@@ -16,12 +30,16 @@ import {CAVE_FOG_GLSL} from '../cave-fog-cover.js';
 import {bindCaveFogMaterial} from '../cave-fog-binding.js';
 import {prepareModelShaders} from '../boss-shader-warmup.js';
 import {CHAIN_RULES,foeWeight,foeBind,foeBeat,foeHoldHeight,playerWeight,pullMover} from './data/light-chain.js';
+import {JUMP} from './warrior-jump.js';
+import {cameraRay,castChainRay,livingFoe} from './chain-ray.js';
 
-// One link: a stadium-shaped ring in the local X-Z plane, long axis +Z (metres).
-export const LINK=Object.freeze({radius:.045,straight:.09,tube:.014,around:12,sides:5});
+// One link: a stadium-shaped ring in the local X-Z plane, long axis +Z (metres). Sized to read on a
+// phone at the default camera distance (2026-11-30: the first links, 1.4 cm tube, drew 2.5 px).
+export const LINK=Object.freeze({radius:.055,straight:.15,tube:.022,around:10,sides:5});
 const CHEST=1.1;
 const SHIELD_PARTS=/^(Bunnyguard_Shield|Shield_)/;
 const GOLD=[1,.86,.46];
+const COIL_SCALE=.6;
 
 export function linkGeometry({radius:R,straight:L,tube:r,around:S,sides:T}=LINK){
  const perimeter=2*L+2*Math.PI*R,positions=[],normals=[],indices=[];
@@ -62,8 +80,8 @@ ${cave?CAVE_FOG_GLSL:''}
 void main(void){
  ${cave?'if(caveFogHidesInk(vWorld))discard;':''}
  vec3 n=normalize(vNormal),v=normalize(cameraPosition-vWorld);
- float rim=1.0-abs(dot(n,v)),pulse=0.5+0.5*sin(dot(vWorld,vec3(2.3,1.7,2.9))*3.0-chainTime*9.0);
- gl_FragColor=vec4(chainColor*(0.78+0.4*pulse*chainGlow)+vec3(1.0,0.97,0.86)*rim*rim*0.85,1.0);
+ float rim=1.0-abs(dot(n,v)),pulse=0.5+0.5*sin(fract(dot(vWorld,vec3(2.3,1.7,2.9))*0.4775-chainTime*1.4324)*6.2832);
+ gl_FragColor=vec4(chainColor*(0.82+0.42*pulse*chainGlow)+vec3(1.0,0.97,0.86)*rim*rim*0.85,1.0);
 }`;
 function chainMaterial(scene,cave){
  const material=new ShaderMaterial('v03-light-chain',scene,{vertexSource,fragmentSource:fragmentSource(cave)},{
@@ -82,58 +100,91 @@ function writeLink(m,i,px,py,pz,fx,fy,fz,sx,sy,sz,ux,uy,uz){
  m[o+8]=fx;m[o+9]=fy;m[o+10]=fz;m[o+11]=0;m[o+12]=px;m[o+13]=py;m[o+14]=pz;m[o+15]=1;
 }
 // The coil on the hand, in hand space (metres after the hand's scale is undone): a turn and a
-// quarter around the wrist.
+// quarter around the wrist, in smaller links.
 function coilMatrices(count){
- const m=new Float32Array(count*16);
+ const m=new Float32Array(count*16),k=COIL_SCALE;
  for(let i=0;i<count;i++){
-  const a=i/count*2.5*Math.PI,r=.06,y=-.045+.05*i/count;
-  const fx=-Math.sin(a),fz=Math.cos(a),nx=Math.cos(a),nz=Math.sin(a),roll=i&1;
+  const a=i/count*2.5*Math.PI,r=.075,y=-.05+.06*i/count;
+  const fx=-Math.sin(a)*k,fz=Math.cos(a)*k,nx=Math.cos(a),nz=Math.sin(a);
   // Alternate links lie flat and upright, as in a real chain.
-  if(roll)writeLink(m,i,r*nx,y,r*nz,fx,0,fz,0,1,0,-nx,0,-nz);
-  else writeLink(m,i,r*nx,y,r*nz,fx,0,fz,nx,0,nz,0,1,0);
+  if(i&1)writeLink(m,i,r*nx,y,r*nz,fx,0,fz,0,k,0,-nx*k,0,-nz*k);
+  else writeLink(m,i,r*nx,y,r*nz,fx,0,fz,nx*k,0,nz*k,0,k,0);
  }
  return m;
 }
 const defaultPrepare=meshes=>prepareModelShaders({meshes},{includeInstanceVariants:false,keepPrograms:false});
 
-// One chain mesh and one coil mesh over one geometry and one material.
-export function createChainVisual(scene,{cave=false,links=CHAIN_RULES.links,coilLinks=CHAIN_RULES.coilLinks,prepare=defaultPrepare}={}){
- const chain=new Mesh('v03-light-chain',scene),coil=new Mesh('v03-light-chain-coil',scene),material=chainMaterial(scene,cave);
- linkGeometry().applyToMesh(chain);chain.geometry.applyToMesh(coil);
- const matrices=new Float32Array(links*16),coilData=coilMatrices(coilLinks);
- for(const mesh of [chain,coil]){mesh.material=material;mesh.isPickable=false;mesh.receiveShadows=false;mesh.checkCollisions=false;}
- chain.doNotSyncBoundingInfo=true;chain.alwaysSelectAsActiveMesh=true;
- writeLink(matrices,0,0,0,0,0,0,1,1,0,0,0,1,0);
- chain.thinInstanceSetBuffer('matrix',matrices,16,false);chain.thinInstanceCount=1;
- chain.freezeWorldMatrix();chain.setEnabled(false);
+// The chain lines (one mesh), the rings on a bound foe (one mesh) and the coil, over one geometry
+// and one material. Lines and rings are written between begin() and end().
+export function createChainVisual(scene,{cave=false,links=CHAIN_RULES.links,lines=2,coilLinks=CHAIN_RULES.coilLinks,
+ rings=CHAIN_RULES.rings,ringLinks=CHAIN_RULES.ringLinks,prepare=defaultPrepare}={}){
+ const chain=new Mesh('v03-light-chain',scene),coil=new Mesh('v03-light-chain-coil',scene),wrap=new Mesh('v03-light-chain-rings',scene),material=chainMaterial(scene,cave);
+ linkGeometry().applyToMesh(chain);chain.geometry.applyToMesh(coil);chain.geometry.applyToMesh(wrap);
+ const capacity=links*lines,ringCapacity=rings*ringLinks,matrices=new Float32Array(capacity*16),ringMatrices=new Float32Array(ringCapacity*16),coilData=coilMatrices(coilLinks);
+ for(const mesh of [chain,coil,wrap]){mesh.material=material;mesh.isPickable=false;mesh.receiveShadows=false;mesh.checkCollisions=false;}
+ // World-space instances: no culling box to keep in step, never culled while shown.
+ for(const [mesh,data] of [[chain,matrices],[wrap,ringMatrices]]){
+  mesh.doNotSyncBoundingInfo=true;mesh.alwaysSelectAsActiveMesh=true;
+  writeLink(data,0,0,0,0,0,0,1,1,0,0,0,1,0);
+  mesh.thinInstanceSetBuffer('matrix',data,16,false);mesh.thinInstanceCount=1;
+  mesh.freezeWorldMatrix();mesh.setEnabled(false);
+ }
  coil.thinInstanceSetBuffer('matrix',coilData,16,true);coil.setEnabled(false);
- let disposed=false,ready=false,failed=false,hand=null,time=0,shown=0;
- const preparation=Promise.resolve().then(()=>disposed?null:prepare([chain,coil])).then(()=>{if(!disposed)ready=true;},error=>{failed=true;if(!disposed&&!scene.isDisposed)console.warn('[MoonForest 0.3] light chain preparation',error);});
+ let disposed=false,ready=false,failed=false,hand=null,time=0,shown=0,ringsShown=0,cursor=0,ringCursor=0;
+ const preparation=Promise.resolve().then(()=>disposed?null:prepare([chain,coil,wrap])).then(()=>{if(!disposed)ready=true;},error=>{failed=true;if(!disposed&&!scene.isDisposed)console.warn('[MoonForest 0.3] light chain preparation',error);});
  const scratch={m:null};
- return {chain,coil,material,preparation,
-  get ready(){return ready;},get failed(){return failed;},get shownLinks(){return shown;},
-  // Draws the chain from `from` to `to` (world points); sag lowers its middle (metres).
-  draw(from,to,sag=0,glow=0){
+ function show(mesh,count,was){
+  if(count){mesh.thinInstanceCount=count;mesh.thinInstanceBufferUpdated('matrix');if(!was)mesh.setEnabled(true);}
+  else if(was)mesh.setEnabled(false);
+  return count;
+ }
+ const api={chain,coil,wrap,material,preparation,capacity,ringCapacity,
+  get ready(){return ready;},get failed(){return failed;},get shownLinks(){return shown;},get shownRingLinks(){return ringsShown;},
+  // The instance buffers as written (inspection and tests: link i's position is [i*16+12..14]).
+  get matrices(){return matrices;},get ringMatrices(){return ringMatrices;},
+  begin(){cursor=0;ringCursor=0;},
+  // One line from `from` to `to` (world points): sag lowers its middle (metres) as a parabola, each
+  // link along the curve. At most `links` per line; a longer line spaces them out. Returns the count.
+  line(from,to,sag=0){
    if(disposed)return 0;
    const dx=to.x-from.x,dy=to.y-from.y,dz=to.z-from.z,length=Math.hypot(dx,dy,dz);
-   if(length<.05){if(shown){chain.setEnabled(false);shown=0;}return 0;}
-   const count=Math.max(1,Math.min(links,Math.ceil(length/LINK_PITCH))),step=length/count;
-   const fx=dx/length,fy=dy/length,fz=dz/length;
-   // Side axis: level and across the chain (a straight-up chain takes world X).
-   let sx=fz,sz=-fx;const side=Math.hypot(sx,sz);if(side<1e-4){sx=1;sz=0;}else{sx/=side;sz/=side;}
-   const ux=fy*sz,uy=fz*sx-fx*sz,uz=-fy*sx;
+   if(length<.05)return 0;
+   const count=Math.min(links,capacity-cursor,Math.max(1,Math.ceil(length/LINK_PITCH)));
    for(let i=0;i<count;i++){
-    const t=(i+.5)/count,drop=sag*4*t*(1-t);
-    const px=from.x+dx*t,py=from.y+dy*t-drop,pz=from.z+dz*t;
-    if(i&1)writeLink(matrices,i,px,py,pz,fx,fy,fz,ux,uy,uz,-sx,0,-sz);
-    else writeLink(matrices,i,px,py,pz,fx,fy,fz,sx,0,sz,ux,uy,uz);
+    const t=(i+.5)/count,drop=sag*4*t*(1-t),slope=sag*4*(1-2*t);
+    let fx=dx,fy=dy-slope,fz=dz;const f=Math.hypot(fx,fy,fz);fx/=f;fy/=f;fz/=f;
+    // Side axis: level and across the chain (a straight-up chain takes world X).
+    let sx=fz,sz=-fx;const side=Math.hypot(sx,sz);if(side<1e-4){sx=1;sz=0;}else{sx/=side;sz/=side;}
+    const ux=fy*sz,uy=fz*sx-fx*sz,uz=-fy*sx;
+    const px=from.x+dx*t,py=from.y+dy*t-drop,pz=from.z+dz*t,j=cursor+i;
+    if(j&1)writeLink(matrices,j,px,py,pz,fx,fy,fz,ux,uy,uz,-sx,0,-sz);
+    else writeLink(matrices,j,px,py,pz,fx,fy,fz,sx,0,sz,ux,uy,uz);
    }
-   void step;
-   chain.thinInstanceCount=count;chain.thinInstanceBufferUpdated('matrix');
-   material.setFloat('chainGlow',glow);
-   if(!shown)chain.setEnabled(true);shown=count;return count;
+   cursor+=count;return count;
   },
-  hide(){if(shown){chain.setEnabled(false);shown=0;}},
+  // One ring of links around (cx,cy,cz): radius, a tilt (rise per metre along X and Z), the links'
+  // scale (an unwrap shrinks them) and the turn of its first link.
+  ring(cx,cy,cz,radius,tiltX,tiltZ,scale,turn){
+   if(disposed||!(radius>0)||!(scale>0))return 0;
+   const count=Math.min(ringLinks,ringCapacity-ringCursor,Math.max(8,Math.round(2*Math.PI*radius/LINK_PITCH)));
+   for(let i=0;i<count;i++){
+    const a=turn+2*Math.PI*i/count,c=Math.cos(a),s=Math.sin(a);
+    const px=cx+radius*c,py=cy+radius*(tiltX*c+tiltZ*s),pz=cz+radius*s;
+    let fx=-s,fy=tiltZ*c-tiltX*s,fz=c;const f=Math.hypot(fx,fy,fz)/scale;fx/=f;fy/=f;fz/=f;
+    const j=ringCursor+i;
+    if(j&1)writeLink(ringMatrices,j,px,py,pz,fx,fy,fz,0,scale,0,-c*scale,0,-s*scale);
+    else writeLink(ringMatrices,j,px,py,pz,fx,fy,fz,c*scale,0,s*scale,0,scale,0);
+   }
+   ringCursor+=count;return count;
+  },
+  end(glow=0){
+   if(disposed)return;
+   shown=show(chain,cursor,shown);ringsShown=show(wrap,ringCursor,ringsShown);
+   if(shown||ringsShown)material.setFloat('chainGlow',glow);
+  },
+  // One line on its own (begin, line, end).
+  draw(from,to,sag=0,glow=0){api.begin();const count=api.line(from,to,sag);api.end(glow);return count;},
+  hide(){if(shown){chain.setEnabled(false);shown=0;}if(ringsShown){wrap.setEnabled(false);ringsShown=0;}},
   tick(dt){if(dt>0){time=(time+dt)%600;material.setFloat('chainTime',time);}},
   // The coil follows the left hand; the hand's own scale is undone so the coil is sized in metres.
   bindHand(node){
@@ -147,24 +198,23 @@ export function createChainVisual(scene,{cave=false,links=CHAIN_RULES.links,coil
   get hand(){return hand;},
   dispose(){
    if(disposed)return;disposed=true;hand=null;
-   coil.parent=null;coil.dispose();chain.dispose();material.dispose();
+   coil.parent=null;coil.dispose();wrap.dispose();chain.dispose();material.dispose();
   },
  };
+ return api;
 }
 
 // ---------------------------------------------------------------------------------------------
 // Targeting and the pull (pure: tests/v03-light-chain.test.js).
-const living=foe=>!!foe&&foe.active!==false&&!foe.corpseGone&&foe.brain?.hp>0&&!!foe.actor?.position&&!foe.storyHold&&
- foe.fogVisible!==false&&(foe.kind!=='elena'||foe.engaged===true);
-// origin: the player's feet; yaw: the facing (forward is (sin yaw, cos yaw)). sight(a,b): nothing in
-// between. findScenery(origin, dirX, dirZ, range, cosHalf): a tree or rock {point, material} or null.
+// A tap. origin: the player's feet; yaw: the facing (forward is (sin yaw, cos yaw)). sight(a,b):
+// nothing in between. findScenery(origin, dirX, dirZ, range, cosHalf): a tree or rock {point, material}.
 export function pickChainTarget({origin,yaw,lock=null,foes=[],sight=()=>true,findScenery=()=>null,rules=CHAIN_RULES}){
  const fx=Math.sin(yaw),fz=Math.cos(yaw),half=rules.coneDegrees*Math.PI/360,range=rules.range;
  const reach=foe=>{const p=foe.actor.position;return Math.hypot(p.x-origin.x,p.z-origin.z)-(foe.radius??.5);};
- if(living(lock)&&reach(lock)<=range&&sight(origin,lock.actor.position))return {kind:'foe',foe:lock};
+ if(livingFoe(lock)&&reach(lock)<=range&&sight(origin,lock.actor.position))return {kind:'foe',foe:lock};
  let best=null,nearest=Infinity;
  for(let i=0;i<foes.length;i++){
-  const foe=foes[i];if(!living(foe))continue;
+  const foe=foes[i];if(!livingFoe(foe))continue;
   const p=foe.actor.position,dx=p.x-origin.x,dz=p.z-origin.z,d=Math.hypot(dx,dz),r=foe.radius??.5;
   if(d-r>range||d>=nearest)continue;
   // The cone widens by the foe's own body; a foe touching the warrior counts when it is in front.
@@ -197,15 +247,34 @@ export function planPull({player,foe,playerRadius=.34,foeRadius=.5,playerWeight:
 // ---------------------------------------------------------------------------------------------
 // The running chain.
 const ease=t=>1-(1-t)*(1-t)*(1-t);
-export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null,getPlayer=()=>null,getController=()=>null,getHand=()=>null,getLift=()=>null,
+const smooth=t=>t*t*(3-2*t);
+// Phases of a line: throw (still in the hand), out, bite (taking hold), pull, hang, bound (a foe's
+// beat after the pull), drop (a miss falling), back (coming home), idle.
+const WORKING=new Set(['throw','out','bite','pull','hang']);
+// A point reached lower than this above the ground is stood on, not hung from.
+const HANG_FROM=.3;
+const NONE=Object.freeze([]);
+const TAUT=new Set(['bite','pull','hang','bound']);
+const PHASE_ORDER=['idle','back','drop','bound','throw','out','bite','pull','hang'];
+function makeLine(){return {phase:'idle',kind:null,foe:null,held:false,anchored:false,mover:null,material:'stone',timer:0,
+ head:new Vector3(),aim:new Vector3(),vel:new Vector3()};}
+
+export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null,getPlayer=()=>null,getController=()=>null,getHand=()=>null,getCamera=()=>null,
  lockFoe=()=>null,noteFoe=()=>{},findScenery=()=>null,constrainPlayer=null,playerRadius=()=>.34,armor=()=>null,
  feel=()=>{},sound=()=>{},prepare=defaultPrepare,rules=CHAIN_RULES}={}){
- let equipped=false,visual=null,disposed=false,phase='idle',actionId=null,cooldown=0,target=null,foe=null,held=false;
- let wrapLeft=0,moveTime=0,moveSeconds=0,mover=null,arc=0,stalls=0,lastLength=0;
+ let equipped=false,visual=null,disposed=false,cooldown=0,actionId=null,shot=-1,airChains=0,observer=null,lastLength=0;
+ const lines=[makeLine(),makeLine()];
+ const press={down:false,source:null,time:0,aiming:false,drag:0,hook:'miss',clock:0};
+ const flight={active:false,line:-1,time:0,seconds:0,arc:0,stalls:0,from:new Vector3(),to:new Vector3(),worldY:0};
+ const hang={active:false,line:-1,left:0};
+ const pull={active:false,line:-1,time:0,seconds:0,stalls:0,from:new Vector3(),to:new Vector3()};
+ const rings={foe:null,phase:'off',t:0,turn:0};
  const shield=[],hidden=[];let shieldHand=null;
- const hand=new Vector3(),head=new Vector3(),aim=new Vector3(),playerFrom=new Vector3(),playerTo=new Vector3(),foeFrom=new Vector3(),foeTo=new Vector3(),before=new Vector3();
+ const hand=new Vector3(),drawHand=new Vector3(),before=new Vector3(),rayO=new Vector3(),rayD=new Vector3();
+ const hit={kind:'miss',foe:null,material:null,t:0,x:0,y:0,z:0};
  const ancestry=[];
  function world(){return getWorld?.()??null;}
+ function jump(){return getController?.()?.jump??null;}
  function handPosition(out){
   const node=getHand?.(),player=getPlayer?.();
   if(!node){if(player){out.copyFrom(player.position);out.y+=CHEST;}return out;}
@@ -214,7 +283,7 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
   ancestry.length=0;
   const m=node.getWorldMatrix().m;out.set(m[12],m[13],m[14]);return out;
  }
- function foePoint(out){const p=foe.actor.position;out.set(p.x,p.y+foeHoldHeight(foe),p.z);return out;}
+ function foePoint(foe,out){const p=foe.actor.position;out.set(p.x,p.y+foeHoldHeight(foe),p.z);return out;}
  // The shield and its straps are hidden while the chain is worn, and kept hidden if riding or a
  // story pose shows them again.
  function scanShield(node){
@@ -230,155 +299,393 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
   if(node!==shieldHand){restoreShield();scanShield(node);}
   keepShieldHidden();visual?.bindHand(node);
  }
- function ensureVisual(){if(!visual&&scene&&!scene.isDisposed)visual=createChainVisual(scene,{cave,links:rules.links,coilLinks:rules.coilLinks,prepare});return visual;}
- function resetLift(){const lift=getLift?.();if(lift&&arc&&!lift.isDisposed?.()){lift.position.y=0;lift.markAsDirty?.();}arc=0;}
- function letGo(){
-  const c=getController?.();if(actionId!=null)c?.releaseChain?.(actionId);
+ function ensureVisual(){
+  if(!visual&&scene&&!scene.isDisposed){
+   visual=createChainVisual(scene,{cave,links:rules.links,coilLinks:rules.coilLinks,rings:rules.rings,ringLinks:rules.ringLinks,prepare});
+   observer=scene.onBeforeRenderObservable.add(draw);
+  }
+  return visual;
  }
- function releaseFoe(){if(held&&foe?.externalHold>0)foe.releaseExternalHold?.();held=false;foe=null;}
- function retract(){resetLift();letGo();phase='back';mover=null;}
- // Map left, unequipped, disposed: nothing stays held or lifted.
- function reset(){resetLift();letGo();releaseFoe();phase='idle';actionId=null;target=null;mover=null;visual?.hide();}
- function hit(){
-  const bind=foeBind(foe);
-  held=bind>0&&foe.holdExternally?.(bind)===true;
-  try{noteFoe(foe);}catch{}
-  feel('chain');sound('block',{position:head,volume:.6});
-  phase='wrap';wrapLeft=rules.wrap;
+ function dropVisual(){if(observer){scene?.onBeforeRenderObservable?.remove(observer);observer=null;}visual?.dispose();visual=null;}
+ const airborne=()=>{const j=jump();return flight.active||hang.active||!!(j&&(j.airborne||j.carried));};
+ function busyOnGround(){
+  if(flight.active||pull.active||hang.active)return true;
+  for(let i=0;i<lines.length;i++)if(WORKING.has(lines[i].phase))return true;
+  return false;
  }
- function hook(material){
-  feel('chain');sound(material==='tree'?'land':'parry',{position:head,volume:.55});
-  phase='wrap';wrapLeft=rules.wrap*.6;
+
+ // ----- the warrior's flight (carried by the jump) -----
+ function endFlight(){
+  flight.active=false;hang.active=false;flight.line=-1;hang.line=-1;
+  jump()?.uncarry?.();
  }
- function startMove(){
-  const player=getPlayer?.();if(!player){retract();return;}
-  playerFrom.copyFrom(player.position);playerTo.copyFrom(player.position);
-  if(target.kind==='foe'){
-   if(!(foe?.brain?.hp>0)||foe.active===false){retract();return;}
+ function startFlight(tx,ty,tz,arc,index){
+  const player=getPlayer?.(),j=jump();if(!player)return false;
+  const height=j&&(j.airborne||j.carried)?Math.max(0,j.height):0;
+  flight.from.set(player.position.x,player.position.y+height,player.position.z);flight.to.set(tx,ty,tz);
+  const travel=Math.hypot(tx-flight.from.x,ty-flight.from.y,tz-flight.from.z);
+  if(travel<.05)return false;
+  flight.seconds=Math.max(rules.minMove,Math.min(rules.maxMove,travel/rules.zipSpeed));flight.time=0;flight.stalls=0;flight.arc=arc;
+  flight.line=index;flight.active=true;flight.worldY=flight.from.y;hang.active=false;hang.line=-1;
+  j?.carry?.(height,0,0,0);
+  face(player,flight.to);
+  sound('slash',{position:player.position,volume:.45,rate:.8});
+  return true;
+ }
+ function stepFlight(dt){
+  const player=getPlayer?.(),w=world(),j=jump();if(!player){endFlight();return;}
+  flight.time+=dt;const t=Math.min(1,flight.time/flight.seconds),k=ease(t),f=flight.from,to=flight.to;
+  const x=f.x+(to.x-f.x)*k,z=f.z+(to.z-f.z)*k,lineY=f.y+(to.y-f.y)*k,y=lineY+flight.arc*4*t*(1-t);
+  before.copyFrom(player.position);
+  player.position.x=x;player.position.z=z;
+  if(constrainPlayer)constrainPlayer(before);else w?.navigation?.constrain?.(player.position,before,playerRadius());
+  w?.terrain?.place?.(player.position);
+  const ground=player.position.y,height=Math.max(0,y-ground),inverse=dt>0?1/dt:0;
+  const vx=(player.position.x-before.x)*inverse,vz=(player.position.z-before.z)*inverse,vy=(ground+height-flight.worldY)*inverse;
+  flight.worldY=ground+height;
+  if(j?.carry)j.carry(height,vx,vy,vz);
+  // Something in the way (a tree, a rock, a wall): when the height is reached too, stop there.
+  const wanted=Math.hypot(x-before.x,z-before.z),moved=Math.hypot(player.position.x-before.x,player.position.z-before.z);
+  if(wanted>.02&&moved<wanted*.25&&Math.abs(to.y-lineY)<.1){if(++flight.stalls>=2){arrive();return;}}else flight.stalls=0;
+  if(t>=1)arrive();
+ }
+ // The flight is over: a foe's line keeps its bind; a hooked point hangs while the press is kept,
+ // otherwise the chain lets go and the warrior falls.
+ function arrive(){
+  const index=flight.line,line=lines[index];flight.active=false;flight.line=-1;
+  if(!line||line.kind==='foe'){jump()?.uncarry?.();if(line&&!pull.active)finishFoe(line);return;}
+  const j=jump();
+  if(press.down&&j?.carried&&j.height>HANG_FROM){hang.active=true;hang.line=index;hang.left=rules.hangSeconds;line.phase='hang';j.carry(j.height,0,0,0);return;}
+  letLineGo(line);jump()?.uncarry?.();
+ }
+ function stepHang(dt){
+  const j=jump();
+  if(!j?.carried){hang.active=false;return;}
+  j.carry(j.height,0,0,0);
+  if((hang.left-=dt)<=0)releaseHang();
+ }
+ function releaseHang(){const line=lines[hang.line];hang.active=false;hang.line=-1;if(line)letLineGo(line);jump()?.uncarry?.();}
+
+ // ----- a foe pulled in -----
+ function stepPull(dt){
+  const line=lines[pull.line],foe=line?.foe;
+  if(!foe||!line.held||!(foe.externalHold>0)||!(foe.brain?.hp>0)){pull.active=false;if(line&&!flight.active)finishFoe(line);return;}
+  pull.time+=dt;const t=Math.min(1,pull.time/pull.seconds),k=ease(t),p=foe.actor.position;
+  const x=pull.from.x+(pull.to.x-pull.from.x)*k,z=pull.from.z+(pull.to.z-pull.from.z)*k;
+  const wanted=Math.hypot(x-p.x,z-p.z),moved=foe.moveExternally(x,z);
+  if(wanted>.02&&moved<wanted*.25){if(++pull.stalls>=2){pull.active=false;if(!flight.active)finishFoe(line);return;}}else pull.stalls=0;
+  if(t>=1){pull.active=false;if(!flight.active)finishFoe(line);}
+ }
+ // The pull is over: a bound foe stays bound a short beat for a follow-up hit, the chain on it.
+ function finishFoe(line){
+  const foe=line.foe;
+  if(line.held&&foe?.externalHold>0&&foe.brain?.hp>0){foe.holdExternally(foeBeat(foe));line.phase='bound';}
+  else letLineGo(line);
+ }
+
+ // ----- lines -----
+ function letLineGo(line){if(line.phase!=='idle'&&line.phase!=='back'&&line.phase!=='drop')line.phase='back';}
+ // Every other line that still holds something lets go (a new chain took hold).
+ function releaseOthers(index){
+  for(let i=0;i<lines.length;i++){if(i===index)continue;const line=lines[i];if(TAUT.has(line.phase)&&line.phase!=='bound')letLineGo(line);}
+  if(hang.active&&hang.line!==index){hang.active=false;hang.line=-1;}
+  if(flight.active&&flight.line!==index){flight.active=false;flight.line=-1;}
+  if(pull.active&&pull.line!==index)pull.active=false;
+ }
+ function resolve(index){
+  const line=lines[index],player=getPlayer?.();
+  if(line.kind==='foe'&&!(livingFoe(line.foe))){line.kind='miss';line.foe=null;}
+  if(line.kind==='foe'){
+   const foe=line.foe,bind=foeBind(foe),air=airborne();
+   line.held=bind>0&&foe.holdExternally?.(bind)===true;line.anchored=!line.held||air;
+   try{noteFoe(foe);}catch{}
+   feel('chain');sound('block',{position:line.head,volume:.6});
+   if(line.held){rings.foe=foe;rings.phase='tighten';rings.t=0;}
+   line.phase='bite';line.timer=rules.wrap;
+   releaseOthers(index);
+   return;
+  }
+  if(line.kind==='hook'){
+   feel('chain');sound(line.material==='tree'||line.material==='ground'?'land':'parry',{position:line.head,volume:.55});
+   line.phase='bite';line.timer=rules.bite;
+   releaseOthers(index);
+   return;
+  }
+  // A miss: its head falls a moment, then the chain comes back. Whatever held the warrior lets go.
+  line.phase='drop';line.timer=rules.missFall;
+  line.vel.set(line.head.x-hand.x,0,line.head.z-hand.z);
+  const along=Math.hypot(line.vel.x,line.vel.z);if(along>1e-6)line.vel.scaleInPlace(rules.flySpeed*.1/along);
+  if(player&&(flight.active||hang.active)){releaseOthers(index);endFlight();}
+ }
+ // After the bite: who moves where.
+ function startPull(index){
+  const line=lines[index],player=getPlayer?.(),w=world();
+  if(!player){letLineGo(line);return;}
+  line.phase='pull';
+  if(line.kind==='foe'){
+   const foe=line.foe;
+   if(!(foe?.brain?.hp>0)||foe.active===false){letLineGo(line);return;}
    const p=foe.actor.position;
    const plan=planPull({player:player.position,foe:p,playerRadius:playerRadius(),foeRadius:foe.radius??.5,
-    playerWeight:playerWeight(armor?.()),foeWeight:foeWeight(foe),anchored:!held,rules});
-   mover=plan.mover;foeFrom.copyFrom(p);foeTo.set(plan.foeTo.x,p.y,plan.foeTo.z);playerTo.set(plan.playerTo.x,player.position.y,plan.playerTo.z);
-  }else{
-   // A tree or rock: land hookStop before the hooked point, on the line from the warrior.
-   const dx=aim.x-player.position.x,dz=aim.z-player.position.z,d=Math.hypot(dx,dz);
-   mover='player';
-   if(d>rules.hookStop+.05){const k=(d-rules.hookStop)/d;playerTo.set(player.position.x+dx*k,player.position.y,player.position.z+dz*k);}
+    playerWeight:playerWeight(armor?.()),foeWeight:foeWeight(foe),anchored:line.anchored,rules});
+   line.mover=plan.mover;
+   const foeTravel=Math.hypot(plan.foeTo.x-p.x,plan.foeTo.z-p.z),playerTravel=Math.hypot(plan.playerTo.x-player.position.x,plan.playerTo.z-player.position.z);
+   const speed=plan.mover==='foe'?rules.pullSpeed:rules.zipSpeed,seconds=Math.max(rules.minMove,Math.min(rules.maxMove,Math.max(foeTravel,playerTravel)/speed));
+   if(plan.mover!=='player'&&foeTravel>.05&&line.held){pull.active=true;pull.line=index;pull.time=0;pull.stalls=0;pull.seconds=seconds;pull.from.copyFrom(p);pull.to.set(plan.foeTo.x,p.y,plan.foeTo.z);}
+   if(plan.mover!=='foe'&&playerTravel>.05){
+    const ground=w?.terrain?.heightAt?.(plan.playerTo.x,plan.playerTo.z)??player.position.y;
+    if(startFlight(plan.playerTo.x,ground,plan.playerTo.z,rules.hookArc*.6*Math.min(1,playerTravel/6),index))flight.seconds=seconds;
+   }
+   if(!pull.active&&!flight.active)finishFoe(line);
+   else if(plan.mover==='foe')sound('slash',{position:player.position,volume:.45,rate:.8});
+   return;
   }
-  const travel=Math.max(Math.hypot(playerTo.x-playerFrom.x,playerTo.z-playerFrom.z),Math.hypot(foeTo.x-foeFrom.x,foeTo.z-foeFrom.z));
-  if(travel<.05){finish();return;}
-  const speed=mover==='foe'?rules.pullSpeed:rules.zipSpeed;
-  moveSeconds=Math.max(rules.minMove,Math.min(rules.maxMove,travel/speed));moveTime=0;stalls=0;phase='pull';
-  if(mover!=='foe')face(player,target.kind==='foe'?foe.actor.position:aim);
-  sound('slash',{position:player.position,volume:.45,rate:.8});
+  // A hooked point: the feet end hookStop before it, on the ground when it is low, else hanging below it.
+  const a=line.aim,dx=a.x-player.position.x,dz=a.z-player.position.z,d=Math.hypot(dx,dz);
+  const k=d>rules.hookStop?(d-rules.hookStop)/d:0,tx=player.position.x+dx*k,tz=player.position.z+dz*k;
+  const ground=w?.terrain?.heightAt?.(tx,tz)??player.position.y;
+  const high=a.y-ground>rules.hangDrop+.3,ty=high?a.y-rules.hangDrop:ground;
+  if(!startFlight(tx,ty,tz,high?0:rules.hookArc*Math.min(1,d/6),index)){
+   if(press.down&&jump()?.carried&&jump().height>HANG_FROM){hang.active=true;hang.line=index;hang.left=rules.hangSeconds;line.phase='hang';}
+   else letLineGo(line);
+  }
  }
- function face(player,point){const dx=point.x-player.position.x,dz=point.z-player.position.z;if(dx*dx+dz*dz>1e-6)player.rotation.y=Math.atan2(dx,dz);}
- function stepMove(dt){
-  const player=getPlayer?.(),w=world();if(!player){retract();return;}
-  moveTime+=dt;const t=Math.min(1,moveTime/moveSeconds),k=ease(t);let wanted=0,moved=0;
-  if(mover==='foe'||mover==='meet'){
-   if(held&&foe?.externalHold>0&&foe.brain?.hp>0){
-    const x=foeFrom.x+(foeTo.x-foeFrom.x)*k,z=foeFrom.z+(foeTo.z-foeFrom.z)*k,p=foe.actor.position;
-    wanted+=Math.hypot(x-p.x,z-p.z);moved+=foe.moveExternally(x,z);
-   }else if(mover==='foe'){finish();return;}
-  }
-  if(mover==='player'||mover==='meet'){
-   before.copyFrom(player.position);
-   const x=playerFrom.x+(playerTo.x-playerFrom.x)*k,z=playerFrom.z+(playerTo.z-playerFrom.z)*k;
-   wanted+=Math.hypot(x-before.x,z-before.z);player.position.x=x;player.position.z=z;
-   if(constrainPlayer)constrainPlayer(before);else w?.navigation?.constrain(player.position,before,playerRadius());
-   w?.terrain?.place?.(player.position);moved+=Math.hypot(player.position.x-before.x,player.position.z-before.z);
-   if(target.kind==='scenery'){
-    const lift=getLift?.();arc=rules.hookArc*4*t*(1-t);
-    if(lift&&!lift.isDisposed?.()){lift.position.y=arc;lift.markAsDirty?.();}
+ function stepLine(index,dt){
+  const line=lines[index];
+  switch(line.phase){
+   case 'out':{
+    if(line.kind==='foe'){if(livingFoe(line.foe))foePoint(line.foe,line.aim);else{line.kind='miss';line.foe=null;}}
+    const a=line.aim,dx=a.x-line.head.x,dy=a.y-line.head.y,dz=a.z-line.head.z,left=Math.hypot(dx,dy,dz),step=rules.flySpeed*dt;
+    if(left<=step||left<1e-3){line.head.copyFrom(a);resolve(index);}
+    else{const k=step/left;line.head.x+=dx*k;line.head.y+=dy*k;line.head.z+=dz*k;}
+    break;
+   }
+   case 'bite':
+    if(line.kind==='foe'&&line.foe?.actor)foePoint(line.foe,line.head);
+    if((line.timer-=dt)<=0)startPull(index);
+    break;
+   case 'pull':case 'hang':
+    if(line.kind==='foe'&&line.foe?.actor)foePoint(line.foe,line.head);
+    break;
+   case 'bound':
+    if(line.foe?.actor&&line.foe.externalHold>0&&livingFoe(line.foe))foePoint(line.foe,line.head);
+    else{line.held=false;line.phase='back';}
+    break;
+   case 'drop':{
+    const ground=world()?.terrain?.heightAt?.(line.head.x,line.head.z);
+    line.vel.y-=JUMP.gravity*dt;line.head.x+=line.vel.x*dt;line.head.y+=line.vel.y*dt;line.head.z+=line.vel.z*dt;
+    if(Number.isFinite(ground)&&line.head.y<ground+.05){line.head.y=ground+.05;line.vel.set(0,0,0);}
+    if((line.timer-=dt)<=0)line.phase='back';
+    break;
    }
   }
-  // Something in the way (a tree, a rock, a wall): stop where navigation left us.
-  if(wanted>.02&&moved<wanted*.25){if(++stalls>=2){finish();return;}}else stalls=0;
-  if(t>=1)finish();
+  if(line.phase==='back'){
+   const dx=hand.x-line.head.x,dy=hand.y-line.head.y,dz=hand.z-line.head.z,left=Math.hypot(dx,dy,dz),step=rules.returnSpeed*dt;
+   if(left<=step||left<.06){line.phase='idle';line.kind=null;line.foe=null;line.held=false;return;}
+   const k=step/left;line.head.x+=dx*k;line.head.y+=dy*k;line.head.z+=dz*k;
+  }
  }
- function finish(){
-  // The foe stays bound a short beat for a follow-up hit.
-  if(held&&foe?.externalHold>0&&foe.brain?.hp>0)foe.holdExternally(foeBeat(foe));
-  retract();
+ // Rings around the bound foe: tighten on the hit, hold while it is bound, unwrap after.
+ function stepRings(dt){
+  if(rings.phase==='off')return;
+  const foe=rings.foe,bound=!!foe?.actor&&foe.externalHold>0&&livingFoe(foe);
+  rings.turn=(rings.turn+dt*1.6)%(Math.PI*2);
+  if(rings.phase==='tighten'){rings.t=Math.min(1,rings.t+dt/.18);if(rings.t>=1)rings.phase='hold';}
+  if(rings.phase!=='unwrap'&&!bound){rings.phase='unwrap';rings.t=0;}
+  else if(rings.phase==='unwrap'&&(rings.t+=dt/.25)>=1){rings.phase='off';rings.foe=null;rings.t=0;}
  }
- function aimPoint(out){
-  if(target.kind==='foe'){if(foe?.actor&&foe.brain?.hp>0&&foe.active!==false)return foePoint(out);target={kind:'miss',point:{x:aim.x,y:aim.y,z:aim.z}};foe=null;return out.copyFrom(aim);}
-  return out.copyFrom(aim);
+
+ // ----- throwing -----
+ function face(player,point){const dx=point.x-player.position.x,dz=point.z-player.position.z;if(dx*dx+dz*dz>1e-6)player.rotation.y=Math.atan2(dx,dz);}
+ function freeSlot(){
+  // The line that holds the warrior or a foe stays; the other one is taken (a line still coming back vanishes).
+  for(let i=0;i<lines.length;i++)if(lines[i].phase==='idle')return i;
+  for(let i=0;i<lines.length;i++)if(!TAUT.has(lines[i].phase))return i;
+  return hang.active||flight.active?(hang.active?1-hang.line:1-flight.line):0;
  }
+ // The view's centre ray from the hand (aimed throws, and every throw from the air).
+ // One query object, rewritten per cast (the crosshair asks ten times a second).
+ const query={o:rayO,d:rayD,hand,range:rules.range,foes:null,world:null,assist:rules.aimAssist,exact:false,skip:null};
+ function aimAlong(exact){
+  const camera=getCamera?.();
+  handPosition(hand);
+  if(!cameraRay(camera,rayO,rayD)){
+   const player=getPlayer?.(),yaw=player?.rotation.y??0;
+   rayO.copyFrom(hand);rayD.set(Math.sin(yaw),0,Math.cos(yaw));
+  }
+  query.foes=battle?.encounters??NONE;query.world=world();query.exact=exact;
+  try{return castChainRay(query,hit);}finally{query.foes=null;query.world=null;}
+ }
+ function fire(aimed){
+  const controller=getController?.(),player=getPlayer?.();if(!controller?.chainThrow||!player)return false;
+  const air=airborne();
+  if(air?airChains>=rules.airChains:cooldown>0||busyOnGround()){sound('ui_error');return false;}
+  // A throw still in the hand is replaced; otherwise a line that holds nothing is taken.
+  const index=shot>=0?shot:freeSlot(),line=lines[index];
+  const id=controller.chainThrow({again:controller.action?.state==='chainThrow'});if(!id){sound('ui_error');return false;}
+  actionId=id;
+  if(air)airChains++;else cooldown=rules.cooldown;
+  line.phase='throw';line.kind=null;line.foe=null;line.held=false;line.anchored=false;line.mover=null;line.timer=0;line.vel.set(0,0,0);
+  if(aimed||air){
+   aimAlong(true);
+   line.kind=hit.kind;line.foe=hit.foe;line.material=hit.material??'stone';line.aim.set(hit.x,hit.y,hit.z);
+  }else{
+   const w=world();
+   const target=pickChainTarget({origin:player.position,yaw:player.rotation.y,lock:lockFoe?.()??null,foes:battle?.encounters??[],rules,
+    sight:(a,b)=>!w?.navigation?.segmentClear||w.navigation.segmentClear(a,b,0,true),
+    findScenery:(origin,fx,fz,range,cos)=>findScenery?.(w,origin,fx,fz,range,cos)??null});
+   line.kind=target.kind==='scenery'?'hook':target.kind;line.foe=target.foe??null;line.material=target.material??'stone';
+   if(line.foe)foePoint(line.foe,line.aim);else line.aim.set(target.point.x,target.point.y,target.point.z);
+  }
+  shot=index;
+  // From the air a throw at nothing lets go at once: the warrior falls on with what speed he has.
+  if(air&&line.kind==='miss'){releaseOthers(index);endFlight();}
+  if(!flight.active&&!hang.active&&line.kind!=='miss')face(player,line.aim);
+  return true;
+ }
+ function endPress(){press.down=false;press.source=null;press.time=0;press.aiming=false;press.drag=0;press.hook='miss';}
+ function startAim(){press.aiming=true;press.clock=0;}
+ // A throw that was taken away (a hit, a dodge, a knockdown): the chain comes back, a bind keeps its time.
+ function lose(){
+  actionId=null;
+  if(shot>=0){lines[shot].phase='idle';shot=-1;}
+  for(let i=0;i<lines.length;i++){const line=lines[i];if(WORKING.has(line.phase))letLineGo(line);}
+  pull.active=false;endFlight();
+ }
+ // Map left, unequipped, disposed: nothing stays held or lifted.
+ function reset(){
+  if(actionId!=null)getController?.()?.releaseChain?.(actionId);
+  actionId=null;shot=-1;endPress();pull.active=false;endFlight();
+  for(const line of lines){if(line.held&&line.foe?.externalHold>0)line.foe.releaseExternalHold?.();line.phase='idle';line.kind=null;line.foe=null;line.held=false;}
+  if(rings.foe?.externalHold>0)rings.foe.releaseExternalHold?.();
+  rings.phase='off';rings.foe=null;visual?.hide();
+ }
+
+ // ----- drawing (before render: after the animation and the pose layers) -----
+ function draw(){
+  if(!visual||disposed)return;
+  let any=rings.phase!=='off';
+  for(let i=0;i<lines.length&&!any;i++)if(lines[i].phase!=='idle'&&lines[i].phase!=='throw')any=true;
+  if(!any){visual.hide();return;}
+  handPosition(drawHand);
+  visual.begin();let glow=.35;lastLength=0;
+  for(let i=0;i<lines.length;i++){
+   const line=lines[i],phase=line.phase;if(phase==='idle'||phase==='throw')continue;
+   if(TAUT.has(phase)&&line.kind==='foe'&&line.foe?.actor)foePoint(line.foe,line.head);
+   const length=Math.hypot(line.head.x-drawHand.x,line.head.y-drawHand.y,line.head.z-drawHand.z);
+   const sag=TAUT.has(phase)?0:phase==='drop'?Math.min(2.5,length*.1*(1-Math.max(0,line.timer)/rules.missFall)+length*.02):Math.min(phase==='back'?.6:.35,length*.03);
+   if(TAUT.has(phase))glow=1;
+   visual.line(drawHand,line.head,sag);if(length>lastLength)lastLength=length;
+  }
+  const foe=rings.foe;
+  if(rings.phase!=='off'&&foe?.actor&&!foe.actor.isDisposed?.()){
+   const p=foe.actor.position,base=(foe.radius??.5)+.08,height=foeHoldHeight(foe),t=rings.t;
+   const radius=rings.phase==='tighten'?base*(1+.7*(1-smooth(t))):rings.phase==='unwrap'?base*(1+.5*t):base;
+   const scale=rings.phase==='unwrap'?Math.max(.01,1-t):1,step=Math.min(.24,height*.3);
+   for(let r=0;r<rules.rings;r++){
+    const lean=r===1?0:r===0?.12:-.1;
+    visual.ring(p.x,p.y+height+(r-1)*step,p.z,radius*(1-.06*Math.abs(r-1)),lean,r===1?.08:-.05,scale,rings.turn*(r&1?-1:1)+r*.7);
+   }
+  }
+  visual.end(glow);
+ }
+
  const api={
-  get equipped(){return equipped;},get phase(){return phase;},get cooldown(){return cooldown;},
+  get equipped(){return equipped;},get cooldown(){return cooldown;},
   get cooldownRatio(){return cooldown>0?cooldown/rules.cooldown:0;},
-  get foe(){return foe;},get target(){return target;},get visual(){return visual;},
+  // The furthest along of the lines (tests and inspect()).
+  get phase(){
+   if(hang.active)return 'hang';if(flight.active||pull.active)return 'pull';
+   let shown='idle';
+   for(const line of lines)if(PHASE_ORDER.indexOf(line.phase)>PHASE_ORDER.indexOf(shown))shown=line.phase;
+   return shown;
+  },
+  get foe(){for(const line of lines)if(line.kind==='foe'&&line.foe&&line.phase!=='idle')return line.foe;return null;},
+  get target(){const line=lines[shot>=0?shot:0];return line.kind?{kind:line.kind,foe:line.foe,point:line.aim}:null;},
+  get visual(){return visual;},get lines(){return lines;},
+  get aiming(){return press.down&&press.aiming;},get pressed(){return press.down;},get aimHook(){return press.hook;},
+  get hanging(){return hang.active;},get flying(){return flight.active;},get airChainsLeft(){return Math.max(0,rules.airChains-airChains);},
   equip(on){
    on=!!on&&!disposed;if(on===equipped)return;equipped=on;
    if(on){ensureVisual();bindHand();}
-   else{reset();restoreShield();visual?.dispose();visual=null;}
+   else{reset();restoreShield();dropVisual();}
   },
-  // The shield button with the chain worn. True when the throw began.
-  press(){
+  // The shield button with the chain worn: the press. True when it is taken (the throw leaves on release).
+  press(source='keyboard'){
    if(!equipped||disposed)return false;
-   if(cooldown>0||phase!=='idle'){sound('ui_error');return false;}
-   const controller=getController?.(),player=getPlayer?.();if(!controller?.chainThrow||!player)return false;
-   const id=controller.chainThrow();if(!id)return false;
-   actionId=id;cooldown=rules.cooldown;phase='throw';
-   const w=world(),list=battle?.encounters??[];
-   target=pickChainTarget({origin:player.position,yaw:player.rotation.y,lock:lockFoe?.()??null,foes:list,rules,
-    sight:(a,b)=>!w?.navigation?.segmentClear||w.navigation.segmentClear(a,b,0,true),
-    findScenery:(origin,fx,fz,range,cos)=>findScenery?.(w,origin,fx,fz,range,cos)??null});
-   foe=target.kind==='foe'?target.foe:null;held=false;
-   if(foe)foePoint(aim);else aim.set(target.point.x,target.point.y,target.point.z);
-   if(target.kind!=='miss')face(player,aim);
+   if(press.down)return true;
+   const air=airborne();
+   if(air?airChains>=rules.airChains:cooldown>0||busyOnGround()){sound('ui_error');return false;}
+   press.down=true;press.source=source;press.time=0;press.aiming=false;press.drag=0;press.hook='miss';press.clock=0;
    return true;
   },
+  // Its release: a tap throws as before (from the air, along the view), an aim at the crosshair.
+  release(source){
+   if(!press.down||(source!==undefined&&source!==press.source))return false;
+   const aimed=press.aiming;endPress();
+   const thrown=fire(aimed);
+   if(!thrown&&hang.active)releaseHang();
+   return thrown;
+  },
+  // Lost focus or a cancelled pointer: no throw; a hang lets go.
+  cancel(source){
+   if(!press.down||(source!==undefined&&source!==press.source))return false;
+   endPress();if(hang.active)releaseHang();return true;
+  },
+  // The finger on the button moved (CSS pixels). True when it turns the camera (aiming).
+  drag(dx,dy){
+   if(!press.down)return false;
+   if(!press.aiming){press.drag+=Math.hypot(dx,dy);if(press.drag>=rules.dragAim)startAim();return press.aiming;}
+   return true;
+  },
+  // A press and release at once (the button activated from the keyboard).
+  tap(){return api.press('tap')&&api.release('tap');},
   update(dt){
    if(disposed)return;
    dt=dt>0?dt:0;
    if(cooldown>0)cooldown=Math.max(0,cooldown-dt);
    if(!equipped)return;
    bindHand();visual?.tick(dt);
-   if(phase==='idle')return;
-   const controller=getController?.(),action=controller?.action;
-   const ours=action?.state==='chainThrow'&&action.id===actionId;
-   if(!ours&&phase!=='back'){
-    // A hit, a dodge or a knockdown took the throw away: the chain comes back, the bind keeps its time.
-    if(phase==='throw'){reset();return;}
-    resetLift();phase='back';mover=null;
+   const controller=getController?.(),j=controller?.jump;
+   if(!flight.active&&!hang.active&&!(j&&(j.airborne||j.carried)))airChains=0;
+   if(press.down){
+    press.time+=dt;
+    if(!press.aiming&&press.time>=rules.holdSeconds)startAim();
    }
-   handPosition(hand);
-   if(phase==='throw'){
-    if(action.time<rules.clip.release)return;
-    phase='out';head.copyFrom(hand);
+   if(actionId!=null){const a=controller?.action;if(!(a?.state==='chainThrow'&&a.id===actionId))lose();}
+   // The hand (thrown from, coming back to) only while a chain is out: an idle frame touches no node.
+   if(shot>=0||lines[0].phase!=='idle'||lines[1].phase!=='idle')handPosition(hand);
+   if(shot>=0&&actionId!=null&&controller.action.time>=rules.clip.release){
+    const line=lines[shot];shot=-1;line.phase='out';line.head.copyFrom(hand);
    }
-   if(phase==='out'){
-    aimPoint(aim);
-    const dx=aim.x-head.x,dy=aim.y-head.y,dz=aim.z-head.z,left=Math.hypot(dx,dy,dz),step=rules.flySpeed*dt;
-    if(left<=step||left<1e-3){
-     head.copyFrom(aim);
-     if(target.kind==='foe')hit();
-     else if(target.kind==='scenery')hook(target.material);
-     else{letGo();phase='back';}
-    }else{const k=step/left;head.x+=dx*k;head.y+=dy*k;head.z+=dz*k;}
-   }else if(phase==='wrap'){
-    if(target.kind==='foe'&&foe)foePoint(head);
-    if((wrapLeft-=dt)<=0)startMove();
-   }else if(phase==='pull'){
-    stepMove(dt);
-    if(target?.kind==='foe'&&foe)foePoint(head);
+   for(let i=0;i<lines.length;i++)stepLine(i,dt);
+   if(flight.active)stepFlight(dt);else if(hang.active)stepHang(dt);
+   if(pull.active)stepPull(dt);
+   stepRings(dt);
+   // Aiming: the warrior turns with the view (not while the chain carries him); the crosshair learns
+   // what it is on ten times a second.
+   if(press.down&&press.aiming){
+    const player=getPlayer?.(),camera=getCamera?.();
+    if(player&&!flight.active&&cameraRay(camera,rayO,rayD)&&Math.hypot(rayD.x,rayD.z)>1e-3){
+     const yaw=Math.atan2(rayD.x,rayD.z),delta=Math.atan2(Math.sin(yaw-player.rotation.y),Math.cos(yaw-player.rotation.y));
+     player.rotation.y+=delta*(1-Math.exp(-rules.aimTurn*dt));
+    }
+    if((press.clock-=dt)<=0){press.clock=1/rules.aimHz;press.hook=aimAlong(false).kind;}
    }
-   if(phase==='back'){
-    const dx=hand.x-head.x,dy=hand.y-head.y,dz=hand.z-head.z,left=Math.hypot(dx,dy,dz),step=rules.returnSpeed*dt;
-    if(left<=step||left<.06){phase='idle';actionId=null;target=null;if(!held)foe=null;visual?.hide();return;}
-    const k=step/left;head.x+=dx*k;head.y+=dy*k;head.z+=dz*k;
-   }
-   if(held&&!(foe?.externalHold>0)){held=false;if(phase==='back')foe=null;}
-   const taut=phase==='wrap'||phase==='pull',length=Math.hypot(head.x-hand.x,head.y-hand.y,head.z-hand.z);
-   lastLength=length;
-   visual?.draw(hand,head,taut?0:Math.min(.35,length*.03),taut?1:.35);
+   // Control comes back once nothing is thrown, flying or pulling; nothing carries the warrior then.
+   let working=shot>=0||flight.active||hang.active||pull.active,biting=false;
+   for(let i=0;i<lines.length;i++){if(WORKING.has(lines[i].phase))working=true;if(lines[i].phase==='bite')biting=true;}
+   if(actionId!=null&&!working){controller?.releaseChain?.(actionId);actionId=null;}
+   if(j?.carried&&!flight.active&&!hang.active&&!biting)j.uncarry();
   },
   reset,
-  inspect(){return {equipped,phase,cooldown:+cooldown.toFixed(2),target:target?.kind??null,held,mover,links:visual?.shownLinks??0,ready:visual?.ready??false,shieldHidden:hidden.length,length:+lastLength.toFixed(2)};},
-  dispose(){if(disposed)return;reset();restoreShield();visual?.dispose();visual=null;equipped=false;disposed=true;},
+  inspect(){
+   const a=lines[0],b=lines[1];
+   return {equipped,phase:api.phase,lines:[a.phase,b.phase],cooldown:+cooldown.toFixed(2),target:a.kind??b.kind??null,held:a.held||b.held,
+    mover:a.mover??b.mover??null,flying:flight.active,hanging:hang.active,pulling:pull.active,airChains,aiming:api.aiming,hook:press.hook,
+    rings:rings.phase,links:visual?.shownLinks??0,ringLinks:visual?.shownRingLinks??0,ready:visual?.ready??false,shieldHidden:hidden.length,length:+lastLength.toFixed(2)};
+  },
+  dispose(){if(disposed)return;reset();restoreShield();dropVisual();equipped=false;disposed=true;},
  };
  return api;
 }

@@ -313,3 +313,22 @@ function fakeRig(scene){
  for(const [side,x] of [['Left',-.1],['Right',.1]]){const shoulder=make(side+'Shoulder',spine2,.1,x);const arm=make(side+'Arm',shoulder,0,x);const fore=make(side+'ForeArm',arm,-.18);make(side+'Hand',fore,-.18);}
  return {actor,lift,nodes,byName};
 }
+
+test('the Chain of Light carries the jump: no gravity, steering or landing while carried; let go, it falls; a high fall rolls',()=>{
+ const c=warrior({stamina:true});
+ c.jump.carry(2,0,3,0);
+ for(let i=0;i<30;i++)c.update(STEP,{x:0,y:1,worldX:1,worldZ:0});
+ assert.equal(c.jump.height,2,'the chain sets the height');assert.equal(c.jump.vx,0,'the stick does not steer it');assert.ok(c.jump.airborne);
+ assert.equal(c.jump.publish(STEP).dx,0,'the chain moves the anchor itself');
+ assert.equal(c.requestJump({x:0,z:1}),false,'no jump while carried');
+ c.jump.carry(2,2,0,0);c.jump.uncarry();
+ const stamina=c.stamina,{last}=untilLanded(c,{x:0,y:0});
+ assert.equal(c.action?.state,'dodge','a fall from 2 m lands in a roll');assert.equal(c.action.breakfall,true);
+ assert.equal(c.breakfallSerial,1);assert.ok(c.breakfallX>.99,'in the travel direction');assert.ok(c.stamina>=stamina-1e-9,'free of stamina');
+ assert.ok(last.rollFrom!=null,'the roll moves this frame (main.js rollDirection)');
+ const low=warrior();low.jump.carry(.4,0,0,0);low.jump.uncarry();untilLanded(low,{x:0,y:0});
+ assert.notEqual(low.action?.state,'dodge','a low fall lands normally');assert.equal(low.breakfallSerial,0);
+ // An ordinary jump never rolls, however it falls.
+ const plain=warrior();plain.requestJump();untilLanded(plain,{x:0,y:0});assert.equal(plain.breakfallSerial,0);
+ assert.match(main,/controller\.breakfallSerial!==breakfallSeen/,'main.js turns the roll toward the travel direction');
+});

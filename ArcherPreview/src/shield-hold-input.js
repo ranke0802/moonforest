@@ -26,16 +26,26 @@ export class ShieldHoldSources {
   }
 }
 
-export function bindShieldHoldButton(button,{setHeld,cancel,tap,now=()=>performance.now(),windowTarget=window}={}){
-  const abort=new AbortController(),options={signal:abort.signal},owned=new Set();let lastPress=-Infinity;
+// drag(dx,dy,source) (optional, 0.3 Chain of Light aim): the held finger moved by (dx,dy) CSS pixels.
+export function bindShieldHoldButton(button,{setHeld,cancel,tap,drag=null,now=()=>performance.now(),windowTarget=window}={}){
+  const abort=new AbortController(),options={signal:abort.signal},owned=new Set(),points=new Map();let lastPress=-Infinity;
   button.addEventListener('pointerdown',event=>{
     if(event.button!==0||button.disabled)return;
     event.preventDefault();lastPress=now();
     if(setHeld(true,'button:'+event.pointerId,event.pointerType)===false)return;
     owned.add(event.pointerId);
+    if(drag)points.set(event.pointerId,{x:event.clientX,y:event.clientY,source:'button:'+event.pointerId});
     try{button.setPointerCapture(event.pointerId);}catch{/* Global release still owns this press. */}
   },options);
+  // The finger that holds the button may move (captured, or seen by the window without capture).
+  if(drag)windowTarget.addEventListener('pointermove',event=>{
+    const point=points.get(event.pointerId);if(!point)return;
+    const dx=event.clientX-point.x,dy=event.clientY-point.y;
+    if(!dx&&!dy)return;
+    point.x=event.clientX;point.y=event.clientY;drag(dx,dy,point.source);
+  },{...options,capture:true});
   const finish=(event,cancelled=false)=>{
+    points.delete(event.pointerId);
     if(!owned.delete(event.pointerId))return;
     lastPress=now();
     if(!cancelled)event.preventDefault();
@@ -49,5 +59,5 @@ export function bindShieldHoldButton(button,{setHeld,cancel,tap,now=()=>performa
   windowTarget.addEventListener('pointerup',event=>finish(event),{...options,capture:true});
   windowTarget.addEventListener('pointercancel',event=>finish(event,true),{...options,capture:true});
   button.addEventListener('click',event=>{if(!button.disabled&&event.detail===0&&now()-lastPress>350)tap();},options);
-  return {dispose(){for(const id of owned)cancel('button:'+id);owned.clear();abort.abort();}};
+  return {dispose(){for(const id of owned)cancel('button:'+id);owned.clear();points.clear();abort.abort();}};
 }

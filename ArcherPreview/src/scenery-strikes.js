@@ -103,6 +103,77 @@ export function findSceneryHook(world,origin,dirX,dirZ,{range=12,cosHalf=Math.co
   return {material:best.material,record,point:{x:at.x,y:at.y,z:at.z},distance:Math.hypot(at.x-origin.x,at.z-origin.z)};
 }
 
+// 0.3 Chain of Light aim (v03/chain-ray.js): the nearest tree, rock, building, wall or wooden
+// structure along a 3D ray, from the same placement records a sword swing uses. The ray runs from
+// (ox,oy,oz) along the unit (dx,dy,dz), between tMin and tMax. Cells and records are tested by
+// their boxes (no allocation: the crosshair asks ten times a second); exact=true also picks the
+// struck record's contact meshes for the surface point (once per throw). out: {t,x,y,z,material,
+// record}; returns out, or null when nothing is struck.
+const AIM_MATERIALS=Object.freeze(['tree','stone','wood']);
+const aim={world:null,ox:0,oy:0,oz:0,dx:0,dy:0,dz:0,tMin:0,tMax:0,best:Infinity,record:null,material:null,materials:AIM_MATERIALS,lo:0,hi:0,list:null};
+const aimPick={ray:Ray.Zero(),local:Ray.Zero(),inverse:Matrix.Identity()};
+function aimSlab(o,d,a,b){
+  if(Math.abs(d)<1e-9)return o>=a&&o<=b;
+  let t0=(a-o)/d,t1=(b-o)/d;if(t0>t1){const t=t0;t0=t1;t1=t;}
+  if(t0>aim.lo)aim.lo=t0;if(t1<aim.hi)aim.hi=t1;return aim.lo<=aim.hi;
+}
+// Entry distance into a box (Infinity when missed or not nearer than the best so far).
+function aimBox(min,max,vertical){
+  aim.lo=aim.tMin;aim.hi=aim.best;
+  if(!aimSlab(aim.ox,aim.dx,min.x,max.x)||!aimSlab(aim.oz,aim.dz,min.z,max.z))return Infinity;
+  if(vertical&&!aimSlab(aim.oy,aim.dy,min.y,max.y))return Infinity;
+  return aim.lo;
+}
+function aimRecords(cell){
+  if(aimBox(cell.min,cell.max,false)===Infinity)return;
+  const records=cell.records;
+  for(let i=0;i<records.length;i++){
+    const record=records[i];
+    if(!record.meshes?.length||record.authoredSuppressed||record.root?.isEnabled?.()===false||!record.min||!record.max)continue;
+    const t=aimBox(record.min,record.max,true);if(t===Infinity)continue;
+    const material=strikeMaterial(record.placement,record.instance?.assetId??record.placement.asset);
+    if(!aim.materials.includes(material))continue;
+    // Exact: every box the ray enters is a candidate (a canopy's box can hide the trunk behind it).
+    if(aim.list)aim.list.push({t,record,material});
+    else{aim.best=t;aim.record=record;aim.material=material;}
+  }
+}
+function aimMeshes(world,record,tMax,out){
+  const {ray,local,inverse}=aimPick;
+  ray.origin.set(aim.ox+aim.dx*aim.tMin,aim.oy+aim.dy*aim.tMin,aim.oz+aim.dz*aim.tMin);ray.direction.set(aim.dx,aim.dy,aim.dz);ray.length=Math.max(1e-3,tMax-aim.tMin);
+  let best=Infinity;
+  for(const mesh of record.meshes){
+    if(mesh.isDisposed?.())continue;
+    const matrix=mesh.getWorldMatrix(),proxy=contactMesh(world,record,mesh);
+    matrix.invertToRef(inverse);Ray.TransformToRef(ray,inverse,local);
+    const pick=proxy.intersects(local,false,undefined,false,matrix);
+    if(pick.hit&&pick.distance<best){best=pick.distance;out.x=pick.pickedPoint.x;out.y=pick.pickedPoint.y;out.z=pick.pickedPoint.z;}
+  }
+  if(best===Infinity)return false;
+  out.t=aim.tMin+best;return true;
+}
+export function castSceneryRay(world,ox,oy,oz,dx,dy,dz,tMin,tMax,{exact=false,materials=AIM_MATERIALS}={},out={t:0,x:0,y:0,z:0,material:null,record:null}){
+  aim.world=world;aim.ox=ox;aim.oy=oy;aim.oz=oz;aim.dx=dx;aim.dy=dy;aim.dz=dz;aim.tMin=tMin;aim.tMax=tMax;aim.best=tMax;aim.record=null;aim.material=null;aim.materials=materials;
+  const list=aim.list=exact?[]:null;
+  try{
+    const village=world?.villageVisibility?.cells,authored=world?.authoredPlacements?.visibility?.cells;
+    village?.forEach?.(aimRecords);authored?.forEach?.(aimRecords);
+  }finally{aim.list=null;aim.world=null;}
+  if(exact){
+    // Nearest box first; the first one whose meshes are struck is the hook.
+    list.sort((a,b)=>a.t-b.t);
+    for(const entry of list){
+      aim.tMin=tMin;
+      if(aimMeshes(world,entry.record,tMax,out)){out.record=entry.record;out.material=entry.material;aim.record=null;return out;}
+    }
+    return null;
+  }
+  const record=aim.record,material=aim.material,entry=aim.best;aim.record=null;
+  if(!record)return null;
+  out.record=record;out.material=material;out.t=entry;out.x=ox+dx*entry;out.y=oy+dy*entry;out.z=oz+dz*entry;
+  return out;
+}
+
 function endpointDistance(a,b){return Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]);}
 function lerpPoint(a,b,t,out){out.set(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t);}
 

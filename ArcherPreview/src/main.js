@@ -296,7 +296,7 @@ function applyAdaptiveShadows(){
   lighting.setSceneShadows(!!lighting.shadowsActive&&guard.shadows);
 }
 function applyAdaptivePerformance(){try{globalThis.localStorage?.setItem(ADAPTIVE_LEVEL_KEY,String(adaptivePerformance.level));}catch{/* storage optional */}applyRenderQuality();if(world){applyPlainsViewDistance(world,effectivePlainsView(plainsViewDistanceControl.value));applyAdaptiveRange(world,adaptivePerformance.settings.rangeScale);world.detailCullRange=adaptivePerformance.settings.detailRange??0;}applyAdaptiveShadows();}
-let rollDirection={x:0,z:1};
+let rollDirection={x:0,z:1},breakfallSeen=0;
 const strikeSampler=new PlayerStrikeSampler();
 // 0.3 jump (v03/jump-pose.js): the lift node's pose layer for the loaded player, and a scratch anchor.
 let jumpPose=null;const jumpBefore=new Vector3();
@@ -675,11 +675,14 @@ const actions = {
     if(!isV2()){if(held)actions.guard();return false;}
     if(held&&(!ready||!allowed('guard')||controller.dead||controller.captured||controller.groggy||boss?.playerHp<=0))return false;
     if(held&&world?.riding?.active){world.riding.dismount();return true;}
-    // The Chain of Light: a press throws it (a guard already held when it went on still gets its release).
-    if(world?.v03?.chainEquipped&&!shieldInput.sources.size){if(held)world.v03.castChain();return held;}
+    // The Chain of Light: the press is held (a tap throws on release, a hold aims with a crosshair);
+    // a guard already held when it went on still gets its release.
+    if(world?.v03?.chainEquipped&&!shieldInput.sources.size)return held?world.v03.chainPress(source)===true:(world.v03.chainRelease(source),false);
     return shieldInput.setHeld(source,held,pointerType);
   },
-  cancelShieldInput(source){return shieldInput.cancel(source);},
+  cancelShieldInput(source){world?.v03?.chainCancel?.(source);return shieldInput.cancel(source);},
+  // The finger holding the shield button moved: while the chain aims it turns the camera like a drag.
+  shieldDrag(dx,dy,source){if(world?.v03?.chainDrag?.(dx,dy,source))input?.drag(dx,dy,false);},
   isHudShieldHeld(pointerType){return shieldInput.hasTouchHud(pointerType);},
   dodge() {
     if(!ready||!isV2()||!allowed('dodge')||(boss?.active&&!boss.playerAlive))return;
@@ -1223,10 +1226,17 @@ function render(dt) {
     movement.alive=!controller.dead&&boss.playerHp>0;
     // 0.3 jump: the stick in world axes (the same mapping as the run below), for air steering.
     if(controller.jump){const a=world.camera.alpha,mx=movement.x||0,my=movement.y||0;movement.worldX=-Math.cos(a)*my+Math.sin(a)*mx;movement.worldZ=-Math.sin(a)*my-Math.cos(a)*mx;}
+    // 0.3 Chain of Light: before the warrior's own step, so a chain flight's height shows this frame.
+    world.v03?.chainFrame?.(dt);
     const playerControllerStart=frameDiagnostics.mark();
     const result = controller.update(dt, movement);
     if(world.v03&&shownGreatAttack&&result.greatAttack!==shownGreatAttack)clearGreatAttack();
     frameDiagnostics.measure('playerControllerMs',playerControllerStart);
+    // 0.3: a chain flight's high fall lands in a roll in its travel direction (warrior-v2.js startBreakfall).
+    if(controller.breakfallSerial!==undefined&&controller.breakfallSerial!==breakfallSeen){
+      breakfallSeen=controller.breakfallSerial;
+      if(result.rollFrom!=null){rollDirection={x:controller.breakfallX,z:controller.breakfallZ};actor.rotation.y=Math.atan2(rollDirection.x,rollDirection.z);}
+    }
     if(isV2()&&result.rollFrom!=null){
       const beforeRoll=actor.position.clone();
       const distance=(dodgeDistanceAt(result.rollTo,config.dodge)-dodgeDistanceAt(result.rollFrom,config.dodge))*playerDimensions(actor).ratio;
@@ -1339,7 +1349,6 @@ function render(dt) {
     const actionAudioStart=frameDiagnostics.mark();
     actionAudio.player(result,dt,{character,position:actor.position,duration:animator.durations[result.state],clipTime:animator.active.get(result.state)?.clipTime,strideScale:playerDimensions(actor).ratio,mounted:world.riding?.active});
     frameDiagnostics.measure('actionAudioMs',actionAudioStart);
-    world.v03?.chainFrame?.(dt);
     world.developmentActors?.beforeBattle(dt,actor);world.authoredMonsters?.beforeBattle(dt,actor);
     frameDiagnostics.measure('framePreludeMs',framePreludeStart);
     if(boss)gameplayTrail()?.sample(dt,world.mapId,boss.encounters,boss.playerHp);
@@ -1798,7 +1807,7 @@ try {
     applyRenderQuality();
   });
   $('#run-button').addEventListener('click', () => { controller?.toggleRun?.(); updateButtons(); });
-  const shieldButtonBinding=bindShieldHoldButton($('#guard-button'),{setHeld:actions.setShieldHeld,cancel:actions.cancelShieldInput,tap:actions.guard});
+  const shieldButtonBinding=bindShieldHoldButton($('#guard-button'),{setHeld:actions.setShieldHeld,cancel:actions.cancelShieldInput,tap:actions.guard,drag:versionRoute.edition?actions.shieldDrag:null});
   world.scene.onDisposeObservable.addOnce(()=>shieldButtonBinding.dispose());
   if(!versionRoute.edition||versionRoute.worldRevision){
     const button=$('#potion-button'),action=actions.potion;let lastPress=-Infinity;
