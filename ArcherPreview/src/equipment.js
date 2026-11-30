@@ -187,6 +187,43 @@ export class WarriorEquipment {
     const painting = source?.material?.albedoTexture ?? source?.material?.diffuseTexture ?? source?.material?.emissiveTexture;
     entry.material.emissiveTexture = painting ?? entry.original.emissiveTexture;
   }
+  // The smith's bench (2026-11-30, user: a sword that is not worn showed a block). An owned copy of any
+  // sword's shape (finish and profile as in selectTrophy), on its own clone of the sword material with
+  // that finish's palette. A field weapon's file is held only while its geometry is copied. Resolves
+  // {geometry, material, sideOrientation, ink, dispose}; the bench disposes it (geometry and material,
+  // not the shared painting) when it closes.
+  // forgePiece is the sword's; piece(slot, …) serves the shield too (a shield has one shape: the
+  // standard one with the finish's palette). The ground drops of 0.3 use both (v03/drop-looks.js).
+  forgePiece(finish, profile = '') { return this.piece('sword', finish, profile); }
+  async piece(slot, finish, profile = '') {
+    const entry = this.slots[slot]; if (!entry || this.disposed) return null;
+    if (slot !== 'sword') profile = '';
+    const scene = entry.mesh.getScene(), style = equipmentStyle(slot, finish), trophy = !!profile?.startsWith('trophy:');
+    const model = trophy ? profile : (style.model ?? null), bend = trophy ? '' : profile;
+    let lease = null, source = null;
+    try {
+      if (trophy) lease = await this.loadTrophy(scene, model.slice(7));
+      else if (slot === 'sword' && model && SWORD_MODEL_URLS[model]) {
+        let pending = this.shapes.get(model);
+        if (!pending) { pending = Promise.resolve(this.loadModel(SWORD_MODEL_URLS[model], scene)); this.shapes.set(model, pending); pending.catch(() => this.shapes.delete(model)); }
+        lease = await pending;
+      }
+      if (this.disposed) return null;
+      source = lease?.meshes.find(mesh => mesh.getTotalVertices?.() > 0) ?? null;
+      const base = source?.geometry ?? entry.geometry ?? entry.mesh.geometry;
+      const geometry = bend ? trophyBladeGeometry(base, bend) : base.copy(slot + '-piece');
+      const painting = source?.material?.albedoTexture ?? source?.material?.diffuseTexture ?? source?.material?.emissiveTexture ?? null;
+      const material = entry.original.clone(`${entry.original.name} / forge`), cloned = material.emissiveTexture;
+      material.emissiveTexture = painting ?? entry.original.emissiveTexture;
+      if (cloned && cloned !== entry.original.emissiveTexture && cloned !== material.emissiveTexture) cloned.dispose();
+      new EquipmentPalette(material, slot).variant = style.value;
+      const outline = entry.mesh.getChildMeshes?.(true).find(mesh => mesh.metadata?.moonforestOutline && mesh.material);
+      let gone = false;
+      return { geometry, material, sideOrientation: source?.sideOrientation ?? entry.mesh.sideOrientation, metadata: entry.mesh.metadata,
+        ink: outline ? { material: outline.material, sideOrientation: outline.sideOrientation, metadata: outline.metadata } : null,
+        dispose() { if (gone) return; gone = true; if (!geometry.isDisposed?.()) geometry.dispose(); material.dispose(false, false); } };
+    } finally { if (trophy) lease?.dispose(); }
+  }
   inspect() { return Object.fromEntries(Object.entries(this.slots).map(([slot, entry]) => [slot, entry.style])); }
   dispose() {
     this.disposed = true; this.shapeTicket++;

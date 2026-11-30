@@ -81,3 +81,37 @@ test('a sword with a shape of its own swaps geometry and painting on the same mo
     assert.equal(sword.geometry, standard); assert.equal(shell.geometry, standard); assert.equal(sword.material, source); assert.equal(made[0].disposed, true);
   } finally { scene.dispose(); engine.dispose(); }
 });
+
+// 2026-11-30 (user): the smith's bench and the ground drops show any sword or shield as its real
+// shape: an owned copy (its own geometry and material, the painting shared), the worn pieces untouched,
+// a field weapon's file held only while it is copied.
+test('a piece of any sword or shield is an owned copy that leaves the worn equipment as it was', async () => {
+  const engine = new NullEngine(), scene = new Scene(engine);
+  const source = new PBRMaterial('original-painted-material', scene);
+  source.emissiveTexture = new Texture(null, scene);
+  const body = MeshBuilder.CreateBox('Violet_Vanguard_Restored', {}, scene);
+  const sword = MeshBuilder.CreateBox('Golden_Oathblade', { height: 1.5, width: .1, depth: .02 }, scene);
+  const shield = MeshBuilder.CreateBox('Bunnyguard_Shield', {}, scene);
+  for (const mesh of [body, sword, shield]) mesh.material = source;
+  let leases = 0, released = 0;
+  const loadTrophy = async (sceneArg, id) => { leases++; const club = MeshBuilder.CreateBox('trophy-' + id, { height: 1.1 }, sceneArg); club.material = new PBRMaterial('trophy', sceneArg);
+    return { meshes: [club], dispose() { released++; club.material.dispose(); club.dispose(); } }; };
+  const equipment = new WarriorEquipment({ meshes: [body, sword, shield] }, {}, { loadTrophy });
+  try {
+    const worn = [sword.geometry, shield.geometry, sword.material, shield.material];
+    const fang = await equipment.forgePiece('violet-silver', 'fang');
+    assert.notEqual(fang.geometry, sword.geometry, 'its own geometry');assert.notEqual(fang.material, sword.material, 'its own material');
+    assert.equal(fang.material.emissiveTexture, source.emissiveTexture, 'the painting is shared');
+    const plain = await equipment.forgePiece('original', '');
+    assert.deepEqual(Array.from(plain.geometry.getVerticesData('position')), Array.from(sword.geometry.getVerticesData('position'), v => Math.fround(v)), 'the standard sword when the item has no shape of its own');
+    const club = await equipment.forgePiece('original', 'trophy:hobgoblin-club');
+    assert.equal(leases, 1); assert.equal(released, 1, 'the field weapon is let go once copied'); assert.equal(club.geometry.isDisposed(), false);
+    const guard = await equipment.piece('shield', 'violet-silver');
+    assert.deepEqual(Array.from(guard.geometry.getVerticesData('position')), Array.from(shield.geometry.getVerticesData('position'), v => Math.fround(v)));
+    assert.deepEqual([sword.geometry, shield.geometry, sword.material, shield.material], worn, 'the worn pieces are untouched');
+    for (const piece of [fang, plain, club, guard]) { piece.dispose(); piece.dispose(); }
+    assert.equal(fang.geometry.isDisposed(), true); assert.equal(scene.materials.includes(fang.material), false);
+    assert.ok(scene.textures.includes(source.emissiveTexture), 'the painting stays');
+    equipment.dispose();
+  } finally { scene.dispose(); engine.dispose(); }
+});

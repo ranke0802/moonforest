@@ -16,7 +16,7 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
  const doc=root.ownerDocument,win=doc.defaultView,dialog=doc.createElement('dialog');
  dialog.className='mf-town-shop';root.append(dialog);
  let current=null,mode='shop',tab='buy',cart={},cursor=0,rows=[],resolveClose=null,frame=0,started=0,smithTarget=null,forging=null,armTimer=0,sparkTimer=0;
- let bench=null,benchFor=null,benchCanvas=null;
+ let bench=null,benchFor=null,benchCanvas=null,benchTicket=0,benchPending=false;
  // The last trade (U25, 2026-11-29): the next render shows what changed (gold delta, a pop on the receipt).
  let shownGold=null,traded=null;
  const element=(tag,text)=>{const node=doc.createElement(tag);if(text!==undefined)node.textContent=text;return node;};
@@ -280,22 +280,33 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
  }
  // The 3D bench for this piece, made while the bench view is open (shaders compile
  // before the temper starts) and dropped when the shop closes or the piece changes.
+ // A piece may come later (a sword that is not worn loads its shape): the 2D bench shows until then,
+ // and a piece that arrives for a bench no longer wanted is disposed at once.
  function prepareBench(id){
-  if(bench&&benchFor===id)return;
+  if(benchFor===id&&(bench||benchPending))return;
   dropBench();
   let place=null;
   try{place=stage?.();}catch{place=null;}
   if(!place)return;
-  try{
-   bench=createForgeBench({scene:place.scene,camera:place.camera,canvas:place.canvas,piece:place.piece?.(id)??null,slot:TOWN_ITEMS[id].slot,reduced:reducedMotion});
-   benchFor=id;benchCanvas=place.canvas;void bench.warm();
-  }catch(error){console.warn('[Forge bench] 3D bench unavailable',error);bench=null;benchFor=null;}
+  const ticket=++benchTicket;benchFor=id;
+  const make=piece=>{
+   if(ticket!==benchTicket||benchFor!==id){if(!piece?.mesh)piece?.dispose?.();return;}
+   benchPending=false;
+   try{
+    bench=createForgeBench({scene:place.scene,camera:place.camera,canvas:place.canvas,piece,slot:TOWN_ITEMS[id].slot,reduced:reducedMotion});
+    benchCanvas=place.canvas;void bench.warm();
+    if(forging?.id===id){bench.reset();layoutBench();}
+   }catch(error){if(!piece?.mesh)piece?.dispose?.();console.warn('[Forge bench] 3D bench unavailable',error);bench=null;benchFor=null;}
+  };
+  let piece=null;try{piece=place.piece?.(id)??null;}catch{piece=null;}
+  if(typeof piece?.then==='function'){benchPending=true;piece.then(make,()=>make(null));}else make(piece);
  }
  function showFlat(){
   const f=forging;if(f){f.flat=true;f.area.classList.add('is-flat');}
   dialog.classList.remove('is-3d');delete root.dataset.forgeDrawn;
  }
  function dropBench(){
+  benchTicket++;benchPending=false;
   if(bench){try{bench.dispose();}catch(error){console.warn('[Forge bench]',error);}}
   bench=null;benchFor=null;benchCanvas=null;showFlat();
  }

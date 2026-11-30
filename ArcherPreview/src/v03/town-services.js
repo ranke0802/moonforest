@@ -79,18 +79,24 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
  const potionHud=usePotion&&potionButton?createPotionHud({root,button:potionButton,read:items,canDrink,use:usePotion,canOpen:canOpenPotionPicker,
   select:slot=>economy.selectQuickSlot(slot),onPause,onLayout:onPotionLayout}):null;
  function reset(keepOld){generation++;xpRatio=null;shop?.close();potionHud?.clear();treasure?.clear();economy.reset(keepOld?legacy():{});lastGear=null;wasPlaying=false;apply();}
- function getTreasure(){return treasure??=createTownTreasure({root,world,economy,player,canInteract,sound});}
- // The 3D smith's bench: the game's scene and camera, and the worn mesh of the piece
- // when it is the one worn (other pieces get a stand-in block; their model is not loaded).
+ // A sword or shield on the ground is the real piece (drop-looks.js): an owned copy from the equipment.
+ const gearPiece=id=>{const item=TOWN_ITEMS[id],gear=appearance();return item&&gear?.piece?gear.piece(item.slot,item.finish,item.profile):null;};
+ function getTreasure(){return treasure??=createTownTreasure({root,world,economy,player,canInteract,sound,gear:gearPiece});}
+ // The 3D smith's bench: the game's scene and camera, and the piece: the worn mesh when it is
+ // the one worn; any other sword is its real shape (2026-11-30, user), a promise of an owned copy
+ // (equipment.js forgePiece). Shields and armour that are not worn keep the stand-in block.
  function forgeStage(){
   const scene=world.scene,camera=world.camera,canvas=scene?.getEngine?.()?.getRenderingCanvas?.();
   if(!scene||scene.isDisposed||!camera||!canvas)return null;
   return {scene,camera,canvas,piece(id){
-   const slot=TOWN_ITEMS[id]?.slot,worn=appearance()?.slots?.[slot]?.mesh;
-   return (slot==='sword'||slot==='shield')&&items().equipped[slot]===id&&worn?.geometry?{mesh:worn}:null;
+   const item=TOWN_ITEMS[id],slot=item?.slot,gear=appearance(),worn=gear?.slots?.[slot]?.mesh;
+   if((slot==='sword'||slot==='shield')&&items().equipped[slot]===id&&worn?.geometry)return {mesh:worn};
+   if(slot==='sword'&&gear?.forgePiece)return gear.forgePiece(item.finish,item.profile).catch(error=>{console.warn('[Forge bench] piece unavailable',id,error);return null;});
+   return null;
   }};
  }
  return {economy,bag,canDrink,apply,
+  prepareDrops(){return getTreasure().prepare?.()??Promise.resolve();},
   collectGold(amount){getTreasure().collectGold(amount);},
   noticeReward(text){return getTreasure().noticeReward(text);},
   updatePotionHud(playing,unlocked){potionHud?.update(playing,unlocked);},

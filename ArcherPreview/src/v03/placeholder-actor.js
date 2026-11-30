@@ -99,7 +99,7 @@ export const PROP_VISUALS=Object.freeze({
   box(.26,.13,.13,0,-.14,0,'#41454c'),box(.42,.06,.24,0,-.235,0,'#4a4e55'),
   cyl(.36,.5,.54,0,-.445,0,'#5b3d26',null,12),
  ]},
- // Left glove gripping along x (the hilt); the forearm runs to -z (towards the eye).
+ // Left glove gripping along x (the hilt); the forearm runs to -z (forge-bench.js turns it toward the eye).
  'forge-hand-left':{label:'왼손(장갑)',parts:[
   box(.1,.075,.1,0,.02,0,GLOVE),box(.1,.035,.03,0,-.005,.055,GLOVE_DARK),
   box(.03,.03,.07,.06,.01,-.02,GLOVE,[0,.5,0]),

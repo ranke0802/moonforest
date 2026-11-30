@@ -7,13 +7,14 @@ import {TOWN_ITEMS,monsterRewards,treasureRewards} from './town-items.js';
 import {MAX_GROUND_DROPS} from './town-economy.js';
 import {language,t} from './i18n.js';
 import {createPickupNotice} from './pickup-notice.js';
+import {createDropLooks} from './drop-looks.js';
 
 const modelFor=id=>TOWN_ITEMS[id].quick?'contaminated-vial':id==='moon-herb'?'moon-dew-herb':TOWN_ITEMS[id].slot==='sword'?'goblin-club':'clue-satchel';
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 // An opened chest disappears after this many seconds; a looted one never comes back
 // (user, 2026-11-24). The record is economy.state.opened, saved per slot.
 export const CHEST_VANISH_SECONDS=5;
-export function createTownTreasure({root,world,economy,canInteract,player,sound,props=createQuestProps(world,{vanishOpenedAfter:CHEST_VANISH_SECONDS}),makeDrops=createItemDropView,fieldChestsEnabled=new URLSearchParams(globalThis.location?.search).get('fieldChests')!=='0'}){
+export function createTownTreasure({root,world,economy,canInteract,player,sound,props=createQuestProps(world,{vanishOpenedAfter:CHEST_VANISH_SECONDS}),makeDrops=createItemDropView,gear=null,fieldChestsEnabled=new URLSearchParams(globalThis.location?.search).get('fieldChests')!=='0'}){
  let drops=null,map=null,points=[],nearest=null,nearDrops=[],stamp=-1,clock=0,nextScan=0,loaded=false,hadVisibleDrops=false;
  let loading=false,retryAt=0,seenFailures=props.stats.modelFailures;
  let labelTier=0,labelLang='';
@@ -21,7 +22,9 @@ export function createTownTreasure({root,world,economy,canInteract,player,sound,
  let lastAuthoredRuntime=null;
  const doc=root.ownerDocument,button=doc.createElement('button'),pickup=createPickupNotice(root);
  button.type='button';button.className='mf-treasure-prompt';button.hidden=true;root.append(button);
- const visual=()=>drops??=makeDrops(world,{onError:e=>console.warn('[Town items]',e)});
+ // A drop shows its item (drop-looks.js): a real sword or shield, or the item's picture; modelFor stays
+ // the saved prop model (older readers and the herb).
+ const visual=()=>drops??=makeDrops(world,{onError:e=>console.warn('[Town items]',e),looks:world.scene?createDropLooks(world.scene,{gear}):null});
  const clear=()=>{pickup.clear();props.release();drops?.clear();map=null;points=[];nearest=null;nearDrops=[];clock=0;nextScan=0;stamp=-1;loaded=false;loading=false;retryAt=0;seenFailures=props.stats.modelFailures;hadVisibleDrops=false;button.hidden=true;vanishingAuthored.clear();lastAuthoredRuntime=null;};
  const ground=(point)=>world.terrain?.heightAt?.(point.x,point.z)??0;
  const reach=(from,to)=>!world.navigation||world.navigation.segmentClear(from,to,.06,true);
@@ -153,6 +156,8 @@ export function createTownTreasure({root,world,economy,canInteract,player,sound,
    if(loaded)props.animate(clock);
    if(nearDrops.length){visual().sync(nearDrops,dt);hadVisibleDrops=true;}else if(hadVisibleDrops){drops?.sync([],dt);hadVisibleDrops=false;}
   },
+  // Behind the loading picture (main.js): the chest effects and the drop picture's material.
+  prepare(){return world.scene?visual().prepareEffects?.()??Promise.resolve():Promise.resolve();},
   dispose(){clear();pickup.dispose();props.dispose();drops?.dispose();button.remove();doc.defaultView.removeEventListener('keydown',onKey,true);
    if(world.openAuthoredChest===openAuthored)delete world.openAuthoredChest;if(world.isAuthoredChestOpened===authoredOpened)delete world.isAuthoredChestOpened;
   }};

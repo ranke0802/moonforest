@@ -1,0 +1,136 @@
+// What a ground drop looks like in 0.3 (2026-11-30, user: "drop the real model where one exists;
+// leather from its picture; cut what looks odd"). Before this a sword dropped as a goblin club and
+// every material as a satchel (town-treasure.js modelFor).
+//
+// kind(drop) reads the drop's first reward:
+//  - a sword or shield of the town catalog: its real shape (equipment.js piece: the same geometry and
+//    finish as when worn, an owned copy), laid flat on the ground;
+//  - the moon herb, or anything outside the catalog: null, the drop view's own prop model;
+//  - everything else (materials, potions, armour): a standing picture card from the item icon
+//    atlas (the bag's pictures), turned to the camera about the vertical axis.
+//
+// Cost: one card material and the 1024×768 atlas (about 4 MB with mipmaps, uncompressed: the
+// bag's own picture file), one small quad geometry per item kind in use, and one owned piece per
+// gear kind in use. Each drop is one mesh (two for gear: the piece and its ink). The material
+// compiles in prepare(), with the chest effects, before any drop shows.
+// Lifetime: the drop view's map visit. clear() disposes everything here; a piece that arrives
+// after clear() is disposed at once.
+import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
+import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData.js';
+import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial.js';
+import {Material} from '@babylonjs/core/Materials/material.js';
+import {Texture} from '@babylonjs/core/Materials/Textures/texture.js';
+import {Color3} from '@babylonjs/core/Maths/math.color.js';
+import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {TOWN_ITEMS} from './town-items.js';
+import {pieceAxes} from './forge-bench.js';
+
+const ATLAS_URL=new URL('./art/town-item-icons.webp',import.meta.url).href;
+// The atlas (scripts/build-town-item-icons.py): 8 × 6 cells of 128 px, in the catalog's order.
+export const DROP_ATLAS=Object.freeze({columns:8,rows:6,cell:128,inset:2});
+const ORDER=Object.keys(TOWN_ITEMS);
+// Sizes in metres: a card's side, and the longest side of a piece on the ground.
+export const DROP_SIZE=Object.freeze({card:.46,lift:.05,sword:.86,shield:.56});
+const MODEL_KEEPS=new Set(['moon-herb']);
+
+export function dropItem(drop){for(const id in drop?.rewards??{})return id;return null;}
+export function atlasCell(id){
+ const i=ORDER.indexOf(id);if(i<0)return null;
+ const {columns,rows,cell,inset}=DROP_ATLAS,w=columns*cell,h=rows*cell,col=i%columns,row=Math.floor(i/columns);
+ // Babylon textures are read with invertY: v=1 is the image's top row.
+ return {u0:(col*cell+inset)/w,u1:((col+1)*cell-inset)/w,v0:1-((row+1)*cell-inset)/h,v1:1-(row*cell+inset)/h};
+}
+
+// gear(id): a promise of an owned piece (equipment.js piece) for a sword or shield id, or null.
+export function createDropLooks(scene,{gear=null}={}){
+ let material=null,texture=null,generation=0;
+ const quads=new Map(),pieces=new Map(),failed=new Set();
+ function kind(drop){
+  const id=dropItem(drop),item=TOWN_ITEMS[id];
+  if(!item||MODEL_KEEPS.has(id))return null;
+  if((item.slot==='sword'||item.slot==='shield')&&gear&&!failed.has(id))return 'gear';
+  return 'card';
+ }
+ function cardMaterial(){
+  if(material)return material;
+  texture=new Texture(ATLAS_URL,scene,{noMipmap:false,samplingMode:Texture.TRILINEAR_SAMPLINGMODE});
+  texture.hasAlpha=true;texture.wrapU=texture.wrapV=Texture.CLAMP_ADDRESSMODE;
+  material=new StandardMaterial('v03-drop-card',scene);
+  material.diffuseTexture=texture;material.useAlphaFromDiffuseTexture=false;
+  material.transparencyMode=Material.MATERIAL_ALPHATEST;material.alphaCutOff=.45;
+  material.disableLighting=true;material.diffuseColor=Color3.White();material.emissiveColor=Color3.Black();material.specularColor=Color3.Black();
+  material.backFaceCulling=false;
+  return material;
+ }
+ // One quad per item kind (its cell's UVs); every card of that kind shares the geometry.
+ function quad(id){
+  let source=quads.get(id);if(source)return source;
+  const uv=atlasCell(id),s=DROP_SIZE.card,lift=DROP_SIZE.lift,data=new VertexData();
+  data.positions=[-s/2,lift,0, s/2,lift,0, s/2,lift+s,0, -s/2,lift+s,0];
+  data.indices=[0,1,2,0,2,3];data.normals=[0,0,1,0,0,1,0,0,1,0,0,1];
+  data.uvs=[uv.u0,uv.v0,uv.u1,uv.v0,uv.u1,uv.v1,uv.u0,uv.v1];
+  source=new Mesh('v03-drop-card-source-'+id,scene);data.applyToMesh(source);source.setEnabled(false);source.isPickable=false;
+  quads.set(id,source);return source;
+ }
+ // How a piece lies on the ground: its length along x, its thickness up, scaled to the slot's size.
+ function rest(piece,slot){
+  if(piece.rest)return piece.rest;
+  const positions=piece.geometry.getVerticesData('position')??[],min=new Vector3(Infinity,Infinity,Infinity),max=new Vector3(-Infinity,-Infinity,-Infinity);
+  for(let i=0;i<positions.length;i+=3){min.minimizeInPlaceFromFloats(positions[i],positions[i+1],positions[i+2]);max.maximizeInPlaceFromFloats(positions[i],positions[i+1],positions[i+2]);}
+  const axes=pieceAxes(min,max,positions),scale=(DROP_SIZE[slot]??DROP_SIZE.sword)/(axes.extent[axes.length]||1);
+  const frame=[new Vector3(),new Vector3(),new Vector3()];
+  frame[axes.length].set(1,0,0);frame[axes.width].set(0,0,1);frame[axes.thin].set(0,1,0);
+  if(Vector3.Dot(frame[0],Vector3.Cross(frame[1],frame[2]))<0)frame[axes.width].scaleInPlace(-1);
+  const rotation=Quaternion.RotationQuaternionFromAxis(frame[0],frame[1],frame[2]),centre=min.add(max).scaleInPlace(.5*scale),turned=centre.rotateByQuaternionToRef(rotation,new Vector3());
+  piece.rest={rotation,scale,position:new Vector3(-turned.x,axes.extent[axes.thin]*scale/2+.02-turned.y,-turned.z)};
+  return piece.rest;
+ }
+ function request(id){
+  if(pieces.has(id)||failed.has(id)||!gear)return;
+  const ticket=generation,pending={piece:null};pieces.set(id,pending);
+  Promise.resolve().then(()=>gear(id)).then(piece=>{
+   if(ticket!==generation||scene.isDisposed){piece?.dispose?.();return;}
+   if(!piece?.geometry){pieces.delete(id);failed.add(id);return;}
+   // A hidden holder keeps the geometry while no drop shows it (a mesh's dispose frees an unshared geometry).
+   const holder=new Mesh('v03-drop-piece-source-'+id,scene);piece.geometry.applyToMesh(holder);holder.setEnabled(false);holder.isPickable=false;
+   pending.piece=piece;pending.holder=holder;
+  },()=>{if(ticket===generation){pieces.delete(id);failed.add(id);}});
+ }
+ return {
+  kind,
+  // True when attach() can build this drop now; a gear drop starts its piece and waits.
+  ready(drop){
+   const look=kind(drop);if(look==='card')return true;if(look!=='gear')return false;
+   const id=dropItem(drop),pending=pieces.get(id);if(!pending){request(id);return false;}
+   return !!pending.piece;
+  },
+  // The drop's meshes under root (the drop view moves root). Returns the meshes.
+  attach(drop,root){
+   const id=dropItem(drop),look=kind(drop);
+   if(look==='card'){
+    const mesh=new Mesh('v03-drop-card-'+drop.id,scene);quad(id).geometry.applyToMesh(mesh);mesh.material=cardMaterial();
+    mesh.billboardMode=Mesh.BILLBOARDMODE_Y;mesh.isPickable=false;mesh.parent=root;return [mesh];
+   }
+   const piece=pieces.get(id)?.piece;if(!piece)return [];
+   const slot=TOWN_ITEMS[id].slot,place=rest(piece,slot);
+   const mesh=new Mesh('v03-drop-piece-'+drop.id,scene);piece.geometry.applyToMesh(mesh);mesh.material=piece.material;
+   if(piece.sideOrientation!=null)mesh.sideOrientation=piece.sideOrientation;mesh.metadata={...piece.metadata};
+   mesh.rotationQuaternion=place.rotation.clone();mesh.scaling.setAll(place.scale);mesh.position.copyFrom(place.position);mesh.isPickable=false;mesh.parent=root;
+   const out=[mesh];
+   if(piece.ink){const ink=new Mesh('v03-drop-piece-ink-'+drop.id,scene);piece.geometry.applyToMesh(ink);ink.material=piece.ink.material;ink.sideOrientation=piece.ink.sideOrientation;ink.metadata={...piece.ink.metadata};ink.isPickable=false;ink.parent=mesh;out.push(ink);}
+   return out;
+  },
+  // Compiles the card material before a drop needs it (the chest effects' preparation).
+  prepare(){
+   const probe=quad(ORDER[0]),m=cardMaterial();
+   return m.forceCompilationAsync(probe).catch(()=>{});
+  },
+  clear(){
+   generation++;
+   for(const pending of pieces.values()){pending.holder?.dispose(false,false);pending.piece?.dispose?.();}pieces.clear();failed.clear();
+   for(const source of quads.values())source.dispose();quads.clear();
+   material?.dispose(false,false);material=null;texture?.dispose();texture=null;
+  },
+  inspect(){return {quads:quads.size,pieces:[...pieces.keys()],failed:[...failed],material:!!material};},
+ };
+}

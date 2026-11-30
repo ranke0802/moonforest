@@ -24,8 +24,10 @@ export const FORGE_LAYER=0x10000000;
 // look: degrees below the horizon; half: the half extent (m) that must fit the view.
 export const FORGE_VIEW=Object.freeze({look:50,halfX:.6,halfY:.38,distance:6,
  length:Object.freeze({sword:.64,shield:.42,armor:.46}),
- // Hammer: elbow direction from the strike point, raised and struck angles (radians).
- elbow:Object.freeze([.74,.2,-.5]),rest:.4,strikeMs:85,holdMs:70,liftMs:380});
+ // Hammer: elbow direction from the strike point, raised and struck angles (radians). The rig's +z
+ // points toward the eye (the game scene is right-handed): the elbow is on the player's side of the
+ // anvil (2026-11-30, user: the hammer came from the smith's side, across the anvil).
+ elbow:Object.freeze([.74,.2,.5]),rest:.4,strikeMs:85,holdMs:70,liftMs:380});
 // Per grade: sparks, flash strength, shake (px), colour of the flash and the heat.
 export const FORGE_FX=Object.freeze({
  Perfect:Object.freeze({sparks:64,flash:1,shake:7,color:'#ffd54a',spark:'#ffe066'}),
@@ -88,6 +90,12 @@ export function createForgeBench({scene,camera,canvas,piece=null,slot='sword',re
   source.geometry.applyToMesh(surface);surface.material=source.material;surface.sideOrientation=source.sideOrientation;surface.metadata={...source.metadata};
   const inkSource=source.getChildMeshes?.(true).find(m=>m.metadata?.moonforestOutline&&m.geometry);
   if(inkSource){ink=keep(new Mesh('v03-forge-piece-ink',scene));inkSource.geometry.applyToMesh(ink);ink.material=inkSource.material;ink.sideOrientation=inkSource.sideOrientation;ink.metadata={...inkSource.metadata};ink.parent=surface;}
+ }else if(piece?.geometry&&piece.material){
+  // A piece that is not worn (2026-11-30, user: no block for a real sword): equipment.js forgePiece, owned
+  // by this bench (geometry and material go with it); its ink shell borrows the worn outline's material.
+  surface=keep(new Mesh('v03-forge-piece-surface',scene));piece.geometry.applyToMesh(surface);surface.material=piece.material;
+  if(piece.sideOrientation!=null)surface.sideOrientation=piece.sideOrientation;surface.metadata={...piece.metadata};
+  if(piece.ink){ink=keep(new Mesh('v03-forge-piece-ink',scene));piece.geometry.applyToMesh(ink);ink.material=piece.ink.material;ink.sideOrientation=piece.ink.sideOrientation;ink.metadata={...piece.ink.metadata};ink.parent=surface;}
  }else surface=own(createPropVisual(scene,slot==='shield'?'forge-shield':slot==='armor'?'forge-armor':'forge-blade'));
  surface.parent=holder;
  // Lay it flat: length along +x (grip to the left hand), thickness up, centred on the face.
@@ -106,9 +114,10 @@ export function createForgeBench({scene,camera,canvas,piece=null,slot='sword',re
  // Heat glow: the same surface again, additive, tinted (warm, then the grade's colour).
  const heatMaterial=additive(scene,'v03-forge-heat'),heat=keep(new Mesh('v03-forge-heat',scene));
  surface.geometry.applyToMesh(heat);heat.useVertexColors=false;heat.material=heatMaterial;heat.parent=surface;heat.visibility=.18;
- // Left hand on the grip end; the forearm comes from the lower left.
+ // Left hand on the grip end; the forearm comes from the lower left, on the player's side (the prop's
+ // forearm runs to its -z; turned about y so it runs to the rig's +z, toward the eye, 2026-11-30).
  const left=own(createPropVisual(scene,'forge-hand-left'));left.parent=root;
- left.position.set(-size/2+.075,top-.012,.005);left.rotation.set(-.3,.55,0);left.scaling.setAll(.82);
+ left.position.set(-size/2+.075,top-.012,.005);left.rotation.set(-.3,Math.PI-.55,0);left.scaling.setAll(.82);
  // Hammer arm: elbow off the lower right, swung about the elbow in a vertical plane.
  const strike=new Vector3(.03,top,0),elbow=new Vector3(...FORGE_VIEW.elbow).normalize().scaleInPlace(ARM_REACH).addInPlace(strike);
  const aim=new TransformNode('v03-forge-arm',scene),swing=new TransformNode('v03-forge-swing',scene);
@@ -241,6 +250,7 @@ export function createForgeBench({scene,camera,canvas,piece=null,slot='sword',re
    for(const visual of owned)visual.dispose();
    heatMaterial.dispose();flashMaterial.dispose();
    for(const node of nodes)node.dispose();
+   if(piece?.dispose&&!piece.mesh)piece.dispose();
    meshes.length=0;
   },
  };

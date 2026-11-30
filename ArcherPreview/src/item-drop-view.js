@@ -14,7 +14,9 @@ import {sampleChestFlight,lootSeed,dropItemTier} from './chest-loot-motion.js';
 const pickupSize=Object.freeze({apple:.24,'apple-pie':.44,'pet-food':.4,'moon-dew-herb':.42,'clue-bandage':.4,'contaminated-vial':.34,'goblin-club':.72,'memory-locket':.22,'clue-satchel':.46});
 
 // Drop visuals use existing map assets and the existing scene/frame loop.
-export function createItemDropView(world,{baseUrl,readManifest=readMapManifest,loadContainer=loadMapContainer,onError=()=>{}}={}){
+// looks (0.3, v03/drop-looks.js): drops it can show by their item (a real piece, a picture card)
+// instead of a prop model; the rest keep the prop model.
+export function createItemDropView(world,{baseUrl,readManifest=readMapManifest,loadContainer=loadMapContainer,onError=()=>{},looks=null}={}){
  const scene=world.scene;let disposed=false,version=0,scope=new AbortController(),manifest=null,manifestTask=null,ink=null,fx=null;const sources=new Map(),loading=new Map(),records=new Map(),failed=new Set(),stats={};
  const outlines=()=>ink??=new VillageOutlines(world,[],stats,{minimumCoverage:0,fadeCoverage:0});
  const effects=()=>fx??=createChestLootFx(scene,{cancelled:()=>disposed||scope.signal.aborted,onError});
@@ -29,23 +31,30 @@ export function createItemDropView(world,{baseUrl,readManifest=readMapManifest,l
  function remove(id,record){ink?.removeRecords([record]);record.root.dispose();records.delete(id);}
  function sync(drops,dt){if(disposed||scene.isDisposed)return;const present=new Set(drops.map(drop=>drop.id));for(const [id,record]of records)if(!present.has(id))remove(id,record);
   for(const drop of drops){let record=records.get(drop.id);if(!record){
+    const chest=drop.id.startsWith('chest:'),look=looks?.kind(drop)??null;
+    let root,scale=1;
+    if(look){
+     if(!looks.ready(drop))continue;
+     root=new TransformNode('item-drop-'+drop.id,scene);looks.attach(drop,root);
+    }else{
     const source=sources.get(drop.model);if(!source){void request(drop.model);continue;}
-    const chest=drop.id.startsWith('chest:'),root=new TransformNode('item-drop-'+drop.id,scene),asset=instantiateStaticMap(source.container,name=>'drop-'+drop.id+'-'+name);
+    root=new TransformNode('item-drop-'+drop.id,scene);const asset=instantiateStaticMap(source.container,name=>'drop-'+drop.id+'-'+name);
     for(const child of asset.rootNodes)child.parent=root;
     const {bounds,height}=source.config,authoredScale=height/bounds[1];
     // TownTreasure persists 0.3 monster pickups with a foe: prefix.
-    const scale=chest||drop.id.startsWith('foe:')
+    scale=chest||drop.id.startsWith('foe:')
       ?Math.max(authoredScale,(pickupSize[drop.model]??.34)/Math.max(...bounds))
       :authoredScale*.45;
+    }
     root.scaling.setAll(scale);root.rotation.y=(drop.id.length%8)*.6;root.position.copyFromFloats(drop.origin.x,drop.origin.y,drop.origin.z);
     record={root,meshes:root.getChildMeshes(),placement:{kind:'ground-detail',lootTier:dropItemTier(drop)},chest,seed:lootSeed(drop.id),yaw:root.rotation.y,age:0,settled:false};
-    records.set(drop.id,record);if(chest){outlines().addRecords([record]);if(drop.effectEnabled!==false)effects();}
+    records.set(drop.id,record);if(chest){if(!look)outlines().addRecords([record]);if(drop.effectEnabled!==false)effects();}
    }
    if(!record.settled){record.age+=Math.max(0,Math.min(.1,dt));if(record.chest){const p=sampleChestFlight(drop,record.age,record.seed);if(drop.effectEnabled!==false&&record.root.isEnabled()&&(!world.caveFog||world.caveFog.allowsPoint(record.root.position)))fx?.trail(record.root.position,p,record.placement.lootTier);record.root.position.set(p.x,p.y,p.z);record.root.rotation.set(p.tilt,record.yaw+p.turn,p.tilt*.3);record.settled=p.settled;}else{const t=Math.min(1,record.age/.6),travel=1-(1-t)*(1-t),bounce=t<.72?Math.sin(Math.PI*t/.72)*.38:Math.sin(Math.PI*(t-.72)/.28)*.075;record.root.position.set(drop.origin.x+(drop.position.x-drop.origin.x)*travel,drop.origin.y+(drop.position.y-drop.origin.y)*travel+bounce,drop.origin.z+(drop.position.z-drop.origin.z)*travel);record.settled=t===1;}record.root.computeWorldMatrix(true);if(record.settled)record.root.freezeWorldMatrix();}
    record.fogVisible=!world.caveFog||world.caveFog.allowsPoint(record.root.position);record.root.setEnabled(record.fogVisible);
   }
   fx?.update(dt);
  }
- function clear(){version++;scope.abort();scope=new AbortController();fx?.dispose();fx=null;ink?.dispose();ink=null;for(const [id,record]of records)remove(id,record);for(const {container}of sources.values())container.dispose();sources.clear();loading.clear();failed.clear();manifest=null;manifestTask=null;}
- const api={sync,prepareEffects:()=>effects().preparation,openChest(position,tier){effects().burst(position,tier);},ready:id=>records.get(id)?.settled===true&&records.get(id)?.root.isEnabled()===true,clear,inspect:()=>({models:sources.size,loading:loading.size,visible:records.size,failed:[...failed],outlineInstances:ink?.entries.length??0,effects:fx?.inspect()??null}),dispose(){if(disposed)return;clear();disposed=true;scope.abort();scene.onDisposeObservable.remove(observer);}};const observer=scene.onDisposeObservable.addOnce(()=>api.dispose());return api;
+ function clear(){version++;scope.abort();scope=new AbortController();fx?.dispose();fx=null;ink?.dispose();ink=null;for(const [id,record]of records)remove(id,record);looks?.clear();for(const {container}of sources.values())container.dispose();sources.clear();loading.clear();failed.clear();manifest=null;manifestTask=null;}
+ const api={sync,prepareEffects:()=>looks?Promise.all([effects().preparation,looks.prepare()]).then(([ready])=>ready):effects().preparation,openChest(position,tier){effects().burst(position,tier);},ready:id=>records.get(id)?.settled===true&&records.get(id)?.root.isEnabled()===true,clear,inspect:()=>({models:sources.size,loading:loading.size,visible:records.size,failed:[...failed],outlineInstances:ink?.entries.length??0,effects:fx?.inspect()??null}),dispose(){if(disposed)return;clear();disposed=true;scope.abort();scene.onDisposeObservable.remove(observer);}};const observer=scene.onDisposeObservable.addOnce(()=>api.dispose());return api;
 }

@@ -1,0 +1,82 @@
+// 2026-11-30 (user): chest and monster drops show the real piece when one exists (swords, shields) and
+// the item's picture otherwise (a standing card), not a goblin club or a satchel.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {NullEngine,Scene,ArcRotateCamera,Vector3,MeshBuilder,StandardMaterial,HemisphericLight,Mesh} from '@babylonjs/core';
+import {caveFogFallback} from '../src/cave-fog-binding.js';
+import {createItemDropView} from '../src/item-drop-view.js';
+import {createDropLooks,atlasCell,dropItem,DROP_ATLAS,DROP_SIZE} from '../src/v03/drop-looks.js';
+import {TOWN_ITEMS} from '../src/v03/town-items.js';
+
+const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
+const drop=(id,item)=>({id,mapId:'village',model:'clue-satchel',rewards:{[item]:1},origin:{x:0,y:0,z:0},position:{x:1,y:0,z:0},effectEnabled:false});
+
+test('the card picture is the bag picture: the atlas cells follow the catalog order of the icon sheet',()=>{
+ const css=readFileSync(new URL('../src/v03/town-item-icons.css',import.meta.url),'utf8');
+ const re=/data-item-icon="([a-z-]+)"\] \{ --mf-item-x: ([\d.]+)%; --mf-item-y: ([\d.]+)%; \}/g;let m,n=0;
+ while((m=re.exec(css))){
+  const col=Math.round(parseFloat(m[2])/100*(DROP_ATLAS.columns-1)),row=Math.round(parseFloat(m[3])/100*(DROP_ATLAS.rows-1)),cell=atlasCell(m[1]);
+  const w=DROP_ATLAS.columns*DROP_ATLAS.cell,h=DROP_ATLAS.rows*DROP_ATLAS.cell;
+  assert.ok(cell.u0>col*DROP_ATLAS.cell/w&&cell.u1<(col+1)*DROP_ATLAS.cell/w,m[1]+' u');
+  assert.ok(cell.v1<1-row*DROP_ATLAS.cell/h&&cell.v0>1-(row+1)*DROP_ATLAS.cell/h,m[1]+' v (top row is v=1)');
+  n++;
+ }
+ assert.equal(n,Object.keys(TOWN_ITEMS).length,'every item has its cell');
+ assert.equal(dropItem({rewards:{'wolf-pelt':2,'wolf-fang':1}}),'wolf-pelt');
+});
+
+test('what each drop shows: gear is the real piece, the herb keeps its model, the rest are pictures',()=>{
+ const engine=new NullEngine(),scene=new Scene(engine);
+ try{
+  const looks=createDropLooks(scene,{gear:()=>null}),bare=createDropLooks(scene);
+  assert.equal(looks.kind(drop('a','wolf-blade')),'gear');assert.equal(looks.kind(drop('b','oak-shield')),'gear');
+  assert.equal(looks.kind(drop('c','wolf-pelt')),'card');assert.equal(looks.kind(drop('d','bear-hide')),'card');
+  assert.equal(looks.kind(drop('e','potion')),'card');assert.equal(looks.kind(drop('f','leather-coat')),'card','armour has no model of its own');
+  assert.equal(looks.kind(drop('g','moon-herb')),null,'the herb model is the herb');assert.equal(looks.kind(drop('h','apple')),null,'outside the catalog: the prop model');
+  assert.equal(bare.kind(drop('i','wolf-blade')),'card','no equipment: the picture');
+ }finally{engine.dispose();}
+});
+
+test('cards and pieces in the drop view: real shape on the ground, picture facing the camera, nothing left after leaving',async()=>{
+ const engine=new NullEngine(),scene=new Scene(engine),camera=new ArcRotateCamera('c',0,1,10,Vector3.Zero(),scene);
+ caveFogFallback(scene).getInternalTexture().isReady=true;new HemisphericLight('light',Vector3.Up(),scene);
+ const world={scene,camera,lighting:{direction:Vector3.Up(),shadowsActive:false,registerMeshes(){}},prefetchResources:async()=>{}};
+ let pieces=0,disposedPieces=0,release=null;
+ const gear=()=>{pieces++;const source=MeshBuilder.CreateBox('blade-source',{height:1.4,width:.12,depth:.03},scene),geometry=source.geometry.copy('piece');source.dispose();
+  const material=new StandardMaterial('piece',scene);
+  const piece={geometry,material,sideOrientation:null,metadata:{characterStyleGroup:'player'},ink:null,dispose(){disposedPieces++;if(!geometry.isDisposed())geometry.dispose();material.dispose();}};
+  return release?new Promise(resolve=>{const go=release;release=()=>{resolve(piece);go?.();};}):Promise.resolve(piece);};
+ const count=()=>[scene.meshes.length,scene.materials.length,scene.textures.length,scene.geometries.length,scene.transformNodes.length,scene.onDisposeObservable.observers.length].join('/');
+ const before=count();
+ try{
+  for(let round=0;round<4;round++){
+   const looks=createDropLooks(scene,{gear});
+   const view=createItemDropView(world,{baseUrl:new URL('https://test/assets/quest-props.json'),readManifest:async()=>({assets:{}}),loadContainer:async()=>{throw Error('no prop model in this test');},looks});
+   const drops=[drop('chest:card','wolf-pelt'),drop('chest:blade','wolf-blade'),drop('chest:blade2','wolf-blade')];
+   view.sync(drops,.1);
+   const card=scene.getMeshByName('v03-drop-card-chest:card');
+   assert.ok(card,'a card shows at once');assert.equal(card.billboardMode,Mesh.BILLBOARDMODE_Y);assert.equal(card.material.name,'v03-drop-card');
+   assert.equal(scene.getMeshByName('v03-drop-piece-chest:blade'),null,'the piece waits for its shape');
+   for(let i=0;i<20&&!looks.inspect().pieces.length;i++)await tick();await tick();
+   for(let i=0;i<60;i++)view.sync(drops,.1);
+   const blade=scene.getMeshByName('v03-drop-piece-chest:blade'),other=scene.getMeshByName('v03-drop-piece-chest:blade2');
+   assert.ok(blade&&other,'both blades show');assert.equal(blade.geometry,other.geometry,'one shape for the kind');assert.equal(pieces,round+1,'one shape load per kind and visit');
+   blade.computeWorldMatrix(true);blade.refreshBoundingInfo();
+   const box=blade.getBoundingInfo().boundingBox,size=box.extendSizeWorld.scale(2);
+   assert.ok(Math.abs(Math.max(size.x,size.z)-DROP_SIZE.sword)<.05,'the blade is laid at its drop length: '+size.x.toFixed(3)+','+size.z.toFixed(3));
+   assert.ok(size.y<.1,'flat on the ground');
+   // Picked up: the drop goes, the shape stays for the next drop of that kind.
+   view.sync([drops[1]],.1);assert.equal(scene.getMeshByName('v03-drop-piece-chest:blade2'),null);assert.equal(blade.geometry.isDisposed(),false);
+   view.clear();assert.equal(disposedPieces,round+1,'leaving the map disposes the piece');
+   view.dispose();
+  }
+  await tick();// Babylon drops a removed observer on the next tick.
+  assert.equal(count(),before,'four rounds leave the scene as it was (meshes/materials/textures/geometries/nodes/observers)');
+  // A piece that arrives after the map was left is disposed at once.
+  release=()=>{};const looks=createDropLooks(scene,{gear});const view=createItemDropView(world,{readManifest:async()=>({assets:{}}),loadContainer:async()=>null,looks});
+  view.sync([drop('chest:late','wolf-blade')],.1);await tick();view.clear();const was=disposedPieces;release();for(let i=0;i<5;i++)await tick();
+  assert.equal(disposedPieces,was+1,'the late piece goes at once');view.dispose();await tick();
+  assert.equal(count(),before);
+ }finally{scene.dispose();engine.dispose();}
+});
