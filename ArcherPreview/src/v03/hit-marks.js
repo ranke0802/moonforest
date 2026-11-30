@@ -1,0 +1,568 @@
+import {Constants, Mesh, ShaderMaterial, Vector3, VertexData} from '@babylonjs/core';
+import {prepareModelShaders} from '../boss-shader-warmup.js';
+import {CAVE_FOG_GLSL} from '../cave-fog-cover.js';
+import {bindCaveFogMaterial} from '../cave-fog-binding.js';
+import {GREAT_ATTACK_IMPACT} from './great-attack.js';
+
+// Hit feel, step 1 (2026-11-30): sword marks on the ground and a contact flash.
+//
+// Sword marks: when the plain heavy attack (Judgment) lands, a glowing groove opens along the strike's
+// centerline on the ground, hot white-yellow at first, cooling through orange and dark red and gone in
+// MARK_SECONDS, with a short burst of sparks thrown along it. The authored Judgment blade sweeps at
+// chest height (its tip never goes below ~1.7 m in the clip), so the groove is placed where Starfall
+// places its landing: at clip time GREAT_ATTACK_IMPACT, from the feet forward along the strike heading.
+// Starfall keeps its own crack web, which already carries a cooling starlit core: no groove there.
+// All live marks share ONE batched mesh (a ring of MARK_CAPACITY slots, one draw call while any is
+// visible, disabled when none). Terrain heights are read once per mark, when it is made.
+//
+// Contact flash: a small billboarded star (core glow and eight rays, premultiplied additive) at the
+// blade-foe contact point, sized by the hit kind, from ONE pooled mesh with FLASH_CAPACITY thin
+// instances. Disabled (zero draws) when no flash is alive.
+//
+// Both shaders always carry the cave sight mask (sword-trail.js approach: a uniform branch, one program
+// on every map) and are prepared through prepareModelShaders when this object is made, which boot.js
+// does when a scene first becomes ready and again behind each map-loading cover.
+// Lifetime: scene-scoped. reset() on map leave empties both pools; dispose() on scene disposal or boot
+// disposal releases the two meshes, their geometry and materials. Nothing here keeps a map object:
+// ground/clear are read through callbacks at the moment a mark is made, the last blade is copied into
+// a fixed Float32Array, and the cave runtime rebinds its sampler to the scene fallback when it closes.
+
+export const MARK_CAPACITY=6;
+export const MARK_SECONDS=1.5;
+// Judgment clip time at which the strike lands (the moment Starfall cracks the ground).
+export const MARK_AT=GREAT_ATTACK_IMPACT;
+export const MARK_FROM=.45,MARK_LENGTH=2.2,MARK_MIN=.6;
+// The strip is MARK_HALF_WIDTH to each side; the cut itself is the inner MARK_CUT of it and the rest
+// is the heat glow on the ground around the cut.
+export const MARK_HALF_WIDTH=.24,MARK_CUT=.55,MARK_LIFT=.025;
+// Feet this far from the terrain (a bridge, a crate, mid-air) leave no groove; nor does a step
+// this high along the line (it stops before the ledge).
+export const MARK_STAND=.35,MARK_LEDGE=.6;
+export const MARK_STATIONS=13,MARK_SPARKS=14;
+export const FLASH_CAPACITY=8;
+// Star radius in metres, lifetime in seconds, tint row in the shader.
+export const FLASH_KINDS=Object.freeze({
+ light:Object.freeze({size:.36,seconds:.10,tint:0}),
+ // The second and third pulse of one heavy burst.
+ echo:Object.freeze({size:.26,seconds:.08,tint:0}),
+ heavy:Object.freeze({size:.64,seconds:.13,tint:1}),
+ counter:Object.freeze({size:.52,seconds:.12,tint:2}),
+ kill:Object.freeze({size:.80,seconds:.16,tint:3}),
+ starfall:Object.freeze({size:.90,seconds:.16,tint:4}),
+});
+// A copied blade older than this is not used for a contact point (the foe's body is used instead).
+const BLADE_FRESH=.3;
+const GROOVE_VERTICES=MARK_STATIONS*3,SPARK_VERTICES=MARK_SPARKS*4,MARK_VERTICES=GROOVE_VERTICES+SPARK_VERTICES;
+const GROOVE_INDICES=(MARK_STATIONS-1)*12,MARK_INDICES=GROOVE_INDICES+MARK_SPARKS*6;
+
+const markVertex=`
+ precision highp float;
+ attribute vec3 position;
+ attribute vec2 uv;
+ attribute vec4 markInfo;
+ attribute vec4 markMotion;
+ uniform mat4 viewProjection, view;
+ uniform float elapsed;
+ varying vec3 markPoint;
+ varying vec4 markLook;
+ void main(){
+   float age=elapsed-markInfo.x,life=markInfo.z;
+   vec3 p=position;
+   if(markInfo.w<0.5){
+     // Groove: positions are world points on the terrain, written when the mark was made.
+     markLook=vec4(uv.x,uv.y,age,markInfo.y);
+   }else{
+     // Spark: thrown from the groove, falls, and never sinks below its own start.
+     markLook=vec4(uv.x,clamp(age/life,0.,1.),uv.y,-1.);
+     if(age<0.||age>life){markPoint=p;gl_Position=vec4(2.,2.,2.,1.);return;}
+     vec3 g=vec3(0.,-9.,0.);
+     vec3 head=p+markMotion.xyz*age+0.5*g*age*age;
+     head.y=max(head.y,p.y);
+     vec3 dir=markMotion.xyz+g*age;
+     float speed=length(dir);
+     dir/=max(speed,0.0001);
+     vec3 forward=vec3(view[0][2],view[1][2],view[2][2]);
+     vec3 side=cross(dir,forward);
+     float s2=dot(side,side);
+     side=s2>0.000001?side*inversesqrt(s2):vec3(view[0][0],view[1][0],view[2][0]);
+     float k=age/life;
+     float len=markMotion.w*(0.08+0.045*speed);
+     float width=(0.02+0.018*(1.-k))*(0.35+0.65*uv.y);
+     p=head-dir*len*(1.-uv.y)+side*uv.x*width;
+   }
+   markPoint=p;
+   gl_Position=viewProjection*vec4(p,1.0);
+ }`;
+const markFragment=`
+ precision mediump float;
+ varying vec3 markPoint;
+ varying vec4 markLook;
+ ${CAVE_FOG_GLSL}
+ vec3 heat(float t){
+   vec3 c=mix(vec3(1.,0.97,0.82),vec3(1.,0.84,0.42),smoothstep(0.,0.14,t));
+   c=mix(c,vec3(1.,0.50,0.14),smoothstep(0.12,0.40,t));
+   c=mix(c,vec3(0.78,0.16,0.05),smoothstep(0.35,0.80,t));
+   return mix(c,vec3(0.34,0.04,0.02),smoothstep(0.75,1.20,t));
+ }
+ void main(){
+   if(caveFogHidesInk(markPoint))discard;
+   if(markLook.w<0.){
+     // Spark: bright head, fading tail.
+     float k=markLook.y,side=abs(markLook.x);
+     float glow=(1.-k)*(1.-side*side)*markLook.z*1.5;
+     gl_FragColor=vec4(mix(vec3(1.,0.95,0.70),vec3(1.,0.50,0.12),k)*glow,0.);
+     return;
+   }
+   float age=markLook.z,along=markLook.y,power=markLook.w;
+   // The cut races from the warrior's end to the far end in 0.07 s.
+   float reveal=clamp(age/0.07,0.,1.);
+   if(along>reveal*1.04+0.001)discard;
+   // Blunt start, long thin tail.
+   float taper=mix(0.35,1.,smoothstep(0.,0.12,along))*mix(0.2,1.,smoothstep(1.,0.55,along));
+   float a=abs(markLook.x)/max(taper,0.05);
+   if(a>1.)discard;
+   // g: across the cut itself (0 centre, 1 its rim); outside it only heat and soot.
+   float g=a/${MARK_CUT.toFixed(2)};
+   float level=(1.-smoothstep(1.0,1.5,age))*(0.55+0.45*power);
+   float coreWidth=mix(0.62,0.30,smoothstep(0.,0.7,age));
+   float core=exp(-g*g/(coreWidth*coreWidth)*2.2);
+   float flare=(1.-smoothstep(0.,0.12,age))*exp(-g*g*1.5)*0.6;
+   float front=reveal<1.?exp(-(reveal-along)*(reveal-along)*144.)*core:0.;
+   float bright=mix(1.15,0.8,smoothstep(0.3,1.,age));
+   // Heat on the ground around a fresh cut, gone by half a second.
+   float halo=exp(-a*a*4.)*(1.-a)*(1.-smoothstep(0.,0.5,age))*0.45;
+   vec3 glow=heat(age)*(core*bright+flare+front+halo)*level;
+   // The scorched cut darkens the ground under the glow, then fades with it (premultiplied alpha).
+   float fade=(1.-smoothstep(1.0,1.5,age))*(0.6+0.4*power);
+   float dark=(0.5*(1.-smoothstep(0.75,1.,g))+0.18*(1.-smoothstep(1.,1.8,g)))*fade;
+   gl_FragColor=vec4(vec3(0.05,0.035,0.03)*dark+glow,dark);
+ }`;
+
+const flashVertex=`
+ precision highp float;
+ attribute vec3 position;
+ attribute vec4 flashInfo;
+ #ifdef INSTANCES
+ attribute vec4 world0;
+ attribute vec4 world1;
+ attribute vec4 world2;
+ attribute vec4 world3;
+ #else
+ uniform mat4 world;
+ #endif
+ uniform mat4 viewProjection, view;
+ uniform float clock;
+ varying vec3 flashPoint;
+ varying vec4 flashLook;
+ varying vec3 flashTint;
+ void main(){
+   #ifdef INSTANCES
+   vec3 center=world3.xyz;float size=world0.x;
+   #else
+   vec3 center=world[3].xyz;float size=world[0][0];
+   #endif
+   float age=clock-flashInfo.x,life=max(flashInfo.y,0.001),seed=flashInfo.w,tint=flashInfo.z;
+   float k=clamp(age/life,0.,1.);
+   flashTint=tint<0.5?vec3(1.,0.93,0.70):tint<1.5?vec3(1.,0.86,0.48):tint<2.5?vec3(0.80,0.92,1.):tint<3.5?vec3(1.,0.72,0.36):vec3(1.,0.90,0.62);
+   vec3 right=vec3(view[0][0],view[1][0],view[2][0]);
+   vec3 up=vec3(view[0][1],view[1][1],view[2][1]);
+   vec3 forward=vec3(view[0][2],view[1][2],view[2][2]);
+   // Stand in front of the struck surface so the body does not swallow the star.
+   center-=forward*size*0.55;
+   vec2 q;
+   float part=position.z;
+   if(part<0.5){
+     q=position.xy*size*(0.42+0.35*k);
+     flashLook=vec4(position.xy,k,0.);
+   }else{
+     float i=part-1.;
+     float angle=6.2831853*(seed+i*0.125)+0.35*sin(seed*91.+i*7.3);
+     float reach=mod(i,2.)<0.5?1.:0.62;
+     float len=size*reach*(0.55+0.9*(1.-(1.-k)*(1.-k)));
+     float width=size*0.075*(1.-0.6*k);
+     vec2 d=vec2(cos(angle),sin(angle)),n=vec2(-d.y,d.x);
+     q=d*(len*position.x+size*0.08)+n*position.y*width*(1.-position.x*0.9);
+     flashLook=vec4(position.y,position.x,k,1.);
+   }
+   vec3 p=center+right*q.x+up*q.y;
+   flashPoint=p;
+   gl_Position=age<0.||age>life?vec4(2.,2.,2.,1.):viewProjection*vec4(p,1.0);
+ }`;
+const flashFragment=`
+ precision mediump float;
+ varying vec3 flashPoint;
+ varying vec4 flashLook;
+ varying vec3 flashTint;
+ ${CAVE_FOG_GLSL}
+ void main(){
+   if(caveFogHidesInk(flashPoint))discard;
+   // Holds its strength for most of its short life, then drops.
+   float k=flashLook.z,fade=1.-k*k*(0.4+0.6*k),glow;
+   vec3 c;
+   if(flashLook.w<0.5){
+     float r2=dot(flashLook.xy,flashLook.xy);
+     if(r2>1.)discard;
+     float core=exp(-r2*9.);
+     glow=(core*1.6+exp(-r2*3.)*(1.-r2)*0.55)*fade;
+     c=mix(flashTint,vec3(1.),core);
+   }else{
+     float side=abs(flashLook.x),along=flashLook.y;
+     glow=(1.-side*side)*(1.-along)*(0.4+0.6*(1.-along))*fade*1.4;
+     c=mix(vec3(1.),flashTint,along);
+   }
+   gl_FragColor=vec4(c*glow,glow*0.35);
+ }`;
+
+const CAVE_UNIFORMS=['caveFogRect','caveFogActive','caveFogOrigin'];
+function material(scene,name,vertexSource,fragmentSource,attributes,uniforms){
+ const result=new ShaderMaterial(name,scene,{vertexSource,fragmentSource},{
+  attributes,uniforms:['viewProjection','view',...uniforms,...CAVE_UNIFORMS],samplers:['caveFogMap'],needAlphaBlending:true,
+ });
+ result.backFaceCulling=false;result.disableDepthWrite=true;result.alphaMode=Constants.ALPHA_PREMULTIPLIED;
+ bindCaveFogMaterial(scene,result);
+ result.onBindObservable.add(()=>bindCaveFogMaterial(scene,result,result._activeEffect));
+ return result;
+}
+
+function markGeometry(){
+ const uv=new Float32Array(MARK_VERTICES*2),indices=[];
+ let v=0;
+ for(let i=0;i<MARK_STATIONS;i++)for(let c=0;c<3;c++){uv[2*v]=c-1;uv[2*v+1]=i/(MARK_STATIONS-1);v++;}
+ for(let i=0;i<MARK_STATIONS-1;i++)for(let c=0;c<2;c++){
+  const a=i*3+c,b=a+3;indices.push(a,a+1,b,b,a+1,b+1);
+ }
+ for(let k=0;k<MARK_SPARKS;k++){
+  const s=v;
+  for(const [x,y] of [[-1,0],[1,0],[-1,1],[1,1]]){uv[2*v]=x;uv[2*v+1]=y;v++;}
+  indices.push(s,s+1,s+2,s+2,s+1,s+3);
+ }
+ // Every slot is the same block; indices repeat so a wrapped run of live slots is one range.
+ const data=new VertexData();
+ data.positions=new Float32Array(MARK_VERTICES*3*MARK_CAPACITY);
+ data.uvs=new Float32Array(MARK_VERTICES*2*MARK_CAPACITY);
+ for(let slot=0;slot<MARK_CAPACITY;slot++)data.uvs.set(uv,slot*uv.length);
+ data.indices=new Uint16Array(MARK_INDICES*(2*MARK_CAPACITY-1));
+ for(let slot=0;slot<2*MARK_CAPACITY-1;slot++){
+  const offset=(slot%MARK_CAPACITY)*MARK_VERTICES;
+  for(let j=0;j<MARK_INDICES;j++)data.indices[slot*MARK_INDICES+j]=indices[j]+offset;
+ }
+ return data;
+}
+
+function flashGeometry(){
+ const positions=[],indices=[];
+ for(const [x,y] of [[-1,-1],[1,-1],[-1,1],[1,1]])positions.push(x,y,0);
+ indices.push(0,1,2,2,1,3);
+ for(let ray=0;ray<8;ray++){
+  const s=positions.length/3;
+  for(const [along,side] of [[0,-1],[0,1],[1,-1],[1,1]])positions.push(along,side,ray+1);
+  indices.push(s,s+1,s+2,s+2,s+1,s+3);
+ }
+ const data=new VertexData();data.positions=positions;data.indices=indices;
+ return data;
+}
+
+// Deterministic spark scatter: no Math.random in the effect, so a mark looks the same in tests and play.
+const fract=x=>x-Math.floor(x);
+const noise=n=>fract(Math.sin(n*12.9898+78.233)*43758.5453);
+
+// Closest points between the blade (a..b) and a capsule axis (c..d): writes the blade parameter.
+const closest={s:0,d2:Infinity};
+const unit=x=>x<0?0:x>1?1:x;
+function bladeToAxis(ax,ay,az,bx,by,bz,cx,cy,cz,dx,dy,dz){
+ const ux=bx-ax,uy=by-ay,uz=bz-az,vx=dx-cx,vy=dy-cy,vz=dz-cz,wx=ax-cx,wy=ay-cy,wz=az-cz;
+ const a=ux*ux+uy*uy+uz*uz,b=ux*vx+uy*vy+uz*vz,c=vx*vx+vy*vy+vz*vz,d=ux*wx+uy*wy+uz*wz,e=vx*wx+vy*wy+vz*wz;
+ let s,t;
+ if(a<1e-10){s=0;t=c<1e-10?0:unit(e/c);}
+ else if(c<1e-10){t=0;s=unit(-d/a);}
+ else{
+  const den=a*c-b*b;
+  s=den>1e-10?unit((b*e-c*d)/den):0;
+  t=(b*s+e)/c;
+  if(t<0){t=0;s=unit(-d/a);}else if(t>1){t=1;s=unit((b-d)/a);}
+ }
+ const x=wx+ux*s-vx*t,y=wy+uy*s-vy*t,z=wz+uz*s-vz*t;
+ closest.s=s;closest.d2=x*x+y*y+z*z;
+ return closest;
+}
+
+// Where a blow met a foe: the blade point nearest the foe's hurt capsules, or (no fresh blade, or a
+// Starfall shock) the foe's body centre, moved toward the warrior by its radius.
+export function contactPoint(foe,blade,from,out){
+ let capsules=null;
+ try{capsules=foe?.hurtCapsules?.()??null;}catch{capsules=null;}
+ if(blade&&capsules?.length){
+  let best=Infinity,s=.5;
+  for(let i=0;i<capsules.length;i++){
+   const p=capsules[i]?.points;if(!p?.[0]||!p[1])continue;
+   const r=bladeToAxis(blade[0],blade[1],blade[2],blade[3],blade[4],blade[5],p[0][0],p[0][1],p[0][2],p[1][0],p[1][1],p[1][2]);
+   const gap=Math.sqrt(r.d2)-(capsules[i].radius??0);
+   if(gap<best){best=gap;s=r.s;}
+  }
+  if(best<Infinity){
+   out.x=blade[0]+(blade[3]-blade[0])*s;out.y=blade[1]+(blade[4]-blade[1])*s;out.z=blade[2]+(blade[5]-blade[2])*s;
+   return out;
+  }
+ }
+ const at=foe?.actor?.position;
+ if(!at)return null;
+ let x=at.x,y=at.y+.8,z=at.z,radius=Number.isFinite(foe.radius)?foe.radius:.4;
+ if(capsules?.length){
+  let n=0,sx=0,sy=0,sz=0,r=0;
+  for(let i=0;i<capsules.length;i++){
+   const p=capsules[i]?.points;if(!p?.[0]||!p[1])continue;
+   sx+=p[0][0]+p[1][0];sy+=p[0][1]+p[1][1];sz+=p[0][2]+p[1][2];n+=2;r=Math.max(r,capsules[i].radius??0);
+  }
+  if(n){x=sx/n;y=sy/n;z=sz/n;radius=Math.max(r,.2);}
+ }
+ if(from){
+  const dx=from.x-x,dz=from.z-z,d=Math.hypot(dx,dz);
+  if(d>1e-4){const step=Math.min(radius,d*.5)/d;x+=dx*step;z+=dz*step;}
+ }
+ out.x=x;out.y=y;out.z=z;
+ return out;
+}
+
+export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>performance.now()}){
+ const engine=scene.getEngine();
+ // ---- sword marks: one batched mesh, a ring of MARK_CAPACITY slots ----
+ const marks=new Mesh('v03-sword-marks',scene);
+ markGeometry().applyToMesh(marks,true);
+ const positions=new Float32Array(MARK_VERTICES*3*MARK_CAPACITY);
+ const markInfo=new Float32Array(MARK_VERTICES*4*MARK_CAPACITY),markMotion=new Float32Array(MARK_VERTICES*4*MARK_CAPACITY);
+ const dynamic=[['position',positions,3],['markInfo',markInfo,4],['markMotion',markMotion,4]];
+ for(const [kind,array,stride] of dynamic)marks.setVerticesData(kind,array,true,stride);
+ const markBuffers=dynamic.map(([kind])=>marks.getVertexBuffer(kind));
+ marks.material=material(scene,'v03-sword-marks',markVertex,markFragment,['position','uv','markInfo','markMotion'],['elapsed']);
+ // Lifted 2.5 cm and pulled forward in depth so the groove never sinks into the terrain between stations.
+ marks.material.zOffset=-2;
+ marks.isPickable=false;marks.alwaysSelectAsActiveMesh=true;marks.receiveShadows=false;marks.setEnabled(false);
+ const draw=marks.subMeshes[0],markBounds=marks.getBoundingInfo();
+ draw.setBoundingInfo(markBounds);
+ const born=new Float64Array(MARK_CAPACITY);
+ const slotMin=new Float32Array(MARK_CAPACITY*3),slotMax=new Float32Array(MARK_CAPACITY*3);
+ const minimum=new Vector3(),maximum=new Vector3();
+ let head=0,count=0,markEpoch=0;
+
+ // ---- contact flash: one mesh, FLASH_CAPACITY thin instances ----
+ const flash=new Mesh('v03-contact-flash',scene);
+ flashGeometry().applyToMesh(flash,false);
+ const matrices=new Float32Array(FLASH_CAPACITY*16),flashInfo=new Float32Array(FLASH_CAPACITY*4),flashEnd=new Float64Array(FLASH_CAPACITY);
+ flash.doNotSyncBoundingInfo=true;
+ flash.thinInstanceSetBuffer('matrix',matrices,16,false);
+ flash.thinInstanceSetBuffer('flashInfo',flashInfo,4,false);
+ // Keep at least one instance so the instanced program is the one prepared and drawn.
+ flash.thinInstanceCount=1;
+ flash.material=material(scene,'v03-contact-flash',flashVertex,flashFragment,['position','flashInfo'],['clock','world']);
+ // A hit spark the struck body would hide is no spark: drawn over everything (the cave mask still applies).
+ flash.material.depthFunction=Constants.ALWAYS;
+ flash.isPickable=false;flash.alwaysSelectAsActiveMesh=true;flash.receiveShadows=false;flash.setEnabled(false);
+ const flashBounds=flash.getBoundingInfo();
+ let live=0,flashEpoch=0;
+
+ // ---- strike watch and the last blade (copied; the strike sample is not kept) ----
+ const blade=new Float32Array(6),feetAt={x:0,y:0,z:0},lineFrom={x:0,y:0,z:0},lineTo={x:0,y:0,z:0},point={x:0,y:0,z:0};
+ let bladeAt=-Infinity,watchAction=null,lastClip=Infinity,serial=0,disposed=false;
+ const stats={marks:0,skipped:0,flashesMade:0};
+
+ let ready=false;
+ const preparation=prepareModelShaders({meshes:[marks,flash]},{includeInstanceVariants:false,keepPrograms:false})
+  .then(()=>{ready=!disposed;})
+  .catch(error=>{if(!disposed&&!scene.isDisposed)console.warn('[MoonForest 0.3] hit marks preparation',error);});
+
+ function seconds(epoch){return (now()-epoch)/1000;}
+ function uploadMark(slot){
+  for(let k=0;k<dynamic.length;k++){
+   const array=dynamic[k][1],stride=dynamic[k][2],start=slot*MARK_VERTICES*stride;
+   engine.updateDynamicVertexBuffer(markBuffers[k].getBuffer(),array.subarray(start,start+MARK_VERTICES*stride),start*array.BYTES_PER_ELEMENT);
+  }
+ }
+ function syncMarks(){
+  draw.indexStart=head*MARK_INDICES;draw.indexCount=count*MARK_INDICES;
+  if(marks.isEnabled(false)!==count>0)marks.setEnabled(count>0);
+  if(!count)return;
+  minimum.set(Infinity,Infinity,Infinity);maximum.set(-Infinity,-Infinity,-Infinity);
+  for(let n=0;n<count;n++){
+   const slot=(head+n)%MARK_CAPACITY,i=slot*3;
+   minimum.minimizeInPlaceFromFloats(slotMin[i],slotMin[i+1],slotMin[i+2]);
+   maximum.maximizeInPlaceFromFloats(slotMax[i],slotMax[i+1],slotMax[i+2]);
+  }
+  markBounds.reConstruct(minimum,maximum,marks.getWorldMatrix());
+ }
+ function expireMarks(){
+  if(!count)return;
+  const elapsed=seconds(markEpoch);let expired=0;
+  while(expired<count&&elapsed-born[(head+expired)%MARK_CAPACITY]>=MARK_SECONDS)expired++;
+  if(expired){count-=expired;head=count?(head+expired)%MARK_CAPACITY:0;syncMarks();}
+  if(count)marks.material.setFloat('elapsed',elapsed);
+ }
+ function syncFlash(){
+  flash.thinInstanceCount=Math.max(1,live);
+  flash.thinInstanceBufferUpdated('matrix');flash.thinInstanceBufferUpdated('flashInfo');
+  if(flash.isEnabled(false)!==live>0)flash.setEnabled(live>0);
+  if(!live)return;
+  minimum.set(Infinity,Infinity,Infinity);maximum.set(-Infinity,-Infinity,-Infinity);
+  for(let i=0;i<live;i++){
+   const m=i*16,r=matrices[m]*2.2;
+   minimum.minimizeInPlaceFromFloats(matrices[m+12]-r,matrices[m+13]-r,matrices[m+14]-r);
+   maximum.maximizeInPlaceFromFloats(matrices[m+12]+r,matrices[m+13]+r,matrices[m+14]+r);
+  }
+  flashBounds.reConstruct(minimum,maximum,flash.getWorldMatrix());
+ }
+ function moveFlash(from,to){
+  matrices.copyWithin(to*16,from*16,from*16+16);flashInfo.copyWithin(to*4,from*4,from*4+4);flashEnd[to]=flashEnd[from];
+ }
+ function expireFlashes(){
+  if(!live)return;
+  const clock=seconds(flashEpoch);let changed=false;
+  for(let i=0;i<live;i++){
+   if(clock<flashEnd[i])continue;
+   live--;if(i<live)moveFlash(live,i);
+   i--;changed=true;
+  }
+  if(changed)syncFlash();
+  if(live)flash.material.setFloat('clock',clock);
+ }
+
+ // A groove along the strike heading from just ahead of the feet, clipped before walls and ledges.
+ function mark(feet,heading,power=1){
+  if(disposed||!feet)return false;
+  const base=ground(feet.x,feet.z);
+  if(!Number.isFinite(base)||Math.abs(base-feet.y)>MARK_STAND){stats.skipped++;return false;}
+  const fx=Math.sin(heading),fz=Math.cos(heading),px=fz,pz=-fx;
+  let length=MARK_LENGTH;
+  // Stop before a step or drop along the line.
+  for(let i=1;i<MARK_STATIONS;i++){
+   const s=MARK_FROM+MARK_LENGTH*i/(MARK_STATIONS-1),h=ground(feet.x+fx*s,feet.z+fz*s);
+   if(!Number.isFinite(h)||Math.abs(h-base)>MARK_LEDGE){length=MARK_LENGTH*(i-1)/(MARK_STATIONS-1);break;}
+  }
+  // Keep the far end on the warrior's side of a wall or rock (Starfall's placeImpact does the same).
+  feetAt.x=feet.x;feetAt.y=feet.y;feetAt.z=feet.z;
+  const reach=t=>{lineTo.x=feet.x+fx*(MARK_FROM+length*t);lineTo.z=feet.z+fz*(MARK_FROM+length*t);lineTo.y=ground(lineTo.x,lineTo.z);return lineTo;};
+  lineFrom.x=feet.x+fx*MARK_FROM;lineFrom.z=feet.z+fz*MARK_FROM;lineFrom.y=ground(lineFrom.x,lineFrom.z);
+  if(!clear(feetAt,lineFrom)){stats.skipped++;return false;}
+  if(!clear(feetAt,reach(1))){
+   let low=0,high=1;
+   for(let i=0;i<7;i++){const mid=(low+high)/2;if(clear(feetAt,reach(mid)))low=mid;else high=mid;}
+   length*=low;
+  }
+  if(length<MARK_MIN){stats.skipped++;return false;}
+  expireMarks();
+  const stamp=now();
+  if(!count)markEpoch=stamp;
+  if(count===MARK_CAPACITY){head=(head+1)%MARK_CAPACITY;count--;}
+  const slot=(head+count)%MARK_CAPACITY,time=(stamp-markEpoch)/1000,width=MARK_HALF_WIDTH*(.75+.25*power);
+  born[slot]=time;serial++;
+  let v=slot*MARK_VERTICES,lowY=Infinity,highY=-Infinity;
+  for(let i=0;i<MARK_STATIONS;i++){
+   const s=MARK_FROM+length*i/(MARK_STATIONS-1),cx=feet.x+fx*s,cz=feet.z+fz*s;
+   for(let c=-1;c<=1;c++){
+    const x=cx+px*width*c,z=cz+pz*width*c;let h=ground(x,z);
+    if(!Number.isFinite(h))h=base;
+    positions[3*v]=x;positions[3*v+1]=h+MARK_LIFT;positions[3*v+2]=z;
+    markInfo[4*v]=time;markInfo[4*v+1]=power;markInfo[4*v+2]=MARK_SECONDS;markInfo[4*v+3]=0;
+    markMotion[4*v]=markMotion[4*v+1]=markMotion[4*v+2]=markMotion[4*v+3]=0;
+    lowY=Math.min(lowY,h);highY=Math.max(highY,h);v++;
+   }
+  }
+  // Sparks follow the cut as it opens: thrown up, forward along the strike, and a little aside.
+  const first=slot*MARK_VERTICES;
+  for(let k=0;k<MARK_SPARKS;k++){
+   const n=serial*31+k*7.31,along=Math.min(1,(k+.5+.6*(noise(n)-.5))/MARK_SPARKS);
+   const station=along*(MARK_STATIONS-1),i0=Math.min(MARK_STATIONS-2,Math.floor(station)),f=station-i0;
+   const a=first+i0*3+1,b=a+3;
+   const ox=positions[3*a]+(positions[3*b]-positions[3*a])*f,oy=positions[3*a+1]+(positions[3*b+1]-positions[3*a+1])*f,oz=positions[3*a+2]+(positions[3*b+2]-positions[3*a+2])*f;
+   const up=(1.6+1.8*noise(n+1))*(.7+.3*power),side=(noise(n+2)-.5)*2.4,forward=.4+1.4*noise(n+3);
+   const vx=fx*forward+px*side,vz=fz*forward+pz*side;
+   const delay=along*.07+.03*noise(n+4),life=.30+.18*noise(n+5),length=.8+.6*noise(n+6);
+   for(let corner=0;corner<4;corner++){
+    positions[3*v]=ox;positions[3*v+1]=oy;positions[3*v+2]=oz;
+    markInfo[4*v]=time+delay;markInfo[4*v+1]=power;markInfo[4*v+2]=life;markInfo[4*v+3]=1;
+    markMotion[4*v]=vx;markMotion[4*v+1]=up;markMotion[4*v+2]=vz;markMotion[4*v+3]=length;v++;
+   }
+  }
+  // Bounds: the groove plus the reach of its sparks (about 0.6 m up and 1.4 m aside at most).
+  const x0=feet.x+fx*MARK_FROM,z0=feet.z+fz*MARK_FROM,x1=feet.x+fx*(MARK_FROM+length),z1=feet.z+fz*(MARK_FROM+length),pad=1.6;
+  slotMin[slot*3]=Math.min(x0,x1)-pad;slotMin[slot*3+1]=lowY-.2;slotMin[slot*3+2]=Math.min(z0,z1)-pad;
+  slotMax[slot*3]=Math.max(x0,x1)+pad;slotMax[slot*3+1]=highY+1.2;slotMax[slot*3+2]=Math.max(z0,z1)+pad;
+  uploadMark(slot);
+  count++;stats.marks++;
+  marks.material.setFloat('elapsed',time);
+  syncMarks();
+  return true;
+ }
+
+ function flashAt(kind,x,y,z){
+  if(disposed||!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(z))return false;
+  const spec=FLASH_KINDS[kind]??FLASH_KINDS.light;
+  expireFlashes();
+  const stamp=now();
+  if(!live)flashEpoch=stamp;
+  const clock=(stamp-flashEpoch)/1000;
+  let slot=live;
+  if(live===FLASH_CAPACITY){
+   // Full: the flash closest to its end gives way.
+   slot=0;for(let i=1;i<live;i++)if(flashEnd[i]<flashEnd[slot])slot=i;
+  }else live++;
+  const m=slot*16;
+  matrices.fill(0,m,m+16);
+  matrices[m]=matrices[m+5]=matrices[m+10]=spec.size;
+  matrices[m+12]=x;matrices[m+13]=y;matrices[m+14]=z;matrices[m+15]=1;
+  const i=slot*4;
+  flashInfo[i]=clock;flashInfo[i+1]=spec.seconds;flashInfo[i+2]=spec.tint;flashInfo[i+3]=noise(stats.flashesMade*3.7+x*1.3+z*.7);
+  flashEnd[slot]=clock+spec.seconds;
+  stats.flashesMade++;
+  flash.material.setFloat('clock',clock);
+  syncFlash();
+  return true;
+ }
+
+ function dispose(){
+  if(disposed)return;disposed=true;
+  scene.onDisposeObservable.remove(observer);
+  for(const mesh of [marks,flash]){const owned=mesh.material;mesh.dispose();owned?.dispose();}
+ }
+ const observer=scene.onDisposeObservable.addOnce(dispose);
+ return {
+  scene,
+  get ready(){return ready;},
+  preparation,
+  get active(){return count>0||live>0;},
+  // main.js, every warrior frame after the strike sample (through boot.strikeFrame):
+  // the plain Judgment lands at MARK_AT and leaves a groove; the blade is copied for contact points.
+  strike(result,sampleBlade,feet,heading){
+   if(disposed||!result)return;
+   if(sampleBlade?.[0]&&sampleBlade[1]){
+    const a=sampleBlade[0],b=sampleBlade[1];
+    blade[0]=a[0];blade[1]=a[1];blade[2]=a[2];blade[3]=b[0];blade[4]=b[1];blade[5]=b[2];bladeAt=now();
+   }
+   if(result.state!=='judgment'||result.greatAttack||result.actionId==null){watchAction=null;return;}
+   const clip=result.clipTime;
+   if(watchAction!==result.actionId){watchAction=result.actionId;lastClip=clip;}
+   if(lastClip<MARK_AT&&clip>=MARK_AT)mark(feet,heading,1);
+   lastClip=clip;
+  },
+  mark,
+  // A flash at a point, or at the contact with a foe (combat-feel's onImpact through boot.js).
+  flash:flashAt,
+  flashFoe(kind,foe,from){
+   if(disposed)return false;
+   const fresh=kind!=='starfall'&&(now()-bladeAt)/1000<=BLADE_FRESH;
+   const at=contactPoint(foe,fresh?blade:null,from,point);
+   return at?flashAt(kind,at.x,at.y,at.z):false;
+  },
+  tick(){if(!disposed){expireMarks();expireFlashes();}},
+  reset(){
+   watchAction=null;lastClip=Infinity;bladeAt=-Infinity;
+   if(count){count=0;head=0;syncMarks();}
+   if(live){live=0;syncFlash();}
+  },
+  inspect(){
+   return {...stats,live:count,flashes:live,ready,marksEnabled:marks.isEnabled(false),flashEnabled:flash.isEnabled(false),
+    indexStart:draw.indexStart,indexCount:draw.indexCount,instances:flash.thinInstanceCount,
+    markVertices:MARK_VERTICES,markIndices:MARK_INDICES,flashVertices:flash.getTotalVertices(),flashIndices:flash.getTotalIndices()};
+  },
+  meshes:[marks,flash],
+  dispose,
+ };
+}

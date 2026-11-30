@@ -16,6 +16,7 @@ import {createStory} from './story.js';
 import {createConfirmDialog} from './confirm-dialog.js';
 import {createPlayerCombatLock} from './player-combat-lock.js';
 import {createCombatFeel} from './combat-feel.js';
+import {createHitMarks} from './hit-marks.js';
 import {createSlowFx,mountSlowFxSettings} from './slow-fx.js';
 import {createLoadingLore} from './loading-lore.js';
 import {createQuestMarkers} from './quest-markers.js';
@@ -109,7 +110,7 @@ export function setupV03(api){
  const playerCombatLock=createPlayerCombatLock();
  // Hit stop, camera kick, dodge counter and the heavy-attack lesson (combat-feel.js, 1127-combat).
  const combatFeel=createCombatFeel({camera:()=>api.world?.camera??null,controller:()=>api.getController?.()??null,battle:()=>battle,player:()=>api.getPlayer?.()??null,
-  onTip:when=>story.tip(when),onFlash:text=>story.flash(text,{now:true}),sound:(cue,options)=>api.playSound?.(cue,options),text:key=>t(key),
+  onTip:when=>story.tip(when),onFlash:text=>story.flash(text,{now:true}),onImpact:(kind,foe)=>impactFlash(kind,foe),sound:(cue,options)=>api.playSound?.(cue,options),text:key=>t(key),
   lessonsOpen:()=>story.started&&story.log?.quest?.()?.id!=='M00'});
  const combatLocksTravel=()=>api.world?.gameplayV03 ? playerCombatLock.active(api.world.mapId,battle) : battle.combatCount>0;
  let returnQuestion=null;
@@ -118,7 +119,32 @@ export function setupV03(api){
  // Until it has been judged on screen it runs on the development server and with ?cape=1 only (2026-11-20).
  let cape=null, greatAttackFx=null, greatAttackMap=null;
  let starfallAura=null; // The whole warrior glows while Starfall charges (starfall-aura.js).
- function resetGreatAttackFx(){greatAttackFx?.reset();starfallAura?.reset();greatAttackMap=null;}
+ function resetGreatAttackFx(){greatAttackFx?.reset();starfallAura?.reset();greatAttackMap=null;hitMarks?.reset();hitMap=null;}
+ // Sword marks and the contact flash (hit-marks.js): scene-scoped, made when a scene first becomes
+ // ready and checked again behind every map-loading cover (main.js calls prepareHitMarks next to
+ // prepareGreatAttack), so both programs exist before the first blow. Every warrior has a heavy attack,
+ // so unlike Starfall this does not wait for a skill. Emptied on map leave (resetGreatAttackFx),
+ // released with the scene.
+ let hitMarks=null,hitMap=null;
+ const hitFrom={x:0,y:0,z:0},hitScenes=new WeakSet(); // one attempt per scene, without keeping it
+ function prepareHitMarks(){
+  const scene=api.world?.scene;
+  if(hitMarks&&(hitMarks.scene!==scene||scene?.isDisposed)){hitMarks.dispose();hitMarks=null;hitMap=null;}
+  if(hitMarks||!scene?.getEngine||scene.isDisposed||hitScenes.has(scene))return;
+  hitScenes.add(scene);
+  try{
+   hitMarks=createHitMarks({scene,ground:(x,z)=>api.world?.terrain?.heightAt?.(x,z),
+    clear:(from,to)=>api.world?.navigation?.segmentClear?.(from,to,0,true)??true});
+  }catch(error){console.warn('[MoonForest 0.3] hit marks unavailable',error);}
+ }
+ function impactFlash(kind,foe){
+  if(!hitMarks||state.screen!=='play')return;
+  try{
+   const p=api.getPlayer?.()?.position;
+   if(p){hitFrom.x=p.x;hitFrom.y=p.y;hitFrom.z=p.z;}
+   if(hitMarks.flashFoe(kind,foe,p?hitFrom:null))hitMap=api.world?.mapId??null;
+  }catch(error){console.warn('[MoonForest 0.3] contact flash',error);}
+ }
  function prepareGreatAttack(rank){
   const scene=api.world?.scene;
   const cave=!!api.world?.cave;
@@ -766,7 +792,13 @@ export function setupV03(api){
   // The prologue's black stage hides the world: main.js draws it only now and
   // then (uploads keep moving) so the ambush wolf's preparation and the
   // prologue's own animation get the frame time.
-  prepareGreatAttack,greatAttackFrame,resetGreatAttackFx,
+  prepareGreatAttack,greatAttackFrame,resetGreatAttackFx,prepareHitMarks,
+  // main.js, each warrior frame after the strike sample: the plain heavy's landing leaves a sword mark.
+  strikeFrame(result,blade,feet,heading){
+   if(!hitMarks||state.screen!=='play'||story.sceneActive)return;
+   hitMarks.strike(result,blade,feet,heading);
+   if(hitMarks.active)hitMap=api.world?.mapId??null;
+  },
   get stageHidden(){return (state.screen==='opening'||state.screen==='resume')&&opening.covering;},
   // The simulation is frozen while the prologue covers the stage.
   // Dialogue no longer stops the world (2026-11-20, user: the player and the NPC
@@ -830,6 +862,11 @@ export function setupV03(api){
     if(!s.ready||state.screen!=='play'||greatAttackMap!==s.mapId)resetGreatAttackFx();
     else{greatAttackFx?.tick();starfallAura?.tick();}
    }
+   if(s.ready&&(hitMarks?hitMarks.scene!==api.world?.scene:!hitScenes.has(api.world?.scene)))prepareHitMarks();
+   if(hitMarks?.active){
+    if(!s.ready||state.screen!=='play'||hitMap!==s.mapId){hitMarks.reset();hitMap=null;}
+    else hitMarks.tick();
+   }
    // Run-trail vitals: one small write every VITALS_SECONDS (kept across a freeze or kill).
    state.vitalsIn=(state.vitalsIn??0)-dt;if(state.vitalsIn<=0){state.vitalsIn=VITALS_SECONDS;const vitals=api.vitals?.();if(vitals){vitals.screen=state.screen;trail.vitals(vitals);}}
    if(s.failed&&!state.failed){fail();return;}
@@ -882,6 +919,6 @@ export function setupV03(api){
    foes:()=>(battle.encounters??[]).map(foe=>({kind:foe.summonKind??foe.kind,active:!!foe.active,hp:Math.round(foe.brain?.hp??0),x:+(foe.actor?.position.x??0).toFixed(1),z:+(foe.actor?.position.z??0).toFixed(1)})),
   },
   inspect:()=>({story:story.inspect(),combat:combatTarget.inspect(),feel:combatFeel.inspect(),screen:state.screen,attract:state.attract,slot:save.slot,intent:save.intent,playSeconds:Math.floor(state.playSeconds),worldStarted:state.worldStarted}),
-  dispose(){if(state.disposed)return;state.disposed=true;combatFeel.dispose();hudBlur.dispose();disposeAccessibility();greatAttackFx?.dispose();greatAttackFx=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();cape?.dispose();cape=null;liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();loadingWait?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
+  dispose(){if(state.disposed)return;state.disposed=true;combatFeel.dispose();hudBlur.dispose();disposeAccessibility();greatAttackFx?.dispose();greatAttackFx=null;hitMarks?.dispose();hitMarks=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();cape?.dispose();cape=null;liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();loadingWait?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
  };
 }

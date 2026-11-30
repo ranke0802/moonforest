@@ -4,7 +4,11 @@ import {reducedMotion,vibrate as buzz} from './accessibility.js';
 // - hit stop: the whole world runs at FREEZE_SCALE for a few real milliseconds after a hit
 //   (boot multiplies it into the 0.3 timeScale that main.js already applies each frame).
 // - camera kick: a short additive offset of the game camera's targetScreenOffset (no new camera,
-//   no FOV fight with the slow-motion zoom). Reduced motion: no kick.
+//   no FOV fight with the slow-motion zoom). Heavy, Starfall and finishing hits also roll the view a
+//   little (2026-11-30, hit feel step 1): the rolled view matrix is written by an observer on the
+//   camera's onViewMatrixChangedObservable that exists only while a roll is on. Reduced motion: no kick, no roll.
+// - impact: every enemy hit is reported once to onImpact(kind, foe) for the contact flash (hit-marks.js):
+//   'light', 'counter', 'heavy' (first contact of a heavy action), 'echo' (its later pulses), 'kill', 'starfall'.
 // - dodge counter: a dodge through a foe's blow opens COUNTER.seconds in which the next
 //   COUNTER.hits sword hits deal COUNTER.bonus more (read by main.js as strikeBonus).
 // - heavy lesson: after LIGHT_STREAK plain hits with no heavy attack, the 'light-streak' tip;
@@ -12,7 +16,8 @@ import {reducedMotion,vibrate as buzz} from './accessibility.js';
 // Nothing here allocates per frame. Idle (no hit, no kick, no counter, no fight) update() returns at once.
 export const FREEZE_SCALE=.06;
 export const HIT_STOP=Object.freeze({light:.045,heavy:.085,counter:.07,kill:.11,heavyKill:.17});
-export const KICK=Object.freeze({light:.035,heavy:.09,kill:.11,seconds:.16});
+// rollHeavy / rollKill: view roll in radians at the peak of the kick (about 0.8 and 1.2 degrees).
+export const KICK=Object.freeze({light:.035,heavy:.09,kill:.11,seconds:.16,rollHeavy:.014,rollKill:.021});
 export const COUNTER=Object.freeze({seconds:2,hits:3,bonus:14,range:4.5});
 // Heavy (judgment) sword hits in 0.3: each of its three contacts deals this much more.
 export const HEAVY_BONUS=8;
@@ -21,34 +26,57 @@ export const FINISH_XP=.5,FINISH_SECONDS=6;
 const HIT_GRACE=.4,DODGE_GRACE=.12;
 
 export function createCombatFeel({camera=()=>null,controller=()=>null,battle=()=>null,player=()=>null,
- onTip=()=>{},onFlash=()=>{},sound=()=>{},text=key=>key,lessonsOpen=()=>true,reduced=reducedMotion,vibrate=buzz}={}){
+ onTip=()=>{},onFlash=()=>{},onImpact=()=>{},sound=()=>{},text=key=>key,lessonsOpen=()=>true,reduced=reducedMotion,vibrate=buzz}={}){
  let clock=0,stop=0,kickAge=-1,kickAmp=0,kickX=0,kickY=0,appliedX=0,appliedY=0,kickCamera=null;
+ let kickRoll=0,appliedRoll=0,rollTurn=1,rollCamera=null,rollObserver=null;
  let counterLeft=0,counterHits=0,counterShown=false,lastDodge=-1,lastPlayerHit=-1,light=0,streakSent=false;
  let finishKind=null,finishAt=-1,stopAction=null,disposed=false;
  const stats={hits:0,heavy:0,kills:0,heavyKills:0,counters:0,counterHits:0,stops:0};
  function freeze(seconds){if(seconds>stop)stop=seconds;stats.stops++;}
- function kick(amp,x,y){
+ function kick(amp,x,y,roll=0){
   if(reduced()||amp<=0)return;
   if(kickAge>=0&&kickAge<KICK.seconds*.5&&kickAmp>amp)return;
   kickAge=0;kickAmp=amp;kickX=x;kickY=y;
+  // Alternate the lean so a string of heavy blows does not drift one way.
+  if(roll>0){rollTurn=-rollTurn;kickRoll=roll*rollTurn;}else kickRoll=0;
+ }
+ // View-space roll: V' = V * RotationZ(appliedRoll), applied to the freshly computed view matrix.
+ // Rotating about the view axis keeps the camera position (and the matrix inverse Babylon takes next).
+ function rollView(cam){
+  const m=cam?._computedViewMatrix,v=m?.m;if(!v||!appliedRoll)return;
+  const c=Math.cos(appliedRoll),s=Math.sin(appliedRoll);
+  for(let row=0;row<4;row++){
+   const i=row*4,x=v[i],y=v[i+1];
+   m.setRowFromFloats(row,x*c-y*s,x*s+y*c,v[i+2],v[i+3]);
+  }
+ }
+ function setRoll(cam,value){
+  if(value===appliedRoll)return;
+  appliedRoll=value;
+  if(value&&!rollCamera&&cam?.onViewMatrixChangedObservable){rollCamera=cam;rollObserver=cam.onViewMatrixChangedObservable.add(rollView);}
+  const target=rollCamera;
+  if(!value&&rollCamera){rollCamera.onViewMatrixChangedObservable.remove(rollObserver);rollObserver=null;rollCamera=null;}
+  // The view is cached while the camera holds still: recompute it with the new roll.
+  target?.getViewMatrix?.(true);
  }
  function applyKick(dt){
   const cam=camera(),offset=cam?.targetScreenOffset;
   if(kickCamera&&kickCamera!==cam)restoreKick();
-  if(!offset){kickAge=-1;return;}
+  if(!offset){kickAge=-1;setRoll(null,0);return;}
   kickCamera=cam;
-  let x=0,y=0;
+  let x=0,y=0,r=0;
   if(kickAge>=0){
    kickAge+=dt;const k=kickAge/KICK.seconds;
    if(k>=1||reduced())kickAge=-1;
-   else{const fall=(1-k)*(1-k),wave=Math.cos(k*Math.PI*3);x=kickX*kickAmp*fall*wave;y=kickY*kickAmp*fall*wave;}
+   else{const fall=(1-k)*(1-k),wave=Math.cos(k*Math.PI*3);x=kickX*kickAmp*fall*wave;y=kickY*kickAmp*fall*wave;r=kickRoll*fall*wave;}
   }
   if(x!==appliedX||y!==appliedY){offset.x+=x-appliedX;offset.y+=y-appliedY;appliedX=x;appliedY=y;}
+  setRoll(cam,r);
  }
  function restoreKick(){
   const offset=kickCamera?.targetScreenOffset;
   if(offset&&(appliedX||appliedY)){offset.x-=appliedX;offset.y-=appliedY;}
-  appliedX=appliedY=0;kickAge=-1;kickCamera=null;
+  appliedX=appliedY=0;kickAge=-1;kickCamera=null;kickRoll=0;setRoll(null,0);
  }
  function openCounter(){
   if(counterLeft>0&&counterHits===0)return;
@@ -96,14 +124,16 @@ export function createCombatFeel({camera=()=>null,controller=()=>null,battle=()=
    if(killed){
     stats.kills++;
     // Starfall keeps its own timing: no stop for the foes it fells.
-    if(!skill)freeze(heavy?HIT_STOP.heavyKill:HIT_STOP.kill);kick(KICK.kill,0,-1);vibrate(heavy?40:24);
+    if(!skill)freeze(heavy?HIT_STOP.heavyKill:HIT_STOP.kill);kick(KICK.kill,0,-1,KICK.rollKill);vibrate(heavy?40:24);
+    onImpact(skill?'starfall':'kill',foe);
     // A foe that rises again (Elena's first phase) is not finished: no finish line or bonus (Astra 0020).
     if(heavy&&!skill&&foe.risesAgain!==true){stats.heavyKills++;finishKind=foe.summonKind??foe.kind??null;finishAt=clock;onFlash(text('combat.heavyFinish'));}
     return;
    }
-   if(skill){if(first)kick(KICK.heavy,0,-1);return;}
-   if(heavy){if(first){freeze(HIT_STOP.heavy);kick(KICK.heavy,0,-1);vibrate(18);}return;}
+   if(skill){if(first)kick(KICK.heavy,0,-1,KICK.rollHeavy);onImpact('starfall',foe);return;}
+   if(heavy){if(first){freeze(HIT_STOP.heavy);kick(KICK.heavy,0,-1,KICK.rollHeavy);vibrate(18);}onImpact(first?'heavy':'echo',foe);return;}
    freeze(counter?HIT_STOP.counter:HIT_STOP.light);kick(counter?KICK.heavy:KICK.light,(stats.hits&1)?1:-1,.35);
+   onImpact(counter?'counter':'light',foe);
   },
   update(dt){
    if(disposed||!(dt>0))return;
@@ -112,7 +142,7 @@ export function createCombatFeel({camera=()=>null,controller=()=>null,battle=()=
    if(counterLeft>0)counterLeft=Math.max(0,counterLeft-dt);
    if(controller()?.state==='dodge')lastDodge=clock;
    watchFoes();
-   if(kickAge>=0||appliedX||appliedY)applyKick(dt);
+   if(kickAge>=0||appliedX||appliedY||appliedRoll)applyKick(dt);
   },
   // Multiplied into the 0.3 time scale: 1 unless a hit stop holds.
   get timeScale(){return stop>0?FREEZE_SCALE:1;},
@@ -130,7 +160,7 @@ export function createCombatFeel({camera=()=>null,controller=()=>null,battle=()=
   },
   // A map change or a new record: nothing carries over.
   reset(){stop=0;counterLeft=0;counterHits=0;light=0;finishKind=null;stopAction=null;restoreKick();},
-  inspect(){return {...stats,stop,counterLeft,light,streakSent,kick:kickAge>=0,applied:[appliedX,appliedY]};},
+  inspect(){return {...stats,stop,counterLeft,light,streakSent,kick:kickAge>=0,applied:[appliedX,appliedY],roll:appliedRoll};},
   dispose(){if(disposed)return;restoreKick();disposed=true;},
  };
 }
