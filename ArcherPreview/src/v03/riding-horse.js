@@ -1,4 +1,5 @@
 import { createWagonHorse } from './wagon-horse.js';
+import { horseRate, HORSE_WALK_MAX } from './horse-gait.js';
 import { planHorseApproach, planHorseCall, planHorseDeparture, findHorseDismount, startHorseTravel } from './riding-horse-path.js';
 import { createRidingWardrobe, RIDING_STATS } from './riding-wardrobe.js';
 import { createRidingAudio } from './riding-audio.js';
@@ -409,9 +410,10 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
     horse.place(rider.position.x,rider.position.z,yaw);
     sounds?.run(speed);
     if(speed<.04)sounds?.idle(dt);
-    const next = speed < .04 ? 'Horse_Idle' : speed > 3 ? 'Horse_Gallop' : 'Horse_Walk';
+    // The hooves keep pace with the ground (horse-gait.js; the walk played at a third of its pace).
+    const next = speed < .04 ? 'Horse_Idle' : speed > HORSE_WALK_MAX ? 'Horse_Gallop' : 'Horse_Walk';
     if (clip !== next) { horse.play(next); clip = next; }
-    horse.speed(clip === 'Horse_Idle' ? 1 : Math.max(.55,Math.min(1.7,speed/(clip === 'Horse_Walk'?1.7:5))));
+    horse.speed(clip === 'Horse_Idle' ? 1 : horseRate(clip, speed));
     const strength=gallopStrength*Math.min(1,speed/6);
     trail?.update(dt,strength);
     runStrength=Math.max(0,Math.min(1,runStrength+(runHeld?1:-1)*Math.max(0,dt)/RUN_EASE_SECONDS));

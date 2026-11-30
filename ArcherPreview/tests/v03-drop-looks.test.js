@@ -6,8 +6,9 @@ import {readFileSync} from 'node:fs';
 import {NullEngine,Scene,ArcRotateCamera,Vector3,MeshBuilder,StandardMaterial,HemisphericLight,Mesh} from '@babylonjs/core';
 import {caveFogFallback} from '../src/cave-fog-binding.js';
 import {createItemDropView} from '../src/item-drop-view.js';
-import {createDropLooks,atlasCell,dropItem,DROP_ATLAS,DROP_SIZE} from '../src/v03/drop-looks.js';
-import {TOWN_ITEMS} from '../src/v03/town-items.js';
+import {createDropLooks,atlasCell,dropItem,dropTier,tierColor,DROP_ATLAS,DROP_SIZE} from '../src/v03/drop-looks.js';
+import {TOWN_ITEMS,itemTier} from '../src/v03/town-items.js';
+import {LOOT_RARITIES} from '../src/loot-rarity.js';
 
 const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
 const drop=(id,item)=>({id,mapId:'village',model:'clue-satchel',rewards:{[item]:1},origin:{x:0,y:0,z:0},position:{x:1,y:0,z:0},effectEnabled:false});
@@ -26,13 +27,13 @@ test('the card picture is the bag picture: the atlas cells follow the catalog or
  assert.equal(dropItem({rewards:{'wolf-pelt':2,'wolf-fang':1}}),'wolf-pelt');
 });
 
-test('what each drop shows: gear is the real piece, the herb keeps its model, the rest are pictures',()=>{
+test('what each drop shows: gear is the real piece, potions and the herb keep their models, the rest are pictures',()=>{
  const engine=new NullEngine(),scene=new Scene(engine);
  try{
   const looks=createDropLooks(scene,{gear:()=>null}),bare=createDropLooks(scene);
   assert.equal(looks.kind(drop('a','wolf-blade')),'gear');assert.equal(looks.kind(drop('b','oak-shield')),'gear');
   assert.equal(looks.kind(drop('c','wolf-pelt')),'card');assert.equal(looks.kind(drop('d','bear-hide')),'card');
-  assert.equal(looks.kind(drop('e','potion')),'card');assert.equal(looks.kind(drop('f','leather-coat')),'card','armour has no model of its own');
+  assert.equal(looks.kind(drop('e','potion')),null,'the potion keeps its vial (it showed well before, 2026-11-30 user)');assert.equal(looks.kind(drop('e2','stamina-tonic')),null);assert.equal(looks.kind(drop('f','leather-coat')),'card','armour has no model of its own');
   assert.equal(looks.kind(drop('g','moon-herb')),null,'the herb model is the herb');assert.equal(looks.kind(drop('h','apple')),null,'outside the catalog: the prop model');
   assert.equal(bare.kind(drop('i','wolf-blade')),'card','no equipment: the picture');
  }finally{engine.dispose();}
@@ -55,11 +56,19 @@ test('cards and pieces in the drop view: real shape on the ground, picture facin
    const view=createItemDropView(world,{baseUrl:new URL('https://test/assets/quest-props.json'),readManifest:async()=>({assets:{}}),loadContainer:async()=>{throw Error('no prop model in this test');},looks});
    const drops=[drop('chest:card','wolf-pelt'),drop('chest:blade','wolf-blade'),drop('chest:blade2','wolf-blade')];
    view.sync(drops,.1);
-   const card=scene.getMeshByName('v03-drop-card-chest:card');
+   const card=scene.getMeshByName('v03-drop-card-chest:card'),tile=scene.getMeshByName('v03-drop-frame-chest:card');
    assert.ok(card,'a card shows at once');assert.equal(card.billboardMode,Mesh.BILLBOARDMODE_Y);assert.equal(card.material.name,'v03-drop-card');
+   // Lit by its emissive (lighting off; it drew black) and cut by the picture's alpha (the whole square drew).
+   assert.equal(card.material.disableLighting,true);assert.deepEqual(card.material.emissiveColor.asArray(),[1,1,1]);assert.equal(card.material.useAlphaFromDiffuseTexture,true);
+   assert.ok(tile&&tile.billboardMode===Mesh.BILLBOARDMODE_Y&&tile.material.zOffset>0,'a framed tile just behind the card');
+   assert.equal(scene.getMeshByName('v03-drop-ring-chest:card'),null,'the ring waits for the landing');
    assert.equal(scene.getMeshByName('v03-drop-piece-chest:blade'),null,'the piece waits for its shape');
    for(let i=0;i<20&&!looks.inspect().pieces.length;i++)await tick();await tick();
    for(let i=0;i<60;i++)view.sync(drops,.1);
+   // Landed: each drop has its ground ring in its grade's colour, breathing.
+   const ring=scene.getMeshByName('v03-drop-ring-chest:card');assert.ok(ring&&ring.hasVertexAlpha&&ring.material.alphaMode===2&&ring.material.disableDepthWrite,'a blended ring under the card');
+   assert.ok(scene.getMeshByName('v03-drop-ring-chest:blade'),'and under the blade');
+   const scaleA=ring.scaling.x;view.sync(drops,.2);assert.notEqual(ring.scaling.x,scaleA,'the ring breathes');
    const blade=scene.getMeshByName('v03-drop-piece-chest:blade'),other=scene.getMeshByName('v03-drop-piece-chest:blade2');
    assert.ok(blade&&other,'both blades show');assert.equal(blade.geometry,other.geometry,'one shape for the kind');assert.equal(pieces,round+1,'one shape load per kind and visit');
    blade.computeWorldMatrix(true);blade.refreshBoundingInfo();
@@ -79,4 +88,13 @@ test('cards and pieces in the drop view: real shape on the ground, picture facin
   assert.equal(disposedPieces,was+1,'the late piece goes at once');view.dispose();await tick();
   assert.equal(count(),before);
  }finally{scene.dispose();engine.dispose();}
+});
+
+test('grades: gear by its stat, the rest by price, in the loot palette',()=>{
+ assert.equal(itemTier('field-sword'),1);assert.equal(itemTier('violet-blade'),2);assert.equal(itemTier('wolf-blade'),3);assert.equal(itemTier('war-blade'),4);assert.equal(itemTier('alpha-fang-blade'),5);
+ assert.equal(itemTier('field-shield'),1);assert.equal(itemTier('silver-shield'),3);assert.equal(itemTier('guard-armor'),3);
+ assert.equal(itemTier('wolf-pelt'),1);assert.equal(itemTier('rune-shard'),2);assert.equal(itemTier('bear-hide'),3);assert.equal(itemTier('alpha-wolf-fang'),4);assert.equal(itemTier('potion'),1);
+ for(const id of Object.keys(TOWN_ITEMS))assert.ok(itemTier(id)>=1&&itemTier(id)<=5,id);
+ assert.equal(dropTier({rewards:{'war-blade':1}}),4);assert.equal(dropTier({rewards:{apple:1}}),1);
+ assert.deepEqual(tierColor(3).map(v=>Math.round(v*255)),[0x68,0x9e,0xdf],LOOT_RARITIES[2].color);
 });

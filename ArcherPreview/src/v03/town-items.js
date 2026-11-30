@@ -79,6 +79,15 @@ export const RECIPES={
 };
 // Stamina boosts: how long and how much faster stamina recovers (town-economy drink()).
 export const BOOSTS=Object.freeze({'stamina-tonic':Object.freeze({seconds:45,rate:1.5}),'bear-bile':Object.freeze({seconds:90,rate:1.75})});
+// A drop's grade, 1 (일반) .. 5 (전설), drawn in loot-rarity.js's colours (2026-11-30, user: drops
+// framed in their grade's colour). The catalog has no grade of its own: gear goes by its stat,
+// everything else by its price (supplies without one are common).
+export function itemTier(id){
+ const item=TOWN_ITEMS[id];if(!item)return 1;
+ if(item.slot==='sword'){const a=item.attack;return a>=17?5:a>=14?4:a>=10?3:a>=6?2:1;}
+ if(item.slot){const d=item.defense;return d>=6?3:d>=4?2:1;}
+ const sell=item.sell??0;return sell>=20?4:sell>=12?3:sell>=8?2:1;
+}
 export const itemName=id=>t('item.'+id);
 // A blessed piece carries the blessing in its name (crafted gear, 10%: town-economy craft()).
 export const gearName=(id,blessed=false)=>blessed?t('item.blessed',{name:itemName(id)}):itemName(id);

@@ -21,6 +21,7 @@ import {clearAlpha} from './title-camera.js';
 import {blocksView} from '../tree-occlusion.js';
 import {createAuthoredPlacementNavigation} from '../authored-placement-runtime.js';
 import {createWagonHorse} from './wagon-horse.js';
+import {horseRate} from './horse-gait.js';
 import {createWagonRig,tipQuaternion} from './wagon-rig.js';
 import {createWagonModel} from './wagon-model.js';
 import {createSitPose} from './sit-pose.js';
@@ -866,7 +867,8 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  //  5. the warrior is on his feet by the wreck and rolls in between
  //  6. the camera settles behind him: the fight starts with horse and wagon down
  // Without the wagon and horse models (tests, a failed load) the shots still run.
- const SCENE=Object.freeze({sleepShot:6,scream:9,sitUp:10.7,sitSeconds:.9,attack:12.2,lunge:13.35,crash:13.9,tipStart:14.0,tipSeconds:.65,heroShot:15.6,rollAt:16.2,settle:17.4,end:19,ride:14});
+ const SCENE=Object.freeze({sleepShot:6,scream:9,sitUp:10.7,sitSeconds:.9,attack:12.2,lunge:13.35,crash:13.9,tipStart:14.0,tipSeconds:.65,heroShot:15.6,rollAt:16.2,settle:17.4,end:19});
+ const RIDE=(()=>{const speed=.85,ease=2.2,stop=SCENE.attack;return Object.freeze({speed,ease,stop,length:speed*(stop-ease/2)});})();
  const SCENE_LINES=Object.freeze([{at:9.0,line:0},{at:10.5,line:1},{at:12.3,line:2},{at:14.4,line:3},{at:16.5,line:4}]);
  // The wagon falls to its left, away from the road side where the driver and
  // the warrior end up; the wolf comes from the right.
@@ -1084,7 +1086,12 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   camera.alpha=alpha;camera.beta=beta;camera.radius=Math.max(camera.lowerRadiusLimit??1,radius);
  }
  // Metres the wagon still has to roll before it stops where the wolf strikes.
- function rideAlong(now){const k=Math.min(1,now/SCENE.crash);return SCENE.ride*(1-k)*(1-k*.35);}
+ // The ride (2026-11-30, user: the horse's legs did not match the ground it covered, the wheels never
+ // turned): the wagon rolls at an even walk and eases to a stop as the wolf strikes (it used to roll on
+ // 1.2 m under the rearing horse, 14 m in all at a speed the walk clip's hooves covered at a third).
+ // rideAlong: metres still to go before the stop; rideSpeed: metres per second.
+ function rideAlong(now){const left=RIDE.stop-now;return left<=0?0:left>=RIDE.ease?RIDE.speed*(left-RIDE.ease/2):RIDE.speed*left*left/(2*RIDE.ease);}
+ function rideSpeed(now){const left=RIDE.stop-now;return left<=0?0:RIDE.speed*Math.min(1,left/RIDE.ease);}
  // The eyes-opening veil (one CSS animation, removed with the scene).
  function wakeVeil(on){
   if(!on){scene.veil?.remove();scene.veil=null;return;}
@@ -1137,11 +1144,12 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   const tip=ease((now-SCENE.tipStart)/SCENE.tipSeconds);
   if(!scene.landed){const landed=now>=SCENE.tipStart+SCENE.tipSeconds;wagonRig.pose({along,tip:landed?1:tip*tip,side:WAGON_FALL},{rest:landed});if(landed){scene.landed=true;scene.shake=Math.max(scene.shake,.35);api.playSound?.('land',{volume:.9,rate:.7});}}
   shaftMotion();
+  wagonModel?.roll?.(RIDE.length-along);
   if(wagonHorse){
    wagonHorse.place(W0.x+fx*3.55,W0.z+fz*3.55,P.yaw);
-   const speed=SCENE.ride/SCENE.crash*Math.max(0,1-now/SCENE.crash)*(1.35-.7*now/SCENE.crash);
-   const clip=now<SCENE.attack?'Horse_Walk':now<SCENE.lunge?'Horse_Nervous':now<SCENE.tipStart?'Horse_Rear':now<SCENE.tipStart+1.7?'Horse_Fall':'Horse_Down';
-   wagonHorse.play(clip);if(clip==='Horse_Walk')wagonHorse.speed?.(Math.max(.4,Math.min(1.3,speed/1.6)));
+   const speed=rideSpeed(now);
+   const clip=now<SCENE.attack?(speed>.06?'Horse_Walk':'Horse_Idle'):now<SCENE.lunge?'Horse_Nervous':now<SCENE.tipStart?'Horse_Rear':now<SCENE.tipStart+1.7?'Horse_Fall':'Horse_Down';
+   wagonHorse.play(clip);if(clip==='Horse_Walk')wagonHorse.speed?.(horseRate(clip,speed));
   }
   // The driver rides on the bench, then is thrown clear by the fall.
   if(now<SCENE.tipStart){const x=W0.x+fx*1.25,z=W0.z+fz*1.25;scene.driver.x=x;scene.driver.z=z;scene.driver.visual.place(x,ground+1.05,z,P.yaw);}

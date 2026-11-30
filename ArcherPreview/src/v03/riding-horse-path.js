@@ -1,5 +1,6 @@
 import {villageTravelLimit} from '../map-travel.js';
 import {ARENA_RADIUS} from '../world-limits.js';
+import {horseRate} from './horse-gait.js';
 
 // The horse faces local +Z. Local +X is the rider's left stirrup on this rig.
 // The packed gallop sweeps the tail to -1.78 m. Idle (with the mane) is
@@ -194,6 +195,10 @@ export function planHorseDeparture(world,position,heading){
   return {start,end:start,heading,yaw:heading,points:[start],stationary:true};
 }
 
+// Ground speeds of the call: a gallop, then the last 1.35 m at a brisk walk. The walk clip now plays
+// at its hooves' pace up to its 2.4x limit (horse-gait.js); 2.15 m/s stays (the mount's timing is
+// fitted to it), so the last 0.6 s slides a little instead of three times over (2026-11-30).
+const GALLOP_SPEED=5.8,WALK_SPEED=2.15;
 export function startHorseTravel(horse,plan,{departing=false,saddle=null}={}){
   let opacity;
   function show(value){
@@ -216,18 +221,19 @@ export function startHorseTravel(horse,plan,{departing=false,saddle=null}={}){
   const fadeStart=Math.min(plan.fadeStart??0,Math.max(0,length-1.7));
   const fadeInDistance=Math.min(2.6,length*.65,length-fadeStart);
   let progress=0,legIndex=0,legStart=0,done=false,walk=false;
-  horse.play('Horse_Gallop');
+  // The clips play at the rate their hooves cover this ground (horse-gait.js, 2026-11-30).
+  horse.play('Horse_Gallop');horse.speed?.(horseRate('Horse_Gallop',GALLOP_SPEED));
   horse.place(plan.start.x,plan.start.z,plan.initialHeading??legs[0].heading);
   show(departing?1:0);
-  return {get speed(){return done?0:walk?2.15:5.8;},get progress(){return progress/length;},update(dt){
+  return {get speed(){return done?0:walk?WALK_SPEED:GALLOP_SPEED;},get progress(){return progress/length;},update(dt){
     if(done)return true;
     if(!(dt>0)||!Number.isFinite(dt))return false;
     // Cover the final approach at a walk. Integrate both rates if a frame
     // crosses the gait change, so a long frame still reaches the same pose.
-    const run=Math.max(0,(departing?length:length-1.35)-progress),runSpeed=5.8;
-    const runTime=Math.min(dt,run/runSpeed);
-    progress=Math.min(length,progress+runTime*runSpeed+(dt-runTime)*2.15);
-    if(!departing&&!walk&&length-progress<=1.35){walk=true;horse.play('Horse_Walk');}
+    const run=Math.max(0,(departing?length:length-1.35)-progress);
+    const runTime=Math.min(dt,run/GALLOP_SPEED);
+    progress=Math.min(length,progress+runTime*GALLOP_SPEED+(dt-runTime)*WALK_SPEED);
+    if(!departing&&!walk&&length-progress<=1.35){walk=true;horse.play('Horse_Walk');horse.speed?.(horseRate('Horse_Walk',WALK_SPEED));}
     while(legIndex+1<legs.length&&progress>=legStart+legs[legIndex].length){legStart+=legs[legIndex].length;legIndex++;}
     const leg=legs[legIndex],t=Math.min(1,(progress-legStart)/(leg.length||1));
     let yaw=leg.heading;
