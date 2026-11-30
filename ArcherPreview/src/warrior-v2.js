@@ -40,6 +40,8 @@ export class WarriorV2Controller {
     this.walkSpeedFactor=1;this.sprintSpeedFactor=V2_SPRINT_MULTIPLIER;
     // Tap chain and per-step stamina override (an edition may lengthen the chain).
     this.combo=V2_COMBO;this.comboCost=null;this.greatAttackLevel=0;
+    // 0.3 sword wave rank (town-services.js sets it; 0 = not learned). The controller only carries it.
+    this.swordWaveLevel=0;
     // 0.3 (story.js sets it): a heavy that filled behind another motion fires only while still held.
     this.heldHeavyOnly=false;
     // 0.3 (v03/warrior-jump.js): enableJump() gives the controller a jump; 0.2 never does.

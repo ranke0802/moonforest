@@ -4,7 +4,7 @@ import {readCursor} from './quests.js';
 export const CHAPTER_LEVEL_CAP=20;
 export const SKILL_REFUND_GOLD=100;
 // doubleJump (2026-11-30): one rank, the jump's second leap (v03/warrior-jump.js). Older records read 0.
-export const PASSIVE_LIMITS=Object.freeze({weaponCare:5,guardTraining:10,endurance:10,greatAttack:5,doubleJump:1});
+export const PASSIVE_LIMITS=Object.freeze({weaponCare:5,guardTraining:10,endurance:10,greatAttack:5,doubleJump:1,swordWave:5});
 export const weaponWearInterval=rank=>10+5*rank;
 // Every level past the first adds a little to the warrior himself (1127-combat). Derived from the
 // level alone, so an older record gets the values of the level it already reached.

@@ -15,6 +15,10 @@ import {GREAT_ATTACK_IMPACT} from './great-attack.js';
 // All live marks share ONE batched mesh (a ring of MARK_CAPACITY slots, one draw call while any is
 // visible, disabled when none). Terrain heights are read once per mark, when it is made.
 //
+// Sword wave scars (2026-11-30, sword-wave.js): the same groove, longer and thinner, without sparks,
+// opening at the wave's own speed (reveal seconds) and cut short (trim) where the wave ended early.
+// They share the ring of MARK_CAPACITY slots with the heavy's marks.
+//
 // Contact flash: a small billboarded star (core glow and eight rays, premultiplied additive) at the
 // blade-foe contact point, sized by the hit kind, from ONE pooled mesh with FLASH_CAPACITY thin
 // instances. Disabled (zero draws) when no flash is alive.
@@ -39,6 +43,8 @@ export const MARK_HALF_WIDTH=.24,MARK_CUT=.55,MARK_LIFT=.025;
 // this high along the line (it stops before the ledge).
 export const MARK_STAND=.35,MARK_LEDGE=.6;
 export const MARK_STATIONS=13,MARK_SPARKS=14;
+// How long the cut takes to race from the warrior's end to the far end (the heavy's groove).
+export const MARK_REVEAL=.07;
 export const FLASH_CAPACITY=8;
 // Star radius in metres, lifetime in seconds, tint row in the shader.
 export const FLASH_KINDS=Object.freeze({
@@ -49,6 +55,9 @@ export const FLASH_KINDS=Object.freeze({
  counter:Object.freeze({size:.52,seconds:.12,tint:2}),
  kill:Object.freeze({size:.80,seconds:.16,tint:3}),
  starfall:Object.freeze({size:.90,seconds:.16,tint:4}),
+ // Sword wave (sword-wave.js): a foe it cuts, and the small burst where a wall or rock stops it.
+ wave:Object.freeze({size:.30,seconds:.09,tint:5}),
+ waveBurst:Object.freeze({size:.46,seconds:.12,tint:5}),
 });
 // A copied blade older than this is not used for a contact point (the foe's body is used instead).
 const BLADE_FRESH=.3;
@@ -65,12 +74,16 @@ const markVertex=`
  uniform float elapsed;
  varying vec3 markPoint;
  varying vec4 markLook;
+ varying vec2 markCut;
  void main(){
    float age=elapsed-markInfo.x,life=markInfo.z;
    vec3 p=position;
+   markCut=vec2(1.,${MARK_REVEAL.toFixed(2)});
    if(markInfo.w<0.5){
      // Groove: positions are world points on the terrain, written when the mark was made.
+     // markMotion.x: how much of it stays (a wave that ended early), .y: seconds its cut takes to open.
      markLook=vec4(uv.x,uv.y,age,markInfo.y);
+     markCut=markMotion.xy;
    }else{
      // Spark: thrown from the groove, falls, and never sinks below its own start.
      markLook=vec4(uv.x,clamp(age/life,0.,1.),uv.y,-1.);
@@ -97,6 +110,7 @@ const markFragment=`
  precision mediump float;
  varying vec3 markPoint;
  varying vec4 markLook;
+ varying vec2 markCut;
  ${CAVE_FOG_GLSL}
  vec3 heat(float t){
    vec3 c=mix(vec3(1.,0.97,0.82),vec3(1.,0.84,0.42),smoothstep(0.,0.14,t));
@@ -113,12 +127,14 @@ const markFragment=`
      gl_FragColor=vec4(mix(vec3(1.,0.95,0.70),vec3(1.,0.50,0.12),k)*glow,0.);
      return;
    }
-   float age=markLook.z,along=markLook.y,power=markLook.w;
-   // The cut races from the warrior's end to the far end in 0.07 s.
-   float reveal=clamp(age/0.07,0.,1.);
-   if(along>reveal*1.04+0.001)discard;
-   // Blunt start, long thin tail.
-   float taper=mix(0.35,1.,smoothstep(0.,0.12,along))*mix(0.2,1.,smoothstep(1.,0.55,along));
+   float along=markLook.y,power=markLook.w,opening=max(markCut.y,0.001);
+   // The cut races from the warrior's end to the far end (0.07 s; a sword wave's scar at the wave's speed).
+   float reveal=clamp(markLook.z/opening,0.,1.);
+   if(along>min(reveal*1.04+0.001,markCut.x+0.001))discard;
+   // A slowly opened scar cools from where it was cut, not from when it began.
+   float age=opening>0.1?max(0.,markLook.z-along*opening):markLook.z;
+   // Blunt start, long thin tail (ending where the scar was cut short).
+   float taper=mix(0.35,1.,smoothstep(0.,0.12,along))*mix(0.2,1.,smoothstep(1.,0.55,along/max(markCut.x,0.05)));
    float a=abs(markLook.x)/max(taper,0.05);
    if(a>1.)discard;
    // g: across the cut itself (0 centre, 1 its rim); outside it only heat and soot.
@@ -163,7 +179,7 @@ const flashVertex=`
    #endif
    float age=clock-flashInfo.x,life=max(flashInfo.y,0.001),seed=flashInfo.w,tint=flashInfo.z;
    float k=clamp(age/life,0.,1.);
-   flashTint=tint<0.5?vec3(1.,0.93,0.70):tint<1.5?vec3(1.,0.86,0.48):tint<2.5?vec3(0.80,0.92,1.):tint<3.5?vec3(1.,0.72,0.36):vec3(1.,0.90,0.62);
+   flashTint=tint<0.5?vec3(1.,0.93,0.70):tint<1.5?vec3(1.,0.86,0.48):tint<2.5?vec3(0.80,0.92,1.):tint<3.5?vec3(1.,0.72,0.36):tint<4.5?vec3(1.,0.90,0.62):vec3(0.80,0.90,1.);
    vec3 right=vec3(view[0][0],view[1][0],view[2][0]);
    vec3 up=vec3(view[0][1],view[1][1],view[2][1]);
    vec3 forward=vec3(view[0][2],view[1][2],view[2][2]);
@@ -339,7 +355,7 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
  marks.isPickable=false;marks.alwaysSelectAsActiveMesh=true;marks.receiveShadows=false;marks.setEnabled(false);
  const draw=marks.subMeshes[0],markBounds=marks.getBoundingInfo();
  draw.setBoundingInfo(markBounds);
- const born=new Float64Array(MARK_CAPACITY);
+ const born=new Float64Array(MARK_CAPACITY),ends=new Float64Array(MARK_CAPACITY),slotSerial=new Float64Array(MARK_CAPACITY);
  const slotMin=new Float32Array(MARK_CAPACITY*3),slotMax=new Float32Array(MARK_CAPACITY*3);
  const minimum=new Vector3(),maximum=new Vector3();
  let head=0,count=0,markEpoch=0;
@@ -392,7 +408,7 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
  function expireMarks(){
   if(!count)return;
   const elapsed=seconds(markEpoch);let expired=0;
-  while(expired<count&&elapsed-born[(head+expired)%MARK_CAPACITY]>=MARK_SECONDS)expired++;
+  while(expired<count&&elapsed>=ends[(head+expired)%MARK_CAPACITY])expired++;
   if(expired){count-=expired;head=count?(head+expired)%MARK_CAPACITY:0;syncMarks();}
   if(count)marks.material.setFloat('elapsed',elapsed);
  }
@@ -425,21 +441,23 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
  }
 
  // A groove along the strike heading from just ahead of the feet, clipped before walls and ledges.
- function mark(feet,heading,power=1){
+ // from/length: where it starts ahead of the feet and how long it runs; reveal: seconds the cut takes to
+ // open; sparks: thrown along it (the heavy) or not (a sword wave's scar). Returns the mark's id or false.
+ function mark(feet,heading,power=1,from=MARK_FROM,span=MARK_LENGTH,reveal=MARK_REVEAL,sparks=true){
   if(disposed||!feet)return false;
   const base=ground(feet.x,feet.z);
   if(!Number.isFinite(base)||Math.abs(base-feet.y)>MARK_STAND){stats.skipped++;return false;}
   const fx=Math.sin(heading),fz=Math.cos(heading),px=fz,pz=-fx;
-  let length=MARK_LENGTH;
+  let length=span;
   // Stop before a step or drop along the line.
   for(let i=1;i<MARK_STATIONS;i++){
-   const s=MARK_FROM+MARK_LENGTH*i/(MARK_STATIONS-1),h=ground(feet.x+fx*s,feet.z+fz*s);
-   if(!Number.isFinite(h)||Math.abs(h-base)>MARK_LEDGE){length=MARK_LENGTH*(i-1)/(MARK_STATIONS-1);break;}
+   const s=from+span*i/(MARK_STATIONS-1),h=ground(feet.x+fx*s,feet.z+fz*s);
+   if(!Number.isFinite(h)||Math.abs(h-base)>MARK_LEDGE){length=span*(i-1)/(MARK_STATIONS-1);break;}
   }
   // Keep the far end on the warrior's side of a wall or rock (Starfall's placeImpact does the same).
   feetAt.x=feet.x;feetAt.y=feet.y;feetAt.z=feet.z;
-  const reach=t=>{lineTo.x=feet.x+fx*(MARK_FROM+length*t);lineTo.z=feet.z+fz*(MARK_FROM+length*t);lineTo.y=ground(lineTo.x,lineTo.z);return lineTo;};
-  lineFrom.x=feet.x+fx*MARK_FROM;lineFrom.z=feet.z+fz*MARK_FROM;lineFrom.y=ground(lineFrom.x,lineFrom.z);
+  const reach=t=>{lineTo.x=feet.x+fx*(from+length*t);lineTo.z=feet.z+fz*(from+length*t);lineTo.y=ground(lineTo.x,lineTo.z);return lineTo;};
+  lineFrom.x=feet.x+fx*from;lineFrom.z=feet.z+fz*from;lineFrom.y=ground(lineFrom.x,lineFrom.z);
   if(!clear(feetAt,lineFrom)){stats.skipped++;return false;}
   if(!clear(feetAt,reach(1))){
    let low=0,high=1;
@@ -452,16 +470,16 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
   if(!count)markEpoch=stamp;
   if(count===MARK_CAPACITY){head=(head+1)%MARK_CAPACITY;count--;}
   const slot=(head+count)%MARK_CAPACITY,time=(stamp-markEpoch)/1000,width=MARK_HALF_WIDTH*(.75+.25*power);
-  born[slot]=time;serial++;
+  born[slot]=time;ends[slot]=time+MARK_SECONDS+(reveal>.1?reveal:0);serial++;slotSerial[slot]=serial;
   let v=slot*MARK_VERTICES,lowY=Infinity,highY=-Infinity;
   for(let i=0;i<MARK_STATIONS;i++){
-   const s=MARK_FROM+length*i/(MARK_STATIONS-1),cx=feet.x+fx*s,cz=feet.z+fz*s;
+   const s=from+length*i/(MARK_STATIONS-1),cx=feet.x+fx*s,cz=feet.z+fz*s;
    for(let c=-1;c<=1;c++){
     const x=cx+px*width*c,z=cz+pz*width*c;let h=ground(x,z);
     if(!Number.isFinite(h))h=base;
     positions[3*v]=x;positions[3*v+1]=h+MARK_LIFT;positions[3*v+2]=z;
     markInfo[4*v]=time;markInfo[4*v+1]=power;markInfo[4*v+2]=MARK_SECONDS;markInfo[4*v+3]=0;
-    markMotion[4*v]=markMotion[4*v+1]=markMotion[4*v+2]=markMotion[4*v+3]=0;
+    markMotion[4*v]=1;markMotion[4*v+1]=reveal;markMotion[4*v+2]=markMotion[4*v+3]=0;
     lowY=Math.min(lowY,h);highY=Math.max(highY,h);v++;
    }
   }
@@ -477,19 +495,30 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
    const delay=along*.07+.03*noise(n+4),life=.30+.18*noise(n+5),length=.8+.6*noise(n+6);
    for(let corner=0;corner<4;corner++){
     positions[3*v]=ox;positions[3*v+1]=oy;positions[3*v+2]=oz;
-    markInfo[4*v]=time+delay;markInfo[4*v+1]=power;markInfo[4*v+2]=life;markInfo[4*v+3]=1;
+    markInfo[4*v]=time+delay;markInfo[4*v+1]=power;markInfo[4*v+2]=sparks?life:0;markInfo[4*v+3]=1;
     markMotion[4*v]=vx;markMotion[4*v+1]=up;markMotion[4*v+2]=vz;markMotion[4*v+3]=length;v++;
    }
   }
   // Bounds: the groove plus the reach of its sparks (about 0.6 m up and 1.4 m aside at most).
-  const x0=feet.x+fx*MARK_FROM,z0=feet.z+fz*MARK_FROM,x1=feet.x+fx*(MARK_FROM+length),z1=feet.z+fz*(MARK_FROM+length),pad=1.6;
+  const x0=feet.x+fx*from,z0=feet.z+fz*from,x1=feet.x+fx*(from+length),z1=feet.z+fz*(from+length),pad=sparks?1.6:.4;
   slotMin[slot*3]=Math.min(x0,x1)-pad;slotMin[slot*3+1]=lowY-.2;slotMin[slot*3+2]=Math.min(z0,z1)-pad;
   slotMax[slot*3]=Math.max(x0,x1)+pad;slotMax[slot*3+1]=highY+1.2;slotMax[slot*3+2]=Math.max(z0,z1)+pad;
   uploadMark(slot);
   count++;stats.marks++;
   marks.material.setFloat('elapsed',time);
   syncMarks();
-  return true;
+  return serial;
+ }
+ // A sword wave that ended early: its scar stays only up to `cut` (0..1) of its length.
+ function trim(id,cut){
+  if(disposed||!id)return false;
+  for(let n=0;n<count;n++){
+   const slot=(head+n)%MARK_CAPACITY;if(slotSerial[slot]!==id)continue;
+   const value=Math.max(0,Math.min(1,cut));
+   for(let v=slot*MARK_VERTICES,last=v+GROOVE_VERTICES;v<last;v++)markMotion[4*v]=value;
+   uploadMark(slot);return true;
+  }
+  return false;
  }
 
  function flashAt(kind,x,y,z){
@@ -542,12 +571,13 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
    if(lastClip<MARK_AT&&clip>=MARK_AT)mark(feet,heading,1);
    lastClip=clip;
   },
-  mark,
+  mark,trim,
   // A flash at a point, or at the contact with a foe (combat-feel's onImpact through boot.js).
   flash:flashAt,
   flashFoe(kind,foe,from){
    if(disposed)return false;
-   const fresh=kind!=='starfall'&&(now()-bladeAt)/1000<=BLADE_FRESH;
+   // Starfall's shock and a sword wave meet the body, not the blade.
+   const fresh=kind!=='starfall'&&kind!=='wave'&&(now()-bladeAt)/1000<=BLADE_FRESH;
    const at=contactPoint(foe,fresh?blade:null,from,point);
    return at?flashAt(kind,at.x,at.y,at.z):false;
   },

@@ -32,6 +32,8 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
    c.greatAttackLevel=s.progression.skills.greatAttack;
    c.doubleJumpLevel=s.progression.skills.doubleJump??0;
    world.v03?.prepareGreatAttack?.(c.greatAttackLevel);
+   c.swordWaveLevel=s.progression.skills.swordWave??0;
+   world.v03?.prepareSwordWave?.(c.swordWaveLevel);
   }
   syncDurability();
  }

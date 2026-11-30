@@ -7,6 +7,31 @@ import {PLAYER_STRIKE_AIM_YAW} from '../player-strikes.js';
 
 export const STRIKE_LUNGE=Object.freeze({slash:{distance:.55,until:.35},attack:{distance:.7,until:.35},judgment:{distance:.9,until:.3,reach:3,stop:GREAT_ATTACK_BASE_RADIUS}});
 export const STARFALL_REACH_SCALE=1.5;
+// Sword wave (sword-wave.js): with the skill and no foe within the lunge's reach, each normal swing
+// glides forward instead, inside the authored clip's airborne beats, where both feet are off the
+// ground or on their toes (warrior-v3: Right_Hand_Sword_Slash .45-.92 s; Thrust_Slash's leap
+// .32-.62 s and its follow-cut hop 1.42-1.95 s), so no flat planted foot slides. Segments are
+// [from, to, share] in clip seconds; each is eased in and out (smoothstep). A foe within the
+// lunge's reach (GLIDE_NEAR past it) keeps the lunge exactly as before: one step, never both.
+export const GLIDE_NEAR=.6;
+export const SWORD_WAVE_GLIDE=Object.freeze({
+  slash:Object.freeze({distance:.75,segments:Object.freeze([Object.freeze([.46,.86,1])])}),
+  attack:Object.freeze({distance:.85,segments:Object.freeze([Object.freeze([.33,.62,.45]),Object.freeze([1.43,1.93,.55])])}),
+});
+export const SWORD_WAVE_LUNGE=Object.freeze({
+  slash:Object.freeze({...STRIKE_LUNGE.slash,glide:SWORD_WAVE_GLIDE.slash}),
+  attack:Object.freeze({...STRIKE_LUNGE.attack,glide:SWORD_WAVE_GLIDE.attack}),
+  judgment:STRIKE_LUNGE.judgment,
+});
+// How much of a glide is done at this clip time (0..1).
+export function glideFraction(segments,clipTime){
+  let done=0;
+  for(let i=0;i<segments.length;i++){
+    const segment=segments[i],x=Math.min(1,Math.max(0,(clipTime-segment[0])/(segment[1]-segment[0])));
+    done+=segment[2]*x*x*(3-2*x);
+  }
+  return done;
+}
 const point=new Vector3();
 const previousFeet=new Vector3();
 // Tracked reach already reflects the range used to select the chain foe.
@@ -60,15 +85,17 @@ export function strikeLungeStep(state,player,action,profile,foe,nearest,manual,r
   if(state.id!==action.actionId){
     state.id=action.actionId;state.done=0;state.reach=(profile.reach??0)*ratio;
     state.foe=state.reach&&live&&rootGap<state.reach+(profile.stop??1.3)?track:null;
-    state.span=state.foe?Math.max(0,gap-stop):profile.distance*ratio;
+    state.glide=profile.glide&&!(live&&rootGap<=stop+profile.distance*ratio+GLIDE_NEAR)?profile.glide:null;
+    state.span=state.foe?Math.max(0,gap-stop):(state.glide?state.glide.distance:profile.distance)*ratio;
   }
   if(state.foe&&state.foe===track&&live)state.span=Math.min(state.reach,Math.max(state.span,state.done+gap-stop));
-  const want=state.span*(1-(1-phase)**2);
+  const glide=state.glide?glideFraction(state.glide.segments,action.clipTime??0):-1;
+  const want=state.span*(glide>=0?glide:1-(1-phase)**2);
   if(phase<1&&!manual&&foe&&goal){
     const turn=Math.atan2(goal.x-p.x,goal.z-p.z)+(PLAYER_STRIKE_AIM_YAW[action.state]??0)-player.rotation.y;
     player.rotation.y+=Math.max(-4*dt,Math.min(4*dt,Math.atan2(Math.sin(turn),Math.cos(turn))));
   }
-  const step=want-state.done;state.done=want;state.finished=phase===1;
+  const step=want-state.done;state.done=want;state.finished=glide>=0?glide>=1-1e-9:phase===1;
   if(fitted){
     return Math.max(0,Math.min(step,gap-stop));
   }

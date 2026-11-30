@@ -7,6 +7,8 @@ export default {
   'potion.slots':'물약 슬롯','potion.slot':'{n}번 슬롯','potion.empty':'빈 슬롯','potion.choose':'1번 슬롯에 둘 기본 물약','potion.remove':'등록 해제','potion.gesture':'짧게 눌러 사용하고 길게 눌러 물약을 선택합니다.',
   'char.skill.greatAttack':'별빛 강타',
   'char.skillText.greatAttack':'공격을 길게 누르면 3초에 검의 별빛이 가득 찬다. 손을 떼면 대상에게 달려들어 주변을 세 번 타격한다. 대상이 없으면 정면을 내려찍는다. 차징량에 따라 각 타의 피해가 기본 강공격의 100%에서 최대 {percent}%까지 오른다. 범위 반경은 {percent}%. 차징 중에도 피해를 받으며 넘어지거나 붙잡히면 취소된다.',
+  'char.skill.swordWave':'검기',
+  'char.skillText.swordWave':'평타를 휘두를 때마다 첫 타부터 칼끝에서 초승달 모양의 검기가 날아간다. 연속으로 베면 한 걸음씩 나아가며 계속 쏜다. 검기는 칼끝에서 {range}m를 날아가며 적을 {hits}명까지 꿰뚫고, 그 베기 피해의 {damage}%를 준다. 같은 베기에 이미 맞은 적은 검기에 맞지 않는다. 벽·바위·나무에 막힌다.',
   'opening.castLoading':'마차와 첫 전투를 준비하고 있습니다.','opening.resuming':'기록을 불러오는 중…','opening.castFailed':'첫 장면을 불러오지 못했습니다.','opening.castRetry':'다시 시도',
   'gallery.noTitles':'현재 획득할 수 있는 칭호가 없습니다.',
   'hud.tip.bag':'가방을 열어 장비와 소지품을 확인합니다 (I).',

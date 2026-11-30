@@ -17,6 +17,9 @@ import {createConfirmDialog} from './confirm-dialog.js';
 import {createPlayerCombatLock} from './player-combat-lock.js';
 import {createCombatFeel} from './combat-feel.js';
 import {createHitMarks} from './hit-marks.js';
+import {createSwordWave} from './sword-wave.js';
+import {createStrikeWhip} from './strike-whip.js';
+import {SWORD_WAVE_LUNGE} from './strike-approach.js';
 import {createSlowFx,mountSlowFxSettings} from './slow-fx.js';
 import {createLoadingLore} from './loading-lore.js';
 import {createQuestMarkers} from './quest-markers.js';
@@ -123,7 +126,7 @@ export function setupV03(api){
  // Until it has been judged on screen it runs on the development server and with ?cape=1 only (2026-11-20).
  let cape=null, greatAttackFx=null, greatAttackMap=null;
  let starfallAura=null; // The whole warrior glows while Starfall charges (starfall-aura.js).
- function resetGreatAttackFx(){greatAttackFx?.reset();starfallAura?.reset();greatAttackMap=null;hitMarks?.reset();hitMap=null;}
+ function resetGreatAttackFx(){greatAttackFx?.reset();starfallAura?.reset();greatAttackMap=null;hitMarks?.reset();hitMap=null;swordWave?.reset();waveMap=null;}
  // Sword marks and the contact flash (hit-marks.js): scene-scoped, made when a scene first becomes
  // ready and checked again behind every map-loading cover (main.js calls prepareHitMarks next to
  // prepareGreatAttack), so both programs exist before the first blow. Every warrior has a heavy attack,
@@ -140,6 +143,28 @@ export function setupV03(api){
    hitMarks=createHitMarks({scene,ground:(x,z)=>api.world?.terrain?.heightAt?.(x,z),
     clear:(from,to)=>api.world?.navigation?.segmentClear?.(from,to,0,true)??true});
   }catch(error){console.warn('[MoonForest 0.3] hit marks unavailable',error);}
+ }
+ // Sword wave (sword-wave.js) and the strike whip (strike-whip.js), with the skill learned: scene-scoped,
+ // made when the rank is set (town-services) and behind each map-loading cover (main.js), so the wave
+ // program is ready before the first swing. Emptied on map leave (resetGreatAttackFx), released when the
+ // skill is refunded, with the scene, or with boot. Hits come back through the foes' own callbacks:
+ // combatEvent tells combat-feel which ones were the wave's.
+ let swordWave=null,waveMap=null,strikeWhip=null;
+ const waveLevel=()=>{const level=api.getController?.()?.swordWaveLevel;return Number.isInteger(level)&&level>0?level:0;};
+ function prepareSwordWave(level=waveLevel()){
+  const scene=api.world?.scene;
+  if(swordWave&&(!(level>0)||swordWave.scene!==scene||scene?.isDisposed)){swordWave.dispose();swordWave=null;waveMap=null;}
+  if(strikeWhip&&(!(level>0)||strikeWhip.scene!==scene||scene?.isDisposed)){strikeWhip.dispose();strikeWhip=null;}
+  if(!(level>0)||!scene?.getEngine||scene.isDisposed)return;
+  try{
+   swordWave??=createSwordWave({scene,ground:(x,z)=>api.world?.terrain?.heightAt?.(x,z),
+    clear:(from,to)=>api.world?.navigation?.segmentClear?.(from,to,0,true)??true,
+    encounters:()=>battle?.encounters??null,lightHit:()=>battle?.combat?.lightHit??null,
+    onBurst:(x,y,z)=>{if(hitMarks?.flash('waveBurst',x,y,z))hitMap=api.world?.mapId??null;},
+    onScar:(feet,heading,from,length,reveal)=>{const id=hitMarks?.mark(feet,heading,.45,from,length,reveal,false)??false;if(id)hitMap=api.world?.mapId??null;return id;},
+    onScarTrim:(id,cut)=>hitMarks?.trim(id,cut)});
+  }catch(error){console.warn('[MoonForest 0.3] sword wave unavailable',error);}
+  if(!strikeWhip){try{strikeWhip=Object.assign(createStrikeWhip({scene}),{scene});}catch(error){console.warn('[MoonForest 0.3] strike whip unavailable',error);}}
  }
  function impactFlash(kind,foe){
   if(!hitMarks||state.screen!=='play')return;
@@ -824,10 +849,13 @@ export function setupV03(api){
   // prologue's own animation get the frame time.
   prepareGreatAttack,greatAttackFrame,resetGreatAttackFx,prepareHitMarks,
   // main.js, each warrior frame after the strike sample: the plain heavy's landing leaves a sword mark.
-  strikeFrame(result,blade,feet,heading){
-   if(!hitMarks||state.screen!=='play'||story.sceneActive)return;
-   hitMarks.strike(result,blade,feet,heading);
-   if(hitMarks.active)hitMap=api.world?.mapId??null;
+  strikeFrame(result,blade,feet,heading,attackBonus=0){
+   if(state.screen!=='play'||story.sceneActive)return;
+   if(hitMarks){hitMarks.strike(result,blade,feet,heading);if(hitMarks.active)hitMap=api.world?.mapId??null;}
+   // Sword wave: every normal swing sends one at its contact moment (any grounded state).
+   const level=waveLevel();
+   if(level>0&&(!swordWave||swordWave.scene!==api.world?.scene))prepareSwordWave(level);
+   if(swordWave?.strike(result,blade,feet,heading,level,attackBonus))waveMap=api.world?.mapId??null;
   },
   // The shield slot (town-services apply): the Chain of Light takes the shield button.
   setOffhand(id,armor=null){offhand=id??null;offhandArmor=armor??null;syncChain();},
@@ -846,6 +874,13 @@ export function setupV03(api){
   chainFrame(dt){lightChain?.update(dt);},
   leaveChainMap(){dropChain();},
   prepareChain(){syncChain();},
+  // main.js, after the melee aim and before the strike sample: the whip and the elbow limit of the
+  // light combo, with the sword wave learned (strike-whip.js).
+  strikePose(result,player,animator,dt){
+   if(!strikeWhip||strikeWhip.scene!==api.world?.scene)return false;
+   return strikeWhip.apply(result,player,animator,state.screen==='play'&&!story.sceneActive&&waveLevel()>0,dt);
+  },
+  prepareSwordWave,
   get stageHidden(){return (state.screen==='opening'||state.screen==='resume')&&opening.covering;},
   // The simulation is frozen while the prologue covers the stage.
   // Dialogue no longer stops the world (2026-11-20, user: the player and the NPC
@@ -865,7 +900,9 @@ export function setupV03(api){
   // main.js: a hit landed (kind 'enemy': on that foe; 'player'/'block': by that foe), and which foe a starting action faces.
   combatEvent(kind,foe,damage,heavy=false){if(state.screen==='play'&&!story.sceneActive){
    if(foe?.brain&&(kind==='enemy'||kind==='player'||kind==='block'))gallery.encounter(foe);
-   combatFeel.note(kind,foe,damage,heavy);
+   // A sword wave's cut gets its own small stop and flash; a melee cut keeps the wave of that swing off the foe.
+   if(kind==='enemy'&&swordWave?.striking)combatFeel.wave(foe,swordWave.firstStrike);
+   else{combatFeel.note(kind,foe,damage,heavy);if(kind==='enemy')swordWave?.noteMelee(foe);}
    combatTarget.note(kind,foe);playerCombatLock.note(kind,foe,damage,api.world.mapId);
   }},
   get combatLocksTravel(){return combatLocksTravel();},
@@ -898,7 +935,8 @@ export function setupV03(api){
   get strikeBonus(){return state.screen==='play'?combatFeel.strikeBonus:0;},
   // town-services defeat(): a heavy attack's finishing blow on this kind earns more experience (once).
   finishBonus(kind){return state.screen==='play'&&combatFeel.takeFinish(kind);},
-  get lunge(){return state.screen==='play'?story.lunge:null;},
+  // With the sword wave the light combo glides forward between foes (strike-approach.js SWORD_WAVE_LUNGE).
+  get lunge(){const lunge=state.screen==='play'?story.lunge:null;return lunge&&waveLevel()>0?SWORD_WAVE_LUNGE:lunge;},
   get questSpot(){return state.screen==='play'?story.questSpot:null;},
   get playing(){return state.screen==='play';},
   // town-services.js announceLevel: true when the 0.3 level-up moment takes the event.
@@ -917,6 +955,11 @@ export function setupV03(api){
    if(hitMarks?.active){
     if(!s.ready||state.screen!=='play'||hitMap!==s.mapId){hitMarks.reset();hitMap=null;}
     else hitMarks.tick();
+   }
+   if(swordWave?.active){
+    if(!s.ready||state.screen!=='play'||story.sceneActive||waveMap!==s.mapId){swordWave.reset();waveMap=null;}
+    // Game time, as the swing itself: hit stop and slow motion hold the wave too.
+    else swordWave.update(dt*story.timeScale*combatFeel.timeScale);
    }
    // Run-trail vitals: one small write every VITALS_SECONDS (kept across a freeze or kill).
    state.vitalsIn=(state.vitalsIn??0)-dt;if(state.vitalsIn<=0){state.vitalsIn=VITALS_SECONDS;const vitals=api.vitals?.();if(vitals){vitals.screen=state.screen;trail.vitals(vitals);}}
@@ -972,6 +1015,6 @@ export function setupV03(api){
    foes:()=>(battle.encounters??[]).map(foe=>({kind:foe.summonKind??foe.kind,active:!!foe.active,hp:Math.round(foe.brain?.hp??0),x:+(foe.actor?.position.x??0).toFixed(1),z:+(foe.actor?.position.z??0).toFixed(1)})),
   },
   inspect:()=>({story:story.inspect(),combat:combatTarget.inspect(),feel:combatFeel.inspect(),chain:lightChain?.inspect()??null,screen:state.screen,attract:state.attract,slot:save.slot,intent:save.intent,playSeconds:Math.floor(state.playSeconds),worldStarted:state.worldStarted}),
-  dispose(){if(state.disposed)return;state.disposed=true;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();disposeAccessibility();greatAttackFx?.dispose();greatAttackFx=null;hitMarks?.dispose();hitMarks=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();cape?.dispose();cape=null;liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();loadingWait?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
+  dispose(){if(state.disposed)return;state.disposed=true;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();disposeAccessibility();greatAttackFx?.dispose();greatAttackFx=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();cape?.dispose();cape=null;liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();loadingWait?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
  };
 }

@@ -5,6 +5,8 @@ export default {
   'potion.slots':'Potion slots','potion.slot':'Slot {n}','potion.empty':'Empty slot','potion.choose':'Choose a potion for slot 1','potion.remove':'Remove from slot','potion.gesture':'Tap to use. Hold to choose a potion.',
   'char.skill.greatAttack':'Starfall Strike',
   'char.skillText.greatAttack':'Hold attack to gather starlight. The blade reaches full charge in 3 seconds. Release to rush the target and hit the area three times, or strike straight ahead without a target. Charge scales each hit from 100% to {percent}% of normal heavy attack damage. Radius is {percent}% of the base radius. You still take damage while charging. Knockdown or capture cancels the charge.',
+  'char.skill.swordWave':'Sword Wave',
+  'char.skillText.swordWave':'Every normal swing, from the first, sends a crescent of light from the blade tip. Chained swings step forward and keep firing. The wave flies {range} m past the tip, cuts through up to {hits} foes and deals {damage}% of the swing\'s damage. A foe the same swing already cut is not hit again. Walls, rocks and trees stop it.',
   'opening.castLoading':'Preparing the wagon and the first fight…','opening.resuming':'Loading your record…','opening.castFailed':'The opening scene could not be loaded.','opening.castRetry':'Retry',
   'gallery.noTitles':'There are currently no titles to earn.',
   'hud.tip.bag':'Open your bag to view gear and items (I).',

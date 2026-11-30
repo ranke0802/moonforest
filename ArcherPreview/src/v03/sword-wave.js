@@ -1,0 +1,427 @@
+import {Constants,Mesh,ShaderMaterial,Vector3,VertexData} from '@babylonjs/core';
+import {prepareModelShaders} from '../boss-shader-warmup.js';
+import {CAVE_FOG_GLSL} from '../cave-fog-cover.js';
+import {bindCaveFogMaterial} from '../cave-fog-binding.js';
+import {applyHitFlash} from '../hit-feedback.js';
+import {boostSwordStrike} from '../equipment-stats.js';
+import {PLAYER_STRIKES} from '../player-strikes.js';
+import {SWORD_WAVE_CAPACITY,WAVE_FLIGHT,WAVE_SWINGS,swordWaveStats,waveDamage} from './sword-wave-data.js';
+
+// Sword wave (검기, 2026-11-30): with the skill learned, every normal swing (sword-wave-data.js
+// WAVE_SWINGS: the slash's cut, the thrust and the follow-cut) sends a crescent of light along the
+// strike heading at its contact moment, lying the way the blade swept.
+//
+// Flight: it starts at the blade tip's forward reach and flies WAVE_FLIGHT.speed m/s for the level's
+// range, settling from the tip's height to a little under waist height over the ground (it keeps
+// the height of a swing made in the air). Walls, rocks and trees (navigation.segmentClear, as the
+// heavy's groove) and steep ground end it with a small burst; the path is clipped once when it is
+// fired, so a frame does no obstacle queries. Terrain heights along the path are read once too.
+// Foes: each foe on its path is cut once per wave, nearest first, up to the level's count; a foe the
+// same swing already cut in melee is passed (noteMelee). A guarding foe stops it. Hits go through the
+// foe's own brain and callbacks (damage numbers, sounds, defeat, rewards and quests), like the mounted
+// ram (riding-charge.js); the sword is not worn by them.
+//
+// Look: ONE mesh with SWORD_WAVE_CAPACITY thin instances and one additive (premultiplied, alpha 0)
+// crescent material: a bright leading edge, a moonlit trail fading behind it, a thin upright sheet for
+// thickness. The cave sight mask is always bound (hit-marks.js approach). The mesh is disabled when no
+// wave flies: zero draws. A low wave leaves a short glowing scar on the ground through hit-marks.js
+// (onScar / onScarTrim), and a wall burst uses its contact flash (onBurst): no second mesh for either.
+//
+// Lifetime: scene-scoped, made by boot.js when the skill is learned or behind a map-loading cover, its
+// program prepared then (prepareModelShaders). reset() on map leave empties the slots and lets go of
+// every foe reference; dispose() (skill refunded, scene or boot disposed) releases the mesh, its
+// geometry and material. Waves hold foes only while flying, in fixed slots cleared when they end.
+
+export const ARC_SEGMENTS=24;
+export const WAVE_VERTICES=(ARC_SEGMENTS+1)*4,WAVE_INDICES=ARC_SEGMENTS*12;
+// Local shape for a half span of 1: the arc's opening, the horns trail this far behind the front.
+const ARC_HALF=60*Math.PI/180,ARC_RADIUS=1/Math.sin(ARC_HALF),ARC_DEPTH=ARC_RADIUS*(1-Math.cos(ARC_HALF));
+const SHEET_WIDTH=.32,SHEET_FRONT=.35,THICK=.09;
+// Ground stations under a path (m) and the step between two of them that ends a wave (a ledge).
+const STATION=.5,STATIONS=Math.ceil((WAVE_FLIGHT.startMax+12)/STATION)+2,LEDGE=1;
+// A cut wave reaches this little across when it lies upright; the hit band above and below it.
+const NARROW=.3,BAND=.45,PUSH=1.2;
+
+const waveVertex=`
+ precision highp float;
+ attribute vec3 position;
+ attribute vec3 waveShape;
+ attribute vec4 waveInfo;
+ #ifdef INSTANCES
+ attribute vec4 world0;
+ attribute vec4 world1;
+ attribute vec4 world2;
+ attribute vec4 world3;
+ #else
+ uniform mat4 world;
+ #endif
+ uniform mat4 viewProjection;
+ varying vec3 wavePoint;
+ varying vec4 waveLook;
+ varying vec2 waveSeed;
+ void main(){
+   #ifdef INSTANCES
+   mat4 m=mat4(world0,world1,world2,world3);
+   #else
+   mat4 m=world;
+   #endif
+   vec4 p=m*vec4(position,1.0);
+   wavePoint=p.xyz;
+   waveLook=vec4(waveShape,waveInfo.x);
+   waveSeed=waveInfo.zy;
+   gl_Position=waveInfo.x<=0.001?vec4(2.,2.,2.,1.):viewProjection*p;
+ }`;
+const waveFragment=`
+ precision mediump float;
+ varying vec3 wavePoint;
+ varying vec4 waveLook;
+ varying vec2 waveSeed;
+ ${CAVE_FOG_GLSL}
+ void main(){
+   if(caveFogHidesInk(wavePoint))discard;
+   float u=abs(waveLook.x),v=waveLook.y,alpha=waveLook.w;
+   // Thins out toward the horns.
+   float horns=1.-smoothstep(0.5,1.,u);
+   float glow;
+   vec3 c;
+   if(waveLook.z<0.5){
+     // The blade sheet: v=+1 its leading edge, v=-1 the end of the trail behind it.
+     float edge=1.-smoothstep(0.74,1.,v);
+     float core=exp(-(v-0.52)*(v-0.52)*20.);
+     float trail=smoothstep(-1.,0.55,v);
+     glow=(core*1.3+trail*trail*0.5)*edge*horns;
+     c=mix(vec3(0.55,0.74,1.),vec3(1.,0.93,0.74),smoothstep(-0.2,0.6,v));
+     c=mix(c,vec3(1.),core*0.55);
+   }else{
+     // The upright sheet: thickness, brightest on the arc.
+     glow=exp(-v*v*5.)*0.7*horns;
+     c=vec3(1.,0.95,0.84);
+   }
+   glow*=0.88+0.12*sin(waveLook.x*9.+waveSeed.y*40.+waveSeed.x*6.2831853);
+   gl_FragColor=vec4(c*glow*alpha,0.);
+ }`;
+
+const CAVE_UNIFORMS=['caveFogRect','caveFogActive','caveFogOrigin'];
+function crescentGeometry(){
+ const positions=new Float32Array(WAVE_VERTICES*3),shape=new Float32Array(WAVE_VERTICES*3),indices=new Uint16Array(WAVE_INDICES);
+ let v=0;
+ const put=(x,y,z,u,across,part)=>{positions[3*v]=x;positions[3*v+1]=y;positions[3*v+2]=z;shape[3*v]=u;shape[3*v+1]=across;shape[3*v+2]=part;v++;};
+ for(let i=0;i<=ARC_SEGMENTS;i++){
+  const u=i/ARC_SEGMENTS*2-1,a=u*ARC_HALF,sx=Math.sin(a),cz=Math.cos(a);
+  const cx=ARC_RADIUS*sx,ccz=ARC_RADIUS*cz-ARC_RADIUS;
+  const w=Math.max(.02,SHEET_WIDTH*Math.pow(1-u*u,.55)),t=.01+THICK*Math.sqrt(1-u*u);
+  // Blade sheet across the arc: trail (inside) to the leading edge (outside).
+  put(cx-sx*w,0,ccz-cz*w,u,-1,0);
+  put(cx+sx*w*SHEET_FRONT,0,ccz+cz*w*SHEET_FRONT,u,1,0);
+  // Upright sheet on the arc, a little behind the edge.
+  const ox=cx+sx*w*.1,oz=ccz+cz*w*.1;
+  put(ox,-t,oz,u,-1,1);
+  put(ox,t,oz,u,1,1);
+ }
+ let k=0;
+ for(let i=0;i<ARC_SEGMENTS;i++)for(let part=0;part<2;part++){
+  const a=i*4+part*2,b=a+4;
+  indices[k++]=a;indices[k++]=a+1;indices[k++]=b;indices[k++]=b;indices[k++]=a+1;indices[k++]=b+1;
+ }
+ const data=new VertexData();data.positions=positions;data.indices=indices;
+ return {data,shape};
+}
+
+const unit=x=>x<0?0:x>1?1:x;
+const strikeWindow=(state,id)=>{const list=PLAYER_STRIKES[state];if(list)for(let i=0;i<list.length;i++)if(list[i].id===id)return list[i];return null;};
+function eligible(e){
+ return !!e&&e.active&&!e.corpseGone&&!e._far&&!e.storyNpcId&&!!e.brain&&e.brain.hp>0&&!e.grab?.active&&!!e.actor?.position;
+}
+
+export function createSwordWave({scene,ground=()=>NaN,clear=()=>true,encounters=()=>null,lightHit=()=>null,
+ onBurst=null,onScar=null,onScarTrim=null}){
+ const mesh=new Mesh('v03-sword-wave',scene);
+ const {data,shape}=crescentGeometry();
+ data.applyToMesh(mesh,false);
+ mesh.setVerticesData('waveShape',shape,false,3);
+ const matrices=new Float32Array(SWORD_WAVE_CAPACITY*16),info=new Float32Array(SWORD_WAVE_CAPACITY*4);
+ mesh.doNotSyncBoundingInfo=true;
+ mesh.thinInstanceSetBuffer('matrix',matrices,16,false);
+ mesh.thinInstanceSetBuffer('waveInfo',info,4,false);
+ // Keep one instance so the instanced program is the one prepared and drawn.
+ mesh.thinInstanceCount=1;
+ const material=new ShaderMaterial('v03-sword-wave',scene,{vertexSource:waveVertex,fragmentSource:waveFragment},{
+  attributes:['position','waveShape','waveInfo'],uniforms:['viewProjection','world',...CAVE_UNIFORMS],samplers:['caveFogMap'],needAlphaBlending:true,
+ });
+ material.backFaceCulling=false;material.disableDepthWrite=true;material.alphaMode=Constants.ALPHA_PREMULTIPLIED;
+ bindCaveFogMaterial(scene,material);
+ material.onBindObservable.add(()=>bindCaveFogMaterial(scene,material,material._activeEffect));
+ mesh.material=material;
+ mesh.isPickable=false;mesh.alwaysSelectAsActiveMesh=true;mesh.receiveShadows=false;mesh.setEnabled(false);
+ const bounds=mesh.getBoundingInfo(),minimum=new Vector3(),maximum=new Vector3();
+
+ // Fixed wave slots: no allocation while fighting.
+ const waves=[];
+ for(let i=0;i<SWORD_WAVE_CAPACITY;i++)waves.push({live:false,fading:false,blocked:false,actionId:null,serial:0,
+  ox:0,oy:0,oz:0,fx:0,fz:1,px:1,pz:0,start:0,along:0,end:0,lift:0,goal:0,air:0,cos:1,sin:0,span:1,depth:1,reach:1,band:BAND,thrust:false,
+  damage:0,hitsLeft:0,hits:0,age:0,fadeAge:0,seed:0,scar:0,scarLength:0,heights:new Float32Array(STATIONS),stations:0,struck:new Array(8).fill(null),struckCount:0});
+ // Foes the current swing cut in melee (the wave passes them). Cleared at the next action.
+ const melee=new Array(8).fill(null);let meleeCount=0,meleeAction=null;
+ const from={x:0,y:0,z:0},to={x:0,y:0,z:0},burstAt={x:0,y:0,z:0};
+ let watch=null,lastClip=Infinity,serial=0,live=0,drawn=0,disposed=false,striking=false,firstStrike=false;
+ const stats={fired:0,hits:0,blocked:0,bursts:0,kills:0};
+
+ let ready=false;
+ const preparation=prepareModelShaders({meshes:[mesh]},{includeInstanceVariants:false,keepPrograms:false})
+  .then(()=>{ready=!disposed;})
+  .catch(error=>{if(!disposed&&!scene.isDisposed)console.warn('[MoonForest 0.3] sword wave preparation',error);});
+
+ function heightAt(w,along){
+  const at=Math.max(0,along)/STATION,i=Math.min(w.stations-1,Math.floor(at)),j=Math.min(w.stations-1,i+1),f=Math.min(1,at-i);
+  return w.heights[i]+(w.heights[j]-w.heights[i])*f;
+ }
+ function release(w){
+  w.live=false;w.fading=false;w.actionId=null;w.scar=0;
+  for(let i=0;i<w.struckCount;i++)w.struck[i]=null;
+  w.struckCount=0;
+ }
+ function take(){
+  let pick=null,oldest=null;
+  for(let i=0;i<waves.length;i++){const w=waves[i];if(!w.live){pick=w;break;}if(!oldest||w.serial<oldest.serial)oldest=w;}
+  if(!pick){pick=oldest;release(pick);}
+  return pick;
+ }
+ function burst(w,along){
+  stats.bursts++;
+  burstAt.x=w.ox+w.fx*along;burstAt.z=w.oz+w.fz*along;burstAt.y=heightAt(w,along)+w.lift;
+  onBurst?.(burstAt.x,burstAt.y,burstAt.z);
+ }
+ // Wave ends: at a wall it bursts; after its last foe or at the end of its range it fades.
+ function finish(w){
+  if(w.fading)return;
+  w.fading=true;w.fadeAge=0;
+  if(w.blocked)burst(w,w.along);
+  if(w.scar&&w.scarLength>0&&w.along<w.start+w.scarLength-.05)onScarTrim?.(w.scar,(w.along-w.start)/w.scarLength);
+ }
+
+ function fire(swing,state,actionId,blade,feet,heading,level,attackBonus){
+  const stats_=swordWaveStats(level);if(!stats_)return false;
+  const window=strikeWindow(state,swing.window);
+  const blow=window?boostSwordStrike(window,attackBonus).damage:0,damage=waveDamage(blow,level);
+  const fx=Math.sin(heading),fz=Math.cos(heading),tip=blade?.[1];
+  let start=WAVE_FLIGHT.startMin,lift=WAVE_FLIGHT.cruise;
+  if(tip){
+   start=Math.max(WAVE_FLIGHT.startMin,Math.min(WAVE_FLIGHT.startMax,(tip[0]-feet.x)*fx+(tip[2]-feet.z)*fz));
+   lift=Math.max(.4,Math.min(2.6,tip[1]-feet.y));
+  }
+  let base=ground(feet.x,feet.z);if(!Number.isFinite(base))base=feet.y;
+  const air=Math.max(0,Math.min(3,feet.y-base)),far=start+stats_.range;
+  const w=take();serial++;stats.fired++;
+  w.heights[0]=base;w.stations=1;
+  let end=far,previous=base;
+  for(let k=1;k<STATIONS;k++){
+   const d=k*STATION;
+   let h=ground(feet.x+fx*d,feet.z+fz*d);if(!Number.isFinite(h))h=previous;
+   // A ledge or a bank too steep for the wave ends it before the step.
+   if(Math.abs(h-previous)>LEDGE){end=Math.min(end,(k-1)*STATION);break;}
+   w.heights[k]=h;w.stations=k+1;previous=h;
+   if(d>=far)break;
+  }
+  // Walls, rocks and trees on the line: the far end comes back to the warrior's side of them.
+  from.x=feet.x;from.y=feet.y;from.z=feet.z;
+  const point=t=>{to.x=feet.x+fx*end*t;to.z=feet.z+fz*end*t;to.y=heightAt(w,end*t);return to;};
+  if(!clear(from,point(1))){
+   let low=0,high=1;
+   for(let i=0;i<8;i++){const mid=(low+high)/2;if(clear(from,point(mid)))low=mid;else high=mid;}
+   end*=low;
+  }
+  w.live=true;w.fading=false;w.blocked=end<far-1e-3;w.actionId=actionId;w.serial=serial;
+  w.ox=feet.x;w.oy=feet.y;w.oz=feet.z;w.fx=fx;w.fz=fz;w.px=fz;w.pz=-fx;
+  w.start=start;w.along=Math.min(start,end);w.end=end;w.air=air;w.goal=air+WAVE_FLIGHT.cruise;w.lift=air+lift;
+  w.cos=Math.cos(swing.roll);w.sin=Math.sin(swing.roll);w.thrust=!!swing.thrust;
+  w.span=w.thrust?WAVE_FLIGHT.thrustSpan:WAVE_FLIGHT.span;w.depth=ARC_DEPTH*(w.thrust?1.6:1);
+  w.reach=Math.max(NARROW,w.span*Math.abs(w.cos));w.band=BAND+w.span*Math.abs(w.sin);
+  w.damage=damage;w.hitsLeft=stats_.hits;w.hits=0;w.age=0;w.fadeAge=0;w.seed=(serial*.618034)%1;
+  w.scar=0;w.scarLength=0;
+  if(end<=start+.05){
+   // The blade is already at a wall: the light breaks there.
+   stats.blocked++;w.along=Math.max(0,end-.05);finish(w);
+  }else{
+   if(w.blocked)stats.blocked++;
+   // A wave low over the ground cuts a scar along its path, opening at its own speed.
+   if(air<.6&&onScar){
+    from.y=base;
+    const id=onScar(from,heading,start,end-start,(end-start)/WAVE_FLIGHT.speed);
+    if(id){w.scar=id;w.scarLength=end-start;}
+   }
+  }
+  return true;
+ }
+
+ // The foes the wave passes between `before` and `after` (fronts along its line), nearest first.
+ function sweep(w,before,after){
+  const list=encounters();if(!list||!w.hitsLeft)return;
+  for(let n=0;n<8&&w.hitsLeft>0;n++){
+   let best=null,bestAlong=Infinity,bestRadius=0;
+   for(let i=0;i<list.length;i++){
+    const e=list[i];if(!eligible(e))continue;
+    let skip=false;
+    for(let k=0;k<w.struckCount;k++)if(w.struck[k]===e){skip=true;break;}
+    if(!skip&&w.actionId===meleeAction)for(let k=0;k<meleeCount;k++)if(melee[k]===e){skip=true;break;}
+    if(skip)continue;
+    const p=e.actor.position,dx=p.x-w.ox,dz=p.z-w.oz,along=dx*w.fx+dz*w.fz,across=dx*w.px+dz*w.pz;
+    const r=Number.isFinite(e.radius)?e.radius:.5;
+    if(Math.abs(across)>w.reach+r)continue;
+    // The horns trail behind the front: a foe to the side is met a little later.
+    const side=Math.min(1,Math.abs(across)/Math.max(w.span,.01)),lag=w.depth*side*side*w.span;
+    if(along+r<before-lag||along-r>after-lag)continue;
+    if(along<w.start-r)continue;
+    const y=heightAt(w,along)+w.lift,feet=p.y,top=feet+Math.max(1,e.height??1.8);
+    if(y+w.band<feet-.2||y-w.band>top)continue;
+    if(along<bestAlong){best=e;bestAlong=along;bestRadius=r;}
+   }
+   if(!best)break;
+   if(w.struckCount<w.struck.length)w.struck[w.struckCount++]=best;
+   const outcome=cut(best,w);
+   if(outcome==='blocked'){w.blocked=true;w.end=Math.max(w.start,Math.min(w.end,bestAlong-bestRadius));w.along=Math.min(w.along,w.end);return;}
+   // Its last foe: it cuts through and fades there (no burst, even if a wall lay further on).
+   if(outcome==='hit'&&--w.hitsLeft===0){w.blocked=false;w.end=Math.max(w.start,Math.min(w.end,bestAlong));return;}
+  }
+ }
+ function cut(e,w){
+  const brain=e.brain;
+  // A raised guard stops the wave; a foe already dodging lets it pass.
+  if(brain.defense)return brain.defense==='block'?'blocked':'passed';
+  striking=true;firstStrike=w.hits===0;
+  try{
+   if(!brain.hit({id:'sword-wave',damage:w.damage,heavy:false,stun:0,interruptsBoss:false}))return 'passed';
+   w.hits++;stats.hits++;
+   const alive=brain.hp>0,light=lightHit();
+   if(!alive)stats.kills++;
+   if(alive&&light&&!light.skip?.includes(e.kind)&&brain.mode!=='down'&&!brain.unflinching)e.knockVelocity?.set(w.fx*PUSH,0,w.fz*PUSH);
+   if(alive)e.animator?.reactToHit?.();
+   e.hitCount=(e.hitCount??0)+1;
+   applyHitFlash(e.asset?.meshes,brain.flash,brain.flashDuration);
+   e.lastHit='검기 명중';
+   const at=e.damageNumberPosition?.()??e.actor.position;
+   e.onDamage?.(at,w.damage,false,'enemy',0,false,e);
+   e.onChange?.(e);
+  }finally{striking=false;}
+  return 'hit';
+ }
+
+ function write(){
+  let n=0;
+  minimum.set(Infinity,Infinity,Infinity);maximum.set(-Infinity,-Infinity,-Infinity);
+  for(let i=0;i<waves.length;i++){
+   const w=waves[i];if(!w.live)continue;
+   const fade=w.fading?unit(1-w.fadeAge/WAVE_FLIGHT.burst):1;
+   const tail=w.blocked?1:unit((w.end-w.along)/1.2)*.85+.15;
+   const alpha=unit((w.age+.016)/.04)*fade*(w.fading?1:tail);
+   const grow=(1+.18*unit(w.age/.5))*(w.fading?1+.25*(1-fade):1);
+   const sx=w.span*grow,sz=w.span*grow*(w.thrust?1.6:1),sy=w.span*grow;
+   const x=w.ox+w.fx*w.along,z=w.oz+w.fz*w.along,y=heightAt(w,w.along)+w.lift;
+   const m=n*16,c=w.cos,s=w.sin;
+   // Rows: the crescent's span axis (left turned toward up by the roll), its thickness axis, forward.
+   matrices[m]=w.px*c*sx;matrices[m+1]=s*sx;matrices[m+2]=w.pz*c*sx;matrices[m+3]=0;
+   matrices[m+4]=-w.px*s*sy;matrices[m+5]=c*sy;matrices[m+6]=-w.pz*s*sy;matrices[m+7]=0;
+   matrices[m+8]=w.fx*sz;matrices[m+9]=0;matrices[m+10]=w.fz*sz;matrices[m+11]=0;
+   matrices[m+12]=x;matrices[m+13]=y;matrices[m+14]=z;matrices[m+15]=1;
+   const k=n*4;info[k]=alpha;info[k+1]=w.age;info[k+2]=w.seed;info[k+3]=w.thrust?1:0;
+   const r=sx+sz;
+   minimum.minimizeInPlaceFromFloats(x-r,y-r,z-r);maximum.maximizeInPlaceFromFloats(x+r,y+r,z+r);
+   n++;
+  }
+  if(n===0&&drawn===0)return;
+  drawn=n;
+  mesh.thinInstanceCount=Math.max(1,n);
+  mesh.thinInstanceBufferUpdated('matrix');mesh.thinInstanceBufferUpdated('waveInfo');
+  if(mesh.isEnabled(false)!==n>0)mesh.setEnabled(n>0);
+  if(n)bounds.reConstruct(minimum,maximum,mesh.getWorldMatrix());
+ }
+
+ function dispose(){
+  if(disposed)return;disposed=true;
+  scene.onDisposeObservable.remove(observer);
+  for(const w of waves)release(w);
+  for(let i=0;i<melee.length;i++)melee[i]=null;
+  mesh.dispose();material.dispose();
+ }
+ const observer=scene.onDisposeObservable.addOnce(dispose);
+ return {
+  scene,mesh,
+  get ready(){return ready;},
+  preparation,
+  get active(){return live>0;},
+  // True while a wave's hit is being delivered (boot.js tells combat-feel it was a wave), and whether
+  // that foe is the wave's first.
+  get striking(){return striking;},
+  get firstStrike(){return firstStrike;},
+  // Every warrior frame after the strike sample (boot.strikeFrame): fires at each swing's contact moment.
+  // level: the skill's rank (0: nothing); attackBonus: the sword's attack added to the swing's damage.
+  strike(result,blade,feet,heading,level,attackBonus=0){
+   if(disposed||!result||result.actionId==null||result.staggered||result.captured||!(level>0)||!feet){watch=null;return 0;}
+   const swings=WAVE_SWINGS[result.state];
+   if(!swings){watch=null;return 0;}
+   if(watch!==result.actionId){
+    watch=result.actionId;lastClip=-Infinity;
+    for(let i=0;i<meleeCount;i++)melee[i]=null;
+    meleeCount=0;meleeAction=result.actionId;
+   }
+   const clip=result.clipTime??0;let fired=0;
+   for(let i=0;i<swings.length;i++){
+    const swing=swings[i];
+    if(lastClip<swing.at&&clip>=swing.at&&fire(swing,result.state,result.actionId,blade,feet,heading,level,attackBonus))fired++;
+   }
+   lastClip=clip;
+   // Shown in this very frame (strikeFrame runs after the animations, before the meshes are drawn).
+   if(fired){live=0;for(const w of waves)if(w.live)live++;write();}
+   return fired;
+  },
+  // A melee blow of the current swing landed on this foe.
+  noteMelee(foe){
+   if(disposed||!foe||watch===null||meleeAction!==watch)return;
+   for(let i=0;i<meleeCount;i++)if(melee[i]===foe)return;
+   if(meleeCount<melee.length)melee[meleeCount++]=foe;
+  },
+  // Game time (hit stop and slow motion included).
+  update(dt){
+   if(disposed||(!live&&!drawn))return;
+   const step=Number.isFinite(dt)?Math.max(0,Math.min(.1,dt)):0;
+   live=0;
+   for(let i=0;i<waves.length;i++){
+    const w=waves[i];if(!w.live)continue;
+    if(w.fading){
+     w.fadeAge+=step;
+     if(w.fadeAge>=WAVE_FLIGHT.burst){release(w);continue;}
+     live++;continue;
+    }
+    w.age+=step;
+    w.lift+=(w.goal-w.lift)*(1-Math.exp(-step/WAVE_FLIGHT.settle));
+    const before=w.along,after=Math.min(w.end,before+WAVE_FLIGHT.speed*step);
+    if(after>before)sweep(w,before,after);
+    w.along=Math.min(after,w.end);
+    if(w.along>=w.end-1e-6)finish(w);
+    live++;
+   }
+   write();
+  },
+  reset(){
+   watch=null;lastClip=Infinity;
+   for(let i=0;i<meleeCount;i++)melee[i]=null;
+   meleeCount=0;meleeAction=null;
+   for(const w of waves)release(w);
+   live=0;write();
+  },
+  inspect(){
+   let flying=0,fading=0;
+   for(const w of waves)if(w.live){if(w.fading)fading++;else flying++;}
+   return {...stats,flying,fading,ready,enabled:mesh.isEnabled(false),instances:mesh.thinInstanceCount,
+    vertices:mesh.getTotalVertices(),indices:mesh.getTotalIndices(),capacity:SWORD_WAVE_CAPACITY};
+  },
+  // Read-only view of the slots (tests, QA): front point, heading, roll and damage.
+  waves(){
+   const out=[];
+   for(const w of waves)if(w.live)out.push({actionId:w.actionId,x:w.ox+w.fx*w.along,y:heightAt(w,w.along)+w.lift,z:w.oz+w.fz*w.along,
+    along:w.along,start:w.start,end:w.end,heading:Math.atan2(w.fx,w.fz),roll:Math.atan2(w.sin,w.cos),thrust:w.thrust,damage:w.damage,
+    hitsLeft:w.hitsLeft,hits:w.hits,blocked:w.blocked,fading:w.fading,span:w.span});
+   return out;
+  },
+  dispose,
+ };
+}

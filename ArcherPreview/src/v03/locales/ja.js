@@ -5,6 +5,8 @@ export default {
   'potion.slots':'ポーションスロット','potion.slot':'スロット{n}','potion.empty':'空きスロット','potion.choose':'スロット1のポーションを選択','potion.remove':'登録を解除','potion.gesture':'タップで使用、長押しでポーションを選択します。',
   'char.skill.greatAttack':'星光強撃',
   'char.skillText.greatAttack':'攻撃を長押しすると剣に星の光が集まり、3秒で最大になる。離すと標的に踏み込み、周囲に3連撃を放つ。標的がいなければ正面に振り下ろす。各打撃の威力は溜め具合に応じて通常の強攻撃の100%から最大{percent}%まで上がる。効果半径は{percent}%。溜め中もダメージを受け、転倒や拘束で中断する。',
+  'char.skill.swordWave':'剣気',
+  'char.skillText.swordWave':'通常攻撃を振るたび、一撃目から剣先より三日月形の剣気が飛ぶ。続けて斬ると一歩ずつ踏み込みながら撃ち続ける。剣気は剣先から{range}m飛び、敵を{hits}体まで貫き、その斬撃の{damage}%のダメージを与える。同じ斬撃がすでに当たった敵には当たらない。壁・岩・木に阻まれる。',
   'opening.castLoading':'馬車と最初の戦闘を準備しています。','opening.resuming':'記録を読み込んでいます…','opening.castFailed':'最初の場面を読み込めませんでした。','opening.castRetry':'再試行',
   'gallery.noTitles':'現在、獲得できる称号はありません。',
   'hud.tip.bag':'バッグを開いて装備や持ち物を確認します（I）。',

@@ -8,14 +8,16 @@ import {reducedMotion,vibrate as buzz} from './accessibility.js';
 //   little (2026-11-30, hit feel step 1): the rolled view matrix is written by an observer on the
 //   camera's onViewMatrixChangedObservable that exists only while a roll is on. Reduced motion: no kick, no roll.
 // - impact: every enemy hit is reported once to onImpact(kind, foe) for the contact flash (hit-marks.js):
-//   'light', 'counter', 'heavy' (first contact of a heavy action), 'echo' (its later pulses), 'kill', 'starfall'.
+//   'light', 'counter', 'heavy' (first contact of a heavy action), 'echo' (its later pulses), 'kill', 'starfall',
+//   and 'wave' for a sword wave's cut (wave(): a short stop on the first foe of each wave only; no kick, no
+//   counter or light-streak count, since the swing that sent it already had its own).
 // - dodge counter: a dodge through a foe's blow opens COUNTER.seconds in which the next
 //   COUNTER.hits sword hits deal COUNTER.bonus more (read by main.js as strikeBonus).
 // - heavy lesson: after LIGHT_STREAK plain hits with no heavy attack, the 'light-streak' tip;
 //   a heavy attack that fells a foe says so and earns FINISH_XP of its kill experience more.
 // Nothing here allocates per frame. Idle (no hit, no kick, no counter, no fight) update() returns at once.
 export const FREEZE_SCALE=.06;
-export const HIT_STOP=Object.freeze({light:.045,heavy:.085,counter:.07,kill:.11,heavyKill:.17,chain:.06});
+export const HIT_STOP=Object.freeze({light:.045,heavy:.085,counter:.07,kill:.11,heavyKill:.17,chain:.06,wave:.03,waveKill:.06});
 // rollHeavy / rollKill: view roll in radians at the peak of the kick (about 0.8 and 1.2 degrees).
 export const KICK=Object.freeze({light:.035,heavy:.09,kill:.11,chain:.06,seconds:.16,rollHeavy:.014,rollKill:.021});
 export const COUNTER=Object.freeze({seconds:2,hits:3,bonus:14,range:4.5});
@@ -31,7 +33,7 @@ export function createCombatFeel({camera=()=>null,controller=()=>null,battle=()=
  let kickRoll=0,appliedRoll=0,rollTurn=1,rollCamera=null,rollObserver=null;
  let counterLeft=0,counterHits=0,counterShown=false,lastDodge=-1,lastPlayerHit=-1,light=0,streakSent=false;
  let finishKind=null,finishAt=-1,stopAction=null,disposed=false;
- const stats={hits:0,heavy:0,kills:0,heavyKills:0,counters:0,counterHits:0,stops:0};
+ const stats={hits:0,heavy:0,kills:0,heavyKills:0,counters:0,counterHits:0,stops:0,waves:0};
  function freeze(seconds){if(seconds>stop)stop=seconds;stats.stops++;}
  function kick(amp,x,y,roll=0){
   if(reduced()||amp<=0)return;
@@ -138,6 +140,17 @@ export function createCombatFeel({camera=()=>null,controller=()=>null,battle=()=
   // The Chain of Light took hold of a foe or a tree/rock (light-chain.js): a short stop and a kick
   // toward the target (no kick with reduced motion, as for every kick).
   chain(){if(disposed)return;freeze(HIT_STOP.chain);kick(KICK.chain,0,-1);vibrate(14);},
+  // A sword wave cut this foe (boot.js, from sword-wave.js); first: the wave's first foe.
+  wave(foe,first=true){
+   if(disposed||!foe?.brain)return;
+   stats.hits++;stats.waves++;
+   if(!(foe.brain.hp>0)){
+    stats.kills++;freeze(HIT_STOP.waveKill);kick(KICK.light,(stats.hits&1)?1:-1,.35);vibrate(16);
+    onImpact('kill',foe);return;
+   }
+   if(first)freeze(HIT_STOP.wave);
+   onImpact('wave',foe);
+  },
   update(dt){
    if(disposed||!(dt>0))return;
    clock+=dt;

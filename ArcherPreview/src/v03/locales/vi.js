@@ -5,6 +5,8 @@ export default {
   'potion.slots':'Ô thuốc','potion.slot':'Ô {n}','potion.empty':'Ô trống','potion.choose':'Chọn thuốc mặc định cho ô 1','potion.remove':'Gỡ khỏi ô','potion.gesture':'Chạm để dùng. Nhấn giữ để chọn thuốc.',
   'char.skill.greatAttack':'Trọng kích tinh quang',
   'char.skillText.greatAttack':'Giữ nút đánh để tụ ánh sao trên lưỡi kiếm, sau 3 giây sẽ đầy. Thả nút để lao tới mục tiêu và đánh ba lần vào vùng xung quanh. Nếu không có mục tiêu, đòn đánh giáng thẳng về phía trước. Mỗi đòn gây từ 100% đến {percent}% sát thương của đòn đánh mạnh cơ bản tùy mức tụ lực. Bán kính đạt {percent}% bán kính cơ bản. Vẫn nhận sát thương khi tụ lực. Bị đánh ngã hoặc bị tóm sẽ hủy chiêu.',
+  'char.skill.swordWave':'Kiếm khí',
+  'char.skillText.swordWave':'Mỗi đòn đánh thường, ngay từ đòn đầu, phóng ra một vầng kiếm khí hình trăng khuyết từ mũi kiếm. Đánh liên tiếp sẽ tiến lên từng bước và tiếp tục phóng. Kiếm khí bay {range} m tính từ mũi kiếm, xuyên tối đa {hits} kẻ địch và gây {damage}% sát thương của nhát chém đó. Kẻ địch đã trúng chính nhát chém đó sẽ không bị trúng thêm. Tường, đá và cây sẽ chặn nó.',
   'opening.castLoading':'Đang chuẩn bị xe ngựa và trận đánh đầu tiên…','opening.resuming':'Đang tải bản lưu…','opening.castFailed':'Không thể tải cảnh mở đầu.','opening.castRetry':'Thử lại',
   'gallery.noTitles':'Hiện chưa có danh hiệu để nhận.',
   'hud.tip.bag':'Mở túi để xem trang bị và vật phẩm (I).',

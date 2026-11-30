@@ -1,5 +1,6 @@
 import {bagContents,characterItems,combatSkills,PASSIVE_CELLS,SKILL_BRANCHES,SKILL_COLUMNS,SKILL_OPEN,SLOTS} from './character-menu-data.js';
 import {PASSIVE_LIMITS,SKILL_REFUND_GOLD} from './character-progression.js';
+import {swordWaveText} from './sword-wave-data.js';
 import {createCharacterPortrait,PORTRAIT_PITCH} from './character-menu-camera.js';
 import {createMountPage} from './character-mount-page.js';
 import {mountMenuLabels} from './character-mount-locale.js';
@@ -287,7 +288,7 @@ export function createCharacterMenu({root,read,equip,equipItem,registerItem,unre
       title.append(make('h2','',skill.name),tags);head.append(branchIcon(skill.branch),title);
       if(passive){
         const rank=make('p','mf-skill-rank',t('char.skill.rank',{rank:skill.rank,max:skill.limit}));
-        const effect=make('p','',t('char.skillText.'+skill.id,{percent:100+20*Math.max(1,skill.rank)}));
+        const effect=make('p','',t('char.skillText.'+skill.id,{percent:100+20*Math.max(1,skill.rank),...swordWaveText(skill.rank)}));
         const learn=button(t(skill.rank>=skill.limit?'char.skill.mastered':'char.skill.invest'),()=>{
           if(!learn.isConnected||learn.disabled||!dialog.open)return;
           learn.disabled=true;
