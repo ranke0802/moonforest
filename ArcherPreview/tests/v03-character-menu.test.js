@@ -1,13 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {configurePlayerSize} from '../src/player-dimensions.js';
+import {readRuntimeGltf} from './helpers/read-runtime-gltf.js';
+import {GLTFFileLoader} from '@babylonjs/loaders/glTF/glTFFileLoader.js';
 import {GLTFLoader} from '@babylonjs/loaders/glTF/2.0/glTFLoader.js';
 import {mountMenuLabels} from '../src/v03/character-mount-locale.js';
 import {createRidingWardrobe} from '../src/v03/riding-wardrobe.js';
 import {caveFogFallback} from '../src/cave-fog-binding.js';
 import {createWagonHorse} from '../src/v03/wagon-horse.js';
 import {parseHTML} from 'linkedom';
-import {ArcRotateCamera,Color3,MeshBuilder,NullEngine,RawTexture,Scene,StandardMaterial,TransformNode,Vector3} from '@babylonjs/core';
+import {ArcRotateCamera,Color3,MeshBuilder,Quaternion,NullEngine,RawTexture,Scene,StandardMaterial,TransformNode,Vector3} from '@babylonjs/core';
 import en from '../src/v03/locales/en.js';
 import ko from '../src/v03/locales/ko.js';
 import {t,setPack,cloneChapter,localizeChapter} from '../src/v03/i18n.js';
@@ -223,7 +226,7 @@ function mountMenuHarness({wardrobe,subject=()=>null}){
   }
   return el;
  };
- const menu=createCharacterMenu({root,onPause(){},read:()=>({equipment:{},gold:0}),mount:()=>wardrobe,subject});
+ const menu=createCharacterMenu({root,onPause(){},read:()=>({equipment:{},gold:0,allows:()=>true}),mount:()=>wardrobe,subject});
  return {root,document,window,menu,flush(){const callback=frame;frame=null;callback?.();}};
 }
 
@@ -326,4 +329,77 @@ test('default bag order is worn gear, remaining gear by enhancement, supplies, t
  const rows=[['fang','Materials'],['tonic','Supplies'],['sword','Gear',false,3],['armor','Gear',true,1],['axe','Gear',false,9],['shield','Gear',true,4]].map(([id,type,worn=false,level=0])=>({id,name:id,type,worn,level}));
  assert.deepEqual(bagContents(rows,'All','Type').map(i=>i.id),['shield','armor','axe','sword','tonic','fang']);
  assert.equal(rows[0].id,'fang');
+});
+
+test('mounted status fits the equipped standing warrior and restores the field pose on every tab cycle',async()=>{
+ const engine=new NullEngine(),scene=new Scene(engine);scene.useRightHandedSystem=true;
+ engine.enableScissor=engine.disableScissor=()=>{};
+ let menu;
+ try{
+  const camera=new ArcRotateCamera('play',.7,1.1,8.5,new Vector3(4,1,8),scene);
+  const base=new URL('../public/assets/',import.meta.url),config=JSON.parse(readFileSync(new URL('warrior-v3.json',base)));
+  const {gltf,files}=await readRuntimeGltf(new URL(config.model,base));
+  for(const key of ['extensionsUsed','extensionsRequired'])gltf[key]=(gltf[key]??[]).filter(x=>x!=='EXT_meshopt_compression'&&x!=='KHR_texture_basisu'&&x!=='EXT_texture_webp');
+  for(const b of gltf.buffers)if(b.uri)b.uri='data:application/octet-stream;base64,'+files.get(b.uri).data.toString('base64');
+  const loader=new GLTFFileLoader();loader.skipMaterials=true;
+  const asset=await loader.loadAssetContainerAsync(scene,{json:gltf},'');asset.addAllToScene();
+  for(const group of asset.animationGroups)group.stop();
+  const actor=new TransformNode('player',scene),saddle=new TransformNode('saddle offset',scene);saddle.parent=actor;actor.metadata={saddleOffset:saddle};
+  const {height}=configurePlayerSize(actor,config,{warrior:true});
+  for(const node of [...asset.meshes,...asset.transformNodes])if(!node.parent)node.parent=saddle;
+  const idle=asset.animationGroups.find(group=>group.name===config.animations.idle);
+  for(const {target,animation} of idle.targetedAnimations)target[animation.targetProperty].copyFrom(animation.getKeys()[0].value);
+  const leg=asset.transformNodes.find(n=>n.name==='mixamorig:RightUpLeg'),rest=leg.rotationQuaternion.clone();
+  const meshes=asset.meshes.filter(m=>m.getTotalVertices()),gear=asset.meshes.find(m=>m.name.startsWith('Golden_Oathblade'));
+  const paint=new StandardMaterial('preview fixture',scene);
+  for(const m of meshes){m.material=paint;m.alwaysSelectAsActiveMesh=true;}
+  const horseRoot=new TransformNode('field horse',scene),horseMesh=MeshBuilder.CreateBox('field horse body',{},scene);horseMesh.parent=horseRoot;horseMesh.material=paint;
+  const wardrobe=createRidingWardrobe({world:{scene},owned:()=>true,fieldHorse:()=>({root:horseRoot,ready:horseRoot,setCoat(){}})});
+  scene.render();await scene.whenReadyAsync();
+  let horseDraws=0;horseMesh.onBeforeDrawObservable.add(()=>horseDraws++);
+  let mounted=false,canvasRect,frameRect,bounds,gearDraws=0;
+  const sample=mesh=>{
+   if(!bounds)return;
+   if(mesh.name.startsWith('Golden_Oathblade'))gearDraws++;
+   const v=mesh.getPositionData(true),vp=camera.viewport.toGlobal(canvasRect.width,canvasRect.height);
+   for(let i=0;i<v.length;i+=3){
+    const point=Vector3.Project(Vector3.FromArray(v,i),mesh.getWorldMatrix(),scene.getTransformMatrix(),vp);
+    bounds[0]=Math.min(bounds[0],point.x);bounds[1]=Math.min(bounds[1],point.y);
+    bounds[2]=Math.max(bounds[2],point.x);bounds[3]=Math.max(bounds[3],point.y);
+   }
+  };
+  for(const m of meshes)m.onBeforeDrawObservable.add(()=>sample(m));
+  const harness=mountMenuHarness({wardrobe,subject:()=>({scene,camera,actor,meshes,height,canvasRect,
+   standingIdle:mounted?idle:null,ridingEquipment:mounted?[gear]:[]})});menu=harness.menu;
+  async function drawStatus(){
+   menu.show('Status');harness.root.querySelector('.mf-menu-pose').getBoundingClientRect=()=>frameRect;
+   bounds=[Infinity,Infinity,-Infinity,-Infinity];gearDraws=0;
+   for(let i=0;i<10&&!Number.isFinite(bounds[0]);i++){harness.flush();if(!Number.isFinite(bounds[0]))await new Promise(done=>setTimeout(done,110));}
+   const measured=bounds;bounds=null;assert.ok(measured.every(Number.isFinite));return measured;
+  }
+  const resources=()=>[scene.meshes.length,scene.materials.length,scene.textures.length,scene.transformNodes.length,
+   ...[scene.onBeforeRenderObservable,scene.onAfterRenderObservable,scene.onDisposeObservable].map(o=>o.observers.filter(v=>!v._willBeUnregistered).length),Object.keys(engine._compiledEffects).length];
+  for(const [width,h,left,top,w,fh] of [[844,390,400,58,342,268],[1280,720,530,110,540,500]]){
+   engine.getRenderWidth=()=>width;engine.getRenderHeight=()=>h;
+   canvasRect={left:0,top:0,width,height:h};frameRect={left,top,width:w,height:fh};
+   mounted=false;saddle.position.setAll(0);saddle.rotation.z=0;leg.rotationQuaternion.copyFrom(rest);gear.setEnabled(true);scene.render();
+   const initial=resources(),standing=await drawStatus();menu.close();assert.deepEqual(resources(),initial);
+   assert.ok(standing[0]>=left&&standing[1]>=top&&standing[2]<=left+w&&standing[3]<=top+fh,JSON.stringify(standing));
+   assert.ok(standing[3]-standing[1]>fh*.6);
+   saddle.position.set(.06,.75,-.12);saddle.rotation.z=.12;leg.rotationQuaternion.multiplyInPlace(Quaternion.RotationAxis(Vector3.Right(),1.1));gear.setEnabled(false);
+   const seated=leg.rotationQuaternion.clone();scene.render();
+   for(let cycle=0;cycle<4;cycle++){
+    mounted=true;const fitted=await drawStatus();
+    assert.ok(fitted.every((v,i)=>Math.abs(v-standing[i])<.01),'mounted matches standing bounds '+JSON.stringify({fitted,standing}));
+    assert.ok(gearDraws>0);assert.equal(gear.isEnabled(false),false);
+    assert.ok(leg.rotationQuaternion.equals(seated));assert.deepEqual(saddle.position.asArray(),[.06,.75,-.12]);assert.equal(saddle.rotation.z,.12);
+    menu.show('Skills');menu.show('Mount');await wardrobe.preview();await Promise.resolve();
+    harness.root.querySelector('.mf-menu-pose').getBoundingClientRect=()=>frameRect;horseDraws=0;
+    for(let i=0;i<10&&!horseDraws;i++){harness.flush();if(!horseDraws)await new Promise(done=>setTimeout(done,110));}
+    assert.ok(horseDraws,'mount page draws the field horse');menu.close();
+    assert.equal(menu.open,false);assert.deepEqual(camera.target.asArray(),[4,1,8]);assert.deepEqual([camera.alpha,camera.beta,camera.radius],[.7,1.1,8.5]);
+    assert.ok(horseRoot.isEnabled());assert.deepEqual(resources(),initial);
+   }
+  }
+ }finally{menu?.dispose();scene.dispose();engine.dispose();}
 });

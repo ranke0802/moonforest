@@ -2276,7 +2276,8 @@ try {
           const [{createCharacterMenu}]=await Promise.all([import('./v03/character-menu.js'),import('./v03/character-menu.css')]);
           if(!canOpen()||!launch.isConnected||startingMap!==world.mapId||actor!==startingActor||startingGeneration!==world.toolGeneration)return;
           characterMenu??=createCharacterMenu({root,mount:()=>world.riding?.wardrobe,onPause:()=>{input.reset();cancelAttackInput();reconcilePlayback();},
-            subject:()=>actor&&({camera:world.camera,scene,actor,meshes:container?.meshes,height:playerDimensions(actor).height,canvasRect:canvas.getBoundingClientRect()}),
+            subject:()=>actor&&({camera:world.camera,scene,actor,meshes:container?.meshes,height:playerDimensions(actor).height,
+              standingIdle:world.riding?.riderEquipment?animator?.clips.idle:null,ridingEquipment:world.riding?.riderEquipment,canvasRect:canvas.getBoundingClientRect()}),
             read:()=>{
               const stats=equipmentStats(equipmentChoices),defense=playerDefense();
               return {equipment:townServices?.equippedFinishes??{...equipmentChoices},tradeBag:townServices?.bag(),attackBonus:townServices?.attackPower??stats.attackBonus,defense,armorDefense:townServices?.armorDefense??defense-stats.defense,

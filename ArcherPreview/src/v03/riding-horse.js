@@ -498,6 +498,8 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
   doc.addEventListener('keydown',hotkey);
   reload();
   return { get owned(){return owned;}, wardrobe, offer, reload, leave, dismount, playerDamaged, playerCaptured, beginTravel, finishTravel, updateAvailability, afterMove, startGallop, stopGallop, steerGallop, travelSpeed, setRunHeld, get active(){return active&&!travellingTo;},get locksRider(){return locksRider()&&!travellingTo;},
+    // A bound rider may have no visible weapons. Null means the field pose is already on foot.
+    get riderEquipment(){return rider?hiddenArms:null;},
     get blocksFirstPerson(){return phase!=='on-foot'&&phase!=='departing'&&phase!=='falling';},
     inspect:()=>({state:travellingTo?'travelling':phase,mounts,gait:clip||null,...(gallopRemaining>0?{galloping:true}:{}),...(runHeld?{running:true}:{}),...(rams?{rams}:{})}),
     dispose(){leave(false);sounds?.dispose();doc.removeEventListener('keydown',hotkey);controls.dispose();}

@@ -4,24 +4,64 @@ import {ObjectRenderer} from '@babylonjs/core/Rendering/objectRenderer.js';
 const black=new Color4(0,0,0,1);
 export const PORTRAIT_PITCH=Math.PI*.475;
 
+// Use the equipped warrior's first idle key for this draw only. Keep the native
+// animator paused on its current gait and restore the exact pose before returning.
+function standingPose(idle,meshes){
+  const tracks=[];
+  for(const {target,animation} of idle.targetedAnimations){
+    const key=animation.targetProperty,value=animation.getKeys()[0]?.value;
+    if(!['position','rotationQuaternion','scaling'].includes(key)||!target[key]?.copyFrom||!value)continue;
+    tracks.push({target,key,standing:value.clone(),saved:value.clone()});
+  }
+  const skeletons=new Set(meshes.map(mesh=>mesh.skeleton).filter(Boolean));
+  function sync(){
+    for(const mesh of meshes)if(mesh.getTotalVertices?.())mesh.computeWorldMatrix(true);
+    for(const skeleton of skeletons)skeleton.prepare(true);
+  }
+  return {idle,draw(saddle,gear,render){
+    const offset=saddle.position.clone(),tilt=saddle.rotation.z;
+    const hidden=(gear??[]).filter(mesh=>!mesh.isDisposed()&&!mesh.isEnabled(false));
+    for(const {target,key,saved} of tracks)saved.copyFrom(target[key]);
+    try{
+      saddle.position.setAll(0);saddle.rotation.z=0;saddle.markAsDirty();
+      for(const {target,key,standing} of tracks){
+        target[key].copyFrom(standing);target.markAsDirty();
+      }
+      for(const mesh of hidden)mesh.setEnabled(true);
+      sync();return render();
+    }finally{
+      for(const mesh of hidden)mesh.setEnabled(false);
+      for(const {target,key,saved} of tracks){target[key].copyFrom(saved);target.markAsDirty();}
+      saddle.position.copyFrom(offset);saddle.rotation.z=tilt;saddle.markAsDirty();sync();
+    }
+  }};
+}
+
 // Draw the selected portrait meshes to the paused game's framebuffer without
 // advancing the world, its shadows or scene render observers.
 export function createCharacterPortrait(scene){
   const engine=scene.getEngine(),renderer=new ObjectRenderer('equipment-portrait',scene);
   renderer.renderParticles=false;renderer.renderSprites=false;
   const observer=scene.onDisposeObservable.addOnce(dispose);
-  let disposed=false;
+  let disposed=false,standing=null;
   function dispose(){
-    if(disposed)return;disposed=true;
+    if(disposed)return;disposed=true;standing=null;
     scene.onDisposeObservable.remove(observer);renderer.freeRenderingGroups();renderer.dispose();
   }
-  function draw({camera,actor,meshes,height,width:breadth=0,canvasRect,frameRect,turn=0,pitch=PORTRAIT_PITCH,zoom=1}){
+  function draw(options){
+    if(disposed||scene.isDisposed)return false;
+    const {standingIdle,actor,meshes}=options,saddle=actor?.metadata?.saddleOffset;
+    if(!standingIdle||!saddle)return drawModel(options);
+    if(standing?.idle!==standingIdle)standing=standingPose(standingIdle,meshes);
+    return standing.draw(saddle,options.ridingEquipment,()=>drawModel(options));
+  }
+  function drawModel({camera,actor,meshes,height,width:breadth=0,canvasRect,frameRect,turn=0,pitch=PORTRAIT_PITCH,zoom=1}){
     if(disposed||scene.isDisposed||!camera||!actor||!frameRect.height||!frameRect.width||!canvasRect.width||!canvasRect.height)return false;
     const target=camera.target,offset=camera.targetScreenOffset,oldX=offset.x,oldY=offset.y;
     const {alpha,beta,radius}=camera;
     const aim=actor.position.clone();aim.y+=height*(.5+.26*(1-1/zoom));
     const halfFov=Math.tan(camera.fov/2);
-    // At 1× let a long mount turn broadside inside even a portrait viewport.
+    // At 1횞 let a long mount turn broadside inside even a portrait viewport.
     // The near end of the horse can be half its length nearer than its centre.
     const projectedHeight=breadth?height*Math.abs(Math.sin(pitch))+breadth*Math.abs(Math.cos(pitch)):height;
     const fit=Math.max(projectedHeight/frameRect.height,breadth/frameRect.width)*canvasRect.height/(2*halfFov*.88);
