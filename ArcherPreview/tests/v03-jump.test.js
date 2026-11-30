@@ -8,7 +8,7 @@ import {PlaygroundInput} from '../src/input.js';
 import {DodgeSprintGesture} from '../src/dodge-sprint-input.js';
 import {WarriorV2Controller} from '../src/warrior-v2.js';
 import {JUMP,PLUNGE_FALLBACK} from '../src/v03/warrior-jump.js';
-import {createJumpPose,plungeLandObservable,adoptJumpClips,JUMP_CLIP_NAMES,JUMP_POSE,JUMP_VIEW} from '../src/v03/jump-pose.js';
+import {createJumpPose,plungeLandObservable,adoptJumpClips,JUMP_CLIP_NAMES,JUMP_POSE,JUMP_VIEW,JUMP_ROM} from '../src/v03/jump-pose.js';
 import {shieldIntercepts,setPlayerGuardLift,PlayerStrikeSampler} from '../src/player-strikes.js';
 import {normalizeProgression,PASSIVE_LIMITS} from '../src/v03/character-progression.js';
 import {PASSIVE_CELLS,SKILL_OPEN} from '../src/v03/character-menu-data.js';
@@ -257,6 +257,43 @@ test('the pose layer: rotations only, moderate angles, lift and roll on the whol
  assert.match(main,/animator\.transition\(jumpShown\?jumpShown\.state:result\.state, jumpShown\?\?result\)/);
 });
 
+test('the temporary pose stays in human range, eases in and out, and leaves the arms to a strike',async t=>{
+ const engine=new NullEngine(),scene=new Scene(engine);t.after(()=>{scene.dispose();engine.dispose();});
+ const rig=fakeRig(scene),pose=createJumpPose({scene,actor:rig.actor,lift:rig.lift,nodes:rig.nodes,animator:{clips:{},durations:{}}});
+ const at=name=>{const n=rig.byName['mixamorig:'+name];n.computeWorldMatrix(true);return n.getAbsolutePosition().clone();};
+ const c=warrior();c.requestJump();let r=run(c,.2,{x:0,y:0},res=>pose.update(res,STEP));pose.apply(r);
+ // Thighs forward, shins back, knees apart, arms out: the bends point the human way.
+ const hip=at('LeftUpLeg'),knee=at('LeftLeg'),foot=at('LeftFoot'),rknee=at('RightLeg');
+ assert.ok(knee.z>hip.z+.05,'thigh comes forward');assert.ok(foot.z<knee.z,'shin folds back (no hyperextension)');
+ assert.ok(knee.x<hip.x&&rknee.x>-knee.x-1e-9,'knees a little apart');
+ assert.ok(at('LeftForeArm').x<at('LeftArm').x,'left arm out to the left');assert.ok(at('RightForeArm').x>at('RightArm').x,'right arm out to the right');
+ const thigh=knee.subtract(hip),shin=foot.subtract(knee);
+ assert.ok(Math.acos(Vector3.Dot(thigh.normalize(),shin.normalize()))*180/Math.PI<=JUMP_ROM.kneeFlex+1e-6);
+ pose.restore();
+ // A clip that already bends the knee deeply: the layer only adds what is left in range.
+ const leg=rig.byName['mixamorig:LeftLeg'];leg.rotationQuaternion=Quaternion.RotationAxis(new Vector3(1,0,0),110*Math.PI/180);
+ pose.apply(r);
+ const k2=at('LeftLeg'),f2=at('LeftFoot'),h2=at('LeftUpLeg');
+ const bend=Math.acos(Vector3.Dot(k2.subtract(h2).normalize(),f2.subtract(k2).normalize()))*180/Math.PI;
+ assert.ok(bend<=JUMP_ROM.kneeFlex+.5,'total knee flexion within range: '+bend);
+ pose.restore();leg.rotationQuaternion=Quaternion.Identity();
+ // Landing: the knees bend over a few frames, not in one.
+ let landing=null,descending=Infinity;
+ for(let i=0;i<200&&!landing;i++){const res=c.update(STEP,{x:0,y:0});pose.update(res,STEP);if(res.jump.phase==='land')landing=res;else if(res.jump.vy<0)descending=Math.min(descending,res.jump.tuck);}
+ assert.ok(descending<.1,'the legs reach for the ground before the contact');
+ assert.ok(pose.inspect().knee<JUMP_POSE.kneeLand*.6,'eases in: '+pose.inspect().knee);
+ run(c,.03,{x:0,y:0},res=>pose.update(res,STEP));assert.ok(pose.inspect().knee>JUMP_POSE.kneeLand*.3);
+ run(c,.4,{x:0,y:0},res=>pose.update(res,STEP));assert.ok(pose.inspect().knee<1,'eases out after the contact');
+ // A strike in the air: the arms leave within armReleaseSeconds and are not touched after.
+ const s=warrior();s.requestJump();run(s,.2,{x:0,y:0},res=>pose.update(res,STEP));assert.ok(pose.inspect().arms>.9);
+ s.setAttackHeld(true);s.update(STEP);s.setAttackHeld(false);
+ r=run(s,JUMP_POSE.armReleaseSeconds+STEP,{x:0,y:0},res=>pose.update(res,STEP));
+ assert.equal(r.state,'slash');assert.equal(pose.inspect().arms,0);
+ const arm=rig.byName['mixamorig:RightArm'],before=arm.rotationQuaternion.clone();pose.apply(r);
+ assert.ok(arm.rotationQuaternion.equals(before),'the sword arm stays as the clip authored it');assert.ok(pose.inspect().knee>1,'the legs keep the tuck');
+ pose.restore();pose.dispose();
+});
+
 test('0.2 is untouched: no jump on the controller or in the frame',()=>{
  const c=warrior({jump:false});const r=c.update(.1,{x:0,y:1});
  assert.equal(r.jump,undefined);assert.equal(r.airborne,undefined);assert.equal(c.requestJump(),false);
@@ -270,8 +307,9 @@ function fakeRig(scene){
  const byName={},nodes=[];
  const make=(name,parent,y,x=0)=>{const n=new TransformNode('mixamorig:'+name,scene);n.parent=parent;n.position.set(x,y,0);n.rotationQuaternion=Quaternion.Identity();byName[n.name]=n;nodes.push(n);return n;};
  const hips=make('Hips',lift,.55);
- for(const [side,x] of [['Left',.06],['Right',-.06]]){const up=make(side+'UpLeg',hips,-.03,x);const leg=make(side+'Leg',up,-.25);make(side+'Foot',leg,-.25);}
+ // Facing +Z in a left-handed frame: the warrior's left is -X.
+ for(const [side,x] of [['Left',-.06],['Right',.06]]){const up=make(side+'UpLeg',hips,-.03,x);const leg=make(side+'Leg',up,-.25);make(side+'Foot',leg,-.25);}
  const spine=make('Spine',hips,.08),spine2=make('Spine2',spine,.15);
- for(const [side,x] of [['Left',.1],['Right',-.1]]){const shoulder=make(side+'Shoulder',spine2,.1,x);const arm=make(side+'Arm',shoulder,0,x);make(side+'ForeArm',arm,-.18);}
+ for(const [side,x] of [['Left',-.1],['Right',.1]]){const shoulder=make(side+'Shoulder',spine2,.1,x);const arm=make(side+'Arm',shoulder,0,x);const fore=make(side+'ForeArm',arm,-.18);make(side+'Hand',fore,-.18);}
  return {actor,lift,nodes,byName};
 }

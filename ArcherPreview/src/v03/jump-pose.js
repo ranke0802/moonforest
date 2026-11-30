@@ -31,7 +31,15 @@ export const JUMP_POSE=Object.freeze({
   hipCrouch:24,kneeCrouch:42,                    // anticipation crouch
   armOut:30,armForward:10,elbowBend:20,          // airborne with no action: arms out to balance
   pivotHeight:.85,                               // metres: the roll turns about the hips
+  // Every override eases in and out (1/s; about three frames at 60 fps), never a one-frame snap.
+  blendRate:40,
+  // Arms leave a strike within its first frames: the authored swing and its whip stay untouched.
+  armReleaseRate:70,armReleaseSeconds:.08,
 });
+// Human range of motion, degrees, as totals with the clip's own bend measured on the posed bones:
+// an override only adds what is left (no knee or elbow hyperextension: only flexion is ever
+// added). Wrists, hands, spine, neck and head are never overridden.
+export const JUMP_ROM=Object.freeze({hipFlex:100,hipSplay:25,kneeFlex:130,armOut:75,armForward:60,elbowFlex:125});
 // Camera: the follow target rises by this share of the height, smoothed (1/s); the kick dips (m).
 export const JUMP_VIEW=Object.freeze({follow:.42,response:6.5,kick:.07,kickRise:.04,kickFall:.22,plungeKick:.13});
 
@@ -146,7 +154,11 @@ export function jumpDust(scene){
 }
 
 // Scratch (module level: the frame path allocates nothing).
-const axisLocal=new Vector3(),lateral=new Vector3(),forward=new Vector3(),unitX=new Vector3(1,0,0),unitZ=new Vector3(0,0,1);
+const axisLocal=new Vector3(),lateral=new Vector3(),forward=new Vector3(),up=new Vector3(),unitX=new Vector3(1,0,0),unitY=new Vector3(0,1,0),unitZ=new Vector3(0,0,1);
+const pointA=new Vector3(),pointB=new Vector3(),pointC=new Vector3(),segment=new Vector3(),next=new Vector3();
+const position=(node,out)=>{node.computeWorldMatrix(true);node.getWorldMatrix().getTranslationToRef(out);return out;};
+// Angle between two directions (radians, 0 = straight on).
+const between=(a,b)=>{const la=a.length(),lb=b.length();if(la<1e-6||lb<1e-6)return 0;return Math.acos(Math.max(-1,Math.min(1,Vector3.Dot(a,b)/(la*lb))));};
 const inverse=new Matrix(),turn=new Quaternion();
 // Rotate a bone about a world axis, about its own joint (TransformNode.rotate in world space,
 // without its per-call allocation). Its parent's world matrix must be current.
@@ -162,8 +174,8 @@ export function createJumpPose({scene,actor,lift,nodes,animator,mapId=()=>null})
   const find=name=>{for(const node of nodes)if(node.name==='mixamorig:'+name)return node;return null;};
   const bone=name=>{const node=find(name);return node?.rotationQuaternion?{node,original:new Quaternion(),changed:false,branch:[node,...node.getDescendants(false)]}:null;};
   const hips=find('Hips');
-  const legs={left:{hip:bone('LeftUpLeg'),knee:bone('LeftLeg'),side:-1},right:{hip:bone('RightUpLeg'),knee:bone('RightLeg'),side:1}};
-  const arms={left:{arm:bone('LeftArm'),elbow:bone('LeftForeArm'),side:-1},right:{arm:bone('RightArm'),elbow:bone('RightForeArm'),side:1}};
+  const legs={left:{hip:bone('LeftUpLeg'),knee:bone('LeftLeg'),foot:find('LeftFoot'),side:-1},right:{hip:bone('RightUpLeg'),knee:bone('RightLeg'),foot:find('RightFoot'),side:1}};
+  const arms={left:{arm:bone('LeftArm'),elbow:bone('LeftForeArm'),hand:find('LeftHand'),side:-1},right:{arm:bone('RightArm'),elbow:bone('RightForeArm'),hand:find('RightHand'),side:1}};
   const touched=[legs.left.hip,legs.left.knee,legs.right.hip,legs.right.knee,arms.left.arm,arms.left.elbow,arms.right.arm,arms.right.elbow].filter(Boolean);
   // Ancestors from the actor down to the hips, and from the hips to each shoulder, refreshed top-down.
   const rootChain=[];for(let n=hips?.parent;n;n=n.parent){rootChain.unshift(n);if(n===actor)break;}
@@ -172,7 +184,7 @@ export function createJumpPose({scene,actor,lift,nodes,animator,mapId=()=>null})
   const legsReady=!!(hips&&legs.left.hip&&legs.left.knee&&legs.right.hip&&legs.right.knee);
   const armsReady=!!(hips&&arms.left.arm&&arms.right.arm);
   let thigh=.42,shin=.42,pivot=JUMP_POSE.pivotHeight,measured=false;
-  let shownClip=null,cameraLift=0,kickTime=-1,kickAmp=0,landingSerial=0,impactSerial=0,doubleSerial=0,takeoffSerial=0,takeoffNotified=0,plungeShown=null,appliedLift=0,flipShown=0,disposed=false;
+  let shownClip=null,cameraLift=0,kickTime=-1,kickAmp=0,landingSerial=0,impactSerial=0,doubleSerial=0,takeoffSerial=0,takeoffNotified=0,plungeShown=null,yawTarget=null,appliedLift=0,flipShown=0,disposed=false;
   const LEGS=[legs.left,legs.right],ARMS=[arms.left,arms.right];
   // The animator options for a jump clip: one object, rewritten per frame.
   const opts={state:null,clipTime:0,timeScale:1,actionId:null,loop:false,blendDuration:.08,freezeOnExit:false};
@@ -194,20 +206,32 @@ export function createJumpPose({scene,actor,lift,nodes,animator,mapId=()=>null})
   }
   // Hips drop that keeps the feet on the ground for a hip/knee bend (radians).
   const drop=(hip,knee)=>Math.max(0,thigh+shin-(thigh*Math.cos(hip)+shin*Math.cos(knee-hip)));
-  let hipAngle=0,kneeAngle=0,splay=0,armWeight=0,groundDrop=0;
-  function plan(result){
-    hipAngle=kneeAngle=splay=armWeight=groundDrop=0;
-    const v=result?.jump;if(!v||result.captured||result.knockedDown)return;
-    const acting=result.actionId!=null;
-    if(v.phase==='crouch'&&!shownClip){hipAngle=JUMP_POSE.hipCrouch*v.crouch;kneeAngle=JUMP_POSE.kneeCrouch*v.crouch;groundDrop=1;}
-    else if(v.phase==='air'&&result.state!=='plunge'&&(!shownClip||acting)){
-      const tuck=v.tuck;
-      hipAngle=(v.flipping?JUMP_POSE.hipFlip:JUMP_POSE.hipTuck)*tuck;kneeAngle=(v.flipping?JUMP_POSE.kneeFlip:JUMP_POSE.kneeTuck)*tuck;splay=JUMP_POSE.hipSplay*tuck;
-      if(!acting&&!result.staggered)armWeight=Math.max(tuck,v.flipping?1:0);
-    }else if(v.phase==='land'&&!shownClip&&!acting){
-      const w=v.land*Math.min(1,v.landStrength);hipAngle=JUMP_POSE.hipLand*w;kneeAngle=JUMP_POSE.kneeLand*w;groundDrop=1;
+  // Shown (eased) values; the targets come from the jump phase every frame.
+  let hipAngle=0,kneeAngle=0,splay=0,armWeight=0,contact=0,shownFlip=0;
+  const ease=(value,target,k)=>{const out=value+(target-value)*k;return Math.abs(out-target)<1e-4?target:out;};
+  function plan(result,dt){
+    let hip=0,knee=0,out=0,arm=0,ground=1;
+    const v=result?.jump,acting=result?.actionId!=null;
+    if(v&&!result.captured&&!result.knockedDown){
+      if(v.phase==='crouch'&&!shownClip){hip=JUMP_POSE.hipCrouch*v.crouch;knee=JUMP_POSE.kneeCrouch*v.crouch;}
+      else if(v.phase==='air'){
+        ground=0;
+        if(result.state!=='plunge'&&(!shownClip||acting)){
+          const tuck=v.tuck;
+          hip=(v.flipping?JUMP_POSE.hipFlip:JUMP_POSE.hipTuck)*tuck;knee=(v.flipping?JUMP_POSE.kneeFlip:JUMP_POSE.kneeTuck)*tuck;out=JUMP_POSE.hipSplay*tuck;
+          if(!acting&&!result.staggered)arm=Math.max(tuck,v.flipping?1:0);
+        }
+      }else if(v.phase==='land'&&!shownClip&&!acting){const w=v.land*Math.min(1,v.landStrength);hip=JUMP_POSE.hipLand*w;knee=JUMP_POSE.kneeLand*w;}
     }
-    hipAngle*=DEG;kneeAngle*=DEG;splay*=DEG;
+    // A capture hands the body to the grab at once; everything else eases.
+    const k=result?.captured?1:1-Math.exp(-JUMP_POSE.blendRate*Math.max(0,dt));
+    hipAngle=ease(hipAngle,hip*DEG,k);kneeAngle=ease(kneeAngle,knee*DEG,k);splay=ease(splay,out*DEG,k);contact=ease(contact,ground,k);
+    // A strike or guard takes the arms back within its first frames, then never touches them.
+    if(acting&&(result.actionElapsed??0)>=JUMP_POSE.armReleaseSeconds)armWeight=0;
+    else armWeight=ease(armWeight,arm,acting?1-Math.exp(-JUMP_POSE.armReleaseRate*Math.max(0,dt)):k);
+    // The roll: an interrupted turn settles to the nearest whole turn instead of snapping back.
+    if(v?.flipping&&!animator?.clips?.jumpFlip)shownFlip=v.flipAngle;
+    else if(shownFlip){const target=shownFlip>Math.PI?Math.PI*2:0;shownFlip=ease(shownFlip,target,1-Math.exp(-18*Math.max(0,dt)));if(Math.abs(shownFlip-target)<.01)shownFlip=0;}
   }
   function restore(){
     for(const entry of touched)if(entry.changed){
@@ -253,12 +277,12 @@ export function createJumpPose({scene,actor,lift,nodes,animator,mapId=()=>null})
     update(result,dt,{onLand,onTakeoff,onDouble,onPlunge}={}){
       if(disposed)return;
       const v=result?.jump;
-      plan(result);
+      plan(result,dt);
       if(v&&!measured&&v.phase!=='ground')measure();
       const scale=actor.scaling.y||1;
-      let height=v?.height??0,angle=0;
-      if(v?.flipping&&!animator?.clips?.jumpFlip)angle=v.flipAngle;
-      if(groundDrop)height-=drop(hipAngle,kneeAngle);
+      let height=v?.height??0;const angle=shownFlip;
+      // On the ground the bent knees lower the hips so the feet stay planted.
+      if(contact>0)height-=drop(hipAngle,kneeAngle)*contact;
       appliedLift=height;flipShown=angle;
       const y=(height+pivot*(1-Math.cos(angle)))/scale,z=-pivot*Math.sin(angle)/scale;
       // Written only when it changes: an untouched node keeps the hierarchy's cached matrices.
@@ -271,7 +295,13 @@ export function createJumpPose({scene,actor,lift,nodes,animator,mapId=()=>null})
       if(v){
         if(v.takeoffSerial!==takeoffNotified){takeoffNotified=v.takeoffSerial;onTakeoff?.(v);}
         if(v.plunge==='hang'&&plungeShown!=='hang')onPlunge?.(v);plungeShown=v.plunge;
-        if(v.doubleSerial!==doubleSerial){doubleSerial=v.doubleSerial;actor.rotation.y=Math.atan2(v.headingX,v.headingZ);onDouble?.(v);}
+        // The second leap turns toward the stick over a few frames (no yaw snap) as the roll begins.
+        if(v.doubleSerial!==doubleSerial){doubleSerial=v.doubleSerial;yawTarget=Math.atan2(v.headingX,v.headingZ);onDouble?.(v);}
+        if(yawTarget!==null){
+          const delta=Math.atan2(Math.sin(yawTarget-actor.rotation.y),Math.cos(yawTarget-actor.rotation.y));
+          if(Math.abs(delta)<.005||!v.airborne){actor.rotation.y+=delta;yawTarget=null;}
+          else actor.rotation.y+=delta*(1-Math.exp(-30*Math.max(0,dt)));
+        }
         if(v.landingSerial!==landingSerial){
           landingSerial=v.landingSerial;
           const plunged=v.landingPlunge,strength=plunged?v.impactStrength:Math.min(1,v.landStrength);
@@ -291,30 +321,52 @@ export function createJumpPose({scene,actor,lift,nodes,animator,mapId=()=>null})
       actor.rotation.y+=delta*(1-Math.exp(-JUMP.airTurn*Math.max(0,dt)));
     },
     // After the animation sample (onAfterAnimations, after meleeAim): the bone layer.
-    apply(result){
+    apply(){
       if(disposed)return;
       restore();
-      if(!hipAngle&&!kneeAngle&&!armWeight)return;
+      if(hipAngle<1e-4&&kneeAngle<1e-4&&armWeight<1e-4)return;
       refresh(rootChain);hips.computeWorldMatrix(true);
       const m=lift.getWorldMatrix();
-      Vector3.TransformNormalToRef(unitX,m,lateral);lateral.normalize();Vector3.TransformNormalToRef(unitZ,m,forward);forward.normalize();
-      if(legsReady&&(hipAngle||kneeAngle)){
-        for(let i=0;i<2;i++){const leg=LEGS[i];
-          keep(leg.hip);rotateWorld(leg.hip.node,lateral,-hipAngle);
+      Vector3.TransformNormalToRef(unitX,m,lateral);lateral.normalize();Vector3.TransformNormalToRef(unitZ,m,forward);forward.normalize();Vector3.TransformNormalToRef(unitY,m,up);up.normalize();
+      if(legsReady&&(hipAngle>1e-4||kneeAngle>1e-4)){
+        for(let i=0;i<2;i++){
+          const leg=LEGS[i],hipNode=leg.hip.node,kneeNode=leg.knee.node;
+          // Hip: only the flexion left under JUMP_ROM.hipFlex (the clip's own bend measured).
+          position(hipNode,pointA);position(kneeNode,pointB);pointB.subtractToRef(pointA,segment);
+          const flexed=Math.atan2(Vector3.Dot(segment,forward),-Vector3.Dot(segment,up));
+          const outward=Math.atan2(leg.side*Vector3.Dot(segment,lateral),-Vector3.Dot(segment,up));
+          const hip=Math.max(0,Math.min(hipAngle,JUMP_ROM.hipFlex*DEG-Math.max(0,flexed)));
+          const out=Math.max(0,Math.min(splay,JUMP_ROM.hipSplay*DEG-Math.max(0,outward)));
+          keep(leg.hip);rotateWorld(hipNode,lateral,-hip);
           // Knees a little apart (the right leg outward is +, the left -).
-          if(splay)rotateWorld(leg.hip.node,forward,leg.side*splay);
-          leg.hip.node.computeWorldMatrix(true);
-          keep(leg.knee);rotateWorld(leg.knee.node,lateral,kneeAngle);
+          if(out>1e-4)rotateWorld(hipNode,forward,leg.side*out);
+          hipNode.computeWorldMatrix(true);
+          // Knee: flexion only (never past straight the other way), at most JUMP_ROM.kneeFlex in total.
+          let knee=kneeAngle;
+          if(leg.foot){position(hipNode,pointA);position(kneeNode,pointB);position(leg.foot,pointC);pointB.subtractToRef(pointA,segment);pointC.subtractToRef(pointB,next);knee=Math.max(0,Math.min(knee,JUMP_ROM.kneeFlex*DEG-between(segment,next)));}
+          if(knee>1e-4){keep(leg.knee);rotateWorld(kneeNode,lateral,knee);}
           const branch=leg.hip.branch;for(let n=0;n<branch.length;n++){branch[n].markAsDirty();branch[n].computeWorldMatrix();}
         }
       }
-      if(armsReady&&armWeight>0){
+      if(armsReady&&armWeight>1e-4){
         const w=armWeight;
-        for(let i=0;i<2;i++){const arm=ARMS[i];
-          const path=armPaths[arm.side<0?'left':'right'];refresh(path);
-          keep(arm.arm);rotateWorld(arm.arm.node,forward,arm.side*JUMP_POSE.armOut*DEG*w);rotateWorld(arm.arm.node,lateral,-JUMP_POSE.armForward*DEG*w);
-          arm.arm.node.computeWorldMatrix(true);
-          if(arm.elbow){keep(arm.elbow);rotateWorld(arm.elbow.node,lateral,-JUMP_POSE.elbowBend*DEG*w);}
+        for(let i=0;i<2;i++){
+          const arm=ARMS[i],armNode=arm.arm.node,path=armPaths[arm.side<0?'left':'right'];refresh(path);
+          // Shoulder: out to the side and a little forward, within JUMP_ROM of the measured upper arm.
+          let out=JUMP_POSE.armOut*DEG*w,ahead=JUMP_POSE.armForward*DEG*w;
+          if(arm.elbow){
+            position(armNode,pointA);position(arm.elbow.node,pointB);pointB.subtractToRef(pointA,segment);
+            const raised=between(segment,up.scaleToRef(-1,next));
+            out=Math.max(0,Math.min(out,JUMP_ROM.armOut*DEG-raised));ahead=Math.max(0,Math.min(ahead,JUMP_ROM.armForward*DEG-Math.max(0,Math.atan2(Vector3.Dot(segment,forward),-Vector3.Dot(segment,up)))));
+          }
+          keep(arm.arm);rotateWorld(armNode,forward,arm.side*out);rotateWorld(armNode,lateral,-ahead);
+          armNode.computeWorldMatrix(true);
+          // Elbow: flexion only, at most JUMP_ROM.elbowFlex in total.
+          if(arm.elbow){
+            let bend=JUMP_POSE.elbowBend*DEG*w;
+            if(arm.hand){position(armNode,pointA);position(arm.elbow.node,pointB);position(arm.hand,pointC);pointB.subtractToRef(pointA,segment);pointC.subtractToRef(pointB,next);bend=Math.max(0,Math.min(bend,JUMP_ROM.elbowFlex*DEG-between(segment,next)));}
+            if(bend>1e-4){keep(arm.elbow);rotateWorld(arm.elbow.node,lateral,-bend);}
+          }
           const branch=arm.arm.branch;for(let n=0;n<branch.length;n++){branch[n].markAsDirty();branch[n].computeWorldMatrix();}
         }
       }
@@ -340,7 +392,7 @@ export function createJumpPose({scene,actor,lift,nodes,animator,mapId=()=>null})
       sample.radialAttack=jump.impact;sample.contacts.length=0;sample.contacts.push({window:impact.window,blade:sample.blade,previous:null});
       return true;
     },
-    inspect(){return {legs:legsReady,arms:armsReady,clips:this.clips,lift:appliedLift,flip:flipShown,camera:cameraLift,dust:dust?.ready??false,thigh,shin,pivot};},
+    inspect(){return {legs:legsReady,arms:armsReady,clips:this.clips,lift:appliedLift,flip:flipShown,camera:cameraLift,dust:dust?.ready??false,thigh,shin,pivot,hip:hipAngle/DEG,knee:kneeAngle/DEG,splay:splay/DEG,arms:armWeight};},
     dispose(){if(disposed)return;restore();disposed=true;dust?.clear();shownClip=null;},
   };
 }

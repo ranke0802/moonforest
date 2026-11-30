@@ -678,7 +678,7 @@ test('story: first fight coaching, driver talk, village cast, rest effect and sa
  assert.deepEqual(h.made.map(v=>v.id),['driver']);assert.equal(h.made[0].placed.y,2.55,'the driver rides on the wagon bench');
  // The ambush scene plays first: no control, the wolf is held, captions run.
  assert.equal(h.shell.story.sceneActive,true);assert.equal(h.shell.allows('move'),false);assert.equal(h.shell.allows('attack'),false);
- assert.equal(h.document.documentElement.dataset.v03Lock,'move camera attack dodge guard potion');
+ assert.equal(h.document.documentElement.dataset.v03Lock,'move camera attack dodge guard potion jump');
  h.shell.update(.016);assert.ok(h.shell.story.cameraFocus,'the first shot frames the wolf, not the player');
  assert.ok('v03Cinema' in h.document.documentElement.dataset,'U26: the play HUD steps back while the scene plays');
  // The driver's scream comes after the slow approach and the sleeping warrior (9 s).
@@ -690,7 +690,7 @@ test('story: first fight coaching, driver talk, village cast, rest effect and sa
  // dodge → guard stance (held) → normal attack → shield shove → heavy attack,
  // each allowing only its own action.
  assert.equal(h.shell.allows('move'),true);assert.equal(h.shell.allows('attack'),false);assert.equal(h.shell.allows('camera'),false);
- assert.equal(h.document.documentElement.dataset.v03Lock,'camera attack dodge guard potion');
+ assert.equal(h.document.documentElement.dataset.v03Lock,'camera attack dodge guard potion jump');
  // The scene's order (2026-11-30): the guide line in the centre says it first, then the lesson takes the line.
  assert.equal(hud('.v03-hint-what').textContent,'마부를 지켜라');assert.equal(hud('.v03-hint-how').hidden,true);
  await new Promise(resolve=>setTimeout(resolve,2900));h.shell.update(.016);
