@@ -235,8 +235,11 @@ class ChapterEncounter extends BossEncounter {
 // Camp foes spawn when the player comes within 25 m, in play. Their kinds are
 // warmed behind the loading cover instead (warm, 2026-11-27: the S23 20-minute
 // record built goblin/ghoul/zombie programs 22 times in play, up to 129 ms each).
-// keepPrograms: also hand the programs to the 96-slot keep (off: Node showed the
-// programs survive the warm foe anyway, and the keep would push out other actors').
+// keepPrograms: in-play foes also hand their programs to the 96-slot keep. A warm
+// foe always does: a disposed foe's programs go one frame later (DrawWrapper ->
+// onEndFrameObservable -> Effect.dispose), and the old "they survive anyway" was a
+// Node test that rendered no frame. Record 2026-11-30 (PC cave): the zombie warmed
+// behind the cover built its 4 body programs again in play, 8-9 ms each.
 export function createChapterEnemyFactory({world,battle,onDefeat=noop,loadModel=loadChapterModel,mountWeapon=mountEnemyWeapon,incremental=true,keepPrograms=false}){
   const scene=world.scene, sources=new Map(), handles=new Set(), held=new Map();let retired=false,next=0;
   function acquire(kind){
@@ -300,6 +303,8 @@ export function createChapterEnemyFactory({world,battle,onDefeat=noop,loadModel=
         // Settle asset acquisition on cancellation even if the source loader
         // never responds. Disposing the encounter can then release the source.
         const source=await preparation.wait(entry.ready,'chapter-foe-source');
+        // A source load settles in its last texture's KTX completion task: clone in a task of its own (boss-models.js).
+        if(preparation.incremental)await preparation.nextFrame();
         if(warmOnly&&kind==='goblin-archer'&&world.mapId==='monster-forest')enc.instanceProgramOwner=source.meshes.find(mesh=>mesh.getTotalVertices?.()>0);
         await preparation.step('chapter-foe-clone',()=>{owned=instantiateBossModel(source);});preparation.check();
         const catalog=Object.keys(model.clips).map(name=>({name,fps:1,rootTrack:[[0,0,0]]}));
@@ -308,7 +313,7 @@ export function createChapterEnemyFactory({world,battle,onDefeat=noop,loadModel=
       onDefeat:event=>{if(valid()&&!delivered){delivered=true;onDefeat({...event,id,kind});}}
     });
     Object.assign(enc,{id,kind,outlineProfile:'goblin',developmentActor:true,minorEnemy:!profile.boss,displayName:profile.name,
-      model,profile,mountWeapon,keepPreparedPrograms:keepPrograms,radius:model.height*.205,separationRadius:model.height*.25,
+      model,profile,mountWeapon,keepPreparedPrograms:keepPrograms||warmOnly,radius:model.height*.205,separationRadius:model.height*.25,
       spawn:new Vector3(x,0,z),home:{x:home.x??x,z:home.z??z,radius:home.radius??13,combatRadius:home.combatRadius??7.2},
       territoryState:{enabled:true,engaged:false},sightTimer:0,sightPlayerX:Infinity,sightPlayerZ:Infinity,healthAnchor:new Vector3(),aim:new Vector3(x,0,z),
       origin:new Vector3(),endpoint:new Vector3(),previousShot:new Vector3(),shotAim:new Vector3()});

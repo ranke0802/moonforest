@@ -103,6 +103,8 @@ export function createActorEncounterFactory({world,battle,getPlayer=()=>battle.c
         const config={...entry.library.config,animations:{...entry.library.config.animations,...profile.animation}},available=new Set(entry.library.container.animationGroups.map(group=>group.name));
         for(const [state,name]of Object.entries(config.animations))if(typeof name!=='string'||!available.has(name))throw new Error('Actor animation clip missing for '+state+': '+name);
         const preparation=encounter.actorPreparation,steps=[];
+        // A library load settles in its last texture's KTX completion task: clone in a task of its own (boss-models.js).
+        if(preparation?.incremental){await preparation.nextFrame();check();if(!entry.library.container)throw bossPreparationCancelled();}
         const clone=()=>{check();const asset=instantiateBossModel(entry.library.container,steps);ownedAssets.add(asset);return asset;};
         const asset=preparation?await preparation.step('independent-actor-clone',clone):clone();
         return {config,asset,modelTimings:{mode:'independent-clone',steps}};
@@ -277,13 +279,15 @@ export function createActorEncounterFactory({world,battle,getPlayer=()=>battle.c
     warmChain=run.catch(()=>{});
     return run;
   };
-  create.retain=definition=>{
+  // warm:false only holds the model: a caller that warms its own variant of the
+  // species (the cave beasts' coat, v03/corrupted-beasts.js) skips this one.
+  create.retain=(definition,{warm=true}={})=>{
     if(disposed)throw bossPreparationCancelled();
     if(typeof definition==='string')definition=getActorDefinition(definition);
     const entry=entryFor(definition);entry.references++;let released=false;
     const mapId=world.mapId,current=()=>!released&&!disposed&&!scene.isDisposed&&world.scene===scene&&world.mapId===mapId;
     const ready=(async()=>{
-      await entry.library.load();if(!current()||entry.warmed)return;entry.warmed=true;
+      await entry.library.load();if(!warm||!current()||entry.warmed)return;entry.warmed=true;
       try{await warmSpecies(definition,entry,current);}
       catch{entry.warmed=false;}
     })();

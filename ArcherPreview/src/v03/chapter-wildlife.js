@@ -39,13 +39,22 @@ export function createChapterWildlife({world,battle,getPlayer,makeEnemies,makeBe
   }
   let enemies, beasts;
   return {
-    // Behind the loading cover (chapter-resident-visits.js): the camp's foe kinds
-    // load and compile once, before play, instead of at the first approach.
+    // Behind the loading cover (chapter-resident-visits.js; the arrival cover waits
+    // for it, up to its 4 s cap): every camp kind of the visit, cave beasts included,
+    // loads and compiles once before play instead of at the first approach. Nearest
+    // camp first, so a cap reached early still leaves the camps met first ready.
     async prepare(){
       if(!current())return [];
-      const kinds=rows.map(row=>row.kind).filter(kind=>!kind.startsWith('corrupted-'));if(!kinds.length)return [];
-      enemies??=makeEnemies({world,battle,onDefeat:defeatedAt});
-      return enemies.warm?await enemies.warm(kinds,{isCurrent:current}):[];
+      const at=getPlayer()?.position,near=new Map();
+      for(const row of rows){const d=at?(row.x-at.x)**2+(row.z-at.z)**2:0;if(!near.has(row.kind)||d<near.get(row.kind))near.set(row.kind,d);}
+      const kinds=[...near.keys()].sort((a,b)=>near.get(a)-near.get(b)),done=[];
+      for(const kind of kinds){
+        if(!current())break;
+        const beast=kind.startsWith('corrupted-');if(beast&&!makeBeasts)continue;
+        const factory=beast?(beasts??=makeBeasts({world,battle,onDefeat:defeatedAt})):(enemies??=makeEnemies({world,battle,onDefeat:defeatedAt}));
+        if(factory.warm)done.push(...await factory.warm([kind],{isCurrent:current}));
+      }
+      return done;
     },
     update(dt){
       if(!current())return;

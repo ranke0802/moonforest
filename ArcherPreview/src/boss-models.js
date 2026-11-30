@@ -85,13 +85,27 @@ export class BossModelLibrary {
     if(this.disposed)return;this.disposed=true;this.generation++;this.lifetime?.abort(mapLoadAbortError());
     this.container?.dispose();this.container=null;
   }
-  async instantiate() {
+  async instantiate({preparation}={}) {
     await this.load();
-    if(this.disposed||this.scene.isDisposed)throw mapLoadAbortError();
+    const live=()=>{if(this.disposed||this.scene.isDisposed||!this.container)throw mapLoadAbortError();};
+    live();
     // Keep the cached container as a clean template, including Elena. Adopting
     // a first live rig would let later clones inherit its actor transforms,
     // generated silhouettes, pose and mutable animation/morph ownership.
     const steps=[];
-    return { config: this.config, asset: instantiateBossModel(this.container,steps),modelTimings:{mode:'clone',steps} };
+    if(!preparation?.incremental)return { config: this.config, asset: instantiateBossModel(this.container,steps),modelTimings:{mode:'clone',steps} };
+    // A load settles inside the KTX worker's completion task: the last texture's
+    // upload and onLoad run as its microtasks, and so did every await chained to
+    // the load, up to this clone (record 2026-11-30 +224.5 s: one 80 ms
+    // Worker.onmessage = a 12.1 ms 4096 BC7 upload + the 47.5 ms berserk
+    // model-clone). An incremental caller always clones in a task of its own,
+    // charged to the shared frame budget under the name 'model-clone'.
+    await preparation.nextFrame();
+    let asset;
+    try{await preparation.step('model-clone',()=>{live();asset=instantiateBossModel(this.container,steps);});}
+    // Cancelled after the clone: hand it over like a finished load; the
+    // encounter adopts it and its own release path disposes it.
+    catch(error){if(!asset)throw error;}
+    return { config: this.config, asset, modelTimings:{mode:'clone',steps:steps.filter(step=>step.name!=='model-clone')} };
   }
 }

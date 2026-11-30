@@ -113,7 +113,7 @@ export class BossBattle {
     const pool=phase===2?this.mourningPool:this.elenaPool,models=phase===2?this.mourningModels:this.elenaModels;
     if(!pool[0]){
       const Encounter=phase===2?MourningElenaEncounter:ElenaEncounter;
-      const resident=new Encounter(this.world,b=>this.bossChanged(b),this.onDamage,(...args)=>this.playerHit(...args),{combat:this.combat,loadAsset:()=>models.instantiate(),onDefeat:this.onDefeat,onPreparationStage:stage=>this.onDiagnosticEvent({type:'stage',stage})});
+      const resident=new Encounter(this.world,b=>this.bossChanged(b),this.onDamage,(...args)=>this.playerHit(...args),{combat:this.combat,loadAsset:options=>models.instantiate(options),onDefeat:this.onDefeat,onPreparationStage:stage=>this.onDiagnosticEvent({type:'stage',stage})});
       resident.id=phase===2?'mourning-elena':'elena';resident.number=1;pool.push(resident);
     }
     pool[0].manualSummon=false;
@@ -289,7 +289,7 @@ export class BossBattle {
     const pool=regular?regular.pool:phase===2?this.mourningPool:phase===1?this.elenaPool:kind==='wolf'?this.wolfPool:kind==='goblin'?this.goblinPool:this.pool;
     if(!pool[index]){
       const Encounter=regular?RegularWolfEncounter:phase===2?MourningElenaEncounter:phase===1?ElenaEncounter:kind==='wolf'?(this.world.release==='moonforest-0.2'?WolfV02Encounter:WolfEncounter):kind==='goblin'?GoblinEncounter:BossEncounter;
-      const enemy=new Encounter(this.world,b=>this.bossChanged(b),this.onDamage,(duration,options)=>this.playerHit(duration,options),{combat:this.combat,loadAsset:()=>models.instantiate(),onDefeat:this.onDefeat,...(regular?{regularWolfId:kind}:{})});
+      const enemy=new Encounter(this.world,b=>this.bossChanged(b),this.onDamage,(duration,options)=>this.playerHit(duration,options),{combat:this.combat,loadAsset:options=>models.instantiate(options),onDefeat:this.onDefeat,...(regular?{regularWolfId:kind}:{})});
       enemy.number=index+1;enemy.id=kind==='bear'?index+1:kind==='goblin'?`g${index+1}`:`${kind}-${index+1}`;pool.push(enemy);
     }
     return pool[index];

@@ -38,7 +38,11 @@ function fixture(options={}){
   const factory=createChapterEnemyFactory({world,battle,incremental:false,...options,
     loadModel:(...args)=>{loads++;return readRig(...args);},mountWeapon:(scene,owner,kind)=>mountEnemyWeapon(scene,owner,kind,(scene,id)=>acquireFoeWeapon(scene,id,readRig))});
   const params=(kind,id,x=0)=>({kind,id,x,z:0,player,home:{x:0,z:0,radius:13,combatRadius:7.2}});
-  return {scene,battle,factory,params,get loads(){return loads;},get builds(){return builds;},dispose(){factory.dispose();scene.dispose();engine.dispose();}};
+  // A disposed mesh lets its programs go one frame later (DrawWrapper.dispose ->
+  // SetImmediate -> onEndFrameObservable). The loading cover draws frames, so a
+  // warm is only proven once a frame has ended after it (2026-11-30).
+  const frameEnd=async()=>{await new Promise(resolve=>setTimeout(resolve,8));engine.onEndFrameObservable.notifyObservers(engine);};
+  return {engine,scene,battle,factory,params,frameEnd,get loads(){return loads;},get builds(){return builds;},dispose(){factory.dispose();scene.dispose();engine.dispose();}};
 }
 const kinds=[...new Set(CHAPTER_CAMPS['monster-forest'].map(row=>row.kind))];
 
@@ -51,7 +55,7 @@ test('before: without a warm the first foe of each kind builds its programs in p
 
 for(const keepPrograms of [true,false])test(`after warm (keepPrograms ${keepPrograms}): forest foes spawn, leave and return without a load or a program build`,async t=>{
   const f=fixture({keepPrograms});t.after(()=>f.dispose());
-  const start=performance.now(),done=await f.factory.warm(kinds);const warmMs=performance.now()-start;
+  const start=performance.now(),done=await f.factory.warm(kinds);const warmMs=performance.now()-start;await f.frameEnd();
   assert.deepEqual(done,kinds);assert.equal(f.loads,kinds.length);
   assert.equal(f.battle.encounters.length,0,'warm foes never join the battle');
   const warmed=f.builds;assert.ok(warmed>0);
@@ -59,17 +63,22 @@ for(const keepPrograms of [true,false])test(`after warm (keepPrograms ${keepProg
   for(let round=0;round<2;round++){
     const handles=[];for(const kind of kinds)handles.push(await f.factory.create(f.params(kind,kind+round)));
     assert.equal(f.battle.encounters.length,kinds.length);
-    for(const handle of handles)handle.dispose();
+    for(const handle of handles)handle.dispose();await f.frameEnd();
   }
   assert.equal(f.loads,kinds.length,'sources are held for the visit');
   assert.equal(f.builds,warmed,'no program built in play');
   f.factory.dispose();assert.equal(f.scene.meshes.length,0,'the visit releases its held sources');assert.equal(f.scene.skeletons.length,0);
 });
 
-test('a camp visit warms its foe kinds (not the cave beasts) before the first proximity spawn',async()=>{
+test('a camp visit warms every camp kind, cave beasts included, nearest first, before the first proximity spawn',async()=>{
   const {createChapterWildlife}=await import('../src/v03/chapter-wildlife.js');
-  const calls=[];const world={mapId:'witch-cave',scene:{isDisposed:false}};
-  const wildlife=createChapterWildlife({world,battle:{},getPlayer:()=>null,makeEnemies:()=>({warm:async(kinds)=>{calls.push(kinds);return [...new Set(kinds)];},create:async()=>null,dispose(){}}),makeBeasts:()=>{throw new Error('beasts are not warmed here');}});
-  assert.deepEqual(await wildlife.prepare(),['zombie','ghoul-warrior']);assert.equal(calls.length,1);
+  const calls=[];const world={mapId:'witch-cave',scene:{isDisposed:false}};let player=null;
+  const warmer=label=>()=>({warm:async(kinds)=>{calls.push([label,...kinds]);return [...new Set(kinds)];},create:async()=>null,dispose(){}});
+  const wildlife=createChapterWildlife({world,battle:{},getPlayer:()=>player,makeEnemies:warmer('foe'),makeBeasts:warmer('beast')});
+  assert.deepEqual(await wildlife.prepare(),['zombie','corrupted-wolf','corrupted-bear','ghoul-warrior'],'without a player: camp order');
+  assert.deepEqual(calls,[['foe','zombie'],['beast','corrupted-wolf'],['beast','corrupted-bear'],['foe','ghoul-warrior']]);
+  // The cave arrival of the 2026-11-30 record (-42,43): wolf 28.2 m, zombie 28.5 m, bear 61 m, ghoul 80 m.
+  calls.length=0;player={position:{x:-42,z:43}};
+  assert.deepEqual(await wildlife.prepare(),['corrupted-wolf','zombie','corrupted-bear','ghoul-warrior']);
   world.mapId='village';assert.deepEqual(await wildlife.prepare(),[],'a stale visit does nothing');
 });

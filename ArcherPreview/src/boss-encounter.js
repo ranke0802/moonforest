@@ -82,7 +82,7 @@ export class BossEncounter {
       const scene=this.world.scene;
       const acquiring=(async()=>{
       if(this.loadAsset){
-        const loaded=await this.loadAsset();this.config=loaded.config;this.asset=loaded.asset;
+        const loaded=await this.loadAsset({preparation});this.config=loaded.config;this.asset=loaded.asset;
         // These are synchronous library CPU intervals, not the surrounding
         // model/network wait or GPU completion time. Retain values only.
         for(const step of loaded.modelTimings?.steps?.slice(0,8)??[])
