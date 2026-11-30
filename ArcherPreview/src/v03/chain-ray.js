@@ -73,8 +73,10 @@ export function castChainRay({o,d,hand,range,foes,world=null,assist=.25,exact=fa
   const p=f.actor.position,cx=p.x-o.x,cy=p.y+foeHoldHeight(f)-o.y,cz=p.z-o.z,r=(f.radius??.5)+assist;
   const along=cx*d.x+cy*d.y+cz*d.z,off2=cx*cx+cy*cy+cz*cz-along*along;
   if(off2>r*r)continue;
-  const t=Math.max(span.tMin,along-Math.sqrt(r*r-off2));
-  if(t<best&&along>=span.tMin-r){best=t;kind='foe';foe=f;}
+  const halfChord=Math.sqrt(r*r-off2);
+  if(along+halfChord<span.tMin)continue;
+  const t=Math.max(span.tMin,along-halfChord);
+  if(t<best){best=t;kind='foe';foe=f;}
  }
  const hit=castSceneryRay(world,o.x,o.y,o.z,d.x,d.y,d.z,span.tMin,best,exact?EXACT:BOXES,scenery);
  if(hit&&hit.t<best){best=hit.t;kind='hook';material=hit.material;foe=null;}

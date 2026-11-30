@@ -55,7 +55,7 @@ class QA:
         s.preg = {}
         for i, p in enumerate(s.polys):
             regs = [s.vreg[k] for k in p]
-            r = max(set(regs), key=regs.count)
+            r = max(regs, key=regs.count)  # Polygon order breaks ties consistently across Blender processes.
             if r is not None: s.preg.setdefault(r, []).append(i)
         s.vidx = {r: [i for i, x in enumerate(s.vreg) if x == r] for r in REGIONS}
 

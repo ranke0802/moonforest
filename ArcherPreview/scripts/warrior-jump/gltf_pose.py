@@ -1,6 +1,14 @@
 # Minimal glTF reader + node forward kinematics for the warrior rig (clip conversion and checks).
+import gzip
 import json, numpy as np, os
 from scipy.spatial.transform import Rotation as R
+
+def read_pose_dump(path):
+    opener = gzip.open if os.fspath(path).endswith('.gz') else open
+    with opener(path, 'rt', encoding='utf-8') as source:
+        return json.load(source)
+
+
 CT={5120:np.int8,5121:np.uint8,5122:np.int16,5123:np.uint16,5125:np.uint32,5126:np.float32}
 NC={'SCALAR':1,'VEC2':2,'VEC3':3,'VEC4':4,'MAT4':16}
 class GLTF:

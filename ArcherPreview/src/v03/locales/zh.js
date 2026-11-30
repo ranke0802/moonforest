@@ -88,7 +88,7 @@ export default {
   'char.gear.shield.original':'兔纹盾','char.gear.shield.violet-silver':'紫银兔纹盾','char.gear.shield.teal-bronze':'青铜兔纹盾','char.potionNote':'{seconds}秒内每秒恢复最多{amount}点生命。',
   'item.field-sword':'野战长剑','item.oathblade':'誓约之剑','item.violet-blade':'银色誓约之剑','item.bronze-blade':'青铜誓约之剑','item.wolf-blade':'狼牙剑','item.goblin-cleaver':'哥布林砍刀',
   'item.alpha-wolf-fang':'头狼的獠牙','item.alpha-fang-blade':'头狼牙刃',
-  'item.light-chain':'光之锁链','item.usage.light-chain':'装备在盾牌栏位。短按盾牌键掷出锁链：束缚怪物，再比较重量，把它拉过来或被拉过去。长按会在画面中央出现准星，松开便朝那里掷出最远30米，可钩住怪物、树木、岩石、墙壁和地面，也能把你拉上高处。飞行中再按一次会立刻朝视线方向重新掷出，按住不放则挂在原处。装备期间无法格挡或盾击。','item.note.light-chain':'掷出后束缚并拉扯的锁链 · 冷却 {seconds}秒','chain.buttonTitle':'光之锁链 · 短按掷出 · 长按瞄准 · 冷却 {seconds}秒 · F','chain.keyHint':'J 攻击 · 长按审判 · F 锁链 · 长按瞄准 · Space 跳跃 · Shift 短按闪避 / 长按疾跑','chain.buttonAria':'掷出{name}',
+  'item.light-chain':'光之锁链','item.usage.light-chain':'装备在盾牌栏位。短按盾牌键掷出锁链：束缚怪物，并将双方拉向彼此。较轻的一方移动得更远。长按会在画面中央出现准星，松开便朝那里掷出最远30米，可钩住怪物、树木、岩石、墙壁和地面，也能把你拉上高处。飞行中再按一次会立刻朝视线方向重新掷出，按住不放则挂在原处。装备期间无法格挡或盾击。','item.note.light-chain':'掷出后束缚并拉扯的锁链 · 冷却 {seconds}秒','chain.buttonTitle':'光之锁链 · 短按掷出 · 长按瞄准 · 冷却 {seconds}秒 · F','chain.keyHint':'J 攻击 · 长按审判 · F 锁链 · 长按瞄准 · Space 跳跃 · Shift 短按闪避 / 长按疾跑','chain.buttonAria':'掷出{name}',
   'item.hunter-knife':'追踪者长刀','item.ritual-blade':'萨满仪式刃','item.war-blade':'大哥布林战刃','item.rust-blade':'生锈弯刀','item.ghoul-blade':'食尸鬼砍刀','item.raider-dagger':'掠夺者匕首',
   'item.field-bow':'斥候野战弓','item.crooked-staff':'符文法杖','item.spiked-club':'大哥布林战棍','item.cave-claw':'黑熊爪刃','item.cave-fang':'黑狼牙刃','item.field-shield':'野战盾','item.oak-shield':'橡木盾',
   'item.silver-shield':'银盾','item.leather-coat':'皮甲','item.hunter-coat':'猎人外套','item.guard-armor':'卫兵铠甲','item.potion':'回复药水','item.stamina-tonic':'体力补剂','item.bear-bile':'熊胆',

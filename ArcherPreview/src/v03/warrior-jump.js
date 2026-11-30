@@ -5,17 +5,23 @@
 // The actor stays the ground anchor: terrain, monsters and grabs keep reading its feet.
 // Nothing here allocates per frame; the frame view is one reused object.
 
-const APEX=1.1,AIRTIME=.7,DOUBLE_APEX=.8;
-const GRAVITY=8*APEX/(AIRTIME*AIRTIME);
+const APEX=1.1,AIRTIME=.7,DOUBLE_APEX=2*APEX;
+const CROUCH=.06,PUSH=7/60-CROUCH,PUSH_POWER=1.5;
+// The trailing toe stays on the ground through frame 7 of Jump_Start. Match the
+// lift baked by jump_stagger.py, then join the ballistic arc at the same speed.
+const ballisticTime=AIRTIME-PUSH, integratedPush=PUSH/(PUSH_POWER+1);
+const rootG=Math.sqrt(2*APEX)*(integratedPush+ballisticTime)/
+  (integratedPush*ballisticTime+ballisticTime*ballisticTime/2);
+const GRAVITY=rootG*rootG;
+const takeoffSpeed=GRAVITY*ballisticTime-Math.sqrt(2*APEX)*rootG;
 // Every jump number lives here (frozen). Heights in metres, times in seconds.
 export const JUMP=Object.freeze({
   // Anticipation crouch before the feet leave: short enough that the press feels instant.
-  crouchSeconds:.06,
+  crouchSeconds:CROUCH,pushSeconds:PUSH,pushHeight:integratedPush*takeoffSpeed,
   apex:APEX,airtime:AIRTIME,
-  gravity:GRAVITY,                          // 17.96 m/s²
-  takeoffSpeed:4*APEX/AIRTIME,              // 6.29 m/s → 1.1 m apex, 0.7 s in the air
+  gravity:GRAVITY,takeoffSpeed,landingSpeed:GRAVITY*ballisticTime-takeoffSpeed,
   doubleApex:DOUBLE_APEX,
-  doubleSpeed:Math.sqrt(2*GRAVITY*DOUBLE_APEX), // 5.36 m/s → a further 0.8 m above the second leap
+  doubleSpeed:Math.sqrt(2*GRAVITY*DOUBLE_APEX),
   maxFallSpeed:22,
   // Air control: the air velocity bends toward the stick at this rate (1/s); with the stick
   // released it only coasts down slowly. The ground follows the stick at once.
@@ -27,8 +33,8 @@ export const JUMP=Object.freeze({
   // Landing contact: knees absorb; any move/attack/jump input cancels it.
   landSeconds:.16,
   // Double jump: somersault length, the quicker finish when an attack or guard starts mid-roll,
-  // and the least horizontal speed of the roll toward the stick (about the run speed).
-  flipSeconds:.5,flipFinishSeconds:.1,flipSpeed:4.4,
+  // and the distance covered with the stick held relative to the first leap.
+  flipSeconds:.6,flipFinishSeconds:.1,doubleRange:2,
   // Plunge (heavy in the air): hold this long in the air; a short hang, then a fast drop that keeps
   // this share of the air velocity; on landing an area hit, then a recovery that only a roll cancels.
   plungeHold:.2,plungeHangSeconds:.08,plungeSpeed:16,plungeCarry:.25,plungeRecoverySeconds:.32,
@@ -72,6 +78,7 @@ export class WarriorJump{
     this.headingX=0;this.headingZ=1;this.plunge=null;this.plungeTime=0;this.plungeFrom=0;this.plungeClip=0;
     this.landingSpeed=0;this.landingPlunge=false;this.landStrength=1;this.impactStrength=0;
     this.inputX=0;this.inputZ=0;this.inputMagnitude=0;this.dx=0;this.dz=0;this.peak=0;this.quietLanding=false;
+    this.pushTime=PUSH;this.airSpeedFactor=1;
     this.carried=false;this.chainFlight=false;this.breakfall=false;this.breakfallX=0;this.breakfallZ=1;
   }
   // 0.3 Chain of Light: the chain carries the warrior (v03/light-chain.js). It sets the height above
@@ -83,6 +90,7 @@ export class WarriorJump{
       this.phase='air';this.phaseTime=0;this.airTime=0;this.doubleUsed=false;this.airSlashUsed=false;this.plunge=null;this.buffer=0;
       this.flipping=false;this.flipTime=0;this.flipFinish=false;this.flipRate=0;this.peak=0;
     }
+    this.pushTime=PUSH;this.airSpeedFactor=1;
     this.carried=true;this.chainFlight=true;this.quietLanding=false;
     this.height=Math.max(0,height);this.vx=vx;this.vy=vy;this.vz=vz;
     if(Math.hypot(vx,vz)>.5){const speed=Math.hypot(vx,vz);this.headingX=vx/speed;this.headingZ=vz/speed;}
@@ -94,17 +102,22 @@ export class WarriorJump{
   get flying(){return this.phase==='air';}
   startCrouch(){this.phase='crouch';this.phaseTime=0;this.buffer=0;this.airTime=0;this.doubleUsed=false;this.airSlashUsed=false;this.plunge=null;this.flipping=false;}
   // Second leap: a fresh upward speed and a roll toward (x,z) (a unit world direction).
-  startDouble(x,z){
+  startDouble(x,z,groundSpeed){
     const length=Math.hypot(x,z)||1;x/=length;z/=length;
     this.doubleUsed=true;this.vy=JUMP.doubleSpeed;this.peak=this.height;
-    const speed=Math.max(JUMP.flipSpeed,Math.hypot(this.vx,this.vz));this.vx=x*speed;this.vz=z*speed;
+    this.pushTime=PUSH;
+    const timeToGround=(this.vy+Math.sqrt(this.vy*this.vy+2*GRAVITY*this.height))/GRAVITY;
+    this.airSpeedFactor=JUMP.doubleRange*AIRTIME/timeToGround;
+    const speed=groundSpeed*this.airSpeedFactor;
+    this.vx=x*speed;this.vz=z*speed;
     this.headingX=x;this.headingZ=z;this.flipping=true;this.flipTime=0;this.flipFinish=false;this.flipRate=0;this.doubleSerial++;
   }
   // Heavy in the air: hang, then the fast drop.
-  startPlunge(){this.plunge='hang';this.plungeTime=0;this.plungeFrom=this.height;this.flipFinish=this.flipping;}
+  startPlunge(){this.pushTime=PUSH;this.plunge='hang';this.plungeTime=0;this.plungeFrom=this.height;this.flipFinish=this.flipping;}
   // Knockdown, hit or capture in the air. The fall continues safely without a landing pose;
   // a capture (the grab owns the warrior's altitude) puts him on the ground at once.
   interrupt(kind){
+    this.pushTime=PUSH;
     this.plunge=null;this.buffer=0;this.flipping=false;this.flipTime=0;this.flipFinish=false;this.flipRate=0;
     if(this.carried){this.carried=false;this.peak=this.height;}
     if(kind==='capture'){this.chainFlight=false;if(this.airborne||this.phase==='land')this.phase='ground';this.height=0;this.vy=0;this.vx=this.vz=0;this.phaseTime=0;return;}
@@ -121,7 +134,7 @@ export class WarriorJump{
     this.inputMagnitude=magnitude;
   }
   takeoff(groundSpeed){
-    this.phase='air';this.phaseTime=0;this.vy=JUMP.takeoffSpeed;this.height=0;this.peak=0;
+    this.phase='air';this.phaseTime=0;this.pushTime=0;this.airSpeedFactor=1;this.vy=0;this.height=0;this.peak=0;
     const speed=this.inputMagnitude>.08?groundSpeed:0;
     this.vx=this.inputX*speed;this.vz=this.inputZ*speed;
     if(speed>0){this.headingX=this.inputX;this.headingZ=this.inputZ;}
@@ -131,6 +144,16 @@ export class WarriorJump{
   fly(t){
     this.airTime+=t;this.phaseTime+=t;
     if(this.carried)return false;
+    if(this.pushTime<PUSH){
+      const used=Math.min(t,PUSH-this.pushTime);
+      this.pushTime=Math.min(PUSH,this.pushTime+used);
+      const fraction=this.pushTime/PUSH;
+      this.vy=JUMP.takeoffSpeed*fraction**PUSH_POWER;
+      this.height=JUMP.pushHeight*fraction**(PUSH_POWER+1);
+      this.peak=this.height;
+      t-=used;
+      if(t<=0)return false;
+    }
     if(this.plunge==='hang'){
       const before=this.plungeTime;this.plungeTime+=t;
       const hang=Math.min(t,Math.max(0,JUMP.plungeHangSeconds-before));this.vy=0;t-=hang;
@@ -155,7 +178,7 @@ export class WarriorJump{
     this.height=0;this.vy=0;this.vx=0;this.vz=0;this.phaseTime=0;
     this.doubleUsed=false;this.airSlashUsed=false;this.flipping=false;this.flipTime=0;this.flipFinish=false;this.flipRate=0;
     this.landingPlunge=plunged;this.landingSerial++;
-    this.landStrength=Math.max(.5,Math.min(1.2,this.landingSpeed/JUMP.takeoffSpeed));
+    this.landStrength=Math.max(.5,Math.min(1.2,this.landingSpeed/JUMP.landingSpeed));
     if(plunged){
       this.plunge='land';this.plungeTime=0;this.phase='ground';
       this.impactStrength=Math.max(.4,Math.min(1,.4+.6*this.plungeFrom/JUMP.apex));this.impactSerial++;
@@ -165,6 +188,7 @@ export class WarriorJump{
   // Air control: bend the air velocity toward the stick at the carried ground speed.
   steer(dt,speed){
     if(dt<=0)return;
+    speed*=this.airSpeedFactor;
     if(this.inputMagnitude>.08){
       const k=1-Math.exp(-JUMP.airSteer*dt),tx=this.inputX*speed*this.inputMagnitude,tz=this.inputZ*speed*this.inputMagnitude;
       this.vx+=(tx-this.vx)*k;this.vz+=(tz-this.vz)*k;

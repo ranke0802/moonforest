@@ -141,15 +141,15 @@ function aimRecords(cell){
 function aimMeshes(world,record,tMax,out){
   const {ray,local,inverse}=aimPick;
   ray.origin.set(aim.ox+aim.dx*aim.tMin,aim.oy+aim.dy*aim.tMin,aim.oz+aim.dz*aim.tMin);ray.direction.set(aim.dx,aim.dy,aim.dz);ray.length=Math.max(1e-3,tMax-aim.tMin);
-  let best=Infinity;
+  let best=tMax-aim.tMin,found=false;
   for(const mesh of record.meshes){
     if(mesh.isDisposed?.())continue;
     const matrix=mesh.getWorldMatrix(),proxy=contactMesh(world,record,mesh);
     matrix.invertToRef(inverse);Ray.TransformToRef(ray,inverse,local);
     const pick=proxy.intersects(local,false,undefined,false,matrix);
-    if(pick.hit&&pick.distance<best){best=pick.distance;out.x=pick.pickedPoint.x;out.y=pick.pickedPoint.y;out.z=pick.pickedPoint.z;}
+    if(pick.hit&&pick.distance<best){found=true;best=pick.distance;out.x=pick.pickedPoint.x;out.y=pick.pickedPoint.y;out.z=pick.pickedPoint.z;}
   }
-  if(best===Infinity)return false;
+  if(!found)return false;
   out.t=aim.tMin+best;return true;
 }
 export function castSceneryRay(world,ox,oy,oz,dx,dy,dz,tMin,tMax,{exact=false,materials=AIM_MATERIALS}={},out={t:0,x:0,y:0,z:0,material:null,record:null}){
@@ -160,13 +160,16 @@ export function castSceneryRay(world,ox,oy,oz,dx,dy,dz,tMin,tMax,{exact=false,ma
     village?.forEach?.(aimRecords);authored?.forEach?.(aimRecords);
   }finally{aim.list=null;aim.world=null;}
   if(exact){
-    // Nearest box first; the first one whose meshes are struck is the hook.
+    // A box is a lower bound: a broad canopy can enclose a nearer, separate rock.
     list.sort((a,b)=>a.t-b.t);
+    let closest=tMax,found=false;
     for(const entry of list){
-      aim.tMin=tMin;
-      if(aimMeshes(world,entry.record,tMax,out)){out.record=entry.record;out.material=entry.material;aim.record=null;return out;}
+      if(entry.t>=closest)break;
+      if(aimMeshes(world,entry.record,closest,out)){
+        closest=out.t;out.record=entry.record;out.material=entry.material;found=true;
+      }
     }
-    return null;
+    return found?out:null;
   }
   const record=aim.record,material=aim.material,entry=aim.best;aim.record=null;
   if(!record)return null;

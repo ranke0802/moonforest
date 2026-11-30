@@ -1,11 +1,11 @@
 import json, sys, numpy as np
 from scipy.spatial.transform import Rotation as R, Slerp
-# Usage: python3 verify.py <warrior-v2 .gltf> <clips .json> <pose_dump.json>: reconstruction error per clip.
+# Usage: python3 verify.py <warrior-v2 .gltf> <clips .json> <pose_dump.json or .json.gz>: reconstruction error per clip.
 import os
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
-from gltf_pose import GLTF, world, mat
+from gltf_pose import GLTF, world, mat, read_pose_dump
 G=GLTF(sys.argv[1])
-D=json.load(open(sys.argv[2])); dump=json.load(open(sys.argv[3]))
+D=json.load(open(sys.argv[2])); dump=read_pose_dump(sys.argv[3])
 A=G.anim('Idle_02'); base={(n,p):v[0] for (n,p),(t,v) in A.items()}
 C=np.array([[1,0,0,0],[0,0,-1,0],[0,1,0,0],[0,0,0,1]],float); Ci=np.linalg.inv(C)
 def sample(ch,f):

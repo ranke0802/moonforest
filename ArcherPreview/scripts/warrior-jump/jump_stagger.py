@@ -119,45 +119,7 @@ def smooth(x):
     x = 0.0 if x < 0 else 1.0 if x > 1 else x
     return x * x * (3 - 2 * x)
 
-def extension(e):
-    """Trailing foot: one push parameter -> heel lift about the ball, then the roll over the toe."""
-    return 50.0 * min(1.0, e / .8), 10.0 * max(0.0, (e - .8) / .2)
-
-def solve_trailing(rig, soles, c, z_target, knee_target):
-    """Heel lift / toe roll so the trailing knee follows knee_target while the boot keeps its sole
-    at z_target. Returns (controls, pose, residual, e)."""
-    R = sys.modules['jump_rom']
-    def at(e):
-        cc = dict(c); h, r = extension(e); cc[TRAIL + 'HeelLift'] = h; cc[TRAIL + 'ToeRoll'] = r
-        cc, P, res, ok = plant(rig, soles, cc, TRAIL, z_target)
-        return cc, P, res, J.hinge_value(rig, P, TRAIL, 'Knee')
-    lo = at(0.0)
-    if lo[3] >= knee_target: return lo[0], lo[1], lo[2], 0.0
-    hi = at(1.0)
-    if hi[3] <= knee_target: return hi[0], hi[1], hi[2], 1.0
-    a, b = 0.0, 1.0
-    for _ in range(22):
-        m = (a + b) / 2; r = at(m)
-        if r[3] < knee_target: a = m
-        else: b = m
-    r = at((a + b) / 2)
-    return r[0], r[1], r[2], (a + b) / 2
-
 def foot_pitch(P, side):
     """Degrees the foot (ankle -> ball) points up from horizontal (negative: ankle above the ball)."""
     v = J.T(P, MX + side + 'ToeBase') - J.T(P, MX + side + 'Foot')
     return math.degrees(math.atan2(v.z, math.hypot(v.x, v.y)))
-
-def match_plant(rig, soles, c, side, P_ref, iters=6):
-    """IK foot controls (HeelLift, FootX/Y/Z) that put the boot where P_ref has it: the same pitch
-    and the same lowest sole point (so a free leg can hand over to a planted one without a slide)."""
-    c = dict(c)
-    c[side + 'HeelLift'] = max(0.0, foot_pitch(rig.base, side) - foot_pitch(P_ref, side))
-    want = soles.contact(P_ref, side)
-    for k in ('FootX', 'FootY', 'FootZ'): c.setdefault(side + k, 0.0)
-    P = None
-    for _ in range(iters):
-        P = J.build(rig, c); got = soles.contact(P, side); d = want - got
-        if d.length < 2e-5: break
-        c[side + 'FootX'] += d.x; c[side + 'FootY'] += d.y; c[side + 'FootZ'] += d.z
-    return c, P, (want - soles.contact(P, side)).length

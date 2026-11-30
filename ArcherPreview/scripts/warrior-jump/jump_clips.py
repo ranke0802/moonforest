@@ -32,14 +32,17 @@ def poses(rig):
             **both(thighEl=80, thighAz=20, out=0, knee=92, ankle=25),
             LeftArmAz=70, LeftArmEl=55, LeftElbow=35, RightArmAz=95, RightArmEl=60, RightElbow=50)
     # r14 (2026-11-30, user: both feet held up looks wrong from the side): one knee up. The lead (left)
-    # knee drives up (hip 80, knee 100), the trailing leg that pushed last hangs nearly straight
-    # (hip 15, knee 20, toes a little down) with its toe on the clip's ground line, so the game's
+    # knee drives up (hip 80, knee 97), the trailing leg that pushed last hangs nearly straight
+    # (toe slightly down) with its toe on the clip's ground line, so the game's
     # height is the clearance of that toe; the sword arm comes forward against the raised left knee
     # and the shield arm swings back and out. The somersault and the plunge keep AIR (unchanged).
     AIR1 = A(rootZ=.009, yaw=10, pitch=4, spineFlex=8, spineTwist=6, headFlex=-6, capeLift=25,
-             LeftThighEl=80, LeftThighAz=12, LeftOut=6, LeftKnee=100, LeftAnkle=22,
-             RightThighEl=20, RightThighAz=40, RightOut=idle['RightOut'], RightKnee=20, RightAnkle=8,
+             LeftThighEl=80, LeftThighAz=28, LeftOut=0, LeftKnee=97, LeftAnkle=22,
+             RightLegIK=1, RightHeelLift=14, RightKneePole=12,
              RightArmAz=30, RightArmEl=58, RightElbow=50, LeftArmAz=122, LeftArmEl=45, LeftElbow=30)
+    S = sys.modules['jump_stagger']
+    soles = S.Soles(rig)
+    AIR1, _, _, _ = S.plant(rig, soles, AIR1, 'Right', soles.idle['Right'])
     return dict(AIR=AIR, AIR1=AIR1)
 
 def merged(*ds, **kw):
@@ -67,16 +70,15 @@ STRIKE_LAG = lags(spine=1, head=1.5, shoulderR=1.5, elbowR=2.5, wristR=3.5, armL
 SOFT_LAG = lags(spine=.5, head=1, shoulderR=1, elbowR=1.5, wristR=2, armL=1, cape=2.5)
 
 def clip_keys(rig):
-    idle = rig.idle; A = lambda **kw: absolute(idle, **kw); AIR = poses(rig)['AIR']
+    idle = rig.idle; A = lambda **kw: absolute(idle, **kw)
+    p = poses(rig); AIR, AIR1 = p['AIR'], p['AIR1']
     clips = {}
     # 1. Jump_Start: see start_clip() (staggered take-off, built against the game's lift curve).
     # 2. Jump_Air 0.5 s loop (r14): one knee up (AIR1), a slow breath; the hanging leg only rises
     #    from frame 0 (its toe never drops below the ground line the landing reads).
-    AIR1 = poses(rig)['AIR1']
     clips['Jump_Air'] = dict(frames=30, loop=True, lag=lags(armL=2, shoulderR=2, elbowR=3, cape=5), keys=[
         (0, AIR1),
         (15, merged(AIR1, dict(LeftKneeD=AIR1['LeftKneeD'] + 4, LeftThighElD=AIR1['LeftThighElD'] + 3,
-                               RightKneeD=AIR1['RightKneeD'] + 3, RightThighElD=AIR1['RightThighElD'] + 2,
                                LeftArmElD=AIR1['LeftArmElD'] + 5, RightArmElD=AIR1['RightArmElD'] + 5, spineFlex=10, capeLift=29))),
     ], fn=lambda f: dict(capeWave=5, capePhase=2 * math.pi * f / 30))
     # 3. Jump_Land 0.25 s: contact on planted feet, knees absorb (heels give a little), recover to idle.
@@ -172,58 +174,72 @@ def start_clip(rig, air0):
         (0, full({})),
         (T0, full(merged(dict(rootZ=-DIP, pitch=8, spineFlex=10, headFlex=-3),
                          A(LeftArmEl=idle['LeftArmEl'] + 3, RightArmEl=idle['RightArmEl'] - 6)))),
-        (5.5, full(dict(rootZ=-DIP, pitch=3, spineFlex=2, headFlex=-6, yaw=5, roll=3, spineSide=3, capeLift=14,
+        (5.5, full(dict(rootZ=-DIP, pitch=3, spineFlex=2, headFlex=-6, yaw=5, roll=3, spineSide=3, capeLift=30,
                         LeftArmElD=20, RightArmElD=18))),
-        (TO, full(merged(dict(rootZ=-DIP, pitch=-1, spineFlex=-5, headFlex=-8, yaw=9, roll=4, spineSide=4, capeLift=30),
+        (TO, full(merged(dict(rootZ=-DIP, pitch=-1, spineFlex=-5, headFlex=-8, yaw=9, roll=4, spineSide=4, capeLift=60),
                          A(LeftArmAz=95, LeftArmEl=58, LeftElbow=30, RightArmAz=45, RightArmEl=70, RightElbow=45), spineTwist=4))),
         (11, full(merged({k: AIRP.get(k, 0.0) for k in UP}, dict(rootZ=-.004, roll=1, spineSide=1)))),
         (N, full({k: AIRP.get(k, 0.0) for k in UP})),
     ]
     # planted weights: the lead peels off right after the lift starts, the trailing at toe-off
-    ik = {LEAD: [(0, 1), (T0, 1), (4.6, .55), (6, .15), (7.5, 0), (N, 0)],
-          TRAIL: [(0, 1), (TO, 1), (8.2, .35), (9.5, 0), (N, 0)]}
+    lead_ik = [(0, 1), (T0, 1), (4.6, .55), (6, .15), (7.5, 0), (N, 0)]
     heel_lead = [(0, 0), (3, 0), (T0, 10), (5, 35), (7, 45), (N, 45)]
     def track(keys, f):
         return J.monotone([k[0] for k in keys], [k[1] for k in keys], f)
     # free-leg (FK) keys; their first key is the planted pose measured at that moment, so the
     # blend from planted to free starts where the leg is
-    def planted(f, side, extra):
+    def planted(f, extra):
         c = J.controls_at(body, f, lag=SOFT_LAG); c.update(extra)
+        c['LeftKneePole'] = track([(0,0), (3,-5), (5,-5), (TO,0)], f)
         c.update({'LeftLegIK': 1.0, 'RightLegIK': 1.0}); return c
     def fk_of(P, side):
         m = J.measure(rig, P); R = sys.modules['jump_rom']; R.prepare(rig, J)
         ankle = R.rom(J, rig, P)['ankle' + side[0]]; idle_ankle = R.rom(J, rig, rig.base)['ankle' + side[0]]
         return dict(ThighAz=m[side + 'ThighAz'], ThighEl=m[side + 'ThighEl'], Knee=m[side + 'Knee'], Out=m[side + 'Out'],
                     Ankle=idle_ankle - ankle)
-    # the trailing push, frame by frame
+    # The right toe stays fixed in the world during the push. Offset the pelvis
+    # against the accelerating gameplay lift to extend the knee evenly.
     trail = {}
+    push_hips = {}
     k_take = None
     for f in range(0, TO + 1):
-        c = planted(f, TRAIL, {LEAD + 'HeelLift': track(heel_lead, f)})
+        c = planted(f, {LEAD + 'HeelLift': track(heel_lead, f)})
         z = ground - S.lift_frame(f) / S.SCALE
         c0, P0, res0, _ = S.plant(rig, soles, dict(c, **{TRAIL + 'HeelLift': 0.0}), TRAIL, z)
-        if f <= T0:
+        if f <= 2:
             trail[f] = (c0[TRAIL + 'FootZ'], 0.0, 0.0, res0); continue
         if k_take is None:
-            ct = planted(T0, TRAIL, {}); _, Pt, _, _ = S.plant(rig, soles, ct, TRAIL, ground)
+            ct = planted(T0, {}); _, Pt, _, _ = S.plant(rig, soles, ct, TRAIL, ground)
             k_take = J.hinge_value(rig, Pt, TRAIL, 'Knee')
-        s = (f - T0) / (TO - T0)
-        want = k_take + (S.KNEE_TOEOFF - k_take) * S.smooth(s)
-        cc, P, res, e = S.solve_trailing(rig, soles, c, z, want)
+        # Start rolling onto the ball before the fast end of the lift. Solving for a
+        # knee angle here concentrated nearly all of the heel rotation in the last frame.
+        heel = track([(2,0), (4,10), (5,23), (6,37), (TO,50)],f)
+        roll = track([(2,0), (5,0), (TO,3)],f)
+        c[TRAIL + 'HeelLift'] = heel
+        c[TRAIL + 'ToeRoll'] = roll
+        if f > T0:
+            desired = k_take + (S.KNEE_TOEOFF - k_take) * S.smooth((f - T0) / (TO - T0))
+            low, high = c['rootZ'] - .03, c['rootZ'] + .05
+            for _ in range(12):
+                c['rootZ'] = (low + high) / 2
+                _, P, _, _ = S.plant(rig, soles, c, TRAIL, z)
+                if J.hinge_value(rig, P, TRAIL, 'Knee') > desired:
+                    low = c['rootZ']
+                else:
+                    high = c['rootZ']
+            push_hips[f] = c['rootZ']
+        cc, P, res, _ = S.plant(rig, soles, c, TRAIL, z)
         trail[f] = (cc[TRAIL + 'FootZ'], cc[TRAIL + 'HeelLift'], cc[TRAIL + 'ToeRoll'], res)
     # the lead boot: planted on the ground (it settles from its idle hover during the crouch)
     lead = {}
     for f in range(0, N + 1):
-        c = planted(f, LEAD, {LEAD + 'HeelLift': track(heel_lead, f)})
+        c = planted(f, {LEAD + 'HeelLift': track(heel_lead, f)})
         hover = soles.idle[LEAD] + (ground - soles.idle[LEAD]) * S.smooth(f / 3.0)
         cc, P, res, ok = S.plant(rig, soles, c, LEAD, hover)
         lead[f] = (cc[LEAD + 'FootZ'], res)
     # free-leg keys
-    ct = planted(T0, LEAD, {LEAD + 'HeelLift': track(heel_lead, T0)}); ct[LEAD + 'FootZ'] = lead[3][0]
+    ct = planted(T0, {LEAD + 'HeelLift': track(heel_lead, T0)}); ct[LEAD + 'FootZ'] = lead[3][0]
     lead0 = fk_of(J.build(rig, ct), LEAD)
-    ce = planted(TO, TRAIL, {LEAD + 'HeelLift': track(heel_lead, TO)})
-    ce.update({TRAIL + 'FootZ': trail[TO][0], TRAIL + 'HeelLift': trail[TO][1], TRAIL + 'ToeRoll': trail[TO][2]})
-    trail0 = fk_of(J.build(rig, ce), TRAIL)
     def fkkeys(side, first, mids):
         out = []
         for f, d in [first] + mids:
@@ -234,20 +250,26 @@ def start_clip(rig, air0):
     def air_leg(side):
         return dict(ThighAz=idle[side + 'ThighAz'] + AIR1[side + 'ThighAzD'], ThighEl=idle[side + 'ThighEl'] + AIR1[side + 'ThighElD'],
                     Knee=idle[side + 'Knee'] + AIR1[side + 'KneeD'], Out=idle[side + 'Out'] + AIR1[side + 'ThighOut'], Ankle=AIR1[side + 'Ankle'])
-    fk = {LEAD: fkkeys(LEAD, (T0, lead0), [(5, dict(ThighAz=40, ThighEl=45, Knee=70, Out=22, Ankle=12)),
-                                           (7.5, dict(ThighAz=22, ThighEl=64, Knee=90, Out=12, Ankle=18)),
-                                           (11, dict(ThighAz=14, ThighEl=77, Knee=98, Out=7, Ankle=21)), (N, air_leg(LEAD))]),
-          TRAIL: fkkeys(TRAIL, (TO, trail0), [(10, dict((k, (trail0[k] + air_leg(TRAIL)[k]) / 2) for k in trail0)),
-                                              (N, air_leg(TRAIL))])}
-    for side in (LEAD, TRAIL):
-        fk[side] = [(0, fk[side][0][1])] + fk[side]
+    fk = fkkeys(LEAD, (T0, lead0), [
+        (5, dict(ThighAz=40, ThighEl=45, Knee=70, Out=22, Ankle=12)),
+        (7.5, dict(ThighAz=22, ThighEl=64, Knee=87, Out=14, Ankle=18)),
+        (11, dict(ThighAz=25, ThighEl=77, Knee=94, Out=4, Ankle=21)), (N, air_leg(LEAD))])
+    fk.insert(0, (0, fk[0][1]))
     def frame(f):
         c = J.controls_at(body, f, lag=SOFT_LAG)
-        for side in (LEAD, TRAIL):
-            c.update(J.controls_at(fk[side], f))
-            c[side + 'LegIK'] = max(0.0, min(1.0, track(ik[side], f)))
+        c.update(J.controls_at(fk, f))
+        c[LEAD + 'LegIK'] = track(lead_ik, f)
+        c['LeftKneePole'] = track([(0,0), (3,-5), (5,-5), (TO,0)], f)
         c[LEAD + 'HeelLift'] = track(heel_lead, f); c[LEAD + 'FootZ'] = lead[min(f, N)][0]
-        g = min(f, TO); c[TRAIL + 'FootZ'], c[TRAIL + 'HeelLift'], c[TRAIL + 'ToeRoll'] = trail[g][:3]
+        c['rootZ'] = push_hips.get(f, c['rootZ'])
+        c[TRAIL + 'LegIK'] = 1
+        # Keep the trailing knee and foot on a single continuous chain after
+        # toe-off. The body rises; the ankle releases gently from its push.
+        release = S.smooth((f - TO) / (N - TO))
+        c['RightKneePole'] = air0['RightKneePole'] * release
+        for k, start, end in zip(('FootZ', 'HeelLift', 'ToeRoll'), trail[min(f, TO)][:3],
+                                 (air0['RightFootZ'], air0['RightHeelLift'], 0)):
+            c[TRAIL + k] = start + (end - start) * release
         # the cape starts its air ripple; the last frames ease onto Jump_Air frame 0 exactly
         c['capeWave'] = 5.0 * S.smooth((f - 9) / (N - 9)); c['capePhase'] = 2 * math.pi * (f - N) / 30
         w = S.smooth((f - 11) / (N - 11))
@@ -257,7 +279,7 @@ def start_clip(rig, air0):
                 c[k] = b if w >= 1 else a + (b - a) * w
         return c
     report = dict(trail={f: [round(x, 5) for x in v] for f, v in trail.items()}, lead={f: [round(x, 5) for x in v] for f, v in lead.items()},
-                  kneeTakeoff=k_take, lead0=lead0, trail0=trail0)
+                  kneeTakeoff=k_take, lead0=lead0)
     return dict(frames=N, frame_fn=frame, report=report)
 
 def land_clip(rig, air0):
@@ -275,57 +297,62 @@ def land_clip(rig, air0):
         out = {k: 0.0 for k in UP}; out.update(d); return out
     body = [
         (0, full({k: AIR1.get(k, 0.0) for k in UP})),
-        (4, full(merged(dict(rootZ=-.05, pitch=10, spineFlex=13, headFlex=-9, yaw=5, spineTwist=2, capeLift=12),
+        (4, full(merged(dict(rootZ=-.045, pitch=10, spineFlex=13, headFlex=-9, yaw=5, spineTwist=2, capeLift=12),
                         A(RightArmAz=55, RightArmEl=45, RightElbow=55, LeftArmAz=100, LeftArmEl=38, LeftElbow=32)))),
         (8, full(dict(rootZ=-.02, pitch=3, spineFlex=4, headFlex=-3, yaw=2, capeLift=2, LeftArmElD=4, RightArmElD=4))),
         (12, full({})), (N, full({})),
     ]
     def track(keys, f): return J.monotone([k[0] for k in keys], [k[1] for k in keys], f)
-    ik = {TRAIL: [(0, 0), (2, 1), (N, 1)], LEAD: [(0, 0), (2.5, 0), (4.5, 1), (N, 1)]}
+    lead_ik = [(0, 0), (1, 0), (3, 1), (N, 1)]
+    left_pole = [(0,0), (4,0), (8,12), (11,12), (N,0)]
+    right_pole = [(0,air0['RightKneePole']), (4,0), (8,-5), (11,-5), (N,0)]
     def air_leg(side):
         return {side + 'ThighAzD': AIR1[side + 'ThighAzD'], side + 'ThighElD': AIR1[side + 'ThighElD'],
                 side + 'KneeD': AIR1[side + 'KneeD'], side + 'ThighOut': AIR1[side + 'ThighOut'], side + 'Ankle': AIR1[side + 'Ankle']}
-    fk = {TRAIL: [(0, air_leg(TRAIL)), (N, air_leg(TRAIL))],
-          LEAD: [(0, air_leg(LEAD)),
+    lead_fk = [(0, air_leg(LEAD)),
                  (2.5, merged(A(LeftThighAz=22, LeftThighEl=55, LeftKnee=70, LeftOut=20), LeftAnkle=12)),
                  (4.5, merged(A(LeftThighAz=idle['LeftThighAz'], LeftThighEl=idle['LeftThighEl'] + 12, LeftKnee=40, LeftOut=idle['LeftOut']), LeftAnkle=0)),
-                 (N, merged(A(LeftThighAz=idle['LeftThighAz'], LeftThighEl=idle['LeftThighEl'] + 12, LeftKnee=40, LeftOut=idle['LeftOut']), LeftAnkle=0))]}
+                 (N, merged(A(LeftThighAz=idle['LeftThighAz'], LeftThighEl=idle['LeftThighEl'] + 12, LeftKnee=40, LeftOut=idle['LeftOut']), LeftAnkle=0))]
     # the hanging boot as it arrives (Jump_Air frame 0), matched by the planted leg
-    P_air = J.build(rig, air0)
-    c0 = J.controls_at(body, 0, lag=SOFT_LAG); c0.update({'LeftLegIK': 1.0, 'RightLegIK': 1.0})
-    m, Pm, err = S.match_plant(rig, soles, c0, TRAIL, P_air)
-    heel0 = m[TRAIL + 'HeelLift']; fx, fy = m[TRAIL + 'FootX'], m[TRAIL + 'FootY']
+    heel0 = air0[TRAIL + 'HeelLift']
     heel_lead = [(0, 15), (3, 15), (7, 0), (N, 0)]
     trail, lead = {}, {}
     for f in range(N + 1):
         c = J.controls_at(body, f, lag=SOFT_LAG); c.update({'LeftLegIK': 1.0, 'RightLegIK': 1.0})
-        # trailing: toe contact where it landed, the heel rolls down over 5 frames, the boot slides
-        # back under the hip only in the recovery (weight already shared)
-        back = smooth01((f - 9) / 5.0)
-        ct = dict(c, **{TRAIL + 'HeelLift': heel0 * (1 - smooth01(f / 5.0)), TRAIL + 'FootX': fx * (1 - back), TRAIL + 'FootY': fy * (1 - back)})
+        c['LeftKneePole'] = track(left_pole, f)
+        c['RightKneePole'] = track(right_pole, f)
+        # The right foot lands at its eventual idle footprint and never skids.
+        ct = dict(c, **{TRAIL + 'HeelLift': heel0 * (1 - smooth01(f / 8.0))})
         ct, P, res, ok = S.plant(rig, soles, ct, TRAIL, ground)
-        trail[f] = (ct[TRAIL + 'FootX'], ct[TRAIL + 'FootY'], ct[TRAIL + 'FootZ'], ct[TRAIL + 'HeelLift'], res)
+        trail[f] = (ct[TRAIL + 'FootZ'], ct[TRAIL + 'HeelLift'], res)
         cl = dict(c, **{LEAD + 'HeelLift': track(heel_lead, f)})
-        hover = ground + (soles.idle[LEAD] - ground) * smooth01((f - 10) / 4.0)
+        # Leave clearance while transferring the raised boot from its FK arc into
+        # the planted chain, then touch down after the right foot has taken the weight.
+        hover = ground + track([(0,.13),(1,.12),(2,.075),(3,.024),(4,0),(10,0),(14,soles.idle[LEAD]-ground)], f)
         cl, P, res, ok = S.plant(rig, soles, cl, LEAD, hover)
         lead[f] = (cl[LEAD + 'FootZ'], cl[LEAD + 'HeelLift'], res)
     def frame(f):
         c = J.controls_at(body, f, lag=SOFT_LAG)
-        for side in (LEAD, TRAIL):
-            c.update(J.controls_at(fk[side], f))
-            c[side + 'LegIK'] = max(0.0, min(1.0, track(ik[side], f)))
-        c[TRAIL + 'FootX'], c[TRAIL + 'FootY'], c[TRAIL + 'FootZ'], c[TRAIL + 'HeelLift'] = trail[f][:4]
+        c.update(J.controls_at(lead_fk, f))
+        c['LeftLegIK'] = track(lead_ik, f)
+        c['RightLegIK'] = 1
+        c['LeftKneePole'] = track(left_pole, f)
+        c['RightKneePole'] = track(right_pole, f)
+        c[TRAIL + 'FootZ'], c[TRAIL + 'HeelLift'] = trail[f][:2]
         c[LEAD + 'FootZ'], c[LEAD + 'HeelLift'] = lead[f][:2]
         # the first frames ease out of Jump_Air frame 0 (air0, the cape's ripple included)
         w = 1 - smooth01(f / 3.0)
         if w > 0:
             for k in set(c) | set(air0):
-                if k.endswith('LegIK') or k.endswith('FootX') or k.endswith('FootY') or k.endswith('FootZ') or k.endswith('HeelLift'): continue
+                if k.endswith('LegIK') or k.endswith('FootX') or k.endswith('FootY') or k.endswith('FootZ') or k.endswith('HeelLift') or k.endswith('KneePole'): continue
                 a = c.get(k, J.DEFAULTS.get(k, 0.0)); b = air0.get(k, J.DEFAULTS.get(k, 0.0))
                 c[k] = a + (b - a) * w
+        # The cloth lags the landing, then settles once the recovering calf is
+        # upright. The brief lift also keeps the hem behind the shin.
+        c['capeLift'] += track([(0,0), (5,3), (8,21), (10,35), (12,40), (13,32), (14,15), (N,0)], f)
         if f == N: return {'legMode': 1}   # Idle_02 frame 0 exactly
         return c
-    report = dict(matchErr=err, heel0=heel0, footXY=(fx, fy), trail={f: [round(x, 5) for x in v] for f, v in trail.items()},
+    report = dict(heel0=heel0, trail={f: [round(x, 5) for x in v] for f, v in trail.items()},
                   lead={f: [round(x, 5) for x in v] for f, v in lead.items()})
     return dict(frames=N, frame_fn=frame, report=report)
 

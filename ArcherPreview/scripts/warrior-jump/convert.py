@@ -1,14 +1,14 @@
 # Convert Blender armature-space pose dumps of the jump clips into glTF node-local TRS keys
 # for the game's warrior-v2 rig, validate against the shipped Idle_02, compact and write JSON.
-# Usage: python3 convert.py <warrior-v2 .gltf> <pose_dump.json from Blender> <out .json>
+# Usage: python3 convert.py <warrior-v2 .gltf> <pose_dump.json or .json.gz> <out .json>
 # (the dump: armature-space pose matrices of every bone per frame, plus Idle_02 frames 0/37/74
 #  for the axis/bone-roll calibration and its validation; see the Blender session notes)
 import json, os, sys, numpy as np
 from scipy.spatial.transform import Rotation as R
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from gltf_pose import GLTF, pose_from_anim, world, mat
+from gltf_pose import GLTF, pose_from_anim, world, mat, read_pose_dump
 MODEL, DUMP, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
-G = GLTF(MODEL); D = json.load(open(DUMP))
+G = GLTF(MODEL); D = read_pose_dump(DUMP)
 bones = D['bones']; bidx = [G.idx[b] for b in bones]
 C = np.array([[1, 0, 0, 0], [0, 0, -1, 0], [0, 1, 0, 0], [0, 0, 0, 1]], float)   # glTF (Y up) -> Blender (Z up)
 Ci = np.linalg.inv(C)
@@ -86,5 +86,7 @@ data = {'format': 'moonforest-authored-clips-1', 'rig': 'warrior-v2', 'sourceCon
         'note': 'Authored in Blender on the shipped rig (blender-workbench projects/violet-vanguard-jump). frames: 60 fps key frames; values: flat glTF node-local translation xyz (m) or rotation xyzw per key; linear between keys.',
         'clips': clips}
 txt = json.dumps(data, separators=(',', ':')) + '\n'
-open(OUT, 'w').write(txt); print('bytes', len(txt))
+with open(OUT, 'w', encoding='utf-8', newline='\n') as output:
+    output.write(txt)
+print('bytes', len(txt))
 json.dump({'validation': val, 'stats': stats}, open(OUT + '.report.json', 'w'), indent=1)

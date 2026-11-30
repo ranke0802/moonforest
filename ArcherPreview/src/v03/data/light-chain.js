@@ -19,11 +19,8 @@ export const CHAIN_RULES=Object.freeze({
  returnSpeed:40,      // m/s, coming back
  wrap:.16,            // the chain takes hold of a foe before anything moves
  bite:.06,            // ... of a tree, a rock, a wall or the ground
- // Weight comparison: foe weight / player weight.
- lighter:.8,heavier:1.25,
- pullTo:1.6,          // a lighter foe stops this far in front of the player
- zipTo:1.4,           // the player stops this far from a heavier foe
- meetGap:1.5,         // close weights: both move and stop this far apart
+ meetGap:1.5,         // body-centre separation at the end of a mutual pull, unless their radii need more
+ zipTo:1.4,           // clearance when approaching an immovable foe
  pullSpeed:15,zipSpeed:20,minMove:.12,maxMove:1.6,
  hookStop:.8,         // a hooked point: the warrior stops this far before it
  hookArc:.45,         // metres of lift at the middle of a flight along the ground
@@ -51,16 +48,17 @@ export const CHAIN_BIND=Object.freeze({
 });
 const BOSSES=new Set(['wolf','alpha-wolf','hobgoblin-boss','hobgoblin','ghoul-warrior','elena','mourning-elena']);
 
-// Weight (kg) and where the chain holds (metres above the feet) per kind.
+// Gameplay masses in kg, and binding heights in metres. Ordinary wolves use the requested 30 kg;
+// the hobgoblin is the 200 kg heavyweight. Other creatures keep their species balance values.
 const row=(weight,height)=>Object.freeze({weight,height});
 export const CHAIN_WEIGHTS=Object.freeze({
  fox:row(12,.3),
- 'gray-wolf':row(45,.55),'stylized-wolf':row(45,.55),'wolf-2':row(45,.55),'wolf-3':row(45,.55),
+ 'gray-wolf':row(30,.55),'stylized-wolf':row(30,.55),'wolf-2':row(30,.55),'wolf-3':row(30,.55),
  'black-wolf':row(60,.6),'corrupted-wolf':row(60,.6),
  wolf:row(95,.7),'alpha-wolf':row(95,.7),
  boar:row(110,.55),'wild-boar':row(110,.55),
  goblin:row(40,.8),'hooded-goblin':row(40,.8),'goblin-warrior':row(45,.8),'goblin-archer':row(38,.8),'goblin-shaman':row(35,.8),
- hobgoblin:row(190,1.3),'hobgoblin-boss':row(190,1.3),
+ hobgoblin:row(200,1.3),'hobgoblin-boss':row(200,1.3),
  zombie:row(70,1.1),'ghoul-warrior':row(140,1.2),
  bear:row(320,1.1),'guardian-bear':row(320,1.1),'black-bear':row(360,1.1),'corrupted-bear':row(360,1.1),
  // Elena is held up by her own power: whatever the player wears, the player goes to her.
@@ -80,9 +78,7 @@ function unknownRow(foe){
  return value;
 }
 
-// The warrior: a base weight and what the worn armour adds (the chain itself weighs nothing).
-export const CHAIN_PLAYER=Object.freeze({base:78,armor:Object.freeze({'leather-coat':4,'hunter-coat':6,'guard-armor':12})});
-export function playerWeight(armor=null){return CHAIN_PLAYER.base+(CHAIN_PLAYER.armor[armor]??0);}
+export const CHAIN_PLAYER_KG=47;
 
 // The kind a foe goes by here: the story's own name first (the cave's black beasts are tinted
 // plains models), then a regular wolf variant, an actor definition ('fox.r1' -> 'fox'), the
@@ -104,10 +100,3 @@ export const foeWeight=foe=>chainRow(foe).weight;
 export const foeHoldHeight=foe=>chainRow(foe).height;
 export function foeBind(foe){const kind=chainKind(foe);return Object.hasOwn(CHAIN_BIND,kind)?CHAIN_BIND[kind]:CHAIN_BIND.default;}
 export const foeBeat=foe=>BOSSES.has(chainKind(foe))?CHAIN_RULES.bossBeat:CHAIN_RULES.beat;
-
-// Who moves: 'foe' (it is yanked to the player), 'player' (the player is pulled to it) or
-// 'meet' (both, to the middle).
-export function pullMover(player,foe,rules=CHAIN_RULES){
- const ratio=foe/Math.max(1e-6,player);
- return ratio<rules.lighter?'foe':ratio>rules.heavier?'player':'meet';
-}

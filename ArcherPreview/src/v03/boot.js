@@ -202,7 +202,7 @@ export function setupV03(api){
  // The Chain of Light (light-chain.js) in the shield slot: built for the map while it is worn in play
  // (its shader is prepared then: equipping it, or behind the loading picture of a map trip), released
  // on unequip, on leaving the map and on dispose. The shield button's HUD follows it (chain-hud.js).
- let lightChain=null,chainScene=null,chainCave=false,chainFailedScene=null,offhand=null,offhandArmor=null;
+ let lightChain=null,chainScene=null,chainCave=false,chainFailedScene=null,offhand=null;
  const chainHud=createChainHud(root);
  const chainWanted=()=>!state.disposed&&state.screen==='play'&&TOWN_ITEMS[offhand]?.chain===true;
  // No throw or aim in a cutscene, a dialogue or behind a gate (riding: main.js dismounts first).
@@ -217,7 +217,7 @@ export function setupV03(api){
     getHand:()=>battle?.playerNodes?.['mixamorig:LeftHand']??null,getCamera:()=>api.world?.camera??null,
     lockFoe:()=>combatTarget.chainFoe??combatTarget.foe,noteFoe:foe=>combatTarget.note('enemy',foe),
     findScenery:(world,origin,fx,fz,range,cosHalf)=>findSceneryHook(world,origin,fx,fz,{range,cosHalf}),
-    constrainPlayer:api.constrainPlayer??null,playerRadius:()=>api.playerRadius?.()??.34,armor:()=>offhandArmor,
+    constrainPlayer:api.constrainPlayer??null,playerRadius:()=>api.playerRadius?.()??.34,
     feel:()=>combatFeel.chain(),sound:(cue,options)=>api.playSound?.(cue,options)});
    chainScene=scene;chainCave=cave;
    // A guard held when the chain went on is let go: the shield is no longer there.
@@ -849,16 +849,16 @@ export function setupV03(api){
   // prologue's own animation get the frame time.
   prepareGreatAttack,greatAttackFrame,resetGreatAttackFx,prepareHitMarks,
   // main.js, each warrior frame after the strike sample: the plain heavy's landing leaves a sword mark.
-  strikeFrame(result,blade,feet,heading,attackBonus=0){
+  strikeFrame(result,blade,feet,heading,attackBonus=0,strikeLift=0){
    if(state.screen!=='play'||story.sceneActive)return;
    if(hitMarks){hitMarks.strike(result,blade,feet,heading);if(hitMarks.active)hitMap=api.world?.mapId??null;}
    // Sword wave: every normal swing sends one at its contact moment (any grounded state).
    const level=waveLevel();
    if(level>0&&(!swordWave||swordWave.scene!==api.world?.scene))prepareSwordWave(level);
-   if(swordWave?.strike(result,blade,feet,heading,level,attackBonus))waveMap=api.world?.mapId??null;
+   if(swordWave?.strike(result,blade,feet,heading,level,attackBonus,strikeLift))waveMap=api.world?.mapId??null;
   },
   // The shield slot (town-services apply): the Chain of Light takes the shield button.
-  setOffhand(id,armor=null){offhand=id??null;offhandArmor=armor??null;syncChain();},
+  setOffhand(id){offhand=id??null;syncChain();},
   get chainEquipped(){return !!lightChain?.equipped;},
   // main.js, the shield button with the chain worn. A tap (the button activated from the keyboard):
   // true when a throw began. press/release/cancel: the held button (F, the touch button); a press

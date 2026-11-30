@@ -136,7 +136,13 @@ export function createStrikeWhip({scene}){
   }
  }
  const observer=scene.onBeforeAnimationsObservable.add(restore);
- function refresh(){for(let i=0;i<branch.length;i++){const node=branch[i];node.markAsDirty?.();node.computeWorldMatrix(true);}}
+ function refresh(){
+  // The chest dirties its descendants. Refresh once in parent order so each
+  // hand sees the modified spine without recomputing all of its ancestors.
+  branch[0].markAsDirty();
+  branch[0].computeWorldMatrix(true);
+  for(let i=1;i<branch.length;i++)branch[i].computeWorldMatrix();
+ }
 
  function limitElbows(weight){
   let changed=false;

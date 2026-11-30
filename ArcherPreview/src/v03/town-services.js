@@ -23,7 +23,7 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
    lastGear=s.equipped.sword+'/'+s.equipped.shield;appliedTo=e;
   }
   // The shield slot may hold the Chain of Light (boot.js, light-chain.js); the armour sets the warrior's weight.
-  world.v03?.setOffhand?.(s.equipped.shield,s.equipped.armor);
+  world.v03?.setOffhand?.(s.equipped.shield);
   levelBonus=levelAttack(economy.progression.level);
   const b=battle();if(b){b.combat.defense=economy.defense;fitHealth(b.combat);}
   const c=controls();

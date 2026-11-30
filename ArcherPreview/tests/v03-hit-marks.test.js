@@ -215,13 +215,16 @@ test('making and releasing hit marks four times leaves the scene as it was',asyn
  caveFogFallback(scene).getInternalTexture().isReady=true; // scene-lifetime sampler, made once
  const count=()=>[scene.meshes.length,scene.materials.length,scene.textures.length,scene.geometries.length,scene.transformNodes.length,scene.onDisposeObservable.observers.length];
  const before=count();let time=0;const refs=[];
- for(let round=0;round<4;round++){
+ async function markAndRelease(){
   const fx=createHitMarks({scene,ground:()=>0,now:()=>time});
   await fx.preparation;
   fx.mark({x:0,y:0,z:0},0);fx.flash('heavy',0,1,1);scene.render();time+=100;fx.tick();
   refs.push(new WeakRef(fx.meshes[0]),new WeakRef(fx.meshes[1]));
   fx.dispose();
   assert.ok(fx.meshes.every(mesh=>mesh.isDisposed()));
+ }
+ for(let round=0;round<4;round++){
+  await markAndRelease();
   // Babylon removes observers on the next task.
   await new Promise(resolve=>setTimeout(resolve,5));
   assert.deepEqual(count(),before,'round '+round);
@@ -236,7 +239,7 @@ test('making and releasing hit marks four times leaves the scene as it was',asyn
 
 test('main.js reports every warrior frame after the strike sample, and boot wires and releases the effect',()=>{
  const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
- const hook=main.indexOf('world.v03?.strikeFrame?.(combatResult,sample?.blade??null,actor.position,strikeHeading(combatResult.state),attackBonus)');
+ const hook=main.indexOf('world.v03?.strikeFrame?.(combatResult,sample?.blade??null,actor.position,strikeHeading(combatResult.state),attackBonus,strikeLift)');
  assert.ok(hook>0);
  assert.ok(hook>main.indexOf('const cast=combatResult.greatAttack;')&&hook<main.indexOf('const bossStop=isV2()?boss.poseAndContacts'),'after Starfall takes the sample, before contacts');
  const boot=readFileSync(new URL('../src/v03/boot.js',import.meta.url),'utf8');

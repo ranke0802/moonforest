@@ -25,6 +25,7 @@
     "mourning-motion": "Sources/actors/mourning-motion",
     "blacksmith-npc": "Sources/actors/blacksmith-npc",
     "warrior-dodge": "Sources/actors/warrior/animation/dodge",
+    "warrior-jump": "Sources/actors/warrior/animation/jump",
     "warrior-knockdown": "Sources/actors/warrior/animation/knockdown",
     "training-authoring": "Sources/training/blender/environment",
     "training-root": "Sources/training",
@@ -48821,11 +48822,24 @@
         "v03-portraits"
       ],
       "status": "bundled"
+    },
+    {
+      "id": "file:Sources/actors/warrior/animation/jump/pose-dump-r14.json.gz",
+      "path": "Sources/actors/warrior/animation/jump/pose-dump-r14.json.gz",
+      "bytes": 1342322,
+      "sha256": "e201fff36a01c0a455e3ed495ab6734ff513d97b71343d482b284fe68e21f9f5",
+      "origins": [
+        "MoonForest warrior jump r14 Blender armature-space export, 60 fps including Idle_02 calibration"
+      ],
+      "requiredBy": [
+        "ArcherPreview/scripts/warrior-jump/convert.py"
+      ],
+      "status": "bundled"
     }
   ],
   "summary": {
-    "files": 3754,
-    "bytes": 14021525164,
+    "files": 3755,
+    "bytes": 14022867486,
     "missing": [],
     "layoutDuplicates": 44
   },

@@ -88,11 +88,11 @@ function throwAt(kind,z,radius){
 }
 
 test('on the shipped rig the chain runs from the left hand to the foe for the whole bind, wrapped rings included',()=>{
- for(const [kind,z,radius,mover] of [['goblin-warrior',7,.34,'foe'],['goblin-warrior',2.5,.34,'foe'],['bear',6,.7,'player']]){
+ for(const [kind,z,radius] of [['goblin-warrior',7,.34],['goblin-warrior',2.5,.34],['bear',6,.7]]){
   const r=throwAt(kind,z,radius);
   console.log(`${kind} at ${z} m: chain drawn ${r.frames} frames (${(r.frames*DT).toFixed(2)} s) from frame ${r.first}, rings ${r.ringFrames} frames, hand gap ${r.worst.toFixed(3)} m, phases ${[...r.phases].join(' ')}`);
   for(const phase of ['out','bite','bound'])assert.ok(r.phases.has(phase),kind+' '+z+': '+phase);
-  assert.equal(r.mover,mover,kind+' mover');
+  assert.equal(r.mover,'both');assert.ok(r.end.foe.z<z&&r.end.player.z>0,kind+' moved both bodies');
   assert.ok(r.worst<LINK_PITCH,'the chain leaves from the hand drawn this frame: '+r.worst.toFixed(3));
   assert.ok(r.frames*DT>=.6,'seen at least 0.6 s, even at arm\'s length: '+(r.frames*DT).toFixed(2));
   assert.ok(r.ringFrames*DT>=.4,'wrapped while bound: '+(r.ringFrames*DT).toFixed(2));

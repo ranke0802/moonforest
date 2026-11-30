@@ -61,7 +61,7 @@ export class WarriorV2Controller {
       if(j.phase!=='air'||!(this.doubleJumpLevel>0)||j.doubleUsed||j.plunge||this.staggerRemaining>0)return false;
       if(!this.spendStamina('doubleJump',JUMP.stamina.doubleJump))return false;
       const x=Number.isFinite(direction?.x)?direction.x:j.inputMagnitude>.08?j.inputX:j.headingX,z=Number.isFinite(direction?.z)?direction.z:j.inputMagnitude>.08?j.inputZ:j.headingZ;
-      j.startDouble(x,z);return 'double';
+      j.startDouble(x,z,this.jumpGroundSpeed());return 'double';
     }
     // A raised guard goes up with the warrior (air guard); other actions buffer the press.
     if(this.staggerRemaining>0||(this.action&&!this.shieldPending&&!this.guarding)){j.buffer=JUMP.bufferSeconds;return 'buffered';}
@@ -341,7 +341,7 @@ export class WarriorV2Controller {
     if(j.flying){
       const locked=this.staggerRemaining>0||this.knockedDown||j.plunge;
       // Carried by the Chain of Light: the chain sets the velocity (no steering, no drag).
-      if(!j.carried&&!locked&&!j.flipping)j.steer(dt,this.jumpGroundSpeed());
+      if(!j.carried&&!locked)j.steer(dt,this.jumpGroundSpeed());
       else if(!j.carried&&!j.plunge){const k=Math.exp(-4*dt);j.vx*=k;j.vz*=k;}
       j.advanceFlip(dt,!!this.action);
       // Heavy held in the air: the plunge as soon as the hold is long enough.

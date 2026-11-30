@@ -207,7 +207,7 @@ export function createJumpPose({scene,actor,lift,nodes,animator,mapId=()=>null})
   // Hips drop that keeps the feet on the ground for a hip/knee bend (radians).
   const drop=(hip,knee)=>Math.max(0,thigh+shin-(thigh*Math.cos(hip)+shin*Math.cos(knee-hip)));
   // Shown (eased) values; the targets come from the jump phase every frame.
-  let hipAngle=0,kneeAngle=0,splay=0,armWeight=0,contact=0,shownFlip=0;
+  let hipAngle=0,kneeAngle=0,splay=0,armWeight=0,contact=0,shownFlip=0,trailingLeg=1;
   const ease=(value,target,k)=>{const out=value+(target-value)*k;return Math.abs(out-target)<1e-4?target:out;};
   function plan(result,dt){
     let hip=0,knee=0,out=0,arm=0,ground=1;
@@ -225,6 +225,7 @@ export function createJumpPose({scene,actor,lift,nodes,animator,mapId=()=>null})
     }
     // A capture hands the body to the grab at once; everything else eases.
     const k=result?.captured?1:1-Math.exp(-JUMP_POSE.blendRate*Math.max(0,dt));
+    trailingLeg=ease(trailingLeg,v?.phase==='air'&&!v.flipping ? .2 : 1,k);
     hipAngle=ease(hipAngle,hip*DEG,k);kneeAngle=ease(kneeAngle,knee*DEG,k);splay=ease(splay,out*DEG,k);contact=ease(contact,ground,k);
     // A strike or guard takes the arms back within its first frames, then never touches them.
     if(acting&&(result.actionElapsed??0)>=JUMP_POSE.armReleaseSeconds)armWeight=0;
@@ -267,8 +268,13 @@ export function createJumpPose({scene,actor,lift,nodes,animator,mapId=()=>null})
       if(v.phase==='crouch'&&clips.jumpStart)return show('jumpStart',v.phaseTime,false,.05);
       if(v.phase==='air'){
         if(v.flipping&&clips.jumpFlip)return show('jumpFlip',v.flipProgress*duration('jumpFlip'),false,.06);
-        if(clips.jumpStart&&JUMP.crouchSeconds+v.airTime<duration('jumpStart'))return show('jumpStart',JUMP.crouchSeconds+v.airTime,false,.05);
-        if(clips.jumpAir){const d=duration('jumpAir');return show('jumpAir',d>0?v.airTime%d:0,true,.1);}
+        const elapsed=JUMP.crouchSeconds+v.airTime;
+        const startLength=clips.jumpStart?duration('jumpStart'):0;
+        if(!v.carried&&elapsed<startLength)return show('jumpStart',elapsed,false,.05);
+        if(clips.jumpAir){
+          const d=duration('jumpAir'),airClock=Math.max(0,elapsed-startLength);
+          return show('jumpAir',d>0?airClock%d:0,true,.1);
+        }
       }
       if(v.phase==='land'&&clips.jumpLand)return show('jumpLand',Math.min(duration('jumpLand'),v.phaseTime),false,.06);
       return null;
@@ -335,14 +341,15 @@ export function createJumpPose({scene,actor,lift,nodes,animator,mapId=()=>null})
           position(hipNode,pointA);position(kneeNode,pointB);pointB.subtractToRef(pointA,segment);
           const flexed=Math.atan2(Vector3.Dot(segment,forward),-Vector3.Dot(segment,up));
           const outward=Math.atan2(leg.side*Vector3.Dot(segment,lateral),-Vector3.Dot(segment,up));
-          const hip=Math.max(0,Math.min(hipAngle,JUMP_ROM.hipFlex*DEG-Math.max(0,flexed)));
+          const legWeight=leg.side>0?trailingLeg:1;
+          const hip=Math.max(0,Math.min(hipAngle*legWeight,JUMP_ROM.hipFlex*DEG-Math.max(0,flexed)));
           const out=Math.max(0,Math.min(splay,JUMP_ROM.hipSplay*DEG-Math.max(0,outward)));
           keep(leg.hip);rotateWorld(hipNode,lateral,-hip);
           // Knees a little apart (the right leg outward is +, the left -).
           if(out>1e-4)rotateWorld(hipNode,forward,leg.side*out);
           hipNode.computeWorldMatrix(true);
           // Knee: flexion only (never past straight the other way), at most JUMP_ROM.kneeFlex in total.
-          let knee=kneeAngle;
+          let knee=kneeAngle*legWeight;
           if(leg.foot){position(hipNode,pointA);position(kneeNode,pointB);position(leg.foot,pointC);pointB.subtractToRef(pointA,segment);pointC.subtractToRef(pointB,next);knee=Math.max(0,Math.min(knee,JUMP_ROM.kneeFlex*DEG-between(segment,next)));}
           if(knee>1e-4){keep(leg.knee);rotateWorld(kneeNode,lateral,knee);}
           const branch=leg.hip.branch;for(let n=0;n<branch.length;n++){branch[n].markAsDirty();branch[n].computeWorldMatrix();}

@@ -9,7 +9,7 @@ import {parseHTML} from 'linkedom';
 import {createLightChain,pickChainTarget,planPull,createChainVisual,LINK_PITCH,LINK} from '../src/v03/light-chain.js';
 import {castChainRay,cameraRay,chainSpan,terrainCrossing} from '../src/v03/chain-ray.js';
 import {createChainHud} from '../src/v03/chain-hud.js';
-import {CHAIN_RULES,CHAIN_WEIGHTS,chainKind,foeWeight,foeBind,foeHoldHeight,knownChainKind,playerWeight,pullMover} from '../src/v03/data/light-chain.js';
+import {CHAIN_RULES,CHAIN_PLAYER_KG,chainKind,foeWeight,foeBind,foeHoldHeight,knownChainKind} from '../src/v03/data/light-chain.js';
 import {WarriorV2Controller,V2_STAMINA_COST} from '../src/warrior-v2.js';
 import {JUMP} from '../src/v03/warrior-jump.js';
 import {BossEncounter} from '../src/boss-encounter.js';
@@ -199,42 +199,75 @@ test('a thrown chain is drawn from the left hand to the foe the whole bind; the 
  }finally{s.engine.dispose();}
 });
 
-test('weights: goblins come to the warrior, bears pull the warrior to them, close weights meet; the bind lasts a beat after',()=>{
- const me=playerWeight('leather-coat');assert.equal(me,82);
- assert.equal(pullMover(me,CHAIN_WEIGHTS.fox.weight),'foe');assert.equal(pullMover(me,CHAIN_WEIGHTS['gray-wolf'].weight),'foe');
- assert.equal(pullMover(me,CHAIN_WEIGHTS.zombie.weight),'meet');assert.equal(pullMover(me,CHAIN_WEIGHTS.wolf.weight),'meet');
- assert.equal(pullMover(me,CHAIN_WEIGHTS.boar.weight),'player');assert.equal(pullMover(me,CHAIN_WEIGHTS.bear.weight),'player');
- assert.equal(pullMover(playerWeight('guard-armor'),CHAIN_WEIGHTS.zombie.weight),'foe','heavier armour pulls a zombie in');
+test('a throw moves both bodies in inverse proportion to mass on every pulling frame',()=>{
+ assert.equal(CHAIN_PLAYER_KG,47);
+ assert.equal(foeWeight({kind:'gray-wolf'}),30);assert.equal(foeWeight({kind:'hobgoblin-boss'}),200);
  assert.equal(chainKind({kind:'wolf',summonKind:'gray-wolf'}),'gray-wolf');assert.equal(chainKind({kind:'wolf',actorDefinitionId:'fox.r1'}),'fox');
  assert.equal(chainKind({kind:'wolf',summonKind:'gray-wolf',chainKind:'corrupted-wolf'}),'corrupted-wolf');assert.equal(chainKind({kind:'elena',phase:2}),'mourning-elena');
- assert.equal(foeBind({kind:'elena'}),0,'Elena is not bound');assert.ok(foeBind({kind:'hobgoblin-boss'})<foeBind({kind:'zombie'}),'bosses are bound shorter');
- for(const [kind,mover,end,radius] of [['goblin-warrior','foe',1.6,.34],['fox','foe',1.6,.5],['bear','player',1.4,.7],['zombie','meet',1.5,.5]]){
-  const s=stage(),foe=foeAt(s,{kind,z:7,radius}),{chain}=chainFor(s,{foes:[foe],armor:()=>'leather-coat'});
+ assert.equal(foeBind({kind:'elena'}),0);assert.ok(foeBind({kind:'hobgoblin-boss'})<foeBind({kind:'zombie'}));
+ const trials=[['gray-wolf',30,.5],['hobgoblin-boss',200,.85],['equal-weight-fixture',47,.34*Math.cbrt(47/40)],['fox',12,.3],['bear',320,.7]];
+ for(const [kind,mass,radius] of trials){
+  const s=stage(),foe=foeAt(s,{kind,z:7,radius}),{chain}=chainFor(s,{foes:[foe]});
   try{
-   chain.equip(true);assert.equal(chain.tap(),true,kind);
-   let seen=null,bound=false;
-   for(let i=0;i<300;i++){frame(s,chain,[foe]);seen??=chain.inspect().mover;if(chain.phase==='bound'){bound=true;break;}if(chain.phase==='idle'&&i>20)break;}
-   assert.equal(seen,mover,kind+' mover');
+   chain.equip(true);assert.equal(chain.tap(),true);let moving=0;
+   for(let i=0;i<150;i++){
+    frame(s,chain,[foe]);const advance=s.player.position.z,retreat=7-foe.actor.position.z;
+    assert.ok(Math.abs(47*advance-mass*retreat)<1e-5,kind+' centre of mass at frame '+i);
+    if(advance>0&&retreat>0)moving++;
+    assert.equal(s.controller.jump.carried,false,'ground pulls keep feet grounded');
+    if(chain.phase==='bound')break;
+   }
    const gap=flatDistance(s.player.position,foe.actor.position);
-   assert.ok(Math.abs(gap-end)<.08,`${kind} ends ${end} m apart (${gap.toFixed(3)})`);
-   if(mover==='foe')assert.ok(flatDistance(s.player.position,{x:0,z:0})<.01,'the player stays');
-   if(mover==='player')assert.ok(flatDistance(foe.actor.position,{x:0,z:7})<.01,'the foe stays');
-   if(mover==='meet')assert.ok(Math.abs((s.player.position.z+foe.actor.position.z)/2-3.5)<.08,'they meet in the middle');
-   assert.ok(bound,kind+': bound after the pull');assert.ok(foe.externalHold>0,'the foe stays bound a short beat after the pull');
-   frame(s,chain,[foe]);frame(s,chain,[foe]);
-   assert.notEqual(s.controller.action?.state,'chainThrow','control returns after the pull');
-   assert.ok(chain.visual.shownLinks>0,'the chain is still on it');
+   assert.ok(moving>3);assert.ok(Math.abs(gap-CHAIN_RULES.meetGap)<1e-6,kind+' final clearance');
+   assert.equal(chain.phase,'bound');assert.equal(chain.inspect().mover,'both');
+   assert.ok(foe.externalHold>0);frame(s,chain,[foe]);frame(s,chain,[foe]);
+   assert.notEqual(s.controller.action?.state,'chainThrow');assert.ok(chain.visual.shownLinks>0);
    run(s,chain,[foe],2);assert.equal(chain.phase,'idle');assert.equal(foe.externalHold,0);
-   assert.equal(s.controller.jump.carried,false,'nothing carries the warrior');
-   chain.dispose();
-  }finally{s.engine.dispose();}
+  }finally{chain.dispose();s.engine.dispose();}
  }
- const plan=planPull({player:{x:0,z:0},foe:{x:0,z:5},playerRadius:.34,foeRadius:1.4,playerWeight:82,foeWeight:320});
- assert.ok(Math.abs(plan.playerTo.z-(5-(.34+1.4+.15)))<1e-9,'never inside a big body');
+ const large=planPull({player:{x:0,z:0},foe:{x:3,z:4},playerRadius:.34,foeRadius:1.4,foeWeight:320});
+ assert.ok(Math.abs(flatDistance(large.playerTo,large.foeTo)-(.34+1.4+.15))<1e-9,'never inside a big body');
 });
 
-test('every foe the game spawns has a weight: goblins are pulled in, bears pull the warrior; an unknown kind weighs its body',()=>{
- const me=playerWeight(null),known=[];
+test('air throws still pull both bodies; a paused pull stays still, and losing the foe releases the warrior',()=>{
+ const s=stage(),foe=foeAt(s,{kind:'gray-wolf',z:12}),{chain}=chainFor(s,{foes:[foe]});
+ try{
+  chain.equip(true);s.controller.jump.carry(3);s.controller.jump.uncarry();s.lift.position.y=3;
+  aimAt(s,{x:0,y:foeHoldHeight(foe),z:12},new Vector3(0,4.2,0));
+  assert.ok(chain.tap());assert.equal(chain.target.foe,foe);
+  for(let i=0;i<45&&s.player.position.z===0;i++)frame(s,chain,[foe]);
+  assert.equal(chain.flying,true);assert.ok(foe.actor.position.z<12&&s.player.position.z>0);
+  assert.ok(Math.abs(47*s.player.position.z-30*(12-foe.actor.position.z))<1e-5);
+  const px=s.player.position.z,fz=foe.actor.position.z,charge=s.controller.stamina;
+  for(let i=0;i<12;i++)frame(s,chain,[foe],0);
+  assert.equal(s.player.position.z,px);assert.equal(foe.actor.position.z,fz);assert.equal(s.controller.stamina,charge);
+  foe.active=false;frame(s,chain,[foe]);
+  assert.equal(chain.flying,false);assert.equal(s.controller.jump.carried,false);
+  assert.equal(s.player.position.z,px);assert.equal(foe.actor.position.z,fz);
+  chain.reset();assert.equal(foe.externalHold,0);
+ }finally{chain.dispose();s.engine.dispose();}
+});
+
+test('a bound boss at long range completes both shares inside its brief bind',()=>{
+ const s=stage(),foe=foeAt(s,{kind:'hobgoblin-boss',z:14,radius:.9}),{chain}=chainFor(s,{foes:[foe]});s.player.position.z=-14;
+ try{
+  chain.equip(true);assert.ok(chain.tap());run(s,chain,[foe],4,()=>chain.phase==='bound');
+  assert.equal(chain.phase,'bound');assert.ok(Math.abs(s.player.position.z+1.5-foe.actor.position.z)<1e-6);
+  assert.ok(Math.abs(47*(s.player.position.z+14)-200*(14-foe.actor.position.z))<1e-5);
+ }finally{chain.dispose();s.engine.dispose();}
+});
+
+test('an immovable Elena stays at her spell and only the warrior is pulled',()=>{
+ const s=stage(),foe=foeAt(s,{kind:'elena',z:7}),{chain}=chainFor(s,{foes:[foe]});foe.engaged=true;
+ try{
+  chain.equip(true);assert.ok(chain.tap());run(s,chain,[foe],3);
+  assert.equal(foe.actor.position.z,7);assert.equal(foe.externallyHeld,false);
+  assert.ok(Math.abs(s.player.position.z-(7-CHAIN_RULES.zipTo))<1e-5);
+ }finally{chain.dispose();s.engine.dispose();}
+});
+
+test('every foe the game spawns has a weight; an unknown kind weighs its body',()=>{
+ const known=[];
  for(const kind of Object.keys(CHAPTER_COMBAT)){assert.ok(CHAPTER_MONSTER_MODELS[kind],kind);known.push({kind});}
  for(const id of Object.keys(ACTOR_DEFINITIONS))if(ACTOR_DEFINITIONS[id].category!=='npc')known.push({kind:'wolf',actorDefinitionId:id});
  known.push({kind:'bear'},{kind:'goblin'},{kind:'wolf'},{kind:'elena',phase:1},{kind:'elena',phase:2});
@@ -242,14 +275,14 @@ test('every foe the game spawns has a weight: goblins are pulled in, bears pull 
  known.push({kind:'wolf',actorDefinitionId:'gray-wolf.r1',chainKind:'corrupted-wolf'},{kind:'bear',actorDefinitionId:'guardian-bear.standard',chainKind:'corrupted-bear'});
  for(const foe of known)assert.ok(knownChainKind(foe),'a weight for '+JSON.stringify(foe)+' -> '+chainKind(foe));
  for(const foe of [{kind:'goblin'},{kind:'goblin-warrior'},{kind:'goblin-archer'},{kind:'goblin-shaman'},{kind:'wolf',actorDefinitionId:'hooded-goblin.standard'}])
-  assert.equal(pullMover(me,foeWeight(foe)),'foe',chainKind(foe)+' comes to the warrior');
+  assert.ok(foeWeight(foe)<CHAIN_PLAYER_KG,chainKind(foe)+' moves farther than the warrior');
  for(const foe of [{kind:'bear'},{kind:'wolf',actorDefinitionId:'guardian-bear.standard'},{kind:'bear',chainKind:'corrupted-bear'},{kind:'hobgoblin-boss'}])
-  assert.equal(pullMover(me,foeWeight(foe)),'player',chainKind(foe)+' pulls the warrior');
+  assert.ok(foeWeight(foe)>CHAIN_PLAYER_KG,chainKind(foe)+' moves less than the warrior');
  const warn=console.warn;let warned=0;console.warn=()=>warned++;
  try{
   const small={kind:'imp',radius:.3},big={kind:'troll',radius:1.1};
   assert.equal(knownChainKind(small),false);
-  assert.equal(pullMover(me,foeWeight(small)),'foe','a small unknown body is pulled in');assert.equal(pullMover(me,foeWeight(big)),'player','a big one pulls the warrior');
+  assert.ok(foeWeight(small)<CHAIN_PLAYER_KG);assert.ok(foeWeight(big)>CHAIN_PLAYER_KG);
   assert.equal(foeWeight(small),foeWeight(small));assert.ok(warned>=1&&warned<=2,'reported once per kind');
  }finally{console.warn=warn;}
 });
@@ -271,15 +304,15 @@ test('a tap at a tree or rock: the warrior flies to the hooked point along the g
 
 test('navigation blocks the pull path: nobody ends inside a tree, rock or wall',()=>{
  // A low rock: the chain flies over it (sight ignores obstacles under 1 m), bodies cannot pass it.
- for(const [kind,mover] of [['fox','foe'],['bear','player'],['zombie','meet']]){
+ for(const kind of ['fox','bear','zombie']){
   const rock={id:'rock',x:0,z:4,radius:.9,height:.6};
   const s=stage({obstacles:[rock]}),foe=foeAt(s,{kind,z:8}),{chain}=chainFor(s,{foes:[foe]});
   try{
    chain.equip(true);assert.equal(chain.tap(),true);run(s,chain,[foe],4);
    assert.ok(s.navigation.free(s.player.position,.34),kind+': the warrior is outside the rock '+JSON.stringify(s.player.position));
    assert.ok(s.navigation.free(foe.actor.position,foe.radius),kind+': the foe is outside the rock '+JSON.stringify(foe.actor.position));
-   if(mover!=='player')assert.ok(foe.actor.position.z>4,'the foe is stopped on its side');
-   if(mover!=='foe')assert.ok(s.player.position.z<4,'the warrior is stopped on his side');
+   assert.ok(foe.actor.position.z>4&&foe.actor.position.z<8,'the foe moved and stayed on its side');
+   assert.ok(s.player.position.z<4&&s.player.position.z>0,'the warrior moved and stayed on her side');
    assert.equal(chain.phase,'idle');chain.dispose();
   }finally{s.engine.dispose();}
  }
@@ -309,6 +342,31 @@ test('the aim ray: the camera centre, only the part within 30 m of the hand, the
   const exact=castSceneryRay(s.world,o.x,o.y,o.z,d.x,d.y,d.z,span.tMin,span.tMax,{exact:true});
   assert.ok(exact&&Math.abs(exact.z-4.75)<.01,'the wall face: '+JSON.stringify(exact&&{x:exact.x,y:exact.y,z:exact.z}));
   record.placement={kind:'shrub',asset:'bush'};assert.equal(castSceneryRay(s.world,o.x,o.y,o.z,d.x,d.y,d.z,span.tMin,span.tMax),null,'a shrub is no hook');
+ }finally{s.engine.dispose();}
+});
+
+test('aimed throws select the nearest solid surface across overlapping placement bounds',()=>{
+ const s=stage();
+ try{
+  const box=(name,z,minZ,maxZ)=>{
+   const mesh=MeshBuilder.CreateBox(name,{size:1},s.scene);mesh.position.set(0,1,z);mesh.computeWorldMatrix(true);
+   return {meshes:[mesh],min:{x:-1,y:0,z:minZ},max:{x:1,y:2,z:maxZ},placement:{kind:'rock',asset:name}};
+  };
+  const far=box('wide-bound',9,2,10),near=box('near',5,4.5,5.5);
+  s.world.villageVisibility={cells:new Map([['a',{min:far.min,max:far.max,records:[far,near]}]])};
+  const result=castSceneryRay(s.world,0,1,0,0,0,1,0,30,{exact:true});
+  assert.equal(result?.record===near,true,'the farther surface behind the nearer rock cannot be hooked');
+  assert.ok(Math.abs(result.z-4.5)<.001);
+ }finally{s.engine.dispose();}
+});
+
+test('aim excludes a foe whose entire intersection with the ray is behind the hand',()=>{
+ const s=stage();
+ try{
+  const foe=foeAt(s,{x:.49,z:4.7,radius:.5});
+  const y=foeHoldHeight(foe),out={};
+  castChainRay({o:{x:0,y,z:0},d:{x:0,y:0,z:1},hand:{x:0,y,z:5},range:30,assist:0,foes:[foe]},out);
+  assert.equal(out.kind,'miss');
  }finally{s.engine.dispose();}
 });
 
@@ -631,6 +689,47 @@ test('the held shield button reports its finger\'s moves to the chain aim; a sti
  // Without a drag callback (0.2) nothing listens to moves.
  const plain=new Surface(),plainWin=new Surface();bindShieldHoldButton(plain,{setHeld:()=>true,cancel:()=>{},tap:()=>{},windowTarget:plainWin});
  assert.equal(plainWin.l.has('pointermove'),false);
+});
+
+test('a map released on the same task as the chain drops its last added mesh',{skip:typeof globalThis.gc!=='function'&&'run with node --expose-gc'},async()=>{
+ const s=stage();
+ try{
+  const refs=(()=>{
+   const observer=s.scene.onNewMeshAddedObservable.add(()=>{}),{chain}=chainFor(s);
+   chain.equip(true);const refs=[new WeakRef(chain.visual.wrap),new WeakRef(chain.visual.material)];
+   chain.dispose();s.scene.onNewMeshAddedObservable.remove(observer);
+   return refs;
+  })();
+  for(let i=0;i<3;i++){await tick();globalThis.gc();}
+  assert.equal(refs.some(ref=>!!ref.deref()),false,'ring and its shader material released with the map');
+ }finally{s.engine.dispose();}
+});
+
+test('a throw interrupted in the wind-up releases a removed target',{skip:typeof globalThis.gc!=='function'&&'run with node --expose-gc'},async()=>{
+ const s=stage(),foes=[],{chain}=chainFor(s,{foes});
+ try{
+  const ref=(()=>{
+   const foe=foeAt(s,{z:6});foes.push(foe);chain.equip(true);chain.tap();
+   s.controller.knockdown();frame(s,chain,foes);assert.equal(chain.phase,'idle');
+   foes.length=0;foe.actor.dispose();return new WeakRef(foe);
+  })();
+  for(let i=0;i<3;i++){await tick();globalThis.gc();}
+  assert.equal(ref.deref()===undefined,true);
+ }finally{chain.dispose();s.engine.dispose();}
+});
+
+test('a cancelled aim releases a removed foe while the chain is still equipped',{skip:typeof globalThis.gc!=='function'&&'run with node --expose-gc'},async()=>{
+ const s=stage(),foes=[],{chain}=chainFor(s,{foes});
+ try{
+  const ref=(()=>{
+   const foe=foeAt(s,{z:5});foes.push(foe);chain.equip(true);
+   aimAt(s,{x:0,y:foeHoldHeight(foe),z:5});hold(s,chain,foes,.3);
+   assert.equal(chain.aimHook,'foe');chain.cancel();foes.length=0;foe.actor.dispose();
+   return new WeakRef(foe);
+  })();
+  for(let i=0;i<3;i++){await tick();globalThis.gc();}
+  assert.equal(ref.deref()===undefined,true);
+ }finally{chain.dispose();s.engine.dispose();}
 });
 
 test('the aim scratch outlives maps but keeps none of their objects: a struck placement record is collectable',{skip:typeof globalThis.gc!=='function'&&'run with node --expose-gc'},async()=>{

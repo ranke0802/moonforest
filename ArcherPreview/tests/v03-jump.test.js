@@ -65,8 +65,8 @@ test('0.3 Shift: a short press rolls on release, a long press sprints and never 
 
 test('apex and airtime follow the frozen constants',()=>{
  assert.ok(Object.isFrozen(JUMP));
- assert.ok(Math.abs(JUMP.takeoffSpeed**2/(2*JUMP.gravity)-JUMP.apex)<1e-9);
- assert.ok(Math.abs(2*JUMP.takeoffSpeed/JUMP.gravity-JUMP.airtime)<1e-9);
+ assert.ok(Math.abs(JUMP.pushHeight+JUMP.takeoffSpeed**2/(2*JUMP.gravity)-JUMP.apex)<1e-9);
+ assert.ok(Math.abs(JUMP.pushSeconds+(JUMP.takeoffSpeed+JUMP.landingSpeed)/JUMP.gravity-JUMP.airtime)<1e-9);
  assert.ok(Math.abs(JUMP.doubleSpeed**2/(2*JUMP.gravity)-JUMP.doubleApex)<1e-9);
  const c=warrior();assert.equal(c.requestJump(),'jump');
  let peak=0,air=0,crouch=0;
@@ -78,6 +78,34 @@ test('apex and airtime follow the frozen constants',()=>{
  assert.ok(crouch<=JUMP.crouchSeconds+STEP,'the press leaves the ground within the crouch');
  assert.ok(Math.abs(t-(JUMP.crouchSeconds+JUMP.airtime))<3*STEP);
  assert.equal(c.jump.phase,'land','an idle landing shows the contact');
+});
+
+test('authored toe-off and the second leap match the travel of the controller',()=>{
+ const stick={x:0,y:1};
+ for(const hz of [30,60,120]){
+  const dt=1/hz;
+  function travel(secondAt){
+   const c=warrior();c.doubleJumpLevel=1;c.requestJump();let distance=0,peak=0,from=0,second=false;
+   for(let t=0;t<3;t+=dt){
+    if(!second&&t>=secondAt){from=c.jump.height;assert.equal(c.requestJump(),'double');second=true;distance=0;peak=0;}
+    const v=c.update(dt,stick).jump;
+    distance+=Math.hypot(v.dx,v.dz);peak=Math.max(peak,v.height-from);
+    if(v.phase==='ground'||v.phase==='land')break;
+   }
+   return {distance,peak};
+  }
+  const first=travel(Infinity);
+  for(const secondAt of [.12,.35,.55]){
+   const second=travel(secondAt);
+   assert.ok(Math.abs(second.peak-2.2)<.01);
+   assert.ok(Math.abs(second.distance/first.distance-2)<.12,JSON.stringify({hz,first,second}));
+  }
+ }
+ const c=warrior();c.requestJump();
+ const h=c.update(JUMP.crouchSeconds+JUMP.pushSeconds/2,stick).jump.height;
+ assert.ok(Math.abs(h-JUMP.pushHeight*.5**2.5)<1e-8);
+ const toe=c.update(JUMP.pushSeconds/2,stick).jump;
+ assert.ok(Math.abs(toe.height-JUMP.pushHeight)<1e-8&&Math.abs(toe.vy-JUMP.takeoffSpeed)<1e-8);
 });
 
 test('air control is reduced steering; the takeoff carries the run speed',()=>{
@@ -123,7 +151,7 @@ test('one slash per airborne phase; it comes back after landing',()=>{
 });
 
 test('heavy in the air is the plunge: a fast drop, an area hit and the landing event',async t=>{
- const c=warrior({stamina:true});c.requestJump();run(c,.25);
+ const c=warrior({stamina:true});c.requestJump();run(c,.3);
  const height=c.jump.height;assert.ok(height>.8);
  c.setAttackHeld(true);let r=run(c,JUMP.plungeHold+STEP);
  assert.equal(r.state,'plunge');assert.equal(c.action.state,'plunge');assert.equal(c.stamina,100-JUMP.stamina.plunge);
@@ -180,7 +208,7 @@ test('double jump: only when learned, once per jump, a somersault toward the sti
  const before=c.jump.height,stamina=c.stamina;
  assert.equal(c.requestJump({x:1,z:0}),'double');assert.equal(c.stamina,stamina-JUMP.stamina.doubleJump);
  assert.equal(c.jump.vy,JUMP.doubleSpeed);assert.deepEqual([c.jump.headingX,c.jump.headingZ],[1,0]);
- assert.ok(c.jump.vx>=JUMP.flipSpeed-1e-9,'rolls toward the input');
+ assert.ok(c.jump.vx>0&&c.jump.vz===0,'rolls toward the input');
  assert.equal(c.requestJump({x:0,z:1}),false,'once per jump');
  let peak=0,angle=0,flips=0;
  const r=run(c,JUMP.flipSeconds-STEP,{x:0,y:0},res=>{peak=Math.max(peak,res.jump.height);if(res.jump.flipping){flips++;angle=Math.max(angle,res.jump.flipAngle);}});

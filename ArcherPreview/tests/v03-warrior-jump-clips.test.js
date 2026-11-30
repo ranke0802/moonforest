@@ -12,9 +12,10 @@ import {WARRIOR_JUMP_ANIMATIONS,WARRIOR_JUMP_CLIP_NAMES,WARRIOR_JUMP_LOOPS,WARRI
 const assets=new URL('../public/assets/',import.meta.url);
 const dataUrl=new URL('../src/v03/data/warrior-jump-clips.json',import.meta.url);
 const data=JSON.parse(readFileSync(dataUrl,'utf8'));
-// Shipped size budget (stated in the delivery report): 193,976 B raw / 46,988 B gzip.
-const MAX_RAW=200_000,MAX_GZIP=50_000;
-const DURATIONS={Jump_Start:6/60,Jump_Air:30/60,Jump_Land:15/60,Jump_Flip:30/60,Jump_Plunge:21/60,Jump_Plunge_Land:18/60};
+// The staggered takeoff and grounded landing need 24,047 additional raw bytes.
+// Keep a tight cap on the six shared clips, including the three unchanged actions.
+const MAX_RAW=222_000,MAX_GZIP=55_000;
+const DURATIONS={Jump_Start:14/60,Jump_Air:30/60,Jump_Land:15/60,Jump_Flip:30/60,Jump_Plunge:21/60,Jump_Plunge_Land:18/60};
 
 const config=JSON.parse(readFileSync(new URL('warrior-v2.json',assets)));
 const {gltf,files}=await readRuntimeGltf(new URL(config.model,assets));
@@ -116,14 +117,15 @@ test('loops close, the air pose is shared, and the landings end on the idle pose
  }
  const start=maxDiff(channelPairs(groups.Jump_Start,0,idle,0));
  assert.ok(start.pos<5e-4&&start.rot<0.1,`Jump_Start first frame vs idle ${JSON.stringify(start)}`);
- // The double jump leaves and returns to the same pose, the air pose (Jump_Air's frame 0 carries
- // its breathing and arm lag, under a degree; the cape's ripple aside).
+ // The new one-knee takeoff meets Jump_Air. The independently authored roll and
+ // plunge keep their original shared starting pose and blend from the jump pose.
  const body=pairs=>pairs.filter(([name])=>!name.startsWith('DEF-Cloth.'));
  const closed=maxDiff(channelPairs(groups.Jump_Flip,0,groups.Jump_Flip,30));
  assert.ok(closed.pos<1e-6&&closed.rot<0.01,`Jump_Flip ends where it starts ${JSON.stringify(closed)}`);
- for(const frame of [0,30]){const d=maxDiff(body(channelPairs(groups.Jump_Flip,frame,air,0)));assert.ok(d.pos<5e-4&&d.rot<1,`Jump_Flip f${frame} vs air ${JSON.stringify(d)}`);}
- const plunge=maxDiff(body(channelPairs(groups.Jump_Plunge,0,air,0)));
- assert.ok(plunge.pos<5e-4&&plunge.rot<1,`Jump_Plunge starts from the air pose ${JSON.stringify(plunge)}`);
+ const takeoff=maxDiff(body(channelPairs(groups.Jump_Start,groups.Jump_Start.to,air,0)));
+ assert.ok(takeoff.pos<5e-4&&takeoff.rot<1,`takeoff meets the one-knee air pose ${JSON.stringify(takeoff)}`);
+ const plunge=maxDiff(body(channelPairs(groups.Jump_Plunge,0,groups.Jump_Flip,0)));
+ assert.ok(plunge.pos<5e-4&&plunge.rot<1,`plunge and roll entry ${JSON.stringify(plunge)}`);
  // In place: no root travel. The hips only sway for balance (the somersault turns about a point
  // near the centre of mass, so its hips circle it) and every clip ends where it began.
  const hips=f.nodes.find(n=>n.name==='mixamorig:Hips'),base=value(idle,hips,'position',0);

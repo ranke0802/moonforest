@@ -137,6 +137,17 @@ test('a wave starts at the blade tip and keeps the height of a swing made in the
  assert.equal(air.scars.length,0,'no scar under a wave high in the air');
 });
 
+test('a jumping warrior keeps grounded melee while the wave flies and hits at the visible blade height',async t=>{
+ const groundFoe=foe(0,5),raisedFoe=foe(0,5,{y:3.3});
+ const f=fixture({foes:[groundFoe,raisedFoe]});t.after(()=>f.dispose());await f.wave.preparation;
+ const projectedBlade=[[0,.9,.5],[0,1.4,1.6]],lift=3.3;
+ f.wave.strike({state:'slash',actionId:1,clipTime:.6},projectedBlade,feet0,0,5,0,lift);
+ assert.ok(Math.abs(f.wave.waves()[0].y-(1.4+lift))<1e-6);
+ assert.equal(projectedBlade[1][1],1.4,'the melee sample is shared and stays at foot height');
+ f.fly(.4);assert.equal(groundFoe.damage.length,0);assert.equal(raisedFoe.damage.length,1);
+ assert.equal(f.scars.length,0);
+});
+
 test('range per rank, measured past the tip; the low wave cuts a scar that opens at its speed',async t=>{
  for(let level=1;level<=5;level++){
   const f=fixture();t.after(()=>f.dispose());await f.wave.preparation;
@@ -204,9 +215,10 @@ test('walls, rocks and trees stop it with a small burst; one at the blade stops 
  swing(f.wave,'slash',1,[.6],{level:5});
  const w=f.wave.waves()[0];
  assert.ok(w.end<4&&w.end>3.9,'clipped before the wall: '+w.end);assert.ok(w.blocked);
- const target=foe(0,6);f.foes.push(target);
+ const target=foe(0,6),touchingWall=foe(0,4.1,{radius:.5});f.foes.push(target,touchingWall);
  f.fly(1);
  assert.equal(target.damage.length,0,'nothing past the wall');
+ assert.equal(touchingWall.damage.length,0,'the radius of a foe behind the wall cannot leak a hit through it');
  assert.equal(f.bursts.length,1);assert.ok(Math.abs(f.bursts[0].z-w.end)<1e-6);
  const wall=fixture({clear:()=>false});t.after(()=>wall.dispose());await wall.wave.preparation;
  swing(wall.wave,'slash',1,[.6]);
@@ -216,6 +228,16 @@ test('walls, rocks and trees stop it with a small burst; one at the blade stops 
  const ledge=fixture({ground:(_x,z)=>z>5?-3:0});t.after(()=>ledge.dispose());await ledge.wave.preparation;
  swing(ledge.wave,'slash',1,[.6],{level:5});
  assert.ok(ledge.wave.waves()[0].end<=5);
+});
+
+test('two successive cuts keep their own melee targets while the previous wave is flying',async t=>{
+ const first=foe(0,4),second=foe(0,5);
+ const f=fixture({foes:[first,second]});t.after(()=>f.dispose());await f.wave.preparation;
+ swing(f.wave,'attack',1,[.6]);f.wave.noteMelee(first);swing(f.wave,'attack',1,[.9]);
+ swing(f.wave,'attack',1,[1.2,1.56]);f.wave.noteMelee(second);
+ swing(f.wave,'slash',2,[0]);f.fly(1);
+ assert.equal(first.damage.length,1,'only the follow-cut wave can hit the first melee target');
+ assert.equal(second.damage.length,1,'only the thrust wave can hit the second melee target');
 });
 
 test('one pooled mesh: at most six waves in one draw, none when idle, and the program exists before the first wave',async t=>{
@@ -250,13 +272,17 @@ test('making and releasing the wave four times leaves the scene as it was',async
  caveFogFallback(scene).getInternalTexture().isReady=true;
  const count=()=>[scene.meshes.length,scene.materials.length,scene.textures.length,scene.geometries.length,scene.transformNodes.length,scene.onDisposeObservable.observers.length];
  const before=count(),refs=[],foes=[foe(0,3)];
- for(let round=0;round<4;round++){
+ async function strikeAndRelease(round){
   const wave=createSwordWave({scene,encounters:()=>foes});
   await wave.preparation;
   wave.strike({state:'slash',actionId:round+1,clipTime:.7},null,feet0,0,3,0);wave.update(1/30);scene.render();
   refs.push(new WeakRef(wave.mesh));
   wave.dispose();
   assert.equal(wave.mesh.isDisposed(),true);
+ }
+ for(let round=0;round<4;round++){
+  // Leave the owner function before checking reachability across an async suspension.
+  await strikeAndRelease(round);
   await new Promise(resolve=>setTimeout(resolve,5));
   assert.deepEqual(count(),before,'round '+round);
  }
@@ -367,8 +393,8 @@ test('main.js and boot.js wire the wave, the whip and the glide at their connect
  const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
  const aim=main.indexOf('meleeAim?.apply(combatResult,actor,meleeAimDt);'),pose=main.indexOf('world.v03?.strikePose?.(combatResult,actor,animator,meleeAimDt);'),sample=main.indexOf('let sample=strikeSampler.sample(');
  assert.ok(aim>0&&pose>aim&&sample>pose,'the whip after the melee aim, before the blade is sampled');
- assert.ok(main.includes('world.v03?.strikeFrame?.(combatResult,sample?.blade??null,actor.position,strikeHeading(combatResult.state),attackBonus);'));
- assert.ok(main.includes('world.v03?.prepareHitMarks?.();world.v03?.prepareSwordWave?.(controller.swordWaveLevel);'),'made behind each map-loading cover');
+ assert.ok(main.includes('world.v03?.strikeFrame?.(combatResult,sample?.blade??null,actor.position,strikeHeading(combatResult.state),attackBonus,strikeLift);'));
+ assert.match(main,/world\.v03\?\.prepareHitMarks\?\.\(\);[^\n]*world\.v03\?\.prepareSwordWave\?\.\(controller\.swordWaveLevel\);/,'made behind each map-loading cover');
  const boot=readFileSync(new URL('../src/v03/boot.js',import.meta.url),'utf8');
  assert.match(boot,/function resetGreatAttackFx\(\)\{[^}]*swordWave\?\.reset\(\)/,'map leave empties the waves');
  assert.match(boot,/swordWave\?\.dispose\(\);swordWave=null;strikeWhip\?\.dispose\(\);strikeWhip=null;/,'released with boot');
