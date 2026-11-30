@@ -107,7 +107,8 @@ function outlineMaterial(scene,exterior=false) {
   // body along every edge and showed as black dots and slashes over faces and hair.
   if(!exterior){material.zOffset=2;material.zOffsetUnits=4;}
   const srgb=x=>x<=.0031308?x*12.92:1.055*Math.pow(x,1/2.4)-.055;
-  material.setColor3('outlineColor', exterior===true?new Color3(...[.028,.022,.030].map(srgb)):new Color3(.035,.025,.035));
+  const inkColor=exterior===true?new Color3(...[.028,.022,.030].map(srgb)):new Color3(.035,.025,.035);
+  material.setColor3('outlineColor', inkColor);
   if(exterior)configureCharacterExteriorStencil(null,material,exterior==='pet'?PET_STENCIL_BIT:exterior==='enemy'?2:1);
   material.setFloat('outlineWidth', .004);
   material.setFloat('outlineOpacity', 1);
@@ -131,6 +132,8 @@ function outlineMaterial(scene,exterior=false) {
     const engine=scene.getEngine(),canvas=engine.getRenderingCanvas();
     effect?.setFloat2('outlineViewport',canvas?.clientWidth||engine.getRenderWidth(),canvas?.clientHeight||engine.getRenderHeight());
     effect?.setFloat('outlineOpacity', mesh.visibility);
+    // A 0.3 ground drop's hull is drawn in its grade colour (v03/drop-looks.js); every other hull keeps the ink.
+    effect?.setColor3?.('outlineColor', mesh.metadata.outlineTint ?? inkColor);
     const source = mesh.parent;
     // This witch's pale body supplies the damage flash. Whitening its outline
     // at the same time erases the contrast exactly when the attack connects.

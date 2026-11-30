@@ -53,10 +53,12 @@ function outlinePoints(root,meshes){
 // The wheels (2026-11-30, user: in the opening they never turned). The model is one body mesh, so at
 // load the wheel parts are cut out of it into one mesh per axle that spins on its hub: a rim is a
 // side part (|z| beyond SIDE) about as wide as it is tall and at least RIM across; with it go the
-// parts inside its circle that sit at the side (hub, spokes) or on its axis (the axle). Measured
-// on covered-wagon-shafts.glb: front rims r 0.57 at x -0.51, rear r 0.66 at x 1.87 (model units,
-// metres). Done once per load on ~4.5k triangles; the cut meshes share the body's material.
-const WHEEL=Object.freeze({side:.85,rim:.9,square:.25,slack:.03,axle:.2});
+// side parts whose every vertex lies inside its circle (hub, spokes, caps) and the parts lying on
+// its axis (the axle: every vertex within AXLE of the hub line). Measured on covered-wagon-shafts.glb:
+// front rims r 0.57 at x -0.51, rear r 0.65 at x 1.87 (model units, metres). The first cut (by
+// bounding boxes) left the rims fixed and turned the under-bed brackets through the floor
+// (2026-11-30, user). Done once per load on ~4.5k triangles; the cut meshes share the body's material.
+const WHEEL=Object.freeze({side:.85,rim:.9,square:.25,slack:.03,axle:.13});
 function cutWheels(container,body){
  const positions=body.getVerticesData('position'),indices=body.getIndices();if(!positions||!indices)return [];
  const kinds=body.getVerticesDataKinds(),count=positions.length/3,weld=new Int32Array(count),seen=new Map();
@@ -68,6 +70,8 @@ function cutWheels(container,body){
   const id=find(weld[indices[t]]);let part=parts.get(id);if(!part){part={tris:[],min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]};parts.set(id,part);}
   part.tris.push(t);for(let k=0;k<3;k++){const v=indices[t+k]*3;for(let c=0;c<3;c++){const x=positions[v+c];if(x<part.min[c])part.min[c]=x;if(x>part.max[c])part.max[c]=x;}}
  }
+ // The farthest vertex of a part from a hub line (x,y), in the wheel's plane.
+ const reach=(part,x,y)=>{let far=0;for(const t of part.tris)for(let k=0;k<3;k++){const v=indices[t+k]*3,d=Math.hypot(positions[v]-x,positions[v+1]-y);if(d>far)far=d;}return far;};
  const rims=[];
  for(const part of parts.values()){
   const w=part.max[0]-part.min[0],h=part.max[1]-part.min[1],zc=(part.max[2]+part.min[2])/2;
@@ -78,8 +82,8 @@ function cutWheels(container,body){
  if(!axles.length)return [];
  const keep=[];
  for(const part of parts.values()){
-  const cx=(part.max[0]+part.min[0])/2,cy=(part.max[1]+part.min[1])/2,reach=Math.hypot(part.max[0]-part.min[0],part.max[1]-part.min[1])/2,zc=(part.max[2]+part.min[2])/2;
-  const axle=axles.find(a=>Math.hypot(cx-a.x,cy-a.y)+reach<=a.r+WHEEL.slack&&(Math.abs(zc)>WHEEL.side||Math.max(part.max[0]-part.min[0],part.max[1]-part.min[1])<WHEEL.axle));
+  const zc=(part.max[2]+part.min[2])/2;
+  const axle=axles.find(a=>{const far=reach(part,a.x,a.y);return Math.abs(zc)>WHEEL.side?far<=a.r+WHEEL.slack:far<=WHEEL.axle;});
   if(axle)axle.tris.push(...part.tris);else keep.push(...part.tris);
  }
  const out=[];
@@ -130,12 +134,14 @@ export function createWagonModel({scene,wagon,heightAt=()=>0,shadows=null,signal
   root.rotationQuaternion=Quaternion.RotationYawPitchRoll(wagon.yaw??0,0,0);
   // Which way a wheel turns to roll forward (the wagon's heading is the root's +Z): the bottom of
   // the wheel must move back. Checked once on the posed nodes, handedness-proof.
+  // Each wheel's radius in metres (the model's own scale included) turns metres rolled into radians.
   if(wheels.length){
    const w=wheels[0];root.computeWorldMatrix(true);w.hub.computeWorldMatrix(true);
    const before=Vector3.TransformCoordinates(new Vector3(0,-w.radius,0),w.hub.getWorldMatrix());
    w.hub.rotationQuaternion=Quaternion.RotationAxis(Vector3.Forward(),.1);w.hub.computeWorldMatrix(true);
    const after=Vector3.TransformCoordinates(new Vector3(0,-w.radius,0),w.hub.getWorldMatrix());w.hub.rotationQuaternion=Quaternion.Identity();
    const ahead=Vector3.TransformNormal(Vector3.Forward(),root.getWorldMatrix());spin=Vector3.Dot(after.subtract(before),ahead)>0?-1:1;
+   for(const wheel of wheels){wheel.hub.computeWorldMatrix(true);const m=wheel.hub.getWorldMatrix();wheel.metres=Vector3.TransformCoordinates(new Vector3(0,wheel.radius,0),m).subtract(m.getTranslation()).length()||wheel.radius;}
   }
   return root;
  })().catch(error=>{if(!disposed)console.warn('[MoonForest 0.3] story wagon unavailable',error);return null;});
@@ -144,10 +150,11 @@ export function createWagonModel({scene,wagon,heightAt=()=>0,shadows=null,signal
   get root(){return root;},
   get contact(){return contact;},
   get wheels(){return wheels.length;},
+  get wheelRadii(){return wheels.map(w=>w.metres??w.radius);},
   // Turns the wheels for the distance the wagon has rolled (metres); a few quaternion writes.
   roll(distance){
    if(!wheels.length||!Number.isFinite(distance))return;
-   for(const w of wheels)Quaternion.RotationAxisToRef(AXIS,spin*distance/w.radius,w.hub.rotationQuaternion);
+   for(const w of wheels)Quaternion.RotationAxisToRef(AXIS,spin*distance/(w.metres??w.radius),w.hub.rotationQuaternion);
   },
   // weight 0: fixed to the wagon (standing in harness) .. 1: tips on the
   // ground beside the fallen horse. tip: the wagon's own tip (0..1); side: the

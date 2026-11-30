@@ -46,7 +46,8 @@ test('cards and pieces in the drop view: real shape on the ground, picture facin
  let pieces=0,disposedPieces=0,release=null;
  const gear=()=>{pieces++;const source=MeshBuilder.CreateBox('blade-source',{height:1.4,width:.12,depth:.03},scene),geometry=source.geometry.copy('piece');source.dispose();
   const material=new StandardMaterial('piece',scene);
-  const piece={geometry,material,sideOrientation:null,metadata:{characterStyleGroup:'player'},ink:null,dispose(){disposedPieces++;if(!geometry.isDisposed())geometry.dispose();material.dispose();}};
+  const ink=new StandardMaterial('piece-ink',scene);
+  const piece={geometry,material,sideOrientation:null,metadata:{characterStyleGroup:'player'},ink:{material:ink,sideOrientation:null,metadata:{characterStyleGroup:'player',outlineWidth:.004}},dispose(){disposedPieces++;if(!geometry.isDisposed())geometry.dispose();material.dispose();ink.dispose();}};
   return release?new Promise(resolve=>{const go=release;release=()=>{resolve(piece);go?.();};}):Promise.resolve(piece);};
  const count=()=>[scene.meshes.length,scene.materials.length,scene.textures.length,scene.geometries.length,scene.transformNodes.length,scene.onDisposeObservable.observers.length].join('/');
  const before=count();
@@ -56,25 +57,29 @@ test('cards and pieces in the drop view: real shape on the ground, picture facin
    const view=createItemDropView(world,{baseUrl:new URL('https://test/assets/quest-props.json'),readManifest:async()=>({assets:{}}),loadContainer:async()=>{throw Error('no prop model in this test');},looks});
    const drops=[drop('chest:card','wolf-pelt'),drop('chest:blade','wolf-blade'),drop('chest:blade2','wolf-blade')];
    view.sync(drops,.1);
-   const card=scene.getMeshByName('v03-drop-card-chest:card'),tile=scene.getMeshByName('v03-drop-frame-chest:card');
+   const card=scene.getMeshByName('v03-drop-card-chest:card');
    assert.ok(card,'a card shows at once');assert.equal(card.billboardMode,Mesh.BILLBOARDMODE_Y);assert.equal(card.material.name,'v03-drop-card');
-   // Lit by its emissive (lighting off; it drew black) and cut by the picture's alpha (the whole square drew).
-   assert.equal(card.material.disableLighting,true);assert.deepEqual(card.material.emissiveColor.asArray(),[1,1,1]);assert.equal(card.material.useAlphaFromDiffuseTexture,true);
-   assert.ok(tile&&tile.billboardMode===Mesh.BILLBOARDMODE_Y&&tile.material.zOffset>0,'a framed tile just behind the card');
-   assert.equal(scene.getMeshByName('v03-drop-ring-chest:card'),null,'the ring waits for the landing');
+   // The picture's own shader: the picture inside its alpha, the grade colour just outside it (no tile, no ground ring).
+   assert.equal(card.material.getClassName(),'ShaderMaterial');assert.ok(card.isVerticesDataPresent('cell')&&card.isVerticesDataPresent('color'),'its cell and grade colour ride on the quad');
+   assert.deepEqual(Array.from(card.getVerticesData('color').slice(0,3)).map(v=>Math.round(v*255)),tierColor(itemTier('wolf-pelt')).map(v=>Math.round(v*255)));
+   assert.equal(scene.meshes.filter(m=>/v03-drop-(frame|ring)/.test(m.name)).length,0);
+   assert.equal(scene.getTransformNodeByName('v03-drop-float-chest:card'),null,'the float waits for the landing');
    assert.equal(scene.getMeshByName('v03-drop-piece-chest:blade'),null,'the piece waits for its shape');
    for(let i=0;i<20&&!looks.inspect().pieces.length;i++)await tick();await tick();
    for(let i=0;i<60;i++)view.sync(drops,.1);
-   // Landed: each drop has its ground ring in its grade's colour, breathing.
-   const ring=scene.getMeshByName('v03-drop-ring-chest:card');assert.ok(ring&&ring.hasVertexAlpha&&ring.material.alphaMode===2&&ring.material.disableDepthWrite,'a blended ring under the card');
-   assert.ok(scene.getMeshByName('v03-drop-ring-chest:blade'),'and under the blade');
-   const scaleA=ring.scaling.x;view.sync(drops,.2);assert.notEqual(ring.scaling.x,scaleA,'the ring breathes');
+   // Landed: each drop rises onto its float and bobs; models turn.
+   const float=scene.getTransformNodeByName('v03-drop-float-chest:card'),bladeFloat=scene.getTransformNodeByName('v03-drop-float-chest:blade');
+   assert.ok(float&&card.parent===float,'the picture rides its float');assert.ok(float.position.y>.1,'off the ground: '+float.position.y.toFixed(3));
+   const y=float.position.y,turn=bladeFloat.rotation.y;view.sync(drops,.25);assert.notEqual(float.position.y,y,'it bobs');assert.ok(bladeFloat.rotation.y>turn,'the blade turns');
+   // The blade's ink hull in its grade colour, a few pixels wide.
+   const ink=scene.getMeshByName('v03-drop-piece-ink-chest:blade');
+   assert.deepEqual(ink.metadata.outlineTint.asArray().map(v=>Math.round(v*255)),tierColor(itemTier('wolf-blade')).map(v=>Math.round(v*255)));assert.equal(ink.metadata.characterStyleGroup,'drop');assert.ok(ink.metadata.outlinePixels>=2);
    const blade=scene.getMeshByName('v03-drop-piece-chest:blade'),other=scene.getMeshByName('v03-drop-piece-chest:blade2');
    assert.ok(blade&&other,'both blades show');assert.equal(blade.geometry,other.geometry,'one shape for the kind');assert.equal(pieces,round+1,'one shape load per kind and visit');
    blade.computeWorldMatrix(true);blade.refreshBoundingInfo();
    const box=blade.getBoundingInfo().boundingBox,size=box.extendSizeWorld.scale(2);
    assert.ok(Math.abs(Math.max(size.x,size.z)-DROP_SIZE.sword)<.05,'the blade is laid at its drop length: '+size.x.toFixed(3)+','+size.z.toFixed(3));
-   assert.ok(size.y<.1,'flat on the ground');
+   assert.ok(size.y<.1,'lying flat');
    // Picked up: the drop goes, the shape stays for the next drop of that kind.
    view.sync([drops[1]],.1);assert.equal(scene.getMeshByName('v03-drop-piece-chest:blade2'),null);assert.equal(blade.geometry.isDisposed(),false);
    view.clear();assert.equal(disposedPieces,round+1,'leaving the map disposes the piece');

@@ -48,7 +48,7 @@ export function createItemDropView(world,{baseUrl,readManifest=readMapManifest,l
     }
     root.scaling.setAll(scale);root.rotation.y=(drop.id.length%8)*.6;root.position.copyFromFloats(drop.origin.x,drop.origin.y,drop.origin.z);
     record={root,meshes:root.getChildMeshes(),placement:{kind:'ground-detail',lootTier:looks?.tier?.(drop)??dropItemTier(drop)},chest,seed:lootSeed(drop.id),yaw:root.rotation.y,age:0,settled:false};
-    records.set(drop.id,record);if(chest){if(!look)outlines().addRecords([record]);if(drop.effectEnabled!==false)effects();}
+    records.set(drop.id,record);if(!look&&(chest||looks))outlines().addRecords([record]);if(chest&&drop.effectEnabled!==false)effects();
    }
    if(!record.settled){record.age+=Math.max(0,Math.min(.1,dt));if(record.chest){const p=sampleChestFlight(drop,record.age,record.seed);if(drop.effectEnabled!==false&&record.root.isEnabled()&&(!world.caveFog||world.caveFog.allowsPoint(record.root.position)))fx?.trail(record.root.position,p,record.placement.lootTier);record.root.position.set(p.x,p.y,p.z);record.root.rotation.set(p.tilt,record.yaw+p.turn,p.tilt*.3);record.settled=p.settled;}else{const t=Math.min(1,record.age/.6),travel=1-(1-t)*(1-t),bounce=t<.72?Math.sin(Math.PI*t/.72)*.38:Math.sin(Math.PI*(t-.72)/.28)*.075;record.root.position.set(drop.origin.x+(drop.position.x-drop.origin.x)*travel,drop.origin.y+(drop.position.y-drop.origin.y)*travel+bounce,drop.origin.z+(drop.position.z-drop.origin.z)*travel);record.settled=t===1;}record.root.computeWorldMatrix(true);if(record.settled){record.root.freezeWorldMatrix();looks?.decorate?.(drop,record.root);}}
    record.fogVisible=!world.caveFog||world.caveFog.allowsPoint(record.root.position);record.root.setEnabled(record.fogVisible);

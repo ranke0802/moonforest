@@ -4,30 +4,31 @@
 //
 // kind(drop) reads the drop's first reward:
 //  - a sword or shield of the town catalog: its real shape (equipment.js piece: the same geometry and
-//    finish as when worn, an owned copy), laid flat on the ground;
+//    finish as when worn, an owned copy), lying flat;
 //  - potions and other quick supplies, the moon herb, or anything outside the catalog: null, the
 //    drop view's own prop model (the potion vial, as before 2026-11-30);
-//  - everything else (materials, armour): a standing picture card from the item icon atlas (the
-//    bag's pictures) on a dark tile framed in the item's grade colour, turned to the camera about
-//    the vertical axis.
-// Every settled drop, model ones included, also gets a soft pulsing ring on the ground in its grade
-// colour (decorate; 2026-11-30, user: "drops are hard to see; frame them by grade").
+//  - everything else (materials, armour): the item's picture from the icon atlas (the bag's
+//    pictures), cut out and turned to the camera about the vertical axis.
+// Every drop is outlined in its grade colour along its own silhouette and floats, bobbing, above
+// the ground (2026-11-30, user, second pass: "the border on the item itself, not a tile or a ring
+// on the ground; models lie flat and are hard to see, let them float"). The picture's outline is
+// drawn by its own shader from the picture's alpha (no extra mesh); a piece's outline is its ink
+// hull in the grade colour (character-outlines.js outlineTint); a prop model's outline is the drop
+// view's tinted village ink, as chest drops already had.
 //
-// Cost: three materials (card, frame, ring) and the 1024×768 atlas (about 4 MB with mipmaps,
-// uncompressed: the bag's own picture file), one small quad per item kind, one frame and one ring
-// geometry per grade in use, one owned piece per gear kind in use. A card drop is three meshes
-// (card, frame, ring), a gear drop three (piece, ink, ring), a model drop its model and a ring.
-// The materials compile in prepare(), with the chest effects, before any drop shows.
+// Cost: one picture material and the 1024×768 atlas (about 4 MB with mipmaps, uncompressed: the
+// bag's own picture file), one small quad per item kind, one owned piece per gear kind in use. A
+// picture drop is one mesh, a piece two (piece and ink). The picture material compiles in prepare(),
+// with the chest effects, before any drop shows. A drop floats on one transform node.
 // Lifetime: the drop view's map visit. clear() disposes everything here; a piece that arrives
 // after clear() is disposed at once.
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
+import {TransformNode} from '@babylonjs/core/Meshes/transformNode.js';
 import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData.js';
-import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial.js';
-import {Material} from '@babylonjs/core/Materials/material.js';
+import {ShaderMaterial} from '@babylonjs/core/Materials/shaderMaterial.js';
 import {Texture} from '@babylonjs/core/Materials/Textures/texture.js';
 import {Color3} from '@babylonjs/core/Maths/math.color.js';
-import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
-import {Constants} from '@babylonjs/core/Engines/constants.js';
+import {Quaternion,Vector2,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {TOWN_ITEMS,itemTier} from './town-items.js';
 import {lootRarity} from '../loot-rarity.js';
 import {pieceAxes} from './forge-bench.js';
@@ -37,13 +38,16 @@ const atlasUrl=()=>import('./drop-atlas.js').then(module=>module.DROP_ATLAS_URL)
 // The atlas (scripts/build-town-item-icons.py): 8 × 6 cells of 128 px, in the catalog's order.
 export const DROP_ATLAS=Object.freeze({columns:8,rows:6,cell:128,inset:2});
 const ORDER=Object.keys(TOWN_ITEMS);
-// Sizes in metres: a card's side and its height off the ground, the frame's border and margin,
-// the longest side of a piece on the ground, and the ground ring (inner fade, bright line, outer fade).
-export const DROP_SIZE=Object.freeze({card:.52,lift:.1,border:.035,margin:.012,sword:.86,shield:.56,ring:[.2,.33,.5]});
+// Sizes in metres: a picture's side and its foot above the floating node, the longest side of a piece.
+export const DROP_SIZE=Object.freeze({card:.62,lift:0,sword:.86,shield:.56});
+// The float: height of the node above the drop's ground point, bob amplitude and rate, the turn of a
+// model (radians a second), and the rise from the ground after landing (seconds).
+// A picture floats lower: its foot is the node, the model's middle is.
+export const DROP_FLOAT=Object.freeze({height:.42,card:.2,bob:.07,rate:2.2,spin:.9,rise:.35});
+// The picture's outline: atlas pixels out from the picture's edge, and the alpha that counts as inside.
+export const DROP_OUTLINE=Object.freeze({pixels:10,cut:.45,piecePixels:2.6});
 const MODEL_KEEPS=new Set(['moon-herb']);
-const PANEL=[.07,.06,.05],RING_SEGMENTS=32,PULSE=Object.freeze({rate:3.2,depth:.09});
 const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
-// The drop's grade colour (loot-rarity.js), the frame a little brighter so it reads on grass.
 export function dropTier(drop){const id=dropItem(drop);return id&&TOWN_ITEMS[id]?itemTier(id):1;}
 export function tierColor(tier){return rgb(lootRarity(tier).color);}
 
@@ -55,10 +59,31 @@ export function atlasCell(id){
  return {u0:(col*cell+inset)/w,u1:((col+1)*cell-inset)/w,v0:1-((row+1)*cell-inset)/h,v1:1-(row*cell+inset)/h};
 }
 
+// The picture: inside its alpha it is the picture; within DROP_OUTLINE.pixels outside it, the
+// grade colour (36 samples on three rings, kept inside the item's own cell); beyond, discarded.
+// 10 px read as a clear border in the game (5 px was a hairline; checked on the public build 2026-11-30).
+const CARD_VERTEX=`precision highp float;
+attribute vec3 position;attribute vec2 uv;attribute vec4 color;attribute vec4 cell;
+uniform mat4 world;uniform mat4 viewProjection;
+varying vec2 vUV;varying vec4 vCell;varying vec3 vTint;
+void main(){vUV=uv;vCell=cell;vTint=color.rgb;gl_Position=viewProjection*world*vec4(position,1.0);}`;
+const CARD_FRAGMENT=`precision highp float;
+uniform sampler2D atlas;uniform vec2 reach;uniform float cut;
+varying vec2 vUV;varying vec4 vCell;varying vec3 vTint;
+float near(vec2 o){return texture2D(atlas,clamp(vUV+o,vCell.xy,vCell.zw)).a;}
+void main(){
+ vec4 c=texture2D(atlas,vUV);
+ if(c.a>=cut){gl_FragColor=vec4(c.rgb,1.0);return;}
+ float edge=0.0;
+ for(int i=0;i<12;i++){float a=float(i)*0.523599;vec2 d=vec2(cos(a),sin(a))*reach;edge=max(edge,max(near(d),max(near(d*0.66),near(d*0.33))));}
+ if(edge<cut)discard;
+ gl_FragColor=vec4(vTint,1.0);
+}`;
+
 // gear(id): a promise of an owned piece (equipment.js piece) for a sword or shield id, or null.
 export function createDropLooks(scene,{gear=null}={}){
- let material=null,texture=null,frameMat=null,ringMat=null,generation=0,clock=0;
- const quads=new Map(),pieces=new Map(),failed=new Set(),frames=new Map(),rings=new Map(),pulsing=new Map();
+ let material=null,texture=null,generation=0;
+ const quads=new Map(),pieces=new Map(),failed=new Set(),floating=new Map(),tints=new Map();
  function kind(drop){
   const id=dropItem(drop),item=TOWN_ITEMS[id];
   if(!item||item.quick||MODEL_KEEPS.has(id))return null;
@@ -70,72 +95,28 @@ export function createDropLooks(scene,{gear=null}={}){
   const made=texture=new Texture(null,scene,{noMipmap:false,samplingMode:Texture.TRILINEAR_SAMPLINGMODE});
   atlasUrl().then(url=>{if(texture===made&&!scene.isDisposed)made.updateURL(url);},()=>{});
   texture.hasAlpha=true;texture.wrapU=texture.wrapV=Texture.CLAMP_ADDRESSMODE;
-  material=new StandardMaterial('v03-drop-card',scene);
-  // Unlit: with lighting off only the emissive term lights the texture (black before 2026-11-30),
-  // and the alpha test cuts by the picture's own alpha (the whole square drew before).
-  material.diffuseTexture=texture;material.useAlphaFromDiffuseTexture=true;
-  material.transparencyMode=Material.MATERIAL_ALPHATEST;material.alphaCutOff=.45;
-  material.disableLighting=true;material.diffuseColor=Color3.White();material.emissiveColor=Color3.White();material.specularColor=Color3.Black();
-  material.backFaceCulling=false;
+  material=new ShaderMaterial('v03-drop-card',scene,{vertexSource:CARD_VERTEX,fragmentSource:CARD_FRAGMENT},
+   {attributes:['position','uv','color','cell'],uniforms:['world','viewProjection','reach','cut'],samplers:['atlas']});
+  material.setTexture('atlas',texture);material.backFaceCulling=false;
+  const {columns,rows,cell}=DROP_ATLAS;
+  material.setVector2('reach',new Vector2(DROP_OUTLINE.pixels/(columns*cell),DROP_OUTLINE.pixels/(rows*cell)));
+  material.setFloat('cut',DROP_OUTLINE.cut);
   return material;
  }
- // The frame and the ring: unlit vertex colour (the frame opaque, drawn just behind the card; the
- // ring blended over the ground, not writing depth: added light washed the colour out on bright
- // paths, checked in the game 2026-11-30).
- function frameMaterial(){
-  if(frameMat)return frameMat;
-  frameMat=new StandardMaterial('v03-drop-frame',scene);
-  frameMat.disableLighting=true;frameMat.emissiveColor=Color3.White();frameMat.diffuseColor=Color3.Black();frameMat.specularColor=Color3.Black();
-  frameMat.backFaceCulling=false;frameMat.zOffset=2;
-  return frameMat;
- }
- function ringMaterial(){
-  if(ringMat)return ringMat;
-  ringMat=new StandardMaterial('v03-drop-ring',scene);
-  ringMat.disableLighting=true;ringMat.emissiveColor=Color3.White();ringMat.diffuseColor=Color3.Black();ringMat.specularColor=Color3.Black();
-  ringMat.backFaceCulling=false;ringMat.disableDepthWrite=true;ringMat.alphaMode=Constants.ALPHA_COMBINE;
-  return ringMat;
- }
- // A hidden source mesh holds each shared geometry (a mesh's dispose frees an unshared one).
- function source(name,data,alpha){
-  const mesh=new Mesh(name,scene);data.applyToMesh(mesh);mesh.hasVertexAlpha=alpha;mesh.setEnabled(false);mesh.isPickable=false;return mesh;
- }
- // Frame for a grade: a dark tile the card stands on, bordered in the grade's colour.
- function frame(tier){
-  let mesh=frames.get(tier);if(mesh)return mesh;
-  const c=tierColor(tier),s=DROP_SIZE.card,b=s/2+DROP_SIZE.margin,a=b+DROP_SIZE.border,y=DROP_SIZE.lift+s/2,data=new VertexData();
-  const square=r=>[-r,y-r,0, r,y-r,0, r,y+r,0, -r,y+r,0];
-  data.positions=[...square(b),...square(b),...square(a)];
-  data.colors=[...[0,1,2,3].flatMap(()=>[...PANEL,1]),...[0,1,2,3,4,5,6,7].flatMap(()=>[...c,1])];
-  // 0-3 the panel; 4-7 the border's inner edge, 8-11 its outer edge.
-  data.indices=[0,1,2,0,2,3];for(let i=0;i<4;i++){const j=(i+1)%4;data.indices.push(4+i,8+i,8+j,4+i,8+j,4+j);}
-  data.normals=new Array(36).fill(0).map((_,i)=>i%3===2?1:0);
-  mesh=source('v03-drop-frame-source-'+tier,data,false);frames.set(tier,mesh);return mesh;
- }
- // Ground ring for a grade: transparent inside, a bright line, fading out.
- function ring(tier){
-  let mesh=rings.get(tier);if(mesh)return mesh;
-  const c=tierColor(tier),[r0,r1,r2]=DROP_SIZE.ring,data=new VertexData(),positions=[],colors=[],indices=[];
-  for(let i=0;i<RING_SEGMENTS;i++){
-   const t=i/RING_SEGMENTS*Math.PI*2,x=Math.cos(t),z=Math.sin(t);
-   for(const [r,alpha] of [[r0,0],[r1,.9],[r2,0]]){positions.push(x*r,.02,z*r);colors.push(...c,alpha);}
-   const k=i*3,n=((i+1)%RING_SEGMENTS)*3;
-   for(const e of [0,1])indices.push(k+e,n+e,n+e+1,k+e,n+e+1,k+e+1);
-  }
-  data.positions=positions;data.colors=colors;data.indices=indices;data.normals=positions.map((_,i)=>i%3===1?1:0);
-  mesh=source('v03-drop-ring-source-'+tier,data,true);rings.set(tier,mesh);return mesh;
- }
- // One quad per item kind (its cell's UVs); every card of that kind shares the geometry.
+ const tint=tier=>{let c=tints.get(tier);if(!c){c=Color3.FromArray(tierColor(tier));tints.set(tier,c);}return c;};
+ // One quad per item kind (its cell's UVs, its grade's colour); every picture of that kind shares it.
  function quad(id){
   let source=quads.get(id);if(source)return source;
-  const uv=atlasCell(id),s=DROP_SIZE.card,lift=DROP_SIZE.lift,data=new VertexData();
+  const uv=atlasCell(id),s=DROP_SIZE.card,lift=DROP_SIZE.lift,c=tierColor(itemTier(id)),data=new VertexData();
   data.positions=[-s/2,lift,0, s/2,lift,0, s/2,lift+s,0, -s/2,lift+s,0];
   data.indices=[0,1,2,0,2,3];data.normals=[0,0,1,0,0,1,0,0,1,0,0,1];
-  data.uvs=[uv.u0,uv.v0,uv.u1,uv.v0,uv.u1,uv.v1,uv.u0,uv.v1];
-  source=new Mesh('v03-drop-card-source-'+id,scene);data.applyToMesh(source);source.setEnabled(false);source.isPickable=false;
+  data.uvs=[uv.u0,uv.v0,uv.u1,uv.v0,uv.u1,uv.v1,uv.u0,uv.v1];data.colors=[0,1,2,3].flatMap(()=>[...c,1]);
+  source=new Mesh('v03-drop-card-source-'+id,scene);data.applyToMesh(source);
+  source.setVerticesData('cell',[0,1,2,3].flatMap(()=>[uv.u0,uv.v0,uv.u1,uv.v1]),false,4);
+  source.setEnabled(false);source.isPickable=false;
   quads.set(id,source);return source;
  }
- // How a piece lies on the ground: its length along x, its thickness up, scaled to the slot's size.
+ // How a piece lies: its length along x, its thickness up, centred, scaled to the slot's size.
  function rest(piece,slot){
   if(piece.rest)return piece.rest;
   const positions=piece.geometry.getVerticesData('position')??[],min=new Vector3(Infinity,Infinity,Infinity),max=new Vector3(-Infinity,-Infinity,-Infinity);
@@ -145,7 +126,7 @@ export function createDropLooks(scene,{gear=null}={}){
   frame[axes.length].set(1,0,0);frame[axes.width].set(0,0,1);frame[axes.thin].set(0,1,0);
   if(Vector3.Dot(frame[0],Vector3.Cross(frame[1],frame[2]))<0)frame[axes.width].scaleInPlace(-1);
   const rotation=Quaternion.RotationQuaternionFromAxis(frame[0],frame[1],frame[2]),centre=min.add(max).scaleInPlace(.5*scale),turned=centre.rotateByQuaternionToRef(rotation,new Vector3());
-  piece.rest={rotation,scale,position:new Vector3(-turned.x,axes.extent[axes.thin]*scale/2+.02-turned.y,-turned.z)};
+  piece.rest={rotation,scale,position:new Vector3(-turned.x,-turned.y,-turned.z)};
   return piece.rest;
  }
  function request(id){
@@ -173,9 +154,7 @@ export function createDropLooks(scene,{gear=null}={}){
    if(look==='card'){
     const mesh=new Mesh('v03-drop-card-'+drop.id,scene);quad(id).geometry.applyToMesh(mesh);mesh.material=cardMaterial();
     mesh.billboardMode=Mesh.BILLBOARDMODE_Y;mesh.isPickable=false;mesh.parent=root;
-    const tile=new Mesh('v03-drop-frame-'+drop.id,scene);frame(dropTier(drop)).geometry.applyToMesh(tile);tile.material=frameMaterial();
-    tile.billboardMode=Mesh.BILLBOARDMODE_Y;tile.isPickable=false;tile.parent=root;
-    return [mesh,tile];
+    return [mesh];
    }
    const piece=pieces.get(id)?.piece;if(!piece)return [];
    const slot=TOWN_ITEMS[id].slot,place=rest(piece,slot);
@@ -183,37 +162,42 @@ export function createDropLooks(scene,{gear=null}={}){
    if(piece.sideOrientation!=null)mesh.sideOrientation=piece.sideOrientation;mesh.metadata={...piece.metadata};
    mesh.rotationQuaternion=place.rotation.clone();mesh.scaling.setAll(place.scale);mesh.position.copyFrom(place.position);mesh.isPickable=false;mesh.parent=root;
    const out=[mesh];
-   if(piece.ink){const ink=new Mesh('v03-drop-piece-ink-'+drop.id,scene);piece.geometry.applyToMesh(ink);ink.material=piece.ink.material;ink.sideOrientation=piece.ink.sideOrientation;ink.metadata={...piece.ink.metadata};ink.isPickable=false;ink.parent=mesh;out.push(ink);}
+   // The piece's own ink hull, in the grade colour and a few pixels wide (not the worn hairline).
+   if(piece.ink){const ink=new Mesh('v03-drop-piece-ink-'+drop.id,scene);piece.geometry.applyToMesh(ink);ink.material=piece.ink.material;ink.sideOrientation=piece.ink.sideOrientation;
+    ink.metadata={...piece.ink.metadata,characterStyleGroup:'drop',characterStyleOverrideGroup:undefined,outlinePixels:DROP_OUTLINE.piecePixels,outlineTint:tint(dropTier(drop))};ink.isPickable=false;ink.parent=mesh;out.push(ink);}
    return out;
   },
-  // The ground ring under a settled drop (scale: the root's own, undone here).
+  // Once landed, the drop rises onto a floating node that bobs (and turns, for models; a picture
+  // already faces the camera). scale: the root's own, undone here.
   decorate(drop,root){
-   const tier=dropTier(drop),mesh=new Mesh('v03-drop-ring-'+drop.id,scene);ring(tier).geometry.applyToMesh(mesh);mesh.hasVertexAlpha=true;
-   mesh.material=ringMaterial();mesh.isPickable=false;mesh.parent=root;
-   const base=1/(Math.abs(root.scaling?.x)||1);mesh.scaling.setAll(base);
-   pulsing.set(mesh,{base,phase:(drop.id.length*1.7)%6.28});mesh.onDisposeObservable.addOnce(()=>pulsing.delete(mesh));
-   return mesh;
+   const node=new TransformNode('v03-drop-float-'+drop.id,scene);node.parent=root;
+   for(const child of root.getChildren())if(child!==node)child.parent=node;
+   const unit=1/(Math.abs(root.scaling?.x)||1);node.scaling.setAll(1);
+   const picture=kind(drop)==='card';
+   floating.set(node,{unit,height:picture?DROP_FLOAT.card:DROP_FLOAT.height,phase:(drop.id.length*1.7)%6.28,age:0,spin:!picture});node.onDisposeObservable.addOnce(()=>floating.delete(node));
+   return node;
   },
-  // The rings breathe (a scale per ring, nothing allocated).
+  // The float (a position and a turn per drop, nothing allocated).
   update(dt){
-   if(!pulsing.size)return;clock+=Math.max(0,Math.min(.1,dt||0));
-   for(const [mesh,{base,phase}] of pulsing)mesh.scaling.setAll(base*(1+PULSE.depth*Math.sin(clock*PULSE.rate+phase)));
+   if(!floating.size)return;const step=Math.max(0,Math.min(.1,dt||0));
+   for(const [node,state] of floating){
+    state.age+=step;const rise=Math.min(1,state.age/DROP_FLOAT.rise),eased=rise*rise*(3-2*rise);
+    node.position.y=state.unit*(state.height*eased+DROP_FLOAT.bob*eased*Math.sin(state.age*DROP_FLOAT.rate+state.phase));
+    if(state.spin)node.rotation.y+=step*DROP_FLOAT.spin;
+   }
   },
   tier:dropTier,
-  // Compiles the three materials before a drop needs them (the chest effects' preparation).
+  // Compiles the picture material before a drop needs it (the chest effects' preparation).
   prepare(){
-   const m=cardMaterial(),f=frameMaterial(),r=ringMaterial();
-   return Promise.all([m.forceCompilationAsync(quad(ORDER[0])),f.forceCompilationAsync(frame(1)),r.forceCompilationAsync(ring(1))]).catch(()=>{});
+   const probe=quad(ORDER[0]),m=cardMaterial();
+   return m.forceCompilationAsync(probe).catch(()=>{});
   },
   clear(){
    generation++;
    for(const pending of pieces.values()){pending.holder?.dispose(false,false);pending.piece?.dispose?.();}pieces.clear();failed.clear();
-   for(const source of quads.values())source.dispose();quads.clear();
-   for(const source of frames.values())source.dispose();frames.clear();
-   for(const source of rings.values())source.dispose();rings.clear();pulsing.clear();
+   for(const source of quads.values())source.dispose();quads.clear();floating.clear();
    material?.dispose(false,false);material=null;texture?.dispose();texture=null;
-   frameMat?.dispose(false,false);frameMat=null;ringMat?.dispose(false,false);ringMat=null;
   },
-  inspect(){return {quads:quads.size,frames:frames.size,rings:rings.size,pulsing:pulsing.size,pieces:[...pieces.keys()],failed:[...failed],material:!!material};},
+  inspect(){return {quads:quads.size,floating:floating.size,pieces:[...pieces.keys()],failed:[...failed],material:!!material};},
  };
 }

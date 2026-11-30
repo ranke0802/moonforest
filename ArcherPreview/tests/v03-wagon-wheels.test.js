@@ -30,6 +30,11 @@ test('the wagon wheels: two axles cut from the body, rolling forward by the dist
    const body=scene.meshes.find(mesh=>mesh.name==='covered_wagon_primitive0');
    assert.ok(body.getIndices().length<13551,'the wheel triangles left the body');
    const total=body.getIndices().length+wheels.reduce((sum,mesh)=>sum+mesh.getIndices().length,0);assert.equal(total,13551,'no triangle lost or doubled');
+   // Rims, spokes, hubs and axles turn; nothing of the bed does (the first cut left the rims and
+   // turned the under-bed brackets through the floor, 2026-11-30 user).
+   assert.deepEqual(wheels.map(mesh=>mesh.getIndices().length/3).sort((a,b)=>a-b),[676,732]);assert.equal(body.getIndices().length/3,3109);
+   for(const mesh of wheels){const p=mesh.getVerticesData('position'),hub=mesh.parent.position;let top=-Infinity;for(let i=1;i<p.length;i+=3)top=Math.max(top,p[i]);assert.ok(top<1.3,'nothing above the rims');}
+   assert.deepEqual(model.wheelRadii.map(r=>+r.toFixed(2)).sort(),[.57,.65],'radii in metres');
    // Rolling one metre forward: the bottom of each wheel moves back relative to its hub.
    const ahead=new Vector3(Math.sin(yaw),0,Math.cos(yaw));
    for(const mesh of wheels){
