@@ -41,9 +41,11 @@ export function createTownTreasure({root,world,economy,canInteract,player,sound,
    const a=i*Math.PI/6,p={x:origin.x+r*Math.cos(a),z:origin.z+r*Math.sin(a)};
    if(nav.free(p,.18))return p;
   }
-  return origin;
+  return null;
  }
  function appendDrops(batch,capacity,prefix,position,rewards,tier,effectEnabled,near){
+  const anchor=capacity>0?scatterAnchor(position,near):null;
+  if(!anchor)capacity=0;
   const items=[];
   for(const [id,n] of Object.entries(rewards)){
    const physical=Math.min(n,capacity-items.length);
@@ -51,7 +53,7 @@ export function createTownTreasure({root,world,economy,canInteract,player,sound,
    if(n>physical)batch.intoBag[id]=(batch.intoBag[id]??0)+n-physical;
   }
   if(!items.length)return;
-  const poses=scatterChestLoot(world,position,items.length,lootSeed(prefix),scatterAnchor(position,near));
+  const poses=scatterChestLoot(world,position,items.length,lootSeed(prefix),anchor);
   items.forEach((item,i)=>batch.rows.push({id:prefix+':'+i,mapId:world.mapId,model:modelFor(item),...poses[i],
    rewards:{[item]:1},tier:tier||1,effectEnabled}));
  }
@@ -66,22 +68,33 @@ export function createTownTreasure({root,world,economy,canInteract,player,sound,
   nextScan=0;return true;
  }
  function redistributeSavedDrops(){
-  const batch={rows:[],intoBag:{}},replace=[];
-  let free=MAX_GROUND_DROPS-economy.state.drops.length,serial=0,usedPrefixes;
+  const groups=new Map();
   for(const drop of economy.state.drops){
    if(drop.mapId!==map)continue;
    const counts=Object.values(drop.rewards),chest=drop.id.startsWith('chest:');
    const stackedAtChest=chest&&!drop.id.startsWith('chest:split:')&&drop.position.x===drop.origin.x&&drop.position.z===drop.origin.z;
    if(!stackedAtChest&&counts.length===1&&counts[0]===1)continue;
-   const origin={...drop.origin,y:drop.origin.y-.55},start=batch.rows.length;
-   usedPrefixes??=new Set(economy.state.drops.map(d=>d.id.slice(0,d.id.lastIndexOf(':'))));
-   let prefix;
-   do{prefix=(chest?'chest:':'foe:')+'split:'+serial++;}while(usedPrefixes.has(prefix));
-   appendDrops(batch,free+1,prefix,origin,drop.rewards,drop.tier,drop.effectEnabled,drop.position);
-   free+=1-(batch.rows.length-start);
-   replace.push(drop.id);
+   // Older chests saved one row per item kind. Siblings stuck at the
+   // same centre need the angular separation of a single scatter event.
+   const key=stackedAtChest?drop.id.replace(/:\d+$/,''):drop.id;
+   let group=groups.get(key);
+   if(!group){group={drop,ids:[],rewards:{}};groups.set(key,group);}
+   group.ids.push(drop.id);
+   for(const [id,n] of Object.entries(drop.rewards))group.rewards[id]=(group.rewards[id]??0)+n;
   }
-  return !replace.length||saveDrops(batch,null,0,replace);
+  if(!groups.size)return true;
+  const batch={rows:[],intoBag:{}},replace=[];
+  const usedPrefixes=new Set(economy.state.drops.map(d=>d.id.slice(0,d.id.lastIndexOf(':'))));
+  let free=MAX_GROUND_DROPS-economy.state.drops.length,serial=0;
+  for(const {drop,ids,rewards} of groups.values()){
+   const origin={...drop.origin,y:drop.origin.y-.55},start=batch.rows.length;
+   let prefix;
+   do{prefix=(drop.id.startsWith('chest:')?'chest:':'foe:')+'split:'+serial++;}while(usedPrefixes.has(prefix));
+   appendDrops(batch,free+ids.length,prefix,origin,rewards,drop.tier,drop.effectEnabled,drop.position);
+   free+=ids.length-(batch.rows.length-start);
+   replace.push(...ids);
+  }
+  return saveDrops(batch,null,0,replace);
  }
  function open(point){
   const pos=player();if(!point||!pos||!canInteract()||dist(pos,point)>3||economy.state.opened.includes(point.id))return false;

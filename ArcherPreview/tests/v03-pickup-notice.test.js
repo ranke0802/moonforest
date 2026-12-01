@@ -126,6 +126,23 @@ test('retrying a chest after another drop used its last slot preserves its roll 
  assert.deepEqual(saved.drops.filter(d=>d.mapId==='village').map(d=>d.rewards),[{potion:1}]);
  assert.equal(saved.bag.potion,4,'one of the two originally rolled vials went straight to the bag');
 });
+test('old chest rows stuck at one centre are restored in different directions, including duplicate vials',ctx=>{
+ const {document}=parseHTML('<main></main>'),root=document.querySelector('main'),values=new Map(),noop=()=>{};
+ const storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)};
+ const economy=createTownEconomy(new GoldLoot({storage}));
+ const pose={mapId:'village',origin:{x:0,z:0,y:.55},position:{x:0,z:0,y:.04},tier:1,effectEnabled:true};
+ assert.ok(economy.scatter([
+  {...pose,id:'chest:old:0',model:'goblin-club',rewards:{'field-sword':1}},
+  {...pose,id:'chest:old:1',model:'contaminated-vial',rewards:{potion:2}}
+ ],'old'));
+ const world={mapId:'village',v03:{playing:true}};
+ const view=createTownTreasure({root,world,economy,player:()=>({x:5,z:0}),canInteract:()=>true,sound:noop,fieldChestsEnabled:false,
+  props:{stats:{modelFailures:0},release:noop,dispose:noop},makeDrops:()=>({ready:()=>false,sync:noop,clear:noop,dispose:noop})});
+ ctx.after(()=>view.dispose());view.tick(.3);
+ const {drops,opened}=createTownEconomy(new GoldLoot({storage})).state;
+ assert.deepEqual(opened,['old']);assert.deepEqual(drops.map(d=>d.rewards),[{'field-sword':1},{potion:1},{potion:1}]);
+ for(const a of drops)for(const b of drops)if(a!==b)assert.ok(Math.hypot(a.position.x-b.position.x,a.position.z-b.position.z)>1.3);
+});
 test('chest and monster pickups announce committed bag changes once, including capped stacks and retries',ctx=>{
  const {document}=parseHTML('<main></main>'),root=document.querySelector('main'),values=new Map();
  const storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)};
