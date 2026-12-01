@@ -11,6 +11,7 @@ import {attachCharacterOutlines} from '../src/character-outlines.js';
 import {PlaygroundInput} from '../src/input.js';
 import {MapResumeStore,readMapResume} from '../src/map-resume.js';
 import {createFirstPersonView,FIRST_PERSON,FIRST_PERSON_STORAGE_KEY} from '../src/v03/first-person-view.js';
+import {trackFirstPersonFoe,firstPersonCoverage} from '../src/first-person-surface.js';
 import {zoomCamera} from '../src/camera-zoom.js';
 
 // 2026-11-25 (user, #233 남은 일): zooming past the closest view looks through the
@@ -108,6 +109,17 @@ test('two touch pointers can enter and leave with a pinch, tolerating a small re
  move(218);move(244);assert.ok(r.view.active);
  move(243);assert.ok(r.view.active,'single pixel of pinch jitter');
  move(224);assert.equal(r.view.active,false);assert.equal(r.camera.radius,1.7);
+});
+
+test('the far flank and its ink cannot fill a near bear silhouette from inside',()=>{
+ const camera={globalPosition:new Vector3(0,1.46,1.05),metadata:{moonforestFirstPerson:true}};
+ const scene={activeCamera:camera},body={metadata:{characterStyleGroup:'boss'},getScene:()=>scene};
+ const hull={metadata:body.metadata,parent:body,getScene:()=>scene};
+ trackFirstPersonFoe(body,{position:Vector3.Zero()});
+ for(const mesh of [body,hull])assert.equal(firstPersonCoverage(mesh),.38);
+ camera.globalPosition.z=1.5;assert.ok(firstPersonCoverage(body)>.38&&firstPersonCoverage(body)<1);
+ camera.globalPosition.z=2;assert.equal(firstPersonCoverage(hull),1);
+ delete camera.metadata.moonforestFirstPerson;assert.equal(firstPersonCoverage(body),0);
 });
 
 test('the shipped shield and sword render on the left and right while the native rig still casts its complete shadow',async t=>{

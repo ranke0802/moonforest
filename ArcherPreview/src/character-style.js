@@ -1,5 +1,5 @@
 import {MaterialPluginBase,VertexBuffer} from '@babylonjs/core';
-import {firstPersonCut,firstPersonEnemy,firstPersonFlashes} from './first-person-surface.js';
+import {firstPersonCut,firstPersonCoverage,firstPersonFlashes} from './first-person-surface.js';
 import {CHARACTER_STYLE_DEFAULTS} from './character-style-settings.js';
 
 const scenes=new WeakMap(),surfacePlugins=new WeakMap(),inkPlugins=new WeakMap();
@@ -50,8 +50,8 @@ export class CharacterSurfaceStyle extends MaterialPluginBase{
     // Other monsters predate Elena's painted bands. The common default must be
     // neutral on their approved surface; only adjustments add extra crease ink.
     const drawInterior=interiorLines&&style.internal&&!mesh.metadata?.exteriorInkOnly;
-    const near=firstPersonEnemy(mesh);
-    buffer.updateFloat('firstPersonNear',near?1:0);
+    const near=firstPersonCoverage(mesh);
+    buffer.updateFloat('firstPersonNear',near);
     buffer.updateFloat('firstPersonFlash',near&&!mesh.metadata?.elenaInlineFlash?(firstPersonFlashes.get(mesh)??0):0);
     buffer.updateFloat2('characterPaint',style.brightness/(boss?1.35:1),drawInterior?Math.max(0,style.internalStrength-(boss ? .2 : 0)):0);
   }
@@ -75,7 +75,7 @@ export class AuthoredCharacterInk extends MaterialPluginBase{
   getUniforms(){return {ubo:[{name:'characterInk',size:4,type:'vec4'},{name:'firstPersonNear',size:1,type:'float'}],vertex:'uniform vec4 characterInk;',fragment:'uniform vec4 characterInk; uniform float firstPersonNear;'};}
   hardBindForSubMesh(buffer,_scene,engine,subMesh){
     const mesh=subMesh.getRenderingMesh(),style=characterStyleFor(mesh),canvas=engine.getRenderingCanvas();
-    buffer.updateFloat('firstPersonNear',firstPersonEnemy(mesh)?1:0);
+    buffer.updateFloat('firstPersonNear',firstPersonCoverage(mesh));
     buffer.updateFloat4('characterInk',style.outlineWidth*(mesh.metadata.characterInkNormalSign??-1),style.outline?1:0,canvas?.clientWidth||engine.getRenderWidth(),canvas?.clientHeight||engine.getRenderHeight());
   }
   getCustomCode(type){if(type==='vertex')return {CUSTOM_VERTEX_MAIN_END:`

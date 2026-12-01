@@ -1,3 +1,4 @@
+import {trackFirstPersonFoe} from './first-person-surface.js';
 import {initializeVillageKtx2} from './village-ktx2.js';
 import { Color3, SceneLoader, StandardMaterial, TransformNode, Vector3, VertexBuffer } from '@babylonjs/core';
 import { CharacterAnimator } from './animation.js';
@@ -117,6 +118,7 @@ export class BossEncounter {
     preparation.check();this.preparationPhase('model');
     if(this.assetPreparationStep<1){await preparation.step('skin-flags',()=>{
       this.prepareAsset();for(const mesh of this.asset.meshes){if(!mesh.getTotalVertices())continue;mesh.isPickable=false;mesh.alwaysSelectAsActiveMesh=true;
+        if(this.world.gameplayV03)trackFirstPersonFoe(mesh,this.actor);
         if(mesh.skeleton){if(mesh.isVerticesDataPresent(VertexBuffer.MatricesWeightsExtraKind))mesh.numBoneInfluencers=8;mesh.skeleton.useTextureToStoreBoneMatrices=true;}
         mesh.overlayColor=Color3.White();mesh.overlayAlpha=0;
       }

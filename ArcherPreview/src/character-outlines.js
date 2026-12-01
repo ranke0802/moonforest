@@ -1,4 +1,4 @@
-import {firstPersonCut,firstPersonEnemy} from './first-person-surface.js';
+import {firstPersonCut,firstPersonCoverage} from './first-person-surface.js';
 import {simplifierAvailable,simplifySharedShell} from './mesh-simplify.js';
 import { Color3, Constants, Matrix, Mesh, Quaternion, ShaderMaterial, VertexBuffer } from '@babylonjs/core';
 import { BindBonesParameters } from '@babylonjs/core/Materials/materialHelper.functions.js';
@@ -121,7 +121,7 @@ function outlineMaterial(scene,exterior=false) {
   material.onBindObservable.add(mesh => {
     const effect = readyShaderEffect(material._activeEffect??material.getEffect());
     if(!effect)return;
-    effect.setFloat('firstPersonNear',firstPersonEnemy(mesh)?1:0);
+    effect.setFloat('firstPersonNear',firstPersonCoverage(mesh));
     bindCaveFogMaterial(scene,material,effect);
     // ShaderMaterial caches bone bindings with the shared material. Consecutive
     // silhouettes must bind their own rig even when the material/effect is unchanged.
