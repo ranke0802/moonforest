@@ -26,9 +26,9 @@ function footJoints(encounter){
 
 // Where the last world-following bar was drawn (CSS px; visible false when none). Reused, frame path.
 const placed={x:0,y:0,visible:false};
-export function updateBossHealthPosition(scene,encounter,element,projection,{fixed=false,underFeet=false}={}){
+export function updateBossHealthPosition(scene,encounter,element,projection,{fixed=false,underFeet=false,fadingCorpse=false}={}){
   placed.visible=false;
-  if(!encounter?.active||encounter.corpseGone||!encounterInCombat(encounter)||encounter.renderVisible===false||encounter.fogVisible===false){element.hidden=true;return placed;}
+  if(!encounter?.active||encounter.corpseGone||(!fadingCorpse&&!encounterInCombat(encounter))||encounter.renderVisible===false||encounter.fogVisible===false){element.hidden=true;return placed;}
   if(element.dataset)element.dataset.hud=fixed?'fixed':'world';
   if(fixed){element.hidden=false;element.style.left='';element.style.top='';element.style.transform='translateX(-50%)';return placed;}
   element.style.left='0';element.style.top='0';
@@ -75,9 +75,10 @@ export class BossHealthBars {
     }
     const visible = new Set();
     for (const boss of encounters) {
-      if (!boss.active||boss.corpseGone||!encounterInCombat(boss)) continue;
+      let item=this.items.get(boss.id);
+      const fadingCorpse=this.yieldToPlayer&&boss.brain?.hp<=0&&item&&!item.element.hidden;
+      if(!boss.active||boss.corpseGone||(!fadingCorpse&&!encounterInCombat(boss)))continue;
       visible.add(boss.id);
-      let item = this.items.get(boss.id);
       if (!item) {
         const element = boss.id === 1 ? this.template : this.template.cloneNode(true);
         if (boss.id !== 1) {
@@ -102,8 +103,20 @@ export class BossHealthBars {
         item.state.textContent = boss.brain.label;
         item.element.dataset.state = boss.brain.stagger > 0 ? 'stagger' : boss.brain.mode;
       }
+      if(this.yieldToPlayer){
+        const opacity=boss.brain.hp<=0?(boss.death?.opacity??1):1;
+        if(item.opacity!==opacity){
+          item.opacity=opacity;
+          if(opacity<1){
+            item.element.style.setProperty('--corpse-opacity',String(opacity));
+            item.element.dataset.fading='';
+          }else{
+            item.element.style.removeProperty('--corpse-opacity');delete item.element.dataset.fading;
+          }
+        }
+      }
       this.decorate?.(item.element,boss);
-      const at=updateBossHealthPosition(scene, boss, item.element, projection,{fixed:boss===primary,underFeet:this.underFeet});
+      const at=updateBossHealthPosition(scene, boss, item.element, projection,{fixed:boss===primary,underFeet:this.underFeet,fadingCorpse});
       if(eye){
         // The bar's box: centred on x, starting just below y (under the feet) - about 128 x 26 px.
         const top=at.y+4,behind=at.visible&&headShown&&Math.abs(at.x-headX)<BAR_HALF+HEAD_HALF&&top<headY+HEAD_BELOW&&top+BAR_TALL>headY-HEAD_ABOVE&&Vector3.DistanceSquared(eye,boss.actor.position)>heroDistance;

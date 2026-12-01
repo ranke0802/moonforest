@@ -3,6 +3,7 @@ import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {loadOwnedModel} from './owned-model.js';
 import {INSTRUCTOR_MODEL} from './seated-instructor-asset.js';
 import {applyMonsterToon} from '../monster-toon.js';
+import {attachCharacterOutlines} from '../character-outlines.js';
 import {applyNpcLook} from '../npc-look.js';
 
 // His chair and prostheses stay planted. Only the upper body can gesture.
@@ -47,8 +48,11 @@ export function createSeatedInstructor(scene,load=loadOwnedModel,base=globalThis
   for(const node of asset.rootNodes)node.parent=root;
   for(const mesh of asset.meshes){mesh.isPickable=false;mesh.receiveShadows=true;}
   applyMonsterToon(asset);
-  applyNpcLook(asset,{outline:false,interior:false,brightness:1.2});
+  // The hulls use the same scene-owned ink as other residents. Only the body's
+  // materials belong to this actor and may be released when he leaves the map.
   for(const mesh of asset.meshes)if(mesh.material)asset.own(mesh.material);
+  attachCharacterOutlines(asset,'scarecrow');
+  applyNpcLook(asset,{outlinePixels:.4,interior:false,brightness:1.2});
   for(const group of asset.animationGroups){
    group.stop();groups.set(group.name,group);
    const track=group.targetedAnimations.find(t=>t.target.name==='Head'&&t.animation.targetProperty==='rotationQuaternion');

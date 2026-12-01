@@ -294,7 +294,8 @@ test('the temporary pose stays in human range, eases in and out, and leaves the 
  // Thighs forward, shins back, knees apart, arms out: the bends point the human way.
  const hip=at('LeftUpLeg'),knee=at('LeftLeg'),foot=at('LeftFoot'),rknee=at('RightLeg');
  assert.ok(knee.z>hip.z+.05,'thigh comes forward');assert.ok(foot.z<knee.z,'shin folds back (no hyperextension)');
- assert.ok(knee.x<hip.x&&rknee.x>-knee.x-1e-9,'knees a little apart');
+ assert.ok(knee.x<hip.x&&rknee.x>0,'knees stay on opposite sides');
+ assert.ok(at('RightFoot').x>0&&at('RightFoot').x<at('RightUpLeg').x,'the trailing foot hangs under the pelvis');
  assert.ok(at('LeftForeArm').x<at('LeftArm').x,'left arm out to the left');assert.ok(at('RightForeArm').x>at('RightArm').x,'right arm out to the right');
  const thigh=knee.subtract(hip),shin=foot.subtract(knee);
  assert.ok(Math.acos(Vector3.Dot(thigh.normalize(),shin.normalize()))*180/Math.PI<=JUMP_ROM.kneeFlex+1e-6);

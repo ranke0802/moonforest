@@ -23,7 +23,7 @@ test('W01 is Jeffrey’s errand after the bear, with the ten agreed stages and r
  assert.equal(W01.giver,'youth');assert.equal(W01.after,'M04');assert.ok(QUESTS.some(q=>q.id==='M04'));
  assert.ok(NPCS.some(npc=>npc.id==='youth'));assert.ok(!ERRANDS.some(errand=>errand.id==='M05'),'the old raid id is not reused');
  assert.equal(STEP.type,'waves');assert.deepEqual(STEP.targets,['youth']);assert.equal(STEP.map,'village');
- assert.deepEqual(STEP.at,{x:0,z:28,radius:11});assert.deepEqual(STEP.from,{x:-1.2,z:58});assert.equal(STEP.maxAlive,6);
+ assert.deepEqual(STEP.at,{x:0,z:60.5,radius:9});assert.deepEqual(STEP.from,{x:0,z:68});assert.equal(STEP.maxAlive,6);
  assert.equal(STEP.stages.length,10);
  STEP.stages.forEach((row,i)=>{
   const n=i+1,[goblin,archer,elite,hp,damage]=TABLE[i];
@@ -101,7 +101,7 @@ test('at most six foes are up at once; each fall lets the next one in',async()=>
 test('engaging: inside the palisade ring the foes fight; the raid is gone with the map',async()=>{
  const {raid,enemies,player,world}=raidWorld();
  raid.begin(wavePlan(STEP,1));await flush(20);raid.go();
- const foe=enemies.made[0];foe.encounter.actor.position={x:0,z:34};player.position={x:0,z:28};
+ const foe=enemies.made[0];foe.encounter.actor.position={x:0,z:63};player.position={x:0,z:60};
  raid.update(.3);
  assert.ok(foe.encounter.brain.engaged);assert.ok(!foe.encounter.brain.returning);
  world.mapId='great-plains';raid.update(.3);
@@ -305,14 +305,15 @@ test('every stage\'s foes arrive outside the 0.3 village gate, on free ground',a
  t.after(()=>limits.setEnemyTravelRule(null));
  const gateZ=Math.max(...villageGate.filter(part=>part.kind==='tower').map(part=>part.z));
  const obstacles=villageGate.map(part=>({id:part.id,x:part.x,z:part.z,radius:Math.max(...(part.footprint??[1,1]))/2,height:4}));
- for(const stage of [1,5,10]){
+ for(let stage=1;stage<=10;stage++){
   const {raid,enemies,world}=raidWorld();world.navigation=new ArenaNavigation(obstacles);
   assert.ok(raid.begin(wavePlan(STEP,stage)));await flush(40);
   assert.ok(enemies.made.length>0);
   for(const handle of enemies.made){
    // Where it was made (encounter.spawn is then set to its rally point at the palisade).
    const {x,z}=handle.encounter.actor.position;
-   assert.ok(z>gateZ+1,`stage ${stage} ${handle.id} outside the gate (z ${z.toFixed(2)} > ${gateZ})`);
+   assert.ok(handle.encounter.spawn.z>gateZ+4,'rally outside the stockade');
+   assert.ok(z>gateZ+6,`stage ${stage} ${handle.id} outside the gate (z ${z.toFixed(2)} > ${gateZ})`);
    assert.ok(world.navigation.free({x,z},.42,limits.enemyLimitAt({x,z})),`${handle.id} on free ground`);
   }
   raid.stop?.();

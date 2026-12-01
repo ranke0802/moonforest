@@ -1040,7 +1040,7 @@ async function loadCharacter() {
     if(isV2()&&world.gameplayV03&&actor.metadata?.jumpLift){
       controller.enableJump();
       jumpSurfaces=world.playerJumpSurfaces=new JumpSurfaces();
-      jumpPose=createJumpPose({scene:world.scene,actor,lift:actor.metadata.jumpLift,nodes:container.transformNodes,animator,mapId:()=>world?.mapId});
+      jumpPose=createJumpPose({scene:world.scene,actor,lift:actor.metadata.jumpLift,nodes:container.transformNodes,animator,sword:swordNode,mapId:()=>world?.mapId});
       jumpPose.adoptClips(container.animationGroups);jumpPose.adoptClips();
       // Hook for the Blender jump clips (src/v03/warrior-jump-clips.js): AnimationGroups named
       // Jump_Start/Air/Land/Flip/Plunge/Plunge_Land, bound to this warrior's nodes. Reads the
@@ -2171,7 +2171,9 @@ try {
         world.v03?.surfaceImpact?.(position,true);
         audio.play('v03_ride_ram_impact',{position,volume:Math.min(.8,speed/16)});
       };
-      world.destruction=createDestruction(world,{storage:journeyStorage,preferences:equipmentStorage,onNavigationChanged:()=>minimap.invalidate(world)});
+      const {createFallingContact}=await import('./v03/falling-scenery-hit.js');
+      world.destruction=createDestruction(world,{storage:journeyStorage,preferences:equipmentStorage,onNavigationChanged:()=>minimap.invalidate(world),
+        onFallingContact:createFallingContact(()=>actor,()=>boss,()=>!!world.v03?.playing&&!world.v03.story?.sceneActive&&!world.v03.story?.dialogueOpen&&!loadingAsset&&!mapTransition?.busy)});
       world.scene.onDisposeObservable.addOnce(()=>world.destruction.dispose());
       const {setupTownServices}=await import('./v03/town-services.js');
       townServices=setupTownServices({world,root:$('#app'),wallet:goldLoot,player:()=>actor?.position,battle:()=>boss,controls:()=>controller,appearance:()=>equipment,

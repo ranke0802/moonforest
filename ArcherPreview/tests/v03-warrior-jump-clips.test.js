@@ -4,7 +4,7 @@ import {readFileSync,statSync} from 'node:fs';
 import {gzipSync} from 'node:zlib';
 import {Animation,AnimationGroup,NullEngine,Quaternion,Scene,TransformNode,Vector3} from '@babylonjs/core';
 import {CharacterAnimator} from '../src/animation.js';
-import {adoptJumpClips,JUMP_CLIP_NAMES} from '../src/v03/jump-pose.js';
+import {adoptJumpClips,createJumpPose,JUMP_CLIP_NAMES} from '../src/v03/jump-pose.js';
 import {readRuntimeGltf} from './helpers/read-runtime-gltf.js';
 import {readAccessor} from '../scripts/web-geometry.js';
 import {WARRIOR_JUMP_ANIMATIONS,WARRIOR_JUMP_CLIP_NAMES,WARRIOR_JUMP_LOOPS,WARRIOR_JUMP_SOURCE,installWarriorJumpClips,loadWarriorJumpClipData} from '../src/v03/warrior-jump-clips.js';
@@ -135,6 +135,52 @@ test('loops close, the air pose is shared, and the landings end on the idle pose
   const a=value(g,hips,'position',0),z=value(g,hips,'position',g.to);assert.ok(Math.hypot(a.x-z.x,a.z-z.z)<0.03,name+' net travel');
  }
  f.dispose();
+});
+
+test('the hanging boot moves under the belt after toe-off in the shipped jump',t=>{
+ const f=fixture();t.after(()=>f.dispose());
+ const {groups,durations}=installWarriorJumpClips({animationGroups:f.animationGroups,scene:f.scene},data);
+ const actor=new TransformNode('actor',f.scene),lift=new TransformNode('jump lift',f.scene);
+ lift.parent=actor;actor.scaling.setAll(1.634);
+ for(const n of f.nodes)if(!n.parent)n.parent=lift;
+ const pose=createJumpPose({scene:null,actor,lift,nodes:f.nodes,animator:{clips:{...WARRIOR_JUMP_ANIMATIONS},durations:{jumpStart:durations.Jump_Start,jumpAir:durations.Jump_Air}}});
+ const joint=n=>f.nodes.find(node=>node.name==='mixamorig:'+n).computeWorldMatrix(true).getTranslation();
+ function sample(group,frame,height,time){
+  pose.restore();
+  for(const {target,animation} of group.targetedAnimations)target[animation.targetProperty].copyFrom(animation.evaluate(frame));
+  const result={jump:{phase:'air',airTime:time,height,takeoffSerial:0,doubleSerial:0,landingSerial:0,tuck:1}};
+  pose.animation(result);pose.update(result,1/60);
+  const belt=joint('Hips'),hip=joint('RightUpLeg').subtract(belt),left=joint('LeftFoot');
+  const before=joint('RightFoot').subtract(belt);
+  const blade=f.nodes.find(n=>n.name==='Golden_Oathblade');
+  const axis=()=>Vector3.TransformNormal(Vector3.Down(),blade.computeWorldMatrix(true)).normalize();
+  const bladeBefore=axis(),lengths=()=>[Vector3.Distance(joint('RightArm'),joint('RightForeArm')),Vector3.Distance(joint('RightForeArm'),joint('RightHand'))];
+  const originalLengths=lengths();
+  pose.apply();
+  const after=joint('RightFoot').subtract(belt);
+  assert.ok(Vector3.Distance(left,joint('LeftFoot'))<1e-6,'raised leg is untouched');
+  const bladeAfter=axis();
+  assert.ok(lengths().every((length,i)=>Math.abs(length-originalLengths[i])<1e-5));
+  return {hip,before,after,bladeBefore,bladeAfter};
+ }
+ const push=sample(groups.Jump_Start,7,.1,7/60-.06);
+ assert.ok(Vector3.Distance(push.bladeBefore,push.bladeAfter)<1e-6);
+ assert.ok(Vector3.Distance(push.before,push.after)<1e-6,'toe remains planted through the push');
+ for(const frame of [0,7,15,23,30]){
+  const {before,after,hip,bladeBefore,bladeAfter}=sample(groups.Jump_Air,frame,1.1,.35);
+  assert.ok(after.x/hip.x>0&&after.x/hip.x<.60,'boot finishes beneath the pelvis on its own side');
+  for(const angle of [0,-Math.PI/6,Math.PI/6]){
+   const screenX=p=>p.x*Math.cos(angle)+p.z*Math.sin(angle);
+   assert.ok(Math.sign(hip.x)*(screenX(before)-screenX(after))>.04,'visible inward movement from the front and three-quarter views');
+  }
+  assert.ok(bladeAfter.y<-.17&&bladeAfter.y<bladeBefore.y-.3,'sword slopes down from the grip: '+bladeBefore.y+' -> '+bladeAfter.y);
+  if(frame===15)t.diagnostic('blade elevation (degrees): '+[bladeBefore,bladeAfter].map(v=>(Math.asin(v.y)*180/Math.PI).toFixed(1)).join(' -> '));
+  if(frame===15)t.diagnostic('apex boot offset from belt, cm: '+[before,after].map(p=>(100*Math.abs(p.x)).toFixed(1)).join(' -> '));
+ }
+ const contact=sample(groups.Jump_Air,30,.01,.69);
+ assert.ok(Vector3.Distance(contact.bladeBefore,contact.bladeAfter)<1e-6);
+ assert.ok(Vector3.Distance(contact.before,contact.after)<1e-6,'foot releases the correction before contact');
+ pose.dispose();
 });
 
 test('the somersault turns the body a full forward circle about the side axis',()=>{

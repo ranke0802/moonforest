@@ -76,9 +76,17 @@ test('the seated instructor has two native clips, five joints, two draws, a shar
   const groups=asset.animationGroups;
   assert.deepEqual(groups.map(g=>g.name),['Seated_Idle','Seated_Teach']);
   for(const group of groups){assert.equal(group.targetedAnimations.length,4);assert.ok(group.targetedAnimations.every(t=>t.target.name!=='Root'));}
-  const wrap={rootNodes:asset.rootNodes,animationGroups:groups,meshes:asset.meshes,own(){},dispose:()=>asset.dispose()};
+  const owned=new Set();
+  const wrap={rootNodes:asset.rootNodes,animationGroups:groups,meshes:asset.meshes,own:material=>owned.add(material),dispose:()=>asset.dispose()};
   const visual=createSeatedInstructor(scene,async()=>wrap,'https://example.invalid/');
   visual.place(config.x,0,config.z,config.yaw);await visual.settled;
+  const hulls=wrap.meshes.filter(m=>m.metadata?.moonforestOutline);
+  assert.equal(hulls.length,2,'body and chair both get a silhouette');
+  for(const shell of hulls){
+   assert.equal(shell.metadata.outlinePixels,chief.npc.look.outlinePixels);assert.ok(shell.isEnabled());
+   assert.equal(shell.skeleton,shell.parent.skeleton);assert.equal(shell.metadata.characterStyleGroup,'npc');
+   assert.ok(!owned.has(shell.material),'the shared resident ink survives map changes');
+  }
   assert.ok(groups[0].isPlaying);const head=asset.transformNodes.find(n=>n.name==='Head');
   const chair=asset.meshes.find(n=>n.name.includes('Joachim sheathed sword'));
   assert.ok(chair);const fixed=Array.from(chair.computeWorldMatrix(true).m);

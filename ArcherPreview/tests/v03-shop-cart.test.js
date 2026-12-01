@@ -124,7 +124,7 @@ test('the quantity cannot pass what the purse covers; gear is one per trade and 
 test('the three tabs share the pattern: selling pays for the picked stacks, making takes the materials for each piece',()=>{
  const s=open('smith',{gold:100,grant:{'wolf-pelt':3,'wolf-fang':4,'iron-scrap':5,'boar-tusk':1}});
  try{
-  assert.deepEqual(s.tabs().map(tab=>tab.textContent),['구매','판매','장비 제작']);
+  assert.deepEqual(s.tabs().map(tab=>tab.textContent),['구매','판매','장비 제련']);
   assert.deepEqual(s.tabs().map(tab=>tab.getAttribute('aria-selected')),['true','false','false']);
   s.more('iron-scrap').click();
   // Changing tab drops the cart and the receipt.
@@ -139,7 +139,11 @@ test('the three tabs share the pattern: selling pays for the picked stacks, maki
   assert.equal(s.economy.state.bag['wolf-pelt'],1);assert.equal(s.economy.gold,100+TOWN_ITEMS['wolf-pelt'].sell*2);
   assert.equal(s.receipt(),'판매했습니다 · '+itemName('wolf-pelt')+' ×2');
   // Making: the row lists what the piece needs and what the bag has.
-  s.tabs()[2].click();assert.equal(s.act().textContent,'제작');assert.equal(s.receipt(),'');
+  s.tabs()[2].click();
+  assert.deepEqual([...s.dialog.querySelectorAll('[data-smith-action]')].map(b=>b.textContent),['장비 제작','장비 강화']);
+  s.dialog.querySelector('[data-smith-action=enhance]').click();assert.ok(s.dialog.querySelector('select'));
+  [...s.dialog.querySelectorAll('header button')].find(b=>b.textContent===t('panel.back')).click();
+  s.dialog.querySelector('[data-smith-action=make]').click();assert.equal(s.act().textContent,'제작');assert.equal(s.receipt(),'');
   assert.deepEqual(s.rows().map(node=>node.dataset.item),Object.keys(RECIPES.smith));
   const recipe=RECIPES.smith['wolf-blade'];
   assert.equal(s.line('wolf-blade').querySelector('.mf-shop-price').textContent,recipe.gold+' G');

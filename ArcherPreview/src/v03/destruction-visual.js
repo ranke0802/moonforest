@@ -1,5 +1,7 @@
+import {supportColumns} from './structure-fragments.js';
 import {Matrix, Mesh, Quaternion, TransformNode, Vector3, VertexData} from '@babylonjs/core';
 import {createBossPreparation} from '../boss-preparation.js';
+import {prepareModelShaders} from '../boss-shader-warmup.js';
 import {rubbleFootprint} from './rubble-footprint.js';
 import {prepareMapMaterials} from '../map-shader-cache.js';
 
@@ -290,6 +292,10 @@ function* planRubble(world, state) {
     const y=world.terrain.heightAt(d.x+cos*footX+sin*footZ,d.z-sin*footX+cos*footZ)-root.position.y;
     p.end.set(x,y-endMin.y-.035,z);
     if(d.placed||building)p.foot=new Vector3(footX,endMin.y,footZ);
+    if(d.placed&&(d.kind==='house'||d.kind==='tower')){
+      p.standingColumns=yield* supportColumns(p,false);
+      p.fallenColumns=yield* supportColumns(p,true);
+    }
     const blocker=!d.placed&&(yield* rubbleFootprint(world,d,p,root.position.y));
     if(blocker)state.blockers.push(blocker);
   }
@@ -308,7 +314,8 @@ function aimTree(state,direction) {
 export function poseRubble(state, t) {
   const tree=state.descriptor.kind==='tree';
   for (const p of state.pieces) {
-    const u=clamp01((t-p.delay)/((p.landAt??1)-p.delay)), v=tree?u*u*(2-u):u*u*(3-2*u);
+    const clock=p.fallTime===undefined?t:Math.max(0,p.fallTime)/state.duration;
+    const u=clamp01((clock-p.delay)/((p.landAt??1)-p.delay)), v=tree?u*u*(2-u):u*u*(3-2*u);
     const size=1+(p.scale-1)*v;
     p.node.scaling.setAll(size);
     Quaternion.SlerpToRef(identity,p.turn,v,p.node.rotationQuaternion);
@@ -320,7 +327,7 @@ export function poseRubble(state, t) {
     if(p.landAt){
       // The panels tip, accelerate into the soil, then settle without a second bounce.
       p.node.position.y=p.pivot.y+(p.end.y-p.pivot.y)*u*u;
-      const settle=clamp01((t-p.landAt)/.08);
+      const settle=clamp01((clock-p.landAt)/.08);
       p.node.position.y+=.025*Math.sin(Math.PI*settle)*(1-settle);
     }else p.node.position.y+=4*p.arc*u*(1-u);
   }
@@ -332,16 +339,63 @@ export function advanceRubble(world,state,dt){
   const before=state.time/state.duration;
   state.time=Math.min(state.duration,state.time+dt);
   const after=state.time/state.duration;
+  for(const p of state.pieces)if(p.fallTime!==undefined){
+    p.previousFall=p.fallTime;
+    if(p.fallTime>=0)p.fallTime=Math.min(state.duration,p.fallTime+dt);
+  }
   poseRubble(state,after);
-  if(!world.destruction?.landDust||!state.root.isEnabled())return;
+
   for(const p of state.pieces){
-    if(!p.dust||before>=p.landAt||after<p.landAt)continue;
+    const now=p.fallTime===undefined?after:p.fallTime/state.duration;
+    const prev=p.fallTime===undefined?before:p.previousFall/state.duration;
+    const end=p.landAt??1;
+    if(state.hazard&&p.path!=='0'&&now>p.delay+.08&&prev<end)world.destruction?.fallingContact?.(state,p);
+    if(!(p.dust||p.localDust)||!p.foot||prev>=end||now<end||!state.root.isEnabled()||!world.destruction?.landDust)continue;
     Vector3.TransformCoordinatesFromFloatsToRef(p.foot.x,p.end.y+p.foot.y,p.foot.z,state.root.getWorldMatrix(),impactPoint);
     const scale=state.root.absoluteScaling;
     world.destruction.landDust(impactPoint.x,world.terrain.heightAt(impactPoint.x,impactPoint.z),impactPoint.z,p.path[0]==='1'?1.4:1,
       (state.dustWidth??0)*Math.max(Math.abs(scale.x),Math.abs(scale.z)),(state.dustHeight??0)*Math.abs(scale.y));
   }
 }
+
+// Camera-local real casters share a single budget across streamed and designated
+// pieces. Selection only changes after a new owner or a substantial camera move.
+const shadowPools=new WeakMap();
+export function registerRubbleShadows(world,root,meshes){
+  if(!world.shadows)return;
+  let pool=shadowPools.get(world);
+  if(!pool){pool={owners:new Map(),cast:new Set(),next:new Set(),ranked:[],dirty:true,x:Infinity,z:Infinity};shadowPools.set(world,pool);}
+  const owner={root,meshes,distance:0};
+  pool.owners.set(root,owner);pool.dirty=true;
+  root.onDisposeObservable.addOnce(()=>{
+    pool.owners.delete(root);pool.dirty=true;pool.ranked.length=0;
+    for(const mesh of meshes){pool.next.delete(mesh);if(pool.cast.delete(mesh))world.shadows?.removeShadowCaster(mesh,false);}
+    if(!pool.owners.size)shadowPools.delete(world);
+  });
+}
+export function refreshRubbleShadows(world){
+  const pool=shadowPools.get(world),focus=world.camera?.target??world.camera?.position;
+  if(!pool||!focus||!world.shadows)return;
+  if(!pool.dirty&&Math.abs(focus.x-pool.x)<1&&Math.abs(focus.z-pool.z)<1)return;
+  pool.dirty=false;pool.x=focus.x;pool.z=focus.z;
+  const ranked=pool.ranked;ranked.length=0;
+  const reach=world.touchDevice?22:32,limit=world.touchDevice?24:48;
+  for(const owner of pool.owners.values()){
+    const p=owner.root.getWorldMatrix().m;
+    owner.distance=(p[12]-focus.x)**2+(p[14]-focus.z)**2;
+    if(owner.distance<reach*reach&&owner.root.isEnabled())ranked.push(owner);
+  }
+  ranked.sort((a,b)=>a.distance-b.distance);
+  const selected=pool.next;selected.clear();
+  for(const owner of ranked){
+    for(const mesh of owner.meshes)if(selected.size<limit&&mesh.isEnabled())selected.add(mesh);
+    if(selected.size>=limit)break;
+  }
+  for(const mesh of pool.cast)if(!selected.has(mesh))world.shadows.removeShadowCaster(mesh,false);
+  for(const mesh of selected)if(!pool.cast.has(mesh))world.shadows.addShadowCaster(mesh,false);
+  pool.next=pool.cast;pool.next.clear();pool.cast=selected;
+}
+export function rubbleVisibilityChanged(world){const pool=shadowPools.get(world);if(pool)pool.dirty=true;}
 
 export function createDestructionVisual(world) {
   const states=new Map(), collapsed=new Set();
@@ -368,6 +422,13 @@ export function createDestructionVisual(world) {
         if (!state.meshes.length) return false;
         await job.run(planRubble(world,state));
         await prepareMapMaterials(state.meshes,{instances:false,cancelled,preparation:job});
+        if(!cancelled()&&world.scene.shadowsEnabled&&world.shadows?.getShadowMap?.()){
+          // Cut geometry has a shared position/normal/UV/colour layout. Warm one
+          // real non-instanced caster per material before any piece can be shown.
+          const representatives=new Map();
+          for(const mesh of state.meshes)if(!representatives.has(mesh.material))representatives.set(mesh.material,mesh);
+          await prepareModelShaders({meshes:[...representatives.values()]},{preparation:job,shadows:world.shadows,includeInstanceVariants:false,keepPrograms:false});
+        }
         if(!cancelled())await world.sceneryInk?.prepareRubble(state.meshes,{cancelled,preparation:job});
         state.ready=!cancelled();
         return state.ready;
@@ -388,6 +449,8 @@ export function createDestructionVisual(world) {
       if (descriptor.kind==='tree') aimTree(state,direction);
       state.broken=true; collapsed.add(state);
       world.sceneryInk?.addRubble(state.root,state.meshes,descriptor.kind);
+      registerRubbleShadows(world,state.root,state.meshes);
+      if(!instant&&descriptor.kind==='tree')state.hazard=new Set();
     }
     if (instant) state.time=state.duration;
     poseRubble(state,state.time/state.duration);
@@ -425,7 +488,9 @@ export function createDestructionVisual(world) {
     });
     const state={root,pieces,descriptor,time:instant?template.duration:0,duration:template.duration,dustWidth:template.dustWidth,dustHeight:template.dustHeight};
     if(descriptor.kind==='tree')aimTree(state,direction);
-    world.sceneryInk?.addRubble(root,root.getChildMeshes(),descriptor.kind);
+    const paint=root.getChildMeshes();
+    world.sceneryInk?.addRubble(root,paint,descriptor.kind);
+    registerRubbleShadows(world,root,paint);
     poseRubble(state,instant?1:0);
     return state;
   }
@@ -436,7 +501,7 @@ export function createDestructionVisual(world) {
   function update(dt) {
     for (const state of collapsed) {
       const visible=state.record.fogVisible!==false;
-      if (state.root.isEnabled(false)!==visible) state.root.setEnabled(visible);
+      if (state.root.isEnabled(false)!==visible){state.root.setEnabled(visible);rubbleVisibilityChanged(world);}
       if (state.time<state.duration && dt>0) {
         advanceRubble(world,state,dt);
       }

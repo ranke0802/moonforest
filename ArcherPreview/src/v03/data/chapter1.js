@@ -580,7 +580,7 @@ export const ERRANDS=Object.freeze([
  // column; elite scale on top of the stage's hp/damage (WAVE_ELITE). Stage 10 pays the errand's reward
  // (500 gold) when it is reported to him.
  {id:'W01',giver:'youth',after:'M04',reward:{gold:500},title:'마물들이 몰려오고 있어요',offer:'jeffrey-waves-offer',wait:'jeffrey-waves-hold',done:'jeffrey-waves-done',steps:[
-  {id:'waves',text:'목책에서 몰려오는 마물 막아내기',type:'waves',map:'village',targets:['youth'],at:{x:0,z:28,radius:11},from:{x:-1.2,z:58},maxAlive:6,
+  {id:'waves',text:'목책에서 몰려오는 마물 막아내기',type:'waves',map:'village',targets:['youth'],at:{x:0,z:60.5,radius:9},from:{x:0,z:68},maxAlive:6,
    kinds:{goblin:'goblin-warrior',archer:'goblin-archer',elite:'hobgoblin-boss'},lines:{retry:'jeffrey-waves-retry',thanks:'jeffrey-waves-thanks'},stages:[
    {goblin:3,archer:0,elite:0,hp:1,damage:1,gold:60,line:'jeffrey-waves-early'},
    {goblin:4,archer:0,elite:0,hp:1,damage:1,gold:80,line:'jeffrey-waves-early'},

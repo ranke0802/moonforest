@@ -29,7 +29,10 @@ import { ARENA_RADIUS, ENEMY_ARENA_RADIUS, withinRenderRange, enemyLimitAt, clam
 import { bearEncounterSize,bearApproachDistances } from './bear-size.js';
 import {BearCombatContact} from './bear-combat-contact.js';
 import {BearLocomotion} from './bear-locomotion.js';
-const capPosition=p=>{const d=Math.hypot(p.x,p.z);if(d>ENEMY_ARENA_RADIUS){p.x*=ENEMY_ARENA_RADIUS/d;p.z*=ENEMY_ARENA_RADIUS/d;}};
+const capPosition=p=>{
+  const limit=enemyLimitAt(p),distance=Math.hypot(p.x,p.z);
+  if(distance>limit){p.x*=limit/distance;p.z*=limit/distance;}
+};
 function rootSample(config,name,time){
   const c=config.catalog.find(c=>c.name===name),f=Math.min(c.rootTrack.length-1,Math.max(0,time*c.fps));
   const i=Math.floor(f),j=Math.min(i+1,c.rootTrack.length-1),t=f-i;

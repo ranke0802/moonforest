@@ -16,6 +16,7 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
  const doc=root.ownerDocument,win=doc.defaultView,dialog=doc.createElement('dialog');
  dialog.className='mf-town-shop';root.append(dialog);
  let current=null,mode='shop',tab='buy',cart={},cursor=0,rows=[],resolveClose=null,frame=0,started=0,smithTarget=null,forging=null,armTimer=0,sparkTimer=0;
+ let fromSmithing=false;
  let bench=null,benchFor=null,benchCanvas=null,benchTicket=0,benchPending=false;
  // The last trade (U25, 2026-11-29): the next render shows what changed (gold delta, a pop on the receipt).
  let shownGold=null,traded=null;
@@ -180,11 +181,19 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   header(t(current==='smith'?'shop.smith':'shop.herbalist'));
   const tabs=element('nav');tabs.className='mf-shop-tabs';tabs.setAttribute('role','tablist');
   for(const key of TAB_KEYS){
-   const label=key==='buy'?t('shop.buy'):key==='sell'?t('shop.sell'):t(current==='smith'?'shop.makeGear':'shop.brew');
-   const button=addButton(tabs,label,()=>{if(tab===key)return;tab=key;cart={};cursor=0;receipt.textContent='';render();});
-   button.setAttribute('role','tab');button.setAttribute('aria-selected',String(tab===key));
+   const label=key==='buy'?t('shop.buy'):key==='sell'?t('shop.sell'):t(current==='smith'?'talk.menu.forge':'shop.brew');
+   const button=addButton(tabs,label,()=>{const selected=key==='make'&&current==='smith'?'smithing':key;if(tab===selected)return;
+    tab=selected;cart={};cursor=0;receipt.textContent='';render();
+    if(tab==='smithing')dialog.querySelector('[data-smith-action]')?.focus();});
+   button.setAttribute('role','tab');button.setAttribute('aria-selected',String(tab===key||tab==='smithing'&&key==='make'));
   }
   const scroll=element('section');scroll.className='mf-shop-scroll';dialog.append(tabs,scroll,receipt,bar);
+  if(tab==='smithing'){
+   bar.remove();scroll.classList.add('mf-smith-options');
+   addButton(scroll,t('shop.makeGear'),()=>{tab='make';render();focusList();}).dataset.smithAction='make';
+   addButton(scroll,t('shop.enhanceGear'),()=>{fromSmithing=true;mode='forge';dialog.style.height='';render();dialog.querySelector('select')?.focus();}).dataset.smithAction='enhance';
+   return;
+  }
   // A trade just went through: the receipt line pops once (layout read only here, at the trade).
   if(traded){receipt.classList.remove('is-done');if(!reducedMotion()){void receipt.offsetWidth;receipt.classList.add('is-done');}traded=null;}
   if(tab==='buy')for(const [id,cost] of Object.entries(STOCK[current]))stepRow(scroll,id,itemName(id),itemNote(id)??t('shop.inBag',{n:state.bag[id]??0}),price(cost));
@@ -204,6 +213,10 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
  // The smith's bench: choose a piece, repair it, temper it.
  function renderBench(state){
   header(t('shop.workbench'));
+  if(fromSmithing)addButton(dialog.querySelector('header'),t('panel.back'),()=>{
+   dropBench();mode='shop';tab='smithing';receipt.textContent='';lockHeight();
+   dialog.querySelector('[data-smith-action="enhance"]')?.focus();
+  });
   const scroll=element('section');scroll.className='mf-shop-scroll';dialog.append(scroll,receipt);
   if(traded){receipt.classList.remove('is-done');if(!reducedMotion()){void receipt.offsetWidth;receipt.classList.add('is-done');}traded=null;}
   const id=smithTarget??state.equipped.sword,w=economy.gear(id),item=TOWN_ITEMS[id],name=gearName(id,w.blessed);
@@ -427,7 +440,7 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
  // view: 'shop' (buy, sell, make) or 'forge' (the smith's bench).
  return {get open(){return dialog.open;},get forging(){return !!forging;},show(shop,view='shop'){
   if(!STOCK[shop]||dialog.open)return Promise.resolve();
-  current=shop;mode=view==='forge'&&shop==='smith'?'forge':'shop';tab='buy';cart={};cursor=0;smithTarget=null;receipt.textContent='';shownGold=null;traded=null;receipt.classList.remove('is-done');dialog.style.height='';render();dialog.showModal();onPause();
+  fromSmithing=false;current=shop;mode=view==='forge'&&shop==='smith'?'forge':'shop';tab=view==='smithing'&&shop==='smith'?'smithing':'buy';cart={};cursor=0;smithTarget=null;receipt.textContent='';shownGold=null;traded=null;receipt.classList.remove('is-done');dialog.style.height='';render();dialog.showModal();onPause();
   if(mode==='shop'){lockHeight();focusList();}
   return new Promise(res=>{resolveClose=res;});
  },close(){if(dialog.open)dialog.close();},dispose(){if(dialog.open)dialog.close();finish();win.removeEventListener('resize',onResize);dialog.remove();}};

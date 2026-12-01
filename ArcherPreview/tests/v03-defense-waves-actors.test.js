@@ -12,7 +12,8 @@ import {acquireFoeWeapon,mountEnemyWeapon} from '../src/v03/foe-weapons.js';
 import {createChapterEnemyFactory} from '../src/v03/chapter-enemy-encounter.js';
 import {createWaveRaid,wavePlan} from '../src/v03/defense-waves.js';
 import {ERRANDS} from '../src/v03/data/chapter1.js';
-import {setWorldCharacter} from '../src/world-limits.js';
+import {villageTravelLimit,clampVillageExit} from '../src/map-travel.js';
+import {setWorldCharacter,setEnemyTravelRule} from '../src/world-limits.js';
 import {CHAPTER_COMBAT} from '../src/v03/chapter-enemy-brain.js';
 
 const STEP=ERRANDS.find(errand=>errand.id==='W01').steps[0];
@@ -30,7 +31,8 @@ async function readRig(scene,url){
 const until=async(ok,label,ms=60000)=>{const end=Date.now()+ms;while(!ok()){if(Date.now()>end)throw new Error('timed out: '+label);await new Promise(r=>setTimeout(r,5));}};
 
 test('a stage brings real foes in, marches them on the palisade, tunes their hits and releases them with the visit',async()=>{
- setWorldCharacter('warrior-v3');// the village's 48 m circle
+ setWorldCharacter('warrior-v3');
+ setEnemyTravelRule({limit:(p,r)=>villageTravelLimit(p,r+.5)-.5,clamp:clampVillageExit});
  const engine=new NullEngine(),scene=new Scene(engine);scene.useRightHandedSystem=true;
  caveFogFallback(scene).getInternalTexture().isReady=true;
  scene.activeCamera=new FreeCamera('camera',new Vector3(0,2,3),scene);
@@ -49,7 +51,7 @@ test('a stage brings real foes in, marches them on the palisade, tunes their hit
   assert.equal(battle.encounters.length,6);
   assert.equal(loads.get('goblin-warrior.glb'),1,'one source for every goblin');assert.equal(loads.get('goblin-archer.glb'),1);
   const foes=[...battle.encounters];
-  for(const foe of foes)assert.ok(foe.actor.position.z>44,'they come from the village’s north edge, beyond the palisade');
+  for(const foe of foes)assert.ok(foe.actor.position.z>=65,'they come from the village’s north edge, beyond the palisade');
   const goblin=foes.find(foe=>foe.kind==='goblin-warrior');
   assert.equal(goblin.brain.maxHp,Math.round(115*1.2));assert.equal(goblin.profile.damage,Math.round(18*1.1));
   assert.equal(goblin.attackDamage({damage:18}),Math.round(18*1.1));
@@ -59,7 +61,7 @@ test('a stage brings real foes in, marches them on the palisade, tunes their hit
   assert.ok(Math.abs(goblin.actor.position.z-before)<.05,'they wait outside');
   raid.go();
   for(let i=0;i<400;i++){for(const foe of foes)foe.update(.05,player);raid.update(.05);}
-  assert.ok(goblin.actor.position.z<before-8,`the goblin marched in (z ${before.toFixed(1)} → ${goblin.actor.position.z.toFixed(1)})`);
+  assert.ok(goblin.actor.position.z<before-3&&goblin.actor.position.z>59,`the goblin marched in (z ${before.toFixed(1)} → ${goblin.actor.position.z.toFixed(1)})`);
   // One falls: the next (the hobgoblin, last in the queue) comes in.
   goblin.brain.hit({damage:9999});goblin.update(.02,player);goblin.update(.02,player);
   assert.equal(defeats.length,1);assert.equal(defeats[0].wave,5);assert.equal(defeats[0].family,'goblin');assert.equal(defeats[0].kind,'goblin-warrior');
@@ -70,7 +72,7 @@ test('a stage brings real foes in, marches them on the palisade, tunes their hit
   assert.equal(elite.brain.maxHp,Math.round(CHAPTER_COMBAT['hobgoblin-boss'].hp*1.2*.6));assert.ok(elite.waveElite);
   assert.equal(raid.left,6);
  }finally{
-  raid.dispose();
+  setEnemyTravelRule(null);raid.dispose();
   assert.equal(battle.encounters.length,0,'the visit releases every foe');
   assert.equal(scene.skeletons.length,0);assert.equal(scene.animationGroups.length,0);
   scene.dispose();engine.dispose();

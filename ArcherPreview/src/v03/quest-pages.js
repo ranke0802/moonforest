@@ -2,7 +2,7 @@
 // 마지막에 받은거 하나 밖에 없음"). Page 1 is the main quest, then one page per
 // accepted errand in the order it was taken. Over the pages a short count line
 // ("선택 의뢰 2", a dot per page, small arrows) shows only while an errand is active.
-// Turning: a sideways swipe on the panel (touch), the arrows or [ and ] (PC). The
+// Turning: a sideways drag on the panel (mouse or touch), the arrows or [ and ] (PC). The
 // mouse wheel is left to the camera zoom.
 // Cost: DOM is written only when a page's text, the page list or the page changes;
 // the strip moves by transform alone (a drag writes it from its pointer events,
@@ -93,12 +93,13 @@ export function createQuestPager({doc,host,mainPage,onPage=()=>{}}){
  const onPrev=event=>{event.preventDefault();go(-1);},onNext=event=>{event.preventDefault();go(1);};
  prev.addEventListener('click',onPrev);next.addEventListener('click',onNext);
  count.addEventListener('animationend',()=>count.classList.remove('is-new'));
- // Touch drag: decided after SLOP pixels; sideways moves the strip with the finger.
+ // Mouse, pen and touch share the same drag threshold.
  let drag=null;
  const down=event=>{
-  if(list.length===0||event.pointerType==='mouse'||drag)return;
+  if(list.length===0||drag||event.isPrimary===false||event.target.closest?.('button'))return;
+  if(event.pointerType==='mouse'&&(event.button??0)!==0)return;
   drag={id:event.pointerId,x:event.clientX,y:event.clientY,dx:0,width:frame.clientWidth||host.clientWidth||240,side:null};
-  try{frame.setPointerCapture?.(event.pointerId);}catch{/* the drag still works while over the panel */}
+  try{host.setPointerCapture?.(event.pointerId);}catch{/* the drag still works while over the panel */}
  };
  const move=event=>{
   if(!drag||event.pointerId!==drag.id)return;
@@ -113,12 +114,12 @@ export function createQuestPager({doc,host,mainPage,onPage=()=>{}}){
  const up=event=>{
   if(!drag||event.pointerId!==drag.id)return;
   const {dx,width,side}=drag;drag=null;track.classList.remove('is-dragging');
-  try{frame.releasePointerCapture?.(event.pointerId);}catch{/* already released */}
-  if(side==='x'&&event.type!=='pointercancel'&&(Math.abs(dx)>=SWIPE_PX||Math.abs(dx)>=width*SWIPE_SHARE)&&go(dx<0?1:-1))return;
+  try{host.releasePointerCapture?.(event.pointerId);}catch{/* already released */}
+  if(side==='x'&&event.type==='pointerup'&&(Math.abs(dx)>=SWIPE_PX||Math.abs(dx)>=width*SWIPE_SHARE)&&go(dx<0?1:-1))return;
   place();
  };
- frame.addEventListener('pointerdown',down);frame.addEventListener('pointermove',move);
- frame.addEventListener('pointerup',up);frame.addEventListener('pointercancel',up);
+ host.addEventListener('pointerdown',down);host.addEventListener('pointermove',move);
+ host.addEventListener('pointerup',up);host.addEventListener('pointercancel',up);host.addEventListener('lostpointercapture',up);
  // [ and ]: not used by any other control (input.js, story.js E, riding H, the menus I/C/U).
  const key=event=>{
   if(event.code!==PAGE_KEYS.prev&&event.code!==PAGE_KEYS.next||event.repeat||event.ctrlKey||event.altKey||event.metaKey||event.defaultPrevented)return;
@@ -133,7 +134,7 @@ export function createQuestPager({doc,host,mainPage,onPage=()=>{}}){
   get count(){return list.length;},
   dispose(){
    doc.removeEventListener('keydown',key);prev.removeEventListener('click',onPrev);next.removeEventListener('click',onNext);
-   frame.removeEventListener('pointerdown',down);frame.removeEventListener('pointermove',move);frame.removeEventListener('pointerup',up);frame.removeEventListener('pointercancel',up);
+   host.removeEventListener('pointerdown',down);host.removeEventListener('pointermove',move);host.removeEventListener('pointerup',up);host.removeEventListener('pointercancel',up);host.removeEventListener('lostpointercapture',up);
    pages.clear();list=[];drag=null;
   },
  };

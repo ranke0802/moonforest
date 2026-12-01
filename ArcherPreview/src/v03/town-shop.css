@@ -91,3 +91,5 @@ html[data-mf-motion=reduce] :is(.mf-shop-purse>strong.is-changed,.mf-shop-receip
  background:var(--mf-panel-raised) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23eed493' stroke-width='2'/%3E%3C/svg%3E") no-repeat right .8rem center/12px 8px}
 .mf-town-shop select:focus-visible{outline:2px solid var(--mf-gold-hi);outline-offset:2px}
 .mf-town-shop select option{color:#1b1b1b;background:#fff}
+
+.mf-town-shop .mf-smith-options{display:flex;align-items:center;justify-content:center;gap:.6rem;flex-wrap:wrap;padding:1rem}

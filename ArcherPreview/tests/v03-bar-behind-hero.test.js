@@ -15,7 +15,7 @@ function setup(options){
  const projection={project:p=>({x:390+p.x*40,y:300-p.y*100-p.z*45,visible:true})};
  const foe=(x,z)=>({id:'wolf-1',kind:'wolf',regularWolfId:'wolf',active:true,actor:{position:new Vector3(x,0,z)},brain:{hp:300,maxHp:300,label:'',mode:'chase',stagger:0}});
  const behind=(x,z)=>{bars.update(scene,[foe(x,z)],projection,{playerPosition:new Vector3(0,0,0)});return document.querySelector('[data-boss-id="wolf-1"]').classList.contains('is-behind');};
- return {behind};
+ return {behind,bars,document,scene,projection,foe};
 }
 
 test('a foe right behind the hero lets the hero\'s head show through its bar',()=>{
@@ -29,4 +29,21 @@ test('a foe right behind the hero lets the hero\'s head show through its bar',()
 test('0.2 bars never fade',()=>{
  const s=setup({underFeet:true});
  assert.equal(s.behind(0,3.3),false);
+});
+
+test('the whole health bar follows death opacity and clears it on reuse',()=>{
+ const {bars,document,scene,projection,foe}=setup({underFeet:true,yieldToPlayer:true});
+ for(const kind of ['goblin-warrior','wolf','bear','hobgoblin-boss','elena']){
+  const enemy=foe(1,2);Object.assign(enemy,{id:1,kind,regularWolfId:null,death:{opacity:1}});
+  enemy.brain.hp=0;
+  const el=document.getElementById('boss-hud');
+  for(const a of [1,.75,.25,.01]){
+   enemy.territoryState={enabled:true,engaged:a===1};
+   enemy.death.opacity=a;bars.update(scene,[enemy],projection);
+   assert.equal(el.hidden,false);assert.equal(el.style.getPropertyValue('--corpse-opacity')||'',a===1?'':String(a));
+  }
+  enemy.corpseGone=true;bars.update(scene,[enemy],projection);assert.equal(el.hidden,true);
+  enemy.corpseGone=false;enemy.brain.hp=300;enemy.territoryState.engaged=true;bars.update(scene,[enemy],projection);
+  assert.equal(el.dataset.fading,undefined);
+ }
 });

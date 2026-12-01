@@ -26,6 +26,7 @@ const CLIP_STATES=Object.keys(JUMP_CLIP_NAMES);
 // shield or sword into the torso, knees slightly apart, the roll on the whole body, spine untouched).
 export const JUMP_POSE=Object.freeze({
   hipTuck:50,kneeTuck:76,hipSplay:7,            // airborne: knees up and a little apart
+  trailingFootHipShare:.45,maxTrailingLean:19,   // aim the hanging boot just to its own side of the belt
   hipFlip:58,kneeFlip:84,                        // somersault: a little deeper, still clear of the chest
   hipLand:32,kneeLand:56,                        // landing contact at full strength
   hipCrouch:24,kneeCrouch:42,                    // anticipation crouch
@@ -102,10 +103,14 @@ const dustVertex=`
       p.y=(0.08+sin(ring*2.3)*grow*lobe)*strength;
     }
     if(rubble>1.5){
-      float billow=.84+.11*cos(uv.x*31.416+age*2.0)+.05*cos(uv.x*56.549-ring*3.0);
-      p.xz=position.xz*(.23+.77*grow)*billow;
-      p.y=(.02+sin(ring*2.95)*billow*grow)*(.8+.2*strength);
-      fade=1.0-smoothstep(.36,1.0,age);
+      // The first cloud rises at impact. Slower billows keep rolling out of the rubble.
+      float rise=1.0-pow(1.0-min(1.0,age*2.2),2.6);
+      float drift=smoothstep(.13,.82,age);
+      float roll=sin(uv.x*31.416+age*13.0-ring*4.0);
+      float billow=.89+.09*roll+.05*cos(uv.x*56.549-ring*3.0);
+      p.xz=position.xz*(.23+.77*rise+.13*drift)*billow;
+      p.y=(.02+sin(ring*2.95)*billow*rise*(1.0+.13*drift))*(.8+.2*strength);
+      fade=(1.0-smoothstep(.48,1.0,age))*1.22;
     }
     dustAlpha=fade*sin(ring*3.14159265)*mix(0.42,0.72,min(1.0,rubble))*clump;
     dustWorld=(world*vec4(p,1.0)).xyz;
@@ -117,12 +122,13 @@ const dustFragment=`
   varying float dustAlpha;
   ${CAVE_FOG_GLSL}
   uniform highp float rubble;
+  uniform highp float age;
   void main(){
     if(caveFogHidesInk(dustWorld))discard;
     vec3 soil=vec3(.66,.58,.46);
     float alpha=dustAlpha;
     if(rubble>1.5){
-      float billow=.5+.25*sin(dot(dustWorld,vec3(1.6,.9,1.1)))+.25*sin(dot(dustWorld,vec3(-.8,2.7,2.2)));
+      float billow=.5+.25*sin(dot(dustWorld,vec3(1.6,.9,1.1))-age*7.0)+.25*sin(dot(dustWorld,vec3(-.8,2.7,2.2))-age*11.0);
       soil=mix(vec3(.55,.44,.32),vec3(.82,.72,.55),billow);
       alpha*=.78+.22*billow;
     }
@@ -130,8 +136,8 @@ const dustFragment=`
   }`;
 const DUST_SEGMENTS=20,DUST_SECONDS=.45;
 const dustByScene=new WeakMap();
-function dustGeometry(){
-  const positions=[],uvs=[],indices=[],rows=[.15,.6,1];
+function dustGeometry(rubble){
+  const positions=[],uvs=[],indices=[],rows=rubble?[.08,.30,.53,.77,1]:[.15,.6,1];
   for(let r=0;r<rows.length;r++)for(let i=0;i<=DUST_SEGMENTS;i++){
     const a=i/DUST_SEGMENTS*Math.PI*2;positions.push(Math.cos(a)*rows[r],0,Math.sin(a)*rows[r]);uvs.push(i/DUST_SEGMENTS,r/(rows.length-1));
   }
@@ -142,7 +148,7 @@ function dustGeometry(){
 function createGroundDust(scene,rubble=false,geometry=null){
   const name=rubble?'v03-rubble-dust':'v03-jump-dust';
   const mesh=new Mesh(name,scene);
-  if(geometry)geometry.applyToMesh(mesh);else dustGeometry().applyToMesh(mesh);
+  if(geometry)geometry.applyToMesh(mesh);else dustGeometry(rubble).applyToMesh(mesh);
   mesh.setBoundingInfo(new BoundingInfo(new Vector3(-1.2,-.1,-1.2),new Vector3(1.2,rubble?2:.6,1.2)));
   const material=new ShaderMaterial(name,scene,{vertexSource:dustVertex,fragmentSource:dustFragment},{
     attributes:['position','uv'],uniforms:['world','worldViewProjection','age','strength','rubble','caveFogRect','caveFogActive','caveFogOrigin'],samplers:['caveFogMap'],needAlphaBlending:true});
@@ -164,7 +170,7 @@ function createGroundDust(scene,rubble=false,geometry=null){
       if(building){
         const radius=Math.min(14,Math.max(size,width*.54));
         mesh.scaling.set(radius,Math.min(14,height*.82),radius*.94);
-        duration=2.15;
+        duration=4.65;
       }else{
         mesh.scaling.set(size,1,rubble?size*.86:size);
         duration=rubble ? .85 : DUST_SECONDS;
@@ -220,13 +226,14 @@ function rotateWorld(node,axis,angle){
   Quaternion.RotationAxisToRef(axisLocal,angle,turn);turn.multiplyToRef(q,q);
 }
 
-export function createJumpPose({scene,actor,lift,nodes,animator,mapId=()=>null}){
+export function createJumpPose({scene,actor,lift,nodes,animator,sword=nodes.find(n=>n.name==='Golden_Oathblade'),mapId=()=>null}){
   const find=name=>{for(const node of nodes)if(node.name==='mixamorig:'+name)return node;return null;};
   const bone=name=>{const node=find(name);return node?.rotationQuaternion?{node,original:new Quaternion(),changed:false,branch:[node,...node.getDescendants(false)]}:null;};
   const hips=find('Hips');
   const legs={left:{hip:bone('LeftUpLeg'),knee:bone('LeftLeg'),foot:find('LeftFoot'),side:-1},right:{hip:bone('RightUpLeg'),knee:bone('RightLeg'),foot:find('RightFoot'),side:1}};
   const arms={left:{arm:bone('LeftArm'),elbow:bone('LeftForeArm'),hand:find('LeftHand'),side:-1},right:{arm:bone('RightArm'),elbow:bone('RightForeArm'),hand:find('RightHand'),side:1}};
-  const touched=[legs.left.hip,legs.left.knee,legs.right.hip,legs.right.knee,arms.left.arm,arms.left.elbow,arms.right.arm,arms.right.elbow].filter(Boolean);
+  const swordHand=bone('RightHand');
+  const touched=[swordHand,legs.left.hip,legs.left.knee,legs.right.hip,legs.right.knee,arms.left.arm,arms.left.elbow,arms.right.arm,arms.right.elbow].filter(Boolean);
   // Ancestors from the actor down to the hips, and from the hips to each shoulder, refreshed top-down.
   const rootChain=[];for(let n=hips?.parent;n;n=n.parent){rootChain.unshift(n);if(n===actor)break;}
   const pathTo=(node)=>{const path=[];for(let n=node?.parent;n&&n!==hips;n=n.parent)path.unshift(n);return path;};
@@ -235,6 +242,7 @@ export function createJumpPose({scene,actor,lift,nodes,animator,mapId=()=>null})
   const armsReady=!!(hips&&arms.left.arm&&arms.right.arm);
   let thigh=.42,shin=.42,pivot=JUMP_POSE.pivotHeight,measured=false;
   let shownClip=null,cameraLift=0,kickTime=-1,kickAmp=0,landingSerial=0,impactSerial=0,doubleSerial=0,takeoffSerial=0,takeoffNotified=0,plungeShown=null,yawTarget=null,appliedLift=0,flipShown=0,disposed=false;
+  const swordJoints=[arms.right.arm,arms.right.elbow,swordHand],swordWeights=[.60,.28,.12];
   const LEGS=[legs.left,legs.right],ARMS=[arms.left,arms.right];
   // The animator options for a jump clip: one object, rewritten per frame.
   const opts={state:null,clipTime:0,timeScale:1,actionId:null,loop:false,blendDuration:.08,freezeOnExit:false};
@@ -257,7 +265,7 @@ export function createJumpPose({scene,actor,lift,nodes,animator,mapId=()=>null})
   // Hips drop that keeps the feet on the ground for a hip/knee bend (radians).
   const drop=(hip,knee)=>Math.max(0,thigh+shin-(thigh*Math.cos(hip)+shin*Math.cos(knee-hip)));
   // Shown (eased) values; the targets come from the jump phase every frame.
-  let hipAngle=0,kneeAngle=0,splay=0,armWeight=0,contact=0,shownFlip=0,trailingLeg=1;
+  let hipAngle=0,kneeAngle=0,splay=0,armWeight=0,contact=0,shownFlip=0,trailingLeg=1,centerFoot=0,lowerSword=0;
   const ease=(value,target,k)=>{const out=value+(target-value)*k;return Math.abs(out-target)<1e-4?target:out;};
   function plan(result,dt){
     let hip=0,knee=0,out=0,arm=0,ground=1;
@@ -273,6 +281,12 @@ export function createJumpPose({scene,actor,lift,nodes,animator,mapId=()=>null})
         }
       }else if(v.phase==='land'&&!shownClip&&!acting){const w=v.land*Math.min(1,v.landStrength);hip=JUMP_POSE.hipLand*w;knee=JUMP_POSE.kneeLand*w;}
     }
+    // Keep the push-off and touchdown planted. Between them, move the trailing hip
+    // smoothly into the narrower stance, including when the optional clips are absent.
+    const normalAir=v?.phase==='air'&&!v.flipping&&!v.plunge&&!v.carried&&!acting&&!result.staggered&&!result.captured&&!result.knockedDown;
+    const clearance=normalAir?clamp01((v.height-JUMP.pushHeight)/.45):0;
+    centerFoot=clearance*clearance*(3-2*clearance);
+    lowerSword=result?.guarding?0:centerFoot;
     // A capture hands the body to the grab at once; everything else eases.
     const k=result?.captured?1:1-Math.exp(-JUMP_POSE.blendRate*Math.max(0,dt));
     trailingLeg=ease(trailingLeg,v?.phase==='air'&&!v.flipping ? .2 : 1,k);
@@ -380,7 +394,7 @@ export function createJumpPose({scene,actor,lift,nodes,animator,mapId=()=>null})
     apply(){
       if(disposed)return;
       restore();
-      if(hipAngle<1e-4&&kneeAngle<1e-4&&armWeight<1e-4)return;
+      if(hipAngle<1e-4&&kneeAngle<1e-4&&armWeight<1e-4&&centerFoot===0)return;
       refresh(rootChain);hips.computeWorldMatrix(true);
       const m=lift.getWorldMatrix();
       Vector3.TransformNormalToRef(unitX,m,lateral);lateral.normalize();Vector3.TransformNormalToRef(unitZ,m,forward);forward.normalize();Vector3.TransformNormalToRef(unitY,m,up);up.normalize();
@@ -405,6 +419,24 @@ export function createJumpPose({scene,actor,lift,nodes,animator,mapId=()=>null})
           const branch=leg.hip.branch;for(let n=0;n<branch.length;n++){branch[n].markAsDirty();branch[n].computeWorldMatrix();}
         }
       }
+      if(centerFoot>0&&legsReady&&legs.right.foot){
+        const leg=legs.right;
+        position(hips,pointA);position(leg.hip.node,pointB);position(leg.foot,pointC);
+        pointB.subtractToRef(pointA,segment);
+        const hipSide=Vector3.Dot(segment,lateral);
+        pointC.subtractToRef(pointB,segment);
+        const run=Vector3.Dot(segment,lateral),drop=-Vector3.Dot(segment,up);
+        const wanted=hipSide*(JUMP_POSE.trailingFootHipShare-1);
+        // Rotate the complete chain about the hip, preserving the ankle and knee bends.
+        // A boot already closer to the midline does not need any further correction.
+        if(drop>.05&&hipSide*(run-wanted)>0){
+          const reach=Math.hypot(run,drop);
+          const delta=Math.asin(Math.max(-1,Math.min(1,wanted/reach)))-Math.atan2(run,drop);
+          const limit=JUMP_POSE.maxTrailingLean*DEG;
+          keep(leg.hip);rotateWorld(leg.hip.node,forward,Math.max(-limit,Math.min(limit,delta))*centerFoot);
+          for(const node of leg.hip.branch){node.markAsDirty();node.computeWorldMatrix();}
+        }
+      }
       if(armsReady&&armWeight>1e-4){
         const w=armWeight;
         for(let i=0;i<2;i++){
@@ -425,6 +457,29 @@ export function createJumpPose({scene,actor,lift,nodes,animator,mapId=()=>null})
             if(bend>1e-4){keep(arm.elbow);rotateWorld(arm.elbow.node,lateral,-bend);}
           }
           const branch=arm.arm.branch;for(let n=0;n<branch.length;n++){branch[n].markAsDirty();branch[n].computeWorldMatrix();}
+        }
+      }
+      if(lowerSword>0&&sword&&arms.right.arm&&arms.right.elbow&&swordHand){
+        const arm=arms.right;
+        refresh(armPaths.right);
+        // Aim along the blade axis used by the strike sampler. Bring it forward and
+        // down outside the sword-side knee; the grip stays attached to the hand.
+        const bladeMatrix=sword.computeWorldMatrix(true);
+        Vector3.TransformNormalFromFloatsToRef(0,-1,0,bladeMatrix,segment);segment.normalize();
+        position(arm.arm.node,pointA);position(hips,pointB);pointA.subtractInPlace(pointB);
+        const side=Math.sign(Vector3.Dot(pointA,lateral))||1;
+        next.copyFrom(forward).scaleInPlace(.82);
+        lateral.scaleAndAddToRef(.53*side,next);up.scaleAndAddToRef(-.42,next);next.normalize();
+        Vector3.CrossToRef(segment,next,pointC);
+        if(pointC.lengthSquared()>1e-6){
+          pointC.normalize();
+          const swing=Math.min(104*DEG,between(segment,next))*lowerSword;
+          for(let index=0;index<swordJoints.length;index++){
+            const joint=swordJoints[index];
+            keep(joint);rotateWorld(joint.node,pointC,swing*swordWeights[index]);
+            joint.node.computeWorldMatrix(true);
+          }
+          for(const node of arm.arm.branch){node.markAsDirty();node.computeWorldMatrix();}
         }
       }
     },

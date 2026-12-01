@@ -377,7 +377,7 @@ test('one crafted piece in ten is blessed; the blessing shows in its name, stays
  const shop=createTownShop({root:document.getElementById('app'),economy:town,onChange(){},onPause(){}});
  const dialog=document.querySelector('dialog');dialog.showModal=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;dialog.dispatchEvent(new window.Event('close'));};
  void shop.show('smith');
- [...dialog.querySelectorAll('.mf-shop-tabs button')][2].click();
+ [...dialog.querySelectorAll('.mf-shop-tabs button')][2].click();dialog.querySelector('[data-smith-action=make]').click();
  dialog.querySelector('[data-item="hunter-knife"] .mf-shop-step button:last-child').click();dialog.querySelector('.mf-shop-act').click();
  assert.equal(dialog.querySelector('.mf-shop-receipt').textContent,t('shop.madeItems',{items:itemName('hunter-knife')+' ×1'})+' '+t('shop.blessedMade',{name:'축복받은 '+itemName('hunter-knife')}));
  shop.dispose();

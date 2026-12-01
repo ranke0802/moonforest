@@ -146,7 +146,7 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
    if(!['smith','herbalist'].includes(id)||!world.v03?.playing||world.mapId!=='village')return;
    const token=generation;const [{createTownShop}]=await Promise.all([import('./town-shop.js'),import('./town-shop.css'),import('./forge-bench.css')]);
    if(disposed||generation!==token||!world.v03?.playing||world.mapId!=='village')return;
-   shop??=createTownShop({root,economy,onPause,onChange:apply,sound,stage:forgeStage});await shop.show(id,view);
+   shop??=createTownShop({root,economy,onPause,onChange:apply,sound,stage:forgeStage});await shop.show(id,view==='forge'?'smithing':view);
   },
   creditQuestExperience(ids,quiet=false,chapter=null){
    const previous=economy.progression.level,gain=economy.creditQuests(ids,quiet,chapter);

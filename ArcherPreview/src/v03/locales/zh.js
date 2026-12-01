@@ -104,7 +104,7 @@ export default {
   'levelup.title':'升级','levelup.level':'Lv {level}','levelup.points':'技能点 +{n}','levelup.max':'已达最高等级','levelup.hint':'可在角色界面提升技能。',
   'shop.weaponBroken':'{name}已损坏：在村里的铁匠修好之前没有攻击力加成。','shop.temper':'锻造装备',
   'shop.forgeStock':'持有的锻造材料 · {items}','shop.forge':'锻造 · {cost} G','shop.buy':'购买','shop.inBag':'背包中 {n}',
-  'shop.makeGear':'制作装备','shop.brew':'调配','shop.sell':'出售',
+  'shop.enhanceGear':'强化装备','shop.makeGear':'制作装备','shop.brew':'调配','shop.sell':'出售',
   'shop.temperTitle':'锻造{name}','shop.strike':'敲击',
   'shop.forgeCost':'费用 {cost} G · 材料 {material}(持有 {n})','shop.forgeNeedsMaterial':'没有锻造材料','shop.forgeAgain':'再次锻造 · {cost} G','shop.forgeMaxed':'已锻造至最高 +{maxLevel}','shop.forgeDurability':'耐久','shop.forgeOnPerfect':'大成功时 {value}','shop.gradeGain':'{stat} +{n}','shop.forgeWore':'最大耐久 −{d}','shop.forgeCount':'锻造次数','shop.forgeSaved':'每次锻造都会立即保存，无法撤销。','shop.total':'合计 {n} G','shop.totalGain':'获得 {n} G','shop.makeAction':'制作','shop.boughtItems':'已购买 · {items}','shop.soldItems':'已出售 · {items}','shop.madeItems':'已制作 · {items}','shop.blessedMade':'获得了祝福：{name}','shop.nothingToSell':'没有可出售的物品。','shop.less':'减少{name}','shop.more':'增加{name}','item.blessed':'受祝福的{name}','talk.menu.talk':'交谈','talk.menu.shop':'商店','talk.menu.forge':'锻造','talk.menu.leave':'结束对话','talk.hint.move':'移动','talk.hint.pick':'选择','travel.returnTitle':'地区移动','travel.returnConfirm':'要返回{place}吗？','travel.returnAccept':'移动','treasure.open':'打开 · {tier}级',
   // Forge bench (2026-11-27): ring timing, four grades, result.

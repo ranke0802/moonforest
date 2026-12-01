@@ -38,11 +38,11 @@ export function placementIndex(){
  const cells=new Map();let serial=0;
  function bounds(record){return [Math.floor(record.min.x/CELL),Math.floor(record.max.x/CELL),Math.floor(record.min.z/CELL),Math.floor(record.max.z/CELL)];}
  return {
-  add(entry){const b=entry.cells=bounds(entry.record);for(let x=b[0];x<=b[1];x++)for(let z=b[2];z<=b[3];z++){const k=key(x,z);let list=cells.get(k);if(!list)cells.set(k,list=[]);list.push(entry);}},
+  add(entry){const b=entry.cells=bounds(entry.surface??entry.record);for(let x=b[0];x<=b[1];x++)for(let z=b[2];z<=b[3];z++){const k=key(x,z);let list=cells.get(k);if(!list)cells.set(k,list=[]);list.push(entry);}},
   remove(entry){const b=entry.cells;if(!b)return;for(let x=b[0];x<=b[1];x++)for(let z=b[2];z<=b[3];z++){const k=key(x,z),list=cells.get(k);if(!list)continue;const i=list.indexOf(entry);if(i>=0)list.splice(i,1);if(!list.length)cells.delete(k);}entry.cells=null;},
   query(x0,z0,x1,z1,out){serial++;out.length=0;for(let x=Math.floor(x0/CELL);x<=Math.floor(x1/CELL);x++)for(let z=Math.floor(z0/CELL);z<=Math.floor(z1/CELL);z++){
    const list=cells.get(key(x,z));if(!list)continue;
-   for(let i=0;i<list.length;i++){const e=list[i],r=e.record;if(e.seen===serial||!r||r.min.x>x1||r.max.x<x0||r.min.z>z1||r.max.z<z0)continue;e.seen=serial;out.push(e);}
+   for(let i=0;i<list.length;i++){const e=list[i],r=e.surface??e.record;if(e.seen===serial||!r||r.min.x>x1||r.max.x<x0||r.min.z>z1||r.max.z<z0)continue;e.seen=serial;out.push(e);}
   }return out;}
  };
 }

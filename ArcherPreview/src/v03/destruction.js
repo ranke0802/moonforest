@@ -1,3 +1,4 @@
+import {isStructure,TREE_DOWN,TREE_CLEAR} from './structure-fragments.js';
 import {placementKind,placedDescriptor,placementIndex,obstacleOwner} from './placed-destruction.js';
 import {createRubbleDust} from './jump-pose.js';
 import {placedRubble} from './placed-rubble.js';
@@ -24,7 +25,7 @@ function inBlast(world,record,descriptor,center,radius){
   if(dx*dx+dz*dz>radius*radius||Math.abs(y-center.y)>1.5)return false;
   const end={x,z},delta={x:dx,z:dz};
   for(const obstacle of world.navigation?.segmentObstacles?.(center,end)??[]){
-    if(obstacle.instanceId===descriptor.id||obstacle.id===descriptor.id||obstacle.id?.startsWith(descriptor.id+'-')||obstacle.height<1)continue;
+    if(obstacle.structureId===descriptor.id||obstacle.instanceId===descriptor.id||obstacle.id===descriptor.id||obstacle.id?.startsWith(descriptor.id+'-')||obstacle.height<1)continue;
     if(obstacleClearance(center,obstacle)<.002||obstacleClearance(end,obstacle)<.002||sweepObstacle(center,delta,obstacle,.002))return false;
   }
   return true;
@@ -51,7 +52,7 @@ function rayDistance(o,x,z,fx,fz){
 }
 
 export function createDestruction(world,{storage,preferences,onNavigationChanged,progress=createDestructionProgress(storage),
-  visualFactory=createDestructionVisual,publish=applyDestroyed}={}){
+  onFallingContact,visualFactory=createDestructionVisual,publish=applyDestroyed}={}){
   const preferenceKey='scenery-destruction-enabled';
   let current=null,enabled=true;
   try{enabled=preferences?.getItem(preferenceKey)!=='0';}catch{/* Defaults on when preferences cannot be read. */}
@@ -61,6 +62,36 @@ export function createDestruction(world,{storage,preferences,onNavigationChanged
     if(publish(world,map.open,map.blockers))onNavigationChanged?.();
   }
 
+  function structural(map,entry){
+    return !!world.scene&&isStructure(entry.record?.placement.kind==='tower'?'tower':entry.target.kind);
+  }
+  function syncStructure(map,record,mask,full,boxes,surface,changed){
+    const id=record.placement.id,entry=map.entries.get(id);
+    if(current!==map||entry?.record!==record)return;
+    entry.mask=mask;map.index.remove(entry);entry.surface=surface;map.index.add(entry);
+    if(!surface)return;
+    const needsPublish=!map.open.has(id)||map.blockers.get(id)!==boxes;
+    map.open.add(id);map.blockers.set(id,boxes);map.waveNav=null;
+    if(full)map.destroyed.add(id);else map.destroyed.delete(id);
+    if(changed){
+      progress.setMask?.(map.id,id,mask);
+      if(full||entry.target.kind==='tree'){
+        if(entry.target.placed)progress.placed?.destroy(map.id,id);else progress.destroy(map.id,id);
+      }
+    }
+    if(!map.initializing&&needsPublish)publishState(map);
+  }
+  function restoreStructure(map,e){
+    const id=e.target.id,legacy=e.target.placed?progress.placed?.has(map.id,id):progress.has(map.id,id);
+    const tree=e.target.kind==='tree',mask=progress.mask?.(map.id,id)||(tree&&legacy?TREE_DOWN:0);
+    const full=tree?mask===TREE_CLEAR:!!legacy;
+    if(!mask&&!full)return;
+    e.mask=mask;
+    if(full)map.open.add(id);
+    if(full)map.destroyed.add(id);else map.destroyed.delete(id);
+    if(!map.initializing&&map.open.has(id))setDestructionHidden(world,e.record,true);
+    map.rubble.structure(e.record,e.target,mask,full);
+  }
   function placeRubble(map,entry){
     if(!map.destroyed.has(entry.target.id))return;
     if(entry.ready&&!entry.shown){
@@ -91,6 +122,7 @@ export function createDestruction(world,{storage,preferences,onNavigationChanged
       map.entries.set(id,entry);
     }
     entry.record=record;map.index.add(entry);map.waveNav=null;
+    if(structural(map,entry)){restoreStructure(map,entry);return;}
     if(entry.target.placed){
       if(progress.placed?.has(map.id,id)){
         const wasOpen=map.open.has(id);
@@ -140,23 +172,23 @@ export function createDestruction(world,{storage,preferences,onNavigationChanged
       if(progress.placed.has(world.mapId,p.id))destroyed.add(p.id);
     }
     const map=current={id:world.mapId,worldVisit:{ground:world.ground},entries,index:placementIndex(),waveNav:null,destroyed,open:new Set(destroyed),blockers:new Map(),
-      visual:visualFactory(world),rubble:placedRubble(world),dust:world.scene?.getEngine?createRubbleDust(world.scene):null,initializing:true};
+      visual:visualFactory(world),rubble:placedRubble(world,(...args)=>syncStructure(map,...args)),dust:world.scene?.getEngine?createRubbleDust(world.scene):null,initializing:true};
     for(const record of world.villagePrepared?.records??[])recordInstalled(record);
     for(const record of world.authoredPlacements?.records?.values()??[])recordInstalled(record);
     for(const record of world.questDestructionRecords??[])recordInstalled(record);
     map.initializing=false;publishState(map);
-    for(const id of map.open){const e=entries.get(id);if(e?.record&&e.target.placed)map.rubble.show(e.record,e.target,null,true);}
+    for(const id of map.open){const e=entries.get(id);if(e?.record&&e.target.placed&&!structural(map,e))map.rubble.show(e.record,e.target,null,true);}
   }
 
   function cacheColliders(map,nav){
     if(map.waveNav===nav)return;
     map.waveNav=nav;
     for(const entry of map.entries.values())entry.colliders.length=0;
-    for(const obstacle of nav?.obstacles??[])map.entries.get(obstacleOwner(obstacle,map.entries))?.colliders.push(obstacle);
+    for(const obstacle of nav?.obstacles??[])map.entries.get(obstacle.standing?obstacle.structureId:obstacleOwner(obstacle,map.entries))?.colliders.push(obstacle);
   }
   const nearby=[],waveNearby=[],blastNearby=[],bodyNearby=[];
   function available(entry){
-    const r=entry?.record;
+    const r=entry?.surface??entry?.record;
     return r&&!r.authoredSuppressed&&!r.root?.isDisposed?.()&&r.root?.isEnabled?.()!==false;
   }
   const swingDelta={x:0,z:0},swingEnd={x:0,z:0};
@@ -177,15 +209,15 @@ export function createDestruction(world,{storage,preferences,onNavigationChanged
       cacheColliders(map,world.navigation);
       for(const record of records){
         const entry=map.entries.get(record.placement.id);if(!entry)continue;
-        if(entry.colliders.length||!entry.record||!available(entry)||map.destroyed.has(entry.target.id))continue;
+        if(entry.surface||entry.colliders.length||!entry.record||!available(entry)||map.destroyed.has(entry.target.id))continue;
         const distance=rayDistance(entry.fallback,player.x,player.z,fx,fz);
         if(distance<=reach&&distance/reach<time){time=distance/reach;first=entry.target;}
       }
     }
     if(!first)return null;
-    const entry=map.entries.get(obstacleOwner(first,map.entries));
+    const entry=map.entries.get(first.standing?first.structureId:obstacleOwner(first,map.entries));
     if(entry){
-      const {target,record}=entry;
+      const target=entry.target,record=entry.surface??entry.record;
       if(!record||record.authoredSuppressed||record.root?.isEnabled?.()===false||!records.includes(record)||map.destroyed.has(target.id)||
         record.max.y<player.y-.2||record.min.y>player.y+1.6)return null;
       return {record,point:{x:player.x+swingDelta.x*time,y:Math.max(record.min.y,Math.min(record.max.y,player.y+.8)),z:player.z+swingDelta.z*time}};
@@ -193,9 +225,14 @@ export function createDestruction(world,{storage,preferences,onNavigationChanged
     return null;
   }
 
-  function strike(map,entry,actionId,power,from){
+  function strike(map,entry,actionId,power,from,at=from,radius=0){
     if(map.destroyed.has(entry.target.id)||(actionId!=null&&entry.lastAction===actionId))return false;
     if(actionId!=null)entry.lastAction=actionId;
+    if(structural(map,entry)){
+      // Trees still need their normal damage threshold to fell; a new hit clears a settled trunk.
+      if(entry.target.kind==='tree'&&!entry.mask){entry.hp-=power;if(entry.hp>0)return false;}
+      return map.rubble.structure(entry.record,entry.target,entry.mask??0,false,{point:{x:at.x,y:at.y??entry.record.min.y+.7,z:at.z},radius});
+    }
     entry.hp-=power;
     if(!entry.target.placed&&!entry.ready&&!entry.preparing)recordInstalled(entry.record);
     if(entry.hp>0)return false;
@@ -237,7 +274,7 @@ export function createDestruction(world,{storage,preferences,onNavigationChanged
     nearbyRecords(x,z,radius,out){
       if(!current)return;
       for(const entry of current.index.query(x-radius,z-radius,x+radius,z+radius,nearby)){
-        if(available(entry)&&!current.destroyed.has(entry.target.id))out.push(entry.record);
+        if(available(entry)&&!current.destroyed.has(entry.target.id))out.push(entry.surface??entry.record);
       }
     },
     forgetRecord(record){
@@ -255,9 +292,9 @@ export function createDestruction(world,{storage,preferences,onNavigationChanged
       // Movement colliders can extend beyond painted bounds (especially a sloped boulder).
       const hits=map.index.query(Math.min(x,ex)-2,Math.min(z,ez)-2,Math.max(x,ex)+2,Math.max(z,ez)+2,waveNearby);
       for(let i=0;i<hits.length;i++){
-        const e=hits[i],r=e.record;
+        const e=hits[i],r=e.surface??e.record;
         if(!available(e)||map.destroyed.has(e.target.id))continue;
-        const count=e.colliders.length;
+        const count=e.colliders.length;if(!count&&e.surface)continue;
         for(let j=0;j<(count||1);j++){
           const distance=rayDistance(count?e.colliders[j]:e.fallback,x,z,fx,fz);
           if(distance>best)continue;
@@ -286,10 +323,9 @@ export function createDestruction(world,{storage,preferences,onNavigationChanged
       // It must not recoil and cancel the cast against its intended breakable surface.
       if(radialCast)return true;
       if(!enabled)return false;
-      entry.record=record;
       if(entry.lastAction===sample.actionId)return false;
       const heavy=sample.contacts.some(c=>c.window?.heavy);
-      const broken=strike(map,entry,sample.actionId,heavy?3:1,player);
+      const broken=strike(map,entry,sample.actionId,heavy?3:1,player,contactPoint??player);
       if(contactPoint)world.v03?.surfaceImpact?.(contactPoint,heavy,!broken);
       return heavy||broken;
     },
@@ -312,7 +348,7 @@ export function createDestruction(world,{storage,preferences,onNavigationChanged
       if(!enabled)return false;
       const map=current,id=obstacle?.id;
       if(!map||map.id!==world.mapId||!id||!position||!Number.isFinite(strength)||strength<2.5)return false;
-      const entry=map.entries.get(obstacleOwner(obstacle,map.entries));
+      const entry=map.entries.get(obstacle.standing?obstacle.structureId:obstacleOwner(obstacle,map.entries));
       if(!entry?.record)return false;
       const breaks=wave==='storm'&&stormBreakable(entry.target.kind);
       return strike(map,entry,null,breaks?health[entry.target.kind]:strength>=8?4:strength>=5?3:1,position);
@@ -325,8 +361,10 @@ export function createDestruction(world,{storage,preferences,onNavigationChanged
       map.batching=true;
       try{for(const entry of map.index.query(x-r,z-r,x+r,z+r,blastNearby)){
         if(!available(entry)||map.destroyed.has(entry.target.id)||entry.lastAction===sample.actionId)continue;
-        if(inBlast(world,entry.record,entry.target,area.center,area.radius)){
-          const broken=strike(map,entry,sample.actionId,area.impacted?health[entry.target.kind]:3,area.center);
+        const trunk=entry.target.kind==='tree'&&entry.mask===TREE_DOWN?map.blockers.get(entry.target.id)?.[0]:null;
+        const bounds=trunk?{...trunk,id:entry.target.id,footprint:[2*trunk.halfWidth,2*trunk.halfDepth]}:entry.target;
+        if(inBlast(world,entry.surface??entry.record,bounds,area.center,area.radius)){
+          const broken=strike(map,entry,sample.actionId,area.impacted?health[entry.target.kind]:3,area.center,area.center,area.radius);
           if(!broken){
             const {min,max}=entry.record,c=area.center;
             world.v03?.surfaceImpact?.({x:Math.max(min.x,Math.min(c.x,max.x)),y:Math.max(min.y,Math.min(c.y+.7,max.y)),z:Math.max(min.z,Math.min(c.z,max.z))},true,true);
@@ -334,6 +372,7 @@ export function createDestruction(world,{storage,preferences,onNavigationChanged
         }
       }}finally{map.batching=false;if(map.dirty){map.dirty=false;publishState(map);}}
     },
+    fallingContact(state,piece){onFallingContact?.(state,piece);},
     landDust(x,y,z,strength,width,height){current?.dust?.land(x,y,z,strength,width,height);},
     update(dt){current?.dust?.update(dt);current?.visual.update(dt);current?.rubble.update(dt);},
     dispose:leave,

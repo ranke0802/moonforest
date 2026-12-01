@@ -12,6 +12,10 @@ import {CAVE_BREACH_PLACEMENT,DESTRUCTIBLES} from '../src/v03/data/destructibles
 import {settlementPlacements} from '../src/v03/settlement-scenery.js';
 import {caveFogFallback} from '../src/cave-fog-binding.js';
 import {VillageOutlines} from '../src/village-outlines.js';
+import {createDestruction} from '../src/v03/destruction.js';
+import {createFallingContact} from '../src/v03/falling-scenery-hit.js';
+import {Matrix} from '@babylonjs/core';
+import {createRubbleDust} from '../src/v03/jump-pose.js';
 import {createDestructionVisual} from '../src/v03/destruction-visual.js';
 import {readRuntimeGltf} from './helpers/read-runtime-gltf.js';
 import {applyDestroyed} from '../src/v03/destruction-world.js';
@@ -219,4 +223,92 @@ test('the actual fractured boulder and its streamed copy draw scenery silhouette
  copy.root.dispose();visual.release(record);
  assert.equal(ink.rubbleRecords.size,0);assert.equal(ink.rubbleMeshes.size,0);
  assert.equal(ink.entries.length,0);assert.equal(draw(),0);
+});
+
+for(const kind of ['house','tree'])test('attacks, passage and slot restoration on the shipped '+kind,async t=>{
+ const d=DESTRUCTIBLES.find(p=>p.kind===kind),{world,record}=await fixture(t,d);
+ const original=record.root.getHierarchyBoundingVectors(true);
+ Object.assign(record,original);
+ setWorldCharacter('warrior-v3');
+ Object.assign(world,{gameplayV03:true,village:true,ground:{},placements:[record.placement],villagePrepared:{records:[record]}});
+ world.navigation=mapNavigation(world);
+ const saved=new Map(),storage={getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v),removeItem:k=>saved.delete(k),keysStartingWith:prefix=>[...saved.keys()].filter(k=>k.startsWith(prefix))};
+ const shadows=new Set();world.shadows={addShadowCaster:m=>shadows.add(m),removeShadowCaster:m=>shadows.delete(m)};world.touchDevice=true;
+ const game=world.destruction=createDestruction(world,{storage});game.enter();
+ const mask=()=>Number(storage.getItem('v03-fragments-v1:village:'+d.id)??0);
+ const root=()=>world.scene.getTransformNodeByName('fallen-'+d.id);
+ async function until(check,msg){
+  const deadline=Date.now()+15000;
+  while(!check()&&Date.now()<deadline){game.update(.1);await new Promise(r=>setTimeout(r,8));}
+  assert.ok(check(),msg);
+ }
+ try{
+  let top=Vector3.Zero();top.y=-Infinity;
+  for(const m of record.meshes)vertices(m,m.computeWorldMatrix(true),v=>{if(v.y>top.y)top=v.clone();});
+  game.waveHit(d.id,top,true);
+  await until(()=>mask()>0,'actual impact creates a saved mask');
+  assert.ok(record.destructionHidden);
+  const first=mask(),blocks=()=>world.navigation.obstacles.filter(o=>o.structureId===d.id);
+  if(kind==='house'){
+   assert.equal((first&(first-1)),0,'only the hit roof panel falls');
+   assert.ok(blocks().some(o=>o.standing),'other walls keep collision');
+   for(let i=0;i<40;i++)game.update(.05);
+   game.enter();await until(()=>root()?.isEnabled(),'partial house reloads');
+   assert.equal(mask(),first);
+   for(const path of ['0000','0001','001','010','0110','0111']){
+    const wall=root().getChildren().find(p=>p.name.endsWith('-'+path));
+    const mesh=wall?.getChildMeshes()[0];if(!mesh)continue;
+    mesh.computeWorldMatrix(true);game.waveHit(d.id,mesh.getBoundingInfo().boundingBox.centerWorld,true);
+    if(!blocks().some(o=>o.standing))break;
+   }
+   assert.ok(blocks().length>0&&!blocks().some(o=>o.standing),'support loss collapses remaining walls and roof');
+   for(let i=0;i<40;i++)game.update(.05);
+   for(const radius of [.3,.5]){
+    assert.ok(blocks().some(o=>!world.navigation.free(o,radius,70)),'solid rubble for actors');
+    const middle=t=>({x:d.x+Math.sin(d.yaw)*t,z:d.z+Math.cos(d.yaw)*t});
+    assert.ok(world.navigation.segmentClear(middle(-1),middle(1),radius),'passage between slabs');
+   }
+  }else{
+   for(let i=0;i<40;i++)game.update(.05);
+   const trunk=blocks().find(o=>o.id.startsWith('trunk:'));assert.ok(trunk);
+   game.waveHit(d.id,{x:trunk.x+15,y:0,z:trunk.z+15},true);assert.equal(mask(),1);
+   game.waveHit(d.id,{x:trunk.x,y:world.terrain.heightAt(trunk.x,trunk.z)+.25,z:trunk.z},false);
+   assert.equal(mask(),3);assert.equal(blocks().length,0);
+   assert.ok(root().getChildTransformNodes().some(n=>n.name.endsWith('split-wood')));
+   game.enter();await until(()=>root()?.isEnabled(),'cleared tree reloads');assert.equal(blocks().length,0);
+  }
+  game.update(.3);assert.ok(shadows.size>0&&shadows.size<=24,'nearby rubble casts within the touch budget');
+  game.restoreAll();assert.equal(mask(),0);assert.ok(!record.destructionHidden);assert.equal(shadows.size,0);
+ }finally{game.dispose();}
+});
+
+test('a falling log and a wall strike each overlapping actor once per collapse',()=>{
+ const pos=new Vector3(),player={position:pos},foe={active:true,actor:{position:pos},brain:{hp:100,hit(e){this.hp-=e.damage;return true;}}};
+ const far={...foe,actor:{position:new Vector3(5,0,0)}};
+ for(const [kind,power] of [['tree',24],['house',38]]){
+  foe.brain.hp=100;const battle={combat:{hp:100,defense:0},playerHit(){},onDamage(){},onChange(){},encounters:[foe,far]};
+  const hit=createFallingContact(()=>player,()=>battle,()=>true);
+  const state={descriptor:{kind},hazard:new Set()},piece={node:{computeWorldMatrix:()=>Matrix.Identity()},min:new Vector3(-.5,-1,-.5),max:new Vector3(.5,3,.5)};
+  hit(state,piece);hit(state,piece);
+  assert.equal(battle.combat.hp,100-power);assert.equal(foe.brain.hp,100-power);assert.equal(state.hazard.has(far),false);
+ }
+});
+
+test('three shared dust slots linger after building impacts and release on disposal',async t=>{
+ const {world}=await fixture(t,DESTRUCTIBLES[0]);
+ caveFogFallback(world.scene).getInternalTexture().isReady=true;
+ const slots=createRubbleDust(world.scene);
+ try{
+  const meshes=world.scene.meshes.filter(m=>m.name==='v03-rubble-dust');
+  assert.equal(meshes.length,3);assert.equal(new Set(meshes.map(m=>m.geometry)).size,1);
+  for(let i=0;i<100&&!meshes.some(m=>m.isEnabled());i++){
+   slots.land(0,0,0,1,9,6);await new Promise(r=>setTimeout(r,5));
+  }
+  const cloud=meshes.find(m=>m.isEnabled());assert.ok(cloud);
+  assert.ok(cloud.scaling.x*2>=9);
+  for(let i=0;i<45;i++)slots.update(.1);
+  assert.ok(cloud.isEnabled());slots.update(.1);slots.update(.1);assert.equal(cloud.isEnabled(),false);
+  slots.land(1,0,0,1,0,0);for(let i=0;i<9;i++)slots.update(.1);
+  assert.ok(meshes.every(m=>!m.isEnabled()));
+ }finally{slots.dispose();}
 });

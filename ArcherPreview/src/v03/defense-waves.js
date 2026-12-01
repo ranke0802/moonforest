@@ -20,7 +20,7 @@ export const WAVE_KINDS=Object.freeze({goblin:'goblin-warrior',archer:'goblin-ar
 // boss, times the stage's own scale (stage 10: 749 HP ≈ the boss).
 export const WAVE_ELITE=Object.freeze({hp:.6,damage:.75});
 // Metres from the palisade spot: inside it the foes fight the player; outside
-// it they hold the palisade. Jeffrey (-5.2, 5.6) stands just outside (22.6 m).
+// it they hold the palisade. Jeffrey stays in the village.
 const HOLD_RADIUS=20,ENGAGE_RADIUS=16,TICK=.25,SPAWN_CLEARANCE=.42;
 
 // The stage's foes in arrival order: archers spread among the goblins, the
@@ -44,11 +44,11 @@ export function wavePlan(step,stage){
 }
 
 // Formation slots: rows of three from a point along (dx,dz), free of walls when the map can tell.
-function spot(navigation,point,index,spacing,dx,dz){
+function spot(navigation,point,index,spacing,dx,dz,frontZ){
  const col=index%3-1,row=Math.floor(index/3)%4,side=col+(row%2)*.5;
  const x=point.x+(dx*row-dz*side)*spacing,z=point.z+(dz*row+dx*side)*spacing;
  // The enemy limit where the slot is: in 0.3 the village's north exit road reaches past the 48 m circle.
- const free=(px,pz)=>{if(!navigation?.free)return true;try{const p={x:px,z:pz};return navigation.free(p,SPAWN_CLEARANCE,enemyLimitAt(p));}catch{return true;}};
+ const free=(px,pz)=>{if(pz<frontZ)return false;if(!navigation?.free)return true;try{const p={x:px,z:pz};return navigation.free(p,SPAWN_CLEARANCE,enemyLimitAt(p));}catch{return true;}};
  if(free(x,z))return {x,z};
  for(let ring=1;ring<=4;ring++)for(let i=0;i<8;i++){
   const angle=i/8*Math.PI*2,cx=x+Math.cos(angle)*ring*.7,cz=z+Math.sin(angle)*ring*.7;
@@ -93,7 +93,7 @@ export function createWaveRaid({world,battle,getPlayer,onDefeat,loadEnemies,onEr
   if(r!==run||!current()||r.ended||r.pending||!r.queue.length||clock<r.retryAt||alive(r)>=r.plan.maxAlive)return;
   const kind=r.queue.shift(),index=r.spawned++,plan=r.plan,navigation=world.navigation;
   // Rows stack away from the palisade, so every foe arrives outside it (2026-11-30, user: they appeared inside).
-  const from=spot(navigation,r.origin,index,1.5,-r.dx,-r.dz),rally=spot(navigation,r.rally,index,1.7,-r.dx,-r.dz);
+  const from=spot(navigation,r.origin,index,1.5,-r.dx,-r.dz,plan.at.z),rally=spot(navigation,r.rally,index,1.7,-r.dx,-r.dz,plan.at.z);
   const id=`wave-${plan.stage}-${index+1}`,valid=()=>current()&&run===r;
   r.pending++;
   getFactory().then(made=>valid()?made.create({kind,id,x:from.x,z:from.z,yaw:Math.atan2(plan.at.x-from.x,plan.at.z-from.z),
@@ -148,13 +148,11 @@ export function createWaveRaid({world,battle,getPlayer,onDefeat,loadEnemies,onEr
   get alive(){return run?alive(run):0;},
   get pending(){return run?.pending??0;},
   get done(){const r=run;return !!r&&!r.ended&&!r.queue.length&&!r.pending&&r.killed>=r.total;},
-  // Foes come in (hidden preparation, then standing outside the gate) but do not march yet.
+  // Prepare outside the towers. On go(), advance only to the exterior rally line.
   begin(plan){
    if(!current()||!plan?.queue?.length)return false;
    stop();
-   // Spawns stay inside the enemies' reach where they stand (summon would push them onto its edge,
-   // one on top of another). 2026-11-30 (user): the plain 48 m circle pulled (-1.2, 58) in to z 46,
-   // inside the 0.3 gate (towers at z 55.7); the north exit road is within their reach in 0.3.
+   // Formation and summon both honour the northern exit corridor beyond the village circle.
    const radius=Math.max(1,(enemyLimitAt(plan.from)??ENEMY_ARENA_RADIUS??48)-1.5),far=Math.hypot(plan.from.x,plan.from.z),k=far>radius?radius/far:1;
    const origin={x:plan.from.x*k,z:plan.from.z*k},length=Math.hypot(plan.at.x-origin.x,plan.at.z-origin.z)||1,dx=(plan.at.x-origin.x)/length,dz=(plan.at.z-origin.z)/length;
    run={plan,queue:[...plan.queue],total:plan.queue.length,killed:0,pending:0,spawned:0,records:[],byId:new Map(),engaged:false,ended:false,failures:0,retryAt:0,

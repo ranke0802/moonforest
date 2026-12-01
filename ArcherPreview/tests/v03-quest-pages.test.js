@@ -86,7 +86,7 @@ test('the same values write nothing; text is written only when it changes; a cha
  f.p.dispose();
 });
 
-test('touch: a sideways swipe slides to the next page, a short or upright one does not, the mouse never drags',()=>{
+test('touch: a sideways swipe slides to the next page, a short or upright one does not, the primary mouse button also turns pages',()=>{
  const f=pager();f.p.set(THREE,null);
  // Following the finger (the transform is written from pointer events, not frames).
  f.pointer('pointerdown',200,50);f.pointer('pointermove',190,51);
@@ -101,9 +101,11 @@ test('touch: a sideways swipe slides to the next page, a short or upright one do
  f.pointer('pointerdown',200,50);f.pointer('pointermove',195,10);f.pointer('pointermove',120,0);f.pointer('pointerup',120,0);assert.deepEqual(f.picked,['S01',null]);
  // A cancelled touch, and the mouse.
  f.pointer('pointerdown',200,50);f.pointer('pointermove',100,50);f.pointer('pointercancel',100,50);assert.deepEqual(f.picked,['S01',null]);
- f.pointer('pointerdown',200,50,{kind:'mouse'});f.pointer('pointermove',100,50,{kind:'mouse'});f.pointer('pointerup',100,50,{kind:'mouse'});assert.deepEqual(f.picked,['S01',null]);
+ f.pointer('pointerdown',200,50,{kind:'mouse'});f.pointer('pointermove',100,50,{kind:'mouse'});f.pointer('pointerup',100,50,{kind:'mouse'});assert.deepEqual(f.picked,['S01',null,'S01']);
+ f.pointer('pointerdown',100,50,{kind:'mouse'});f.pointer('pointermove',200,50,{kind:'mouse'});f.pointer('pointerup',200,50,{kind:'mouse'});
+ assert.deepEqual(f.picked,['S01',null,'S01',null]);
  // Past the first page the strip gives only a little.
- f.pointer('pointerdown',100,50);f.pointer('pointermove',200,50);assert.equal(f.writes.at(-1),'translate3d(0%,0,0) translateX(30px)');f.pointer('pointerup',200,50);assert.deepEqual(f.picked,['S01',null]);
+ f.pointer('pointerdown',100,50);f.pointer('pointermove',200,50);assert.equal(f.writes.at(-1),'translate3d(0%,0,0) translateX(30px)');f.pointer('pointerup',200,50);assert.deepEqual(f.picked,['S01',null,'S01',null]);
  f.p.dispose();
 });
 
