@@ -60,7 +60,8 @@
     "v03-horse-audio": "Sources/audio/horse-call-2026-11-25",
     "hud-status-2026-11-30": "Sources/ui/moonforest-hud/2026-11-30-status-v1",
     "hud-ride-sprites-2026-11-26-v1": "Sources/ui/moonforest-hud/2026-11-26-ride-v1",
-    "v03-portraits": "Sources/story/portraits/2026-11-26"
+    "v03-portraits": "Sources/story/portraits/2026-11-26",
+    "hud-status-outline-2026-12-01": "Sources/ui/moonforest-hud/2026-12-01-status-outline"
   },
   "inputs": [
     {
@@ -48799,6 +48800,19 @@
       "status": "bundled"
     },
     {
+      "id": "file:Sources/ui/moonforest-hud/2026-12-01-status-outline/menu-press-status-1x4.png",
+      "path": "Sources/ui/moonforest-hud/2026-12-01-status-outline/menu-press-status-1x4.png",
+      "bytes": 26428,
+      "sha256": "a90c1addbc02e39ee9dd0bc7280fd9a3df6a6db788fca5a8a65eb1f2d0c4eb26",
+      "origins": [
+        "Original single-contour bust using the four stroke profiles of the MoonForest bag sprite"
+      ],
+      "requiredBy": [
+        "hud-status-outline-2026-12-01"
+      ],
+      "status": "bundled"
+    },
+    {
       "id": "file:Sources/ui/town-item-icons/2026-11-24/equipment/light-chain.png",
       "path": "Sources/ui/town-item-icons/2026-11-24/equipment/light-chain.png",
       "bytes": 1102964,
@@ -48865,8 +48879,8 @@
     }
   ],
   "summary": {
-    "files": 3757,
-    "bytes": 14024030972,
+    "files": 3758,
+    "bytes": 14024057400,
     "missing": [],
     "layoutDuplicates": 44
   },
