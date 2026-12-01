@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {NullEngine,Scene,ArcRotateCamera,MeshBuilder,TransformNode,Vector3,InternalTexture,InternalTextureSource,PostProcess,PBRMaterial} from '@babylonjs/core';
-import {registerNpcInteriorInk,inspectNpcInteriorInk,releaseNpcInteriorInkResources} from '../src/npc-interior-ink.js';
+import {setInteriorInkEnabled,registerNpcInteriorInk,inspectNpcInteriorInk,releaseNpcInteriorInkResources} from '../src/npc-interior-ink.js';
 import {prepareActorCameraCulling} from '../src/mourning-camera-culling.js';
 import {applyNpcLook,NpcToonBands} from '../src/npc-look.js';
 
 function fixture(t){
+ setInteriorInkEnabled(true);t.after(()=>setInteriorInkEnabled(false));
  const engine=new NullEngine({renderWidth:800,renderHeight:600}),scene=new Scene(engine),camera=new ArcRotateCamera('main',0,.6,10,Vector3.Zero(),scene);scene.activeCamera=camera;scene.updateTransformMatrix(true);
  // NullEngine has no framebuffer pixels or depth attachment support. Supply
  // only its public depth-allocation boundary, retaining real RTT/PP ownership,

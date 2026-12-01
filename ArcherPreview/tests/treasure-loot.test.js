@@ -47,7 +47,11 @@ test('actual chapter UI opens chest once, shows matching coloured item border, h
  const root=document.getElementById('app'),saved=storage(),chest=CHAPTER_POINTS.find(p=>p.tier===5),state={ready:true,map:chest.map,position:{x:chest.x,z:chest.z}},nav={findFree:p=>p,segmentClear:()=>true};let hp=1;
  const api=setupChapterQuests({root,world:{navigation:nav,cave:true,scene:{onDisposeObservable:{addOnce(){}}}},storage:saved,getState:()=>state,createDropView:()=>({sync(){},ready:()=>true,clear(){},dispose(){}}),heal:n=>{const gained=Math.min(n,500-hp);hp+=gained;return gained;},createProps:()=>({load:async()=>true,update(){},release(){},dispose(){},inspect:()=>({active:0})})});t.after(()=>api.dispose());
  const click=(action,id)=>{const b=root.querySelector(`[data-chapter="${action}"]${id?`[data-id="${id}"]`:''}`);assert.ok(b,action);b.dispatchEvent(new window.Event('click',{bubbles:true}));};
- api.update(1);click('interact');api.update(2);click('interact');assert.equal(api.journey.value.bag[lootRarity(5).item],1);
+ api.update(1);click('interact');api.update(2);click('interact');
+ const prizes=[...api.journey.value.pendingDrops];
+ assert.ok(prizes.length>0,'opening scatters the fifth tier prizes');
+ for(const [index,drop] of prizes.entries()){state.position=drop.position;api.update(2.1+index*.1);}
+ assert.equal(api.journey.value.bag[lootRarity(5).item],1);
  state.map='village';state.position={x:0,z:0};api.update(3);state.map=chest.map;state.position=chest;api.update(4);assert.equal(api.journey.value.bag[lootRarity(5).item],1);
  click('bag');const use=root.querySelector('[data-id="restoration-water"][data-chapter="use"]');assert.equal(use.closest('article').style.getPropertyValue('--rarity-color'),lootRarity(5).color);click('use','restoration-water');assert.equal(hp,500);assert.equal(new ChapterJourney(saved).value.bag[lootItem('restoration-water').item],0);
 });
