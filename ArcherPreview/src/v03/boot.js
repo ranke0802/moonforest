@@ -640,6 +640,17 @@ export function setupV03(api){
   hudBlur.mount({host:dialog.querySelector('#frame-diagnostics-options'),t});
   const credits=dialog.querySelector('#v03-audio-credits');
   if(credits)host.append(credits);
+  const restore=doc.createElement('button');
+  restore.type='button';restore.className='v03-settings-leave';restore.dataset.ui='';
+  restore.textContent=t('settings.restoreScenery');
+  restore.addEventListener('click',async()=>{
+   if(state.screen!=='play'||state.busy)return;
+   returnQuestion??=createConfirmDialog({doc,mount:root});
+   if(!await returnQuestion.ask({title:t('settings.restoreScenery'),message:t('settings.restoreSceneryAsk')}))return;
+   try{api.toast?.(t(api.restoreScenery?.()?'settings.sceneryRestored':'toast.preparing'));}
+   catch(error){report(error);}
+  });
+  host.append(restore);
   // Back to the title: saved first; a second tap within three seconds confirms.
   const leave=doc.createElement('button');leave.type='button';leave.className='v03-settings-leave';leave.dataset.ui='';leave.textContent=t('settings.toTitle');
   let armed=0;

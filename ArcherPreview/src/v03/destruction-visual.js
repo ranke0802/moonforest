@@ -25,7 +25,9 @@ function fracturePlan(kind) {
     case 'cave-wall': return split('x', .52, 0, -.21, split('y', .46, .29, 0, null, split('x', .28, 0, .18)), split('y', .59, -.23, 0, split('x', .72, 0, -.22)));
     case 'stone': return split('x', .53, 0, .28, null, split('z', .55, -.35));
     case 'boulder': return split('x', .48, 0, -.42, split('z', .46, .29, .16), split('y', .52, -.27, 0, null, split('z', .54, -.38)));
-    default: return null;
+    case 'foliage': return split('x',.48,.12,0,null,split('z',.52));
+    case 'tower': return split('y',.48,.06,0,split('x',.52),split('z',.48));
+    default: return split('x',.48,.16,.05,split('y',.46),split('z',.53));
   }
 }
 
@@ -163,7 +165,8 @@ function* piecesFromRecord(world, record, descriptor, state) {
     const base=instance.sourceMesh??instance;
     if (!base.material || base.metadata?.moonforestOutline) continue;
     const i=asset?.baseMeshes?.indexOf(base)??-1;
-    const source=asset?.tiers?.get(1)?.meshes[i]??asset?.tiers?.get(2)?.meshes[i]??base;
+    const levels=asset?.tiers;
+    const source=(descriptor.placed?levels?.get(2)?.meshes[i]:null)??levels?.get(1)?.meshes[i]??levels?.get(2)?.meshes[i]??base;
     const triangles=yield* readSurface(instance,source,toLocal,limits);
     if (triangles.length) surfaces.push({source,triangles});
   }
@@ -234,7 +237,7 @@ function* restSlab(piece,yaw) {
 
 function* planRubble(world, state) {
   const {descriptor:d,pieces,root}=state;
-  const tree=d.kind==='tree', building=d.kind==='house'||d.kind==='cave-wall';
+  const tree=d.kind==='tree', building=d.kind==='house'||d.kind==='cave-wall'||d.kind==='tower';
   const sin=Math.sin(d.yaw), cos=Math.cos(d.yaw);
   state.duration=tree?1.35:building?1.15:.7;
   for (let i=0; i<pieces.length; i++) {
@@ -251,7 +254,7 @@ function* planRubble(world, state) {
         Quaternion.RotationAxisToRef(Vector3.Right(),1.49-Math.max(-.2,Math.min(.25,slope)),p.turn);
         p.swayAxis=Vector3.Zero(); p.sway=Quaternion.Identity();
       }
-      const blocker=yield* rubbleFootprint(world,d,p,root.position.y);
+      const blocker=!d.placed&&(yield* rubbleFootprint(world,d,p,root.position.y));
       if(blocker)state.blockers.push(blocker);
       continue;
     }
@@ -278,7 +281,8 @@ function* planRubble(world, state) {
     const x=side*lateral, z=p.pivot.z*(building?1.04:.9)+(building?.42:.18)*jitter, footX=x+contact.x, footZ=z+contact.z;
     const y=world.terrain.heightAt(d.x+cos*footX+sin*footZ,d.z-sin*footX+cos*footZ)-root.position.y;
     p.end.set(x,y-endMin.y-.035,z);
-    const blocker=yield* rubbleFootprint(world,d,p,root.position.y);
+    if(d.placed)p.foot=new Vector3(footX,endMin.y,footZ);
+    const blocker=!d.placed&&(yield* rubbleFootprint(world,d,p,root.position.y));
     if(blocker)state.blockers.push(blocker);
   }
 }
@@ -293,7 +297,7 @@ function aimTree(state,direction) {
   top.swayAxis.set(sin*dx+cos*dz,0,-cos*dx+sin*dz);
 }
 
-function pose(state, t) {
+export function poseRubble(state, t) {
   const tree=state.descriptor.kind==='tree';
   for (const p of state.pieces) {
     const u=clamp01((t-p.delay)/(1-p.delay)), v=tree?u*u*(2-u):u*u*(3-2*u);
@@ -320,6 +324,10 @@ export function createDestructionVisual(world) {
     root.position.set(descriptor.x,world.terrain.heightAt(descriptor.x,descriptor.z),descriptor.z);
     root.rotation.y=descriptor.yaw; root.setEnabled(false);
     const state={record,descriptor,root,pieces:[],meshes:[],blockers:[],ready:false,broken:false,time:0};
+    if(descriptor.placed){
+      const basis=(record.facing??record.root).computeWorldMatrix(true);
+      state.relativeFrame=root.computeWorldMatrix(true).multiply(basis.clone().invert());
+    }
     states.set(record,state);
     const cancelled=()=>disposed||world.mapId!==descriptor.mapId||world.scene.isDisposed||record.root?.isDisposed?.();
     const job=createBossPreparation({scene:world.scene,isCurrent:()=>!cancelled(),maxBlocks:48});
@@ -350,16 +358,54 @@ export function createDestructionVisual(world) {
       state.broken=true; collapsed.add(state);
     }
     if (instant) state.time=state.duration;
-    pose(state,state.time/state.duration);
-    state.root.setEnabled(record.cellActive!==false&&record.fogVisible!==false);
+    poseRubble(state,state.time/state.duration);
+    state.root.setEnabled(record.fogVisible!==false);
     return true;
+  }
+  // A cut is prepared once per source model. Copies reuse its painted geometry
+  // and materials, but live independently from the native placement's culled root.
+  function copyPrepared(reference,record,descriptor,direction,instant){
+    const template=states.get(reference);
+    if(!template?.ready)return null;
+    const basis=(record.facing??record.root).computeWorldMatrix(true);
+    const matrix=template.relativeFrame.multiply(basis);
+    const root=new TransformNode('fallen-'+descriptor.id,world.scene);
+    root.freezeWorldMatrix(matrix);
+    const pieces=template.pieces.map(source=>{
+      const node=new TransformNode(root.name+'-'+source.path,world.scene);
+      node.parent=root;node.rotationQuaternion=Quaternion.Identity();
+      for(const original of source.node.getChildMeshes()){
+        original.clone(node.name+'-paint',node,true);
+      }
+      const p={...source,node,end:source.end.clone(),turn:source.turn.clone(),swayAxis:source.swayAxis?.clone(),sway:source.sway?.clone()};
+      if(p.foot){
+        // Match the landing to this instance's hillside rather than to the hill
+        // where the first copy of this model happened to break.
+        const foot=Vector3.TransformCoordinates(new Vector3(p.foot.x,p.end.y+p.foot.y,p.foot.z),matrix);
+        p.end.y+=(world.terrain.heightAt(foot.x,foot.z)-.025-foot.y)/(matrix.m[5]||1);
+      }else if(p.swayAxis){
+        const rise=Math.max(.01,p.max.y*.86),base=Vector3.TransformCoordinates(p.pivot,matrix);
+        const tip=Vector3.TransformCoordinates(p.pivot.add(new Vector3(0,0,rise)),matrix);
+        const slope=Math.atan2(world.terrain.heightAt(tip.x,tip.z)-world.terrain.heightAt(base.x,base.z),Math.hypot(tip.x-base.x,tip.z-base.z)||1);
+        Quaternion.RotationAxisToRef(Vector3.Right(),1.49-Math.max(-.4,Math.min(.4,slope)),p.turn);
+      }
+      return p;
+    });
+    const state={root,pieces,descriptor,time:instant?template.duration:0,duration:template.duration};
+    if(descriptor.kind==='tree')aimTree(state,direction);
+    poseRubble(state,instant?1:0);
+    return state;
+  }
+  function release(record){
+    const state=states.get(record);if(!state)return;
+    states.delete(record);collapsed.delete(state);state.job?.cancel();state.root.dispose();
   }
   function update(dt) {
     for (const state of collapsed) {
-      const visible=state.record.cellActive!==false&&state.record.fogVisible!==false;
+      const visible=state.record.fogVisible!==false;
       if (state.root.isEnabled(false)!==visible) state.root.setEnabled(visible);
       if (state.time<state.duration && dt>0) {
-        state.time=Math.min(state.duration,state.time+dt); pose(state,state.time/state.duration);
+        state.time=Math.min(state.duration,state.time+dt); poseRubble(state,state.time/state.duration);
       }
     }
   }
@@ -368,5 +414,5 @@ export function createDestructionVisual(world) {
     for (const state of states.values()) { state.job?.cancel(); state.root.dispose(); }
     collapsed.clear(); states.clear();
   }
-  return {prepare,collapse,update,dispose,getBlockers:record=>states.get(record)?.blockers??[]};
+  return {prepare,collapse,copyPrepared,release,update,dispose,getBlockers:record=>states.get(record)?.blockers??[]};
 }

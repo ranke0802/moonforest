@@ -89,7 +89,9 @@ export function createDestruction(world,{storage,onNavigationChanged,progress=cr
     entry.record=record;map.index.add(entry);map.waveNav=null;
     if(entry.target.placed){
       if(progress.placed?.has(map.id,id)){
-        const wasOpen=map.open.has(id);map.destroyed.add(id);map.open.add(id);
+        const wasOpen=map.open.has(id);
+        if(map.destroyed.has(id)&&!wasOpen)return;
+        map.destroyed.add(id);map.open.add(id);
         if(!map.initializing){setDestructionHidden(world,record,true);if(!wasOpen)publishState(map);map.rubble.show(record,entry.target,null,true);}
       }
       return;
@@ -197,9 +199,14 @@ export function createDestruction(world,{storage,onNavigationChanged,progress=cr
     entry.direction={x:dx/length,z:dz/length};
     map.destroyed.add(entry.target.id);
     if(entry.target.placed){
-      progress.placed?.destroy(map.id,entry.target.id);map.open.add(entry.target.id);
-      map.rubble.show(entry.record,entry.target,entry.direction);
-      publishState(map);return true;
+      progress.placed?.destroy(map.id,entry.target.id);
+      // Swap both the standing collision and surface only after the painted
+      // fragment meshes exist. A second hit cannot erase pending or settled debris.
+      map.rubble.show(entry.record,entry.target,entry.direction,false,()=>{
+        if(current!==map||map.open.has(entry.target.id))return;
+        map.open.add(entry.target.id);publishState(map);
+      });
+      return true;
     }
     progress.destroy(map.id,entry.target.id);
     placeRubble(map,entry);
@@ -208,6 +215,12 @@ export function createDestruction(world,{storage,onNavigationChanged,progress=cr
 
   return {
     enter,leave,recordInstalled,forwardContact,
+    restoreAll(){
+      // Re-entering cancels pending cuts and rebuilds standing meshes, HP and
+      // routes from the active slot, including partially hit and streamed props.
+      try{progress.restoreAll();}
+      finally{enter();}
+    },
     refreshPlacement(record){
       const e=current?.entries.get(record.placement.id);if(e?.record===record)current.index.remove(e);
       recordInstalled(record);
@@ -221,7 +234,7 @@ export function createDestruction(world,{storage,onNavigationChanged,progress=cr
     forgetRecord(record){
       const e=current?.entries.get(record.placement.id);
       if(e?.record!==record)return;
-      current.index.remove(e);e.record=null;
+      current.rubble.forget(record);current.index.remove(e);e.record=null;
       if(e.target.placed)current.entries.delete(e.target.id);
     },
     waveContact(x,z,fx,fz,length,groundY,air,out){

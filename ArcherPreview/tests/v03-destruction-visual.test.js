@@ -150,3 +150,37 @@ test('map disposal during preparation cancels the owned work and leaves no partl
   assert.equal(world.scene.getTransformNodeByName('wreck-'+d.id),null);
   assert.equal(world.scene.meshes.length,before);
 });
+
+test('nearby placed rubble retains painted geometry, survives camera turns and streams back at its placement',async t=>{
+ const d=DESTRUCTIBLES.find(t=>t.kind==='tree');
+ const {world,record,paint}=await fixture(t,d);
+ const {placedRubble}=await import('../src/v03/placed-rubble.js');
+ const fx=placedRubble(world);t.after(()=>fx.dispose());
+ let ready;
+ const installed=new Promise(resolve=>{ready=resolve;});
+ const list=[];
+ for(let i=0;i<12;i++){
+  const id='other-oak-'+i;
+  const r={...record,placement:{...record.placement,id},cellActive:false};
+  const desc={...d,id,placed:true};list.push([r,desc]);
+  fx.show(r,desc,null,true,i===11?ready:undefined);
+ }
+ const tick=setInterval(()=>fx.update(.02),10);
+ try{await installed;}finally{clearInterval(tick);}
+ const root=id=>world.scene.getTransformNodeByName('fallen-'+id);
+ const geometry=root(list[0][1].id).getChildMeshes()[0].geometry;
+ for(const [,p] of list){
+  const pieces=root(p.id).getChildMeshes();
+  assert.ok(pieces.every(m=>m.isEnabled()&&m.material===paint&&m.getVerticesData('uv').length>0));
+  assert.equal(pieces[0].geometry,geometry);
+  const center=pieces[0].computeWorldMatrix(true).getTranslation();
+  assert.ok(Math.hypot(center.x-d.x,center.z-d.z)<15,'position matches the tree');
+ }
+ world.camera.alpha+=Math.PI;fx.update(.3);
+ assert.ok(list.every(([,p])=>root(p.id)?.isEnabled()));
+ world.camera.target.x+=100;fx.update(.3);
+ assert.equal(root(list[0][1].id),null);
+ world.camera.target.x-=100;for(let i=0;i<12;i++)fx.update(.3);
+ assert.ok(list.every(([,p])=>root(p.id)?.isEnabled()));
+ fx.dispose();assert.equal(root(list[0][1].id),null);
+});

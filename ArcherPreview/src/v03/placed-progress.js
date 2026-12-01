@@ -47,6 +47,11 @@ export function placedProgress(storage){
   return {...g,set};
  }
  return {
+  restoreAll(){
+   const keys=storage?.keysStartingWith?.(prefix)??[...groups.keys()];
+   try{for(const key of keys)storage.removeItem(key);}
+   finally{groups.clear();}
+  },
   has(map,id){const g=read(map,id);return g?.set.has(g.token)??false;},
   destroy(map,id){const g=read(map,id);if(!g||g.set.has(g.token))return false;
    const numeric=typeof g.token==='number';

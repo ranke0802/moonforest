@@ -107,3 +107,22 @@ test('independent completions cannot overwrite each other and stray values are n
   delete body.payload.data[key];
  }
 });
+
+test('restore clears both destruction formats across maps only in the active slot',()=>{
+ const local=memory(),save=createSaveSession({local,edition});
+ const p=createDestructionProgress(save.journey);
+ save.commit();p.destroy(first.mapId,first.id);
+ p.placed.destroy('village','home-15');
+ p.placed.destroy('monster-forest','forest-bush-112');
+ save.journey.setItem('v03-quest','done');
+ save.restartIn(2);save.commit();p.placed.destroy('village','home-15');
+ save.bindTo(1);
+ const afterRestart=createDestructionProgress(save.journey);
+ afterRestart.restoreAll();afterRestart.restoreAll();
+ assert.equal(afterRestart.has(first.mapId,first.id),false);
+ assert.equal(afterRestart.placed.has('village','home-15'),false);
+ assert.equal(afterRestart.placed.has('monster-forest','forest-bush-112'),false);
+ assert.equal(save.journey.getItem('v03-quest'),'done');
+ save.bindTo(2);
+ assert.ok(afterRestart.placed.has('village','home-15'));
+});

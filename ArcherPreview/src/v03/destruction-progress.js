@@ -31,6 +31,12 @@ export function createDestructionProgress(storage){
  }
  return {
   placed,
+  restoreAll(){
+   try{
+    placed.restoreAll();
+    for(const key of allowedKeys)if(storage?.getItem(key)==='1')storage.removeItem(key);
+   }finally{binding=-1;destroyed.clear();}
+  },
   has(mapId,id){
    const key=keysByMap.get(mapId)?.get(id);
    if(!key)return false;

@@ -21,6 +21,14 @@ function prefixed(raw,prefix,fallback=null,inherited=[]){
    try{return fallback.getItem(key)??null;}catch{return null;}
   },
   setItem(key,value){if(!usable(raw))throw new Error('브라우저 저장소를 사용할 수 없습니다.');raw.setItem(prefix+key,String(value));},
+  keysStartingWith(start){
+   const keys=[];
+   for(let i=0;i<(raw?.length??0);i++){
+    const key=raw.key(i);
+    if(key?.startsWith(prefix+start))keys.push(key.slice(prefix.length));
+   }
+   return keys;
+  },
   removeItem(key){if(!usable(raw))throw new Error('브라우저 저장소를 사용할 수 없습니다.');raw.removeItem?.(prefix+key);},
  };
 }

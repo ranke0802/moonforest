@@ -2205,6 +2205,19 @@ try {
         pending:(world.environment?.geometryPending??0)+(world.environment?.highTexturePending??0)}),
       // Run-trail vitals (boot.js, every 5 s): small numbers only.
       vitals:()=>{const health=contextHealth(world.scene?.getEngine?.());return {map:world.mapId??null,frames:frameLoop?.frames??0,gapMs:Math.round(frameLoop?.intervalMs??0),level:adaptivePerformance.level,lost:health?.lost??null,restored:health?.restored??null,meshes:world.scene?.meshes.length??0,textures:world.scene?.textures.length??0,audio:audio.context?.state??null,starves:world.audioLiveness?.inspect().starves??null};},
+      restoreScenery:()=>{
+        if(!ready||loadingAsset||mapTransition?.busy||!world.destruction)return false;
+        world.destruction.restoreAll();
+        if(actor&&world.navigation){
+          const p=actor.position,limit=movementLimit(p),bodyRadius=playerDimensions(actor).moveRadius;
+          const radius=world.riding?.active?Math.max(.64,bodyRadius):bodyRadius;
+          if(!world.navigation.free(p,radius,limit)){
+            const safe=world.navigation.findFree(p,radius,limit);
+            p.set(safe.x,world.terrain.heightAt(safe.x,safe.z),safe.z);
+          }
+        }
+        return true;
+      },
       resetStage:v03ResetStage,openSettings:()=>$('#motion-speed-toggle').click(),
       // resume: continuing a record that was saved on another map. The player arrives where the
       // record left them, not at the road's end, and the place stood on now is not written into that record.
