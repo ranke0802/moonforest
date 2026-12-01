@@ -10,7 +10,7 @@
 //    there again, they talk; a rift opens and Vivian steps out; the shrouded Joachim is brought
 //    from the inner room; the three vanish. Elena does not die: she is taken. After M08 her
 //    resident no longer comes back to the cave (residentWanted).
-// Vivian and the shroud are placeholder blocks (placeholder-actor.js) until models exist.
+// Vivian uses her skinned NPC model. The shroud is a scenic prop.
 // 2026-11-30 (user: the entrance was plain, the turn a dull fade, Vivian's coming without weight) the
 // three moments are cuts with camera work (elena-cinema.js: letterbox, title cards, flashes; the
 // reaching arms out of the saint; the torn space):
@@ -31,6 +31,7 @@
 import {ELENA_HOME,ELENA_SIZE,MOURNING_SIZE} from '../elena-spec.js';
 import {caveSafeCameraRadius} from '../witch-cave-camera.js';
 import {createActorVisual} from './placeholder-actor.js';
+import {createVivianVisual} from './vivian-visual.js';
 import {createCinemaFrame,createRift} from './elena-cinema.js';
 import {createTurnArms} from './elena-limbs.js';
 import {reducedMotion} from './accessibility.js';
@@ -85,7 +86,7 @@ const FIT={need:0,tan:0};
 // The camera on `from`'s side of `to`, looking at it (ArcRotate alpha).
 const alphaFrom=(from,to)=>Math.atan2(from.z-to.z,from.x-to.x);
 
-export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>key,onStage=()=>{},onCutEnd=()=>{},playScene=()=>Promise.resolve(),introduced=()=>false,ground=()=>0,reduced=reducedMotion}){
+export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>key,onStage=()=>{},onCutEnd=()=>{},playScene=()=>Promise.resolve(),introduced=()=>false,ground=()=>0,reduced=reducedMotion,makeVivian=createVivianVisual}){
  const F=ELENA_FIGHT;
  // camera/fov/target: the camera as the cut found it, put back by end().
  const cut={active:false,done:false,kind:null,time:0,revealAt:null,radius:null,limit:null,lower:null,beta:null,betaLimit:null,alpha:null,veil:null,veilOn:false,held:null,lineSaid:false,
@@ -96,7 +97,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
  const fall={phase:null,done:false,at:{x:0,z:0},away:{x:0,z:1},summoned:null,talking:false,blocks:[],rift:{x:0,y:0,z:0},vivian:null,shroud:null,from:{x:0,z:0},to:{x:0,z:0},flashed:false,
   end:{clip:5.2,from:0,sweep:0,beta:1.2,front:0,floor:0,gentle:false,halo:[],box:{x0:0,y0:0,z0:0,x1:0,y1:0,z1:0},base:{x:0,y:0,z:0}}};
  // A block's placement (placeholder-actor.js visuals freeze their matrices: moving or scaling means placing again).
- const shown=(visual,on)=>visual?.root?.setEnabled?.(on);
+ const shown=(visual,on)=>visual?.show?visual.show(on):visual?.root?.setEnabled?.(on);
  function put(visual,x,y,z,yaw,scale=1){if(!visual)return;visual.root?.scaling?.setAll?.(scale);visual.place(x,y,z,yaw);visual.at={x,y,z,yaw};}
  let stage=0,halfSaid=false,fightStep=false,player=null,frameDom=null,fx=null,fxScene=null,fxReady=null;
  // Over a foe's head for story.js sayOver (it reads visual.position and visual.height).
@@ -110,7 +111,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   if(fx&&fxScene===scene)return fx;
   disposeEffects();fxScene=scene;fx={arms:createTurnArms(scene),rift:createRift(scene)};return fx;
  }
- function disposeEffects(){fx?.arms.dispose();fx?.rift.dispose();fx=null;fxScene=null;fxReady=null;}
+ function disposeEffects(){fx?.vivian?.dispose();fx?.arms.dispose();fx?.rift.dispose();fx=null;fxScene=null;fxReady=null;}
  function setStage(next){if(next!==stage){stage=next;onStage(stage);}}
  function hold(foe,pose){
   if(cut.held===foe)return;release();cut.held=foe;
@@ -365,9 +366,19 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
  // ── her fall ───────────────────────────────────────────────────────────────────────────────
  // Her fall, one step after another; talks are story dialogues (playScene resolves when closed).
  function talk(id,next){fall.talking=true;Promise.resolve(playScene(id)).catch(()=>{}).then(()=>{fall.talking=false;if(cut.kind==='fall'&&fall.phase===id){fall.phase=next;cut.time=0;}});fall.phase=id;}
+ function prepareVivian(made){
+  const actor=makeVivian(api.world);
+  actor.settled.catch(error=>{if(fx===made)console.warn('[MoonForest] Vivian',error);});
+  return actor;
+ }
  function block(key,x,z,yaw){
   const scene=api.world?.scene;if(!scene)return null;
-  const visual=createActorVisual(scene,key,{id:'elena-fall-'+key});visual.place(x,ground(x,z),z,yaw);fall.blocks.push(visual);return visual;
+  const made=effects();
+  let visual;
+  if(key==='vivian'){
+   visual=made.vivian??prepareVivian(made);made.vivian=null;
+  }else visual=createActorVisual(scene,key,{id:'elena-fall-'+key});
+  visual.place(x,ground(x,z),z,yaw);fall.blocks.push(visual);return visual;
  }
  function updateFall(dt,second){
   common(dt);const now=cut.time,at=fall.at,R=F.rift;
@@ -416,7 +427,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
     cut.shake=Math.max(cut.shake,now<R.open?.05+.08*now:0);
     if(!cut.flashed&&now>=R.flash){cut.flashed=true;frame().flash('#b98cff',.55,600);cut.shake=.2;}
     const k=ease((now-R.step[0])/(R.step[1]-R.step[0]));
-    if(now>=R.step[0]&&fall.vivian){shown(fall.vivian,true);const vx=fall.from.x+(fall.to.x-fall.from.x)*k,vz=fall.from.z+(fall.to.z-fall.from.z)*k;put(fall.vivian,vx,ground(vx,vz),vz,Math.atan2(-a.x,-a.z));}
+    if(now>=R.step[0]&&fall.vivian){shown(fall.vivian,true);fall.vivian.play?.(k<1?'Walking':'Idle_4');const vx=fall.from.x+(fall.to.x-fall.from.x)*k,vz=fall.from.z+(fall.to.z-fall.from.z)*k;put(fall.vivian,vx,ground(vx,vz),vz,Math.atan2(-a.x,-a.z));}
     if(now<R.back){
      look(dt,(at.x+rx)/2,gy+1.2,(at.z+rz)/2,3);aim((cut.alpha??0)+.45,1.18,(cut.radius??6)+1,2);steer(dt);
     }else{
@@ -425,10 +436,11 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
      // farther off, higher up.
      framed(dt,at.x,gy,at.z);aim(cut.alpha,null,null,2);steer(dt);
     }
-    if(now>=R.talk)talk('elena-vivian','shroud');
+    if(now>=R.talk){fall.vivian?.play?.('Hand_on_Hip_Gesture');talk('elena-vivian','shroud');}
     break;
    }
    case 'shroud':{
+    fall.vivian?.play?.('Idle_4');
     rift?.set(fall.rift.x,fall.rift.y,fall.rift.z,1,{height:R.height});
     // Carried out of the rift to beside Vivian, beyond her (0026: laid beside her, nearer the camera,
     // 97.7 % of it was behind the talk box).
@@ -479,7 +491,8 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   prepare(mapId){
    if(mapId!==F.map)return null;
    const made=effects();if(!made)return null;
-   return fxReady??=Promise.all([made.arms.prepare(),made.rift.prepare()]).then(()=>true,()=>false);
+   made.vivian??=prepareVivian(made);
+   return fxReady??=Promise.all([made.arms.prepare(),made.rift.prepare(),made.vivian.settled]).then(()=>true,()=>false);
   },
   // story.js: the entrance talk is about to play (true: this cut frames it).
   beginIntro(){

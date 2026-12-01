@@ -1,3 +1,4 @@
+import {characterStyleFor} from '../src/character-style.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -103,6 +104,7 @@ test('hidden pooled Elena phases regain their HP bars when summoned outside the 
     assert.equal(enemy.fogVisible,false,'inactive pooled enemies are no longer owned by the disposed fog runtime');
     await enemy.summon(f.player,{position});
     assert.equal(enemy.asset,asset,'summon reuses the same loaded actor');assert.equal(enemy.active,true);assert.equal(enemy.fogVisible,true);
+    enemy.update(1/60,f.player); // Combat-only bars reappear when the resident detects the hero.
     updateBossHealthPosition(f.scene,enemy,hp,projection);assert.equal(hp.hidden,false,`phase ${phase} HP bar must recover after pooled summon`);
   }
   assert.equal(f.elenaModels.instances,1);assert.equal(f.mourningModels.instances,1);
@@ -229,14 +231,14 @@ test('phase-two painted body and morph-normal silhouette compile with stable r9 
   const f=await fixture(t,{pbr:true});f.battle.residentPhase=2;await f.battle.activateResident(f.player);const e=f.battle.mourningPool[0];e.reviewMode=true;e.reviewMovement={x:0,z:0};e.renderVisible=true;
   const body=e.asset.meshes.find(m=>m.name==='Elina_Chimera_Skin'&&!m.metadata?.moonforestOutline),outline=e.asset.meshes.find(m=>m.parent===body&&m.metadata?.moonforestOutline);assert.ok(body);assert.ok(outline);
   assert.strictEqual(outline.morphTargetManager,body.morphTargetManager);assert.equal(body.morphTargetManager.isUsingTextureForTargets,true);assert.equal(body.morphTargetManager.optimizeInfluencers,true);assert.equal(body.morphTargetManager.numMaxInfluencers,11);assert.equal(body.morphTargetManager.numTargets,11);
-  assert.equal(outline.metadata.outlinePixels,.5);assert.equal(body.material.metadata.elenaStyle.brightness,1.35);
+  assert.equal(outline.metadata.outlinePixels,.5);assert.equal(body.material.metadata.mourningReferenceLook,true);assert.equal(characterStyleFor(body).brightness,1.3);assert.equal(characterStyleFor(outline).outlineWidth,.25);
   const effects=[];
   for(const time of [0,1.5,3]){
     e.brain.cast();e.brain.time=time;e.animator.transition('cast',{clipTime:time});e.animator.update(0);e.alignPose();
     await body.material.forceCompilationAsync(body);await outline.material.forceCompilationAsync(outline);f.scene.render();
     const bodyEffect=body.subMeshes[0].effect,outlineEffect=outline.subMeshes[0].effect;
-    assert.ok(bodyEffect);assert.ok(outlineEffect);assert.match(bodyEffect.fragmentSourceCode,/elenaPaintStyle\.x \* elenaBand/);assert.match(outlineEffect.vertexSourceCode,/normalUpdated/);assert.match(outlineEffect.vertexSourceCode,/morphTargetInfluences/);
-    const values={};body.material.pluginManager.getPlugin('ElenaPaint').hardBindForSubMesh({updateFloat(){},updateFloat2:(name,x,y)=>values[name]=[x,y]},f.scene,f.engine,body.subMeshes[0]);assert.deepEqual(values.elenaPaintStyle,[1,.3],'default brightness and internal ink remain exact after becoming uniforms');
+    assert.ok(bodyEffect);assert.ok(outlineEffect);assert.match(bodyEffect.fragmentSourceCode,/paintExposure/);assert.match(outlineEffect.vertexSourceCode,/normalUpdated/);assert.match(outlineEffect.vertexSourceCode,/morphTargetInfluences/);
+    assert.equal(characterStyleFor(body).internalStrength,.2,'shared NPC interior ink uses the witch settings');
     effects.push([bodyEffect,outlineEffect]);
   }
   assert.strictEqual(effects[0][0],effects[1][0]);assert.strictEqual(effects[1][0],effects[2][0]);assert.strictEqual(effects[0][1],effects[1][1]);assert.strictEqual(effects[1][1],effects[2][1]);
@@ -246,4 +248,27 @@ test('phase-two painted body and morph-normal silhouette compile with stable r9 
   for(let i=0;i<manager.numTargets;i++){assert.equal(manager.getTarget(i).hasPositions,true);assert.equal(manager.getTarget(i).hasNormals,true);}
   assert.ok(morphTexture.bytes>=morphTexture.minimumUnpaddedBytes);assert.equal(boneTextures.length,2);
   t.diagnostic(JSON.stringify({textureEstimate:{format:'RGBA32F, no mipmaps; morph GPU storage estimated from Babylon packing at maxTextureSize 4096; bone texture dimensions observed in NullEngine',morphTexture,boneTextures,boneTextureBytes:boneTextures.reduce((sum,item)=>sum+item.bytes,0),outlineSharesMorphAndBoneTextures:true}}));
+});
+
+test('0.3 resident casts light and damage through the loaded boss encounter',async t=>{
+  const f=await fixture(t);f.world.edition='moonforest-0.3';
+  for(const phase of [1,2]){
+    await f.battle.summonResident(f.player,phase);
+    const foe=phase===1?f.battle.elenaPool[0]:f.battle.mourningPool[0];
+    assert.equal(foe.brain.chapterMagic,true);
+    const at=foe.actor.position;at.set(29,6,-25.5);f.world.terrain.place(at);foe.home={x:at.x,z:at.z};
+    f.player.position.set(at.x,at.y,at.z+4);f.world.terrain.place(f.player.position);foe.engaged=true;
+    f.battle.combat.hp=210;f.battle.combat.defense=15;f.battle.combat.invulnerable=0;
+    foe.brain.cast('corridor');let beams=0,firstHit=null;
+    for(let i=0;i<500&&foe.brain.mode==='attack';i++){
+      foe.update(1/60,f.player);const emitted=foe.pendingEvents.some(e=>e.magic==='ray');
+      foe.poseAndContacts(f.player,{state:'idle'},null,null);
+      if(emitted){assert.equal(foe.spell.view.ray.isEnabled(),true);beams++;
+        firstHit??={phase,hp:foe.playerHp,invul:foe.playerInvulnerable,last:foe.lastHit,at:at.asArray(),target:f.player.position.asArray(),inside:foe.spell.intersects(foe.spell.plan,f.player)};
+      }
+      if(beams===1&&phase===2)f.player.position.x=at.x+3;
+    }
+    assert.equal(beams,phase===2?8:1);assert.ok(foe.playerHp>0&&foe.playerHp<120,JSON.stringify(firstHit));
+    foe.hide();assert.ok(foe.spell.view.meshes.every(m=>!m.isEnabled()));
+  }
 });

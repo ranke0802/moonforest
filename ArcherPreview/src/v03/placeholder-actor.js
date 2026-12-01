@@ -23,7 +23,7 @@ export const ACTOR_VISUALS=Object.freeze({
  chief:{label:'촌장',color:'#8d8d93',height:1.68},
  'chief-son':{label:'할리안',color:'#8a3b3b',height:1.8},
  joachim:{label:'요아힘',color:'#3f6fb5',height:1.82},
- vivian:{label:'비비앙',color:'#7a4fb0',height:1.7},
+ vivian:{label:'비비앙',color:'#7a4fb0',height:1.65},
  hobgoblin:{label:'홉고블린',color:'#4f7d3a',height:2.6,width:1.2},
  ghoul:{label:'구울 전사',color:'#6f8073',height:1.9},
  // Forest clues (chapter1 NPCS clue, 2026-11-27): one flat box each, box = [width,height,depth].

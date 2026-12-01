@@ -111,7 +111,7 @@ test('the cave Witch keeps a sampled exterior edge at reduced resolution with th
  const body=a.asset.meshes.find(mesh=>mesh.name==='Elina_Chimera_Skin'),bodyEffect=body.subMeshes[0].effect;
  const surfaceFlash=[],set1=bodyEffect.setFloat.bind(bodyEffect);
  bodyEffect.setFloat=(name,value)=>{if(name==='paintHitFlash')surfaceFlash.push(value);return set1(name,value);};
- render(1/1.7,.4);render(1/.85,.4);
+ render(1/1.7,.25);render(1/.85,.25);
  set({outlineWidth:.5});render(1/1.7,1);
  const open=()=>assert.deepEqual(stencils,Array.from({length:3},()=>[Constants.ALWAYS,Constants.ALWAYS,0]));
  open();assert.ok(depthGaps.includes(.035));

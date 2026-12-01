@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {parseHTML} from 'linkedom';
 import {readFileSync} from 'node:fs';
-import {NullEngine,Scene} from '@babylonjs/core';
+import {NullEngine,Scene,TransformNode} from '@babylonjs/core';
 import {ElenaBrain,ELENA_SPELLS,MOURNING_SPELLS,ELENA_SIZE} from '../src/elena-spec.js';
 import {createElenaFight,ELENA_FIGHT} from '../src/v03/elena-fight.js';
 import {caveFogFallback} from '../src/cave-fog-binding.js';
@@ -45,7 +45,7 @@ function rig(){
  const camera={radius:6,upperRadiusLimit:6,alpha:0,beta:1.2,target:{x:20,y:1,z:-20}},suspended=[],said=[],stages=[],played=[];let intro=false;
  const engine=new NullEngine(),scene=new Scene(engine);
  const api={battle,world:{camera,scene},input:{setSuspended:on=>suspended.push(on)}};
- const fight=createElenaFight({api,doc:document,line:(id,i)=>`${id}:${i}`,say:(m,text)=>said.push([text,m.visual.height]),onStage:s=>stages.push(s),onCutEnd:kind=>ended.push(kind),playScene:id=>{played.push(id);return new Promise(resolve=>{closeTalk=resolve;});},introduced:()=>intro});
+ const fight=createElenaFight({api,makeVivian:({scene})=>{const root=new TransformNode('v03-actor-elena-fall-vivian',scene);return {root,place:(x,y,z)=>root.position.set(x,y,z),dispose:()=>root.dispose(),settled:Promise.resolve()};},doc:document,line:(id,i)=>`${id}:${i}`,say:(m,text)=>said.push([text,m.visual.height]),onStage:s=>stages.push(s),onCutEnd:kind=>ended.push(kind),playScene:id=>{played.push(id);return new Promise(resolve=>{closeTalk=resolve;});},introduced:()=>intro});
  const step=chapter1.QUESTS.find(q=>q.id==='M08').steps[0];
  const player={position:{x:29,y:0,z:-20}};
  const frame=(dt=.1,map='witch-cave',s=step)=>fight.update(dt,{mapId:map,step:s,player});

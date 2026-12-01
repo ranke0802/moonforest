@@ -56,6 +56,24 @@ export function createChapterWildlife({world,battle,getPlayer,makeEnemies,makeBe
       }
       return done;
     },
+    async summonWitchDead(center,radius,ownerCurrent,adopt){
+      if(map!=='witch-cave'||!current()||!ownerCurrent())return;
+      const factory=enemies??=makeEnemies({world,battle,onDefeat:defeatedAt});
+      const valid=()=>current()&&ownerCurrent(),player=getPlayer();
+      if(!player)return;
+      for(let side=0;side<2&&valid();side++){
+        // Search each half of the announced circle on the actual cave navigation.
+        for(let i=0;i<6;i++){
+          const a=(side+i/6)*Math.PI,point={x:center.x+Math.cos(a)*radius*.68,z:center.z+Math.sin(a)*radius*.68};
+          if(world.navigation&&(!world.navigation.free(point,.42)||world.navigation.segmentClear?.(center,point,.16)===false))continue;
+          if(Math.hypot(point.x-player.position.x,point.z-player.position.z)<.85)continue;
+          const handle=await factory.create({...point,kind:'zombie',player,emerge:true,
+            home:{...center,radius:15,combatRadius:12},isCurrent:valid,onKill:()=>{}});
+          if(valid())adopt(handle);else handle.dispose();
+          break;
+        }
+      }
+    },
     update(dt){
       if(!current())return;
       age+=dt;if(age<next)return;next=age+.25;

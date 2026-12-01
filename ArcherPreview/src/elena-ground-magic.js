@@ -24,7 +24,10 @@ export function makeSpellPlan(pattern,origin,target,options={}){
   const bossRadius=clamp(finite(options.bossRadius,.8*scale),.1,Math.min(1.5*scale,range*.3));
   target=limitPoint(origin,target,Math.min(9,range));
   const shapes=[];
-  if(pattern==='corridor'){
+  if(options.targetRadius>0){
+    const radius=Math.min(options.targetRadius,range*.45);
+    shapes.push({kind:'circle',center:limitPoint(origin,target,range-radius),radius});
+  }else if(pattern==='corridor'){
     const halfWidth=clamp(finite(options.halfWidth,1.35*scale),.35,range*Math.min(.6,.3*scale)),end=Math.sqrt(range*range-halfWidth*halfWidth);
     shapes.push({kind:'rect',center:offset(origin,direction,(bossRadius+end)/2),direction,halfLength:(end-bossRadius)/2,halfWidth});
   }else if(pattern==='fan'){

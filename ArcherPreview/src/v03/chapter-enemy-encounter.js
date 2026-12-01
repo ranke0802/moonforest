@@ -133,6 +133,12 @@ class ChapterEncounter extends BossEncounter {
   }
   update(dt,player){
     if(!this.active||this.corpseGone)return;
+    if(this.riseRemaining>0){
+      this.dt=dt;this.player=player;this.pendingEvents.length=0;
+      this.riseRemaining=Math.max(0,this.riseRemaining-dt);
+      this.carrier.position.y=-this.model.height*(this.riseRemaining/.85)**2;
+      return;
+    }
     const b=this.brain, p=this.actor.position, toHome=distance(this.home,player.position),toPlayer=distance(p,player.position);
     if(b.move?.guard){
       const yaw=this.actor.rotation.y;
@@ -290,7 +296,7 @@ export function createChapterEnemyFactory({world,battle,onDefeat=noop,loadModel=
     }
     return done;
   }
-  async function create({kind,id='chapter-foe-'+(++next),x,z,yaw=0,home={},player,isCurrent=()=>true,warmOnly=false}){
+  async function create({kind,id='chapter-foe-'+(++next),x,z,yaw=0,home={},player,isCurrent=()=>true,warmOnly=false,emerge=false,onKill=onDefeat}){
     if(retired||!isCurrent()||scene.isDisposed)throw bossPreparationCancelled();
     const model=CHAPTER_MONSTER_MODELS[kind],profile=CHAPTER_COMBAT[kind];
     if(!model||!profile)throw new Error('Unknown chapter enemy '+kind);
@@ -310,7 +316,7 @@ export function createChapterEnemyFactory({world,battle,onDefeat=noop,loadModel=
         const catalog=Object.keys(model.clips).map(name=>({name,fps:1,rootTrack:[[0,0,0]]}));
         return {asset:owned,config:{scale:model.scale??1,catalog,animations:model.clips}};
       },
-      onDefeat:event=>{if(valid()&&!delivered){delivered=true;onDefeat({...event,id,kind});}}
+      onDefeat:event=>{if(valid()&&!delivered){delivered=true;onKill({...event,id,kind});}}
     });
     Object.assign(enc,{id,kind,outlineProfile:'goblin',developmentActor:true,minorEnemy:!profile.boss,displayName:profile.name,
       model,profile,mountWeapon,keepPreparedPrograms:keepPrograms||warmOnly,radius:model.height*.205,separationRadius:model.height*.25,
@@ -342,7 +348,9 @@ export function createChapterEnemyFactory({world,battle,onDefeat=noop,loadModel=
     try{
       if(warmOnly){await enc.prepareHidden({preparation});preparation.check();return handle;}
       await enc.summon(player,{position:enc.spawn,rotationY:yaw,preparation,reuseAnimator:true});
-      preparation.check();battle.encounters.push(enc);(battle.developmentPool??=[]).push(enc);battle.active=true;
+      preparation.check();
+      if(emerge){enc.riseRemaining=.85;enc.carrier.position.y=-enc.model.height;}
+      battle.encounters.push(enc);(battle.developmentPool??=[]).push(enc);battle.active=true;
       return handle;
     }catch(error){handle.dispose();throw error;}
     finally{

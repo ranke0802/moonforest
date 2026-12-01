@@ -23,7 +23,7 @@ export class MourningElenaEncounter extends ElenaEncounter {
   constructor(...args){super(...args);this.phase=2;this.displayName='비탄의 마녀 엘레나';this.radius=MOURNING_SIZE.radius;this.stopDistance=MOURNING_SIZE.stopDistance;this.separationRadius=MOURNING_SIZE.separationRadius;this.sizeScale=MOURNING_SIZE_SCALE;this.renderRangePadding=MOURNING_SIZE.renderRangePadding;this.reviewFocusHeight=2.25*MOURNING_SIZE_SCALE;this.meleeAimDistance=4+1.8*(MOURNING_SIZE_SCALE-1);this.healthAnchor=new Vector3();this.slamAdvance=new MourningSlamAdvance();}
   update(dt,player){super.update(dt,player);this.slamAdvance.update(this,player);}
   hide(){this.slamAdvance?.reset();super.hide();}
-  createBrain(durations){return new ElenaBrain(durations,{mourning:true});}
+  createBrain(durations){return new ElenaBrain(durations,{mourning:true,chapterMagic:this.world.edition==='moonforest-0.3'});}
   get movementNavigation(){
     const navigation=this.world.navigation;
     if(!this.world.cave||!(navigation instanceof CaveNavigation))return navigation;

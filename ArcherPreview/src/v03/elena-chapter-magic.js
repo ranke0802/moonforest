@@ -1,0 +1,149 @@
+import {Vector3} from '@babylonjs/core';
+import {GroundSpellTelegraph,spellContains} from '../elena-ground-magic.js';
+import {prepareBossShaders} from '../boss-shader-warmup.js';
+import {playerDimensions} from '../player-dimensions.js';
+import {hitScale} from '../hit-scale.js';
+import {shieldIntercepts} from '../player-strikes.js';
+import {createMagicView} from './elena-magic-view.js';
+
+const SINK=.64;
+export class ChapterElenaMagic extends GroundSpellTelegraph {
+  constructor(world,witch){
+    super(world);
+    this.view=createMagicView(world.scene,witch);
+    this.handles=[];this.visit=0;
+    this.source=new Vector3();this.guard=new Vector3();this.probe=new Vector3();
+    this.gripAt=new Vector3();this.below=0;
+  }
+  async prepare(job){
+    await super.prepare(job);
+    if(this.lightReady)return;
+    await prepareBossShaders({meshes:this.view.meshes},{preparation:job});
+    job.check();this.lightReady=true;
+  }
+  aim(serial,pattern,origin,target,options){
+    const fresh=this.serial!==serial;
+    const plan=super.aim(serial,pattern,origin,target,options);
+    if(fresh){
+      this.rayLength=null;
+      const poison=options.magic==='poison',hands=options.magic==='hands';
+      this.material.emissiveColor.set(poison?.26:hands?.56:.61,poison?.65:.04,poison?.08:hands?.22:.82);
+      this.rimMaterial.emissiveColor.set(poison?.65:1,poison?.98:.24,poison?.2:hands?.52:1);
+    }
+    return plan;
+  }
+  area(mesh,shape,ground){
+    mesh.position.set(shape.center.x,ground,shape.center.z);
+    mesh.scaling.set(shape.radius,1,shape.radius);mesh.age=0;mesh.opacity=1;mesh.setEnabled(true);
+  }
+  intersects(plan,player){
+    return spellContains(plan,player.position,{radius:playerDimensions(player).spellRadius*hitScale.playerHurt});
+  }
+  pulse(owner,player,action,shield,spec){
+    const plan=this.plan,shape=plan.shapes[0];
+    if(!plan.ground.fill.indices.length)return;
+    const safe=owner.reviewMode||!owner.playerAlive||owner.storyHold;
+    if(spec.magic==='ray'){
+      const {origin,direction}=plan;
+      const beam=this.view.ray;
+      // Stop the column at the end of the supported corridor, including a cave wall.
+      if(this.rayLength===null){
+        this.rayLength=0;
+        for(let d=plan.bossRadius+.1;d<=plan.range;d+=.25){
+          this.probe.set(origin.x+direction.x*d,origin.y,origin.z+direction.z*d);
+          if(!spellContains(plan,this.probe,{radius:0}))break;
+          this.rayLength=d;
+        }
+      }
+      const length=this.rayLength;
+      if(!length)return;
+      beam.position.set(origin.x,origin.y+(owner.phase===2?1.2:.93),origin.z);
+      beam.rotation.y=Math.atan2(direction.x,direction.z);
+      beam.scaling.set(shape.halfWidth*2.8,1,length);beam.age=0;beam.opacity=1;beam.setEnabled(true);
+      if(!safe&&this.intersects(plan,player)){
+        this.source.copyFrom(beam.position);
+        this.guard.copyFrom(player.position);this.guard.y+=playerDimensions(player).guardHeight;
+        owner.receiveBossHit({damage:spec.damage,bodyContact:true,shieldContact:shieldIntercepts(this.source,this.guard,shield),action,source:this.source});
+      }
+      return;
+    }
+    const ground=this.world.terrain?.heightAt(shape.center.x,shape.center.z)??shape.center.y;
+    if(spec.magic==='poison'){
+      this.area(this.view.poison,shape,ground);
+      this.cloud=plan;this.cloudSpec=spec;this.nextTick=1;return;
+    }
+    if(spec.magic==='hands'){
+      this.area(this.view.hands,shape,ground);this.view.hands.scaling.y=.05;
+      if(!safe&&!owner.externalHold&&!owner.combat.grabOwner&&action?.state!=='dodge'&&this.intersects(plan,player)){
+        this.caught=player;this.owner=owner;this.gripAt.copyFrom(player.position);this.below=0;
+        owner.combat.grabOwner=owner;owner.onPlayerHit(0,{captured:true});
+      }
+      return;
+    }
+    this.area(this.view.summon,shape,ground);
+    if(safe||owner.brain.summoned)return;
+    const residents=this.world.chapterResidents;
+    if(!residents?.summonWitchDead)return;
+    const token=this.visit;
+    const valid=()=>this.visit===token&&!this.disposed&&owner.active&&owner.brain.hp>0&&owner.playerAlive;
+    owner.brain.summoned=true;
+    Promise.resolve(residents.summonWitchDead(shape.center,shape.radius,valid,h=>this.handles.push(h))).then(()=>{
+      if(valid()&&!this.handles.length)owner.brain.summoned=false;
+    }).catch(error=>{
+      if(valid()){owner.brain.summoned=this.handles.length>0;console.warn('[MoonForest] Elena summon',error);}
+    });
+  }
+  releaseGrip(){
+    if(!this.caught)return;
+    const owner=this.owner,p=this.caught.position;
+    p.y=this.world.terrain?.heightAt(p.x,p.z)??this.gripAt.y;
+    this.caught=null;this.owner=null;
+    if(owner.combat.grabOwner===owner){owner.combat.grabOwner=null;owner.onPlayerHit(0,{captured:false});}
+  }
+  advance(dt,owner,player){
+    const v=this.view;
+    this.poisonDue=false;
+    if(v.ray.isEnabled()){
+      v.ray.age+=dt;v.ray.opacity=Math.max(0,1-v.ray.age/.22);
+      if(v.ray.age>=.22)v.ray.setEnabled(false);
+    }
+    if(this.cloud){
+      v.poison.age+=dt;
+      const end=this.cloudSpec.seconds;
+      if(v.poison.age+.000001>=this.nextTick&&this.nextTick<=end){
+        this.nextTick++;this.poisonDue=!owner.reviewMode&&this.intersects(this.cloud,player);
+      }
+      v.poison.opacity=Math.min(1,Math.max(.12,(end-v.poison.age)*2));
+      if(v.poison.age+.000001>=end){this.cloud=null;v.poison.setEnabled(false);}
+    }
+    if(v.hands?.isEnabled()){
+      const t=v.hands.age+=dt;
+      v.hands.scaling.y=Math.min(1,.05+t*7)*Math.min(1,Math.max(.01,(1.1-t)*3));
+      if(this.caught){
+        const p=this.caught.position;this.below=Math.min(1,t/SINK);
+        p.y=this.gripAt.y-1.15*this.below*this.below;
+        if(t>=SINK){
+          this.releaseGrip();
+          owner.hitPlayer(owner.playerHp+Math.max(0,owner.combat.defense??0),null,{critical:false,grabImpact:true,knockdown:true,landed:true});
+        }
+      }
+      if(t>=1.1)v.hands.setEnabled(false);
+    }
+    if(v.summon?.isEnabled()){
+      v.summon.age+=dt;v.summon.rotation.y+=dt;v.summon.opacity=Math.min(1,Math.max(0,2.1-v.summon.age));
+      if(v.summon.age>=2.1)v.summon.setEnabled(false);
+    }
+  }
+  poisonContact(owner,action){
+    if(!this.poisonDue)return;
+    this.poisonDue=false;
+    if(action?.state!=='dodge'&&!owner.combat.grabOwner)owner.hitPlayer(this.cloudSpec.damage,null,{critical:false});
+  }
+  endFight(){
+    this.visit++;this.releaseGrip();this.cloud=null;this.cloudSpec=null;this.poisonDue=false;
+    for(const mesh of this.view.meshes)mesh.setEnabled(false);
+    for(const handle of this.handles)handle.dispose();
+    this.handles.length=0;
+  }
+  dispose(){if(this.disposed)return;this.endFight();this.view.dispose();super.dispose();}
+}

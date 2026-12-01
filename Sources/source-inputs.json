@@ -48882,11 +48882,24 @@
         "ArcherPreview/scripts/warrior-jump/convert.py"
       ],
       "status": "bundled"
+    },
+    {
+      "id": "file:Sources/actors/vivian/2026-12-01/vivian-original.glb",
+      "path": "Sources/actors/vivian/2026-12-01/vivian-original.glb",
+      "bytes": 8856200,
+      "sha256": "40e313b8086ba3a7abfd1234d7a6d8dd912be196c1e7c910126783e446391eb3",
+      "origins": [
+        "Meshy_AI_비비앙_20261201_animated_mixamo_All_animation.glb"
+      ],
+      "requiredBy": [
+        "ArcherPreview/scripts/pack-vivian.py"
+      ],
+      "status": "bundled"
     }
   ],
   "summary": {
-    "files": 3758,
-    "bytes": 14024057400,
+    "files": 3759,
+    "bytes": 14032913600,
     "missing": [],
     "layoutDuplicates": 44
   },

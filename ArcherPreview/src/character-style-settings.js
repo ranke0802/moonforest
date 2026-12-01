@@ -5,11 +5,11 @@ export const CHARACTER_STYLE_DEFAULTS=Object.freeze({
   wolf:WOLF_STYLE,
   player:Object.freeze({outline:true,outlineWidth:.15,internal:true,internalStrength:.04,brightness:.95}),
   boss:Object.freeze({outline:true,outlineWidth:.3,internal:true,internalStrength:.3,brightness:1}),
-  mourning:Object.freeze({outline:true,outlineWidth:.4,internal:true,internalStrength:.2,brightness:1.3}),
+  mourning:Object.freeze({outline:true,outlineWidth:.25,internal:true,internalStrength:.2,brightness:1.3}),
 });
 const bounded=(value,min,max,fallback)=>typeof value==='number'&&Number.isFinite(value)?Math.round(Math.max(min,Math.min(max,value))*100)/100:fallback;
 export function normalizeCharacterStyles(value){
-  const result={version:1,defaultsVersion:4};
+  const result={version:1,defaultsVersion:5};
   for(const group of Object.keys(CHARACTER_STYLE_DEFAULTS)){
     const d=CHARACTER_STYLE_DEFAULTS[group],v=value?.[group];
     result[group]={outline:typeof v?.outline==='boolean'?v.outline:d.outline,outlineWidth:bounded(v?.outlineWidth,group==='player'?-1:0,3,d.outlineWidth),internal:typeof v?.internal==='boolean'?v.internal:d.internal,internalStrength:bounded(v?.internalStrength,0,1,d.internalStrength),brightness:bounded(v?.brightness,.25,2.5,d.brightness)};
@@ -24,6 +24,7 @@ export class CharacterStyleSettings{
     const oldElenaLook={outline:true,outlineWidth:.5,internal:true,internalStrength:.2,brightness:1.35};
     if((saved?.defaultsVersion??0)<3&&saved?.boss&&Object.entries(oldElenaLook).every(([key,value])=>saved.boss[key]===value))saved={...saved,boss:CHARACTER_STYLE_DEFAULTS.boss};
     if((saved?.defaultsVersion??0)<4&&saved?.mourning&&Object.entries(oldElenaLook).every(([key,value])=>saved.mourning[key]===value))saved={...saved,mourning:CHARACTER_STYLE_DEFAULTS.mourning};
+    if((saved?.defaultsVersion??0)<5&&saved?.mourning?.outlineWidth===.4&&saved.mourning.internalStrength===.2&&saved.mourning.brightness===1.3&&saved.mourning.outline===true&&saved.mourning.internal===true)saved={...saved,mourning:CHARACTER_STYLE_DEFAULTS.mourning};
     this.value=normalizeCharacterStyles(saved);
   }
   set(group,change){if(!CHARACTER_STYLE_DEFAULTS[group])return this.value;this.value=normalizeCharacterStyles({...this.value,[group]:{...this.value[group],...change}});try{this.storage?.setItem(CHARACTER_STYLE_KEY,JSON.stringify(this.value));}catch{}return this.value;}

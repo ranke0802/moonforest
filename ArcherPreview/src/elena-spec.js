@@ -33,6 +33,15 @@ export const MOURNING_SPELLS=Object.freeze([
   ['corridor','비탄의 격류',13,38],['fan','절규의 부채',11,36],['ring','상실의 고리',10,40],
   ['cross','갈라진 성역',12,36],['cluster','추모의 낙인',10,38],
 ].map(([pattern,label,range,damage])=>Object.freeze({name:'cast',label,pattern,motion:pattern==='ring'||pattern==='cluster'?'cast_slam':pattern==='fan'||pattern==='cross'?'cast_alternate':'cast',range:Math.min(14,range*MOURNING_SIZE_SCALE),damage,kind:'ground',impact:.55})));
+// Chapter one uses the packed actors' original animations with different combat footprints.
+const saintRay=Object.freeze({...ELENA_SPELLS[0],label:'데스레이',magic:'ray',damage:120,halfWidth:.68});
+const saintPoison=Object.freeze({...ELENA_SPELLS[1],label:'침식의 독구름',magic:'poison',damage:33,area:2.5,seconds:6});
+const witchRay=Object.freeze({...MOURNING_SPELLS[0],label:'팔연 데스레이',magic:'ray',damage:125,halfWidth:.82,shots:8});
+const witchHands=Object.freeze({...MOURNING_SPELLS[2],label:'지옥의 손아귀',magic:'hands',area:2.8});
+const witchPoison=Object.freeze({...MOURNING_SPELLS[1],label:'비탄의 독지대',magic:'poison',area:3.5,damage:38,seconds:10});
+const witchSummon=Object.freeze({...MOURNING_SPELLS[4],label:'망자의 부름',magic:'summon',area:2.4});
+const saintMagic=Object.freeze([saintRay,saintPoison]), witchMagic=Object.freeze([witchRay,witchPoison,witchHands]);
+export const DEATH_RAY_INTERVAL=.48;
 export function spellImpact(spec,duration){return Math.min(Math.max(1,duration*spec.impact),duration-.25);}
 export const MOURNING_CAST_RATE=1.6;
 // Give the enlarged floor patterns a readable lead-in, then play the authored
@@ -42,8 +51,8 @@ export const MOURNING_MOVEMENT=Object.freeze({walkSpeed:1.05,skitterSpeed:3.6,ch
 const MOURNING_MOVE_ORDER=['walk','skitter','walk','charge'];
 
 export class ElenaBrain {
-  constructor(durations,{mourning=false}={}){
-    this.durations=durations;this.mourning=mourning;this.spells=mourning?MOURNING_SPELLS:ELENA_SPELLS;
+  constructor(durations,{mourning=false,chapterMagic=false}={}){
+    this.durations=durations;this.mourning=mourning;this.chapterMagic=chapterMagic;this.spells=chapterMagic?(mourning?witchMagic:saintMagic):(mourning?MOURNING_SPELLS:ELENA_SPELLS);this.summoned=false;this.poisonWait=0;
     this.idle=mourning?'idle':'Elena_Idle';this.walk=mourning?'walk':'Walking';
     this.hp=this.maxHp=mourning?1800:1200;this.serial=0;this.stagger=0;this.flash=0;this.flashDuration=.18;
     this.wait=1.2;this.nextSpell=0;this.movementTurn=0;this.moveKind=null;this.visited=new Set();this.start(this.idle,'idle');
@@ -65,6 +74,11 @@ export class ElenaBrain {
       const index=this.v03Phases===true&&!this.mourning&&this.nextSpell>=this.spells.length?this.drawSpell():this.nextSpell%this.spells.length;
       this.spell=(id&&this.spells.find(s=>(this.mourning?s.pattern:s.name)===id))||this.spells[index];this.lastSpell=index;this.nextSpell++;
     }
+    if(this.chapterMagic){
+      if(this.mourning&&!this.summoned&&this.hp<=this.maxHp*.5)this.spell=witchSummon;
+      else if(this.spell.magic==='poison'&&this.poisonWait>0)this.spell=this.spells[0];
+    }
+    this.raysFired=0;
     this.afterCharge=false;
     // Snapshot on cast entry: changing the slider mid-telegraph cannot jump
     // release time or make warning progress run backwards.
@@ -117,7 +131,7 @@ export class ElenaBrain {
   }
   parry(){this.stagger=1;this.impacted=true;if(this.mode==='attack'||(this.mourning&&this.repositioning&&this.moveKind==='charge')){this.start(this.idle,'idle');this.wait=1.2;}}
   update(dt,distance,playerAlive,{manual=false}={}){
-    this.flash=Math.max(0,this.flash-dt);const events=[];
+    this.flash=Math.max(0,this.flash-dt);this.poisonWait=Math.max(0,this.poisonWait-dt);const events=[];
     if(this.stagger>0){this.stagger=Math.max(0,this.stagger-dt);return {events,speed:0};}
     // time stays in authored clip seconds: pose, corrective morphs, telegraph
     // progress and release all use this same accelerated cast clock.
@@ -130,9 +144,13 @@ export class ElenaBrain {
     if(!playerAlive){if(this.mode!=='idle')this.start(this.idle,'idle');return {events,speed:0};}
     if(this.mode==='attack'){
       const attack=this.spell;
-      if(!this.impacted&&this.time>=spellImpact(attack,duration)){this.impacted=true;events.push(attack);}
+      const release=spellImpact(attack,duration),shots=attack.shots??1;
+      if(!this.impacted&&this.time>=release+(this.raysFired??0)*DEATH_RAY_INTERVAL*this.attackPlaybackRate){
+        this.raysFired=(this.raysFired??0)+1;this.impacted=this.raysFired>=shots;events.push(attack);
+        if(attack.magic==='poison')this.poisonWait=attack.seconds;
+      }
       // Keep the release event even when a long frame crosses the clip's end.
-      if(this.time>=duration&&!events.length){if(manual){this.start(this.idle,'idle');this.wait=1.2;}else this.reposition();}
+      if(this.time>=duration&&this.impacted&&!events.length){if(manual){this.start(this.idle,'idle');this.wait=1.2;}else this.reposition();}
       return {events,speed:0};
     }
     if(manual)return {events,speed:0};

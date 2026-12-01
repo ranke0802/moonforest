@@ -1,0 +1,59 @@
+import {TransformNode} from '@babylonjs/core/Meshes/transformNode.js';
+import {applyMonsterToon} from '../monster-toon.js';
+import {applyNpcLook} from '../npc-look.js';
+import {attachCharacterOutlinesAsync} from '../character-outlines.js';
+import {prepareModelShaders} from '../boss-shader-warmup.js';
+import {prepareNpcInteriorInk} from '../character-interior-ink.js';
+import {createBossPreparation} from '../boss-preparation.js';
+import {initializeVillageMeshopt} from '../village-meshopt.js';
+import {initializeVillageKtx2} from '../village-ktx2.js';
+import {loadOwnedModel} from './owned-model.js';
+import {createActorVisual} from './placeholder-actor.js';
+import {VIVIAN_CAST} from './cast-catalog.js';
+
+const initialize=()=>Promise.all([initializeVillageMeshopt(),initializeVillageKtx2()]);
+export function createVivianVisual(world,{load=loadOwnedModel,initializeDecoders=initialize}={}){
+  const scene=world.scene,root=new TransformNode('v03-actor-elena-fall-vivian',scene);
+  root.setEnabled(false);
+  let fallback=null,disposed=false,asset=null,current=null,requested='Idle_4',ready=false;
+  const groups=new Map(),job=createBossPreparation({scene,isCurrent:()=>!disposed&&!scene.isDisposed});
+  function play(name){
+    requested=name;
+    const group=groups.get(name);
+    if(!ready||!group||!root.isEnabled()||current===group)return;
+    current?.stop();current=group;group.start(name!=='Hand_on_Hip_Gesture');
+  }
+  function dispose(){
+    if(disposed)return;disposed=true;job.cancel();groups.clear();current=null;
+    asset?.dispose();asset=null;fallback?.dispose();root.dispose();
+  }
+  async function prepare(){
+    try{
+      await initializeDecoders();job.check();
+      const model=await load(scene,VIVIAN_CAST.url,{signal:job.signal});
+      if(disposed||scene.isDisposed){model.dispose();return;}
+      asset=model;
+      for(const node of model.rootNodes)node.parent=root;
+      for(const group of model.animationGroups){group.stop();groups.set(group.name,group);}
+      const idle=groups.get('Idle_4');idle?.start(true);idle?.goToFrame(idle.from);idle?.pause();
+      await job.step('vivian-toon',()=>{
+        for(const mesh of model.meshes){mesh.isPickable=false;mesh.receiveShadows=true;}
+        applyMonsterToon(model);for(const mesh of model.meshes)if(mesh.material)model.own(mesh.material);
+      });
+      await attachCharacterOutlinesAsync(model,'scarecrow',job);
+      await job.step('vivian-npc-ink',()=>applyNpcLook(model,VIVIAN_CAST.look,{root,referenceHeight:VIVIAN_CAST.height,baseScale:1}));
+      await prepareModelShaders(model,{preparation:job});
+      await prepareNpcInteriorInk(model,job);job.check();
+      ready=true;play(requested);
+    }catch(error){
+      if(disposed)return;
+      job.cancel();groups.clear();asset?.dispose();asset=null;
+      fallback=createActorVisual(scene,'vivian',{id:'vivian-load-fallback'});fallback.root.parent=root;
+      console.warn('[MoonForest] Vivian model unavailable',error);
+    }
+  }
+  const settled=prepare();
+  return {root,settled,place(x,y,z,yaw){root.position.set(x,y,z);root.rotation.y=yaw;},
+    show(on){root.setEnabled(on);if(on)play(requested);else{current?.stop();current=null;}},
+    play,dispose};
+}

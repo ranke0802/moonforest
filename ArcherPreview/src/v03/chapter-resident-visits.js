@@ -51,7 +51,7 @@ export function createChapterResidentVisits({world,battle,getPlayer,onDefeat,
   }
   // Diagnostics for the frame recording (main.js probe): what this visit's residents are doing.
   function inspect(){return map?{map,loading,ready:!!actors,failures,lastError,...(actors?.inspect?.()??{})}:null;}
-  return {enter,leave,inspect,raid:raidFor,update(dt,playing,paused=false){
+  return {enter,leave,inspect,raid:raidFor,summonWitchDead:(...args)=>actors?.summonWitchDead?.(...args),update(dt,playing,paused=false){
     if(!playing){if(map)leave();return;}
     if(paused)return;
     clock+=dt;
