@@ -283,13 +283,24 @@ export function createTownEconomy(wallet,legacy={},{random=Math.random}={}){
    return transact(0,s=>{take(s,id,1);if(BOOSTS[id]){s.boost=BOOSTS[id].seconds;s.boostRate=BOOSTS[id].rate;}});
   },
   // A chest and its on-ground items must either both exist or neither be committed.
-  scatter(drops,chestId=null,experience=0){
-   if((chestId&&state.opened.includes(chestId))||!drops.length||state.drops.length+drops.length>MAX_GROUND_DROPS||!drops.every(validateItemDrop))return false;
-   return transact(0,s=>{
+  scatter(drops,chestId=null,experience=0,{intoBag={},replace=[]}={}){
+   const carried=Object.entries(intoBag),removed=new Set(replace);
+   if((chestId&&state.opened.includes(chestId))||(!drops.length&&!carried.length)||!drops.every(validateItemDrop)||
+    carried.some(([id,n])=>!TOWN_ITEMS[id]||!Number.isSafeInteger(n)||n<=0))return false;
+   const remaining=state.drops.filter(d=>!removed.has(d.id));
+   if(state.drops.length-remaining.length!==removed.size||remaining.length+drops.length>MAX_GROUND_DROPS)return false;
+   const ids=new Set(remaining.map(d=>d.id));
+   for(const drop of drops){if(ids.has(drop.id))return false;ids.add(drop.id);}
+   const apply=s=>{
     if(chestId)s.opened.push(chestId);
+    if(removed.size)s.drops=s.drops.filter(d=>!removed.has(d.id));
     s.drops.push(...drops);
+    for(const [id,n] of carried)give(s,id,Math.min(n,99999));
     addKillExperience(s,experience);
-   });
+   };
+   // A readback may fail after the ledger was already written. Retrying the
+   // identical roll lets the wallet verify that write without paying it twice.
+   return transact(0,apply)||(wallet.saveState==='failed'&&transact(0,apply));
   },
   collect(ids){
    const set=new Set(ids),taken=state.drops.filter(d=>set.has(d.id));if(!taken.length)return null;

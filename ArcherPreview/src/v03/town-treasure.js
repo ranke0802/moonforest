@@ -11,13 +11,14 @@ import {createDropLooks} from './drop-looks.js';
 
 const modelFor=id=>TOWN_ITEMS[id].quick?'contaminated-vial':id==='moon-herb'?'moon-dew-herb':TOWN_ITEMS[id].slot==='sword'?'goblin-club':'clue-satchel';
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+const spawnId=()=>globalThis.crypto?.randomUUID?.()??Date.now().toString(36)+Math.random().toString(36).slice(2);
 // An opened chest disappears after this many seconds; a looted one never comes back
 // (user, 2026-11-24). The record is economy.state.opened, saved per slot.
 export const CHEST_VANISH_SECONDS=5;
 export function createTownTreasure({root,world,economy,canInteract,player,sound,props=createQuestProps(world,{vanishOpenedAfter:CHEST_VANISH_SECONDS}),makeDrops=createItemDropView,gear=null,fieldChestsEnabled=new URLSearchParams(globalThis.location?.search).get('fieldChests')!=='0'}){
  let drops=null,map=null,points=[],nearest=null,nearDrops=[],stamp=-1,clock=0,nextScan=0,loaded=false,hadVisibleDrops=false;
- let loading=false,retryAt=0,seenFailures=props.stats.modelFailures;
- let labelTier=0,labelLang='';
+ let loading=false,retryAt=0,seenFailures=props.stats.modelFailures,savedDropsReady=false;
+ let labelTier=0,labelLang='',pendingChest=null;
  const vanishingAuthored=new Map();
  let lastAuthoredRuntime=null;
  const doc=root.ownerDocument,button=doc.createElement('button'),pickup=createPickupNotice(root);
@@ -28,20 +29,75 @@ export function createTownTreasure({root,world,economy,canInteract,player,sound,
  const clear=()=>{pickup.clear();props.release();drops?.clear();map=null;points=[];nearest=null;nearDrops=[];clock=0;nextScan=0;stamp=-1;loaded=false;loading=false;retryAt=0;seenFailures=props.stats.modelFailures;hadVisibleDrops=false;button.hidden=true;vanishingAuthored.clear();lastAuthoredRuntime=null;};
  const ground=(point)=>world.terrain?.heightAt?.(point.x,point.z)??0;
  const reach=(from,to)=>!world.navigation||world.navigation.segmentClear(from,to,.06,true);
- function scatter(id,position,rewards,tier,experience=0){
-  const entries=Object.entries(rewards);if(!entries.length)return false;
-  // The existing monster drop is one pickup for the kill; chest prizes scatter separately.
-  const piles=tier?entries.map(([item,count])=>({[item]:count})):[rewards];
-  const poses=scatterChestLoot(world,position,piles.length,lootSeed(id));
-  const rows=piles.map((prize,i)=>({id:(tier?'chest:':'foe:')+id+':'+i,mapId:world.mapId,model:modelFor(Object.keys(prize)[0]),...poses[i],
-   rewards:prize,tier:tier||1,effectEnabled:!!tier}));
-  const ok=economy.scatter(rows,tier?id:null,experience);if(ok)nextScan=0;return ok;
+ function scatterAnchor(origin,near){
+  const nav=world.navigation;
+  if(!nav?.free||nav.free(origin,.18))return origin;
+  // The launch stays inside a solid chest. Check the landing from the free side
+  // where it was opened, so its own collider cannot reject every direction.
+  if(near&&dist(near,origin)<=3&&nav.free(near,.18))return near;
+  // An old save may contain only the inaccessible centre. Probe locally,
+  // including cave clearance, without starting a map-wide path search.
+  for(const r of [.5,1,1.5,2,2.5,3])for(let i=0;i<12;i++){
+   const a=i*Math.PI/6,p={x:origin.x+r*Math.cos(a),z:origin.z+r*Math.sin(a)};
+   if(nav.free(p,.18))return p;
+  }
+  return origin;
+ }
+ function appendDrops(batch,capacity,prefix,position,rewards,tier,effectEnabled,near){
+  const items=[];
+  for(const [id,n] of Object.entries(rewards)){
+   const physical=Math.min(n,capacity-items.length);
+   for(let i=0;i<physical;i++)items.push(id);
+   if(n>physical)batch.intoBag[id]=(batch.intoBag[id]??0)+n-physical;
+  }
+  if(!items.length)return;
+  const poses=scatterChestLoot(world,position,items.length,lootSeed(prefix),scatterAnchor(position,near));
+  items.forEach((item,i)=>batch.rows.push({id:prefix+':'+i,mapId:world.mapId,model:modelFor(item),...poses[i],
+   rewards:{[item]:1},tier:tier||1,effectEnabled}));
+ }
+ function saveDrops(batch,chestId,experience,replace){
+  const before=economy.state.bag;
+  if(!economy.scatter(batch.rows,chestId,experience,{intoBag:batch.intoBag,replace}))return false;
+  const carried=Object.keys(batch.intoBag);
+  if(carried.length){
+   for(const id of carried)batch.intoBag[id]=(economy.state.bag[id]??0)-(before[id]??0);
+   pickup.show(batch.intoBag);
+  }
+  nextScan=0;return true;
+ }
+ function redistributeSavedDrops(){
+  const batch={rows:[],intoBag:{}},replace=[];
+  let free=MAX_GROUND_DROPS-economy.state.drops.length,serial=0,usedPrefixes;
+  for(const drop of economy.state.drops){
+   if(drop.mapId!==map)continue;
+   const counts=Object.values(drop.rewards),chest=drop.id.startsWith('chest:');
+   const stackedAtChest=chest&&!drop.id.startsWith('chest:split:')&&drop.position.x===drop.origin.x&&drop.position.z===drop.origin.z;
+   if(!stackedAtChest&&counts.length===1&&counts[0]===1)continue;
+   const origin={...drop.origin,y:drop.origin.y-.55},start=batch.rows.length;
+   usedPrefixes??=new Set(economy.state.drops.map(d=>d.id.slice(0,d.id.lastIndexOf(':'))));
+   let prefix;
+   do{prefix=(chest?'chest:':'foe:')+'split:'+serial++;}while(usedPrefixes.has(prefix));
+   appendDrops(batch,free+1,prefix,origin,drop.rewards,drop.tier,drop.effectEnabled,drop.position);
+   free+=1-(batch.rows.length-start);
+   replace.push(drop.id);
+  }
+  return !replace.length||saveDrops(batch,null,0,replace);
  }
  function open(point){
   const pos=player();if(!point||!pos||!canInteract()||dist(pos,point)>3||economy.state.opened.includes(point.id))return false;
   const contact=point.authored?world.authoredPlacements?.chestInteractionPoint?.(point.authored,pos)??point:point;
   if(!reach(pos,contact))return false;
-  if(!scatter(point.id,{x:point.x,z:point.z,y:ground(point)},treasureRewards(point.tier),point.tier))return false;
+  if(pendingChest?.id!==point.id){
+   pendingChest={id:point.id,rewards:treasureRewards(point.tier),capacity:-1};
+  }
+  const capacity=MAX_GROUND_DROPS-economy.state.drops.length;
+  if(pendingChest.capacity!==capacity){
+   const batch={rows:[],intoBag:{}};
+   appendDrops(batch,capacity,'chest:'+point.id,{x:point.x,z:point.z,y:ground(point)},pendingChest.rewards,point.tier,true,pos);
+   pendingChest.batch=batch;pendingChest.capacity=capacity;
+  }
+  if(!saveDrops(pendingChest.batch,point.id,0))return false;
+  pendingChest=null;
   if(point.authored){
    world.authoredPlacements?.openChest(point.authored);
    vanishingAuthored.set(point.authored,clock+CHEST_VANISH_SECONDS);
@@ -75,7 +131,7 @@ export function createTownTreasure({root,world,economy,canInteract,player,sound,
  function onKey(e){if(e.code==='KeyE'&&!e.repeat&&!e.defaultPrevented&&nearest&&!world.v03?.story?.near&&open(nearest)){e.preventDefault();e.stopImmediatePropagation();}}
  doc.defaultView.addEventListener('keydown',onKey,true);
  function enter(){
-  clear();map=world.mapId;
+  clear();map=world.mapId;savedDropsReady=false;pendingChest=null;
   if(!fieldChestsEnabled)return;
   points=CHAPTER_POINTS.filter(p=>p.treasure&&p.map===map&&!economy.state.opened.includes(p.id)).map(p=>{
    const free=world.navigation?.findFree?.(p,.62,world.plains?105:world.cave?64:world.forest?55:48)??p;
@@ -87,14 +143,10 @@ export function createTownTreasure({root,world,economy,canInteract,player,sound,
   // A quest or errand reward, as one row with the pickups (story.js announceReward).
   noticeReward(text){return !!world.v03?.playing&&pickup.reward(text);},
   defeat(event,experience=0){if(!world.v03?.playing||!event?.position)return false;const rewards=monsterRewards(event.kind);
-   // The field has a fixed pickup budget across maps. Preserve the guaranteed boss trophy
-   // and its kill XP in one ledger write when every ground slot is occupied.
-   if(rewards['alpha-wolf-fang']&&economy.state.drops.length>=MAX_GROUND_DROPS){
-    const before=economy.state.bag['alpha-wolf-fang']??0;
-    if(!economy.grant('alpha-wolf-fang',1,experience))return false;
-    pickup.show({'alpha-wolf-fang':economy.state.bag['alpha-wolf-fang']-before});return true;
-   }
-   return scatter(globalThis.crypto?.randomUUID?.()??Date.now().toString(36)+Math.random().toString(36).slice(2),event.position,rewards,0,experience);
+   if(!Object.keys(rewards).length)return false;
+   const batch={rows:[],intoBag:{}};
+   appendDrops(batch,MAX_GROUND_DROPS-economy.state.drops.length,'foe:'+spawnId(),event.position,rewards,1,false,player());
+   return saveDrops(batch,null,experience);
   },
   tick(dt){
    if(!world.v03?.playing){if(map)clear();return;}
@@ -111,6 +163,7 @@ export function createTownTreasure({root,world,economy,canInteract,player,sound,
    }
    if(clock>=nextScan){
     nextScan=clock+.22;
+    if(!savedDropsReady)savedDropsReady=redistributeSavedDrops();
     if(world.authoredPlacements&&(world.authoredPlacements!==lastAuthoredRuntime||stamp!==(world.placementRevision??0)))syncAuthored();
     if(loaded&&props.stats.modelFailures!==seenFailures){
      seenFailures=props.stats.modelFailures;
