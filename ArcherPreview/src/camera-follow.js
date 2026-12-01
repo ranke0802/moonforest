@@ -25,10 +25,16 @@ export class CameraFollow {
     this.settings.followMotion=followMotion;
     try{this.storage?.setItem(this.key,JSON.stringify(this.settings));}catch{/* Session preference still applies. */}
   }
-  focus(actor,head,enemyPosition=null,radius=Infinity){
+  focus(actor,head,enemyPosition=null,radius=Infinity,mounted=false){
     this.stableFocusHeight=playerDimensions(actor).stableFocusHeight;
     if(this.settings.followMotion)return combatFocus(playerHeadTarget(actor,head),enemyPosition,radius);
-    this.center.copyFrom(actor.position);this.center.y+=this.stableFocusHeight;return this.center;
+    this.center.copyFrom(actor.position);this.center.y+=this.stableFocusHeight;
+    if(mounted&&head&&radius<8.5){
+      const weight=Math.min(1,(8.5-radius)/5);
+      head.computeWorldMatrix(true);
+      Vector3.LerpToRef(this.center,head.absolutePosition,weight*weight*(3-2*weight),this.center);
+    }
+    return this.center;
   }
   snapshot(){return {...this.settings,stableFocusHeight:this.stableFocusHeight??STABLE_PLAYER_FOCUS_HEIGHT};}
 }

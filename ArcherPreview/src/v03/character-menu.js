@@ -267,7 +267,7 @@ export function createCharacterMenu({root,read,equip,equipItem,registerItem,unre
       body.querySelector('.mf-skill-node[aria-pressed=true]')?.focus();
     }
     function trainingMessage(message){
-      const notice=make('p','',message);notice.setAttribute('role','status');body.querySelector('.mf-skill-detail')?.append(notice);
+      const notice=make('p','',message);notice.setAttribute('role','status');body.querySelector('.mf-skill-description')?.prepend(notice);
     }
     const grid=make('div','mf-skill-nodes'),lines=vector('svg',{viewBox:'0 0 100 100',preserveAspectRatio:'none','aria-hidden':'true'});
     grid.style.setProperty('--mf-skill-cols',String(SKILL_COLUMNS));grid.style.setProperty('--mf-skill-rows',String(rows));
@@ -281,7 +281,9 @@ export function createCharacterMenu({root,read,equip,equipItem,registerItem,unre
     grid.append(lines);
     const nodes=new Map();
     function inspect(skill){
-      skillPick=skill.id;detail.replaceChildren();
+      skillPick=skill.id;
+      const description=make('div','mf-skill-description');
+      detail.replaceChildren(description);
       for(const [id,node] of nodes)node.setAttribute('aria-pressed',String(id===skillPick));
       const head=make('div','mf-skill-head'),title=make('div'),tags=make('div','mf-skill-tags');
       const passive=skill.rank!==undefined;
@@ -301,7 +303,7 @@ export function createCharacterMenu({root,read,equip,equipItem,registerItem,unre
         });
         learn.className='mf-skill-invest';
         learn.disabled=!learnSkill||skill.rank>=skill.limit||progress.points<1;
-        detail.append(head,rank,effect,learn);
+        description.append(head,rank,effect);detail.append(learn);
         return;
       }
       // The current input mode first, the other one under it.
@@ -309,12 +311,12 @@ export function createCharacterMenu({root,read,equip,equipItem,registerItem,unre
       for(const mode of state.touch?['touch','keys']:['keys','touch']){
         const pair=make('div');pair.append(make('dt','',t('guide.'+mode)),make('dd','',skill[mode]));controls.append(pair);
       }
-      detail.append(head,controls,make('p','',skill.text));
+      description.append(head,controls,make('p','',skill.text));
       const needs=make('ul','mf-skill-needs');
       for(const id of skill.need){const from=byId.get(id);needs.append(make('li',from.available?'is-met':'',t('char.skill.needs',{name:from.name})));}
       if(!skill.available)needs.append(make('li','',t('char.locked')));
-      if(needs.childElementCount)detail.append(needs);
-      detail.append(make('span','mf-menu-equipped',t(skill.available?'char.skill.ready':'char.skill.lockedShort')));
+      if(needs.childElementCount)description.append(needs);
+      description.append(make('span','mf-menu-equipped',t(skill.available?'char.skill.ready':'char.skill.lockedShort')));
     }
     for(const skill of list){
       const state=skill.rank!==undefined?t('char.skill.rank',{rank:skill.rank,max:skill.limit}):t(skill.available?'char.skill.ready':'char.skill.lockedShort');

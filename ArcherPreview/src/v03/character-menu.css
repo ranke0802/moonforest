@@ -95,7 +95,8 @@ html:has(#app[data-character-menu]) .v03-hud{visibility:hidden}
 .mf-character-menu .mf-skill-node.is-ready[aria-pressed=true]{background:#22331f}
 .mf-skill-icon{display:grid;place-items:center;box-sizing:border-box;width:26px;aspect-ratio:1;border:1px solid currentColor;border-radius:4px;background:#0b0f0d}
 .mf-skill-icon svg{width:64%;height:64%;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
-.mf-skill-detail{border-left:1px solid var(--line)}
+.mf-skill-detail{display:flex;flex-direction:column;overflow:hidden;border-left:1px solid var(--line)}
+.mf-skill-description{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere}
 .mf-skill-head{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;color:var(--gold)}
 .mf-skill-head .mf-skill-icon{width:40px}
 .mf-character-menu .mf-skill-head h2{margin:0}
@@ -113,7 +114,7 @@ html:has(#app[data-character-menu]) .v03-hud{visibility:hidden}
 .mf-skill-training button,.mf-skill-invest{min-height:36px;padding:4px 9px;background:#1c2a20;border:1px solid var(--line);border-radius:3px;cursor:pointer}
 .mf-character-menu .mf-skill-node.is-trainable{border-color:#a99c6a;color:var(--gold)}
 .mf-skill-node.is-trainable b,.mf-skill-rank{color:var(--gold)}
-.mf-skill-invest{margin-top:8px}
+.mf-skill-invest{align-self:flex-end;flex:none;margin-top:8px;max-width:100%}
 .mf-skill-training button:disabled,.mf-skill-invest:disabled{opacity:.5;cursor:default}
 .mf-skill-needs{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:3px}
 .mf-skill-needs li::before{content:"\2715  ";color:#f38d8d}

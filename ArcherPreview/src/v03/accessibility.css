@@ -80,5 +80,5 @@ html[data-mf-text] .v03-menu-item{zoom:1!important;font-size:calc(clamp(16px,cal
    choices wrapping to a second row push the box up instead of covering the text. */
 html[data-mf-text] :is(.v03-dialogue-next,.v03-dialogue-choice){zoom:1!important;font-size:calc(clamp(14px,calc(1.7vmin / var(--v03-ui,1)),22px) * var(--mf-text-scale,1))!important}
 html[data-mf-text][data-v03-ios] :is(.v03-dialogue-next,.v03-dialogue-choice){font-size:calc(clamp(16px,calc(1.7vmin / var(--v03-ui,1)),22px) * var(--mf-text-scale,1))!important}
-html[data-mf-text] .v03-dialogue-box{padding-bottom:clamp(12px,calc(1.4vmin / var(--v03-ui,1)),22px)!important}
+html[data-mf-text] .v03-dialogue-box{padding-bottom:clamp(10px,calc(1.25vmin / var(--v03-ui,1)),20px)!important}
 html[data-mf-text] .v03-dialogue-actions{position:static;justify-content:flex-end;flex-wrap:wrap;margin-top:8px}

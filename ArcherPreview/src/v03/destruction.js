@@ -334,7 +334,7 @@ export function createDestruction(world,{storage,preferences,onNavigationChanged
         }
       }}finally{map.batching=false;if(map.dirty){map.dirty=false;publishState(map);}}
     },
-    landDust(x,y,z,strength){current?.dust?.land(x,y,z,strength);},
+    landDust(x,y,z,strength,width,height){current?.dust?.land(x,y,z,strength,width,height);},
     update(dt){current?.dust?.update(dt);current?.visual.update(dt);current?.rubble.update(dt);},
     dispose:leave,
   };

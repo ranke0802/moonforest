@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { NullEngine, Scene, ArcRotateCamera, Vector3 } from '@babylonjs/core';
-import { followTarget, combatFocus } from '../src/camera-follow.js';
+import { CameraFollow, followTarget, combatFocus } from '../src/camera-follow.js';
 
 test('following a moving character preserves wheel radius and drag angles before rendering',()=>{
   const engine=new NullEngine(); const scene=new Scene(engine);
@@ -20,4 +20,15 @@ test('distant enemies cannot drag the player off screen in the expanded arena',(
  assert.ok(Vector3.Distance(center,combatFocus(center,enemy))<=2.000001);
  const near=new Vector3(18,0,0);assert.ok(combatFocus(center,near).equalsWithEpsilon(Vector3.Lerp(center,near.add(new Vector3(0,1.1,0)),.35)));
  assert.equal(combatFocus(center,null),center);
+});
+
+test('mounted close zoom follows the seated head while the wide view uses the regular anchor',()=>{
+ const follow=new CameraFollow(),actor={position:new Vector3(4,1,2)};
+ const head={absolutePosition:new Vector3(4.1,3.42,1.95),computeWorldMatrix(){}};
+ const far=follow.focus(actor,head,null,9,true).clone();
+ const near=follow.focus(actor,head,null,1.7,true).clone();
+ assert.ok(near.equalsWithEpsilon(head.absolutePosition));
+ const middle=follow.focus(actor,head,null,5,true);
+ assert.ok(middle.y>far.y&&middle.y<near.y);
+ assert.ok(follow.focus(actor,head,null,1.7,false).equalsWithEpsilon(far));
 });

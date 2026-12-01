@@ -234,12 +234,12 @@ html[data-loading] .v03-hud{display:none}
 .v03-banner.is-shown{animation:v03-banner 3.6s ease forwards}
 @keyframes v03-banner{0%{opacity:0;transform:translate(-50%,8px)}12%,78%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-6px)}}
 .v03-dialogue{z-index:20005;display:flex;align-items:flex-end;justify-content:center;padding:0 16px max(22px,env(safe-area-inset-bottom));background:linear-gradient(0deg,#000000b0 0%,#00000000 46%)}
-.v03-dialogue-box{position:relative;width:min(max(780px,calc(54vw / var(--v03-ui,1))),1400px,100%);min-height:clamp(118px,calc(15vh / var(--v03-ui,1)),240px);padding:clamp(16px,calc(1.6vmin / var(--v03-ui,1)),28px) clamp(22px,calc(2.2vmin / var(--v03-ui,1)),40px) clamp(46px,calc(4.6vmin / var(--v03-ui,1)),76px);background:linear-gradient(180deg,#18241cf5,#0f1712f5);border:1px solid #ae925990;border-radius:6px;box-shadow:0 12px 40px #000a;opacity:0;transform:translateY(6px)}
+.v03-dialogue-box{position:relative;width:min(max(780px,calc(54vw / var(--v03-ui,1))),1400px,100%);min-height:clamp(106px,calc(13.5vh / var(--v03-ui,1)),216px);padding:clamp(13px,calc(1.4vmin / var(--v03-ui,1)),25px) clamp(22px,calc(2.2vmin / var(--v03-ui,1)),40px) clamp(44px,calc(4.15vmin / var(--v03-ui,1)),69px);background:linear-gradient(180deg,#18241cf5,#0f1712f5);border:1px solid #ae925990;border-radius:6px;box-shadow:0 12px 40px #000a;opacity:0;transform:translateY(6px)}
 .v03-dialogue-box{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .v03-dialogue-box.is-in{opacity:1;transform:none;transition:opacity .18s ease,transform .18s ease}
-.v03-dialogue-head{display:flex;align-items:baseline;gap:1em;margin-bottom:.4em}
+.v03-dialogue-head{display:flex;align-items:baseline;gap:1em;margin-bottom:.25em}
 .v03-dialogue-who{display:block;flex:0 1 auto;min-width:0;overflow-wrap:anywhere;font-size:clamp(14px,calc(2vmin / var(--v03-ui,1)),26px);letter-spacing:.1em;color:var(--v03-gold)}
-.v03-dialogue-text{margin:0;font-size:clamp(15px,calc(2.3vmin / var(--v03-ui,1)),30px);line-height:1.75;white-space:pre-line}
+.v03-dialogue-text{margin:0;font-size:clamp(15px,calc(2.3vmin / var(--v03-ui,1)),30px);line-height:1.6;white-space:pre-line}
 .v03-dialogue-box.is-self .v03-dialogue-text{color:#c9d4e6;font-style:italic}
 .v03-dialogue-box.is-self .v03-dialogue-who{color:#9fb4d6}
 .v03-dialogue-actions{position:absolute;right:clamp(14px,calc(1.4vmin / var(--v03-ui,1)),24px);bottom:clamp(10px,calc(1vmin / var(--v03-ui,1)),18px);display:flex;align-items:center;gap:10px}
@@ -260,7 +260,7 @@ html[lang=ko] .v03-confirm p{word-break:keep-all}
    label. Only a row too wide for the box (narrow portrait) wraps, still right-aligned.
    The box paddings are the same in every state, and the text keeps room for two lines,
    so the box does not jump between the greeting, the talk and the choices again. */
-.v03-dialogue-text{min-height:3.5em}
+.v03-dialogue-text{min-height:3.2em}
 .v03-dialogue-next[hidden]{display:none}
 .v03-dialogue-choices{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px}
 .v03-dialogue-choices[hidden]{display:none}
@@ -304,6 +304,12 @@ html[lang=ko] .v03-confirm p{word-break:keep-all}
    on phones (2026-11-23, user), a little less on PC. The width cap leaves room
    for the nearly square upper-body art, so the height sets its size. */
 @media (pointer:coarse),(max-height:520px){.v03-dialogue-portrait{height:90vh;max-width:48vw}}
+
+/* The hero drawing is more tightly cropped than the villagers. Anchor its
+   waist behind the actual top of the box, including when large text wraps. */
+.v03-dialogue:has(.v03-dialogue-portrait.is-hero){display:grid;grid-template: minmax(0,1fr) auto / 100%;justify-items:center}
+.v03-dialogue-portrait.is-hero{position:relative;grid-row:1;justify-self:start;align-self:end;inset:auto;height:61vh;max-width:37vw;margin:0 0 -13vh max(5vw,env(safe-area-inset-left));object-position:bottom center}
+.v03-dialogue:has(.is-hero) .v03-dialogue-box{grid-row:2}
 
 /* Languages: the pixel UI font covers Korean and Latin; other scripts fall
    back per glyph to the platform's CJK/Vietnamese faces. */

@@ -71,6 +71,12 @@
       "sha256": "46bbd90092addc1ac9798da38b1af4f4ec64cc6db9e8d8b222c8614f8bb5eee9"
     },
     {
+      "id": "seated-instructor-with-joachim-sword",
+      "path": "Sources/actors/seated-instructor/2026-12-01/seated-instructor.glb",
+      "bytes": 1150072,
+      "sha256": "11b20c0ecf0d33b4b5574d481e763b494da2f1a9d31694ed574e518474e334fe"
+    },
+    {
       "id": "seated-instructor-author",
       "path": "Sources/actors/seated-instructor/2026-11-24/seated-instructor.glb",
       "bytes": 1100740,

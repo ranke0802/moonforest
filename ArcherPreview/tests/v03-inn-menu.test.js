@@ -83,7 +83,9 @@ test('a quest line with him comes first under 대화하기 (marked), as with the
    await armed();v.entries()[0].click();await tick();
    assert.deepEqual(await v.lines(DIALOGUES[dialogue].length),DIALOGUES[dialogue].map(line=>line.text),quest);
    assert.equal(v.story.log.quest().id,next,quest+' done');assert.deepEqual(v.rests,[],quest+': no rest from the quest line');
-   assert.deepEqual(v.entries().map(node=>'mark' in node.dataset),[false,false,false],'nothing waits any more');
+   assert.equal(v.story.dialogueOpen,false,'quest ends the visit');
+   v.frame();await v.open();
+   assert.deepEqual(v.entries().map(node=>'mark' in node.dataset),[false,false,false],'fresh interaction opens unmarked services');
    await armed();v.entries()[1].click();await tick();assert.deepEqual(v.rests,[1]);
   }finally{v.story.dispose();}
  }
@@ -107,9 +109,8 @@ test('the first meeting with his quest line waiting: the reunion runs straight i
   const said=await v.lines(DIALOGUES['inn-greet'].length+DIALOGUES['inn-arrive'].length);
   assert.deepEqual(said,[...DIALOGUES['inn-greet'],...DIALOGUES['inn-arrive']].map(line=>line.text),'one window: hello, then the M01 talk');
   assert.equal(v.story.log.quest().id,'M10','M01 done');assert.deepEqual(v.rests,[],'no rest from the quest line');
-  assert.equal(v.menuUp(),true,'then his choices');
-  assert.equal(v.$('.v03-dialogue-choice.is-selected')?.textContent,'숙박','after the talk the next entry is ready');
-  await armed();v.entries()[2].click();await tick();v.frame();await v.open();
+  assert.equal(v.story.dialogueOpen,false,'the final line releases the player');
+  v.frame();await v.open();
   assert.equal(v.menuUp(),true,'the second visit opens on the choices');
  }finally{v.story.dispose();}
 });

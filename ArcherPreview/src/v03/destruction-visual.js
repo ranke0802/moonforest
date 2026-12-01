@@ -170,6 +170,10 @@ function* piecesFromRecord(world, record, descriptor, state) {
     const triangles=yield* readSurface(instance,source,toLocal,limits);
     if (triangles.length) surfaces.push({source,triangles});
   }
+  if((descriptor.kind==='house'||descriptor.kind==='tower')&&surfaces.length){
+    state.dustWidth=Math.max(limits.max.x-limits.min.x,limits.max.z-limits.min.z);
+    state.dustHeight=limits.max.y-limits.min.y;
+  }
   const groups=new Map();
   for (const {source,triangles} of surfaces) {
     const blocks=[];
@@ -333,7 +337,9 @@ export function advanceRubble(world,state,dt){
   for(const p of state.pieces){
     if(!p.dust||before>=p.landAt||after<p.landAt)continue;
     Vector3.TransformCoordinatesFromFloatsToRef(p.foot.x,p.end.y+p.foot.y,p.foot.z,state.root.getWorldMatrix(),impactPoint);
-    world.destruction.landDust(impactPoint.x,world.terrain.heightAt(impactPoint.x,impactPoint.z),impactPoint.z,p.path[0]==='1'?1.4:1);
+    const scale=state.root.absoluteScaling;
+    world.destruction.landDust(impactPoint.x,world.terrain.heightAt(impactPoint.x,impactPoint.z),impactPoint.z,p.path[0]==='1'?1.4:1,
+      (state.dustWidth??0)*Math.max(Math.abs(scale.x),Math.abs(scale.z)),(state.dustHeight??0)*Math.abs(scale.y));
   }
 }
 
@@ -417,7 +423,7 @@ export function createDestructionVisual(world) {
       }
       return p;
     });
-    const state={root,pieces,descriptor,time:instant?template.duration:0,duration:template.duration};
+    const state={root,pieces,descriptor,time:instant?template.duration:0,duration:template.duration,dustWidth:template.dustWidth,dustHeight:template.dustHeight};
     if(descriptor.kind==='tree')aimTree(state,direction);
     world.sceneryInk?.addRubble(root,root.getChildMeshes(),descriptor.kind);
     poseRubble(state,instant?1:0);

@@ -85,6 +85,7 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
   const line=lines[index];shownAt=now();who.textContent=line.who?speaker(line.who):'';who.hidden=!line.who;said.textContent=line.text;typewriter.start(text,line.text,{who:line.who??null});
   text.scrollTop=0;
   box.classList.toggle('is-self',line.who==='나');
+  portrait.classList.toggle('is-hero',line.who==='나'&&!line.illustration);
   portrait.classList.toggle('is-journal',!!line.illustration);showArt(line.illustration??portraitFor(line.who));
   next.textContent=t(index===lines.length-1?'dialogue.close':'dialogue.next');setHint('E '+next.textContent);
   if(enter){box.classList.remove('is-in');void box.offsetWidth;box.classList.add('is-in');}
@@ -143,7 +144,7 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
    who.textContent=name?speaker(name):'';who.hidden=!name;next.hidden=true;box.classList.add('is-choosing');
    if(line){text.hidden=false;said.textContent=line;typewriter.start(text,line,{who:name});text.scrollTop=0;}
    else{typewriter.stop();said.textContent='';text.textContent='';text.hidden=true;}
-   box.classList.remove('is-self');portrait.classList.remove('is-journal');showArt(portraitFor(name));
+   box.classList.remove('is-self');portrait.classList.remove('is-journal','is-hero');showArt(portraitFor(name));
    menu.replaceChildren(...options.map((option,i)=>{
     const entry=doc.createElement('button');entry.type='button';entry.className='v03-dialogue-choice';entry.setAttribute('role','menuitem');entry.textContent=option.label;
     if(option.mark)entry.dataset.mark='';

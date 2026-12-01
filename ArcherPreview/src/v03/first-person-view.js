@@ -6,7 +6,7 @@ import {CHAIN_RULES} from './data/light-chain.js';
 import {JUDGMENT_STRIKE} from '../player-strike-timings.js';
 import {minimumCameraRadius} from '../camera-zoom.js';
 
-export const FIRST_PERSON=Object.freeze({push:1.4,radius:.06,lowerBeta:.55,upperBeta:2.45,eyeUp:.07,eyeForward:.09,smoothing:12});
+export const FIRST_PERSON=Object.freeze({radius:.06,lowerBeta:.55,upperBeta:2.45,eyeUp:.07,eyeForward:.09,smoothing:12});
 export const FIRST_PERSON_STORAGE_KEY='moonforest-first-person-v1';
 const equipmentNames=['Bunnyguard_Shield','Golden_Oathblade'];
 const clamp=(v,low,high)=>Math.max(low,Math.min(high,v));
@@ -109,10 +109,10 @@ export function createFirstPersonView({camera,zoom=null,storage=null,getHead,get
  let enabled=true,active=false,disposed=false,push=1,head,gear,filtered=false;
  const saved={},orbit={},eye=new Vector3(),raw=new Vector3();
  try{const setting=JSON.parse(storage?.getItem(FIRST_PERSON_STORAGE_KEY)??'null');if(typeof setting?.enabled==='boolean')enabled=setting.enabled;}catch{/* session default */}
- function enter(){
-  const node=getHead?.();if(!node||node.isDisposed?.())return false;
-  head=node;
-  Object.assign(saved,{radius:camera.radius,lower:camera.lowerRadiusLimit,beta:camera.beta,lowBeta:camera.lowerBetaLimit,highBeta:camera.upperBetaLimit});
+ function enter(orbitRadius){
+  const node=getHead?.();head=node&&!node.isDisposed?.()?node:null;
+  if(!head&&!getActor())return false;
+  Object.assign(saved,{radius:orbitRadius,lower:camera.lowerRadiusLimit,beta:camera.beta,lowBeta:camera.lowerBetaLimit,highBeta:camera.upperBetaLimit});
   gear=showEquipment(camera,getMeshes());
   camera.lowerRadiusLimit=FIRST_PERSON.radius*.5;camera.radius=FIRST_PERSON.radius;
   // A horizontal first look puts the held equipment and the horizon in view.
@@ -140,21 +140,22 @@ export function createFirstPersonView({camera,zoom=null,storage=null,getHead,get
     // A tiny change of direction is common while moving two fingertips.
     push=Math.max(1,push*factor);if(push>=1.06)exit();return true;
    }
-   if(!enabled||factor>=1||camera.radius>(camera.lowerRadiusLimit??minimumCameraRadius(camera))*1.0005||!allowed()){push=1;return false;}
-   push/=factor;return push>=FIRST_PERSON.push&&enter();
+   const closest=camera.lowerRadiusLimit??minimumCameraRadius(camera);
+   if(!enabled||factor>=1||camera.radius*factor>closest||!allowed())return false;
+   return enter(closest);
   },
   get hand(){return gear?.hand??null;},
   block(just=false){gear?.block(just);},
   update(dt){
    if(!active)return null;
-   if(!allowed()||head.isDisposed?.()||camera.radius>FIRST_PERSON.radius*1.5){exit();return null;}
-   head.computeWorldMatrix();const p=head.absolutePosition,a=camera.alpha;
-   raw.set(p.x-Math.cos(a)*FIRST_PERSON.eyeForward,p.y+FIRST_PERSON.eyeUp,p.z-Math.sin(a)*FIRST_PERSON.eyeForward);
+   if(!allowed()||head?.isDisposed?.()||(!head&&!getActor())||camera.radius>FIRST_PERSON.radius*1.5){exit();return null;}
+   head?.computeWorldMatrix();const p=head?.absolutePosition,a=camera.alpha;
+   if(p)raw.set(p.x-Math.cos(a)*FIRST_PERSON.eyeForward,p.y+FIRST_PERSON.eyeUp,p.z-Math.sin(a)*FIRST_PERSON.eyeForward);
    const actor=getActor(),action=getAction();
    if(actor){
     const base=actor.position,air=Math.max(0,action?.jump?.height??0);
     const crouch=(action?.rollFrom!=null||action?.state==='dodge') ? .19 : 0;
-    const bob=clamp((p.y-base.y-air-1.30)*.18,-.035,.035);
+    const bob=p?clamp((p.y-base.y-air-1.30)*.18,-.035,.035):0;
     raw.set(base.x-Math.cos(a)*FIRST_PERSON.eyeForward,base.y+1.46+air+bob-crouch,base.z-Math.sin(a)*FIRST_PERSON.eyeForward);
    }
    if(!filtered||Vector3.DistanceSquared(eye,raw)>1){eye.copyFrom(raw);filtered=true;}

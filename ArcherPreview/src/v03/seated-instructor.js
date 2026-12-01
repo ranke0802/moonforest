@@ -1,4 +1,5 @@
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode.js';
+import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {loadOwnedModel} from './owned-model.js';
 import {INSTRUCTOR_MODEL} from './seated-instructor-asset.js';
 import {applyMonsterToon} from '../monster-toon.js';
@@ -11,6 +12,28 @@ export function createSeatedInstructor(scene,load=loadOwnedModel,base=globalThis
  let owned=null,disposed=false,observer=null,current=null,talking=false;
  let lastCheck=0,visible=true;
  const groups=new Map();
+ let target=null,head=null,sampled=null,yaw=0,pitch=0;
+ const inverse=Matrix.Identity(),local=new Vector3(),turn=new Quaternion();
+ const clamp=(n,limit)=>Math.max(-limit,Math.min(limit,n));
+ function look(dt){
+  if(!head)return;
+  const p=target?.();
+  let wantYaw=0,wantPitch=0;
+  if(p){
+   head.parent.computeWorldMatrix().invertToRef(inverse);
+   local.set(p.x,(p.y??root.position.y)+1.46,p.z);
+   Vector3.TransformCoordinatesToRef(local,inverse,local);
+   local.subtractInPlace(head.position);
+   const side=Math.atan2(local.x,local.z);
+   // Keep the last shoulder when someone crosses the blind spot behind him.
+   wantYaw=clamp(Math.abs(side)>2.85&&Math.abs(yaw)>.1?Math.sign(yaw)*Math.PI:side,.86);
+   wantPitch=-clamp(Math.atan2(local.y,Math.hypot(local.x,local.z)),.22);
+  }
+  const blend=1-Math.exp(-6*dt);
+  yaw+=(wantYaw-yaw)*blend;pitch+=(wantPitch-pitch)*blend;
+  Quaternion.RotationYawPitchRollToRef(yaw,pitch,0,turn);
+  turn.multiplyToRef(sampled.rotationQuaternion,head.rotationQuaternion);
+ }
  function play() {
   const next=groups.get(talking?'Seated_Teach':'Seated_Idle');
   if(!next||current===next)return;
@@ -26,10 +49,23 @@ export function createSeatedInstructor(scene,load=loadOwnedModel,base=globalThis
   applyMonsterToon(asset);
   applyNpcLook(asset,{outline:false,interior:false,brightness:1.2});
   for(const mesh of asset.meshes)if(mesh.material)asset.own(mesh.material);
-  for(const group of asset.animationGroups){group.stop();groups.set(group.name,group);}
+  for(const group of asset.animationGroups){
+   group.stop();groups.set(group.name,group);
+   const track=group.targetedAnimations.find(t=>t.target.name==='Head'&&t.animation.targetProperty==='rotationQuaternion');
+   if(track){
+    if(!sampled){
+     head=track.target;
+     sampled=new TransformNode('instructor authored head pose',scene);
+     sampled.rotationQuaternion=head.rotationQuaternion.clone();
+     head.parent.computeWorldMatrix(true);
+    }
+    track.target=sampled;
+   }
+  }
   play();
   observer=scene.onBeforeRenderObservable.add(()=>{
    const now=performance.now();
+   if(visible)look(Math.min(.1,scene.getEngine().getDeltaTime()/1000));
    if(now-lastCheck<180)return;
    lastCheck=now;
    const camera=scene.activeCamera;
@@ -41,9 +77,9 @@ export function createSeatedInstructor(scene,load=loadOwnedModel,base=globalThis
  });
  return {
   id:'foster-father',height:1.46,settled,
-  place(x,y,z,yaw=0){root.position.set(x,y,z);root.rotation.y=yaw;},
+  place(x,y,z,yaw=0){root.position.set(x,y,z);root.rotation.y=yaw;head?.parent.computeWorldMatrix(true);},
   get position(){return {x:root.position.x,z:root.position.z};},
-  talk(on){talking=Boolean(on);if(talking)visible=true;play();},
-  dispose(){disposed=true;if(observer)scene.onBeforeRenderObservable.remove(observer);owned?.dispose();groups.clear();root.dispose();}
+  talk(on,playerPosition){talking=Boolean(on);target=talking?playerPosition:null;if(talking)visible=true;play();},
+  dispose(){disposed=true;if(observer)scene.onBeforeRenderObservable.remove(observer);target=null;owned?.dispose();sampled?.dispose();groups.clear();root.dispose();}
  };
 }

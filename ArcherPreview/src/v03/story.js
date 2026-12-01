@@ -927,8 +927,8 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    // A quest line waiting at the first meeting follows the reunion in the same window, with no
    // menu between (2026-11-30, user: the innkeeper's hello, then 대화하기 again, then the M01 talk).
    const straight=!!(reunion&&script().questLine);
-   if(reunion&&!await(straight?converse(reunion):dialogue.play(reunion))){}
-   else for(let after=straight?'talk':null;!disposed;){
+   if(straight)await converse(reunion);
+   else if(!reunion||await dialogue.play(reunion))for(let after=null;!disposed;){
     markGreeted(npc);
     const waiting=script();
     // The same window as any talk: the speaker's art, one greeting line, the choices below it.
@@ -939,7 +939,10 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
     const choice=await dialogue.choose(options,{who:hello?.who??member.npc.name,line:hello?.text??null,selected:at>=0?at+1:0});
     if(disposed||!choice||choice==='leave')break;
     after=choice;
-    if(choice==='talk')await converse();
+    if(choice==='talk'){
+     const played=await converse();
+     if(!played||waiting.questLine||waiting.errand)break;
+    }
     else if(choice==='rest'){restAtInn();break;}
     // Closing a shop or the forge ends the visit; no second "end the talk" (U23).
     else{await api.openTownShop(npc,choice);break;}

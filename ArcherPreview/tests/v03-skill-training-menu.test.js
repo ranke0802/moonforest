@@ -32,7 +32,10 @@ test('the skill page invests a starting SP independently of story controls, then
     assert.equal(root.querySelector('.mf-skill-detail h2').textContent,t('char.skill.weaponCare'));
     assert.equal(root.querySelector('.mf-skill-training output').textContent,t('char.skill.points',{n:1}));
     assert.equal(reset().disabled,true);
-    const old=action();old.click();old.click();
+    const old=action();
+    assert.equal(old.parentNode,root.querySelector('.mf-skill-detail'));
+    assert.ok(!root.querySelector('.mf-skill-description').contains(old),'the action stays outside the scrolled description');
+    old.click();old.click();
     assert.equal(economy.progression.skills.weaponCare,1);assert.equal(wallet.balance,250);
     assert.equal(action().disabled,true);
     reset().click();root.querySelector('.mf-skill-training button:last-child').click();

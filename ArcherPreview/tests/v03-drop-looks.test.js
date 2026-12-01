@@ -112,3 +112,28 @@ test('grades: gear by its stat, the rest by price, in the loot palette',()=>{
  assert.equal(dropTier({rewards:{'war-blade':1}}),4);assert.equal(dropTier({rewards:{apple:1}}),1);
  assert.deepEqual(tierColor(3).map(v=>Math.round(v*255)),[0x68,0x9e,0xdf],LOOT_RARITIES[2].color);
 });
+
+test('a shield drop stands on its rim before and after the float is attached',async()=>{
+ const engine=new NullEngine(),scene=new Scene(engine);
+ const gear=async()=>{
+  const source=MeshBuilder.CreateBox('shield-source',{width:.51,height:.62,depth:.08},scene);
+  const geometry=source.geometry.copy('shield-field');source.dispose();
+  return {geometry,material:null,dispose(){geometry.dispose();}};
+ };
+ const looks=createDropLooks(scene,{gear});
+ try{
+  for(const id of ['chest:guard','wolf:guard']){
+   const item=drop(id,'oak-shield'),root=new Mesh(id,scene);
+   looks.ready(item);await tick();assert.ok(looks.ready(item));
+   const [shield]=looks.attach(item,root);
+   for(let stage=0;stage<2;stage++){
+    shield.computeWorldMatrix(true);
+    const b=shield.getBoundingInfo().boundingBox;
+    assert.ok(b.maximumWorld.y-b.minimumWorld.y>=DROP_SIZE.shield-.001);
+    assert.ok(b.minimumWorld.y>=-.001);
+    if(!stage){looks.decorate(item,root);looks.update(.1);}
+   }
+   root.dispose();
+  }
+ }finally{looks.clear();scene.dispose();engine.dispose();}
+});

@@ -54,6 +54,15 @@ test('independent limit switches really release input/engine bounds, persist, an
   }finally{f.engine.dispose();}
 });
 
+test('0.3 defaults to 1.3x and adopts a custom range from the prior version',()=>{
+ const camera={radius:8.5,minZ:.05},defaults={minZoom:1.3,defaultsVersion:4};
+ const initial=new CameraZoom(camera,defaults);assert.equal(initial.settings.minZoom,1.3);
+ const old={defaultsVersion:3,minZoom:2,maxZoom:10,minEnabled:true,maxEnabled:true};
+ const storage={getItem:()=>JSON.stringify(old)};
+ assert.equal(new CameraZoom(camera,{...defaults,storage}).settings.minZoom,1.3);
+ old.minZoom=1.6;assert.equal(new CameraZoom(camera,{...defaults,storage}).settings.minZoom,1.6);
+});
+
 test('camera settings validate edits, retain exact default values, reset, and survive unavailable storage',()=>{
   const storage={getItem(){throw Error('denied');},setItem(){throw Error('denied');}},f=fixture(56,storage);
   try{

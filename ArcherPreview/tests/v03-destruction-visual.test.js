@@ -61,7 +61,7 @@ for (const d of DESTRUCTIBLES) test(d.kind+' cuts the shipped textured surface, 
   // Save restore may suppress the original before its LOD finishes installing.
   record.root.setEnabled(false);
   const landings=[];
-  world.destruction={landDust:(x,y,z)=>landings.push({x,y,z})};
+  world.destruction={landDust:(x,y,z,strength,width,height)=>landings.push({x,y,z,width,height})};
   const visual=createDestructionVisual(world);
   t.after(()=>visual.dispose());
   const before=[scene.meshes.length,scene.geometries.length,scene.materials.length,scene.textures.length,scene.transformNodes.length];
@@ -92,6 +92,7 @@ for (const d of DESTRUCTIBLES) test(d.kind+' cuts the shipped textured surface, 
   for(let tick=0;tick<120;tick++)visual.update(1/60);
   const expectedLandings=['house','cave-wall'].includes(d.kind)?3:0;
   assert.equal(landings.length,expectedLandings);
+  if(d.kind==='house')assert.ok(landings.every(p=>p.width>0&&p.height>0));
   for(const p of landings)assert.equal(p.y,world.terrain.heightAt(p.x,p.z));
   const inv=owner.computeWorldMatrix(true).clone().invert();
   const blockers=visual.getBlockers(record);

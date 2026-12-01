@@ -101,7 +101,13 @@ const dustVertex=`
       p.xz*=lobe;
       p.y=(0.08+sin(ring*2.3)*grow*lobe)*strength;
     }
-    dustAlpha=fade*sin(ring*3.14159265)*mix(0.42,0.72,rubble)*clump;
+    if(rubble>1.5){
+      float billow=.84+.11*cos(uv.x*31.416+age*2.0)+.05*cos(uv.x*56.549-ring*3.0);
+      p.xz=position.xz*(.23+.77*grow)*billow;
+      p.y=(.02+sin(ring*2.95)*billow*grow)*(.8+.2*strength);
+      fade=1.0-smoothstep(.36,1.0,age);
+    }
+    dustAlpha=fade*sin(ring*3.14159265)*mix(0.42,0.72,min(1.0,rubble))*clump;
     dustWorld=(world*vec4(p,1.0)).xyz;
     gl_Position=worldViewProjection*vec4(p,1.0);
   }`;
@@ -110,7 +116,18 @@ const dustFragment=`
   varying vec3 dustWorld;
   varying float dustAlpha;
   ${CAVE_FOG_GLSL}
-  void main(){if(caveFogHidesInk(dustWorld))discard;gl_FragColor=vec4(.66,.58,.46,dustAlpha);}`;
+  uniform highp float rubble;
+  void main(){
+    if(caveFogHidesInk(dustWorld))discard;
+    vec3 soil=vec3(.66,.58,.46);
+    float alpha=dustAlpha;
+    if(rubble>1.5){
+      float billow=.5+.25*sin(dot(dustWorld,vec3(1.6,.9,1.1)))+.25*sin(dot(dustWorld,vec3(-.8,2.7,2.2)));
+      soil=mix(vec3(.55,.44,.32),vec3(.82,.72,.55),billow);
+      alpha*=.78+.22*billow;
+    }
+    gl_FragColor=vec4(soil,alpha);
+  }`;
 const DUST_SEGMENTS=20,DUST_SECONDS=.45;
 const dustByScene=new WeakMap();
 function dustGeometry(){
@@ -133,23 +150,32 @@ function createGroundDust(scene,rubble=false,geometry=null){
   bindCaveFogMaterial(scene,material);material.onBindObservable.add(()=>bindCaveFogMaterial(scene,material,material._activeEffect));
   material.setFloat('rubble',rubble?1:0);
   mesh.material=material;mesh.isPickable=false;mesh.receiveShadows=false;mesh.setEnabled(false);
-  let time=-1,ready=false,disposed=false;
+  let duration=rubble ? .85 : DUST_SECONDS,time=-1,ready=false,disposed=false;
   // Prepared at creation (the player's loading), never on the first landing.
   prepareModelShaders({meshes:[mesh]},{includeInstanceVariants:false,keepPrograms:false}).then(()=>{ready=!disposed;},error=>{if(!disposed)console.warn('[MoonForest 0.3] jump dust unavailable',error);});
   return {
     mesh,
-    puff(x,y,z,strength=1){
+    puff(x,y,z,strength=1,width=0,height=0){
       if(!ready||disposed)return false;
       mesh.position.set(x,y+.02,z);
       const size=rubble?Math.min(3.5,1.65+strength):.9+.5*Math.min(1.4,strength);
-      mesh.scaling.set(size,1,rubble?size*.86:size);
+      const building=rubble&&width>0&&height>0;
+      if(rubble)material.setFloat('rubble',building?2:1);
+      if(building){
+        const radius=Math.min(14,Math.max(size,width*.54));
+        mesh.scaling.set(radius,Math.min(14,height*.82),radius*.94);
+        duration=2.15;
+      }else{
+        mesh.scaling.set(size,1,rubble?size*.86:size);
+        duration=rubble ? .85 : DUST_SECONDS;
+      }
       material.setFloat('strength',Math.min(1.4,strength));material.setFloat('age',0);time=0;
       if(!mesh.isEnabled(false))mesh.setEnabled(true);return true;
     },
     update(dt){
       if(time<0||disposed)return;
       time+=Number.isFinite(dt)?Math.max(0,Math.min(.1,dt)):0;
-      const age=time/(rubble ? .85 : DUST_SECONDS);
+      const age=time/duration;
       if(age>=1){time=-1;mesh.setEnabled(false);return;}
       material.setFloat('age',age);
     },
@@ -165,7 +191,7 @@ export function createRubbleDust(scene){
   const slots=[first,createGroundDust(scene,true,first.mesh.geometry),createGroundDust(scene,true,first.mesh.geometry)];
   let cursor=0;
   return {
-    land(x,y,z,strength){const slot=slots[cursor];cursor=(cursor+1)%slots.length;slot.puff(x,y,z,strength);},
+    land(x,y,z,strength,width,height){const slot=slots[cursor];cursor=(cursor+1)%slots.length;slot.puff(x,y,z,strength,width,height);},
     update(dt){for(const slot of slots)if(slot.active)slot.update(dt);},
     dispose(){for(const slot of slots)slot.dispose();},
   };

@@ -140,14 +140,15 @@ test('main.js routes the held dodge input to the run and only attack inputs to t
   assert.match(dodgeHeld,/if\(!held\)\{world\?\.riding\?\.setRunHeld\?\.\(false\)/);
   const dodge=main.slice(main.indexOf('  dodge() {'),main.indexOf('  setDodgeHeld('));
   assert.doesNotMatch(dodge,/startGallop/);
-  assert.match(main,/attack\(\) \{ if \(world\?\.riding\?\.active\) \{world\.riding\.startGallop\(\);return;\}/);
-  assert.match(main,/function setAttackHeld\(source, held, pointerType\) \{\n  if\(held&&world\?\.riding\?\.active\)\{world\.riding\.startGallop\(\);return;\}/);
+  assert.match(main.slice(main.indexOf('  attack() {'),main.indexOf('  hit() {')),/if \(world\?\.riding\?\.active\) \{world\.riding\.startGallop\(\);return;\}/);
+  assert.match(main.slice(main.indexOf('function setAttackHeld('),main.indexOf('function setAttackHeld(')+600),/if\(held&&world\?\.riding\?\.active\)\{world\.riding\.startGallop\(\);return;\}/);
 });
 
 test('mounted controls name the run and the charge apart in every language',async()=>{
   for(const lang of ['ko','en','ja','zh','vi']){
     const h=rider();h.doc.documentElement.lang=lang;await h.mount();
     const words=ridingLabels(h.doc);
+    assert.match(words.controlsHint,/Shift/);assert.doesNotMatch(words.controlsHint,/Space/);
     for(const key of ['run','charge','controlsHint'])assert.ok(words[key]&&words[key]!==ridingLabels({documentElement:{lang:'ko'}})[key]||lang==='ko',lang+' '+key);
     assert.notEqual(words.run,words.charge);
     assert.equal(h.root.querySelector('#attack-button').getAttribute('aria-label'),words.charge);

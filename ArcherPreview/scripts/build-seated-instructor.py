@@ -40,9 +40,35 @@ update()
 for side, sign in [('Left', 1), ('Right', -1)]:
     aim(side + 'UpLeg', (.18 * sign, -1, -.075))
     aim(side + 'Leg', (.05 * sign, -.10, -1))
-aim('RightArm', (-.29, -.30, -1))
-aim('RightForeArm', (.46, -1, .32))
-aim('RightHand', (.5, -1, -.02))
+# Rest the heel of the palm on the near thigh, with the elbow beside the ribs.
+shoulder = bone('RightArm').head.copy()
+knee = bone('RightLeg').head
+hip = bone('RightUpLeg').head
+wrist = hip.lerp(knee, .68) + Vector((-.055, .035, .104))
+axis = (wrist - shoulder).normalized()
+reach = (wrist - shoulder).length
+upper, lower = [(bone(n).tail - bone(n).head).length for n in ('RightArm','RightForeArm')]
+along = (upper*upper - lower*lower + reach*reach)/(2*reach)
+pole = Vector((-.65,.85,-.3))
+elbow = shoulder + axis*along + (pole - axis*pole.dot(axis)).normalized()*math.sqrt(max(0,upper*upper-along*along))
+aim('RightArm', elbow - shoulder)
+aim('RightForeArm', wrist - bone('RightForeArm').head)
+aim('RightHand', (.24, -1, -.20))
+# Roll the palm onto the thigh. The merchant's neutral hand is cupped to
+# carry goods; relax each finger along the cloth before baking the five joints.
+hand = bone('RightHand')
+forward = (bone('RightHandMiddle1').head-hand.head).normalized()
+across = bone('RightHandIndex1').head - bone('RightHandPinky1').head
+across = (across-forward*across.dot(forward)).normalized()
+thumb_side = Vector((1,0,0))
+flat = (thumb_side-forward*thumb_side.dot(forward)).normalized()
+twist = math.atan2(forward.dot(across.cross(flat)),across.dot(flat))
+pivot = Matrix.Translation(hand.head.copy())
+hand.matrix = pivot @ Quaternion(forward,twist).to_matrix().to_4x4() @ pivot.inverted() @ hand.matrix
+update()
+for finger,spread in [('Index',.15),('Middle',.08),('Ring',.01),('Pinky',-.08)]:
+    for segment,drop in enumerate([-.26,-.39,-.46],1):
+        aim('RightHand'+finger+str(segment),(spread,-1,drop))
 aim('LeftArm', (.12, -.05, -1))
 mesh = body.data
 bm = bmesh.new()
@@ -162,11 +188,49 @@ for x in [-.204,.204]:
     box((x,.227,.78),(.043,.04,.605),wood)
 box((0,.227,.983),(.455,.039,.165),wood)
 box((0,.227,.812),(.455,.036,.07),wood)
+# Joachim's sheathed sword, on his left, with the chape grounded and the
+# upper scabbard against the chair back. Share the chair's vertex paint/draw.
+tip = Vector((.427,-.061,.008))
+up = Vector((-.20,.30,1)).normalized()
+side = Vector((1,0,0)); side = (side - up*side.dot(up)).normalized()
+normal = up.cross(side)
+brass=(.52,.31,.105,1)
+hide=(.15,.064,.030,1)
+binding=(.080,.031,.017,1)
+def fitting(rings,color):
+    verts=[]
+    for h,width,thick in rings:
+        for i in range(8):
+            theta=2*math.pi*i/8
+            verts.append(tip+up*h+side*(width*math.cos(theta))+normal*(thick*math.sin(theta)))
+    faces=[tuple(reversed(range(8)))]
+    for j in range(len(rings)-1):
+        for i in range(8):
+            a=j*8+i; b=j*8+(i+1)%8
+            faces.append((a,b,b+8,a+8))
+    faces.append(tuple(range(len(verts)-8,len(verts))))
+    geom=bpy.data.meshes.new('Scabbard fitting');geom.from_pydata(verts,[],faces);geom.update()
+    ob=bpy.data.objects.new('Scabbard fitting',geom)
+    bpy.context.collection.objects.link(ob);bpy.context.view_layer.objects.active=ob;collect(color)
+fitting([(.002,.011,.007),(.055,.027,.014),(.78,.040,.018),(.83,.042,.020)],hide)
+fitting([(0,.009,.006),(.012,.018,.011),(.067,.029,.016)],brass)
+fitting([(.775,.042,.020),(.785,.044,.021),(.824,.044,.021)],binding)
+fitting([(.822,.044,.021),(.833,.045,.021)],brass)
+fitting([(.832,.027,.016),(.965,.022,.015),(.997,.025,.016)],hide)
+for i in range(6):
+    h=.85+i*.024
+    fitting([(h,.026-i*.0006,.017),(h+.006,.026-i*.0006,.017)],binding)
+for sign in (-1,1):
+    a=tip+up*.837
+    b=a+side*(.071*sign)-up*.001
+    c=b+side*(.040*sign)-up*.014
+    shaft(a,b,.019,.015,brass);shaft(b,c,.015,.009,brass)
+fitting([(.993,.021,.015),(1.011,.033,.022),(1.037,.028,.020),(1.047,.014,.011)],brass)
 bpy.ops.object.select_all(action='DESELECT')
 for o in parts:o.select_set(True)
 bpy.context.view_layer.objects.active=parts[0]
 bpy.ops.object.join()
-props=bpy.context.object;props.name='Chair and two fitted prostheses'
+props=bpy.context.object;props.name='Chair, fitted prostheses and Joachim sheathed sword'
 
 # Two small NLA tracks. Constant chair/legs have no animated channels.
 scene=bpy.context.scene
@@ -177,10 +241,10 @@ for name,duration,talk in [('Seated_Idle',96,False),('Seated_Teach',68,True)]:
         f=1+round(duration*i/8)
         phase=2*math.pi*i/8
         for bn,axis,angle in [
-          ('Spine2',(1,0,0),.012*math.sin(phase)),
-          ('Head',(1,0,.8),(.045 if talk else .017)*math.sin(phase)),
-          ('RightArm',(1,.1,0),(.065 if talk else .012)*math.sin(phase)),
-          ('RightForeArm',(1,.2,.15),(.14 if talk else .015)*math.sin(phase))]:
+          ('Spine2',(1,0,0),.023*math.sin(phase)),
+          ('Head',(1,0,.8),(.062 if talk else .032)*math.sin(phase)),
+          ('RightArm',(1,.1,0),(.042 if talk else .006)*math.sin(phase)),
+          ('RightForeArm',(1,.2,.15),(.10 if talk else .007)*math.sin(phase))]:
             pb=rig.pose.bones[bn];pb.rotation_mode='QUATERNION'
             pb.rotation_quaternion=Quaternion(axis,angle);pb.keyframe_insert('rotation_quaternion',frame=f)
     rig.animation_data.action=None

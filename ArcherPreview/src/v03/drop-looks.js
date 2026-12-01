@@ -122,17 +122,22 @@ export function createDropLooks(scene,{gear=null}={}){
   source.setEnabled(false);source.isPickable=false;
   quads.set(id,source);return source;
  }
- // How a piece lies: its length along x, its thickness up, centred, scaled to the slot's size.
+ // Rest swords lengthwise and shields on their lower rim. The floating parent only turns around Y.
  function rest(piece,slot){
   if(piece.rest)return piece.rest;
   const positions=piece.geometry.getVerticesData('position')??[],min=new Vector3(Infinity,Infinity,Infinity),max=new Vector3(-Infinity,-Infinity,-Infinity);
   for(let i=0;i<positions.length;i+=3){min.minimizeInPlaceFromFloats(positions[i],positions[i+1],positions[i+2]);max.maximizeInPlaceFromFloats(positions[i],positions[i+1],positions[i+2]);}
   const axes=pieceAxes(min,max,positions),scale=(DROP_SIZE[slot]??DROP_SIZE.sword)/(piece.geometry.moonforestReferenceLength||axes.extent[axes.length]||1);
   const frame=[new Vector3(),new Vector3(),new Vector3()];
-  frame[axes.length].set(1,0,0);frame[axes.width].set(0,0,1);frame[axes.thin].set(0,1,0);
+  const upright=slot==='shield';
+  if(upright){
+   frame[axes.length].set(0,1,0);frame[axes.width].set(1,0,0);frame[axes.thin].set(0,0,1);
+  }else{
+   frame[axes.length].set(1,0,0);frame[axes.width].set(0,0,1);frame[axes.thin].set(0,1,0);
+  }
   if(Vector3.Dot(frame[0],Vector3.Cross(frame[1],frame[2]))<0)frame[axes.width].scaleInPlace(-1);
   const rotation=Quaternion.RotationQuaternionFromAxis(frame[0],frame[1],frame[2]),centre=min.add(max).scaleInPlace(.5*scale),turned=centre.rotateByQuaternionToRef(rotation,new Vector3());
-  piece.rest={rotation,scale,position:new Vector3(-turned.x,-turned.y,-turned.z)};
+  piece.rest={rotation,scale,position:new Vector3(-turned.x,-turned.y+(upright?axes.extent[axes.length]*scale*.5:0),-turned.z)};
   return piece.rest;
  }
  function request(id){

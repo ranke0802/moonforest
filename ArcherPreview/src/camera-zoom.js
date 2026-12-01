@@ -16,7 +16,10 @@ export class CameraZoom {
     this.camera = camera; this.referenceRadius = referenceRadius; this.storage = storage; this.key = key;
     this.defaults = Object.freeze({minEnabled:true, maxEnabled:true, minZoom, maxZoom:10, defaultsVersion});
     this.settings = {...this.defaults};
-    try { const saved = JSON.parse(storage?.getItem(key) ?? 'null'); if (saved?.defaultsVersion===defaultsVersion&&this.valid(saved)) this.settings = saved; }
+    try { const saved = JSON.parse(storage?.getItem(key) ?? 'null'); if(saved?.defaultsVersion===3&&defaultsVersion===4&&this.valid(saved)){
+        const oldDefault=saved.minEnabled&&saved.minZoom===2&&saved.maxEnabled&&saved.maxZoom===10;
+        this.settings=oldDefault?{...this.defaults}:{...saved,defaultsVersion};
+      }else if(saved?.defaultsVersion===defaultsVersion&&this.valid(saved))this.settings=saved; }
     catch { /* Missing/legacy storage adopts the requested 1.20x–10.00x range. */ }
     this.apply();
   }

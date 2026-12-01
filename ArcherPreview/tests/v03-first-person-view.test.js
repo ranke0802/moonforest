@@ -32,8 +32,7 @@ test('extra zoom-in at the closest view enters first person; zoom-out returns to
  r.camera.radius=2.4;assert.equal(r.view.zoom(.78),false);assert.equal(r.view.active,false);
  r.camera.radius=1.7;
  assert.equal(r.view.zoom(1.1),false,'zooming out is ordinary');
- assert.equal(r.view.zoom(.85),false);assert.equal(r.view.zoom(.85),false);assert.equal(r.view.active,false,'two button taps are not enough');
- assert.equal(r.view.zoom(.85),true);assert.equal(r.view.active,true,'the third tap enters');
+ r.camera.radius=1.9;assert.equal(r.view.zoom(.85),true,'the same gesture crosses the orbit limit');assert.equal(r.view.active,true);
  assert.equal(r.camera.radius,FIRST_PERSON.radius);assert.ok(r.camera.lowerRadiusLimit<FIRST_PERSON.radius);
  assert.equal(r.head.scaling.x,1);assert.deepEqual(r.changes,[true]);
  assert.equal(r.view.cameraForSave.radius,1.7);assert.equal(r.view.cameraForSave.beta,1.2);
@@ -46,8 +45,15 @@ test('extra zoom-in at the closest view enters first person; zoom-out returns to
  assert.equal(r.view.zoom(1.18),true);assert.equal(r.view.active,false);
  assert.equal(r.camera.radius,1.7);assert.equal(r.camera.lowerRadiusLimit,1.7);assert.equal(r.applied,1,'the zoom settings re-apply the limits');
  assert.deepEqual([r.head.scaling.x,r.head.scaling.y,r.head.scaling.z],[1,1,1]);assert.deepEqual(r.changes,[true,false]);
- // Two wheel notches (exp(-.25)) also enter; the count restarts after leaving.
- assert.equal(r.view.zoom(Math.exp(-.25)),false);assert.equal(r.view.zoom(Math.exp(-.25)),true);
+ // A deliberate wheel notch at the limit enters again.
+ assert.equal(r.view.zoom(Math.exp(-.25)),true,'one more wheel step at maximum enters');
+});
+
+test('a field actor without a resolved head joint can enter using standing eye height',()=>{
+ const r=rig(),actor={position:new Vector3(4,2,7)};
+ const view=createFirstPersonView({camera:r.camera,getActor:()=>actor,getHead:()=>null});
+ assert.ok(view.zoom(.8));assert.equal(view.update(.016).y,3.46);
+ view.dispose();
 });
 
 test('first person waits for free play, follows the head with a steady eye and leaves when play is framed elsewhere',()=>{

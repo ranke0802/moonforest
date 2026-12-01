@@ -72,14 +72,26 @@ test('the seated instructor has two native clips, five joints, two draws, a shar
  const engine=new NullEngine(),scene=new Scene(engine);
  try{
   const asset=await geometryOnly(scene,model);
+  asset.populateRootNodes();asset.addAllToScene();
   const groups=asset.animationGroups;
   assert.deepEqual(groups.map(g=>g.name),['Seated_Idle','Seated_Teach']);
   for(const group of groups){assert.equal(group.targetedAnimations.length,4);assert.ok(group.targetedAnimations.every(t=>t.target.name!=='Root'));}
   const wrap={rootNodes:asset.rootNodes,animationGroups:groups,meshes:asset.meshes,own(){},dispose:()=>asset.dispose()};
   const visual=createSeatedInstructor(scene,async()=>wrap,'https://example.invalid/');
   visual.place(config.x,0,config.z,config.yaw);await visual.settled;
-  assert.ok(groups[0].isPlaying);visual.talk(true);assert.ok(groups[1].isPlaying);
-  visual.talk(false);assert.ok(groups[0].isPlaying);
+  assert.ok(groups[0].isPlaying);const head=asset.transformNodes.find(n=>n.name==='Head');
+  const chair=asset.meshes.find(n=>n.name.includes('Joachim sheathed sword'));
+  assert.ok(chair);const fixed=Array.from(chair.computeWorldMatrix(true).m);
+  let side=1;
+  const ref=()=>({x:config.x+2*side*Math.cos(config.yaw),y:0,z:config.z-2*side*Math.sin(config.yaw)});
+  const update=()=>{for(let i=0;i<60;i++){scene.incrementRenderId();scene.onBeforeRenderObservable.notifyObservers(scene);}};
+  engine.getDeltaTime=()=>1000/60;
+  visual.talk(true,ref);assert.ok(groups[1].isPlaying);update();
+  const first=head.rotationQuaternion.toEulerAngles().y;side=-1;update();
+  assert.ok(Math.abs(first)>.5&&Math.abs(first)<.92);
+  assert.ok(first*head.rotationQuaternion.toEulerAngles().y<-.25,'head follows either shoulder: '+[first,head.rotationQuaternion.toEulerAngles().y,head.parent.absolutePosition,asset.rootNodes.length]);
+  assert.deepEqual(Array.from(chair.computeWorldMatrix(true).m),fixed);
+  visual.talk(false);update();assert.ok(groups[0].isPlaying);assert.ok(Math.abs(head.rotationQuaternion.toEulerAngles().y)<.03);
   visual.dispose();assert.equal(scene.animationGroups.length,0);
  }finally{scene.dispose();engine.dispose();}
 });

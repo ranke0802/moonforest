@@ -1167,7 +1167,7 @@ function syncCaveFog(force=false){if(actor&&!actor.isDisposed())world.caveFog?.u
 function firstPersonAllowed(){
   const v=world?.v03;
   return !!(ready&&isV2()&&v?.playing&&!v.blocksGame&&!v.cameraFocus&&!v.story?.sceneActive&&!v.story?.scenePending&&!v.story?.dialogueOpen&&
-    !world.riding?.blocksFirstPerson&&!world.cave&&!controller?.dead&&!controller?.captured&&!characterMenu?.open&&!characterMenuOpening&&
+    !world.riding?.blocksFirstPerson&&!controller?.dead&&!controller?.captured&&!characterMenu?.open&&!characterMenuOpening&&
     !loadingAsset&&!mapTransition?.busy&&!world.toolLease?.active&&!elenaReview&&!villageOverview&&!boss?.grab?.active);
 }
 function syncCameraFocus(dt,{snap=false}={}){
@@ -1182,7 +1182,7 @@ function syncCameraFocus(dt,{snap=false}={}){
   else if(elenaReview){target.copyFrom(elenaReview.actor.position);target.y+=elenaReview.reviewFocusHeight??1.45;}
   else{
     const enemy=cameraFollow.settings.followMotion?boss?.nearestTarget(actor.position):null;
-    target.copyFrom(cameraFollow.focus(actor,playerHead,enemy?.actor.position,world.camera.radius));
+    target.copyFrom(cameraFollow.focus(actor,playerHead,enemy?.actor.position,world.camera.radius,world.riding?.active));
     // 0.3 jump: a smoothed share of the height and the landing kick, never the raw bob.
     if(jumpPose)target.y+=jumpPose.cameraOffset(cameraFollow.settings.followMotion);
   }
@@ -1548,8 +1548,8 @@ try {
   world.caveCamera=new CaveCameraGuard(world);
   setSceneCharacterStyles(world.scene,characterStylePanel.settings.value);
   cameraZoom=new CameraZoom(world.camera,{referenceRadius:isVillage()?17:4.8,storage:equipmentStorage,key:`moonforest-camera-zoom-${isVillage()?'world':'training'}-v1`,
-    // 0.3 (2026-11-20, user): the furthest view is 2x by default (was 1.2x).
-    ...(versionRoute.edition?{minZoom:2,defaultsVersion:3}:{})});
+    // 0.3 field zoom limits. Personal ranges carry forward.
+    ...(versionRoute.edition?{minZoom:1.3,defaultsVersion:4}:{})});
   cameraPitch=new CameraPitch(world.camera,{warrior:isWarrior(),storage:equipmentStorage});
   world.firstPerson?.dispose();
   world.firstPerson=world.gameplayV03?createFirstPersonView({camera:world.camera,zoom:cameraZoom,storage:equipmentStorage,
