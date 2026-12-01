@@ -1,4 +1,5 @@
 import {BoundingInfo, Color3, Material, Mesh, RawTexture, StandardMaterial, Texture, Vector3, VertexBuffer, VertexData} from '@babylonjs/core';
+import {prepareModelShaders} from './boss-shader-warmup.js';
 
 const deciduous = ['tree-01-round-oak', 'forest-01-sickly-oak'];
 const corners = [[-1,-1],[1,-1],[1,1],[-1,1]];
@@ -92,6 +93,13 @@ export function createPlainsLeafDrift(world,{random=Math.random}={}) {
   }
   return {
     get active(){return tree!==null||cooldown>0;},
+    // Builds the (hidden) batch and its one program while the map is still behind the loading cover.
+    // Built on the first gust instead, it stalled play (2026-12-01 phone record: 58 ms on two plains arrivals).
+    warm(){
+      if(disposed||batch)return;
+      batch=leafBatch(world.scene,pool.length);batch.mesh.setEnabled(false);
+      void prepareModelShaders({meshes:[batch.mesh]},{includeInstanceVariants:false}).catch(()=>{/* built on first draw instead */});
+    },
     strike(record,point) {
       const id=record.instance?.assetId??record.placement.asset;
       if(disposed||cooldown>0||(!deciduous.includes(id)&&id!=='tree-02-slender-pine')||!visibleCrown(record))return;

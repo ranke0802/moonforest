@@ -5,6 +5,8 @@ import {INSTRUCTOR_MODEL} from './seated-instructor-asset.js';
 import {applyMonsterToon} from '../monster-toon.js';
 import {attachCharacterOutlines} from '../character-outlines.js';
 import {applyNpcLook} from '../npc-look.js';
+import {prepareModelShaders} from '../boss-shader-warmup.js';
+import {createBossPreparation} from '../boss-preparation.js';
 
 // His chair and prostheses stay planted. Only the upper body can gesture.
 // Skinning has five joints; out of view the scene observer pauses sampling.
@@ -42,7 +44,7 @@ export function createSeatedInstructor(scene,load=loadOwnedModel,base=globalThis
   current.start(true);
   if(!visible)current.pause();
  }
- const settled=load(scene,new URL(INSTRUCTOR_MODEL,base)).then(asset=>{
+ const settled=load(scene,new URL(INSTRUCTOR_MODEL,base)).then(async asset=>{
   if(disposed){asset.dispose();return;}
   owned=asset;
   for(const node of asset.rootNodes)node.parent=root;
@@ -66,6 +68,13 @@ export function createSeatedInstructor(scene,load=loadOwnedModel,base=globalThis
     track.target=sampled;
    }
   }
+  // Build his body, chair and silhouette programs before `settled`: story.arrive keeps the arrival
+  // cover until the cast has settled. Without this the village arrival compiled them in play
+  // (2026-12-01 phone record: 4 programs, one 368 ms frame). A failed or cancelled preparation
+  // leaves ordinary compilation on first draw.
+  try{await prepareModelShaders(asset,{preparation:createBossPreparation({scene,isCurrent:()=>!disposed&&!scene.isDisposed})});}
+  catch(error){if(!disposed&&error?.name!=='AbortError')console.warn('[MoonForest 0.3] seated instructor shaders were not prepared',error);}
+  if(disposed)return;
   play();
   observer=scene.onBeforeRenderObservable.add(()=>{
    const now=performance.now();

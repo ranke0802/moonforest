@@ -2083,7 +2083,10 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    if(!started||disposed||!id)return null;if(castMap!==id)buildCast(id);
    // The cut pieces of Elena's fight (arms, rift) compile behind the loading picture in her cave.
    const cut=log.quest?.()?.id===ELENA_FIGHT.quest&&!log.isDone(ELENA_FIGHT.quest)?elenaFight.prepare(id):null,cast=castMap===id?castSettled:null;
-   return cut&&cast?Promise.all([cast,cut]).then(([settled])=>settled):cast??cut;
+   // The quest marks read this map's variant behind the same cover (2026-12-01: built in play, 48 ms).
+   let marks=null;try{if(createMarkers&&api.world?.scene){markers??=createMarkers(api.world.scene);marks=markers.warm?.()??null;}}catch{/* built on first use instead */}
+   const parts=[cast,cut,marks].filter(Boolean);
+   return parts.length>1?Promise.all(parts).then(([settled])=>settled):parts[0]??null;
   },
   inspect:()=>({sceneTime:scene.active?+scene.time.toFixed(2):null,driver:fallen.state,lift:lift.active?{x:lift.spot.x,z:lift.spot.z,count:lift.count}:null,started,mapId,cast:cast.map(member=>({id:member.npc.id,x:member.x,z:member.z})),near:near?.npc.id??null,quest:log.quest()?.id??null,step:log.step()?.id??null,objective:log.objective(),dialogue:dialogue.open,hint:coachState.index,guideVisible:guide.visual?.visible===true,guide:guide.key,guideAt:guide.key?{x:+guide.track.position.x.toFixed(1),z:+guide.track.position.z.toFixed(1)}:null,tips:[...tips.seen],tip:tips.showing?.id??null,justGuards:combatState.justCount}),
   dispose(){if(disposed)return;disposed=true;elenaFight.dispose();cinema(false);if(api.world?.ridingBlockers===castBlocks)api.world.ridingBlockers=null;hudSpace?.dispose();hudSpace=null;restoreSlowZoom();zoom.camera=null;cancelOpeningCast();cancelRaidWarning();api.onTownEvent?.(null);stopSleepPose();doc.removeEventListener('keydown',onKey,true);guide.visual?.dispose();guide.visual=null;clearCast();markers?.dispose();markers=null;api.setMapMarkers?.([]);dialogue.dispose();hud.dispose();},

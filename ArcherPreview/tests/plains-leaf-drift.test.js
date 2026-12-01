@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {NullEngine,Scene,Vector3,VertexBuffer} from '@babylonjs/core';
 import {createPlainsLeafDrift} from '../src/plains-leaf-drift.js';
+import {cameraRenderPass} from '../src/render-variant-state.js';
 
 test('a single bounded leaf batch follows live oak canopies, hides in combat and releases its owned resources',()=>{
   const engine=new NullEngine(),scene=new Scene(engine);
@@ -27,5 +28,25 @@ test('a single bounded leaf batch follows live oak canopies, hides in combat and
     tree.authoredSuppressed=false;tick();tick(new Vector3(30,0,0),true,1);assert.equal(mesh.isEnabled(),false);
     drift.dispose();assert.equal(scene.meshes.length,0);
     assert.equal(scene.textures.some(t=>t.name==='plains-oak-leaf'),false);
+  }finally{drift.dispose();scene.dispose();engine.dispose();}
+});
+
+test('warm builds the hidden batch and its program before the first gust, and the gust reuses that batch',async()=>{
+  const engine=new NullEngine(),scene=new Scene(engine);
+  const pos=new Vector3(0,0,0),oak='tree-01-round-oak';
+  const tree={root:{position:pos,isEnabled:()=>true},placement:{asset:oak,scale:.8},meshes:[{}]};
+  const prepared={recordsByAsset:new Map([[oak,[tree]]]),assets:new Map([[oak,{config:{height:9}}]])};
+  const drift=createPlainsLeafDrift({scene,touchDevice:true,terrain:{heightAt:()=>0},villagePrepared:prepared},{random:()=>.4});
+  try{
+    drift.warm();drift.warm();
+    assert.equal(scene.meshes.length,1);const mesh=scene.meshes[0];assert.equal(mesh.isEnabled(),false);
+    // NullEngine leaves raw textures unready; a browser uploads this 16x32 leaf at once.
+    mesh.material.diffuseTexture.getInternalTexture().isReady=true;
+    const ready=()=>mesh.subMeshes[0]._getDrawWrapper(cameraRenderPass(scene),false)?.effect?.isReady();
+    for(let i=0;i<200&&!ready();i++)await new Promise(resolve=>setTimeout(resolve,2));
+    assert.ok(ready(),'leaf program prepared while hidden');
+    for(let i=0;i<90;i++)drift.update(1/60,pos,true);
+    assert.equal(scene.meshes.length,1);assert.equal(scene.meshes[0],mesh);assert.ok(mesh.isEnabled());
+    drift.dispose();assert.equal(scene.meshes.length,0);assert.equal(scene.materials.some(m=>m.name==='plains-oak-leaves'),false);
   }finally{drift.dispose();scene.dispose();engine.dispose();}
 });

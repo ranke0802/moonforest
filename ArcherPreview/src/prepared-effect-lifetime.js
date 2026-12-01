@@ -2,12 +2,18 @@
 // shared program ownership. Hold one additional reference per mesh/effect,
 // never a scene/material/texture clone or an extra rendering pass.
 const engines=new WeakMap(),owners=new WeakMap();
-const OWNER_EFFECT_LIMIT=16,ENGINE_EFFECT_LIMIT=128;
+// 2026-12-01 phone record (15 min, forest/plains/village): 128 distinct pinned programs were full from
+// the first second and 540 retains were refused. A refused program is not kept, so the alpha wolf's
+// body was built again on every plains visit (25-141 ms a build), the defence goblins' weapon in play
+// (82 ms) and the adaptive no-shadow warm-up built variants that were dropped at the end of the frame.
+// A pin only adds a reference to a program a live mesh prepared; KEEP_LIMIT bounds what outlives them.
+const OWNER_EFFECT_LIMIT=16,ENGINE_EFFECT_LIMIT=256;
 // Programs prepared for actors stay after their owners are gone: monsters and people are disposed
 // with their map and stand there again on the next visit, and building the same program again took
 // 40-77 ms a time in play on a phone (S23 2026-11-22, 48 builds in 7 minutes). The engine keeps the
 // most recently prepared KEEP_LIMIT programs with one reference each; an older one is let go.
-const KEEP_LIMIT=96;
+const KEEP_LIMIT=160;
+export const PREPARED_EFFECT_LIMITS=Object.freeze({owner:OWNER_EFFECT_LIMIT,engine:ENGINE_EFFECT_LIMIT,keep:KEEP_LIMIT});
 const disposed=value=>value?.isDisposed===true||value?._isDisposed===true;
 
 function releasePin(pin){

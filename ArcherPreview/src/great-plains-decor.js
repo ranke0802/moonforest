@@ -30,6 +30,7 @@ export function configurePlainsDecor(world){
  const ambientLeaves=sceneryFeatureEnabled(world,'leaves');
  let leaves=null,disposed=false;const observer=scene.onDisposeObservable.addOnce(()=>dispose());
  const dispose=()=>{if(disposed)return;disposed=true;scene.onDisposeObservable.remove(observer);leaves?.dispose();river.dispose();for(const m of meshes)if(m!==river.mesh)m.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();};
+ if(ambientLeaves&&world.gameplayV03){leaves=createPlainsLeafDrift(world);leaves.warm();}
  world.plainsDecor={dispose,meshes,river,tick:seconds=>river.tick(seconds),strikeLeaves(record,point){
    if(disposed)return;
    leaves??=createPlainsLeafDrift(world);leaves.strike(record,point);

@@ -1,13 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {NullEngine,Scene,VertexBuffer} from '@babylonjs/core';
+import {NullEngine,Scene,StandardMaterial,VertexBuffer} from '@babylonjs/core';
 import {readMapContainer} from '../src/map-container.js';
 import {withResidentFaceRig} from '../src/v03/resident-face-models.js';
 import {CAST_ENTRIES} from '../src/v03/cast-catalog.js';
 import {NPCS,DIALOGUES} from '../src/v03/data/chapter1.js';
 import {createSeatedInstructor} from '../src/v03/seated-instructor.js';
 import {INSTRUCTOR_MODEL} from '../src/v03/seated-instructor-asset.js';
+import {cameraRenderPass} from '../src/render-variant-state.js';
 import {mapNavigation} from '../src/world.js';
 import {villagePlacements} from '../src/fixed-layouts.js';
 import {settlementPlacements} from '../src/v03/settlement-scenery.js';
@@ -76,10 +77,17 @@ test('the seated instructor has two native clips, five joints, two draws, a shar
   const groups=asset.animationGroups;
   assert.deepEqual(groups.map(g=>g.name),['Seated_Idle','Seated_Teach']);
   for(const group of groups){assert.equal(group.targetedAnimations.length,4);assert.ok(group.targetedAnimations.every(t=>t.target.name!=='Root'));}
+  // Stand-in paint for the stripped textures, so the body and chair draw like the shipped model.
+  for(const mesh of asset.meshes)if(mesh.getTotalVertices())mesh.material=new StandardMaterial(mesh.name+' paint',scene);
   const owned=new Set();
   const wrap={rootNodes:asset.rootNodes,animationGroups:groups,meshes:asset.meshes,own:material=>owned.add(material),dispose:()=>asset.dispose()};
   const visual=createSeatedInstructor(scene,async()=>wrap,'https://example.invalid/');
   visual.place(config.x,0,config.z,config.yaw);await visual.settled;
+  // 2026-12-01 phone record: these four programs were built in play on the village arrival (368 ms).
+  // `settled` holds the arrival cover, so the body, chair and both silhouettes are ready before it.
+  const pass=cameraRenderPass(scene),drawn=wrap.meshes.filter(m=>m.getTotalVertices()&&m.material);
+  assert.equal(drawn.length,4);
+  for(const mesh of drawn)for(const sub of mesh.subMeshes)assert.ok(sub._getDrawWrapper(pass,false)?.effect?.isReady(),mesh.name+' was not prepared before settled');
   const hulls=wrap.meshes.filter(m=>m.metadata?.moonforestOutline);
   assert.equal(hulls.length,2,'body and chair both get a silhouette');
   for(const shell of hulls){

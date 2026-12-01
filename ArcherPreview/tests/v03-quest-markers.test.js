@@ -22,3 +22,20 @@ test('a quest mark keeps its on-screen size when the camera comes near and is no
   mesh=look(12);assert.equal(mesh.scaling.x,1);assert.equal(mesh.isVisible,true,'back to normal when the camera moves away');
  }finally{markers.dispose();scene.dispose();engine.dispose();}
 });
+
+test('warm prepares the variant a mark draws with now, and again after a scene setting changes between maps',async()=>{
+ const {cameraRenderPass}=await import('../src/render-variant-state.js');
+ const engine=new NullEngine(),scene=new Scene(engine);new FreeCamera('eye',new Vector3(0,2,-10),scene);
+ const markers=createQuestMarkers(scene),pass=cameraRenderPass(scene);
+ const probes=()=>scene.meshes.filter(m=>m.name.startsWith('v03-marker-warm-'));
+ const markTexturesReady=()=>{for(const m of scene.materials)m.diffuseTexture?.getInternalTexture?.()&&(m.diffuseTexture.getInternalTexture().isReady=true);};
+ try{
+  const first=markers.warm(['?']);markTexturesReady();assert.equal(await first,true);
+  const [probe]=probes(),before=probe.subMeshes[0]._getDrawWrapper(pass,false)?.effect;
+  assert.ok(before?.isReady(),'the probe holds a ready program');
+  scene.imageProcessingConfiguration.toneMappingEnabled=!scene.imageProcessingConfiguration.toneMappingEnabled;
+  assert.equal(await markers.warm(['?']),true);assert.equal(probes().length,1,'the probe is reused');
+  const after=probe.subMeshes[0]._getDrawWrapper(pass,false)?.effect;
+  assert.ok(after?.isReady());assert.notEqual(after,before,'the changed scene setting is read again');
+ }finally{markers.dispose();scene.dispose();engine.dispose();}
+});

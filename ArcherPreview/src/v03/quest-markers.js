@@ -6,6 +6,7 @@ import {Texture} from '@babylonjs/core/Materials/Textures/texture.js';
 import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial.js';
 import {MeshBuilder} from '@babylonjs/core/Meshes/meshBuilder.js';
 import {Color3} from '@babylonjs/core/Maths/math.color.js';
+import {prepareModelShaders} from '../boss-shader-warmup.js';
 
 // Dot-style glyphs in the game's palette: moon gold "?" (a quest waits) and
 // pale moon teal "!" (report back). Blocky 5×7 shapes drawn at 8 px per dot
@@ -77,12 +78,21 @@ export function createQuestMarkers(scene){
   // The probe planes stay (disabled) until dispose: Babylon 9.31 counts an
   // effect's users and drops it with its last mesh, so a probe that is
   // disposed after compiling leaves nothing prepared (measured 2026-11-20).
+  // Each call reads the variant the probes would draw with now (story.arrive calls it behind every
+  // arrival cover): a scene setting that changes between maps changes the program, and the old
+  // forceCompilationAsync warm-up built a different one (2026-12-01 phone record: the elder's
+  // mark built in play on the village arrival, 48 ms). Already-ready probes cost a readiness read.
   warm(glyphs=['?','!','+']){
+   const meshes=[];
    for(const glyph of glyphs)try{
-    if(probes.has(glyph))continue;
-    const probe=MeshBuilder.CreatePlane('v03-marker-warm-'+GLYPH_NAMES[glyph],{width:.4,height:.4},scene);probe.isPickable=false;probe.setEnabled(false);probe.renderingGroupId=1;probe.billboardMode=7;
-    probes.set(glyph,probe);probe.material=material(glyph);void material(glyph).forceCompilationAsync(probe).catch(()=>{});
+    let probe=probes.get(glyph);
+    if(!probe){
+     probe=MeshBuilder.CreatePlane('v03-marker-warm-'+GLYPH_NAMES[glyph],{width:.4,height:.4},scene);probe.isPickable=false;probe.setEnabled(false);probe.renderingGroupId=1;probe.billboardMode=7;
+     probes.set(glyph,probe);probe.material=material(glyph);
+    }
+    meshes.push(probe);
    }catch{/* compiled on first use instead */}
+   return meshes.length?prepareModelShaders({meshes},{includeInstanceVariants:false}).then(()=>true,()=>false):Promise.resolve(false);
   },
   dispose(){this.clear();for(const probe of probes.values())probe.dispose();probes.clear();for(const glyph in materials){materials[glyph].diffuseTexture?.dispose();materials[glyph].dispose();}},
  };
