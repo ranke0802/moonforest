@@ -1157,7 +1157,7 @@ function updateHealthBars() {
   bossHealthBars.update(world.scene,world.v03?.story?.sceneActive?[]:boss.encounters,screenProjection,{playerPosition:actor?.position});
   const nearGiant=ready&&isV2()&&world.cave&&boss.playerHp>0&&boss.encounters.some(enemy=>enemy.active&&enemy.phase===2&&enemy.brain.hp>0&&enemy.renderVisible!==false&&enemy.fogVisible!==false&&Vector3.DistanceSquared(actor.position,enemy.actor.position)<=6.5*6.5);
   const markerClear=nearGiant&&cavePlayerMarkerClear(world.terrain,world.camera.globalPosition,actor.position);
-  playerHealthBar.update(world.scene,{visible:ready&&isV2()&&!world.firstPerson?.active,actor,head:playerHead,hp:boss.playerHp,maxHp:boss.playerMaxHp,stamina:controller?.stamina??100,maxStamina:controller?.maxStamina??100,marker:{enabled:nearGiant,clearToPlayer:markerClear,groundY:actor?world.terrain.heightAt(actor.position.x,actor.position.z):0}},screenProjection);
+  playerHealthBar.update(world.scene,{visible:ready&&isV2(),actor,head:playerHead,hp:boss.playerHp,maxHp:boss.playerMaxHp,stamina:controller?.stamina??100,maxStamina:controller?.maxStamina??100,marker:{enabled:nearGiant&&!world.firstPerson?.active,clearToPlayer:markerClear,groundY:actor?world.terrain.heightAt(actor.position.x,actor.position.z):0}},screenProjection);
 }
 
 function syncCaveFog(force=false){if(actor&&!actor.isDisposed())world.caveFog?.update(actor,elapsed,{force,encounters:boss?.encounters??[]});}
@@ -1553,7 +1553,7 @@ try {
   cameraPitch=new CameraPitch(world.camera,{warrior:isWarrior(),storage:equipmentStorage});
   world.firstPerson?.dispose();
   world.firstPerson=world.gameplayV03?createFirstPersonView({camera:world.camera,zoom:cameraZoom,storage:equipmentStorage,
-    getHead:()=>playerHead,getMeshes:()=>container?.meshes??[],allowed:firstPersonAllowed}):null;
+    getHead:()=>playerHead,getActor:()=>actor,getAction:()=>combatResult,getMeshes:()=>container?.meshes??[],allowed:firstPersonAllowed}):null;
   if(world.firstPerson){
     const mode=world.firstPerson,label=document.createElement('label'),toggle=document.createElement('input');
     toggle.type='checkbox';toggle.checked=mode.enabled;toggle.addEventListener('change',()=>mode.setEnabled(toggle.checked));
@@ -1585,6 +1585,7 @@ try {
     const target=args[6]??args[7];
     if(world.v03?.playing&&townServices&&(args[3]==='block'||args[3]==='player')&&townServices.economy.wearDefense(args[3]==='block'))boss.combat.defense=townServices.economy.defense;
     gameplayTrail()?.hit(world.mapId,args[3],target,boss?.playerHp,frameDiagnostics.enabled&&args[3]==='enemy'?{damage:args[1],weapon:townServices?.weaponMark()??null}:null);
+    if(args[3]==='block'&&args[7])world.firstPerson?.block(args[7].lastHit==='저스트 가드');
     world?.v03?.combatEvent?.(args[3],target,args[1],args[2]===true);
     if(!world.v03||(world.v03.playing&&!world.v03.story.sceneActive))damageNumbers.show(...args);
     if(!isWarrior()&&args[3]==='enemy')audio.play('arrow_hit',{position:args[0]});

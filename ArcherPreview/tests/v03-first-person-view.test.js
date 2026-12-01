@@ -135,17 +135,32 @@ test('the shipped shield and sword render on the left and right while the native
  map.customRenderFunction=(opaque,alpha,transparent,depth)=>{
   for(const list of [opaque,alpha,transparent,depth])for(let i=0;i<list.length;i++)shadowDraws.add(list.data[i].getMesh());
  };
- const view=createFirstPersonView({camera,getHead:()=>head,getMeshes:()=>asset.meshes});
+ const action={state:'idle',clipTime:0,guarding:false};
+ const view=createFirstPersonView({camera,getActor:()=>actor,getAction:()=>action,getHead:()=>head,getMeshes:()=>asset.meshes});
  const originalMasks=asset.meshes.map(mesh=>mesh.layerMask),count=scene.meshes.length;
- for(const [w,h] of [[1280,720],[720,1280]]){
+ for(const [w,h] of [[1280,720],[844,390],[720,1280]]){
   // NullEngine's dimensions come from its options rather than a canvas.
   engine._options.renderWidth=w;engine._options.renderHeight=h;
   const viewport=new Viewport(0,0,w,h);
-  assert.ok(view.zoom(.7));assert.equal(scene.meshes.length,count+4);
+  assert.ok(view.zoom(.7));assert.equal(scene.meshes.length,count+6);
+  for(const side of ['Left','Right']){
+   const forearm=scene.getMeshByName('first-person '+side+' forearm');
+   assert.ok(forearm?.getTotalVertices()>20);assert.ok(asset.skeletons.includes(forearm.skeleton));
+  }
   for(const state of ['idle','run','slash','attack','shieldPush']){
+   action.state=state;action.clipTime=.32;
    animator.transition(state,{clipTime:.32,actionId:state,blendDuration:0});animator.update(.016);scene.render();
    const eye=view.update(1);camera.setTarget(eye,false,false,true);
    camera.getViewMatrix(true);camera.getProjectionMatrix(true);scene.updateTransformMatrix(true);camera.computeWorldMatrix(true);
+   for(const side of ['Left','Right']){
+    const arm=scene.getMeshByName('first-person '+side+' forearm'),skinned=arm.getPositionData(true,false);
+    const matrix=arm.computeWorldMatrix(true);let visible=0;
+    for(let i=0;i<skinned.length;i+=21){
+     const p=Vector3.Project(Vector3.FromArray(skinned,i),matrix,scene.getTransformMatrix(),viewport);
+     if(p.z>0&&p.z<1&&p.y>=0&&p.y<h&&p.x>=0&&p.x<w)visible++;
+    }
+    assert.ok(visible>=15,side+' forearm projects inside '+w+'x'+h+' during '+state);
+   }
    for(const name of ['Bunnyguard_Shield','Golden_Oathblade']){
     const source=scene.getMeshByName(name),display=scene.getMeshByName('first-person '+name);
     assert.equal(source.layerMask,0);assert.equal(display.geometry,source.geometry);assert.equal(display.material,source.material);
@@ -159,10 +174,25 @@ test('the shipped shield and sword render on the left and right while the native
     assert.ok(onSide>25,name+' at '+w+'x'+h+' during '+state);
    }
   }
+  const blade=scene.getMeshByName('first-person Golden_Oathblade'),shield=scene.getMeshByName('first-person Bunnyguard_Shield');
+  action.state='slash';action.clipTime=.32;view.update(1);const wind=blade.position.x;
+  action.clipTime=.68;const eyeHeight=view.update(1).y;
+  assert.ok(wind-blade.position.x>.1,'the cut visibly crosses toward center');
+  assert.ok(eyeHeight>1.41&&eyeHeight<1.51,'eye stays at standing height through contact');
+  action.state='idle';action.guarding=false;view.update(1);const rest=shield.position.y;
+  action.guarding=true;view.update(1);const held=shield.position.y;
+  assert.ok(held>rest+.09);view.update(1);assert.ok(Math.abs(held-shield.position.y)<.001);
+  view.block();view.update(1/60);assert.ok(shield.position.y<held-.01,'impact recoil during guard');
+  action.guarding=false;
+  const chain=new TransformNode('chain fixture',scene);chain.parent=view.hand;
   shadowDraws.clear();map.render(false,false);
   for(const mesh of casters)assert.ok(shadowDraws.has(mesh),mesh.name+' in the shadow pass');
   assert.equal(shadowDraws.size,casters.length);assert.ok(head.scaling.equalsWithEpsilon(scale));
   view.exit();assert.equal(scene.meshes.length,count);
+  assert.equal(chain.isDisposed(),false);assert.equal(chain.parent,null);chain.dispose();
   assert.deepEqual(asset.meshes.map(mesh=>mesh.layerMask),originalMasks);
  }
+ const geometryCount=scene.geometries.length,nodesCount=scene.transformNodes.length;
+ for(let i=0;i<20;i++){assert.ok(view.zoom(.7));view.update(.016);view.exit();}
+ assert.deepEqual([scene.meshes.length,scene.geometries.length,scene.transformNodes.length],[count,geometryCount,nodesCount]);
 });

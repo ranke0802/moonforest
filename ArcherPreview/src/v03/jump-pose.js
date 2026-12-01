@@ -85,6 +85,7 @@ const dustVertex=`
   uniform mat4 worldViewProjection;
   uniform float age;
   uniform float strength;
+  uniform float rubble;
   varying vec3 dustWorld;
   varying float dustAlpha;
   void main(){
@@ -95,7 +96,12 @@ const dustVertex=`
     p.xz*=mix(0.35,1.0,grow)*mix(0.9,1.0,clump);
     p.y=ring*(0.06+0.30*grow)*strength*clump;
     float fade=(1.0-age)*(1.0-age);
-    dustAlpha=fade*sin(ring*3.14159265)*0.42*clump;
+    if(rubble>0.0){
+      float lobe=0.74+0.16*cos(uv.x*37.699+age*0.8)+0.1*cos(uv.x*18.850-age*1.5);
+      p.xz*=lobe;
+      p.y=(0.08+sin(ring*2.3)*grow*lobe)*strength;
+    }
+    dustAlpha=fade*sin(ring*3.14159265)*mix(0.42,0.72,rubble)*clump;
     dustWorld=(world*vec4(p,1.0)).xyz;
     gl_Position=worldViewProjection*vec4(p,1.0);
   }`;
@@ -116,39 +122,57 @@ function dustGeometry(){
   for(let r=0;r<rows.length-1;r++)for(let i=0;i<DUST_SEGMENTS;i++){const a=r*stride+i,b=a+1,c=a+stride,d=c+1;indices.push(a,c,b,b,c,d);}
   const data=new VertexData();data.positions=positions;data.uvs=uvs;data.indices=indices;return data;
 }
-export function jumpDust(scene){
-  let dust=dustByScene.get(scene);if(dust)return dust;
-  const mesh=new Mesh('v03-jump-dust',scene);dustGeometry().applyToMesh(mesh);
-  mesh.setBoundingInfo(new BoundingInfo(new Vector3(-1.2,-.1,-1.2),new Vector3(1.2,.6,1.2)));
-  const material=new ShaderMaterial('v03-jump-dust',scene,{vertexSource:dustVertex,fragmentSource:dustFragment},{
-    attributes:['position','uv'],uniforms:['world','worldViewProjection','age','strength','caveFogRect','caveFogActive','caveFogOrigin'],samplers:['caveFogMap'],needAlphaBlending:true});
+function createGroundDust(scene,rubble=false,geometry=null){
+  const name=rubble?'v03-rubble-dust':'v03-jump-dust';
+  const mesh=new Mesh(name,scene);
+  if(geometry)geometry.applyToMesh(mesh);else dustGeometry().applyToMesh(mesh);
+  mesh.setBoundingInfo(new BoundingInfo(new Vector3(-1.2,-.1,-1.2),new Vector3(1.2,rubble?2:.6,1.2)));
+  const material=new ShaderMaterial(name,scene,{vertexSource:dustVertex,fragmentSource:dustFragment},{
+    attributes:['position','uv'],uniforms:['world','worldViewProjection','age','strength','rubble','caveFogRect','caveFogActive','caveFogOrigin'],samplers:['caveFogMap'],needAlphaBlending:true});
   material.backFaceCulling=false;material.disableDepthWrite=true;material.alphaMode=Constants.ALPHA_COMBINE;
   bindCaveFogMaterial(scene,material);material.onBindObservable.add(()=>bindCaveFogMaterial(scene,material,material._activeEffect));
+  material.setFloat('rubble',rubble?1:0);
   mesh.material=material;mesh.isPickable=false;mesh.receiveShadows=false;mesh.setEnabled(false);
   let time=-1,ready=false,disposed=false;
   // Prepared at creation (the player's loading), never on the first landing.
   prepareModelShaders({meshes:[mesh]},{includeInstanceVariants:false,keepPrograms:false}).then(()=>{ready=!disposed;},error=>{if(!disposed)console.warn('[MoonForest 0.3] jump dust unavailable',error);});
-  dust={
+  return {
     mesh,
     puff(x,y,z,strength=1){
       if(!ready||disposed)return false;
-      mesh.position.set(x,y+.02,z);const size=.9+.5*Math.min(1.4,strength);mesh.scaling.set(size,1,size);
+      mesh.position.set(x,y+.02,z);
+      const size=rubble?Math.min(3.5,1.65+strength):.9+.5*Math.min(1.4,strength);
+      mesh.scaling.set(size,1,rubble?size*.86:size);
       material.setFloat('strength',Math.min(1.4,strength));material.setFloat('age',0);time=0;
       if(!mesh.isEnabled(false))mesh.setEnabled(true);return true;
     },
     update(dt){
       if(time<0||disposed)return;
       time+=Number.isFinite(dt)?Math.max(0,Math.min(.1,dt)):0;
-      const age=time/DUST_SECONDS;
+      const age=time/(rubble ? .85 : DUST_SECONDS);
       if(age>=1){time=-1;mesh.setEnabled(false);return;}
       material.setFloat('age',age);
     },
     clear(){time=-1;if(mesh.isEnabled(false))mesh.setEnabled(false);},
     get active(){return time>=0;},
     get ready(){return ready;},
-    dispose(){if(disposed)return;disposed=true;dustByScene.delete(scene);mesh.dispose();material.dispose();},
+    dispose(){if(disposed)return;disposed=true;if(!rubble)dustByScene.delete(scene);mesh.dispose();material.dispose();},
   };
-  dustByScene.set(scene,dust);
+}
+
+export function createRubbleDust(scene){
+  const first=createGroundDust(scene,true);
+  const slots=[first,createGroundDust(scene,true,first.mesh.geometry),createGroundDust(scene,true,first.mesh.geometry)];
+  let cursor=0;
+  return {
+    land(x,y,z,strength){const slot=slots[cursor];cursor=(cursor+1)%slots.length;slot.puff(x,y,z,strength);},
+    update(dt){for(const slot of slots)if(slot.active)slot.update(dt);},
+    dispose(){for(const slot of slots)slot.dispose();},
+  };
+}
+export function jumpDust(scene){
+  let dust=dustByScene.get(scene);if(dust)return dust;
+  dust=createGroundDust(scene);dustByScene.set(scene,dust);
   scene.onDisposeObservable?.addOnce(()=>dust.dispose());
   return dust;
 }

@@ -1,4 +1,5 @@
 import {MaterialPluginBase,VertexBuffer} from '@babylonjs/core';
+import {firstPersonCut,firstPersonEnemy,firstPersonFlashes} from './first-person-surface.js';
 import {CHARACTER_STYLE_DEFAULTS} from './character-style-settings.js';
 
 const scenes=new WeakMap(),surfacePlugins=new WeakMap(),inkPlugins=new WeakMap();
@@ -42,16 +43,19 @@ export function registerCharacterInk(mesh,group){
 export class CharacterSurfaceStyle extends MaterialPluginBase{
   constructor(material){super(material,'MoonforestCharacterStyle',335,{MOONFOREST_CHARACTER_STYLE:true},true,false);this.doNotSerialize=true;this.registerForExtraEvents=true;this._enable(true);}
   getClassName(){return 'MoonforestCharacterSurfaceStyle';}
-  getUniforms(){return {ubo:[{name:'characterPaint',size:2,type:'vec2'}],fragment:'uniform vec2 characterPaint;'};}
+  getUniforms(){return {ubo:[{name:'characterPaint',size:2,type:'vec2'},{name:'firstPersonNear',size:1,type:'float'},{name:'firstPersonFlash',size:1,type:'float'}],fragment:'uniform vec2 characterPaint; uniform float firstPersonNear; uniform float firstPersonFlash;'};}
   hardBindForSubMesh(buffer,_scene,_engine,subMesh){
     const mesh=subMesh.getRenderingMesh(),style=mesh.metadata?.elenaInlineFlash?neutral:characterStyleFor(mesh);
     const boss=mesh.metadata?.characterStyleGroup==='boss'&&!mesh.metadata?.elenaInlineFlash;
     // Other monsters predate Elena's painted bands. The common default must be
     // neutral on their approved surface; only adjustments add extra crease ink.
     const drawInterior=interiorLines&&style.internal&&!mesh.metadata?.exteriorInkOnly;
+    const near=firstPersonEnemy(mesh);
+    buffer.updateFloat('firstPersonNear',near?1:0);
+    buffer.updateFloat('firstPersonFlash',near&&!mesh.metadata?.elenaInlineFlash?(firstPersonFlashes.get(mesh)??0):0);
     buffer.updateFloat2('characterPaint',style.brightness/(boss?1.35:1),drawInterior?Math.max(0,style.internalStrength-(boss ? .2 : 0)):0);
   }
-  getCustomCode(type){if(type!=='fragment')return null;return {CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION:`
+  getCustomCode(type){if(type!=='fragment')return null;return {CUSTOM_FRAGMENT_MAIN_BEGIN:firstPersonCut,CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR:'finalColor.rgb = mix(finalColor.rgb, vec3(1.0), firstPersonFlash);',CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION:`
     float characterPaintFactor = characterPaint.x;
     if (characterPaint.y > 0.0) {
       float characterCrease = clamp(length(fwidth(normalW))*2.0,0.0,1.0);
@@ -68,9 +72,10 @@ export class CharacterSurfaceStyle extends MaterialPluginBase{
 export class AuthoredCharacterInk extends MaterialPluginBase{
   constructor(material){super(material,'MoonforestAuthoredInk',340,{MOONFOREST_AUTHORED_INK:true},true,false);this.doNotSerialize=true;this.registerForExtraEvents=true;this._enable(true);}
   getClassName(){return 'MoonforestAuthoredCharacterInk';}
-  getUniforms(){return {ubo:[{name:'characterInk',size:4,type:'vec4'}],vertex:'uniform vec4 characterInk;',fragment:'uniform vec4 characterInk;'};}
+  getUniforms(){return {ubo:[{name:'characterInk',size:4,type:'vec4'},{name:'firstPersonNear',size:1,type:'float'}],vertex:'uniform vec4 characterInk;',fragment:'uniform vec4 characterInk; uniform float firstPersonNear;'};}
   hardBindForSubMesh(buffer,_scene,engine,subMesh){
     const mesh=subMesh.getRenderingMesh(),style=characterStyleFor(mesh),canvas=engine.getRenderingCanvas();
+    buffer.updateFloat('firstPersonNear',firstPersonEnemy(mesh)?1:0);
     buffer.updateFloat4('characterInk',style.outlineWidth*(mesh.metadata.characterInkNormalSign??-1),style.outline?1:0,canvas?.clientWidth||engine.getRenderWidth(),canvas?.clientHeight||engine.getRenderHeight());
   }
   getCustomCode(type){if(type==='vertex')return {CUSTOM_VERTEX_MAIN_END:`
@@ -82,7 +87,7 @@ export class AuthoredCharacterInk extends MaterialPluginBase{
       if (dot(inkDelta,inkDelta) > .000001) gl_Position.xy += normalize(inkDelta)*characterInk.x*2.0/characterInk.zw*gl_Position.w;
     }
     #endif
-  `};if(type==='fragment')return {CUSTOM_FRAGMENT_MAIN_BEGIN:'if (characterInk.y < .5) discard;'};return null;}
+  `};if(type==='fragment')return {CUSTOM_FRAGMENT_MAIN_BEGIN:firstPersonCut+'\nif (characterInk.y < .5) discard;'};return null;}
 }
 export function applyCharacterSurfaceStyle(asset,group){
   for(const mesh of asset.meshes){

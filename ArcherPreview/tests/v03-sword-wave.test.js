@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {FreeCamera,NullEngine,Scene,Vector3} from '@babylonjs/core';
+import {heavyImpacts} from '../src/v03/heavy-impact.js';
 import {createDestruction} from '../src/v03/destruction.js';
 import {DESTRUCTIBLES} from '../src/v03/data/destructibles.js';
 import {createSwordWave,WAVE_VERTICES,WAVE_INDICES} from '../src/v03/sword-wave.js';
@@ -53,6 +54,34 @@ function swing(wave,state,actionId,times,{feet=feet0,heading=0,level=1,bonus=0,b
  return fired;
 }
 const frames=(from,to,step=.03)=>{const out=[];for(let t=from;t<=to+1e-9;t+=step)out.push(+t.toFixed(4));return out;};
+
+test('a normal heavy volley pushes the struck monster into standing scenery and persists its destruction',async t=>{
+ for(const kind of ['tree','boulder','stone'])for(const enabled of [false,true]){
+  const target=DESTRUCTIBLES.find(d=>d.kind===kind&&d.mapId==='great-plains');
+  const mob=foe(target.x,target.z-2.3,{kind:'gray-wolf',hp:999});
+  mob.knockVelocity=new Vector3();
+  const obstacle={id:target.id,x:target.x,z:target.z,radius:.4,height:2};
+  const navigation=new VillageNavigation(kind==='stone'?[]:[obstacle]);
+  const record={placement:{id:target.id},meshes:[{}],min:{x:target.x-.4,y:0,z:target.z-.4},max:{x:target.x+.4,y:2,z:target.z+.4}};
+  const world=mob.world={ground:{},mapId:target.mapId,navigation,heavyImpacts,terrain:{heightAt:()=>0},villagePrepared:{records:[record]}};
+  const broken=[],contacts=[];
+  world.onHeavyBodyContact=p=>contacts.push(p);
+  world.destruction=createDestruction(world,{progress:{has:()=>false,destroy:(_,id)=>broken.push(id)},publish:()=>true,
+   visualFactory:()=>({prepare:async()=>true,collapse:()=>true,update(){},dispose(){}})});
+  world.destruction.enter();world.destruction.setEnabled(enabled);t.after(()=>world.destruction.dispose());
+  const f=fixture({foes:[mob],navigation:()=>navigation,scenery:()=>world.destruction});t.after(()=>f.dispose());await f.wave.preparation;
+  const marks=[];
+  mob.hurtCapsules=()=>[{points:[[mob.actor.position.x,.3,mob.actor.position.z],[mob.actor.position.x,1.25,mob.actor.position.z]],radius:.45}];
+  mob.onDamage=()=>{const p=f.wave.contact;marks.push(p.clone());assert.ok(p.z<mob.actor.position.z);assert.ok(p.y>=.3&&p.y<=1.7);};
+  // The prop lies beyond the volley itself. Only the moving body can break it.
+  const feet={x:target.x,y:0,z:target.z-8.3};
+  assert.equal(swing(f.wave,'judgment',9,[0,.95],{feet,level:1}),3);
+  for(let frame=0;frame<60;frame++){f.wave.update(1/60);heavyImpacts.update(mob,1/60);}
+  assert.ok(marks.length>0);assert.equal(f.wave.contact,null);assert.ok(mob.actor.position.z>target.z-2);
+  assert.deepEqual(broken,enabled?[target.id]:[],kind+' destruction option '+enabled);
+  if(enabled)assert.ok(contacts.length>0);
+ }
+});
 
 test('the skill: a fifth passive, five ranks, five languages; an older record loads it unlearned',()=>{
  assert.equal(PASSIVE_LIMITS.swordWave,SWORD_WAVE_MAX);assert.equal(SWORD_WAVE_MAX,5);

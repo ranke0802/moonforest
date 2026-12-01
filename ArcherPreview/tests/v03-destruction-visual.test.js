@@ -60,6 +60,8 @@ for (const d of DESTRUCTIBLES) test(d.kind+' cuts the shipped textured surface, 
   const {world,record,paint}=await fixture(t,d), {scene}=world;
   // Save restore may suppress the original before its LOD finishes installing.
   record.root.setEnabled(false);
+  const landings=[];
+  world.destruction={landDust:(x,y,z)=>landings.push({x,y,z})};
   const visual=createDestructionVisual(world);
   t.after(()=>visual.dispose());
   const before=[scene.meshes.length,scene.geometries.length,scene.materials.length,scene.textures.length,scene.transformNodes.length];
@@ -86,7 +88,11 @@ for (const d of DESTRUCTIBLES) test(d.kind+' cuts the shipped textured surface, 
   assert.ok(originals/sourcePoints.size>.98,'actual painted vertices and UVs survive the placement rotation and glTF handedness');
   visual.update(.26);
   assert.ok(pieces.some(p=>Math.abs(p.rotationQuaternion.w-1)>.00001));
-  visual.update(2);
+  assert.equal(landings.length,0,'dust waits for a surface to touch down');
+  for(let tick=0;tick<120;tick++)visual.update(1/60);
+  const expectedLandings=['house','cave-wall'].includes(d.kind)?3:0;
+  assert.equal(landings.length,expectedLandings);
+  for(const p of landings)assert.equal(p.y,world.terrain.heightAt(p.x,p.z));
   const inv=owner.computeWorldMatrix(true).clone().invert();
   const blockers=visual.getBlockers(record);
   assert.ok(['stone','fence','cart'].includes(d.kind)?blockers.length===0:blockers.length>0);
@@ -139,6 +145,7 @@ for (const d of DESTRUCTIBLES) test(d.kind+' cuts the shipped textured surface, 
   assert.equal(await restore.prepare(record,d),true);
   assert.equal(record.root.isEnabled(),false);
   assert.equal(restore.collapse(record,d,{x:0,z:1},true),true);
+  restore.update(2);assert.equal(landings.length,expectedLandings,'restoring never replays impact dust');
   const again=scene.getTransformNodeByName('wreck-'+d.id).getChildMeshes();
   again.forEach((m,i)=>assert.deepEqual([...m.computeWorldMatrix(true).m],witness[i]));
   restore.dispose();

@@ -401,23 +401,53 @@ export function createSwordWave({scene,navigation=null,ground=()=>NaN,clear=()=>
    if(!best)break;
    if(w.struckCount<w.struck.length)w.struck[w.struckCount++]=best;
    if(best===w.target)w.target=null;
-   const outcome=cut(best,w);
+   const outcome=cut(best,w,bestAlong,bestRadius);
    if(outcome==='blocked'){w.surface=null;w.blocked=true;w.end=Math.max(w.start,Math.min(w.end,bestAlong-bestRadius));w.along=Math.min(w.along,w.end);return;}
    // Its last foe: it cuts through and fades there (no burst, even if a wall lay further on).
    if(outcome==='hit'&&--w.hitsLeft===0){w.surface=null;w.blocked=false;w.end=Math.max(w.start,Math.min(w.end,bestAlong));return;}
   }
  }
- function cut(e,w){
+ // Resolve the visible contact against the posed hurt capsules after the existing hit test.
+ // The crescent may hit well to the side of its centre or below a tall enemy's head.
+ const touch=new Vector3(),waveDirection=new Vector3();
+ function contactPoint(e,w,along,radius){
+  const p=e.actor.position,side=(p.x-w.ox)*w.px+(p.z-w.oz)*w.pz;
+  const offset=Math.max(-w.reach,Math.min(w.reach,side)),front=along-radius;
+  const x=w.ox+w.fx*front+w.px*offset,z=w.oz+w.fz*front+w.pz*offset;
+  const y=heightAt(w,along)+w.lift+(Math.abs(w.cos)>.25?offset*w.sin/(w.cos*w.width):0);
+  touch.set(x,Math.max(p.y+.05,Math.min(p.y+(e.height??1.8),y)),z);
+  let best=Infinity;
+  // A partially streamed rig can have a torso before every named bone is bound.
+  let capsules;
+  try{capsules=e.hurtCapsules?.();}catch{return;}
+  if(!capsules)return;
+  for(const cap of capsules){
+   const a=cap.points?.[0],b=cap.points?.[1];if(!a||!b)continue;
+   const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2];
+   const t=unit(((x-a[0])*dx+(y-a[1])*dy+(z-a[2])*dz)/(dx*dx+dy*dy+dz*dz||1));
+   const cx=a[0]+dx*t,cy=a[1]+dy*t,cz=a[2]+dz*t;
+   const distance=Math.hypot(x-cx,y-cy,z-cz),r=cap.radius??0,gap=Math.abs(distance-r);
+   if(gap>=best)continue;
+   best=gap;
+   if(distance>.0001)touch.set(cx+(x-cx)*r/distance,cy+(y-cy)*r/distance,cz+(z-cz)*r/distance);
+   else touch.set(cx-w.fx*r,cy,cz-w.fz*r);
+  }
+ }
+ function cut(e,w,along,radius){
   const brain=e.brain;
   // A raised guard stops the wave; a foe already dodging lets it pass.
   if(brain.defense)return brain.defense==='block'?'blocked':'passed';
   striking=true;firstStrike=w.hits===0;
   try{
    if(!brain.hit(w.hit))return 'passed';
+   contactPoint(e,w,along,radius);
    w.hits++;stats.hits++;
    const alive=brain.hp>0,light=lightHit();
    if(!alive)stats.kills++;
-   if(alive&&light&&!light.skip?.includes(e.kind)&&brain.mode!=='down'&&!brain.unflinching)e.knockVelocity?.set(w.fx*PUSH,0,w.fz*PUSH);
+   if(alive&&e.world?.heavyImpacts?.wave){
+    waveDirection.set(w.fx,0,w.fz);
+    e.world.heavyImpacts.wave(e,waveDirection,w.heavy);
+   }else if(alive&&light&&!light.skip?.includes(e.kind)&&brain.mode!=='down'&&!brain.unflinching)e.knockVelocity?.set(w.fx*PUSH,0,w.fz*PUSH);
    if(alive)e.animator?.reactToHit?.();
    e.hitCount=(e.hitCount??0)+1;
    applyHitFlash(e.asset?.meshes,brain.flash,brain.flashDuration);
@@ -477,6 +507,7 @@ export function createSwordWave({scene,navigation=null,ground=()=>NaN,clear=()=>
   // that foe is the wave's first.
   get striking(){return striking;},
   get firstStrike(){return firstStrike;},
+  get contact(){return striking?touch:null;},
   // Every warrior frame after the strike sample (boot.strikeFrame): fires at each swing's contact moment.
   // level: the skill's rank (0: nothing); attackBonus: the sword's attack added to the swing's damage.
   strike(result,blade,feet,heading,level,attackBonus=0,strikeLift=0){

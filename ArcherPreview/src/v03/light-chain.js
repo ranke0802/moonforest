@@ -243,9 +243,9 @@ export function pickChainTarget({origin,yaw,lock=null,foes=[],sight=()=>true,fin
 }
 // Opposite impulses preserve the horizontal centre of mass. The same eased progress must be
 // applied to both endpoints each frame. A body blocked by navigation stops on its own side.
-export function planPull({player,foe,playerRadius=.34,foeRadius=.5,playerWeight=CHAIN_PLAYER_KG,foeWeight,anchored=false,rules=CHAIN_RULES}){
+export function planPull({player,foe,playerRadius=.34,foeRadius=.5,playerWeight=CHAIN_PLAYER_KG,foeWeight,anchored=false,viewGap=0,rules=CHAIN_RULES}){
  const dx=foe.x-player.x,dz=foe.z-player.z,d=hyp(dx,dz);
- const gap=Math.max(anchored?rules.zipTo:rules.meetGap,playerRadius+foeRadius+.15);
+ const gap=Math.max(anchored?rules.zipTo:rules.meetGap,playerRadius+foeRadius+.15,viewGap);
  const closable=d>gap?(d-gap)/d:0;
  const playerShare=anchored?1:foeWeight/(playerWeight+foeWeight);
  const advance=closable*playerShare,retreat=closable*(1-playerShare);
@@ -334,7 +334,7 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
  function bindHand(){
   const node=getHand?.()??null;
   if(node!==shieldHand){restoreShield();scanShield(node);}
-  keepShieldHidden();visual?.bindHand(node);
+  keepShieldHidden();visual?.bindHand(world()?.firstPerson?.hand??node);
  }
  function ensureVisual(){
   if(!visual&&scene&&!scene.isDisposed){
@@ -485,7 +485,8 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
    if(!(foe?.brain?.hp>0)||foe.active===false){letLineGo(line);return;}
    const p=foe.actor.position;
    const plan=planPull({player:player.position,foe:p,playerRadius:playerRadius(),foeRadius:foe.radius??.5,
-    foeWeight:foeWeight(foe),anchored:line.anchored,rules});
+    foeWeight:foeWeight(foe),anchored:line.anchored,rules,
+    viewGap:w?.firstPerson?.active?(foe.radius??.5)+Math.min(1.25,.5+foeHoldHeight(foe)*.42):0});
    line.mover=plan.mover;
    const foeTravel=hyp(plan.foeTo.x-p.x,plan.foeTo.z-p.z),playerTravel=hyp(plan.playerTo.x-player.position.x,plan.playerTo.z-player.position.z);
    const duration=Math.max(rules.minMove,Math.min(rules.maxMove,Math.max(foeTravel/rules.pullSpeed,playerTravel/rules.zipSpeed)));
@@ -646,7 +647,8 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
   let any=rings.phase!=='off';
   for(let i=0;i<lines.length&&!any;i++)if(lines[i].phase!=='idle'&&lines[i].phase!=='throw')any=true;
   if(!any){visual.hide();return;}
-  handPosition(drawHand);
+  const grip=world()?.firstPerson?.hand;
+  if(grip){grip.computeWorldMatrix(true);drawHand.copyFrom(grip.absolutePosition);}else handPosition(drawHand);
   visual.begin();let glow=.35;lastLength=0;
   for(let i=0;i<lines.length;i++){
    const line=lines[i],phase=line.phase;if(phase==='idle'||phase==='throw')continue;

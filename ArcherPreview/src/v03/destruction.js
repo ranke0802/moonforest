@@ -1,4 +1,5 @@
 import {placementKind,placedDescriptor,placementIndex,obstacleOwner} from './placed-destruction.js';
+import {createRubbleDust} from './jump-pose.js';
 import {placedRubble} from './placed-rubble.js';
 import {DESTRUCTIBLES} from './data/destructibles.js';
 import {createDestructionProgress} from './destruction-progress.js';
@@ -6,6 +7,7 @@ import {createDestructionVisual} from './destruction-visual.js';
 import {applyDestroyed,setDestructionHidden,cancelCaveDebris} from './destruction-world.js';
 import {obstacleClearance,sweepObstacle} from '../village-collision.js';
 
+const stormBreakable=kind=>kind==='tree'||kind==='stone'||kind==='boulder';
 const health=Object.freeze({foliage:1,prop:2,house:8,fence:3,cart:5,tree:3,stone:2,boulder:5,'cave-wall':6});
 
 // A shockwave reaches the near face of a solid. Its own blocker is the surface we want
@@ -118,7 +120,7 @@ export function createDestruction(world,{storage,preferences,onNavigationChanged
   function leave(){
     const map=current;current=null;
     if(map?.id==='witch-cave')cancelCaveDebris(map.worldVisit);
-    map?.rubble.dispose();map?.visual.dispose();
+    map?.dust?.dispose();map?.rubble.dispose();map?.visual.dispose();
   }
 
   function enter(){
@@ -138,7 +140,7 @@ export function createDestruction(world,{storage,preferences,onNavigationChanged
       if(progress.placed.has(world.mapId,p.id))destroyed.add(p.id);
     }
     const map=current={id:world.mapId,worldVisit:{ground:world.ground},entries,index:placementIndex(),waveNav:null,destroyed,open:new Set(destroyed),blockers:new Map(),
-      visual:visualFactory(world),rubble:placedRubble(world),initializing:true};
+      visual:visualFactory(world),rubble:placedRubble(world),dust:world.scene?.getEngine?createRubbleDust(world.scene):null,initializing:true};
     for(const record of world.villagePrepared?.records??[])recordInstalled(record);
     for(const record of world.authoredPlacements?.records?.values()??[])recordInstalled(record);
     for(const record of world.questDestructionRecords??[])recordInstalled(record);
@@ -152,7 +154,7 @@ export function createDestruction(world,{storage,preferences,onNavigationChanged
     for(const entry of map.entries.values())entry.colliders.length=0;
     for(const obstacle of nav?.obstacles??[])map.entries.get(obstacleOwner(obstacle,map.entries))?.colliders.push(obstacle);
   }
-  const nearby=[],waveNearby=[],blastNearby=[];
+  const nearby=[],waveNearby=[],blastNearby=[],bodyNearby=[];
   function available(entry){
     const r=entry?.record;
     return r&&!r.authoredSuppressed&&!r.root?.isDisposed?.()&&r.root?.isEnabled?.()!==false;
@@ -291,13 +293,29 @@ export function createDestruction(world,{storage,preferences,onNavigationChanged
       if(contactPoint)world.v03?.surfaceImpact?.(contactPoint,heavy,!broken);
       return heavy||broken;
     },
-    bodyImpact({obstacle,position,strength}){
+    waveBodyContact(from,delta,radius,y){
+      const map=current;if(!enabled||!map||map.id!==world.mapId)return null;
+      cacheColliders(map,world.navigation);
+      const x=from.x+delta.x,z=from.z+delta.z;
+      const list=map.index.query(Math.min(x,from.x)-radius,Math.min(z,from.z)-radius,Math.max(x,from.x)+radius,Math.max(z,from.z)+radius,bodyNearby);
+      let first=null;
+      for(const entry of list){
+        // Ordinary movement already sweeps solids; include low painted stones with no navigation obstacle.
+        if(entry.colliders.length||map.destroyed.has(entry.target.id)||!available(entry)||
+          !stormBreakable(entry.target.kind)||entry.record.max.y<y-.05||entry.record.min.y>y+radius*2)continue;
+        const hit=sweepObstacle(from,delta,entry.fallback,radius);
+        if(hit&&(!first||hit.time<first.time))first={...hit,obstacle:entry.fallback};
+      }
+      return first;
+    },
+    bodyImpact({obstacle,position,strength,wave}){
       if(!enabled)return false;
       const map=current,id=obstacle?.id;
       if(!map||map.id!==world.mapId||!id||!position||!Number.isFinite(strength)||strength<2.5)return false;
       const entry=map.entries.get(obstacleOwner(obstacle,map.entries));
       if(!entry?.record)return false;
-      return strike(map,entry,null,strength>=8?4:strength>=5?3:1,position);
+      const breaks=wave==='storm'&&stormBreakable(entry.target.kind);
+      return strike(map,entry,null,breaks?health[entry.target.kind]:strength>=8?4:strength>=5?3:1,position);
     },
     impact(sample){
       if(!enabled)return;
@@ -316,7 +334,8 @@ export function createDestruction(world,{storage,preferences,onNavigationChanged
         }
       }}finally{map.batching=false;if(map.dirty){map.dirty=false;publishState(map);}}
     },
-    update(dt){current?.visual.update(dt);current?.rubble.update(dt);},
+    landDust(x,y,z,strength){current?.dust?.land(x,y,z,strength);},
+    update(dt){current?.dust?.update(dt);current?.visual.update(dt);current?.rubble.update(dt);},
     dispose:leave,
   };
 }

@@ -239,7 +239,7 @@ function* planRubble(world, state) {
   const {descriptor:d,pieces,root}=state;
   const tree=d.kind==='tree', building=d.kind==='house'||d.kind==='cave-wall'||d.kind==='tower';
   const sin=Math.sin(d.yaw), cos=Math.cos(d.yaw);
-  state.duration=tree?1.35:building?1.15:.7;
+  state.duration=building?1.55:tree?1.35:.7;
   for (let i=0; i<pieces.length; i++) {
     const p=pieces[i], sign=p.path.startsWith('0')?-1:1;
     const side=Math.sign(p.pivot.x)||sign, jitter=Math.sin(1.8+i*43.21);
@@ -258,10 +258,14 @@ function* planRubble(world, state) {
       if(blocker)state.blockers.push(blocker);
       continue;
     }
-    const roof=d.kind==='house'&&p.path[0]==='1';
-    p.delay=building?(roof?.015:.11)+(i%5)*.021:i*.018;
-    p.scale=building?.61+.07*jitter:.74+.1*jitter;
-    p.arc=building?.13+.12*(i%3):Math.min(.85,.23+d.footprint[0]*.15);
+    const roof=(d.kind==='house'||d.kind==='tower')&&p.path[0]==='1';
+    p.delay=building?(roof ? .22 : .015)+(i%4)*.027:i*.018;
+    p.scale=building ? .84+.045*jitter : .74+.1*jitter;
+    p.arc=building?0:Math.min(.85,.23+d.footprint[0]*.15);
+    if(building){
+      p.landAt=(roof ? .80 : .56)+(jitter+1)*.055;
+      p.dust=i===0||i===Math.floor(pieces.length/2)||i===pieces.length-1;
+    }
     if (building) yield* restSlab(p,(roof?.45:-.38)*sign+.8*jitter);
     else Quaternion.RotationYawPitchRollToRef(.24*jitter,(.65+.26*jitter)*sign,.61*jitter,p.turn);
     const rotation=Matrix.FromQuaternionToRef(p.turn,Matrix.Identity());
@@ -281,7 +285,7 @@ function* planRubble(world, state) {
     const x=side*lateral, z=p.pivot.z*(building?1.04:.9)+(building?.42:.18)*jitter, footX=x+contact.x, footZ=z+contact.z;
     const y=world.terrain.heightAt(d.x+cos*footX+sin*footZ,d.z-sin*footX+cos*footZ)-root.position.y;
     p.end.set(x,y-endMin.y-.035,z);
-    if(d.placed)p.foot=new Vector3(footX,endMin.y,footZ);
+    if(d.placed||building)p.foot=new Vector3(footX,endMin.y,footZ);
     const blocker=!d.placed&&(yield* rubbleFootprint(world,d,p,root.position.y));
     if(blocker)state.blockers.push(blocker);
   }
@@ -300,7 +304,7 @@ function aimTree(state,direction) {
 export function poseRubble(state, t) {
   const tree=state.descriptor.kind==='tree';
   for (const p of state.pieces) {
-    const u=clamp01((t-p.delay)/(1-p.delay)), v=tree?u*u*(2-u):u*u*(3-2*u);
+    const u=clamp01((t-p.delay)/((p.landAt??1)-p.delay)), v=tree?u*u*(2-u):u*u*(3-2*u);
     const size=1+(p.scale-1)*v;
     p.node.scaling.setAll(size);
     Quaternion.SlerpToRef(identity,p.turn,v,p.node.rotationQuaternion);
@@ -309,7 +313,27 @@ export function poseRubble(state, t) {
       p.node.rotationQuaternion.multiplyInPlace(p.sway);
     }
     Vector3.LerpToRef(p.pivot,p.end,v,p.node.position);
-    p.node.position.y+=4*p.arc*u*(1-u);
+    if(p.landAt){
+      // The panels tip, accelerate into the soil, then settle without a second bounce.
+      p.node.position.y=p.pivot.y+(p.end.y-p.pivot.y)*u*u;
+      const settle=clamp01((t-p.landAt)/.08);
+      p.node.position.y+=.025*Math.sin(Math.PI*settle)*(1-settle);
+    }else p.node.position.y+=4*p.arc*u*(1-u);
+  }
+}
+
+const impactPoint=Vector3.Zero();
+export function advanceRubble(world,state,dt){
+  if(dt<=0||state.time>=state.duration)return;
+  const before=state.time/state.duration;
+  state.time=Math.min(state.duration,state.time+dt);
+  const after=state.time/state.duration;
+  poseRubble(state,after);
+  if(!world.destruction?.landDust||!state.root.isEnabled())return;
+  for(const p of state.pieces){
+    if(!p.dust||before>=p.landAt||after<p.landAt)continue;
+    Vector3.TransformCoordinatesFromFloatsToRef(p.foot.x,p.end.y+p.foot.y,p.foot.z,state.root.getWorldMatrix(),impactPoint);
+    world.destruction.landDust(impactPoint.x,world.terrain.heightAt(impactPoint.x,impactPoint.z),impactPoint.z,p.path[0]==='1'?1.4:1);
   }
 }
 
@@ -408,7 +432,7 @@ export function createDestructionVisual(world) {
       const visible=state.record.fogVisible!==false;
       if (state.root.isEnabled(false)!==visible) state.root.setEnabled(visible);
       if (state.time<state.duration && dt>0) {
-        state.time=Math.min(state.duration,state.time+dt); poseRubble(state,state.time/state.duration);
+        advanceRubble(world,state,dt);
       }
     }
   }

@@ -1,4 +1,4 @@
-import {createDestructionVisual,poseRubble} from './destruction-visual.js';
+import {createDestructionVisual,advanceRubble} from './destruction-visual.js';
 
 // Render near the camera with hysteresis. Clearing a ninth object never evicts a
 // neighbour. Revisiting a cell recreates the same painted pieces from the slot IDs.
@@ -82,7 +82,7 @@ export function placedRubble(world){
   if(!instant||distance(e,focus())<=near){enqueue(e);if(!instant)pump();}
  }
  function update(dt){
-  for(const e of moving){const s=e.copy;s.time=Math.min(s.duration,s.time+dt);poseRubble(s,s.time/s.duration);if(s.time>=s.duration)moving.delete(e);}
+  for(const e of moving){const s=e.copy;advanceRubble(world,s,dt);if(s.time>=s.duration)moving.delete(e);}
   if(queue.size&&!working)pump();
   elapsed+=dt;if(elapsed<.25)return;
   const step=elapsed;elapsed=0;const p=focus();

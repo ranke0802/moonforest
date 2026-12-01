@@ -1,3 +1,4 @@
+import {firstPersonCut,firstPersonEnemy} from './first-person-surface.js';
 import {simplifierAvailable,simplifySharedShell} from './mesh-simplify.js';
 import { Color3, Constants, Matrix, Mesh, Quaternion, ShaderMaterial, VertexBuffer } from '@babylonjs/core';
 import { BindBonesParameters } from '@babylonjs/core/Materials/materialHelper.functions.js';
@@ -65,10 +66,12 @@ const fragmentSource = `
 precision mediump float;
 uniform vec3 outlineColor;
 uniform float outlineOpacity;
+uniform float firstPersonNear;
 uniform float hitFlash;
 varying vec3 caveInkPosition;
 ${CAVE_FOG_GLSL}
 void main(void) {
+  ${firstPersonCut}
   if (caveFogHidesInk(caveInkPosition)) discard;
   gl_FragColor = vec4(mix(outlineColor, vec3(1.0), hitFlash), outlineOpacity);
 }`;
@@ -96,7 +99,7 @@ function outlineMaterial(scene,exterior=false) {
     { vertexSource, fragmentSource }, {
       attributes: ['position', 'normal'],
       defines: exterior===true?['#define NORMAL','#define MOURNING_HULL']:['#define NORMAL'],
-      uniforms: ['world', 'viewProjection', 'outlineWidth', 'outlinePixels', 'outlineViewport', 'outlineColor', 'outlineOpacity', 'hitFlash', 'caveFogRect', 'caveFogActive','caveFogOrigin',...(exterior===true?['mourningDepthBias']:[])],
+      uniforms: ['world', 'viewProjection', 'outlineWidth', 'outlinePixels', 'outlineViewport', 'outlineColor', 'outlineOpacity', 'firstPersonNear', 'hitFlash', 'caveFogRect', 'caveFogActive','caveFogOrigin',...(exterior===true?['mourningDepthBias']:[])],
       samplers: ['caveFogMap'],
     });
   material.backFaceCulling = true;
@@ -113,10 +116,12 @@ function outlineMaterial(scene,exterior=false) {
   material.setFloat('outlineWidth', .004);
   material.setFloat('outlineOpacity', 1);
   material.setFloat('hitFlash', 0);
+  material.setFloat('firstPersonNear', 0);
   material.setFloat('caveFogActive', 0);
   material.onBindObservable.add(mesh => {
     const effect = readyShaderEffect(material._activeEffect??material.getEffect());
     if(!effect)return;
+    effect.setFloat('firstPersonNear',firstPersonEnemy(mesh)?1:0);
     bindCaveFogMaterial(scene,material,effect);
     // ShaderMaterial caches bone bindings with the shared material. Consecutive
     // silhouettes must bind their own rig even when the material/effect is unchanged.

@@ -17,13 +17,17 @@ function cancel(e){
   if(e.impactLift?.position.y){e.impactLift.position.y=0;e.impactLift.computeWorldMatrix(true);}
 }
 
-function begin(e,away,actionId,shieldPush=false){
-  if(protectedBody(e)||e.impactFlight||(actionId!=null&&actionId===e.lastLaunchAction))return false;
+function begin(e,away,actionId,shieldPush=false,wave=null){
+  if(protectedBody(e))return false;
+  if(e.impactFlight&&(!wave||!e.impactFlight.wave||e.impactFlight.native))return false;
+  if(!wave&&actionId!=null&&actionId===e.lastLaunchAction)return false;
   const massScale=Math.sqrt(CHAIN_PLAYER_KG/foeWeight(e));
-  const speed=Math.max(3,Math.min(15,10*massScale))*(shieldPush?.8:1);
+  const multiplier=wave==='storm'?1.85:wave==='cut'?0.78:shieldPush?0.8:1;
+  const speed=Math.max(3,Math.min(15,10*massScale))*multiplier;
   e.impactFlight={brain:e.brain,ground:e.world.ground,map:e.world.mapId,dx:away.x,dz:away.z,
-    elapsed:0,progress:0,speed,arc:Math.max(.14,Math.min(.9,.52*massScale)),collided:false,native:false};
-  e.lastLaunchAction=actionId;e.knockVelocity?.setAll(0);
+    elapsed:0,progress:0,speed,wave,arc:wave ? .12 : Math.max(.14,Math.min(.9,.52*massScale)),collided:false,native:false};
+  if(!wave)e.lastLaunchAction=actionId;
+  e.knockVelocity?.setAll(0);
   return true;
 }
 
@@ -74,6 +78,10 @@ function sweep(e,flight,dx,dz,distance,startSpeed){
       if(hit&&(!contact||hit.time<contact.time))contact={...hit,obstacle};
     }
   }
+  if(flight.wave){
+    const prop=e.world.destruction?.waveBodyContact?.(from,delta,e.radius,from.y);
+    if(prop&&(!contact||prop.time<contact.time))contact=prop;
+  }
   let struck=null;
   for(const other of e.combat?.impactOpponents?.()??empty){
     if(other===e||!other.brain||!other.actor||!isEnemySolid(other)||other.storyHold||other.death?.started)continue;
@@ -100,7 +108,7 @@ function sweep(e,flight,dx,dz,distance,startSpeed){
       struck.knockVelocity.set(dx*recoil,0,dz*recoil);
     }
   }else if(contact.obstacle){
-    e.world.destruction?.bodyImpact?.({obstacle:contact.obstacle,source:e,strength,
+    e.world.destruction?.bodyImpact?.({obstacle:contact.obstacle,source:e,strength,wave:flight.wave,
       direction:{x:dx,z:dz},position});
   }
 }
@@ -147,4 +155,6 @@ function update(e,dt){
   if(t>=1)cancel(e);
 }
 
-export const heavyImpacts=Object.freeze({begin,update,nativeStep,cancel});
+export const heavyImpacts=Object.freeze({begin,update,nativeStep,cancel,
+  wave(e,heading,heavy){return begin(e,heading,null,false,heavy?'storm':'cut');}
+});

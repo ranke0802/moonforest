@@ -1,5 +1,9 @@
-import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
+import {TransformNode} from '@babylonjs/core/Meshes/transformNode.js';
+import {firstPersonArm} from './first-person-arms.js';
+import {CHAIN_RULES} from './data/light-chain.js';
+import {JUDGMENT_STRIKE} from '../player-strike-timings.js';
 import {minimumCameraRadius} from '../camera-zoom.js';
 
 export const FIRST_PERSON=Object.freeze({push:1.4,radius:.06,lowerBeta:.55,upperBeta:2.45,eyeUp:.07,eyeForward:.09,smoothing:12});
@@ -9,8 +13,18 @@ const clamp=(v,low,high)=>Math.max(low,Math.min(high,v));
 
 // The original rig still animates, casts shadows and supplies all combat contacts.
 // A camera-mounted copy of each equipped surface and its optional ink shares its
-// live geometry and paint. It exists only in first person, with no additional pass.
+// live geometry and paint. The two skinned forearms are drawn only in first person.
+// The contact time is the apex. The wind-up goes away from the next cut, then
+// the follow-through crosses the view and settles back at the grip.
+function stroke(time,contact,wind,release){
+ const t=time-contact;
+ if(t < -wind||t>release)return 0;
+ if(t<-.09)return -.32*Math.sin(Math.PI*.5*clamp((t+wind)/(wind-.09),0,1));
+ if(t<=.08){const u=(t+.09)/.17;return -.32+1.32*u*u*(3-2*u);}
+ const u=(t-.08)/(release-.08);return 1-u*u*(3-2*u);
+}
 function showEquipment(camera,meshes){
+ let guard=0,recoil=0,grip=null;
  const hidden=[],parts=[];
  function copy(source,parent){
   const mesh=new Mesh('first-person '+source.name,source.getScene());
@@ -30,38 +44,68 @@ function showEquipment(camera,meshes){
   if(!source)continue;
   const surface=copy(source,camera),inkSource=source.getChildMeshes(true).find(m=>m.metadata?.moonforestOutline);
   const ink=inkSource?copy(inkSource,surface):null;
-  parts.push({source,surface,inkSource,ink,sword:index===1});
+  if(index===0&&source.parent){
+   grip=new TransformNode('first-person left grip',source.getScene());grip.parent=surface;
+   const inverse=source.computeWorldMatrix(true).clone().invert();
+   grip.setPreTransformMatrix(source.parent.computeWorldMatrix(true).multiplyToRef(inverse,Matrix.Identity()));
+  }
+  const arm=firstPersonArm(meshes,source,surface,index===1?'Right':'Left');
+  parts.push({source,surface,inkSource,ink,arm,sword:index===1});
   sync(surface,source);if(ink)sync(ink,inkSource);
  }
  // The explicit shadow render list ignores camera layer masks. Preserve every
  // original visibility/enable switch for combat, equipment and shadow draws.
  for(const mesh of meshes)if(mesh.geometry){hidden.push([mesh,mesh.layerMask]);mesh.layerMask=0;}
  return {
-  update(eye){
+  get hand(){return grip;},
+  block(just){recoil=just?1.45:1;},
+  update(eye,action,dt){
    if(!parts.length)return;
    const projection=camera.getProjectionMatrix().m,depth=.55;
    const halfWidth=depth/Math.abs(projection[0]),halfHeight=depth/Math.abs(projection[5]);
    const size=Math.min(halfHeight,halfWidth*1.1),cos=Math.cos(camera.alpha),sin=Math.sin(camera.alpha);
-   for(const {source,surface,ink,inkSource,sword} of parts){
+   const state=action?.state,t=action?.clipTime??0;
+   const cut=state==='slash'?stroke(t,.6,.32,.39):state==='attack'?-stroke(t,1.56,.30,.36):0;
+   const thrust=state==='attack'?stroke(t,.9,.31,.38):0;
+   const heavy=state==='judgment'?stroke(t,JUDGMENT_STRIKE.from,.50,.56):state==='plunge'&&(action.plunge==='land'||action?.jump?.plunge==='land')?1:0;
+   const bash=state==='shieldPush'&&!action?.guarding?stroke(t,1.10,.28,.40):0;
+   const cast=state==='chainThrow'?stroke(t,CHAIN_RULES.clip.release,.32,.42):0;
+   guard+=((action?.guarding?1:0)-guard)*(1-Math.exp(-20*dt));
+   recoil=Math.max(0,recoil-dt*6);
+   for(const {source,surface,ink,inkSource,arm,sword} of parts){
     sync(surface,source);if(ink)sync(ink,inkSource);
     // The mounted item's actual animated long axis, expressed against the
     // view, carries the swing/guard through to the near-camera presentation.
     const m=source.computeWorldMatrix().m,length=Math.hypot(m[4],m[5],m[6])||1;
     const across=(sin*m[4]-cos*m[6])/length,forward=(-cos*m[4]-sin*m[6])/length;
     const raised=clamp((m[13]-eye.y+.56)*1.2,-.45,.55);
-    surface.position.set(halfWidth*(sword ? .66 : -.73)+size*.13*across,halfHeight*-.64+size*.36*raised,-depth);
+    surface.position.set(halfWidth*(sword ? .38 : -.73)+size*.13*across,halfHeight*(sword ? -.08 : -.64)+size*.36*raised,-depth);
+    if(sword){
+     surface.position.x-=halfWidth*(.74*cut+.48*thrust+.65*heavy);
+     surface.position.y+=halfHeight*(.18*cut+.19*thrust+.3*heavy);
+     surface.position.z-=depth*.32*thrust;
+    }else{
+     surface.position.x+=halfWidth*(.42*guard+.36*bash+.32*cast);
+     surface.position.y+=halfHeight*(.56*guard+.35*bash+.32*cast-.15*recoil);
+     surface.position.z+=depth*(.13*recoil-.24*bash-.35*cast);
+    }
     surface.scaling.setAll(size*(sword ? .94 : .66));
     surface.rotation.set((sword ? -.35 : .15)+.24*forward,sword ? -.25 : .48,(sword ? Math.PI+.22 : -.18)+across*(sword ? .58 : .25));
+    if(sword){surface.rotation.z-=1.18*cut+.78*heavy;surface.rotation.x-=.86*thrust+.49*heavy;}
+    else{surface.rotation.y-=.43*guard;surface.rotation.x+=.28*recoil;surface.rotation.z+=.27*guard+.18*bash;}
+    arm.sync();
    }
   },
   dispose(){
    for(const [mesh,mask] of hidden)if(!mesh.isDisposed())mesh.layerMask=mask;
+   // A worn chain belongs to the skill and survives returning to third person.
+   for(const child of grip?.getChildren()??[])child.parent=null;
    for(const {surface} of parts)surface.dispose(false,false);
   },
  };
 }
 
-export function createFirstPersonView({camera,zoom=null,storage=null,getHead,getMeshes=()=>[],allowed=()=>true,onChange=()=>{}}){
+export function createFirstPersonView({camera,zoom=null,storage=null,getHead,getActor=()=>null,getAction=()=>null,getMeshes=()=>[],allowed=()=>true,onChange=()=>{}}){
  let enabled=true,active=false,disposed=false,push=1,head,gear,filtered=false;
  const saved={},orbit={},eye=new Vector3(),raw=new Vector3();
  try{const setting=JSON.parse(storage?.getItem(FIRST_PERSON_STORAGE_KEY)??'null');if(typeof setting?.enabled==='boolean')enabled=setting.enabled;}catch{/* session default */}
@@ -72,12 +116,13 @@ export function createFirstPersonView({camera,zoom=null,storage=null,getHead,get
   gear=showEquipment(camera,getMeshes());
   camera.lowerRadiusLimit=FIRST_PERSON.radius*.5;camera.radius=FIRST_PERSON.radius;
   // A horizontal first look puts the held equipment and the horizon in view.
+  camera.metadata??={};camera.metadata.moonforestFirstPerson=true;
   camera.beta=Math.PI/2;active=true;filtered=false;push=1;
   onChange(true);return true;
  }
  function exit(){
   push=1;if(!active)return false;
-  active=false;gear.dispose();gear=null;head=null;
+  active=false;delete camera.metadata.moonforestFirstPerson;gear.dispose();gear=null;head=null;
   camera.radius=saved.radius;camera.lowerRadiusLimit=saved.lower;
   camera.lowerBetaLimit=saved.lowBeta;camera.upperBetaLimit=saved.highBeta;camera.beta=saved.beta;
   zoom?.apply();onChange(false);return true;
@@ -98,14 +143,23 @@ export function createFirstPersonView({camera,zoom=null,storage=null,getHead,get
    if(!enabled||factor>=1||camera.radius>(camera.lowerRadiusLimit??minimumCameraRadius(camera))*1.0005||!allowed()){push=1;return false;}
    push/=factor;return push>=FIRST_PERSON.push&&enter();
   },
+  get hand(){return gear?.hand??null;},
+  block(just=false){gear?.block(just);},
   update(dt){
    if(!active)return null;
    if(!allowed()||head.isDisposed?.()||camera.radius>FIRST_PERSON.radius*1.5){exit();return null;}
    head.computeWorldMatrix();const p=head.absolutePosition,a=camera.alpha;
    raw.set(p.x-Math.cos(a)*FIRST_PERSON.eyeForward,p.y+FIRST_PERSON.eyeUp,p.z-Math.sin(a)*FIRST_PERSON.eyeForward);
+   const actor=getActor(),action=getAction();
+   if(actor){
+    const base=actor.position,air=Math.max(0,action?.jump?.height??0);
+    const crouch=(action?.rollFrom!=null||action?.state==='dodge') ? .19 : 0;
+    const bob=clamp((p.y-base.y-air-1.30)*.18,-.035,.035);
+    raw.set(base.x-Math.cos(a)*FIRST_PERSON.eyeForward,base.y+1.46+air+bob-crouch,base.z-Math.sin(a)*FIRST_PERSON.eyeForward);
+   }
    if(!filtered||Vector3.DistanceSquared(eye,raw)>1){eye.copyFrom(raw);filtered=true;}
    else Vector3.LerpToRef(eye,raw,1-Math.exp(-FIRST_PERSON.smoothing*Math.max(0,dt)),eye);
-   gear.update(eye);return eye;
+   gear.update(eye,action,Math.max(0,dt));return eye;
   },
   limitPitch(){
    camera.lowerBetaLimit=FIRST_PERSON.lowerBeta;camera.upperBetaLimit=FIRST_PERSON.upperBeta;

@@ -172,7 +172,8 @@ export function setupV03(api){
   try{
    const p=api.getPlayer?.()?.position;
    if(p){hitFrom.x=p.x;hitFrom.y=p.y;hitFrom.z=p.z;}
-   if(hitMarks.flashFoe(kind,foe,p?hitFrom:null))hitMap=api.world?.mapId??null;
+   const at=swordWave?.contact;
+   if(at?hitMarks.flash(kind,at.x,at.y,at.z):hitMarks.flashFoe(kind,foe,p?hitFrom:null))hitMap=api.world?.mapId??null;
   }catch(error){console.warn('[MoonForest 0.3] contact flash',error);}
  }
  function prepareGreatAttack(rank){
