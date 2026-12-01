@@ -92,7 +92,7 @@ export const BOOSTS=Object.freeze({'stamina-tonic':Object.freeze({seconds:45,rat
 export function itemTier(id){
  const item=TOWN_ITEMS[id];if(!item)return 1;
  if(item.chain)return 3;
- if(item.slot==='sword'){const a=item.attack;return a>=17?5:a>=14?4:a>=10?3:a>=6?2:1;}
+ if(item.slot==='sword'){const a=item.attack;return a>=16?5:a>=14?4:a>=10?3:a>=6?2:1;}
  if(item.slot){const d=item.defense;return d>=6?3:d>=4?2:1;}
  const sell=item.sell??0;return sell>=20?4:sell>=12?3:sell>=8?2:1;
 }

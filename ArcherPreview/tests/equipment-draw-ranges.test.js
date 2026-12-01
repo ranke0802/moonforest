@@ -3,19 +3,21 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {setImmediate as tick} from 'node:timers/promises';
 import {parseHTML} from 'linkedom';
-import {DirectionalLight,NullEngine,Scene,SceneLoader,ShadowGenerator,Texture,TransformNode,Vector3} from '@babylonjs/core';
+import {DirectionalLight,MeshBuilder,NullEngine,Scene,SceneLoader,ShadowGenerator,Texture,TransformNode,Vector3} from '@babylonjs/core';
 import {GLTFLoader} from '@babylonjs/loaders/glTF/2.0/glTFLoader.js';
 import '@babylonjs/loaders/glTF/index.js';
 import {attachCharacterOutlines} from '../src/character-outlines.js';
 import {readEquipmentChoices,WarriorEquipment} from '../src/equipment.js';
 import {readMapContainer} from '../src/map-container.js';
+import {applyNpcLook} from '../src/npc-look.js';
 import {simplifierReady} from '../src/mesh-simplify.js';
 import {mergePlayerMeshes} from '../src/player-mesh-merge.js';
 import {PlayerStrikeSampler} from '../src/player-strikes.js';
 import {castsPlayerShadow} from '../src/v03/actor-shadow-casters.js';
+import {createDropLooks} from '../src/v03/drop-looks.js';
 import {acquireFoeWeapon} from '../src/v03/foe-weapons.js';
 import {createRidingHorse} from '../src/v03/riding-horse.js';
-import {TOWN_ITEMS} from '../src/v03/town-items.js';
+import {TOWN_ITEMS,treasureRewards} from '../src/v03/town-items.js';
 import {setupTownServices} from '../src/v03/town-services.js';
 import {readRuntimeGltf} from './helpers/read-runtime-gltf.js';
 
@@ -40,16 +42,63 @@ async function mobileWarrior(scene){
   mergePlayerMeshes(container,{keep:['Bunnyguard_Shield','Golden_Oathblade']});
   return container;
 }
+// Native pixels are the sole unsupported part of the imported production assets.
+function stubTextureLoader(t){
+  t.mock.method(GLTFLoader.prototype,'_loadTextureAsync',function(context,texture,assign){
+    const result=new Texture(null,this.babylonScene);assign(result);return Promise.resolve(result);
+  });
+}
+test('chest weapons bind the colour of their attack grade between villager and worn-weapon draws',async t=>{
+  stubTextureLoader(t);
+  const engine=new NullEngine(),scene=new Scene(engine),container=await mobileWarrior(scene);
+  const equipment=new WarriorEquipment(container,{},{
+    loadModel:loadBlade,loadTrophy:(target,id)=>acquireFoeWeapon(target,id,(s,url)=>loadBlade(url,s))
+  });
+  const worn=attachCharacterOutlines(container,'warrior').find(mesh=>mesh.parent.name==='Golden_Oathblade');
+  const npc={meshes:[MeshBuilder.CreateBox('villager',{},scene)]};
+  const [npcInk]=attachCharacterOutlines(npc,'scarecrow');
+  applyNpcLook(npc);
+  let pending;
+  const looks=createDropLooks(scene,{gear:id=>{
+    const item=TOWN_ITEMS[id];
+    return pending=equipment.piece(item.slot,item.finish,item.profile);
+  }});
+  t.after(()=>{looks.clear();equipment.dispose();container.dispose();scene.dispose();engine.dispose();});
+  let bound;
+  const effect={isReady:()=>true,getUniformIndex:()=>-1,setMatrices(){},setTexture(){},setMatrix(){},setFloat(){},setFloat2(){},
+    setColor3(name,value){if(name==='outlineColor')bound=value.toHexString().toLowerCase();}};
+  function colour(shell){
+    bound=null;
+    shell.material.bind(shell.computeWorldMatrix(true),shell,effect,shell.subMeshes[0]);
+    return bound;
+  }
+  // The same war blade occurs in both the fourth and fifth chest pools.
+  for(const [chest,roll,id,expected] of [
+    [1,0,'field-sword','#c6cbc8'],[2,0,'hunter-knife','#72b87a'],[3,0,'wolf-blade','#689edf'],
+    [4,0,'ritual-blade','#689edf'],[4,.25,'war-blade','#df7873'],[5,.25,'war-blade','#df7873'],[5,0,'ghoul-blade','#e9c55c']
+  ]){
+    const [reward]=Object.keys(treasureRewards(chest,()=>roll));
+    assert.equal(reward,id);
+    const drop={id:'chest:'+chest+':'+id,tier:chest,rewards:{[reward]:1}};
+    if(!looks.ready(drop)){await Promise.resolve();await pending;await tick();}
+    assert.ok(looks.ready(drop),id);
+    const [surface,ink]=looks.attach(drop,new TransformNode(drop.id,scene));
+    assert.ok(surface.getTotalIndices()>0&&ink.geometry===surface.geometry);
+    assert.ok(npcInk.material===ink.material&&worn.material===ink.material);
+    assert.equal(colour(npcInk),'#070608');
+    assert.equal(colour(ink),expected,id);
+    assert.equal(colour(worn),'#090609');
+    assert.equal(colour(ink),expected,id+' after worn weapon');
+    surface.parent.dispose();
+  }
+});
 for(const reduced of [false,true])test('saved and re-equipped weapons submit the complete paint and silhouette including after dismount (reduced hull '+reduced+')',async t=>{
   const {document}=parseHTML('<html lang="en"><body><main><div class="top-actions"></div></main></body></html>');
   document.documentElement.dataset.edition='0.3';
   const originalDocument=globalThis.document,originalLocation=globalThis.location;
   t.after(()=>{globalThis.document=originalDocument;globalThis.location=originalLocation;});
   if(reduced)assert.ok(await simplifierReady());
-  // Native pixels are the sole unsupported part of the imported production assets.
-  t.mock.method(GLTFLoader.prototype,'_loadTextureAsync',function(context,texture,assign){
-    const result=new Texture(null,this.babylonScene);assign(result);return Promise.resolve(result);
-  });
+  stubTextureLoader(t);
   const engine=new NullEngine(),scene=new Scene(engine),container=await mobileWarrior(scene);
   globalThis.document=document;
   globalThis.location={search:reduced?'?simplify=1':''};

@@ -132,7 +132,7 @@ function outlineMaterial(scene,exterior=false) {
     const engine=scene.getEngine(),canvas=engine.getRenderingCanvas();
     effect?.setFloat2('outlineViewport',canvas?.clientWidth||engine.getRenderWidth(),canvas?.clientHeight||engine.getRenderHeight());
     effect?.setFloat('outlineOpacity', mesh.visibility);
-    // A 0.3 ground drop's hull is drawn in its grade colour (v03/drop-looks.js); every other hull keeps the ink.
+    // The shared hull binds the current mesh's ink, including NPC and ground-loot colours.
     effect?.setColor3?.('outlineColor', mesh.metadata.outlineTint ?? inkColor);
     const source = mesh.parent;
     // This witch's pale body supplies the damage flash. Whitening its outline
