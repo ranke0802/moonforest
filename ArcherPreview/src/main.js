@@ -2165,7 +2165,7 @@ try {
         world.v03?.surfaceImpact?.(position,true);
         audio.play('v03_ride_ram_impact',{position,volume:Math.min(.8,speed/16)});
       };
-      world.destruction=createDestruction(world,{storage:journeyStorage,onNavigationChanged:()=>minimap.invalidate(world)});
+      world.destruction=createDestruction(world,{storage:journeyStorage,preferences:equipmentStorage,onNavigationChanged:()=>minimap.invalidate(world)});
       world.scene.onDisposeObservable.addOnce(()=>world.destruction.dispose());
       const {setupTownServices}=await import('./v03/town-services.js');
       townServices=setupTownServices({world,root:$('#app'),wallet:goldLoot,player:()=>actor?.position,battle:()=>boss,controls:()=>controller,appearance:()=>equipment,

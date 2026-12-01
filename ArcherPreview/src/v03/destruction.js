@@ -48,9 +48,11 @@ function rayDistance(o,x,z,fx,fz){
   return near<=far?near:Infinity;
 }
 
-export function createDestruction(world,{storage,onNavigationChanged,progress=createDestructionProgress(storage),
+export function createDestruction(world,{storage,preferences,onNavigationChanged,progress=createDestructionProgress(storage),
   visualFactory=createDestructionVisual,publish=applyDestroyed}={}){
-  let current=null;
+  const preferenceKey='scenery-destruction-enabled';
+  let current=null,enabled=true;
+  try{enabled=preferences?.getItem(preferenceKey)!=='0';}catch{/* Defaults on when preferences cannot be read. */}
 
   function publishState(map){
     if(map.batching){map.dirty=true;return;}
@@ -215,6 +217,11 @@ export function createDestruction(world,{storage,onNavigationChanged,progress=cr
 
   return {
     enter,leave,recordInstalled,forwardContact,
+    get enabled(){return enabled;},
+    setEnabled(value){
+      enabled=!!value;
+      try{preferences?.setItem(preferenceKey,enabled?'1':'0');}catch{/* Keep the choice for this session. */}
+    },
     restoreAll(){
       // Re-entering cancels pending cuts and rebuilds standing meshes, HP and
       // routes from the active slot, including partially hit and streamed props.
@@ -259,6 +266,7 @@ export function createDestruction(world,{storage,onNavigationChanged,progress=cr
       }
     },
     waveHit(id,point,heavy){
+      if(!enabled)return;
       const map=current,entry=map?.entries.get(id);
       if(!entry?.record||map.id!==world.mapId||map.destroyed.has(id))return;
       const broken=strike(map,entry,null,heavy?3:2,point);
@@ -275,6 +283,7 @@ export function createDestruction(world,{storage,onNavigationChanged,progress=cr
       // A charged attack is adjudicated at its impact, once, including this surface.
       // It must not recoil and cancel the cast against its intended breakable surface.
       if(radialCast)return true;
+      if(!enabled)return false;
       entry.record=record;
       if(entry.lastAction===sample.actionId)return false;
       const heavy=sample.contacts.some(c=>c.window?.heavy);
@@ -283,6 +292,7 @@ export function createDestruction(world,{storage,onNavigationChanged,progress=cr
       return heavy||broken;
     },
     bodyImpact({obstacle,position,strength}){
+      if(!enabled)return false;
       const map=current,id=obstacle?.id;
       if(!map||map.id!==world.mapId||!id||!position||!Number.isFinite(strength)||strength<2.5)return false;
       const entry=map.entries.get(obstacleOwner(obstacle,map.entries));
@@ -290,6 +300,7 @@ export function createDestruction(world,{storage,onNavigationChanged,progress=cr
       return strike(map,entry,null,strength>=8?4:strength>=5?3:1,position);
     },
     impact(sample){
+      if(!enabled)return;
       const map=current,area=sample?.radialAttack;
       if(!map||map.id!==world.mapId||sample.actionId==null||!area?.center||!sample.contacts?.length)return;
       const {x,z}=area.center,r=area.radius;

@@ -437,7 +437,7 @@ html[data-edition]:not([data-dev]) #open-summon{display:none!important}
 html[data-edition] .game-settings .settings-sections>button{display:block;width:100%;min-height:44px;margin-top:10px;padding:8px 14px;border:1px solid #ae925980;border-radius:4px;background:#ffffff0a;color:#f4ead0;font-size:14px;letter-spacing:.08em;transition:background .15s ease,border-color .15s ease}
 html[data-edition] .game-settings .settings-sections>button:hover,html[data-edition] .game-settings .settings-sections>button:focus-visible{background:#cfb77b22;border-color:var(--v03-gold,#cfb77b)}
 html[data-edition] .game-settings .v03-settings-leave.is-armed{background:#cfb77b2e;border-color:var(--v03-gold,#cfb77b);color:#fff4d6}
-html:not([data-v03-screen=play]) .v03-settings-leave{display:none!important}
+html:not([data-v03-screen=play]) :is(.v03-settings-leave,.v03-restore-scenery){display:none!important}
 html[data-edition] .game-settings #motion-speed-title{padding-left:18px}
 #v03-audio-credits .settings-section-body{line-height:1.5;overflow-wrap:anywhere}
 #v03-audio-credits p{margin:0}

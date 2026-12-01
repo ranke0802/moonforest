@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import {createDestruction} from '../src/v03/destruction.js';
 import {DESTRUCTIBLES} from '../src/v03/data/destructibles.js';
 
-function village(t,prepare=()=>true){
+function village(t,prepare=()=>true,preferences){
  const target=DESTRUCTIBLES.find(row=>row.kind==='house');
  const {id,mapId,x,z}=target;
  const record={placement:{id},meshes:[{}],min:{x:x-3,y:0,z:z-3},max:{x:x+3,y:4,z:z+3}};
  const world={mapId,villagePrepared:{records:[record]}};
  const completed=new Set(),publishes=[],poses=[];
  const progress={has:(_,key)=>completed.has(key),destroy:(_,key)=>completed.add(key)};
- const destruction=createDestruction(world,{progress,visualFactory:()=>({prepare,update(){},dispose(){},collapse(r,d,dir,instant){
+ const destruction=createDestruction(world,{progress,preferences,visualFactory:()=>({prepare,update(){},dispose(){},collapse(r,d,dir,instant){
   poses.push({id:d.id,instant});return true;}}),publish:(_,ids)=>{publishes.push([...ids]);return true;}});
  destruction.enter();t.after(()=>destruction.dispose());
  return {record,world,id,target,completed,publishes,poses,destruction,feet:{x,y:0,z:z+4}};
@@ -114,4 +114,24 @@ test('every scenery placement in the four shipping maps except terrain has an at
  assert.ok(values.size<expected.length/4);
  assert.equal(validPlacedProgress('v03-cleared-v1:village:n0:home-','1-9999999'),false);
  assert.equal(reopened.has('village','home-99999'),false);
+});
+
+test('disabling scenery damage blocks every attack source and reloads the option independently of the slot',async t=>{
+ const prefs=new Map(),storage={getItem:k=>prefs.get(k),setItem:(k,v)=>prefs.set(k,v)};
+ const first=village(t,undefined,storage);assert.ok(first.destruction.enabled);
+ first.destruction.setEnabled(false);
+ const f=village(t,undefined,storage);await finish();
+ assert.equal(f.destruction.enabled,false);
+ for(let i=0;i<12;i++){
+  f.destruction.melee(f.record,hit(i,true),f.feet);
+  f.destruction.waveHit(f.id,f.feet,i%2===0);
+  f.destruction.bodyImpact({obstacle:{id:f.id},position:f.feet,strength:12});
+  f.destruction.impact({...hit(i),radialAttack:{center:f.feet,radius:10,impacted:true}});
+ }
+ assert.equal(f.completed.size,0);
+ f.destruction.setEnabled(true);
+ for(let i=0;i<2;i++)f.destruction.melee(f.record,hit(i,true),f.feet);
+ assert.equal(f.completed.size,0,'disabled attacks caused no hidden damage');
+ f.destruction.melee(f.record,hit(3,true),f.feet);assert.ok(f.completed.has(f.id));
+ f.destruction.setEnabled(false);f.destruction.enter();assert.ok(f.completed.has(f.id));
 });
