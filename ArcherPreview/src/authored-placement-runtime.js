@@ -105,12 +105,15 @@ export function createAuthoredPlacementNavigation(base,obstacles,revision,{remov
  }
  return invalidateCachedRoutes(navigation,base,revision);
 }
+const originalSteer=new WeakMap();
 function invalidateCachedRoutes(navigation,base,revision){
+ const steer=originalSteer.get(base.steer)??base.steer;
  const routeRevisions=new WeakMap();
  navigation.steer=function(from,goal,radius,cache,dt,limit){
   if(cache&&routeRevisions.get(cache)!==revision){cache.route=null;cache.age=Infinity;routeRevisions.set(cache,revision);}
-  return base.steer.call(this,from,goal,radius,cache,dt,limit);
+  return steer.call(this,from,goal,radius,cache,dt,limit);
  };
+ originalSteer.set(navigation.steer,steer);
  return navigation;
 }
 
@@ -305,7 +308,8 @@ export class AuthoredPlacementRuntime {
   const body=entry.catalog.placement.body;
   record.obstacles=instance.collision!=='solid'?[]:instance.sourceInstanceId?this._baseCollisionParts(record,instance):this.world.cave?[]:body?.shape==='trunk-capsule'?[this._trunkObstacle(record,body)]:[{id:'authored-'+instance.instanceId,instanceId:instance.instanceId,shape:'box',x:center.x,z:center.z,yaw:0,halfWidth:Math.max(.0001,(max.x-min.x)/2),halfDepth:Math.max(.0001,(max.z-min.z)/2),radius:Math.hypot(max.x-min.x,max.z-min.z)/2,height:Math.max(0,max.y-this.world.terrain.heightAt(center.x,center.z)),source:'transformed-mesh-conservative-XZ-bounds'}];record.obstacle=record.obstacles[0]??null;
  }
- _disposeRecord(record){if(!record||record.disposed)return;record.disposed=true;if(record.chestOpening)this.openingChests.delete(record.chestOpening);for(const mesh of record.meshes)this.world.shadows?.removeShadowCaster(mesh,false);record.root.dispose(false,false);this._release(record.entry);this.stats.instancesDisposed++;}
+ _disposeRecord(record){
+  if(record&&this.publish)this.world.destruction?.forgetRecord?.(record);if(!record||record.disposed)return;record.disposed=true;if(record.chestOpening)this.openingChests.delete(record.chestOpening);for(const mesh of record.meshes)this.world.shadows?.removeShadowCaster(mesh,false);record.root.dispose(false,false);this._release(record.entry);this.stats.instancesDisposed++;}
  _refreshRecords(){this.renderRecords.splice(0,this.renderRecords.length,...[...this.records.values()].filter(record=>!record.authoredSuppressed),...(this.previewRecord?[this.previewRecord]:[]));this.streaming.demand.invalidate();this.textureStreaming.nextCheck=0;}
  _rebuildVisibility(){this.visibility?.dispose();this.visibility=new VillageVisibility(this.proxy,[...this.records.values()],{touch:this.world.touchDevice});for(const record of this.records.values())record.visibilityKey=cellKey(record.placement.x,record.placement.z);this.world.caveFog?.updateRecords([...this.records.values()]);this.treeOcclusion=this.publish?new TreeOcclusion([...this.records.values()].filter(record=>record.blocksPlayerView).map(record=>record.root),{crownCoverage:this.world.gameplayV03===true?0:undefined}):null;}
  _relocateVisibility(record){
@@ -407,6 +411,7 @@ export class AuthoredPlacementRuntime {
   for(const [id,record]of this.records)if(staged.get(id)!==record)this._disposeRecord(record);
   this._disposeRecord(this.previewRecord);this.previewRecord=null;this.previewRequest=(this.previewRequest??0)+1;
   this.records=staged;this.document=next;this.applied=true;this._refreshRecords();
+  if(this.publish&&this.world.destruction)for(const record of this.records.values())this.world.destruction.refreshPlacement(record);
   const visible=[...this.records.values()].filter(record=>!record.authoredSuppressed);
   const obstacles=visible.flatMap(record=>record.obstacles??[]),revision=(this.world.placementRevision??0)+1;
   if(this.publish){
@@ -461,7 +466,7 @@ export class AuthoredPlacementRuntime {
   if(!resetOpenState&&hidden.size===this.lootedChests.size&&[...hidden].every(id=>this.lootedChests.has(id)))return false;
   const changed=[];
   for(const [id,record] of this.records)if(record.chestOpening){
-   if(hidden.has(id)!==!!record.authoredSuppressed)changed.push(record);
+   if(!record.destructionHidden&&hidden.has(id)!==!!record.authoredSuppressed)changed.push(record);
    else if(resetOpenState&&!hidden.has(id)&&record.chestOpening.state.opened){
     this.openingChests.delete(record.chestOpening);record.chestOpening.setOpened(false);
    }

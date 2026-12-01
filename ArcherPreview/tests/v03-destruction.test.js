@@ -88,3 +88,30 @@ test('a heavy can reach a designated solid ahead only when it is the nearest blo
  f.world.navigation.segmentObstacles=()=>[o,wall];
  assert.equal(f.destruction.forwardContact(near,feet,0),null);
 });
+
+test('every scenery placement in the four shipping maps except terrain has an attackable kind and persistent identity',async()=>{
+ const {mapScenePlacements}=await import('../src/world.js');
+ const {prepareFixedLayouts}=await import('../src/fixed-layouts.js');
+ const {placementKind,placementIndex,destructionMaps}=await import('../src/v03/placed-destruction.js');
+ const {placedProgress,validPlacedProgress}=await import('../src/v03/placed-progress.js');
+ await prepareFixedLayouts(['great-plains','village']);
+ const values=new Map(),storage={getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value)};
+ const first=placedProgress(storage),expected=[];
+ for(const map of destructionMaps){
+  const grid=placementIndex();
+  for(const p of mapScenePlacements(map,true)){
+   const r={placement:p,min:{x:p.x-1,y:0,z:p.z-1},max:{x:p.x+1,y:2,z:p.z+1}};
+   if(p.asset==='village-plains-outskirts-ground'){assert.equal(placementKind(r),null);continue;}
+   assert.ok(placementKind(r),p.id);
+   const e={record:r};grid.add(e);
+   assert.equal(grid.query(p.x-2,p.z-2,p.x+2,p.z+2,[]).filter(item=>item===e).length,1,p.id);
+   assert.ok(first.destroy(map,p.id),map+' '+p.id);expected.push([map,p.id]);
+  }
+ }
+ const reopened=placedProgress(storage);
+ assert.ok(expected.every(([map,id])=>reopened.has(map,id)));
+ for(const [key,value] of values)assert.ok(validPlacedProgress(key,value));
+ assert.ok(values.size<expected.length/4);
+ assert.equal(validPlacedProgress('v03-cleared-v1:village:n0:home-','1-9999999'),false);
+ assert.equal(reopened.has('village','home-99999'),false);
+});

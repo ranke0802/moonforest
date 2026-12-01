@@ -35,13 +35,14 @@ export function createQuestProps(world,{baseUrl,readManifest=readMapManifest,loa
  const current=revision=>!disposed&&revision===version&&!scene.isDisposed;
  const release=()=>{
   version++;scope?.abort();scope=null;manifest=null;demand.clear();models=new Map();worker=null;opening.clear();vanishing.clear();animationTime=null;
+  for(const record of records){world.questDestructionRecords?.delete(record);world.destruction?.forgetRecord?.(record);delete record.point.destructionHidden;}
   outlines?.dispose();outlines=null;for(const root of owned)root.dispose();for(const c of containers)c.dispose();
   for(const p of mapPoints){delete p.marker;delete p.visual;delete p.chestOpening;}
   marker?.dispose();markerMaterial?.dispose();marker=null;markerMaterial=null;
   owned=[];containers=[];records=[];mapPoints=[];
   Object.assign(stats,{instances:0,markerInstances:0,outlineInstances:0,outlineTriangles:0,lastError:null});
  };
- const sync=()=>{for(const p of mapPoints){p.marker?.setEnabled(demand.has(p)&&!p.opened&&!p.wasLooted);p.visual?.setEnabled(demand.has(p)&&p.gone!==true);}for(const record of records)if(record.point.opened&&record.opening&&!record.opening.state.opened)record.opening.open({immediate:true});};
+ const sync=()=>{for(const p of mapPoints){p.marker?.setEnabled(demand.has(p)&&!p.opened&&!p.wasLooted);p.visual?.setEnabled(demand.has(p)&&p.gone!==true&&!p.destructionHidden);}for(const record of records)if(record.point.opened&&record.opening&&!record.opening.state.opened)record.opening.open({immediate:true});};
  async function install(id,revision,signal){
   const config=manifest?.assets[id],profile=config?.lods?.[1]??config?.lods?.[0];if(!profile){models.set(id,'unavailable');return;}
   const base=baseUrl??new URL(`${import.meta.env?.BASE_URL??'./'}assets/quest-props.json`,location.href),url=new URL(profile.model,base);
@@ -75,6 +76,13 @@ export function createQuestProps(world,{baseUrl,readManifest=readMapManifest,loa
    containers.push(container);container=null;owned.push(...localRoots);records.push(...localRecords);localRoots=[];
    for(const record of localRecords){
     record.point.visual=record.root;
+    if(world.gameplayV03){
+     const bounds=record.root.getHierarchyBoundingVectors(true);
+     record.min=bounds.min;record.max=bounds.max;
+     record.placement={...record.placement,id:'quest:'+record.point.id,asset:record.point.model};
+     (world.questDestructionRecords??=new Set()).add(record);
+     world.destruction?.recordInstalled(record);
+    }
     if(record.opening)record.point.chestOpening=record.opening;
     if(record.point.model==='chest-common')record.editableEncounter={actor:record.root,active:true,kind:'quest-chest',displayName:record.point.label??'보물 상자',get chestTier(){return record.point.tier;},set chestTier(value){if(!Number.isInteger(value)||value<1||value>5)return;record.point.tier=record.placement.tier=value;record.placement.lootTier=value;const tint=Color3.FromHexString(lootRarity(value).color);for(const mesh of record.meshes)mesh.instancedBuffers.villageInkTint.copyFrom(tint);},get chestItems(){return normalizeChestItems(record.point.chestItems);},set chestItems(value){record.point.chestItems=normalizeChestItems(value);},get chestRewardConfig(){return {id:record.point.id,tier:record.point.tier,dropAssetId:record.point.dropAssetId,chestItems:record.point.chestItems};},get dropAssetId(){return record.point.dropAssetId??'';},set dropAssetId(value){record.point.dropAssetId=value;},get dropEffectEnabled(){return record.point.dropEffectEnabled===true;},set dropEffectEnabled(value){record.point.dropEffectEnabled=!!value;},get chestVisualState(){return record.point.visualOpened===true?'open':record.point.visualOpened===false?'closed':'auto';},set chestVisualState(value){record.point.visualOpened=value==='open'?true:value==='closed'?false:null;record.point.opened=record.point.visualOpened??record.point.wasLooted??false;opening.delete(record.opening);record.opening?.setOpened(record.point.opened);sync();},onEditApplied(){world.saveQuestChestSettings?.(record.point.id,{assetId:record.point.dropAssetId??'',effectEnabled:record.point.dropEffectEnabled===true,visualOpened:record.point.visualOpened,tier:record.point.tier,items:record.point.chestItems});sync();},onEdited(){
      if(record.root.isDisposed())return;const position=record.root.getAbsolutePosition();record.point.x=position.x;record.point.z=position.z;
@@ -137,7 +145,7 @@ export function createQuestProps(world,{baseUrl,readManifest=readMapManifest,loa
    for(const controller of opening)if(!controller.advance(dt))opening.delete(controller);
   },
   async whenIdle(){while(worker){const pending=worker;await pending;if(worker===pending)await Promise.resolve();}},
-  isReady(point){return !point.model||point.visual?.isEnabled()===true;},
+  isReady(point){return !point.model||point.destructionHidden===true&&demand.has(point)||point.visual?.isEnabled()===true;},
   editableEncounters(){return records.filter(record=>record.editableEncounter&&record.root.isEnabled()&&!record.root.isDisposed()).map(record=>record.editableEncounter);},
   inspect(){return {...stats,loading:!!worker,models:Object.fromEntries(models),visible:mapPoints.filter(p=>p.visual?.isEnabled()).length,openingChests:opening.size,openedChests:mapPoints.filter(p=>p.model==='chest-common'&&p.opened).length};},
   dispose(){if(disposed)return;disposed=true;release();scene.onDisposeObservable.remove(observer);}

@@ -1,10 +1,12 @@
+import {placementKind,placedDescriptor,placementIndex,obstacleOwner} from './placed-destruction.js';
+import {placedRubble} from './placed-rubble.js';
 import {DESTRUCTIBLES} from './data/destructibles.js';
 import {createDestructionProgress} from './destruction-progress.js';
 import {createDestructionVisual} from './destruction-visual.js';
-import {applyDestroyed} from './destruction-world.js';
+import {applyDestroyed,setDestructionHidden,cancelCaveDebris} from './destruction-world.js';
 import {obstacleClearance,sweepObstacle} from '../village-collision.js';
 
-const health=Object.freeze({house:8,fence:3,cart:5,tree:3,stone:2,boulder:5,'cave-wall':6});
+const health=Object.freeze({foliage:1,prop:2,house:8,fence:3,cart:5,tree:3,stone:2,boulder:5,'cave-wall':6});
 
 // A shockwave reaches the near face of a solid. Its own blocker is the surface we want
 // to hit, but a second wall between the strike and that face still stops the impact.
@@ -20,7 +22,7 @@ function inBlast(world,record,descriptor,center,radius){
   if(dx*dx+dz*dz>radius*radius||Math.abs(y-center.y)>1.5)return false;
   const end={x,z},delta={x:dx,z:dz};
   for(const obstacle of world.navigation?.segmentObstacles?.(center,end)??[]){
-    if(obstacle.id===descriptor.id||obstacle.id?.startsWith(descriptor.id+'-')||obstacle.height<1)continue;
+    if(obstacle.instanceId===descriptor.id||obstacle.id===descriptor.id||obstacle.id?.startsWith(descriptor.id+'-')||obstacle.height<1)continue;
     if(obstacleClearance(center,obstacle)<.002||obstacleClearance(end,obstacle)<.002||sweepObstacle(center,delta,obstacle,.002))return false;
   }
   return true;
@@ -51,6 +53,7 @@ export function createDestruction(world,{storage,onNavigationChanged,progress=cr
   let current=null;
 
   function publishState(map){
+    if(map.batching){map.dirty=true;return;}
     if(publish(world,map.open,map.blockers))onNavigationChanged?.();
   }
 
@@ -69,9 +72,28 @@ export function createDestruction(world,{storage,onNavigationChanged,progress=cr
   }
 
   function recordInstalled(record){
-    const map=current,entry=map?.entries.get(record.placement.id);
-    if(!entry||map.id!==world.mapId||!record.meshes?.length)return;
-    entry.record=record;
+    const map=current;
+    if(!map||map.id!==world.mapId||!record.meshes?.length)return;
+    const id=record.placement.id;
+    let entry=map.entries.get(id);
+    if(entry?.record===record&&entry.cells)return;
+    if(entry?.record?.instance&&!record.instance&&!entry.record.root?.isDisposed?.())return;
+    if(!entry||entry.target.placed){
+      const kind=placementKind(record);if(!kind||!record.min||!record.max)return;
+      if(entry)map.index.remove(entry);
+      const target=placedDescriptor(map.id,record,kind);
+      entry={target,hp:entry?.hp??health[kind],lastAction:entry?.lastAction??null,record,colliders:[],
+        fallback:{...target,shape:'box',halfWidth:target.footprint[0]/2,halfDepth:target.footprint[1]/2}};
+      map.entries.set(id,entry);
+    }
+    entry.record=record;map.index.add(entry);map.waveNav=null;
+    if(entry.target.placed){
+      if(progress.placed?.has(map.id,id)){
+        const wasOpen=map.open.has(id);map.destroyed.add(id);map.open.add(id);
+        if(!map.initializing){setDestructionHidden(world,record,true);if(!wasOpen)publishState(map);map.rubble.show(record,entry.target,null,true);}
+      }
+      return;
+    }
     if(entry.preparing||entry.ready)return;
     entry.preparing=true;
     // Deferring to the next task in the visual builder lets the original finish installing
@@ -91,7 +113,8 @@ export function createDestruction(world,{storage,onNavigationChanged,progress=cr
 
   function leave(){
     const map=current;current=null;
-    map?.visual.dispose();
+    if(map?.id==='witch-cave')cancelCaveDebris(map.worldVisit);
+    map?.rubble.dispose();map?.visual.dispose();
   }
 
   function enter(){
@@ -105,23 +128,31 @@ export function createDestruction(world,{storage,onNavigationChanged,progress=cr
         preparing:false,ready:false,shown:false,direction:null});
     }
     if(!entries.size)return;
-    const map=current={id:world.mapId,entries,targets:Array.from(entries.values()),waveNav:null,destroyed,open:new Set(destroyed),blockers:new Map(),visual:visualFactory(world)};
-    publishState(map);
+    // Restore all known placement collisions together, including unstreamed meshes.
+    // A late LOD then needs only to hide its own root, not rebuild the map per instance.
+    if(progress.placed)for(const p of world.placements??[]){
+      if(progress.placed.has(world.mapId,p.id))destroyed.add(p.id);
+    }
+    const map=current={id:world.mapId,worldVisit:{ground:world.ground},entries,index:placementIndex(),waveNav:null,destroyed,open:new Set(destroyed),blockers:new Map(),
+      visual:visualFactory(world),rubble:placedRubble(world),initializing:true};
     for(const record of world.villagePrepared?.records??[])recordInstalled(record);
+    for(const record of world.authoredPlacements?.records?.values()??[])recordInstalled(record);
+    for(const record of world.questDestructionRecords??[])recordInstalled(record);
+    map.initializing=false;publishState(map);
+    for(const id of map.open){const e=entries.get(id);if(e?.record&&e.target.placed)map.rubble.show(e.record,e.target,null,true);}
   }
 
   function cacheColliders(map,nav){
     if(map.waveNav===nav)return;
     map.waveNav=nav;
-    for(const entry of map.targets){
-      const {target,colliders}=entry;
-      colliders.length=0;
-      for(const obstacle of nav?.obstacles??[]){
-        if(obstacle.id===target.id||target.kind==='house'&&obstacle.id?.startsWith(target.id+'-')&&/^\d+$/.test(obstacle.id.slice(target.id.length+1)))colliders.push(obstacle);
-      }
-    }
+    for(const entry of map.entries.values())entry.colliders.length=0;
+    for(const obstacle of nav?.obstacles??[])map.entries.get(obstacleOwner(obstacle,map.entries))?.colliders.push(obstacle);
   }
-
+  const nearby=[],waveNearby=[],blastNearby=[];
+  function available(entry){
+    const r=entry?.record;
+    return r&&!r.authoredSuppressed&&!r.root?.isDisposed?.()&&r.root?.isEnabled?.()!==false;
+  }
   const swingDelta={x:0,z:0},swingEnd={x:0,z:0};
   function forwardContact(records,player,heading,reach=1.5){
     const map=current;
@@ -138,16 +169,17 @@ export function createDestruction(world,{storage,onNavigationChanged,progress=cr
     // up to the first solid along the swing, including cover that cannot break.
     if(world.navigation?.obstacles){
       cacheColliders(map,world.navigation);
-      for(const entry of map.targets){
-        if(entry.colliders.length||!entry.record||!records.includes(entry.record)||map.destroyed.has(entry.target.id))continue;
+      for(const record of records){
+        const entry=map.entries.get(record.placement.id);if(!entry)continue;
+        if(entry.colliders.length||!entry.record||!available(entry)||map.destroyed.has(entry.target.id))continue;
         const distance=rayDistance(entry.fallback,player.x,player.z,fx,fz);
         if(distance<=reach&&distance/reach<time){time=distance/reach;first=entry.target;}
       }
     }
     if(!first)return null;
-    for(const entry of map.entries.values()){
+    const entry=map.entries.get(obstacleOwner(first,map.entries));
+    if(entry){
       const {target,record}=entry;
-      if(first.id!==target.id&&!(target.kind==='house'&&first.id?.startsWith(target.id+'-')))continue;
       if(!record||record.authoredSuppressed||record.root?.isEnabled?.()===false||!records.includes(record)||map.destroyed.has(target.id)||
         record.max.y<player.y-.2||record.min.y>player.y+1.6)return null;
       return {record,point:{x:player.x+swingDelta.x*time,y:Math.max(record.min.y,Math.min(record.max.y,player.y+.8)),z:player.z+swingDelta.z*time}};
@@ -159,11 +191,16 @@ export function createDestruction(world,{storage,onNavigationChanged,progress=cr
     if(map.destroyed.has(entry.target.id)||(actionId!=null&&entry.lastAction===actionId))return false;
     if(actionId!=null)entry.lastAction=actionId;
     entry.hp-=power;
-    if(!entry.ready&&!entry.preparing)recordInstalled(entry.record);
+    if(!entry.target.placed&&!entry.ready&&!entry.preparing)recordInstalled(entry.record);
     if(entry.hp>0)return false;
     const dx=entry.target.x-from.x,dz=entry.target.z-from.z,length=Math.hypot(dx,dz)||1;
     entry.direction={x:dx/length,z:dz/length};
     map.destroyed.add(entry.target.id);
+    if(entry.target.placed){
+      progress.placed?.destroy(map.id,entry.target.id);map.open.add(entry.target.id);
+      map.rubble.show(entry.record,entry.target,entry.direction);
+      publishState(map);return true;
+    }
     progress.destroy(map.id,entry.target.id);
     placeRubble(map,entry);
     return true;
@@ -171,14 +208,33 @@ export function createDestruction(world,{storage,onNavigationChanged,progress=cr
 
   return {
     enter,leave,recordInstalled,forwardContact,
+    refreshPlacement(record){
+      const e=current?.entries.get(record.placement.id);if(e?.record===record)current.index.remove(e);
+      recordInstalled(record);
+    },
+    nearbyRecords(x,z,radius,out){
+      if(!current)return;
+      for(const entry of current.index.query(x-radius,z-radius,x+radius,z+radius,nearby)){
+        if(available(entry)&&!current.destroyed.has(entry.target.id))out.push(entry.record);
+      }
+    },
+    forgetRecord(record){
+      const e=current?.entries.get(record.placement.id);
+      if(e?.record!==record)return;
+      current.index.remove(e);e.record=null;
+      if(e.target.placed)current.entries.delete(e.target.id);
+    },
     waveContact(x,z,fx,fz,length,groundY,air,out){
       const map=current;if(!map||map.id!==world.mapId)return;
       const nav=world.navigation;
       cacheColliders(map,nav);
       let best=length;
-      for(let i=0;i<map.targets.length;i++){
-        const e=map.targets[i],r=e.record;
-        if(!r||r.authoredSuppressed||map.destroyed.has(e.target.id))continue;
+      const ex=x+fx*length,ez=z+fz*length;
+      // Movement colliders can extend beyond painted bounds (especially a sloped boulder).
+      const hits=map.index.query(Math.min(x,ex)-2,Math.min(z,ez)-2,Math.max(x,ex)+2,Math.max(z,ez)+2,waveNearby);
+      for(let i=0;i<hits.length;i++){
+        const e=hits[i],r=e.record;
+        if(!available(e)||map.destroyed.has(e.target.id))continue;
         const count=e.colliders.length;
         for(let j=0;j<(count||1);j++){
           const distance=rayDistance(count?e.colliders[j]:e.fallback,x,z,fx,fz);
@@ -197,7 +253,7 @@ export function createDestruction(world,{storage,onNavigationChanged,progress=cr
     },
     reachableLowStone(record,player){
       const entry=current?.entries.get(record.placement.id);
-      return entry?.target.kind==='stone' && current.id===world.mapId &&
+      return (entry?.target.kind==='stone'||entry?.target.kind==='foliage'||entry?.target.kind==='prop') && current.id===world.mapId &&
         !current.destroyed.has(entry.target.id) && inBlast(world,record,entry.target,player,1.5);
     },
     melee(record,sample,player,radialCast=false,contactPoint){
@@ -216,21 +272,17 @@ export function createDestruction(world,{storage,onNavigationChanged,progress=cr
     bodyImpact({obstacle,position,strength}){
       const map=current,id=obstacle?.id;
       if(!map||map.id!==world.mapId||!id||!position||!Number.isFinite(strength)||strength<2.5)return false;
-      let entry=map.entries.get(id);
-      if(!entry){
-        // A house can have several collision boxes, named home-NN-0, home-NN-1, etc.
-        for(const candidate of map.entries.values()){
-          if(candidate.target.kind==='house'&&id.startsWith(candidate.target.id+'-')&&/^\d+$/.test(id.slice(candidate.target.id.length+1))){entry=candidate;break;}
-        }
-      }
+      const entry=map.entries.get(obstacleOwner(obstacle,map.entries));
       if(!entry?.record)return false;
       return strike(map,entry,null,strength>=8?4:strength>=5?3:1,position);
     },
     impact(sample){
       const map=current,area=sample?.radialAttack;
       if(!map||map.id!==world.mapId||sample.actionId==null||!area?.center||!sample.contacts?.length)return;
-      for(const entry of map.entries.values()){
-        if(!entry.record||map.destroyed.has(entry.target.id)||entry.lastAction===sample.actionId)continue;
+      const {x,z}=area.center,r=area.radius;
+      map.batching=true;
+      try{for(const entry of map.index.query(x-r,z-r,x+r,z+r,blastNearby)){
+        if(!available(entry)||map.destroyed.has(entry.target.id)||entry.lastAction===sample.actionId)continue;
         if(inBlast(world,entry.record,entry.target,area.center,area.radius)){
           const broken=strike(map,entry,sample.actionId,area.impacted?health[entry.target.kind]:3,area.center);
           if(!broken){
@@ -238,9 +290,9 @@ export function createDestruction(world,{storage,onNavigationChanged,progress=cr
             world.v03?.surfaceImpact?.({x:Math.max(min.x,Math.min(c.x,max.x)),y:Math.max(min.y,Math.min(c.y+.7,max.y)),z:Math.max(min.z,Math.min(c.z,max.z))},true,true);
           }
         }
-      }
+      }}finally{map.batching=false;if(map.dirty){map.dirty=false;publishState(map);}}
     },
-    update(dt){current?.visual.update(dt);},
+    update(dt){current?.visual.update(dt);current?.rubble.update(dt);},
     dispose:leave,
   };
 }

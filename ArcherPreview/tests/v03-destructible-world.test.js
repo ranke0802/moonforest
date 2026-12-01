@@ -29,7 +29,7 @@ test('all designated real release targets own solids, retain other solids and re
   assert.ok(before,target.id);
   assert.equal(base.free(before,.34,135),false);
   base.grid(.34,52);
-  assert.ok(applyDestroyed(world,[target.id,'invalid','home-18']));
+  assert.ok(applyDestroyed(world,[target.id,'invalid']));
   assert.equal(world.navigation.free(before,.34,135),true,target.id);
   assert.deepEqual(world.navigation.obstacles,base.obstacles.filter(o=>o!==before));
   const control=new base.constructor(base.obstacles.filter(o=>o!==before));

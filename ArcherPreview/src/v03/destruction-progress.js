@@ -1,5 +1,7 @@
 import {DESTRUCTIBLES} from './data/destructibles.js';
 
+import {placedProgress,validPlacedProgress} from './placed-progress.js';
+
 const PREFIX='v03-destroyed-v1:';
 const keysByMap=new Map(), allowedKeys=new Set();
 for(const {mapId,id} of DESTRUCTIBLES){
@@ -12,11 +14,11 @@ for(const {mapId,id} of DESTRUCTIBLES){
 // Other slot data follows its existing import rules. This record has exactly
 // one possible value per authored placement, including when imported from disk.
 export function validDestructionRecord(key,value){
- return !key.startsWith(PREFIX)||(value==='1'&&allowedKeys.has(key));
+ return validPlacedProgress(key,value)&&(!key.startsWith(PREFIX)||(value==='1'&&allowedKeys.has(key)));
 }
 
 export function createDestructionProgress(storage){
- const destroyed=new Set();
+ const destroyed=new Set(),placed=placedProgress(storage);
  let binding=-1;
  function readBinding(){
   const current=storage?.bindingRevision??0;
@@ -28,6 +30,7 @@ export function createDestructionProgress(storage){
   }
  }
  return {
+  placed,
   has(mapId,id){
    const key=keysByMap.get(mapId)?.get(id);
    if(!key)return false;

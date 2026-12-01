@@ -53,7 +53,7 @@ export function createTownTreasure({root,world,economy,canInteract,player,sound,
   if(map!==world.mapId)enter();
   if(world.authoredPlacements!==lastAuthoredRuntime)syncAuthored();
   const record=world.authoredPlacements?.records?.get(id);
-  if(record?.instance?.assetId!=='chest-common'||!record.chestOpening||record.root?.isEnabled()===false)return false;
+  if(record?.instance?.assetId!=='chest-common'||!record.chestOpening||!record.destructionHidden&&record.root?.isEnabled()===false)return false;
   const p=record.root.getAbsolutePosition();
   return open({id:'placed:'+world.mapId+':'+id,authored:id,x:p.x,z:p.z,tier:record.instance.chest?.tier??1});
  };

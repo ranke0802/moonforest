@@ -236,7 +236,8 @@ export function createSceneryStrikes(world,audio) {
       if(revision!==world.placementRevision||Math.hypot(player.x-fromX,player.z-fromZ)>1){
         fromX=player.x;fromZ=player.z;revision=world.placementRevision;near.length=0;
         // Local records only, once per swing (or after a long moving lunge).
-        for(const visibility of [world.villageVisibility,world.authoredPlacements?.visibility]){
+        if(world.destruction?.nearbyRecords)world.destruction.nearbyRecords(player.x,player.z,4,near);
+        else for(const visibility of [world.villageVisibility,world.authoredPlacements?.visibility]){
           if(!visibility)continue;
           for(const cell of visibility.cells.values()){
             if(!inReach(cell,player,4))continue;
