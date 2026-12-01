@@ -12,7 +12,9 @@ for(const [kind,entry] of Object.entries(CHAPTER_MONSTER_MODELS)){
     const skin=doc.skins[0],mesh=doc.meshes[0].primitives[0];
     assert.equal(doc.meshes.length,1);assert.equal(doc.materials.length,1);
     assert.ok(doc.accessors[mesh.indices].count/3<=10200);
-    assert.ok(Math.abs(doc.accessors[mesh.attributes.POSITION].max[1]-entry.height)<.001);
+    const modelHeight=doc.accessors[mesh.attributes.POSITION].max[1];
+    const worldHeight=modelHeight*(entry.scale??1);
+    assert.ok(Math.abs(worldHeight-entry.height)<.001, `${kind} world height ${worldHeight} matches ${entry.height}`);
     assert.deepEqual(doc.animations.map(a=>a.name).sort(),Object.values(entry.clips).sort());
     assert.ok(doc.nodes.some(n=>n.name==='Hand.R'));assert.ok(doc.nodes.some(n=>n.name==='Hand.L'));
     assert.equal(skin.joints.length,21);assert.equal(doc.accessors[skin.inverseBindMatrices].count,skin.joints.length);

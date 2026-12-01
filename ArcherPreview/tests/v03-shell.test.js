@@ -791,9 +791,13 @@ test('story: first fight coaching, driver talk, village cast, rest effect and sa
  for(let i=0;i<DIALOGUES['inn-greet'].length;i++)key('Space');await settle();
  assert.equal(menuShown(h.document),false,'no menu between the hello and the quest talk');
  for(let i=0;i<DIALOGUES['inn-arrive'].length;i++)key('Space');await settle();
- assert.equal(h.log.includes('rest'),false,'talking does not rest');assert.equal(menuShown(h.document),true,'back at his choices');
- // Back from the talk the next entry (숙박) is already highlighted (checklist U22, 2026-11-29).
- await armed();key('KeyE');await settle();
+  assert.equal(h.log.includes('rest'),false,'talking does not rest');
+  assert.equal(hud('.v03-dialogue').hidden,true,'the quest closes the conversation');
+  h.shell.update(.016);key('KeyE');await settle();
+  assert.equal(menuShown(h.document),true,'a new interaction offers the inn services');
+  await armed();
+  const restChoice=[...h.document.querySelectorAll('.v03-dialogue-choice')].find(button=>button.textContent==='숙박');
+  assert.ok(restChoice);restChoice.click();await settle();
  assert.ok(h.log.includes('rest'));assert.ok(h.shell.inspect().story.tips.includes('rest'));assert.equal(hud('.v03-quest-title').textContent,'양아버지의 집');assert.equal(hud('.v03-quest-objective').textContent,'양아버지 찾아뵙기');
  assert.ok(h.log.includes('gold:v03-quest-M00:30'),'M00 pays its gold reward once');assert.equal(h.log.filter(x=>x.startsWith('gold:v03-quest-M00')).length,1);
  // A later document resumes the same quest step.

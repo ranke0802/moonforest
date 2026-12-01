@@ -145,7 +145,7 @@ for(const id of Object.keys(PACKS))test(`village shops and the forge read ${id}`
   }
   for(const kind of ['smith','herbalist']){
    // 2026-11-26, user: a quantity beside each price and one button, always at the bottom.
-   const closed=shop.show(kind);expectLanguage(id,readable(dialog),kind);
+   let closed=shop.show(kind);expectLanguage(id,readable(dialog),kind);
    const tabs=()=>[...dialog.querySelectorAll('.mf-shop-tabs button')],act=()=>dialog.querySelector('.mf-shop-act');
    const more=item=>dialog.querySelector('[data-item="'+item+'"] .mf-shop-step button:last-child');
    assert.deepEqual(tabs().map(tab=>tab.textContent),[t('shop.buy'),t('shop.sell'),t(kind==='smith'?'talk.menu.forge':'shop.brew')]);
@@ -159,7 +159,12 @@ for(const id of Object.keys(PACKS))test(`village shops and the forge read ${id}`
    act().click();assert.equal(economy.state.bag[bought],had+2);
    assert.equal(receipt(),t('shop.boughtItems',{items:itemName(bought)+' ×2'}));
    expectLanguage(id,readable(dialog),kind+' receipt');
-   tabs()[2].click();if(kind==='smith')dialog.querySelector('[data-smith-action=make]').click();expectLanguage(id,readable(dialog),kind+' making');
+   tabs()[2].click();
+   if(kind==='smith'){
+    assert.equal(await closed,'smithing','the shop returns to the NPC smithing choices');
+    closed=shop.show(kind,'make');
+   }
+   expectLanguage(id,readable(dialog),kind+' making');
    const made=kind==='smith'?'wolf-blade':'potion',before=economy.state.bag[made]??0;
    assert.equal(act().textContent,t(kind==='smith'?'shop.makeAction':'shop.brew'));
    assert.equal(more(made).disabled,false);more(made).click();act().click();
@@ -196,8 +201,10 @@ for(const [id,pack] of Object.entries(PACKS))test(`owned equipment, quick-bar re
   assert.ok(note.includes(pack.ui['item.usage.field-bow']),id+' contextual weapon description');
   byText(dialog,'.mf-menu-item button',pack.ui['char.equip']).click();assert.equal(economy.state.equipped.sword,'field-bow');
   assert.equal(dialog.querySelector('.mf-menu-equipped').textContent,pack.ui['char.equipped']);
-  menu.show('Status');const worn=[...dialog.querySelectorAll('.mf-menu-slots button')].find(el=>el.title===pack.ui['item.field-bow']);assert.ok(worn);worn.click();
-  assert.equal(dialog.dataset.page,'Inventory');assert.equal(dialog.querySelector('.mf-menu-item h2').textContent,pack.ui['item.field-bow']);
+  menu.show('Status');const worn=dialog.querySelector('[data-gear-slot="sword"]');
+  assert.equal(worn.getAttribute('aria-label'),pack.ui['char.slot.sword']+' · '+pack.ui['item.field-bow']);
+  worn.click();assert.equal(dialog.dataset.page,'Status');assert.equal(dialog.querySelector('.mf-gear-choices').hidden,false);
+  menu.show('Inventory');
   byText(dialog,'.mf-menu-filters button',pack.ui['char.type.Supplies']).click();tile('bear-bile');
   dialog.querySelectorAll('.mf-menu-potion-slots button')[2].click();assert.deepEqual(economy.state.quickSlots,['potion',null,'bear-bile',null]);
   assert.equal(dialog.querySelector('.mf-menu-potion-slots [aria-pressed=true]').textContent,'3');
@@ -254,7 +261,7 @@ test('reopening the bag after a goblin pickup shows the saved material stack eve
  menu.show('Status');
  dialog.querySelector('.mf-menu-slots button').click();
  const activeFilter=()=>dialog.querySelector('.mf-menu-filters button[aria-pressed=true]').textContent;
- assert.equal(activeFilter(),t('char.type.Gear'));
+ assert.equal(dialog.dataset.page,'Status');assert.equal(dialog.querySelector('.mf-gear-spec').hidden,false);
  menu.close();
 
  ctx.mock.method(Math,'random',()=>.4); // The warrior drops one scrap and no dagger.

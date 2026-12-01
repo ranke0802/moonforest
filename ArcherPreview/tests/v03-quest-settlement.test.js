@@ -161,7 +161,8 @@ test('an old shop can spend the entire M00 payout or strip a delivered S03 recei
    assert.deepEqual(town.state.settledQuests,[id]);
    if(id==='M00')assert.equal(story.log.quest().id,'M01');
    else assert.deepEqual(JSON.parse(storage.getItem(errands)),{active:{},finished:['S03']});
-   assert.deepEqual(balance(town),[saved.balance,saved.town.bag.potion,saved.town.progression.totalXp]);
+   // The legacy record is converted to the current XP units exactly once, across all three resumes.
+   assert.deepEqual(balance(town),[saved.balance,saved.town.bag.potion,3*saved.town.progression.totalXp]);
    assert.deepEqual(town.state.bag,saved.town.bag,'recovery needs no replacement meat');
    assert.deepEqual(JSON.parse(storage.getItem(GOLD_LEDGER_KEY)).credits,saved.credits);
    story.dispose();

@@ -123,7 +123,10 @@ test('shipped warrior swings track their target and use real contacts on low and
    assert.ok(after.travel<=STRIKE_LUNGE[state].distance*dimensions.ratio+.001,'authored travel budget');
   }
   if(kind.startsWith('goblin')){
-   const downhill={level:-.34},before=swing(foe,'slash',1.9,false,null,downhill),after=swing(foe,'slash',1.9,true,null,downhill);
+   // Keep the downhill torso below the uncorrected swing after the chapter goblins grew.
+   const model=CHAPTER_MONSTER_MODELS[kind];
+   const extraHeight=model?.scale?model.height-model.height/model.scale:0;
+   const downhill={level:-.34-extraHeight},before=swing(foe,'slash',1.9,false,null,downhill),after=swing(foe,'slash',1.9,true,null,downhill);
    assert.deepEqual(before.hits,[],kind+' formerly swung above the torso downhill');
    assert.deepEqual(after.hits,['cut'],kind+' fits the visible shoulder to the lower torso');
   }
