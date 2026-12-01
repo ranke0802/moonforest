@@ -17,7 +17,8 @@ import {createConfirmDialog} from './confirm-dialog.js';
 import {createPlayerCombatLock} from './player-combat-lock.js';
 import {createCombatFeel} from './combat-feel.js';
 import {createHitMarks} from './hit-marks.js';
-import {createSwordWave} from './sword-wave.js';
+import {createSwordWave,nearestWaveTargetIndex} from './sword-wave.js';
+import {swordWaveStats,WAVE_SWINGS} from './sword-wave-data.js';
 import {createStrikeWhip} from './strike-whip.js';
 import {SWORD_WAVE_LUNGE} from './strike-approach.js';
 import {createSlowFx,mountSlowFxSettings} from './slow-fx.js';
@@ -159,7 +160,7 @@ export function setupV03(api){
   try{
    swordWave??=createSwordWave({scene,scenery:()=>api.world?.destruction,navigation:()=>api.world?.navigation,ground:(x,z)=>api.world?.terrain?.heightAt?.(x,z),
     clear:(from,to)=>api.world?.navigation?.segmentClear?.(from,to,0,true)??true,
-    encounters:()=>battle?.encounters??null,lightHit:()=>battle?.combat?.lightHit??null,
+    encounters:()=>battle?.encounters??null,lightHit:()=>battle?.combat?.lightHit??null,onAim:api.faceWaveTarget,
     onBurst:(x,y,z)=>{if(hitMarks?.flash('waveBurst',x,y,z))hitMap=api.world?.mapId??null;},
     onScar:(feet,heading,from,length,reveal)=>{const id=hitMarks?.mark(feet,heading,.45,from,length,reveal,false)??false;if(id)hitMap=api.world?.mapId??null;return id;},
     onScarTrim:(id,cut)=>hitMarks?.trim(id,cut)});
@@ -911,6 +912,11 @@ export function setupV03(api){
    return strikeWhip.apply(result,player,animator,state.screen==='play'&&!story.sceneActive&&waveLevel()>0,dt);
   },
   prepareSwordWave,
+  waveAttackTarget(result,position){
+   if(result.greatAttack||!WAVE_SWINGS[result.state]||state.screen!=='play'||story.sceneActive)return null;
+   const rank=swordWaveStats(waveLevel()),list=battle?.encounters;
+   return rank&&list?list[nearestWaveTargetIndex(list,position.x,position.z,rank.range)]??null:null;
+  },
   get stageHidden(){return (state.screen==='opening'||state.screen==='resume')&&opening.covering;},
   // The simulation is frozen while the prologue covers the stage.
   // Dialogue no longer stops the world (2026-11-20, user: the player and the NPC

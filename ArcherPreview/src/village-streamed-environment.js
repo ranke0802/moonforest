@@ -210,6 +210,7 @@ export function loadStreamedVillage(world,{
     // Diagnostic handle only (render-target-diagnostics.js inspectVillageInk): a WeakRef, so the
     // scene-lived world never keeps this map's ink, materials or meshes alive.
     world.villageOutlinesRef=new WeakRef(outlines);
+    if(world.gameplayV03)world.sceneryInk=outlines;
     world.villageVisibility=visibility;stats.visibility=visibility.stats;world.treeOcclusion=new TreeOcclusion([],{crownCoverage:world.gameplayV03===true?0:undefined});
     let textures,disposed=false,initializing=true;const pendingLoads=new Set();
     const retryTimeouts=world.gameplayV03&&(world.mapId==='village'||world.mapId==='great-plains');
@@ -347,6 +348,7 @@ export function loadStreamedVillage(world,{
         for(const material of [outlines.material,outlines.tintedMaterial,outlines.vertexColorMaterial,outlines.tintedVertexColorMaterial])if(material)retainMapEffect(material.getEffect());
         for(const c of containers)for(const mesh of c.meshes)for(const sub of mesh.subMeshes??[])retainMapEffect(sub.effect);
       }
+      if(world.sceneryInk===outlines)world.sceneryInk=null;
       candidates.dispose();outlines.dispose();visibility.dispose();
       for(const r of records)r.root.dispose();
       for(const asset of assets.values())for(const tier of asset.tiers.values())for(const mesh of tier.meshes)if(!mesh.isDisposed())mesh.dispose();

@@ -132,6 +132,17 @@ function eligible(e){
  return !!e&&e.active&&!e.death?.started&&!e.corpseGone&&!e._far&&!e.storyNpcId&&!!e.brain&&e.brain.hp>0&&!e.grab?.active&&!!e.actor?.position;
 }
 
+// Shared by the warrior's wind-up and each actual release. Ties retain encounter order.
+export function nearestWaveTargetIndex(list,x,z,range){
+ let index=-1,best=range*range;
+ for(let i=0;i<(list?.length??0);i++){
+  const foe=list[i];if(!eligible(foe))continue;
+  const p=foe.actor.position,dx=p.x-x,dz=p.z-z,distance=dx*dx+dz*dz;
+  if(distance>1e-8&&(distance<best||(index<0&&distance===best))){best=distance;index=i;}
+ }
+ return index;
+}
+
 // A curved flight checks short segments against the same circles, rotated boxes and cave
 // clearance as navigation. The broad phase runs once per launch, never per steering frame.
 function curvedSegmentClear(nav,obstacles,a,b){
@@ -159,7 +170,7 @@ function curvedSegmentClear(nav,obstacles,a,b){
 }
 
 export function createSwordWave({scene,navigation=null,ground=()=>NaN,clear=()=>true,encounters=()=>null,lightHit=()=>null,
- scenery=()=>null,onBurst=null,onScar=null,onScarTrim=null}){
+ scenery=()=>null,onAim=null,onBurst=null,onScar=null,onScarTrim=null}){
  const mesh=new Mesh('v03-sword-wave',scene);
  const {data,shape}=crescentGeometry();
  data.applyToMesh(mesh,false);
@@ -298,14 +309,9 @@ export function createSwordWave({scene,navigation=null,ground=()=>NaN,clear=()=>
    w.ox=feetX;w.oy=feetY;w.oz=feetZ;
    const base=ground(feetX,feetZ);w.base=Number.isFinite(base)?base:feetY;
   }
-  let nearest=null,best=w.range*w.range;
   const list=encounters();
-  for(let i=0;i<(list?.length??0);i++){
-   const e=list[i];if(!eligible(e))continue;
-   const p=e.actor.position,dx=p.x-w.ox,dz=p.z-w.oz,dist=dx*dx+dz*dz;
-   if(dist>1e-8&&(dist<best||(!nearest&&dist===best))){nearest=e;best=dist;w.targetSlot=i;}
-  }
-  w.target=nearest;
+  w.targetSlot=nearestWaveTargetIndex(list,w.ox,w.oz,w.range);
+  const nearest=w.target=w.targetSlot>=0?list[w.targetSlot]:null;
   w.nav=nearest?navigation?.():null;
   if(w.nav){
    const obstacles=w.nav.obstacles;
@@ -314,8 +320,11 @@ export function createSwordWave({scene,navigation=null,ground=()=>NaN,clear=()=>
     if(Math.abs(o.x-w.ox)<=radius&&Math.abs(o.z-w.oz)<=radius)w.blockers.push(o);
    }
   }
-  const p=nearest?.actor.position,len=Math.sqrt(best);
-  w.fx=p?(p.x-w.ox)/len:Math.sin(facing);w.fz=p?(p.z-w.oz)/len:Math.cos(facing);
+  if(nearest){
+   const p=nearest.actor.position,dx=p.x-w.ox,dz=p.z-w.oz,length=Math.hypot(dx,dz);
+   w.fx=dx/length;w.fz=dz/length;
+   onAim?.(Math.atan2(dx,dz),w.actionId);
+  }else{w.fx=Math.sin(facing);w.fz=Math.cos(facing);}
   w.px=w.fz;w.pz=-w.fx;
   w.start=Math.max(WAVE_FLIGHT.startMin,Math.min(WAVE_FLIGHT.startMax,w.tipX*w.fx+w.tipZ*w.fz));
   w.limit=w.start+w.range;w.end=trace(w,w.ox,w.base,w.oz,0,w.limit);

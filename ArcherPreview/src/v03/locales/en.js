@@ -8,7 +8,7 @@ export default {
   'char.skill.greatAttack':'Starfall Strike',
   'char.skillText.greatAttack':'Hold attack to gather starlight. The blade reaches full charge in 3 seconds. Release to rush the target and hit the area three times, or strike straight ahead without a target. Charge scales each hit from 100% to {percent}% of normal heavy attack damage. Radius is {percent}% of the base radius. You still take damage while charging. Knockdown or capture cancels the charge.',
   'char.skill.swordWave':'Sword Wave',
-  'char.skillText.swordWave':'Normal swings send a crescent in the direction you press, or straight ahead with no direction held. A regular heavy attack sends three, one per hit. Each wave travels {range} m from the blade, pierces up to {hits} foes and deals {damage}% of that hit’s damage. Width is {width}% of base. It passes through foes already struck by that blow and stops at walls, rocks and trees. Starfall Strike does not release waves.',
+  'char.skillText.swordWave':'Turn toward the nearest enemy in range and release a crescent that follows it. With no enemy in range, the wave flies straight ahead. A regular heavy attack sends three, one per hit. Each wave travels {range} m from the blade, pierces up to {hits} foes and deals {damage}% of that hit’s damage. Width is {width}% of base. It passes through foes already struck by that blow and stops at walls, rocks and trees. Starfall Strike does not release waves.',
   'opening.castLoading':'Preparing the wagon and the first fight…','opening.resuming':'Loading your record…','opening.castFailed':'The opening scene could not be loaded.','opening.castRetry':'Retry',
   'gallery.noTitles':'There are currently no titles to earn.',
   'hud.tip.bag':'Open your bag to view gear and items (I).',

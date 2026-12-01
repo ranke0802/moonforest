@@ -338,6 +338,7 @@ export function createDestructionVisual(world) {
         if (!state.meshes.length) return false;
         await job.run(planRubble(world,state));
         await prepareMapMaterials(state.meshes,{instances:false,cancelled,preparation:job});
+        if(!cancelled())await world.sceneryInk?.prepareRubble(state.meshes,{cancelled,preparation:job});
         state.ready=!cancelled();
         return state.ready;
       } catch (error) {
@@ -356,6 +357,7 @@ export function createDestructionVisual(world) {
     if (!state.broken) {
       if (descriptor.kind==='tree') aimTree(state,direction);
       state.broken=true; collapsed.add(state);
+      world.sceneryInk?.addRubble(state.root,state.meshes,descriptor.kind);
     }
     if (instant) state.time=state.duration;
     poseRubble(state,state.time/state.duration);
@@ -393,6 +395,7 @@ export function createDestructionVisual(world) {
     });
     const state={root,pieces,descriptor,time:instant?template.duration:0,duration:template.duration};
     if(descriptor.kind==='tree')aimTree(state,direction);
+    world.sceneryInk?.addRubble(root,root.getChildMeshes(),descriptor.kind);
     poseRubble(state,instant?1:0);
     return state;
   }

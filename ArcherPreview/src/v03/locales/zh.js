@@ -8,7 +8,7 @@ export default {
   'char.skill.greatAttack':'星辉重击',
   'char.skillText.greatAttack':'按住攻击将星光汇聚于剑刃，3秒蓄满。松开后冲向目标，对其周围造成三连击。没有目标时向正前方劈下。每一击的伤害随蓄力从普通重击的 100% 提升至最高 {percent}%。范围半径为基础半径的 {percent}%。蓄力时仍会受伤，倒地或被抓会中断蓄力。',
   'char.skill.swordWave':'剑气',
-  'char.skillText.swordWave':'普通攻击会朝输入的方向射出新月形剑气，未输入方向时则朝角色正前方射出。普通重击三连击每击射出一道剑气。每道剑气从剑尖飞出{range}米，最多贯穿{hits}个敌人，造成该次打击{damage}%的伤害。剑气宽度为基础值的{width}%。已被同一次打击命中的敌人不会再受剑气伤害。墙壁、岩石和树木会挡住剑气。星辉重击不会发射剑气。',
+  'char.skillText.swordWave':'角色转向射程内最近的敌人，挥出追踪该敌人的剑气。射程内没有敌人时，剑气向正前方飞行。普通重击三连击每击射出一道剑气。每道剑气从剑尖飞出{range}米，最多贯穿{hits}个敌人，造成该次打击{damage}%的伤害。剑气宽度为基础值的{width}%。已被同一次打击命中的敌人不会再受剑气伤害。墙壁、岩石和树木会挡住剑气。星辉重击不会发射剑气。',
   'opening.castLoading':'正在准备马车和首场战斗。','opening.resuming':'正在读取记录…','opening.castFailed':'未能载入开场场景。','opening.castRetry':'重试',
   'gallery.noTitles':'目前没有可获得的称号。',
   'hud.tip.bag':'打开背包，查看装备和物品（I）。',

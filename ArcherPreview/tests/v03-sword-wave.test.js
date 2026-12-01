@@ -27,14 +27,14 @@ function foe(x,z,{kind='wolf',hp=500,defense=null,radius=.5,y=0}={}){
   onDamage(_at,damage,heavy,kind_){e.damage.push({damage,heavy,kind:kind_});},onChange(){}};
  return e;
 }
-function fixture({ground=()=>0,clear=()=>true,foes=[],navigation=null,scenery=()=>null}={}){
+function fixture({ground=()=>0,clear=()=>true,foes=[],navigation=null,scenery=()=>null,onAim=null}={}){
  const engine=new NullEngine();Object.assign(engine.getCaps(),{instancedArrays:true});
  const scene=new Scene(engine);
  const camera=new FreeCamera('camera',new Vector3(0,4,-6),scene);camera.setTarget(new Vector3(0,1,4));
  // NullEngine never uploads the shared one-texel cave sampler; the game marks it ready on first use.
  caveFogFallback(scene).getInternalTexture().isReady=true;
  const bursts=[],scars=[],trims=[];
- const wave=createSwordWave({scene,ground,clear,navigation,scenery,encounters:()=>foes,lightHit:()=>({push:2.5,skip:['bear']}),
+ const wave=createSwordWave({scene,ground,clear,navigation,scenery,onAim,encounters:()=>foes,lightHit:()=>({push:2.5,skip:['bear']}),
   onBurst:(x,y,z)=>bursts.push({x,y,z}),onScar:(feet,heading,from,length,reveal)=>{scars.push({feet:{...feet},heading,from,length,reveal});return scars.length;},
   onScarTrim:(id,cut)=>trims.push({id,cut})});
  const mesh=scene.getMeshByName('v03-sword-wave');
@@ -196,13 +196,16 @@ test('a removed target leaves the front travelling straight without selecting it
 
 test('each delayed heavy wave makes its own lock at launch',async t=>{
  const front=foe(0,5),side=foe(-4,0);
- const f=fixture({foes:[front]});t.after(()=>f.dispose());await f.wave.preparation;
+ const turns=[];
+ const f=fixture({foes:[front],onAim:(yaw,id)=>turns.push([yaw,id])});t.after(()=>f.dispose());await f.wave.preparation;
  swing(f.wave,'judgment',7,[PLAYER_STRIKES.judgment[0].from],{heading:.3});
  assert.equal(f.wave.waves()[0].heading,0);
  front.active=false;f.foes.push(side);f.wave.update(PLAYER_STRIKES.judgment[0].interval);
  assert.equal(f.wave.waves()[1].heading,-Math.PI/2);
  side.active=false;f.wave.update(PLAYER_STRIKES.judgment[0].interval);
  assert.ok(Math.abs(f.wave.waves()[2].heading-.3)<1e-8);
+ assert.deepEqual(turns,[[0,7],[-Math.PI/2,7]],'the warrior turns at each targeted release and keeps facing on an empty release');
+ f.fly(.3);assert.equal(turns.length,2,'flight steering never drives the warrior');
 });
 
 test('ordinary Judgment releases three consecutive waves at the native damage intervals and checks each new launch path once',async t=>{

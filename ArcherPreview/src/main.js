@@ -1308,9 +1308,14 @@ function render(dt) {
       hiddenArrowForAction = null;
       // 0.3: without a direction the strike turns to the foe being fought (the one hit or hitting), a chain to the foe of its first swing.
       const reachScale=result.greatAttack?STARFALL_REACH_SCALE:1;
-      const nearest=isV2()?boss.nearestTarget(actor.position):null,target=nearest&&world.v03?.aimTarget?world.v03.aimTarget(actor.position,nearest,true,reachScale):nearest;
+      const waveTarget=world.v03?.waveAttackTarget?.(result,actor.position);
+      const nearest=waveTarget??(isV2()?boss.nearestTarget(actor.position):null);
+      const target=waveTarget??(nearest&&world.v03?.aimTarget?world.v03.aimTarget(actor.position,nearest,true,reachScale):nearest);
       strikeByInput=isV2()&&Math.hypot(movement.x||0,movement.y||0)>.08;
-      if(strikeByInput){
+      if(waveTarget){
+        const p=waveTarget.actor.position;
+        faceStrike(Math.atan2(p.x-actor.position.x,p.z-actor.position.z)+(config.forwardYaw||0),result.state);
+      }else if(strikeByInput){
         const d=dodgeDirection(movement,world.camera.alpha,actor.rotation.y);
         faceStrike(Math.atan2(d.x,d.z),result.state);
       }else if(target){
@@ -2197,6 +2202,10 @@ try {
       offerMount:()=>world.riding?.offer(),ownsMount:()=>world.riding?.owned??null,
       // U48: trees between the camera and the one being talked to fade like those before the hero.
       viewPartner:point=>{if(point)world.treeOcclusion?.setPartner?.(point.x,point.z);else world.treeOcclusion?.clearPartner?.();},
+      faceWaveTarget:(yaw,id)=>{
+        if(actor&&combatResult?.actionId===id&&!combatResult.captured&&!combatResult.staggered&&!combatResult.greatAttack)
+          faceStrike(yaw+(config.forwardYaw||0),combatResult.state);
+      },
       getPlayer:()=>actor,getController:()=>controller,openTownShop:(id,view)=>townServices?.openShop(id,view),
       // The Chain of Light moves the warrior through the same checks as walking (v03/light-chain.js).
       constrainPlayer:previous=>constrainPlayerPosition(previous),playerRadius:()=>playerDimensions(actor).moveRadius,

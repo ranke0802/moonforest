@@ -124,6 +124,7 @@ export class VillageOutlines {
       this.baseObservers.push({original,observer});
       for(const lod of original.getLODLevels())if(lod.mesh)this.sourceFor(lod.mesh,tinted);
     };
+    this.rubbleMeshes=new Map();this.rubbleRecords=new Map();this.rubbleMaterial=null;
     this.entryMeshes=new Set();this.addRecords(records);
     world.scene._afterRenderingMeshStage.registerStep(2,this,this.afterBase);
     this.observer=world.scene.onBeforeRenderObservable.add(()=>this.update(performance.now()));
@@ -150,21 +151,57 @@ export class VillageOutlines {
     const stopped=()=>this.world.scene.isDisposed||cancelled();
     for(const [material,items]of groups){if(stopped())break;await prepareMapMaterials(items,{material,cancelled:stopped,signal,preparation});}
   }
+  // Fracture geometry is drawn as ordinary meshes, even when many placements share it.
+  // Use the scenery selection budget and the exact base submesh that passed visibility.
+  async prepareRubble(meshes,options){
+    if(!this.rubbleMaterial){
+      this.rubbleMaterial=this.makeMaterial(false,true);
+      this.rubbleMaterial.name='village-ink-rubble';
+      // The terrain readiness sweep warms hardware-instance variants only.
+      this.rubbleMaterial.metadata.villageOutline=false;
+    }
+    await prepareMapMaterials(meshes,{...options,material:this.rubbleMaterial,instances:false});
+  }
+  addRubble(root,meshes,kind){
+    if(!this.rubbleMaterial||this.rubbleRecords.has(root))return;
+    const record={root,meshes};
+    for(const mesh of meshes){
+      const entry={record,mesh,coverage:0,inkWidth:villageInkWidth(kind),rubbleInk:new Vector2()};
+      entry.observer=mesh.onBeforeDrawObservable.add(()=>{
+        if(!this.drawing&&!this.world.scene._isInIntermediateRendering())this.drawn.set(mesh,this.world.scene.getRenderId());
+      });
+      this.rubbleMeshes.set(mesh,entry);this.entries.push(entry);
+    }
+    record.observer=root.onDisposeObservable.addOnce(()=>this.removeRubble(record));
+    this.rubbleRecords.set(root,record);this.next=0;
+  }
+  removeRubble(record){
+    if(!this.rubbleRecords.delete(record.root))return;
+    record.root.onDisposeObservable.remove(record.observer);
+    for(const mesh of record.meshes){
+      const entry=this.rubbleMeshes.get(mesh);
+      mesh.onBeforeDrawObservable.remove(entry.observer);
+      this.rubbleMeshes.delete(mesh);this.drawn.delete(mesh);this.selected.delete(entry);this.selectedMeshes.delete(mesh);
+    }
+    this.entries=this.entries.filter(e=>e.record!==record);this.next=0;
+  }
   removeRecords(records){
     const removed=new Set(records);this.entries=this.entries.filter(entry=>{if(!removed.has(entry.record))return true;entry.mesh.instancedBuffers.villageInk.set(0,0);this.selected.delete(entry);this.selectedMeshes.delete(entry.mesh);this.entryMeshes.delete(entry.mesh);return false;});this.next=0;
   }
   afterBase(mesh,subMesh,batch){
     const scene=this.world.scene,engine=scene.getEngine();
-    if(this.drawing||scene._isInIntermediateRendering()||!this.sources.has(mesh)||this.drawn.get(mesh)!==scene.getRenderId())return;
+    if(this.drawing||scene._isInIntermediateRendering()||this.drawn.get(mesh)!==scene.getRenderId())return;
+    const rubble=this.rubbleMeshes.get(mesh);
     // Consume the proof for this submesh; another submesh needs its own draw.
     this.drawn.delete(mesh);
-    const inkBatch=outlineBatch(batch,subMesh._id,this.selectedMeshes);
+    const inkBatch=rubble?(rubble.rubbleInk.x>0&&batch.renderSelf[subMesh._id]?batch:null):outlineBatch(batch,subMesh._id,this.selectedMeshes);
     if(!inkBatch)return;
     // All village placements use hardware instances. A mirrored standalone
     // fallback is deliberately skipped instead of outlining an unrelated batch.
     if(subMesh.getMesh()._internalAbstractMeshDataInfo._actAsRegularMesh)return;
-    const material=this.materialFor(mesh);
-    if(!material?.isReady(mesh,true))return;
+    const material=rubble?this.rubbleMaterial:this.materialFor(mesh);
+    if(!material?.isReady(mesh,!rubble))return;
+    if(rubble)material.setVector2('inkSingle',rubble.rubbleInk);
     const laboratory=activeLaboratoryClip(scene,mesh.material),rect=laboratory?.bounds;
     material.setFloat('inkLegacyLabClip',laboratory?1:0);this.laboratoryRect.set(rect?.minX??0,rect?.minZ??0,rect?.maxX??0,rect?.maxZ??0);material.setVector4('inkLaboratoryRect',this.laboratoryRect);
     const effect=material.getEffect(),depthWrite=engine.getDepthWrite(),depth=engine._depthCullingState;
@@ -180,7 +217,8 @@ export class VillageOutlines {
       material._preBind(undefined,orientation);
       material.bind(mesh.getWorldMatrix(),mesh);
       bindCaveFogMaterial(scene,material,material._activeEffect??effect);engine.setDepthWrite(false);
-      mesh._processRendering(mesh,subMesh,effect,Constants.MATERIAL_TriangleFillMode,inkBatch,true);
+      if(rubble)mesh._bind(subMesh,effect,Constants.MATERIAL_TriangleFillMode,false);
+      mesh._processRendering(mesh,subMesh,effect,Constants.MATERIAL_TriangleFillMode,inkBatch,!rubble);
       this.stats.outlineDraws=(this.stats.outlineDraws??0)+1;
     }finally{
       material.unbind();engine.setDepthWrite(depthWrite);
@@ -199,6 +237,7 @@ export class VillageOutlines {
     const fogChanged=this.fogRange.x!==fogStart||this.fogRange.y!==fogEnd;
     if(fogChanged)this.fogRange.set(fogStart,fogEnd);
     this.updateMaterial(this.material,fogChanged);
+    if(this.rubbleMaterial)this.updateMaterial(this.rubbleMaterial,fogChanged);
     if(this.tintedMaterial)this.updateMaterial(this.tintedMaterial,fogChanged);
     if(this.vertexColorMaterial)this.updateMaterial(this.vertexColorMaterial,fogChanged);
     if(this.tintedVertexColorMaterial)this.updateMaterial(this.tintedVertexColorMaterial,fogChanged);
@@ -212,21 +251,24 @@ export class VillageOutlines {
         if(entry.coverage>this.minimumCoverage)ranked.push(entry);
       }
       const {chosen:selected,triangles}=selectVillageOutlines(ranked,this.world.touchDevice,this.selected,this.minimumCoverage);
-      for(const entry of this.selected)if(!selected.has(entry))entry.mesh.instancedBuffers.villageInk.set(0,0);
+      for(const entry of this.selected)if(!selected.has(entry))(entry.rubbleInk??entry.mesh.instancedBuffers.villageInk).set(0,0);
       this.selected=selected;this.stats.outlineInstances=selected.size;this.stats.outlineTriangles=triangles;
     }
     this.selectedMeshes.clear();
     for(const entry of this.selected){
       const {record,mesh}=entry;
       const coverage=mesh.instancedBuffers?.treeCoverage??1;
-      mesh.instancedBuffers.villageInk.set(record.fogVisible!==false&&record.root.isEnabled()?coverage*(this.fadeCoverage>0?Math.min(1,(entry.coverage-this.minimumCoverage)/this.fadeCoverage):1):0,entry.inkWidth);
-      if(mesh.instancedBuffers.villageInk.x>0)this.selectedMeshes.add(mesh);
+      const ink=entry.rubbleInk??mesh.instancedBuffers.villageInk;
+      ink.set(record.fogVisible!==false&&record.root.isEnabled()?coverage*(this.fadeCoverage>0?Math.min(1,(entry.coverage-this.minimumCoverage)/this.fadeCoverage):1):0,entry.inkWidth);
+      if(ink.x>0)this.selectedMeshes.add(mesh);
     }
   }
   dispose(){
     this.world.scene.onBeforeRenderObservable.remove(this.observer);
     const stage=this.world.scene._afterRenderingMeshStage,index=stage.findIndex(step=>step.component===this);if(index>=0)stage.splice(index,1);
     for(const {original,observer}of this.baseObservers)original.onBeforeDrawObservable.remove(observer);
+    for(const record of this.rubbleRecords.values())this.removeRubble(record);
+    this.rubbleMaterial?.dispose();
     for(const {mesh}of this.entries)mesh.instancedBuffers.villageInk.set(0,0);
     this.material.dispose();this.tintedMaterial?.dispose();this.vertexColorMaterial?.dispose();this.tintedVertexColorMaterial?.dispose();
   }

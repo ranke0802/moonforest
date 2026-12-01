@@ -10,6 +10,8 @@ import {createVillageTransform} from '../src/village-environment.js';
 import {instantiateStaticMap} from '../src/static-map-instances.js';
 import {CAVE_BREACH_PLACEMENT,DESTRUCTIBLES} from '../src/v03/data/destructibles.js';
 import {settlementPlacements} from '../src/v03/settlement-scenery.js';
+import {caveFogFallback} from '../src/cave-fog-binding.js';
+import {VillageOutlines} from '../src/village-outlines.js';
 import {createDestructionVisual} from '../src/v03/destruction-visual.js';
 import {readRuntimeGltf} from './helpers/read-runtime-gltf.js';
 import {applyDestroyed} from '../src/v03/destruction-world.js';
@@ -183,4 +185,30 @@ test('nearby placed rubble retains painted geometry, survives camera turns and s
  world.camera.target.x-=100;for(let i=0;i<12;i++)fx.update(.3);
  assert.ok(list.every(([,p])=>root(p.id)?.isEnabled()));
  fx.dispose();assert.equal(root(list[0][1].id),null);
+});
+
+test('the actual fractured boulder and its streamed copy draw scenery silhouette ink only while visible',async t=>{
+ const d=DESTRUCTIBLES.find(row=>row.kind==='boulder');
+ const {world,record}=await fixture(t,d),{scene}=world;
+ world.gameplayV03=true;world.touchDevice=true;
+ // NullEngine has no GPU upload for the single-texel inactive cave sampler.
+ caveFogFallback(scene).getInternalTexture().isReady=true;
+ const stats={},ink=world.sceneryInk=new VillageOutlines(world,[],stats);
+ const visual=createDestructionVisual(world);
+ t.after(()=>{visual.dispose();ink.dispose();});
+ record.root.setEnabled(false);
+ const placed={...d,placed:true};
+ assert.ok(await visual.prepare(record,placed));
+ const draw=()=>{ink.next=0;const before=stats.outlineDraws??0;scene.render();return (stats.outlineDraws??0)-before;};
+ assert.equal(draw(),0,'unbroken or cached templates never draw');
+ assert.ok(visual.collapse(record,placed,{x:1,z:0},true));
+ assert.ok(draw()>0,'painted boulder pieces submit a second silhouette pass');
+ const template=scene.getTransformNodeByName('wreck-'+d.id);template.setEnabled(false);
+ const copy=visual.copyPrepared(record,record,placed,null,true);
+ assert.ok(draw()>0,'a streamed copy gets its own visible silhouette');
+ copy.root.setEnabled(false);assert.equal(draw(),0);
+ copy.root.setEnabled(true);assert.ok(draw()>0);
+ copy.root.dispose();visual.release(record);
+ assert.equal(ink.rubbleRecords.size,0);assert.equal(ink.rubbleMeshes.size,0);
+ assert.equal(ink.entries.length,0);assert.equal(draw(),0);
 });
