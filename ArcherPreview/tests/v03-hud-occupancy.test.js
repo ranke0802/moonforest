@@ -82,3 +82,9 @@ test('a pulled light stays above the ground and clear of the HUD, close and far'
  }
  assert.ok(checked>100,`enough pulled points (${checked})`);
 });
+
+test('a wide quest panel does not pin a sideward route cue to the rider',()=>{
+ const f=fakeDoc([['.v03-quest',10,83,398,120]]);
+ const hud=createHudOccupancy({doc:f.doc,canvas:f.canvas,Observer:f.Observer});
+ try{const p=ndc(220,154),x=p.x;assert.ok(hud.avoid(p));assert.equal(p.x,x);assert.equal(hud.covers(p.x,p.y),false);}finally{hud.dispose();}
+});

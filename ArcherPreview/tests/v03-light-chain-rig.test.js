@@ -66,7 +66,7 @@ function throwAt(kind,z,radius){
  assert.equal(chain.tap(),true);
  const out={frames:0,phases:new Set(),worst:0,ringFrames:0,first:null,mover:null};
  for(let i=0;i<400&&!(i>10&&chain.phase==='idle');i++){
-  frame(w,chain,[foe]);out.phases.add(chain.phase);out.mover??=chain.inspect().mover;
+  frame(w,chain,[foe]);if(i===100){assert.equal(foe.actor.position.z,z);assert.ok(chain.tap());}out.phases.add(chain.phase);out.mover??=chain.inspect().mover;
   const v=chain.visual,active=w.scene.getActiveMeshes();
   let drawn=false;for(let k=0;k<active.length;k++)if(active.data[k]===v.chain)drawn=true;
   if(v.shownLinks>0){

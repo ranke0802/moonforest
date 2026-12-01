@@ -5,7 +5,7 @@ import {slotStorage} from '../src/v03/save-slots.js';
 import {createTownEconomy} from '../src/v03/town-economy.js';
 import {CHAPTER_CAMPS} from '../src/v03/chapter-wildlife.js';
 import {QUESTS,ERRANDS} from '../src/v03/data/chapter1.js';
-import {MAX_TOTAL_XP,monsterExperience,questExperience,recordedQuestIds} from '../src/v03/character-progression.js';
+import {MAX_TOTAL_XP,normalizeProgression,progressionStatus,levelHp,monsterExperience,questExperience,recordedQuestIds} from '../src/v03/character-progression.js';
 
 function store(){
  const values=new Map();
@@ -21,7 +21,7 @@ test('real monster and quest rewards, levels and the chapter-one cap persist per
  for(const id of ['gray-wolf','fox','boar','wolf','bear','elena'])assert.ok(monsterExperience(id)>0,id);
  assert.equal(monsterExperience('target-dummy'),0);
  assert.equal(character.progression.level,1);
- for(let i=0;i<4;i++)character.gainExperience(monsterExperience('fox'));
+ for(let i=0;i<12;i++)character.gainExperience(monsterExperience('fox'));
  assert.equal(character.progression.level,2);assert.equal(character.progression.xp,0);
  assert.equal(character.creditQuests(['M00','M00']),questExperience('M00'));
  assert.equal(open(first).creditQuests(['M00']),0);
@@ -54,11 +54,23 @@ test('defeat loot and XP commit together, collecting the same drop cannot recred
 });
 test('passive effects survive reload and a refund cancels both bonuses in one payment',()=>{
  const slot=store(),wallet=new GoldLoot({storage:slot});wallet.creditCumulative('seed',100);
- const character=createTownEconomy(wallet);character.gainExperience(40);const base=character.defense;
+ const character=createTownEconomy(wallet);character.gainExperience(120);const base=character.defense;
  assert.ok(character.learnSkill('endurance'));assert.ok(character.learnSkill('guardTraining'));
  assert.equal(character.regen,1.02);assert.equal(character.defense,base+1);
  assert.equal(character.learnSkill('weaponCare'),false);assert.equal(character.learnSkill('constructor'),false);
  const reload=open(slot);assert.equal(reload.defense,base+1);assert.ok(reload.refundSkills());
  assert.equal(reload.regen,1);assert.equal(reload.defense,base);assert.equal(reload.gold,0);
  assert.equal(reload.refundSkills(),false);assert.equal(open(slot).progression.points,2);
+});
+
+test('old slots migrate once with level progress and learned skills intact; every level costs triple',()=>{
+ for(let level=1,oldTotal=0;level<=20;level++){
+  const oldCost=40+(level-1)*10;
+  const oldXp=level<20?oldTotal+5:oldTotal;
+  const migrated=normalizeProgression({totalXp:oldXp,skills:{weaponCare:1},quests:['M00']});
+  assert.deepEqual(normalizeProgression(migrated),migrated);
+  const progress=progressionStatus(migrated);
+  assert.deepEqual([levelHp(level),progress.level,progress.xp,progress.nextXp,progress.spent],[120+(level-1)*10,level,level<20?15:0,level<20?3*oldCost:0,1]);
+  oldTotal+=oldCost;
+ }
 });

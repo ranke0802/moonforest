@@ -8,9 +8,11 @@ import {createWeaponConditionHud} from './weapon-condition-hud.js';
 import {createPotionHud} from './potion-hud.js';
 
 // random: the economy's dice (temper wear, blessed crafting); tests fix it.
-export function setupTownServices({root,world,wallet,legacy,player,battle,controls,appearance,canInteract,onPause,notify,sound,usePotion,canOpenPotionPicker,onPotionLayout,onLevelUp=null,random=Math.random}){
+export function setupTownServices({root,world,wallet,legacy,player,battle,controls,appearance,getWarriorMeshes,canInteract,onPause,notify,sound,usePotion,canOpenPotionPicker,onPotionLayout,onLevelUp=null,random=Math.random}){
  const economy=createTownEconomy(wallet,legacy(),{random}),win=root.ownerDocument.defaultView;
  const healthHud=root.querySelector('#player-hud'),durabilityHud=healthHud?createWeaponConditionHud(healthHud):null;
+ const xpBar=healthHud?root.ownerDocument.createElement('progress'):null;
+ if(xpBar){xpBar.id='player-experience';xpBar.max=1;xpBar.value=0;healthHud.append(xpBar);}
  let shop=null,generation=0,disposed=false,wasPlaying=false,lastGear=null,appliedTo=null,treasure=null,levelBonus=0;
  const items=()=>economy.state;
  function syncDurability(){
@@ -24,8 +26,8 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
   }
   // The shield slot may hold the Chain of Light (boot.js, light-chain.js); the armour sets the warrior's weight.
   world.v03?.setOffhand?.(s.equipped.shield);
-  levelBonus=levelAttack(economy.progression.level);
-  const b=battle();if(b){b.combat.defense=economy.defense;fitHealth(b.combat);}
+  const progress=economy.progression;syncExperience(progress);levelBonus=levelAttack(progress.level);
+  const b=battle();if(b){b.combat.defense=economy.defense;fitHealth(b.combat,progress.level);}
   const c=controls();
   if(c){
    c.staminaRecoveryScale=economy.regen;
@@ -39,16 +41,21 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
  }
  // Maximum health from the level (character-progression.js); a higher maximum adds the difference to
  // the current health, a lower one (a new record) only clamps it.
- function fitHealth(combat){
-  const max=levelHp(economy.progression.level);if(!(combat.maxHp>0)||combat.maxHp===max)return;
+ function fitHealth(combat,level){
+  const max=levelHp(level);if(!(combat.maxHp>0))return;
+  if(combat.maxHp===max){if(combat.hp>max)combat.hp=max;return;}
   const grow=max-combat.maxHp;combat.maxHp=max;
   combat.hp=grow>0&&combat.hp>0?Math.min(max,combat.hp+grow):Math.min(combat.hp,max);
  }
  // xpRatio: how far into the current level the bar stood at the last gain (the banner fills from it).
  let xpRatio=null;
  const ratioOf=p=>p.nextXp?p.xp/p.nextXp:1;
+ function syncExperience(progress){
+  xpRatio=ratioOf(progress);
+  if(xpBar){xpBar.value=xpRatio;xpBar.setAttribute('aria-label',t('char.progressXp'));}
+ }
  function announceLevel(previous){
-  const p=economy.progression,level=p.level,fromRatio=xpRatio??0;xpRatio=ratioOf(p);
+  const p=economy.progression,level=p.level,fromRatio=xpRatio??0;syncExperience(p);
   if(level<=previous)return;
   apply();
   const hp=levelHp(level)-levelHp(previous),attack=levelAttack(level)-levelAttack(previous);
@@ -67,7 +74,7 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
    const row={id,name:it.slot?gearName(id,s.condition[id]?.blessed===true):itemName(id),type:it.type,icon:id,quantity:count,
     worn:!!it.slot&&s.equipped[it.slot]===id,slot:it.slot,tradeId:id,quick:it.quick,quickSlot:it.quick?s.quickSlots.indexOf(id):-1};
    if(it.slot){
-    const gear=economy.gear(id);row.level=gear.level;row.broken=gear.hp===0;
+    const gear=economy.gear(id);row.level=gear.level;if(!it.chain)row.forgeGrades=s.condition[id]?.grades??'';row.broken=gear.hp===0;
     row.stat=it.slot==='sword'?'attack':'defense';row.value=gear[row.stat];
     row.delta=row.value-(it.slot==='sword'?economy.attack:economy.gear(s.equipped[it.slot])?.defense??0);
     if(gear.level)row.name+=' +'+gear.level;
@@ -88,18 +95,19 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
  const gearPiece=id=>{const item=TOWN_ITEMS[id],gear=appearance();return item&&gear?.piece?gear.piece(item.slot,item.finish,item.profile):null;};
  function getTreasure(){return treasure??=createTownTreasure({root,world,economy,player,canInteract,sound,gear:gearPiece});}
  // The 3D smith's bench: the game's scene and camera, and the piece: the worn mesh when it is
- // the one worn; any other sword is its real shape (2026-11-30, user), a promise of an owned copy
- // (equipment.js forgePiece). Shields and armour that are not worn keep the stand-in block.
+ // the one worn; other swords and shields borrow the same source used for equipment drops.
  function forgeStage(){
   const scene=world.scene,camera=world.camera,canvas=scene?.getEngine?.()?.getRenderingCanvas?.();
   if(!scene||scene.isDisposed||!camera||!canvas)return null;
-  return {scene,camera,canvas,piece(id){
+  return {scene,camera,canvas,warriorMeshes:getWarriorMeshes?.()??[],piece(id){
    const item=TOWN_ITEMS[id],slot=item?.slot,gear=appearance(),worn=gear?.slots?.[slot]?.mesh;
    if((slot==='sword'||slot==='shield')&&items().equipped[slot]===id&&worn?.geometry)return {mesh:worn};
-   if(slot==='sword'&&gear?.forgePiece)return gear.forgePiece(item.finish,item.profile).catch(error=>{console.warn('[Forge bench] piece unavailable',id,error);return null;});
+   if((slot==='sword'||slot==='shield')&&gear?.piece)return gear.piece(slot,item.finish,item.profile).catch(error=>{console.warn('[Forge bench] piece unavailable',id,error);return null;});
    return null;
   }};
  }
+ const initial=economy.progression;syncExperience(initial);
+ const initialCombat=battle()?.combat;if(initialCombat)fitHealth(initialCombat,initial.level);
  return {economy,bag,canDrink,apply,
   prepareDrops(){return getTreasure().prepare?.()??Promise.resolve();},
   collectGold(amount){getTreasure().collectGold(amount);},
@@ -146,11 +154,11 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
    if(!['smith','herbalist'].includes(id)||!world.v03?.playing||world.mapId!=='village')return;
    const token=generation;const [{createTownShop}]=await Promise.all([import('./town-shop.js'),import('./town-shop.css'),import('./forge-bench.css')]);
    if(disposed||generation!==token||!world.v03?.playing||world.mapId!=='village')return;
-   shop??=createTownShop({root,economy,onPause,onChange:apply,sound,stage:forgeStage});await shop.show(id,view==='forge'?'smithing':view);
+   shop??=createTownShop({root,economy,onPause,onChange:apply,sound,stage:forgeStage});return shop.show(id,view);
   },
   creditQuestExperience(ids,quiet=false,chapter=null){
    const previous=economy.progression.level,gain=economy.creditQuests(ids,quiet,chapter);
-   if(gain&&!quiet)announceLevel(previous);
+   if(gain){if(quiet)apply();else announceLevel(previous);}
    return gain;
   },
   settleQuest(quest,step){
@@ -170,10 +178,10 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
   },
   tick(dt){
    if(!world.v03?.playing){if(wasPlaying){treasure?.clear();flush();}wasPlaying=false;return;}
-   if(!wasPlaying||appearance()!==appliedTo){wasPlaying=true;apply();xpRatio??=ratioOf(economy.progression);}
+   if(!wasPlaying||appearance()!==appliedTo){wasPlaying=true;apply();}
    economy.tick(dt);const c=controls();if(c&&c.staminaRecoveryScale!==economy.regen)c.staminaRecoveryScale=economy.regen;
    getTreasure().tick(dt);
   },
-  dispose(){disposed=true;generation++;flush();shop?.dispose();potionHud?.dispose();treasure?.dispose();durabilityHud?.dispose();win.removeEventListener('pagehide',flush);root.ownerDocument.removeEventListener('visibilitychange',onVisibility);}
+  dispose(){disposed=true;generation++;xpBar?.remove();flush();shop?.dispose();potionHud?.dispose();treasure?.dispose();durabilityHud?.dispose();win.removeEventListener('pagehide',flush);root.ownerDocument.removeEventListener('visibilitychange',onVisibility);}
  };
 }

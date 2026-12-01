@@ -1,3 +1,5 @@
+import {statusEquipment} from './status-equipment.js';
+import {forgeHistory} from './forge-history.js';
 import {bagContents,characterItems,combatSkills,PASSIVE_CELLS,SKILL_BRANCHES,SKILL_COLUMNS,SKILL_OPEN,SLOTS} from './character-menu-data.js';
 import {PASSIVE_LIMITS,SKILL_REFUND_GOLD} from './character-progression.js';
 import {swordWaveText} from './sword-wave-data.js';
@@ -12,6 +14,7 @@ import {COMBAT_HINTS,TIPS} from './data/chapter1.js';
 // Page, filter and sort values are stable ids; the words come from t() at
 // every show(), so a language change at the title applies on the next open.
 const LESSONS=Object.freeze({COMBAT_HINTS,TIPS});
+const STATUS_ZOOM=1.7;
 const SVG='http://www.w3.org/2000/svg';
 const ORBIT_KEYS=new Map([['ArrowLeft',[-36,0]],['ArrowRight',[36,0]],['ArrowUp',[0,-36]],['ArrowDown',[0,36]]]);
 // Line art for the three skill branches (the mockup's sword, shield and boot).
@@ -45,17 +48,20 @@ export function createCharacterMenu({root,read,equip,equipItem,registerItem,unre
   }
   const bagTitle=make('strong','mf-menu-bag-title');
   nav.append(gold,exit);dialog.append(nav,body);root.append(dialog);
-  const warriorView={alpha:0,beta:PORTRAIT_PITCH,zoom:1},horseView={alpha:-Math.PI*.37,beta:PORTRAIT_PITCH,zoom:1};
+  const warriorView={alpha:0,beta:PORTRAIT_PITCH,zoom:STATUS_ZOOM},horseView={alpha:-Math.PI*.37,beta:PORTRAIT_PITCH,zoom:1};
   let orbit=warriorView,mountPage=null,mountModel=null;
   let page='Status',filter='All',sort='Type',selected='',poseFrame=null;
+  let slotPicker=null;
   let pendingDraw=0,disposed=false,portrait=null,portraitScene=null,retryDraw=0,lessons=null,lessonLang='',skillPick='';
   const lang=()=>doc.documentElement.lang||'ko';
   function invalidate(){
     if(pendingDraw||!dialog.open||!poseFrame||(page!=='Status'&&page!=='Mount')||(page==='Mount'&&!mountModel))return;
-    pendingDraw=win.requestAnimationFrame(()=>{
+    pendingDraw=win.requestAnimationFrame(drawPortrait);
+  }
+  function drawPortrait(){
       pendingDraw=0;
       const live=subject();
-      if(!live||!dialog.open||!poseFrame||doc.hidden)return;
+      if(!live||!dialog.open||!poseFrame||doc.hidden||disposed)return;
       if(portraitScene!==live.scene){portrait?.dispose();portrait=createCharacterPortrait(live.scene);portraitScene=live.scene;}
       const model=page==='Mount'?mountModel:live;
       if(!model)return;
@@ -64,8 +70,8 @@ export function createCharacterMenu({root,read,equip,equipItem,registerItem,unre
         frameRect:poseFrame.getBoundingClientRect(),turn:orbit.alpha,pitch:orbit.beta,zoom:orbit.zoom});}
       catch(error){if(page!=='Mount')throw error;mountPage?.fail();return;}
       if(drawn){root.dataset.characterPortrait='';mountPage?.drawn();}
+      else if(page==='Status')invalidate();
       else if(!retryDraw){mountPage?.waiting();retryDraw=win.setTimeout(()=>{retryDraw=0;invalidate();},100);}
-    });
   }
   function zoomBy(factor){orbit.zoom=Math.min(2.8,Math.max(1,orbit.zoom*factor));invalidate();}
   const icon=row=>townItemIcon(doc,row.tradeId??row.icon);
@@ -120,18 +126,22 @@ export function createCharacterMenu({root,read,equip,equipItem,registerItem,unre
     poseFrame=portraitFrame(t('char.view'));
     const model=make('section','mf-menu-model'),left=make('div','mf-menu-slots'),right=make('div','mf-menu-slots');
     model.setAttribute('aria-label',t('char.worn'));
+    model.append(left,poseFrame,right);body.append(stats,model);
+    slotPicker=statusEquipment({doc,win,dialog,stats,model,left,right,items,make,button,equip(row){
+      const result=row.tradeId?equipItem?.(row.tradeId):equip(row.slot,row.style);
+      if(result!==false){show('Status');body.querySelector('[data-gear-slot="'+row.slot+'"]')?.focus();}
+    }});
     for(const [index,slot] of SLOTS.entries()){
       const label=t('char.slot.'+slot);
       const worn=items.find(row=>row.slot===slot&&row.worn);
-      const entry=worn?button('',()=>{filter='Gear';selected=worn.id;show('Inventory');}):make('div');
+      const entry=make('button');entry.type='button';entry.dataset.gearSlot=slot;
       entry.append(make('small','',label));
       if(worn)entry.append(icon(worn));
       entry.append(make('span','',worn?.name??'—'));
-      entry.title=worn?.name??label;
+      slotPicker.bind(entry,slot,worn,label,index%2===0?'left':'right');
       (index%2===0?left:right).append(entry);
     }
-    model.append(left,poseFrame,right);body.append(stats,model);
-    invalidate();
+    drawPortrait();
   }
   function inventory(state,items){
     const bag=make('section','mf-menu-card mf-menu-bag'),tools=make('div','mf-menu-filters');
@@ -168,6 +178,7 @@ export function createCharacterMenu({root,read,equip,equipItem,registerItem,unre
         if(!row.worn)stat(stats,t('char.change'),row.delta>0?'+'+row.delta:String(row.delta));detail.append(stats);
       }
       if(row.note)detail.append(make('p','',row.note));
+      if(row.forgeGrades!==undefined)detail.append(forgeHistory(root.ownerDocument,row.level,row.forgeGrades));
       if(row.worn){detail.append(make('span','mf-menu-equipped',t('char.equipped')));return;}
       if(row.tradeId&&row.slot){detail.append(button(t('char.equip'),()=>{equipItem?.(row.tradeId);show('Inventory');}));return;}
       if(row.quick){
@@ -337,9 +348,10 @@ export function createCharacterMenu({root,read,equip,equipItem,registerItem,unre
   }
   function show(name){
     if(disposed)return;
-    clearMount();page=name;poseFrame=null;delete root.dataset.characterPortrait;relabel();
+    if(pendingDraw)win.cancelAnimationFrame(pendingDraw);pendingDraw=0;
+    slotPicker?.dispose();slotPicker=null;clearMount();page=name;poseFrame=null;delete root.dataset.characterPortrait;relabel();
     if(!dialog.open){
-      filter='All';Object.assign(warriorView,{alpha:0,beta:PORTRAIT_PITCH,zoom:1});
+      filter='All';Object.assign(warriorView,{alpha:0,beta:PORTRAIT_PITCH,zoom:STATUS_ZOOM});
       Object.assign(horseView,{alpha:-Math.PI*.37,beta:PORTRAIT_PITCH,zoom:1});dialog.showModal();root.dataset.characterMenu='';onPause();
     }
     orbit=name==='Mount'?horseView:warriorView;
@@ -375,10 +387,10 @@ export function createCharacterMenu({root,read,equip,equipItem,registerItem,unre
     previous.close();portrait?.dispose();portrait=portraitScene=null;
   }
   function requestClose(){clearMount();if(dialog.open)dialog.close();}
-  dialog.addEventListener('cancel',e=>{if(e.target===dialog)clearMount();});
+  dialog.addEventListener('cancel',e=>{if(e.target!==dialog)return;if(slotPicker?.escape()){e.preventDefault();return;}clearMount();});
   const dismiss=()=>{
     if(dialog.open)return;
-    clearMount();poseFrame=null;
+    slotPicker?.dispose();slotPicker=null;clearMount();poseFrame=null;
     if(pendingDraw)win.cancelAnimationFrame(pendingDraw);pendingDraw=0;
     if(retryDraw)win.clearTimeout(retryDraw);retryDraw=0;
     delete root.dataset.characterMenu;delete root.dataset.characterPortrait;
@@ -386,7 +398,7 @@ export function createCharacterMenu({root,read,equip,equipItem,registerItem,unre
     if(!disposed)onPause();
   };
   dialog.addEventListener('close',dismiss);
-  const observer=new win.ResizeObserver(()=>invalidate());observer.observe(body);
+  const observer=new win.ResizeObserver(()=>{slotPicker?.layout();invalidate();});observer.observe(body);
   return {show,get open(){return dialog.open;},close:requestClose,dispose(){
     if(disposed)return;disposed=true;observer.disconnect();
     requestClose();dismiss();dialog.remove();

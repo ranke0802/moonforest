@@ -61,8 +61,17 @@ test('HUD, bag and smith follow the equipped sword through fractional wear, brea
 test('status shows real in-level XP up to level 20 and MAX at the cap',()=>{
  const {root,menu,services,destroy}=fixture();
  const row=key=>[...root.querySelectorAll('.mf-menu-stats dt')].find(label=>label.textContent===t(key)).nextElementSibling.textContent;
- services.economy.gainExperience(51);menu.show('Status');
- assert.equal(row('char.progressLevel'),'2');assert.equal(row('char.progressXp'),'11 / 50');
+ services.economy.gainExperience(131);menu.show('Status');
+ assert.equal(row('char.progressLevel'),'2');assert.equal(row('char.progressXp'),'11 / 150');
  services.economy.gainExperience(MAX_TOTAL_XP);menu.show('Status');
  assert.equal(row('char.progressLevel'),'20 (MAX)');assert.equal(row('char.progressXp'),'MAX');destroy();
+});
+
+test('experience line follows quest credit, save reload and the level cap',()=>{
+ const f=fixture(),bar=f.root.querySelector('#player-experience');assert.equal(bar.value,0);
+ f.services.creditQuestExperience(['M00']);assert.equal(bar.value,.5);
+ f.services.reset(true);assert.equal(bar.value,.5);
+ f.services.creditQuestExperience(['M01'],true);assert.equal(bar.value,100/120);
+ f.services.economy.gainExperience(MAX_TOTAL_XP);f.services.apply();assert.equal(bar.value,1);
+ f.destroy();assert.equal(f.root.querySelector('#player-experience'),null);
 });

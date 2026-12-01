@@ -242,7 +242,6 @@ export function createJumpPose({scene,actor,lift,nodes,animator,sword=nodes.find
   const armsReady=!!(hips&&arms.left.arm&&arms.right.arm);
   let thigh=.42,shin=.42,pivot=JUMP_POSE.pivotHeight,measured=false;
   let shownClip=null,cameraLift=0,kickTime=-1,kickAmp=0,landingSerial=0,impactSerial=0,doubleSerial=0,takeoffSerial=0,takeoffNotified=0,plungeShown=null,yawTarget=null,appliedLift=0,flipShown=0,disposed=false;
-  const swordJoints=[arms.right.arm,arms.right.elbow,swordHand],swordWeights=[.60,.28,.12];
   const LEGS=[legs.left,legs.right],ARMS=[arms.left,arms.right];
   // The animator options for a jump clip: one object, rewritten per frame.
   const opts={state:null,clipTime:0,timeScale:1,actionId:null,loop:false,blendDuration:.08,freezeOnExit:false};
@@ -305,6 +304,18 @@ export function createJumpPose({scene,actor,lift,nodes,animator,sword=nodes.find
     }
   }
   function keep(entry){if(!entry.changed){entry.original.copyFrom(entry.node.rotationQuaternion);entry.changed=true;}}
+  // Steer a bone by the shortest arc from its sampled direction. Keep the joint centre and its twist.
+  function steer(joint,from,to,limit,weight){
+    Vector3.CrossToRef(from,to,pointC);
+    if(pointC.lengthSquared()<1e-8)return;
+    pointC.normalize();keep(joint);
+    rotateWorld(joint.node,pointC,Math.min(limit*DEG,between(from,to))*weight);
+    joint.node.computeWorldMatrix(true);
+  }
+  function armDirection(side,out,down,back){
+    lateral.scaleToRef(side*out,next);up.scaleAndAddToRef(-down,next);forward.scaleAndAddToRef(-back,next);
+    next.normalize();
+  }
   return {
     get clips(){return CLIP_STATES.filter(state=>!!animator?.clips?.[state]);},
     // Adopt the Blender clips once they exist in the scene for this warrior (checked on takeoff).
@@ -462,25 +473,29 @@ export function createJumpPose({scene,actor,lift,nodes,animator,sword=nodes.find
       if(lowerSword>0&&sword&&arms.right.arm&&arms.right.elbow&&swordHand){
         const arm=arms.right;
         refresh(armPaths.right);
-        // Aim along the blade axis used by the strike sampler. Bring it forward and
-        // down outside the sword-side knee; the grip stays attached to the hand.
-        const bladeMatrix=sword.computeWorldMatrix(true);
-        Vector3.TransformNormalFromFloatsToRef(0,-1,0,bladeMatrix,segment);segment.normalize();
-        position(arm.arm.node,pointA);position(hips,pointB);pointA.subtractInPlace(pointB);
-        const side=Math.sign(Vector3.Dot(pointA,lateral))||1;
-        next.copyFrom(forward).scaleInPlace(.82);
-        lateral.scaleAndAddToRef(.53*side,next);up.scaleAndAddToRef(-.42,next);next.normalize();
-        Vector3.CrossToRef(segment,next,pointC);
-        if(pointC.lengthSquared()>1e-6){
-          pointC.normalize();
-          const swing=Math.min(104*DEG,between(segment,next))*lowerSword;
-          for(let index=0;index<swordJoints.length;index++){
-            const joint=swordJoints[index];
-            keep(joint);rotateWorld(joint.node,pointC,swing*swordWeights[index]);
-            joint.node.computeWorldMatrix(true);
-          }
-          for(const node of arm.arm.branch){node.markAsDirty();node.computeWorldMatrix();}
-        }
+        // Fit the upper arm first. Rotating the whole arm toward a blade target used to fold
+        // the elbow in front of the belt. Right is measured from the rig (also works after mirroring).
+        position(hips,pointA);position(arm.arm.node,pointB);pointB.subtractToRef(pointA,segment);
+        const side=Math.sign(Vector3.Dot(segment,lateral))||1;
+        position(arm.elbow.node,pointA);pointA.subtractToRef(pointB,segment);
+        armDirection(side,.48,.78,.47);
+        steer(arm.arm,segment,next,104,lowerSword);
+        position(arm.elbow.node,pointA);position(swordHand.node,pointB);pointB.subtractToRef(pointA,segment);
+        // A slight bend: the hand hangs just outside and behind the sword-side hip.
+        armDirection(side,.20,.97,.12);
+        steer(arm.elbow,segment,next,78,lowerSword);
+        // Turn the forearm about its long axis before asking the wrist for the remaining bend.
+        // This preserves elbow and hand positions and the weapon's authored grip.
+        position(swordHand.node,pointB);pointB.subtractToRef(pointA,segment);segment.normalize();
+        armDirection(side,.38,.78,.50);
+        Vector3.TransformNormalFromFloatsToRef(0,-1,0,sword.computeWorldMatrix(true),pointB);pointB.normalize();
+        Vector3.CrossToRef(pointB,next,pointC);
+        const twist=Math.atan2(Vector3.Dot(segment,pointC),Vector3.Dot(pointB,next)-Vector3.Dot(pointB,segment)*Vector3.Dot(next,segment));
+        keep(arm.elbow);rotateWorld(arm.elbow.node,segment,Math.max(-65*DEG,Math.min(65*DEG,twist))*lowerSword);
+        arm.elbow.node.computeWorldMatrix(true);
+        Vector3.TransformNormalFromFloatsToRef(0,-1,0,sword.computeWorldMatrix(true),segment);segment.normalize();
+        steer(swordHand,segment,next,45,lowerSword);
+        for(const node of arm.arm.branch){node.markAsDirty();node.computeWorldMatrix();}
       }
     },
     restore(){restore();},

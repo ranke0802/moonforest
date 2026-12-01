@@ -1,5 +1,5 @@
 import {isStructure,TREE_DOWN,TREE_CLEAR} from './structure-fragments.js';
-import {placementKind,placedDescriptor,placementIndex,obstacleOwner} from './placed-destruction.js';
+import {caveRockFace,placementKind,placedDescriptor,placementIndex,obstacleOwner} from './placed-destruction.js';
 import {createRubbleDust} from './jump-pose.js';
 import {placedRubble} from './placed-rubble.js';
 import {DESTRUCTIBLES} from './data/destructibles.js';
@@ -119,9 +119,20 @@ export function createDestruction(world,{storage,preferences,onNavigationChanged
       const target=placedDescriptor(map.id,record,kind);
       entry={target,hp:entry?.hp??health[kind],lastAction:entry?.lastAction??null,record,colliders:[],
         fallback:{...target,shape:'box',halfWidth:target.footprint[0]/2,halfDepth:target.footprint[1]/2}};
+      if(map.id==='witch-cave'){
+        const sourceId=record.instance?.sourceInstanceId;
+        entry.chipOnly=caveRockFace(record.placement,record.instance?.assetId??record.placement.asset,sourceId??id)||
+          map.rockFaces.has(sourceId??id);
+      }
       map.entries.set(id,entry);
     }
     entry.record=record;map.index.add(entry);map.waveNav=null;
+    if(entry.chipOnly){
+      // Older saves can contain a broken wall. Restore its original visibility and camera field.
+      map.destroyed.delete(id);
+      if(map.open.delete(id)&&!map.initializing)publishState(map);
+      return;
+    }
     if(structural(map,entry)){restoreStructure(map,entry);return;}
     if(entry.target.placed){
       if(progress.placed?.has(map.id,id)){
@@ -168,10 +179,12 @@ export function createDestruction(world,{storage,preferences,onNavigationChanged
     if(!entries.size)return;
     // Restore all known placement collisions together, including unstreamed meshes.
     // A late LOD then needs only to hide its own root, not rebuild the map per instance.
-    if(progress.placed)for(const p of world.placements??[]){
-      if(progress.placed.has(world.mapId,p.id))destroyed.add(p.id);
+    const rockFaces=world.mapId==='witch-cave'?new Set():null;
+    for(const p of world.placements??[]){
+      if(rockFaces&&caveRockFace(p)){rockFaces.add(p.id);continue;}
+      if(progress.placed?.has(world.mapId,p.id))destroyed.add(p.id);
     }
-    const map=current={id:world.mapId,worldVisit:{ground:world.ground},entries,index:placementIndex(),waveNav:null,destroyed,open:new Set(destroyed),blockers:new Map(),
+    const map=current={id:world.mapId,worldVisit:{ground:world.ground},entries,rockFaces,index:placementIndex(),waveNav:null,destroyed,open:new Set(destroyed),blockers:new Map(),
       visual:visualFactory(world),rubble:placedRubble(world,(...args)=>syncStructure(map,...args)),dust:world.scene?.getEngine?createRubbleDust(world.scene):null,initializing:true};
     for(const record of world.villagePrepared?.records??[])recordInstalled(record);
     for(const record of world.authoredPlacements?.records?.values()??[])recordInstalled(record);
@@ -228,6 +241,13 @@ export function createDestruction(world,{storage,preferences,onNavigationChanged
   function strike(map,entry,actionId,power,from,at=from,radius=0){
     if(map.destroyed.has(entry.target.id)||(actionId!=null&&entry.lastAction===actionId))return false;
     if(actionId!=null)entry.lastAction=actionId;
+    if(entry.chipOnly){
+      const {min,max}=entry.record;
+      const x=Math.max(min.x,Math.min(at.x,max.x)),z=Math.max(min.z,Math.min(at.z,max.z));
+      const y=Math.max(min.y,Math.min((at.y??min.y)+(radius>0?.65:0),max.y));
+      world.v03?.surfaceImpact?.({x,y,z},power>1,true,'rockChip');
+      return false;
+    }
     if(structural(map,entry)){
       // Trees still need their normal damage threshold to fell; a new hit clears a settled trunk.
       if(entry.target.kind==='tree'&&!entry.mask){entry.hp-=power;if(entry.hp>0)return false;}
@@ -309,7 +329,7 @@ export function createDestruction(world,{storage,preferences,onNavigationChanged
       const map=current,entry=map?.entries.get(id);
       if(!entry?.record||map.id!==world.mapId||map.destroyed.has(id))return;
       const broken=strike(map,entry,null,heavy?3:2,point);
-      world.v03?.surfaceImpact?.(point,heavy,!broken);
+      if(!entry.chipOnly)world.v03?.surfaceImpact?.(point,heavy,!broken);
     },
     reachableLowStone(record,player){
       const entry=current?.entries.get(record.placement.id);
@@ -326,7 +346,7 @@ export function createDestruction(world,{storage,preferences,onNavigationChanged
       if(entry.lastAction===sample.actionId)return false;
       const heavy=sample.contacts.some(c=>c.window?.heavy);
       const broken=strike(map,entry,sample.actionId,heavy?3:1,player,contactPoint??player);
-      if(contactPoint)world.v03?.surfaceImpact?.(contactPoint,heavy,!broken);
+      if(contactPoint&&!entry.chipOnly)world.v03?.surfaceImpact?.(contactPoint,heavy,!broken);
       return heavy||broken;
     },
     waveBodyContact(from,delta,radius,y){
@@ -365,7 +385,7 @@ export function createDestruction(world,{storage,preferences,onNavigationChanged
         const bounds=trunk?{...trunk,id:entry.target.id,footprint:[2*trunk.halfWidth,2*trunk.halfDepth]}:entry.target;
         if(inBlast(world,entry.surface??entry.record,bounds,area.center,area.radius)){
           const broken=strike(map,entry,sample.actionId,area.impacted?health[entry.target.kind]:3,area.center,area.center,area.radius);
-          if(!broken){
+          if(!broken&&!entry.chipOnly){
             const {min,max}=entry.record,c=area.center;
             world.v03?.surfaceImpact?.({x:Math.max(min.x,Math.min(c.x,max.x)),y:Math.max(min.y,Math.min(c.y+.7,max.y)),z:Math.max(min.z,Math.min(c.z,max.z))},true,true);
           }

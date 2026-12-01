@@ -76,7 +76,7 @@ export function consumeTravel(storage,character,now=Date.now()){
 // while the player can act, and a refusal re-arms the road like a fresh arrival.
 // roadDepth (0.3, user 2026-11-29, checklist U20): a road takes the player away only after walking this
 // far into its strip toward the destination; stepping back near a village entrance no longer swaps maps.
-export function createMapPortal(world,{button,getState,onTravel,storage,persistTravel=true,disarmRoadDestination=null,returnGate=null,roadDepth:depthNeeded=0}){
+export function createMapPortal(world,{button,getState,onTravel,storage,persistTravel=true,disarmRoadDestination=null,returnGate=null,caveGate=null,roadDepth:depthNeeded=0}){
   const portals=mapPortals(world.mapId);if(!portals.length)return null;
   let portal=portals[0];const mists=portals.filter(p=>!p.roadPassage).map(p=>createPortalMist(world,p));button.hidden=true;
   let available=false,disposed=false,automaticPending=false,sinceArrival=0,asking=false;
@@ -88,22 +88,26 @@ export function createMapPortal(world,{button,getState,onTravel,storage,persistT
   const inside=(p,state)=>p.roadPassage?roadPortalContains(world.mapId,p,state.position):portalAvailable(state.position,p,{});
   const deepEnough=(p,state)=>!(depthNeeded>0)||roadDepth(world.mapId,p,state.position)>=depthNeeded;
   const canUse=(p,state)=>p.roadPassage?inside(p,state)&&deepEnough(p,state)&&portalAvailable({x:p.x,z:p.z},p,state):portalAvailable(state.position,p,state);
+  const caveCrossing=p=>!!caveGate&&(world.mapId==='monster-forest'&&p.destination==='warrior-v5'||world.mapId==='witch-cave'&&p.destination==='warrior-v4');
+  let checkArrival=!!returnGate;
   const travel=(to,state)=>{
     if(persistTravel)try{storage?.setItem(key,JSON.stringify({destination:to.destination,hp:state.hp,potions:state.potions,time:Date.now()}));}catch{}
     onTravel(travelUrl(location.href,to.destination),to);
   };
   const activate=()=>{
     const state=getState();if(disposed||asking||portal===disarmed||!canUse(portal,state))return;
-    if(returnGate&&portal.destination===returnGate.destination&&sinceArrival<returnGate.seconds){
+    const entering=caveCrossing(portal)&&world.mapId==='monster-forest';
+    const returning=returnGate&&portal.destination===returnGate.destination&&sinceArrival<returnGate.seconds;
+    if(entering||returning){
       const asked=portal;asking=true;
       const answer=ok=>{
         asking=false;if(disposed)return;
         const now=getState();
         if(ok===true&&asked!==disarmed&&canUse(asked,now)){travel(asked,now);return;}
         automaticPending=false;
-        if(asked.roadPassage){disarmed=asked;inwardProgress=roadOutwardProgress(world.mapId,asked,now.position);}
+        if(asked.roadPassage||caveCrossing(asked)){disarmed=asked;inwardProgress=roadOutwardProgress(world.mapId,asked,now.position);}
       };
-      let reply;try{reply=returnGate.confirm(asked);}catch{reply=false;}
+      let reply;try{reply=entering?caveGate.confirm(asked):returnGate.confirm(asked);}catch{reply=false;}
       Promise.resolve(reply).then(answer,()=>answer(false));
       return;
     }
@@ -116,8 +120,13 @@ export function createMapPortal(world,{button,getState,onTravel,storage,persistT
   const observer=world.scene.onDisposeObservable.addOnce(dispose);
   return {dispose,update(dt=0){
     if(disposed)return;for(const mist of mists)mist.update(dt);
-    const position=getState().position;
-    if(returnGate&&dt>0&&sinceArrival<returnGate.seconds&&!getState().loading)sinceArrival+=dt;
+    const state=getState(),position=state.position;
+    if(checkArrival&&position&&!state.loading){
+      checkArrival=false;
+      const arrival=portals.find(p=>caveCrossing(p)&&p.destination===returnGate.destination&&inside(p,state));
+      if(arrival)disarmed=arrival;
+    }
+    if(returnGate&&dt>0&&sinceArrival<returnGate.seconds&&!state.loading&&!asking)sinceArrival+=dt;
     if(disarmed&&position){
       if(!inside(disarmed,{position}))disarmed=null;
       else {
@@ -129,9 +138,9 @@ export function createMapPortal(world,{button,getState,onTravel,storage,persistT
       }
     }
     if(position)portal=portals.reduce((a,b)=>Math.hypot(position.x-a.x,position.z-a.z)<Math.hypot(position.x-b.x,position.z-b.z)?a:b);
-    const state=getState(),near=state.position&&(inside(portal,state)||Math.hypot(state.position.x-portal.x,state.position.z-portal.z)<6);
-    available=portal!==disarmed&&canUse(portal,state);button.hidden=!near;button.disabled=!available;
-    if(portal.roadPassage&&available&&!automaticPending){automaticPending=true;activate();return;}
+    const near=state.position&&(inside(portal,state)||Math.hypot(state.position.x-portal.x,state.position.z-portal.z)<6);
+    available=portal!==disarmed&&canUse(portal,state);button.hidden=!near||caveCrossing(portal);button.disabled=!available;
+    if((portal.roadPassage||caveCrossing(portal))&&available&&!asking&&!automaticPending){automaticPending=true;activate();return;}
     const label=available?`${portal.label} · T`:state.enemies>0?'전투 종료 후 이동 가능':'이동 지점에 가까이 가세요';
     if(button.textContent!==label)button.textContent=label;
     // Why it shows (0.3 hides the 'come closer' notice: it popped up on every arrival, user 2026-11-20).

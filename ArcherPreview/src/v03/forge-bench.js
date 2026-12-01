@@ -17,6 +17,9 @@ import {ObjectRenderer} from '@babylonjs/core/Rendering/objectRenderer.js';
 import {SolidParticleSystem} from '@babylonjs/core/Particles/solidParticleSystem.js';
 import {CreateBox} from '@babylonjs/core/Meshes/Builders/boxBuilder.js';
 import {CreateDisc} from '@babylonjs/core/Meshes/Builders/discBuilder.js';
+import {forgeModel} from './forge-tools.js';
+import {benchArm} from './forge-arm.js';
+import {outlineMaterial} from '../character-outlines.js';
 import {createPropVisual} from './placeholder-actor.js';
 
 // Not in any camera's default mask: the main render never draws these.
@@ -72,14 +75,19 @@ function additive(scene,name){
 
 // scene, camera: the game's. canvas: its canvas. piece: {mesh} the worn mesh to copy, or null.
 // slot: 'sword' | 'shield' | 'armor'. reduced: () => reduced motion.
-export function createForgeBench({scene,camera,canvas,piece=null,slot='sword',reduced=()=>false,random=Math.random}){
+export function createForgeBench({scene,camera,canvas,piece=null,itemId=null,warriorMeshes=[],slot='sword',reduced=()=>false,random=Math.random}){
  if(!scene||!camera||!canvas||scene.isDisposed)throw new Error('forge bench: no scene');
  const engine=scene.getEngine(),meshes=[],nodes=[],owned=[];
  const root=new TransformNode('v03-forge-bench',scene);root.rotationQuaternion=new Quaternion();nodes.push(root);
  const keep=mesh=>{mesh.layerMask=FORGE_LAYER;mesh.isPickable=false;mesh.alwaysSelectAsActiveMesh=true;mesh.receiveShadows=false;meshes.push(mesh);return mesh;};
  const own=visual=>{owned.push(visual);return keep(visual.mesh);};
- // Anvil.
- const anvil=own(createPropVisual(scene,'forge-anvil'));anvil.parent=root;
+ function outlined(body){
+  const shell=keep(new Mesh(body.name+'-ink',scene));body.geometry.applyToMesh(shell);
+  shell.metadata={moonforestOutline:true,outlinePixels:.7};shell.material=outlineMaterial(scene);
+  shell.sideOrientation=body.sideOrientation;shell.parent=body;
+  return shell;
+ }
+ const anvil=keep(forgeModel(scene,'anvil'));anvil.parent=root;outlined(anvil);
  // The piece: a copy of the worn surface and its ink shell, or a stand-in block.
  const holder=new TransformNode('v03-forge-piece',scene);holder.parent=root;nodes.push(holder);
  let surface,ink=null;
@@ -96,8 +104,9 @@ export function createForgeBench({scene,camera,canvas,piece=null,slot='sword',re
   surface=keep(new Mesh('v03-forge-piece-surface',scene));piece.geometry.applyToMesh(surface);surface.material=piece.material;
   if(piece.sideOrientation!=null)surface.sideOrientation=piece.sideOrientation;surface.metadata={...piece.metadata};
   if(piece.ink){ink=keep(new Mesh('v03-forge-piece-ink',scene));piece.geometry.applyToMesh(ink);ink.material=piece.ink.material;ink.sideOrientation=piece.ink.sideOrientation;ink.metadata={...piece.ink.metadata};ink.parent=surface;}
- }else surface=own(createPropVisual(scene,slot==='shield'?'forge-shield':slot==='armor'?'forge-armor':'forge-blade'));
- surface.parent=holder;
+ }else if(slot==='armor')surface=keep(forgeModel(scene,itemId??'leather-coat'));
+ else surface=own(createPropVisual(scene,slot==='shield'?'forge-shield':slot==='armor'?'forge-armor':'forge-blade'));
+ surface.parent=holder;if(!ink)ink=outlined(surface);
  // Lay it flat: length along +x (grip to the left hand), thickness up, centred on the face.
  surface.refreshBoundingInfo?.();
  const box=surface.getBoundingInfo().boundingBox,axes=pieceAxes(box.minimum,box.maximum,surface.getVerticesData('position'));
@@ -114,11 +123,9 @@ export function createForgeBench({scene,camera,canvas,piece=null,slot='sword',re
  surface.position.set(-turned.x,top/2-turned.y,-turned.z);
  // Heat glow: the same surface again, additive, tinted (warm, then the grade's colour).
  const heatMaterial=additive(scene,'v03-forge-heat'),heat=keep(new Mesh('v03-forge-heat',scene));
- surface.geometry.applyToMesh(heat);heat.useVertexColors=false;heat.material=heatMaterial;heat.parent=surface;heat.visibility=.18;
- // Left hand on the grip end; the forearm comes from the lower left, on the player's side (the prop's
- // forearm runs to its -z; turned about y so it runs to the rig's +z, toward the eye, 2026-11-30).
- const left=own(createPropVisual(scene,'forge-hand-left'));left.parent=root;
- left.position.set(-axes.extent[axes.length]*scale/2+.075,top-.012,.005);left.rotation.set(-.3,Math.PI-.55,0);left.scaling.setAll(.82);
+ surface.geometry.applyToMesh(heat);heat.useVertexColors=false;heat.material=heatMaterial;heat.parent=surface;heat.visibility=.04;
+ const grip=new Vector3(-axes.extent[axes.length]*scale/2+.075,top+.012,.005);
+ for(const mesh of benchArm(warriorMeshes,'Left',root,grip,new Vector3(-.65,-.25,1),Vector3.Right()))outlined(keep(mesh));
  // Hammer arm: elbow off the lower right, swung about the elbow in a vertical plane.
  const strike=new Vector3(.03,top,0),elbow=new Vector3(...FORGE_VIEW.elbow).normalize().scaleInPlace(ARM_REACH).addInPlace(strike);
  const aim=new TransformNode('v03-forge-arm',scene),swing=new TransformNode('v03-forge-swing',scene);
@@ -128,7 +135,8 @@ export function createForgeBench({scene,camera,canvas,piece=null,slot='sword',re
   const w=strike.subtract(elbow).normalize(),zw=Vector3.Cross(w,Vector3.Up()).normalize(),vw=Vector3.Cross(zw,w);
   aim.rotationQuaternion=Quaternion.RotationQuaternionFromAxis(w,vw,zw).multiply(Quaternion.RotationQuaternionFromAxis(u,v,z).conjugate());
  }
- const arm=own(createPropVisual(scene,'forge-hammer'));arm.parent=swing;
+ const hammer=keep(forgeModel(scene,'hammer'));hammer.parent=swing;outlined(hammer);
+ for(const mesh of benchArm(warriorMeshes,'Right',swing,new Vector3(-.41,0,0),Vector3.Right(),Vector3.Up()))outlined(keep(mesh));
  // Which way of the swing raises the head (checked, not assumed).
  swing.rotation.z=.2;root.computeWorldMatrix(true);aim.computeWorldMatrix(true);swing.computeWorldMatrix(true);
  const probe=Vector3.TransformCoordinates(new Vector3(-.765,0,0),swing.getWorldMatrix()).y;
@@ -212,7 +220,7 @@ export function createForgeBench({scene,camera,canvas,piece=null,slot='sword',re
   // Heat: a warm idle glow; the grade's colour flashes on the blade and settles.
   const settle=fx&&hit?Math.exp(-(since-FORGE_VIEW.strikeMs)/600):0;
   Color3.LerpToRef(heatColor,gradeColor,fx?Math.min(1,settle*1.6+(grade?.5:0)):0,glow);heatMaterial.emissiveColor.copyFrom(glow);
-  heat.visibility=clamp((reduced()?.16:.16+.05*Math.sin(t/330))+.75*settle*(fx?.flash??0),0,1);
+  heat.visibility=clamp((reduced()?.04:.04+.015*Math.sin(t/330))+.32*settle*(fx?.flash??0),0,1);
   flashMaterial.emissiveColor.copyFrom(gradeColor);
   let sx=0,sy=0;
   if(fx&&hit&&!reduced()){const s=(since-FORGE_VIEW.strikeMs)/180;if(s<1){const a=fx.shake*(1-s);sx=Math.sin(since*.09)*a;sy=Math.cos(since*.13)*a*.6;}}

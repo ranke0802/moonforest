@@ -15,9 +15,7 @@ import {stacklessError} from '../map-load-lifetime.js';
 
 const STORE_KEY='v03-waves-v1';
 export const WAVE_KINDS=Object.freeze({goblin:'goblin-warrior',archer:'goblin-archer',elite:'hobgoblin-boss'});
-// The elite is the forest's hobgoblin (780 HP, 48 damage). As a wave elite it
-// comes at stage 5, before the forest quest: 60% HP and 75% damage of the
-// boss, times the stage's own scale (stage 10: 749 HP ≈ the boss).
+// The wave elite starts at 60% of the forest boss's HP and 75% of its attack, then takes the stage multiplier.
 export const WAVE_ELITE=Object.freeze({hp:.6,damage:.75});
 // Metres from the palisade spot: inside it the foes fight the player; outside
 // it they hold the palisade. Jeffrey stays in the village.

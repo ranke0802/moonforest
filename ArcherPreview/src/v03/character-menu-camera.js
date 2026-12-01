@@ -1,3 +1,4 @@
+import {hardwareInstancesForSubMesh,subMeshMaterial} from '../render-variant-state.js';
 import {Color4} from '@babylonjs/core/Maths/math.color.js';
 import {ObjectRenderer} from '@babylonjs/core/Rendering/objectRenderer.js';
 
@@ -59,7 +60,7 @@ export function createCharacterPortrait(scene){
     if(disposed||scene.isDisposed||!camera||!actor||!frameRect.height||!frameRect.width||!canvasRect.width||!canvasRect.height)return false;
     const target=camera.target,offset=camera.targetScreenOffset,oldX=offset.x,oldY=offset.y;
     const {alpha,beta,radius}=camera;
-    const aim=actor.position.clone();aim.y+=height*(.5+.26*(1-1/zoom));
+    const aim=actor.position.clone();aim.y+=height*(.5+(breadth ? .26 : .43)*(1-1/zoom));
     const halfFov=Math.tan(camera.fov/2);
     // At 1횞 let a long mount turn broadside inside even a portrait viewport.
     // The near end of the horse can be half its length nearer than its centre.
@@ -86,9 +87,21 @@ export function createCharacterPortrait(scene){
       if(!renderer.renderList.length)return false;
       renderer.activeCamera=camera;
       engine.restoreDefaultFramebuffer();
-      if(!renderer.isReadyForRendering(width,pixelHeight))return false;
-      engine.clear(black,true,true,true);
       renderer.initRender(width,pixelHeight);init=true;
+      engine.currentRenderPassId=renderer.renderPassId;
+      // This draw only needs the visible colour pass. A full mesh readiness check also
+      // requests shadow-map programs for riding gear and serializes otherwise independent waits.
+      let ready=true;
+      for(const mesh of renderer.renderList){
+        if(!mesh.isReady()){ready=false;continue;}
+        for(const sub of mesh.subMeshes??[]){
+          const mat=subMeshMaterial(mesh,sub)??scene.defaultMaterial,instances=hardwareInstancesForSubMesh(mesh,sub);
+          const compiled=mat._storeEffectOnSubMeshes?mat.isReadyForSubMesh(mesh,sub,instances):mat.isReady(mesh,instances);
+          if(!compiled)ready=false;
+        }
+      }
+      if(!ready)return false;
+      engine.clear(black,true,true,true);
       engine.enableScissor(scissorX,scissorY,Math.ceil(frameRect.width*width/canvasRect.width),Math.ceil(frameRect.height*pixelHeight/canvasRect.height));scissor=true;
       renderer.render();
       return true;

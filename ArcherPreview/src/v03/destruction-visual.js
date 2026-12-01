@@ -1,3 +1,4 @@
+import {treeSectionSupport, poseSplitTree, TREE_SPLIT_SECONDS} from './fallen-tree.js';
 import {supportColumns} from './structure-fragments.js';
 import {Matrix, Mesh, Quaternion, TransformNode, Vector3, VertexData} from '@babylonjs/core';
 import {createBossPreparation} from '../boss-preparation.js';
@@ -16,13 +17,14 @@ const maxPoint = () => new Vector3(-Infinity, -Infinity, -Infinity);
 function split(axis, fraction, skewX = 0, skewY = 0, low = null, high = null) {
   return {axis, fraction, skewX, skewY, low, high};
 }
-function fracturePlan(kind) {
+function fracturePlan(kind, placed) {
   const panels = () => split('x', .49, 0, .08,
     split('z', .47, .11, 0, split('x', .24, 0, .14)), split('z', .54, -.13, 0, null, split('x', .76, 0, -.12)));
   switch (kind) {
     case 'fence': return split('x', .34, 0, .06, null, split('x', .69, 0, -.07));
     case 'cart': return split('x', .5, 0, .06, split('z', .45), split('z', .53));
-    case 'tree': return split('y', .065, .065);
+    case 'tree': return split('y', .065, .065, 0, null,
+      placed ? split('y',.32,.07,0,null,split('y',.57,-.06)) : null);
     case 'house': return split('y', .53, -.035, 0, panels(), panels());
     case 'cave-wall': return split('x', .52, 0, -.21, split('y', .46, .29, 0, null, split('x', .28, 0, .18)), split('y', .59, -.23, 0, split('x', .72, 0, -.22)));
     case 'stone': return split('x', .53, 0, .28, null, split('z', .55, -.35));
@@ -159,7 +161,7 @@ function* pieceGeometry(triangles, pivot) {
 }
 
 function* piecesFromRecord(world, record, descriptor, state) {
-  const plan=fracturePlan(descriptor.kind), limits={min:minPoint(),max:maxPoint()}, surfaces=[];
+  const plan=fracturePlan(descriptor.kind,descriptor.placed), limits={min:minPoint(),max:maxPoint()}, surfaces=[];
   if (!plan) return;
   const toLocal=state.root.computeWorldMatrix(true).clone().invert();
   const asset=record.entry??world.villagePrepared?.assets?.get(record.placement?.asset);
@@ -182,11 +184,14 @@ function* piecesFromRecord(world, record, descriptor, state) {
     const roughness=descriptor.kind==='tree'?.022:descriptor.kind==='house'?.045:.12;
     yield* partition(triangles,plan,limits,blocks,roughness);
     for (const block of blocks) {
-      let group=groups.get(block.path);
+      // The three sections share a single hinge until the fallen tree is hit again.
+      const section=descriptor.placed&&descriptor.kind==='tree'&&block.path.startsWith('1')?block.path:null;
+      const path=section?'1':block.path;
+      let group=groups.get(path);
       if (!group) {
-        group={path:block.path, min:minPoint(),max:maxPoint(),surfaces:[]}; groups.set(block.path,group);
+        group={path,min:minPoint(),max:maxPoint(),surfaces:[]}; groups.set(path,group);
       }
-      group.surfaces.push({source,triangles:block.triangles});
+      group.surfaces.push({source,section,triangles:block.triangles});
       for (let i=0; i<block.triangles.length; i++) {
         if ((i & 255)===0) yield;
         for (const v of block.triangles[i]) { group.min.minimizeInPlace(v.p); group.max.maximizeInPlace(v.p); }
@@ -202,12 +207,19 @@ function* piecesFromRecord(world, record, descriptor, state) {
     const piece={node,path:group.path,pivot,min:group.min.subtract(pivot),max:group.max.subtract(pivot),
       end:Vector3.Zero(),turn:Quaternion.Identity(),scale:1,arc:0,delay:0};
     state.pieces.push(piece);
-    for (const {source,triangles} of group.surfaces) {
+    for (const {source,triangles,section} of group.surfaces) {
       const data=yield* pieceGeometry(triangles,pivot);
       const mesh=new Mesh(node.name+'-paint',world.scene);
       mesh.parent=node; mesh.material=source.material; mesh.sideOrientation=source.sideOrientation;
       mesh.receiveShadows=true; mesh.isPickable=false; mesh.hasVertexAlpha=false;
       mesh.renderingGroupId=source.renderingGroupId; mesh.layerMask=source.layerMask;
+      if(section){
+        mesh.metadata={treeSection:section};
+        piece.sections??=new Map();
+        let support=piece.sections.get(section);
+        if(!support){support={min:minPoint(),max:maxPoint()};piece.sections.set(section,support);}
+        yield* treeSectionSupport(support,data.positions);
+      }
       state.meshes.push(mesh); data.applyToMesh(mesh);
       yield;
     }
@@ -243,9 +255,9 @@ function* restSlab(piece,yaw) {
 
 function* planRubble(world, state) {
   const {descriptor:d,pieces,root}=state;
-  const tree=d.kind==='tree', building=d.kind==='house'||d.kind==='cave-wall'||d.kind==='tower';
+  const tree=d.kind==='tree', caveWall=d.kind==='cave-wall', building=d.kind==='house'||d.kind==='tower';
   const sin=Math.sin(d.yaw), cos=Math.cos(d.yaw);
-  state.duration=building?1.55:tree?1.35:.7;
+  state.duration=building?1.55:tree?1.35:caveWall?.52:.7;
   for (let i=0; i<pieces.length; i++) {
     const p=pieces[i], sign=p.path.startsWith('0')?-1:1;
     const side=Math.sign(p.pivot.x)||sign, jitter=Math.sin(1.8+i*43.21);
@@ -266,8 +278,8 @@ function* planRubble(world, state) {
     }
     const roof=(d.kind==='house'||d.kind==='tower')&&p.path[0]==='1';
     p.delay=building?(roof ? .22 : .015)+(i%4)*.027:i*.018;
-    p.scale=building ? .84+.045*jitter : .74+.1*jitter;
-    p.arc=building?0:Math.min(.85,.23+d.footprint[0]*.15);
+    p.scale=caveWall ? .28+.045*jitter : building ? .84+.045*jitter : .74+.1*jitter;
+    p.arc=caveWall?.10:building?0:Math.min(.85,.23+d.footprint[0]*.15);
     if(building){
       p.landAt=(roof ? .80 : .56)+(jitter+1)*.055;
       p.dust=i===0||i===Math.floor(pieces.length/2)||i===pieces.length-1;
@@ -287,7 +299,7 @@ function* planRubble(world, state) {
       }
     }
     // House and wall rubble lie outside a two-metre aisle along the placement's +Z axis.
-    const lateral=(building||d.kind==='boulder')?1.08+.30*(i%3)+(side>0?-endMin.x:endMax.x):Math.abs(p.pivot.x)+d.footprint[0]*(.18+.03*(i%3));
+    const lateral=(building||caveWall||d.kind==='boulder')?1.08+.30*(i%3)+(side>0?-endMin.x:endMax.x):Math.abs(p.pivot.x)+d.footprint[0]*(.18+.03*(i%3));
     const x=side*lateral, z=p.pivot.z*(building?1.04:.9)+(building?.42:.18)*jitter, footX=x+contact.x, footZ=z+contact.z;
     const y=world.terrain.heightAt(d.x+cos*footX+sin*footZ,d.z-sin*footX+cos*footZ)-root.position.y;
     p.end.set(x,y-endMin.y-.035,z);
@@ -336,6 +348,12 @@ export function poseRubble(state, t) {
 const impactPoint=Vector3.Zero();
 export function advanceRubble(world,state,dt){
   if(dt<=0||state.time>=state.duration)return;
+  if(state.splitTree){
+    state.time+=dt;
+    poseSplitTree(state,Math.min(1,state.time/TREE_SPLIT_SECONDS));
+    if(state.time>=TREE_SPLIT_SECONDS)state.time=state.duration;
+    return;
+  }
   const before=state.time/state.duration;
   state.time=Math.min(state.duration,state.time+dt);
   const after=state.time/state.duration;

@@ -330,7 +330,7 @@ test('the fitted club uses distinct overhead and sweeping poses and damages a st
     'the held club moves from the overhead pose '+overhead+' to the lateral pose '+sweep);
   pose('club-double',1.82);
   assert.deepEqual(observed,[
-    ['club-crush',1,51],['club-sweep',1,42],['club-double',1,36],['club-double',2,48],
+    ['club-crush',1,108],['club-sweep',1,89],['club-double',1,77],['club-double',2,103],
   ]);
 });
 test('the ghoul commits its moving blade to the approach line, exposes its back during a brace, and resets a pending return cut on summon',async t=>{
@@ -402,7 +402,7 @@ test('forest and cave champions use boss vitality and priority beside an ordinar
   const add=(await f.factory.create(f.params('goblin-warrior','add'))).encounter;
   add.territoryState.engaged=true;
   assert.equal(primaryHealthBoss([add],f.player.position),null);
-  for(const [kind,hp,damage] of [['hobgoblin-boss',700,44],['ghoul-warrior',720,42]]){
+  for(const [kind,hp,damage] of [['hobgoblin-boss',1000,94],['ghoul-warrior',720,42]]){
     const handle=await f.factory.create(f.params(kind,kind,3)),champion=handle.encounter;
     assert.equal(champion.brain.hp,hp);assert.equal(champion.brain.maxHp,hp);assert.equal(champion.profile.damage,damage);
     assert.equal(primaryHealthBoss([add,champion],f.player.position),null);
@@ -413,4 +413,13 @@ test('forest and cave champions use boss vitality and priority beside an ordinar
     assert.equal(feedback.length,1);assert.equal(feedback[0][0],champion.nodes.Head.getAbsolutePosition());
     handle.dispose();
   }
+});
+
+test('all chapter goblin bodies, footprints and base combat values grow together',async t=>{
+ const f=fixture();t.after(()=>f.dispose());
+ for(const [kind,height,hp,damage] of [['goblin-warrior',1.36,415,68],['goblin-archer',1.31,392,67],['goblin-shaman',1.39,428,77],['hobgoblin-boss',1.98,1000,94],['zombie',1.71,138,19]]){
+  const handle=await f.factory.create(f.params(kind,kind)),enc=handle.encounter,scale=kind==='zombie'?1:1.15;
+  assert.equal(enc.actor.scaling.x,scale);assert.equal(enc.model.height,height*scale);
+  assert.equal(enc.radius,enc.model.height*.205);assert.equal(enc.brain.maxHp,hp);assert.equal(enc.attackDamage(),damage);handle.dispose();
+ }
 });

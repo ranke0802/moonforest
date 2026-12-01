@@ -874,9 +874,9 @@ export function setupV03(api){
   // then (uploads keep moving) so the ambush wolf's preparation and the
   // prologue's own animation get the frame time.
   prepareGreatAttack,greatAttackFrame,resetGreatAttackFx,prepareHitMarks,
-  surfaceImpact(point,heavy,cracked){
+  surfaceImpact(point,heavy,cracked,kind=cracked?'fracture':heavy?'heavy':'light'){
    if(state.screen!=='play'||story.sceneActive||!point)return;
-   if(hitMarks?.flash(cracked?'fracture':heavy?'heavy':'light',point.x,point.y,point.z))hitMap=api.world?.mapId??null;
+   if(hitMarks?.flash(kind,point.x,point.y,point.z))hitMap=api.world?.mapId??null;
   },
   // main.js, each warrior frame after the strike sample: the plain heavy's landing leaves a sword mark.
   strikeFrame(result,blade,feet,heading,attackBonus=0,strikeLift=0,facing=heading){
@@ -945,12 +945,12 @@ export function setupV03(api){
   get combatLocksTravel(){return combatLocksTravel();},
   // main.js (map-travel returnGate): going straight back to the map just left asks first
   // (user, 2026-11-26). The player holds still while the question is up.
-  async confirmReturn(destination){
-   if(state.screen!=='play'||state.disposed)return true;
+  async confirmReturn(destination,danger=false){
+   if(state.screen!=='play'||state.disposed)return !danger;
    const key='place.'+destination,name=t(key);
    returnQuestion??=createConfirmDialog({doc,mount:root});
    input.setSuspended(true);
-   try{return await returnQuestion.ask({title:t('travel.returnTitle'),message:t('travel.returnConfirm',{place:name===key?destination:name}),accept:t('travel.returnAccept')});}
+   try{return await returnQuestion.ask(danger?{title:t('travel.dangerTitle'),highlight:t('travel.dangerWord'),message:t('travel.dangerQuestion')}:{title:t('travel.returnTitle'),message:t('travel.returnConfirm',{place:name===key?destination:name}),accept:t('travel.returnAccept')});}
    finally{if(!state.disposed)input.setSuspended(false);}
   },
   aimTarget(position,nearest,starts=true,reachScale=1){return state.screen==='play'?combatTarget.aim(position,nearest,starts,reachScale):nearest;},

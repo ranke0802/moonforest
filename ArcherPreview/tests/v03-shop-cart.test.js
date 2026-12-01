@@ -121,7 +121,7 @@ test('the quantity cannot pass what the purse covers; gear is one per trade and 
  }finally{poor.shop.dispose();}
 });
 
-test('the three tabs share the pattern: selling pays for the picked stacks, making takes the materials for each piece',()=>{
+test('the three tabs share the pattern: selling pays for the picked stacks, making takes the materials for each piece',async()=>{
  const s=open('smith',{gold:100,grant:{'wolf-pelt':3,'wolf-fang':4,'iron-scrap':5,'boar-tusk':1}});
  try{
   assert.deepEqual(s.tabs().map(tab=>tab.textContent),['구매','판매','장비 제련']);
@@ -140,10 +140,11 @@ test('the three tabs share the pattern: selling pays for the picked stacks, maki
   assert.equal(s.receipt(),'판매했습니다 · '+itemName('wolf-pelt')+' ×2');
   // Making: the row lists what the piece needs and what the bag has.
   s.tabs()[2].click();
-  assert.deepEqual([...s.dialog.querySelectorAll('[data-smith-action]')].map(b=>b.textContent),['장비 제작','장비 강화']);
-  s.dialog.querySelector('[data-smith-action=enhance]').click();assert.ok(s.dialog.querySelector('select'));
+  assert.equal(await s.closed,'smithing');assert.equal(s.dialog.open,false);
+  const enhanced=s.shop.show('smith','forge');assert.ok(s.dialog.querySelector('select'));
   [...s.dialog.querySelectorAll('header button')].find(b=>b.textContent===t('panel.back')).click();
-  s.dialog.querySelector('[data-smith-action=make]').click();assert.equal(s.act().textContent,'제작');assert.equal(s.receipt(),'');
+  assert.equal(await enhanced,'smithing');
+  s.shop.show('smith','make');assert.equal(s.act().textContent,'제작');assert.equal(s.receipt(),'');
   assert.deepEqual(s.rows().map(node=>node.dataset.item),Object.keys(RECIPES.smith));
   const recipe=RECIPES.smith['wolf-blade'];
   assert.equal(s.line('wolf-blade').querySelector('.mf-shop-price').textContent,recipe.gold+' G');
@@ -347,6 +348,7 @@ test('the shop keeps one height for its three tabs; the bottom button stays wher
   assert.ok(s.document.activeElement.closest('.mf-shop-row'),'the first item still has the focus');
   for(const index of [1,2,0]){
    s.tabs()[index].click();
+   if(index===2){assert.equal(await s.closed,'smithing');s.shop.show('smith','make');}
    assert.equal(s.dialog.style.height,tallest+'px','the same height on every tab');
   }
   // A resize measures again and keeps what the player has picked.

@@ -165,14 +165,15 @@ test('each level adds health and attack, shown on the banner; an older record ge
   ctx.after(()=>town.dispose());return {town,combat,events};
  };
  const a=open();a.town.apply();
- assert.equal(a.combat.maxHp,500);assert.equal(a.town.attackPower,a.town.economy.attack);
- a.town.creditQuestExperience(['M03']);// level 3
+ assert.equal(a.combat.maxHp,120);assert.equal(a.town.attackPower,a.town.economy.attack);
+ a.combat.hp=80;
+ a.town.creditQuestExperience(['M08']);// level 3
  assert.equal(a.events[0].level,3);assert.equal(a.events[0].hp,20);assert.equal(a.events[0].attack,2);
- assert.equal(a.combat.maxHp,520);assert.equal(a.combat.hp,450,'the new maximum adds to current health');
+ assert.equal(a.combat.maxHp,140);assert.equal(a.combat.hp,100,'the new maximum adds to current health');
  assert.equal(a.town.attackPower,a.town.economy.attack+2);
  a.town.economy.flush?.();
  const b=open();b.town.apply();
- assert.equal(b.town.economy.progression.level,3);assert.equal(b.combat.maxHp,520);assert.equal(b.town.attackPower,b.town.economy.attack+2);
+ assert.equal(b.town.economy.progression.level,3);assert.equal(b.combat.maxHp,140);assert.equal(b.town.attackPower,b.town.economy.attack+2);
  const hud=createRewardHud({doc:document,mount:root});
  hud.showLevel({level:3,points:2,cap:20,ratio:.2,fromRatio:0,hp:20,attack:2});
  const rows=[...hud.banner.querySelectorAll('.v03-lvup-stats li')].filter(li=>!li.hidden).map(li=>li.textContent);

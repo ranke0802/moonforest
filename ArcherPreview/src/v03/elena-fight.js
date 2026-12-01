@@ -43,7 +43,7 @@ export const ELENA_FIGHT=Object.freeze({
  // The turn, seconds from her fall: the arms grow (grow), the red pulse, the white flash (the swap is
  // asked for then: the saint's transformDelay), the black veil only if the witch is not there by veilAt,
  // the give-up cap; after the witch shows: the arms draw back, the camera cranes, her line, the title.
- turn:Object.freeze({grow:Object.freeze([.25,2]),pulse:1,flash:2.2,veilAt:2.9,veilCap:9,retract:1.6,crane:3.2,line:.9,title:2.1,hold:5.2,cap:14}),
+ turn:Object.freeze({grow:Object.freeze([.25,2]),pulse:1,flash:2.2,veilAt:2.9,veilCap:9,retract:1.6,crane:3.2,frontLeft:.48,eye:.95,line:.9,title:2.1,hold:5.2,cap:14}),
  // Her fall: the witch's collapse before the veil is `ending` below (it was collapse: 2.2 s); the longest
  // wait for the saint, the pauses before the rift and the shroud, the vanishing.
  // The swap is asked for only once the veil is dark (its fade is .35 s: Astra 0024 saw opacity 0).
@@ -136,7 +136,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   // At the default zoom the radius already sits at its upper limit (Astra 0023): the limits open for the cut
   // (close-ups, the crane back from the witch, a level look at a face; her fall: all of her, looked up at).
   const fallen=kind==='fall';
-  if(camera&&cut.radius!==null){camera.upperRadiusLimit=Math.max(cut.limit??0,cut.radius+F.pull+.5,fallen?16:12);if(Number.isFinite(cut.lower))camera.lowerRadiusLimit=Math.min(cut.lower,2.2);if(Number.isFinite(cut.betaLimit))camera.upperBetaLimit=Math.max(cut.betaLimit,fallen?Math.PI/2+F.ending.lookMax+.05:1.48);}
+  if(camera&&cut.radius!==null){camera.upperRadiusLimit=Math.max(cut.limit??0,cut.radius+F.pull+.5,fallen?16:12);if(Number.isFinite(cut.lower))camera.lowerRadiusLimit=Math.min(cut.lower,2.2);if(Number.isFinite(cut.betaLimit))camera.upperBetaLimit=Math.max(cut.betaLimit,(fallen||kind==='turn')?Math.PI/2+F.ending.lookMax+.05:1.48);}
   cut.shot.alpha=null;cut.shot.beta=null;cut.shot.radius=null;
   const target=camera?.target;cut.aimed=Number.isFinite(target?.x)&&Number.isFinite(target?.y)&&Number.isFinite(target?.z);
   if(cut.aimed){cut.target.x=target.x;cut.target.y=target.y;cut.target.z=target.z;}
@@ -220,14 +220,25 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
    if(now>=T.veilAt)veil(true);
    if(now>=T.veilCap){end(true);setStage(2);}
   }else{
-   if(cut.revealAt===null){
+   const reveal=cut.revealAt===null;
+   if(reveal){
     cut.revealAt=now;veil(false);cut.shake=Math.max(cut.shake,.12);
     if(!cut.flashed){cut.flashed=true;frame().flash('#ffffff',.9,600);}
    }
    const k=now-cut.revealAt,p=witch.actor.position,e=ease(k/T.crane);
    // The arms draw back into the witch while the camera pulls back and up to her whole height.
    arms?.update(p.x,p.y??0,p.z,1.9,clamp01(1-k/T.retract),now);
-   look(dt,p.x,(p.y??0)+1+1.5*e,p.z,3);aim((cut.alpha??0)+.12*T.flash+.25*e,1.36-.24*e,3.6+7*e,1.1);
+   // Cut under the flash to her own front-left. The angle of the player's
+   // orbit before the transformation must never decide which face is shown.
+   const yaw=witch.actor.rotation?.y??0,alpha=Math.PI/2-yaw-T.frontLeft;
+   const radius=5.6+4.6*e,focusHeight=2.65+.30*e,beta=Math.PI/2+Math.asin((focusHeight-T.eye)/radius);
+   const camera=cut.camera,py=(p.y??0)+focusHeight;
+   if(reveal)jump(p.x,py,p.z);else look(dt,p.x,py,p.z,5);
+   if(camera){
+    camera.alpha=alpha;camera.beta=beta;camera.radius=radius;
+    if(reveal){camera.inertialAlphaOffset=0;camera.inertialBetaOffset=0;camera.inertialRadiusOffset=0;}
+   }
+   aim(null,null,null);
    if(!cut.lineSaid&&k>=T.line){cut.lineSaid=true;say(over(witch,MOURNING_SIZE.bodyHeight),line('elena-turn',0),3);}
    if(!cut.titled&&k>=T.title){cut.titled=true;frame().title(t('cine.witch'),t('cine.elena'));}
    if(k>=T.hold){end(true);setStage(2);return;}

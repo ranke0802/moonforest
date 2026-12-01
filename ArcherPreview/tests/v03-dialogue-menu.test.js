@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {parseHTML} from 'linkedom';
 import {createDialogue,CHOICE_ARM_MS} from '../src/v03/dialogue.js';
-import {SERVICE_MENUS,serviceMenu} from '../src/v03/service-menu.js';
+import {SERVICE_MENUS,serviceMenu,smithingMenu} from '../src/v03/service-menu.js';
 import {createStory} from '../src/v03/story.js';
 import {QUESTS,NPCS,DIALOGUES} from '../src/v03/data/chapter1.js';
 import {setPack} from '../src/v03/i18n.js';
@@ -39,7 +39,7 @@ function stage({typing=false,coarse=false}={}){
  const frame=()=>{const jobs=[...frames];frames.clear();for(const job of jobs)job.fn();};
  return {document,window,dialogue,press,entries,selected,frame,wait(ms=CHOICE_ARM_MS){time+=ms;},layer:document.querySelector('.v03-dialogue')};
 }
-const SMITH=[{id:'talk',label:'대화하기'},{id:'shop',label:'상점'},{id:'forge',label:'장비 재련'},{id:'leave',label:'대화 종료'}];
+const SMITH=[{id:'talk',label:'대화하기'},{id:'shop',label:'상점'},{id:'forge',label:'장비 제련'},{id:'leave',label:'대화 종료'}];
 const HELLO='왔구나. 사러 왔냐, 손보러 왔냐?';
 const $=(s,sel)=>s.document.querySelector(sel);
 const css=readFileSync(new URL('../src/v03/v03.css',import.meta.url),'utf8').replace(/\/\*[\s\S]*?\*\//g,'');
@@ -63,7 +63,7 @@ test('the choices sit in the actions row under the greeting, the first one selec
  assert.equal($(s,'.v03-dialogue-hint').parentNode,$(s,'.v03-dialogue-who').parentNode,'the hint shares the name line');
  assert.ok($(s,'.v03-dialogue-choices').classList.contains('is-keyed'),'on PC the first button shows selected at once');
  assert.ok($(s,'.v03-dialogue-box').classList.contains('is-choosing'));
- assert.deepEqual(s.entries().map(node=>node.textContent),['대화하기','상점','장비 재련','대화 종료']);
+ assert.deepEqual(s.entries().map(node=>node.textContent),['대화하기','상점','장비 제련','대화 종료']);
  assert.ok(s.entries().every(node=>node.getAttribute('role')==='menuitem'&&node.type==='button'));
  assert.equal(s.selected(),0);assert.equal(s.entries()[0].getAttribute('aria-current'),'true');
  assert.equal(s.document.querySelector('.v03-dialogue-portrait').getAttribute('src'),'art/대장장이.webp');
@@ -274,10 +274,12 @@ test('the smith offers talk, shop and tempering, the herbalist talk and shop; en
    assert.deepEqual(smith.map(entry=>entry.label),['talk','shop','forge','leave'].map(id=>pack.ui['talk.menu.'+id]),lang);
    assert.ok(smith.every(entry=>entry.label&&!entry.label.startsWith('talk.')),lang+': every entry has its text');
    assert.equal(new Set(smith.map(entry=>entry.label)).size,4,lang+': four different entries');
+   assert.deepEqual(smithingMenu().map(e=>e.label),['shop.makeGear','shop.enhanceGear','talk.menu.leave'].map(key=>pack.ui[key]),lang);
+   assert.ok(pack.ui['talk.smithingPrompt']?.length,lang);
    assert.equal(smith[0].mark,false);assert.equal(herbalist[0].mark,true);
   }
   setPack('ko',ko);
-  assert.deepEqual(serviceMenu('smith').map(entry=>entry.label),['대화하기','상점','장비 재련','대화 종료']);
+  assert.deepEqual(serviceMenu('smith').map(entry=>entry.label),['대화하기','상점','장비 제련','대화 종료']);
   assert.deepEqual(serviceMenu('herbalist').map(entry=>entry.label),['대화하기','상점','대화 종료']);
  }finally{setPack('ko',ko);}
 });
@@ -303,7 +305,7 @@ function village(npc,{met=true}={}){
  frame();
  const stand=story.castVisual(npc);Object.assign(player.position,{x:stand.position.x,z:stand.position.z});frame();
  const menu=()=>document.querySelector('.v03-dialogue-choices');
- return {document,story,visits,suspended,menu,entries:()=>[...menu().querySelectorAll('.v03-dialogue-choice')],closeShop:()=>leaveShop?.()};
+ return {document,story,visits,suspended,menu,entries:()=>[...menu().querySelectorAll('.v03-dialogue-choice')],closeShop:next=>leaveShop?.(next)};
 }
 
 // 2026-11-29 (checklist U22/U23): closing the shop or the forge ends the visit, and back from a
@@ -315,7 +317,7 @@ test('the smith: shop and tempering end the visit when closed; after a talk the 
   assert.equal(v.story.near,true);
   v.document.querySelector('.v03-prompt').click();
   assert.equal(v.story.dialogueOpen,true);assert.equal(v.menu().hidden,false);
-  assert.deepEqual(v.entries().map(node=>node.textContent),['대화하기','상점','장비 재련','대화 종료']);
+  assert.deepEqual(v.entries().map(node=>node.textContent),['대화하기','상점','장비 제련','대화 종료']);
   const hello=DIALOGUES['smith-menu'][0].text,said=()=>v.document.querySelector('.v03-sr-only').textContent;
   assert.equal(said(),hello,'the greeting is said above the buttons');assert.equal(v.document.querySelector('.v03-dialogue-text').hidden,false);
   assert.equal(v.document.querySelector('.v03-dialogue-who').textContent,'대장장이');
@@ -326,8 +328,12 @@ test('the smith: shop and tempering end the visit when closed; after a talk the 
   assert.deepEqual(v.visits,[['smith','shop']]);assert.equal(v.menu().hidden,true,'the menu is away while the shop is open');
   v.closeShop();await tick();
   assert.equal(v.story.dialogueOpen,false,'closing the shop ends the visit');assert.equal(v.suspended.at(-1),false,'play input is back');
-  // Tempering, the same.
+  // Smithing is a second set of choices in the same conversation.
   v.document.querySelector('.v03-prompt').click();await armed();v.entries()[2].click();await tick();
+  assert.deepEqual(v.entries().map(n=>n.textContent),['장비 제작','장비 강화','대화 종료']);
+  assert.equal(v.document.querySelector('.v03-dialogue-who').textContent,'대장장이');
+  assert.equal(said(),ko.ui['talk.smithingPrompt']);assert.deepEqual(v.visits,[['smith','shop']]);
+  await armed();v.entries()[1].click();await tick();
   assert.deepEqual(v.visits,[['smith','shop'],['smith','forge']]);
   v.closeShop();await tick();assert.equal(v.story.dialogueOpen,false);
   // Talk: the lines play, then the menu again with the next entry (the shop) highlighted.
@@ -347,6 +353,20 @@ test('the smith: shop and tempering end the visit when closed; after a talk the 
   await armed();v.entries()[3].click();await tick();
   assert.equal(v.story.dialogueOpen,false);assert.equal(v.suspended.at(-1),false,'play input is back');
   assert.equal(v.visits.length,2);
+ }finally{v.story.dispose();}
+});
+
+test('the shop header returns to the smith dialogue: make opens recipes, leave ends without opening another service',async()=>{
+ setPack('ko',ko);
+ const v=village('smith');
+ try{
+  v.document.querySelector('.v03-prompt').click();await armed();v.entries()[1].click();await tick();
+  v.closeShop('smithing');await tick();
+  assert.deepEqual(v.entries().map(n=>n.textContent),['장비 제작','장비 강화','대화 종료']);
+  await armed();v.entries()[0].click();await tick();
+  assert.deepEqual(v.visits,[['smith','shop'],['smith','make']]);
+  v.closeShop('smithing');await tick();await armed();v.entries()[2].click();await tick();
+  assert.equal(v.story.dialogueOpen,false);assert.equal(v.visits.length,2);assert.equal(v.suspended.at(-1),false);
  }finally{v.story.dispose();}
 });
 

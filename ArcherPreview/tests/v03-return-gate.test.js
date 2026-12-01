@@ -128,3 +128,25 @@ test('0.2 keeps the strip edge',async t=>{
  const g=village(t,{gate:false});
  g.wait(4);g.walkTo(73.3);assert.deepEqual(g.trips,['warrior-plains']);
 });
+
+test('cave entry warns once per approach, exit only asks for a quick return',async t=>{
+ const engine=new NullEngine(),scene=new Scene(engine);
+ const {document}=parseHTML('<button></button>'),doc=globalThis.document,loc=globalThis.location;
+ globalThis.document=document;globalThis.location={href:'https://gate.test/field?character=warrior-v4'};
+ t.after(()=>{engine.dispose();globalThis.document=doc;globalThis.location=loc;});
+ for(const [mapId,from,elapsed,expected] of [['monster-forest',null,5,'danger'],['witch-cave','warrior-v4',.5,'return'],['witch-cave','warrior-v4',3.1,null]]){
+  const entering=mapId==='monster-forest',x=entering?28:-46,z=entering?-41:47,pos={x,z:z+6},asked=[],trips=[];
+  let accept=false;
+  const button=document.querySelector('button'),portal=createMapPortal({scene,mapId,camera:{globalPosition:Vector3.Zero()},terrain:{heightAt:()=>0}},
+   {button,getState:()=>({position:pos}),persistTravel:false,caveGate:{confirm:()=>{asked.push('danger');return accept;}},
+    returnGate:from?{destination:from,seconds:3,confirm:()=>{asked.push('return');return accept;}}:null,
+    onTravel:url=>trips.push(new URL(url).searchParams.get('character'))});
+  try{
+   portal.update(elapsed);pos.z=z;portal.update(.01);await Promise.resolve();
+   assert.equal(button.hidden,true);assert.deepEqual(asked,expected?[expected]:[]);
+   if(expected){portal.update(.01);assert.equal(trips.length,0);assert.equal(asked.length,1);
+    pos.z=z+6;portal.update(.01);accept=true;pos.z=z;portal.update(.01);await Promise.resolve();}
+   assert.deepEqual(trips,[entering?'warrior-v5':'warrior-v4']);
+  }finally{portal.dispose();}
+ }
+});

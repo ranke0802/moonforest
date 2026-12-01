@@ -91,7 +91,7 @@ function cloneOutlineMesh(source,name){
   return posedClone(source,name,source,true);
 }
 
-function outlineMaterial(scene,exterior=false) {
+export function outlineMaterial(scene,exterior=false) {
   let cache=materials.get(scene);if(!cache){cache=new Map();materials.set(scene,cache);}
   if(cache.has(exterior))return cache.get(exterior);
   const suffix = exterior===true ? '-mourning-exterior' : exterior ? `-${exterior}-exterior` : '';

@@ -50,7 +50,7 @@ export function firstPersonArm(meshes,equipment,display,side){
   mesh.isPickable=false;mesh.alwaysSelectAsActiveMesh=true;mesh.renderingGroupId=source.renderingGroupId;
   parts.push({source,mesh});
  }
- return {sync(){
+ return {parts,sync(){
   if(!parts.length)return;
   equipment.computeWorldMatrix(true).invertToRef(inverse);
   for(const {source,mesh} of parts){

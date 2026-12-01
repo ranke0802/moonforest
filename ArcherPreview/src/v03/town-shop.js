@@ -1,3 +1,4 @@
+import {forgeHistory} from './forge-history.js';
 import {TOWN_ITEMS,STOCK,RECIPES,FORGE_RULES,FORGE_MATERIALS,FORGE_WEAR_RANGE,GRADE_KEYS,forgeCursor,forgeError,forgeGradeWear,forgePulse,forgeZones,forgeGain,gearName,itemName,itemNote,gradeLabel} from './town-items.js';
 import {t} from './i18n.js';
 import {townEquipmentIcon,townItemIcon} from './town-item-art.js';
@@ -16,7 +17,8 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
  const doc=root.ownerDocument,win=doc.defaultView,dialog=doc.createElement('dialog');
  dialog.className='mf-town-shop';root.append(dialog);
  let current=null,mode='shop',tab='buy',cart={},cursor=0,rows=[],resolveClose=null,frame=0,started=0,smithTarget=null,forging=null,armTimer=0,sparkTimer=0;
- let fromSmithing=false;
+ let nextService=null;
+ function askSmith(){nextService='smithing';dialog.close();}
  let bench=null,benchFor=null,benchCanvas=null,benchTicket=0,benchPending=false;
  // The last trade (U25, 2026-11-29): the next render shows what changed (gold delta, a pop on the receipt).
  let shownGold=null,traded=null;
@@ -33,7 +35,7 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
  // The bar under the list: what the chosen quantities come to, and the one button.
  const bar=element('footer'),sum=element('strong'),act=element('button');
  bar.className='mf-shop-bar';act.type='button';act.className='mf-shop-act';act.onclick=()=>commit();bar.append(sum,act);
- function finish(){stop();endForge();dropBench();if(relockTimer)win.clearTimeout(relockTimer);relockTimer=0;dialog.style.height='';delete root.dataset.forgeStale;current=null;onPause();resolveClose?.();resolveClose=null;}
+ function finish(){stop();endForge();dropBench();if(relockTimer)win.clearTimeout(relockTimer);relockTimer=0;dialog.style.height='';delete root.dataset.forgeStale;current=null;onPause();resolveClose?.(nextService);resolveClose=null;nextService=null;}
  dialog.addEventListener('close',finish);
  // U50 (2026-11-29): one height for the three tabs, so the bottom button stays put when the
  // player changes tab. Measured when the shop opens and after the window is resized (layout
@@ -182,18 +184,14 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   const tabs=element('nav');tabs.className='mf-shop-tabs';tabs.setAttribute('role','tablist');
   for(const key of TAB_KEYS){
    const label=key==='buy'?t('shop.buy'):key==='sell'?t('shop.sell'):t(current==='smith'?'talk.menu.forge':'shop.brew');
-   const button=addButton(tabs,label,()=>{const selected=key==='make'&&current==='smith'?'smithing':key;if(tab===selected)return;
-    tab=selected;cart={};cursor=0;receipt.textContent='';render();
-    if(tab==='smithing')dialog.querySelector('[data-smith-action]')?.focus();});
-   button.setAttribute('role','tab');button.setAttribute('aria-selected',String(tab===key||tab==='smithing'&&key==='make'));
+   const button=addButton(tabs,label,()=>{
+    if(key==='make'&&current==='smith'){askSmith();return;}
+    if(tab===key)return;
+    tab=key;cart={};cursor=0;receipt.textContent='';render();
+   });
+   button.setAttribute('role','tab');button.setAttribute('aria-selected',String(tab===key));
   }
   const scroll=element('section');scroll.className='mf-shop-scroll';dialog.append(tabs,scroll,receipt,bar);
-  if(tab==='smithing'){
-   bar.remove();scroll.classList.add('mf-smith-options');
-   addButton(scroll,t('shop.makeGear'),()=>{tab='make';render();focusList();}).dataset.smithAction='make';
-   addButton(scroll,t('shop.enhanceGear'),()=>{fromSmithing=true;mode='forge';dialog.style.height='';render();dialog.querySelector('select')?.focus();}).dataset.smithAction='enhance';
-   return;
-  }
   // A trade just went through: the receipt line pops once (layout read only here, at the trade).
   if(traded){receipt.classList.remove('is-done');if(!reducedMotion()){void receipt.offsetWidth;receipt.classList.add('is-done');}traded=null;}
   if(tab==='buy')for(const [id,cost] of Object.entries(STOCK[current]))stepRow(scroll,id,itemName(id),itemNote(id)??t('shop.inBag',{n:state.bag[id]??0}),price(cost));
@@ -213,10 +211,7 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
  // The smith's bench: choose a piece, repair it, temper it.
  function renderBench(state){
   header(t('shop.workbench'));
-  if(fromSmithing)addButton(dialog.querySelector('header'),t('panel.back'),()=>{
-   dropBench();mode='shop';tab='smithing';receipt.textContent='';lockHeight();
-   dialog.querySelector('[data-smith-action="enhance"]')?.focus();
-  });
+  addButton(dialog.querySelector('header'),t('panel.back'),askSmith);
   const scroll=element('section');scroll.className='mf-shop-scroll';dialog.append(scroll,receipt);
   if(traded){receipt.classList.remove('is-done');if(!reducedMotion()){void receipt.offsetWidth;receipt.classList.add('is-done');}traded=null;}
   const id=smithTarget??state.equipped.sword,w=economy.gear(id),item=TOWN_ITEMS[id],name=gearName(id,w.blessed);
@@ -224,6 +219,7 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   for(const key of Object.keys(state.bag).filter(k=>!!TOWN_ITEMS[k].slot&&!TOWN_ITEMS[k].chain)){const option=element('option',gearName(key,economy.gear(key).blessed));option.value=key;option.selected=key===id;select.append(option);}
   select.onchange=()=>{smithTarget=select.value;render();};scroll.append(select);
   const box=row(scroll,name+' +'+w.level,(item.slot==='sword'?t('shop.attack',{n:w.attack}):t('shop.defense',{n:w.defense}))+' · '+t('char.durability',{hp:w.hp,max:w.max}),id);
+  box.querySelector('small').after(forgeHistory(doc,w.level,state.condition[id]?.grades));
   const cost=economy.repairCost(id);
   addButton(box,t('shop.repair',{cost}),()=>{const ok=economy.repair(id);receipt.textContent=ok?t('shop.repaired'):t('shop.failed');if(ok){onChange();traded='repair';sound?.('gold_pickup',{volume:.7});}render();},!cost||economy.gold<cost);
   if(cost&&economy.gold<cost){const why=element('small',t('shop.noGold'));why.className='mf-shop-why';box.lastElementChild.previousElementSibling?.append(why);}
@@ -278,7 +274,7 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   stat(t('shop.forgeCount'),element('dd',w.level+' / '+FORGE_RULES.maxLevel));
   const material=FORGE_MATERIALS.find(key=>economy.state.bag[key]);
   const cost=element('small',material?t('shop.forgeCost',{cost:economy.forgeCost(id),material:itemName(material),n:economy.state.bag[material]}):t('shop.forgeNeedsMaterial'));
-  cost.className='mf-forge-cost';text.append(element('strong',gearName(id,w.blessed)+' +'+w.level),stats,cost,forgeStock(lastUsed));
+  cost.className='mf-forge-cost';text.append(element('strong',gearName(id,w.blessed)+' +'+w.level),stats,forgeHistory(doc,w.level,economy.state.condition[id]?.grades),cost,forgeStock(lastUsed));
   card.append(icon,text);return card;
  }
  // The four grades: their colour, what the stat gains and what the maximum loses.
@@ -306,7 +302,7 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
    if(ticket!==benchTicket||benchFor!==id){if(!piece?.mesh)piece?.dispose?.();return;}
    benchPending=false;
    try{
-    bench=createForgeBench({scene:place.scene,camera:place.camera,canvas:place.canvas,piece,slot:TOWN_ITEMS[id].slot,reduced:reducedMotion});
+    bench=createForgeBench({scene:place.scene,camera:place.camera,canvas:place.canvas,piece,itemId:id,warriorMeshes:place.warriorMeshes,slot:TOWN_ITEMS[id].slot,reduced:reducedMotion});
     benchCanvas=place.canvas;void bench.warm();
     if(forging?.id===id){bench.reset();layoutBench();}
    }catch(error){if(!piece?.mesh)piece?.dispose?.();console.warn('[Forge bench] 3D bench unavailable',error);bench=null;benchFor=null;}
@@ -433,14 +429,14 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
    pair(statName(f.id),signed(before[stat]),signed(w[stat]),gainText(f.id,w.bonus-before.bonus));
    pair(t('forge.maxDurability'),String(before.max),String(w.max),before.max===w.max?t('forge.kept'):t('shop.forgeWore',{d:before.max-w.max}));
   }
-  f.result.replaceChildren(element('strong',grade?gradeLabel(grade):t('shop.failed')),change,element('span',grade?name+' · '+t('char.durability',{hp:w.hp,max:w.max}):''),actions);
+  f.result.replaceChildren(element('strong',grade?gradeLabel(grade):t('shop.failed')),change,element('span',grade?name+' · '+t('char.durability',{hp:w.hp,max:w.max}):''),forgeHistory(doc,w.level,economy.state.condition[f.id]?.grades),actions);
   f.result.hidden=false;
   armTimer=win.setTimeout(()=>{armTimer=0;again.disabled=!economy.canForge(f.id);back.disabled=false;(again.disabled?back:again).focus?.({preventScroll:true});},450);
  }
  // view: 'shop' (buy, sell, make) or 'forge' (the smith's bench).
  return {get open(){return dialog.open;},get forging(){return !!forging;},show(shop,view='shop'){
   if(!STOCK[shop]||dialog.open)return Promise.resolve();
-  fromSmithing=false;current=shop;mode=view==='forge'&&shop==='smith'?'forge':'shop';tab=view==='smithing'&&shop==='smith'?'smithing':'buy';cart={};cursor=0;smithTarget=null;receipt.textContent='';shownGold=null;traded=null;receipt.classList.remove('is-done');dialog.style.height='';render();dialog.showModal();onPause();
+  nextService=null;current=shop;mode=view==='forge'&&shop==='smith'?'forge':'shop';tab=view==='make'&&shop==='smith'?'make':'buy';cart={};cursor=0;smithTarget=null;receipt.textContent='';shownGold=null;traded=null;receipt.classList.remove('is-done');dialog.style.height='';render();dialog.showModal();onPause();
   if(mode==='shop'){lockHeight();focusList();}
   return new Promise(res=>{resolveClose=res;});
  },close(){if(dialog.open)dialog.close();},dispose(){if(dialog.open)dialog.close();finish();win.removeEventListener('resize',onResize);dialog.remove();}};

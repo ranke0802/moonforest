@@ -331,7 +331,7 @@ test('default bag order is worn gear, remaining gear by enhancement, supplies, t
  assert.equal(rows[0].id,'fang');
 });
 
-test('mounted status fits the equipped standing warrior and restores the field pose on every tab cycle',async()=>{
+test('mounted status frames the equipped upper body like the standing warrior and restores the field pose on every tab cycle',async()=>{
  const engine=new NullEngine(),scene=new Scene(engine);scene.useRightHandedSystem=true;
  engine.enableScissor=engine.disableScissor=()=>{};
  let menu;
@@ -372,9 +372,15 @@ test('mounted status fits the equipped standing warrior and restores the field p
   const harness=mountMenuHarness({wardrobe,subject:()=>({scene,camera,actor,meshes,height,canvasRect,
    standingIdle:mounted?idle:null,ridingEquipment:mounted?[gear]:[]})});menu=harness.menu;
   async function drawStatus(){
-   menu.show('Status');harness.root.querySelector('.mf-menu-pose').getBoundingClientRect=()=>frameRect;
+   const original=harness.document.createElement.bind(harness.document);
+   harness.document.createElement=(tag,...args)=>{
+    const node=original(tag,...args);
+    if(tag==='div')node.getBoundingClientRect=()=>frameRect;
+    return node;
+   };
    bounds=[Infinity,Infinity,-Infinity,-Infinity];gearDraws=0;
-   for(let i=0;i<10&&!Number.isFinite(bounds[0]);i++){harness.flush();if(!Number.isFinite(bounds[0]))await new Promise(done=>setTimeout(done,110));}
+   try{menu.show('Status');}finally{harness.document.createElement=original;}
+   assert.ok(Number.isFinite(bounds[0]),'a warm mounted or standing portrait draws inside the opening input task');
    const measured=bounds;bounds=null;assert.ok(measured.every(Number.isFinite));return measured;
   }
   const resources=()=>[scene.meshes.length,scene.materials.length,scene.textures.length,scene.transformNodes.length,
@@ -384,8 +390,8 @@ test('mounted status fits the equipped standing warrior and restores the field p
    canvasRect={left:0,top:0,width,height:h};frameRect={left,top,width:w,height:fh};
    mounted=false;saddle.position.setAll(0);saddle.rotation.z=0;leg.rotationQuaternion.copyFrom(rest);gear.setEnabled(true);scene.render();
    const initial=resources(),standing=await drawStatus();menu.close();assert.deepEqual(resources(),initial);
-   assert.ok(standing[0]>=left&&standing[1]>=top&&standing[2]<=left+w&&standing[3]<=top+fh,JSON.stringify(standing));
-   assert.ok(standing[3]-standing[1]>fh*.6);
+   assert.ok(standing[1]>=top-fh*.025&&standing[1]<top+fh*.13,'head near top '+JSON.stringify(standing));
+   assert.ok(standing[3]>top+fh*1.25&&standing[3]<top+fh*1.92,'boots below portrait '+JSON.stringify(standing));
    saddle.position.set(.06,.75,-.12);saddle.rotation.z=.12;leg.rotationQuaternion.multiplyInPlace(Quaternion.RotationAxis(Vector3.Right(),1.1));gear.setEnabled(false);
    const seated=leg.rotationQuaternion.clone();scene.render();
    for(let cycle=0;cycle<4;cycle++){
@@ -402,4 +408,47 @@ test('mounted status fits the equipped standing warrior and restores the field p
    }
   }
  }finally{menu?.dispose();scene.dispose();engine.dispose();}
+});
+
+test('status compares the best three owned alternatives inward and only the explicit Equip button changes gear',async tcase=>{
+ const {document,window}=parseHTML('<html><body><main></main></body></html>'),root=document.querySelector('main');
+ window.ResizeObserver=class{observe(){}disconnect(){}};
+ window.requestAnimationFrame=()=>1;window.cancelAnimationFrame=()=>{};
+ const gear=(id,slot,value,worn=false,level=0)=>({id,tradeId:id,type:'Gear',slot,stat:slot==='sword'?'attack':'defense',
+  name:id,quantity:1,value,delta:value-7,level,worn,note:'84 / 90'});
+ const rows=[gear('field-sword','sword',7,true),gear('bronze-blade','sword',15),gear('wolf-blade','sword',20),
+  gear('hunter-knife','sword',20,false,1),gear('oathblade','sword',8),gear('ritual-blade','sword',60),
+  gear('field-shield','shield',2,true),gear('oak-shield','shield',4)];
+ rows[5].quantity=0;
+ const worn=[];
+ const menu=createCharacterMenu({root,onPause(){},read:()=>({tradeBag:rows,gold:5}),subject:()=>null,
+  equipItem:id=>{worn.push(id);const row=rows.find(r=>r.id===id);for(const r of rows)if(r.slot===row.slot)r.worn=r===row;return true;}});
+ tcase.after(()=>menu.dispose());
+ const dialog=root.querySelector('dialog');
+ dialog.showModal=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;dialog.dispatchEvent(new window.Event('close'));};
+ menu.show('Status');
+ const slot=id=>dialog.querySelector('[data-gear-slot="'+id+'"]'),choices=()=>dialog.querySelector('.mf-gear-choices'),
+  card=()=>dialog.querySelector('.mf-gear-spec'),wear=()=>card().querySelector('button');
+ function pointer(node,type,kind,x=5){
+  const event=new window.Event(type,{bubbles:true});
+  Object.assign(event,{pointerType:kind,pointerId:1,clientX:x,clientY:5});node.dispatchEvent(event);
+ }
+ const sword=slot('sword');
+ pointer(sword,'pointerenter','mouse');assert.match(card().textContent,/84 \/ 90/);assert.ok(choices().hidden);
+ pointer(sword,'pointerdown','mouse');sword.click();
+ assert.equal(choices().dataset.side,'left');
+ assert.deepEqual([...choices().children].map(o=>o.dataset.gearId),['hunter-knife','wolf-blade','bronze-blade']);
+ const wolf=choices().children[1];pointer(wolf,'pointerenter','mouse');assert.match(card().textContent,/wolf-blade/);
+ wolf.click();assert.deepEqual(worn,[]);assert.equal(wear().hidden,false);wear().click();
+ assert.deepEqual(worn,['wolf-blade']);assert.equal(dialog.dataset.page,'Status');
+ const shield=slot('shield');
+ pointer(shield,'pointerdown','touch');pointer(shield,'pointerup','touch');shield.click();assert.ok(choices().hidden);
+ assert.match(card().textContent,/field-shield/);
+ pointer(shield,'pointerdown','touch');pointer(shield,'pointermove','touch',30);pointer(shield,'pointerup','touch');shield.click();
+ assert.ok(choices().hidden,'a scrolling finger does not open alternatives');
+ pointer(shield,'pointerdown','touch');await new Promise(done=>setTimeout(done,500));pointer(shield,'pointerup','touch');shield.click();
+ assert.equal(choices().hidden,false);assert.equal(choices().dataset.side,'right');
+ choices().firstElementChild.click();assert.match(card().textContent,/oak-shield/);assert.deepEqual(worn,['wolf-blade']);
+ assert.equal(wear().hidden,false);wear().click();assert.deepEqual(worn,['wolf-blade','oak-shield']);
+ slot('helmet').click();assert.equal(choices().hidden,true);assert.match(card().textContent,new RegExp(t('char.noReplacement')));
 });

@@ -74,7 +74,7 @@ test('only alpha wolves guarantee a fang and the smith makes its +17 sword from 
  const shop=createTownShop({root,economy:town,onPause(){},onChange(){}}),dialog=root.querySelector('dialog');
  dialog.showModal=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;dialog.dispatchEvent(new window.Event('close'));};
  // 2026-11-26: the making tab, one of it, then the button at the bottom.
- const opened=shop.show('smith');[...dialog.querySelectorAll('.mf-shop-tabs button')][2].click();dialog.querySelector('[data-smith-action=make]').click();
+ const opened=shop.show('smith','make');
  const row=dialog.querySelector('[data-item-icon="'+blade+'"]').closest('.mf-shop-row'),more=row.querySelector('.mf-shop-step button:last-child'),make=dialog.querySelector('.mf-shop-act');
  assert.match(row.querySelector('small').textContent,/\+17/);assert.equal(more.disabled,false);assert.equal(make.disabled,true,'nothing chosen yet');
  more.click();assert.equal(more.disabled,true,'one piece of gear at a time');assert.equal(make.disabled,false);

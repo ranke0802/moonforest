@@ -267,6 +267,7 @@ test('each rank expands both the horizontal glowing mesh and collision across sl
    const f=fixture();t.after(()=>f.dispose());await f.wave.preparation;
    swing(f.wave,state,1,[at],{level});
    const {reach}=f.wave.waves()[0],scale=SWORD_WAVE_LEVELS[level].width;
+   assert.equal(f.mesh.getVertexBuffer('waveInfo').getData()[3],level,'per-instance lightning rank');
    const positions=f.mesh.getVerticesData('position'),matrix=f.mesh.thinInstanceGetWorldMatrices()[0].m;
    let min=Infinity,max=-Infinity;
    for(let i=0;i<positions.length;i+=3){

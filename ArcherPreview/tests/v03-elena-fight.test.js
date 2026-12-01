@@ -186,3 +186,21 @@ test('her fall cut short (a stop, a map change) counts nothing; a late saint sti
  assert.equal(r.camera.radius,6);assert.equal(r.camera.beta,1.2);assert.equal(saint.storyHold,null);
  r.scene.dispose();r.engine.dispose();
 });
+
+test('the witch title always sees her front-left from below, independently of the approach orbit',()=>{
+ for(const [start,yaw] of [[0,.4],[Math.PI,2.2],[-1.8,-2.7]]){
+  const r=rig(),saint=r.foe(1,1200);r.camera.alpha=start;r.camera.upperBetaLimit=1.45;
+  try{
+   r.battle.encounters.push(saint);r.setIntro(true);r.frame();saint.brain.hp=0;r.frame();
+   for(let i=0;i<24;i++)r.frame();
+   const witch=r.foe(2,1800);witch.actor.rotation={y:yaw};r.battle.encounters.splice(0,1,witch);r.battle.residentPhase=2;
+   for(let i=0;i<45;i++){
+    r.frame();const {alpha,beta,radius}=r.camera,side=Math.PI/2-yaw-alpha;
+    assert.ok(side>.25&&side<.7&&beta>Math.PI/2&&beta<=r.camera.upperBetaLimit);
+    const eyeY=r.fight.cameraFocus.y+radius*Math.cos(beta)-witch.actor.position.y;assert.ok(eyeY>.55&&eyeY<1.35,'eye height '+eyeY);
+   }
+   assert.equal(r.document.querySelector('.v03-cine-title').hidden,false);
+   r.fight.reset();assert.equal(r.camera.alpha,start);assert.equal(r.camera.upperBetaLimit,1.45);
+  }finally{r.fight.dispose();r.engine.dispose();}
+ }
+});

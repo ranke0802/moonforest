@@ -9,6 +9,7 @@ import {createTownShop} from '../src/v03/town-shop.js';
 import {ArcRotateCamera,MeshBuilder,NullEngine,Scene,StandardMaterial,Vector3} from '@babylonjs/core';
 import {FORGE_RULES,FORGE_MATERIALS,FORGE_WEAR_RANGE,TOWN_ITEMS,forgeCursor,forgeGradeWear,forgePulse,forgeSweepMs,forgeZones,forgeGain,forgeWear,gradeRing,gradeStrike,gradeLabel,gearName,itemName} from '../src/v03/town-items.js';
 import {ringColor,ringStep,ringTable} from '../src/v03/forge-ring.js';
+import {caveFogFallback} from '../src/cave-fog-binding.js';
 import {FORGE_LAYER} from '../src/v03/forge-bench.js';
 import {FORGE_SOUNDS} from '../src/v03/forge-sound.js';
 import {setAccessibility} from '../src/v03/accessibility.js';
@@ -117,6 +118,8 @@ test('the bench view: ring by transform and colour only, laid out once (not per 
   assert.deepEqual([...h.dialog.querySelectorAll('.mf-bench-legend li')].map(node=>node.dataset.zone),['perfect','success','near','failed']);
   const card=h.dialog.querySelector('.mf-forge-item'),item=TOWN_ITEMS['goblin-cleaver'];
   assert.equal(card.querySelector('.mf-forge-icon b').textContent,'+4');
+  assert.equal(card.querySelectorAll('.mf-forge-history i').length,20);
+  assert.equal(card.querySelectorAll('.mf-forge-history [data-grade="?"]').length,4);
   const [attack,durability,count]=[...card.querySelectorAll('dl>div')];
   assert.equal(attack.querySelector('dd').textContent,'+'+(item.attack+8)+' → +'+(item.attack+10)+' '+t('shop.forgeOnPerfect',{value:'+'+(item.attack+11)}));
   assert.equal(durability.querySelector('dd').textContent,(item.max-16)+'/'+(item.max-16));assert.equal(count.querySelector('dd').textContent,'4 / 20');
@@ -188,6 +191,7 @@ test('four grades, four results: great keeps the maximum, success and failed wea
   const h=forge();
   try{
    h.at(ms);h.tap();assert.equal(h.dialog.querySelector('.mf-bench').dataset.grade,key);
+   assert.equal(h.dialog.querySelector('.mf-bench-result .mf-forge-history i').dataset.grade,key==='near'?'N':'F');
    assert.equal([...h.dialog.querySelectorAll('.mf-bench-change dd')][2].textContent,line);
    assert.equal(h.dialog.querySelector('.mf-bench-result strong').textContent,gradeLabel(key==='near'?'Near miss':'Failed'));
   }finally{h.shop.dispose();}
@@ -201,12 +205,13 @@ test('the 3D bench uses the game scene: the worn piece, hands, hammer and anvil 
   const camera=new ArcRotateCamera('play',.6,1.1,11,new Vector3(2,1,5),scene);
   const sword=MeshBuilder.CreateBox('Golden_Oathblade',{height:1.2,width:.1,depth:.03},scene);sword.material=new StandardMaterial('sword',scene);
   const canvas={getBoundingClientRect:()=>({left:0,top:0,width:1280,height:720})};
+  caveFogFallback(scene).getInternalTexture().isReady=true;
   const stage=()=>({scene,camera,canvas,piece:id=>id==='goblin-cleaver'?{mesh:sword}:null});
   const reads={n:0};let restore=null;
   const h=forge({stage,before:window=>{restore=rects(window,{left:300,top:60,width:700,height:560,right:1000,bottom:620},reads);}});
   try{
    const bench=()=>scene.meshes.filter(m=>m.name.startsWith('v03-'));
-   assert.equal(bench().length,7,'anvil, piece, heat, left hand, hammer arm, flash, sparks');
+   assert.equal(bench().filter(m=>m.metadata?.moonforestOutline).length,3,'the anvil, equipped piece and hammer have ink shells');
    assert.ok(bench().every(m=>m.layerMask===FORGE_LAYER&&!m.isPickable),'never in the world render or picking');
    assert.equal(bench().find(m=>m.name==='v03-forge-piece-surface').geometry,sword.geometry,'the worn geometry, shared');
    assert.equal(bench().find(m=>m.name==='v03-forge-piece-surface').material,sword.material);
@@ -310,13 +315,13 @@ test('every attempt counts and is saved at once; it wears the maximum by 3 to 6 
   assert.deepEqual(read(economy),[10,18,45,51],'a failure counts, adds nothing, and wears like any attempt (6 here)');
   // Saved at once: another reader of the same storage sees it, and repair fills only to the worn maximum.
   const again=createTownEconomy(new GoldLoot({storage}),{},{random:()=>.3});
-  assert.deepEqual(again.state.condition.oathblade,{level:10,bonus:18,max:51,hp:45});
+  assert.deepEqual(again.state.condition.oathblade,{level:10,bonus:18,max:51,hp:45,grades:'?????????F'});
   assert.equal(again.repairCost('oathblade'),1);assert.ok(again.repair('oathblade'));assert.equal(again.gear('oathblade').hp,51);
   // To the cap: ten more attempts, the floor holds, and the count stops at 20.
   for(let i=0;i<10;i++)assert.equal(again.forge(0,'oathblade'),'Failed');
   assert.deepEqual(read(again),[20,18,FORGE_RULES.minDurability,FORGE_RULES.minDurability],'never below the floor');
   assert.equal(again.forge(.5,'oathblade'),null);
-  assert.deepEqual(createTownEconomy(new GoldLoot({storage})).state.condition.oathblade,{level:20,bonus:18,max:32,hp:32});}
+  assert.deepEqual(createTownEconomy(new GoldLoot({storage})).state.condition.oathblade,{level:20,bonus:18,max:32,hp:32,grades:'?????????FFFFFFFFFFF'});}
  // Twenty great successes from new: +60 on a blade, +40 on a shield.
  {const gold=new GoldLoot({storage:store()});gold.creditCumulative('cap',9000);
   const economy=createTownEconomy(gold,{},{random:()=>0});economy.grant('iron-scrap',40);economy.grant('oak-shield');
@@ -342,8 +347,8 @@ test('saves from the old rule keep their numbers: maximums with failure loss, +1
  assert.equal(first.forge(.5,'oathblade'),'Perfect');assert.equal(first.forge(.5,'oak-shield'),'Perfect');
  for(let i=0;i<2;i++){
   const restored=load();
-  assert.deepEqual(restored.state.condition.oathblade,{level:4,bonus:9,max:87,hp:61,wearUnits:210});
-  assert.deepEqual(restored.state.condition['oak-shield'],{level:13,bonus:14,max:61,hp:50});
+  assert.deepEqual(restored.state.condition.oathblade,{level:4,bonus:9,max:87,hp:61,wearUnits:210,grades:'???P'});
+  assert.deepEqual(restored.state.condition['oak-shield'],{level:13,bonus:14,max:61,hp:50,grades:'????????????P'});
   assert.equal(restored.state.bag['iron-scrap'],1);
  }
  // A bonus that cannot belong to its count is not trusted.
@@ -376,8 +381,7 @@ test('one crafted piece in ten is blessed; the blessing shows in its name, stays
  const town=createTownEconomy(lucky,{},{random:()=>.01});town.grant('boar-tusk');town.grant('iron-scrap');
  const shop=createTownShop({root:document.getElementById('app'),economy:town,onChange(){},onPause(){}});
  const dialog=document.querySelector('dialog');dialog.showModal=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;dialog.dispatchEvent(new window.Event('close'));};
- void shop.show('smith');
- [...dialog.querySelectorAll('.mf-shop-tabs button')][2].click();dialog.querySelector('[data-smith-action=make]').click();
+ void shop.show('smith','make');
  dialog.querySelector('[data-item="hunter-knife"] .mf-shop-step button:last-child').click();dialog.querySelector('.mf-shop-act').click();
  assert.equal(dialog.querySelector('.mf-shop-receipt').textContent,t('shop.madeItems',{items:itemName('hunter-knife')+' ×1'})+' '+t('shop.blessedMade',{name:'축복받은 '+itemName('hunter-knife')}));
  shop.dispose();

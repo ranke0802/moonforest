@@ -91,6 +91,10 @@ const flatDistance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const handAt=s=>{s.hand.computeWorldMatrix(true);return s.hand.getAbsolutePosition().clone();};
 const link=(m,i)=>({x:m[i*16+12],y:m[i*16+13],z:m[i*16+14]});
 const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
+function releaseFoe(s,chain,foe){
+ hold(s,chain,[foe],CHAIN_RULES.holdSeconds+.05);assert.equal(chain.aiming,false);
+ assert.ok(chain.release('test'));run(s,chain,[foe],1);
+}
 function hold(s,chain,foes,seconds){chain.press('test');for(let t=0;t<seconds;t+=DT)frame(s,chain,foes);}
 
 test('equipping the chain swaps the shield button: a throw instead of the guard; unequipping restores the shield',async()=>{
@@ -180,7 +184,9 @@ test('a thrown chain is drawn from the left hand to the foe the whole bind; the 
   const seen=new Set(),v=chain.visual;let ringFrames=0,tightest=Infinity,widest=0,spanned=0,mostRingLinks=0;
   for(let i=0;i<300&&!(i>20&&chain.phase==='idle');i++){
    frame(s,chain,[foe]);
-   if(i===240){assert.equal(chain.phase,'bound');assert.ok(foe.externallyHeld);assert.ok(chain.tap());}
+   if(i===90){assert.equal(chain.phase,'bound');assert.equal(foe.actor.position.z,7);assert.ok(chain.tap());}
+   if(i===240){assert.equal(chain.phase,'bound');assert.ok(foe.externallyHeld);chain.press('test');}
+   if(i===257)assert.ok(chain.release('test'));
    const phase=chain.phase;seen.add(phase);
    const active=s.scene.getActiveMeshes().data.slice(0,s.scene.getActiveMeshes().length);
    if(['bite','pull','bound'].includes(phase)){
@@ -224,24 +230,29 @@ test('a throw moves both bodies in inverse proportion to mass on every pulling f
  for(const [kind,mass,radius] of trials){
   const s=stage(),foe=foeAt(s,{kind,z:7,radius}),{chain}=chainFor(s,{foes:[foe]});
   try{
-   chain.equip(true);assert.equal(chain.tap(),true);let moving=0;
+   chain.equip(true);assert.equal(chain.tap(),true);let moving=0,tugs=1;
+   run(s,chain,[foe],1,()=>chain.phase==='bound');
+   assert.equal(s.player.position.z,0);assert.equal(foe.actor.position.z,7);assert.ok(chain.tap());
    for(let i=0;i<150;i++){
     frame(s,chain,[foe]);const advance=s.player.position.z,retreat=7-foe.actor.position.z;
     assert.ok(Math.abs(47*advance-mass*retreat)<1e-5,kind+' centre of mass at frame '+i);
     if(advance>0&&retreat>0)moving++;
     assert.equal(s.controller.jump.carried,false,'ground pulls keep feet grounded');
-    if(chain.phase==='bound')break;
+    if(chain.phase==='bound'){
+     if(flatDistance(s.player.position,foe.actor.position)<=CHAIN_RULES.meetGap+.0001)break;
+     assert.ok(tugs<8);tugs++;assert.ok(chain.tap());
+    }
    }
    const gap=flatDistance(s.player.position,foe.actor.position);
-   assert.ok(moving>3);assert.ok(Math.abs(gap-CHAIN_RULES.meetGap)<1e-6,kind+' final clearance');
+   assert.equal(tugs>1,mass>=200);assert.ok(moving>3);assert.ok(Math.abs(gap-CHAIN_RULES.meetGap)<1e-6,kind+' final clearance');
    assert.equal(chain.phase,'bound');assert.equal(chain.inspect().mover,'both');
    assert.ok(foe.externalHold>0);frame(s,chain,[foe]);frame(s,chain,[foe]);
    assert.notEqual(s.controller.action?.state,'chainThrow');assert.ok(chain.visual.shownLinks>0);
-   run(s,chain,[foe],2);assert.equal(chain.phase,'bound');assert.equal(foe.externallyHeld,!['bear','hobgoblin-boss'].includes(kind));assert.ok(chain.tap());run(s,chain,[foe],1);assert.equal(chain.phase,'idle');assert.equal(foe.externalHold,0);
+   run(s,chain,[foe],2);assert.equal(chain.phase,'bound');assert.equal(foe.externallyHeld,!['bear','hobgoblin-boss'].includes(kind));releaseFoe(s,chain,foe);assert.equal(chain.phase,'idle');assert.equal(foe.externalHold,0);
   }finally{chain.dispose();s.engine.dispose();}
  }
  const large=planPull({player:{x:0,z:0},foe:{x:3,z:4},playerRadius:.34,foeRadius:1.4,foeWeight:320});
- assert.ok(Math.abs(flatDistance(large.playerTo,large.foeTo)-(.34+1.4+.15))<1e-9,'never inside a big body');
+ assert.ok(flatDistance(large.playerTo,large.foeTo)>=.34+1.4+.15-1e-9,'a single limited tug stays outside a big body');
 });
 
 test('air throws still pull both bodies; a paused pull stays still, and losing the foe releases the warrior',()=>{
@@ -250,6 +261,7 @@ test('air throws still pull both bodies; a paused pull stays still, and losing t
   chain.equip(true);s.controller.jump.carry(3);s.controller.jump.uncarry();s.lift.position.y=3;
   aimAt(s,{x:0,y:foeHoldHeight(foe),z:12},new Vector3(0,4.2,0));
   assert.ok(chain.tap());assert.equal(chain.target.foe,foe);
+  run(s,chain,[foe],1,()=>chain.phase==='bite');assert.equal(s.player.position.z,0);assert.ok(chain.tap());
   for(let i=0;i<45&&s.player.position.z===0;i++)frame(s,chain,[foe]);
   assert.equal(chain.flying,true);assert.ok(foe.actor.position.z<12&&s.player.position.z>0);
   assert.ok(Math.abs(47*s.player.position.z-30*(12-foe.actor.position.z))<1e-5);
@@ -269,15 +281,20 @@ test('an ordinary hit interrupting the throw animation after contact keeps the s
   chain.equip(true);assert.ok(chain.tap());
   run(s,chain,[foe],2,()=>chain.phase==='bite');assert.equal(chain.phase,'bite');
   s.controller.knockdown();run(s,chain,[foe],12);assert.equal(chain.phase,'bound');assert.ok(foe.externallyHeld);
-  assert.ok(chain.tap());run(s,chain,[foe],1);assert.equal(foe.externalHold,0);assert.equal(chain.phase,'idle');
+  releaseFoe(s,chain,foe);assert.equal(foe.externalHold,0);assert.equal(chain.phase,'idle');
  }finally{chain.dispose();s.engine.dispose();}
 });
 
-test('a bound boss at long range completes both shares inside its brief bind',()=>{
+test('a heavy boss at long range needs repeated tugs and can act between them',()=>{
  const s=stage(),foe=foeAt(s,{kind:'hobgoblin-boss',z:14,radius:.9}),{chain}=chainFor(s,{foes:[foe]});s.player.position.z=-14;
  try{
   chain.equip(true);assert.ok(chain.tap());run(s,chain,[foe],4,()=>chain.phase==='bound');
-  assert.equal(chain.phase,'bound');assert.ok(Math.abs(s.player.position.z+1.5-foe.actor.position.z)<1e-6);
+  assert.equal(chain.phase,'bound');assert.equal(s.player.position.z,-14);assert.equal(foe.actor.position.z,14);
+  for(let tug=0;tug<10;tug++){
+   assert.ok(chain.tap());run(s,chain,[foe],1);assert.equal(chain.phase,'bound');
+   if(tug===0){assert.ok(foe.actor.position.z-s.player.position.z>24);assert.equal(foe.externallyHeld,false);}
+  }
+  assert.ok(Math.abs(s.player.position.z+1.5-foe.actor.position.z)<1e-6);
   assert.ok(Math.abs(47*(s.player.position.z+14)-200*(14-foe.actor.position.z))<1e-5);
  }finally{chain.dispose();s.engine.dispose();}
 });
@@ -286,6 +303,8 @@ test('an immovable Elena stays at her spell and only the warrior is pulled',()=>
  const s=stage(),foe=foeAt(s,{kind:'elena',z:7}),{chain}=chainFor(s,{foes:[foe]});foe.engaged=true;
  try{
   chain.equip(true);assert.ok(chain.tap());run(s,chain,[foe],3);
+  assert.equal(s.player.position.z,0);assert.equal(chain.phase,'bound');
+  for(let i=0;i<3;i++){assert.ok(chain.tap());run(s,chain,[foe],1);}
   assert.equal(foe.actor.position.z,7);assert.equal(foe.externallyHeld,false);
   assert.ok(Math.abs(s.player.position.z-(7-CHAIN_RULES.zipTo))<1e-5);
  }finally{chain.dispose();s.engine.dispose();}
@@ -333,12 +352,12 @@ test('navigation blocks the pull path: nobody ends inside a tree, rock or wall',
   const rock={id:'rock',x:0,z:4,radius:.9,height:.6};
   const s=stage({obstacles:[rock]}),foe=foeAt(s,{kind,z:8}),{chain}=chainFor(s,{foes:[foe]});
   try{
-   chain.equip(true);assert.equal(chain.tap(),true);run(s,chain,[foe],4);
+   chain.equip(true);assert.equal(chain.tap(),true);run(s,chain,[foe],1);assert.ok(chain.tap());run(s,chain,[foe],1);
    assert.ok(s.navigation.free(s.player.position,.34),kind+': the warrior is outside the rock '+JSON.stringify(s.player.position));
    assert.ok(s.navigation.free(foe.actor.position,foe.radius),kind+': the foe is outside the rock '+JSON.stringify(foe.actor.position));
    assert.ok(foe.actor.position.z>4&&foe.actor.position.z<8,'the foe moved and stayed on its side');
    assert.ok(s.player.position.z<4&&s.player.position.z>0,'the warrior moved and stayed on her side');
-   assert.equal(chain.phase,'bound');assert.ok(chain.tap());run(s,chain,[foe],1);assert.equal(chain.phase,'idle');chain.dispose();
+   assert.equal(chain.phase,'bound');releaseFoe(s,chain,foe);assert.equal(chain.phase,'idle');chain.dispose();
   }finally{s.engine.dispose();}
  }
 });
@@ -404,7 +423,7 @@ test('a held press aims (crosshair, the warrior turns with the view); a short on
   assert.equal(chain.aiming,false,'0.08 s: still a tap');
   assert.equal(chain.release('keyboard'),true);assert.equal(chain.target.kind,'foe','a tap takes the foe by the cone, not the view');
   run(s,chain,[foe],4);for(let t=0;t<CHAIN_RULES.cooldown;t+=DT)frame(s,chain,[foe]);
-  s.player.rotation.y=0;aimMarkAt(s,{x:-5,y:1.6,z:5});
+  releaseFoe(s,chain,foe);s.player.rotation.y=0;aimMarkAt(s,{x:-5,y:1.6,z:5});
   chain.press('keyboard');for(let i=0;i<14;i++)frame(s,chain,[foe]);
   assert.equal(chain.aiming,true,'0.23 s: aiming');assert.equal(chain.aimHook,'miss','nothing on the crosshair');
   for(let i=0;i<40;i++)frame(s,chain,[foe]);
@@ -572,7 +591,7 @@ test('the shader is prepared on equip; throwing, wrapping and flying compile not
    frame(s,chain,[foe]);most=Math.max(most,v.shownLinks);
    draws=Math.max(draws,Number(v.chain.isEnabled(false))+Number(v.wrap.isEnabled(false)));
   }
-  aimMarkAt(s,{x:0,y:0,z:9});hold(s,chain,[foe],.25);chain.release('test');run(s,chain,[foe],4);
+  releaseFoe(s,chain,foe);aimMarkAt(s,{x:6,y:0,z:9});hold(s,chain,[foe],.25);chain.release('test');run(s,chain,[foe],4);
   assert.equal(effects(),before,'no program built at first use');
   assert.ok(most>0&&most<=CHAIN_RULES.links*2,'bounded links: '+most);assert.equal(draws,2,'chain and rings: two draws');
   assert.ok(chain.tap());run(s,chain,[foe],1);

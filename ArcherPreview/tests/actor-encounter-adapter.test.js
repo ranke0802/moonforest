@@ -268,3 +268,16 @@ test('species warm up one after another, and once per held library',async t=>{
   await c.ready;assert.equal(Object.keys(f.engine._compiledEffects??{}).length,before,'a species already warm is not warmed again');assert.equal(warmed,2);
   c.release();a.release();b.release();
 });
+
+test('registered chapter goblins get the edition bonus, including after recreation, and village NPCs retain their size',async t=>{
+ const f=fixture(t);f.world.edition='moonforest-0.3';
+ for(const [id,scale,extra] of [['hooded-goblin.standard',1.15,300],['village.guard',1,0]]){
+  const definition=getActorDefinition(id),adapter=f.factory(definition),enemy=adapter.encounter;
+  for(let i=0;i<2;i++){
+   const brain=enemy.createBrain({});
+   assert.equal(brain.maxHp,definition.category==='npc'?180:definition.hp+extra);
+   assert.equal(enemy.radius,definition.collider.radius*scale);assert.equal(enemy.modelScale,scale);
+  }
+  await adapter.dispose();
+ }
+});

@@ -16,7 +16,7 @@ import {createGuideTrack} from './guide-track.js';
 import {PLAINS_MONSTER_GROUPS} from '../plains-monster-spawns.js';
 import {portraitFor} from './portraits.js';
 import {t,speaker} from './i18n.js';
-import {SERVICE_MENUS,STORY_SERVICES,serviceMenu} from './service-menu.js';
+import {SERVICE_MENUS,STORY_SERVICES,serviceMenu,smithingMenu} from './service-menu.js';
 import {clearAlpha} from './title-camera.js';
 import {blocksView} from '../tree-occlusion.js';
 import {createAuthoredPlacementNavigation} from '../authored-placement-runtime.js';
@@ -42,7 +42,7 @@ const DEN_KINDS=new Map(PLAINS_MONSTER_GROUPS.map(group=>[group.id,group.members
 // of showing the way). far: the way lies ahead in the view; near: it lies to the side or behind, so the
 // light stays by the player on that side. beckon: a slow swing out and back along the way. stray: the
 // player this far off the route has the route rebuilt from where they stand (at most every `every` s).
-export const GUIDE_LEAD=Object.freeze({far:7.2,near:2.6,beckon:.7,beckonRate:1.1,stray:3,every:.9});
+export const GUIDE_LEAD=Object.freeze({far:7.2,ridingNear:6.5,near:2.6,beckon:.7,beckonRate:1.1,stray:3,every:.9});
 // Walking in (2026-11-30, user: Jeffrey popped up at the cave mouth; come in on foot, the way the
 // called horse does). A person (NPCS walkIn) whose step starts during the visit begins out of sight
 // behind the camera and walks a clear line or a navigation path to their spot, past the player.
@@ -353,10 +353,11 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  // The lead for the way ahead: long while the route runs into the view, short when it turns off to the side or back.
  function guideLead(player,blend,time){
   const camera=api.world?.camera,eye=camera?.globalPosition??camera?.position,aim=camera?.getTarget?.(),way=guide.track.ahead;
+  const near=api.world.riding?.active?GUIDE_LEAD.ridingNear:GUIDE_LEAD.near;
   let want=GUIDE_LEAD.far;
   if(eye&&aim){
    const fx=aim.x-eye.x,fz=aim.z-eye.z,dx=way.x-player.x,dz=way.z-player.z,size=Math.hypot(fx,fz)*Math.hypot(dx,dz);
-   if(size>1e-6){const cos=(fx*dx+fz*dz)/size,k=Math.max(0,Math.min(1,(cos+.2)/.7));want=GUIDE_LEAD.near+(GUIDE_LEAD.far-GUIDE_LEAD.near)*k;}
+   if(size>1e-6){const cos=(fx*dx+fz*dz)/size,k=Math.max(0,Math.min(1,(cos+.2)/.7));want=near+(GUIDE_LEAD.far-near)*k;}
   }
   guide.lead+=(want-guide.lead)*blend;
   return Math.max(GUIDE_LEAD.near*.8,guide.lead+Math.sin(time*GUIDE_LEAD.beckonRate)*GUIDE_LEAD.beckon*(guide.lead-GUIDE_LEAD.near)/(GUIDE_LEAD.far-GUIDE_LEAD.near));
@@ -945,7 +946,15 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
     }
     else if(choice==='rest'){restAtInn();break;}
     // Closing a shop or the forge ends the visit; no second "end the talk" (U23).
-    else{await api.openTownShop(npc,choice);break;}
+    else{
+     let next=choice==='forge'?'smithing':await api.openTownShop(npc,choice);
+     while(next==='smithing'&&npc==='smith'&&!disposed&&api.world.mapId===member.npc.map){
+      const action=await dialogue.choose(smithingMenu(),{who:hello?.who??member.npc.name,line:t('talk.smithingPrompt')});
+      if(disposed||!action||action==='leave')break;
+      next=await api.openTownShop(npc,action);
+     }
+     break;
+    }
    }
    }
   }finally{talking=false;member.visual.talk?.(false);api.viewPartner?.(null);if(!disposed)api.input.setSuspended(false);}

@@ -94,7 +94,7 @@ for (const d of DESTRUCTIBLES) test(d.kind+' cuts the shipped textured surface, 
   assert.ok(pieces.some(p=>Math.abs(p.rotationQuaternion.w-1)>.00001));
   assert.equal(landings.length,0,'dust waits for a surface to touch down');
   for(let tick=0;tick<120;tick++)visual.update(1/60);
-  const expectedLandings=['house','cave-wall'].includes(d.kind)?3:0;
+  const expectedLandings=d.kind==='house'?3:0;
   assert.equal(landings.length,expectedLandings);
   if(d.kind==='house')assert.ok(landings.every(p=>p.width>0&&p.height>0));
   for(const p of landings)assert.equal(p.y,world.terrain.heightAt(p.x,p.z));
@@ -272,10 +272,31 @@ for(const kind of ['house','tree'])test('attacks, passage and slot restoration o
    for(let i=0;i<40;i++)game.update(.05);
    const trunk=blocks().find(o=>o.id.startsWith('trunk:'));assert.ok(trunk);
    game.waveHit(d.id,{x:trunk.x+15,y:0,z:trunk.z+15},true);assert.equal(mask(),1);
+   const sections=root().getChildMeshes().filter(m=>m.metadata?.treeSection);
+   assert.equal(new Set(sections.map(m=>m.metadata.treeSection)).size,3,'three real sections of the fallen tree');
+   const pointOn=m=>Vector3.TransformCoordinates(Vector3.FromArray(m.getVerticesData('position')),m.computeWorldMatrix(true));
+   const before=sections.map(pointOn),geometries=sections.map(m=>m.geometry);
+   const meshCount=root().getChildMeshes().length;
    game.waveHit(d.id,{x:trunk.x,y:world.terrain.heightAt(trunk.x,trunk.z)+.25,z:trunk.z},false);
    assert.equal(mask(),3);assert.equal(blocks().length,0);
-   assert.ok(root().getChildTransformNodes().some(n=>n.name.endsWith('split-wood')));
+   assert.equal(root().getChildMeshes().length,meshCount,'no substitute mesh appears on the second strike');
+   sections.forEach((m,i)=>assert.ok(Vector3.Distance(before[i],pointOn(m))<.001,'first split frame matches the fallen pose'));
+   for(let i=0;i<12;i++)game.update(.05);
+   const settled=sections.map(pointOn);
+   const lower=sections.findIndex(m=>m.metadata.treeSection==='10');
+   const middle=sections.findIndex(m=>m.metadata.treeSection==='110');
+   const direction=new Vector3(Math.sin(trunk.yaw),0,Math.cos(trunk.yaw));
+   const separation=points=>Vector3.Dot(points[middle].subtract(points[lower]),direction);
+   assert.ok(separation(settled)-separation(before)>1,'the lower joint opens by a full actor width');
+   sections.forEach((m,i)=>{
+    assert.ok(m.isEnabled()&&m.geometry===geometries[i]&&m.material,'the same painted trunk, branches and crown stay visible');
+    assert.ok(Vector3.Distance(settled[i],before[i])>.1,'the section separates from its old position');
+    assert.ok(m.scaling.equals(Vector3.One()),'full-sized pieces');
+   });
    game.enter();await until(()=>root()?.isEnabled(),'cleared tree reloads');assert.equal(blocks().length,0);
+   const restored=root().getChildMeshes().filter(m=>m.metadata?.treeSection);
+   assert.equal(restored.length,settled.length);
+   restored.forEach((m,i)=>assert.ok(Vector3.Distance(pointOn(m),settled[i])<.001,'old slot restores the same settled pieces'));
   }
   game.update(.3);assert.ok(shadows.size>0&&shadows.size<=24,'nearby rubble casts within the touch budget');
   game.restoreAll();assert.equal(mask(),0);assert.ok(!record.destructionHidden);assert.equal(shadows.size,0);

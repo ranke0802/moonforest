@@ -161,19 +161,22 @@ test('the hanging boot moves under the belt after toe-off in the shipped jump',t
   assert.ok(Vector3.Distance(left,joint('LeftFoot'))<1e-6,'raised leg is untouched');
   const bladeAfter=axis();
   assert.ok(lengths().every((length,i)=>Math.abs(length-originalLengths[i])<1e-5));
-  return {hip,before,after,bladeBefore,bladeAfter};
+  return {hip,before,after,bladeBefore,bladeAfter,grip:joint('RightHand').subtract(belt),elbow:joint('RightForeArm').subtract(belt),shoulder:joint('RightArm').subtract(belt)};
  }
  const push=sample(groups.Jump_Start,7,.1,7/60-.06);
  assert.ok(Vector3.Distance(push.bladeBefore,push.bladeAfter)<1e-6);
  assert.ok(Vector3.Distance(push.before,push.after)<1e-6,'toe remains planted through the push');
  for(const frame of [0,7,15,23,30]){
-  const {before,after,hip,bladeBefore,bladeAfter}=sample(groups.Jump_Air,frame,1.1,.35);
+  const {before,after,hip,bladeBefore,bladeAfter,grip,elbow,shoulder}=sample(groups.Jump_Air,frame,1.1,.35);
   assert.ok(after.x/hip.x>0&&after.x/hip.x<.60,'boot finishes beneath the pelvis on its own side');
   for(const angle of [0,-Math.PI/6,Math.PI/6]){
    const screenX=p=>p.x*Math.cos(angle)+p.z*Math.sin(angle);
    assert.ok(Math.sign(hip.x)*(screenX(before)-screenX(after))>.04,'visible inward movement from the front and three-quarter views');
   }
   assert.ok(bladeAfter.y<-.17&&bladeAfter.y<bladeBefore.y-.3,'sword slopes down from the grip: '+bladeBefore.y+' -> '+bladeAfter.y);
+  assert.ok(grip.z<-.10 && grip.y<0 && grip.x<-.27,'grip behind and outside the sword-side hip');
+  assert.ok(elbow.x<shoulder.x-.07 && elbow.z<shoulder.z-.06,'the shoulder is open');
+  assert.ok(bladeAfter.x<-.15 && bladeAfter.z<-.2,'the blade continues away from the legs and cape');
   if(frame===15)t.diagnostic('blade elevation (degrees): '+[bladeBefore,bladeAfter].map(v=>(Math.asin(v.y)*180/Math.PI).toFixed(1)).join(' -> '));
   if(frame===15)t.diagnostic('apex boot offset from belt, cm: '+[before,after].map(p=>(100*Math.abs(p.x)).toFixed(1)).join(' -> '));
  }

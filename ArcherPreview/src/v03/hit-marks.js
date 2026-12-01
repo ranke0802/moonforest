@@ -49,7 +49,8 @@ export const FLASH_CAPACITY=8;
 // Star radius in metres, lifetime in seconds, tint row in the shader.
 export const FLASH_KINDS=Object.freeze({
  light:Object.freeze({size:.36,seconds:.10,tint:0}),
- // The second and third pulse of one heavy burst.
+ // Wall hits leave a short seam and eight tumbling chips in the existing flash mesh.
+ rockChip:Object.freeze({size:.54,seconds:.44,tint:8}),
  fracture:Object.freeze({size:.80,seconds:.42,tint:6}),
  echo:Object.freeze({size:.26,seconds:.08,tint:0}),
  heavy:Object.freeze({size:.64,seconds:.13,tint:1}),
@@ -189,7 +190,21 @@ const flashVertex=`
    center-=forward*size*0.55;
    vec2 q;
    float part=position.z;
-   if(part<0.5){
+   if(tint>7.5){
+     // The existing eight ray quads become short-lived flecks of rock, in the contact plane.
+     if(part<.5){
+       q=position.xy*size*.38;
+       flashLook=vec4(position.xy,k,2.25);
+     }else{
+       float noise=fract(sin(part*12.77+seed*37.)*1253.7);
+       float angle=part*.7854+seed*3.,spin=angle+k*(2.+noise);
+       vec2 travel=vec2(cos(angle)*(.38+.48*noise)*k,(.55+.68*noise+.18*sin(angle))*k-1.32*k*k);
+       vec2 local=vec2(position.x*2.-1.,position.y);
+       vec2 offset=mat2(cos(spin),sin(spin),-sin(spin),cos(spin))*local;
+       q=size*(travel+offset*vec2(.06+.06*noise,.048+.04*noise)*(1.-k*.42));
+       flashLook=vec4(local,k,4.+noise);
+     }
+   }else if(part<0.5){
      q=position.xy*size*(0.42+0.35*k);
      flashLook=vec4(position.xy,k,tint>5.5&&tint<6.5?2.:0.);
    }else{
@@ -223,6 +238,14 @@ const flashFragment=`
    // Holds its strength for most of its short life, then drops.
    float k=flashLook.z,fade=1.-k*k*(0.4+0.6*k),glow;
    vec3 c;
+   if(flashLook.w>=4.){
+     vec2 q=flashLook.xy;
+     if(abs(q.x+.24*q.y)+.69*abs(q.y)>1.12)discard;
+     float facet=step(q.y,.36*q.x+.05);
+     vec3 stone=mix(vec3(.22,.20,.24),vec3(.58,.55,.59),.24*(flashLook.w-4.)+.72*facet);
+     gl_FragColor=vec4(stone*fade,fade);
+     return;
+   }
    if(flashLook.w>1.5){
      if(flashLook.w>2.5)discard;
      vec2 q=flashLook.xy;
@@ -232,7 +255,8 @@ const flashFragment=`
      float branch=abs(sin(a-3.1*(r-.4))) * r;
      if(r>.4&&r<.74)crack=min(crack,branch);
      float line=(1.-smoothstep(.018,.065,crack))*(1.-smoothstep(.66,1.,r))*fade;
-     gl_FragColor=vec4(vec3(.97,.58,.20)*line,line);
+     vec3 seam=flashLook.w>2.1?vec3(.32,.30,.34):vec3(.97,.58,.20);
+     gl_FragColor=vec4(seam*line,line);
      return;
    }
    if(flashLook.w<0.5){

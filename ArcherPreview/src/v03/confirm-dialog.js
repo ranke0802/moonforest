@@ -20,9 +20,14 @@ export function createConfirmDialog({doc,mount=doc.body}){
  return {
   get open(){return settle!==null;},
   // Resolves true only for the accept button.
-  ask({title:heading,message:text,accept=t('confirm.ok'),cancel=t('confirm.cancel')}){
+  ask({title:heading,message:text,highlight,accept=t('confirm.ok'),cancel=t('confirm.cancel')}){
    if(settle)return Promise.resolve(false);
-   title.textContent=heading;message.textContent=text;yes.textContent=accept;no.textContent=cancel;
+   title.textContent=heading;
+   if(highlight&&heading.includes(highlight)){
+    const start=heading.indexOf(highlight),word=doc.createElement('strong');word.className='v03-danger-word';word.textContent=highlight;
+    title.replaceChildren(heading.slice(0,start),word,heading.slice(start+highlight.length));
+   }
+   message.textContent=text;yes.textContent=accept;no.textContent=cancel;
    return new Promise(resolve=>{settle=resolve;dialog.showModal();no.focus?.({preventScroll:true});});
   },
   cancel(){finish(false);},

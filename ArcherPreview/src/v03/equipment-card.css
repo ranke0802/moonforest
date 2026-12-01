@@ -2,3 +2,13 @@
 .mf-equipment-icon{position:relative;display:grid;place-items:center;box-sizing:border-box;width:3.8rem;aspect-ratio:1;border:1px solid var(--mf-line-mid);border-radius:.45rem;background:radial-gradient(circle at 50% 62%,#6b4128,#1b2a20 58%,#101a14)}
 .mf-equipment-icon>.mf-town-item-icon,.mf-equipment-icon>.commercial-icon{inline-size:78%;block-size:78%}
 .mf-equipment-icon>b{position:absolute;right:-.4rem;bottom:-.4rem;padding:0 .32rem;border-radius:.25rem;background:var(--mf-gold-hi);color:var(--v03-ink);font-size:.82rem;line-height:1.35;font-variant-numeric:tabular-nums}
+
+/* Attempt order reads left to right even on a landscape phone's narrow detail pane. */
+.mf-forge-history{display:grid;grid-template-columns:repeat(20,minmax(0,1fr));gap:clamp(1px,.14vw,2px);width:min(100%,16rem);min-width:0;margin:.35rem 0;box-sizing:border-box}
+.mf-forge-history>i{display:block;aspect-ratio:1;min-width:0;box-sizing:border-box;background:#f3f1e9;border:1px solid #ffffff42}
+.mf-forge-history>[data-grade=P]{background:#ffd23a}
+.mf-forge-history>[data-grade=S]{background:#4fc256}
+.mf-forge-history>[data-grade=N]{background:#9b9b9b}
+.mf-forge-history>[data-grade=F]{background:#120d0b;border-color:#947767}
+.mf-forge-history>[data-grade="?"]{background:repeating-linear-gradient(135deg,#726957 0 2px,#282620 2px 4px)}
+.mf-bench.is-struck .mf-bench-side .mf-forge-history{display:none}

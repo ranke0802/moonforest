@@ -80,3 +80,13 @@ test('goblin height assistance does not award hits outside the actual horizontal
  const blade=[[0,.5,1.3],[0,1.5,1.3]];
  assert.deepEqual(gate.collect({actionId:null,window:null,blade,capsules}).hits,[],'Idle sword is harmless');
 });
+
+test('the hooded goblin gains the chapter bonus once per summon in edition 0.3',()=>{
+ for(const [edition,hp,damage,scale] of [[null,180,15,1],['moonforest-0.3',480,65,1.15]]){
+  const enemy=new GoblinEncounter({edition},()=>{});
+  for(let summon=0;summon<2;summon++){
+   const brain=enemy.createBrain({});assert.equal(brain.hp,hp);assert.equal(brain.maxHp,hp);
+   assert.equal(enemy.attackDamage({damage:15}),damage);assert.equal(enemy.radius,.34*scale);
+  }
+ }
+});

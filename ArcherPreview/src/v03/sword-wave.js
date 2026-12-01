@@ -57,24 +57,27 @@ const waveVertex=`
  uniform mat4 viewProjection;
  varying vec3 wavePoint;
  varying vec4 waveLook;
- varying vec2 waveSeed;
+ varying vec3 waveSeed;
  void main(){
    #ifdef INSTANCES
    mat4 m=mat4(world0,world1,world2,world3);
    #else
    mat4 m=world;
    #endif
-   vec4 p=m*vec4(position,1.0);
+   vec3 painted=position;
+   // Give the higher ranks room for a forked wake behind the cutting edge.
+   if(waveShape.z<0.5 && waveShape.y<0.)painted.z-=(waveInfo.w-1.)*.095*(1.-waveShape.x*waveShape.x);
+   vec4 p=m*vec4(painted,1.0);
    wavePoint=p.xyz;
    waveLook=vec4(waveShape,waveInfo.x);
-   waveSeed=waveInfo.zy;
+   waveSeed=waveInfo.zyw;
    gl_Position=waveInfo.x<=0.001?vec4(2.,2.,2.,1.):viewProjection*p;
  }`;
 const waveFragment=`
  precision mediump float;
  varying vec3 wavePoint;
  varying vec4 waveLook;
- varying vec2 waveSeed;
+ varying vec3 waveSeed;
  ${CAVE_FOG_GLSL}
  void main(){
    if(caveFogHidesInk(wavePoint))discard;
@@ -97,7 +100,23 @@ const waveFragment=`
      c=vec3(1.,0.95,0.84);
    }
    glow*=0.88+0.12*sin(waveLook.x*9.+waveSeed.y*40.+waveSeed.x*6.2831853);
-   gl_FragColor=vec4(c*glow*alpha,0.);
+   vec3 light=c*glow;
+   if(waveLook.z<.5 && waveSeed.z>=2.){
+     float x=waveLook.x,phase=waveSeed.x+waveSeed.y*1.7;
+     float zig=abs(fract(x*6.+phase)*2.-1.)*.37+abs(fract(x*13.-phase)*2.-1.)*.13;
+     float spine=-.47+zig;
+     float filament=1.-smoothstep(.022,.15,abs(v-spine));
+     vec3 current=filament*vec3(.34,.81,1.);
+     if(waveSeed.z>=3.)current+=(1.-smoothstep(.015,.12,abs(v-(.22-zig*.76))))*vec3(.51,.61,1.);
+     if(waveSeed.z>=4.){
+       float fork=fract(x*4.+phase*.5);
+       current+=(1.-smoothstep(.02,.12,abs(v-spine+fork*.82)))*(1.-smoothstep(.55,.96,fork))*vec3(.73,.41,1.);
+     }
+     if(waveSeed.z>=5.)current+=(1.-smoothstep(.02,.12,abs(v+.82-zig*.34)))*vec3(.61,.92,1.)
+       +filament*filament*vec3(.5,.37,.22);
+     light+=current*horns;
+   }
+   gl_FragColor=vec4(light*alpha,0.);
  }`;
 
 const CAVE_UNIFORMS=['caveFogRect','caveFogActive','caveFogOrigin'];
@@ -195,7 +214,7 @@ export function createSwordWave({scene,navigation=null,ground=()=>NaN,clear=()=>
  const waves=[];
  for(let i=0;i<SWORD_WAVE_CAPACITY;i++)waves.push({live:false,fading:false,blocked:false,actionId:null,serial:0,
   surface:null,heavy:false,target:null,targetSlot:-1,nav:null,blockers:[],curved:false,offset:0,range:0,tipX:0,tipZ:0,ox:0,oy:0,oz:0,fx:0,fz:1,px:1,pz:0,start:0,along:0,end:0,lift:0,goal:0,air:0,cos:1,sin:0,span:1,depth:1,reach:1,band:BAND,thrust:false,
-  damage:0,hitsLeft:0,hits:0,age:0,delay:0,width:1,fadeAge:0,seed:0,scar:0,scarLength:0,heights:new Float32Array(STATIONS),stations:0,
+  damage:0,hitsLeft:0,hits:0,age:0,delay:0,rank:1,width:1,fadeAge:0,seed:0,scar:0,scarLength:0,heights:new Float32Array(STATIONS),stations:0,
   hit:{id:'sword-wave',damage:0,heavy:false,stun:0,interruptsBoss:false},
   struck:new Array(8).fill(null),struckCount:0,melee:new Array(8).fill(null),meleeCount:0,window:null});
  // Melee hits before release go to the upcoming wave; an in-flight wave keeps its own
@@ -297,7 +316,7 @@ export function createSwordWave({scene,navigation=null,ground=()=>NaN,clear=()=>
   w.goal=w.air+WAVE_FLIGHT.cruise;w.lift=w.air+(tip?Math.max(.4,Math.min(2.6,tip[1]-feet.y)):WAVE_FLIGHT.cruise);
   w.cos=Math.cos(swing.roll);w.sin=Math.sin(swing.roll);w.thrust=!!swing.thrust;
   w.span=w.thrust?WAVE_FLIGHT.thrustSpan:WAVE_FLIGHT.span;w.depth=ARC_DEPTH*(w.thrust?1.6:1);
-  w.width=stats_.width;w.reach=w.width*Math.max(NARROW,w.span*Math.abs(w.cos));w.band=BAND+w.span*Math.abs(w.sin);
+  w.rank=Math.min(5,Math.trunc(level));w.width=stats_.width;w.reach=w.width*Math.max(NARROW,w.span*Math.abs(w.cos));w.band=BAND+w.span*Math.abs(w.sin);
   w.damage=damage;w.hit.damage=damage;w.hit.stun=w.heavy ? .16 : .11;w.hitsLeft=stats_.hits;w.hits=0;w.age=0;w.fadeAge=0;w.seed=(serial*.618034)%1;
   w.scar=0;w.scarLength=0;w.delay=swing.delay??0;
   if(!w.delay)launch(w,true);
@@ -476,7 +495,7 @@ export function createSwordWave({scene,navigation=null,ground=()=>NaN,clear=()=>
    matrices[m+4]=-w.px*s*sy*w.width;matrices[m+5]=c*sy;matrices[m+6]=-w.pz*s*sy*w.width;matrices[m+7]=0;
    matrices[m+8]=w.fx*sz;matrices[m+9]=0;matrices[m+10]=w.fz*sz;matrices[m+11]=0;
    matrices[m+12]=x;matrices[m+13]=y;matrices[m+14]=z;matrices[m+15]=1;
-   const k=n*4;info[k]=alpha;info[k+1]=w.age;info[k+2]=w.seed;info[k+3]=w.thrust?1:0;
+   const k=n*4;info[k]=alpha;info[k+1]=w.age;info[k+2]=w.seed;info[k+3]=w.rank;
    const r=sx*w.width+sz;
    minimum.minimizeInPlaceFromFloats(x-r,y-r,z-r);maximum.maximizeInPlaceFromFloats(x+r,y+r,z+r);
    n++;

@@ -8,7 +8,7 @@ export const PASSIVE_LIMITS=Object.freeze({weaponCare:5,guardTraining:10,enduran
 export const weaponWearInterval=rank=>10+5*rank;
 // Every level past the first adds a little to the warrior himself (1127-combat). Derived from the
 // level alone, so an older record gets the values of the level it already reached.
-export const PLAYER_BASE_HP=500,LEVEL_GROWTH=Object.freeze({hp:10,attack:1});
+export const PLAYER_BASE_HP=120,LEVEL_GROWTH=Object.freeze({hp:10,attack:1});
 export const levelHp=level=>PLAYER_BASE_HP+LEVEL_GROWTH.hp*Math.max(0,(level|0)-1);
 export const levelAttack=level=>LEVEL_GROWTH.attack*Math.max(0,(level|0)-1);
 
@@ -30,8 +30,8 @@ const MONSTER_XP=Object.freeze({
 export const monsterExperience=kind=>Object.hasOwn(MONSTER_XP,kind)?MONSTER_XP[kind]:0;
 export const questExperience=id=>Object.hasOwn(QUEST_XP,id)?QUEST_XP[id]:0;
 
-// The first level takes 40 XP. Each subsequent level takes 10 more.
-const threshold=level=>(level-1)*(40+5*(level-2));
+// Level 2 costs 120 XP; each following level costs another 30.
+const threshold=level=>(level-1)*(120+15*(level-2));
 export const MAX_TOTAL_XP=threshold(CHAPTER_LEVEL_CAP);
 const integer=(n,max)=>Number.isSafeInteger(n)?Math.max(0,Math.min(n,max)):0;
 function levelAt(xp){
@@ -40,14 +40,16 @@ function levelAt(xp){
   return level;
 }
 export function normalizeProgression(raw){
-  const totalXp=integer(raw?.totalXp,MAX_TOTAL_XP),skills={};
+  // Convert saved XP units once, preserving earned levels, skill points and progress within the level.
+  const oldCurve=raw?.curveVersion==null;
+  const totalXp=oldCurve?3*integer(raw?.totalXp,MAX_TOTAL_XP/3):integer(raw?.totalXp,MAX_TOTAL_XP),skills={};
   let available=levelAt(totalXp);
   for(const [id,max] of Object.entries(PASSIVE_LIMITS)){
     skills[id]=integer(raw?.skills?.[id],Math.min(max,available));
     available-=skills[id];
   }
   const known=new Set(Array.isArray(raw?.quests)?raw.quests:[]);
-  return {totalXp,skills,quests:Object.keys(QUEST_XP).filter(id=>known.has(id))};
+  return {curveVersion:2,totalXp,skills,quests:Object.keys(QUEST_XP).filter(id=>known.has(id))};
 }
 export function progressionStatus(state){
   const level=levelAt(state.totalXp),spent=Object.values(state.skills).reduce((a,b)=>a+b,0);

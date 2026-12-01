@@ -1086,7 +1086,7 @@ async function loadCharacter() {
     $('#guard-button').title='짧게 누르고 떼면 방패 밀치기 · 0.2초 이상 누르는 동안 방어 · 스태미나 초당 5 · F';
     $('#guard-button').setAttribute('aria-label','방패 밀치기, 길게 누르면 방어 태세');
     canvas.setAttribute('aria-label', tr(isWarrior() ? '전사 3D 화면. WASD 달리기 이동. 좌클릭 또는 J: 짧게 일반 공격, 길게 강공격. 우클릭 드래그 회전, 휠 확대 축소.' : '궁수 3D 검수 화면. WASD 이동, J 공격, H 피격, K 쓰러짐, R 부활.'));
-    if(isVillage()&&arrival){boss.combat.hp=arrival.hp;boss.potions.remaining=arrival.potions;}
+    if(isVillage()&&arrival){boss.combat.hp=Math.min(boss.playerMaxHp,arrival.hp);boss.potions.remaining=arrival.potions;}
     resetCamera();
     // First entry faces the warrior; an explicit portal arrival or saved
     // camera keeps its own orientation, preserving map continuity/resume.
@@ -1463,6 +1463,7 @@ function travelCombatCount(){
 function bindMapPortal(disarmRoadDestination=null,cameFrom=null){
   mapPortal?.dispose();
   mapPortal=createMapPortal(world,{button:$('#map-travel'),persistTravel:false,disarmRoadDestination,roadDepth:world.gameplayV03?2:0,
+    caveGate:world.gameplayV03?{confirm:()=>world.v03?.confirmReturn?.('warrior-v5',true)??false}:null,
     returnGate:cameFrom&&world.gameplayV03?{destination:cameFrom,seconds:3,confirm:portal=>world.v03?.playing&&world.v03.confirmReturn?world.v03.confirmReturn(portal.destination):true}:null,
     getState:()=>({position:actor?.position,loading:!ready||loadingAsset||mapTransition?.busy||boss.loading,dead:controller?.dead||boss.playerHp<=0,captured:controller?.captured||controller?.groggy,healing:boss.potions.active,enemies:travelCombatCount(),hp:boss.playerHp,potions:boss.potions.remaining}),
     onTravel:(url,portal)=>{world.firstPerson?.exit();const boundary=portal.roadPassage?captureVillagePlainsHandoff(character,portal.destination,actor,world.camera,input.panOffset):null;mapTransition.travel(url,{boundary,playerTravelFrom:character});}});
@@ -2176,7 +2177,7 @@ try {
         onFallingContact:createFallingContact(()=>actor,()=>boss,()=>!!world.v03?.playing&&!world.v03.story?.sceneActive&&!world.v03.story?.dialogueOpen&&!loadingAsset&&!mapTransition?.busy)});
       world.scene.onDisposeObservable.addOnce(()=>world.destruction.dispose());
       const {setupTownServices}=await import('./v03/town-services.js');
-      townServices=setupTownServices({world,root:$('#app'),wallet:goldLoot,player:()=>actor?.position,battle:()=>boss,controls:()=>controller,appearance:()=>equipment,
+      townServices=setupTownServices({world,root:$('#app'),getWarriorMeshes:()=>container?.meshes??[],wallet:goldLoot,player:()=>actor?.position,battle:()=>boss,controls:()=>controller,appearance:()=>equipment,
         usePotion:actions.potion,canOpenPotionPicker:()=>actions.potionSlotsEnabled()&&ready&&!input.suspended&&!document.hidden&&!document.querySelector('dialog[open]')&&allowed('potion')&&!controller.dead&&!controller.captured&&!controller.groggy,onPotionLayout:()=>hudLayout?.refresh(),
         legacy:()=>v03Save.meta().used?{...equipmentChoices,armor:journeyStorage.getItem(V03_ARMOR_KEY)}:{},
         canInteract:()=>!!world.v03?.playing&&!world.v03.blocksGame&&!world.v03.story?.sceneActive&&!world.v03.story?.dialogueOpen&&!loadingAsset&&!mapTransition?.busy&&boss.playerAlive&&!boss.combatCount&&!controller?.captured&&!controller?.groggy&&!document.querySelector('dialog[open]'),
@@ -2293,6 +2294,14 @@ try {
       const hudTooltips=setupHudTooltips(root);
       const canOpen=()=>!scene.isDisposed&&ready&&world.v03?.playing&&!world.v03.blocksGame&&!world.v03.story?.sceneActive&&!world.v03.story?.scenePending&&!world.v03.story?.dialogueOpen&&
         !loadingAsset&&!mapTransition?.busy&&!frameLoop.failed&&!world.gameExited&&!contextRecovery?.blocked&&!world.toolLease?.active&&!controller?.dead&&!controller?.captured&&!document.hidden&&!document.querySelector('dialog[open]');
+      let menuModules;
+      const loadMenu=()=>menuModules??=Promise.all([import('./v03/character-menu.js'),import('./v03/character-menu.css')]).catch(error=>{
+        menuModules=null;throw error;
+      });
+      const warmMenu=()=>{void loadMenu().catch(()=>{});};
+      for(const action of [launch,statusLaunch]){
+        for(const event of ['pointerenter','pointerdown','focus'])action.addEventListener(event,warmMenu,{once:true});
+      }
       const open=async page=>{
         if(characterMenuOpening||!canOpen())return;
         // The portrait draws the real head; leave first person before it opens.
@@ -2300,7 +2309,7 @@ try {
         const startingMap=world.mapId,startingActor=actor,startingGeneration=world.toolGeneration;
         characterMenuOpening=true;root.dataset.characterMenuOpening='';reconcilePlayback();
         try{
-          const [{createCharacterMenu}]=await Promise.all([import('./v03/character-menu.js'),import('./v03/character-menu.css')]);
+          const [{createCharacterMenu}]=await loadMenu();
           if(!canOpen()||!launch.isConnected||startingMap!==world.mapId||actor!==startingActor||startingGeneration!==world.toolGeneration)return;
           characterMenu??=createCharacterMenu({root,mount:()=>world.riding?.wardrobe,onPause:()=>{input.reset();cancelAttackInput();reconcilePlayback();},
             subject:()=>actor&&({camera:world.camera,scene,actor,meshes:container?.meshes,height:playerDimensions(actor).height,

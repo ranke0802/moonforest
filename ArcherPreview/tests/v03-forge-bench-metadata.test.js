@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ArcRotateCamera,Mesh,MeshBuilder,NullEngine,Scene,StandardMaterial,Vector3} from '@babylonjs/core';
+import {readFileSync} from 'node:fs';
+import {readRuntimeGltf} from './helpers/read-runtime-gltf.js';
+import {readMapContainer} from '../src/map-container.js';
 import {createForgeBench} from '../src/v03/forge-bench.js';
 
 // 2026-11-27 browser playtest: the worn sword's copy had metadata null, and the character
@@ -46,10 +49,31 @@ test('the hammer arm and the left hand come from the player side; an owned piece
    const eye=camera.position,distance=name=>Vector3.Distance(eye,scene.getTransformNodeByName(name)?.getAbsolutePosition()??scene.getMeshByName(name).getAbsolutePosition());
    const strike=scene.getMeshByName('v03-forge-flash').getAbsolutePosition();
    assert.ok(distance('v03-forge-arm')<Vector3.Distance(eye,strike),'the elbow is nearer the eye than the strike point');
-   const hand=scene.meshes.find(m=>/forge-hand-left/.test(m.name));
-   const forearm=Vector3.TransformCoordinates(new Vector3(-.02,.01,-.4),hand.getWorldMatrix());
-   assert.ok(Vector3.Distance(eye,forearm)<Vector3.Distance(eye,hand.getAbsolutePosition()),'the forearm runs toward the eye');
+   assert.equal(scene.getMeshByName('v03-forge-hammer').parent.name,'v03-forge-swing');
+
   }finally{bench.dispose();}
   assert.equal(disposed,1,'the bench disposes the piece it owned');assert.equal(geometry.isDisposed(),true);
  }finally{engine.dispose();}
+});
+
+test('the forge fits both hands from the shipped warrior and releases its own meshes',async t=>{
+ const engine=new NullEngine(),scene=new Scene(engine);t.after(()=>engine.dispose());
+ const camera=new ArcRotateCamera('play',.6,1.1,9,Vector3.Zero(),scene);
+ const base=new URL('../public/assets/',import.meta.url),cfg=JSON.parse(readFileSync(new URL('warrior-v3-mobile4k.json',base)));
+ const {gltf,files}=await readRuntimeGltf(new URL(cfg.model,base));
+ for(const b of gltf.buffers)if(b.uri)b.uri='data:application/octet-stream;base64,'+files.get(b.uri).data.toString('base64');
+ delete gltf.extensionsRequired;delete gltf.extensionsUsed;
+ const actor=await readMapContainer(scene,gltf,'',{skipMaterials:true});actor.addAllToScene();
+ const bench=createForgeBench({scene,camera,canvas:{},slot:'armor',itemId:'guard-armor',warriorMeshes:actor.meshes});
+ for(const side of ['left','right']){
+  const arm=scene.getMeshByName('v03-forge-'+side+'-forearm');assert.ok(arm?.getTotalVertices()>100);
+  assert.ok(arm.getVerticesData('uv'));assert.equal(arm.skeleton,null);
+  assert.equal(arm.parent.name,side==='right'?'v03-forge-swing':'v03-forge-bench');
+  const grip=side==='right'?new Vector3(-.41,0,0):null,box=arm.getBoundingInfo().boundingBox;
+  assert.ok(box.extendSize.length()>.1&&box.extendSize.length()<.65,'real forearm bounds: '+box.extendSize.length());
+  if(grip)assert.ok(Vector3.Distance(grip,box.center)<.4);
+  assert.ok(arm.getChildMeshes().some(m=>m.metadata.moonforestOutline));
+ }
+ assert.ok(scene.getMeshByName('v03-forge-guard-armor'));
+ bench.dispose();assert.ok(actor.meshes.some(m=>m.skeleton&&!m.isDisposed()));
 });

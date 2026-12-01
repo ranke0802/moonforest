@@ -1,6 +1,15 @@
 // The placement identity survives geometry streaming, quality switches and editor overrides.
 export const destructionMaps=new Set(['village','great-plains','monster-forest','witch-cave']);
 
+// Permanent cavern geometry owns the cave sight, camera and navigation surfaces.
+const caveShellAsset=/^cave-(?:0[123467]-|s0[13]-|derived-laboratory-rock$)/;
+export function caveRockFace(p,asset=p?.asset,id=p?.id){
+ if(!p||id==='v03-fractured-crosscut-wall')return false;
+ return !!(p.outerMass||p.rockShoulder||p.outerCanopy||p.foundation||p.spillway||p.laboratoryStructure||p.naturalSupport||
+  p.kind==='wall'||p.dressingRole==='shoulder'||p.dressingRole?.startsWith('laboratory-')||
+  /^cave-natural-(?:wall|lab-(?:wall|panel))-/.test(id)||caveShellAsset.test(asset)||asset==='forest-06-witch-cave-mouth');
+}
+
 export function placementKind(record){
  const p=record?.placement,asset=record?.instance?.assetId??p?.asset??p?.model;
  if(!p?.id||!asset||asset==='village-plains-outskirts-ground'||['terrain','water','sky'].includes(p.kind))return null;

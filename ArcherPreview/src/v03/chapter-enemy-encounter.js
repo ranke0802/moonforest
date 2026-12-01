@@ -308,7 +308,7 @@ export function createChapterEnemyFactory({world,battle,onDefeat=noop,loadModel=
         if(warmOnly&&kind==='goblin-archer'&&world.mapId==='monster-forest')enc.instanceProgramOwner=source.meshes.find(mesh=>mesh.getTotalVertices?.()>0);
         await preparation.step('chapter-foe-clone',()=>{owned=instantiateBossModel(source);});preparation.check();
         const catalog=Object.keys(model.clips).map(name=>({name,fps:1,rootTrack:[[0,0,0]]}));
-        return {asset:owned,config:{scale:1,catalog,animations:model.clips}};
+        return {asset:owned,config:{scale:model.scale??1,catalog,animations:model.clips}};
       },
       onDefeat:event=>{if(valid()&&!delivered){delivered=true;onDefeat({...event,id,kind});}}
     });

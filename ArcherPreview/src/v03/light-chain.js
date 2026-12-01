@@ -31,7 +31,7 @@ import '@babylonjs/core/Shaders/ShadersInclude/instancesVertex.js';
 import {CAVE_FOG_GLSL} from '../cave-fog-cover.js';
 import {bindCaveFogMaterial} from '../cave-fog-binding.js';
 import {prepareModelShaders} from '../boss-shader-warmup.js';
-import {CHAIN_RULES,CHAIN_PLAYER_KG,foeWeight,foeBind,foeBeat,resistsSustainedBind,foeHoldHeight} from './data/light-chain.js';
+import {CHAIN_RULES,CHAIN_PLAYER_KG,foeWeight,foeBind,resistsSustainedBind,foeHoldHeight} from './data/light-chain.js';
 import {JUMP} from './warrior-jump.js';
 import {cameraRay,castChainRay,livingFoe} from './chain-ray.js';
 // Math.hypot boxes its arguments (about 17 bytes a call in V8); the frame paths use this instead.
@@ -246,7 +246,8 @@ export function pickChainTarget({origin,yaw,lock=null,foes=[],sight=()=>true,fin
 export function planPull({player,foe,playerRadius=.34,foeRadius=.5,playerWeight=CHAIN_PLAYER_KG,foeWeight,anchored=false,viewGap=0,rules=CHAIN_RULES}){
  const dx=foe.x-player.x,dz=foe.z-player.z,d=hyp(dx,dz);
  const gap=Math.max(anchored?rules.zipTo:rules.meetGap,playerRadius+foeRadius+.15,viewGap);
- const closable=d>gap?(d-gap)/d:0;
+ const limit=Math.max(rules.minTugMeters,rules.tugMeters*playerWeight/foeWeight);
+ const closable=d>gap?Math.min(d-gap,limit)/d:0;
  const playerShare=anchored?1:foeWeight/(playerWeight+foeWeight);
  const advance=closable*playerShare,retreat=closable*(1-playerShare);
  return {mover:anchored?'player':'both',playerTo:{x:player.x+dx*advance,z:player.z+dz*advance},
@@ -304,7 +305,7 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
  }
  let equipped=false,visual=null,disposed=false,cooldown=0,actionId=null,shot=-1,airChains=0,observer=null,lastLength=0;
  const lines=[makeLine(),makeLine()];
- const press={down:false,attached:-1,source:null,time:0,screenY:rules.aimScreenY,aiming:false,drag:0,hook:'miss',clock:0};
+ const press={down:false,detached:false,attached:-1,source:null,time:0,screenY:rules.aimScreenY,aiming:false,drag:0,hook:'miss',clock:0};
  const flight={active:false,line:-1,time:0,seconds:0,arc:0,stalls:0,from:new Vector3(),to:new Vector3(),worldY:0};
  const hang={active:false,line:-1,height:0};
  const pull={active:false,line:-1,time:0,seconds:0,progress:0,grounded:false,foeDelta:new Vector3(),playerDelta:new Vector3()};
@@ -430,7 +431,7 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
  // End the pull. Ordinary foes remain restrained; bosses can act once their initial hold expires.
  function finishFoe(line){
   const foe=line.foe;
-  if(line.held&&livingFoe(foe)){foe.holdExternally(foeBeat(foe));line.phase='bound';}
+  if(livingFoe(foe)){line.phase='bound';}
   else letLineGo(line);
  }
 
@@ -490,7 +491,9 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
    line.mover=plan.mover;
    const foeTravel=hyp(plan.foeTo.x-p.x,plan.foeTo.z-p.z),playerTravel=hyp(plan.playerTo.x-player.position.x,plan.playerTo.z-player.position.z);
    const duration=Math.max(rules.minMove,Math.min(rules.maxMove,Math.max(foeTravel/rules.pullSpeed,playerTravel/rules.zipSpeed)));
-   const seconds=line.held?Math.min(duration,foe.externalHold):duration;
+   if(foeTravel<=1e-6&&playerTravel<=1e-6){finishFoe(line);return;}
+   if(line.held&&!foe.holdExternally(duration+1/30)){letLineGo(line);return;}
+   const seconds=duration;
    const air=airborne();
    if(line.held&&seconds>0&&foeTravel>1e-6){
     pull.active=true;pull.line=index;pull.time=0;pull.progress=0;pull.seconds=seconds;pull.grounded=!air;
@@ -526,14 +529,17 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
    }
    case 'bite':
     if(line.kind==='foe'&&line.foe?.actor)foePoint(line.foe,line.head);
-    if((line.timer-=dt)<=0)startPull(index);
+    if((line.timer-=dt)<=0){
+     if(line.kind==='foe')finishFoe(line);
+     else startPull(index);
+    }
     break;
    case 'pull':case 'hang':
     if(line.kind==='foe'&&line.foe?.actor)foePoint(line.foe,line.head);
     break;
    case 'bound':
     if(livingFoe(line.foe)&&battle?.encounters?.includes(line.foe)){
-     if(!resistsSustainedBind(line.foe))line.foe.holdExternally(.15);
+     if(line.held&&!resistsSustainedBind(line.foe))line.foe.holdExternally(.15);
      foePoint(line.foe,line.head);
     }else letLineGo(line);
     break;
@@ -611,7 +617,7 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
   if(!flight.active&&!hang.active&&line.kind!=='miss')face(player,line.aim);
   return true;
  }
- function endPress(){press.down=false;press.attached=-1;press.source=null;press.time=0;press.aiming=false;press.drag=0;press.hook='miss';}
+ function endPress(){press.down=false;press.detached=false;press.attached=-1;press.source=null;press.time=0;press.aiming=false;press.drag=0;press.hook='miss';}
  // Pick the sight height once per hold. Following the head while the camera pitches
  // would move the target out from under a stationary finger or mouse.
  function startAim(){
@@ -706,8 +712,16 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
   // Its release: a tap throws as before (from the air, along the view), an aim at the crosshair.
   release(source){
    if(!press.down||(source!==undefined&&source!==press.source))return false;
-   const aimed=press.aiming,index=press.attached;endPress();
+   const aimed=press.aiming,index=press.attached,detached=press.detached;endPress();
+   if(detached)return true;
    if(index>=0&&!TAUT.has(lines[index].phase))return false;
+   if(index>=0&&lines[index].kind==='foe'){
+    const line=lines[index],controller=getController?.();
+    if(!livingFoe(line.foe)||!battle?.encounters?.includes(line.foe)){detach(index);return true;}
+    if(controller?.captured||controller?.dead||controller?.groggy)return false;
+    if(line.phase==='bound'||line.phase==='bite')startPull(index);
+    return true;
+   }
    if(index>=0&&!aimed){detach(index);return true;}
    return fire(aimed,index);
   },
@@ -718,7 +732,7 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
   },
   // The finger on the button moved (CSS pixels). True when it turns the camera (aiming).
   drag(dx,dy){
-   if(!press.down)return false;
+   if(!press.down||press.detached||lines[press.attached]?.kind==='foe')return false;
    if(!press.aiming){press.drag+=hyp(dx,dy);if(press.drag>=rules.dragAim)startAim();return press.aiming;}
    return true;
   },
@@ -735,7 +749,11 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
    if(!flight.active&&!hang.active&&!(j&&(j.airborne||j.carried)))airChains=0;
    if(press.down){
     press.time+=dt;
-    if(!press.aiming&&press.time>=rules.holdSeconds)startAim();
+    if(!press.aiming&&!press.detached&&press.time>=rules.holdSeconds){
+     if(press.attached>=0&&lines[press.attached].kind==='foe'){
+      detach(press.attached);press.detached=true;
+     }else startAim();
+    }
    }
    if(actionId!=null){const a=controller?.action;if(!(a?.state==='chainThrow'&&a.id===actionId))lose();}
    // The hand (thrown from, coming back to) only while a chain is out: an idle frame touches no node.

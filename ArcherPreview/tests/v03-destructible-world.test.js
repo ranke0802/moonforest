@@ -129,3 +129,45 @@ test('two successive breaks, a save with only the second break, and a fresh visi
  world.ground={};world.navigation=base;
  assert.equal(applyDestroyed(world,[]),false);check([]);
 });
+
+
+test('cave wall hits chip the contact point while preserving the original camera, sight and walking surfaces, including old saves',async t=>{
+ const world=visit('witch-cave'),base=world.navigation,flashes=[];
+ const {createDestruction}=await import('../src/v03/destruction.js');
+ const {caveRockFace}=await import('../src/v03/placed-destruction.js');
+ const face=world.placements.find(p=>p.rockShoulder);
+ const rock=world.placements.find(p=>p.asset==='rock-01-mossy-boulder'&&!p.dressingRole);
+ assert.ok(face&&rock);
+ assert.ok(caveRockFace(face));
+ assert.equal(caveRockFace(rock),false);
+ assert.equal(caveRockFace(world.placements.find(p=>p.id===CAVE_BREACH.id)),false);
+ function record(placement){
+  const {x,z}=face;
+  return {placement,meshes:[{}],min:{x:x-2,y:0,z:z-2},max:{x:x+2,y:5,z:z+2},
+   root:{isEnabled:()=>true,isDisposed:()=>false,setEnabled:()=>assert.fail('shell visibility changed')}};
+ }
+ const native=record(face),proxy=record({id:'edited-wall',asset:'rock-02-jagged-outcrop',kind:'rock'});
+ proxy.instance={instanceId:proxy.placement.id,sourceInstanceId:face.id,assetId:proxy.placement.asset};
+ world.villagePrepared={records:[native]};
+ world.authoredPlacements={records:new Map([[proxy.placement.id,proxy]])};
+ const stale=new Set([face.id,proxy.placement.id]);
+ world.v03={surfaceImpact:(point,heavy,cracked,kind)=>flashes.push({point,kind})};
+ const runtime=createDestruction(world,{progress:{has:()=>false,placed:{has:(_,id)=>stale.has(id),
+  destroy:()=>assert.fail('wall destruction persisted')}},visualFactory:()=>({dispose(){}})});
+ t.after(()=>runtime.dispose());
+ const at={x:face.x,y:1,z:face.z},sample={actionId:1,contacts:[{window:{heavy:true}}]};
+ const blocked=()=>caveCameraBlocked(world.terrain,at.x,at.y,at.z,.1);
+ const before=blocked(),occluder=world.terrain.destructibleWall;
+ runtime.enter();
+ runtime.melee(native,sample,at,false,at);
+ runtime.melee(native,sample,at,false,at);
+ runtime.waveHit(proxy.placement.id,at,true);
+ assert.equal(runtime.bodyImpact({obstacle:{id:face.id},position:at,strength:14,wave:'storm'}),false);
+ runtime.impact({...sample,actionId:2,radialAttack:{center:at,radius:2,impacted:true}});
+ assert.ok(flashes.length>=4);
+ assert.ok(flashes.every(f=>f.kind==='rockChip'&&f.point.x===at.x&&f.point.z===at.z));
+ assert.equal(flashes.filter(f=>f.point.y===1).length,3,'same melee action emits only one chip burst');
+ assert.equal(world.navigation,base);assert.equal(world.terrain.destructibleWall,occluder);
+ assert.equal(blocked(),before);assert.equal(world.placementRevision,undefined);
+ assert.ok(!native.destructionHidden&&!proxy.destructionHidden);
+});

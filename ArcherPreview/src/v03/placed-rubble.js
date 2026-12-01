@@ -1,8 +1,8 @@
-import {TransformNode} from '@babylonjs/core/Meshes/transformNode.js';
-import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {splitFallenTree,poseSplitTree} from './fallen-tree.js';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {obstacleClearance} from '../village-collision.js';
 import {hitSections,pieceBit,structureBlocks,TREE_DOWN,TREE_CLEAR} from './structure-fragments.js';
-import {createDestructionVisual,advanceRubble,poseRubble,registerRubbleShadows,refreshRubbleShadows,rubbleVisibilityChanged} from './destruction-visual.js';
+import {createDestructionVisual,advanceRubble,poseRubble,refreshRubbleShadows,rubbleVisibilityChanged} from './destruction-visual.js';
 
 // Render near the camera with hysteresis. Clearing a ninth object never evicts a
 // neighbour. Revisiting a cell recreates the same painted pieces from the slot IDs.
@@ -59,27 +59,6 @@ export function placedRubble(world,onStructure){
   applyStructure(e,result.mask,result.complete,false);
   return true;
  }
- // Reuse the textured cut wood at the base. Chips lie to either side of the
- // broken trunk, below step height, including after a save or a streamed revisit.
- function splitTrunk(e){
-  const s=e.copy,base=s.pieces.find(p=>p.path==='0'),top=s.pieces.find(p=>p.path==='1');
-  if(!base||!top||s.chips)return;
-  const chips=s.chips=new TransformNode(s.root.name+'-split-wood',world.scene);
-  chips.parent=s.root;
-  const matrix=s.root.getWorldMatrix(),point=Vector3.Zero();
-  for(let i=0;i<4;i++){
-   const log=new TransformNode(chips.name+'-'+i,world.scene);log.parent=chips;
-   const side=i%2?1:-1;
-   log.position.set(top.end.x+side*(.55+.12*i),0,top.end.z+top.max.y*(.16+i*.10));
-   Vector3.TransformCoordinatesToRef(log.position,matrix,point);
-   log.position.y=(world.terrain.heightAt(point.x,point.z)-point.y+.085)/(matrix.m[5]||1);
-   log.rotationQuaternion=Quaternion.RotationYawPitchRoll(side*(.48+.17*i),1.3,side*.22);
-   log.scaling.set(.30,.64+.07*i,.30);
-   for(const m of base.node.getChildMeshes())m.clone(log.name+'-paint',log,true);
-  }
-  const meshes=chips.getChildMeshes();
-  world.sceneryInk?.addRubble(chips,meshes,'tree');registerRubbleShadows(world,chips,meshes);
- }
  function applyStructure(e,mask,full,instant){
   const s=e.copy,tree=e.visual.kind==='tree',old=s.mask??0;
   if(full)mask=tree?TREE_CLEAR:s.pieces.reduce((m,p)=>m|pieceBit(p.path),0);
@@ -89,17 +68,19 @@ export function placedRubble(world,onStructure){
    const bit=pieceBit(p.path),down=tree?mask!==0:!!(mask&bit);
    if(instant||p.fallTime===undefined||p.fallTime<0)p.fallTime=down?(instant?s.duration:0):-1;
    p.localDust=!tree&&!full&&down&&!(old&bit);
-   p.node.setEnabled(!(tree&&full&&p.path==='1'));
    if((!down||tree&&mask===TREE_DOWN&&p.path==='1'))standing.push(...p.node.getChildMeshes());
   }
   poseRubble(s,instant?1:0);
-  if(!instant&&!(tree&&full))moving.add(e);
+  if(!instant)moving.add(e);
   rubbleVisibilityChanged(world);
   if(!mask)return;
   const reused=e.boxes&&e.boxMask===mask;
   const boxes=reused?e.boxes:structureBlocks(s,world.terrain);
   // Give a fallen trunk a narrow cross-section along its actual fall axis.
-  if(tree&&full)splitTrunk(e);
+  if(tree&&full){
+   splitFallenTree(s,world.terrain);
+   poseSplitTree(s,instant?1:0);
+  }
   if(tree&&!full&&!reused){
    const stem=s.pieces.find(p=>p.path==='1');
    if(stem){

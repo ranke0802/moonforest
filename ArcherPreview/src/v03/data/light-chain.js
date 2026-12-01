@@ -21,6 +21,7 @@ export const CHAIN_RULES=Object.freeze({
  bite:.06,            // ... of a tree, a rock, a wall or the ground
  meetGap:1.5,         // body-centre separation at the end of a mutual pull, unless their radii need more
  zipTo:1.4,           // clearance when approaching an immovable foe
+ tugMeters:12,minTugMeters:2, // one manual tug at equal mass, and minimum closing distance for very heavy targets
  pullSpeed:15,zipSpeed:20,minMove:.12,maxMove:1.6,
  hookStop:.8,         // a hooked point: the warrior stops this far before it
  hookArc:.45,         // metres of lift at the middle of a flight along the ground
@@ -30,7 +31,6 @@ export const CHAIN_RULES=Object.freeze({
  missFall:.5,         // a miss: seconds its head falls before the chain comes back
  aimHz:10,aimTurn:12, // crosshair check rate; the warrior turns to the aim at this rate (1/s)
  aimAssist:.25,       // a foe counts this far outside its body for the crosshair
- beat:.4,bossBeat:.25,// minimum recovery delay after the pull; bosses then regain control
  // Drawing: links per line (two lines: the one held and a new one going out), on the hand, and
  // the rings wrapped around a bound foe (rings x ringLinks at most).
  links:150,coilLinks:12,rings:3,ringLinks:24,
@@ -45,7 +45,6 @@ export const CHAIN_BIND=Object.freeze({
  bear:.8,'guardian-bear':.8,'black-bear':.8,'corrupted-bear':.8,
  elena:0,'mourning-elena':0,
 });
-const BOSSES=new Set(['wolf','alpha-wolf','hobgoblin-boss','hobgoblin','ghoul-warrior','elena','mourning-elena']);
 
 // Gameplay masses in kg, and binding heights in metres. Ordinary wolves use the requested 30 kg;
 // the hobgoblin is the 200 kg heavyweight. Other creatures keep their species balance values.
@@ -99,4 +98,3 @@ export const foeWeight=foe=>chainRow(foe).weight;
 export const foeHoldHeight=foe=>chainRow(foe).height;
 export function foeBind(foe){const kind=chainKind(foe);return Object.hasOwn(CHAIN_BIND,kind)?CHAIN_BIND[kind]:CHAIN_BIND.default;}
 export const resistsSustainedBind=foe=>Object.hasOwn(CHAIN_BIND,chainKind(foe));
-export const foeBeat=foe=>BOSSES.has(chainKind(foe))?CHAIN_RULES.bossBeat:CHAIN_RULES.beat;

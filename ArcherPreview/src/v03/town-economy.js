@@ -39,6 +39,7 @@ export function normalizeTown(raw,legacy={}){
   const bonus=Number.isSafeInteger(source?.bonus)&&source.bonus>=0&&source.bonus<=level*(FORGE_RULES.attackGains.Perfect+FORGE_RULES.blessedBonus)
    ?source.bonus:legacyForgeBonus(TOWN_ITEMS[id].slot,level);
   condition[id]={level,bonus,max,hp:Number.isSafeInteger(source?.hp)?Math.max(0,Math.min(max,source.hp)):max};
+  if(typeof source?.grades==='string'&&level)condition[id].grades=source.grades.slice(0,level).replace(/[^PSNF?]/g,'?');
   if(source?.blessed===true)condition[id].blessed=true;
   if(TOWN_ITEMS[id].slot==='sword'&&condition[id].hp>0&&Number.isInteger(source?.wearUnits)&&source.wearUnits>0&&source.wearUnits<WEAR_UNITS)
    condition[id].wearUnits=source.wearUnits;
@@ -245,6 +246,7 @@ export function createTownEconomy(wallet,legacy={},{random=Math.random}={}){
     take(s,material,1);const w=s.condition[id];
     const next=forgeResult(w.level,w.max,wear);
     w.bonus+=forgeGain(TOWN_ITEMS[id].slot,grade,w.blessed===true);
+    w.grades=(w.grades??'').padEnd(w.level,'?')+grade[0];
     w.level=next.level;w.max=next.max;w.hp=Math.min(w.hp,w.max);
    }),'forge',id)?grade:null;
   },

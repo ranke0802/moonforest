@@ -40,6 +40,20 @@ export function createHudOccupancy({doc,canvas,selectors=HUD_SELECTORS,margin=14
   // screen (the same side keeps the direction) to the first free place. True when moved.
   avoid(p){
    if(!count||!inside(p.x,p.y))return false;
+   // Keep a lateral route cue on its side of the rider. A wide quest panel
+   // can reach screen centre: moving straight inward would pin it to the saddle.
+   if(Math.abs(p.x)>.22){
+    let bestY=NaN,cost=Infinity;
+    for(let i=0;i<count;i++){
+     const b=boxes[i];if(p.x<=b.x0||p.x>=b.x1)continue;
+     for(let side=0;side<2;side++){
+      const y=side===0?b.y0-.005:b.y1+.005,delta=Math.abs(y-p.y);
+      if(y<-.4||y>.3||delta>=cost||inside(p.x,y))continue;
+      bestY=y;cost=delta;
+     }
+    }
+    if(Number.isFinite(bestY)){p.y=bestY;return true;}
+   }
    for(let i=1;i<=STEPS;i++){const k=1-i/STEPS,x=p.x*k,y=p.y*k;if(!inside(x,y)){p.x=x;p.y=y;return true;}}
    return false;   // even the middle is covered: leave it where it is
   },

@@ -3,7 +3,7 @@
 .mf-starfall-gauge[hidden]{display:none}
 .mf-starfall-gauge>div{height:100%;transform-origin:left;background:linear-gradient(90deg,#e3a956,#fff2bd)}
 #app[data-character-menu-opening]{background:#000}
-#app[data-character-menu-opening] > :not(.mf-character-menu){visibility:hidden}
+#app[data-character-menu-opening] > :not(#viewport):not(.mf-character-menu){visibility:hidden}
 /* MoonForest 0.3 shell. Layers live on <body> so they stay visible while the
    game's own loading rule hides #app children. Only opacity/transform animate. */
 :root{--v03-gold:#cfb77b;--v03-text:#ece0bc;--v03-ink:#0b0f0d;--v03-font:MoonforestUI,'Malgun Gothic','Apple SD Gothic Neo',sans-serif}
@@ -247,6 +247,7 @@ html[data-loading] .v03-hud{display:none}
 :is(.v03-dialogue-next,.v03-dialogue-choice):hover{background:#cfb77b22!important}
 /* 2026-11-26: a yes/no question during play (going straight back to the map just left). */
 .v03-confirm{width:min(26rem,88vw);box-sizing:border-box;padding:1.1rem 1.2rem;border:1px solid var(--mf-line-mid);border-radius:.55rem;color:var(--mf-text-2);background:var(--mf-panel);font-family:var(--v03-font)}
+.v03-confirm .v03-danger-word{color:#ff7870}
 .v03-confirm::backdrop{background:#020a07a6}
 .v03-confirm h2{margin:0 0 .5rem;font-size:1.15rem;color:var(--v03-gold)}.v03-confirm p{margin:0 0 1rem;line-height:1.6}
 html[lang=ko] .v03-confirm p{word-break:keep-all}
@@ -308,7 +309,7 @@ html[lang=ko] .v03-confirm p{word-break:keep-all}
 /* The hero drawing is more tightly cropped than the villagers. Anchor its
    waist behind the actual top of the box, including when large text wraps. */
 .v03-dialogue:has(.v03-dialogue-portrait.is-hero){display:grid;grid-template: minmax(0,1fr) auto / 100%;justify-items:center}
-.v03-dialogue-portrait.is-hero{position:relative;grid-row:1;justify-self:start;align-self:end;inset:auto;height:61vh;max-width:37vw;margin:0 0 -13vh max(5vw,env(safe-area-inset-left));object-position:bottom center}
+.v03-dialogue-portrait.is-hero{position:relative;grid-row:1;justify-self:start;align-self:end;inset:auto;top:clamp(8px,3vh,20px);height:61vh;max-width:37vw;margin:0 0 -13vh max(5vw,env(safe-area-inset-left));object-position:bottom center}
 .v03-dialogue:has(.is-hero) .v03-dialogue-box{grid-row:2}
 
 /* Languages: the pixel UI font covers Korean and Latin; other scripts fall
@@ -375,7 +376,7 @@ html[data-v03-lock~=move] #joystick,html[data-v03-lock~=move] #joystick-hint{opa
 /* ---- Vitality (0.3): layered health, thin stamina line ----
    green health · ember recoverable · pale trail of what was just lost.
    Ink frame and gold hairline match the HUD; ticks every 10%. */
-html[data-v03-vital] #player-hud>progress:not(#player-stamina){display:none!important}
+html[data-v03-vital] #player-hud>progress:not(#player-stamina):not(#player-experience){display:none!important}
 .v03-vital{position:relative;overflow:hidden;background:#0c130f;border:1px solid #0b080c;box-shadow:0 0 0 1px #c9b98055,inset 0 1px 3px #000c}
 .v03-vital>i{position:absolute;inset:0;transform-origin:0 50%;will-change:transform}
 .v03-vital-trail{background:#efe4c4;opacity:.92}
@@ -386,7 +387,7 @@ html[data-v03-vital] #player-hud>progress:not(#player-stamina){display:none!impo
 /* Foes: a red as saturated and light as the player's green (#8df3b1 -> hue 0). */
 .v03-vital-foe .v03-vital-fill{background:#f38d8d;box-shadow:inset 0 -1px #b9545488}
 #player-hud .v03-vital-player{grid-column:1;grid-row:1;align-self:center;height:12px}
-html[data-v03-vital] #player-hud #player-stamina{height:3px!important;margin-top:3px!important;background:#2c2717!important;box-shadow:0 0 0 1px #0b080c}
+html[data-v03-vital] #player-hud #player-stamina{height:2px!important;background:#2c2717!important;box-shadow:0 0 0 1px #0b080c}
 html[data-v03-vital] #player-stamina::-webkit-progress-bar{background:#2c2717}
 html[data-v03-vital] #player-stamina::-webkit-progress-value{background:linear-gradient(90deg,#f6dc7a,#e9b843)!important;box-shadow:0 0 4px #f2c94c88}
 html[data-v03-vital] #player-stamina::-moz-progress-bar{background:#efc54f!important}
@@ -412,7 +413,7 @@ html[data-v03-vital] #player-hud .v03-vital-player{height:13px;border-radius:1px
 /* The player's bar is the green of the +5 healing number (.damage-number.heal, #8df3b1). */
 html[data-v03-vital] #player-hud .v03-vital-fill{background:#8df3b1;box-shadow:inset 0 -2px #4fb97f99,inset 0 1px #dcffe966}
 html[data-v03-vital] #app #player-hud #player-health{font-size:clamp(12px,calc(1.5vmin / var(--v03-ui,1)),13px);letter-spacing:.04em;color:#f1e6c6;font-variant-numeric:tabular-nums;text-shadow:0 1px 2px #000,0 0 6px #000a}
-html[data-v03-vital] #app #player-hud #player-stamina{width:calc(100% - 10px)!important;height:3px!important;margin:1px 0 0 0!important;border-radius:0 2px 2px 0;background:#231f12!important;box-shadow:0 0 0 1px #0b080c,0 1px 3px #0008}
+html[data-v03-vital] #app #player-hud #player-stamina{grid-column:1;grid-row:1;align-self:center;transform:translateY(7px);width:calc(100% - 2px)!important;justify-self:center;height:2px!important;margin:0!important;border-radius:0 2px 2px 0;background:#231f12!important;box-shadow:0 0 0 1px #0b080c,0 1px 3px #0008}
 html[data-v03-vital] #app #gold-balance{top:calc(env(safe-area-inset-top) + var(--hud-v1-top,20px) + 27px);left:calc(env(safe-area-inset-left) + var(--hud-v1-edge,18px) + 15px);font-size:clamp(12px,calc(1.5vmin / var(--v03-ui,1)),13px);letter-spacing:.05em;color:#e6c97e;text-shadow:0 1px 2px #000}
 html[data-v03-vital] .v03-quest{top:calc(env(safe-area-inset-top) + var(--v03-quest-top,74px))}
 html[data-v03-vital] #app{--v03-quest-top:calc(clamp(20px,calc(4vh / var(--v03-ui,1)),44px) + 52px)}
@@ -903,8 +904,10 @@ html:not([data-v03-combat]) .v03-quest:not([hidden]){animation:v03-quest-open .3
 html[data-mf-motion="reduce"] .v03-quest{animation:none!important}
 /* Stamina: its own line clear of the health bar's gold frame, a little thicker on
    touch, ember when nearly spent (player-health-bar.js data-tired, written on change). */
-html[data-v03-vital] #app #player-hud #player-stamina{margin-top:3px!important}
-@media (pointer:coarse){html[data-v03-vital] #app #player-hud #player-stamina{height:4px!important}}
+html[data-v03-vital] #app #player-hud #player-experience{appearance:none;grid-column:1;grid-row:2;justify-self:stretch;box-sizing:border-box;width:100%;min-width:0;height:5px;margin:2px 0 0;padding:0;border:1px solid #201a24;border-radius:2px;overflow:hidden;background:#30283b;color:#b597da}
+html[data-v03-vital] #player-experience::-webkit-progress-bar{background:#30283b}
+html[data-v03-vital] #player-experience::-webkit-progress-value{background:#b597da}
+html[data-v03-vital] #player-experience::-moz-progress-bar{background:#b597da}
 html[data-v03-vital] #player-hud[data-tired=true] #player-stamina::-webkit-progress-value{background:linear-gradient(90deg,#ff9a5a,#e8673a)!important;box-shadow:0 0 5px #ff7a4a99}
 html[data-v03-vital] #player-hud[data-tired=true] #player-stamina::-moz-progress-bar{background:#f07a46!important}
 html[data-v03-vital] #player-hud[data-tired=true] #player-stamina{background:#3a1d12!important}

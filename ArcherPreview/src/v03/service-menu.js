@@ -12,3 +12,7 @@ export function serviceMenu(npc,pending=false){
  if(!services)return null;
  return [{id:'talk',label:t('talk.menu.talk'),mark:!!pending},...services.map(id=>({id,label:t('talk.menu.'+id)})),{id:'leave',label:t('talk.menu.leave')}];
 }
+
+export function smithingMenu(){
+ return [{id:'make',label:t('shop.makeGear')},{id:'forge',label:t('shop.enhanceGear')},{id:'leave',label:t('talk.menu.leave')}];
+}

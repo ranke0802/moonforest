@@ -96,7 +96,7 @@ export function createActorEncounterFactory({world,battle,getPlayer=()=>battle.c
     const valid=()=>!retired&&!disposed&&world.scene===scene&&world.mapId===mapId&&!scene.isDisposed&&current();
     const check=()=>{if(!valid())throw bossPreparationCancelled();};
     const encounter=new Encounter(world,value=>battle.bossChanged?.(value),battle.onDamage??(()=>{}),(...args)=>battle.playerHit?.(...args),{
-      combat:battle.combat,...(definition.encounterType==='regular-wolf'?{regularWolfId:definition.variant}:{}),
+      category:definition.category,combat:battle.combat,...(definition.encounterType==='regular-wolf'?{regularWolfId:definition.variant}:{}),
       loadAsset:async()=>{
         check();await entry.library.load();check();
         if(entry.library.config.version!==definition.assetVersion)throw new Error('Actor asset version differs from its definition: '+definition.actorDefinitionId);
@@ -115,6 +115,10 @@ export function createActorEncounterFactory({world,battle,getPlayer=()=>battle.c
         if(rewardsEnabled)onDefeat({...event,actorDefinitionId:definition.actorDefinitionId,actorId:id,life});
       },
     });
+    if(definition.encounterType==='goblin'&&encounter.hpBonus){
+      profile.hp+=encounter.hpBonus;
+      for(const key of ['radius','stopDistance','separationRadius'])profile.collider[key]*=encounter.modelScale;
+    }
     let territory=null;
     const createBrain=encounter.createBrain.bind(encounter);
     encounter.createBrain=durations=>{const brain=createBrain(durations);if(definition.category!=='npc')brain.hp=brain.maxHp=profile.hp;territory?.bindBrain(brain);return brain;};
@@ -192,7 +196,9 @@ export function createActorEncounterFactory({world,battle,getPlayer=()=>battle.c
         const player=value.player??getPlayer();if(!player)throw new Error('Actor activation needs the current player');
         const position=value.position?positionOf(value.position):player.position.add(new Vector3(0,0,4));
         const bearSize=definition.encounterType==='bear'?bearEncounterSize(world):null,spawnDefinition=bearSize?{...definition,collider:{...profile.collider,radius:profile.collider.radius*bearSize.sizeScale},spawn:{...definition.spawn,safeDistance:definition.spawn.safeDistance*bearSize.sizeScale}}:definition;
-        const spawn=validateActorSpawn(spawnDefinition,world,{position,player,occupied:value.occupied??[]});
+        const spawnProfile=encounter.kind==='goblin'&&encounter.modelScale>1
+          ?{...definition,collider:profile.collider,spawn:{...definition.spawn,safeDistance:definition.spawn.safeDistance*encounter.modelScale}}:spawnDefinition;
+        const spawn=validateActorSpawn(spawnProfile,world,{position,player,occupied:value.occupied??[]});
         if(!spawn.valid)throw new Error('Unsafe actor spawn: '+spawn.reason);
         const zone=world.release==='moonforest-0.2'&&definition.category!=='npc'?value.row?.territory:null;
         if(zone){if(territory)territory.configure(zone);else territory=installMonsterTerritory(encounter,zone,{walkSpeed:definition.movement.walkSpeed,getPlayer});}

@@ -111,6 +111,7 @@ export class BossEncounter {
         for(const key of ['radius','stopDistance','separationRadius'])this[key]*=this.sizeScale;
         this.renderRangePadding=this.bearSize.renderRangePadding;this.reviewFocusHeight=this.bearSize.reviewFocusHeight;
       }
+      if(this.kind==='goblin'&&this.modelScale>1)this.config={...this.config,scale:this.config.scale*this.modelScale};
       this.actor.scaling.setAll(this.config.scale);this.assetPreparationStep=0;
       return this.asset;
       })();

@@ -49,3 +49,21 @@ test('ahead in the view the light leads far; looking away it waits by the player
  assert.ok((dx*gx+dz*gz)/(Math.hypot(dx,dz)*Math.hypot(gx,gz))>.95,'it points the way to the goal from the player');
  assert.ok(lead()<GUIDE_LEAD.far+1.5,'and stays near them');
 });
+
+test('M07: a galloping rider can see the way to the forest even with a sideways camera',ctx=>{
+ const {document}=parseHTML('<html><body><main id="app"></main></body></html>');
+ const player={position:{x:-45,z:-72}},goal={x:65,z:-72};
+ let light=null;
+ const camera={get globalPosition(){return {x:player.position.x,y:10,z:player.position.z+2};},getTarget(){return player.position;}};
+ const world={mapId:'great-plains',scene:{},camera,riding:{active:true},terrain:{heightAt:()=>0},navigation:{path:()=>[goal],free:()=>true}};
+ const api={world,battle:{encounters:[],combatCount:0},input:{setSuspended(){}},getPlayer:()=>player,getController:()=>null};
+ const story=createStory({api,doc:document,save:{journey:memory(),touch(){}},content:{
+  QUESTS:[{id:'M07',title:'Forest',steps:[{id:'forest',type:'reach',map:'monster-forest',text:'Forest'}]}],
+  NPCS:[],ROUTES:{'great-plains':{'monster-forest':goal}}},createGuide:()=>({show(x,y,z){light={x,z};},hide(){},dispose(){}})});
+ ctx.after(()=>story.dispose());story.start();
+ const frame=()=>story.update(1/60,{mapId:'great-plains',character:'warrior-plains',ready:true});
+ for(let i=0;i<240;i++)frame();
+ let shortest=Infinity;
+ for(let i=0;i<240;i++){player.position.x+=15/60;frame();if(i>30)shortest=Math.min(shortest,light.x-player.position.x);}
+ assert.ok(shortest>=4,'light stays ahead on the route during the gallop: '+shortest.toFixed(2)+' m');
+});
