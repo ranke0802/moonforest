@@ -127,7 +127,7 @@ export function createDropLooks(scene,{gear=null}={}){
   if(piece.rest)return piece.rest;
   const positions=piece.geometry.getVerticesData('position')??[],min=new Vector3(Infinity,Infinity,Infinity),max=new Vector3(-Infinity,-Infinity,-Infinity);
   for(let i=0;i<positions.length;i+=3){min.minimizeInPlaceFromFloats(positions[i],positions[i+1],positions[i+2]);max.maximizeInPlaceFromFloats(positions[i],positions[i+1],positions[i+2]);}
-  const axes=pieceAxes(min,max,positions),scale=(DROP_SIZE[slot]??DROP_SIZE.sword)/(axes.extent[axes.length]||1);
+  const axes=pieceAxes(min,max,positions),scale=(DROP_SIZE[slot]??DROP_SIZE.sword)/(piece.geometry.moonforestReferenceLength||axes.extent[axes.length]||1);
   const frame=[new Vector3(),new Vector3(),new Vector3()];
   frame[axes.length].set(1,0,0);frame[axes.width].set(0,0,1);frame[axes.thin].set(0,1,0);
   if(Vector3.Dot(frame[0],Vector3.Cross(frame[1],frame[2]))<0)frame[axes.width].scaleInPlace(-1);

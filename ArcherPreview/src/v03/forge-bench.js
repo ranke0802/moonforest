@@ -101,7 +101,8 @@ export function createForgeBench({scene,camera,canvas,piece=null,slot='sword',re
  // Lay it flat: length along +x (grip to the left hand), thickness up, centred on the face.
  surface.refreshBoundingInfo?.();
  const box=surface.getBoundingInfo().boundingBox,axes=pieceAxes(box.minimum,box.maximum,surface.getVerticesData('position'));
- const size=FORGE_VIEW.length[slot]??FORGE_VIEW.length.sword,scale=size/(axes.extent[axes.length]||1);
+ const size=FORGE_VIEW.length[slot]??FORGE_VIEW.length.sword;
+ const scale=size/(surface.geometry.moonforestReferenceLength||axes.extent[axes.length]||1);
  const world=[new Vector3(),new Vector3(),new Vector3()];
  world[axes.length].set(axes.gripLow?1:-1,0,0);world[axes.width].set(0,0,1);world[axes.thin].set(0,1,0);
  if(Vector3.Dot(world[0],Vector3.Cross(world[1],world[2]))<0)world[axes.width].scaleInPlace(-1);
@@ -117,7 +118,7 @@ export function createForgeBench({scene,camera,canvas,piece=null,slot='sword',re
  // Left hand on the grip end; the forearm comes from the lower left, on the player's side (the prop's
  // forearm runs to its -z; turned about y so it runs to the rig's +z, toward the eye, 2026-11-30).
  const left=own(createPropVisual(scene,'forge-hand-left'));left.parent=root;
- left.position.set(-size/2+.075,top-.012,.005);left.rotation.set(-.3,Math.PI-.55,0);left.scaling.setAll(.82);
+ left.position.set(-axes.extent[axes.length]*scale/2+.075,top-.012,.005);left.rotation.set(-.3,Math.PI-.55,0);left.scaling.setAll(.82);
  // Hammer arm: elbow off the lower right, swung about the elbow in a vertical plane.
  const strike=new Vector3(.03,top,0),elbow=new Vector3(...FORGE_VIEW.elbow).normalize().scaleInPlace(ARM_REACH).addInPlace(strike);
  const aim=new TransformNode('v03-forge-arm',scene),swing=new TransformNode('v03-forge-swing',scene);

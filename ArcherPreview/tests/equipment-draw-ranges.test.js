@@ -48,6 +48,41 @@ function stubTextureLoader(t){
     const result=new Texture(null,this.babylonScene);assign(result);return Promise.resolve(result);
   });
 }
+test('the alpha fang enlarges only the exposed blade on the shipped sword and keeps the grip scale on the ground',async t=>{
+  stubTextureLoader(t);
+  const engine=new NullEngine(),scene=new Scene(engine),container=await mobileWarrior(scene);
+  const equipment=new WarriorEquipment(container),sword=scene.getMeshByName('Golden_Oathblade');
+  const looks=createDropLooks(scene,{gear:id=>equipment.piece('sword',TOWN_ITEMS[id].finish,TOWN_ITEMS[id].profile)});
+  t.after(()=>{looks.clear();equipment.dispose();container.dispose();scene.dispose();engine.dispose();});
+  const meshes=[];
+  for(const id of ['wolf-blade','alpha-fang-blade']){
+    const item=TOWN_ITEMS[id],drop={id,rewards:{[id]:1}};
+    equipment.selectTrophy(item.finish,item.profile);
+    looks.ready(drop);await tick();assert.ok(looks.ready(drop));
+    const [dropped]=looks.attach(drop,new TransformNode(id,scene));
+    assert.deepEqual(dropped.getVerticesData('position'),sword.getVerticesData('position'));
+    meshes.push(dropped);
+  }
+  const [normal,alpha]=meshes;
+  assert.ok(Math.abs(normal.scaling.y-alpha.scaling.y)<1e-5,'the drop fits both hilts to the same scale');
+  const small=normal.getVerticesData('position'),large=alpha.getVerticesData('position');
+  let blade=0,hilt=0;
+  for(let i=0;i<small.length;i+=3){
+    if(small[i+1]>=.5){
+      for(let axis=0;axis<3;axis++)assert.equal(large[i+axis],small[i+axis]);
+      hilt++;
+    }else{
+      assert.ok(Math.abs((.5-large[i+1])-1.5*(.5-small[i+1]))<1e-6);
+      if(small[i+1]<.48){
+        assert.ok(Math.abs((large[i]+.002)-1.5*(small[i]+.002))<1e-6);
+        assert.ok(Math.abs(large[i+2]-1.5*small[i+2])<1e-6);
+      }
+      blade++;
+    }
+  }
+  assert.ok(blade>1000&&hilt>1000);
+});
+
 test('chest weapons bind the colour of their attack grade between villager and worn-weapon draws',async t=>{
   stubTextureLoader(t);
   const engine=new NullEngine(),scene=new Scene(engine),container=await mobileWarrior(scene);

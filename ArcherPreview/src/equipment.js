@@ -78,13 +78,27 @@ function trophyBladeGeometry(base,profile){
   const result=base.copy('trophy-'+profile),positions=base.getVerticesData('position');
   if(!positions)return result;
   const vertices=Float32Array.from(positions);
+  const alphaFang=profile==='alpha-fang';
+  // The guard starts at local Y=.50; the blade points down its local Y axis.
+  // Ground drops and the anvil use the ordinary sword's scale for this larger blade.
+  if(alphaFang)result.moonforestReferenceLength=base.extend.maximum.y-base.extend.minimum.y;
   for(let i=0;i<vertices.length;i+=3){
     const t=Math.max(0,Math.min(1,(.52-vertices[i+1])/1.47)),bend=Math.sin(Math.PI*t);
     if(!t)continue;
     if(profile==='knife')vertices[i]*=1-.34*bend;
     if(profile==='great')vertices[i]*=1+.60*bend;
     if(profile==='ritual')vertices[i]+=.048*Math.sin(Math.PI*t*3)*bend;
-    if(profile==='fang')vertices[i]+=.080*bend*t;
+    if(profile==='fang'||alphaFang){
+      vertices[i]+=.080*bend*t;
+      const depth=.50-vertices[i+1];
+      if(alphaFang&&depth>0){
+        // Ease the wider cross-section into the original guard over the last .02 units.
+        const flare=.5*Math.min(1,depth/.02);
+        vertices[i]+=(vertices[i]+.002)*flare;
+        vertices[i+1]-=.5*depth;
+        vertices[i+2]+=vertices[i+2]*flare;
+      }
+    }
     if(profile==='cleaver'){vertices[i]*=1+.8*bend*t;vertices[i]+=.056*t;}
   }
   result.setVerticesData('position',vertices);
@@ -149,7 +163,7 @@ export class WarriorEquipment {
       this.shapes.delete(id);pending.then(asset=>asset.dispose()).catch(()=>{});
     }
   }
-  // Trophy blades keep the authored grip, tip reach, UVs and rig mount.
+  // Trophy blades keep the authored grip, UVs and rig mount.
   // One derived geometry is shared by the blade and its existing outline.
   selectTrophy(finish,profile='') {
     const entry=this.slots.sword;if(!entry)return;
