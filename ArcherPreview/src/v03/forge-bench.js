@@ -77,8 +77,22 @@ function additive(scene,name){
 // slot: 'sword' | 'shield' | 'armor'. reduced: () => reduced motion.
 // models (optional, prop-models.js createForgeModels): {anvil, hammer, armor:{[itemId]}} template meshes
 // in the same frames as forgeModel's; the bench draws copies that share their geometry and material.
-export function createForgeBench({scene,camera,canvas,piece=null,itemId=null,warriorMeshes=[],slot='sword',reduced=()=>false,random=Math.random,models=null}){
- if(!scene||!camera||!canvas||scene.isDisposed)throw new Error('forge bench: no scene');
+export function createForgeBench(options){
+ const scene=options?.scene;
+ if(!scene||!options.camera||!options.canvas||scene.isDisposed)throw new Error('forge bench: no scene');
+ // A bench that fails halfway leaves nothing behind (2026-12-02: each failed open left its anvil,
+ // piece and heat copies in the scene). The build is synchronous, so what is new in the scene's lists
+ // is the bench's; shared materials (outline, prop paint) are caches and stay.
+ const before={meshes:new Set(scene.meshes),nodes:new Set(scene.transformNodes),materials:new Set(scene.materials)};
+ try{return buildForgeBench(options);}
+ catch(error){
+  for(const mesh of scene.meshes.slice())if(!before.meshes.has(mesh)&&!mesh.isDisposed())mesh.dispose(false,false);
+  for(const node of scene.transformNodes.slice())if(!before.nodes.has(node))node.dispose();
+  for(const material of scene.materials.slice())if(!before.materials.has(material)&&material.name.startsWith('v03-forge-'))material.dispose();
+  throw error;
+ }
+}
+function buildForgeBench({scene,camera,canvas,piece=null,itemId=null,warriorMeshes=[],slot='sword',reduced=()=>false,random=Math.random,models=null}){
  const engine=scene.getEngine(),meshes=[],nodes=[],owned=[];
  const root=new TransformNode('v03-forge-bench',scene);root.rotationQuaternion=new Quaternion();nodes.push(root);
  const keep=mesh=>{mesh.layerMask=FORGE_LAYER;mesh.isPickable=false;mesh.alwaysSelectAsActiveMesh=true;mesh.receiveShadows=false;meshes.push(mesh);return mesh;};
@@ -95,6 +109,9 @@ export function createForgeBench({scene,camera,canvas,piece=null,itemId=null,war
   mesh.sideOrientation=template.sideOrientation;mesh.metadata={...template.metadata};return mesh;
  }
  const anvil=keep(models?.anvil?copyOf(models.anvil,'v03-forge-anvil'):forgeModel(scene,'anvil'));anvil.parent=root;outlined(anvil);
+ // The anvil model stands on its foot (y 0 to 0.63) where the block has its face at y 0: the face goes
+ // to the strike plane, or the stump fills the view and hides the piece (2026-12-02, browser check).
+ if(models?.anvil){anvil.refreshBoundingInfo?.();anvil.position.y=-anvil.getBoundingInfo().boundingBox.maximum.y;}
  // The piece: a copy of the worn surface and its ink shell, or a stand-in block.
  const holder=new TransformNode('v03-forge-piece',scene);holder.parent=root;nodes.push(holder);
  let surface,ink=null;

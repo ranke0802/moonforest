@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ArcRotateCamera,Mesh,MeshBuilder,NullEngine,Scene,StandardMaterial,Vector3} from '@babylonjs/core';
+import {ArcRotateCamera,Mesh,MeshBuilder,NullEngine,Scene,StandardMaterial,Vector3,VertexBuffer} from '@babylonjs/core';
 import {readFileSync} from 'node:fs';
 import {readRuntimeGltf} from './helpers/read-runtime-gltf.js';
 import {readMapContainer} from '../src/map-container.js';
 import {createForgeBench} from '../src/v03/forge-bench.js';
+import {firstPersonArm} from '../src/v03/first-person-arms.js';
 
 // 2026-11-27 browser playtest: the worn sword's copy had metadata null, and the character
 // outline/paint bind hooks read mesh.metadata.characterStyleGroup, so the first frame threw
@@ -76,4 +77,34 @@ test('the forge fits both hands from the shipped warrior and releases its own me
  }
  assert.ok(scene.getMeshByName('v03-forge-guard-armor'));
  bench.dispose();assert.ok(actor.meshes.some(m=>m.skeleton&&!m.isDisposed()));
+});
+
+// 2026-12-02 (deployed build, browser check): once the body had an instanced draw it carried world0..3
+// instance buffers with no CPU copy; cutting the forearm read them (null[i]) and threw, so every bench
+// fell back to 2D, and each failed open left its anvil, piece and heat copies in the scene. The starfall
+// aura's shell ('v03-starfall-aura:Warrior_Body_…') is not the body either.
+test('the bench cuts the forearms past instance buffers and an aura shell, and a failed bench leaves nothing',async t=>{
+ const engine=new NullEngine(),scene=new Scene(engine);scene.useRightHandedSystem=true;t.after(()=>engine.dispose());
+ const camera=new ArcRotateCamera('play',.6,1.1,9,Vector3.Zero(),scene),canvas={getBoundingClientRect:()=>({left:0,top:0,width:1280,height:720})};
+ const base=new URL('../public/assets/',import.meta.url),cfg=JSON.parse(readFileSync(new URL('warrior-v3-mobile4k.json',base)));
+ const {gltf,files}=await readRuntimeGltf(new URL(cfg.model,base));
+ for(const b of gltf.buffers)if(b.uri)b.uri='data:application/octet-stream;base64,'+files.get(b.uri).data.toString('base64');
+ delete gltf.extensionsRequired;delete gltf.extensionsUsed;
+ const actor=await readMapContainer(scene,gltf,'',{skipMaterials:true});actor.addAllToScene();
+ const body=actor.meshes.find(m=>/^Warrior_Body/.test(m.name)&&m.skeleton&&!/outline/i.test(m.name));assert.ok(body);
+ // As the game had it: instance matrices registered on the body, read back as null.
+ for(let i=0;i<4;i++)body.setVerticesBuffer(new VertexBuffer(engine,new Float32Array(16),'world'+i,false,false,16,true,0,4));
+ const read=body.getVerticesData.bind(body);body.getVerticesData=(kind,...rest)=>/^world\d$/.test(kind)?null:read(kind,...rest);
+ const aura=body.clone('v03-starfall-aura:'+body.name,null,true);aura.skeleton=body.skeleton;aura.material=new StandardMaterial('aura glow',scene);
+ const arm=firstPersonArm(actor.meshes,null,null,'Left');
+ assert.ok(arm.parts.length>0,'the forearm is cut');assert.ok(arm.parts.every(p=>p.source!==aura),'not from the aura shell');
+ for(const {mesh} of arm.parts){assert.ok(!mesh.getVertexBuffer('world0'),'no instance buffer on the cut');mesh.dispose();}
+ const bench=createForgeBench({scene,camera,canvas,slot:'sword',warriorMeshes:actor.meshes});
+ assert.ok(scene.getMeshByName('v03-forge-left-forearm')&&scene.getMeshByName('v03-forge-right-forearm'));bench.dispose();
+ // A bench that throws halfway (here: a body whose data cannot be read) leaves the scene as it was.
+ const broken={name:'Warrior_Body_broken',skeleton:body.skeleton,metadata:{},getVerticesData(){throw new Error('unreadable');}};
+ const count=()=>[scene.meshes.length,scene.transformNodes.length,scene.materials.filter(m=>m.name.startsWith('v03-forge-')).length];
+ const before=count();
+ assert.throws(()=>createForgeBench({scene,camera,canvas,slot:'sword',warriorMeshes:[broken]}),/unreadable/);
+ assert.deepEqual(count(),before);
 });

@@ -123,6 +123,9 @@ test('the forge bench draws copies of the shop session models; the bench and the
  for(const itemId of ['leather-coat','hunter-coat','guard-armor']){
   const bench=createForgeBench({scene,camera,canvas,slot:'armor',itemId,models});
   assert.equal(scene.getMeshByName('v03-forge-anvil').geometry,models.anvil.geometry);
+  // 2026-12-02 (browser check): the model stands on its foot; its face goes to the strike plane (y 0).
+  {const copy=scene.getMeshByName('v03-forge-anvil'),top=models.anvil.getBoundingInfo().boundingBox.maximum.y;
+   assert.ok(top>.5,'the shipped anvil stands above its origin: '+top);assert.ok(Math.abs(copy.position.y+top)<1e-6);}
   assert.equal(scene.getMeshByName('v03-forge-hammer').geometry,models.hammer.geometry);
   assert.equal(scene.getMeshByName('v03-forge-armor').geometry,models.armor[itemId].geometry,itemId);
   assert.equal(scene.getMeshByName('v03-forge-armor').material,models.armor[itemId].material);

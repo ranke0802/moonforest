@@ -25,7 +25,12 @@ function cutArm(source,side){
   if(!triangles.length)return null;
   const data=new VertexData();
   for(const kind of source.getVerticesDataKinds()){
-   const values=source.getVerticesData(kind),stride=source.getVertexBuffer(kind).getSize();
+   // Per-vertex data only. Instance buffers (world0..3, made once the body has an instanced draw) and
+   // buffers without a CPU copy are not part of the shape: they threw here (null[i]) and the smith's
+   // bench fell back to 2D on every device (2026-12-02, seen in the deployed build).
+   const buffer=source.getVertexBuffer(kind);if(!buffer||buffer.getIsInstanced?.())continue;
+   const values=source.getVerticesData(kind);if(!values)continue;
+   const stride=buffer.getSize();
    const reduced=new Float32Array(vertices.length*stride);
    for(let i=0;i<vertices.length;i++)for(let j=0;j<stride;j++)reduced[i*stride+j]=values[vertices[i]*stride+j];
    data.set(reduced,kind);
@@ -37,8 +42,10 @@ function cutArm(source,side){
 export function firstPersonArm(meshes,equipment,display,side){
  const parts=[],inverse=Matrix.Identity(),relative=Matrix.Identity();
  for(const source of meshes){
+  // The body itself: not its outline, nor a shell copied from it (the starfall aura is named
+  // 'v03-starfall-aura:Warrior_Body_…' and draws with its own glow material).
   if(!source.skeleton||source.metadata?.moonforestOutline||/outline/i.test(source.name)||
-     !(/Warrior_Body/.test(source.name)||source.metadata?.moonforestMergedFrom?.some(n=>/Warrior_Body/.test(n))))continue;
+     !(/^Warrior_Body/.test(source.name)||source.metadata?.moonforestMergedFrom?.some(n=>/^Warrior_Body/.test(n))))continue;
   let cuts=prepared.get(source);
   if(!cuts||cuts.geometry!==source.geometry){cuts={geometry:source.geometry};prepared.set(source,cuts);}
   if(!(side in cuts))cuts[side]=cutArm(source,side);
