@@ -85,7 +85,8 @@ test('the player close by stops the stroll; a conversation turns the body',async
  v.place(0,0,0,0);await settle();await settle();
  const player={x:2,y:0,z:0};
  v.roam({radius:2,free:()=>true,heightAt:()=>0,player:()=>player});
- h.step(20);const a=v.position;h.step(5);const b=v.position;
+ // position is one reused point per actor (2026-12-02): copy it to compare two moments.
+ h.step(20);const a={...v.position};h.step(5);const b={...v.position};
  assert.ok(Math.hypot(a.x-b.x,a.z-b.z)<1e-6,'stands still while the player is near');
  v.talk(true,()=>player);h.step(2);
  const record=[...h.records.values()][0],q=record.encounter.actor.rotationQuaternion,yaw=2*Math.atan2(q.y,q.w);

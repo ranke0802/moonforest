@@ -107,7 +107,8 @@ export function createTownEconomy(wallet,legacy={},{random=Math.random}={}){
   set onEvent(fn){listener=typeof fn==='function'?fn:null;},
   get state(){return state;},get gold(){return wallet.balance;},
   get attack(){const id=state.equipped.sword,w=state.condition[id];return w.hp?TOWN_ITEMS[id].attack+w.bonus:0;},
-  get defense(){let total=state.progression.skills.guardTraining;for(const slot of ['shield','armor']){const id=state.equipped[slot],w=state.condition[id];if(w?.hp)total+=TOWN_ITEMS[id].defense+w.bonus;}return total;},
+  // Shield, then armor (written out: no slot list per hit).
+  get defense(){let total=state.progression.skills.guardTraining,id=state.equipped.shield,w=state.condition[id];if(w?.hp)total+=TOWN_ITEMS[id].defense+w.bonus;id=state.equipped.armor;w=state.condition[id];if(w?.hp)total+=TOWN_ITEMS[id].defense+w.bonus;return total;},
   get regen(){return (state.boost>0?state.boostRate:1)*(1+.02*state.progression.skills.endurance);},gear,flush,
   get progression(){return progressionStatus(state.progression);},
   gainExperience(amount){

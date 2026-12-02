@@ -407,7 +407,7 @@ test('a slow opening wagon and horse survive the handoff and are released on eac
  try{
   for(let cycle=0;cycle<4;cycle++){
    story.prepare('great-plains');story.start({fresh:false});story.update(0,h.state);
-   assert.deepEqual(imports.splice(0).sort(),['covered-wagon-shafts.glb','wagon-horse-rig.glb']);
+   assert.deepEqual(imports.splice(0).sort(),['covered-wagon-seat.glb','wagon-horse-rig.glb']);
    for(const finish of pending.splice(0))finish();await settle();
    assert.ok(scene.getTransformNodeByName('v03-story-wagon'));assert.ok(scene.getTransformNodeByName('v03-wagon-horse'));
    story.stop();await new Promise(resolve=>setTimeout(resolve,5));assert.deepEqual(counts(),baseline);
@@ -675,7 +675,7 @@ test('story: first fight coaching, driver talk, village cast, rest effect and sa
  const hud=sel=>h.document.querySelector(sel),key=code=>h.document.dispatchEvent(Object.assign(new h.window.Event('keydown',{bubbles:true,cancelable:true}),{code}));
  h.shell.update(.016);
  assert.equal(hud('.v03-quest-title').textContent,'늑대와 마차');assert.equal(hud('.v03-quest-objective').textContent,'늑대를 물리치기 (0/1)');
- assert.deepEqual(h.made.map(v=>v.id),['driver']);assert.equal(h.made[0].placed.y,2.55,'the driver rides on the wagon bench');
+ assert.deepEqual(h.made.map(v=>v.id),['driver']);assert.equal(h.made[0].placed.y,2.44,'the driver sits on the wagon bench, feet on the footboard (WAGON_SEAT, 2026-12-02)');
  // The ambush scene plays first: no control, the wolf is held, captions run.
  assert.equal(h.shell.story.sceneActive,true);assert.equal(h.shell.allows('move'),false);assert.equal(h.shell.allows('attack'),false);
  assert.equal(h.document.documentElement.dataset.v03Lock,'move camera attack dodge guard potion jump');

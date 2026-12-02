@@ -33,13 +33,16 @@ const landing={
 };
 function track(points){return [[0,0,0,0],...points.map(p=>p.slice()),[1,0,0,0]];}
 function endpoint(row,p){row[1]=p.x;row[2]=p.y;row[3]=p.z;}
+// One coordinate of the Hermite segment (a module function: no closure per sample).
+function hermite(a,b,prev,next,span,u,u2,u3,i){
+ return a[i]===b[i]?a[i]:(2*u3-3*u2+1)*a[i]+(u3-2*u2+u)*span*(prev[i]!==a[i]?(b[i]-prev[i])/(b[0]-prev[0]):0)
+  +(-2*u3+3*u2)*b[i]+(u3-u2)*span*(next[i]!==b[i]?(next[i]-a[i])/(next[0]-a[0]):0);
+}
 function curve(rows,t,out){
  let k=0;while(k<rows.length-2&&t>rows[k+1][0])k++;
  const a=rows[k],b=rows[k+1],prev=rows[Math.max(0,k-1)],next=rows[Math.min(rows.length-1,k+2)];
  const span=b[0]-a[0],u=clamp((t-a[0])/span),u2=u*u,u3=u2*u;
- const v=i=>a[i]===b[i]?a[i]:(2*u3-3*u2+1)*a[i]+(u3-2*u2+u)*span*(prev[i]!==a[i]?(b[i]-prev[i])/(b[0]-prev[0]):0)
-  +(-2*u3+3*u2)*b[i]+(u3-u2)*span*(next[i]!==b[i]?(next[i]-a[i])/(next[0]-a[0]):0);
- return out.set(v(1),v(2),v(3));
+ return out.set(hermite(a,b,prev,next,span,u,u2,u3,1),hermite(a,b,prev,next,span,u,u2,u3,2),hermite(a,b,prev,next,span,u,u2,u3,3));
 }
 
 // A two-link solve rotates the original bones. No bone translations, scales

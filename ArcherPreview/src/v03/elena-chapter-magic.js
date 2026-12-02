@@ -7,6 +7,8 @@ import {shieldIntercepts} from '../player-strikes.js';
 import {createMagicView} from './elena-magic-view.js';
 
 const SINK=.64;
+// spellContains destructures its options: the player probe is rewritten per test, the ray probe never changes.
+const PLAYER_REACH={radius:0},ON_AXIS=Object.freeze({radius:0});
 export class ChapterElenaMagic extends GroundSpellTelegraph {
   constructor(world,witch){
     super(world);
@@ -37,7 +39,8 @@ export class ChapterElenaMagic extends GroundSpellTelegraph {
     mesh.scaling.set(shape.radius,1,shape.radius);mesh.age=0;mesh.opacity=1;mesh.setEnabled(true);
   }
   intersects(plan,player){
-    return spellContains(plan,player.position,{radius:playerDimensions(player).spellRadius*hitScale.playerHurt});
+    PLAYER_REACH.radius=playerDimensions(player).spellRadius*hitScale.playerHurt;
+    return spellContains(plan,player.position,PLAYER_REACH);
   }
   pulse(owner,player,action,shield,spec){
     const plan=this.plan,shape=plan.shapes[0];
@@ -51,7 +54,7 @@ export class ChapterElenaMagic extends GroundSpellTelegraph {
         this.rayLength=0;
         for(let d=plan.bossRadius+.1;d<=plan.range;d+=.25){
           this.probe.set(origin.x+direction.x*d,origin.y,origin.z+direction.z*d);
-          if(!spellContains(plan,this.probe,{radius:0}))break;
+          if(!spellContains(plan,this.probe,ON_AXIS))break;
           this.rayLength=d;
         }
       }

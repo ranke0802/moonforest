@@ -160,6 +160,9 @@ export function placedRubble(world,onStructure){
   list.add(e);entries.set(d.id,e);
   if(!instant||distance(e,focus())<=near){enqueue(e);if(!instant)pump();}
  }
+ // The 4 Hz admission scan of one cell (or every entry): reads the step and focus of the update running it.
+ let scanStep=0,scanFocus=null;
+ function scan(list){if(!list)return;for(const e of list){e.retry=Math.max(0,e.retry-scanStep);if(!e.copy&&distance(e,scanFocus)<=near&&e.record.fogVisible!==false)enqueue(e);}}
  function update(dt){
   for(const e of moving){const s=e.copy;advanceRubble(world,s,dt);if(s.time>=s.duration){s.hazard=null;moving.delete(e);}}
   if(queue.size&&!working)pump();
@@ -169,10 +172,11 @@ export function placedRubble(world,onStructure){
    if(distance(e,p)>far)removeCopy(e);
    else{const visible=(!e.struct||!!e.mask)&&e.record.fogVisible!==false;if(visible!==e.copy.root.isEnabled(false)){e.copy.root.setEnabled(visible);rubbleVisibilityChanged(world);}}
   }
-  const scan=list=>{if(!list)return;for(const e of list){e.retry=Math.max(0,e.retry-step);if(!e.copy&&distance(e,p)<=near&&e.record.fogVisible!==false)enqueue(e);}};
+  scanStep=step;scanFocus=p;
   if(p){for(let x=Math.floor((p.x-near)/cellSize);x<=Math.floor((p.x+near)/cellSize);x++)
    for(let z=Math.floor((p.z-near)/cellSize);z<=Math.floor((p.z+near)/cellSize);z++)scan(cells.get(bucketKey(x,z)));
   }else scan(entries.values());
+  scanFocus=null;
   pump();trim();refreshRubbleShadows(world);
  }
  function dispose(){disposed=true;queue.clear();for(const e of live)removeCopy(e);cells.clear();entries.clear();templates.clear();cutter.dispose();}

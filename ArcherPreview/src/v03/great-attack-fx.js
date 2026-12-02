@@ -407,12 +407,15 @@ export function createGreatAttackFx({scene,root,project,ground,now=()=>performan
   draw.setBoundingInfo(bounds);
   const anchors=new Float32Array(IMPACT_CAPACITY*4),groundFrame=new Float32Array(IMPACT_CAPACITY*4),born=new Float32Array(IMPACT_CAPACITY);
   const impactCharge=new Float32Array(IMPACT_CAPACITY),clearRadius=new Float32Array(IMPACT_CAPACITY),reach=new Float32Array(IMPACT_CAPACITY);
+  // A slot's views of the dynamic arrays, made at its first landing (the arrays are never replaced).
+  const slotViews=new Array(dynamic.length*IMPACT_CAPACITY).fill(null);
   function upload(first,end){
     // Keep the complete CPU arrays on the vertex buffers for context restoration,
     // and transfer only the newly written slot to the existing GPU buffers.
     for(let k=0;k<dynamic.length;k++){
       const array=dynamic[k][1],stride=dynamic[k][2],start=first*vertices*stride;
-      engine.updateDynamicVertexBuffer(buffers[k].getBuffer(),array.subarray(start,end*vertices*stride),start*array.BYTES_PER_ELEMENT);
+      const view=end===first+1?slotViews[k*IMPACT_CAPACITY+first]??=array.subarray(start,end*vertices*stride):array.subarray(start,end*vertices*stride);
+      engine.updateDynamicVertexBuffer(buffers[k].getBuffer(),view,start*array.BYTES_PER_ELEMENT);
     }
   }
   scars.material.setArray4('anchors',anchors).setArray4('groundFrame',groundFrame).setFloats('born',born).setFloats('impactCharge',impactCharge).setFloats('clearRadius',clearRadius);
@@ -425,6 +428,22 @@ export function createGreatAttackFx({scene,root,project,ground,now=()=>performan
   gauge.className='mf-starfall-gauge';gauge.hidden=true;gauge.setAttribute('aria-hidden','true');gauge.append(fill);root.append(gauge);
   const grip=new Vector3(),tip=new Vector3();
   let head=0,count=0,epoch=0,action=null,chargeAt=0,lastCharge=0,lastImpact=null;
+  // The gauge's last written text and the numbers behind it (the same number gives the same text).
+  let gaugeX=NaN,gaugeY=NaN,gaugeProgress=NaN,gaugeLeft='',gaugeTop='',gaugeFill='';
+  // One MediaQueryList per window (its matches is live), asked again if the window or its matchMedia changes.
+  let coarseView=null,coarseMatch=null,coarseQuery=null;
+  function coarsePointer(view){
+    const match=view?.matchMedia;if(!match)return undefined;
+    if(view!==coarseView||match!==coarseMatch){coarseView=view;coarseMatch=match;coarseQuery=match.call(view,'(pointer: coarse)');}
+    return coarseQuery?.matches;
+  }
+  // The landing being shaped (impact()): elevation() samples the ground around it for impact() and glow.add().
+  let landX=0,landY=0,landZ=0,landC=0,landS=0,landLow=Infinity,landHigh=-Infinity;
+  function elevation(dx,dz){
+    const h=ground?.(landX+landC*dx-landS*dz,landZ+landS*dx+landC*dz);
+    const relative=Number.isFinite(h)?h-landY:0;
+    landLow=Math.min(landLow,relative);landHigh=Math.max(landHigh,relative);return relative;
+  }
 
   function syncImpactDraw(){
     draw.indexStart=head*indicesPerImpact;draw.indexCount=count*indicesPerImpact;
@@ -470,12 +489,7 @@ export function createGreatAttackFx({scene,root,project,ground,now=()=>performan
     born[slot]=(stamp-epoch)/1000;
     const angle=(x*.235+z*.373+born[slot]*.29)*2*Math.PI;
     const c=groundFrame[offset]=Math.fround(Math.cos(angle)),s=groundFrame[offset+1]=Math.fround(Math.sin(angle));
-    let low=Infinity,high=-Infinity;
-    function elevation(dx,dz){
-      const h=ground?.(x+c*dx-s*dz,z+s*dx+c*dz);
-      const relative=Number.isFinite(h)?h-y:0;
-      low=Math.min(low,relative);high=Math.max(high,relative);return relative;
-    }
+    landX=x;landY=y;landZ=z;landC=c;landS=s;landLow=Infinity;landHigh=-Infinity;
     // The web is seeded by the landing, so two strikes never share a pattern.
     const seed=(Math.round(x*97)*73856093^Math.round(z*89)*19349663^Math.round(stamp*7)*83492791)|0;
     const used=buildCrackField(seed,r,level,power,bodyRadius),centre=elevation(0,0);
@@ -512,12 +526,12 @@ export function createGreatAttackFx({scene,root,project,ground,now=()=>performan
       heights[at]=sourceY;heights[at+1]=landingY;
     }
     glow.add(slot,elevation);
-    groundFrame[offset+2]=low;groundFrame[offset+3]=high;
+    groundFrame[offset+2]=landLow;groundFrame[offset+3]=landHigh;
     upload(slot,slot+1);
     scars.material.setFloat('elapsed',born[slot]);
     count++;syncImpactDraw();glow.tick(born[slot]);
     const doc=root.ownerDocument,view=doc.defaultView;
-    if(!doc.hidden&&view?.matchMedia?.('(pointer: coarse)')?.matches){
+    if(!doc.hidden&&coarsePointer(view)){
       vibrate(55,view.navigator); // honours the 진동 switch (accessibility.js)
     }
   }
@@ -556,8 +570,11 @@ export function createGreatAttackFx({scene,root,project,ground,now=()=>performan
     const pos=windup?project?.(player):null;
     gauge.hidden=!pos?.visible;
     if(!gauge.hidden){
-      gauge.style.left=pos.x.toFixed(1)+'px';gauge.style.top=(pos.y+8).toFixed(1)+'px';
-      fill.style.transform='scaleX('+cast.progress+')';
+      // Written only when the text changes, built only when its number changes.
+      const top=pos.y+8,progress=cast.progress;
+      if(pos.x!==gaugeX){gaugeX=pos.x;const left=pos.x.toFixed(1)+'px';if(left!==gaugeLeft){gaugeLeft=left;gauge.style.left=left;}}
+      if(top!==gaugeY){gaugeY=top;const text=top.toFixed(1)+'px';if(text!==gaugeTop){gaugeTop=text;gauge.style.top=text;}}
+      if(progress!==gaugeProgress){gaugeProgress=progress;const text='scaleX('+progress+')';if(text!==gaugeFill){gaugeFill=text;fill.style.transform=text;}}
     }
   }
   function dispose(){

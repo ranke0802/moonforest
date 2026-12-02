@@ -30,7 +30,7 @@ export function createChainHud(root){
  }
  badge.append(svg,veil);button.append(badge);
  let on=false,shownStep=-1,prior=null,clock=0,expected=null;
- const label=()=>{for(const child of button.children)if(child.tagName==='SPAN')return child;return null;};
+ const label=()=>{const children=button.children;for(let i=0;i<children.length;i++){const child=children[i];if(child.tagName==='SPAN')return child;}return null;};
  function labels(){
   const name=t('item.light-chain');
   return {span:name,title:t('chain.buttonTitle',{seconds:CHAIN_RULES.cooldown}),aria:t('chain.buttonAria',{name}),hint:t('chain.keyHint')};

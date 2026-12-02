@@ -36,6 +36,7 @@ import {JUMP} from './warrior-jump.js';
 import {cameraRay,castChainRay,livingFoe} from './chain-ray.js';
 // Math.hypot boxes its arguments (about 17 bytes a call in V8); the frame paths use this instead.
 const hyp=(a,b,c=0)=>Math.sqrt(a*a+b*b+c*c);
+const reachOf=(foe,origin)=>{const p=foe.actor.position;return hyp(p.x-origin.x,p.z-origin.z)-(foe.radius??.5);};
 
 // One link: a stadium-shaped ring in the local X-Z plane, long axis +Z (metres). Sized to read on a
 // phone at the default camera distance (2026-11-30: the first links, 1.4 cm tube, drew 2.5 px).
@@ -224,8 +225,7 @@ export function createChainVisual(scene,{cave=false,links=CHAIN_RULES.links,line
 // nothing in between. findScenery(origin, dirX, dirZ, range, cosHalf): a tree or rock {point, material}.
 export function pickChainTarget({origin,yaw,lock=null,foes=[],sight=()=>true,findScenery=()=>null,rules=CHAIN_RULES}){
  const fx=Math.sin(yaw),fz=Math.cos(yaw),half=rules.coneDegrees*Math.PI/360,range=rules.range;
- const reach=foe=>{const p=foe.actor.position;return hyp(p.x-origin.x,p.z-origin.z)-(foe.radius??.5);};
- if(livingFoe(lock)&&reach(lock)<=range&&sight(origin,lock.actor.position))return {kind:'foe',foe:lock};
+ if(livingFoe(lock)&&reachOf(lock,origin)<=range&&sight(origin,lock.actor.position))return {kind:'foe',foe:lock};
  let best=null,nearest=Infinity;
  for(let i=0;i<foes.length;i++){
   const foe=foes[i];if(!livingFoe(foe))continue;
@@ -588,6 +588,11 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
   query.foes=battle?.encounters??NONE;query.world=world();query.exact=exact;
   try{return castChainRay(query,hit);}finally{query.foes=null;query.world=null;}
  }
+ // A tap throw's pickChainTarget arguments: one object, filled per throw and emptied after it.
+ let pickWorld=null;
+ const pick={origin:null,yaw:0,lock:null,foes:null,rules,
+  sight:(a,b)=>!pickWorld?.navigation?.segmentClear||pickWorld.navigation.segmentClear(a,b,0,true),
+  findScenery:(origin,fx,fz,range,cos)=>findScenery?.(pickWorld,origin,fx,fz,range,cos)??null};
  function fire(aimed,replace=-1){
   const controller=getController?.(),player=getPlayer?.();if(!controller?.chainThrow||!player)return false;
   const air=airborne();
@@ -604,10 +609,10 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
    aimAlong(true,aimed?press.screenY:.5);
    line.kind=hit.kind;line.foe=hit.foe;hit.foe=null;line.material=hit.material??'stone';line.aim.set(hit.x,hit.y,hit.z);
   }else{
-   const w=world();
-   const target=pickChainTarget({origin:player.position,yaw:player.rotation.y,lock:lockFoe?.()??null,foes:battle?.encounters??[],rules,
-    sight:(a,b)=>!w?.navigation?.segmentClear||w.navigation.segmentClear(a,b,0,true),
-    findScenery:(origin,fx,fz,range,cos)=>findScenery?.(w,origin,fx,fz,range,cos)??null});
+   pickWorld=world();
+   pick.origin=player.position;pick.yaw=player.rotation.y;pick.lock=lockFoe?.()??null;pick.foes=battle?.encounters??[];
+   let target;
+   try{target=pickChainTarget(pick);}finally{pickWorld=null;pick.origin=pick.lock=pick.foes=null;}
    line.kind=target.kind==='scenery'?'hook':target.kind;line.foe=target.foe??null;line.material=target.material??'stone';
    if(line.foe)foePoint(line.foe,line.aim);else line.aim.set(target.point.x,target.point.y,target.point.z);
   }

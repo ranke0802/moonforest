@@ -50,34 +50,44 @@ export function createActorMaterialFreeze(scene,{enabled=true,slice=SLICE}={}){
 
  // One cycle: phase 0 nominates the materials of enabled skinned meshes; phase 1 collects every
  // submesh that draws with a nominated material (skinned or not); finish() decides per material.
- const candidates=new Map();// material -> draw wrappers (this cycle only)
+ const candidates=new Map();// material -> draw wrappers {list,n} (this cycle only)
+ // The wrapper lists are reused cycle to cycle: written by index (n counts them) and nulled when the
+ // cycle ends, so they hold no draw wrapper between cycles and keep their storage.
+ const lists=[];let listsUsed=0;
+ function takeList(){const row=lists[listsUsed]??(lists[listsUsed]={list:[],n:0});listsUsed++;return row;}
+ function clearCandidates(){
+  for(let i=0;i<listsUsed;i++){const row=lists[i],list=row.list;for(let j=0;j<row.n;j++)list[j]=null;row.n=0;}
+  listsUsed=0;candidates.clear();
+ }
  let phase=-1,cursor=0,length=0,spent=0,frames=0;
- function begin(){candidates.clear();phase=0;cursor=0;length=scene.meshes.length;spent=0;frames=0;}
- function drop(){candidates.clear();phase=-1;state.dropped++;}
+ function begin(){clearCandidates();phase=0;cursor=0;length=scene.meshes.length;spent=0;frames=0;}
+ function drop(){clearCandidates();phase=-1;state.dropped++;}
  function nominate(stop,meshes){
-  for(let i=cursor;i<stop;i++){const mesh=meshes[i];if(mesh.skeleton&&mesh.isEnabled(false)&&eligible(mesh.material)&&!candidates.has(mesh.material))candidates.set(mesh.material,[]);}
+  for(let i=cursor;i<stop;i++){const mesh=meshes[i];if(mesh.skeleton&&mesh.isEnabled(false)&&eligible(mesh.material)&&!candidates.has(mesh.material))candidates.set(mesh.material,takeList());}
  }
  function collect(stop,meshes){
   for(let i=cursor;i<stop;i++){
    const mesh=meshes[i],own=mesh.material;
    if(!own||(own.subMaterials===undefined&&!candidates.has(own)))continue;
    const subMeshes=mesh.subMeshes;if(!subMeshes)continue;
-   for(let j=0;j<subMeshes.length;j++){const list=candidates.get(subMeshes[j].getMaterial(true));if(!list)continue;hookMesh(mesh);list.push(subMeshes[j]._drawWrapper);}
+   for(let j=0;j<subMeshes.length;j++){const row=candidates.get(subMeshes[j].getMaterial(true));if(!row)continue;hookMesh(mesh);row.list[row.n++]=subMeshes[j]._drawWrapper;}
   }
  }
- function finish(){
-  let count=0;
-  for(const [material,wrappers] of candidates){
-   let ready=wrappers.length>0,stale=false;
-   for(let i=0;i<wrappers.length;i++){
-    const wrapper=wrappers[i],dirty=!!wrapper?.defines?.isDirty;
-    if(dirty&&wrapper._wasPreviouslyReady)stale=true;
-    if(!wrapper?._wasPreviouslyReady||!wrapper.effect?.isReady?.()||dirty)ready=false;
-   }
-   if(frozen(material)){if(stale){thaw(material);state.lateThaws++;}else count++;}
-   else if(ready){hookMaterial(material);material.checkReadyOnlyOnce=true;state.freezes++;count++;}
+ let counted=0;
+ const decide=(row,material)=>{
+  const wrappers=row.list,n=row.n;
+  let ready=n>0,stale=false;
+  for(let i=0;i<n;i++){
+   const wrapper=wrappers[i],dirty=!!wrapper?.defines?.isDirty;
+   if(dirty&&wrapper._wasPreviouslyReady)stale=true;
+   if(!wrapper?._wasPreviouslyReady||!wrapper.effect?.isReady?.()||dirty)ready=false;
   }
-  candidates.clear();phase=-1;
+  if(frozen(material)){if(stale){thaw(material);state.lateThaws++;}else counted++;}
+  else if(ready){hookMaterial(material);material.checkReadyOnlyOnce=true;state.freezes++;counted++;}
+ };
+ function finish(){
+  counted=0;candidates.forEach(decide);const count=counted;
+  clearCandidates();phase=-1;
   state.frozenNow=count;state.scans++;state.lastScanMs=spent;state.lastCycleFrames=frames;
  }
  // Advances the cycle by up to `budget` meshes; returns false once it finished or was dropped.
@@ -100,10 +110,10 @@ export function createActorMaterialFreeze(scene,{enabled=true,slice=SLICE}={}){
   if(clock>=SCAN_SECONDS){clock=0;begin();advance(slice);}
  });
  state.scan=scan;
- state.dispose=()=>{scene.onAfterRenderObservable.remove(observer);candidates.clear();phase=-1;};
+ state.dispose=()=>{scene.onAfterRenderObservable.remove(observer);clearCandidates();phase=-1;};
  state.setEnabled=value=>{
   state.enabled=value===true;
-  if(!state.enabled){candidates.clear();phase=-1;for(const material of scene.materials)if(hooked.has(material)&&frozen(material))material.checkReadyOnlyOnce=false;}
+  if(!state.enabled){clearCandidates();phase=-1;for(const material of scene.materials)if(hooked.has(material)&&frozen(material))material.checkReadyOnlyOnce=false;}
  };
  scene.onDisposeObservable.addOnce(()=>state.dispose());
  return state;

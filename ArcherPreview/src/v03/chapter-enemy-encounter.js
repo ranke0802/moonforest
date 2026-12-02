@@ -17,6 +17,9 @@ import {mountEnemyWeapon} from './foe-weapons.js';
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const sight=(world,a,b)=>!world.navigation||world.navigation.segmentClear(a,b,0,true);
 const noop=()=>{};
+// Hurt capsules: bone pair and radius as a share of the model height. The arrow tilt axis (rotate() normalizes it: a unit axis stays unchanged).
+const HURT_PAIRS=[['Hips','Chest',.19],['Chest','Head',.16],['Thigh.L','Foot.L',.105],['Thigh.R','Foot.R',.105]];
+const ARROW_TILT_AXIS=new Vector3(1,0,0);
 
 async function loadChapterModel(scene,url,signal){
   if(typeof __MOONFOREST_PACKED_ARCHER__!=='undefined'&&__MOONFOREST_PACKED_ARCHER__&&url===CHAPTER_MONSTER_MODELS['goblin-archer'].url){
@@ -69,27 +72,35 @@ class ChapterEncounter extends BossEncounter {
   attackRange(spec){return this.profile.reach*(spec?.reach??1);}
   attackDamage(event){return event?.damage??this.profile.damage;}
   isHeavyAttack(event){return event?.heavy??!!this.profile.heavy;}
+  // One plan per foe, rewritten each call: BossEncounter.update reads it at once and keeps none of it.
   movementPlan(player,result){
+    const plan=this.chapterMotion??={target:null,stopDistance:0,direct:undefined};
     if(this.brain.move?.step&&result.speed>0){
       // Commit the lunge to the facing chosen at wind-up; a sidestep can evade it.
       const target=this.lungeTarget??=new Vector3();
       target.copyFrom(this.actor.position);target.x+=Math.sin(this.actor.rotation.y);target.z+=Math.cos(this.actor.rotation.y);
-      return {target,stopDistance:0,direct:true};
+      plan.target=target;plan.stopDistance=0;plan.direct=true;return plan;
     }
-    if(this.brain.returning)return {target:this.spawn,stopDistance:.10};
-    return {target:player.position,stopDistance:this.brain.hasSight?this.profile.reach*.86:.15};
+    if(this.brain.returning){plan.target=this.spawn;plan.stopDistance=.10;plan.direct=undefined;return plan;}
+    plan.target=player.position;plan.stopDistance=this.brain.hasSight?this.profile.reach*.86:.15;plan.direct=undefined;return plan;
   }
   skillHurtCapsule(){return null;}
+  // One capsule set per foe, rewritten in place each call (each end copied before the next bone is read).
+  // Every reader (melee gate, hit-marks, sword-wave, player-melee-aim) uses it within its own call.
   hurtCapsules(){
-    const node=this.nodes, height=this.model.height;
-    const capsule=(a,b,r)=>({points:[node[a].getAbsolutePosition().asArray(),node[b].getAbsolutePosition().asArray()],radius:r*height});
-    return [capsule('Hips','Chest',.19),capsule('Chest','Head',.16),capsule('Thigh.L','Foot.L',.105),capsule('Thigh.R','Foot.R',.105)];
+    const node=this.nodes, height=this.model.height, out=this.chapterHurt??=HURT_PAIRS.map(()=>({points:[[0,0,0],[0,0,0]],radius:0}));
+    for(let i=0;i<HURT_PAIRS.length;i++){
+      const pair=HURT_PAIRS[i],capsule=out[i],a=node[pair[0]].getAbsolutePosition(),pa=capsule.points[0];pa[0]=a.x;pa[1]=a.y;pa[2]=a.z;
+      const b=node[pair[1]].getAbsolutePosition(),pb=capsule.points[1];pb[0]=b.x;pb[1]=b.y;pb[2]=b.z;capsule.radius=pair[2]*height;
+    }
+    return out;
   }
   damageNumberPosition(){this.damageAnchor.copyFrom(this.nodes.Chest.getAbsolutePosition());this.damageAnchor.y+=.24;return this.damageAnchor;}
   // 0.3 hit numbers start just over the chest (U53); its own bones, not the mixamorig ones.
   damageNumberNear(){this.nearAnchor??=new Vector3();this.nearAnchor.copyFrom(this.nodes.Chest.getAbsolutePosition());this.nearAnchor.y+=.1;return this.nearAnchor;}
   healthBarPosition(){this.healthAnchor.copyFrom(this.actor.position);this.healthAnchor.y+=this.model.height+.12;return this.healthAnchor;}
-  attackContactPoints(){return [this.nodes['Hand.R'].getAbsolutePosition()];}
+  // One slot per foe: poseAndContacts reads it within the same event.
+  attackContactPoints(){const out=this.handContact??=[null];out[0]=this.nodes['Hand.R'].getAbsolutePosition();return out;}
   attackBodyContact(event){
     const target=this.player.position, p=this.actor.position, d=distance(target,p);
     const facing=d>.01?((target.x-p.x)*Math.sin(this.actor.rotation.y)+(target.z-p.z)*Math.cos(this.actor.rotation.y))/d:1;
@@ -175,7 +186,8 @@ class ChapterEncounter extends BossEncounter {
         this.actor.rotation.y+=Math.atan2(Math.sin(target-this.actor.rotation.y),Math.cos(target-this.actor.rotation.y))*(1-Math.exp(-3*dt));
       }
       b.update(dt,toPlayer,false);
-      if(this.renderVisible!==false&&!this._ambientLogicalOnly){this.animator.transition(b.state,{clipTime:b.time,actionId:b.serial,loop:true});this.animator.update(this._ambientWake?Math.max(.2,dt):dt);}
+      // CharacterAnimator.transition destructures its options: one object per foe.
+      if(this.renderVisible!==false&&!this._ambientLogicalOnly){const motion=this.idleMotion??={clipTime:0,actionId:null,loop:true};motion.clipTime=b.time;motion.actionId=b.serial;this.animator.transition(b.state,motion);this.animator.update(this._ambientWake?Math.max(.2,dt):dt);}
       this.ring.isVisible=false;this.cancelShot();return;
     }
     const serial=b.serial;
@@ -204,7 +216,7 @@ class ChapterEncounter extends BossEncounter {
     this.flightSeconds=Math.max(.12,Vector3.Distance(this.origin,this.endpoint)/this.profile.velocity);
     if(this.profile.missile==='arrow'){
       this.bolt.lookAt(this.endpoint);
-      this.bolt.rotate(Vector3.Right(),Math.PI/2);
+      this.bolt.rotate(ARROW_TILT_AXIS,Math.PI/2);
     }
   }
   advanceShot(dt,player){

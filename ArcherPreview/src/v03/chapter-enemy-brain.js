@@ -22,6 +22,9 @@ export class ChapterEnemyBrain {
     this.wait=.35;this.hasSight=false;this.engaged=false;this.returning=false;
     this.moves=CHAPTER_BOSS_ATTACKS[kind];
     this.nextMove=0;this.guardFacing=true;
+    // One events list and one result per brain, refilled by every update(): the encounter consumes them in the
+    // same frame (pendingEvents aliases the list until poseAndContacts replaces it) and keeps neither.
+    this.events=[];this.result={events:this.events,speed:0};
     this.change('idle','idle');
   }
   change(state,mode) {
@@ -59,7 +62,7 @@ export class ChapterEnemyBrain {
     this.impacted=!next||(this.nextHit>0&&next.at-now>.5);
     const poses=move.poses;
     while(this.poseKey<poses.length-1&&now>poses[this.poseKey][0])this.poseKey++;
-    const [start,from]=poses[this.poseKey-1],[end,to]=poses[this.poseKey];
+    const before=poses[this.poseKey-1],after=poses[this.poseKey],start=before[0],from=before[1],end=after[0],to=after[1];
     const mix=Math.min(1,(now-start)/(end-start));
     this.time=this.durations.attack*(from+(to-from)*mix);
     const step=move.step;
@@ -69,7 +72,7 @@ export class ChapterEnemyBrain {
       travelled=step.metres*seconds/(step.to-step.from);
     }
     if(now>=poses.at(-1)[0]){this.change('idle','idle');this.wait=this.profile.cooldown;}
-    return {events,speed:dt>0?travelled/dt:0};
+    return this.out(events,dt>0?travelled/dt:0);
   }
   hit({damage=18,heavy=false,stun=0}={}) {
     if(this.hp<=0)return false;
@@ -80,16 +83,17 @@ export class ChapterEnemyBrain {
     return true;
   }
   parry(){if(!this.hp)return false;this.change('hit','hit');this.stagger=.92;return true;}
+  out(events,speed){const result=this.result;result.events=events;result.speed=speed;return result;}
   update(dt,distance,available=true) {
     this.flash=Math.max(0,this.flash-dt);this.wait=Math.max(0,this.wait-dt);
-    const events=[], p=this.profile;
+    const events=this.events, p=this.profile;if(events.length)events.length=0;
     if(this.mode==='dead'){
-      this.time=Math.min(this.durations.death,this.time+dt);return {events,speed:0};
+      this.time=Math.min(this.durations.death,this.time+dt);return this.out(events,0);
     }
     if(this.stagger>0){
       this.time=Math.min(this.durations.hit,this.time+dt);this.stagger=Math.max(0,this.stagger-dt);
       if(this.stagger<=0)this.change('idle','idle');
-      return {events,speed:0};
+      return this.out(events,0);
     }
     if(this.mode==='attack'&&(!this.engaged||!available))this.change('idle','idle');
     if(this.mode==='attack'){
@@ -104,7 +108,7 @@ export class ChapterEnemyBrain {
         if(this.hasSight)events.push({type:'attack',kind:p.missile??'melee',damage:p.damage});
       }
       if(this.elapsed>=p.windup+p.recover){this.change('idle','idle');this.wait=p.cooldown;}
-      return {events,speed:0};
+      return this.out(events,0);
     }
     const pursue=this.engaged&&available;
     const move=this.moves?.[this.nextMove],startReach=p.reach*(move?.startReach??1);
@@ -115,12 +119,12 @@ export class ChapterEnemyBrain {
         this.nextMove=(this.nextMove+1)%this.moves.length;
         this.time=this.durations.attack*move.poses[0][1];
       }
-      return {events,speed:0};
+      return this.out(events,0);
     }
     const moving=this.returning||(pursue&&(distance>p.reach||!this.hasSight));
     const state=moving?'walk':'idle',mode=moving?'move':'idle';
     if(this.mode!==mode)this.change(state,mode);
     this.time=(this.time+dt*(moving?(this.durations.walk/1.1):1))%Math.max(.1,this.durations[state]);
-    return {events,speed:moving?p.speed:0};
+    return this.out(events,moving?p.speed:0);
   }
 }

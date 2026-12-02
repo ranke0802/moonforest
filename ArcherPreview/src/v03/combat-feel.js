@@ -26,6 +26,8 @@ export const HEAVY_BONUS=8;
 export const LIGHT_STREAK=6;
 export const FINISH_XP=.5,FINISH_SECONDS=6;
 const HIT_GRACE=.4,DODGE_GRACE=.12;
+// Telegraphs the game already warns for (action-audio.js). Not global: test() keeps no lastIndex state.
+const OWN_WARNING=/Skill|Flying|Spin/;
 
 export function createCombatFeel({camera=()=>null,controller=()=>null,battle=()=>null,player=()=>null,
  onTip=()=>{},onFlash=()=>{},onImpact=()=>{},sound=()=>{},text=key=>key,lessonsOpen=()=>true,reduced=reducedMotion,vibrate=buzz}={}){
@@ -34,6 +36,9 @@ export function createCombatFeel({camera=()=>null,controller=()=>null,battle=()=
  let counterLeft=0,counterHits=0,counterShown=false,lastDodge=-1,lastPlayerHit=-1,light=0,streakSent=false;
  let finishKind=null,finishAt=-1,stopAction=null,disposed=false;
  const stats={hits:0,heavy:0,kills:0,heavyKills:0,counters:0,counterHits:0,stops:0,waves:0};
+ // The warning cue's options: audio.play reads them during the call; the foe's position is let go after it.
+ const warning={position:null,volume:.4};
+ function warn(position){warning.position=position;try{sound('boss_warning',warning);}finally{warning.position=null;}}
  function freeze(seconds){if(seconds>stop)stop=seconds;stats.stops++;}
  function kick(amp,x,y,roll=0){
   if(reduced()||amp<=0)return;
@@ -95,7 +100,7 @@ export function createCombatFeel({camera=()=>null,controller=()=>null,battle=()=
    const foe=list[i],brain=foe?.brain;if(!foe.active||!brain||!(brain.hp>0))continue;
    if(brain.telegraphSerial&&foe.v03FeelTelegraph!==brain.telegraphSerial){
     foe.v03FeelTelegraph=brain.telegraphSerial;
-    if(!/Skill|Flying|Spin/.test(brain.state))sound('boss_warning',{position:foe.actor?.position,volume:.4});
+    if(!OWN_WARNING.test(brain.state))warn(foe.actor?.position);
    }
    const struck=brain.mode==='attack'&&brain.impacted===true;
    const mark=struck?brain.serial:-1;

@@ -68,6 +68,8 @@ export const TITLE_FOE=Object.freeze({kind:'wolf',count:1,hpFloor:.45});
 export const AMBUSH=Object.freeze({kind:'gray-wolf',count:1});
 export const OPENING_STAGE=chapter1.OPENING_STAGE;
 const TITLE_CAMERA=Object.freeze({radius:10.5,beta:1.24,orbit:.075});
+// How far ahead along the orbit the title camera checks the crowns (radians).
+const TITLE_LOOK_AHEAD=Object.freeze([0,.15,.3]);
 
 // Real cast models are the default (reviewed 2026-11-18); ?cast=0 brings back the blocks.
 const castPreview=()=>{try{return new URLSearchParams(globalThis.location?.search??'').get('cast')!=='0';}catch{return true;}};
@@ -92,6 +94,8 @@ export function setupV03(api){
   }
  }
  const pilot=createAttractPilot({random:api.random});
+ // The pilot's per-frame input, rewritten each title frame; the positions are let go after the call.
+ const pilotInput={player:null,target:null,targetRadius:1,targetAttacking:false,cameraAlpha:0,captured:false,busy:false,actions:null};
  const appleTouch=isIos(view);
  if(appleTouch)html.dataset.v03Ios='1';
  const trail=createRunTrail({storage:(()=>{try{return view?.localStorage??null;}catch{return null;}})()});
@@ -346,11 +350,12 @@ export function setupV03(api){
   // Looks a little ahead along the orbit so the arm is already short on arrival;
   // under a crown the view also drops level, below the leaves.
   let wanted=arm,pitch=TITLE_CAMERA.beta;
-  for(const ahead of [0,.15,.3]){const view=clearView(state.crowns.boxes,camera.target??spot,camera.alpha+ahead,TITLE_CAMERA.beta,arm,Math.max(lower,2.5));wanted=Math.min(wanted,view.radius);pitch=Math.max(pitch,view.beta);}
+  for(let i=0;i<TITLE_LOOK_AHEAD.length;i++){const ahead=TITLE_LOOK_AHEAD[i],view=clearView(state.crowns.boxes,camera.target??spot,camera.alpha+ahead,TITLE_CAMERA.beta,arm,Math.max(lower,2.5));wanted=Math.min(wanted,view.radius);pitch=Math.max(pitch,view.beta);}
   const quick=Math.min(1,k*2.5);
   camera.radius+=(wanted-camera.radius)*(wanted<camera.radius?quick:k);camera.beta+=(pitch-camera.beta)*(pitch>camera.beta?quick:k);
-  pilot.update(dt,{player:player.position,target:target?.actor.position??null,targetRadius:target?.radius??1,targetAttacking:target?.brain.mode==='attack',
-   cameraAlpha:camera.alpha,captured:controller.captured===true,busy:controller.groggy===true||controller.dead===true,actions});
+  pilotInput.player=player.position;pilotInput.target=target?.actor.position??null;pilotInput.targetRadius=target?.radius??1;pilotInput.targetAttacking=target?.brain.mode==='attack';
+  pilotInput.cameraAlpha=camera.alpha;pilotInput.captured=controller.captured===true;pilotInput.busy=controller.groggy===true||controller.dead===true;pilotInput.actions=actions;
+  pilot.update(dt,pilotInput);pilotInput.player=null;pilotInput.target=null;
  }
 
  // ----- starting a game -----

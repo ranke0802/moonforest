@@ -174,6 +174,8 @@ export function createWaveRaid({world,battle,getPlayer,onDefeat,loadEnemies,onEr
 export function createWaveErrand({api,storage=()=>null,hud,content,results=()=>{},focus=()=>{},announce=()=>{},refresh=()=>{}}){
  const errand=(content.ERRANDS??[]).find(row=>row.steps.some(step=>step.type==='waves'))??null;
  const id=errand?.id??null,step=errand?.steps.find(row=>row.type==='waves')??null,total=step?.stages.length??0;
+ // guide() hands back one of these two (the story's guide reads it at once, each frame).
+ const spotGoal={map:null,x:0,z:0,radius:0},npcGoal={map:null,npc:null};
  // owed: the stage just held, waiting for Jeffrey's thanks (2026-11-30, user: the report talk started the
  // next stage at once; now it thanks and ends, and the next talk starts the next stage). Kept with the receipts.
  let log=null,key=STORE_KEY,receipts=new Set(),replaying=false,run=null,lost=false,owed=0;
@@ -283,7 +285,11 @@ export function createWaveErrand({api,storage=()=>null,hud,content,results=()=>{
   // ! over the giver while a stage waits to be started (or the last report).
   mark(marks){if(onStep()&&(!run||run.phase==='warm'))marks.set(step.targets[0],'!');},
   // For the guide: talk to the giver, or the palisade while a stage is on.
-  guide(){if(!onStep())return null;return run&&run.phase!=='warm'?{map:step.map,x:step.at.x,z:step.at.z,radius:step.at.radius}:{map:step.map,npc:step.targets[0]};},
+  guide(){
+   if(!onStep())return null;
+   if(run&&run.phase!=='warm'){spotGoal.map=step.map;spotGoal.x=step.at.x;spotGoal.z=step.at.z;spotGoal.radius=step.at.radius;return spotGoal;}
+   npcGoal.map=step.map;npcGoal.npc=step.targets[0];return npcGoal;
+  },
   // main.js asks before the death screen; true: this errand handles it.
   playerDown(){if(run?.phase==='fight'){run.phase='down';return true;}return run?.phase==='down';},
   update(dt,mapId,talking){

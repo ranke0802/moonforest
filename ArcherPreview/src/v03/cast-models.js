@@ -114,6 +114,9 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
   // A held pose (hold()): one clip at one time, sampled once; the story moves the root (the driver on the
   // wagon bench). An overlay still runs over it. heldSample is the sampler's input, reused.
   let held=null,heldSampled=false;const heldSample=[{clipId:IDLE,time:0,weight:1}];
+  // The sampler's input for one clip and for a fade between two (it reads them during the call only),
+  // and the point position returns: rewritten in place each time.
+  const oneClip=[{clipId:IDLE,time:0,weight:1}],twoClips=[{clipId:IDLE,time:0,weight:0},{clipId:IDLE,time:0,weight:1}],where={x:0,z:0};
   const transform=()=>({position:pose.position,rotation:quatY(pose.yaw),scale});
   // A failed load (often a transient abort while a map trip settles) shows the
   // block for now and retries; a later success replaces the block with the
@@ -127,7 +130,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
   };
   // Pose the root directly: the shared runtime's own setters refuse records
   // once its map bookkeeping moves on, and this actor is owned by the story.
-  const apply=record=>{const root=record.encounter.actor,yaw=pose.yaw;root.position.copyFromFloats(...pose.position);root.rotationQuaternion?.copyFromFloats(0,Math.sin(yaw/2),0,Math.cos(yaw/2));root.computeWorldMatrix(true);};
+  const apply=record=>{const root=record.encounter.actor,yaw=pose.yaw,p=pose.position;root.position.copyFromFloats(p[0],p[1],p[2]);root.rotationQuaternion?.copyFromFloats(0,Math.sin(yaw/2),0,Math.cos(yaw/2));root.computeWorldMatrix(true);};
   // Behaviour state (all per actor, no per-frame allocation).
   const live={walkYaw:null,walkHeight:null,walkSpeed:WALK_SPEED,route:null,routeIndex:0,gestureLeft:0,mode:'idle',clip:IDLE,from:null,fromTime:0,fade:0,clipTime:0,next:2+Math.random()*4,target:{x:0,z:0},roam:null,talking:false,talkIndex:0,yaw:null,face:null};
   const skip=SKIP_CLIPS[assetId];
@@ -214,8 +217,8 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
     const cur=length(record,live.clip)||4,w=live.fade>0?1-live.fade/FADE:1;
     record.clipId=live.clip;record.clock=clock;record.loop=true;
     try{
-     if(w<1&&live.from){const prev=length(record,live.from)||4;record.sampler.sample([{clipId:live.from,time:live.fromTime%prev,weight:1-w},{clipId:live.clip,time:live.clipTime%cur,weight:w}],clock);}
-     else record.sampler.sample([{clipId:live.clip,time:live.clipTime%cur,weight:1}],clock);
+     if(w<1&&live.from){const prev=length(record,live.from)||4,a=twoClips[0],b=twoClips[1];a.clipId=live.from;a.time=live.fromTime%prev;a.weight=1-w;b.clipId=live.clip;b.time=live.clipTime%cur;b.weight=w;record.sampler.sample(twoClips,clock);}
+     else{const a=oneClip[0];a.clipId=live.clip;a.time=live.clipTime%cur;a.weight=1;record.sampler.sample(oneClip,clock);}
     }catch{return;}
     apply(record);
     if(overlay){try{const every=overlay(record.encounter.actor,record.encounter.asset,dt);overlayEvery=typeof every==='number'?every:0;}catch(error){overlay=null;console.warn('[MoonForest 0.3] cast pose stopped',error);}return;}
@@ -258,7 +261,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    // place() moves home too). free(x,z): walkable; player(): {x,y,z} or null.
    roam(options){live.roam=options?{radius:options.radius??2.5,home:{x:pose?.position[0]??0,z:pose?.position[2]??0},free:options.free??null,heightAt:options.heightAt??null,player:options.player??null}:null;if(!live.roam&&live.mode==='walk')live.mode='idle';},
    // Where the actor stands now (it may have strolled off its placed spot).
-   get position(){return pose?{x:pose.position[0],z:pose.position[2]}:null;},
+   get position(){if(!pose)return null;where.x=pose.position[0];where.z=pose.position[2];return where;},
    // Story moves: walk to a spot (then face yaw), or play one gesture.
    // speed: metres a second (the clip keeps step with it).
    // via: corners ({x,z}) to pass on the way, in order (a navigation path).

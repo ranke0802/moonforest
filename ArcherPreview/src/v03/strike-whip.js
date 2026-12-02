@@ -70,7 +70,7 @@ export function sampleRotationKeys(keys,frame,out){
 
 const IDENTITY=new Quaternion();
 const scratch={a:new Quaternion(),b:new Quaternion(),c:new Quaternion(),d:new Quaternion(),
- u:new Vector3(),f:new Vector3(),x:new Vector3(),child:new Vector3()};
+ u:new Vector3(),f:new Vector3(),x:new Vector3(),child:new Vector3(),hinge:new Vector3()};
 
 export function createStrikeWhip({scene}){
  // Per warrior root: the nodes; per clip: the key arrays of those nodes (or null when not animated).
@@ -109,14 +109,15 @@ export function createStrikeWhip({scene}){
   if(elbow.axis||!keys)return elbow.axis;
   scratch.child.copyFrom(elbow.hand.position).normalize();
   scratch.u.copyFrom(elbow.node.position).normalize();
-  let best=-1;const axis=new Vector3();
+  // The search runs in scratch; only a found hinge gets its own vector (a clip without one searches again next frame).
+  let best=-1;const axis=scratch.hinge;
   for(const key of keys){
    scratch.child.rotateByQuaternionToRef(key.value,scratch.f);
    Vector3.CrossToRef(scratch.u,scratch.f,scratch.x);
    const bend=Math.atan2(scratch.x.length(),Vector3.Dot(scratch.u,scratch.f));
    if(bend>best&&scratch.x.lengthSquared()>1e-8){best=bend;axis.copyFrom(scratch.x).normalize();}
   }
-  if(best>20*Math.PI/180)elbow.axis=axis;
+  if(best>20*Math.PI/180)elbow.axis=axis.clone();
   return elbow.axis;
  }
  function write(slot,value){
