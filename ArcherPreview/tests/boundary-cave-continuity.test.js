@@ -26,7 +26,9 @@ const lineDistance=(p,line)=>Math.min(...line.slice(1).map((b,i)=>pointSegment(p
 
 test('the town layout, terrain, original road and ground resources remain byte-identical to70c88cf',async()=>{
  const expected={
-  'src/village-terrain.js':'eeef1bf87c896769c4d1dc8e124114f64634e662b95fae28b331ae6a783392c3',
+  // e2efa4c (2026-11-28) moved createVillageTerrain's arguments into VILLAGE_FIELD (same size, subdivisions and
+  // height function) and added the row-by-row builder for the worker; the heights it builds are unchanged.
+  'src/village-terrain.js':'dea5e3ca2e96336b98f06b7ebd1cb103fa36fdcd49a485155a578686964fc5d9',
   'src/village-ground-layout.js':'e28ea551f0915955d0e6836ce8c5a88987292a16471463fb9ae0a320054e99ed',
   'public/assets/village-ground.json':'7e765a99fa11aadcd94714843fc484da21d1c9e70637589eecefa7410c066c7c',
  };
@@ -155,7 +157,8 @@ test('actual main movement constraint preserves the original curved centre and b
  for(const offset of [-half,0,half]){
   const actor={position:new Vector3(exitRoadX(44)+offset,0,44),metadata:{playerDimensions:WARRIOR_DIMENSIONS}},button=document.querySelector('button');
   const movementLimit=new Function('world','actor','villageTravelLimit','ARENA_RADIUS',`return (${limit});`)(world,actor,villageTravelLimit,ARENA_RADIUS);
-  const constrain=new Function('world','actor','playerDimensions','movementLimit','clampVillageExit',`return (${constraint});`)(world,actor,playerDimensions,movementLimit,clampVillageExit);
+  // jumpSurfaces is main's 0.3 jump layer: null until a 0.3 warrior with a jump lift loads, so navigation alone constrains the walk.
+  const constrain=new Function('world','actor','playerDimensions','movementLimit','clampVillageExit','jumpSurfaces',`return (${constraint});`)(world,actor,playerDimensions,movementLimit,clampVillageExit,null);
   let calls=0;
   const portal=createMapPortal(world,{button,persistTravel:false,getState:()=>({position:actor.position,hp:500,potions:3}),onTravel:url=>{assert.equal(new URL(url).searchParams.get('character'),'warrior-plains');calls++;}});
   for(let z=44.25;z<=78;z+=.25){

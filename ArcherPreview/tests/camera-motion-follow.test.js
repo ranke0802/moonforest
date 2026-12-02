@@ -24,8 +24,9 @@ await prepareCaveCameraField();
 const near=(a,b,eps=1e-6)=>assert.ok(Math.abs(a-b)<eps,`${a} != ${b}`);
 const storage=()=>{const data=new Map();return {getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)};};
 const mainFocus=readFileSync(new URL('../src/main.js',import.meta.url),'utf8').split('function syncCameraFocus(')[1].split('function render(dt)')[0];
+// jumpPose is main's 0.3 jump pose layer: null until a 0.3 warrior with a jump lift loads, as for the players here.
 function bindMainFocus({actor,head=null,follow,pitch,world,input={panOffset:{x:0,y:0,z:0}},boss={nearestTarget:()=>null}}){
- return new Function('actor','playerHead','cameraFollow','cameraPitch','world','input','boss','elenaReview','isVillage','villageOverview','Vector3','return function syncCameraFocus('+mainFocus)(actor,head,follow,pitch,world,input,boss,null,()=>false,false,Vector3);
+ return new Function('actor','playerHead','cameraFollow','cameraPitch','world','input','boss','elenaReview','isVillage','villageOverview','Vector3','jumpPose','return function syncCameraFocus('+mainFocus)(actor,head,follow,pitch,world,input,boss,null,()=>false,false,Vector3,null);
 }
 
 test('actual V6 running, jumping judgment and rolling poses keep a stable center while optional mode follows the real chin',async t=>{

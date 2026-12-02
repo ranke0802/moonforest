@@ -11,8 +11,9 @@ import {Vector3} from '@babylonjs/core';
 const durations={idle:2,run:.8,slash:1.5,attack:3,judgment:130/30,shieldPush:71/30,dodge:74/30};
 function attackInput(source,controller,sources){
  const body=source.slice(source.indexOf('function setAttackHeld('),source.indexOf('function faceHeading('));
- return new Function('attackSources','attackPointerTypes','controller','ready','allowed','boss','elenaReview','world',
-  body+';return {setAttackHeld,cancelAttackInput};')(sources,new Map(),controller,true,()=>true,null,null,{});
+ // consumeGrabPress() is main's 0.3 grab escape: false unless a grab holds the player (none here).
+ return new Function('attackSources','attackPointerTypes','controller','ready','allowed','boss','elenaReview','world','consumeGrabPress',
+  body+';return {setAttackHeld,cancelAttackInput};')(sources,new Map(),controller,true,()=>true,null,null,{},()=>false);
 }
 test('production attack button buffers a full hold during dodge/push at 15/30/60 FPS, even released before recovery ends',()=>{
  const source=readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),binding=source.slice(source.indexOf('  let lastPointerAttack'),source.indexOf('  const releaseAttack'));

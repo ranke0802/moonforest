@@ -74,7 +74,9 @@ export function createSeatedInstructor(scene,load=loadOwnedModel,base=globalThis
   // cover until the cast has settled. Without this the village arrival compiled them in play
   // (2026-12-01 phone record: 4 programs, one 368 ms frame). A failed or cancelled preparation
   // leaves ordinary compilation on first draw.
-  try{await prepareModelShaders(asset,{preparation:createBossPreparation({scene,isCurrent:()=>!disposed&&!scene.isDisposed})});}
+  // He is one actor and never draws through instances: the instanced variant doubled the work
+  // (0038 Chrome 4x, 2026-12-02: body and chair built twice, one variant never drawn, the cover 2.3 s longer).
+  try{await prepareModelShaders(asset,{includeInstanceVariants:false,preparation:createBossPreparation({scene,isCurrent:()=>!disposed&&!scene.isDisposed})});}
   catch(error){if(!disposed&&error?.name!=='AbortError')console.warn('[MoonForest 0.3] seated instructor shaders were not prepared',error);}
   if(disposed)return;
   play();

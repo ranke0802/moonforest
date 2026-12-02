@@ -5,6 +5,7 @@ import {Observable} from '@babylonjs/core/Misc/observable.js';
 import {observeViewportSize} from '../src/viewport-resize.js';
 import {PlaygroundInput} from '../src/input.js';
 import {renderPixelRatio,RenderActivity} from '../src/render-policy.js';
+import {AdaptivePerformance} from '../src/adaptive-performance.js';
 
 const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8').replaceAll('\r\n','\n');
 const applyIndex=main.indexOf('function applyRenderQuality()');
@@ -56,6 +57,9 @@ function fixture(t,{mobile=true,width=832,height=384,pixelRatio=2}={}){
   const env={canvas,engine,window:win,document:doc,world,input,observeViewportSize,renderPixelRatio,renderActivity:activity,qualityMode:'high',touchDevice:mobile,renderScaleControl:{value:85},renderViewportKey:'',mapDeparture:null,mapTransition:{busy:false},
     resizeScreenProjection(){projections++;},$:()=>({value:''}),frameLoop:{invalidate(){invalidates++;},restart(){restarts++;}},
     sceneDiagnostics:{requestDrawCpuCapture(reason){const entry={type:'capture',reason,at:now,buffer:buffers.at(-1)?.buffer,held};captures.push(entry);trace.push(entry);return true;}},
+    // Main state these slices also read: the real phone frame guard at its starting level (render scale 1), the guard's shadow
+    // step and phone sharpen pass (no-ops for this lighting stub and camera-less world), and no 0.3 combat trail (0.2 route).
+    adaptivePerformance:new AdaptivePerformance(),applyAdaptiveShadows(){},syncPhoneSharpen(){},combatTrail:null,
   };
   const api=Function('env','with(env){'+applySource+'\n'+bindingSource+';return {apply:applyRenderQuality,viewportResize};}')(env);
   const flush=()=>{const pending=[...frames.values()];frames.clear();for(const fn of pending)fn(now);};

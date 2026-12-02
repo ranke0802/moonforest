@@ -11,7 +11,8 @@ import {parseHTML} from 'linkedom';
 const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
 const inputFunctions=main.slice(main.indexOf('function setAttackHeld('),main.indexOf('function faceHeading('));
 const binding=main.slice(main.indexOf('  let lastPointerAttack'),main.indexOf('  const releaseAttack'));
-const feedbackSource=main.slice(main.indexOf('function updateButtons()'),main.indexOf('  const snapshot=',main.indexOf('function updateButtons()')))+'\n}';
+// updateButtons() up to and including its stamina feedback line; the button snapshot after it is not under test.
+const feedbackStart=main.indexOf('function updateButtons()'),feedbackSource=main.slice(feedbackStart,main.indexOf('\n',main.indexOf('staminaFeedback.observe(controller)',feedbackStart)))+'\n}';
 const toastSource=main.slice(main.indexOf('function toast('),main.indexOf('function updateSummonControls('));
 const durations={idle:2,run:1,slash:1.5,attack:3,judgment:4.33,shieldPush:2.37,dodge:2.46};
 function staminaHud(controller,feedback,toast,audio,container,boss){
@@ -30,7 +31,8 @@ function fixture(kind){
  const root=new Surface(),canvas=new Surface(),attackButton=new Surface(),label={closest:selector=>selector==='#attack-button'?attackButton:null};
  root.contains=target=>target===canvas||target===attackButton||target===label;canvas.closest=()=>root;attackButton.closest=selector=>selector==='#attack-button'?attackButton:null;
  let now=0;const controller=new WarriorV2Controller({durations,holdNow:()=>now});controller.startAttack(kind);const attackSources=new Set();
- const production=new Function('attackSources','attackPointerTypes','controller','ready','boss','elenaReview','world','allowed',inputFunctions+';return {setAttackHeld,cancelAttackInput,isHudAttackHeld};')(attackSources,new Map(),controller,true,null,null,{},()=>true);
+ // consumeGrabPress() is main's 0.3 grab escape: false unless a grab holds the player (none here).
+ const production=new Function('attackSources','attackPointerTypes','controller','ready','boss','elenaReview','world','allowed','consumeGrabPress',inputFunctions+';return {setAttackHeld,cancelAttackInput,isHudAttackHeld};')(attackSources,new Map(),controller,true,null,null,{},()=>true,()=>false);
  const input=new PlaygroundInput(canvas,{alpha:0,beta:1,radius:5},{canMove:()=>true,setAttackHeld:(held,source='keyboard')=>production.setAttackHeld(source,held),cancelAttackInput:production.cancelAttackInput,isHudAttackHeld:production.isHudAttackHeld});
  new Function('attackButton','ready','performance','setAttackHeld','cancelAttackInput','actions',binding)(attackButton,true,{now:()=>now},production.setAttackHeld,production.cancelAttackInput,{attack:()=>controller.attack()});
  const loop=new FrameLoop({stopRenderLoop(){},runRenderLoop(){}},dt=>controller.update(dt),()=>now);loop.frame();

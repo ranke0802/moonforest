@@ -9,6 +9,9 @@ import {loadingArtFor} from '../src/loading-art.js';
 import {createLoadingView} from '../src/loading-view.js';
 import {createMapTransition} from '../src/map-transition.js';
 import {currentFrameReadiness,waitForSceneReady} from '../src/scene-ready.js';
+import {setFrameWorkContext} from '../src/frame-work-coordinator.js';
+import {releaseNpcInteriorInkResources} from '../src/character-interior-ink.js';
+import {fixedLayoutsForCharacter} from '../src/fixed-layouts.js';
 
 const require=createRequire(import.meta.url),{parse}=require('@acemir/cssom');
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
@@ -67,10 +70,15 @@ test('actual loading DOM replaces map art on every attempt and rejects failed or
 
 test('actual main prepare and real map transition publish destination art before release and retry that destination without stale updates',async()=>{
  const f=fixture(),seen=[];let generation,attempt=0,fail=true;
- const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),prepareSource=main.match(/mapTransition=createMapTransition\(\{\s*prepare:(href=>\{[\s\S]*?\r?\n\s*\}),\r?\n\s*release:/)?.[1];assert.ok(prepareSource,'actual main map prepare callback must be present');
+ const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),prepareSource=main.match(/mapTransition=createMapTransition\(\{\s*prepare:((?:href|\([^)]*\))=>\{[\s\S]*?\r?\n\s*\}),\r?\n\s*release:/)?.[1];assert.ok(prepareSource,'actual main map prepare callback must be present');
  const noop=()=>{},env={character:'warrior-v3',controller:null,container:null,staminaFeedback:{reset:noop},applyPlayerFlash:noop,location:{href:'https://example.test/?character=warrior-v3'},loadingView:f.view,mapLoadingGeneration:undefined,ready:true,loadingAsset:false,resumePose:null,mapPortal:null,combatResult:null,
   staminaNoticeAnchor:{reset:noop,dispose:noop,setOffset:noop},
-  saveMapPosition:noop,hudLayout:{close:()=>seen.push({phase:'hud-layout-close'})},minimapTravel:null,minimap:{hide:noop},chapterQuests:null,leaveElenaReview:noop,frameDiagnostics:{mapChanged:noop,suspend:noop},loadDiagnostics:{begin:noop},updateButtons:noop,input:{reset:noop},cancelAttackInput:noop,boss:{combat:{passiveRecovery:{reset:noop}},hide:noop,allPooled:[]},frameLoop:{setPaused:noop},audio:{stopAll:noop,play:noop},actionAudio:{reset:noop},goldLoot:{clearDrops:noop},goldLootView:{clear:noop},projectiles:{clear:noop},training:{setSelected:noop},strikeSampler:{reset:noop},world:{cancelResourceDownloads:noop}};
+  saveMapPosition:noop,hudLayout:{close:()=>seen.push({phase:'hud-layout-close'})},minimapTravel:null,minimap:{hide:noop},chapterQuests:null,leaveElenaReview:noop,frameDiagnostics:{mapChanged:noop,suspend:noop},loadDiagnostics:{begin:noop},updateButtons:noop,input:{reset:noop},cancelAttackInput:noop,boss:{combat:{passiveRecovery:{reset:noop}},hide:noop,allPooled:[]},frameLoop:{setPaused:noop},audio:{stopAll:noop,play:noop},actionAudio:{reset:noop},goldLoot:{clearDrops:noop},goldLootView:{clear:noop},projectiles:{clear:noop},training:{setSelected:noop},strikeSampler:{reset:noop},world:{cancelResourceDownloads:noop},
+  // Main state the prepare callback also reads, at its declared values for a page without a town shop or 0.3 jump/melee
+  // layers; the frame-work context, NPC ink release and layout choice are the real modules. Layout preparation stands in
+  // as already done (the fixed layouts are data for the map load, which this test replaces) and the diagnostics inspector as idle.
+  engine:{frameId:0},townServices:null,meleeAim:null,swordTrail:null,travelResume:false,effectReviewGeneration:0,lungeState:{id:null,done:0,span:0,foe:null,reach:0},
+  setFrameWorkContext,releaseNpcInteriorInkResources,fixedLayoutsForCharacter,prepareFixedLayouts:async()=>0,mapResourceInspector:{begin:noop}};
  const actualPrepare=new Function('env',`with(env){return (${prepareSource});}`)(env);
  const transition=createMapTransition({
   prepare(url,context){assert.equal(context.source,'physical-road');actualPrepare(url,context);generation=env.mapLoadingGeneration;assert.ok(Number.isInteger(generation));seen.push({phase:'prepare',image:f.get('loading-art').getAttribute('src'),url});},

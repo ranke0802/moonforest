@@ -10,6 +10,7 @@ import {ScreenProjection} from '../src/screen-projection.js';
 import {attachCharacterOutlines} from '../src/character-outlines.js';
 import {AuthoredCharacterInk,characterStyleFor} from '../src/character-style.js';
 import {createFrameDiagnostics} from '../src/frame-diagnostics.js';
+import {AdaptivePerformance} from '../src/adaptive-performance.js';
 
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8').replaceAll('\r\n','\n');
@@ -19,7 +20,8 @@ test('explicit 3D percentages multiply each existing quality cap, including belo
  for(const touch of [true,false])for(const [quality,cap] of Object.entries(touch?{high:2,balanced:1.5,battery:1}:{high:3,balanced:2,battery:1}))for(const percent of [75,85,100]){
   assert.equal(renderPixelRatio(4,quality,touch,percent),cap*percent/100);
   assert.equal(renderPixelRatio(1,quality,touch,percent),percent/100);
-  const activity=new RenderActivity(touch);assert.equal(activity.limit({quality}),60);activity.setTargetFps(30);assert.equal(activity.limit({quality}),30);
+  // Device default frame cap (446ec38): 60 on touch, 120 on PC; the 3D percentage never changes it.
+  const activity=new RenderActivity(touch);assert.equal(activity.limit({quality}),touch?60:120);activity.setTargetFps(30);assert.equal(activity.limit({quality}),30);
  }
  assert.equal(renderPixelRatio(3,'battery',true,75),.75);
  assert.equal(renderPixelRatio(NaN,'unknown',true,85),.85);
@@ -41,7 +43,7 @@ test('device defaults, saved percentages, malformed storage and denied writes su
  const control=setupRenderScaleControl({select,storage:denied,touchDevice:true});assert.equal(control.value,85);select.value='75';select.dispatchEvent(new Event('change'));assert.equal(control.value,75);control.dispose();
 });
 
-test('new control lives beside the actual quality and 30/60 controls and never replaces existing HUD nodes',t=>{
+test('new control lives beside the actual quality and 30/60/120 controls and never replaces existing HUD nodes',t=>{
  const {document}=parseHTML(html),previous=globalThis.document;globalThis.document=document;t.after(()=>globalThis.document=previous);setupSettingsPanel();
  const quality=document.getElementById('quality-select'),fps=document.getElementById('frame-rate-select'),canvas=document.getElementById('viewport'),hud=document.getElementById('attack-button');
  const canvasStyle=canvas.getAttribute('style'),host=document.querySelector('.settings-display-options');
@@ -52,14 +54,18 @@ test('new control lives beside the actual quality and 30/60 controls and never r
  assert.match(document.getElementById('render-scale-help').textContent,/글자와 버튼 크기는 같습니다/);assert.equal(control.select.getAttribute('aria-describedby'),'render-scale-help');
  control.select.value='75';control.select.dispatchEvent(new document.defaultView.Event('change'));assert.equal(control.value,75);
  for(const [id,node] of [['quality-select',quality],['frame-rate-select',fps],['viewport',canvas],['attack-button',hud]])assert.equal(document.getElementById(id),node);
- assert.deepEqual([...fps.options].map(option=>option.value),['30','60']);assert.equal(canvas.getAttribute('style'),canvasStyle);
+ // 30/60/120 choice since 446ec38 ("PC frame cap 120 FPS by default; 30/60/120 choice").
+ assert.deepEqual([...fps.options].map(option=>option.value),['30','60','120']);assert.equal(canvas.getAttribute('style'),canvasStyle);
 });
 
 test('actual main resize path applies selected scale only when dimensions or ratio change and preserves FPS across map reapplication',()=>{
  const start=main.indexOf('function applyRenderQuality()'),end=main.indexOf('\nfunction toast(',start),applySource=main.slice(start,end);
  const canvas={clientWidth:800,clientHeight:400},activity=new RenderActivity(true);activity.setTargetFps(60);
  let level=1,resizes=0,projections=0,lighting=0,wakes=0;
- const env={engine:{getHardwareScalingLevel:()=>level,setHardwareScalingLevel(value){level=value;resizes++;},resize(){resizes++;},maxFPS:30},canvas,window:{devicePixelRatio:3},qualityMode:'high',touchDevice:true,renderScaleControl:{value:85},renderViewportKey:'',renderPixelRatio,resizeScreenProjection(){projections++;},renderActivity:activity,world:{lighting:{setQuality(){lighting++;}}},$:()=>({value:''}),document:{hidden:false},frameLoop:{invalidate(){wakes++;}}};
+ const env={engine:{getHardwareScalingLevel:()=>level,setHardwareScalingLevel(value){level=value;resizes++;},resize(){resizes++;},maxFPS:30},canvas,window:{devicePixelRatio:3},qualityMode:'high',touchDevice:true,renderScaleControl:{value:85},renderViewportKey:'',renderPixelRatio,resizeScreenProjection(){projections++;},renderActivity:activity,world:{lighting:{setQuality(){lighting++;}}},$:()=>({value:''}),document:{hidden:false},frameLoop:{invalidate(){wakes++;}},
+  // Main state applyRenderQuality also reads: the real phone frame guard at its starting level (render scale 1),
+  // the guard's shadow step (nothing for this lighting stub to change) and the phone sharpen pass, which main skips without a world camera.
+  adaptivePerformance:new AdaptivePerformance(),applyAdaptiveShadows(){},syncPhoneSharpen(){}};
  const apply=Function('env','with(env){'+applySource+';return applyRenderQuality;}')(env);
  apply();assert.equal(level,1/1.7);assert.equal(resizes,1);assert.equal(env.engine.maxFPS,60);
  for(let map=0;map<12;map++)apply();assert.equal(resizes,1);assert.equal(env.engine.maxFPS,60);assert.equal(lighting,13);
@@ -67,7 +73,9 @@ test('actual main resize path applies selected scale only when dimensions or rat
  canvas.clientWidth=400;canvas.clientHeight=800;apply();assert.equal(resizes,3);apply();assert.equal(resizes,3);
  env.qualityMode='battery';apply();assert.equal(level,1/.75);assert.equal(resizes,4);assert.equal(env.engine.maxFPS,60);assert.equal(projections,17);assert.equal(wakes,17);
  assert.match(main,/setupRenderScaleControl\(\{host:\$\('\.settings-display-options'\),storage:equipmentStorage,touchDevice,onChange:\(\)=>applyRenderQuality\(\)\}\)/);
- assert.match(main,/const mapWorkDiagnostics=\(\)=>\(\{\n\s*renderResolution:renderResolution\(\)/);
+ // mapWorkDiagnostics (spread into both diagnostic exports below) still carries renderResolution(), wherever it sits in the literal.
+ const workStart=main.indexOf('const mapWorkDiagnostics=()=>({');assert.ok(workStart>=0,'mapWorkDiagnostics must exist');
+ assert.ok(main.slice(workStart,main.indexOf('\n});',workStart)).includes('renderResolution:renderResolution()'),'mapWorkDiagnostics must include renderResolution()');
  assert.match(main,/metadata:\(\)=>\(\{\.\.\.mapWorkDiagnostics\(\)/);assert.match(main,/context:\(\)=>\(\{\.\.\.mapWorkDiagnostics\(\)/);
 });
 
@@ -84,7 +92,7 @@ test('HUD projection and both pixel-outline paths retain CSS coordinates at ever
   assert.deepEqual(values.outlineViewport,[800,400]);
   const displayPixels=values.outlinePixels*2/values.outlineViewport[0]*engine.getRenderWidth()/2*canvas.clientWidth/engine.getRenderWidth();assert.equal(displayPixels,values.outlinePixels);
   const authored=MeshBuilder.CreateBox('authored-player',{},scene);authored.metadata={characterStyleGroup:'player'};authored.material=new PBRMaterial('paint',scene);
-  const plugin=new AuthoredCharacterInk(authored.material),uniforms={};plugin.hardBindForSubMesh({updateFloat4:(name,...value)=>uniforms[name]=value},scene,engine,authored.subMeshes[0]);
+  const plugin=new AuthoredCharacterInk(authored.material),uniforms={};plugin.hardBindForSubMesh({updateFloat:(name,value)=>uniforms[name]=value,updateFloat4:(name,...value)=>uniforms[name]=value},scene,engine,authored.subMeshes[0]);
   assert.deepEqual(uniforms.characterInk.slice(2),[800,400]);assert.equal(Math.abs(uniforms.characterInk[0]),characterStyleFor(authored).outlineWidth);
  }
 });

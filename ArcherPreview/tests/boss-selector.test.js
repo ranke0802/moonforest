@@ -48,7 +48,8 @@ test('HTML exposes 1..20 for goblins and every selected boss, initially guarded 
     const select=document.getElementById(id);assert.ok(select.hasAttribute('disabled'));
     assert.deepEqual([...select.querySelectorAll('option')].map(option=>Number(option.value)),Array.from({length:20},(_,index)=>index+1));
   }
-  assert.deepEqual([...document.querySelectorAll('#boss-kind option')].map(option=>option.value),kinds);
+  // The alpha wolf joined the selector in 175512f ("Integrate approved R8 alpha wolf with summon and combat lifecycle").
+  assert.deepEqual([...document.querySelectorAll('#boss-kind option')].map(option=>option.value),['bear','wolf','elena','mourning-elena']);
   for(const option of document.querySelectorAll('#boss-kind option'))assert.equal(option.hasAttribute('disabled'),false);
 });
 
@@ -88,7 +89,8 @@ test('resummon label distinguishes the selected Elena phase',()=>{
 test('actual selector wiring retains each boss count and the separate goblin quantity',()=>{
   const {nodes,selection,update}=controls({kind:'bear',count:20}),handlers={};
   nodes['#goblin-count']={value:'19'};
-  for(const id of ['boss-kind','boss-count'])nodes['#'+id].addEventListener=(event,handler)=>{handlers[id+':'+event]=handler;};
+  // The wired block also binds the goblin quantity select (and #monster-kind only when that select exists, not here).
+  for(const id of ['boss-kind','boss-count','goblin-count'])nodes['#'+id].addEventListener=(event,handler)=>{handlers[id+':'+event]=handler;};
   const start=main.indexOf("  $('#boss-kind').addEventListener('change'"),end=main.indexOf('  for(const [selector,count,kind]',start),source=main.slice(start,end);
   new Function('deps',`const {$,bossSelection,updateSummonControls}=deps;${source}`)({$:id=>nodes[id],bossSelection:selection,updateSummonControls:update});
   const choose=kind=>{nodes['#boss-kind'].value=kind;handlers['boss-kind:change']();};

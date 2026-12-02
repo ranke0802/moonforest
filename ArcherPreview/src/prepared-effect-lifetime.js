@@ -64,6 +64,18 @@ function prune(state){
 }
 function reject(state,reason){state.rejected++;state[reason]++;return false;}
 
+// A program a preparation built and could not pin (the distinct-pin table was full, the owner's share was, or it
+// was still compiling when the preparation ended):
+// keep it with one reference among the KEEP_LIMIT most recent instead of letting it go with the temporary draw
+// wrapper that built it. Otherwise the next attempt builds the same program again and throws it away again
+// (0038 Chrome 4x, 2026-12-02: the warrior's eleven no-shadow programs, 50-75 ms each, every 3.5 s).
+export function keepPreparedEffect(effect){
+  const engine=effect?.getEngine?.();
+  // A program still compiling may be kept: the caller has already excluded one that failed to compile.
+  if(!engine||typeof engine!=='object'||disposed(engine)||disposed(effect))return false;
+  const state=stateFor(engine);keep(state,effect);return state.kept.has(effect);
+}
+
 export function createPreparedEffectLease(){
   const pending=new Set(),token={};let status='open';
   return {

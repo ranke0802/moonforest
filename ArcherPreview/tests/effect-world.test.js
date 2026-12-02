@@ -58,7 +58,11 @@ test('settings preview is explicit, single-flight and removed on dispose',async(
 
 test('game integration clears preview on map/player reload and exposes manual original recovery',()=>{
  const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
- assert.match(main,/await import\('\.\/effect-world.js'\)/);assert.match(main,/world\.effectWorld\?\.clear\(\);setFrameWorkContext/);
+ assert.match(main,/await import\('\.\/effect-world.js'\)/);
+ // The map-leave (transition prepare) callback still clears the review preview and resets the frame-work context;
+ // other leave steps may sit between the two calls.
+ const leaveStart=main.indexOf('mapTransition=createMapTransition({'),leaveEnd=main.indexOf('\n    release:',leaveStart);assert.ok(leaveStart>=0&&leaveEnd>leaveStart,'map prepare callback must exist');
+ const leave=main.slice(leaveStart,leaveEnd);assert.ok(leave.includes('world.effectWorld?.clear();'));assert.ok(leave.includes('setFrameWorkContext(world.scene,'));
  assert.match(main,/originalTextureRetry\.hidden=!playerTextureSettings\.noteFailure/);assert.match(main,/playerTextureSettings\.restoreOriginal\(\);void retryLoading\(\)/);
  assert.match(main,/desktopPreference:playerTextureSettings\.value/);assert.match(main,/preparationBudget:world\?\.scene\?frameWorkSnapshot/);
 });

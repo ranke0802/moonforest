@@ -1,6 +1,6 @@
 
 import {createBossPreparation} from './boss-preparation.js';
-import {createPreparedEffectLease} from './prepared-effect-lifetime.js';
+import {createPreparedEffectLease,keepPreparedEffect} from './prepared-effect-lifetime.js';
 import {cameraRenderPass,readMaterialVariant,shaderVariantError,subMeshMaterial} from './render-variant-state.js';
 
 const MAX_VARIANTS=12;
@@ -30,7 +30,7 @@ async function prepareNoShadowVariants(scene,state,job,ownsScene){
   const pending=visibleShadowVariants(scene,state);
   if(!pending.length)return;
   const engine=scene.getEngine(),temporaryPass=engine.createRenderPassId('adaptive-no-shadows');
-  const lease=createPreparedEffectLease(),temporarySubMeshes=new Set();
+  const lease=createPreparedEffectLease(),temporarySubMeshes=new Set(),built=new Set();
   try{
     for(let round=0;pending.length&&round<3&&state.count<MAX_VARIANTS;round++){
       for(let i=0;i<pending.length&&state.count<MAX_VARIANTS;){
@@ -47,10 +47,12 @@ async function prepareNoShadowVariants(scene,state,job,ownsScene){
             temporarySubMeshes.add(sub);
             result=readMaterialVariant(mesh,sub,{material,instances,pass:temporaryPass});
           }finally{scene._shadowsEnabled=shadows;}
+          if(result?.effect&&!shaderVariantError(result.effect))built.add(result.effect);
           job.checkpoint('adaptive-no-shadow:'+mesh.name);
         }
         if(result?.ready&&result.effect){
-          if(!state.effects.has(result.effect)&&lease.retain(mesh,result.effect)){
+          // A refused pin still keeps the program: without it every retry rebuilt the same variant (0038).
+          if(!state.effects.has(result.effect)&&(lease.retain(mesh,result.effect)||keepPreparedEffect(result.effect))){
             state.effects.add(result.effect);state.count++;
           }
           if(state.effects.has(result.effect))state.ready.add(effect);
@@ -60,8 +62,13 @@ async function prepareNoShadowVariants(scene,state,job,ownsScene){
       if(pending.length&&state.count<MAX_VARIANTS)await job.nextFrame();
     }
   }finally{
-    if(ownsScene())lease.commit();
-    else lease.rollback();
+    if(ownsScene()){
+      lease.commit();
+      // A program still compiling when the job ends (timeout, or three rounds) is kept too: the temporary
+      // draw wrapper below held its only reference. 0038 Chrome 4x (2026-12-02): each 2 s retry built the
+      // warrior's no-shadow programs again, one 90-220 ms frame each, and released them at the job's end.
+      for(const effect of built)if(!state.effects.has(effect))keepPreparedEffect(effect);
+    }else lease.rollback();
     // Asset-container sources can render through instances while detached from
     // scene.meshes. Babylon only clears wrappers for meshes in that array.
     for(const sub of temporarySubMeshes)sub._removeDrawWrapper(temporaryPass);

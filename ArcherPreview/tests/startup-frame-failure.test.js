@@ -15,6 +15,12 @@ import {setupMinimapTravel} from '../src/minimap-travel.js';
 import {travelWaypoint} from '../src/map-waypoints.js';
 import {releaseSelectionValue} from '../src/release-route.js';
 import {selectPlayerTextureProfile,playerTextureCapabilities} from '../src/player-texture-profile.js';
+import {setFrameWorkContext} from '../src/frame-work-coordinator.js';
+import {setPlayerGuardLift} from '../src/player-strikes.js';
+import {PlayerMeleeAim} from '../src/player-melee-aim.js';
+import {releaseNpcInteriorInkResources} from '../src/character-interior-ink.js';
+import {fixedLayoutsForCharacter} from '../src/fixed-layouts.js';
+import {AdaptivePerformance} from '../src/adaptive-performance.js';
 
 const source=readFileSync(new URL('../src/main.js',import.meta.url),'utf8').replaceAll('\r\n','\n');
 const noop=()=>{},results=[];
@@ -73,7 +79,8 @@ function fixture({caps={maxTextureSize:4096,astc:{}},playerNavigator={userAgent:
  const world={cave:true,mapId:'cave',environment:{},scene:{onDisposeObservable:new Observable(),render(){owned.sceneRenders++;}},camera:{alpha:0,beta:1.18,radius:10,setTarget:noop,getViewMatrix:noop,getProjectionMatrix:noop},terrain:{place:noop,heightAt:()=>0},sky:{load:()=>gate.at('sky')},shadows:{addShadowCaster:noop,removeShadowCaster:noop},lighting:{registerMeshes:noop,follow:noop},caveFog:{update:noop},caveCamera:{endFrame:noop},villageStreaming:{active:false},releaseEnvironment:()=>gate.at('release'),cancelResourceDownloads(){gate.cancelledDownloads=(gate.cancelledDownloads??0)+1;}};
  const input={pressed:new Set(),reset(){owned.inputResets++;this.pressed.clear();},panOffset:{x:0,y:0,z:0}};
  const config={model:'player.glb',animations:{},speeds:{},scale:1},location={href:'https://example.test/?character=warrior-v5'},history={replaceState(_state,_title,url){location.href=String(url);}};
- const boss={hide:noop,allPooled:[],combat:{hp:500},potions:{remaining:3},activateResident:async()=>{},playerNodes:{}};
+ // trimDormantModels: the map release step main now awaits; this boss holds no dormant models to trim.
+ const boss={hide:noop,allPooled:[],combat:{hp:500},potions:{remaining:3},activateResident:async()=>{},trimDormantModels:async()=>{},playerNodes:{}};
  const hudLayout={visible:false,closes:0,isOpen(){return this.visible;},close(){this.closes++;this.visible=false;}};
  const dependencies={developerTools:{refresh:noop},releaseSelectionValue,releaseEnabled:false,FrameLoop,setupMinimapTravel,travelWaypoint,hudLayout,updatePlainsBoundaryAtmosphere:noop,staminaFeedback:{reset:noop,advance:noop},applyPlayerFlash:noop,attackPointerTypes:new Map(),applyPlainsViewDistance,plainsViewDistanceControl:{value:1.2},configurePlayerSize,WARRIOR_DIMENSIONS,createMapTransition:options=>createMapTransition({...options,frame:async()=>{}}),world,engine,boss,loadingView,loadDiagnostics,Vector3,TransformNode:PlayerNode,CharacterAnimator:Animator,WarriorEquipment:Equipment,WarriorV2Controller:Controller,NativeWarriorController:Controller,CharacterController:Controller,
   staminaNoticeAnchor:{reset:noop,dispose:noop,setOffset:noop},
@@ -88,6 +95,17 @@ function fixture({caps={maxTextureSize:4096,astc:{}},playerNavigator={userAgent:
   frameDiagnostics:{beginFrame:noop,endFrame:noop,mapChanged:noop,suspend:noop},text:noop,
   requestAnimationFrame:callback=>{raf.push(callback);return raf.length;},consumeTravel:()=>null,travelStorage:{},equipmentStorage:{},readMapResume:()=>null,restoreMapCamera:noop,saveMapPosition:noop,showMinimap:noop,minimap:{hide:noop},
   replaceWorldMap:(w,destination)=>{w.mapId=destination==='warrior-v5'?'cave':destination==='warrior-v4'?'forest':destination==='warrior-plains'?'great-plains':'village';w.cave=w.mapId==='cave';w.environment={};},
+  // Main module state and helpers the current loader, frame guard and map callbacks also read, for this 0.2 development
+  // route (no edition, no 0.3 gameplay, no town shop or character menu, a live WebGL context). State starts at main's
+  // declared values; pure helpers are the real modules. The rest are no-op stand-ins for diagnostics, shader/GPU waits,
+  // camera framing (cameraPitch is a stub here) and 0.3-only steps that this CPU fixture does not model.
+  versionRoute:{edition:null,worldRevision:null,release:null},touchDevice:false,townServices:null,characterMenu:null,characterMenuOpening:false,contextRecovery:{blocked:false},
+  meleeAim:null,jumpPose:null,jumpSurfaces:null,swordTrail:null,posedYaw:NaN,travelResume:false,effectReviewGeneration:0,lungeState:{id:null,done:0,span:0,foe:null,reach:0},
+  elenaReviewMode:null,villageHorizon:false,leanPlayerShadows:false,setFrameWorkContext,setPlayerGuardLift,PlayerMeleeAim,releaseNpcInteriorInkResources,fixedLayoutsForCharacter,
+  adaptivePerformance:new AdaptivePerformance({enabled:false}),effectivePlainsView:value=>value,applyAdaptiveRange:noop,applyAdaptiveShadows:noop,gameplayTrail:()=>null,
+  originalTextureRetry:{hidden:true},playerTextureSettings:{value:'original',sync:noop,noteFailure:()=>false},mapResourceInspector:{begin:noop,captureReady:noop},movementSpeedSettings:{apply:noop},
+  simplifyEnabled:()=>false,tr:value=>value,syncCameraFocus:noop,prepareModelShaders:async()=>{},createBossPreparation:()=>({}),preloadMapMonsters:async()=>{},settleWorldBehindCover:async()=>{},
+  prepareFixedLayouts:async()=>0,travelCombatCount:()=>0,travelFromMinimap:noop,
  };
  const runtime=Function(...Object.keys(dependencies),`
   const uiTest=null,uiTestEnabled=false,chapterQuests=null,journeyStorage=equipmentStorage;let character='warrior-v5',ready=false,loadingAsset=false,frameFailure=null,frameLoop,mapTransition=null,mapLoadingGeneration,minimapTravel,resumePose=null;

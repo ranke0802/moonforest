@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DirectionalLight,FreeCamera,HemisphericLight,MeshBuilder,NullEngine,PBRMaterial,RawTexture,Scene,ShadowGenerator,StandardMaterial,Vector3} from '@babylonjs/core';
 import {createAdaptiveShadowWarmup} from '../src/adaptive-shadow-warmup.js';
-import {inspectPreparedEffects} from '../src/prepared-effect-lifetime.js';
+import {createPreparedEffectLease,inspectPreparedEffects,PREPARED_EFFECT_LIMITS} from '../src/prepared-effect-lifetime.js';
 import {cameraRenderPass} from '../src/render-variant-state.js';
 
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
@@ -93,7 +93,7 @@ test('map generation change cancels attached temporary preparation and allows th
   assert.equal(inspectPreparedEffects(engine).liveEffects,0);
 });
 
-test('a timed-out warmup releases detached draw wrappers and the retry keeps only its prepared effect',async t=>{
+test('a timed-out warmup releases detached draw wrappers, keeps the program still compiling, and the retry reuses it',async t=>{
   const {engine,scene,meshes,world,pass}=await fixture(t);
   const source=meshes[3],sub=source.subMeshes[0];
   scene.removeMesh(source);
@@ -131,8 +131,10 @@ test('a timed-out warmup releases detached draw wrappers and the retry keeps onl
     assert.equal(sub._getDrawWrapper(released[0],false),undefined);
     await finishDeferredDisposals();
     assert.equal(prepared.length,1);
-    assert.equal(engine._compiledEffects[prepared[0].key],undefined);
+    // 0038: releasing it here made every retry build the same program again.
+    assert.equal(engine._compiledEffects[prepared[0].key],prepared[0],'the program still compiling is kept');
     assert.equal(inspectPreparedEffects(engine).liveEffects,0);
+    assert.equal(inspectPreparedEffects(engine).kept,1);
 
     first=false;
     now+=2001;
@@ -140,10 +142,41 @@ test('a timed-out warmup releases detached draw wrappers and the retry keeps onl
     assert.equal(released.length,2);
     assert.equal(sub._getDrawWrapper(released[1],false),undefined);
     await finishDeferredDisposals();
-    assert.equal(prepared.length,2);
-    assert.equal(engine._compiledEffects[prepared[1].key],prepared[1]);
-    assert.equal(prepared[1]._refCount,1);
+    assert.equal(prepared.length,1,'the retry builds nothing new');
+    assert.equal(engine._compiledEffects[prepared[0].key],prepared[0]);
+    assert.equal(prepared[0]._refCount,2,'one kept reference and one pin');
     assert.equal(inspectPreparedEffects(engine).liveEffects,1);
     assert.equal(sub._getDrawWrapper(pass,false).effect,visible);
   }finally{source.dispose();}
+});
+
+// 0038 (Chrome 4x, 2026-12-02): at the first emergency level the warrior's eleven no-shadow programs were built
+// on arriving in the village and again 3.5 s later, 50-75 ms each, with the same defines. When the prepared-program
+// table refuses the pin, the built program must still be kept, or every retry builds it again and throws it away.
+test('a refused pin keeps the built no-shadow program instead of rebuilding it on every retry',async t=>{
+  const {engine,scene,world}=await fixture(t);
+  const {owner:perOwner,engine:limit}=PREPARED_EFFECT_LIMITS;
+  const holders=Array.from({length:Math.ceil(limit/perOwner)},(_,i)=>{const mesh=MeshBuilder.CreateBox('pin-holder-'+i,{size:.1},scene);mesh.setEnabled(false);return mesh;});
+  const vertexSource='precision highp float;attribute vec3 position;void main(){gl_Position=vec4(position,1.);}',fragmentSource='precision highp float;void main(){gl_FragColor=vec4(1.);}';
+  const fill=[];
+  for(let i=0;i<limit;i++)fill.push(engine.createEffect({vertexSource,fragmentSource},{attributes:['position'],uniformsNames:[],samplers:[],defines:'#define FILL'+i},engine));
+  await tick();
+  const filler=createPreparedEffectLease();
+  fill.forEach((effect,i)=>assert.ok(filler.retain(holders[Math.floor(i/perOwner)],effect)));
+  filler.commit();
+  assert.equal(inspectPreparedEffects(engine).liveEffects,limit,'the table is full, as on the phone');
+  const built=[],create=engine.createEffect.bind(engine);
+  t.mock.method(engine,'createEffect',(...args)=>{const count=Object.keys(engine._compiledEffects).length,effect=create(...args);if(Object.keys(engine._compiledEffects).length>count)built.push(effect);return effect;});
+  let now=1;
+  const update=createAdaptiveShadowWarmup({now:()=>now,frame:tick});
+  const finishDeferredDisposals=async()=>{await new Promise(resolve=>setTimeout(resolve,0));engine.endFrame();};
+  await update(world,true);await finishDeferredDisposals();
+  const first=built.length;
+  assert.equal(first,5,'the first run builds the five no-shadow variants');
+  assert.ok(built.every(effect=>!effect.isDisposed&&engine._compiledEffects[effect.key]===effect),'kept after the temporary pass is released');
+  for(const retry of [1,2]){
+    now+=2001;
+    await update(world,true);await finishDeferredDisposals();
+    assert.equal(built.length,first,'retry '+retry+' must not build them again');
+  }
 });

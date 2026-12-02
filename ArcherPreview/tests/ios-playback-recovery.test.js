@@ -16,17 +16,21 @@ import {configurePlayerSize,playerDimensions} from '../src/player-dimensions.js'
 import {PlayerCombat} from '../src/player-combat.js';
 import {updatePlainsBoundaryAtmosphere} from '../src/plains-boundary-atmosphere.js';
 import {StaminaFailureFeedback,applyPlayerFlash} from '../src/stamina-feedback.js';
+import {setFrameWorkContext} from '../src/frame-work-coordinator.js';
+import {createFoeLift} from '../src/v03/camera-foe-lift.js';
 
 const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8').replaceAll('\r\n','\n');
 const block=(start,end)=>main.slice(main.indexOf(start)+start.length,main.indexOf(end,main.indexOf(start))).trim().replace(/;$/,'');
 const syncSource=block('const syncPlayback=','\n  const dialogObserver');
 const restoreSource=block('const restorePlayback=','\n  window.addEventListener(\'pageshow\'');
 const wakeSource=block('const wakeRendering=','\n  for(const event');
-const renderSource=main.slice(main.indexOf('function render(dt)'),main.indexOf('\nfunction bindMapPortal'));
+// render() ends at its own closing brace (column 0); other top-level helpers may follow it.
+const renderSource=main.slice(main.indexOf('function render(dt)'),main.indexOf('\n}\n',main.indexOf('function render(dt)'))+2);
 function evaluate(source,env){return Function('env','with(env){return ('+source+');}')(env);}
 function playback(){
  let wall=0;const queued=new Set(),engine={runRenderLoop:fn=>queued.add(fn),stopRenderLoop:fn=>queued.delete(fn),getFps:()=>30,getRenderWidth:()=>780,getRenderHeight:()=>1688},nodes=Object.fromEntries(['help-dialog','summon-dialog','boss-pattern-dialog','character-style-dialog','diagnostic-detail-dialog'].map(id=>[id,{open:false}]));
- const state={boss:{combat:new PlayerCombat()},loadingAsset:false,hudLayout:null,minimapTravel:null,uiTest:null,document:{hidden:false},mapDeparture:{departing:false},mapTransition:{busy:false},motionSpeedControls:{isOpen:()=>false},deathScreen:{isOpen:()=>false},$:s=>nodes[s.slice(1)],input:{reset(){}},cancelAttackInput(){},text(){},frameDiagnostics:{suspend(){}},audio:{setSuspended(v){this.suspended=v;}},engine,renderActivity:new RenderActivity(true,()=>wall),qualityMode:'high'};
+ // Main module state the playback slices read, at the values of a page with no town shop, no character menu and a live WebGL context.
+ const state={boss:{combat:new PlayerCombat()},loadingAsset:false,hudLayout:null,townServices:null,characterMenu:null,characterMenuOpening:false,contextRecovery:{blocked:false},minimapTravel:null,uiTest:null,document:{hidden:false},mapDeparture:{departing:false},mapTransition:{busy:false},motionSpeedControls:{isOpen:()=>false},deathScreen:{isOpen:()=>false},$:s=>nodes[s.slice(1)],input:{reset(){}},cancelAttackInput(){},text(){},frameDiagnostics:{suspend(){}},audio:{setSuspended(v){this.suspended=v;}},engine,renderActivity:new RenderActivity(true,()=>wall),qualityMode:'high'};
  state.world={};const loop=state.frameLoop=new FrameLoop(engine,()=>{},()=>wall);state.syncPlayback=evaluate(syncSource,state);state.reconcilePlayback=state.syncPlayback;
  return {state,loop,queued,nodes,wake:evaluate(wakeSource,state),restore:evaluate(restoreSource,state),time:t=>wall=t,tick:t=>{wall=t;for(const fn of [...queued])fn();}};
 }
@@ -74,7 +78,16 @@ test('actual 8K iOS player is posed before reveal and moves through the real ren
  const env={cinematicAuthoringPreview:false,minimap:{update:noop},saveMapPosition:noop,updatePlainsBoundaryAtmosphere,updateStaminaNotice:noop,staminaFeedback:new StaminaFailureFeedback(),applyPlayerFlash,...f.state,Vector3,playerDimensions,audio:{...f.state.audio,setBossContext:noop},character:'warrior-v3',chapterQuests:null,ready:true,simulateFrame:false,elapsed:0,statusTime:0,world,actor,container:asset,config,animator,controller,elenaReview:null,qualityMode:'high',input:{value:()=>movement,cameraPointers:new Map()},isV2:()=>true,isWarrior:()=>true,isVillage:()=>true,
  boss:{combat:f.state.boss.combat,get playerHp(){return this.combat.hp;},get playerMaxHp(){return this.combat.maxHp;},onDamage:noop,playerReaction:{update:()=>0},active:false,playerAlive:true,combatCount:0,loading:false,grab:{active:false},encounters:[],update:noop},applyHitFlash:noop,constrainPlayerPosition:noop,attackSources:new Set(),shotActionId:null,shotTarget:null,hiddenArrowForAction:null,arrowMesh:null,
  training:{update:noop,setSelected:noop},projectiles:{update:noop},actionAudio:{player:noop,boss:noop},goldLoot:{drops:[],update:()=>[]},goldLootView:{sync:noop,project:noop},damageNumbers:{update:noop},syncCameraFocus:noop,syncCaveFog:noop,faceHeading:noop,updateButtons:noop,mapPortal:null,screenProjection:{beginFrame:noop},updateHealthBars:()=>hudFrames++,V2_LABELS,combatResult:null,frameDiagnostics:{mark:()=>0,measure:noop},
- $:s=>document.querySelector(s),text:noop};
+ $:s=>document.querySelector(s),text:noop,
+ // Main module state and helpers render() reads on this path (no world.v03, no jump layer, no quest, no great attack):
+ // scratch objects and constants copy main's declarations; setFrameWorkContext and the foe lift are the real modules.
+ setFrameWorkContext,foeLift:createFoeLift(),foeLiftFocus:new Vector3(),allowed:()=>true,questLive:()=>null,gameplayTrail:()=>null,goldPathClear:()=>true,
+ NO_MOVEMENT:Object.freeze({x:0,y:0,run:false}),frameMovement:{x:0,y:0,run:false,alive:true,worldX:0,worldZ:0},EMPTY_LIST:Object.freeze([]),ATTACK_STATES:new Set(['attack','moveAttack','slash','judgment','shieldPush']),
+ recoilBefore:new Vector3(),rollBefore:new Vector3(),moveBefore:new Vector3(),moveForward:new Vector3(),moveRight:new Vector3(),moveDirection:new Vector3(),moveStep:new Vector3(),jumpBefore:new Vector3(),
+ renderLimitState:{busy:false,quality:null},playerAudioState:{character:'',position:null,duration:1,clipTime:0,strideScale:1,mounted:false},
+ jumpPose:null,jumpSurfaces:null,meleeAim:null,meleeAimDt:1/60,breakfallSeen:0,attackChargeShown:undefined,lastDisplayedSpeed:NaN,coveredFrames:0,shownGreatAttack:null,
+ // A 0.2 route (no edition): the plain FPS text, the refresh meter before its first measurement.
+ versionRoute:{edition:null,worldRevision:null},compactMeterEnabled:false,refreshMeter:{hz:null}};
  const render=evaluate(renderSource,env);f.loop.draw=render;f.state.document.hidden=true;f.state.syncPlayback();
  render(0);assert.equal(hudFrames,1,'the first HUD is valid even when RAF is suspended');
  f.state.document.hidden=false;f.wake();f.tick(1000);movement={x:0,y:1};const start=actor.position.clone();for(let i=1;i<=60;i++)f.tick(1000+i*1000/30);
@@ -85,8 +98,11 @@ test('actual 8K iOS player is posed before reveal and moves through the real ren
 test('the actual game frame guard exposes one failure, stops work, and requires an explicit reload',t=>{
  const f=playback(),{document}=parseHTML(readFileSync(new URL('../index.html',import.meta.url),'utf8')),loadingView=createLoadingView(document),noop=()=>{};
  loadingView.reveal();t.mock.method(console,'error',noop);
- const start=main.indexOf('  frameLoop=new FrameLoop(engine,dt=>{'),end=main.indexOf('\n  const syncPlayback',start),source=main.slice(start+'  frameLoop='.length,end).trim().replace(/;$/,'');
- const env={minimap:{update:noop},saveMapPosition:noop,...f.state,FrameLoop,loadingView,loadDiagnostics:{finish:noop},ready:true,loadingAsset:false,frameFailure:null,world:{},input:{reset:noop},cancelAttackInput:noop,updateButtons:noop,frameDiagnostics:{beginFrame:noop,endFrame:noop,suspend:noop},render(){throw Error('test frame failure');}};
+ const start=main.indexOf('  frameLoop=new FrameLoop(engine,dt=>{'),end=main.indexOf('\n  const syncPlayback',start),source=main.slice(start+'  frameLoop='.length,end).trim().replace(/;$/,'').replaceAll('import.meta.env.BASE_URL',"'/'");
+ const env={minimap:{update:noop},saveMapPosition:noop,...f.state,FrameLoop,loadingView,loadDiagnostics:{finish:noop},ready:true,loadingAsset:false,frameFailure:null,world:{},input:{reset:noop},cancelAttackInput:noop,updateButtons:noop,frameDiagnostics:{beginFrame:noop,endFrame:noop,suspend:noop},render(){throw Error('test frame failure');},
+ // Main state the frame callback reads before render(): an iOS touch page whose adaptive guard keeps its level (sample() returns null),
+ // and no 0.3 story playing, so gameplayTrail() has no trail to fault.
+ touchDevice:true,adaptivePerformance:{sample:()=>null},gameplayTrail:()=>null};
  env.frameLoop=evaluate(source,env);env.frameLoop.setPaused(false);for(const cb of [...f.queued])cb();
  assert.equal(env.ready,false);assert.equal(env.frameLoop.failed,true);assert.equal(f.queued.size,0);assert.equal(env.frameFailure.message,'test frame failure');assert.equal(document.getElementById('loading').hidden,false);assert.match(document.getElementById('loading-text').textContent,/test frame failure/);
  evaluate(syncSource,env)();assert.equal(f.queued.size,0,'ordinary touches never auto-retry a failed frame');
