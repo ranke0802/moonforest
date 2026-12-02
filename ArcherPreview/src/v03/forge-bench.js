@@ -30,6 +30,8 @@ export const FORGE_LAYER=0x10000000;
 // where the bench had 0.38, 0.64 and 0.42). The anvil and hammer models are in the same units.
 export const FORGE_VIEW=Object.freeze({look:50,halfX:.6,halfY:.38,distance:6,arm:.31,
  length:Object.freeze({sword:.74,shield:.7,armor:.46}),
+ // A blade lies toward the grip so the hammer lands mid-blade and the tip stays in view (browser check, 0.74 m sword).
+ shift:Object.freeze({sword:-.08}),
  // Hammer: elbow direction from the strike point, raised and struck angles (radians). The rig's +z
  // points toward the eye (the game scene is right-handed): the elbow is on the player's side of the
  // anvil (2026-11-30, user: the hammer came from the smith's side, across the anvil).
@@ -148,10 +150,11 @@ function buildForgeBench({scene,camera,canvas,piece=null,itemId=null,warriorMesh
  Vector3.TransformCoordinatesToRef(centre,Matrix.FromQuaternionToRef(surface.rotationQuaternion,new Matrix()),turned);
  const top=axes.extent[axes.thin]*scale;
  surface.position.set(-turned.x,top/2-turned.y,-turned.z);
+ const shift=FORGE_VIEW.shift[slot]??0;holder.position.x=shift;
  // Heat glow: the same surface again, additive, tinted (warm, then the grade's colour).
  const heatMaterial=additive(scene,'v03-forge-heat'),heat=keep(new Mesh('v03-forge-heat',scene));
  surface.geometry.applyToMesh(heat);heat.useVertexColors=false;heat.material=heatMaterial;heat.parent=surface;heat.visibility=.04;
- const grip=new Vector3(-axes.extent[axes.length]*scale/2+.075,top+.012,.005);
+ const grip=new Vector3(shift-axes.extent[axes.length]*scale/2+.075,top+.012,.005);
  for(const mesh of benchArm(warriorMeshes,'Left',root,grip,new Vector3(-.65,-.25,1),Vector3.Right(),FORGE_VIEW.arm))outlined(keep(mesh));
  // Hammer arm: elbow off the lower right, swung about the elbow in a vertical plane.
  const strike=new Vector3(.03,top,0),elbow=new Vector3(...FORGE_VIEW.elbow).normalize().scaleInPlace(ARM_REACH).addInPlace(strike);
