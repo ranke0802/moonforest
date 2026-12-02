@@ -29,18 +29,28 @@ function hitTime(a,delta,c,radius){
   return t>=-1e-7&&t<=1?Math.max(0,t):null;
 }
 
+// findFree's test without a closure per call (every movement step of every actor calls findFree):
+// free first, then the occupied circles; an empty list is clear, as every() on it is.
+const NO_OCCUPIED=Object.freeze([]);
+function placementFree(navigation,q,radius,limit,occupied){
+  return navigation.free(q,radius,limit)&&(occupied.length===0||occupied.every(o=>distance(q,o)>=radius+(o.radius??radius)+.12));
+}
+
 /** Analytic swept circles for locomotion; a cached grid is only used to find detours. */
 export class ArenaNavigation {
   constructor(obstacles){this.obstacles=obstacles;this.grids=new Map();this.pathsBuilt=0;}
-  free(p,radius,limit=ARENA_RADIUS){return Math.hypot(p.x,p.z)<=limit+1e-6&&this.obstacles.every(o=>distance(p,o)>=radius+o.radius+EPS);}
-  findFree(p,radius,limit=ARENA_RADIUS,occupied=[]){
+  free(p,radius,limit=ARENA_RADIUS){
+    if(!(Math.hypot(p.x,p.z)<=limit+1e-6))return false;
+    for(let i=0,list=this.obstacles;i<list.length;i++)if(!(distance(p,list[i])>=radius+list[i].radius+EPS))return false;
+    return true;
+  }
+  findFree(p,radius,limit=ARENA_RADIUS,occupied=NO_OCCUPIED){
     const center={x:p.x,z:p.z},d=Math.hypot(p.x,p.z);
     if(d>limit){center.x*=limit/d;center.z*=limit/d;}
-    const available=q=>this.free(q,radius,limit)&&occupied.every(o=>distance(q,o)>=radius+(o.radius??radius)+.12);
-    if(available(center))return center;
+    if(placementFree(this,center,radius,limit,occupied))return center;
     for(let ring=.1;ring<23;ring+=.15)for(let i=0;i<48;i++){
       const a=i*Math.PI/24,q={x:center.x+Math.cos(a)*ring,z:center.z+Math.sin(a)*ring};
-      if(available(q))return q;
+      if(placementFree(this,q,radius,limit,occupied))return q;
     }
     throw new Error('훈련장에 안전한 배치 공간이 없습니다.');
   }

@@ -3,24 +3,30 @@ import { CombatMusicGate } from './combat-music-gate.js';
 const attacks={slash:[[.30,'slash']],attack:[[.48,'slash'],[1.04,'slash']],judgment:[[.2,'jump'],[.86,'slash_heavy'],[1.42,'land']],shieldPush:[[0,'shield_up'],[1.0,'slash_heavy']],
   // 0.3 Chain of Light: the throw starts in the push clip at .55 and lets go at 1.05 (v03/data/light-chain.js).
   chainThrow:[[.55,'shield_up'],[1.05,'slash']]};
+// NO_ENCOUNTERS is only read (a frozen array would make the gate's for-of polymorphic).
+const NO_ENCOUNTERS=[],EQUIP_SOFT=Object.freeze({volume:.5}),LAND_SOFT=Object.freeze({volume:.4});
+// boss()'s tests as module functions (no closure per frame).
+const heardBoss=b=>b.kind!=='elena'||b.engaged||(!b.corpseGone&&b.brain?.hp<=0),livingBoss=boss=>boss.active&&boss.brain.hp>0,scoreBoss=b=>b.kind!=='goblin'&&!b.regularWolfId;
 export class ActionAudio {
   constructor(audio){this.audio=audio;this.reset();}
-  reset(){this.playerKey=null;this.playerTime=0;this.bossStates=new WeakMap();this.musicGate=new CombatMusicGate();this.footDistance=0;this.foot=0;this.charged=false;this.bossDefeated=false;this.combatHold=0;this.heldBoss=false;this.lowHealth=false;}
+  reset(){this.playerKey=null;this.keyCharacter=this.keyPart=undefined;this.keyFor=false;this.playerTime=0;this.bossStates=new WeakMap();this.musicGate=new CombatMusicGate();this.footDistance=0;this.foot=0;this.charged=false;this.bossDefeated=false;this.combatHold=0;this.heldBoss=false;this.lowHealth=false;}
   player(result,dt,{character,position,duration=1,clipTime=result.clipTime??0,strideScale=1,mounted=false}){
     this.audio.listener=position;
-    const archer=character==='archer',key=`${character}:${result.actionId??result.state}`;
+    // The key string is built only when its parts change (the same text as before, compared as before).
+    const part=result.actionId??result.state;
+    if(!this.keyFor||character!==this.keyCharacter||part!==this.keyPart){this.keyFor=true;this.keyCharacter=character;this.keyPart=part;this.keyText=`${character}:${part}`;}
+    const archer=character==='archer',key=this.keyText;
     const changed=key!==this.playerKey,previous=changed?-1:this.playerTime;
-    const cue=(at,name,options)=>{if(previous<at&&clipTime>=at)this.audio.play(name,{position,...options});};
-    if(result.knockedDown){if(result.state==='knockdown')cue(.8,'land');else cue(0,'equip',{volume:.5});}
+    if(result.knockedDown){if(result.state==='knockdown')this.cue(previous,clipTime,position,.8,'land');else this.cue(previous,clipTime,position,0,'equip',EQUIP_SOFT);}
     if(!result.captured&&!result.staggered){
       if(result.actionId!=null){
         if(archer){if(changed&&['attack','moveAttack'].includes(result.state))this.audio.play('bow_draw',{position});if(changed&&result.state==='hit')this.audio.play('player_hit',{position});}
         else {
           if(changed&&result.state==='judgment'&&!this.charged)this.audio.play('charge_ready');
           const holdingShield=result.state==='shieldPush'&&(result.shieldPending||result.guarding);
-          for(const [at,name] of attacks[result.state]??[])if(!holdingShield||name==='shield_up')cue(at,name);
+          for(const [at,name] of attacks[result.state]??[])if(!holdingShield||name==='shield_up')this.cue(previous,clipTime,position,at,name);
         }
-        if(result.state==='dodge'){cue(0,'roll');cue(duration*.75,'land',{volume:.4});}
+        if(result.state==='dodge'){this.cue(previous,clipTime,position,0,'roll');this.cue(previous,clipTime,position,duration*.75,'land',LAND_SOFT);}
       }
       if(archer&&changed&&result.state==='death')this.audio.play('death');
       if(result.moving&&!mounted){const stride=.85*strideScale;this.footDistance+=result.speed*(result.movementDt??dt);if(this.footDistance>=stride){this.footDistance%=stride;const surface=character==='warrior-v5'?'cave_':character==='warrior-v4'?'forest_':'';this.audio.play(`foot_${surface}${this.foot++%3}`,{position});}}
@@ -29,22 +35,29 @@ export class ActionAudio {
     if(result.chargeProgress>=1&&!this.charged)this.audio.play('charge_ready');
     this.charged=result.chargeProgress>=1;this.playerKey=key;this.playerTime=clipTime;
   }
+  // A clip cue crossed this frame (was a closure made every frame).
+  cue(previous,clipTime,position,at,name,options){if(previous<at&&clipTime>=at)this.audio.play(name,{position,...options});}
   boss(encounter,dt){
-    const bosses=(encounter?.encounters??(encounter?[encounter]:[])).filter(b=>b.kind!=='elena'||b.engaged||(!b.corpseGone&&b.brain?.hp<=0));
-    const fighting=this.musicGate.update(encounter?.active?bosses:[]),living=fighting.length>0;
-    const surviving=bosses.some(boss=>boss.active&&boss.brain.hp>0);
-    const alive=!encounter?.active||encounter.playerHp>0,bossAlive=fighting.some(b=>b.kind!=='goblin'&&!b.regularWolfId);
+    // bosses: one list per router, refilled each frame and emptied at the end (it holds the map's foes);
+    // pop() keeps its capacity (length=0 would drop it and regrow it every frame).
+    const source=encounter?.encounters??(encounter?[encounter]:NO_ENCOUNTERS),bosses=this.heard??=[];while(bosses.length)bosses.pop();
+    for(let i=0;i<source.length;i++)if(heardBoss(source[i]))bosses.push(source[i]);
+    const fighting=this.musicGate.update(encounter?.active?bosses:NO_ENCOUNTERS),living=fighting.length>0;
+    const surviving=bosses.some(livingBoss);
+    const alive=!encounter?.active||encounter.playerHp>0,bossAlive=fighting.some(scoreBoss);
     this.audio.setBossContext?.(fighting);
     if(encounter?.active&&living){this.combatHold=2.5;this.heldBoss=bossAlive;}else this.combatHold=Math.max(0,this.combatHold-dt);
-    if(this.audio.setCombat)this.audio.setCombat({active:!!encounter?.active&&this.combatHold>0,boss:this.heldBoss,alive});
+    // GameAudio.setCombat reads the three values at once: one object per router, refilled.
+    if(this.audio.setCombat){const state=this.combatState??={active:false,boss:false,alive:true};state.active=!!encounter?.active&&this.combatHold>0;state.boss=this.heldBoss;state.alive=alive;this.audio.setCombat(state);}
     else this.audio.setBossMusic?.(!!encounter?.active&&bossAlive&&alive);
     const health=(encounter?.playerHp??1)/(encounter?.playerMaxHp||1);
     if(encounter?.active&&alive&&health<=.25&&!this.lowHealth){this.audio.play('low_health');this.lowHealth=true;}
     if(health>.3||!alive)this.lowHealth=false;
-    if(!encounter?.active)return;
+    if(!encounter?.active){while(bosses.length)bosses.pop();return;}
     for(const boss of bosses)if(boss.active)this.bossMotion(boss,dt);
     if(bosses.length&&!surviving&&alive&&!this.bossDefeated){this.audio.play('victory');this.bossDefeated=true;}
     if(surviving)this.bossDefeated=false;
+    while(bosses.length)bosses.pop();
   }
   bossMotion(encounter,dt){
     let memory=this.bossStates.get(encounter);
@@ -73,7 +86,7 @@ export class ActionAudio {
       if(previous<at&&b.time>=at)this.audio.play(encounter.kind==='goblin'?'slash':'slash_heavy',{position,rate:encounter.kind==='goblin'?1.12:.72,volume:encounter.kind==='goblin'?.45:.8});
       if(b.state==='Skill_02'&&encounter.grab?.holding)for(const phase of [.3,.55,.78])if(previous<duration*phase&&b.time>=duration*phase)this.audio.play('slash_heavy',{position,rate:.65,volume:.6});
     }
-    if(['move','approach'].includes(b.mode)){memory.feet+=dt;if(memory.feet>.38){memory.feet%=.38;this.audio.play(`foot_${this.foot++%3}`,{position,volume:encounter.kind==='goblin'?.4:1.7,rate:encounter.kind==='goblin'?1.15:.65});}}
+    if(b.mode==='move'||b.mode==='approach'){memory.feet+=dt;if(memory.feet>.38){memory.feet%=.38;this.audio.play(`foot_${this.foot++%3}`,{position,volume:encounter.kind==='goblin'?.4:1.7,rate:encounter.kind==='goblin'?1.15:.65});}}
     else memory.feet=0;
     if(b.mode==='down'&&previous<duration*.45&&phase>=.45)this.audio.play('land',{position,rate:.65});
     if(b.mode==='recover'&&previous<duration*.4&&phase>=.4)this.audio.play('equip',{position,rate:.7,volume:.6});

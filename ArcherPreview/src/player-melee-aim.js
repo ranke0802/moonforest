@@ -63,7 +63,8 @@ export class PlayerMeleeAim{
  }
  reset(){this.restore();this.action=null;this.target=this.candidate=null;this.pitch=this.yaw=this.extension=0;this.lastPitch=this.lastYaw=this.lastExtension=0;this.lastError=this.lastNeckError=null;this.resetFit();}
  resetFit(){this.fitReady=false;this.fitClock=0;this.lastWideTime=-Infinity;this.wideMissed=false;this.fitPitch=this.fitYaw=this.fitExtension=0;this.fullFitCount=this.localFitCount=0;}
- restore(){for(const arm of Object.values(this.arms))if(arm&&(arm.changed||arm.elbow?.changed)){if(arm.changed)arm.node.rotationQuaternion.copyFrom(arm.original);if(arm.elbow?.changed){arm.elbow.node.rotationQuaternion.copyFrom(arm.elbow.original);arm.elbow.changed=false;}arm.changed=false;for(const node of arm.branch){node.markAsDirty();node.computeWorldMatrix();}}}
+ // for-in over the two arms (Object.values made an array, twice per frame).
+ restore(){const arms=this.arms;for(const side in arms){const arm=arms[side];if(arm&&(arm.changed||arm.elbow?.changed)){if(arm.changed)arm.node.rotationQuaternion.copyFrom(arm.original);if(arm.elbow?.changed){arm.elbow.node.rotationQuaternion.copyFrom(arm.elbow.original);arm.elbow.changed=false;}arm.changed=false;for(const node of arm.branch){node.markAsDirty();node.computeWorldMatrix();}}}}
  begin(result,player,target,chapterMelee=false){
   if(result.actionId===this.action)return;
   this.action=result.actionId;this.pitch=this.yaw=this.extension=0;

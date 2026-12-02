@@ -1,3 +1,47 @@
+import {Animatable,Animation,AnimationGroup,Quaternion,RuntimeAnimation,Vector3} from '@babylonjs/core';
+// group.goToFrame(frame,true) without Babylon's new Quaternion/Vector3 per LINEAR channel and frame (Quaternion.Slerp,
+// Vector3.Lerp): the same *ToRef math into one module scratch per type. RuntimeAnimation.setValue copies the value
+// into the runtime's own currentValue (or blends from it) before returning, so no channel keeps the scratch.
+const GROUP_SEEK=AnimationGroup.prototype.goToFrame,ANIMATABLE_SEEK=Animatable.prototype.goToFrame,RUNTIME_SEEK=RuntimeAnimation.prototype.goToFrame;
+const SLERP=Animation.prototype.quaternionInterpolateFunction,LERP=Animation.prototype.vector3InterpolateFunction,ROTATION=new Quaternion(),TRANSLATION=new Vector3();
+const attackClip=state=>state==='attack'||state==='moveAttack';
+// RuntimeAnimation.goToFrame + Animation._interpolate (Babylon 9.31); anything but LINEAR quaternion/vector3 keys in
+// CYCLE/CONSTANT/YOYO goes to Babylon's own code.
+function seekChannel(runtime,frame,weight){
+  const animation=runtime._animation,state=runtime._animationState,loop=state.loopMode,quaternion=animation.dataType===Animation.ANIMATIONTYPE_QUATERNION;
+  if(runtime.goToFrame!==RUNTIME_SEEK||(quaternion?animation.quaternionInterpolateFunction!==SLERP:animation.dataType!==Animation.ANIMATIONTYPE_VECTOR3||animation.vector3InterpolateFunction!==LERP)||animation._coreAnimation||animation._easingFunction||!(loop===1||loop===4||loop===2&&!(state.repeatCount>0))){runtime.goToFrame(frame,weight);return;}
+  const keys=animation.getKeys(),last=keys.length-1;
+  if(frame<keys[0].frame)frame=keys[0].frame;else if(frame>keys[last].frame)frame=keys[last].frame;
+  const events=runtime._events;
+  if(events.length)for(let i=0;i<events.length;i++)if(!events[i].onlyOnce)events[i].isDone=events[i].frame<frame;
+  runtime._currentFrame=frame;
+  let key=state.key,value;
+  while(key>=0&&frame<keys[key].frame)--key;
+  while(key+1<=last&&frame>=keys[key+1].frame)++key;
+  state.key=key;
+  if(key<0||key+1>last){value=keys[key<0?0:last].value;if(typeof value==='function')value=value();}
+  else{
+    const a=keys[key],b=keys[key+1];
+    // STEP, cubic tangents, eased or computed keys: Babylon's own interpolation (the same key is found again).
+    if(a.interpolation===1||a.outTangent!==undefined&&b.inTangent!==undefined||a.easingFunction||typeof a.value==='function'||typeof b.value==='function')value=animation._interpolate(frame,state);
+    else{animation._key=key;const t=(frame-a.frame)/(b.frame-a.frame);value=quaternion?Quaternion.SlerpToRef(a.value,b.value,t,ROTATION):Vector3.LerpToRef(a.value,b.value,t,TRANSLATION);}
+  }
+  runtime.setValue(value,weight);
+}
+// AnimationGroup.goToFrame + Animatable.goToFrame (Babylon 9.31). A replaced goToFrame (a test probe) keeps its own call.
+function seekGroup(group,frame){
+  if(group.goToFrame!==GROUP_SEEK){group.goToFrame(frame,true);return;}
+  if(!group.isStarted)return;
+  const animatables=group.animatables;
+  for(let a=0;a<animatables.length;a++){
+    const animatable=animatables[a],runtimes=animatable._runtimeAnimations;
+    if(animatable.goToFrame!==ANIMATABLE_SEEK){animatable.goToFrame(frame,true);continue;}
+    if(runtimes[0]){const fps=runtimes[0].animation.framePerSecond;animatable._frameToSyncFromJump=animatable._frameToSyncFromJump??runtimes[0].currentFrame;const delay=animatable.speedRatio===0?0:(((frame-animatable._frameToSyncFromJump)/fps)*1000)/animatable.speedRatio;animatable._manualJumpDelay=-delay;}
+    for(let r=0;r<runtimes.length;r++)seekChannel(runtimes[r],frame,animatable.weight);
+    animatable._goToFrame=frame;
+  }
+}
+
 /** Cross-fades authored full-body clips. Moving attacks already contain the walking leg cycle. */
 export class CharacterAnimator {
   constructor(groups, names, {bindingCacheSize=0,prewarmBindings=false}={}) {
@@ -155,6 +199,8 @@ export class CharacterAnimator {
         entry.appliedWeight=undefined;entry.controlled=false;entry.freezeOnExit=false;entry.actionId=null;
       }
       else entry=this.startBindings(group,loop,{ group, weight: previous === null ? 1 : 0, target: 1, clipTime: 0, blendDuration });
+      // update() iterates active values (entry.state), not [state, entry] pairs.
+      entry.state=state;
       this.active.set(state, entry);
     }
     if(this.retainBindings&&previous===null)entry.weight=1;
@@ -173,7 +219,8 @@ export class CharacterAnimator {
   update(dt) {
     dt = Number.isFinite(dt) ? Math.max(0, dt) : 0;
     let totalWeight = 0;
-    for (const [state, entry] of this.active) {
+    for (const entry of this.active.values()) {
+      const state=entry.state;
       const step = dt / Math.max(.001, entry.blendDuration);
       entry.weight = entry.target > entry.weight ? Math.min(entry.target, entry.weight + step) : Math.max(entry.target, entry.weight - step);
       if (entry.weight <= 0 && entry.target === 0) {
@@ -183,20 +230,21 @@ export class CharacterAnimator {
       totalWeight += entry.weight;
     }
     const current = this.active.get(this.current);
-    for (const [state, entry] of this.active) {
+    for (const entry of this.active.values()) {
+      const state=entry.state;
       if(this.retainBindings&&entry.weight<=0&&entry.target===0)continue;
       // Interrupted fades can leave three groups active. Never mix the rest pose into that gap.
       if (totalWeight > 0) entry.weight /= totalWeight;
       if(entry.appliedWeight!==entry.weight){entry.group.setWeightForAllAnimatables(entry.weight);entry.appliedWeight=entry.weight;}
       const duration = this.durations[state];
-      const sharedAttack = state !== this.current && ['attack', 'moveAttack'].includes(state) && ['attack', 'moveAttack'].includes(this.current) && entry.actionId === this.actionId && current.controlled;
+      const sharedAttack = state !== this.current && attackClip(state) && attackClip(this.current) && entry.actionId === this.actionId && current.controlled;
       if (sharedAttack) entry.clipTime = current.clipTime / this.durations[this.current] * duration;
       // Only the current finite action gets an authoritative sampled time each update.
       else if ((!entry.controlled || state !== this.current) && !(entry.freezeOnExit && state !== this.current)) entry.clipTime += dt * entry.timeScale;
       entry.clipTime = entry.loop && duration > 0 ? entry.clipTime % duration : Math.min(duration, Math.max(0, entry.clipTime));
       const phase = duration > 0 ? entry.clipTime / duration : 0;
       // useWeight=true is essential: otherwise goToFrame bypasses the cross-fade.
-      entry.group.goToFrame(entry.group.from + phase * (entry.group.to - entry.group.from), true);
+      seekGroup(entry.group,entry.group.from + phase * (entry.group.to - entry.group.from));
     }
   }
   inspectBindingCache(){

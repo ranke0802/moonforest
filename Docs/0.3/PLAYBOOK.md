@@ -78,6 +78,7 @@ done < "$3"; echo "COMPLETE $(grep -c . "$2")"
 - 시간 창(2초 등)을 쓰는 로직의 시험은 창 경계에 걸친다. 넉넉히 돌리거나 경계를 계산한다.
 - 프레임 핫패스에서 할당 금지, 새 Engine/Scene/루프 금지, 플레이어가 보는 문구는 5개 언어(`tests/v03-i18n.test.js`).
 - 수명: 맵 단위 객체를 장면 단위 객체가 붙잡지 않게. 취소 오류는 `stacklessError()`.
+- **Babylon을 올릴 때는 `tests/enemy-frame-reuse.test.js`를 반드시 돌린다.** `animation.js`의 `seekChannel`, `cinematic-scene-host.js`의 `evaluateLinear`는 9.31의 `RuntimeAnimation._setValue`가 받은 값을 곧바로 복사한다는 동작에 기대어 보간 결과를 작업 변수 하나에 쓴다(2026-12-02, 적 애니메이터 할당 정리).
 - `world-limits.js`의 `ARENA_RADIUS`·`VILLAGE_MAP`은 현재 맵에 묶인 live binding이다. 다른 맵 것을 미리 계산하려면 인자로 빼야 한다.
 - 준비 작업(`createBossPreparation`)은 플레이 중 1.5ms/프레임 규칙. 맵 이동이 가려진 동안은 `coverPreparation()`이 잡혀 있어 프레임을 기다리지 않는다.
 

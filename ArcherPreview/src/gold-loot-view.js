@@ -13,6 +13,8 @@ export function createGoldLootView(scene,host,{visibleAt=()=>true}={}) {
   // after preparing released the shader again, and the first real drop built
   // it in its own frame (25-106 ms frames at a kill on a phone, 2026-11-20).
   let disposed=false,preparing=null,activePreparation=null,keeper=null;
+  // sync(): the stamp of the current call and its per-pile step (made once per view).
+  let syncStamp=0;const dropUnlisted=(record,id)=>{if(record.listed!==syncStamp){remove(record);records.delete(id);}};
   const preparationState={status:'idle',runs:0,checks:0,geometryBindings:0,lastDurationMs:null,error:null};
   function remove(record){record.root.dispose(false,false);record.label.remove();}
   function coin(name,parent,index){
@@ -67,8 +69,10 @@ export function createGoldLootView(scene,host,{visibleAt=()=>true}={}) {
     inspect(){return {...preparationState,error:preparationState.error?{...preparationState.error}:null};},
     sync(drops){
       if(disposed||scene.isDisposed)return;
-      const ids=new Set(drops.map(d=>d.id));
-      for(const [id,record] of records)if(!ids.has(id)){remove(record);records.delete(id);}
+      // Every frame: piles of listed drops carry this sync's stamp; the others go as before (was a new Set,
+      // an id array and a [id,record] array per pile per frame).
+      const stamp=++syncStamp;for(let i=0;i<drops.length;i++){const listed=records.get(drops[i].id);if(listed)listed.listed=stamp;}
+      records.forEach(dropUnlisted);
       for(const drop of drops){
         let record=records.get(drop.id);
         if(!record){
@@ -79,7 +83,9 @@ export function createGoldLootView(scene,host,{visibleAt=()=>true}={}) {
         }
         record.drop=drop;
         record.root.setEnabled(visibleAt(drop.position));
-        const label=`${drop.amount} G`;if(record.label.textContent!==label)record.label.textContent=label;
+        // The label text is rebuilt only when the amount changed (the same text as before).
+        if(record.labelText===undefined||record.labelAmount!==drop.amount){record.labelAmount=drop.amount;record.labelText=`${drop.amount} G`;}
+        const label=record.labelText;if(record.label.textContent!==label)record.label.textContent=label;
         if(!record.settled){const t=Math.min(1,drop.age/.6),origin=drop.origin??drop.position,travel=1-(1-t)*(1-t),bounce=!drop.origin?Math.sin(t*Math.PI)*.38:t<.72?Math.sin(Math.PI*t/.72)*.38:Math.sin(Math.PI*(t-.72)/.28)*.075;record.root.position.set(origin.x+(drop.position.x-origin.x)*travel,origin.y+(drop.position.y-origin.y)*travel+bounce,origin.z+(drop.position.z-origin.z)*travel);if(t===1){record.settled=true;record.root.freezeWorldMatrix();for(const mesh of record.root.getChildMeshes())mesh.freezeWorldMatrix();}}
       }
     },

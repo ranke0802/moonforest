@@ -51,6 +51,9 @@ function makeManager(scene,onDisposed=null){
  const engine=scene.getEngine(),entries=new Map(),profiles=new Float32Array(128),profileIds=new Map(),rootScales=new Map();
  let normalMaterial=null,target=null,post=null,camera=null,cameraDispose=null,attached=false,normalDepthView=null,mainDepthView=null,disposed=false,rendering=false,normalFrames=0,resourceCycles=0;
  const active=[],keys=new Map();
+ // collect()'s per-entry test, made once per manager: Map.forEach instead of for-of over [mesh,value]
+ // entries (an array per NPC mesh per frame); active is emptied with pop() (keeps its capacity).
+ const collectEntry=(value,mesh)=>{if(!mesh.isDisposed()&&mesh.isEnabled()&&mesh.isVisible&&mesh.visibility>0&&value.look.interior&&value.look.interiorStrength>0&&(!scene.activeCamera||mesh.layerMask&scene.activeCamera.layerMask)&&actorIntersectsCamera(mesh,scene))active.push(mesh);};
  const maximumProfiles=Math.min(64,Math.max(2,(engine.getCaps().maxFragmentUniformVectors??128)-12));
  const size=()=>({width:Math.max(1,engine.getRenderWidth(true)),height:Math.max(1,engine.getRenderHeight(true))});
  const samplesFor=nextCamera=>Math.min(engine.getCaps().maxMSAASamples??1,Math.max(1,nextCamera?._postProcesses?.find(value=>value&&value!==post)?.samples??(engine.getCreationOptions?.().antialias?4:1)));
@@ -118,8 +121,8 @@ function makeManager(scene,onDisposed=null){
   try{const wasAttached=attached;post.activate(camera,null,true);engine.clear(scene.clearColor,true,true,!!engine.isStencilEnable);engine.restoreDefaultFramebuffer();if(!wasAttached)detach();}catch(error){console.warn('[NPC ink] warm-up skipped',error);}
  }
  function collect(){
-  if(disposed)return;active.length=0;
-  for(const [mesh,value]of entries)if(!mesh.isDisposed()&&mesh.isEnabled()&&mesh.isVisible&&mesh.visibility>0&&value.look.interior&&value.look.interiorStrength>0&&(!scene.activeCamera||mesh.layerMask&scene.activeCamera.layerMask)&&actorIntersectsCamera(mesh,scene))active.push(mesh);
+  if(disposed)return;while(active.length)active.pop();
+  entries.forEach(collectEntry);
   const s=size(),old=target?.getSize();
   // Retain only one camera/size/sample set. Replacing a size also releases the
   // postprocess SDK texture cache, rather than retaining old-size inputs.

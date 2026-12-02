@@ -9,6 +9,21 @@ import {sceneryDistanceRange as cinematicSceneryRange} from './scenery-distance-
 
 export function cellKey(x,z,size=16){return `${Math.floor(x/size)}:${Math.floor(z/size)}`;}
 
+// updateShadows' per-record step (this = VillageVisibility); shadowChanged is the loop's running 'changed'.
+function syncShadowState(distanceFade,record){
+  const states=this.shadowState,fade=distanceFade*(record.chestOpening?.state?.coverage??1);
+  let state=states.get(record);
+  if(!state){state={meshes:[],fade:NaN,fogVisible:null,kind:null};states.set(record,state);this.shadowChanged=true;}
+  const visible=record.fogVisible!==false,meshes=record.meshes;
+  if(state.fade!==fade||state.fogVisible!==visible||state.kind!==record.placement.kind||state.meshes.length!==meshes.length)this.shadowChanged=true;
+  if(visible)for(let i=0;i<meshes.length;i++){
+    const mesh=meshes[i];
+    if(state.meshes[i]!==mesh||(mesh.instancedBuffers&&mesh.instancedBuffers[shadowFadeAttribute]!==fade))this.shadowChanged=true;
+  }
+  if(this.shadowChanged){state.meshes.length=meshes.length;for(let i=0;i<meshes.length;i++)state.meshes[i]=meshes[i];}
+  state.fade=fade;state.fogVisible=visible;state.kind=record.placement.kind;
+}
+
 // Coarse CPU rejection complements Babylon's per-instance frustum culling.
 // Decisions include each cell's full bounds, never its center alone.
 export class VillageVisibility {
@@ -63,7 +78,8 @@ export class VillageVisibility {
     this.updateShadows(dt);
     const moved=Vector3.DistanceSquared(this.camera,camera)>1;
     const transform=this.world.camera.getTransformationMatrix();
-    const turned=!this.view||transform.m.some((n,i)=>Math.abs(n-this.view[i])>.0001);
+    let turned=!this.view;
+    if(!turned)for(let i=0,m=transform.m,view=this.view;i<m.length;i++)if(Math.abs(m[i]-view[i])>.0001){turned=true;break;}
     const range=cinematicSceneryRange(this.world,this.touch)?.cellCull??(this.world.villageOverview?(this.world.plains?420:260):plainsRenderRange(this.world,this.touch).cellCull);
     // Frame guard (touch): small ground detail beyond this distance is not drawn.
     const detailRange=this.world.detailCullRange>0?this.world.detailCullRange:Infinity;
@@ -74,14 +90,15 @@ export class VillageVisibility {
     for(const cell of this.cells.values()){
       const distance=Vector3.Distance(camera,cell.center)-cell.radius;
       // Generous frustum margin prevents camera motion from revealing empty cells.
-      const inFrustum=this.planes.every(p=>p.dotCoordinate(cell.center)>=-cell.radius-5);
+      // Loops rather than every()/some() closures: this runs for every cell while the camera moves.
+      let inFrustum=true;for(let i=0,planes=this.planes;i<planes.length;i++)if(!(planes[i].dotCoordinate(cell.center)>=-cell.radius-5)){inFrustum=false;break;}
       const active=distance<range&&inFrustum;
       if(active!==cell.active){for(const r of cell.records){r.cellActive=active;r.root.setEnabled(caveFogRootEnabled(r));}cell.active=active;}
       const detailFar=distance>detailRange;
       if(detailFar!==(cell.detailFar===true)){cell.detailFar=detailFar;for(const r of cell.records)if(r.placement.kind==='ground-detail'){r.detailCulled=detailFar;r.root.setEnabled(caveFogRootEnabled(r));}}
       if(active){activeCells++;for(const r of cell.records)if(r.meshes.length&&!r.occluded&&r.detailCulled!==true&&r.fogVisible!==false&&r.authoredSuppressed!==true)activeInstances++;}
     }
-    Object.assign(this.stats,{activeCells,activeInstances});
+    this.stats.activeCells=activeCells;this.stats.activeInstances=activeInstances;
   }
   updateShadows(dt){
     const active=this.shadowFade.update(dt);
@@ -89,20 +106,10 @@ export class VillageVisibility {
     // identical caster set instead of rebuilding it and writing every static
     // instance attribute again. Inspect mutable mesh lists/attributes so live
     // placement edits and a late geometry installation are observed immediately.
-    const states=this.shadowState;let changed=!this.shadowStateReady||states.size!==active.size;
-    for(const [record,distanceFade]of active){
-      const fade=distanceFade*(record.chestOpening?.state?.coverage??1);
-      let state=states.get(record);
-      if(!state){state={meshes:[],fade:NaN,fogVisible:null,kind:null};states.set(record,state);changed=true;}
-      const visible=record.fogVisible!==false,meshes=record.meshes;
-      if(state.fade!==fade||state.fogVisible!==visible||state.kind!==record.placement.kind||state.meshes.length!==meshes.length)changed=true;
-      if(visible)for(let i=0;i<meshes.length;i++){
-        const mesh=meshes[i];
-        if(state.meshes[i]!==mesh||(mesh.instancedBuffers&&mesh.instancedBuffers[shadowFadeAttribute]!==fade))changed=true;
-      }
-      if(changed){state.meshes.length=meshes.length;for(let i=0;i<meshes.length;i++)state.meshes[i]=meshes[i];}
-      state.fade=fade;state.fogVisible=visible;state.kind=record.placement.kind;
-    }
+    const states=this.shadowState;this.shadowChanged=!this.shadowStateReady||states.size!==active.size;
+    // forEach with a module callback (for-of over Map entries made an array per record per frame).
+    active.forEach(syncShadowState,this);
+    let changed=this.shadowChanged;
     if(states.size!==active.size)for(const record of states.keys())if(!active.has(record))states.delete(record);
     this.shadowStateReady=true;
     if(!changed){this.stats.shadowUpdateSkips=(this.stats.shadowUpdateSkips??0)+1;return;}
@@ -115,13 +122,13 @@ export class VillageVisibility {
       const fade=states.get(r).fade;
       if(r.fogVisible===false)continue;
       if(!this.castRecords.has(r)){r.shadowCaster=true;r.root.setEnabled(caveFogRootEnabled(r));this.castRecords.add(r);}
-      if(['building','tree','tower','landmark'].includes(r.placement.kind))major++;
+      const kind=r.placement.kind;if(kind==='building'||kind==='tree'||kind==='tower'||kind==='landmark')major++;
       if(fade<1)fading++;
       for(const mesh of r.meshes){if(mesh.instancedBuffers)mesh.instancedBuffers[shadowFadeAttribute]=fade;next.add(mesh);}
     }
     for(const m of this.cast)if(!next.has(m))this.world.shadows.removeShadowCaster(m,false);
     for(const m of next)if(!this.cast.has(m)){markStaticShadowCaster(m);this.world.shadows.addShadowCaster(m,false);}
-    this.shadowScratch=this.cast;this.cast=next;Object.assign(this.stats,{shadowCasters:next.size,majorShadowCasters:major,fadingShadows:fading});
+    this.shadowScratch=this.cast;this.cast=next;this.stats.shadowCasters=next.size;this.stats.majorShadowCasters=major;this.stats.fadingShadows=fading;
   }
   dispose(){this.occlusion.dispose();for(const m of this.cast)this.world.shadows.removeShadowCaster(m,false);this.cast.clear();for(const r of this.castRecords)r.shadowCaster=false;this.castRecords.clear();this.shadowFade.clear();this.shadowState.clear();}
 }

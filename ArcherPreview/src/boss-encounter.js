@@ -1,6 +1,6 @@
 import {trackFirstPersonFoe} from './first-person-surface.js';
 import {initializeVillageKtx2} from './village-ktx2.js';
-import { Color3, SceneLoader, StandardMaterial, TransformNode, Vector3, VertexBuffer } from '@babylonjs/core';
+import { Color3, Matrix, SceneLoader, StandardMaterial, TransformNode, Vector3, VertexBuffer } from '@babylonjs/core';
 import { CharacterAnimator } from './animation.js';
 import { attachCharacterOutlines, attachCharacterOutlinesAsync, isRuntimeOutline } from './character-outlines.js';
 import { applyMonsterToon } from './monster-toon.js';
@@ -33,10 +33,14 @@ const capPosition=p=>{
   const limit=enemyLimitAt(p),distance=Math.hypot(p.x,p.z);
   if(distance>limit){p.x*=limit/distance;p.z*=limit/distance;}
 };
-function rootSample(config,name,time){
-  const c=config.catalog.find(c=>c.name===name),f=Math.min(c.rootTrack.length-1,Math.max(0,time*c.fps));
-  const i=Math.floor(f),j=Math.min(i+1,c.rootTrack.length-1),t=f-i;
-  return c.rootTrack[i].map((v,k)=>v+(c.rootTrack[j][k]-v)*t);
+const isDowned=mode=>mode==='down'||mode==='recover',isMoving=mode=>mode==='move'||mode==='approach';
+const clipNamed=(catalog,name)=>{for(let i=0;i<catalog.length;i++)if(catalog[i].name===name)return catalog[i];};
+// Written into out (the caller's buffer that is not this.lastRoot).
+function rootSample(config,name,time,out){
+  const c=clipNamed(config.catalog,name),f=Math.min(c.rootTrack.length-1,Math.max(0,time*c.fps));
+  const i=Math.floor(f),j=Math.min(i+1,c.rootTrack.length-1),t=f-i,a=c.rootTrack[i],b=c.rootTrack[j];
+  for(let k=0;k<a.length;k++){const v=a[k];out[k]=v+(b[k]-v)*t;}
+  out.length=a.length;return out;
 }
 
 export class BossEncounter {
@@ -238,7 +242,7 @@ export class BossEncounter {
     // During the witch's 5.2 s death animation and hold the opacity is exactly
     // one: avoid repeated SDK property writes and calculate the eased fade once.
     const opacity=this.death.opacity;
-    for(const [mesh,visibility] of this.deathVisibility){const next=visibility*opacity;if(mesh.visibility!==next)mesh.visibility=next;}
+    for(let i=0;i<this.deathVisibility.length;i++){const pair=this.deathVisibility[i],mesh=pair[0],next=pair[1]*opacity;if(mesh.visibility!==next)mesh.visibility=next;}
     if(opacity<1&&!this.deathShadowsRemoved){
       // Request the opt-in probe before the first transparent draw. It neither
       // modifies the fade nor delays the animation when diagnostics are off.
@@ -257,7 +261,8 @@ export class BossEncounter {
   // Actor movement may need a larger environment envelope than its combat body.
   // Player sight, weapon contact and dodge collisions still use world navigation.
   get movementNavigation(){return this.world.navigation;}
-  movementPlan(player){const reach=this.kind==='bear'&&this.bearSize?bearApproachDistances(this.bearSize,playerDimensions(player).moveRadius):null;return {target:player.position,stopDistance:reach?(this.brain.mode==='approach'?reach.grab:reach.normal):this.stopDistance};}
+  // One plan per encounter, rewritten each call: update() reads it at once; wolf, elena and monster-territory return it unchanged.
+  movementPlan(player){const reach=this.kind==='bear'&&this.bearSize?bearApproachDistances(this.bearSize,playerDimensions(player).moveRadius):null,plan=this.bossPlan??={target:null,stopDistance:0};plan.target=player.position;plan.stopDistance=reach?(this.brain.mode==='approach'?reach.grab:reach.normal):this.stopDistance;return plan;}
   contactSeparation(){const dimensions=playerDimensions(this.player);return this.dodgeContactClearance?dodgeSeparation(this,dimensions):this.radius+(this.kind==='bear'&&this.bearSize?dimensions.moveRadius:dimensions.standingClearance);}
   motionSpec(name){return BOSS_BY_NAME[name];}
   attackRange(spec){return bossAttackRange(spec)*(this.bearSize?.attackRangeScale??1);}
@@ -267,7 +272,7 @@ export class BossEncounter {
   attackBodyContact(event){return this.kind==='bear'&&this.bearSize?this.bearCombatContact?.contact(event,this.player)===true:true;}
   applyMotionRoot(root){
     if(this.kind==='bear'&&this.bearSize&&this.brain.mode==='evade'&&this.brain.state==='Backflip'){if(this.motionRootTravel!==false)this.bearLocomotion?.backflip();return;}
-    if(this.motionRootTravel!==false&&this.lastSerial===this.brain.serial&&this.lastRoot&&['attack','evade'].includes(this.brain.mode)&&!this.brain.stagger){
+    if(this.motionRootTravel!==false&&this.lastSerial===this.brain.serial&&this.lastRoot&&(this.brain.mode==='attack'||this.brain.mode==='evade')&&!this.brain.stagger){
       const x=(root[0]-this.lastRoot[0])*this.config.scale,z=(root[2]-this.lastRoot[2])*this.config.scale,yaw=this.actor.rotation.y;
       this.actor.position.x+=x*Math.cos(yaw)+z*Math.sin(yaw);this.actor.position.z+=z*Math.cos(yaw)-x*Math.sin(yaw);
     }
@@ -363,9 +368,10 @@ export class BossEncounter {
     this.bearCombatContact?.restore();
     if(this.brain.hp<=0){this.updateDeath(dt);if(this.corpseGone)return;}
     this.dt=dt;this.player=player;
-    const beforeMove=this.actor.position.clone(),navigation=this.movementNavigation;
+    // Per-encounter scratch (beforeMove, direction, travel, motion options, root samples): read only within this frame's calls.
+    const beforeMove=(this.updateFrom??=new Vector3()).copyFrom(this.actor.position),navigation=this.movementNavigation;
     if(this.ownsCombat)this.combat.update(dt,player,this.onDamage);
-    const direction=player.position.subtract(this.actor.position);direction.y=0;const distance=direction.length();
+    const direction=player.position.subtractToRef(this.actor.position,this.updateDirection??=new Vector3());direction.y=0;const distance=direction.length();
     const blocked=this.world.navigation&&(this.motionRootTravel!==false||this.brain.mode!=='attack')&&!this.world.navigation.segmentClear(this.actor.position,player.position,0,true);
     const available=!this.combat.grabOwner||this.combat.grabOwner===this;
     const bearReach=this.kind==='bear'&&this.bearSize?bearApproachDistances(this.bearSize,playerDimensions(player).moveRadius):null;
@@ -374,31 +380,35 @@ export class BossEncounter {
     const brainDistance=bearReach?distance+(this.brain.mode==='approach'?1.9-bearReach.grabTrigger:2.65-bearReach.normalTrigger):distance;
     const result=this.brain.update(dt,blocked?Math.max(3.8,distance):brainDistance,this.playerAlive&&available&&(!this.grab.active||this.grab.holding));this.pendingEvents=result.events;
     const motion=this.movementPlan(player,result,distance),target=motion.target;
-    const canTravel=result.speed>0&&this.brain.hp>0&&!['down','recover','dead'].includes(this.brain.mode)&&!this.combat.grabOwner;
+    const canTravel=result.speed>0&&this.brain.hp>0&&!(isDowned(this.brain.mode)||this.brain.mode==='dead')&&!this.combat.grabOwner;
     const waypoint=canTravel&&!motion.direct?navigation?.steer(this.actor.position,target,this.radius,this.routeState??={},dt):null;
-    const travel=new Vector3((waypoint??target).x-this.actor.position.x,0,(waypoint??target).z-this.actor.position.z);
+    const travel=(this.travelVector??=new Vector3()).set((waypoint??target).x-this.actor.position.x,0,(waypoint??target).z-this.actor.position.z);
     const travelDistance=Math.hypot(target.x-this.actor.position.x,target.z-this.actor.position.z);
     if(this.brain.mode==='evade')this.showDefense('evade');
-    if(!this.knockTurn&&(['idle','move','approach'].includes(this.brain.mode)||this.lastSerial!==this.brain.serial)){
-      if(!this.grab.active&&!['down','recover'].includes(this.brain.mode)&&!(this.brain.hp<=0&&this.death.holdPose)&&distance>.01){const facing=['move','approach'].includes(this.brain.mode)?travel:direction;this.actor.rotation.y=Math.atan2(facing.x,facing.z);}
+    if(!this.knockTurn&&(this.brain.mode==='idle'||isMoving(this.brain.mode)||this.lastSerial!==this.brain.serial)){
+      if(!this.grab.active&&!isDowned(this.brain.mode)&&!(this.brain.hp<=0&&this.death.holdPose)&&distance>.01){const facing=isMoving(this.brain.mode)?travel:direction;this.actor.rotation.y=Math.atan2(facing.x,facing.z);}
     }
     if(this.knockTurn){
       const turn=this.knockTurn;turn.elapsed=Math.min(.15,turn.elapsed+Math.max(0,dt));
       const t=turn.elapsed/.15;this.actor.rotation.y=turn.start+turn.delta*t*t*(3-2*t);
       if(t>=1)this.knockTurn=null;
     }
-    if(!this.impactFlight&&result.speed&&travelDistance>motion.stopDistance&&travel.lengthSquared()>.0001)this.actor.position.addInPlace(travel.normalize().scale(Math.min(result.speed*dt,travelDistance-motion.stopDistance)));
+    if(!this.impactFlight&&result.speed&&travelDistance>motion.stopDistance&&travel.lengthSquared()>.0001)this.actor.position.addInPlace(travel.normalize().scaleInPlace(Math.min(result.speed*dt,travelDistance-motion.stopDistance)));
     if(!this._ambientLogicalOnly){
-      this.animator.transition(this.brain.state,{clipTime:this.brain.time,castVariant:this.brain.spell?.motion,actionId:this.brain.serial,staggerRemaining:this.brain.stagger,loop:['move','approach'].includes(this.brain.mode),blendDuration:['down','recover'].includes(this.brain.mode)?.10:.16});
+      // Every transition() destructures its options (wolf-v02 spreads them): none keeps this object.
+      const options=this.motionOptions??={clipTime:0,castVariant:undefined,actionId:null,staggerRemaining:0,loop:false,blendDuration:.16};
+      options.clipTime=this.brain.time;options.castVariant=this.brain.spell?.motion;options.actionId=this.brain.serial;options.staggerRemaining=this.brain.stagger;options.loop=isMoving(this.brain.mode);options.blendDuration=isDowned(this.brain.mode)?.10:.16;
+      this.animator.transition(this.brain.state,options);
       this.animator.update(this._ambientWake?Math.max(dt,.2):dt);
     }
-    const root=rootSample(this.config,this.brain.state,this.brain.time);
+    // Two buffers: lastRoot (read by applyMotionRoot) is never the one written.
+    const root=rootSample(this.config,this.brain.state,this.brain.time,this.lastRoot===this.rootSampleA?(this.rootSampleB??=[]):(this.rootSampleA??=[]));
     if(!this.impactFlight||this.impactFlight.native)this.applyMotionRoot(root);
     if(this.impactFlight)this.world.heavyImpacts.update(this,dt);
     this.lastRoot=root;this.lastSerial=this.brain.serial;
     // Shield pushes and large enemies can be staggered without entering the
     // down state. Apply their bounded recoil through the same navigation guard.
-    if(this.knockVelocity.lengthSquared()>1e-6)this.actor.position.addInPlace(this.knockVelocity.scale(dt));
+    if(this.knockVelocity.lengthSquared()>1e-6){const k=this.knockVelocity;this.actor.position.addInPlaceFromFloats(k.x*dt,k.y*dt,k.z*dt);}
     this.bossReaction.update(dt,this.actor);
     this.knockVelocity.scaleInPlace(Math.exp(-6*dt));
     if(navigation){navigation.constrain(this.actor.position,beforeMove,this.radius,enemyLimitAt(beforeMove),this.impactFlight?.over);clampEnemyTravel(this.actor.position,beforeMove);}else capPosition(this.actor.position);
@@ -425,9 +435,10 @@ export class BossEncounter {
     this.carrier.position.setAll(0);this.actor.computeWorldMatrix(true);
     this.carrier.markAsDirty();this.carrier.computeWorldMatrix();
     const hip=this.nodes['mixamorig:Hips'];refreshPoseBranch(hip,this.carrier);
-    const relative=Vector3.TransformCoordinates(hip.getAbsolutePosition(),this.actor.getWorldMatrix().clone().invert());
-    const clip=this.config.catalog.find(c=>c.name===this.brain.state),ground=clip.groundTrack;
-    const sampleTime=['move','approach'].includes(this.brain.mode)&&clip.duration>0?this.brain.time%clip.duration:this.brain.time;
+    // invertToRef reads every source element before writing: the same values as clone().invert().
+    const relative=Vector3.TransformCoordinatesToRef(hip.getAbsolutePosition(),this.actor.getWorldMatrix().invertToRef(this.alignInverse??=new Matrix()),this.alignRelative??=new Vector3());
+    const clip=clipNamed(this.config.catalog,this.brain.state),ground=clip.groundTrack;
+    const sampleTime=isMoving(this.brain.mode)&&clip.duration>0?this.brain.time%clip.duration:this.brain.time;
     const f=Math.min((ground?.length||1)-1,sampleTime*(clip.fps??30)),i=Math.floor(f);
     const level=ground?ground[i]+(ground[Math.min(i+1,ground.length-1)]-ground[i])*(f-i):.075;
     // dt is set by update(); a story hold or a pose pass can align a fresh actor before its first update
@@ -441,7 +452,8 @@ export class BossEncounter {
     this.bearCombatContact?.restore();
     const poseCurrent=this.alignPose()===true;
     // Refresh once after both root corrections, before contacts consume the pose.
-    const d=player.position.subtract(this.actor.position);d.y=0;const distance=d.length();
+    // contactPoseDirection is this encounter's own vector, read by poseAndContacts in the same call.
+    const d=player.position.subtractToRef(this.actor.position,this.contactDirection??=new Vector3());d.y=0;const distance=d.length();
     // Retain the narrower clearance until this pair has separated naturally.
     // Otherwise the first upright frame would push the enemy out of the gap
     // the player just rolled through.
@@ -449,7 +461,7 @@ export class BossEncounter {
     else if(distance>=this.radius+playerDimensions(player).standingClearance)this.dodgeContactClearance=false;
     const separation=this.contactSeparation();
     let separated=false;
-    if(result.state!=='dodge'&&result.rollFrom==null&&!this.grab.active&&distance<separation&&distance>.001&&isEnemySolid(this)){const previous=this.actor.position.clone();this.actor.position.subtractInPlace(d.scale((separation-distance)/distance));this.movementNavigation?.constrain(this.actor.position,previous,this.radius,enemyLimitAt(previous));clampEnemyTravel(this.actor.position,previous);this.world.terrain?.place(this.actor.position);this.actor.computeWorldMatrix();separated=true;}
+    if(result.state!=='dodge'&&result.rollFrom==null&&!this.grab.active&&distance<separation&&distance>.001&&isEnemySolid(this)){const previous=(this.contactFrom??=new Vector3()).copyFrom(this.actor.position),push=(separation-distance)/distance;this.actor.position.subtractFromFloatsToRef(d.x*push,d.y*push,d.z*push,this.actor.position);this.movementNavigation?.constrain(this.actor.position,previous,this.radius,enemyLimitAt(previous));clampEnemyTravel(this.actor.position,previous);this.world.terrain?.place(this.actor.position);this.actor.computeWorldMatrix();separated=true;}
     // Wolf alignment already refreshes its imported root and every edited
     // support/attention branch. Repeat only when separation moved that pose.
     // Other aligners retain the existing full refresh unless they certify it.
@@ -470,8 +482,9 @@ export class BossEncounter {
     if(sample&&clearSight&&!this.grab.active&&this.playerAlive&&this.brain.hp>0){
       const area=sample.radialAttack;
       const capsules=area?null:this.hurtCapsules(),skillCore=area?null:this.skillHurtCapsule();
-      const contactCapsules=skillCore?[...capsules,skillCore]:capsules;
-      const grounded=['down','recover'].includes(this.brain.mode);
+      let contactCapsules=capsules;
+      if(skillCore){const list=this.skillContactCapsules??=[];for(let i=0;i<capsules.length;i++)list[i]=capsules[i];list[capsules.length]=skillCore;list.length=capsules.length+1;contactCapsules=list;}
+      const grounded=isDowned(this.brain.mode);
       const areaContact=area&&sample.contacts.length>0?area.contains(this.actor.position,this.world.navigation):undefined;
       // Downed/recovering bosses are always vulnerable within melee range, even
       // when an upright sword swing passes above the lying skeleton. The gate
@@ -544,10 +557,13 @@ export class BossEncounter {
         }
       }
     }
-    this.pendingEvents=[];
-    const beforeGrab=player.position.clone();
-    this.grab.update(this.dt,{boss:this.actor,nodes:this.nodes,serial:this.brain.serial,state:this.brain.state,clipTime:this.brain.time,
-      duration:this.brain.durations[this.brain.state],interrupted:this.brain.stagger>0||this.brain.hp<=0});
+    // An empty array of this encounter's own; a fresh one if anything pushed into it (wolf-v02 does).
+    this.pendingEvents=this.noPendingEvents?.length===0?this.noPendingEvents:(this.noPendingEvents=[]);
+    const beforeGrab=(this.grabFrom??=new Vector3()).copyFrom(player.position),grab=this.grabContext??={boss:null,nodes:null,serial:null,state:null,clipTime:0,duration:0,interrupted:false};
+    // Every grab update (boss, wolf, wolf-v02) destructures it; it holds only this encounter's own nodes.
+    grab.boss=this.actor;grab.nodes=this.nodes;grab.serial=this.brain.serial;grab.state=this.brain.state;grab.clipTime=this.brain.time;
+    grab.duration=this.brain.durations[this.brain.state];grab.interrupted=this.brain.stagger>0||this.brain.hp<=0;
+    this.grab.update(this.dt,grab);
     if(!player.position.equals(beforeGrab))this.world.navigation?.constrain(player.position,beforeGrab,playerDimensions(player).moveRadius,ARENA_RADIUS);
     // 0.3 opening: the warrior lies in the wagon bed, off the ground (story holdsPlayer).
     if(!this.combat.grabOwner&&!this.world.v03?.holdsPlayer){

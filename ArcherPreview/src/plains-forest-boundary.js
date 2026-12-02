@@ -10,7 +10,9 @@ export function forestToPlains(p){
  const {yaw,forestPortal:a,plainsPortal:b}=FOREST_PLAINS_BOUNDARY,c=Math.cos(yaw),s=Math.sin(yaw),x=p.x-a.x,z=p.z-a.z;
  return {x:b.x+c*x+s*z,z:b.z-s*x+c*z};
 }
-export function plainsToForest(p){
+export function plainsToForest(p){return plainsToForestInto(p,{x:0,z:0});}
+// The same transform written into out (the road checks run it every frame on the plains).
+export function plainsToForestInto(p,out){
  const {yaw,forestPortal:a,plainsPortal:b}=FOREST_PLAINS_BOUNDARY,c=Math.cos(yaw),s=Math.sin(yaw),x=p.x-b.x,z=p.z-b.z;
- return {x:a.x+c*x-s*z,z:a.z+s*x+c*z};
+ out.x=a.x+c*x-s*z;out.z=a.z+s*x+c*z;return out;
 }

@@ -4,7 +4,7 @@ export const CHAPTER_ONE_COIN_DROPS=Object.freeze({goblin:GOLD_REWARDS.goblin});
 export const GOLD_STORAGE_KEY='moonforest-gold-v1';
 export const GOLD_LEDGER_KEY='moonforest-gold-ledger-v1';
 const STORAGE_KEY=GOLD_STORAGE_KEY,LEDGER_KEY=GOLD_LEDGER_KEY;
-const PICKUP_RETRY_SECONDS=2;
+const PICKUP_RETRY_SECONDS=2,NOTHING_COLLECTED=Object.freeze([]);
 export class GoldLoot {
   constructor({storage,onBalance=()=>{},onPickup=()=>{},coinDrops=GOLD_REWARDS}={}) {
     this.coinDrops=coinDrops;
@@ -51,16 +51,17 @@ export class GoldLoot {
     for(const distance of [.7,.45,.2]){const x=origin.x+Math.cos(angle)*distance,z=origin.z+Math.sin(angle)*distance;if(!canLand(origin,{x,z}))continue;const ground=heightAt?.(x,z);landing={x,y:Number.isFinite(ground)?ground+.04:origin.y,z};break;}
     pile={id,amount,origin,position:landing,age:0};this.drops.push(pile);return pile;
   }
+  // Nothing collected (every other frame): one shared frozen empty list instead of a new array per frame.
   update(dt,player,canCollect=true,canReach=()=>true) {
-    const collected=[],previous=this.balance;
+    let collected=null;const previous=this.balance;
     for(let i=this.drops.length-1;i>=0;i--){
       const drop=this.drops[i];drop.age+=Math.max(0,dt);
       if(!canCollect||!player||drop.age<.6)continue;
       if(Math.hypot(player.x-drop.position.x,player.z-drop.position.z)>1.1){if(drop.retryAt!==undefined)delete drop.retryAt;continue;}
       if(drop.age<(drop.retryAt??0)||!canReach(player,drop.position))continue;
-      collected.push(drop);
+      (collected??=[]).push(drop);
     }
-    if(!collected.length)return collected;
+    if(!collected)return NOTHING_COLLECTED;
     this.balance=collected.reduce((balance,drop)=>Math.min(Number.MAX_SAFE_INTEGER,balance+drop.amount),previous);
     if(!this._pickupMemoryOnly&&!this.persist()){
       this.balance=previous;

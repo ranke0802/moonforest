@@ -1,4 +1,4 @@
-import {Matrix,Quaternion,Vector3} from '@babylonjs/core';
+import {Animation,Matrix,Quaternion,Vector3} from '@babylonjs/core';
 import {createActorEncounterFactory} from './actor-encounter-adapter.js';
 import {ACTOR_DEFINITIONS} from './actor-definitions.js';
 import {ASSET_CATALOG} from './asset-catalog.js';
@@ -44,6 +44,22 @@ function borrowExisting(world,row){
  return state;
 }
 
+// Animation.evaluate (Babylon 9.31) without its new Quaternion/Vector3 per LINEAR key pair: the same *ToRef math
+// into one module scratch per type, which the sampler consumes before the next evaluation (the evaluate() contract
+// below). STEP, cubic, eased, computed keys and other types keep Babylon's own evaluate.
+const EVALUATE=Animation.prototype.evaluate,SLERP=Animation.prototype.quaternionInterpolateFunction,LERP=Animation.prototype.vector3InterpolateFunction,ROTATION=new Quaternion(),TRANSLATION=new Vector3();
+function evaluateLinear(animation,frame){
+ const quaternion=animation.dataType===Animation.ANIMATIONTYPE_QUATERNION;
+ if(animation.evaluate!==EVALUATE||animation._coreAnimation||animation._easingFunction||(quaternion?animation.quaternionInterpolateFunction!==SLERP:animation.dataType!==Animation.ANIMATIONTYPE_VECTOR3||animation.vector3InterpolateFunction!==LERP))return animation.evaluate(frame);
+ const keys=animation.getKeys(),last=keys.length-1;let key=0;
+ while(key>=0&&frame<keys[key].frame)--key;
+ while(key+1<=last&&frame>=keys[key+1].frame)++key;
+ if(key<0||key+1>last){const value=keys[key<0?0:last].value;return typeof value==='function'?value():value;}
+ const a=keys[key],b=keys[key+1];
+ if(a.interpolation===1||a.outTangent!==undefined&&b.inTangent!==undefined||a.easingFunction||typeof a.value==='function'||typeof b.value==='function')return animation.evaluate(frame);
+ animation._key=key;const t=(frame-a.frame)/(b.frame-a.frame);
+ return quaternion?Quaternion.SlerpToRef(a.value,b.value,t,ROTATION):Vector3.LerpToRef(a.value,b.value,t,TRANSLATION);
+}
 function assign(binding,value){
  if(typeof value==='number')binding.target[binding.property]=value;
  else if(binding.target[binding.property]?.copyFrom)binding.target[binding.property].copyFrom(value);
@@ -73,19 +89,25 @@ export function createCinematicPoseSampler(encounter){
  if(mourning){
   for(const channel of animator.deathChannels){const binding=byTarget.get(channel.target)?.get(channel.property);if(binding)binding.clips.set(encounter.config.animations.dead,{track:channel.track});}
  }
- function groundAt(clipId,time){const clip=encounter.config.catalog?.find(row=>row.name===clipId),track=clip?.groundTrack;if(!track?.length)return .075;const frame=Math.max(0,Math.min(track.length-1,time*(clip.fps??30))),i=Math.floor(frame);return track[i]+(track[Math.min(i+1,track.length-1)]-track[i])*(frame-i);}
+ function groundAt(clipId,time){const catalog=encounter.config.catalog;let clip;if(catalog)for(let i=0;i<catalog.length;i++)if(catalog[i].name===clipId){clip=catalog[i];break;}const track=clip?.groundTrack;if(!track?.length)return .075;const frame=Math.max(0,Math.min(track.length-1,time*(clip.fps??30))),i=Math.floor(frame);return track[i]+(track[Math.min(i+1,track.length-1)]-track[i])*(frame-i);}
+ // Per-sampler scratch, used within one sample(): the weighted input clips (plain data, rewritten by the
+ // next sample), the default idle clip, and the inverse root matrix and point (invertToRef reads every source
+ // element before writing, the same values as clone().invert()).
+ const active=[],idle=defaultClip?[{clipId:defaultClip,time:0,weight:1}]:[],inverse=new Matrix(),rootPoint=new Vector3();
  return {
   defaultClip,bindings:bindings.length,
   sample(input,time=0){
    const inPlaceNpc=encounter.config.npc?.rootMotion==='in-place'&&encounter.npcCarrier&&encounter.npcMotionRoot&&encounter.npcMotionAnchor;if(inPlaceNpc)encounter.npcCarrier.position.copyFrom(encounter.npcCarrierOrigin);
-   const active=input?.filter(item=>item.weight>0)??[],animations=active.length?active:defaultClip?[{clipId:defaultClip,time:0,weight:1}]:[],poseTime=active.length?time:0;
-   for(const item of animations)if(!groups.has(item.clipId))throw new Error('Cinematic clip is not prepared: '+item.clipId);
-   for(const binding of bindings){
+   let count=0;if(input)for(let i=0;i<input.length;i++){const item=input[i];if(item.weight>0)active[count++]=item;}if(count)active.length=count;
+   const animations=count?active:idle,poseTime=count?time:0;
+   for(let i=0;i<animations.length;i++)if(!groups.has(animations[i].clipId))throw new Error('Cinematic clip is not prepared: '+animations[i].clipId);
+   for(let b=0;b<bindings.length;b++){
+    const binding=bindings[b];
     // evaluate() may reuse its internal work value. Consume each sample into
     // the binding scratch before evaluating the same track again.
     let total=0,out=binding.scratch;
-    for(const item of animations){
-     const channel=binding.clips.get(item.clipId),value=channel?.track?channel.track.sample(item.time):channel?channel.animation.evaluate(Math.max(channel.group.from,Math.min(channel.group.to,channel.group.from+item.time*channel.animation.framePerSecond))):binding.rest,weight=item.weight;
+    for(let i=0;i<animations.length;i++){
+     const item=animations[i],channel=binding.clips.get(item.clipId),value=channel?.track?channel.track.sample(item.time):channel?evaluateLinear(channel.animation,Math.max(channel.group.from,Math.min(channel.group.to,channel.group.from+item.time*channel.animation.framePerSecond))):binding.rest,weight=item.weight;
      if(!total){if(typeof value==='number')out=value;else out.copyFrom(value);}
      else if(typeof value==='number')out+=(value-out)*weight/(total+weight);
      else if(binding.property==='rotationQuaternion')Quaternion.SlerpToRef(out,value,weight/(total+weight),out);
@@ -94,7 +116,7 @@ export function createCinematicPoseSampler(encounter){
     }
     assign(binding,out);
    }
-   if(inPlaceNpc){encounter.actor.computeWorldMatrix(true);encounter.npcCarrier.computeWorldMatrix(true);refreshPoseMatrices(poseNodes);const relative=Vector3.TransformCoordinates(encounter.npcMotionRoot.getAbsolutePosition(),encounter.actor.getWorldMatrix().clone().invert());encounter.npcCarrier.position.x-=relative.x-encounter.npcMotionAnchor.x;encounter.npcCarrier.position.z-=relative.z-encounter.npcMotionAnchor.z;encounter.npcCarrier.computeWorldMatrix(true);}
+   if(inPlaceNpc){encounter.actor.computeWorldMatrix(true);encounter.npcCarrier.computeWorldMatrix(true);refreshPoseMatrices(poseNodes);const relative=Vector3.TransformCoordinatesToRef(encounter.npcMotionRoot.getAbsolutePosition(),encounter.actor.getWorldMatrix().invertToRef(inverse),rootPoint);encounter.npcCarrier.position.x-=relative.x-encounter.npcMotionAnchor.x;encounter.npcCarrier.position.z-=relative.z-encounter.npcMotionAnchor.z;encounter.npcCarrier.computeWorldMatrix(true);}
    if(mourning){
     const weights={walk:0,cast:0,idle:0,hit:0};let death=null,cast=null;
     Object.assign(animator,{walkTime:0,hairTime:0,idleTime:0,castTime:0,hitTime:0,deathTime:0,breathClock:poseTime,haloTime:poseTime%48,gaitBlend:0,hitPulseWeight:0,hitPulseTime:1,clothInitialized:false,deathStarted:false});
@@ -106,14 +128,15 @@ export function createCinematicPoseSampler(encounter){
    }else if(encounter.carrier&&encounter.nodes?.['mixamorig:Hips']){
     encounter.carrier.position.setAll(0);encounter.actor.computeWorldMatrix(true);encounter.carrier.computeWorldMatrix(true);
     const hip=encounter.nodes['mixamorig:Hips'];hip.computeWorldMatrix(true);
-    const relative=Vector3.TransformCoordinates(hip.getAbsolutePosition(),encounter.actor.getWorldMatrix().clone().invert()),weight=animations.reduce((sum,item)=>sum+item.weight,0),ground=animations.reduce((sum,item)=>sum+groundAt(item.clipId,item.time)*item.weight,0)/weight;
+    const relative=Vector3.TransformCoordinatesToRef(hip.getAbsolutePosition(),encounter.actor.getWorldMatrix().invertToRef(inverse),rootPoint);
+    let weight=0,ground=0;for(let i=0;i<animations.length;i++)weight+=animations[i].weight;for(let i=0;i<animations.length;i++)ground+=groundAt(animations[i].clipId,animations[i].time)*animations[i].weight;ground/=weight;
     encounter.carrier.position.set(-relative.x,ground,-relative.z);
    }
    if(!mourning)refreshPoseMatrices(poseNodes);
    // A second explicit seek can change the pose within the same render ID.
    // The public force flag refreshes that palette; the subsequent scene draw
    // then reuses it instead of skinning with a previous seek's cached matrices.
-   for(const skeleton of asset.skeletons??[])skeleton.prepare(true);
+   const skeletons=asset.skeletons;if(skeletons)for(let i=0;i<skeletons.length;i++)skeletons[i].prepare(true);
   },
  };
 }

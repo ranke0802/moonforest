@@ -29,7 +29,10 @@ export function createItemDropView(world,{baseUrl,readManifest=readMapManifest,l
   sources.set(id,{container,config});container=null;
  }catch(error){if(current(v)&&!signal.aborted){failed.add(id);onError(error);}}finally{container?.dispose();lifetime.close();if(loading.get(id)===task)loading.delete(id);}})();loading.set(id,task);return task;}
  function remove(id,record){ink?.removeRecords([record]);record.root.dispose();records.delete(id);}
- function sync(drops,dt){if(disposed||scene.isDisposed)return;const present=new Set(drops.map(drop=>drop.id));for(const [id,record]of records)if(!present.has(id))remove(id,record);
+ // Records of the listed drops carry this sync's stamp; the rest are removed as before (was a new Set,
+ // an id array and a [id,record] array per record on every sync).
+ let syncStamp=0;const removeUnlisted=(record,id)=>{if(record.listed!==syncStamp)remove(id,record);};
+ function sync(drops,dt){if(disposed||scene.isDisposed)return;const stamp=++syncStamp;for(let i=0;i<drops.length;i++){const listed=records.get(drops[i].id);if(listed)listed.listed=stamp;}records.forEach(removeUnlisted);
   for(const drop of drops){let record=records.get(drop.id);if(!record){
     const chest=drop.id.startsWith('chest:'),look=looks?.kind(drop)??null;
     let root,scale=1;

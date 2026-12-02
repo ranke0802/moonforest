@@ -55,6 +55,14 @@ if (vVillageShadowFade < 0.999) {
   });
 }
 
+function advanceFade(value,r,active){
+  if(r.root.isDisposed?.()){active.delete(r);return;}
+  const target=this.desired.get(r)??0,step=this.step;
+  const next=value<target?Math.min(target,value+step):Math.max(target,value-step);
+  // A settled non-zero value is not stored again (the same number; storing made a heap number per record per frame).
+  if(next===0&&!(this.desired.get(r)>0))active.delete(r);else if(next!==value||next===0)active.set(r,next);
+}
+function admitFade(target,r){if(target>0&&this.active.size<this.limit&&!this.active.has(r)&&!r.root.isDisposed?.())this.active.set(r,0);}
 // Fade outgoing records to zero before reusing their slots. Even at a full
 // budget, transitions cannot double the number of shadow casters.
 export class ShadowFadeBudget {
@@ -62,15 +70,12 @@ export class ShadowFadeBudget {
   // targetOf(record) → 0..1: the strength a selected record settles at
   // (distance-proportional); omitted, every selected record goes to full.
   select(records,targetOf=null){this.desired=new Map();for(const r of records.slice(0,this.limit))this.desired.set(r,targetOf?targetOf(r):1);if(this.initial){for(const [r,target] of this.desired)this.active.set(r,target);this.initial=false;}}
+  // Every frame: Map.forEach with module callbacks (for-of over [key,value] entries made an array per
+  // entry, about 64 bytes x up to 72 records x 2 maps). Same order, same live-update rules.
   update(dt){
-    const step=Math.max(0,Math.min(dt,.1))/this.duration;
-    for(const [r,value] of this.active){
-      if(r.root.isDisposed?.()){this.active.delete(r);continue;}
-      const target=this.desired.get(r)??0;
-      const next=value<target?Math.min(target,value+step):Math.max(target,value-step);
-      if(next===0&&!(this.desired.get(r)>0))this.active.delete(r);else this.active.set(r,next);
-    }
-    for(const [r,target] of this.desired)if(target>0&&this.active.size<this.limit&&!this.active.has(r)&&!r.root.isDisposed?.())this.active.set(r,0);
+    this.step=Math.max(0,Math.min(dt,.1))/this.duration;
+    this.active.forEach(advanceFade,this);
+    this.desired.forEach(admitFade,this);
     return this.active;
   }
   clear(){this.active.clear();this.desired.clear();}

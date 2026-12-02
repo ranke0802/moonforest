@@ -310,6 +310,12 @@ export function setupV03(api){
  const splash=view?.__moonforestSplash;
  function report(error){console.error('[MoonForest 0.3]',error);api.toast?.(t('toast.failed'));state.busy=false;}
  const gameState=()=>api.getState();
+ // update() keeps its state for the whole frame and hands it to story.update and rewardFrame (read again
+ // by allowed() during rewards.update): it copies the fields here at the frame's start, so a later
+ // gameState() in the same frame (metaPatch, enterPlay) cannot change what this frame reads. Every field
+ // main.js getState() returns is copied (add new ones here too).
+ const frameState={ready:false,failed:false,character:undefined,mapId:undefined,pending:undefined};
+ function copyFrameState(from){const s=frameState;s.ready=from.ready;s.failed=from.failed;s.character=from.character;s.mapId=from.mapId;s.pending=from.pending;return s;}
 
  // ----- attract battle (title background) -----
  function stopAttract(){
@@ -986,7 +992,7 @@ export function setupV03(api){
   update(dt){
    if(state.disposed)return;
    if(state.screen!=='play')cursors.set('ui');
-   const s=gameState();
+   const s=copyFrameState(gameState());
    rewardFrame.scene=api.world?.scene??null;rewardFrame.player=api.getPlayer?.()??null;rewardFrame.mapId=s.mapId??null;rewardFrame.s=s;
    rewards.update(dt,rewardFrame);
    if(greatAttackFx?.active||starfallAura?.active){

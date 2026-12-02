@@ -1,6 +1,7 @@
 import {isEnemySolid} from './enemy-collision.js';
 
-const movable=(enemy,owner)=>enemy!==owner&&!['down','recover'].includes(enemy.brain.mode);
+const movable=(enemy,owner)=>{if(enemy===owner)return false;const mode=enemy.brain.mode;return mode!=='down'&&mode!=='recover';};
+const ascending=(a,b)=>a-b;
 
 // The narrow phase and its i/j order are unchanged. Re-query after moving i:
 // a push can bring a previously distant, later j into contact in this pass.
@@ -37,13 +38,13 @@ export class EnemySeparationWorkspace{
    const bucket=this.buckets.get(x+':'+z);if(!bucket)continue;
    for(const j of bucket)if(j>after)result.push(j);
   }
-  result.sort((a,b)=>a-b);return result;
+  result.sort(ascending);return result;
  }
  inspect(){return {...this.stats};}
 }
 
 export function separateEnemies(encounters,grabOwner,workspace=new EnemySeparationWorkspace()){
- const count=encounters.length,stats=workspace.stats;Object.assign(stats,{mode:count>=12?'spatial':'ordered',actors:count,allPairs:count*(count-1),testedPairs:0,queries:0,pushes:0});
+ const count=encounters.length,stats=workspace.stats;stats.mode=count>=12?'spatial':'ordered';stats.actors=count;stats.allPairs=count*(count-1);stats.testedPairs=0;stats.queries=0;stats.pushes=0;
  for(let pass=0;pass<2;pass++){
   const spatial=count>=12&&workspace.build(encounters);
   if(!spatial){stats.mode='ordered';for(let i=0;i<count;i++)for(let j=i+1;j<count;j++){stats.testedPairs++;if(resolvePair(encounters[i],encounters[j],grabOwner))stats.pushes++;}continue;}

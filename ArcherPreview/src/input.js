@@ -229,14 +229,19 @@ export class PlaygroundInput {
     }
   }
   zoom(factor) { if(!this.suspended&&this.callbacks?.canTurn?.()!==false&&!this.callbacks?.zoomStep?.(factor))zoomCamera(this.camera, factor); }
+  // One movement object per input, refilled on every call (it was a new object, a closure and three
+  // argument arrays per frame). The frame reads it at once and sets its own added fields (alive, and
+  // worldX/worldZ when it jumps) before each use; the dodge/jump handlers read x/y at once.
   value() {
-    if(this.suspended)return {x:0,y:0,run:false};
-    const down = (...codes) => codes.some(c => this.keys.has(c));
-    let x = this.stick.x + Number(down('KeyD', 'ArrowRight')) - Number(down('KeyA', 'ArrowLeft'));
-    let y = this.stick.y + Number(down('KeyW', 'ArrowUp')) - Number(down('KeyS', 'ArrowDown'));
+    const out = this.movementValue ??= { x: 0, y: 0, run: false };
+    if(this.suspended){out.x=0;out.y=0;out.run=false;return out;}
+    const keys = this.keys;
+    let x = this.stick.x + Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'));
+    let y = this.stick.y + Number(keys.has('KeyW') || keys.has('ArrowUp')) - Number(keys.has('KeyS') || keys.has('ArrowDown'));
     const magnitude = Math.hypot(x, y);
     if (magnitude > 1) { x /= magnitude; y /= magnitude; }
-    return { x, y, run: down('ShiftLeft', 'ShiftRight') };
+    out.x = x; out.y = y; out.run = keys.has('ShiftLeft') || keys.has('ShiftRight');
+    return out;
   }
   ownsPointer(id) { return id === this.mousePointer || id === this.joystickPointer || this.cameraPointers.has(id); }
   contextMenu(e) {

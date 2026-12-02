@@ -5,8 +5,36 @@ import {visitSegmentCells} from './navigation-segment-cells.js';
 import {NavigationSearchWorkspace} from './navigation-search-workspace.js';
 
 const CELL=4,EPS=.002;
-const key=(x,z)=>`${Math.floor(x/CELL)}:${Math.floor(z/CELL)}`;
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+// The cells map is keyed by `${x}:${z}` (authored-placement-runtime.js writes it too). For int32 cell
+// indices the same strings come from a cache indexed by the low 6 bits of x and z (no two cells of a
+// 256 m window share a slot); a slot holds a string only. Other values build the string as before.
+const keyX=new Int32Array(4096),keyZ=new Int32Array(4096),keyText=new Array(4096).fill(undefined);
+function cellKey(x,z){
+  const slot=(x&63)<<6|z&63,text=keyText[slot];
+  if(text!==undefined&&keyX[slot]===x&&keyZ[slot]===z)return text;
+  const made=`${x}:${z}`;keyX[slot]=x;keyZ[slot]=z;keyText[slot]=made;return made;
+}
+const segmentDelta={x:0,z:0},moveRest={x:0,z:0},contactTo={x:0,z:0};
+// free/obstacleContact/segmentClear visit what nearby() would put in its Set, in the same first-appearance
+// order, from this list instead (a Set costs ~350 bytes per query, and Set.clear() reallocates in V8).
+// Synchronous and never nested; the slots are emptied after each use (they hold map obstacles).
+const nearList=[];
+function collectNear(cells,a,b,radius){
+  const x0=Math.floor((Math.min(a.x,b.x)-radius)/CELL),x1=Math.floor((Math.max(a.x,b.x)+radius)/CELL),z0=Math.floor((Math.min(a.z,b.z)-radius)/CELL),z1=Math.floor((Math.max(a.z,b.z)+radius)/CELL);
+  let count=0;
+  if(x0===(x0|0)&&x1===(x1|0)&&z0===(z0|0)&&z1===(z1|0)){
+    for(let x=x0|0;x<=x1;x++)for(let z=z0|0;z<=z1;z++){
+      const list=cells.get(cellKey(x,z));if(list==null)continue;
+      for(let k=0;k<list.length;k++){const o=list[k];let seen=false;for(let i=0;i<count;i++)if(nearList[i]===o){seen=true;break;}if(!seen)nearList[count++]=o;}
+    }
+  }else for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){
+    const list=cells.get(`${x}:${z}`);if(list==null)continue;
+    for(let k=0;k<list.length;k++){const o=list[k];let seen=false;for(let i=0;i<count;i++)if(nearList[i]===o){seen=true;break;}if(!seen)nearList[count++]=o;}
+  }
+  return count;
+}
+function releaseNear(count){for(let i=0;i<count;i++)nearList[i]=undefined;}
 
 // Match the existing stable-sort/pop tie rule: newest equal-cost entry first.
 class RouteHeap {
@@ -38,6 +66,12 @@ class RouteHeap {
 // spatial index for the larger village. AI/path rules and movement stay intact.
 export const ROUTE_GRID_RADII=Object.freeze([.34,.7,1.7]);
 export const routeGridRadius=radius=>ROUTE_GRID_RADII.find(size=>radius<=size+1e-9)??radius;
+// segmentObstacles() returns nearby(a,b,radius) exactly when this holds (its first test, unchanged).
+function narrowSegment(navigation,a,b,radius){
+  const minX=Math.floor((Math.min(a.x,b.x)-radius)/CELL),maxX=Math.floor((Math.max(a.x,b.x)+radius)/CELL);
+  const minZ=Math.floor((Math.min(a.z,b.z)-radius)/CELL),maxZ=Math.floor((Math.max(a.z,b.z)+radius)/CELL);
+  return !navigation.segmentCellPruningSafe||radius<0||!Number.isFinite(radius)||!Number.isFinite(minX+maxX+minZ+maxZ)||(maxX-minX+1)*(maxZ-minZ+1)<=16||a.x===b.x||a.z===b.z;
+}
 export class VillageNavigation extends ArenaNavigation {
   constructor(obstacles){
     super(obstacles);this.cells=new Map();this.gridMetadata=new WeakMap();this.obstacleCells=new WeakMap();this.segmentCellPruningSafe=true;
@@ -248,21 +282,35 @@ export class VillageNavigation extends ArenaNavigation {
     if(Math.hypot(p.x,p.z)>limit+1e-6||offEnemyTravelShape(p,limit))return false;
     // Wider actors used to test every solid at every grid node. Query the
     // same conservative spatial index; malformed legacy bounds retain fallback.
-    const near=radius<=1.5?(this.cells.get(key(p.x,p.z))??[]):Number.isFinite(radius)&&this.segmentCellPruningSafe?this.nearby(p,p,radius):this.obstacles;
-    for(const obstacle of near)if(!over?.has(obstacle)&&!(obstacleClearance(p,obstacle)>=radius+EPS))return false;
-    return true;
+    if(radius<=1.5||!(Number.isFinite(radius)&&this.segmentCellPruningSafe)||this.nearby!==ownNearby){
+      let near;
+      if(radius<=1.5){const x=Math.floor(p.x/CELL),z=Math.floor(p.z/CELL);near=this.cells.get(x===(x|0)&&z===(z|0)?cellKey(x|0,z|0):`${x}:${z}`)??[];}
+      else near=Number.isFinite(radius)&&this.segmentCellPruningSafe?this.nearby(p,p,radius):this.obstacles;
+      for(const obstacle of near)if(!over?.has(obstacle)&&!(obstacleClearance(p,obstacle)>=radius+EPS))return false;
+      return true;
+    }
+    let count=0;
+    try{
+      count=collectNear(this.cells,p,p,radius);
+      for(let i=0;i<count;i++){const obstacle=nearList[i];if(!over?.has(obstacle)&&!(obstacleClearance(p,obstacle)>=radius+EPS))return false;}
+      return true;
+    }finally{releaseNear(count);}
   }
-  nearby(a,b,radius=0){
-    const near=new Set();
-    for(let x=Math.floor((Math.min(a.x,b.x)-radius)/CELL);x<=Math.floor((Math.max(a.x,b.x)+radius)/CELL);x++)for(let z=Math.floor((Math.min(a.z,b.z)-radius)/CELL);z<=Math.floor((Math.max(a.z,b.z)+radius)/CELL);z++)for(const o of this.cells.get(`${x}:${z}`)??[])near.add(o);
+  // out (optional): a Set to fill instead of a new one (emptied first). Without it, a new Set as before.
+  nearby(a,b,radius=0,out){
+    const near=out??new Set();if(out?.size)out.clear();
+    const x0=Math.floor((Math.min(a.x,b.x)-radius)/CELL),x1=Math.floor((Math.max(a.x,b.x)+radius)/CELL),z0=Math.floor((Math.min(a.z,b.z)-radius)/CELL),z1=Math.floor((Math.max(a.z,b.z)+radius)/CELL);
+    if(x0===(x0|0)&&x1===(x1|0)&&z0===(z0|0)&&z1===(z1|0)){for(let x=x0|0;x<=x1;x++)for(let z=z0|0;z<=z1;z++)for(const o of this.cells.get(cellKey(x,z))??[])near.add(o);}
+    else for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++)for(const o of this.cells.get(`${x}:${z}`)??[])near.add(o);
     return near;
   }
-  segmentObstacles(a,b,radius=0){
+  // out (optional): passed to nearby() for the narrow-rectangle case; the long-segment case returns its own array.
+  segmentObstacles(a,b,radius=0,out){
     const minX=Math.floor((Math.min(a.x,b.x)-radius)/CELL),maxX=Math.floor((Math.max(a.x,b.x)+radius)/CELL);
     const minZ=Math.floor((Math.min(a.z,b.z)-radius)/CELL),maxZ=Math.floor((Math.max(a.z,b.z)+radius)/CELL);
     // Adjacent path-grid edges and axis-aligned queries already have a narrow
     // rectangle. Preserve that cheap path, as well as legacy invalid radii.
-    if(!this.segmentCellPruningSafe||radius<0||!Number.isFinite(radius)||!Number.isFinite(minX+maxX+minZ+maxZ)||(maxX-minX+1)*(maxZ-minZ+1)<=16||a.x===b.x||a.z===b.z)return this.nearby(a,b,radius);
+    if(!this.segmentCellPruningSafe||radius<0||!Number.isFinite(radius)||!Number.isFinite(minX+maxX+minZ+maxZ)||(maxX-minX+1)*(maxZ-minZ+1)<=16||a.x===b.x||a.z===b.z)return this.nearby(a,b,radius,out);
     const near=new Set();
     visitSegmentCells(a,b,radius,CELL,(x,z)=>{for(const o of this.cells.get(`${x}:${z}`)??[])near.add(o);});
     // Keep the old rectangle's first-appearance order for retained obstacles.
@@ -273,7 +321,20 @@ export class VillageNavigation extends ArenaNavigation {
     return ordered.map(entry=>entry.o);
   }
   segmentClear(a,b,radius=0,combat=false){
-    const delta={x:b.x-a.x,z:b.z-a.z},r=radius+EPS;
+    const delta=segmentDelta,r=radius+EPS;delta.x=b.x-a.x;delta.z=b.z-a.z;
+    // segmentObstacles' narrow-rectangle case is nearby(): visit it from the scratch list.
+    if(this.segmentObstacles===ownSegmentObstacles&&this.nearby===ownNearby&&narrowSegment(this,a,b,radius)){
+      let count=0;
+      try{
+        count=collectNear(this.cells,a,b,radius);
+        for(let i=0;i<count;i++){
+          const o=nearList[i];
+          if(combat&&(o.height<1||o.id.startsWith('dummy-')))continue;
+          if(obstacleClearance(a,o)<r||obstacleClearance(b,o)<r||sweepObstacle(a,delta,o,r))return false;
+        }
+        return true;
+      }finally{releaseNear(count);}
+    }
     for(const o of this.segmentObstacles(a,b,radius)){
       if(combat&&(o.height<1||o.id.startsWith('dummy-')))continue;
       if(obstacleClearance(a,o)<r||obstacleClearance(b,o)<r||sweepObstacle(a,delta,o,r))return false;
@@ -283,32 +344,48 @@ export class VillageNavigation extends ArenaNavigation {
   // Shared by regular travel, thrown-player landing and v3 dodge contacts.
   // radius on a box is only its broad-phase bound, never its collision shape.
   obstacleContact(from,delta,radius,over){
-    const to={x:from.x+delta.x,z:from.z+delta.z};let closest=null;
-    for(const o of this.nearby(from,to,radius)){
-      if(over?.has(o))continue;
-      const hit=sweepObstacle(from,delta,o,radius);
-      if(hit&&(!closest||hit.time<closest.time))closest={...hit,enemy:false,obstacle:o};
+    let closest=null;
+    if(this.nearby!==ownNearby){
+      const to={x:from.x+delta.x,z:from.z+delta.z};
+      for(const o of this.nearby(from,to,radius)){
+        if(over?.has(o))continue;
+        const hit=sweepObstacle(from,delta,o,radius);
+        if(hit&&(!closest||hit.time<closest.time))closest={...hit,enemy:false,obstacle:o};
+      }
+      return closest;
     }
+    let count=0;
+    try{
+      const to=contactTo;to.x=from.x+delta.x;to.z=from.z+delta.z;
+      count=collectNear(this.cells,from,to,radius);
+      for(let i=0;i<count;i++){
+        const o=nearList[i];if(over?.has(o))continue;
+        const hit=sweepObstacle(from,delta,o,radius);
+        if(hit&&(!closest||hit.time<closest.time))closest={...hit,enemy:false,obstacle:o};
+      }
+    }finally{releaseNear(count);}
     return closest;
   }
+  // The remaining travel and the contact normal are scratch numbers (same arithmetic); p is still a new point.
   move(from,to,radius,limit=ARENA_RADIUS,over){
-    let p=over&&this.free(from,radius,limit,over)?{x:from.x,z:from.z}:this.findFree(from,radius,limit),remaining={x:to.x-from.x,z:to.z-from.z};
+    let p=over&&this.free(from,radius,limit,over)?{x:from.x,z:from.z}:this.findFree(from,radius,limit);
+    const remaining=moveRest;remaining.x=to.x-from.x;remaining.z=to.z-from.z;
     for(let step=0;step<6&&Math.hypot(remaining.x,remaining.z)>1e-6;step++){
       const hit=this.obstacleContact(p,remaining,radius+EPS,over);
-      let nearest=hit?.time??1,normal=hit?{x:hit.nx,z:hit.nz}:null;
-      const end={x:p.x+remaining.x,z:p.z+remaining.z};
-      if(Math.hypot(end.x,end.z)>limit){
+      let nearest=hit?.time??1,normal=!!hit,nx=hit?hit.nx:0,nz=hit?hit.nz:0;
+      if(Math.hypot(p.x+remaining.x,p.z+remaining.z)>limit){
         const a=remaining.x**2+remaining.z**2,b=p.x*remaining.x+p.z*remaining.z,c=p.x**2+p.z**2-limit**2;
         const time=(-b+Math.sqrt(Math.max(0,b*b-a*c)))/a;
-        if(time>=0&&time<nearest){nearest=time;const x=p.x+remaining.x*time,z=p.z+remaining.z*time,d=Math.hypot(x,z);normal={x:-x/d,z:-z/d};}
+        if(time>=0&&time<nearest){nearest=time;const x=p.x+remaining.x*time,z=p.z+remaining.z*time,d=Math.hypot(x,z);normal=true;nx=-x/d;nz=-z/d;}
       }
       const length=Math.hypot(remaining.x,remaining.z),advance=Math.max(0,nearest-EPS/length);
       p.x+=remaining.x*(normal?advance:1);p.z+=remaining.z*(normal?advance:1);
       if(!normal)break;
       remaining.x*=1-nearest;remaining.z*=1-nearest;
-      const inward=remaining.x*normal.x+remaining.z*normal.z;
-      if(inward<0){remaining.x-=normal.x*inward;remaining.z-=normal.z*inward;}
+      const inward=remaining.x*nx+remaining.z*nz;
+      if(inward<0){remaining.x-=nx*inward;remaining.z-=nz*inward;}
     }
     return this.free(p,radius,limit,over)?p:over?from:this.findFree(p,radius,limit);
   }
 }
+const ownNearby=VillageNavigation.prototype.nearby,ownSegmentObstacles=VillageNavigation.prototype.segmentObstacles;

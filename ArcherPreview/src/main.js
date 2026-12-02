@@ -2278,6 +2278,8 @@ try {
       boss.combat.onPlayerDamaged=world.riding.playerDamaged;
       world.scene.onDisposeObservable.addOnce(()=>world.riding.dispose());
     }
+    // getState() refills one object (boot.js reads each call at once; its frame state is its own copy).
+    const v03State={ready:false,failed:false,character:'',mapId:null,pending:0};
     world.v03=setupV03({root:$('#app'),save:v03Save,world,input,actions,battle:boss,toast,
       projectFeet:point=>screenProjection?.transform?screenProjection.project(point):null,
       offerMount:()=>world.riding?.offer(),ownsMount:()=>world.riding?.owned??null,
@@ -2290,9 +2292,9 @@ try {
       getPlayer:()=>actor,getController:()=>controller,openTownShop:(id,view)=>townServices?.openShop(id,view),
       // The Chain of Light moves the warrior through the same checks as walking (v03/light-chain.js).
       constrainPlayer:previous=>constrainPlayerPosition(previous),playerRadius:()=>playerDimensions(actor).moveRadius,
-      getState:()=>({ready:ready&&!loadingAsset&&!mapTransition?.busy,failed:frameLoop?.failed===true||frameLoop?.loadingFailed===true||mapTransition?.failed===true,character,mapId:world.mapId,
+      getState:()=>{const s=v03State;s.ready=ready&&!loadingAsset&&!mapTransition?.busy;s.failed=frameLoop?.failed===true||frameLoop?.loadingFailed===true||mapTransition?.failed===true;s.character=character;s.mapId=world.mapId;
         // Scenery still streaming in (models and higher-resolution textures).
-        pending:(world.environment?.geometryPending??0)+(world.environment?.highTexturePending??0)}),
+        s.pending=(world.environment?.geometryPending??0)+(world.environment?.highTexturePending??0);return s;},
       // Run-trail vitals (boot.js, every 5 s): small numbers only.
       vitals:()=>{const health=contextHealth(world.scene?.getEngine?.());return {map:world.mapId??null,frames:frameLoop?.frames??0,gapMs:Math.round(frameLoop?.intervalMs??0),level:adaptivePerformance.level,lost:health?.lost??null,restored:health?.restored??null,meshes:world.scene?.meshes.length??0,textures:world.scene?.textures.length??0,audio:audio.context?.state??null,starves:world.audioLiveness?.inspect().starves??null};},
       restoreScenery:()=>{

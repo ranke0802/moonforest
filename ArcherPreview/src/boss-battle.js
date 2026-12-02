@@ -72,6 +72,8 @@ export function bossSpawnPositions(player, value, {radius=.7,separationRadius=.8
 export function separateBosses(encounters,grabOwner,workspace){return separateEnemies(encounters,grabOwner,workspace);}
 
 const FAR_UPDATE_DISTANCE=45;
+// update()'s tests as module functions (no closure per frame).
+const engagedSaint=b=>b.kind==='elena'&&b.phase===1&&b.engaged,manualElena=b=>b.kind==='elena'&&b.manualSummon;
 const activeTravelModes=new Set(['attack','move','evade','approach','chase','retreat','ramRecover','down','recover','hit']);
 export class BossBattle {
   constructor(world, onChange, onDamage = () => {}, onPlayerHit = () => {}, { models, goblinModels, wolfModels, regularWolfModels={}, elenaModels, mourningModels, onDefeat=()=>{},onDiagnosticEvent=()=>{} } = {}) {
@@ -83,7 +85,7 @@ export class BossBattle {
     this.goblinModels=goblinModels??new BossModelLibrary(world.scene,'hooded-goblin');this.goblinPool=[];
     this.elenaModels=elenaModels??new BossModelLibrary(world.scene,'elena');this.elenaPool=[];this.residentRevision=0;
     this.mourningModels=mourningModels??new BossModelLibrary(world.scene,'mourning-elena');this.mourningPool=[];this.residentPhase=1;this.residentHome=ELENA_HOME;
-    this.combat = new PlayerCombat(); this.pool = []; this.encounters = [];this.frameEncounters=[];this.separationWorkspace=new EnemySeparationWorkspace();
+    this.combat = new PlayerCombat(); this.pool = []; this.encounters = [];this.frameEncounters=[];this.separationWorkspace=new EnemySeparationWorkspace();this.frameSeparation=new EnemySeparationWorkspace();
     if(world.gameplayV03)this.combat.impactOpponents=()=>this.encounters;
     this.active = false; this.loading = false; this.revision = 0; this.actionVersion = 0;this.motionToken={generation:0};
     this.noGrab = { active: false, label: '' };
@@ -105,7 +107,7 @@ export class BossBattle {
   }
   get playerNodes() { return this.combat.nodes; }
   set playerNodes(nodes) { this.combat.nodes = nodes; }
-  get livingCount() { return this.encounters.filter(boss => boss.brain.hp > 0).length; }
+  get livingCount() { let count=0; for(let i=0,list=this.encounters;i<list.length;i++)if(list[i].brain.hp>0)count++; return count; }
   get combatCount(){let count=0;for(const enemy of this.encounters)if(enemy.active&&enemy.brain.hp>0&&encounterInCombat(enemy))count++;return count;}
   get allPooled(){return [...this.pool,...this.wolfPool,...Object.values(this.regularWolves).flatMap(entry=>entry.pool),...this.goblinPool,...this.elenaPool,...this.mourningPool,...(this.developmentPool??[])];}
   setAttackSettings(value){this.attackSettings=value;for(const enemy of this.allPooled)this.applyAttackSettings(enemy);}
@@ -478,11 +480,12 @@ export class BossBattle {
       if(held)boss.pinExternalHold();
       if(profile){const spent=clock()-began;if(far||boss._ambientSleeping){profile.farMs+=spent;profile.far++;}else{profile.nearMs+=spent;profile.near++;}if(boss.brain?.mode==='attack'||boss.brain?.mode==='chase'||boss.engaged)profile.engaged++;if(spent>profile.maxMs){profile.maxMs=spent;profile.maxKind=boss.summonKind??boss.kind??'';profile.maxFrom=stateBefore??'';profile.maxState=boss.brain?.state??'';profile.maxNavMs=navigationWork.gridMs+navigationWork.pathMs-navBefore;profile.maxAnimatables=(this.world.scene?._activeAnimatables?.length??0)-animatablesBefore;profile.maxWoke=wokeBefore;profile.maxFar=!!far;profile.maxModeFrom=modeBefore;profile.maxMode=boss.brain?.mode??'';}}
     }
-    if(this.world.prefetchResources&&this.encounters.some(b=>b.kind==='elena'&&b.phase===1&&b.engaged))this.preloadMourning({modelsOnly:this.encounters.some(b=>b.kind==='elena'&&b.manualSummon)});
-    const running=this.frameEncounters;running.length=0;
+    if(this.world.prefetchResources&&this.encounters.some(engagedSaint))this.preloadMourning({modelsOnly:this.encounters.some(manualElena)});
+    const running=this.frameEncounters;while(running.length)running.pop(); // pop keeps the capacity (length=0 drops it)
     for(const boss of this.encounters)if(boss.active&&!boss.corpseGone){(boss.separationFrom??=new Vector3()).copyFrom(boss.actor.position);running.push(boss);}
     const separationBegan=profile?clock():0;
-    if(running.length>1)separateBosses(running,this.combat.grabOwner,this.world.release==='moonforest-0.2'?this.separationWorkspace:undefined);
+    // 0.3 keeps separationWorkspace (inspect) idle as before; its frames reuse frameSeparation instead of a new workspace each.
+    if(running.length>1)separateBosses(running,this.combat.grabOwner,this.world.release==='moonforest-0.2'?this.separationWorkspace:this.frameSeparation);
     const postBegan=profile?clock():0;if(profile)profile.separationMs=postBegan-separationBegan;
     for(const boss of running){
       if(boss._farSkipped)continue;

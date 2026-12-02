@@ -59,6 +59,16 @@ export function updateBossHealthPosition(scene,encounter,element,projection,{fix
   placed.x=x;placed.y=y;placed.visible=true;return placed;
 }
 
+// update() helpers: the options object updateBossHealthPosition destructures at once, a NaN-aware equality,
+// and the per-item step over the bars not listed this frame (Map.forEach: no [id,item] array per entry).
+const placeOptions={fixed:false,underFeet:false,fadingCorpse:false};
+const same=(a,b)=>a===b||a!==a&&b!==b;
+function hideUnlisted(item,id,items){
+  if(item.seen===this.frameStamp)return;
+  item.element.hidden = true;
+  let listed=false;for(let i=0,list=this.frameEncounters;i<list.length;i++)if(list[i].id===id){listed=true;break;}
+  if(!listed){if(item.element!==this.template)item.element.remove();items.delete(id);}
+}
 export class BossHealthBars {
   // showNumbers:false (0.3) hides the "hp / max" figures; the bar alone shows health.
   // yieldToPlayer (0.3, U42): a world bar of a foe behind the hero (farther from the camera) that lands on
@@ -73,12 +83,14 @@ export class BossHealthBars {
       const head=projection.project(HEAD);headShown=head.visible;headX=head.x;headY=head.y;
       heroDistance=Vector3.DistanceSquared(eye,playerPosition);
     }
-    const visible = new Set();
-    for (const boss of encounters) {
+    // A bar listed this frame carries this frame's stamp (was a new Set of ids per frame).
+    const stamp=this.frameStamp=(this.frameStamp??0)+1;let anyVisible=false;
+    for (let e=0;e<encounters.length;e++) {
+      const boss=encounters[e];
       let item=this.items.get(boss.id);
       const fadingCorpse=this.yieldToPlayer&&boss.brain?.hp<=0&&item&&!item.element.hidden;
       if(!boss.active||boss.corpseGone||(!fadingCorpse&&!encounterInCombat(boss)))continue;
-      visible.add(boss.id);
+      anyVisible=true;
       if (!item) {
         const element = boss.id === 1 ? this.template : this.template.cloneNode(true);
         if (boss.id !== 1) {
@@ -95,13 +107,19 @@ export class BossHealthBars {
         item.progress.setAttribute('aria-label', tr(minor?'일반 몬스터 체력':boss.kind === 'goblin' ? '고블린 체력' : '보스 체력'));
         this.items.set(boss.id, item);
       }
-      const snapshot = `${boss.brain.hp}:${boss.brain.maxHp}:${boss.brain.label}:${boss.brain.mode}:${boss.brain.stagger > 0}:${encounters.length}`;
+      item.seen=stamp;
+      // The snapshot text is rebuilt only when one of its six parts changed (same text, same test).
+      const hp=boss.brain.hp,maxHp=boss.brain.maxHp,label=boss.brain.label,mode=boss.brain.mode,stagger=boss.brain.stagger > 0,count=encounters.length;
+      if(!item.parts||!same(item.partHp,hp)||!same(item.partMax,maxHp)||item.partLabel!==label||item.partMode!==mode||item.partStagger!==stagger||item.partCount!==count){
+      item.parts=true;item.partHp=hp;item.partMax=maxHp;item.partLabel=label;item.partMode=mode;item.partStagger=stagger;item.partCount=count;
+      const snapshot = `${hp}:${maxHp}:${label}:${mode}:${stagger}:${count}`;
       if (item.snapshot !== snapshot) {
         item.snapshot = snapshot;
         item.progress.max = boss.brain.maxHp; item.progress.value = boss.brain.hp;
         item.text.textContent = `${boss.displayName?tr(boss.displayName)+' · ':encounters.length > 1 && boss.kind !== 'goblin' ? `${tr('곰')} ${boss.number??boss.id} · ` : ''}${boss.brain.hp<=0?tr(boss.kind==='elena'&&boss.phase===1?'광폭화':'격파')+' · ':''}${this.showNumbers?`${boss.brain.hp} / ${boss.brain.maxHp}`:''}`.replace(/ · $/,'');
         item.state.textContent = boss.brain.label;
         item.element.dataset.state = boss.brain.stagger > 0 ? 'stagger' : boss.brain.mode;
+      }
       }
       if(this.yieldToPlayer){
         const opacity=boss.brain.hp<=0?(boss.death?.opacity??1):1;
@@ -116,17 +134,15 @@ export class BossHealthBars {
         }
       }
       this.decorate?.(item.element,boss);
-      const at=updateBossHealthPosition(scene, boss, item.element, projection,{fixed:boss===primary,underFeet:this.underFeet,fadingCorpse});
+      const options=placeOptions;options.fixed=boss===primary;options.underFeet=this.underFeet;options.fadingCorpse=fadingCorpse;
+      const at=updateBossHealthPosition(scene, boss, item.element, projection,options);
       if(eye){
         // The bar's box: centred on x, starting just below y (under the feet) - about 128 x 26 px.
         const top=at.y+4,behind=at.visible&&headShown&&Math.abs(at.x-headX)<BAR_HALF+HEAD_HALF&&top<headY+HEAD_BELOW&&top+BAR_TALL>headY-HEAD_ABOVE&&Vector3.DistanceSquared(eye,boss.actor.position)>heroDistance;
         if(item.behind!==behind){item.behind=behind;item.element.classList.toggle('is-behind',behind);}
       }else if(item.behind){item.behind=false;item.element.classList.remove('is-behind');}
     }
-    for (const [id, item] of this.items) if (!visible.has(id)) {
-      item.element.hidden = true;
-      if(!encounters.some(boss=>boss.id===id)){if(item.element!==this.template)item.element.remove();this.items.delete(id);}
-    }
-    if (!visible.size) this.template.hidden = true;
+    this.frameEncounters=encounters;this.items.forEach(hideUnlisted,this);this.frameEncounters=null;
+    if (!anyVisible) this.template.hidden = true;
   }
 }

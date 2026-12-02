@@ -5,6 +5,8 @@ import {caveFogRootEnabled} from './cave-fog-of-war.js';
 import {sceneryProjection} from './village-scenery-cache.js';
 
 export function stableOcclusion(hiddenSamples,visibleResult){return visibleResult?0:hiddenSamples+1;}
+// afterRender's group test, a module function rather than a closure per frame.
+const queryCandidate=r=>r.cellActive!==false&&r.fogVisible!==false;
 export function safeQueryBounds(min,max,camera,nearPlane){
   if(['x','y','z'].every(a=>camera[a]>=min[a]-.2&&camera[a]<=max[a]+.2))return false;
   // All corners must lie in front of the near plane. A clipped front face or a
@@ -105,7 +107,8 @@ export class VillageOcclusion {
   beforeRender(){
     if(!this.groups.length||this.disabled||this.contextLost||this.queryDepthUnavailable())return;
     const view=this.world.camera.getTransformationMatrix().m;
-    const changed=!this.view||view.some((n,i)=>Math.abs(n-this.view[i])>.00001);
+    let changed=!this.view;
+    if(!changed)for(let i=0,last=this.view;i<view.length;i++)if(Math.abs(view[i]-last[i])>.00001){changed=true;break;}
     if(changed){this.epoch++;this.stableFrames=0;for(const g of this.groups)this.reveal(g);}
     else this.stableFrames++;
     // Keep the previous-frame comparison (including tiny changes), without
@@ -122,10 +125,9 @@ export class VillageOcclusion {
     const planes=screenOnly?sceneryProjection(camera).planes:null;
     if(!planes)Frustum.GetNearPlaneToRef(camera.getTransformationMatrix(),this.near);
     const near=planes?planes[0]:this.near;
-    const safe=g=>safeQueryBounds(g.min,g.max,camera.globalPosition,near);
     try{
       for(const g of this.groups){
-        if(!safe(g)){this.reveal(g);g.epoch=-1;continue;}
+        if(!safeQueryBounds(g.min,g.max,camera.globalPosition,near)){this.reveal(g);g.epoch=-1;continue;}
         if(!g.pending)continue;
         if(engine.isQueryResultAvailable(g.query)){
           const visible=Boolean(engine.getQueryResult(g.query));g.pending=false;
@@ -137,8 +139,8 @@ export class VillageOcclusion {
       let submitted=0;
       for(let checked=0;checked<this.groups.length&&submitted<2;checked++){
         const g=this.groups[this.cursor++%this.groups.length];
-        if(!safe(g)){this.reveal(g);continue;}
-        if(g.pending||now-g.lastQuery<300||!g.items.some(r=>r.cellActive!==false&&r.fogVisible!==false))continue;
+        if(!safeQueryBounds(g.min,g.max,camera.globalPosition,near)){this.reveal(g);continue;}
+        if(g.pending||now-g.lastQuery<300||!g.items.some(queryCandidate))continue;
         // An entirely off-screen box cannot save a camera draw. This only
         // skips issuing a query; it never hides an object or a shadow caster.
         if(planes){

@@ -27,6 +27,9 @@ export class PlayerHealthBar {
     this.marker.hidden=true;
     if (!visible || !actor) { this.element.hidden = true; return; }
     const value = Math.max(0, Math.min(maxHp, hp));
+    // The snapshot text is rebuilt only when value or maxHp changed (NaN-aware): the same text and test as before.
+    if (!this.snapshotParts || !(value === this.snapshotValue || value !== value && this.snapshotValue !== this.snapshotValue) || !(maxHp === this.snapshotMax || maxHp !== maxHp && this.snapshotMax !== this.snapshotMax)) {
+    this.snapshotParts = true; this.snapshotValue = value; this.snapshotMax = maxHp;
     const snapshot = `${value}/${maxHp}`;
     if (snapshot !== this.snapshot) {
       this.snapshot = snapshot;
@@ -34,6 +37,7 @@ export class PlayerHealthBar {
       this.progress.value = value;
       this.label.textContent = `HP ${value} / ${maxHp}`;
       this.element.dataset.low = String(value / maxHp <= .3);
+    }
     }
     const staminaMax=Number.isFinite(maxStamina)&&maxStamina>0?maxStamina:100;
     const staminaValue=Math.max(0,Math.min(staminaMax,Number.isFinite(stamina)?stamina:staminaMax));

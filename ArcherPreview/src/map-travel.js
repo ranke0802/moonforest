@@ -1,8 +1,10 @@
 import {createPortalMist} from './portal-mist.js';
 import {mapPortals,portalAvailable,travelUrl} from './map-route.js';
 import {VILLAGE_GROUND_ROUTES,sampleGroundCurve} from './village-ground-layout.js';
-import {plainsToVillage} from './village-plains-boundary.js';
-import {plainsToForest} from './plains-forest-boundary.js';
+import {plainsToVillageInto} from './village-plains-boundary.js';
+import {plainsToForestInto} from './plains-forest-boundary.js';
+// Scratch for the per-frame road checks below (numbers only).
+const roadPoint={x:0,z:0};
 const exitSamples=sampleGroundCurve(VILLAGE_GROUND_ROUTES[1].points).filter(p=>p[1]>=40);
 export function exitRoadX(z){
   let nearest=exitSamples[0];for(const p of exitSamples)if(Math.abs(p[1]-z)<Math.abs(nearest[1]-z))nearest=p;return nearest[0];
@@ -26,9 +28,9 @@ export function clampVillageExit(position,previous){
 export function roadPortalContains(mapId,portal,position){
  if(!portal?.roadPassage||!position)return false;
  if(mapId==='village'&&portal.destination==='warrior-plains')return Math.abs(position.x-exitRoadX(position.z))<=20&&position.z>=73&&position.z<=78;
- if(mapId==='great-plains'&&portal.destination==='warrior-v3'){const p=plainsToVillage(position);return Math.abs(p.x-exitRoadX(p.z))<=20&&p.z>=70&&p.z<=77.5;}
+ if(mapId==='great-plains'&&portal.destination==='warrior-v3'){const p=plainsToVillageInto(position,roadPoint);return Math.abs(p.x-exitRoadX(p.z))<=20&&p.z>=70&&p.z<=77.5;}
  if(mapId==='monster-forest'&&portal.destination==='warrior-plains')return Math.abs(position.x)<=18&&position.z>=48&&position.z<=56;
- if(mapId==='great-plains'&&portal.destination==='warrior-v4'){const p=plainsToForest(position);return Math.abs(p.x)<=18&&p.z>=45&&p.z<=54;}
+ if(mapId==='great-plains'&&portal.destination==='warrior-v4'){const p=plainsToForestInto(position,roadPoint);return Math.abs(p.x)<=18&&p.z>=45&&p.z<=54;}
  return false;
 }
 // Signed distance along the road, increasing towards this portal's destination.
@@ -38,8 +40,8 @@ function roadOutwardProgress(mapId,portal,position){
  if(!position)return null;
  if(mapId==='village'&&portal.destination==='warrior-plains')return position.z;
  if(mapId==='monster-forest'&&portal.destination==='warrior-plains')return position.z;
- if(mapId==='great-plains'&&portal.destination==='warrior-v3')return -plainsToVillage(position).z;
- if(mapId==='great-plains'&&portal.destination==='warrior-v4')return -plainsToForest(position).z;
+ if(mapId==='great-plains'&&portal.destination==='warrior-v3')return -plainsToVillageInto(position,roadPoint).z;
+ if(mapId==='great-plains'&&portal.destination==='warrior-v4')return -plainsToForestInto(position,roadPoint).z;
  return null;
 }
 const RETURN_ROAD_MOVEMENT=0.3;
@@ -90,6 +92,8 @@ export function createMapPortal(world,{button,getState,onTravel,storage,persistT
   const canUse=(p,state)=>p.roadPassage?inside(p,state)&&deepEnough(p,state)&&portalAvailable({x:p.x,z:p.z},p,state):portalAvailable(state.position,p,state);
   const caveCrossing=p=>!!caveGate&&(world.mapId==='monster-forest'&&p.destination==='warrior-v5'||world.mapId==='witch-cave'&&p.destination==='warrior-v4');
   let checkArrival=!!returnGate;
+  // Per-frame state: the disarmed road's test object and the ready label, refilled/rebuilt only on a change.
+  const disarmState={position:null};let readyPortal=null,readySource=null,readyLabel='';
   const travel=(to,state)=>{
     if(persistTravel)try{storage?.setItem(key,JSON.stringify({destination:to.destination,hp:state.hp,potions:state.potions,time:Date.now()}));}catch{}
     onTravel(travelUrl(location.href,to.destination),to);
@@ -128,7 +132,8 @@ export function createMapPortal(world,{button,getState,onTravel,storage,persistT
     }
     if(returnGate&&dt>0&&sinceArrival<returnGate.seconds&&!state.loading&&!asking)sinceArrival+=dt;
     if(disarmed&&position){
-      if(!inside(disarmed,{position}))disarmed=null;
+      disarmState.position=position;const still=inside(disarmed,disarmState);disarmState.position=null;
+      if(!still)disarmed=null;
       else {
         const progress=roadOutwardProgress(world.mapId,disarmed,position);
         if(Number.isFinite(progress)){
@@ -137,11 +142,12 @@ export function createMapPortal(world,{button,getState,onTravel,storage,persistT
         }
       }
     }
-    if(position)portal=portals.reduce((a,b)=>Math.hypot(position.x-a.x,position.z-a.z)<Math.hypot(position.x-b.x,position.z-b.z)?a:b);
+    if(position){let best=portals[0];for(let i=1;i<portals.length;i++){const b=portals[i];best=Math.hypot(position.x-best.x,position.z-best.z)<Math.hypot(position.x-b.x,position.z-b.z)?best:b;}portal=best;}
     const near=state.position&&(inside(portal,state)||Math.hypot(state.position.x-portal.x,state.position.z-portal.z)<6);
     available=portal!==disarmed&&canUse(portal,state);button.hidden=!near||caveCrossing(portal);button.disabled=!available;
     if((portal.roadPassage||caveCrossing(portal))&&available&&!asking&&!automaticPending){automaticPending=true;activate();return;}
-    const label=available?`${portal.label} · T`:state.enemies>0?'전투 종료 후 이동 가능':'이동 지점에 가까이 가세요';
+    if(available&&(portal!==readyPortal||portal.label!==readySource)){readyPortal=portal;readySource=portal.label;readyLabel=`${portal.label} · T`;}
+    const label=available?readyLabel:state.enemies>0?'전투 종료 후 이동 가능':'이동 지점에 가까이 가세요';
     if(button.textContent!==label)button.textContent=label;
     // Why it shows (0.3 hides the 'come closer' notice: it popped up on every arrival, user 2026-11-20).
     const why=available?'ready':state.enemies>0?'combat':'far';if(button.dataset.state!==why)button.dataset.state=why;
