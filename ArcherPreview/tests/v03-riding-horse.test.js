@@ -132,9 +132,12 @@ test('touch interaction and a late bag button survive mounting, cancellation and
     assert.equal(h.root.dataset.v03Riding,'loading');assert.equal(h.button.getAttribute('aria-label'),'Cancel horse loading');
     h.button.click();h.finish();await pending;
     assert.equal(h.root.dataset.v03Riding,'on-foot');assert.equal(h.attack.getAttribute('aria-label'),'Talk to driver');
-    h.button.click();h.finish();await Promise.resolve();h.advance();
-    assert.equal(h.stable.active,true);assert.equal(interact.active,false);assert.equal(h.attack.getAttribute('aria-label'),'Gallop charge');
-    h.button.click();h.advance();
+    h.button.click();h.finish();await Promise.resolve();h.advance();await Promise.resolve();
+    // 2026-12-02 (user): the interaction keeps the button on horseback too; the charge label waits under it.
+    assert.equal(h.stable.active,true);assert.equal(interact.active,true);assert.equal(h.attack.getAttribute('aria-label'),'Talk to driver');
+    interact.sync(null);assert.equal(h.attack.getAttribute('aria-label'),'Gallop charge');
+    interact.sync({act:'talk',action:'Talk',label:'Talk to driver'});
+    h.button.click();h.advance();await Promise.resolve();
     assert.equal(h.stable.active,false);assert.equal(interact.active,true);assert.equal(h.attack.getAttribute('aria-label'),'Talk to driver');
     interact.sync(null);assert.equal(h.attack.getAttribute('aria-label'),'Attack');
   }finally{interact.dispose();h.stable.dispose();}

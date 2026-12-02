@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {parseHTML} from 'linkedom';
+import {readFileSync} from 'node:fs';
 import {createInteractButton} from '../src/v03/interact-button.js';
 
 function setup(input='touch'){
@@ -46,24 +47,41 @@ test('with keyboard controls the attack button stays an attack button',()=>{
  assert.equal(h.control.sync(talk),false);assert.equal(h.button.classList.contains('v03-interact'),false);
  h.fire('pointerdown');assert.deepEqual(h.seen,['pointerdown']);
 });
-test('mounting by a resident hands the button to gallop and restores the same prompt on dismount',()=>{
+// 2026-12-02 (user): "말 타고 있는 상태에서도 공격버튼(질주버튼)이 상호작용 버튼으로 변경되게 해줘."
+test('on horseback the interaction keeps the button over the gallop charge and gives back the rider label',async()=>{
  const h=setup(),app=h.document.getElementById('app');
  h.control.sync(talk);
- function setRide(value){
-   app.dataset.v03Riding=value;
-   app.dispatchEvent(new h.document.defaultView.Event('v03ridingchange',{bubbles:true}));
- }
- setRide('mounted');
- assert.equal(h.button.getAttribute('aria-label'),'공격');
- for(const event of ['pointerdown','pointerup','click'])assert.equal(h.fire(event,{detail:1}).defaultPrevented,false);
- assert.equal(h.interacted,0);
- assert.equal(h.control.sync(talk),false);
- setRide('on-foot');
+ // riding-controls.js: the change event first, then its own label on the attack button (mount), or
+ // the change event first and then its label restored (dismount).
+ const change=()=>app.dispatchEvent(new h.document.defaultView.Event('v03ridingchange',{bubbles:true}));
+ app.dataset.v03Riding='mounted';change();
+ assert.equal(h.button.getAttribute('aria-label'),'공격','given back before the rider takes it');
+ h.button.setAttribute('aria-label','돌진');
+ await Promise.resolve();
+ assert.equal(h.control.active,true);assert.equal(h.button.getAttribute('aria-label'),talk.label);
+ const down=h.fire('pointerdown'),up=h.fire('pointerup');
+ assert.equal(h.interacted,1,'the press talks, not a charge');assert.equal(down.defaultPrevented&&up.defaultPrevented,true);
+ h.control.sync(null);assert.equal(h.button.getAttribute('aria-label'),'돌진','the charge label comes back while mounted');
+ h.control.sync(talk);
+ app.dataset.v03Riding='on-foot';change();
+ assert.equal(h.button.getAttribute('aria-label'),'돌진');h.button.setAttribute('aria-label','공격');
+ await Promise.resolve();
  assert.equal(h.button.getAttribute('aria-label'),talk.label);
- h.fire('click',{detail:0});assert.equal(h.interacted,1);
+ h.control.sync(null);assert.equal(h.button.getAttribute('aria-label'),'공격');
 });
 test('dispose removes the listeners and the face',()=>{
  const h=setup();h.control.sync(talk);h.control.dispose();
  assert.equal(h.button.classList.contains('v03-interact'),false);assert.equal(h.button.querySelector('.v03-interact-face'),null);
  h.fire('pointerdown');assert.deepEqual(h.seen,['pointerdown']);assert.equal(h.control.sync(talk),false);
+});
+// 2026-12-02 (user): "마차 밀기 미션에서 한 번 밀고 다시 칼로 변하고 다시 밀기로 바뀌는데, 밀기 끝날 때까지는 밀기로 해줘."
+test('the wagon keeps the push button, dimmed, while the driver gets ready for the next call',()=>{
+ const h=setup(),push={act:'push',action:'밀기 (1/3)',label:'밀기 (1/3)'},wait={act:'push',action:'마부를 기다리는 중',label:'마부를 기다리는 중',wait:true};
+ h.control.sync(push);const path=h.button.querySelector('.v03-interact-face path').getAttribute('d');
+ assert.equal(h.control.sync(wait),true);assert.equal(h.button.dataset.v03Interact,'push');assert.equal(h.button.dataset.v03InteractWait,'');
+ assert.equal(h.button.querySelector('.v03-interact-face path').getAttribute('d'),path,'the same push icon');
+ h.control.sync(push);assert.equal(h.button.dataset.v03InteractWait,undefined);
+ h.control.sync(wait);h.control.sync(null);assert.equal(h.button.dataset.v03InteractWait,undefined);assert.equal(h.button.classList.contains('v03-interact'),false);
+ const story=readFileSync(new URL('../src/v03/story.js',import.meta.url),'utf8');
+ assert.match(story,/label:t\('prompt\.waitDriver'\),act:'push',wait:true\}/);
 });

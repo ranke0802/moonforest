@@ -797,6 +797,7 @@ html[data-edition="moonforest-0.3"]:not([data-world]) #app>.boss-hud[data-hud="w
 #attack-button.v03-interact::after{display:none}
 html[data-v03-lock~=attack] #attack-button.v03-interact{opacity:1!important;filter:none;pointer-events:auto}
 #app #attack-button.v03-interact .v03-interact-face{position:absolute;inset:0;z-index:2;opacity:1;visibility:visible;font-style:normal;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:50%;background:radial-gradient(circle at 50% 38%,#3b3424f2,#15120cf2 72%);border:2px solid #e8c77a;box-shadow:0 0 14px #e8c77a66;color:#f6e7bf;font-family:var(--v03-font);pointer-events:none;animation:v03-interact-in .22s ease-out}
+#app #attack-button.v03-interact[data-v03-interact-wait] .v03-interact-face{opacity:.5}
 #app #attack-button.v03-interact .v03-interact-face svg{width:42%;height:auto;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 #app #attack-button.v03-interact .v03-interact-face b{max-width:84%;font-size:clamp(12px,1.7vmin,13px);font-weight:700;line-height:1.1;text-align:center;overflow-wrap:anywhere}
 @keyframes v03-interact-in{from{transform:scale(.86);opacity:.4}to{transform:none;opacity:1}}
@@ -806,6 +807,7 @@ html[data-v03-lock~=attack] #attack-button.v03-interact{opacity:1!important;filt
 html[data-edition="moonforest-0.3"]:not([data-world]) #app[data-hud-input=touch] .action-controls :is(#attack-button,#guard-button,#dodge-button,#run-button,#potion-button)>.hud-v1-sprite{opacity:.58}
 html[data-edition="moonforest-0.3"]:not([data-world]) #app[data-hud-input=touch] .action-controls :is(#attack-button,#guard-button,#dodge-button,#run-button,#potion-button):is([data-hud-sprite-state=press],[data-hud-sprite-state=held])>.hud-v1-sprite{opacity:.84}
 html[data-edition="moonforest-0.3"]:not([data-world]) #app[data-hud-input=touch] #attack-button.v03-interact .v03-interact-face{inset:10%;border:2px solid var(--mf-disc-rim);background:var(--mf-disc-face);box-shadow:none;color:var(--mf-disc-ink);opacity:var(--mf-touch-art)}
+html[data-edition="moonforest-0.3"]:not([data-world]) #app[data-hud-input=touch] #attack-button.v03-interact[data-v03-interact-wait] .v03-interact-face{opacity:.5}
 html[data-edition="moonforest-0.3"]:not([data-world]) #app[data-hud-input=touch] #attack-button.v03-interact:active .v03-interact-face{opacity:var(--mf-touch-art-press);transform:scale(var(--mf-press-scale))}
 html[data-edition="moonforest-0.3"]:not([data-world]) #app[data-hud-input=touch] #attack-button.v03-interact .v03-interact-face svg{width:52%;stroke-width:1.9}
 html[data-edition="moonforest-0.3"]:not([data-world]) #app[data-hud-input=touch] #attack-button.v03-interact .v03-interact-face b{display:none}

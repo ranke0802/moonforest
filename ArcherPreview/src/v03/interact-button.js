@@ -1,5 +1,6 @@
 // Touch play: while an interaction is on offer (talk to someone, push the
 // wagon), the attack button becomes the interaction button (2026-11-23, user).
+// On horseback too, over the gallop charge (2026-12-02, user: "말 타고 있는 상태에서도").
 // A press there runs the interaction instead of a swing; the prompt plate above
 // stays as its label. With a keyboard nothing changes (E talks, J attacks).
 //
@@ -17,7 +18,6 @@ const ICONS=Object.freeze({
 export function createInteractButton({doc,onInteract=()=>{},isTouch=null,buttonId='attack-button'}){
  const svgNs='http://www.w3.org/2000/svg';
  let button=null,face=null,path=null,label=null,active=null,pointer=null,savedLabel=null,disposed=false,lastPrompt=null;
- const mounted=()=>doc.getElementById('app')?.dataset.v03Riding==='mounted';
  const touch=isTouch??(()=>{
   // The HUD says which controls it laid out; a coarse pointer is the fallback.
   const mode=doc.getElementById('app')?.dataset?.hudInput;
@@ -51,7 +51,7 @@ export function createInteractButton({doc,onInteract=()=>{},isTouch=null,buttonI
  }
  function release(){
   const target=button;active=null;pointer=null;if(!target)return;
-  target.classList.remove('v03-interact');delete target.dataset.v03Interact;
+  target.classList.remove('v03-interact');delete target.dataset.v03Interact;delete target.dataset.v03InteractWait;
   if(savedLabel===null)target.removeAttribute('aria-label');else target.setAttribute('aria-label',savedLabel);savedLabel=null;
  }
  const controls={
@@ -60,12 +60,14 @@ export function createInteractButton({doc,onInteract=()=>{},isTouch=null,buttonI
   sync(value){
    if(disposed)return false;
    lastPrompt=value;
-   const want=value?.act&&ICONS[value.act]&&touch()&&!mounted()?value:null;
+   const want=value?.act&&ICONS[value.act]&&touch()?value:null;
    const target=find();
    if(!want||!target){if(active)release();return false;}
    if(!face||face.parentNode!==target)build(target);
    if(!active){savedLabel=target.getAttribute('aria-label');target.classList.add('v03-interact');}
    active=want;target.dataset.v03Interact=want.act;
+   // A prompt that waits (the wagon between the driver's calls) keeps its icon, dimmed; a press does nothing yet.
+   if(want.wait===true)target.dataset.v03InteractWait='';else delete target.dataset.v03InteractWait;
    path.setAttribute('d',ICONS[want.act]);label.textContent=want.action??'';
    target.setAttribute('aria-label',want.label??want.action??'');
    return true;
@@ -78,7 +80,14 @@ export function createInteractButton({doc,onInteract=()=>{},isTouch=null,buttonI
    doc.removeEventListener('pointercancel',cancel,true);doc.removeEventListener('click',click,true);doc.removeEventListener('contextmenu',menu,true);
   },
  };
- function ridingChange(){controls.sync(lastPrompt);}
+ // Mounting and dismounting rewrite the attack button's label (riding-controls.js): give it back
+ // now and take the button again once the rider's label is in place, so release() restores that one.
+ let resync=false;
+ function ridingChange(){
+  if(active)release();
+  if(resync)return;resync=true;
+  queueMicrotask(()=>{resync=false;if(!disposed)controls.sync(lastPrompt);});
+ }
  doc.addEventListener('v03ridingchange',ridingChange);
  return controls;
 }

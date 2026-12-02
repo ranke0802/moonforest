@@ -72,8 +72,9 @@ test('only the two audited aliases normalize, with every saved pose and removal 
   for(const previous of ['base-v1-0000000000000000','base-v1-6fc3db2cf9acf957'])assert.throws(()=>validatePlacementDocument({...createEmptyPlacementDocument(native),baseRevision:previous},{catalog:ASSET_CATALOG,baseManifest:native}),conflict);
 });
 
-test('other map revisions remain unchanged and cannot consume a plains-only alias',()=>{
-  const expected={village:'base-v1-df702ffd5fbba4a6','monster-forest':'base-v1-00b8ad6c8679e30d','witch-cave':'base-v1-ec3bab9e672e6ec3'};
+// 2026-12-02: every map fingerprints quantized (Chrome and Node differ in the last bit of Math.cos).
+test('other map revisions are quantized and cannot consume a plains-only alias',()=>{
+  const expected={village:'base-v1-091c11088a21af52','monster-forest':'base-v1-6c71198d08adea5d','witch-cave':'base-v1-a35b08b13f52d1e0'};
   for(const [mapId,revision]of Object.entries(expected)){
     const native=createBasePlacementManifest(mapId,{catalog:ASSET_CATALOG});assert.equal(native.baseRevision,revision);
     for(const previous of LEGACY)assert.throws(()=>validatePlacementDocument({...createEmptyPlacementDocument(native),baseRevision:previous},{catalog:ASSET_CATALOG,baseManifest:native}),conflict);
@@ -102,4 +103,18 @@ test('real CLI dry-run and registration hash the normalized deployed header with
   const result=await applyAuthoredMap(input,{projectRoot:directory,dryRun:false}),bytes=await readFile(result.target),deployed=JSON.parse(bytes),registry=JSON.parse(await readFile(result.indexPath,'utf8'));
   assert.equal(result.normalizedBaseRevision,true);assert.equal(deployed.baseRevision,CURRENT);assert.deepEqual(deployed,{...document,baseRevision:CURRENT});assert.equal(await readFile(input,'utf8'),source);
   assert.deepEqual(registry.maps['great-plains'],result.entry);assert.equal(result.entry.baseRevision,CURRENT);assert.equal(result.entry.sha256,hash(bytes));assert.equal(cli.entry.sha256,result.entry.sha256);assert.notEqual(result.entry.sha256,hash(source));
+});
+
+test('each map accepts only its own audited browser and build fingerprints of the 2026-12-02 layout',()=>{
+  const native=createBasePlacementManifest('village',{catalog:ASSET_CATALOG});
+  for(const previous of ['base-v1-dfcef8a7a32c80a1','base-v1-df702ffd5fbba4a6']){
+    const accepted=validatePlacementDocument({...createEmptyPlacementDocument(native),baseRevision:previous},{catalog:ASSET_CATALOG,baseManifest:native});
+    assert.equal(accepted.baseRevision,native.baseRevision,'an accepted work is rebased onto the quantized fingerprint');
+  }
+  for(const [mapId,previous] of [['monster-forest','base-v1-00f8a9ea1431804a'],['witch-cave','base-v1-ec3bab9e672e6ec3']]){
+    const other=createBasePlacementManifest(mapId,{catalog:ASSET_CATALOG});
+    assert.equal(validatePlacementDocument({...createEmptyPlacementDocument(other),baseRevision:previous},{catalog:ASSET_CATALOG,baseManifest:other}).baseRevision,other.baseRevision);
+    assert.throws(()=>validatePlacementDocument({...createEmptyPlacementDocument(other),baseRevision:'base-v1-dfcef8a7a32c80a1'},{catalog:ASSET_CATALOG,baseManifest:other}),conflict);
+  }
+  assert.throws(()=>validatePlacementDocument({...createEmptyPlacementDocument(native),baseRevision:'base-v1-dfcef8a7a32c80a2'},{catalog:ASSET_CATALOG,baseManifest:native}),conflict);
 });

@@ -75,9 +75,10 @@ test('map markers paint only their coloured pixels over the terrain',async()=>{
   f.target.calls.fills.length=0;
   f.map.update({position:{x:0,z:10},rotation:{y:0}},time);
   const fills=f.target.calls.fills;
-  // Player dot and heading, followed by 4, 7 and 5 lit cells in the three glyphs.
+  // Player dot and heading, followed by 4, 7 and 7 lit cells in the three glyphs (the optional errand
+  // is a lilac '?' since 2026-12-02).
   assert.deepEqual(fills[0].args.slice(2),[3,3]);
-  assert.equal(fills.length,2+4+7+5);
+  assert.equal(fills.length,2+4+7+7);
   assert.ok(fills.slice(1).every(({args})=>args[2]===2&&args[3]===2));
  }
  f.map.dispose();

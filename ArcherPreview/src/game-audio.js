@@ -21,7 +21,7 @@ export class GameAudio {
   constructor({contextFactory=()=>new (globalThis.AudioContext||globalThis.webkitAudioContext)({latencyHint:'interactive',sampleRate:32000}),fetcher=(...args)=>fetch(...args),maxVoices=12,manifestUrl,audioSession=globalThis.navigator?.audioSession,now=()=>Date.now(),loadTimeoutMs=20000,retryDelayMs=5000,timers}={}){
     this.contextFactory=contextFactory;this.fetcher=fetcher;this.maxVoices=maxVoices;
     this.buffers=new Map();this.variants=new Map();this.variantIndex=new Map();this.voices=new Set();this.lastPlayed=new Map();this.listener={x:0,z:0};this.seed=27183;
-    this.musicWanted=false;this.beds=new AudioBeds(this);this.environment=null;this.combatMode=null;this.bossTheme=null;
+    this.musicWanted=false;this.beds=new AudioBeds(this);this.environment=null;this.combatMode=null;this.combatHeld=false;this.bossTheme=null;
     // An edition's own score (0.3, 2026-12-02): place is the map as the score map names it ('plains' shares the
     // village's manifest music), scoreMap {manifest key or place: added music key} or null (the manifest's music).
     this.place=null;this.scoreMap=null;
@@ -228,16 +228,19 @@ export class GameAudio {
   addMusic(entries){const added=this.beds.addMusic(entries);if(added&&this.scoreMap&&!this.score)this.selectBed();return added;}
   setScoreMap(map){this.scoreMap=map&&typeof map==='object'?map:null;if(!this.score)this.selectBed();}
   mapped(key){const to=this.scoreMap?.[key];return to&&this.beds.definitions.music?.[to]?.url&&!this.beds.failed.has('music:'+to)?to:key;}
-  stopAll(){this.stopVoices();this.environment=null;this.place=null;this.combatMode=null;this.bossTheme=null;this.musicWanted=false;this.beds.stop();}
+  stopAll(){this.stopVoices();this.environment=null;this.place=null;this.combatMode=null;this.combatHeld=false;this.bossTheme=null;this.musicWanted=false;this.beds.stop();}
   setEnvironment(character){
     const map=character==='warrior-v5'?'cave':character==='warrior-v4'?'forest':'village';
-    this.environment=map;this.place=character==='warrior-plains'?'plains':map;this.combatMode=null;this.bossTheme=null;this.selectBed();
+    this.environment=map;this.place=character==='warrior-plains'?'plains':map;this.combatMode=null;this.combatHeld=false;this.bossTheme=null;this.selectBed();
     this.beds.request('ambience','ambience_'+map);
   }
   setCombat({active=false,boss=false,alive=true}={}){
     const mode=!alive?'dead':active?(boss?'boss':'combat'):null;
-    if(mode===this.combatMode){if(mode!=='boss')this.bossTheme=null;return;}this.combatMode=mode;if(mode!=='boss')this.bossTheme=null;this.selectBed();
+    if(mode===this.combatMode){if(mode!=='boss')this.bossTheme=null;return;}this.combatMode=mode;if(mode)this.combatHeld=false;if(mode!=='boss')this.bossTheme=null;this.selectBed();
   }
+  // A story scene starts the battle music before the fight's own combat state does (0.3 opening: from the wolf's
+  // ambush, 2026-12-02 user). The fight's combat state takes over (setCombat clears it); the story releases it otherwise.
+  holdCombat(on){on=!!on;if(on===this.combatHeld)return;this.combatHeld=on;if(!this.combatMode)this.selectBed();}
   setBossContext(encounters){
     if(this.disposed)return;
     const theme=bossMusicContext(encounters);
@@ -257,9 +260,9 @@ export class GameAudio {
   setSfxMuted(value){this.sfxMuted=!!value;if(this.sfxMuted)this.stopVoices();}
   selectBed(){
     if(this.score){this.beds.request('music',this.score);return;}
-    const mode=this.combatMode==='dead'?null:this.combatMode||this.environment;
+    const combat=this.combatMode||(this.combatHeld?'combat':null),mode=this.combatMode==='dead'?null:combat||this.environment;
     let key=mode==='boss'?availableBossMusic(this.bossTheme,this.beds.definitions.music,this.beds.failed):mode;
-    if(this.scoreMap&&key){const place=!this.combatMode&&this.environment?this.place:null,placed=place?this.mapped(place):place;key=placed!==place?placed:this.mapped(key);}
+    if(this.scoreMap&&key){const place=!combat&&this.environment?this.place:null,placed=place?this.mapped(place):place;key=placed!==place?placed:this.mapped(key);}
     this.musicWanted=mode==='boss';this.beds.request('music',key);
   }
   // Compatibility for existing integrations that only request the boss score.

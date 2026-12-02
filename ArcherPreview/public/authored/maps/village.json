@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "mapId": "village",
+  "baseRevision": "base-v1-091c11088a21af52",
+  "revision": 4,
+  "coordinateSystem": "RH_Y_UP_METRES",
+  "instances": [
+    {
+      "instanceId": "rail-fence-571",
+      "assetId": "rail-fence",
+      "assetVersion": "4b054087e0a00f565e78c87a59c17914ef34f093628bdc939a839c8c9190ef19",
+      "transform": {
+        "position": [
+          8.141741662949144,
+          0.11999999731779099,
+          21.53477579858034
+        ],
+        "rotation": [
+          0,
+          0.01749910607441355,
+          0,
+          0.9998468789202657
+        ],
+        "scale": 1.0000000216744163,
+        "aspect": [
+          1.006248361208313,
+          1,
+          1.0000000267945197
+        ]
+      },
+      "attachment": {
+        "surface": "ground",
+        "normal": [
+          0,
+          1,
+          0
+        ],
+        "offset": -0.02499999850988388,
+        "supportId": "terrain"
+      },
+      "collision": "solid",
+      "sourceInstanceId": "rail-fence-571"
+    },
+    {
+      "instanceId": "bush-683",
+      "assetId": "bush",
+      "assetVersion": "6f1068c421e4acc3d3f1ef3f521ac8eb34f7745e0530e5645e1da1cf6889ece7",
+      "transform": {
+        "position": [
+          6.702505588531494,
+          0.11999999731779099,
+          25.882692337036133
+        ],
+        "rotation": [
+          0,
+          0.8881658948199807,
+          0,
+          0.45952295185183406
+        ],
+        "scale": 0.8753506036905142
+      },
+      "attachment": {
+        "surface": "ground",
+        "normal": [
+          0,
+          1,
+          0
+        ],
+        "offset": -0.02499999850988388,
+        "supportId": "terrain"
+      },
+      "collision": "none",
+      "sourceInstanceId": "bush-683"
+    }
+  ]
+}

@@ -13,7 +13,7 @@ test('four immutable base manifests keep original placement and quest IDs with d
  for(const mapId of PLACEMENT_MAPS){
   const {baseManifest:base}=options(mapId),again=createBasePlacementManifest(mapId,{catalog:ASSET_CATALOG});
   assert.equal(base.baseRevision,again.baseRevision);assert.ok(base.instances.every(row=>row.instanceId===row.source.id&&row.readOnly===!row.editable&&(row.editable?row.reason===null:!!row.reason)));
-  if(mapId!=='great-plains')assert.equal(base.baseRevision,{'village':'base-v1-df702ffd5fbba4a6','great-plains':'base-v1-15f4805945d0a75d','monster-forest':'base-v1-00b8ad6c8679e30d','witch-cave':'base-v1-ec3bab9e672e6ec3'}[mapId],'editor capabilities preserve the original immutable-layout revision');
+  assert.equal(base.baseRevision,{'village':'base-v1-091c11088a21af52','great-plains':'base-v1-6fc3db2cf9acf956','monster-forest':'base-v1-6c71198d08adea5d','witch-cave':'base-v1-a35b08b13f52d1e0'}[mapId],'editor capabilities preserve the quantized immutable-layout revision (the same in Chrome and Node)');
   assert.equal(new Set(base.instances.map(row=>row.instanceId)).size,base.instances.length);counts.push(base.instances.length);
   const doc={...createEmptyPlacementDocument(base),instances:[instance('new-independent-1')]};
   assert.deepEqual(validatePlacementDocument(JSON.parse(JSON.stringify(doc)),{catalog:ASSET_CATALOG,baseManifest:base}),doc);

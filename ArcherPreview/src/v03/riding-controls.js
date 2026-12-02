@@ -57,7 +57,8 @@ export function createRidingControls(root, toggle) {
     button.title = label + ' (H)';
     button.setAttribute('aria-pressed', String(mounted));
     root.dataset.v03Riding = state = next;
-    // Return the touch interaction label to its owner before taking the attack button.
+    // The touch interaction gives its label back before the attack button is taken; it takes the button
+    // again over the charge right after (interact-button.js, 2026-12-02: the interaction on horseback too).
     if (mounted && !wasMounted) change();
     if (mounted) {
       // 2026-11-27: attack = the charge (rams foes), held dodge = the run.
@@ -70,8 +71,9 @@ export function createRidingControls(root, toggle) {
       override(dodge, 'aria-label', labels.run);
       override(dodge, 'title', labels.run + ' (Shift)');
     } else if (wasMounted) {
-      restore();
+      // The touch interaction gives its label back first, so restore() finds the charge label it replaces.
       change();
+      restore();
     }
   }
   return { button, show, dispose() {

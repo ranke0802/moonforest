@@ -2318,7 +2318,7 @@ try {
       startWorld:()=>{void getAuthoredMonsters().catch(error=>console.error('[몬스터 배치]',error));},
       // The reverse: the roaming monsters leave (back to the title on the same page). A runtime still loading is stopped once it arrives.
       stopWorld:()=>{world.firstPerson?.exit();if(world.authoredMonsters)world.authoredMonsters.deactivate?.();else void world.authoredMonstersTask?.then(runtime=>runtime.deactivate?.(),()=>{});},
-      setScore:(key,fade)=>audio?.setScore?.(key,fade),
+      setScore:(key,fade)=>audio?.setScore?.(key,fade),holdCombatMusic:on=>audio?.holdCombat?.(on),
       prefetchScore:key=>audio?.prefetchScore?.(key),
       setSfxMuted:value=>audio?.setSfxMuted?.(value),
       setAudioMix:mix=>audio?.setMix?.(mix),

@@ -3,9 +3,15 @@
   "maps": {
     "great-plains": {
       "path": "authored/maps/great-plains.json",
-      "sha256": "6e079eb676efb18f9920f990a0d00a8e06de442445ab7f1ecd03912153b0a51e",
-      "revision": 214,
+      "sha256": "711334c756e95fa6842d418eb0f41f74cfd39f71e21eef26ce729a84b5e2123a",
+      "revision": 220,
       "baseRevision": "base-v1-6fc3db2cf9acf956"
+    },
+    "village": {
+      "path": "authored/maps/village.json",
+      "sha256": "5ea68b6a626820a8c6f237ad1e5bb35c028652776f697c2fec57c7d790a316ec",
+      "revision": 4,
+      "baseRevision": "base-v1-091c11088a21af52"
     }
   }
 }

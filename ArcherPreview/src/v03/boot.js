@@ -28,6 +28,7 @@ import {createCursors} from './cursors.js';
 import {createOrientationGate,isIos} from './orientation-gate.js';
 import {setupUiScale} from './ui-scale.js';
 import {setupAudioMix,mountAudioSettings} from './audio-mix.js';
+import {watchStaleBuild,newBuildOut,runningMainModule} from './stale-build.js';
 import {setupBgm,mountBgmSettings,screenScore} from './bgm.js';
 import {createPrologueVoice} from './prologue-voice.js';
 import {setupSpeechMode,mountSpeechSettings} from './speech-mode.js';
@@ -524,9 +525,10 @@ export function setupV03(api){
   }finally{state.arriving=false;}
   state.busy=false;await opening.release();
  }
- function reloadInto(slot,mode,character){
+ function reloadInto(slot,mode,character,rev=null){
   if(!save.request(slot,mode)){api.toast?.(t('toast.noStorage'));return false;}
   const url=new URL(view.location.href);for(const key of ['arrival','from'])url.searchParams.delete(key);
+  if(rev)url.searchParams.set('rev',rev);
   if(character&&PLACE_NAMES[character])url.searchParams.set('character',character);else url.searchParams.delete('character');
   void runBeforePageReload().finally(()=>view.location.replace(url.href));return true;
  }
@@ -865,6 +867,19 @@ export function setupV03(api){
  const onVisibility=()=>trail.setHidden(doc.hidden===true);
  doc.addEventListener?.('visibilitychange',onVisibility);
  view?.addEventListener?.('pagehide',onPageHide);
+ // A release while this page is open: its next lazy import answers 404 (stale-build.js; 2026-12-02,
+ // the shops did not open). Save and reload into the same record on the new release; when the
+ // server still serves this release (no signal, say) only a toast, and the next failure asks again.
+ const staleBuild=watchStaleBuild({view,recover:()=>void reloadForNewBuild()});
+ async function reloadForNewBuild(){
+  const main=runningMainModule(doc),fresh=await newBuildOut({fetch:view?.fetch?.bind(view),href:view?.location?.href,main});
+  if(state.disposed)return;
+  if(!fresh){api.toast?.(t('toast.failed'));staleBuild.rearm();return;}
+  api.toast?.(t('toast.newBuild'));
+  if(state.screen==='play'){save.touch(metaPatch());if(reloadInto(save.slot,'load',gameState().character,Date.now().toString(36)))return;}
+  try{view.sessionStorage?.setItem(SKIP_LOGO_KEY,'1');}catch{/* the logo plays again */}
+  void runBeforePageReload().finally(()=>view.location.reload());
+ }
 
  return {
   get screen(){return state.screen;},
@@ -1086,6 +1101,6 @@ export function setupV03(api){
    foes:()=>(battle.encounters??[]).map(foe=>({kind:foe.summonKind??foe.kind,active:!!foe.active,hp:Math.round(foe.brain?.hp??0),x:+(foe.actor?.position.x??0).toFixed(1),z:+(foe.actor?.position.z??0).toFixed(1)})),
   },
   inspect:()=>({story:story.inspect(),combat:combatTarget.inspect(),feel:combatFeel.inspect(),chain:lightChain?.inspect()??null,screen:state.screen,attract:state.attract,slot:save.slot,intent:save.intent,playSeconds:Math.floor(state.playSeconds),worldStarted:state.worldStarted}),
-  dispose(){if(state.disposed)return;state.disposed=true;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();disposeAccessibility();audioMix.dispose();bgm.dispose();greatAttackFx?.dispose();greatAttackFx=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();cape?.dispose();cape=null;liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();loadingWait?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
+  dispose(){if(state.disposed)return;state.disposed=true;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();disposeAccessibility();audioMix.dispose();staleBuild.dispose();bgm.dispose();greatAttackFx?.dispose();greatAttackFx=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();cape?.dispose();cape=null;liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();loadingWait?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
  };
 }

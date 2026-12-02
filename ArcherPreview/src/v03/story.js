@@ -149,7 +149,8 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   const lang=language(),count=lift.count,kind=push?1:0;
   if(liftPrompt.value!==null&&liftPrompt.kind===kind&&liftPrompt.count===count&&liftPrompt.lang===lang)return;
   const value=push?{key:touch?null:'E',name:t('prompt.wagonName'),action:t('prompt.pushWagon',{n:count,total:PUSHES}),mark:null,label:t('prompt.pushWagon',{n:count,total:PUSHES}),act:'push'}
-   :{key:null,name:t('prompt.wagonName'),action:t('prompt.waitDriver'),mark:null,label:t('prompt.waitDriver')};
+   // Waiting for the driver's call keeps the push button, dimmed (2026-12-02 user: "밀기 끝날 때까지는 밀기로").
+   :{key:null,name:t('prompt.wagonName'),action:t('prompt.waitDriver'),mark:null,label:t('prompt.waitDriver'),act:'push',wait:true};
   setPrompt(value);liftPrompt.value=value;liftPrompt.kind=kind;liftPrompt.count=count;liftPrompt.lang=lang;
  }
  // Jeffrey's defense errand (W01, defense-waves.js): stages, rewards and a lost stage's undo.
@@ -1333,7 +1334,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   const shot=now<SCENE.sleepShot?0:now<SCENE.scream?1:now<SCENE.attack?2:now<SCENE.crash?3:now<SCENE.heroShot?4:now<SCENE.settle?5:6;
   if(shot!==scene.shot){
    scene.shot=shot;
-   if(shot===2){scene.shake=.5;wakeVeil(true);api.playSound?.('wolf_alert',{position:wolf.actor.position,volume:.6});}
+   if(shot===2){scene.shake=.5;wakeVeil(true);api.playSound?.('wolf_alert',{position:wolf.actor.position,volume:.6});cueCombat(true);}
    if(shot===3){wakeVeil(false);api.playSound?.('wolf_alert',{position:wolf.actor.position,rate:1.15});}
    if(shot===4)scene.shake=.45;
   }
@@ -1857,12 +1858,19 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  const SLOW_SCALE=.18,SLOW_CALM=4,ATTACK_STATES=new Set(['attack','slash','judgment','moveAttack']);
  const slow={left:0,player:null,foes:new WeakMap(),used:false,calm:0,first:false};
  const slowSetting=()=>slowFx?.value??SLOW_FX_DEFAULT;
+ // The battle music from the wolf's ambush on (2026-12-02 user: "튜토리얼에서 늑대 습격부터 일반 전투 음악"): held
+ // from the alert through the first lessons until the fight's own combat music takes over (game-audio
+ // holdCombat) or no foe is left alive (updateSlow). Only a flag here; the audio keeps no story reference.
+ let combatCue=false;
+ function cueCombat(on){if(combatCue===on)return;combatCue=on;try{api.holdCombatMusic?.(on);}catch{/* music is optional */}}
  function updateSlow(dt){
   slow.left=Math.max(0,slow.left-dt);
   const fx=slowSetting(),first=log.quest()?.id==='M00'&&log.step()?.id==='fight'&&!scene.active;
   const state=api.getController()?.state??null,attacking=ATTACK_STATES.has(state);
   const mine=attacking&&!ATTACK_STATES.has(slow.player);let theirs=false;slow.player=state;
-  for(const foe of api.battle.encounters??[]){const mode=foe.brain?.mode;if(mode==='attack'&&slow.foes.get(foe)!=='attack')theirs=true;slow.foes.set(foe,mode);}
+  let living=false;
+  for(const foe of api.battle.encounters??[]){const mode=foe.brain?.mode;if(mode==='attack'&&slow.foes.get(foe)!=='attack')theirs=true;slow.foes.set(foe,mode);if(foe.active&&foe.brain?.hp>0)living=true;}
+  if(combatCue&&!living)cueCombat(false);
   // One combat read per frame serves the slow beat, the HUD's folded quest (play-hud.js setCombat) and runTips.
   const engaged=api.battle.combatCount>0;tips.engaged=engaged;const fighting=first||engaged;
   // U33 (2026-11-29): the fixed boss bar (top centre) covered a long quest objective whenever it was up
@@ -2259,6 +2267,6 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    return parts.length>1?Promise.all(parts).then(([settled])=>settled):parts[0]??null;
   },
   inspect:()=>({sceneTime:scene.active?+scene.time.toFixed(2):null,driver:fallen.state,lift:lift.active?{x:lift.spot.x,z:lift.spot.z,count:lift.count}:null,started,mapId,cast:cast.map(member=>({id:member.npc.id,x:member.x,z:member.z})),near:near?.npc.id??null,quest:log.quest()?.id??null,step:log.step()?.id??null,objective:log.objective(),dialogue:dialogue.open,hint:coachState.index,guideVisible:guide.visual?.visible===true,guide:guide.key,guideAt:guide.key?{x:+guide.track.position.x.toFixed(1),z:+guide.track.position.z.toFixed(1)}:null,tips:[...tips.seen],tip:tips.showing?.id??null,justGuards:combatState.justCount}),
-  dispose(){if(disposed)return;disposed=true;elenaFight.dispose();cinema(false);if(api.world?.ridingBlockers===castBlocks)api.world.ridingBlockers=null;hudSpace?.dispose();hudSpace=null;restoreSlowZoom();zoom.camera=null;cancelOpeningCast();cancelRaidWarning();api.onTownEvent?.(null);stopSleepPose();doc.removeEventListener('keydown',onKey,true);guide.visual?.dispose();guide.visual=null;clearCast();markers?.dispose();markers=null;api.setMapMarkers?.([]);dialogue.dispose();hud.dispose();},
+  dispose(){if(disposed)return;cueCombat(false);disposed=true;elenaFight.dispose();cinema(false);if(api.world?.ridingBlockers===castBlocks)api.world.ridingBlockers=null;hudSpace?.dispose();hudSpace=null;restoreSlowZoom();zoom.camera=null;cancelOpeningCast();cancelRaidWarning();api.onTownEvent?.(null);stopSleepPose();doc.removeEventListener('keydown',onKey,true);guide.visual?.dispose();guide.visual=null;clearCast();markers?.dispose();markers=null;api.setMapMarkers?.([]);dialogue.dispose();hud.dispose();},
  };
 }

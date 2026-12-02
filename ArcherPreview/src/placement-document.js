@@ -43,6 +43,18 @@ function revision(value,quantize=false){let hash=0xcbf29ce484222325n;for(const c
 // old fingerprints are compatible ONLY with this exact canonical layout. A
 // later structural/asset/layout change must fail closed rather than rebase it.
 function compatiblePlainsRevision(base,previous){return base.mapId==='great-plains'&&base.baseRevision==='base-v1-6fc3db2cf9acf956'&&['base-v1-b2818f0d0797c28a','base-v1-765c947dda5b0795'].includes(previous);}
+// Audited 2026-12-02 (5c9a99e6, the full base compared in Chrome and Node): the
+// unquantized fingerprints each engine gave the current layouts, keyed by that
+// layout's quantized fingerprint. Works saved before the change still open in
+// both; a later layout change has another key and fails closed.
+const COMPATIBLE_REVISIONS=Object.freeze({
+ 'base-v1-091c11088a21af52':Object.freeze(['base-v1-dfcef8a7a32c80a1','base-v1-df702ffd5fbba4a6']), // village: Chrome, Node
+ 'base-v1-6c71198d08adea5d':Object.freeze(['base-v1-00f8a9ea1431804a','base-v1-00b8ad6c8679e30d']), // monster-forest
+ 'base-v1-a35b08b13f52d1e0':Object.freeze(['base-v1-f1081839e71bd192','base-v1-ec3bab9e672e6ec3']), // witch-cave
+});
+function compatibleRevision(base,previous){
+ return compatiblePlainsRevision(base,previous)||base.mapId!=='great-plains'&&COMPATIBLE_REVISIONS[base.baseRevision]?.includes(previous)===true;
+}
 
 export function basePlacementEditability(mapId,source,asset){
  return editableBasePlacement(mapId,source,asset);
@@ -59,10 +71,12 @@ export function createBasePlacementManifest(mapId,{catalog,placements=layouts[ma
  });
  // Editor capabilities do not change the immutable-layout revision. Old saved
  // overlays still refer to the exact same source transforms and stable IDs.
- // Procedural plains coordinates may differ in insignificant final bits across
- // JS engines. Quantize only fingerprint inputs, never geometry or saved poses.
- // Other maps retain their existing revision contract and saved-work format.
- const baseRevision=revision({mapId,instances},mapId==='great-plains');
+ // Coordinates and yaw quaternions may differ in insignificant final bits across
+ // JS engines (Chrome and Node disagree on Math.cos in the last bit for every map,
+ // 2026-12-02). Quantize only fingerprint inputs, never geometry or saved poses.
+ // Since 2026-12-02 every map does (before, only the plains did, and a village
+ // work saved in a browser never matched the build's fingerprint).
+ const baseRevision=revision({mapId,instances},true);
  for(const instance of instances){const asset=catalogEntries(catalog).find(entry=>entry.assetId===instance.assetId&&(entry.version??entry.assetVersion)===instance.assetVersion),policy=basePlacementEditability(mapId,instance.source,asset);Object.assign(instance,policy,{readOnly:!policy.editable});}
  const protectedIds=[...seen,...CHAPTER_POINTS.filter(point=>point.map===mapId).map(point=>point.id)];
  return {version:1,mapId,coordinateSystem:PLACEMENT_COORDINATE_SYSTEM,baseRevision,instances,protectedIds:[...new Set(protectedIds)]};
@@ -85,7 +99,7 @@ export function validatePlacementDocument(document,{catalog,baseManifest,expecte
  if(!Number.isSafeInteger(document.revision)||document.revision<0)fail('revision','expected a nonnegative safe integer');
  if(expectedRevision!==undefined&&document.revision!==expectedRevision)fail('revision','document revision conflict','REVISION_CONFLICT');
  baseManifest??=createBasePlacementManifest(document.mapId,{catalog});
- if(baseManifest.mapId!==document.mapId||baseManifest.baseRevision!==document.baseRevision&&!compatiblePlainsRevision(baseManifest,document.baseRevision))fail('baseRevision','base map revision conflict','BASE_REVISION_CONFLICT');
+ if(baseManifest.mapId!==document.mapId||baseManifest.baseRevision!==document.baseRevision&&!compatibleRevision(baseManifest,document.baseRevision))fail('baseRevision','base map revision conflict','BASE_REVISION_CONFLICT');
  if(!Array.isArray(document.instances)||document.instances.length>maxInstances)fail('instances',`expected at most ${maxInstances} instances`);
  if(document.terrainPatches!==undefined){
   if(!Array.isArray(document.terrainPatches)||document.terrainPatches.length>32)fail('terrainPatches','expected at most 32 terrain patches');
