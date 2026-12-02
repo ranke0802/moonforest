@@ -31,6 +31,9 @@ export const TYPE_PACE=2.4,TYPE_DELAY_MS=450;
 // 2026-11-28 user: a skip still shows the dream's last words ("그 아이를 찾아라", the last beat),
 // typed at the caption pace and kept 2 s once whole; taps cannot hurry or cut it.
 export const FINAL_HOLD_MS=2000;
+// Narration (prologue-voice.js, 2026-12-02): a line starts this long after its caption (its first word lands as the
+// typing begins) and the caption stays at least this long after the last word.
+export const VOICE_DELAY_S=.3,VOICE_TAIL_MS=350;
 // The wait after the dream (skipped or not) for the wagon, the driver and the first wolf
 // (2026-11-28, user: no "preparing" sentence, only a progress bar). Steps come from the
 // shell (progress(done,total)); inside a step the bar eases toward the next one so it never
@@ -38,7 +41,7 @@ export const FINAL_HOLD_MS=2000;
 export const PREP_CREEP_MS=2500,PREP_BACK_AFTER_MS=10000,PREP_TICK_MS=250;
 // Captions type out (typewriter.js). A caption's hold starts only once it is
 // fully shown; a tap, click, Enter or Space on the dream shows it at once.
-export function createOpening({doc,mount=doc.body,flat=false,onCut=()=>{},wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),blip=createTextBlip({view:doc.defaultView??globalThis}),typewriter=createTypewriter({doc,onChar:(ch,count,who)=>blip?.onChar(ch,count,who)}),typing=()=>typewriterEnabled(doc.defaultView??globalThis),now=()=>doc.defaultView?.performance?.now?.()??Date.now(),trusted=trustedInput,every=(fn,ms)=>{const id=setInterval(fn,ms);id?.unref?.();return ()=>clearInterval(id);}}){
+export function createOpening({doc,mount=doc.body,flat=false,onCut=()=>{},wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),blip=createTextBlip({view:doc.defaultView??globalThis}),voice=null,mute={on:false},typewriter=createTypewriter({doc,onChar:(ch,count,who)=>{if(!mute.on)blip?.onChar(ch,count,who);}}),typing=()=>typewriterEnabled(doc.defaultView??globalThis),now=()=>doc.defaultView?.performance?.now?.()??Date.now(),trusted=trustedInput,every=(fn,ms)=>{const id=setInterval(fn,ms);id?.unref?.();return ()=>clearInterval(id);}}){
  const layer=doc.createElement('section');layer.className='v03-opening';layer.hidden=true;layer.dataset.v03Layer='opening';layer.setAttribute('aria-live','polite');
  // The same two planes display and preload cuts. Only the rich composition
  // adds a second, blurred drawing of the visible painting.
@@ -153,9 +156,11 @@ export function createOpening({doc,mount=doc.body,flat=false,onCut=()=>{},wait=m
   get active(){return !layer.hidden;},
   // Resolves 'done' or 'skipped'. The layer stays black until release().
   async play(){
-   const id=++run;let skipped=false,onFinal=false,finalTyped=null,finalShownAt=null,finalHeld=false;
-   // On the last beat a skip lets its caption finish typing (the line is kept below).
-   const onSkip=()=>{if(skipped)return;skipped=true;skip.hidden=true;if(!onFinal)typewriter.stop();};
+   const id=++run;let skipped=false,onFinal=false,finalTyped=null,finalShownAt=null,finalHeld=false,spokenUntil=0;
+   // On the last beat a skip lets its caption finish typing (the line is kept below), and its narration finish too.
+   const onSkip=()=>{if(skipped)return;skipped=true;skip.hidden=true;if(!onFinal){typewriter.stop();voice?.stop?.();}};
+   // The narration of the chosen language, if it has one (decoded at the title; asked again here in case it was not).
+   mute.on=false;try{void voice?.prepare?.();}catch{/* narration is optional */}
    skip.addEventListener('click',onSkip);doc.addEventListener('keydown',hurry);
    // The blip's audio starts now, so it runs by the first caption's first character.
    blip?.prime?.();
@@ -167,25 +172,31 @@ export function createOpening({doc,mount=doc.body,flat=false,onCut=()=>{},wait=m
    const fixed=async ms=>{for(let left=ms;left>0&&id===run;left-=100)await wait(Math.min(100,left));};
    const last=DREAM_BEATS[DREAM_BEATS.length-1];
    // Types the caption; resolves when it is fully shown (or skipped).
-   const caption=key=>{advance=false;shownAt=now();const text=key?t(key):'';said.textContent=text;const typed=typewriter.start(line,text,{who:null,pace:TYPE_PACE,delay:key?TYPE_DELAY_MS:0});line.classList.remove('is-in');if(key){void line.offsetWidth;line.classList.add('is-in');}return typed;};
+   // A caption with narration is read aloud instead of ticking: the line starts with it, and nothing is read after a skip.
+   const speak=key=>{spokenUntil=0;mute.on=false;if(!key||skipped||!voice)return;let ms=0;try{ms=voice.play(key,VOICE_DELAY_S)||0;}catch{ms=0;}if(ms>0){spokenUntil=now()+ms;mute.on=true;}};
+   // A caption's reading time: its own hold, or until the narration has been said. A tap that passes the caption
+   // (or a skip) ends the line being read; keep: the last words are not cut.
+   const read=async(ms,keep=false)=>{await hold(Math.max(ms,spokenUntil?spokenUntil-now()+VOICE_TAIL_MS:0));if(!keep&&(advance||skipped))voice?.stop?.();};
+   const voiced=key=>{const seconds=voice?.seconds?.(key)||0;return seconds?VOICE_DELAY_S+seconds+VOICE_TAIL_MS/1000:0;};
+   const caption=key=>{advance=false;shownAt=now();speak(key);const text=key?t(key):'';said.textContent=text;const typed=typewriter.start(line,text,{who:null,pace:TYPE_PACE,delay:key?TYPE_DELAY_MS:0});line.classList.remove('is-in');if(key){void line.offsetWidth;line.classList.add('is-in');}return typed;};
    try{
     await wait(500);
     // 1. The entrance: the table of fate, revealed from the warrior upward.
     if(!skipped&&id===run){
      onCut('intro');layer.dataset.tone='cosmic';layer.dataset.dream='1';show({image:INTRO.image,drift:'reveal',seconds:INTRO.seconds-FADE_SECONDS*2+INTRO.lines.reduce((sum,row)=>sum+typeMs(row.key),0)/1000},DREAM_BEATS[0].image);
      let clock=0;
-     for(const row of INTRO.lines){await hold((row.at-clock)*1000);if(skipped||id!==run)break;await caption(row.key);await hold((row.until-row.at)*1000);line.classList.remove('is-in');clock=row.until;}
+     for(const row of INTRO.lines){await hold((row.at-clock)*1000);if(skipped||id!==run)break;await caption(row.key);await read((row.until-row.at)*1000);line.classList.remove('is-in');clock=row.until;}
      await hold((INTRO.seconds-clock)*1000);
      // The cloche's shadow falls over the village, into the memories.
      if(!skipped&&id===run){layer.classList.add('is-shading');await pause(FADE_SECONDS*1000);}
     }
     for(const [index,beat] of DREAM_BEATS.entries()){
      if(skipped||id!==run)break;
-     onCut(beat.tone);layer.dataset.tone=beat.tone;show({...beat,seconds:beat.seconds+typeMs(beat.key)/1000},DREAM_BEATS[index+1]?.image??INTRO.image);layer.classList.remove('is-shading');
+     onCut(beat.tone);layer.dataset.tone=beat.tone;show({...beat,seconds:Math.max(beat.seconds+typeMs(beat.key)/1000,voiced(beat.key))},DREAM_BEATS[index+1]?.image??INTRO.image);layer.classList.remove('is-shading');
      if(beat===last){onFinal=true;locked=true;finalTyped=caption(beat.key);await finalTyped;finalShownAt=now();}
      else await caption(beat.key);
      // Poll in short steps so a skip never waits for a whole caption.
-     await hold(beat.seconds*1000);
+     await read(beat.seconds*1000,beat===last);
      if(beat===last&&!skipped)finalHeld=true;
      line.classList.remove('is-in');
      await pause(FADE_SECONDS*1000);
@@ -213,7 +224,7 @@ export function createOpening({doc,mount=doc.body,flat=false,onCut=()=>{},wait=m
     }
    }finally{
     skip.removeEventListener('click',onSkip);locked=false;
-    if(id===run){typewriter.stop();doc.removeEventListener('keydown',hurry);line.textContent='';said.textContent='';line.classList.remove('is-in');layer.classList.remove('is-shading');}
+    if(id===run){mute.on=false;voice?.release?.();typewriter.stop();doc.removeEventListener('keydown',hurry);line.textContent='';said.textContent='';line.classList.remove('is-in');layer.classList.remove('is-shading');}
    }
    if(skipped&&id===run)layer.dataset.woke='1';
    return skipped?'skipped':'done';
@@ -234,8 +245,8 @@ export function createOpening({doc,mount=doc.body,flat=false,onCut=()=>{},wait=m
   },
   // Shows the black stage without captions (used to hide a stage swap).
   // art: keep the prologue cover painting up (new game, before the dream).
-  cover({art=false,resuming=false}={}){run++;typewriter.stop();doc.removeEventListener('keydown',hurry);layer.classList.remove('is-releasing','is-flash','is-white','is-shading');delete layer.dataset.woke;delete layer.dataset.tone;delete layer.dataset.dream;waiting(resuming);line.textContent='';said.textContent='';dropPictures();layer.hidden=false;if(art)show({image:PROLOGUE_COVER,drift:'breathe',seconds:30});},
-  cancel(){run++;typewriter.stop();doc.removeEventListener('keydown',hurry);dropPictures();hidePrep();delete bar.dataset.shown;waiting(false);layer.hidden=true;},
+  cover({art=false,resuming=false}={}){run++;mute.on=false;voice?.stop?.(0);typewriter.stop();doc.removeEventListener('keydown',hurry);layer.classList.remove('is-releasing','is-flash','is-white','is-shading');delete layer.dataset.woke;delete layer.dataset.tone;delete layer.dataset.dream;waiting(resuming);line.textContent='';said.textContent='';dropPictures();layer.hidden=false;if(art)show({image:PROLOGUE_COVER,drift:'breathe',seconds:30});},
+  cancel(){run++;mute.on=false;voice?.release?.();typewriter.stop();doc.removeEventListener('keydown',hurry);dropPictures();hidePrep();delete bar.dataset.shown;waiting(false);layer.hidden=true;},
   dispose(){this.cancel();layer.removeEventListener('click',hurry);layer.remove();},
  };
 }

@@ -29,6 +29,7 @@ import {createOrientationGate,isIos} from './orientation-gate.js';
 import {setupUiScale} from './ui-scale.js';
 import {setupAudioMix,mountAudioSettings} from './audio-mix.js';
 import {setupBgm,mountBgmSettings,screenScore} from './bgm.js';
+import {createPrologueVoice} from './prologue-voice.js';
 import {setupAccessibility,disposeAccessibility,mountAccessibilitySettings} from './accessibility.js';
 import {mountPlayerTextureSettings} from './player-texture-choice.js';
 import {simplifyPlainsDistance} from './plains-distance-choice.js';
@@ -107,7 +108,9 @@ export function setupV03(api){
  if(appleTouch)html.dataset.v03Ios='1';
  const trail=createRunTrail({storage:(()=>{try{return view?.localStorage??null;}catch{return null;}})()});
  const gallery=createGallery(save);
- const opening=createOpening({doc,wait,flat:appleTouch,onCut:cut=>{
+ // The dream's narration in the languages that have a recording (prologue-voice.js); the opening asks for each line.
+ const prologueVoice=createPrologueVoice({api});
+ const opening=createOpening({doc,wait,flat:appleTouch,voice:prologueVoice,onCut:cut=>{
   trail.mark('opening:'+cut);
   if(!doc.hidden)gallery.scene(cut==='wake'?'intro':cut);
  }});
@@ -289,7 +292,7 @@ export function setupV03(api){
  const SCREEN_SCORE=Object.freeze({boot:'elena_saint',title:'elena_saint',resume:'elena_saint',opening:'forest'});
  // The prologue has its own track in the new music set (bgm.js); the title and resume screens keep theirs in both.
  const scoreOf=value=>screenScore(value,SCREEN_SCORE[value]??null);
- const screen=value=>{state.screen=value;trail.mark(value);html.dataset.v03Screen=value;if(value!=='title')delete html.dataset.v03Veil;try{api.setScore?.(scoreOf(value));api.setSfxMuted?.(value==='boot'||value==='title'||value==='resume');}catch{}};
+ const screen=value=>{state.screen=value;if(value==='play')prologueVoice.release();trail.mark(value);html.dataset.v03Screen=value;if(value!=='title')delete html.dataset.v03Veil;try{api.setScore?.(scoreOf(value));api.setSfxMuted?.(value==='boot'||value==='title'||value==='resume');}catch{}};
  const questTitle=id=>content.QUESTS?.find(quest=>quest.id===(LEGACY_TITLE_IDS[id]??id))?.title;
  // Records written before keys were saved carry Korean text only: map it back.
  const describe=meta=>{
@@ -739,7 +742,7 @@ export function setupV03(api){
   // (as before the title became the download screen), not on top of them.
   afterLoading(()=>{
    if(appleTouch||state.disposed||state.screen!=='title')return;
-   prepareWorld();try{void Promise.resolve(api.prefetchScore?.(scoreOf('opening'))).catch(()=>{});}catch{/* music is optional */}
+   prepareWorld();try{void Promise.resolve(api.prefetchScore?.(scoreOf('opening'))).catch(()=>{});void prologueVoice.prepare();}catch{/* music is optional */}
   });
  }
  // The loading card's progress (#loading-progress width, #loading-bytes

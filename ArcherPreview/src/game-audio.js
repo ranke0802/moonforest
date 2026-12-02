@@ -313,6 +313,32 @@ export class GameAudio {
     try{source.start(when);}catch{voice.cleanup();this.failed++;return null;}
     this.played++;this.peakVoices=Math.max(this.peakVoices,this.voices.size);return voice;
   }
+  // A recorded clip an edition owns (0.3: the prologue's narration). decodeClip fetches and decodes it without keeping
+  // it: the caller holds the buffer and drops it when done. playClip plays a part of it (offset, duration seconds, after
+  // delay seconds) through a kind's gain and returns {stop(fade)}, or null when sound cannot play now. A clip is one of
+  // the effect voices: stopVoices() ends it, and it is never the voice dropped to make room.
+  async decodeClip(url){
+    if(this.disposed||!url)return null;if(!this.context)this.makeContext?.();const context=this.context;if(!context)return null;
+    const response=await this.fetcher(url,{cache:'force-cache'});if(!response.ok)return null;
+    const data=await response.arrayBuffer();if(this.disposed||this.context!==context||context.state==='closed')return null;
+    return context.decodeAudioData(data);
+  }
+  playClip(buffer,{kind='sfx',volume=1,offset=0,duration=undefined,delay=0}={}){
+    const context=this.context;
+    if(this.disposed||this.suspended||this.sfxMuted||context?.state!=='running'||!buffer)return null;
+    const source=context.createBufferSource(),gain=context.createGain(),startAt=context.currentTime+Math.max(0,delay);
+    source.buffer=buffer;gain.gain.value=Math.min(1,Math.max(0,volume));source.connect(gain);gain.connect(this.bus(kind));
+    const clip={source,gain,priority:9,started:startAt,cleaned:false,
+      stop(fade=0){
+        if(clip.cleaned)return;
+        if(fade>0&&context.currentTime>startAt){try{const now=context.currentTime,param=gain.gain;param.cancelScheduledValues(now);param.setValueAtTime(param.value,now);param.linearRampToValueAtTime(0,now+fade);source.stop(now+fade);return;}catch{/* stop at once below */}}
+        try{source.stop();}catch{}clip.cleanup();
+      },
+      cleanup:()=>{if(clip.cleaned)return;clip.cleaned=true;source.onended=null;source.disconnect();gain.disconnect();source.buffer=null;this.voices.delete(clip);}};
+    source.onended=clip.cleanup;this.voices.add(clip);
+    try{if(duration===undefined)source.start(startAt,Math.max(0,offset));else source.start(startAt,Math.max(0,offset),Math.max(0,duration));}catch{clip.cleanup();this.failed++;return null;}
+    this.played++;return clip;
+  }
   inspect(){const unique=new Set(this.buffers.values());let decodedSfxBytes=0;for(const buffer of unique){const bytes=(buffer.length??Math.round((buffer.duration??0)*(buffer.sampleRate??32000)))*(buffer.numberOfChannels??2)*4;if(Number.isFinite(bytes))decodedSfxBytes+=bytes;}return {state:this.context?.state??'locked',sampleRate:this.context?.sampleRate??null,loaded:this.buffers.size,decodedSfxBuffers:unique.size,decodedSfxBytes,pendingSfxDecodes:this.sfxDecodeJobs.size,failedSfxSources:[...this.sfxSources.values()].filter(source=>source.status==='failed').length,active:this.voices.size,peak:this.peakVoices,played:this.played,dropped:this.dropped,failed:this.failed,resumeAttempts:this.resumeAttempts,audioSession:this.audioSession?.type??null,music:this.music&&!this.music.ending?(this.suspended||this.context?.state!=='running'?'paused':'playing'):'stopped',musicLoaded:!!this.musicBuffer,bossThemeRequested:this.bossTheme,bossThemeAvailable:!!this.beds.definitions.music[this.bossTheme]?.url,...this.beds.inspect()};}
   dispose(){this.disposed=true;this.audioGeneration++;for(const lifetime of this.audioLifetimes)lifetime.abort(mapLoadAbortError());this.gestureCleanup?.();this.stopAll();this.buffers.clear();this.sfxSources.clear();this.beds.dispose();this.context?.removeEventListener?.('statechange',this.contextStateChanged);if(this.primer){this.primer.onended=null;try{this.primer.stop();}catch{}this.primer.disconnect();this.primer.buffer=null;this.primer=null;}this.context?.close().catch(()=>{});try{if(this.audioSession?.type==='playback'&&this.previousSessionType!=null)this.audioSession.type=this.previousSessionType;}catch{}}
 }

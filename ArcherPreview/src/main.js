@@ -2323,6 +2323,7 @@ try {
       setSfxMuted:value=>audio?.setSfxMuted?.(value),
       setAudioMix:mix=>audio?.setMix?.(mix),
       addMusic:entries=>audio?.addMusic?.(entries),setScoreMap:map=>audio?.setScoreMap?.(map),
+      decodeClip:url=>audio?.decodeClip?.(url)??Promise.resolve(null),playClip:(buffer,options)=>audio?.playClip?.(buffer,options)??null,
       prepareWorld:()=>{void getAuthoredMonsters({active:false}).then(runtime=>runtime.preload?.()).catch(error=>console.error('[몬스터 배치]',error));},
       // Adds story scenery through the map's placement runtime (streaming,
       // collision and outlines included). Already-present ids are skipped.
