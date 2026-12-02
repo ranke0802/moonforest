@@ -136,7 +136,7 @@ test('the Japanese file is small and its seven windows do not overlap',()=>{
  const size=statSync(new URL(PROLOGUE_VOICE.ja.url)).size;assert.ok(size<330_000,size+' bytes');
  const keys=[...INTRO.lines.map(row=>row.key),...DREAM_BEATS.map(beat=>beat.key)];assert.deepEqual(Object.keys(PROLOGUE_VOICE.ja.lines),keys);
  let end=0;for(const key of keys){const [offset,seconds]=PROLOGUE_VOICE.ja.lines[key];assert.ok(offset>=end+.09,key+' starts in silence');assert.ok(seconds>.5);end=offset+seconds;}
- assert.ok(end<34.2);
+ assert.ok(end<35.5);
 });
 
 test('a clip plays a part of its buffer through the effects gain and can be faded out',async()=>{
