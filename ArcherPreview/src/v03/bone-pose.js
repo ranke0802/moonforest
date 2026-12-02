@@ -93,6 +93,27 @@ export function createGroundContact(root,rows,{nodes=null,heel=.07}={}){
  };
 }
 
+// Posed joints handed back to the playing clip (2026-12-02). names: the joints, parents before
+// children. keep(): call after the clip is sampled and before any pose turns them; release(amount):
+// after the poses, turns each joint that share of the way back to what keep() saw, in its own frame
+// (an ordinary cross-fade; fading the poses' weights instead mixes directions joint by joint and
+// over-turns the children). Nothing is allocated per call.
+export function createClipFade(root,names,{nodes=null}={}){
+ const list=nodes??root.getDescendants(false),byName=new Map();
+ for(const node of list){byName.set(node.name,node);const cut=Math.max(node.name.lastIndexOf(' '),node.name.lastIndexOf('.'));if(cut>=0){const tail=node.name.slice(cut+1);if(!byName.has(tail))byName.set(tail,node);}}
+ const joints=[],kept=[];
+ for(const name of names){const node=byName.get(name);if(node&&!joints.includes(node)){joints.push(node);kept.push(new Quaternion());}}
+ return {
+  get ready(){return joints.length>0;},
+  keep(){for(let i=0;i<joints.length;i++){const q=joints[i].rotationQuaternion;if(q)kept[i].copyFrom(q);}},
+  release(amount){
+   if(!(amount>0))return;
+   const share=Math.min(1,amount);
+   for(let i=0;i<joints.length;i++){const joint=joints[i],q=joint.rotationQuaternion;if(!q)continue;Quaternion.SlerpToRef(q,kept[i],share,q);joint.computeWorldMatrix(true);}
+  },
+ };
+}
+
 let raise=0;
 const probe=new Vector3(),probeTurn=new Matrix();
 // A body laid on its back: the head points along headYaw on the ground and

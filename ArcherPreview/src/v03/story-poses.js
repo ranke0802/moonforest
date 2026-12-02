@@ -3,7 +3,7 @@
 // pushing the wagon back onto its wheels. Directions are [up, front, left] in
 // the body's own frame (bone-pose.js); joints only bend, by amounts a body
 // can do, so skin and clothes are not pulled out of shape.
-import {createBonePose,createGroundContact} from './bone-pose.js';
+import {createBonePose,createGroundContact,createClipFade} from './bone-pose.js';
 
 // Lying on the back (the body's front faces the sky, so a negative front
 // points into the ground: limbs slope down from the joints to rest on it).
@@ -39,29 +39,44 @@ export const FLAIL_CHAINS=Object.freeze([
  ['mixamorig:RightUpLeg','mixamorig:RightLeg',[-.7,.85,-.3]],['mixamorig:RightLeg','mixamorig:RightFoot',[-.8,-.6,0]],
 ]);
 
-// Sitting up on the ground (2026-12-02): knees drawn up, the right hand planted beside him, the head
-// bowed into the left hand. The second direction lowers that hand to his knee and lifts the head: the
-// story holds him there a moment before he gets up.
+// Sitting up on the ground (2026-12-02): legs out in front, a little bent (hips and heels both stay
+// on the ground on the way up from lying), the right hand planted beside him, the head bowed into the
+// left hand. The second direction lowers that hand to his knee and lifts the head: the story holds him
+// there a moment before he gets up.
 export const SIT_UP_CHAINS=Object.freeze([
- {twist:'mixamorig:Hips',a:'mixamorig:RightUpLeg',b:'mixamorig:LeftUpLeg'},
  ['mixamorig:Spine','mixamorig:Spine1',[1,.1,0]],['mixamorig:Spine1','mixamorig:Spine2',[1,.22,0]],['mixamorig:Spine2','mixamorig:Neck',[1,.3,0]],
- {twist:'mixamorig:Spine2',a:'mixamorig:RightArm',b:'mixamorig:LeftArm'},
  ['mixamorig:Neck','mixamorig:Head',[1,.45,.06],[1,.2,0]],['mixamorig:Head','mixamorig:HeadTop_End',[1,.4,.1],[1,.12,0]],
  ['mixamorig:LeftArm','mixamorig:LeftForeArm',[-.25,1,.3],[-.8,.6,.2]],['mixamorig:LeftForeArm','mixamorig:LeftHand',[1,.05,-.45],[-.3,1,-.1]],
  ['mixamorig:RightArm','mixamorig:RightForeArm',[-1,-.28,-.42]],['mixamorig:RightForeArm','mixamorig:RightHand',[-1,-.02,-.12]],
- ['mixamorig:LeftUpLeg','mixamorig:LeftLeg',[.5,1,.2]],['mixamorig:LeftLeg','mixamorig:LeftFoot',[-.85,.55,.02]],
- ['mixamorig:RightUpLeg','mixamorig:RightLeg',[.28,1,-.34]],['mixamorig:RightLeg','mixamorig:RightFoot',[-.7,.75,.05]],
+ ['mixamorig:LeftUpLeg','mixamorig:LeftLeg',[.34,1,.22]],['mixamorig:LeftLeg','mixamorig:LeftFoot',[-.36,1,0]],
+ ['mixamorig:RightUpLeg','mixamorig:RightLeg',[.2,1,-.3]],['mixamorig:RightLeg','mixamorig:RightFoot',[-.22,1,.06]],
 ]);
 
-// Getting up: on his right knee, the left foot planted and that hand on the raised knee, trunk leaning
-// over it (between sitting and standing; a man who has just been thrown does not rise from a squat).
-export const KNEEL_CHAINS=Object.freeze([
- ['mixamorig:Spine','mixamorig:Spine1',[1,.3,0]],['mixamorig:Spine1','mixamorig:Spine2',[1,.38,0]],['mixamorig:Spine2','mixamorig:Neck',[1,.36,0]],['mixamorig:Neck','mixamorig:Head',[1,.2,0]],
- ['mixamorig:LeftArm','mixamorig:LeftForeArm',[-.8,.6,.15]],['mixamorig:LeftForeArm','mixamorig:LeftHand',[-.75,.65,-.15]],
- ['mixamorig:RightArm','mixamorig:RightForeArm',[-1,.2,-.25]],['mixamorig:RightForeArm','mixamorig:RightHand',[-1,.3,0]],
- ['mixamorig:LeftUpLeg','mixamorig:LeftLeg',[-.12,1,.16]],['mixamorig:LeftLeg','mixamorig:LeftFoot',[-1,.05,0]],
- ['mixamorig:RightUpLeg','mixamorig:RightLeg',[-1,.22,-.12]],['mixamorig:RightLeg','mixamorig:RightFoot',[-.12,-1,0]],
+// Getting up: his feet drawn under him in a low squat, the left hand pushing on that knee, his weight
+// a little to his left. (A half kneel was tried first: between sitting and kneeling the leg has to pass
+// through straight, which stood him up and sat him down again; seen in the game, 2026-12-02.)
+export const SQUAT_CHAINS=Object.freeze([
+ ['mixamorig:Spine','mixamorig:Spine1',[1,.42,.04]],['mixamorig:Spine1','mixamorig:Spine2',[1,.48,.05]],['mixamorig:Spine2','mixamorig:Neck',[1,.42,.04]],['mixamorig:Neck','mixamorig:Head',[1,.12,0]],
+ ['mixamorig:LeftArm','mixamorig:LeftForeArm',[-.7,.7,.2]],['mixamorig:LeftForeArm','mixamorig:LeftHand',[-.75,.6,-.2]],
+ ['mixamorig:RightArm','mixamorig:RightForeArm',[-1,.25,-.28]],['mixamorig:RightForeArm','mixamorig:RightHand',[-.9,.42,.02]],
+ ['mixamorig:LeftUpLeg','mixamorig:LeftLeg',[-.22,1,.2]],['mixamorig:LeftLeg','mixamorig:LeftFoot',[-1,-.3,0]],
+ ['mixamorig:RightUpLeg','mixamorig:RightLeg',[-.42,1,-.16]],['mixamorig:RightLeg','mixamorig:RightFoot',[-1,-.5,0]],
 ]);
+
+// The rise, one pose leading into the next: each row carries the direction it starts from and the one
+// it ends at, and the story moves `blend` between them. (Two poses faded against each other by weight
+// over-turn every child joint: the thigh's turn carries the shin, which then turns again. Seen in the
+// game: his shins dug 36 degrees into the ground half way up.)
+const firstOf=row=>row[2],lastOf=row=>row[3]??row[2];
+function leading(from,to,start,end){
+ const rows=[],seen=new Set();
+ for(const row of from){if(!Array.isArray(row))continue;const next=to.find(other=>Array.isArray(other)&&other[0]===row[0]&&other[1]===row[1]);rows.push([row[0],row[1],start(row),next?end(next):start(row)]);seen.add(row[0]+'>'+row[1]);}
+ for(const row of to)if(Array.isArray(row)&&!seen.has(row[0]+'>'+row[1]))rows.push([row[0],row[1],end(row),end(row)]);
+ return Object.freeze(rows);
+}
+export const RISE_SIT_CHAINS=leading(LIE_CHAINS,SIT_UP_CHAINS,firstOf,firstOf);   // lying -> sitting up, hand at his head
+export const RISE_HAND_CHAINS=leading(SIT_UP_CHAINS,SIT_UP_CHAINS,firstOf,lastOf); // the hand comes down to his knee
+export const RISE_FEET_CHAINS=leading(SIT_UP_CHAINS,SQUAT_CHAINS,lastOf,firstOf);  // sitting -> feet under him
 
 // What a posed body may rest on, parents before children: [joint, its radius at model scale 1];
 // a foot is marked -1 (bone-pose.js createGroundContact: the heel lying down, the sole standing).
@@ -110,7 +125,14 @@ export function createLiePose(root,options){return createBonePose(root,LIE_CHAIN
 export function createCrouchPose(root,options){return createBonePose(root,CROUCH_CHAINS,options);}
 export function createFlailPose(root,options){return createBonePose(root,FLAIL_CHAINS,options);}
 export function createSitUpPose(root,options){return createBonePose(root,SIT_UP_CHAINS,options);}
-export function createKneelPose(root,options){return createBonePose(root,KNEEL_CHAINS,options);}
+export function createSquatPose(root,options){return createBonePose(root,SQUAT_CHAINS,options);}
+// The rise's poses, applied in this order every frame (sitUp over the lying pose, then hand, then feet:
+// a different order leaves the limbs twisted differently about their own length), and fade, which hands
+// the posed joints back to the playing clip as he straightens up.
+export function createRisePoses(root,options){
+ return {sitUp:createBonePose(root,RISE_SIT_CHAINS,options),hand:createBonePose(root,RISE_HAND_CHAINS,options),feet:createBonePose(root,RISE_FEET_CHAINS,options),
+  fade:createClipFade(root,RISE_FEET_CHAINS.map(row=>row[0]),options)};
+}
 export function createBodyContact(root,options){return createGroundContact(root,BODY_CONTACT,options);}
 // apply(weight, high, step): high 0 hands at chest height .. 1 over the head;
 // step 0 left foot forward .. 1 right foot forward.
