@@ -860,7 +860,7 @@ export function setupV03(api){
    // after the trip (2026-11-23: the old wait here could never see the cast, so the
    // cover always stayed the full 4 s and the folk then loaded in play).
    const area=gameState().mapId;
-   const preparations=[story.arrive?.(area),api.world.chapterResidents?.enter(area)].filter(Boolean);
+   const preparations=[story.arrive?.(area),api.world.chapterResidents?.enter(area),area==='great-plains'&&api.world.plainsDecor?.ready].filter(Boolean);
    const settled=preparations.length?Promise.allSettled(preparations):null;
    let done=!settled;
    if(settled){void settled.then(()=>{done=true;});await Promise.race([settled,wait(maxMs)]);}

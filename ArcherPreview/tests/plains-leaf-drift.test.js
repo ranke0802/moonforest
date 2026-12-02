@@ -38,12 +38,12 @@ test('warm builds the hidden batch and its program before the first gust, and th
   const prepared={recordsByAsset:new Map([[oak,[tree]]]),assets:new Map([[oak,{config:{height:9}}]])};
   const drift=createPlainsLeafDrift({scene,touchDevice:true,terrain:{heightAt:()=>0},villagePrepared:prepared},{random:()=>.4});
   try{
-    drift.warm();drift.warm();
+    const settled=drift.warm();assert.ok(settled instanceof Promise);assert.equal(drift.warm(),settled);
     assert.equal(scene.meshes.length,1);const mesh=scene.meshes[0];assert.equal(mesh.isEnabled(),false);
     // NullEngine leaves raw textures unready; a browser uploads this 16x32 leaf at once.
     mesh.material.diffuseTexture.getInternalTexture().isReady=true;
     const ready=()=>mesh.subMeshes[0]._getDrawWrapper(cameraRenderPass(scene),false)?.effect?.isReady();
-    for(let i=0;i<200&&!ready();i++)await new Promise(resolve=>setTimeout(resolve,2));
+    assert.equal(await settled,true);
     assert.ok(ready(),'leaf program prepared while hidden');
     for(let i=0;i<90;i++)drift.update(1/60,pos,true);
     assert.equal(scene.meshes.length,1);assert.equal(scene.meshes[0],mesh);assert.ok(mesh.isEnabled());

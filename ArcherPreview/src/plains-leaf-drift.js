@@ -55,7 +55,7 @@ function leafBatch(scene,count) {
 // at different rates. The pool and vertex buffer are reused for the map's life.
 export function createPlainsLeafDrift(world,{random=Math.random}={}) {
   const pool=Array.from({length:world.touchDevice?8:10},()=>({life:0,age:0}));
-  let batch=null, tree=null, poll=0, untilNext=0, burstLeft=0, wind=0, disposed=false;
+  let warming=null,batch=null, tree=null, poll=0, untilNext=0, burstLeft=0, wind=0, disposed=false;
   let struckLeaves=0, strikeAngle=0, cooldown=0;
   let checkedCamera=null, viewVersion, projectionVersion, inView=true;
   function placeBatch(){
@@ -96,9 +96,10 @@ export function createPlainsLeafDrift(world,{random=Math.random}={}) {
     // Builds the (hidden) batch and its one program while the map is still behind the loading cover.
     // Built on the first gust instead, it stalled play (2026-12-01 phone record: 58 ms on two plains arrivals).
     warm(){
-      if(disposed||batch)return;
+      if(disposed||batch)return warming;
       batch=leafBatch(world.scene,pool.length);batch.mesh.setEnabled(false);
-      void prepareModelShaders({meshes:[batch.mesh]},{includeInstanceVariants:false}).catch(()=>{/* built on first draw instead */});
+      warming=prepareModelShaders({meshes:[batch.mesh]},{includeInstanceVariants:false}).then(()=>true,()=>false);
+      return warming;
     },
     strike(record,point) {
       const id=record.instance?.assetId??record.placement.asset;
