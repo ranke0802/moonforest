@@ -8,6 +8,7 @@ import {GameAudio} from '../src/game-audio.js';
 import {createOpening,DREAM_BEATS,INTRO,VOICE_DELAY_S,VOICE_TAIL_MS} from '../src/v03/opening.js';
 import {createTypewriter} from '../src/v03/typewriter.js';
 import {PROLOGUE_VOICE,VOICE_FADE_S,createPrologueVoice} from '../src/v03/prologue-voice.js';
+import {SPEECH_MODE_KEY,setupSpeechMode,speechMode,setSpeechMode,mountSpeechSettings} from '../src/v03/speech-mode.js';
 
 const tick=()=>new Promise(r=>setImmediate(r));
 function manualClock(){
@@ -67,13 +68,15 @@ test('a caption waits for a line that is longer than its own hold',async()=>{
  s.opening.cancel();
 });
 
-test('a skip stops the line and nothing more is read; the last words still appear',async()=>{
- const s=stage(),played=s.opening.play();
+// 17:36 user: "건너뛰어도 마지막 문구는 들리게".
+test('a skip stops the line being read; of the rest only the last words are read, and the dream waits for them',async()=>{
+ const last=DREAM_BEATS.at(-1).key,s=stage(key=>key===last?5000:1500),played=s.opening.play();
  assert.ok(await s.until(()=>s.said(KEYS[1])));
  const before=s.voice.calls.length;s.skip.dispatchEvent(new s.window.Event('click'));
  assert.equal(s.voice.calls[before][0],'stop','stopped at the press');
  let done=false;played.then(()=>{done=true;});assert.ok(await s.until(()=>done,20000));assert.equal(await played,'skipped');
- assert.equal(s.voice.calls.slice(before).some(row=>row[0]==='play'),false,'no line after the skip');
+ const after=s.voice.calls.slice(before).filter(row=>row[0]==='play');assert.deepEqual(after.map(row=>row[1]),[last],'only the last words after the skip');
+ const released=s.c.now();assert.ok(released-after[0][3]>=VOICE_DELAY_S*1000+5000+VOICE_TAIL_MS-200,'the dream ended '+(released-after[0][3])+' ms after they began');
  assert.equal(s.mute.on,false);assert.equal(s.voice.calls.at(-1)[0],'release');
 });
 
@@ -87,7 +90,7 @@ test('a skip during the last words lets their line finish',async()=>{
 
 test('leaving the dream ends the narration: cover stops it, cancel releases it',()=>{
  const s=stage();s.opening.cover();assert.deepEqual(s.voice.calls.at(-1).slice(0,2),['stop',0]);
- s.opening.cancel();assert.deepEqual(s.voice.calls.at(-1),['release']);
+ s.opening.cancel();assert.deepEqual(s.voice.calls.slice(-2).map(row=>row[0]),['stop','release']);
 });
 
 test('only a language with a recording is read; a line is a window of one decoded file',async()=>{
@@ -104,14 +107,36 @@ test('only a language with a recording is read; a line is a window of one decode
  voice.play('opening.1');voice.play('opening.2');assert.equal(clips[1].stopped,0,'a new line ends the one before at once');
  assert.equal(voice.play('opening.tapLead'),0,'no recording for the tap-to-begin sentence');
  lang='en';assert.equal(voice.play('opening.0'),0,'the language changed: nothing is read');assert.equal(await voice.prepare(),false);assert.equal(voice.ready,false);
- lang='ja';assert.equal(await voice.prepare(),true);voice.release();assert.equal(voice.ready,false);assert.equal(voice.play('opening.0'),0);
+ lang='ja';assert.equal(await voice.prepare(),true);
+ // The last words say less than their window lasts: what rings after them is not waited for, and release() lets it ring.
+ const [,window4,said4]=PROLOGUE_VOICE.ja.lines['opening.4'];assert.ok(said4<window4-1);assert.equal(voice.play('opening.4',.3),(.3+said4)*1000);assert.equal(clips.at(-1).options.duration,window4);
+ voice.release();assert.equal(clips.at(-1).stopped,null,'a line that is ringing out is not cut');assert.equal(voice.ready,false);assert.equal(voice.play('opening.0'),0);
+ voice.stop(0);assert.equal(clips.at(-1).stopped,0,'leaving the dream still ends it');
+});
+
+// 17:37 user: "음성을 할지 도트음을 할지 설정에서 옵션으로".
+test('voice or dots is the player\'s choice: with dots nothing is fetched or read, and the choice is kept',async()=>{
+ const map=new Map(),store={getItem:k=>map.has(k)?map.get(k):null,setItem:(k,v)=>map.set(k,String(v))};
+ assert.equal(setupSpeechMode({store}),'voice');
+ const asked=[],api={decodeClip:async url=>{asked.push(url);return {duration:34};},playClip:()=>({stop(){}})};
+ const voice=createPrologueVoice({api,lang:()=>'ja'});
+ assert.equal(setSpeechMode('dots'),'dots');assert.equal(map.get(SPEECH_MODE_KEY),'dots');
+ assert.equal(await voice.prepare(),false);assert.equal(asked.length,0);assert.equal(voice.play('opening.0'),0);assert.equal(voice.seconds('opening.0'),0);
+ setSpeechMode('voice');assert.equal(await voice.prepare(),true);assert.ok(voice.play('opening.0')>0);
+ setSpeechMode('dots');assert.equal(voice.play('opening.1'),0,'switched while decoded: silent at once');
+ assert.equal(setupSpeechMode({store}),'dots','read again on the next visit');setSpeechMode('nonsense');assert.equal(speechMode(),'voice');
+ const {document}=parseHTML('<div id="host"><details id="v03-audio-settings"><div class="settings-section-body"></div></details></div>'),host=document.getElementById('host');
+ assert.ok(mountSpeechSettings({doc:document,host,t:k=>k}));assert.equal(mountSpeechSettings({doc:document,host,t:k=>k}),null,'mounted once');
+ const select=host.querySelector('[data-speech-mode]');assert.equal(select.value,'voice');assert.equal(host.querySelector('.mf-a11y-note').textContent,'settings.speechNote');
+ for(const option of select.options)option.selected=option.value==='dots';select.dispatchEvent(new document.defaultView.Event('change'));assert.equal(speechMode(),'dots');
+ setSpeechMode('voice');
 });
 
 test('the Japanese file is small and its seven windows do not overlap',()=>{
- const size=statSync(new URL(PROLOGUE_VOICE.ja.url)).size;assert.ok(size<300_000,size+' bytes');
+ const size=statSync(new URL(PROLOGUE_VOICE.ja.url)).size;assert.ok(size<330_000,size+' bytes');
  const keys=[...INTRO.lines.map(row=>row.key),...DREAM_BEATS.map(beat=>beat.key)];assert.deepEqual(Object.keys(PROLOGUE_VOICE.ja.lines),keys);
  let end=0;for(const key of keys){const [offset,seconds]=PROLOGUE_VOICE.ja.lines[key];assert.ok(offset>=end+.09,key+' starts in silence');assert.ok(seconds>.5);end=offset+seconds;}
- assert.ok(end<31.6);
+ assert.ok(end<34.2);
 });
 
 test('a clip plays a part of its buffer through the effects gain and can be faded out',async()=>{
@@ -133,6 +158,6 @@ test('a clip plays a part of its buffer through the effects gain and can be fade
 
 test('boot gives the opening its narration, decodes it at the title and drops it when play starts',()=>{
  const boot=readFileSync(new URL('../src/v03/boot.js',import.meta.url),'utf8'),main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
- assert.match(boot,/createOpening\(\{doc,wait,flat:appleTouch,voice:prologueVoice,/);assert.match(boot,/void prologueVoice\.prepare\(\)/);assert.match(boot,/if\(value==='play'\)prologueVoice\.release\(\)/);
+ assert.match(boot,/createOpening\(\{doc,wait,flat:appleTouch,voice:prologueVoice,/);assert.match(boot,/setupSpeechMode\(\{store:prefs\}\)/);assert.match(boot,/mountSpeechSettings\(\{doc,host,t\}\)/);assert.match(boot,/void prologueVoice\.prepare\(\)/);assert.match(boot,/if\(value==='play'\)prologueVoice\.release\(\)/);
  assert.match(main,/decodeClip:url=>audio\?\.decodeClip\?\.\(url\)/);assert.match(main,/playClip:\(buffer,options\)=>audio\?\.playClip\?\.\(buffer,options\)/);
 });

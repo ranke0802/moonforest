@@ -172,11 +172,13 @@ export function createOpening({doc,mount=doc.body,flat=false,onCut=()=>{},wait=m
    const fixed=async ms=>{for(let left=ms;left>0&&id===run;left-=100)await wait(Math.min(100,left));};
    const last=DREAM_BEATS[DREAM_BEATS.length-1];
    // Types the caption; resolves when it is fully shown (or skipped).
-   // A caption with narration is read aloud instead of ticking: the line starts with it, and nothing is read after a skip.
-   const speak=key=>{spokenUntil=0;mute.on=false;if(!key||skipped||!voice)return;let ms=0;try{ms=voice.play(key,VOICE_DELAY_S)||0;}catch{ms=0;}if(ms>0){spokenUntil=now()+ms;mute.on=true;}};
+   // A caption with narration is read aloud instead of ticking: the line starts with it. After a skip only the last
+   // words are read (user, 2026-12-02 17:36: they are heard even when the dream is skipped).
+   const speak=key=>{spokenUntil=0;mute.on=false;if(!key||!voice||(skipped&&key!==last.key))return;let ms=0;try{ms=voice.play(key,VOICE_DELAY_S)||0;}catch{ms=0;}if(ms>0){spokenUntil=now()+ms;mute.on=true;}};
+   const spoken=()=>spokenUntil?spokenUntil-now()+VOICE_TAIL_MS:0;
    // A caption's reading time: its own hold, or until the narration has been said. A tap that passes the caption
    // (or a skip) ends the line being read; keep: the last words are not cut.
-   const read=async(ms,keep=false)=>{await hold(Math.max(ms,spokenUntil?spokenUntil-now()+VOICE_TAIL_MS:0));if(!keep&&(advance||skipped))voice?.stop?.();};
+   const read=async(ms,keep=false)=>{await hold(Math.max(ms,spoken()));if(!keep&&(advance||skipped))voice?.stop?.();};
    const voiced=key=>{const seconds=voice?.seconds?.(key)||0;return seconds?VOICE_DELAY_S+seconds+VOICE_TAIL_MS/1000:0;};
    const caption=key=>{advance=false;shownAt=now();speak(key);const text=key?t(key):'';said.textContent=text;const typed=typewriter.start(line,text,{who:null,pace:TYPE_PACE,delay:key?TYPE_DELAY_MS:0});line.classList.remove('is-in');if(key){void line.offsetWidth;line.classList.add('is-in');}return typed;};
    try{
@@ -206,11 +208,11 @@ export function createOpening({doc,mount=doc.body,flat=false,onCut=()=>{},wait=m
      locked=true;
      if(!onFinal){
       onFinal=true;onCut(last.tone);layer.dataset.tone=last.tone;layer.classList.remove('is-shading');
-      show({...last,seconds:(FINAL_HOLD_MS+typeMs(last.key))/1000},INTRO.image);
+      show({...last,seconds:Math.max((FINAL_HOLD_MS+typeMs(last.key))/1000,voiced(last.key))},INTRO.image);
       finalTyped=caption(last.key);
      }
      await finalTyped;finalShownAt??=now();
-     if(id===run)await fixed(Math.max(0,FINAL_HOLD_MS-(now()-finalShownAt)));
+     if(id===run)await fixed(Math.max(0,FINAL_HOLD_MS-(now()-finalShownAt),spoken()));
      if(id===run)line.classList.remove('is-in');
     }
     // 2. The wake: the table stabs back, rushes at the fork, whites out.
@@ -246,7 +248,7 @@ export function createOpening({doc,mount=doc.body,flat=false,onCut=()=>{},wait=m
   // Shows the black stage without captions (used to hide a stage swap).
   // art: keep the prologue cover painting up (new game, before the dream).
   cover({art=false,resuming=false}={}){run++;mute.on=false;voice?.stop?.(0);typewriter.stop();doc.removeEventListener('keydown',hurry);layer.classList.remove('is-releasing','is-flash','is-white','is-shading');delete layer.dataset.woke;delete layer.dataset.tone;delete layer.dataset.dream;waiting(resuming);line.textContent='';said.textContent='';dropPictures();layer.hidden=false;if(art)show({image:PROLOGUE_COVER,drift:'breathe',seconds:30});},
-  cancel(){run++;mute.on=false;voice?.release?.();typewriter.stop();doc.removeEventListener('keydown',hurry);dropPictures();hidePrep();delete bar.dataset.shown;waiting(false);layer.hidden=true;},
+  cancel(){run++;mute.on=false;voice?.stop?.(0);voice?.release?.();typewriter.stop();doc.removeEventListener('keydown',hurry);dropPictures();hidePrep();delete bar.dataset.shown;waiting(false);layer.hidden=true;},
   dispose(){this.cancel();layer.removeEventListener('click',hurry);layer.remove();},
  };
 }
