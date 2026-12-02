@@ -65,7 +65,7 @@ export function createQuestMarkers(scene){
   // Every frame: no allocation; the scale and visibility are written only when they change.
   update(time){
    const eye=scene.activeCamera?.globalPosition;
-   for(const [,mark] of marks)if(mark.glyph){
+   for(const mark of marks.values())if(mark.glyph){
     const bob=Math.round(Math.sin(time*2.4+mark.x)*3)*.03,y=mark.y+bob;mark.mesh.position.set(mark.x,y,mark.z);
     let size=1,shown=true;
     if(eye){const dx=mark.x-eye.x,dy=y-eye.y,dz=mark.z-eye.z,d=Math.sqrt(dx*dx+dy*dy+dz*dz);if(d<MARKER_NEAR.full)size=Math.round(d/MARKER_NEAR.full*50)/50;shown=d>MARKER_NEAR.hide;}

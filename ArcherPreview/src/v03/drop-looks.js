@@ -185,14 +185,14 @@ export function createDropLooks(scene,{gear=null}={}){
    for(const child of root.getChildren())if(child!==node)child.parent=node;
    const unit=1/(Math.abs(root.scaling?.x)||1);node.scaling.setAll(1);
    const picture=kind(drop)==='card';
-   floating.set(node,{unit,height:picture?DROP_FLOAT.card:DROP_FLOAT.height,phase:(drop.id.length*1.7)%6.28,age:0,spin:!picture});node.onDisposeObservable.addOnce(()=>floating.delete(node));
+   floating.set(node,{node,unit,height:picture?DROP_FLOAT.card:DROP_FLOAT.height,phase:(drop.id.length*1.7)%6.28,age:0,spin:!picture});node.onDisposeObservable.addOnce(()=>floating.delete(node));
    return node;
   },
   // The float (a position and a turn per drop, nothing allocated).
   update(dt){
    if(!floating.size)return;const step=Math.max(0,Math.min(.1,dt||0));
-   for(const [node,state] of floating){
-    state.age+=step;const rise=Math.min(1,state.age/DROP_FLOAT.rise),eased=rise*rise*(3-2*rise);
+   for(const state of floating.values()){
+    const node=state.node;state.age+=step;const rise=Math.min(1,state.age/DROP_FLOAT.rise),eased=rise*rise*(3-2*rise);
     node.position.y=state.unit*(state.height*eased+DROP_FLOAT.bob*eased*Math.sin(state.age*DROP_FLOAT.rate+state.phase));
     if(state.spin)node.rotation.y+=step*DROP_FLOAT.spin;
    }

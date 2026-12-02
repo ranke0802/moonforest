@@ -6,6 +6,9 @@ import {CHAIN_PLAYER_KG,foeWeight,foeHoldHeight} from './data/light-chain.js';
 
 const FLIGHT_SECONDS=.45;
 const empty=[];
+// Numeric scratch for the sweeps below; no callee keeps them. clearsLowSolid runs while sweep's sweepTo and sweepDelta
+// are still in use, so it has its own. Only numbers are stored: nothing map-scoped is held.
+const sweepTo={x:0,z:0},sweepDelta={x:0,z:0},opponent={x:0,z:0,radius:0},probeEnd={x:0,z:0},probeBack={x:0,z:0},probeEscape={x:0,z:0};
 
 function protectedBody(e){
   return !e.active||!(e.brain?.hp>0)||e.death?.started||e.storyHold||e.externalHold>0||e.grab?.active||
@@ -51,23 +54,25 @@ function clearsLowSolid(e,flight,contact,entry,dx,dz,nav){
   const p=e.actor.position,top=(e.world.terrain?.heightAt?.(o.x,o.z)??p.y)+o.height+.035;
   if(feetAt(e,flight,entry,dx,dz)<=top)return false;
   const remaining=(1-flight.progress)*flight.speed*FLIGHT_SECONDS*.5;
-  const end={x:p.x+dx*remaining,z:p.z+dz*remaining};
+  const end=probeEnd;end.x=p.x+dx*remaining;end.z=p.z+dz*remaining;
   if(obstacleClearance(end,o)<=e.radius+.04)return false;
-  const back=sweepObstacle(end,{x:-dx*remaining,z:-dz*remaining},o,e.radius+.025);
+  probeBack.x=-dx*remaining;probeBack.z=-dz*remaining;
+  const back=sweepObstacle(end,probeBack,o,e.radius+.025);
   if(!back)return false;
   const exit=remaining*(1-back.time);
   if(feetAt(e,flight,exit,dx,dz)<=top)return false;
   const over=flight.over??=new Set();over.add(o);
   // Keep an escape on the far side: never fly into the gap between coincident solids.
-  if(nav.obstacleContact(p,{x:dx*exit,z:dz*exit},e.radius,over)){over.delete(o);return false;}
+  probeEscape.x=dx*exit;probeEscape.z=dz*exit;
+  if(nav.obstacleContact(p,probeEscape,e.radius,over)){over.delete(o);return false;}
   return true;
 }
 
 function sweep(e,flight,dx,dz,distance,startSpeed){
   if(distance<=0||flight.collided)return;
-  const from=e.actor.position,to={x:from.x+dx*distance,z:from.z+dz*distance};
+  const from=e.actor.position,to=sweepTo;to.x=from.x+dx*distance;to.z=from.z+dz*distance;
   clampEnemyTravel(to,from);
-  const delta={x:to.x-from.x,z:to.z-from.z},nav=e.movementNavigation??e.world.navigation;
+  const delta=sweepDelta,nav=e.movementNavigation??e.world.navigation;delta.x=to.x-from.x;delta.z=to.z-from.z;
   let contact=nav?.obstacleContact?.(from,delta,e.radius,flight.over);
   while(contact&&clearsLowSolid(e,flight,contact,distance*contact.time,dx,dz,nav)){
     contact=nav.obstacleContact(from,delta,e.radius,flight.over);
@@ -75,7 +80,8 @@ function sweep(e,flight,dx,dz,distance,startSpeed){
   if(nav&&!nav.obstacleContact){
     for(const obstacle of nav.obstacles??empty){
       const hit=sweepObstacle(from,delta,obstacle,e.radius);
-      if(hit&&(!contact||hit.time<contact.time))contact={...hit,obstacle};
+      // sweepObstacle returns a new object (or null) on every call.
+      if(hit&&(!contact||hit.time<contact.time)){hit.obstacle=obstacle;contact=hit;}
     }
   }
   if(flight.wave){
@@ -86,7 +92,8 @@ function sweep(e,flight,dx,dz,distance,startSpeed){
   for(const other of e.combat?.impactOpponents?.()??empty){
     if(other===e||!other.brain||!other.actor||!isEnemySolid(other)||other.storyHold||other.death?.started)continue;
     const p=other.actor.position;
-    const hit=sweepObstacle(from,delta,{x:p.x,z:p.z,radius:other.radius},e.radius);
+    opponent.x=p.x;opponent.z=p.z;opponent.radius=other.radius;
+    const hit=sweepObstacle(from,delta,opponent,e.radius);
     if(hit&&(!contact||hit.time<contact.time)){
       const feet=feetAt(e,flight,distance*hit.time,dx,dz);
       if(feet>p.y+2*foeHoldHeight(other)||feet+2*foeHoldHeight(e)<p.y)continue;

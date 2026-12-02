@@ -431,12 +431,18 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
   .catch(error=>{if(!disposed&&!scene.isDisposed)console.warn('[MoonForest 0.3] hit marks preparation',error);});
 
  function seconds(epoch){return (now()-epoch)/1000;}
+ // A slot's views of the dynamic arrays, made at its first mark (the arrays are never replaced).
+ const slotViews=new Array(dynamic.length*MARK_CAPACITY).fill(null);
  function uploadMark(slot){
   for(let k=0;k<dynamic.length;k++){
    const array=dynamic[k][1],stride=dynamic[k][2],start=slot*MARK_VERTICES*stride;
-   engine.updateDynamicVertexBuffer(markBuffers[k].getBuffer(),array.subarray(start,start+MARK_VERTICES*stride),start*array.BYTES_PER_ELEMENT);
+   const view=slotViews[k*MARK_CAPACITY+slot]??=array.subarray(start,start+MARK_VERTICES*stride);
+   engine.updateDynamicVertexBuffer(markBuffers[k].getBuffer(),view,start*array.BYTES_PER_ELEMENT);
   }
  }
+ // The line being clipped (mark()): a point `t` of the way along it, ground height included.
+ let reachX=0,reachZ=0,reachFx=0,reachFz=0,reachFrom=0,reachLength=0;
+ function reach(t){lineTo.x=reachX+reachFx*(reachFrom+reachLength*t);lineTo.z=reachZ+reachFz*(reachFrom+reachLength*t);lineTo.y=ground(lineTo.x,lineTo.z);return lineTo;}
  function syncMarks(){
   draw.indexStart=head*MARK_INDICES;draw.indexCount=count*MARK_INDICES;
   if(marks.isEnabled(false)!==count>0)marks.setEnabled(count>0);
@@ -500,7 +506,7 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
   }
   // Keep the far end on the warrior's side of a wall or rock (Starfall's placeImpact does the same).
   feetAt.x=feet.x;feetAt.y=feet.y;feetAt.z=feet.z;
-  const reach=t=>{lineTo.x=feet.x+fx*(from+length*t);lineTo.z=feet.z+fz*(from+length*t);lineTo.y=ground(lineTo.x,lineTo.z);return lineTo;};
+  reachX=feet.x;reachZ=feet.z;reachFx=fx;reachFz=fz;reachFrom=from;reachLength=length;
   lineFrom.x=feet.x+fx*from;lineFrom.z=feet.z+fz*from;lineFrom.y=ground(lineFrom.x,lineFrom.z);
   if(!clear(feetAt,lineFrom)){stats.skipped++;return false;}
   if(!clear(feetAt,reach(1))){

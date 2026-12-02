@@ -130,7 +130,9 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   // The boss loop skips a held foe's own AI (BossBattle storyHold): the witch prays; the fallen
   // saint stays down at the end of her knock-down; at her entrance the saint stands in her idle.
   const lying=pose==='down',end=Math.max(0,(foe.brain?.durations?.Knock_Down??1.6)-.05);
-  foe.storyHold=dt=>{clock+=dt;foe.animator?.transition?.(lying?'Knock_Down':foe.brain.idle,{clipTime:lying?end:clock,actionId:lying?'story-fall':'story-turn',loop:!lying});foe.animator?.update?.(dt);};
+  // One options object for this hold (the animators destructure it); only clipTime moves.
+  const motion={clipTime:0,actionId:lying?'story-fall':'story-turn',loop:!lying};
+  foe.storyHold=dt=>{clock+=dt;motion.clipTime=lying?end:clock;foe.animator?.transition?.(lying?'Knock_Down':foe.brain.idle,motion);foe.animator?.update?.(dt);};
  }
  function release(){const foe=cut.held;cut.held=null;if(foe?.storyHold)foe.storyHold=null;}
  // Written only when it changes; the element goes when the cut ends (its fade is over by then).

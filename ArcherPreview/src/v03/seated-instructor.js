@@ -17,6 +17,8 @@ export function createSeatedInstructor(scene,load=loadOwnedModel,base=globalThis
  const groups=new Map();
  let target=null,head=null,sampled=null,yaw=0,pitch=0;
  const inverse=Matrix.Identity(),local=new Vector3(),turn=new Quaternion();
+ // position: one object, rewritten on each read (story.js reads it at once).
+ const where={x:0,z:0};
  const clamp=(n,limit)=>Math.max(-limit,Math.min(limit,n));
  function look(dt){
   if(!head)return;
@@ -82,7 +84,8 @@ export function createSeatedInstructor(scene,load=loadOwnedModel,base=globalThis
    if(now-lastCheck<180)return;
    lastCheck=now;
    const camera=scene.activeCamera;
-   const next=talking||!camera||asset.meshes.some(mesh=>mesh.getTotalVertices()>0&&camera.isInFrustum(mesh));
+   let next=talking||!camera;
+   if(!next){const meshes=asset.meshes;for(let i=0;i<meshes.length;i++){const mesh=meshes[i];if(mesh.getTotalVertices()>0&&camera.isInFrustum(mesh)){next=true;break;}}}
    if(next!==visible){visible=next;if(visible)current?.play(true);else current?.pause();}
   });
  }).catch(error=>{
@@ -91,7 +94,7 @@ export function createSeatedInstructor(scene,load=loadOwnedModel,base=globalThis
  return {
   id:'foster-father',height:1.46,settled,
   place(x,y,z,yaw=0){root.position.set(x,y,z);root.rotation.y=yaw;head?.parent.computeWorldMatrix(true);},
-  get position(){return {x:root.position.x,z:root.position.z};},
+  get position(){where.x=root.position.x;where.z=root.position.z;return where;},
   talk(on,playerPosition){talking=Boolean(on);target=talking?playerPosition:null;if(talking)visible=true;play();},
   dispose(){disposed=true;if(observer)scene.onBeforeRenderObservable.remove(observer);target=null;owned?.dispose();sampled?.dispose();groups.clear();root.dispose();}
  };

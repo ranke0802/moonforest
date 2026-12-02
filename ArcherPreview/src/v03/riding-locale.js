@@ -39,8 +39,16 @@ const touchWords={
 };
 const touchLabels={};
 for(const [lang,[acquired,ready,controlsHint]] of Object.entries(touchWords))touchLabels[lang]=Object.freeze({...labels[lang],acquired,ready,controlsHint});
-const coarse=doc=>doc.defaultView?.matchMedia?.('(pointer: coarse)')?.matches===true;
-export function ridingLabels(doc,{touch=coarse(doc)}={}) {
+// riding-horse.js reads the labels every frame: one MediaQueryList per window (its .matches is live)
+// instead of a new matchMedia() each call. Page-lifetime objects only.
+let coarseView=null,coarseMatch=null,coarseQuery=null;
+const coarse=doc=>{
+  const view=doc.defaultView,match=view?.matchMedia;
+  if(view!==coarseView||match!==coarseMatch||!coarseQuery){coarseView=view;coarseMatch=match;coarseQuery=match?view.matchMedia('(pointer: coarse)'):null;}
+  return coarseQuery?.matches===true;
+};
+export function ridingLabels(doc,options) {
+  const touch=options===undefined||options.touch===undefined?coarse(doc):options.touch;
   const lang = doc.documentElement?.dataset?.lang ?? doc.documentElement?.lang ?? 'ko';
   const set=touch?touchLabels:labels;
   return set[lang] ?? (lang==='zh-Hans' ? set.zh : set.ko);

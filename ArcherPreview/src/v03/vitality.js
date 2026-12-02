@@ -11,6 +11,8 @@ export const VITALITY=Object.freeze({
 });
 export function createVitality({ratio,delay,rate}=VITALITY.player){
  const state={hp:null,max:1,recoverable:0,trail:0,hold:0,since:0};
+ // view() writes this one object (callers read it at once: vitality-hud.js draw).
+ const shown={hp:0,recoverable:0,trail:0};
  return {
   // Feed the actual hp; returns the hp to add this frame (0 when none).
   step(dt,hp,max,alive=true){
@@ -36,7 +38,7 @@ export function createVitality({ratio,delay,rate}=VITALITY.player){
   // Fractions 0..1 for drawing: health, health+recoverable, trail.
   view(){
    const max=state.max,hp=Math.max(0,state.hp??0),top=Math.min(max,hp+state.recoverable);
-   return {hp:hp/max,recoverable:top/max,trail:Math.max(top,Math.min(max,state.trail))/max};
+   shown.hp=hp/max;shown.recoverable=top/max;shown.trail=Math.max(top,Math.min(max,state.trail))/max;return shown;
   },
   // The caller wrote this much healing into the real hp (not a new heal).
   applied(amount){if(state.hp!==null)state.hp+=amount;},
@@ -49,6 +51,8 @@ export function createVitality({ratio,delay,rate}=VITALITY.player){
   state.trail=Math.max(floor,state.trail-VITALITY.TRAIL_SPEED*state.max*dt);
  }
 }
+// scaleX() strings for the 1001 thousandths a bar can show, made on first use (same text as before).
+const SCALE_X=[];
 // A layered bar: trail (pale) ⟶ recoverable (ember) ⟶ health (green), with
 // tick marks. Only transform: scaleX changes per frame, and only on change.
 export function createVitalBar(doc,className='v03-vital'){
@@ -56,6 +60,6 @@ export function createVitalBar(doc,className='v03-vital'){
  const make=name=>{const node=doc.createElement('i');node.className=name;root.append(node);return node;};
  const trail=make('v03-vital-trail'),recover=make('v03-vital-recover'),fill=make('v03-vital-fill');make('v03-vital-ticks');
  const last={hp:-1,recoverable:-1,trail:-1};
- const set=(node,key,value)=>{const v=Math.round(value*1000)/1000;if(last[key]===v)return;last[key]=v;node.style.transform=`scaleX(${v})`;};
+ const set=(node,key,value)=>{const step=Math.round(value*1000),v=step/1000;if(last[key]===v)return;last[key]=v;node.style.transform=step>=0&&step<=1000?SCALE_X[step]??=`scaleX(${v})`:`scaleX(${v})`;};
  return {element:root,draw(view){set(fill,'hp',view.hp);set(recover,'recoverable',view.recoverable);set(trail,'trail',view.trail);}};
 }

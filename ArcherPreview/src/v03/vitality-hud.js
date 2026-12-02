@@ -12,8 +12,9 @@ export function createVitalityHud({doc,battle}){
   hud.insertBefore(player.bar.element,hud.firstChild);doc.documentElement.dataset.v03Vital='';mounted=true;
  }
  // Heal in whole points so the hp text never shows fractions.
- function settle(row,heal,read,write,max){
-  row.owed+=heal;const whole=Math.min(Math.floor(row.owed),max-read());if(whole<=0)return;row.owed-=whole;write(read()+whole);row.life.applied(whole);
+ // target.hp is the real hp (battle.combat or a foe's brain).
+ function settle(row,heal,target,max){
+  row.owed+=heal;const whole=Math.min(Math.floor(row.owed),max-target.hp);if(whole<=0)return;row.owed-=whole;target.hp=target.hp+whole;row.life.applied(whole);
  }
  function foeRow(foe){
   let row=foes.get(foe);
@@ -34,13 +35,13 @@ export function createVitalityHud({doc,battle}){
    const combat=battle.combat;
    if(combat&&combat.maxHp>0){
     const heal=player.life.step(dt,combat.hp,combat.maxHp,combat.hp>0);
-    if(heal>0)settle(player,heal,()=>combat.hp,value=>{combat.hp=value;},combat.maxHp);
+    if(heal>0)settle(player,heal,combat,combat.maxHp);
     player.bar.draw(player.life.view());
    }
    for(const foe of battle.encounters??[]){
     const brain=foe.brain;if(!foe.active||!brain||!(brain.maxHp>0))continue;
     const row=foeRow(foe),heal=row.life.step(dt,brain.hp,brain.maxHp,brain.hp>0);
-    if(heal>0)settle(row,heal,()=>brain.hp,value=>{brain.hp=value;},brain.maxHp);
+    if(heal>0)settle(row,heal,brain,brain.maxHp);
    }
   },
   // BossHealthBars hook: put the layered bar in the monster's bar once, then redraw.

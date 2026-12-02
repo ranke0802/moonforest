@@ -1,4 +1,4 @@
-# 인계서 — Opus → Fable 5.2 (2026-12-02 11:40 KST)
+# 인계서 — Opus → Fable 5.2 (2026-12-02 11:40 KST, 12:55 갱신)
 
 새 세션의 Fable이 MoonForest 0.3 작업을 이어받기 위한 문서다. 먼저 `CLAUDE.md` → `Docs/0.3/STATE.md` → `Docs/0.3/PLAYBOOK.md`를 읽고, 그다음 이 문서를 읽는다. 아스트라가 남긴 인계서 `.cache/handoff/opus-1202/ASTRA-TO-FABLE-2026-12-02.md`도 함께 본다(0037 컷씬, 0038 측정 경위).
 
@@ -62,7 +62,9 @@
 ### 4-2. 매 프레임 할당 줄이기 (GC 끊김 대책)
 - 보고서: https://claude.ai/artifact/UdbsVWpEkyT7KNumvda3FF. 원자료는 `pipeline/main.tsv`·`v03.tsv`. main.js 48곳 + src/v03 71곳 = 119곳이고, 그중 107곳은 재사용으로 바꿀 수 있다. 공용 `src/*.js`(main.js 제외)는 조사하지 않았다(후보 목록은 보고서 하단).
 - GC 근거(상관관계): 폰 기록 15분 동안 전체 GC가 23번(20~40초 간격) 일어났다. 50ms 이상 긴 프레임 257개 중 62개가 GC 감지 직전 1.5초 안에 있다(전체 시간의 4% 구간에 24%). 감지는 `src/gc-canary.js`의 `endSnapshot.gcCanary.recentFinalizedAtMs`로 한다. 분석 데이터는 `.cache/handoff/opus-1202/gc-timeline-1201.json`.
-- 11:25 사용자 지시("서브에이전트로 보고서대로 작업 진행, 성능 유지 고려")로 Opus 세션에서 서브에이전트 3개가 수정 중이다(main.js / v03 이야기·UI / v03 전투). 이 문서를 쓰는 시점에는 커밋 전이다. **Opus가 끝내면 `warrior`에 커밋하고 이 절과 체크리스트를 갱신한다.** 새 세션에서 `warrior`에 "Reuse per-frame …" 같은 커밋이 없으면 아직 끝나지 않은 것이다. 원자료로 다시 시작할 수 있다.
+- **완료(12:55, warrior 커밋 "Reuse per-frame scratch …"):** 서브에이전트 3개가 main.js와 src/v03 30개 파일의 재사용 가능 항목을 고쳤다. 결정론 비교로 결과가 같음을 확인했고, 관련 142개 테스트 파일에서 새 실패는 0건이다. 회귀 테스트는 `tests/main-frame-reuse.test.js`, `tests/v03-alloc-reuse.test.js`, `tests/v03-combat-alloc-reuse.test.js`. 측정치는 CHANGELOG 12-02 항목에 있다. 공개 배포 전이다(0038과 함께 나간다).
+- 남은 큰 할당(다음 후보, 사용자 결정 대기): `src/animation.js` CharacterAnimator.update(적 1마리 호출당 7.5~9KB), 교전 적 BossEncounter.update + poseAndContacts(프레임당 약 22KB), 공용 `src/*.js` 미조사분, main.js `getState`(boot.js가 결과를 붙잡음: 복사로 바꾼 뒤 재사용), jump-surfaces용 `village-navigation.js nearby()`(결과 Set을 받는 형태).
+- 원래부터 실패하는 소스 잘라 실행하는 테스트(camera-pitch, camera-motion-follow, ios, storyboard-lifecycle, cinematic-playback 등)는 누락된 이름(jumpPose, townServices, contextRecovery)과 import.meta 때문이다. 고치면 render·카메라 경로를 실제로 검증할 수 있다.
 - 성공 기준: 같은 경로(숲 → 대평원 왕복 → 마을 → 방어전)로 폰 기록을 다시 떠서 전체 GC 간격이 늘고 GC 직전에 몰린 긴 프레임이 줄어드는지 본다.
 
 ### 4-3. 새 모델 화면 확인 (배포 뒤 사용자 또는 실화면 검수)

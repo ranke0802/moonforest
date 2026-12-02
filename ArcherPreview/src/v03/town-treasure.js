@@ -11,12 +11,24 @@ import {createDropLooks} from './drop-looks.js';
 
 const modelFor=id=>TOWN_ITEMS[id].quick?'contaminated-vial':id==='moon-herb'?'moon-dew-herb':TOWN_ITEMS[id].slot==='sword'?'goblin-club':'clue-satchel';
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+const anyWithin=(list,at,range)=>{for(let i=0;i<list.length;i++)if(dist(at,list[i])<range)return true;return false;};
+const EVERY_POINT=()=>true;
 const spawnId=()=>globalThis.crypto?.randomUUID?.()??Date.now().toString(36)+Math.random().toString(36).slice(2);
 // An opened chest disappears after this many seconds; a looted one never comes back
 // (user, 2026-11-24). The record is economy.state.opened, saved per slot.
 export const CHEST_VANISH_SECONDS=5;
 export function createTownTreasure({root,world,economy,canInteract,player,sound,props=createQuestProps(world,{vanishOpenedAfter:CHEST_VANISH_SECONDS}),makeDrops=createItemDropView,gear=null,fieldChestsEnabled=new URLSearchParams(globalThis.location?.search).get('fieldChests')!=='0'}){
  let drops=null,map=null,points=[],nearest=null,nearDrops=[],stamp=-1,clock=0,nextScan=0,loaded=false,hadVisibleDrops=false;
+ // The scan (every .22 s) refills these two lists in place: written by index, then cut to length,
+ // so a steady count keeps its storage. nearList holds save rows (plain data, emptied by clear());
+ // take holds drop ids. vanishStep is the per-frame chest fade, made once.
+ const nearList=[],take=[];
+ let vanishExpired=false;
+ const vanishStep=(at,id)=>{
+  const remaining=at-clock;
+  world.authoredPlacements?.records?.get(id)?.chestOpening?.setCoverage?.(chestVanishCoverage(remaining));
+  if(remaining<=0){vanishingAuthored.delete(id);vanishExpired=true;}
+ };
  let loading=false,retryAt=0,seenFailures=props.stats.modelFailures,savedDropsReady=false;
  let labelTier=0,labelLang='',pendingChest=null;
  const vanishingAuthored=new Map();
@@ -26,7 +38,7 @@ export function createTownTreasure({root,world,economy,canInteract,player,sound,
  // A drop shows its item (drop-looks.js): a real sword or shield, or the item's picture; modelFor stays
  // the saved prop model (older readers and the herb).
  const visual=()=>drops??=makeDrops(world,{onError:e=>console.warn('[Town items]',e),looks:world.scene?createDropLooks(world.scene,{gear}):null});
- const clear=()=>{pickup.clear();props.release();drops?.clear();map=null;points=[];nearest=null;nearDrops=[];clock=0;nextScan=0;stamp=-1;loaded=false;loading=false;retryAt=0;seenFailures=props.stats.modelFailures;hadVisibleDrops=false;button.hidden=true;vanishingAuthored.clear();lastAuthoredRuntime=null;};
+ const clear=()=>{pickup.clear();props.release();drops?.clear();map=null;points=[];nearest=null;nearList.length=0;nearDrops=nearList;clock=0;nextScan=0;stamp=-1;loaded=false;loading=false;retryAt=0;seenFailures=props.stats.modelFailures;hadVisibleDrops=false;button.hidden=true;vanishingAuthored.clear();lastAuthoredRuntime=null;};
  const ground=(point)=>world.terrain?.heightAt?.(point.x,point.z)??0;
  const reach=(from,to)=>!world.navigation||world.navigation.segmentClear(from,to,.06,true);
  function scatterAnchor(origin,near){
@@ -171,13 +183,8 @@ export function createTownTreasure({root,world,economy,canInteract,player,sound,
    }
    clock+=dt;
    if(vanishingAuthored.size){
-    let expired=false;
-    for(const [id,at] of vanishingAuthored){
-     const remaining=at-clock;
-     world.authoredPlacements?.records?.get(id)?.chestOpening?.setCoverage?.(chestVanishCoverage(remaining));
-     if(remaining<=0){vanishingAuthored.delete(id);expired=true;}
-    }
-    if(expired)syncAuthored();
+    vanishExpired=false;vanishingAuthored.forEach(vanishStep);
+    if(vanishExpired)syncAuthored();
    }
    if(clock>=nextScan){
     nextScan=clock+.22;
@@ -187,7 +194,7 @@ export function createTownTreasure({root,world,economy,canInteract,player,sound,
      seenFailures=props.stats.modelFailures;
      props.release();loaded=false;retryAt=clock+8;
     }
-    if(!loaded&&!loading&&clock>=retryAt&&points.some(p=>dist(me,p)<30)){
+    if(!loaded&&!loading&&clock>=retryAt&&anyWithin(points,me,30)){
      const visit=points;
      loading=true;
      void props.load(visit).then(ready=>{
@@ -201,23 +208,32 @@ export function createTownTreasure({root,world,economy,canInteract,player,sound,
       loading=false;if(!loaded)retryAt=clock+8;
      });
     }
-    if(loaded)props.update(points,me,()=>true);
-    let interactionAllowed;
-    nearest=loaded&&!world.v03?.story?.near?points.find(p=>{
-     if(p.opened||dist(me,p)>=2.8)return false;
-     interactionAllowed??=canInteract();
-     return interactionAllowed&&props.isReady(p)&&reach(me,p);
-    })??null:null;
+    if(loaded)props.update(points,me,EVERY_POINT);
+    let found=null;
+    if(loaded&&!world.v03?.story?.near){
+     const list=points;let interactionAllowed;
+     for(let i=0;i<list.length;i++){
+      const p=list[i];
+      if(p.opened||dist(me,p)>=2.8)continue;
+      interactionAllowed??=canInteract();
+      if(interactionAllowed&&props.isReady(p)&&reach(me,p)){found=p;break;}
+     }
+    }
+    nearest=found;
     button.hidden=!nearest;
     if(nearest&&(nearest.tier!==labelTier||language()!==labelLang)){
      labelTier=nearest.tier;labelLang=language();button.textContent=t('treasure.open',{tier:labelTier});
     }
-    nearDrops=economy.state.drops.filter(d=>d.mapId===map&&dist(me,d.position)<24);
-    const take=nearDrops.filter(d=>dist(me,d.position)<=1.3&&drops?.ready(d.id)&&reach(me,d.position)).map(d=>d.id);
+    const all=economy.state.drops;let n=0;
+    for(let i=0;i<all.length;i++){const d=all[i];if(d.mapId===map&&dist(me,d.position)<24)nearList[n++]=d;}
+    nearList.length=n;nearDrops=nearList;
+    let taking=0;
+    for(let i=0;i<n;i++){const d=nearList[i];if(dist(me,d.position)<=1.3&&drops?.ready(d.id)&&reach(me,d.position))take[taking++]=d.id;}
+    take.length=taking;
     if(take.length){
      const before=economy.state.bag,gains=economy.collect(take);
      if(gains){
-      nearDrops=nearDrops.filter(d=>!take.includes(d.id));sound('gold_pickup');
+      let kept=0;for(let i=0;i<nearList.length;i++){const d=nearList[i];if(!take.includes(d.id))nearList[kept++]=d;}nearList.length=kept;sound('gold_pickup');
       // The bag caps each item stack. Report only what actually entered it.
       for(const id of Object.keys(gains))gains[id]=(economy.state.bag[id]??0)-(before[id]??0);
       pickup.show(gains);

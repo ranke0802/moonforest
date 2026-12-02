@@ -38,6 +38,15 @@ export function createChapterWildlife({world,battle,getPlayer,makeEnemies,makeBe
     onDefeat({...event,family:chapterQuestFamily(event.kind)});
   }
   let enemies, beasts;
+  // The 4 Hz sweep of the live foes: Map.forEach visits, and skips deleted, entries as for...of does.
+  let sweepFrom=null;
+  function sweepFoe(handle,id){
+    const actor=handle.encounter;
+    if(actor.corpseGone||(!actor.active&&defeated.has(id))||
+      (!defeated.has(id)&&actor.actor&&Math.hypot(actor.actor.position.x-sweepFrom.x,actor.actor.position.z-sweepFrom.z)>39)){
+      live.delete(id);handle.dispose();
+    }
+  }
   return {
     // Behind the loading cover (chapter-resident-visits.js; the arrival cover waits
     // for it, up to its 4 s cap): every camp kind of the visit, cave beasts included,
@@ -79,13 +88,7 @@ export function createChapterWildlife({world,battle,getPlayer,makeEnemies,makeBe
       age+=dt;if(age<next)return;next=age+.25;
       const player=getPlayer();if(!player)return;
       const pos=player.position;
-      for(const [id,handle] of live){
-        const actor=handle.encounter;
-        if(actor.corpseGone||(!actor.active&&defeated.has(id))||
-          (!defeated.has(id)&&actor.actor&&Math.hypot(actor.actor.position.x-pos.x,actor.actor.position.z-pos.z)>39)){
-          live.delete(id);handle.dispose();
-        }
-      }
+      sweepFrom=pos;live.forEach(sweepFoe);sweepFrom=null;
       // A create that never settles would hold every later camp back for the whole visit
       // (2026-11-27 forest report: no foes for 95 s). Past the preparation timeout it is dropped.
       if(pending&&age-pending.startedAt>STUCK_SECONDS){

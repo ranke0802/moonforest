@@ -221,8 +221,10 @@ const bossSelection=new BossSelection();
 const monsterSelection=new MonsterSelection();
 if (!validCharacters.includes(character)) character = 'archer';
 const isWarrior = () => character !== 'archer';
-const isV2 = () => character === 'warrior-v2' || isWorldCharacter(character);
-const isVillage = () => isWorldCharacter(character);
+// isWorldCharacter builds its list on every call; character changes only on a map load, so its answer is kept per value.
+let worldCharacterOf=null,worldCharacterIs=false;
+const isVillage = () => {if(worldCharacterOf!==character){worldCharacterIs=isWorldCharacter(character);worldCharacterOf=character;}return worldCharacterIs;};
+const isV2 = () => character === 'warrior-v2' || isVillage();
 const isForest=()=>character==='warrior-v4';
 const isPlains=()=>character==='warrior-plains';
 const isCave=()=>character==='warrior-v5';
@@ -303,6 +305,9 @@ let rollDirection={x:0,z:1},breakfallSeen=0;
 const strikeSampler=new PlayerStrikeSampler();
 // 0.3 jump (v03/jump-pose.js): the lift node's pose layer for the loaded player, and a scratch anchor.
 let jumpPose=null,jumpSurfaces=null;const jumpBefore=new Vector3();
+// render() scratch: positions before a move (read by the constraint calls only) and the run step.
+const recoilBefore=new Vector3(),rollBefore=new Vector3(),moveBefore=new Vector3(),moveForward=new Vector3(),moveRight=new Vector3(),moveDirection=new Vector3(),moveStep=new Vector3();
+const frameMovement={x:0,y:0,run:false,alive:true,worldX:0,worldZ:0};const NO_DIRECTION=Object.freeze({x:0,z:0});
 // Existing action sounds (no new audio): the push, the roll, the landing; the plunge drop swings.
 const jumpEffects={
   onTakeoff(){audio.play('jump',{position:actor.position,volume:.5});},
@@ -349,10 +354,16 @@ const goldLoot=new GoldLoot({storage:journeyStorage,coinDrops:versionRoute.editi
 const minimap=new DotMinimap($('#dot-minimap'), {translucent:()=>!!versionRoute.edition&&!versionRoute.worldRevision&&$('#app').dataset.hudInput==='touch'});
 let minimapTravel;
 const resumeStore=new MapResumeStore(journeyStorage);
-function saveMapPosition(force=false){if(elenaReview||villageReviewEnabled||plainsReviewEnabled||!world||!actor||world.v03?.blocksProgress)return;resumeStore.save({character,world,actor,camera:world.firstPerson?.cameraForSave??world.camera,ready:ready&&!loadingAsset&&(!mapTransition?.busy||force),alive:!controller?.dead&&boss?.playerAlive!==false,radius:playerDimensions(actor).moveRadius},performance.now(),{force});}
+function saveMapPosition(force=false){if(elenaReview||villageReviewEnabled||plainsReviewEnabled||!world||!actor||world.v03?.blocksProgress)return;
+  // save() refuses before its 2 s interval without side effects: skip building its arguments every frame.
+  const now=performance.now();if(!force&&now<resumeStore.next)return;
+  resumeStore.save({character,world,actor,camera:world.firstPerson?.cameraForSave??world.camera,ready:ready&&!loadingAsset&&(!mapTransition?.busy||force),alive:!controller?.dead&&boss?.playerAlive!==false,radius:playerDimensions(actor).moveRadius},now,{force});}
 function restoreMapCamera(){if(!resumePose)return;actor.rotation.y=resumePose.yaw;const c=resumePose.camera;if(c){world.camera.alpha=c.alpha;world.camera.beta=Math.max(world.camera.lowerBetaLimit??.01,Math.min(world.camera.upperBetaLimit??3.13,c.beta));world.camera.radius=c.radius;cameraZoom.apply();}syncCameraFocus(0,{snap:true});resumePose=null;}
 // 0.3 quest armor (leather, from M04) adds flat defense on top of the shield.
 const V03_ARMOR_KEY='moonforest-v03-armor-v1',V03_ARMOR_DEFENSE={leather:2};
+// equipmentStats(choices).attackBonus depends only on the sword choice (frozen style tables): kept per choice.
+let swordBonusChoice,swordBonus=null;
+function equippedSwordBonus(){if(swordBonus===null||swordBonusChoice!==equipmentChoices.sword){swordBonusChoice=equipmentChoices.sword;swordBonus=equipmentStats(equipmentChoices).attackBonus;}return swordBonus;}
 function playerDefense(){if(townServices)return townServices.economy.defense;let bonus=0;try{bonus=V03_ARMOR_DEFENSE[journeyStorage?.getItem(V03_ARMOR_KEY)]??0;}catch{/* storage optional */}return equipmentStats(equipmentChoices).defense+bonus;}
 function showMinimap(){minimap.setWorld(world).catch(error=>{console.warn('[Minimap]',error);minimap.hide();});}
 window.addEventListener('pagehide',()=>saveMapPosition(true));
@@ -537,7 +548,8 @@ function resizeScreenProjection(){
   screenProjection.safeInsets=Object.fromEntries(['top','right','bottom','left'].map(side=>[side,Math.max(0,parseFloat(style.getPropertyValue(`--safe-inset-${side}`))||0)]));
 }
 
-function updateStaminaNotice(){staminaNoticeAnchor.update(screenProjection,actor,{visible:ready&&!loadingAsset&&!mapTransition?.busy&&isV2()&&!controller?.dead&&boss?.playerHp>0});}
+const STAMINA_NOTICE_SHOWN=Object.freeze({visible:true}),STAMINA_NOTICE_HIDDEN=Object.freeze({visible:false});
+function updateStaminaNotice(){staminaNoticeAnchor.update(screenProjection,actor,ready&&!loadingAsset&&!mapTransition?.busy&&isV2()&&!controller?.dead&&boss?.playerHp>0?STAMINA_NOTICE_SHOWN:STAMINA_NOTICE_HIDDEN);}
 
 // Phones draw below the screen's own pixel density and the browser stretches
 // the picture: a light sharpen pass (last in the chain, after the NPC ink)
@@ -611,8 +623,9 @@ function leaveElenaReview() {
   $('#attack-button').title='짧게 누르면 일반 공격 · 0.45초 길게 누르면 심판의 검';
 }
 
+const hudRasterState={guarding:false,blocked:false}; // reused: update() reads it at once
 function updateButtons() {
-  world?.hudRaster?.update({guarding:!!controller?.guarding,blocked:!ready||loadingAsset||!!mapTransition?.busy||!!frameLoop?.failed});
+  const hudRaster=world?.hudRaster;if(hudRaster){hudRasterState.guarding=!!controller?.guarding;hudRasterState.blocked=!ready||loadingAsset||!!mapTransition?.busy||!!frameLoop?.failed;hudRaster.update(hudRasterState);}
   wolfMaulNotice.update(boss?.playerAlive?boss.grab:null);
   const dead = controller?.dead || false;
   const rejected=controller?.staminaRejectSerial??0, liveTown=world?.v03?.playing?townServices:null;
@@ -668,8 +681,8 @@ function updateButtons() {
 }
 // 0.3 tutorial gate: a step can allow only some actions (move, camera,
 // attack, dodge, guard, potion). Always true outside the tutorial and in 0.2.
-// Movement while the tutorial locks it: a fresh zero intent (the frame adds fields to it).
-const noMovement=()=>({x:0,y:0,run:false});
+// Movement while the tutorial locks it: a zero intent (render uses frameMovement in its place before adding fields).
+const NO_MOVEMENT=Object.freeze({x:0,y:0,run:false});
 const allowed=kind=>(kind==='camera'||!world?.riding?.locksRider)&&world?.v03?.allows?.(kind)!==false;
 const actions = {
   move() { if(ready&&isV2())controller.requestMovement(); },
@@ -1154,13 +1167,38 @@ async function prepareElenaReview(){
 
 function updateHealthBars() {
   // 0.3 story shots (the ambush) show no health bars.
-  bossHealthBars.update(world.scene,world.v03?.story?.sceneActive?[]:boss.encounters,screenProjection,{playerPosition:actor?.position});
-  const nearGiant=ready&&isV2()&&world.cave&&boss.playerHp>0&&boss.encounters.some(enemy=>enemy.active&&enemy.phase===2&&enemy.brain.hp>0&&enemy.renderVisible!==false&&enemy.fogVisible!==false&&Vector3.DistanceSquared(actor.position,enemy.actor.position)<=6.5*6.5);
+  bossBarOptions.playerPosition=actor?.position;
+  bossHealthBars.update(world.scene,world.v03?.story?.sceneActive?EMPTY_LIST:boss.encounters,screenProjection,bossBarOptions);
+  let nearGiant=ready&&isV2()&&world.cave&&boss.playerHp>0;
+  if(nearGiant){nearGiant=false;const list=boss.encounters;for(let i=0;i<list.length;i++){const enemy=list[i];if(enemy.active&&enemy.phase===2&&enemy.brain.hp>0&&enemy.renderVisible!==false&&enemy.fogVisible!==false&&Vector3.DistanceSquared(actor.position,enemy.actor.position)<=6.5*6.5){nearGiant=true;break;}}}
   const markerClear=nearGiant&&cavePlayerMarkerClear(world.terrain,world.camera.globalPosition,actor.position);
-  playerHealthBar.update(world.scene,{visible:ready&&isV2(),actor,head:playerHead,hp:boss.playerHp,maxHp:boss.playerMaxHp,stamina:controller?.stamina??100,maxStamina:controller?.maxStamina??100,marker:{enabled:nearGiant&&!world.firstPerson?.active,clearToPlayer:markerClear,groundY:actor?world.terrain.heightAt(actor.position.x,actor.position.z):0}},screenProjection);
+  const state=playerBarState,marker=playerBarMarker;
+  state.visible=ready&&isV2();state.actor=actor;state.head=playerHead;state.hp=boss.playerHp;state.maxHp=boss.playerMaxHp;state.stamina=controller?.stamina??100;state.maxStamina=controller?.maxStamina??100;
+  marker.enabled=nearGiant&&!world.firstPerson?.active;marker.clearToPlayer=markerClear;marker.groundY=actor?world.terrain.heightAt(actor.position.x,actor.position.z):0;
+  playerHealthBar.update(world.scene,state,screenProjection);
+  state.actor=state.head=null; // the bars only read the nodes during update
 }
+// Reused every frame: both bars read them during update and keep only plain values.
+const EMPTY_LIST=Object.freeze([]),bossBarOptions={playerPosition:null};
+const playerBarMarker={enabled:false,clearToPlayer:false,groundY:0},playerBarState={visible:false,actor:null,head:null,hp:0,maxHp:0,stamina:100,maxStamina:100,marker:playerBarMarker};
 
-function syncCaveFog(force=false){if(actor&&!actor.isDisposed())world.caveFog?.update(actor,elapsed,{force,encounters:boss?.encounters??[]});}
+const caveFogOptions={force:false,encounters:EMPTY_LIST};
+function syncCaveFog(force=false){if(actor&&!actor.isDisposed()&&world.caveFog){caveFogOptions.force=force;caveFogOptions.encounters=boss?.encounters??EMPTY_LIST;world.caveFog.update(actor,elapsed,caveFogOptions);caveFogOptions.encounters=EMPTY_LIST;}}
+// render() scratch, reused every frame (the ready branch): each receiver reads (destructures) it during the call and keeps nothing.
+const renderLimitState={busy:false,quality:null};
+const chainRunTransition={clipTime:0,loop:true,blendDuration:.12};
+const playerAudioState={character:'',position:null,duration:1,clipTime:0,strideScale:1,mounted:false};
+const ATTACK_STATES=new Set(['attack','moveAttack','slash','judgment','shieldPush']);
+const WARRIOR_LABELS=Object.freeze({ idle:'대기', run:'달리기', attack:'찌르기·베기' });
+let attackChargeShown;
+// The gold path test reads world at call time, as the per-frame arrow did.
+function goldPathClear(a,b){return !world.navigation||world.navigation.segmentClear(a,b,0,true);}
+// The archer's target label is rebuilt only when the name or the hit count changes.
+let archerLabelName,archerLabelHits,archerLabelText=null;
+function archerTargetLabel(target){
+  if(archerLabelText===null||target.name!==archerLabelName||target.hits!==archerLabelHits){archerLabelName=target.name;archerLabelHits=target.hits;archerLabelText=`${target.name} · 명중 ${target.hits}`;}
+  return archerLabelText;
+}
 
 // 0.3 first person only in free play on foot outside the cave; anything that frames
 // the camera itself (cutscene, dialogue, riding, menu, map change, death) returns to third person.
@@ -1170,10 +1208,11 @@ function firstPersonAllowed(){
     !world.riding?.blocksFirstPerson&&!controller?.dead&&!controller?.captured&&!characterMenu?.open&&!characterMenuOpening&&
     !loadingAsset&&!mapTransition?.busy&&!world.toolLease?.active&&!elenaReview&&!villageOverview&&!boss?.grab?.active);
 }
-function syncCameraFocus(dt,{snap=false}={}){
+// The follow options ride on cameraFollow like panTarget (no per-frame objects); follow() reads them at once.
+function syncCameraFocus(dt,options){
   if(!actor||actor.isDisposed()||!cameraPitch)return;
   const eye=world.firstPerson?.update(dt);
-  if(eye){cameraPitch.follow(eye,dt,{snap:true,exact:true});world.firstPerson.limitPitch();return;}
+  if(eye){cameraPitch.follow(eye,dt,cameraFollow.eyeFollow??={snap:true,exact:true});world.firstPerson.limitPitch();return;}
   // 0.3 cutscenes may frame another point (a snarling wolf, the driver).
   const scripted=world.v03?.cameraFocus??null;
   const target=cameraFollow.panTarget??=new Vector3();
@@ -1188,14 +1227,18 @@ function syncCameraFocus(dt,{snap=false}={}){
   }
   const pan=input?.panOffset;
   if(pan){target.x+=pan.x;target.y+=pan.y;target.z+=pan.z;}
-  cameraPitch.follow(target,dt,{snap:snap||scripted?.snap===true,exact:!!scripted});
-  world.caveCamera?.follow(target,dt,{stable:!cameraFollow.settings.followMotion,exact:!!scripted});
+  const pitchFollow=cameraFollow.pitchFollow??={snap:false,exact:false};pitchFollow.snap=options?.snap||scripted?.snap===true;pitchFollow.exact=!!scripted;
+  cameraPitch.follow(target,dt,pitchFollow);
+  const caveCamera=world.caveCamera;
+  if(caveCamera){const caveFollow=cameraFollow.caveFollow??={stable:false,exact:false};caveFollow.stable=!cameraFollow.settings.followMotion;caveFollow.exact=!!scripted;caveCamera.follow(target,dt,caveFollow);}
 }
 
 function render(dt) {
   if(contextRecovery?.blocked)return;
   if(mapDeparture?.departing)return;
-  setFrameWorkContext(world.scene,{active:ready&&!loadingAsset&&!mapTransition?.busy,frameId:engine.frameId,generation:world.toolGeneration??0});
+  // Kept on world like nextMapPrefetch; begin() destructures it.
+  const frameWork=world.frameWorkState??={active:false,frameId:0,generation:0};frameWork.active=ready&&!loadingAsset&&!mapTransition?.busy;frameWork.frameId=engine.frameId;frameWork.generation=world.toolGeneration??0;
+  setFrameWorkContext(world.scene,frameWork);
   world.v03?.update(dt);
   world.riding?.updateAvailability();
   if(world.chapterResidents&&!mapTransition?.busy)world.chapterResidents.update(dt,world.v03?.playing,world.v03?.story?.sceneActive||input?.suspended||document.hidden||!boss?.playerAlive);
@@ -1206,7 +1249,8 @@ function render(dt) {
   world.storyboardEvents?.update();
   if(world.storyboardDeathPlayback){const events=world.storyboardEvents?.inspect();if(!events||!events.active&&!events.queued){world.storyboardDeathPlayback=false;deathScreen.show();return;}}
   if(world.storyboardExitPending){const events=world.storyboardEvents?.inspect();if(!events||!events.active&&!events.queued){world.storyboardExitPending=false;world.showGameExit?.();return;}}
-  if((ready||world.toolLease?.active)&&!loadingAsset&&!mapTransition?.busy&&!world.storyboardOpening?.blocksStoryboard&&!world.storyboardEvents?.inspect().active)world.developmentStoryboardLive?.update();
+  // The live storyboard exists only with a saved opening or the tools: test it first (the checks are reads, inspect() builds an object).
+  if(world.developmentStoryboardLive&&(ready||world.toolLease?.active)&&!loadingAsset&&!mapTransition?.busy&&!world.storyboardOpening?.blocksStoryboard&&!world.storyboardEvents?.inspect().active)world.developmentStoryboardLive?.update();
   if(ready&&!loadingAsset&&!mapTransition?.busy&&world.authoringReadyGeneration!==(world.toolGeneration??0)){
     world.authoringReadyGeneration=world.toolGeneration??0;world.developmentEditor?.notifyReady?.();world.developmentCinema?.notifyReady();world.authoringNavigation?.notifyReady();void world.restoreNpcActors?.();
   }
@@ -1244,18 +1288,22 @@ function render(dt) {
   projectiles.update(dt);
   if (ready) {
     if(isV2()){
-      const beforeRecoil=actor.position.clone();
+      const beforeRecoil=recoilBefore.copyFrom(actor.position);
       const recoiled=boss.playerReaction.update(dt,actor);
       staminaFeedback.advance(dt);applyPlayerFlash(container.meshes,boss.playerReaction,staminaFeedback);
       if(recoiled)constrainPlayerPosition(beforeRecoil);
       boss.combat.v02Impact?.advance(dt,actor,constrainPlayerPosition);
     }
-    const rawMovement=world.v03?.pilotMovement??(allowed('move')?input.value():noMovement());
+    const rawMovement=world.v03?.pilotMovement??(allowed('move')?input.value():NO_MOVEMENT);
     if(elenaReview){
-      const length=Math.hypot(rawMovement.x,rawMovement.y),direction=length>.08?dodgeDirection(rawMovement,world.camera.alpha,elenaReview.actor.rotation.y):{x:0,z:0};
-      elenaReview.reviewMovement={x:direction.x*Math.min(1,length),z:direction.z*Math.min(1,length),run:rawMovement.run||controller.runToggled};
+      const length=Math.hypot(rawMovement.x,rawMovement.y),direction=length>.08?dodgeDirection(rawMovement,world.camera.alpha,elenaReview.actor.rotation.y):NO_DIRECTION;
+      // Written in place: prepareElenaReview gives the review its own object and elena-encounter.js only reads it.
+      const review=elenaReview.reviewMovement;review.x=direction.x*Math.min(1,length);review.z=direction.z*Math.min(1,length);review.run=rawMovement.run||controller.runToggled;
     }
-    const movement = elenaReview||(boss?.active&&!boss.playerAlive)?{x:0,y:0}:rawMovement;
+    // The frame adds fields to its movement. A zero intent (locked or halted) uses one reused object instead of a
+    // fresh one; worldX/worldZ are read only by the jump, which sets them below first. Stick input keeps its own object.
+    const halted=elenaReview||(boss?.active&&!boss.playerAlive),movement=halted||rawMovement===NO_MOVEMENT?frameMovement:rawMovement;
+    if(movement===frameMovement){movement.x=0;movement.y=0;movement.run=halted?undefined:false;}
     if(world.riding?.active&&allowed('move')&&!input.suspended)world.riding.steerGallop(movement,world.camera.alpha,dt);
     if(boss?.active&&!boss.playerAlive)cancelAttackInput();
     input.dodgeSprintGesture?.advance(dt);
@@ -1274,7 +1322,7 @@ function render(dt) {
       if(result.rollFrom!=null){rollDirection={x:controller.breakfallX,z:controller.breakfallZ};actor.rotation.y=Math.atan2(rollDirection.x,rollDirection.z);}
     }
     if(isV2()&&result.rollFrom!=null){
-      const beforeRoll=actor.position.clone();
+      const beforeRoll=rollBefore.copyFrom(actor.position);
       const distance=(dodgeDistanceAt(result.rollTo,config.dodge)-dodgeDistanceAt(result.rollFrom,config.dodge))*playerDimensions(actor).ratio;
       actor.position.x+=rollDirection.x*distance;actor.position.z+=rollDirection.z*distance;
       constrainDodge(actor.position,beforeRoll,world.navigation,boss.encounters,movementLimit(beforeRoll),playerDimensions(actor));
@@ -1282,26 +1330,28 @@ function render(dt) {
     }
     if(isV2()){
       $('#attack-button').classList.toggle('is-charging',result.chargeProgress>0);
-      const progress=String(result.chargeProgress||0);
-      if($('#attack-button').style.getPropertyValue('--charge-progress')!==progress)$('#attack-button').style.setProperty('--charge-progress',progress);
+      // This line is the only writer of --charge-progress: compare the number, format only on a change.
+      const progress=result.chargeProgress||0;
+      if(progress!==attackChargeShown){attackChargeShown=progress;$('#attack-button').style.setProperty('--charge-progress',String(progress));}
       text('#attack-label',elenaReview?'마법 시전':result.chargeProgress>0?'심판 준비':'검 공격');
       if(elenaReview)text('#attack-hint',elenaReview.phase===2?'5가지 패턴 순환 · J':'7가지 마법 모션 순환 · J');
     }
     combatResult=result;
     questLive()?.strike(result,actor.position);
     const busy=!!elenaReview||result.moving||result.state!=='idle'||result.chargeProgress>0||attackSources.size>0||input.cameraPointers.size>0||boss.combatCount>0||boss.loading;
-    const frameLimit=renderActivity.limit({busy,quality:qualityMode});
+    renderLimitState.busy=busy;renderLimitState.quality=qualityMode;
+    const frameLimit=renderActivity.limit(renderLimitState);
     if(engine.maxFPS!==frameLimit)engine.maxFPS=frameLimit;
     const playerAnimationStart=frameDiagnostics.mark();
     jumpPose?.restore();meleeAim?.restore();meleeAimDt=dt;
     // 0.3 jump: a Blender jump clip (or the plunge's fallback clip) when one covers this frame.
     const jumpShown=jumpPose?.animation(result)??null;
     if(!jumpShown&&result.state==='chainThrow'&&result.moving){
-      animator.transition('run',{clipTime:result.runClipTime,loop:true,blendDuration:.12});
+      chainRunTransition.clipTime=result.runClipTime;animator.transition('run',chainRunTransition);
     }else animator.transition(jumpShown?jumpShown.state:result.state==='chainThrow'?'shieldPush':result.state, jumpShown??result);
     animator.update(result.captured||result.staggered||result.hitStopped?0:dt);
     frameDiagnostics.measure('playerAnimationMs',playerAnimationStart);
-    const attacking = !result.captured&&!result.staggered&&['attack', 'moveAttack','slash','judgment','shieldPush'].includes(result.state);
+    const attacking = !result.captured&&!result.staggered&&ATTACK_STATES.has(result.state);
     if (attacking && !result.greatAttack?.charging && result.actionId !== shotActionId) {
       shotActionId = result.actionId;
       shotTarget = isWarrior() ? null : training.selectNearest(actor.position);
@@ -1357,13 +1407,14 @@ function render(dt) {
       controller.jump.commitTravel(Math.hypot(result.jump.dx,result.jump.dz),Math.hypot(actor.position.x-jumpBefore.x,actor.position.z-jumpBefore.z));
     }
     if (result.moving) {
-      const beforeMove=actor.position.clone();
+      // Module scratch vectors, the same arithmetic as clone/new/scale/add (moveStep holds one term at a time).
+      const beforeMove=moveBefore.copyFrom(actor.position);
       const alpha = world.camera.alpha;
-      const forward = new Vector3(-Math.cos(alpha), 0, -Math.sin(alpha));
-      const right = new Vector3(-forward.z, 0, forward.x);
-      const direction = forward.scale(movement.y).add(right.scale(movement.x)).normalize();
+      const forward = moveForward.set(-Math.cos(alpha), 0, -Math.sin(alpha));
+      const right = moveRight.set(-forward.z, 0, forward.x);
+      const direction = forward.scaleToRef(movement.y,moveDirection).addInPlace(right.scaleToRef(movement.x,moveStep)).normalize();
       const travelSpeed=world.riding?.active?world.riding.travelSpeed(result.speed):result.speed;
-      actor.position.addInPlace(direction.scale(travelSpeed * (result.movementDt??dt)));
+      actor.position.addInPlace(direction.scaleToRef(travelSpeed * (result.movementDt??dt),moveStep));
       constrainPlayerPosition(beforeMove);
       sprintRequested=travelSpeed*(result.movementDt??dt);sprintActual=Math.hypot(actor.position.x-beforeMove.x,actor.position.z-beforeMove.z);
       if ((!attacking || !shotTarget)&&!world.v03?.chainAiming&&result.state!=='chainThrow') faceHeading(Math.atan2(direction.x, direction.z) + (config.forwardYaw || 0), dt);
@@ -1384,20 +1435,21 @@ function render(dt) {
     }
     world.riding?.afterMove(result,dt>0?sprintActual/dt:0,dt);
     if (attacking && shotTarget && !isWarrior()) {
-      const direction = shotTarget.aimPoint.subtract(actor.position);
-      faceHeading(Math.atan2(direction.x, direction.z) - (config.attackYaw?.[result.state] || 0), dt);
+      const aim = shotTarget.aimPoint;
+      faceHeading(Math.atan2(aim.x - actor.position.x, aim.z - actor.position.z) - (config.attackYaw?.[result.state] || 0), dt);
     }
     // A strike, shield or roll retains its combat heading, including its chain target.
     if(world.firstPerson?.active&&!world.riding?.active&&!attacking&&!result.guarding&&!result.groggy&&!result.staggered&&!result.captured&&result.rollFrom==null)
       actor.rotation.y=world.firstPerson.heading()+(config.forwardYaw||0);
-    for (const event of result.events || []) if (event.type === 'release') {
+    for (let i = 0, events = result.events || EMPTY_LIST; i < events.length; i++) { const event = events[i]; if (event.type === 'release') {
       shootAtTarget(); hiddenArrowForAction = event.actionId;
     } else if (event.type === 'strike' && shotTarget && Vector3.Distance(actor.position, shotTarget.position) <= 1.65) {
       training.hit(shotTarget);
-    }
+    } }
     if (arrowMesh) arrowMesh.visibility = attacking && hiddenArrowForAction === result.actionId ? 0 : 1;
     const actionAudioStart=frameDiagnostics.mark();
-    actionAudio.player(result,dt,{character,position:actor.position,duration:animator.durations[result.state],clipTime:animator.active.get(result.state)?.clipTime,strideScale:playerDimensions(actor).ratio,mounted:world.riding?.active});
+    const audioState=playerAudioState;audioState.character=character;audioState.position=actor.position;audioState.duration=animator.durations[result.state];audioState.clipTime=animator.active.get(result.state)?.clipTime;audioState.strideScale=playerDimensions(actor).ratio;audioState.mounted=world.riding?.active;
+    actionAudio.player(result,dt,audioState);
     frameDiagnostics.measure('actionAudioMs',actionAudioStart);
     world.developmentActors?.beforeBattle(dt,actor);world.authoredMonsters?.beforeBattle(dt,actor);
     frameDiagnostics.measure('framePreludeMs',framePreludeStart);
@@ -1406,7 +1458,7 @@ function render(dt) {
     world.developmentActors?.afterBattle(actor);world.authoredMonsters?.afterBattle(actor);
     boss?.combat?.recover?.(dt,actor,boss.onDamage,!controller.dead&&boss.playerHp>0);
     townServices?.tick(dt);
-    const collected=goldLoot.update(dt,actor.position,isV2()&&!controller.dead&&boss.playerAlive&&!controller.captured,(a,b)=>!world.navigation||world.navigation.segmentClear(a,b,0,true));
+    const collected=goldLoot.update(dt,actor.position,isV2()&&!controller.dead&&boss.playerAlive&&!controller.captured,goldPathClear);
     if(collected.length){const amount=collected.reduce((sum,drop)=>sum+drop.amount,0);damageNumbers.show(actor.position.add(new Vector3(0,playerDimensions(actor).goldHeight,0)),`+${amount} G`,false,'gold');audio.play('gold_pickup');}
     goldLootView.sync(goldLoot.drops);
     // worldUpdateMs stays the whole block; the four parts name where a long one went
@@ -1420,7 +1472,7 @@ function render(dt) {
     updatePlainsBoundaryAtmosphere(world,actor.position);world.lighting.follow(actor.position);
     frameDiagnostics.measure('worldCameraMs',worldUpdateStart);
     const worldRangeStart=frameDiagnostics.mark();
-    for(const enemy of boss.encounters)enemy.updateRenderRange(world.camera.globalPosition);
+    for(let i=0,list=boss.encounters;i<list.length;i++)list[i].updateRenderRange(world.camera.globalPosition);
     syncCaveFog();
     frameDiagnostics.measure('worldRangeMs',worldRangeStart);
     const worldOcclusionStart=frameDiagnostics.mark();
@@ -1431,9 +1483,9 @@ function render(dt) {
     frameDiagnostics.measure('worldVisibilityMs',worldVisibilityStart);
     frameDiagnostics.measure('worldUpdateMs',worldUpdateStart);
     const hudUpdateStart=frameDiagnostics.mark();
-    text('#state-label', result.captured?boss.grab.label:result.groggy?'그로기 · 행동 불가':result.staggered?'피격 · 경직':result.guarding?'방어 태세':result.chargeProgress>0?'심판 준비':isV2() ? V2_LABELS[result.state] : isWarrior() ? { idle:'대기', run:'달리기', attack:'찌르기·베기' }[result.state] : STATE_LABELS[result.state]);
+    text('#state-label', result.captured?boss.grab.label:result.groggy?'그로기 · 행동 불가':result.staggered?'피격 · 경직':result.guarding?'방어 태세':result.chargeProgress>0?'심판 준비':isV2() ? V2_LABELS[result.state] : isWarrior() ? WARRIOR_LABELS[result.state] : STATE_LABELS[result.state]);
     if(lastDisplayedSpeed!==result.speed){lastDisplayedSpeed=result.speed;text('#speed-label', `${result.speed.toFixed(2)} m/s`);}
-    text('#target-label', isV2() ? '검·방패 장착 · 검술 3종 / 방패 밀치기' : isWarrior() ? '검·방패 장착 · 달리기 / 찌르기·베기' : selectedTarget ? `${selectedTarget.name} · 명중 ${selectedTarget.hits}` : controller.dead ? '부활하면 전투를 재개합니다' : '허수아비 가까이 이동하세요');
+    text('#target-label', isV2() ? '검·방패 장착 · 검술 3종 / 방패 밀치기' : isWarrior() ? '검·방패 장착 · 달리기 / 찌르기·베기' : selectedTarget ? archerTargetLabel(selectedTarget) : controller.dead ? '부활하면 전투를 재개합니다' : '허수아비 가까이 이동하세요');
     updateButtons();mapPortal?.update(dt);minimap.update(actor,elapsed);saveMapPosition();uiTest?.update(elapsed);world.authoredInteractions?.update(elapsed);
     frameDiagnostics.measure('hudUpdateMs',hudUpdateStart);
   }
@@ -1462,10 +1514,12 @@ function travelCombatCount(){
 
 function bindMapPortal(disarmRoadDestination=null,cameFrom=null){
   mapPortal?.dispose();
+  // The portal reads its state at once on every update (map-travel.js); one object per portal, refilled.
+  const portalState={position:null,loading:false,dead:false,captured:false,healing:false,enemies:0,hp:0,potions:0};
   mapPortal=createMapPortal(world,{button:$('#map-travel'),persistTravel:false,disarmRoadDestination,roadDepth:world.gameplayV03?2:0,
     caveGate:world.gameplayV03?{confirm:()=>world.v03?.confirmReturn?.('warrior-v5',true)??false}:null,
     returnGate:cameFrom&&world.gameplayV03?{destination:cameFrom,seconds:3,confirm:portal=>world.v03?.playing&&world.v03.confirmReturn?world.v03.confirmReturn(portal.destination):true}:null,
-    getState:()=>({position:actor?.position,loading:!ready||loadingAsset||mapTransition?.busy||boss.loading,dead:controller?.dead||boss.playerHp<=0,captured:controller?.captured||controller?.groggy,healing:boss.potions.active,enemies:travelCombatCount(),hp:boss.playerHp,potions:boss.potions.remaining}),
+    getState:()=>{const s=portalState;s.position=actor?.position;s.loading=!ready||loadingAsset||mapTransition?.busy||boss.loading;s.dead=controller?.dead||boss.playerHp<=0;s.captured=controller?.captured||controller?.groggy;s.healing=boss.potions.active;s.enemies=travelCombatCount();s.hp=boss.playerHp;s.potions=boss.potions.remaining;return s;},
     onTravel:(url,portal)=>{world.firstPerson?.exit();const boundary=portal.roadPassage?captureVillagePlainsHandoff(character,portal.destination,actor,world.camera,input.panOffset):null;mapTransition.travel(url,{boundary,playerTravelFrom:character});}});
 }
 
@@ -1545,7 +1599,8 @@ try {
     };
   }
   applyPlainsViewDistance(world,effectivePlainsView(plainsViewDistanceControl.value));applyAdaptiveRange(world,adaptivePerformance.settings.rangeScale,true);
-  setupCaveStoryInspection({world,getState:()=>({position:actor?.position,loading:!ready||loadingAsset||mapTransition?.busy,dead:controller?.dead||boss?.playerHp<=0,combat:(boss?.combatCount??0)>0,busy:controller?.captured||controller?.groggy}),onOpen:()=>{input?.reset();cancelAttackInput();}});
+  const caveStoryState={position:null,loading:false,dead:false,combat:false,busy:false}; // refilled per call, read at once
+  setupCaveStoryInspection({world,getState:()=>{const s=caveStoryState;s.position=actor?.position;s.loading=!ready||loadingAsset||mapTransition?.busy;s.dead=controller?.dead||boss?.playerHp<=0;s.combat=(boss?.combatCount??0)>0;s.busy=controller?.captured||controller?.groggy;return s;},onOpen:()=>{input?.reset();cancelAttackInput();}});
   world.caveCamera=new CaveCameraGuard(world);
   setSceneCharacterStyles(world.scene,characterStylePanel.settings.value);
   cameraZoom=new CameraZoom(world.camera,{referenceRadius:isVillage()?17:4.8,storage:equipmentStorage,key:`moonforest-camera-zoom-${isVillage()?'world':'training'}-v1`,
@@ -1582,21 +1637,26 @@ try {
   damageNumbers=createDamageNumbers(world.scene,$('#damage-numbers'),{visibleAt:p=>world.caveFog?.allowsPoint(p)??true,near:!!versionRoute.edition,burstStep:versionRoute.edition?8:24});
   goldLootView=world.goldLootView=createGoldLootView(world.scene,$('#loot-labels'),{visibleAt:p=>world.caveFog?.allowsPoint(p)??true});
   if(world.gameplayV03)world.sceneryStrikes=createSceneryStrikes(world,audio);
-  const damageFeedback=(...args)=>{
-    const target=args[6]??args[7];
-    if(world.v03?.playing&&townServices&&(args[3]==='block'||args[3]==='player')&&townServices.economy.wearDefense(args[3]==='block'))boss.combat.defense=townServices.economy.defense;
-    gameplayTrail()?.hit(world.mapId,args[3],target,boss?.playerHp,frameDiagnostics.enabled&&args[3]==='enemy'?{damage:args[1],weapon:townServices?.weaponMark()??null}:null);
-    if(args[3]==='block'&&args[7])world.firstPerson?.block(args[7].lastHit==='저스트 가드');
-    world?.v03?.combatEvent?.(args[3],target,args[1],args[2]===true);
-    if(!world.v03||(world.v03.playing&&!world.v03.story.sceneActive))damageNumbers.show(...args);
-    if(!isWarrior()&&args[3]==='enemy')audio.play('arrow_hit',{position:args[0]});
-    else actionAudio.damage(...args);
+  // Named parameters instead of a rest array per hit: the receivers take at most these eight (position, damage,
+  // heavy, kind, burst index, critical, owner, source) and fill the missing ones from their defaults as before.
+  const damageFeedback=(position,damage,heavy,kind,burstIndex,critical,owner,source)=>{
+    const target=owner??source;
+    if(world.v03?.playing&&townServices&&(kind==='block'||kind==='player')&&townServices.economy.wearDefense(kind==='block'))boss.combat.defense=townServices.economy.defense;
+    gameplayTrail()?.hit(world.mapId,kind,target,boss?.playerHp,frameDiagnostics.enabled&&kind==='enemy'?{damage,weapon:townServices?.weaponMark()??null}:null);
+    if(kind==='block'&&source)world.firstPerson?.block(source.lastHit==='저스트 가드');
+    world?.v03?.combatEvent?.(kind,target,damage,heavy===true);
+    if(!world.v03||(world.v03.playing&&!world.v03.story.sceneActive))damageNumbers.show(position,damage,heavy,kind,burstIndex,critical,owner,source);
+    if(!isWarrior()&&kind==='enemy')audio.play('arrow_hit',{position});
+    else actionAudio.damage(position,damage,heavy,kind,burstIndex,critical,owner,source);
   };
   bossHealthBars=new BossHealthBars($('#boss-hud'),{showNumbers:!versionRoute.edition,underFeet:!!versionRoute.edition&&!versionRoute.worldRevision,yieldToPlayer:!!versionRoute.edition});
   playerHealthBar=new PlayerHealthBar($('#player-health'));
   boss=new BossBattle(world,encounter=>{
-    const snapshot=[encounter.loading,encounter.active,encounter.encounters.length,encounter.livingCount,encounter.playerHp,encounter.lastHit].join('|');
-    if(snapshot===healthSnapshot)return;healthSnapshot=snapshot;
+    // The same test as joining the six values with '|' (null/undefined read as ''), without the array and string
+    // on every battle update. healthSnapshot keeps the last values (primitives only).
+    const loading=encounter.loading??'',active=encounter.active??'',count=encounter.encounters.length??'',living=encounter.livingCount??'',hp=encounter.playerHp??'',hit=encounter.lastHit??'',last=healthSnapshot;
+    if(last&&(last.loading===loading||last.loading!==last.loading&&loading!==loading)&&(last.active===active||last.active!==last.active&&active!==active)&&(last.count===count||last.count!==last.count&&count!==count)&&(last.living===living||last.living!==last.living&&living!==living)&&(last.hp===hp||last.hp!==last.hp&&hp!==hp)&&last.hit===hit)return;
+    if(last){last.loading=loading;last.active=active;last.count=count;last.living=living;last.hp=hp;last.hit=hit;}else healthSnapshot={loading,active,count,living,hp,hit};
     updateSummonControls(encounter);
     if(!$('#monster-kind'))$('#summon-goblin').textContent=encounter.loading?'불러오는 중…':encounter.encounters.some(e=>e.kind==='goblin')?'고블린 다시 소환':'고블린 소환';
     $('#player-combat-status').hidden=!encounter.active;
@@ -1629,7 +1689,7 @@ try {
     // 0.3 sword wave: the light combo's whip and elbow limit, before the blade is sampled.
     world.v03?.strikePose?.(combatResult,actor,animator,meleeAimDt);
     frameDiagnostics.measure('playerMeleeAimMs',meleeAimStart);
-    const attackBonus=(world.v03?.playing&&townServices)?townServices.attackPower+(world.v03.strikeBonus??0):equipmentStats(equipmentChoices).attackBonus;
+    const attackBonus=(world.v03?.playing&&townServices)?townServices.attackPower+(world.v03.strikeBonus??0):equippedSwordBonus();
     const strikeLift=jumpPose?.strikeLift()??0;
     let sample=strikeSampler.sample(combatResult,swordNode,shieldNode,isV2(),actor.rotation.y,attackBonus,playerDimensions(actor),strikeLift);
     try{swordTrail?.update(sample,combatResult.state,elapsed,equipmentChoices.sword,strikeLift);}catch(error){swordTrail?.setEnabled(false);console.warn('[검격 잔상]',error);}
@@ -1981,7 +2041,9 @@ try {
   window.archerPreview = Object.freeze({ inspect: () => ({ ready, character, environment:world.environment, navigation:world.navigation.inspect(), targets:training.targets.map(t=>({id:t.id,position:t.position.asArray(),hits:t.hits})), boss:boss.inspect(), audio:audio.inspect(), renderFrames:frameLoop.frames, equipment: equipment?.inspect() || null, guardToggled: controller?.guardToggled, state: controller?.state, dead: controller?.dead, runToggled: controller?.runToggled, position: actor ? { x: actor.position.x, y: actor.position.y, z: actor.position.z } : null, maxBoneInfluences: maxInfluences, animations: config?.animations, joystickActive: input.joystickPointer !== null, cameraPointerCount: input.cameraPointers.size, camera: { alpha: world.camera.alpha, beta: world.camera.beta, radius: world.camera.radius }, panOffset: { ...input.panOffset } }) });
   // 0.3 runs its own story/quest runtime (src/v03/story.js) instead of the 0.2 chapter quests.
   if(isWorldCharacter(character)&&!versionRoute.edition&&!elenaReviewMode&&new URLSearchParams(location.search).get('legacyUiTest')!=='1'){
-    chapterQuests=setupChapterQuests({root:$('#app'),world,storage:journeyStorage,getWalletState:()=>goldLoot.saveState,onChestOpened:({tier,position})=>{audio.play('gold_pickup',{position,volume:.95+(tier-1)*.1,rate:.85+(tier-1)*.1});if(tier>=4)audio.play('charge_ready',{position,volume:.28,rate:1.05+(tier-4)*.12});},onInteract:({id,kind,mapId})=>world.storyboardEvents?.emit(kind==='npc'?'npc-interact':'object-interact',{targetId:id,mapId}),openEquipment:()=>{const section=$('.character-info')?.closest('details');if(section)section.open=true;$('#motion-speed-toggle').click();},creditGold:total=>goldLoot.creditCumulative('chapter-one',total),getState:()=>({ready:ready&&!loadingAsset&&!mapTransition?.busy&&!world.v03?.blocksProgress,character,map:world.mapId,position:actor?.position,dead:controller?.dead||boss.playerHp<=0,combat:boss.combatCount>0,busy:controller?.captured||controller?.groggy}),resetInput:()=>{input.reset();cancelAttackInput();},onPauseChange:()=>reconcilePlayback(),heal:amount=>{if(!ready||loadingAsset||boss.playerHp<=0||boss.potions.active)return 0;const gained=Math.min(amount,boss.playerMaxHp-boss.playerHp);if(gained>0){boss.combat.hp+=gained;updateHealthBars();boss.onChange(boss);}return gained;}});uiTest=chapterQuests;
+    // Refilled per call (every frame on 0.2 maps); chapter-quest.js reads the fields at once (position: the player's vector).
+    const chapterQuestState={ready:false,character:'',map:null,position:null,dead:false,combat:false,busy:false};
+    chapterQuests=setupChapterQuests({root:$('#app'),world,storage:journeyStorage,getWalletState:()=>goldLoot.saveState,onChestOpened:({tier,position})=>{audio.play('gold_pickup',{position,volume:.95+(tier-1)*.1,rate:.85+(tier-1)*.1});if(tier>=4)audio.play('charge_ready',{position,volume:.28,rate:1.05+(tier-4)*.12});},onInteract:({id,kind,mapId})=>world.storyboardEvents?.emit(kind==='npc'?'npc-interact':'object-interact',{targetId:id,mapId}),openEquipment:()=>{const section=$('.character-info')?.closest('details');if(section)section.open=true;$('#motion-speed-toggle').click();},creditGold:total=>goldLoot.creditCumulative('chapter-one',total),getState:()=>{const s=chapterQuestState;s.ready=ready&&!loadingAsset&&!mapTransition?.busy&&!world.v03?.blocksProgress;s.character=character;s.map=world.mapId;s.position=actor?.position;s.dead=controller?.dead||boss.playerHp<=0;s.combat=boss.combatCount>0;s.busy=controller?.captured||controller?.groggy;return s;},resetInput:()=>{input.reset();cancelAttackInput();},onPauseChange:()=>reconcilePlayback(),heal:amount=>{if(!ready||loadingAsset||boss.playerHp<=0||boss.potions.active)return 0;const gained=Math.min(amount,boss.playerMaxHp-boss.playerHp);if(gained>0){boss.combat.hp+=gained;updateHealthBars();boss.onChange(boss);}return gained;}});uiTest=chapterQuests;
   }else if(uiTestEnabled){
     uiTest=setupUiTest({root:$('#app'),storage:journeyStorage,
       getState:()=>({ready:ready&&!loadingAsset&&!mapTransition?.busy,character}),
@@ -2000,7 +2062,9 @@ try {
     if(import.meta.hot)import.meta.hot.dispose(()=>uiTest.dispose());
   }
   if(isWorldCharacter(character)&&!cinematicAuthoringPreview){
-    world.authoredInteractions=setupAuthoredInteractions({root:$('#app'),world,getState:()=>({ready:ready&&!loadingAsset&&!mapTransition?.busy,position:actor?.position,dead:controller?.dead||boss.playerHp<=0,combat:boss.combatCount>0,busy:controller?.captured||controller?.groggy,hidden:document.hidden}),getLiveNpc:()=>(boss.encounters??[]).filter(e=>e.type==='npc'||e.category==='npc'||e.config?.npc),resetInput:()=>{input.reset();cancelAttackInput();},onPauseChange:()=>reconcilePlayback(),onInteract:({id,kind,mapId})=>world.storyboardEvents?.emit(kind==='npc'?'npc-interact':'object-interact',{targetId:id,mapId})});
+    // Asked every 0.15 s and read at once (authored-interactions.js): one refilled state, and no list while there is no live NPC.
+    const interactionState={ready:false,position:null,dead:false,combat:false,busy:false,hidden:false};
+    world.authoredInteractions=setupAuthoredInteractions({root:$('#app'),world,getState:()=>{const s=interactionState;s.ready=ready&&!loadingAsset&&!mapTransition?.busy;s.position=actor?.position;s.dead=controller?.dead||boss.playerHp<=0;s.combat=boss.combatCount>0;s.busy=controller?.captured||controller?.groggy;s.hidden=document.hidden;return s;},getLiveNpc:()=>{const list=boss.encounters??EMPTY_LIST;let found=null;for(let i=0;i<list.length;i++){const e=list[i];if(e.type==='npc'||e.category==='npc'||e.config?.npc)(found??=[]).push(e);}return found??EMPTY_LIST;},resetInput:()=>{input.reset();cancelAttackInput();},onPauseChange:()=>reconcilePlayback(),onInteract:({id,kind,mapId})=>world.storyboardEvents?.emit(kind==='npc'?'npc-interact':'object-interact',{targetId:id,mapId})});
     world.scene.onDisposeObservable.addOnce(()=>world.authoredInteractions?.dispose());
   }
   if(isWorldCharacter(character)){
@@ -2039,12 +2103,15 @@ try {
     return world.developmentEditor??=setupDeveloperEditor({root:$('#app'),world,getPlayer:()=>actor,getLiveActors:()=>[...(boss?.encounters??[]).filter(e=>e.active!==false).map(e=>e.actor),...(world.npcWorld?.list()??[]).map(row=>world.npcWorld.get(row.id)?.encounter.actor),...(world.trainingTargets?.editableEncounters?.()??[]).map(e=>e.actor)],getState:()=>({ready:ready&&!loadingAsset&&!mapTransition?.busy&&!document.hidden&&!document.querySelector('dialog[open]')}),storage:journeyStorage,onCommit:()=>minimap.invalidate(world),canApply:()=>world.navigation.free(actor.position,playerDimensions(actor).moveRadius),autoEnter});
   };
   const toolState=()=>({ready:ready&&!loadingAsset&&!mapTransition?.busy,loading:loadingAsset||mapTransition?.busy,dead:controller?.dead||boss.playerHp<=0,hidden:document.hidden,settings:!!document.querySelector('dialog[open]'),failed:frameLoop?.failed===true||mapTransition?.failed===true||frameLoop?.loadingFailed===true});
+  // The NPC world asks every frame and reads the fields at once: the same values in one refilled object.
+  const npcToolState={ready:false,loading:false,dead:false,hidden:false,settings:false,failed:false};
+  const npcWorldState=()=>{const s=npcToolState;s.ready=ready&&!loadingAsset&&!mapTransition?.busy;s.loading=loadingAsset||mapTransition?.busy;s.dead=controller?.dead||boss.playerHp<=0;s.hidden=document.hidden;s.settings=!!document.querySelector('dialog[open]');s.failed=frameLoop?.failed===true||mapTransition?.failed===true||frameLoop?.loadingFailed===true;return s;};
   let npcWorldTask=null,actorEditorTask=null,gameCinematicsTask=null;
   const getNpcWorld=async()=>{
     if(world.npcWorld)return world.npcWorld;
     npcWorldTask??=Promise.all([import('./npc-world.js'),import('./npc-library.js'),import('./asset-catalog.js')]).then(async([{createNpcWorld},{hydrateNpcLibrary},{ASSET_CATALOG}])=>{
       await hydrateNpcLibrary({refresh:true});if(world.scene.isDisposed)throw new Error('맵을 다시 열어 주세요.');
-      const runtime=createNpcWorld({world,catalog:ASSET_CATALOG,getState:toolState,storage:journeyStorage,onError:error=>{if(error.name!=='AbortError'){console.error('[NPC]',error);toast(error.message);}}});world.npcWorld=runtime;world.scene.onDisposeObservable.addOnce(()=>runtime.dispose());return runtime;
+      const runtime=createNpcWorld({world,catalog:ASSET_CATALOG,getState:npcWorldState,storage:journeyStorage,onError:error=>{if(error.name!=='AbortError'){console.error('[NPC]',error);toast(error.message);}}});world.npcWorld=runtime;world.scene.onDisposeObservable.addOnce(()=>runtime.dispose());return runtime;
     }).catch(error=>{npcWorldTask=null;throw error;});return npcWorldTask;
   };
   let authoredMonsterTask=null;
@@ -2057,7 +2124,9 @@ try {
       versionRoute.release==='moonforest-0.2'?import('./plains-monster-spawns.js'):null,
     ]).then(([{createAuthoredMonsterRuntime},defaults])=>{
       if(world.scene.isDisposed)throw new Error('맵을 다시 열어 주세요.');
-      const runtime=createAuthoredMonsterRuntime({world,battle:boss,active,getPlayer:()=>actor,getFocus:()=>world.v03?.questSpot??null,storage:journeyStorage,defaultDocument:defaults?.PLAINS_MONSTER_SPAWNS,defaultRevision:defaults?.PLAINS_MONSTER_SPAWNS_REVISION,getState:()=>({ready:ready&&!loadingAsset&&!mapTransition?.busy,dead:controller?.dead||boss.playerHp<=0,paused:document.hidden||!!document.querySelector('dialog[open]')||!!world.toolLease?.active||!!world.storyboardOpening?.blocksGame}),onDefeat:(event,row)=>{if(row.rewardEnabled)townServices?.defeat(event);if(chapterQuests)chapterQuests.defeat(event,{rewardEnabled:row.rewardEnabled,dropAssetId:row.drop.assetId,dropEffectEnabled:row.drop.effectEnabled});else if(row.rewardEnabled)goldLoot.drop(event.kind,event.position);world.developmentStoryboardLive?.defeat(event);try{world.v03?.defeat(event);}catch(error){console.error('[MoonForest 0.3]',error);}},onError:error=>console.error('[몬스터 배치]',error)});
+      // Refilled on every call (before and after the battle each frame); the runtime reads it at once.
+      const authoredMonsterState={ready:false,dead:false,paused:false};
+      const runtime=createAuthoredMonsterRuntime({world,battle:boss,active,getPlayer:()=>actor,getFocus:()=>world.v03?.questSpot??null,storage:journeyStorage,defaultDocument:defaults?.PLAINS_MONSTER_SPAWNS,defaultRevision:defaults?.PLAINS_MONSTER_SPAWNS_REVISION,getState:()=>{const s=authoredMonsterState;s.ready=ready&&!loadingAsset&&!mapTransition?.busy;s.dead=controller?.dead||boss.playerHp<=0;s.paused=document.hidden||!!document.querySelector('dialog[open]')||!!world.toolLease?.active||!!world.storyboardOpening?.blocksGame;return s;},onDefeat:(event,row)=>{if(row.rewardEnabled)townServices?.defeat(event);if(chapterQuests)chapterQuests.defeat(event,{rewardEnabled:row.rewardEnabled,dropAssetId:row.drop.assetId,dropEffectEnabled:row.drop.effectEnabled});else if(row.rewardEnabled)goldLoot.drop(event.kind,event.position);world.developmentStoryboardLive?.defeat(event);try{world.v03?.defeat(event);}catch(error){console.error('[MoonForest 0.3]',error);}},onError:error=>console.error('[몬스터 배치]',error)});
       world.authoredMonsters=runtime;world.scene.onDisposeObservable.addOnce(()=>runtime.dispose());return runtime;
     }).catch(error=>{authoredMonsterTask=null;throw error;});world.authoredMonstersTask=authoredMonsterTask;return authoredMonsterTask.then(runtime=>{if(active)runtime.activate?.();return runtime;});
   };
@@ -2085,8 +2154,16 @@ try {
     return world.developmentCinema??=setupGameCinematics({root:$('#app'),world,battle:boss,getPlayer:()=>actor,storage:journeyStorage,preview:new URLSearchParams(location.search).get('cinematicPreview')==='1',travel:id=>mapTransition.travel(travelUrl(location.href,authoringCharacter(id))),getState:cinematicToolState});
   };
   const eventParams=new URLSearchParams(location.search);
+  // Asked every frame while no event plays: the toolState() conditions as one chain of reads (no state object),
+  // the dialog query and the storyboard tool's snapshot last. Every term is a plain read, so the order does not matter.
+  const storyboardCanStart=()=>{
+    if(!(ready&&!loadingAsset&&!mapTransition?.busy)||document.hidden||frameLoop?.failed===true||mapTransition?.failed===true||frameLoop?.loadingFailed===true)return false;
+    if((controller?.dead||boss.playerHp<=0)&&!world.storyboardDeathPlayback)return false;
+    if(world.toolLease?.active||world.storyboardOpening?.blocksGame||world.developmentStoryboardEditor?.isVisible?.()||document.querySelector('dialog[open]'))return false;
+    const linear=world.developmentStoryboardLive?.inspect?.();return !linear||linear.status!=='preparing'&&linear.status!=='scene';
+  };
   if(releaseEnabled&&!uiTestEnabled&&!['cinematicPreview','cinematic','developer','actorLab','elenaReview','plainsReview','villageReview'].some(key=>eventParams.has(key))){
-  world.storyboardEvents=createStoryboardEvents({storage:journeyStorage,getMap:()=>world.mapId,getCinema:()=>getGameCinematics(),recordQuest:(key,event,story)=>{if(!chapterQuests)throw Error('퀘스트 시스템이 준비되지 않았습니다.');return chapterQuests.event(key,1,event.once?('story-event:'+story.id+':'+event.id):undefined);},onError:error=>{console.error('[스토리 이벤트]',error);toast(error.message);},canStart:()=>{const state=toolState();const linear=world.developmentStoryboardLive?.inspect?.();return state.ready&&!state.hidden&&!state.settings&&!state.failed&&(!state.dead||world.storyboardDeathPlayback)&&!world.toolLease?.active&&!world.storyboardOpening?.blocksGame&&!world.developmentStoryboardEditor?.isVisible?.()&&(!linear||!['preparing','scene'].includes(linear.status));}});
+  world.storyboardEvents=createStoryboardEvents({storage:journeyStorage,getMap:()=>world.mapId,getCinema:()=>getGameCinematics(),recordQuest:(key,event,story)=>{if(!chapterQuests)throw Error('퀘스트 시스템이 준비되지 않았습니다.');return chapterQuests.event(key,1,event.once?('story-event:'+story.id+':'+event.id):undefined);},onError:error=>{console.error('[스토리 이벤트]',error);toast(error.message);},canStart:storyboardCanStart});
   try{const saved=journeyStorage?.getItem('moonforest-storyboard-draft-v1');const checked=saved&&validateStoryboard(saved);if(checked?.valid)world.storyboardEvents.configure(checked.document);}catch{}
   world.scene.onDisposeObservable.addOnce(()=>world.storyboardEvents?.dispose());
   }

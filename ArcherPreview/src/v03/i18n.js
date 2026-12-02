@@ -61,14 +61,17 @@ const BOOT_WORDS=Object.freeze({
  zh:{'불러오는 중':'载入中','화면 준비하는 중':'正在准备画面','용량 확인 중':'正在确认大小'},
 });
 // Shared-game text keyed by its Korean source.
+// main.js text() calls it every frame for the HUD labels: no allocation on a miss (index loop).
+const NO_TABLE=Object.freeze({});
 export function tr(text){
  if(typeof text!=='string'||!text)return text;
  if(current==='ko'){const early=BOOT_WORDS[globalThis.document?.documentElement?.dataset?.lang]?.[text];return early??text;}
- const table=pack.legacy??{};
+ const table=pack.legacy??NO_TABLE;
  if(table[text]!==undefined)return table[text];
  const trimmed=text.trim();
  if(trimmed!==text&&table[trimmed]!==undefined)return text.replace(trimmed,table[trimmed]);
- for(const [pattern,out] of pack.legacyPatterns??[])if(pattern.test(text))return text.replace(pattern,out);
+ const patterns=pack.legacyPatterns;
+ if(patterns)for(let i=0;i<patterns.length;i++){const row=patterns[i],pattern=row[0];if(pattern.test(text))return text.replace(pattern,row[1]);}
  return text;
 }
 export const speaker=name=>pack.story?.speakers?.[name]??name;

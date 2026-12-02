@@ -15,7 +15,7 @@ import {createHudOccupancy} from './hud-occupancy.js';
 import {createGuideTrack} from './guide-track.js';
 import {PLAINS_MONSTER_GROUPS} from '../plains-monster-spawns.js';
 import {portraitFor} from './portraits.js';
-import {t,speaker} from './i18n.js';
+import {t,speaker,language} from './i18n.js';
 import {SERVICE_MENUS,STORY_SERVICES,serviceMenu,smithingMenu} from './service-menu.js';
 import {clearAlpha} from './title-camera.js';
 import {blocksView} from '../tree-occlusion.js';
@@ -36,6 +36,10 @@ import {createElenaFight,ELENA_FIGHT} from './elena-fight.js';
 import {createSceneryItems} from './scenery-items.js';
 
 const TALK_RANGE=2.7,TALK_RANGE_SQ=TALK_RANGE*TALK_RANGE;
+// Per-frame helpers read these instead of building them (allocation audit 2026-12-02).
+const NO_ROWS=Object.freeze([]),NO_FIELDS=Object.freeze({});
+// The shops in key order (townHost): STOCK and RECIPES gain no shop at run time.
+const STOCK_SHOPS=Object.freeze(Object.keys(STOCK)),RECIPE_SHOPS=Object.freeze(Object.keys(RECIPES));
 // The kinds living in each plains den (spawn definition 'fox.r1' -> 'fox'; the alpha's kind is 'wolf').
 const DEN_POINTS=PLAINS_MONSTER_GROUPS.map(({id,territory:{x,z}})=>({id,x,z}));
 const DEN_KINDS=new Map(PLAINS_MONSTER_GROUPS.map(group=>[group.id,group.members.map(([id])=>id==='alpha-wolf.r8'?'wolf':id.split('.')[0])]));
@@ -108,6 +112,8 @@ export function findFreeSpot(navigation,point,radius=.42){
 export {particle} from './korean.js';
 export function createStory({api,doc,save,content,createVisual,createGuide=null,createMarkers=null,slowFx=null,combatLocksTravel=()=>api.battle.combatCount>0,stageMark=null,onScene=null,onReward=null}){
  const view=doc.defaultView,touch=view?.matchMedia?.('(pointer: coarse)')?.matches===true;
+ // Memo of stepKey() (declared first: npcHere may run while the story is set up).
+ let keyQuest=null,keyStep=null,keyText='';
  let log=createQuestLog({quests:content.QUESTS,storage:save.journey}),replaying=false,onChapterEnd=null;
  // Optional errands (errands.js) and who has been greeted once (NPCS greet), per slot.
  let errands=createErrandLog({errands:content.ERRANDS??[],storage:save.journey});
@@ -121,6 +127,31 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  // Warm the art cache so the first line never shows an empty frame.
  for(const npc of content.NPCS??[]){const art=portraitFor(npc.name);if(art&&view?.Image){const image=new view.Image();image.decoding='async';image.src=art;}}
  const hud=createPlayHud({doc,onInteract:()=>interact(),onQuestPage:id=>selectPage(id)});
+ // Every prompt goes through setPrompt. The talk and wagon prompts are rebuilt only when what they show
+ // changes (who, which line, the push count, the language); until then the shown one is the same text,
+ // which hud.setPrompt skips anyway. Showing any other prompt forgets them (and the person).
+ const talkPrompt={value:null,member:null,kind:'',lang:null},liftPrompt={value:null,kind:-1,count:-1,lang:null};
+ function setPrompt(value){
+  if(value!==talkPrompt.value){talkPrompt.value=null;talkPrompt.member=null;}
+  if(value!==liftPrompt.value)liftPrompt.value=null;
+  hud.setPrompt(value);
+ }
+ function showTalkPrompt(member,kind){
+  const lang=language();
+  if(talkPrompt.value!==null&&talkPrompt.member===member&&talkPrompt.kind===kind&&talkPrompt.lang===lang)return;
+  const name=speaker(member.npc.name);
+  const value=kind==='blocked'?{key:null,name,action:t('prompt.clearFoes'),mark:null,label:t('prompt.clearFoes'),blocked:true}
+   // No ? or ! after the button (2026-11-20, user): the mark over the actor's head says it.
+   :{key:touch?null:'E',name,action:t(kind==='inspect'?'prompt.actionInspect':kind==='quest'?'prompt.actionQuest':'prompt.actionIdle'),mark:null,label:t(kind==='inspect'?'prompt.inspect':kind==='quest'?'prompt.talkQuest':'prompt.talkIdle',{name}),act:'talk'};
+  setPrompt(value);talkPrompt.value=value;talkPrompt.member=member;talkPrompt.kind=kind;talkPrompt.lang=lang;
+ }
+ function showLiftPrompt(push){
+  const lang=language(),count=lift.count,kind=push?1:0;
+  if(liftPrompt.value!==null&&liftPrompt.kind===kind&&liftPrompt.count===count&&liftPrompt.lang===lang)return;
+  const value=push?{key:touch?null:'E',name:t('prompt.wagonName'),action:t('prompt.pushWagon',{n:count,total:PUSHES}),mark:null,label:t('prompt.pushWagon',{n:count,total:PUSHES}),act:'push'}
+   :{key:null,name:t('prompt.wagonName'),action:t('prompt.waitDriver'),mark:null,label:t('prompt.waitDriver')};
+  setPrompt(value);liftPrompt.value=value;liftPrompt.kind=kind;liftPrompt.count=count;liftPrompt.lang=lang;
+ }
  // Jeffrey's defense errand (W01, defense-waves.js): stages, rewards and a lost stage's undo.
  const waves=createWaveErrand({api,storage:()=>save.journey,hud,content,results:rows=>errandResults(rows),announce:(parts,summary)=>announceReward(parts,summary),refresh:()=>refreshErrands(),focus:id=>selectPage(id)});
  const cast=[];let mapId=null,near=null,started=false,talking=false,disposed=false;
@@ -295,6 +326,8 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  // NPCS waves:false (Jeffrey at the cave mouth, 2026-11-27): his other errands go on there, the
  // palisade stages (W01, village) do not.
  const isWaves=errand=>errand?.steps?.[0]?.type==='waves';
+ // An active errand waits on a delivery (the 1 Hz poll in update).
+ function deliveryOpen(){const list=errands.active();for(let i=0;i<list.length;i++)if(errands.step(list[i].id)?.type==='deliver')return true;return false;}
  function errandTalk(npc,{withWaves=true}={}){
   const waiting=errands.waitingOn(npc);
   if(waiting){
@@ -349,10 +382,16 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
 // route while it leads (moving) and while it waits, its bob, and the slow close circle when there is
 // no goal (1.6 m at 0.55 rad/s before).
 const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitRate:.35});
- const walkable=(x,z)=>{const nav=api.world.navigation;if(!nav?.free)return true;try{return nav.free({x,z},.22);}catch{return true;}};
+ // navigation.free() reads the point during the call only: one point, rewritten.
+ const walkPoint={x:0,z:0};
+ const walkable=(x,z)=>{const nav=api.world.navigation;if(!nav?.free)return true;walkPoint.x=x;walkPoint.z=z;try{return nav.free(walkPoint,.22);}catch{return true;}};
  // Straight hop from the player to a point, used only for the short orbit.
  const clearLine=(from,x,z)=>{for(let i=1;i<=3;i++){const k=i/3;if(!walkable(from.x+(x-from.x)*k,from.z+(z-from.z)*k))return false;}return true;};
  const guide={visual:null,track:createGuideTrack(),key:null,originX:0,originZ:0,age:0,time:0,failed:false,shown:false,x:0,y:0,z:0,sway:0,lift:1.25,lead:GUIDE_LEAD.far},guidePoint={x:0,z:0};
+ // The way handed to guide.track.setPath (it copies the points) and the track's per-frame input:
+ // rewritten in place. guideCells keeps the {x,z} cells; guideWay is cut to the way's length.
+ const guideWay=[],guideCells=[],trackInput={stopShort:0,mounted:undefined,lead:0};
+ function wayAt(i,x,z){const cell=guideCells[i]??(guideCells[i]={x:0,z:0});cell.x=x;cell.z=z;guideWay[i]=cell;return i+1;}
  // The lead for the way ahead: long while the route runs into the view, short when it turns off to the side or back.
  function guideLead(player,blend,time){
   const camera=api.world?.camera,eye=camera?.globalPosition??camera?.position,aim=camera?.getTarget?.(),way=guide.track.ahead;
@@ -378,39 +417,51 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   for(const point of DEN_POINTS){if(kinds&&!denHas(point.id,kinds))continue;const sq=(point.x-player.x)**2+(point.z-player.z)**2;if(sq<64||sq>=bestSq)continue;bestSq=sq;den=point;}
   return den;
  }
+ // The guide's goal: the target functions below rewrite this one object; updateGuide reads it at once
+ // and keeps only its key. A key is built once per id ('exit:'+map, ...), so a steady goal makes no string.
+ const guideGoal={key:null,direct:false,stopShort:0,chase:undefined},UNSET=Symbol('unset');
+ const exitKey={id:UNSET,key:''},spotKey={id:UNSET,key:''},denKey={id:UNSET,key:''},npcKey={id:UNSET,key:''};
+ function keyFor(memo,prefix,id){if(memo.id!==id){memo.key=prefix+id;memo.id=id;}return memo.key;}
+ function setGoal(key,direct,stopShort,chase){guideGoal.key=key;guideGoal.direct=direct;guideGoal.stopShort=stopShort;guideGoal.chase=chase;return guideGoal;}
+ // A one-id list for npcTarget (a village host, an errand's giver).
+ const oneId=[null];
  // A defeat step's way: out toward its map, its spot, the nearest living foe of
  // its kind, the nearest plains den; null when there (circle the player).
  function defeatTarget(player,step){
-  if(step.map&&step.map!==mapId){const exit=content.ROUTES?.[mapId]?.[step.map];if(!exit)return null;guidePoint.x=exit.x;guidePoint.z=exit.z;return {key:'exit:'+step.map,direct:false,stopShort:0};}
-  if(step.at&&!livingFoe(step.kind,step.phase)){if((step.at.x-player.x)**2+(step.at.z-player.z)**2<16)return null;guidePoint.x=step.at.x;guidePoint.z=step.at.z;return {key:'spot:'+step.id,direct:false,stopShort:1};}
+  if(step.map&&step.map!==mapId){const exit=content.ROUTES?.[mapId]?.[step.map];if(!exit)return null;guidePoint.x=exit.x;guidePoint.z=exit.z;return setGoal(keyFor(exitKey,'exit:',step.map),false,0);}
+  if(step.at&&!livingFoe(step.kind,step.phase)){if((step.at.x-player.x)**2+(step.at.z-player.z)**2<16)return null;guidePoint.x=step.at.x;guidePoint.z=step.at.z;return setGoal(keyFor(spotKey,'spot:',step.id),false,1);}
   // Lead toward the nearest living foe, stopping short of it.
   let best=null,bestSq=Infinity;
   const quota=step.quota&&openKinds;
-  for(const foe of api.battle.encounters??[]){if(!foe.active||!(foe.brain?.hp>0)||!matchesFoe(foe,step.kind,step.phase)||quota&&!openKinds.has(foe.summonKind??foe.kind))continue;const p=foe.actor.position,sq=(p.x-player.x)**2+(p.z-player.z)**2;if(sq<bestSq){best=p;bestSq=sq;}}
+  for(const foe of api.battle.encounters??NO_ROWS){if(!foe.active||!(foe.brain?.hp>0)||!matchesFoe(foe,step.kind,step.phase)||quota&&!openKinds.has(foe.summonKind??foe.kind))continue;const p=foe.actor.position,sq=(p.x-player.x)**2+(p.z-player.z)**2;if(sq<bestSq){best=p;bestSq=sq;}}
   if(best&&bestSq<16)return null;
-  if(best){guidePoint.x=best.x;guidePoint.z=best.z;return {key:'foe',chase:true,stopShort:2.6};}
+  if(best){guidePoint.x=best.x;guidePoint.z=best.z;return setGoal('foe',undefined,2.6,true);}
   // No beast awake nearby: lead to the nearest plains den instead of vanishing.
   const den=!step.kind&&mapId==='great-plains'?nearestDen(player,quota?openKinds:null):null;if(!den)return null;
-  guidePoint.x=den.x;guidePoint.z=den.z;return {key:'den:'+den.id,direct:false,stopShort:3};
+  guidePoint.x=den.x;guidePoint.z=den.z;return setGoal(keyFor(denKey,'den:',den.id),false,3);
  }
+ // The first of the cast with this id (noWaves: not one kept off the palisade errand).
+ function castMember(id,noWaves){for(let i=0;i<cast.length;i++){const row=cast[i];if(row.npc.id===id&&!(noWaves&&row.npc.waves===false))return row;}return undefined;}
+ function wavesNpc(id){const list=content.NPCS;if(!list)return undefined;for(let i=0;i<list.length;i++){const npc=list[i];if(npc.id===id&&npc.waves!==false)return npc;}return undefined;}
  // The nearest of these people on this map, else the way out toward the first one's map.
  function npcTarget(player,ids,noWaves=false){
   let best=null,bestSq=Infinity,away=null;
-  for(const id of ids??[]){
-   const member=cast.find(row=>row.npc.id===id&&!(noWaves&&row.npc.waves===false));
+  const list=ids??NO_ROWS;
+  for(let i=0;i<list.length;i++){
+   const id=list[i],member=castMember(id,noWaves);
    if(member){const sq=(member.x-player.x)**2+(member.z-player.z)**2;if(sq<bestSq){best=member;bestSq=sq;}}
-   else away??=noWaves?content.NPCS?.find(npc=>npc.id===id&&npc.waves!==false):npcHome(id);
+   else away??=noWaves?wavesNpc(id):npcHome(id);
   }
-  if(best){guidePoint.x=best.x;guidePoint.z=best.z;return {key:'npc:'+best.npc.id,direct:false,stopShort:1.4};}
+  if(best){guidePoint.x=best.x;guidePoint.z=best.z;return setGoal(keyFor(npcKey,'npc:',best.npc.id),false,1.4);}
   const exit=away&&content.ROUTES?.[mapId]?.[away.map];if(!exit)return null;
-  guidePoint.x=exit.x;guidePoint.z=exit.z;return {key:'exit:'+away.map,direct:false,stopShort:0};
+  guidePoint.x=exit.x;guidePoint.z=exit.z;return setGoal(keyFor(exitKey,'exit:',away.map),false,0);
  }
  // Who keeps the bench or the stall a village step needs (2026-11-27): craft at the
  // herbalist (or whoever has the recipe), forge and repair at the smith, buy where it is sold.
  function townHost(step){
   if(step.action==='forge'||step.action==='repair')return 'smith';
-  if(step.action==='craft')return Object.keys(RECIPES).find(shop=>step.item&&RECIPES[shop][step.item])??'herbalist';
-  if(step.action==='buy')return Object.keys(STOCK).find(shop=>step.item&&STOCK[shop][step.item]!==undefined)??null;
+  if(step.action==='craft'){for(let i=0;i<RECIPE_SHOPS.length;i++){const shop=RECIPE_SHOPS[i];if(step.item&&RECIPES[shop][step.item])return shop;}return 'herbalist';}
+  if(step.action==='buy'){for(let i=0;i<STOCK_SHOPS.length;i++){const shop=STOCK_SHOPS[i];if(step.item&&STOCK[shop][step.item]!==undefined)return shop;}return null;}
   return null;
  }
  // The way for the errand on the quest panel's page (2026-11-27, user: the light only
@@ -422,15 +473,16 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   if(step.type==='deliver'&&step.source&&!deliverReady(errand)&&(step.source.map===mapId||content.ROUTES?.[mapId]?.[step.source.map]))return defeatTarget(player,step.source);
   let target=null;
   if(step.type==='talk'||step.type==='deliver')target=npcTarget(player,step.targets);
-  else if(step.type==='town'){const host=townHost(step);if(host)target=npcTarget(player,[host]);}
-  else if(step.type==='reach'){const exit=content.ROUTES?.[mapId]?.[step.map];if(exit){guidePoint.x=exit.x;guidePoint.z=exit.z;target={key:'exit:'+step.map,direct:false,stopShort:0};}}
+  else if(step.type==='town'){const host=townHost(step);if(host){oneId[0]=host;target=npcTarget(player,oneId);}}
+  else if(step.type==='reach'){const exit=content.ROUTES?.[mapId]?.[step.map];if(exit){guidePoint.x=exit.x;guidePoint.z=exit.z;target=setGoal(keyFor(exitKey,'exit:',step.map),false,0);}}
   // Jeffrey's defense errand: the giver while a stage waits, the palisade during one.
   else if(step.type==='waves'){
    const goal=waves.guide();
-   if(goal&&!goal.npc&&goal.map===mapId){if((goal.x-player.x)**2+(goal.z-player.z)**2<16)return null;guidePoint.x=goal.x;guidePoint.z=goal.z;target={key:'spot:'+errand.id,direct:false,stopShort:1};}
-   else if(goal&&!goal.npc){const exit=content.ROUTES?.[mapId]?.[goal.map];if(exit){guidePoint.x=exit.x;guidePoint.z=exit.z;target={key:'exit:'+goal.map,direct:false,stopShort:0};}}
+   if(goal&&!goal.npc&&goal.map===mapId){if((goal.x-player.x)**2+(goal.z-player.z)**2<16)return null;guidePoint.x=goal.x;guidePoint.z=goal.z;target=setGoal(keyFor(spotKey,'spot:',errand.id),false,1);}
+   else if(goal&&!goal.npc){const exit=content.ROUTES?.[mapId]?.[goal.map];if(exit){guidePoint.x=exit.x;guidePoint.z=exit.z;target=setGoal(keyFor(exitKey,'exit:',goal.map),false,0);}}
   }
-  return target??npcTarget(player,[errand.giver],isWaves(errand));
+  if(target)return target;
+  oneId[0]=errand.giver;return npcTarget(player,oneId,isWaves(errand));
  }
  // The main line is over and the panel shows its end (2026-11-27 playtest: the light went out while
  // errands were still open): it leads to the first errand taken. Only read once log.step() is null.
@@ -445,17 +497,17 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    let best=null,bestSq=Infinity,away=null;
    for(const id of step.targets){
     if(!log.isTarget(id))continue;
-    const member=cast.find(row=>row.npc.id===id);
+    const member=castMember(id,false);
     if(member){const sq=(member.x-player.x)**2+(member.z-player.z)**2;if(sq<bestSq){best=member;bestSq=sq;}}
     else away??=npcHome(id);
    }
-   if(best){guidePoint.x=best.x;guidePoint.z=best.z;return {key:'npc:'+best.npc.id,direct:false,stopShort:1.4};}
+   if(best){guidePoint.x=best.x;guidePoint.z=best.z;return setGoal(keyFor(npcKey,'npc:',best.npc.id),false,1.4);}
    const exit=away&&content.ROUTES?.[mapId]?.[away.map];if(!exit)return null;
-   guidePoint.x=exit.x;guidePoint.z=exit.z;return {key:'exit:'+away.map,direct:false,stopShort:0};
+   guidePoint.x=exit.x;guidePoint.z=exit.z;return setGoal(keyFor(exitKey,'exit:',away.map),false,0);
   }
   if(step.type==='reach'){
    const exit=content.ROUTES?.[mapId]?.[step.map];if(!exit)return null;
-   guidePoint.x=exit.x;guidePoint.z=exit.z;return {key:'exit:'+step.map,direct:false,stopShort:0};
+   guidePoint.x=exit.x;guidePoint.z=exit.z;return setGoal(keyFor(exitKey,'exit:',step.map),false,0);
   }
   return null;
  }
@@ -464,10 +516,18 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  function matchesFoe(foe,kind,phase){
   return (!kind||(foe.summonKind??foe.kind)===kind||foe.questFamily===kind)&&(!phase||foe.phase===phase);
  }
- const livingFoe=(kind,phase)=>(api.battle.encounters??[]).some(foe=>foe.active&&foe.brain&&(foe.brain.hp>0||foe.death&&!foe.death.started)&&matchesFoe(foe,kind,phase));
+ const livingFoe=(kind,phase)=>{
+  const list=api.battle.encounters??NO_ROWS;
+  for(let i=0;i<list.length;i++){const foe=list[i];if(foe.active&&foe.brain&&(foe.brain.hp>0||foe.death&&!foe.death.started)&&matchesFoe(foe,kind,phase))return true;}
+  return false;
+ };
  // Story fights: a defeat step with {at,summon} calls its foes once the player
  // is inside the spot, and again after a retreat or death left none alive.
  const staged={key:null,busy:false,next:0,introduced:new Set()};
+ // 'quest/step' for the current step, built when the step changes (npcHere, stageFight read it each frame).
+ function stepKey(quest,step){if(quest!==keyQuest||step!==keyStep){keyText=quest.id+'/'+step.id;keyQuest=quest;keyStep=step;}return keyText;}
+ // elenaFight.update's input, rewritten each frame; the step and the player are let go after the call.
+ const elenaInput={mapId:null,step:null,player:null};
  // M08: Elena's fight beats and her fall (elena-fight.js). Its lines are story dialogues, so they
  // are translated like the rest. The cut holds the input; a scene talk does not hand it back.
  const elenaFight=createElenaFight({api,doc,t,line:(id,index)=>content.DIALOGUES[id]?.[index]?.text??'',
@@ -499,7 +559,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   // her old corpse, so this step must prepare the required phase again.
   const residentPhase=step.kind==='elena'&&step.phase;
   if(!step.summon&&!step.intro&&!tune&&!residentPhase)return;
-  const key=quest.id+'/'+step.id;
+  const key=stepKey(quest,step);
   const inside=(step.at.x-player.x)**2+(step.at.z-player.z)**2<=step.at.radius**2;
   // While a foe of the step is alive: apply the 0.3 balance and play the
   // arrival line once, before the fight starts.
@@ -587,16 +647,18 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   guide.age+=dt;
   const moved=Math.hypot(player.x-guide.originX,player.z-guide.originZ);
   if(target.key!==guide.key||guide.age>1.2&&(target.chase||moved>5)||guide.age>GUIDE_LEAD.every&&guide.track.offRoute>GUIDE_LEAD.stray){
-   const points=[{x:player.x,z:player.z}];
+   let n=wayAt(0,player.x,player.z);
    // Walkable route at the player's own width, so the light only goes where the player can.
-   try{for(const p of api.world.navigation?.path?.(player,guidePoint,GUIDE_PATH_RADIUS)??[])points.push({x:p.x,z:p.z});}catch{/* fall back to a straight line */}
+   try{for(const p of api.world.navigation?.path?.(player,guidePoint,GUIDE_PATH_RADIUS)??NO_ROWS)n=wayAt(n,p.x,p.z);}catch{/* fall back to a straight line */}
    // The path search stays inside the map's enemy area; exits on a road
    // beyond it (the village gate road) are reached by the last straight leg.
-   const last=points[points.length-1];
-   if(points.length<2||Math.hypot(last.x-guidePoint.x,last.z-guidePoint.z)>1)points.push({x:guidePoint.x,z:guidePoint.z});
-   guide.track.setPath(points);guide.key=target.key;guide.originX=player.x;guide.originZ=player.z;guide.age=0;
+   const last=guideWay[n-1];
+   if(n<2||Math.hypot(last.x-guidePoint.x,last.z-guidePoint.z)>1)n=wayAt(n,guidePoint.x,guidePoint.z);
+   guideWay.length=n;guide.track.setPath(guideWay);guide.key=target.key;guide.originX=player.x;guide.originZ=player.z;guide.age=0;
   }
-  const before=guide.track.distance,arrived=guide.track.update(dt,player,{stopShort:target.stopShort,mounted:api.world.riding?.active,lead:guideLead(player,blend,time)}),moving=guide.track.distance-before>dt*1.5;
+  const before=guide.track.distance;
+  trackInput.stopShort=target.stopShort;trackInput.mounted=api.world.riding?.active;trackInput.lead=guideLead(player,blend,time);
+  const arrived=guide.track.update(dt,player,trackInput),moving=guide.track.distance-before>dt*1.5;
   const p=guide.track.position;
   // Every wobble blends in and out; nothing switches in one frame.
   guide.sway+=((moving?GUIDE_DRIFT.moving:GUIDE_DRIFT.waiting)-guide.sway)*blend;guide.lift+=((arrived?1.7:1.3)-guide.lift)*blend;
@@ -693,7 +755,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   wagonHorse?.dispose();wagonHorse=null;wagonModel?.dispose();wagonModel=null;
   wagonMap=null;wagonScene=null;hiddenWagon=null;wagonRig.dispose();
  }
- function clearCast(keepWagon=false){clearCover();if(!keepWagon)clearWagon();endLift();resetDriver();stopRoute();clearBubble();thanks.done=false;driverMember=null;for(const member of cast)member.visual.dispose();cast.length=0;scenery?.dispose();scenery=null;castMap=null;castSettled=null;near=null;hud.setPrompt(null);markers?.clear();markerMap=null;}
+ function clearCast(keepWagon=false){clearCover();if(!keepWagon)clearWagon();endLift();resetDriver();stopRoute();clearBubble();thanks.done=false;driverMember=null;for(const member of cast)member.visual.dispose();cast.length=0;scenery?.dispose();scenery=null;castMap=null;castSettled=null;near=null;setPrompt(null);markers?.clear();markerMap=null;}
  function placeProps(id,signal){
   const props=(content.PROPS??[]).filter(prop=>prop.map===id);
   // The wolf's hiding place: a bush clump on open ground with a clear run to
@@ -727,11 +789,16 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  // here for, as Jeffrey at the cave mouth for the M07 report.
  function npcHere(npc){
   if(!npc.during&&!npc.absent)return true;
-  const quest=log.quest(),step=log.step(),key=quest&&step?quest.id+'/'+step.id:'';
+  const quest=log.quest(),step=log.step(),key=quest&&step?stepKey(quest,step):'';
   return (!npc.during||npc.during.includes(key))&&!npc.absent?.includes(key);
  }
  // Where a person is now (the entry for this step), for the way out to another map.
- const npcHome=id=>content.NPCS?.find(npc=>npc.id===id&&npcHere(npc))??content.NPCS?.find(npc=>npc.id===id);
+ function npcHome(id){
+  const list=content.NPCS;if(!list)return undefined;
+  let first;
+  for(let i=0;i<list.length;i++){const npc=list[i];if(npc.id!==id)continue;if(npcHere(npc))return npc;first??=npc;}
+  return first;
+ }
  function addMember(npc,world,scene,openingSignal){
   const visual=createVisual(scene,npc.visual,{id:npc.id,requireModel:!!openingSignal&&npc.id==='driver'}),spot=findFreeSpot(world.navigation,npc);
   visual.place(spot.x,world.terrain?.heightAt?.(spot.x,spot.z)??0,spot.z,npc.yaw??0);
@@ -770,7 +837,8 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
     const member=addMember(npc,world,scene,openingSignal);if(npc.id==='driver')driverMember=member;
    }catch(error){console.warn('[MoonForest 0.3] cast member unavailable',npc.id,error);}
   }
-  scenery?.dispose();scenery=createSceneryItems(scene,id,{heightAt:(x,z)=>world.terrain?.heightAt?.(x,z)??0});
+  // Decoration only: a failure (or a stand-in scene) never stops the cast.
+  scenery?.dispose();scenery=null;try{scenery=createSceneryItems(scene,id,{heightAt:(x,z)=>world.terrain?.heightAt?.(x,z)??0});}catch(error){if(typeof scene?.getUniqueId==='function')console.warn('[MoonForest 0.3] map scenery skipped',error);}
   castMap=id;castSettled=settleCast();
  }
  // Forest clues (NPCS clue, M07): one appears when its step starts waiting on it and goes
@@ -784,7 +852,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
     try{const member=addMember(npc,world,scene);if(npc.walkIn)walkIn(member,world);}
     catch(error){console.warn('[MoonForest 0.3] clue unavailable',npc.id,error);}
    }else if(!want&&index>=0){
-    const [member]=cast.splice(index,1);if(near===member){near=null;hud.setPrompt(null);}
+    const [member]=cast.splice(index,1);if(near===member){near=null;setPrompt(null);}
     if(member.showingQuestMark)markers?.set(npc.id,null);member.visual.dispose();
    }
   }
@@ -923,7 +991,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    }
    return played;
   }
-  talking=true;hud.setPrompt(null);api.input.setSuspended(true);
+  talking=true;setPrompt(null);api.input.setSuspended(true);
   member.visual.talk?.(true,()=>api.getPlayer?.()?.position??null);api.viewPartner?.(member.visual.position??null);
   try{
    if(!services)await converse();
@@ -987,7 +1055,24 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  const heightAt=(x,z)=>api.world.terrain?.heightAt?.(x,z)??0;
  const alphaFrom=(from,to)=>Math.atan2(from.z-to.z,from.x-to.x);// camera on `from`'s side looking at `to`
  function freeNear(point){const nav=api.world.navigation;try{return nav?.free?.(point,.6)?point:nav?.findFree?.(point,.6)??point;}catch{return point;}}
- const openingWagon=()=>(content.PROPS??[]).find(prop=>prop.asset==='covered-wagon'&&prop.map===(api.world?.mapId??mapId))??null;
+ // The story wagon's prop on this map (read many times a frame in the opening): looked up again only
+ // when the map or the chapter's PROPS list changes (the rows are chapter data, never edited).
+ let wagonProps=null,wagonPropsMap=null,wagonProp=null;
+ const openingWagon=()=>{
+  const list=content.PROPS??NO_ROWS,map=api.world?.mapId??mapId;
+  if(list!==wagonProps||map!==wagonPropsMap){
+   let found=null;for(let i=0;i<list.length;i++){const prop=list[i];if(prop.asset==='covered-wagon'&&prop.map===map){found=prop;break;}}
+   wagonProps=list;wagonPropsMap=map;wagonProp=found;
+  }
+  return wagonProp;
+ };
+ // This map's props for the final shot's camera (clearAlpha reads them): filtered once per map and PROPS list.
+ let shotProps=null,shotPropsMap=null,shotPropsList=NO_ROWS;
+ function propsOnMap(map){
+  const list=content.PROPS??NO_ROWS;
+  if(list!==shotProps||map!==shotPropsMap){const rows=[];for(let i=0;i<list.length;i++)if(list[i].map===map)rows.push(list[i]);shotProps=list;shotPropsMap=map;shotPropsList=rows;}
+  return shotPropsList;
+ }
  const wagonRig=createWagonRig({getRoot:()=>wagonModel?.root??null,getContact:()=>wagonModel?.contact??null,heightAt:(x,z)=>heightAt(x,z)});
  // The map's placed wagon stays for collision; the shafted story wagon is drawn instead.
  function hidePlacedWagon(){
@@ -1020,7 +1105,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  function shaftMotion(){wagonModel?.dropShafts(shaftDrop(),wagonRig.tip,WAGON_FALL);}
  // The wagon lies on its side from the ambush until the driver and the
  // warrior set it back up (M00 fight / wagon steps), also after a reload.
- const wagonDown=()=>log.quest()?.id==='M00'&&['fight','wagon'].includes(log.step()?.id);
+ const wagonDown=()=>{if(log.quest()?.id!=='M00')return false;const id=log.step()?.id;return id==='fight'||id==='wagon';};
  // Searched once per map visit from the walkable map: ahead of the wagon on the
  // wolf's side, open around it, and a straight walkable line to the horse.
  // Sized like the map's own bushes (2026-11-20, user: still far too big, over
@@ -1230,6 +1315,8 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  // Where he sits: near the back of the bed, facing the bench (the wagon's front).
  // One reused point: called several times a frame during the scene.
  const seatSpot={x:0,z:0};
+ // The rolling wagon's spot and the wagon rig's input during the scene (read during the call only).
+ const sceneWagon={x:0,z:0},rigPose={along:0,tip:0,side:1},rigRest={rest:false};
  function seatAt(W0){const P=scene.points;seatSpot.x=W0.x-P.f.x*SEAT_BACK;seatSpot.z=W0.z-P.f.z*SEAT_BACK;return seatSpot;}
  function poseSleeper(player,W0,ground){
   const P=scene.points,p=player.position,seat=seatAt(W0);
@@ -1249,9 +1336,9 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   }
   // Wagon and horse: rolling at a walk, stopping as the wolf strikes, then over.
   const along=rideAlong(now),fx=P.f.x,fz=P.f.z;
-  const W0={x:P.S.x-fx*along,z:P.S.z-fz*along},ground=heightAt(W0.x,W0.z);
+  const W0=sceneWagon;W0.x=P.S.x-fx*along;W0.z=P.S.z-fz*along;const ground=heightAt(W0.x,W0.z);
   const tip=ease((now-SCENE.tipStart)/SCENE.tipSeconds);
-  if(!scene.landed){const landed=now>=SCENE.tipStart+SCENE.tipSeconds;wagonRig.pose({along,tip:landed?1:tip*tip,side:WAGON_FALL},{rest:landed});if(landed){scene.landed=true;scene.shake=Math.max(scene.shake,.35);api.playSound?.('land',{volume:.9,rate:.7});}}
+  if(!scene.landed){const landed=now>=SCENE.tipStart+SCENE.tipSeconds;rigPose.along=along;rigPose.tip=landed?1:tip*tip;rigPose.side=WAGON_FALL;rigRest.rest=landed;wagonRig.pose(rigPose,rigRest);if(landed){scene.landed=true;scene.shake=Math.max(scene.shake,.35);api.playSound?.('land',{volume:.9,rate:.7});}}
   shaftMotion();
   wagonModel?.roll?.(RIDE.length-along);
   if(wagonHorse){
@@ -1271,7 +1358,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    poseSleeper(player,W0,ground);
   }else if(scene.sleeping){scene.sleeping=false;stopSleepPose();if(player?.rotation){player.rotation.x=0;player.rotation.z=0;}showPlayer(false);}
   // The wolf: waits behind the firewood, breaks out round its side, springs at the horse.
-  {const Wf=scene.wolfAt,bal=wolf.brain?.balance??{},run=bal.runSpeed??4.2,rate=bal.locomotionPlaybackRate??1;
+  {const Wf=scene.wolfAt,bal=wolf.brain?.balance??NO_FIELDS,run=bal.runSpeed??4.2,rate=bal.locomotionPlaybackRate??1;
    // After its spring it settles on the fallen horse and tears at it.
    let target=P.far;const feeding=now>=SCENE.heroShot;
    if(feeding)target=P.feed;else if(now>=SCENE.attack){if(!scene.wolfOut&&Math.hypot(P.out.x-Wf.x,P.out.z-Wf.z)<.6)scene.wolfOut=true;target=scene.wolfOut?P.charge:P.out;}
@@ -1312,12 +1399,12 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    frameEye(ex,ey,ez,lx,ly,lz);
   }else if(shot===3){
    // Past the horse's far side: the wolf breaks cover and comes for it.
-   const H={x:W0.x+fx*3.55,z:W0.z+fz*3.55},mid={x:(H.x+Wf.x)/2,z:(H.z+Wf.z)/2};
-   frameEye(H.x-rx*WOLF_SIDE*5.5+fx*4.5,heightAt(H.x,H.z)+2.6,H.z-rz*WOLF_SIDE*5.5+fz*4.5,mid.x,heightAt(mid.x,mid.z)+1,mid.z);
+   const hx=W0.x+fx*3.55,hz=W0.z+fz*3.55,mx=(hx+Wf.x)/2,mz=(hz+Wf.z)/2;
+   frameEye(hx-rx*WOLF_SIDE*5.5+fx*4.5,heightAt(hx,hz)+2.6,hz-rz*WOLF_SIDE*5.5+fz*4.5,mx,heightAt(mx,mz)+1,mz);
   }else if(shot===4){
    // Front quarter, wide: the horse goes down and the wagon over with it.
-   const mid={x:(P.S.x+P.H.x)/2,z:(P.S.z+P.H.z)/2},g=heightAt(mid.x,mid.z);
-   frameEye(mid.x+fx*8+rx*WOLF_SIDE*6,g+3.4+jolt,mid.z+fz*8+rz*WOLF_SIDE*6,mid.x-fx*.5,g+1+jolt,mid.z-fz*.5);
+   const mx=(P.S.x+P.H.x)/2,mz=(P.S.z+P.H.z)/2,g=heightAt(mx,mz);
+   frameEye(mx+fx*8+rx*WOLF_SIDE*6,g+3.4+jolt,mz+fz*8+rz*WOLF_SIDE*6,mx-fx*.5,g+1+jolt,mz-fz*.5);
   }else if(shot===5){
    // The warrior comes out from behind the wagon's tail and rolls clear,
    // seen from further down the road with the wreck behind him.
@@ -1333,7 +1420,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    showPlayer(true);
    const camera=api.world.camera;
    if(player){const p=player.position,k=Math.min(1,dt*6);p.x+=(P.guard.x-p.x)*k;p.z+=(P.guard.z-p.z)*k;p.y=heightAt(p.x,p.z);if(player.rotation)player.rotation.y=Math.atan2(Wf.x-p.x,Wf.z-p.z);}
-   const k=ease((now-SCENE.settle)/1.3),behind=clearAlpha(alphaFrom(P.guard,Wf),P.guard,(content.PROPS??[]).filter(prop=>prop.map===mapId));
+   const k=ease((now-SCENE.settle)/1.3),behind=clearAlpha(alphaFrom(P.guard,Wf),P.guard,propsOnMap(mapId));
    scene.cameraFocus=null;
    let turn=behind-camera.alpha;turn=Math.atan2(Math.sin(turn),Math.cos(turn));camera.alpha+=turn*Math.min(1,dt*4);
    camera.beta+=(scene.beta-camera.beta)*Math.min(1,dt*3);camera.radius+=(scene.radius-camera.radius)*k*Math.min(1,dt*3);
@@ -1699,7 +1786,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    const over=lift.count<PUSHES?Math.sin(k*Math.PI)*.04:0;
    wagonRig.pose({along:0,tip:Math.max(0,lift.from+(lift.to-lift.from)*k-over),side:WAGON_FALL},{rest:lift.time>=HEAVE_SECONDS&&lift.count<PUSHES});
    if(lift.time>=HEAVE_SECONDS&&lift.count>=PUSHES){
-    wagonRig.upright();const member=lift.member;lift.active=false;lift.member=null;lift.letGo=member?.visual??null;hud.setPrompt(null);hud.setCaption(null);clearBubble();lift.caption=0;
+    wagonRig.upright();const member=lift.member;lift.active=false;lift.member=null;lift.letGo=member?.visual??null;setPrompt(null);hud.setCaption(null);clearBubble();lift.caption=0;
     if(lift.holding){lift.holding=false;api.input.setSuspended(false);}
     emit({type:'talk',npc:'driver'});
     if(member&&!disposed){near=member;void interact();}
@@ -1720,9 +1807,9 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    lift.step+=(lift.count%2-lift.step)*Math.min(1,dt*6);
   }
   if(lift.count<PUSHES&&!talking&&!dialogue.open){
-   if(nearLift(player)&&(!placed||lift.called!==lift.count))hud.setPrompt({key:null,name:t('prompt.wagonName'),action:t('prompt.waitDriver'),mark:null,label:t('prompt.waitDriver')});
-   else if(nearLift(player))hud.setPrompt({key:touch?null:'E',name:t('prompt.wagonName'),action:t('prompt.pushWagon',{n:lift.count,total:PUSHES}),mark:null,label:t('prompt.pushWagon',{n:lift.count,total:PUSHES}),act:'push'});
-   else hud.setPrompt(null);
+   if(nearLift(player)&&(!placed||lift.called!==lift.count))showLiftPrompt(false);
+   else if(nearLift(player))showLiftPrompt(true);
+   else setPrompt(null);
   }
   return false;
  }
@@ -1834,9 +1921,12 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   const allow=content.COMBAT_HINTS[coachState.index]?.allow;
   return !allow||allow.includes(kind);
  }
+ // The lock list for one allow list (content arrays, never edited): rebuilt only when that list changes.
+ let lockAllow=null,lockFor='';
+ function lockList(allow){if(allow!==lockAllow){lockFor=LOCKABLE.filter(kind=>!allow.includes(kind)).join(' ');lockAllow=allow;}return lockFor;}
  function showLocks(){
-  const allow=scene.active?[]:lessonActive()?content.COMBAT_HINTS[coachState.index]?.allow:null;
-  const key=allow?LOCKABLE.filter(kind=>!allow.includes(kind)).join(' '):'';
+  const allow=scene.active?NO_ROWS:lessonActive()?content.COMBAT_HINTS[coachState.index]?.allow:null;
+  const key=allow?lockList(allow):'';
   if(key===lockKey)return;lockKey=key;
   if(key)doc.documentElement.dataset.v03Lock=key;else delete doc.documentElement.dataset.v03Lock;
  }
@@ -1893,8 +1983,12 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   // The ring marks the one control this lesson is about, on PC and touch alike.
   if(!tips.showing)hud.setRing(hint?.target??null);
  }
+ // 'step:quest/step' for the tips, built when the step changes.
+ let tipQuest=null,tipStep=null,tipKey=null;
  function contextTips(){
-  const quest=log.quest(),step=log.step(),key=quest&&step?`step:${quest.id}/${step.id}`:null;
+  const quest=log.quest(),step=log.step();
+  if(quest!==tipQuest||step!==tipStep){tipKey=quest&&step?`step:${quest.id}/${step.id}`:null;tipQuest=quest;tipStep=step;}
+  const key=tipKey;
   if(key!==tips.step){tips.step=key;if(key)trigger(key);}
   if(near)trigger('near-npc');
   const combat=api.battle.combat;
@@ -2022,7 +2116,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    guide.visual?.hide();guide.key=null;guide.shown=false;
    try{api.setMapMarkers?.([]);}catch{/* optional */}
    rewardNotices.length=0;tips.queue.length=0;tips.showing=null;tips.step=null;
-   hud.setTip(null);hud.setCaption(null);hud.setPrompt(null);hud.setHint(null);hud.setRing(null);hud.setFocus(false);
+   hud.setTip(null);hud.setCaption(null);setPrompt(null);hud.setHint(null);hud.setRing(null);hud.setFocus(false);
    slow.left=0;slow.calm=0;
    restoreSlowZoom();
    staged.key=null;staged.busy=false;staged.next=0;
@@ -2069,7 +2163,8 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    hidePlacedWagon();updateCover(dt);
    if(scene.active){try{updateScene(dt);}catch(error){console.warn('[MoonForest 0.3] ambush scene stopped',error);try{endScene();}catch{scene.active=false;showPlayer(true);api.input.setSuspended(false);}}cinema(scene.active);coach(0);updateGuide(dt,null);updateBubble(dt);return;}
    // Elena's turn plays as a short cut: captions and lines only, nothing else moves on.
-   elenaFight.update(dt,{mapId,step:log.step(),player:api.getPlayer?.()??null});
+   elenaInput.mapId=mapId;elenaInput.step=log.step();elenaInput.player=api.getPlayer?.()??null;
+   elenaFight.update(dt,elenaInput);elenaInput.step=null;elenaInput.player=null;
    cinema(elenaFight.cutActive);
    if(elenaFight.cutActive){updateBubble(dt);updateGuide(dt,null);return;}
    // Strolling actors: talk range and markers follow where they stand now.
@@ -2086,14 +2181,13 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
     // browser playtest: the cave trace looked dead while a shaman behind the hobgoblin was alive).
     const blocked=near&&api.battle.combatCount>0?near:null;
     if(blocked)near=null;
-    if(blocked&&(blocked.npc.clue===true||log.isTarget(blocked.npc.id)||errandMarks.has(blocked.npc.id))){const name=speaker(blocked.npc.name);hud.setPrompt({key:null,name,action:t('prompt.clearFoes'),mark:null,label:t('prompt.clearFoes'),blocked:true});}
+    if(blocked&&(blocked.npc.clue===true||log.isTarget(blocked.npc.id)||errandMarks.has(blocked.npc.id)))showTalkPrompt(blocked,'blocked');
     else if(near){
-     const quest=log.isTarget(near.npc.id)||(near.npc.waves===false?quietMarks:errandMarks).has(near.npc.id),name=speaker(near.npc.name),clue=near.npc.clue===true;
-     // No ? or ! after the button (2026-11-20, user): the mark over the actor's head says it.
-     hud.setPrompt({key:touch?null:'E',name,action:t(clue?'prompt.actionInspect':quest?'prompt.actionQuest':'prompt.actionIdle'),mark:null,label:t(clue?'prompt.inspect':quest?'prompt.talkQuest':'prompt.talkIdle',{name}),act:'talk'});
-    }else hud.setPrompt(null);
+     const quest=log.isTarget(near.npc.id)||(near.npc.waves===false?quietMarks:errandMarks).has(near.npc.id),clue=near.npc.clue===true;
+     showTalkPrompt(near,clue?'inspect':quest?'quest':'idle');
+    }else setPrompt(null);
    }
-   if((errandPoll-=dt)<=0){errandPoll=1;if(errands.active().some(errand=>errands.step(errand.id)?.type==='deliver'))refreshErrands();}
+   if((errandPoll-=dt)<=0){errandPoll=1;if(deliveryOpen())refreshErrands();}
    updateBubble(dt);shieldTalk();coach(dt);updateSlow(dt);configureCombat();contextTips();runTips(dt);stageFight(player);updateGuide(dt,player);updateMarkers(player);
   },
   // QA: a cast member's visual (gesture, position) by NPC id.
