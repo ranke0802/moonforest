@@ -1,0 +1,87 @@
+// Story cast drawn by a model of its own (2026-12-02, user: the coachman from Meshy, rigged with its own
+// clips; not one of the shared resident sheets). It hands cast-models.js the same record the NPC runtime
+// does (record.sampler samples clips, record.encounter.actor is the root, record.encounter.asset has the
+// bones), so the cast's behaviour, gaze, story poses, distance tiers and fallback block apply unchanged.
+//
+// Lifetime: one per actor. add() loads the model, remove() releases everything it made (model, root,
+// shadow casters); the story removes the actor with the map's cast. Nothing is kept per scene.
+import {TransformNode} from '@babylonjs/core/Meshes/transformNode.js';
+import {VertexBuffer} from '@babylonjs/core/Buffers/buffer.js';
+import {applyMonsterToon} from '../monster-toon.js';
+import {applyNpcLook} from '../npc-look.js';
+import {attachCharacterOutlinesAsync,isRuntimeOutline} from '../character-outlines.js';
+import {prepareModelShaders} from '../boss-shader-warmup.js';
+import {prepareNpcInteriorInk} from '../character-interior-ink.js';
+import {createBossPreparation} from '../boss-preparation.js';
+import {createCinematicPoseSampler} from '../cinematic-scene-host.js';
+import {initializeVillageMeshopt} from '../village-meshopt.js';
+import {initializeVillageKtx2} from '../village-ktx2.js';
+import {mapLoadAbortError} from '../map-load-lifetime.js';
+import {loadOwnedModel} from './owned-model.js';
+
+// The residents' painted look (cast-catalog.js, blacksmith npc.look).
+const RESIDENT_LOOK=Object.freeze({toon:true,pbr:false,outline:true,outlinePixels:.4,interior:true,interiorStrength:.25,brightness:1.2});
+// Clips are renamed to the cast's words when the model is built (Idle_Stand, Casual_Walk, Stand_and_Chat,
+// Talk_with_Hands_Open; Sit_Ride is the coachman's seated pose on the wagon bench); Halian's and young
+// Elena's other clips keep their own names. Docs/0.3/ASSETS.md lists the sources.
+export const DIRECT_CAST=Object.freeze({
+ driver:Object.freeze({id:'moonforest-coachman',url:new URL('./models/coachman.glb',import.meta.url),height:1.73,look:RESIDENT_LOOK}),
+ // Halian (2026-12-02, Tripo + Meshy rig, 18 clips): the chief's son, before the cave (flashbacks).
+ 'chief-son':Object.freeze({id:'moonforest-halian',url:new URL('./models/halian.glb',import.meta.url),height:1.8,look:RESIDENT_LOOK}),
+ // Elena as an apprentice saint (2026-12-02, 15 clips): flashbacks and chapter 2 (user: she is the player there).
+ 'apprentice-elena':Object.freeze({id:'moonforest-apprentice-elena',url:new URL('./models/apprentice-elena.glb',import.meta.url),height:1.65,look:RESIDENT_LOOK}),
+});
+const IDLE='Idle_Stand';
+const initialize=()=>Promise.all([initializeVillageMeshopt(),initializeVillageKtx2()]);
+
+export function createDirectCastWorld(world,spec,{load=loadOwnedModel,initializeDecoders=initialize}={}){
+ const scene=world.scene;
+ let record=null,asset=null,root=null,job=null,removed=false;const casters=[];
+ function release(){
+  for(const mesh of casters.splice(0))try{world.shadows?.removeShadowCaster(mesh,false);}catch{}
+  asset?.dispose();asset=null;root?.dispose();root=null;record=null;
+ }
+ return {
+  async add(instanceId,{position=[0,0,0],rotation=[0,0,0,1],scale=1,clipId=IDLE}={}){
+   release();removed=false;
+   job=createBossPreparation({scene,isCurrent:()=>!removed&&!scene.isDisposed});
+   await initializeDecoders();job.check();
+   const model=await load(scene,spec.url,{signal:job.signal});
+   if(removed||scene.isDisposed){model.dispose();throw mapLoadAbortError();}
+   asset=model;root=new TransformNode(instanceId,scene);root.position.copyFromFloats(...position);
+   root.rotationQuaternion=root.rotationQuaternion??root.rotation.toQuaternion();root.rotationQuaternion.copyFromFloats(...rotation);root.scaling.setAll(scale);
+   for(const node of model.rootNodes)node.parent=root;
+   for(const group of model.animationGroups)group.stop();
+   await job.step('coachman-look',()=>{
+    for(const mesh of model.meshes){
+     mesh.isPickable=false;mesh.alwaysSelectAsActiveMesh=true;
+     if(mesh.skeleton){mesh.skeleton.useTextureToStoreBoneMatrices=true;if(mesh.isVerticesDataPresent(VertexBuffer.MatricesWeightsExtraKind))mesh.numBoneInfluencers=8;}
+    }
+    applyMonsterToon(model);for(const mesh of model.meshes)if(mesh.material)model.own(mesh.material);
+    world.lighting?.registerMeshes?.(model.meshes);
+   });
+   await attachCharacterOutlinesAsync(model,'scarecrow',job);
+   await job.step('coachman-npc-ink',()=>applyNpcLook(model,spec.look,{root,referenceHeight:spec.height,baseScale:scale}));
+   const clipDurations={};
+   for(const group of model.animationGroups){const fps=group.targetedAnimations[0]?.animation.framePerSecond||60;clipDurations[group.name]=(group.to-group.from)/fps;}
+   const encounter={actor:root,asset:model,config:{animations:{idle:IDLE}}},sampler=createCinematicPoseSampler(encounter);
+   const first=clipDurations[clipId]?clipId:clipDurations[IDLE]?IDLE:null;
+   if(first)sampler.sample([{clipId:first,time:0,weight:1}],0);
+   await prepareModelShaders(model,{preparation:job,shadows:world.shadows});
+   await prepareNpcInteriorInk(model,job);job.check();
+   if(removed){release();throw mapLoadAbortError();}
+   for(const mesh of model.meshes)if(mesh.getTotalVertices()&&!isRuntimeOutline(mesh)&&world.shadows){world.shadows.addShadowCaster(mesh,false);casters.push(mesh);}
+   record={ready:true,clipId,clock:0,loop:true,entry:{assetId:spec.id,geometry:{clipDurations}},encounter,sampler};
+   return record;
+  },
+  get(){return record;},
+  setTransform(_id,{position,rotation,scale}={}){
+   if(!root)return;
+   if(position)root.position.copyFromFloats(...position);
+   if(rotation)root.rotationQuaternion.copyFromFloats(...rotation);
+   if(scale!=null)root.scaling.setAll(scale);
+   root.computeWorldMatrix(true);
+  },
+  remove(){removed=true;job?.cancel?.();job=null;release();},
+ };
+}

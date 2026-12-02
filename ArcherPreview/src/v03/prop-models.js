@@ -1,0 +1,88 @@
+// Item and prop models (2026-12-02, Meshy smart mesh and Tripo from the 2026-12-02 concept sheets).
+// Painted look like the residents: no PBR, banded paint, an ink outline sized per model.
+// Story items replace their block stand-ins through ACTOR_VISUALS `model` (placeholder-actor.js);
+// the forge bench borrows anvil, hammer and armour templates while the smith's shop is open.
+//
+// Lifetime: a story item is owned by its visual (the story's cast for the map visit, or Elena's fall)
+// and disposed with it. Forge templates are owned by the shop session (town-shop.js) and disposed
+// when the shop closes. Nothing here is kept per scene.
+import {TransformNode} from '@babylonjs/core/Meshes/transformNode.js';
+import {loadOwnedModel} from './owned-model.js';
+import {applyMonsterToon} from '../monster-toon.js';
+import {attachCharacterOutlines} from '../character-outlines.js';
+import {applyNpcLook} from '../npc-look.js';
+import {prepareModelShaders} from '../boss-shader-warmup.js';
+import {createBossPreparation} from '../boss-preparation.js';
+
+// outline: character-outlines.js hull profile (null: the forge bench draws its own ink).
+// pixels: on-screen ink width, residents use .4. Triangles and colour map: Docs/0.3/ASSETS.md.
+export const PROP_MODELS=Object.freeze({
+ 'halian-sword':Object.freeze({url:new URL('./models/props/halian-sword.glb',import.meta.url),outline:'sword',pixels:.35}),
+ 'halian-armor':Object.freeze({url:new URL('./models/props/halian-armor.glb',import.meta.url),outline:'scarecrow',pixels:.45}),
+ 'joachim-shroud':Object.freeze({url:new URL('./models/props/joachim-shroud.glb',import.meta.url),outline:'scarecrow',pixels:.5}),
+ 'inn-sign':Object.freeze({url:new URL('./models/props/inn-sign.glb',import.meta.url),outline:'scarecrow',pixels:.45}),
+ 'forge-anvil':Object.freeze({url:new URL('./models/props/forge-anvil.glb',import.meta.url),outline:null}),
+ 'forge-hammer':Object.freeze({url:new URL('./models/props/forge-hammer.glb',import.meta.url),outline:null}),
+ 'forge-leather-coat':Object.freeze({url:new URL('./models/props/forge-leather-coat.glb',import.meta.url),outline:null}),
+ 'forge-hunter-coat':Object.freeze({url:new URL('./models/props/forge-hunter-coat.glb',import.meta.url),outline:null}),
+ 'forge-guard-armor':Object.freeze({url:new URL('./models/props/forge-guard-armor.glb',import.meta.url),outline:null}),
+});
+
+// Loads one model with its look applied and, unless prepare is false, its programs built
+// (behind whatever cover the caller holds). The caller owns the returned asset.
+export async function loadPropModel(scene,id,{signal,load=loadOwnedModel,prepare=true,preparation}={}){
+ const spec=PROP_MODELS[id];if(!spec)throw new Error('Unknown prop model: '+id);
+ const asset=await load(scene,spec.url,{signal});
+ try{
+  for(const mesh of asset.meshes){mesh.isPickable=false;mesh.receiveShadows=false;}
+  applyMonsterToon(asset);
+  for(const mesh of asset.meshes)if(mesh.material)asset.own(mesh.material);
+  if(spec.outline)attachCharacterOutlines(asset,spec.outline);
+  applyNpcLook(asset,{outlinePixels:spec.pixels??0,interior:false,brightness:1.2});
+  if(prepare)await prepareModelShaders(asset,{preparation:preparation??createBossPreparation({scene,isCurrent:()=>!scene.isDisposed&&!signal?.aborted})});
+  return asset;
+ }catch(error){asset.dispose();throw error;}
+}
+
+// A story item drawn by its model (ACTOR_VISUALS entry with `model`). Same shape as a block
+// item: root, meshes, height, place, dispose, plus `settled` (the model stands there and its
+// programs are built; story.arrive keeps the arrival cover until then). A failed load shows
+// the block (fallback()) instead.
+export function createModelItemVisual(scene,key,id,spec,fallback,{load}={}){
+ const root=new TransformNode('v03-actor-'+id,scene),meshes=[],controller=new AbortController();
+ let asset=null,block=null,disposed=false;
+ const settled=loadPropModel(scene,spec.model,{signal:controller.signal,load}).then(model=>{
+  if(disposed){model.dispose();return;}
+  asset=model;for(const node of model.rootNodes)node.parent=root;meshes.push(...model.meshes);
+ },error=>{
+  if(disposed)return;
+  if(error?.name!=='AbortError')console.warn('[MoonForest 0.3] item model unavailable',key,error);
+  block=fallback();block.root.parent=root;meshes.push(...block.meshes);
+ });
+ return {
+  id,key,label:spec.label,placeholder:false,root,meshes,height:spec.box?.[1]??.3,settled,
+  place(x,y,z,yaw=0){root.position.set(x,y,z);root.rotation.y=yaw;root.computeWorldMatrix(true);},
+  dispose(){if(disposed)return;disposed=true;controller.abort();asset?.dispose();asset=null;block?.dispose();block=null;meshes.length=0;root.dispose();},
+ };
+}
+
+// Forge bench templates for one shop session: the anvil, the hammer and the three armour
+// pieces, each one mesh (geometry and material shared with the bench's copies). The bench
+// copies them; dispose() releases the session's models (the bench is dropped first).
+const FORGE_ARMOUR=Object.freeze({'leather-coat':'forge-leather-coat','hunter-coat':'forge-hunter-coat','guard-armor':'forge-guard-armor'});
+export function createForgeModels(scene,{load}={}){
+ const controller=new AbortController(),assets=[];let disposed=false;
+ const one=id=>loadPropModel(scene,id,{signal:controller.signal,load}).then(asset=>{
+  if(disposed){asset.dispose();return null;}
+  assets.push(asset);
+  const mesh=asset.meshes.find(m=>m.getTotalVertices?.()>0)??null;
+  if(mesh)mesh.setEnabled(false);// the template itself is never drawn
+  return mesh;
+ },error=>{if(error?.name!=='AbortError')console.warn('[MoonForest 0.3] forge model unavailable',id,error);return null;});
+ // settled/models: read without waiting once the loads are done (the bench is built at once then).
+ let settled=false,models=null;
+ const ready=Promise.all([one('forge-anvil'),one('forge-hammer'),...Object.values(FORGE_ARMOUR).map(one)]).then(([anvil,hammer,...armour])=>{
+  settled=true;models=disposed?null:{anvil,hammer,armor:Object.fromEntries(Object.keys(FORGE_ARMOUR).map((key,i)=>[key,armour[i]]))};return models;});
+ return {ready,get settled(){return settled;},get models(){return disposed?null:models;},
+  dispose(){if(disposed)return;disposed=true;models=null;controller.abort();for(const asset of assets)asset.dispose();assets.length=0;}};
+}

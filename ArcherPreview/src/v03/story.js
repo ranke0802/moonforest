@@ -23,7 +23,7 @@ import {createAuthoredPlacementNavigation} from '../authored-placement-runtime.j
 import {createWagonHorse} from './wagon-horse.js';
 import {horseRate} from './horse-gait.js';
 import {createWagonRig,tipQuaternion} from './wagon-rig.js';
-import {createWagonModel} from './wagon-model.js';
+import {createWagonModel,WAGON_SEAT} from './wagon-model.js';
 import {createSitPose} from './sit-pose.js';
 import {createLiePose,createCrouchPose,createPushPose} from './story-poses.js';
 import {layOnBack} from './bone-pose.js';
@@ -33,6 +33,7 @@ import {GREAT_ATTACK_SLOW,starfallGather} from './great-attack.js';
 import {pinScreenArea,unpinScreenArea} from './zoom-lod-pin.js';
 import {MapLoadLifetime,mapLoadAbortError} from '../map-load-lifetime.js';
 import {createElenaFight,ELENA_FIGHT} from './elena-fight.js';
+import {createSceneryItems} from './scenery-items.js';
 
 const TALK_RANGE=2.7,TALK_RANGE_SQ=TALK_RANGE*TALK_RANGE;
 // The kinds living in each plains den (spawn definition 'fox.r1' -> 'fox'; the alpha's kind is 'wolf').
@@ -124,7 +125,9 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  const waves=createWaveErrand({api,storage:()=>save.journey,hud,content,results:rows=>errandResults(rows),announce:(parts,summary)=>announceReward(parts,summary),refresh:()=>refreshErrands(),focus:id=>selectPage(id)});
  const cast=[];let mapId=null,near=null,started=false,talking=false,disposed=false;
  // The cast of castMap, settled when every member's model is on stage (cast-models.js).
- let castMap=null,castSettled=null;
+ let castMap=null,castSettled=null,scenery=null;
+ // The cast's models and the map's story scenery (scenery-items.js) settle together behind the arrival cover.
+ const settleCast=()=>Promise.allSettled([...cast.map(member=>member.visual.settled),scenery?.settled].filter(Boolean));
  // Tutorial state: sequential fight coaching and one-time tips (saved per slot).
  const TIP_KEY='v03-tips-v1',TIP_SECONDS=7.5;
  const HINT_SECONDS=40,coachState={index:0,moved:0,lastX:null,lastZ:null,alpha:null,shown:0,held:0},tips={seen:new Set(),queue:[],showing:null,left:0,step:null,engaged:false,yieldFor:0,questDoneWait:0};
@@ -690,7 +693,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   wagonHorse?.dispose();wagonHorse=null;wagonModel?.dispose();wagonModel=null;
   wagonMap=null;wagonScene=null;hiddenWagon=null;wagonRig.dispose();
  }
- function clearCast(keepWagon=false){clearCover();if(!keepWagon)clearWagon();endLift();resetDriver();stopRoute();clearBubble();thanks.done=false;driverMember=null;for(const member of cast)member.visual.dispose();cast.length=0;castMap=null;castSettled=null;near=null;hud.setPrompt(null);markers?.clear();markerMap=null;}
+ function clearCast(keepWagon=false){clearCover();if(!keepWagon)clearWagon();endLift();resetDriver();stopRoute();clearBubble();thanks.done=false;driverMember=null;for(const member of cast)member.visual.dispose();cast.length=0;scenery?.dispose();scenery=null;castMap=null;castSettled=null;near=null;hud.setPrompt(null);markers?.clear();markerMap=null;}
  function placeProps(id,signal){
   const props=(content.PROPS??[]).filter(prop=>prop.map===id);
   // The wolf's hiding place: a bush clump on open ground with a clear run to
@@ -767,7 +770,8 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
     const member=addMember(npc,world,scene,openingSignal);if(npc.id==='driver')driverMember=member;
    }catch(error){console.warn('[MoonForest 0.3] cast member unavailable',npc.id,error);}
   }
-  castMap=id;castSettled=Promise.allSettled(cast.map(member=>member.visual.settled).filter(Boolean));
+  scenery?.dispose();scenery=createSceneryItems(scene,id,{heightAt:(x,z)=>world.terrain?.heightAt?.(x,z)??0});
+  castMap=id;castSettled=settleCast();
  }
  // Forest clues (NPCS clue, M07): one appears when its step starts waiting on it and goes
  // once it has been looked at. Map-scoped like the rest of the cast (clearCast disposes them).
@@ -816,7 +820,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    const {npc,x,z}=driverMember;
    driverMember.visual=createVisual(currentScene,npc.visual,{id:npc.id,requireModel:true});
    driverMember.visual.place(x,heightAt(x,z),z,npc.yaw??0);owner.needsDriver=false;
-   castSettled=Promise.allSettled(cast.map(member=>member.visual.settled).filter(Boolean));
+   castSettled=settleCast();
   }
   const lifetime=new MapLoadLifetime({signal:owner.controller.signal,stage:'opening-cast'});
   const checkVisit=()=>{
@@ -1256,9 +1260,10 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    const clip=now<SCENE.attack?(speed>.06?'Horse_Walk':'Horse_Idle'):now<SCENE.lunge?'Horse_Nervous':now<SCENE.tipStart?'Horse_Rear':now<SCENE.tipStart+1.7?'Horse_Fall':'Horse_Down';
    wagonHorse.play(clip);if(clip==='Horse_Walk')wagonHorse.speed?.(horseRate(clip,speed));
   }
-  // The driver rides on the bench, then is thrown clear by the fall.
-  if(now<SCENE.tipStart){const x=W0.x+fx*1.25,z=W0.z+fz*1.25;scene.driver.x=x;scene.driver.z=z;scene.driver.visual.place(x,ground+1.05,z,P.yaw);}
-  else if(!scene.thrown){scene.thrown=true;if(!layDriver(scene.driver,'thrown')){scene.driver.x=P.D.x;scene.driver.z=P.D.z;scene.driver.visual.place(P.D.x,heightAt(P.D.x,P.D.z),P.D.z,Math.atan2(P.charge.x-P.D.x,P.charge.z-P.D.z));}}
+  // The driver rides seated on the bench (2026-12-02, user: he stood on the wagon; the coachman's seated
+  // clip, feet on the footboard), then is thrown clear by the fall.
+  if(now<SCENE.tipStart){const F=WAGON_SEAT.feet,x=W0.x+fx*F[2],z=W0.z+fz*F[2];scene.driver.x=x;scene.driver.z=z;scene.driver.visual.hold?.('Sit_Ride',0);scene.driver.visual.place(x,ground+F[1],z,P.yaw);}
+  else if(!scene.thrown){scene.thrown=true;if(!layDriver(scene.driver,'thrown')){scene.driver.visual.hold?.(null);scene.driver.x=P.D.x;scene.driver.z=P.D.z;scene.driver.visual.place(P.D.x,heightAt(P.D.x,P.D.z),P.D.z,Math.atan2(P.charge.x-P.D.x,P.charge.z-P.D.z));}}
   // The warrior: asleep in the bed, sits up after the scream, thrown out in the fall.
   if(player&&now<SCENE.tipStart){
    // Asleep with the head down; after the scream he looks up (still seated until the fall).
@@ -1436,9 +1441,9 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  // he sits up and gets to his feet. His place in the data (NPCS) is where his
  // hips lie and where he stands afterwards.
  // head: which way his head points, [along the wagon's heading, to its fall side].
- const DRIVER_DOWN=Object.freeze({hips:.13,bench:[0,1.05,1.25],throwSeconds:1.4,leave:[.15,.5],turn:[.5,.6],travel:[.15,.8],loosen:[.4,.6],slide:[.85,.5,.3],arc:.2,sitSeconds:.9,crouchSeconds:.7,standSeconds:.8,head:[.8,.6]});
+ const DRIVER_DOWN=Object.freeze({hips:.13,bench:WAGON_SEAT.feet,throwSeconds:1.4,leave:[.15,.5],turn:[.5,.6],travel:[.15,.8],loosen:[.4,.6],slide:[.85,.5,.3],arc:.2,sitSeconds:.9,crouchSeconds:.7,standSeconds:.8,head:[.8,.6]});
  const fallen={state:'up',time:0,stir:0,groan:0,member:null,lie:null,sit:null,crouch:null,ankle:0,headYaw:0,hipUp:0,at:{x:0,z:0},dir:{x:0,z:0},bench:new Vector3(),upQ:new Quaternion(),sideQ:new Quaternion(),lieQ:new Quaternion(),freeQ:new Quaternion()};
- function resetDriver(){if(fallen.member){try{fallen.member.visual.overlay?.(null);}catch{}}fallen.state='up';fallen.time=0;fallen.stir=0;fallen.groan=0;fallen.member=null;fallen.lie=null;fallen.sit=null;fallen.crouch=null;}
+ function resetDriver(){if(fallen.member){try{fallen.member.visual.overlay?.(null);fallen.member.visual.hold?.(null);}catch{}}fallen.state='up';fallen.time=0;fallen.stir=0;fallen.groan=0;fallen.member=null;fallen.lie=null;fallen.sit=null;fallen.crouch=null;}
  const span=(time,row)=>ease((time-row[0])/row[1]);
  function driverOverlay(root,asset,dt){
   const F=fallen,D=DRIVER_DOWN;if(F.state==='up'||!root.rotationQuaternion)return;
@@ -1459,7 +1464,8 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    // He comes down short of his place and slides the rest.
    const short=(1-ease((time-D.slide[0])/D.slide[1]))*D.slide[2],lx=at.x-F.dir.x*short,lz=at.z-F.dir.z*short;
    hx=F.bench.x+(lx-F.bench.x)*k;hz=F.bench.z+(lz-F.bench.z)*k;hy=F.bench.y+(hy-F.bench.y)*k+Math.sin(k*Math.PI)*D.arc;
-   if(time>=D.throwSeconds)F.state='down';
+   // Down: the seated clip under the throw lets go (the lying pose covers the body by now).
+   if(time>=D.throwSeconds){F.state='down';F.member?.visual.hold?.(null);}
   }else{
    // Up again: he sits up, gets his legs under him, then stands.
    if(F.state==='rising'){const a=ease(time/D.sitSeconds),b=ease((time-D.sitSeconds)/D.crouchSeconds),c=ease((time-D.sitSeconds-D.crouchSeconds)/D.standSeconds);lie=1-a;sit=a*(1-b);crouch=b*(1-c);stand=c;}
@@ -1487,8 +1493,11 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  function layDriver(member,state){
   const prop=openingWagon();if(!member?.visual?.overlay||!prop)return false;
   const yaw=prop.yaw??0,fx=Math.sin(yaw),fz=Math.cos(yaw),sx=Math.cos(yaw)*WAGON_FALL,sz=-Math.sin(yaw)*WAGON_FALL,H=DRIVER_DOWN.head,B=DRIVER_DOWN.bench;
+  // Thrown from the bench seated, he keeps the seated clip under the throw; his hips start at the seat.
+  const seated=state==='thrown'?member.visual.holding??null:null,height=member.visual.height??1.7;
   resetDriver();
-  fallen.member=member;fallen.state=state;fallen.time=0;fallen.at.x=member.npc.x;fallen.at.z=member.npc.z;fallen.hipUp=.95*(member.visual.height??1.7)/1.85;
+  fallen.member=member;fallen.state=state;fallen.time=0;fallen.at.x=member.npc.x;fallen.at.z=member.npc.z;fallen.hipUp=seated?WAGON_SEAT.hips*height/WAGON_SEAT.height:.95*height/1.85;
+  if(seated)member.visual.hold(seated,0);
   fallen.headYaw=Math.atan2(fx*H[0]+sx*H[1],fz*H[0]+sz*H[1]);layOnBack(fallen.lieQ,fallen.headYaw);
   tipQuaternion(fallen.sideQ,yaw,WAGON_FALL,Math.PI/2);
   Quaternion.RotationYawPitchRollToRef(state==='thrown'?yaw:fallen.headYaw+Math.PI,0,0,fallen.upQ);

@@ -9,7 +9,14 @@ import {loadOwnedModel} from './owned-model.js';
 import {attachCharacterOutlines} from '../character-outlines.js';
 import {applyMonsterToon} from '../monster-toon.js';
 
-const MODEL=new URL('./models/covered-wagon-shafts.glb',import.meta.url);
+// 2026-12-02 (user: the driver stood on the wagon): covered-wagon-shafts.glb with a driver's bench,
+// its side boards and a footboard added in front of the front wall (84 triangles, the wagon's own
+// atlas: a plain wood patch), built by the 2026-12-02 seat script; the wagon's shape is unchanged.
+const MODEL=new URL('./models/covered-wagon-seat.glb',import.meta.url);
+// Where the seated driver goes, in the root's frame (heading +Z): his feet on the footboard (y .92),
+// the bench top at 1.36, his back at the front wall (z 1.13). hips: the seated clip's hip height over
+// the feet for a 1.73 m driver (Sit_Ride, coachman.glb), scaled by the actor's height.
+export const WAGON_SEAT=Object.freeze({feet:Object.freeze([0,.94,1.34]),hips:.614,height:1.73});
 // The wagon's heading is the root's local +Z. The world is right-handed, so the
 // glTF loader does not mirror the model: its front (shafts) needs +PI/2 here
 // (-PI/2 put the shafts behind, away from the horse; 2026-11-19 user video).

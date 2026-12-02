@@ -12,6 +12,7 @@ import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {CreateBoxVertexData} from '@babylonjs/core/Meshes/Builders/boxBuilder.js';
 import {CreateCylinderVertexData} from '@babylonjs/core/Meshes/Builders/cylinderBuilder.js';
 import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData.js';
+import {createModelItemVisual} from './prop-models.js';
 
 export const ACTOR_VISUALS=Object.freeze({
  smith:{label:'대장장이',color:'#8c5743',height:1.75},
@@ -22,20 +23,21 @@ export const ACTOR_VISUALS=Object.freeze({
  youth:{label:'제프리',color:'#7fa3c4',height:1.75},
  chief:{label:'촌장',color:'#8d8d93',height:1.68},
  'chief-son':{label:'할리안',color:'#8a3b3b',height:1.8},
+ 'apprentice-elena':{label:'견습 성녀 엘레나',color:'#d8cfc0',height:1.65},
  joachim:{label:'요아힘',color:'#3f6fb5',height:1.82},
  vivian:{label:'비비앙',color:'#7a4fb0',height:1.65},
  hobgoblin:{label:'홉고블린',color:'#4f7d3a',height:2.6,width:1.2},
  ghoul:{label:'구울 전사',color:'#6f8073',height:1.9},
  // Forest clues (chapter1 NPCS clue, 2026-11-27): one flat box each, box = [width,height,depth].
- // Replace with the item models listed in Docs/0.3/ASSETS.md when they exist.
+ // `model` (prop-models.js, 2026-12-02): the item's model; the box stays as its load-failure stand-in.
  'clue-poison':{label:'고블린의 약병',color:'#6b4f8a',box:[.22,.32,.22]},
- 'clue-sword':{label:'할리안의 검',color:'#c9c2b0',box:[1.05,.07,.16]},
- 'clue-armor':{label:'할리안의 갑옷',color:'#7a5232',box:[.62,.22,.46]},
+ 'clue-sword':{label:'할리안의 검',color:'#c9c2b0',box:[1.05,.07,.16],model:'halian-sword'},
+ 'clue-armor':{label:'할리안의 갑옷',color:'#7a5232',box:[.62,.22,.46],model:'halian-armor'},
  'clue-cave':{label:'동굴로 이어진 흔적',color:'#3b2b4a',box:[1.1,.03,.6]},
  // Elena's fall (elena-fight.js, 2026-11-29): the rift Vivian steps out of, and Joachim's body wrapped in
  // a clean cloth. Replace with the effect and model listed in Docs/0.3/ASSETS.md when they exist.
  rift:{label:'공간의 틈',color:'#a06bff',box:[.22,2.6,.06]},
- 'joachim-shroud':{label:'천에 싸인 요아힘',color:'#d9d3c3',box:[1.75,.3,.5]},
+ 'joachim-shroud':{label:'천에 싸인 요아힘',color:'#d9d3c3',box:[1.75,.3,.5],model:'joachim-shroud'},
 });
 const caches=new WeakMap();
 function materialFor(scene,hex,lift){
@@ -90,6 +92,7 @@ function createItemVisual(scene,key,id,spec){
 }
 export function createActorVisual(scene,key,{id=key}={}){
  const spec=ACTOR_VISUALS[key]??{label:key,color:'#999999',height:1.7};
+ if(spec.model)return createModelItemVisual(scene,key,id,spec,()=>createItemVisual(scene,key,id,spec));
  if(spec.box)return createItemVisual(scene,key,id,spec);
  const height=spec.height??1.7,width=spec.width??.56,head=Math.min(.34,height*.2),body=height-head;
  const root=new TransformNode('v03-actor-'+id,scene);

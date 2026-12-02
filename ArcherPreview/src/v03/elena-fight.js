@@ -556,8 +556,10 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
    made.vivian??=prepareVivian(made);
    made.shroud=createActorVisual(fxScene,'joachim-shroud',{id:'elena-fall-joachim-shroud'});
    shown(made.shroud,false);
-   const cloth=made.shroud.meshes[0];
-   return fxReady=Promise.all([made.arms.prepare(),made.rift.prepare(),made.vivian.settled,cloth.material.forceCompilationAsync(cloth)]).then(()=>true,()=>false);
+   // The shroud model (prop-models.js) settles once it is loaded and its programs are built; the
+   // block stand-in has no `settled` and compiles its one material here.
+   const cloth=made.shroud.meshes[0],shroudReady=made.shroud.settled??cloth?.material?.forceCompilationAsync(cloth);
+   return fxReady=Promise.all([made.arms.prepare(),made.rift.prepare(),made.vivian.settled,shroudReady]).then(()=>true,()=>false);
   },
   // story.js: the entrance talk is about to play (true: this cut frames it).
   beginIntro(){

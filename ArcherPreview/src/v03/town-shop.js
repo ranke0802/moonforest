@@ -4,6 +4,7 @@ import {t} from './i18n.js';
 import {townEquipmentIcon,townItemIcon} from './town-item-art.js';
 import {createForgeRing} from './forge-ring.js';
 import {createForgeBench} from './forge-bench.js';
+import {createForgeModels} from './prop-models.js';
 import {forgeSound} from './forge-sound.js';
 import {reducedMotion} from './accessibility.js';
 
@@ -20,6 +21,9 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
  let nextService=null;
  function askSmith(){nextService='smithing';dialog.close();}
  let bench=null,benchFor=null,benchCanvas=null,benchTicket=0,benchPending=false;
+ // The bench's anvil, hammer and armour models for this shop session (prop-models.js): loaded with the
+ // first bench, released when the shop closes (finish). Until they are ready the 2D bench shows.
+ let forgeModels=null,forgeScene=null;
  // The last trade (U25, 2026-11-29): the next render shows what changed (gold delta, a pop on the receipt).
  let shownGold=null,traded=null;
  const element=(tag,text)=>{const node=doc.createElement(tag);if(text!==undefined)node.textContent=text;return node;};
@@ -35,7 +39,7 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
  // The bar under the list: what the chosen quantities come to, and the one button.
  const bar=element('footer'),sum=element('strong'),act=element('button');
  bar.className='mf-shop-bar';act.type='button';act.className='mf-shop-act';act.onclick=()=>commit();bar.append(sum,act);
- function finish(){stop();endForge();dropBench();if(relockTimer)win.clearTimeout(relockTimer);relockTimer=0;dialog.style.height='';delete root.dataset.forgeStale;current=null;onPause();resolveClose?.(nextService);resolveClose=null;nextService=null;}
+ function finish(){stop();endForge();dropBench();forgeModels?.dispose();forgeModels=null;forgeScene=null;if(relockTimer)win.clearTimeout(relockTimer);relockTimer=0;dialog.style.height='';delete root.dataset.forgeStale;current=null;onPause();resolveClose?.(nextService);resolveClose=null;nextService=null;}
  dialog.addEventListener('close',finish);
  // U50 (2026-11-29): one height for the three tabs, so the bottom button stays put when the
  // player changes tab. Measured when the shop opens and after the window is resized (layout
@@ -298,17 +302,29 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   try{place=stage?.();}catch{place=null;}
   if(!place)return;
   const ticket=++benchTicket;benchFor=id;
-  const make=piece=>{
+  warmForgeModels(place);
+  const make=(piece,models=null)=>{
    if(ticket!==benchTicket||benchFor!==id){if(!piece?.mesh)piece?.dispose?.();return;}
    benchPending=false;
    try{
-    bench=createForgeBench({scene:place.scene,camera:place.camera,canvas:place.canvas,piece,itemId:id,warriorMeshes:place.warriorMeshes,slot:TOWN_ITEMS[id].slot,reduced:reducedMotion});
+    bench=createForgeBench({scene:place.scene,camera:place.camera,canvas:place.canvas,piece,itemId:id,warriorMeshes:place.warriorMeshes,slot:TOWN_ITEMS[id].slot,reduced:reducedMotion,models});
     benchCanvas=place.canvas;void bench.warm();
     if(forging?.id===id){bench.reset();layoutBench();}
    }catch(error){if(!piece?.mesh)piece?.dispose?.();console.warn('[Forge bench] 3D bench unavailable',error);bench=null;benchFor=null;}
   };
   let piece=null;try{piece=place.piece?.(id)??null;}catch{piece=null;}
-  if(typeof piece?.then==='function'){benchPending=true;piece.then(make,()=>make(null));}else make(piece);
+  // Models loaded (or none to load) and the piece at hand: the bench is built now, as before the models.
+  const waiting=typeof piece?.then==='function',modelsLater=forgeModels&&!forgeModels.settled;
+  if(!waiting&&!modelsLater){make(piece,forgeModels?.models??null);return;}
+  const pieceReady=waiting?piece.then(value=>value,()=>null):Promise.resolve(piece);
+  benchPending=true;
+  void Promise.all([pieceReady,modelsLater?forgeModels.ready.catch(()=>null):forgeModels?.models??null]).then(([value,models])=>make(value,models));
+ }
+ // The smith's anvil, hammer and armour models (prop-models.js) start loading when his shop opens, so the
+ // bench rarely waits for them; one set per shop session and scene, released by finish().
+ function warmForgeModels(place){
+  if(!place?.scene||forgeScene===place.scene)return;
+  forgeModels?.dispose();forgeModels=createForgeModels(place.scene);forgeScene=place.scene;
  }
  function showFlat(){
   const f=forging;if(f){f.flat=true;f.area.classList.add('is-flat');}
@@ -436,6 +452,7 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
  // view: 'shop' (buy, sell, make) or 'forge' (the smith's bench).
  return {get open(){return dialog.open;},get forging(){return !!forging;},show(shop,view='shop'){
   if(!STOCK[shop]||dialog.open)return Promise.resolve();
+  if(shop==='smith'){let place=null;try{place=stage?.();}catch{place=null;}warmForgeModels(place);}
   nextService=null;current=shop;mode=view==='forge'&&shop==='smith'?'forge':'shop';tab=view==='make'&&shop==='smith'?'make':'buy';cart={};cursor=0;smithTarget=null;receipt.textContent='';shownGold=null;traded=null;receipt.classList.remove('is-done');dialog.style.height='';render();dialog.showModal();onPause();
   if(mode==='shop'){lockHeight();focusList();}
   return new Promise(res=>{resolveClose=res;});

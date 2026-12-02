@@ -75,7 +75,9 @@ function additive(scene,name){
 
 // scene, camera: the game's. canvas: its canvas. piece: {mesh} the worn mesh to copy, or null.
 // slot: 'sword' | 'shield' | 'armor'. reduced: () => reduced motion.
-export function createForgeBench({scene,camera,canvas,piece=null,itemId=null,warriorMeshes=[],slot='sword',reduced=()=>false,random=Math.random}){
+// models (optional, prop-models.js createForgeModels): {anvil, hammer, armor:{[itemId]}} template meshes
+// in the same frames as forgeModel's; the bench draws copies that share their geometry and material.
+export function createForgeBench({scene,camera,canvas,piece=null,itemId=null,warriorMeshes=[],slot='sword',reduced=()=>false,random=Math.random,models=null}){
  if(!scene||!camera||!canvas||scene.isDisposed)throw new Error('forge bench: no scene');
  const engine=scene.getEngine(),meshes=[],nodes=[],owned=[];
  const root=new TransformNode('v03-forge-bench',scene);root.rotationQuaternion=new Quaternion();nodes.push(root);
@@ -87,7 +89,12 @@ export function createForgeBench({scene,camera,canvas,piece=null,itemId=null,war
   shell.sideOrientation=body.sideOrientation;shell.parent=body;
   return shell;
  }
- const anvil=keep(forgeModel(scene,'anvil'));anvil.parent=root;outlined(anvil);
+ // A copy of a loaded template (the shop session keeps the template and its geometry and material).
+ function copyOf(template,name){
+  const mesh=new Mesh(name,scene);template.geometry.applyToMesh(mesh);mesh.material=template.material;
+  mesh.sideOrientation=template.sideOrientation;mesh.metadata={...template.metadata};return mesh;
+ }
+ const anvil=keep(models?.anvil?copyOf(models.anvil,'v03-forge-anvil'):forgeModel(scene,'anvil'));anvil.parent=root;outlined(anvil);
  // The piece: a copy of the worn surface and its ink shell, or a stand-in block.
  const holder=new TransformNode('v03-forge-piece',scene);holder.parent=root;nodes.push(holder);
  let surface,ink=null;
@@ -104,7 +111,7 @@ export function createForgeBench({scene,camera,canvas,piece=null,itemId=null,war
   surface=keep(new Mesh('v03-forge-piece-surface',scene));piece.geometry.applyToMesh(surface);surface.material=piece.material;
   if(piece.sideOrientation!=null)surface.sideOrientation=piece.sideOrientation;surface.metadata={...piece.metadata};
   if(piece.ink){ink=keep(new Mesh('v03-forge-piece-ink',scene));piece.geometry.applyToMesh(ink);ink.material=piece.ink.material;ink.sideOrientation=piece.ink.sideOrientation;ink.metadata={...piece.ink.metadata};ink.parent=surface;}
- }else if(slot==='armor')surface=keep(forgeModel(scene,itemId??'leather-coat'));
+ }else if(slot==='armor'){const armour=models?.armor?.[itemId??'leather-coat'];surface=keep(armour?copyOf(armour,'v03-forge-armor'):forgeModel(scene,itemId??'leather-coat'));}
  else surface=own(createPropVisual(scene,slot==='shield'?'forge-shield':slot==='armor'?'forge-armor':'forge-blade'));
  surface.parent=holder;if(!ink)ink=outlined(surface);
  // Lay it flat: length along +x (grip to the left hand), thickness up, centred on the face.
@@ -135,7 +142,7 @@ export function createForgeBench({scene,camera,canvas,piece=null,itemId=null,war
   const w=strike.subtract(elbow).normalize(),zw=Vector3.Cross(w,Vector3.Up()).normalize(),vw=Vector3.Cross(zw,w);
   aim.rotationQuaternion=Quaternion.RotationQuaternionFromAxis(w,vw,zw).multiply(Quaternion.RotationQuaternionFromAxis(u,v,z).conjugate());
  }
- const hammer=keep(forgeModel(scene,'hammer'));hammer.parent=swing;outlined(hammer);
+ const hammer=keep(models?.hammer?copyOf(models.hammer,'v03-forge-hammer'):forgeModel(scene,'hammer'));hammer.parent=swing;outlined(hammer);
  for(const mesh of benchArm(warriorMeshes,'Right',swing,new Vector3(-.41,0,0),Vector3.Right(),Vector3.Up()))outlined(keep(mesh));
  // Which way of the swing raises the head (checked, not assumed).
  swing.rotation.z=.2;root.computeWorldMatrix(true);aim.computeWorldMatrix(true);swing.computeWorldMatrix(true);

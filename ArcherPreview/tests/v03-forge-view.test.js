@@ -211,6 +211,8 @@ test('the 3D bench uses the game scene: the worn piece, hands, hammer and anvil 
   const h=forge({stage,before:window=>{restore=rects(window,{left:300,top:60,width:700,height:560,right:1000,bottom:620},reads);}});
   try{
    const bench=()=>scene.meshes.filter(m=>m.name.startsWith('v03-'));
+   // The smith's models load when his shop opens (here they cannot: no files in Node) and the bench waits for them.
+   for(let i=0;i<50&&!bench().length;i++)await new Promise(done=>setImmediate(done));
    assert.equal(bench().filter(m=>m.metadata?.moonforestOutline).length,3,'the anvil, equipped piece and hammer have ink shells');
    assert.ok(bench().every(m=>m.layerMask===FORGE_LAYER&&!m.isPickable),'never in the world render or picking');
    assert.equal(bench().find(m=>m.name==='v03-forge-piece-surface').geometry,sword.geometry,'the worn geometry, shared');

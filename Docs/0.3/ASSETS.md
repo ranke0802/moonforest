@@ -14,6 +14,25 @@
 | 단서 | `clue-journal`, `clue-bandage`, `clue-satchel`, `memory-locket`, `contaminated-vial` |
 | 맵 | 마을, 대평원, 마물의 숲, 마녀의 동굴 |
 
+## 2026-12-02 수령·적용 (인물 Tripo, 도구 Meshy 스마트 메시, 원화 2026-12-02 v1)
+
+모두 색상 한 장만 KTX2(UASTC, 밉맵), 형상·애니메이션은 Meshopt(무손실). 카툰 칠(PBR 끔)과 모델별 외곽선. GPU는 UASTC 추정치(1024 ≈ 1.4MB, 2048 ≈ 5.6MB).
+
+| 모델 | 파일 | 삼각형 | 텍스처 | 쓰는 곳 · 수명 |
+|---|---|---|---|---|
+| 할리안의 검 | `src/v03/models/props/halian-sword.glb` | 2,501 | 1024 | 숲 증거 `clue-sword` (출연진, 방문 단위) · 외곽선 sword |
+| 할리안의 가죽 갑옷 | `props/halian-armor.glb` | 3,190 (원본 18,778 감면) | 1024 | 숲 증거 `clue-armor` · 외곽선 scarecrow |
+| 흰 천에 싸인 요아힘 | `props/joachim-shroud.glb` | 5,000 (원본 18,922 감면) | 1024 | M08 결말 `joachim-shroud` (엘레나의 쓰러짐 연출 수명) |
+| 여관 간판 | `props/inn-sign.glb` | 919 | 2048 (사용자: 원본 그대로) | 마을 여관 동쪽 벽(`scenery-items.js`, 마을 출연진과 함께 해제) |
+| 대장간 모루·망치 | `props/forge-anvil.glb`·`forge-hammer.glb` | 3,996 · 1,134 | 1024 · 512 | 단련 화면(대장장이 상점을 열 때 불러와 닫을 때 해제) |
+| 단련용 갑옷 3종 | `props/forge-leather-coat.glb`·`forge-hunter-coat.glb`·`forge-guard-armor.glb` | 3,641 · 4,244 · 5,199 | 1024 | 단련 화면(착용하지 않은 갑옷) |
+| 마부 | `src/v03/models/coachman.glb` | 19,156 | 2048 | 오프닝·대평원 `driver` (`cast-direct.js`). 클립 5개: Idle_11→Idle_Stand, Walking→Casual_Walk, Idle→Stand_and_Chat, Personalized_Gesture→Talk_with_Hands_Open, Seated_Fist_Pump→Sit_Ride |
+| 할리안 | `src/v03/models/halian.glb` | 19,438 (원본 그대로, 18k 기준보다 8% 많음) | 2048 | `chief-son` 등록(지금 쓰는 장면 없음, 회상용). 클립 18개, 기본 3개만 이름 변경 |
+| 견습 성녀 엘레나 | `src/v03/models/apprentice-elena.glb` | 22,814 | 2048 | `apprentice-elena` 등록. 회상과 2장 플레이어블(2026-12-02 사용자 결정). 클립 15개 |
+| 마차 마부석 | `src/v03/models/covered-wagon-seat.glb` | +84 (의자·옆판·발판·받침) | 마차 아틀라스 그대로(JPG 1024) | 오프닝 마차. 원본 `covered-wagon-shafts.glb`는 보존(더 이상 참조하지 않음) |
+
+원본은 사용자가 2026-12-02 대화로 전달한 Tripo·Meshy GLB(사용자 보관본 기준). 침대·식탁·Meshy 갑옷 예비안은 게임에 넣지 않았다(실내 장면 없음).
+
 ## 임시 블록으로 진행 (모델이 오면 교체)
 
 `src/v03/placeholder-actor.js`에 등록한다. 블록은 역할별 색과 머리 위 이름표를 갖는다.

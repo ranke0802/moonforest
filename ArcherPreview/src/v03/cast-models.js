@@ -13,16 +13,17 @@ import {CAST_ENTRIES} from './cast-catalog.js';
 import {AmbientView} from '../ambient-view.js';
 import {createSeatedInstructor} from './seated-instructor.js';
 import {withResidentFaceRig} from './resident-face-models.js';
+import {DIRECT_CAST,createDirectCastWorld} from './cast-direct.js';
 
+// The driver (coachman), Halian (chief-son) and young Elena have models of their own (cast-direct.js,
+// 2026-12-02); they used to borrow the blacksmith and the vigilante sheets.
 export const CAST_MODELS=Object.freeze({
- driver:'moonforest-tripo-blacksmith',
  smith:'moonforest-resident2-blacksmith',
  innkeeper:'moonforest-tripo-farmer',
  elder:'moonforest-tripo-elder-woman',
  herbalist:'moonforest-tripo-herbalist',
  youth:'moonforest-tripo-youth',
  chief:'moonforest-tripo-merchant',
- 'chief-son':'moonforest-tripo-vigilante',
 });
 const MODEL_HEIGHT=1.85,IDLE='Idle_Stand',GAZE_IN=.35,GAZE_OUT=.8,GAZE_LINGER=1.2,EYE_HEIGHT=1.45;
 // Living cast (2026-11-19, user: NPCs stood frozen): idle fidgets, a short
@@ -71,7 +72,8 @@ function createGaze(asset){
  return {apply(target,weight){if(weight<=0)return;aim(neck,target,weight*.85,.42,.14);aim(head,target,weight*.25,.12,.08);}};
 }
 
-export function createCastVisuals({getWorld,fallback=createActorVisual,loadRuntime,now=()=>performance.now()}={}){
+// direct: options for cast-direct.js models ({load, initializeDecoders}; tests).
+export function createCastVisuals({getWorld,fallback=createActorVisual,loadRuntime,now=()=>performance.now(),direct:directOptions={}}={}){
  let runtime=null,runtimeScene=null,serial=0,observer=null,last=0;
  const actors=new Set();
  const view=new AmbientView();
@@ -85,26 +87,33 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
  });
  function ensure(){
   const world=getWorld();
-  if(!runtime||runtimeScene!==world.scene){
-   observer?.remove?.();observer=null;runtimeScene=world.scene;
-   const loading=runtime=Promise.resolve().then(()=>load(world));
-   loading.catch(()=>{if(runtime===loading)runtime=null;});
-   const scene=world.scene;last=0;
-   observer=scene.onBeforeRenderObservable.add(()=>{const t=now(),dt=last?Math.min(.1,Math.max(0,(t-last)/1000)):0;last=t;view.prepare(world);for(const actor of actors)actor.tick(dt);});
-   observer.remove=()=>scene.onBeforeRenderObservable.remove(observer);
-  }
+  watchScene(world);
+  if(!runtime){const loading=runtime=Promise.resolve().then(()=>load(world));loading.catch(()=>{if(runtime===loading)runtime=null;});}
   return runtime;
+ }
+ // The per-frame tick of this scene's actors (shared runtime or not); a new scene drops the old runtime.
+ function watchScene(world){
+  if(observer&&runtimeScene===world.scene)return;
+  observer?.remove?.();observer=null;runtimeScene=world.scene;runtime=null;
+  const scene=world.scene;last=0;
+  observer=scene.onBeforeRenderObservable.add(()=>{const t=now(),dt=last?Math.min(.1,Math.max(0,(t-last)/1000)):0;last=t;view.prepare(world);for(const actor of actors)actor.tick(dt);});
+  observer.remove=()=>scene.onBeforeRenderObservable.remove(observer);
  }
  function create(scene,key,{id=key,requireModel=false}={}){
   if(key==='sword-instructor')return createSeatedInstructor(scene);
-  const assetId=CAST_MODELS[key];
+  // A role with a model of its own (cast-direct.js) loads it per actor; the rest share the NPC runtime.
+  const direct=DIRECT_CAST[key]??null,assetId=direct?.id??CAST_MODELS[key];
   if(!assetId)return fallback(scene,key,{id});
-  const spec=ACTOR_VISUALS[key]??{label:key,height:1.7},scale=(spec.height??1.7)/MODEL_HEIGHT;
+  const spec=ACTOR_VISUALS[key]??{label:key,height:1.7},scale=(spec.height??1.7)/(direct?.height??MODEL_HEIGHT);
+  let directWorld=null;
   const instanceId=`v03-cast-${String(id).replace(/[^A-Za-z0-9._:-]/g,'-')}-${++serial}`;
   let pose=null,ready=false,disposed=false,npc=null,block=null,wake=null,overlay=null,overlayEvery=0;
   let clock=Math.random()*4,watch=null,gaze=null,gazeWeight=0,releaseAt=0,time=0,pending=0;const eye=new Vector3();
   const stagger=(serial*.61803398875)%1;
   let sleeping=false,hiddenInterval=0,scriptedWalk=false;
+  // A held pose (hold()): one clip at one time, sampled once; the story moves the root (the driver on the
+  // wagon bench). An overlay still runs over it. heldSample is the sampler's input, reused.
+  let held=null,heldSampled=false;const heldSample=[{clipId:IDLE,time:0,weight:1}];
   const transform=()=>({position:pose.position,rotation:quatY(pose.yaw),scale});
   // A failed load (often a transient abort while a map trip settles) shows the
   // block for now and retries; a later success replaces the block with the
@@ -188,11 +197,18 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
     dt=(sleeping||hidden)?pending:Math.min(.25,pending);pending=0;sleeping=hidden;
     time+=dt;clock+=dt;
     // A story pose owns the body (see overlay): no strolling, fidgets or gaze under it.
-    if(overlay){if(live.clip!==IDLE)play(record,IDLE);live.mode='idle';live.gestureLeft=0;}else behave(record,dt);
+    const holding=held&&length(record,held.clip)>0;
+    if(overlay||holding){if(!holding&&live.clip!==IDLE)play(record,IDLE);live.mode='idle';live.gestureLeft=0;}else behave(record,dt);
     live.clipTime+=live.mode==='walk'&&live.walkYaw!==null?dt*live.walkSpeed/WALK_SPEED:dt;live.fromTime+=dt;live.fade=Math.max(0,live.fade-dt);
     if(hidden){
      hiddenInterval=live.mode==='walk' ? .5 : 1;
      gazeWeight=Math.max(0,gazeWeight-dt/GAZE_OUT);
+     return;
+    }
+    if(holding){
+     if(!heldSampled||overlay){record.clipId=held.clip;record.clock=clock;record.loop=false;try{record.sampler.sample(heldSample,clock);}catch{return;}heldSampled=true;}
+     apply(record);
+     if(overlay){try{const every=overlay(record.encounter.actor,record.encounter.asset,dt);overlayEvery=typeof every==='number'?every:0;}catch(error){overlay=null;console.warn('[MoonForest 0.3] cast pose stopped',error);}}
      return;
     }
     const cur=length(record,live.clip)||4,w=live.fade>0?1-live.fade/FADE:1;
@@ -211,7 +227,8 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    },
   };
   let pendingSpawn=null;
-  const spawn=()=>pendingSpawn??=ensure().then(async world=>{
+  const runtimeFor=()=>direct?Promise.resolve().then(()=>{const world=getWorld();watchScene(world);return directWorld??=createDirectCastWorld(world,direct,directOptions);}):ensure();
+  const spawn=()=>pendingSpawn??=runtimeFor().then(async world=>{
    npc=world;if(disposed)return;if(!pose)await new Promise(resolve=>{wake=resolve;});
    if(disposed)return;
    try{world.remove(instanceId,{persist:false});}catch{}
@@ -250,7 +267,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
     if(sleeping)actor.tick(0,true);
     live.route=via?.length?[...via,{x,z}]:null;live.routeIndex=0;
     const first=live.route?.[0];
-    scriptedWalk=true;live.walkSpeed=speed;live.target.x=first?.x??x;live.target.z=first?.z??z;live.walkYaw=yaw;
+    held=null;heldSampled=false;scriptedWalk=true;live.walkSpeed=speed;live.target.x=first?.x??x;live.target.z=first?.z??z;live.walkYaw=yaw;
     live.walkHeight=heightAt;live.mode='walk';live.next=20;live.gestureLeft=0;
     const record=npc?.get?.(instanceId);if(record?.ready)play(record,WALK);else live.clip=WALK;
    },
@@ -261,6 +278,15 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    // the seconds until it needs to run again (a slow pose: 1/30), else it
    // runs every frame.
    overlay(fn){if(sleeping)actor.tick(0,true);overlay=typeof fn==='function'?fn:null;overlayEvery=0;},
+   // Holds one clip at one time (the seated driver: 'Sit_Ride', 0), or null to let go. A model without
+   // that clip ignores it. Repeated calls with the same pose cost nothing.
+   hold(clip,at=0){
+    if(!clip){if(held){held=null;heldSampled=false;live.from=null;live.fade=0;live.clipTime=0;live.next=0;}return;}
+    if(held?.clip===clip&&held.time===at)return;
+    held={clip,time:at};heldSample[0].clipId=clip;heldSample[0].time=at;heldSampled=false;scriptedWalk=false;live.route=null;
+    if(live.mode==='walk')live.mode='idle';
+   },
+   get holding(){return held?.clip??null;},
    // Only the actor the player is talking to turns and talks to them.
    talk(on,watchTarget){
     if(block||!pose)return;

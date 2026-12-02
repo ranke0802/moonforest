@@ -11,6 +11,9 @@ import {createCastVisuals} from '../src/v03/cast-models.js';
 import {CAST_ENTRIES} from '../src/v03/cast-catalog.js';
 import {withResidentFaceRig} from '../src/v03/resident-face-models.js';
 import {readRuntimeGltf} from './helpers/read-runtime-gltf.js';
+import {readBinaryMapContainer} from '../src/map-container.js';
+import {MeshoptCompression} from '@babylonjs/core/Meshes/Compression/meshoptCompression.js';
+import {MeshoptDecoder} from 'meshoptimizer';
 import * as content from '../src/v03/data/chapter1.js';
 
 const map='great-plains';
@@ -56,7 +59,17 @@ function fixture(t,{packed=false}={}){
   remove(id){const row=records.get(id);if(row?.container)row.container.dispose();else row?.encounter.actor.dispose();records.delete(id);},
   get:id=>records.get(id),setTransform(){},
  };
- const visuals=createCastVisuals({getWorld:()=>world,loadRuntime:()=>npc,fallback:()=>assert.fail('A strict driver must never become a block')});
+ // The driver is the coachman with a model of his own (cast-direct.js, 2026-12-02): his import is queued
+ // like the shared runtime's was; packed, it is the shipped coachman.glb.
+ const direct={initializeDecoders:async()=>{},async load(scene,url){
+  await queue('driver');
+  if(!packed){const box=MeshBuilder.CreateBox('driver',{},scene);return {meshes:[box],transformNodes:[],skeletons:[],animationGroups:[],rootNodes:[box],own(){},dispose(){box.dispose();}};}
+  const container=await readBinaryMapContainer(scene,await readFile(url),'',{skipMaterials:true,fileName:'coachman.glb'});container.addAllToScene();
+  const nodes=new Set([...container.meshes,...container.transformNodes]),meshes=container.meshes.slice();
+  return {meshes,transformNodes:container.transformNodes,skeletons:container.skeletons,animationGroups:container.animationGroups,rootNodes:[...nodes].filter(node=>!nodes.has(node.parent)),own(){},
+   dispose(){for(const g of container.animationGroups)g.dispose();for(const m of meshes)if(!m.isDisposed())m.dispose(false,false);container.dispose();}};
+ }};
+ const visuals=createCastVisuals({getWorld:()=>world,loadRuntime:()=>npc,direct,fallback:()=>assert.fail('A strict driver must never become a block')});
  const journey={getItem:()=>null,setItem(){},removeItem(){}};
  const api={world,battle:{encounters:[],combatCount:0},getController:()=>null,getPlayer:()=>null,input:{setSuspended(){}}};
  const story=createStory({api,doc:document,content,save:{journey,touch(){}},createVisual:visuals});
@@ -116,7 +129,9 @@ test('a driver timing out can be retried without waiting for its stale import or
  assert.equal(h.scene.meshes.filter(mesh=>mesh.name==='driver').length,1);
 });
 
-test('the shipped opening wagon, rigged horse and face-rigged driver have drawable geometry when the cover can lift',async t=>{
+test('the shipped opening wagon, rigged horse and coachman have drawable geometry when the cover can lift',async t=>{
+ await MeshoptDecoder.ready;const saved=MeshoptCompression._Default;t.after(()=>{MeshoptCompression._Default=saved;});
+ MeshoptCompression._Default={decodeGltfBufferAsync:async(input,count,stride,mode,filter)=>{const out=new Uint8Array(count*stride);MeshoptDecoder.decodeGltfBuffer(out,count,stride,input,mode,filter);return out;},dispose(){}};
  const h=fixture(t,{packed:true}),gate=h.story.prepareOpeningCast(map);
  await tick();h.finish('driver');h.finish('horse');h.finish('wagon');await gate;
  for(const name of ['v03-story-wagon','v03-wagon-horse']){
