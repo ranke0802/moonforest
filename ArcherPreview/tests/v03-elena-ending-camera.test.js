@@ -95,19 +95,22 @@ async function playCollapse(r){
  return {plan,frames,turned,veil:time,shake};
 }
 
-test('her fall: a wide turn about the witch, low on her left at the end, all of her in view; longer than before',async t=>{
+// 2026-12-02 (user: it went round her back and ended on her side, the view least worth showing): the camera
+// crosses her front and ends low at the viewer's left of it (her right), looking up.
+test('her fall: the camera crosses her front and ends low at the viewer\'s left of it, all of her in view; longer than before',async t=>{
  const r=rig();
  try{
   const {plan,frames,turned,veil,shake}=await playCollapse(r),end=frames.at(-1),w=r.witch,p=w.actor.position;
   assert.equal(plan.gentle,false);assert.equal(plan.clip,CLIP,'her own clip length');
-  assert.ok(Math.abs(turned)>=E.sweep[0]-1e-6&&Math.abs(turned)<=E.sweep[1]+1e-6,'a wide turn: '+turned.toFixed(2)+' rad');
+  assert.ok(Math.abs(turned)>=E.near-1e-6&&Math.abs(turned)<=Math.PI,'a move, never round her back: '+turned.toFixed(2)+' rad');
+  for(const f of frames)assert.ok((f.eye.x-p.x)*w.forward.x+(f.eye.z-p.z)*w.forward.z>0,'before her all the way (at '+f.time.toFixed(2)+' s)');
   assert.ok(Math.abs(turned-plan.sweep)<2e-3,'as planned: '+turned.toFixed(4)+' / '+plan.sweep);
   assert.ok(Math.max(...frames.map(f=>f.turnStep))<.06,'smooth: no jump between frames');
   // The veil only after the whole collapse and the hold (before: 2.2 s, mid-collapse).
   assert.ok(veil>=E.clip+E.hold-DT,'veil at '+veil.toFixed(2)+' s');assert.ok(veil>2.2+4);
-  // The end: on her left, in front of her side, low and looking up at her.
+  // The end: before her, toward her right (the viewer's left of her front), low and looking up at her.
   const rx=end.eye.x-p.x,rz=end.eye.z-p.z,left=rx*w.left.x+rz*w.left.z,ahead=rx*w.forward.x+rz*w.forward.z,side=Math.atan2(left,ahead);
-  assert.ok(left>2,'the camera ends on her left ('+left.toFixed(2)+' m)');assert.ok(side>.25&&side<2.6,'her left side: '+side.toFixed(2));
+  assert.ok(ahead>2,'the camera ends before her ('+ahead.toFixed(2)+' m)');assert.ok(Math.abs(side+E.side)<.12,'the viewer\'s left of her front: '+side.toFixed(2));
   assert.ok(end.beta>Math.PI/2+.03,'looks up at her (beta '+end.beta.toFixed(3)+')');assert.ok(end.eye.y-r.floor<1.4&&end.eye.y-r.floor>.3,'a low eye: '+(end.eye.y-r.floor).toFixed(2)+' m');
   // All of her inside the letterboxed view once the camera has pulled back (2.5 s), through the collapse and the hold.
   const shown=frames.filter(f=>f.time>=2.5),worst=Math.max(...shown.map(f=>f.view));

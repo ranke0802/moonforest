@@ -11,8 +11,8 @@
 // - A limb pushes out along its own direction, unstretched; the part still inside her is clipped at
 //   its anchor (a plane across the limb, per instance), so it never shows through her back. The cut
 //   shoulder stays inside her body.
-// - Not ready yet (the witch's model is fetched only once phase 1 is under way, and only when
-//   prefetching is on) or not cut: the stand-in arms (elena-cinema.js createReachingArms) play.
+// - Not ready yet or not cut: nothing grows (createTurnArms; until 2026-12-02 the stand-in arms of
+//   elena-cinema.js played then).
 //
 // Lifetime: the witch's cave visit, like the stand-in (elena-fight.js effects/disposeEffects). The
 // shader compiles in prepare() on arrival, behind the loading picture, against a placeholder triangle
@@ -35,7 +35,7 @@ import {CAVE_FOG_GLSL} from '../cave-fog-cover.js';
 import {bindCaveFogMaterial,caveFogFallback,readyShaderEffect} from '../cave-fog-binding.js';
 import {createBossPreparation} from '../boss-preparation.js';
 import {characterStyleFor} from '../character-style.js';
-import {ARM_COUNT,armLayout,createReachingArms} from './elena-cinema.js';
+import {ARM_COUNT,armLayout} from './elena-cinema.js';
 import {cutLimbsWork,limbSourceFromMesh} from './elena-limbs-cut.js';
 
 // Measured on mourning-elena (r10, 44,166 triangles; VM script, 2026-11-30): triangles / shoulder-rim
@@ -213,21 +213,23 @@ export function createElenaLimbs(scene,{types=ELENA_LIMBS.types,layout=armLayout
  };
 }
 
-// The turn's arms: the limbs once ready, else the stand-in. Chosen when they start to grow and kept
-// until they are drawn back in (no switch in the middle of a cut).
+// The turn's arms: her own limbs, or none (2026-12-02, user: the stand-in's pale sticks are not to be
+// shown; they played whenever her model was not in yet). Not ready when they should grow: nothing is
+// drawn, and they come in if the cut finishes while the cut still wants them. elena-fight.js asks for
+// her model as soon as the hero is in the cave on the fight's step.
 export function createTurnArms(scene,options){
- const arms=createReachingArms(scene),limbs=createElenaLimbs(scene,options);let use=null;
+ const limbs=createElenaLimbs(scene,options);let use=null;
  return {
-  arms,limbs,
-  get kind(){return use===limbs?'limbs':use===arms?'arms':null;},
-  get meshes(){return use===limbs?limbs.meshes:arms.meshes;},
+  limbs,
+  get kind(){return use?'limbs':null;},
+  get meshes(){return limbs.meshes;},
   feed(library){return limbs.feed(library);},
   update(x,y,z,size,grow,t){
-   if(grow>.001){if(!use)use=limbs.ready?limbs:arms;use.update(x,y,z,size,grow,t);}
+   if(grow>.001){if(!use&&limbs.ready)use=limbs;use?.update(x,y,z,size,grow,t);}
    else if(use){use.hide();use=null;}
   },
   hide(){use?.hide();use=null;},
-  prepare(){return Promise.all([arms.prepare(),limbs.prepare()]);},
-  dispose(){use=null;arms.dispose();limbs.dispose();},
+  prepare(){return limbs.prepare();},
+  dispose(){use=null;limbs.dispose();},
  };
 }

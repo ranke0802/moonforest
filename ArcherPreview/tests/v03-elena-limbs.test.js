@@ -91,8 +91,8 @@ test('her texture, the cave sight mask, three draws, no new program when they sh
  await arms.prepare();
  const afterPrepare=programs();
  assert.equal(limbPrograms().length,1,'compiled on arrival');assert.ok(/#define THIN_INSTANCES/.test(limbPrograms()[0])&&/#define INSTANCESCOLOR/.test(limbPrograms()[0]),'the thin-instance variant');
- assert.equal(afterPrepare-beforePrepare,2,'the limbs and the stand-in, both instanced');assert.deepEqual(bound,['v03-elena-limbs'],'the cave sight mask is bound');
- assert.equal(arms.limbs.ready,false);arms.update(0,0,0,1,.5,1);assert.equal(arms.kind,'arms','not in yet: the stand-in');arms.hide();
+ assert.equal(afterPrepare-beforePrepare,1,'the limbs alone (2026-12-02: the stand-in is not made)');assert.deepEqual(bound,['v03-elena-limbs'],'the cave sight mask is bound');
+ assert.equal(arms.limbs.ready,false);arms.update(0,0,0,1,.5,1);assert.equal(arms.kind,null,'not in yet: nothing grows');assert.ok(arms.limbs.meshes.every(m=>!m.isEnabled()));arms.hide();
  assert.equal(arms.feed(library),true);assert.equal(arms.feed(library),false,'once');
  await settle(()=>arms.limbs.ready);assert.equal(arms.limbs.ready,true);
  assert.equal(arms.limbs.material.getActiveTextures().includes(texture),true,'her own texture');assert.equal(scene.textures.length,texturesBefore,'no texture made');
@@ -101,7 +101,7 @@ test('her texture, the cave sight mask, three draws, no new program when they sh
  for(let i=0;i<6;i++){arms.update(0,0,0,1,.2+i*.16,i*.1);draws=0;scene.render();}
  assert.equal(arms.kind,'limbs');assert.equal(draws,3,'one draw per limb');assert.equal(programs(),afterPrepare,'no program built as they appear');assert.equal(limbPrograms().length,1);
  assert.ok(arms.limbs.meshes.every(m=>m.isEnabled()&&m.thinInstanceCount===ELENA_LIMBS.types.find(t=>m.name.endsWith(t.group)).count));
- assert.equal(arms.arms.meshes.some(m=>m.isEnabled()),false,'the stand-in stays hidden');
+ assert.equal(arms.arms,undefined,'no stand-in');assert.equal(scene.getMeshByName('v03-elena-arms'),null);
  // Pushed out, not stretched: every limb scaled the same on its three axes.
  const matrix=arms.limbs.meshes[0].thinInstanceGetWorldMatrices()[0];
  const sx=Math.hypot(matrix.m[0],matrix.m[1],matrix.m[2]),sy=Math.hypot(matrix.m[4],matrix.m[5],matrix.m[6]),sz=Math.hypot(matrix.m[8],matrix.m[9],matrix.m[10]);
@@ -111,15 +111,15 @@ test('her texture, the cave sight mask, three draws, no new program when they sh
  scene.dispose();engine.dispose();
 });
 
-test('no model, a model without limbs or a library gone: the stand-in arms, no error',async()=>{
+test('no model, a model without limbs or a library gone: nothing grows, no error',async()=>{
  const {engine,scene}=world();
  const arms=createTurnArms(scene);await arms.prepare();
  assert.equal(arms.feed(null),false);assert.equal(arms.feed({container:null}),false);
  const bare=new Mesh('bare',scene);assert.equal(arms.feed({container:{meshes:[bare]}}),false);assert.equal(arms.limbs.state,'failed');
- arms.update(1,0,1,1,.6,0);assert.equal(arms.kind,'arms');assert.ok(arms.arms.meshes.every(m=>m.isEnabled()));arms.dispose();
- // The library dropped mid-cut: the job stops, the stand-in stays.
+ arms.update(1,0,1,1,.6,0);assert.equal(arms.kind,null);assert.ok(arms.limbs.meshes.every(m=>!m.isEnabled()));arms.dispose();
+ // The library dropped mid-cut: the job stops, nothing shows.
  const {library}=witchMesh(scene),late=createTurnArms(scene);late.feed(library);library.disposed=true;
- await settle(()=>late.limbs.state!=='cutting');assert.equal(late.limbs.state,'failed');late.update(0,0,0,1,.5,0);assert.equal(late.kind,'arms');late.dispose();
+ await settle(()=>late.limbs.state!=='cutting');assert.equal(late.limbs.state,'failed');late.update(0,0,0,1,.5,0);assert.equal(late.kind,null);late.dispose();
  scene.dispose();engine.dispose();
 });
 
