@@ -11,7 +11,7 @@ import {coverPreparation} from '../src/boss-preparation.js';
 import {DIRECT_CAST} from '../src/v03/cast-direct.js';
 import {createCastVisuals} from '../src/v03/cast-models.js';
 import {WAGON_SEAT} from '../src/v03/wagon-model.js';
-import {createLiePose,createCrouchPose,createPushPose,LIE_CHAINS,PUSH_CHAINS,STEP_CHAINS,CROUCH_CHAINS} from '../src/v03/story-poses.js';
+import {createLiePose,createCrouchPose,createPushPose,createFlailPose,createSitUpPose,createKneelPose,createBodyContact,LIE_CHAINS,PUSH_CHAINS,STEP_CHAINS,CROUCH_CHAINS,FLAIL_CHAINS,SIT_UP_CHAINS,KNEEL_CHAINS,BODY_CONTACT} from '../src/v03/story-poses.js';
 import {createSitPose,SIT_CHAINS} from '../src/v03/sit-pose.js';
 
 // 2026-12-02 (user): the coachman, Halian and young Elena come with rigs and clips of their own.
@@ -110,12 +110,17 @@ test('the coachman sits on the wagon bench: soles on the footboard, seat under h
  // they turn on the coachman's rig and pose it without errors (the look on screen is Fable's to tune).
  const actor=await driver.ensureModel(),nodes=scene.transformNodes;
  const names=new Set(nodes.map(n=>n.name));
- for(const chains of [LIE_CHAINS,SIT_CHAINS,CROUCH_CHAINS,PUSH_CHAINS,STEP_CHAINS])for(const row of chains)for(const name of Array.isArray(row)?row.slice(0,2):[row.twist,row.a,row.b].filter(Boolean))assert.ok(names.has(name),name);
- for(const make of [createLiePose,createSitPose,createCrouchPose,createPushPose]){
+ for(const row of BODY_CONTACT)assert.ok(names.has(row[0]),row[0]);
+ for(const chains of [LIE_CHAINS,SIT_CHAINS,CROUCH_CHAINS,PUSH_CHAINS,STEP_CHAINS,FLAIL_CHAINS,SIT_UP_CHAINS,KNEEL_CHAINS])for(const row of chains)for(const name of Array.isArray(row)?row.slice(0,2):[row.twist,row.a,row.b].filter(Boolean))assert.ok(names.has(name),name);
+ for(const make of [createLiePose,createSitPose,createCrouchPose,createPushPose,createFlailPose,createSitUpPose,createKneelPose]){
   const pose=make(actor,{nodes});assert.ok(pose.ready);
   pose.apply(1,.5);assert.ok(Number.isFinite(pose.feetAbove())&&pose.feetAbove()<2);
  }
  actor.computeWorldMatrix(true);hips.computeWorldMatrix(true);assert.ok(Number.isFinite(hips.getAbsolutePosition().y));
+ // The ground contact: a finite lift, and with the root raised by it no contact joint is under the ground.
+ const contact=createBodyContact(actor,{nodes});assert.ok(contact.ready);
+ const lift=contact.lift(.12);assert.ok(Number.isFinite(lift)&&Math.abs(lift)<2,`lift ${lift}`);
+ actor.position.y+=lift-(actor.position.y-0);assert.ok(Math.abs(contact.lift(.12)-actor.position.y)<1e-6,'the lift is the root height over the ground');
  driver.dispose();assert.equal(scene.meshes.length,0);
 });
 

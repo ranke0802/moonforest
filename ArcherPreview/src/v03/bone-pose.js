@@ -66,6 +66,33 @@ export function createBonePose(root,chains,{nodes=null,reuseHierarchy=false}={})
  };
 }
 
+// Where a posed body touches the ground (2026-12-02: the driver sank up to 18 cm on his way up, his
+// root set from the hips lying and from the ankles standing with a blend between). rows: [joint, its
+// radius at model scale 1], parents before children (each joint is recomputed in turn); a radius below
+// 0 marks a foot: its heel lying down, and standing the ankle's height over the root (`sole`, measured
+// on his feet). lift(sole): how far the root must be above the ground for the lowest joint to rest on
+// it, read after the pose is set. Nothing is allocated per call.
+export function createGroundContact(root,rows,{nodes=null,heel=.07}={}){
+ const list=nodes??root.getDescendants(false),byName=new Map();
+ for(const node of list){byName.set(node.name,node);const cut=Math.max(node.name.lastIndexOf(' '),node.name.lastIndexOf('.'));if(cut>=0){const tail=node.name.slice(cut+1);if(!byName.has(tail))byName.set(tail,node);}}
+ const joints=[],radii=[];
+ for(const row of rows){const node=byName.get(row[0]);if(node){joints.push(node);radii.push(row[1]);}}
+ return {
+  get ready(){return joints.length>0;},
+  lift(sole=0){
+   if(!joints.length)return 0;
+   const m=root.computeWorldMatrix(true).m,scale=Math.hypot(m[4],m[5],m[6])||1,upright=Math.max(0,Math.min(1,m[5]/scale)),base=root.absolutePosition.y,foot=heel*scale+(sole-heel*scale)*upright;
+   let need=-Infinity;
+   for(let i=0;i<joints.length;i++){
+    const joint=joints[i];joint.computeWorldMatrix(true);
+    const radius=radii[i]<0?foot:radii[i]*scale,gap=radius-(joint.absolutePosition.y-base);
+    if(gap>need)need=gap;
+   }
+   return need;
+  },
+ };
+}
+
 let raise=0;
 const probe=new Vector3(),probeTurn=new Matrix();
 // A body laid on its back: the head points along headYaw on the ground and
