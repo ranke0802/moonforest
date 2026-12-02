@@ -3,7 +3,8 @@ import {firstPersonArm} from './first-person-arms.js';
 
 // Bake the paused warrior's actual skinned hand once. The hammer then swings the
 // finished arm as a rigid group; the world actor and its skeleton stay untouched.
-export function benchArm(sources,side,parent,grip,elbowDirection,across){
+// reach: elbow to grip in metres (forge-bench.js FORGE_VIEW.arm).
+export function benchArm(sources,side,parent,grip,elbowDirection,across,reach=.38){
  const {parts}=firstPersonArm(sources,null,parent,side),meshes=[];
  for(const {source,mesh} of parts){
   const rig=source.skeleton;
@@ -22,7 +23,7 @@ export function benchArm(sources,side,parent,grip,elbowDirection,across){
   if(normal.lengthSquared()<1e-8)normal=Vector3.Cross(axis,Math.abs(axis.x)<.8?Vector3.Right():Vector3.Forward());
   normal.normalize();const lateral=Vector3.Cross(normal,axis);
   const dstAxis=elbowDirection.clone().normalize(),dstNormal=Vector3.Cross(dstAxis,across).normalize(),dstLateral=Vector3.Cross(dstNormal,dstAxis);
-  const scale=.38/length,p=new Vector3();
+  const scale=reach/length,p=new Vector3();
   for(const [kind,data] of [['position',mesh.getPositionData(true)],['normal',mesh.getNormalsData(true)]]){
    if(!data)continue;
    for(let i=0;i<data.length;i+=3){

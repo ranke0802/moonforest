@@ -4,7 +4,7 @@ import {ArcRotateCamera,Mesh,MeshBuilder,NullEngine,Scene,StandardMaterial,Vecto
 import {readFileSync} from 'node:fs';
 import {readRuntimeGltf} from './helpers/read-runtime-gltf.js';
 import {readMapContainer} from '../src/map-container.js';
-import {createForgeBench} from '../src/v03/forge-bench.js';
+import {createForgeBench,FORGE_VIEW} from '../src/v03/forge-bench.js';
 import {firstPersonArm} from '../src/v03/first-person-arms.js';
 
 // 2026-11-27 browser playtest: the worn sword's copy had metadata null, and the character
@@ -70,7 +70,7 @@ test('the forge fits both hands from the shipped warrior and releases its own me
   const arm=scene.getMeshByName('v03-forge-'+side+'-forearm');assert.ok(arm?.getTotalVertices()>100);
   assert.ok(arm.getVerticesData('uv'));assert.equal(arm.skeleton,null);
   assert.equal(arm.parent.name,side==='right'?'v03-forge-swing':'v03-forge-bench');
-  const grip=side==='right'?new Vector3(-.41,0,0):null,box=arm.getBoundingInfo().boundingBox;
+  const grip=side==='right'?new Vector3(-(FORGE_VIEW.arm+.03),0,0):null,box=arm.getBoundingInfo().boundingBox;
   assert.ok(box.extendSize.length()>.1&&box.extendSize.length()<.65,'real forearm bounds: '+box.extendSize.length());
   if(grip)assert.ok(Vector3.Distance(grip,box.center)<.4);
   assert.ok(arm.getChildMeshes().some(m=>m.metadata.moonforestOutline));
@@ -107,4 +107,12 @@ test('the bench cuts the forearms past instance buffers and an aura shell, and a
  const before=count();
  assert.throws(()=>createForgeBench({scene,camera,canvas,slot:'sword',warriorMeshes:[broken]}),/unreadable/);
  assert.deepEqual(count(),before);
+});
+
+// 2026-12-02 (user: the hands were too big for the sword): the bench keeps the warrior's own proportions,
+// measured in the game: elbow to grip 0.306, field sword 0.74 (2.4×), shield 0.70 (2.3×).
+test('the bench sizes the hands and the pieces in the game proportions',()=>{
+ assert.ok(Math.abs(FORGE_VIEW.arm-.306)<.01);
+ assert.ok(Math.abs(FORGE_VIEW.length.sword/FORGE_VIEW.arm-.74/.306)<.1,'sword to forearm');
+ assert.ok(Math.abs(FORGE_VIEW.length.shield/FORGE_VIEW.arm-.70/.306)<.1,'shield to forearm');
 });

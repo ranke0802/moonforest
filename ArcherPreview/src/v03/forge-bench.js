@@ -25,8 +25,11 @@ import {createPropVisual} from './placeholder-actor.js';
 // Not in any camera's default mask: the main render never draws these.
 export const FORGE_LAYER=0x10000000;
 // look: degrees below the horizon; half: the half extent (m) that must fit the view.
-export const FORGE_VIEW=Object.freeze({look:50,halfX:.6,halfY:.38,distance:6,
- length:Object.freeze({sword:.64,shield:.42,armor:.46}),
+// arm: elbow to grip (m); length: a piece's long side. In the game's own proportions (2026-12-02, user: the
+// hands were too big for the sword; measured on the warrior: elbow to grip 0.31, field sword 0.74, shield 0.70,
+// where the bench had 0.38, 0.64 and 0.42). The anvil and hammer models are in the same units.
+export const FORGE_VIEW=Object.freeze({look:50,halfX:.6,halfY:.38,distance:6,arm:.31,
+ length:Object.freeze({sword:.74,shield:.7,armor:.46}),
  // Hammer: elbow direction from the strike point, raised and struck angles (radians). The rig's +z
  // points toward the eye (the game scene is right-handed): the elbow is on the player's side of the
  // anvil (2026-11-30, user: the hammer came from the smith's side, across the anvil).
@@ -149,7 +152,7 @@ function buildForgeBench({scene,camera,canvas,piece=null,itemId=null,warriorMesh
  const heatMaterial=additive(scene,'v03-forge-heat'),heat=keep(new Mesh('v03-forge-heat',scene));
  surface.geometry.applyToMesh(heat);heat.useVertexColors=false;heat.material=heatMaterial;heat.parent=surface;heat.visibility=.04;
  const grip=new Vector3(-axes.extent[axes.length]*scale/2+.075,top+.012,.005);
- for(const mesh of benchArm(warriorMeshes,'Left',root,grip,new Vector3(-.65,-.25,1),Vector3.Right()))outlined(keep(mesh));
+ for(const mesh of benchArm(warriorMeshes,'Left',root,grip,new Vector3(-.65,-.25,1),Vector3.Right(),FORGE_VIEW.arm))outlined(keep(mesh));
  // Hammer arm: elbow off the lower right, swung about the elbow in a vertical plane.
  const strike=new Vector3(.03,top,0),elbow=new Vector3(...FORGE_VIEW.elbow).normalize().scaleInPlace(ARM_REACH).addInPlace(strike);
  const aim=new TransformNode('v03-forge-arm',scene),swing=new TransformNode('v03-forge-swing',scene);
@@ -160,7 +163,8 @@ function buildForgeBench({scene,camera,canvas,piece=null,itemId=null,warriorMesh
   aim.rotationQuaternion=Quaternion.RotationQuaternionFromAxis(w,vw,zw).multiply(Quaternion.RotationQuaternionFromAxis(u,v,z).conjugate());
  }
  const hammer=keep(models?.hammer?copyOf(models.hammer,'v03-forge-hammer'):forgeModel(scene,'hammer'));hammer.parent=swing;outlined(hammer);
- for(const mesh of benchArm(warriorMeshes,'Right',swing,new Vector3(-.41,0,0),Vector3.Right(),Vector3.Up()))outlined(keep(mesh));
+ // The right hand holds the handle's end, a forearm from the elbow (the swing's pivot).
+ for(const mesh of benchArm(warriorMeshes,'Right',swing,new Vector3(-(FORGE_VIEW.arm+.03),0,0),Vector3.Right(),Vector3.Up(),FORGE_VIEW.arm))outlined(keep(mesh));
  // Which way of the swing raises the head (checked, not assumed).
  swing.rotation.z=.2;root.computeWorldMatrix(true);aim.computeWorldMatrix(true);swing.computeWorldMatrix(true);
  const probe=Vector3.TransformCoordinates(new Vector3(-.765,0,0),swing.getWorldMatrix()).y;
