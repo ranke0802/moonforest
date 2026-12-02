@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {Constants,FreeCamera,MeshBuilder,NullEngine,Scene,Skeleton,Bone,Matrix,StandardMaterial,TransformNode,Vector3,VertexBuffer} from '@babylonjs/core';
 import {parseHTML} from 'linkedom';
 import {createLevelUpFx,levelUpGeometry,LEVELUP_FX_NAME,LEVELUP_FX_SECONDS,LEVELUP_MOTES,PILLAR_SEGMENTS} from '../src/v03/levelup-fx.js';
-import {createRewardCelebration,LEVEL_SECONDS,REWARD_SECONDS,MERGE_SECONDS} from '../src/v03/reward-celebration.js';
+import {createRewardCelebration,LEVEL_SECONDS,REWARD_SECONDS,MERGE_SECONDS,BOSS_SECONDS,BOSS_LOOT_WAIT} from '../src/v03/reward-celebration.js';
 import {createRewardHud,REWARD_CHIP_LIMIT,COUNT_SECONDS} from '../src/v03/reward-hud.js';
 import {REWARD_CUES,playRewardCue} from '../src/v03/reward-cues.js';
 import {setupTownServices} from '../src/v03/town-services.js';
@@ -156,7 +156,8 @@ test('reward chips: gold and experience count up with few writes, items pop in, 
 
 // 2026-11-29: level-up plays the approved candidate B; quest completion waits for its lowered version.
 test('sound places: level-up has its approved cue, quest completion none yet',()=>{
- assert.deepEqual(Object.keys(REWARD_CUES).sort(),['levelup','quest:complete']);
+ assert.deepEqual(Object.keys(REWARD_CUES).sort(),['boss:clear','levelup','quest:complete']);
+ assert.equal(playRewardCue('boss:clear',()=>{throw new Error('no cue yet');}),false);
  const played=[];
  assert.equal(playRewardCue('quest:complete',cue=>played.push(cue)),false);
  assert.equal(playRewardCue('levelup',cue=>played.push(cue)),true);assert.deepEqual(played.splice(0),['v03_levelup']);
@@ -192,4 +193,36 @@ test('every banner word exists in the five languages',async()=>{
   for(const key of ['levelup.title','levelup.level','levelup.points','levelup.max','levelup.hint'])assert.equal(typeof pack.ui[key],'string',lang+' '+key);
   assert.match(pack.ui['levelup.level'],/\{level\}/);assert.match(pack.ui['levelup.points'],/\{n\}/);
  }
+});
+
+// 2026-12-02 (user): when the witch is cleared, a showy banner in the middle of the screen, her rewards
+// under it like items in the bag, all of them together.
+test('boss clear: the middle banner with the quest reward and her loot as cells; a level-up waits; then nothing is left showing',()=>{
+ const f=celebration();
+ try{
+  const hud=f.c.hud;
+  // Her loot arrives at her last fall (the ending covers the screen), the quest reward when it is over.
+  assert.equal(f.c.bossLoot({'rune-shard':1,'ritual-blade':1}),true);assert.equal(f.c.bossLoot({}),false);assert.equal(f.c.bossLoot(null),false);
+  f.frame.free=false;f.step(.1,5);assert.equal(hud.boss.hidden,true,'not over the ending');assert.equal(f.c.waiting,true);
+  f.c.reward({xp:300,gold:300,potions:0,armor:null,boss:'elena'});f.c.levelUp({level:7,points:1});
+  f.frame.free=true;f.step(.1);
+  assert.equal(hud.boss.hidden,false);assert.equal(hud.bossBand.hidden,false);assert.equal(hud.strip.hidden,true,'no second reward strip');assert.equal(hud.banner.hidden,true,'the level-up waits');
+  assert.deepEqual(f.cues,['boss:clear']);assert.equal(REWARD_CUES['boss:clear'],null,'silent until a sound is approved');
+  const text=hud.boss.textContent;for(const key of ['boss.kicker','boss.clear','cine.witch','cine.elena','boss.rewards'])assert.ok(text.includes(t(key)),key);
+  const shown=hud.slots.filter(slot=>!slot.li.hidden);
+  assert.deepEqual(shown.map(slot=>slot.name.textContent),[t('boss.xp'),t('boss.gold'),t('item.rune-shard'),t('item.ritual-blade')],'experience, gold, then her loot');
+  assert.equal(shown[2].count.textContent,'×1');assert.equal(shown[0].count.textContent,'0','the numbers count up');
+  f.step(.1,25);assert.equal(shown[0].count.textContent,'300');assert.equal(shown[1].count.textContent,'300');
+  f.step(.1,Math.ceil(BOSS_SECONDS/.1));assert.equal(hud.boss.hidden,true);assert.equal(hud.bossBand.hidden,true,'both out of the render tree');
+  f.step(.1);assert.equal(hud.banner.hidden,false,'then the level-up');
+  assert.equal(f.c.inspect().bossLoot,null);assert.equal(f.c.inspect().pendingBoss,false);
+ }finally{f.close();}
+ // Loot with no reward to ride with (a clear settled before): alone, after the wait. A map change ends it.
+ const g=celebration();
+ try{
+  g.c.bossLoot({'rune-shard':2});g.step(.5,Math.floor(BOSS_LOOT_WAIT/.5)-1);assert.equal(g.c.hud.boss.hidden,true);
+  g.step(.5,3);assert.equal(g.c.hud.boss.hidden,false);
+  const shown=g.c.hud.slots.filter(slot=>!slot.li.hidden);assert.equal(shown.length,1);assert.equal(shown[0].count.textContent,'×2');
+  g.frame.mapId='great-plains';g.step(.1);assert.equal(g.c.hud.boss.hidden,true);
+ }finally{g.close();}
 });

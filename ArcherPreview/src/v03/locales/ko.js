@@ -105,6 +105,7 @@ export default {
   'item.boosted':'스태미나 회복 +{pct}% · {seconds}초','shop.aria':'마을 상점','shop.smith':'대장장이','shop.herbalist':'약초사','shop.failed':'거래하지 못했습니다.','shop.noGold':'골드 부족','shop.noMaterial':'재료 부족','shop.atLimit':'더 가질 수 없음','shop.workbench':'작업대',
   'shop.target':'손볼 장비','shop.attack':'공격력 +{n}','shop.defense':'방어력 +{n}','shop.repair':'수리 · {cost} G','shop.repaired':'장비를 수리했습니다.','reward.xp':'경험치 +{n}','reward.levelUp':'레벨 {level} 달성 · 스킬 포인트를 확인하세요.',
   // Level-up banner (reward-hud.js, 2026-11-27).
+  'boss.clear':'BOSS CLEAR','boss.kicker':'토벌 완료','boss.rewards':'획득 보상','boss.xp':'경험치','boss.gold':'골드',
   'levelup.title':'LEVEL UP','levelup.level':'Lv {level}','levelup.points':'스킬 포인트 +{n}','levelup.max':'최고 레벨 달성','levelup.hint':'캐릭터 창에서 스킬을 올릴 수 있습니다.',
   'shop.weaponBroken':'{name} 파손: 마을 대장장이에게 수리할 때까지 공격력 보너스가 없습니다.','shop.temper':'장비 단련',
   'shop.forgeStock':'보유 단련 재료 · {items}','shop.forge':'단련 · {cost} G','shop.buy':'구매','shop.inBag':'가방에 {n}개',

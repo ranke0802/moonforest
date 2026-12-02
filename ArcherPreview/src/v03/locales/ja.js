@@ -102,6 +102,7 @@ export default {
   'item.boosted':'スタミナ回復 +{pct}% · {seconds}秒','shop.aria':'村の店','shop.smith':'鍛冶屋','shop.herbalist':'薬草師','shop.failed':'取引できませんでした。','shop.noGold':'ゴールド不足','shop.noMaterial':'素材不足','shop.atLimit':'これ以上持てません','shop.workbench':'作業台','shop.target':'手入れする装備',
   'shop.attack':'攻撃力 +{n}','shop.defense':'防御力 +{n}','shop.repair':'修理 · {cost} G','shop.repaired':'装備を修理しました。','reward.xp':'経験値 +{n}','reward.levelUp':'レベル{level}に到達 · スキルポイントを確認できます。',
   // Level-up banner (reward-hud.js, 2026-11-27).
+  'boss.clear':'BOSS CLEAR','boss.kicker':'討伐完了','boss.rewards':'獲得報酬','boss.xp':'経験値','boss.gold':'ゴールド',
   'levelup.title':'LEVEL UP','levelup.level':'Lv {level}','levelup.points':'スキルポイント +{n}','levelup.max':'最高レベル到達','levelup.hint':'キャラクター画面でスキルを上げられます。',
   'shop.weaponBroken':'{name}が壊れました。村の鍛冶屋で修理するまで攻撃力ボーナスはありません。','shop.temper':'装備の鍛錬',
   'shop.forgeStock':'所持している鍛錬素材 · {items}','shop.forge':'鍛える · {cost} G','shop.buy':'購入','shop.inBag':'所持 {n}',

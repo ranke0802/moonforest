@@ -109,6 +109,7 @@ export default {
   'shop.smith':'Thợ rèn','shop.herbalist':'Thầy thuốc','shop.failed':'Không thể hoàn tất giao dịch.','shop.noGold':'Không đủ vàng','shop.noMaterial':'Thiếu nguyên liệu','shop.atLimit':'Không thể mang thêm','shop.workbench':'Bàn làm việc','shop.target':'Trang bị cần xử lý',
   'shop.attack':'Tấn công +{n}','shop.defense':'Phòng thủ +{n}','shop.repair':'Sửa · {cost} G','shop.repaired':'Đã sửa trang bị.','reward.xp':'+{n} XP','reward.levelUp':'Đạt cấp {level} · Có điểm kỹ năng để phân bổ.',
   // Level-up banner (reward-hud.js, 2026-11-27).
+  'boss.clear':'HẠ GỤC TRÙM','boss.kicker':'Đã chinh phạt','boss.rewards':'Phần thưởng nhận được','boss.xp':'Kinh nghiệm','boss.gold':'Vàng',
   'levelup.title':'LÊN CẤP','levelup.level':'Cấp {level}','levelup.points':'Điểm kỹ năng +{n}','levelup.max':'Đã đạt cấp tối đa','levelup.hint':'Có thể nâng kỹ năng trong bảng nhân vật.',
   'shop.weaponBroken':'{name} đã hỏng: không có điểm cộng tấn công cho đến khi thợ rèn trong làng sửa.','shop.temper':'Rèn trang bị',
   'shop.forgeStock':'Nguyên liệu rèn đang có · {items}','shop.forge':'Rèn · {cost} G',

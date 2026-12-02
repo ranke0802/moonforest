@@ -69,13 +69,13 @@ export function createTownTreasure({root,world,economy,canInteract,player,sound,
   items.forEach((item,i)=>batch.rows.push({id:prefix+':'+i,mapId:world.mapId,model:modelFor(item),...poses[i],
    rewards:{[item]:1},tier:tier||1,effectEnabled}));
  }
- function saveDrops(batch,chestId,experience,replace){
+ function saveDrops(batch,chestId,experience,replace,boss=false){
   const before=economy.state.bag;
   if(!economy.scatter(batch.rows,chestId,experience,{intoBag:batch.intoBag,replace}))return false;
   const carried=Object.keys(batch.intoBag);
   if(carried.length){
    for(const id of carried)batch.intoBag[id]=(economy.state.bag[id]??0)-(before[id]??0);
-   pickup.show(batch.intoBag);
+   if(!(boss&&world.v03?.bossLoot?.(batch.intoBag)===true))pickup.show(batch.intoBag);
   }
   nextScan=0;return true;
  }
@@ -169,9 +169,13 @@ export function createTownTreasure({root,world,economy,canInteract,player,sound,
   noticeReward(text){return !!world.v03?.playing&&pickup.reward(text);},
   defeat(event,experience=0){if(!world.v03?.playing||!event?.position)return false;const rewards=monsterRewards(event.kind);
    if(!Object.keys(rewards).length)return false;
+   // The witch's last fall (2026-12-02, user: the boss's rewards shown together when she is cleared): her
+   // loot goes straight into the bag (as when the field is at its pickup cap) and the boss-clear banner
+   // shows it, instead of lying on the altar floor under the ending.
+   const boss=event.kind==='elena'&&event.phase===2;
    const batch={rows:[],intoBag:{}};
-   appendDrops(batch,MAX_GROUND_DROPS-economy.state.drops.length,'foe:'+spawnId(),event.position,rewards,1,false,player());
-   return saveDrops(batch,null,experience);
+   appendDrops(batch,boss?0:MAX_GROUND_DROPS-economy.state.drops.length,'foe:'+spawnId(),event.position,rewards,1,false,player());
+   return saveDrops(batch,null,experience,undefined,boss);
   },
   tick(dt){
    if(!world.v03?.playing){if(map)clear();return;}

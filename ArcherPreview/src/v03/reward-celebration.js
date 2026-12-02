@@ -11,6 +11,11 @@ import {reducedMotion} from './accessibility.js';
 // The page's frame loop drives it (update); no timer, no frame callback of its own.
 // Lifetime: page; the world effect is rebuilt for a new scene and holds only the player root.
 export const LEVEL_SECONDS=2.8, REWARD_SECONDS=2.6, MERGE_SECONDS=.9;
+// The boss-clear banner (2026-12-02, user): the middle of the screen, the boss's name, and under it what
+// the clear gave, as cells. Its quest reward (reward() with summary.boss) starts it; the loot of her last
+// fall (bossLoot(), from town-treasure.js: straight into the bag) rides with it. Loot without a reward
+// (a clear already settled) shows alone after BOSS_LOOT_WAIT free seconds. A level-up waits for it.
+export const BOSS_SECONDS=5.6, BOSS_LOOT_WAIT=3;
 
 const merge=(into,event)=>{
  into.level=Math.max(into.level,event.level);into.points+=event.points??0;
@@ -24,6 +29,7 @@ export function createRewardCelebration({doc,mount,reduced=reducedMotion,playCue
  let fx=null,fxScene=null,disposed=false,mapId=null;
  let pending=null,current=null,age=0;
  let pendingReward=null,rewardAge=-1;
+ let pendingBoss=null,bossLoot=null,bossAge=-1,lootWait=0;
  function bindScene(scene,player){
   if(scene!==fxScene||fx&&scene?.isDisposed){
    fx?.dispose();fx=null;fxScene=scene??null;
@@ -40,6 +46,11 @@ export function createRewardCelebration({doc,mount,reduced=reducedMotion,playCue
   playCue('levelup');
  }
  function endReward(){rewardAge=-1;hud.hideReward();}
+ function endBoss(){bossAge=-1;hud.hideBoss();}
+ function startBoss(){
+  const summary=pendingBoss;summary.items=bossLoot;pendingBoss=null;bossLoot=null;lootWait=0;
+  if(hud.showBoss(summary)){bossAge=0;playCue('boss:clear');}
+ }
  function startReward(){
   const summary=pendingReward;pendingReward=null;
   if(hud.showReward(summary)){rewardAge=0;playCue('quest:complete');}
@@ -56,31 +67,46 @@ export function createRewardCelebration({doc,mount,reduced=reducedMotion,playCue
   // summary: {gold, xp, potions, armor}; shown under the reward message.
   reward(summary){
    if(disposed||!summary)return false;
+   if(summary.boss){pendingBoss=addReward(pendingBoss??{gold:0,xp:0,potions:0,armor:null,boss:summary.boss,items:null},summary);return true;}
    pendingReward=addReward(pendingReward??{gold:0,xp:0,potions:0,armor:null},summary);
    return true;
+  },
+  // gains: {itemId: count} the boss's last fall put in the bag. true: the banner will show them (the
+  // caller then shows no pickup row).
+  bossLoot(gains){
+   if(disposed||!gains)return false;
+   let any=false;
+   for(const id in gains)if(gains[id]>0){bossLoot??={};bossLoot[id]=(bossLoot[id]??0)+gains[id];any=true;}
+   return any;
   },
   // state: {scene, player, mapId, allowed()}: allowed is read only while something waits or plays.
   update(dt,state){
    if(disposed)return;
    bindScene(state.scene,state.player);
-   if(state.mapId!==mapId){mapId=state.mapId;if(current)endLevel();if(rewardAge>=0)endReward();}
-   if(!current&&!pending&&rewardAge<0&&!pendingReward)return;
+   if(state.mapId!==mapId){mapId=state.mapId;if(current)endLevel();if(rewardAge>=0)endReward();if(bossAge>=0)endBoss();}
+   if(!current&&!pending&&rewardAge<0&&!pendingReward&&bossAge<0&&!pendingBoss&&!bossLoot)return;
    const free=state.allowed();
+   if(bossAge>=0){
+    bossAge+=dt;hud.tick(dt);
+    if(!free||bossAge>=BOSS_SECONDS)endBoss();
+   }else if(pendingBoss){if(free)startBoss();}
+   else if(bossLoot&&free&&(lootWait+=dt)>=BOSS_LOOT_WAIT)pendingBoss={gold:0,xp:0,potions:0,armor:null,boss:'elena',items:null};
+   const bossTurn=bossAge>=0||!!pendingBoss||!!bossLoot;
    if(current){
     age+=dt;fx?.tick();
     if(!free||age>=LEVEL_SECONDS)endLevel();
    // The top-centre lane (play-hud.js): a banner already up keeps its place; the level-up
    // banner takes the lane for its seconds once it starts (2026-11-29, U13).
-   }else if(pending&&free&&state.bannerFree?.()!==false){startLevel();state.onLevelBanner?.(LEVEL_SECONDS);}
+   }else if(pending&&free&&!bossTurn&&state.bannerFree?.()!==false){startLevel();state.onLevelBanner?.(LEVEL_SECONDS);}
    if(rewardAge>=0){
-    rewardAge+=dt;hud.tick(dt);
+    rewardAge+=dt;if(bossAge<0)hud.tick(dt);
     if(!free||rewardAge>=REWARD_SECONDS)endReward();
    }else if(pendingReward&&free)startReward();
   },
-  get active(){return !!current||rewardAge>=0;},
-  get waiting(){return !!pending||!!pendingReward;},
-  inspect(){return {level:current?{...current,age}:null,pending:pending?{...pending}:null,reward:rewardAge>=0,pendingReward:!!pendingReward,fx:fx?.inspect()??null};},
-  clear(){pending=null;pendingReward=null;if(current)endLevel();if(rewardAge>=0)endReward();},
-  dispose(){if(disposed)return;disposed=true;pending=null;pendingReward=null;fx?.dispose();fx=null;fxScene=null;hud.dispose();},
+  get active(){return !!current||rewardAge>=0||bossAge>=0;},
+  get waiting(){return !!pending||!!pendingReward||!!pendingBoss||!!bossLoot;},
+  inspect(){return {level:current?{...current,age}:null,pending:pending?{...pending}:null,reward:rewardAge>=0,pendingReward:!!pendingReward,boss:bossAge>=0?+bossAge.toFixed(2):null,pendingBoss:!!pendingBoss,bossLoot:bossLoot?{...bossLoot}:null,fx:fx?.inspect()??null};},
+  clear(){pending=null;pendingReward=null;pendingBoss=null;bossLoot=null;lootWait=0;if(current)endLevel();if(rewardAge>=0)endReward();if(bossAge>=0)endBoss();},
+  dispose(){if(disposed)return;disposed=true;pending=null;pendingReward=null;pendingBoss=null;bossLoot=null;fx?.dispose();fx=null;fxScene=null;hud.dispose();},
  };
 }

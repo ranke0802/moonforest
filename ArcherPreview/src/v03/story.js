@@ -235,10 +235,11 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   if(paid.gold)parts.push(t('reward.gold',{n:paid.gold}));
   if(paid.potions)parts.push(t('reward.potions',{n:paid.potions}));
   if(paid.armor)parts.push(t('reward.armor.'+paid.armor));
-  announceReward(parts,{xp:paid.xp,gold:paid.gold,potions:paid.potions,armor:paid.armor});return true;
+  // The witch's quest (2026-12-02, user): its reward is shown by the boss-clear banner (reward-celebration.js).
+  announceReward(parts,{xp:paid.xp,gold:paid.gold,potions:paid.potions,armor:paid.armor,boss:quest.id===ELENA_FIGHT.quest?'elena':null});return true;
  }
  // summary: the same reward as numbers, for the gold burst and chips (reward-celebration.js).
- const REWARD_NOTICE_DELAY=1.4,rewardNotices=[];
+ const REWARD_NOTICE_DELAY=1.4,BOSS_NOTICE_DELAY=.5,rewardNotices=[];
  function screenCovered(){return talking||dialogue.open||scene.active||elenaFight.cutActive||!!doc.querySelector?.('dialog[open]');}
  // U26 (2026-11-29): the play HUD steps back while the opening scene plays, as it does in a talk
  // (html[data-v03-cinema], v03.css). Written only when it changes.
@@ -253,6 +254,8 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   if(rewardNotices[0].wait>0||screenCovered())return;
   while(rewardNotices.length&&rewardNotices[0].wait<=0){
    const {text,summary}=rewardNotices.shift();
+   // A boss clear: the banner in the middle shows it; no row, no toast under it.
+   if(summary?.boss&&onReward){onReward(summary);continue;}
    if(api.noticeReward?.(text)===true)continue;
    api.toast?.(t('reward.got',{items:text}));if(summary)onReward?.(summary);
   }
@@ -264,7 +267,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   // old toast and the middle chips otherwise. Never both: that was the double reward (U14).
   // It waits while a conversation, a menu or a window covers the screen, so its seconds
   // are not spent unseen behind the inn's menu (Astra 0009, 2026-11-29).
-  rewardNotices.push({text:parts.join(' · '),summary,wait:REWARD_NOTICE_DELAY});
+  rewardNotices.push({text:parts.join(' · '),summary,wait:summary?.boss?BOSS_NOTICE_DELAY:REWARD_NOTICE_DELAY});
  }
  function grantReward(quest){
   if(!quest||replaying||api.settleQuest)return;

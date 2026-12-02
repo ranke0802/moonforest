@@ -981,6 +981,8 @@ export function setupV03(api){
   get playing(){return state.screen==='play';},
   // town-services.js announceLevel: true when the 0.3 level-up moment takes the event.
   celebrateLevel(event){return rewards.levelUp(event);},
+  // town-treasure.js: what the boss's last fall put in the bag, for the boss-clear banner.
+  bossLoot(gains){return state.screen==='play'&&rewards.bossLoot(gains);},
   update(dt){
    if(state.disposed)return;
    if(state.screen!=='play')cursors.set('ui');
@@ -1051,6 +1053,8 @@ export function setupV03(api){
    // The cape's spring on or off (to compare), and its average cost per frame in microseconds.
    cape(on){cape?.setEnabled(on);return cape?.inspect()??null;},capeCost(){return cape?.takeCost()??0;},
    teleport(x,z,yaw=0){return api.resetStage({x,z,yaw});},
+   // The boss-clear banner with a sample reward (to look at it without the fight).
+   bossClear(){rewards.bossLoot({'rune-shard':1,'ritual-blade':1});return rewards.reward({xp:300,gold:300,boss:'elena'});},
    // Height/walkability samples for laying out story spots: [[x,z],...] → [{x,z,h,free}]
    probe(points){const w=api.world;return points.map(([x,z])=>({x,z,h:+(w.terrain?.heightAt?.(x,z)??0).toFixed(2),free:w.navigation?.free?.({x,z},.6)??null}));},
    travel:id=>api.travel(id),

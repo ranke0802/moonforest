@@ -7,6 +7,8 @@
 export const REWARD_CUES=Object.freeze({
  levelup:'v03_levelup',// candidate B, approved 2026-11-29 (v03/sfx-extra.js)
  'quest:complete':null,
+ // The boss-clear banner (2026-12-02): silent until a sound is approved for it.
+ 'boss:clear':null,
 });
 export function playRewardCue(event,play,cues=REWARD_CUES){
  const cue=Object.hasOwn(cues,event)?cues[event]:null;

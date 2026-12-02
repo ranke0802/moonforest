@@ -101,6 +101,7 @@ export default {
   'item.boosted':'体力恢复 +{pct}% · {seconds}秒','shop.aria':'村庄商店','shop.smith':'铁匠','shop.herbalist':'草药师','shop.failed':'交易未能完成。','shop.noGold':'金币不足','shop.noMaterial':'材料不足','shop.atLimit':'无法携带更多','shop.workbench':'工作台','shop.target':'要处理的装备',
   'shop.attack':'攻击力 +{n}','shop.defense':'防御力 +{n}','shop.repair':'修理 · {cost} G','shop.repaired':'装备已修好。','reward.xp':'经验 +{n}','reward.levelUp':'达到 {level} 级，可分配技能点。',
   // Level-up banner (reward-hud.js, 2026-11-27).
+  'boss.clear':'首领击破','boss.kicker':'讨伐完成','boss.rewards':'获得奖励','boss.xp':'经验','boss.gold':'金币',
   'levelup.title':'升级','levelup.level':'Lv {level}','levelup.points':'技能点 +{n}','levelup.max':'已达最高等级','levelup.hint':'可在角色界面提升技能。',
   'shop.weaponBroken':'{name}已损坏：在村里的铁匠修好之前没有攻击力加成。','shop.temper':'锻造装备',
   'shop.forgeStock':'持有的锻造材料 · {items}','shop.forge':'锻造 · {cost} G','shop.buy':'购买','shop.inBag':'背包中 {n}',
