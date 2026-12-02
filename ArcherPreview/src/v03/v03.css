@@ -486,9 +486,10 @@ html[data-v03-talk] #app .action-controls,html[data-v03-talk] #app #joystick-hin
    the top bar (menu, fullscreen, fps) goes too, and nothing hidden can take keyboard focus. */
 html[data-v03-cinema] #app :is(.topbar,#live-fps,.right-tools,.keyboard-hint,.action-controls,#joystick-hint,#joystick,#dot-minimap,#gold-balance,#player-hud,#map-travel,#frame-diagnostics),html[data-v03-cinema] :is(.v03-quest,.v03-tip,.v03-hint,.v03-prompt,.v03-place,.mf-pickup-notice){opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:opacity .25s ease,visibility 0s linear .25s}
 /* U41 (Astra, real screens): in the ambush shots the hero stands low in the frame, and a line at its
-   usual height covered his cape and feet (PC) or chest (touch). While a shot plays, lines sit at the top
-   edge, over trees and sky; play brings them back to their place. */
-html[data-v03-cinema] .v03-caption{top:max(14px,env(safe-area-inset-top));bottom:auto}
+   usual height covered his cape and feet (PC) or chest (touch). 2026-12-02 (user): at the top edge the
+   hero's thought pushed the driver's bubble down; while a shot plays, lines sit at the bottom edge,
+   under the hero, and play brings them back to their place. */
+html[data-v03-cinema] .v03-caption{top:auto;bottom:max(10px,env(safe-area-inset-bottom))}
 
 /* ----- Controls guide (settings → controls): one row per action, showing
    the touch wording on touch screens and the keys elsewhere. ----- */

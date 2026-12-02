@@ -78,7 +78,9 @@ export function consumeTravel(storage,character,now=Date.now()){
 // while the player can act, and a refusal re-arms the road like a fresh arrival.
 // roadDepth (0.3, user 2026-11-29, checklist U20): a road takes the player away only after walking this
 // far into its strip toward the destination; stepping back near a village entrance no longer swaps maps.
-export function createMapPortal(world,{button,getState,onTravel,storage,persistTravel=true,disarmRoadDestination=null,returnGate=null,caveGate=null,roadDepth:depthNeeded=0}){
+// storyGate (0.3, user 2026-12-02): {blocks(portal)->boolean, refuse(portal)}. A road the story does not open yet
+// (the forest before the warrior has been home) is refused with a line and disarmed like a declined return.
+export function createMapPortal(world,{button,getState,onTravel,storage,persistTravel=true,disarmRoadDestination=null,returnGate=null,caveGate=null,storyGate=null,roadDepth:depthNeeded=0}){
   const portals=mapPortals(world.mapId);if(!portals.length)return null;
   let portal=portals[0];const mists=portals.filter(p=>!p.roadPassage).map(p=>createPortalMist(world,p));button.hidden=true;
   let available=false,disposed=false,automaticPending=false,sinceArrival=0,asking=false;
@@ -93,13 +95,21 @@ export function createMapPortal(world,{button,getState,onTravel,storage,persistT
   const caveCrossing=p=>!!caveGate&&(world.mapId==='monster-forest'&&p.destination==='warrior-v5'||world.mapId==='witch-cave'&&p.destination==='warrior-v4');
   let checkArrival=!!returnGate;
   // Per-frame state: the disarmed road's test object and the ready label, refilled/rebuilt only on a change.
-  const disarmState={position:null};let readyPortal=null,readySource=null,readyLabel='';
+  const disarmState={position:null};let readyPortal=null,readySource=null,readyLabel='',shutByStory=false;
   const travel=(to,state)=>{
     if(persistTravel)try{storage?.setItem(key,JSON.stringify({destination:to.destination,hp:state.hp,potions:state.potions,time:Date.now()}));}catch{}
     onTravel(travelUrl(location.href,to.destination),to);
   };
   const activate=()=>{
     const state=getState();if(disposed||asking||portal===disarmed||!canUse(portal,state))return;
+    let shut=false;try{shut=storyGate?.blocks?.(portal)===true;}catch{shut=false;}
+    if(shut){
+      automaticPending=false;
+      // Shut until the player leaves the road (pushing on does not repeat the line).
+      if(portal.roadPassage||caveCrossing(portal)){disarmed=portal;shutByStory=true;inwardProgress=roadOutwardProgress(world.mapId,portal,state.position);}
+      try{storyGate.refuse?.(portal);}catch{/* the line is a courtesy; the road stays shut */}
+      return;
+    }
     const entering=caveCrossing(portal)&&world.mapId==='monster-forest';
     const returning=returnGate&&portal.destination===returnGate.destination&&sinceArrival<returnGate.seconds;
     if(entering||returning){
@@ -109,7 +119,7 @@ export function createMapPortal(world,{button,getState,onTravel,storage,persistT
         const now=getState();
         if(ok===true&&asked!==disarmed&&canUse(asked,now)){travel(asked,now);return;}
         automaticPending=false;
-        if(asked.roadPassage||caveCrossing(asked)){disarmed=asked;inwardProgress=roadOutwardProgress(world.mapId,asked,now.position);}
+        if(asked.roadPassage||caveCrossing(asked)){disarmed=asked;shutByStory=false;inwardProgress=roadOutwardProgress(world.mapId,asked,now.position);}
       };
       let reply;try{reply=entering?caveGate.confirm(asked):returnGate.confirm(asked);}catch{reply=false;}
       Promise.resolve(reply).then(answer,()=>answer(false));
@@ -133,8 +143,8 @@ export function createMapPortal(world,{button,getState,onTravel,storage,persistT
     if(returnGate&&dt>0&&sinceArrival<returnGate.seconds&&!state.loading&&!asking)sinceArrival+=dt;
     if(disarmed&&position){
       disarmState.position=position;const still=inside(disarmed,disarmState);disarmState.position=null;
-      if(!still)disarmed=null;
-      else {
+      if(!still){disarmed=null;shutByStory=false;}
+      else if(!shutByStory){
         const progress=roadOutwardProgress(world.mapId,disarmed,position);
         if(Number.isFinite(progress)){
           if(!Number.isFinite(inwardProgress)||progress<inwardProgress)inwardProgress=progress;

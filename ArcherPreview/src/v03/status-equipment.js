@@ -11,8 +11,10 @@ export function statusEquipment({doc,win,dialog,stats,model,left,right,items,mak
    if(candidate)equip(candidate);
  });
  const statWrap=make('div','mf-gear-stats-wrap');
- stats.replaceWith(statWrap);statWrap.append(stats,card);
- layer.append(choices);model.append(layer);
+ // 2026-12-02 (user): the description sits under the piece that was tapped, not at the far left over the
+ // stats: it shares the picker's layer and is placed under the choice strip (or beside the slot).
+ stats.replaceWith(statWrap);statWrap.append(stats);
+ layer.append(choices,card);model.append(layer);
  card.setAttribute('role','dialog');card.setAttribute('aria-label',t('char.worn'));
  card.append(info,wear);choices.setAttribute('role','group');
  let current=null,candidate=null,pinned=false,hold=0;
@@ -23,9 +25,20 @@ export function statusEquipment({doc,win,dialog,stats,model,left,right,items,mak
    pinned=false;current=candidate=null;card.hidden=choices.hidden=true;choices.replaceChildren();
  }
  function layout(){
-   if(choices.hidden||!current)return;
-   const area=layer.getBoundingClientRect(),box=current.button.getBoundingClientRect(),height=choices.offsetHeight;
-   choices.style.top=Math.max(0,Math.min(area.height-height,box.top-area.top+(box.height-height)/2))+'px';
+   if(!current||(choices.hidden&&card.hidden))return;
+   const area=layer.getBoundingClientRect(),box=current.button.getBoundingClientRect();
+   let top=Math.max(0,Math.min(area.height,box.top-area.top)),under=top;
+   if(!choices.hidden){
+    const height=choices.offsetHeight;top=Math.max(0,Math.min(area.height-height,box.top-area.top+(box.height-height)/2));
+    choices.style.top=top+'px';under=top+height+4;
+   }
+   if(card.hidden)return;
+   // Under the strip (or level with the slot), centred on the tapped choice; above when no room below.
+   const width=card.offsetWidth,height=card.offsetHeight,pick=candidate&&!choices.hidden?choices.querySelector('[aria-pressed="true"]'):null;
+   const spot=(pick??(choices.hidden?null:choices))?.getBoundingClientRect?.();
+   const centre=spot?spot.left-area.left+spot.width/2:current.side==='right'?area.width-width/2:width/2;
+   card.style.left=Math.round(Math.max(0,Math.min(area.width-width,centre-width/2)))+'px';
+   card.style.top=Math.round(under+height<=area.height||choices.hidden?Math.max(0,Math.min(area.height-height,under)):Math.max(0,top-height-4))+'px';
  }
  function describe(row,selectable=false){
    candidate=selectable?row:null;info.replaceChildren();wear.hidden=!candidate;
@@ -41,6 +54,7 @@ export function statusEquipment({doc,win,dialog,stats,model,left,right,items,mak
    wear.setAttribute('aria-label',candidate?t('char.equip')+' · '+row.name:t('char.equip'));
    card.setAttribute('aria-label',row?.name??current.label);card.hidden=false;
    for(const opt of choices.children)opt.setAttribute('aria-pressed',String(opt.dataset.gearId===candidate?.id));
+   layout();
  }
  function inspect(slot){
    if(current!==slot)close();

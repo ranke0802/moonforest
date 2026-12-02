@@ -1488,13 +1488,16 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  }
  // ----- a line over the speaker's head (2026-11-20, user: the driver's
  // shouts belong at the driver, not at the bottom of the screen) -----
- // One bubble (play-hud.js) follows one cast member for a few seconds.
- const bubble={member:null,left:0,point:new Vector3(),screen:new Vector3()};
- function sayOver(member,text,seconds=2.4){bubble.member=member;bubble.left=seconds;hud.setBubble(text);}
+ // One bubble (play-hud.js) over one cast member for a few seconds. It is placed once, where the
+ // speaker is when the line appears, and stays there (2026-12-02, user: a bubble that followed the
+ // driver and the horse around in the ambush, or slid when another line came, was busy on the eyes).
+ const bubble={member:null,left:0,placed:false,point:new Vector3(),screen:new Vector3()};
+ function sayOver(member,text,seconds=2.4){bubble.member=member;bubble.left=seconds;bubble.placed=false;hud.setBubble(text);}
  function clearBubble(){if(!bubble.member)return;bubble.member=null;hud.setBubble(null);}
  function updateBubble(dt){
   const member=bubble.member;if(!member)return;
   bubble.left-=dt;if(bubble.left<=0){clearBubble();return;}
+  if(bubble.placed)return;
   const at=member.visual.position,bscene=api.world?.scene,camera=api.world?.camera,engine=bscene?.getEngine?.();if(!at||!engine||!camera?.globalPosition||!bscene.getTransformMatrix)return;
   // Over his head: on the bench, lying on the ground, or on his feet.
   const lying=fallen.member===member&&fallen.state!=='up',riding=scene.active&&!scene.thrown,point=bubble.point,eye=camera.globalPosition,look=camera.target;
@@ -1504,6 +1507,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   const scale=engine.getHardwareScalingLevel(),width=engine.getRenderWidth()*scale,height=engine.getRenderHeight()*scale;
   // Behind the camera there is no place on screen: top centre.
   hudSpace??=createHudOccupancy({doc,canvas:engine.getRenderingCanvas?.()??null});
+  bubble.placed=true;
   if((point.x-eye.x)*(look.x-eye.x)+(point.y-eye.y)*(look.y-eye.y)+(point.z-eye.z)*(look.z-eye.z)<=0){hud.moveBubble(width/2,height*.18,width,height,hudSpace);return;}
   Vector3.TransformCoordinatesToRef(point,bscene.getTransformMatrix(),bubble.screen);
   hud.moveBubble((bubble.screen.x*.5+.5)*width,(1-(bubble.screen.y*.5+.5))*height,width,height,hudSpace);
@@ -1723,7 +1727,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   const a=rows[i-1],b=rows[i],k=Math.max(0,Math.min(1,(tip-a[0])/(b[0]-a[0])));
   reach.out=a[1]+(b[1]-a[1])*k;reach.hands=a[2]+(b[2]-a[2])*k;return reach;
  }
- const lift={active:false,spot:null,helper:null,count:0,from:1,to:1,time:0,member:null,cued:false,caption:0,called:-1,callIn:0,holding:false,weight:0,high:0,step:0,pose:null,rest:0,observer:null,scene:null,root:null,helperPose:null,helperRest:0,helperWeight:0,letGo:null};
+ const lift={active:false,spot:null,helper:null,count:0,from:1,to:1,time:0,member:null,cued:false,caption:0,called:-1,callIn:0,holding:false,clip:false,weight:0,high:0,step:0,pose:null,rest:0,observer:null,scene:null,root:null,helperPose:null,helperRest:0,helperWeight:0,letGo:null};
  const pushPoses=new WeakMap();
  const COUNT_KEYS=Object.freeze(['lift.one','lift.two','lift.three']);
  // The driver must stand at his place before the first heave (it used to be
@@ -1749,6 +1753,14 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   });
  }
  function stopPushPose(){if(lift.observer)lift.scene?.onBeforeRenderObservable.remove(lift.observer);lift.observer=null;lift.scene=null;lift.root=null;lift.pose=null;lift.weight=0;}
+ // The driver pushes with both hands in his own clip (2026-12-02, user: he pushed one-handed, the pose drawn
+ // over his idle; 'Push_Wagon' is the rig's Step_Forward_and_Push, 0.8-3.0 s, in place). It is held at a time
+ // that leans in heave by heave. A model without the clip keeps the drawn pose (helperOverlay).
+ const PUSH_CLIP='Push_Wagon',PUSH_AT=Object.freeze({grip:.35,lean:1.9});
+ function pushClipTime(){
+  const heave=lift.time<HEAVE_SECONDS?ease(lift.time/HEAVE_SECONDS):1;
+  return PUSH_AT.grip+(PUSH_AT.lean-PUSH_AT.grip)*Math.max(0,Math.min(1,(lift.count-1+heave)/PUSHES));
+ }
  function helperOverlay(root,asset){
   if(!lift.helperPose){lift.helperPose=createPushPose(root,{nodes:asset.transformNodes,leftOnly:true});lift.helperRest=lift.helperPose.feetAbove();}
   if(!(lift.helperWeight>0))return;
@@ -1759,11 +1771,12 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  function endLift(){
   if(lift.holding){lift.holding=false;try{api.input.setSuspended(false);}catch{}}
   try{(lift.member?.visual??lift.letGo)?.overlay?.(null);}catch{}
+  if(lift.clip){try{lift.member?.visual.hold?.(null);}catch{}lift.clip=false;}
   stopPushPose();lift.active=false;lift.member=null;lift.letGo=null;lift.helperPose=null;lift.helperWeight=0;
  }
  function startLift(member){
   const spots=liftSpots();if(!spots||!member)return false;
-  Object.assign(lift,{active:true,spot:spots.player,helper:spots.helper,face:spots.face,count:0,from:1,to:1,time:HEAVE_SECONDS,member,cued:false,caption:0,called:-1,callIn:0,holding:false,faced:false,weight:0,high:0,step:0,helperPose:null,helperWeight:0,letGo:null});
+  Object.assign(lift,{active:true,spot:spots.player,helper:spots.helper,face:spots.face,count:0,from:1,to:1,time:HEAVE_SECONDS,member,cued:false,caption:0,called:-1,callIn:0,holding:false,clip:false,faced:false,weight:0,high:0,step:0,helperPose:null,helperWeight:0,letGo:null});
   const yaw=Math.atan2(spots.face.x-spots.helper.x,spots.face.z-spots.helper.z);
   // Round the wreck to his place at the roof, not through it.
   if(member.visual.walkTo)sendDriver(member,spots.helper.x,spots.helper.z,yaw);
@@ -1775,7 +1788,10 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  function push(){
   if(!lift.active||lift.time<HEAVE_SECONDS||lift.count>=PUSHES||!driverPlaced()||lift.called!==lift.count)return false;
   // The first heave: both take hold and stay on it to the end.
-  if(!lift.holding){lift.holding=true;api.input.setSuspended(true);startPushPose();lift.member?.visual.overlay?.(helperOverlay);}
+  if(!lift.holding){
+   lift.holding=true;api.input.setSuspended(true);startPushPose();
+   lift.clip=!!lift.member?.visual.has?.(PUSH_CLIP);if(!lift.clip)lift.member?.visual.overlay?.(helperOverlay);
+  }
   lift.count++;lift.from=lift.to;lift.to=1-lift.count/PUSHES;lift.time=0;lift.callIn=.35;lift.caption=.5;
   api.playSound?.(lift.count<PUSHES?'shield_up':'land',{volume:.75});
   return true;
@@ -1798,7 +1814,8 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    const over=lift.count<PUSHES?Math.sin(k*Math.PI)*.04:0;
    wagonRig.pose({along:0,tip:Math.max(0,lift.from+(lift.to-lift.from)*k-over),side:WAGON_FALL},{rest:lift.time>=HEAVE_SECONDS&&lift.count<PUSHES});
    if(lift.time>=HEAVE_SECONDS&&lift.count>=PUSHES){
-    wagonRig.upright();const member=lift.member;lift.active=false;lift.member=null;lift.letGo=member?.visual??null;setPrompt(null);hud.setCaption(null);clearBubble();lift.caption=0;
+    wagonRig.upright();const member=lift.member;lift.active=false;lift.member=null;lift.letGo=member?.visual??null;
+    if(lift.clip){lift.clip=false;try{member?.visual.hold?.(null,true);}catch{}}setPrompt(null);hud.setCaption(null);clearBubble();lift.caption=0;
     if(lift.holding){lift.holding=false;api.input.setSuspended(false);}
     emit({type:'talk',npc:'driver'});
     if(member&&!disposed){near=member;void interact();}
@@ -1815,6 +1832,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
     if(stands&&(Math.abs(stands.x-hx)>.004||Math.abs(stands.z-hz)>.004||!lift.faced)){lift.faced=true;lift.member.visual.place(hx,heightAt(hx,hz),hz,face);}
     lift.high=Math.max(0,Math.min(1,(R.hands-1)/.9));
    }
+   if(lift.clip)lift.member?.visual.hold?.(PUSH_CLIP,pushClipTime());
    const blend=Math.min(1,dt*8);lift.weight+=(1-lift.weight)*blend;lift.helperWeight+=(1-lift.helperWeight)*blend;
    lift.step+=(lift.count%2-lift.step)*Math.min(1,dt*6);
   }
@@ -2020,7 +2038,26 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  // Capture phase: the game's own key handler on window (E = potion) must not
  // also receive the key that starts a conversation.
  doc.addEventListener('keydown',onKey,true);
+ // Roads the story keeps shut for now (chapter one; 2026-12-02, user), each with the hero's own line:
+ // the forest before the foster father's visit (M10), the witch's cave before Jeffrey is met in the
+ // goblin forest (M07, its last step).
+ const ROAD_GATES=Object.freeze([
+  Object.freeze({destination:'warrior-v4',until:'M10',line:'forest-home'}),
+  Object.freeze({destination:'warrior-v5',until:'M07',line:'cave-wait'}),
+ ]);
+ function roadGate(destination){
+  if(!started||disposed)return null;
+  for(let i=0;i<ROAD_GATES.length;i++){
+   const gate=ROAD_GATES[i];
+   if(gate.destination===destination&&content.QUESTS?.some?.(quest=>quest.id===gate.until)===true&&!log.isDone(gate.until))return gate;
+  }
+  return null;
+ }
+ function travelBlocked(destination){return !!roadGate(destination);}
  return {
+  travelBlocked,
+  // The hero's own line in the dialogue window (not a toast); the road is disarmed by map-travel.
+  refuseTravel(destination){const gate=roadGate(destination);if(gate&&!talking&&!dialogue.open)void sceneTalk(gate.line);},
   // combat-feel.js: a one-time tip by its when (TIPS), and the short banner line.
   tip(when){if(started)trigger(when);},
   flash(text,options){if(started&&!disposed)hud.flash(text,options);},

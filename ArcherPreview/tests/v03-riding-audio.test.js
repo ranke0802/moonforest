@@ -57,7 +57,8 @@ test('only the first horse action requests audio; call, whinny, idle breath and 
   await until(()=>decoded.length===4&&last(sources,'call'));
   assert.deepEqual(requests.map(r=>r.name).sort(),[...names].sort());
   const whistle=last(sources,'call');assert.equal(whistle.when,.1);
-  assert.equal(whistle.target.target,audio.master);assert.equal(whistle.target.gain.value,1);
+  // 2026-12-02: effects go through the effects gain (the sound settings' switch), which feeds the master.
+  assert.equal(whistle.target.target,audio.bus('sfx'));assert.equal(audio.bus('sfx').target,audio.master);assert.equal(whistle.target.gain.value,1);
   ctx.currentTime=1;riding.arrive();riding.run(5.8,.12);
   const whinny=last(sources,'whinny'),hoof=last(sources,'gallop');
   assert.ok(whinny&&hoof);assert.equal(hoof.loop,true);

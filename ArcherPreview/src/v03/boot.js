@@ -27,6 +27,7 @@ import {createQuestMarkers} from './quest-markers.js';
 import {createCursors} from './cursors.js';
 import {createOrientationGate,isIos} from './orientation-gate.js';
 import {setupUiScale} from './ui-scale.js';
+import {setupAudioMix,mountAudioSettings} from './audio-mix.js';
 import {setupAccessibility,disposeAccessibility,mountAccessibilitySettings} from './accessibility.js';
 import {mountPlayerTextureSettings} from './player-texture-choice.js';
 import {simplifyPlainsDistance} from './plains-distance-choice.js';
@@ -82,6 +83,8 @@ export function setupV03(api){
  // Text size and reduced motion are on the root before the title is drawn (accessibility.js).
  const prefs=(()=>{try{return api.a11yStorage??view?.localStorage??null;}catch{return null;}})();
  setupAccessibility({doc,view,storage:prefs});
+ // Sound on and off by kind (settings 'sound'): applied to the game's audio now and on every change.
+ const audioMix=setupAudioMix({store:prefs,apply:mix=>api.setAudioMix?.(mix)});
  const hudBlur=createHudBlurDiagnostic({doc,view,storage:prefs});
  // A run of frames each under 40 ms, or the deadline (a hidden page draws nothing: it waits out the time).
  async function smoothFrames(until,run=12,slowMs=40){
@@ -649,6 +652,7 @@ export function setupV03(api){
   simplifyPlainsDistance(dialog.querySelector('#plains-view-distance-select'),t);
   mountSlowFxSettings({doc,host,fx:slowFx,t});
   mountAccessibilitySettings({doc,host,t});
+  mountAudioSettings({doc,host,t});
   mountPlayerTextureSettings({doc,host,t,storage:prefs});
   hudBlur.mount({host:dialog.querySelector('#frame-diagnostics-options'),t});
   const credits=dialog.querySelector('#v03-audio-credits');
@@ -954,6 +958,9 @@ export function setupV03(api){
    combatTarget.note(kind,foe);playerCombatLock.note(kind,foe,damage,api.world.mapId);
   }},
   get combatLocksTravel(){return combatLocksTravel();},
+  // main.js (map-travel storyGate): a road the story keeps shut for now, and the line that says so.
+  travelBlocked(destination){return state.screen==='play'&&!state.disposed&&story.travelBlocked?.(destination)===true;},
+  refuseTravel(destination){if(state.screen==='play'&&!state.disposed)story.refuseTravel?.(destination);},
   // main.js (map-travel returnGate): going straight back to the map just left asks first
   // (user, 2026-11-26). The player holds still while the question is up.
   async confirmReturn(destination,danger=false){
@@ -1068,6 +1075,6 @@ export function setupV03(api){
    foes:()=>(battle.encounters??[]).map(foe=>({kind:foe.summonKind??foe.kind,active:!!foe.active,hp:Math.round(foe.brain?.hp??0),x:+(foe.actor?.position.x??0).toFixed(1),z:+(foe.actor?.position.z??0).toFixed(1)})),
   },
   inspect:()=>({story:story.inspect(),combat:combatTarget.inspect(),feel:combatFeel.inspect(),chain:lightChain?.inspect()??null,screen:state.screen,attract:state.attract,slot:save.slot,intent:save.intent,playSeconds:Math.floor(state.playSeconds),worldStarted:state.worldStarted}),
-  dispose(){if(state.disposed)return;state.disposed=true;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();disposeAccessibility();greatAttackFx?.dispose();greatAttackFx=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();cape?.dispose();cape=null;liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();loadingWait?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
+  dispose(){if(state.disposed)return;state.disposed=true;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();disposeAccessibility();audioMix.dispose();greatAttackFx?.dispose();greatAttackFx=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();cape?.dispose();cape=null;liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();loadingWait?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
  };
 }

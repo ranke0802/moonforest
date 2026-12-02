@@ -161,10 +161,14 @@ test('the three tabs share the pattern: selling pays for the picked stacks, maki
   assert.equal(s.economy.state.bag['wolf-fang'],2,'the blade\'s fangs were not taken');
   assert.equal(s.economy.sellAll('smith',{'wolf-pelt':2}),false);assert.equal(s.economy.state.bag['wolf-pelt'],1);
  }finally{s.shop.dispose();}
- const herbalist=open('herbalist',{grant:{'moon-herb':6}});
+ // 2026-12-02 (user): her shop buys and sells; brewing is its own entry in her talk ('brew'), the list alone.
+ const shopOnly=open('herbalist');
+ try{assert.deepEqual(shopOnly.tabs().map(tab=>tab.textContent),['구매','판매']);}finally{shopOnly.shop.dispose();}
+ const herbalist=open('herbalist',{grant:{'moon-herb':6},view:'brew'});
  try{
-  assert.deepEqual(herbalist.tabs().map(tab=>tab.textContent),['구매','판매','조제']);
-  herbalist.tabs()[2].click();assert.equal(herbalist.act().textContent,'조제');
+  assert.equal(herbalist.dialog.querySelector('.mf-shop-tabs').hidden,true,'no buy or sell tabs while brewing');
+  assert.equal(herbalist.dialog.querySelector('header h2').textContent,'조제');
+  assert.equal(herbalist.act().textContent,'조제');
   const before=herbalist.economy.state.bag.potion??0;
   herbalist.more('potion').click();herbalist.more('potion').click();herbalist.act().click();
   assert.equal(herbalist.economy.state.bag.potion,before+2);
@@ -276,8 +280,9 @@ test('a greyed-out + says why: gold, materials, or how many can be carried',()=>
  g.more('potion').click();
  assert.equal(g.more('potion').disabled,true);assert.equal(why('potion').textContent,t('shop.noGold'));assert.equal(why('potion').hidden,false);
  g.less('potion').click();assert.equal(why('potion').hidden,true,'the reason goes with the limit');
- g.tabs()[2].click();   // brew: potion needs 2 moon herbs
- assert.equal(why('potion').textContent,t('shop.noMaterial'));
+ g.shop.dispose();
+ const b=open('herbalist',{gold:20,view:'brew'});   // brewing (her own talk entry): a potion needs 2 moon herbs
+ try{assert.equal(b.line('potion').querySelector('.mf-shop-why').textContent,t('shop.noMaterial'));}finally{b.shop.dispose();}
 });
 
 test('a purchase pops the balance, floats the change and the receipt, with a sound',()=>{

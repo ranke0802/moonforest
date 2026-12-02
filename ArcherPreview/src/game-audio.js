@@ -2,6 +2,7 @@ import { AudioBeds } from './audio-beds.js';
 import {bossMusicContext,availableBossMusic} from './boss-music.js';
 import {MapLoadLifetime,mapLoadAbortError} from './map-load-lifetime.js';
 const DEFAULTS={volume:.55,priority:2,cooldown:.055};
+const AUDIO_BUSES=Object.freeze(['music','ambience','sfx']);
 const SETTINGS={
  foot_0:{volume:.19,priority:0,cooldown:.12},foot_1:{volume:.19,priority:0,cooldown:.12},foot_2:{volume:.19,priority:0,cooldown:.12},
  ui_click:{volume:.24,priority:0,cooldown:.1},ui_open:{volume:.28,priority:0},ui_back:{volume:.28,priority:0},
@@ -21,6 +22,8 @@ export class GameAudio {
     this.contextFactory=contextFactory;this.fetcher=fetcher;this.maxVoices=maxVoices;
     this.buffers=new Map();this.variants=new Map();this.variantIndex=new Map();this.voices=new Set();this.lastPlayed=new Map();this.listener={x:0,z:0};this.seed=27183;
     this.musicWanted=false;this.beds=new AudioBeds(this);this.environment=null;this.combatMode=null;this.bossTheme=null;
+    // Sound settings (0.3, 2026-12-02): music, ambience and effects each through its own gain under the master.
+    this.mix={all:true,music:true,ambience:true,sfx:true};this.buses=null;
     this.manifestUrl=manifestUrl;
     this.audioSession=audioSession;this.now=now;this.resumeAttempts=0;this.resumePending=null;this.gestureCleanup=null;
     this.suspended=false;this.requestedSuspended=false;this.starved=false;this.liveGuard=false;this.guard=null;this.beatAt=-Infinity;this.sfxMuted=false;this.score=null;this.played=0;this.dropped=0;this.failed=0;this.peakVoices=0;this.disposed=false;
@@ -72,8 +75,9 @@ export class GameAudio {
     try{if(this.audioSession){this.previousSessionType??=this.audioSession.type;if(this.audioSession.type!=='playback')this.audioSession.type='playback';}}catch{}
   }
   makeContext(){
-    this.context=this.contextFactory();this.master=this.context.createGain();this.master.gain.value=.75;this.guard=null;this.beatAt=-Infinity;
+    this.context=this.contextFactory();this.master=this.context.createGain();this.master.gain.value=this.mix.all===false?0:.75;this.guard=null;this.beatAt=-Infinity;
     if(this.liveGuard)this.wireGuard();else this.master.connect(this.context.destination);
+    this.buses={};for(const kind of AUDIO_BUSES){const bus=this.context.createGain();bus.gain.value=this.mix[kind]===false?0:1;bus.connect(this.master);this.buses[kind]=bus;}
     const context=this.context;
     this.contextStateChanged=()=>{if(!this.disposed&&this.context===context&&context.state==='running'&&!this.suspended){this.syncMusic();this.startWantedLoops();}};
     context.addEventListener?.('statechange',this.contextStateChanged);
@@ -270,6 +274,14 @@ export class GameAudio {
     if(duck&&['boss_hit','player_hit','land','block','parry'].includes(name))this.duckMusic(now);
     return true;
   }
+  // The gain a kind of sound goes through ('music', 'ambience', 'sfx'); the master before a context exists.
+  bus(kind){return this.buses?.[kind]??this.master;}
+  // mix: {all, music, ambience, sfx} booleans (v03/audio-mix.js keeps the player's choice). A short ramp, no clicks.
+  setMix(mix){
+    this.mix={...this.mix,...mix};const context=this.context;if(!context||!this.master)return;
+    const now=context.currentTime??0,set=(node,value)=>{if(!node)return;try{node.gain.cancelScheduledValues(now);node.gain.setTargetAtTime(value,now,.03);}catch{node.gain.value=value;}};
+    set(this.master,this.mix.all===false?0:.75);for(const kind of AUDIO_BUSES)set(this.buses?.[kind],this.mix[kind]===false?0:1);
+  }
   startEffectVoice(buffer,{rate=1,volume=1,priority=2,jitter=false,when=0,loop=false,loopStart=0,loopEnd=0}={}){
     const context=this.context;
     if(this.disposed||this.suspended||this.sfxMuted||context?.state!=='running'||!buffer)return null;
@@ -283,7 +295,7 @@ export class GameAudio {
     if(jitter){this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0;rate*=.975+this.seed/4294967296*.05;}
     source.playbackRate.value=rate;gain.gain.value=Math.min(1,volume);
     if(loop){source.loop=true;source.loopStart=loopStart;source.loopEnd=loopEnd;}
-    source.connect(gain);gain.connect(this.master);
+    source.connect(gain);gain.connect(this.bus('sfx'));
     const voice={source,gain,priority,started:context.currentTime,cleaned:false,
       stop(){if(voice.cleaned)return;try{source.stop();}catch{}voice.cleanup();},
       cleanup:()=>{if(voice.cleaned)return;voice.cleaned=true;source.onended=null;source.disconnect();gain.disconnect();source.buffer=null;this.voices.delete(voice);}};

@@ -439,6 +439,9 @@ test('status compares the best three owned alternatives inward and only the expl
  assert.equal(choices().dataset.side,'left');
  assert.deepEqual([...choices().children].map(o=>o.dataset.gearId),['hunter-knife','wolf-blade','bronze-blade']);
  const wolf=choices().children[1];pointer(wolf,'pointerenter','mouse');assert.match(card().textContent,/wolf-blade/);
+ // 2026-12-02 (user): the description sits with the choices, under the tapped piece, not over the stats.
+ assert.equal(card().parentElement,choices().parentElement);assert.ok(!dialog.querySelector('.mf-gear-stats-wrap').contains(card()));
+ assert.match(card().style.top,/px$/);assert.match(card().style.left,/px$/);
  wolf.click();assert.deepEqual(worn,[]);assert.equal(wear().hidden,false);wear().click();
  assert.deepEqual(worn,['wolf-blade']);assert.equal(dialog.dataset.page,'Status');
  const shield=slot('shield');

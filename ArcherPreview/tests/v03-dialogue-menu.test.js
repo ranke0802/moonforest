@@ -262,15 +262,17 @@ test('the service people greet in one short line of their own, in every language
  }
 });
 
-test('the smith offers talk, shop and tempering, the herbalist talk and shop; ending the talk is always last',()=>{
- assert.deepEqual(SERVICE_MENUS,{smith:['shop','forge'],herbalist:['shop'],innkeeper:['rest']});
+// 2026-12-02 (user): the herbalist's brewing is its own entry, like the smith's tempering.
+test('the smith offers talk, shop and tempering, the herbalist talk, shop and brewing; ending the talk is always last',()=>{
+ assert.deepEqual(SERVICE_MENUS,{smith:['shop','forge'],herbalist:['shop','brew'],innkeeper:['rest']});
  assert.equal(serviceMenu('driver'),null);assert.equal(serviceMenu('elder'),null);
  try{
   for(const [lang,pack] of Object.entries(PACKS)){
    setPack(lang,pack);
    const smith=serviceMenu('smith'),herbalist=serviceMenu('herbalist',true);
    assert.deepEqual(smith.map(entry=>entry.id),['talk','shop','forge','leave']);
-   assert.deepEqual(herbalist.map(entry=>entry.id),['talk','shop','leave']);
+   assert.deepEqual(herbalist.map(entry=>entry.id),['talk','shop','brew','leave']);
+   assert.deepEqual(herbalist.map(entry=>entry.label),['talk','shop','brew','leave'].map(id=>pack.ui['talk.menu.'+id]),lang);
    assert.deepEqual(smith.map(entry=>entry.label),['talk','shop','forge','leave'].map(id=>pack.ui['talk.menu.'+id]),lang);
    assert.ok(smith.every(entry=>entry.label&&!entry.label.startsWith('talk.')),lang+': every entry has its text');
    assert.equal(new Set(smith.map(entry=>entry.label)).size,4,lang+': four different entries');
@@ -280,7 +282,7 @@ test('the smith offers talk, shop and tempering, the herbalist talk and shop; en
   }
   setPack('ko',ko);
   assert.deepEqual(serviceMenu('smith').map(entry=>entry.label),['대화하기','상점','장비 제련','대화 종료']);
-  assert.deepEqual(serviceMenu('herbalist').map(entry=>entry.label),['대화하기','상점','대화 종료']);
+  assert.deepEqual(serviceMenu('herbalist').map(entry=>entry.label),['대화하기','상점','조제','대화 종료']);
  }finally{setPack('ko',ko);}
 });
 
@@ -370,12 +372,12 @@ test('the shop header returns to the smith dialogue: make opens recipes, leave e
  }finally{v.story.dispose();}
 });
 
-test('the herbalist: talk, shop, end; Escape ends the talk from the keyboard',async()=>{
+test('the herbalist: talk, shop, brew, end; Escape ends the talk from the keyboard',async()=>{
  setPack('ko',ko);
  const v=village('herbalist');
  try{
   v.document.querySelector('.v03-prompt').click();
-  assert.deepEqual(v.entries().map(node=>node.textContent),['대화하기','상점','대화 종료']);
+  assert.deepEqual(v.entries().map(node=>node.textContent),['대화하기','상점','조제','대화 종료']);
   assert.equal(v.document.querySelector('.v03-sr-only').textContent,DIALOGUES['herbalist-menu'][0].text);
   await armed();v.entries()[1].click();await tick();
   assert.deepEqual(v.visits,[['herbalist','shop']]);v.closeShop();await tick();

@@ -11,7 +11,7 @@ import {reducedMotion} from './accessibility.js';
 // 2026-11-26, user: every shop works the same way. Pick a quantity beside each
 // item, then press the one button that stays at the bottom. The smith's bench
 // (repair, temper) is its own view, reached from the conversation menu.
-const GEAR_PER_TRADE=1,GOODS_PER_TRADE=99,TAB_KEYS=['buy','sell','make'];
+const GEAR_PER_TRADE=1,GOODS_PER_TRADE=99,TAB_KEYS=['buy','sell','make'],TRADE_KEYS=['buy','sell'],BREW_KEYS=['make'];
 // sound(cue, options): the game's sound hook. stage(): {scene, camera, canvas, piece(id)}
 // for the 3D smith's bench, or null (the 2D bench).
 export function createTownShop({root,economy,onChange,onPause,sound=null,stage=null}){
@@ -19,6 +19,9 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
  dialog.className='mf-town-shop';root.append(dialog);
  let current=null,mode='shop',tab='buy',cart={},cursor=0,rows=[],resolveClose=null,frame=0,started=0,smithTarget=null,forging=null,armTimer=0,sparkTimer=0;
  let nextService=null;
+ // The herbalist: her shop buys and sells; 'brew' (her own menu entry) shows the brewing list alone.
+ let brewing=false;
+ const tabKeys=()=>current==='herbalist'?(brewing?BREW_KEYS:TRADE_KEYS):TAB_KEYS;
  function askSmith(){nextService='smithing';dialog.close();}
  let bench=null,benchFor=null,benchCanvas=null,benchTicket=0,benchPending=false;
  // The bench's anvil, hammer and armour models for this shop session (prop-models.js): loaded with the
@@ -50,7 +53,7 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   if(mode!=='shop'||!dialog.open)return;
   const keepTab=tab,keepCart={...cart},keepCursor=cursor;let tallest=0;
   measuring=true;
-  try{for(const key of TAB_KEYS){tab=key;render();tallest=Math.max(tallest,dialog.offsetHeight||0);}}
+  try{for(const key of tabKeys()){tab=key;render();tallest=Math.max(tallest,dialog.offsetHeight||0);}}
   finally{measuring=false;tab=keepTab;cart=keepCart;cursor=keepCursor;}
   render();
   if(tallest>0)dialog.style.height=tallest+'px';
@@ -184,9 +187,9 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   const leaving=!!forging;stop();endForge();if(leaving)onPause();rows=[];dialog.classList.remove('is-forging');dialog.replaceChildren();dialog.setAttribute('aria-label',t('shop.aria'));dialog.dataset.mode=mode;
   const state=economy.state;
   if(mode==='forge'){renderBench(state);return;}
-  header(t(current==='smith'?'shop.smith':'shop.herbalist'));
-  const tabs=element('nav');tabs.className='mf-shop-tabs';tabs.setAttribute('role','tablist');
-  for(const key of TAB_KEYS){
+  header(t(current==='smith'?'shop.smith':brewing?'shop.brew':'shop.herbalist'));
+  const tabs=element('nav');tabs.className='mf-shop-tabs';tabs.setAttribute('role','tablist');tabs.hidden=brewing;
+  for(const key of tabKeys()){
    const label=key==='buy'?t('shop.buy'):key==='sell'?t('shop.sell'):t(current==='smith'?'talk.menu.forge':'shop.brew');
    const button=addButton(tabs,label,()=>{
     if(key==='make'&&current==='smith'){askSmith();return;}
@@ -461,11 +464,11 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   f.result.hidden=false;
   armTimer=win.setTimeout(()=>{armTimer=0;again.disabled=!economy.canForge(f.id);back.disabled=false;(again.disabled?back:again).focus?.({preventScroll:true});},450);
  }
- // view: 'shop' (buy, sell, make) or 'forge' (the smith's bench).
+ // view: 'shop' (buy, sell, and the smith's make), 'make' (the smith's), 'brew' (the herbalist's) or 'forge' (the smith's bench).
  return {get open(){return dialog.open;},get forging(){return !!forging;},show(shop,view='shop'){
   if(!STOCK[shop]||dialog.open)return Promise.resolve();
   if(shop==='smith'){let place=null;try{place=stage?.();}catch{place=null;}warmForgeModels(place);}
-  nextService=null;current=shop;mode=view==='forge'&&shop==='smith'?'forge':'shop';tab=view==='make'&&shop==='smith'?'make':'buy';cart={};cursor=0;smithTarget=null;receipt.textContent='';shownGold=null;traded=null;receipt.classList.remove('is-done');dialog.style.height='';render();dialog.showModal();onPause();
+  nextService=null;current=shop;brewing=shop==='herbalist'&&view==='brew';mode=view==='forge'&&shop==='smith'?'forge':'shop';tab=(view==='make'&&shop==='smith')||brewing?'make':'buy';cart={};cursor=0;smithTarget=null;receipt.textContent='';shownGold=null;traded=null;receipt.classList.remove('is-done');dialog.style.height='';render();dialog.showModal();onPause();
   if(mode==='shop'){lockHeight();focusList();}
   return new Promise(res=>{resolveClose=res;});
  },close(){if(dialog.open)dialog.close();},dispose(){if(dialog.open)dialog.close();finish();win.removeEventListener('resize',onResize);dialog.remove();}};

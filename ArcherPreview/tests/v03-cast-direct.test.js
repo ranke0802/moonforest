@@ -27,7 +27,8 @@ test('shipped direct cast models: KTX2 colour, Meshopt, one skin, the cast clip 
   assert.equal(doc.skins.length,1,key);assert.equal(doc.images.length,1,key);
   const clips=new Set(doc.animations.map(a=>a.name));
   for(const clip of BASE)assert.ok(clips.has(clip),`${key}: ${clip}`);
-  if(key==='driver'){assert.ok(clips.has('Sit_Ride'));assert.ok(clips.has('Talk_with_Hands_Open'));assert.equal(clips.size,5,'only the clips the story plays');}
+  // Push_Wagon (2026-12-02, user): both hands on the wagon when it is righted.
+  if(key==='driver'){assert.ok(clips.has('Sit_Ride'));assert.ok(clips.has('Talk_with_Hands_Open'));assert.ok(clips.has('Push_Wagon'));assert.equal(clips.size,6,'only the clips the story plays');}
   const pos=doc.accessors[doc.meshes[0].primitives[0].attributes.POSITION];
   assert.ok(Math.abs(pos.max[1]-pos.min[1]-spec.height)<.02,`${key} height`);
  }

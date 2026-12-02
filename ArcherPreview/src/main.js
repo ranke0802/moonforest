@@ -1518,6 +1518,7 @@ function bindMapPortal(disarmRoadDestination=null,cameFrom=null){
   const portalState={position:null,loading:false,dead:false,captured:false,healing:false,enemies:0,hp:0,potions:0};
   mapPortal=createMapPortal(world,{button:$('#map-travel'),persistTravel:false,disarmRoadDestination,roadDepth:world.gameplayV03?2:0,
     caveGate:world.gameplayV03?{confirm:()=>world.v03?.confirmReturn?.('warrior-v5',true)??false}:null,
+    storyGate:world.gameplayV03?{blocks:portal=>world.v03?.travelBlocked?.(portal.destination)===true,refuse:portal=>world.v03?.refuseTravel?.(portal.destination)}:null,
     returnGate:cameFrom&&world.gameplayV03?{destination:cameFrom,seconds:3,confirm:portal=>world.v03?.playing&&world.v03.confirmReturn?world.v03.confirmReturn(portal.destination):true}:null,
     getState:()=>{const s=portalState;s.position=actor?.position;s.loading=!ready||loadingAsset||mapTransition?.busy||boss.loading;s.dead=controller?.dead||boss.playerHp<=0;s.captured=controller?.captured||controller?.groggy;s.healing=boss.potions.active;s.enemies=travelCombatCount();s.hp=boss.playerHp;s.potions=boss.potions.remaining;return s;},
     onTravel:(url,portal)=>{world.firstPerson?.exit();const boundary=portal.roadPassage?captureVillagePlainsHandoff(character,portal.destination,actor,world.camera,input.panOffset):null;mapTransition.travel(url,{boundary,playerTravelFrom:character});}});
@@ -2320,6 +2321,7 @@ try {
       setScore:(key,fade)=>audio?.setScore?.(key,fade),
       prefetchScore:key=>audio?.prefetchScore?.(key),
       setSfxMuted:value=>audio?.setSfxMuted?.(value),
+      setAudioMix:mix=>audio?.setMix?.(mix),
       prepareWorld:()=>{void getAuthoredMonsters({active:false}).then(runtime=>runtime.preload?.()).catch(error=>console.error('[몬스터 배치]',error));},
       // Adds story scenery through the map's placement runtime (streaming,
       // collision and outlines included). Already-present ids are skipped.

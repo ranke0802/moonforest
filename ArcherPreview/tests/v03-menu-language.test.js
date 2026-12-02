@@ -148,7 +148,8 @@ for(const id of Object.keys(PACKS))test(`village shops and the forge read ${id}`
    let closed=shop.show(kind);expectLanguage(id,readable(dialog),kind);
    const tabs=()=>[...dialog.querySelectorAll('.mf-shop-tabs button')],act=()=>dialog.querySelector('.mf-shop-act');
    const more=item=>dialog.querySelector('[data-item="'+item+'"] .mf-shop-step button:last-child');
-   assert.deepEqual(tabs().map(tab=>tab.textContent),[t('shop.buy'),t('shop.sell'),t(kind==='smith'?'talk.menu.forge':'shop.brew')]);
+   // 2026-12-02 (user): the herbalist's shop buys and sells; brewing is her own talk entry ('brew').
+   assert.deepEqual(tabs().map(tab=>tab.textContent),kind==='smith'?[t('shop.buy'),t('shop.sell'),t('talk.menu.forge')]:[t('shop.buy'),t('shop.sell')]);
    assert.equal(dialog.dataset.mode,'shop');assert.equal(dialog.querySelector('select'),null,'no bench in the shop');
    const bought=kind==='smith'?'iron-scrap':'potion',had=economy.state.bag[bought]??0;
    for(const line of dialog.querySelectorAll('.mf-shop-row[data-item]'))assert.match(line.querySelector('.mf-shop-price').textContent,/^\d+ G$/);
@@ -159,10 +160,14 @@ for(const id of Object.keys(PACKS))test(`village shops and the forge read ${id}`
    act().click();assert.equal(economy.state.bag[bought],had+2);
    assert.equal(receipt(),t('shop.boughtItems',{items:itemName(bought)+' ×2'}));
    expectLanguage(id,readable(dialog),kind+' receipt');
-   tabs()[2].click();
    if(kind==='smith'){
+    tabs()[2].click();
     assert.equal(await closed,'smithing','the shop returns to the NPC smithing choices');
     closed=shop.show(kind,'make');
+   }else{
+    shop.close();await closed;
+    closed=shop.show(kind,'brew');assert.equal(dialog.querySelector('.mf-shop-tabs').hidden,true);
+    assert.equal(dialog.querySelector('header h2').textContent,t('shop.brew'));
    }
    expectLanguage(id,readable(dialog),kind+' making');
    const made=kind==='smith'?'wolf-blade':'potion',before=economy.state.bag[made]??0;
@@ -170,6 +175,7 @@ for(const id of Object.keys(PACKS))test(`village shops and the forge read ${id}`
    assert.equal(more(made).disabled,false);more(made).click();act().click();
    assert.equal(economy.state.bag[made],before+1);
    assert.equal(receipt(),t('shop.madeItems',{items:itemName(made)+' ×1'}));
+   if(kind==='herbalist'){shop.close();await closed;closed=shop.show(kind);}
    tabs()[1].click();expectLanguage(id,readable(dialog),kind+' selling');
    assert.equal(dialog.querySelector('[data-item="wolf-pelt"] .mf-shop-price').textContent,TOWN_ITEMS['wolf-pelt'].sell+' G');
    more('wolf-pelt').click();

@@ -70,6 +70,15 @@ export const DIALOGUES=Object.freeze({
   {who:'마부',text:'목숨을 구해 줬으니 뭐라도 줘야 할 판이구나. 하나밖에 없는 딸을 아비 없는 자식 만들 뻔했다… 정말 고맙다.'},
   {who:'마부',text:'삼 년 만의 고향이라 했지? 달빛 여관부터 들르거라. 이 길로 드는 사람은 다 거기서 짐을 푼다.'},
  ],
+ // After the prologue, the road into the forest before the warrior has been home (2026-12-02, user:
+ // the hero says it in the dialogue window; story.refuseTravel, map-travel storyGate).
+ 'forest-home':[
+  {who:'나',text:'아버지가 기다리고 계시겠다. 일단 집으로 돌아가자.'},
+ ],
+ // The cave mouth before Jeffrey has been met in the goblin forest (2026-12-02, user; M07 report).
+ 'cave-wait':[
+  {who:'나',text:'조금 더 마물의 숲에서 할리안의 흔적을 찾아보자. 지금 동굴로 들어가는 것은 위험해.'},
+ ],
  // Prologue → first fight: the wagon ride and the wolf (played by story.beginAmbushScene).
  'ambush-scene':[
   {who:'마부',text:'으아악!'},

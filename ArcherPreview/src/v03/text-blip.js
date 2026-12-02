@@ -1,3 +1,4 @@
+import {audible} from './audio-mix.js';
 // Text blip (2026-11-19): a tiny synthesized retro "dot" per few typed
 // characters. On by default since 2026-11-20 (user approved: "the dot sound
 // should play in dialogue"); ?blip=0 or localStorage
@@ -82,7 +83,8 @@ function arm(view,contextFactory){
 }
 
 // every: a blip on the 1st visible character, then every 2 or 3 more.
-export function createTextBlip({view=globalThis,contextFactory=null,random=Math.random,isEnabled=()=>textBlipEnabled(view)}={}){
+// The blips are sound effects: the settings' effects (or all-sound) switch silences them (audio-mix.js).
+export function createTextBlip({view=globalThis,contextFactory=null,random=Math.random,isEnabled=()=>textBlipEnabled(view)&&audible('sfx')}={}){
  if(isEnabled())arm(view,contextFactory);else armedView=view;
  let next=1;
  return {

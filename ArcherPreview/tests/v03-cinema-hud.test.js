@@ -70,8 +70,9 @@ test('the HUD tracks where the quest panel ends without reading layout every fra
 });
 
 // U41 (Astra: the hero's last thought in the ambush covered his cape and feet on a PC, his chest on touch).
-test('during a shot spoken lines sit at the top edge',()=>{
+// 2026-12-02 (user): not at the top either, where it pushed the driver's bubble down: the bottom edge.
+test('during a shot spoken lines sit at the bottom edge',()=>{
  let rule=null;css.walkRules(r=>{if(r.selector==='html[data-v03-cinema] .v03-caption')rule=r;});
  assert.ok(rule);const decl=prop=>{let v='';rule.walkDecls(prop,d=>{v=d.value;});return v;};
- assert.equal(decl('top'),'max(14px,env(safe-area-inset-top))');assert.equal(decl('bottom'),'auto');
+ assert.equal(decl('top'),'auto');assert.equal(decl('bottom'),'max(10px,env(safe-area-inset-bottom))');
 });

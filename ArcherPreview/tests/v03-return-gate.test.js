@@ -10,13 +10,13 @@ import {useLanguage,t} from '../src/v03/i18n.js';
 
 // 2026-11-26, user: "맵 이동 직후 3초 이내에 다시 이전 맵으로 돌아가려고 하면
 // xxx 지역으로 다시 이동하시겠습니까? 확인 모달 하나 띄워줘."
-function village(t,{gate=true,answers=[],loading=()=>false,roadDepth=0}={}){
+function village(t,{gate=true,answers=[],loading=()=>false,roadDepth=0,storyGate=null}={}){
  const engine=new NullEngine(),scene=new Scene(engine),world={mapId:'village',scene,navigation:new VillageNavigation(villageObstacles())};
  const {document}=parseHTML('<button id="travel"></button>'),previousDocument=globalThis.document,previousLocation=globalThis.location;
  globalThis.document=document;globalThis.location={href:'https://gate.test/game/?character=warrior-v3'};
  // The arrival from the plains: on the exit road, three metres inside the return strip (z 73..78).
  const actor={position:new Vector3(exitRoadX(70),0,70)},asked=[],trips=[],pending=[];
- const portal=createMapPortal(world,{button:document.querySelector('button'),persistTravel:false,disarmRoadDestination:'warrior-plains',roadDepth,
+ const portal=createMapPortal(world,{button:document.querySelector('button'),persistTravel:false,disarmRoadDestination:'warrior-plains',roadDepth,storyGate,
   returnGate:gate?{destination:'warrior-plains',seconds:3,confirm:to=>{asked.push(to.destination);return answers.length?answers.shift():new Promise(resolve=>pending.push(resolve));}}:null,
   getState:()=>({position:actor.position,hp:500,potions:3,loading:loading()}),onTravel:url=>trips.push(new URL(url).searchParams.get('character'))});
  t.after(()=>{portal.dispose();scene.dispose();engine.dispose();globalThis.document=previousDocument;globalThis.location=previousLocation;});
@@ -149,4 +149,15 @@ test('cave entry warns once per approach, exit only asks for a quick return',asy
    assert.deepEqual(trips,[entering?'warrior-v5':'warrior-v4']);
   }finally{portal.dispose();}
  }
+});
+
+// 2026-12-02 (user): after the prologue the forest road answers with the hero's line ("아버지가 기다리고
+// 계시겠다…") and stays shut; it is the same road gate, here tried on the village exit road.
+test('a road the story keeps shut refuses once per approach and opens when the story does',async t=>{
+ let shut=true;const refused=[];
+ const g=village(t,{gate:false,storyGate:{blocks:to=>shut&&to.destination==='warrior-plains',refuse:to=>refused.push(to.destination)}});
+ g.walkTo(76);assert.deepEqual(refused,['warrior-plains']);assert.deepEqual(g.trips,[]);
+ g.walkTo(77.4);assert.equal(refused.length,1,'pushing on does not repeat the line');assert.deepEqual(g.trips,[]);
+ g.walkTo(66);g.walkTo(76);assert.equal(refused.length,2,'a new approach says it again');assert.deepEqual(g.trips,[]);
+ shut=false;g.walkTo(66);g.walkTo(76);assert.equal(refused.length,2);assert.deepEqual(g.trips,['warrior-plains']);
 });

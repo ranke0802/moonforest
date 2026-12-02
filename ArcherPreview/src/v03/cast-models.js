@@ -286,6 +286,8 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    // hold(null,true) lets go over the usual clip fade, the held pose standing still under it (2026-12-02:
    // let go in one frame under the lying pose, the driver's fingers jumped 19 cm and his cape 11-13 cm,
    // measured on the model: hips, shoulders, hands and feet are not in that pose's chains).
+   // Whether this model has that clip (a direct-cast model may carry its own, like the coachman's push).
+   has(clip){const record=npc?.get?.(instanceId);return !!record?.ready&&length(record,clip)>0;},
    hold(clip,at=0){
     if(!clip){
      if(held){
@@ -297,6 +299,8 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
      return;
     }
     if(held?.clip===clip&&held.time===at)return;
+    // The same clip at another time (the driver leaning into the wagon, every frame): no new object.
+    if(held?.clip===clip){held.time=at;heldSample[0].time=at;heldSampled=false;return;}
     held={clip,time:at};heldSample[0].clipId=clip;heldSample[0].time=at;heldSampled=false;scriptedWalk=false;live.route=null;
     if(live.mode==='walk')live.mode='idle';
    },

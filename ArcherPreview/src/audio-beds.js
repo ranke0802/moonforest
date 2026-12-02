@@ -103,7 +103,7 @@ export class AudioBeds {
     const context=this.owner.context,now=context.currentTime,id=channel+':'+key,fade=this.fades[channel];
     for(const v of [...this.voices])if(v.channel===channel)this.end(v,v.ending?0:fade);
     const source=context.createBufferSource(),gain=context.createGain();source.buffer=buffer;source.loop=true;
-    source.connect(gain);gain.connect(this.owner.master);
+    source.connect(gain);gain.connect(this.owner.bus?.(channel)??this.owner.master);
     gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(definition.volume??.25,now+fade);
     const voice={channel,key,id,source,gain,volume:definition.volume??.25,ending:false,cleaned:false,cleanup:()=>{
       if(voice.cleaned)return;voice.cleaned=true;source.onended=null;source.disconnect();gain.disconnect();source.buffer=null;
