@@ -293,7 +293,7 @@ export function setupV03(api){
  // theme with its demo fight silent, the prologue the quiet forest theme
  // (swapped 2026-11-19, user choice); play returns to the map's own music.
  const SCREEN_SCORE=Object.freeze({boot:'elena_saint',title:'elena_saint',resume:'elena_saint',opening:'forest'});
- // The prologue has its own track in the new music set (bgm.js); the title and resume screens keep theirs in both.
+ // The new music set has its own tracks for these screens (bgm.js V03_SCREEN_SCORE); the names here are the earlier set's.
  const scoreOf=value=>screenScore(value,SCREEN_SCORE[value]??null);
  const screen=value=>{state.screen=value;if(value==='play')prologueVoice.release();trail.mark(value);html.dataset.v03Screen=value;if(value!=='title')delete html.dataset.v03Veil;try{api.setScore?.(scoreOf(value));api.setSfxMuted?.(value==='boot'||value==='title'||value==='resume');}catch{}};
  const questTitle=id=>content.QUESTS?.find(quest=>quest.id===(LEGACY_TITLE_IDS[id]??id))?.title;

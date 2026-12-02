@@ -62,13 +62,15 @@ test('a screen score is played as asked (the title keeps its track), and the map
  audio.dispose?.();
 });
 
-test('the prologue has its own track: intro once, then the loop; the earlier one with the setting; the title keeps its track',async()=>{
+test('the prologue has its own track: intro once, then the loop; the title plays the new saint\'s theme; the earlier ones with the setting',async()=>{
  const {audio,api}=await game(),changes=[];setupBgm({store:store(),api,onChange:set=>{changes.push(set);audio.setScore(screenScore('opening','forest'));}});
- assert.equal(screenScore('opening','forest'),'v03_prologue');assert.equal(screenScore('title','elena_saint'),'elena_saint');assert.equal(screenScore('play',null),null);
+ assert.equal(screenScore('opening','forest'),'v03_prologue');assert.equal(screenScore('play',null),null);
+ // 21:53 user: the title, its download screen and the resume screen play the new saint's theme; the earlier one with the setting.
+ for(const name of ['boot','title','resume'])assert.equal(screenScore(name,'elena_saint'),'v03_elena_saint',name);
  await audio.unlock();await audio.loading;audio.setEnvironment('warrior-plains');
  audio.setScore(screenScore('opening','forest'));assert.equal(await settle(audio,'v03_prologue'),'v03_prologue');
  const source=audio.music.source,[start,end]=V03_MUSIC.v03_prologue.loop;assert.deepEqual(source.started,[0,0],'the opening 8 s play once');assert.equal(source.loopStart,start);assert.equal(source.loopEnd,end);
- setBgmSet('classic');assert.deepEqual(changes,['classic']);assert.equal(screenScore('opening','forest'),'forest');assert.equal(await settle(audio,'forest'),'forest');
+ setBgmSet('classic');assert.deepEqual(changes,['classic']);assert.equal(screenScore('opening','forest'),'forest');assert.equal(screenScore('title','elena_saint'),'elena_saint');assert.equal(await settle(audio,'forest'),'forest');
  setBgmSet('new');assert.equal(await settle(audio,'v03_prologue'),'v03_prologue');
  audio.setScore(null);assert.equal(await settle(audio,'v03_plains'),'v03_plains');
  audio.dispose?.();

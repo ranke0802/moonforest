@@ -2,7 +2,10 @@
 // 이전 BGM으로 … 엘레나 이외는 보스들도 일반 전투곡 사용"). Seven tracks the user made with ElevenLabs Music (paid plan) replace
 // the manifest's music for the maps, combat and the two Elena phases; the setting "이전 음악" plays the manifest's again.
 // The prologue has its own track too (user, 16:56: "프롤로그 곡도 반영 … 설정에서 기존 BGM 체크하면 기존걸로"): a screen score,
-// chosen by screenScore(). The title and resume screens keep their track in both sets (user: "난 이거 되게 마음에 드는데").
+// chosen by screenScore(). The title, its download screen and the resume screen play Prayer of the Fallen Saint (the
+// saint's theme, as before: the track the title shared with Elena's first phase) since 2026-12-02 21:53 (user: the
+// earlier title track can no longer be used; "타이틀 쪽 1순위걸로 교체"). The earlier one stays under "이전 음악" until the
+// user retires that option.
 //
 // Files (src/v03/audio/bgm, 32 kHz stereo mp3, LAME V1 about 190 kbps; the game's AudioContext runs at 32 kHz): each is one
 // loop cut on the track's own beat grid from the 30 s source, tail cross-faded into head, with 0.25 s of the same material
@@ -30,7 +33,7 @@ export const V03_MUSIC=Object.freeze({
 // The game's music key (or place) → the track that plays instead. Bosses other than Elena use the combat track.
 export const V03_SCORE_MAP=Object.freeze({plains:'v03_plains',village:'v03_village',forest:'v03_forest',cave:'v03_cave',combat:'v03_combat',boss:'v03_combat',elena_saint:'v03_elena_saint',elena_mourning:'v03_elena_mourning'});
 // Screen scores that have a track of their own in the new set (boot.js SCREEN_SCORE names the earlier one).
-export const V03_SCREEN_SCORE=Object.freeze({opening:'v03_prologue'});
+export const V03_SCREEN_SCORE=Object.freeze({boot:'v03_elena_saint',title:'v03_elena_saint',resume:'v03_elena_saint',opening:'v03_prologue'});
 let value=null,storage=null,target=null,changed=null;
 function read(){
  if(value)return value;

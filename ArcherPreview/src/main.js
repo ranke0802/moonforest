@@ -2185,10 +2185,12 @@ try {
   if(releaseEnabled&&new URLSearchParams(location.search).get('cinematicPreview')!=='1'){
     const settingsDialog=$('#motion-speed-dialog');
     const exitButton=document.createElement('button'),exitScreen=document.createElement('section'),exitStyle=document.createElement('style');
-    exitButton.type='button';exitButton.textContent='게임 종료';exitButton.dataset.ui='';settingsDialog.querySelector('.settings-sections').append(exitButton);
-    exitScreen.dataset.toolUi='';exitScreen.hidden=true;exitScreen.className='story-game-exit';exitScreen.innerHTML='<div><h1>게임을 종료했습니다</h1><p>다시 시작하면 게임을 다시 불러옵니다.</p><button type="button" data-game-restart>다시 시작</button></div>';
-    exitStyle.textContent='.story-game-exit[hidden]{display:none!important}.story-game-exit{position:fixed;inset:0;z-index:1200;background:#101c16;color:#f5edd7;display:grid;place-items:center;text-align:center;font:16px system-ui}.story-game-exit button{min-height:48px;padding:12px 24px;border:1px solid #b9a36e;border-radius:5px;background:#263e2e;color:#fff4d6;font:inherit}';$('#app').append(exitStyle,exitScreen);
-    world.showGameExit=()=>{world.gameExited=true;exitScreen.hidden=false;input.reset();input.setSuspended(true);audio.stopAll();frameLoop.setPaused(true);exitScreen.querySelector('button').focus?.();};
+    exitButton.type='button';exitButton.textContent=tr('게임 종료');exitButton.dataset.ui='';settingsDialog.querySelector('.settings-sections').append(exitButton);
+    exitScreen.dataset.toolUi='';exitScreen.hidden=true;exitScreen.className='story-game-exit';exitScreen.innerHTML='<div><h1></h1><p></p><button type="button" data-game-restart></button></div>';
+    // Written when shown, in the language chosen by then (legacy table); 0.3 dresses it in v03.css.
+    const paintExit=()=>{exitScreen.querySelector('h1').textContent=tr('게임을 종료했습니다');exitScreen.querySelector('p').textContent=tr('다시 시작하면 게임을 다시 불러옵니다.');exitScreen.querySelector('button').textContent=tr('다시 시작');};paintExit();
+    exitStyle.textContent='.story-game-exit[hidden]{display:none!important}.story-game-exit{position:fixed;inset:0;z-index:1200;background:#101c16;color:#f5edd7;display:grid;place-items:center;text-align:center;font:16px var(--v03-font,system-ui)}.story-game-exit button{min-height:48px;padding:12px 24px;border:1px solid #b9a36e;border-radius:5px;background:#263e2e;color:#fff4d6;font:inherit}';$('#app').append(exitStyle,exitScreen);
+    world.showGameExit=()=>{world.gameExited=true;paintExit();exitScreen.hidden=false;input.reset();input.setSuspended(true);audio.stopAll();frameLoop.setPaused(true);exitScreen.querySelector('button').focus?.();};
     exitScreen.querySelector('button').addEventListener('click',()=>location.reload());
     exitButton.addEventListener('click',()=>{if(!ready||loadingAsset||mapTransition?.busy||controller?.dead||boss.playerHp<=0||world.toolLease?.active){toast('플레이 중에 다시 시도해 주세요.');return;}settingsDialog.close();input.reset();input.setSuspended(true);const count=world.storyboardEvents?.emit('game-exit',{mapId:world.mapId})??0;if(count){world.storyboardExitPending=true;wakeRendering();}else world.showGameExit();});
     world.scene.onDisposeObservable.addOnce(()=>{exitButton.remove();exitScreen.remove();exitStyle.remove();delete world.showGameExit;});
