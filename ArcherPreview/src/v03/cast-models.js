@@ -132,10 +132,10 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
   // once its map bookkeeping moves on, and this actor is owned by the story.
   const apply=record=>{const root=record.encounter.actor,yaw=pose.yaw,p=pose.position;root.position.copyFromFloats(p[0],p[1],p[2]);root.rotationQuaternion?.copyFromFloats(0,Math.sin(yaw/2),0,Math.cos(yaw/2));root.computeWorldMatrix(true);};
   // Behaviour state (all per actor, no per-frame allocation).
-  const live={walkYaw:null,walkHeight:null,walkSpeed:WALK_SPEED,route:null,routeIndex:0,gestureLeft:0,mode:'idle',clip:IDLE,from:null,fromTime:0,fade:0,clipTime:0,next:2+Math.random()*4,target:{x:0,z:0},roam:null,talking:false,talkIndex:0,yaw:null,face:null};
+  const live={walkYaw:null,walkHeight:null,walkSpeed:WALK_SPEED,route:null,routeIndex:0,gestureLeft:0,mode:'idle',clip:IDLE,from:null,fromTime:0,fade:0,fromStill:false,clipTime:0,next:2+Math.random()*4,target:{x:0,z:0},roam:null,talking:false,talkIndex:0,yaw:null,face:null};
   const skip=SKIP_CLIPS[assetId];
   const length=(record,clip)=>skip?.has(clip)?0:record.entry.geometry.clipDurations?.[clip]??0;
-  const play=(record,clip)=>{if(clip===live.clip||!length(record,clip))return;live.from=live.clip;live.fromTime=live.clipTime;live.fade=FADE;live.clip=clip;live.clipTime=0;};
+  const play=(record,clip)=>{if(clip===live.clip||!length(record,clip))return;live.from=live.clip;live.fromTime=live.clipTime;live.fromStill=false;live.fade=FADE;live.clip=clip;live.clipTime=0;};
   const turnToward=(yaw,dt)=>{const step=wrap(yaw-live.yaw);live.yaw+=clamp(step,TURN_RATE*dt);pose.yaw=live.yaw;return Math.abs(step)<.05;};
   function chooseIdle(record){
    scriptedWalk=false;
@@ -202,7 +202,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
     // A story pose owns the body (see overlay): no strolling, fidgets or gaze under it.
     const holding=held&&length(record,held.clip)>0;
     if(overlay||holding){if(!holding&&live.clip!==IDLE)play(record,IDLE);live.mode='idle';live.gestureLeft=0;}else behave(record,dt);
-    live.clipTime+=live.mode==='walk'&&live.walkYaw!==null?dt*live.walkSpeed/WALK_SPEED:dt;live.fromTime+=dt;live.fade=Math.max(0,live.fade-dt);
+    live.clipTime+=live.mode==='walk'&&live.walkYaw!==null?dt*live.walkSpeed/WALK_SPEED:dt;if(!live.fromStill)live.fromTime+=dt;live.fade=Math.max(0,live.fade-dt);
     if(hidden){
      hiddenInterval=live.mode==='walk' ? .5 : 1;
      gazeWeight=Math.max(0,gazeWeight-dt/GAZE_OUT);
@@ -283,8 +283,19 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    overlay(fn){if(sleeping)actor.tick(0,true);overlay=typeof fn==='function'?fn:null;overlayEvery=0;},
    // Holds one clip at one time (the seated driver: 'Sit_Ride', 0), or null to let go. A model without
    // that clip ignores it. Repeated calls with the same pose cost nothing.
+   // hold(null,true) lets go over the usual clip fade, the held pose standing still under it (2026-12-02:
+   // let go in one frame under the lying pose, the driver's fingers jumped 19 cm and his cape 11-13 cm,
+   // measured on the model: hips, shoulders, hands and feet are not in that pose's chains).
    hold(clip,at=0){
-    if(!clip){if(held){held=null;heldSampled=false;live.from=null;live.fade=0;live.clipTime=0;live.next=0;}return;}
+    if(!clip){
+     if(held){
+      const record=npc?.get?.(instanceId),from=at===true&&record?.ready&&length(record,held.clip)>0?held:null;
+      live.from=from?from.clip:null;live.fromTime=from?from.time:0;live.fromStill=!!from;live.fade=from?FADE:0;live.clipTime=0;live.next=0;
+      if(from)live.clip=IDLE;
+      held=null;heldSampled=false;
+     }
+     return;
+    }
     if(held?.clip===clip&&held.time===at)return;
     held={clip,time:at};heldSample[0].clipId=clip;heldSample[0].time=at;heldSampled=false;scriptedWalk=false;live.route=null;
     if(live.mode==='walk')live.mode='idle';

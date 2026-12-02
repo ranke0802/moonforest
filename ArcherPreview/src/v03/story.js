@@ -25,7 +25,7 @@ import {horseRate} from './horse-gait.js';
 import {createWagonRig,tipQuaternion} from './wagon-rig.js';
 import {createWagonModel,WAGON_SEAT} from './wagon-model.js';
 import {createSitPose} from './sit-pose.js';
-import {createLiePose,createCrouchPose,createPushPose} from './story-poses.js';
+import {createLiePose,createFlailPose,createSitUpPose,createKneelPose,createBodyContact,createPushPose} from './story-poses.js';
 import {layOnBack} from './bone-pose.js';
 import {SLOW_FX_DEFAULT} from './slow-fx.js';
 import {reducedMotion} from './accessibility.js';
@@ -1528,51 +1528,67 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  // he sits up and gets to his feet. His place in the data (NPCS) is where his
  // hips lie and where he stands afterwards.
  // head: which way his head points, [along the wagon's heading, to its fall side].
- const DRIVER_DOWN=Object.freeze({hips:.13,bench:WAGON_SEAT.feet,throwSeconds:1.4,leave:[.15,.5],turn:[.5,.6],travel:[.15,.8],loosen:[.4,.6],slide:[.85,.5,.3],arc:.2,sitSeconds:.9,crouchSeconds:.7,standSeconds:.8,head:[.8,.6]});
- const fallen={state:'up',time:0,stir:0,groan:0,member:null,lie:null,sit:null,crouch:null,ankle:0,headYaw:0,hipUp:0,at:{x:0,z:0},dir:{x:0,z:0},bench:new Vector3(),upQ:new Quaternion(),sideQ:new Quaternion(),lieQ:new Quaternion(),freeQ:new Quaternion()};
- function resetDriver(){if(fallen.member){try{fallen.member.visual.overlay?.(null);fallen.member.visual.hold?.(null);}catch{}}fallen.state='up';fallen.time=0;fallen.stir=0;fallen.groan=0;fallen.member=null;fallen.lie=null;fallen.sit=null;fallen.crouch=null;}
+ // 2026-12-02 (Fable; the sequence posed on coachman.glb outside the game and measured at 60 a second):
+ // - flail [in from, over, out from, over]: arms and a knee thrown up in the air, gone as he lands.
+ // - release: the seated clip under the throw lets go as he lands, over the clip fade (in one frame at
+ //   throwSeconds it jumped his fingers 19 cm and his cape 11-13 cm).
+ // - impact, jolt [rise seconds, decay per second]: the landing lifts chest, knee and hand once.
+ // - the rise: he sits up holding his head (sitSeconds), lowers the hand (holdSeconds), gets a knee
+ //   and a foot under him (crouchSeconds) and stands (standSeconds). 2.4 s before; an old man thrown
+ //   from a wagon takes longer.
+ const DRIVER_DOWN=Object.freeze({hips:.13,bench:WAGON_SEAT.feet,throwSeconds:1.4,leave:[.15,.5],turn:[.5,.6],travel:[.15,.8],loosen:[.55,.42],flail:[.12,.3,.5,.4],release:.95,impact:.95,jolt:[.1,4.5],slide:[.85,.5,.3],arc:.2,sitSeconds:1.25,holdSeconds:.5,crouchSeconds:1,standSeconds:1,head:[.8,.6]});
+ const fallen={state:'up',time:0,stir:0,groan:0,member:null,lie:null,flail:null,sit:null,crouch:null,contact:null,ankle:0,headYaw:0,hipUp:0,thrown:false,released:false,at:{x:0,z:0},dir:{x:0,z:0},bench:new Vector3(),upQ:new Quaternion(),riseQ:new Quaternion(),sideQ:new Quaternion(),lieQ:new Quaternion(),freeQ:new Quaternion()};
+ function resetDriver(){if(fallen.member){try{fallen.member.visual.overlay?.(null);fallen.member.visual.hold?.(null);}catch{}}fallen.state='up';fallen.time=0;fallen.stir=0;fallen.groan=0;fallen.thrown=false;fallen.released=false;fallen.member=null;fallen.lie=null;fallen.flail=null;fallen.sit=null;fallen.crouch=null;fallen.contact=null;}
  const span=(time,row)=>ease((time-row[0])/row[1]);
  function driverOverlay(root,asset,dt){
   const F=fallen,D=DRIVER_DOWN;if(F.state==='up'||!root.rotationQuaternion)return;
   // The poses, and how high his ankles stand over the root on his feet (read before any pose is set).
-  if(!F.lie){const nodes=asset.transformNodes;F.lie=createLiePose(root,{nodes});F.sit=createSitPose(root,{nodes});F.crouch=createCrouchPose(root,{nodes});F.ankle=F.lie.feetAbove();}
+  if(!F.lie){const nodes=asset.transformNodes;F.lie=createLiePose(root,{nodes});F.flail=createFlailPose(root,{nodes});F.sit=createSitUpPose(root,{nodes});F.crouch=createKneelPose(root,{nodes});F.contact=createBodyContact(root,{nodes});F.ankle=F.lie.feetAbove();}
   const hips=F.lie.hips;if(!hips)return;
   F.time+=dt;
   const at=F.at,ground=heightAt(at.x,at.z),time=F.time;
-  let lie=1,sit=0,crouch=0,stand=0,hx=at.x,hy=ground+D.hips,hz=at.z;
+  let lie=1,flail=0,sit=0,hand=0,crouch=0,stand=0,hx=at.x,hy=ground+D.hips,hz=at.z;
   if(F.state==='thrown'){
    // Leaving the bench, turning from the wagon's tilt onto his side and on to
    // his back, crossing to where he lands, limbs loosening as he goes.
    const wagon=wagonModel?.root??null,leave=span(time,D.leave),k=span(time,D.travel);
    Quaternion.SlerpToRef(F.sideQ,F.lieQ,span(time,D.turn),F.freeQ);
    Quaternion.SlerpToRef(wagon?.rotationQuaternion??F.upQ,F.freeQ,leave,root.rotationQuaternion);
-   lie=span(time,D.loosen);
+   lie=span(time,D.loosen);flail=ease((time-D.flail[0])/D.flail[1])*(1-ease((time-D.flail[2])/D.flail[3]));
    if(wagon){wagon.computeWorldMatrix(true);Vector3.TransformCoordinatesFromFloatsToRef(D.bench[0],D.bench[1]+F.hipUp,D.bench[2],wagon.getWorldMatrix(),F.bench);}
    // He comes down short of his place and slides the rest.
    const short=(1-ease((time-D.slide[0])/D.slide[1]))*D.slide[2],lx=at.x-F.dir.x*short,lz=at.z-F.dir.z*short;
    hx=F.bench.x+(lx-F.bench.x)*k;hz=F.bench.z+(lz-F.bench.z)*k;hy=F.bench.y+(hy-F.bench.y)*k+Math.sin(k*Math.PI)*D.arc;
-   // Down: the seated clip under the throw lets go (the lying pose covers the body by now).
-   if(time>=D.throwSeconds){F.state='down';F.member?.visual.hold?.(null);}
+   // Landing: the seated clip under the throw lets go into the idle over the clip fade.
+   if(!F.released&&time>=D.release){F.released=true;F.member?.visual.hold?.(null,true);}
+   if(time>=D.throwSeconds)F.state='down';
   }else{
-   // Up again: he sits up, gets his legs under him, then stands.
-   if(F.state==='rising'){const a=ease(time/D.sitSeconds),b=ease((time-D.sitSeconds)/D.crouchSeconds),c=ease((time-D.sitSeconds-D.crouchSeconds)/D.standSeconds);lie=1-a;sit=a*(1-b);crouch=b*(1-c);stand=c;}
-   Quaternion.SlerpToRef(F.upQ,F.lieQ,lie,root.rotationQuaternion);
+   // Up again: he sits up holding his head, lowers the hand, gets a knee and a foot under him, then stands.
+   if(F.state==='rising'){const kneel=D.sitSeconds+D.holdSeconds,a=ease(time/D.sitSeconds),b=ease((time-kneel)/D.crouchSeconds),c=ease((time-kneel-D.crouchSeconds)/D.standSeconds);lie=1-a;sit=a*(1-b);crouch=b*(1-c);stand=c;hand=ease((time-D.sitSeconds)/D.holdSeconds);}
+   // riseQ: on his feet facing the way his feet point (upQ is the wagon's heading when he was thrown
+   // from it: rising toward it turned him 143 degrees on the way up, and he snapped back at the end).
+   Quaternion.SlerpToRef(F.riseQ,F.lieQ,lie,root.rotationQuaternion);
    // Lying, he stirs: two slow waves that never quite repeat, and now and
    // then a sharper wince. Eased in after the fall, let go as he gets up.
    if(F.state==='down'){F.stir+=dt;const s=F.stir,wince=Math.max(0,Math.sin(s*.47+.6));F.groan=Math.min(1,s/1.5)*Math.max(0,Math.min(1,.42+.24*Math.sin(s*.83)+.2*Math.sin(s*1.37+1.1)+.5*wince*wince*wince*wince*wince*wince));}
    else F.groan=Math.max(0,F.groan-dt*3);
   }
+  // The landing's jolt rides the stir's second direction (thrown from the bench only, not laid down by a save).
+  const since=time-D.impact,jolt=F.thrown&&F.state!=='rising'&&since>0?ease(since/D.jolt[0])*Math.exp(-Math.max(0,since-D.jolt[0])*D.jolt[1]):0;
   root.computeWorldMatrix(true);
-  if(sit>0)F.sit.apply(sit,0);
+  if(flail>0)F.flail.apply(flail);
+  if(sit>0)F.sit.apply(sit,hand);
   if(crouch>0)F.crouch.apply(crouch);
-  if(lie>0)F.lie.apply(lie,F.groan);
+  if(lie>0)F.lie.apply(lie,Math.max(F.groan,jolt));
   hips.computeWorldMatrix(true);
   const ox=hips.absolutePosition.x-root.position.x,oy=hips.absolutePosition.y-root.position.y,oz=hips.absolutePosition.z-root.position.z;
-  // The root goes where it puts the hips there. Lying, the hips rest on the
-  // ground; sitting up and standing, the feet do (so no leg sinks or hangs).
-  const feet=ground+F.ankle-F.lie.feetAbove();
-  root.position.set(hx-ox+(at.x-hx+ox)*stand,F.state==='thrown'?hy-oy:(hy-oy)*lie+feet*(1-lie),hz-oz+(at.z-hz+oz)*stand);
-  if(F.state==='rising'&&time>=D.sitSeconds+D.crouchSeconds+D.standSeconds){const member=F.member,yaw=F.headYaw+Math.PI;resetDriver();member?.visual.place(at.x,ground,at.z,yaw);}
+  // The root goes where it puts the hips there, and never lower than where his lowest joint rests on
+  // the ground (story-poses.js BODY_CONTACT): lying the hips rest on it, sitting up and kneeling whatever
+  // is lowest does, standing his soles do. (Hips lying and ankles standing with a blend between sank
+  // him up to 18 cm on the way up.)
+  const rest=ground+F.contact.lift(F.ankle),lying=hy-oy;
+  root.position.set(hx-ox+(at.x-hx+ox)*stand,F.state==='thrown'?Math.max(rest,lying):rest+Math.max(0,lying-rest)*lie,hz-oz+(at.z-hz+oz)*stand);
+  if(F.state==='rising'&&time>=D.sitSeconds+D.holdSeconds+D.crouchSeconds+D.standSeconds){const member=F.member,yaw=F.headYaw+Math.PI;resetDriver();member?.visual.place(at.x,ground,at.z,yaw);}
   // Lying, the slow stir is enough at 30 a second; falling and getting up run every frame.
   return F.state==='down'?1/30:0;
  }
@@ -1583,11 +1599,12 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   // Thrown from the bench seated, he keeps the seated clip under the throw; his hips start at the seat.
   const seated=state==='thrown'?member.visual.holding??null:null,height=member.visual.height??1.7;
   resetDriver();
-  fallen.member=member;fallen.state=state;fallen.time=0;fallen.at.x=member.npc.x;fallen.at.z=member.npc.z;fallen.hipUp=seated?WAGON_SEAT.hips*height/WAGON_SEAT.height:.95*height/1.85;
+  fallen.member=member;fallen.state=state;fallen.thrown=state==='thrown';fallen.released=false;fallen.time=0;fallen.at.x=member.npc.x;fallen.at.z=member.npc.z;fallen.hipUp=seated?WAGON_SEAT.hips*height/WAGON_SEAT.height:.95*height/1.85;
   if(seated)member.visual.hold(seated,0);
   fallen.headYaw=Math.atan2(fx*H[0]+sx*H[1],fz*H[0]+sz*H[1]);layOnBack(fallen.lieQ,fallen.headYaw);
   tipQuaternion(fallen.sideQ,yaw,WAGON_FALL,Math.PI/2);
   Quaternion.RotationYawPitchRollToRef(state==='thrown'?yaw:fallen.headYaw+Math.PI,0,0,fallen.upQ);
+  Quaternion.RotationYawPitchRollToRef(fallen.headYaw+Math.PI,0,0,fallen.riseQ);
   const ground=heightAt(fallen.at.x,fallen.at.z),bx=prop.x+fx*B[2],bz=prop.z+fz*B[2],gap=Math.hypot(fallen.at.x-bx,fallen.at.z-bz)||1;
   fallen.dir.x=(fallen.at.x-bx)/gap;fallen.dir.z=(fallen.at.z-bz)/gap;fallen.bench.set(bx,heightAt(bx,bz)+B[1]+fallen.hipUp,bz);
   member.x=fallen.at.x;member.z=fallen.at.z;member.visual.place(fallen.at.x,ground,fallen.at.z,fallen.headYaw+Math.PI);
