@@ -1919,6 +1919,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   // Not in chapter two either (no M08 there): its replayed fight summons her itself (stageFight).
   elenaResidentWanted:()=>elenaFight.residentWanted(!content.QUESTS.some(quest=>quest.id===ELENA_FIGHT.quest)||log.isDone(ELENA_FIGHT.quest)),
   get cutActive(){return elenaFight.cutActive;},
+  get endingActive(){return elenaFight.endingActive;},
   // The warrior lies in the wagon bed during the opening: main.js keeps him off the ground snap.
   get holdsPlayer(){return scene.active&&scene.sleeping===true;},
   cancelGreatAttackFocus,

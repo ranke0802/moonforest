@@ -121,7 +121,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   if(fx&&fxScene===scene)return fx;
   disposeEffects();fxScene=scene;fx={arms:createTurnArms(scene),rift:createRift(scene)};return fx;
  }
- function disposeEffects(){fx?.vivian?.dispose();fx?.arms.dispose();fx?.rift.dispose();fx=null;fxScene=null;fxReady=null;}
+ function disposeEffects(){fx?.vivian?.dispose();fx?.shroud?.dispose();fx?.arms.dispose();fx?.rift.dispose();fx=null;fxScene=null;fxReady=null;}
  function setStage(next){if(next!==stage){stage=next;onStage(stage);}}
  function hold(foe,pose){
   if(cut.held===foe)return;release();cut.held=foe;
@@ -447,6 +447,8 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   let visual;
   if(key==='vivian'){
    visual=made.vivian??prepareVivian(made);made.vivian=null;
+  }else if(key==='joachim-shroud'&&made.shroud){
+   visual=made.shroud;made.shroud=null;shown(visual,true);
   }else visual=createActorVisual(scene,key,{id:'elena-fall-'+key});
   visual.place(x,ground(x,z),z,yaw);fall.blocks.push(visual);return visual;
  }
@@ -540,6 +542,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
  return {
   get stage(){return stage;},
   get cutActive(){return cut.active;},
+  get endingActive(){return cut.active&&cut.kind==='fall';},
   get cameraFocus(){return cut.active?cut.view:null;},
   // The objective for this step now: null keeps the step's own text.
   stepText(step){return isFightStep(step)&&stage>0&&Array.isArray(step.fight)?step.fight[stage-1]??null:null;},
@@ -549,8 +552,12 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   prepare(mapId){
    if(mapId!==F.map)return null;
    const made=effects();if(!made)return null;
+   if(fxReady)return fxReady;
    made.vivian??=prepareVivian(made);
-   return fxReady??=Promise.all([made.arms.prepare(),made.rift.prepare(),made.vivian.settled]).then(()=>true,()=>false);
+   made.shroud=createActorVisual(fxScene,'joachim-shroud',{id:'elena-fall-joachim-shroud'});
+   shown(made.shroud,false);
+   const cloth=made.shroud.meshes[0];
+   return fxReady=Promise.all([made.arms.prepare(),made.rift.prepare(),made.vivian.settled,cloth.material.forceCompilationAsync(cloth)]).then(()=>true,()=>false);
   },
   // story.js: the entrance talk is about to play (true: this cut frames it).
   beginIntro(){

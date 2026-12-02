@@ -205,3 +205,21 @@ test('chest and monster pickups announce committed bag changes once, including c
  assert.ok(rows()[0].querySelector('.acquisition-gold'));assert.equal(rows()[0].querySelector('strong').textContent,t('reward.gold',{n:5}));
  treasure.clear();assert.equal(rows().length,0);
 });
+
+test('the M08 ending keeps saved drops off the altar until control returns',ctx=>{
+ const {document}=parseHTML('<main></main>'),values=new Map(),noop=()=>{};
+ const storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)};
+ const economy=createTownEconomy(new GoldLoot({storage})),point={x:2,y:0,z:0};
+ const drop={id:'foe:witch:0',mapId:'witch-cave',origin:point,position:point,model:'clue-satchel',rewards:{'iron-scrap':1},effectEnabled:false};
+ assert.ok(economy.scatter([drop],null,20));
+ const story={endingActive:false},world={mapId:drop.mapId,v03:{playing:true,story}};
+ let player={x:5,z:0};const visible=[];
+ const treasure=createTownTreasure({root:document.querySelector('main'),world,economy,player:()=>player,canInteract:()=>true,sound:noop,fieldChestsEnabled:false,
+  props:{stats:{modelFailures:0},release:noop,dispose:noop},makeDrops:()=>({ready:()=>true,sync:rows=>visible.push(rows.map(row=>row.id)),clear:noop,dispose:noop})});
+ ctx.after(()=>treasure.dispose());
+ treasure.tick(.3);assert.deepEqual(visible.at(-1),[drop.id]);
+ story.endingActive=true;player=point;treasure.tick(.3);treasure.tick(.3);
+ assert.deepEqual(visible.at(-1),[]);assert.equal(economy.state.drops.length,1);
+ story.endingActive=false;player={x:5,z:0};treasure.tick(.01);assert.deepEqual(visible.at(-1),[drop.id]);
+ player=point;treasure.tick(.3);assert.equal(economy.state.drops.length,0);assert.equal(economy.state.bag['iron-scrap'],1);
+});

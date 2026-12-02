@@ -164,6 +164,11 @@ export function createTownTreasure({root,world,economy,canInteract,player,sound,
   tick(dt){
    if(!world.v03?.playing){if(map)clear();return;}
    const me=player();if(!me)return;if(map!==world.mapId)enter();
+   // Rewards are already in the save. Present them when the altar is playable again.
+   if(world.v03.story?.endingActive){
+    if(hadVisibleDrops){drops?.sync([],0);hadVisibleDrops=false;}
+    nearest=null;button.hidden=true;nextScan=0;return;
+   }
    clock+=dt;
    if(vanishingAuthored.size){
     let expired=false;

@@ -11,7 +11,7 @@ import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {CreateBoxVertexData} from '@babylonjs/core/Meshes/Builders/boxBuilder.js';
 import {CreateCylinderVertexData} from '@babylonjs/core/Meshes/Builders/cylinderBuilder.js';
-import '@babylonjs/core/Meshes/mesh.vertexData.js';
+import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData.js';
 
 export const ACTOR_VISUALS=Object.freeze({
  smith:{label:'대장장이',color:'#8c5743',height:1.75},
@@ -48,14 +48,44 @@ function materialFor(scene,hex,lift){
  }
  return material;
 }
+// Cross sections of folded linen around head, shoulders, knees and feet, along local X.
+function createShroud(scene,name){
+ const sections=[[-.875,.02,.03],[-.82,.12,.18],[-.63,.14,.21],[-.56,.11,.17],
+  [-.44,.245,.28],[-.22,.25,.30],[-.06,.218,.25],[.08,.21,.26],
+  [.26,.19,.21],[.43,.15,.20],[.56,.125,.16],[.72,.106,.15],[.83,.09,.13],[.875,.02,.03]];
+ const positions=[],indices=[],colors=[],normals=[],sides=12;
+ for(let i=0;i<sections.length;i++){
+  const [x,width,height]=sections[i];
+  for(let j=0;j<sides;j++){
+   const angle=j*2*Math.PI/sides,top=Math.cos(angle),side=Math.sin(angle);
+   const fold=Math.cos(3*angle+i*.75),radius=1+.045*fold;
+   positions.push(x,.012+height*((top+1)/2)*radius,width*side*radius);
+   const light=.69+.19*top-.08*side+.045*fold;
+   colors.push(.89*light,.85*light,.77*light,1);
+   if(i+1<sections.length){
+    const a=i*sides+j,b=i*sides+(j+1)%sides;
+    indices.push(a,a+sides,b,b,a+sides,b+sides);
+   }
+  }
+ }
+ for(let j=1;j<sides-1;j++){
+  const last=(sections.length-1)*sides;
+  indices.push(0,j,j+1,last,last+j+1,last+j);
+ }
+ VertexData.ComputeNormals(positions,indices,normals);
+ const data=new VertexData();data.positions=positions;data.indices=indices;data.normals=normals;data.colors=colors;
+ const mesh=new Mesh(name,scene);data.applyToMesh(mesh);mesh.material=createShadedPropMaterial(scene,'v03-shroud-cloth');return mesh;
+}
 function createItemVisual(scene,key,id,spec){
  const [width,height,depth]=spec.box,root=new TransformNode('v03-actor-'+id,scene);
- const mesh=MeshBuilder.CreateBox('v03-actor-'+id+'-item',{width,height,depth},scene);
- mesh.position.y=height/2;mesh.material=materialFor(scene,spec.color,0);mesh.parent=root;mesh.isPickable=false;mesh.doNotSyncBoundingInfo=true;mesh.metadata={moonforestPlaceholder:true};
+ const name='v03-actor-'+id+'-item',shroud=key==='joachim-shroud';
+ const mesh=shroud?createShroud(scene,name):MeshBuilder.CreateBox(name,{width,height,depth},scene);
+ if(!shroud){mesh.position.y=height/2;mesh.material=materialFor(scene,spec.color,0);}
+ mesh.parent=root;mesh.isPickable=false;mesh.doNotSyncBoundingInfo=true;mesh.metadata={moonforestPlaceholder:true};
  return {
   id,key,label:spec.label,placeholder:true,root,meshes:[mesh],height,
   place(x,y,z,yaw=0){mesh.unfreezeWorldMatrix();root.position.set(x,y,z);root.rotation.y=yaw;root.computeWorldMatrix(true);mesh.computeWorldMatrix(true);mesh.freezeWorldMatrix();},
-  dispose(){mesh.dispose(false,false);root.dispose();},
+  dispose(){mesh.dispose(false,shroud);root.dispose();},
  };
 }
 export function createActorVisual(scene,key,{id=key}={}){
@@ -121,12 +151,15 @@ export const PROP_VISUALS=Object.freeze({
  'forge-armor':{label:'임시 갑옷',parts:[box(.38,.05,.3,0,0,0,'#6d5a44'),box(.12,.05,.14,-.24,0,.04,'#5d4c39'),box(.12,.05,.14,.24,0,.04,'#5d4c39')]},
 });
 const LIGHT=[-.35,.85,-.4],LIGHT_LENGTH=Math.hypot(...LIGHT);
+function createShadedPropMaterial(scene,name){
+ const material=new StandardMaterial(name,scene);material.disableLighting=true;material.emissiveColor=Color3.White();
+ material.diffuseColor=Color3.Black();material.specularColor=Color3.Black();material.freeze();return material;
+}
 export function propMaterial(scene){
  let cache=caches.get(scene);if(!cache){cache=new Map();caches.set(scene,cache);scene.onDisposeObservable?.addOnce(()=>caches.delete(scene));}
  let material=cache.get('prop');
  if(!material){
-  material=new StandardMaterial('v03-prop-shaded',scene);material.disableLighting=true;material.emissiveColor=Color3.White();
-  material.diffuseColor=Color3.Black();material.specularColor=Color3.Black();material.freeze();cache.set('prop',material);
+  material=createShadedPropMaterial(scene,'v03-prop-shaded');cache.set('prop',material);
  }
  return material;
 }
