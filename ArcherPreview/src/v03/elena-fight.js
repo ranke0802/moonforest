@@ -79,6 +79,16 @@ export const ELENA_FIGHT=Object.freeze({
 const clamp01=v=>v<0?0:v>1?1:v,ease=v=>{v=clamp01(v);return v*v*(3-2*v);};
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const TAU=Math.PI*2,WAYS=Object.freeze([1,-1]);
+const shot=(along,side,y,angle,beta,r,fov)=>Object.freeze({along,side,y,angle,beta,r,fov});
+const SWORD=shot(.1,.1,.56,-.26,1.02,4.5,.74), SAINT=shot(0,0,.48,.43,1.14,2.75,.57);
+const HAND=shot(.16,.12,.25,.48,1.01,2.4,.54), PLEA=shot(0,0,.51,.43,1.12,2.75,.55);
+const TEAR=shot(1.55,0,1.2,.24,1.42,5.7,.91), REVEAL=shot(2.35,0,.28,.34,1.34,3.55,.68);
+const PAIR=shot(1.05,0,.82,.7,1.16,4.55,.72), VIVIAN=shot(2.2,0,1.38,.78,1.36,3.1,.57);
+const CARRY=shot(1.45,.75,.32,.5,1.02,3.6,.64), CLOTH=shot(1.45,.85,.3,.48,1.01,2.65,.54);
+const HESITATE=shot(1.1,.4,.7,-.32,1.04,4.9,.74), LOOK_BACK=shot(2.2,0,1.48,-.3,1.38,3,.55);
+const DEPART=shot(1.6,.15,1,.42,1.15,5.5,.78), EMPTY=shot(1.05,.12,.82,.42,1.15,5.9,.78);
+const ENDING_SHOTS={SWORD,SAINT,HAND,PLEA,TEAR,REVEAL,PAIR,VIVIAN,CARRY,CLOTH,HESITATE,LOOK_BACK,DEPART,EMPTY};
+const FALL_LINES=[SWORD,SAINT,HAND,PLEA],VIVIAN_LINES=[REVEAL,PAIR,VIVIAN],SHROUD_LINES=[CLOTH,HESITATE,LOOK_BACK];
 // A held foe that keeps its last pose (the fallen witch: nothing of hers runs while the camera stays on her).
 const still=()=>{};
 // The framing's results, reused every frame: the distance her box needs, and the tan(fov/2) it needs at a distance.
@@ -86,7 +96,7 @@ const FIT={need:0,tan:0};
 // The camera on `from`'s side of `to`, looking at it (ArcRotate alpha).
 const alphaFrom=(from,to)=>Math.atan2(from.z-to.z,from.x-to.x);
 
-export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>key,onStage=()=>{},onCutEnd=()=>{},playScene=()=>Promise.resolve(),introduced=()=>false,ground=()=>0,reduced=reducedMotion,makeVivian=createVivianVisual}){
+export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>key,onStage=()=>{},onCutEnd=()=>{},playScene=()=>Promise.resolve(),cancelScene=()=>{},introduced=()=>false,ground=()=>0,reduced=reducedMotion,makeVivian=createVivianVisual}){
  const F=ELENA_FIGHT;
  // camera/fov/target: the camera as the cut found it, put back by end().
  const cut={active:false,done:false,kind:null,time:0,revealAt:null,radius:null,limit:null,lower:null,beta:null,betaLimit:null,alpha:null,veil:null,veilOn:false,held:null,lineSaid:false,
@@ -94,11 +104,11 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   camera:null,fov:null,target:{x:0,y:0,z:0},aimed:false,
   pulsed:false,flashed:false,titled:false,introLine:-1,introWho:null,introDone:false};
  // end: the opening turn about the falling witch (planEnding, updateEnding); halo holds her nodes only while the cut plays.
- const fall={phase:null,done:false,at:{x:0,z:0},away:{x:0,z:1},summoned:null,talking:false,blocks:[],rift:{x:0,y:0,z:0},vivian:null,shroud:null,from:{x:0,z:0},to:{x:0,z:0},flashed:false,
+ const fall={revision:0,line:0,lineAt:0,shot:null,phase:null,done:false,at:{x:0,z:0},away:{x:0,z:1},summoned:null,talking:false,blocks:[],rift:{x:0,y:0,z:0},vivian:null,shroud:null,from:{x:0,z:0},to:{x:0,z:0},flashed:false,
   end:{clip:5.2,from:0,sweep:0,beta:1.2,front:0,floor:0,gentle:false,halo:[],box:{x0:0,y0:0,z0:0,x1:0,y1:0,z1:0},base:{x:0,y:0,z:0}}};
  // A block's placement (placeholder-actor.js visuals freeze their matrices: moving or scaling means placing again).
  const shown=(visual,on)=>visual?.show?visual.show(on):visual?.root?.setEnabled?.(on);
- function put(visual,x,y,z,yaw,scale=1){if(!visual)return;visual.root?.scaling?.setAll?.(scale);visual.place(x,y,z,yaw);visual.at={x,y,z,yaw};}
+ function put(visual,x,y,z,yaw,scale=1){if(!visual)return;visual.root?.scaling?.setAll?.(scale);visual.place(x,y,z,yaw);const at=visual.at??={};at.x=x;at.y=y;at.z=z;at.yaw=yaw;}
  let stage=0,halfSaid=false,fightStep=false,player=null,frameDom=null,fx=null,fxScene=null,fxReady=null;
  // Over a foe's head for story.js sayOver (it reads visual.position and visual.height).
  const anchor={foe:null,visual:{get position(){return anchor.foe?.actor?.position??null;},height:ELENA_SIZE.bodyHeight}};
@@ -143,11 +153,21 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   if(cut.aimed){cut.target.x=target.x;cut.target.y=target.y;cut.target.z=target.z;}
   cut.focus.x=target?.x??x;cut.focus.y=target?.y??y;cut.focus.z=target?.z??z;cut.focus.snap=false;cut.veilOn=false;cut.at.x=x;cut.at.y=y;cut.at.z=z;
   api.input?.setSuspended?.(true);frame().bars(true);
+  if(kind==='fall'){
+   fall.revision++;fall.shot=null;
+   if(doc?.documentElement)doc.documentElement.dataset.elenaEnding='';
+   frame().ending?.(t('opening.skip'),skipFall);
+  }
  }
  // complete: the cut played to its end (a reset or a stop is not: nothing is counted then, Astra 0026).
  function end(complete=false){
   if(!cut.active)return;
   const kind=cut.kind;cut.active=false;cut.kind=null;release();
+  if(kind==='fall'){
+   fall.revision++;fall.shot=null;fall.talking=false;
+   if(doc?.documentElement)delete doc.documentElement.dataset.elenaEnding;
+   frameDom?.ending?.(null,null);cancelScene();
+  }
   // The camera the cut began with, exactly as it was (the target in place: it is the follow's own vector).
   const camera=cut.camera;
   if(camera){
@@ -160,7 +180,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   cut.veil?.remove();cut.veil=null;cut.veilOn=false;anchor.foe=null;
   for(const block of fall.blocks)block.dispose();fall.blocks.length=0;fall.vivian=null;fall.shroud=null;
   fx?.arms.hide();fx?.rift.hide();frameDom?.bars(false);
-  if(kind==='turn')cut.done=true;else if(kind==='fall'){fall.done=true;fall.phase=null;}else if(kind==='intro')cut.introDone=true;
+  if(kind==='turn')cut.done=true;else if(kind==='fall'){fall.done=complete;fall.phase=null;}else if(kind==='intro')cut.introDone=true;
   api.input?.setSuspended?.(false);
   if(complete)onCutEnd(kind);
  }
@@ -179,7 +199,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
  // What the camera is given: the focus, shaken (not with reduced motion).
  function view(){
   const v=cut.view,f=cut.focus,a=reduced()===true?0:cut.shake,s=cut.time;cut.applied=a;
-  v.x=f.x+Math.sin(s*37)*a;v.y=f.y+Math.sin(s*29+1)*a*.6;v.z=f.z+Math.cos(s*31)*a;v.snap=f.snap;f.snap=false;
+  v.x=f.x+Math.sin(s*37)*a;v.y=f.y+Math.sin(s*29+1)*a*.6;v.z=f.z+Math.cos(s*31)*a;v.snap=f.snap;v.lowSubject=cut.kind==='fall'&&!!fall.shot;f.snap=false;
  }
  // A point on the ground seen from above, its view centre moved toward the camera (fallLead).
  function framed(dt,x,y,z,snap=false){
@@ -365,7 +385,57 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
  }
  // ── her fall ───────────────────────────────────────────────────────────────────────────────
  // Her fall, one step after another; talks are story dialogues (playScene resolves when closed).
- function talk(id,next){fall.talking=true;Promise.resolve(playScene(id)).catch(()=>{}).then(()=>{fall.talking=false;if(cut.kind==='fall'&&fall.phase===id){fall.phase=next;cut.time=0;}});fall.phase=id;}
+ function skipFall(){
+  if(cut.kind!=='fall')return;
+  api.battle?.hide?.();
+  end(true);
+ }
+ function talk(id,next){
+  const revision=fall.revision;
+  fall.phase=id;fall.line=0;fall.lineAt=cut.time;fall.talking=true;
+  Promise.resolve(playScene(id)).then(advance,()=>advance(null));
+  function advance(played){
+   if(revision!==fall.revision||cut.kind!=='fall'||fall.phase!==id)return;
+   fall.talking=false;
+   if(played===null){end(false);return;}
+   fall.phase=next;cut.time=0;
+  }
+ }
+ // Offsets are metres along/across the line from the fallen saint to the rift.
+ // Keep the letterboxed image legible at every zoom; the cave guard still tests the actual eye.
+ function endingShot(dt,floor){
+  const phase=fall.phase,index=fall.line,camera=cut.camera;
+  if(!camera)return;
+  let shot;
+  if(phase==='elena-fall')shot=FALL_LINES[index];
+  else if(phase==='elena-vivian')shot=VIVIAN_LINES[index];
+  else if(phase==='elena-shroud')shot=SHROUD_LINES[index];
+  else if(phase==='rift')shot=cut.time<F.rift.step[0]?TEAR:REVEAL;
+  else if(phase==='shroud')shot=CARRY;
+  else if(phase==='vanish')shot=DEPART;
+  else if(phase==='elena-gone'||phase==='over')shot=EMPTY;
+  if(!shot)return;
+  const a=fall.away,at=fall.at,gentle=fall.end.gentle;
+  const elapsed=fall.talking?cut.time-fall.lineAt:cut.time;
+  const u=gentle?0:ease(elapsed/(shot===REVEAL?1.75:1.5));
+  let x=at.x+a.x*shot.along-a.z*shot.side,z=at.z+a.z*shot.along+a.x*shot.side;
+  let y=floor+shot.y;
+  if(shot===REVEAL)y+=(gentle||phase==='elena-vivian'?1:u)*1.12;
+  if(shot===CARRY&&fall.shroud?.at){x=fall.shroud.at.x;z=fall.shroud.at.z;y=fall.shroud.at.y+.26;}
+  const hero=player?.position;
+  const shoulder=shot===SWORD||shot===HESITATE;
+  const alpha=shoulder&&hero&&Math.hypot(hero.x-at.x,hero.z-at.z)>.65?alphaFrom(hero,at)+shot.angle:Math.atan2(-a.z,-a.x)+shot.angle;
+  const changed=fall.shot!==shot;
+  // A cut lands on the new subject immediately. Movement inside that shot is independent of reading speed.
+  const lens=shot.fov+(shot===PLEA?.22*u:0);
+  let radius=shot.r;
+  if(shot===PLEA)radius*=Math.tan(shot.fov*.5)/Math.tan(lens*.5);
+  if(shot===SAINT)radius-=.24*u;
+  if(shot===EMPTY)radius+=.55*u;
+  if(changed){jump(x,y,z);fall.shot=shot;}else look(dt,x,y,z,7);
+  camera.alpha=alpha;camera.beta=shot.beta;camera.radius=radius;
+  if(cut.fov!==null)camera.fov=lens;
+ }
  function prepareVivian(made){
   const actor=makeVivian(api.world);
   actor.settled.catch(error=>{if(fx===made)console.warn('[MoonForest] Vivian',error);});
@@ -382,9 +452,8 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
  }
  function updateFall(dt,second){
   common(dt);const now=cut.time,at=fall.at,R=F.rift;
-  const gy=ground(at.x,at.z),talking=fall.phase!=='collapse'&&fall.phase!=='dark'&&fall.phase!=='swap'&&fall.phase!=='over',opening=fall.phase==='rift'&&now<R.back;
-  const camera=api.world?.camera;if(talking&&!opening&&Number.isFinite(camera?.beta))camera.beta+=(F.fallBeta-camera.beta)*Math.min(1,dt*1.5);
-  if(camera&&cut.radius!==null&&!opening&&talking)camera.radius+=(cut.radius+F.fallPull-camera.radius)*Math.min(1,dt*1.5);
+  const gy=ground(at.x,at.z),talking=fall.phase!=='collapse'&&fall.phase!=='dark'&&fall.phase!=='swap'&&fall.phase!=='over';
+  const camera=api.world?.camera;
   // Her late arrival (a slow load past the wait) still lies down.
   if(talking&&!cut.held&&fall.phase!=='vanish'&&fall.phase!=='elena-gone'&&fall.phase!=='over'){const saint=findSaint();if(saint)hold(saint,'down');}
   const rift=effects()?.rift;
@@ -393,11 +462,11 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
    case 'collapse':updateEnding(dt,second);break;
    case 'dark':{
     if(now>=F.dark){
-     fall.phase='swap';cut.time=0;fall.summoned=null;
+     fall.phase='swap';cut.time=0;fall.summoned=null;const revision=fall.revision;
      // Under the dark veil the camera takes the talk's framing: its first angle, from above, its own lens.
      if(camera){if(cut.alpha!==null)camera.alpha=cut.alpha;if(Number.isFinite(camera.beta))camera.beta=F.fallBeta;if(cut.radius!==null)camera.radius=cut.radius+F.fallPull;if(cut.fov!==null)camera.fov=cut.fov;}
      // The saint again, where the witch fell (BossBattle hides the witch as she comes).
-     Promise.resolve(api.battle?.activateResident?.(player,{reset:true,phase:1,home:{x:at.x,z:at.z}})).then(ok=>{fall.summoned=ok!==false;},()=>{fall.summoned=false;});
+     Promise.resolve(api.battle?.activateResident?.(player,{reset:true,phase:1,home:{x:at.x,z:at.z}})).then(ok=>{if(fall.revision===revision)fall.summoned=ok!==false;},()=>{if(fall.revision===revision)fall.summoned=false;});
     }
     break;
    }
@@ -423,20 +492,12 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
      fall.from.x=rx;fall.from.z=rz;fall.to.x=qx;fall.to.z=qz;cut.shake=.08;cut.flashed=false;
     }
     // The tear opens; the camera swings to it, then comes back to her before anyone speaks.
-    rift?.set(fall.rift.x,fall.rift.y,fall.rift.z,clamp01(now/R.open),{height:R.height,glow:1+.6*Math.max(0,1-Math.abs(now-R.flash)*3)});
-    cut.shake=Math.max(cut.shake,now<R.open?.05+.08*now:0);
-    if(!cut.flashed&&now>=R.flash){cut.flashed=true;frame().flash('#b98cff',.55,600);cut.shake=.2;}
+    rift?.set(fall.rift.x,fall.rift.y,fall.rift.z,ease((now-.35)/(R.open-.35)),{height:R.height,glow:1+.6*Math.max(0,1-Math.abs(now-R.flash)*3)});
+    if(now>.35&&now<R.open)cut.shake=Math.max(cut.shake,.035);
+    if(!cut.flashed&&now>=R.step[0]-.35){cut.flashed=true;api.playSound?.('foot_cave_0',{position:fall.rift,volume:.55});}
     const k=ease((now-R.step[0])/(R.step[1]-R.step[0]));
     if(now>=R.step[0]&&fall.vivian){shown(fall.vivian,true);fall.vivian.play?.(k<1?'Walking':'Idle_4');const vx=fall.from.x+(fall.to.x-fall.from.x)*k,vz=fall.from.z+(fall.to.z-fall.from.z)*k;put(fall.vivian,vx,ground(vx,vz),vz,Math.atan2(-a.x,-a.z));}
-    if(now<R.back){
-     look(dt,(at.x+rx)/2,gy+1.2,(at.z+rz)/2,3);aim((cut.alpha??0)+.45,1.18,(cut.radius??6)+1,2);steer(dt);
-    }else{
-     // The view stays on her: she is the nearest to the camera, so the lowest on screen (Astra 0026:
-     // turning toward Vivian put 59 % of her behind a phone's talk box). Vivian and the rift stand
-     // farther off, higher up.
-     framed(dt,at.x,gy,at.z);aim(cut.alpha,null,null,2);steer(dt);
-    }
-    if(now>=R.talk){fall.vivian?.play?.('Hand_on_Hip_Gesture');talk('elena-vivian','shroud');}
+    if(now>=R.talk)talk('elena-vivian','shroud');
     break;
    }
    case 'shroud':{
@@ -447,37 +508,34 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
     const a=fall.away,sx=at.x+a.x*1.4-a.z*.9,sz=at.z+a.z*1.4+a.x*.9,k=ease(now/F.shroud.carry);
     if(!fall.shroud)fall.shroud=block('joachim-shroud',fall.rift.x,fall.rift.z,Math.atan2(a.x,a.z));
     if(fall.shroud&&now<=F.shroud.carry+.1){const x=fall.rift.x+(sx-fall.rift.x)*k,z=fall.rift.z+(sz-fall.rift.z)*k;put(fall.shroud,x,ground(x,z)+.35*Math.sin(Math.PI*k),z,Math.atan2(a.x,a.z));}
-    framed(dt,at.x,gy,at.z);
     if(now>=F.shroud.talk)talk('elena-shroud','vanish');
     break;
    }
    case 'vanish':{
     const V=F.vanish,k=ease(now/V.implode);
-    // Everything is drawn into the rift, which flares, flashes white and closes.
+    // Everything is drawn into the rift. Only the tear itself flares before closing.
     if(now<V.flash){
      cut.shake=Math.max(cut.shake,.06+.1*k);
      for(const b of fall.blocks)if(b.at){const f=Math.max(.05,1-k);put(b,b.at.x+(fall.rift.x-b.at.x)*k*.12,b.at.y,b.at.z+(fall.rift.z-b.at.z)*k*.12,b.at.yaw,f);}
      rift?.set(fall.rift.x,fall.rift.y,fall.rift.z,1,{height:R.height,glow:1+1.8*k});
     }else{
      if(!fall.flashed||fall.blocks.length||cut.held){
-      if(!fall.flashed){fall.flashed=true;frame().flash('#ffffff',1,800);cut.shake=.22;}
+      if(!fall.flashed){fall.flashed=true;cut.shake=.035;}
       release();api.battle?.hide?.();for(const b of fall.blocks)b.dispose();fall.blocks.length=0;fall.vivian=null;fall.shroud=null;
      }
      rift?.set(fall.rift.x,fall.rift.y,fall.rift.z,clamp01(1-(now-V.flash)/(V.close-V.flash)),{height:R.height,glow:1.4});
     }
-    framed(dt,at.x,gy,at.z);
     if(now>=V.talk){rift?.hide();talk('elena-gone','over');}
     break;
    }
    case 'over':{
     // A quiet beat on the empty altar before control (and M08) comes back: the camera drifts up and back.
-    if(!fall.end.gentle){aim(cut.alpha,F.fallBeta-.1,(cut.radius??6)+F.fallPull+1.2,.7);steer(dt);}
-    framed(dt,at.x,gy,at.z);
     if(now>=F.ending.after)end(true);
     break;
    }
    default:break; // a talk is open
   }
+  if(cut.active)endingShot(dt,gy);
  }
  return {
   get stage(){return stage;},
@@ -505,6 +563,15 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   },
   // dialogue.js onLine: each line of the entrance sets its shot; her outburst shakes and flashes red.
   line(index,said){
+   if(cut.kind==='fall'){
+    fall.line=index;fall.lineAt=cut.time;
+    if(fall.phase==='elena-shroud'&&index===2&&fall.vivian){
+     const at=fall.vivian.at,hero=player?.position;
+     if(at&&hero)put(fall.vivian,at.x,at.y,at.z,Math.atan2(hero.x-at.x,hero.z-at.z));
+     fall.vivian.play?.('Hand_on_Hip_Gesture');
+    }
+    return;
+   }
    if(cut.kind!=='intro')return;
    cut.introLine=index;cut.introWho=said?.who??null;
    if(index===F.intro.burst){cut.shake=.22;frame().flash('#7a0a1c',.45,520);}
@@ -563,6 +630,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   reset(){end(false);cut.done=false;cut.introDone=false;fall.phase=null;fall.done=false;fall.talking=false;stage=0;halfSaid=false;anchor.foe=null;disposeEffects();frameDom?.dispose();frameDom=null;},
   dispose(){this.reset();},
   inspect(){return {stage,cut:cut.active?{kind:cut.kind,time:+cut.time.toFixed(2),reveal:cut.revealAt,held:!!cut.held,shake:+cut.applied.toFixed(3)}:null,cutDone:cut.done,fall:fall.phase,fallDone:fall.done,halfSaid,effects:!!fx,
+   endingShot:fall.shot?Object.keys(ENDING_SHOTS).find(key=>ENDING_SHOTS[key]===fall.shot):null,
    ending:fall.phase==='collapse'?{clip:fall.end.clip,sweep:+fall.end.sweep.toFixed(3),gentle:fall.end.gentle}:null};},
  };
 }

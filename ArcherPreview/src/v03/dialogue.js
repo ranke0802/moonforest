@@ -86,7 +86,7 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
   text.scrollTop=0;
   box.classList.toggle('is-self',line.who==='나');
   portrait.classList.toggle('is-hero',line.who==='나'&&!line.illustration);
-  portrait.classList.toggle('is-journal',!!line.illustration);showArt(line.illustration??portraitFor(line.who));
+  portrait.classList.toggle('is-journal',!!line.illustration);showArt(doc.documentElement?.hasAttribute('data-elena-ending')?null:line.illustration??portraitFor(line.who));
   next.textContent=t(index===lines.length-1?'dialogue.close':'dialogue.next');setHint('E '+next.textContent);
   if(enter){box.classList.remove('is-in');void box.offsetWidth;box.classList.add('is-in');}
   // Each line as it shows (story.js: a cut sets its shot by it, elena-fight.js).

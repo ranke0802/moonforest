@@ -31,7 +31,19 @@ export function createCinemaFrame(doc=globalThis.document){
  const card=doc.createElement('div'),kicker=doc.createElement('small'),name=doc.createElement('strong');card.className='v03-cine-title';card.hidden=true;card.append(kicker,name);
  const flash=doc.createElement('i');flash.className='v03-cine-flash';flash.hidden=true;
  root.append(top,bottom,card,flash);root.hidden=true;doc.body?.append(root);
- let on=false;
+ let on=false,skip=null,finishEnding=null;
+ const onEscape=event=>{
+  if(event.code!=='Escape'||event.repeat||!finishEnding)return;
+  event.preventDefault();event.stopImmediatePropagation();finishEnding();
+ };
+ function ending(label,finish){
+  finishEnding=finish;
+  if(!finish){skip?.remove();skip=null;doc.defaultView?.removeEventListener?.('keydown',onEscape,true);return;}
+  if(skip)return;
+  skip=doc.createElement('button');skip.type='button';skip.className='v03-ending-skip';skip.textContent=label;
+  skip.addEventListener('click',event=>{event.stopPropagation();finishEnding?.();});doc.body.append(skip);
+  doc.defaultView?.addEventListener?.('keydown',onEscape,true);
+ }
  // Bars slide in and out (CSS transition on transform); the root hides once they are out.
  top.addEventListener('transitionend',()=>{if(!on&&card.hidden&&flash.hidden)root.hidden=true;});
  card.addEventListener('animationend',()=>{card.hidden=true;card.classList.remove('is-shown');if(!on&&flash.hidden)root.hidden=true;});
@@ -43,7 +55,7 @@ export function createCinemaFrame(doc=globalThis.document){
   title(small,big){kicker.textContent=small??'';name.textContent=big??'';root.hidden=false;card.hidden=false;restart(card);},
   // color: a CSS colour; strength 0..1; ms: the whole flash.
   flash(color='#fff',strength=1,ms=420){root.hidden=false;flash.hidden=false;flash.style.setProperty('--v03-flash',color);flash.style.setProperty('--v03-flash-peak',String(strength));flash.style.setProperty('--v03-flash-ms',ms+'ms');restart(flash);},
-  dispose(){root.remove();},
+  ending,dispose(){ending(null,null);root.remove();},
  };
 }
 

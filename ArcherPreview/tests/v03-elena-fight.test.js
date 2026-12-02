@@ -42,7 +42,7 @@ function rig(){
  const battle={encounters:[],combat:{invulnerable:0},residentPhase:1,combatCount:0,
   activateResident(player,options){calls.push(options);const saint=foe(1,1200);saint.actor.position={x:options.home.x,y:0,z:options.home.z};saint.brain.durations={Knock_Down:2};this.encounters.splice(0,this.encounters.length,saint);this.residentPhase=1;return Promise.resolve(true);},
   hide(){hidden.push(this.encounters.length);for(const f of this.encounters)f.active=false;this.encounters.length=0;}};
- const camera={radius:6,upperRadiusLimit:6,alpha:0,beta:1.2,target:{x:20,y:1,z:-20}},suspended=[],said=[],stages=[],played=[];let intro=false;
+ const camera={fov:.8,radius:6,upperRadiusLimit:6,alpha:0,beta:1.2,target:{x:20,y:1,z:-20}},suspended=[],said=[],stages=[],played=[];let intro=false;
  const engine=new NullEngine(),scene=new Scene(engine);
  const api={battle,world:{camera,scene},input:{setSuspended:on=>suspended.push(on)}};
  const fight=createElenaFight({api,makeVivian:({scene})=>{const root=new TransformNode('v03-actor-elena-fall-vivian',scene);return {root,place:(x,y,z)=>root.position.set(x,y,z),dispose:()=>root.dispose(),settled:Promise.resolve()};},doc:document,line:(id,i)=>`${id}:${i}`,say:(m,text)=>said.push([text,m.visual.height]),onStage:s=>stages.push(s),onCutEnd:kind=>ended.push(kind),playScene:id=>{played.push(id);return new Promise(resolve=>{closeTalk=resolve;});},introduced:()=>intro});
@@ -110,8 +110,8 @@ test('stages, the half line, the turn cut and her fall with Vivian',async()=>{
  assert.deepEqual(r.played,['elena-fall']);await r.tick(5);assert.deepEqual(r.played,['elena-fall'],'the talk holds the scene');assert.ok(r.camera.beta<1.2,'looks down on the bodies');
  r.close();await r.tick(2);const named=()=>r.scene.transformNodes.map(n=>n.name),node=name=>r.scene.transformNodes.find(n=>n.name===name);
  assert.ok(named().includes('v03-actor-elena-fall-rift')&&named().includes('v03-actor-elena-fall-vivian'),named().join());
- assert.ok(enabled('v03-elena-rift'),'the space tears');assert.equal(node('v03-actor-elena-fall-vivian').isEnabled(),false,'Vivian is not out yet');
- await r.tick(10);assert.equal(node('v03-actor-elena-fall-vivian').isEnabled(),true,'she steps out of it');
+ assert.equal(enabled('v03-elena-rift'),false,'brief silence before the tear');await r.tick(4);assert.ok(enabled('v03-elena-rift'),'the space tears before Vivian appears');assert.equal(node('v03-actor-elena-fall-vivian').isEnabled(),false,'Vivian is not out yet');
+ await r.tick(6);assert.equal(node('v03-actor-elena-fall-vivian').isEnabled(),true,'she steps out of it');
  assert.equal(r.played.length,1,'no talk while it opens');await r.tick(16);assert.deepEqual(r.played,['elena-fall','elena-vivian']);
  r.close();await r.tick(20);assert.ok(named().includes('v03-actor-elena-fall-joachim-shroud'));assert.deepEqual(r.played.at(-1),'elena-shroud');
  // Astra 0026: all that comes after her stands beyond her as seen from the camera (alpha 0: the camera is on +x).
@@ -202,5 +202,50 @@ test('the witch title always sees her front-left from below, independently of th
    assert.equal(r.document.querySelector('.v03-cine-title').hidden,false);
    r.fight.reset();assert.equal(r.camera.alpha,start);assert.equal(r.camera.upperBetaLimit,1.45);
   }finally{r.fight.dispose();r.engine.dispose();}
+ }
+});
+
+test('ending shots follow the spoken line, hold the dolly framing and return the lens',async t=>{
+ const r=rig();t.after(()=>{r.fight.reset();r.engine.dispose();});
+ const witch=r.foe(2,1);r.battle.encounters.push(witch);r.battle.residentPhase=2;r.setIntro(true);
+ r.frame();witch.brain.hp=0;
+ for(let i=0;i<150&&!r.played.length;i++)await r.tick(1);
+ async function check(names){
+  for(const [index,name] of names.entries()){
+   r.fight.line(index,{});await r.tick(1);assert.equal(r.fight.inspect().endingShot,name);
+   assert.ok(r.camera.radius>0&&Number.isFinite(r.camera.fov));
+  }
+ }
+ await check(['SWORD','SAINT','HAND','PLEA']);
+ const scale=()=>r.camera.radius*Math.tan(r.camera.fov/2),size=scale(),lens=r.camera.fov;
+ await r.tick(20);assert.ok(r.camera.fov>lens);assert.ok(Math.abs(size-scale())<1e-6);
+ r.close();await r.tick(30);await check(['REVEAL','PAIR','VIVIAN']);
+ r.close();await r.tick(25);await check(['CLOTH','HESITATE','LOOK_BACK']);
+ r.close();await r.tick(26);await check(['EMPTY']);
+ r.close();await r.tick(30);assert.equal(r.camera.fov,.8);assert.deepEqual(r.ended,['fall']);
+});
+
+test('skip is available throughout the ending, releases controls and ignores a late dialogue close',async t=>{
+ for(const phase of ['collapse','dark','elena-fall','rift','elena-shroud','vanish','elena-gone']){
+  const r=rig();try{
+   const witch=r.foe(2,1);r.battle.encounters.push(witch);r.battle.residentPhase=2;r.setIntro(true);
+   r.frame();witch.brain.hp=0;
+   for(let i=0;i<330;i++){
+    await r.tick(1);const active=r.fight.inspect().fall;
+    if(active===phase)break;
+    if(['elena-fall','elena-vivian','elena-shroud'].includes(active))r.close();
+   }
+   assert.equal(r.fight.inspect().fall,phase);
+   const skip=r.document.querySelector('.v03-ending-skip');assert.ok(skip);
+   if(phase==='elena-fall'){
+    const win=r.document.defaultView,event=new win.Event('keydown');
+    Object.assign(event,{code:'Escape'});win.dispatchEvent(event);
+   }else skip.click();
+   r.close();await Promise.resolve();
+   assert.deepEqual(r.ended,['fall']);assert.equal(r.fight.cameraFocus,null);
+   assert.deepEqual(r.suspended,[true,false]);assert.equal(r.camera.fov,.8);
+   assert.equal(r.document.querySelector('.v03-ending-skip'),null);
+   assert.equal(r.fight.inspect().fallDone,true);
+  }finally{r.fight.reset();r.engine.dispose();}
  }
 });

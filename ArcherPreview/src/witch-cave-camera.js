@@ -128,18 +128,22 @@ export class CaveCameraGuard {
   // wall. Clamp that pivot along the path from the actual player, rather than
   // lifting it onto the high terrain shoulder and looking into the next room.
   const actor=world.caveFog?.playerRoot?.position??(world.caveFog?.playerView?.w>0?world.caveFog.playerView:null);
+  const lowSubject=this.exact&&world.v03?.cameraFocus?.lowSubject===true;
   const dimensions=playerDimensions(world.caveFog?.playerRoot),minimumFocus=this.stable?dimensions.stableFocusHeight:1.55*dimensions.ratio;
   if(actor){
    const anchorY=world.terrain.heightAt(actor.x,actor.z)+minimumFocus,eyeY=Math.max(anchorY,this.base.y),dx=this.base.x-actor.x,dz=this.base.z-actor.z,length=Math.hypot(dx,dz),count=Math.max(1,Math.ceil(length/.3));
    let lastX=actor.x,lastZ=actor.z;
    for(let i=1;i<=count;i++){const x=actor.x+dx*i/count,z=actor.z+dz*i/count;if(caveCameraBlocked(world.terrain,x,eyeY-dimensions.eyeBelowChin,z)){this.base.x=lastX;this.base.z=lastZ;break;}lastX=x;lastZ=z;}
-   this.base.y=eyeY;
+   if(!lowSubject)this.base.y=eyeY;
   }
   // A roll lowers the head almost to the ground. Keep the physical eye anchor
   // above the walk surface, including a near-vertical upward view; otherwise
   // camera padding intersects the floor before any radius is tested.
   const floor=world.terrain.heightAt(actor?.x??this.base.x,actor?.z??this.base.z),roof=caveCameraCeilingHeight(this.base.x,this.base.z);
-  this.base.y=Math.max(floor+minimumFocus,Math.min(roof-.65,this.base.y));
+  // A scripted insert on the fallen saint or the shroud can look below the warrior's chin.
+  // Keep the solid-camera ray and its padding, and measure clearance at the framed subject.
+  const pivotFloor=lowSubject?world.terrain.heightAt(this.base.x,this.base.z)+.24:floor+minimumFocus;
+  this.base.y=Math.max(pivotFloor,Math.min(roof-.65,this.base.y));
   const key=this.lastKey,upward=this.exact!==true;
   if(this.lastWall!==world.terrain.destructibleWall||this.lastTerrain!==world.terrain||this.lastCollision!==world.terrain.authoredCaveCollision||this.lastUpward!==upward||this.base.x!==key[0]||this.base.y!==key[1]||this.base.z!==key[2]||camera.alpha!==key[3]||camera.beta!==key[4]||this.savedRadius!==key[5]){
    this.framing=caveReadableCamera(world.terrain,this.base,camera.alpha,camera.beta,this.savedRadius,{bodyScale:dimensions.ratio,upward});key[0]=this.base.x;key[1]=this.base.y;key[2]=this.base.z;key[3]=camera.alpha;key[4]=camera.beta;key[5]=this.savedRadius;this.lastWall=world.terrain.destructibleWall;this.lastTerrain=world.terrain;this.lastCollision=world.terrain.authoredCaveCollision;this.lastUpward=upward;
