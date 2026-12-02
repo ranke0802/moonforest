@@ -52,8 +52,9 @@ test('a touch tap commits one carried dose, a hold selects without drinking and 
  town=setupTownServices({root,world:{},wallet,legacy:()=>({}),player:()=>({}),battle:()=>battle,controls:()=>null,appearance:()=>null,
   canOpenPotionPicker:()=>!suspended&&!root.querySelector('dialog[open]'),usePotion:slot=>{if(town.drink(slot))uses++;},notify(){},onPause(){}});
  ctx.after(()=>town.dispose());
- const dialog=root.querySelector('dialog');dialog.showModal=()=>{dialog.open=true;dialog.setAttribute('open','');};
- dialog.close=()=>{dialog.open=false;dialog.removeAttribute('open');dialog.dispatchEvent(new window.Event('close'));};
+ // 2026-12-02 (user): the hold opens a strip of choices under the button, not a modal.
+ assert.equal(root.querySelector('dialog'),null,'no modal');
+ const strip=root.querySelector('.mf-potion-choices'),dialog={get open(){return !strip.hidden;},querySelectorAll:q=>strip.querySelectorAll(q),querySelector:q=>strip.querySelector(q)};
  const fire=(type,extra={})=>button.dispatchEvent(Object.assign(new window.Event(type,{cancelable:true}),{pointerId:5,pointerType:'touch',button:0,clientX:25,clientY:30,...extra}));
  town.economy.grant('stamina-tonic',2);town.register('stamina-tonic',3);town.updatePotionHud(true,true);
  assert.equal(root.querySelectorAll('.mf-potion-bar button').length,4);assert.equal(root.querySelectorAll('.mf-potion-bar button')[1].disabled,true);
@@ -62,10 +63,15 @@ test('a touch tap commits one carried dose, a hold selects without drinking and 
  assert.equal(town.drink(0),false);assert.equal(town.economy.state.bag.potion,2);
  battle.playerHp=battle.playerMaxHp;town.updatePotionHud(true,true);assert.equal(button.disabled,false,'can switch at full health while healing');
  fire('pointerdown');ctx.mock.timers.tick(450);assert.equal(dialog.open,true);assert.equal(dialog.querySelectorAll('[data-potion-choice]').length,2);
- fire('pointerup');dialog.querySelector('[data-potion-choice="3"]').click();fire('click',{detail:0,pointerType:''});
+ assert.equal(button.getAttribute('aria-expanded'),'true');assert.equal(town.open,false,'the strip does not pause the game');assert.equal(town.potionChoicesOpen,true);
+ assert.match(strip.style.top,/px$/);assert.match(strip.style.left,/px$/);assert.equal(dialog.querySelector('[data-potion-choice="0"]').getAttribute('aria-pressed'),'true');
+ fire('pointerup');dialog.querySelector('[data-potion-choice="3"]').click();assert.equal(dialog.open,false,'a choice closes the strip');fire('click',{detail:0,pointerType:''});
  assert.equal(uses,1);assert.equal(town.economy.state.selectedQuickSlot,0);assert.equal(town.economy.state.bag['stamina-tonic'],2);
  assert.deepEqual([...root.querySelectorAll('.mf-potion-bar button')].map(el=>el.querySelector('[data-item-icon]')?.dataset.itemIcon??null),['stamina-tonic','potion',null,null]);
  assert.equal(button.querySelector('.mf-potion-current [data-item-icon]').dataset.itemIcon,'stamina-tonic');
+ // A tap anywhere else closes the strip without choosing.
+ fire('pointerdown');ctx.mock.timers.tick(450);assert.equal(dialog.open,true);fire('pointerup');
+ root.dispatchEvent(new window.Event('pointerdown',{bubbles:true}));assert.equal(dialog.open,false);assert.equal(town.economy.state.selectedQuickSlot,0);
  for(const event of ['pointercancel','lostpointercapture','pointermove']){
   fire('pointerdown');fire(event,{clientX:70});ctx.mock.timers.tick(600);fire('pointerup');assert.equal(uses,1);assert.equal(dialog.open,false);
  }

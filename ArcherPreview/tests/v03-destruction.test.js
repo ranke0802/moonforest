@@ -89,6 +89,22 @@ test('a heavy can reach a designated solid ahead only when it is the nearest blo
  assert.equal(f.destruction.forwardContact(near,feet,0),null);
 });
 
+// 2026-12-02 (phone video): on the cave's drowned road every swing recoiled from stone. The cliff base had no
+// movement collider of its own, so its render box (spanning the floor) stood in for a footprint.
+test('a cave rock face or a wide render box without a collider never stops a swing in open floor; a small prop still does',async t=>{
+ const record=(id,asset,kind,min,max)=>({placement:{id,asset,kind},meshes:[{}],root:{isEnabled:()=>true,isDisposed:()=>false},min,max});
+ const cliff=record('cavern-68','cave-s01-solid-cliff-base','rock',{x:-12,y:-2,z:-12},{x:12,y:6,z:12});
+ const hall=record('market-hall','market-stall-long','prop',{x:-6,y:0,z:-6},{x:6,y:3,z:6});
+ const crate=record('crate-1','crate-barrel-01','prop',{x:-.3,y:0,z:.6},{x:.3,y:.8,z:1});
+ const world={mapId:'witch-cave',authoredPlacements:{records:new Map([[1,cliff],[2,hall],[3,crate]])},navigation:{obstacles:[],segmentObstacles:()=>[]}};
+ const destruction=createDestruction(world,{progress:{has:()=>false,destroy(){}},visualFactory:()=>({prepare:()=>true,update(){},dispose(){},collapse:()=>true}),publish:()=>true});
+ destruction.enter();t.after(()=>destruction.dispose());await finish();
+ const feet={x:0,y:0,z:0};
+ assert.equal(destruction.forwardContact([cliff,hall],feet,0),null,'open floor inside the cliff and hall boxes');
+ assert.equal(destruction.forwardContact([cliff,hall,crate],feet,0)?.record,crate,'the crate ahead still stops the swing');
+ assert.equal(destruction.forwardContact([cliff,hall,crate],feet,Math.PI),null);
+});
+
 test('every scenery placement in the four shipping maps except terrain has an attackable kind and persistent identity',async()=>{
  const {mapScenePlacements}=await import('../src/world.js');
  const {prepareFixedLayouts}=await import('../src/fixed-layouts.js');

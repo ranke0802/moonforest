@@ -3,20 +3,24 @@ import {itemName} from './town-items.js';
 import {t} from './i18n.js';
 import {releaseFocusAfterPointer} from './hud-focus.js';
 
-// Touch uses on release. Opening the picker disarms that release before the
-// modal takes focus, including on devices that subsequently synthesize a click.
+// Touch uses on release. A hold (450 ms) opens the choice strip and disarms that release, including on
+// devices that subsequently synthesize a click. The strip is a row of the registered potions just under
+// the button, chosen with one tap like the status window's gear (status-equipment.js), not a modal
+// (2026-12-02, user). The game keeps running: the strip is a quick choice, like the slots themselves.
+// Layout is read once when it opens (the button's box and the strip's width), never in the frame.
 export function createPotionHud({root,button,read,canDrink,use,canOpen,select,onPause,onLayout}){
  const doc=root.ownerDocument,win=doc.defaultView;
  const make=(tag,cls)=>{const el=doc.createElement(tag);if(cls)el.className=cls;return el;};
- const bar=make('div','mf-potion-bar'),picker=make('dialog','mf-potion-picker'),choices=make('div'),title=make('h2'),close=make('button');
+ const bar=make('div','mf-potion-bar'),choices=make('div','mf-potion-choices');
  const mobileArt=make('i','mf-potion-current'),count=button.querySelector('#potion-count');
- bar.setAttribute('role','group');picker.append(title,choices,close);root.append(picker);
+ bar.setAttribute('role','group');choices.setAttribute('role','group');choices.hidden=true;root.append(choices);
  button.after(bar);button.append(mobileArt);
  let active=false,lastState=null,lastMask=-1,lastUnlocked=null,press=null,timer=null,ignoreClickUntil=0;
  const listeners=[];
  function listen(node,event,handler,capture=false){node.addEventListener(event,handler,capture);listeners.push(()=>node.removeEventListener(event,handler,capture));}
  function cancelPress(){win.clearTimeout(timer);timer=null;press=null;}
- function clear(){cancelPress();if(picker.open)picker.close();}
+ function closeChoices(){if(choices.hidden)return;choices.hidden=true;choices.replaceChildren();button.setAttribute('aria-expanded','false');}
+ function clear(){cancelPress();closeChoices();}
  const slotLabel=(slot,id)=>t('potion.slot',{n:slot+1})+' · '+(id?itemName(id):t('potion.empty'));
  function renderSlot(slot,id,amount){
   const number=make('kbd');number.textContent=String(slot+1);
@@ -45,28 +49,36 @@ export function createPotionHud({root,button,read,canDrink,use,canOpen,select,on
   if(count)count.textContent=String(amount);
   button.disabled=!unlocked||!id;
   button.title=slotLabel(selected,id)+' · '+t('shop.inBag',{n:amount})+' · '+t('potion.gesture');
-  button.setAttribute('aria-label',button.title);button.setAttribute('aria-haspopup','dialog');
+  button.setAttribute('aria-label',button.title);button.setAttribute('aria-haspopup','true');
  }
  function showPicker(){
   if(!press)return;
   cancelPress();
   if(!active||button.disabled||!canOpen())return;
   const state=read();choices.replaceChildren();
-  title.textContent=t('potion.choose');picker.setAttribute('aria-label',title.textContent);
-  close.type='button';close.textContent=t('dialogue.close');
+  choices.setAttribute('aria-label',t('potion.choose'));
   state.quickSlots.forEach((id,slot)=>{
    if(!id)return;
-   const row=make('button');row.type='button';
+   const row=make('button'),qty=make('small');row.type='button';qty.textContent=String(state.bag[id]??0);
    row.setAttribute('aria-pressed',String(slot===state.selectedQuickSlot));row.dataset.potionChoice=String(slot);
-   row.append(townItemIcon(doc,id),doc.createTextNode(slotLabel(slot,id)+' ×'+(state.bag[id]??0)));
-   row.addEventListener('click',()=>{if(select(slot)){picker.close();lastState=null;update(active,lastUnlocked);}});
+   row.title=slotLabel(slot,id)+' ×'+(state.bag[id]??0);row.setAttribute('aria-label',row.title);
+   row.append(townItemIcon(doc,id),qty);
+   row.addEventListener('click',()=>{if(select(slot)){closeChoices();lastState=null;update(active,lastUnlocked);}});
    choices.append(row);
   });
   if(!choices.childElementCount)return;
-  picker.showModal();onPause();choices.querySelector('[aria-pressed="true"]')?.focus();
+  // Under the button, centred on it, inside the window; above it when there is no room below.
+  choices.hidden=false;button.setAttribute('aria-expanded','true');
+  const box=button.getBoundingClientRect(),width=choices.offsetWidth,height=choices.offsetHeight,margin=8,gap=6;
+  const viewWidth=win.innerWidth||root.clientWidth||0,viewHeight=win.innerHeight||root.clientHeight||0;
+  const left=Math.max(margin,Math.min(Math.max(margin,viewWidth-margin-width),box.left+box.width/2-width/2));
+  const below=box.bottom+gap,top=below+height<=viewHeight-margin||box.top-gap-height<margin?below:box.top-gap-height;
+  choices.style.left=Math.round(left)+'px';choices.style.top=Math.round(top)+'px';
  }
- listen(close,'click',()=>picker.close());
- listen(picker,'close',onPause);
+ // A tap anywhere else, Escape or a resize closes the strip (a choice closes it too).
+ listen(doc,'pointerdown',e=>{if(!choices.hidden&&!choices.contains(e.target)&&!button.contains(e.target))closeChoices();},true);
+ listen(doc,'keydown',e=>{if(e.key==='Escape'&&!choices.hidden){e.preventDefault();closeChoices();button.focus?.();}});
+ listen(win,'resize',closeChoices);
  listen(button,'pointerdown',e=>{
   if(!active||button.disabled||press||e.button!==0||!canOpen())return;
   e.preventDefault();ignoreClickUntil=Date.now()+700;press={id:e.pointerId,x:e.clientX,y:e.clientY};
@@ -85,7 +97,7 @@ export function createPotionHud({root,button,read,canDrink,use,canOpen,select,on
  listen(button,'contextmenu',e=>e.preventDefault());
  listen(win,'blur',clear);listen(win,'pagehide',clear);
  listen(doc,'visibilitychange',()=>{if(doc.hidden)clear();});
- return {get open(){return picker.open;},update,clear,dispose(){
-  clear();for(const stop of listeners)stop();bar.remove();mobileArt.remove();picker.remove();root.removeAttribute('data-potion-slots');button.removeAttribute('aria-haspopup');
+ return {get open(){return !choices.hidden;},update,clear,dispose(){
+  clear();for(const stop of listeners)stop();bar.remove();mobileArt.remove();choices.remove();root.removeAttribute('data-potion-slots');button.removeAttribute('aria-haspopup');button.removeAttribute('aria-expanded');
  }};
 }

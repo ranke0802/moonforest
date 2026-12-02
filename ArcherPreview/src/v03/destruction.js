@@ -204,7 +204,7 @@ export function createDestruction(world,{storage,preferences,onNavigationChanged
     const r=entry?.surface??entry?.record;
     return r&&!r.authoredSuppressed&&!r.root?.isDisposed?.()&&r.root?.isEnabled?.()!==false;
   }
-  const swingDelta={x:0,z:0},swingEnd={x:0,z:0};
+  const swingDelta={x:0,z:0},swingEnd={x:0,z:0},SMALL_PROP_FOOTPRINT=3.5;
   function forwardContact(records,player,heading,reach=1.5){
     const map=current;
     if(!map||map.id!==world.mapId||!records.some(r=>map.entries.has(r.placement.id)))return null;
@@ -222,7 +222,12 @@ export function createDestruction(world,{storage,preferences,onNavigationChanged
       cacheColliders(map,world.navigation);
       for(const record of records){
         const entry=map.entries.get(record.placement.id);if(!entry)continue;
-        if(entry.surface||entry.colliders.length||!entry.record||!available(entry)||map.destroyed.has(entry.target.id))continue;
+        // A cave rock face (chipOnly) is permanent cavern geometry: its render box spans the floor the player
+        // walks on, so it is never a footprint. Its walls are matched by their movement colliders above
+        // (2026-12-02: every swing on the drowned road came back as stone from cave-s01-solid-cliff-base).
+        // A footprint wider than a small prop is a render box, not a footprint (it may cover open floor).
+        if(entry.chipOnly||entry.surface||entry.colliders.length||!entry.record||!available(entry)||map.destroyed.has(entry.target.id)||
+          Math.max(entry.target.footprint[0],entry.target.footprint[1])>SMALL_PROP_FOOTPRINT)continue;
         const distance=rayDistance(entry.fallback,player.x,player.z,fx,fz);
         if(distance<=reach&&distance/reach<time){time=distance/reach;first=entry.target;}
       }

@@ -51,6 +51,16 @@ test('no errand: only the main page, no count line; errands: a page each in the 
  f.p.dispose();
 });
 
+// 2026-12-02 (user): from a new game the main quest stayed invisible until errands came back.
+test('when the last errand page goes, the main quest shows again (also after a page was turned to an errand)',()=>{
+ const f=pager();f.p.set(THREE,'S02');
+ assert.equal(f.main.getAttribute('aria-hidden'),'true','an errand page is shown');
+ assert.equal(f.p.set([],null),null);
+ assert.equal(f.main.getAttribute('aria-hidden'),'false','the main quest is visible with no errand');
+ f.p.set(THREE.slice(0,1),null);assert.equal(f.main.getAttribute('aria-hidden'),'false');assert.equal(f.host.querySelector('[data-page=S01]').getAttribute('aria-hidden'),'true');
+ f.p.dispose();
+});
+
 test('arrows and [ ] turn pages without wrapping and tell the owner the page id; the strip moves by transform only',()=>{
  const f=pager();f.p.set(THREE,null);
  assert.equal(f.writes.at(-1),'translate3d(0%,0,0)');

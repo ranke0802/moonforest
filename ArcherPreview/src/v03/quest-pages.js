@@ -52,7 +52,10 @@ export function createQuestPager({doc,host,mainPage,onPage=()=>{}}){
  function paintBar(){
   const total=list.length+1,on=list.length>0;
   bar.hidden=!on;host.classList.toggle('has-pages',on);
-  if(!on)return;
+  // No errand pages: the main quest is the only page and always shown. 2026-12-02 (user: "from a new
+  // game the quest does not show until the alpha wolf"): a page turned to an errand left the main page
+  // aria-hidden (visibility:hidden) once that errand ended or a new game began, until errands came back.
+  if(!on){if(mainPage.getAttribute('aria-hidden')!=='false')mainPage.setAttribute('aria-hidden','false');lastDots=-1;return;}
   const text=t('hud.errandCount',{n:list.length});if(text!==lastCount){lastCount=text;count.textContent=text;}
   if(total!==lastTotal){lastTotal=total;dots.replaceChildren(...Array.from({length:total},()=>make('i','v03-quest-dot')));lastDots=-1;}
   if(lastDots!==index){

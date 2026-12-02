@@ -32,6 +32,15 @@ import {Quaternion,Vector2,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {TOWN_ITEMS,itemTier} from './town-items.js';
 import {lootRarity} from '../loot-rarity.js';
 import {pieceAxes} from './forge-bench.js';
+import {outlineMaterial} from '../character-outlines.js';
+import {configureCharacterExteriorStencil} from '../character-ink-stencil.js';
+
+// A piece's grade outline is drawn outside its silhouette only (2026-12-02, user: "only the edge in the grade
+// colour; the inside is painted thick too and the item looks odd"). The worn piece's hull showed through the
+// piece wherever the piece did not cover it (holes, the thin plate seen edge-on or from behind). The drop's
+// own piece material writes this stencil bit, the hull is the exterior-only ink that skips it (the pets' bit,
+// character-outlines.js), and the hull draws after the piece (a hair below full visibility: the blended pass).
+const DROP_STENCIL_BIT=8,DROP_INK_VISIBILITY=.999;
 
 // The picture's URL comes from a module loaded on first use (drop-atlas.js): not a startup request.
 const atlasUrl=()=>import('./drop-atlas.js').then(module=>module.DROP_ATLAS_URL);
@@ -148,6 +157,8 @@ export function createDropLooks(scene,{gear=null}={}){
    if(!piece?.geometry){pieces.delete(id);failed.add(id);return;}
    // A hidden holder keeps the geometry while no drop shows it (a mesh's dispose frees an unshared geometry).
    const holder=new Mesh('v03-drop-piece-source-'+id,scene);piece.geometry.applyToMesh(holder);holder.setEnabled(false);holder.isPickable=false;
+   // The piece's material is its own copy (equipment.js piece): both faces draw, and it marks its pixels for the hull.
+   if(piece.material){piece.material.backFaceCulling=false;configureCharacterExteriorStencil(piece.material,null,DROP_STENCIL_BIT);}
    pending.piece=piece;pending.holder=holder;
   },()=>{if(ticket===generation){pieces.delete(id);failed.add(id);}});
  }
@@ -173,8 +184,8 @@ export function createDropLooks(scene,{gear=null}={}){
    if(piece.sideOrientation!=null)mesh.sideOrientation=piece.sideOrientation;mesh.metadata={...piece.metadata};
    mesh.rotationQuaternion=place.rotation.clone();mesh.scaling.setAll(place.scale);mesh.position.copyFrom(place.position);mesh.isPickable=false;mesh.parent=root;
    const out=[mesh];
-   // The piece's own ink hull, in the grade colour and a few pixels wide (not the worn hairline).
-   if(piece.ink){const ink=new Mesh('v03-drop-piece-ink-'+drop.id,scene);piece.geometry.applyToMesh(ink);ink.material=piece.ink.material;ink.sideOrientation=piece.ink.sideOrientation;
+   // The piece's ink hull, in the grade colour and a few pixels wide (not the worn hairline), outside the piece only.
+   if(piece.ink){const ink=new Mesh('v03-drop-piece-ink-'+drop.id,scene);piece.geometry.applyToMesh(ink);ink.material=outlineMaterial(scene,'pet');ink.sideOrientation=piece.ink.sideOrientation;ink.visibility=DROP_INK_VISIBILITY;
     ink.metadata={...piece.ink.metadata,characterStyleGroup:'drop',characterStyleOverrideGroup:undefined,outlinePixels:DROP_OUTLINE.piecePixels,outlineTint:tint(dropTier(drop))};ink.isPickable=false;ink.parent=mesh;out.push(ink);}
    return out;
   },

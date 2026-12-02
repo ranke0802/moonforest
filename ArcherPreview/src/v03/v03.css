@@ -329,7 +329,6 @@ html[data-v03-lock~=attack] #attack-button,html[data-v03-lock~=dodge] #dodge-but
 #app[data-potion-slots][data-hud-input=pc] .mf-potion-bar{position:absolute;left:calc(env(safe-area-inset-left) + var(--hud-v1-edge));bottom:calc(env(safe-area-inset-bottom) + 22px);display:flex;gap:4px;pointer-events:auto}
 /* The streaming bar ("불러오는 중 … MB") sat behind slots 1-3 (Astra 0020): it goes just above them. */
 #app[data-potion-slots][data-hud-input=pc]>#stream-loading{bottom:calc(env(safe-area-inset-bottom) + 72px)}
-.mf-potion-picker button{font:inherit;color:#f4e7c2;background:#1b2b20ef;border:1px solid #897c56;border-radius:5px}
 .mf-potion-bar button{font:inherit;color:#f4e7c2;background:#14271ec9;border:1px solid #928362;border-radius:var(--mf-radius);transition:transform .08s ease}
 .mf-potion-bar button:active:not(:disabled){transform:scale(var(--mf-press-scale))}
 .mf-potion-bar button{position:relative;width:39px;height:42px;padding:0;--mf-item-icon-size:30px}
@@ -338,13 +337,6 @@ html[data-v03-lock~=attack] #attack-button,html[data-v03-lock~=dodge] #dodge-but
 .mf-potion-bar small{background:var(--mf-badge-bg);color:var(--mf-badge-ink);border-radius:var(--mf-radius)}
 .mf-potion-bar kbd{left:1px;top:1px}.mf-potion-bar small{right:1px;bottom:1px}
 #app #potion-button>.mf-potion-current:not([hidden]){position:absolute;inset:17%;z-index:1;display:grid;place-items:center;background:#1b2c22;border-radius:50%;pointer-events:none;--mf-item-icon-size:100%}
-.mf-potion-picker{width:min(280px,86vw);max-height:80dvh;overflow:auto;padding:16px;border:1px solid #988963;border-radius:8px;background:#15251bed;color:#f4e7c2;font:14px MoonforestUI,sans-serif}
-.mf-potion-picker::backdrop{background:#09100a70}
-.mf-potion-picker h2{margin:0 0 10px;font-size:17px}
-.mf-potion-picker div{display:grid;gap:5px}
-.mf-potion-picker button{display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 10px;text-align:left;--mf-item-icon-size:32px}
-.mf-potion-picker button[aria-pressed=true]{border-color:#e6c778;background:#354731}
-.mf-potion-picker>button{margin:10px 0 0 auto}
 html[data-v03-lock~=move] #joystick,html[data-v03-lock~=move] #joystick-hint{opacity:.2}
 /* Cutscene subtitle */
 .v03-caption{position:absolute;left:50%;bottom:var(--v03-caption-bottom);transform:translateX(-50%);width:max-content;max-width:min(720px,calc(88vw / var(--v03-ui,1)));padding:10px 26px 12px;text-align:center;background:linear-gradient(90deg,#0000,#000b 18%,#000b 82%,#0000);opacity:0;transition:opacity .35s ease;pointer-events:none}
@@ -997,3 +989,10 @@ html[data-elena-ending] .v03-dialogue-actions{position:static;grid-column:2;grid
 html[data-elena-ending] .v03-dialogue-next{position:static;min-height:44px}
 .v03-ending-skip{position:fixed;z-index:20009;top:max(4px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));
  min-height:44px;padding:4px 14px;border:1px solid #d7c89d70;border-radius:4px;color:#f3e7c8;background:#121113dc;font:inherit;cursor:pointer}
+/* The potion choice strip (potion-hud.js, 2026-12-02): a row under the potion button, like the status
+   window's gear choices; no modal. Placed once when it opens (left/top), never moved in a frame. */
+.mf-potion-choices{position:fixed;z-index:960;display:flex;gap:4px;padding:4px;width:max-content;max-width:calc(100vw - 16px);box-sizing:border-box;background:#15251bf2;border:1px solid #988963;border-radius:6px;pointer-events:auto;font:14px MoonforestUI,sans-serif}
+.mf-potion-choices[hidden]{display:none}
+.mf-potion-choices button{position:relative;display:grid;place-items:center;width:clamp(46px,9vmin,54px);aspect-ratio:1;padding:2px;color:#f4e7c2;background:#1b2b20;border:1px solid #897c56;border-radius:5px;cursor:pointer;--mf-item-icon-size:clamp(26px,6vmin,34px)}
+.mf-potion-choices button[aria-pressed=true]{border-color:#e6c778;background:#354731;box-shadow:inset 0 0 0 1px #e6c778}
+.mf-potion-choices small{position:absolute;right:3px;bottom:1px;font-size:12px;line-height:1;color:#f4e7c2;text-shadow:0 1px 2px #000}

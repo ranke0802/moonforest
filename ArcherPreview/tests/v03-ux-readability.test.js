@@ -51,7 +51,8 @@ test('pressed things are 44 px on phones',()=>{
  const touch=rules(V03).filter(r=>r.media.includes('pointer:coarse'));
  const has=(list,name,re)=>list.some(r=>r.selector.includes(name)&&re.test(r.body));
  for(const name of ['.v03-menu-item','.v03-panel-back','.v03-panel-accept','.settings-section>summary','#close-motion-speed'])assert.ok(has(touch,name,/min-height:44px/),name);
- assert.match(V03,/\.mf-potion-picker button\{[^}]*min-height:44px/);
+ // 2026-12-02: the potion choices are a strip of square buttons at least 46 px wide (no modal list).
+ assert.match(V03,/\.mf-potion-choices button\{[^}]*width:clamp\(46px[^}]*aspect-ratio:1/);
  assert.match(V03,/\.v03-language-row select\{[^}]*min-height:44px/);
  assert.match(MENU,/\.mf-character-menu nav button,\.mf-menu-filters button,\.mf-character-menu select,\.mf-menu-item button\{min-height:44px/);
  assert.match(MENU,/\.mf-menu-filters button\{min-width:44px\}/);

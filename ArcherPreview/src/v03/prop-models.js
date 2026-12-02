@@ -71,7 +71,7 @@ export function createModelItemVisual(scene,key,id,spec,fallback,{load}={}){
 // copies them; dispose() releases the session's models (the bench is dropped first).
 const FORGE_ARMOUR=Object.freeze({'leather-coat':'forge-leather-coat','hunter-coat':'forge-hunter-coat','guard-armor':'forge-guard-armor'});
 export function createForgeModels(scene,{load}={}){
- const controller=new AbortController(),assets=[];let disposed=false;
+ const controller=new AbortController(),assets=[],loading=new Map(),armor={};let disposed=false;
  const one=id=>loadPropModel(scene,id,{signal:controller.signal,load}).then(asset=>{
   if(disposed){asset.dispose();return null;}
   assets.push(asset);
@@ -79,10 +79,21 @@ export function createForgeModels(scene,{load}={}){
   if(mesh)mesh.setEnabled(false);// the template itself is never drawn
   return mesh;
  },error=>{if(error?.name!=='AbortError')console.warn('[MoonForest 0.3] forge model unavailable',id,error);return null;});
- // settled/models: read without waiting once the loads are done (the bench is built at once then).
- let settled=false,models=null;
- const ready=Promise.all([one('forge-anvil'),one('forge-hammer'),...Object.values(FORGE_ARMOUR).map(one)]).then(([anvil,hammer,...armour])=>{
-  settled=true;models=disposed?null:{anvil,hammer,armor:Object.fromEntries(Object.keys(FORGE_ARMOUR).map((key,i)=>[key,armour[i]]))};return models;});
+ const get=id=>{let promise=loading.get(id);if(!promise){promise=one(id);loading.set(id,promise);}return promise;};
+ // settled/models: read without waiting once the anvil and hammer are in (the bench is built at once then).
+ // An armour piece's model loads only when that piece is tempered (2026-12-02: loading all three with the
+ // anvil kept a sword's bench waiting past its window, and the 2D bench stayed).
+ let settled=false,models=null;const loaded=new Set();
+ const ready=Promise.all([get('forge-anvil'),get('forge-hammer')]).then(([anvil,hammer])=>{
+  settled=true;models=disposed?null:{anvil,hammer,armor};return models;});
  return {ready,get settled(){return settled;},get models(){return disposed?null:models;},
-  dispose(){if(disposed)return;disposed=true;models=null;controller.abort();for(const asset of assets)asset.dispose();assets.length=0;}};
+  // Settled for this piece: the anvil and hammer, and its armour model when it has one.
+  settledFor(itemId){return settled&&(!FORGE_ARMOUR[itemId]||loaded.has(itemId));},
+  // The session's models once this piece's are in (its armour model is loaded on first ask).
+  piece(itemId){
+   const id=FORGE_ARMOUR[itemId];
+   if(!id)return ready;
+   return Promise.all([ready,get(id)]).then(([,mesh])=>{if(!disposed){armor[itemId]=mesh;loaded.add(itemId);}return disposed?null:models;});
+  },
+  dispose(){if(disposed)return;disposed=true;models=null;controller.abort();for(const asset of assets)asset.dispose();assets.length=0;loading.clear();loaded.clear();for(const key of Object.keys(armor))delete armor[key];}};
 }

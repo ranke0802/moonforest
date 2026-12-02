@@ -43,6 +43,8 @@ html:has(#app[data-forge-bench]) .v03-hud{visibility:hidden}
 .mf-bench-focus{grid-area:focus;position:relative;min-width:0;min-height:0}
 .mf-bench-flat{position:absolute;inset:0;display:none}
 .mf-bench.is-flat .mf-bench-flat{display:block}
+/* Held until the 3D bench draws (town-shop.js BENCH_HOLD_MS): the ring rests, dimmed; opacity only. */
+.mf-bench.is-holding .mf-forge-aim{opacity:.4}
 .mf-bench-anvil{position:absolute;left:18%;right:18%;top:53%;height:30%;background:linear-gradient(#80868f,#4a4e55 30%,#2f3237);
   clip-path:polygon(0 0,74% 0,100% 7%,76% 26%,68% 26%,62% 58%,78% 100%,22% 100%,38% 58%,32% 26%,0 26%);filter:drop-shadow(0 6px 10px #000a)}
 .mf-bench-piece{position:absolute;left:50%;top:50%;width:min(26%,8rem);height:auto;aspect-ratio:1;transform:translate(-50%,-50%);

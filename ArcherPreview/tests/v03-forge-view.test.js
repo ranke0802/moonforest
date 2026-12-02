@@ -218,16 +218,20 @@ test('the 3D bench uses the game scene: the worn piece, hands, hammer and anvil 
    assert.equal(bench().find(m=>m.name==='v03-forge-piece-surface').geometry,sword.geometry,'the worn geometry, shared');
    assert.equal(bench().find(m=>m.name==='v03-forge-piece-surface').material,sword.material);
    const area=h.dialog.querySelector('.mf-bench');
-   for(let i=0;i<40&&area.classList.contains('is-flat');i++){await new Promise(done=>setImmediate(done));h.frameAt(16+i);}
+   // 2026-12-02: the ring holds (taps ignored) until the 3D bench first draws; its pulse starts there.
+   let drawnAt=null;
+   assert.ok(area.classList.contains('is-holding'));h.at(450);h.tap();assert.equal(area.dataset.grade,undefined,'a tap while held does nothing');
+   for(let i=0;i<40&&area.classList.contains('is-flat');i++){await new Promise(done=>setImmediate(done));h.frameAt(16+i);drawnAt=16+i;}
+   assert.equal(area.classList.contains('is-holding'),false);
    assert.equal(area.classList.contains('is-flat'),false);assert.ok(h.dialog.classList.contains('is-3d'));
    assert.equal(h.document.getElementById('app').dataset.forgeDrawn,'');
    const piece=bench().find(m=>m.name==='v03-forge-piece-surface');
    const depth=Vector3.TransformCoordinates(piece.getBoundingInfo().boundingBox.centerWorld,camera.getViewMatrix()).z;
    assert.ok(depth < -camera.minZ&&depth > -camera.maxZ,'the piece is in front of the right-handed game camera');
    assert.ok(Number.parseFloat(h.dialog.querySelector('.mf-forge-aim').style.getPropertyValue('--ring'))>=44);
-   h.at(450);h.tap();assert.equal(area.dataset.grade,'perfect');
+   h.at(drawnAt+450);h.tap();assert.equal(area.dataset.grade,'perfect');
    assert.equal(h.dialog.querySelectorAll('.mf-bench-spark').length,0,'the 3D bench throws its own sparks');
-   for(let ms=466;ms<2000;ms+=16)h.frameAt(ms);
+   for(let ms=drawnAt+466;ms<2000;ms+=16)h.frameAt(ms);
    assert.equal(bench().find(m=>m.name==='v03-forge-sparks').isVisible,false,'sparks are gone again');
    h.frameAt(2100);assert.equal(h.pending,false,'frames stop after the strike settles');
    h.timers.find(timer=>timer.ms===450).fn();
@@ -244,11 +248,13 @@ test('the 3D bench uses the game scene: the worn piece, hands, hammer and anvil 
   // A camera that cannot draw: the first frame fails and the 2D bench stays.
   const broken=forge({stage:()=>({scene,camera:{fov:.8},canvas,piece:()=>null}),before:window=>{restore=rects(window,{left:0,top:0,width:600,height:400,right:600,bottom:400},reads);}});
   try{
-   const warn=console.warn;console.warn=()=>{};
-   try{broken.frameAt(16);}finally{console.warn=warn;}
+   const warn=console.warn;console.warn=()=>{};let releasedAt=16;
+   // The held ring waits for the bench (its models first); the bench's first frame fails and releases it.
+   try{for(let i=0;i<60&&broken.dialog.querySelector('.mf-bench').classList.contains('is-holding');i++){await new Promise(done=>setImmediate(done));releasedAt=16+i;broken.frameAt(releasedAt);}}finally{console.warn=warn;}
+   assert.equal(broken.dialog.querySelector('.mf-bench').classList.contains('is-holding'),false);
    assert.ok(broken.dialog.querySelector('.mf-bench').classList.contains('is-flat'));assert.equal(broken.dialog.classList.contains('is-3d'),false);
    assert.equal(scene.meshes.filter(m=>m.name.startsWith('v03-')).length,0,'the failed bench is released');
-   broken.frameAt(400);broken.at(450);broken.tap();assert.equal(broken.dialog.querySelector('.mf-bench').dataset.grade,'perfect','the 2D bench still tempers');
+   broken.frameAt(releasedAt+16);broken.at(releasedAt+450);broken.tap();assert.equal(broken.dialog.querySelector('.mf-bench').dataset.grade,'perfect','the 2D bench still tempers');
   }finally{broken.shop.dispose();restore?.();}
   // No scene at all.
   const none=forge({stage:()=>null});

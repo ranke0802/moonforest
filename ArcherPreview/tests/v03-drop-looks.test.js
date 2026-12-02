@@ -3,7 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {NullEngine,Scene,ArcRotateCamera,Vector3,MeshBuilder,StandardMaterial,HemisphericLight,Mesh} from '@babylonjs/core';
+import {NullEngine,Scene,ArcRotateCamera,Vector3,MeshBuilder,StandardMaterial,HemisphericLight,Mesh,Constants} from '@babylonjs/core';
+import {outlineMaterial} from '../src/character-outlines.js';
 import {caveFogFallback} from '../src/cave-fog-binding.js';
 import {createItemDropView} from '../src/item-drop-view.js';
 import {createDropLooks,atlasCell,dropItem,dropTier,tierColor,DROP_ATLAS,DROP_SIZE} from '../src/v03/drop-looks.js';
@@ -50,6 +51,8 @@ test('cards and pieces in the drop view: real shape on the ground, picture facin
   const piece={geometry,material,sideOrientation:null,metadata:{characterStyleGroup:'player'},ink:{material:ink,sideOrientation:null,metadata:{characterStyleGroup:'player',outlineWidth:.004}},dispose(){disposedPieces++;if(!geometry.isDisposed())geometry.dispose();material.dispose();ink.dispose();}};
   return release?new Promise(resolve=>{const go=release;release=()=>{resolve(piece);go?.();};}):Promise.resolve(piece);};
  const count=()=>[scene.meshes.length,scene.materials.length,scene.textures.length,scene.geometries.length,scene.transformNodes.length,scene.onDisposeObservable.observers.length].join('/');
+ // The exterior-only ink is one shared scene material (character-outlines.js), made before the count.
+ const exteriorInk=outlineMaterial(scene,'pet');
  const before=count();
  try{
   for(let round=0;round<4;round++){
@@ -83,6 +86,11 @@ test('cards and pieces in the drop view: real shape on the ground, picture facin
    // The blade's ink hull in its grade colour, a few pixels wide.
    const ink=scene.getMeshByName('v03-drop-piece-ink-chest:blade');
    assert.deepEqual(ink.metadata.outlineTint.asArray().map(v=>Math.round(v*255)),tierColor(itemTier('wolf-blade')).map(v=>Math.round(v*255)));assert.equal(ink.metadata.characterStyleGroup,'drop');assert.ok(ink.metadata.outlinePixels>=2);
+   // 2026-12-02: only outside the piece. The piece marks its pixels (stencil), the hull skips them and draws after it.
+   assert.equal(ink.material,exteriorInk);assert.ok(ink.material.stencil.enabled&&ink.material.stencil.func===Constants.NOTEQUAL);
+   const surface=scene.getMeshByName('v03-drop-piece-chest:blade').material;
+   assert.ok(surface.stencil.enabled&&surface.stencil.func===Constants.ALWAYS&&surface.stencil.funcRef===ink.material.stencil.funcRef);
+   assert.equal(surface.backFaceCulling,false,'the thin piece draws both faces');assert.ok(ink.visibility<1,'the hull draws in the pass after the piece');
    const blade=scene.getMeshByName('v03-drop-piece-chest:blade'),other=scene.getMeshByName('v03-drop-piece-chest:blade2');
    assert.ok(blade&&other,'both blades show');assert.equal(blade.geometry,other.geometry,'one shape for the kind');assert.equal(pieces,round+1,'one shape load per kind and visit');
    blade.computeWorldMatrix(true);blade.refreshBoundingInfo();

@@ -250,8 +250,11 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
  // attempt made); +N counts attempts and each is saved at once. The result's buttons
  // wait 0.45 s so the striking tap cannot also press them.
  const ZONES=[['Perfect','perfect'],['Success','success'],['Near miss','near'],['Failed','failed']];
- // About 1.5 s of frames for the 3D bench to become ready before the 2D bench stays.
- const FLAT_AFTER_FRAMES=90;
+ // About 1.5 s of frames for the 3D bench to become ready before the 2D bench stays, counted once the hold
+ // below has ended. The ring holds still (taps ignored) while the 3D bench is still being made or drawn for
+ // the first time, up to BENCH_HOLD_MS: the strike is meant on the 3D bench (2026-12-02: with the new anvil
+ // and hammer models the phone missed the 1.5 s window and every temper stayed on the 2D bench).
+ const FLAT_AFTER_FRAMES=90,BENCH_HOLD_MS=4500;
  const signed=n=>(n>0?'+':'')+n;
  const statName=id=>t(TOWN_ITEMS[id].slot==='sword'?'char.attack':'char.defense');
  const gainText=(id,n)=>t('shop.gradeGain',{stat:statName(id),n});
@@ -314,11 +317,11 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   };
   let piece=null;try{piece=place.piece?.(id)??null;}catch{piece=null;}
   // Models loaded (or none to load) and the piece at hand: the bench is built now, as before the models.
-  const waiting=typeof piece?.then==='function',modelsLater=forgeModels&&!forgeModels.settled;
+  const waiting=typeof piece?.then==='function',modelsLater=forgeModels&&!forgeModels.settledFor(id);
   if(!waiting&&!modelsLater){make(piece,forgeModels?.models??null);return;}
   const pieceReady=waiting?piece.then(value=>value,()=>null):Promise.resolve(piece);
   benchPending=true;
-  void Promise.all([pieceReady,modelsLater?forgeModels.ready.catch(()=>null):forgeModels?.models??null]).then(([value,models])=>make(value,models));
+  void Promise.all([pieceReady,modelsLater?forgeModels.piece(id).catch(()=>null):forgeModels?.models??null]).then(([value,models])=>make(value,models));
  }
  // The smith's anvil, hammer and armour models (prop-models.js) start loading when his shop opens, so the
  // bench rarely waits for them; one set per shop session and scene, released by finish().
@@ -332,6 +335,8 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
  }
  function dropBench(){
   benchTicket++;benchPending=false;
+  // No 3D bench after all: the held ring starts now on the 2D bench.
+  if(forging?.holding){forging.holding=false;started=win.performance.now();forging.area.classList.remove('is-holding');}
   if(bench){try{bench.dispose();}catch(error){console.warn('[Forge bench]',error);}}
   bench=null;benchFor=null;benchCanvas=null;showFlat();
  }
@@ -362,15 +367,20 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
  }
  function drawBench(time){
   frame=0;const f=forging;if(!f)return;
+  // Held: the 3D bench is still coming (made or warming). The pulse starts from rest when it draws.
+  if(f.holding&&(!f.flat||time>=f.holdUntil||!(bench||benchPending))){f.holding=false;started=time;f.area.classList.remove('is-holding');}
+  if(f.holding)started=time;
   if(!f.struck)f.ring.set(forgePulse(time-started,f.level));
   if(bench){
    let drawn=false;
    try{drawn=bench.draw(time);}catch(error){console.warn('[Forge bench] draw failed; 2D bench',error);dropBench();}
    if(drawn&&f.flat){
     f.flat=false;f.area.classList.remove('is-flat');dialog.classList.add('is-3d');
+    // The first 3D frame ends the hold: the pulse starts from rest now.
+    if(f.holding){f.holding=false;started=time;f.area.classList.remove('is-holding');}
     delete root.dataset.forgeStale;root.dataset.forgeDrawn='';
    }
-   else if(!drawn&&f.flat&&++f.waits>FLAT_AFTER_FRAMES)dropBench();
+   else if(!drawn&&f.flat&&!f.holding&&++f.waits>FLAT_AFTER_FRAMES)dropBench();
   }
   if(!f.struck||(bench&&!f.flat&&time<f.until))frame=win.requestAnimationFrame(drawBench);
  }
@@ -397,10 +407,12 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   const foot=element('div');foot.className='mf-bench-foot';foot.append(hint,saved);
   const result=element('div');result.className='mf-bench-result';result.hidden=true;result.setAttribute('role','status');
   area.append(focus,ring.node,side,foot,result);dialog.append(area);
-  forging={id,level,area,focus,ring,burst,hint,foot,result,side,struck:false,flat:true,waits:0,until:0};
+  forging={id,level,area,focus,ring,burst,hint,foot,result,side,struck:false,flat:true,waits:0,until:0,holding:false,holdUntil:0};
   root.dataset.forgeBench='';
   prepareBench(id);bench?.reset();
   ring.set(1);started=win.performance.now();
+  // A 3D bench on its way: hold the ring until it draws (drawBench), at most BENCH_HOLD_MS.
+  if(bench||benchPending){forging.holding=true;forging.holdUntil=started+BENCH_HOLD_MS;area.classList.add('is-holding');}
   layoutBench();win.addEventListener?.('resize',layoutBench);
   forgeSound(sound,'forge:ambience');onPause();
   if(!frame)frame=win.requestAnimationFrame(drawBench);area.focus?.({preventScroll:true});
@@ -417,7 +429,7 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   if(count)sparkTimer=win.setTimeout(()=>{sparkTimer=0;for(const spark of [...burst.querySelectorAll('.mf-bench-spark')])spark.remove();},900);
  }
  function strike(){
-  const f=forging;if(!f||f.struck)return;
+  const f=forging;if(!f||f.struck||f.holding)return;
   f.struck=true;
   const time=win.performance.now(),position=forgeCursor(time-started,f.level);
   f.ring.set(forgeError(position));

@@ -114,7 +114,9 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
   noticeReward(text){return getTreasure().noticeReward(text);},
   updatePotionHud(playing,unlocked){potionHud?.update(playing,unlocked);},
   get remaining(){const s=items();return s.bag[s.quickSlots[s.selectedQuickSlot]]??0;},
-  get open(){return !!shop?.open||!!potionHud?.open;},
+  // The potion choice strip is not a pause (potion-hud.js): only the shop counts as open.
+  get open(){return !!shop?.open;},
+  get potionChoicesOpen(){return !!potionHud?.open;},
   // The smith's bench keeps the game's sound while the world is paused (2026-11-27).
   get forgeAudible(){return !!shop?.forging;},
   // The whole shop keeps the game's sound (Astra 0018, 2026-11-29: a purchase's chime and the forge's fire

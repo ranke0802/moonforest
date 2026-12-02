@@ -114,7 +114,11 @@ test('the forge bench draws copies of the shop session models; the bench and the
  // Four shop sessions: after the first (scene-wide ink and look caches), nothing grows.
  const rounds=[];
  for(let round=0;round<4;round++){
- const session=createForgeModels(scene,{load}),models=await session.ready;
+ const session=createForgeModels(scene,{load}),core=await session.ready;
+ // A sword's bench waits for the anvil and hammer only; an armour model loads when that piece is asked for.
+ assert.deepEqual(Object.keys(core.armor),[]);assert.ok(session.settledFor('field-sword'));assert.equal(session.settledFor('leather-coat'),false);
+ for(const itemId of ['leather-coat','hunter-coat','guard-armor'])assert.equal(await session.piece(itemId),core);
+ const models=core;assert.ok(session.settledFor('guard-armor'));
  for(const mesh of [models.anvil,models.hammer,...Object.values(models.armor)]){assert.ok(mesh?.geometry);assert.equal(mesh.isEnabled(false),false,'templates are never drawn');}
  for(const itemId of ['leather-coat','hunter-coat','guard-armor']){
   const bench=createForgeBench({scene,camera,canvas,slot:'armor',itemId,models});
