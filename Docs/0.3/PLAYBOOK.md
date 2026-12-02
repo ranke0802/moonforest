@@ -79,6 +79,7 @@ done < "$3"; echo "COMPLETE $(grep -c . "$2")"
 - 프레임 핫패스에서 할당 금지, 새 Engine/Scene/루프 금지, 플레이어가 보는 문구는 5개 언어(`tests/v03-i18n.test.js`).
 - 수명: 맵 단위 객체를 장면 단위 객체가 붙잡지 않게. 취소 오류는 `stacklessError()`.
 - **소리는 종류별 게인을 거친다(2026-12-02, 설정의 소리 켜고 끄기).** 배경음악은 `audio.bus('music')`, 환경음은 `audio.bus('ambience')`, 효과음은 `audio.bus('sfx')`에 연결한다(`game-audio.js`, 맵 음악·환경음 `audio-beds.js`, 컷씬 `cinematic-audio.js`는 이미 그렇다). `audio.master`에 바로 연결하면 설정에서 꺼도 들린다.
+- **0.3 음악은 `src/v03/bgm.js`에 등록한다(2026-12-02, 배경음악 교체).** `assets/audio.json`(0.1과 공유)은 건드리지 않는다. 곡은 `V03_MUSIC`에 리터럴 `new URL`로, 어디에 쓰는지는 `V03_SCORE_MAP`(맵·전투·보스)과 `V03_SCREEN_SCORE`(화면 곡)에 적는다. MP3는 그냥 반복하면 틈이 생기므로 반복 구간 앞뒤에 같은 소리를 붙이고 `loop:[시작,끝]`을 준다. 이전 음악 설정에서도 동작하는지 `tests/v03-bgm.test.js`로 확인한다.
 - **Babylon을 올릴 때는 `tests/enemy-frame-reuse.test.js`를 반드시 돌린다.** `animation.js`의 `seekChannel`, `cinematic-scene-host.js`의 `evaluateLinear`는 9.31의 `RuntimeAnimation._setValue`가 받은 값을 곧바로 복사한다는 동작에 기대어 보간 결과를 작업 변수 하나에 쓴다(2026-12-02, 적 애니메이터 할당 정리).
 - `world-limits.js`의 `ARENA_RADIUS`·`VILLAGE_MAP`은 현재 맵에 묶인 live binding이다. 다른 맵 것을 미리 계산하려면 인자로 빼야 한다.
 - 준비 작업(`createBossPreparation`)은 플레이 중 1.5ms/프레임 규칙. 맵 이동이 가려진 동안은 `coverPreparation()`이 잡혀 있어 프레임을 기다리지 않는다.

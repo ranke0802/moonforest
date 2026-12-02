@@ -7,9 +7,19 @@ export class AudioBeds {
     this.owner=owner;this.definitions={music:{},ambience:{}};this.desired={music:null,ambience:null};
     this.current={music:null,ambience:null};this.cache=new Map();this.voices=new Set();this.failed=new Set();
     this.pending=null;this.disposed=false;this.ready=false;this.abort=null;this.retryAfter=0;
-    this.generation=0;this.fades={music:1.2,ambience:1.2};this.loadingChannel=null;
+    this.generation=0;this.fades={music:1.2,ambience:1.2};this.loadingChannel=null;this.extraMusic={};
   }
-  configure(manifest,url){this.definitions={music:manifest.music??{},ambience:manifest.ambience??{}};this.base=url;}
+  configure(manifest,url){this.definitions={music:{...this.extraMusic,...(manifest.music??{})},ambience:manifest.ambience??{}};this.base=url;}
+  // Scores an edition adds at run time (0.3's own music, GameAudio.addMusic): {name:{url,volume,loop:[start,end],decodedBytes}}.
+  // Kept across manifest reloads; a manifest key is never replaced. An absolute url needs no base.
+  addMusic(entries){
+    let added=false;
+    for(const [name,entry] of Object.entries(entries??{})){
+      if(!entry?.url||this.extraMusic[name])continue;
+      this.extraMusic[name]=entry;if(!this.definitions.music[name])this.definitions.music[name]=entry;added=true;
+    }
+    return added;
+  }
   request(channel,key,fade=1.2){
     if(this.disposed)return;
     if(this.desired[channel]===key)return;
@@ -103,6 +113,11 @@ export class AudioBeds {
     const context=this.owner.context,now=context.currentTime,id=channel+':'+key,fade=this.fades[channel];
     for(const v of [...this.voices])if(v.channel===channel)this.end(v,v.ending?0:fade);
     const source=context.createBufferSource(),gain=context.createGain();source.buffer=buffer;source.loop=true;
+    // definition.loop [start,end] seconds: the repeating part of a file padded on both sides with the same material,
+    // so an mp3 decoder's delay (it differs by browser) cannot open a gap at the wrap. Without it the whole buffer loops.
+    // definition.intro: the part before the loop is played once first (the file's own opening), then the loop repeats.
+    const loop=definition.loop,looped=Array.isArray(loop)&&loop[1]>loop[0]&&loop[0]>=0&&loop[1]<=(buffer.duration??Infinity);
+    if(looped){source.loopStart=loop[0];source.loopEnd=loop[1];}
     source.connect(gain);gain.connect(this.owner.bus?.(channel)??this.owner.master);
     gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(definition.volume??.25,now+fade);
     const voice={channel,key,id,source,gain,volume:definition.volume??.25,ending:false,cleaned:false,cleanup:()=>{
@@ -111,7 +126,7 @@ export class AudioBeds {
     }};
     source.onended=voice.cleanup;this.voices.add(voice);this.current[channel]=voice;
     // Touch LRU without retaining redundant promises/ArrayBuffers.
-    this.cache.delete(id);this.cache.set(id,buffer);source.start();
+    this.cache.delete(id);this.cache.set(id,buffer);if(looped)source.start(0,definition.intro===true?0:loop[0]);else source.start();
   }
   duck(now){
     const voice=this.current.music;if(!voice||voice.ending)return;

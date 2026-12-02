@@ -28,6 +28,7 @@ import {createCursors} from './cursors.js';
 import {createOrientationGate,isIos} from './orientation-gate.js';
 import {setupUiScale} from './ui-scale.js';
 import {setupAudioMix,mountAudioSettings} from './audio-mix.js';
+import {setupBgm,mountBgmSettings,screenScore} from './bgm.js';
 import {setupAccessibility,disposeAccessibility,mountAccessibilitySettings} from './accessibility.js';
 import {mountPlayerTextureSettings} from './player-texture-choice.js';
 import {simplifyPlainsDistance} from './plains-distance-choice.js';
@@ -85,6 +86,9 @@ export function setupV03(api){
  setupAccessibility({doc,view,storage:prefs});
  // Sound on and off by kind (settings 'sound'): applied to the game's audio now and on every change.
  const audioMix=setupAudioMix({store:prefs,apply:mix=>api.setAudioMix?.(mix)});
+ // 0.3's own map and battle music, and the setting that brings the earlier music back (bgm.js). Registered before the
+ // first map so the first bed asked for is already the chosen one; files are fetched only when played.
+ const bgm=setupBgm({store:prefs,api,onChange:()=>{try{api.setScore?.(scoreOf(state.screen));}catch{/* music is optional */}}});
  const hudBlur=createHudBlurDiagnostic({doc,view,storage:prefs});
  // A run of frames each under 40 ms, or the deadline (a hidden page draws nothing: it waits out the time).
  async function smoothFrames(until,run=12,slowMs=40){
@@ -283,7 +287,9 @@ export function setupV03(api){
  // theme with its demo fight silent, the prologue the quiet forest theme
  // (swapped 2026-11-19, user choice); play returns to the map's own music.
  const SCREEN_SCORE=Object.freeze({boot:'elena_saint',title:'elena_saint',resume:'elena_saint',opening:'forest'});
- const screen=value=>{state.screen=value;trail.mark(value);html.dataset.v03Screen=value;if(value!=='title')delete html.dataset.v03Veil;try{api.setScore?.(SCREEN_SCORE[value]??null);api.setSfxMuted?.(value==='boot'||value==='title'||value==='resume');}catch{}};
+ // The prologue has its own track in the new music set (bgm.js); the title and resume screens keep theirs in both.
+ const scoreOf=value=>screenScore(value,SCREEN_SCORE[value]??null);
+ const screen=value=>{state.screen=value;trail.mark(value);html.dataset.v03Screen=value;if(value!=='title')delete html.dataset.v03Veil;try{api.setScore?.(scoreOf(value));api.setSfxMuted?.(value==='boot'||value==='title'||value==='resume');}catch{}};
  const questTitle=id=>content.QUESTS?.find(quest=>quest.id===(LEGACY_TITLE_IDS[id]??id))?.title;
  // Records written before keys were saved carry Korean text only: map it back.
  const describe=meta=>{
@@ -652,7 +658,7 @@ export function setupV03(api){
   simplifyPlainsDistance(dialog.querySelector('#plains-view-distance-select'),t);
   mountSlowFxSettings({doc,host,fx:slowFx,t});
   mountAccessibilitySettings({doc,host,t});
-  mountAudioSettings({doc,host,t});
+  mountAudioSettings({doc,host,t});mountBgmSettings({doc,host,t});
   mountPlayerTextureSettings({doc,host,t,storage:prefs});
   hudBlur.mount({host:dialog.querySelector('#frame-diagnostics-options'),t});
   const credits=dialog.querySelector('#v03-audio-credits');
@@ -733,7 +739,7 @@ export function setupV03(api){
   // (as before the title became the download screen), not on top of them.
   afterLoading(()=>{
    if(appleTouch||state.disposed||state.screen!=='title')return;
-   prepareWorld();try{void Promise.resolve(api.prefetchScore?.(SCREEN_SCORE.opening)).catch(()=>{});}catch{/* music is optional */}
+   prepareWorld();try{void Promise.resolve(api.prefetchScore?.(scoreOf('opening'))).catch(()=>{});}catch{/* music is optional */}
   });
  }
  // The loading card's progress (#loading-progress width, #loading-bytes
@@ -1075,6 +1081,6 @@ export function setupV03(api){
    foes:()=>(battle.encounters??[]).map(foe=>({kind:foe.summonKind??foe.kind,active:!!foe.active,hp:Math.round(foe.brain?.hp??0),x:+(foe.actor?.position.x??0).toFixed(1),z:+(foe.actor?.position.z??0).toFixed(1)})),
   },
   inspect:()=>({story:story.inspect(),combat:combatTarget.inspect(),feel:combatFeel.inspect(),chain:lightChain?.inspect()??null,screen:state.screen,attract:state.attract,slot:save.slot,intent:save.intent,playSeconds:Math.floor(state.playSeconds),worldStarted:state.worldStarted}),
-  dispose(){if(state.disposed)return;state.disposed=true;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();disposeAccessibility();audioMix.dispose();greatAttackFx?.dispose();greatAttackFx=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();cape?.dispose();cape=null;liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();loadingWait?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
+  dispose(){if(state.disposed)return;state.disposed=true;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();disposeAccessibility();audioMix.dispose();bgm.dispose();greatAttackFx?.dispose();greatAttackFx=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();cape?.dispose();cape=null;liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();loadingWait?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
  };
 }

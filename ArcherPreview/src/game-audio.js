@@ -22,6 +22,9 @@ export class GameAudio {
     this.contextFactory=contextFactory;this.fetcher=fetcher;this.maxVoices=maxVoices;
     this.buffers=new Map();this.variants=new Map();this.variantIndex=new Map();this.voices=new Set();this.lastPlayed=new Map();this.listener={x:0,z:0};this.seed=27183;
     this.musicWanted=false;this.beds=new AudioBeds(this);this.environment=null;this.combatMode=null;this.bossTheme=null;
+    // An edition's own score (0.3, 2026-12-02): place is the map as the score map names it ('plains' shares the
+    // village's manifest music), scoreMap {manifest key or place: added music key} or null (the manifest's music).
+    this.place=null;this.scoreMap=null;
     // Sound settings (0.3, 2026-12-02): music, ambience and effects each through its own gain under the master.
     this.mix={all:true,music:true,ambience:true,sfx:true};this.buses=null;
     this.manifestUrl=manifestUrl;
@@ -219,10 +222,16 @@ export class GameAudio {
     for(const voice of this.voices)voice.stop();
     this.loops.clear();this.loopWanted.clear();this.lastPlayed.clear();
   }
-  stopAll(){this.stopVoices();this.environment=null;this.combatMode=null;this.bossTheme=null;this.musicWanted=false;this.beds.stop();}
+  // Music added by an edition (beds.addMusic) and the map that sends the game's music to it. The map covers the
+  // maps, combat and bosses (selectBed); a screen score (setScore) is played as asked. A key that is missing or
+  // failed to load falls back to the manifest's music.
+  addMusic(entries){const added=this.beds.addMusic(entries);if(added&&this.scoreMap&&!this.score)this.selectBed();return added;}
+  setScoreMap(map){this.scoreMap=map&&typeof map==='object'?map:null;if(!this.score)this.selectBed();}
+  mapped(key){const to=this.scoreMap?.[key];return to&&this.beds.definitions.music?.[to]?.url&&!this.beds.failed.has('music:'+to)?to:key;}
+  stopAll(){this.stopVoices();this.environment=null;this.place=null;this.combatMode=null;this.bossTheme=null;this.musicWanted=false;this.beds.stop();}
   setEnvironment(character){
     const map=character==='warrior-v5'?'cave':character==='warrior-v4'?'forest':'village';
-    this.environment=map;this.combatMode=null;this.bossTheme=null;this.selectBed();
+    this.environment=map;this.place=character==='warrior-plains'?'plains':map;this.combatMode=null;this.bossTheme=null;this.selectBed();
     this.beds.request('ambience','ambience_'+map);
   }
   setCombat({active=false,boss=false,alive=true}={}){
@@ -239,7 +248,7 @@ export class GameAudio {
     if(this.combatMode==='boss')this.selectBed();
   }
   onBedError(channel,key){
-    if(channel==='music'&&key===this.bossTheme&&this.combatMode==='boss')this.selectBed();
+    if(channel==='music'&&(this.scoreMap||key===this.bossTheme&&this.combatMode==='boss'))this.selectBed();
   }
   // A screen score (0.3 title / prologue) overrides the map's music; the
   // screen's own sound effects can be muted (the title's demo fight).
@@ -249,7 +258,8 @@ export class GameAudio {
   selectBed(){
     if(this.score){this.beds.request('music',this.score);return;}
     const mode=this.combatMode==='dead'?null:this.combatMode||this.environment;
-    const key=mode==='boss'?availableBossMusic(this.bossTheme,this.beds.definitions.music,this.beds.failed):mode;
+    let key=mode==='boss'?availableBossMusic(this.bossTheme,this.beds.definitions.music,this.beds.failed):mode;
+    if(this.scoreMap&&key){const place=!this.combatMode&&this.environment?this.place:null,placed=place?this.mapped(place):place;key=placed!==place?placed:this.mapped(key);}
     this.musicWanted=mode==='boss';this.beds.request('music',key);
   }
   // Compatibility for existing integrations that only request the boss score.
