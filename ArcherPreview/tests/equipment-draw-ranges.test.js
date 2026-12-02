@@ -6,7 +6,7 @@ import {parseHTML} from 'linkedom';
 import {DirectionalLight,MeshBuilder,NullEngine,Scene,SceneLoader,ShadowGenerator,Texture,TransformNode,Vector3} from '@babylonjs/core';
 import {GLTFLoader} from '@babylonjs/loaders/glTF/2.0/glTFLoader.js';
 import '@babylonjs/loaders/glTF/index.js';
-import {attachCharacterOutlines} from '../src/character-outlines.js';
+import {attachCharacterOutlines,outlineMaterial} from '../src/character-outlines.js';
 import {readEquipmentChoices,WarriorEquipment} from '../src/equipment.js';
 import {readMapContainer} from '../src/map-container.js';
 import {applyNpcLook} from '../src/npc-look.js';
@@ -119,7 +119,9 @@ test('chest weapons bind the colour of their attack grade between villager and w
     assert.ok(looks.ready(drop),id);
     const [surface,ink]=looks.attach(drop,new TransformNode(drop.id,scene));
     assert.ok(surface.getTotalIndices()>0&&ink.geometry===surface.geometry);
-    assert.ok(npcInk.material===ink.material&&worn.material===ink.material);
+    // The villager and the worn blade share one ink; a drop's hull is the exterior-only ink (2026-12-02: the
+    // grade colour stays outside the piece, drop-looks.js). Each still binds its own colour per draw.
+    assert.ok(npcInk.material===worn.material&&ink.material===outlineMaterial(scene,'pet'));
     assert.equal(colour(npcInk),'#070608');
     assert.equal(colour(ink),expected,id);
     assert.equal(colour(worn),'#090609');
