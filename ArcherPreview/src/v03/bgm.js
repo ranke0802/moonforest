@@ -18,7 +18,7 @@
 export const BGM_SET_KEY='moonforest:bgm-set:v1';
 export const BGM_SETS=Object.freeze(['new','classic']);
 export const V03_MUSIC=Object.freeze({
- v03_plains:Object.freeze({url:new URL('./audio/bgm/plains.mp3',import.meta.url).href,volume:0.207,loop:Object.freeze([0.25,22.749625]),decodedBytes:5898240,sampleRate:32000,channels:2}), // Fields Beyond the Ridge, 22.50 s loop, 573912 bytes
+ v03_plains:Object.freeze({url:new URL('./audio/bgm/plains.mp3',import.meta.url).href,volume:0.184,loop:Object.freeze([0.25,27.678563]),decodedBytes:7160832,sampleRate:32000,channels:2}), // Dusk on the Plain (2026-12-02 18:07, replaces Fields Beyond the Ridge), four 6.86 s phrases = 27.43 s loop, 640008 bytes
  v03_village:Object.freeze({url:new URL('./audio/bgm/village.mp3',import.meta.url).href,volume:0.184,loop:Object.freeze([0.25,30.25]),decodedBytes:7824384,sampleRate:32000,channels:2}), // Lanterns Beyond the Gate, 30.00 s loop, 725976 bytes
  v03_forest:Object.freeze({url:new URL('./audio/bgm/forest.mp3',import.meta.url).href,volume:0.188,loop:Object.freeze([0.25,21.583813]),decodedBytes:5603328,sampleRate:32000,channels:2}), // Forest of Unease, 21.33 s loop, 461448 bytes
  v03_cave:Object.freeze({url:new URL('./audio/bgm/cave.mp3',import.meta.url).href,volume:0.288,loop:Object.freeze([0.25,21.08]),decodedBytes:5474304,sampleRate:32000,channels:2}), // Cave Of The Fallen Saint, 20.83 s loop, 506448 bytes
