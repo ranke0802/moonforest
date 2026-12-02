@@ -16,7 +16,8 @@ const plains03=settlementPlacements('great-plains',plains);
 const navigation=(placements,plains)=>mapNavigation({village:true,plains,gameplayV03:true,placements});
 
 test('the published plains document applies without invalidating any of its saved authoring coordinates',()=>{
-  const doc=JSON.parse(readFileSync(new URL('../public/authored/maps/great-plains.json',import.meta.url),'utf8'));
+  const entry=JSON.parse(readFileSync(new URL('../src/authored-map-index.json',import.meta.url),'utf8')).maps['great-plains'];
+  const doc=JSON.parse(readFileSync(new URL('../public/'+entry.path,import.meta.url),'utf8'));
   const base=createBasePlacementManifest('great-plains',{catalog:ASSET_CATALOG,placements:plains03});
   assert.equal(base.baseRevision,doc.baseRevision);
   const checked=validatePlacementDocument(doc,{catalog:ASSET_CATALOG,baseManifest:base});

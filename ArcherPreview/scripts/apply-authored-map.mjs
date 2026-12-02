@@ -1,4 +1,5 @@
 import {readFile,writeFile,mkdir,rename,stat} from 'node:fs/promises';
+import {authoredMapFile} from '../src/authored-map-path.js';
 import {resolve,relative,dirname,isAbsolute} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
@@ -14,7 +15,7 @@ export async function applyAuthoredMap(input,{projectRoot=resolve(import.meta.di
  // Keep the source .moonmap untouched. For a certified legacy fingerprint,
  // update only the deployed JSON's header before computing its registry hash.
  const normalizedBaseRevision=raw.baseRevision!==document.baseRevision,bytes=normalizedBaseRevision?Buffer.from(JSON.stringify({...raw,baseRevision:document.baseRevision},null,2)+'\n'):sourceBytes;
- const root=resolve(projectRoot),path='authored/maps/'+document.mapId+'.json',target=within(root,resolve(root,'public',path)),indexPath=within(root,resolve(root,'src/authored-map-index.json'));
+ const root=resolve(projectRoot),path=authoredMapFile(document.mapId,document.revision),target=within(root,resolve(root,'public',path)),indexPath=within(root,resolve(root,'src/authored-map-index.json'));
  const sha256=createHash('sha256').update(bytes).digest('hex');let index;
  try{index=JSON.parse(await readFile(indexPath,'utf8'));}catch(error){if(error.code!=='ENOENT')throw error;index={version:1,maps:{}};}
  if(index.version!==1||!index.maps||typeof index.maps!=='object')throw new Error('Unsupported authored map registry');

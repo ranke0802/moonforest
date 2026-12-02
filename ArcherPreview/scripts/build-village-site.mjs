@@ -9,6 +9,7 @@ import {buildResourceBundles,verifyResourceBundles} from './resource-bundles.mjs
 import {verifyRuntimeModuleGraph} from './runtime-module-graph.mjs';
 import {ASSET_CATALOG} from '../src/asset-catalog.js';
 import {createBasePlacementManifest,validatePlacementDocument} from '../src/placement-document.js';
+import {authoredMapPath} from '../src/authored-map-path.js';
 import {listRegisteredCinematics,DEFAULT_CINEMATIC_REFERENCES} from '../src/cinematic-registry.js';
 import {validateCinematicDocument} from '../src/cinematic-document.js';
 import {getCinematicDefinitions} from '../src/cinematic-assets.js';
@@ -80,7 +81,7 @@ export async function collectVillageSiteFiles(publicDirectory,{requireCompleteVi
   if(authoredIndex){
     if(authoredIndex.version!==1||!authoredIndex.maps||Array.isArray(authoredIndex.maps))throw new Error('Unsupported authored map registry');
     for(const [mapId,entry]of Object.entries(authoredIndex.maps)){
-      if(!['village','great-plains','monster-forest','witch-cave'].includes(mapId)||entry.path!==`authored/maps/${mapId}.json`)throw new Error('Unsafe authored map path');
+      if(!['village','great-plains','monster-forest','witch-cave'].includes(mapId)||!authoredMapPath(mapId,entry.path))throw new Error('Unsafe authored map path');
       const absolute=resolve(publicRoot,entry.path),bytes=await readFile(absolute);if(bytes.length>512*1024||hash(bytes)!==entry.sha256)throw new Error('Authored map size/hash mismatch');
       const document=validatePlacementDocument(JSON.parse(bytes),{catalog,baseManifest:createBasePlacementManifest(mapId,{catalog})});
       if(document.mapId!==mapId||document.revision!==entry.revision||document.baseRevision!==entry.baseRevision)throw new Error('Authored map registry metadata mismatch');

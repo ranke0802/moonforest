@@ -2,7 +2,7 @@
   "version": 1,
   "mapId": "great-plains",
   "baseRevision": "base-v1-6fc3db2cf9acf956",
-  "revision": 220,
+  "revision": 214,
   "coordinateSystem": "RH_Y_UP_METRES",
   "instances": [
     {
@@ -498,67 +498,6 @@
       },
       "collision": "solid",
       "sourceInstanceId": "landscape-rock-12"
-    },
-    {
-      "instanceId": "v03-opening-wagon",
-      "assetId": "covered-wagon",
-      "assetVersion": "035abb3f5502e8866bd6dbc90586dda6ef0d7abe6a643f39b6f4a90e0b4c4c42",
-      "transform": {
-        "position": [
-          -71.49,
-          0.21327378962189003,
-          -25.83
-        ],
-        "rotation": [
-          0,
-          -0.861897575868398,
-          0,
-          0.5070824082061802
-        ],
-        "scale": 1
-      },
-      "attachment": {
-        "surface": "ground",
-        "normal": [
-          0,
-          1,
-          0
-        ],
-        "offset": 0,
-        "supportId": "terrain"
-      },
-      "collision": "none"
-    },
-    {
-      "instanceId": "landscape-rock-0",
-      "assetId": "rock-01-mossy-boulder",
-      "assetVersion": "799909261977e5fd9a6a20dc3b74da1a11b15cca46f3109472bf7042fe685f5a",
-      "transform": {
-        "position": [
-          -77.2648232308978,
-          0.11999999731779099,
-          -47.102577193575
-        ],
-        "rotation": [
-          0,
-          0.8949576594580098,
-          0,
-          0.44615108178445706
-        ],
-        "scale": 0.5800000104037197
-      },
-      "attachment": {
-        "surface": "ground",
-        "normal": [
-          0,
-          1,
-          0
-        ],
-        "offset": -0.19981999695301056,
-        "supportId": "terrain"
-      },
-      "collision": "solid",
-      "sourceInstanceId": "landscape-rock-0"
     }
   ],
   "removedBaseIds": [

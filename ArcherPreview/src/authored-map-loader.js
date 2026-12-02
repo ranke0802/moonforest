@@ -1,4 +1,5 @@
 import index from './authored-map-index.json' with {type:'json'};
+import {authoredMapPath} from './authored-map-path.js';
 
 export const authoredMapStorageKey=mapId=>'moonforest-0.1:placements:applied:'+mapId;
 export const authoredMapDraftKey=mapId=>'moonforest-0.1:placements:draft:'+mapId;
@@ -10,7 +11,7 @@ export function authoredMapReference(mapId,storage,registry=index){
  if(local!==null&&local!==undefined){if(local.length>512*1024)throw new Error('저장된 배치 파일이 512 KiB를 초과했습니다.');return {kind:'browser-applied',document:JSON.parse(local)};}
  const entry=registry.maps?.[mapId];
  if(entry===undefined)return null;
- if(!entry||typeof entry!=='object'||Array.isArray(entry)||Object.keys(entry).some(key=>!['path','sha256','revision','baseRevision'].includes(key))||entry.path!==`authored/maps/${mapId}.json`||!/^[a-f0-9]{64}$/.test(entry.sha256))throw new Error('배치 레지스트리 경로 또는 해시가 잘못되었습니다.');
+ if(!entry||typeof entry!=='object'||Array.isArray(entry)||Object.keys(entry).some(key=>!['path','sha256','revision','baseRevision'].includes(key))||!authoredMapPath(mapId,entry.path)||!/^[a-f0-9]{64}$/.test(entry.sha256))throw new Error('배치 레지스트리 경로 또는 해시가 잘못되었습니다.');
  if(!Number.isSafeInteger(entry.revision)||entry.revision<0||typeof entry.baseRevision!=='string'||!/^base-v1-[0-9a-f]{16}$/.test(entry.baseRevision))throw new Error('배치 레지스트리 revision 또는 baseRevision이 잘못되었습니다.');
  return {kind:'project-file',...entry};
 }
