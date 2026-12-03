@@ -1,0 +1,200 @@
+import {BoundingInfo, Mesh, Vector3, VertexData} from '@babylonjs/core';
+import {prepareModelShaders} from '../boss-shader-warmup.js';
+import {CAVE_FOG_GLSL} from '../cave-fog-cover.js';
+import {hitMarkMaterial} from './hit-marks.js';
+import {tellState} from './attack-tells.js';
+
+// Monster attack cues (2026-12-03, user): the strike shows as a swing trail, the way the warrior's own
+// sword leaves one, and what the trail passes through is what the attack hits.
+//
+// The trail follows the body part the attack hits with (wolves: the jaw or head the contact test uses;
+// bears and goblins: the hand or foot that moves most; chapter foes: the weapon hand), from just before
+// contact (TRAIL.lead) to just after (TRAIL.tail), so it is drawn by the same points the damage is.
+// The wind-up is told by the foe's own body (attack-tells.js holds its drawn-back pose) and, once per
+// attack, its alert sound as it starts.
+//
+// Cost: ONE mesh for all trails (SLOTS slots of SAMPLES stations, two vertices each), one draw call while
+// any trail lives, disabled when none. Its vertex data is rewritten only on frames with a live trail
+// (SLOTS*SAMPLES*2 = 96 vertices). No allocation per frame; the shader carries the cave sight mask and is
+// prepared when this object is made (boot.js makes it with the hit marks, behind the loading cover).
+// Lifetime: scene-scoped like the hit marks: reset() on map leave forgets every foe; dispose() releases the
+// mesh, its geometry and material. Foes are held only by WeakMap (tracked) and by a slot while its trail lives.
+export const TRAIL=Object.freeze({lead:.14,tail:.16,fade:.2});
+export const SLOTS=4,SAMPLES=12;
+const VERTS=SLOTS*SAMPLES*2;
+const WIDTH={quadruped:.22,humanoid:.17,bear:.34};
+const ALERTS={wolf:'wolf_alert','gray-wolf':'wolf_alert','stylized-wolf':'wolf_alert','wolf-3':'wolf_alert',fox:'fox_alert',boar:'boar_alert',bear:'bear_alert',goblin:'goblin_attack'};
+const LIMB_MAX=4;
+const kindOf=foe=>foe.regularWolfId??foe.kind;
+const shapeOf=foe=>foe.kind==='bear'?'bear':foe.v02ContactParts?'quadruped':'humanoid';
+const LIMBS=['mixamorig:RightHand','mixamorig:LeftHand','mixamorig:RightFoot','mixamorig:LeftFoot'];
+
+// Setting (display options): the trails can be turned off; the slower wind-up, glow and sound stay.
+export const ATTACK_TRAIL_KEY='moonforest:attack-trails:v1';
+let trailsOn=null,trailStore=null;
+export function attackTrailsOn(){
+ if(trailsOn!==null)return trailsOn;
+ try{trailStore??=globalThis.localStorage??null;trailsOn=trailStore?.getItem(ATTACK_TRAIL_KEY)!=='off';}catch{trailsOn=true;}
+ return trailsOn;
+}
+export function setupAttackTrails({store=null}={}){if(store)trailStore=store;trailsOn=null;return attackTrailsOn();}
+export function setAttackTrails(on){trailsOn=!!on;try{trailStore?.setItem(ATTACK_TRAIL_KEY,trailsOn?'on':'off');}catch{/* this visit only */}return trailsOn;}
+export function mountAttackTrailSettings({doc,host,t}){
+ const display=host?.querySelector('.settings-display-options')??null;
+ if(!display||display.querySelector('[data-attack-trails]'))return null;
+ const row=doc.createElement('label'),toggle=doc.createElement('input'),name=doc.createElement('span'),note=doc.createElement('small');
+ row.className='v03-slowfx-row mf-a11y-row mf-attack-trail-row';toggle.type='checkbox';toggle.setAttribute('data-attack-trails','');toggle.checked=attackTrailsOn();
+ name.textContent=t('settings.attackTrails');note.className='mf-a11y-note';note.textContent=t('settings.attackTrailsNote');
+ toggle.addEventListener('change',()=>{setAttackTrails(toggle.checked);});
+ row.append(toggle,name);display.append(row,note);
+ return {element:row,dispose(){row.remove();note.remove();}};
+}
+
+const vertex=`
+ precision highp float;
+ attribute vec3 position;
+ attribute vec4 cue;
+ uniform mat4 viewProjection;
+ varying vec4 cueLook;
+ varying vec3 cuePoint;
+ void main(){cueLook=cue;cuePoint=position;gl_Position=viewProjection*vec4(position,1.);}`;
+const fragment=`
+ precision mediump float;
+ varying vec4 cueLook;
+ varying vec3 cuePoint;
+ ${CAVE_FOG_GLSL}
+ void main(){
+  if(caveFogHidesInk(cuePoint)||cueLook.x<=0.003)discard;
+  // x: strength (age along the trail), y: across (-1..1), z: heat (1 at contact).
+  float edge=1.-abs(cueLook.y),core=smoothstep(.35,1.,edge);
+  vec3 hot=mix(vec3(1.,.46,.12),vec3(1.,.93,.74),core*cueLook.z);
+  float a=cueLook.x*(.25+.75*smoothstep(0.,.6,edge));
+  gl_FragColor=vec4(hot*a,a);
+ }`;
+
+function geometry(){
+ const data=new VertexData(),indices=new Uint32Array(SLOTS*(SAMPLES-1)*6);let k=0;
+ for(let s=0;s<SLOTS;s++)for(let i=0;i<SAMPLES-1;i++){
+  const a=(s*SAMPLES+i)*2,b=a+2;
+  indices[k++]=a;indices[k++]=a+1;indices[k++]=b;indices[k++]=a+1;indices[k++]=b+1;indices[k++]=b;
+ }
+ data.positions=new Float32Array(VERTS*3);data.indices=indices;return data;
+}
+
+export function createAttackCues({scene,encounters=()=>null,sound=()=>{},camera=()=>scene.activeCamera,now=()=>performance.now()}){
+ const mesh=new Mesh('v03-attack-cues',scene);
+ geometry().applyToMesh(mesh,true);
+ const positions=new Float32Array(VERTS*3),cues=new Float32Array(VERTS*4);
+ mesh.setVerticesData('position',positions,true,3);mesh.setVerticesData('cue',cues,true,4);
+ mesh.material=hitMarkMaterial(scene,'v03-attack-cues',vertex,fragment,['position','cue'],[]);
+ mesh.isPickable=false;mesh.alwaysSelectAsActiveMesh=true;mesh.receiveShadows=false;mesh.doNotSyncBoundingInfo=true;
+ mesh.setBoundingInfo(new BoundingInfo(new Vector3(-1e4,-1e4,-1e4),new Vector3(1e4,1e4,1e4)));mesh.setEnabled(false);
+ // Per slot: the foe, its candidate limbs (at most LIMB_MAX) and a ring of SAMPLES stations (x, y, z, time).
+ const owner=new Array(SLOTS).fill(null),limbOf=new Array(SLOTS).fill(null),limbOffset=new Array(SLOTS).fill(null);
+ const ring=new Float32Array(SLOTS*SAMPLES*4),head=new Int32Array(SLOTS),filled=new Int32Array(SLOTS);
+ const ends=new Float64Array(SLOTS),width=new Float32Array(SLOTS),moved=new Float32Array(SLOTS*LIMB_MAX),prev=new Float32Array(SLOTS*LIMB_MAX*3);
+ const tracked=new WeakMap(),point=new Vector3(),side=new Vector3(),toEye=new Vector3(),along=new Vector3();
+ let ready=false,disposed=false,live=0;
+ prepareModelShaders({meshes:[mesh]},{includeInstanceVariants:false,keepPrograms:false})
+  .then(()=>{ready=!disposed;})
+  .catch(error=>{if(!disposed&&!scene.isDisposed)console.warn('[MoonForest 0.3] attack cues preparation',error);});
+ const seconds=()=>now()/1000;
+
+ // The nodes a foe can hit with (made once per attack, not per frame); the trail follows the one that has
+ // moved most since the trail began.
+ function limbs(foe,nodes,offsets){
+  if(foe.v02ContactParts&&foe.nodes){
+   const owners=foe.brain?.action?.contactParts;
+   for(const part of foe.v02ContactParts){
+    if(owners&&!owners.includes(part.name))continue;const node=foe.nodes[part.name];if(!node)continue;
+    nodes.push(node);offsets.push(foe.contactShape?.(part.name)?.offset??null);
+   }
+  }
+  if(!nodes.length&&foe.nodes?.['Hand.R']){nodes.push(foe.nodes['Hand.R']);offsets.push(null);}
+  if(!nodes.length&&foe.nodes)for(const name of LIMBS){const node=foe.nodes[name];if(node){nodes.push(node);offsets.push(null);}}
+  if(nodes.length>LIMB_MAX){nodes.length=LIMB_MAX;offsets.length=LIMB_MAX;}
+  return nodes.length;
+ }
+ function at(node,offset,out){if(offset)Vector3.TransformCoordinatesToRef(offset,node.getWorldMatrix(),out);else out.copyFrom(node.getAbsolutePosition());return out;}
+ function open(foe){
+  let slot=-1;for(let s=0;s<SLOTS;s++)if(!owner[s]){slot=s;break;}
+  if(slot<0)return;
+  const nodes=[],offsets=[];if(!limbs(foe,nodes,offsets))return;
+  owner[slot]=foe;limbOf[slot]=nodes;limbOffset[slot]=offsets;head[slot]=0;filled[slot]=0;ends[slot]=Infinity;
+  width[slot]=WIDTH[shapeOf(foe)];
+  for(let i=0;i<nodes.length;i++){
+   at(nodes[i],offsets[i],point);const j=(slot*LIMB_MAX+i)*3;
+   prev[j]=point.x;prev[j+1]=point.y;prev[j+2]=point.z;moved[slot*LIMB_MAX+i]=0;
+  }
+  live++;
+ }
+ function sample(slot,clock){
+  const nodes=limbOf[slot],offsets=limbOffset[slot];let best=0;
+  for(let i=0;i<nodes.length;i++){
+   at(nodes[i],offsets[i],point);const j=(slot*LIMB_MAX+i)*3,m=slot*LIMB_MAX+i;
+   moved[m]+=Math.hypot(point.x-prev[j],point.y-prev[j+1],point.z-prev[j+2]);prev[j]=point.x;prev[j+1]=point.y;prev[j+2]=point.z;
+   if(moved[m]>moved[slot*LIMB_MAX+best])best=i;
+  }
+  const j=(slot*LIMB_MAX+best)*3,r=(slot*SAMPLES+head[slot])*4;
+  ring[r]=prev[j];ring[r+1]=prev[j+1];ring[r+2]=prev[j+2];ring[r+3]=clock;
+  head[slot]=(head[slot]+1)%SAMPLES;if(filled[slot]<SAMPLES)filled[slot]++;
+ }
+ function close(slot){owner[slot]=null;limbOf[slot]=null;limbOffset[slot]=null;live--;}
+ const station=(slot,n,k)=>(slot*SAMPLES+((head[slot]-n+k+SAMPLES)%SAMPLES))*4;
+ function write(clock){
+  const view=camera(),eye=view?.globalPosition??view?.position;
+  for(let slot=0;slot<SLOTS;slot++){
+   const n=owner[slot]?filled[slot]:0;
+   for(let k=0;k<SAMPLES;k++){
+    const v=(slot*SAMPLES+k)*2;
+    if(k>=n||n<2){cues[v*4]=0;cues[(v+1)*4]=0;continue;}
+    // k=0 is the oldest station (the tail), k=n-1 the newest (the limb).
+    const r=station(slot,n,k),rn=station(slot,n,Math.min(n-1,k+1)),rp=station(slot,n,Math.max(0,k-1));
+    point.set(ring[r],ring[r+1],ring[r+2]);along.set(ring[rn]-ring[rp],ring[rn+1]-ring[rp+1],ring[rn+2]-ring[rp+2]);
+    if(eye)toEye.set(eye.x-point.x,eye.y-point.y,eye.z-point.z);else toEye.set(0,1,0);
+    Vector3.CrossToRef(along,toEye,side);const length=side.length(),u=k/(n-1);
+    const age=clock-ring[r+3],strength=Math.max(0,1-age/TRAIL.fade)*(.3+.7*u),half=width[slot]*(.35+.65*u)*.5;
+    if(length>1e-6)side.scaleInPlace(half/length);else side.set(0,half,0);
+    for(let e=0;e<2;e++){
+     const sign=e?1:-1,p=(v+e)*3,c=(v+e)*4;
+     positions[p]=point.x+side.x*sign;positions[p+1]=point.y+side.y*sign;positions[p+2]=point.z+side.z*sign;
+     cues[c]=strength;cues[c+1]=sign;cues[c+2]=Math.max(0,1-age/TRAIL.tail);
+    }
+   }
+  }
+  mesh.updateVerticesData('position',positions,false,false);mesh.updateVerticesData('cue',cues,false,false);
+ }
+ return {
+  scene,
+  get ready(){return ready;},
+  get live(){return live;},
+  update(){
+   if(disposed)return;
+   const list=encounters(),clock=seconds();
+   if(list)for(let i=0;i<list.length;i++){
+    const foe=list[i];if(!foe?.active||!foe.brain||!foe.tellState)continue;
+    const s=foe.tellState;
+    let note=tracked.get(foe);if(!note){note={serial:-1,sounded:-1,trail:-1};tracked.set(foe,note);}
+    if(s.windup){
+     if(note.sounded!==s.serial){note.sounded=s.serial;const cue=ALERTS[kindOf(foe)];if(cue)sound(cue,{position:foe.actor.position,volume:s.charge?.7:.45,rate:s.charge?.95:1.1});}
+     if(!s.charge&&note.trail!==s.serial&&s.remaining<=TRAIL.lead&&attackTrailsOn()){note.trail=s.serial;open(foe);}
+    }
+   }
+   if(!live){if(mesh.isEnabled(false))mesh.setEnabled(false);return;}
+   for(let slot=0;slot<SLOTS;slot++){
+    const foe=owner[slot];if(!foe)continue;
+    const s=foe.tellState;
+    if(!foe.active||!(foe.brain?.hp>0)||foe.brain.stagger>0){if(ends[slot]===Infinity)ends[slot]=clock;}
+    else if(!s?.windup&&ends[slot]===Infinity)ends[slot]=clock+TRAIL.tail;
+    if(clock<ends[slot])sample(slot,clock);
+    else if(clock>ends[slot]+TRAIL.fade){close(slot);}
+   }
+   if(!live){mesh.setEnabled(false);return;}
+   write(clock);
+   if(ready&&!mesh.isEnabled(false))mesh.setEnabled(true);
+  },
+  reset(){for(let slot=0;slot<SLOTS;slot++)if(owner[slot])close(slot);live=0;mesh.setEnabled(false);},
+  dispose(){if(disposed)return;disposed=true;this.reset();mesh.material?.dispose();mesh.dispose();},
+  inspect(){return {live,ready,enabled:mesh.isEnabled(false),slots:owner.map(foe=>foe?kindOf(foe):null)};},
+ };
+}

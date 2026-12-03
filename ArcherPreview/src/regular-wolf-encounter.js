@@ -1,4 +1,5 @@
 import {Vector3} from '@babylonjs/core';
+import {addChargeWindup} from './v03/attack-tells.js';
 import {WolfV02Encounter} from './wolf-v02-encounter.js';
 import {WolfV02Brain,WOLF_V02_COMBAT_PROFILES} from './wolf-v02-spec.js';
 import {WolfV02HurtVolumes} from './wolf-v02-hurt.js';
@@ -31,7 +32,10 @@ export class RegularWolfEncounter extends WolfV02Encounter{
  createBrain(durations){
   const Brain=this.regularWolfId==='boar'?RegularBoarBrain:WolfV02Brain;
   const brain=new Brain(durations,this.balance,Math.random,this.runtimeProfile);
-  brain.ramReach=this.runtimeProfile.ramReach;return brain;
+  brain.ramReach=this.runtimeProfile.ramReach;
+  // 0.3: wolves and the fox crouch before a gallop ram (the boar keeps its own watch); v03/attack-tells.js.
+  if(this.regularWolfId!=='boar'&&this.world.edition==='moonforest-0.3')addChargeWindup(brain);
+  return brain;
  }
  update(dt,player){this.playerMeleePoseReady=false;return super.update(dt,player);}
  preparePlayerMeleePose(player,result){

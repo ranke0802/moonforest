@@ -33,6 +33,7 @@ import {setupBgm,mountBgmSettings,screenScore} from './bgm.js';
 import {createPrologueVoice} from './prologue-voice.js';
 import {setupSpeechMode,mountSpeechSettings} from './speech-mode.js';
 import {setupCameraTurn,mountCameraTurnSettings} from './camera-turn.js';
+import {createAttackCues,mountAttackTrailSettings} from './attack-cue-fx.js';
 import {setupAccessibility,disposeAccessibility,mountAccessibilitySettings} from './accessibility.js';
 import {mountPlayerTextureSettings} from './player-texture-choice.js';
 import {simplifyPlainsDistance} from './plains-distance-choice.js';
@@ -145,19 +146,24 @@ export function setupV03(api){
  // Until it has been judged on screen it runs on the development server and with ?cape=1 only (2026-11-20).
  let cape=null, greatAttackFx=null, greatAttackMap=null;
  let starfallAura=null; // The whole warrior glows while Starfall charges (starfall-aura.js).
- function resetGreatAttackFx(){greatAttackFx?.reset();starfallAura?.reset();greatAttackMap=null;hitMarks?.reset();hitMap=null;swordWave?.reset();waveMap=null;}
+ function resetGreatAttackFx(){greatAttackFx?.reset();starfallAura?.reset();greatAttackMap=null;hitMarks?.reset();hitMap=null;attackCues?.reset();cueMap=null;swordWave?.reset();waveMap=null;}
  // Sword marks and the contact flash (hit-marks.js): scene-scoped, made when a scene first becomes
  // ready and checked again behind every map-loading cover (main.js calls prepareHitMarks next to
  // prepareGreatAttack), so both programs exist before the first blow. Every warrior has a heavy attack,
  // so unlike Starfall this does not wait for a skill. Emptied on map leave (resetGreatAttackFx),
  // released with the scene.
- let hitMarks=null,hitMap=null;
+ let hitMarks=null,hitMap=null,attackCues=null,cueMap=null;
  const hitFrom={x:0,y:0,z:0},hitScenes=new WeakSet(); // one attempt per scene, without keeping it
  function prepareHitMarks(){
   const scene=api.world?.scene;
   if(hitMarks&&(hitMarks.scene!==scene||scene?.isDisposed)){hitMarks.dispose();hitMarks=null;hitMap=null;}
+  if(attackCues&&(attackCues.scene!==scene||scene?.isDisposed)){attackCues.dispose();attackCues=null;}
   if(hitMarks||!scene?.getEngine||scene.isDisposed||hitScenes.has(scene))return;
   hitScenes.add(scene);
+  try{
+   // Monster attack cues (attack-cue-fx.js): made with the hit marks, behind the same cover, same lifetime.
+   attackCues??=createAttackCues({scene,encounters:()=>battle?.encounters??null,sound:(cue,options)=>api.playSound?.(cue,options)});
+  }catch(error){console.warn('[MoonForest 0.3] attack cues unavailable',error);}
   try{
    hitMarks=createHitMarks({scene,ground:(x,z)=>api.world?.terrain?.heightAt?.(x,z),
     clear:(from,to)=>api.world?.navigation?.segmentClear?.(from,to,0,true)??true});
@@ -193,6 +199,15 @@ export function setupV03(api){
    const at=swordWave?.contact;
    if(at?hitMarks.flash(kind,at.x,at.y,at.z):hitMarks.flashFoe(kind,foe,p?hitFrom:null))hitMap=api.world?.mapId??null;
   }catch(error){console.warn('[MoonForest 0.3] contact flash',error);}
+ }
+ // A blow on the warrior (hit-marks.js 'hurt'/'guard'): at his chest, a third of a metre toward the foe.
+ function bodyFlash(kind,foe){
+  if(!hitMarks||state.screen!=='play')return;
+  try{
+   const p=api.getPlayer?.()?.position,f=foe?.actor?.position;if(!p)return;
+   let dx=f?f.x-p.x:0,dz=f?f.z-p.z:0;const d=Math.hypot(dx,dz);if(d>1e-4){dx/=d;dz/=d;}else{dx=0;dz=0;}
+   if(hitMarks.flash(kind,p.x+dx*.32,p.y+1.08,p.z+dz*.32))hitMap=api.world?.mapId??null;
+  }catch(error){console.warn('[MoonForest 0.3] body flash',error);}
  }
  function prepareGreatAttack(rank){
   const scene=api.world?.scene;
@@ -668,7 +683,7 @@ export function setupV03(api){
   mountAccessibilitySettings({doc,host,t});
   mountAudioSettings({doc,host,t});mountBgmSettings({doc,host,t});mountSpeechSettings({doc,host,t});
   mountPlayerTextureSettings({doc,host,t,storage:prefs});
-  mountCameraTurnSettings({doc,host,t});
+  mountCameraTurnSettings({doc,host,t});mountAttackTrailSettings({doc,host,t});
   hudBlur.mount({host:dialog.querySelector('#frame-diagnostics-options'),t});
   const credits=dialog.querySelector('#v03-audio-credits');
   if(credits)host.append(credits);
@@ -984,6 +999,7 @@ export function setupV03(api){
    if(kind==='enemy'&&swordWave?.striking)combatFeel.wave(foe,swordWave.firstStrike);
    else{combatFeel.note(kind,foe,damage,heavy);if(kind==='enemy')swordWave?.noteMelee(foe);}
    combatTarget.note(kind,foe);playerCombatLock.note(kind,foe,damage,api.world.mapId);
+   if(kind==='player'||kind==='block')bodyFlash(kind==='block'?'guard':'hurt',foe);
   }},
   get combatLocksTravel(){return combatLocksTravel();},
   // main.js (map-travel storyGate): a road the story keeps shut for now, and the line that says so.
@@ -1037,6 +1053,10 @@ export function setupV03(api){
     else{greatAttackFx?.tick();starfallAura?.tick();}
    }
    if(s.ready&&(hitMarks?hitMarks.scene!==api.world?.scene:!hitScenes.has(api.world?.scene)))prepareHitMarks();
+   if(attackCues){
+    if(!s.ready||state.screen!=='play'||story.sceneActive||(cueMap!==null&&cueMap!==s.mapId)){if(attackCues.live)attackCues.reset();cueMap=s.mapId??null;}
+    else{cueMap=s.mapId??null;attackCues.update();}
+   }
    if(hitMarks?.active){
     if(!s.ready||state.screen!=='play'||hitMap!==s.mapId){hitMarks.reset();hitMap=null;}
     else hitMarks.tick();
@@ -1105,6 +1125,6 @@ export function setupV03(api){
    foes:()=>(battle.encounters??[]).map(foe=>({kind:foe.summonKind??foe.kind,active:!!foe.active,hp:Math.round(foe.brain?.hp??0),x:+(foe.actor?.position.x??0).toFixed(1),z:+(foe.actor?.position.z??0).toFixed(1)})),
   },
   inspect:()=>({story:story.inspect(),combat:combatTarget.inspect(),feel:combatFeel.inspect(),chain:lightChain?.inspect()??null,screen:state.screen,attract:state.attract,slot:save.slot,intent:save.intent,playSeconds:Math.floor(state.playSeconds),worldStarted:state.worldStarted}),
-  dispose(){if(state.disposed)return;state.disposed=true;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();disposeAccessibility();audioMix.dispose();staleBuild.dispose();bgm.dispose();greatAttackFx?.dispose();greatAttackFx=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();cape?.dispose();cape=null;liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();loadingWait?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
+  dispose(){if(state.disposed)return;state.disposed=true;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();disposeAccessibility();audioMix.dispose();staleBuild.dispose();bgm.dispose();greatAttackFx?.dispose();greatAttackFx=null;attackCues?.dispose();attackCues=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();cape?.dispose();cape=null;liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();loadingWait?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
  };
 }

@@ -1,4 +1,5 @@
 import {trackFirstPersonFoe} from './first-person-surface.js';
+import {tellBrainDt} from './v03/attack-tells.js';
 import {initializeVillageKtx2} from './village-ktx2.js';
 import { Color3, Matrix, SceneLoader, StandardMaterial, TransformNode, Vector3, VertexBuffer } from '@babylonjs/core';
 import { CharacterAnimator } from './animation.js';
@@ -378,7 +379,11 @@ export class BossEncounter {
     // Adapt the unchanged native AI gates to the current bear + real player
     // capsules; the previous 4.5m metre offsets cannot survive a size change.
     const brainDistance=bearReach?distance+(this.brain.mode==='approach'?1.9-bearReach.grabTrigger:2.65-bearReach.normalTrigger):distance;
-    const result=this.brain.update(dt,blocked?Math.max(3.8,distance):brainDistance,this.playerAlive&&available&&(!this.grab.active||this.grab.holding));this.pendingEvents=result.events;
+    // 0.3 attack tells (v03/attack-tells.js): a quick attack's wind-up is stretched to a readable floor.
+    const brainDt=this.world.edition==='moonforest-0.3'?tellBrainDt(this,dt):dt;
+    const result=this.brain.update(brainDt,blocked?Math.max(3.8,distance):brainDistance,this.playerAlive&&available&&(!this.grab.active||this.grab.holding));this.pendingEvents=result.events;
+    // Travel keeps pace with the slowed clock, so a stretched lunge reaches as far as the authored one.
+    if(brainDt<dt&&result.speed>0)result.speed*=brainDt/dt;
     const motion=this.movementPlan(player,result,distance),target=motion.target;
     const canTravel=result.speed>0&&this.brain.hp>0&&!(isDowned(this.brain.mode)||this.brain.mode==='dead')&&!this.combat.grabOwner;
     const waypoint=canTravel&&!motion.direct?navigation?.steer(this.actor.position,target,this.radius,this.routeState??={},dt):null;

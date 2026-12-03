@@ -61,6 +61,10 @@ export const FLASH_KINDS=Object.freeze({
  wave:Object.freeze({size:.68,seconds:.17,tint:7}),
  waveKill:Object.freeze({size:.86,seconds:.20,tint:7}),
  waveBurst:Object.freeze({size:.46,seconds:.12,tint:5}),
+ // Blows the warrior takes (2026-12-03): a red-orange cut where the foe's strike met him, and a cold
+ // white-blue star where his guard caught it. Same program, other tint rows: no new shader.
+ hurt:Object.freeze({size:.62,seconds:.16,tint:9}),
+ guard:Object.freeze({size:.58,seconds:.14,tint:10}),
 });
 // A copied blade older than this is not used for a contact point (the foe's body is used instead).
 const BLADE_FRESH=.3;
@@ -182,7 +186,7 @@ const flashVertex=`
    #endif
    float age=clock-flashInfo.x,life=max(flashInfo.y,0.001),seed=flashInfo.w,tint=flashInfo.z;
    float k=clamp(age/life,0.,1.);
-   flashTint=tint<0.5?vec3(1.,0.93,0.70):tint<1.5?vec3(1.,0.86,0.48):tint<2.5?vec3(0.80,0.92,1.):tint<3.5?vec3(1.,0.72,0.36):tint<4.5?vec3(1.,0.90,0.62):vec3(0.80,0.90,1.);
+   flashTint=tint<0.5?vec3(1.,0.93,0.70):tint<1.5?vec3(1.,0.86,0.48):tint<2.5?vec3(0.80,0.92,1.):tint<3.5?vec3(1.,0.72,0.36):tint<4.5?vec3(1.,0.90,0.62):tint<8.5?vec3(0.80,0.90,1.):tint<9.5?vec3(1.,0.40,0.22):vec3(0.70,0.88,1.);
    vec3 right=vec3(view[0][0],view[1][0],view[2][0]);
    vec3 up=vec3(view[0][1],view[1][1],view[2][1]);
    vec3 forward=vec3(view[0][2],view[1][2],view[2][2]);
@@ -190,7 +194,7 @@ const flashVertex=`
    center-=forward*size*0.55;
    vec2 q;
    float part=position.z;
-   if(tint>7.5){
+   if(tint>7.5&&tint<8.5){
      // The existing eight ray quads become short-lived flecks of rock, in the contact plane.
      if(part<.5){
        q=position.xy*size*.38;
@@ -215,7 +219,7 @@ const flashVertex=`
      float width=size*0.075*(1.-0.6*k);
      vec2 d=vec2(cos(angle),sin(angle)),n=vec2(-d.y,d.x);
      // Two opposing rays make one tapered cut across the struck body.
-     if(tint>6.5&&i<1.5){
+     if(((tint>6.5&&tint<7.5)||(tint>8.5&&tint<9.5))&&i<1.5){
        float slashAngle=.58+.35*seed;
        d=vec2(cos(slashAngle),sin(slashAngle))*(i<.5?1.:-1.);
        n=vec2(-d.y,d.x);len=size*(.95+.65*k);width=size*.13*(1.-.55*k);
@@ -274,7 +278,7 @@ const flashFragment=`
  }`;
 
 const CAVE_UNIFORMS=['caveFogRect','caveFogActive','caveFogOrigin'];
-function material(scene,name,vertexSource,fragmentSource,attributes,uniforms){
+export function hitMarkMaterial(scene,name,vertexSource,fragmentSource,attributes,uniforms){
  const result=new ShaderMaterial(name,scene,{vertexSource,fragmentSource},{
   attributes,uniforms:['viewProjection','view',...uniforms,...CAVE_UNIFORMS],samplers:['caveFogMap'],needAlphaBlending:true,
  });
@@ -393,7 +397,7 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
  const dynamic=[['position',positions,3],['markInfo',markInfo,4],['markMotion',markMotion,4]];
  for(const [kind,array,stride] of dynamic)marks.setVerticesData(kind,array,true,stride);
  const markBuffers=dynamic.map(([kind])=>marks.getVertexBuffer(kind));
- marks.material=material(scene,'v03-sword-marks',markVertex,markFragment,['position','uv','markInfo','markMotion'],['elapsed']);
+ marks.material=hitMarkMaterial(scene,'v03-sword-marks',markVertex,markFragment,['position','uv','markInfo','markMotion'],['elapsed']);
  // Lifted 2.5 cm and pulled forward in depth so the groove never sinks into the terrain between stations.
  marks.material.zOffset=-2;
  marks.isPickable=false;marks.alwaysSelectAsActiveMesh=true;marks.receiveShadows=false;marks.setEnabled(false);
@@ -413,7 +417,7 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
  flash.thinInstanceSetBuffer('flashInfo',flashInfo,4,false);
  // Keep at least one instance so the instanced program is the one prepared and drawn.
  flash.thinInstanceCount=1;
- flash.material=material(scene,'v03-contact-flash',flashVertex,flashFragment,['position','flashInfo'],['clock','world']);
+ flash.material=hitMarkMaterial(scene,'v03-contact-flash',flashVertex,flashFragment,['position','flashInfo'],['clock','world']);
  // A hit spark the struck body would hide is no spark: drawn over everything (the cave mask still applies).
  flash.material.depthFunction=Constants.ALWAYS;
  flash.isPickable=false;flash.alwaysSelectAsActiveMesh=true;flash.receiveShadows=false;flash.setEnabled(false);

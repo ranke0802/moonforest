@@ -1,4 +1,5 @@
 import {Vector3} from '@babylonjs/core';
+import {addChargeWindup} from './v03/attack-tells.js';
 import {WolfEncounter} from './wolf-encounter.js';
 import {WolfV02Brain,WOLF_V02_COMBAT_PROFILES,WOLF_V02_KNOCKBACK_SCALE,WOLF_V02_ORBIT,WOLF_V02_GAIT,WOLF_V02_BRACE,WOLF_V02_DEATH,WOLF_V02_BACK_RUN,WOLF_V02_AIR_REACTION} from './wolf-v02-spec.js';
 import {WOLF_CLIPS} from './wolf-spec.js';
@@ -106,7 +107,10 @@ export class WolfV02Encounter extends WolfEncounter{
     };
   }
 
-  createBrain(durations){const brain=new WolfV02Brain(durations);brain.ramReach=Math.max(...WOLF_V02_RUN_RAM_OVERLAY.contactCenter.phasePoints.map(point=>point[2]*this.config.scale))+.55;return brain;}
+  createBrain(durations){const brain=new WolfV02Brain(durations);brain.ramReach=Math.max(...WOLF_V02_RUN_RAM_OVERLAY.contactCenter.phasePoints.map(point=>point[2]*this.config.scale))+.55;
+    // 0.3: the gallop ram crouches first (v03/attack-tells.js).
+    if(this.world.edition==='moonforest-0.3')addChargeWindup(brain);
+    return brain;}
   createAnimator(){
     const animator=super.createAnimator(),transition=animator.transition.bind(animator);
     animator.transition=(state,options={})=>{const b=this.brain;if(b?.action?.momentumRam&&state===WOLF_CLIPS.run&&animator.current===WOLF_CLIPS.run)return transition(state,{...options,blendDuration:0});if(b?.action?.momentumRam&&b.ramStage==='settle')return transition(state,{...options,blendDuration:.20});if(b?.ramMaulHold&&b.ramLoopPoseKey)return transition(state,{...options,actionId:b.ramLoopPoseKey,blendDuration:.10});return transition(state,options);};return animator;
