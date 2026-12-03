@@ -39,6 +39,7 @@ import '@babylonjs/loaders/glTF';
 import './serial-player-textures.js';
 import {selectPlayerTextureProfile,playerTextureCapabilities} from './player-texture-profile.js';
 import {selectV03PlayerTextures} from './v03/player-texture-choice.js';
+import {followTurn} from './v03/camera-turn.js';
 import {setupPlayerTextureSettings} from './player-texture-settings.js';
 import {setupBuildingTextureSettings} from './building-texture-settings.js';
 import {setFrameWorkContext,frameWorkSnapshot} from './frame-work-coordinator.js';
@@ -1422,6 +1423,8 @@ function render(dt) {
       constrainPlayerPosition(beforeMove);
       sprintRequested=travelSpeed*(result.movementDt??dt);sprintActual=Math.hypot(actor.position.x-beforeMove.x,actor.position.z-beforeMove.z);
       if ((!attacking || !shotTarget)&&!world.v03?.chainAiming&&result.state!=='chainThrow') faceHeading(Math.atan2(direction.x, direction.z) + (config.forwardYaw || 0), dt);
+      // 0.3 camera turn 'follow' (settings): the view swings with a sideways run; not while the player turns it by hand.
+      if(world.gameplayV03&&!input.cameraPointers?.size&&input.mousePointer==null&&!world.v03?.cameraFocus)followTurn(world.camera,movement.x,movement.y,result.movementDt??dt);
     }
     controller.commitSprintMovement?.(sprintRequested,sprintActual);
     // Authored jump/roll poses remain local to the actor. Only its ground anchor

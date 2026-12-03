@@ -32,6 +32,7 @@ import {watchStaleBuild,newBuildOut,runningMainModule} from './stale-build.js';
 import {setupBgm,mountBgmSettings,screenScore} from './bgm.js';
 import {createPrologueVoice} from './prologue-voice.js';
 import {setupSpeechMode,mountSpeechSettings} from './speech-mode.js';
+import {setupCameraTurn,mountCameraTurnSettings} from './camera-turn.js';
 import {setupAccessibility,disposeAccessibility,mountAccessibilitySettings} from './accessibility.js';
 import {mountPlayerTextureSettings} from './player-texture-choice.js';
 import {simplifyPlainsDistance} from './plains-distance-choice.js';
@@ -111,7 +112,7 @@ export function setupV03(api){
  const trail=createRunTrail({storage:(()=>{try{return view?.localStorage??null;}catch{return null;}})()});
  const gallery=createGallery(save);
  // The dream's narration in the languages that have a recording (prologue-voice.js); the opening asks for each line.
- setupSpeechMode({store:prefs});
+ setupSpeechMode({store:prefs});setupCameraTurn({store:prefs});
  const prologueVoice=createPrologueVoice({api});
  const opening=createOpening({doc,wait,flat:appleTouch,voice:prologueVoice,onCut:cut=>{
   trail.mark('opening:'+cut);
@@ -667,6 +668,7 @@ export function setupV03(api){
   mountAccessibilitySettings({doc,host,t});
   mountAudioSettings({doc,host,t});mountBgmSettings({doc,host,t});mountSpeechSettings({doc,host,t});
   mountPlayerTextureSettings({doc,host,t,storage:prefs});
+  mountCameraTurnSettings({doc,host,t});
   hudBlur.mount({host:dialog.querySelector('#frame-diagnostics-options'),t});
   const credits=dialog.querySelector('#v03-audio-credits');
   if(credits)host.append(credits);
