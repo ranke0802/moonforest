@@ -1148,6 +1148,8 @@ async function retryLoading(){
 function constrainPlayerPosition(previous){
   const radius=playerDimensions(actor).moveRadius;
   const limit=movementLimit(previous);
+  // 0.3: people and living monsters are bodies (src/v03/body-block.js); the map's solids are solved after them.
+  if(world.gameplayV03)world.v03?.blockBodies?.(actor.position,previous,world.riding?.active?Math.max(.64,radius):radius);
   if(world.riding?.active||!jumpSurfaces?.constrain(world,actor.position,previous,controller?.jump,radius,limit))
     world.navigation.constrain(actor.position,previous,world.riding?.active?Math.max(.64,radius):radius,limit);
   if(world.mapId==='village')clampVillageExit(actor.position,previous);
@@ -1326,6 +1328,8 @@ function render(dt) {
       const distance=(dodgeDistanceAt(result.rollTo,config.dodge)-dodgeDistanceAt(result.rollFrom,config.dodge))*playerDimensions(actor).ratio;
       actor.position.x+=rollDirection.x*distance;actor.position.z+=rollDirection.z*distance;
       constrainDodge(actor.position,beforeRoll,world.navigation,boss.encounters,movementLimit(beforeRoll),playerDimensions(actor));
+      // 0.3: a roll does not pass through people either (monsters keep constrainDodge's own clearance); solids once more after it.
+      if(world.gameplayV03&&world.v03?.blockBodies?.(actor.position,beforeRoll,playerDimensions(actor).rollRadius,false)>0)world.navigation.constrain(actor.position,beforeRoll,playerDimensions(actor).moveRadius,movementLimit(beforeRoll));
       if(world.mapId==='village')clampVillageExit(actor.position,beforeRoll);
     }
     if(isV2()){

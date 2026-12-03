@@ -73,7 +73,7 @@ export default {
   'scene.protect':'Bảo vệ người đánh xe',
   'sky.clear':'Quang','sky.cloudy':'Nhiều mây','sky.rain':'Mưa','sky.storm':'Bão','rotate.install':'Cài như ứng dụng (luôn ngang)','rotate.title':'Hãy xoay ngang thiết bị','rotate.tap':'Chạm để chuyển sang toàn màn hình ngang.','rotate.ios':'Trò chơi chơi ở chế độ ngang. Thêm vào Màn hình chính để chơi toàn màn hình không có thanh trình duyệt.','ios.add':'Thêm vào Màn hình chính','ios.step1':'Chạm nút Chia sẻ (□↑) trong Safari.','ios.step2':"Chọn 'Thêm vào Màn hình chính'.",'ios.step3':'Mở MoonForest từ Màn hình chính và xoay ngang thiết bị.',
   'hud.main':'Chính','hud.chapterNext':'Câu chuyện còn tiếp','reward.got':'Phần thưởng · {items}','reward.gold':'{n} G','reward.potions':'{n} bình hồi máu','reward.armor.leather':'Giáp da (Phòng thủ +2)','combat.justGuard':'Đỡ hoàn hảo!','hud.complete':'Hoàn thành · {done}','hud.completeNext':'Hoàn thành · {done}  →  {next}','hud.questDone':'Hoàn thành nhiệm vụ','hud.questNext':'Tiếp theo · {next}','hud.rested':'Đã nghỉ ngơi · Đã ghi lại hành trình',
-  'prompt.actionQuest':'Nói chuyện','prompt.actionIdle':'Bắt chuyện','prompt.wagonName':'Xe ngựa','prompt.pushWagon':'Đẩy ({n}/{total})','prompt.waitDriver':'Đang chờ bác đánh xe','lift.ready':'Rồi, nghe tui hô là cùng đẩy nghen!','lift.one':'Một!','lift.two':'Hai!','lift.three':'Ba!',
+  'prompt.actionQuest':'Nói chuyện','prompt.actionIdle':'Bắt chuyện','prompt.wagonName':'Xe ngựa','prompt.pushWagon':'Đẩy ({n}/{total})','prompt.waitDriver':'Đang chờ bác đánh xe','scene.snore0':'z','scene.snore1':'z z','scene.snore2':'z z Z…','prompt.nearWagon':'Đến bên xe ngựa','lift.ready':'Rồi, nghe tui hô là cùng đẩy nghen!','lift.one':'Một!','lift.two':'Hai!','lift.three':'Ba!',
   'prompt.clearFoes':'Hãy hạ kẻ địch xung quanh trước',
   'prompt.talkQuest':'Nói chuyện với {name}','prompt.talkIdle':'Bắt chuyện với {name}',
   // 2026-11-27 (1127-story): looking at a clue in the forest.
@@ -156,7 +156,7 @@ export default {
    'cave-wait':["Tìm thêm dấu vết của Halian trong Rừng Ma Vật đã. Vào hang lúc này nguy hiểm lắm."],
    'forest-home':["Cha chắc đang đợi. Trước hết phải về nhà đã."],
    'driver-thanks':["Ối, dựng lên rồi, lên rồi! …Trời đất, cái bánh xe nát bét luôn rồi.","Mà cũng may. Mondheim ở ngay đằng kia, từ đây cháu đi bộ chút xíu là tới.","Cháu cứu mạng chú, chú phải cho cháu cái gì chớ. Suýt nữa đứa con gái một của chú mất cha rồi… Cảm ơn cháu nhiều lắm.","Cháu nói ba năm rồi mới về quê hả? Ghé quán trọ Ánh Trăng trước đi. Ai đi đường này cũng dỡ hành lý ở đó."],
-   'ambush-scene':['Áaaa!','(…Gì, gì vậy?)','S-sói! Hí, hí!','Trời ơi, c-con ngựa…!','(Trước hết phải bảo vệ bác đánh xe.)'],
+   'ambush-scene':['Áaaa!','(…Gì, gì vậy?)','S-sói! Hí, hí!','Trời ơi, c-con ngựa…!','(Trước hết phải bảo vệ bác đánh xe.)','…Hả?'],
    'driver-idle':["Đi đường cẩn thận nhé. Dạo này thú ngoài đồng cỏ không như trước đâu."],
    'inn-arrive':["Cháu về vì nhận được tin của cha, cả thư của giáo hội nữa. Thánh nữ Elena đã sáu tháng không có tin tức.","…Lâu lắm mới nghe lại cái tên đó. Con bé đến làng này vào năm sau khi cháu đi. Hay thức trắng bên người bị thương.","Chuyện hôm đó cô cũng chỉ nghe người ta kể lại. Gặp cha cháu trước đi. Người nhắn tin cũng là ông ấy.","Cô dọn căn phòng cuối hành lang tầng hai cho. Muốn nghỉ thì cứ nói."],
    'inn-idle':['Nghỉ chút rồi hẵng đi. Phòng của cháu cô lúc nào cũng để trống.'],

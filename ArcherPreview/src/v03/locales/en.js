@@ -73,7 +73,7 @@ export default {
   'scene.protect':'Protect the driver',
   'sky.clear':'Clear','sky.cloudy':'Cloudy','sky.rain':'Rain','sky.storm':'Storm','rotate.install':'Install as app (always landscape)','rotate.title':'Please turn your device sideways','rotate.tap':'Tap to switch to fullscreen landscape.','rotate.ios':'The game plays in landscape. Add it to your Home Screen to play fullscreen without browser bars.','ios.add':'Add to Home Screen','ios.step1':'Tap the Share button (□↑) in Safari.','ios.step2':"Choose 'Add to Home Screen'.",'ios.step3':'Launch MoonForest from the Home Screen and turn your device sideways.',
   'hud.main':'Main','hud.chapterNext':'The story continues','reward.got':'Reward · {items}','reward.gold':'{n} G','reward.potions':'{n} Healing Potion(s)','reward.armor.leather':'Leather Armor (Defense +2)','combat.justGuard':'Just Guard!','hud.complete':'Complete · {done}','hud.completeNext':'Complete · {done}  →  {next}','hud.questDone':'Quest complete','hud.questNext':'Next · {next}','hud.rested':'Rested · Journey recorded',
-  'prompt.actionQuest':'Talk','prompt.actionIdle':'Chat','prompt.wagonName':'Wagon','prompt.pushWagon':'Push ({n}/{total})','prompt.waitDriver':'Waiting for the driver','lift.ready':'Alright, push on my call!','lift.one':'One!','lift.two':'Two!','lift.three':'Three!',
+  'prompt.actionQuest':'Talk','prompt.actionIdle':'Chat','prompt.wagonName':'Wagon','prompt.pushWagon':'Push ({n}/{total})','prompt.waitDriver':'Waiting for the driver','scene.snore0':'z','scene.snore1':'z z','scene.snore2':'z z Z…','prompt.nearWagon':'Go to the wagon','lift.ready':'Alright, push on my call!','lift.one':'One!','lift.two':'Two!','lift.three':'Three!',
   'prompt.clearFoes':'Defeat the foes nearby first',
   'prompt.talkQuest':'Talk to {name}','prompt.talkIdle':'Speak to {name}',
   // 2026-11-27 (1127-story): looking at a clue in the forest.
@@ -156,7 +156,7 @@ export default {
    'cave-wait':["I should look a little longer for Halian’s trail in the Forest of Fiends. Going into that cave now is too dangerous."],
    'forest-home':["Father will be waiting. I should head home first."],
    'driver-thanks':["Well, look at that, she’s up! …Oh, dear. That wheel’s smashed to bits.","Still, could be worse. Mondheim’s just yonder, so it’s only a short walk from here.","You saved my life—least I can do is give you somethin’. Nearly left my only girl without a pa… Thank you, truly.","Three years since you were home, you said? Stop by the Moonlight Inn first. Everyone who comes down this road drops their bags there."],
-   'ambush-scene':['Aaagh!','(…Wh-what?)','W-wolf! Whoa, whoa there!','Oh no, m-my horse…!','(Protect the driver first.)'],
+   'ambush-scene':['Aaagh!','(…Wh-what?)','W-wolf! Whoa, whoa there!','Oh no, m-my horse…!','(Protect the driver first.)','…Hm?'],
    'driver-idle':["Mind the road. The beasts on the plains aren’t what they used to be."],
    'inn-arrive':["Father sent for me, and a letter came from the Church too. Saint Elena hasn’t sent word in six months.","…Haven’t heard that name in a while. She came the year after you left. She’d sit up all night with the injured.","I only heard about that day secondhand. See your father first. He’s the one who sent word.","I’ll clear the room at the end of the upstairs hall. Tell me whenever you want to rest."],
    'inn-idle':['Rest a while. Your room’s always kept free.'],

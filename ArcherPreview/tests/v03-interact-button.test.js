@@ -83,5 +83,6 @@ test('the wagon keeps the push button, dimmed, while the driver gets ready for t
  h.control.sync(push);assert.equal(h.button.dataset.v03InteractWait,undefined);
  h.control.sync(wait);h.control.sync(null);assert.equal(h.button.dataset.v03InteractWait,undefined);assert.equal(h.button.classList.contains('v03-interact'),false);
  const story=readFileSync(new URL('../src/v03/story.js',import.meta.url),'utf8');
- assert.match(story,/label:t\('prompt\.waitDriver'\),act:'push',wait:true\}/);
+ assert.match(story,/action:hold,mark:null,label:hold,act:'push',wait:true\}/);
+ assert.match(story,/else if\(!nearLift\(player\)\)showLiftPrompt\(2\);/,'the push button from the start of the lift, also away from the wagon');
 });

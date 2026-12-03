@@ -26,7 +26,7 @@
 | 여관 간판 | `props/inn-sign.glb` | 919 | 2048 (사용자: 원본 그대로) | 마을 여관 동쪽 벽(`scenery-items.js`, 마을 출연진과 함께 해제) |
 | 대장간 모루·망치 | `props/forge-anvil.glb`·`forge-hammer.glb` | 3,996 · 1,134 | 1024 · 512 | 단련 화면(대장장이 상점을 열 때 불러와 닫을 때 해제) |
 | 단련용 갑옷 3종 | `props/forge-leather-coat.glb`·`forge-hunter-coat.glb`·`forge-guard-armor.glb` | 3,641 · 4,244 · 5,199 | 1024 | 단련 화면(착용하지 않은 갑옷) |
-| 마부 | `src/v03/models/coachman.glb` | 19,156 | 2048 | 오프닝·대평원 `driver` (`cast-direct.js`). 클립 6개: Idle_11→Idle_Stand, Walking→Casual_Walk, Idle→Stand_and_Chat, Personalized_Gesture→Talk_with_Hands_Open, Seated_Fist_Pump→Sit_Ride, Step_Forward_and_Push→Push_Wagon(2026-12-02, 원본 0.8~3.0초, 엉덩이 앞뒤 이동을 빼 제자리, 무압축 +161KB). 원본: 사용자 업로드 `Meshy_AI_adventurer_man_3d_model_20261202_animated_mixamo_All_animation.glb` |
+| 마부 | `src/v03/models/coachman.glb` | 19,156 | 2048 | 오프닝·대평원 `driver` (`cast-direct.js`). 클립 7개: Idle_11→Idle_Stand, Walking→Casual_Walk, Idle→Stand_and_Chat, Personalized_Gesture→Talk_with_Hands_Open, Seated_Fist_Pump→Sit_Ride, Step_Forward_and_Push→Push_Wagon(2026-12-02, 원본 0.8~3.0초, 엉덩이 앞뒤 이동을 빼 제자리, 무압축 +161KB). Cheer_with_Both_Hands_Up→Cheer(2026-12-03, 엉덩이 수평 이동을 빼 제자리, +142KB, 마차를 세운 뒤). 원본: 사용자 업로드 `Meshy_AI_adventurer_man_3d_model_20261202_animated_mixamo_All_animation.glb` |
 | 할리안 | `src/v03/models/halian.glb` | 19,438 (원본 그대로, 18k 기준보다 8% 많음) | 2048 | `chief-son` 등록(지금 쓰는 장면 없음, 회상용). 클립 18개, 기본 3개만 이름 변경 |
 | 견습 성녀 엘레나 | `src/v03/models/apprentice-elena.glb` | 22,814 | 2048 | `apprentice-elena` 등록. 회상과 2장 플레이어블(2026-12-02 사용자 결정). 클립 15개 |
 | 마차 마부석 | `src/v03/models/covered-wagon-seat.glb` | +84 (의자·옆판·발판·받침) | 마차 아틀라스 그대로(JPG 1024) | 오프닝 마차. 원본 `covered-wagon-shafts.glb`는 보존(더 이상 참조하지 않음) |

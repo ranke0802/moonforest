@@ -497,7 +497,9 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
   }
   doc.addEventListener('keydown',hotkey);
   reload();
-  return { get owned(){return owned;}, wardrobe, offer, reload, leave, dismount, playerDamaged, playerCaptured, beginTravel, finishTravel, updateAvailability, afterMove, startGallop, stopGallop, steerGallop, travelSpeed, setRunHeld, get active(){return active&&!travellingTo;},get locksRider(){return locksRider()&&!travellingTo;},
+  return { get owned(){return owned;}, wardrobe, offer, reload, leave, dismount, playerDamaged, playerCaptured, beginTravel, finishTravel, updateAvailability, afterMove, startGallop, stopGallop, steerGallop, travelSpeed, setRunHeld, get active(){return active&&!travellingTo;},
+    // The gallop charge is under way (story.js blockBodies: it rams monsters instead of stopping at them).
+    get galloping(){return gallopRemaining>0;},get locksRider(){return locksRider()&&!travellingTo;},
     // A bound rider may have no visible weapons. Null means the field pose is already on foot.
     get riderEquipment(){return rider?hiddenArms:null;},
     get blocksFirstPerson(){return phase!=='on-foot'&&phase!=='departing'&&phase!=='falling';},

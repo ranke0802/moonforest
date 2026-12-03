@@ -86,6 +86,8 @@ export const DIALOGUES=Object.freeze({
   {who:'마부',text:'느, 늑대다! 워, 워어!'},
   {who:'마부',text:'아이고, 마, 말이…!'},
   {who:'나',text:'(일단 마부부터 지키자.)'},
+  // 2026-12-03: the driver stiffens on the bench before the wolf breaks out.
+  {who:'마부',text:'…응?'},
  ],
  'driver-idle':[
   {who:'마부',text:'길 조심하거라. 요즘 평원 짐승들이 예전 같지 않다.'},

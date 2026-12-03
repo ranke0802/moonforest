@@ -675,16 +675,19 @@ test('story: first fight coaching, driver talk, village cast, rest effect and sa
  const hud=sel=>h.document.querySelector(sel),key=code=>h.document.dispatchEvent(Object.assign(new h.window.Event('keydown',{bubbles:true,cancelable:true}),{code}));
  h.shell.update(.016);
  assert.equal(hud('.v03-quest-title').textContent,'늑대와 마차');assert.equal(hud('.v03-quest-objective').textContent,'늑대를 물리치기 (0/1)');
- assert.deepEqual(h.made.map(v=>v.id),['driver']);assert.equal(h.made[0].placed.y,2.44,'the driver sits on the wagon bench, feet on the footboard (WAGON_SEAT, 2026-12-02)');
+ assert.deepEqual(h.made.map(v=>v.id),['driver']);assert.ok(h.made[0].placed.y>=2.44-1e-9&&h.made[0].placed.y<=2.44+.0141,'the driver sits on the wagon bench, feet on the footboard (WAGON_SEAT, 2026-12-02), bouncing at most 1.4 cm while it rolls (2026-12-03)');
  // The ambush scene plays first: no control, the wolf is held, captions run.
  assert.equal(h.shell.story.sceneActive,true);assert.equal(h.shell.allows('move'),false);assert.equal(h.shell.allows('attack'),false);
  assert.equal(h.document.documentElement.dataset.v03Lock,'move camera attack dodge guard potion jump');
  h.shell.update(.016);assert.ok(h.shell.story.cameraFocus,'the first shot frames the wolf, not the player');
  assert.ok('v03Cinema' in h.document.documentElement.dataset,'U26: the play HUD steps back while the scene plays');
- // The driver's scream comes after the slow approach and the sleeping warrior (9 s).
- for(let i=0;i<560;i++)h.shell.update(.016);assert.equal(hud('.v03-caption').hidden,true,'no line over the opening shots');
- for(let i=0;i<30;i++)h.shell.update(.016);assert.match(hud('.v03-caption-text').textContent,/으아악/);
- for(let i=0;i<650;i++)h.shell.update(.016);assert.equal(h.shell.story.sceneActive,false);assert.equal(hud('.v03-caption').hidden,true);
+ // The plains, the dozing warrior and the driver come first; the driver's first word is when he stiffens
+ // (10.1 s, 2026-12-03 shots). Without a model to hang a bubble on, his lines are captions here.
+ for(let i=0;i<620;i++)h.shell.update(.016);assert.equal(hud('.v03-caption').hidden,true,'no line over the opening shots');
+ for(let i=0;i<30;i++)h.shell.update(.016);assert.match(hud('.v03-caption-text').textContent,/응\?/);
+ for(let i=0;i<190;i++)h.shell.update(.016);assert.match(hud('.v03-caption-text').textContent,/늑대다/,'the wolf breaks out (13 s)');
+ for(let i=0;i<120;i++)h.shell.update(.016);assert.match(hud('.v03-caption-text').textContent,/으아악/,'its bite on the horse (14.75 s)');
+ for(let i=0;i<500;i++)h.shell.update(.016);assert.equal(h.shell.story.sceneActive,false);assert.equal(hud('.v03-caption').hidden,true);
  assert.equal('v03Cinema' in h.document.documentElement.dataset,false,'and comes back when it ends');
  // Coaching runs in the order the user set (2026-11-20): move → camera →
  // dodge → guard stance (held) → normal attack → shield shove → heavy attack,

@@ -987,6 +987,8 @@ export function setupV03(api){
   // main.js (map-travel storyGate): a road the story keeps shut for now, and the line that says so.
   travelBlocked(destination){return state.screen==='play'&&!state.disposed&&story.travelBlocked?.(destination)===true;},
   refuseTravel(destination){if(state.screen==='play'&&!state.disposed)story.refuseTravel?.(destination);},
+  // main.js (constrainPlayerPosition): people and monsters stop the warrior's step (story.js blockBodies).
+  blockBodies(position,previous,radius,monsters=true){return state.screen==='play'&&!state.disposed?story.blockBodies(position,previous,radius,monsters):0;},
   // main.js (map-travel returnGate): going straight back to the map just left asks first
   // (user, 2026-11-26). The player holds still while the question is up.
   async confirmReturn(destination,danger=false){

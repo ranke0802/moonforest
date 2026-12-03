@@ -73,7 +73,7 @@ export default {
   'scene.protect':'御者を守れ',
   'sky.clear':'晴れ','sky.cloudy':'曇り','sky.rain':'雨','sky.storm':'嵐','rotate.install':'アプリとしてインストール（常に横画面）','rotate.title':'端末を横向きにしてください','rotate.tap':'タップすると横向きの全画面に切り替わります。','rotate.ios':'横向きでプレイできます。ホーム画面に追加すると、アドレスバーなしの全画面で遊べます。','ios.add':'ホーム画面に追加','ios.step1':'Safari下部の共有ボタン（□↑）をタップします。','ios.step2':'「ホーム画面に追加」を選びます。','ios.step3':'ホーム画面のMoonForestアイコンから起動し、横向きにしてプレイします。',
   'hud.main':'メイン','hud.chapterNext':'物語の続き','reward.got':'報酬 · {items}','reward.gold':'{n} G','reward.potions':'回復薬 {n}個','reward.armor.leather':'革の鎧（防御力+2）','combat.justGuard':'ジャストガード！','hud.complete':'完了 · {done}','hud.completeNext':'完了 · {done}  →  {next}','hud.questDone':'クエスト達成','hud.questNext':'次 · {next}','hud.rested':'休みました · 旅を記録しました',
-  'prompt.actionQuest':'話す','prompt.actionIdle':'話しかける','prompt.wagonName':'馬車','prompt.pushWagon':'押す（{n}/{total}）','prompt.waitDriver':'御者を待っている','lift.ready':'よし、わしの掛け声で押すんじゃ！','lift.one':'いち！','lift.two':'にの！','lift.three':'さん！',
+  'prompt.actionQuest':'話す','prompt.actionIdle':'話しかける','prompt.wagonName':'馬車','prompt.pushWagon':'押す（{n}/{total}）','prompt.waitDriver':'御者を待っている','scene.snore0':'z','scene.snore1':'z z','scene.snore2':'z z Z…','prompt.nearWagon':'馬車のそばへ','lift.ready':'よし、わしの掛け声で押すんじゃ！','lift.one':'いち！','lift.two':'にの！','lift.three':'さん！',
   'prompt.clearFoes':'先に周りの敵を倒してください',
   'prompt.talkQuest':'{name}と話す','prompt.talkIdle':'{name}に話しかける',
   // 2026-11-27 (1127-story): looking at a clue in the forest.
@@ -148,7 +148,7 @@ export default {
    'cave-wait':["もう少し魔物の森でハリアンの痕跡を探そう。今あの洞窟に入るのは危険だ。"],
    'forest-home':["父さんが待っているはずだ。まずは家に帰ろう。"],
    'driver-thanks':["おおっ、起きた起きた！ …ありゃあ、車輪が見事に砕けとるわ。","それでも運がよかった。モントハイムはすぐそこじゃで、ここからはちいと歩けば着くわい。","命を助けてもろうたんじゃ、何か礼をせにゃならん。一人娘を親なし子にするとこじゃった…本当にありがとうよ。","三年ぶりの故郷じゃと言うとったな？ まずは月明かりの宿に寄りな。この道を来る者はみんなあそこで荷を下ろすんじゃ。"],
-   'ambush-scene':['うわああっ！','（…な、なんだ？）','お、狼じゃ！ どう、どうどう！','ああっ、う、馬が…！','（まずは御者を守らないと。）'],
+   'ambush-scene':['うわああっ！','（…な、なんだ？）','お、狼じゃ！ どう、どうどう！','ああっ、う、馬が…！','（まずは御者を守らないと。）','…ん？'],
    'driver-idle':["道中気をつけな。近ごろ平原の獣は前とは違うでな。"],
    'inn-arrive':["父さんの知らせを受けて来たの。教会の手紙も一緒に。聖女エレナ様が半年も音沙汰ないって。","…その名は久しぶりに聞くね。あんたが出ていった翌年にこの村に来た子だよ。けが人のそばで夜通し付き添っていた。","あの日のことは、あたしも噂で聞いただけさ。まず親父さんに会いな。知らせを出したのもあの人だよ。","二階の奥の部屋を空けておくよ。休みたくなったらいつでも言いな。"],
    'inn-idle':['少し休んでいきな。あんたの部屋はいつも空けてあるよ。'],

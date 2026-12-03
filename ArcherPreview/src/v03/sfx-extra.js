@@ -19,5 +19,7 @@ export const V03_SOUNDS=Object.freeze({
  v03_forge_result_fail:Object.freeze({url:new URL('./audio/sfx/forge-result-fail.mp3',import.meta.url).href,volume:.45,priority:3,cooldown:.5}),
  v03_forge_ambience:Object.freeze({url:new URL('./audio/sfx/forge-ambience.wav',import.meta.url).href,volume:.22,priority:1}),
  v03_ride_gallop_start:Object.freeze({url:new URL('./audio/sfx/ride-gallop-start.mp3',import.meta.url).href,volume:.55,priority:2,cooldown:1}),
+ // The wagon horse's scream under the wolf's bite in the opening (the riding horse's whinny, approved 2026-11-29).
+ v03_horse_whinny:Object.freeze({url:new URL('./audio/horse/whinny.mp3',import.meta.url).href,volume:.8,priority:3,cooldown:1}),
  v03_ride_ram_impact:Object.freeze({url:new URL('./audio/sfx/ride-ram-impact.mp3',import.meta.url).href,volume:.7,priority:3,cooldown:.15}),
 });

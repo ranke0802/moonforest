@@ -71,7 +71,8 @@ test('level-up, forge and horse events name the new cues',()=>{
 // sounds added during the first load waited for another gesture; the fire could start late.
 test('each sound URL is a literal the bundler can see',()=>{
  const src=readFileSync(new URL('../src/v03/sfx-extra.js',import.meta.url),'utf8');
- const literal=src.match(/new URL\('\.\/audio\/sfx\/[a-z-]+\.(mp3|wav)',import\.meta\.url\)/g)??[];
+ // audio/horse: the wagon horse's scream reuses the riding horse's approved whinny (2026-12-03).
+ const literal=src.match(/new URL\('\.\/audio\/(sfx|horse)\/[a-z-]+\.(mp3|wav)',import\.meta\.url\)/g)??[];
  assert.equal(literal.length,Object.keys(V03_SOUNDS).length);
  assert.doesNotMatch(src,/new URL\([^)]*\+/,'no joined strings inside new URL()');
 });

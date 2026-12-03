@@ -73,7 +73,7 @@ export default {
   'scene.protect':'保护车夫',
   'sky.clear':'晴','sky.cloudy':'多云','sky.rain':'雨','sky.storm':'暴风雨','rotate.install':'安装为应用（始终横屏）','rotate.title':'请将设备横过来','rotate.tap':'点击切换为横屏全屏。','rotate.ios':'本游戏需横屏游玩。添加到主屏幕后可无浏览器栏全屏游玩。','ios.add':'添加到主屏幕','ios.step1':'点击 Safari 底部的分享按钮（□↑）。','ios.step2':'选择“添加到主屏幕”。','ios.step3':'从主屏幕的 MoonForest 图标启动，并将设备横过来。',
   'hud.main':'主线','hud.chapterNext':'故事未完待续','reward.got':'奖励 · {items}','reward.gold':'{n} G','reward.potions':'回复药水 {n} 瓶','reward.armor.leather':'皮甲（防御力 +2）','combat.justGuard':'完美格挡！','hud.complete':'完成 · {done}','hud.completeNext':'完成 · {done}  →  {next}','hud.questDone':'任务完成','hud.questNext':'接下来 · {next}','hud.rested':'已休息 · 旅程已记录',
-  'prompt.actionQuest':'交谈','prompt.actionIdle':'搭话','prompt.wagonName':'马车','prompt.pushWagon':'推（{n}/{total}）','prompt.waitDriver':'等车夫就位','lift.ready':'好嘞，听俺喊号子一起推！','lift.one':'一！','lift.two':'二！','lift.three':'三！',
+  'prompt.actionQuest':'交谈','prompt.actionIdle':'搭话','prompt.wagonName':'马车','prompt.pushWagon':'推（{n}/{total}）','prompt.waitDriver':'等车夫就位','scene.snore0':'z','scene.snore1':'z z','scene.snore2':'z z Z…','prompt.nearWagon':'走到马车旁','lift.ready':'好嘞，听俺喊号子一起推！','lift.one':'一！','lift.two':'二！','lift.three':'三！',
   'prompt.clearFoes':'请先击败附近的敌人',
   'prompt.talkQuest':'与{name}交谈','prompt.talkIdle':'向{name}搭话',
   // 2026-11-27 (1127-story): looking at a clue in the forest.
@@ -147,7 +147,7 @@ export default {
    'cave-wait':["再在魔物之森里找找哈利安的痕迹吧。现在进洞太危险了。"],
    'forest-home':["父亲应该在等我了。先回家吧。"],
    'driver-thanks':["哎哟，起来了起来了！……哎呀，这轮子碎得稀巴烂。","不过还算走运。蒙特海姆就在前头，从这儿走几步就到了。","你救了俺的命，俺咋也得表示表示。差点就让俺那独生闺女没了爹……真是谢谢你嘞。","你说三年没回老家了？先去月光旅店吧。走这条路来的人，都在那儿卸行李。"],
-   'ambush-scene':['啊啊啊！','（……怎、怎么了？）','狼、狼来了！吁，吁——！','哎哟，马、马……！','（先保护车夫。）'],
+   'ambush-scene':['啊啊啊！','（……怎、怎么了？）','狼、狼来了！吁，吁——！','哎哟，马、马……！','（先保护车夫。）','……嗯？'],
    'driver-idle':["路上当心。最近平原上的野兽跟从前不一样了。"],
    'inn-arrive':["我是收到父亲的信回来的，还有教会的信。圣女艾莲娜已经半年没有消息了。","……好久没听到这个名字了。你走后的第二年，那孩子来到村里。常整夜守在伤员身边。","那天的事我也只是听人说的。先去见你父亲吧，信就是他托人捎的。","我把二楼尽头的房间收拾出来。想歇了随时说。"],
    'inn-idle':['歇会儿再走。你的房间一直给你留着。'],
