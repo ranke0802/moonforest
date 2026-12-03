@@ -37,6 +37,7 @@ import {warmMapNavigation} from './map-navigation-cache.js';
 import {mapTerrainFactory} from './map-terrain-factory.js';
 import {configureCaveFog} from './cave-fog-runtime.js';
 import {CAMERA_LOWER_BETA,ARCHER_UPPER_BETA,WARRIOR_UPPER_BETA} from './camera-pitch.js';
+import {installShadowReadyCache,shadowReadyCacheAllowed} from './shadow-ready-cache.js';
 // The village and its prebuilt plains outskirts, one frozen list per page (the
 // village layout is prepared before the village loads: fixed-layouts.js).
 let villageLayout=null,villageLayoutSource=null;
@@ -126,6 +127,8 @@ export function createWorld(engine, {village=false,forest=false,cave=false,plain
   shadows.filteringQuality = ShadowGenerator.QUALITY_MEDIUM;
   shadows.bias = .0008; shadows.normalBias = .02;
   shadows.setDarkness(.35);
+  // 0.3: the per-caster readiness check is remembered between frames (shadow-ready-cache.js).
+  if(gameplayV03&&shadowReadyCacheAllowed())installShadowReadyCache(shadows,{scene});
   const lighting=new SceneLighting(scene,{ambient,key,rim,shadows,touchDevice,village,gameplayV03});
   configureOutdoorVista({mountains,sky,lighting,camera},{village,plains,villageNotch:village&&!forest&&!cave&&!plains});
 
