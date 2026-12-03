@@ -312,11 +312,14 @@ html[lang=ko] .v03-confirm p{word-break:keep-all}
    x 512. In the villagers' 504-px art the head top is at y 16, the head 135 px (0.268 of the picture), the
    body centre x 243. So the hero is drawn tall enough that his head is the villagers' head (151vh for their
    86vh, 157.6vh for 90vh), his head top sits where theirs does, his body where theirs is, and his legs go
-   below the screen. The fade starts and ends at the screen's bottom edge as theirs does (10.3vh / 10.8vh). */
+   below the screen. The fade starts and ends at the screen's bottom edge as theirs does (10.3vh / 10.8vh).
+   2026-12-03 17:12 (user: eyes a little high): set by the eyes instead of the head top. Villagers' eyes are
+   at y 98-111 of 504 (mean 104, 31.7vh / 28.6vh on screen), the hero's at y 218 of 1536: 2vh lower than
+   the head-top match. */
 .v03-dialogue:has(.is-hero){overflow:hidden}
-.v03-dialogue-portrait.is-hero{height:151vh;max-width:none;bottom:auto;top:8.3vh;left:calc(max(2vw,env(safe-area-inset-left)) - 8.8vh);
- -webkit-mask-image:linear-gradient(to bottom,#000 0,#000 53.9%,transparent 60.7%);mask-image:linear-gradient(to bottom,#000 0,#000 53.9%,transparent 60.7%)}
-@media (pointer:coarse),(max-height:520px){.v03-dialogue-portrait.is-hero{height:157.6vh;top:4.2vh;left:calc(max(2vw,env(safe-area-inset-left)) - 9.1vh)}}
+.v03-dialogue-portrait.is-hero{height:151vh;max-width:none;bottom:auto;top:10.3vh;left:calc(max(2vw,env(safe-area-inset-left)) - 8.8vh);
+ -webkit-mask-image:linear-gradient(to bottom,#000 0,#000 52.6%,transparent 59.4%);mask-image:linear-gradient(to bottom,#000 0,#000 52.6%,transparent 59.4%)}
+@media (pointer:coarse),(max-height:520px){.v03-dialogue-portrait.is-hero{height:157.6vh;top:6.2vh;left:calc(max(2vw,env(safe-area-inset-left)) - 9.1vh)}}
 
 /* Languages: the pixel UI font covers Korean and Latin; other scripts fall
    back per glyph to the platform's CJK/Vietnamese faces. */
