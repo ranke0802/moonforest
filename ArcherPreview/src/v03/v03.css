@@ -306,12 +306,17 @@ html[lang=ko] .v03-confirm p{word-break:keep-all}
    for the nearly square upper-body art, so the height sets its size. */
 @media (pointer:coarse),(max-height:520px){.v03-dialogue-portrait{height:90vh;max-width:48vw}}
 
-/* The hero stands where the villagers stand, with the head at their size (2026-12-03, user: "주인공 머리
-   크기가 크게 보여서 맞춰"). In the 504-px art the hero's head (hair to chin, without the ahoge) is 170 px
-   against 130-140 px for the villagers (youth 130, herbalist 135, elder 140), so the hero is drawn at 0.79 of
-   their height: 68vh for 86vh, 71vh for 90vh. */
-.v03-dialogue-portrait.is-hero{height:68vh;max-width:47vw}
-@media (pointer:coarse),(max-height:520px){.v03-dialogue-portrait.is-hero{height:71vh;max-width:38vw}}
+/* The hero's picture is a full-body drawing (2026-12-03, user: keep the whole figure, place it so it does not
+   look out of place beside the villagers). The file stays whole; the screen shows the villagers' framing.
+   Measured in the 1024x1536 art: hair top (without the ahoge) y 85, chin y 320, head 235 px, body centre
+   x 512. In the villagers' 504-px art the head top is at y 16, the head 135 px (0.268 of the picture), the
+   body centre x 243. So the hero is drawn tall enough that his head is the villagers' head (151vh for their
+   86vh, 157.6vh for 90vh), his head top sits where theirs does, his body where theirs is, and his legs go
+   below the screen. The fade starts and ends at the screen's bottom edge as theirs does (10.3vh / 10.8vh). */
+.v03-dialogue:has(.is-hero){overflow:hidden}
+.v03-dialogue-portrait.is-hero{height:151vh;max-width:none;bottom:auto;top:8.3vh;left:calc(max(2vw,env(safe-area-inset-left)) - 8.8vh);
+ -webkit-mask-image:linear-gradient(to bottom,#000 0,#000 53.9%,transparent 60.7%);mask-image:linear-gradient(to bottom,#000 0,#000 53.9%,transparent 60.7%)}
+@media (pointer:coarse),(max-height:520px){.v03-dialogue-portrait.is-hero{height:157.6vh;top:4.2vh;left:calc(max(2vw,env(safe-area-inset-left)) - 9.1vh)}}
 
 /* Languages: the pixel UI font covers Korean and Latin; other scripts fall
    back per glyph to the platform's CJK/Vietnamese faces. */
