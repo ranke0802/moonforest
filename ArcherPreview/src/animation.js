@@ -5,9 +5,11 @@ import {Animatable,Animation,AnimationGroup,Quaternion,RuntimeAnimation,Vector3}
 const GROUP_SEEK=AnimationGroup.prototype.goToFrame,ANIMATABLE_SEEK=Animatable.prototype.goToFrame,RUNTIME_SEEK=RuntimeAnimation.prototype.goToFrame;
 const SLERP=Animation.prototype.quaternionInterpolateFunction,LERP=Animation.prototype.vector3InterpolateFunction,ROTATION=new Quaternion(),TRANSLATION=new Vector3();
 const attackClip=state=>state==='attack'||state==='moveAttack';
+// Off with ?solowrite=0 (see CharacterAnimator.update).
+const SOLO_DIRECT=(()=>{try{return new URLSearchParams(globalThis.location?.search??'').get('solowrite')!=='0';}catch{return true;}})();
 // RuntimeAnimation.goToFrame + Animation._interpolate (Babylon 9.31); anything but LINEAR quaternion/vector3 keys in
 // CYCLE/CONSTANT/YOYO goes to Babylon's own code.
-function seekChannel(runtime,frame,weight){
+function seekChannel(runtime,frame,weight,solo=false){
   const animation=runtime._animation,state=runtime._animationState,loop=state.loopMode,quaternion=animation.dataType===Animation.ANIMATIONTYPE_QUATERNION;
   if(runtime.goToFrame!==RUNTIME_SEEK||(quaternion?animation.quaternionInterpolateFunction!==SLERP:animation.dataType!==Animation.ANIMATIONTYPE_VECTOR3||animation.vector3InterpolateFunction!==LERP)||animation._coreAnimation||animation._easingFunction||!(loop===1||loop===4||loop===2&&!(state.repeatCount>0))){runtime.goToFrame(frame,weight);return;}
   const keys=animation.getKeys(),last=keys.length-1;
@@ -26,10 +28,41 @@ function seekChannel(runtime,frame,weight){
     if(a.interpolation===1||a.outTangent!==undefined&&b.inTangent!==undefined||a.easingFunction||typeof a.value==='function'||typeof b.value==='function')value=animation._interpolate(frame,state);
     else{animation._key=key;const t=(frame-a.frame)/(b.frame-a.frame);value=quaternion?Quaternion.SlerpToRef(a.value,b.value,t,ROTATION):Vector3.LerpToRef(a.value,b.value,t,TRANSLATION);}
   }
+  if(solo&&weight===1&&soloWrite(runtime,value))return;
   runtime.setValue(value,weight);
 }
+// The value of a clip seeking alone at weight 1, copied into the target's own value object.
+// Babylon's weighted write (setValue at weight 1) registers the channel for late binding: a holder object and
+// two arrays per channel per frame, and a fresh holder map per target, all to arrive at this same value in
+// scene._animate (rotations: Slerp(original, value, 1) into the target's quaternion; vectors: the value
+// object itself). The warrior's idle has 408 channels: about 60 KB a frame (PC, deployed 6eae5b3d, 2026-12-03).
+// Babylon's own unweighted write (weight -1) is not used: it makes the target's property the runtime
+// animation's value object, and a later three-clip blend writes its partial result into that shared object
+// before reading it (measured: pose error 1.06 in animation-cache-budget's interrupted fades).
+// Left to Babylon: array targets, blended runtimes, targets without a value object of their own.
+function soloWrite(runtime,value){
+  if(runtime._targetIsArray||runtime._enableBlending)return false;
+  const destination=runtime._directTarget,own=destination?.[runtime._targetPath];
+  if(!own||own===value||typeof own.copyFrom!=='function')return false;
+  // Babylon skips a channel whose runtime has no original value, and blends a rotation as
+  // Slerp(original, value, min(1, weight)) into the target's quaternion: the same call here, so the stored
+  // numbers are the ones it stores, to the last bit (enemy-frame-reuse compares them with native sampling).
+  const original=runtime._originalValue[0];
+  if(original===undefined||original===null)return false;
+  const rotation=original.w!==undefined;
+  if(rotation&&own.w===undefined)return false;
+  // What a weighted write leaves in the runtime (read by a blend that starts later).
+  const current=runtime._currentValue;
+  if(!current)runtime._currentValue=value.clone();
+  else if(current!==own&&typeof current.copyFrom==='function')current.copyFrom(value);
+  if(rotation)Quaternion.SlerpToRef(original,value,1,own);else own.copyFrom(value);
+  runtime._currentActiveTarget=destination;runtime._weight=1;
+  const target=runtime._target;
+  if(target.markAsDirty)target.markAsDirty(runtime._animation.targetProperty);
+  return true;
+}
 // AnimationGroup.goToFrame + Animatable.goToFrame (Babylon 9.31). A replaced goToFrame (a test probe) keeps its own call.
-function seekGroup(group,frame){
+function seekGroup(group,frame,solo=false){
   if(group.goToFrame!==GROUP_SEEK){group.goToFrame(frame,true);return;}
   if(!group.isStarted)return;
   const animatables=group.animatables;
@@ -37,7 +70,7 @@ function seekGroup(group,frame){
     const animatable=animatables[a],runtimes=animatable._runtimeAnimations;
     if(animatable.goToFrame!==ANIMATABLE_SEEK){animatable.goToFrame(frame,true);continue;}
     if(runtimes[0]){const fps=runtimes[0].animation.framePerSecond;animatable._frameToSyncFromJump=animatable._frameToSyncFromJump??runtimes[0].currentFrame;const delay=animatable.speedRatio===0?0:(((frame-animatable._frameToSyncFromJump)/fps)*1000)/animatable.speedRatio;animatable._manualJumpDelay=-delay;}
-    for(let r=0;r<runtimes.length;r++)seekChannel(runtimes[r],frame,animatable.weight);
+    for(let r=0;r<runtimes.length;r++)seekChannel(runtimes[r],frame,animatable.weight,solo);
     animatable._goToFrame=frame;
   }
 }
@@ -218,7 +251,7 @@ export class CharacterAnimator {
   }
   update(dt) {
     dt = Number.isFinite(dt) ? Math.max(0, dt) : 0;
-    let totalWeight = 0;
+    let totalWeight = 0, seeking = 0;
     for (const entry of this.active.values()) {
       const state=entry.state;
       const step = dt / Math.max(.001, entry.blendDuration);
@@ -227,8 +260,11 @@ export class CharacterAnimator {
         if(this.retainBindings){if(entry.appliedWeight!==0){entry.group.setWeightForAllAnimatables(0);entry.appliedWeight=0;}}
         else{if(!this.cacheBindings(state,entry))entry.group.stop();this.active.delete(state);}continue;
       }
-      totalWeight += entry.weight;
+      totalWeight += entry.weight;seeking++;
     }
+    // A clip seeking alone at full weight has nothing to blend with (soloWrite below). A second seeking clip,
+    // even at weight 0, keeps Babylon's weighted path for both.
+    const solo = SOLO_DIRECT && seeking === 1;
     const current = this.active.get(this.current);
     for (const entry of this.active.values()) {
       const state=entry.state;
@@ -244,7 +280,7 @@ export class CharacterAnimator {
       entry.clipTime = entry.loop && duration > 0 ? entry.clipTime % duration : Math.min(duration, Math.max(0, entry.clipTime));
       const phase = duration > 0 ? entry.clipTime / duration : 0;
       // useWeight=true is essential: otherwise goToFrame bypasses the cross-fade.
-      seekGroup(entry.group,entry.group.from + phase * (entry.group.to - entry.group.from));
+      seekGroup(entry.group,entry.group.from + phase * (entry.group.to - entry.group.from),solo&&entry.weight===1);
     }
   }
   inspectBindingCache(){

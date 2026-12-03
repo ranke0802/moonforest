@@ -27,6 +27,7 @@
 7. 두 기록 비교(같은 기기·같은 동선, 플래그 끔/켬): `node scripts/compare-performance-records.mjs <A.json> <B.json> [--map great-plains]`. 맵별로 초 단위 요약의 중앙값을 나란히 보여 준다.
 8. 2026-11-24 이후 기록의 `cameraTurns[]`: 0.4초 안에 120° 이상 돈 카메라 회전마다 다음 0.5초의 최악 프레임(`worstFrameMs`), 33ms를 넘은 프레임 수, 다시 보인 개체 수(`wakes`, 섹션 `ambientWakes`)를 남긴다. 화면 밖 갱신을 줄이는 변경은 이 값으로 먼저 판정한다.
 9. 프레임당 할당을 PC에서 재는 법(2026-12-03, 내장 브라우저, 배포본 `?qa=1`): `performance.memory.usedJSHeapSize`가 바이트 단위로 나온다. 화면이 숨겨져 rAF가 돌지 않으므로 `performance.now`와 `requestAnimationFrame`을 가상 시계로 바꾸고 `moonforestQA.engine._boundRenderFunction`을 다시 건 뒤 프레임을 직접 넘긴다. 값은 약 50ms마다 갱신되므로 (가) 작업 사이에 4프레임씩 넘기고 전후 차이의 중앙값을 쓰거나, (나) 함수 하나를 감싸 앞뒤로 할당 없는 정수 루프 65ms를 돌린 뒤 읽는다(`Date.now()`를 도는 루프는 숫자 객체를 만들어 값을 흐린다). 음수(중간에 GC)는 버린다. 끝나면 페이지를 다시 열어 감싼 함수를 없앤다.
+10. 폰 경로를 PC에서 재는 법(2026-12-03): 내장 브라우저 뷰포트를 폭 768 미만(예: 740×360)으로 두고 다시 열면 터치 기기로 인식되어 셸(`moonforest-shell.html`)의 iframe에서 게임이 돈다(정적 그림자 캐시·프레임 가드·모바일 자산). 게임 창은 `document.querySelector('iframe').contentWindow`, 힙 값은 바깥 창의 `performance.memory`로 읽는다. 새 공간이 작아 5프레임쯤마다 수거되므로 2프레임씩 재고 양수의 중앙값을 쓴다. 기기 속도·발열은 흉내 내지 못한다. 끝나면 뷰포트를 desktop으로 되돌린다.
 
 ## 유지할 최적화 로직(기준점에 들어 있는 것)
 
