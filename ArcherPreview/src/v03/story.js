@@ -1352,6 +1352,8 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   let shot=0;while(shot<SHOT_STARTS.length&&now>=SHOT_STARTS[shot])shot++;
   if(shot!==scene.shot){
    scene.shot=shot;
+   // The driver's "…응?" stays with his shot.
+   if(shot===3)clearBubble();
    if(shot===4){api.playSound?.('wolf_alert',{position:wolf.actor.position,volume:.7});cueCombat(true);}
    if(shot===5){scene.shake=.5;clearBubble();}
    if(shot===6)scene.shake=.3;
@@ -1433,8 +1435,10 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    frameEye(dx0+fx*near*.68+rx*WOLF_SIDE*near*.74,ground+F[1]+1.02+jolt,dz0+fz*near*.68+rz*WOLF_SIDE*near*.74,dx0,ground+F[1]+.92+.06*k,dz0);
   }else if(shot===3){
    // Close on the wolf in the bushes, low, from in front of it; the camera creeps in.
-   const yaw=wolf.actor.rotation?.y??0,wx=Math.sin(yaw),wz=Math.cos(yaw),k=ease((now-SCENE.wolfShot)/(SCENE.attack-SCENE.wolfShot)),near=2.1-.55*k,g=heightAt(Wf.x,Wf.z);
-   frameEye(Wf.x+wx*near-wz*.55,g+.62,Wf.z+wz*near+wx*.55,Wf.x+wx*.45,g+.5,Wf.z+wz*.45);
+   // 2026-12-03 deployed check: at 0.6 m and 2 m only its legs were in the frame; the gray wolf stands about
+   // 1.2 m, so the eye is at its head and further off.
+   const yaw=wolf.actor.rotation?.y??0,wx=Math.sin(yaw),wz=Math.cos(yaw),k=ease((now-SCENE.wolfShot)/(SCENE.attack-SCENE.wolfShot)),near=3.4-.7*k,g=heightAt(Wf.x,Wf.z);
+   frameEye(Wf.x+wx*near-wz*.7,g+1.05,Wf.z+wz*near+wx*.7,Wf.x+wx*.55,g+.85,Wf.z+wz*.55);
   }else if(shot===4){
    // The run and the spring, side on to the line from the wolf to the horse, on the side ahead of the
    // wagon (it never stands between): closer as the wolf closes in.
