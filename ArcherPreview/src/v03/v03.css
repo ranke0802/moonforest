@@ -306,8 +306,12 @@ html[lang=ko] .v03-confirm p{word-break:keep-all}
    for the nearly square upper-body art, so the height sets its size. */
 @media (pointer:coarse),(max-height:520px){.v03-dialogue-portrait{height:90vh;max-width:48vw}}
 
-/* The hero is drawn at the same head-to-waist framing as the villagers, so it stands at their size
-   (2026-12-03, user: it was 61vh against their 86-90vh since 2026-12-01). */
+/* The hero stands where the villagers stand, with the head at their size (2026-12-03, user: "주인공 머리
+   크기가 크게 보여서 맞춰"). In the 504-px art the hero's head (hair to chin, without the ahoge) is 170 px
+   against 130-140 px for the villagers (youth 130, herbalist 135, elder 140), so the hero is drawn at 0.79 of
+   their height: 68vh for 86vh, 71vh for 90vh. */
+.v03-dialogue-portrait.is-hero{height:68vh;max-width:47vw}
+@media (pointer:coarse),(max-height:520px){.v03-dialogue-portrait.is-hero{height:71vh;max-width:38vw}}
 
 /* Languages: the pixel UI font covers Korean and Latin; other scripts fall
    back per glyph to the platform's CJK/Vietnamese faces. */
