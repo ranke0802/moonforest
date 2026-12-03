@@ -254,7 +254,7 @@ let strikeByInput=false,guardFaced=false;
 // The loading cover lifts only after the world has really been drawn: game
 // frames run behind it until every visible mesh is ready (capped). Lifting it
 // on the first frame showed the bare sky colour for 0.1-0.3 s on every arrival.
-async function settleWorldBehindCover(maxMs=2500){
+async function settleWorldBehindCover(maxMs=2500,travel=false){
  const sc=world?.scene;if(!sc||sc.isDisposed)return;const start=performance.now();let rendered=0,seen=0,clean=0;
  const o=sc.onAfterRenderObservable.add(()=>{rendered++;});
  try{while(performance.now()-start<maxMs){
@@ -263,6 +263,8 @@ async function settleWorldBehindCover(maxMs=2500){
   let pending=false;for(const mesh of sc.meshes){if(mesh.isVisible&&mesh.getTotalVertices()>0&&mesh.isEnabled()&&!mesh.isReady(true)){pending=true;break;}}
   clean=pending?0:clean+1;if(rendered>=6&&clean>=3)break;
  }}finally{sc.onAfterRenderObservable.remove(o);}
+ // Map travel only (not the first load): still behind the arrival picture.
+ if(travel)await warmAdaptiveShadowsBehindCover();
 }
 async function preloadMapMonsters(){try{const runtime=world?.authoredMonsters??await world?.authoredMonstersTask?.catch?.(()=>null);if(!runtime?.preload)return;let timer;await Promise.race([runtime.active&&runtime.prepareForLoading?runtime.prepareForLoading({deadlineMs:20000}):runtime.preload(),new Promise(resolve=>{timer=setTimeout(resolve,22000);})]);clearTimeout(timer);}catch(error){console.error('[몬스터 준비]',error);}}
 let boss, combatResult, swordNode, shieldNode, damageNumbers, frameLoop, swordTrail,meleeAim,meleeAimDt=1/60;
@@ -1840,7 +1842,7 @@ try {
       const modalOpen=townServices?.open||characterMenu?.open||hudLayout?.isOpen()||minimapTravel?.isOpen()||uiTest?.isOpen()||motionSpeedControls.isOpen()||$('#help-dialog').open||$('#summon-dialog').open||$('#boss-pattern-dialog').open||$('#character-style-dialog').open||$('#diagnostic-detail-dialog').open;
       frameLoop.setPaused(document.hidden||modalOpen||deathScreen.isOpen()||contextRecovery?.blocked===true);
       audio.setSuspended(document.hidden||modalOpen||contextRecovery?.blocked===true);
-      world.villageStreaming.active=true;await world.v03?.arrival?.();await settleWorldBehindCover();await warmAdaptiveShadowsBehindCover();assertFrameHealthy();
+      world.villageStreaming.active=true;await world.v03?.arrival?.();await settleWorldBehindCover(2500,true);assertFrameHealthy();
       if(await world.riding?.finishTravel(position=>{
         const safe=safeRoadArrival(world,position,Math.max(.64,playerDimensions(actor).moveRadius),movementLimit);
         return {...safe,y:world.terrain.heightAt(safe.x,safe.z)};
