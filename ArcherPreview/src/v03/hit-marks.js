@@ -47,24 +47,27 @@ export const MARK_STATIONS=13,MARK_SPARKS=14;
 export const MARK_REVEAL=.07;
 export const FLASH_CAPACITY=8;
 // Star radius in metres, lifetime in seconds, tint row in the shader.
+// 2026-12-03 (user on the phone: "이펙트 눈에 안띔"): the stars were 0.36-0.8 m for 0.10-0.16 s, thin rays of
+// pale light added onto bright grass. Now about 1.5x the size and 1.6x the time, rays 1.7x as wide, a solid
+// core with a dark rim behind it and a ring that runs outward, so a hit reads against any ground.
 export const FLASH_KINDS=Object.freeze({
- light:Object.freeze({size:.36,seconds:.10,tint:0}),
+ light:Object.freeze({size:.56,seconds:.18,tint:0}),
  // Wall hits leave a short seam and eight tumbling chips in the existing flash mesh.
  rockChip:Object.freeze({size:.54,seconds:.44,tint:8}),
  fracture:Object.freeze({size:.80,seconds:.42,tint:6}),
- echo:Object.freeze({size:.26,seconds:.08,tint:0}),
- heavy:Object.freeze({size:.64,seconds:.13,tint:1}),
- counter:Object.freeze({size:.52,seconds:.12,tint:2}),
- kill:Object.freeze({size:.80,seconds:.16,tint:3}),
- starfall:Object.freeze({size:.90,seconds:.16,tint:4}),
+ echo:Object.freeze({size:.34,seconds:.1,tint:0}),
+ heavy:Object.freeze({size:.95,seconds:.22,tint:1}),
+ counter:Object.freeze({size:.8,seconds:.2,tint:2}),
+ kill:Object.freeze({size:1.15,seconds:.28,tint:3}),
+ starfall:Object.freeze({size:1.2,seconds:.26,tint:4}),
  // Sword wave (sword-wave.js): a foe it cuts, and the small burst where a wall or rock stops it.
- wave:Object.freeze({size:.68,seconds:.17,tint:7}),
- waveKill:Object.freeze({size:.86,seconds:.20,tint:7}),
- waveBurst:Object.freeze({size:.46,seconds:.12,tint:5}),
+ wave:Object.freeze({size:.9,seconds:.22,tint:7}),
+ waveKill:Object.freeze({size:1.1,seconds:.26,tint:7}),
+ waveBurst:Object.freeze({size:.6,seconds:.16,tint:5}),
  // Blows the warrior takes (2026-12-03): a red-orange cut where the foe's strike met him, and a cold
  // white-blue star where his guard caught it. Same program, other tint rows: no new shader.
- hurt:Object.freeze({size:.62,seconds:.16,tint:9}),
- guard:Object.freeze({size:.58,seconds:.14,tint:10}),
+ hurt:Object.freeze({size:1,seconds:.26,tint:9}),
+ guard:Object.freeze({size:.9,seconds:.22,tint:10}),
 });
 // A copied blade older than this is not used for a contact point (the foe's body is used instead).
 const BLADE_FRESH=.3;
@@ -209,20 +212,22 @@ const flashVertex=`
        flashLook=vec4(local,k,4.+noise);
      }
    }else if(part<0.5){
-     q=position.xy*size*(0.42+0.35*k);
-     flashLook=vec4(position.xy,k,tint>5.5&&tint<6.5?2.:0.);
+     // The fracture keeps its own frame; every other star's quad also carries the ring that runs outward.
+     bool crack=tint>5.5&&tint<6.5;
+     q=position.xy*size*(crack?0.42+0.35*k:0.95+0.55*k);
+     flashLook=vec4(position.xy,k,crack?2.:0.);
    }else{
      float i=part-1.;
      float angle=6.2831853*(seed+i*0.125)+0.35*sin(seed*91.+i*7.3);
      float reach=mod(i,2.)<0.5?1.:0.62;
      float len=size*reach*(0.55+0.9*(1.-(1.-k)*(1.-k)));
-     float width=size*0.075*(1.-0.6*k);
+     float width=size*0.13*(1.-0.6*k);
      vec2 d=vec2(cos(angle),sin(angle)),n=vec2(-d.y,d.x);
      // Two opposing rays make one tapered cut across the struck body.
      if(((tint>6.5&&tint<7.5)||(tint>8.5&&tint<9.5))&&i<1.5){
        float slashAngle=.58+.35*seed;
        d=vec2(cos(slashAngle),sin(slashAngle))*(i<.5?1.:-1.);
-       n=vec2(-d.y,d.x);len=size*(.95+.65*k);width=size*.13*(1.-.55*k);
+       n=vec2(-d.y,d.x);len=size*(.95+.65*k);width=size*.2*(1.-.55*k);
      }
      q=d*(len*position.x+size*0.08)+n*position.y*width*(1.-position.x*0.9);
      flashLook=vec4(position.y,position.x,k,tint>5.5&&tint<6.5?3.:1.);
@@ -264,17 +269,26 @@ const flashFragment=`
      return;
    }
    if(flashLook.w<0.5){
-     float r2=dot(flashLook.xy,flashLook.xy);
-     if(r2>1.)discard;
-     float core=exp(-r2*9.);
-     glow=(core*1.6+exp(-r2*3.)*(1.-r2)*0.55)*fade;
+     float r=length(flashLook.xy);
+     if(r>1.)discard;
+     // The quad is 2.2x the old one: the core keeps its size (r/0.45), the ring runs from it to the edge.
+     float rc=r/0.45,r2=rc*rc;
+     float core=exp(-r2*5.);
+     float at=0.42+0.5*k,thick=0.11*(1.-0.7*k);
+     float ring=(1.-smoothstep(0.,thick,abs(r-at)))*(1.-k)*(1.-smoothstep(0.9,1.,r));
+     glow=(core*1.7+exp(-r2*2.)*max(0.,1.-r2*0.5)*0.6)*fade;
      c=mix(flashTint,vec3(1.),core);
+     // Dark behind the light (premultiplied alpha): the star keeps an edge on a bright field.
+     float rim=exp(-r2*1.1)*0.55*fade;
+     vec3 lit=c*glow+flashTint*ring*0.95;
+     gl_FragColor=vec4(lit,min(1.,glow*0.6+rim+ring*0.5));
+     return;
    }else{
      float side=abs(flashLook.x),along=flashLook.y;
      glow=(1.-side*side)*(1.-along)*(0.4+0.6*(1.-along))*fade*1.4;
      c=mix(vec3(1.),flashTint,along);
    }
-   gl_FragColor=vec4(c*glow,glow*0.35);
+   gl_FragColor=vec4(c*glow,min(1.,glow*0.6));
  }`;
 
 const CAVE_UNIFORMS=['caveFogRect','caveFogActive','caveFogOrigin'];

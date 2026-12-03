@@ -68,7 +68,10 @@ export function createWagonHorse({scene,heightAt=()=>0,wagon,shadows=null,mounte
   const group=groups.get(name);wanted=name;if(!group||group===current)return;
   if(previous&&previous!==current)previous.stop();
   previous=current;current=group;fade=0;
-  group.start(loop,1,group.from,group.to,false);group.speedRatio=1;group.setWeightForAllAnimatables(previous?0:1);
+  // A clip playing alone is written straight to the bones (weight -1). At weight 1 Babylon blends each of the
+  // 87 channels through a holder object it makes every frame: 40.3 KB a frame against 11.6 KB (PC, plains,
+  // 2026-12-03, the fallen horse; the ridden horse is this same object).
+  group.start(loop,1,group.from,group.to,false);group.speedRatio=1;group.setWeightForAllAnimatables(previous?0:-1);
   if(!previous)fade=1;
  }
  const ready=(async()=>{
@@ -122,7 +125,7 @@ export function createWagonHorse({scene,heightAt=()=>0,wagon,shadows=null,mounte
    if(current&&fade<1){
     fade=Math.min(1,fade+dt/WAGON_HORSE.fade);
     current.setWeightForAllAnimatables(fade);previous?.setWeightForAllAnimatables(1-fade);
-    if(fade>=1&&previous){previous.stop();previous=null;}
+    if(fade>=1){if(previous){previous.stop();previous=null;}current.setWeightForAllAnimatables(-1);}
    }
    // Lying on the ground: breathing and stirring over the clip.
    if(wanted==='Horse_Down'&&current&&fade>=1){

@@ -44,7 +44,7 @@ import {setupPlayerTextureSettings} from './player-texture-settings.js';
 import {setupBuildingTextureSettings} from './building-texture-settings.js';
 import {setFrameWorkContext,frameWorkSnapshot} from './frame-work-coordinator.js';
 import {prepareModelShaders} from './boss-shader-warmup.js';
-import {createBossPreparation} from './boss-preparation.js';
+import {createBossPreparation,coverPreparation} from './boss-preparation.js';
 import {inspectPreparedEffects} from './prepared-effect-lifetime.js';
 import {setupEffectReviewSettings} from './effect-review-settings.js';
 import './preparation-review-settings.css';
@@ -289,6 +289,15 @@ const ADAPTIVE_LEVEL_KEY='moonforest-adaptive-level-v2';
 let adaptiveStoredLevel=0;try{adaptiveStoredLevel=Number(globalThis.localStorage?.getItem(ADAPTIVE_LEVEL_KEY))||0;}catch{/* storage optional */}
 const adaptivePerformance=new AdaptivePerformance({enabled:touchDevice&&!!versionRoute.edition,level:resumeAdaptiveLevel(adaptiveStoredLevel)});
 const warmAdaptiveShadows=createAdaptiveShadowWarmup();
+// 0.3 phones, map travel: the frame guard's no-shadow programs are made while the arrival picture still covers
+// the screen (adaptive-shadow-warmup.js, covered). Bounded: the job's own 1.5 s limit, 2 s here.
+async function warmAdaptiveShadowsBehindCover(){
+ if(!touchDevice||!world?.gameplayV03||!world.scene?.shadowsEnabled||!adaptivePerformance?.enabled)return;
+ const release=coverPreparation();let timer;
+ try{await Promise.race([Promise.resolve(warmAdaptiveShadows(world,true,{covered:true})),new Promise(resolve=>{timer=setTimeout(resolve,2000);})]);}
+ catch{/* optional: the guard still prepares them in play */}
+ finally{clearTimeout(timer);release();}
+}
 function effectivePlainsView(value){const cap=adaptivePerformance.settings.viewCap;return cap?Math.min(value,cap):value;}
 function applyAdaptiveShadows(){
   if(!world)return;
@@ -1831,7 +1840,7 @@ try {
       const modalOpen=townServices?.open||characterMenu?.open||hudLayout?.isOpen()||minimapTravel?.isOpen()||uiTest?.isOpen()||motionSpeedControls.isOpen()||$('#help-dialog').open||$('#summon-dialog').open||$('#boss-pattern-dialog').open||$('#character-style-dialog').open||$('#diagnostic-detail-dialog').open;
       frameLoop.setPaused(document.hidden||modalOpen||deathScreen.isOpen()||contextRecovery?.blocked===true);
       audio.setSuspended(document.hidden||modalOpen||contextRecovery?.blocked===true);
-      world.villageStreaming.active=true;await world.v03?.arrival?.();await settleWorldBehindCover();assertFrameHealthy();
+      world.villageStreaming.active=true;await world.v03?.arrival?.();await settleWorldBehindCover();await warmAdaptiveShadowsBehindCover();assertFrameHealthy();
       if(await world.riding?.finishTravel(position=>{
         const safe=safeRoadArrival(world,position,Math.max(.64,playerDimensions(actor).moveRadius),movementLimit);
         return {...safe,y:world.terrain.heightAt(safe.x,safe.z)};

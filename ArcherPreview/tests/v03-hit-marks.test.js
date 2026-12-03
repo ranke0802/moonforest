@@ -116,7 +116,7 @@ test('contact flashes take their size from the hit kind and share one pooled mes
   assert.equal(Math.fround(spec.size),m[0],kind);assert.deepEqual([m[12],m[13],m[14]],[1,2,3]);
   if(kind==='rockChip')assert.equal(spec.seconds,.44);
   else if(kind==='fracture')assert.equal(spec.seconds,.42);
-  else assert.ok(spec.seconds>=.08&&spec.seconds<=.20,kind+' has a brief bounded lifetime');
+  else assert.ok(spec.seconds>=.08&&spec.seconds<=.30,kind+' has a brief bounded lifetime');
  }
  assert.ok(FLASH_KINDS.light.size<FLASH_KINDS.heavy.size&&FLASH_KINDS.heavy.size<FLASH_KINDS.kill.size&&FLASH_KINDS.kill.size<FLASH_KINDS.starfall.size);
  assert.ok(FLASH_KINDS.echo.size<FLASH_KINDS.light.size&&FLASH_KINDS.counter.size>FLASH_KINDS.light.size);
@@ -125,10 +125,10 @@ test('contact flashes take their size from the hit kind and share one pooled mes
  assert.equal(f.fx.inspect().flashes,FLASH_CAPACITY);assert.equal(f.flash.thinInstanceCount,FLASH_CAPACITY);
  assert.equal(f.scene.meshes.length,meshes,'no mesh per flash');
  assert.deepEqual(f.frame(),{calls:1,instances:FLASH_CAPACITY},'one draw for all of them');
- f.advance(.1);
+ f.advance(FLASH_KINDS.light.seconds+.01);
  const left=f.fx.inspect().flashes;assert.ok(left>0&&left<FLASH_CAPACITY,'light ones end first');
  assert.equal(f.frame().instances,left);
- f.advance(.1);
+ f.advance(FLASH_KINDS.heavy.seconds);
  assert.equal(f.flash.isEnabled(false),false);
  assert.deepEqual(f.frame(),{calls:0,instances:0},'idle: no draws');
 });

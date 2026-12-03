@@ -81,12 +81,17 @@ async function prepareNoShadowVariants(scene,state,job,ownsScene){
 // receiving variants across the existing cooperative preparation budget.
 export function createAdaptiveShadowWarmup({now=()=>performance.now(),frame}={}){
   let state;
-  return (world,eligible)=>{
+  // covered (2026-12-03): a map arrival runs the same preparation behind its loading picture, whatever the
+  // guard's level. S23 records 2026-12-03 11:58: the guard reached its first emergency level 328 s into the
+  // page and the eight warrior variants were then compiled in play, 104-130 ms each (11 frames of 100-190 ms).
+  // The guard's own per-frame call (not eligible until then) must not cancel the arrival's run.
+  return (world,eligible,{covered=false}={})=>{
     const scene=world.scene,generation=world.toolGeneration;
     if(state?.scene!==scene||state.generation!==generation){
       state?.job?.cancel();
-      state={scene,generation,ready:new WeakSet(),effects:new WeakSet(),count:0,job:null,nextAt:0};
+      state={scene,generation,ready:new WeakSet(),effects:new WeakSet(),count:0,job:null,nextAt:0,covered:false};
     }
+    if(!covered&&state.covered)return;
     if(!eligible||!scene.shadowsEnabled){
       state.job?.cancel();
       return;
@@ -94,12 +99,12 @@ export function createAdaptiveShadowWarmup({now=()=>performance.now(),frame}={})
     if(state.job||state.count>=MAX_VARIANTS||now()<state.nextAt)return;
     const batch=state,ownsScene=()=>state===batch&&world.scene===scene&&world.toolGeneration===generation&&!scene.isDisposed&&!scene.getEngine()._contextWasLost;
     const job=createBossPreparation({scene,now,frame,timeoutMs:1500,maxBlocks:4,isCurrent:ownsScene});
-    state.job=job;
+    state.job=job;batch.covered=covered;
     return prepareNoShadowVariants(scene,batch,job,ownsScene).catch(()=>{
       // Optional preparation: ordinary material readiness still handles a
       // failed/timed-out variant when the guard actually changes level.
     }).finally(()=>{
-      batch.job=null;batch.nextAt=now()+RETRY_MS;
+      batch.job=null;batch.covered=false;batch.nextAt=now()+RETRY_MS;
     });
   };
 }

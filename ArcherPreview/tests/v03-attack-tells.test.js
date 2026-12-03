@@ -95,11 +95,25 @@ test('attack trails: one mesh, one draw while live, off when idle, setting turns
  const cues=createAttackCues({scene,encounters:()=>[foe],sound:(cue)=>sounds.push(cue),now:()=>time});
  await new Promise(r=>setTimeout(r,20));
  assert.equal(scene.meshes.length,before.meshes+1);
- let opened=false;
+ // The foe is far from the world origin: no vertex of a live trail may be anywhere but at the limb.
+ // (2026-12-03: unreached stations stayed at the origin and the ribbon's last quad crossed the map.)
+ jaw.position.set(400,1,-250);jaw.computeWorldMatrix(true);
+ const mesh=scene.getMeshByName('v03-attack-cues');
+ let opened=false,farthest=0,lit=0;
  for(let i=0;i<90;i++){
   brain.update(tellBrainDt(foe,DT),1.2);jaw.position.x+=.05;jaw.computeWorldMatrix(true);
-  cues.update();time+=DT*1000;if(cues.live)opened=true;
+  cues.update();time+=DT*1000;
+  if(!cues.live)continue;
+  opened=true;
+  const at=mesh.getVerticesData('position'),look=mesh.getVerticesData('cue'),slot=cues.inspect().slots.findIndex(Boolean);
+  for(let v=slot*24;v<slot*24+24;v++){
+   if(look[v*4]>0)lit++;
+   // Every vertex of the slot belongs to a triangle with a lit one once the trail has two stations.
+   if(lit)farthest=Math.max(farthest,Math.hypot(at[v*3]-jaw.position.x,at[v*3+1]-jaw.position.y,at[v*3+2]-jaw.position.z));
+  }
  }
+ assert.ok(lit>0,'the trail was drawn');
+ assert.ok(farthest<3,`a trail vertex ${farthest.toFixed(1)} m from the limb`);
  assert.ok(opened,'a trail followed the strike');assert.deepEqual(sounds,['wolf_alert']);
  assert.equal(cues.live,0);assert.equal(cues.inspect().enabled,false);
  setAttackTrails(false);assert.equal(values.get(ATTACK_TRAIL_KEY),'off');

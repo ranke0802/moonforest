@@ -180,3 +180,21 @@ test('a refused pin keeps the built no-shadow program instead of rebuilding it o
     assert.equal(built.length,first,'retry '+retry+' must not build them again');
   }
 });
+
+test('a map arrival warms behind its cover at any guard level, and the guard\'s idle call does not cancel it',async t=>{
+  const {engine,scene,world}=await fixture(t);
+  const before=effectKeys(engine);
+  let open,frames=0;const gate=new Promise(resolve=>{open=resolve;});
+  const update=createAdaptiveShadowWarmup({frame:()=>++frames===1?gate:tick()});
+  const run=update(world,true,{covered:true});
+  assert.ok(run instanceof Promise);
+  // main.js calls this every frame; below the emergency levels it is not eligible and used to cancel the job.
+  assert.equal(update(world,false),undefined);
+  open();await run;
+  assert.equal(newKeys(before,effectKeys(engine)).length,5,'the five no-shadow variants were made');
+  assert.equal(scene.shadowsEnabled,true);
+  // Once the arrival's run has ended the guard owns the state again.
+  assert.equal(update(world,false),undefined);
+  scene.shadowsEnabled=false;scene.render();
+  assert.equal(newKeys(before,effectKeys(engine)).length,5,'turning shadows off makes no new program');
+});

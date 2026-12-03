@@ -19,10 +19,12 @@ import {tellState} from './attack-tells.js';
 // prepared when this object is made (boot.js makes it with the hit marks, behind the loading cover).
 // Lifetime: scene-scoped like the hit marks: reset() on map leave forgets every foe; dispose() releases the
 // mesh, its geometry and material. Foes are held only by WeakMap (tracked) and by a slot while its trail lives.
-export const TRAIL=Object.freeze({lead:.14,tail:.16,fade:.2});
+export const TRAIL=Object.freeze({lead:.16,tail:.18,fade:.3});
+// Farther than this between two samples (1/60 s apart) is not a swing.
+const JUMP=3;
 export const SLOTS=4,SAMPLES=12;
 const VERTS=SLOTS*SAMPLES*2;
-const WIDTH={quadruped:.22,humanoid:.17,bear:.34};
+const WIDTH={quadruped:.36,humanoid:.3,bear:.56};
 const ALERTS={wolf:'wolf_alert','gray-wolf':'wolf_alert','stylized-wolf':'wolf_alert','wolf-3':'wolf_alert',fox:'fox_alert',boar:'boar_alert',bear:'bear_alert',goblin:'goblin_attack'};
 const LIMB_MAX=4;
 const kindOf=foe=>foe.regularWolfId??foe.kind;
@@ -66,9 +68,11 @@ const fragment=`
  void main(){
   if(caveFogHidesInk(cuePoint)||cueLook.x<=0.003)discard;
   // x: strength (age along the trail), y: across (-1..1), z: heat (1 at contact).
-  float edge=1.-abs(cueLook.y),core=smoothstep(.35,1.,edge);
-  vec3 hot=mix(vec3(1.,.46,.12),vec3(1.,.93,.74),core*cueLook.z);
-  float a=cueLook.x*(.25+.75*smoothstep(0.,.6,edge));
+  float edge=1.-abs(cueLook.y),core=smoothstep(.45,.8,edge);
+  // A toon swing: a pale solid core inside an orange-red body, so it reads on bright grass as on cave rock.
+  vec3 body=mix(vec3(.95,.24,.08),vec3(1.,.62,.2),cueLook.z);
+  vec3 hot=mix(body,vec3(1.,.96,.82),core);
+  float a=min(1.,cueLook.x*1.25)*smoothstep(0.,.22,edge);
   gl_FragColor=vec4(hot*a,a);
  }`;
 
@@ -136,6 +140,11 @@ export function createAttackCues({scene,encounters=()=>null,sound=()=>{},camera=
    if(moved[m]>moved[slot*LIMB_MAX+best])best=i;
   }
   const j=(slot*LIMB_MAX+best)*3,r=(slot*SAMPLES+head[slot])*4;
+  // A limb that jumps (a foe moved by the story, a pooled body reused) starts the trail over.
+  if(filled[slot]){
+   const l=(slot*SAMPLES+((head[slot]-1+SAMPLES)%SAMPLES))*4,dx=prev[j]-ring[l],dy=prev[j+1]-ring[l+1],dz=prev[j+2]-ring[l+2];
+   if(dx*dx+dy*dy+dz*dz>JUMP*JUMP){head[slot]=0;filled[slot]=0;}
+  }
   ring[r]=prev[j];ring[r+1]=prev[j+1];ring[r+2]=prev[j+2];ring[r+3]=clock;
   head[slot]=(head[slot]+1)%SAMPLES;if(filled[slot]<SAMPLES)filled[slot]++;
  }
@@ -147,7 +156,18 @@ export function createAttackCues({scene,encounters=()=>null,sound=()=>{},camera=
    const n=owner[slot]?filled[slot]:0;
    for(let k=0;k<SAMPLES;k++){
     const v=(slot*SAMPLES+k)*2;
-    if(k>=n||n<2){cues[v*4]=0;cues[(v+1)*4]=0;continue;}
+    if(n<2){cues[v*4]=0;cues[(v+1)*4]=0;continue;}
+    if(k>=n){
+     // Stations not reached yet sit ON the newest one, with no strength. Left where they were (the world
+     // origin, or the last trail's place) the ribbon's last quad ran from the limb to that point: a bright
+     // line across the map (2026-12-03, user: "몬스터들이 맵을 가로지르는 레이져를 쏜다").
+     const from=(slot*SAMPLES+n-1)*2;
+     for(let e=0;e<2;e++){
+      const p=(v+e)*3,f=(from+e)*3;
+      positions[p]=positions[f];positions[p+1]=positions[f+1];positions[p+2]=positions[f+2];cues[(v+e)*4]=0;
+     }
+     continue;
+    }
     // k=0 is the oldest station (the tail), k=n-1 the newest (the limb).
     const r=station(slot,n,k),rn=station(slot,n,Math.min(n-1,k+1)),rp=station(slot,n,Math.max(0,k-1));
     point.set(ring[r],ring[r+1],ring[r+2]);along.set(ring[rn]-ring[rp],ring[rn+1]-ring[rp+1],ring[rn+2]-ring[rp+2]);
