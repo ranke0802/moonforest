@@ -19,3 +19,18 @@ test('startup incurs no frame waits, and disposal while waiting cancels remainin
  const pending=(async()=>{if(work.due())await work.yield();if(cancelled)return;placed++;})();
  assert.equal(placed,0);cancelled=true;release();await pending;assert.equal(placed,0);assert.equal(work.due(),false);
 });
+test('behind a loading cover chunks are longer and give way to a task, and the frame pace returns with the cover',async()=>{
+ const {coverPreparation,COVERED_BUDGET_MS}=await import('../src/boss-preparation.js');
+ let time=0;const work=new VillageWorkBudget(()=>true,()=>false,{now:()=>time});
+ assert.equal(work.due(),false);time=3.5;assert.equal(work.due(),true,'3 ms chunks without a cover');
+ const release=coverPreparation();
+ try{
+  assert.equal(work.due(),false);time=COVERED_BUDGET_MS+.1;assert.equal(work.due(),true);
+  // No requestAnimationFrame exists here: a frame wait would throw.
+  await work.yield();assert.equal(work.due(),false);
+ }finally{release();}
+ time+=3.5;assert.equal(work.due(),true);
+ // A caller's own frame keeps its pace under a cover.
+ let frames=0;const own=new VillageWorkBudget(()=>true,()=>false,{now:()=>time,frame:async()=>{frames++;}});const again=coverPreparation();
+ try{own.due();time+=3.5;assert.equal(own.due(),true);await own.yield();assert.equal(frames,1);}finally{again();}
+});

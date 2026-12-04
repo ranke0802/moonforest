@@ -57,7 +57,7 @@ export function createLoadingView(doc=document,{clipboard=globalThis.navigator?.
   // The model stage reports no counts. With enableEstimate() the bar moves through it by how
   // long that stage took last time on this device (phase-share.js), on one timer that lives
   // only for that stage, and the time it really took is kept for the next run.
-  let estimate=null,creep=null,creepStarted=0,creepExpected=0,creepKey='card:',counted=false;
+  let estimate=null,creep=null,creepStarted=0,creepExpected=0,creepKey='card:',cardKey='card:',creepFrom=0,creepTo=1,counted=false;
   const span=()=>estimate?ESTIMATE_SPAN:PLAIN_SPAN;
   const stopCreep=measure=>{if(creep===null)return;estimate.clearInterval(creep);creep=null;if(measure)rememberPhaseMs(creepKey,estimate.now()-creepStarted,estimate.storage);};
   const startCreep=()=>{
@@ -65,7 +65,7 @@ export function createLoadingView(doc=document,{clipboard=globalThis.navigator?.
     creepStarted=estimate.now();creepExpected=expectedPhaseMs(creepKey,estimate.fallbackMs,estimate.storage);
     creep=estimate.setInterval(()=>{
       if(failed||phase!=='preparing'||counted){stopCreep(false);return;}
-      const s=span();progressTo(s.download+(s.model-s.download)*phaseShare(estimate.now()-creepStarted,creepExpected));
+      const s=span();progressTo(s.download+(s.model-s.download)*(creepFrom+(creepTo-creepFrom)*phaseShare(estimate.now()-creepStarted,creepExpected)));
     },estimate.tickMs);
   };
   // Loading artwork is decorative and never participates in scene readiness.
@@ -106,7 +106,7 @@ export function createLoadingView(doc=document,{clipboard=globalThis.navigator?.
     get shown(){return shown;},
     // onShow: called when a deferred screen comes on after all (the held picture under it goes).
     begin(character,{deferMs=0,onShow}={}){
-      stopCreep(false);counted=false;creepKey='card:'+String(character??'');cancelDeferred();
+      stopCreep(false);counted=false;creepKey=cardKey='card:'+String(character??'');creepFrom=0;creepTo=1;cancelDeferred();
       failed=false;resetError();phase='download';progress=0;overlay.classList.remove('error');
       if(deferMs>0){shown=false;const id=generation;deferred=setTimeout(()=>{deferred=null;if(id===generation&&!failed){show();onShow?.();}},deferMs);}else show();
       get('retry-load').hidden=true;get('retry-load').textContent=tr('다시 불러오기');get('loading-title').textContent=tr('불러오는 중');get('loading-text').textContent=tr('불러오는 중');modelText='';showBytes(estimate?tr('용량 확인 중'):tr('0.0 / 0.0 MB'),'pending');get('loading-progress').style.width='0%';track.setAttribute('aria-valuenow','0');
@@ -130,6 +130,20 @@ export function createLoadingView(doc=document,{clipboard=globalThis.navigator?.
       if(!current(expectedGeneration))return;phase='preparing';const s=span();progressTo(s.download);if(!modelText)showBytes('','scene');
       if(Number.isFinite(state?.completed)&&Number.isFinite(state?.total)&&state.total>0&&state.completed>=0){const total=Math.floor(state.total),completed=Math.min(total,Math.floor(state.completed));if(total>0){get('loading-text').textContent=tr(`화면 준비하는 중 (${completed}/${total})`);counted=true;stopCreep(true);progressTo(s.model+(99-s.model)*completed/total);return;}}
       get('loading-text').textContent=tr('화면 준비하는 중');startCreep();
+    },
+    // The uncounted model stretch in named parts (user, 2026-12-04: the bar stood at 38-39 % of the title, the
+    // end of one long time-driven stretch, while the map, the player and the player's shaders were prepared).
+    // stage(key,from,to): the work named `key` has begun; the bar stands at `from` of the stretch and moves
+    // toward `to` by how long this part took last time on this device. stageProgress(fraction): a part that
+    // can count its own work (the player's shader variants) moves the bar by the count.
+    stage(key,from,to,expectedGeneration){
+      if(!current(expectedGeneration)||!estimate||phase!=='preparing'||counted)return;
+      stopCreep(true);creepKey=cardKey+':'+key;creepFrom=Math.max(0,Math.min(1,from));creepTo=Math.max(creepFrom,Math.min(1,to));
+      const s=span();progressTo(s.download+(s.model-s.download)*creepFrom);startCreep();
+    },
+    stageProgress(fraction,expectedGeneration){
+      if(!current(expectedGeneration)||!estimate||phase!=='preparing'||counted||!(fraction>=0))return;
+      const s=span();progressTo(s.download+(s.model-s.download)*(creepFrom+(creepTo-creepFrom)*Math.min(1,fraction)));
     },
     modelBytes(state,expectedGeneration){
       if(!current(expectedGeneration)||!estimate||phase!=='preparing'||!state.total)return;

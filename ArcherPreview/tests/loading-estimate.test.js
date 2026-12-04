@@ -89,3 +89,30 @@ test('a lump of finished work is run up to, not leapt to (glide)',()=>{
  for(let i=0;i<200;i++){clock+=16;p.update({});}assert.ok(Math.abs(p.ratio-.49)<1e-9,'and it arrives');
  p.download(null);assert.equal(p.update({ready:true,pending:0,quietTime:1.2}).ratio,1,'the end is never held back');
 });
+
+test('named parts of the model stretch: each begins where it says, moves by its own time and never stands at the end of one long stretch',()=>{
+ const f=fixture();f.view.enableEstimate(f.options);const g=f.view.begin('warrior-v3');
+ f.view.download({complete:true},g);f.view.preparing(undefined,g);
+ // 35 % (download end) .. 80 % (counted stage): a 45-point stretch.
+ f.view.stage('map',0,.2,g);assert.equal(f.width(),35);
+ f.pass(60000);assert.ok(f.width()<35+45*.2&&f.width()>35+45*.2*.98,'a part that runs long waits just under its own end: '+f.width());
+ f.view.stage('world',.2,.4,g);assert.equal(f.width(),44);
+ f.view.stage('shaders',.45,.8,g);assert.equal(f.width(),35+45*.45);
+ // Counted inside the part.
+ f.view.stageProgress(.5,g);assert.ok(Math.abs(f.width()-(35+45*.625))<1e-9);
+ f.view.stageProgress(.2,g);assert.ok(Math.abs(f.width()-(35+45*.625))<1e-9,'never back');
+ f.view.stageProgress(1,g);assert.ok(Math.abs(f.width()-(35+45*.8))<1e-9);
+ f.view.stage('effects',.8,1,g);f.pass(2500);assert.ok(f.width()>35+45*.8&&f.width()<80);
+ // The counted stage ends the parts; a late stage call changes nothing.
+ f.view.preparing({completed:1,total:2},g);const counted=f.width();assert.ok(Math.abs(counted-89.5)<1e-9);
+ f.view.stage('late',0,1,g);f.view.stageProgress(1,g);f.pass(5000);assert.equal(f.width(),counted);assert.equal(f.timers.length,0);
+ // Each part's time is kept under its own name; the 60 s part is within the kept range.
+ const kept=JSON.parse(f.storage.map.get('moonforest:phasetimes:v1'));
+ assert.equal(kept['card:warrior-v3:map'],60000);assert.equal(kept['card:warrior-v3:effects'],2500);assert.equal(kept['card:warrior-v3'],undefined);
+});
+test('parts are ignored without the estimate (0.2) and for a stale generation',()=>{
+ const f=fixture();const g=f.view.begin('warrior-v3');f.view.download({complete:true},g);f.view.preparing(undefined,g);const at=f.width();
+ f.view.stage('map',.5,1,g);f.view.stageProgress(1,g);assert.equal(f.width(),at);
+ const e=fixture();e.view.enableEstimate(e.options);const old=e.view.begin('warrior-v3');const now=e.view.begin('warrior-v3');
+ e.view.download({complete:true},now);e.view.preparing(undefined,now);e.view.stage('map',.5,1,old);assert.equal(e.width(),35);
+});

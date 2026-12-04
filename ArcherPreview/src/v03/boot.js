@@ -62,6 +62,7 @@ import {createRunTrail} from './run-trail.js';
 import {createLoadTrace} from './load-trace.js';
 import {createDrawingProgress,drawStage} from './drawing-veil.js';
 import {expectedPhaseMs,rememberPhaseMs} from '../phase-share.js';
+import {coverPreparation} from '../boss-preparation.js';
 import {setMonsterCombatLeashScale} from '../monster-territory.js';
 import {setHitScale} from '../hit-scale.js';
 import {LANGUAGES,readLanguage,writeLanguage,useLanguage,startLanguage,language,t,tr,cloneChapter,localizeChapter,translateTree} from './i18n.js';
@@ -323,7 +324,12 @@ export function setupV03(api){
  const SCREEN_SCORE=Object.freeze({boot:'elena_saint',title:'elena_saint',resume:'elena_saint',opening:'forest'});
  // The new music set has its own tracks for these screens (bgm.js V03_SCREEN_SCORE); the names here are the earlier set's.
  const scoreOf=value=>screenScore(value,SCREEN_SCORE[value]??null);
- const screen=value=>{state.screen=value;if(value==='play')prologueVoice.release();trail.mark(value);if(value==='title')loadTrace.mark('title:screen');else if(value!=='boot')loadTrace.abandon();html.dataset.v03Screen=value;if(value!=='title')delete html.dataset.v03Veil;try{api.setScore?.(scoreOf(value));api.setSfxMuted?.(value==='boot'||value==='title'||value==='resume');}catch{}};
+ // The black title covers the world until it is revealed: preparation behind it does not wait for frames
+ // (boss-preparation.js coverPreparation; ?loadfast=0 keeps the frame pace). Let go at the reveal, on any
+ // other screen, on failure and on dispose.
+ let releaseTitleCover=(()=>{try{return new URLSearchParams(view?.location?.search??'').get('loadfast')==='0';}catch{return false;}})()?null:coverPreparation();
+ const uncoverTitle=()=>{releaseTitleCover?.();releaseTitleCover=null;};
+ const screen=value=>{state.screen=value;if(value!=='boot'&&value!=='title')uncoverTitle();if(value==='play')prologueVoice.release();trail.mark(value);if(value==='title')loadTrace.mark('title:screen');else if(value!=='boot')loadTrace.abandon();html.dataset.v03Screen=value;if(value!=='title')delete html.dataset.v03Veil;try{api.setScore?.(scoreOf(value));api.setSfxMuted?.(value==='boot'||value==='title'||value==='resume');}catch{}};
  const questTitle=id=>content.QUESTS?.find(quest=>quest.id===(LEGACY_TITLE_IDS[id]??id))?.title;
  // Records written before keys were saved carry Korean text only: map it back.
  const describe=meta=>{
@@ -892,6 +898,7 @@ export function setupV03(api){
  // A loading/frame failure owns the screen: its retry UI must be reachable.
  // The frame loop is paused in that state, so the loading card is watched too.
  function fail(){
+  uncoverTitle();
   if(state.failed||state.disposed)return;
   state.failed=true;openingAttempt?.abort();cancelTap?.();endEarlyLine();stopAttract();title.hide();opening.cancel();splash?.remove?.();input?.setSuspended(false);screen('failed');
  }
@@ -995,6 +1002,8 @@ export function setupV03(api){
    const rank=swordWaveStats(waveLevel()),list=battle?.encounters;
    return rank&&list?list[nearestWaveTargetIndex(list,position.x,position.z,rank.range)]??null:null;
   },
+  // The black title before its reveal: nothing of the world is on screen (the frame guard does not sample it).
+  get covered(){return state.screen==='boot'||state.screen==='title'&&!state.revealed;},
   get stageHidden(){return (state.screen==='opening'||state.screen==='resume')&&opening.covering;},
   // The simulation is frozen while the prologue covers the stage.
   // Dialogue no longer stops the world (2026-11-20, user: the player and the NPC
@@ -1106,7 +1115,7 @@ export function setupV03(api){
     if(state.sceneShown&&!state.revealed){
      state.prepareTime+=dt;
      state.quietTime=!state.summoning&&!(s.pending>0)?state.quietTime+dt:0;
-     if(state.quietTime>=REVEAL_QUIET||state.prepareTime>=REVEAL_LIMIT){state.revealed=true;title.setSceneReady(true);loadTrace.finish(api.loadTraceContext?.()??null);const took=drawing.measured;rememberPhaseMs('title:start',took.start*1000);rememberPhaseMs('title:pending',took.pending*1000);}
+     if(state.quietTime>=REVEAL_QUIET||state.prepareTime>=REVEAL_LIMIT){state.revealed=true;title.setSceneReady(true);loadTrace.finish(api.loadTraceContext?.()??null);uncoverTitle();const took=drawing.measured;rememberPhaseMs('title:start',took.start*1000);rememberPhaseMs('title:pending',took.pending*1000);}
     }
     if(!state.revealed){drawInput.dt=dt;drawInput.ready=state.sceneShown;drawInput.pending=s.pending??0;drawInput.summoning=state.summoning;drawInput.quietTime=state.quietTime;drawInput.prepareTime=state.prepareTime;showProgress(drawing.update(drawInput));}
     if(state.attract&&s.ready)try{driveAttract(dt);}catch(error){console.warn('[MoonForest 0.3] title battle stopped',error);stopAttract();}
@@ -1149,6 +1158,6 @@ export function setupV03(api){
    foes:()=>(battle.encounters??[]).map(foe=>({kind:foe.summonKind??foe.kind,active:!!foe.active,hp:Math.round(foe.brain?.hp??0),x:+(foe.actor?.position.x??0).toFixed(1),z:+(foe.actor?.position.z??0).toFixed(1)})),
   },
   inspect:()=>({story:story.inspect(),combat:combatTarget.inspect(),feel:combatFeel.inspect(),chain:lightChain?.inspect()??null,screen:state.screen,attract:state.attract,slot:save.slot,intent:save.intent,playSeconds:Math.floor(state.playSeconds),worldStarted:state.worldStarted}),
-  dispose(){if(state.disposed)return;state.disposed=true;if(battle?.combat)battle.combat.isParryRiposte=null;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();loadTrace.dispose();disposeAccessibility();audioMix.dispose();staleBuild.dispose();bgm.dispose();greatAttackFx?.dispose();greatAttackFx=null;attackCues?.dispose();attackCues=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();cape?.dispose();cape=null;liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();loadingWait?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
+  dispose(){if(state.disposed)return;state.disposed=true;uncoverTitle();if(battle?.combat)battle.combat.isParryRiposte=null;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();loadTrace.dispose();disposeAccessibility();audioMix.dispose();staleBuild.dispose();bgm.dispose();greatAttackFx?.dispose();greatAttackFx=null;attackCues?.dispose();attackCues=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();cape?.dispose();cape=null;liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();loadingWait?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
  };
 }

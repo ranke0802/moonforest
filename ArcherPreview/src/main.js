@@ -194,6 +194,9 @@ const longTaskLog=versionRoute.edition?createLongTaskLog():null;
 const cinematicAuthoringPreview=releaseEnabled&&new URLSearchParams(location.search).get('cinematicPreview')==='1';
 const uiRoute=uiTestRoute(versionRoute.url),uiTestEnabled=uiRoute.enabled;
 if(uiRoute.url.href!==location.href)history.replaceState(null,'',uiRoute.url);
+// 0.3: while a loading card covers the screen, preparation does not wait for frames (boss-preparation.js
+// coverPreparation) and a slow frame is not drawn back to back. ?loadfast=0 turns both off.
+const loadFast=!!versionRoute.edition&&new URLSearchParams(location.search).get('loadfast')!=='0';
 if(versionRoute.edition)loadingView.enableEstimate(); // 0.3: the model stage moves the bar too (phase-share.js)
 // 0.3 (user, 2026-11-21): monsters may use the road out of the village, the strip the player walks
 // (map-travel.js), instead of stopping at the village circle.
@@ -1005,6 +1008,11 @@ async function loadCharacter() {
   input?.reset(); cancelAttackInput();
   $('#attack-button').classList.remove('is-charging');
   training.setSelected(null); projectiles.clear();
+  const releaseLoadCover=loadFast?coverPreparation():null;
+  // 0.3 loading card: when drawing the half-built scene behind it took long, the next draws wait three times
+  // that long (0.4 s at most), so the loading work gets the thread. A quick frame changes nothing.
+  // Kept on world like frameWorkState (two numbers); render() and the frame loop read it.
+  if(loadFast){const draw=world.coveredDraw??={until:0,start:0};draw.until=0;draw.start=0;}
   try {
     await initializeResourceCache();loadMark('load:cache-ready');
     if(villageReview)await villageReview.startLoad();
@@ -1022,7 +1030,7 @@ async function loadCharacter() {
     loadDiagnostics.phase('download');loadMark('load:download');
     if(isVillage()&&!villageReviewEnabled)config=await prepareStartupResources(world,manifestUrl,s=>{loadingView.download(s,loadingGeneration);loadDiagnostics.download(s);},s=>loadingView.stream(s),versionRoute.edition?{onModelPlan:plan=>{modelBytes=plan;}}:undefined);
     else {const response=await fetch(manifestUrl,{cache:'no-cache'});if(!response.ok)throw new Error('캐릭터 설정 파일을 불러오지 못했습니다.');config=await response.json();}
-    loadDiagnostics.phase('model');loadMark('load:model');loadingView.preparing(undefined,loadingGeneration);
+    loadDiagnostics.phase('model');loadMark('load:model');loadingView.preparing(undefined,loadingGeneration);loadingView.stage('map',0,.2,loadingGeneration);
     const modelReady=resources=>{
       modelBytes.finish(resources);
       loadingView.modelBytes(modelBytes,loadingGeneration);
@@ -1030,14 +1038,14 @@ async function loadCharacter() {
     if(modelBytes)loadingView.modelBytes(modelBytes,loadingGeneration);
     const skyReady=world.cave?Promise.resolve():world.sky.load(new URL(`${import.meta.env.BASE_URL}assets/sky.json`, location.href));
     if(isVillage()){
-      await loadVillage(world,modelBytes?{onInitialModelReady:modelReady}:undefined);loadMark('load:map-ready');
-      await world.loadAuthoredMap?.();
-      world.destruction?.enter();
+      await loadVillage(world,modelBytes?{onInitialModelReady:modelReady}:undefined);loadMark('load:map-ready');loadingView.stage('world',.2,.4,loadingGeneration);
+      await world.loadAuthoredMap?.();loadMark('load:authored-map');
+      world.destruction?.enter();loadMark('load:world-entered');
       // 0.3 has no practice scarecrow (user, 2026-11-29): its model is not loaded either.
       if(!world.gameplayV03)await loadVillageTrainingTarget(world,training);
     }
     else await loadTrainingGround(world,training);
-    await migrateCachedGlb(config, manifestUrl);
+    await migrateCachedGlb(config, manifestUrl);loadMark('load:cache-migrated');
     const modelUrl = new URL(config.model, manifestUrl);
     const rootUrl = new URL('.', modelUrl).href;
     meleeAim?.reset();meleeAim=null;jumpPose?.dispose();jumpPose=null;jumpSurfaces?.reset();jumpSurfaces=world.playerJumpSurfaces=null;footDust?.dispose();footDust=null;setPlayerGuardLift(0);swordTrail?.clear();if (animator) animator.dispose();
@@ -1045,7 +1053,7 @@ async function loadCharacter() {
     if (container) { for (const mesh of container.meshes) world.shadows.removeShadowCaster(mesh, false); container.dispose(); }
     boss?.combat?.v02Impact?.reset();
     if (actor) actor.dispose();
-    loadMark('load:player-file');
+    loadMark('load:player-file');loadingView.stage('player',.4,.45,loadingGeneration);
     container = await SceneLoader.LoadAssetContainerAsync(rootUrl, modelUrl.pathname.split('/').pop() + modelUrl.search, world.scene, null, modelUrl.pathname.endsWith('.gltf') ? '.gltf' : '.glb');
     container.addAllToScene();loadMark('load:player-ready');
     if(modelBytes)modelReady(config.resources);
@@ -1181,13 +1189,13 @@ async function loadCharacter() {
     // 0.3: after M08 Vivian has taken Elena; she no longer waits in the cave (elena-fight.js).
     if(isCave()&&world.v03?.elenaResidentWanted?.()!==false){const phase=world.v03?.elenaRetryPhase?.()??1;await boss.activateResident(actor,phase===2?{reset:true,phase:2}:undefined);}
     await prepareElenaReview();world.authoredPlacements?.update(0,actor);
-    loadDiagnostics.phase('screen');loadMark('load:screen');
+    loadDiagnostics.phase('screen');loadMark('load:screen');loadingView.stage('shaders',.45,.8,loadingGeneration);
     const preparedPlayer=container,preparedGeneration=world.toolGeneration;
-    await prepareModelShaders(preparedPlayer,{preparation:createBossPreparation({scene:world.scene,isCurrent:()=>container===preparedPlayer&&world.toolGeneration===preparedGeneration&&!world.scene.isDisposed}),shadows:world.shadows});
-    loadMark('load:player-shaders');
+    await prepareModelShaders(preparedPlayer,{onProgress:(done,total)=>loadingView.stageProgress(done/total,loadingGeneration),preparation:createBossPreparation({scene:world.scene,isCurrent:()=>container===preparedPlayer&&world.toolGeneration===preparedGeneration&&!world.scene.isDisposed}),shadows:world.shadows});
+    loadMark('load:player-shaders');loadingView.stage('effects',.8,1,loadingGeneration);
     // Keep the loading artwork through shader readiness and the first correctly
     // configured character/UI frame. Do not expose the legacy default scene.
-    assertFrameHealthy();updatePlainsBoundaryAtmosphere(world,actor.position,true);syncCaveFog(true);world.scene.render();await chapterQuests?.prepareEffects();await world.goldLootView?.prepare();await townServices?.prepareDrops?.();await preloadMapMonsters();await waitForSceneReady(world.scene,{onProgress:progress=>{assertFrameHealthy();loadingView.preparing(progress,loadingGeneration);}});
+    assertFrameHealthy();updatePlainsBoundaryAtmosphere(world,actor.position,true);syncCaveFog(true);world.scene.render();await chapterQuests?.prepareEffects();await world.goldLootView?.prepare();await townServices?.prepareDrops?.();loadMark('load:effects-ready');await preloadMapMonsters();loadMark('load:monsters-ready');await waitForSceneReady(world.scene,{onProgress:progress=>{assertFrameHealthy();loadingView.preparing(progress,loadingGeneration);}});
     loadMark('load:scene-ready');
     assertFrameHealthy();world.scene.render();ready=true;audio.setEnvironment(character);updateButtons();render(0);
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
@@ -1210,7 +1218,7 @@ async function loadCharacter() {
     equipment?.dispose(); equipment = null;
     if (container) container.dispose(); container = null;
     updateButtons();
-  } finally { loadingAsset = false; $('#character-select').disabled = false;if(ready){world.storyboardEvents?.emit('map-enter',{mapId:world.mapId});if(!world.storyboardOpening&&!world.storyboardGameStarted){world.storyboardGameStarted=true;world.storyboardEvents?.emit('game-start',{mapId:world.mapId});}mapTransition?.recover();reconcilePlayback();world.developmentCinema?.notifyReady();world.developmentEditor?.notifyReady?.();world.authoringNavigation?.notifyReady();} }
+  } finally { releaseLoadCover?.();loadingAsset = false; $('#character-select').disabled = false;if(ready){world.storyboardEvents?.emit('map-enter',{mapId:world.mapId});if(!world.storyboardOpening&&!world.storyboardGameStarted){world.storyboardGameStarted=true;world.storyboardEvents?.emit('game-start',{mapId:world.mapId});}mapTransition?.recover();reconcilePlayback();world.developmentCinema?.notifyReady();world.developmentEditor?.notifyReady?.();world.authoringNavigation?.notifyReady();} }
 }
 
 async function retryLoading(){
@@ -1349,6 +1357,7 @@ function render(dt) {
   if(!simulateFrame){world.plainsDecor?.updateLeaves(0,null,false);world.sceneryStrikes?.clear();}
   if(!simulateFrame||!ready||loadingAsset||mapTransition?.busy)boss?.combat?.passiveRecovery?.reset();
   if(!simulateFrame&&world.v03?.stageHidden&&(coveredFrames=(coveredFrames+1)%12)!==0)return;
+  if(world.coveredDraw&&loadingAsset&&!ready){const at=performance.now();if(at<world.coveredDraw.until)return;world.coveredDraw.start=at;}
   if(!simulateFrame){syncCameraFocus(0);world.caveCamera?.beginFrame();syncCaveFog();world.scene.render(!world.caveCamera?.applied);screenProjection.beginFrame();updateStaminaNotice();updateHealthBars();goldLootView.project(screenProjection);world.caveCamera?.endFrame();return;}
   const framePreludeStart=frameDiagnostics.mark();
   elapsed += dt;
@@ -1953,7 +1962,7 @@ try {
     if(characterMenuOpening||characterMenu?.open)return;
     const firstCollectedFrame=frameDiagnostics.beginFrame((ready||!!world.toolLease?.active)&&!loadingAsset&&frameLoop.running,engine.maxFPS);
     if(frameDiagnostics.collecting)shaderBirths.beginFrame(firstCollectedFrame);
-    if(adaptivePerformance.sample(frameLoop.intervalMs||dt*1000,{active:ready&&!loadingAsset&&!mapTransition?.busy&&frameLoop.running&&!document.hidden,targetMs:1000/Math.min(engine.maxFPS||60,60),workMs:frameLoop.workMs??undefined}))applyAdaptivePerformance();
+    if(adaptivePerformance.sample(frameLoop.intervalMs||dt*1000,{active:ready&&!loadingAsset&&!mapTransition?.busy&&frameLoop.running&&!document.hidden&&!world.v03?.covered,targetMs:1000/Math.min(engine.maxFPS||60,60),workMs:frameLoop.workMs??undefined}))applyAdaptivePerformance();
     if(adaptivePerformance.enabled&&world.gameplayV03)warmAdaptiveShadows(world,ready&&!loadingAsset&&!mapTransition?.busy&&frameLoop.running&&!document.hidden&&world.v03?.playing&&adaptivePerformance.settings.emergency&&adaptivePerformance.settings.shadows&&!boss.combatCount);
     // 0.3: files of the map behind the nearest road, fetched on approach. Owned by this world
     // (v03/next-map-prefetch.js); travel cancels it beside its own downloads.
@@ -1966,6 +1975,7 @@ try {
       frameLoop.failed=true;frameLoop.setPaused(true);input.reset();cancelAttackInput();audio.setSuspended(true);updateButtons();
       console.error('[Game frame]',error);loadingView.fail('게임 실행이 중단되었습니다','다시 불러오기를 눌러 주세요. '+frameFailure.message,{error,phase:'frame'});
     }finally{
+      if(world.coveredDraw?.start){const draw=world.coveredDraw,end=performance.now(),took=end-draw.start;draw.start=0;draw.until=took>24?end+Math.min(400,took*3):0;}
       world.caveCamera?.endFrame();
       if(frameDiagnostics.collecting){
         shaderBirths.endFrame();

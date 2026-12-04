@@ -56,3 +56,20 @@ test('cancelling an owned frame releases both its rAF and fallback/check timers 
   }finally{globalThis.requestAnimationFrame=before.request;globalThis.cancelAnimationFrame=before.cancel;globalThis.setTimeout=before.set;globalThis.clearTimeout=before.clear;}
   await assert.rejects(pending,{name:'AbortError'});
 });
+
+test('behind a cover every variant is asked for before any is waited for, and progress is counted',async()=>{
+ // Two programs that each need three reads before they are ready: asked one at a time the second
+ // is first seen after the first is done; ahead, both are compiling before either is waited for.
+ for(const ahead of [false,true]){
+  const order=[],progress=[],left={a:3,b:3};
+  const mesh=name=>({name,metadata:{moonforestOutline:true},visibility:1,getTotalVertices:()=>3,material:{isReady(m){order.push(m.name);return --left[m.name]<=0;}}});
+  await prepareBossShaders({meshes:[mesh('a'),mesh('b')]},{ahead,onProgress:(done,total)=>progress.push(done+'/'+total),preparation:createBossPreparation({frame:async()=>{},now:()=>0})});
+  assert.deepEqual(order.slice(0,2),ahead?['a','b']:['a','a']);
+  assert.deepEqual(progress,['0/2','1/2','2/2']);
+ }
+});
+test('without a cover and without a progress listener no extra read runs',async()=>{
+ let reads=0;const mesh={metadata:{moonforestOutline:true},getTotalVertices:()=>3,material:{isReady(){reads++;return true;}}};
+ await prepareBossShaders({meshes:[mesh]},{frame:async()=>{}});
+ assert.equal(reads,1);
+});
