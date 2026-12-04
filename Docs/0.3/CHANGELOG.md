@@ -1,5 +1,16 @@
 # 0.3 변경 기록
 
+## 2026-12-04 · 0.3 전체 기기에서 4096 텍스처를 쓰지 않는다 (Fable, 사용자 18:14·18:15·18:22)
+
+- 근거: 내장 GPU 기록에서 4096 텍스처(장당 그래픽 메모리 21.3MB) 5장이 타이틀에 올라가고, 텍스처를 올리는 자리에서 0.3~0.8초씩 멈춤이 반복됐다. 사용자 결정: 내장 그래픽만이 아니라 모든 기기에서 2K로, 실제 플레이 맵까지.
+- 배치물 고해상도 승격(`mobile-texture-policy.js`의 `sceneryHighTextureProfile`, `maxSize` 2048): 0.3에서는 4096을 승격하지 않는다. 가까운 모델이 이미 2048이면 승격 없음, 더 작으면 폰용 2K 파생 파일. 마을 10·대평원 8·숲 7·동굴 23·외곽 2개 자산의 4096 `highTextures`가 대상.
+- 건물 5종: "건물 텍스처" 설정을 0.3에서 표준(2K)으로 고정하고 항목을 숨긴다(`building-texture-settings.js`의 `fixed`).
+- 마을 진입로: 폰이 쓰던 2048 외관 모델을 모든 0.3 기기가 쓴다(`village-lod.js`, `startup-file-sizes.js`). 4096 아틀라스(10.7MB)는 받지 않는다.
+- 우두머리 늑대(타이틀 늑대 포함): 원본에서 맨 위 밉 단계만 뺀 2048 파일 추가(`BOSS_2K_TEXTURES`, `texture-replacements.json`의 `boss-2k`, 11.3MB → 3.9MB). `?monstertex=4k`가 몬스터와 함께 되돌린다.
+- 남은 4096: 엘레나·애도하는 엘레나(ETC1S라 이 스크립트로 못 줄임 — 사용자 PC의 `ktx`로 재인코딩 필요), 주인공 4K(설정 선택, 기본 2K), iOS 주인공 아틀라스.
+- 확인: `tests/mobile-scenery-textures.test.js`(정책·외관·보스 파일·설정 고정), `v03-village-exterior-texture`(두 기기 모두 2K 외관만 요청), CI 목록. 화면·메모리·로딩 시간은 미측정.
+- 이 환경에서 원래 실패하는 테스트(변경 전후 동일, CI 목록 밖): `approved-scenery-budgets`, `monster-forest-mobile` 4건, `scenery-screening` 1건, `village-demand` 1건.
+
 ## 2026-12-04 · 첫 접속: 배치물 파일 일괄 내려받기, 계측의 동기 호출 끄기 (Fable, 사용자 17:43 기록)
 
 - 배포본 `575d817c` 내장 GPU 기록(셸 경유, 완전 첫 접속 / 새 탭 재접속): 메뉴까지 35.1초 / 17.8초. 마지막 구간(`title:world-ready → menu:shown`) 8.7초 / 5.5초, 둘 다 `quiet`로 끝남(30초는 재현되지 않음).

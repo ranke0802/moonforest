@@ -58,3 +58,63 @@ test('every published mobile tier stays within 2K and references exact bounded K
  }
  assert.ok(count>0,'packed mobile color tiers must be present');
 });
+
+test('0.3 cap: with a 2048 limit nothing wider is promoted on any device, and other editions are unchanged',()=>{
+ const lods=size=>[{level:0,textureSize:size},{level:1,textureSize:size/2}];
+ const wagon={category:'prop',lods:lods(1024),highTextures:profile(4096),mobileHighTextures:profile(2048)};
+ const oak={category:'tree',lods:lods(2048),highTextures:profile(4096),mobileHighTextures:profile(2048)};
+ // No limit (0.2): as before.
+ assert.equal(sceneryHighTextureProfile('wagon',wagon,false),wagon.highTextures);assert.equal(sceneryHighTextureProfile('wagon',wagon,true),wagon.mobileHighTextures);
+ // Desktop under the limit: the derived 2K file where the near texture is smaller, nothing where it already is 2K.
+ assert.equal(sceneryHighTextureProfile('wagon',wagon,false,undefined,'wagon',2048),wagon.mobileHighTextures);
+ assert.equal(sceneryHighTextureProfile('oak',oak,false,undefined,'oak',2048),null);
+ // Phones keep their derived file (their near model is the smaller one).
+ assert.equal(sceneryHighTextureProfile('oak',oak,true,undefined,'oak',2048),oak.mobileHighTextures);
+ // Protected scenery and scenery without a derived file: the 4096 original is not promoted; a 2048 original is.
+ for(const [id,category] of [['village-approach','landmark'],['home','building']]){const c={...wagon,category};for(const touch of [false,true])assert.equal(sceneryHighTextureProfile(id,c,touch,undefined,id,2048),null);}
+ const plain={category:'prop',lods:lods(1024),highTextures:profile(4096)};assert.equal(sceneryHighTextureProfile('rock',plain,false,undefined,'rock',2048),null);
+ const small={category:'prop',lods:lods(1024),highTextures:profile(2048)};assert.equal(sceneryHighTextureProfile('rock',small,false,undefined,'rock',2048),small.highTextures);
+ // The building setting: 'high' behaves as 'standard' under the limit (no 4096), on both kinds of device.
+ const house={category:'building',lods:[{level:0,textureSize:2048,resources:['./content/near.ktx2']}],highTextures:profile(4096)};
+ assert.equal(sceneryHighTextureProfile('house-01-cottage',house,false,'high','house-01-cottage',2048),null);
+ assert.deepEqual(sceneryHighTextureProfile('house-01-cottage',house,true,'high','house-01-cottage',2048),sceneryHighTextureProfile('house-01-cottage',house,true,'standard','house-01-cottage'));
+ assert.equal(sceneryHighTextureProfile('house-01-cottage',house,false,'high','house-01-cottage'),house.highTextures);
+ // Wired to the edition, and scenery without a profile is not a candidate.
+ const source=readFileSync(new URL('../src/village-texture-streaming.js',import.meta.url),'utf8');
+ assert.ok(source.includes("this.world?.gameplayV03?2048:Infinity"));assert.ok(source.includes("if(this.world.gameplayV03&&!this.profile(record.placement.asset))continue;"));
+});
+
+test('0.3: the 2048 village exterior, the trimmed boss texture and the fixed building setting reach every device',async()=>{
+ const {villageLodSources}=await import('../src/village-lod.js'),{startupFileSizes}=await import('../src/startup-file-sizes.js');
+ const {BOSS_2K_TEXTURES,MONSTER_2K_TEXTURES}=await import('../src/texture-replacements.js'),{trimTopLevel}=await import('../scripts/trim-ktx2-top-level.mjs');
+ const {setupBuildingTextureSettings}=await import('../src/building-texture-settings.js'),{createHash}=await import('node:crypto');
+ const assets=new URL('../public/assets/',import.meta.url),read=name=>JSON.parse(readFileSync(new URL(name,assets),'utf8'));
+ const exterior=read('v03-mobile-village-exterior.json'),approach=read('great-plains.json').assets['village-approach'];
+ assert.equal(approach.lods[0].textureSize,4096);assert.equal(exterior.level.textureSize,2048);
+ for(const touch of [false,true]){
+  // 0.3: no level of the approach keeps the 4096 model; other editions are as before.
+  const levels=villageLodSources(approach,touch,true);
+  assert.ok(levels.every(level=>level.model===exterior.level.model&&level.textureSize===2048),'0.3 touch='+touch);
+  assert.ok(levels.every(level=>!level.resources.some(path=>approach.lods[0].resources.includes(path)&&path.endsWith('.ktx2'))));
+  assert.ok(villageLodSources(approach,touch,false).every(level=>level.model===exterior.sourceModel));
+  const sizes=startupFileSizes({a:1},{edition:true,mobile:touch,usesPlayer2k:false});
+  for(const [file,bytes] of Object.entries(exterior.extraFileSizes)){assert.equal(sizes[file],bytes);assert.equal(readFileSync(new URL('content/'+file,assets)).length,bytes);}
+ }
+ const plain={a:1};assert.equal(startupFileSizes(plain,{edition:false,mobile:true,usesPlayer2k:false}),plain);
+ // The boss tier: published beside the monster tier, each file its original without the top level.
+ const manifest=read('texture-replacements.json');
+ assert.deepEqual(manifest.tiers['boss-2k'],Object.fromEntries(Object.entries(BOSS_2K_TEXTURES).map(([from,to])=>[from,'./content/'+to])));
+ for(const [from,to] of Object.entries(BOSS_2K_TEXTURES)){
+  assert.ok(!Object.hasOwn(MONSTER_2K_TEXTURES,from));assert.ok(readFileSync(new URL('alpha-wolf.json',assets),'utf8').includes(from));
+  const original=readFileSync(new URL('content/'+from,assets)),small=readFileSync(new URL('content/'+to,assets));
+  assert.equal(createHash('sha256').update(small).digest('hex'),to.slice(0,64));assert.ok(trimTopLevel(original).bytes.equals(small));
+  assert.equal(original.readUInt32LE(20),4096);assert.equal(small.readUInt32LE(20),2048);assert.equal(small.readUInt32LE(24),2048);
+ }
+ const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+ assert.ok(main.includes("setTextureTier({...(useMonster2k?MONSTER_2K_TEXTURES:{}),...(useMonster2k?BOSS_2K_TEXTURES:{}),...smith});"));
+ assert.ok(main.includes("storage:equipmentStorage,fixed:'standard'}"));
+ // The building control: fixed to standard, nothing added to the page, a stored 'high' is not read.
+ let appended=0;const host={ownerDocument:{createElement(){throw new Error('no control is built');}},append(){appended++;}};
+ const fixed=setupBuildingTextureSettings({host,storage:{getItem:()=>'high',setItem(){throw new Error('nothing is stored');}},fixed:'standard'});
+ assert.equal(fixed.value,'standard');assert.equal(appended,0);const off=fixed.subscribe(()=>{throw new Error('never changes');});off();fixed.dispose();
+});

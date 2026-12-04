@@ -37,6 +37,12 @@ export const MONSTER_2K_TEXTURES=Object.freeze({
  '0687ad19cadfb59cff676af8a8c681a62359761adf8d8bf96cbb8d62ace21e7a.ktx2':'94f4ef62245cfd185d7e1d30b7252a502455eacad91ca229ae325067c7ff96e4.ktx2',// fox
  '577c85721044a7d3e6b58201094e1311ce0b8bc7a782bafadec473dc2df796e2.ktx2':'a95c49e4f5ef086012dc74bbed5a809e89bb82cd6f02a270a7eca5abb40f9b0f.ktx2',// boar
 });
+// 0.3, 2026-12-04 (user: 2K for everything, on every device — the 4096 level cost 21 MB of graphics memory a
+// texture and its upload stalled integrated graphics): the same trim for a boss that kept 4K until now.
+// Elena and Mourning Elena are ETC1S (one shared codebook): they need a re-encode and are not here yet.
+export const BOSS_2K_TEXTURES=Object.freeze({
+ '445fbd01f773332c1b5a01bf2381ddd417b3c49fd3358c093d6807b2a50f819a.ktx2':'1281a769f1171b4c150ec594b329d1a50c6ef69143a7a184ffe8ba6d1f88e5e1.ktx2',// alpha wolf (also the title's wolf)
+});
 let tier=null;
 export function setTextureTier(map){tier=map&&typeof map==='object'?map:null;}
 

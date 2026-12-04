@@ -62,7 +62,8 @@ for(const touchDevice of [true,false]){
     const camera=new ArcRotateCamera('exterior',1,1.1,20,new Vector3(p.x,greatPlainsHeight(p.x,p.z)+3,p.z),scene);
     const world={scene,camera,placements:[p],terrain:{heightAt:greatPlainsHeight},mapId:'great-plains',
       environmentManifest:'great-plains',groundManifest:'great-plains-ground',plains:true,gameplayV03:true,touchDevice};
-    const chosen=touchDevice?small:full, unused=touchDevice?full:small;
+    // Every 0.3 device takes the 2048 exterior since 2026-12-04 (user: nothing above 2K); the 4096 atlas is never requested.
+    const chosen=small, unused=full;
     for(let visit=0;visit<2;visit++){
       await prepareMapResources(world,new URL(root));
       const {assets,resources,records}=world.villagePrepared;

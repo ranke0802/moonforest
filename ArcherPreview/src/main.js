@@ -135,7 +135,7 @@ import {createFrameDiagnostics,mapStreamSnapshot} from './frame-diagnostics.js';
 import {readRendererInfo,classifyGpuTier,isConstrainedDesktopGpu,isIntegratedDesktopGpu,showSoftwareRendererNotice} from './renderer-diagnostics.js';
 import {SceneDiagnostics} from './scene-diagnostics.js';
 import {LoadDiagnostics,readDiagnosticMemory} from './load-diagnostics.js';
-import {estimateTextureMemory,textureMemoryTotals,createTextureMemoryMeter,compactPerformanceText} from './texture-memory.js';import {setTextureTier,MONSTER_2K_TEXTURES} from './texture-replacements.js';import {createActorMaterialFreeze} from './v03/actor-material-freeze.js';import {castsPlayerShadow} from './v03/actor-shadow-casters.js';
+import {estimateTextureMemory,textureMemoryTotals,createTextureMemoryMeter,compactPerformanceText} from './texture-memory.js';import {setTextureTier,MONSTER_2K_TEXTURES,BOSS_2K_TEXTURES} from './texture-replacements.js';import {createActorMaterialFreeze} from './v03/actor-material-freeze.js';import {castsPlayerShadow} from './v03/actor-shadow-casters.js';
 import {smithTextureTier} from './v03/smith-texture.js';
 import {inspectMapDecodeCache} from './map-decode-cache.js';
 import {inspectKtxWorkerPool} from './ktx-worker-supervisor.js';
@@ -344,7 +344,7 @@ equipmentStorage=releaseStorage(equipmentStorage,versionRoute.release);
 // 0.3 keeps its own preferences; progress lives in a save slot (journeyStorage).
 if(versionRoute.edition)equipmentStorage=editionStorage(v03RawStorage,equipmentStorage,versionRoute.edition);
 const buildingTextures=versionRoute.edition&&!versionRoute.worldRevision
-  ?setupBuildingTextureSettings({host:$('.settings-display-options'),storage:equipmentStorage}):null;
+  ?setupBuildingTextureSettings({host:$('.settings-display-options'),storage:equipmentStorage,fixed:'standard'}):null;
 if(import.meta.hot)import.meta.hot.dispose(()=>buildingTextures?.dispose());
 const movementSpeedSettings=setupMovementSpeedSettings({host:$('#common-speed-settings .settings-section-body'),storage:equipmentStorage,onChange:value=>controller?.setMovementSpeed?.(value)});
 const swordTrailSettings=setupSwordTrailSettings({host:$('.settings-display-options'),storage:equipmentStorage,onChange:value=>{swordTrail?.setEnabled(value);renderActivity.wake();frameLoop?.invalidate();}});
@@ -1653,7 +1653,7 @@ try {
   const updateGraphicsDevice=()=>{
     if(versionRoute.edition){
       const smith=versionRoute.edition==='moonforest-0.3'&&!versionRoute.worldRevision?smithTextureTier(engine.getCaps()):{};
-      setTextureTier({...(useMonster2k?MONSTER_2K_TEXTURES:{}),...smith});
+      setTextureTier({...(useMonster2k?MONSTER_2K_TEXTURES:{}),...(useMonster2k?BOSS_2K_TEXTURES:{}),...smith});
     }
     const info=readRendererInfo(engine);
     gpuTier=classifyGpuTier(info,engine.getCaps?.());

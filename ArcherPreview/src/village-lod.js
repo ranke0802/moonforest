@@ -25,7 +25,8 @@ export function villageLodTier(coverage){
 export function villageLodSources(config,touch,gameplayV03=false){
   if(!config.geometryLod)return config.lods.filter(l=>!touch||l.level>0);
   const levels=[touch?config.mobileNear:config.lods[0],config.lods[1],config.lods[2]];
-  if(touch&&gameplayV03&&config.approvedVillageExterior?.assetId==='village-approach'){
+  // 0.3, every device (2026-12-04, user: nothing above 2048): the 2048 exterior phones already used.
+  if(gameplayV03&&config.approvedVillageExterior?.assetId==='village-approach'){
     // Change both model dependencies and prefetch together, only for the reviewed shell.
     return levels.map(level=>level.model===mobileExterior.sourceModel?{...level,...mobileExterior.level}:level);
   }

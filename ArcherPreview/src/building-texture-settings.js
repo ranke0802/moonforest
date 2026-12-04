@@ -1,7 +1,10 @@
 const preferenceKey = 'building-texture-quality-v1';
 const normalize = value => value === 'high' ? 'high' : 'standard';
 
-export function setupBuildingTextureSettings({host, storage}) {
+// fixed (0.3: 'standard' — no 4096 texture is loaded on any device, user 2026-12-04): the value is that one
+// and the control is not shown; a stored choice is left alone.
+export function setupBuildingTextureSettings({host, storage, fixed = null}) {
+  if (fixed) { const value = normalize(fixed); return { get value() { return value; }, subscribe() { return () => {}; }, dispose() {} }; }
   let value = 'standard';
   try { value = normalize(storage?.getItem(preferenceKey)); } catch { /* Private storage is optional. */ }
   const listeners = new Set();

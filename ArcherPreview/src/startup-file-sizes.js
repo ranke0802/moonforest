@@ -2,6 +2,7 @@ import mobileExterior from '../public/assets/v03-mobile-village-exterior.json' w
 import player2kSizes from './v03/data/player-mobile2k-sizes.json' with {type:'json'};
 
 export function startupFileSizes(indexFiles,{edition,mobile,usesPlayer2k}){
-  if(!edition||!mobile&&!usesPlayer2k)return indexFiles;
-  return {...indexFiles,...(mobile?mobileExterior.extraFileSizes:null),...(usesPlayer2k?player2kSizes:null)};
+  // The 2048 village exterior is every 0.3 device's since 2026-12-04 (village-lod.js); `mobile` no longer decides it.
+  if(!edition)return indexFiles;
+  return {...indexFiles,...mobileExterior.extraFileSizes,...(usesPlayer2k?player2kSizes:null)};
 }

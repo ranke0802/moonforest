@@ -20,18 +20,26 @@ function standardBuildingProfile(config){
 export function protectedSceneryTexture(id,config){
   return config?.category==='building'||id==='village-approach'||id==='chapel'||String(id).startsWith('house');
 }
-export function sceneryHighTextureProfile(id,config,touchDevice,buildingQuality,sourceId=id){
-  if(buildingQuality==='standard'&&usesBuildingTextureSetting(sourceId)){
+// maxSize (0.3: 2048 on every device, user 2026-12-04 — the 4096 files cost 21 MB each on the graphics card and
+// their upload stalls a slow one): nothing wider is promoted. A building then follows its standard setting,
+// a desktop near model that already carries the size keeps it, and what is left takes the derived file
+// phones use. Without a file of that size the scenery stays on its near texture (null: no promotion).
+export function sceneryHighTextureProfile(id,config,touchDevice,buildingQuality,sourceId=id,maxSize=Infinity){
+  const capped=maxSize<4096;
+  if((buildingQuality==='standard'||capped)&&usesBuildingTextureSetting(sourceId)){
     // Desktop already draws the 2K near material and needs no promotion.
     return touchDevice?standardBuildingProfile(config):null;
   }
   const original=config?.highTextures,mobile=config?.mobileHighTextures;
-  if(!touchDevice||protectedSceneryTexture(id,config)||!mobile)return original;
+  const allowed=capped?(original?.textures?.albedo?.width<=maxSize?original:null):original;
+  if((!touchDevice&&!capped)||protectedSceneryTexture(id,config)||!mobile)return allowed;
   const albedo=mobile.textures?.albedo,source=original?.textures?.albedo;
   // Invalid/unsupported derived metadata fails open to the reviewed original.
   if(mobile.shading!=='toon-color'||original?.shading!=='toon-color'||
      ![512,1024,2048].includes(albedo?.width)||albedo.height!==albedo.width||
      !source||albedo.width>source.width||!['etc1s','uastc'].includes(albedo.codec)||!albedo.url||
-     mobile.resources?.length!==1||mobile.resources[0]!==albedo.url||Object.keys(mobile.textures).length!==1)return original;
+     mobile.resources?.length!==1||mobile.resources[0]!==albedo.url||Object.keys(mobile.textures).length!==1)return allowed;
+  if(capped&&albedo.width>maxSize)return allowed;
+  if(capped&&!touchDevice&&(config.lods?.find(level=>level.level===0)?.textureSize??0)>=albedo.width)return null;
   return mobile;
 }

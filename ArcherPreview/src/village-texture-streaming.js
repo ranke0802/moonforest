@@ -54,7 +54,7 @@ export class VillageTextureStreaming {
   }
   profile(id){
     const asset=this.assets.get(id);
-    return sceneryHighTextureProfile(id,asset?.config,!!this.world?.touchDevice,this.world?.buildingTextureSettings?.value,asset?.catalog?.runtime?.assetKey);
+    return sceneryHighTextureProfile(id,asset?.config,!!this.world?.touchDevice,this.world?.buildingTextureSettings?.value,asset?.catalog?.runtime?.assetKey,this.world?.gameplayV03?2048:Infinity);
   }
   buildingQualityChanged(value){
     this.stats.buildingTextureQuality=value;
@@ -163,6 +163,8 @@ export class VillageTextureStreaming {
       const asset=this.assets.get(record.placement.asset),config=asset?.config;
       if(!config?.highTextures||(asset.baseLevel!==undefined&&asset.baseLevel!==0))continue;
       if(!this.world.touchDevice&&this.world.buildingTextureSettings?.value==='standard'&&usesBuildingTextureSetting(asset.catalog?.runtime?.assetKey??record.placement.asset))continue;
+      // 0.3: nothing above 2048 is promoted; scenery whose near texture already is that size has no profile.
+      if(this.world.gameplayV03&&!this.profile(record.placement.asset))continue;
       for(const mesh of record.meshes){
         if(!mesh.isInFrustum(planes))continue;
         const coverage=projectedSceneryCoverage(projection,mesh.getBoundingInfo().boundingSphere,this.world);
