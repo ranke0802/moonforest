@@ -59,6 +59,7 @@ import {chapterWords} from './chapter-select.js';
 import {V03_SOUNDS} from './sfx-extra.js';
 import {watchTranslations,translateLabels} from './live-translate.js';
 import {createRunTrail} from './run-trail.js';
+import {createLoadTrace} from './load-trace.js';
 import {createDrawingProgress,drawStage} from './drawing-veil.js';
 import {expectedPhaseMs,rememberPhaseMs} from '../phase-share.js';
 import {setMonsterCombatLeashScale} from '../monster-territory.js';
@@ -111,6 +112,9 @@ export function setupV03(api){
  const appleTouch=isIos(view);
  if(appleTouch)html.dataset.v03Ios='1';
  const trail=createRunTrail({storage:(()=>{try{return view?.localStorage??null;}catch{return null;}})()});
+ // Address -> menu, step by step (load-trace.js). Ends when the title's menu first appears.
+ const loadTrace=createLoadTrace({view,doc,storage:(()=>{try{return view?.localStorage??null;}catch{return null;}})()});
+ loadTrace.mark('v03:boot');
  const gallery=createGallery(save);
  // The dream's narration in the languages that have a recording (prologue-voice.js); the opening asks for each line.
  setupSpeechMode({store:prefs});setupCameraTurn({store:prefs});
@@ -319,7 +323,7 @@ export function setupV03(api){
  const SCREEN_SCORE=Object.freeze({boot:'elena_saint',title:'elena_saint',resume:'elena_saint',opening:'forest'});
  // The new music set has its own tracks for these screens (bgm.js V03_SCREEN_SCORE); the names here are the earlier set's.
  const scoreOf=value=>screenScore(value,SCREEN_SCORE[value]??null);
- const screen=value=>{state.screen=value;if(value==='play')prologueVoice.release();trail.mark(value);html.dataset.v03Screen=value;if(value!=='title')delete html.dataset.v03Veil;try{api.setScore?.(scoreOf(value));api.setSfxMuted?.(value==='boot'||value==='title'||value==='resume');}catch{}};
+ const screen=value=>{state.screen=value;if(value==='play')prologueVoice.release();trail.mark(value);if(value==='title')loadTrace.mark('title:screen');else if(value!=='boot')loadTrace.abandon();html.dataset.v03Screen=value;if(value!=='title')delete html.dataset.v03Veil;try{api.setScore?.(scoreOf(value));api.setSfxMuted?.(value==='boot'||value==='title'||value==='resume');}catch{}};
  const questTitle=id=>content.QUESTS?.find(quest=>quest.id===(LEGACY_TITLE_IDS[id]??id))?.title;
  // Records written before keys were saved carry Korean text only: map it back.
  const describe=meta=>{
@@ -699,6 +703,7 @@ export function setupV03(api){
   mountPlayerTextureSettings({doc,host,t,storage:prefs});
   mountCameraTurnSettings({doc,host,t});mountAttackTrailSettings({doc,host,t});
   hudBlur.mount({host:dialog.querySelector('#frame-diagnostics-options'),t});
+  loadTrace.mount({host:dialog.querySelector('#frame-diagnostics-options'),t,context:()=>api.loadTraceContext?.()??null});
   const credits=dialog.querySelector('#v03-audio-credits');
   if(credits)host.append(credits);
   if(api.world?.destruction){
@@ -919,7 +924,7 @@ export function setupV03(api){
   // The run before this one (stage it last reached; ended=false and hidden=false: killed on screen).
   get previousRun(){return trail.previous;},
   // Written into the performance record's metadata (main.js), so two records can be told apart.
-  recordMetadata(){return hudBlur.metadata();},
+  recordMetadata(){return {...hudBlur.metadata(),...loadTrace.metadata()};},
   // Title/prologue never write progress, quests or map position.
   get blocksProgress(){return state.screen!=='play';},
   // A map trip waits here before it takes the loading picture away: the place's people load
@@ -1097,11 +1102,11 @@ export function setupV03(api){
    // 0.3's own effects (level-up, forge, horse) are fetched once the first loading card has closed, whatever the entry.
    if(!state.soundsAdded&&s.ready&&!html.dataset.loading){state.soundsAdded=true;try{api.addSounds?.(V03_SOUNDS);}catch(error){console.warn('[MoonForest 0.3] sounds unavailable',error);}}
    if(state.screen==='title'){
-    if(s.ready&&!state.sceneShown){state.sceneShown=true;void startAttract();}
+    if(s.ready&&!state.sceneShown){state.sceneShown=true;loadTrace.mark('title:world-ready');void startAttract();}
     if(state.sceneShown&&!state.revealed){
      state.prepareTime+=dt;
      state.quietTime=!state.summoning&&!(s.pending>0)?state.quietTime+dt:0;
-     if(state.quietTime>=REVEAL_QUIET||state.prepareTime>=REVEAL_LIMIT){state.revealed=true;title.setSceneReady(true);const took=drawing.measured;rememberPhaseMs('title:start',took.start*1000);rememberPhaseMs('title:pending',took.pending*1000);}
+     if(state.quietTime>=REVEAL_QUIET||state.prepareTime>=REVEAL_LIMIT){state.revealed=true;title.setSceneReady(true);loadTrace.finish(api.loadTraceContext?.()??null);const took=drawing.measured;rememberPhaseMs('title:start',took.start*1000);rememberPhaseMs('title:pending',took.pending*1000);}
     }
     if(!state.revealed){drawInput.dt=dt;drawInput.ready=state.sceneShown;drawInput.pending=s.pending??0;drawInput.summoning=state.summoning;drawInput.quietTime=state.quietTime;drawInput.prepareTime=state.prepareTime;showProgress(drawing.update(drawInput));}
     if(state.attract&&s.ready)try{driveAttract(dt);}catch(error){console.warn('[MoonForest 0.3] title battle stopped',error);stopAttract();}
@@ -1144,6 +1149,6 @@ export function setupV03(api){
    foes:()=>(battle.encounters??[]).map(foe=>({kind:foe.summonKind??foe.kind,active:!!foe.active,hp:Math.round(foe.brain?.hp??0),x:+(foe.actor?.position.x??0).toFixed(1),z:+(foe.actor?.position.z??0).toFixed(1)})),
   },
   inspect:()=>({story:story.inspect(),combat:combatTarget.inspect(),feel:combatFeel.inspect(),chain:lightChain?.inspect()??null,screen:state.screen,attract:state.attract,slot:save.slot,intent:save.intent,playSeconds:Math.floor(state.playSeconds),worldStarted:state.worldStarted}),
-  dispose(){if(state.disposed)return;state.disposed=true;if(battle?.combat)battle.combat.isParryRiposte=null;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();disposeAccessibility();audioMix.dispose();staleBuild.dispose();bgm.dispose();greatAttackFx?.dispose();greatAttackFx=null;attackCues?.dispose();attackCues=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();cape?.dispose();cape=null;liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();loadingWait?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
+  dispose(){if(state.disposed)return;state.disposed=true;if(battle?.combat)battle.combat.isParryRiposte=null;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();loadTrace.dispose();disposeAccessibility();audioMix.dispose();staleBuild.dispose();bgm.dispose();greatAttackFx?.dispose();greatAttackFx=null;attackCues?.dispose();attackCues=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();cape?.dispose();cape=null;liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();loadingWait?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
  };
 }

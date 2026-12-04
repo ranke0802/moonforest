@@ -185,6 +185,9 @@ $('#retry-load').addEventListener('click', retryLoading);
 const buttons = ['#run-button', '#attack-button', '#hit-button', '#death-button', '#guard-button', '#dodge-button', '#jump-button'].map($).filter(Boolean);
 const validCharacters = ['archer', 'warrior', 'warrior-v2', 'warrior-v3', 'warrior-plains', 'warrior-v4', 'warrior-v5'];
 const versionRoute=releaseRoute(location.href),releaseEnabled=versionRoute.enabled;
+// Load trace (0.3, v03/load-trace.js): the page's first script defines the mark; other pages have none.
+const loadMark=name=>globalThis.__moonforestLoadMark?.(name);
+loadMark('main:ready');
 const splitUploadOverride=splitUploadPreference(location.search); // before the route rewrites the address
 const fullAnimationKeys=/[?&]animkeys=full(?:&|$)/.test(location.search); // comparison switch: keep every exported key
 const longTaskLog=versionRoute.edition?createLongTaskLog():null;
@@ -985,7 +988,7 @@ async function loadCharacter() {
   world.chapterResidents?.leave();world.riding?.leave();
   world.developmentActors?.leaveMap();world.authoredMonsters?.leaveMap();world.developmentActorEditor?.leaveMap();world.npcWorld?.leaveMap();
   frameFailure=null;if(frameLoop){frameLoop.failed=false;frameLoop.loadingFailed=false;}
-  loadDiagnostics.begin(isCave()?'마녀의 동굴':isPlains()?'대평원':isForest()?'마물의 숲':isVillage()?'마을':'캐릭터');
+  loadDiagnostics.begin(isCave()?'마녀의 동굴':isPlains()?'대평원':isForest()?'마물의 숲':isVillage()?'마을':'캐릭터');loadMark('load:begin');
   loadingAsset = true; ready = false;staminaNoticeAnchor.reset();staminaFeedback.reset(controller);audio.stopAll();actionAudio.reset();updateButtons();
   boss?.combat?.passiveRecovery?.reset();
   const arrival=consumeTravel(travelStorage,character);
@@ -1003,7 +1006,7 @@ async function loadCharacter() {
   $('#attack-button').classList.remove('is-charging');
   training.setSelected(null); projectiles.clear();
   try {
-    await initializeResourceCache();
+    await initializeResourceCache();loadMark('load:cache-ready');
     if(villageReview)await villageReview.startLoad();
     const caps=engine.getCaps();
     // Retain the exact gate inputs even if selection fails before downloads.
@@ -1016,10 +1019,10 @@ async function loadCharacter() {
     const manifestUrl = new URL(`${import.meta.env.BASE_URL}assets/${manifestName}.json`, location.href);
     resetCamera();
     if(isVillage()&&!villageOverview){world.camera.setTarget(new Vector3(mapSpawn().x,world.terrain.heightAt(mapSpawn().x,mapSpawn().z)+WARRIOR_DIMENSIONS.stableFocusHeight,mapSpawn().z));world.camera.getViewMatrix();world.camera.getProjectionMatrix();}
-    loadDiagnostics.phase('download');
+    loadDiagnostics.phase('download');loadMark('load:download');
     if(isVillage()&&!villageReviewEnabled)config=await prepareStartupResources(world,manifestUrl,s=>{loadingView.download(s,loadingGeneration);loadDiagnostics.download(s);},s=>loadingView.stream(s),versionRoute.edition?{onModelPlan:plan=>{modelBytes=plan;}}:undefined);
     else {const response=await fetch(manifestUrl,{cache:'no-cache'});if(!response.ok)throw new Error('캐릭터 설정 파일을 불러오지 못했습니다.');config=await response.json();}
-    loadDiagnostics.phase('model');loadingView.preparing(undefined,loadingGeneration);
+    loadDiagnostics.phase('model');loadMark('load:model');loadingView.preparing(undefined,loadingGeneration);
     const modelReady=resources=>{
       modelBytes.finish(resources);
       loadingView.modelBytes(modelBytes,loadingGeneration);
@@ -1027,7 +1030,7 @@ async function loadCharacter() {
     if(modelBytes)loadingView.modelBytes(modelBytes,loadingGeneration);
     const skyReady=world.cave?Promise.resolve():world.sky.load(new URL(`${import.meta.env.BASE_URL}assets/sky.json`, location.href));
     if(isVillage()){
-      await loadVillage(world,modelBytes?{onInitialModelReady:modelReady}:undefined);
+      await loadVillage(world,modelBytes?{onInitialModelReady:modelReady}:undefined);loadMark('load:map-ready');
       await world.loadAuthoredMap?.();
       world.destruction?.enter();
       // 0.3 has no practice scarecrow (user, 2026-11-29): its model is not loaded either.
@@ -1042,8 +1045,9 @@ async function loadCharacter() {
     if (container) { for (const mesh of container.meshes) world.shadows.removeShadowCaster(mesh, false); container.dispose(); }
     boss?.combat?.v02Impact?.reset();
     if (actor) actor.dispose();
+    loadMark('load:player-file');
     container = await SceneLoader.LoadAssetContainerAsync(rootUrl, modelUrl.pathname.split('/').pop() + modelUrl.search, world.scene, null, modelUrl.pathname.endsWith('.gltf') ? '.gltf' : '.glb');
-    container.addAllToScene();
+    container.addAllToScene();loadMark('load:player-ready');
     if(modelBytes)modelReady(config.resources);
     // 0.3: join rigid shield parts and same-material baked outlines (35 → ~19 player draws). ?mergeplayer=0 turns it off.
     if (isWarrior()&&versionRoute.edition) mergePlayerMeshes(container,{keep:['Bunnyguard_Shield','Golden_Oathblade'],enabled:new URLSearchParams(location.search).get('mergeplayer')!=='0'});
@@ -1173,22 +1177,25 @@ async function loadCharacter() {
     // camera keeps its own orientation, preserving map continuity/resume.
     if(isV2()&&!arrival&&!resumePose&&!villageOverview&&!villageHorizon&&!elenaReviewMode){world.camera.alpha=Math.PI/2+actor.rotation.y-(config.forwardYaw||0);world.camera.beta=1.25;syncCameraFocus(0,{snap:true});}
     restoreMapCamera(); updateButtons();
-    await skyReady;
+    await skyReady;loadMark('load:player-set-up');
     // 0.3: after M08 Vivian has taken Elena; she no longer waits in the cave (elena-fight.js).
     if(isCave()&&world.v03?.elenaResidentWanted?.()!==false){const phase=world.v03?.elenaRetryPhase?.()??1;await boss.activateResident(actor,phase===2?{reset:true,phase:2}:undefined);}
     await prepareElenaReview();world.authoredPlacements?.update(0,actor);
-    loadDiagnostics.phase('screen');
+    loadDiagnostics.phase('screen');loadMark('load:screen');
     const preparedPlayer=container,preparedGeneration=world.toolGeneration;
     await prepareModelShaders(preparedPlayer,{preparation:createBossPreparation({scene:world.scene,isCurrent:()=>container===preparedPlayer&&world.toolGeneration===preparedGeneration&&!world.scene.isDisposed}),shadows:world.shadows});
+    loadMark('load:player-shaders');
     // Keep the loading artwork through shader readiness and the first correctly
     // configured character/UI frame. Do not expose the legacy default scene.
     assertFrameHealthy();updatePlainsBoundaryAtmosphere(world,actor.position,true);syncCaveFog(true);world.scene.render();await chapterQuests?.prepareEffects();await world.goldLootView?.prepare();await townServices?.prepareDrops?.();await preloadMapMonsters();await waitForSceneReady(world.scene,{onProgress:progress=>{assertFrameHealthy();loadingView.preparing(progress,loadingGeneration);}});
+    loadMark('load:scene-ready');
     assertFrameHealthy();world.scene.render();ready=true;audio.setEnvironment(character);updateButtons();render(0);
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     assertFrameHealthy();
-    loadDiagnostics.finish();
+    loadDiagnostics.finish();loadMark('load:first-frames');
     mapResourceInspector.captureReady();
     if(world.villageStreaming)world.villageStreaming.active=true;await settleWorldBehindCover();assertFrameHealthy();
+    loadMark('load:complete');
     loadingView.reveal(loadingGeneration);showMinimap();
     if (!motionSpeedControls.isOpen()) canvas.focus({ preventScroll: true });
     frameLoop?.invalidate();
@@ -1630,6 +1637,9 @@ try {
   if (!Engine.isSupported()) throw new Error('이 브라우저에서 WebGL을 사용할 수 없습니다.');
   engine = new Engine(canvas, true, { preserveDrawingBuffer: false, stencil: true, powerPreference: 'high-performance',loseContextOnDispose:true });
   trackRenderTargetHealth(engine);
+  // What had been built when a load mark was taken (load-trace.js SAMPLE_FIELDS). Marks only, never per frame.
+  if(globalThis.__moonforestLoadMark)globalThis.__moonforestLoadSample=()=>[Object.keys(engine?._compiledEffects??{}).length,inspectKtxWorkerPool()?.counts?.completed??0,inspectMeshoptWorkerPool()?.counts?.completed??0,world?.scene?.meshes?.length??0,world?.scene?.textures?.length??0];
+  loadMark('engine:created');
   const updateGraphicsDevice=()=>{
     if(versionRoute.edition){
       const smith=versionRoute.edition==='moonforest-0.3'&&!versionRoute.worldRevision?smithTextureTier(engine.getCaps()):{};
@@ -2399,6 +2409,12 @@ try {
       getState:()=>{const s=v03State;s.ready=ready&&!loadingAsset&&!mapTransition?.busy;s.failed=frameLoop?.failed===true||frameLoop?.loadingFailed===true||mapTransition?.failed===true;s.character=character;s.mapId=world.mapId;
         // Scenery still streaming in (models and higher-resolution textures).
         s.pending=(world.environment?.geometryPending??0)+(world.environment?.highTexturePending??0);return s;},
+      // Load trace (v03/load-trace.js): what the first load used, read when the menu appears or the file is asked for.
+      loadTraceContext:()=>({load:loadDiagnostics.snapshot(),downloads:recentResourceDownloadStats(),manifestReads:{...manifestReadStats},graphics:engine?readRendererInfo(engine):null,gpuTier,
+        webgl:engine?.webGLVersion??null,parallelShaderCompile:!!engine?.getCaps?.().parallelShaderCompile,antialias:engine?.getCreationOptions?.().antialias??null,
+        playerTextures:playerTextureSelection,renderResolution:renderResolution(),longTasks:longTaskLog?.snapshot()??null,preparedShaders:engine?inspectPreparedEffects(engine):null,
+        compiledShaders:Object.keys(engine?._compiledEffects??{}).length,textureMemory:estimateTextureMemory(engine),ktxWorker:inspectKtxWorkerPool(),meshoptWorker:inspectMeshoptWorkerPool(),
+        adaptiveLevel:adaptivePerformance.level,build:[...document.querySelectorAll('script[src]')].map(node=>node.getAttribute('src').split('/').pop()).slice(0,6)}),
       // Run-trail vitals (boot.js, every 5 s): small numbers only.
       vitals:()=>{const health=contextHealth(world.scene?.getEngine?.());return {map:world.mapId??null,frames:frameLoop?.frames??0,gapMs:Math.round(frameLoop?.intervalMs??0),level:adaptivePerformance.level,lost:health?.lost??null,restored:health?.restored??null,meshes:world.scene?.meshes.length??0,textures:world.scene?.textures.length??0,audio:audio.context?.state??null,starves:world.audioLiveness?.inspect().starves??null};},
       restoreScenery:()=>{

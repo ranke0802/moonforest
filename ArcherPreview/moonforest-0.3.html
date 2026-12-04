@@ -13,7 +13,32 @@
         if(!(root.requestFullscreen||root.webkitRequestFullscreen))return;
         if(!(window.matchMedia&&matchMedia('(pointer: coarse)').matches))return;
         query.set('game',location.pathname.split('/').pop()||'moonforest-0.3.html');
+        // Load trace: when this first document started, for the page that comes after the hand-over.
+        try{sessionStorage.setItem('moonforest:entry-at:v1',String(Math.round(performance.timeOrigin)));}catch(error){}
         location.replace('moonforest-shell.html?'+query.toString());
+      }catch(error){}})();
+    </script>
+    <script id="moonforest-load-marks">
+      // Load trace (src/v03/load-trace.js): how long a player waits from the address to the menu.
+      // Classic and first, so the marks cover the time before the game's module exists.
+      // A mark is [name, ms since this document started, counts?]; nothing here runs per frame.
+      (function(){try{
+        try{performance.setResourceTimingBufferSize(4000);}catch(error){}
+        var marks=window.__moonforestLoadMarks=[],KEY='moonforest:load-trace:v1',started=Math.round(performance.timeOrigin);
+        // The run before this one, read before the first write below replaces it.
+        try{window.__moonforestLoadPrevious=localStorage.getItem(KEY);}catch(error){}
+        // Kept after every mark, so a load that stalls or is given up on can be read on the next visit.
+        var keep=function(){try{localStorage.setItem(KEY,JSON.stringify({format:'moonforest-load-trace',version:1,startedAt:started,page:location.pathname.split('/').pop(),marks:marks}));}catch(error){}};
+        window.__moonforestLoadMark=function(name,data){
+          var sample=data;if(sample===undefined&&window.__moonforestLoadSample)try{sample=window.__moonforestLoadSample();}catch(error){}
+          if(marks.length<160)marks.push(sample===undefined?[name,Math.round(performance.now())]:[name,Math.round(performance.now()),sample]);
+          if(window.__moonforestLoadSaved)window.__moonforestLoadSaved();else keep();
+        };
+        window.__moonforestLoadMark('html:head');
+        // A hidden tab runs timers slowly: the trace says so instead of counting it as waiting.
+        window.__moonforestLoadVisibility=function(){if(window.__moonforestLoadMark)window.__moonforestLoadMark(document.hidden?'page:hidden':'page:visible');};
+        document.addEventListener('visibilitychange',window.__moonforestLoadVisibility);
+        if(document.hidden)window.__moonforestLoadMark('page:hidden');
       }catch(error){}})();
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, viewport-fit=cover" />
@@ -267,8 +292,9 @@
       // Classic script: the logo plays while the game module is still loading.
       (()=>{
         const layer=document.getElementById('v03-splash'),text=layer.firstElementChild;
+        const loadMark=name=>window.__moonforestLoadMark?.(name);loadMark('splash:script');
         let finish,removed=false,skipped=false;const done=new Promise(resolve=>{finish=resolve;});
-        const remove=()=>{if(removed)return;removed=true;finish();layer.classList.add('is-gone');setTimeout(()=>layer.remove(),700);};
+        const remove=()=>{if(removed)return;removed=true;loadMark('splash:removed');finish();layer.classList.add('is-gone');setTimeout(()=>layer.remove(),700);};
         // picked: resolves with the language once it is known (at once when it was
         // stored, on the click otherwise). packReady(): called by src/v03/i18n.js
         // when that language's pack has been loaded.
@@ -279,13 +305,13 @@
         const LANG_KEY='moonforest:lang:v1',LANGS=[['ko','한국어','ko'],['en','English','en'],['ja','日本語','ja'],['vi','Tiếng Việt','vi'],['zh','简体中文','zh-Hans']];
         const applyLang=id=>{const row=LANGS.find(item=>item[0]===id);if(row){document.documentElement.lang=row[2];document.documentElement.dataset.lang=id;}return !!row;};
         let lang=null;try{lang=localStorage.getItem(LANG_KEY);}catch{}
-        const known=applyLang(lang);if(known)picked(lang);
+        const known=applyLang(lang);if(known){picked(lang);loadMark('lang:stored');}
         // The static loading card, before the game script runs.
         const LOADING={en:'Loading',ja:'読み込み中',vi:'Đang tải',zh:'载入中'}[lang];
         if(known&&LOADING)for(const id of ['loading-title','loading-text']){const node=document.getElementById(id);if(node)node.textContent=LOADING;}
         // A record chosen on the previous document (or a language change) skips the logo.
         let intent=null,skipLogo=null;try{intent=sessionStorage.getItem('moonforest-0.3:intent:v1');skipLogo=sessionStorage.getItem('moonforest-0.3:skip-logo');if(skipLogo)sessionStorage.removeItem('moonforest-0.3:skip-logo');}catch{}
-        if((intent||skipLogo)&&known){removed=true;layer.remove();finish();return;}
+        if((intent||skipLogo)&&known){loadMark('splash:skipped');removed=true;layer.remove();finish();return;}
         const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
         const pick=()=>new Promise(resolve=>{
           const box=document.createElement('div');box.className='v03-lang-pick';box.setAttribute('role','dialog');box.setAttribute('aria-label','Language');
@@ -300,20 +326,20 @@
             button.addEventListener('focus',()=>{if(!chosen)for(const other of buttons)other.classList.toggle('is-active',other===button);});
             button.addEventListener('click',async()=>{
               if(chosen)return;chosen=true;mark(button);button.classList.add('is-chosen');box.classList.add('is-done');
-              try{localStorage.setItem(LANG_KEY,id);}catch{}applyLang(id);
+              loadMark('lang:picked');try{localStorage.setItem(LANG_KEY,id);}catch{}applyLang(id);
               // 2026-11-20 (user): the language pack comes down on this screen, a line
               // along the bottom shows it is on its way, and the logo follows only
               // once it is here. (The browser reports no byte count for a script
               // module, so the line moves while it loads and fills when it is done.)
               picked(id);line.classList.add('is-on');
-              await Promise.all([sleep(650),Promise.race([pack,sleep(20000)])]);
+              await Promise.all([sleep(650),Promise.race([pack.then(()=>loadMark('lang:pack-ready')),sleep(20000)])]);
               line.classList.add('is-full');await sleep(300);
-              box.classList.add('is-leaving');await sleep(380);box.remove();resolve(id);
+              box.classList.add('is-leaving');await sleep(380);box.remove();loadMark('lang:closed');resolve(id);
             });list.append(button);}
           box.addEventListener('keydown',event=>{if(chosen||!['ArrowRight','ArrowDown','ArrowLeft','ArrowUp'].includes(event.key))return;event.preventDefault();
             const at=buttons.indexOf(document.activeElement),step=event.key==='ArrowRight'||event.key==='ArrowDown'?1:-1;mark(buttons[(Math.max(0,at)+step+buttons.length)%buttons.length]);});
           const line=document.createElement('div');line.className='v03-lang-line';line.setAttribute('aria-hidden','true');line.append(document.createElement('i'));
-          box.append(list,line);layer.append(box);layer.classList.add('is-picking');layer.removeAttribute('aria-hidden');mark(buttons[0]);
+          box.append(list,line);layer.append(box);layer.classList.add('is-picking');layer.removeAttribute('aria-hidden');mark(buttons[0]);loadMark('lang:shown');
         });
         const skip=()=>{skipped=true;layer.classList.add('is-skip');};
         const hold=async ms=>{for(let t=0;t<ms&&!skipped&&!removed;t+=50)await sleep(50);};
@@ -321,9 +347,9 @@
           if(!known){await pick();layer.classList.remove('is-picking');layer.setAttribute('aria-hidden','true');}
           addEventListener('keydown',skip,{once:true});layer.addEventListener('pointerdown',skip,{once:true});
           try{await Promise.race([document.fonts.load("700 48px MoonforestUI"),sleep(1500)]);}catch{}
-          await hold(300);text.classList.add('is-in');await hold(2600);
+          await hold(300);text.classList.add('is-in');loadMark('logo:start');await hold(2600);
           text.classList.remove('is-in');await hold(1400);if(skipped)await sleep(320);
-          finish(); // stays black until the title screen takes over
+          loadMark(skipped?'logo:skipped':'logo:end');finish(); // stays black until the title screen takes over
         })();
         // If the game cannot start, its error card must be reachable.
         const card=document.getElementById('loading');

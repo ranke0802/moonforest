@@ -53,7 +53,8 @@ html[data-edition="moonforest-0.3"][data-mf-hud-blur="off"] #app :is(.action-con
 .mf-a11y-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-height:44px}
 .mf-a11y-row>span{flex:1 1 9em;min-width:0}
 .mf-a11y-row select{min-height:40px;width:auto;max-width:100%}
-.mf-a11y-note,.v03-hud-blur-help{display:block;line-height:1.55;opacity:.85}
+.mf-a11y-note,.v03-hud-blur-help,.v03-load-trace-help{display:block;line-height:1.55;opacity:.85}
+.v03-load-trace-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-height:40px}
 .v03-hud-blur-row{display:flex;align-items:center;gap:8px;min-height:40px}
 
 /* ----- Title: "continue" names the record it continues. */
