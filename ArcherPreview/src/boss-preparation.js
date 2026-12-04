@@ -54,7 +54,7 @@ export function createBossPreparation({isCurrent=()=>true,frame=bossPreparationF
     sleep(ms){
       check();const signal=controller.signal;
       const delay=new Promise((resolve,reject)=>{let timer;const abort=()=>{clearTimeout(timer);signal.removeEventListener('abort',abort);reject(signal.reason??bossPreparationCancelled());};signal.addEventListener('abort',abort,{once:true});timer=setTimeout(()=>{signal.removeEventListener('abort',abort);resolve();},ms);});
-      return this.wait(delay,last);
+      return this.wait(delay,last).then(()=>{sliceStarted=now();sliceBlocks=0;firstFrame=false;});
     },
     async nextFrame(){check();checkpoint();stats.yields++;const start=now(),token=shared?.beforeWait();await this.wait(fast()?coveredTask():frame(controller.signal),last);shared?.afterWait(token);stats.frameWaitMs+=Math.max(0,now()-start);sliceStarted=now();sliceBlocks=0;firstFrame=false;},
     async pause(){

@@ -62,11 +62,6 @@ export function createDrawingVeil({doc,mount,label=()=>'',memory=()=>'',left=n=>
  }
  root.append(dust);
  const bursts=[];
- for(let i=0;i<VEIL.bursts;i++){
-  const flash=lens(doc,'v03-veil-flash',flashPx),ring=el(doc,'div','v03-veil-ring'),spark=el(doc,'div','v03-veil-spark'),motes=[];
-  for(let k=0;k<VEIL.motes;k++){const mote=el(doc,'i','v03-veil-mote');spark.append(mote);motes.push(mote);}
-  root.append(flash.frame,ring,spark);bursts.push({flash,ring,spark,motes,running:[]});
- }
  const bar=el(doc,'div','v03-veil-bar'),fill=el(doc,'i');bar.append(fill);
  const note=el(doc,'p','v03-veil-note'),word=el(doc,'span','v03-veil-word'),pct=el(doc,'b','v03-veil-pct'),rest=el(doc,'span','v03-veil-left');
  note.append(word,pct,rest);
@@ -75,9 +70,22 @@ export function createDrawingVeil({doc,mount,label=()=>'',memory=()=>'',left=n=>
  root.append(bar,footer);mount.append(root);
  root.classList.toggle('is-first',!!first);
 
+ // Build click/tap flash lenses lazily on first interaction so an untouched
+ // loading screen never allocates 4 masked full-screen background layers or decodes 00.webp.
+ function ensureBursts(){
+  if(bursts.length)return;
+  for(let i=0;i<VEIL.bursts;i++){
+   const flash=lens(doc,'v03-veil-flash',flashPx),ring=el(doc,'div','v03-veil-ring'),spark=el(doc,'div','v03-veil-spark'),motes=[];
+   for(let k=0;k<VEIL.motes;k++){const mote=el(doc,'i','v03-veil-mote');spark.append(mote);motes.push(mote);}
+   root.insertBefore(flash.frame,bar);root.insertBefore(ring,bar);root.insertBefore(spark,bar);
+   bursts.push({flash,ring,spark,motes,running:[]});
+  }
+ }
+
  let active=false,disposed=false,next=0,bursted=0,shownPct=-1,shownLeft=-1,fadeTimer=0;
  // Reduced motion (device or the player's choice, accessibility.js), asked at each tap.
  function burst(px,py){
+  ensureBursts();
   const b=bursts[next];next=(next+1)%bursts.length;bursted++;
   for(const animation of b.running.splice(0))animation.cancel();
   b.flash.place(px,py);

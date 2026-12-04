@@ -87,3 +87,15 @@ test('behind a loading cover a map check without its own preparation takes 8 ms 
  try{const before=coveredMapPreparations();let own=0;await prepareMapMaterials([{...fixture().mesh}],{wait:async()=>{own++;}});assert.equal(coveredMapPreparations(),before);}
  finally{release();}
 });
+test('primeMapMaterials starts compilation synchronously and covered no-progress passes back off 16 ms instead of busy-polling',async()=>{
+ const {coverPreparation}=await import('../src/boss-preparation.js'),{primeMapMaterials}=await import('../src/map-shader-cache.js');
+ const primed=[];const f=fixture();f.material.isReady=()=>{primed.push(1);return false;};
+ primeMapMaterials([f.mesh,f.mesh]);
+ assert.equal(primed.length,1,'unique submesh primed once synchronously');
+ let checks=0;const g=fixture(()=>++checks>=3);
+ const delays=[],real=globalThis.setTimeout;globalThis.setTimeout=(fn,ms,...rest)=>{delays.push(ms);return real(fn,0,...rest);};
+ const release=coverPreparation();
+ try{await prepareMapMaterials([g.mesh],{now:()=>0});}finally{release();globalThis.setTimeout=real;}
+ assert.equal(checks,3);
+ assert.ok(delays.filter(ms=>ms===16).length>=2,'no-progress covered passes wait 16 ms instead of busy-polling');
+});

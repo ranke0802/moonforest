@@ -607,10 +607,12 @@ function applyRenderQuality() {
   if (!engine) return;
   const ratio = renderPixelRatio(window.devicePixelRatio, qualityMode, touchDevice,renderScaleControl.value,versionRoute.edition?{gpuTier}:null)*adaptivePerformance.settings.scale;
   const viewportKey=`${canvas.clientWidth}:${canvas.clientHeight}:${ratio}`;
+  const renderW=engine.getRenderWidth?.(),renderH=engine.getRenderHeight?.();
+  const sizeMismatch=Number.isFinite(renderW)&&Number.isFinite(renderH)&&canvas.clientWidth>0&&canvas.clientHeight>0&&(Math.abs(renderW-Math.round(canvas.clientWidth*ratio))>2||Math.abs(renderH-Math.round(canvas.clientHeight*ratio))>2);
   // Babylon divides CSS dimensions by this value. HiDPI requires its reciprocal.
   // setHardwareScalingLevel already resizes. Map arrival reapplies lighting,
   // but an unchanged canvas/scale must not reallocate its backing buffer.
-  if(viewportKey!==renderViewportKey){
+  if(viewportKey!==renderViewportKey||sizeMismatch){
     if(engine.getHardwareScalingLevel()!==1/ratio)engine.setHardwareScalingLevel(1/ratio);
     else engine.resize();
     renderViewportKey=viewportKey;
@@ -1026,10 +1028,10 @@ async function loadCharacter() {
   $('#attack-button').classList.remove('is-charging');
   training.setSelected(null); projectiles.clear();
   const releaseLoadCover=loadFast?coverPreparation():null;
-  // 0.3 loading card: when drawing the half-built scene behind it took long, the next draws wait three times
-  // that long (0.4 s at most), so the loading work gets the thread. A quick frame changes nothing.
-  // Kept on world like frameWorkState (two numbers); render() and the frame loop read it.
-  if(loadFast){const draw=world.coveredDraw??={until:0,start:0};draw.until=0;draw.start=0;}
+  // 0.3 loading card: while the loading screen fully hides the half-built world, skip drawing it
+  // altogether so asset loading and shader compilation own the main thread and GPU queue.
+  // Kept on world like frameWorkState; render() and loadPhaseProbe read held.
+  if(loadFast){world.coveredDraw??={held:0};}
   try {
     await initializeResourceCache();loadMark('load:cache-ready');
     if(villageReview)await villageReview.startLoad();
@@ -1212,9 +1214,9 @@ async function loadCharacter() {
     loadMark('load:player-shaders');loadingView.stage('effects',.8,1,loadingGeneration);
     // Keep the loading artwork through shader readiness and the first correctly
     // configured character/UI frame. Do not expose the legacy default scene.
-    assertFrameHealthy();updatePlainsBoundaryAtmosphere(world,actor.position,true);syncCaveFog(true);world.scene.render();await chapterQuests?.prepareEffects();await world.goldLootView?.prepare();await townServices?.prepareDrops?.();loadMark('load:effects-ready');await preloadMapMonsters();loadMark('load:monsters-ready');await waitForSceneReady(world.scene,{onProgress:progress=>{assertFrameHealthy();loadingView.preparing(progress,loadingGeneration);}});
+    assertFrameHealthy();updatePlainsBoundaryAtmosphere(world,actor.position,true);syncCaveFog(true);world.scene.render();await Promise.all([chapterQuests?.prepareEffects?.(),world.goldLootView?.prepare?.(),townServices?.prepareDrops?.()]);loadMark('load:effects-ready');await preloadMapMonsters();loadMark('load:monsters-ready');await waitForSceneReady(world.scene,{onProgress:progress=>{assertFrameHealthy();loadingView.preparing(progress,loadingGeneration);}});
     loadMark('load:scene-ready');
-    assertFrameHealthy();world.scene.render();ready=true;audio.setEnvironment(character);updateButtons();render(0);
+    assertFrameHealthy();applyRenderQuality();world.scene.render();ready=true;audio.setEnvironment(character);updateButtons();render(0);
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     assertFrameHealthy();
     loadDiagnostics.finish();loadMark('load:first-frames');
@@ -1374,7 +1376,7 @@ function render(dt) {
   if(!simulateFrame){world.plainsDecor?.updateLeaves(0,null,false);world.sceneryStrikes?.clear();}
   if(!simulateFrame||!ready||loadingAsset||mapTransition?.busy)boss?.combat?.passiveRecovery?.reset();
   if(!simulateFrame&&world.v03?.stageHidden&&(coveredFrames=(coveredFrames+1)%12)!==0)return;
-  if(world.coveredDraw&&loadingAsset&&!ready){const at=performance.now();if(at<world.coveredDraw.until){world.coveredDraw.held=(world.coveredDraw.held|0)+1;return;}world.coveredDraw.start=at;}
+  if(world.coveredDraw&&loadingAsset&&!ready){world.coveredDraw.held=(world.coveredDraw.held|0)+1;return;}
   if(!simulateFrame){syncCameraFocus(0);world.caveCamera?.beginFrame();syncCaveFog();world.scene.render(!world.caveCamera?.applied);screenProjection.beginFrame();updateStaminaNotice();updateHealthBars();goldLootView.project(screenProjection);world.caveCamera?.endFrame();return;}
   const framePreludeStart=frameDiagnostics.mark();
   elapsed += dt;
@@ -1947,7 +1949,7 @@ try {
       if(isCave()&&world.v03?.elenaResidentWanted?.()!==false){const phase=world.v03?.elenaRetryPhase?.()??1;await boss.activateResident(actor,phase===2?{reset:true,phase:2}:undefined);}
       await prepareElenaReview();world.authoredPlacements?.update(0,actor);
       await skyReady;
-      assertFrameHealthy();loadDiagnostics.phase('screen');syncCaveFog(true);world.scene.render();await chapterQuests?.prepareEffects();await world.goldLootView?.prepare();await townServices?.prepareDrops?.();await preloadMapMonsters();await waitForSceneReady(world.scene,{onProgress:progress=>{assertFrameHealthy();loadingView.preparing(progress,loadingGeneration);}});assertFrameHealthy();world.scene.render();
+      assertFrameHealthy();loadDiagnostics.phase('screen');syncCaveFog(true);world.scene.render();await Promise.all([chapterQuests?.prepareEffects?.(),world.goldLootView?.prepare?.(),townServices?.prepareDrops?.()]);await preloadMapMonsters();await waitForSceneReady(world.scene,{onProgress:progress=>{assertFrameHealthy();loadingView.preparing(progress,loadingGeneration);}});assertFrameHealthy();world.scene.render();
     },
     finish:async()=>{
       assertFrameHealthy();
@@ -1993,7 +1995,6 @@ try {
       frameLoop.failed=true;frameLoop.setPaused(true);input.reset();cancelAttackInput();audio.setSuspended(true);updateButtons();
       console.error('[Game frame]',error);loadingView.fail('게임 실행이 중단되었습니다','다시 불러오기를 눌러 주세요. '+frameFailure.message,{error,phase:'frame'});
     }finally{
-      if(world.coveredDraw?.start){const draw=world.coveredDraw,end=performance.now(),took=end-draw.start;draw.start=0;draw.until=took>24?end+Math.min(400,took*3):0;}
       world.caveCamera?.endFrame();
       if(frameDiagnostics.collecting){
         shaderBirths.endFrame();

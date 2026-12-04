@@ -397,7 +397,7 @@ export function setupV03(api){
    target??=foe;
   }
   const camera=api.world.camera;
-  camera.alpha+=dt*TITLE_CAMERA.orbit;
+  if(state.revealed)camera.alpha+=dt*TITLE_CAMERA.orbit;
   // Tree crowns near the fight: the arm shortens instead of passing through leaves.
   const spot=player.position,crowns=state.crowns;
   if(!crowns||Math.hypot(spot.x-crowns.x,spot.z-crowns.z)>6)state.crowns={x:spot.x,z:spot.z,boxes:crownBoxes(api.world.villageRenderRecords,spot)};
@@ -782,14 +782,13 @@ export function setupV03(api){
   if(!state.langReady){void langReady.then(showTitle);return;}
   // Since 2026-11-20 (user) the black title with its veil is the download
   // screen too: it shows at once and follows the loading card underneath
-  // (that card stays for errors). The world is prepared once the card closes.
+  // (that card stays for errors). World monsters and opening audio wait until
+  // the title menu is actually revealed so they never compete with the reveal.
   screen('title');title.setEnabled('load',canLoad());title.show();watchDownload();
-  // The prologue score is decoded once the download and world loading are over
-  // (as before the title became the download screen), not on top of them.
-  afterLoading(()=>{
-   if(appleTouch||state.disposed||state.screen!=='title')return;
-   prepareWorld();try{void Promise.resolve(api.prefetchScore?.(scoreOf('opening'))).catch(()=>{});void prologueVoice.prepare();}catch{/* music is optional */}
-  });
+ }
+ function primeAfterReveal(){
+  if(appleTouch||state.disposed||state.screen!=='title')return;
+  prepareWorld();try{void Promise.resolve(api.prefetchScore?.(scoreOf('opening'))).catch(()=>{});void prologueVoice.prepare();}catch{/* music is optional */}
  }
  // The loading card's progress (#loading-progress width, #loading-bytes
  // "1.2 / 5.4 MB") mirrored onto the title veil while the card is up.
@@ -824,14 +823,6 @@ export function setupV03(api){
   }
   if(Watch){downloadWatch=new Watch(sync);for(const node of [bar,bytes,detail])if(node)downloadWatch.observe(node,{attributes:true,attributeFilter:['style','data-phase'],childList:true,characterData:true,subtree:true});downloadWatch.observe(html,{attributes:true,attributeFilter:['data-loading']});}
   sync();
- }
- // Runs next() once the game's own download/loading card has closed.
- let loadingWait=null;
- function afterLoading(next){
-  const Watch=view?.MutationObserver;
-  if(!html.dataset.loading||!Watch){next();return;}
-  loadingWait=new Watch(()=>{if(html.dataset.loading)return;loadingWait.disconnect();loadingWait=null;next();});
-  loadingWait.observe(html,{attributes:true,attributeFilter:['data-loading']});
  }
  // New game on a fresh document (2026-11-19, user): the dream needs only its
  // paintings, captions and score, so it starts as soon as the language is set
@@ -1108,16 +1099,16 @@ export function setupV03(api){
    if(lightChain?chainScene!==api.world?.scene||!chainWanted():s.ready&&chainWanted())syncChain();
    if(lightChain?.engaged&&!chainCan())resetChainHold();
    chainHud.update(!!lightChain?.equipped,lightChain?.cooldownRatio??0,dt,!!lightChain?.aiming&&chainCan(),lightChain?.aimHook??'miss',lightChain?.aimScreenY);
-   // 0.3's own effects (level-up, forge, horse) are fetched once the first loading card has closed, whatever the entry.
-   if(!state.soundsAdded&&s.ready&&!html.dataset.loading){state.soundsAdded=true;try{api.addSounds?.(V03_SOUNDS);}catch(error){console.warn('[MoonForest 0.3] sounds unavailable',error);}}
+   // 0.3's own effects (level-up, forge, horse) are fetched once the loading cover clears (after title reveal, or immediately in opening/resume/play).
+   if(!state.soundsAdded&&s.ready&&!html.dataset.loading&&!(state.screen==='title'&&!state.revealed)){state.soundsAdded=true;try{api.addSounds?.(V03_SOUNDS);}catch(error){console.warn('[MoonForest 0.3] sounds unavailable',error);}}
    if(state.screen==='title'){
     if(s.ready&&!state.sceneShown){state.sceneShown=true;loadTrace.mark('title:world-ready');api.titleProbe?.('start');void startAttract();}
     if(state.sceneShown&&!state.revealed){
      state.prepareTime+=dt;
      state.quietTime=!state.summoning&&!(s.pending>0)?state.quietTime+dt:0;
-     if(state.quietTime>=REVEAL_QUIET||state.prepareTime>=REVEAL_LIMIT){api.titleProbe?.('stop',state.quietTime>=REVEAL_QUIET?'quiet':'limit');state.revealed=true;title.setSceneReady(true);loadTrace.finish(api.loadTraceContext?.()??null);uncoverTitle();const took=drawing.measured;rememberPhaseMs('title:start',took.start*1000);rememberPhaseMs('title:pending',took.pending*1000);}
+     if(state.quietTime>=REVEAL_QUIET||state.prepareTime>=REVEAL_LIMIT){api.titleProbe?.('stop',state.quietTime>=REVEAL_QUIET?'quiet':'limit');state.revealed=true;title.setSceneReady(true);loadTrace.finish(api.loadTraceContext?.()??null);uncoverTitle();primeAfterReveal();const took=drawing.measured;rememberPhaseMs('title:start',took.start*1000);rememberPhaseMs('title:pending',took.pending*1000);}
     }
-    if(!state.revealed){drawInput.dt=dt;drawInput.ready=state.sceneShown;drawInput.pending=s.pending??0;drawInput.summoning=state.summoning;drawInput.quietTime=state.quietTime;drawInput.prepareTime=state.prepareTime;showProgress(drawing.update(drawInput));}
+    if(!state.revealed&&!(downloadWatch&&html.dataset.loading)){drawInput.dt=dt;drawInput.ready=state.sceneShown;drawInput.pending=s.pending??0;drawInput.summoning=state.summoning;drawInput.quietTime=state.quietTime;drawInput.prepareTime=state.prepareTime;showProgress(drawing.update(drawInput));}
     if(state.attract&&s.ready)try{driveAttract(dt);}catch(error){console.warn('[MoonForest 0.3] title battle stopped',error);stopAttract();}
    }else if(state.screen==='opening'&&save.intent?.mode==='new'&&s.ready&&!state.busy&&state.langReady){
     // The opening is on the plains road; a document opened on another map goes there first.
@@ -1158,6 +1149,6 @@ export function setupV03(api){
    foes:()=>(battle.encounters??[]).map(foe=>({kind:foe.summonKind??foe.kind,active:!!foe.active,hp:Math.round(foe.brain?.hp??0),x:+(foe.actor?.position.x??0).toFixed(1),z:+(foe.actor?.position.z??0).toFixed(1)})),
   },
   inspect:()=>({story:story.inspect(),combat:combatTarget.inspect(),feel:combatFeel.inspect(),chain:lightChain?.inspect()??null,screen:state.screen,attract:state.attract,slot:save.slot,intent:save.intent,playSeconds:Math.floor(state.playSeconds),worldStarted:state.worldStarted}),
-  dispose(){if(state.disposed)return;state.disposed=true;uncoverTitle();if(battle?.combat)battle.combat.isParryRiposte=null;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();loadTrace.dispose();disposeAccessibility();audioMix.dispose();staleBuild.dispose();bgm.dispose();greatAttackFx?.dispose();greatAttackFx=null;attackCues?.dispose();attackCues=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();cape?.dispose();cape=null;liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();loadingWait?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
+  dispose(){if(state.disposed)return;state.disposed=true;uncoverTitle();if(battle?.combat)battle.combat.isParryRiposte=null;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();loadTrace.dispose();disposeAccessibility();audioMix.dispose();staleBuild.dispose();bgm.dispose();greatAttackFx?.dispose();greatAttackFx=null;attackCues?.dispose();attackCues=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();cape?.dispose();cape=null;liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
  };
 }

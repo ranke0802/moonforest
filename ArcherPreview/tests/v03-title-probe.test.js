@@ -71,7 +71,7 @@ test('wired: the loading probe runs from load:begin, hands over to the title pro
  assert.ok(main.includes("if(action==='start'){loadPhaseProbe?.stop('title');"));
  assert.ok(main.includes("loadPhaseProbe?.stop('left');loadPhaseProbe=null;"));
  assert.ok(main.includes("loadProbe:loadPhaseProbe?.report()??null"));
- assert.ok(main.includes("if(at<world.coveredDraw.until){world.coveredDraw.held=(world.coveredDraw.held|0)+1;return;}"));
+ assert.ok(main.includes("if(world.coveredDraw&&loadingAsset&&!ready){world.coveredDraw.held=(world.coveredDraw.held|0)+1;return;}"));
  assert.ok(page.includes("const holdLogo=/[?&]holdlogo=1(?:&|$)/.test(location.search);"));
  assert.ok(page.includes("if((intent||skipLogo)&&known&&!holdLogo){loadMark('splash:skipped');"));
  assert.ok(page.includes("mark[0]==='load:complete'"));

@@ -972,3 +972,22 @@ test('title: the two entries read in all five languages',async()=>{
   }
  }finally{setPack('ko',(await import('../src/v03/locales/ko.js')).default);}
 });
+test('title keeps world population, extra sounds, score prefetch and camera orbit quiet until reveal',async t=>{
+ const h=harness();t.after(()=>h.shell.dispose());
+ let soundsAdded=0;h.api.addSounds=()=>{soundsAdded++;};
+ h.finishSplash();await settle();
+ h.state.pending=2;
+ h.shell.update(.016);await settle();
+ const alphaBefore=h.camera.alpha;
+ for(let i=0;i<60;i++)h.shell.update(.016);
+ assert.equal(h.log.includes('prepareWorld'),false,'roaming world waits until reveal');
+ assert.deepEqual(h.log.filter(row=>row.startsWith('prefetch:')),[],'opening score prefetch waits until reveal');
+ assert.equal(soundsAdded,0,'extra 0.3 sounds wait until reveal');
+ assert.equal(h.camera.alpha,alphaBefore,'title camera stays still while veiled');
+ h.state.pending=0;await h.reveal();h.shell.update(.016);
+ assert.equal(h.log.includes('prepareWorld'),true,'world priming starts after reveal');
+ assert.ok(h.log.some(row=>row.startsWith('prefetch:')),'opening score prefetches after reveal');
+ assert.equal(soundsAdded,1,'extra 0.3 sounds load once revealed');
+ const alphaAfter=h.camera.alpha;for(let i=0;i<30;i++)h.shell.update(.016);
+ assert.ok(h.camera.alpha>alphaAfter,'camera orbits once revealed');
+});

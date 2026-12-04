@@ -577,7 +577,7 @@ test('a map\'s first load shares one preparation with long slices; streaming dur
 });
 
 test('shipped placements loaded behind the loading screen share one long-slice preparation; in play each load keeps the frame rule',async()=>{
-  const source=readFileSync(new URL('../src/authored-placement-runtime.js',import.meta.url),'utf8');
+  const source=readFileSync(new URL('../src/authored-placement-runtime.js',import.meta.url),'utf8').replaceAll('\r\n','\n');
   const method=source.match(/\n _loadPreparation\(generation\)\{[\s\S]*?\n \}\n/)?.[0];assert.ok(method,'the runtime decides per load');
   const {createInitialMapPreparation}=await import('../src/map-shader-cache.js');
   const make=new Function('createInitialMapPreparation','return ({'+method.trim().replace(/^_loadPreparation/,'_loadPreparation')+'});')(createInitialMapPreparation);
@@ -587,7 +587,8 @@ test('shipped placements loaded behind the loading screen share one long-slice p
   runtime.generation=4;const next=runtime._loadPreparation(4);assert.notEqual(next,first,'a new map load gets its own');
   runtime.world.villageStreaming.active=true;assert.equal(runtime._loadPreparation(4),undefined,'in play: the frame rule');assert.equal(runtime._initialPreparation,null);
   runtime.world.villageStreaming.active=false;runtime.world.gameplayV03=false;assert.equal(runtime._loadPreparation(4),undefined,'0.2 unchanged');
-  assert.match(source,/const preparation=this\._loadPreparation\(generation\);await lifetime\.run\(\(\)=>prepareMapMaterials\(meshes,\{cancelled:\(\)=>entry\.disposed\|\|!this\._current\(generation\),preparation\}\)\);/);
+  assert.match(source,/const preparation=this\._loadPreparation\(generation\);\n\s*if\(deferred\)\{primeMapMaterials\(meshes\);deferred\.push\(\.\.\.meshes\);\}\n\s*else await lifetime\.run\(\(\)=>prepareMapMaterials\(meshes,\{cancelled:\(\)=>entry\.disposed\|\|!this\._current\(generation\),preparation\}\)\);/);
+  assert.match(source,/await prepareMapMaterials\(deferred,\{cancelled:\(\)=>!this\._current\(generation\)\|\|request!==this\.request,preparation,signal:this\.controller\.signal\}\);/);
   assert.match(source,/this\.outlines\.prepare\(this\._sources\(entry\),\{cancelled:\(\)=>entry\.disposed\|\|!this\._current\(generation\),preparation\}\);/);
 });
 

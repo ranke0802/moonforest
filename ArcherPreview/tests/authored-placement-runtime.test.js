@@ -214,3 +214,30 @@ test('0.3: the files of every new source are asked for in one batch before the s
  // Sources already held are not asked for again.
  const before=calls.length;await runtime._warmSources([a,b],runtime.generation);assert.equal(calls.length,before);
 });
+test('0.3 covered initial apply primes all unique placement assets before awaiting shaders in one shared batch',async t=>{
+ const f=await fixture(t),{runtime,world}=f,events=[];
+ const second={...asset,assetId:'test-prop-b',runtime:{...asset.runtime,assetKey:'test-prop-b',model:'assets/content/b-0.gltf'}};
+ const lods=(prefix,name)=>[0,1,2].map(level=>({level,model:`content/${prefix}-${level}.gltf`,resources:[`${name}-${level}.bin`],textureSize:1}));
+ runtime.catalog={entries:[asset,second]};
+ runtime.readManifest=async()=>({assets:{'test-prop':{geometryLod:true,category:'prop',height:1,bounds:[2,1,1],lods:lods('test','a'),mobileNear:lods('test','a')[0]},'test-prop-b':{geometryLod:true,category:'prop',height:1,bounds:[2,1,1],lods:lods('b','b'),mobileNear:lods('b','b')[0]}}});
+ world.gameplayV03=true;world.villageStreaming={active:false};
+ const originalLoad=runtime.loadContainer;
+ let allowReady=false;
+ runtime.loadContainer=async(model,scene,options)=>{
+  const tag=String(model).includes('/b-')?'b':'a';
+  events.push('load:'+tag);
+  const container=await originalLoad(model,scene,options);
+  for(const mesh of container.meshes)if(mesh.material){
+   const mat=mesh.material,orig=mat.isReadyForSubMesh?.bind(mat);
+   mat.isReadyForSubMesh=(...args)=>{events.push('check:'+tag);return allowReady&&(orig?orig(...args):true);};
+   mat.isReady=(...args)=>{events.push('check:'+tag);return allowReady;};
+  }
+  if(tag==='b')allowReady=true;
+  return container;
+ };
+ const a={...row(3,0),collision:'none'},b={...row(6,0),instanceId:'overlay-2',assetId:'test-prop-b',collision:'none'};
+ await runtime.apply({...runtime.document,revision:runtime.document.revision+1,instances:[a,b]});
+ const loadA=events.indexOf('load:a'),checkA=events.indexOf('check:a'),loadB=events.indexOf('load:b'),checkB=events.indexOf('check:b');
+ assert.ok(loadA>=0&&checkA>loadA&&loadB>checkA&&checkB>loadB,'asset a primes, then asset b loads and primes before shader wait completes: '+events.join(','));
+ assert.ok(runtime.stats.tierSteps?.materials?.count>=3,'both per-asset primes and the shared wait are recorded');
+});

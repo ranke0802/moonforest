@@ -65,13 +65,20 @@ test('actual main resize path applies selected scale only when dimensions or rat
  const env={engine:{getHardwareScalingLevel:()=>level,setHardwareScalingLevel(value){level=value;resizes++;},resize(){resizes++;},maxFPS:30},canvas,window:{devicePixelRatio:3},qualityMode:'high',touchDevice:true,renderScaleControl:{value:85},renderViewportKey:'',renderPixelRatio,resizeScreenProjection(){projections++;},renderActivity:activity,world:{lighting:{setQuality(){lighting++;}}},$:()=>({value:''}),document:{hidden:false},frameLoop:{invalidate(){wakes++;}},
   // Main state applyRenderQuality also reads: the real phone frame guard at its starting level (render scale 1),
   // the guard's shadow step (nothing for this lighting stub to change) and the phone sharpen pass, which main skips without a world camera.
-  adaptivePerformance:new AdaptivePerformance(),applyAdaptiveShadows(){},syncPhoneSharpen(){}};
+  adaptivePerformance:new AdaptivePerformance(),applyAdaptiveShadows(){},syncPhoneSharpen(){},versionRoute:{edition:null},gpuTier:'high'};
  const apply=Function('env','with(env){'+applySource+';return applyRenderQuality;}')(env);
  apply();assert.equal(level,1/1.7);assert.equal(resizes,1);assert.equal(env.engine.maxFPS,60);
  for(let map=0;map<12;map++)apply();assert.equal(resizes,1);assert.equal(env.engine.maxFPS,60);assert.equal(lighting,13);
  env.renderScaleControl.value=75;apply();assert.equal(level,1/1.5);assert.equal(resizes,2);
  canvas.clientWidth=400;canvas.clientHeight=800;apply();assert.equal(resizes,3);apply();assert.equal(resizes,3);
  env.qualityMode='battery';apply();assert.equal(level,1/.75);assert.equal(resizes,4);assert.equal(env.engine.maxFPS,60);assert.equal(projections,17);assert.equal(wakes,17);
+ // Stale backing buffer (same viewportKey, mismatched renderWidth/renderHeight): forces resize without churn once matched.
+ let renderW=719,renderH=319;
+ env.engine.getRenderWidth=()=>renderW;env.engine.getRenderHeight=()=>renderH;
+ env.engine.resize=()=>{renderW=Math.round(canvas.clientWidth*.75);renderH=Math.round(canvas.clientHeight*.75);resizes++;};
+ apply();assert.equal(resizes,5,'stale backing size triggers resize even with unchanged viewportKey');
+ assert.deepEqual([renderW,renderH],[300,600]);
+ apply();assert.equal(resizes,5,'matched backing size stays no-op');
  assert.match(main,/setupRenderScaleControl\(\{host:\$\('\.settings-display-options'\),storage:equipmentStorage,touchDevice,onChange:\(\)=>applyRenderQuality\(\)\}\)/);
  // mapWorkDiagnostics (spread into both diagnostic exports below) still carries renderResolution(), wherever it sits in the literal.
  const workStart=main.indexOf('const mapWorkDiagnostics=()=>({');assert.ok(workStart>=0,'mapWorkDiagnostics must exist');

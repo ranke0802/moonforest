@@ -55,3 +55,16 @@ test('progress returns one reused result and nothing screen-sized is kept as a l
  veil.start();veil.stop();veil.start();assert.equal(veil.inspect().hidden,false,'shown again when restarted');
  veil.dispose();
 });
+
+test('burst lenses are allocated lazily on the first primary tap instead of on initial mount',()=>{
+ const {document,window}=parseHTML('<html><body><section></section></body></html>');
+ const veil=createDrawingVeil({doc:document,mount:document.querySelector('section')});
+ veil.start();
+ assert.equal(veil.element.querySelectorAll('.v03-veil-flash').length,0,'no masked 00.webp layer before user interaction');
+ assert.equal(veil.element.querySelectorAll('.v03-veil-mote').length,0);
+ const tap=new window.Event('pointerdown',{bubbles:true});tap.pointerType='mouse';tap.button=0;tap.clientX=120;tap.clientY=90;
+ veil.element.dispatchEvent(tap);
+ assert.equal(veil.element.querySelectorAll('.v03-veil-flash').length,4);
+ assert.equal(veil.inspect().bursts,1);
+ veil.dispose();
+});

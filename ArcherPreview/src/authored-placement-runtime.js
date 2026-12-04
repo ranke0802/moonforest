@@ -15,7 +15,7 @@ import {VillageVisibility,cellKey} from './village-visibility.js';
 import {VillageOutlines} from './village-outlines.js';
 import {initializeVillageKtx2} from './village-ktx2.js';
 import {initializeVillageMeshopt} from './village-meshopt.js';
-import {prepareMapMaterials,createInitialMapPreparation} from './map-shader-cache.js';
+import {prepareMapMaterials,createInitialMapPreparation,primeMapMaterials} from './map-shader-cache.js';
 import {villageObstacles} from './village-layout-base.js';
 import {laboratoryLegacySource} from './cave-laboratory-geometry.js';
 import {GRID_DIRECTIONS,linksOf,setLinks} from './navigation.js';
@@ -208,7 +208,7 @@ export class AuthoredPlacementRuntime {
   if(!resources.length||!this._current(generation))return;
   try{await this.world.prefetchResources(resources,{initial:false});}catch{/* the loop reports it */}
  }
- async _acquire(instance){
+ async _acquire(instance,deferred=null){
   const key=this._key(instance);let entry=this.assets.get(key);
   if(!entry){
    if(this.assets.size>=this.limits.assets)throw new Error('Placement asset cache limit reached');
@@ -223,14 +223,14 @@ export class AuthoredPlacementRuntime {
      const config=manifest.assets?.[catalog.runtime.assetKey];if(!config)throw new Error('Placement asset missing from runtime manifest');
      if(new URL(config.lods?.[0]?.model??config.model,entry.url).href!==new URL(catalog.runtime.model,this.baseUrl).href)throw new Error('Placement catalog/runtime asset version conflict');
      entry.config=config;entry.levels=config.geometryLod?villageLodSources(config,this.world.touchDevice,this.world.gameplayV03):config.lods?.length?config.lods:[{...config,level:0}];
-     await this._loadTier(entry,0);this._check(generation);return entry;
+     await this._loadTier(entry,0,deferred);this._check(generation);return entry;
     }finally{lifetime.close();this.lifetimes.delete(lifetime);}
    })();entry.pending.catch(()=>{});
   }
   entry.refs++;
   try{await entry.pending;this._check();return entry;}catch(error){this._release(entry);throw error;}
  }
- async _loadTier(entry,level){
+ async _loadTier(entry,level,deferred=null){
   if(!entry||entry.disposed)throw mapLoadAbortError();
   if(hasVillageGeometry(entry,level))return;
   if(entry.loads.has(level))return entry.loads.get(level);
@@ -256,7 +256,10 @@ export class AuthoredPlacementRuntime {
      mesh.isPickable=false;mesh.metadata={...mesh.metadata,villageLodLevel:level};configureVillageSurfaceCulling(mesh,{cave:this.world.cave,assetId:entry.catalog.assetId,category:entry.config.category,level,r2Geometry:entry.config.r2Geometry,approvedVillageExterior:entry.config.approvedVillageExterior});
      this.world.caveAtmosphere?.attachMaterial(mesh.material);this.world.caveFog?.attach(mesh.material);
     }
-    this.world.lighting?.registerMeshes(meshes);step('materials');const preparation=this._loadPreparation(generation);await lifetime.run(()=>prepareMapMaterials(meshes,{cancelled:()=>entry.disposed||!this._current(generation),preparation}));step('install');
+    this.world.lighting?.registerMeshes(meshes);step('materials');const preparation=this._loadPreparation(generation);
+    if(deferred){primeMapMaterials(meshes);deferred.push(...meshes);}
+    else await lifetime.run(()=>prepareMapMaterials(meshes,{cancelled:()=>entry.disposed||!this._current(generation),preparation}));
+    step('install');
     this._check(generation);lifetime.check();entry.containers.add(container);installVillageGeometry(entry,container,level,this.world);this.stats.sourceLoads++;container=null;
     step('outlines');
     if(this.outlines){for(const source of this._sources(entry))this.outlines.sourceFor(source);await this.outlines.prepare(this._sources(entry),{cancelled:()=>entry.disposed||!this._current(generation),preparation});}
@@ -357,7 +360,7 @@ export class AuthoredPlacementRuntime {
  async _rebuildRendering(){
   this.outlines?.dispose();this.outlines=new VillageOutlines(this.proxy,this.renderRecords,this.stats);await this.outlines.prepare(undefined,{cancelled:()=>!this._current()});this._rebuildVisibility();this.outlines.next=0;
  }
- async _prepareOutlines(records){
+ async _prepareOutlines(records,preparation){
   const retained=new Set([...this.records.values()].flatMap(record=>record.meshes)),saved=[];
   for(const record of records)for(const mesh of record.meshes)if(retained.has(mesh)&&mesh.instancedBuffers?.villageInk)saved.push([mesh,mesh.instancedBuffers.villageInk.clone()]);
   const restore=()=>{for(const [mesh,ink]of saved)mesh.instancedBuffers.villageInk.copyFrom(ink);};
@@ -366,7 +369,7 @@ export class AuthoredPlacementRuntime {
    outlines=new VillageOutlines(this.proxy,records,this.stats);
    // Compile a staged owner without allowing it to render or update old ink.
    this.scene.onBeforeRenderObservable.remove(outlines.observer);outlines.observer=null;outlines.drawing=true;restore();
-   await outlines.prepare(undefined,{cancelled:()=>!this._current()});return outlines;
+   await outlines.prepare(undefined,{cancelled:()=>!this._current(),preparation});return outlines;
   }catch(error){outlines?.dispose();restore();throw error;}
  }
  async preview(instance){
@@ -419,14 +422,21 @@ export class AuthoredPlacementRuntime {
   const generation=this.generation,request=++this.request,staged=new Map(),created=[];let preparedOutlines,editedCaveClearance;
   try{
    await this._warmSources(next.instances,generation);this._check(generation);if(request!==this.request)throw mapLoadAbortError();
+   const preparation=this._loadPreparation(generation),deferred=preparation?[]:null;
    for(const instance of next.instances){
     const old=this.records.get(instance.instanceId);
     if(old&&this._key(old.instance)===this._key(instance)){staged.set(instance.instanceId,old);continue;}
-    const entry=await this._acquire(instance);this._check(generation);
+    const entry=await this._acquire(instance,deferred);this._check(generation);
     if(request!==this.request){this._release(entry);throw mapLoadAbortError();}
     const record=this._makeRecord(instance,entry,terrain);created.push(record);staged.set(instance.instanceId,record);
    }
-   preparedOutlines=await this._prepareOutlines([...staged.values()]);
+   if(deferred?.length){
+    const steps=this.stats.tierSteps??={},at=performance.now();
+    await prepareMapMaterials(deferred,{cancelled:()=>!this._current(generation)||request!==this.request,preparation,signal:this.controller.signal});
+    const ms=performance.now()-at,row=steps.materials??={count:0,ms:0,maxMs:0};row.count++;row.ms+=ms;if(ms>row.maxMs)row.maxMs=ms;
+    this._check(generation);if(request!==this.request)throw mapLoadAbortError();
+   }
+   preparedOutlines=await this._prepareOutlines([...staged.values()],preparation);
    if(this.world.cave&&this.publish&&(next.removedBaseIds?.length||next.instances.some(instance=>instance.sourceInstanceId||instance.collision==='solid'))){const {prepareEditedCaveClearance}=await import('./editor-cave-collision.js');this._check(generation);if(request!==this.request)throw mapLoadAbortError();this.prepareCaveClearance=prepareEditedCaveClearance;editedCaveClearance=this._chestAwareCaveClearance(next,staged,this.lootedChests);}
    for(const instance of next.instances)this.validateSurface(instance,terrain);
    this._check(generation);if(request!==this.request)throw mapLoadAbortError();

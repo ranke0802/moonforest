@@ -29,6 +29,22 @@ export const INITIAL_PREPARATION_MS=8,INITIAL_PREPARATION_TIMEOUT_MS=600000;
 let coveredPreparations=0;export const coveredMapPreparations=()=>coveredPreparations;
 export const createInitialMapPreparation=(scene,{cancelled}={})=>createMapMaterialPreparation(scene,{cancelled,budgetMs:INITIAL_PREPARATION_MS,timeoutMs:INITIAL_PREPARATION_TIMEOUT_MS,wait:()=>new Promise(resolve=>setTimeout(resolve,0))});
 
+// Kick off driver shader compilation for every unique submesh without waiting.
+// Lets multiple initial placement assets submit their shaders to the GPU process
+// in parallel before a single shared prepareMapMaterials() pass awaits completion.
+export function primeMapMaterials(meshes,{material:override,instances=true}={}){
+  const seen=new Map();
+  for(const mesh of meshes){
+    let subs=seen.get(mesh);if(!subs){subs=new Set();seen.set(mesh,subs);}
+    for(const subMesh of mesh.subMeshes?.length?mesh.subMeshes:[null]){
+      if(subs.has(subMesh))continue;subs.add(subMesh);
+      const material=subMeshMaterial(mesh,subMesh,override);if(!material)continue;
+      const {ready,effect}=readMaterialVariant(mesh,subMesh,{material,instances,pass:cameraRenderPass(mesh.getScene?.())});
+      if(ready)retainMapEffect(effect);
+    }
+  }
+}
+
 // Warm the actual instanced submesh variant. Material.forceCompilationAsync
 // creates temporary PBR submeshes, and warms ShaderMaterial without INSTANCES;
 // neither guarantees the first real draw is ready.
@@ -55,6 +71,7 @@ export async function prepareMapMaterials(meshes,{material:override,cancelled=()
   signal?.addEventListener('abort',onAbort,{once:true});
   try{
     while(pending.length&&!cancelled()){
+      const before=pending.length;
       for(let i=pending.length-1;i>=0;i--){const {mesh,material,subMesh}=pending[i];
         // Previously every pending submesh was forced ready in one task. The
         // actual SDK check remains atomic, but subsequent checks share the same
@@ -65,7 +82,12 @@ export async function prepareMapMaterials(meshes,{material:override,cancelled=()
         if(ready){retainMapEffect(effect);pending.splice(i,1);}
         else if(effect?.getCompilationError?.()&&effect.allFallbacksProcessed?.())throw new Error('화면 셰이더를 준비하지 못했습니다. 새로고침해 주세요.');
       }
-      if(pending.length)await job.nextFrame();
+      if(pending.length){
+        // Covered loads yield setTimeout(0) while making progress; if a full pass made
+        // zero progress, the GPU compiler is still linking — back off 16 ms instead of busy-polling.
+        if(!wait&&(covered||preparationCovered())&&pending.length===before&&job.sleep)await job.sleep(16);
+        else await job.nextFrame();
+      }
     }
     job.check();
   }catch(error){if(error.name!=='AbortError'||!cancelled())throw error;}
