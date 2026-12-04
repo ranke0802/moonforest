@@ -1,0 +1,47 @@
+// What the black title is doing while a first-time player waits (2026-12-04).
+// On integrated graphics the stretch from "the map stands" to the menu took 30 s on a first visit and
+// 2 s on the second, with every frame near 100 ms; the load trace's marks could not say where a frame
+// went. This takes one row a second until the menu appears:
+//   frames, the frame's own work (mean, worst), the scene's render (mean, worst) and its three parts
+//   (choosing what to draw, render targets, drawing), one synchronous round trip to the graphics
+//   process (how far behind it is), shader programs made and not yet ready, and what still streams in.
+// Cost while active: six observers that read the clock, one row a second, one gl.getError a second.
+// Lifetime: main.js creates it when the title's world is ready (first title of a page only) and drops
+// it when the menu is shown or the title is left; stop() removes the observers.
+export const TITLE_PROBE_FIELDS=Object.freeze(['atMs','frames','workMs','workMaxMs','renderMs','renderMaxMs','chooseMs','targetsMs','drawMs','gpuSyncMs','shaders','shadersPending','geometryPending','texturePending']);
+const round=value=>Math.round(value*10)/10;
+export function createTitleProbe({scene,engine,now=()=>performance.now(),pending=null,everyMs=1000,maxRows=90}={}){
+ const started=now(),rows=[],held=[];
+ let last=started,frames=0,work=0,workMax=0,render=0,renderMax=0,choose=0,targets=0,draw=0,at=0,part=0,stopped=false,reason=null,total=0;
+ const watch=(observable,fn)=>{const observer=observable?.add?.(fn);if(observer)held.push([observable,observer]);};
+ watch(scene?.onBeforeRenderObservable,()=>{at=now();});
+ watch(scene?.onAfterRenderObservable,()=>{if(!at)return;const ms=now()-at;at=0;render+=ms;if(ms>renderMax)renderMax=ms;});
+ const span=(before,after,add)=>{watch(before,()=>{part=now();});watch(after,()=>{if(part){add(now()-part);part=0;}});};
+ span(scene?.onBeforeActiveMeshesEvaluationObservable,scene?.onAfterActiveMeshesEvaluationObservable,ms=>{choose+=ms;});
+ span(scene?.onBeforeRenderTargetsRenderObservable,scene?.onAfterRenderTargetsRenderObservable,ms=>{targets+=ms;});
+ span(scene?.onBeforeDrawPhaseObservable,scene?.onAfterDrawPhaseObservable,ms=>{draw+=ms;});
+ function row(time){
+  if(rows.length>=maxRows||!frames)return;
+  // One synchronous call: it returns when the graphics process has run everything sent so far.
+  let sync=null;try{const gl=engine?._gl;if(gl?.getError){const begin=now();gl.getError();sync=round(now()-begin);}}catch{sync=null;}
+  let shaders=null,unready=null;
+  try{const effects=engine?._compiledEffects;if(effects){shaders=0;unready=0;for(const key in effects){shaders++;if(!effects[key]?._isReady)unready++;}}}catch{shaders=unready=null;}
+  let geometry=null,texture=null;try{const left=pending?.();if(left){geometry=left[0]??null;texture=left[1]??null;}}catch{geometry=texture=null;}
+  rows.push([Math.round(time),frames,round(work/frames),round(workMax),round(render/frames),round(renderMax),round(choose/frames),round(targets/frames),round(draw/frames),sync,shaders,unready,geometry,texture]);
+  frames=0;work=workMax=render=renderMax=choose=targets=draw=0;last=time;
+ }
+ return {
+  get active(){return !stopped;},
+  // Once a frame, before it is drawn, with the work time of the frame before it.
+  frame(workMs){
+   if(stopped)return;frames++;total++;const ms=Number.isFinite(workMs)?workMs:0;work+=ms;if(ms>workMax)workMax=ms;
+   const time=now();if(time-last>=everyMs)row(time);
+  },
+  // why: 'quiet' (nothing left to prepare for the quiet time) or 'limit' (the title's time limit).
+  stop(why=null){
+   if(stopped)return;row(now());stopped=true;reason=why;
+   for(const [observable,observer]of held.splice(0))observable.remove(observer);
+  },
+  report(){return {note:'One row a second on the black title, from the world being ready to the menu. Times in ms; work and render are means per frame, gpuSyncMs is one synchronous round trip to the graphics process.',fields:TITLE_PROBE_FIELDS,startedMs:Math.round(started),frames:total,reason,rows:rows.slice()};},
+ };
+}

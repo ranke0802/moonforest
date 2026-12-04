@@ -328,7 +328,7 @@ export function setupV03(api){
  // (boss-preparation.js coverPreparation; ?loadfast=0 keeps the frame pace). Let go at the reveal, on any
  // other screen, on failure and on dispose.
  let releaseTitleCover=(()=>{try{return new URLSearchParams(view?.location?.search??'').get('loadfast')==='0';}catch{return false;}})()?null:coverPreparation();
- const uncoverTitle=()=>{releaseTitleCover?.();releaseTitleCover=null;};
+ const uncoverTitle=()=>{releaseTitleCover?.();releaseTitleCover=null;api.titleProbe?.('drop');};
  const screen=value=>{state.screen=value;if(value!=='boot'&&value!=='title')uncoverTitle();if(value==='play')prologueVoice.release();trail.mark(value);if(value==='title')loadTrace.mark('title:screen');else if(value!=='boot')loadTrace.abandon();html.dataset.v03Screen=value;if(value!=='title')delete html.dataset.v03Veil;try{api.setScore?.(scoreOf(value));api.setSfxMuted?.(value==='boot'||value==='title'||value==='resume');}catch{}};
  const questTitle=id=>content.QUESTS?.find(quest=>quest.id===(LEGACY_TITLE_IDS[id]??id))?.title;
  // Records written before keys were saved carry Korean text only: map it back.
@@ -1111,11 +1111,11 @@ export function setupV03(api){
    // 0.3's own effects (level-up, forge, horse) are fetched once the first loading card has closed, whatever the entry.
    if(!state.soundsAdded&&s.ready&&!html.dataset.loading){state.soundsAdded=true;try{api.addSounds?.(V03_SOUNDS);}catch(error){console.warn('[MoonForest 0.3] sounds unavailable',error);}}
    if(state.screen==='title'){
-    if(s.ready&&!state.sceneShown){state.sceneShown=true;loadTrace.mark('title:world-ready');void startAttract();}
+    if(s.ready&&!state.sceneShown){state.sceneShown=true;loadTrace.mark('title:world-ready');api.titleProbe?.('start');void startAttract();}
     if(state.sceneShown&&!state.revealed){
      state.prepareTime+=dt;
      state.quietTime=!state.summoning&&!(s.pending>0)?state.quietTime+dt:0;
-     if(state.quietTime>=REVEAL_QUIET||state.prepareTime>=REVEAL_LIMIT){state.revealed=true;title.setSceneReady(true);loadTrace.finish(api.loadTraceContext?.()??null);uncoverTitle();const took=drawing.measured;rememberPhaseMs('title:start',took.start*1000);rememberPhaseMs('title:pending',took.pending*1000);}
+     if(state.quietTime>=REVEAL_QUIET||state.prepareTime>=REVEAL_LIMIT){api.titleProbe?.('stop',state.quietTime>=REVEAL_QUIET?'quiet':'limit');state.revealed=true;title.setSceneReady(true);loadTrace.finish(api.loadTraceContext?.()??null);uncoverTitle();const took=drawing.measured;rememberPhaseMs('title:start',took.start*1000);rememberPhaseMs('title:pending',took.pending*1000);}
     }
     if(!state.revealed){drawInput.dt=dt;drawInput.ready=state.sceneShown;drawInput.pending=s.pending??0;drawInput.summoning=state.summoning;drawInput.quietTime=state.quietTime;drawInput.prepareTime=state.prepareTime;showProgress(drawing.update(drawInput));}
     if(state.attract&&s.ready)try{driveAttract(dt);}catch(error){console.warn('[MoonForest 0.3] title battle stopped',error);stopAttract();}

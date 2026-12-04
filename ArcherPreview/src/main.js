@@ -1,4 +1,5 @@
 import {devControlsHidden} from './v03/dev-controls.js';
+import {createTitleProbe} from './v03/title-probe.js';
 import {strikeLungeStep,applyStrikeTravel,strikeAimRange,STARFALL_REACH_SCALE} from './v03/strike-approach.js';
 import {createFoeLift} from './v03/camera-foe-lift.js';
 import {PlayerMeleeAim,meleeNeckPoint,meleeApproachPoint} from './player-melee-aim.js';
@@ -1958,6 +1959,7 @@ try {
   world.scene.onDisposeObservable.addOnce(()=>minimapTravel?.dispose());
   bindMapPortal();
   frameLoop=new FrameLoop(engine,dt=>{
+    world.loadProbe?.frame(frameLoop.workMs??0);
     // Resize/context callbacks can request an isolated frame while the gameplay loop is paused.
     if(characterMenuOpening||characterMenu?.open)return;
     const firstCollectedFrame=frameDiagnostics.beginFrame((ready||!!world.toolLease?.active)&&!loadingAsset&&frameLoop.running,engine.maxFPS);
@@ -2420,7 +2422,13 @@ try {
         // Scenery still streaming in (models and higher-resolution textures).
         s.pending=(world.environment?.geometryPending??0)+(world.environment?.highTexturePending??0);return s;},
       // Load trace (v03/load-trace.js): what the first load used, read when the menu appears or the file is asked for.
-      loadTraceContext:()=>({load:loadDiagnostics.snapshot(),downloads:recentResourceDownloadStats(),manifestReads:{...manifestReadStats},graphics:engine?readRendererInfo(engine):null,gpuTier,
+      // The black title's own measurements (v03/title-probe.js): first title of a page only, while the load trace still runs.
+      titleProbe:(action,reason)=>{
+        if(action==='start'){if(!world.loadProbe&&globalThis.__moonforestLoadMark)world.loadProbe=createTitleProbe({scene:world.scene,engine,pending:()=>[world.environment?.geometryPending??0,world.environment?.highTexturePending??0]});}
+        else if(action==='stop')world.loadProbe?.stop(reason);
+        else{world.loadProbe?.stop();world.loadProbe=null;}
+      },
+      loadTraceContext:()=>({titleProbe:world.loadProbe?.report()??null,load:loadDiagnostics.snapshot(),downloads:recentResourceDownloadStats(),manifestReads:{...manifestReadStats},graphics:engine?readRendererInfo(engine):null,gpuTier,
         webgl:engine?.webGLVersion??null,parallelShaderCompile:!!engine?.getCaps?.().parallelShaderCompile,antialias:engine?.getCreationOptions?.().antialias??null,
         playerTextures:playerTextureSelection,renderResolution:renderResolution(),longTasks:longTaskLog?.snapshot()??null,preparedShaders:engine?inspectPreparedEffects(engine):null,
         compiledShaders:Object.keys(engine?._compiledEffects??{}).length,textureMemory:estimateTextureMemory(engine),ktxWorker:inspectKtxWorkerPool(),meshoptWorker:inspectMeshoptWorkerPool(),
