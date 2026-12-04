@@ -44,6 +44,8 @@ test('shipped Vivian: 1.65 m, bound skeleton and three playable clips, NPC hull 
   assert.equal(hull.skeleton,body.skeleton);assert.equal(hull.metadata.outlinePixels,.4);
   assert.equal(v.root.isEnabled(),false);assert.equal(body.isEnabled(),false);
   v.place(3,0,4,.4);v.show(true);
+  // The idle is left started and paused by the preparation: shown with it as the first clip, it must run.
+  assert.equal(scene.animationGroups.find(g=>g.name==='Idle_4')?.isPlaying,true,'idle as the first clip');
   for(const name of ['Walking','Hand_on_Hip_Gesture','Idle_4']){
    v.play(name);assert.equal(scene.animationGroups.find(g=>g.name===name)?.isPlaying,true,name);
   }

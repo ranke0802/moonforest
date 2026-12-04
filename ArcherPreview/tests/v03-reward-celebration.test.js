@@ -157,7 +157,9 @@ test('reward chips: gold and experience count up with few writes, items pop in, 
 // 2026-11-29: level-up plays the approved candidate B; quest completion waits for its lowered version.
 test('sound places: level-up has its approved cue, quest completion none yet',()=>{
  assert.deepEqual(Object.keys(REWARD_CUES).sort(),['boss:clear','levelup','quest:complete']);
- assert.equal(playRewardCue('boss:clear',()=>{throw new Error('no cue yet');}),false);
+ // 2026-12-04: the boss-clear banner plays the game's own victory cue; a throwing player is survived.
+ const clear=[];assert.equal(playRewardCue('boss:clear',cue=>clear.push(cue)),true);assert.deepEqual(clear,['victory']);
+ assert.equal(playRewardCue('boss:clear',()=>{throw new Error('player failed');}),false);
  const played=[];
  assert.equal(playRewardCue('quest:complete',cue=>played.push(cue)),false);
  assert.equal(playRewardCue('levelup',cue=>played.push(cue)),true);assert.deepEqual(played.splice(0),['v03_levelup']);
@@ -207,7 +209,7 @@ test('boss clear: the middle banner with the quest reward and her loot as cells;
   f.c.reward({xp:300,gold:300,potions:0,armor:null,boss:'elena'});f.c.levelUp({level:7,points:1});
   f.frame.free=true;f.step(.1);
   assert.equal(hud.boss.hidden,false);assert.equal(hud.bossBand.hidden,false);assert.equal(hud.strip.hidden,true,'no second reward strip');assert.equal(hud.banner.hidden,true,'the level-up waits');
-  assert.deepEqual(f.cues,['boss:clear']);assert.equal(REWARD_CUES['boss:clear'],null,'silent until a sound is approved');
+  assert.deepEqual(f.cues,['boss:clear']);assert.equal(REWARD_CUES['boss:clear'],'victory','the existing victory cue');
   const text=hud.boss.textContent;for(const key of ['boss.kicker','boss.clear','cine.witch','cine.elena','boss.rewards'])assert.ok(text.includes(t(key)),key);
   const shown=hud.slots.filter(slot=>!slot.li.hidden);
   assert.deepEqual(shown.map(slot=>slot.name.textContent),[t('boss.xp'),t('boss.gold'),t('item.rune-shard'),t('item.ritual-blade')],'experience, gold, then her loot');

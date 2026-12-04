@@ -405,10 +405,9 @@ html[data-v03-vital] #player-hud[data-low=true] .v03-vital{box-shadow:0 0 0 1px 
 @keyframes v03-low{50%{box-shadow:0 0 0 1px #ff8a6a,0 0 10px #d0604a88,inset 0 1px 3px #000c}}
 /* Monster bars */
 .boss-hud[data-v03-vital] progress{display:none!important}
-/* U42: a foe's bar that lands on the hero's head while the foe stands behind the hero fades (boss-health-bar.js yieldToPlayer). */
-#app>.boss-hud[data-hud="world"]{transition:opacity .15s ease}#app>.boss-hud[data-hud="world"].is-behind{opacity:.22}
+/* U42: a foe's bar that would land on the hero's head is drawn above the head (boss-health-bar.js yieldToPlayer, class is-lifted); it no longer fades (2026-12-04). */
+#app>.boss-hud[data-hud="world"]{transition:opacity .15s ease}
 #app>.boss-hud[data-fading]{opacity:var(--corpse-opacity);transition:none}
-#app>.boss-hud[data-hud="world"][data-fading].is-behind{opacity:calc(.22 * var(--corpse-opacity))}
 /* A foe's name and "격파" stay on one line over its bar (Astra 0020: "격 / 파" split on a goblin archer; U44: "회색 늑대 …" cut on touch). */
 html[data-edition="moonforest-0.3"] #app>.boss-hud[data-hud="world"]>span:last-child{display:block;width:max-content;margin-left:50%;translate:-50% 0;white-space:nowrap;overflow:visible;text-overflow:clip}
 .boss-hud .v03-vital-foe{height:5px;margin:2px auto 0}
@@ -993,21 +992,7 @@ html[data-v03-combat] .v03-quest-held{display:-webkit-box;-webkit-box-orient:ver
 #app #jump-button>span,#app #jump-button>kbd{display:none}
 #app #jump-button:disabled .jump-face{opacity:calc(var(--mf-touch-art) * .55)}
 
-/* M08 ending subtitles stay on the lower matte, with the same typewriter and keyboard controls. */
-html[data-elena-ending] .v03-dialogue{display:flex;align-items:flex-end;padding:0;background:transparent}
-html[data-elena-ending] .v03-dialogue[hidden]{display:none}
-html[data-elena-ending] .v03-dialogue :is(.v03-dialogue-portrait,.v03-dialogue-hint){display:none}
-html[data-elena-ending] .v03-dialogue .v03-dialogue-box{
- width:100%;max-width:none;box-sizing:border-box;min-height:max(11vh,56px);
- padding:5px max(14px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));
- display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;align-content:center;
- border:0;border-radius:0;box-shadow:none;background:#080809f5;transform:none
-}
-html[data-elena-ending] .v03-dialogue-head{grid-column:1;justify-content:center;margin:0}
-html[data-elena-ending] .v03-dialogue-who{color:#dbca9e;font-size:.85em}
-html[data-elena-ending] .v03-dialogue-text{grid-column:1;min-height:0;max-height:30dvh;overflow-y:auto;text-align:center;line-height:1.3;overflow-wrap:anywhere}
-html[data-elena-ending] .v03-dialogue-actions{position:static;grid-column:2;grid-row:1/3;align-self:center}
-html[data-elena-ending] .v03-dialogue-next{position:static;min-height:44px}
+/* M08 ending: the usual dialogue box and portrait (2026-12-04, user: the subtitle strip on the lower matte was not wanted). */
 .v03-ending-skip{position:fixed;z-index:20009;top:max(4px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));
  min-height:44px;padding:4px 14px;border:1px solid #d7c89d70;border-radius:4px;color:#f3e7c8;background:#121113dc;font:inherit;cursor:pointer}
 /* The potion choice strip (potion-hud.js, 2026-12-02): a row under the potion button, like the status

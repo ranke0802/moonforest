@@ -113,7 +113,7 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
   text.scrollTop=0;
   box.classList.toggle('is-self',line.who==='나');
   const hero=line.who==='나'&&!line.illustration,journal=!!line.illustration;
-  showArt(doc.documentElement?.hasAttribute('data-elena-ending')?null:line.illustration??portraitFor(line.who),{hero,journal});
+  showArt(line.illustration??portraitFor(line.who),{hero,journal});
   next.textContent=t(index===lines.length-1?'dialogue.close':'dialogue.next');setHint('E '+next.textContent);
   if(enter){box.classList.remove('is-in');void box.offsetWidth;box.classList.add('is-in');}
   // Each line as it shows (story.js: a cut sets its shot by it, elena-fight.js).
@@ -159,7 +159,7 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
   // Resolves with the played lines when the last one is dismissed.
   play(script){
    if(lines||choices||!Array.isArray(script)||!script.length)return Promise.resolve(null);
-   if(canAsyncDecode&&!doc.documentElement?.hasAttribute('data-elena-ending')){
+   if(canAsyncDecode){
     for(const line of script)warmArt(line.illustration??portraitFor(line.who));
    }
    lines=script;index=0;blip?.prime?.();const kept=reopen();show(!kept);next.focus?.({preventScroll:true});

@@ -57,7 +57,9 @@ export function createQuestMarkers(scene){
    if(!glyph){mark?.mesh.setEnabled(false);if(mark)mark.glyph=null;return;}
    if(!mark){
     const mesh=MeshBuilder.CreatePlane(`v03-marker-${id}`,{width:.4,height:.4*MARKER_TEXELS.height/MARKER_TEXELS.width},scene);
-    mesh.billboardMode=7;mesh.isPickable=false;mesh.doNotSyncBoundingInfo=true;mesh.alwaysSelectAsActiveMesh=true;mesh.renderingGroupId=1;
+    mesh.billboardMode=7;mesh.isPickable=false;mesh.doNotSyncBoundingInfo=true;mesh.alwaysSelectAsActiveMesh=true;
+    // Drawn with the world's depth (2026-12-04, user: Jeffrey's "!" showed through a tree). Until then the marks
+    // were in rendering group 1, which is drawn over everything in group 0.
     mark={mesh,glyph:null,x,y,z,size:1};marks.set(id,mark);
    }
    mark.x=x;mark.y=y;mark.z=z;
@@ -90,7 +92,7 @@ export function createQuestMarkers(scene){
    for(const glyph of glyphs)try{
     let probe=probes.get(glyph);
     if(!probe){
-     probe=MeshBuilder.CreatePlane('v03-marker-warm-'+GLYPH_NAMES[glyph],{width:.4,height:.4},scene);probe.isPickable=false;probe.setEnabled(false);probe.renderingGroupId=1;probe.billboardMode=7;
+     probe=MeshBuilder.CreatePlane('v03-marker-warm-'+GLYPH_NAMES[glyph],{width:.4,height:.4},scene);probe.isPickable=false;probe.setEnabled(false);probe.billboardMode=7;
      probes.set(glyph,probe);probe.material=material(glyph);
     }
     meshes.push(probe);

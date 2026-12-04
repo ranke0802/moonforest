@@ -282,3 +282,20 @@ test('phase 2 Mourning Witch state persists across reload/reset and clears only 
   reloaded.dispose();
  }finally{fight.dispose();r.fight.dispose();r.engine.dispose();}
 });
+
+test('a restart in place prepares the cut pieces again on the fight step, not when the rift opens',()=>{
+ const r=rig();let made=0;
+ const fight=createElenaFight({
+  api:{battle:r.battle,world:{camera:r.camera,scene:r.scene},input:{setSuspended(){}}},
+  makeVivian:({scene})=>{made++;const root=new TransformNode('v03-actor-elena-fall-vivian',scene);return {root,place:(x,y,z)=>root.position.set(x,y,z),dispose:()=>root.dispose(),settled:Promise.resolve()};},
+  doc:r.document,line:(id,i)=>`${id}:${i}`,say(){},playScene:()=>Promise.resolve(true),introduced:()=>true,
+ });
+ try{
+  const player={position:{x:29,y:0,z:-20}},frame={mapId:'witch-cave',step:r.step,player};
+  fight.update(.1,frame);assert.equal(made,0,'nothing was prepared: the step alone makes no Vivian');
+  assert.ok(fight.prepare('witch-cave'));assert.equal(made,1,'the arrival prepares her');
+  fight.update(.1,frame);assert.equal(made,1);
+  fight.reset();fight.update(.1,frame);assert.equal(made,2,'dropped by the restart: made again on the step');
+  fight.update(.1,frame);assert.equal(made,2,'once');
+ }finally{fight.dispose();}
+});

@@ -140,7 +140,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
  // A block's placement (placeholder-actor.js visuals freeze their matrices: moving or scaling means placing again).
  const shown=(visual,on)=>visual?.show?visual.show(on):visual?.root?.setEnabled?.(on);
  function put(visual,x,y,z,yaw,scale=1){if(!visual)return;visual.root?.scaling?.setAll?.(scale);visual.place(x,y,z,yaw);const at=visual.at??={};at.x=x;at.y=y;at.z=z;at.yaw=yaw;}
- let stage=0,halfSaid=false,fightStep=false,player=null,frameDom=null,fx=null,fxScene=null,fxReady=null;
+ let stage=0,halfSaid=false,fightStep=false,player=null,frameDom=null,fx=null,fxScene=null,fxReady=null,dropped=false;
  // Over a foe's head for story.js sayOver (it reads visual.position and visual.height).
  const anchor={foe:null,visual:{get position(){return anchor.foe?.actor?.position??null;},height:ELENA_SIZE.bodyHeight}};
  const over=(foe,height)=>{anchor.foe=foe;anchor.visual.height=height;return anchor;};
@@ -152,7 +152,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   if(fx&&fxScene===scene)return fx;
   disposeEffects();fxScene=scene;fx={arms:createTurnArms(scene),rift:createRift(scene)};return fx;
  }
- function disposeEffects(){fx?.vivian?.dispose();fx?.shroud?.dispose();fx?.arms.dispose();fx?.rift.dispose();fx=null;fxScene=null;fxReady=null;}
+ function disposeEffects(){if(fxReady)dropped=true;fx?.vivian?.dispose();fx?.shroud?.dispose();fx?.arms.dispose();fx?.rift.dispose();fx=null;fxScene=null;fxReady=null;}
  function setStage(next){if(next===2)savePhase(2);if(next!==stage){stage=next;onStage(stage);}}
  function hold(foe,pose){
   if(cut.held===foe)return;release();cut.held=foe;
@@ -662,7 +662,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
    if(mapId!==F.map)return null;
    const made=effects();if(!made)return null;
    if(fxReady)return fxReady;
-   made.vivian??=prepareVivian(made);
+   dropped=false;made.vivian??=prepareVivian(made);
    made.shroud=createActorVisual(fxScene,'joachim-shroud',{id:'elena-fall-joachim-shroud'});
    shown(made.shroud,false);
    // The shroud model (prop-models.js) settles once it is loaded and its programs are built; the
@@ -722,6 +722,9 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
    // The witch's model in (preloaded once phase 1 is under way): her limbs are cut for the turn.
    // The witch's model is asked for as soon as the hero is here on this step (it was fetched only once
    // the fight was joined; the turn then had no limbs to grow), and her limbs are cut once it is in.
+   // A restart in place (story.stop → reset) drops the prepared cut pieces without a new arrival: they are made
+   // again here, within the shared budget, instead of when the rift opens (Vivian then loaded mid-cut).
+   if(fightStep&&dropped&&!fxReady)this.prepare(mapId);
    if(fightStep&&stage<2){
     if(!fall.warmed){fall.warmed=true;api.battle?.preloadMourning?.();}
     effects()?.arms.feed(api.battle?.mourningModels);

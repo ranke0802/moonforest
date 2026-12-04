@@ -21,7 +21,10 @@ export function createVivianVisual(world,{load=loadOwnedModel,initializeDecoders
     requested=name;
     const group=groups.get(name);
     if(!ready||!group||!root.isEnabled()||current===group)return;
-    current?.stop();current=group;group.start(name!=='Hand_on_Hip_Gesture');
+    // prepare() leaves Idle_4 started and paused on its first frame (the pose the programs are built in).
+    // AnimationGroup.start() returns at once for a started group, paused or not, so it is stopped first:
+    // asked for as the first clip (a model that settles after she has walked in), she stood on that frame.
+    current?.stop();if(group.isStarted)group.stop();current=group;group.start(name!=='Hand_on_Hip_Gesture');
   }
   function dispose(){
     if(disposed)return;disposed=true;job.cancel();groups.clear();current=null;

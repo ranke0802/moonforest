@@ -16,6 +16,8 @@ test('a quest mark keeps its on-screen size when the camera comes near and is no
  const markers=createQuestMarkers(scene),look=distance=>{camera.position.set(0,2.55,-distance);camera.getViewMatrix(true);markers.update(0);return scene.getMeshByName('v03-marker-smith');};
  try{
   markers.set('smith','?',0,2.55,0);
+  // 2026-12-04: in the world's own rendering group, so a tree in front of it hides it.
+  assert.equal(scene.getMeshByName('v03-marker-smith').renderingGroupId,0);
   let mesh=look(10);assert.equal(mesh.scaling.x,1);assert.equal(mesh.isVisible,true);
   mesh=look(3);assert.ok(Math.abs(mesh.scaling.x-3/MARKER_NEAR.full)<.03,'same size on screen as at '+MARKER_NEAR.full+' m: '+mesh.scaling.x);assert.equal(mesh.isVisible,true);
   mesh=look(1);assert.equal(mesh.isVisible,false,'not drawn inside the camera');
