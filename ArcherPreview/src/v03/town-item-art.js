@@ -14,7 +14,7 @@ export function townItemIcon(doc,id){
   return el;
  }
  el.className='mf-town-item-icon';
- el.dataset.itemIcon=itemPicture(id);
+ el.dataset.itemIcon=itemPicture(id);el.dataset.itemId=id; // the picture (a quest item may borrow one) and the item itself
  if(typeof document!=='undefined'&&!stylesheet){
   stylesheet=import('./town-item-icons.css').catch(error=>{
    stylesheet=null;

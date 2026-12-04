@@ -9,11 +9,13 @@ import {createCharacterMenu} from '../src/v03/character-menu.js';
 import {createTownShop} from '../src/v03/town-shop.js';
 import {setupTownServices} from '../src/v03/town-services.js';
 import {GoldLoot} from '../src/gold-loot.js';
-import {TOWN_ITEMS,STOCK} from '../src/v03/town-items.js';
+import {TOWN_ITEMS,STOCK,itemPicture} from '../src/v03/town-items.js';
 
 const project=fileURLToPath(new URL('../',import.meta.url));
 const ids=Object.keys(TOWN_ITEMS);
-const cols=8,rows=Math.ceil(ids.length/cols),cell=128;
+// Quest items may borrow another item's picture (town-items.js `icon`): only the others own a cell.
+const own=ids.filter(id=>itemPicture(id)===id);
+const cols=8,rows=Math.ceil(own.length/cols),cell=128;
 
 test('each town item has its own equally sized cell in one WebP with an alpha channel',async()=>{
  const [css,webp]=await Promise.all([
@@ -25,7 +27,8 @@ test('each town item has its own equally sized cell in one WebP with an alpha ch
  assert.equal(webp.readUIntLE(24,3)+1,cols*cell);assert.equal(webp.readUIntLE(27,3)+1,rows*cell);
  assert.ok(css.includes('background-size: '+100*cols+'% '+100*rows+'%'));
  const entries=[...css.matchAll(/\[data-item-icon="([^"]+)"\] \{ --mf-item-x: ([\d.]+)%; --mf-item-y: ([\d.]+)%; \}/g)];
- assert.deepEqual(entries.map(entry=>entry[1]),ids,'one sprite for every catalog id in order');
+ assert.deepEqual(entries.map(entry=>entry[1]),own,'one sprite for every catalog id that has its own picture, in order');
+ for(const id of ids)assert.ok(own.includes(itemPicture(id)),id+' borrows a picture that exists');
  for(const [i,entry] of entries.entries()){
   assert.ok(Math.abs(Number(entry[2])-100*(i%cols)/(cols-1))<.000001,entry[1]+' column');
   assert.ok(Math.abs(Number(entry[3])-100*Math.floor(i/cols)/(rows-1))<.000001,entry[1]+' row');
@@ -91,11 +94,11 @@ test('all owned items open the matching detail and equipped and shop icons use t
  assert.deepEqual(drawn(dialog).sort(),['field-bow','silver-shield','guard-armor'].sort());
  assert.equal(dialog.querySelector('.mf-equipment-icon'),null);
  menu.show('Inventory');
- assert.deepEqual(drawn(dialog.querySelector('.mf-menu-grid')).sort(),ids.toSorted());
+ assert.deepEqual(drawn(dialog.querySelector('.mf-menu-grid')).sort(),ids.map(itemPicture).sort());
  for(const tile of dialog.querySelectorAll('.mf-menu-grid button')){
-  const id=drawn(tile)[0];assert.ok(tile.getAttribute('aria-label'));tile.click();
+  const id=tile.querySelector('.mf-town-item-icon').getAttribute('data-item-id');assert.ok(TOWN_ITEMS[id],id);assert.ok(tile.getAttribute('aria-label'));tile.click();
   const detail=dialog.querySelector('.mf-menu-item');
-  assert.deepEqual(drawn(detail),[id]);
+  assert.deepEqual(drawn(detail),[itemPicture(id)]);
   const expected=TOWN_ITEMS[id].slot?'+'+(levels[id]??0):undefined;
   assert.equal(tile.querySelector('.mf-equipment-icon>b')?.textContent,expected,id+' grid level');
   assert.equal(detail.querySelector('.mf-equipment-card .mf-equipment-icon>b')?.textContent,expected,id+' detail level');
