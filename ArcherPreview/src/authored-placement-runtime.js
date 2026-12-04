@@ -240,8 +240,11 @@ export class AuthoredPlacementRuntime {
    let container;
    try{
     this._check(generation);const model=new URL(config.model,entry.url);
-    await lifetime.run(()=>this.world.prefetchResources?.(config.resources,{initial:false}));
-    container=await lifetime.run(()=>this.loadContainer(model,this.scene,{signal:lifetime.signal,lifetime}),{onLate:value=>value?.dispose()});
+    // tierSteps: time from the start of each step of a placement's load to the next (awaits included), for the load trace.
+    const steps=this.stats.tierSteps??={};let stepName='prefetch',stepAt=performance.now();
+    const step=name=>{const at=performance.now(),ms=at-stepAt;let row=steps[stepName];if(!row)row=steps[stepName]={count:0,ms:0,maxMs:0};row.count++;row.ms+=ms;if(ms>row.maxMs)row.maxMs=ms;stepName=name;stepAt=at;};
+    await lifetime.run(()=>this.world.prefetchResources?.(config.resources,{initial:false}));step('container');
+    container=await lifetime.run(()=>this.loadContainer(model,this.scene,{signal:lifetime.signal,lifetime}),{onLate:value=>value?.dispose()});step('setup');
     this._check(generation);lifetime.check();if(entry.disposed)throw mapLoadAbortError();
     if(container.skeletons?.length||container.animationGroups?.length||container.morphTargetManagers?.length)throw new Error('Editable placement asset must be static');
     if(entry.catalog.assetId==='chest-common')prepareChestOpening(container);
@@ -253,9 +256,11 @@ export class AuthoredPlacementRuntime {
      mesh.isPickable=false;mesh.metadata={...mesh.metadata,villageLodLevel:level};configureVillageSurfaceCulling(mesh,{cave:this.world.cave,assetId:entry.catalog.assetId,category:entry.config.category,level,r2Geometry:entry.config.r2Geometry,approvedVillageExterior:entry.config.approvedVillageExterior});
      this.world.caveAtmosphere?.attachMaterial(mesh.material);this.world.caveFog?.attach(mesh.material);
     }
-    this.world.lighting?.registerMeshes(meshes);const preparation=this._loadPreparation(generation);await lifetime.run(()=>prepareMapMaterials(meshes,{cancelled:()=>entry.disposed||!this._current(generation),preparation}));
+    this.world.lighting?.registerMeshes(meshes);step('materials');const preparation=this._loadPreparation(generation);await lifetime.run(()=>prepareMapMaterials(meshes,{cancelled:()=>entry.disposed||!this._current(generation),preparation}));step('install');
     this._check(generation);lifetime.check();entry.containers.add(container);installVillageGeometry(entry,container,level,this.world);this.stats.sourceLoads++;container=null;
+    step('outlines');
     if(this.outlines){for(const source of this._sources(entry))this.outlines.sourceFor(source);await this.outlines.prepare(this._sources(entry),{cancelled:()=>entry.disposed||!this._current(generation),preparation});}
+    step('done');
     if(this.records.size){for(const record of this.records.values())if(record.entry===entry)this._setTransform(record,record.instance);this._rebuildVisibility();}
    }catch(error){container?.dispose();throw error;}
    finally{lifetime.close();this.lifetimes.delete(lifetime);entry.loads.delete(level);}

@@ -1,5 +1,5 @@
 import {readMaterialVariant,subMeshMaterial,cameraRenderPass} from './render-variant-state.js';
-import {createBossPreparation} from './boss-preparation.js';
+import {createBossPreparation,preparationCovered} from './boss-preparation.js';
 // Hold only a bounded set of linked programs across map disposal. No scene,
 // material, geometry or texture is retained. Babylon 9.31's createEffect and
 // Effect.dispose use this same reference counter for shared shader ownership.
@@ -25,6 +25,8 @@ export function createMapMaterialPreparation(scene,{cancelled=()=>false,now,wait
 // checks share slices of INITIAL_PREPARATION_MS and yield a task, not a frame; one preparation
 // spans the whole load (see village-streamed-environment.js for the measurement).
 export const INITIAL_PREPARATION_MS=8,INITIAL_PREPARATION_TIMEOUT_MS=600000;
+// How many preparations took the covered rule (load trace).
+let coveredPreparations=0;export const coveredMapPreparations=()=>coveredPreparations;
 export const createInitialMapPreparation=(scene,{cancelled}={})=>createMapMaterialPreparation(scene,{cancelled,budgetMs:INITIAL_PREPARATION_MS,timeoutMs:INITIAL_PREPARATION_TIMEOUT_MS,wait:()=>new Promise(resolve=>setTimeout(resolve,0))});
 
 // Warm the actual instanced submesh variant. Material.forceCompilationAsync
@@ -40,7 +42,13 @@ export async function prepareMapMaterials(meshes,{material:override,cancelled=()
     }
   }
   if(!pending.length||cancelled())return;
-  const scene=pending[0].mesh.getScene?.(),job=preparation??createMapMaterialPreparation(scene,{cancelled,now,wait});
+  // Behind a loading cover (boss-preparation.js coverPreparation: the first load and the black title of 0.3) nothing
+  // drawn can stutter, so a check made there takes the first-load slices and yields a task, not 16 ms. Until
+  // 2026-12-04 only a map's first load did; scenery streamed in behind the title kept the rule for play, one
+  // preparation a model and one more for its outlines (S23: 13.6-20.2 s from the title's world to the menu).
+  const scene=pending[0].mesh.getScene?.(),covered=!preparation&&!wait&&preparationCovered();
+  const job=preparation??(covered?createMapMaterialPreparation(scene,{cancelled,now,budgetMs:INITIAL_PREPARATION_MS,wait:()=>new Promise(resolve=>setTimeout(resolve,0))}):createMapMaterialPreparation(scene,{cancelled,now,wait}));
+  if(covered)coveredPreparations++;
   // Failure record only: an owner deadline that fires while this loop still
   // polls gets a primitive snapshot of what was not ready (no live references).
   const onAbort=()=>{const reason=signal.reason;if(reason instanceof Error&&reason.name!=='AbortError'&&!reason.mapMaterialWait)try{reason.mapMaterialWait=describeMaterialWait(pending,scene);}catch{/* A frozen reason keeps its plain timeout. */}};

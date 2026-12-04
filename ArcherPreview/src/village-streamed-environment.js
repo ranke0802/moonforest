@@ -226,7 +226,7 @@ export function loadStreamedVillage(world,{
     // Main-thread time of each synchronous stretch of a streamed load once the map is up
     // (diagnostics; phone recording 2026-11-20: long frames while scenery is prepared, with
     // nothing to say which step). A count, a sum and the worst single stretch with its asset.
-    const streamLoad=stats.streamLoad={};
+    const streamLoad=stats.streamLoad={};const streamSteps=stats.streamSteps={};
     const stageTime=(name,since,id,level)=>{
       if(initializing)return;const ms=performance.now()-since;let row=streamLoad[name];if(!row)row=streamLoad[name]={count:0,ms:0,maxMs:0,worst:null};
       row.count++;row.ms+=ms;if(ms>row.maxMs){row.maxMs=ms;row.worst=id+':'+level;}
@@ -236,7 +236,9 @@ export function loadStreamedVillage(world,{
       if(disposed)return;const asset=assets.get(id),config=asset.levels.find(l=>l.level===level);if(!config)throw new Error('Missing LOD '+id+':'+level);
       const lifetime=new MapLoadLifetime({signal:controller.signal,timeoutMs:modelTimeoutMs,timers:modelTimers}),cancelled=()=>disposed||lifetime.signal.aborted;
       // Which await this asset is in, for the failure record only (primitives; one object per load).
-      const wait={step:'prefetch',stepAt:lifetime.now(),started:lifetime.now(),subStep:null},step=name=>{wait.step=name;wait.stepAt=lifetime.now();},signal=lifetime.signal;
+      // streamSteps: the time each step of a streamed load took from its start to the next step (awaits included),
+      // a count, a sum and the longest. streamLoad above holds only the synchronous stretches.
+      const wait={step:'prefetch',stepAt:lifetime.now(),started:lifetime.now(),subStep:null},step=name=>{if(!initializing){const ms=lifetime.now()-wait.stepAt;let row=streamSteps[wait.step];if(!row)row=streamSteps[wait.step]={count:0,ms:0,maxMs:0,worst:null};row.count++;row.ms+=ms;if(ms>row.maxMs){row.maxMs=ms;row.worst=id+':'+level;}}wait.step=name;wait.stepAt=lifetime.now();},signal=lifetime.signal;
       let beforeInstall=null;
       const operation=lifetime.run(async()=>{
       const work=new VillageWorkBudget(()=>world.villageStreaming?.active,cancelled);
@@ -322,6 +324,7 @@ export function loadStreamedVillage(world,{
         since=performance.now();world.treeOcclusion.refreshRoots([record.root]);stageTime('occlusion',since,id,level);
       }
       if(world.destruction)for(const record of instances)world.destruction.recordInstalled(record);
+      step('done');
       if(asset.tiers.has(level))stats.loadedLods[level]++;
       stats.loadedAssets=[...assets.values()].filter(a=>a.source).length;stats.largestTexture=Math.max(stats.largestTexture,config.textureSize);
       if(initializing)onInitialModelReady?.(config.resources);

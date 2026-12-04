@@ -69,3 +69,21 @@ test('map shader timeout and compiler errors restore borrowed state and release 
   assert.equal(f.material.checkReadyOnEveryCall,false);assert.equal(f.material.allowShaderHotSwapping,true);assert.equal(job.pendingWaits,0);
  }
 });
+test('behind a loading cover a map check without its own preparation takes 8 ms slices and yields tasks; in play it keeps 1.5 ms and 16 ms',async()=>{
+ const {coverPreparation}=await import('../src/boss-preparation.js'),{coveredMapPreparations}=await import('../src/map-shader-cache.js');
+ // 40 checks of 0.6 ms each on a clock only the checks advance. Count the waits by wrapping setTimeout.
+ const run=async covered=>{
+  let clock=0;const f=fixture(()=>{clock+=.6;return true;}),meshes=Array.from({length:40},()=>({...f.mesh}));
+  const delays=[],real=globalThis.setTimeout;globalThis.setTimeout=(fn,ms,...rest)=>{delays.push(ms);return real(fn,0,...rest);};
+  const release=covered?coverPreparation():null,before=coveredMapPreparations();
+  try{await prepareMapMaterials(meshes,{now:()=>clock});}finally{release?.();globalThis.setTimeout=real;}
+  return {waits:delays.filter(ms=>ms===16).length,tasks:delays.filter(ms=>ms===0).length,counted:coveredMapPreparations()-before};
+ };
+ const play=await run(false),cover=await run(true);
+ assert.ok(play.waits>=8,'in play: a 16 ms wait every 1.5 ms of checks ('+JSON.stringify(play)+')');assert.equal(play.counted,0);
+ assert.equal(cover.waits,0,'covered: no 16 ms wait ('+JSON.stringify(cover)+')');assert.ok(cover.tasks<play.waits/2,'covered: far fewer yields');assert.equal(cover.counted,1);
+ // A caller's own preparation or wait is left as given, covered or not.
+ const release=coverPreparation();
+ try{const before=coveredMapPreparations();let own=0;await prepareMapMaterials([{...fixture().mesh}],{wait:async()=>{own++;}});assert.equal(coveredMapPreparations(),before);}
+ finally{release();}
+});

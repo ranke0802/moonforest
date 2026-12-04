@@ -45,7 +45,7 @@ import {setupPlayerTextureSettings} from './player-texture-settings.js';
 import {setupBuildingTextureSettings} from './building-texture-settings.js';
 import {setFrameWorkContext,frameWorkSnapshot} from './frame-work-coordinator.js';
 import {prepareModelShaders} from './boss-shader-warmup.js';
-import {createBossPreparation,coverPreparation} from './boss-preparation.js';
+import {createBossPreparation,coverPreparation} from './boss-preparation.js';import {coveredMapPreparations} from './map-shader-cache.js';
 import {inspectPreparedEffects} from './prepared-effect-lifetime.js';
 import {setupEffectReviewSettings} from './effect-review-settings.js';
 import './preparation-review-settings.css';
@@ -291,6 +291,11 @@ let reconcilePlayback=()=>{};
 // (title-probe.js; the title probe takes over there). Extra columns: which screen covers the game, whether
 // the logo layer is still up, the drawing size and the frames the covered load held back.
 let loadPhaseProbe=null,loadPhaseProbeStarted=false,loadPhaseHeld=0;
+// Load trace: where streamed scenery and placed objects spent their time (counts and sums kept by their loaders).
+function sceneryLoadStats(){
+  const stats=world?.environment,placed=world?.authoredPlacements?.stats;if(!stats&&!placed)return null;
+  return {streamSteps:stats?.streamSteps??null,streamLoad:stats?.streamLoad??null,loadedLods:stats?.loadedLods??null,coveredStarts:stats?.geometryCoveredStarts??null,coveredPreparations:coveredMapPreparations(),placedSteps:placed?.tierSteps??null,placedLoads:placed?.sourceLoads??null};
+}
 function startLoadPhaseProbe(){
   if(loadPhaseProbeStarted||!versionRoute.edition||!globalThis.__moonforestLoadMark||!world?.scene)return;loadPhaseProbeStarted=true;loadPhaseHeld=world.coveredDraw?.held|0;
   loadPhaseProbe=createTitleProbe({scene:world.scene,engine,maxRows:150,note:'One row a second while the first load runs, from load:begin to title:world-ready. Times in ms; work and render are means over all frames of the row, drawn is how many of them drew the scene.',
@@ -2439,7 +2444,7 @@ try {
         else if(action==='stop')world.loadProbe?.stop(reason);
         else{world.loadProbe?.stop();world.loadProbe=null;loadPhaseProbe?.stop('left');loadPhaseProbe=null;}
       },
-      loadTraceContext:()=>({titleProbe:world.loadProbe?.report()??null,loadProbe:loadPhaseProbe?.report()??null,load:loadDiagnostics.snapshot(),downloads:recentResourceDownloadStats(),manifestReads:{...manifestReadStats},graphics:engine?readRendererInfo(engine):null,gpuTier,
+      loadTraceContext:()=>({titleProbe:world.loadProbe?.report()??null,loadProbe:loadPhaseProbe?.report()??null,scenery:sceneryLoadStats(),load:loadDiagnostics.snapshot(),downloads:recentResourceDownloadStats(),manifestReads:{...manifestReadStats},graphics:engine?readRendererInfo(engine):null,gpuTier,
         webgl:engine?.webGLVersion??null,parallelShaderCompile:!!engine?.getCaps?.().parallelShaderCompile,antialias:engine?.getCreationOptions?.().antialias??null,
         playerTextures:playerTextureSelection,renderResolution:renderResolution(),longTasks:longTaskLog?.snapshot()??null,preparedShaders:engine?inspectPreparedEffects(engine):null,
         compiledShaders:Object.keys(engine?._compiledEffects??{}).length,textureMemory:estimateTextureMemory(engine),ktxWorker:inspectKtxWorkerPool(),meshoptWorker:inspectMeshoptWorkerPool(),
