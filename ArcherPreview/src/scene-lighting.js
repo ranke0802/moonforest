@@ -81,8 +81,8 @@ export function installShadowCasterCulling(shadows,lighting){
 }
 
 export class SceneLighting {
-  constructor(scene, { ambient, key, rim, shadows, touchDevice, village=false, gameplayV03=false }) {
-    Object.assign(this, { scene, ambient, key, rim, shadows, touchDevice, village, gameplayV03 });
+  constructor(scene, { ambient, key, rim, shadows, touchDevice, lowShadow=false, village=false, gameplayV03=false }) {
+    Object.assign(this, { scene, ambient, key, rim, shadows, touchDevice, lowShadow, village, gameplayV03 });
     this.high = true;
     this.shadowsActive=true;this.lightDistance=village?45:25;
     this.baseDirection=key.direction.clone();
@@ -100,13 +100,13 @@ export class SceneLighting {
     key.position = key.direction.scale(-this.lightDistance);
     // Phones: a 64 m box again (user choice 2026-11-19: wider reach over the
     // sharper 40 m box; the static shadow cache keeps the extra casters cheap).
-    key.shadowFrustumSize = village?(touchDevice?64:80):32;
+    key.shadowFrustumSize = village?((touchDevice||lowShadow)?64:80):32;
     key.shadowMinZ = 1; key.shadowMaxZ = village?120:65;
     key.autoUpdateExtends = false;
     // Shadows dissolve toward the edge of the shadow box instead of ending at a
     // hard line that moves with the player (2026-11-19).
     shadows.frustumEdgeFalloff = village ? .25 : 0;
-    shadows.filteringQuality = touchDevice ? ShadowGenerator.QUALITY_LOW : ShadowGenerator.QUALITY_MEDIUM;
+    shadows.filteringQuality = (touchDevice||lowShadow) ? ShadowGenerator.QUALITY_LOW : ShadowGenerator.QUALITY_MEDIUM;
     // Skipping alternate shadow passes halves animated shadow updates; worse,
     // a moving light
     // samples the previous map with the new projection on the skipped frame.

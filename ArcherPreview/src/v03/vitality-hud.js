@@ -14,7 +14,7 @@ export function createVitalityHud({doc,battle}){
  // Heal in whole points so the hp text never shows fractions.
  // target.hp is the real hp (battle.combat or a foe's brain).
  function settle(row,heal,target,max){
-  row.owed+=heal;const whole=Math.min(Math.floor(row.owed),max-target.hp);if(whole<=0)return;row.owed-=whole;target.hp=target.hp+whole;row.life.applied(whole);
+  row.owed+=heal;const whole=Math.min(Math.floor(row.owed),max-target.hp);if(whole<=0)return 0;row.owed-=whole;target.hp=target.hp+whole;row.life.applied(whole);return whole;
  }
  function foeRow(foe){
   let row=foes.get(foe);
@@ -56,6 +56,16 @@ export function createVitalityHud({doc,battle}){
     element.dataset.v03Vital='';
    }
    row.bar.draw(row.life.view());
+  },
+  // Ember Parry: convert the player's ember (recoverable) health into live HP at once.
+  claimPlayerRecoverable(fraction=1){
+   const combat=battle.combat;if(!combat||!(combat.maxHp>0)||!(combat.hp>0))return 0;
+   const claimed=player.life.claimRecoverable(fraction);if(!(claimed>0))return 0;
+   // Round up fractional ember so a crisp parry never leaves 0.4 HP stranded.
+   const whole=settle(player,claimed+0.999,combat,combat.maxHp);
+   player.owed=0;
+   if(mounted)player.bar.draw(player.life.view());
+   return whole;
   },
   dispose(){player.bar.element.remove();delete doc.documentElement.dataset.v03Vital;},
  };

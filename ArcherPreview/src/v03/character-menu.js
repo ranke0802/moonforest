@@ -48,7 +48,8 @@ export function createCharacterMenu({root,read,equip,equipItem,registerItem,unre
   }
   const bagTitle=make('strong','mf-menu-bag-title');
   nav.append(gold,exit);dialog.append(nav,body);root.append(dialog);
-  const warriorView={alpha:0,beta:PORTRAIT_PITCH,zoom:STATUS_ZOOM},horseView={alpha:-Math.PI*.37,beta:PORTRAIT_PITCH,zoom:1};
+  const HORSE_DEFAULT_ALPHA=Math.PI*.21;
+  const warriorView={alpha:0,beta:PORTRAIT_PITCH,zoom:STATUS_ZOOM},horseView={alpha:HORSE_DEFAULT_ALPHA,beta:PORTRAIT_PITCH,zoom:1};
   let orbit=warriorView,mountPage=null,mountModel=null;
   let page='Status',filter='All',sort='Type',selected='',poseFrame=null;
   let slotPicker=null;
@@ -352,7 +353,7 @@ export function createCharacterMenu({root,read,equip,equipItem,registerItem,unre
     slotPicker?.dispose();slotPicker=null;clearMount();page=name;poseFrame=null;delete root.dataset.characterPortrait;relabel();
     if(!dialog.open){
       filter='All';Object.assign(warriorView,{alpha:0,beta:PORTRAIT_PITCH,zoom:STATUS_ZOOM});
-      Object.assign(horseView,{alpha:-Math.PI*.37,beta:PORTRAIT_PITCH,zoom:1});dialog.showModal();root.dataset.characterMenu='';onPause();
+      Object.assign(horseView,{alpha:HORSE_DEFAULT_ALPHA,beta:PORTRAIT_PITCH,zoom:1});dialog.showModal();root.dataset.characterMenu='';onPause();
     }
     orbit=name==='Mount'?horseView:warriorView;
     const state=read();

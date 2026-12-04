@@ -74,3 +74,15 @@ test('old slots migrate once with level progress and learned skills intact; ever
   oldTotal+=oldCost;
  }
 });
+
+test('chapter 1 leveling milestones hit Lv.2 at M10, Lv.3 at M03, and Lv.4 on guardian bear defeat',()=>{
+ const c=open(store());
+ c.creditQuests(['M00','M01','M10']);
+ assert.equal(c.progression.level,2,'Lv.2 reached on M10');
+ // The chief's hunt itself (M03 quota): two wolves and a fox.
+ for(const kind of ['gray-wolf','gray-wolf','fox'])c.gainExperience(monsterExperience(kind));
+ c.creditQuests(['M03']);
+ assert.equal(c.progression.level,3,'Lv.3 reached on M03');
+ c.gainExperience(monsterExperience('guardian-bear'));
+ assert.equal(c.progression.level,4,'Lv.4 reached immediately upon guardian bear defeat');
+});

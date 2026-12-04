@@ -136,11 +136,12 @@ export function installMonsterTerritory(encounter,territory,{walkSpeed=1,getPlay
       return;
     }
     if(state.phase==='combat')return;
-    if(playerDistance<=radius){
+    const actorDistance=distance(player.position,encounter.actor.position);
+    if(Math.min(playerDistance,actorDistance)<=radius){
       if(state.phase!=='watch'){watchState=lying(b)&&!stood?alertState:idleState;ambientMoving=false;changePhase('watch');}
       // A wandering animal must still notice a close approach to its actual
       // body. The authored outer circle remains the hard combat leash.
-      innerTime=Math.min(playerDistance,distance(player.position,encounter.actor.position))<=combatRadius?innerTime+dt:0;
+      innerTime=Math.min(playerDistance,actorDistance)<=combatRadius?innerTime+dt:0;
       if(innerTime+1e-6>=1){
         // An inner circle on the other side of a cliff/wall is not an
         // invitation to fight. Test only at confirmation, not every frame.
@@ -275,9 +276,34 @@ export function installMonsterTerritory(encounter,territory,{walkSpeed=1,getPlay
         if((state.phase==='watch'||state.phase==='disengage')&&(this.actor.position.x!==beforeX||this.actor.position.z!==beforeZ)){
           this.actor.position.x=beforeX;this.actor.position.z=beforeZ;this.world.terrain?.place(this.actor.position);
         }
+        this.actor.computeWorldMatrix(true);
       }
     }
     return result;
+  };
+  let homeYaw=null;
+  const origReset=controller.reset;
+  controller.reset=function(position){
+    if(Number.isFinite(encounter.actor?.rotation?.y))homeYaw=encounter.actor.rotation.y;
+    return origReset.call(this,position);
+  };
+  // Death restart (2026-12-04): return a living territory monster cleanly to its
+  // home in non-combat watch/ambient state without tearing down the map population.
+  encounter.resetTerritoryToHome=function(){
+    const b=encounter.brain;
+    if(!state.enabled||!ready||!encounter.active||!b||b.hp<=0)return false;
+    clearAttack();
+    b.hp=b.maxHp;b.stagger=0;b.flash=0;
+    encounter.knockVelocity?.setAll?.(0);encounter.knockTurn=null;encounter.bossReaction?.reset?.();
+    if(encounter.actor){
+      encounter.actor.position.copyFrom(home);
+      encounter.world.terrain?.place?.(encounter.actor.position);
+      if(Number.isFinite(homeYaw))encounter.actor.rotation.y=homeYaw;
+      encounter.actor.computeWorldMatrix(true);
+    }
+    origReset.call(controller,home);
+    if(encounter.v02Pose){encounter.v02Pose.watchActive=false;encounter.v02Pose.watchYaw=encounter.v02Pose.watchPitch=0;}
+    return true;
   };
   encounter.alignPose=function(){
     watchLook?.restore();const result=originalAlign.call(this);

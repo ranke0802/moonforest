@@ -24,6 +24,7 @@ function rawResourceBundles(){
 export default defineConfig({
   base: './',
   plugins: [rawResourceBundles()],
+  optimizeDeps: { entries: ['*.html'] },
   build: { target: 'es2022', chunkSizeWarningLimit: 1800,
     // UI/game changes must not invalidate the much larger engine download.
     rolldownOptions: { output: { codeSplitting: { groups: [
@@ -34,6 +35,10 @@ export default defineConfig({
       {name:'babylon-lazy',test:/node_modules[\\/]@babylonjs[\\/]/,entriesAware:true,entriesAwareMergeThreshold:16384},
     ] } } },
   },
-  server: { port: 4173, strictPort: true },
+  server: {
+    port: 4173,
+    strictPort: true,
+    watch: { ignored: ['**/.cache/**', '**/.qa-*/**', '**/dist/**', '**/dist-village/**', '**/public/assets/**', '**/reports/**', '**/review/**'] },
+  },
   preview: { port: 4173, strictPort: true },
 });

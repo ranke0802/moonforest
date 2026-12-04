@@ -53,7 +53,7 @@ export const GUIDE_LEAD=Object.freeze({far:7.2,ridingNear:6.5,near:2.6,beckon:.7
 // Walking in (2026-11-30, user: Jeffrey popped up at the cave mouth; come in on foot, the way the
 // called horse does). A person (NPCS walkIn) whose step starts during the visit begins out of sight
 // behind the camera and walks a clear line or a navigation path to their spot, past the player.
-export const WALK_IN=Object.freeze({speed:1.35,radius:.34,body:.4,rear:[1.5,3.5,6],side:[2.5,-2.5,0,5,-5],near:4,far:26,searches:3,pass:.85,climb:2.5});
+export const WALK_IN=Object.freeze({speed:2.8,radius:.34,body:.4,rear:[1.0,2.4,4.5],side:[2.2,-2.2,0,4.5,-4.5],near:4,far:26,searches:3,pass:.85,climb:2.5});
 export function walkInRoute(world,spot,player){
  const nav=world.navigation,camera=world.camera;if(!nav?.free||!camera?.getTarget)return null;
  camera.getViewMatrix?.();
@@ -112,7 +112,7 @@ export function findFreeSpot(navigation,point,radius=.42){
  return {x:point.x,z:point.z};
 }
 export {particle} from './korean.js';
-export function createStory({api,doc,save,content,createVisual,createGuide=null,createMarkers=null,slowFx=null,combatLocksTravel=()=>api.battle.combatCount>0,stageMark=null,onScene=null,onReward=null}){
+export function createStory({api,doc,save,content,createVisual,createGuide=null,createMarkers=null,slowFx=null,combatLocksTravel=()=>api.battle.combatCount>0,stageMark=null,onScene=null,onReward=null,onJustGuard=null}){
  const view=doc.defaultView,touch=view?.matchMedia?.('(pointer: coarse)')?.matches===true;
  // Memo of stepKey() (declared first: npcHere may run while the story is set up).
  let keyQuest=null,keyStep=null,keyText='';
@@ -124,6 +124,15 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  // A quest's reward pick (QUESTS choice, 2026-11-27): {questId: optionId}, per record.
  const PICK_KEY='v03-reward-pick-v1';let pickKey=PICK_KEY;
  const PAGE_KEY='v03-quest-page-v1';let pageKey=PAGE_KEY,questPage=null,firstErrand=null;// firstErrand: the panel's first errand page (refreshErrands)
+ // M08 Elena phase 2 (Mourning Witch) persistence per record (2026-12-04): once she transforms, reload/death resumes at phase 2.
+ const ELENA_PHASE_KEY='v03-elena-phase-v1';let elenaPhaseKey=ELENA_PHASE_KEY,savedElenaPhase=1;
+ function loadElenaPhase(){let v=null;try{v=save.journey.getItem(elenaPhaseKey);}catch{/* phase 1 */}savedElenaPhase=v==='2'&&!log.isDone(ELENA_FIGHT.quest)?2:1;}
+ function storeElenaPhase(phase){
+  const next=phase===2&&!log.isDone(ELENA_FIGHT.quest)?2:1;
+  if(next===savedElenaPhase&&phase!==0)return;
+  savedElenaPhase=next;
+  try{if(next===2)save.journey.setItem(elenaPhaseKey,'2');else save.journey.removeItem(elenaPhaseKey);}catch{/* kept in memory */}
+ }
  // onLine: the entrance cut of Elena's fight takes a shot per line (elena-fight.js line).
  const dialogue=createDialogue({doc,portraitFor,onLine:(index,said)=>elenaFight?.line(index,said)});
  // Warm the art cache so the first line never shows an empty frame.
@@ -243,6 +252,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   if(paid.gold)parts.push(t('reward.gold',{n:paid.gold}));
   if(paid.potions)parts.push(t('reward.potions',{n:paid.potions}));
   if(paid.armor)parts.push(t('reward.armor.'+paid.armor));
+  if(paid.items)for(const [itemId,n] of Object.entries(paid.items))parts.push(itemName(itemId)+(n>1?' × '+n:''));
   // The witch's quest (2026-12-02, user): its reward is shown by the boss-clear banner (reward-celebration.js).
   announceReward(parts,{xp:paid.xp,gold:paid.gold,potions:paid.potions,armor:paid.armor,boss:quest.id===ELENA_FIGHT.quest?'elena':null});return true;
  }
@@ -306,13 +316,13 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  }
  function refreshErrands(){
   if(questPage&&!errands.isActive(questPage)){questPage=null;storePage();}
-  const pages=errands.accepted().map(errand=>{const step=errands.step(errand.id);return {id:errand.id,title:errand.title,step:waves.objective(errand.id)??errands.objective(errand.id,step?.type==='deliver'?api.itemCount?.(step.item)??0:null)};});
+  const pages=errands.accepted().map(errand=>{const step=errands.step(errand.id);return {id:errand.id,title:errand.title,step:waves.objective(errand.id)??errands.objective(errand.id,step?.type==='deliver'?api.itemCount?.(step.item)??0:null),special:!!errand.special};});
   hud.setQuestPages(pages,questPage);firstErrand=pages[0]?.id??null;
   errandMarks.clear();quietMarks.clear();
   for(const npc of content.NPCS??[]){
    const waiting=errands.waitingOn(npc.id);
    if(waiting&&(errands.step(waiting.id).type==='talk'||deliverReady(waiting))){errandMarks.set(npc.id,'!');quietMarks.set(npc.id,'!');}
-   else{if(errands.offerFor(npc.id,mainDone))errandMarks.set(npc.id,'+');if(errands.offerFor(npc.id,mainDone,isWaves))quietMarks.set(npc.id,'+');}
+   else{const offer=errands.offerFor(npc.id,mainDone);if(offer)errandMarks.set(npc.id,offer.special?'*':'+');const quiet=errands.offerFor(npc.id,mainDone,isWaves);if(quiet)quietMarks.set(npc.id,quiet.special?'*':'+');}
   }
   waves.mark(errandMarks);
  }
@@ -543,11 +553,13 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  // are translated like the rest. The cut holds the input; a scene talk does not hand it back.
  const elenaFight=createElenaFight({api,doc,t,line:(id,index)=>content.DIALOGUES[id]?.[index]?.text??'',
   say:(member,text,seconds)=>{if(text)sayOver(member,text,seconds);},onStage:()=>refresh(),playScene:sceneTalk,cancelScene:()=>dialogue.cancel(),ground:(x,z)=>heightAt(x,z),onCutEnd:fallEnded,
-  introduced:()=>staged.introduced.has(ELENA_FIGHT.quest+'/'+ELENA_FIGHT.step)});
+  introduced:()=>staged.introduced.has(ELENA_FIGHT.quest+'/'+ELENA_FIGHT.step),
+  savedPhase:()=>log.isDone(ELENA_FIGHT.quest)?1:savedElenaPhase,savePhase:storeElenaPhase});
  // Her fall has played: the held defeat finishes M08 now; the level-up waits for the quest card
  // and the rewards (Astra 0024: all three started together when control came back).
  let heldDefeat=null;
  function fallEnded(kind){
+  if(kind==='fall')storeElenaPhase(0);
   if(kind!=='fall'||!heldDefeat)return;
   const row=heldDefeat;heldDefeat=null;hud.holdBanner(1.6);emit(row);
  }
@@ -560,7 +572,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  const questReads=quest=>{for(let i=0;i<quest.steps.length;i++)if(quest.steps[i].items)return true;return false;};
  function readingItems(step){return step?.type==='talk'&&step.items?step.items:null;}
  function questDrops(event){
-  if(!started||!event)return null;
+  if(!started||!event||event.wave)return null;
   const step=log.step();if(!step)return null;
   const kindOf=row=>row.kind===event.kind||row.kind===event.family;
   let out=null;const quest=log.quest();
@@ -569,17 +581,18 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    for(const drop of step.drops)if(drop.at===next&&!(api.itemCount?.(drop.item)>0)){(out??={})[drop.item]=1;clueDropped.add(drop.item);}
   }
   // A one-foe step ahead that counts a kill made early (QUESTS early: the hobgoblin may fall during the camp
-  // fight): that foe drops its find now, as it would in its own step.
+  // fight): that foe drops its find now, as it would in its own step — only on that step's map (2026-12-04:
+  // a village palisade wave hobgoblin must not drop Halian's armour or trigger the forest clue dialogue).
   if(quest)for(let i=quest.steps.indexOf(step)+1;i<quest.steps.length;i++){
-   const row=quest.steps[i];if(!row.early||!row.drops||row.kind!==event.kind)continue;
+   const row=quest.steps[i];if(!row.early||!row.drops||row.kind!==event.kind||(row.map&&row.map!==mapId))continue;
    for(const drop of row.drops)if(drop.at===1&&!(api.itemCount?.(drop.item)>0)&&!clueDropped.has(drop.item)){(out??={})[drop.item]=1;clueDropped.add(drop.item);}
   }
-  // A reading step still missing an item: the next foe of the kind that drops it brings it.
+  // A reading step still missing an item: the next foe of the kind that drops it brings it (only on its map).
   const items=readingItems(step);
   if(items&&quest)for(const npc of step.targets){
    const item=items[npc];if(!item||api.itemCount?.(item)>0||log.snapshot().done.includes(npc))continue;
    const from=quest.steps.find(row=>row.drops?.some(drop=>drop.item===item));
-   if(from&&kindOf(from)){(out??={})[item]=1;clueDropped.add(item);}
+   if(from&&kindOf(from)&&(!from.map||from.map===mapId)){(out??={})[item]=1;clueDropped.add(item);}
   }
   return out;
  }
@@ -623,15 +636,16 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   const tune=step.tune??step.summon?.tune;
   // The journal revisits Elena after chapter 1. Its cave slot can still hold
   // her old corpse, so this step must prepare the required phase again.
-  const residentPhase=step.kind==='elena'&&step.phase;
+  const residentPhase=step.kind==='elena'&&(step.phase||(elenaFight.residentWanted(false)?elenaFight.retryPhase():0));
   if(!step.summon&&!step.intro&&!tune&&!residentPhase)return;
   const key=stepKey(quest,step);
   const inside=(step.at.x-player.x)**2+(step.at.z-player.z)**2<=step.at.radius**2;
   // While a foe of the step is alive: apply the 0.3 balance and play the
   // arrival line once, before the fight starts.
-  if(livingFoe(step.kind,step.phase)){
+  const wantPhase=residentPhase||step.phase;
+  if(livingFoe(step.kind,wantPhase)){
    staged.key=key;staged.since=null;if(tune)tuneFoes(step.kind,tune);
-   if(inside&&step.intro&&!staged.introduced.has(key)&&content.DIALOGUES[step.intro]&&api.battle.combatCount===0){
+   if(inside&&step.intro&&wantPhase!==2&&!staged.introduced.has(key)&&content.DIALOGUES[step.intro]&&api.battle.combatCount===0){
     staged.introduced.add(key);staged.busy=true;talking=true;api.input.setSuspended(true);
     // Elena's entrance is a cut: the camera takes her lines and the hero's (elena-fight.js).
     const framed=step.intro==='elena-start'&&elenaFight.beginIntro();
@@ -649,7 +663,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   void (async()=>{
    let warning;
    try{
-    if(step.intro&&!staged.introduced.has(key)&&content.DIALOGUES[step.intro]){
+    if(step.intro&&residentPhase!==2&&!staged.introduced.has(key)&&content.DIALOGUES[step.intro]){
      staged.introduced.add(key);talking=true;api.input.setSuspended(true);
      try{
       const lines=dialogue.play(content.DIALOGUES[step.intro]);
@@ -868,8 +882,8 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  function addMember(npc,world,scene,openingSignal){
   const visual=createVisual(scene,npc.visual,{id:npc.id,requireModel:!!openingSignal&&npc.id==='driver'}),spot=findFreeSpot(world.navigation,npc);
   visual.place(spot.x,world.terrain?.heightAt?.(spot.x,spot.z)??0,spot.z,npc.yaw??0);
-  // Village folk stroll a little around their spot; the driver stays by his wagon.
-  if(!npc.clue&&npc.roam!==false&&npc.id!=='driver')visual.roam?.({radius:npc.roam??2.2,free:(x,z)=>{try{return world.navigation?.free?.({x,z},.4)??true;}catch{return true;}},heightAt:(x,z)=>world.terrain?.heightAt?.(x,z)??0,player:()=>api.getPlayer?.()?.position??null});
+  // Village folk stroll around their spot and return near home when they drift; the driver stays by his wagon.
+  if(!npc.clue&&npc.roam!==false&&npc.id!=='driver')visual.roam?.({radius:npc.roam??3.2,free:(x,z)=>{try{return world.navigation?.free?.({x,z},.4)??true;}catch{return true;}},heightAt:(x,z)=>world.terrain?.heightAt?.(x,z)??0,player:()=>api.getPlayer?.()?.position??null});
   const member={npc,visual,x:spot.x,z:spot.z};cast.push(member);return member;
  }
  function walkIn(member,world){
@@ -2050,10 +2064,11 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    // Foes that are neither drawn nor near the player update every third frame.
    api.battle.farUpdateInterval=3;api.battle.enableAmbientUpdates?.();combat.onJustGuard=justGuard;combatState.combat=combat;}
  }
- function justGuard(){
+ function justGuard(foe){
   combatState.justCount++;if(slowSetting().on)slow.left=Math.max(slow.left,JUST_SLOW);
   const controller=api.getController?.();if(controller&&Number.isFinite(controller.stamina))controller.stamina=Math.min(controller.maxStamina??100,controller.stamina+JUST_REFUND);
   hud.flash(t('combat.justGuard'),{now:true});api.playSound?.('charge_ready',{volume:.45,rate:1.25});
+  try{onJustGuard?.(foe);}catch(error){console.warn('[MoonForest 0.3] just guard reward',error);}
  }
  // ----- first-fight tutorial -----
  // Each lesson allows only its own action (main.js asks allows()), the wolf
@@ -2258,6 +2273,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    if(fresh){greeted.clear();try{save.journey.removeItem(greetKey);}catch{/* optional */}}
    pageKey=key?key+':page':PAGE_KEY;loadPage();if(fresh){questPage=null;storePage();}
    pickKey=key?key+':picks':PICK_KEY;if(fresh){try{save.journey.removeItem(pickKey);}catch{/* optional */}}
+   elenaPhaseKey=key?key+':elena-phase':ELENA_PHASE_KEY;if(fresh){savedElenaPhase=1;try{save.journey.removeItem(elenaPhaseKey);}catch{/* optional */}}else loadElenaPhase();
    api.onTownEvent?.(event=>errandEvent(event));
    // A new game opens on the wolf at the wagon (once the cast is placed).
    scene.pending=fresh===true&&log.quest()?.id==='M00';scene.pendingFor=0;
@@ -2290,14 +2306,15 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    staged.key=null;staged.busy=false;staged.next=0;
    return true;
   },
-  // Jeffrey's defense errand: a fall during a stage goes back to before the talk (main.js asks first).
+  // Jeffrey's defense errand: marks wave down while letting YOU DIED show, then restores on Restart (2026-12-04).
   interceptDeath:()=>started&&waves.playerDown(),
+  restartAfterDeath:()=>started&&waves.onDeathRestart(),
   get waves(){return waves;},
   questDrops,
   defeat(event){
    if(!started||!event)return;
    const step=log.step(),row={type:'defeat',kind:event.family&&step?.kind===event.family?event.family:event.kind,family:event.family??null,source:event.kind,actor:event.actorDefinitionId??null,map:mapId};
-   if(event.kind)visitKills.add(event.kind);
+   if(event.kind&&!event.wave)visitKills.add(event.kind);
    if(event.kind==='elena'&&event.phase===2&&elenaFight.holdsDefeat(step)){heldDefeat=row;return;}
    if(!step?.phase||event.phase===step.phase)emit(row);else errandEvent(row);
   },

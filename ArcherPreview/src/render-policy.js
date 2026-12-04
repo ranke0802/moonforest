@@ -7,8 +7,15 @@ export function normalizeRenderScale(value,touchDevice=false){
 
 // Apply the explicit 3D scale after the existing quality/DPR cap. Do not clamp
 // again: battery mode at 75% intentionally renders below one CSS pixel per pixel.
-export function renderPixelRatio(deviceRatio, quality, touchDevice, renderPercent=100) {
-  const caps = touchDevice ? { high: 2, balanced: 1.5, battery: 1 } : { high: 3, balanced: 2, battery: 1 };
+export function renderPixelRatio(deviceRatio, quality, touchDevice, renderPercent=100, options=null) {
+  const tier = !touchDevice ? options?.gpuTier : null;
+  const caps = touchDevice
+    ? { high: 2, balanced: 1.5, battery: 1 }
+    : tier === 'software' || tier === 'integrated-low'
+      ? { high: 1, balanced: 1, battery: 1 }
+      : tier === 'integrated-mid'
+        ? { high: 1.5, balanced: 1.25, battery: 1 }
+        : { high: 3, balanced: 2, battery: 1 };
   const base=Math.max(1, Math.min(Number(deviceRatio) || 1, caps[quality] ?? caps.high));
   return base*normalizeRenderScale(renderPercent)/100;
 }
@@ -19,9 +26,15 @@ export class RenderActivity {
     this.now = now;
     this.lastActive = now();
     this.targetFps = touchDevice ? 60 : 120;
+    this.userSelectedFps = false;
   }
   wake() { this.lastActive = this.now(); }
-  setTargetFps(value) { const fps=Number(value);this.targetFps=fps===120?120:fps===30?30:60;return this.targetFps; }
+  setTargetFps(value) { const fps=Number(value);this.userSelectedFps=true;this.targetFps=fps===120?120:fps===30?30:60;return this.targetFps; }
+  applyDefaultTargetForGpu(tier) {
+    if (this.touchDevice || this.userSelectedFps) return this.targetFps;
+    if (tier === 'software' || tier === 'integrated-low' || tier === 'integrated-mid') this.targetFps = 60;
+    return this.targetFps;
+  }
   limit({ busy = false } = {}) {
     if (busy) this.wake();
     // Explicit user choice is independent of device and resolution quality.

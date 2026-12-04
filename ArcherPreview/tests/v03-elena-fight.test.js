@@ -81,7 +81,7 @@ test('stages, the half line, the turn cut and her fall with Vivian',async()=>{
  // 2026-12-02 (user): only her own limbs ever grow; the pale stand-in sticks are not made at all.
  assert.equal(r.scene.getMeshByName('v03-elena-arms'),null,'no stand-in arms');assert.equal(r.scene.getMeshByName('v03-elena-hands'),null);assert.ok(r.scene.meshes.some(m=>m.name.startsWith('v03-elena-limbs-')),'her limbs are made for the visit');assert.ok($('.v03-cine-flash').classList.contains('is-shown'),'the red pulse');
  assert.ok(r.camera.radius<6,'close on her');
- for(let i=0;i<11;i++)r.frame();
+ for(let i=0;i<Math.ceil((ELENA_FIGHT.turn.flash-1.2)/.1)+1;i++)r.frame();
  assert.equal($('.v03-cine-flash').style.getPropertyValue('--v03-flash'),'#ffffff','the white flash over the swap');
  assert.equal(r.document.querySelector('.v03-turn-veil'),null,'no dark veil while the witch comes in time');
  // The witch stands (BossBattle swapped them): held in her prayer until the cut ends.
@@ -91,7 +91,7 @@ test('stages, the half line, the turn cut and her fall with Vivian',async()=>{
  for(let i=0;i<14;i++)r.frame();
  assert.ok(r.camera.radius>6,'pulled back to her whole height, past the default zoom limit (Astra 0023)');assert.ok(r.camera.upperRadiusLimit>6);
  assert.ok(!$('.v03-cine-title').hidden&&/cine\.witch/.test($('.v03-cine-title').textContent),'her title');
- for(let i=0;i<40&&r.fight.cutActive;i++)r.frame();
+ for(let i=0;i<Math.ceil(ELENA_FIGHT.turn.hold/.1)+10&&r.fight.cutActive;i++)r.frame();
  assert.equal(r.fight.cutActive,false);assert.equal(witch.storyHold,null,'her own AI again');assert.equal(r.camera.radius,6,'camera back');assert.equal(r.camera.alpha,0);
  assert.deepEqual(r.suspended,[true,false]);assert.equal(r.document.querySelector('.v03-turn-veil'),null,'veil removed');
  assert.equal($('.v03-cine').classList.contains('is-bars'),false,'letterbox gone');assert.equal(enabled('v03-elena-arms'),false,'arms gone');
@@ -142,7 +142,7 @@ test('the entrance: a cut over her talk, a shot per line, her title after it',()
  r.frame();assert.equal(r.fight.beginIntro(),true);assert.equal(r.fight.cutActive,true);assert.deepEqual(r.suspended,[true]);
  assert.equal(typeof saint.storyHold,'function','she waits at the altar');assert.ok($('.v03-cine').classList.contains('is-bars'));
  r.fight.line(0,{who:'엘레나'});for(let i=0;i<30;i++)r.frame();
- assert.ok(r.camera.radius<4.5,'close on her');assert.ok(Math.abs(r.fight.cameraFocus.y-ELENA_SIZE.bodyHeight*.84)<.15,'her face');
+ assert.ok(r.camera.radius>=3.8&&r.camera.radius<=6.1,'wide two-shot on her');assert.ok(Math.abs(r.fight.cameraFocus.y-ELENA_SIZE.bodyHeight*.84)<.15,'her face');
  r.fight.line(2,{who:'나'});for(let i=0;i<30;i++)r.frame();
  assert.ok(r.fight.cameraFocus.z>-25.5+1,'toward the hero for his line');
  r.fight.line(3,{who:'엘레나'});assert.equal($('.v03-cine-flash').style.getPropertyValue('--v03-flash'),'#7a0a1c','her outburst flashes red');
@@ -171,7 +171,7 @@ test('the cut pieces live for the cave visit and leave nothing behind',async()=>
 
 test('the cut ends at its cap when the witch never comes; nothing outside M08 or the cave',()=>{
  const r=rig(),saint=r.foe(1,1200);r.battle.encounters.push(saint);r.setIntro(true);r.frame();
- saint.brain.hp=0;r.frame();assert.equal(r.fight.cutActive,true);for(let i=0;i<100&&r.fight.cutActive;i++)r.frame();
+ saint.brain.hp=0;r.frame();assert.equal(r.fight.cutActive,true);for(let i=0;i<Math.ceil(ELENA_FIGHT.turn.cap/.1)+10&&r.fight.cutActive;i++)r.frame();
  assert.equal(r.fight.cutActive,false);assert.deepEqual(r.suspended,[true,false]);assert.equal(r.camera.radius,6);
  const other=rig(),s2=other.foe(1,1200);other.battle.encounters.push(s2);
  other.frame(.1,'witch-cave',{id:'report',type:'talk'});assert.equal(s2.brain.v03Phases,undefined,'not her fight step');
@@ -198,7 +198,7 @@ test('the witch title sees her from her front with room for all of her, independ
   const r=rig(),saint=r.foe(1,1200);r.camera.alpha=start;r.camera.upperBetaLimit=1.45;
   try{
    r.battle.encounters.push(saint);r.setIntro(true);r.frame();saint.brain.hp=0;r.frame();
-   for(let i=0;i<24;i++)r.frame();
+   for(let i=0;i<Math.ceil(ELENA_FIGHT.turn.flash/.1)+2;i++)r.frame();
    const witch=r.foe(2,1800);witch.actor.rotation={y:yaw};r.battle.encounters.splice(0,1,witch);r.battle.residentPhase=2;
    for(let i=0;i<45;i++){
     r.frame();const {alpha,beta,radius}=r.camera,side=Math.atan2(Math.sin(Math.PI/2-yaw-alpha),Math.cos(Math.PI/2-yaw-alpha));
@@ -256,4 +256,29 @@ test('skip is available throughout the ending, releases controls and ignores a l
    assert.equal(r.fight.inspect().fallDone,true);
   }finally{r.fight.reset();r.engine.dispose();}
  }
+});
+
+test('phase 2 Mourning Witch state persists across reload/reset and clears only when M08 fall completes',async()=>{
+ let persisted=1;
+ const r=rig();
+ const fight=createElenaFight({
+  api:{battle:r.battle,world:{camera:r.camera,scene:r.scene},input:{setSuspended(){}}},
+  doc:r.document,line:(id,i)=>`${id}:${i}`,say(){},playScene:()=>Promise.resolve(true),
+  savedPhase:()=>persisted,savePhase:p=>{persisted=p===2?2:1;},introduced:()=>true,
+ });
+ try{
+  const saint=r.foe(1,1200);r.battle.encounters.push(saint);
+  fight.update(.1,{mapId:'witch-cave',step:r.step,player:{position:{x:29,y:0,z:-20}}});
+  assert.equal(persisted,1);
+  saint.brain.hp=0;
+  fight.update(.1,{mapId:'witch-cave',step:r.step,player:{position:{x:29,y:0,z:-20}}});
+  assert.equal(persisted,2,'turning persists phase 2 immediately');
+  // Simulate full reload: a brand new ElenaFight instance reads savedPhase()=2 before any update().
+  const reloaded=createElenaFight({
+   api:{battle:{encounters:[],combat:{invulnerable:0},residentPhase:1},world:{camera:r.camera,scene:r.scene},input:{setSuspended(){}}},
+   doc:r.document,line:(id,i)=>`${id}:${i}`,say(){},savedPhase:()=>persisted,savePhase:p=>{persisted=p===2?2:1;},
+  });
+  assert.equal(reloaded.retryPhase(),2,'reloaded instance resumes directly into Mourning Witch phase 2');
+  reloaded.dispose();
+ }finally{fight.dispose();r.fight.dispose();r.engine.dispose();}
 });

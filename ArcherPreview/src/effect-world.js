@@ -42,10 +42,23 @@ export function createEffectWorld(scene,{mode='standard',prepare=prepareMapMater
  function warm(){if(disposed)return Promise.resolve(false);if(ready)return Promise.resolve(true);if(warming)return warming;
   warming=Promise.resolve().then(()=>prepare([mesh],{instances:false,cancelled:()=>disposed||scene.isDisposed})).then(()=>{if(!disposed&&!scene.isDisposed)ready=true;return ready;}).finally(()=>{warming=null;});return warming;
  }
+ const channels=[['effectOrigin',origin],['effectMotion',motion],['effectTint',tint],['effectShape',shape]];
+ const slotViews=channels.map(()=>new Array(CAPACITY).fill(null));
  function particle(p,v,size,kind,rotation,life,color,alpha,seed){
   const slot=cursor;cursor=(cursor+1)%CAPACITY;const start=slot*16;
-  for(let j=0;j<4;j++){const at=start+j*4;origin.set([p.x,p.y,p.z,time],at);motion.set([v[0],v[1],v[2],life],at);tint.set([color[0],color[1],color[2],alpha],at);shape.set([size,kind,rotation,seed],at);}
-  for(const [name,array]of [['effectOrigin',origin],['effectMotion',motion],['effectTint',tint],['effectShape',shape]])mesh.geometry.updateVerticesDataDirectly(name,array.subarray(start,start+16),start);
+  const px=p.x,py=p.y,pz=p.z,vx=v[0],vy=v[1],vz=v[2],r=color[0],g=color[1],b=color[2];
+  for(let j=0;j<4;j++){
+   const at=start+j*4;
+   origin[at]=px;origin[at+1]=py;origin[at+2]=pz;origin[at+3]=time;
+   motion[at]=vx;motion[at+1]=vy;motion[at+2]=vz;motion[at+3]=life;
+   tint[at]=r;tint[at+1]=g;tint[at+2]=b;tint[at+3]=alpha;
+   shape[at]=size;shape[at+1]=kind;shape[at+2]=rotation;shape[at+3]=seed;
+  }
+  for(let k=0;k<channels.length;k++){
+   const [name,array]=channels[k];
+   const view=slotViews[k][slot]??=array.subarray(start,start+16);
+   mesh.geometry.updateVerticesDataDirectly(name,view,start);
+  }
   uploads+=4;uploadBytes+=4*16*4;lastEnd=Math.max(lastEnd,time+life);
  }
  function burst(position,{coverage}={}){

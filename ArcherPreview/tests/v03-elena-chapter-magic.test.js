@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {NullEngine,Scene,Vector3} from '@babylonjs/core';
-import {ElenaBrain,ELENA_SPELLS,MOURNING_SPELLS} from '../src/elena-spec.js';
+import {ElenaBrain,ELENA_SPELLS,MOURNING_SPELLS,DEATH_RAY_INTERVAL} from '../src/elena-spec.js';
+import {ElenaEncounter} from '../src/elena-encounter.js';
 import {ChapterElenaMagic} from '../src/v03/elena-chapter-magic.js';
 import {armoredDamage} from '../src/equipment-stats.js';
 import {levelHp} from '../src/v03/character-progression.js';
@@ -70,4 +71,40 @@ test('two independently fighting zombie handles, no quest drops, late arrivals a
   assert.equal(b.summoned,true);spawned[0].onKill();spell.endFight();assert.equal(freed.length,2);
   b.summoned=false;cast(summon);spell.endFight();await new Promise(resolve=>setImmediate(resolve));
   assert.equal(spell.handles.length,0);assert.equal(freed.length,3);wildlife.dispose();
+});
+
+test('multi-shot Mourning Witch death ray re-aims toward a moving player between consecutive shots',t=>{
+  const {spell,b,world,hero}=arena(t);
+  const aims=[],pulses=[];
+  const origAim=spell.aim.bind(spell);
+  spell.aim=(serial,pattern,origin,target,opts)=>{aims.push({serial,x:target.x,z:target.z});return origAim(serial,pattern,origin,target,opts);};
+  spell.pulse=(owner,player,action,shield,spec)=>{pulses.push({serial:spell.serial,dirX:spell.plan.direction.x,dirZ:spell.plan.direction.z});};
+  const fake={
+    world,phase:2,active:true,corpseGone:false,playerAlive:true,reviewMode:false,storyHold:null,radius:1.5,
+    brain:b,spell,actor:{position:new Vector3(0,0,0),rotation:{y:0}},pendingEvents:[],
+    prepareVisiblePose(){},canDeferResidentPose(){return false;},
+  };
+  b.cast('corridor');
+  assert.equal(b.spell.shots,8);
+  hero.position.set(0,0,6);
+  // Simulate frame 0 lock -> shot 1 fires -> player dodges to (+6, 0, 0) -> shot 2 re-aims and fires toward +X.
+  const runPose=(fire)=>{
+    fake.pendingEvents=fire?[{kind:'ground'}]:[];
+    // Call ElenaEncounter's spell tracking portion via super stub
+    const superPose=Object.getPrototypeOf(ElenaEncounter.prototype).poseAndContacts;
+    const saved=superPose;
+    Object.getPrototypeOf(ElenaEncounter.prototype).poseAndContacts=()=>0;
+    try{ElenaEncounter.prototype.poseAndContacts.call(fake,hero,{},null,null);}
+    finally{Object.getPrototypeOf(ElenaEncounter.prototype).poseAndContacts=saved;}
+  };
+  runPose(false); // shot 0 windup aimed at (0,0,6)
+  assert.equal(aims.length,1);assert.equal(aims[0].z,6);
+  b.raysFired=1;hero.position.set(6,0,0); // player dodges right on firing frame
+  runPose(true); // shot 1 fires along its telegraphed +Z line
+  assert.equal(pulses.length,1);assert.ok(pulses[0].dirZ>.95,'shot 1 keeps telegraphed line on fire frame');
+  runPose(false); // next frame re-aims shot 2 toward player's new position (+6, 0, 0)
+  assert.equal(aims.length,2);assert.equal(aims[1].x,6);assert.ok(Math.abs(fake.actor.rotation.y-Math.PI/2)<.05,'boss turns toward player');
+  b.raysFired=2;
+  runPose(true); // shot 2 fires toward +X
+  assert.equal(pulses.length,2);assert.ok(pulses[1].dirX>.95,'shot 2 tracks player new position');
 });

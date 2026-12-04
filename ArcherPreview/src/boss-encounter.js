@@ -514,6 +514,10 @@ export class BossEncounter {
         // A released shield push should trigger the same fall response as a
         // heavy strike without changing its damage, hit feedback or input.
         const shieldPush=hit.id==='shield-push';
+        // 0.3 Ember Parry: the first sword strike after a just guard lands as a guaranteed critical riposte.
+        if(!shieldPush&&!hit.critical&&this.combat.isParryRiposte?.()){
+          hit.critical=true;hit.damage=Math.round(hit.damage*1.3);
+        }
         const breakGuard=judgmentBreak&&hit.id==='jump-cut'&&this.brain.defense==='block';
         if(breakGuard)hit.ignoreDefense=true;
         // Optional light-combo reaction (an edition sets combat.lightHit): normal

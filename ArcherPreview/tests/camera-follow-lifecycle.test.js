@@ -78,7 +78,7 @@ function fixture(t,{storage=saved(),character='warrior-v3'}={}){
   assertFrameHealthy:noop,initialCharacter:character,isWorldCharacter,worldSpawn,VILLAGE_SPAWN,replaceWorldMap,carryPortalPose,applyPlainsViewDistance,plainsViewDistanceControl:{value:2},
   createMapTransition:options=>createMapTransition({...options,frame:async()=>{}}),
   audio,actionAudio:{reset:noop},updateButtons:noop,toast:noop,canvas:{focus:noop},config:{forwardYaw:0},container:{meshes:[]},applyHitFlash:noop,
-  goldLoot:{clearDrops:noop},goldLootView:{clear:noop},strikeSampler:{reset:noop},projectiles:{clear:noop},training:{setSelected:noop,relocate:noop},
+  goldLoot:{clearDrops:noop},goldLootView:{clear:noop},strikeSampler:{reset:noop},preCombatPose:{valid:false,mapId:null,x:0,y:0,z:0,yaw:0,timer:0},resetBeforeCombat:()=>false,projectiles:{clear:noop},training:{setSelected:noop,relocate:noop},
   frameDiagnostics:{mapChanged:noop,suspend:noop,refresh:noop},loadDiagnostics:{begin:noop,phase:noop,download:noop,stream:noop,finish:noop},loadingView:{begin:noop,preparing:noop,download:noop,stream:noop,reveal:noop},
   frameLoop:{setPaused(){counters.renderPauses++;},invalidate(){counters.invalidations++;}},renderActivity:{wake:noop},animator:{transition:noop,update:noop},cancelAttackInput:noop,
   prepareMapResources:async()=>{},loadVillage:async w=>{counters.mapLoads++;w.environment={};},waitForSceneReady:async()=>{},prepareElenaReview:async()=>{},leaveElenaReview:noop,bindMapPortal:noop,applyRenderQuality:noop,

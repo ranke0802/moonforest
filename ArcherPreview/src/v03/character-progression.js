@@ -13,16 +13,17 @@ export const levelHp=level=>PLAYER_BASE_HP+LEVEL_GROWTH.hp*Math.max(0,(level|0)-
 export const levelAttack=level=>LEVEL_GROWTH.attack*Math.max(0,(level|0)-1);
 
 const QUEST_XP=Object.freeze({
-  M00:60,M01:40,M02:70,M03:100,M04:160,M05:180,M06:220,M07:240,M08:300,M09:180,
+  // 2026-12-04 (user): Lv2 at father talk (M10), Lv3 on chief's beast hunt (M03), Lv4 on bear defeat (M04/bear).
+  M00:45,M01:35,M02:70,M03:105,M04:120,M05:180,M06:220,M07:240,M08:300,M09:180,
   // 2026-11-27 homecoming line: M02 and M05 left it (kept for saves that earned them); M06 is the driver's errand.
-  M10:40,M11:120,M12:60,
-  S01:55,S02:50,S03:65,S04:75,S05:95,S06:100,E01:80,E02:180,
+  M10:45,M11:120,M12:60,
+  S01:55,S02:50,S03:65,S04:50,S05:95,S06:100,S07:75,E01:80,E02:180,
   // Jeffrey's defense errand: its stages already pay kill XP (about 84 foes); this is the report.
   W01:120,
 });
 const MONSTER_XP=Object.freeze({
   fox:10,boar:16,'wild-boar':16,'gray-wolf':18,'stylized-wolf':18,'wolf-2':18,'wolf-3':18,
-  wolf:100,'alpha-wolf':100,bear:110,'guardian-bear':110,goblin:18,'hooded-goblin':18,
+  wolf:100,'alpha-wolf':100,bear:175,'guardian-bear':175,goblin:18,'hooded-goblin':18,
   'goblin-warrior':24,'goblin-archer':26,'goblin-shaman':34,hobgoblin:72,'hobgoblin-boss':72,
   zombie:28,'ghoul-warrior':42,'corrupted-wolf':45,'black-wolf':45,'corrupted-bear':80,'black-bear':80,
   elena:180,'mourning-elena':180,

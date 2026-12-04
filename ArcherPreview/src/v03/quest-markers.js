@@ -13,14 +13,16 @@ import {prepareModelShaders} from '../boss-shader-warmup.js';
 // with a thin ink outline (the cast's outline colour) and a one-step bevel:
 // light top edge, dark bottom edge. No per-row stripes.
 // Pale lilac (key "+"): an optional errand (선택 의뢰) is offered here (2026-11-24); drawn as "?" since 2026-12-02.
-export const MARKER_COLORS=Object.freeze({'?':{fill:'#e6c97e',light:'#fbeab4',dark:'#a8833f'},'!':{fill:'#9fd9c4',light:'#d8f6ea',dark:'#5f9e8a'},'+':{fill:'#cfc6ee',light:'#f0ecff',dark:'#8d82b8'}});
-const GLYPH_NAMES=Object.freeze({'?':'q','!':'x','+':'p'});
+// Crimson (key "*"): a special boss errand (특수 의뢰, e.g. Alpha Wolf M06), drawn as a red "?" (2026-12-04).
+export const MARKER_COLORS=Object.freeze({'?':{fill:'#e6c97e',light:'#fbeab4',dark:'#a8833f'},'!':{fill:'#9fd9c4',light:'#d8f6ea',dark:'#5f9e8a'},'+':{fill:'#cfc6ee',light:'#f0ecff',dark:'#8d82b8'},'*':{fill:'#e87070',light:'#ffc4c4',dark:'#9e3838'}});
+const GLYPH_NAMES=Object.freeze({'?':'q','!':'x','+':'p','*':'s'});
 const OUTLINE='#0b080c',DOT=8,EDGE=2,PAD=3;
 const GLYPHS=Object.freeze({
  '?':['.###.','#...#','....#','...#.','..#..','.....','..#..'],
  '!':['..#..','..#..','..#..','..#..','..#..','.....','..#..'],
  // The optional errand wears the "?" too, in its own lilac (2026-12-02 user: "+ 로 되어있는데, ?로 변경 … 색상은 그대로").
  '+':['.###.','#...#','....#','...#.','..#..','.....','..#..'],
+ '*':['.###.','#...#','....#','...#.','..#..','.....','..#..'],
 });
 export const MARKER_TEXELS=Object.freeze({width:5*DOT+PAD*2,height:7*DOT+PAD*2});
 function glyphMaterial(scene,glyph){
@@ -83,7 +85,7 @@ export function createQuestMarkers(scene){
   // arrival cover): a scene setting that changes between maps changes the program, and the old
   // forceCompilationAsync warm-up built a different one (2026-12-01 phone record: the elder's
   // mark built in play on the village arrival, 48 ms). Already-ready probes cost a readiness read.
-  warm(glyphs=['?','!','+']){
+  warm(glyphs=['?','!','+','*']){
    const meshes=[];
    for(const glyph of glyphs)try{
     let probe=probes.get(glyph);

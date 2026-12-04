@@ -2,7 +2,7 @@ import {hardwareInstancesForSubMesh,subMeshMaterial} from '../render-variant-sta
 import {Color4} from '@babylonjs/core/Maths/math.color.js';
 import {ObjectRenderer} from '@babylonjs/core/Rendering/objectRenderer.js';
 
-const black=new Color4(0,0,0,1);
+export const PORTRAIT_BACKDROP=new Color4(.095,.135,.128,1);
 export const PORTRAIT_PITCH=Math.PI*.475;
 
 // Use the equipped warrior's first idle key for this draw only. Keep the native
@@ -101,7 +101,7 @@ export function createCharacterPortrait(scene){
         }
       }
       if(!ready)return false;
-      engine.clear(black,true,true,true);
+      engine.clear(PORTRAIT_BACKDROP,true,true,true);
       engine.enableScissor(scissorX,scissorY,Math.ceil(frameRect.width*width/canvasRect.width),Math.ceil(frameRect.height*pixelHeight/canvasRect.height));scissor=true;
       renderer.render();
       return true;

@@ -19,8 +19,8 @@ function memory(){const map=new Map();return {getItem:key=>map.has(key)?map.get(
 // The table agreed for the ten stages (goblin, archer, elite, hp×, damage×).
 const TABLE=[[3,0,0,1,1],[4,0,0,1,1],[4,1,0,1.1,1],[5,2,0,1.15,1.05],[4,2,1,1.2,1.1],[6,2,0,1.3,1.15],[6,3,0,1.35,1.2],[7,3,1,1.45,1.25],[8,4,0,1.5,1.3],[8,4,2,1.6,1.35]];
 
-test('W01 is Jeffrey’s errand after the bear, with the ten agreed stages and rewards',()=>{
- assert.equal(W01.giver,'youth');assert.equal(W01.after,'M04');assert.ok(QUESTS.some(q=>q.id==='M04'));
+test('W01 is Jeffrey’s errand after M11 (village return), with the ten agreed stages and rewards',()=>{
+ assert.equal(W01.giver,'youth');assert.equal(W01.after,'M11');assert.ok(QUESTS.some(q=>q.id==='M11'));
  assert.ok(NPCS.some(npc=>npc.id==='youth'));assert.ok(!ERRANDS.some(errand=>errand.id==='M05'),'the old raid id is not reused');
  assert.equal(STEP.type,'waves');assert.deepEqual(STEP.targets,['youth']);assert.equal(STEP.map,'village');
  assert.deepEqual(STEP.at,{x:0,z:60.5,radius:9});assert.deepEqual(STEP.from,{x:0,z:68});assert.equal(STEP.maxAlive,6);
@@ -109,7 +109,7 @@ test('engaging: inside the palisade ring the foes fight; the raid is gone with t
 });
 
 // The errand side with the story's errand log and a small game stand-in.
-function errandGame({mainDone=new Set(['M04'])}={}){
+function errandGame({mainDone=new Set(['M04','M11'])}={}){
  const storage=memory(),errands=createErrandLog({errands:ERRANDS,storage}),flashes=[],toasts=[],results=[],paid=[];
  const {raid,enemies,player,world}=raidWorld();
  const bag={potion:3},gear={'old-sword':{hp:40,wearUnits:2}},controller={stamina:80,maxStamina:100},combat={hp:420,maxHp:500};
@@ -194,10 +194,10 @@ test('falling in a stage puts everything back as at the talk; cleared stages sta
  g.after(g.talk());// Jeffrey's thanks
  g.player.position={x:-4,z:5};g.combat.hp=410;g.controller.stamina=55;g.bag.potion=4;g.gear['old-sword']={hp:38,wearUnits:5};
  const row=g.talk();g.after(row);await flush(30);
- // The fight: potions drunk, wear, then down.
+ // The fight: potions drunk, wear, then down (2026-12-04: YOU DIED shows first, Restart restores snapshot).
  g.player.position={x:1,z:30};g.bag.potion=1;g.gear['old-sword']={hp:30,wearUnits:1};g.combat.hp=0;g.controller.stamina=0;
- assert.equal(g.waves.playerDown(),true,'the death screen is not shown');assert.equal(g.waves.playerDown(),true,'asked again in the same fall');
- g.waves.update(.016,'village',false);
+ assert.equal(g.waves.playerDown(),false,'the death screen is shown');
+ assert.equal(g.waves.onDeathRestart(),true,'Restart restores wave state');
  assert.deepEqual(g.resets.at(-1),{x:-4,z:5,map:'village'});
  assert.deepEqual(g.player.position,{x:-4,z:5});assert.equal(g.combat.hp,410);assert.equal(g.controller.stamina,55);
  assert.equal(g.bag.potion,4);assert.deepEqual(g.gear['old-sword'],{hp:38,wearUnits:5});
@@ -205,7 +205,7 @@ test('falling in a stage puts everything back as at the talk; cleared stages sta
  assert.equal(g.errands.count('W01'),1,'stage 1 stays cleared');assert.equal(g.waves.phase,null);
  const retry=g.talk();assert.equal(retry.stage,2);assert.equal(retry.dialogue,'jeffrey-waves-retry');
  g.after(retry);await g.winStage();assert.equal(g.errands.count('W01'),2);
- assert.equal(g.waves.playerDown(),false,'outside a stage the normal death screen stays');
+ assert.equal(g.waves.onDeathRestart(),false,'outside a stage Restart uses normal flow');
 });
 
 test('leaving the village mid-stage cancels it without loss',async()=>{
@@ -252,8 +252,8 @@ import {createStory} from '../src/v03/story.js';
 import {QUESTS as STORY_QUESTS,ROUTES} from '../src/v03/data/chapter1.js';
 import {setPack} from '../src/v03/i18n.js';
 
-test('after the bear Jeffrey offers S01 first, then W01; its HUD line names him',()=>{
- const storage=memory(),errands=createErrandLog({errands:ERRANDS,storage}),done=id=>id==='M04';
+test('after M11 Jeffrey offers S01 first, then W01; its HUD line names him',()=>{
+ const storage=memory(),errands=createErrandLog({errands:ERRANDS,storage}),done=id=>id==='M04'||id==='M11';
  assert.equal(errands.offerFor('youth',done)?.id,'S01');errands.accept('S01');
  assert.equal(errands.offerFor('youth',done)?.id,'W01');
  const waves=createWaveErrand({api:{world:{mapId:'village'}},storage:()=>storage,hud:{},content:{ERRANDS,NPCS}});

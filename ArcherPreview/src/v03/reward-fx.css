@@ -44,8 +44,9 @@ html[data-v03-screen="play"]:not([data-loading]):not([data-v03-talk]) .v03-rewar
 .v03-reward-icon.is-xp{color:#fff2c4;font-size:19px;text-shadow:0 0 8px #ffd06a}
 .v03-reward-value{font-size:15px;line-height:1.2;font-weight:700;color:#ffe3a0;white-space:nowrap;font-variant-numeric:tabular-nums}
 
-/* Pickup ribbon (pickup-notice.js): the icon pops in and one glint sweeps the row. */
-.mf-pickup-notice .acquisition-row{position:relative;overflow:hidden}
+/* Pickup ribbon (pickup-notice.js): the icon pops in, one glint sweeps the row, and it fades out softly before leaving. */
+.mf-pickup-notice .acquisition-row{position:relative;overflow:hidden;transition:opacity .5s ease,transform .5s ease}
+.mf-pickup-notice .acquisition-row.is-fading{opacity:0;transform:translateY(-4px)}
 .mf-pickup-notice .acquisition-row::after{content:"";position:absolute;top:0;bottom:0;left:0;width:40%;pointer-events:none;background:linear-gradient(100deg,transparent,#ffe6a033 45%,#fff4cf55 50%,#ffe6a033 55%,transparent);transform:translateX(-110%);animation:v03-pickup-glint .75s .1s ease-out forwards}
 @keyframes v03-pickup-glint{to{transform:translateX(260%)}}
 .mf-pickup-notice .acquisition-icon{animation:v03-reward-pop .38s cubic-bezier(.2,.8,.3,1.4) both}
@@ -67,6 +68,7 @@ html[data-mf-motion="reduce"] .v03-reward-rays,html[data-mf-motion="reduce"] .mf
 html[data-mf-motion="reduce"] .v03-lvup-title,html[data-mf-motion="reduce"] .v03-lvup-level,html[data-mf-motion="reduce"] .v03-reward-chip,
 html[data-mf-motion="reduce"] .mf-pickup-notice .acquisition-icon{animation-name:v03-reward-fade;animation-timing-function:ease-out}
 html[data-mf-motion="reduce"] .v03-lvup-fill{animation:none}
+html[data-mf-motion="reduce"] .mf-pickup-notice .acquisition-row.is-fading{transform:none}
 @keyframes v03-reward-fade{0%{opacity:0}100%{opacity:1}}
 
 /* ----- Boss clear (2026-12-02, reward-hud.js showBoss; user: a showy message in the middle of the screen,

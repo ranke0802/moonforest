@@ -171,7 +171,7 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
  }
  const questSize=view?.ResizeObserver?new view.ResizeObserver(placeUnderQuest):null;questSize?.observe(quest);
  view?.addEventListener?.('resize',placeUnderQuest);
- function writeCombat(on){combat.on=on;if(on)html.dataset.v03Combat='';else delete html.dataset.v03Combat;}
+ function writeCombat(on){combat.on=on;if(on)html.dataset.v03Combat='';else delete html.dataset.v03Combat;placeUnderQuest();}
  return {
   element:root,
   setQuest(nextTitle,nextObjective){
@@ -179,10 +179,11 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
    const changedStep=last.objective!==null&&last.objective!==nextObjective;
    last.title=nextTitle;last.objective=nextObjective;quest.hidden=!nextTitle;kicker.textContent=t('hud.main');title.textContent=nextTitle??'';writeStep(objective,nextObjective);
    if(changedStep){quest.classList.remove('is-updated');void quest.offsetWidth;quest.classList.add('is-updated');}
+   placeUnderQuest();
   },
-  // The errand pages ([{id,title,step}] in accepted order, null: none) and the page
+  // The errand pages ([{id,title,step,special?}]) in accepted order, null: none) and the page
   // shown (an errand id, null: main). Returns the page actually shown.
-  setQuestPages(errands,page=null){return pager.set(errands,page);},
+  setQuestPages(errands,page=null){const shown=pager.set(errands,page);placeUnderQuest();return shown;},
   // A new errand was taken: the count line lights up, the page stays.
   pulseErrands(){pager.pulse();},
   get questPage(){return pager.page;},
@@ -253,7 +254,7 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
    held.hidden=!blocked;held.textContent=blocked?value.action:'';
    if(blocked)prompt.setAttribute('aria-disabled','true');else prompt.removeAttribute('aria-disabled');
    promptKey.textContent=value.key??'';promptKey.hidden=!value.key;promptName.textContent=value.name;promptAction.textContent=value.action;
-   promptMark.textContent=value.mark??'';promptMark.hidden=!value.mark;promptMark.dataset.mark=value.mark??'';
+   promptMark.textContent=value.mark==='*'||value.mark==='+'?'?':(value.mark??'');promptMark.hidden=!value.mark;promptMark.dataset.mark=value.mark??'';
    prompt.setAttribute('aria-label',value.label??`${value.name} ${value.action}`);
    prompt.hidden=false;prompt.classList.remove('is-in');void prompt.offsetWidth;prompt.classList.add('is-in');
   },

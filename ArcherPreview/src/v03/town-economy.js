@@ -154,16 +154,24 @@ export function createTownEconomy(wallet,legacy={},{random=Math.random}={}){
    const xp=legacyPaid?0:Math.min(MAX_TOTAL_XP-state.progression.totalXp,questExperience(id));
    const potions=legacyPaid?0:Math.min(reward.potions??0,99999-(state.bag.potion??0));
    const armor=!legacyPaid&&reward.armor==='leather'&&!own(state,'leather-coat')?'leather':null;
+   const items={};
+   if(!legacyPaid&&reward.items)for(const [itemId,n] of Object.entries(reward.items)){
+    if(!TOWN_ITEMS[itemId]||!qty(n))continue;
+    const add=Math.min(n,99999-(state.bag[itemId]??0));
+    if(add>0)items[itemId]=add;
+   }
+   const hasItems=Object.keys(items).length>0;
    // The receipt, delivery debit and all rewards share the same wallet write.
    const ok=transact(gold,s=>{
     if(cost)take(s,cost.item,cost.count);
     if(potions)give(s,'potion',potions);
     if(armor){give(s,'leather-coat',1);s.equipped.armor??='leather-coat';}
+    if(hasItems)for(const [itemId,n] of Object.entries(items))give(s,itemId,n);
     s.progression.totalXp+=xp;
     if(questExperience(id)>0&&!s.progression.quests.includes(id))s.progression.quests.push(id);
     s.settledQuests.push(id);
    },reward.gold&&(wallet.credits?.[source]??0)<reward.gold?{[source]:reward.gold}:null);
-   return ok?{gold,xp,potions,armor}:null;
+   return ok?{gold,xp,potions,armor,...(hasItems?{items}:{})}:null;
   },
   learnSkill(id){
    if(!Object.hasOwn(PASSIVE_LIMITS,id)||state.progression.skills[id]>=PASSIVE_LIMITS[id]||!api.progression.points)return false;

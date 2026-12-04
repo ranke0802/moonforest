@@ -1,5 +1,6 @@
 import {Color3, Matrix, Mesh, Ray, StandardMaterial, Vector3, VertexData} from '@babylonjs/core';
 import {createPlainsLeafDrift} from './plains-leaf-drift.js';
+import {caveRockFace} from './v03/placed-destruction.js';
 
 export function strikeMaterial(p, id=p.asset) {
   if (p.background || p.decorative) return null;
@@ -23,14 +24,20 @@ export function contactMesh(world,record,mesh) {
 
 function nearestSceneryFace(world,records,{ray,inverse,local}) {
   let hit=null;
+  const cave=!!world.cave,clearanceAt=cave&&world.navigation?.clearanceAt?world.navigation.clearanceAt.bind(world.navigation):null;
   for (const record of records) {
     if(record.authoredSuppressed||!record.root.isEnabled()||!ray.intersectsBoxMinMax(record.min,record.max))continue;
+    const isCaveShell=cave&&caveRockFace(record.placement,record.instance?.assetId??record.placement.asset,record.instance?.sourceInstanceId??record.placement.id);
     for(const mesh of record.meshes) {
       const matrix=mesh.getWorldMatrix(),proxy=contactMesh(world,record,mesh);
       matrix.invertToRef(inverse);Ray.TransformToRef(ray,inverse,local);
       const pick=proxy.intersects(local,false,undefined,false,matrix);
-      if(pick.hit && pick.distance<=ray.length+.001 && (!hit||pick.distance<hit.distance))
+      if(pick.hit && pick.distance<=ray.length+.001 && (!hit||pick.distance<hit.distance)){
+        // Coarse LOD2 cave shell proxies can protrude into walkable corridors/floor; ignore false stone
+        // hits inside open cave floor so melee attacks are never deflected in mid-air (2026-12-04).
+        if(isCaveShell&&clearanceAt&&clearanceAt(pick.pickedPoint.x,pick.pickedPoint.z,0)>.32)continue;
         hit={record,point:pick.pickedPoint,distance:pick.distance};
+      }
     }
   }
   return hit;

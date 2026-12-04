@@ -46,7 +46,7 @@ export function createRidingWardrobe({world,storage,owned,fieldHorse,canBorrow=(
         placeRidingSaddle(horse,saddle,new Vector3(),new Matrix());
       }
       horse.setCoat(coat);
-      const meshes=root.getChildMeshes(false,m=>m.name!=='v03-riding-reins'&&m.isEnabled());
+      const meshes=root.getChildMeshes(false,m=>m.name!=='v03-riding-reins'&&m.name!=='v03-riding-gallop-trail'&&m.isEnabled());
       return {actor:root,meshes,height:WAGON_HORSE.height,width:borrowed&&horse.clip==='Horse_Gallop'?3.55:2.55,
         setCoat(value){const next=validHorseCoat(value);if(next&&session===entry)horse.setCoat(next);},
         dispose:()=>closePreview(entry)};

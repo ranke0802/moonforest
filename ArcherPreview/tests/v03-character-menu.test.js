@@ -18,7 +18,7 @@ import {COMBAT_HINTS,TIPS} from '../src/v03/data/chapter1.js';
 import {equipmentStats} from '../src/equipment-stats.js';
 import {PlaygroundInput} from '../src/input.js';
 import {characterItems,bagContents,combatSkills,SKILL_BRANCHES,SKILL_COLUMNS,SKILL_OPEN,SKILL_TREE} from '../src/v03/character-menu-data.js';
-import {createCharacterPortrait} from '../src/v03/character-menu-camera.js';
+import {createCharacterPortrait,PORTRAIT_BACKDROP} from '../src/v03/character-menu-camera.js';
 import {createCharacterMenu} from '../src/v03/character-menu.js';
 
 test('all three menu pages use the same modal, and picking an item changes the actual loadout',async()=>{
@@ -87,7 +87,7 @@ test('the equipment portrait submits only the owned warrior and never advances s
   const rendered=[];let ticks=0,clears=0,clip=null;
   // NullEngine has no GL context; instrument the actual Babylon render path.
   engine.enableScissor=(...args)=>{clip=args;};engine.disableScissor=()=>{};
-  engine.clear=(color,back,depth,stencil)=>{if(back&&color?.r===0&&color?.g===0&&color?.b===0&&color.a===1&&depth&&stencil)clears++;};
+  engine.clear=(color,back,depth,stencil)=>{if(back&&color?.r===PORTRAIT_BACKDROP.r&&color?.g===PORTRAIT_BACKDROP.g&&color?.b===PORTRAIT_BACKDROP.b&&color.a===1&&depth&&stencil)clears++;};
   for(const mesh of [body,enemy,effect])mesh.onBeforeDrawObservable.add(()=>rendered.push(mesh.name));
   scene.onBeforeRenderObservable.add(()=>ticks++);
   scene.render();await scene.whenReadyAsync();rendered.length=0;ticks=0;

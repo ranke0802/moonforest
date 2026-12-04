@@ -25,13 +25,15 @@ async function boundedKeyProbe(read,timers,delay){
 }
 export const recentResourceDownloadStats=()=>recentStats.map(stats=>({...stats}));
 export class ResourceDownloads {
-  constructor(sizes,base,{cacheStorage=getResourceCacheStorage(),fetcher=(...args)=>fetch(...args),now=()=>performance.now(),index=null,idleTimeoutMs=30000,timers,ledgerMaxEntries=4096,ledgerTiming=null,probeCacheKeys=false,adaptiveCacheKeys=false}={}){
+  constructor(sizes,base,{cacheStorage=getResourceCacheStorage(),fetcher=(...args)=>fetch(...args),now=()=>performance.now(),index=null,idleTimeoutMs=30000,timers,ledgerMaxEntries=4096,ledgerTiming=null,probeCacheKeys=false,adaptiveCacheKeys=false,concurrency=1,packConcurrency=1}={}){
     this.sizes=sizes;this.base=base;this.storage=cacheStorage;this.fetcher=fetcher;this.now=now;this.tail=Promise.resolve();this.storageUnavailable=false;
     this.probeCacheKeys=probeCacheKeys;this.adaptiveCacheKeys=adaptiveCacheKeys;
+    this.concurrency=Math.max(1,Math.min(8,Math.floor(concurrency)||1));
+    this.packConcurrency=Math.max(1,Math.min(6,Math.floor(packConcurrency)||1));
     this.index=index?validateResourceIndex(index):null;
     // Cache Storage reads are counted apart from transfers (2026-11-24): how many
     // times a visit listed the cache's keys or matched one file, and how long.
-    this.stats={revision:index?.revision??null,bundleRequests:0,fileRequests:0,extractedFiles:0,cacheHits:0,downloadBytes:0,jobs:0,cacheKeyLists:0,cacheKeyListMs:0,cacheKeyListMaxMs:0,cacheEntries:null,cacheMatches:0,cacheMatchMs:0,cacheProbeMode:probeCacheKeys,cacheAdaptiveMode:adaptiveCacheKeys,cacheAdaptiveFallbacks:0,cacheProbeUrls:0,cacheProbeBatches:0,cacheProbeMs:0};
+    this.stats={revision:index?.revision??null,bundleRequests:0,fileRequests:0,extractedFiles:0,cacheHits:0,downloadBytes:0,jobs:0,cacheKeyLists:0,cacheKeyListMs:0,cacheKeyListMaxMs:0,cacheEntries:null,cacheMatches:0,cacheMatchMs:0,cacheProbeMode:probeCacheKeys,cacheAdaptiveMode:adaptiveCacheKeys,cacheAdaptiveFallbacks:0,cacheProbeUrls:0,cacheProbeBatches:0,cacheProbeMs:0,concurrency:this.concurrency,packConcurrency:this.packConcurrency,peakConcurrentTransfers:0};
     recentStats.push(this.stats);if(recentStats.length>8)recentStats.shift();
     this.abort=new AbortController();
     this.idleTimeoutMs=idleTimeoutMs;this.timers=timers;
@@ -126,28 +128,84 @@ export class ResourceDownloads {
     const state={loaded:0,total:plan.bytes,cached,complete:false,storageAvailable:!!cache};
     let lastProgress=-Infinity;
     const emit=()=>onProgress({...state,ratio:state.total?state.loaded/state.total:1});emit();
-    const count=bytes=>{lifetime.check();if(bytes>0)lifetime.renew('resource-transfer');state.loaded+=bytes;this.stats.downloadBytes+=bytes;this.ledger.body(job.activeRow,phase,bytes);const time=this.now();if(time-lastProgress>=100){lastProgress=time;emit();}};
+    const countFor=row=>bytes=>{lifetime.check();if(bytes>0)lifetime.renew('resource-transfer');state.loaded+=bytes;this.stats.downloadBytes+=bytes;this.ledger.body(row,phase,bytes);const time=this.now();if(time-lastProgress>=100){lastProgress=time;emit();}};
     // Without persistent storage, let the actual loader fetch once via normal
     // HTTP caching; prefetching would otherwise risk a second download.
     if(!cache){for(const {url}of missing)this.ledger.deferred(rows.get(url));onProgress({...state,ratio:0,unavailable:true});return state;}
-    for(const pack of plan.packs){
+    let activeTransfers=0;
+    const trackTransfer=async task=>{
+      activeTransfers++;
+      if(activeTransfers>this.stats.peakConcurrentTransfers)this.stats.peakConcurrentTransfers=activeTransfers;
+      try{return await task();}finally{activeTransfers--;}
+    };
+    const runPool=async(items,limit,worker)=>{
+      if(!items.length)return 'ok';
+      const workers=Math.min(Math.max(1,limit),items.length);
+      if(workers===1){
+        for(const item of items){
+          const outcome=await worker(item,signal);
+          if(outcome==='unavailable')return 'unavailable';
+        }
+        return 'ok';
+      }
+      const batchAbort=new AbortController();
+      const onParentAbort=()=>batchAbort.abort(signal.reason);
+      if(signal.aborted)batchAbort.abort(signal.reason);
+      else signal.addEventListener('abort',onParentAbort,{once:true});
+      let cursor=0,firstError=null,unavailable=false;
+      const lane=async()=>{
+        while(!firstError&&!unavailable&&!batchAbort.signal.aborted){
+          const index=cursor++;if(index>=items.length)return;
+          try{
+            const outcome=await worker(items[index],batchAbort.signal);
+            if(outcome==='unavailable'){
+              unavailable=true;
+              if(!batchAbort.signal.aborted)batchAbort.abort(stacklessError(()=>new DOMException('Storage unavailable','AbortError')));
+              return;
+            }
+          }catch(error){
+            if(unavailable&&batchAbort.signal.aborted&&!signal.aborted)return;
+            if(!firstError){
+              firstError=error;
+              if(!batchAbort.signal.aborted)batchAbort.abort(error);
+            }
+            return;
+          }
+        }
+      };
+      try{
+        await Promise.all(Array.from({length:workers},()=>lane()));
+      }finally{
+        signal.removeEventListener('abort',onParentAbort);
+      }
+      if(unavailable&&!signal.aborted)return 'unavailable';
+      if(firstError)throw firstError;
+      signal.throwIfAborted();
+      return 'ok';
+    };
+    const packOutcome=await runPool(plan.packs,this.packConcurrency,async(pack,workerSignal)=>trackTransfer(async()=>{
+      workerSignal.throwIfAborted();
       const startedAtMs=this.now(),url=new URL(pack.url,this.base).href,bundle=job.activeRow=this.ledger.fetchBundle(pack,phase);
+      const count=countFor(bundle);
       try{
         this.stats.bundleRequests++;
-        await step('resource-bundle',()=>extractResourceBundle({pack,index:this.index,base:this.base,fetcher:this.fetcher,cache,signal,count,onFile:name=>{lifetime.renew('resource-bundle-cache');this.stats.extractedFiles++;this.ledger.extracted(rows.get(new URL('content/'+name,this.base).href),phase,bundle);}}));
+        await step('resource-bundle',()=>extractResourceBundle({pack,index:this.index,base:this.base,fetcher:this.fetcher,cache,signal:workerSignal,count,onFile:name=>{lifetime.renew('resource-bundle-cache');this.stats.extractedFiles++;this.ledger.extracted(rows.get(new URL('content/'+name,this.base).href),phase,bundle);}}));
         this.ledger.finishBundle(bundle,phase,url,startedAtMs);
       }catch(error){
         if(storageDenied(error)){
           this.ledger.fail(bundle,phase,error);job.failureRecorded=true;
-          this.storageUnavailable=true;state.storageAvailable=false;onProgress({...state,ratio:0,unavailable:true});return state;
+          this.storageUnavailable=true;state.storageAvailable=false;return 'unavailable';
         }
         throw error;
       }
       emit();
-    }
-    for(const {url,size}of plan.files){
-      signal.throwIfAborted();
+      return 'ok';
+    }));
+    if(packOutcome==='unavailable'){onProgress({...state,ratio:0,unavailable:true});return state;}
+    const fileOutcome=await runPool(plan.files,this.concurrency,async({url,size},workerSignal)=>trackTransfer(async()=>{
+      workerSignal.throwIfAborted();
       const row=job.activeRow=rows.get(url),startedAtMs=this.now();this.ledger.fetchFile(row,phase);
+      const count=countFor(row);
       // This page writes the stream to CacheStorage. Tell the worker not to tee
       // and write a second copy of large player textures at the same time.
       this.stats.fileRequests++;
@@ -155,16 +213,16 @@ export class ResourceDownloads {
       // deploy, 2026-11-20) gets two more tries before the error card.
       let response=null;
       for(let attempt=0;;attempt++){
-        response=await step('resource-response',()=>this.fetcher(url,{cache:'force-cache',headers:{'X-Moonforest-Cache-Writer':'page'},signal}),response=>{response.body?.cancel().catch(()=>{});});
-        if(response.ok||attempt>=2||!(response.status>=500||response.status===429)||signal.aborted)break;
+        response=await step('resource-response',()=>this.fetcher(url,{cache:'force-cache',headers:{'X-Moonforest-Cache-Writer':'page'},signal:workerSignal}),response=>{response.body?.cancel().catch(()=>{});});
+        if(response.ok||attempt>=2||!(response.status>=500||response.status===429)||workerSignal.aborted)break;
         await response.body?.cancel().catch(()=>{});
         await new Promise(resolve=>setTimeout(resolve,700*(attempt+1)));
       }
-      if(signal.aborted){await response.body?.cancel().catch(()=>{});signal.throwIfAborted();}
+      if(workerSignal.aborted){await response?.body?.cancel().catch(()=>{});workerSignal.throwIfAborted();}
       if(!response.ok)throw new Error(`리소스 다운로드 실패 (${response.status})`);
       let received=0,bodyFailure=null;const reader=response.body?.getReader();
-      const abortRead=()=>{reader?.cancel(signal.reason).catch(()=>{});};
-      signal.addEventListener('abort',abortRead,{once:true});
+      const abortRead=()=>{reader?.cancel(workerSignal.reason).catch(()=>{});};
+      workerSignal.addEventListener('abort',abortRead,{once:true});
       const incomplete=()=>new Error('리소스가 불완전하게 다운로드되었습니다. 다시 시도해 주세요.');
       // One body consumer, with backpressure from CacheStorage. Response.clone()
       // tees the entire file and can retain a second large buffer when one reader
@@ -172,9 +230,9 @@ export class ResourceDownloads {
       const body=reader?new ReadableStream({
         async pull(controller){
           try{
-            signal.throwIfAborted();
+            workerSignal.throwIfAborted();
             const {done,value}=await reader.read();
-            signal.throwIfAborted();
+            workerSignal.throwIfAborted();
             if(done){if(received!==size)throw incomplete();controller.close();return;}
             received+=value.byteLength;if(received>size)throw incomplete();
             count(value.byteLength);controller.enqueue(value);
@@ -194,19 +252,21 @@ export class ResourceDownloads {
         // A late failed write must not delete a successful same-hash retry.
         // CacheStorage commits complete bodies atomically; aborted writes need
         // no global cleanup or cache deletion while a new owner may be active.
-        signal.throwIfAborted();
+        workerSignal.throwIfAborted();
         // Chromium can wrap either a failed body or its own CacheStorage
         // stream write in NetworkError. Only the latter permits HTTP fallback.
         if(bodyFailure)throw bodyFailure;
         if(storageDenied(error)||reader&&error?.name==='NetworkError'){
           this.ledger.fail(row,phase,error);job.failureRecorded=true;
           this.storageUnavailable=true;state.storageAvailable=false;
-          onProgress({...state,ratio:0,unavailable:true});return state;
+          return 'unavailable';
         }
         throw error;
-      }finally{signal.removeEventListener('abort',abortRead);}
+      }finally{workerSignal.removeEventListener('abort',abortRead);}
       emit();
-    }
+      return 'ok';
+    }));
+    if(fileOutcome==='unavailable'){onProgress({...state,ratio:0,unavailable:true});return state;}
     state.complete=true;emit();return state;
   }
 }

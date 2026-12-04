@@ -99,6 +99,7 @@ import { BOSS_ACTIVE_MOTIONS } from './boss-spec.js';
 import {createSceneryStrikes} from './scenery-strikes.js';
 import { PlayerStrikeSampler, PLAYER_STRIKE_AIM_YAW, PLAYER_STRIKES, setPlayerGuardLift } from './player-strikes.js';
 import {createJumpPose} from './v03/jump-pose.js';
+import {createFootDust} from './v03/foot-dust.js';
 import {JumpSurfaces} from './v03/jump-surfaces.js';
 import {createSwordTrail,setupSwordTrailSettings} from './sword-trail.js';
 import {configurePlayerSize,playerDimensions,WARRIOR_DIMENSIONS} from './player-dimensions.js';
@@ -130,7 +131,7 @@ import {createCombatTrail} from './v03/combat-trail.js';
 import {createShaderBirthWatch} from './shader-birth-watch.js';
 import {createFirstPersonView} from './v03/first-person-view.js';
 import {createFrameDiagnostics,mapStreamSnapshot} from './frame-diagnostics.js';
-import {readRendererInfo,showSoftwareRendererNotice} from './renderer-diagnostics.js';
+import {readRendererInfo,classifyGpuTier,isConstrainedDesktopGpu,isIntegratedDesktopGpu,showSoftwareRendererNotice} from './renderer-diagnostics.js';
 import {SceneDiagnostics} from './scene-diagnostics.js';
 import {LoadDiagnostics,readDiagnosticMemory} from './load-diagnostics.js';
 import {estimateTextureMemory,textureMemoryTotals,createTextureMemoryMeter,compactPerformanceText} from './texture-memory.js';import {setTextureTier,MONSTER_2K_TEXTURES} from './texture-replacements.js';import {createActorMaterialFreeze} from './v03/actor-material-freeze.js';import {castsPlayerShadow} from './v03/actor-shadow-casters.js';
@@ -141,7 +142,7 @@ import {inspectMeshoptWorkerPool} from './meshopt-worker-supervisor.js';
 import {inspectMapTerrainCache} from './map-terrain-cache.js';
 import {inspectMapNavigationCache} from './map-navigation-cache.js';
 import { renderPixelRatio, RenderActivity } from './render-policy.js';
-import {setupFrameRateControl} from './frame-rate-settings.js';
+import {setupFrameRateControl,FRAME_RATE_KEY} from './frame-rate-settings.js';
 import {enableSplitTextureUpload,splitTextureUploadStats,splitUploadPreference,villageArrivalUpload} from './split-texture-upload.js';
 import {animationCompaction,setAnimationCompaction} from './animation-compaction.js';
 import {tickGcCanary,gcCanarySnapshot,observerKinds} from './gc-canary.js';
@@ -286,15 +287,17 @@ function assertFrameHealthy(){
 }
 const touchDevice=villageForceMobile||matchMedia('(pointer: coarse)').matches;
 const renderActivity=new RenderActivity(touchDevice);
-// Touch devices: hold the frame cap by trading resolution, view distance and shadows.
-const ADAPTIVE_LEVEL_KEY='moonforest-adaptive-level-v2';
+let gpuTier='unknown';
+// Touch devices and 0.3 desktops: hold the frame cap by trading shadow frequency,
+// actor shadow range and view distance when frames fall behind.
+const ADAPTIVE_LEVEL_KEY=touchDevice?'moonforest-adaptive-level-v2':'moonforest-adaptive-level-desktop-v1';
 let adaptiveStoredLevel=0;try{adaptiveStoredLevel=Number(globalThis.localStorage?.getItem(ADAPTIVE_LEVEL_KEY))||0;}catch{/* storage optional */}
-const adaptivePerformance=new AdaptivePerformance({enabled:touchDevice&&!!versionRoute.edition,level:resumeAdaptiveLevel(adaptiveStoredLevel)});
+const adaptivePerformance=new AdaptivePerformance({enabled:!!versionRoute.edition,level:resumeAdaptiveLevel(adaptiveStoredLevel)});
 const warmAdaptiveShadows=createAdaptiveShadowWarmup();
-// 0.3 phones, map travel: the frame guard's no-shadow programs are made while the arrival picture still covers
+// 0.3, map travel: the frame guard's no-shadow programs are made while the arrival picture still covers
 // the screen (adaptive-shadow-warmup.js, covered). Bounded: the job's own 1.5 s limit, 2 s here.
 async function warmAdaptiveShadowsBehindCover(){
- if(!touchDevice||!world?.gameplayV03||!world.scene?.shadowsEnabled||!adaptivePerformance?.enabled)return;
+ if(!world?.gameplayV03||!world.scene?.shadowsEnabled||!adaptivePerformance?.enabled)return;
  const release=coverPreparation();let timer;
  try{await Promise.race([Promise.resolve(warmAdaptiveShadows(world,true,{covered:true})),new Promise(resolve=>{timer=setTimeout(resolve,2000);})]);}
  catch{/* optional: the guard still prepares them in play */}
@@ -316,7 +319,7 @@ function applyAdaptivePerformance(){try{globalThis.localStorage?.setItem(ADAPTIV
 let rollDirection={x:0,z:1},breakfallSeen=0;
 const strikeSampler=new PlayerStrikeSampler();
 // 0.3 jump (v03/jump-pose.js): the lift node's pose layer for the loaded player, and a scratch anchor.
-let jumpPose=null,jumpSurfaces=null;const jumpBefore=new Vector3();
+let jumpPose=null,jumpSurfaces=null,footDust=null;const jumpBefore=new Vector3();
 // render() scratch: positions before a move (read by the constraint calls only) and the run step.
 const recoilBefore=new Vector3(),rollBefore=new Vector3(),moveBefore=new Vector3(),moveForward=new Vector3(),moveRight=new Vector3(),moveDirection=new Vector3(),moveStep=new Vector3();
 const frameMovement={x:0,y:0,run:false,alive:true,worldX:0,worldZ:0};const NO_DIRECTION=Object.freeze({x:0,z:0});
@@ -523,7 +526,7 @@ const frameDiagnostics=createFrameDiagnostics({autoRecord:!!versionRoute.edition
   renderMetrics:()=>sceneDiagnostics.sample(),
   zoom:()=>cameraZoom?.snapshot()??null,
   memory:()=>readDiagnosticMemory(performance,{textureSample:compactMeterEnabled?sampleTextureMemory(engine):null,highTextureBytes:world?.environment?.highTextureBytes,highTextureBudget:world?.environment?.highTextureBudget,textures:world?.scene.textures.length,meshes:world?.scene.meshes.length,geometries:world?.scene.geometries.length}),
-  metadata:()=>({...mapWorkDiagnostics(),adaptive:adaptivePerformance.inspect(),nextMapPrefetch:world?.nextMapPrefetch?.inspect()??null,actorSourceCache:world?.scene?inspectActorSourceCache(world.scene):null,fixedLayouts:structuredClone(fixedLayoutStats),resourceDownloadVisits:recentResourceDownloadStats(),manifestReads:{...manifestReadStats},speeds:{...movementSpeedSettings.value,attack:attackSpeed},splitUpload:splitTextureUploadStats(world?.scene?.getEngine?.()),animationCompaction:{...animationCompaction,ms:Math.round(animationCompaction.ms)},previousRun:world?.v03?.previousRun??null,...world?.v03?.recordMetadata?.(),...(combatTrail?{previousCombat:combatTrail.previous,currentCombat:combatTrail.current}:{}),textureMemory:estimateTextureMemory(world?.scene?.getEngine?.()),...(versionRoute.edition?{renderTarget:inspectSceneRenderTarget(world?.scene?.getEngine?.(),world?.scene?.activeCamera),villageInk:inspectVillageInk(world)}:{}),gcCanary:gcCanarySnapshot(world?.scene?.getEngine?.()),sceneResources:world?.scene?{meshes:world.scene.meshes?.length??null,skeletons:world.scene.skeletons?.length??null,animationGroups:world.scene.animationGroups?.length??null,sdkActiveAnimatablesIncludingPaused:world.scene._activeAnimatables?.length??null,materials:world.scene.materials?.length??null,textures:world.scene.textures?.length??null,geometries:world.scene.geometries?.length??null,transformNodes:world.scene.transformNodes?.length??null,disposeObserverKinds:observerKinds(world.scene.onDisposeObservable),sceneObservers:{beforeRender:world.scene.onBeforeRenderObservable?.observers?.length??null,afterRender:world.scene.onAfterRenderObservable?.observers?.length??null,dispose:world.scene.onDisposeObservable?.observers?.length??null}}:null,summonPreparation:boss?.lastSummon??null,animationBindings:{player:animator?.inspectBindingCache?.()??null,enemies:(boss?.encounters??[]).map(enemy=>({kind:enemy.kind,active:enemy.active,state:enemy.brain?.state??null,bindings:enemy.animator?.inspectBindingCache?.()??null}))},playerResources:{hp:boss?.playerHp??null,maxHp:boss?.playerMaxHp??null,stamina:controller?.stamina??null,maxStamina:controller?.maxStamina??null},plainsViewDistance:world?{selected:plainsViewDistanceControl.value,applied:world.mapId==='great-plains',range:plainsRenderRange(world)}:null,questProps:chapterQuests?.propDiagnostics?.()??null,playerSize:actor?playerDimensions(actor):null,mapTransition:mapTransition?.inspect?.()??null,viewportResize:world?.viewportResize?.snapshot?.()??null,goldLootPreparation:goldLootView?.inspect?.()??null,lastFrameError:frameFailure,playback:{ready,loading:loadingAsset,running:frameLoop?.running,failed:!!(frameLoop?.failed||frameLoop?.loadingFailed),frames:frameLoop?.frames},character,quality:qualityMode,touchDevice,userAgent:navigator.userAgent,bundle:document.querySelector('script[type="module"][src]')?.getAttribute('src'),build:buildChunks(),renderSize:engine?[engine.getRenderWidth(),engine.getRenderHeight()]:null,mapDecodeCache:inspectMapDecodeCache(engine),ktxWorker:inspectKtxWorkerPool(),meshoptWorker:inspectMeshoptWorkerPool(),skyLoad:world?.sky?.lastLoad??null,screenReady:world?.scene?.metadata?.screenReady??null,mapTerrainCache:inspectMapTerrainCache(engine),mapNavigationCache:inspectMapNavigationCache(engine),caveMaterials:world?.caveAtmosphere?.inspect()??null,cameraGuard:world?.caveCamera?.inspect()??null,resourceDownloads:world?.resourceDownloadStats??null,textureStreaming:world?.environment?Object.fromEntries(Object.entries(world.environment).filter(([key])=>key.startsWith('highTexture'))):null}),
+  metadata:()=>({...mapWorkDiagnostics(),gpuTier,adaptive:adaptivePerformance.inspect(),nextMapPrefetch:world?.nextMapPrefetch?.inspect()??null,actorSourceCache:world?.scene?inspectActorSourceCache(world.scene):null,fixedLayouts:structuredClone(fixedLayoutStats),resourceDownloadVisits:recentResourceDownloadStats(),manifestReads:{...manifestReadStats},speeds:{...movementSpeedSettings.value,attack:attackSpeed},splitUpload:splitTextureUploadStats(world?.scene?.getEngine?.()),animationCompaction:{...animationCompaction,ms:Math.round(animationCompaction.ms)},previousRun:world?.v03?.previousRun??null,...world?.v03?.recordMetadata?.(),...(combatTrail?{previousCombat:combatTrail.previous,currentCombat:combatTrail.current}:{}),textureMemory:estimateTextureMemory(world?.scene?.getEngine?.()),...(versionRoute.edition?{renderTarget:inspectSceneRenderTarget(world?.scene?.getEngine?.(),world?.scene?.activeCamera),villageInk:inspectVillageInk(world)}:{}),gcCanary:gcCanarySnapshot(world?.scene?.getEngine?.()),sceneResources:world?.scene?{meshes:world.scene.meshes?.length??null,skeletons:world.scene.skeletons?.length??null,animationGroups:world.scene.animationGroups?.length??null,sdkActiveAnimatablesIncludingPaused:world.scene._activeAnimatables?.length??null,materials:world.scene.materials?.length??null,textures:world.scene.textures?.length??null,geometries:world.scene.geometries?.length??null,transformNodes:world.scene.transformNodes?.length??null,disposeObserverKinds:observerKinds(world.scene.onDisposeObservable),sceneObservers:{beforeRender:world.scene.onBeforeRenderObservable?.observers?.length??null,afterRender:world.scene.onAfterRenderObservable?.observers?.length??null,dispose:world.scene.onDisposeObservable?.observers?.length??null}}:null,summonPreparation:boss?.lastSummon??null,animationBindings:{player:animator?.inspectBindingCache?.()??null,enemies:(boss?.encounters??[]).map(enemy=>({kind:enemy.kind,active:enemy.active,state:enemy.brain?.state??null,bindings:enemy.animator?.inspectBindingCache?.()??null}))},playerResources:{hp:boss?.playerHp??null,maxHp:boss?.playerMaxHp??null,stamina:controller?.stamina??null,maxStamina:controller?.maxStamina??null},plainsViewDistance:world?{selected:plainsViewDistanceControl.value,applied:world.mapId==='great-plains',range:plainsRenderRange(world)}:null,questProps:chapterQuests?.propDiagnostics?.()??null,playerSize:actor?playerDimensions(actor):null,mapTransition:mapTransition?.inspect?.()??null,viewportResize:world?.viewportResize?.snapshot?.()??null,goldLootPreparation:goldLootView?.inspect?.()??null,lastFrameError:frameFailure,playback:{ready,loading:loadingAsset,running:frameLoop?.running,failed:!!(frameLoop?.failed||frameLoop?.loadingFailed),frames:frameLoop?.frames},character,quality:qualityMode,touchDevice,userAgent:navigator.userAgent,bundle:document.querySelector('script[type="module"][src]')?.getAttribute('src'),build:buildChunks(),renderSize:engine?[engine.getRenderWidth(),engine.getRenderHeight()]:null,mapDecodeCache:inspectMapDecodeCache(engine),ktxWorker:inspectKtxWorkerPool(),meshoptWorker:inspectMeshoptWorkerPool(),skyLoad:world?.sky?.lastLoad??null,screenReady:world?.scene?.metadata?.screenReady??null,mapTerrainCache:inspectMapTerrainCache(engine),mapNavigationCache:inspectMapNavigationCache(engine),caveMaterials:world?.caveAtmosphere?.inspect()??null,cameraGuard:world?.caveCamera?.inspect()??null,resourceDownloads:world?.resourceDownloadStats??null,textureStreaming:world?.environment?Object.fromEntries(Object.entries(world.environment).filter(([key])=>key.startsWith('highTexture'))):null}),
   context:()=>({...mapWorkDiagnostics(),activity:[combatResult?.moving?'이동':null,input?.cameraPointers.size?'회전/시점 조작':null,world?.environment?.geometryPending?'모델 준비':null,world?.environment?.highTexturePending?'텍스처 준비':null].filter(Boolean).join(' · ')||'플레이',
     ...viewpointSample(),
     cameraZoom:cameraZoom?.snapshot()??null,
@@ -548,7 +551,8 @@ function applyAttackSpeed(value) {
 }
 applyAttackSpeed(attackSpeed);
 const motionSpeedControls=setupMotionSpeedControls({storage:equipmentStorage,getController:()=>isV2()?controller:null,beforeOpen:()=>{cancelAttackInput();input?.reset();}});
-const deathScreen=setupDeathScreen({beforeOpen:()=>{staminaNoticeAnchor.reset();staminaFeedback.reset(controller);applyPlayerFlash(container?.meshes,boss?.playerReaction,staminaFeedback);cancelAttackInput();input?.reset();audio.stopAll();audio.play('death');},onRestart:()=>{world.authoredMonsters?.leaveMap();resetBeforeBoss();world.storyboardEvents?.emit('restart');}});
+const preCombatPose={valid:false,mapId:null,x:0,y:0,z:0,yaw:0,timer:0};
+const deathScreen=setupDeathScreen({beforeOpen:()=>{staminaNoticeAnchor.reset();staminaFeedback.reset(controller);applyPlayerFlash(container?.meshes,boss?.playerReaction,staminaFeedback);cancelAttackInput();input?.reset();audio.stopAll();audio.play('death');},onRestart:()=>{if(world.v03?.restartAfterDeath?.()){audio.setEnvironment(character);world.storyboardEvents?.emit('restart');return;}if(resetBeforeCombat()){world.storyboardEvents?.emit('restart');return;}world.authoredMonsters?.leaveMap();resetBeforeBoss();world.storyboardEvents?.emit('restart');}});
 
 function resizeScreenProjection(){
   if(!screenProjection)return;
@@ -578,7 +582,7 @@ function syncPhoneSharpen(){
 }
 function applyRenderQuality() {
   if (!engine) return;
-  const ratio = renderPixelRatio(window.devicePixelRatio, qualityMode, touchDevice,renderScaleControl.value)*adaptivePerformance.settings.scale;
+  const ratio = renderPixelRatio(window.devicePixelRatio, qualityMode, touchDevice,renderScaleControl.value,versionRoute.edition?{gpuTier}:null)*adaptivePerformance.settings.scale;
   const viewportKey=`${canvas.clientWidth}:${canvas.clientHeight}:${ratio}`;
   // Babylon divides CSS dimensions by this value. HiDPI requires its reciprocal.
   // setHardwareScalingLevel already resizes. Map arrival reapplies lighting,
@@ -784,6 +788,54 @@ function startDefense(kind){
   }
 }
 
+function resetBeforeCombat(){
+  if(!world?.gameplayV03||!world.v03?.playing||!preCombatPose.valid||preCombatPose.mapId!==world.mapId)return false;
+  const log=world.v03.story?.log;
+  if(log?.quest?.()?.id==='M00'&&log?.step?.()?.id==='fight')return false;
+  let rx=preCombatPose.x,rz=preCombatPose.z;
+  const radius=playerDimensions(actor).moveRadius;
+  let hasElena=false;
+  for(const foe of boss.encounters??[]){
+    if(!foe.active||foe.corpseGone)continue;
+    if(foe.kind==='elena'){hasElena=true;continue;}
+    if(!foe.resetTerritoryToHome?.())foe.resetToHome?.();
+  }
+  // Ensure the return point sits just outside any living monster's inner combat radius
+  // (inside its outer watch/alert ring) so combat does not re-trigger on frame 0.
+  for(const foe of boss.encounters??[]){
+    if(!foe.active||foe.corpseGone||!(foe.brain?.hp>0))continue;
+    const t=foe.territory?.inspect?.()??foe.home;
+    const cx=t?.x??foe.actor?.position?.x,cz=t?.z??foe.actor?.position?.z;
+    const combatR=t?.combatRadius??(foe.kind==='elena'?(foe.phase===2?10.5:9):0),watchR=t?.radius??(combatR+5);
+    if(!Number.isFinite(cx)||!Number.isFinite(cz)||!(combatR>0))continue;
+    const dx=rx-cx,dz=rz-cz,d=Math.hypot(dx,dz);
+    if(d<combatR+1.6){
+      const ux=d>.01?dx/d:0,uz=d>.01?dz/d:1;
+      const want=Math.min(Math.max(combatR+2,d+2),Math.max(combatR+2,watchR-1));
+      const cand={x:cx+ux*want,z:cz+uz*want};
+      const safe=world.navigation?.free?.(cand,radius,movementLimit(cand))!==false?cand:world.navigation?.findFree?.(cand,radius,movementLimit(cand))??cand;
+      rx=safe.x;rz=safe.z;
+    }
+  }
+  goldLoot.clearDrops();goldLootView.clear();
+  audio.stopAll();actionAudio.reset();audio.play('revive');audio.setEnvironment(character);
+  boss.combat.reset();boss.potions.reset();boss.lastHit=null;
+  controller.releaseCapture();controller.staggerRemaining=0;controller.hitPose=null;
+  controller.resetStamina?.();controller.cancelAttack?.();
+  staminaNoticeAnchor.reset();staminaFeedback.reset(controller);
+  input.reset();attackSources.clear();attackPointerTypes.clear();strikeSampler.reset();combatResult=null;shotActionId=null;
+  posedYaw=NaN;actor.rotationQuaternion=null;actor.rotation.set(0,preCombatPose.yaw,0);
+  actor.position.set(rx,0,rz);world.terrain?.place?.(actor.position);
+  syncCaveFog(true);world.lighting?.follow?.(actor.position,true);
+  animator.transition('idle',{clipTime:0,loop:true,blendDuration:.001});animator.update(.2);
+  applyHitFlash(container.meshes,0);resetCamera();updateButtons();canvas.focus({preventScroll:true});
+  boss.onChange?.(boss);
+  if(isCave()&&world.v03?.elenaResidentWanted?.()!==false&&(hasElena||world.v03?.elenaRetryPhase?.()===2)){
+    boss.activateResident(actor,{reset:true,phase:world.v03?.elenaRetryPhase?.()??1}).then(()=>prepareElenaReview()).catch(error=>{console.error('[Elena resident]',error);toast('엘레나를 불러오지 못했습니다.');});
+  }
+  return true;
+}
+
 function resetBeforeBoss(){
   goldLoot.clearDrops();goldLootView.clear();
   audio.stopAll();actionAudio.reset();audio.play('revive');
@@ -903,6 +955,9 @@ function v03ResetStage(stage){
   // Start behind the warrior, looking where they face.
   if(yaw!==null){world.camera.alpha=-Math.PI/2-yaw;world.camera.beta=1.2;syncCameraFocus(0,{snap:true});}
   syncCaveFog(true);world.lighting.follow(actor.position,true);updateButtons();
+  preCombatPose.valid=false;
+  // 0.3 stage reset during play on the cave map: resetBattle() hid Elena above, so restore her at the active phase (2026-12-04).
+  if(isCave()&&world.v03?.playing&&world.v03?.elenaResidentWanted?.()!==false)void boss.activateResident(actor,{reset:true,phase:world.v03?.elenaRetryPhase?.()??1}).catch(error=>console.warn('[Elena resident]',error));
   return staged;
 }
 
@@ -938,7 +993,7 @@ async function loadCharacter() {
   world.caveFog?.update(mapSpawn(),elapsed,{force:true});
   let modelBytes=null;
   const loadingGeneration=loadingView.begin(character);if(world.villageStreaming)world.villageStreaming.active=false;
-  boss?.hide();combatResult=null;strikeSampler.reset();
+  boss?.hide();combatResult=null;strikeSampler.reset();preCombatPose.valid=false;
   goldLoot.clearDrops();goldLootView?.clear();$('#gold-balance').hidden=!isV2();
   $('#equipment-panel').hidden = !isWarrior();
   $('#sword-select').disabled = true; $('#shield-select').disabled = true;
@@ -982,7 +1037,7 @@ async function loadCharacter() {
     await migrateCachedGlb(config, manifestUrl);
     const modelUrl = new URL(config.model, manifestUrl);
     const rootUrl = new URL('.', modelUrl).href;
-    meleeAim?.reset();meleeAim=null;jumpPose?.dispose();jumpPose=null;jumpSurfaces?.reset();jumpSurfaces=world.playerJumpSurfaces=null;setPlayerGuardLift(0);swordTrail?.clear();if (animator) animator.dispose();
+    meleeAim?.reset();meleeAim=null;jumpPose?.dispose();jumpPose=null;jumpSurfaces?.reset();jumpSurfaces=world.playerJumpSurfaces=null;footDust?.dispose();footDust=null;setPlayerGuardLift(0);swordTrail?.clear();if (animator) animator.dispose();
     equipment?.dispose(); equipment = null;
     if (container) { for (const mesh of container.meshes) world.shadows.removeShadowCaster(mesh, false); container.dispose(); }
     boss?.combat?.v02Impact?.reset();
@@ -1067,6 +1122,7 @@ async function loadCharacter() {
       jumpSurfaces=world.playerJumpSurfaces=new JumpSurfaces();
       jumpPose=createJumpPose({scene:world.scene,actor,lift:actor.metadata.jumpLift,nodes:container.transformNodes,animator,sword:swordNode,mapId:()=>world?.mapId});
       jumpPose.adoptClips(container.animationGroups);jumpPose.adoptClips();
+      footDust=createFootDust(actor);
       // Hook for the Blender jump clips (src/v03/warrior-jump-clips.js): AnimationGroups named
       // Jump_Start/Air/Land/Flip/Plunge/Plunge_Land, bound to this warrior's nodes. Reads the
       // current pose each call, so it never holds a previous player.
@@ -1119,7 +1175,7 @@ async function loadCharacter() {
     restoreMapCamera(); updateButtons();
     await skyReady;
     // 0.3: after M08 Vivian has taken Elena; she no longer waits in the cave (elena-fight.js).
-    if(isCave()&&world.v03?.elenaResidentWanted?.()!==false)await boss.activateResident(actor);
+    if(isCave()&&world.v03?.elenaResidentWanted?.()!==false){const phase=world.v03?.elenaRetryPhase?.()??1;await boss.activateResident(actor,phase===2?{reset:true,phase:2}:undefined);}
     await prepareElenaReview();world.authoredPlacements?.update(0,actor);
     loadDiagnostics.phase('screen');
     const preparedPlayer=container,preparedGeneration=world.toolGeneration;
@@ -1354,7 +1410,7 @@ function render(dt) {
     }
     combatResult=result;
     questLive()?.strike(result,actor.position);
-    const busy=!!elenaReview||result.moving||result.state!=='idle'||result.chargeProgress>0||attackSources.size>0||input.cameraPointers.size>0||boss.combatCount>0||boss.loading;
+    const busy=!!elenaReview||result.moving||result.state!=='idle'||result.chargeProgress>0||attackSources.size>0||input.cameraPointers.size>0||boss.combatCount>0||boss.loading||!!world.v03?.story?.cutActive||!!world.v03?.story?.dialogueOpen;
     renderLimitState.busy=busy;renderLimitState.quality=qualityMode;
     const frameLimit=renderActivity.limit(renderLimitState);
     if(engine.maxFPS!==frameLimit)engine.maxFPS=frameLimit;
@@ -1451,7 +1507,13 @@ function render(dt) {
       jumpPose.face(controller.jump,dt,attacking||!!result.guarding);
       jumpPose.update(result,dt,jumpEffects);setPlayerGuardLift(jumpPose.strikeLift());
     }
-    world.riding?.afterMove(result,dt>0?sprintActual/dt:0,dt);
+    const moveSpeed=dt>0?sprintActual/dt:0;
+    world.riding?.afterMove(result,moveSpeed,dt);
+    if(footDust){
+      const grounded=isWarrior()&&!world.riding?.active&&!result.airborne&&!controller.airborne&&!result.captured&&!controller.dead&&!world.v03?.holdsPlayer;
+      const dustStrength=!grounded?0:result.state==='dodge'?.88:moveSpeed>2.4?Math.min(.92,controller.sprinting?.62+(moveSpeed-4.5)/9:.26+(moveSpeed-2.4)/8):0;
+      footDust.update(dt,dustStrength,{cave:isCave()});
+    }
     if (attacking && shotTarget && !isWarrior()) {
       const aim = shotTarget.aimPoint;
       faceHeading(Math.atan2(aim.x - actor.position.x, aim.z - actor.position.z) - (config.attackYaw?.[result.state] || 0), dt);
@@ -1505,6 +1567,14 @@ function render(dt) {
     if(lastDisplayedSpeed!==result.speed){lastDisplayedSpeed=result.speed;text('#speed-label', `${result.speed.toFixed(2)} m/s`);}
     text('#target-label', isV2() ? '검·방패 장착 · 검술 3종 / 방패 밀치기' : isWarrior() ? '검·방패 장착 · 달리기 / 찌르기·베기' : selectedTarget ? archerTargetLabel(selectedTarget) : controller.dead ? '부활하면 전투를 재개합니다' : '허수아비 가까이 이동하세요');
     updateButtons();mapPortal?.update(dt);minimap.update(actor,elapsed);saveMapPosition();uiTest?.update(elapsed);world.authoredInteractions?.update(elapsed);
+    if(world.gameplayV03&&world.v03?.playing&&!world.v03.story?.sceneActive&&boss&&!boss.combatCount&&!controller.dead&&boss.playerAlive&&!controller.captured){
+      preCombatPose.timer+=dt;
+      if(preCombatPose.timer>=.25||!preCombatPose.valid||preCombatPose.mapId!==world.mapId){
+        if(!world.navigation||world.navigation.free(actor.position,playerDimensions(actor).moveRadius,movementLimit(actor.position))){
+          preCombatPose.valid=true;preCombatPose.mapId=world.mapId;preCombatPose.x=actor.position.x;preCombatPose.y=actor.position.y;preCombatPose.z=actor.position.z;preCombatPose.yaw=actor.rotation.y;preCombatPose.timer=0;
+        }
+      }
+    }
     frameDiagnostics.measure('hudUpdateMs',hudUpdateStart);
   }
   statusTime += dt;
@@ -1514,7 +1584,7 @@ function render(dt) {
     const exploring=simulateFrame&&ready&&!loadingAsset&&!mapTransition?.busy&&world.v03?.playing&&!world.v03.story?.sceneActive&&boss?.playerAlive&&!boss.combatCount;
     world.plainsDecor.updateLeaves(dt,actor?.position,exploring);
   }
-  world.scene.render(!world.caveCamera?.applied);
+  try{world.v03?.beforeRender?.();world.scene.render(!world.caveCamera?.applied);}finally{world.v03?.afterRender?.();}
   frameDiagnostics.measure('sceneCallMs',sceneCallStart);
   const projectedHudStart=frameDiagnostics.mark();
   screenProjection.beginFrame();
@@ -1566,6 +1636,17 @@ try {
       setTextureTier({...(useMonster2k?MONSTER_2K_TEXTURES:{}),...smith});
     }
     const info=readRendererInfo(engine);
+    gpuTier=classifyGpuTier(info,engine.getCaps?.());
+    if(versionRoute.edition&&isIntegratedDesktopGpu(gpuTier,touchDevice)){
+      let savedFps=null;try{savedFps=equipmentStorage?.getItem(FRAME_RATE_KEY);}catch{}
+      if(!savedFps){
+        const fps=renderActivity.setTargetFps(60);
+        if($('#frame-rate-select'))$('#frame-rate-select').value=String(fps);
+      }
+    }
+    if(versionRoute.edition&&isConstrainedDesktopGpu(gpuTier,touchDevice)&&adaptivePerformance.level<2){
+      adaptivePerformance.level=2;
+    }
     frameDiagnostics.setGraphicsDevice(info);
     if(info.mode==='software'&&!cinematicAuthoringPreview){
       const splash=window.__moonforestSplash;
@@ -1595,7 +1676,7 @@ try {
   engine.renderEvenInBackground=cinematicAuthoringPreview;
   applyRenderQuality();
   await startupLayouts;
-  world = createWorld(engine,{village:isVillage(),forest:isForest(),cave:isCave(),plains:isPlains(),warrior:isWarrior(),touchDevice,gameplayV03:!!versionRoute.edition&&!versionRoute.worldRevision});
+  world = createWorld(engine,{village:isVillage(),forest:isForest(),cave:isCave(),plains:isPlains(),warrior:isWarrior(),touchDevice,lowShadow:!!versionRoute.edition&&isConstrainedDesktopGpu(gpuTier,touchDevice),gameplayV03:!!versionRoute.edition&&!versionRoute.worldRevision});
   world.release=versionRoute.release;world.edition=versionRoute.edition??null;
   world.buildingTextureSettings=buildingTextures;
   setFrameWorkContext(world.scene,{active:false,frameId:engine.frameId,generation:world.toolGeneration??0});
@@ -1805,7 +1886,7 @@ try {
       replaceWorldMap(world,destination);applyPlainsViewDistance(world,effectivePlainsView(plainsViewDistanceControl.value));applyAdaptiveRange(world,adaptivePerformance.settings.rangeScale,true);applyAdaptiveShadows();character=destination;history.replaceState(null,'',url);
       const handoff=context?.boundary?.to===destination?context.boundary:null;
       if(travelResume){travelResume=false;resumePose=readMapResume(journeyStorage,destination,world,{radius:WARRIOR_DIMENSIONS.moveRadius,portalArrival:false});}
-      const spawn=handoff?.position??waypoint?.position??mapSpawn();actor.position.set(spawn.x,0,spawn.z);world.terrain.place(actor.position);
+      const spawn=handoff?.position??waypoint?.position??mapSpawn();actor.position.set(spawn.x,0,spawn.z);world.terrain.place(actor.position);preCombatPose.valid=false;
       syncCaveFog(true);
       world.v03?.prepareGreatAttack?.(controller.greatAttackLevel);world.v03?.prepareHitMarks?.();world.v03?.prepareChain?.();world.v03?.prepareSwordWave?.(controller.swordWaveLevel);
       if(handoff){actor.rotation.y=handoff.yaw;world.camera.alpha=handoff.alpha;if(handoff.pan&&input.panOffset)Object.assign(input.panOffset,handoff.pan);}
@@ -1827,7 +1908,7 @@ try {
       $('#character-name').textContent=isCave()?'Violet Vanguard v5':isPlains()?'Violet Vanguard · 대평원':isForest()?'Violet Vanguard v4':'Violet Vanguard v3';
       $('#character-subtitle').textContent=isCave()?'마녀의 동굴':isPlains()?'대평원':isForest()?'마물의 숲':'숲의 경계 마을';
       $('#character-select').value=releaseSelectionValue(releaseEnabled,character,uiTestEnabled,world?.release);bindMapPortal(handoff?.from??null,context?.playerTravelFrom);
-      if(isCave()&&world.v03?.elenaResidentWanted?.()!==false)await boss.activateResident(actor);
+      if(isCave()&&world.v03?.elenaResidentWanted?.()!==false){const phase=world.v03?.elenaRetryPhase?.()??1;await boss.activateResident(actor,phase===2?{reset:true,phase:2}:undefined);}
       await prepareElenaReview();world.authoredPlacements?.update(0,actor);
       await skyReady;
       assertFrameHealthy();loadDiagnostics.phase('screen');syncCaveFog(true);world.scene.render();await chapterQuests?.prepareEffects();await world.goldLootView?.prepare();await townServices?.prepareDrops?.();await preloadMapMonsters();await waitForSceneReady(world.scene,{onProgress:progress=>{assertFrameHealthy();loadingView.preparing(progress,loadingGeneration);}});assertFrameHealthy();world.scene.render();
@@ -1863,7 +1944,7 @@ try {
     const firstCollectedFrame=frameDiagnostics.beginFrame((ready||!!world.toolLease?.active)&&!loadingAsset&&frameLoop.running,engine.maxFPS);
     if(frameDiagnostics.collecting)shaderBirths.beginFrame(firstCollectedFrame);
     if(adaptivePerformance.sample(frameLoop.intervalMs||dt*1000,{active:ready&&!loadingAsset&&!mapTransition?.busy&&frameLoop.running&&!document.hidden,targetMs:1000/Math.min(engine.maxFPS||60,60),workMs:frameLoop.workMs??undefined}))applyAdaptivePerformance();
-    if(touchDevice&&world.gameplayV03)warmAdaptiveShadows(world,ready&&!loadingAsset&&!mapTransition?.busy&&frameLoop.running&&!document.hidden&&world.v03?.playing&&adaptivePerformance.settings.emergency&&adaptivePerformance.settings.shadows&&!boss.combatCount);
+    if(adaptivePerformance.enabled&&world.gameplayV03)warmAdaptiveShadows(world,ready&&!loadingAsset&&!mapTransition?.busy&&frameLoop.running&&!document.hidden&&world.v03?.playing&&adaptivePerformance.settings.emergency&&adaptivePerformance.settings.shadows&&!boss.combatCount);
     // 0.3: files of the map behind the nearest road, fetched on approach. Owned by this world
     // (v03/next-map-prefetch.js); travel cancels it beside its own downloads.
     if(world.gameplayV03)(world.nextMapPrefetch??=createNextMapPrefetch({world,base:new URL(`${import.meta.env.BASE_URL}assets/`,location.href)})).update(dt,actor?.position,!ready||loadingAsset||!!mapTransition?.busy||!frameLoop.running||!world.v03?.playing||!!world.resourceDownloadStats?.waitStage);
@@ -1886,12 +1967,12 @@ try {
   });
   const syncPlayback=()=>{
     if(mapDeparture?.departing||mapTransition?.busy)return;
-    const summonOpen=$('#summon-dialog').open,otherSettings=townServices?.open||characterMenuOpening||characterMenu?.open||hudLayout?.isOpen()||minimapTravel?.isOpen()||uiTest?.isOpen()||world.authoredInteractions?.isOpen()||motionSpeedControls.isOpen()||$('#help-dialog').open||$('#boss-pattern-dialog').open||$('#character-style-dialog').open||$('#diagnostic-detail-dialog').open||$('#software-renderer-notice')?.open,settingsOpen=summonOpen||otherSettings,paused=document.hidden||settingsOpen||deathScreen.isOpen()||!!world.gameExited||frameLoop.failed===true||mapTransition?.failed===true||frameLoop.loadingFailed===true||contextRecovery?.blocked===true;
+    const summonOpen=$('#summon-dialog').open,optionDialogOpen=summonOpen||hudLayout?.isOpen()||uiTest?.isOpen()||world.authoredInteractions?.isOpen()||motionSpeedControls.isOpen()||$('#help-dialog').open||$('#boss-pattern-dialog').open||$('#character-style-dialog').open||$('#diagnostic-detail-dialog').open||$('#software-renderer-notice')?.open,otherSettings=townServices?.open||characterMenuOpening||characterMenu?.open||minimapTravel?.isOpen()||(optionDialogOpen&&!summonOpen),settingsOpen=summonOpen||otherSettings,paused=document.hidden||settingsOpen||deathScreen.isOpen()||!!world.gameExited||frameLoop.failed===true||mapTransition?.failed===true||frameLoop.loadingFailed===true||contextRecovery?.blocked===true;
     world.toolLease?.setPaused(paused);
     if(paused)world.firstPerson?.exit();
     if(paused){input.reset();cancelAttackInput();world.hudRaster?.clear();boss?.combat?.passiveRecovery?.reset();}frameLoop.setPaused(paused);
     if(paused){if((!characterMenuOpening&&!characterMenu?.open)||frameLoop.failed)text('#live-fps',frameLoop.failed?'실행 오류':'일시정지');frameDiagnostics.suspend({preserveBossBaseline:summonOpen&&!otherSettings&&!document.hidden&&!deathScreen.isOpen()&&frameLoop.failed!==true});}
-    audio.setSuspended(document.hidden||(settingsOpen&&!(townServices?.shopAudible||townServices?.forgeAudible))||!!world.gameExited||frameLoop.failed===true||mapTransition?.failed===true||frameLoop.loadingFailed===true||contextRecovery?.blocked===true||!!(world.toolLease?.active&&!world.toolLease.audioEnabled));
+    audio.setSuspended(document.hidden||optionDialogOpen||!!world.gameExited||frameLoop.failed===true||mapTransition?.failed===true||frameLoop.loadingFailed===true||contextRecovery?.blocked===true||!!(world.toolLease?.active&&!world.toolLease.audioEnabled));
     world.developmentCinema?.notifyReady();world.developmentEditor?.notifyReady?.();world.authoringNavigation?.notifyReady();world.developmentToolSettings?.refresh();
   };
   const dialogObserver=new MutationObserver(syncPlayback);
@@ -2301,7 +2382,9 @@ try {
     }
     // getState() refills one object (boot.js reads each call at once; its frame state is its own copy).
     const v03State={ready:false,failed:false,character:'',mapId:null,pending:0};
+    const v03HealPoint=new Vector3();
     world.v03=setupV03({root:$('#app'),save:v03Save,world,input,actions,battle:boss,toast,
+      showHealNumber:amount=>{if(!actor||!(amount>0)||!damageNumbers)return;v03HealPoint.copyFrom(actor.position);v03HealPoint.y+=playerDimensions(actor).feedbackHeight;damageNumbers.show(v03HealPoint,`+${amount}`,false,'heal');},
       projectFeet:point=>screenProjection?.transform?screenProjection.project(point):null,
       offerMount:()=>world.riding?.offer(),ownsMount:()=>world.riding?.owned??null,
       // U48: trees between the camera and the one being talked to fade like those before the hero.

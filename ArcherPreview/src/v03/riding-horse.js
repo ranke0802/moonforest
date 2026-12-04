@@ -415,7 +415,8 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
     if (clip !== next) { horse.play(next); clip = next; }
     horse.speed(clip === 'Horse_Idle' ? 1 : horseRate(clip, speed));
     const strength=gallopStrength*Math.min(1,speed/6);
-    trail?.update(dt,strength);
+    const hoofDust=speed>2.4?Math.min(.88,.32+(speed-2.4)/10.5):0;
+    trail?.update(dt,strength,hoofDust);
     runStrength=Math.max(0,Math.min(1,runStrength+(runHeld?1:-1)*Math.max(0,dt)/RUN_EASE_SECONDS));
     charge(yaw,speed,dt,strength);
     if(!poseObserver)fitSaddle();

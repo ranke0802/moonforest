@@ -296,9 +296,17 @@ export function setupV03(api){
   bannerFree(){return !story.bannerBusy()&&!story.tipHoldsTop;},
   onLevelBanner(seconds){story.holdBanner(seconds);story.yieldTip(seconds);}};
  const slowFx=createSlowFx((()=>{try{return view.localStorage;}catch{return null;}})());
+ if(battle?.combat)battle.combat.isParryRiposte=()=>state.screen==='play'&&combatFeel.parryCounterOpen;
  const story=createStory({api,doc,save,content:sharedStory,combatLocksTravel,createVisual:api.createVisual??(castPreview()?createCastVisuals({getWorld:()=>api.world}):createActorVisual),createGuide:api.createGuide===undefined?createGuideWisp:api.createGuide,createMarkers:api.createMarkers===undefined?createQuestMarkers:api.createMarkers,slowFx,
   // Quest talk/reward/save stages into the run trail, only while frame diagnostics are on (Astra #211).
-  stageMark:stage=>{if(api.world?.frameDiagnostics?.enabled===true)trail.mark(stage);},onScene:gallery.scene,onReward:summary=>rewards.reward(summary)});
+  stageMark:stage=>{if(api.world?.frameDiagnostics?.enabled===true)trail.mark(stage);},onScene:gallery.scene,onReward:summary=>rewards.reward(summary),
+  // Ember Parry: recover accumulated ember HP immediately, freeze/kick camera, flash golden counter burst and open riposte.
+  onJustGuard:foe=>{
+   const healed=vitality.claimPlayerRecoverable(1);
+   if(healed>0)api.showHealNumber?.(healed);
+   combatFeel.justGuard(foe);
+   bodyFlash('counter',foe);
+  }});
  // The title is revealed only once its scene is fully drawn: the attract
  // battle is in place and scenery streaming has been quiet for a moment.
  const REVEAL_QUIET=1.2,REVEAL_LIMIT=25;
@@ -421,6 +429,12 @@ export function setupV03(api){
   if(!chapter.replay)api.creditQuestExperience?.(recordedQuestIds(save.journey,questSets),true,source);
   screen('play');input.setSuspended(false);api.wake?.();story.start({fresh:!resume,key:questKey(chapter.id,chapter.replay),replay:chapter.replay,onComplete:()=>chapter.markComplete()});
   maybeStartWorld();
+  // Resuming directly on the cave map: restore Elena at her persisted phase (1 or 2) behind the cover (2026-12-04).
+  if(!state.arriving&&gameState().mapId==='witch-cave'&&story.elenaResidentWanted?.()!==false&&typeof battle.activateResident==='function'){
+   const phase=story.elenaRetryPhase?.()??1;
+   const living=battle.encounters?.some?.(foe=>foe.kind==='elena'&&foe.active&&foe.phase===phase&&foe.brain?.hp>0);
+   if(!living)await battle.activateResident(api.getPlayer(),{reset:true,phase}).catch(error=>console.warn('[MoonForest 0.3] elena resume',error));
+  }
   // ?bench: one fixed measurement after entering play (structure plan, phase 0).
   if(!state.bench&&new URLSearchParams(view?.location?.search??'').has('bench')){state.bench={dispose(){}};void import('./bench.js').then(({createBench})=>{if(state.disposed)return;const mode=new URLSearchParams(view?.location?.search??'').get('bench')==='roundtrip'?'roundtrip':'orbit';state.bench=createBench({doc,mode,travel:id=>api.travel(id),isReady:()=>api.getState?.().ready!==false,getWorld:()=>api.world,info:()=>({foes:(battle.encounters??[]).filter(foe=>foe.active).length})});return state.bench.run();}).catch(error=>console.error('[bench]',error));}
  }
@@ -986,8 +1000,9 @@ export function setupV03(api){
   defeat(event){if(state.screen==='play'){gallery.encounter(event);story.defeat(event);}},
   // Items the quest makes this foe drop (town-treasure.js defeat, before defeat() counts it).
   questDrops(event){return state.screen==='play'?story.questDrops(event):null;},
-  // main.js, before the death screen: true when the story takes the fall (Jeffrey's defense errand).
+  // main.js, before the death screen and on its Restart button (Jeffrey's defense errand).
   interceptDeath(){return state.screen==='play'&&story.interceptDeath?.()===true;},
+  restartAfterDeath(){return state.screen==='play'&&story.restartAfterDeath?.()===true;},
   elenaRetryPhase(){return state.screen==='play'?story.elenaRetryPhase?.()??1:1;},
   elenaResidentWanted(){return story.elenaResidentWanted?.()??true;},
   decorateFoeBar(element,foe){if(state.screen==='play'){
@@ -1031,6 +1046,8 @@ export function setupV03(api){
   // Cutscene camera target and short slow motion (read by main.js each frame).
   get cameraFocus(){return state.screen==='play'?story.cameraFocus:null;},
   get holdsPlayer(){return state.screen==='play'&&story.holdsPlayer===true;},
+  beforeRender(){if(state.screen==='play'&&!state.disposed)combatFeel.beforeRender();},
+  afterRender(){combatFeel.afterRender();},
   get timeScale(){return state.screen==='play'?story.timeScale*combatFeel.timeScale:1;},
   // main.js: added to the sword's attack (heavy attack, dodge counter).
   get strikeBonus(){return state.screen==='play'?combatFeel.strikeBonus:0;},
@@ -1127,6 +1144,6 @@ export function setupV03(api){
    foes:()=>(battle.encounters??[]).map(foe=>({kind:foe.summonKind??foe.kind,active:!!foe.active,hp:Math.round(foe.brain?.hp??0),x:+(foe.actor?.position.x??0).toFixed(1),z:+(foe.actor?.position.z??0).toFixed(1)})),
   },
   inspect:()=>({story:story.inspect(),combat:combatTarget.inspect(),feel:combatFeel.inspect(),chain:lightChain?.inspect()??null,screen:state.screen,attract:state.attract,slot:save.slot,intent:save.intent,playSeconds:Math.floor(state.playSeconds),worldStarted:state.worldStarted}),
-  dispose(){if(state.disposed)return;state.disposed=true;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();disposeAccessibility();audioMix.dispose();staleBuild.dispose();bgm.dispose();greatAttackFx?.dispose();greatAttackFx=null;attackCues?.dispose();attackCues=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();cape?.dispose();cape=null;liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();loadingWait?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
+  dispose(){if(state.disposed)return;state.disposed=true;if(battle?.combat)battle.combat.isParryRiposte=null;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();disposeAccessibility();audioMix.dispose();staleBuild.dispose();bgm.dispose();greatAttackFx?.dispose();greatAttackFx=null;attackCues?.dispose();attackCues=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();cape?.dispose();cape=null;liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();loadingWait?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
  };
 }

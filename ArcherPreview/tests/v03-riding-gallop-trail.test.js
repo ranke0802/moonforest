@@ -104,3 +104,21 @@ test('reduced motion takes effect at mount and mid-run; disposing the horse rele
   assert.equal(mesh.isDisposed(), true);
   assert.equal(scene.materials.includes(material), false);
 });
+
+test('normal riding hoof dust draws with wind strength 0 and clears at rest', async t => {
+  const {trail, mesh, engine, scene} = setup(t);
+  const draws = t.mock.method(engine, 'drawElementsType');
+  const deadline = performance.now() + 2000;
+  while (!mesh.isEnabled(false) && performance.now() < deadline) {
+    await new Promise(resolve => setTimeout(resolve, 10));
+    trail.update(.016, 0, .62);
+  }
+  assert.equal(mesh.isEnabled(false), true, 'normal riding dust activates without gallop skill');
+  await scene.whenReadyAsync();
+  scene.render();
+  assert.equal(draws.mock.callCount(), 1);
+  trail.update(.016, 0, 0);
+  assert.equal(mesh.isEnabled(false), false);
+  scene.render();
+  assert.equal(draws.mock.callCount(), 1);
+});

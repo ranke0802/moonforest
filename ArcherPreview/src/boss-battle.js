@@ -460,7 +460,7 @@ export class BossBattle {
       // An outside hold (BossEncounter.holdExternally: 0.3's Chain of Light) runs on the frame's own time.
       const held=boss.externalHold>0;if(held)boss.stepExternalHold(dt);
       const managed=!!(this.ambientUpdates&&boss.territoryState?.enabled&&boss.ambientUpdatePeriod);
-      const keepCombatRate=this.ambientUpdates&&(boss.engaged===true||activeTravelModes.has(boss.brain?.mode));
+      const keepCombatRate=this.ambientUpdates&&(boss.engaged===true||boss.territoryState?.phase==='watch'||boss.territoryState?.phase==='disengage'||activeTravelModes.has(boss.brain?.mode));
       const far=boss._far=!managed&&!keepCombatRate&&interval>1&&boss.active&&boss.renderVisible===false&&boss.brain?.hp>0&&!boss.grab?.active&&boss.actor&&(boss.actor.position.x-player.position.x)**2+(boss.actor.position.z-player.position.z)**2>FAR_UPDATE_DISTANCE**2;
       if(managed){
         step=this.ambientUpdates.step(boss,player,dt,slot);

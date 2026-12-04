@@ -43,7 +43,7 @@ export function createQuestPager({doc,host,mainPage,onPage=()=>{}}){
   let page=pages.get(id);if(page)return page;
   const node=make('div','v03-quest-page v03-quest-errand'),kicker=make('small','v03-quest-kicker',t('hud.errand')),title=make('strong','v03-errand-title'),step=make('p','v03-errand-step');
   node.dataset.page=id;node.append(kicker,title,step);
-  page={id,node,kicker,title,step,titleText:null,stepText:null};pages.set(id,page);return page;
+  page={id,node,kicker,title,step,titleText:null,stepText:null,special:false};pages.set(id,page);return page;
  }
  function place(dx=0){
   const at=index?-index*100:0,value=dx?`translate3d(${at}%,0,0) translateX(${Math.round(dx)}px)`:`translate3d(${at}%,0,0)`;
@@ -52,6 +52,7 @@ export function createQuestPager({doc,host,mainPage,onPage=()=>{}}){
  function paintBar(){
   const total=list.length+1,on=list.length>0;
   bar.hidden=!on;host.classList.toggle('has-pages',on);
+  host.classList.toggle('is-special-page',index>0&&!!list[index-1]?.special);
   // No errand pages: the main quest is the only page and always shown. 2026-12-02 (user: "from a new
   // game the quest does not show until the alpha wolf"): a page turned to an errand left the main page
   // aria-hidden (visibility:hidden) once that errand ended or a new game began, until errands came back.
@@ -66,7 +67,7 @@ export function createQuestPager({doc,host,mainPage,onPage=()=>{}}){
    bar.setAttribute('aria-label',t('hud.questPage',{n:index+1,total}));
   }
  }
- // errands: [{id,title,step}] in accepted order; selected: an errand id or null (main).
+ // errands: [{id,title,step,special?}] in accepted order; selected: an errand id or null (main).
  function set(errands,selected=null){
   const rows=errands??[],ids=rows.map(row=>row.id).join('|');
   if(ids!==order){
@@ -76,7 +77,10 @@ export function createQuestPager({doc,host,mainPage,onPage=()=>{}}){
    track.replaceChildren(mainPage,...list.map(page=>page.node));lastDots=-1;
   }
   for(const [i,row] of rows.entries()){
-   const page=list[i],stepChanged=page.stepText!==null&&page.stepText!==row.step;
+   const page=list[i],stepChanged=page.stepText!==null&&page.stepText!==row.step,special=!!row.special;
+   if(page.special!==special){page.special=special;page.node.classList.toggle('is-special',special);}
+   const wantKicker=t(special?'hud.special':'hud.errand');
+   if(page.kicker.textContent!==wantKicker)page.kicker.textContent=wantKicker;
    if(page.titleText!==row.title){page.titleText=row.title;page.title.textContent=row.title??'';}
    if(page.stepText!==row.step){page.stepText=row.step;writeStep(page.step,row.step);}
    if(stepChanged){page.node.classList.remove('is-updated');void page.node.offsetWidth;page.node.classList.add('is-updated');}

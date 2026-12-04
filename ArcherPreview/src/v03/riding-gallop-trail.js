@@ -10,16 +10,17 @@ const vertexSource = `
   attribute vec4 color;
   attribute vec2 uv;
   uniform mat4 worldViewProjection;
-  uniform float cycle, strength;
+  uniform float cycle, strength, dustStrength;
   varying vec4 tint;
   void main() {
     float age = fract(cycle + uv.x);
     float dust = uv.y;
+    float weight = mix(strength, max(strength, dustStrength), dust);
     vec3 p = position;
     p.x += sign(position.x) * age * mix(0.10, 0.24, dust);
-    p.z -= age * mix(0.78, 1.38, dust) * (0.7 + 0.6 * strength);
+    p.z -= age * mix(0.78, 1.38, dust) * (0.7 + 0.6 * weight);
     p.y += dust * age * (0.50 - 0.28 * age);
-    tint = vec4(color.rgb, color.a * strength * 4.0 * age * (1.0 - age));
+    tint = vec4(color.rgb, color.a * weight * 4.0 * age * (1.0 - age));
     gl_Position = worldViewProjection * vec4(p, 1.0);
   }`;
 const fragmentSource = `
@@ -85,7 +86,7 @@ export function createRidingGallopTrail(horseRoot) {
   // The geometry is static. Include the full shader travel in its local bounds.
   mesh.setBoundingInfo(new BoundingInfo(new Vector3(-1.3, 0, -4.6), new Vector3(1.3, 1.7, 1)));
   const material = new ShaderMaterial('v03-riding-gallop-air', scene, {vertexSource, fragmentSource}, {
-    attributes:['position','color','uv'], uniforms:['worldViewProjection','cycle','strength'], needAlphaBlending:true,
+    attributes:['position','color','uv'], uniforms:['worldViewProjection','cycle','strength','dustStrength'], needAlphaBlending:true,
   });
   material.backFaceCulling = false;
   material.disableDepthWrite = true;
@@ -116,15 +117,18 @@ export function createRidingGallopTrail(horseRoot) {
   });
   prepare();
   return {
-    update(dt, strength) {
+    update(dt, strength, dust = strength) {
       if (disposed || !ready) return;
-      if (reduced || !(strength > 0)) {
+      const wind = Math.max(0, Math.min(1, strength || 0));
+      const hoof = Math.max(wind, Math.max(0, Math.min(1, dust || 0)));
+      if (reduced || !(hoof > 0)) {
         if (mesh.isEnabled(false)) mesh.setEnabled(false);
         return;
       }
-      if (Number.isFinite(dt)) cycle = (cycle + Math.max(0, Math.min(.1, dt)) * 2.1) % 1;
+      if (Number.isFinite(dt)) cycle = (cycle + Math.max(0, Math.min(.1, dt)) * (1.45 + .75 * hoof)) % 1;
       material.setFloat('cycle', cycle);
-      material.setFloat('strength', Math.min(strength, 1));
+      material.setFloat('strength', wind);
+      material.setFloat('dustStrength', hoof);
       if (!mesh.isEnabled(false)) mesh.setEnabled(true);
     },
     dispose() { if (!disposed) mesh.dispose(); },

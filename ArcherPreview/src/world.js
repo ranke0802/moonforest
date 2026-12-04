@@ -84,7 +84,7 @@ export function mapNavigation({cave,forest,plains,village,placements,gameplayV03
   return navigation;
 }
 
-export function createWorld(engine, {village=false,forest=false,cave=false,plains=false,gameplayV03=false,warrior=village||forest||cave||plains,touchDevice=matchMedia('(pointer:coarse)').matches}={}) {
+export function createWorld(engine, {village=false,forest=false,cave=false,plains=false,gameplayV03=false,warrior=village||forest||cave||plains,touchDevice=matchMedia('(pointer:coarse)').matches,lowShadow=false}={}) {
   installEffectSourceRelease();
   village=village||forest||cave||plains;
   setWorldCharacter(plains?'warrior-plains':cave?'warrior-v5':forest?'warrior-v4':village?'warrior-v3':'archer');
@@ -122,14 +122,14 @@ export function createWorld(engine, {village=false,forest=false,cave=false,plain
   key.diffuse = new Color3(.95, .93, 1);
   const rim = new DirectionalLight('blue-rim', new Vector3(.5, -.3, .7), scene);
   rim.intensity = .6; rim.diffuse = new Color3(.4, .65, 1);
-  const shadows = new ShadowGenerator(touchDevice ? 1024 : 2048, key);
+  const shadows = new ShadowGenerator((touchDevice || lowShadow) ? 1024 : 2048, key);
   shadows.usePercentageCloserFiltering = true;
-  shadows.filteringQuality = ShadowGenerator.QUALITY_MEDIUM;
+  shadows.filteringQuality = (touchDevice || lowShadow) ? ShadowGenerator.QUALITY_LOW : ShadowGenerator.QUALITY_MEDIUM;
   shadows.bias = .0008; shadows.normalBias = .02;
   shadows.setDarkness(.35);
   // 0.3: the per-caster readiness check is remembered between frames (shadow-ready-cache.js).
   if(gameplayV03&&shadowReadyCacheAllowed())installShadowReadyCache(shadows,{scene});
-  const lighting=new SceneLighting(scene,{ambient,key,rim,shadows,touchDevice,village,gameplayV03});
+  const lighting=new SceneLighting(scene,{ambient,key,rim,shadows,touchDevice,lowShadow,village,gameplayV03});
   configureOutdoorVista({mountains,sky,lighting,camera},{village,plains,villageNotch:village&&!forest&&!cave&&!plains});
 
   const terrain=village?cachedMapTerrain(engine,plains?(gameplayV03?createGreatPlainsV03Terrain:createGreatPlainsTerrain):cave?createWitchCaveTerrain:forest?createMonsterForestTerrain:createVillageTerrain):new TerrainHeightField();

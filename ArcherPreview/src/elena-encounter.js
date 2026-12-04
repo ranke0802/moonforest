@@ -1,6 +1,6 @@
 import {Vector3} from '@babylonjs/core';
 import {BossEncounter} from './boss-encounter.js';
-import {ElenaBrain,ELENA_HOME,ELENA_SIZE,ELENA_SPELLS,MOURNING_MOVEMENT,MOURNING_SIZE,MOURNING_SIZE_SCALE} from './elena-spec.js';
+import {DEATH_RAY_INTERVAL,ElenaBrain,ELENA_HOME,ELENA_SIZE,ELENA_SPELLS,MOURNING_MOVEMENT,MOURNING_SIZE,MOURNING_SIZE_SCALE} from './elena-spec.js';
 import {createElenaContact} from './elena-style.js';
 import {GroundSpellTelegraph,spellContains} from './elena-ground-magic.js';
 import {shieldIntercepts} from './player-strikes.js';
@@ -115,11 +115,21 @@ export class ElenaEncounter extends BossEncounter {
     }
     if(this.brain.mode!=='attack'){this.spell.reset();return stop;}
     const spec=this.brain.spell,origin=this.slamAdvance?.serial===this.brain.serial?this.slamAdvance.target:this.actor.position,aim=this.reviewMode?origin.add(new Vector3(Math.sin(this.actor.rotation.y)*6,0,Math.cos(this.actor.rotation.y)*6)):player.position;
-    if(!this.spell.plan||this.spell.serial!==this.brain.serial){
-      this.spell.aim(this.brain.serial,spec.pattern,origin,aim,{range:spec.range,bossRadius:this.radius+.3,
+    const multiRay=spec.magic==='ray'&&(spec.shots??1)>1;
+    if(multiRay&&this.brain.impacted&&!fire){this.spell.reset();return stop;}
+    const shotIndex=multiRay?Math.max(0,(this.brain.raysFired??0)-(fire?1:0)):0;
+    const aimSerial=multiRay?`${this.brain.serial}:${shotIndex}`:this.brain.serial;
+    if(!this.spell.plan||this.spell.serial!==aimSerial){
+      if(multiRay&&shotIndex>0&&!this.reviewMode){
+        const dx=aim.x-origin.x,dz=aim.z-origin.z;
+        if(dx*dx+dz*dz>.0025)this.actor.rotation.y=Math.atan2(dx,dz);
+      }
+      this.spell.aim(aimSerial,spec.pattern,origin,aim,{range:spec.range,bossRadius:this.radius+.3,
         scale:this.phase===2?MOURNING_SIZE_SCALE:1,halfWidth:spec.halfWidth,targetRadius:spec.area,magic:spec.magic});
     }
-    this.spell.show(this.brain.castWarningElapsed,this.brain.castWarningDuration,{flash:fire});
+    const warnDuration=multiRay&&shotIndex>0?DEATH_RAY_INTERVAL:this.brain.castWarningDuration;
+    const warnElapsed=multiRay&&shotIndex>0?Math.max(0,this.brain.castWarningElapsed-(this.brain.castWarningDuration+(shotIndex-1)*DEATH_RAY_INTERVAL)):this.brain.castWarningElapsed;
+    this.spell.show(warnElapsed,warnDuration,{flash:fire});
     if(spec.magic){
       if(fire)this.spell.pulse(this,player,result,shield,spec);
       return stop;

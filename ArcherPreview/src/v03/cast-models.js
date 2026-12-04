@@ -37,6 +37,18 @@ const FIDGETS=Object.freeze(['Stand_and_Chat','Agree_Gesture','Listening_Gesture
 const SKIP_CLIPS=Object.freeze({'moonforest-tripo-blacksmith':new Set(['Agree_Gesture'])});
 const STAND_IN=Object.freeze({Agree_Gesture:'Talk_with_Hands_Open'});
 const TALK_CLIPS=Object.freeze(['Talk_with_Hands_Open','Listening_Gesture']);
+// Per-role animation cadence & gesture pools so villagers move and react with distinct personalities
+// instead of sharing identical Mixamo timing and gestures.
+export const CAST_PROFILES=Object.freeze({
+ elder:Object.freeze({animRate:.84,walkRate:.86,fidgetChance:.26,roamChance:.32,fidgets:Object.freeze(['Listening_Gesture','Agree_Gesture']),talk:Object.freeze(['Listening_Gesture','Talk_with_Hands_Open'])}),
+ innkeeper:Object.freeze({animRate:.92,walkRate:1,fidgetChance:.40,roamChance:.55,fidgets:Object.freeze(['Agree_Gesture','Listening_Gesture']),talk:Object.freeze(['Listening_Gesture','Talk_with_Hands_Open'])}),
+ chief:Object.freeze({animRate:.88,walkRate:.92,fidgetChance:.34,roamChance:.38,fidgets:Object.freeze(['Stand_and_Chat','Listening_Gesture']),talk:Object.freeze(['Talk_with_Hands_Open','Listening_Gesture'])}),
+ herbalist:Object.freeze({animRate:.94,walkRate:.94,fidgetChance:.36,roamChance:.45,fidgets:Object.freeze(['Listening_Gesture','Agree_Gesture']),talk:Object.freeze(['Listening_Gesture','Talk_with_Hands_Open'])}),
+ smith:Object.freeze({animRate:.95,walkRate:.95,fidgetChance:.30,roamChance:.32,fidgets:Object.freeze(['Stand_and_Chat','Listening_Gesture']),talk:Object.freeze(['Talk_with_Hands_Open','Listening_Gesture'])}),
+ youth:Object.freeze({animRate:1.06,walkRate:1.08,fidgetChance:.52,roamChance:.65,fidgets:FIDGETS,talk:Object.freeze(['Talk_with_Hands_Open','Listening_Gesture'])}),
+ driver:Object.freeze({animRate:.97,walkRate:.97,fidgetChance:.35,roamChance:.45,fidgets:FIDGETS,talk:TALK_CLIPS}),
+});
+const DEFAULT_PROFILE=Object.freeze({animRate:1,walkRate:1,fidgetChance:.4,roamChance:.55,fidgets:FIDGETS,talk:TALK_CLIPS});
 const RETRY_LIMIT=3,RETRY_MS=2500;
 const UP=new Vector3(0,1,0),clamp=(value,limit)=>Math.max(-limit,Math.min(limit,value));
 const quatY=yaw=>[0,Math.sin(yaw/2),0,Math.cos(yaw/2)];
@@ -132,33 +144,55 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
   // once its map bookkeeping moves on, and this actor is owned by the story.
   const apply=record=>{const root=record.encounter.actor,yaw=pose.yaw,p=pose.position;root.position.copyFromFloats(p[0],p[1],p[2]);root.rotationQuaternion?.copyFromFloats(0,Math.sin(yaw/2),0,Math.cos(yaw/2));root.computeWorldMatrix(true);};
   // Behaviour state (all per actor, no per-frame allocation).
-  const live={walkYaw:null,walkHeight:null,walkSpeed:WALK_SPEED,route:null,routeIndex:0,gestureLeft:0,mode:'idle',clip:IDLE,from:null,fromTime:0,fade:0,fromStill:false,clipTime:0,next:2+Math.random()*4,target:{x:0,z:0},roam:null,talking:false,talkIndex:0,yaw:null,face:null};
+  const live={walkYaw:null,walkHeight:null,walkSpeed:WALK_SPEED,actualSpeed:WALK_SPEED,route:null,routeIndex:0,gestureLeft:0,mode:'idle',clip:IDLE,from:null,fromTime:0,fade:0,fromStill:false,clipTime:0,next:2+Math.random()*4,target:{x:0,z:0},roam:null,talking:false,talkIndex:0,yaw:null,face:null};
   const skip=SKIP_CLIPS[assetId];
+  const profile=CAST_PROFILES[key]??DEFAULT_PROFILE;
+  const roleFidgets=profile.fidgets??FIDGETS,roleTalk=profile.talk??TALK_CLIPS;
   const length=(record,clip)=>skip?.has(clip)?0:record.entry.geometry.clipDurations?.[clip]??0;
+  // Some resident rigs (e.g. resident2-blacksmith) use Idle_02 instead of Idle_Stand; resolving
+  // the actual idle clip prevents play() from silently staying stuck in Casual_Walk while stopped.
+  const idleClip=record=>{
+   if(length(record,IDLE))return IDLE;
+   const fallbackIdle=record.encounter?.config?.animations?.idle??record.entry?.npc?.defaultClip;
+   if(fallbackIdle&&length(record,fallbackIdle))return fallbackIdle;
+   const names=Object.keys(record.entry?.geometry?.clipDurations??{});
+   return names.find(name=>length(record,name)>0)??IDLE;
+  };
   const play=(record,clip)=>{if(clip===live.clip||!length(record,clip))return;live.from=live.clip;live.fromTime=live.clipTime;live.fromStill=false;live.fade=FADE;live.clip=clip;live.clipTime=0;};
   const turnToward=(yaw,dt)=>{const step=wrap(yaw-live.yaw);live.yaw+=clamp(step,TURN_RATE*dt);pose.yaw=live.yaw;return Math.abs(step)<.05;};
   function chooseIdle(record){
    scriptedWalk=false;
-   const fidget=Math.random()<.4?FIDGETS[Math.floor(Math.random()*FIDGETS.length)]:IDLE;
-   play(record,length(record,fidget)?fidget:IDLE);live.mode='idle';live.next=Math.max(3,length(record,live.clip))*(1+Math.random()*.6);
+   const baseIdle=idleClip(record);
+   const fidget=Math.random()<profile.fidgetChance?roleFidgets[Math.floor(Math.random()*roleFidgets.length)]:baseIdle;
+   play(record,length(record,fidget)?fidget:baseIdle);live.mode='idle';live.next=Math.max(3,length(record,live.clip)||3)*(1+Math.random()*.6);
   }
   function chooseWalk(record){
-   const roam=live.roam;if(!roam)return false;
-   for(let i=0;i<6;i++){
-    const angle=Math.random()*Math.PI*2,distance=roam.radius*(.35+Math.random()*.65),x=roam.home.x+Math.cos(angle)*distance,z=roam.home.z+Math.sin(angle)*distance;
+   const roam=live.roam;if(!roam||!length(record,WALK))return false;
+   const fromHome=Math.hypot(pose.position[0]-roam.home.x,pose.position[2]-roam.home.z);
+   const returnHome=fromHome>roam.radius*.85;
+   const minStep=Math.min(.75,roam.radius*.3);
+   for(let i=0;i<8;i++){
+    const angle=Math.random()*Math.PI*2;
+    const distance=returnHome?roam.radius*(.08+Math.random()*.32):roam.radius*(.35+Math.random()*.65);
+    const x=roam.home.x+Math.cos(angle)*distance,z=roam.home.z+Math.sin(angle)*distance;
+    if(Math.hypot(x-pose.position[0],z-pose.position[2])<minStep)continue;
     const mx=(x+pose.position[0])/2,mz=(z+pose.position[2])/2;
     if(roam.free&&(!roam.free(x,z)||!roam.free(mx,mz)))continue;
-    live.target.x=x;live.target.z=z;live.mode='walk';play(record,WALK);live.next=12;return true;
+    live.target.x=x;live.target.z=z;live.mode='walk';live.actualSpeed=WALK_SPEED*profile.walkRate;play(record,WALK);live.next=12;return true;
+   }
+   if(returnHome&&(!roam.free||roam.free(roam.home.x,roam.home.z))){
+    live.target.x=roam.home.x;live.target.z=roam.home.z;live.mode='walk';live.actualSpeed=WALK_SPEED*profile.walkRate;play(record,WALK);live.next=12;return true;
    }
    return false;
   }
   function behave(record,dt){
    live.yaw??=pose.yaw;live.next-=dt;
+   if(!length(record,live.clip))live.clip=idleClip(record);
    const player=live.roam?.player?.()??null,at=watch?.();
    if(at){
     // In conversation: face the speaker with the whole body, talk with the hands.
     live.mode='talk';turnToward(Math.atan2(at.x-pose.position[0],at.z-pose.position[2]),dt);
-    if(!TALK_CLIPS.includes(live.clip)||live.clipTime>=length(record,live.clip)){live.talkIndex=(live.talkIndex+1)%TALK_CLIPS.length;play(record,TALK_CLIPS[live.talkIndex]);}
+    if(!roleTalk.includes(live.clip)||live.clipTime>=length(record,live.clip)){live.talkIndex=(live.talkIndex+1)%roleTalk.length;play(record,roleTalk[live.talkIndex]);}
     return;
    }
    if(live.mode==='talk'){if(live.walkYaw!==null){live.mode='walk';play(record,WALK);live.next=20;}else{chooseIdle(record);live.next=2.5;}}
@@ -172,12 +206,18 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
     // A route (walkTo via): the next corner follows on without stopping.
     if(gap<.15&&live.route&&++live.routeIndex<live.route.length){const p=live.route[live.routeIndex];live.target.x=p.x;live.target.z=p.z;live.next=20;return;}
     if(gap<.15||live.next<=0){live.route=null;if(live.walkYaw!==null){live.yaw=live.walkYaw;pose.yaw=live.walkYaw;live.walkYaw=null;}scriptedWalk=false;chooseIdle(record);return;}
-    const aligned=turnToward(Math.atan2(tx,tz),dt);const pace=live.walkYaw!==null?live.walkSpeed:WALK_SPEED,speed=aligned?pace:pace*.35,step=Math.min(gap,speed*dt);
+    const aligned=turnToward(Math.atan2(tx,tz),dt);const pace=live.walkYaw!==null?live.walkSpeed:WALK_SPEED*profile.walkRate,speed=aligned?pace:pace*.35,step=Math.min(gap,speed*dt);
     const x=pose.position[0]+tx/gap*step,z=pose.position[2]+tz/gap*step;
+    if(live.walkYaw===null&&!scriptedWalk&&live.roam?.free&&!live.roam.free(x,z)){chooseIdle(record);return;}
     pose.position[0]=x;pose.position[2]=z;pose.position[1]=(live.walkHeight??live.roam?.heightAt)?.(x,z)??pose.position[1];
+    live.actualSpeed=dt>1e-5?step/dt:pace;
+    // Stay within the authored roam range around home: if nudged outside, head back toward home.
+    if(live.walkYaw===null&&!scriptedWalk&&live.roam&&Math.hypot(x-live.roam.home.x,z-live.roam.home.z)>live.roam.radius*1.05){
+     live.target.x=live.roam.home.x;live.target.z=live.roam.home.z;
+    }
     return;
    }
-   if(live.next<=0){if(!(live.roam&&Math.random()<.55&&chooseWalk(record)))chooseIdle(record);}
+   if(live.next<=0){if(!(live.roam&&Math.random()<profile.roamChance&&chooseWalk(record)))chooseIdle(record);}
   }
   const actor={
    tick(dt,force=false){
@@ -201,26 +241,28 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
     time+=dt;clock+=dt;
     // A story pose owns the body (see overlay): no strolling, fidgets or gaze under it.
     const holding=held&&length(record,held.clip)>0;
-    if(overlay||holding){if(!holding&&live.clip!==IDLE)play(record,IDLE);live.mode='idle';live.gestureLeft=0;}else behave(record,dt);
-    live.clipTime+=live.mode==='walk'&&live.walkYaw!==null?dt*live.walkSpeed/WALK_SPEED:dt;if(!live.fromStill)live.fromTime+=dt;live.fade=Math.max(0,live.fade-dt);
+    const baseIdle=idleClip(record);
+    if(overlay||holding){if(!holding&&live.clip!==baseIdle)play(record,baseIdle);live.mode='idle';live.gestureLeft=0;}else behave(record,dt);
+    const clipRate=live.mode==='walk'?Math.min(2.1,Math.max(.35,(live.actualSpeed??WALK_SPEED)/WALK_SPEED)):profile.animRate;
+    live.clipTime+=dt*clipRate;if(!live.fromStill)live.fromTime+=dt*profile.animRate;live.fade=Math.max(0,live.fade-dt);
     if(hidden){
      hiddenInterval=live.mode==='walk' ? .5 : 1;
      gazeWeight=Math.max(0,gazeWeight-dt/GAZE_OUT);
      return;
     }
     if(holding){
-     if(!heldSampled||overlay){record.clipId=held.clip;record.clock=clock;record.loop=false;try{record.sampler.sample(heldSample,clock);}catch{return;}heldSampled=true;}
      apply(record);
+     if(!heldSampled||overlay){record.clipId=held.clip;record.clock=clock;record.loop=false;try{record.sampler.sample(heldSample,clock);}catch{return;}heldSampled=true;}
      if(overlay){try{const every=overlay(record.encounter.actor,record.encounter.asset,dt);overlayEvery=typeof every==='number'?every:0;}catch(error){overlay=null;console.warn('[MoonForest 0.3] cast pose stopped',error);}}
      return;
     }
     const cur=length(record,live.clip)||4,w=live.fade>0?1-live.fade/FADE:1;
     record.clipId=live.clip;record.clock=clock;record.loop=true;
+    apply(record);
     try{
      if(w<1&&live.from){const prev=length(record,live.from)||4,a=twoClips[0],b=twoClips[1];a.clipId=live.from;a.time=live.fromTime%prev;a.weight=1-w;b.clipId=live.clip;b.time=live.clipTime%cur;b.weight=w;record.sampler.sample(twoClips,clock);}
      else{const a=oneClip[0];a.clipId=live.clip;a.time=live.clipTime%cur;a.weight=1;record.sampler.sample(oneClip,clock);}
     }catch{return;}
-    apply(record);
     if(overlay){try{const every=overlay(record.encounter.actor,record.encounter.asset,dt);overlayEvery=typeof every==='number'?every:0;}catch(error){overlay=null;console.warn('[MoonForest 0.3] cast pose stopped',error);}return;}
     if(releaseAt&&time>=releaseAt){watch=null;releaseAt=0;}
     const at=watch?.()??live.face;
@@ -238,7 +280,9 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    await world.add(assetId,{instanceId,...transform(),clipId:IDLE,loop:true,persist:false});
    if(disposed){world.remove(instanceId,{persist:false});return;}
    if(block){block.dispose();block=null;}
-   world.setTransform(instanceId,transform());ready=true;actors.add(actor);
+   world.setTransform(instanceId,transform());
+   const rec=world.get(instanceId);if(rec?.ready&&!length(rec,live.clip))live.clip=idleClip(rec);
+   ready=true;actors.add(actor);
   }).catch(swapToBlock).finally(()=>{pendingSpawn=null;});
   // Resolves once the model stands there (its textures uploaded) or the block took its place.
   const settled=spawn();
@@ -293,7 +337,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
      if(held){
       const record=npc?.get?.(instanceId),from=at===true&&record?.ready&&length(record,held.clip)>0?held:null;
       live.from=from?from.clip:null;live.fromTime=from?from.time:0;live.fromStill=!!from;live.fade=from?FADE:0;live.clipTime=0;live.next=0;
-      if(from)live.clip=IDLE;
+      if(from)live.clip=idleClip(record);
       held=null;heldSampled=false;
      }
      return;

@@ -15,7 +15,12 @@ html:has(#app[data-character-menu]) .v03-hud{visibility:hidden}
 }
 .mf-character-menu[open]{display:grid;grid-template-rows:auto minmax(0,1fr)}
 .mf-character-menu::backdrop{background:transparent}
-#app[data-character-menu]{background:#000}
+#app[data-character-menu]{background:#141d1b}
+.mf-menu-model,.mf-mount-stage{
+  background:
+    radial-gradient(ellipse 56% 52% at 50% 45%,rgba(228,208,162,.08) 0%,rgba(44,68,60,.04) 48%,rgba(7,11,10,.62) 100%),
+    linear-gradient(180deg,rgba(9,14,13,.32) 0%,rgba(9,14,13,0) 24%,rgba(9,14,13,0) 72%,rgba(7,11,10,.56) 100%);
+}
 #app[data-character-menu]:not([data-character-portrait]):not(:has(.mf-character-menu[data-page=Status])) #viewport{visibility:hidden}
 .mf-character-menu nav,.mf-menu-card,.mf-character-menu button,.mf-character-menu select{color:inherit;font:inherit}
 .mf-character-menu nav{display:flex;align-items:center;gap:3px;padding:4px 10px;border-bottom:1px solid var(--line);background:#18231ff7}

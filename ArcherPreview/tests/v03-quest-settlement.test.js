@@ -4,12 +4,14 @@ import {parseHTML} from 'linkedom';
 import {GoldLoot,GOLD_LEDGER_KEY} from '../src/gold-loot.js';
 import {QUESTS,ERRANDS,NPCS,DIALOGUES} from '../src/v03/data/chapter1.js';
 import {questKey} from '../src/v03/chapter-progress.js';
-import {recordedQuestIds} from '../src/v03/character-progression.js';
+import {recordedQuestIds,questExperience} from '../src/v03/character-progression.js';
 import {slotStorage} from '../src/v03/save-slots.js';
 import {createStory} from '../src/v03/story.js';
 import {createTownEconomy} from '../src/v03/town-economy.js';
 
 const main=questKey(1),errands=main+':errands';
+// M00's experience follows the table (45 since the 2026-12-04 level pacing), not a number copied here.
+const M00_XP=questExperience('M00');
 function disk(){
  const data=new Map();
  return {fault:null,getItem:key=>data.get(key)??null,removeItem:key=>data.delete(key),
@@ -58,8 +60,8 @@ test('quest completion and the full payout survive each write boundary and retry
    assert.deepEqual(balance(town),[0,3,0]);assert.equal(story.log.step().id,'road');
    assert.equal(story.log.notify({type:'reach',map:'village'}).questDone,'M00');
   }
-  assert.equal(story.log.quest().id,'M01');assert.deepEqual(balance(town),[30,4,60],fault);
-  assert.deepEqual(town.settleQuest(QUESTS[0]),{});assert.deepEqual(balance(town),[30,4,60]);story.dispose();
+  assert.equal(story.log.quest().id,'M01');assert.deepEqual(balance(town),[30,4,M00_XP],fault);
+  assert.deepEqual(town.settleQuest(QUESTS[0]),{});assert.deepEqual(balance(town),[30,4,M00_XP]);story.dispose();
  }
 });
 test('delivery cost, XP, gold and potions settle together across failed writes, repeated dialogue and reload',async()=>{
@@ -85,14 +87,14 @@ test('a shipped completion, a replay and another save slot cannot pay again into
  one.setItem(main,JSON.stringify({quest:1,step:0,count:0,done:[]}));
  let wallet=new GoldLoot({storage:one}),town=createTownEconomy(wallet);
  wallet.creditCumulative('v03-quest-M00',30);town.creditQuests(['M00']);assert.ok(town.grant('potion'));assert.ok(town.drink());
- let loaded=open(one);assert.deepEqual(balance(loaded.town),[30,3,60]);
+ let loaded=open(one);assert.deepEqual(balance(loaded.town),[30,3,M00_XP]);
  assert.deepEqual(loaded.town.settleQuest(QUESTS[0]),{});loaded.story.dispose();
  one.setItem(questKey(1,true),JSON.stringify(road));loaded=open(one,{replay:true});
  assert.equal(loaded.story.log.notify({type:'reach',map:'village'}).questDone,'M00');
- assert.deepEqual(balance(loaded.town),[30,3,60]);loaded.story.dispose();
+ assert.deepEqual(balance(loaded.town),[30,3,M00_XP]);loaded.story.dispose();
  two.setItem(main,JSON.stringify(road));loaded=open(two);assert.deepEqual(balance(loaded.town),[0,3,0]);
- assert.equal(loaded.story.log.notify({type:'reach',map:'village'}).questDone,'M00');assert.deepEqual(balance(loaded.town),[30,4,60]);loaded.story.dispose();
- loaded=open(one);assert.deepEqual(balance(loaded.town),[30,3,60]);loaded.story.dispose();
+ assert.equal(loaded.story.log.notify({type:'reach',map:'village'}).questDone,'M00');assert.deepEqual(balance(loaded.town),[30,4,M00_XP]);loaded.story.dispose();
+ loaded=open(one);assert.deepEqual(balance(loaded.town),[30,3,M00_XP]);loaded.story.dispose();
 });
 
 test('a stale document cannot overwrite the winner or refresh awarded armor on re-entry',()=>{
@@ -130,9 +132,9 @@ test('old unpaid or partially paid gold is restored once using the cumulative so
   const raw=disk(),storage=slotStorage(raw,'test03',1);
   storage.setItem(main,JSON.stringify({quest:1,step:0,count:0,done:[]}));
   if(credited){const wallet=new GoldLoot({storage});wallet.creditCumulative('v03-quest-M00',credited);}
-  const first=open(storage);assert.deepEqual(balance(first.town),[30,3,60]);first.story.dispose();
+  const first=open(storage);assert.deepEqual(balance(first.town),[30,3,M00_XP]);first.story.dispose();
   const second=open(storage),oldClient=new GoldLoot({storage});
-  assert.deepEqual(balance(second.town),[30,3,60]);assert.equal(oldClient.creditCumulative('v03-quest-M00',30),0);second.story.dispose();
+  assert.deepEqual(balance(second.town),[30,3,M00_XP]);assert.equal(oldClient.creditCumulative('v03-quest-M00',30),0);second.story.dispose();
  }
  const raw=disk(),storage=slotStorage(raw,'test03',1);storage.setItem('moonforest-gold-v1','90');
  storage.setItem(main,JSON.stringify({quest:1,step:0,count:0,done:[]}));

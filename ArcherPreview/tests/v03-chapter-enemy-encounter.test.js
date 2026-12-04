@@ -122,7 +122,9 @@ test('real chapter GLB clones share a source and release bones, materials and gr
     assert.ok(Number.isFinite(near.y)&&near.y>chest.y&&near.y<high.y,'just over the chest, under the 0.2 anchor');
     const held=a.encounter.asset.meshes.find(m=>m.name==='goblin-warrior-held-weapon');
     assert.equal(held.parent.parent,a.encounter.nodes['Hand.R']);
-    a.encounter.update(.1,f.player);a.encounter.poseAndContacts(f.player,{state:'idle'},null,null);
+    // 2026-12-04: a foe watches for WATCH_CONFIRM_SECONDS (0.85s) inside its combat ring before it engages.
+    a.encounter.update(.1,f.player);assert.equal(a.encounter.engaged,false,'watching first');
+    for(let i=0;i<9;i++)a.encounter.update(.1,f.player);a.encounter.poseAndContacts(f.player,{state:'idle'},null,null);
     assert.equal(a.encounter.engaged,true);
     for(const point of a.encounter.hurtCapsules().flatMap(c=>c.points).flat())assert.ok(Number.isFinite(point));
     f.player.position.z=18;a.encounter.update(.1,f.player);assert.equal(a.encounter.engaged,false);
@@ -221,7 +223,7 @@ test('chapter goblin HP follows the skinned footwear in combat and through defea
         assert.ok(Math.abs(+y-bottom-4)<5*height/1080,kind+' just below the soles');
       }
     };
-    foe.update(.05,f.player);checkPose();
+    foe.watchConfirm=1;foe.update(.05,f.player);checkPose(); // the 0.85s watch is already served: engaged on this update, bar up
     foe.brain.hit({damage:999});for(let i=0;i<26;i++)foe.update(.04,f.player);
     assert.equal(foe.brain.hp,0);checkPose();
     foe.fogVisible=false;bars.update(f.scene,[foe],projection);assert.equal(bars.items.get(foe.id).element.hidden,true);

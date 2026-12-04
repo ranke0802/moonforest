@@ -47,6 +47,6 @@ export class MonsterWatchLook{
   for(const slot of this.slots)if(!slot.node.rotationQuaternion||!slot.node.parent)return false;
   const position=e.player.position;if(!Number.isFinite(position.x)||!Number.isFinite(position.y)||!Number.isFinite(position.z))return false;
   this.sample=e.animator?.samples;this.target.copyFrom(e.player.position);this.target.y+=playerDimensions(e.player).bodyAimHeight;
-  this.aim(this.slots[0],.45,.28,.16);this.aim(this.slots[1],1,.45,.28);return true;
+  this.aim(this.slots[0],.5,.38,.20);this.aim(this.slots[1],1,.56,.32);return true;
  }
 }

@@ -319,12 +319,23 @@ export const DIALOGUES=Object.freeze({
  ],
  'smith-errand':[
   {who:'대장장이',text:'곰하고 붙었다며. 날 좀 보자. …이가 나갔구나.'},
-  {who:'대장장이',text:'고치기만 할 거면 수리, 더 벼리려면 단련이다. 쇳조각 하나 줄 테니 직접 망치 쥐어 봐. 표시가 가운데 올 때 내리쳐.',effects:['give:iron-scrap:1']},
+  {who:'대장장이',text:'우선 작업대에서 무뎌진 장비부터 한 번 수리해 봐. 손질 끝나면 강화에 쓸 쇠조각을 챙겨 주마.'},
  ],
  'smith-errand-wait':[
-  {who:'대장장이',text:'작업대 비어 있다. 단련 한 번 해 봐. 망치는 표시가 가운데 올 때다.'},
+  {who:'대장장이',text:'작업대 비어 있다. 장비 수리부터 한 번 해 봐.'},
  ],
  'smith-errand-done':[
+  {who:'대장장이',text:'깔끔하게 잡혔군. 약속대로 쇠조각을 챙겨 주마.'},
+  {who:'대장장이',text:'수리로 끝낼 게 아니라 날을 더 벼려 볼 차례다. 준비되면 다시 말을 걸어.'},
+ ],
+ 'smith-forge-errand':[
+  {who:'대장장이',text:'자, 이제 직접 망치를 쥐고 장비를 강화해 볼 차례다.'},
+  {who:'대장장이',text:'작업대에서 장비를 한 번 강화해 봐. 링이 가운데 모일 때 내리치면 된다. 여분으로 쇠조각 하나 더 얹어 주마.',effects:['give:iron-scrap:1']},
+ ],
+ 'smith-forge-wait':[
+  {who:'대장장이',text:'작업대 비어 있다. 장비 강화 한 번 해 봐. 망치는 링이 가운데 모일 때다.'},
+ ],
+ 'smith-forge-done':[
   {who:'대장장이',text:'손목이 아직 살아 있네. 어릴 적 버릇 그대로다.'},
   {who:'대장장이',text:'요아힘 검을 마지막으로 벼린 게 그날 사흘 전이다. 날을 세워 달라더군. 어디에 쓸 건지는 말 안 했다.'},
   {who:'나',text:'(사흘 전부터 무언가를 준비했다는 거네.)'},
@@ -598,8 +609,12 @@ export const ERRANDS=Object.freeze([
  {id:'S03',giver:'elder',after:'M03',reward:{gold:20,potions:1},title:'빈 광주리',offer:'elder-errand',wait:'elder-errand-wait',done:'elder-errand-done',steps:[
   {id:'meat',text:'할머니께 멧돼지 고기 한 덩이 가져다드리기',type:'deliver',item:'boar-meat',count:1,targets:['elder'],source:{id:'S03-boar',map:'great-plains',kind:'boar',at:{x:66,z:-13,radius:10}}},
  ]},
- {id:'S04',giver:'smith',after:'M04',reward:{gold:30},title:'무딘 날',offer:'smith-errand',wait:'smith-errand-wait',done:'smith-errand-done',steps:[
-  {id:'temper',text:'대장장이 작업대에서 검을 한 번 단련하기',type:'town',action:'forge'},
+ {id:'S04',giver:'smith',after:'M04',reward:{gold:30,items:{'iron-scrap':2}},title:'무딘 날',offer:'smith-errand',wait:'smith-errand-wait',done:'smith-errand-done',steps:[
+  {id:'repair',text:'대장장이 작업대에서 장비 한 번 수리하기',type:'town',action:'repair'},
+  {id:'report',text:'대장장이에게 알리기',type:'talk',targets:['smith'],turnIn:true},
+ ]},
+ {id:'S07',giver:'smith',after:'M04',afterErrand:'S04',reward:{gold:40},title:'날을 벼리다',offer:'smith-forge-errand',wait:'smith-forge-wait',done:'smith-forge-done',steps:[
+  {id:'temper',text:'대장장이 작업대에서 장비 한 번 강화하기',type:'town',action:'forge'},
   {id:'report',text:'대장장이에게 알리기',type:'talk',targets:['smith'],turnIn:true},
  ]},
  {id:'S05',giver:'chief',after:'M11',reward:{gold:60},title:'숲 어귀의 궁수',offer:'chief-errand',wait:'chief-errand-wait',done:'chief-errand-done',steps:[
@@ -609,17 +624,15 @@ export const ERRANDS=Object.freeze([
  {id:'S06',giver:'smith',after:'M07',reward:{gold:50},title:'구울의 사슬',offer:'smith-chain',wait:'smith-chain-wait',done:'smith-chain-done',steps:[
   {id:'link',text:'구울 사슬 고리 하나를 대장장이에게 가져가기',type:'deliver',item:'ghoul-mail',count:1,targets:['smith'],source:{id:'S06-ghoul',map:'witch-cave',kind:'ghoul-warrior',at:{x:31,z:10,radius:8}}},
  ]},
- // The alpha wolf: main quest M06 until 2026-11-27, now the driver's errand once his wagon is
+ // The alpha wolf: main quest M06 until 2026-11-27, now the driver's special boss errand once his wagon is
  // mended (after the bear). Same id and gold ledger entry, so an old save is never paid twice.
- {id:'M06',giver:'driver',after:'M04',goldSource:'v03-quest-M06',reward:{gold:250},title:'우두머리 늑대',offer:'driver-alpha',wait:'driver-alpha-wait',done:'driver-alpha-done',steps:[
+ {id:'M06',giver:'driver',after:'M04',special:true,goldSource:'v03-quest-M06',reward:{gold:250},title:'우두머리 늑대',offer:'driver-alpha',wait:'driver-alpha-wait',done:'driver-alpha-done',steps:[
   {id:'alpha',text:'초원 한가운데의 우두머리 늑대 쓰러뜨리기',type:'defeat',kind:'wolf',actor:'alpha-wolf.r8',count:1,map:'great-plains',at:{x:29,z:37,radius:28}},
   {id:'report',text:'마부에게 알리기',type:'talk',targets:['driver'],turnIn:true},
  ]},
- // Jeffrey's defense errand (2026-11-27, user): ten stronger stages at the palisade, each started by
- // talking to him; a lost stage goes back to before that talk (defense-waves.js). kinds: the foe of each
- // column; elite scale on top of the stage's hp/damage (WAVE_ELITE). Stage 10 pays the errand's reward
- // (500 gold) when it is reported to him.
- {id:'W01',giver:'youth',after:'M04',reward:{gold:500},title:'마물들이 몰려오고 있어요',offer:'jeffrey-waves-offer',wait:'jeffrey-waves-hold',done:'jeffrey-waves-done',steps:[
+ // Jeffrey's defense errand (2026-11-27, user; 2026-12-04: unlocks after M11 herbalist+chief talks).
+ // Ten stronger stages at the palisade, each started by talking to him; a lost stage goes back to before that talk (defense-waves.js).
+ {id:'W01',giver:'youth',after:'M11',reward:{gold:500},title:'마물들이 몰려오고 있어요',offer:'jeffrey-waves-offer',wait:'jeffrey-waves-hold',done:'jeffrey-waves-done',steps:[
   {id:'waves',text:'목책에서 몰려오는 마물 막아내기',type:'waves',map:'village',targets:['youth'],at:{x:0,z:60.5,radius:9},from:{x:0,z:68},maxAlive:6,
    kinds:{goblin:'goblin-warrior',archer:'goblin-archer',elite:'hobgoblin-boss'},lines:{retry:'jeffrey-waves-retry',thanks:'jeffrey-waves-thanks'},stages:[
    {goblin:3,archer:0,elite:0,hp:1,damage:1,gold:60,line:'jeffrey-waves-early'},

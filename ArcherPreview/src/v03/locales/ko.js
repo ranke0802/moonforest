@@ -46,7 +46,7 @@ export default {
   'bench.trip':'왕복 성능 측정 중 (약 5분, {step}/5). 화면을 건드리지 마세요.',
   'bench.running':'성능 측정 중 (약 50초). 화면을 건드리지 마세요.','bench.done':'성능 측정 완료','bench.copy':'복사','bench.save':'파일 저장','bench.close':'닫기',
   'load.downloadBytes':'다운로드 {mb}','load.modelBytes':'모델 처리 {mb}','load.cached':'저장된 리소스 사용',
-  'title.aria':'MoonForest 시작 화면','title.kicker':'비탄의 마녀','title.sub':'인연의 식탁 · 제1막','title.menu':'시작 메뉴','title.drawing':'세계를 그리는 중','title.drawingLeft':'남은 것 {n}개','title.drawingFirst':'처음으로 세계를 그리는 중…','title.drawingAgain':'그려 둔 세계를 펼치는 중','title.drawingMemory':'한 번 그린 세계는 기억에 남습니다.','title.stage.ground':'바닥을 그리고 있어요','title.stage.trees':'나무를 그리고 있어요','title.stage.people':'세계에 살아가는 사람들을 그리고 있어요','title.stage.critters':'귀여운 동물들을 그리고 있어요','title.stage.beasts':'사나운 동물들을 그리고 있어요','title.stage.monsters':'무서운 몬스터를 그리고 있어요',
+  'title.aria':'MoonForest 시작 화면','title.kicker':'비탄의 마녀','title.sub':'인연의 식탁 · 제1막','title.menu':'시작 메뉴','title.drawing':'세계를 그리는 중','title.drawingLeft':'남은 것 {n}개','title.drawingFirst':'처음으로 세계를 그리는 중…','title.drawingAgain':'그려 둔 세계를 펼치는 중','title.drawingMemory':'한 번 그린 세계는 기억에 남습니다.','title.stage.ground':'초원의 길을 펼치는 중이에요','title.stage.trees':'숲과 나무를 그리고 있어요','title.stage.people':'세계를 살아가는 사람들을 그리고 있어요','title.stage.critters':'초원의 작은 짐승들을 깨우고 있어요','title.stage.beasts':'사나운 들짐승들을 불러오고 있어요','title.stage.monsters':'어둠 속 마물들이 고개를 들어요',
   'menu.new':'새로하기','menu.load':'불러오기','menu.gallery':'갤러리','menu.settings':'설정','menu.quit':'끝내기',
   'time.hm':'{h}시간 {m}분','time.m':'{m}분',
   'slot.empty':'빈 기록','slot.emptyDetail':'새로운 여정을 시작합니다','slot.title':'{chapter}장 · {title}','slot.journey':'여정',
@@ -116,7 +116,7 @@ export default {
   // Forge bench (2026-11-27): ring timing, four grades, result.
   'forge.grade.perfect':'대성공','forge.grade.success':'성공','forge.grade.near':'아쉬움','forge.grade.failed':'실패','forge.tap':'원이 가운데로 모일 때 화면을 눌러 내리치세요','forge.speed':'파동 속도 {n}%','forge.temperNote':'+숫자는 단련을 시도한 횟수이고 +{maxLevel}까지 할 수 있습니다. 시도할 때마다 재료 1개를 씁니다. 오르는 수치와 줄어드는 최대 내구도(최소 {minDurability})는 판정에 따라 다릅니다.','forge.temperNoteShort':'+숫자는 단련 횟수(최대 +{maxLevel}) · 시도마다 재료 1개','forge.wearRange':'최대 내구도 −{min}~−{max}','forge.noWear':'최대 내구도 그대로','forge.ring':'검 위에서 커졌다 작아지는 판정 원','forge.maxDurability':'최대 내구도','forge.kept':'그대로',
   // Optional errands (2026-11-24).
-  'hud.errand':'선택 의뢰','errand.accepted':'선택 의뢰 · {title}','errand.done':'의뢰 완료','errand.received':'받음 · {items}',
+  'hud.errand':'선택 의뢰','hud.special':'특수 의뢰','errand.accepted':'선택 의뢰 · {title}','errand.done':'의뢰 완료','errand.received':'받음 · {items}',
   'hud.errandCount':'선택 의뢰 {n}','hud.questPage':'의뢰 {n}/{total}쪽',
   'talk.menu.rest':'숙박','talk.menu.brew':'조제',
   'settings.playerTexture':'캐릭터 텍스처','settings.playerTexture2k':'2K (기본)','settings.playerTexture4k':'4K','settings.playerTexture4kOff':'4K (이 기기 미지원)','settings.playerTextureNote':'4K는 더 선명하고 내려받는 양이 늘어납니다. 바꾸면 다음 접속 때 적용됩니다.','settings.playerTextureNext':'바꾼 값은 다음 접속 때 적용됩니다.','settings.playerTextureNote4kOff':'이 기기는 4K 텍스처를 쓸 수 없어 2K를 씁니다.',

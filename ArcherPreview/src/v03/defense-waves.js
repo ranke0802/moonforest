@@ -290,8 +290,11 @@ export function createWaveErrand({api,storage=()=>null,hud,content,results=()=>{
    if(run&&run.phase!=='warm'){spotGoal.map=step.map;spotGoal.x=step.at.x;spotGoal.z=step.at.z;spotGoal.radius=step.at.radius;return spotGoal;}
    npcGoal.map=step.map;npcGoal.npc=step.targets[0];return npcGoal;
   },
-  // main.js asks before the death screen; true: this errand handles it.
-  playerDown(){if(run?.phase==='fight'){run.phase='down';return true;}return run?.phase==='down';},
+  // main.js asks before the death screen; mark the wave as down so Restart restores
+  // cleanly, while returning false so the YOU DIED death screen still opens (2026-12-04, user).
+  playerDown(){if(run?.phase==='fight')run.phase='down';return false;},
+  // Called by main.js when the player confirms Restart on the death screen.
+  onDeathRestart(){if(run?.phase!=='down')return false;restore();return true;},
   update(dt,mapId,talking){
    if(!run)return;
    if(mapId!==step.map||run.raid.disposed){
@@ -300,7 +303,7 @@ export function createWaveErrand({api,storage=()=>null,hud,content,results=()=>{
     return;
    }
    if(run.phase==='warm'){if(talking)run.idle=0;else if((run.idle+=dt)>.75)stop();return;}
-   if(run.phase==='down'){restore();return;}
+   if(run.phase==='down')return;
    const left=run.raid.left;if(left!==run.left){run.left=left;refresh();}
    if(run.raid.done)clear();
   },

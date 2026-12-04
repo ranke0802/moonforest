@@ -2,6 +2,9 @@ import {t} from './v03/i18n.js';
 
 const softwareRenderer = /\b(?:swiftshader|llvmpipe|softpipe|lavapipe|software rasterizer|microsoft basic render driver|microsoft warp(?: renderer)?|gdi generic)\b/i;
 const hardwareRenderer = /\b(?:adreno|mali|immortalis|powervr|geforce|radeon|quadro|tegra|apple [am]\d+|intel(?:\(r\))?\s+(?:hd|uhd|iris|arc))\b/i;
+const discreteGpuPattern = /\b(?:geforce|rtx|gtx|quadro|radeon\s+rx|radeon\s+pro|radeon\s+r9|radeon\s+vii|arc\s+[ab]\d{3}|apple\s+m\d+\s+(?:pro|max|ultra)|immortalis|adreno(?:\s*\(tm\))?\s*7\d\d|apple\s+a1[6-9]|apple\s+a2\d)\b/i;
+const integratedMidGpuPattern = /\b(?:intel(?:\(r\))?\s+iris|intel(?:\(r\))?\s+arc|radeon(?:\s*\(tm\))?\s*(?:680m|760m|780m|880m|890m)|apple\s+m\d+\b|adreno(?:\s*\(tm\))?\s*6[5-9]\d)\b/i;
+const integratedLowGpuPattern = /\b(?:intel(?:\(r\))?\s+(?:hd|uhd)\b|intel(?:\(r\))?\s+graphics\b|radeon(?:\s*\(tm\))?\s+graphics\b|radeon(?:\s*\(tm\))?\s+vega\b|radeon(?:\s*\(tm\))?\s+r[2-7]\b|adreno(?:\s*\(tm\))?\s*(?:5\d\d|6[0-4]\d)|mali-g[356]\d)\b/i;
 
 // Babylon caches these strings when it creates the WebGL context. Masked
 // names (including bare "ANGLE") do not establish how rendering is done.
@@ -12,6 +15,29 @@ export function readRendererInfo(engine) {
   if (softwareRenderer.test(renderer)) mode = 'software';
   else if (hardwareRenderer.test(renderer)) mode = 'hardware';
   return {renderer, mode, api: version === 2 ? 'WebGL 2' : version === 1 ? 'WebGL 1' : null};
+}
+
+// Separate GPU tier classification so existing renderer info snapshots keep
+// their exact schema while 0.3 protects integrated / software PC GPUs.
+export function classifyGpuTier(info, caps = null) {
+  if (info?.mode === 'software') return 'software';
+  const renderer = info?.renderer || '';
+  if (renderer) {
+    if (discreteGpuPattern.test(renderer)) return 'discrete';
+    if (integratedMidGpuPattern.test(renderer)) return 'integrated-mid';
+    if (integratedLowGpuPattern.test(renderer)) return 'integrated-low';
+  }
+  const maxTex = caps?.maxTextureSize;
+  if (Number.isFinite(maxTex) && maxTex > 0 && maxTex < 4096) return 'integrated-low';
+  return 'unknown';
+}
+
+export function isConstrainedDesktopGpu(tier, touchDevice = false) {
+  return !touchDevice && (tier === 'software' || tier === 'integrated-low');
+}
+
+export function isIntegratedDesktopGpu(tier, touchDevice = false) {
+  return !touchDevice && (tier === 'software' || tier === 'integrated-low' || tier === 'integrated-mid');
 }
 
 export function rendererDetail(info) {

@@ -1,4 +1,4 @@
-import {Color3, Matrix, MeshBuilder, Vector3, VertexBuffer} from '@babylonjs/core';
+import {Color3, Matrix, MeshBuilder, Quaternion, Vector3, VertexBuffer} from '@babylonjs/core';
 import {BossEncounter} from '../boss-encounter.js';
 import {readBinaryMapContainer} from '../map-container.js';
 import {instantiateBossModel} from '../boss-models.js';
@@ -17,6 +17,9 @@ import {mountEnemyWeapon} from './foe-weapons.js';
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const sight=(world,a,b)=>!world.navigation||world.navigation.segmentClear(a,b,0,true);
 const noop=()=>{};
+const UP=new Vector3(0,1,0),clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+const angleDelta=(to,from)=>Math.atan2(Math.sin(to-from),Math.cos(to-from));
+const WATCH_CONFIRM_SECONDS=.85;
 // Hurt capsules: bone pair and radius as a share of the model height. The arrow tilt axis (rotate() normalizes it: a unit axis stays unchanged).
 const HURT_PAIRS=[['Hips','Chest',.19],['Chest','Head',.16],['Thigh.L','Foot.L',.105],['Thigh.R','Foot.R',.105]];
 const ARROW_TILT_AXIS=new Vector3(1,0,0);
@@ -151,16 +154,18 @@ class ChapterEncounter extends BossEncounter {
       return;
     }
     const b=this.brain, p=this.actor.position, toHome=distance(this.home,player.position),toPlayer=distance(p,player.position);
+    this.restoreWatchGaze();
     if(b.move?.guard){
       const yaw=this.actor.rotation.y;
       b.guardFacing=(player.position.x-p.x)*Math.sin(yaw)+(player.position.z-p.z)*Math.cos(yaw)>=toPlayer*.4;
     }
     if(b.hp>0){
-      if(b.engaged&&toHome>this.home.radius){b.engaged=false;b.returning=true;}
+      if(b.engaged&&toHome>this.home.radius){b.engaged=false;b.returning=true;this.watchConfirm=0;}
       if(b.returning&&distance(p,this.spawn)<.2)b.returning=false;
       this.sightTimer-=dt;
       const target=player.position;
-      if(toHome>this.home.radius){
+      const inWatchZone=toHome<=this.home.radius||toPlayer<=this.home.radius;
+      if(!inWatchZone){
         b.hasSight=false;this.sightPlayerX=Infinity;
       }else if(this.sightTimer<=0||Math.abs(this.sightPlayerX-target.x)+Math.abs(this.sightPlayerZ-target.z)>.55){
         // These maps test static XZ obstacles. While watching from rest the
@@ -176,18 +181,38 @@ class ChapterEncounter extends BossEncounter {
         }
         this.sightTimer=.1;
       }
-      if(!b.engaged&&!b.returning&&b.hasSight&&toPlayer<=this.home.combatRadius)b.engaged=true;
-    }
+      if(!b.engaged&&!b.returning){
+        const inCombatRange=b.hasSight&&Math.min(toHome,toPlayer)<=this.home.combatRadius;
+        if(inCombatRange){
+          const confirmTime=this.id?.startsWith?.('wave-')?0:WATCH_CONFIRM_SECONDS;
+          this.watchConfirm=(this.watchConfirm??0)+Math.max(0,dt);
+          if(this.watchConfirm+1e-6>=confirmTime){b.engaged=true;this.watchConfirm=0;}
+        }else this.watchConfirm=0;
+      }else this.watchConfirm=0;
+      this.territoryState.phase=b.engaged?'combat':b.returning?'return':(inWatchZone&&b.hasSight?'watch':'ambient');
+    }else this.territoryState.phase='ambient';
     this.engaged=this.territoryState.engaged=b.engaged;
     if(!b.engaged&&!b.returning&&b.hp>0&&!b.stagger){
       this.pendingEvents.length=0;this.dt=dt;this.player=player;
-      if(toPlayer<this.home.radius&&b.hasSight){
-        const target=Math.atan2(player.position.x-p.x,player.position.z-p.z);
-        this.actor.rotation.y+=Math.atan2(Math.sin(target-this.actor.rotation.y),Math.cos(target-this.actor.rotation.y))*(1-Math.exp(-3*dt));
+      const watching=this.territoryState.phase==='watch';
+      if(watching){
+        // Keep the body planted in alert stance unless the player circles far behind;
+        // neck and head smoothly track the player's movement (2026-12-04).
+        const wantYaw=Math.atan2(player.position.x-p.x,player.position.z-p.z);
+        const diff=angleDelta(wantYaw,this.actor.rotation.y);
+        if(Math.abs(diff)>1.15){
+          this.actor.rotation.y+=Math.sign(diff)*Math.min(Math.abs(diff)-1.05,1.35*Math.max(0,dt));
+        }
       }
       b.update(dt,toPlayer,false);
       // CharacterAnimator.transition destructures its options: one object per foe.
-      if(this.renderVisible!==false&&!this._ambientLogicalOnly){const motion=this.idleMotion??={clipTime:0,actionId:null,loop:true};motion.clipTime=b.time;motion.actionId=b.serial;this.animator.transition(b.state,motion);this.animator.update(this._ambientWake?Math.max(.2,dt):dt);}
+      if(this.renderVisible!==false&&!this._ambientLogicalOnly){
+        const motion=this.idleMotion??={clipTime:0,actionId:null,loop:true};
+        motion.clipTime=b.time;motion.actionId=b.serial;
+        this.animator.transition(b.state,motion);
+        this.animator.update(this._ambientWake?Math.max(.2,dt):dt);
+        this.applyWatchGaze(dt,player,watching);
+      }
       this.ring.isVisible=false;this.cancelShot();return;
     }
     const serial=b.serial;
@@ -201,7 +226,69 @@ class ChapterEncounter extends BossEncounter {
     this.ring.isVisible=!!this.flying||(b.mode==='attack'&&!b.impacted&&!b.stagger);
     if(this.ring.isVisible)this.warningRing.update();
   }
-  hide(){this.cancelShot();super.hide();}
+  restoreWatchGaze(){
+    const g=this.watchGaze;if(!g||!g.applied)return;
+    if(g.neck?.rotationQuaternion)g.neck.rotationQuaternion.copyFrom(g.neckOrig);
+    if(g.head?.rotationQuaternion)g.head.rotationQuaternion.copyFrom(g.headOrig);
+    g.applied=false;
+  }
+  applyWatchGaze(dt,player,watching){
+    const neck=this.nodes?.Neck,head=this.nodes?.Head;
+    if(!head?.rotationQuaternion||!head.parent)return;
+    const g=this.watchGaze??={neck,head,neckOrig:Quaternion.Identity(),headOrig:Quaternion.Identity(),yaw:0,pitch:0,applied:false,
+      delta:Quaternion.Identity(),world:Quaternion.Identity(),parent:Quaternion.Identity(),desired:Quaternion.Identity(),local:Quaternion.Identity(),right:new Vector3()};
+    let wantYaw=0,wantPitch=0;
+    if(watching&&player?.position){
+      this.actor.computeWorldMatrix(true);head.computeWorldMatrix(true);
+      const p=head.getAbsolutePosition(),tp=player.position;
+      const dx=tp.x-p.x,dz=tp.z-p.z,horiz=Math.hypot(dx,dz);
+      if(horiz>.05){
+        wantYaw=clamp(angleDelta(Math.atan2(dx,dz),this.actor.rotation.y),-.96,.96);
+        wantPitch=clamp(Math.atan2(tp.y+playerDimensions(player).bodyAimHeight-p.y,horiz),-.26,.26);
+      }
+    }
+    const blend=1-Math.exp(-Math.max(0,dt)*6.5);
+    g.yaw+=(wantYaw-g.yaw)*blend;g.pitch+=(wantPitch-g.pitch)*blend;
+    if(Math.abs(g.yaw)<.005&&Math.abs(g.pitch)<.005){g.yaw=g.pitch=0;return;}
+    if(neck?.rotationQuaternion)g.neckOrig.copyFrom(neck.rotationQuaternion);
+    g.headOrig.copyFrom(head.rotationQuaternion);
+    const rotate=(node,axis,rad)=>{
+      if(!node?.rotationQuaternion||!node.parent||Math.abs(rad)<1e-6)return;
+      node.computeWorldMatrix(true);g.world.copyFrom(node.absoluteRotationQuaternion);
+      Quaternion.RotationAxisToRef(axis,rad,g.delta);g.delta.multiplyToRef(g.world,g.desired);
+      node.parent.computeWorldMatrix(true);g.parent.copyFrom(node.parent.absoluteRotationQuaternion).conjugateInPlace();
+      g.parent.multiplyToRef(g.desired,g.local);node.rotationQuaternion.copyFrom(g.local).normalize();
+      node.markAsDirty();
+    };
+    const faceYaw=this.actor.rotation.y+g.yaw;
+    g.right.set(Math.cos(faceYaw),0,-Math.sin(faceYaw));
+    if(neck?.rotationQuaternion){
+      rotate(neck,UP,g.yaw*.38);rotate(neck,g.right,-g.pitch*.38);
+      neck.computeWorldMatrix(true);
+    }
+    rotate(head,UP,g.yaw*(neck?.rotationQuaternion?.62:1));
+    rotate(head,g.right,-g.pitch*(neck?.rotationQuaternion?.62:1));
+    head.computeWorldMatrix(true);
+    g.applied=true;
+  }
+  resetToHome(){
+    const b=this.brain;if(!this.active||this.corpseGone||!b||b.hp<=0)return false;
+    this.restoreWatchGaze();
+    this.cancelShot();this.ring.isVisible=false;this.pendingEvents.length=0;this.gate.reset();
+    b.hp=b.maxHp;b.engaged=false;b.returning=false;b.stagger=0;b.flash=0;b.change('idle','idle');
+    this.watchConfirm=0;this.engaged=false;
+    this.territoryState.engaged=false;this.territoryState.phase='ambient';
+    this.knockVelocity?.setAll?.(0);this.knockTurn=null;this.bossReaction?.reset?.();
+    if(this.actor){
+      this.actor.position.copyFrom(this.spawn);
+      this.world.terrain?.place?.(this.actor.position);
+      if(Number.isFinite(this.spawnYaw))this.actor.rotation.y=this.spawnYaw;
+      this.actor.computeWorldMatrix(true);
+    }
+    if(this.watchGaze)this.watchGaze.yaw=this.watchGaze.pitch=0;
+    return true;
+  }
+  hide(){this.restoreWatchGaze();this.cancelShot();super.hide();}
   cancelShot(){
     if(this.bolt)this.bolt.isVisible=false;
     this.flying=false;this.shotHit=false;
@@ -332,8 +419,8 @@ export function createChapterEnemyFactory({world,battle,onDefeat=noop,loadModel=
     });
     Object.assign(enc,{id,kind,outlineProfile:'goblin',developmentActor:true,minorEnemy:!profile.boss,displayName:profile.name,
       model,profile,mountWeapon,keepPreparedPrograms:keepPrograms||warmOnly,radius:model.height*.205,separationRadius:model.height*.25,
-      spawn:new Vector3(x,0,z),home:{x:home.x??x,z:home.z??z,radius:home.radius??13,combatRadius:home.combatRadius??7.2},
-      territoryState:{enabled:true,engaged:false},sightTimer:0,sightPlayerX:Infinity,sightPlayerZ:Infinity,healthAnchor:new Vector3(),aim:new Vector3(x,0,z),
+      spawn:new Vector3(x,0,z),spawnYaw:yaw,home:{x:home.x??x,z:home.z??z,radius:home.radius??13,combatRadius:home.combatRadius??7.2},
+      territoryState:{enabled:true,engaged:false,phase:'ambient'},watchConfirm:0,sightTimer:0,sightPlayerX:Infinity,sightPlayerZ:Infinity,healthAnchor:new Vector3(),aim:new Vector3(x,0,z),
       origin:new Vector3(),endpoint:new Vector3(),previousShot:new Vector3(),shotAim:new Vector3()});
     function free(){
       enc.instanceProgramOwner=null;

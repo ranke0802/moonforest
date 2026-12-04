@@ -22,8 +22,10 @@ export function createTitleScreen({doc,mount=doc.body,wait=ms=>new Promise(resol
  const layer=el(doc,'section','v03-title');layer.hidden=true;layer.dataset.v03Layer='title';
  const shade=el(doc,'div','v03-title-shade'),inner=el(doc,'div','v03-title-inner');
  const head=el(doc,'header','v03-title-head');
+ const crest=el(doc,'div','v03-title-crest');crest.setAttribute('aria-hidden','true');
+ crest.innerHTML='<svg viewBox="0 0 180 22" width="180" height="22" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M2 11h68M110 11h68" stroke="currentColor" stroke-width="1" stroke-opacity=".55"/><path d="M90 2l4.5 9L90 20l-4.5-9L90 2z" stroke="currentColor" stroke-width="1.2"/><path d="M77 6.5a5.5 5.5 0 0 0 0 9 4.5 4.5 0 0 1 0-9zM103 6.5a5.5 5.5 0 0 1 0 9 4.5 4.5 0 0 0 0-9z" fill="currentColor" fill-opacity=".8"/></svg>';
  const kicker=el(doc,'p','v03-title-kicker'),sub=el(doc,'p','v03-title-sub');
- head.append(kicker,el(doc,'h1','v03-title-logo','MOONFOREST'),sub);
+ head.append(kicker,el(doc,'h1','v03-title-logo','MOONFOREST'),crest,sub);
  const menu=el(doc,'nav','v03-menu');
  const buttons=new Map();
  for(const id of MENU){const button=el(doc,'button','v03-menu-item');button.type='button';button.dataset.action=id;menu.append(button);buttons.set(id,button);}

@@ -1,5 +1,20 @@
 # 0.3 변경 기록
 
+## 2026-12-04 · 네온(제미나이) 작업 반입, NPC 원화 교체, 배포 (Fable, 사용자 14:18·14:31)
+
+- PC의 미커밋 변경(네온, 기준 `6058284e`)을 그대로 커밋했다. 내용은 `Docs/0.3/CHECKLIST-2026-12-04-POLISH-OPT.md`. PC가 다시 만든 생성물(`src/generated/*`, `resource-sizes.json`, `Sources/source-inputs.json`)과 원화 검수 폴더는 넣지 않았다.
+- 배포 전 검사에서 새로 실패한 18건은 시험 쪽을 맞췄다(게임 코드는 그대로): 맵 이동 틀에 `preCombatPose`·`resetBeforeCombat`, 1장 몬스터 시험에 경계 0.85초, 정산·경험치 줄 시험은 `questExperience()`에서 읽는다. 네온의 레벨 시험은 M03의 실제 사냥(늑대 2·여우 1)으로 고쳤다.
+- NPC 원화 11장 교체(`src/v03/portraits`, 사용자 승인본 `review-portraits-2026-12-04/candidates`): 높이 약 1,000px, 투명 배경. 무손실이던 3장(약초사·요아힘·제프리)은 WebP 85로 다시 저장. 합계 약 0.5MB → 1.4MB. 대화창에서 한 번에 한 장만 디코드한다.
+- 확인: CI 목록 + 새 시험 4개 1,056개 통과(실패 2건은 이 환경의 네트워크·vite). 화면은 사용자가 PC에서 확인, 폰 검수 전.
+
+## 2026-12-04 · 내장 GPU 보호 · 다운로드 병렬화 · Ember Parry · AI 슬롭 폴리싱 (Antigravity, warrior, 배포 전)
+
+- **PC 내장그래픽 보호·0.3 데스크톱 프레임 가드**(`renderer-diagnostics.js`, `render-policy.js`, `scene-lighting.js`, `world.js`, `main.js`): 기존 `readRendererInfo` 스키마를 유지한 채 `classifyGpuTier()` 추가. 통합/소프트웨어 GPU PC는 DPR 상한(1.0~1.5)·1024 저비용 그림자·사용자 미설정 시 기본 60fps·0.3 데스크톱 `AdaptivePerformance`(별도 저장 키 `moonforest-adaptive-level-desktop-v1`) 적용. 터치·외장 GPU·0.1/0.2 무변화(`tests/gpu-tier-protection.test.js`).
+- **0.3 포그라운드 다운로드 병렬화**(`resource-downloads.js`, `startup-resources.js`): 0.1/0.2 기본값(`concurrency=1`)을 보존하고 0.3 포그라운드 로딩에만 `concurrency=4`, `packConcurrency=3` 적용. Quota/네트워크/중단 시 `batchAbort`로 형제 전송 즉시 중단(`tests/resource-downloads.test.js`).
+- **전투 손맛 & Ember Parry**(`vitality.js`, `vitality-hud.js`, `combat-feel.js`, `boss-encounter.js`, `story.js`, `boot.js`, `main.js`): 저스트 가드 성공 시 회복 가능 체력(주황색) 즉시 회수·초록 회복 숫자 표시 + 0.09s 히트스톱·카메라 킥/롤 + 2.2초 확정 치명타 반격 창(`isParryRiposte`, `damage*1.3`) 오픈. 피격/막기 카메라 반동(`reducedMotion` 준수)과 `beforeRender/afterRender` 비주얼 전용 적 피격 진동(단일 슬롯 Zero-Alloc, 물리 드리프트 0, 신규 셰이더 0) 추가(`tests/v03-ember-parry.test.js`).
+- **폴리싱 & Zero-Allocation**(`cast-models.js`, `title-screen.js`, `v03.css`, `locales/{ko,en,ja,vi,zh}.js`, `effect-world.js`): 사용자 확정 방향("다크 판타지 서사 + 귀여운 매력 유지")에 맞춰 로딩 6문구 5개 언어 동기화, NPC 역할별 `CAST_PROFILES` 모션·속도 분화(`innkeeper.walkRate=1` 보존), 타이틀 인라인 SVG 크레스트 추가, 깊은 숲빛 잉크+금빛 책장식 선 UI 톤 조율, 프롤로그 과한 블러/글로우 절제, `effect-world.js` 파티클 임시 배열 할당 제거(`tests/v03-polish-step4.test.js`).
+- **검증**: 직접 단위 테스트 14개 파일 106/106 PASS, 핵심 CI·전투 39개 파일 신규 실패 0, 4회 왕복 `leak-probe.mjs`(v03,hitmarks,stage,horse,aura) 누수 0, `vite build` 3,974모듈 통과. 실기기(S20~S23)·내장 GPU PC·화면 체감 미확인. 전체 체크리스트는 `Docs/0.3/CHECKLIST-2026-12-04-POLISH-OPT.md`.
+
 ## 2026-12-04 · 할리안 단서를 처치 드랍으로, 1장 대사 4개 언어 번역 (Opus, 사용자 10:26·10:28)
 
 - M07: 야영지에 서 있던 단서 3개(보라색 임시 블록)를 없앴다. 단계의 첫 번째 고블린이 고블린의 마비독(물약 그림), 다섯 번째가 할리안의 검, 홉고블린이 할리안의 갑옷을 떨어뜨린다(`QUESTS` step `drops`, `story.js questDrops` → `town-treasure.js defeat`). 그 단계가 열려 있을 때만 떨어지고 일반 전투의 전리품표에는 없다. 홉고블린을 고블린 단계 중에 먼저 잡아도(early) 갑옷이 떨어진다.

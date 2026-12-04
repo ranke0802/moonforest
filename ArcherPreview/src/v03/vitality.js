@@ -42,6 +42,16 @@ export function createVitality({ratio,delay,rate}=VITALITY.player){
   },
   // The caller wrote this much healing into the real hp (not a new heal).
   applied(amount){if(state.hp!==null)state.hp+=amount;},
+  // Ember Parry (0.3): immediately claim a share (default 100%) of the
+  // accumulated recoverable health on a successful just guard.
+  claimRecoverable(fraction=1){
+   if(state.hp===null||state.hp<=0||state.recoverable<=0)return 0;
+   const share=Math.max(0,Math.min(1,Number(fraction)||0));
+   const amount=Math.min(state.recoverable,Math.max(0,state.max-state.hp))*share;
+   if(amount<=0)return 0;
+   state.recoverable=Math.max(0,state.recoverable-amount);
+   return amount;
+  },
   get recoverable(){return state.recoverable;},
  };
  function drainTrail(dt){

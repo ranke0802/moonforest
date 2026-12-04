@@ -125,7 +125,7 @@ export class WolfV02LocomotionPose{
   if(!safe)desiredYaw=desiredPitch=0;
   if(!this.watchActive)this.watchYaw=this.watchPitch=0;
   const dt=Math.max(0,e.dt??0),fromYaw=this.watchYaw,fromPitch=this.watchPitch,dy=desiredYaw-fromYaw,dp=desiredPitch-fromPitch;
-  const fraction=Math.min(1,Math.abs(dy)>1e-8?.9*dt/Math.abs(dy):1,Math.abs(dp)>1e-8?.65*dt/Math.abs(dp):1);
+  const fraction=Math.min(1,Math.abs(dy)>1e-8?1.2*dt/Math.abs(dy):1,Math.abs(dp)>1e-8?.82*dt/Math.abs(dp):1);
   let nextYaw=fromYaw+dy*fraction,nextPitch=fromPitch+dp*fraction;
   this.applyWatchAngles(nextYaw,nextPitch,yaw);
   if(!this.watchAnglesClear(headDistance,muzzleDistance,muzzleHeight,baseDot)){

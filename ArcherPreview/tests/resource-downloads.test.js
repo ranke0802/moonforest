@@ -259,3 +259,37 @@ test('0.3 shows actual transfer and completed model MB on cold and cached retrie
  view.modelBytes(plan,first);assert.equal(bytes.textContent,'저장된 리소스 사용');
  view.reveal(retry);
 });
+
+test('bounded parallel transfers respect concurrency cap, preserve cache hits and abort siblings on quota failure',async()=>{
+ const paths=Array.from({length:8},(_,i)=>'content/'+String(i+1).padStart(2,'0').repeat(32)+'.ktx2');
+ const sizes=Object.fromEntries(paths.map(p=>[p.split('/').at(-1),10]));
+ const stored=new Map();
+ const cache={async match(url){return stored.get(url)?.clone();},async put(url,r){stored.set(url,new Response(await r.arrayBuffer()));},async delete(url){stored.delete(url);}};
+ let active=0,peak=0,fetches=0;
+ const downloads=new ResourceDownloads(sizes,base,{concurrency:4,cacheStorage:{async open(){return cache;}},fetcher:async url=>{
+  fetches++;active++;peak=Math.max(peak,active);
+  await new Promise(r=>setTimeout(r,8));
+  active--;
+  return new Response(new Uint8Array(10));
+ }});
+ const first=await downloads.prepare(paths);
+ assert.equal(first.complete,true);assert.equal(first.loaded,80);assert.equal(fetches,8);
+ assert.ok(peak>=2&&peak<=4,`expected 2..4 concurrent fetches, got ${peak}`);
+ assert.equal(downloads.stats.peakConcurrentTransfers,peak);
+ const warm=await downloads.prepare(paths);
+ assert.equal(warm.total,0);assert.equal(warm.cached,80);assert.equal(fetches,8);
+
+ let siblingAborted=0;
+ const quotaCache={async match(){return undefined;},async put(url){
+  if(url.endsWith('01'.repeat(32)+'.ktx2'))throw new DOMException('quota','QuotaExceededError');
+  await new Promise(r=>setTimeout(r,20));
+ }};
+ const qDownloads=new ResourceDownloads(sizes,base,{concurrency:4,cacheStorage:{async open(){return quotaCache;}},fetcher:async(url,{signal})=>{
+  signal.addEventListener('abort',()=>{siblingAborted++;},{once:true});
+  await new Promise(r=>setTimeout(r,2));
+  return new Response(new Uint8Array(10));
+ }});
+ const qState=await qDownloads.prepare(paths);
+ assert.equal(qState.storageAvailable,false);assert.equal(qState.complete,false);
+ assert.ok(siblingAborted>=1,'sibling transfers abort when quota fails');
+});

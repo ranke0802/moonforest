@@ -319,7 +319,10 @@ export function createDestruction(world,{storage,preferences,onNavigationChanged
       for(let i=0;i<hits.length;i++){
         const e=hits[i],r=e.surface??e.record;
         if(!available(e)||map.destroyed.has(e.target.id))continue;
-        const count=e.colliders.length;if(!count&&e.surface)continue;
+        const count=e.colliders.length;
+        // Permanent cave shells (chipOnly) have no movement collider of their own:
+        // their fallback box spans open floor and must not stop sword waves at distance 0 (2026-12-04).
+        if(!count&&(e.surface||e.chipOnly))continue;
         for(let j=0;j<(count||1);j++){
           const distance=rayDistance(count?e.colliders[j]:e.fallback,x,z,fx,fz);
           if(distance>best)continue;

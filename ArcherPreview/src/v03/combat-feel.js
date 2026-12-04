@@ -17,15 +17,17 @@ import {reducedMotion,vibrate as buzz} from './accessibility.js';
 //   a heavy attack that fells a foe says so and earns FINISH_XP of its kill experience more.
 // Nothing here allocates per frame. Idle (no hit, no kick, no counter, no fight) update() returns at once.
 export const FREEZE_SCALE=.06;
-export const HIT_STOP=Object.freeze({light:.045,heavy:.085,counter:.07,kill:.11,heavyKill:.17,chain:.06,wave:.065,waveKill:.09});
+export const HIT_STOP=Object.freeze({light:.045,heavy:.085,counter:.07,justGuard:.09,kill:.11,heavyKill:.17,chain:.06,wave:.065,waveKill:.09});
 // rollHeavy / rollKill: view roll in radians at the peak of the kick (about 0.8 and 1.2 degrees).
-export const KICK=Object.freeze({light:.045,wave:.075,heavy:.09,kill:.11,chain:.06,seconds:.16,rollHeavy:.014,rollKill:.021});
+export const KICK=Object.freeze({light:.045,wave:.075,heavy:.09,kill:.11,chain:.06,justGuard:.085,playerHit:.065,block:.035,seconds:.16,rollHeavy:.014,rollKill:.021,rollJustGuard:.016,rollPlayerHit:.012});
 export const COUNTER=Object.freeze({seconds:2,hits:3,bonus:14,range:4.5});
+// Ember Parry riposte window: a just guard opens one guaranteed-critical strike with extra power.
+export const PARRY_COUNTER=Object.freeze({seconds:2.2,hits:1,bonus:22});
 // Heavy (judgment) sword hits in 0.3: each of its three contacts deals this much more.
 export const HEAVY_BONUS=8;
 export const LIGHT_STREAK=6;
 export const FINISH_XP=.5,FINISH_SECONDS=6;
-const HIT_GRACE=.4,DODGE_GRACE=.12;
+const HIT_GRACE=.4,DODGE_GRACE=.12,TREMOR_HZ=5;
 // Telegraphs the game already warns for (action-audio.js). Not global: test() keeps no lastIndex state.
 const OWN_WARNING=/Skill|Flying|Spin/;
 
@@ -34,8 +36,12 @@ export function createCombatFeel({camera=()=>null,controller=()=>null,battle=()=
  let clock=0,stop=0,kickAge=-1,kickAmp=0,kickX=0,kickY=0,appliedX=0,appliedY=0,kickCamera=null;
  let kickRoll=0,appliedRoll=0,rollTurn=1,rollCamera=null,rollObserver=null;
  let counterLeft=0,counterHits=0,counterShown=false,lastDodge=-1,lastPlayerHit=-1,light=0,streakSent=false;
+ let parryCounterLeft=0,parryCounterHits=0;
+ // Single-slot enemy impact tremor: applied only to the foe's visual carrier right before render()
+ // and undone right after render(), so physics, collision and pose sampling stay untouched.
+ let tremorFoe=null,tremorAge=-1,tremorDur=0,tremorAmp=0,tremorDirX=1,tremorDirZ=0,tremorAppliedX=0,tremorAppliedZ=0,tremorNode=null;
  let finishKind=null,finishAt=-1,stopAction=null,disposed=false;
- const stats={hits:0,heavy:0,kills:0,heavyKills:0,counters:0,counterHits:0,stops:0,waves:0};
+ const stats={hits:0,heavy:0,kills:0,heavyKills:0,counters:0,counterHits:0,justGuards:0,parryRipostes:0,playerHits:0,blocks:0,stops:0,waves:0};
  // The warning cue's options: audio.play reads them during the call; the foe's position is let go after it.
  const warning={position:null,volume:.4};
  function warn(position){warning.position=position;try{sound('boss_warning',warning);}finally{warning.position=null;}}
@@ -85,6 +91,38 @@ export function createCombatFeel({camera=()=>null,controller=()=>null,battle=()=
   if(offset&&(appliedX||appliedY)){offset.x-=appliedX;offset.y-=appliedY;}
   appliedX=appliedY=0;kickAge=-1;kickCamera=null;kickRoll=0;setRoll(null,0);
  }
+ function clearTremor(){
+  afterRender();
+  tremorFoe=null;tremorAge=-1;tremorDur=0;tremorAmp=0;
+ }
+ function startTremor(foe,amp,dur){
+  if(reduced()||!foe?.carrier?.position||amp<=0||dur<=0)return;
+  afterRender();
+  tremorFoe=foe;tremorAge=0;tremorDur=dur;tremorAmp=amp;
+  const p=player()?.position,a=foe.actor?.position;
+  let dx=a&&p?a.x-p.x:1,dz=a&&p?a.z-p.z:0;
+  const d=Math.hypot(dx,dz);
+  if(d>1e-4){tremorDirX=dx/d;tremorDirZ=dz/d;}else{tremorDirX=1;tremorDirZ=0;}
+ }
+ function beforeRender(){
+  if(disposed||!tremorFoe||tremorAge<0||reduced())return;
+  const node=tremorFoe.carrier;
+  if(!node?.position||node.isDisposed?.()){clearTremor();return;}
+  const k=tremorAge/tremorDur;
+  if(k>=1){clearTremor();return;}
+  const wave=Math.sin(k*Math.PI*TREMOR_HZ)*(1-k)*tremorAmp;
+  tremorAppliedX=tremorDirX*wave;tremorAppliedZ=tremorDirZ*wave;
+  node.position.x+=tremorAppliedX;node.position.z+=tremorAppliedZ;
+  node.computeWorldMatrix?.(true);
+  tremorNode=node;
+ }
+ function afterRender(){
+  if(!tremorNode)return;
+  if(tremorNode.position&&!tremorNode.isDisposed?.()){
+   tremorNode.position.x-=tremorAppliedX;tremorNode.position.z-=tremorAppliedZ;
+  }
+  tremorAppliedX=tremorAppliedZ=0;tremorNode=null;
+ }
  function openCounter(){
   if(counterLeft>0&&counterHits===0)return;
   counterLeft=COUNTER.seconds;counterHits=0;counterShown=false;stats.counters++;
@@ -116,18 +154,30 @@ export function createCombatFeel({camera=()=>null,controller=()=>null,battle=()=
   // 'player' / 'block' (foe hit the warrior), 'evade' (a dodge took the blow).
   note(kind,foe,damage,heavyFlag=false){
    if(disposed)return;
-   if(kind==='player'){lastPlayerHit=clock;counterLeft=0;return;}
+   if(kind==='player'){
+    lastPlayerHit=clock;counterLeft=0;parryCounterLeft=0;stats.playerHits++;
+    kick(KICK.playerHit,(stats.playerHits&1)?1:-1,.55,KICK.rollPlayerHit);vibrate(22);
+    return;
+   }
+   if(kind==='block'){
+    stats.blocks++;
+    kick(KICK.block,0,.6);vibrate(10);
+    return;
+   }
    if(kind==='evade'){openCounter();return;}
    if(kind!=='enemy'||!foe?.brain||typeof damage!=='number')return;
    const c=controller(),action=c?.action,state=c?.state,heavy=heavyFlag||state==='judgment';
    const skill=!!action?.greatAttack,killed=!(foe.brain.hp>0);
    stats.hits++;
-   const counter=counterLeft>0&&counterHits<COUNTER.hits;
+   const parryRiposte=parryCounterLeft>0&&parryCounterHits<PARRY_COUNTER.hits;
+   if(parryRiposte){parryCounterHits++;stats.parryRipostes++;onFlash(text('combat.counter'));}
+   const counter=!parryRiposte&&counterLeft>0&&counterHits<COUNTER.hits;
    if(counter){counterHits++;stats.counterHits++;if(!counterShown){counterShown=true;onFlash(text('combat.counter'));}}
    if(heavy){stats.heavy++;light=0;}
    else if(++light>=LIGHT_STREAK&&!streakSent&&lessonsOpen()){streakSent=true;onTip('light-streak');}
    // Heavy bursts and Starfall land several contacts in one action: stop once per action.
    const id=action?.id??null,first=id===null||id!==stopAction;stopAction=id;
+   startTremor(foe,heavy||parryRiposte||killed?.028:.018,heavy||parryRiposte||killed?.11:.08);
    if(killed){
     stats.kills++;
     // Starfall keeps its own timing: no stop for the foes it fells.
@@ -138,9 +188,18 @@ export function createCombatFeel({camera=()=>null,controller=()=>null,battle=()=
     return;
    }
    if(skill){if(first)kick(KICK.heavy,0,-1,KICK.rollHeavy);onImpact('starfall',foe);return;}
+   if(parryRiposte){freeze(HIT_STOP.heavy);kick(KICK.heavy,0,-1,KICK.rollHeavy);vibrate(24);onImpact('counter',foe);return;}
    if(heavy){if(first){freeze(HIT_STOP.heavy);kick(KICK.heavy,0,-1,KICK.rollHeavy);vibrate(18);}onImpact(first?'heavy':'echo',foe);return;}
    freeze(counter?HIT_STOP.counter:HIT_STOP.light);kick(counter?KICK.heavy:KICK.light,(stats.hits&1)?1:-1,.35);
    onImpact(counter?'counter':'light',foe);
+  },
+  // Ember Parry: called on a just guard to freeze briefly, kick the camera, shake the attacker and open a riposte.
+  justGuard(foe){
+   if(disposed)return;
+   stats.justGuards++;
+   parryCounterLeft=PARRY_COUNTER.seconds;parryCounterHits=0;
+   freeze(HIT_STOP.justGuard);kick(KICK.justGuard,0,-1,KICK.rollJustGuard);vibrate(28);
+   startTremor(foe,.026,.11);
   },
   // The Chain of Light took hold of a foe or a tree/rock (light-chain.js): a short stop and a kick
   // toward the target (no kick with reduced motion, as for every kick).
@@ -149,6 +208,7 @@ export function createCombatFeel({camera=()=>null,controller=()=>null,battle=()=
   wave(foe,first=true){
    if(disposed||!foe?.brain)return;
    stats.hits++;stats.waves++;
+   startTremor(foe,.02,.08);
    if(!(foe.brain.hp>0)){
     stats.kills++;freeze(HIT_STOP.waveKill);kick(KICK.light,(stats.hits&1)?1:-1,.35);vibrate(16);
     onImpact('waveKill',foe);return;
@@ -161,27 +221,32 @@ export function createCombatFeel({camera=()=>null,controller=()=>null,battle=()=
    clock+=dt;
    if(stop>0)stop=Math.max(0,stop-dt);
    if(counterLeft>0)counterLeft=Math.max(0,counterLeft-dt);
+   if(parryCounterLeft>0)parryCounterLeft=Math.max(0,parryCounterLeft-dt);
+   if(tremorAge>=0){tremorAge+=dt;if(tremorAge>=tremorDur)clearTremor();}
    if(controller()?.state==='dodge')lastDodge=clock;
    watchFoes();
    if(kickAge>=0||appliedX||appliedY||appliedRoll)applyKick(dt);
   },
+  beforeRender,afterRender,
   // Multiplied into the 0.3 time scale: 1 unless a hit stop holds.
   get timeScale(){return stop>0?FREEZE_SCALE:1;},
   // Added to the sword's attack for the strike sampled this frame (main.js).
   get strikeBonus(){
    const c=controller();let bonus=c?.state==='judgment'&&!c.action?.greatAttack?HEAVY_BONUS:0;
-   if(counterLeft>0&&counterHits<COUNTER.hits)bonus+=COUNTER.bonus;
+   if(parryCounterLeft>0&&parryCounterHits<PARRY_COUNTER.hits)bonus+=PARRY_COUNTER.bonus;
+   else if(counterLeft>0&&counterHits<COUNTER.hits)bonus+=COUNTER.bonus;
    return bonus;
   },
   get counterOpen(){return counterLeft>0&&counterHits<COUNTER.hits;},
+  get parryCounterOpen(){return parryCounterLeft>0&&parryCounterHits<PARRY_COUNTER.hits;},
   // town-services defeat(): true once when this kind was just felled by a heavy attack.
   takeFinish(kind){
    if(finishKind===null||clock-finishAt>FINISH_SECONDS||kind!==finishKind)return false;
    finishKind=null;return true;
   },
   // A map change or a new record: nothing carries over.
-  reset(){stop=0;counterLeft=0;counterHits=0;light=0;finishKind=null;stopAction=null;restoreKick();},
-  inspect(){return {...stats,stop,counterLeft,light,streakSent,kick:kickAge>=0,applied:[appliedX,appliedY],roll:appliedRoll};},
-  dispose(){if(disposed)return;restoreKick();disposed=true;},
+  reset(){stop=0;counterLeft=0;counterHits=0;parryCounterLeft=0;parryCounterHits=0;light=0;finishKind=null;stopAction=null;clearTremor();restoreKick();},
+  inspect(){return {...stats,stop,counterLeft,parryCounterLeft,light,streakSent,kick:kickAge>=0,tremor:tremorAge>=0,applied:[appliedX,appliedY],roll:appliedRoll};},
+  dispose(){if(disposed)return;clearTremor();restoreKick();disposed=true;},
  };
 }

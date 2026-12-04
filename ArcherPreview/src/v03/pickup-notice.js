@@ -3,7 +3,7 @@ import {language,t} from './i18n.js';
 import {townItemIcon} from './town-item-art.js';
 import {itemName} from './town-items.js';
 
-const SHOW_MS=4800,MIN_UPDATE_MS=1200,REWARD_MS=6000,REWARD_WAITING=3;
+const SHOW_MS=4800,MIN_UPDATE_MS=1200,REWARD_MS=6000,REWARD_WAITING=3,FADE_MS=500;
 
 export function createPickupNotice(root){
  const doc=root.ownerDocument,stack=doc.createElement('div');
@@ -18,8 +18,11 @@ export function createPickupNotice(root){
   return id==='gold'?t('reward.gold',{n:count}):itemName(id)+(n>1?' × '+count:'');
  }
  function expireAfter(id,entry,ms){
-  clearTimeout(entry.timer);
+  clearTimeout(entry.fadeTimer);clearTimeout(entry.timer);
+  entry.row.classList.remove('is-fading');
   entry.expires=Date.now()+ms;
+  const fadeAt=Math.max(0,ms-FADE_MS);
+  entry.fadeTimer=setTimeout(()=>{entry.row.classList.add('is-fading');},fadeAt);
   entry.timer=setTimeout(()=>{entry.row.remove();visible.delete(id);reveal();},ms);
  }
  function reveal(){
@@ -27,7 +30,7 @@ export function createPickupNotice(root){
   while(rewards.length&&visible.size<limit){
    const id='reward#'+(++rewardSeq),row=createAcquisitionRow(doc,'gold',rewards.shift(),t('reward.got',{items:'{item}'}),townItemIcon);
    row.classList.add('is-reward');
-   const entry={row,count:0,timer:null,extended:true};
+   const entry={row,count:0,timer:null,fadeTimer:null,extended:true};
    visible.set(id,entry);stack.append(row);expireAfter(id,entry,REWARD_MS);
   }
   for(const [id,count] of waiting){
@@ -35,12 +38,12 @@ export function createPickupNotice(root){
    if(visible.has(id))continue;
    waiting.delete(id);
    const row=createAcquisitionRow(doc,id,name(id,count),t('pickup.received'),townItemIcon);
-   const entry={row,count,timer:null,extended:false};
+   const entry={row,count,timer:null,fadeTimer:null,extended:false};
    visible.set(id,entry);stack.append(row);expireAfter(id,entry,SHOW_MS);
   }
  }
  function clear(){
-  for(const {timer} of visible.values())clearTimeout(timer);
+  for(const {timer,fadeTimer} of visible.values()){clearTimeout(fadeTimer);clearTimeout(timer);}
   visible.clear();waiting.clear();rewards.length=0;stack.replaceChildren();
  }
  return {

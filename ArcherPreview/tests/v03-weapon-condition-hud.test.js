@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {parseHTML} from 'linkedom';
 import {createCharacterMenu} from '../src/v03/character-menu.js';
-import {MAX_TOTAL_XP} from '../src/v03/character-progression.js';
+import {MAX_TOTAL_XP,questExperience} from '../src/v03/character-progression.js';
 import {t} from '../src/v03/i18n.js';
 import {setupTownServices} from '../src/v03/town-services.js';
 import {createTownShop} from '../src/v03/town-shop.js';
@@ -69,9 +69,10 @@ test('status shows real in-level XP up to level 20 and MAX at the cap',()=>{
 
 test('experience line follows quest credit, save reload and the level cap',()=>{
  const f=fixture(),bar=f.root.querySelector('#player-experience');assert.equal(bar.value,0);
- f.services.creditQuestExperience(['M00']);assert.equal(bar.value,.5);
- f.services.reset(true);assert.equal(bar.value,.5);
- f.services.creditQuestExperience(['M01'],true);assert.equal(bar.value,100/120);
+ const m00=questExperience('M00'),m01=questExperience('M01'); // level 2 costs 120
+ f.services.creditQuestExperience(['M00']);assert.equal(bar.value,m00/120);
+ f.services.reset(true);assert.equal(bar.value,m00/120);
+ f.services.creditQuestExperience(['M01'],true);assert.equal(bar.value,(m00+m01)/120);
  f.services.economy.gainExperience(MAX_TOTAL_XP);f.services.apply();assert.equal(bar.value,1);
  f.destroy();assert.equal(f.root.querySelector('#player-experience'),null);
 });

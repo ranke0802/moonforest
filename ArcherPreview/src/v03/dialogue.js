@@ -49,16 +49,43 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
  // Speaker art on the left, behind the box. Swapped only when the speaker changes.
  const portrait=doc.createElement('img');portrait.className='v03-dialogue-portrait';portrait.alt='';portrait.decoding='async';portrait.draggable=false;portrait.hidden=true;
  layer.append(portrait,box);mount.append(layer);
- let shownArt=null;
+ let shownArt=null,shownHero=false,shownJournal=false,artToken=0,disposed=false;
+ const decodedArts=new Set(),view=doc.defaultView;
+ const canAsyncDecode=typeof portrait.decode==='function'&&typeof view?.Image==='function';
+ function warmArt(art){
+  if(!art||!canAsyncDecode||decodedArts.has(art))return;
+  const probe=new view.Image();probe.decoding='async';probe.src=art;
+  const mark=()=>{if(!disposed){if(decodedArts.size>=24)decodedArts.clear();decodedArts.add(art);}};
+  if(typeof probe.decode==='function')probe.decode().then(mark,mark);else probe.onload=mark;
+ }
  let lines=null,index=0,finish=null;
  let choices=null,chosen=0,pick=null,armedAt=0,shownAt=-Infinity;
  // A held press: one from a person inside the minimum hold of the line now up.
  const held=event=>trusted(event)&&holding(shownAt,now());
- const hideArt=()=>{shownArt=null;portrait.hidden=true;portrait.removeAttribute('src');portrait.classList.remove('is-in');};
- function showArt(art){
-  if(art===shownArt)return;
-  shownArt=art;portrait.hidden=!art;
-  if(art){portrait.src=art;portrait.classList.remove('is-in');void portrait.offsetWidth;portrait.classList.add('is-in');}
+ const hideArt=()=>{artToken++;shownArt=null;shownHero=false;shownJournal=false;portrait.hidden=true;portrait.removeAttribute('src');portrait.classList.remove('is-in','is-hero','is-journal');};
+ function commitArt(art,hero,journal){
+  shownArt=art;shownHero=hero;shownJournal=journal;
+  portrait.classList.toggle('is-hero',hero);
+  portrait.classList.toggle('is-journal',journal);
+  portrait.src=art;portrait.hidden=false;
+  portrait.classList.remove('is-in');void portrait.offsetWidth;portrait.classList.add('is-in');
+ }
+ function showArt(art,{hero=false,journal=false}={}){
+  if(!art){hideArt();return;}
+  if(art===shownArt&&hero===shownHero&&journal===shownJournal&&!portrait.hidden)return;
+  const token=++artToken;
+  if(!canAsyncDecode||decodedArts.has(art)){commitArt(art,hero,journal);return;}
+  // Hide the previous speaker immediately so a stale bitmap never flashes in the new speaker's framing.
+  shownArt=null;portrait.hidden=true;portrait.classList.remove('is-in');
+  const probe=new view.Image();probe.decoding='async';probe.src=art;
+  const finishLoad=()=>{
+   if(disposed||token!==artToken)return;
+   if(decodedArts.size>=24)decodedArts.clear();
+   decodedArts.add(art);
+   commitArt(art,hero,journal);
+  };
+  if(typeof probe.decode==='function')probe.decode().then(finishLoad,finishLoad);
+  else{probe.onload=finishLoad;probe.onerror=finishLoad;}
  }
  function mark(){
   [...menu.children].forEach((node,i)=>{node.classList.toggle('is-selected',i===chosen);if(i===chosen)node.setAttribute('aria-current','true');else node.removeAttribute('aria-current');});
@@ -85,8 +112,8 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
   const line=lines[index];shownAt=now();who.textContent=line.who?speaker(line.who):'';who.hidden=!line.who;said.textContent=line.text;typewriter.start(text,line.text,{who:line.who??null});
   text.scrollTop=0;
   box.classList.toggle('is-self',line.who==='나');
-  portrait.classList.toggle('is-hero',line.who==='나'&&!line.illustration);
-  portrait.classList.toggle('is-journal',!!line.illustration);showArt(doc.documentElement?.hasAttribute('data-elena-ending')?null:line.illustration??portraitFor(line.who));
+  const hero=line.who==='나'&&!line.illustration,journal=!!line.illustration;
+  showArt(doc.documentElement?.hasAttribute('data-elena-ending')?null:line.illustration??portraitFor(line.who),{hero,journal});
   next.textContent=t(index===lines.length-1?'dialogue.close':'dialogue.next');setHint('E '+next.textContent);
   if(enter){box.classList.remove('is-in');void box.offsetWidth;box.classList.add('is-in');}
   // Each line as it shows (story.js: a cut sets its shot by it, elena-fight.js).
@@ -132,6 +159,9 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
   // Resolves with the played lines when the last one is dismissed.
   play(script){
    if(lines||choices||!Array.isArray(script)||!script.length)return Promise.resolve(null);
+   if(canAsyncDecode&&!doc.documentElement?.hasAttribute('data-elena-ending')){
+    for(const line of script)warmArt(line.illustration??portraitFor(line.who));
+   }
    lines=script;index=0;blip?.prime?.();const kept=reopen();show(!kept);next.focus?.({preventScroll:true});
    return new Promise(resolve=>{finish=resolve;});
   },
@@ -144,7 +174,7 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
    who.textContent=name?speaker(name):'';who.hidden=!name;next.hidden=true;box.classList.add('is-choosing');
    if(line){text.hidden=false;said.textContent=line;typewriter.start(text,line,{who:name});text.scrollTop=0;}
    else{typewriter.stop();said.textContent='';text.textContent='';text.hidden=true;}
-   box.classList.remove('is-self');portrait.classList.remove('is-journal','is-hero');showArt(portraitFor(name));
+   box.classList.remove('is-self');showArt(portraitFor(name),{hero:false,journal:false});
    menu.replaceChildren(...options.map((option,i)=>{
     const entry=doc.createElement('button');entry.type='button';entry.className='v03-dialogue-choice';entry.setAttribute('role','menuitem');entry.textContent=option.label;
     if(option.mark)entry.dataset.mark='';
@@ -162,6 +192,6 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
    if(!lines){if(closing)hideNow();return;}
    typewriter.stop();const done=finish;lines=null;finish=null;hideNow();done?.(null);
   },
-  dispose(){this.cancel();closing?.();closing=null;doc.removeEventListener('keydown',onKey,true);layer.remove();},
+  dispose(){disposed=true;decodedArts.clear();this.cancel();closing?.();closing=null;doc.removeEventListener('keydown',onKey,true);layer.remove();},
  };
 }
