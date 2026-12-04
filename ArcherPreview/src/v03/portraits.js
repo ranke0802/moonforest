@@ -13,6 +13,6 @@ export const PORTRAITS=Object.freeze({
 // same drawing (Sources/story/portraits/2026-11-29) to the head-to-thigh framing of the rest, shown the same way.
 // Elena (the fallen saint, M08 talk and fall) since 2026-11-30: drawn from the phase-one model, candidate 1 of Astra's three.
 export const SPEAKER_PORTRAITS=Object.freeze({
- '나':'hero','마부':'coachman','대장장이':'driver','여관 주인':'farmer','노년 여성':'elder','약초사':'herbalist','청년':'youth','제프리':'youth','촌장':'innkeeper','요아힘':'joachim','비비앙':'vivian','양아버지':'fosterFather','엘레나':'elena',
+ '나':'hero','마부':'coachman','대장장이':'driver','여관 주인':'farmer','노년 여성':'elder','할머니':'elder','약초사':'herbalist','청년':'youth','제프리':'youth','촌장':'innkeeper','요아힘':'joachim','비비앙':'vivian','양아버지':'fosterFather','엘레나':'elena',
 });
 export const portraitFor=who=>PORTRAITS[SPEAKER_PORTRAITS[who]]??null;

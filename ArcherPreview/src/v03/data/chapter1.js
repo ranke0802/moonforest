@@ -32,7 +32,7 @@ export const NPCS=Object.freeze([
  {id:'foster-father',name:'양아버지',visual:'sword-instructor',map:'village',x:6.3,z:-1.2,yaw:-1.38,roam:false,idle:'instructor-idle',greet:'instructor-greet'},
  {id:'driver',name:'마부',visual:'driver',map:'great-plains',x:-72.87,z:-30.14,yaw:.42,idle:'driver-idle'},
  {id:'innkeeper',name:'여관 주인',visual:'innkeeper',map:'village',x:-3.4,z:10.6,yaw:1.2,idle:'inn-idle',greet:'inn-greet',menu:'inn-menu'},
- {id:'elder',name:'노년 여성',visual:'elder',map:'village',x:4.2,z:-2.6,yaw:-1.9,idle:'elder-idle',greet:'elder-greet'},
+ {id:'elder',name:'할머니',visual:'elder',map:'village',x:4.2,z:-2.6,yaw:-1.9,idle:'elder-idle',greet:'elder-greet'},
  {id:'smith',name:'대장장이',visual:'smith',map:'village',x:7.4,z:3.5,yaw:-1.4,idle:'smith-idle',greet:'smith-greet',menu:'smith-menu'},
  {id:'herbalist',name:'약초사',visual:'herbalist',map:'village',x:-4.4,z:-2.8,yaw:.9,idle:'herbalist-idle',greet:'herbalist-greet',menu:'herbalist-menu'},
  {id:'chief',name:'촌장',visual:'chief',map:'village',x:7.2,z:9.4,yaw:-2.2,idle:'chief-idle',greet:'chief-greet'},
@@ -95,61 +95,70 @@ export const DIALOGUES=Object.freeze({
  'inn-arrive':[
   {who:'나',text:'아버지 기별을 받고 왔어요. 교회 편지도 같이요. 엘레나 성녀님이 여섯 달째 소식이 없대요.'},
   {who:'여관 주인',text:'…그 이름 오랜만에 듣는다. 네가 떠난 이듬해에 이 마을에 온 아이다. 다친 사람 곁을 밤새 지키곤 했지.'},
-  {who:'여관 주인',text:'그날 일은 나도 소문으로만 들었다. 네 아버지부터 뵈어라. 기별을 넣은 것도 그 양반이다.'},
+  {who:'여관 주인',text:'그날 일은 나도 소문으로만 들었다. 네 아버지부터 뵈어라. 그 양반, 너 오기만 기다렸다.'},
   {who:'여관 주인',text:'2층 끝방을 치워 두마. 쉬고 싶으면 언제든 말하고.',effects:['rest']},
  ],
  'inn-idle':[
   {who:'여관 주인',text:'좀 쉬었다 가라. 네 방은 늘 비워 두마.',effects:['rest']},
  ],
+ // 2026-12-04 (user, 10:23): the chief knew. After the palisade went to Joachim, Halian's grudge at his father,
+ // his killing look at Joachim and his want of the saint were plain to him; he looked away, holding on to the bright,
+ // brave boy he raised. Then the monsters took Halian too, body and all. He would drop his office and go to pieces but
+ // cannot leave the people who lean on him. Now the instructor's daughter is digging, and he fears the answer: did
+ // his son, blind with envy, get the village's best sword killed? He knows Joachim could not have fallen so easily.
+ // So: open and helpful up to the first hunt; tells what does not stain Halian (report); defensive once the hero
+ // brings the poison and the saint's rage (M11); at the end he gives up all of it (chief-ghoul).
  'chief-request':[
   {who:'나',text:'성녀님 일을 여쭤보러 왔어요. 아버지가 촌장님께 먼저 가 보라고 하셔서요.'},
-  {who:'촌장',text:'…성녀님이라. 묻는 거야 말리지 않네. 다만 지금 이 마을엔 옛이야기를 할 여유가 없어.'},
-  {who:'촌장',text:'평원 짐승들이 길까지 내려오고 있네. 마차가 당한 건 자네도 겪었지.'},
-  {who:'촌장',text:'세 마리만 쫓아내 주게. 그러면 나도 아는 걸 말해 주지.'},
+  {who:'촌장',text:'엘레나 성녀님 말인가. 교회에서 사람을 보냈다는 얘긴 들었네. 그게 자네였군.'},
+  {who:'촌장',text:'묻는 건 얼마든지 답해 주겠네. 그 아이는 이 마을에 은혜가 많은 사람이야.'},
+  {who:'촌장',text:'다만 마을 일부터 좀 거들어 주게. 평원 짐승들이 길까지 내려와서, 자네가 탄 마차도 당했다지.'},
+  {who:'촌장',text:'늑대 둘하고 여우 하나만 쫓아내 주게. 돌아오면 내가 아는 건 다 말해 주지.'},
  ],
+
  'chief-report':[
-  {who:'촌장',text:'길이 좀 조용해졌군. 고맙네. 약속은 약속이니 말하지.'},
-  {who:'촌장',text:'성녀님은 요아힘이라는 젊은이와 가까웠네. 둘이 늘 같이 다녔지.'},
-  {who:'촌장',text:'요아힘이 죽고 나서 성녀님이 사라졌네. 내가 아는 건 거기까지야.'},
-  {who:'나',text:'그게 다예요? 그날 무슨 일이 있었는지는요?'},
-  {who:'촌장',text:'…모른다고 했네. 이만 가 보게.'},
-  {who:'나',text:'(뭔가 숨기는 눈치야. 아버지께 다시 여쭤봐야겠어.)'},
+  {who:'촌장',text:'길이 한결 조용해졌군. 고맙네. 약속대로 말하지.'},
+  {who:'촌장',text:'성녀님은 요아힘이라는 젊은이와 가까웠네. 자네 아버지 제자였고, 우리 마을 수비대장이었지.'},
+  {who:'촌장',text:'검이라면 이 마을에서 그 아이를 당할 사람이 없었네. 그래서 내가 목책 지휘를 그 아이에게 맡겼어.'},
+  {who:'촌장',text:'그날 고블린 무리가 목책으로 몰려왔네. 요아힘이 막다가 쓰러졌고, 성녀님은 그 곁을 떠나지 못했지.'},
+  {who:'촌장',text:'그리고 며칠 뒤엔… 내 아들 할리안도 마물들에게 당했네. 시신조차 찾지 못했어.'},
+  {who:'나',text:'할리안까지요… 몰랐어요.'},
+  {who:'촌장',text:'성녀님이 사라진 건 그 뒤일세. 어디로 갔는지는 아무도 모르네.'},
+  {who:'나',text:'요아힘은 어쩌다 쓰러진 거예요? 그렇게 강한 사람이었다면서요.'},
+  {who:'촌장',text:'…나는 목책 위에 있지 않았네. 본 사람한테 듣는 게 낫겠지. 오늘은 여기까지 하세.'},
+  {who:'나',text:'(요아힘 얘기만 나오면 말끝이 흐려지셔. 아버지께 다시 여쭤봐야겠어.)'},
  ],
- 'raid-start':[
-  {who:'제프리',text:'누나, 고블린이에요! 목책 쪽으로 몰려와요!'},
-  {who:'나',text:'(마을 안으로 들이면 안 돼.)'},
- ],
- 'youth-goblin':[
-  {who:'제프리',text:'막았다… 누나, 저것들 그냥 고블린이 아니에요. 덩치 큰 놈이 뒤에서 지휘하는 걸 봤어요.'},
-  {who:'제프리',text:'홉고블린이요. 요아힘 형이 마지막으로 나가던 날도 숲에서 그놈 얘기를 했었어요.'},
-  {who:'제프리',text:'형은 곰한테 죽은 게 아니에요. 숲에… 마물의 숲에 뭔가 있어요.'},
-  {who:'나',text:'(보랏빛 쇠붙이, 홉고블린, 그리고 숲. 성녀가 사라진 곳도 그쪽이겠지.)'},
- ],
+
  'driver-alpha':[
   {who:'마부',text:'오, 왔구나! 덕분에 마차 수리가 다 끝났다. 언덕의 곰도 네가 잡았다면서?'},
   {who:'마부',text:'그런데 큰일이다. 초원 한복판에 우두머리 늑대가 무리를 끌고 나타났어. 덩치가 곰만 하더구나.'},
   {who:'마부',text:'그놈이 무리를 끌고 다니는 한 마차는 한 발짝도 못 움직인다. 미안하다만 부탁 좀 하자.'},
   {who:'나',text:'(무리를 이끄는 놈이라… 짐승들이 사나워진 이유도 거기 있을지 몰라.)'},
  ],
- 'alpha-start':[
-  {who:'나',text:'(저 눈빛… 곰 목에 박혀 있던 것과 같은 보랏빛이야.)'},
- ],
  'forest-camp':[
   {who:'나',text:'(나무 사이로 연기가 올라와. 고블린 야영지야.)'},
   {who:'나',text:'(목책을 넘던 놈들도 여기서 왔겠지.)'},
  ],
- // After M08 (2026-11-30, user): the chief hears what Elena said of Halian. He had been told the
- // monsters took him; the note in Halian's armour (M07, "목책 지휘는 요아힘에게 맡긴다") is his own.
+ // After M08 (2026-11-30, user; rewritten 2026-12-04 from the user's brief above chief-request): the chief hears what
+ // Elena said of Halian and stops pretending. The note in Halian's armour (M07, "목책 지휘는 요아힘에게 맡긴다") is his own.
  // The truth of that day stays for Elena's journal (chapter 2).
  'chief-ghoul':[
   {who:'촌장',text:'…돌아왔군. 성녀님은 찾았나.'},
-  {who:'나',text:'찾았어요. 하지만 다른 사람이 데려갔어요. 그보다… 할리안 얘기를 들었어요.'},
-  {who:'나',text:'성녀님이 그랬어요. 할리안을 구울 전사로 만들었다고요. 동굴에는 정말 구울 전사들이 있었어요.'},
-  {who:'촌장',text:'…뭐라고? 그럴 리가. 그 아이는 마물들이 끌고 간 거야. 다들 그렇게 말했네.'},
-  {who:'촌장',text:'…아니, 알고 있었는지도 모르지. 목책을 요아힘에게 맡긴 날부터 그 아이 눈빛이 달라졌으니까.'},
-  {who:'촌장',text:'자네를 탓하진 않겠네. 다만… 오늘은 혼자 있게 해 주게.'},
-  {who:'나',text:'(촌장님도 무언가를 알고 있었어. 그날의 일은 성녀님이 남긴 기록에 있을지도 몰라.)'},
+  {who:'나',text:'찾았어요. 하지만 비비앙이라는 여자가 데려갔어요. 그리고… 할리안 얘기를 들었어요.'},
+  {who:'나',text:'성녀님이 할리안을 구울 전사로 만들었다고 했어요. 동굴에는 정말 구울 전사들이 있었어요.'},
+  {who:'촌장',text:'…구울이라니. 그 아이는 마물들이 끌고 간 거야. 다들 그렇게…'},
+  {who:'촌장',text:'……아니. 이제 그만두세. 남은 게 나 하나뿐인데, 누굴 더 속이겠나.'},
+  {who:'촌장',text:'목책 지휘를 요아힘에게 맡긴 날부터 그 아이가 달라졌네. 나를 보는 눈에는 원망이 가득했지.'},
+  {who:'촌장',text:'요아힘을 볼 때는 살기가 비쳤고, 성녀님을 보는 눈빛은… 아비로서 입에 담기도 부끄러운 것이었네.'},
+  {who:'촌장',text:'다 보고 있었네. 보면서도 모른 척했어. 어릴 적 그 총명하고 겁 없던 아이가 아직 그 안에 있다고 믿고 싶어서.'},
+  {who:'촌장',text:'요아힘이 고블린 몇 마리에 그렇게 쓰러질 사람이 아니란 것도, 나는 누구보다 잘 알았네. 그런데도 묻지 않았어. 답이 무서워서.'},
+  {who:'촌장',text:'그 아이마저 끌려가던 날, 다 내려놓고 싶었네. 그런데 나만 보고 버티는 사람들이 있어서… 그것도 못 했지.'},
+  {who:'촌장',text:'그 아이를 그렇게 키운 건 나일세. 요아힘도, 성녀님도… 내 아들이 아니라, 모른 척한 내가 그렇게 만든 거야.'},
+  {who:'나',text:'촌장님 혼자 짊어질 일은 아니에요. 그날 무슨 일이 있었는지는 아직 아무도 몰라요.'},
+  {who:'촌장',text:'…고맙네. 하지만 오늘은 혼자 있게 해 주게. 그래도 그 아이를 위해 울어 줄 사람은 이 아비 하나뿐이니.'},
+  {who:'나',text:'(그날의 진실은 성녀님이 남긴 기록에 있을지도 몰라.)'},
  ],
+
  // After M08 (2026-11-29): Elena was not killed; Vivian took her and the shrouded Joachim.
  'inn-ending':[
   {who:'여관 주인',text:'…돌아왔구나. 얼굴 보니 찾긴 찾은 모양이다.'},
@@ -164,7 +173,7 @@ export const DIALOGUES=Object.freeze({
   {who:'촌장',text:'목책 고칠 일손이 모자라네. 힘쓸 사람이면 언제든 환영일세.'},
  ],
  'elder-idle':[
-  {who:'노년 여성',text:'목책 밖은 요즘 해만 지면 무섭다우. 일찍 들어오너라.'},
+  {who:'할머니',text:'목책 밖은 요즘 해만 지면 무섭다우. 일찍 들어오너라.'},
  ],
  'smith-idle':[
   {who:'대장장이',text:'날 상했으면 가져와라. 쇠는 거짓말 안 한다.'},
@@ -197,9 +206,9 @@ export const DIALOGUES=Object.freeze({
   {who:'촌장',text:'평안할 틈이 있었겠나. 마을 사정이 좋지 않네. …그래도 잘 왔네.'},
  ],
  'elder-greet':[
-  {who:'노년 여성',text:'아이고, 이게 누구야! 삼 년 만에 키만 훌쩍 커서 왔구먼. 밥은 먹었니?'},
+  {who:'할머니',text:'아이고, 이게 누구야! 삼 년 만에 키만 훌쩍 커서 왔구먼. 밥은 먹었니?'},
   {who:'나',text:'할머니도 참. 오자마자 밥 얘기부터 하세요.'},
-  {who:'노년 여성',text:'밥 얘기 말고 할 얘기가 뭐 있누. 그 먼 데서 몸 성히 왔으면 됐지. 배부터 채워라.'},
+  {who:'할머니',text:'밥 얘기 말고 할 얘기가 뭐 있누. 그 먼 데서 몸 성히 왔으면 됐지. 배부터 채워라.'},
  ],
  'herbalist-greet':[
   {who:'약초사',text:'어머, 돌아오셨네요! 삼 년 만이죠? 몰라볼 뻔했어요.'},
@@ -284,17 +293,17 @@ export const DIALOGUES=Object.freeze({
   {who:'약초사',text:'그때 더 여쭤볼걸… 가끔 그 생각을 해요.'},
  ],
  'elder-errand':[
-  {who:'노년 여성',text:'얘야, 이 빈 광주리 좀 들어 주라. 짐승들이 밭을 헤집는 통에 곳간이 텅 비었지 뭐유.'},
-  {who:'노년 여성',text:'멧돼지 고기 한 덩이만 구해 오면 오늘 저녁 국을 끓여 주마. 너도 먹고 가고.'},
+  {who:'할머니',text:'얘야, 이 빈 광주리 좀 들어 주라. 짐승들이 밭을 헤집는 통에 곳간이 텅 비었지 뭐유.'},
+  {who:'할머니',text:'멧돼지 고기 한 덩이만 구해 오면 오늘 저녁 국을 끓여 주마. 너도 먹고 가고.'},
   {who:'나',text:'대평원에 멧돼지가 다니던데. 잡아서 가져올게요.'},
  ],
  'elder-errand-wait':[
-  {who:'노년 여성',text:'멧돼지 고기 한 덩이면 된다우. 대평원 풀숲에 멧돼지가 다니지.'},
+  {who:'할머니',text:'멧돼지 고기 한 덩이면 된다우. 대평원 풀숲에 멧돼지가 다니지.'},
  ],
  'elder-errand-done':[
-  {who:'노년 여성',text:'아이고, 실하기도 하지. 국 끓이는 동안 앉아 있거라.'},
-  {who:'노년 여성',text:'…엘레나도 여기 앉아서 국을 먹곤 했지. 마지막엔 숟가락만 들고 한참 창밖을 보더라. 무슨 생각을 했는지는 나도 모르우.'},
-  {who:'노년 여성',text:'받기만 하고 물어보질 못했구먼. 넌 꼭 물어보고 다녀라.'},
+  {who:'할머니',text:'아이고, 실하기도 하지. 국 끓이는 동안 앉아 있거라.'},
+  {who:'할머니',text:'…엘레나도 여기 앉아서 국을 먹곤 했지. 마지막엔 숟가락만 들고 한참 창밖을 보더라. 무슨 생각을 했는지는 나도 모르우.'},
+  {who:'할머니',text:'받기만 하고 물어보질 못했구먼. 넌 꼭 물어보고 다녀라.'},
  ],
  'smith-errand':[
   {who:'대장장이',text:'곰하고 붙었다며. 날 좀 보자. …이가 나갔구나.'},
@@ -338,7 +347,7 @@ export const DIALOGUES=Object.freeze({
   {who:'나',text:'(삼 년 만이네. 목책도, 여관 불빛도 그대로야.)'},
  ],
  'inn-greet':[
-  {who:'여관 주인',text:'…이게 누구야. 문소리가 낯익다 했더니.'},
+  {who:'여관 주인',text:'…왔구나. 제프리 녀석이 아침부터 문 앞을 들락거리더니.'},
   {who:'여관 주인',text:'삼 년이다. 편지 한 장 없이 삼 년. 살아는 있었구나.'},
   {who:'나',text:'용병단 일이 바빠서요. 아주머니는 그대로시네요.'},
   {who:'여관 주인',text:'나야 늘 이 자리지. 앉아라, 따뜻한 거 한 잔 내주마.'},
@@ -347,7 +356,7 @@ export const DIALOGUES=Object.freeze({
   {who:'여관 주인',text:'왔냐. 쉬어 갈 거냐, 할 얘기가 있냐?'},
  ],
  'instructor-greet':[
-  {who:'양아버지',text:'문밖에서 네 발소리가 들리더구나. 삼 년이 지났는데도 오른발을 조금 끄는 건 그대로구나.'},
+  {who:'양아버지',text:'멀리서부터 네 발소리가 들리더구나. 삼 년이 지났는데도 오른발을 조금 끄는 건 그대로구나.'},
   {who:'나',text:'그걸 듣고 저인 줄 아셨어요?'},
   {who:'양아버지',text:'그 발걸음을 누가 가르쳤는데. …얼굴 좀 보자. 많이 탔구나. 어디 다친 데는 없고?'},
   {who:'나',text:'멀쩡해요. 아버지야말로 다리는 좀 어떠세요?'},
@@ -384,6 +393,7 @@ export const DIALOGUES=Object.freeze({
   {who:'제프리',text:'그런데 형이 이상했어요. 무언가에 마비된 것처럼 몸이 굼떴어요. 그러다 고블린들한테 치명상을 입고…'},
   {who:'제프리',text:'성녀님이 형을 한참 끌어안고 울면서 회복 기도를 올렸어요. 하지만 형은 이미 숨이 멎어 있었어요.'},
   {who:'제프리',text:'그리고… 성녀님이 갑자기 격분해서 촌장님 아들, 할리안 형한테 달려들려다가 멈췄어요. 그런 성녀님은 처음 봤어요.'},
+  {who:'나',text:'(손을 뻗어도 닿지 않던 그 꿈… 설마, 그게 요아힘이었을까.)'},
   {who:'나',text:'(마비된 것 같은 굼뜬 움직임… 짐작 가는 곳이 있어. 약초사에게 물어보자.)'},
  ],
  'herbalist-poison':[
@@ -395,14 +405,17 @@ export const DIALOGUES=Object.freeze({
   {who:'나',text:'(촌장님께 직접 여쭤봐야겠어.)'},
  ],
  'chief-halian':[
-  {who:'나',text:'촌장님. 그날 성녀님이 할리안에게 달려들려 했다고 들었어요. 무슨 일이 있었던 거예요?'},
-  {who:'촌장',text:'…누구한테 들었나. 제프리 녀석인가.'},
-  {who:'촌장',text:'나도 피해자일세. 그 싸움 며칠 뒤, 마물들이 다시 내려와 내 아들을 데려갔어. 시신조차 찾지 못했네.'},
-  {who:'촌장',text:'그런데 자네는 지금… 내 아들이 요아힘을 죽인 범인이라고 말하고 싶은 건가.'},
-  {who:'나',text:'…그런 말은 하지 않았어요.'},
-  {who:'촌장',text:'그럼 이 얘기는 여기서 끝내세. 돌아가게.'},
-  {who:'나',text:'(의심은 가는데 증거가 없어. 고블린들이 내려온 곳, 마물의 숲을 조사해 보자.)'},
+  {who:'나',text:'촌장님. 그날 요아힘이 마비된 것처럼 몸이 굼떴대요. 약초사는 마비독 같다고 했고요.'},
+  {who:'나',text:'그리고 성녀님이 할리안에게 달려들려 했다고 들었어요. 무슨 일이 있었던 거예요?'},
+  {who:'촌장',text:'…제프리 녀석이군. 그 아이가 무얼 봤든, 그건 슬픔에 눈이 먼 사람이 한 일일세.'},
+  {who:'촌장',text:'마비독? 고블린이 독을 쓴다는 건 이 마을 사람이면 다 아네. 그게 내 아들과 무슨 상관인가.'},
+  {who:'나',text:'상관이 있다고 하진 않았어요. 그날 일을 알고 싶을 뿐이에요.'},
+  {who:'촌장',text:'자네가 묻는 건 그날 일이 아니야. 내 아들이지.'},
+  {who:'촌장',text:'할리안은 마을을 지키다 마물에게 끌려갔네. 시신도 못 찾은 아이를… 이제 와서 죄인으로 만들 셈인가.'},
+  {who:'촌장',text:'…그만 가 보게. 오늘은 더 할 말이 없네.'},
+  {who:'나',text:'(손이 떨리고 계셨어. 무언가 알고 계신 거야. 고블린들이 내려온 곳, 마물의 숲부터 살펴보자.)'},
  ],
+
  'clue-poison':[
   {who:'나',text:'(고블린들이 두고 간 작은 약병이야. 바닥에 끈적한 게 말라붙어 있어.)'},
   {who:'나',text:'(무기에 바르는 거겠지. 약초사가 말한 마비독이 이건가.)'},
@@ -434,9 +447,9 @@ export const DIALOGUES=Object.freeze({
   {who:'엘레나',text:'아니야… 이것도 아니야. 아무리 실험해도 방법이 보이지 않아.'},
   {who:'엘레나',text:'난 요아힘을 좀비나 구울처럼 일으켜 세우고 싶은 게 아니야. 정말로 그를 되돌리고 싶은 거야.'},
   {who:'나',text:'성녀 엘레나님? 교회에서 당신을 찾고 있어요. 저와 함께 마을로 돌아가요.'},
-  {who:'엘레나',text:'내게서 여신님을 빼앗아 간 찌꺼기 같은 할리안처럼… 구울 전사 따위로 만들고 싶은 게 아니라고!'},
+  {who:'엘레나',text:'내게서 그 사람을 빼앗아 간 찌꺼기 같은 할리안처럼… 구울 전사 따위로 만들고 싶은 게 아니라고!'},
   {who:'나',text:'할리안이… 구울이 됐다고요? 무슨 말이에요?'},
-  {who:'엘레나',text:'…누구야. 그 사람 곁에는 아무도 못 가.'},
+  {who:'엘레나',text:'…너, 아직도 거기 있었어? 그 사람 곁에는 아무도 못 가.'},
  ],
  'elena-half':[
   {who:'엘레나',text:'돌려줘… 그 사람을 돌려줘!'},
@@ -457,7 +470,7 @@ export const DIALOGUES=Object.freeze({
  ],
  'elena-shroud':[
   {who:'나',text:'(천에 싸인 사람이야. 얼굴은 보이지 않아.)'},
-  {who:'나',text:'(막아야 해… 아니, 마력이 너무 불안정해. 지금 베면 성녀님까지 휩쓸려. 통로부터 막자.)'},
+  {who:'나',text:'(막아야 해… 아니, 마력이 너무 불안정해. 지금 베면 성녀님까지 휩쓸려. 손을 쓸 수가 없어.)'},
   {who:'비비앙',text:'이 인과율에 엮이다니. 너도 참 안됐구나.'},
  ],
  'elena-gone':[
@@ -479,6 +492,7 @@ export const DIALOGUES=Object.freeze({
   {who:'제프리',text:'숲 마물들이 대평원까지 내려온 것도 그 마녀 때문이 아닐까 싶어요.'},
   {who:'제프리',text:'누나, 그 동굴은 혼자 가기엔 너무 위험해요. 가지 마세요.'},
   {who:'나',text:'(요아힘의 죽음, 사라진 성녀, 할리안의 검… 모든 실마리가 그 마녀를 가리켜. 확인해야 해.)'},
+  {who:'나',text:'금방 돌아올게. 여기서 기다려.'},
  ],
  'driver-alpha-wait':[
   {who:'마부',text:'우두머리 늑대는 초원 한가운데를 돌아다닌다. 무리째 덤비니 조심하거라.'},
@@ -508,7 +522,7 @@ export const QUESTS=Object.freeze([
   {id:'jeffrey',text:'정문 목탑의 제프리와 인사하기',type:'talk',targets:['youth'],dialogues:{youth:'jeffrey-gate'}},
   {id:'inn',text:'여관 주인과 이야기하기',type:'talk',targets:['innkeeper'],dialogues:{innkeeper:'inn-arrive'}},
  ]},
- {id:'M10',reward:{gold:10},title:'양아버지의 집',steps:[
+ {id:'M10',reward:{gold:10},title:'양아버지',steps:[
   {id:'father',text:'양아버지 찾아뵙기',type:'talk',targets:['foster-father'],dialogues:{'foster-father':'instructor-call'}},
  ]},
  {id:'M03',reward:{gold:60,potions:1},title:'마을의 부탁',steps:[
@@ -526,7 +540,7 @@ export const QUESTS=Object.freeze([
   {id:'bear',text:'평원 언덕의 곰 쓰러뜨리기',type:'defeat',kind:'bear',count:1,map:'great-plains',at:{x:-25,z:-16,radius:15},tune:{hp:580,damage:.6,rest:.75,telegraph:.3},intro:'bear-start',arrival:'대평원의 곰이 모습을 드러냈다'},
   {id:'report',text:'제프리에게 알리기',type:'talk',targets:['youth'],turnIn:true,dialogues:{youth:'jeffrey-truth'}},
  ]},
- {id:'M11',reward:{gold:40},title:'마비된 듯한 움직임',steps:[
+ {id:'M11',reward:{gold:40},title:'굳어 버린 몸',steps:[
   {id:'herbalist',text:'약초사에게 묻기',type:'talk',targets:['herbalist'],dialogues:{herbalist:'herbalist-poison'}},
   {id:'chief',text:'촌장에게 할리안의 일 묻기',type:'talk',targets:['chief'],turnIn:true,dialogues:{chief:'chief-halian'}},
  ]},
@@ -636,7 +650,7 @@ export const COMBAT_HINTS=Object.freeze([
 export const TIPS=Object.freeze([
  {id:'guide',when:'guide-shown',title:'길잡이 빛',keys:'빛무리가 갈 곳으로 먼저 날아갑니다.',touch:'빛무리가 갈 곳으로 먼저 날아갑니다.',text:'길을 모를 땐 빛을 따라가세요.'},
  {id:'potion',combat:true,when:'low-hp',title:'물약',target:'#potion-button',keys:'숫자 1~4로 해당 슬롯의 물약을 사용합니다.',touch:'짧게 눌러 쓰고, 길게 눌러 종류를 고릅니다.',text:'가방에서 물약을 슬롯에 등록할 수 있습니다.'},
- {id:'boss',combat:true,when:'step:M04/bear',title:'큰 짐승',keys:'Shift 짧게 눌러 회피 · F 길게 눌러 방어',touch:'장화로 피하고 방패를 길게 눌러 막으세요.',text:'젖히면 강공격, 끝나면 반격하세요.'},
+ {id:'boss',combat:true,when:'step:M04/bear',title:'큰 짐승',keys:'Shift 짧게 눌러 회피 · F 길게 눌러 방어',touch:'장화로 피하고 방패를 길게 눌러 막으세요.',text:'크게 젖히면 강한 공격이 옵니다. 피한 뒤 반격하세요.'},
  {id:'talk',when:'near-npc',title:'대화',keys:'가까이에서 E 키로 말을 겁니다.',touch:'가까이 가면 뜨는 버튼으로 말을 겁니다.',text:'전투 중에는 대화할 수 없습니다.'},
  {id:'sprint',when:'step:M00/road',title:'질주',keys:'Shift를 길게 누르면 달립니다.',touch:'회피 버튼을 길게 누르면 달립니다.',text:'스태미나를 씁니다. 목표·지도를 따라가세요.'},
  {id:'stamina',combat:true,when:'low-stamina',title:'스태미나',keys:'노란 막대가 스태미나입니다.',touch:'노란 막대가 스태미나입니다.',text:'공격·회피·방패·질주에 쓰고, 멈추면 찹니다.'},
