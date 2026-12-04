@@ -11,7 +11,9 @@
 // strike under the first word, an echo that arrives before the words, one repeat, a 3 s hall and a breath of noise that
 // follows the voice. It is read after a skip too. Voice or dots is the player's choice (speech-mode.js): with dots nothing is fetched.
 // Files: src/v03/audio/voice (mono 32 kHz mp3, LAME V3 about 72 kbps; Japanese 574 KB → 315 KB). Only Japanese has a
-// recording now: another language is one more entry here. The file of the chosen language alone is fetched.
+// recording now: another language is one more entry here. One file is fetched: the chosen language's, or the
+// Japanese one for a language without a recording (2026-12-04, user: "언어 관계 없이 모든 언어에 일본어 음성"); the
+// captions stay in the chosen language and wait for the spoken line as they do in Japanese.
 // The lines were cut by the pauses in the recording and matched to the script in order (ja/01_player.txt, rows 2 to 9);
 // its first row ("…また、あの夢が来る。", the tap-to-begin sentence) is left out: that screen shows before sound is allowed.
 //
@@ -23,18 +25,22 @@ import {speechMode} from './speech-mode.js';
 export const PROLOGUE_VOICE=Object.freeze({
  ja:Object.freeze({url:new URL('./audio/voice/prologue-ja.mp3',import.meta.url).href,volume:1,lines:Object.freeze({'opening.intro.0':Object.freeze([0.2,1.91,1.91]),'opening.intro.1':Object.freeze([2.21,5.42,5.42]),'opening.0':Object.freeze([7.73,6.52,6.52]),'opening.1':Object.freeze([14.35,6.63,6.63]),'opening.2':Object.freeze([21.08,5.55,5.55]),'opening.3':Object.freeze([26.73,3.14,3.14]),'opening.4':Object.freeze([29.97,5.19,1.94])})}),
 });
+// The recording read under the captions of a language that has none of its own.
+export const PROLOGUE_VOICE_FALLBACK='ja';
 // A window opens 0.15 s before its first word; a line passed by a tap fades this long.
 export const VOICE_LEAD_S=.15,VOICE_FADE_S=.18;
 // api: the game's audio (decodeClip, playClip); lang(): the language now; enabled(): the player wants voices; now(): ms.
 export function createPrologueVoice({api,lang=language,enabled=()=>speechMode()==='voice',now=()=>globalThis.performance?.now?.()??Date.now()}={}){
  let buffer=null,held=null,loading=null,clip=null,endsAt=0,token=0;
- const pack=()=>enabled()?PROLOGUE_VOICE[lang()]??null:null;
- const ready=()=>!!buffer&&held===lang()&&enabled();
+ // The recording for the language now: its own, else the fallback's (held by that id, so ko → en keeps the buffer).
+ const voiceId=()=>PROLOGUE_VOICE[lang()]?lang():PROLOGUE_VOICE_FALLBACK;
+ const pack=()=>enabled()?PROLOGUE_VOICE[voiceId()]??null:null;
+ const ready=()=>!!buffer&&held===voiceId()&&enabled();
  return {
   get ready(){return ready();},
   // Fetches and decodes the chosen language's narration (false: it has none, or it could not be read). Safe to repeat.
   prepare(){
-   const id=lang(),entry=pack();
+   const id=voiceId(),entry=pack();
    if(!entry){this.release();return Promise.resolve(false);}
    if(buffer&&held===id)return Promise.resolve(true);
    if(loading?.id===id)return loading.promise;

@@ -93,12 +93,15 @@ test('leaving the dream ends the narration: cover stops it, cancel releases it',
  s.opening.cancel();assert.deepEqual(s.voice.calls.slice(-2).map(row=>row[0]),['stop','release']);
 });
 
-test('only a language with a recording is read; a line is a window of one decoded file',async()=>{
+test('a language without a recording is read in Japanese from one fetch; a line is a window of one decoded file',async()=>{
  let lang='ko',time=0;const asked=[],clips=[];
  const api={decodeClip:async url=>{asked.push(url);return {duration:31.5};},playClip:(buffer,options)=>{const clip={options,stopped:null,stop(fade){this.stopped=fade;}};clips.push(clip);return clip;}};
  const voice=createPrologueVoice({api,lang:()=>lang,now:()=>time});
- assert.equal(await voice.prepare(),false);assert.equal(voice.play('opening.0',.3),0);assert.equal(asked.length,0,'no file for Korean');
- lang='ja';const first=voice.prepare(),again=voice.prepare();assert.equal(first,again,'one fetch while it loads');assert.equal(await first,true);assert.deepEqual(asked,[PROLOGUE_VOICE.ja.url]);
+ // Korean has no recording: the Japanese one is fetched once and stays through a change to English and to Japanese.
+ const first=voice.prepare(),again=voice.prepare();assert.equal(first,again,'one fetch while it loads');assert.equal(await first,true);assert.deepEqual(asked,[PROLOGUE_VOICE.ja.url]);
+ assert.equal(voice.ready,true);assert.equal(voice.seconds('opening.0'),PROLOGUE_VOICE.ja.lines['opening.0'][1]);
+ for(const next of ['en','vi','zh','ja']){lang=next;assert.equal(voice.ready,true,next);assert.equal(await voice.prepare(),true);}
+ assert.equal(asked.length,1,'the same buffer for every language');
  const [offset,seconds]=PROLOGUE_VOICE.ja.lines['opening.0'];
  assert.equal(voice.seconds('opening.0'),seconds);assert.equal(voice.play('opening.0',.3),(.3+seconds)*1000);
  assert.deepEqual(clips[0].options,{kind:'sfx',volume:1,offset,duration:seconds,delay:.3});
@@ -106,7 +109,7 @@ test('only a language with a recording is read; a line is a window of one decode
  voice.stop();assert.equal(clips[0].stopped,VOICE_FADE_S);assert.equal(voice.leftMs(),0);
  voice.play('opening.1');voice.play('opening.2');assert.equal(clips[1].stopped,0,'a new line ends the one before at once');
  assert.equal(voice.play('opening.tapLead'),0,'no recording for the tap-to-begin sentence');
- lang='en';assert.equal(voice.play('opening.0'),0,'the language changed: nothing is read');assert.equal(await voice.prepare(),false);assert.equal(voice.ready,false);
+ lang='en';assert.equal(voice.play('opening.0'),(PROLOGUE_VOICE.ja.lines['opening.0'][2])*1000,'another language: the same recording');assert.equal(await voice.prepare(),true);assert.equal(voice.ready,true);
  lang='ja';assert.equal(await voice.prepare(),true);
  // The last words say less than their window lasts: what rings after them is not waited for, and release() lets it ring.
  const [,window4,said4]=PROLOGUE_VOICE.ja.lines['opening.4'];assert.ok(said4<window4-1);assert.equal(voice.play('opening.4',.3),(.3+said4)*1000);assert.equal(clips.at(-1).options.duration,window4);
