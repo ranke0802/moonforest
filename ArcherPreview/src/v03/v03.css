@@ -405,7 +405,7 @@ html[data-v03-vital] #player-hud[data-low=true] .v03-vital{box-shadow:0 0 0 1px 
 @keyframes v03-low{50%{box-shadow:0 0 0 1px #ff8a6a,0 0 10px #d0604a88,inset 0 1px 3px #000c}}
 /* Monster bars */
 .boss-hud[data-v03-vital] progress{display:none!important}
-/* U42: a foe's bar that would land on the hero's head is drawn above the head (boss-health-bar.js yieldToPlayer, class is-lifted); it no longer fades (2026-12-04). */
+/* A living foe's bar stays where it is at full strength; only a dead foe's bar fades with its body (2026-12-05). */
 #app>.boss-hud[data-hud="world"]{transition:opacity .15s ease}
 #app>.boss-hud[data-fading]{opacity:var(--corpse-opacity);transition:none}
 /* A foe's name and "격파" stay on one line over its bar (Astra 0020: "격 / 파" split on a goblin archer; U44: "회색 늑대 …" cut on touch). */
