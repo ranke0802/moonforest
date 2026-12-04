@@ -52,3 +52,27 @@ test('the graphics round trip is asked for only on request: by default no synchr
  probe.stop('quiet');assert.equal(calls,0);assert.ok(probe.report().rows.length>=1);assert.ok(probe.report().rows.every(row=>row[9]===null));
  assert.ok(readFileSync(new URL('../src/main.js',import.meta.url),'utf8').includes("sync:new URLSearchParams(location.search).get('titleprobe')==='1'"));
 });
+test('the loading probe: the same rows with the drawn count and the caller\'s own columns',()=>{
+ const f=fixture();let held=0;
+ const probe=createTitleProbe({scene:f.scene,engine:f.engine,now:f.now,note:'load',extraFields:['screen','heldFrames'],extra:()=>['title',held]});
+ // Ten frames, four of them drawn; six were held back.
+ for(let i=0;i<10;i++){probe.frame(8);if(i%3===0)f.drawn();else held++;f.advance(100);}
+ probe.frame(8);probe.stop('title');
+ const report=probe.report();assert.equal(report.note,'load');assert.deepEqual(report.fields,[...TITLE_PROBE_FIELDS,'screen','heldFrames']);
+ const row=Object.fromEntries(report.fields.map((name,i)=>[name,report.rows[0][i]]));
+ assert.equal(row.frames,11);assert.equal(row.drawn,4);assert.equal(row.screen,'title');assert.equal(row.heldFrames,6);
+ // A caller column that throws leaves nulls, never a lost row.
+ const broken=createTitleProbe({scene:{},engine:{},now:f.now,extraFields:['screen'],extra:()=>{throw new Error('no document');}});
+ broken.frame(1);f.advance(1200);broken.frame(1);assert.equal(broken.report().rows[0].at(-1),null);
+});
+test('wired: the loading probe runs from load:begin, hands over to the title probe and is in the trace; ?holdlogo=1 keeps the logo up',()=>{
+ const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),page=readFileSync(new URL('../moonforest-0.3.html',import.meta.url),'utf8');
+ assert.ok(main.includes("loadMark('load:begin');startLoadPhaseProbe();"));
+ assert.ok(main.includes("if(action==='start'){loadPhaseProbe?.stop('title');"));
+ assert.ok(main.includes("loadPhaseProbe?.stop('left');loadPhaseProbe=null;"));
+ assert.ok(main.includes("loadProbe:loadPhaseProbe?.report()??null"));
+ assert.ok(main.includes("if(at<world.coveredDraw.until){world.coveredDraw.held=(world.coveredDraw.held|0)+1;return;}"));
+ assert.ok(page.includes("const holdLogo=/[?&]holdlogo=1(?:&|$)/.test(location.search);"));
+ assert.ok(page.includes("if((intent||skipLogo)&&known&&!holdLogo){loadMark('splash:skipped');"));
+ assert.ok(page.includes("mark[0]==='load:complete'"));
+});

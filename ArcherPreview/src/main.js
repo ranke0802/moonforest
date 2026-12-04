@@ -286,6 +286,16 @@ let buttonSnapshot=[],nextButtonSnapshot=[],lastDisplayedSpeed=NaN;
 let simulateFrame=false,healthSnapshot,bossHealthBars,playerHealthBar,playerHead;
 let screenProjection;
 let reconcilePlayback=()=>{};
+// 0.3, first load of a page: one row a second from the start of loading to the title's world being ready
+// (title-probe.js; the title probe takes over there). Extra columns: which screen covers the game, whether
+// the logo layer is still up, the drawing size and the frames the covered load held back.
+let loadPhaseProbe=null,loadPhaseProbeStarted=false,loadPhaseHeld=0;
+function startLoadPhaseProbe(){
+  if(loadPhaseProbeStarted||!versionRoute.edition||!globalThis.__moonforestLoadMark||!world?.scene)return;loadPhaseProbeStarted=true;loadPhaseHeld=world.coveredDraw?.held|0;
+  loadPhaseProbe=createTitleProbe({scene:world.scene,engine,maxRows:150,note:'One row a second while the first load runs, from load:begin to title:world-ready. Times in ms; work and render are means over all frames of the row, drawn is how many of them drew the scene.',
+    extraFields:['screen','logoUp','renderWidth','renderHeight','heldFrames'],
+    extra:()=>{const held=world.coveredDraw?.held|0,since=held-loadPhaseHeld;loadPhaseHeld=held;return [document.documentElement.dataset.v03Screen??null,document.getElementById('v03-splash')?1:0,engine.getRenderWidth(),engine.getRenderHeight(),since];}});
+}
 let contextRecovery;
 let frameFailure=null;
 function assertFrameHealthy(){
@@ -992,7 +1002,7 @@ async function loadCharacter() {
   world.chapterResidents?.leave();world.riding?.leave();
   world.developmentActors?.leaveMap();world.authoredMonsters?.leaveMap();world.developmentActorEditor?.leaveMap();world.npcWorld?.leaveMap();
   frameFailure=null;if(frameLoop){frameLoop.failed=false;frameLoop.loadingFailed=false;}
-  loadDiagnostics.begin(isCave()?'마녀의 동굴':isPlains()?'대평원':isForest()?'마물의 숲':isVillage()?'마을':'캐릭터');loadMark('load:begin');
+  loadDiagnostics.begin(isCave()?'마녀의 동굴':isPlains()?'대평원':isForest()?'마물의 숲':isVillage()?'마을':'캐릭터');loadMark('load:begin');startLoadPhaseProbe();
   loadingAsset = true; ready = false;staminaNoticeAnchor.reset();staminaFeedback.reset(controller);audio.stopAll();actionAudio.reset();updateButtons();
   boss?.combat?.passiveRecovery?.reset();
   const arrival=consumeTravel(travelStorage,character);
@@ -1358,7 +1368,7 @@ function render(dt) {
   if(!simulateFrame){world.plainsDecor?.updateLeaves(0,null,false);world.sceneryStrikes?.clear();}
   if(!simulateFrame||!ready||loadingAsset||mapTransition?.busy)boss?.combat?.passiveRecovery?.reset();
   if(!simulateFrame&&world.v03?.stageHidden&&(coveredFrames=(coveredFrames+1)%12)!==0)return;
-  if(world.coveredDraw&&loadingAsset&&!ready){const at=performance.now();if(at<world.coveredDraw.until)return;world.coveredDraw.start=at;}
+  if(world.coveredDraw&&loadingAsset&&!ready){const at=performance.now();if(at<world.coveredDraw.until){world.coveredDraw.held=(world.coveredDraw.held|0)+1;return;}world.coveredDraw.start=at;}
   if(!simulateFrame){syncCameraFocus(0);world.caveCamera?.beginFrame();syncCaveFog();world.scene.render(!world.caveCamera?.applied);screenProjection.beginFrame();updateStaminaNotice();updateHealthBars();goldLootView.project(screenProjection);world.caveCamera?.endFrame();return;}
   const framePreludeStart=frameDiagnostics.mark();
   elapsed += dt;
@@ -1959,7 +1969,7 @@ try {
   world.scene.onDisposeObservable.addOnce(()=>minimapTravel?.dispose());
   bindMapPortal();
   frameLoop=new FrameLoop(engine,dt=>{
-    world.loadProbe?.frame(frameLoop.workMs??0);
+    world.loadProbe?.frame(frameLoop.workMs??0);loadPhaseProbe?.frame(frameLoop.workMs??0);
     // Resize/context callbacks can request an isolated frame while the gameplay loop is paused.
     if(characterMenuOpening||characterMenu?.open)return;
     const firstCollectedFrame=frameDiagnostics.beginFrame((ready||!!world.toolLease?.active)&&!loadingAsset&&frameLoop.running,engine.maxFPS);
@@ -2424,11 +2434,11 @@ try {
       // Load trace (v03/load-trace.js): what the first load used, read when the menu appears or the file is asked for.
       // The black title's own measurements (v03/title-probe.js): first title of a page only, while the load trace still runs.
       titleProbe:(action,reason)=>{
-        if(action==='start'){if(!world.loadProbe&&globalThis.__moonforestLoadMark)world.loadProbe=createTitleProbe({scene:world.scene,engine,sync:new URLSearchParams(location.search).get('titleprobe')==='1',pending:()=>[world.environment?.geometryPending??0,world.environment?.highTexturePending??0]});}
+        if(action==='start'){loadPhaseProbe?.stop('title');if(!world.loadProbe&&globalThis.__moonforestLoadMark)world.loadProbe=createTitleProbe({scene:world.scene,engine,sync:new URLSearchParams(location.search).get('titleprobe')==='1',pending:()=>[world.environment?.geometryPending??0,world.environment?.highTexturePending??0]});}
         else if(action==='stop')world.loadProbe?.stop(reason);
-        else{world.loadProbe?.stop();world.loadProbe=null;}
+        else{world.loadProbe?.stop();world.loadProbe=null;loadPhaseProbe?.stop('left');loadPhaseProbe=null;}
       },
-      loadTraceContext:()=>({titleProbe:world.loadProbe?.report()??null,load:loadDiagnostics.snapshot(),downloads:recentResourceDownloadStats(),manifestReads:{...manifestReadStats},graphics:engine?readRendererInfo(engine):null,gpuTier,
+      loadTraceContext:()=>({titleProbe:world.loadProbe?.report()??null,loadProbe:loadPhaseProbe?.report()??null,load:loadDiagnostics.snapshot(),downloads:recentResourceDownloadStats(),manifestReads:{...manifestReadStats},graphics:engine?readRendererInfo(engine):null,gpuTier,
         webgl:engine?.webGLVersion??null,parallelShaderCompile:!!engine?.getCaps?.().parallelShaderCompile,antialias:engine?.getCreationOptions?.().antialias??null,
         playerTextures:playerTextureSelection,renderResolution:renderResolution(),longTasks:longTaskLog?.snapshot()??null,preparedShaders:engine?inspectPreparedEffects(engine):null,
         compiledShaders:Object.keys(engine?._compiledEffects??{}).length,textureMemory:estimateTextureMemory(engine),ktxWorker:inspectKtxWorkerPool(),meshoptWorker:inspectMeshoptWorkerPool(),

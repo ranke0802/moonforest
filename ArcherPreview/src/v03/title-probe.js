@@ -11,14 +11,17 @@
 // 575d817c, 2026-12-04: 3.8 s of an 8.7 s first title, 2.3 s of 5.5 s on the next visit), so it is off by default.
 // Lifetime: main.js creates it when the title's world is ready (first title of a page only) and drops
 // it when the menu is shown or the title is left; stop() removes the observers.
-export const TITLE_PROBE_FIELDS=Object.freeze(['atMs','frames','workMs','workMaxMs','renderMs','renderMaxMs','chooseMs','targetsMs','drawMs','gpuSyncMs','shaders','shadersPending','geometryPending','texturePending']);
+export const TITLE_PROBE_FIELDS=Object.freeze(['atMs','frames','workMs','workMaxMs','renderMs','renderMaxMs','chooseMs','targetsMs','drawMs','gpuSyncMs','shaders','shadersPending','geometryPending','texturePending','drawn']);
 const round=value=>Math.round(value*10)/10;
-export function createTitleProbe({scene,engine,now=()=>performance.now(),pending=null,everyMs=1000,maxRows=90,sync=false}={}){
+// drawn: scene renders in the row (a covered load holds some frames back, so it can be below frames).
+// extra/extraFields (the loading probe): more columns a caller reads once a row; note replaces the report's note.
+export function createTitleProbe({scene,engine,now=()=>performance.now(),pending=null,everyMs=1000,maxRows=90,sync=false,extra=null,extraFields=null,note=null}={}){
  const started=now(),rows=[],held=[];
- let last=started,frames=0,work=0,workMax=0,render=0,renderMax=0,choose=0,targets=0,draw=0,at=0,part=0,stopped=false,reason=null,total=0;
+ let last=started,frames=0,work=0,workMax=0,render=0,renderMax=0,choose=0,targets=0,draw=0,drawn=0,at=0,part=0,stopped=false,reason=null,total=0;
+ const fields=extraFields?.length?Object.freeze([...TITLE_PROBE_FIELDS,...extraFields]):TITLE_PROBE_FIELDS;
  const watch=(observable,fn)=>{const observer=observable?.add?.(fn);if(observer)held.push([observable,observer]);};
  watch(scene?.onBeforeRenderObservable,()=>{at=now();});
- watch(scene?.onAfterRenderObservable,()=>{if(!at)return;const ms=now()-at;at=0;render+=ms;if(ms>renderMax)renderMax=ms;});
+ watch(scene?.onAfterRenderObservable,()=>{if(!at)return;const ms=now()-at;at=0;drawn++;render+=ms;if(ms>renderMax)renderMax=ms;});
  const span=(before,after,add)=>{watch(before,()=>{part=now();});watch(after,()=>{if(part){add(now()-part);part=0;}});};
  span(scene?.onBeforeActiveMeshesEvaluationObservable,scene?.onAfterActiveMeshesEvaluationObservable,ms=>{choose+=ms;});
  span(scene?.onBeforeRenderTargetsRenderObservable,scene?.onAfterRenderTargetsRenderObservable,ms=>{targets+=ms;});
@@ -30,8 +33,10 @@ export function createTitleProbe({scene,engine,now=()=>performance.now(),pending
   let shaders=null,unready=null;
   try{const effects=engine?._compiledEffects;if(effects){shaders=0;unready=0;for(const key in effects){shaders++;if(!effects[key]?._isReady)unready++;}}}catch{shaders=unready=null;}
   let geometry=null,texture=null;try{const left=pending?.();if(left){geometry=left[0]??null;texture=left[1]??null;}}catch{geometry=texture=null;}
-  rows.push([Math.round(time),frames,round(work/frames),round(workMax),round(render/frames),round(renderMax),round(choose/frames),round(targets/frames),round(draw/frames),waited,shaders,unready,geometry,texture]);
-  frames=0;work=workMax=render=renderMax=choose=targets=draw=0;last=time;
+  const line=[Math.round(time),frames,round(work/frames),round(workMax),round(render/frames),round(renderMax),round(choose/frames),round(targets/frames),round(draw/frames),waited,shaders,unready,geometry,texture,drawn];
+  if(extra&&extraFields?.length){let more=null;try{more=extra();}catch{more=null;}for(let i=0;i<extraFields.length;i++)line.push(more?.[i]??null);}
+  rows.push(line);
+  frames=0;work=workMax=render=renderMax=choose=targets=draw=drawn=0;last=time;
  }
  return {
   get active(){return !stopped;},
@@ -45,6 +50,6 @@ export function createTitleProbe({scene,engine,now=()=>performance.now(),pending
    if(stopped)return;row(now());stopped=true;reason=why;
    for(const [observable,observer]of held.splice(0))observable.remove(observer);
   },
-  report(){return {note:'One row a second on the black title, from the world being ready to the menu. Times in ms; work and render are means per frame, gpuSyncMs is one synchronous round trip to the graphics process (only with ?titleprobe=1; the call itself waits that long).',fields:TITLE_PROBE_FIELDS,startedMs:Math.round(started),frames:total,reason,rows:rows.slice()};},
+  report(){return {note:note??'One row a second on the black title, from the world being ready to the menu. Times in ms; work and render are means per frame, gpuSyncMs is one synchronous round trip to the graphics process (only with ?titleprobe=1; the call itself waits that long).',fields,startedMs:Math.round(started),frames:total,reason,rows:rows.slice()};},
  };
 }
