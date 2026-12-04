@@ -167,7 +167,9 @@ export function createTownTreasure({root,world,economy,canInteract,player,sound,
   collectGold(amount){if(world.v03?.playing&&amount>0)pickup.show({gold:amount});},
   // A quest or errand reward, as one row with the pickups (story.js announceReward).
   noticeReward(text){return !!world.v03?.playing&&pickup.reward(text);},
-  defeat(event,experience=0){if(!world.v03?.playing||!event?.position)return false;const rewards=monsterRewards(event.kind);
+  defeat(event,experience=0){if(!world.v03?.playing||!event?.position)return false;
+   // Quest finds first (story.js questDrops: only while that step is open), then the kind's own loot.
+   const quest=world.v03.questDrops?.(event)??null,rewards=quest?{...quest,...monsterRewards(event.kind)}:monsterRewards(event.kind);
    if(!Object.keys(rewards).length)return false;
    // The witch's last fall (2026-12-02, user: the boss's rewards shown together when she is cleared): her
    // loot goes straight into the bag (as when the field is at its pickup cap) and the boss-clear banner

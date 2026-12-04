@@ -96,7 +96,7 @@ export default {
   'item.alpha-wolf-fang':'우두머리 늑대의 송곳니','item.alpha-fang-blade':'우두머리 송곳니검',
   'item.light-chain':'빛의 사슬','item.usage.light-chain':'방패 자리에 착용합니다. F 또는 사슬 버튼을 짧게 누르면 30m 안의 적을 포박합니다. 다시 짧게 누를 때마다 서로를 당기며, 무거운 적은 여러 번 당겨야 합니다. 포박 중 길게 누르면 풀립니다. 사슬을 걸기 전에 길게 누르면 조준하고, 떼면 발사합니다. 나무·바위·벽에 걸면 그쪽으로 이동하며, 짧게 누르면 놓고 길게 누르면 다시 조준합니다.','item.note.light-chain':'던져서 묶고 끌어당기는 사슬 · 재사용 {seconds}초','chain.buttonTitle':'빛의 사슬 · F · 짧게 던지기 / 포박 후 당기기 · 길게 조준 / 포박 해제 · 재사용 {seconds}초','chain.keyHint':'J 공격 · 길게 심판 · F 사슬 · 길게 조준 · Space 점프 · Shift 짧게 회피 / 길게 질주','chain.buttonAria':'{name} 던지기',
   'item.ghoul-blade':'구울 넓적칼','item.raider-dagger':'약탈자의 단검','item.field-bow':'정찰병의 야전 활','item.crooked-staff':'룬 지팡이','item.spiked-club':'홉고블린 전투 곤봉','item.cave-claw':'검은곰 발톱검',
-  'item.cave-fang':'검은 늑대 송곳니검','item.field-shield':'야전 방패','item.oak-shield':'참나무 방패','item.silver-shield':'은 방패','item.leather-coat':'가죽 갑옷','item.hunter-coat':'사냥꾼의 외투',
+  'item.cave-fang':'검은 늑대 송곳니검','item.field-shield':'야전 방패','item.oak-shield':'참나무 방패','item.silver-shield':'은 방패','item.leather-coat':'가죽 갑옷','item.goblin-poison':'고블린의 마비독','item.halian-sword':'할리안의 검','item.halian-armor':'할리안의 갑옷','item.hunter-coat':'사냥꾼의 외투',
   'item.guard-armor':'경비대 갑옷','item.potion':'회복약','item.stamina-tonic':'스태미나 강장제','item.bear-bile':'곰 쓸개','item.moon-herb':'달이슬 약초','item.boar-meat':'멧돼지 고기',
   'item.boar-tusk':'멧돼지 엄니','item.bear-meat':'곰 고기','item.bear-hide':'곰 가죽','item.bear-fur':'곰 털','item.wolf-pelt':'늑대 가죽','item.wolf-bone':'늑대 뼈','item.wolf-fang':'늑대 송곳니',
   'item.fox-pelt':'여우 가죽','item.iron-scrap':'쇳조각','item.grave-dust':'무덤 흙','item.rune-shard':'룬 조각','item.tainted-fang':'오염된 송곳니','item.arrow-fletching':'정찰병의 화살깃',

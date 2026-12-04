@@ -984,6 +984,8 @@ export function setupV03(api){
   get blocksGame(){return state.screen==='opening'||state.screen==='exit'||gate.active;},
   // Called by the game when an enemy is defeated.
   defeat(event){if(state.screen==='play'){gallery.encounter(event);story.defeat(event);}},
+  // Items the quest makes this foe drop (town-treasure.js defeat, before defeat() counts it).
+  questDrops(event){return state.screen==='play'?story.questDrops(event):null;},
   // main.js, before the death screen: true when the story takes the fall (Jeffrey's defense errand).
   interceptDeath(){return state.screen==='play'&&story.interceptDeath?.()===true;},
   elenaRetryPhase(){return state.screen==='play'?story.elenaRetryPhase?.()??1:1;},

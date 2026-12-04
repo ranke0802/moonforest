@@ -55,7 +55,7 @@ test('Jeffrey joins the forest report on foot: placed behind the camera, walks t
  const {document,window}=parseHTML('<html><body><main id="app"></main></body></html>'),journey=memory(),player={position:{x:0,z:0}};
  Object.defineProperty(window,'performance',{value:{now:()=>0},configurable:true});
  const quest=QUESTS.findIndex(q=>q.id==='M07'),step=QUESTS[quest].steps.findIndex(s=>s.id==='trace');
- journey.setItem('v03-story-v1',JSON.stringify({v:2,id:'M07',quest,step,count:0,done:[]}));
+ journey.setItem('v03-story-v1',JSON.stringify({v:2,id:'M07',quest,step,count:0,done:['clue-armor']}));
  journey.setItem('v03-greeted-v1',JSON.stringify(NPCS.map(n=>n.id)));
  const eye={x:24,y:5,z:-44},target={x:24,y:1,z:-37};
  const world={scene:{isDisposed:false},mapId:'monster-forest',terrain:{heightAt:()=>0},navigation:new ArenaNavigation([]),camera:camera(eye,target)};

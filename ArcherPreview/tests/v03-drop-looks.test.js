@@ -24,7 +24,9 @@ test('the card picture is the bag picture: the atlas cells follow the catalog or
   assert.ok(cell.v1<1-row*DROP_ATLAS.cell/h&&cell.v0>1-(row+1)*DROP_ATLAS.cell/h,m[1]+' v (top row is v=1)');
   n++;
  }
- assert.equal(n,Object.keys(TOWN_ITEMS).length,'every item has its cell');
+ assert.equal(n,Object.keys(TOWN_ITEMS).filter(id=>!TOWN_ITEMS[id].icon).length,'every item has its cell');
+ // Quest finds borrow a picture (town-items.js icon): the same cell as the item they name.
+ for(const id of Object.keys(TOWN_ITEMS).filter(id=>TOWN_ITEMS[id].icon))assert.deepEqual(atlasCell(id),atlasCell(TOWN_ITEMS[id].icon),id);
  assert.equal(dropItem({rewards:{'wolf-pelt':2,'wolf-fang':1}}),'wolf-pelt');
 });
 

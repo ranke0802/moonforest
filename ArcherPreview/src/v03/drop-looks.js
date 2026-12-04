@@ -29,7 +29,7 @@ import {ShaderMaterial} from '@babylonjs/core/Materials/shaderMaterial.js';
 import {Texture} from '@babylonjs/core/Materials/Textures/texture.js';
 import {Color3} from '@babylonjs/core/Maths/math.color.js';
 import {Quaternion,Vector2,Vector3} from '@babylonjs/core/Maths/math.vector.js';
-import {TOWN_ITEMS,itemTier} from './town-items.js';
+import {TOWN_ITEMS,itemTier,itemPicture} from './town-items.js';
 import {lootRarity} from '../loot-rarity.js';
 import {pieceAxes} from './forge-bench.js';
 import {outlineMaterial} from '../character-outlines.js';
@@ -62,7 +62,7 @@ export function tierColor(tier){return rgb(lootRarity(tier).color);}
 
 export function dropItem(drop){for(const id in drop?.rewards??{})return id;return null;}
 export function atlasCell(id){
- const i=ORDER.indexOf(id);if(i<0)return null;
+ const i=ORDER.indexOf(itemPicture(id));if(i<0)return null;
  const {columns,rows,cell,inset}=DROP_ATLAS,w=columns*cell,h=rows*cell,col=i%columns,row=Math.floor(i/columns);
  // Babylon textures are read with invertY: v=1 is the image's top row.
  return {u0:(col*cell+inset)/w,u1:((col+1)*cell-inset)/w,v0:1-((row+1)*cell-inset)/h,v1:1-(row*cell+inset)/h};

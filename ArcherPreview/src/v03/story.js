@@ -551,6 +551,61 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   if(kind!=='fall'||!heldDefeat)return;
   const row=heldDefeat;heldDefeat=null;hud.holdBanner(1.6);emit(row);
  }
+ // Quest drops (2026-12-04, user): Halian's things fall from the foes that carried them, only while the quest
+ // asks for that fight. QUESTS step drops: [{item,at}] (at: the nth kill of the step, counted before this one is
+ // added). Reading steps (talk, items {npc:item}): a clue is read when its item comes into the bag; the line plays
+ // once the fight is over, then counts for its step. A record with the step open and the item missing (an older
+ // save, a drop lost at the field's cap) gets it on the next kill of that step's foes, or in hand on arrival.
+ const clueSeen=new Map(),clueQueue=[],clueDropped=new Set();let clueClock=0,clueMap=null;
+ const questReads=quest=>{for(let i=0;i<quest.steps.length;i++)if(quest.steps[i].items)return true;return false;};
+ function readingItems(step){return step?.type==='talk'&&step.items?step.items:null;}
+ function questDrops(event){
+  if(!started||!event)return null;
+  const step=log.step();if(!step)return null;
+  const kindOf=row=>row.kind===event.kind||row.kind===event.family;
+  let out=null;const quest=log.quest();
+  if(step.type==='defeat'&&step.drops&&kindOf(step)&&(!step.map||step.map===mapId)){
+   const next=log.snapshot().count+1;
+   for(const drop of step.drops)if(drop.at===next&&!(api.itemCount?.(drop.item)>0)){(out??={})[drop.item]=1;clueDropped.add(drop.item);}
+  }
+  // A one-foe step ahead that counts a kill made early (QUESTS early: the hobgoblin may fall during the camp
+  // fight): that foe drops its find now, as it would in its own step.
+  if(quest)for(let i=quest.steps.indexOf(step)+1;i<quest.steps.length;i++){
+   const row=quest.steps[i];if(!row.early||!row.drops||row.kind!==event.kind)continue;
+   for(const drop of row.drops)if(drop.at===1&&!(api.itemCount?.(drop.item)>0)&&!clueDropped.has(drop.item)){(out??={})[drop.item]=1;clueDropped.add(drop.item);}
+  }
+  // A reading step still missing an item: the next foe of the kind that drops it brings it.
+  const items=readingItems(step);
+  if(items&&quest)for(const npc of step.targets){
+   const item=items[npc];if(!item||api.itemCount?.(item)>0||log.snapshot().done.includes(npc))continue;
+   const from=quest.steps.find(row=>row.drops?.some(drop=>drop.item===item));
+   if(from&&kindOf(from)){(out??={})[item]=1;clueDropped.add(item);}
+  }
+  return out;
+ }
+ function clueItems(dt){
+  clueClock-=dt;if(clueClock>0)return;clueClock=.25;
+  const step=log.step(),items=readingItems(step)??null,quest=log.quest();
+  if(!quest||!questReads(quest))return;
+  // Every item any step of this quest reads: one first look sets the counts (a loaded bag is not news).
+  for(const row of quest.steps)if(row.items)for(const npc in row.items){
+   const item=row.items[npc],have=api.itemCount?.(item)??0,seen=clueSeen.get(item);
+   if(seen===undefined){clueSeen.set(item,have);continue;}
+   if(have>seen&&!clueQueue.includes(npc))clueQueue.push(npc);
+   clueSeen.set(item,have);
+  }
+  if(items){
+   // In hand already (read before this step began, or in an older save): it counts now.
+   for(const npc of step.targets){const item=items[npc];if(item&&!clueQueue.includes(npc)&&log.isTarget(npc)&&(api.itemCount?.(item)??0)>0)emit({type:'talk',npc});}
+   // The step began, or the player arrived where it is, and an item never dropped this session: handed over.
+   if(mapId+'/'+step.id!==clueMap){clueMap=mapId+'/'+step.id;const from=quest.steps.find(row=>row.drops);if(from?.map===mapId)for(const npc of step.targets){const item=items[npc];if(item&&log.isTarget(npc)&&!(api.itemCount?.(item)>0)&&!clueDropped.has(item)&&!quest.steps.slice(quest.steps.indexOf(step)).some(row=>row.drops?.some(drop=>drop.item===item)))api.grantItem?.(item,1);}}
+  }
+  if(!clueQueue.length||talking||dialogue.open||api.battle.combatCount>0)return;
+  const npc=clueQueue.shift(),id=content.DIALOGUES[npc]?npc:null;
+  if(!id){if(log.isTarget(npc))emit({type:'talk',npc});return;}
+  api.input.setSuspended(true);
+  void sceneTalk(id).then(()=>{if(started&&log.isTarget(npc))emit({type:'talk',npc});}).finally(()=>{if(started&&!disposed)api.input.setSuspended(false);});
+ }
  function sceneTalk(id){
   const lines=content.DIALOGUES[id];if(!lines?.length||disposed)return Promise.resolve(null);
   talking=true;return dialogue.play(lines).catch(()=>null).finally(()=>{talking=false;});
@@ -2238,6 +2293,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   // Jeffrey's defense errand: a fall during a stage goes back to before the talk (main.js asks first).
   interceptDeath:()=>started&&waves.playerDown(),
   get waves(){return waves;},
+  questDrops,
   defeat(event){
    if(!started||!event)return;
    const step=log.step(),row={type:'defeat',kind:event.family&&step?.kind===event.family?event.family:event.kind,family:event.family??null,source:event.kind,actor:event.actorDefinitionId??null,map:mapId};
@@ -2272,6 +2328,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
     if(dialogue.open)onScene?.(reading.reading);
     void playing.then(played=>{if(played&&started&&log.step()===reading)emit({type:'reach',map:mapId});}).finally(()=>{talking=false;if(started&&!disposed)api.input.setSuspended(false);});
    }
+   clueItems(dt);
    waves.update(dt,mapId,talking||dialogue.open);
    hidePlacedWagon();updateCover(dt);
    if(scene.active){try{updateScene(dt);}catch(error){console.warn('[MoonForest 0.3] ambush scene stopped',error);try{endScene();}catch{scene.active=false;showPlayer(true);api.input.setSuspended(false);}}cinema(scene.active);coach(0);updateGuide(dt,null);updateBubble(dt);return;}

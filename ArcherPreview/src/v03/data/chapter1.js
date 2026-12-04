@@ -49,9 +49,8 @@ export const NPCS=Object.freeze([
  {id:'youth',name:'제프리',visual:'youth',map:'monster-forest',x:22,z:-34,yaw:.8,roam:false,waves:false,walkIn:true,idle:'youth-cave-wait',greet:'youth-greet',during:['M07/report','M12/cave']},
  // clue: things to look at in the forest (M07). They stand only while their step waits on
  // them; temporary blocks from placeholder-actor.js until models exist (ASSETS.md).
- {id:'clue-poison',name:'고블린의 약병',visual:'clue-poison',map:'monster-forest',x:2.8,z:4.6,yaw:.4,roam:false,clue:true},
- {id:'clue-sword',name:'할리안의 검',visual:'clue-sword',map:'monster-forest',x:-3.6,z:-2.4,yaw:1.1,roam:false,clue:true},
- {id:'clue-armor',name:'할리안의 갑옷',visual:'clue-armor',map:'monster-forest',x:4.4,z:-3.2,yaw:-.5,roam:false,clue:true},
+ // 2026-12-04 (user): the poison, Halian's sword and his armour are no longer things to look at in the camp: they
+ // fall from the goblins and the hobgoblin (QUESTS M07 drops) and are read when they come into the bag.
  {id:'clue-cave',name:'동굴로 이어진 흔적',visual:'clue-cave',map:'monster-forest',x:24.5,z:-36.5,yaw:.3,roam:false,clue:true},
 ]);
 
@@ -134,6 +133,19 @@ export const DIALOGUES=Object.freeze({
   {who:'마부',text:'그런데 큰일이다. 초원 한복판에 우두머리 늑대가 무리를 끌고 나타났어. 덩치가 곰만 하더구나.'},
   {who:'마부',text:'그놈이 무리를 끌고 다니는 한 마차는 한 발짝도 못 움직인다. 미안하다만 부탁 좀 하자.'},
   {who:'나',text:'(무리를 이끄는 놈이라… 짐승들이 사나워진 이유도 거기 있을지 몰라.)'},
+ ],
+ 'raid-start':[
+  {who:'제프리',text:'누나, 고블린이에요! 목책 쪽으로 몰려와요!'},
+  {who:'나',text:'(마을 안으로 들이면 안 돼.)'},
+ ],
+ 'youth-goblin':[
+  {who:'제프리',text:'막았다… 누나, 저것들 그냥 고블린이 아니에요. 덩치 큰 놈이 뒤에서 지휘하는 걸 봤어요.'},
+  {who:'제프리',text:'홉고블린이요. 요아힘 형이 마지막으로 나가던 날도 숲에서 그놈 얘기를 했었어요.'},
+  {who:'제프리',text:'형은 곰한테 죽은 게 아니에요. 숲에… 마물의 숲에 뭔가 있어요.'},
+  {who:'나',text:'(보랏빛 쇠붙이, 홉고블린, 그리고 숲. 성녀가 사라진 곳도 그쪽이겠지.)'},
+ ],
+ 'alpha-start':[
+  {who:'나',text:'(저 눈빛… 곰 목에 박혀 있던 것과 같은 보랏빛이야.)'},
  ],
  'forest-camp':[
   {who:'나',text:'(나무 사이로 연기가 올라와. 고블린 야영지야.)'},
@@ -417,18 +429,18 @@ export const DIALOGUES=Object.freeze({
  ],
 
  'clue-poison':[
-  {who:'나',text:'(고블린들이 두고 간 작은 약병이야. 바닥에 끈적한 게 말라붙어 있어.)'},
+  {who:'나',text:'(고블린이 떨어뜨린 작은 약병이야. 바닥에 끈적한 게 말라붙어 있어.)'},
   {who:'나',text:'(무기에 바르는 거겠지. 약초사가 말한 마비독이 이건가.)'},
  ],
  'clue-sword':[
   {who:'나',text:'(이 검… 손잡이에 감긴 붉은 끈. 할리안이 어릴 때부터 차고 다니던 검이야.)'},
   {who:'나',text:'(목책 아래서 같이 목검을 휘두르던 때, 할리안은 지고 나면 늘 이 끈을 풀었다 다시 감았지. "촌장 아들은 지면 안 된대.")'},
-  {who:'나',text:'(마물이 시신을 가져갔다고 했지. 그런데 왜 검이 고블린 야영지에 있지?)'},
+  {who:'나',text:'(마물이 시신을 가져갔다고 했지. 그런데 왜 이 검을 고블린이 갖고 있지?)'},
  ],
  'clue-armor':[
-  {who:'나',text:'(가죽 갑옷이야. 어깨에 새긴 마을 문장… 할리안이 즐겨 입던 거야.)'},
+  {who:'나',text:'(홉고블린이 걸치고 있던 가죽 갑옷이야. 어깨에 새긴 마을 문장… 할리안이 즐겨 입던 거야.)'},
   {who:'나',text:'(안감에 구겨진 쪽지가 끼여 있어. 촌장님 글씨야. "목책 지휘는 요아힘에게 맡긴다.")'},
-  {who:'나',text:'(가죽이 그을리고 찢겨 있어. 여기서 무슨 일이 있었던 걸까.)'},
+  {who:'나',text:'(가죽이 그을리고 찢겨 있어. 그날 할리안에게 무슨 일이 있었던 걸까.)'},
  ],
  // 2026-11-27 (1127-chapter): the bear's arrival (M04 bear intro) and Jeffrey's thanks (M04 choice line).
  'bear-start':[
@@ -480,13 +492,13 @@ export const DIALOGUES=Object.freeze({
   {who:'나',text:'(저 덩치… 고블린들을 부리던 놈이야.)'},
  ],
  'clue-cave':[
-  {who:'나',text:'(고블린과 홉고블린까지 쓰러뜨렸는데, 할리안의 흔적은 더 없어.)'},
+  {who:'나',text:'(약병, 검, 갑옷… 할리안의 물건은 다 찾았는데, 정작 할리안은 어디에도 없어.)'},
   {who:'나',text:'(발자국이 숲 안쪽 동굴로 이어져. 동굴 입구에서 검은 기운이 새어 나오고 있어.)'},
   {who:'나',text:'(…뒤에서 발소리가 들려. 낯익은 걸음이야. 제프리?)'},
  ],
  'jeffrey-witch':[
   {who:'제프리',text:'누나! 혼자 보내 놓고 마음이 안 놓여서 따라왔어요. …할리안 형 물건, 찾았어요?'},
-  {who:'나',text:'검이랑 갑옷이 야영지에 있었어. 발자국은 저 동굴로 이어지고.'},
+  {who:'나',text:'검이랑 갑옷은 고블린들이 갖고 있었어. 발자국은 저 동굴로 이어지고.'},
   {who:'제프리',text:'그 동굴… 저도 이 안쪽까지는 처음이에요. 그런데 멀리서 본 게 있어요.'},
   {who:'제프리',text:'거기 홉고블린들은 누군가의 명령을 따르고 있었어요. 마치… 마녀 같은 모습이었어요.'},
   {who:'제프리',text:'숲 마물들이 대평원까지 내려온 것도 그 마녀 때문이 아닐까 싶어요.'},
@@ -546,10 +558,13 @@ export const QUESTS=Object.freeze([
  ]},
  {id:'M07',reward:{gold:200,potions:1},title:'마물의 숲',steps:[
   {id:'forest',text:'평원 동쪽 끝에서 마물의 숲으로 들어가기',type:'reach',map:'monster-forest'},
-  {id:'goblins',text:'숲의 두 야영지에서 고블린 물리치기',type:'defeat',kind:'goblin',count:5,map:'monster-forest',at:{x:0,z:1,radius:10},intro:'forest-camp',arrival:'고블린 야영지다!'},
-  {id:'clues',text:'야영지 주변 살펴보기',type:'talk',targets:['clue-poison','clue-sword','clue-armor'],dialogues:{'clue-poison':'clue-poison','clue-sword':'clue-sword','clue-armor':'clue-armor'}},
-  {id:'hobgoblin',text:'숲 안쪽의 홉고블린 쓰러뜨리기',type:'defeat',kind:'hobgoblin-boss',count:1,map:'monster-forest',at:{x:8,z:-33,radius:12},early:true,intro:'hobgoblin-start',arrival:'홉고블린이 앞을 막아선다'},
-  {id:'trace',text:'동굴 쪽으로 이어진 흔적 살피기',type:'talk',targets:['clue-cave'],dialogues:{'clue-cave':'clue-cave'}},
+  // drops (2026-12-04, user): the first goblin of the step drops the poison, the fifth Halian's sword, the hobgoblin his
+  // armour; only while these steps are open (story.js questDrops). items: a reading step's clue is read from the bag.
+  // Step ids and order are kept for saved records (the armour is read in the trace step).
+  {id:'goblins',text:'숲의 두 야영지에서 고블린 물리치기',type:'defeat',kind:'goblin',count:5,map:'monster-forest',at:{x:0,z:1,radius:10},intro:'forest-camp',arrival:'고블린 야영지다!',drops:[{item:'goblin-poison',at:1},{item:'halian-sword',at:5}]},
+  {id:'clues',text:'고블린이 떨어뜨린 물건 주워 살피기',type:'talk',targets:['clue-poison','clue-sword'],items:{'clue-poison':'goblin-poison','clue-sword':'halian-sword'},dialogues:{'clue-poison':'clue-poison','clue-sword':'clue-sword'}},
+  {id:'hobgoblin',text:'숲 안쪽의 홉고블린 쓰러뜨리기',type:'defeat',kind:'hobgoblin-boss',count:1,map:'monster-forest',at:{x:8,z:-33,radius:12},early:true,intro:'hobgoblin-start',arrival:'홉고블린이 앞을 막아선다',drops:[{item:'halian-armor',at:1}]},
+  {id:'trace',text:'홉고블린이 떨어뜨린 갑옷과 동굴 쪽 흔적 살피기',type:'talk',targets:['clue-armor','clue-cave'],items:{'clue-armor':'halian-armor'},dialogues:{'clue-cave':'clue-cave'}},
   {id:'report',text:'따라온 제프리와 이야기하기',type:'talk',targets:['youth'],turnIn:true,dialogues:{youth:'jeffrey-witch'}},
  ]},
  {id:'M12',reward:{gold:50},title:'마녀의 동굴로',steps:[

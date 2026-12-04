@@ -215,6 +215,10 @@ function createPlayer(h,{lang='ko',notes}){
   return {title,objective};
  }
  async function talk(id,{choose='talk'}={}){
+  // 2026-12-04: a forest find (QUESTS step items) is read when it comes into the bag, not talked to. Its foe drops it
+  // in the game (town-treasure.js questDrops); this harness has no loot, so the step hands a missing find over.
+  const item=log().step()?.items?.[id];
+  if(item){for(let i=0;i<120&&log().isTarget(id);i++){frames(2);await settle();if(story().dialogueOpen)await finish();}if(log().isTarget(id))note('막힘',`${id}(${item})를 읽지 못함`);return !log().isTarget(id);}
   // NPCS during/absent (1127-chapter): Jeffrey waits at the cave mouth for the M07 report.
   const key=`${log().quest()?.id}/${log().step()?.id}`,here=row=>(!row.during||row.during.includes(key))&&!row.absent?.includes(key);
   const npc=NPCS.find(row=>row.id===id&&here(row))??NPCS.find(row=>row.id===id);

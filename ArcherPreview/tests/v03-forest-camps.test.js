@@ -42,7 +42,7 @@ function stage(){
  return {engine,scene,player,world,battle,dispose(){scene.dispose();engine.dispose();}};
 }
 
-test('M07 goblins: entering the forest brings the camp goblins, their defeats count, then the clues stand',async()=>{
+test('M07 goblins: entering the forest brings the camp goblins, their defeats count, the first and fifth drop the poison and the sword, read from the bag',async()=>{
  setPack('ko',ko);
  const s=stage(),errors=[];
  const {document}=parseHTML('<html><body><main id="app"></main></body></html>');
@@ -50,7 +50,8 @@ test('M07 goblins: entering the forest brings the camp goblins, their defeats co
  const quest=QUESTS.findIndex(q=>q.id==='M07');
  journey.setItem('v03-story-v1',JSON.stringify({v:2,id:'M07',quest,step:1,count:0,done:[]}));
  journey.setItem('v03-greeted-v1',JSON.stringify(NPCS.map(n=>n.id)));
- const api={world:s.world,battle:s.battle,input:{setSuspended(){}},getPlayer:()=>s.player,getController:()=>null,creditGold:(_k,n)=>n,addPotions:n=>n,toast(){}};
+ const bag=new Map(),itemCount=id=>bag.get(id)??0,grantItem=(id,n=1)=>{bag.set(id,itemCount(id)+n);return true;};
+ const api={world:s.world,battle:s.battle,input:{setSuspended(){}},getPlayer:()=>s.player,getController:()=>null,creditGold:(_k,n)=>n,addPotions:n=>n,toast(){},itemCount,grantItem};
  const story=createStory({api,doc:document,save:{journey,touch:()=>true},content:{QUESTS,ERRANDS,NPCS,DIALOGUES},createVisual:()=>({place(x,y,z){this.position={x,y,z};},dispose(){}})});
  story.start();
  const visits=createChapterResidentVisits({world:s.world,battle:s.battle,getPlayer:()=>s.player,onDefeat:event=>story.defeat(event),loadCamp:realCamp,petsEnabled:false,onError:(...a)=>errors.push(a.map(String).join(' '))});
@@ -62,9 +63,22 @@ test('M07 goblins: entering the forest brings the camp goblins, their defeats co
   assert.ok(s.battle.encounters.length>=2,'camp goblins stand: '+s.battle.encounters.length);
   assert.equal(visits.inspect().ready,true);assert.ok(visits.inspect().live>=2);
   // Five goblins of the camps fall (the camps' own defeat path), then the clues.
-  for(let i=0;i<5;i++)story.defeat({kind:'goblin-warrior',family:'goblin'});
+  // Five goblins of the camps fall (the camps' own defeat path); the loot asks first (town-treasure.js).
+  const drops=[];
+  for(let i=0;i<5;i++){const event={kind:'goblin-warrior',family:'goblin'};drops.push(story.questDrops(event));story.defeat(event);}
+  assert.deepEqual(drops,[{'goblin-poison':1},null,null,null,{'halian-sword':1}]);
+  assert.equal(story.questDrops({kind:'gray-wolf'}),null,'nothing for another foe');
   frame();assert.equal(story.log.step().id,'clues');
-  assert.deepEqual(story.inspect().cast.map(row=>row.id).sort(),['clue-armor','clue-poison','clue-sword']);
+  assert.deepEqual(story.inspect().cast.map(row=>row.id),[],'nothing stands in the camp to look at');
+  // The sword is picked up first: read, and it counts; then the poison.
+  const read=async()=>{const said=[];for(let i=0;i<80;i++){frame();await tick();if(story.dialogueOpen){said.push(document.querySelector('.v03-dialogue-text').textContent);document.querySelector('.v03-dialogue-next').click();}else if(said.length)break;}for(let i=0;i<4;i++){frame();await tick();}return said;};
+  grantItem('halian-sword');assert.ok((await read()).length>0,'the sword is read');
+  assert.equal(story.log.objective(),'고블린이 떨어뜨린 물건 주워 살피기 (1/2)');
+  grantItem('goblin-poison');assert.ok((await read()).length>0,'the poison is read');
+  assert.equal(story.log.step().id,'hobgoblin');
+  // Only the hobgoblin of this step drops the armour; a goblin now drops nothing of the quest.
+  assert.equal(story.questDrops({kind:'goblin-warrior',family:'goblin'}),null);
+  assert.deepEqual(story.questDrops({kind:'hobgoblin-boss'}),{'halian-armor':1});
  }finally{story.dispose();visits.dispose();s.dispose();}
 });
 

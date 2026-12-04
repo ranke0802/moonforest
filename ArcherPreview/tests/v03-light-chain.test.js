@@ -703,7 +703,7 @@ test('the throw starts from any state the warrior controls, never knocked down, 
 
 test('the item: smith stock and recipe, one picture, no tempering, and old saves load unchanged',()=>{
  setPack('ko',ko);
- assert.equal(TOWN_ITEMS['light-chain'].slot,'shield');assert.equal(Object.keys(TOWN_ITEMS).at(-1),'light-chain','last: the pictures follow the catalog order');
+ assert.equal(TOWN_ITEMS['light-chain'].slot,'shield');assert.equal(Object.keys(TOWN_ITEMS).filter(id=>!TOWN_ITEMS[id].icon).at(-1),'light-chain','last with a picture of its own: the pictures follow the catalog order');
  assert.equal(itemName('light-chain'),'빛의 사슬');assert.equal(itemTier('light-chain'),3);
  assert.equal(STOCK.smith['light-chain'],120);assert.deepEqual(RECIPES.smith['light-chain'],{gold:25,inputs:{'iron-scrap':3,'wolf-bone':2,'rune-shard':1}});
  const old={bag:{'field-sword':1,'field-shield':1,potion:2},equipped:{sword:'field-sword',shield:'field-shield',armor:null}};

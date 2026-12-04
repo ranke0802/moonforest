@@ -1,4 +1,4 @@
-import {TOWN_ITEMS} from './town-items.js';
+import {TOWN_ITEMS,itemPicture} from './town-items.js';
 
 const enabled=new URLSearchParams(globalThis.location?.search??'').get('itemIcons')!=='0';
 let stylesheet;
@@ -14,7 +14,7 @@ export function townItemIcon(doc,id){
   return el;
  }
  el.className='mf-town-item-icon';
- el.dataset.itemIcon=id;
+ el.dataset.itemIcon=itemPicture(id);
  if(typeof document!=='undefined'&&!stylesheet){
   stylesheet=import('./town-item-icons.css').catch(error=>{
    stylesheet=null;

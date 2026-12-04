@@ -46,7 +46,15 @@ export const TOWN_ITEMS=Object.freeze({
  // with a thrown chain (v03/light-chain.js). It never wears (nothing strikes it) and is not tempered.
  // Last in the catalog: the item pictures follow the catalog order (town-item-icons.css).
  'light-chain':{type:'Gear',slot:'shield',defense:0,max:100,finish:'original',chain:true,usage:true},
+ // Quest finds (2026-12-04, user: M07 drops). No picture of their own: icon names the picture they borrow (the bag and
+ // the ground drop); sell 0 keeps them out of every sale, quest out of the loot tables. After light-chain: the atlas
+ // follows the order above.
+ 'goblin-poison':{type:'Materials',sell:0,quest:true,icon:'potion'},
+ 'halian-sword':{type:'Materials',sell:0,quest:true,icon:'oathblade'},
+ 'halian-armor':{type:'Materials',sell:0,quest:true,icon:'leather-coat'},
 });
+// The picture an item is drawn with (its own, or the one it borrows).
+export const itemPicture=id=>TOWN_ITEMS[id]?.icon??id;
 const wolf=[['wolf-pelt',.6],['wolf-bone',.45],['wolf-fang',.28]];
 const bear=[['bear-meat',.85],['bear-hide',.55],['bear-fur',.48],['bear-bile',.27]];
 export const LOOT_TABLES={
@@ -91,7 +99,7 @@ export const BOOSTS=Object.freeze({'stamina-tonic':Object.freeze({seconds:45,rat
 // everything else by its price (supplies without one are common).
 export function itemTier(id){
  const item=TOWN_ITEMS[id];if(!item)return 1;
- if(item.chain)return 3;
+ if(item.chain||item.quest)return 3;
  if(item.slot==='sword'){const a=item.attack;return a>=16?5:a>=14?4:a>=10?3:a>=6?2:1;}
  if(item.slot){const d=item.defense;return d>=6?3:d>=4?2:1;}
  const sell=item.sell??0;return sell>=20?4:sell>=12?3:sell>=8?2:1;

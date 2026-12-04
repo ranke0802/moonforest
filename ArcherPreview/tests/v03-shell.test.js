@@ -653,18 +653,23 @@ test('quest log: defeat counts, multi-target talks in any order, reach, persiste
  assert.equal(log.notify({type:'talk',npc:'youth'}).questDone,'M04');
  assert.equal(log.notify({type:'talk',npc:'herbalist'}).stepDone,true);assert.equal(log.notify({type:'talk',npc:'chief'}).questDone,'M11');
  log.notify({type:'reach',map:'monster-forest'});for(let i=0;i<5;i++)log.notify({type:'defeat',kind:'goblin',map:'monster-forest'});
- for(const npc of ['clue-armor','clue-poison'])assert.equal(log.notify({type:'talk',npc}).stepDone,false);
- assert.equal(log.objective(),'야영지 주변 살펴보기 (2/3)');assert.equal(log.notify({type:'talk',npc:'clue-armor'}).changed,false,'no double count');
+ // 2026-12-04: the poison and the sword are read from the bag (dropped by goblins), the armour with the cave trace.
+ assert.equal(log.notify({type:'talk',npc:'clue-armor'}).changed,false,'the armour is not read in this step');
+ assert.equal(log.notify({type:'talk',npc:'clue-poison'}).stepDone,false);
+ assert.equal(log.objective(),'고블린이 떨어뜨린 물건 주워 살피기 (1/2)');assert.equal(log.notify({type:'talk',npc:'clue-poison'}).changed,false,'no double count');
  assert.equal(log.notify({type:'talk',npc:'clue-sword'}).stepDone,true);
  assert.equal(log.notify({type:'defeat',kind:'goblin',map:'monster-forest'}).changed,false,'only the hobgoblin counts');assert.equal(log.notify({type:'defeat',kind:'hobgoblin-boss',map:'monster-forest'}).stepDone,true);
- assert.equal(log.notify({type:'talk',npc:'clue-cave'}).stepDone,true);assert.equal(log.notify({type:'talk',npc:'youth'}).questDone,'M07');
+ assert.equal(log.notify({type:'talk',npc:'clue-cave'}).stepDone,false);assert.equal(log.notify({type:'talk',npc:'clue-armor'}).stepDone,true);assert.equal(log.notify({type:'talk',npc:'youth'}).questDone,'M07');
  assert.equal(log.quest().title,'마녀의 동굴로');assert.equal(log.notify({type:'reach',map:'witch-cave'}).questDone,'M12');
  assert.equal(log.notify({type:'defeat',kind:'elena',map:'witch-cave'}).questDone,'M08');
  // 2026-11-30: the chief hears about Halian before the innkeeper closes the chapter.
  assert.equal(log.step().id,'chief');assert.equal(log.notify({type:'talk',npc:'innkeeper'}).stepDone??false,false,'the inn waits for the chief');assert.equal(log.notify({type:'talk',npc:'chief'}).stepDone,true);assert.equal(log.notify({type:'talk',npc:'innkeeper'}).questDone,'M09');assert.equal(log.finished,true);assert.equal(log.objective(),'');
  // Data integrity: every referenced dialogue and NPC exists.
  const ids=new Set(NPCS.map(n=>n.id));
- for(const quest of QUESTS)for(const step of quest.steps)if(step.type==='talk')for(const target of step.targets){assert.ok(ids.has(target),target);assert.ok(DIALOGUES[step.dialogues[target]]?.length,step.dialogues[target]);}
+ for(const quest of QUESTS)for(const step of quest.steps)if(step.type==='talk')for(const target of step.targets){
+  // A find read from the bag (2026-12-04): its line is the target's own dialogue, its item is in the catalog and some step drops it.
+  if(step.items?.[target]){assert.ok(DIALOGUES[target]?.length,target);assert.ok(quest.steps.some(row=>row.drops?.some(drop=>drop.item===step.items[target])),step.items[target]+' drops');continue;}
+  assert.ok(ids.has(target),target);assert.ok(DIALOGUES[step.dialogues[target]]?.length,step.dialogues[target]);}
  for(const npc of NPCS)assert.ok(npc.clue||DIALOGUES[npc.idle]?.length,npc.idle);
  for(const quest of QUESTS)for(const step of quest.steps){if(step.intro)assert.ok(DIALOGUES[step.intro]?.length,step.intro);if(step.summon)assert.ok(step.at&&step.map,step.id);}
  store.setItem('v03-story-v1','{"quest":99,"step":0,"done":[]}');assert.equal(createQuestLog({quests:QUESTS,storage:store}).load(),false);
@@ -801,12 +806,12 @@ test('story: first fight coaching, driver talk, village cast, rest effect and sa
   await armed();
   const restChoice=[...h.document.querySelectorAll('.v03-dialogue-choice')].find(button=>button.textContent==='숙박');
   assert.ok(restChoice);restChoice.click();await settle();
- assert.ok(h.log.includes('rest'));assert.ok(h.shell.inspect().story.tips.includes('rest'));assert.equal(hud('.v03-quest-title').textContent,'양아버지의 집');assert.equal(hud('.v03-quest-objective').textContent,'양아버지 찾아뵙기');
+ assert.ok(h.log.includes('rest'));assert.ok(h.shell.inspect().story.tips.includes('rest'));assert.equal(hud('.v03-quest-title').textContent,'양아버지');assert.equal(hud('.v03-quest-objective').textContent,'양아버지 찾아뵙기');
  assert.ok(h.log.includes('gold:v03-quest-M00:30'),'M00 pays its gold reward once');assert.equal(h.log.filter(x=>x.startsWith('gold:v03-quest-M00')).length,1);
  // A later document resumes the same quest step.
  const again=harness({local:h.local,session:(()=>{const s=memory();createSaveSession({local:h.local,session:s,edition:E}).request(1,'load');return s;})()});
  again.state.mapId='village';again.shell.update(.016);await settle();again.shell.update(.016);
- assert.equal(again.document.querySelector('.v03-quest-title').textContent,'양아버지의 집');
+ assert.equal(again.document.querySelector('.v03-quest-title').textContent,'양아버지');
 });
 
 test('guide track keeps a lead, waits for the player and survives a path rebuild',async()=>{
