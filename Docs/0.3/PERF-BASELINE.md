@@ -23,6 +23,8 @@
 3. 로딩 덮개 뒤 프레임도 집계된다. 2026-11-23 이후 기록은 `probe.covered`로 가른다. 그 전 기록은 도착 후 활성 메시 수가 고정된 구간이 덮개 구간이다.
 4. 끊김: `events`/`critical`/`detailFrames`에서 `intervalMs` ≥ 50. `workMs`가 간격의 60% 미만이면 프레임 밖 작업(로딩·업로드·GC 등)이다. `endSnapshot.longTasks.recent`, 최상위 `ktxUploads`(크기·형식·CPU)와 시각을 맞춘다.
 5. `probe.calibrationMs`는 기록 조건으로만 적는다. 고정 산술이 느려졌다는 사실만 보이고 원인(열·절전·게임 자신의 스레드 경합)은 가리지 못한다. **원인 설명에 쓰지 않는다.**
+   - 2026-12-05부터 `calibrationMs`는 5초에 한 번만 잰다(나머지 초는 `null`). 매초 3.4~6.6ms짜리 계산이 한 프레임에 들어가 기록 중 1초에 한 프레임을 길게 만들었다. 값의 크기는 이전 기록과 그대로 비교된다.
+   - 같은 날부터 매초 `batteryLevel`(%), `charging`, `cpuPressure`(브라우저의 CPU 압박 상태; 없으면 `unsupported`, 거절되면 `refused`)가 들어간다. S23에서 고정 계산이 약 3.8ms와 6.5ms 두 값을 오가고 프레임 비용이 그대로 따라가는데, 무엇이 그 상태를 정하는지 보려는 것이다.
 6. 원인은 재현 → 제거 시 사라짐 → 배포본 재측정까지 한 뒤에만 쓴다(CLAUDE.md).
 7. 두 기록 비교(같은 기기·같은 동선, 플래그 끔/켬): `node scripts/compare-performance-records.mjs <A.json> <B.json> [--map great-plains]`. 맵별로 초 단위 요약의 중앙값을 나란히 보여 준다.
 8. 2026-11-24 이후 기록의 `cameraTurns[]`: 0.4초 안에 120° 이상 돈 카메라 회전마다 다음 0.5초의 최악 프레임(`worstFrameMs`), 33ms를 넘은 프레임 수, 다시 보인 개체 수(`wakes`, 섹션 `ambientWakes`)를 남긴다. 화면 밖 갱신을 줄이는 변경은 이 값으로 먼저 판정한다.

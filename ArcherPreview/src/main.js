@@ -54,7 +54,7 @@ import {createMapTransition,carryPortalPose} from './map-transition.js';
 import {captureVillagePlainsHandoff} from './village-plains-handoff.js';
 import {updatePlainsBoundaryAtmosphere} from './plains-boundary-atmosphere.js';
 import {travelWaypoint} from './map-waypoints.js';
-import {applyPlayerDetail} from './player-detail.js';import {mergePlayerMeshes} from './player-mesh-merge.js';import {createRefreshMeter,calibrationMs} from './display-refresh.js';import {simplifierReady,simplifyEnabled,simplifyOwnMesh} from './mesh-simplify.js';
+import {applyPlayerDetail} from './player-detail.js';import {mergePlayerMeshes} from './player-mesh-merge.js';import {createRefreshMeter,calibrationMs} from './display-refresh.js';import {createDeviceCondition,calibrationDue} from './device-condition.js';import {simplifierReady,simplifyEnabled,simplifyOwnMesh} from './mesh-simplify.js';
 import {CaveCameraGuard,cavePlayerMarkerClear} from './witch-cave-camera.js';
 import {waitForSceneReady} from './scene-ready.js';
 import {worldSpawn,mapForCharacter,isWorldCharacter,travelUrl} from './map-route.js';
@@ -521,14 +521,14 @@ const compactMeterEnabled = !!versionRoute.edition && !versionRoute.worldRevisio
 const sampleTextureMemory = createTextureMemoryMeter();
 // Once a second while a long recording runs: what the scene holds, a fixed CPU
 // reference, the browser refresh rate and the monster cost of the last frame.
-let probePlayerBindings=null;
+let probePlayerBindings=null,probeCount=0;const deviceCondition=createDeviceCondition();
 // Which build made a record: the content-hashed names of the game's own chunks
 // (main, v03, locale). Read once per record from what the page loaded.
 function buildChunks(){try{const names=new Set();for(const entry of performance.getEntriesByType('resource')){const name=entry.name.split('/').pop().split('?')[0];if(/^(main|v03|index|boot)[-.\w]*\.js$/.test(name))names.add(name);}return [...names].slice(0,8);}catch{return null;}}
 function recordingProbe(){
   const scene=world?.scene,counts=animator?.bindingCounts,previous=probePlayerBindings,memory=performance.memory,profile=boss?.profile,gpuTextures=compactMeterEnabled ? sampleTextureMemory(engine) : textureMemoryTotals(engine);
   probePlayerBindings=counts?{...counts}:null;
-  return {...ridingAndViewSample(),...(compactMeterEnabled?viewpointSample():{}),map:world?.mapId??null,hz:refreshMeter.hz,calibrationMs:calibrationMs(),targetFps:engine?.maxFPS??null,
+  return {...ridingAndViewSample(),...(compactMeterEnabled?viewpointSample():{}),map:world?.mapId??null,hz:refreshMeter.hz,calibrationMs:calibrationDue(probeCount++)?calibrationMs():null,...deviceCondition.sample(),targetFps:engine?.maxFPS??null,
     meshes:scene?.meshes.length??null,activeMeshes:scene?.getActiveMeshes().length??null,skeletons:scene?.skeletons.length??null,animationGroups:scene?.animationGroups.length??null,animatables:scene?._activeAnimatables?.length??null,
     jsHeapMB:memory?Math.round(memory.usedJSHeapSize/1048576):null,gcFinalized:tickGcCanary().finalized,materials:scene?.materials.length??null,textures:scene?.textures.length??null,disposeObservers:scene?.onDisposeObservable.observers.length??null,foes:boss?.encounters?.filter(foe=>foe.active).length??null,...(versionRoute.edition&&world?.chapterResidents?{camps:world.chapterResidents.inspect?.()??null}:{}),engaged:profile?.engaged??null,nearFoes:profile?.near??null,farFoes:profile?.far??null,maxFoe:profile?.maxKind?`${profile.maxKind}:${profile.maxState}`:null,
     playerClipStarts:counts&&previous?counts.created-previous.created:null,playerClipReuses:counts&&previous?counts.reused-previous.reused:null,
