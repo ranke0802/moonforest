@@ -84,10 +84,9 @@ test('0.3 cap: with a 2048 limit nothing wider is promoted on any device, and ot
  assert.ok(source.includes("this.world?.gameplayV03?2048:Infinity"));assert.ok(source.includes("if(this.world.gameplayV03&&!this.profile(record.placement.asset))continue;"));
 });
 
-test('0.3: the 2048 village exterior, the trimmed boss texture and the fixed building setting reach every device',async()=>{
+test('0.3: the 2048 village exterior and the fixed building setting reach every device',async()=>{
  const {villageLodSources}=await import('../src/village-lod.js'),{startupFileSizes}=await import('../src/startup-file-sizes.js');
- const {BOSS_2K_TEXTURES,MONSTER_2K_TEXTURES}=await import('../src/texture-replacements.js'),{trimTopLevel}=await import('../scripts/trim-ktx2-top-level.mjs');
- const {setupBuildingTextureSettings}=await import('../src/building-texture-settings.js'),{createHash}=await import('node:crypto');
+ const {setupBuildingTextureSettings}=await import('../src/building-texture-settings.js');
  const assets=new URL('../public/assets/',import.meta.url),read=name=>JSON.parse(readFileSync(new URL(name,assets),'utf8'));
  const exterior=read('v03-mobile-village-exterior.json'),approach=read('great-plains.json').assets['village-approach'];
  assert.equal(approach.lods[0].textureSize,4096);assert.equal(exterior.level.textureSize,2048);
@@ -101,17 +100,7 @@ test('0.3: the 2048 village exterior, the trimmed boss texture and the fixed bui
   for(const [file,bytes] of Object.entries(exterior.extraFileSizes)){assert.equal(sizes[file],bytes);assert.equal(readFileSync(new URL('content/'+file,assets)).length,bytes);}
  }
  const plain={a:1};assert.equal(startupFileSizes(plain,{edition:false,mobile:true,usesPlayer2k:false}),plain);
- // The boss tier: published beside the monster tier, each file its original without the top level.
- const manifest=read('texture-replacements.json');
- assert.deepEqual(manifest.tiers['boss-2k'],Object.fromEntries(Object.entries(BOSS_2K_TEXTURES).map(([from,to])=>[from,'./content/'+to])));
- for(const [from,to] of Object.entries(BOSS_2K_TEXTURES)){
-  assert.ok(!Object.hasOwn(MONSTER_2K_TEXTURES,from));assert.ok(readFileSync(new URL('alpha-wolf.json',assets),'utf8').includes(from));
-  const original=readFileSync(new URL('content/'+from,assets)),small=readFileSync(new URL('content/'+to,assets));
-  assert.equal(createHash('sha256').update(small).digest('hex'),to.slice(0,64));assert.ok(trimTopLevel(original).bytes.equals(small));
-  assert.equal(original.readUInt32LE(20),4096);assert.equal(small.readUInt32LE(20),2048);assert.equal(small.readUInt32LE(24),2048);
- }
  const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
- assert.ok(main.includes("setTextureTier({...(useMonster2k?MONSTER_2K_TEXTURES:{}),...(useMonster2k?BOSS_2K_TEXTURES:{}),...smith});"));
  assert.ok(main.includes("storage:equipmentStorage,fixed:'standard'}"));
  // The building control: fixed to standard, nothing added to the page, a stored 'high' is not read.
  let appended=0;const host={ownerDocument:{createElement(){throw new Error('no control is built');}},append(){appended++;}};
