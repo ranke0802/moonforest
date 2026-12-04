@@ -135,4 +135,6 @@ test('wired: CI builds and stages the 0.3-only site; the page offers no retired 
  assert.ok(ci.includes('buildMoonforestEdition'));assert.equal(/buildMoonforestV2|syncMoonforestV2|syncMoonforestV3/.test(ci),false);
  for(const value of ['archer','warrior','warrior-v2','moonforest-0.1','moonforest-0.2'])assert.equal(page.includes('<option value="'+value+'">'),false,value);
  for(const value of ['warrior-v3','warrior-plains','warrior-v4','warrior-v5'])assert.ok(page.includes('<option value="'+value+'">'),value);
+ // No link of the page leads to the folder's old index (0.1), which is no longer published.
+ assert.equal(/href="\.\/"/.test(page),false);assert.ok(page.includes('<a class="brand" href="./moonforest-0.3.html"'));
 });
