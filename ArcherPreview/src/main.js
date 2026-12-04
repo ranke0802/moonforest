@@ -2424,7 +2424,7 @@ try {
       // Load trace (v03/load-trace.js): what the first load used, read when the menu appears or the file is asked for.
       // The black title's own measurements (v03/title-probe.js): first title of a page only, while the load trace still runs.
       titleProbe:(action,reason)=>{
-        if(action==='start'){if(!world.loadProbe&&globalThis.__moonforestLoadMark)world.loadProbe=createTitleProbe({scene:world.scene,engine,pending:()=>[world.environment?.geometryPending??0,world.environment?.highTexturePending??0]});}
+        if(action==='start'){if(!world.loadProbe&&globalThis.__moonforestLoadMark)world.loadProbe=createTitleProbe({scene:world.scene,engine,sync:new URLSearchParams(location.search).get('titleprobe')==='1',pending:()=>[world.environment?.geometryPending??0,world.environment?.highTexturePending??0]});}
         else if(action==='stop')world.loadProbe?.stop(reason);
         else{world.loadProbe?.stop();world.loadProbe=null;}
       },

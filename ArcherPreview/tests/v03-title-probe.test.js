@@ -14,7 +14,7 @@ function fixture(){
  return {scene,engine,names,drawn,now:()=>clock,advance:ms=>{clock+=ms;}};
 }
 test('one row a second: frame work, the render and its parts, the graphics round trip, shaders and what still streams',()=>{
- const f=fixture(),probe=createTitleProbe({scene:f.scene,engine:f.engine,now:f.now,pending:()=>[5,2]});
+ const f=fixture(),probe=createTitleProbe({scene:f.scene,engine:f.engine,now:f.now,pending:()=>[5,2],sync:true});
  for(let i=0;i<10;i++){probe.frame(i===3?90:30);f.drawn();f.advance(70);}
  probe.frame(30); // 1000 ms have passed: the row is taken here
  const report=probe.report();assert.deepEqual(report.fields,TITLE_PROBE_FIELDS);assert.equal(report.rows.length,1);
@@ -44,4 +44,11 @@ test('wired: started when the title world is ready, stopped with its reason befo
  assert.ok(boot.includes("api.titleProbe?.('drop');"));
  assert.ok(main.includes("world.loadProbe?.frame(frameLoop.workMs??0);"));
  assert.ok(main.includes("titleProbe:world.loadProbe?.report()??null"));
+});
+test('the graphics round trip is asked for only on request: by default no synchronous call is made',()=>{
+ const f=fixture();let calls=0;f.engine._gl.getError=()=>{calls++;return 0;};
+ const probe=createTitleProbe({scene:f.scene,engine:f.engine,now:f.now});
+ for(let i=0;i<3;i++){probe.frame(10);f.advance(600);}
+ probe.stop('quiet');assert.equal(calls,0);assert.ok(probe.report().rows.length>=1);assert.ok(probe.report().rows.every(row=>row[9]===null));
+ assert.ok(readFileSync(new URL('../src/main.js',import.meta.url),'utf8').includes("sync:new URLSearchParams(location.search).get('titleprobe')==='1'"));
 });

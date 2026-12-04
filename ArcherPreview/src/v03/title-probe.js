@@ -5,12 +5,15 @@
 //   frames, the frame's own work (mean, worst), the scene's render (mean, worst) and its three parts
 //   (choosing what to draw, render targets, drawing), one synchronous round trip to the graphics
 //   process (how far behind it is), shader programs made and not yet ready, and what still streams in.
-// Cost while active: six observers that read the clock, one row a second, one gl.getError a second.
+// Cost while active: six observers that read the clock and one row a second.
+// sync (?titleprobe=1 only): one gl.getError per row, a round trip that returns when the graphics process has
+// run everything sent so far. On integrated graphics that one call took 0.2-1.0 s every time (deployed
+// 575d817c, 2026-12-04: 3.8 s of an 8.7 s first title, 2.3 s of 5.5 s on the next visit), so it is off by default.
 // Lifetime: main.js creates it when the title's world is ready (first title of a page only) and drops
 // it when the menu is shown or the title is left; stop() removes the observers.
 export const TITLE_PROBE_FIELDS=Object.freeze(['atMs','frames','workMs','workMaxMs','renderMs','renderMaxMs','chooseMs','targetsMs','drawMs','gpuSyncMs','shaders','shadersPending','geometryPending','texturePending']);
 const round=value=>Math.round(value*10)/10;
-export function createTitleProbe({scene,engine,now=()=>performance.now(),pending=null,everyMs=1000,maxRows=90}={}){
+export function createTitleProbe({scene,engine,now=()=>performance.now(),pending=null,everyMs=1000,maxRows=90,sync=false}={}){
  const started=now(),rows=[],held=[];
  let last=started,frames=0,work=0,workMax=0,render=0,renderMax=0,choose=0,targets=0,draw=0,at=0,part=0,stopped=false,reason=null,total=0;
  const watch=(observable,fn)=>{const observer=observable?.add?.(fn);if(observer)held.push([observable,observer]);};
@@ -23,11 +26,11 @@ export function createTitleProbe({scene,engine,now=()=>performance.now(),pending
  function row(time){
   if(rows.length>=maxRows||!frames)return;
   // One synchronous call: it returns when the graphics process has run everything sent so far.
-  let sync=null;try{const gl=engine?._gl;if(gl?.getError){const begin=now();gl.getError();sync=round(now()-begin);}}catch{sync=null;}
+  let waited=null;if(sync)try{const gl=engine?._gl;if(gl?.getError){const begin=now();gl.getError();waited=round(now()-begin);}}catch{waited=null;}
   let shaders=null,unready=null;
   try{const effects=engine?._compiledEffects;if(effects){shaders=0;unready=0;for(const key in effects){shaders++;if(!effects[key]?._isReady)unready++;}}}catch{shaders=unready=null;}
   let geometry=null,texture=null;try{const left=pending?.();if(left){geometry=left[0]??null;texture=left[1]??null;}}catch{geometry=texture=null;}
-  rows.push([Math.round(time),frames,round(work/frames),round(workMax),round(render/frames),round(renderMax),round(choose/frames),round(targets/frames),round(draw/frames),sync,shaders,unready,geometry,texture]);
+  rows.push([Math.round(time),frames,round(work/frames),round(workMax),round(render/frames),round(renderMax),round(choose/frames),round(targets/frames),round(draw/frames),waited,shaders,unready,geometry,texture]);
   frames=0;work=workMax=render=renderMax=choose=targets=draw=0;last=time;
  }
  return {
@@ -42,6 +45,6 @@ export function createTitleProbe({scene,engine,now=()=>performance.now(),pending
    if(stopped)return;row(now());stopped=true;reason=why;
    for(const [observable,observer]of held.splice(0))observable.remove(observer);
   },
-  report(){return {note:'One row a second on the black title, from the world being ready to the menu. Times in ms; work and render are means per frame, gpuSyncMs is one synchronous round trip to the graphics process.',fields:TITLE_PROBE_FIELDS,startedMs:Math.round(started),frames:total,reason,rows:rows.slice()};},
+  report(){return {note:'One row a second on the black title, from the world being ready to the menu. Times in ms; work and render are means per frame, gpuSyncMs is one synchronous round trip to the graphics process (only with ?titleprobe=1; the call itself waits that long).',fields:TITLE_PROBE_FIELDS,startedMs:Math.round(started),frames:total,reason,rows:rows.slice()};},
  };
 }

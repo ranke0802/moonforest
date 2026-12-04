@@ -193,6 +193,8 @@ NPC·등장인물
 - 말(쓰러진 말·타는 말)의 클립이 혼자 재생될 때 가중치 -1로 뼈에 직접 쓴다(`v03/wagon-horse.js`, 2026-12-03). 가중치 1이면 Babylon이 채널마다 혼합용 객체를 매 프레임 만든다. PC 평원 프레임당 327KB → 297KB. 새 배우도 혼자 도는 클립에는 가중치 -1을 쓴다. 스위치 없음.
 
 로딩·맵 도착
+- 2026-12-04 · 0.3 배치물(`AuthoredPlacementRuntime.apply`)은 새 소스들의 파일을 한 번에 먼저 받는다(`_warmSources`). 소스를 하나씩 올리는 루프 안에서 소스마다 내려받으면 첫 접속에서 직렬 다운로드가 된다(대평원 9.2초, 저장 뒤 1.6초). 여러 소스를 차례로 올리는 새 코드는 파일 요청을 먼저 한 묶음으로 낸다. 기기 측정 전. 스위치 없음.
+- 계측에 동기 GL 호출(`gl.getError`, `readPixels`, `getParameter` 등)을 넣지 않는다. 내장 GPU에서 한 번에 0.2~1.0초 멈춘다(2026-12-04, `v03/title-probe.js`의 `?titleprobe=1`만 예외).
 - 2026-12-04 · 0.3 로딩 카드·검은 타이틀 동안 준비는 프레임을 기다리지 않는다(`coverPreparation()`을 `main.js` 첫 로딩과 `v03/boot.js`가 잡음; `boss-preparation.js`, `village-work-budget.js`). 그동안 `prepareModelShaders`는 변형을 먼저 전부 요청하고(`ahead`) 나중에 기다린다. 카드 뒤 그리기가 24ms를 넘으면 그 3배만큼 쉰다. 진행률은 `loadingView.stage()`로 단계별. 새 준비 작업은 `createBossPreparation`/`VillageWorkBudget`을 거쳐야 이 속도를 탄다(직접 `requestAnimationFrame`으로 기다리지 않는다). 기기 측정 전. 스위치 `?loadfast=0`.
 - 2026-11-23 공개 `1cc8859e` · 0.2·0.3은 빌드에서 추가 자산까지 보존 목록에 넣는다(`release-deployment.mjs`, `src/resource-cache.js`). 공개 번들에서 추가 파일 219개를 확인했다. Node 재방문 검사에서 평원 5종의 135개 요청 모두 캐시 적중. 기기 시간은 미측정. 별도 스위치 없음.
 - 2026-11-23 공개 `0fc37bea` · 같은 범위의 열린 화면은 모두 보존 목록을 워커에 선언한다. 게임을 iframe으로 감싸는 셸(`moonforest-shell.html`)은 프레임이 넘긴 선언을 받아 대신 등록한다(`src/resource-cache.js`). 셸을 새로 만들면 같은 규칙을 따른다.

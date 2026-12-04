@@ -187,6 +187,27 @@ export class AuthoredPlacementRuntime {
   const visibility=this.world.villageVisibility;if(visibility){visibility.timer=0;visibility.shadowTimer=0;}if(this.world.villageOutlines)this.world.villageOutlines.next=0;
  }
  _key(instance){return instance.assetId+'@'+instance.assetVersion;}
+ // 0.3: the files of every new source in one download batch (four at a time, packs shared) before apply()
+ // loads the sources one after another. Taken in turn each source fetched its own files first: on a first
+ // visit load:map-ready -> load:authored-map took 9.2 s on the plains, 1.6 s once stored (2026-12-04).
+ // Best effort: whatever fails here is met again by the loop, which reports it as before.
+ async _warmSources(instances,generation){
+  if(!this.world.gameplayV03||!this.world.prefetchResources)return;
+  const seen=new Set(),reads=[];
+  for(const instance of instances){
+   const key=this._key(instance);if(seen.has(key)||this.assets.has(key))continue;seen.add(key);
+   reads.push((async()=>{
+    const catalog=placementCatalogAsset(this.catalog,instance.assetId,instance.assetVersion),url=new URL(catalog.runtime.manifest,this.baseUrl);
+    const manifest=await this.readManifest(url,{signal:this.controller.signal}),config=manifest.assets?.[catalog.runtime.assetKey];if(!config)return [];
+    const levels=config.geometryLod?villageLodSources(config,this.world.touchDevice,this.world.gameplayV03):config.lods?.length?config.lods:[{...config,level:0}];
+    return levels.find(row=>row.level===0)?.resources??[];
+   })().catch(()=>[]));
+  }
+  if(reads.length<2)return;
+  const resources=[...new Set((await Promise.all(reads)).flat())];
+  if(!resources.length||!this._current(generation))return;
+  try{await this.world.prefetchResources(resources,{initial:false});}catch{/* the loop reports it */}
+ }
  async _acquire(instance){
   const key=this._key(instance);let entry=this.assets.get(key);
   if(!entry){
@@ -392,6 +413,7 @@ export class AuthoredPlacementRuntime {
   for(const instance of next.instances)this.validateSurface(instance,terrain);
   const generation=this.generation,request=++this.request,staged=new Map(),created=[];let preparedOutlines,editedCaveClearance;
   try{
+   await this._warmSources(next.instances,generation);this._check(generation);if(request!==this.request)throw mapLoadAbortError();
    for(const instance of next.instances){
     const old=this.records.get(instance.instanceId);
     if(old&&this._key(old.instance)===this._key(instance)){staged.set(instance.instanceId,old);continue;}

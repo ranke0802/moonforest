@@ -190,3 +190,27 @@ test('nonuniform new tree trunks cover both enlarged horizontal axes',async t=>{
 test('legacy native records without a facing property retain their actual child facing on adoption',async t=>{
  const f=await fixture(t,{editableBase:baseProp}),expected=f.baseRecord.facing.getWorldMatrix().clone();delete f.baseRecord.facing;const item=f.runtime.createBaseOverride(baseProp.id);assert.ok(Math.abs(item.transform.frontYaw-.4)<1e-6);await f.runtime.apply({...createEmptyPlacementDocument(f.runtime.baseManifest),revision:1,instances:[item]});const actual=f.runtime.records.get(baseProp.id).facing.getWorldMatrix();for(let i=0;i<16;i++)assert.ok(Math.abs(actual.m[i]-expected.m[i])<1e-5);
 });
+
+test('0.3: the files of every new source are asked for in one batch before the sources load one after another',async t=>{
+ const f=await fixture(t),{runtime,world}=f,calls=[];
+ const second={...asset,assetId:'test-prop-b',runtime:{...asset.runtime,assetKey:'test-prop-b'}};
+ const lods=(name,shared)=>[0,1,2].map(level=>({level,model:`content/test-${level}.gltf`,resources:level?[name+'-far.bin']:[name+'.bin',shared],textureSize:1}));
+ runtime.catalog={entries:[asset,second]};
+ runtime.readManifest=async()=>({assets:{'test-prop':{geometryLod:true,category:'prop',height:1,bounds:[2,1,1],lods:lods('a','shared.ktx2'),mobileNear:lods('a','shared.ktx2')[0]},'test-prop-b':{geometryLod:true,category:'prop',height:1,bounds:[2,1,1],lods:lods('b','shared.ktx2'),mobileNear:lods('b','shared.ktx2')[0]}}});
+ world.prefetchResources=async(resources,options)=>{calls.push({resources:[...resources],options,loads:f.loads()});return {complete:true};};
+ const a=row(3,0),b={...row(6,0),instanceId:'overlay-2',assetId:'test-prop-b'};
+ // 0.2 and a single source keep the old order: nothing is asked for ahead.
+ await runtime._warmSources([a,b],runtime.generation);assert.equal(calls.length,0);
+ world.gameplayV03=true;await runtime._warmSources([a],runtime.generation);assert.equal(calls.length,0);
+ await runtime._warmSources([a,b,{...a,instanceId:'overlay-3'}],runtime.generation);
+ assert.equal(calls.length,1);assert.deepEqual(calls[0].resources.sort(),['a.bin','b.bin','shared.ktx2']);assert.deepEqual(calls[0].options,{initial:false});
+ // A failed batch is left to the loop.
+ world.prefetchResources=async()=>{throw new Error('offline');};await runtime._warmSources([a,b],runtime.generation);
+ // apply(): the batch goes out before the first source is loaded.
+ calls.length=0;world.prefetchResources=async(resources,options)=>{calls.push({resources:[...resources],options,loads:f.loads()});return {complete:true};};
+ const document={...runtime.document,revision:runtime.document.revision+1,instances:[{...a,collision:'none'},{...b,collision:'none'}]};
+ await runtime.apply(document);
+ assert.ok(calls.length>=1);assert.equal(calls[0].loads,0,'before any model load');assert.deepEqual(calls[0].resources.sort(),['a.bin','b.bin','shared.ktx2']);assert.equal(f.loads(),2);
+ // Sources already held are not asked for again.
+ const before=calls.length;await runtime._warmSources([a,b],runtime.generation);assert.equal(calls.length,before);
+});
