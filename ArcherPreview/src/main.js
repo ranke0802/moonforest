@@ -202,8 +202,9 @@ if(versionRoute.edition)loadingView.enableEstimate(); // 0.3: the model stage mo
 // 0.3 (user, 2026-11-21): monsters may use the road out of the village, the strip the player walks
 // (map-travel.js), instead of stopping at the village circle.
 // 0.3: regular monsters load their 2048 level (texture-replacements.js). Deployed-build check 2026-11-23:
-// pixel-identical at play distance, max 14/255 with the wolf filling the screen. ?monstertex=4k keeps 4K.
-const useMonster2k=versionRoute.edition&&new URLSearchParams(location.search).get('monstertex')!=='4k';
+// pixel-identical at play distance, max 14/255 with the wolf filling the screen. The 4096 originals are not
+// published with 0.3 (scripts/edition-deployment.mjs), so there is no switch back to them.
+const useMonster2k=!!versionRoute.edition;
 // 0.3: ?actorshadow=lean keeps the player's outline shells and small parts out of the shadow pass
 // (v03/actor-shadow-casters.js). On trial until the comparison is approved and measured on a phone.
 const leanPlayerShadows=!!versionRoute.edition&&new URLSearchParams(location.search).get('actorshadow')==='lean';

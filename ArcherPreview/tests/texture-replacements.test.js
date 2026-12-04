@@ -68,3 +68,13 @@ test('a tier swaps a KTX2 image named through KHR_texture_basisu, only while the
  assert.deepEqual(calls,['2k.ktx2']);
  setTextureTier(null);
 });
+test('a tier that swaps KTX2 for KTX2 applies before the decoder is ready; a JPG swap still waits (0.3 does not publish the replaced files)',async()=>{
+ const calls=[],loader={gltf:{images:[{uri:'4k.ktx2',index:0},{uri:'smith.jpg',index:1}],samplers:[{}]},
+  _createTextureAsync(context,sampler,image,assign){calls.push(image.uri);const made={};assign(made);return Promise.resolve(made);}};
+ let ready=false;const extension=replacementExtension(loader,{replacements:{},tiers:()=>({'4k.ktx2':'2k.ktx2','smith.jpg':'smith.ktx2'}),ready:()=>ready});
+ await extension._loadTextureAsync('/textures/0',{sampler:0,extensions:{KHR_texture_basisu:{source:0}},_textureInfo:{}},()=>{});
+ assert.deepEqual(calls,['2k.ktx2']);
+ assert.equal(extension._loadTextureAsync('/textures/1',{source:1,sampler:0,_textureInfo:{}},()=>{}),null,'the JPG keeps its own picture until the decoder is ours');
+ ready=true;await extension._loadTextureAsync('/textures/1',{source:1,sampler:0,_textureInfo:{}},()=>{});
+ assert.deepEqual(calls,['2k.ktx2','smith.ktx2']);
+});

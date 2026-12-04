@@ -17,6 +17,7 @@ export const isMoonforestRelease=value=>releaseLabels.has(value);
 
 // A release is separate from the existing character and map identifiers.
 // Keeping the marker in the URL also preserves it during in-place portal travel.
+export const RETIRED_EDITION_CHARACTERS=Object.freeze(['archer','warrior','warrior-v2']);
 export function releaseRoute(href){
  const url=new URL(href),alias=isMoonforestRelease(url.searchParams.get('character'))?url.searchParams.get('character'):null;
  if(alias){
@@ -35,7 +36,8 @@ export function releaseRoute(href){
   // The ruleset stays 0.2 inside, but a 0.3 address never names 0.2 (2026-11-30, user: a game
   // started as 0.3 goes on as 0.3; the old marker read as a jump into 0.2). The entry decides.
   url.searchParams.delete('release');
-  if(!url.searchParams.has('character'))url.searchParams.set('character','warrior-plains');
+  // The archer and the warriors before v3 are not published with 0.3 (2026-12-04): such an address opens the plains.
+  if(!url.searchParams.has('character')||RETIRED_EDITION_CHARACTERS.includes(url.searchParams.get('character')))url.searchParams.set('character','warrior-plains');
   for(const key of ['uiTest','elenaReview'])url.searchParams.delete(key);
  }
  const release=edition?MOONFOREST_RELEASE_V2:url.searchParams.get('release');

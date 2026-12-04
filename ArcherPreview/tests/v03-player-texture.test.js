@@ -49,7 +49,8 @@ test('4K needs 4096 textures and a compressed format; otherwise 2K with the reas
  }
  assert.equal(playerTexture4kSupported(S23),true);assert.equal(playerTexture4kSupported(DESKTOP),true);
  assert.throws(()=>selectEditionPlayerTextureProfile('warrior-v3',{maxTextureSize:1024,astc:{}},ANDROID),error=>error.code==='PLAYER_TEXTURE_CAPABILITY');
- assert.equal(selectEditionPlayerTextureProfile('warrior-v3',{},PC).textureDetail.value,'original');
+ // A PC that reports no limit takes the 2K RGBA set: the 8K originals are not published with 0.3.
+ const unknown=selectEditionPlayerTextureProfile('warrior-v3',{},PC);assert.equal(unknown.manifest,'warrior-v3-mobile2k-rgba');assert.equal(unknown.textureDetail.value,'2k');assert.equal(unknown.selectionReason,'limit-unknown-2k');
 });
 
 test('the memory picture behind the choice (estimates as reported in the diagnostics)',()=>{
@@ -61,11 +62,11 @@ test('the memory picture behind the choice (estimates as reported in the diagnos
  assert.equal(Math.round(rgba.estimatedGpuBytes/MiB),128);
 });
 
-test('a fresh 0.3 2K startup can plan every player download against the frozen resource index',async()=>{
+test('a fresh 0.3 2K startup can plan every player download against the resource index',async()=>{
  const assets=new URL('../public/assets/',import.meta.url);
  const read=name=>JSON.parse(readFileSync(new URL(name,assets),'utf8'));
  const index=read('resource-index.json'),player=read(PLAYER_2K_KTX2+'.json');
- assert.ok(player.resources.some(path=>!Object.hasOwn(index.files,path.split('/').at(-1))));
+ // The 0.1 index did not list these files; the 0.3-only index (2026-12-04) does. The plan must hold with either.
  for(const mobile of [false,true]){
   const sizes=startupFileSizes(index.files,{edition:true,mobile,usesPlayer2k:true});
   for(const path of player.resources)assert.equal(sizes[path.split('/').at(-1)],readFileSync(new URL(path,assets)).length,path);

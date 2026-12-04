@@ -50,3 +50,11 @@ test('a 0.3 game stays on the 0.3 entry across portal travel and its address nev
   // 0.2 itself keeps its marker.
   assert.equal(releaseRoute('https://x.invalid/moonforest-0.2.html').url.searchParams.get('release'),MOONFOREST_RELEASE_V2);
 });
+test('a 0.3 address that names the archer or a warrior before v3 opens the plains: those are not published with 0.3',async()=>{
+ const {RETIRED_EDITION_CHARACTERS}=await import('../src/release-route.js');
+ assert.deepEqual([...RETIRED_EDITION_CHARACTERS],['archer','warrior','warrior-v2']);
+ for(const id of RETIRED_EDITION_CHARACTERS)assert.equal(releaseRoute('https://x.invalid/ArcherPreviewSite/moonforest-0.3.html?character='+id).url.searchParams.get('character'),'warrior-plains',id);
+ for(const id of ['warrior-v3','warrior-plains','warrior-v4','warrior-v5'])assert.equal(releaseRoute('https://x.invalid/ArcherPreviewSite/moonforest-0.3.html?character='+id).url.searchParams.get('character'),id);
+ // Other entries keep what they name.
+ assert.equal(releaseRoute('https://x.invalid/ArcherPreviewSite/?character=archer').url.searchParams.get('character'),'archer');
+});

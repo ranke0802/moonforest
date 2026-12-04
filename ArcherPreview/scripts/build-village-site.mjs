@@ -29,9 +29,11 @@ function contentReferences(value,result=[]){
 
 // Traverse live manifests and glTF dependencies, not public's raw source files.
 // Both './content/' and sky.json's 'content/' spelling resolve identically.
-export async function collectVillageSiteFiles(publicDirectory,{requireCompleteVillage=true,catalog=ASSET_CATALOG}={}){
+// skipManifest/scan/skipContent: the 0.3-only deployment (edition-deployment.mjs) leaves out manifests no 0.3
+// path opens, reads a manifest's references from a pruned copy and drops named content files.
+export async function collectVillageSiteFiles(publicDirectory,{requireCompleteVillage=true,catalog=ASSET_CATALOG,skipManifest=null,scan=null,skipContent=null}={}){
   const publicRoot=resolve(publicDirectory),assetsRoot=resolve(publicRoot,'assets'),files=new Map(),pending=[];
-  const manifests=(await readdir(assetsRoot,{withFileTypes:true})).filter(e=>e.isFile()&&e.name.endsWith('.json')&&!['village-fixture.json','resource-index.json'].includes(e.name));
+  const manifests=(await readdir(assetsRoot,{withFileTypes:true})).filter(e=>e.isFile()&&e.name.endsWith('.json')&&!['village-fixture.json','resource-index.json'].includes(e.name)&&!skipManifest?.(e.name));
   if(requireCompleteVillage){
     const village=JSON.parse(await readFile(resolve(assetsRoot,'village.json'),'utf8'));
     if(!village.complete||village.developmentFixture||village.availableAssetCount!==25||Object.keys(village.assets??{}).length!==25||VILLAGE_ASSET_IDS.some(id=>village.assets[id]?.visualReview!=='APPROVED'))throw new Error('The production village needs all 25 approved assets; fixtures cannot be published.');
@@ -52,13 +54,14 @@ export async function collectVillageSiteFiles(publicDirectory,{requireCompleteVi
     if(url.startsWith('data:'))return;
     const absolute=fileURLToPath(new URL(url,pathToFileURL(base))),local=relative(publicRoot,absolute).split(sep).join('/');
     if(!local.startsWith('assets/content/')||!contentName.test(local.slice('assets/content/'.length)))throw new Error(`Unsupported publish dependency: ${url}`);
+    if(skipContent?.(local.slice('assets/content/'.length)))return;
     pending.push({absolute,local});
   };
   for(const entry of manifests){
     const absolute=resolve(assetsRoot,entry.name),bytes=await readFile(absolute),data=JSON.parse(bytes);
     if(data.developmentFixture)throw new Error(`Development manifest cannot be published: ${entry.name}`);
     files.set(`assets/${entry.name}`,{absolute,bytes:bytes.length});
-    for(const url of contentReferences(data))enqueue(url,absolute);
+    for(const url of contentReferences(scan?scan(entry.name,data):data))enqueue(url,absolute);
   }
   while(pending.length){
     const {absolute,local}=pending.pop();if(files.has(local))continue;

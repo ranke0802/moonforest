@@ -92,8 +92,11 @@ export function selectEditionPlayerTextureProfile(character,caps,navigator=globa
   const mobile=isMobilePlayerTextureDevice(navigator),requested=detail==='4k'?'4k':'2k',fourK=playerTexture4kSupported(caps);
   // Below 2048 nothing here fits: the existing rules decide (phones stop with their message).
   if(capabilities.maxTextureSize===null||capabilities.maxTextureSize<2048){
-    const fallback=selectPlayerTextureProfile(character,caps,navigator,{release:'moonforest-0.2',desktopCompressedSize:4096});
-    return {...fallback,textureDetail:{value:'original',requested,source,fourKAvailable:false}};
+    // A phone stops here with its message. A PC that reports no usable limit takes the 2K RGBA set: the 8K
+    // originals the older releases fell back to are not published with 0.3 (2026-12-04, 0.3-only deployment).
+    if(mobile)return {...selectPlayerTextureProfile(character,caps,navigator,{release:'moonforest-0.2',desktopCompressedSize:4096}),textureDetail:{value:'original',requested,source,fourKAvailable:false}};
+    return {manifest:'warrior-v3-mobile2k-rgba',maxSize:2048,encoding:'rgba',gpuCompressed:false,...estimates.rgba2k,mobile,preserveSourceResolution:false,estimateScope,capabilities,
+      selectionReason:'limit-unknown-2k',textureDetail:{value:'2k',requested,source,fourKAvailable:false}};
   }
   const use4k=requested==='4k'&&fourK,compressed2k=!use4k&&!!ktx2Manifest&&Object.values(capabilities.formats).some(Boolean);
   const plan=use4k?{manifest:'warrior-v3-mobile4k',maxSize:4096,encoding:'ktx2-uastc',gpuCompressed:true,...estimates.compressed4k}

@@ -24,15 +24,15 @@ Babylon.js 9.31 기반 웹 3D 액션 RPG. 지금 만드는 것은 **MoonForest 0
 - **시나리오에 필요한 모델이 있으면 쓰고, 없으면 임시 블록 모델로 진행한다.** 임시 자산은 `src/v03/placeholder-actor.js`의
   레지스트리를 통해서만 만들고, 실제 모델이 오면 정의 한 줄만 바꿔 교체되게 한다. 없는 리소스는 `ASSETS.md`의 요청 목록에 올린다.
 - 원본 보존: `Sources/`의 원본 모델·텍스처·모션은 덮어쓰지 않는다. 수정본은 새 파일·새 버전으로 추가한다.
-- 0.1은 동결이다(`ArcherPreviewSite/index.html`, `deployment-files.json`). 0.2 진입(`moonforest-0.2.html`)은 계속 실행돼야 한다.
-  공용 `src` 파일을 고칠 때 0.3 전용 동작은 `edition` 분기(`src/v03/edition.js`) 뒤에 둔다.
+- **배포는 0.3 하나뿐이다(2026-12-04, 사용자: "0.1 0.2 내려", "0.3만 놔두고 문제 없도록").** 0.1·0.2·0.4 페이지와 궁수·옛 전사(v1·v2)·전사 v3의 8K 원본 세트는 올리지 않는다. 옛 주소는 없는 페이지다. 소스와 저장소 파일(`ArcherPreviewSite/`, `moonforest-0.2.html`)은 지우지 않았다.
+  공용 `src` 파일을 고칠 때 0.3 전용 동작은 계속 `edition` 분기(`src/v03/edition.js`) 뒤에 둔다(0.2 소스가 남아 있고 테스트가 돈다).
 - 생성한 음원은 사용자가 승인하기 전에는 게임에 연결하지 않는다(이전에 반려된 이력이 있다).
 - 커밋은 `warrior` 브랜치에 한다(원격 https://github.com/ranke0802/moonforest). 배포(sync)는 사용자가 요청할 때만 한다.
 - 배포 브랜치는 `MoonForest`(구 `archer`)다. CI(`.github/workflows/pages.yml`)는 이 브랜치 push에서만 Pages로 배포한다. `warrior`는 작업 저장용이다.
-- 배포 순서(2026-11-17부터): `warrior` 커밋을 `archer`(와 `MoonForest`)에 푸시하면 CI가 `scripts/ci-build-releases.mjs`로 0.2·0.3을 소스에서 빌드해 배포한다. 공유 리소스 그래프는 0.1 배포본(`ArcherPreviewSite/assets`)을 쓰므로 로컬의 미커밋 에셋 작업이 배포를 막지 않는다.
-  로컬 빌드가 필요할 때만 `Publish-0.3.cmd`(Windows). 이때 `public/assets/resource-index.json`·`resource-sizes.json`이 배포본과 다르면 막히므로 백업 후 배포본으로 맞추고, 끝나면 되돌린다.
+- 배포 순서(2026-12-04부터): `warrior` 커밋을 `archer`에 푸시하면 CI가 `scripts/ci-build-releases.mjs` → `build-moonforest-edition.mjs`로 0.3만 빌드하고 `stage-edition-pages.mjs`가 올릴 폴더를 만든다. 0.3은 자기 리소스 목록과 묶음을 새로 만든다(0.1 목록 위에 얹지 않는다).
+  무엇을 올리고 빼는지는 `scripts/edition-deployment.mjs` 한 곳에 있다: 은퇴한 목록 파일(`RETIRED_MANIFESTS`), 2048보다 큰 `highTextures`, 일반 몬스터 4096 원본(2K 교체 대상). 소스가 직접 이름을 부르는 파일이 빠지면 빌드가 실패한다.
+  `Publish-0.3.cmd`(Windows 로컬 배포)는 옛 방식이라 지금 배포와 맞지 않는다. 쓰지 않는다.
   `github-pages` 환경은 현재 `archer`만 배포를 허용한다(MoonForest 배포 단계는 설정 전까지 실패).
-  배포 검증은 빌드 당시 소스 해시와 현재 소스를 비교하므로, 공용 소스를 바꾸면 0.2도 함께 다시 빌드해야 한다(스크립트가 둘 다 한다).
 - 이 PC의 Linux 셸에서는 GitHub 접속이 막혀 있다. 푸시 방법: PC에서 `git bundle create .cache/v03-push.bundle origin/warrior..warrior` →
   파일을 클라우드 작업공간으로 가져와 `/home/claude/moonforest`(얕은 partial clone)에서 `git fetch <bundle> warrior:warrior` → `git push origin warrior`.
   원격 이력이 얕아 조상 관계를 모르면 `git fetch --filter=tree:0 --depth=N origin archer`로 이력을 늘린다. 강제 푸시는 쓰지 않는다.
@@ -134,7 +134,7 @@ Babylon.js 9.31 기반 웹 3D 액션 RPG. 지금 만드는 것은 **MoonForest 0
 공통
 - 색상 텍스처는 KTX2(UASTC, 밉맵)로 넣는다. JPG/PNG는 GPU에서 화소당 4바이트라 2048 한 장이 약 22MB, KTX2는 약 5.6MB다.
   변환은 `Convert-Actor-KTX2.cmd`(사용자 PC의 `ktx` 사용, 가로·세로가 4의 배수여야 한다).
-- 0.1과 함께 쓰는 공유 모델의 텍스처는 glTF를 고치지 않는다(내용 해시가 자산 버전이라 0.1이 깨진다).
+- 공유 모델의 텍스처는 glTF를 고치지 않는다(내용 해시가 자산 버전이라 배치 기록과 검수 기록이 그 해시를 가리킨다).
   `src/texture-replacements.js`와 `public/assets/texture-replacements.json`에 한 줄씩 추가해 불러올 때 교체한다.
 - 텍스처 크기는 화면에 보이는 크기로 정한다(말 4096 → 1024로 85MB → 5MB). 안 쓰는 텍스처는 뺀다.
 - 지오메트리는 Meshopt. 같은 재질·부모·뼈대인 부품은 합쳐 그리기 명령을 줄인다.
@@ -181,7 +181,8 @@ NPC·등장인물
 
 메모리
 - 2026-12-04 · 0.3은 어떤 기기에서도 4096 텍스처를 올리지 않는다(사용자 결정). 배치물 승격 상한 2048(`mobile-texture-policy.js`), 건물 설정 표준 고정, 마을 진입로 2048 외관(`village-lod.js`). 새 자산도 색상 텍스처는 2048 이하로 넣는다. 우두머리 늑대와 엘레나 2종은 4096으로 남아 있다(늑대는 배포 용량 한도, 엘레나는 ETC1S 재인코딩 필요). 기기 측정 전.
-- **배포 용량 한도(2026-12-04):** 0.1∪0.2∪0.3 합계가 GitHub Pages 1GB 한도에서 3.9MB도 남지 않았다(`release-deployment.mjs`가 막는다). 새 콘텐츠 파일을 추가하는 작업은 먼저 뺄 파일을 정한다.
+- **배포 용량(2026-12-04):** 0.3 전용으로 바꾸기 전 합계는 GitHub Pages 1GB 한도에 닿아 있었다(968MB, 여유 3.9MB 미만). 0.3 전용 목록은 내용물 418MB + 묶음 77MB + 코드로 약 525MB다(로컬 계산, 배포본 수치는 CI 기록에서 확인). 한도 검사는 `build-moonforest-edition.mjs`와 `stageEdition`에 있다.
+  새 자산을 넣을 때: 0.3이 쓰는 목록 파일에서 가리키면 자동으로 올라간다. 보스 3종(우두머리 늑대, 엘레나 둘)은 4096을 유지한다(사용자, 2026-12-04).
 - 별빛 강타는 검광, 지면·암편, 섬광·잔광을 각각 한 메시로 묶는다. 습득 후 유휴 드로우는 0회, 사용 중 최대 3회다. 착탄 때 지형 높이를 읽고, 이후 파편 비행과 균열의 개폐는 셰이더에서 처리한다. 큰 암편은 도달한 대상의 실제 충돌 반경 밖에서 시작한다. 바닥과 암편은 깊이를 기록하고, 잔광은 1.5초 뒤 렌더를 멈춘다. 세 재질 모두 동굴의 시야 마스크를 공유한다. 스킬 포인트 회수 시 자원을 해제하고 지역을 떠날 때 흔적을 비운다.
 - 관찰자 목록 비교는 `WeakSet`(map-container). 방문마다 약 280MB 누수 → 약 5MB.
 - 취소 오류는 `stacklessError()`, 닫힌 로딩 수명 객체는 부모 참조를 놓는다.

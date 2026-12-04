@@ -51,10 +51,14 @@ export function replacementExtension(loader,{replacements=TEXTURE_REPLACEMENTS,t
   return {name,enabled:true,order:1,
     _loadTextureAsync(context,texture,assign){
       const source=texture.source??texture.extensions?.KHR_texture_basisu?.source;
-      if(!ready()||source===undefined)return null;
+      if(source===undefined)return null;
       const image=loader.gltf.images?.[source],uri=image?.uri;
       if(typeof uri!=='string')return null;
-      const slash=uri.lastIndexOf('/'),file=uri.slice(slash+1),packed=replacements[file]??tiers()?.[file];
+      // A KTX2 swapped for another KTX2 needs no more than the model's own texture does, so an edition's tier
+      // applies with or without our decoder; a JPG/PNG swapped for KTX2 waits for it. (0.3 does not publish the
+      // files its tier replaces, so that swap must never be skipped.)
+      const slash=uri.lastIndexOf('/'),file=uri.slice(slash+1),tiered=tiers()?.[file];
+      const packed=ready()?replacements[file]??tiered:file.endsWith('.ktx2')?tiered:undefined;
       if(!packed)return null;
       // One stand-in per image: the loader keeps the downloaded bytes on it, as it does for its own images.
       let standIn=standIns.get(image);
