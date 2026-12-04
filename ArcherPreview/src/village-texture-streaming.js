@@ -6,6 +6,7 @@ import {sceneryProjection,projectedSceneryCoverage} from './village-scenery-cach
 import {VILLAGE_TEXTURE_BUDGET,highTextureBytes} from './village-texture-budget.js';
 import {MapLoadLifetime,MAP_MODEL_TIMEOUT_MS,mapLoadAbortError,mapLoadTimeoutError,stacklessError} from './map-load-lifetime.js';
 import {sceneryHighTextureProfile,usesBuildingTextureSetting} from './mobile-texture-policy.js';
+import {preparationCovered} from './boss-preparation.js';
 import {runtimeTimers} from './runtime-timers.js';
 import {VillageTextureDemandCache} from './village-texture-demand-cache.js';
 
@@ -118,8 +119,10 @@ export class VillageTextureStreaming {
       return;
     }
     if(!this.pending&&this.stats.highTextureStage==='viewport-wait:admission'){this.stats.highTextureStage='idle';this.stats.highTextureViewportWaiting=false;}
-    const policy=VILLAGE_TEXTURE_PACING;
-    this.nextCheck=now+policy.checkMs;
+    // Behind a loading cover (boss-preparation.js coverPreparation) nothing drawn can stutter: every frame is
+    // checked, and a promotion waits neither for its cooldown nor for the 250 ms it must have been in view.
+    const policy=VILLAGE_TEXTURE_PACING,covered=preparationCovered();this.coveredNow=covered;
+    this.nextCheck=covered?0:now+policy.checkMs;
     const camera=this.world.camera,projection=sceneryProjection(camera),planes=projection.planes;
     const view=camera.getViewMatrix().m;
     // Include translation and zoom, not just camera rotation. Keep observing
@@ -138,7 +141,7 @@ export class VillageTextureStreaming {
     // it. Discard/redecode loops waste work; residency remains byte-budgeted.
     this.wanted=new Map(candidates);if(this.pending)this.wanted.set(this.pending,candidates.get(this.pending)??0);
     this.stats.highTextureQueued=[...candidates.keys()].filter(id=>!this.resident.has(id)&&id!==this.pending).length;
-    const interval=this.world.touchDevice?(moving?policy.mobileMovingMs:policy.mobileIdleMs):(moving?policy.desktopMovingMs:policy.desktopIdleMs);
+    const interval=covered?0:this.world.touchDevice?(moving?policy.mobileMovingMs:policy.mobileIdleMs):(moving?policy.desktopMovingMs:policy.desktopIdleMs);
     this.stats.highTextureCooldownMs=Math.max(0,this.lastFinished+interval-now);
     // Waiting is not a pending job: missing models and their existing LODs keep
     // priority. No textures are evicted just because the camera moved.
@@ -179,7 +182,7 @@ export class VillageTextureStreaming {
       if(this.resident.has(id))continue;
       const config=this.profile(id),bytes=this.profileBytes(config);
       if(config?.textures?.albedo?.width>this.maxTextureSize||bytes>this.budget)continue;
-      if(now-this.seenSince.get(id)<policy.fillDwellMs)continue;
+      if(!this.coveredNow&&now-this.seenSince.get(id)<policy.fillDwellMs)continue;
       if(used+bytes<=this.budget)return {id,evict:[]};
       // A visible resident is only displaced by a substantially closer asset;
       // an off-screen one is kept through short pan/return sequences.

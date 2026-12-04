@@ -3,6 +3,7 @@ import {villageLodTier,VILLAGE_LOD_COVERAGE} from './village-lod.js';
 import {groupVillageRecords,sceneryProjection,projectedSceneryCoverage,sceneryCoverageAt} from './village-scenery-cache.js';
 import {plainsRenderRange} from './plains-view-distance.js';
 import {sceneryDistanceRange as cinematicSceneryRange,sceneryDistanceScale as cinematicSceneryScale} from './scenery-distance-state.js';
+import {preparationCovered,COVERED_BUDGET_MS} from './boss-preparation.js';
 
 // The 1000-record cutoff is empirical: local paired tests found no consistent
 // benefit for the current village, forest and cave. Overview uses a direct scan.
@@ -278,6 +279,9 @@ export class VillageGeometryStreaming {
     if(retryTimeouts)stats.geometryRetries={scheduled:0,recovered:0,exhausted:0};
     this.recordsByAsset=recordsByAsset;this.assets=assets;this.indexedRecords=records;this.indexedLength=records.length;this.settledAssets=new Map();this.settledHas=has;
     stats.geometryCompleteSkips=0;this.demandBudget={maxUnits:DEMAND_SLICE_UNITS,milliseconds:DEMAND_SLICE_MS,now:()=>performance.now()};
+    // Behind a loading cover (boss-preparation.js coverPreparation: the first load and the black title of 0.3)
+    // nothing drawn can stutter, so the stream neither waits out the 200 ms cadence nor slices its plan thinly.
+    this.coveredBudget={maxUnits:DEMAND_SLICE_UNITS*16,milliseconds:COVERED_BUDGET_MS,now:()=>performance.now()};stats.geometryCoveredStarts=0;
     stats.geometrySettledEvaluations=0;stats.geometrySettledCacheHits=0;
     this.demand=new VillageDemandCache(world,records,stats);
     this.observer=world.scene.onAfterRenderObservable.add(()=>{
@@ -335,12 +339,12 @@ export class VillageGeometryStreaming {
   update(now){
     // A time-sliced demand job continues on the next frames, ahead of the
     // 200 ms cadence; a new evaluation still starts at most every 200 ms.
-    const continuing=!!this.demand.job;
-    if(this.disposed||!this.active||this.pending||this.stats.highTexturePending||(!continuing&&now<this.next))return;if(!continuing)this.next=now+200;
+    const continuing=!!this.demand.job,covered=preparationCovered();
+    if(this.disposed||!this.active||this.pending||this.stats.highTexturePending||(!continuing&&!covered&&now<this.next))return;if(!continuing)this.next=now+200;
     const started=this.world.frameDiagnostics?.mark();let request;
     try{
       if(this.allGeometrySettled()){this.demand.job=null;this.stats.geometryCompleteSkips++;return;}
-      const plan=this.demand.get(this.demandBudget);
+      const plan=this.demand.get(covered?this.coveredBudget:this.demandBudget);
       if(this.retryAt?.size){
         request=plan?.find(r=>{
           const key=r.id+':'+r.level;
@@ -352,7 +356,7 @@ export class VillageGeometryStreaming {
     }finally{this.world.frameDiagnostics?.measure('sceneryDemandMs',started??null);}
     if(!request)return;
     const key=request.id+':'+request.level,retry=this.retryAt?.has(key)===true;
-    this.stats.geometryPending=1;
+    this.stats.geometryPending=1;if(covered)this.stats.geometryCoveredStarts++;
     const loadStarted=this.world.frameDiagnostics?.mark();let operation;
     try{operation=this.load(request,retry);}finally{this.world.frameDiagnostics?.measure('sceneryLoadStartMs',loadStarted??null);}
     this.pending=operation.then(()=>{

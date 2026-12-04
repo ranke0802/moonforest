@@ -132,3 +132,16 @@ test('an upload failure preserves the base map, frees the reservation and is not
   assert.equal(failures,1);assert.equal(f.assets.get('asset0').source.materials[0].albedoTexture.base,true);
   assert.equal(f.stats.highTextureReserved,0);assert.equal(f.stream.failed.has('asset0'),true);
 });
+test('behind a loading cover promotions follow one another without the dwell or the cooldown; in play they stay paced',async t=>{
+  const {coverPreparation}=await import('../src/boss-preparation.js');
+  const run=async covered=>{
+    const f=fixture(t),release=covered?coverPreparation():null;
+    try{await f.steps(8);}finally{release?.();}
+    return f.starts.map(start=>start.at);
+  };
+  const play=await run(false),cover=await run(true);
+  // 8 checks 250 ms apart: in play at most one upload every 750 ms after the 250 ms in view.
+  assert.ok(play.length<=3,'paced in play: '+play);
+  assert.equal(cover.length,4,'covered: all four maps of the view within the first checks: '+cover);
+  assert.ok(cover[3]-cover[0]<=750,'covered: no cooldown between them: '+cover);
+});

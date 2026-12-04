@@ -227,3 +227,21 @@ test('streaming bounds contain every real near model across all 698 placements, 
  }
  assert.equal(checked,VILLAGE_PLACEMENTS.length);
 });
+test('behind a loading cover the stream does not wait out its 200 ms cadence; in play it still does',async t=>{
+ const {coverPreparation}=await import('../src/boss-preparation.js');
+ const run=async covered=>{
+  const {world,records}=fixture(t),loaded=new Set(),starts=[],stats={};
+  const stream=new VillageGeometryStreaming(world,records,async r=>{loaded.add(r.id+':'+r.level);},r=>loaded.has(r.id+':'+r.level),stats);
+  t.after(()=>stream.dispose());stream.active=true;
+  const release=covered?coverPreparation():null;
+  try{
+   // 20 frames 16 ms apart: every load finishes at once, so only the cadence spaces them.
+   for(let frame=0;frame<20;frame++){const before=loaded.size;stream.update(1000+frame*16);await stream.pending;if(loaded.size>before)starts.push(frame);}
+  }finally{release?.();}
+  return {starts,stats};
+ };
+ const play=await run(false),cover=await run(true);
+ assert.ok(play.starts.length>=1&&play.starts.length<=2,'in play: at most one start every 200 ms ('+play.starts+')');
+ assert.ok(cover.starts.length>=6,'covered: a start as soon as the last one is done ('+cover.starts+')');
+ assert.equal(cover.stats.geometryCoveredStarts,cover.starts.length);assert.equal(play.stats.geometryCoveredStarts,0);
+});
