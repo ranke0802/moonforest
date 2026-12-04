@@ -1,0 +1,43 @@
+name: Check the 0.3-only build (no deployment)
+on:
+  push:
+    branches: ['claude/v03-only-deploy-check']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install locked test dependencies without asset preparation
+        run: npm ci --prefix ArcherPreview --ignore-scripts --no-audit --no-fund
+      - name: Build MoonForest 0.3 from source
+        run: node ArcherPreview/scripts/ci-build-releases.mjs
+        env:
+          MOONFOREST_RELEASE_CI: '1'
+      - name: Tests that read the built index
+        run: node --test --test-concurrency=2 ArcherPreview/tests/edition-deployment.test.js ArcherPreview/tests/texture-replacements.test.js ArcherPreview/tests/v03-player-texture.test.js ArcherPreview/tests/release-route.test.js ArcherPreview/tests/release-deployment.test.js ArcherPreview/tests/stage-pages.test.js ArcherPreview/tests/source-provenance.test.js ArcherPreview/tests/resource-cache-shell.test.js ArcherPreview/tests/resource-downloads.test.js ArcherPreview/tests/v03-next-map-prefetch.test.js ArcherPreview/tests/runtime-module-graph.test.js ArcherPreview/tests/v03-town-item-icons.test.js ArcherPreview/tests/v03-shell.test.js
+      - name: Stage the 0.3 site
+        run: node ArcherPreview/scripts/stage-edition-pages.mjs _site
+      - name: Report what would be published
+        run: |
+          du -sm _site | cut -f1 | xargs -I{} echo "staged megabytes: {}"
+          find _site -type f | wc -l | xargs -I{} echo "staged files: {}"
+          ls _site _site/ArcherPreviewSite | head -60
+          du -sm _site/ArcherPreviewSite/assets/content _site/ArcherPreviewSite/assets/bundles
+          test ! -e _site/ArcherPreviewSite/index.html
+          test ! -e _site/ArcherPreviewSite/moonforest-0.2.html
+          test ! -e _site/ArcherPreviewSite/moonforest-0.4.html
+          test -e _site/ArcherPreviewSite/moonforest-0.3.html
+          test -e _site/ArcherPreviewSite/moonforest-shell.html
+          head -c 400 _site/index.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: edition-inventory
+          path: |
+            ArcherPreview/dist/moonforest-0.3/deployment-files-moonforest-0.3.json
+            ArcherPreview/dist/moonforest-0.3/moonforest-0.3.html
+            ArcherPreview/public/assets/resource-index.json
