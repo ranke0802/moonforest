@@ -7,8 +7,9 @@ test('long tasks: the last ones are kept with their start and length, nothing wi
  let deliver=null,disconnected=false;
  class Observer{static supportedEntryTypes=['longtask'];constructor(callback){deliver=callback;}observe(options){assert.deepEqual(options,{entryTypes:['longtask']});}disconnect(){disconnected=true;}}
  const log=createLongTaskLog({limit:3,Observer});assert.equal(log.supported,true);
- deliver({getEntries:()=>[{startTime:1000.4,duration:61.2},{startTime:2000,duration:130},{startTime:3000,duration:55},{startTime:4000,duration:90}]});
- assert.deepEqual(log.snapshot(),{supported:true,total:4,totalMs:336,recent:[{startMs:2000,ms:130},{startMs:3000,ms:55},{startMs:4000,ms:90}]});
+ deliver({getEntries:()=>[{name:'self',startTime:1000.4,duration:61.2},{name:'self',startTime:2000,duration:130},{name:'same-origin-ancestor',startTime:3000,duration:55},{startTime:4000,duration:90}]});
+ // Whose task it was: this document's own ('self'), another frame's, or not said.
+ assert.deepEqual(log.snapshot(),{supported:true,total:4,totalMs:336,recent:[{startMs:2000,ms:130},{startMs:3000,ms:55},{startMs:4000,ms:90}],byContext:{self:{count:2,ms:191},'same-origin-ancestor':{count:1,ms:55},unknown:{count:1,ms:90}}});
  log.dispose();assert.equal(disconnected,true);
  class None{static supportedEntryTypes=['paint'];}
  assert.deepEqual(createLongTaskLog({Observer:None}).snapshot(),{supported:false,total:0,totalMs:0,recent:[]});
@@ -34,6 +35,7 @@ test('slow frames name their scripts where the browser reports them',()=>{
   {startTime:2000,duration:70,scripts:[]},{startTime:3000,duration:90,scripts:[script(80,'Response.arrayBuffer.then','','https://x.test/app/loader.js',8196)]},
  ]});
  const frames=log.snapshot().frames;assert.equal(frames.length,2,'bounded; frames under 60 ms are not kept');
+ assert.equal(log.snapshot().frameSeen,4,'every frame the browser delivered is counted');assert.equal(log.snapshot().frameMaxMs,824);
  assert.deepEqual(frames[1],{startMs:3000,ms:90,scripts:[{ms:80,by:'Response.arrayBuffer.then',fn:'',file:'loader.js',at:8196}]});
  deliver['long-animation-frame']({getEntries:()=>[{startTime:100,duration:824.4,scripts:[script(41,'IMG[src="blob:https://x.test/693a5ccf-09dc"].onload','handler','https://x.test/app/babylon.js',10704),script(236,'FrameRequestCallback','','https://x.test/app/babylon.js',53898),script(12,'Worker.onmessage','r','https://x.test/app/village.js',98100),script(9,'XMLHttpRequest.onreadystatechange','n','https://x.test/app/babylon.js',13617),script(6,'x','n','',1)]}]});
  const slow=log.snapshot().frames[1];assert.equal(slow.ms,824);
