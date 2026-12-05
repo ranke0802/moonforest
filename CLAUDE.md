@@ -211,6 +211,7 @@ NPC·등장인물
 - 2026-12-04 · 덮개 뒤의 `prepareMapMaterials`(스트리밍 모델, 편집 배치물, 외곽선)는 첫 로딩 규칙(8ms 조각, 태스크 양보)을 쓴다(`map-shader-cache.js`). 이전에는 모델마다 16ms 대기 + 1.5ms 작업. 수치 미측정 — 첫 로딩 기록의 `game.scenery.streamSteps`로 확인한다. 끄기 `?loadfast=0`.
 
 플레이 중 끊김
+- 2026-12-06 공개 · 지역 이동은 도착 그림을 놓기 전까지 가려진 준비 규칙(8ms·작업 양보)을 유지한다(`main.js`, `coverPreparation()`). 그 뒤에서 `v03.arrival()`이 출연진·주민·동물(`village-pets.js` `prepare()`)을 올린다. 가림 판정 프로그램은 맵 첫 프레임에 만든다(`village-occlusion.js`). 기기 측정 전. 스위치 없음. 새 준비 작업은 `createBossPreparation({label})`로 이름을 붙인다(기록의 `after start:<label>`).
 - 장애물이 바뀌면 경로 격자는 바뀐 칸 근처만 다시 계산. 전투 중 3.7초 멈춤 → 50ms.
 - 처치 순간의 금화·길잡이 빛·퀘스트 표식 셰이더를 미리 준비. 처치 프레임 새 셰이더 3~4개 → 0개.
 - 슬로우 확대 동안 지형 세부 단계 고정(`zoom-lod-pin.js`), 무기 자세 맞춤의 넓은 탐색은 실패 뒤 0.6초 간격.
@@ -220,6 +221,7 @@ NPC·등장인물
 - 몬스터 복제·외곽선 껍질의 경계 상자는 같은 지오메트리·같은 자세면 한 번만 계산(`posed-bounds.js`). 복제당 PC 7~11ms(폰 30~40ms)의 CPU 스키닝 제거. 새 배우 복제 경로도 `posedClone`을 쓴다.
 
 상시 프레임 비용
+- 2026-12-06 공개 · 프레임 할당 줄이기(Node 측정): 대평원 월드 114.1 → 87.2KB/프레임(`tests/alloc-probe.mjs`), 몬스터 6마리 배회 21.7 → 13.7 / 교전 72.6 → 65.0KB(`tests/alloc-foes-probe.mjs`). `village-visibility.js`(칸 목록·그림자 대상), `tree-occlusion.js`, `village-outlines.js`(배치 재사용), `plains-view-distance.js`(범위 캐시), `scene-lighting.js`, `mourning-camera-culling.js`. 스위치 없음. **프레임 경로에서 `배열.length=0` 뒤 push를 쓰지 않는다**(저장소를 매번 새로 만든다; 인덱스로 쓰고 `length=n`으로 자른다). Set·Map은 for-of 대신 forEach와 모듈 함수로 돈다.
 - 꺼진 물체·빈 노드는 활성 후보에서 뺀다(village-active-candidates). PC 장면 처리 −26%, 물체 고르기 −45%.
 - 정적 배치물 LOD 선택을 8~15프레임 유지. 물체 고르기 −7%.
 - 정지물 그림자 캐시(static-shadow-cache). 2026-11-29부터 0.3 터치 기본 켬(그 밖은 `?shadowcache=1`, 끄기 `?shadowcache=0`). 11/19 깜빡임 원인은 캐시·실시간 패스가 같은 VAO를 쓰던 것(`isolateCachedVertexArrays`로 수정, 아스트라 실화면 통과). 그림자 지도 범위 밖 물체와 외곽선 껍질은 그림자에서 제외.
