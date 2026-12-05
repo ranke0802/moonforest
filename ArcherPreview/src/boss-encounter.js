@@ -66,7 +66,7 @@ export class BossEncounter {
     },{heightAt:world.terrain?(x,z)=>world.terrain.heightAt(x,z):undefined,
       constrainLanding:(to,from)=>world.navigation?.constrain(to,from,playerDimensions(this.player).moveRadius,ENEMY_ARENA_RADIUS)});
   }
-  async prepareHidden({preparation=createBossPreparation({incremental:false,isCurrent:()=>!this.world.scene.isDisposed}),onStage}={}){
+  async prepareHidden({preparation=createBossPreparation({label:'boss-hidden',incremental:false,isCurrent:()=>!this.world.scene.isDisposed}),onStage}={}){
     const observers=this.preparationObservers??=new Set();if(onStage){observers.add(onStage);if(this.preparationStage)onStage(this.preparationStage);}
     try{
       while(!this.assetPrepared){

@@ -26,6 +26,23 @@ function syncShadowState(distanceFade,record){
 
 // Coarse CPU rejection complements Babylon's per-instance frustum culling.
 // Decisions include each cell's full bounds, never its center alone.
+function pushCell(cell){this.push(cell);}
+// updateShadows' loops (this = the VillageVisibility).
+function retireCaster(r){
+  if(this.shadowFade.active.has(r))return;
+  r.shadowCaster=false;r.root.setEnabled(caveFogRootEnabled(r));this.castRecords.delete(r);
+}
+function admitCaster(_,r){
+  const fade=this.shadowState.get(r).fade;
+  if(r.fogVisible===false)return;
+  if(!this.castRecords.has(r)){r.shadowCaster=true;r.root.setEnabled(caveFogRootEnabled(r));this.castRecords.add(r);}
+  const kind=r.placement.kind;if(kind==='building'||kind==='tree'||kind==='tower'||kind==='landmark')this.shadowMajor++;
+  if(fade<1)this.shadowFading++;
+  const next=this.shadowScratch;
+  for(let i=0,meshes=r.meshes;i<meshes.length;i++){const mesh=meshes[i];if(mesh.instancedBuffers)mesh.instancedBuffers[shadowFadeAttribute]=fade;next.add(mesh);}
+}
+function dropCasterMesh(m){if(!this.shadowScratch.has(m))this.world.shadows.removeShadowCaster(m,false);}
+function addCasterMesh(m){if(!this.cast.has(m)){markStaticShadowCaster(m);this.world.shadows.addShadowCaster(m,false);}}
 export class VillageVisibility {
   constructor(world,records,{touch=false}={}){
     this.world=world;this.records=records;this.touch=touch;this.cells=new Map();this.timer=0;
@@ -48,16 +65,28 @@ export class VillageVisibility {
     this.stats.cells=this.cells.size;
     this.occlusion=new VillageOcclusion(world,records,this.stats);
   }
+  // The cells as a list, for the per-frame loops. for-of over the Map's values made an iterator result for
+  // every cell on every frame the camera moved (alloc-probe 2026-12-05: about 14 KB a frame on the plains).
+  // Whoever adds or removes a cell clears cellList (authored-placement-runtime.js moveVisibilityRecord).
+  cellArray(){
+    let list=this.cellList;
+    if(!list||list.length!==this.cells.size){list=this.cellList=[];this.cells.forEach(pushCell,list);}
+    return list;
+  }
   shadowCandidates(player){
     const flags=this.shadowCandidateFlags,range=(this.touch?28:36)+3;flags.fill(0);let checked=0;
-    for(const cell of this.cells.values()){
+    for(let c=0,cells=this.cellArray();c<cells.length;c++){
+      const cell=cells[c];
       const dx=Math.max(cell.min.x-player.x,0,player.x-cell.max.x),dz=Math.max(cell.min.z-player.z,0,player.z-cell.max.z);
       // Do not test the camera frustum: off-screen cells can cast visible shadows.
       const distance=Math.hypot(dx,dz);
-      if(!Number.isFinite(distance)||distance<=range+1e-6){for(const i of cell.indices)flags[i]=1;checked+=cell.indices.length;}
+      if(!Number.isFinite(distance)||distance<=range+1e-6){for(let k=0,indices=cell.indices;k<indices.length;k++)flags[indices[k]]=1;checked+=cell.indices.length;}
     }
     this.stats.shadowRecordsTotal=this.records.length;this.stats.shadowRecordsChecked=checked;
-    return this.records.filter((r,i)=>flags[i]&&r.meshes.length&&r.fogVisible!==false&&r.authoredSuppressed!==true);
+    // One list reused between selections (every 0.35 s): the caller reads it at once and keeps no reference.
+    const out=this.shadowCandidateList??=[];let count=0;
+    for(let i=0,records=this.records;i<records.length;i++){const r=records[i];if(flags[i]&&r.meshes.length&&r.fogVisible!==false&&r.authoredSuppressed!==true)out[count++]=r;}
+    out.length=count;return out;
   }
   update(camera,player,dt){
     const runtime=this.world.caveFog;
@@ -87,7 +116,8 @@ export class VillageVisibility {
     this.timer=.16;this.camera.copyFrom(camera);
     this.view??=new Float32Array(16);this.view.set(transform.m);Frustum.GetPlanesToRef(transform,this.planes);
     let activeCells=0,activeInstances=0;
-    for(const cell of this.cells.values()){
+    for(let c=0,cells=this.cellArray();c<cells.length;c++){
+      const cell=cells[c];
       const distance=Vector3.Distance(camera,cell.center)-cell.radius;
       // Generous frustum margin prevents camera motion from revealing empty cells.
       // Loops rather than every()/some() closures: this runs for every cell while the camera moves.
@@ -96,7 +126,7 @@ export class VillageVisibility {
       if(active!==cell.active){for(const r of cell.records){r.cellActive=active;r.root.setEnabled(caveFogRootEnabled(r));}cell.active=active;}
       const detailFar=distance>detailRange;
       if(detailFar!==(cell.detailFar===true)){cell.detailFar=detailFar;for(const r of cell.records)if(r.placement.kind==='ground-detail'){r.detailCulled=detailFar;r.root.setEnabled(caveFogRootEnabled(r));}}
-      if(active){activeCells++;for(const r of cell.records)if(r.meshes.length&&!r.occluded&&r.detailCulled!==true&&r.fogVisible!==false&&r.authoredSuppressed!==true)activeInstances++;}
+      if(active){activeCells++;for(let k=0,records=cell.records;k<records.length;k++){const r=records[k];if(r.meshes.length&&!r.occluded&&r.detailCulled!==true&&r.fogVisible!==false&&r.authoredSuppressed!==true)activeInstances++;}}
     }
     this.stats.activeCells=activeCells;this.stats.activeInstances=activeInstances;
   }
@@ -114,21 +144,14 @@ export class VillageVisibility {
     this.shadowStateReady=true;
     if(!changed){this.stats.shadowUpdateSkips=(this.stats.shadowUpdateSkips??0)+1;return;}
     this.stats.shadowUpdates=(this.stats.shadowUpdates??0)+1;
-    const next=this.shadowScratch;next.clear();let major=0,fading=0;
-    for(const r of this.castRecords)if(!active.has(r)){
-      r.shadowCaster=false;r.root.setEnabled(caveFogRootEnabled(r));this.castRecords.delete(r);
-    }
-    for(const r of active.keys()){
-      const fade=states.get(r).fade;
-      if(r.fogVisible===false)continue;
-      if(!this.castRecords.has(r)){r.shadowCaster=true;r.root.setEnabled(caveFogRootEnabled(r));this.castRecords.add(r);}
-      const kind=r.placement.kind;if(kind==='building'||kind==='tree'||kind==='tower'||kind==='landmark')major++;
-      if(fade<1)fading++;
-      for(const mesh of r.meshes){if(mesh.instancedBuffers)mesh.instancedBuffers[shadowFadeAttribute]=fade;next.add(mesh);}
-    }
-    for(const m of this.cast)if(!next.has(m))this.world.shadows.removeShadowCaster(m,false);
-    for(const m of next)if(!this.cast.has(m)){markStaticShadowCaster(m);this.world.shadows.addShadowCaster(m,false);}
-    this.shadowScratch=this.cast;this.cast=next;this.stats.shadowCasters=next.size;this.stats.majorShadowCasters=major;this.stats.fadingShadows=fading;
+    // forEach with module callbacks: this runs every frame while the hero walks (the caster set keeps fading in
+    // and out), and for-of over a Set or Map made an iterator result per item (alloc-probe 2026-12-05, ~8 KB a frame).
+    const next=this.shadowScratch;next.clear();this.shadowMajor=0;this.shadowFading=0;
+    this.castRecords.forEach(retireCaster,this);
+    active.forEach(admitCaster,this);
+    this.cast.forEach(dropCasterMesh,this);
+    next.forEach(addCasterMesh,this);
+    this.shadowScratch=this.cast;this.cast=next;this.stats.shadowCasters=next.size;this.stats.majorShadowCasters=this.shadowMajor;this.stats.fadingShadows=this.shadowFading;
   }
-  dispose(){this.occlusion.dispose();for(const m of this.cast)this.world.shadows.removeShadowCaster(m,false);this.cast.clear();for(const r of this.castRecords)r.shadowCaster=false;this.castRecords.clear();this.shadowFade.clear();this.shadowState.clear();}
+  dispose(){this.occlusion.dispose();for(const m of this.cast)this.world.shadows.removeShadowCaster(m,false);this.cast.clear();for(const r of this.castRecords)r.shadowCaster=false;this.castRecords.clear();this.shadowFade.clear();this.shadowState.clear();this.cellList=null;this.shadowCandidateList=null;}
 }

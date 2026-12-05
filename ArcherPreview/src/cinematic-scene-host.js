@@ -229,7 +229,7 @@ export function createCinematicSceneHost({world,getPlayer=()=>null,battle,catalo
   },
   async prepare(document,{token,signal,isCurrent,lease,time}={}){
    const session=sessions.get(token);if(!session||session.lease!==lease)throw bossPreparationCancelled();check(session);
-   const lifetime=new MapLoadLifetime({signal:session.controller.signal,stage:'cinematic-preparation'}),preparation=createBossPreparation({...preparationOptions,isCurrent:()=>current(session)});session.lifetime=lifetime;session.preparation=preparation;
+   const lifetime=new MapLoadLifetime({signal:session.controller.signal,stage:'cinematic-preparation'}),preparation=createBossPreparation({label:'cinematic',...preparationOptions,isCurrent:()=>current(session)});session.lifetime=lifetime;session.preparation=preparation;
    const cancel=()=>preparation.cancel(session.controller.signal.reason??bossPreparationCancelled());session.controller.signal.addEventListener('abort',cancel,{once:true});
    const prepared={actors:new Map(),staticRuntime:null,document,world:session.world};session.prepared=prepared;
    try{

@@ -96,3 +96,23 @@ test('Babylon WebGL emits one attempt even when shader creation throws before a 
   assert.deepEqual(watch.recentEffects(), []);
   watch.pause();
 });
+
+test('a born program says its telling defines first and names the meshes drawn with it', () => {
+  const table = {a: {name: 'old'}};
+  const {engine, compile} = fixture(table);
+  const born = {name: 'pbr', defines: '#define MATERIALPLUGIN_7\n#define DETAILDIRECTUV 0\n#define MAINUV1\n#define MOONFOREST_VILLAGE_TOON\n#define INSTANCES\n#define NUM_BONE_INFLUENCERS 4\n#define NUM_MORPH_INFLUENCERS 0\n#define FOG'};
+  const water = {name: {vertexSource: 'void main(){}', fragmentSource: 'void main(){}'}, defines: '#define NUM_MORPH_INFLUENCERS 0'};
+  const scene = {meshes: [
+    {name: 'ground', material: {name: 'floor', getEffect: () => null, getClassName: () => 'StandardMaterial'}, subMeshes: [{effect: null}]},
+    {name: 'adventurer-dog-painted', material: {name: 'dog-toon', getEffect: () => null, getClassName: () => 'PBRMaterial'}, subMeshes: [{effect: born}]},
+    {name: 'plains-stream', material: {name: 'plains-stream-water', getEffect: () => water, getClassName: () => 'ShaderMaterial'}},
+  ]};
+  const watch = createShaderBirthWatch(() => engine, () => 5, () => scene);
+  watch.beginFrame(); watch.endFrame();
+  watch.beginFrame(); compile(); table.b = born; table.c = water; watch.endFrame();
+  const [first, second] = watch.recentEffects();
+  assert.equal(first.defines, 'MATERIALPLUGIN_7 MOONFOREST_VILLAGE_TOON INSTANCES NUM_BONE_INFLUENCERS 4 FOG');
+  assert.deepEqual(first.owners, ['adventurer-dog-painted | dog-toon | PBRMaterial']);
+  assert.equal(second.shader, 'source');
+  assert.deepEqual(second.owners, ['plains-stream | plains-stream-water | ShaderMaterial']);
+});

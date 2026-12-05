@@ -80,6 +80,10 @@ import inspector from 'node:inspector';
 const session=new inspector.Session();session.connect();
 const post=(method,params)=>new Promise((resolve,reject)=>session.post(method,params,(error,result)=>error?reject(error):resolve(result)));
 const FRAMES=Number(process.env.ALLOC_FRAMES??600),character=process.env.ALLOC_MAP??'warrior-plains';
+// NullEngine reports capacity 1 for every dynamic buffer. village-instance-attributes.js takes a buffer smaller than
+// its data for one a lost context left behind and rebuilds it, so without this the probe rebuilt every instance
+// buffer on every draw (about 10 KB a frame that no browser pays). Report the real size, as WebGL does.
+{const make=engine.createDynamicVertexBuffer.bind(engine);engine.createDynamicVertexBuffer=data=>{const buffer=make(data);buffer.capacity=typeof data==='number'?data:data?.byteLength??1;return buffer;};}
 if(character!=='warrior-plains')replaceWorldMap(world,character);
 const p=place();await loadStreamedVillage(world,services);await tick();readyRaw();
 const at=new Vector3(p.x,world.terrain.heightAt(p.x,p.z),p.z);world.lighting.follow(at,true);

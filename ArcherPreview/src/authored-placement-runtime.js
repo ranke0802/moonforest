@@ -354,7 +354,7 @@ export class AuthoredPlacementRuntime {
    let next=visibility.cells.get(nextKey);if(!next){next={records:[],indices:[],active:null};visibility.cells.set(nextKey,next);}
    next.records.push(record);next.indices.push(index);record.cellActive=next.active!==false;bounds(next);
   }else if(old)bounds(old);
-  record.visibilityKey=nextKey;visibility.stats.cells=visibility.cells.size;visibility.timer=0;visibility.shadowTimer=0;visibility.fogRevision=undefined;
+  record.visibilityKey=nextKey;visibility.cellList=null;visibility.stats.cells=visibility.cells.size;visibility.timer=0;visibility.shadowTimer=0;visibility.fogRevision=undefined;
   this.streaming.demand.invalidate();this.textureStreaming.nextCheck=0;if(this.outlines)this.outlines.next=0;
  }
  async _rebuildRendering(){

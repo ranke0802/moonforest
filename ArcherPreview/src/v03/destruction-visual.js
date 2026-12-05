@@ -432,7 +432,7 @@ export function createDestructionVisual(world) {
     }
     states.set(record,state);
     const cancelled=()=>disposed||world.mapId!==descriptor.mapId||world.scene.isDisposed||record.root?.isDisposed?.();
-    const job=createBossPreparation({scene:world.scene,isCurrent:()=>!cancelled(),maxBlocks:48});
+    const job=createBossPreparation({label:'destruction',scene:world.scene,isCurrent:()=>!cancelled(),maxBlocks:48});
     state.job=job;
     state.promise=(async()=>{
       try {

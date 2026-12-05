@@ -16,7 +16,7 @@ export function createVivianVisual(world,{load=loadOwnedModel,initializeDecoders
   const scene=world.scene,root=new TransformNode('v03-actor-elena-fall-vivian',scene);
   root.setEnabled(false);
   let fallback=null,disposed=false,asset=null,current=null,requested='Idle_4',ready=false;
-  const groups=new Map(),job=createBossPreparation({scene,isCurrent:()=>!disposed&&!scene.isDisposed});
+  const groups=new Map(),job=createBossPreparation({label:'vivian',scene,isCurrent:()=>!disposed&&!scene.isDisposed});
   function play(name){
     requested=name;
     const group=groups.get(name);

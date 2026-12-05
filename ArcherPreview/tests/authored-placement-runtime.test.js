@@ -133,9 +133,11 @@ test('committed target preview crosses cells without ghosts or navigation edits 
  const moved=structuredClone(doc.instances[0]);moved.transform.position=[32,0,16];
  assert.equal(await f.runtime.previewExisting(moved),record);f.runtime.update(.2);
  assert.equal(record.root,root);assert.equal(root.isEnabled(),true);assert.equal(record.visibilityKey,'2:1');assert.ok(f.runtime.visibility.cells.get('2:1').records.includes(record));
+ // The per-frame cell list follows a move that swaps one cell for another (same count).
+ if(f.runtime.visibility.cellArray)assert.deepEqual(f.runtime.visibility.cellArray(),[...f.runtime.visibility.cells.values()]);
  assert.equal(f.runtime.stats.instancesCreated,created);assert.equal(f.runtime.previewRecord,null);assert.equal(f.world.navigation,navigation);assert.deepEqual(f.runtime.document,doc);assert.equal(f.world.placementRevision,revision);
  assert.equal(navigation.free({x:3,z:0},.2),false);assert.equal(navigation.free({x:32,z:16},.2),true);
- f.runtime.clearExistingPreview();assert.equal(record.visibilityKey,'0:0');assert.equal(root.position.x,3);assert.equal(root.position.z,0);assert.equal(f.world.navigation,navigation);assert.deepEqual(f.runtime.document,doc);
+ f.runtime.clearExistingPreview();assert.equal(record.visibilityKey,'0:0');if(f.runtime.visibility.cellArray)assert.deepEqual(f.runtime.visibility.cellArray(),[...f.runtime.visibility.cells.values()]);assert.equal(root.position.x,3);assert.equal(root.position.z,0);assert.equal(f.world.navigation,navigation);assert.deepEqual(f.runtime.document,doc);
 });
 
 test('nonpublishing cinematic visuals sample multiple free transforms without overwriting world placement state',async t=>{

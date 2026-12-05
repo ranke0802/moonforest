@@ -125,7 +125,7 @@ export class BossBattle {
   }
   residentPreparation(revision=this.residentRevision,{incremental=true,allowAnyMap=false}={}){
     const scene=this.world.scene,map=this.world.mapId;
-    return createBossPreparation({incremental,...this.preparationOptions,isCurrent:()=>revision===this.residentRevision&&(allowAnyMap||this.world.cave)&&this.world.scene===scene&&this.world.mapId===map&&!scene.isDisposed});
+    return createBossPreparation({label:'resident',incremental,...this.preparationOptions,isCurrent:()=>revision===this.residentRevision&&(allowAnyMap||this.world.cave)&&this.world.scene===scene&&this.world.mapId===map&&!scene.isDisposed});
   }
   async activateResident(player,{reset=false,phase:resetPhase=1,home=ELENA_HOME}={}){
     if(!this.world.cave)return false;
@@ -249,7 +249,7 @@ export class BossBattle {
       let index=this.mourningPool.findIndex(enemy=>!enemy.active||enemy.corpseGone);
       if(index<0)index=this.mourningPool.length;
       if(index>=MAX_BOSSES){(this.blockedManualTransforms??=new Map()).set(source,generation);return false;}
-      const preparation=createBossPreparation({...this.preparationOptions,incremental:true,isCurrent:current});
+      const preparation=createBossPreparation({label:'elena-transform',...this.preparationOptions,incremental:true,isCurrent:current});
       this.manualTransformPreparation=preparation;this.loading=true;this.onChange(this);
       let target;
       try{
@@ -319,7 +319,7 @@ export class BossBattle {
     const request = ++this.revision, count = normalizeBossCount(value);
     const models=regular?regular.models:phase===2?this.mourningModels:phase===1?this.elenaModels:kind==='wolf'?this.wolfModels:kind==='goblin'?this.goblinModels:this.models,pool=regular?regular.pool:phase===2?this.mourningPool:phase===1?this.elenaPool:kind==='wolf'?this.wolfPool:kind==='goblin'?this.goblinPool:this.pool,radius=regular?regularWolfSize(kind).radius:phase===2?MOURNING_SIZE.radius:phase===1?ELENA_SIZE.radius:kind==='wolf'?WOLF_BALANCE.radius:kind==='goblin'?.34:bearEncounterSize(this.world)?.radius??.7;
     const scene=this.world.scene,map=this.world.mapId;
-    const preparation=createBossPreparation({...this.preparationOptions,incremental:true,isCurrent:()=>request===this.revision&&this.world.scene===scene&&this.world.mapId===map&&!scene?.isDisposed});
+    const preparation=createBossPreparation({label:'summon-group',...this.preparationOptions,incremental:true,isCurrent:()=>request===this.revision&&this.world.scene===scene&&this.world.mapId===map&&!scene?.isDisposed});
     const started=performance.now(),timings={kind,count,map,mode:pool.slice(0,count).length===count&&pool.slice(0,count).every(e=>e.assetPrepared)?'reuse':models.container?'cached-model':'cold',status:'preparing',loadMs:0,placementMs:0,prepareMs:0,activationMs:0};this.lastSummon=timings;
     this.summonPreparation=preparation;
     this.loading = true; this.onChange(this);
@@ -414,7 +414,7 @@ export class BossBattle {
     const revision=this.revision,scene=this.world.scene,map=this.world.mapId;
     const current=()=>revision===this.revision&&scene===this.world.scene&&map===this.world.mapId&&!scene.isDisposed&&!this.loading&&!this.residentPending&&!this.manualTransformPending&&!this.mourningWarmJob;
     const groups=[{pool:this.pool,models:this.models},{pool:this.wolfPool,models:this.wolfModels},...Object.values(this.regularWolves),{pool:this.goblinPool,models:this.goblinModels},{pool:this.elenaPool,models:this.elenaModels},{pool:this.mourningPool,models:this.mourningModels}];
-    const preparation=createBossPreparation({incremental:true,isCurrent:current});
+    const preparation=createBossPreparation({label:'trim-dormant',incremental:true,isCurrent:current});
     try{this.poolTrim=await trimDormantEncounterPools(groups,{current,pause:()=>preparation.pause()});}
     catch(error){if(error.name!=='AbortError')throw error;}
   }

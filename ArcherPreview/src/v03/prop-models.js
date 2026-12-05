@@ -39,7 +39,7 @@ export async function loadPropModel(scene,id,{signal,load=loadOwnedModel,prepare
   for(const mesh of asset.meshes)if(mesh.material)asset.own(mesh.material);
   if(spec.outline)attachCharacterOutlines(asset,spec.outline);
   applyNpcLook(asset,{outlinePixels:spec.pixels??0,interior:false,brightness:1.2});
-  if(prepare)await prepareModelShaders(asset,{preparation:preparation??createBossPreparation({scene,isCurrent:()=>!scene.isDisposed&&!signal?.aborted})});
+  if(prepare)await prepareModelShaders(asset,{preparation:preparation??createBossPreparation({label:'prop',scene,isCurrent:()=>!scene.isDisposed&&!signal?.aborted})});
   return asset;
  }catch(error){asset.dispose();throw error;}
 }

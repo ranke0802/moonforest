@@ -18,7 +18,7 @@ export function mapShaderCacheSize(engine){return caches.get(engine)?.size??0;}
 // 16 ms wait; 45 s in all). A map's first load passes its own (village-streamed-environment.js).
 export function createMapMaterialPreparation(scene,{cancelled=()=>false,now,wait=()=>new Promise(resolve=>setTimeout(resolve,16)),budgetMs,timeoutMs}={}){
   // Hot checks can share a slice, bounded by the same CPU budget as actor preparation.
-  return createBossPreparation({scene,now,frame:wait,maxBlocks:256,isCurrent:()=>!cancelled()&&!scene?.isDisposed,...(budgetMs>0?{budgetMs}:null),...(timeoutMs>0?{timeoutMs}:null)});
+  return createBossPreparation({label:'map-materials',scene,now,frame:wait,maxBlocks:256,isCurrent:()=>!cancelled()&&!scene?.isDisposed,...(budgetMs>0?{budgetMs}:null),...(timeoutMs>0?{timeoutMs}:null)});
 }
 
 // First load of a map (0.3): the map is behind its loading screen and no frame is drawn, so

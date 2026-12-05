@@ -116,7 +116,7 @@ export async function warmNextMapTerrain(world,mapId,{signal,createWorker=terrai
   if(mapTerrainCached(engine,factory))return true;
   try{return adoptMapTerrain(engine,factory,await terrainFromWorker(mapId,gameplayV03,{signal,createWorker,timeoutMs}));}
   catch(error){if(signal?.aborted)throw error;}
-  const job=createBossPreparation({scene,isCurrent:()=>!signal?.aborted&&!scene.isDisposed,timeoutMs:TERRAIN_WARM_TIMEOUT_MS});
+  const job=createBossPreparation({label:'terrain-warm',scene,isCurrent:()=>!signal?.aborted&&!scene.isDisposed,timeoutMs:TERRAIN_WARM_TIMEOUT_MS});
   return warmMapTerrain(engine,factory,work=>job.run(work));
 }
 

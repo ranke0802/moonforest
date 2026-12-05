@@ -26,14 +26,16 @@ export function coverPreparation(){covers++;let held=true;return ()=>{if(held){h
 export const preparationCovered=()=>covers>0;
 const coveredTask=()=>new Promise(resolve=>setTimeout(resolve,0));
 export function runPreparationSync(work){let next;do{next=work.next();}while(!next.done);return next.value;}
-export function createBossPreparation({isCurrent=()=>true,frame=bossPreparationFrame,now=()=>performance.now(),incremental=true,budgetMs=1.5,maxBlocks=4,timeoutMs=45000,scene,coordinator}={}){
+export function createBossPreparation({isCurrent=()=>true,frame=bossPreparationFrame,now=()=>performance.now(),incremental=true,budgetMs=1.5,maxBlocks=4,timeoutMs=45000,scene,coordinator,label=''}={}){
   const stats={yields:0,slices:0,blocks:0,maxSliceMs:0,coalescedPauses:0,frameWaitMs:0,steps:[]};
   const controller=new AbortController(),started=now(),waiters=new Set();let reason=null,sliceStarted=started,sliceBlocks=0,firstFrame=true;
   const shared=incremental?createFrameWorkLease({scene,coordinator,now}):null;let sharedStarted=false;
   // last: the boundary the running stretch began at. A stretch over the shared budget is recorded
   // as 'after <that boundary>' (or the label its caller gives), so a recording names the code that
   // ran long between two boundaries; before 2026-11-22 they were all 'unlabelled'.
-  let last='start';
+  // label (2026-12-05): whose job this is. Its first stretch is recorded as 'after start:<label>'; without
+  // one, eleven to fourteen stretches a session of up to 152 ms were all 'after start' (S23 records).
+  let last=label?'start:'+label:'start';
   const fast=()=>covers>0&&incremental&&frame===bossPreparationFrame,blockLimit=()=>fast()?Math.max(maxBlocks,COVERED_BLOCKS):maxBlocks,budget=()=>fast()?Math.max(budgetMs,COVERED_BUDGET_MS):budgetMs,due=()=>!fast()&&!!shared?.due();
   const checkpoint=(label='after '+last)=>{if(sharedStarted)shared?.checkpoint(label);else{shared?.reset();sharedStarted=true;}};
   const cancel=(error=bossPreparationCancelled())=>{if(reason)return;reason=error;controller.abort(error);for(const reject of [...waiters])reject(error);};

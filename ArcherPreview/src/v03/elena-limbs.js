@@ -160,7 +160,7 @@ export function createElenaLimbs(scene,{types=ELENA_LIMBS.types,layout=armLayout
    const body=bodyOf(container),map=limbTextureOf(body),source=body?limbSourceFromMesh(body):null;
    if(!source||!map){state='failed';return false;}
    state='cutting';const started=performance.now();
-   const prep=job=createBossPreparation({scene,isCurrent:()=>!disposed&&!scene.isDisposed&&!library.disposed&&library.container===container});
+   const prep=job=createBossPreparation({label:'elena-limbs',scene,isCurrent:()=>!disposed&&!scene.isDisposed&&!library.disposed&&library.container===container});
    (async()=>{
     const work=cutLimbsWork(source,types.map(type=>type.group));let next;
     do next=await prep.step(ELENA_LIMBS.step,()=>work.next());while(!next.done);

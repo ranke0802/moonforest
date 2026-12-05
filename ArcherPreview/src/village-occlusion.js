@@ -119,7 +119,16 @@ export class VillageOcclusion {
     this.stats.occludedProps=occludedProps;
   }
   afterRender(){
-    if(this.disabled||this.contextLost||!this.groups.length||this.queryDepthUnavailable()||this.stableFrames<3)return;
+    if(this.disabled||this.contextLost||!this.groups.length||this.queryDepthUnavailable())return;
+    // The query's program is made on the first drawn frame of the map (behind the title or the arrival
+    // picture), not on the first query. Queries only start once the camera has stood still for three
+    // frames; on a first load that was the first pause in play, 30-88 s in (S23 records, 2026-12-04/05).
+    if(!this.queryProgramAsked){
+      this.queryProgramAsked=true;
+      try{const renderer=this.world.scene.getBoundingBoxRenderer(),proxy=this.groups[0].proxy;if(!queryShaderReady(renderer,proxy,this.engine))renderer.renderOcclusionBoundingBox(proxy);}
+      catch{/* the first query asks again */}
+    }
+    if(this.stableFrames<3)return;
     const now=performance.now(),engine=this.engine,renderer=this.world.scene.getBoundingBoxRenderer(),camera=this.world.camera;
     const screenOnly=isSingleCameraVillage(this.world);
     const planes=screenOnly?sceneryProjection(camera).planes:null;

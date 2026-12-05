@@ -8,7 +8,7 @@ import {createPreparedEffectLease} from './prepared-effect-lifetime.js';
 // export as an alias for callers while player/NPC/cutscenes use the same path.
 // keepPrograms: the programs stay after this asset is disposed, for the next one like it (prepared-effect-lifetime.js).
 export async function prepareModelShaders(asset,{preparation,frame,now,shadows,timeoutMs=45000,includeInstanceVariants=true,keepPrograms=true,instanceProgramOwner=null,onProgress=null,ahead=preparationCovered()}={}){
- const scene=asset.meshes[0]?.getScene?.(),job=preparation??createBossPreparation({frame,now,timeoutMs,scene,isCurrent:()=>!scene?.isDisposed&&!asset.meshes.some(mesh=>mesh.isDisposed?.())}),visibilityStates=new Map(),lease=createPreparedEffectLease();let committed=false;
+ const scene=asset.meshes[0]?.getScene?.(),job=preparation??createBossPreparation({label:'shaders',frame,now,timeoutMs,scene,isCurrent:()=>!scene?.isDisposed&&!asset.meshes.some(mesh=>mesh.isDisposed?.())}),visibilityStates=new Map(),lease=createPreparedEffectLease();let committed=false;
  const waitReady=async(mesh,read)=>{for(;;){job.check();const result=read();job.checkpoint?.('shader:'+(mesh.name??''));if(result.ready){lease.retain(mesh,result.effect);return result.effect;}if(shaderVariantError(result.effect))throw new Error('화면 셰이더를 준비하지 못했습니다. 새로고침해 주세요.');await job.sleep(16);}};
  // ahead (behind a loading cover, boss-preparation.js coverPreparation): every variant is asked for once
  // before any of them is waited for, so the programs compile side by side (the driver compiles in

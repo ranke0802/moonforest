@@ -84,3 +84,24 @@ test('the pets URL switch skips the village module and a distant visitor needs n
   for(let i=0;i<600;i++)distant.update(1/60,{x:90,z:90});
   distant.dispose();
 });
+
+test('behind the arrival cover every pet is loaded one after another; without a cover none is',async()=>{
+  const {coverPreparation}=await import('../src/boss-preparation.js');
+  const order=[];let active=0,most=0,released=0;
+  const make=()=>createVillagePets(world,{
+    models:Object.fromEntries(VILLAGE_PETS.map(pet=>[pet.id,pet.id])),view:{prepare(){},hidden:()=>false},
+    load:async(scene,url,id)=>{order.push(id);active++;most=Math.max(most,active);await new Promise(r=>setTimeout(r,1));active--;return {pose(){},dispose(){released++;}};}
+  });
+  const open=make();await open.prepare();assert.deepEqual(order,[],'a visit entered from the frame loop keeps loading by distance');open.dispose();
+  const release=coverPreparation();
+  try{
+    const pets=make();await pets.prepare();
+    assert.deepEqual(order,VILLAGE_PETS.map(pet=>pet.id));assert.equal(most,1,'one at a time');
+    pets.update(.016,{x:VILLAGE_PETS[0].origin[0],z:VILLAGE_PETS[0].origin[1]});await untilLoaded();
+    assert.equal(order.length,VILLAGE_PETS.length,'nothing is loaded again in play');
+    pets.dispose();assert.equal(released,VILLAGE_PETS.length);
+    // Leaving while the pets are still being prepared: the rest are not started, the one under way is released.
+    order.length=0;released=0;const leaving=make(),job=leaving.prepare();await new Promise(r=>setTimeout(r,0));leaving.dispose();await job;
+    assert.equal(order.length,1);assert.equal(released,1);
+  }finally{release();}
+});

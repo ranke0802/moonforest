@@ -2,7 +2,7 @@ import {TransformNode} from '@babylonjs/core/Meshes/transformNode.js';
 import {AmbientView} from '../ambient-view.js';
 import {applyMonsterToon} from '../monster-toon.js';
 import {attachCharacterOutlines} from '../character-outlines.js';
-import {createBossPreparation} from '../boss-preparation.js';
+import {createBossPreparation,preparationCovered} from '../boss-preparation.js';
 import {prepareModelShaders} from '../boss-shader-warmup.js';
 import {loadOwnedModel} from './owned-model.js';
 import {PET_MODELS} from './village-pet-assets.js';
@@ -52,7 +52,7 @@ async function loadVisual(scene,url,id,signal){
     root=new TransformNode('v03-pet-'+id,scene);root.setEnabled(false);
     for(const node of owner.rootNodes)node.parent=root;
     for(const mesh of owner.meshes){mesh.isPickable=false;mesh.receiveShadows=true;}
-    const job=createBossPreparation({scene,isCurrent:()=>!signal?.aborted&&!scene.isDisposed});
+    const job=createBossPreparation({label:'pet',scene,isCurrent:()=>!signal?.aborted&&!scene.isDisposed});
     for(const group of owner.animationGroups)group.stop();
     await job.step('pet-paint',()=>{
       applyMonsterToon(owner);
@@ -143,6 +143,25 @@ export function createVillagePets(world,{models=PET_MODELS,load=loadVisual,view=
       if(p.hidden&&p.visual&&(p.x-playerX)**2+(p.z-playerZ)**2<=HIDE_RADIUS**2&&!view.hidden(p.x,p.y+.5,p.z,1.3))advance(p,false);
     }
   });
+  // One pet's model, hidden at its home. One at a time (pending).
+  function bring(p){
+    if(!p.anchored){
+      const free=findPetHome(world.navigation,p.home,p.config.radius);
+      if(!free){p.retryAt=clock+5;return null;}
+      p.home={x:free.x,z:free.z};p.x=free.x;p.z=free.z;p.anchored=true;
+    }
+    pending=true;
+    return Promise.resolve().then(()=>disposed?null:load(world.scene,models[p.config.id],p.config.id,visit.signal)).then(visual=>{
+      if(!visual)return;
+      if(disposed){visual.dispose();return;}
+      p.visual=visual;p.lastUpdate=clock;p.nextCheck=0;
+      p.y=world.terrain?.heightAt?.(p.x,p.z)??0;
+      visual.pose(p.x,p.y,p.z,p.yaw,false,1,false);
+    }).catch(error=>{
+      p.retryAt=clock+15;
+      if(!disposed)console.warn('[MoonForest] village pet loading failed',p.config.id,error);
+    }).finally(()=>{pending=false;});
+  }
   return {
     update(dt,player){
       if(disposed||!player||!residents.length||!world.navigation)return;
@@ -169,24 +188,18 @@ export function createVillagePets(world,{models=PET_MODELS,load=loadVisual,view=
         // clock advances the actor before its first visible pose is presented.
         advance(p,hidden);
       }
-      if(candidate){
-        const p=candidate;
-        if(!p.anchored){
-          const free=findPetHome(world.navigation,p.home,p.config.radius);
-          if(!free){p.retryAt=clock+5;return;}
-          p.home={x:free.x,z:free.z};p.x=free.x;p.z=free.z;p.anchored=true;
-        }
-        pending=true;
-        Promise.resolve().then(()=>disposed?null:load(world.scene,models[p.config.id],p.config.id,visit.signal)).then(visual=>{
-          if(!visual)return;
-          if(disposed){visual.dispose();return;}
-          p.visual=visual;p.lastUpdate=clock;p.nextCheck=0;
-          p.y=world.terrain?.heightAt?.(p.x,p.z)??0;
-          visual.pose(p.x,p.y,p.z,p.yaw,false,1,false);
-        }).catch(error=>{
-          p.retryAt=clock+15;
-          if(!disposed)console.warn('[MoonForest] village pet loading failed',p.config.id,error);
-        }).finally(()=>{pending=false;});
+      if(candidate)bring(candidate);
+    },
+    // Behind the arrival picture (chapter-resident-visits.js awaits this inside the arrival): every pet is loaded,
+    // painted, outlined and its programs made there, one after another. Until 2026-12-05 a pet was loaded when the
+    // hero first came within 14 m of it, in play (S23 records: outline up to 243 ms, programs 26-54 ms a pet).
+    // Not behind a cover (a visit entered from the frame loop) the pets keep loading by distance as before.
+    async prepare(){
+      if(!preparationCovered())return;
+      for(const p of residents){
+        if(disposed||!world.navigation)return;
+        if(p.visual||pending||clock<p.retryAt)continue;
+        await bring(p);
       }
     },
     dispose(){

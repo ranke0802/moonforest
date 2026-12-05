@@ -23,10 +23,18 @@ export function plainsRenderRange(world,touch=world.touchDevice){
   const base=villageRenderRange(touch);
   // Frame guard (touch): the village may pull its range in a little.
   const guard=world.mapId==='village'&&world.adaptiveRangeScale>0&&world.adaptiveRangeScale<1?world.adaptiveRangeScale:1;
-  if(world.mapId!=='great-plains')return guard===1?base:{...base,fogStart:base.fogStart*guard,fogEnd:base.fogEnd*guard,cellCull:base.cellCull*guard,meshCull:base.meshCull*guard};
+  if(world.mapId!=='great-plains')return guard===1?base:scaledRange(base,guard);
   const scale=normalizePlainsViewDistance(world.plainsViewDistance);
   if(scale===1)return base;
-  return {...base,fogStart:base.fogStart*scale,fogEnd:base.fogEnd*scale,cellCull:base.cellCull*scale,meshCull:base.meshCull*scale};
+  return scaledRange(base,scale);
+}
+// Called every frame by the scenery systems: the scaled range is kept until the base or the scale changes
+// (a new object per call was 1-2 KB a frame with the callers' use of it; alloc-probe 2026-12-05). Callers only read it.
+let scaledBase=null,scaledBy=1,scaled=null;
+function scaledRange(base,scale){
+  if(scaled&&scaledBase===base&&scaledBy===scale)return scaled;
+  scaledBase=base;scaledBy=scale;
+  return scaled=Object.freeze({...base,fogStart:base.fogStart*scale,fogEnd:base.fogEnd*scale,cellCull:base.cellCull*scale,meshCull:base.meshCull*scale});
 }
 // Map replacement restores its own atmosphere first; call this after replacement.
 export function applyPlainsViewDistance(world,value){

@@ -46,8 +46,12 @@ export function installShadowCasterCulling(shadows,lighting){
   let partitionFrame=-1;
   const collect=()=>{
     const id=lighting.scene.getFrameId();if(id===frame)return casters;
-    if(partitionFrame===frame){statics.length=0;dynamics.length=0;}
-    frame=id;casters.length=0;
+    // The three lists are written by index and trimmed (`length=0` drops an array's storage; with push after it
+    // each list was allocated again every frame: alloc-probe 2026-12-05, 1.6 KB a frame).
+    // A live-only frame releases the last split lists at once. While the static cache is on, this frame's partition
+    // rewrites and trims them, so they keep their storage.
+    if(partitionFrame===frame&&!lighting.staticShadows?.active){statics.length=0;dynamics.length=0;}
+    frame=id;let count=0;
     const list=map.renderList??[],length=list.length;
     const key=lighting.key;key.direction.normalizeToRef(forward);Vector3.CrossToRef(Vector3.UpReadOnly,forward,right);
     if(right.lengthSquared()<1e-8)right.set(1,0,0);right.normalize();Vector3.CrossToRef(forward,right,up);
@@ -60,20 +64,22 @@ export function installShadowCasterCulling(shadows,lighting){
         if(Math.abs(Vector3.Dot(offset,right))>half+radius||Math.abs(Vector3.Dot(offset,up))>half+radius)continue;
         if(mesh.skeleton&&offset.length()-radius>(lighting.actorShadowRange??ACTOR_SHADOW_RANGE))continue;
       }
-      casters.push(mesh);
+      casters[count++]=mesh;
     }
-    return casters;
+    casters.length=count;return casters;
   };
   // The live shadow map consumes the ordered caster list directly. Only the
   // optional static cache needs readiness checks and two separate lists.
   const partition=()=>{
     collect();
     if(partitionFrame===frame)return lists;
-    partitionFrame=frame;
-    for(const mesh of casters){
-      if(staticShadowCasters.has(mesh)&&(mesh.instancedBuffers?.[shadowFadeAttribute]??1)>=.999&&(lighting.staticShadows?.readyFor?.(mesh)??true)){if(mesh.isEnabled()&&mesh.isVisible)statics.push(mesh);}
-      else dynamics.push(mesh);
+    partitionFrame=frame;let still=0,moving=0;
+    for(let i=0;i<casters.length;i++){
+      const mesh=casters[i];
+      if(staticShadowCasters.has(mesh)&&(mesh.instancedBuffers?.[shadowFadeAttribute]??1)>=.999&&(lighting.staticShadows?.readyFor?.(mesh)??true)){if(mesh.isEnabled()&&mesh.isVisible)statics[still++]=mesh;}
+      else dynamics[moving++]=mesh;
     }
+    statics.length=still;dynamics.length=moving;
     return lists;
   };
   lighting.shadowCasterLists=partition;

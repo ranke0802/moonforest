@@ -44,7 +44,7 @@ export function createDirectCastWorld(world,spec,{load=loadOwnedModel,initialize
  return {
   async add(instanceId,{position=[0,0,0],rotation=[0,0,0,1],scale=1,clipId=IDLE}={}){
    release();removed=false;
-   job=createBossPreparation({scene,isCurrent:()=>!removed&&!scene.isDisposed});
+   job=createBossPreparation({label:'cast',scene,isCurrent:()=>!removed&&!scene.isDisposed});
    await initializeDecoders();job.check();
    const model=await load(scene,spec.url,{signal:job.signal});
    if(removed||scene.isDisposed){model.dispose();throw mapLoadAbortError();}

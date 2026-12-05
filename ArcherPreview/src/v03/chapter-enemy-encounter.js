@@ -401,7 +401,7 @@ export function createChapterEnemyFactory({world,battle,onDefeat=noop,loadModel=
     if(!model||!profile)throw new Error('Unknown chapter enemy '+kind);
     const entry=acquire(kind);let disposed=false,delivered=false,prepared=false,owned=null;
     const valid=()=>!disposed&&!retired&&world.scene===scene&&!scene.isDisposed&&isCurrent();
-    const preparation=createBossPreparation({scene,isCurrent:valid,incremental});
+    const preparation=createBossPreparation({label:'chapter-foe',scene,isCurrent:valid,incremental});
     const enc=new ChapterEncounter(world,b=>battle.bossChanged?.(b),battle.onDamage??noop,(...args)=>battle.playerHit?.(...args),{
       combat:battle.combat,
       loadAsset:async()=>{

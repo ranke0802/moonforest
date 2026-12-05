@@ -76,7 +76,7 @@ export function createSeatedInstructor(scene,load=loadOwnedModel,base=globalThis
   // leaves ordinary compilation on first draw.
   // He is one actor and never draws through instances: the instanced variant doubled the work
   // (0038 Chrome 4x, 2026-12-02: body and chair built twice, one variant never drawn, the cover 2.3 s longer).
-  try{await prepareModelShaders(asset,{includeInstanceVariants:false,preparation:createBossPreparation({scene,isCurrent:()=>!disposed&&!scene.isDisposed})});}
+  try{await prepareModelShaders(asset,{includeInstanceVariants:false,preparation:createBossPreparation({label:'instructor',scene,isCurrent:()=>!disposed&&!scene.isDisposed})});}
   catch(error){if(!disposed&&error?.name!=='AbortError')console.warn('[MoonForest 0.3] seated instructor shaders were not prepared',error);}
   if(disposed)return;
   play();

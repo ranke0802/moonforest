@@ -165,7 +165,7 @@ export function createActorEncounterFactory({world,battle,getPlayer=()=>battle.c
         check();if(isCurrent&&!isCurrent())throw bossPreparationCancelled();
         if(encounter.assetPrepared)return encounter.asset;
         if(warming)return warming;
-        preparation??=context.preparation??createBossPreparation({isCurrent:valid});encounter.actorPreparation=preparation;
+        preparation??=context.preparation??createBossPreparation({label:'actor-warm',isCurrent:valid});encounter.actorPreparation=preparation;
         warming=encounter.prepareHidden({preparation}).then(asset=>{
           check();if(isCurrent&&!isCurrent())throw bossPreparationCancelled();
           encounter.animator.retainBindings=true;
@@ -177,7 +177,7 @@ export function createActorEncounterFactory({world,battle,getPlayer=()=>battle.c
       async prepareVisible({preparation,isCurrent}={}){
         check();if(isCurrent&&!isCurrent())throw bossPreparationCancelled();
         await adapter.warm({preparation,isCurrent});
-        const job=preparation??createBossPreparation({scene:world.scene,isCurrent:()=>valid()&&isCurrent?.()!==false});
+        const job=preparation??createBossPreparation({label:'actor-visible',scene:world.scene,isCurrent:()=>valid()&&isCurrent?.()!==false});
         await prepareModelShaders(encounter.asset,{preparation:job,shadows:world.shadows});
         await prepareNpcInteriorInk(encounter.asset,job);job.check();check();if(isCurrent&&!isCurrent())throw bossPreparationCancelled();
       },
@@ -192,7 +192,7 @@ export function createActorEncounterFactory({world,battle,getPlayer=()=>battle.c
         check();if(isCurrent&&!isCurrent())throw bossPreparationCancelled();
         if(active&&(definition.category==='npc'||encounter.active))return adapter;
         await adapter.warm({preparation,isCurrent});check();
-        preparation??=createBossPreparation({isCurrent:valid});
+        preparation??=createBossPreparation({label:'actor-activate',isCurrent:valid});
         const player=value.player??getPlayer();if(!player)throw new Error('Actor activation needs the current player');
         const position=value.position?positionOf(value.position):player.position.add(new Vector3(0,0,4));
         const bearSize=definition.encounterType==='bear'?bearEncounterSize(world):null,spawnDefinition=bearSize?{...definition,collider:{...profile.collider,radius:profile.collider.radius*bearSize.sizeScale},spawn:{...definition.spawn,safeDistance:definition.spawn.safeDistance*bearSize.sizeScale}}:definition;
@@ -278,7 +278,7 @@ export function createActorEncounterFactory({world,battle,getPlayer=()=>battle.c
       if(!current())return;
       const actor=create(definition,{});
       try{
-        const preparation=createBossPreparation({scene,budgetMs:12,maxBlocks:64,isCurrent:current});
+        const preparation=createBossPreparation({label:'species-warm',scene,budgetMs:12,maxBlocks:64,isCurrent:current});
         await actor.prepareVisible({preparation,isCurrent:current});
       }finally{await actor.dispose();}
     });

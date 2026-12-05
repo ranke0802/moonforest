@@ -1,5 +1,14 @@
 # 0.3 변경 기록
 
+## 2026-12-05 저녁 · 플레이 중 준비를 로딩 뒤로, 프레임 할당 1차 (Fable, 사용자 19:09 "시작", warrior, 배포 전)
+
+- **도착 그림을 놓기 전까지 '가려진 규칙'(8ms·작업 양보) 유지**(`main.js` 지역 이동): `loadCharacter`가 끝나면 규칙이 풀려 `v03.arrival()`(출연진·주민·동물·야영지, 상한 4초)이 플레이 규칙(1.5ms·프레임 대기)으로 돌았고, 못 끝낸 것이 플레이 중에 만들어졌다. 마을 동물 4종은 도착 때 차례로 올린다(`village-pets.js` `prepare()`; 기록상 `pet-outline` 최대 243ms).
+- **가림 판정 프로그램은 맵의 첫 프레임에 만든다**(`village-occlusion.js`): 지금까지 카메라가 처음 멈춘 순간(첫 맵 +30~88초, 가려지지 않음)에 만들어졌다.
+- **기록이 이름을 남긴다**: 준비 작업 21곳에 `label`(예산 초과 `after start:<label>`), 플레이 중 태어난 프로그램에 그 프로그램으로 그리는 메시·재질 이름 최대 3개와 뜻있는 define(`shader-birth-watch.js`). 배포 뒤 S23 기록 1건으로 남은 것(`default 7`+`VERTEXCOLOR INSTANCES` 쌍, particles, 이름 없는 `after start`)을 특정한다.
+- **프레임 할당(대평원 월드, `tests/alloc-probe.mjs`)**: 114.1 → 91.1 KB/프레임(−20%). 배치물 칸 목록(`cellArray`), 그림자 대상 갱신(forEach + 모듈 콜백), 나무 가림 인덱스 루프, 외곽선 배치 재사용(`createOutlineBatchScratch`), 시야 범위 캐시(`plains-view-distance.js`). 앞 항목의 127KB 중 약 13KB는 도구가 만든 값이었다(NullEngine이 버퍼 용량을 1로 보고 → 매 그리기마다 버퍼 재생성). 도구를 고쳤다.
+- **몬스터 할당 측정 도구 `tests/alloc-foes-probe.mjs`**(실제 리그의 챕터 몬스터 6마리, 배회/교전 각 600프레임, 함수별): 배회 21.7 → 13.7KB/프레임(마리당 3.6 → 2.3KB), 교전 72.6 → 65.0KB/프레임(마리당 12.1 → 10.8KB). 고친 곳은 `mourning-camera-culling.js`(메시마다 프레임마다 `every`/`some`/`Object.assign` → 인덱스 루프·직접 대입). 교전 중 남은 큰 것: Babylon 가중 혼합 쓰기(`_setValue` 9.7KB, 늦은 바인딩 2.4KB), 동작 시작 때 채널 객체 생성(7.5KB), 타격 판정(`melee-collision.js` collect/check 약 4KB — 판정 코드라 이번에 손대지 않음).
+- 남은 큰 것: Babylon `_registerInstanceForRenderId`(프레임마다 인스턴스 목록 새로 만듦, 14KB) — 엔진 덮어쓰기라 화면 검수 없이 손대지 않음. 화면·폰 미확인. 메모리 검토: 새로 보관하는 것은 외곽선 scratch(그리기 직후 비움, 맵 단위)와 칸 목록(맵 단위)뿐.
+
 ## 2026-12-05 · 게임 쪽 부하 찾기 (Fable, 사용자 15:33 "휴대폰 탓만 한다", warrior)
 
 사용자 지적대로 폰 상태만 보고 있었다. 게임 쪽에서 잰 것:

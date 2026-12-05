@@ -158,7 +158,9 @@ export class TreeOcclusion {
       // cannot intersect either segment, even for rotated/scaled geometry.
       // Keep exact 3D and surface/LOD tests for every overlapping box.
       const minX=Math.min(camera.x,player.x,px),maxX=Math.max(camera.x,player.x,px),minZ=Math.min(camera.z,player.z,pz),maxZ=Math.max(camera.z,player.z,pz);
-      for (const tree of this.trees) {
+      // Indexed loops: for-of made an iterator result per tree per frame (alloc-probe 2026-12-05, ~10 KB a frame).
+      for (let t=0,trees=this.trees;t<trees.length;t++) {
+        const tree=trees[t];
         if(maxX<tree.min.x||minX>tree.max.x||maxZ<tree.min.z||minZ>tree.max.z){tree.target=1;continue;}
         // A camera inside a crown sees leaves across the whole screen even
         // when its line to the player passes between them (village arrival).
@@ -170,10 +172,11 @@ export class TreeOcclusion {
       }
     }
     const step = Math.min(dt, .1) * 4;
-    for (const tree of this.trees) {
+    for (let t=0,trees=this.trees;t<trees.length;t++) {
+      const tree=trees[t];
       if (tree.coverage === tree.target) continue;
       tree.coverage += Math.sign(tree.target - tree.coverage) * Math.min(step, Math.abs(tree.target - tree.coverage));
-      for (const mesh of tree.meshes) mesh.instancedBuffers.treeCoverage = tree.coverage;
+      for (let m=0,meshes=tree.meshes;m<meshes.length;m++) meshes[m].instancedBuffers.treeCoverage = tree.coverage;
     }
   }
 }

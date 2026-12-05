@@ -28,7 +28,7 @@ export function createGoldLootView(scene,host,{visibleAt=()=>true}={}) {
       if(preparing)return preparing;
       const clock=now??(()=>performance.now()),started=clock();
       preparationState.status='preparing';preparationState.runs++;preparationState.error=null;
-      const job=activePreparation=preparation??createBossPreparation({frame,now,timeoutMs,isCurrent:()=>!disposed&&!scene.isDisposed});
+      const job=activePreparation=preparation??createBossPreparation({label:'gold',frame,now,timeoutMs,isCurrent:()=>!disposed&&!scene.isDisposed});
       preparing=(async()=>{
         // Use a real visible-coin clone, disabled only from scene traversal. The
         // hidden template's visibility is not the first drop's material variant.

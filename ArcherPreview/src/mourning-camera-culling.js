@@ -53,6 +53,7 @@ function supportsCurrentPose(part){
   }
   return true;
 }
+function allFinite(m){for(let i=0;i<m.length;i++)if(!Number.isFinite(m[i]))return false;return true;}
 function affine(m){
   if(Math.abs(m[3])>=1e-7||Math.abs(m[7])>=1e-7||Math.abs(m[11])>=1e-7||Math.abs(m[15]-1)>=1e-5)return false;
   for(let i=0;i<16;i++)if(!Number.isFinite(m[i]))return false;
@@ -69,7 +70,10 @@ export class MourningCameraBounds{
   update(force=false){
     if(this.disposed)return false;
     const frame=this.scene.getRenderId(),sceneFrame=this.scene.getFrameId();let changed=force||this.frame!==frame||this.sceneFrame!==sceneFrame;
-    for(const part of this.parts){
+    // Indexed loops and plain comparisons below: this runs for every foe every frame, and its mesh hooks once per
+    // mesh per frame (alloc-foes-probe 2026-12-05: every/some/Object.assign here were about 8 KB a frame for six foes).
+    for(let n=0,parts=this.parts;n<parts.length;n++){
+      const part=parts[n];
       if(part.mesh.isDisposed()){this.valid=false;this.query=null;return false;}
       // Babylon otherwise reuses a matrix within the same render ID before
       // checking dirty local/ancestor transforms (secondary passes can revisit).
@@ -83,28 +87,30 @@ export class MourningCameraBounds{
     }
     if(!changed)return this.valid;
     this.frame=frame;this.sceneFrame=sceneFrame;this.valid=false;this.updates++;this.bounds[0]=this.bounds[1]=this.bounds[2]=Infinity;this.bounds[3]=this.bounds[4]=this.bounds[5]=-Infinity;
-    for(const part of this.parts){
+    for(let n=0,parts=this.parts;n<parts.length;n++){
+      const part=parts[n];
       const world=part.currentWorld;if(!affine(world.m))return false;part.worldRevision=world.updateFlag;
       if(part.skeleton)part.skeleton.prepare(part.skeleton._isDirty);const matrices=part.skeleton?.getTransformMatrices(part.mesh);
       part.skinRevision=part.skeleton?.bones[0]?._childUpdateId;
-      for(const {joint,box}of part.boxes){
+      for(let b=0,boxes=part.boxes;b<boxes.length;b++){
+        const joint=boxes[b].joint,box=boxes[b].box;
         let matrix=world;
         if(joint>=0){if(!matrices||matrices.length<(joint+1)*16)return false;Matrix.FromArrayToRef(matrices,joint*16,this.skin);if(!affine(this.skin.m))return false;this.skin.multiplyToRef(world,this.combined);matrix=this.combined;}
         transformedUnion(this.bounds,box,matrix.m);
       }
     }
-    this.valid=this.bounds.every(Number.isFinite);return this.valid;
+    this.valid=allFinite(this.bounds);return this.valid;
   }
   outlinePadding(){
     let pixels=0,world=0;
-    for(const {mesh}of this.hooks)if(mesh.metadata?.moonforestOutline||mesh.metadata?.characterInkRegistered){
+    for(let h=0,hooks=this.hooks;h<hooks.length;h++){const mesh=hooks[h].mesh;if(!(mesh.metadata?.moonforestOutline||mesh.metadata?.characterInkRegistered))continue;
       const metadata=mesh.metadata,style=characterStyleFor(mesh),width=style.outlineWidth;
       if(!Number.isFinite(width))return null;
       // Retaining a pixel margin for every ink mesh is conservative. Native
       // bear/goblin hulls also move in world space before projection.
       pixels=Math.max(pixels,Math.abs(exteriorInkPixels(mesh,width)),Math.abs(metadata.outlinePixels??0));
       if(metadata.moonforestOutline&&metadata.outlinePixels===undefined){
-        const boss=['boss','mourning'].includes(metadata.characterStyleGroup),radius=Math.abs((metadata.outlineWidth??0)*(boss?width/.5:1));
+        const group=metadata.characterStyleGroup,boss=group==='boss'||group==='mourning',radius=Math.abs((metadata.outlineWidth??0)*(boss?width/.5:1));
         if(!Number.isFinite(radius))return null;world=Math.max(world,radius);
       }
     }
@@ -132,13 +138,15 @@ export class MourningCameraBounds{
   intersectsCamera(camera=this.scene.activeCamera){
     if(!camera||camera.getScene()!==this.scene||!this.update())return true;
     camera.getViewMatrix();camera.getProjectionMatrix();const transform=camera.getTransformationMatrix(),m=transform.m,padding=this.outlinePadding();
-    if(!padding||!affine(camera.getWorldMatrix().m)||!m.every(Number.isFinite))return true;
+    if(!padding||!affine(camera.getWorldMatrix().m)||!allFinite(m))return true;
     const engine=this.scene.getEngine(),canvas=engine.getRenderingCanvas(),width=canvas?.clientWidth||engine.getRenderWidth(),height=canvas?.clientHeight||engine.getRenderHeight(),pass=engine.currentRenderPassId;
-    const matrixChanged=m.some((value,i)=>this.cameraMatrix[i]!==value),q=this.query;
+    let matrixChanged=false;for(let i=0,last=this.cameraMatrix;i<m.length;i++)if(last[i]!==m[i]){matrixChanged=true;break;}
+    const q=this.query;
     if(q&&q.camera===camera&&q.frame===this.frame&&q.updates===this.updates&&q.pass===pass&&q.width===width&&q.height===height&&q.pixels===padding.pixels&&q.world===padding.world&&!matrixChanged)return q.visible;
     if(matrixChanged){this.cameraMatrix.set(m);Frustum.GetPlanesToRef(transform,this.cameraPlanes);}
     const visible=this.intersectsBounds(this.cameraPlanes,transform,padding);this.queries++;
-    this.query??={};Object.assign(this.query,{camera,frame:this.frame,updates:this.updates,pass,width,height,pixels:padding.pixels,world:padding.world,visible});return visible;
+    const next=this.query??={camera:null,frame:-1,updates:-1,pass:-1,width:0,height:0,pixels:0,world:0,visible:true};
+    next.camera=camera;next.frame=this.frame;next.updates=this.updates;next.pass=pass;next.width=width;next.height=height;next.pixels=padding.pixels;next.world=padding.world;next.visible=visible;return visible;
   }
   attach(mesh){
     const original=mesh.isInFrustum,always=mesh.alwaysSelectAsActiveMesh,group=this;

@@ -537,7 +537,7 @@ function recordingProbe(){
     // Whether the loading picture still covers the stage at this second: frames behind it are counted too (2026-11-23).
     covered:document.documentElement.dataset.loading!==undefined};
 }
-const shaderBirths=createShaderBirthWatch(()=>engine);
+const shaderBirths=createShaderBirthWatch(()=>engine,undefined,()=>world?.scene);
 const frameDiagnostics=createFrameDiagnostics({autoRecord:!!versionRoute.edition&&versionRoute.url.searchParams.get('perf')==='record',probe:recordingProbe,cameraYaw:()=>world?.camera?.alpha,storage:equipmentStorage,loads:loadDiagnostics,
   contentRuntime:()=>inspectContentRuntimeBudget({world,battle:boss,audio,playerTextureProfile:playerTextureSelection,decodeCache:inspectMapDecodeCache(engine)}),
   onEnabled:enabled=>sceneDiagnostics.setEnabled(enabled,world?.scene),
@@ -1210,7 +1210,7 @@ async function loadCharacter() {
     await prepareElenaReview();world.authoredPlacements?.update(0,actor);
     loadDiagnostics.phase('screen');loadMark('load:screen');loadingView.stage('shaders',.45,.8,loadingGeneration);
     const preparedPlayer=container,preparedGeneration=world.toolGeneration;
-    await prepareModelShaders(preparedPlayer,{onProgress:(done,total)=>loadingView.stageProgress(done/total,loadingGeneration),preparation:createBossPreparation({scene:world.scene,isCurrent:()=>container===preparedPlayer&&world.toolGeneration===preparedGeneration&&!world.scene.isDisposed}),shadows:world.shadows});
+    await prepareModelShaders(preparedPlayer,{onProgress:(done,total)=>loadingView.stageProgress(done/total,loadingGeneration),preparation:createBossPreparation({label:'player',scene:world.scene,isCurrent:()=>container===preparedPlayer&&world.toolGeneration===preparedGeneration&&!world.scene.isDisposed}),shadows:world.shadows});
     loadMark('load:player-shaders');loadingView.stage('effects',.8,1,loadingGeneration);
     // Keep the loading artwork through shader readiness and the first correctly
     // configured character/UI frame. Do not expose the legacy default scene.
@@ -1961,7 +1961,12 @@ try {
       const modalOpen=townServices?.open||characterMenu?.open||hudLayout?.isOpen()||minimapTravel?.isOpen()||uiTest?.isOpen()||motionSpeedControls.isOpen()||$('#help-dialog').open||$('#summon-dialog').open||$('#boss-pattern-dialog').open||$('#character-style-dialog').open||$('#diagnostic-detail-dialog').open;
       frameLoop.setPaused(document.hidden||modalOpen||deathScreen.isOpen()||contextRecovery?.blocked===true);
       audio.setSuspended(document.hidden||modalOpen||contextRecovery?.blocked===true);
-      world.villageStreaming.active=true;await world.v03?.arrival?.();await settleWorldBehindCover(2500,true);assertFrameHealthy();
+      world.villageStreaming.active=true;
+      // 0.3: the arrival picture still covers the screen here, so the place's people, pets and camps are prepared on the
+      // covered rule (8 ms slices, no frame waits). Until 2026-12-05 the cover was released when the map's own load
+      // ended, and this stretch ran on the in-play rule (1.5 ms a frame): what did not fit in its 4 s was made in play.
+      {const releaseArrivalCover=world.v03?coverPreparation():null;try{await world.v03?.arrival?.();await settleWorldBehindCover(2500,true);}finally{releaseArrivalCover?.();}}
+      assertFrameHealthy();
       if(await world.riding?.finishTravel(position=>{
         const safe=safeRoadArrival(world,position,Math.max(.64,playerDimensions(actor).moveRadius),movementLimit);
         return {...safe,y:world.terrain.heightAt(safe.x,safe.z)};

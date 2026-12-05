@@ -61,10 +61,32 @@ void main(void){
 
 // Only a subset of the batch that REALLY drew may receive ink. Never re-run
 // frustum/LOD selection or borrow readiness from another instance of the asset.
-export function outlineBatch(batch,id,selected){
-  const visible=(batch.visibleInstances[id]??[]).filter(mesh=>selected.has(mesh)&&mesh.instancedBuffers?.villageInk?.x>0);
-  if(!visible.length)return null;
-  return {...batch,renderSelf:{[id]:false},visibleInstances:{[id]:visible}};
+// scratch (createOutlineBatchScratch): the draw path passes one so no list or batch object is made per
+// outlined submesh per frame (alloc-probe 2026-12-05: about 4 KB a frame on the plains). The scratch batch is
+// valid until the next call; release it with releaseOutlineBatch after the draw so it holds no instance.
+export function outlineBatch(batch,id,selected,scratch=null){
+  const source=batch.visibleInstances[id];
+  if(!scratch){
+    const visible=(source??[]).filter(mesh=>selected.has(mesh)&&mesh.instancedBuffers?.villageInk?.x>0);
+    if(!visible.length)return null;
+    return {...batch,renderSelf:{[id]:false},visibleInstances:{[id]:visible}};
+  }
+  // Written by index and trimmed: `length=0` drops an array's storage, so length=0 + push allocates it again every call.
+  const visible=scratch.visible;let count=0;
+  if(source)for(let i=0;i<source.length;i++){const mesh=source[i];if(selected.has(mesh)&&mesh.instancedBuffers?.villageInk?.x>0)visible[count++]=mesh;}
+  if(!count){for(let i=0;i<visible.length;i++)visible[i]=undefined;return null;}
+  visible.length=count;
+  const out=Object.assign(scratch.batch,batch);
+  scratch.renderSelf[id]=false;scratch.visibleInstances[id]=visible;scratch.id=id;
+  out.renderSelf=scratch.renderSelf;out.visibleInstances=scratch.visibleInstances;
+  return out;
+}
+export function createOutlineBatchScratch(){return {batch:{},renderSelf:[],visibleInstances:[],visible:[],id:-1};}
+export function releaseOutlineBatch(scratch){
+  for(let i=0,visible=scratch.visible;i<visible.length;i++)visible[i]=undefined;
+  if(scratch.id>=0)scratch.visibleInstances[scratch.id]=undefined;scratch.id=-1;
+  // The copied batch fields point at the source mesh's live lists: drop them.
+  const batch=scratch.batch;for(const key in batch)batch[key]=undefined;
 }
 
 // Prepare attribute layouts before warming an owned, still-hidden container.
@@ -194,18 +216,20 @@ export class VillageOutlines {
     const rubble=this.rubbleMeshes.get(mesh);
     // Consume the proof for this submesh; another submesh needs its own draw.
     this.drawn.delete(mesh);
-    const inkBatch=rubble?(rubble.rubbleInk.x>0&&batch.renderSelf[subMesh._id]?batch:null):outlineBatch(batch,subMesh._id,this.selectedMeshes);
+    const scratch=this.batchScratch??=createOutlineBatchScratch();
+    const inkBatch=rubble?(rubble.rubbleInk.x>0&&batch.renderSelf[subMesh._id]?batch:null):outlineBatch(batch,subMesh._id,this.selectedMeshes,scratch);
     if(!inkBatch)return;
     // All village placements use hardware instances. A mirrored standalone
     // fallback is deliberately skipped instead of outlining an unrelated batch.
-    if(subMesh.getMesh()._internalAbstractMeshDataInfo._actAsRegularMesh)return;
+    if(subMesh.getMesh()._internalAbstractMeshDataInfo._actAsRegularMesh){if(!rubble)releaseOutlineBatch(scratch);return;}
     const material=rubble?this.rubbleMaterial:this.materialFor(mesh);
-    if(!material?.isReady(mesh,!rubble))return;
+    if(!material?.isReady(mesh,!rubble)){if(!rubble)releaseOutlineBatch(scratch);return;}
     if(rubble)material.setVector2('inkSingle',rubble.rubbleInk);
     const laboratory=activeLaboratoryClip(scene,mesh.material),rect=laboratory?.bounds;
     material.setFloat('inkLegacyLabClip',laboratory?1:0);this.laboratoryRect.set(rect?.minX??0,rect?.minZ??0,rect?.maxX??0,rect?.maxZ??0);material.setVector4('inkLaboratoryRect',this.laboratoryRect);
     const effect=material.getEffect(),depthWrite=engine.getDepthWrite(),depth=engine._depthCullingState;
-    const state={cull:depth.cull,cullFace:depth.cullFace,frontFace:depth.frontFace,zOffset:depth.zOffset,zOffsetUnits:depth.zOffsetUnits};
+    const state=this.depthState??={cull:null,cullFace:null,frontFace:null,zOffset:0,zOffsetUnits:0};
+    state.cull=depth.cull;state.cullFace=depth.cullFace;state.frontFace=depth.frontFace;state.zOffset=depth.zOffset;state.zOffsetUnits=depth.zOffsetUnits;
     const stencil=engine.stencilStateComposer.stencilMaterial;
     this.drawing=true;
     try{
@@ -222,7 +246,8 @@ export class VillageOutlines {
       this.stats.outlineDraws=(this.stats.outlineDraws??0)+1;
     }finally{
       material.unbind();engine.setDepthWrite(depthWrite);
-      Object.assign(depth,state);engine.stencilStateComposer.stencilMaterial=stencil;
+      depth.cull=state.cull;depth.cullFace=state.cullFace;depth.frontFace=state.frontFace;depth.zOffset=state.zOffset;depth.zOffsetUnits=state.zOffsetUnits;engine.stencilStateComposer.stencilMaterial=stencil;
+      if(!rubble)releaseOutlineBatch(scratch);
       scene.resetCachedMaterial();this.drawing=false;
     }
   }
@@ -264,7 +289,7 @@ export class VillageOutlines {
     }
   }
   dispose(){
-    this.world.scene.onBeforeRenderObservable.remove(this.observer);
+    this.world.scene.onBeforeRenderObservable.remove(this.observer);this.batchScratch=null;
     const stage=this.world.scene._afterRenderingMeshStage,index=stage.findIndex(step=>step.component===this);if(index>=0)stage.splice(index,1);
     for(const {original,observer}of this.baseObservers)original.onBeforeDrawObservable.remove(observer);
     for(const record of this.rubbleRecords.values())this.removeRubble(record);

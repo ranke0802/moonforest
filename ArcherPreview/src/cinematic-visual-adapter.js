@@ -48,7 +48,7 @@ export function createCinematicVisualFactory({world,catalog,baseUrl,readManifest
   const check=()=>{if(!valid())throw mapLoadAbortError();};
   async function prepareVisible({preparation,isCurrent=()=>true}={}){
    check();if(!isCurrent())throw mapLoadAbortError();
-   const job=preparation??createBossPreparation({scene,isCurrent:()=>valid()&&isCurrent()});
+   const job=preparation??createBossPreparation({label:'cinematic-visual',scene,isCurrent:()=>valid()&&isCurrent()});
    await prepareShaders(asset,{preparation:job,shadows:world.shadows});job.check();check();if(!isCurrent())throw mapLoadAbortError();
    if(encounter.config.npc){await prepareInterior(asset,job);job.check();check();if(!isCurrent())throw mapLoadAbortError();}
    return asset;
