@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createDestruction} from '../src/v03/destruction.js';
@@ -130,6 +131,17 @@ test('every scenery placement in the four shipping maps except terrain has an at
  assert.ok(values.size<expected.length/4);
  assert.equal(validPlacedProgress('v03-cleared-v1:village:n0:home-','1-9999999'),false);
  assert.equal(reopened.has('village','home-99999'),false);
+});
+
+test('the game starts with scenery damage off; a stored choice wins and the old key no longer decides',()=>{
+ const world={mapId:'village',scene:null};
+ const prefs=new Map([['scenery-destruction-enabled','1']]),preferences={getItem:k=>prefs.get(k)??null,setItem:(k,v)=>prefs.set(k,v)};
+ const make=()=>createDestruction(world,{progress:{has:()=>false,destroy(){}},preferences,enabledByDefault:false,visualFactory:()=>({prepare:()=>true,update(){},dispose(){},collapse:()=>true}),publish:()=>true});
+ assert.equal(make().enabled,false,'a device that stored the old default starts from the new one');
+ const chosen=make();chosen.setEnabled(true);assert.equal(prefs.get('scenery-destruction-enabled-v2'),'1');
+ assert.equal(make().enabled,true,'the player\'s own choice is kept');
+ make().setEnabled(false);assert.equal(make().enabled,false);
+ assert.match(readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),/createDestruction\(world,\{[^}]*enabledByDefault:false/,'the game passes the off default');
 });
 
 test('disabling scenery damage blocks every attack source and reloads the option independently of the slot',async t=>{

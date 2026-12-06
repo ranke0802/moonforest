@@ -51,11 +51,14 @@ function rayDistance(o,x,z,fx,fz){
   return near<=far?near:Infinity;
 }
 
+// enabledByDefault: what a device that never chose gets. The game passes false (2026-12-06, user: attacks broke the
+// tutorial wagon; scenery damage is now opt-in from settings). The key changed with that default (v2), so a device
+// that stored the old default starts from the new one, as the quality defaults did (moonforest-quality-restore-v2).
 export function createDestruction(world,{storage,preferences,onNavigationChanged,progress=createDestructionProgress(storage),
-  onFallingContact,visualFactory=createDestructionVisual,publish=applyDestroyed}={}){
-  const preferenceKey='scenery-destruction-enabled';
-  let current=null,enabled=true;
-  try{enabled=preferences?.getItem(preferenceKey)!=='0';}catch{/* Defaults on when preferences cannot be read. */}
+  onFallingContact,visualFactory=createDestructionVisual,publish=applyDestroyed,enabledByDefault=true}={}){
+  const preferenceKey='scenery-destruction-enabled-v2';
+  let current=null,enabled=!!enabledByDefault;
+  try{const stored=preferences?.getItem(preferenceKey);if(stored==='0'||stored==='1')enabled=stored==='1';}catch{/* The default holds when preferences cannot be read. */}
 
   function publishState(map){
     if(map.batching){map.dirty=true;return;}

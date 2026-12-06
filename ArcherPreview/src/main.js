@@ -1,4 +1,5 @@
 import {devControlsHidden} from './v03/dev-controls.js';
+import {combatReturnPoint} from './combat-return.js';
 import {createTitleProbe} from './v03/title-probe.js';
 import {strikeLungeStep,applyStrikeTravel,strikeAimRange,STARFALL_REACH_SCALE} from './v03/strike-approach.js';
 import {createFoeLift} from './v03/camera-foe-lift.js';
@@ -827,23 +828,19 @@ function resetBeforeCombat(){
     if(foe.kind==='elena'){hasElena=true;continue;}
     if(!foe.resetTerritoryToHome?.())foe.resetToHome?.();
   }
-  // Ensure the return point sits just outside any living monster's inner combat radius
-  // (inside its outer watch/alert ring) so combat does not re-trigger on frame 0.
+  // The return point sits outside every living foe's combat ring so the fight does not restart on frame 0,
+  // on open floor reachable in a straight line from where the hero stood (combat-return.js; 2026-12-06: the
+  // old straight push away from Elena put the hero against the altar behind Joachim's coffin).
+  const rings=[];
   for(const foe of boss.encounters??[]){
     if(!foe.active||foe.corpseGone||!(foe.brain?.hp>0))continue;
     const t=foe.territory?.inspect?.()??foe.home;
     const cx=t?.x??foe.actor?.position?.x,cz=t?.z??foe.actor?.position?.z;
     const combatR=t?.combatRadius??(foe.kind==='elena'?(foe.phase===2?10.5:9):0),watchR=t?.radius??(combatR+5);
     if(!Number.isFinite(cx)||!Number.isFinite(cz)||!(combatR>0))continue;
-    const dx=rx-cx,dz=rz-cz,d=Math.hypot(dx,dz);
-    if(d<combatR+1.6){
-      const ux=d>.01?dx/d:0,uz=d>.01?dz/d:1;
-      const want=Math.min(Math.max(combatR+2,d+2),Math.max(combatR+2,watchR-1));
-      const cand={x:cx+ux*want,z:cz+uz*want};
-      const safe=world.navigation?.free?.(cand,radius,movementLimit(cand))!==false?cand:world.navigation?.findFree?.(cand,radius,movementLimit(cand))??cand;
-      rx=safe.x;rz=safe.z;
-    }
+    rings.push({x:cx,z:cz,combatRadius:combatR,watchRadius:watchR});
   }
+  ({x:rx,z:rz}=combatReturnPoint(world.navigation,{x:rx,z:rz},rings,radius,movementLimit));
   goldLoot.clearDrops();goldLootView.clear();
   audio.stopAll();actionAudio.reset();audio.play('revive');audio.setEnvironment(character);
   boss.combat.reset();boss.potions.reset();boss.lastHit=null;
@@ -2401,7 +2398,7 @@ try {
         audio.play('v03_ride_ram_impact',{position,volume:Math.min(.8,speed/16)});
       };
       const {createFallingContact}=await import('./v03/falling-scenery-hit.js');
-      world.destruction=createDestruction(world,{storage:journeyStorage,preferences:equipmentStorage,onNavigationChanged:()=>minimap.invalidate(world),
+      world.destruction=createDestruction(world,{storage:journeyStorage,preferences:equipmentStorage,enabledByDefault:false,onNavigationChanged:()=>minimap.invalidate(world),
         onFallingContact:createFallingContact(()=>actor,()=>boss,()=>!!world.v03?.playing&&!world.v03.story?.sceneActive&&!world.v03.story?.dialogueOpen&&!loadingAsset&&!mapTransition?.busy)});
       world.scene.onDisposeObservable.addOnce(()=>world.destruction.dispose());
       const {setupTownServices}=await import('./v03/town-services.js');
