@@ -4,30 +4,40 @@ import {Animatable,Animation,AnimationGroup,Quaternion,RuntimeAnimation,Vector3}
 // into the runtime's own currentValue (or blends from it) before returning, so no channel keeps the scratch.
 const GROUP_SEEK=AnimationGroup.prototype.goToFrame,ANIMATABLE_SEEK=Animatable.prototype.goToFrame,RUNTIME_SEEK=RuntimeAnimation.prototype.goToFrame;
 const SLERP=Animation.prototype.quaternionInterpolateFunction,LERP=Animation.prototype.vector3InterpolateFunction,ROTATION=new Quaternion(),TRANSLATION=new Vector3();
+const Q_LIST=[],W_LIST=[];
 const attackClip=state=>state==='attack'||state==='moveAttack';
-// Off with ?solowrite=0 (see CharacterAnimator.update).
+// Off with ?solowrite=0 / ?animblend=native (see CharacterAnimator.update).
 const SOLO_DIRECT=(()=>{try{return new URLSearchParams(globalThis.location?.search??'').get('solowrite')!=='0';}catch{return true;}})();
-// RuntimeAnimation.goToFrame + Animation._interpolate (Babylon 9.31); anything but LINEAR quaternion/vector3 keys in
-// CYCLE/CONSTANT/YOYO goes to Babylon's own code.
-function seekChannel(runtime,frame,weight,solo=false){
+const BLEND_DIRECT=(()=>{try{return new URLSearchParams(globalThis.location?.search??'').get('animblend')!=='native';}catch{return true;}})();
+// Evaluate a single RuntimeAnimation at frame without Babylon's per-channel Vector3/Quaternion allocation
+// on LINEAR keys; STEP, cubic, eased, computed or non-standard loops use Babylon's own _interpolate.
+function evaluateChannel(runtime,frame){
   const animation=runtime._animation,state=runtime._animationState,loop=state.loopMode,quaternion=animation.dataType===Animation.ANIMATIONTYPE_QUATERNION;
-  if(runtime.goToFrame!==RUNTIME_SEEK||(quaternion?animation.quaternionInterpolateFunction!==SLERP:animation.dataType!==Animation.ANIMATIONTYPE_VECTOR3||animation.vector3InterpolateFunction!==LERP)||animation._coreAnimation||animation._easingFunction||!(loop===1||loop===4||loop===2&&!(state.repeatCount>0))){runtime.goToFrame(frame,weight);return;}
   const keys=animation.getKeys(),last=keys.length-1;
   if(frame<keys[0].frame)frame=keys[0].frame;else if(frame>keys[last].frame)frame=keys[last].frame;
   const events=runtime._events;
   if(events.length)for(let i=0;i<events.length;i++)if(!events[i].onlyOnce)events[i].isDone=events[i].frame<frame;
   runtime._currentFrame=frame;
-  let key=state.key,value;
+  if((quaternion?animation.quaternionInterpolateFunction!==SLERP:animation.dataType!==Animation.ANIMATIONTYPE_VECTOR3||animation.vector3InterpolateFunction!==LERP)||animation._coreAnimation||animation._easingFunction||!(loop===1||loop===4||loop===2&&!(state.repeatCount>0))){
+    return animation._interpolate(frame,state);
+  }
+  let key=state.key;
   while(key>=0&&frame<keys[key].frame)--key;
   while(key+1<=last&&frame>=keys[key+1].frame)++key;
   state.key=key;
-  if(key<0||key+1>last){value=keys[key<0?0:last].value;if(typeof value==='function')value=value();}
-  else{
-    const a=keys[key],b=keys[key+1];
-    // STEP, cubic tangents, eased or computed keys: Babylon's own interpolation (the same key is found again).
-    if(a.interpolation===1||a.outTangent!==undefined&&b.inTangent!==undefined||a.easingFunction||typeof a.value==='function'||typeof b.value==='function')value=animation._interpolate(frame,state);
-    else{animation._key=key;const t=(frame-a.frame)/(b.frame-a.frame);value=quaternion?Quaternion.SlerpToRef(a.value,b.value,t,ROTATION):Vector3.LerpToRef(a.value,b.value,t,TRANSLATION);}
-  }
+  if(key<0||key+1>last){const value=keys[key<0?0:last].value;return typeof value==='function'?value():value;}
+  const a=keys[key],b=keys[key+1];
+  // STEP, cubic tangents, eased or computed keys: Babylon's own interpolation (the same key is found again).
+  if(a.interpolation===1||a.outTangent!==undefined&&b.inTangent!==undefined||a.easingFunction||typeof a.value==='function'||typeof b.value==='function')return animation._interpolate(frame,state);
+  animation._key=key;const t=(frame-a.frame)/(b.frame-a.frame);
+  return quaternion?Quaternion.SlerpToRef(a.value,b.value,t,ROTATION):Vector3.LerpToRef(a.value,b.value,t,TRANSLATION);
+}
+// RuntimeAnimation.goToFrame + Animation._interpolate (Babylon 9.31); anything but LINEAR quaternion/vector3 keys in
+// CYCLE/CONSTANT/YOYO goes to Babylon's own code.
+function seekChannel(runtime,frame,weight,solo=false){
+  const animation=runtime._animation,state=runtime._animationState,loop=state.loopMode,quaternion=animation.dataType===Animation.ANIMATIONTYPE_QUATERNION;
+  if(runtime.goToFrame!==RUNTIME_SEEK||(quaternion?animation.quaternionInterpolateFunction!==SLERP:animation.dataType!==Animation.ANIMATIONTYPE_VECTOR3||animation.vector3InterpolateFunction!==LERP)||animation._coreAnimation||animation._easingFunction||!(loop===1||loop===4||loop===2&&!(state.repeatCount>0))){runtime.goToFrame(frame,weight);return;}
+  const value=evaluateChannel(runtime,frame);
   if(solo&&weight===1&&soloWrite(runtime,value))return;
   runtime.setValue(value,weight);
 }
@@ -61,7 +71,107 @@ function soloWrite(runtime,value){
   if(target.markAsDirty)target.markAsDirty(runtime._animation.targetProperty);
   return true;
 }
+// Direct cross-fade blend matching Babylon 9.31 ProcessLateAnimationBindings / ProcessLateAnimationBindingsForQuaternions
+// (animatable.core.js:493-675) without per-channel holder objects or arrays. Any ineligible channel flushes its slot to
+// Babylon's native weighted path in the exact same order so partial mixing cannot occur.
+function flushSlotNative(slot){
+  slot.native=true;
+  const count=slot.count,runtimes=slot.runtimes,weights=slot.weights;
+  for(let k=0;k<count;k++){
+    const r=runtimes[k];runtimes[k]=null;
+    r.setValue(r._currentValue,weights[k]);
+  }
+  slot.count=0;slot.totalWeight=0;slot.original=null;
+}
+function recordBlendChannel(slot,runtime,frame,weight,touched,touchedRef){
+  if(slot.native){runtime.goToFrame(frame,weight);return;}
+  const destination=runtime._directTarget,path=runtime._targetPath,own=destination?.[path],original=runtime._originalValue[0];
+  const ok=runtime.goToFrame===RUNTIME_SEEK
+    &&!runtime._targetIsArray&&!runtime._enableBlending&&!runtime.isAdditive
+    &&runtime._animationState.loopMode!==Animation.ANIMATIONLOOPMODE_RELATIVE_FROM_CURRENT
+    &&original!==undefined&&original!==null&&!original.m
+    &&own&&typeof own.copyFrom==='function'&&own!==runtime._currentValue
+    &&(original.w!==undefined?own.w!==undefined:(typeof original.scaleToRef==='function'&&typeof original.scaleAndAddToRef==='function'))
+    &&!destination._lateAnimationHolders?.[path];
+  if(!ok){
+    if(slot.count===0)touched[touchedRef.count++]=slot;
+    flushSlotNative(slot);
+    runtime.goToFrame(frame,weight);
+    return;
+  }
+  const value=evaluateChannel(runtime,frame);
+  if(!value||value===own||typeof value.copyFrom!=='function'){
+    if(slot.count===0)touched[touchedRef.count++]=slot;
+    flushSlotNative(slot);
+    runtime.setValue(value,weight);
+    return;
+  }
+  const current=runtime._currentValue;
+  if(!current)runtime._currentValue=value.clone();
+  else if(current!==own&&typeof current.copyFrom==='function')current.copyFrom(value);
+  else{
+    if(slot.count===0)touched[touchedRef.count++]=slot;
+    flushSlotNative(slot);
+    runtime.setValue(value,weight);
+    return;
+  }
+  runtime._currentActiveTarget=destination;runtime._weight=weight;
+  const idx=slot.count;
+  if(idx===0){slot.original=original;touched[touchedRef.count++]=slot;}
+  slot.runtimes[idx]=runtime;slot.weights[idx]=weight;
+  slot.count=idx+1;slot.totalWeight+=weight;
+}
+function finalizeBlends(touched,touchedRef){
+  const n=touchedRef.count;touchedRef.count=0;
+  for(let i=0;i<n;i++){
+    const slot=touched[i];touched[i]=null;
+    if(slot.native){slot.native=false;slot.count=0;slot.totalWeight=0;slot.original=null;continue;}
+    const count=slot.count,totalWeight=slot.totalWeight,original=slot.original;
+    const own=slot.destination[slot.path],runtimes=slot.runtimes,weights=slot.weights;
+    if(original.w!==undefined){
+      // animatable.core.js:493-563 (ProcessLateAnimationBindingsForQuaternions, non-additive)
+      if(totalWeight!==0){
+        if(count===1){
+          Quaternion.SlerpToRef(original,runtimes[0]._currentValue,Math.min(1.0,totalWeight),own);
+        }else if(totalWeight>=1.0&&count===2){
+          Quaternion.SlerpToRef(runtimes[0]._currentValue,runtimes[1]._currentValue,weights[1]/totalWeight,own);
+        }else{
+          let qLen=0,normalizer=1.0;
+          if(totalWeight<1.0){Q_LIST[0]=original;W_LIST[0]=1.0-totalWeight;qLen=1;}
+          else normalizer=totalWeight;
+          for(let k=0;k<count;k++){Q_LIST[qLen]=runtimes[k]._currentValue;W_LIST[qLen]=weights[k]/normalizer;qLen++;}
+          Quaternion.SlerpToRef(Q_LIST[0],Q_LIST[1],W_LIST[1]/(W_LIST[0]+W_LIST[1]),own);
+          let cum=W_LIST[0]+W_LIST[1];
+          for(let k=2;k<qLen;k++){cum+=W_LIST[k];Quaternion.SlerpToRef(own,Q_LIST[k],W_LIST[k]/cum,own);}
+          for(let k=0;k<qLen;k++)Q_LIST[k]=null;
+        }
+      }
+    }else{
+      // animatable.core.js:589-653 (ProcessLateAnimationBindings Vector3, non-additive)
+      let startIndex=0,normalizer=1.0;
+      if(totalWeight<1.0){
+        original.scaleToRef(1.0-totalWeight,own);
+      }else{
+        normalizer=totalWeight;
+        const scale=weights[0]/normalizer;
+        if(scale!==1)runtimes[0]._currentValue.scaleToRef(scale,own);
+        else own.copyFrom(runtimes[0]._currentValue);
+        startIndex=1;
+      }
+      for(let k=startIndex;k<count;k++){
+        const scale=weights[k]/normalizer;
+        if(scale)runtimes[k]._currentValue.scaleAndAddToRef(scale,own);
+      }
+    }
+    for(let k=0;k<count;k++)runtimes[k]=null;
+    if(slot.target.markAsDirty)slot.target.markAsDirty(slot.prop);
+    slot.count=0;slot.totalWeight=0;slot.original=null;
+  }
+}
 // AnimationGroup.goToFrame + Animatable.goToFrame (Babylon 9.31). A replaced goToFrame (a test probe) keeps its own call.
+// Paused animatables (all CharacterAnimator clips) never enter Animatable._animate's jump-sync path, so writing
+// _frameToSyncFromJump / _manualJumpDelay / _goToFrame allocates unused HeapNumbers per channel every frame (6.4 KB/frame
+// on the warrior rig); skip those three fields while paused.
 function seekGroup(group,frame,solo=false){
   if(group.goToFrame!==GROUP_SEEK){group.goToFrame(frame,true);return;}
   if(!group.isStarted)return;
@@ -69,19 +179,44 @@ function seekGroup(group,frame,solo=false){
   for(let a=0;a<animatables.length;a++){
     const animatable=animatables[a],runtimes=animatable._runtimeAnimations;
     if(animatable.goToFrame!==ANIMATABLE_SEEK){animatable.goToFrame(frame,true);continue;}
-    if(runtimes[0]){const fps=runtimes[0].animation.framePerSecond;animatable._frameToSyncFromJump=animatable._frameToSyncFromJump??runtimes[0].currentFrame;const delay=animatable.speedRatio===0?0:(((frame-animatable._frameToSyncFromJump)/fps)*1000)/animatable.speedRatio;animatable._manualJumpDelay=-delay;}
+    if(!animatable.paused&&runtimes[0]){const fps=runtimes[0].animation.framePerSecond;animatable._frameToSyncFromJump=animatable._frameToSyncFromJump??runtimes[0].currentFrame;const delay=animatable.speedRatio===0?0:(((frame-animatable._frameToSyncFromJump)/fps)*1000)/animatable.speedRatio;animatable._manualJumpDelay=-delay;}
     for(let r=0;r<runtimes.length;r++)seekChannel(runtimes[r],frame,animatable.weight,solo);
-    animatable._goToFrame=frame;
+    if(!animatable.paused)animatable._goToFrame=frame;
   }
 }
 
+// Module-level Map.forEach visitors (CLAUDE.md: avoid MapIterator allocations on the frame path).
+let activeOwner=null,activeDt=0,activeTotalWeight=0,activeSeeking=0,activeCanBlend=true;
+function stepActiveEntry(entry,state){
+  const step=activeDt/Math.max(.001,entry.blendDuration);
+  entry.weight=entry.target>entry.weight?Math.min(entry.target,entry.weight+step):Math.max(entry.target,entry.weight-step);
+  if(entry.weight<=0&&entry.target===0){
+    if(activeOwner.retainBindings){if(entry.appliedWeight!==0){entry.group.setWeightForAllAnimatables(0);entry.appliedWeight=0;}}
+    else{if(!activeOwner.cacheBindings(state,entry))entry.group.stop();activeOwner.active.delete(state);}
+    return;
+  }
+  activeTotalWeight+=entry.weight;
+  activeOwner._seekEntries[activeSeeking++]=entry;
+  if(activeCanBlend){
+    const g=entry.group;
+    if(g.goToFrame!==GROUP_SEEK||!g.isStarted||g.isAdditive||g.enableBlending||g.mask)activeCanBlend=false;
+  }
+}
+let fadeDuration=.14;
+function markFadeOut(entry){entry.target=0;entry.blendDuration=fadeDuration;}
+
 /** Cross-fades authored full-body clips. Moving attacks already contain the walking leg cycle. */
 export class CharacterAnimator {
-  constructor(groups, names, {bindingCacheSize=0,prewarmBindings=false}={}) {
+  constructor(groups, names, {bindingCacheSize=0,prewarmBindings=false,directBlend=BLEND_DIRECT}={}) {
     this.clips = {};
     this.active = new Map();
     this.current = null;
     this.actionId = null;
+    this.directBlend = directBlend;
+    this._slotMap = null;
+    this._touchedSlots = [];
+    this._touchedRef = {count: 0};
+    this._seekEntries = [];
     // Opt-in inactive bindings only; active fades keep their original lifetime.
     // The budget never exceeds the distinct clip count (one binding set per clip).
     this.bindingCacheSize=Math.min(Object.keys(names).length,Math.max(0,Math.floor(bindingCacheSize)||0));
@@ -207,7 +342,8 @@ export class CharacterAnimator {
     this.current = state;
     this.actionId = actionId;
     if (changed) {
-      for (const entry of this.active.values()) { entry.target = 0; entry.blendDuration = blendDuration; }
+      fadeDuration = blendDuration;
+      this.active.forEach(markFadeOut);
     }
     const group = this.clips[state];
     // A replaced group is outside the constructor's complete-channel proof.
@@ -247,28 +383,52 @@ export class CharacterAnimator {
     if (entry.controlled) entry.clipTime = clipTime;
     else if (changed) entry.clipTime = phase * this.durations[state];
     if(group.loopAnimation!==loop)group.loopAnimation = loop;
-    if(group.speedRatio!==timeScale)group.speedRatio = timeScale;
+    if(group.speedRatio!==timeScale){
+      // Paused animatables never run Animatable._animate; clearing _goToFrame avoids Babylon's
+      // speedRatio setter calling unweighted goToFrame(frame) (weight -1), which aliases target[path]
+      // to runtime._currentValue and corrupts subsequent multi-clip blends.
+      for(let i=0;i<group.animatables.length;i++)if(group.animatables[i].paused)group.animatables[i]._goToFrame=null;
+      group.speedRatio = timeScale;
+    }
+  }
+  _slotsFor(entry){
+    const animatables=entry.group.animatables,count=animatables.length,first=count?animatables[0]:null;
+    if(entry._slots&&entry._slotFirst===first&&entry._slotCount===count)return entry._slots;
+    const map=this._slotMap??=new Map(),slots=[];
+    for(let a=0;a<count;a++){
+      const animatable=animatables[a];
+      if(animatable.goToFrame!==ANIMATABLE_SEEK){entry._slots=null;return null;}
+      const runtimes=animatable._runtimeAnimations;
+      for(let r=0;r<runtimes.length;r++){
+        const runtime=runtimes[r],destination=runtime._directTarget,path=runtime._targetPath;
+        if(!destination||!path){entry._slots=null;return null;}
+        let byPath=map.get(destination);if(!byPath){byPath=new Map();map.set(destination,byPath);}
+        let slot=byPath.get(path);
+        if(!slot){slot={target:runtime._target,destination,path,prop:runtime._animation.targetProperty,original:null,count:0,totalWeight:0,native:false,runtimes:[],weights:[]};byPath.set(path,slot);}
+        slots.push(slot);
+      }
+    }
+    entry._slots=slots;entry._slotFirst=first;entry._slotCount=count;
+    return slots;
   }
   update(dt) {
     dt = Number.isFinite(dt) ? Math.max(0, dt) : 0;
-    let totalWeight = 0, seeking = 0;
-    for (const entry of this.active.values()) {
-      const state=entry.state;
-      const step = dt / Math.max(.001, entry.blendDuration);
-      entry.weight = entry.target > entry.weight ? Math.min(entry.target, entry.weight + step) : Math.max(entry.target, entry.weight - step);
-      if (entry.weight <= 0 && entry.target === 0) {
-        if(this.retainBindings){if(entry.appliedWeight!==0){entry.group.setWeightForAllAnimatables(0);entry.appliedWeight=0;}}
-        else{if(!this.cacheBindings(state,entry))entry.group.stop();this.active.delete(state);}continue;
-      }
-      totalWeight += entry.weight;seeking++;
+    activeOwner=this;activeDt=dt;activeTotalWeight=0;activeSeeking=0;activeCanBlend=this.directBlend;
+    this.active.forEach(stepActiveEntry);
+    const totalWeight=activeTotalWeight,seeking=activeSeeking,entries=this._seekEntries;
+    let directBlend=activeCanBlend&&seeking>1;
+    activeOwner=null;
+    if(directBlend){
+      for(let i=0;i<seeking;i++)if(!this._slotsFor(entries[i])){directBlend=false;break;}
     }
-    // A clip seeking alone at full weight has nothing to blend with (soloWrite below). A second seeking clip,
-    // even at weight 0, keeps Babylon's weighted path for both.
+    // A clip seeking alone at full weight has nothing to blend with (soloWrite below). Two or more seeking
+    // clips use direct per-slot blending matching Babylon 9.31 ProcessLateAnimationBindings (off with ?animblend=native).
     const solo = SOLO_DIRECT && seeking === 1;
     const current = this.active.get(this.current);
-    for (const entry of this.active.values()) {
+    const touched=this._touchedSlots,touchedRef=this._touchedRef;
+    for (let i=0;i<seeking;i++) {
+      const entry=entries[i];entries[i]=null;
       const state=entry.state;
-      if(this.retainBindings&&entry.weight<=0&&entry.target===0)continue;
       // Interrupted fades can leave three groups active. Never mix the rest pose into that gap.
       if (totalWeight > 0) entry.weight /= totalWeight;
       if(entry.appliedWeight!==entry.weight){entry.group.setWeightForAllAnimatables(entry.weight);entry.appliedWeight=entry.weight;}
@@ -279,9 +439,22 @@ export class CharacterAnimator {
       else if ((!entry.controlled || state !== this.current) && !(entry.freezeOnExit && state !== this.current)) entry.clipTime += dt * entry.timeScale;
       entry.clipTime = entry.loop && duration > 0 ? entry.clipTime % duration : Math.min(duration, Math.max(0, entry.clipTime));
       const phase = duration > 0 ? entry.clipTime / duration : 0;
-      // useWeight=true is essential: otherwise goToFrame bypasses the cross-fade.
-      seekGroup(entry.group,entry.group.from + phase * (entry.group.to - entry.group.from),solo&&entry.weight===1);
+      const frame = entry.group.from + phase * (entry.group.to - entry.group.from);
+      if(directBlend){
+        const animatables=entry.group.animatables,slots=entry._slots;
+        let s=0;
+        for(let a=0;a<animatables.length;a++){
+          const animatable=animatables[a],runtimes=animatable._runtimeAnimations;
+          if(!animatable.paused&&runtimes[0]){const fps=runtimes[0].animation.framePerSecond;animatable._frameToSyncFromJump=animatable._frameToSyncFromJump??runtimes[0].currentFrame;const delay=animatable.speedRatio===0?0:(((frame-animatable._frameToSyncFromJump)/fps)*1000)/animatable.speedRatio;animatable._manualJumpDelay=-delay;}
+          for(let r=0;r<runtimes.length;r++)recordBlendChannel(slots[s++],runtimes[r],frame,animatable.weight,touched,touchedRef);
+          if(!animatable.paused)animatable._goToFrame=frame;
+        }
+      }else{
+        // useWeight=true is essential: otherwise goToFrame bypasses the cross-fade.
+        seekGroup(entry.group,frame,solo&&entry.weight===1);
+      }
     }
+    if(directBlend)finalizeBlends(touched,touchedRef);
   }
   inspectBindingCache(){
     return {enabled:this.bindingCacheSize>0,eligible:this.bindingCacheCompatible,limit:this.bindingCacheSize,cached:this.bindingCache.size,...this.bindingCounts,
@@ -293,6 +466,10 @@ export class CharacterAnimator {
   dispose() {
     const cached=new Set([...this.bindingCache.values()].map(entry=>entry.group));
     for (const group of this.bindingGroups()) group.stop(cached.has(group));
+    for (const entry of this.active.values()){entry._slots=null;entry._slotFirst=null;}
+    for (const entry of this.bindingCache.values()){entry._slots=null;entry._slotFirst=null;}
+    this._slotMap?.clear();this._slotMap=null;
+    this._touchedSlots.length=0;this._touchedRef.count=0;this._seekEntries.length=0;
     this.bindingCache.clear();this.active.clear();
   }
 }

@@ -55,7 +55,8 @@ function compare(a,b,label){
   const other=b.animator.active.get(state);assert.ok(other,`${label}: ${state} active in both`);
   entry.group.animatables.forEach((native,i)=>{
    const mine=other.group.animatables[i];
-   for(const key of ['_manualJumpDelay','_frameToSyncFromJump','_goToFrame'])assert.ok(Object.is(native[key],mine[key]),`${label}: ${state} animatable ${key}`);
+   assert.equal(mine.paused,true,`${label}: ${state} paused`);
+   for(const key of ['_manualJumpDelay','_frameToSyncFromJump','_goToFrame'])assert.equal(mine[key],null,`${label}: ${state} paused animatable skips unused ${key}`);
    native.getAnimations().forEach((runtime,r)=>{const own=mine.getAnimations()[r];
     assert.ok(Object.is(runtime.currentFrame,own.currentFrame),`${label}: currentFrame`);assert.equal(runtime._animationState.key,own._animationState.key,`${label}: key`);
     const p=runtime.currentValue,q=own.currentValue;for(const c of ['x','y','z','w'])if(p?.[c]!==undefined)assert.ok(same(p[c],q[c]),`${label}: currentValue.${c}`);
