@@ -30,6 +30,7 @@ import { ARENA_RADIUS, ENEMY_ARENA_RADIUS, withinRenderRange, enemyLimitAt, clam
 import { bearEncounterSize,bearApproachDistances } from './bear-size.js';
 import {BearCombatContact} from './bear-combat-contact.js';
 import {BearLocomotion} from './bear-locomotion.js';
+const EMPTY_CONTACTS=Object.freeze({hits:Object.freeze([]),hitStop:0});
 const capPosition=p=>{
   const limit=enemyLimitAt(p),distance=Math.hypot(p.x,p.z);
   if(distance>limit){p.x*=limit/distance;p.z*=limit/distance;}
@@ -500,16 +501,29 @@ export class BossEncounter {
       if(this.brain.defense&&!judgmentBreak){
         // A contacting shield push breaks both block and evade states.
         // Other contacts still consume their swing without delayed damage.
-        this.gate.pending=[];
-        const all=sample.contacts??[sample],breaking=all.filter(contact=>contact.window?.id==='shield-push');
-        for(const contact of all)if(!breaking.includes(contact)&&this.gate.check({...sample,...contact,capsules:contactCapsules,areaContact})){
-          if(this.showDefense(this.brain.defense,sample.actionId)&&this.brain.defense==='block'){
-            this.combat.onBladeContact?.(sample.actionId);this.playerBlocked();
+        for(let i=0;i<this.gate.pending.length;i++)this.gate.pending[i]=undefined;
+        this.gate.pending.length=0;
+        const all=sample.contacts,len=all?all.length:1,breaking=this.breakingContacts??=[];
+        let breakingCount=0;
+        for(let i=0;i<len;i++){
+          const contact=all?all[i]:sample;
+          const win=contact.window!==undefined?contact.window:sample.window;
+          if(win?.id==='shield-push'){breaking[breakingCount++]=contact;continue;}
+          const blade=contact.blade!==undefined?contact.blade:sample.blade;
+          const prev=contact.previous!==undefined?contact.previous:sample.previous;
+          const lateral=contact.lateral!==undefined?contact.lateral:(sample.lateral??null);
+          if(this.gate.checkContact(sample.actionId,win,blade,prev,sample.capsule,sample.radius,contactCapsules,sample.bladeRadius??0,false,areaContact,lateral)){
+            if(this.showDefense(this.brain.defense,sample.actionId)&&this.brain.defense==='block'){
+              this.combat.onBladeContact?.(sample.actionId);this.playerBlocked();
+            }
           }
         }
-        contacts=breaking.length?this.gate.collect({...sample,contacts:breaking,capsules:contactCapsules,rangeContact,areaContact}):{hits:[],hitStop:0};
-      }else contacts=this.gate.collect({...sample,capsules:contactCapsules,rangeContact,areaContact});
-      for(const contact of contacts.hits){
+        for(let i=breakingCount;i<breaking.length;i++)breaking[i]=undefined;
+        breaking.length=breakingCount;
+        contacts=breakingCount?this.gate.collect(sample,contactCapsules,rangeContact,areaContact,breaking):EMPTY_CONTACTS;
+      }else contacts=this.gate.collect(sample,contactCapsules,rangeContact,areaContact);
+      for(let hi=0;hi<contacts.hits.length;hi++){
+        const contact=contacts.hits[hi];
         const hit={...contact,...rearDamage(contact.damage,player.position,this.actor.position,facingYaw(this.nodes,this.actor.rotation?.y||0))};
         // A released shield push should trigger the same fall response as a
         // heavy strike without changing its damage, hit feedback or input.

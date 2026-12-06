@@ -56,30 +56,73 @@ function sweptSegment(a,b,p,q,dx,dy,dz,ex,ey,ez,cx,cy,cz,dx2,dy2,dz2,radius,step
   return false;
 }
 export class MeleeContactGate{
-  constructor(){this.previous=null;this.actionId=null;this.hits=new Set();this.pending=[];}
-  reset(){this.previous=null;this.actionId=null;this.hits.clear();this.pending=[];}
-  collect(sample){
+  constructor(){this.previous=null;this.actionId=null;this.hits=new Set();this.pending=[];this._hits=[];this._result={hits:this._hits,hitStop:0};}
+  reset(){this.previous=null;this.actionId=null;this.hits.clear();for(let i=0;i<this.pending.length;i++)this.pending[i]=undefined;this.pending.length=0;}
+  // Returns a gate-owned {hits, hitStop} reused across calls: callers consume hits synchronously within the frame.
+  collect(sample,capsules=sample.capsules,rangeContact=sample.rangeContact??false,areaContact=sample.areaContact,contactsOverride){
     if(this.actionId!==sample.actionId){this.reset();this.actionId=sample.actionId;}
-    const now=sample.elapsed??0,hits=[];let hitStop=0;
-    for(const contact of sample.contacts??[sample]){
-      if(!this.check({...sample,...contact}))continue;
-      const window=contact.window;
-      if(window.burst){
+    const now=sample.elapsed??0,hits=this._hits;let hitCount=0,hitStop=0;
+    const bladeRadius=sample.bladeRadius??0,capsule=sample.capsule,radius=sample.radius;
+    const list=contactsOverride??sample.contacts,len=list?list.length:1;
+    for(let i=0;i<len;i++){
+      const contact=list?list[i]:sample;
+      const win=contact.window!==undefined?contact.window:sample.window;
+      const blade=contact.blade!==undefined?contact.blade:sample.blade;
+      const prev=contact.previous!==undefined?contact.previous:sample.previous;
+      const lateral=contact.lateral!==undefined?contact.lateral:(sample.lateral??null);
+      const cCapsules=list&&contact.capsules!==undefined?contact.capsules:capsules;
+      const cCapsule=list&&contact.capsule!==undefined?contact.capsule:capsule;
+      const cRadius=list&&contact.radius!==undefined?contact.radius:radius;
+      const cBladeRadius=list&&contact.bladeRadius!==undefined?contact.bladeRadius:bladeRadius;
+      const cRange=list&&contact.rangeContact!==undefined?contact.rangeContact:rangeContact;
+      const cArea=list&&contact.areaContact!==undefined?contact.areaContact:areaContact;
+      if(!this.checkContact(sample.actionId,win,blade,prev,cCapsule,cRadius,cCapsules,cBladeRadius,cRange,cArea,lateral))continue;
+      if(win.burst){
         // Commit only after real blade contact. Hold that impact pose for the short burst.
-        hitStop=Math.max(hitStop,(window.burst.length-1)*window.interval+.015);
-        window.burst.forEach((damage,i)=>this.pending.push({at:now+i*window.interval,hit:{...window,damage,heavy:i===window.burst.length-1,burstIndex:i+1}}));
-      }else hits.push(window);
+        hitStop=Math.max(hitStop,(win.burst.length-1)*win.interval+.015);
+        for(let b=0;b<win.burst.length;b++){
+          this.pending[this.pending.length]={at:now+b*win.interval,hit:{...win,damage:win.burst[b],heavy:b===win.burst.length-1,burstIndex:b+1}};
+        }
+      }else hits[hitCount++]=win;
     }
-    for(const pending of this.pending)if(pending.at<=now+1e-8)hits.push(pending.hit);
-    this.pending=this.pending.filter(p=>p.at>now+1e-8);
-    return {hits,hitStop};
+    const pending=this.pending;
+    if(pending.length){
+      let keep=0;
+      for(let i=0;i<pending.length;i++){
+        const p=pending[i];
+        if(p.at<=now+1e-8)hits[hitCount++]=p.hit;
+        else pending[keep++]=p;
+      }
+      for(let i=keep;i<pending.length;i++)pending[i]=undefined;
+      pending.length=keep;
+    }
+    for(let i=hitCount;i<hits.length;i++)hits[i]=undefined;
+    hits.length=hitCount;
+    this._result.hitStop=hitStop;
+    return this._result;
   }
-  check({actionId,window,blade,previous,capsule,radius,capsules,bladeRadius=0,rangeContact=false,areaContact,lateral=null}){
+  checkContact(actionId,window,blade,previous,capsule,radius,capsules,bladeRadius=0,rangeContact=false,areaContact,lateral=null){
     if(this.actionId!==actionId){this.reset();this.actionId=actionId;}
     if(!window){this.previous=null;return false;}
-    const hit=!this.hits.has(window.id)&&(areaContact??(rangeContact||(capsules||[{points:capsule,radius}]).some(c=>bladeTouchesCapsule(previous||this.previous,blade,c.points,c.radius*hitScale.monsterHurt+bladeRadius,lateral))));
+    let hit=false;
+    if(!this.hits.has(window.id)){
+      if(areaContact!==undefined&&areaContact!==null)hit=Boolean(areaContact);
+      else if(rangeContact)hit=true;
+      else{
+        const prev=previous||this.previous,scale=hitScale.monsterHurt;
+        if(capsules){
+          for(let i=0;i<capsules.length;i++){
+            const c=capsules[i];
+            if(bladeTouchesCapsule(prev,blade,c.points,c.radius*scale+bladeRadius,lateral)){hit=true;break;}
+          }
+        }else hit=bladeTouchesCapsule(prev,blade,capsule,radius*scale+bladeRadius,lateral);
+      }
+    }
     this.previous=blade;
     if(hit)this.hits.add(window.id);
     return hit;
+  }
+  check({actionId,window,blade,previous,capsule,radius,capsules,bladeRadius=0,rangeContact=false,areaContact,lateral=null}){
+    return this.checkContact(actionId,window,blade,previous,capsule,radius,capsules,bladeRadius,rangeContact,areaContact,lateral);
   }
 }

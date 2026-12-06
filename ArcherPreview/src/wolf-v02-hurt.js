@@ -4,9 +4,9 @@ import {MeleeContactGate} from './melee-collision.js';
 // Falling/getting up remains vulnerable to real weapon contact. The shared
 // biped convenience radius must not turn an empty swing beside a wolf into a hit.
 export class WolfV02ContactGate extends MeleeContactGate{
- collect(sample){
-  sample.rangeContact=false;const result=super.collect(sample);
-  for(const hit of result.hits)if(hit.id==='jump-cut'&&hit.burstIndex!=null){hit.cosmeticHeavy=hit.heavy;hit.heavy=hit.burstIndex===1;}
+ collect(sample,capsules=sample.capsules,_rangeContact=false,areaContact=sample.areaContact,contactsOverride){
+  const result=super.collect(sample,capsules,false,areaContact,contactsOverride);
+  for(let i=0;i<result.hits.length;i++){const hit=result.hits[i];if(hit.id==='jump-cut'&&hit.burstIndex!=null){hit.cosmeticHeavy=hit.heavy;hit.heavy=hit.burstIndex===1;}}
   return result;
  }
 }
