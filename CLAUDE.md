@@ -221,6 +221,7 @@ NPC·등장인물
 - 몬스터 복제·외곽선 껍질의 경계 상자는 같은 지오메트리·같은 자세면 한 번만 계산(`posed-bounds.js`). 복제당 PC 7~11ms(폰 30~40ms)의 CPU 스키닝 제거. 새 배우 복제 경로도 `posedClone`을 쓴다.
 
 상시 프레임 비용
+- 2026-12-06 공개 · 동작 전환 직접 혼합·일시정지 동기화 생략·타격 판정 할당 제거(Node 측정): 주인공(`tests/alloc-hero-probe.mjs`) 대기 13.6→6.9KB / 달리기 13.4→3.2KB / 전환 섞임 46.8→7.5KB(−84%), 몬스터 6마리 교전(`tests/alloc-foes-probe.mjs`) 68.2→45.2KB(−34%). `animation.js`(채널 재사용 슬롯 직접 혼합 + 일시정지 동기화 쓰기 생략), `melee-collision.js`·`boss-encounter.js`·`wolf-v02-hurt.js`·`targets.js`(펼치기·임시 배열/객체 제거). 4종 실제 리그 Babylon 네이티브와 1e-12 이내 일치, 4회 왕복 누수 0. 혼합 끄기 `?animblend=native`.
 - 2026-12-06 공개 · 프레임 할당 줄이기(Node 측정): 대평원 월드 114.1 → 87.2KB/프레임(`tests/alloc-probe.mjs`), 몬스터 6마리 배회 21.7 → 13.7 / 교전 72.6 → 65.0KB(`tests/alloc-foes-probe.mjs`). `village-visibility.js`(칸 목록·그림자 대상), `tree-occlusion.js`, `village-outlines.js`(배치 재사용), `plains-view-distance.js`(범위 캐시), `scene-lighting.js`, `mourning-camera-culling.js`. 스위치 없음. **프레임 경로에서 `배열.length=0` 뒤 push를 쓰지 않는다**(저장소를 매번 새로 만든다; 인덱스로 쓰고 `length=n`으로 자른다). Set·Map은 for-of 대신 forEach와 모듈 함수로 돈다.
 - 꺼진 물체·빈 노드는 활성 후보에서 뺀다(village-active-candidates). PC 장면 처리 −26%, 물체 고르기 −45%.
 - 정적 배치물 LOD 선택을 8~15프레임 유지. 물체 고르기 −7%.

@@ -1,5 +1,12 @@
 # 0.3 변경 기록
 
+## 2026-12-06 저녁 · 프레임 할당 2차(동작 혼합·타격 판정) + 근거리 헛방 진단 (Neon, 사용자 "2" · "작업 끝나면 배포해줘")
+
+- **동작 전환 직접 혼합·일시정지 동기화 생략**(`src/animation.js`, `?animblend=native`): 2개 이상 클립 전환 시 Babylon 늦은 바인딩 수학을 재사용 슬롯으로 직접 계산하고, 일시정지 그룹의 미사용 점프 동기화 필드 쓰기를 생략(`speedRatio` 설정 전 일시정지 `_goToFrame` 정리 포함). 실제 4종 리그(`warrior-v3`·고블린·곰·주술사)에서 Babylon 네이티브와 1e-12 이내 일치(`tests/animation-direct-blend.test.js`), 4회 왕복 누수 0(`tests/leak-probe.mjs 4`).
+- **타격 판정 할당 제거**(`melee-collision.js`·`boss-encounter.js`·`wolf-v02-hurt.js`·`targets.js`): `{...sample}` 펼치기·임시 결과/필터 배열을 제거하고 재사용 버퍼·직접 인자 경로 적용. 판정 규칙 불변, 원형 구현과 400회 스윕 100% 일치(`tests/melee-collision-parity.test.js`).
+- **할당 측정(Node v26.13.1, 2회씩)**: 주인공(`alloc-hero-probe`) 대기 13.6→6.9 / 달리기 13.4→3.2 / 전환 섞임 46.8→7.5 KB/프레임(−84%), 몬스터 6마리 교전(`alloc-foes-probe`) 68.2→45.2 KB/프레임(−34%), 대평원 월드(`alloc-probe`) 92.0 KB/프레임 유지.
+- **언덕 위 주술사 타격 누락 조사 + 진단**(`melee-miss-watch.js`·`main.js`): 실제 `monster-forest` 지형·장애물·주술사 모델 Node 실측에서 일반 오르막(d=1.2~1.8m)은 전부 명중, 47° 급경사 d=2.2m(1건)·내리막 급경사·`aim=OFF` 내리막·바위/나무 시야선 차단(0.14~0.88%)에서만 빗나감 확인. 판정 규칙은 건드리지 않고 성능 진단 ON일 때만 근거리(3.5m) 헛방 관문·`dy`·`minGap`·`blockerId`를 `metadata.meleeMisses`에 남기는 0할당 진단을 추가(`tests/melee-miss-watch.test.js`). 화면·실기기 FPS는 미확인.
+
 ## 2026-12-05 저녁 · 플레이 중 준비를 로딩 뒤로, 프레임 할당 1차 (Fable, 사용자 19:09 "시작", 공개 `4beda6b4` 12/6 00:10)
 
 - **도착 그림을 놓기 전까지 '가려진 규칙'(8ms·작업 양보) 유지**(`main.js` 지역 이동): `loadCharacter`가 끝나면 규칙이 풀려 `v03.arrival()`(출연진·주민·동물·야영지, 상한 4초)이 플레이 규칙(1.5ms·프레임 대기)으로 돌았고, 못 끝낸 것이 플레이 중에 만들어졌다. 마을 동물 4종은 도착 때 차례로 올린다(`village-pets.js` `prepare()`; 기록상 `pet-outline` 최대 243ms).

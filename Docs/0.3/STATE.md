@@ -3,6 +3,13 @@
 > **2026-12-04 인계:** 폴리싱·최적화·전투 손맛 1차 구현 전체 변경사항과 검증 결과, 사용자 확정 아트 방향("다크 판타지 서사 + 귀여운 매력 유지")은 `Docs/0.3/CHECKLIST-2026-12-04-POLISH-OPT.md`를 확인한다.
 > **2026-12-02 인계:** 새 세션은 `Docs/0.3/HANDOFF-2026-12-02-OPUS-TO-FABLE.md`부터 읽는다. 페이블이 맡을 작업 5건, 0038 배포 판단, 매 프레임 할당 수정 진행 상황, 오늘 체크리스트 링크가 있다.
 
+## 2026-12-06 저녁 · 프레임 할당 2차(동작 혼합·타격 판정) + 근거리 헛방 진단 (Neon)
+
+**이번 배포본(2026-12-06 18:27, 사용자 "작업 끝나면 배포해줘", 작업 A + B 완료, 작업 C 보류 유지).**
+- **작업 A (`src/animation.js`, `?animblend=native`)**: 2개 이상 클립 전환 시 채널별 재사용 슬롯 직접 혼합 + 일시정지 채널 미사용 점프 동기화 쓰기 생략. `alloc-hero-probe` 대기 13.6→6.9 / 달리기 13.4→3.2 / 전환 섞임 46.8→7.5 KB/프레임(−84%), `alloc-foes-probe` 교전 68.2→48.5→45.2 KB/프레임(−34%). 4종 실제 리그 Babylon 네이티브 비교 1e-12 이내 일치(`tests/animation-direct-blend.test.js`), 4회 왕복 `leak-probe.mjs 4` 누수 0.
+- **작업 B (`melee-collision.js`·`boss-encounter.js`·`wolf-v02-hurt.js`·`targets.js`·`melee-miss-watch.js`)**: 타격 판정 펼치기·임시 결과/배열 제거(원형과 400회 스윕 100% 일치, `tests/melee-collision-parity.test.js`, 교전 −3.4 KB/프레임 추가 절감). 언덕 위 주술사 Node 실측에서는 일반 오르막(d=1.2~1.8m) 100% 명중(급경사 내리막·`aim=OFF` 내리막·나무/바위 시야선 차단만 빗나감) → 판정 규칙을 추측으로 바꾸지 않고 성능 진단 ON 시 근거리 헛방 관문을 `metadata.meleeMisses`에 남기는 초경량 진단 추가(`tests/melee-miss-watch.test.js`).
+- **미확인·남은 일**: 화면 동작 전환(1. 달리기↔대기, 2. 공격 연계, 3. 피격, 4. 사망) 및 실기기 S23 FPS/멈춤·다음 기록의 `after start:<label>`·`recentShaderEffects[].owners`·`meleeMisses` 확인. 작업 C(Babylon 인스턴스 목록 재사용)는 보류 유지.
+
 ## 2026-12-04 저녁 · 첫 로딩 측정과 0.3 전용 배포 (Fable)
 
 **배포본은 4beda6b4(2026-12-06 00:10, 사용자 12/5 23:57 "배포해", CI 47534111386 성공).** 아래 항목이 들어갔다. 폰 측정 전 — 다음 S23 기록에서 `after start:<label>`, `recentShaderEffects[].owners`, 끊김(50ms 이상) 분당 횟수를 59a35fd7 기록과 비교한다.
