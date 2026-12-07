@@ -215,7 +215,9 @@ test('shipped mobile warrior seats the skinned breeches on the back throughout l
   assert.deepEqual(stable.inspect(),{state:'on-foot',mounts:1,gait:null});
   await nextFrame();
   assert.ok(firstPrograms.every(effect=>!effect.isDisposed));
-  assert.equal(inspectPreparedEffects(engine).kept,2);assert.equal(inspectPreparedEffects(engine).liveOwners,0);
+  // Horse body, outline, and gallop-trail programs stay cached (liveOwners: 0, zero mesh/texture leak)
+  // so remounting or changing maps never triggers 149 ms in-play gallop-trail recompiles (2026-12-07 S23).
+  assert.equal(inspectPreparedEffects(engine).kept,3);assert.equal(inspectPreparedEffects(engine).liveOwners,0);
   assert.ok(scene.objectRenderers.every(renderer=>!renderer.getActiveMeshes().data.includes(skin)));
   assert.ok(scene._registeredForLateAnimationBindings.data.every(node=>!node?.isDisposed?.()));
   const afterFirst=inventory();
@@ -260,7 +262,7 @@ test('shipped mobile warrior seats the skinned breeches on the back throughout l
       assert.ok(body.isDisposed()&&seat.isDisposed()&&outline.isDisposed());
     }
     await nextFrame();
-    assert.equal(inspectPreparedEffects(engine).kept,2);assert.equal(inspectPreparedEffects(engine).refs,0);
+    assert.equal(inspectPreparedEffects(engine).kept,3);assert.equal(inspectPreparedEffects(engine).refs,0);
     assert.deepEqual(inventory(),afterFirst);
   }
   assert.deepEqual(stable.inspect(),{state:'on-foot',mounts:6,gait:null});
