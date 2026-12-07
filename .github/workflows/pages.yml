@@ -50,6 +50,7 @@ jobs:
           ArcherPreview/tests/village-stream-retry.test.js
           ArcherPreview/tests/v03-chapter-wildlife.test.js
           ArcherPreview/tests/v03-chapter-enemy-encounter.test.js
+          ArcherPreview/tests/chapter-enemy-animation-cache.test.js
           ArcherPreview/tests/v03-low-melee.test.js
           ArcherPreview/tests/actor-encounter-adapter.test.js
           ArcherPreview/tests/resource-downloads.test.js

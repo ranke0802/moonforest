@@ -1,4 +1,5 @@
 import {Color3, Matrix, MeshBuilder, Quaternion, Vector3, VertexBuffer} from '@babylonjs/core';
+import {CharacterAnimator} from '../animation.js';
 import {BossEncounter} from '../boss-encounter.js';
 import {readBinaryMapContainer} from '../map-container.js';
 import {instantiateBossModel} from '../boss-models.js';
@@ -20,6 +21,8 @@ const noop=()=>{};
 const UP=new Vector3(0,1,0),clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 const angleDelta=(to,from)=>Math.atan2(Math.sin(to-from),Math.cos(to-from));
 const WATCH_CONFIRM_SECONDS=.85;
+// Off with ?animcache=0 for A/B comparison; chapter rigs have 5 complete 22-track TRS clips.
+const CHAPTER_BINDING_CACHE=(()=>{try{return new URLSearchParams(globalThis.location?.search??'').get('animcache')!=='0';}catch{return true;}})();
 // Hurt capsules: bone pair and radius as a share of the model height. The arrow tilt axis (rotate() normalizes it: a unit axis stays unchanged).
 const HURT_PAIRS=[['Hips','Chest',.19],['Chest','Head',.16],['Thigh.L','Foot.L',.105],['Thigh.R','Foot.R',.105]];
 const ARROW_TILT_AXIS=new Vector3(1,0,0);
@@ -70,6 +73,7 @@ function makeSoleSampler(body,vertices){
 
 class ChapterEncounter extends BossEncounter {
   createBrain(durations){return new ChapterEnemyBrain(this.profile,durations,this.kind);}
+  createAnimator(){return new CharacterAnimator(this.asset.animationGroups,this.config.animations,{bindingCacheSize:CHAPTER_BINDING_CACHE?Object.keys(this.config.animations).length:0});}
   alignPose(){} // Fitted clips already include floor compensation at the hip.
   motionSpec(){return this.brain.move;}
   attackRange(spec){return this.profile.reach*(spec?.reach??1);}
