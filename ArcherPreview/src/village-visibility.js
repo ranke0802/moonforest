@@ -27,6 +27,61 @@ function syncShadowState(distanceFade,record){
 // Coarse CPU rejection complements Babylon's per-instance frustum culling.
 // Decisions include each cell's full bounds, never its center alone.
 function pushCell(cell){this.push(cell);}
+function extractFrustumPlanes(m,out){
+  const m3=m[3],m7=m[7],m11=m[11],m15=m[15];
+  let nx=m3+m[2],ny=m7+m[6],nz=m11+m[10],d=m15+m[14],n=Math.sqrt(nx*nx+ny*ny+nz*nz),inv=n!==0?1/n:0;
+  out[0]=nx*inv;out[1]=ny*inv;out[2]=nz*inv;out[3]=d*inv;
+  nx=m3-m[2];ny=m7-m[6];nz=m11-m[10];d=m15-m[14];n=Math.sqrt(nx*nx+ny*ny+nz*nz);inv=n!==0?1/n:0;
+  out[4]=nx*inv;out[5]=ny*inv;out[6]=nz*inv;out[7]=d*inv;
+  nx=m3+m[0];ny=m7+m[4];nz=m11+m[8];d=m15+m[12];n=Math.sqrt(nx*nx+ny*ny+nz*nz);inv=n!==0?1/n:0;
+  out[8]=nx*inv;out[9]=ny*inv;out[10]=nz*inv;out[11]=d*inv;
+  nx=m3-m[0];ny=m7-m[4];nz=m11-m[8];d=m15-m[12];n=Math.sqrt(nx*nx+ny*ny+nz*nz);inv=n!==0?1/n:0;
+  out[12]=nx*inv;out[13]=ny*inv;out[14]=nz*inv;out[15]=d*inv;
+  nx=m3-m[1];ny=m7-m[5];nz=m11-m[9];d=m15-m[13];n=Math.sqrt(nx*nx+ny*ny+nz*nz);inv=n!==0?1/n:0;
+  out[16]=nx*inv;out[17]=ny*inv;out[18]=nz*inv;out[19]=d*inv;
+  nx=m3+m[1];ny=m7+m[5];nz=m11+m[9];d=m15+m[13];n=Math.sqrt(nx*nx+ny*ny+nz*nz);inv=n!==0?1/n:0;
+  out[20]=nx*inv;out[21]=ny*inv;out[22]=nz*inv;out[23]=d*inv;
+}
+function setCellActive(cell,active){
+  for(let k=0,records=cell.records;k<records.length;k++){const r=records[k];r.cellActive=active;r.root.setEnabled(caveFogRootEnabled(r));}
+  cell.active=active;
+}
+function setCellDetailFar(cell,detailFar){
+  cell.detailFar=detailFar;
+  for(let k=0,records=cell.records;k<records.length;k++){const r=records[k];if(r.placement.kind==='ground-detail'){r.detailCulled=detailFar;r.root.setEnabled(caveFogRootEnabled(r));}}
+}
+function cullCells(cells,bounds,p,camX,camY,camZ,range,detailRange,stats){
+  let activeCells=0,activeInstances=0;
+  for(let c=0,b=0,len=cells.length;c<len;c++,b+=8){
+    const cell=cells[c];
+    const cx=bounds[b+4],cy=bounds[b+5],cz=bounds[b+6],radius=bounds[b+7];
+    const dx=camX-cx,dy=camY-cy,dz=camZ-cz;
+    const distance=Math.sqrt(dx*dx+dy*dy+dz*dz)-radius;
+    let active=false;
+    if(distance<range){
+      const limit=-radius-5;
+      active=
+        p[0]*cx+p[1]*cy+p[2]*cz+p[3]>=limit&&
+        p[4]*cx+p[5]*cy+p[6]*cz+p[7]>=limit&&
+        p[8]*cx+p[9]*cy+p[10]*cz+p[11]>=limit&&
+        p[12]*cx+p[13]*cy+p[14]*cz+p[15]>=limit&&
+        p[16]*cx+p[17]*cy+p[18]*cz+p[19]>=limit&&
+        p[20]*cx+p[21]*cy+p[22]*cz+p[23]>=limit;
+    }
+    if(active!==cell.active)setCellActive(cell,active);
+    const detailFar=distance>detailRange;
+    if(detailFar!==(cell.detailFar===true))setCellDetailFar(cell,detailFar);
+    if(active){
+      activeCells++;
+      for(let k=0,records=cell.records;k<records.length;k++){
+        const r=records[k];
+        if(r.meshes.length&&!r.occluded&&r.detailCulled!==true&&r.fogVisible!==false&&r.authoredSuppressed!==true)activeInstances++;
+      }
+    }
+  }
+  stats.activeCells=activeCells;stats.activeInstances=activeInstances;
+}
+function pruneShadowState(_,record){if(!this.shadowActive.has(record))this.shadowState.delete(record);}
 // updateShadows' loops (this = the VillageVisibility).
 function retireCaster(r){
   if(this.shadowFade.active.has(r))return;
@@ -46,16 +101,20 @@ function addCasterMesh(m){if(!this.cast.has(m)){markStaticShadowCaster(m);this.w
 export class VillageVisibility {
   constructor(world,records,{touch=false}={}){
     this.world=world;this.records=records;this.touch=touch;this.cells=new Map();this.timer=0;
-    this.camera=new Vector3(Infinity,Infinity,Infinity);this.view=null;
+    this.camera=new Vector3(Infinity,Infinity,Infinity);this.camX=Infinity;this.camY=Infinity;this.camZ=Infinity;
+    this.view=new Float32Array(16);this.hasView=false;this.range=NaN;this.detailRange=NaN;
     world.camera.getViewMatrix();world.camera.getProjectionMatrix();
     this.planes=Frustum.GetPlanes(world.camera.getTransformationMatrix());
+    this.planeData=new Float64Array(24);
     this.cast=new Set();this.castRecords=new Set();this.shadowTimer=0;this.stats={cells:0,activeCells:0,activeInstances:0,shadowCasters:0};
     this.shadowFade=new ShadowFadeBudget(touch?40:72);
     this.shadowScratch=new Set();this.shadowCandidateFlags=new Uint8Array(records.length);
-    this.shadowState=new Map();this.shadowStateReady=false;
+    this.shadowState=new Map();this.shadowStateReady=false;this.shadowActive=null;this.shadowSelected=[];
+    this.shadowTargetPoint={x:0,z:0};this.shadowTargetFn=r=>villageShadowTarget(r,this.shadowTargetPoint,this.touch);
+    this.cellList=null;this.cellBounds=null;
     for(const [index,record] of records.entries()){
       const key=cellKey(record.placement.x,record.placement.z);
-      if(!this.cells.has(key))this.cells.set(key,{records:[],indices:[],min:new Vector3(Infinity,Infinity,Infinity),max:new Vector3(-Infinity,-Infinity,-Infinity),active:true});
+      if(!this.cells.has(key))this.cells.set(key,{records:[],indices:[],min:new Vector3(Infinity,Infinity,Infinity),max:new Vector3(-Infinity,-Infinity,-Infinity),active:true,detailFar:false});
       const cell=this.cells.get(key);cell.records.push(record);cell.indices.push(index);
       cell.min.minimizeInPlace(record.min);cell.max.maximizeInPlace(record.max);
     }
@@ -63,24 +122,36 @@ export class VillageVisibility {
       cell.center=cell.min.add(cell.max).scale(.5);cell.radius=Vector3.Distance(cell.min,cell.max)*.5;
     }
     this.stats.cells=this.cells.size;
+    this.cellArray();
     this.occlusion=new VillageOcclusion(world,records,this.stats);
   }
-  // The cells as a list, for the per-frame loops. for-of over the Map's values made an iterator result for
-  // every cell on every frame the camera moved (alloc-probe 2026-12-05: about 14 KB a frame on the plains).
-  // Whoever adds or removes a cell clears cellList (authored-placement-runtime.js moveVisibilityRecord).
+  // The cells as a list + flattened Float64Array bounds, for the per-frame loops.
+  // for-of over the Map's values made an iterator result for every cell; Vector3 getters boxed HeapNumbers.
+  // Whoever adds or removes a cell clears cellList (authored-placement-runtime.js _relocateVisibility).
   cellArray(){
     let list=this.cellList;
-    if(!list||list.length!==this.cells.size){list=this.cellList=[];this.cells.forEach(pushCell,list);}
+    if(!list||list.length!==this.cells.size){
+      list=this.cellList=[];this.cells.forEach(pushCell,list);
+      const bounds=this.cellBounds=new Float64Array(list.length*8);
+      for(let c=0,b=0;c<list.length;c++,b+=8){
+        const cell=list[c],min=cell.min,max=cell.max,center=cell.center;
+        bounds[b]=min.x;bounds[b+1]=min.z;bounds[b+2]=max.x;bounds[b+3]=max.z;
+        bounds[b+4]=center.x;bounds[b+5]=center.y;bounds[b+6]=center.z;bounds[b+7]=cell.radius;
+      }
+    }
     return list;
   }
   shadowCandidates(player){
-    const flags=this.shadowCandidateFlags,range=(this.touch?28:36)+3;flags.fill(0);let checked=0;
-    for(let c=0,cells=this.cellArray();c<cells.length;c++){
-      const cell=cells[c];
-      const dx=Math.max(cell.min.x-player.x,0,player.x-cell.max.x),dz=Math.max(cell.min.z-player.z,0,player.z-cell.max.z);
+    const flags=this.shadowCandidateFlags,range=(this.touch?28:36)+3,limit=range+1e-6;
+    const px=player.x,pz=player.z;
+    flags.fill(0);let checked=0;
+    const cells=this.cellArray(),bounds=this.cellBounds;
+    for(let c=0,b=0,len=cells.length;c<len;c++,b+=8){
+      const ax=bounds[b]-px,bx=px-bounds[b+2],dx=ax>0?ax:bx>0?bx:(ax!==ax||bx!==bx)?NaN:0;
+      const az=bounds[b+1]-pz,bz=pz-bounds[b+3],dz=az>0?az:bz>0?bz:(az!==az||bz!==bz)?NaN:0;
       // Do not test the camera frustum: off-screen cells can cast visible shadows.
-      const distance=Math.hypot(dx,dz);
-      if(!Number.isFinite(distance)||distance<=range+1e-6){for(let k=0,indices=cell.indices;k<indices.length;k++)flags[indices[k]]=1;checked+=cell.indices.length;}
+      const distance=Math.sqrt(dx*dx+dz*dz);
+      if(!Number.isFinite(distance)||distance<=limit){const indices=cells[c].indices;for(let k=0;k<indices.length;k++)flags[indices[k]]=1;checked+=indices.length;}
     }
     this.stats.shadowRecordsTotal=this.records.length;this.stats.shadowRecordsChecked=checked;
     // One list reused between selections (every 0.35 s): the caller reads it at once and keeps no reference.
@@ -92,7 +163,7 @@ export class VillageVisibility {
     const runtime=this.world.caveFog;
     if(this.fogRuntime!==runtime||this.fogRevision!==runtime?.fog.revision){
       this.fogRuntime=runtime;this.fogRevision=runtime?.fog.revision;
-      for(const r of this.records){if(r.fogOwner!==runtime||r.fogRevision!==runtime?.fog.revision){r.fogVisible=caveFogAllowsRecord(runtime?.fog,r);r.fogOwner=runtime;r.fogRevision=runtime?.fog.revision;}if(!r.fogVisible){this.shadowFade.active.delete(r);this.shadowFade.desired.delete(r);}r.root.setEnabled(caveFogRootEnabled(r));}
+      for(let i=0,records=this.records;i<records.length;i++){const r=records[i];if(r.fogOwner!==runtime||r.fogRevision!==runtime?.fog.revision){r.fogVisible=caveFogAllowsRecord(runtime?.fog,r);r.fogOwner=runtime;r.fogRevision=runtime?.fog.revision;}if(!r.fogVisible){this.shadowFade.active.delete(r);this.shadowFade.desired.delete(r);}r.root.setEnabled(caveFogRootEnabled(r));}
     }
     // getTransformationMatrix only multiplies Babylon's cached matrices. Refresh
     // them after input/follow changes, before making this frame's culling choice.
@@ -102,33 +173,25 @@ export class VillageVisibility {
     if(this.world.lighting?.shadowsActive===false)this.shadowFade.clear();
     else if(this.shadowTimer<=0){
       this.shadowTimer=.35;
-      const target=this.shadowTargetPoint??={x:0,z:0};target.x=player.x;target.z=player.z;this.shadowFade.select(selectVillageShadowCasters(this.shadowCandidates(player),player,this.touch,this.castRecords),r=>villageShadowTarget(r,target,this.touch));
+      const target=this.shadowTargetPoint;target.x=player.x;target.z=player.z;
+      this.shadowFade.select(selectVillageShadowCasters(this.shadowCandidates(player),player,this.touch,this.castRecords,this.shadowSelected),this.shadowTargetFn);
     }
     this.updateShadows(dt);
-    const moved=Vector3.DistanceSquared(this.camera,camera)>1;
+    const camX=camera.x,camY=camera.y,camZ=camera.z;
+    const dcx=this.camX-camX,dcy=this.camY-camY,dcz=this.camZ-camZ;
+    const moved=dcx*dcx+dcy*dcy+dcz*dcz>1;
     const transform=this.world.camera.getTransformationMatrix();
-    let turned=!this.view;
+    let turned=!this.hasView;
     if(!turned)for(let i=0,m=transform.m,view=this.view;i<m.length;i++)if(Math.abs(m[i]-view[i])>.0001){turned=true;break;}
     const range=cinematicSceneryRange(this.world,this.touch)?.cellCull??(this.world.villageOverview?(this.world.plains?420:260):plainsRenderRange(this.world,this.touch).cellCull);
     // Frame guard (touch): small ground detail beyond this distance is not drawn.
     const detailRange=this.world.detailCullRange>0?this.world.detailCullRange:Infinity;
     if(this.timer>0&&!moved&&!turned&&this.range===range&&this.detailRange===detailRange)return;this.range=range;this.detailRange=detailRange;
-    this.timer=.16;this.camera.copyFrom(camera);
-    this.view??=new Float32Array(16);this.view.set(transform.m);Frustum.GetPlanesToRef(transform,this.planes);
-    let activeCells=0,activeInstances=0;
-    for(let c=0,cells=this.cellArray();c<cells.length;c++){
-      const cell=cells[c];
-      const distance=Vector3.Distance(camera,cell.center)-cell.radius;
-      // Generous frustum margin prevents camera motion from revealing empty cells.
-      // Loops rather than every()/some() closures: this runs for every cell while the camera moves.
-      let inFrustum=true;for(let i=0,planes=this.planes;i<planes.length;i++)if(!(planes[i].dotCoordinate(cell.center)>=-cell.radius-5)){inFrustum=false;break;}
-      const active=distance<range&&inFrustum;
-      if(active!==cell.active){for(const r of cell.records){r.cellActive=active;r.root.setEnabled(caveFogRootEnabled(r));}cell.active=active;}
-      const detailFar=distance>detailRange;
-      if(detailFar!==(cell.detailFar===true)){cell.detailFar=detailFar;for(const r of cell.records)if(r.placement.kind==='ground-detail'){r.detailCulled=detailFar;r.root.setEnabled(caveFogRootEnabled(r));}}
-      if(active){activeCells++;for(let k=0,records=cell.records;k<records.length;k++){const r=records[k];if(r.meshes.length&&!r.occluded&&r.detailCulled!==true&&r.fogVisible!==false&&r.authoredSuppressed!==true)activeInstances++;}}
-    }
-    this.stats.activeCells=activeCells;this.stats.activeInstances=activeInstances;
+    this.timer=.16;this.camX=camX;this.camY=camY;this.camZ=camZ;this.camera._x=camX;this.camera._y=camY;this.camera._z=camZ;this.camera._isDirty=true;
+    this.hasView=true;this.view.set(transform.m);
+    const p=this.planeData;extractFrustumPlanes(transform.m,p);
+    const cells=this.cellArray();
+    cullCells(cells,this.cellBounds,p,camX,camY,camZ,range,detailRange,this.stats);
   }
   updateShadows(dt){
     const active=this.shadowFade.update(dt);
@@ -140,7 +203,7 @@ export class VillageVisibility {
     // forEach with a module callback (for-of over Map entries made an array per record per frame).
     active.forEach(syncShadowState,this);
     let changed=this.shadowChanged;
-    if(states.size!==active.size)for(const record of states.keys())if(!active.has(record))states.delete(record);
+    if(states.size!==active.size){this.shadowActive=active;states.forEach(pruneShadowState,this);this.shadowActive=null;}
     this.shadowStateReady=true;
     if(!changed){this.stats.shadowUpdateSkips=(this.stats.shadowUpdateSkips??0)+1;return;}
     this.stats.shadowUpdates=(this.stats.shadowUpdates??0)+1;
@@ -153,5 +216,5 @@ export class VillageVisibility {
     next.forEach(addCasterMesh,this);
     this.shadowScratch=this.cast;this.cast=next;this.stats.shadowCasters=next.size;this.stats.majorShadowCasters=this.shadowMajor;this.stats.fadingShadows=this.shadowFading;
   }
-  dispose(){this.occlusion.dispose();for(const m of this.cast)this.world.shadows.removeShadowCaster(m,false);this.cast.clear();for(const r of this.castRecords)r.shadowCaster=false;this.castRecords.clear();this.shadowFade.clear();this.shadowState.clear();this.cellList=null;this.shadowCandidateList=null;}
+  dispose(){this.occlusion.dispose();for(const m of this.cast)this.world.shadows.removeShadowCaster(m,false);this.cast.clear();for(const r of this.castRecords)r.shadowCaster=false;this.castRecords.clear();this.shadowFade.clear();this.shadowState.clear();this.cellList=null;this.cellBounds=null;this.shadowCandidateList=null;}
 }

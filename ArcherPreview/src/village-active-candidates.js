@@ -1,6 +1,64 @@
-import {InstancedMesh,Mesh,Node} from '@babylonjs/core';
+import {Camera,InstancedMesh,Mesh,Node} from '@babylonjs/core';
 
 const LOD_HOLD_FRAMES=8;
+const ORTHOGRAPHIC_CAMERA=Camera.ORTHOGRAPHIC_CAMERA;
+// Scalar equivalent of Mesh.prototype.getLOD / InstancedMesh.prototype.getLOD:
+// avoids the per-call Vector3 created by `centerWorld.subtract(camera.globalPosition)` inside Babylon's getLOD.
+function selectSourceLod(source,camera,bSphere){
+ const info=source._internalMeshDataInfo,levels=info._LODLevels;
+ let distanceToCamera;
+ if(camera.mode===ORTHOGRAPHIC_CAMERA)distanceToCamera=camera.minZ;
+ else{
+  const c=bSphere.centerWorld,p=camera.globalPosition;
+  const dx=c._x-p._x,dy=c._y-p._y,dz=c._z-p._z;
+  distanceToCamera=Math.sqrt(dx*dx+dy*dy+dz*dz);
+ }
+ let compareValue=distanceToCamera,compareSign=1;
+ if(info._useLODScreenCoverage){
+  let meshArea=(bSphere.radiusWorld*camera.minZ)/distanceToCamera;
+  meshArea=meshArea*meshArea*Math.PI;
+  compareValue=meshArea/camera.screenArea;
+  compareSign=-1;
+ }
+ if(compareSign*levels[levels.length-1].distanceOrScreenCoverage>compareSign*compareValue){
+  if(source.onLODLevelSelection)source.onLODLevelSelection(compareValue,source,source);
+  return source;
+ }
+ for(let i=0;i<levels.length;i++){
+  const level=levels[i];
+  if(compareSign*level.distanceOrScreenCoverage<compareSign*compareValue){
+   const lodMesh=level.mesh;
+   if(lodMesh){
+    if(lodMesh.delayLoadState===4){lodMesh._checkDelayState();return source;}
+    if(lodMesh.delayLoadState===2)return source;
+    lodMesh._preActivate();
+    lodMesh._updateSubMeshesBoundingInfo(source.worldMatrixFromCache);
+   }
+   if(source.onLODLevelSelection)source.onLODLevelSelection(compareValue,source,lodMesh);
+   return lodMesh;
+  }
+ }
+ if(source.onLODLevelSelection)source.onLODLevelSelection(compareValue,source,source);
+ return source;
+}
+function selectLod(mesh,camera){
+ if(mesh.getLOD===InstancedMesh.prototype.getLOD){
+  if(!camera)return mesh;
+  const source=mesh.sourceMesh;
+  if(source.getLOD!==Mesh.prototype.getLOD||source.getLODLevels!==Mesh.prototype.getLODLevels)return mesh.getLOD(camera);
+  const levels=source._internalMeshDataInfo?._LODLevels;
+  if(!levels||levels.length===0){mesh._currentLOD=source;return source;}
+  const lod=selectSourceLod(source,camera,mesh.getBoundingInfo().boundingSphere);
+  mesh._currentLOD=lod;return lod;
+ }
+ if(mesh.getLOD===Mesh.prototype.getLOD){
+  const levels=mesh._internalMeshDataInfo?._LODLevels;
+  if(!levels||levels.length===0)return mesh;
+  if(!camera)return mesh.getLOD(camera);
+  return selectSourceLod(mesh,camera,mesh.getBoundingInfo().boundingSphere);
+ }
+ return mesh.getLOD(camera);
+}
 const emptyRoot=mesh=>mesh.isEnabled===Node.prototype.isEnabled&&mesh.isReady===Mesh.prototype.isReady&&mesh.getTotalVertices===Mesh.prototype.getTotalVertices&&
  !mesh.geometry&&!mesh.material&&!mesh.subMeshes?.length&&!mesh.skeleton&&!mesh.morphTargetManager&&!mesh.hasThinInstances&&!mesh.actionManager;
 const disabledRecord=record=>record.mesh.isEnabled===Node.prototype.isEnabled&&!record.mesh.isEnabled()&&record.mesh.isReady===record.isReady;
@@ -87,9 +145,9 @@ export class VillageActiveCandidates {
     if(mesh._villageLodOwned===true&&mesh.isWorldMatrixFrozen){
      const frame=scene.getFrameId(),lod=mesh._villageLod;
      if(lod&&frame<mesh._villageLodUntil&&!lod.isDisposed()){mesh._currentLOD=lod;return lod;}
-     const next=mesh.getLOD(camera);mesh._villageLod=next;mesh._villageLodUntil=frame+LOD_HOLD_FRAMES+(mesh.uniqueId&7);return next;
+     const next=selectLod(mesh,camera);mesh._villageLod=next;mesh._villageLodUntil=frame+LOD_HOLD_FRAMES+(mesh.uniqueId&7);return next;
     }
-    return mesh.getLOD(camera);
+    return selectLod(mesh,camera);
    };
    scene.customLODSelector=this.lodSelector;
   }

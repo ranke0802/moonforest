@@ -3,21 +3,39 @@ import { TreeViewSurface } from './tree-view-surface.js';
 import {LEGACY_PLAYER_DIMENSIONS} from './player-dimensions.js';
 
 // Cheap candidate rejection only. Empty space inside this box cannot cause fading.
-export function blocksView(camera, target, min, max, padding = .18) {
+function blocksViewScalar(cx, cy, cz, tx, ty, tz, minX, minY, minZ, maxX, maxY, maxZ, padding) {
   let enter = 0, leave = 1;
-  for (const axis of ['x', 'y', 'z']) {
-    const origin = camera[axis], delta = target[axis] - origin;
-    const low = min[axis] - padding, high = max[axis] + padding;
-    if (Math.abs(delta) < 1e-8) {
-      if (origin < low || origin > high) return false;
-      continue;
-    }
-    const a = (low - origin) / delta, b = (high - origin) / delta;
+  let delta = tx - cx, low = minX - padding, high = maxX + padding;
+  if (Math.abs(delta) < 1e-8) {
+    if (cx < low || cx > high) return false;
+  } else {
+    const a = (low - cx) / delta, b = (high - cx) / delta;
+    enter = Math.max(enter, Math.min(a, b));
+    leave = Math.min(leave, Math.max(a, b));
+    if (enter > leave) return false;
+  }
+  delta = ty - cy; low = minY - padding; high = maxY + padding;
+  if (Math.abs(delta) < 1e-8) {
+    if (cy < low || cy > high) return false;
+  } else {
+    const a = (low - cy) / delta, b = (high - cy) / delta;
+    enter = Math.max(enter, Math.min(a, b));
+    leave = Math.min(leave, Math.max(a, b));
+    if (enter > leave) return false;
+  }
+  delta = tz - cz; low = minZ - padding; high = maxZ + padding;
+  if (Math.abs(delta) < 1e-8) {
+    if (cz < low || cz > high) return false;
+  } else {
+    const a = (low - cz) / delta, b = (high - cz) / delta;
     enter = Math.max(enter, Math.min(a, b));
     leave = Math.min(leave, Math.max(a, b));
     if (enter > leave) return false;
   }
   return leave > .002 && enter < .995;
+}
+export function blocksView(camera, target, min, max, padding = .18) {
+  return blocksViewScalar(camera.x, camera.y, camera.z, target.x, target.y, target.z, min.x, min.y, min.z, max.x, max.y, max.z, padding);
 }
 
 // Screen-door transparency keeps opaque depth testing and native GPU instances.
@@ -80,6 +98,14 @@ const CROWN_INSET=0,CROWN_TRUNK=.3,CROWN_COVERAGE=.125;
 // Scenery between the camera and the player keeps this share of its pixels.
 // It was .45: a crown in the way laid a dense dot screen over the whole view.
 const VIEW_COVERAGE=.15;
+function stepCoverage(trees,step){
+  for (let t=0,len=trees.length;t<len;t++) {
+    const tree=trees[t];
+    if (tree.coverage === tree.target) continue;
+    tree.coverage += Math.sign(tree.target - tree.coverage) * Math.min(step, Math.abs(tree.target - tree.coverage));
+    for (let m=0,meshes=tree.meshes;m<meshes.length;m++) meshes[m].instancedBuffers.treeCoverage = tree.coverage;
+  }
+}
 export class TreeOcclusion {
   // crownCoverage: what is left of a crown with the camera inside it. 0.3 passes 0: a
   // screen-door eighth of the leaves still read as a green film over the view (U05).
@@ -92,7 +118,7 @@ export class TreeOcclusion {
       if (!surfaces.has(geometry)) surfaces.set(geometry,new TreeViewSurface(mesh));
       return surfaces.get(geometry);
     };
-    this.surfaceFor=surfaceFor;this.byRoot=new Map();this.trees=[];this.refreshRoots(roots);
+    this.surfaceFor=surfaceFor;this.byRoot=new Map();this.trees=[];this.treeBounds=new Float64Array(64);this.refreshRoots(roots);
     this.checkIn = 0;
     this.head = new Vector3(); this.chest = new Vector3();
     this.localCamera=new Vector3();this.localTarget=new Vector3();
@@ -115,68 +141,83 @@ export class TreeOcclusion {
         const source=mesh.sourceMesh??mesh;
         const screenCoverage=source.useLODScreenCoverage;
         const levels=[{distance:screenCoverage?Infinity:0,surface:surfaceFor(source)},...source.getLODLevels().map(l=>({distance:l.distanceOrScreenCoverage,surface:surfaceFor(l.mesh)}))].sort((a,b)=>screenCoverage?b.distance-a.distance:a.distance-b.distance);
-        const sphere=mesh.getBoundingInfo().boundingSphere;
-        return {inverse:mesh.getWorldMatrix().clone().invert(),center:sphere.centerWorld.clone(),radius:sphere.radiusWorld,levels,screenCoverage,camera:mesh.getScene().activeCamera};
+        const sphere=mesh.getBoundingInfo().boundingSphere,center=sphere.centerWorld.clone();
+        return {inverse:mesh.getWorldMatrix().clone().invert(),center,cx:center._x,cy:center._y,cz:center._z,radius:sphere.radiusWorld,levels,screenCoverage,camera:mesh.getScene().activeCamera};
       });
+      const minX=min._x,minY=min._y,minZ=min._z,maxX=max._x,maxY=max._y,maxZ=max._z;
       // Trees only: the crown part of the box (above the trunk, corners cut).
-      const crown=root.metadata?.viewCrown===true?{minX:min.x+(max.x-min.x)*CROWN_INSET,maxX:max.x-(max.x-min.x)*CROWN_INSET,minY:min.y+(max.y-min.y)*CROWN_TRUNK,maxY:max.y,minZ:min.z+(max.z-min.z)*CROWN_INSET,maxZ:max.z-(max.z-min.z)*CROWN_INSET}:null;
-      const old=this.byRoot.get(root),tree={meshes,parts,min,max,crown,index:old?.index??this.trees.length,coverage:old?.coverage??1,target:old?.target??1};
+      const crown=root.metadata?.viewCrown===true?{minX:minX+(maxX-minX)*CROWN_INSET,maxX:maxX-(maxX-minX)*CROWN_INSET,minY:minY+(maxY-minY)*CROWN_TRUNK,maxY,minZ:minZ+(maxZ-minZ)*CROWN_INSET,maxZ:maxZ-(maxZ-minZ)*CROWN_INSET}:null;
+      const old=this.byRoot.get(root),index=old?.index??this.trees.length;
+      const tree={meshes,parts,min,max,minX,minY,minZ,maxX,maxY,maxZ,crown,index,coverage:old?.coverage??1,target:old?.target??1};
+      const need=(index+1)*4;
+      if(need>this.treeBounds.length){
+        let cap=Math.max(64,this.treeBounds.length);
+        while(cap<need)cap*=2;
+        const nextBounds=new Float64Array(cap);nextBounds.set(this.treeBounds);this.treeBounds=nextBounds;
+      }
+      const b=index*4;
+      this.treeBounds[b]=minX;this.treeBounds[b+1]=maxX;this.treeBounds[b+2]=minZ;this.treeBounds[b+3]=maxZ;
       for(const mesh of meshes)mesh.instancedBuffers.treeCoverage=tree.coverage;
       this.byRoot.set(root,tree);
-      this.trees[tree.index]=tree;
+      this.trees[index]=tree;
     }
     this.checkIn=0;
   }
   obstructs(tree,camera,target) {
-    if (!blocksView(camera,target,tree.min,tree.max,0)) return false;
-    for (const part of tree.parts) {
-      const distance=Vector3.Distance(camera,part.center);
+    const camX=camera.x,camY=camera.y,camZ=camera.z,tgtX=target.x,tgtY=target.y,tgtZ=target.z;
+    if (!blocksViewScalar(camX,camY,camZ,tgtX,tgtY,tgtZ,tree.minX,tree.minY,tree.minZ,tree.maxX,tree.maxY,tree.maxZ,0)) return false;
+    for (let p=0,parts=tree.parts;p<parts.length;p++) {
+      const part=parts[p];
+      const dx=camX-part.cx,dy=camY-part.cy,dz=camZ-part.cz;
+      const distance=Math.sqrt(dx*dx+dy*dy+dz*dz);
       const projectionDistance=part.screenCoverage&&part.camera.mode===1?part.camera.minZ:distance;
       const coverage=part.screenCoverage?Math.PI*(part.radius*part.camera.minZ/Math.max(projectionDistance,.001))**2/part.camera.screenArea:0;
       let surface=part.levels[0].surface;
-      for (let i=1;i<part.levels.length;i++) {
-        if (part.screenCoverage?coverage>=part.levels[i].distance:distance<=part.levels[i].distance) break;
-        surface=part.levels[i].surface;
+      for (let i=1,levels=part.levels;i<levels.length;i++) {
+        if (part.screenCoverage?coverage>=levels[i].distance:distance<=levels[i].distance) break;
+        surface=levels[i].surface;
       }
       if (!surface) continue;
-      Vector3.TransformCoordinatesToRef(camera,part.inverse,this.localCamera);
-      Vector3.TransformCoordinatesToRef(target,part.inverse,this.localTarget);
+      Vector3.TransformCoordinatesFromFloatsToRef(camX,camY,camZ,part.inverse,this.localCamera);
+      Vector3.TransformCoordinatesFromFloatsToRef(tgtX,tgtY,tgtZ,part.inverse,this.localTarget);
       if (surface.intersects(this.localCamera,this.localTarget)) return true;
     }
     return false;
+  }
+  checkTargets(camera,player,dimensions) {
+    const camX=camera.x,camY=camera.y,camZ=camera.z,plX=player.x,plY=player.y,plZ=player.z;
+    this.head._x=plX;this.head._y=plY+dimensions.headHeight;this.head._z=plZ;this.head._isDirty=true;
+    this.chest._x=plX;this.chest._y=plY+dimensions.chestHeight;this.chest._z=plZ;this.chest._isDirty=true;
+    // The partner's chest and the middle of chest and head: a seated or a standing NPC.
+    const partner=this.partner,px=partner?this.partnerX:plX,pz=partner?this.partnerZ:plZ;
+    if(partner){
+      this.partnerLower._x=px;this.partnerLower._y=plY+dimensions.chestHeight;this.partnerLower._z=pz;this.partnerLower._isDirty=true;
+      this.partnerUpper._x=px;this.partnerUpper._y=plY+(dimensions.chestHeight+dimensions.headHeight)/2;this.partnerUpper._z=pz;this.partnerUpper._isDirty=true;
+    }
+    // Both eye rays end at the same XZ point. A disjoint XZ bounding box
+    // cannot intersect either segment, even for rotated/scaled geometry.
+    // Keep exact 3D and surface/LOD tests for every overlapping box.
+    const minX=Math.min(camX,plX,px),maxX=Math.max(camX,plX,px),minZ=Math.min(camZ,plZ,pz),maxZ=Math.max(camZ,plZ,pz);
+    // Indexed loops + flattened Float64Array bounds avoid Vector3 getters and HeapNumbers per tree.
+    const trees=this.trees,bounds=this.treeBounds;
+    for (let t=0,b=0,len=trees.length;t<len;t++,b+=4) {
+      const tree=trees[t];
+      if(maxX<bounds[b]||minX>bounds[b+1]||maxZ<bounds[b+2]||minZ>bounds[b+3]){if(tree.target!==1)tree.target=1;continue;}
+      // A camera inside a crown sees leaves across the whole screen even
+      // when its line to the player passes between them (village arrival).
+      const crown=tree.crown;
+      if(crown&&camX>crown.minX&&camX<crown.maxX&&camY>crown.minY&&camY<crown.maxY&&camZ>crown.minZ&&camZ<crown.maxZ){tree.target=this.crownCoverage;continue;}
+      tree.target = this.obstructs(tree,camera,this.head) ||
+        this.obstructs(tree,camera,this.chest) ||
+        partner&&(this.obstructs(tree,camera,this.partnerUpper)||this.obstructs(tree,camera,this.partnerLower)) ? VIEW_COVERAGE : 1;
+    }
   }
   update(camera, player, dt,dimensions=LEGACY_PLAYER_DIMENSIONS) {
     this.checkIn -= dt;
     if (this.checkIn <= 0) {
       this.checkIn = .1;
-      this.head.copyFrom(player); this.head.y += dimensions.headHeight;
-      this.chest.copyFrom(player); this.chest.y += dimensions.chestHeight;
-      // The partner's chest and the middle of chest and head: a seated or a standing NPC.
-      const partner=this.partner,px=partner?this.partnerX:player.x,pz=partner?this.partnerZ:player.z;
-      if(partner){this.partnerLower.set(px,player.y+dimensions.chestHeight,pz);this.partnerUpper.set(px,player.y+(dimensions.chestHeight+dimensions.headHeight)/2,pz);}
-      // Both eye rays end at the same XZ point. A disjoint XZ bounding box
-      // cannot intersect either segment, even for rotated/scaled geometry.
-      // Keep exact 3D and surface/LOD tests for every overlapping box.
-      const minX=Math.min(camera.x,player.x,px),maxX=Math.max(camera.x,player.x,px),minZ=Math.min(camera.z,player.z,pz),maxZ=Math.max(camera.z,player.z,pz);
-      // Indexed loops: for-of made an iterator result per tree per frame (alloc-probe 2026-12-05, ~10 KB a frame).
-      for (let t=0,trees=this.trees;t<trees.length;t++) {
-        const tree=trees[t];
-        if(maxX<tree.min.x||minX>tree.max.x||maxZ<tree.min.z||minZ>tree.max.z){tree.target=1;continue;}
-        // A camera inside a crown sees leaves across the whole screen even
-        // when its line to the player passes between them (village arrival).
-        const crown=tree.crown;
-        if(crown&&camera.x>crown.minX&&camera.x<crown.maxX&&camera.y>crown.minY&&camera.y<crown.maxY&&camera.z>crown.minZ&&camera.z<crown.maxZ){tree.target=this.crownCoverage;continue;}
-        tree.target = this.obstructs(tree,camera,this.head) ||
-          this.obstructs(tree,camera,this.chest) ||
-          partner&&(this.obstructs(tree,camera,this.partnerUpper)||this.obstructs(tree,camera,this.partnerLower)) ? VIEW_COVERAGE : 1;
-      }
+      this.checkTargets(camera,player,dimensions);
     }
-    const step = Math.min(dt, .1) * 4;
-    for (let t=0,trees=this.trees;t<trees.length;t++) {
-      const tree=trees[t];
-      if (tree.coverage === tree.target) continue;
-      tree.coverage += Math.sign(tree.target - tree.coverage) * Math.min(step, Math.abs(tree.target - tree.coverage));
-      for (let m=0,meshes=tree.meshes;m<meshes.length;m++) meshes[m].instancedBuffers.treeCoverage = tree.coverage;
-    }
+    stepCoverage(this.trees,Math.min(dt,.1)*4);
   }
 }

@@ -16,7 +16,7 @@ class PaintedModelShade extends MaterialPluginBase {
   }
   bindForSubMesh(buffer) {
     const { direction, high } = this.lighting;
-    buffer.updateFloat4('moonforestShade', direction.x, direction.y, direction.z, high ? 1 : 0);
+    buffer.updateFloat4('moonforestShade', direction._x, direction._y, direction._z, high ? 1 : 0);
   }
   getCustomCode(type) {
     if (type !== 'fragment') return null;
@@ -40,9 +40,26 @@ class PaintedModelShade extends MaterialPluginBase {
 //  - animated actors beyond ACTOR_SHADOW_RANGE cast a few texels at most.
 export const ACTOR_SHADOW_RANGE=32;
 // The frame guard may pull this in on a struggling phone (lighting.actorShadowRange).
-const isOutlineCaster=mesh=>mesh.metadata?.moonforestOutline===true||/_Outline$/.test(mesh.name);
+const isOutlineCaster=mesh=>mesh.metadata?.moonforestOutline===true||(typeof mesh.name==='string'&&mesh.name.endsWith('_Outline'));
+// Computes light orthonormal basis [kdx,kdy,kdz, fx,fy,fz, rx,ry,rz, ux,uy,uz] into a flat Float64Array,
+// skipping sqrt/normalization when key.direction is unchanged.
+function syncLightBasis(kd,out,fallbackRight){
+  const kdx=kd._x,kdy=kd._y,kdz=kd._z;
+  if(out[0]===kdx&&out[1]===kdy&&out[2]===kdz)return;
+  out[0]=kdx;out[1]=kdy;out[2]=kdz;
+  let fx=kdx,fy=kdy,fz=kdz;
+  const flen=Math.sqrt(fx*fx+fy*fy+fz*fz);
+  if(flen!==0&&flen!==1){const inv=1/flen;fx*=inv;fy*=inv;fz*=inv;}
+  let rx=fz,ry=0,rz=-fx;
+  const rLenSq=rx*rx+rz*rz;
+  if(fallbackRight&&rLenSq<1e-8){rx=1;ry=0;rz=0;}
+  else if(rLenSq!==0&&rLenSq!==1){const inv=1/Math.sqrt(rLenSq);rx*=inv;rz*=inv;}
+  out[3]=fx;out[4]=fy;out[5]=fz;
+  out[6]=rx;out[7]=ry;out[8]=rz;
+  out[9]=fy*rz-fz*ry;out[10]=fz*rx-fx*rz;out[11]=fx*ry-fy*rx;
+}
 export function installShadowCasterCulling(shadows,lighting){
-  const map=shadows.getShadowMap(),casters=[],statics=[],dynamics=[],lists={all:casters,statics,dynamics},forward=new Vector3(),right=new Vector3(),up=new Vector3(),offset=new Vector3();let frame=-1;
+  const map=shadows.getShadowMap(),casters=[],statics=[],dynamics=[],lists={all:casters,statics,dynamics},basis=new Float64Array(12);basis[0]=NaN;let frame=-1;
   let partitionFrame=-1;
   const collect=()=>{
     const id=lighting.scene.getFrameId();if(id===frame)return casters;
@@ -52,19 +69,25 @@ export function installShadowCasterCulling(shadows,lighting){
     // rewrites and trims them, so they keep their storage.
     if(partitionFrame===frame&&!lighting.staticShadows?.active){statics.length=0;dynamics.length=0;}
     frame=id;let count=0;
-    const list=map.renderList??[],length=list.length;
-    const key=lighting.key;key.direction.normalizeToRef(forward);Vector3.CrossToRef(Vector3.UpReadOnly,forward,right);
-    if(right.lengthSquared()<1e-8)right.set(1,0,0);right.normalize();Vector3.CrossToRef(forward,right,up);
-    const half=key.shadowFrustumSize/2,focus=lighting.focus;
-    for(let i=0;i<length;i++){
-      const mesh=list[i];if(!mesh||isOutlineCaster(mesh))continue;
-      const sphere=mesh.getBoundingInfo?.()?.boundingSphere;
-      if(sphere){
-        sphere.centerWorld.subtractToRef(focus,offset);const radius=sphere.radiusWorld;
-        if(Math.abs(Vector3.Dot(offset,right))>half+radius||Math.abs(Vector3.Dot(offset,up))>half+radius)continue;
-        if(mesh.skeleton&&offset.length()-radius>(lighting.actorShadowRange??ACTOR_SHADOW_RANGE))continue;
+    const list=map.renderList,length=list?list.length:0;
+    if(length>0){
+      const key=lighting.key;
+      syncLightBasis(key.direction,basis,true);
+      const rx=basis[6],ry=basis[7],rz=basis[8],ux=basis[9],uy=basis[10],uz=basis[11];
+      const half=key.shadowFrustumSize*.5,focus=lighting.focus,focX=focus._x,focY=focus._y,focZ=focus._z;
+      const actorRange=lighting.actorShadowRange??ACTOR_SHADOW_RANGE;
+      for(let i=0;i<length;i++){
+        const mesh=list[i];if(!mesh||isOutlineCaster(mesh))continue;
+        const sphere=mesh.getBoundingInfo?.()?.boundingSphere;
+        if(sphere){
+          const center=sphere.centerWorld;
+          const ox=center._x-focX,oy=center._y-focY,oz=center._z-focZ;
+          const radius=sphere.radiusWorld,limit=half+radius;
+          if(Math.abs(ox*rx+oy*ry+oz*rz)>limit||Math.abs(ox*ux+oy*uy+oz*uz)>limit)continue;
+          if(mesh.skeleton&&Math.sqrt(ox*ox+oy*oy+oz*oz)-radius>actorRange)continue;
+        }
+        casters[count++]=mesh;
       }
-      casters[count++]=mesh;
     }
     casters.length=count;return casters;
   };
@@ -98,6 +121,7 @@ export class SceneLighting {
     this.direction = key.direction.negate().normalize();
     this.focus = Vector3.Zero();
     this.requestedFocus=Vector3.Zero();this.shadowForward=Vector3.Zero();this.shadowRight=Vector3.Zero();this.shadowUp=Vector3.Zero();this.worldUp=Vector3.Up();
+    this.followBasis=new Float64Array(12);this.followBasis[0]=NaN;
     this.receivers = new Set();
     this.painted = new WeakSet();
     this.registeredMaterials = new WeakSet();
@@ -190,23 +214,28 @@ export class SceneLighting {
     for(const material of materials)material.markDirty(true);
   }
   follow(position,force=false){
-    this.requestedFocus.set(position.x,this.followHeight?position.y:0,position.z);
-    let x=Math.round(position.x/2)*2,y=0,z=Math.round(position.z/2)*2;
+    const posX=position.x,posY=this.followHeight?position.y:0,posZ=position.z;
+    const req=this.requestedFocus;req._x=posX;req._y=posY;req._z=posZ;req._isDirty=true;
+    let x=Math.round(posX/2)*2,y=0,z=Math.round(posZ/2)*2;
+    const kd=this.key.direction;
     if(this.village){
       // Quantize in the LIGHT'S plane, in whole shadow-map texels. World-space
       // 2m jumps change the sampling phase and make stationary edges shimmer.
-      const forward=this.shadowForward,right=this.shadowRight,up=this.shadowUp;
-      this.key.direction.normalizeToRef(forward);Vector3.CrossToRef(this.worldUp,forward,right);right.normalize();Vector3.CrossToRef(forward,right,up);
+      const basis=this.followBasis;syncLightBasis(kd,basis,false);
+      const fx=basis[3],fy=basis[4],fz=basis[5],rx=basis[6],ry=basis[7],rz=basis[8],ux=basis[9],uy=basis[10],uz=basis[11];
       // A whole number of texels per step keeps edges still; with the static
       // shadow cache the step is ~2 m so the cached depth is not redrawn every
       // frame while walking (the box keeps a wide margin around the player).
       const texel=this.key.shadowFrustumSize/this.shadows.getShadowMap().getSize().width,step=this.staticShadows?Math.max(1,Math.round(2/texel))*texel:texel;
-      const u=Math.round(Vector3.Dot(this.requestedFocus,right)/step)*step,v=Math.round(Vector3.Dot(this.requestedFocus,up)/step)*step,d=this.staticShadows?Math.round(Vector3.Dot(this.requestedFocus,forward)/step)*step:Vector3.Dot(this.requestedFocus,forward);
-      x=right.x*u+up.x*v+forward.x*d;y=right.y*u+up.y*v+forward.y*d;z=right.z*u+up.z*v+forward.z*d;
+      const u=Math.round((posX*rx+posY*ry+posZ*rz)/step)*step,v=Math.round((posX*ux+posY*uy+posZ*uz)/step)*step;
+      const fd=posX*fx+posY*fy+posZ*fz,d=this.staticShadows?Math.round(fd/step)*step:fd;
+      x=rx*u+ux*v+fx*d;y=ry*u+uy*v+fy*d;z=rz*u+uz*v+fz*d;
     }
-    if(!force&&this.focus.x===x&&this.focus.y===y&&this.focus.z===z)return;
-    this.focus.set(x,y,z);
-    this.key.position.set(x-this.key.direction.x*this.lightDistance,y-this.key.direction.y*this.lightDistance,z-this.key.direction.z*this.lightDistance);
+    const focus=this.focus;
+    if(!force&&focus._x===x&&focus._y===y&&focus._z===z)return;
+    focus._x=x;focus._y=y;focus._z=z;focus._isDirty=true;
+    const kp=this.key.position,ld=this.lightDistance;
+    kp._x=x-kd._x*ld;kp._y=y-kd._y*ld;kp._z=z-kd._z*ld;kp._isDirty=true;
     // Also invalidate explicitly after a projection move (e.g. resume/quality
     // change) so a previously cached map can never use the new light matrix.
     this.shadows.getShadowMap().resetRefreshCounter();
