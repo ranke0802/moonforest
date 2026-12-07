@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
       - name: Install locked test dependencies without asset preparation
@@ -136,10 +136,10 @@ jobs:
           ArcherPreview/tests/v03-village-pets.test.js
           ArcherPreview/tests/v03-village-pet-models.test.js
           ArcherPreview/tests/v03-settlement-scenery.test.js
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
       - name: Verify and stage the 0.3 site
         run: node ArcherPreview/scripts/stage-edition-pages.mjs _site
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
   deploy:
@@ -153,5 +153,5 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/deploy-pages@v4
+      - uses: actions/deploy-pages@v5
         id: deployment
