@@ -315,3 +315,13 @@ test('village arrival prioritizes gate scout Jeffrey first and dialogue.warm() r
     else delete imgProto.decode;
   }
 });
+
+test('wolf-v02-clip-names stays in exact lockstep with wolf-v02-authored-clips and map-shader-cache expands to 64', async () => {
+  const {WOLF_V02_ACTIVE_CLIP_NAMES} = await import('../src/wolf-v02-clip-names.js');
+  const {WOLF_V02_ACTIVE_CLIPS} = await import('../src/wolf-v02-authored-clips.js');
+  const {MAP_SHADER_CACHE_LIMIT} = await import('../src/map-shader-cache.js');
+  const {ACTOR_SOURCE_CACHE_BUDGETS} = await import('../src/actor-source-cache.js');
+  assert.deepEqual([...WOLF_V02_ACTIVE_CLIP_NAMES], WOLF_V02_ACTIVE_CLIPS.map(c => c.name));
+  assert.equal(MAP_SHADER_CACHE_LIMIT, 64);
+  assert.equal(ACTOR_SOURCE_CACHE_BUDGETS.touch, 64);
+});

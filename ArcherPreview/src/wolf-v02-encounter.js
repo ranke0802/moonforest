@@ -4,7 +4,6 @@ import {WolfEncounter} from './wolf-encounter.js';
 import {WolfV02Brain,WOLF_V02_COMBAT_PROFILES,WOLF_V02_KNOCKBACK_SCALE,WOLF_V02_ORBIT,WOLF_V02_GAIT,WOLF_V02_BRACE,WOLF_V02_DEATH,WOLF_V02_BACK_RUN,WOLF_V02_AIR_REACTION} from './wolf-v02-spec.js';
 import {WOLF_CLIPS} from './wolf-spec.js';
 import {playerDimensions,playerHurtRadius} from './player-dimensions.js';
-import {installWolfV02AttackClips} from './wolf-v02-authored-clips.js';
 import {segmentDistanceSquared} from './melee-collision.js';
 import {WolfV02LocomotionPose} from './wolf-v02-locomotion.js';
 import {WolfV02Grab} from './wolf-v02-grab.js';
@@ -115,8 +114,11 @@ export class WolfV02Encounter extends WolfEncounter{
     const animator=super.createAnimator(),transition=animator.transition.bind(animator);
     animator.transition=(state,options={})=>{const b=this.brain;if(b?.action?.momentumRam&&state===WOLF_CLIPS.run&&animator.current===WOLF_CLIPS.run)return transition(state,{...options,blendDuration:0});if(b?.action?.momentumRam&&b.ramStage==='settle')return transition(state,{...options,blendDuration:.20});if(b?.ramMaulHold&&b.ramLoopPoseKey)return transition(state,{...options,actionId:b.ramLoopPoseKey,blendDuration:.10});return transition(state,options);};return animator;
   }
+  async prepareAssetAsync(){
+    this._wolfAttackClips??=await import('./wolf-v02-authored-clips.js');
+  }
   prepareAsset(){
-    this.config=installWolfV02AttackClips(this.asset,this.config);
+    if(this._wolfAttackClips)this.config=this._wolfAttackClips.installWolfV02AttackClips(this.asset,this.config);
     if(isV03(this.world.edition))fitAlphaWolfMouth(this.asset.meshes);
   }
   async prepareAuxiliary(preparation){await prepareWolfV02Telegraph(this,preparation);this.warningRing.update=()=>{if(this.brain?.action?.momentumRam)this.ring.isVisible=false;else this.v02Telegraph.update();};if(this.playerNodes?.Bunnyguard_Shield)await preparation.step('wolf-shield-profile',()=>this.v02Shield.warm(this.playerNodes.Bunnyguard_Shield));}

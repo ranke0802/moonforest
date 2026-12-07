@@ -345,3 +345,43 @@ test('persisted scan telemetry skips full cache.keys() after reload with 8-way p
  assert.equal((await denied.prepare(requested.slice(0,20))).cached,20*4);
  assert.equal(listCalls,3);
 });
+
+test('persisted scan telemetry ignores legacy slowPlanSize poison and keeps same-tab prefetch on 8-way probes across revisions',async()=>{
+ const paths=Array.from({length:1115},(_,i)=>'content/'+i.toString(16).padStart(64,'0')+'.bin');
+ const sizes=Object.fromEntries(paths.map(path=>[path.slice(8),4]));
+ const resident=new Set(paths.map(path=>resourceUrl(path,base)));
+ const kv=new Map();
+ const rev1='1'.repeat(64),rev2='2'.repeat(64);
+ // Simulate an existing S23 device whose localStorage was poisoned with slowPlanSize=137 on rev1
+ kv.set('moonforest-cache-key-scan-v1',JSON.stringify({revision:rev1,entries:1115,ms:1900,slowPlanSize:137}));
+ const store={getItem:k=>kv.has(k)?kv.get(k):null,setItem:(k,v)=>kv.set(k,String(v)),removeItem:k=>kv.delete(k)};
+ let clock=0,listCalls=0,probeCalls=0,matchPeak=0,matchActive=0;
+ const cache={
+  async keys(url){
+   if(!url){listCalls++;clock+=1900;return [...resident].map(u=>({url:u}));}
+   probeCalls++;await Promise.resolve();clock+=0.5;
+   return resident.has(url)?[{url}]:[];
+  },
+  async match(url){
+   matchPeak=Math.max(matchPeak,++matchActive);
+   await new Promise(r=>setTimeout(r,2));
+   matchActive--;
+   return resident.has(url)?new Response(new Uint8Array(4)):undefined;
+  }
+ };
+ const sharedStorage={open:async()=>cache};
+ const makeIndex=revision=>({version:1,revision,files:sizes,bundles:[]});
+ // Visit #1 (foreground startup on rev2) seeds from storage and refreshes revision
+ const fg=new ResourceDownloads(sizes,base,{cacheStorage:sharedStorage,index:makeIndex(rev2),adaptiveCacheKeys:true,probeConcurrency:8,scanHistoryStorage:store,now:()=>clock});
+ assert.equal((await fg.prepare(paths.slice(0,144))).cached,144*4);
+ assert.equal(listCalls,0,'poisoned slowPlanSize=137 must not trigger full cache.keys()');
+ // Visit #2 (background next-map-prefetch on rev2 with 272 URLs in the same tab) stays on 8-way probes
+ const bg=new ResourceDownloads(sizes,base,{cacheStorage:sharedStorage,index:makeIndex(rev2),adaptiveCacheKeys:true,probeConcurrency:8,scanHistoryStorage:store,now:()=>clock});
+ assert.equal((await bg.prepare(paths.slice(0,272))).cached,272*4);
+ assert.equal(listCalls,0,'same-tab next-map-prefetch must not fall back to full cache.keys()');
+ assert.equal(probeCalls,144+272);
+ // Small plan (<16 URLs) runs cache.match() in bounded parallel lanes rather than serially
+ const small=new ResourceDownloads(sizes,base,{cacheStorage:sharedStorage,index:makeIndex(rev2),adaptiveCacheKeys:true,probeConcurrency:8,scanHistoryStorage:store,now:()=>clock});
+ assert.equal((await small.prepare(paths.slice(0,8))).cached,8*4);
+ assert.ok(matchPeak>=2&&matchPeak<=8,`expected parallel small-plan cache.match (2..8), got ${matchPeak}`);
+});

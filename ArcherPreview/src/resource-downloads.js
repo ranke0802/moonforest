@@ -34,10 +34,10 @@ function readPersistedKeyScan(store){
     if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))return null;
     const entries=Number(parsed.entries),ms=Number(parsed.ms);
     if(!Number.isInteger(entries)||entries<=0||!Number.isFinite(ms)||ms<=0)return null;
-    const slow=parsed.slowPlanSize==null?Infinity:Number(parsed.slowPlanSize);
-    const slowPlanSize=Number.isFinite(slow)&&slow>0?slow:Infinity;
+    // Never carry transient slowPlanSize across reloads: one busy mobile frame
+    // must not permanently force 1-2 s full cache.keys() scans on future sessions.
     const revision=typeof parsed.revision==='string'?parsed.revision:null;
-    return {revision,entries,ms,slowPlanSize};
+    return {revision,entries,ms,slowPlanSize:Infinity};
   }catch{return null;}
 }
 function writePersistedKeyScan(store,record){
@@ -47,8 +47,7 @@ function writePersistedKeyScan(store,record){
     store.setItem(KEY_SCAN_STORAGE_KEY,JSON.stringify({
       revision:typeof record.revision==='string'?record.revision:null,
       entries:record.entries,
-      ms:Math.round(record.ms*10)/10,
-      slowPlanSize:Number.isFinite(record.slowPlanSize)?record.slowPlanSize:null
+      ms:Math.round(record.ms*10)/10
     }));
   }catch{/* private browsing or quota */}
 }
@@ -147,12 +146,20 @@ export class ResourceDownloads {
           cachedUrls=null;this.stats.cacheAdaptiveFallbacks++;break;
         }
       }
-      if(adaptive&&seededFromStorage&&cachedUrls&&cachedUrls.size===0){
-        // Persisted telemetry claimed a populated cache, yet live probes found 0 hits
-        // (e.g. CacheStorage cleared separately). Clear the stale telemetry so the next
-        // populated visit re-measures actual full-scan cost.
-        lastKeyScan.delete(this.storage);
-        try{this.scanHistoryStorage?.removeItem?.(KEY_SCAN_STORAGE_KEY);}catch{/* optional */}
+      if(adaptive&&seededFromStorage&&cachedUrls){
+        if(cachedUrls.size===0){
+          // Persisted telemetry claimed a populated cache, yet live probes found 0 hits
+          // (e.g. CacheStorage cleared separately). Clear the stale telemetry so the next
+          // populated visit re-measures actual full-scan cost.
+          lastKeyScan.delete(this.storage);
+          try{this.scanHistoryStorage?.removeItem?.(KEY_SCAN_STORAGE_KEY);}catch{/* optional */}
+        }else if(history&&history.revision!==this.stats.revision){
+          // Keep the seeded scan cost aligned with the active release revision so subsequent
+          // ResourceDownloads instances in this tab (e.g. next-map-prefetch) stay on probes.
+          const updated={...history,revision:this.stats.revision};
+          lastKeyScan.set(this.storage,updated);
+          writePersistedKeyScan(this.scanHistoryStorage,updated);
+        }
       }
     }
     if(!cachedUrls&&cache?.keys&&largePlan){
@@ -168,11 +175,27 @@ export class ResourceDownloads {
       }
     }
     const missing=[];let cached=0;
+    const urlSizes=[];
     for(const url of urls){
       signal.throwIfAborted();
       const size=this.sizes[new URL(url).pathname.split('/').at(-1)];
       if(!Number.isSafeInteger(size)||size<0)throw new Error('리소스 용량 목록이 일치하지 않습니다. 새로고침해 주세요.');
       const row=this.ledger.request(url,phase);rows.set(url,row);
+      urlSizes.push({url,size,row});
+    }
+    if(!cachedUrls&&cache&&urlSizes.length>1&&(this.adaptiveCacheKeys||this.probeCacheKeys||this.concurrency>1)){
+      // Batch small-plan cache.match() checks in bounded parallel lanes instead of serially
+      // (S23 28-min record: 142 serial small-plan matches took 3,184 ms).
+      cachedUrls=new Set();
+      const laneSize=this.probeConcurrency;
+      for(let start=0;start<urlSizes.length&&cache;start+=laneSize){
+        const activeCache=cache,slice=urlSizes.slice(start,start+laneSize);
+        const matches=await Promise.all(slice.map(entry=>readCache('match','resource-cache-match',()=>activeCache.match(entry.url,{ignoreVary:true}))));
+        for(let i=0;i<slice.length;i++)if(matches[i])cachedUrls.add(slice[i].url);
+      }
+    }
+    for(const {url,size,row}of urlSizes){
+      signal.throwIfAborted();
       if(cachedUrls?cachedUrls.has(url):cache&&await readCache('match','resource-cache-match',()=>cache.match(url,{ignoreVary:true}))){cached+=size;this.ledger.cached(row,phase);continue;}
       missing.push({url,size});
     }

@@ -82,7 +82,7 @@ export function createWaveRaid({world,battle,getPlayer,onDefeat,loadEnemies,onEr
  function getFactory(){
   return factoryJob??=Promise.resolve().then(loadEnemies).then(module=>{
    if(!current())throw cancelled();
-   factory=module.createChapterEnemyFactory({world,battle,onDefeat:defeated});return factory;
+   factory=module.createChapterEnemyFactory({world,battle,onDefeat:defeated,keepPrograms:true});return factory;
   }).catch(error=>{factoryJob=null;throw error;});
  }
  const alive=r=>{let n=0;for(const record of r.records)if(!record.killed)n++;return n;};

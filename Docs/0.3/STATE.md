@@ -3,6 +3,21 @@
 > **2026-12-04 인계:** 폴리싱·최적화·전투 손맛 1차 구현 전체 변경사항과 검증 결과, 사용자 확정 아트 방향("다크 판타지 서사 + 귀여운 매력 유지")은 `Docs/0.3/CHECKLIST-2026-12-04-POLISH-OPT.md`를 확인한다.
 > **2026-12-02 인계:** 새 세션은 `Docs/0.3/HANDOFF-2026-12-02-OPUS-TO-FABLE.md`부터 읽는다. 페이블이 맡을 작업 5건, 0038 배포 판단, 매 프레임 할당 수정 진행 상황, 오늘 체크리스트 링크가 있다.
 
+## 2026-12-07 밤 2 · 28분 S23 풀플레이 실측 기반 8건 병목 수정 + R1 초기 5.5MB 절단 (Neon)
+
+**이번 배포본(2026-12-07 20:30, 사용자 `39607448` S23 28분 풀플레이 확인("깔끔하게 뜸") 및 실측 병목 일괄 개선 지시 반영).**
+- **28분 S23 실측(`10-27-11-104Z` 17분 51,145f + `10-43-05-500Z` 11분 31,418f) 확인 결과**:
+  - `39607448` 직후 첫 마을 진입 `50→60 fps` 회복, `>=50ms` 멈춤 `24→8회`(−67%), `after start:map-materials` `196→34회`(−83%), 초반 6분 전 구간 `59~60 fps` 고정, 17분 8회 왕복 힙 `391 MB` 완전 평탄, 재접속 로딩 `21.3→16.1초`(−5.2초), 제프리 모델·원화·플레이어 초상화·상자 그림자 실기기 즉시 출력 확인.
+- **이번 배포에 반영한 8건 근본 수정**:
+  1. **백그라운드 프리페치 `cache.keys()` 1~2.1초 스캔 & 소규모 직렬 `cache.match()`(3.18초) 해소(`resource-downloads.js`)**: 일시적 `slowPlanSize`의 `localStorage` 영구 저장 중단 및 구 오염값(`slowPlanSize=137`) 자동 무시, 시드 성공 시 현재 `revision` 갱신으로 동일 탭 `next-map-prefetch` 8병렬 프로브 유지, 0.3 소규모 플랜(`2..15` URL) `cache.match()` 8병렬화.
+  2. **플레이 중 셰이더 3곳 완전 제거**: `chapter-quest-props.js:148` 마커 사전 준비 `{instances:false→true}`(`quest-marker-village-treasure` 수정), `riding-gallop-trail.js:103` `keepPrograms:true`(`v03-riding-gallop-trail` 149.6ms 5회 제거), `defense-waves.js:85` `keepPrograms:true`(W01 고블린 `105.4ms` 반복 재컴파일 제거).
+  3. **맵 셰이더 캐시 12→64 확장(`map-shader-cache.js` `MAP_SHADER_CACHE_LIMIT=64`)**: 4개 맵 왕복 간 WebGL `Effect` 조기 폐기·재컴파일 차단(추가 VRAM 0 MB).
+  4. **후반 853 MB 힙·Full GC 30회 억제(`actor-source-cache.js`)**: Android `touch` 예산을 `128→64 MiB`로 조정해 `126.9 MiB` 장기 적체 완화.
+  5. **아키텍처 `R1` 초기 부팅 5.5 MB 절단 & 68,601개 동기 객체 제거(`cinematic-pose-sampler.js`·`cinematic-scene-host.js`·`v03/cast-direct.js`·`wolf-v02-clip-names.js`·`regular-wolf-encounter.js`·`wolf-v02-authored-clips.js`·`wolf-v02-encounter.js`·`boss-encounter.js`)**: `createCinematicPoseSampler` 독립 추출로 `v03/boot.js`에서 `asset-catalog.js`(412 KB)·`cinematic-scene-host`·엘레나/늑대 정적 사슬 완전 절단, `regular-wolf-encounter`를 10개 이름 상수(`350 B`)로 교체, `wolf-v02-authored-clips.js` 지연 템플릿화 + `WolfV02Encounter.prepareAssetAsync()` 동적 `import()` 전환. 프로덕션 Vite 측정: `mourning-elena-encounter` **`5,652.9→193.81 kB` (−96.6%)**, `wolf-v02-authored-clips` **`4,821.85 kB`(gzip `1,195.76 kB`)** 우두머리 늑대 소환 시 지연 청크 완전 분리, `babylon-game` `1,742.54 kB`(gzip `433.19 kB`) 유지.
+  6. **순환 의존 0건 & 미사용 코드 제거(`village-transform.js`·`village-environment.js`·`village-streamed-environment.js`)**: `village-environment ↔ village-streamed-environment` 순환 참조 제거 및 `SCATTER_VEGETATION=false` 미사용 `v04/meadow` 정적 import 제거.
+- **검증**: `resource-downloads`(22/22) 포함 핵심 CI 스위트 전수 PASS, 프로덕션 Vite 빌드 통과, `leak-probe.mjs 2` 4회 방문 `survivors 0` · `still alive 0` · `liveRetained 73,134 B` 고정.
+- **미확인**: 실제 S23에서 재접속 `loadTrace.steps.boot`(이전 3.14s) 단축 폭, `cacheKeyLists 0회`/`cacheMatchMs` 감소, 28분 연속 후반 힙·Full GC 횟수·W01/말/상자 플레이 중 셰이더 0건 여부.
+
 ## 2026-12-07 밤 · 갤럭시 S23 실측 판독 및 마을 첫 도착 제프리 모델·원화 팝인 수정 (Neon)
 
 **이번 배포본(2026-12-07 17:55, 사용자 S23 실측 JSON + 제프리 모델/원화 지연 스크린샷 피드백 반영, Opus 5.5의 `4394aff6` 대화 원화 교체 가드·`75c217be` 상자 그림자 포함).**

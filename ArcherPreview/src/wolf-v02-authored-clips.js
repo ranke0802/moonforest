@@ -24,23 +24,28 @@ if(combatR13.sourceSha256!==feral.sourceSha256)throw Error('R13 motions require 
 if(momentumR14.sourceSha256!==feral.sourceSha256)throw Error('R14 motions require the same approved R8 rig');
 const properties={translation:'position',rotation:'rotationQuaternion',scale:'scaling'};
 const installed=new WeakMap();
-// One immutable key-value table for the module. Actors own their animation
-// wrappers, target nodes, sampler cursors and blended pose; key values are read
-// by the existing bounded sampler and are never rewritten by gameplay.
-const templates=WOLF_V02_AUTHORED_CLIPS.map(clip=>({clip,channels:clip.channels.map(channel=>{
- const property=properties[channel.path];if(!property)throw Error('Unsupported authored wolf channel: '+channel.path);
- if(channel.times.length!==channel.values.length||channel.times.length<2)throw Error('Incomplete authored wolf keys');
- const animation=new Animation(clip.name+':'+channel.node+':'+property,property,clip.fps,channel.path==='rotation'?Animation.ANIMATIONTYPE_QUATERNION:Animation.ANIMATIONTYPE_VECTOR3,Animation.ANIMATIONLOOPMODE_CONSTANT);
- const keys=channel.times.map((time,index)=>{
-  const value=channel.values[index],width=channel.path==='rotation'?4:3;
-  if(!Number.isFinite(time)||time<0||time>clip.duration+1e-6||(index&&time<=channel.times[index-1])||value.length!==width||!value.every(Number.isFinite))throw Error('Invalid authored wolf animation key');
-  return {frame:time*clip.fps,value:channel.path==='rotation'?Quaternion.FromArray(value):Vector3.FromArray(value)};
- });animation.setKeys(keys,true);return {node:channel.node,property,animation};
-})}));
+// One immutable key-value table for the module, built lazily on first wolf spawn
+// instead of synchronously allocating 68,601 Quaternion/Vector3 objects at import.
+let cachedTemplates=null;
+function getTemplates(){
+ if(cachedTemplates)return cachedTemplates;
+ cachedTemplates=WOLF_V02_AUTHORED_CLIPS.map(clip=>({clip,channels:clip.channels.map(channel=>{
+  const property=properties[channel.path];if(!property)throw Error('Unsupported authored wolf channel: '+channel.path);
+  if(channel.times.length!==channel.values.length||channel.times.length<2)throw Error('Incomplete authored wolf keys');
+  const animation=new Animation(clip.name+':'+channel.node+':'+property,property,clip.fps,channel.path==='rotation'?Animation.ANIMATIONTYPE_QUATERNION:Animation.ANIMATIONTYPE_VECTOR3,Animation.ANIMATIONLOOPMODE_CONSTANT);
+  const keys=channel.times.map((time,index)=>{
+   const value=channel.values[index],width=channel.path==='rotation'?4:3;
+   if(!Number.isFinite(time)||time<0||time>clip.duration+1e-6||(index&&time<=channel.times[index-1])||value.length!==width||!value.every(Number.isFinite))throw Error('Invalid authored wolf animation key');
+   return {frame:time*clip.fps,value:channel.path==='rotation'?Quaternion.FromArray(value):Vector3.FromArray(value)};
+  });animation.setKeys(keys,true);return {node:channel.node,property,animation};
+ })}));
+ return cachedTemplates;
+}
 
 export function installWolfV02AttackClips(asset,config){
  if(installed.has(asset))return installed.get(asset);
  if(config.sourceSha256!==WOLF_V02_AUTHORED_SOURCE)throw Error('Authored wolf attacks require the approved R8 model');
+ const templates=getTemplates();
  const nodes=new Map([...asset.transformNodes,...asset.meshes].map(node=>[node.name,node]));
  // Validate the whole mapping before adding any groups to a live container.
  for(const {clip,channels}of templates){

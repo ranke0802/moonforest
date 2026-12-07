@@ -126,7 +126,7 @@ export class BossEncounter {
       await preparation.wait(this.assetAcquisition,'asset');
     }
     preparation.check();this.preparationPhase('model');
-    if(this.assetPreparationStep<1){await preparation.step('skin-flags',()=>{
+    if(this.assetPreparationStep<1){await this.prepareAssetAsync(preparation);preparation.check();await preparation.step('skin-flags',()=>{
       this.prepareAsset();for(const mesh of this.asset.meshes){if(!mesh.getTotalVertices())continue;mesh.isPickable=false;mesh.alwaysSelectAsActiveMesh=true;
         if(this.world.gameplayV03)trackFirstPersonFoe(mesh,this.actor);
         if(mesh.skeleton){if(mesh.isVerticesDataPresent(VertexBuffer.MatricesWeightsExtraKind))mesh.numBoneInfluencers=8;mesh.skeleton.useTextureToStoreBoneMatrices=true;}
@@ -258,6 +258,7 @@ export class BossEncounter {
   }
   createBrain(durations){return new BossBrain(durations,Math.random,{distanceScale:this.kind==='bear'&&this.bearSize?1:this.bearSize?.sizeScale??1});}
   createAnimator(){return new CharacterAnimator(this.asset.animationGroups,this.config.animations,{bindingCacheSize:['bear','goblin'].includes(this.kind)?2:0});}
+  async prepareAssetAsync(){}
   prepareAsset(){}
   async prepareAuxiliary(){}
   // Actor movement may need a larger environment envelope than its combat body.

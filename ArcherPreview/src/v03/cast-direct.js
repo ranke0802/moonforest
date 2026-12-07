@@ -13,7 +13,7 @@ import {attachCharacterOutlinesAsync,isRuntimeOutline} from '../character-outlin
 import {prepareModelShaders} from '../boss-shader-warmup.js';
 import {prepareNpcInteriorInk} from '../character-interior-ink.js';
 import {createBossPreparation} from '../boss-preparation.js';
-import {createCinematicPoseSampler} from '../cinematic-scene-host.js';
+import {createCinematicPoseSampler} from '../cinematic-pose-sampler.js';
 import {initializeVillageMeshopt} from '../village-meshopt.js';
 import {initializeVillageKtx2} from '../village-ktx2.js';
 import {mapLoadAbortError} from '../map-load-lifetime.js';

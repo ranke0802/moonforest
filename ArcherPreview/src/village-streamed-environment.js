@@ -6,7 +6,7 @@ import {plainsGateAssets} from './v03/settlement-scenery.js';
 import {vistaRenderPlacements} from './v03/scenery-diagnostics.js';
 import outskirtsManifest from '../public/assets/village-plains-outskirts.json' with {type:'json'};
 import {applyVillagePlainsOutskirtsGround,isVillagePlainsOutskirtsGround} from './village-plains-outskirts-ground.js';
-import {createVillageTransform} from './village-environment.js';
+import {createVillageTransform} from './village-transform.js';
 import {placementBounds,villageDemand,VillageGeometryStreaming} from './village-demand.js';
 import {villageLodSources,hasVillageGeometry,VILLAGE_LOD_COVERAGE} from './village-lod.js';
 import {VillageVisibility} from './village-visibility.js';
@@ -29,10 +29,7 @@ import {InstancedMesh,Mesh,SubMesh} from '@babylonjs/core';
 import {registerSceneryDistanceSource as registerCinematicSceneryLod} from './scenery-distance-state.js';
 import {groupVillageRecords} from './village-scenery-cache.js';
 import {installDetailLods,detailLodEnabled,detailTiersFor,DETAIL_LOD_KINDS} from './v04/detail-lod.js';
-import {createMeadow,createScatterLayer} from './v04/meadow.js';
-import {plainsMeadow,plainsThicket} from './v04/meadow-plains.js';
 import {filterDuelArenaPlacements} from './v03/duel-mode.js';
-const SCATTER_VEGETATION=false;
 
 const geometry=c=>c.meshes.filter(m=>m.getTotalVertices?.()>0);
 const tallProps=TALL_PROPS;
@@ -285,12 +282,7 @@ export function loadStreamedVillage(world,{
         // Scattered vegetation over the open map, drawn from the same models (v04/meadow.js).
         // Switched off (2026-11-18): the evenly scattered tufts and dark shrubs read as
         // litter on the ground, not as a meadow. The plains keep their authored
-        // placements until vegetation is redone by hand-composed patches.
-        const layerSpec=!SCATTER_VEGETATION?null:world.mapId==='great-plains'?id==='grass-tuft'?plainsMeadow:id==='bush'?plainsThicket(records.filter(record=>record.placement.kind==='tree'&&record.max&&record.min).map(record=>({x:record.placement.x,z:record.placement.z,r:Math.max(1.2,(record.max.x-record.min.x+record.max.z-record.min.z)/4-.35)}))):null:null;
-        if(layerSpec&&!(world.meadow?.has(id))){
-          try{world.meadow??=createMeadow();world.meadow.add(createScatterLayer(world,{name:id,sources:asset.baseMeshes,spec:layerSpec,amount:world.touchDevice?.75:1}));stats.meadow=world.meadow.layers.map(layer=>layer.stats);}
-          catch(error){console.warn('[MoonForest 0.4] scattered vegetation unavailable',id,error);}
-        }
+        // Keep authored ground placements; procedural scatter stays disabled until hand-composed patches return.
         if(asset.detailLods.length){world.lighting.registerMeshes(asset.detailLods);step('detail-materials');await lifetime.run(()=>prepareMapMaterials(asset.detailLods,{cancelled,signal,preparation:materialOptions.preparation}));lifetime.check();stats.detailLods=(stats.detailLods??0)+asset.detailLods.length;}
       }
       step('instances');

@@ -4,12 +4,13 @@ import {createBossPreparation,preparationCovered} from './boss-preparation.js';
 // material, geometry or texture is retained. Babylon 9.31's createEffect and
 // Effect.dispose use this same reference counter for shared shader ownership.
 const caches=new WeakMap();
+export const MAP_SHADER_CACHE_LIMIT=64;
 export function retainMapEffect(effect){
   if(!effect?.isReady()||effect._isDisposed||!Number.isFinite(effect._refCount))return;
   const engine=effect.getEngine();let cache=caches.get(engine);
   if(!cache){cache=new Set();caches.set(engine,cache);engine.onDisposeObservable.addOnce(()=>{for(const e of cache)e.dispose();cache.clear();caches.delete(engine);});}
   if(cache.delete(effect)){cache.add(effect);return;}
-  while(cache.size>=12){const oldest=cache.values().next().value;cache.delete(oldest);oldest.dispose();}
+  while(cache.size>=MAP_SHADER_CACHE_LIMIT){const oldest=cache.values().next().value;cache.delete(oldest);oldest.dispose();}
   effect._refCount++;cache.add(effect);
 }
 export function mapShaderCacheSize(engine){return caches.get(engine)?.size??0;}

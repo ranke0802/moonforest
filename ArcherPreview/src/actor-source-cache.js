@@ -14,8 +14,9 @@ const pools=new WeakMap();
 const MIB=1024*1024;
 // Budgets in MiB of estimated retained JS/GPU-side bytes. iPhone Safari has a
 // process memory ceiling (1.5 GB-class kills seen before), so it parks nothing.
-// Android touch fits the whole 7-rig cast (estimated 120.6 MiB, Node).
-export const ACTOR_SOURCE_CACHE_BUDGETS=Object.freeze({desktop:256,touch:128,ios:0});
+// Android touch caps at 64 MiB (2026-12-07 S23 28-min record: 128 MiB held
+// 126.9 MiB + 25.1 MiB retained 4K buffers across maps and triggered 30 Full GCs).
+export const ACTOR_SOURCE_CACHE_BUDGETS=Object.freeze({desktop:256,touch:64,ios:0});
 export function actorSourceCacheProfile(nav=globalThis.navigator){
  const ua=String(nav?.userAgent??'');
  if(/iPhone|iPad|iPod/.test(ua)||(nav?.platform==='MacIntel'&&nav?.maxTouchPoints>1))return 'ios';

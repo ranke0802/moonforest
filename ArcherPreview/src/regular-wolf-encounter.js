@@ -4,7 +4,7 @@ import {WolfV02Encounter} from './wolf-v02-encounter.js';
 import {WolfV02Brain,WOLF_V02_COMBAT_PROFILES} from './wolf-v02-spec.js';
 import {WolfV02HurtVolumes} from './wolf-v02-hurt.js';
 import {WOLF_CLIPS} from './wolf-spec.js';
-import {WOLF_V02_ACTIVE_CLIPS} from './wolf-v02-authored-clips.js';
+import {WOLF_V02_ACTIVE_CLIP_NAMES} from './wolf-v02-clip-names.js';
 import {REGULAR_WOLF_VARIANTS,regularWolfBalance,regularWolfRuntimeProfile} from './regular-wolf-spec.js';
 import {playerDimensions} from './player-dimensions.js';
 import {RegularBoarBrain} from './regular-boar-brain.js';
@@ -20,11 +20,12 @@ export class RegularWolfEncounter extends WolfV02Encounter{
   // ram/throw/maul contract independently of the ordinary canine policy.
   this.combatProfile=id==='boar'?WOLF_V02_COMBAT_PROFILES.regularWolf:WOLF_V02_COMBAT_PROFILES.regularCanine;
  }
+ async prepareAssetAsync(){}
  prepareAsset(){
   this.runtimeProfile=regularWolfRuntimeProfile(this.regularWolfId,this.config);
   // New, registered fitted GLBs embed their own keys. The original R8 hash
   // guard remains unchanged and cannot attach its absolute keys to these rigs.
-  const names=this.asset.animationGroups.map(group=>group.name),required=[...Object.values(WOLF_CLIPS),...WOLF_V02_ACTIVE_CLIPS.map(clip=>clip.name)];
+  const names=this.asset.animationGroups.map(group=>group.name),required=[...Object.values(WOLF_CLIPS),...WOLF_V02_ACTIVE_CLIP_NAMES];
   if(new Set(names).size!==names.length||required.some(name=>!names.includes(name))||names.length!==22)throw new Error('Regular wolf requires all 22 fitted clips');
   if(!this.runtimeProfile.hurtVolumes?.length||!this.runtimeProfile.contactShapes)throw new Error('Regular wolf anatomy/contact profile is missing');
   this.contactShapes=Object.fromEntries(Object.entries(this.runtimeProfile.contactShapes).map(([name,shape])=>[name,{offset:Vector3.FromArray(shape.offset),radius:shape.radius}]));

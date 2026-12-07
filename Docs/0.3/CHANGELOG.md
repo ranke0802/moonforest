@@ -1,5 +1,13 @@
 # 0.3 변경 기록
 
+## 2026-12-07 밤 2 · 28분 S23 실측 병목 8건 수정 + R1 초기 5.5MB 정적 데이터 절단 (Neon)
+
+- **프리페치 `cache.keys()` 2초 스캔 & 직렬 `cache.match()` 해소**(`resource-downloads.js`): `slowPlanSize` 영구 저장 제거(구 오염값 자동 무시), 시드 성공 시 현재 `revision` 갱신, 0.3 소규모 플랜(`2..15` URL) `cache.match()` 병렬 배치(`resource-downloads.test.js` 22/22 PASS).
+- **플레이 중 셰이더 3종 제거 & 맵 셰이더 캐시 64슬롯 확장**(`chapter-quest-props.js`·`riding-gallop-trail.js`·`defense-waves.js`·`map-shader-cache.js`): 상자 마커 `{instances:true}`, 말 질주 궤적·W01 고블린 `keepPrograms:true`, `MAP_SHADER_CACHE_LIMIT=64`.
+- **Android 액터 캐시 상한 보정**(`actor-source-cache.js`): `touch` 예산 `128→64 MiB`로 후반 853 MB 힙·Full GC 연쇄 완화.
+- **아키텍처 R1 초기 부팅 5.5MB 절단 & 68,601개 동기 객체 제거**(`cinematic-pose-sampler.js`·`cinematic-scene-host.js`·`v03/cast-direct.js`·`wolf-v02-clip-names.js`·`regular-wolf-encounter.js`·`wolf-v02-authored-clips.js`·`wolf-v02-encounter.js`·`boss-encounter.js`): `mourning-elena-encounter` 청크 `5,652.9→193.81 kB`(−96.6%), `wolf-v02-authored-clips`(`4,821.85 kB`) 우두머리 늑대 소환 시 지연 로드 + 지연 템플릿화, `asset-catalog`(`244.83 kB`) 초기 부팅 분리.
+- **순환 의존 0건 & 미사용 import 제거**(`village-transform.js`·`village-environment.js`·`village-streamed-environment.js`): `createVillageTransform` 분리 및 `SCATTER_VEGETATION=false` 미사용 `v04/meadow` 제거. (S23 재실측 미확인.)
+
 ## 2026-12-07 밤 · 마을 첫 도착 제프리 3D 모델·원화 팝인 수정 및 S23 실측 판독 (Neon)
 
 - **마을 정문 제프리 1순위 로딩**(`v03/data/chapter1.js`): `NPCS` 배열에서 마을 첫 조우 NPC인 제프리(`youth`, M01 1단계)를 1번, 여관 주인(`innkeeper`, M01 2단계)을 2번으로 앞당겨 먼 광장 NPC보다 먼저 로드.

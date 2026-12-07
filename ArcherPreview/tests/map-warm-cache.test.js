@@ -9,7 +9,7 @@ import '@babylonjs/loaders/glTF/2.0/Extensions/EXT_meshopt_compression.js';
 import '@babylonjs/loaders/glTF/2.0/Extensions/KHR_texture_basisu.js';
 import {DecodeCache,mapDecodePools,decodeCachedKtx,cacheableKtx,installKtxDecodeCache} from '../src/map-decode-cache.js';
 import {readMapContainer} from '../src/map-container.js';
-import {prepareMapMaterials,retainMapEffect,mapShaderCacheSize} from '../src/map-shader-cache.js';
+import {prepareMapMaterials,retainMapEffect,mapShaderCacheSize,MAP_SHADER_CACHE_LIMIT} from '../src/map-shader-cache.js';
 
 test('LRU byte and entry caps survive repeated map revisits and oversized results are not retained',()=>{
  const cache=new DecodeCache(100,3);for(let i=0;i<200;i++){cache.put('map'+i,new Uint8Array(30),30);assert.ok(cache.bytes<=100);assert.ok(cache.entries.size<=3);}
@@ -66,5 +66,5 @@ test('actual instanced shader stays reusable after map disposal and cached progr
  const next=make();await prepareMapMaterials([next]);assert.equal(next.subMeshes[0]._getDrawWrapper(pass).effect,effect);assert.equal(mapShaderCacheSize(e),1);assert.equal(next.getTotalVertices(),24);next.dispose(false,true);
  const fakeEngine={onDisposeObservable:new Observable()};let disposed=0;
  for(let i=0;i<100;i++)retainMapEffect({_refCount:1,isReady:()=>true,getEngine:()=>fakeEngine,dispose(){this._refCount--;disposed++;}});
- assert.equal(mapShaderCacheSize(fakeEngine),12);assert.equal(disposed,88);fakeEngine.onDisposeObservable.notifyObservers(fakeEngine);assert.equal(disposed,100);
+ assert.equal(mapShaderCacheSize(fakeEngine),MAP_SHADER_CACHE_LIMIT);assert.equal(disposed,100-MAP_SHADER_CACHE_LIMIT);fakeEngine.onDisposeObservable.notifyObservers(fakeEngine);assert.equal(disposed,100);
 });

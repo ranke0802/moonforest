@@ -13,28 +13,12 @@ import {loadStreamedVillage} from './village-streamed-environment.js';
 import {prepareVillageInstancing} from './village-instancing.js';
 import {prepareMapMaterials} from './map-shader-cache.js';
 import {registerSceneryDistanceSource as registerCinematicSceneryLod} from './scenery-distance-state.js';
+import {createVillageTransform} from './village-transform.js';
+export {createVillageTransform};
 export {prepareVillageStart} from './village-streamed-environment.js';
 
 const geometry=container=>container.meshes.filter(m=>m.getTotalVertices?.()>0);
 const tallProps=new Set(['watchtower','well','market-stall','covered-wagon','wood-03-plank-gate']);
-export function createVillageTransform(world,placement,config){
-  const root=new TransformNode(`village-${placement.id}`,world.scene);
-  let groundY=world.terrain.heightAt(placement.x,placement.z);
-  if(['wall','fence'].includes(placement.kind)){
-    const half=(placement.length??placement.footprint?.[0]??2)*.5;
-    const dx=Math.cos(placement.yaw)*half,dz=-Math.sin(placement.yaw)*half;
-    groundY=Math.min(groundY,world.terrain.heightAt(placement.x+dx,placement.z+dz),world.terrain.heightAt(placement.x-dx,placement.z-dz));
-  }
-  groundY=placement.elevation??(placement.topElevation!==undefined?placement.topElevation-config.height*placement.scale:groundY);
-  root.position.set(placement.x,groundY-.025+(placement.yOffset??0),placement.z);root.rotation.y=placement.yaw;
-  root.scaling.setAll(config.height/config.bounds[1]*placement.scale);
-  if(placement.length)root.scaling.x=placement.length/config.bounds[0];
-  // Optional shallow wall dressing keeps authored face detail while fitting
-  // behind the walking lane. All existing placements retain their exact scale.
-  if(placement.depth)root.scaling.z=placement.depth/config.bounds[2];
-  const facing=new TransformNode(`${root.name}-front`,world.scene);facing.parent=root;facing.rotation.y=config.frontYawOffset??0;
-  return {root,facing};
-}
 export function loadVillage(world,options={}){
   if(!world.forest&&!world.cave&&import.meta.env?.DEV&&new URLSearchParams(location.search).get('villageFixture')==='1')return loadVillageEager(world,options);
   return loadStreamedVillage(world,options);
