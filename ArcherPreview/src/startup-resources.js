@@ -19,7 +19,7 @@ async function prepareDownloads(world,base,sizes,resources,plan,onProgress,onStr
   const cacheProbe=new URLSearchParams(globalThis.location?.search).get('cacheProbe');
   const probeCacheKeys=!!world.gameplayV03&&cacheProbe==='1';
   const adaptiveCacheKeys=!!world.gameplayV03&&cacheProbe!=='0'&&!probeCacheKeys;
-  const downloads=new ResourceDownloads(fileSizes,base,{index:sizes,probeCacheKeys,adaptiveCacheKeys,concurrency:world.gameplayV03?4:1,packConcurrency:world.gameplayV03?3:1});let released=false;const preparedUrls=new Set();
+  const downloads=new ResourceDownloads(fileSizes,base,{index:sizes,probeCacheKeys,adaptiveCacheKeys,probeConcurrency:world.gameplayV03?8:4,concurrency:world.gameplayV03?4:1,packConcurrency:world.gameplayV03?3:1});let released=false;const preparedUrls=new Set();
   const cancel=()=>{downloads.cancel();lifetime.abort(mapLoadAbortError());};
   const abort=()=>downloads.cancel();lifetime.signal.addEventListener('abort',abort,{once:true});
   const release=()=>{if(released)return;released=true;preparedUrls.clear();cancel();lifetime.signal.removeEventListener('abort',abort);scene.onDisposeObservable.remove(observer);if(world.releaseResourceDownloads===release)Object.assign(world,{prefetchResources:null,releaseResourceDownloads:null,cancelResourceDownloads:null,resourceLoadLedger:null});};

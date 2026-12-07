@@ -15,9 +15,42 @@ export function downloadText({loaded,total}){return `${(loaded/1e6).toFixed(1)} 
 // The last few visits' counters (plain numbers; no map objects), for records.
 const storageDenied=error=>['QuotaExceededError','NotAllowedError','SecurityError'].includes(error?.name);
 const recentStats=[];
-// Only retain scan costs and plan sizes in this document.
-// Presence of any content hash must still be checked on the live cache.
+// Only retain scan costs and plan sizes in this document (and optional
+// persisted cost telemetry across reloads). Presence of any content hash must
+// still be checked on the live cache.
 const lastKeyScan=new WeakMap();
+const KEY_SCAN_STORAGE_KEY='moonforest-cache-key-scan-v1';
+function defaultScanHistoryStorage(cacheStorage){
+  if(!cacheStorage||cacheStorage!==getResourceCacheStorage())return null;
+  try{return globalThis.localStorage??null;}catch{return null;}
+}
+function readPersistedKeyScan(store){
+  if(!store?.getItem)return null;
+  try{
+    const raw=store.getItem(KEY_SCAN_STORAGE_KEY);
+    if(!raw)return null;
+    const parsed=JSON.parse(raw);
+    if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))return null;
+    const entries=Number(parsed.entries),ms=Number(parsed.ms);
+    if(!Number.isInteger(entries)||entries<=0||!Number.isFinite(ms)||ms<=0)return null;
+    const slow=parsed.slowPlanSize==null?Infinity:Number(parsed.slowPlanSize);
+    const slowPlanSize=Number.isFinite(slow)&&slow>0?slow:Infinity;
+    const revision=typeof parsed.revision==='string'?parsed.revision:null;
+    return {revision,entries,ms,slowPlanSize};
+  }catch{return null;}
+}
+function writePersistedKeyScan(store,record){
+  if(!store?.setItem||!record)return;
+  if(!Number.isInteger(record.entries)||record.entries<=0||!Number.isFinite(record.ms)||record.ms<=0)return;
+  try{
+    store.setItem(KEY_SCAN_STORAGE_KEY,JSON.stringify({
+      revision:typeof record.revision==='string'?record.revision:null,
+      entries:record.entries,
+      ms:Math.round(record.ms*10)/10,
+      slowPlanSize:Number.isFinite(record.slowPlanSize)?record.slowPlanSize:null
+    }));
+  }catch{/* private browsing or quota */}
+}
 async function boundedKeyProbe(read,timers,delay){
   let timer;
   try{return await Promise.race([read,new Promise(resolve=>{timer=timers.setTimeout(()=>resolve(null),delay);})]);}
@@ -25,15 +58,17 @@ async function boundedKeyProbe(read,timers,delay){
 }
 export const recentResourceDownloadStats=()=>recentStats.map(stats=>({...stats}));
 export class ResourceDownloads {
-  constructor(sizes,base,{cacheStorage=getResourceCacheStorage(),fetcher=(...args)=>fetch(...args),now=()=>performance.now(),index=null,idleTimeoutMs=30000,timers,ledgerMaxEntries=4096,ledgerTiming=null,probeCacheKeys=false,adaptiveCacheKeys=false,concurrency=1,packConcurrency=1}={}){
+  constructor(sizes,base,{cacheStorage=getResourceCacheStorage(),fetcher=(...args)=>fetch(...args),now=()=>performance.now(),index=null,idleTimeoutMs=30000,timers,ledgerMaxEntries=4096,ledgerTiming=null,probeCacheKeys=false,adaptiveCacheKeys=false,probeConcurrency=4,scanHistoryStorage,concurrency=1,packConcurrency=1}={}){
     this.sizes=sizes;this.base=base;this.storage=cacheStorage;this.fetcher=fetcher;this.now=now;this.tail=Promise.resolve();this.storageUnavailable=false;
     this.probeCacheKeys=probeCacheKeys;this.adaptiveCacheKeys=adaptiveCacheKeys;
+    this.probeConcurrency=Math.max(1,Math.min(12,Math.floor(probeConcurrency)||4));
+    this.scanHistoryStorage=scanHistoryStorage!==undefined?scanHistoryStorage:defaultScanHistoryStorage(cacheStorage);
     this.concurrency=Math.max(1,Math.min(8,Math.floor(concurrency)||1));
     this.packConcurrency=Math.max(1,Math.min(6,Math.floor(packConcurrency)||1));
     this.index=index?validateResourceIndex(index):null;
     // Cache Storage reads are counted apart from transfers (2026-11-24): how many
     // times a visit listed the cache's keys or matched one file, and how long.
-    this.stats={revision:index?.revision??null,bundleRequests:0,fileRequests:0,extractedFiles:0,cacheHits:0,downloadBytes:0,jobs:0,cacheKeyLists:0,cacheKeyListMs:0,cacheKeyListMaxMs:0,cacheEntries:null,cacheMatches:0,cacheMatchMs:0,cacheProbeMode:probeCacheKeys,cacheAdaptiveMode:adaptiveCacheKeys,cacheAdaptiveFallbacks:0,cacheProbeUrls:0,cacheProbeBatches:0,cacheProbeMs:0,concurrency:this.concurrency,packConcurrency:this.packConcurrency,peakConcurrentTransfers:0};
+    this.stats={revision:index?.revision??null,bundleRequests:0,fileRequests:0,extractedFiles:0,cacheHits:0,downloadBytes:0,jobs:0,cacheKeyLists:0,cacheKeyListMs:0,cacheKeyListMaxMs:0,cacheEntries:null,cacheMatches:0,cacheMatchMs:0,cacheProbeMode:probeCacheKeys,cacheAdaptiveMode:adaptiveCacheKeys,cacheAdaptiveSeeded:false,cacheAdaptiveFallbacks:0,cacheProbeUrls:0,cacheProbeBatches:0,cacheProbeMs:0,concurrency:this.concurrency,packConcurrency:this.packConcurrency,peakConcurrentTransfers:0};
     recentStats.push(this.stats);if(recentStats.length>8)recentStats.shift();
     this.abort=new AbortController();
     this.idleTimeoutMs=idleTimeoutMs;this.timers=timers;
@@ -82,15 +117,20 @@ export class ResourceDownloads {
     this.stats.jobs++;
     let cachedUrls=null;
     const largePlan=urls.length>=16;
-    const history=this.adaptiveCacheKeys&&largePlan?lastKeyScan.get(this.storage):null;
-    const priorScan=history?.revision===this.stats.revision?history:null;
+    let history=this.adaptiveCacheKeys&&largePlan?lastKeyScan.get(this.storage):null;
+    let seededFromStorage=false;
+    if(!history&&this.adaptiveCacheKeys&&largePlan&&this.scanHistoryStorage){
+      history=readPersistedKeyScan(this.scanHistoryStorage);
+      if(history){lastKeyScan.set(this.storage,history);seededFromStorage=true;this.stats.cacheAdaptiveSeeded=true;}
+    }
+    const priorScan=history&&(history.revision===this.stats.revision||seededFromStorage)?history:null;
     let slowPlanSize=priorScan?.slowPlanSize??Infinity;
     const adaptive=priorScan?.entries>urls.length&&priorScan.ms>0&&urls.length<slowPlanSize&&!this.probeCacheKeys;
     if(cache?.keys&&(this.probeCacheKeys||adaptive)){
-      const started=this.now(),timers=runtimeTimers(this.timers);
+      const started=this.now(),timers=runtimeTimers(this.timers),batchSize=this.probeConcurrency;
       cachedUrls=new Set();
-      for(let start=0;start<urls.length&&cache;start+=4){
-        const batch=urls.slice(start,start+4);
+      for(let start=0;start<urls.length&&cache;start+=batchSize){
+        const batch=urls.slice(start,start+batchSize);
         this.stats.cacheProbeUrls+=batch.length;
         const hits=await readCache('probe','resource-cache-probe',()=>{
           const read=Promise.all(batch.map(url=>cache.keys(url,{ignoreVary:true}).then(keys=>keys.some(key=>key.url===url))));
@@ -105,13 +145,24 @@ export class ResourceDownloads {
           cachedUrls=null;this.stats.cacheAdaptiveFallbacks++;break;
         }
       }
+      if(adaptive&&seededFromStorage&&cachedUrls&&cachedUrls.size===0){
+        // Persisted telemetry claimed a populated cache, yet live probes found 0 hits
+        // (e.g. CacheStorage cleared separately). Clear the stale telemetry so the next
+        // populated visit re-measures actual full-scan cost.
+        lastKeyScan.delete(this.storage);
+        try{this.scanHistoryStorage?.removeItem?.(KEY_SCAN_STORAGE_KEY);}catch{/* optional */}
+      }
     }
     if(!cachedUrls&&cache?.keys&&largePlan){
       const started=this.now();
       const listed=await readCache('list','resource-cache-keys',()=>cache.keys());
       if(listed){
         cachedUrls=new Set(listed.map(request=>request.url));this.stats.cacheEntries=cachedUrls.size;
-        if(this.adaptiveCacheKeys)lastKeyScan.set(this.storage,{revision:this.stats.revision,entries:cachedUrls.size,ms:this.now()-started,slowPlanSize});
+        if(this.adaptiveCacheKeys){
+          const record={revision:this.stats.revision,entries:cachedUrls.size,ms:this.now()-started,slowPlanSize};
+          lastKeyScan.set(this.storage,record);
+          writePersistedKeyScan(this.scanHistoryStorage,record);
+        }
       }
     }
     const missing=[];let cached=0;

@@ -166,7 +166,7 @@ export async function nextMapResources(world,portal,base,{signal,pause=nextTask}
 export function createNextMapPrefetch({world,base,now=()=>performance.now(),resources=nextMapResources,allowed=prefetchAllowed,loadContainer=loadMapContainer,pause=nextTask,warmTerrain=warmNextMapTerrain,
   heldFrame=createHeldFrame({canvas:world.scene?.getEngine?.()?.getRenderingCanvas?.()??null}),renderFrame=()=>world.scene.render(!world.caveCamera?.applied),cover=coverFor(globalThis.location?.search),
   stageBytes=stageBudget(globalThis.location?.search,world.touchDevice),quietMs=quietBudget(globalThis.location?.search),
-  downloads=(sizes,root,index)=>new ResourceDownloads(sizes,root,{index,adaptiveCacheKeys:true})}={}){
+  downloads=(sizes,root,index)=>new ResourceDownloads(sizes,root,{index,adaptiveCacheKeys:true,probeConcurrency:8})}={}){
   const done=new Set(),retried=new Set(),last=[],closing=[],away=[],history=[],stats={runs:0,skipped:0,cancelled:0,failed:0,completed:0,staged:0,taken:0,dropped:0,quietTravels:0,quietArrivals:0,quietCurtains:0};
   // key (model URL) -> {container,bytes}; all for one destination.
   const staged=new Map();

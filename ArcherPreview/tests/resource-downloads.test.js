@@ -293,3 +293,55 @@ test('bounded parallel transfers respect concurrency cap, preserve cache hits an
  assert.equal(qState.storageAvailable,false);assert.equal(qState.complete,false);
  assert.ok(siblingAborted>=1,'sibling transfers abort when quota fails');
 });
+
+test('persisted scan telemetry skips full cache.keys() after reload with 8-way probes and heals if cache was cleared',async()=>{
+ const paths=Array.from({length:1200},(_,i)=>'content/'+i.toString(16).padStart(64,'0')+'.bin');
+ const sizes=Object.fromEntries(paths.map(path=>[path.slice(8),4]));
+ const resident=new Set(paths.map(path=>resourceUrl(path,base)));
+ const kv=new Map();
+ const store={getItem:k=>kv.has(k)?kv.get(k):null,setItem:(k,v)=>kv.set(k,String(v)),removeItem:k=>kv.delete(k)};
+ let clock=0,listCalls=0,probeCalls=0,fetches=0,active=0,peak=0;
+ const cache={
+  async keys(url){
+   if(!url){listCalls++;clock+=1800;return [...resident].map(u=>({url:u}));}
+   probeCalls++;peak=Math.max(peak,++active);await Promise.resolve();active--;clock+=1;
+   return resident.has(url)?[{url}]:[];
+  },
+  async put(url,response){assert.equal((await response.arrayBuffer()).byteLength,4);resident.add(url);}
+ };
+ const makeIndex=revision=>({version:1,revision,files:sizes,bundles:[]});
+ const visit=(revision,opts={})=>new ResourceDownloads(sizes,base,{
+  cacheStorage:{open:async()=>cache},index:makeIndex(revision),adaptiveCacheKeys:true,probeConcurrency:8,
+  scanHistoryStorage:store,now:()=>clock,fetcher:async()=>{fetches++;return new Response(new Uint8Array(4));},...opts
+ });
+ const requested=paths.slice(0,120),rev1='a'.repeat(64),rev2='b'.repeat(64);
+ const first=visit(rev1);
+ assert.equal((await first.prepare(requested)).cached,120*4);
+ assert.equal(listCalls,1);assert.equal(probeCalls,0);assert.equal(first.stats.cacheAdaptiveSeeded,false);
+ assert.ok(kv.has('moonforest-cache-key-scan-v1'));
+
+ resident.delete(resourceUrl(requested[17],base));
+ const reload=visit(rev2);
+ const reloadClockStart=clock;
+ const reloadResult=await reload.prepare(requested);
+ assert.equal(listCalls,1,'revisit after reload must not run full cache.keys()');
+ assert.equal(reload.stats.cacheAdaptiveSeeded,true);
+ assert.equal(probeCalls,120);assert.equal(peak,8);
+ assert.equal(reloadResult.cached,119*4);assert.equal(reloadResult.loaded,4);assert.equal(fetches,1);
+ assert.ok(clock-reloadClockStart<250,'targeted 8-way probes finish well under 1.8s full list');
+
+ resident.clear();
+ const cleared=visit(rev2);
+ const clearedResult=await cleared.prepare(requested.slice(0,20));
+ assert.equal(clearedResult.cached,0);assert.equal(clearedResult.loaded,20*4);
+ assert.equal(kv.has('moonforest-cache-key-scan-v1'),false,'stale telemetry cleared after empty live cache');
+
+ kv.set('moonforest-cache-key-scan-v1','{corrupt');
+ const corrupt=visit(rev2);
+ assert.equal((await corrupt.prepare(requested.slice(0,20))).cached,20*4);
+ assert.equal(listCalls,2);
+ const brokenStore={getItem(){throw new Error('denied');},setItem(){throw new Error('denied');},removeItem(){throw new Error('denied');}};
+ const denied=visit(rev2,{scanHistoryStorage:brokenStore});
+ assert.equal((await denied.prepare(requested.slice(0,20))).cached,20*4);
+ assert.equal(listCalls,3);
+});
