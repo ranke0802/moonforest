@@ -1,5 +1,13 @@
 # 0.3 변경 기록
 
+## 2026-12-07 · 2차 핵심 최적화 4건 + `?mode=duel` 결투 모드 (Neon, 사용자 배포 승인)
+
+- **0.3 몬스터 6종 바인딩 캐시**(`chapter-enemy-encounter.js`, `?animcache=0`): 챕터 적 6종에 `bindingCacheSize=5` 적용(`elena` 1페이즈는 채널 수 불일치로 안전 가드 유지). `alloc-foes-probe` 교전 44.83→30.11KB/프레임(−32.8%), 행렬 오차 0(`tests/chapter-enemy-animation-cache.test.js`).
+- **재방문 `cache.keys()` 병목 해소**(`resource-downloads.js`·`startup-resources.js`·`next-map-prefetch.js`): 스캔 비용 메타데이터만 `localStorage`에 유지하고 0.3에서 8병렬 live 프로브 사용(1,200개 가상 캐시 재방문 전체 열거 0회, 빈 캐시 자동 복구).
+- **장시간 텍스처 원본 누적 해소**(`authored-monster-runtime.js`·`texture-memory.js`·`actor-source-cache.js`·`map-container.js`·`owned-model.js`): 0.3 타 맵 야생 종(~81MB) 이탈 즉시 해제, GLB 내장 텍스처 `_buffer` 분리(`wagon-horse` 1,545→73KB), `actor-source-cache` 텍스처 버퍼 합산. `leak-probe` 4회 왕복 `liveRetained` 73,134B 고정.
+- **Babylon 배럴 import 150파일 정리**(`babylon-subpaths.js`·`babylon-side-effects.js`·`vite.config.js`): Vite 프리-트랜스폼으로 63심볼 전체를 정식 서브패스로 변환(`babylon-game` 6,356→1,743kB −72.6%, gzip 1,378→433kB −68.6%, 배럴 잔존 0).
+- **즉각 패링 보스 결투 모드**(`src/v03/duel-mode.js`·`boot.js`, `?mode=duel` / `&boss=bear`): 1:1 보스 결투 직행, 기존 세이브 무접촉, Ember Parry 직결, S+~D 랭크·1200×630 PNG 공유 카드·`R` 0초 재도전. (오디오 10종 HTML 검수본은 사용자 반려로 미연결 확정. 실기기 FPS·화면·로딩 체감은 미확인.)
+
 ## 2026-12-06 저녁 · 풍경 파괴 기본 꺼짐, 전투 사망 후 복귀 지점 (Opus 5.5, 사용자 19:11, warrior, 배포 전)
 
 - **풍경 파괴는 기본 꺼짐**(사용자: 튜토리얼 마차가 공격에 부서짐). `createDestruction({enabledByDefault})`, 게임은 `false`. 저장 키를 `scenery-destruction-enabled-v2`로 바꿔 예전 기본값을 저장한 기기도 꺼짐에서 시작한다. 설정 > 풍경에서 켤 수 있다. 이미 부서진 저장 슬롯의 물체는 같은 화면의 '풍경 복구'로 되돌린다(이번 변경은 저장된 파괴 기록을 지우지 않는다).

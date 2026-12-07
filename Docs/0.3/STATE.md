@@ -3,6 +3,17 @@
 > **2026-12-04 인계:** 폴리싱·최적화·전투 손맛 1차 구현 전체 변경사항과 검증 결과, 사용자 확정 아트 방향("다크 판타지 서사 + 귀여운 매력 유지")은 `Docs/0.3/CHECKLIST-2026-12-04-POLISH-OPT.md`를 확인한다.
 > **2026-12-02 인계:** 새 세션은 `Docs/0.3/HANDOFF-2026-12-02-OPUS-TO-FABLE.md`부터 읽는다. 페이블이 맡을 작업 5건, 0038 배포 판단, 매 프레임 할당 수정 진행 상황, 오늘 체크리스트 링크가 있다.
 
+## 2026-12-07 · 2차 핵심 최적화 4건 + `?mode=duel` 결투 모드 배포 (Neon)
+
+**이번 배포본(2026-12-07, 사용자 배포 승인, `0eae1b2f` 풍경 파괴 기본 OFF·복귀 지점 개선 포함).**
+- **0.3 몬스터 6종 바인딩 캐시(`chapter-enemy-encounter.js`, `?animcache=0`)**: 챕터 적 6종 5클립×22채널 캐시 적용(엘레나 1페이즈는 273/276채널 차이로 안전 가드 유지). `alloc-foes-probe` 교전 **44.83→30.11 KB/프레임(−32.8%)**, 행렬 오차 0, 4회 왕복 누수 0.
+- **재방문 `cache.keys()` 병목 해소(`resource-downloads.js`·`startup-resources.js`·`next-map-prefetch.js`)**: 스캔 비용 메타데이터만 `localStorage` 보존 + 0.3 8병렬 live 프로브(URL 존재는 매번 캐시에서 직접 검증). 1,200개 가상 캐시 재방문 전체 스캔 0회.
+- **장시간 텍스처 원본 누적 해소(`authored-monster-runtime.js`·`texture-memory.js`·`actor-source-cache.js`·`map-container.js`·`owned-model.js`)**: 0.3 타 맵 야생 종(~81MB) 이탈 시 즉시 해제 + GLB 내장 텍스처 `_buffer` 분리(`wagon-horse` 1,545→73KB, 0.3 GLB 총 ~17.5MB 절감) + 캐시 텍스처 버퍼 계상. `leak-probe` 4회 왕복 `liveRetained` 73,134B 고정(누수 0).
+- **Babylon 배럴 import 150파일 서브패스 정리(`babylon-subpaths.js`·`babylon-side-effects.js`·`vite.config.js`)**: 동결 원본 수정 없이 Vite 프리-트랜스폼으로 63심볼 전체 변환. 프로덕션 `babylon-game` **6,356→1,743 kB(−72.6%)**, gzip **1,378→433 kB(−68.6%)**, 배럴 잔존 0.
+- **5초 즉각 패링 보스 결투(`src/v03/duel-mode.js`, `?mode=duel` / `&boss=bear`)**: 타이틀·프롤로그·일반 몹 생략 1:1 보스 결투 직행, 기존 세이브 무접촉, Ember Parry 직결, S+~D 랭크·1200×630 공유 카드·`R` 0초 재도전.
+- **오디오 10종 HTML 검수본 반려**: `Docs/Reviews/2026-12-07/MOONFOREST_0.3_핵심오디오_10종_비교검수.html` 사용자 청취 반려("원본이 훨씬 나음") → **게임 미연결·기존 원본 음원 100% 유지 확정.**
+- **미확인(실기기 검수 대상)**: S23/PC 실제 3D 화면(Babylon 트리셰이킹 사이드이펙트 누락 여부), S23 60fps·재방문 로딩 체감·장시간 힙 추이, `?mode=duel` 실플레이·공유 카드, `metadata.meleeMisses`·`after start:<label>`·`recentShaderEffects[].owners` 기록 판독.
+
 ## 2026-12-06 19시 · 풍경 파괴 기본 꺼짐, 전투 사망 후 복귀 지점, 맥북 기록 (Opus 5.5)
 
 **미배포(warrior).** 배포본은 아래 Neon 항목의 `e99b0a96`.

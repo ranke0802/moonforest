@@ -180,6 +180,7 @@ NPC·등장인물
 (2026-11-21 S23 대평원: 프레임당 13.1ms 중 그리기 제출 6.4ms·물체 고르기 4.1ms·그림자 1.1ms, 몬스터·플레이어 로직 약 2.5ms, 교전 중 20.2ms.)
 
 메모리
+- 2026-12-07 · 0.3 야생 몬스터 오프맵 종 즉시 해제(`authored-monster-runtime.js` `leaveMap(nextMapId)`/`deactivate()`, 대평원 7종 ~81MB) + GLB 내장 텍스처 `_buffer` 분리(`texture-memory.js` `compactRetainedTextureBuffer()`, `wagon-horse` 1,545→73KB, 0.3 GLB 총 ~17.5MB 절감) + `actor-source-cache.js` 텍스처 버퍼 계상. Node 4회 왕복 `leak-probe` `liveRetained` 73,134B 고정(누수 0). 스위치 없음. 실기기 장시간 측정 전.
 - 2026-12-04 · 0.3은 어떤 기기에서도 4096 텍스처를 올리지 않는다(사용자 결정). 배치물 승격 상한 2048(`mobile-texture-policy.js`), 건물 설정 표준 고정, 마을 진입로 2048 외관(`village-lod.js`). 새 자산도 색상 텍스처는 2048 이하로 넣는다. 우두머리 늑대와 엘레나 2종은 4096으로 남아 있다(늑대는 배포 용량 한도, 엘레나는 ETC1S 재인코딩 필요). 기기 측정 전.
 - **배포 용량(2026-12-04):** 0.3 전용으로 바꾸기 전 합계는 GitHub Pages 1GB 한도에 닿아 있었다(968MB, 여유 3.9MB 미만). 0.3 전용 배포는 607MB다(CI 확인 실행 47320701495: 파일 2,419개, 내용물 418MB + 묶음 77MB + 빌드 산출물 92MB — 그중 0.3 전용 glb 54MB, 코드 24MB). 한도 검사는 `build-moonforest-edition.mjs`와 `stageEdition`에 있다.
   새 자산을 넣을 때: 0.3이 쓰는 목록 파일에서 가리키면 자동으로 올라간다. 보스 3종(우두머리 늑대, 엘레나 둘)은 4096을 유지한다(사용자, 2026-12-04).
@@ -196,6 +197,8 @@ NPC·등장인물
 - 말(쓰러진 말·타는 말)의 클립이 혼자 재생될 때 가중치 -1로 뼈에 직접 쓴다(`v03/wagon-horse.js`, 2026-12-03). 가중치 1이면 Babylon이 채널마다 혼합용 객체를 매 프레임 만든다. PC 평원 프레임당 327KB → 297KB. 새 배우도 혼자 도는 클립에는 가중치 -1을 쓴다. 스위치 없음.
 
 로딩·맵 도착
+- 2026-12-07 · `@babylonjs/core` 배럴 import 150개 파일(63심볼)을 Vite transform에서 정식 서브패스로 자동 변환(`src/babylon-subpaths.js`·`src/babylon-side-effects.js`·`vite.config.js`). 프로덕션 빌드 `babylon-game` 6,356→1,743kB(−72.6%), gzip 1,378→433kB(−68.6%), 변환 모듈 3,981→1,958. 스위치 없음. 실화면·S23 측정 전.
+- 2026-12-07 · 재방문 캐시 `cache.keys()` 비용 메타데이터(`lastKeyScan`)를 `localStorage`에 영속화하고 0.3 프로브 동시성을 8로 확대(`resource-downloads.js`·`startup-resources.js`·`next-map-prefetch.js`). URL 존재 여부는 매번 live 검증. 1,200개 가상 캐시 재방문 스캔 0회. 스위치 없음. S23 실측 전.
 - 2026-12-04 · 0.3 배치물(`AuthoredPlacementRuntime.apply`)은 새 소스들의 파일을 한 번에 먼저 받는다(`_warmSources`). 소스를 하나씩 올리는 루프 안에서 소스마다 내려받으면 첫 접속에서 직렬 다운로드가 된다(대평원 9.2초, 저장 뒤 1.6초). 여러 소스를 차례로 올리는 새 코드는 파일 요청을 먼저 한 묶음으로 낸다. 기기 측정 전. 스위치 없음.
 - 계측에 동기 GL 호출(`gl.getError`, `readPixels`, `getParameter` 등)을 넣지 않는다. 내장 GPU에서 한 번에 0.2~1.0초 멈춘다(2026-12-04, `v03/title-probe.js`의 `?titleprobe=1`만 예외).
 - 2026-12-04 · 0.3 로딩 카드·검은 타이틀 동안 준비는 프레임을 기다리지 않는다(`coverPreparation()`을 `main.js` 첫 로딩과 `v03/boot.js`가 잡음; `boss-preparation.js`, `village-work-budget.js`). 그동안 `prepareModelShaders`는 변형을 먼저 전부 요청하고(`ahead`) 나중에 기다린다. 카드 뒤 그리기가 24ms를 넘으면 그 3배만큼 쉰다. 진행률은 `loadingView.stage()`로 단계별. 새 준비 작업은 `createBossPreparation`/`VillageWorkBudget`을 거쳐야 이 속도를 탄다(직접 `requestAnimationFrame`으로 기다리지 않는다). 기기 측정 전. 스위치 `?loadfast=0`.
@@ -221,6 +224,7 @@ NPC·등장인물
 - 몬스터 복제·외곽선 껍질의 경계 상자는 같은 지오메트리·같은 자세면 한 번만 계산(`posed-bounds.js`). 복제당 PC 7~11ms(폰 30~40ms)의 CPU 스키닝 제거. 새 배우 복제 경로도 `posedClone`을 쓴다.
 
 상시 프레임 비용
+- 2026-12-07 · 0.3 챕터 적 6종(`goblin-warrior/shaman/archer`, `hobgoblin-boss`, `ghoul-warrior`, `zombie`) 애니메이션 바인딩 캐시 활성화(`src/v03/chapter-enemy-encounter.js`, `bindingCacheSize=5`; 엘레나 1페이즈는 273/276채널 불일치로 안전 가드 유지). Node `alloc-foes-probe` 교전 44.8→30.1KB/프레임(−32.8%), 행렬 오차 0. 끄기 `?animcache=0`. 실기기 측정 전.
 - 2026-12-06 공개 · 동작 전환 직접 혼합·일시정지 동기화 생략·타격 판정 할당 제거(Node 측정): 주인공(`tests/alloc-hero-probe.mjs`) 대기 13.6→6.9KB / 달리기 13.4→3.2KB / 전환 섞임 46.8→7.5KB(−84%), 몬스터 6마리 교전(`tests/alloc-foes-probe.mjs`) 68.2→45.2KB(−34%). `animation.js`(채널 재사용 슬롯 직접 혼합 + 일시정지 동기화 쓰기 생략), `melee-collision.js`·`boss-encounter.js`·`wolf-v02-hurt.js`·`targets.js`(펼치기·임시 배열/객체 제거). 4종 실제 리그 Babylon 네이티브와 1e-12 이내 일치, 4회 왕복 누수 0. 혼합 끄기 `?animblend=native`.
 - 2026-12-06 공개 · 프레임 할당 줄이기(Node 측정): 대평원 월드 114.1 → 87.2KB/프레임(`tests/alloc-probe.mjs`), 몬스터 6마리 배회 21.7 → 13.7 / 교전 72.6 → 65.0KB(`tests/alloc-foes-probe.mjs`). `village-visibility.js`(칸 목록·그림자 대상), `tree-occlusion.js`, `village-outlines.js`(배치 재사용), `plains-view-distance.js`(범위 캐시), `scene-lighting.js`, `mourning-camera-culling.js`. 스위치 없음. **프레임 경로에서 `배열.length=0` 뒤 push를 쓰지 않는다**(저장소를 매번 새로 만든다; 인덱스로 쓰고 `length=n`으로 자른다). Set·Map은 for-of 대신 forEach와 모듈 함수로 돈다.
 - 꺼진 물체·빈 노드는 활성 후보에서 뺀다(village-active-candidates). PC 장면 처리 −26%, 물체 고르기 −45%.
