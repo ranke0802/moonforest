@@ -43,12 +43,20 @@ export function createAuthoredMonsterRuntime({world,battle,getPlayer,getState,st
  // The per-frame contexts of beforeBattle/afterBattle (population and scheduler read them during the call;
  // a respawn copies its own). Refilled each frame; the player is let go after each call.
  const frameContext={player:null,mapId:null},frameSchedule={paused:false};
+ function mapSpecies(targetMap){
+  const gone=Array.isArray(dead[targetMap])?dead[targetMap]:[];
+  return new Set((document.maps[targetMap]??[]).filter(row=>!gone.includes(row.id)&&definitions[row.definitionId]).map(row=>row.definitionId));
+ }
+ function releaseUnusedSpecies(keepIds){
+  for(const [id,handle] of held)if(!keepIds.has(id)){held.delete(id);try{handle.release();}catch(error){onError(error);}}
+ }
  function preload(){
   if(disposed||!factory.retain)return Promise.resolve();const map=world.mapId;if(preloadMap===map&&preloadTask)return preloadTask;
-  const gone=Array.isArray(dead[map])?dead[map]:[],ids=new Set((document.maps[map]??[]).filter(row=>!gone.includes(row.id)&&definitions[row.definitionId]).map(row=>row.definitionId));
-  // Kept across maps (village <-> plains trips do not decode again); only a
-  // large set is trimmed back to this map's species.
-  if(held.size+ids.size>10)for(const [id,handle] of held)if(!ids.has(id)){held.delete(id);try{handle.release();}catch(error){onError(error);}}
+  const ids=mapSpecies(map);
+  // In 0.3, release species unused by the destination map so plains texture
+  // source buffers (~70-81 MB KTX2 _buffer in JS heap) do not stay pinned
+  // during village/forest/cave visits. Re-entering the same map keeps them warm.
+  if(world.gameplayV03||held.size+ids.size>10)releaseUnusedSpecies(ids);
   const waits=[];for(const id of ids){let handle=held.get(id);if(!handle){try{handle=factory.retain(definitions[id]);held.set(id,handle);}catch(error){onError(error);continue;}}
    const current=handle;waits.push(current.ready.catch(error=>{if(held.get(id)===current){held.delete(id);current.release();}onError(error);}));}
   preloadMap=map;return preloadTask=Promise.all(waits).then(()=>{});
@@ -56,13 +64,16 @@ export function createAuthoredMonsterRuntime({world,battle,getPlayer,getState,st
  function loadMap(){mapId=world.mapId;byActor.clear();void preload();// getFocus (optional): prepare the groups nearest a point of interest first
   // (0.3: the current quest spot), otherwise nearest the player.
   const ordered=orderMonsterSpawnPreparation(document.maps[mapId]??[],getFocus?.()??getPlayer()?.position,{defaults:defaultDocument?.maps?.[mapId]??[]});scheduler.load(ordered,{permanentlyDead:Array.isArray(dead[mapId])?dead[mapId]:[]});}
- function leaveMap(){scheduler.leave();admissions.clear();byActor.clear();population.leaveMap();mapId=null;}
+ function leaveMap(nextMapId=null){
+  scheduler.leave();admissions.clear();byActor.clear();population.leaveMap();mapId=null;
+  if(world.gameplayV03&&typeof nextMapId==='string'){preloadMap=null;preloadTask=null;releaseUnusedSpecies(mapSpecies(nextMapId));}
+ }
  function replace(input){const checked=validateMonsterSpawns(input);if(!checked.valid)throw Error(checked.errors.join('\n'));const next=validateMonsterSpawns(preserveMonsterDefaultHistory(checked.document,document));if(!next.valid)throw Error(next.errors.join('\n'));if(!storage)throw Error('저장 공간을 사용할 수 없습니다.');storage.setItem(MONSTER_SPAWN_STORAGE,JSON.stringify(next.document));leaveMap();document=next.document;}
  // Loading screen: species first, then the packs themselves (hidden until play).
  async function prepareForLoading(options){if(disposed||!active)return;await preload();if(mapId!==world.mapId)loadMap();await scheduler.prewarm(options);}
  return {getDocument:()=>structuredClone(document),replace,prepareForLoading,resetPermanent(map=world.mapId){delete dead[map];try{storage?.setItem(DEATH_STORAGE,JSON.stringify(dead));}catch(error){onError(error);}leaveMap();},leaveMap,preload,activate(){active=true;},
   // Back to the title without a reload (0.3): the placed monsters leave; activate() places them again on the next update.
-  deactivate(){if(disposed||!active)return;active=false;leaveMap();},
+  deactivate(){if(disposed||!active)return;active=false;leaveMap();if(world.gameplayV03){preloadMap=null;preloadTask=null;releaseUnusedSpecies(new Set());}},
   // Another record was bound to the storage (0.3 loads a slot in place): its defeated monsters, not the last record's.
   reloadSaved(){if(disposed)return;dead={};try{const value=JSON.parse(storage?.getItem(DEATH_STORAGE)??'{}');if(value&&typeof value==='object'&&!Array.isArray(value))dead=value;}catch{/* none kept */}leaveMap();},get active(){return active;},beforeBattle(dt,player){if(disposed||!active)return;const state=getState();if(mapId!==world.mapId)loadMap();const paused=!state.ready||state.dead||state.paused;population.setPaused(paused);const context=frameContext;context.player=player;context.mapId=world.mapId;population.update(dt,context);context.player=context.mapId=null;frameSchedule.paused=paused;scheduler.update(dt,frameSchedule);},afterBattle(player){if(disposed||!active)return;const context=frameContext;context.player=player;context.mapId=world.mapId;population.observe(context);context.player=context.mapId=null;const state=getState();frameSchedule.paused=!state.ready||state.dead||state.paused;scheduler.update(0,frameSchedule);},inspect:()=>({mapId,groups:scheduler.inspect(),population:population.diagnostics(),defaultMigration:defaultMigration?{...defaultMigration}:null}),dispose(){if(disposed)return;disposed=true;for(const handle of held.values())try{handle.release();}catch{}held.clear();scheduler.dispose();population.dispose();factory.dispose?.();byActor.clear();}};
 }

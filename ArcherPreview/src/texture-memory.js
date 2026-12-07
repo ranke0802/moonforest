@@ -41,6 +41,20 @@ export function retainedSourceBytes(textures,seen=new Set()){
  return {bytes,count};
 }
 
+// A GLB embedded image is passed to Babylon as a TypedArray view into the whole
+// GLB ArrayBuffer (geometry + animation tracks + images). Copying only the image
+// slice preserves exact bytes for WebGL context-loss rebuild while letting GC
+// reclaim the dead GLB container buffer.
+export function compactRetainedTextureBuffer(texture){
+ const internal=texture?.getInternalTexture?.()??texture;
+ const buf=internal?._buffer;
+ if(ArrayBuffer.isView(buf)&&buf.byteLength>0&&buf.buffer instanceof ArrayBuffer&&buf.buffer.byteLength>buf.byteLength+4096){
+  internal._buffer=buf.slice();
+  return true;
+ }
+ return false;
+}
+
 // Per-second totals for the recorder: the same sum without the per-texture rows.
 export function textureMemoryTotals(engine){
  const cache=engine?.getLoadedTexturesCache?.();if(!cache)return null;
@@ -61,7 +75,8 @@ export function estimateTextureMemory(engine,{largest=8}={}){
   rows.push({name:String(texture.url||texture.label||'').split('/').pop().slice(-48),width:texture.width,height:texture.height,megabytes:Math.round(size/104857.6)/10,compressed,retainedSourceMegabytes:Math.round(kept/104857.6)/10});
  }
  rows.sort((a,b)=>b.megabytes-a.megabytes);
- return {count:rows.length,megabytes:Math.round(bytes/1048576),uncompressedMegabytes:Math.round(plain/1048576),retainedSourceMegabytes:Math.round(retainedBytes/1048576),largest:rows.slice(0,largest)};
+ const largestRetained=rows.filter(r=>r.retainedSourceMegabytes>0).sort((a,b)=>b.retainedSourceMegabytes-a.retainedSourceMegabytes).slice(0,largest);
+ return {count:rows.length,megabytes:Math.round(bytes/1048576),uncompressedMegabytes:Math.round(plain/1048576),retainedSourceMegabytes:Math.round(retainedBytes/1048576),largest:rows.slice(0,largest),largestRetained};
 }
 
 // Share one traversal between the HUD, detail panel and recording. The peak is

@@ -1904,7 +1904,8 @@ try {
       if(context?.playerTravelFrom&&world.v03?.playing&&!world.v03.story?.sceneActive){
         world.riding?.beginTravel(mapForCharacter(new URL(href,location.href).searchParams.get('character')));
       }else world.riding?.leave();
-      world.developmentActors?.leaveMap();world.authoredMonsters?.leaveMap();world.developmentActorEditor?.leaveMap();world.npcWorld?.leaveMap();
+      const nextMapId=mapForCharacter(new URL(href,location.href).searchParams.get('character'));
+      world.developmentActors?.leaveMap();world.authoredMonsters?.leaveMap(nextMapId);world.developmentActorEditor?.leaveMap();world.npcWorld?.leaveMap();
       if(!travelResume)saveMapPosition(true);resumePose=null;hudLayout?.close();minimapTravel?.close();if(!quiet)minimap.hide();chapterQuests?.releaseMap();
       leaveElenaReview();
       frameDiagnostics.mapChanged();mapResourceInspector.begin();effectReviewGeneration++;world.effectWorld?.clear();world.sceneryStrikes?.leave();world.destruction?.leave();setFrameWorkContext(world.scene,{active:false,frameId:engine.frameId,generation:world.toolGeneration??0});loadDiagnostics.begin('지역 이동');

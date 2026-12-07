@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {Constants} from '@babylonjs/core';
-import {retainedSourceBytes,textureMemoryTotals,estimateTextureMemory} from '../src/texture-memory.js';
+import {retainedSourceBytes,textureMemoryTotals,estimateTextureMemory,compactRetainedTextureBuffer} from '../src/texture-memory.js';
 
 // Babylon keeps a texture's source in JS memory so a lost WebGL context can be
 // rebuilt in place (context-recovery.js waits for that). The diagnostics now
@@ -32,4 +32,17 @@ test('the recorder and the record metadata carry the retained figure',()=>{
  assert.equal(textureMemoryTotals(engine).retainedSources,1);
  const report=estimateTextureMemory(engine);
  assert.equal(report.retainedSourceMegabytes,3);assert.equal(report.largest[0].retainedSourceMegabytes,3);
+ assert.equal(report.largestRetained.length,1);assert.equal(report.largestRetained[0].name,'x.ktx2');assert.equal(report.largestRetained[0].retainedSourceMegabytes,3);
+});
+
+test('compactRetainedTextureBuffer detaches small GLB image views from oversized parent ArrayBuffers while preserving exact bytes',()=>{
+ const glb=new ArrayBuffer(2*1048576),view=new Uint8Array(glb,1024,65536);
+ for(let i=0;i<view.length;i++)view[i]=(i*31)&255;
+ const internal={_buffer:view},wrapper={getInternalTexture:()=>internal};
+ assert.equal(retainedSourceBytes([internal]).bytes,2*1048576);
+ assert.equal(compactRetainedTextureBuffer(wrapper),true);
+ assert.equal(retainedSourceBytes([internal]).bytes,65536);
+ assert.notEqual(internal._buffer.buffer,glb);
+ assert.deepEqual(internal._buffer,view);
+ assert.equal(compactRetainedTextureBuffer(wrapper),false,'already tight buffer is not copied again');
 });

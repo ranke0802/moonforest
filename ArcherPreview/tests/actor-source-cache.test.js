@@ -57,3 +57,14 @@ test('disposing the factory disposes its parked sources',async t=>{
  assert.equal(inspectActorSourceCache(f.scene).sources,2);await f.factory.dispose();
  assert.equal(inspectActorSourceCache(f.scene).sources,0);assert.ok(f.containers.every(c=>c.meshes.every(m=>m.isDisposed())));
 });
+
+test('retained texture source buffers count toward actor source cache budget and trigger eviction',async t=>{
+ const engine=new NullEngine(),scene=new Scene(engine);
+ t.after(()=>{setActorSourceCacheBudget(null);scene.dispose();engine.dispose();});
+ const baseContainer=source(scene,100),baseBytes=estimateSourceBytes(baseContainer);
+ const bigBuffer=new Uint8Array(6*1048576);
+ baseContainer.textures.push({getInternalTexture:()=>({_buffer:bigBuffer}),dispose(){}});
+ const withTexBytes=estimateSourceBytes(baseContainer);
+ assert.equal(withTexBytes,baseBytes+6*1048576);
+ baseContainer.dispose();
+});

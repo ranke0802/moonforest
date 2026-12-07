@@ -18,6 +18,7 @@ import {WARRIOR_DIMENSIONS} from '../src/player-dimensions.js';
 import {createWagonHorse} from '../src/v03/wagon-horse.js';
 import {createStarfallAura} from '../src/v03/starfall-aura.js';
 import {createHitMarks} from '../src/v03/hit-marks.js';
+import {textureMemoryTotals,retainedSourceBytes} from '../src/texture-memory.js';
 // PROBE_MODE (comma list, default none): horse = a mounted riding horse per visit,
 // left after the next map loads like riding-horse.js; aura = one scene-lifetime
 // Starfall aura bound to that horse root each visit (2026-11-27); v03 = the 0.3 world
@@ -88,7 +89,8 @@ await tick();readyRaw();world.lighting.follow(new Vector3(p.x,world.terrain.heig
  let horseRoot=null;if(MODES.has('horse')||MODES.has('aura')){horse=createWagonHorse({scene,heightAt:(x,z)=>world.terrain.heightAt(x,z),wagon:{x:p.x,y:world.terrain.heightAt(p.x,p.z),z:p.z},shadows:world.shadows,mounted:true});await horse.ready;horse.play('Horse_Gallop');horseRoot=horse.root;
   if(aura){await aura.bind(horseRoot);aura.update({actionId:visit,charging:true,chargeProgress:.6,level:2});}readyRaw();scene.render();}
  if(hitMarks){const y=world.terrain.heightAt(p.x,p.z);hitMarks.mark({x:p.x,y,z:p.z},visit*.7);hitMarks.flash('heavy',p.x,y+1,p.z);readyRaw();scene.render();const h=hitMarks.inspect();say('hit marks',h.marks,'made',h.live,'live',h.flashes,'flashes',h.skipped,'skipped');}
- const loaded={visit,map:world.mapId,meshes:scene.meshes.length,geos:scene.geometries.length,...mb()};
+const liveTextures=()=>retainedSourceBytes(engine.getLoadedTexturesCache().filter(t=>t._references>0));
+ const loaded={visit,map:world.mapId,meshes:scene.meshes.length,geos:scene.geometries.length,liveRetained:liveTextures(),...mb()};
  const refs={visit,map:world.mapId,prepared:new WeakRef(world.villagePrepared),visibility:new WeakRef(world.villageVisibility),streaming:new WeakRef(world.villageStreaming),owner:new WeakRef(world.villageLoadOwner),root:new WeakRef(world.villagePrepared.records[0].root),ground:new WeakRef(world.ground),navigation:new WeakRef(world.navigation),grid:new WeakRef(world.navigation.grids.values().next().value),floor:new WeakRef(world.floorMaterial),...(horseRoot?{horse:new WeakRef(horseRoot)}:{})};weak.push(refs);
  if(world.nextMapPrefetch&&!ROUTE&&visit<VISITS-1){
   // Walk up to the road to the next map, let the staging finish, then travel.
@@ -99,7 +101,7 @@ await tick();readyRaw();world.lighting.follow(new Vector3(p.x,world.terrain.heig
   world.nextMapPrefetch.travel(next);
  }
  hitMarks?.reset();await world.releaseEnvironment();await tick();await tick();
- loaded.released=mb();loaded.survivors=weak.map(r=>r.visit+':'+['prepared','visibility','streaming','owner','root','ground','floor','navigation','grid','horse'].filter(k=>r[k]?.deref()).join(','));log.push(loaded);say(JSON.stringify(loaded));
+ loaded.released={...mb(),liveRetained:liveTextures()};loaded.survivors=weak.map(r=>r.visit+':'+['prepared','visibility','streaming','owner','root','ground','floor','navigation','grid','horse'].filter(k=>r[k]?.deref()).join(','));log.push(loaded);say(JSON.stringify(loaded));
 }
 if(snapshot){globalThis.__probeTargets=weak.slice(0,-1).filter(r=>!process.env.PROBE_TARGET_MAP||r.map===process.env.PROBE_TARGET_MAP).map(r=>r[process.env.PROBE_TARGET??'prepared']?.deref()).filter(Boolean);say('targets',globalThis.__probeTargets.length);for(const t of globalThis.__probeTargets)t.__LEAK_PROBE_MARK__='leak-probe-mark';globalThis.__probeTargets=null;await tick();await tick();globalThis.gc();say('snapshot',v8.writeHeapSnapshot(snapshot));}
 if(world.nextMapPrefetch){world.nextMapPrefetch.cancel();await tick();globalThis.gc();await tick();globalThis.gc();say('staged containers ever',stagedWeak.length,'still alive after the last release',stagedWeak.filter(ref=>ref.deref()).length,'(the last map was released; none should remain)');}

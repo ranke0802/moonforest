@@ -7,3 +7,24 @@ test('game runtime stages a group, honors rewards, persists permanent kills, and
  class Population{constructor(options){this.options=options;this.entries=[];instance=this;}setPaused(){}update(){}diagnostics(){return {entries:this.entries.length};}async spawn(_id,context){const record={state:'active',flags:{death:false},spawnContext:context,gone:false};const encounter={active:true,actor:{position:context.position},radius:.34};record.adapter={id:'mock-'+(++serial),encounter,reveal(){battle.encounters.push(encounter);return true;},snapshot:()=>({corpseGone:record.gone})};this.entries.push(record);return record;}observe(){for(const r of this.entries)if(r.kill&&!r.flags.death){r.flags.death=true;this.options.onDeath(r);}}recycle(record){record.state='dormant';battle.encounters=battle.encounters.filter(x=>x!==record.adapter.encounter);}leaveMap(){for(const r of this.entries)this.recycle(r);this.entries=[];}dispose(){this.leaveMap();}}
  const runtime=createAuthoredMonsterRuntime({world,battle,getPlayer:()=>player,getState:()=>state,storage,Factory,Population,onDefeat:(event,config)=>defeats.push([event.actorId,config.rewardEnabled])});const doc=emptyMonsterSpawns();doc.maps.village=[row('a',{respawn:false,rewardEnabled:false}),row('b',{respawn:false})];runtime.replace(doc);runtime.beforeBattle(0,player);await tick();assert.equal(battle.encounters.length,2);callbacks.onDefeat({actorId:instance.entries[0].adapter.id});assert.deepEqual(defeats[0],[instance.entries[0].adapter.id,false]);instance.entries[0].kill=true;instance.entries[0].gone=true;runtime.afterBattle(player);assert.equal(JSON.parse(memory.get('moonforest-monster-spawn-deaths-v1')).village[0],'a');instance.entries[1].kill=true;instance.entries[1].gone=true;runtime.afterBattle(player);assert.equal(runtime.inspect().groups[0].state,'complete');runtime.leaveMap();runtime.beforeBattle(0,player);await tick();assert.equal(battle.encounters.length,0);runtime.dispose();
 });
+
+test('0.3 releases off-map held species on map departure and title return, while keeping same-map species warm',async()=>{
+ const world={mapId:'great-plains',gameplayV03:true,terrain:{heightAt:()=>0},navigation:{free:()=>true}},battle={encounters:[]},player={position:new Vector3(0,0,0)},state={ready:true,dead:false,paused:false};
+ const held=new Map(),released=[];
+ const Factory=()=>{const f=()=>{};f.retain=def=>{const id=def.actorDefinitionId;held.set(id,(held.get(id)??0)+1);return {ready:Promise.resolve(),release(){released.push(id);held.delete(id);}};};f.dispose=()=>{};return f;};
+ class EmptyPop{setPaused(){}update(){}observe(){}recycle(){}leaveMap(){}dispose(){}diagnostics(){return {entries:0};}}
+ const doc=emptyMonsterSpawns();
+ doc.maps['great-plains']=[row('w1',{definitionId:'alpha-wolf.r8',groupId:'g1'}),row('b1',{definitionId:'guardian-bear.standard',groupId:'g2'})];
+ const runtime=createAuthoredMonsterRuntime({world,battle,getPlayer:()=>player,getState:()=>state,storage:{getItem:()=>null,setItem(){}},defaultDocument:doc,defaultRevision:'r-test',Factory,Population:EmptyPop});
+ await runtime.preload();
+ assert.deepEqual([...held.keys()].sort(),['alpha-wolf.r8','guardian-bear.standard']);
+ runtime.leaveMap('great-plains');
+ assert.equal(held.size,2);assert.equal(released.length,0);
+ runtime.leaveMap('village');
+ assert.equal(held.size,0);assert.deepEqual(released.sort(),['alpha-wolf.r8','guardian-bear.standard']);
+ world.mapId='great-plains';await runtime.preload();
+ assert.equal(held.size,2);
+ runtime.deactivate();
+ assert.equal(held.size,0);
+ runtime.dispose();
+});

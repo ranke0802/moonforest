@@ -7,6 +7,7 @@
 // The returned asset has the fields the toon and outline helpers use
 // (meshes, skeletons, animationGroups) and disposes everything it loaded.
 import {SceneLoader} from '@babylonjs/core';
+import {compactRetainedTextureBuffer} from '../texture-memory.js';
 
 export async function loadOwnedModel(scene,url,{signal}={}){
  const href=url.href,base=href.slice(0,href.lastIndexOf('/')+1),file=href.slice(href.lastIndexOf('/')+1);
@@ -25,7 +26,7 @@ export async function loadOwnedModel(scene,url,{signal}={}){
  const own=material=>{
   if(!material||materials.has(material))return;materials.add(material);
   for(const sub of material.subMaterials??[])own(sub);
-  for(const texture of material.getActiveTextures?.()??[])textures.add(texture);
+  for(const texture of material.getActiveTextures?.()??[]){compactRetainedTextureBuffer(texture);textures.add(texture);}
  };
  for(const mesh of meshes)own(mesh.material);
  let disposed=false;
