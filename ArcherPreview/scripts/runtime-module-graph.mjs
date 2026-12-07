@@ -13,6 +13,32 @@ export function verifyRuntimeModuleGraph(output){
       if(internal(ref)&&!chunks.has(resolved))throw new Error(`Missing runtime chunk ${resolved} imported by ${name}`);
     }
   }
+  // Reject static chunk import cycles: circular static imports between chunks
+  // evaluate dependencies before top-level bindings initialize (e.g. undefined
+  // JSON/module exports at boot, 2026-12-07 68fe9a8f).
+  {
+    let nextIndex=0;
+    const indices=new Map(),lowlink=new Map(),onStack=new Set(),stack=[];
+    const visitScc=name=>{
+      indices.set(name,nextIndex);lowlink.set(name,nextIndex);nextIndex++;
+      stack.push(name);onStack.add(name);
+      const chunk=chunks.get(name);
+      for(const ref of chunk?.imports??[]){
+        const resolved=target(name,ref);
+        if(!chunks.has(resolved))continue;
+        if(!indices.has(resolved)){visitScc(resolved);lowlink.set(name,Math.min(lowlink.get(name),lowlink.get(resolved)));}
+        else if(onStack.has(resolved))lowlink.set(name,Math.min(lowlink.get(name),indices.get(resolved)));
+      }
+      if(lowlink.get(name)===indices.get(name)){
+        const scc=[];let member;
+        do{member=stack.pop();onStack.delete(member);scc.push(member);}while(member!==name);
+        if(scc.length>1||(scc.length===1&&(chunk?.imports??[]).some(ref=>target(name,ref)===name))){
+          throw new Error(`Circular static chunk import detected: ${scc.reverse().join(' -> ')}`);
+        }
+      }
+    };
+    for(const name of chunks.keys())if(!indices.has(name))visitScc(name);
+  }
   const closure=entry=>{
     const seen=new Set(),visit=name=>{if(seen.has(name))return;seen.add(name);const chunk=chunks.get(name);if(chunk)for(const ref of chunk.imports)visit(target(name,ref));};
     visit(entry);return [...seen].map(name=>chunks.get(name)).filter(Boolean);

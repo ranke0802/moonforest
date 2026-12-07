@@ -17,9 +17,11 @@ import {BABYLON_CODE_SPLITTING_GROUPS} from '../vite.config.js';
 const EDITION_CODE_SPLITTING_GROUPS=[
  ...BABYLON_CODE_SPLITTING_GROUPS,
  // 0.3 edition only has moonforest-0.3.html + moonforest-shell.html: keep the
- // shell's tiny game-viewport helper isolated while collapsing the ~70 shared
- // initial src/*.js micro-chunks into one game-core request.
- {name:'game-core',test:id=>/[\\/]src[\\/].*\.js$/.test(id)&&!/[\\/]src[\\/](?:main\.js|v03[\\/]game-viewport\.js)$/.test(id),tags:['$initial'],priority:8,includeDependenciesRecursively:false,entriesAware:false},
+ // shell's tiny game-viewport helper and Vite virtual modules isolated while
+ // collapsing all initial game code + JSON dependencies into one acyclic
+ // game-core chunk (includeDependenciesRecursively:true prevents circular
+ // moonforestV3 <-> game-core initialization bugs like 68fe9a8f's Ae.resources).
+ {name:'game-core',test:id=>!id.startsWith('\0')&&!/node_modules[\\/]/.test(id)&&!/\.(?:html|css)(?:\?|$)/i.test(id)&&!/[\\/]src[\\/]v03[\\/]game-viewport\.js$/.test(id),tags:['$initial'],priority:8,includeDependenciesRecursively:true,entriesAware:false},
 ];
 
 const project=resolve(import.meta.dirname,'..');

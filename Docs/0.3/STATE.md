@@ -3,6 +3,14 @@
 > **2026-12-04 인계:** 폴리싱·최적화·전투 손맛 1차 구현 전체 변경사항과 검증 결과, 사용자 확정 아트 방향("다크 판타지 서사 + 귀여운 매력 유지")은 `Docs/0.3/CHECKLIST-2026-12-04-POLISH-OPT.md`를 확인한다.
 > **2026-12-02 인계:** 새 세션은 `Docs/0.3/HANDOFF-2026-12-02-OPUS-TO-FABLE.md`부터 읽는다. 페이블이 맡을 작업 5건, 0038 배포 판단, 매 프레임 할당 수정 진행 상황, 오늘 체크리스트 링크가 있다.
 
+## 2026-12-07 밤 4 · `68fe9a8f` 부팅 크래시(`Ae.resources` 순환 청크) 긴급 복구 및 영구 순환 가드 추가 (Neon)
+
+- **원인(아이폰 `68fe9a8f` 실기기 캡처 재현)**: `build-moonforest-edition.mjs`의 `game-core` 그룹이 `includeDependenciesRecursively:false` + `\.js$` 필터로 묶이면서 `portraits.json`(`Ae`)이 `moonforestV3`에 남고 `portraits.js`가 `game-core`로 들어가 `moonforestV3 ↔ game-core` 2-청크 정적 순환이 발생 → 모듈 평가 시점 `Ae.resources`가 `undefined`로 크래시.
+- **수정**:
+  1. `scripts/build-moonforest-edition.mjs`: `game-core`를 `includeDependenciesRecursively:true`로 변경하고 `\0` 가상 모듈·`node_modules`·`.html`/`.css`·`v03/game-viewport.js`만 제외 → `moonforestV3 ↔ game-core` 순환 **0건**, `moonforestV3` 초기 JS가 **11개 → 5개**(부팅 총 JS **24개**), `moonforestShell`은 `1.1 kB`(2파일) 그대로 유지.
+  2. `scripts/runtime-module-graph.mjs`·`tests/runtime-module-graph.test.js`: Tarjan SCC 기반 **정적 청크 순환 import 검사**를 `verifyRuntimeModuleGraph`에 영구 추가해 향후 어떤 번들 설정 변경도 순환 청크가 있으면 빌드 단계에서 즉시 차단.
+- **검증**: 0.3·0.1+스튜디오 2종 빌드 모두 새 순환 가드 포함 `verifyRuntimeModuleGraph` PASS(순환 0건), Node 스모크 평가에서 `game-core` 최상위 초기화 통과, `runtime-module-graph`·`release-deployment`·`source-provenance`·`stage-pages` 15/15 PASS. (실기기 재접속 검수 필요.)
+
 ## 2026-12-07 밤 3 · 아이폰 14 프로 실측 판독 + 전 기기(아이폰·갤럭시·PC) 청크 통합·1.38 MB 부팅 절감·적응형 Lv 1 방어 (Neon)
 
 **이번 배포본(2026-12-07 22:28, 패치 전 아이폰 14 프로 실측 4건 판독 및 전 기기 공통 병목 일괄 개선).**
