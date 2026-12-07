@@ -337,18 +337,17 @@ function applyAdaptiveShadows(){
   world.detailCullRange=guard.detailRange??0;
   if(!lighting)return;
   const restore=qualityRestore.value;
-  lighting.shadowStaticOnly=guard.shadowStaticOnly===true;
-  lighting.actorShadowRange=guard.shadowStaticOnly===true?0:(restore.farActorShadows&&!guard.forceActorShadowRange?Infinity:guard.actorShadowRange??32);
+  lighting.actorShadowRange=restore.farActorShadows&&!guard.forceActorShadowRange?Infinity:guard.actorShadowRange??32;
   lighting.setAdaptiveShadowFrustum?.(guard.shadowFrustum);
   if(world.gameplayV03&&world.villageVisibility?.setShadowBudget){
-    const frustum=lighting.key?.shadowFrustumSize??lighting.baseShadowFrustum??48;
-    const baseRange=world.touchDevice?22:30,baseLimit=world.touchDevice?28:56;
-    const range=guard.shadowFrustum?Math.min(baseRange,Math.max(16,Math.round(frustum*.45))):baseRange;
+    const frustum=lighting.key?.shadowFrustumSize??lighting.baseShadowFrustum??56;
+    const baseRange=world.touchDevice?26:32,baseLimit=world.touchDevice?34:56;
+    const range=guard.shadowFrustum?Math.min(baseRange,Math.max(18,Math.round(frustum*.46))):baseRange;
     const limit=guard.shadowLimit?Math.min(baseLimit,guard.shadowLimit):baseLimit;
     world.villageVisibility.setShadowBudget({range,limit,majorOnly:guard.shadowMajorOnly===true});
   }
   const map=lighting.shadows?.getShadowMap?.();
-  if(map)map.refreshRate=restore.steadyShadows&&!guard.shadowStaticOnly?1:guard.shadowRefresh??1;
+  if(map)map.refreshRate=restore.steadyShadows?1:guard.shadowRefresh??1;
   lighting.setSceneShadows(!!lighting.shadowsActive&&guard.shadows);
 }
 function applyAdaptivePerformance(){try{globalThis.localStorage?.setItem(ADAPTIVE_LEVEL_KEY,String(adaptivePerformance.level));}catch{/* storage optional */}applyRenderQuality();if(world){applyPlainsViewDistance(world,effectivePlainsView(plainsViewDistanceControl.value));applyAdaptiveRange(world,adaptivePerformance.settings.rangeScale);world.detailCullRange=adaptivePerformance.settings.detailRange??0;}applyAdaptiveShadows();}
@@ -359,7 +358,7 @@ let jumpPose=null,jumpSurfaces=null,footDust=null;const jumpBefore=new Vector3()
 // render() scratch: positions before a move (read by the constraint calls only) and the run step.
 const recoilBefore=new Vector3(),rollBefore=new Vector3(),moveBefore=new Vector3(),moveForward=new Vector3(),moveRight=new Vector3(),moveDirection=new Vector3(),moveStep=new Vector3();
 const frameMovement={x:0,y:0,run:false,alive:true,worldX:0,worldZ:0};const NO_DIRECTION=Object.freeze({x:0,z:0});
-const actorShadowState={player:null,playerVisible:true,horse:null,encounters:null,forEachNpc:null,lighting:null,terrain:null};
+const actorShadowState={player:null,playerVisible:true,horse:null,encounters:null,forEachNpc:null,sceneryRecords:null,lighting:null,terrain:null};
 // Existing action sounds (no new audio): the push, the roll, the landing; the plunge drop swings.
 const jumpEffects={
   onTakeoff(){audio.play('jump',{position:actor.position,volume:.5});},
@@ -614,8 +613,10 @@ function syncPhoneSharpen(){
   const camera=world?.camera;if(!engine||!camera||camera.isDisposed?.())return;
   const native=globalThis.devicePixelRatio||1,css=Math.max(1,canvas.clientWidth||1),render=engine.getRenderWidth()/css,forced=new URLSearchParams(location.search).get('sharpen'),want=forced==='1'?true:forced==='0'?false:touchDevice&&render<native*.95;
   if(phoneSharpen&&(!want||phoneSharpenCamera!==camera)){try{phoneSharpen.dispose(phoneSharpenCamera);}catch{}phoneSharpen=null;phoneSharpenCamera=null;}
-  if(!want||phoneSharpen)return;
-  try{phoneSharpen=new SharpenPostProcess('phone-sharpen',1,camera,undefined,engine);phoneSharpen.edgeAmount=.32;phoneSharpen.colorAmount=1;phoneSharpen.samples=Math.min(4,engine.getCaps().maxMSAASamples||1);phoneSharpenCamera=camera;}
+  if(!want)return;
+  const targetSamples=Math.min(adaptivePerformance.settings.msaaSamples??4,engine.getCaps().maxMSAASamples||1);
+  if(phoneSharpen){if(phoneSharpen.samples!==targetSamples)phoneSharpen.samples=targetSamples;return;}
+  try{phoneSharpen=new SharpenPostProcess('phone-sharpen',1,camera,undefined,engine);phoneSharpen.edgeAmount=.32;phoneSharpen.colorAmount=1;phoneSharpen.samples=targetSamples;phoneSharpenCamera=camera;}
   catch(error){console.warn('[render] sharpen unavailable',error);phoneSharpen=null;phoneSharpenCamera=null;}
 }
 function applyRenderQuality() {
@@ -1631,7 +1632,7 @@ function render(dt) {
     world.plainsDecor.updateLeaves(dt,actor?.position,exploring);
   }
   if(world.actorContactShadows){
-    actorShadowState.player=actor;actorShadowState.playerVisible=actor?.isEnabled?.()!==false;actorShadowState.horse=world.riding;actorShadowState.encounters=boss?.encounters;actorShadowState.forEachNpc=world.v03?.story?.forEachCastShadow;actorShadowState.lighting=world.lighting;actorShadowState.terrain=world.terrain;
+    actorShadowState.player=actor;actorShadowState.playerVisible=actor?.isEnabled?.()!==false;actorShadowState.horse=world.riding;actorShadowState.encounters=boss?.encounters;actorShadowState.forEachNpc=world.v03?.story?.forEachCastShadow;actorShadowState.sceneryRecords=world.villageVisibility?.records??null;actorShadowState.lighting=world.lighting;actorShadowState.terrain=world.terrain;
     world.actorContactShadows.update(actorShadowState);
   }
   try{world.v03?.beforeRender?.();world.scene.render(!world.caveCamera?.applied);}finally{world.v03?.afterRender?.();}
@@ -2067,11 +2068,11 @@ try {
     contextRecovery=createContextRecovery(engine,{
       restoreReady:world.gameplayV03?()=>!engine._contextWasLost&&!engine._gl?.isContextLost?.()&&villageContextRestoreError(world.scene)===null:null,
       onLost:()=>{inputWasSuspended=input.suspended===true;input.setSuspended(true);cancelAttackInput();frameDiagnostics.suspend();notice.show();syncPlayback();},
-      onRestored:()=>{const toolRecovery=world.toolRecovery;world.toolRecovery=null;const toolRestored=toolRecovery?.recover()===true;if(!toolRestored)input.setSuspended((!toolRecovery&&inputWasSuspended)||cinematicAuthoringPreview||!!world.gameExited);notice.hide();restorePlayback();},
+      onRestored:()=>{const toolRecovery=world.toolRecovery;world.toolRecovery=null;const toolRestored=toolRecovery?.recover()===true;if(!toolRestored)input.setSuspended((!toolRecovery&&inputWasSuspended)||cinematicAuthoringPreview||!!world.gameExited);notice.hide();if(world?.mapId)minimap.invalidate(world,{all:true}).catch(error=>console.warn('[Minimap]',error));restorePlayback();},
       onTimeout:()=>{input.setSuspended(true);syncPlayback();notice.fail();},
     });
     world.scene.onDisposeObservable.addOnce(()=>{contextRecovery.dispose();notice.dispose();});
-  }else engine.onContextRestoredObservable.add(()=>{if(world.toolRecovery){world.toolRecovery.recover();world.toolRecovery=null;}restorePlayback();});
+  }else engine.onContextRestoredObservable.add(()=>{if(world.toolRecovery){world.toolRecovery.recover();world.toolRecovery=null;}if(world?.mapId)minimap.invalidate(world,{all:true}).catch(error=>console.warn('[Minimap]',error));restorePlayback();});
   syncPlayback();
   if(versionRoute.edition&&!versionRoute.worldRevision){
     const pageZoom=world.pageZoom=observePageZoom(window);
@@ -2446,6 +2447,7 @@ try {
         ridingAllowed:(onArrival=false)=>!!(ready&&!loadingAsset&&world.v03?.playing&&(onArrival||
           !mapTransition?.busy&&!world.v03.blocksGame&&!world.v03.story?.sceneActive&&!input.suspended&&!controller?.captured&&!controller?.groggy))});
       boss.combat.onPlayerDamaged=world.riding.playerDamaged;
+      world.hudRaster?.refresh();
       world.scene.onDisposeObservable.addOnce(()=>world.riding.dispose());
     }
     // getState() refills one object (boot.js reads each call at once; its frame state is its own copy).

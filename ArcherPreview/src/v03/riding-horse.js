@@ -35,6 +35,33 @@ function keepRenderedMountPrograms(saddle,horseRoot){
 }
 
 const OWNED = 'v03:stable:horse';
+// Pre-decode the riding HUD strips once the riding module loads so lazy CSS
+// background fetches never fail silently on mobile or drop after a GPU reset.
+const RIDE_SPRITE_URLS = Object.freeze({
+  toggle: new URL('./art/menu-press-ride-1x4.png', import.meta.url).href,
+  combat: new URL('./art/combat-press-ride-2x4.png', import.meta.url).href,
+});
+function warmRideSpriteArt(doc, onBlob) {
+  const Img = doc?.defaultView?.Image;
+  if (typeof Img !== 'function') return;
+  for (const [kind, url] of Object.entries(RIDE_SPRITE_URLS)) {
+    const img = new Img();
+    img.decoding = 'async';
+    img.onload = () => { img.decode?.().catch(() => {}); };
+    img.onerror = () => {
+      if (typeof globalThis.fetch !== 'function' || typeof URL?.createObjectURL !== 'function') return;
+      void globalThis.fetch(url, { cache: 'reload' }).then(r => (r.ok ? r.blob() : null)).then(blob => {
+        if (!blob) return;
+        const objectUrl = URL.createObjectURL(blob);
+        onBlob(kind, objectUrl);
+        const retry = new Img();
+        retry.src = objectUrl;
+        retry.decode?.().catch(() => {});
+      }).catch(() => {});
+    };
+    img.src = url;
+  }
+}
 // The first mount teaches the controls once per record (2026-11-30, user: every mount repeated it,
 // joined in one line). Later mounts and every dismount say nothing: the screen shows them.
 const TAUGHT = 'v03:stable:taught';
@@ -78,11 +105,36 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
   // A URL-only comparison: no horse load, listeners or reads/writes to the player's save.
   if(!enabled){
     const noop=()=>{};
-    return {owned:false,offer:()=>false,reload:noop,leave:noop,beginTravel:noop,finishTravel:noop,updateAvailability:noop,afterMove:noop,active:false,
+    return {owned:false,root:null,offer:()=>false,reload:noop,leave:noop,beginTravel:noop,finishTravel:noop,updateAvailability:noop,afterMove:noop,active:false,
       inspect:()=>({state:'disabled',mounts:0,gait:null}),dispose:noop};
   }
   const doc = root.ownerDocument;
   const controls = createRidingControls(root, toggle);
+  const spriteBlobs = new Map();
+  let spriteFallbackStyle = null, disposed = false;
+  const applySpriteFallback = (kind, objectUrl) => {
+    if (disposed) { URL.revokeObjectURL(objectUrl); return; }
+    const prev = spriteBlobs.get(kind);
+    if (prev) URL.revokeObjectURL(prev);
+    spriteBlobs.set(kind, objectUrl);
+    if (!spriteFallbackStyle && doc?.head) {
+      spriteFallbackStyle = doc.createElement('style');
+      spriteFallbackStyle.dataset.v03RideFallback = '1';
+      doc.head.append(spriteFallbackStyle);
+    }
+    if (spriteFallbackStyle) {
+      const toggleUrl = spriteBlobs.get('toggle');
+      const combatUrl = spriteBlobs.get('combat');
+      spriteFallbackStyle.textContent =
+        (toggleUrl ? `#app[data-raster-hud] .top-actions .v03-ride-toggle>.hud-v1-ride{background-image:url("${toggleUrl}");}\n` : '') +
+        (combatUrl ? `#app[data-v03-riding=mounted] :is(#attack-button,#guard-button)>.hud-v1-sprite{background-image:url("${combatUrl}");}\n` : '');
+    }
+  };
+  warmRideSpriteArt(doc, applySpriteFallback);
+  const spriteEngine = world?.scene?.getEngine?.();
+  const spriteRestoreObserver = spriteEngine?.onContextRestoredObservable?.add(() => {
+    if (!disposed) warmRideSpriteArt(doc, applySpriteFallback);
+  }) ?? null;
   const sounds=audio?createRidingAudio(audio):null;
   let owned = false, horse = null, active = false, generation = 0, rig = null, lift = null, rider = null;
   const wardrobe=createRidingWardrobe({world,storage,owned:()=>owned,fieldHorse:()=>horse,canBorrow:()=>active&&!travellingTo,makeHorse});
@@ -498,13 +550,13 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
   }
   doc.addEventListener('keydown',hotkey);
   reload();
-  return { get owned(){return owned;}, wardrobe, offer, reload, leave, dismount, playerDamaged, playerCaptured, beginTravel, finishTravel, updateAvailability, afterMove, startGallop, stopGallop, steerGallop, travelSpeed, setRunHeld, get active(){return active&&!travellingTo;},
+  return { get owned(){return owned;}, get root(){return horse?.root??null;}, wardrobe, offer, reload, leave, dismount, playerDamaged, playerCaptured, beginTravel, finishTravel, updateAvailability, afterMove, startGallop, stopGallop, steerGallop, travelSpeed, setRunHeld, get active(){return active&&!travellingTo;},
     // The gallop charge is under way (story.js blockBodies: it rams monsters instead of stopping at them).
     get galloping(){return gallopRemaining>0;},get locksRider(){return locksRider()&&!travellingTo;},
     // A bound rider may have no visible weapons. Null means the field pose is already on foot.
     get riderEquipment(){return rider?hiddenArms:null;},
     get blocksFirstPerson(){return phase!=='on-foot'&&phase!=='departing'&&phase!=='falling';},
     inspect:()=>({state:travellingTo?'travelling':phase,mounts,gait:clip||null,...(gallopRemaining>0?{galloping:true}:{}),...(runHeld?{running:true}:{}),...(rams?{rams}:{})}),
-    dispose(){leave(false);sounds?.dispose();doc.removeEventListener('keydown',hotkey);controls.dispose();}
+    dispose(){disposed=true;if(spriteRestoreObserver)spriteEngine?.onContextRestoredObservable?.remove(spriteRestoreObserver);spriteFallbackStyle?.remove();spriteFallbackStyle=null;for(const u of spriteBlobs.values())URL.revokeObjectURL(u);spriteBlobs.clear();leave(false);sounds?.dispose();doc.removeEventListener('keydown',hotkey);controls.dispose();}
   };
 }

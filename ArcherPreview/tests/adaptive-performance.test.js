@@ -59,12 +59,12 @@ test('a sustained slowdown reaches the extra levels; ordinary misses do not; rec
  for(let i=0;i<4;i++){run(guard,30,2);clock+=2000;}
  assert.equal(guard.level,ADAPTIVE_NORMAL_LAST,'8 s at 33 fps is not yet sustained');
  run(guard,30,2.2);clock+=2200;assert.equal(guard.level,ADAPTIVE_NORMAL_LAST+1);
- assert.equal(guard.settings.forceActorShadowRange,true);assert.equal(guard.settings.viewCap,1.4);assert.equal(guard.settings.shadows,true);
+ assert.equal(guard.settings.forceActorShadowRange,true);assert.equal(guard.settings.viewCap,1.4);assert.equal(guard.settings.shadows,true);assert.equal(guard.settings.msaaSamples,2,'sustained thermal emergency halves MSAA');
  for(let i=0;i<6;i++){run(guard,30,2);clock+=2000;}
- assert.equal(guard.level,ADAPTIVE_NORMAL_LAST+2);assert.equal(guard.settings.shadows,true,'the last level preserves static/baked shadows instead of turning shadows off');
- assert.equal(guard.settings.shadowStaticOnly,true,'the last level hands animated actor shadows to lightweight contact shadows');
- assert.equal(guard.settings.actorShadowRange,0);assert.equal(guard.settings.shadowRefresh,4);
- assert.ok(ADAPTIVE_LEVELS.every(level=>level.shadows===true),'no adaptive level ever disables shadows completely');
+ assert.equal(guard.level,ADAPTIVE_NORMAL_LAST+2);assert.equal(guard.settings.shadows,false,'the deepest thermal level drops 9-tap PCF + shadow FBO passes');
+ assert.equal(guard.settings.contactShadows,true,'the deepest thermal level switches to 1-draw-call ThinInstance contact shadows');
+ assert.equal(guard.settings.msaaSamples,2);
+ assert.ok(ADAPTIVE_LEVELS.slice(0,ADAPTIVE_NORMAL_LAST+1).every(level=>level.shadows===true&&level.msaaSamples===4),'normal levels keep full real-time shadows and 4x MSAA');
  for(let i=0;i<12;i++){run(guard,18,2);clock+=2000;}
  assert.equal(guard.level,ADAPTIVE_NORMAL_LAST+1,'55 fps for 20 s leaves the last level');
  const history=guard.inspect().history;assert.ok(history.length>=3&&history.length<=20);

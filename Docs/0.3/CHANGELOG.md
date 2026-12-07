@@ -1,5 +1,12 @@
 # 0.3 변경 기록
 
+## 2026-12-08 새벽 3 · S23·아이폰 R4 실측 전면 복구 (그림자 재설계 · 비상 2× MSAA · Context Lost 복구 · 말 아이콘/그림자 · 마부 M06 시점 변경) (Neon)
+
+- **그림자 전면 재설계 + 비상 2× MSAA**(`village-toon.js`·`village-ground.js`·`village-streamed-environment.js`·`v03/destruction-world.js`·`scene-lighting.js`·`village-visibility.js`·`actor-contact-shadows.js`·`adaptive-performance.js`·`main.js`, `baked-ground-shadow.js` 제거): 상시 바닥 타원 얼룩 제거, 0.3 모바일 기본 56m 프러스텀·3m 정적 스텝으로 원본 실시간 그림자 복원; `actor-contact-shadows.js`를 단일 `ThinInstance`(1 Draw Call, Lv 0~5 완전 OFF, Lv 6 `shadows:false`에서만 말·액터·주변 28m 주요 풍경 접지)로 재작성; 비상단계 Lv 5~6 `phoneSharpen`·`npc-interior-ink` `2× MSAA` 자동 절감.
+- **WebGL Context Lost 3대 결함 복구**(`v03/quest-markers.js`·`v03/guide-wisp.js`·`dot-minimap.js`·`village-instancing.js`·`static-shadow-cache.js`·`main.js`): Context Restored 시 퀘스트 마크/길잡이 빛 `DynamicTexture` 재그리기, `DotMinimap.invalidate(world, {all:true})` 전 맵 오프스크린 2D 캔버스 재베이크, 인스턴싱/정적 그림자 캐시 죽은 GL VAO 딕셔너리 초기화.
+- **말 그림자 & 말 아이콘/탑승 버튼 복구**(`v03/riding-horse.js`·`v03/riding-horse.css`·`main.js`): `riding-horse.js` `root` getter 노출, `menu-press-ride-1x4.png`·`combat-press-ride-2x4.png` 사전 디코드·실패 시 `cache:'reload'` blob 복구·Context Restored 재워밍업, `createRidingHorse()` 직후 `hudRaster.refresh()` 호출, `background-repeat: no-repeat` 명시.
+- **마부 우두머리 늑대 퀘스트(`M06`) 시점 변경**(`v03/quests.js`·`v03/errands.js`·`v03/story.js`·`v03/data/chapter1.js`·`v03/locales/{en,ja,vi,zh}.js`·`src/generated/*`): `hasReached()`·`afterStep:'M04/bear'` 추가로 제프리에게 곰 퀘스트를 받아 대평원으로 나가는 즉시 마부에게 `M06` 수락 가능, 5개 언어 `driver-alpha` 첫 문장 동기화. (실기기 FPS·화면 검수 필요.)
+
 ## 2026-12-08 새벽 2 · `7dfed501` Top-Level `await` 데드락 긴급 수정 및 영구 TLA 가드 추가 (Neon)
 
 - **로고 후 검은 화면 영구 멈춤 해소**(`scripts/build-moonforest-edition.mjs`): `game-core`에서 `src/main.js`를 제외(`includeDependenciesRecursively:true` 유지)해 `game-core ↔ v03` Top-Level `await` 데드락 제거(`importersOfMain: []`, `v03` 실평가 22ms 통과, 부팅 총 JS 24개 유지).

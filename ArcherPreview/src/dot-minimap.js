@@ -90,6 +90,6 @@ export class DotMinimap{
   }
  }
  hide(){this.generation++;if(this.element)this.element.hidden=true;this.static=null;}
- invalidate(world){this.cache.delete(world.mapId);this.cacheRevisions.delete(world.mapId);return this.setWorld(world);}
+ invalidate(world,{all=false}={}){if(all){this.cache.clear();this.cacheRevisions.clear();}else{this.cache.delete(world.mapId);this.cacheRevisions.delete(world.mapId);}return this.setWorld(world);}
  dispose(){this.hide();this.cache.clear();this.cacheRevisions.clear();this.ctx=null;}
 }

@@ -44,15 +44,23 @@ export function staticShadowCacheAllowed(engine,device={}){
 // changes) drops ours too. Released when the mesh is disposed.
 // Lifetime: the WeakMap entry and the GL objects live as long as the mesh.
 export function isolateCachedVertexArrays(generator){
-  const engine=generator.getLight().getScene().getEngine(),own=new WeakMap();
+  const engine=generator.getLight().getScene().getEngine(),own=new WeakMap(),entries=new Set();
   const release=vaos=>{for(const key in vaos)engine.releaseVertexArrayObject(vaos[key]);};
+  const restoreObserver=engine.onContextRestoredObservable?.add(()=>{
+    // Old GL VAO handles are invalid after WebGL context loss; drop them without calling glDeleteVertexArrays.
+    for(const entry of entries)entry.vaos={};
+  });
+  generator.getLight().getScene().onDisposeObservable.addOnce(()=>{
+    if(restoreObserver)engine.onContextRestoredObservable?.remove(restoreObserver);
+    entries.clear();
+  });
   const swapIn=mesh=>{
     const storage=mesh?._userInstancedBuffersStorage;
     if(!storage||storage.vertexArrayObjects===undefined||mesh._instanceDataStorage?.useMonoDataStorageRenderPass!==false)return null;
     let entry=own.get(storage);
     if(!entry){
-      entry={storage,vaos:{},live:storage.vertexArrayObjects};own.set(storage,entry);
-      mesh.onDisposeObservable.addOnce(()=>{release(entry.vaos);entry.vaos={};});
+      entry={storage,vaos:{},live:storage.vertexArrayObjects};own.set(storage,entry);entries.add(entry);
+      mesh.onDisposeObservable.addOnce(()=>{entries.delete(entry);release(entry.vaos);entry.vaos={};});
     }else if(entry.live!==storage.vertexArrayObjects){release(entry.vaos);entry.vaos={};}
     entry.live=storage.vertexArrayObjects;storage.vertexArrayObjects=entry.vaos;
     return entry;
@@ -146,11 +154,13 @@ export function installStaticShadowCache(lighting,{decorate}={}){
     depth.depthFunc=depthFunction??515;depth.depthMask=depthWrite;
     renderer.restoreStates();state.copies++;
   });
+  const restoreCache=engine.onContextRestoredObservable?.add(()=>{state.dirty=true;});
   state.invalidate=()=>{state.dirty=true;};
   // Map replaced (SceneLighting.releaseRenderLists): forget the last casters; the next draw redoes the cache.
   state.releaseLists=()=>{forget();releaseCachedRenderLists(map);};
   state.dispose=()=>{
     scene.onBeforeRenderTargetsRenderObservable.remove(before);mainMap.onClearObservable.remove(clear);
+    if(restoreCache)engine.onContextRestoredObservable?.remove(restoreCache);
     copy.dispose();renderer.dispose();cache.dispose();state.active=false;
   };
   scene.onDisposeObservable.addOnce(()=>state.dispose());

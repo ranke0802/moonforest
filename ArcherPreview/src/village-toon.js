@@ -15,7 +15,7 @@ export function villageDistanceCoverage(distance,fogStart=65,fogEnd=80,enabled=t
 // Keep glTF's correct sRGB decoding and Babylon's shadow/instance support.
 // Replace the lighting result with painted color and three bright diffuse bands.
 export class VillageToonShade extends MaterialPluginBase {
-  constructor(material,lighting,{ground=false,bakedShadow=false}={}){super(material,'MoonforestVillageToon',310,{MOONFOREST_VILLAGE_TOON:true,MOONFOREST_VILLAGE_GROUND_SHADE:ground,MOONFOREST_BAKED_GROUND_SHADOW:bakedShadow},true,false);this.doNotSerialize=true;this.lighting=lighting;this.registerForExtraEvents=true;this._enable(true);}
+  constructor(material,lighting,{ground=false}={}){super(material,'MoonforestVillageToon',310,{MOONFOREST_VILLAGE_TOON:true,MOONFOREST_VILLAGE_GROUND_SHADE:ground},true,false);this.doNotSerialize=true;this.lighting=lighting;this.registerForExtraEvents=true;this._enable(true);}
   getClassName(){return 'MoonforestVillageToonShade';}
   getUniforms(){return {ubo:[{name:'villageSun',size:4,type:'vec4'},{name:'villageFarTone',size:4,type:'vec4'},{name:'villageFarClip',size:2,type:'vec2'}],fragment:'uniform vec4 villageSun;uniform vec4 villageFarTone;uniform vec2 villageFarClip;'};}
   bindForSubMesh(buffer){const {direction,shadowsActive}=this.lighting;buffer.updateFloat4('villageSun',direction.x,direction.y,direction.z,shadowsActive?1:0);}
@@ -69,69 +69,17 @@ export class VillageToonShade extends MaterialPluginBase {
 // Apply the shadow visibility afterward so the painted floor retains shadows
 // even when that lighting sum saturates; fog and exposure still run normally.
 export class VillageGroundShade extends VillageToonShade {
-  constructor(material,lighting,{bakedShadowTexture=null,bakedShadowSpan=160,bakedShadowStrength=0}={}){
-    super(material,lighting,{ground:true,bakedShadow:!!bakedShadowTexture});
-    this.bakedShadowTexture=bakedShadowTexture;
-    this.bakedShadowSpan=bakedShadowSpan;
-    this.bakedShadowStrength=bakedShadowStrength;
-  }
+  constructor(material,lighting){super(material,lighting,{ground:true});}
   getClassName(){return 'MoonforestVillageGroundShade';}
-  prepareDefines(defines){
-    defines.MOONFOREST_BAKED_GROUND_SHADOW=!!this.bakedShadowTexture;
-  }
-  setBakedShadow(texture,span=160,strength=1){
-    const had=!!this.bakedShadowTexture,has=!!texture;
-    this.bakedShadowTexture=texture??null;
-    this.bakedShadowSpan=span>0?span:160;
-    this.bakedShadowStrength=has?Math.max(0,Math.min(1,strength)):0;
-    if(had!==has)this.markAllDefinesAsDirty();
-  }
-  getUniforms(){
-    const base=super.getUniforms();
-    return {
-      ubo:[...base.ubo,{name:'villageBakedShadowBounds',size:4,type:'vec4'}],
-      fragment:base.fragment+'uniform vec4 villageBakedShadowBounds;',
-    };
-  }
-  getSamplers(samplers){if(this.bakedShadowTexture)samplers.push('villageBakedShadow');}
-  getActiveTextures(textures){if(this.bakedShadowTexture)textures.push(this.bakedShadowTexture);}
-  hasTexture(texture){return !!this.bakedShadowTexture&&texture===this.bakedShadowTexture;}
-  isReadyForSubMesh(){return !this.bakedShadowTexture||(this.bakedShadowTexture.isReady?.()??true);}
-  bindForSubMesh(buffer){
-    super.bindForSubMesh(buffer);
-    if(this.bakedShadowTexture){
-      buffer.setTexture('villageBakedShadow',this.bakedShadowTexture);
-      const s=this.bakedShadowSpan>0?this.bakedShadowSpan:160;
-      buffer.updateFloat4('villageBakedShadowBounds',s*.5,1/s,this.bakedShadowStrength??0,0);
-    }else{
-      buffer.updateFloat4('villageBakedShadowBounds',80,1/160,0,0);
-    }
-  }
   getCustomCode(type){
     if(type!=='fragment')return null;
-    return {
-      CUSTOM_FRAGMENT_DEFINITIONS:`
-        #ifdef MOONFOREST_BAKED_GROUND_SHADOW
-        uniform sampler2D villageBakedShadow;
-        #endif
-      `,
-      CUSTOM_FRAGMENT_BEFORE_FOG:`
-        float villageGroundShadow = 1.0;
-        if (villageSun.w > 0.5 && numLights > 0.0) {
-          villageGroundShadow = clamp(1.0 - numLights * (1.0 - aggShadow), 0.0, 1.0);
-        }
-        #ifdef MOONFOREST_BAKED_GROUND_SHADOW
-        if (villageSun.w > 0.5 && villageBakedShadowBounds.z > 0.001) {
-          vec2 mfBakedUV = (vPositionW.xz + villageBakedShadowBounds.x) * villageBakedShadowBounds.y;
-          if (mfBakedUV.x >= 0.0 && mfBakedUV.x <= 1.0 && mfBakedUV.y >= 0.0 && mfBakedUV.y <= 1.0) {
-            float mfBakedVis = mix(1.0, texture2D(villageBakedShadow, mfBakedUV).r, villageBakedShadowBounds.z);
-            villageGroundShadow = min(villageGroundShadow, mfBakedVis);
-          }
-        }
-        #endif
-        color.rgb *= mix(0.60, 1.0, villageGroundShadow);
-      `,
-    };
+    return {CUSTOM_FRAGMENT_BEFORE_FOG:`
+      float villageGroundShadow = 1.0;
+      if (villageSun.w > 0.5 && numLights > 0.0) {
+        villageGroundShadow = clamp(1.0 - numLights * (1.0 - aggShadow), 0.0, 1.0);
+      }
+      color.rgb *= mix(0.60, 1.0, villageGroundShadow);
+    `};
   }
 }
 

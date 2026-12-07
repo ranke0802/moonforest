@@ -25,9 +25,9 @@ const GLYPHS=Object.freeze({
  '*':['.###.','#...#','....#','...#.','..#..','.....','..#..'],
 });
 export const MARKER_TEXELS=Object.freeze({width:5*DOT+PAD*2,height:7*DOT+PAD*2});
-function glyphMaterial(scene,glyph){
- const {width,height}=MARKER_TEXELS,name=`v03-marker-${GLYPH_NAMES[glyph]}`,rows=GLYPHS[glyph],tone=MARKER_COLORS[glyph];
- const texture=new DynamicTexture(name,{width,height},scene,true),ctx=texture.getContext();
+function drawGlyph(texture,glyph){
+ const {width,height}=MARKER_TEXELS,rows=GLYPHS[glyph],tone=MARKER_COLORS[glyph],ctx=texture.getContext();
+ if(!ctx)return;
  const lit=(c,r)=>rows[r]?.[c]==='#',x=c=>PAD+c*DOT,y=r=>PAD+r*DOT;
  ctx.clearRect(0,0,width,height);
  ctx.fillStyle=OUTLINE;
@@ -37,7 +37,12 @@ function glyphMaterial(scene,glyph){
   if(!lit(c,r-1)){ctx.fillStyle=tone.light;ctx.fillRect(x(c),y(r),DOT,EDGE);}
   if(!lit(c,r+1)){ctx.fillStyle=tone.dark;ctx.fillRect(x(c),y(r)+DOT-EDGE,DOT,EDGE);}
  }
- texture.update(true);texture.hasAlpha=true;texture.wrapU=texture.wrapV=Texture.CLAMP_ADDRESSMODE;
+ texture.update(true);
+}
+function glyphMaterial(scene,glyph){
+ const {width,height}=MARKER_TEXELS,name=`v03-marker-${GLYPH_NAMES[glyph]}`;
+ const texture=new DynamicTexture(name,{width,height},scene,true);
+ drawGlyph(texture,glyph);texture.hasAlpha=true;texture.wrapU=texture.wrapV=Texture.CLAMP_ADDRESSMODE;
  const material=new StandardMaterial(name,scene);
  material.disableLighting=true;material.diffuseTexture=texture;material.useAlphaFromDiffuseTexture=true;material.emissiveColor=Color3.White();
  material.specularColor=Color3.Black();material.backFaceCulling=false;material.fogEnabled=false;material.freeze();
@@ -50,6 +55,16 @@ export const MARKER_NEAR=Object.freeze({full:4.5,hide:1.6});
 export function createQuestMarkers(scene){
  const materials={},marks=new Map(),probes=new Map();
  const material=glyph=>materials[glyph]??=glyphMaterial(scene,glyph);
+ const engine=scene.getEngine?.();
+ const restoreObserver=engine?.onContextRestoredObservable?.add(()=>{
+  for(const glyph in materials){
+   const mat=materials[glyph],tex=mat?.diffuseTexture;
+   if(!mat||!tex)continue;
+   mat.unfreeze();
+   drawGlyph(tex,glyph);
+   mat.freeze();
+  }
+ })??null;
  return {
   // id → glyph ('?' | '!' | null) at a fixed head height.
   set(id,glyph,x,y,z){
@@ -99,6 +114,6 @@ export function createQuestMarkers(scene){
    }catch{/* compiled on first use instead */}
    return meshes.length?prepareModelShaders({meshes},{includeInstanceVariants:false}).then(()=>true,()=>false):Promise.resolve(false);
   },
-  dispose(){this.clear();for(const probe of probes.values())probe.dispose();probes.clear();for(const glyph in materials){materials[glyph].diffuseTexture?.dispose();materials[glyph].dispose();}},
+  dispose(){if(restoreObserver)engine?.onContextRestoredObservable?.remove(restoreObserver);this.clear();for(const probe of probes.values())probe.dispose();probes.clear();for(const glyph in materials){materials[glyph].diffuseTexture?.dispose();materials[glyph].dispose();}},
  };
 }

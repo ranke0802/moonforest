@@ -72,6 +72,16 @@ export function createQuestLog({quests,storage=null,key=STORE_KEY,settle=null}){
   quest,step,
   // Whether the main quest with this id has been completed.
   isDone(id){const index=quests.findIndex(quest=>quest.id===id);return index>=0&&(state.quest>index);},
+  // Whether progress has reached `id` (and optionally `stepId` within it) or passed it.
+  hasReached(id,stepId=null){
+   const index=quests.findIndex(quest=>quest.id===id);
+   if(index<0)return false;
+   if(state.quest>index)return true;
+   if(state.quest<index)return false;
+   if(!stepId)return true;
+   const targetStep=quests[index].steps?.findIndex(row=>row.id===stepId)??-1;
+   return targetStep>=0&&state.step>=targetStep;
+  },
   snapshot:()=>({...state,done:[...state.done]}),
   // Text for the tracker, e.g. "늑대를 물리치기 (1/2)".
   // text: what the step asks right now, when its stage changes it (Elena's fight, elena-fight.js).

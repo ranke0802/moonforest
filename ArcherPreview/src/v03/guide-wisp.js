@@ -8,14 +8,21 @@ import {Color3,Color4} from '@babylonjs/core/Maths/math.color.js';
 import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {Constants} from '@babylonjs/core/Engines/constants.js';
 
-function glowTexture(scene){
- const size=64,texture=new DynamicTexture('v03-guide-glow',{width:size,height:size},scene,false),ctx=texture.getContext();
+function drawGlow(texture){
+ const size=64,ctx=texture.getContext();
+ if(!ctx)return;
  const gradient=ctx.createRadialGradient(size/2,size/2,0,size/2,size/2,size/2);
  gradient.addColorStop(0,'rgba(255,255,255,1)');gradient.addColorStop(.22,'rgba(214,240,255,.85)');gradient.addColorStop(.55,'rgba(150,205,255,.28)');gradient.addColorStop(1,'rgba(120,185,255,0)');
- ctx.clearRect(0,0,size,size);ctx.fillStyle=gradient;ctx.fillRect(0,0,size,size);texture.update(false);texture.hasAlpha=true;return texture;
+ ctx.clearRect(0,0,size,size);ctx.fillStyle=gradient;ctx.fillRect(0,0,size,size);texture.update(false);
+}
+function glowTexture(scene){
+ const size=64,texture=new DynamicTexture('v03-guide-glow',{width:size,height:size},scene,false);
+ drawGlow(texture);texture.hasAlpha=true;return texture;
 }
 export function createGuideWisp(scene){
  const texture=glowTexture(scene);
+ const engine=scene.getEngine?.();
+ const restoreObserver=engine?.onContextRestoredObservable?.add(()=>{drawGlow(texture);})??null;
  const material=new StandardMaterial('v03-guide-core',scene);
  material.disableLighting=true;material.emissiveTexture=texture;material.opacityTexture=texture;material.emissiveColor=new Color3(.82,.93,1);material.diffuseColor=Color3.Black();material.specularColor=Color3.Black();
  material.alphaMode=Constants.ALPHA_ADD;material.backFaceCulling=false;material.fogEnabled=false;material.disableDepthWrite=true;
@@ -49,6 +56,6 @@ export function createGuideWisp(scene){
   // created in the frame the first fight ended: 25-106 ms frames on a phone
   // at the wolf's defeat (performance records, 2026-11-20).
   warm(){try{void material.forceCompilationAsync(core).catch(()=>{});dust.isReady();}catch{/* compiled on first use instead */}},
-  dispose(){if(stopTimer)clearTimeout(stopTimer);dust.dispose(false);core.dispose(false,false);material.dispose(false,false);texture.dispose();},
+  dispose(){if(restoreObserver)engine?.onContextRestoredObservable?.remove(restoreObserver);if(stopTimer)clearTimeout(stopTimer);dust.dispose(false);core.dispose(false,false);material.dispose(false,false);texture.dispose();},
  };
 }

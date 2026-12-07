@@ -56,9 +56,9 @@ export function createErrandLog({errands=[],storage=null,key=STORE_KEY,settle=nu
   active:()=>errands.filter(errand=>state.active[errand.id]),
   // Active errands in the order they were accepted (the quest panel's pages, 2026-11-27).
   accepted:()=>Object.keys(state.active).map(id=>byId.get(id)),
-  // An errand this NPC can offer now (mainDone: id => boolean).
+  // An errand this NPC can offer now (mainDone: id => boolean, optional mainReached: 'M04/bear' => boolean).
   // skip: errands this NPC entry does not take (story.js: no palisade stages at the cave mouth).
-  offerFor(npc,mainDone,skip=null){return errands.find(errand=>errand.giver===npc&&!isActive(errand.id)&&!isFinished(errand.id)&&(!errand.after||mainDone(errand.after))&&(!errand.afterErrand||isFinished(errand.afterErrand))&&!skip?.(errand))??null;},
+  offerFor(npc,mainDone,skip=null,mainReached=null){return errands.find(errand=>errand.giver===npc&&!isActive(errand.id)&&!isFinished(errand.id)&&(errand.afterStep&&mainReached?mainReached(errand.afterStep):(!errand.after||mainDone(errand.after)))&&(!errand.afterErrand||isFinished(errand.afterErrand))&&!skip?.(errand))??null;},
   accept(id){if(!byId.has(id)||isActive(id)||isFinished(id))return false;state.active[id]={step:0,count:0};save();return true;},
   // An old save moved to the 11/27 line (quest-migration.js): the errand that took over a
   // main quest takes its state, once. 'finished', or {step,count} if not yet taken or done.

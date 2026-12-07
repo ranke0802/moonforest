@@ -3,6 +3,27 @@
 > **2026-12-04 인계:** 폴리싱·최적화·전투 손맛 1차 구현 전체 변경사항과 검증 결과, 사용자 확정 아트 방향("다크 판타지 서사 + 귀여운 매력 유지")은 `Docs/0.3/CHECKLIST-2026-12-04-POLISH-OPT.md`를 확인한다.
 > **2026-12-02 인계:** 새 세션은 `Docs/0.3/HANDOFF-2026-12-02-OPUS-TO-FABLE.md`부터 읽는다. 페이블이 맡을 작업 5건, 0038 배포 판단, 매 프레임 할당 수정 진행 상황, 오늘 체크리스트 링크가 있다.
 
+## 2026-12-08 새벽 3 · S23·아이폰 14 프로 R4 실측 전면 복구 (그림자 재설계 · 비상 2× MSAA · Context Lost 3대 결함 · 말 아이콘/그림자 · 마부 M06 시점 변경) (Neon)
+
+**이번 배포본(2026-12-08 03:15, 사용자 S23 4장·JSON + 아이폰 14 프로 로드/성능 JSON 검수 피드백 및 "작업 기능 단위로 끝나면 배포" 지시 반영).**
+- **R4 실측 핵심 확인(`a83df202`, S23 `16-25-24` + 아이폰 14 프로 `16-34-18`·`16-42-47`)**:
+  - **아이폰 14 프로 로딩 대폭 단축 입증**: `29,244 → 20,633 ms (−29.4%, −8.6초)`, 재방문 맵 이동 `1.99~3.76초`, `cacheKeyLists: 0`.
+  - **Lv 1~4 실시간 그림자 최적화 효과 확인**: 아이폰 대평원 Lv 1 `52.6 → 56.6 fps (+4.0)`, Lv 4 `46.9 → 48.5 fps (+1.6)`.
+  - **`048436fe` Lv 6 역행 및 시각 결함 원인 규명**: Lv 6에서 `shadows: true` + `shadowStaticOnly: true`를 강제 유지해 80~100만 삼각형 9-tap PCF 셰이더 + 섀도우맵 FBO 비용이 그대로 돌면서 개별 메시 `actor-contact-shadows` 10~20개 + 상시 바닥 타원 얼룩(`baked-ground-shadow`)이 겹쳐 아이폰 대평원 Lv 6 `35.0 → 25.9 fps (−9.1)`, 마을 Lv 6 `27.4 → 22.9 fps (−4.5)`, S23 마을 동일 발열 `46.2 → 39.7 fps (−6.5)`로 역행. `riding-horse.js`가 `.root`를 미노출해 말 그림자 실종. S23 WebGL Context Lost(`t=467.6→474.8s`) 직후 오프스크린 미니맵 캔버스·`DynamicTexture`(퀘스트 마크/길잡이 빛)·죽은 GL VAO(`village-instancing`/`static-shadow-cache`)가 재초기화되지 않아 투명화·폴리곤 깨짐 동시 발생.
+- **기능 단위 1 반영 내역**:
+  1. **그림자 전면 재설계 + 비상 2× MSAA(`village-toon.js`·`village-ground.js`·`village-streamed-environment.js`·`v03/destruction-world.js`·`scene-lighting.js`·`village-visibility.js`·`actor-contact-shadows.js`·`adaptive-performance.js`·`main.js`, `baked-ground-shadow.js` 삭제)**:
+     - 상시 바닥 타원 얼룩(`baked-ground-shadow`) 완전 제거, 0.3 모바일 기본 프러스텀 `48 → 56m`(데스크톱 `64m`)·정적 스텝 `4m → 3m`·캐스터 예산 `26m/34`로 깨끗한 원본 실시간 그림자 복원.
+     - `actor-contact-shadows.js`를 단일 `Mesh` + `ThinInstance`(최대 72개 = **단 1 Draw Call**, 할당 0)로 재작성: Lv 0~5 실시간 그림자 ON일 때는 완전 OFF(0 draw calls), Lv 6(`shadows: false`, `contactShadows: true`)에서만 플레이어·말(`horse.root`)·몬스터·NPC·주변 28m 주요 풍경을 단 1 draw call로 접지.
+     - 지속 발열 비상단계 Lv 5~6에서 `phoneSharpen.samples`를 `4× → 2× MSAA`로 자동 절감(`character-interior-ink.js`가 자동 동기화, 평시 Lv 0~4는 4× 유지).
+  2. **WebGL Context Lost 3대 결함 완전 복구(`v03/quest-markers.js`·`v03/guide-wisp.js`·`dot-minimap.js`·`village-instancing.js`·`static-shadow-cache.js`·`main.js`)**:
+     - `onContextRestoredObservable`에서 퀘스트 마크(`unfreeze → drawGlyph → update → freeze`)·길잡이 빛(`drawGlow`) 재그리기, `DotMinimap.invalidate(world, {all:true})` 전 맵 오프스크린 2D 캔버스 재베이크, `village-instancing`·`static-shadow-cache` 죽은 VAO 딕셔너리 초기화 및 `ThinInstance` 버퍼 재업로드.
+  3. **말 그림자 & 말 아이콘/탑승 버튼 복구(`v03/riding-horse.js`·`v03/riding-horse.css`·`main.js`)**:
+     - `riding-horse.js`에 `root` getter 노출, `menu-press-ride-1x4.png`·`combat-press-ride-2x4.png` 사전 `Image` 디코드 워밍업 + 로드 실패 시 `fetch(..., {cache:'reload'})` → `blob:` fallback + Context Restored 재워밍업, `createRidingHorse()` 직후 `world.hudRaster?.refresh()` 동기 호출, `riding-horse.css` `background-repeat: no-repeat` 명시.
+  4. **마부 우두머리 늑대 퀘스트(`M06`) 시점 변경(`v03/quests.js`·`v03/errands.js`·`v03/story.js`·`v03/data/chapter1.js`·`v03/locales/{en,ja,vi,zh}.js`·`src/generated/*`)**:
+     - `quests.hasReached(questId, stepId)` 및 `errands.afterStep: 'M04/bear'` 추가 → 제프리에게 곰 퀘스트를 받아 `M04/bear`로 넘어가는 즉시 대평원 입구 마부가 `M06`(붉은 `?`)을 제공. 5개 언어 `driver-alpha` 첫 문장을 곰 처치 전/후 모두 자연스럽게 수정.
+- **검증**: `adaptive-performance`·`v03-shadow-preservation`(6/6, 1-DC ThinInstance·말 그림자·Context Restored 포함)·`v03-chapter-flow-1127`(M04/ask 미제공 → M04/bear 즉시 제공)·`v03-quest-migration`·`v03-errands`·`v03-ui-tone`·`v03-riding-horse`·`v03-guide-wisp`·`village-context-restore`·`v03-i18n`·`runtime-module-graph`·`fixed-layouts`·`edition-png-pruning`·`release-deployment`·`source-provenance` 전수 PASS, `build-moonforest-edition.mjs` 통과(`runtimeGraph` 순환/TLA 0건, `game-core`·`riding-horse` Node 실평가 PASS).
+- **미확인**: 실제 갤럭시 S23·아이폰 14 프로 화면에서의 그림자 선명도·말 그림자·말/탑승 버튼 아이콘 표시·Context Lost 복구·마을/대평원 FPS 개선폭 및 제프리→마부 동선 체감.
+
 ## 2026-12-08 새벽 2 · `7dfed501` Top-Level `await` 데드락(로고 후 검은 화면) 긴급 복구 및 영구 TLA 가드 추가 (Neon)
 
 - **원인(전 기기·전 브라우저 로고 이후 검은 화면 영구 멈춤)**: `7dfed501`에서 `game-core` 그룹이 `src/main.js`까지 흡수하면서, 최상위 `await import('./v03/boot.js')`를 가진 `game-core`를 `v03` 청크가 역으로 정적 `import`하게 되어 ECMAScript Top-Level `await` 데드락이 발생(오류 미발생·`__moonforestStartup.entered()` 완료 상태라 오류 카드도 뜨지 않고 검은 화면 고정).

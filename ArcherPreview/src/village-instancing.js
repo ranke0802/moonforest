@@ -51,10 +51,13 @@ function recoverVillageSourceOnRestore(mesh){
           const failure=rebuildDetached(source,engine);firstFailure??=failure;
         }
         // Babylon 9.31 rebuilds matrix buffers but leaves these custom VBOs
-        // pointing at the dead context. The next native draw creates them
-        // from the stored instance data. Old GL handles are already invalid.
+        // and VAO dictionaries pointing at the dead context. Clearing both lets
+        // the next native draw recreate valid VBOs/VAOs from stored CPU data.
         const custom=source._userInstancedBuffersStorage;
         if(custom?.renderPasses)custom.renderPasses={};
+        if(custom?.vertexArrayObjects)custom.vertexArrayObjects={};
+        const instStorage=source._instanceDataStorage;
+        if(instStorage?.vertexArrayObjects)instStorage.vertexArrayObjects={};
       }
       if(firstFailure!==null)contextRestoreErrors.set(scene,firstFailure);
     });

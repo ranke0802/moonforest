@@ -143,3 +143,33 @@ test('M06 counts the alpha itself, not a wolf of its pack; the ghoul always leav
  assert.equal(log.step('M06').id,'report');
  assert.deepEqual(LOOT_TABLES['ghoul-warrior'].find(([id])=>id==='ghoul-mail'),['ghoul-mail',1]);
 });
+
+test('the driver offers M06 (alpha wolf) as soon as Jeffrey sends the player to hunt the bear (M04/bear)',async()=>{
+ const errandsOf=state=>JSON.parse(state.journey.getItem('v03-errands-v1')??'{}').active??{};
+ // Before talking to Jeffrey (M04/ask): driver does not offer M06 yet.
+ const before=play('M04','ask',{map:'great-plains'});
+ try{
+  const {said}=await before.talk('driver');
+  assert.notEqual(said[0],DIALOGUES['driver-alpha'][0].text,'driver waits until Jeffrey gives the bear step');
+  assert.equal(errandsOf(before).M06,undefined);
+ }finally{before.story.dispose();}
+
+ // Right after Jeffrey's talk (M04/bear, heading out to fight the bear): driver offers M06 immediately!
+ const during=play('M04','bear',{map:'great-plains'});
+ try{
+  assert.equal(during.story.log.hasReached('M04','bear'),true);
+  const {said}=await during.talk('driver');
+  assert.deepEqual(said,DIALOGUES['driver-alpha'].map(l=>l.text),'driver offers M06 on the way to the bear');
+  assert.doesNotMatch(said[0],/곰도.*잡았다면서/,'opening line works naturally before defeating the bear');
+  assert.ok(errandsOf(during).M06,'M06 accepted while M04/bear is still active');
+ }finally{during.story.dispose();}
+
+ // Still offered after M04 is done if the player skipped the driver earlier.
+ const after=play('M11','herbalist',{map:'great-plains'});
+ try{
+  assert.equal(after.story.log.hasReached('M04','bear'),true);
+  const {said}=await after.talk('driver');
+  assert.deepEqual(said,DIALOGUES['driver-alpha'].map(l=>l.text),'driver still offers M06 after M04');
+  assert.ok(errandsOf(after).M06);
+ }finally{after.story.dispose();}
+});

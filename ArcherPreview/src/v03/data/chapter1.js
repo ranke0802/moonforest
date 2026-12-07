@@ -126,7 +126,7 @@ export const DIALOGUES=Object.freeze({
  ],
 
  'driver-alpha':[
-  {who:'마부',text:'오, 왔구나! 덕분에 마차 수리가 다 끝났다. 언덕의 곰도 네가 잡았다면서?'},
+  {who:'마부',text:'오, 왔구나! 덕분에 마차 수리가 다 끝났다. 마침 잘 만났어.'},
   {who:'마부',text:'그런데 큰일이다. 초원 한복판에 우두머리 늑대가 무리를 끌고 나타났어. 덩치가 곰만 하더구나.'},
   {who:'마부',text:'그놈이 무리를 끌고 다니는 한 마차는 한 발짝도 못 움직인다. 미안하다만 부탁 좀 하자.'},
   {who:'나',text:'(무리를 이끄는 놈이라… 짐승들이 사나워진 이유도 거기 있을지 몰라.)'},
@@ -621,9 +621,10 @@ export const ERRANDS=Object.freeze([
  {id:'S06',giver:'smith',after:'M07',reward:{gold:50},title:'구울의 사슬',offer:'smith-chain',wait:'smith-chain-wait',done:'smith-chain-done',steps:[
   {id:'link',text:'구울 사슬 고리 하나를 대장장이에게 가져가기',type:'deliver',item:'ghoul-mail',count:1,targets:['smith'],source:{id:'S06-ghoul',map:'witch-cave',kind:'ghoul-warrior',at:{x:31,z:10,radius:8}}},
  ]},
- // The alpha wolf: main quest M06 until 2026-11-27, now the driver's special boss errand once his wagon is
- // mended (after the bear). Same id and gold ledger entry, so an old save is never paid twice.
- {id:'M06',giver:'driver',after:'M04',special:true,goldSource:'v03-quest-M06',reward:{gold:250},title:'우두머리 늑대',offer:'driver-alpha',wait:'driver-alpha-wait',done:'driver-alpha-done',steps:[
+ // The alpha wolf: main quest M06 until 2026-11-27, now the driver's special boss errand unlocked
+ // as soon as Jeffrey sends the player out to hunt the bear (M04/bear). Same id and gold ledger
+ // entry, so an old save is never paid twice.
+ {id:'M06',giver:'driver',after:'M04',afterStep:'M04/bear',special:true,goldSource:'v03-quest-M06',reward:{gold:250},title:'우두머리 늑대',offer:'driver-alpha',wait:'driver-alpha-wait',done:'driver-alpha-done',steps:[
   {id:'alpha',text:'초원 한가운데의 우두머리 늑대 쓰러뜨리기',type:'defeat',kind:'wolf',actor:'alpha-wolf.r8',count:1,map:'great-plains',at:{x:29,z:37,radius:28}},
   {id:'report',text:'마부에게 알리기',type:'talk',targets:['driver'],turnIn:true},
  ]},

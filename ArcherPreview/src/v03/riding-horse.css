@@ -25,6 +25,7 @@
   background-image: url('./art/menu-press-ride-1x4.png');
   background-size: 400% 100%;
   background-position: var(--hud-sprite-column, 0%) 0%;
+  background-repeat: no-repeat;
 }
 /* Without the sprite HUD (no runtime known today) the idle frame still shows. */
 #app:not([data-raster-hud]) .v03-ride-toggle::before {
@@ -76,6 +77,7 @@
 #app[data-v03-riding=mounted] :is(#attack-button,#guard-button) > .hud-v1-sprite {
   background-image: url('./art/combat-press-ride-2x4.png');
   background-size: 400% 200%;
+  background-repeat: no-repeat;
 }
 #app[data-v03-riding=mounted] #attack-button > .hud-v1-sprite {
   background-position: var(--hud-sprite-column, 0%) 0%; /* row 1: gallop charge */

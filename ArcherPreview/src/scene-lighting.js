@@ -76,10 +76,8 @@ export function installShadowCasterCulling(shadows,lighting){
       const rx=basis[6],ry=basis[7],rz=basis[8],ux=basis[9],uy=basis[10],uz=basis[11];
       const half=key.shadowFrustumSize*.5,focus=lighting.focus,focX=focus._x,focY=focus._y,focZ=focus._z;
       const actorRange=lighting.actorShadowRange??ACTOR_SHADOW_RANGE;
-      const staticOnly=lighting.shadowStaticOnly===true;
       for(let i=0;i<length;i++){
         const mesh=list[i];if(!mesh||isOutlineCaster(mesh))continue;
-        if(staticOnly&&!staticShadowCasters.has(mesh))continue;
         const sphere=mesh.getBoundingInfo?.()?.boundingSphere;
         if(sphere){
           const center=sphere.centerWorld;
@@ -130,12 +128,10 @@ export class SceneLighting {
     // A stable arena-sized frustum avoids per-frame bounds fitting and preserves
     // useful shadow texels when tall trees enter the cast list.
     key.position = key.direction.scale(-this.lightDistance);
-    // 0.3: tighter near shadow box (48 m mobile / 64 m desktop) backed seamlessly
-    // beyond the box by baked static ground shadows -> ~33% sharper near shadow
-    // texels on phones while cutting caster triangles immediately from Lv 0.
-    // 0.1/0.2 preserve the approved 64 m / 80 m boxes.
-    this.baseShadowFrustum = village ? (gameplayV03 ? ((touchDevice || lowShadow) ? 48 : 64) : ((touchDevice || lowShadow) ? 64 : 80)) : 32;
-    this.shadowStaticOnly = false;
+    // 0.3: slightly tightened near shadow box (56 m mobile / 64 m desktop) gives
+    // +14% sharper near texels and -23% shadow caster area without visible edge
+    // clipping; 0.1/0.2 preserve the approved 64 m / 80 m boxes.
+    this.baseShadowFrustum = village ? (gameplayV03 ? ((touchDevice || lowShadow) ? 56 : 64) : ((touchDevice || lowShadow) ? 64 : 80)) : 32;
     key.shadowFrustumSize = this.baseShadowFrustum;
     key.shadowMinZ = 1; key.shadowMaxZ = village?120:65;
     key.autoUpdateExtends = false;
@@ -238,9 +234,9 @@ export class SceneLighting {
       const basis=this.followBasis;syncLightBasis(kd,basis,false);
       const fx=basis[3],fy=basis[4],fz=basis[5],rx=basis[6],ry=basis[7],rz=basis[8],ux=basis[9],uy=basis[10],uz=basis[11];
       // A whole number of texels per step keeps edges still; with the static
-      // shadow cache a ~4 m step halves static depth redraws while running or
-      // galloping without clipping the frustum (edge falloff handles the rim).
-      const texel=this.key.shadowFrustumSize/this.shadows.getShadowMap().getSize().width,step=this.staticShadows?Math.max(1,Math.round(4/texel))*texel:texel;
+      // shadow cache a ~3 m step reduces static depth redraws while running or
+      // galloping without clipping the frustum edge.
+      const texel=this.key.shadowFrustumSize/this.shadows.getShadowMap().getSize().width,step=this.staticShadows?Math.max(1,Math.round(3/texel))*texel:texel;
       const u=Math.round((posX*rx+posY*ry+posZ*rz)/step)*step,v=Math.round((posX*ux+posY*uy+posZ*uz)/step)*step;
       const fd=posX*fx+posY*fy+posZ*fz,d=this.staticShadows?Math.round(fd/step)*step:fd;
       x=rx*u+ux*v+fx*d;y=ry*u+uy*v+fy*d;z=rz*u+uz*v+fz*d;

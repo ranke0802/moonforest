@@ -18,7 +18,6 @@ import {applyVillageToon} from './village-toon.js';
 import {initializeVillageKtx2} from './village-ktx2.js';
 import {initializeVillageMeshopt} from './village-meshopt.js';
 import {applyVillageGround} from './village-ground.js';
-import {createBakedGroundShadow} from './baked-ground-shadow.js';
 import {prepareVillageInstancing} from './village-instancing.js';
 import {VillageActiveCandidates,candidateGuardFromLocation} from './village-active-candidates.js';
 import {VillageWorkBudget} from './village-work-budget.js';
@@ -202,13 +201,6 @@ export function loadStreamedVillage(world,{
       prepared=await setup.run(()=>prepareVillageStart(world,{lifetime:setup,timeoutMs:setupTimeoutMs,timers:setupTimers}));checkMapLoadSnapshot(world,snapshot,setup);ownedPrepared=prepared;
       setup.stage='decoder-init';await setup.run(()=>initialize({timeoutMs:setupTimeoutMs,timers:setupTimers}));checkMapLoadSnapshot(world,snapshot,setup);
       setup.stage='ground';await setup.run(()=>ground(world,{lifetime:setup}));checkMapLoadSnapshot(world,snapshot,setup);
-      world.bakedGroundShadow?.dispose?.();world.bakedGroundShadow=null;
-      if(world.gameplayV03&&!world.cave&&prepared.records?.length&&world.floorMaterial){
-        const baked=createBakedGroundShadow(world.scene,{records:prepared.records,terrainSize:world.terrain?.size??160,sunDirection:world.lighting?.direction});
-        const shade=world.floorMaterial.pluginManager?.getPlugin('MoonforestVillageToon');
-        if(baked&&shade?.setBakedShadow){world.bakedGroundShadow=baked;shade.setBakedShadow(baked.texture,baked.terrainSize,1);}
-        else baked?.dispose();
-      }
     }catch(error){setup.abort(error);error.stage??=setup.stage;throw error;}finally{setup.close();snapshot.scene.onDisposeObservable.remove(setupObserver);}
     const {url,manifest,assets,records,plan}=prepared,recordsByAsset=prepared.recordsByAsset??groupVillageRecords(records),containers=[];
     const instanceOptions={transformGltfRoot:world.mapId==='village'&&world.edition==='moonforest-0.3'};
@@ -355,8 +347,6 @@ export function loadStreamedVillage(world,{
         for(const c of containers)for(const mesh of c.meshes)for(const sub of mesh.subMeshes??[])retainMapEffect(sub.effect);
       }
       if(world.sceneryInk===outlines)world.sceneryInk=null;
-      world.bakedGroundShadow?.dispose?.();world.bakedGroundShadow=null;
-      world.floorMaterial?.pluginManager?.getPlugin('MoonforestVillageToon')?.setBakedShadow?.(null);
       candidates.dispose();outlines.dispose();visibility.dispose();
       for(const r of records)r.root.dispose();
       for(const asset of assets.values())for(const tier of asset.tiers.values())for(const mesh of tier.meshes)if(!mesh.isDisposed())mesh.dispose();

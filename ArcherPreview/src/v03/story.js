@@ -306,6 +306,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  // taken (2026-11-27). Marks over heads (+ offered, ! ready to hand in) are worked
  // out here, on changes, not per frame.
  const mainDone=id=>log.isDone(id);
+ const mainReached=spec=>{const [q,s]=String(spec).split('/');return s?log.hasReached(q,s):log.isDone(q);};
  function deliverReady(errand){const step=errands.step(errand.id);return step?.type==='deliver'&&(api.itemCount?.(step.item)??0)>=step.count;}
  function loadPage(){let id=null;try{id=save.journey.getItem(pageKey);}catch{/* main */}questPage=typeof id==='string'&&id?id:null;}
  function storePage(){try{if(questPage)save.journey.setItem(pageKey,questPage);else save.journey.removeItem(pageKey);}catch{/* kept for this visit */}}
@@ -322,7 +323,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   for(const npc of content.NPCS??[]){
    const waiting=errands.waitingOn(npc.id);
    if(waiting&&(errands.step(waiting.id).type==='talk'||deliverReady(waiting))){errandMarks.set(npc.id,'!');quietMarks.set(npc.id,'!');}
-   else{const offer=errands.offerFor(npc.id,mainDone);if(offer)errandMarks.set(npc.id,offer.special?'*':'+');const quiet=errands.offerFor(npc.id,mainDone,isWaves);if(quiet)quietMarks.set(npc.id,quiet.special?'*':'+');}
+   else{const offer=errands.offerFor(npc.id,mainDone,null,mainReached);if(offer)errandMarks.set(npc.id,offer.special?'*':'+');const quiet=errands.offerFor(npc.id,mainDone,isWaves,mainReached);if(quiet)quietMarks.set(npc.id,quiet.special?'*':'+');}
   }
   waves.mark(errandMarks);
  }
@@ -358,7 +359,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   }
   if(withWaves){const wave=waves.talk(npc,mainDone);if(wave)return wave;}
   const skip=withWaves?null:isWaves;
-  const offer=errands.offerFor(npc,mainDone,skip);if(offer)return {kind:'offer',errand:offer,dialogue:offer.offer};
+  const offer=errands.offerFor(npc,mainDone,skip,mainReached);if(offer)return {kind:'offer',errand:offer,dialogue:offer.offer};
   const given=errands.givenBy(npc,skip);return given?{kind:'wait',errand:given,dialogue:given.wait}:null;
  }
  function afterErrandTalk(talk,npc){

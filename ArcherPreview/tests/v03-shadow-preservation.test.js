@@ -1,13 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {DirectionalLight,FreeCamera,HemisphericLight,MeshBuilder,NullEngine,PBRMaterial,Scene,ShadowGenerator,StandardMaterial,Vector3} from '@babylonjs/core';
+import {DirectionalLight,FreeCamera,HemisphericLight,MeshBuilder,NullEngine,PBRMaterial,Scene,ShadowGenerator,StandardMaterial,TransformNode,Vector3} from '@babylonjs/core';
 import {ADAPTIVE_LEVELS} from '../src/adaptive-performance.js';
 import {SceneLighting} from '../src/scene-lighting.js';
 import {selectVillageShadowCasters,villageShadowTarget} from '../src/village-shadow-policy.js';
 import {createActorContactShadows} from '../src/actor-contact-shadows.js';
 import {caveFogFallback} from '../src/cave-fog-binding.js';
-import {rasterizeBakedGroundShadow,createBakedGroundShadow} from '../src/baked-ground-shadow.js';
 import {VillageGroundShade} from '../src/village-toon.js';
+import {createQuestMarkers} from '../src/v03/quest-markers.js';
+import {createGuideWisp} from '../src/v03/guide-wisp.js';
+import {DotMinimap} from '../src/dot-minimap.js';
 
 function makeLighting(t,{touch=true,gameplayV03=true}={}){
   const engine=new NullEngine({renderWidth:640,renderHeight:360}),scene=new Scene(engine);
@@ -24,25 +26,25 @@ function makeLighting(t,{touch=true,gameplayV03=true}={}){
   return {engine,scene,camera,key,shadows,lighting};
 }
 
-test('0.3 uses tighter 48m mobile / 64m desktop shadow frustums from Lv 0 and supports adaptive tightening',t=>{
+test('0.3 uses 56m mobile / 64m desktop shadow frustums from Lv 0 and supports adaptive tightening',t=>{
   const mob03=makeLighting(t,{touch:true,gameplayV03:true});
+  assert.equal(mob03.key.shadowFrustumSize,56);
+  mob03.lighting.setAdaptiveShadowFrustum(48);
   assert.equal(mob03.key.shadowFrustumSize,48);
-  mob03.lighting.setAdaptiveShadowFrustum(40);
-  assert.equal(mob03.key.shadowFrustumSize,40);
   mob03.lighting.setAdaptiveShadowFrustum(null);
-  assert.equal(mob03.key.shadowFrustumSize,48);
+  assert.equal(mob03.key.shadowFrustumSize,56);
 
   const pc03=makeLighting(t,{touch:false,gameplayV03:true});
   assert.equal(pc03.key.shadowFrustumSize,64);
-  pc03.lighting.setAdaptiveShadowFrustum(44);
-  assert.equal(pc03.key.shadowFrustumSize,44);
+  pc03.lighting.setAdaptiveShadowFrustum(48);
+  assert.equal(pc03.key.shadowFrustumSize,48);
 
   const legacyMob=makeLighting(t,{touch:true,gameplayV03:false});
   assert.equal(legacyMob.key.shadowFrustumSize,64,'0.1/0.2 preserves 64m box');
 });
 
-test('outline shells (including merged "_Outline + 4" and Outline materials) are excluded and staticOnly drops dynamic casters',t=>{
-  const {scene,shadows,lighting}=makeLighting(t,{touch:true,gameplayV03:true});
+test('outline shells (including merged "_Outline + 4" and Outline materials) are excluded from shadow passes',t=>{
+  const {scene,shadows}=makeLighting(t,{touch:true,gameplayV03:true});
   const body=MeshBuilder.CreateBox('Warrior_Body',{},scene);
   const mergedOutline=MeshBuilder.CreateBox('Warrior_Ear.L_Outline + 4',{},scene);
   const matOutline=MeshBuilder.CreateBox('SomePart',{},scene);
@@ -54,12 +56,6 @@ test('outline shells (including merged "_Outline + 4" and Outline materials) are
   assert.equal(list.includes(body),true);
   assert.equal(list.includes(mergedOutline),false,'merged outline shell excluded from shadow pass');
   assert.equal(list.includes(matOutline),false,'Outline material mesh excluded from shadow pass');
-
-  // Enable shadowStaticOnly (Lv 6): non-static dynamic actors are dropped while static casters stay.
-  lighting.shadowStaticOnly=true;
-  scene.render();
-  const staticOnlyList=shadows.getShadowMap().getCustomRenderList();
-  assert.equal(staticOnlyList.includes(body),false,'dynamic body skipped in shadowStaticOnly mode');
 });
 
 test('selectVillageShadowCasters respects adaptive budget range, limit and majorOnly filter',()=>{
@@ -73,71 +69,104 @@ test('selectVillageShadowCasters respects adaptive budget range, limit and major
   assert.equal(villageShadowTarget(records[4],{x:0,z:0},true,{range:20}),0,'fade target matches tightened budget range');
 });
 
-test('actor contact shadows hide inside active live shadow range, ground far actors, and cover everyone in shadowStaticOnly',async t=>{
-  const {scene,lighting}=makeLighting(t,{touch:true,gameplayV03:true});
+test('ThinInstance contact shadows stay off when real-time shadows are active and batch actors, horse, NPCs & landmarks into 1 draw call on Lv 6',async t=>{
+  const {engine,scene,lighting}=makeLighting(t,{touch:true,gameplayV03:true});
   caveFogFallback(scene).getInternalTexture().isReady=true;
   const contact=createActorContactShadows(scene);
   t.after(()=>contact.dispose());
   await contact.prepare();
 
   const terrain={heightAt:()=>1.5};
-  const nearPlayer={position:new Vector3(0,1.5,0),rotation:{y:0},isEnabled:()=>true};
+  const player={position:new Vector3(0,1.5,0),rotation:{y:0},isEnabled:()=>true};
+  const horseRoot=new TransformNode('v03-wagon-horse',scene);
+  horseRoot.position.set(1,1.5,2);
+  const horse={active:true,root:horseRoot};
   const nearFoe={active:true,corpseGone:false,kind:'wolf',actor:{position:new Vector3(5,1.5,0),rotation:{y:0}}};
   const farFoe={active:true,corpseGone:false,kind:'bear',actor:{position:new Vector3(30,1.5,0),rotation:{y:0}}};
-  const farNpc=fn=>fn(26,1.5,0,0.56,0.56,0);
+  const npc=fn=>fn(8,1.5,0,0.56,0.56,0);
+  const sceneryRecords=[
+    {placement:{kind:'building'},min:{x:6,z:6},max:{x:12,z:12}},
+    {placement:{kind:'tree'},min:{x:-10,z:-8},max:{x:-6,z:-4}},
+    {placement:{kind:'ground-detail'},min:{x:2,z:2},max:{x:3,z:3}},
+  ];
 
-  // Lv 0: liveRange ~22m -> only farFoe + farNpc get contact shadows (0 double-shadow on nearPlayer/nearFoe)
-  lighting.actorShadowRange=32;
-  lighting.shadowStaticOnly=false;
-  const countLv0=contact.update({player:nearPlayer,encounters:[nearFoe,farFoe],forEachNpc:farNpc,lighting,terrain});
-  assert.equal(countLv0,2,'near player and near foe covered by live shadows; far actors grounded by contact shadows');
+  // Lv 0-5 (real-time shadows ON): contact shadows stay completely off (0 draw calls, no blur over real shadows).
+  lighting.setSceneShadows(true);
+  const countLive=contact.update({player,horse,encounters:[nearFoe,farFoe],forEachNpc:npc,sceneryRecords,lighting,terrain});
+  assert.equal(countLive,0,'contact shadows stay off while real-time shadows are active');
+  assert.equal(contact.inspect().drawCalls,0);
 
-  // Lv 6 (shadowStaticOnly: true): ALL 4 actors get contact shadows!
-  lighting.shadowStaticOnly=true;
-  const countLv6=contact.update({player:nearPlayer,encounters:[nearFoe,farFoe],forEachNpc:farNpc,lighting,terrain});
-  assert.equal(countLv6,4,'all actors grounded in Lv 6 static-only mode');
+  // Lv 6 (real-time shadows OFF): horse (with rider) + 2 foes + 1 NPC + 2 landmarks = 6 instances in 1 draw call!
+  lighting.setSceneShadows(false);
+  const countLv6=contact.update({player,horse,encounters:[nearFoe,farFoe],forEachNpc:npc,sceneryRecords,lighting,terrain});
+  assert.equal(countLv6,6,'horse, foes, NPC, and nearby major landmarks grounded together');
+  assert.equal(contact.inspect().drawCalls,1,'all contact shadows share a single ThinInstance draw call');
 
-  // Dispose leaves 0 leaked meshes in pool
+  // Context restore re-uploads ThinInstance buffer cleanly without throwing
+  engine.onContextRestoredObservable.notifyObservers(engine);
+  assert.equal(contact.inspect().activeCount,6);
+
+  // Returning to Lv 5 hides the ThinInstance batch again
+  lighting.setSceneShadows(true);
+  assert.equal(contact.update({player,horse,encounters:[nearFoe,farFoe],forEachNpc:npc,sceneryRecords,lighting,terrain}),0);
+  assert.equal(contact.inspect().drawCalls,0);
+
   contact.dispose();
-  assert.equal(contact.inspect().poolSize,0);
+  assert.equal(contact.inspect().activeCount,0);
   assert.equal(contact.inspect().disposed,true);
 });
 
-test('baked static ground shadow casts along exact sun vector, clears on destruction, and binds cleanly to VillageGroundShade',t=>{
+test('VillageGroundShade stays clean without baked ground shadow blobs and adaptive levels preserve MSAA/shadow tiers',t=>{
   const {scene,lighting}=makeLighting(t,{touch:true,gameplayV03:true});
-  // key.direction = (0.65, -1, -0.45) -> shadow casts toward (+x, -z)
-  const records=[
-    {placement:{kind:'building',asset:'house-a'},min:{x:-3,y:0,z:-3},max:{x:3,y:6,z:3}},
-    {placement:{kind:'tree',asset:'oak-a'},min:{x:18,y:0,z:18},max:{x:22,y:8,z:22}},
-    {placement:{kind:'ground-detail',asset:'grass-a'},min:{x:-20,y:0,z:-20},max:{x:-19,y:0.4,z:-19}},
-  ];
-  const baked=createBakedGroundShadow(scene,{records,terrainSize:160,sunDirection:lighting.direction,size:128});
-  t.after(()=>baked.dispose());
-  assert.equal(baked.shadowCount,2,'bakes building and tree, skips ground-detail');
-
-  const sample=(wx,wz)=>{
-    const px=Math.max(0,Math.min(127,Math.floor(((wx+80)/160)*128)));
-    const py=Math.max(0,Math.min(127,Math.floor(((wz+80)/160)*128)));
-    return baked.pixels[py*128+px];
-  };
-  assert.ok(sample(2,-1)<140,'cast shadow falls along sun direction (+x, -z)');
-  assert.equal(sample(-12,12),255,'sunlit side behind house stays fully lit');
-  assert.equal(sample(-20,-20),255,'ground-detail casts no baked shadow');
-
-  // Building collapse clears its baked shadow footprint
-  baked.clearRect(0,0,5,5);
-  assert.equal(sample(0,0),255,'collapsed building footprint cleared to sunlit');
-
-  // VillageGroundShade attaches cleanly and compiles without error in NullEngine
   const ground=MeshBuilder.CreateGround('floor',{width:160,height:160},scene);
   const mat=new StandardMaterial('floor-mat',scene);
   ground.material=mat;
   const shade=new VillageGroundShade(mat,lighting);
-  shade.setBakedShadow(baked.texture,160,1);
-  const samplers=[],active=[];
-  shade.getSamplers(samplers);shade.getActiveTextures(active);
-  assert.deepEqual(samplers,['villageBakedShadow']);
-  assert.equal(active[0],baked.texture);
+  assert.equal(shade.getClassName(),'MoonforestVillageGroundShade');
+  assert.doesNotMatch(shade.getCustomCode('fragment').CUSTOM_FRAGMENT_BEFORE_FOG,/villageBakedShadow/);
   scene.render();
-  assert.ok(ADAPTIVE_LEVELS.every(l=>l.shadows===true));
+  assert.equal(ADAPTIVE_LEVELS.at(-1).shadows,false);
+  assert.equal(ADAPTIVE_LEVELS.at(-1).contactShadows,true);
+  assert.equal(ADAPTIVE_LEVELS.at(-1).msaaSamples,2);
+  assert.equal(ADAPTIVE_LEVELS[0].msaaSamples,4);
+});
+
+test('WebGL context restore redraws quest markers and guide wisp and clears all minimap offscreen caches',t=>{
+  const {engine,scene}=makeLighting(t,{touch:true,gameplayV03:true});
+  engine.createCanvas=(width,height)=>({width,height,getContext:()=>({
+    createRadialGradient:()=>({addColorStop(){}}),clearRect(){},fillRect(){},
+  })});
+  // Quest markers: verify unfreeze -> redraw -> freeze on context restore
+  const markers=createQuestMarkers(scene);
+  t.after(()=>markers.dispose());
+  markers.set('youth','?',0,2,0);
+  const markerMesh=scene.getMeshByName('v03-marker-youth');
+  assert.ok(markerMesh?.material?.diffuseTexture);
+  let markerUpdates=0;
+  const origMarkerUpdate=markerMesh.material.diffuseTexture.update.bind(markerMesh.material.diffuseTexture);
+  markerMesh.material.diffuseTexture.update=(...args)=>{markerUpdates++;return origMarkerUpdate(...args);};
+
+  // Guide wisp: verify glow DynamicTexture redraw on context restore
+  const wisp=createGuideWisp(scene);
+  t.after(()=>wisp.dispose());
+  const wispMesh=scene.getMeshByName('v03-guide-core');
+  assert.ok(wispMesh?.material?.emissiveTexture);
+  let wispUpdates=0;
+  const origWispUpdate=wispMesh.material.emissiveTexture.update.bind(wispMesh.material.emissiveTexture);
+  wispMesh.material.emissiveTexture.update=(...args)=>{wispUpdates++;return origWispUpdate(...args);};
+
+  engine.onContextRestoredObservable.notifyObservers(engine);
+  assert.equal(markerUpdates,1,'quest marker DynamicTexture redrawn on context restore');
+  assert.equal(markerMesh.material.isFrozen,true,'quest marker material refrozen after redraw');
+  assert.equal(wispUpdates,1,'guide wisp DynamicTexture redrawn on context restore');
+
+  // DotMinimap: invalidate({all:true}) clears every map's cached offscreen 2D canvas
+  const minimap=new DotMinimap(null);
+  minimap.cache.set('village',{});
+  minimap.cache.set('great-plains',{});
+  minimap.cacheRevisions.set('village',1);
+  minimap.cacheRevisions.set('great-plains',1);
+  void minimap.invalidate({mapId:'village'},{all:true});
+  assert.equal(minimap.cache.size,0,'all offscreen map canvases invalidated after GPU reset');
+  assert.equal(minimap.cacheRevisions.size,0);
 });
