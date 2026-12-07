@@ -75,7 +75,16 @@ test('0.3 editionPng mode unconditionally swaps guardian-bear and hooded-goblin 
 });
 
 test('real 0.3 collectEditionFiles excludes pruned PNGs and training ground without breaking source references',async()=>{
-  const result=await collectEditionFiles(publicRoot);
+  // The GitHub runner checks out without the gitignored source art (Sources/environment/approved-geometry/...),
+  // so this real collector call failed CI run 47756487867 (2026-12-07) with "Bundled source is missing". The
+  // release build calls the same collector with MOONFOREST_RELEASE_CI=1, under which approved-scenery-policy.mjs
+  // skips only that approval-ledger re-check when the art is absent. Run it the same way; on a PC that has the art
+  // the flag changes nothing (the ledger is still read and verified).
+  const previousReleaseCi=process.env.MOONFOREST_RELEASE_CI;
+  process.env.MOONFOREST_RELEASE_CI='1';
+  let result;
+  try{result=await collectEditionFiles(publicRoot);}
+  finally{if(previousReleaseCi===undefined)delete process.env.MOONFOREST_RELEASE_CI;else process.env.MOONFOREST_RELEASE_CI=previousReleaseCi;}
   for(const file of [...UNREFERENCED_ACTOR_PNGS,...Object.keys(ACTOR_PNG_REPLACEMENTS),'51fe632d6620f0a421499acd1bda1477828f86d3ed85c028df1767e32e965496.png']){
     assert.equal(result.files.has('assets/content/'+file),false,`${file} must be absent from 0.3 deployment`);
   }

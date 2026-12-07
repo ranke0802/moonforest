@@ -6,6 +6,7 @@
 ## 2026-12-07 오후 · 3차 핵심 과제 5건 배포 + RTX 4060 PC 실측 확인 (Neon)
 
 **이번 배포본(2026-12-07 14:27, 사용자 "배포 바로 진행해도 됨").**
+- **CI 실패 후 재배포(2026-12-07 15:10, Opus, 사용자 "정상적으로 배포되도록 해줘")**: `3555e34`의 CI 실행 47756487867이 build 단계 두 번째 검증에서 실패해 배포되지 않았다(그동안 공개본은 `9313fcdf`). 원인은 `tests/edition-png-pruning.test.js`의 실제 `collectEditionFiles` 호출 1건: GitHub 러너에는 gitignore된 원본 아트(`Sources/environment/approved-geometry/2026-11-09-r2/approval.json`)가 없어 "Bundled source is missing". 릴리스 빌드와 같은 규칙(`MOONFOREST_RELEASE_CI=1`, 원본이 없을 때 승인 장부 재검사만 생략)으로 그 테스트를 돌리도록 고쳤다. 클라우드에서 CI와 같은 조건(원본 아트 없음, `ArcherPreviewSite`에서 배포 내용물 복원)으로 재현·확인: 고치기 전 같은 오류, 고친 뒤 판정 전부 통과(잘라낸 PNG 제외, KTX2 교체본 유지, 남은 PNG 8.00 MiB). 게임 코드 변경 없음.
 - **RTX 4060 Windows 32GB PC 실측(`9313fcdf`, 7분·23,461프레임·3회 왕복)**: `lastFrameError: null`, `60.0 fps` 고정(작업 평균 `5.49 ms`), 100ms+ 멈춤 **0회**, 50ms+ **0.58회/분**, `meleeMisses: []`, 플레이 중 셰이더 **0건**(덮개 뒤 25건), 맵 이탈마다 `retainedTextureSourceMB` −30 MB 즉시 해제(74→43 / 100→71 / 107→75 MB) 및 힙 평탄화, 재방문 `cache.keys()` **0회** · 144파일 8병렬 프로브 **15.1 ms**, 적 바인딩 캐시 4/4 활성 확인.
 - **잔존 무압축 PNG 34.9 MiB 제거(`edition-deployment.mjs`·`texture-replacements.js`·`main.js`)**: `guardian-bear`/`hooded-goblin` 미참조 고아 PNG 3개(21.04 MiB) + KTX2 교체 완료 원본 PNG 2개(11.14 MiB) + 0.1/0.2 훈련장 `ground`(2.68 MiB) 0.3 제외. 잔존 PNG 45.87→8.00 MiB, 수호 곰 프리페치 −19.46 MiB.
 - **`?mode=duel` 경량 아레나(`duel-mode.js`·`village-streamed-environment.js`·`main.js`)**: 결투 반경 48m 내 핵심 5종(`<5 MiB`)만 로드, `village-approach`(11.76 MiB)·성문 원경·편집 배치물·고해상도 승격 생략.
