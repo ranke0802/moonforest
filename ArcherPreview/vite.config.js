@@ -1,4 +1,25 @@
 import { defineConfig } from 'vite';
+import { rewriteBabylonBarrelImports } from './src/babylon-subpaths.js';
+
+// Narrow @babylonjs/core barrel imports across src/ to verified subpaths during
+// Vite transform so tree-shaking drops unused engine subsystems (Physics, XR,
+// WebGPU, Audio, NodeMaterial, Gizmos) without modifying frozen source files.
+function babylonDirectSubpaths(){
+  const sideEffectsEntry=/[\\/]src[\\/](?:main|cinematic-studio)\.js$/;
+  return {
+    name:'moonforest-babylon-direct-subpaths',
+    enforce:'pre',
+    transform(code,id){
+      const clean=id.split('?')[0];
+      if(!/[\\/]src[\\/].*\.js$/.test(clean)||clean.includes('node_modules'))return null;
+      const rewritten=rewriteBabylonBarrelImports(code);
+      const needsSideEffects=sideEffectsEntry.test(clean);
+      if(!rewritten&&!needsSideEffects)return null;
+      const body=rewritten??code;
+      return {code:needsSideEffects?`import './babylon-side-effects.js';\n${body}`:body,map:null};
+    },
+  };
+}
 
 // Resource bundles are opaque `.mfp.gz` payloads that the game verifies by
 // byte count and unpacks itself. The dev/preview static server labels `.gz`
@@ -23,7 +44,7 @@ function rawResourceBundles(){
 
 export default defineConfig({
   base: './',
-  plugins: [rawResourceBundles()],
+  plugins: [babylonDirectSubpaths(), rawResourceBundles()],
   optimizeDeps: { entries: ['*.html'] },
   build: { target: 'es2022', chunkSizeWarningLimit: 1800,
     // UI/game changes must not invalidate the much larger engine download.
