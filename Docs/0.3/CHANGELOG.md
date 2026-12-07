@@ -1,5 +1,12 @@
 # 0.3 변경 기록
 
+## 2026-12-07 오후 · 3차 핵심 과제 5건 (PNG 35 MiB 정리 · 결투 경량 아레나 · 퍼널/R2 · 판독기 · 런칭 키트) (Neon, 사용자 배포 승인)
+
+- **잔존 무압축 PNG 34.9 MiB 제외**(`edition-deployment.mjs`·`texture-replacements.js`·`main.js`): `guardian-bear`/`hooded-goblin` 미참조 고아 PNG 3개(21.04 MiB) + KTX2 교체 완료 액터 PNG 2개(11.14 MiB) + `environment.json` 훈련장 `ground`(2.68 MiB) 0.3 배포·프리페치 제외(잔존 PNG 45.87→8.00 MiB, `tests/edition-png-pruning.test.js`).
+- **`?mode=duel` 경량 아레나**(`duel-mode.js`·`village-streamed-environment.js`·`main.js`): 대평원 1,424개 배치물 중 결투 반경 48m 내 5종(`<5 MiB`)만 로드하고 성문 원경·편집 배치물·고해상도 텍스처 승격 생략.
+- **무쿠키 7단계 퍼널 & Cloudflare Pages+R2**(`funnel-telemetry.js`·`asset-base-url.js`·`resource-downloads.js`·`boot.js`·`stage-cloudflare-r2.mjs`·`Tools/cloudflare/`): 미설정 시 GitHub Pages 0네트워크·상대경로 유지, R2 분리 스테이징·Workers 수신기·가이드 추가(`tests/v03-funnel-and-r2.test.js`).
+- **Gate 0 자동 판독기 & 소프트 런칭 문서**(`Tools/analyze-perf-record.mjs`, `Docs/0.3/LICENSE-AUDIT.md`, `Docs/0.3/SOFT-LAUNCH-PLAYTEST.md`): RTX 4060 PC `9313fcdf` 7분 3회 왕복 실측에서 60fps·100ms+ 0회·플레이중 셰이더 0건·텍스처 원본 −30MB 해제·`cache.keys()` 0회 확인. (오디오는 향후 ElevenLabs 생성 예정, S23 실기기·결투 실화면은 미확인.)
+
 ## 2026-12-07 · 2차 핵심 최적화 4건 + `?mode=duel` 결투 모드 (Neon, 사용자 배포 승인)
 
 - **0.3 몬스터 6종 바인딩 캐시**(`chapter-enemy-encounter.js`, `?animcache=0`): 챕터 적 6종에 `bindingCacheSize=5` 적용(`elena` 1페이즈는 채널 수 불일치로 안전 가드 유지). `alloc-foes-probe` 교전 44.83→30.11KB/프레임(−32.8%), 행렬 오차 0(`tests/chapter-enemy-animation-cache.test.js`).

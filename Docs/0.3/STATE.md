@@ -3,6 +3,16 @@
 > **2026-12-04 인계:** 폴리싱·최적화·전투 손맛 1차 구현 전체 변경사항과 검증 결과, 사용자 확정 아트 방향("다크 판타지 서사 + 귀여운 매력 유지")은 `Docs/0.3/CHECKLIST-2026-12-04-POLISH-OPT.md`를 확인한다.
 > **2026-12-02 인계:** 새 세션은 `Docs/0.3/HANDOFF-2026-12-02-OPUS-TO-FABLE.md`부터 읽는다. 페이블이 맡을 작업 5건, 0038 배포 판단, 매 프레임 할당 수정 진행 상황, 오늘 체크리스트 링크가 있다.
 
+## 2026-12-07 오후 · 3차 핵심 과제 5건 배포 + RTX 4060 PC 실측 확인 (Neon)
+
+**이번 배포본(2026-12-07 14:27, 사용자 "배포 바로 진행해도 됨").**
+- **RTX 4060 Windows 32GB PC 실측(`9313fcdf`, 7분·23,461프레임·3회 왕복)**: `lastFrameError: null`, `60.0 fps` 고정(작업 평균 `5.49 ms`), 100ms+ 멈춤 **0회**, 50ms+ **0.58회/분**, `meleeMisses: []`, 플레이 중 셰이더 **0건**(덮개 뒤 25건), 맵 이탈마다 `retainedTextureSourceMB` −30 MB 즉시 해제(74→43 / 100→71 / 107→75 MB) 및 힙 평탄화, 재방문 `cache.keys()` **0회** · 144파일 8병렬 프로브 **15.1 ms**, 적 바인딩 캐시 4/4 활성 확인.
+- **잔존 무압축 PNG 34.9 MiB 제거(`edition-deployment.mjs`·`texture-replacements.js`·`main.js`)**: `guardian-bear`/`hooded-goblin` 미참조 고아 PNG 3개(21.04 MiB) + KTX2 교체 완료 원본 PNG 2개(11.14 MiB) + 0.1/0.2 훈련장 `ground`(2.68 MiB) 0.3 제외. 잔존 PNG 45.87→8.00 MiB, 수호 곰 프리페치 −19.46 MiB.
+- **`?mode=duel` 경량 아레나(`duel-mode.js`·`village-streamed-environment.js`·`main.js`)**: 결투 반경 48m 내 핵심 5종(`<5 MiB`)만 로드, `village-approach`(11.76 MiB)·성문 원경·편집 배치물·고해상도 승격 생략.
+- **무쿠키 7단계 퍼널 & Cloudflare Pages+R2 준비(`funnel-telemetry.js`·`asset-base-url.js`·`stage-cloudflare-r2.mjs`·`Tools/cloudflare/`)**: 엔드포인트/CDN 미설정 시 기존 GitHub Pages 상대경로·0네트워크 100% 유지. 사용자 Cloudflare 계정 개설 완료, R2/Pages/Workers 연동 진행 중.
+- **Gate 0 판독 CLI & 소프트 런칭 키트**: `Tools/analyze-perf-record.mjs`, `Docs/0.3/LICENSE-AUDIT.md`, `Docs/0.3/SOFT-LAUNCH-PLAYTEST.md`("처음 튜토리얼부터 최면 몰입" 본편 1장 테스트 + 광고용 `?mode=duel`, 오디오는 향후 ElevenLabs 생성 예정).
+- **미확인**: 갤럭시 S23 실기기 기록(추후 수집 시 `analyze-perf-record.mjs`로 판독), `?mode=duel` 경량 아레나·곰 실화면 확인.
+
 ## 2026-12-07 · 2차 핵심 최적화 4건 + `?mode=duel` 결투 모드 배포 (Neon)
 
 **이번 배포본(2026-12-07, 사용자 배포 승인, `0eae1b2f` 풍경 파괴 기본 OFF·복귀 지점 개선 포함).**
