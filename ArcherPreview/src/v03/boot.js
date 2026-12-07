@@ -1007,7 +1007,7 @@ export function setupV03(api){
   // A map trip waits here before it takes the loading picture away: the place's people load
   // their models and upload their textures behind it and not in the first seconds of play
   // (2026-11-21: five 2048 px textures, 55-88 ms each, one frame of 0.9 s on a laptop).
-  async arrival(maxMs=4000){
+  async arrival(maxMs=7500){
    if(state.screen!=='play'||state.disposed)return false;
    const until=performance.now()+maxMs;
    // The story builds the cast here, not on its first frame: that frame only comes

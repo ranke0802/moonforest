@@ -27,25 +27,22 @@ export const REUNIONS=true;
 export const NPCS=Object.freeze([
  // greet: the first meeting in a save (a reunion after three years; the driver is a stranger).
  // Before a quest or errand line it is played first, once (story.js interact).
- // 2026-11-30 (user): 7.3,-7.5 sat behind the oak at 5,-6 from the well and the road; now at the chapel's
- // north-west corner, facing the well, in sight from the plaza and the north road.
- {id:'foster-father',name:'양아버지',visual:'sword-instructor',map:'village',x:6.3,z:-1.2,yaw:-1.38,roam:false,idle:'instructor-idle',greet:'instructor-greet'},
- {id:'driver',name:'마부',visual:'driver',map:'great-plains',x:-72.87,z:-30.14,yaw:.42,idle:'driver-idle'},
- {id:'innkeeper',name:'여관 주인',visual:'innkeeper',map:'village',x:-3.4,z:10.6,yaw:1.2,idle:'inn-idle',greet:'inn-greet',menu:'inn-menu'},
- {id:'elder',name:'할머니',visual:'elder',map:'village',x:4.2,z:-2.6,yaw:-1.9,idle:'elder-idle',greet:'elder-greet'},
- {id:'smith',name:'대장장이',visual:'smith',map:'village',x:7.4,z:3.5,yaw:-1.4,idle:'smith-idle',greet:'smith-greet',menu:'smith-menu'},
- {id:'herbalist',name:'약초사',visual:'herbalist',map:'village',x:-4.4,z:-2.8,yaw:.9,idle:'herbalist-idle',greet:'herbalist-greet',menu:'herbalist-menu'},
- {id:'chief',name:'촌장',visual:'chief',map:'village',x:7.2,z:9.4,yaw:-2.2,idle:'chief-idle',greet:'chief-greet'},
+ // Village arrival order (2026-12-07): place the gate scout (Jeffrey, M01 step 1) and innkeeper (M01 step 2)
+ // first so the arrival cover always loads the player's immediate greeting cast before distant plaza NPCs.
  // The village scout (was "청년" until 2026-11-27). The id stays youth (saves, errands, portraits).
- // 2026-11-27 (1127-chapter): -5.2,5.6 stood inside the crate pile (findFreeSpot moved him 0.7 m);
- // -5.8,6.3 is clear at 0.7 m. absent/during: quest steps ('M07/report') he is elsewhere for
- // (story.js npcHere): he follows the warrior to the cave mouth, so the forest report needs no walk home,
- // and stays there until the warrior has gone in. waves:false: the palisade stages
- // (W01) are not started there; his other errands are.
  // 2026-11-30 (user): the scout keeps the village gate, at the foot of its west tower (v03 gate,
  // settlement-scenery.js -5.4,55.7), facing the gate's opening (free ground 1.2 and 2 m ahead); he keeps
  // his post (roam:false). The first greeting of the homecoming (M01).
  {id:'youth',name:'제프리',visual:'youth',map:'village',x:-2.6,z:55,yaw:.5,roam:false,idle:'youth-idle',greet:'youth-greet',absent:['M07/report','M12/cave']},
+ {id:'driver',name:'마부',visual:'driver',map:'great-plains',x:-72.87,z:-30.14,yaw:.42,idle:'driver-idle'},
+ {id:'innkeeper',name:'여관 주인',visual:'innkeeper',map:'village',x:-3.4,z:10.6,yaw:1.2,idle:'inn-idle',greet:'inn-greet',menu:'inn-menu'},
+ // 2026-11-30 (user): 7.3,-7.5 sat behind the oak at 5,-6 from the well and the road; now at the chapel's
+ // north-west corner, facing the well, in sight from the plaza and the north road.
+ {id:'foster-father',name:'양아버지',visual:'sword-instructor',map:'village',x:6.3,z:-1.2,yaw:-1.38,roam:false,idle:'instructor-idle',greet:'instructor-greet'},
+ {id:'chief',name:'촌장',visual:'chief',map:'village',x:7.2,z:9.4,yaw:-2.2,idle:'chief-idle',greet:'chief-greet'},
+ {id:'smith',name:'대장장이',visual:'smith',map:'village',x:7.4,z:3.5,yaw:-1.4,idle:'smith-idle',greet:'smith-greet',menu:'smith-menu'},
+ {id:'herbalist',name:'약초사',visual:'herbalist',map:'village',x:-4.4,z:-2.8,yaw:.9,idle:'herbalist-idle',greet:'herbalist-greet',menu:'herbalist-menu'},
+ {id:'elder',name:'할머니',visual:'elder',map:'village',x:4.2,z:-2.6,yaw:-1.9,idle:'elder-idle',greet:'elder-greet'},
  {id:'youth',name:'제프리',visual:'youth',map:'monster-forest',x:22,z:-34,yaw:.8,roam:false,waves:false,walkIn:true,idle:'youth-cave-wait',greet:'youth-greet',during:['M07/report','M12/cave']},
  // clue: things to look at in the forest (M07). They stand only while their step waits on
  // them; temporary blocks from placeholder-actor.js until models exist (ASSETS.md).

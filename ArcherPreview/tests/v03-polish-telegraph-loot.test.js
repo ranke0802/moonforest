@@ -11,6 +11,9 @@ import {createDropLooks} from '../src/v03/drop-looks.js';
 import {createTownEconomy} from '../src/v03/town-economy.js';
 import {createTownTreasure,PICKUP_RADIUS,MAGNET_RADIUS} from '../src/v03/town-treasure.js';
 import {CHAPTER_POINTS} from '../src/chapter-quest-points.js';
+import {NPCS} from '../src/v03/data/chapter1.js';
+import {createDialogue} from '../src/v03/dialogue.js';
+import {portraitFor} from '../src/v03/portraits.js';
 import {
   SHAPE_CIRCLE,
   SHAPE_CONE,
@@ -266,5 +269,49 @@ test('item drops and gold coins magnetize smoothly within radius while respectin
     assert.equal(economy.state.bag['wolf-bone'], undefined, 'out-of-range item remains uncollected');
   } finally {
     treasure.dispose();
+  }
+});
+
+test('village arrival prioritizes gate scout Jeffrey first and dialogue.warm() reveals portrait immediately with zero pop-in delay', async () => {
+  const villageNpcs = NPCS.filter(n => n.map === 'village').map(n => n.id);
+  assert.equal(villageNpcs[0], 'youth', 'Jeffrey at the village gate must load first before distant plaza NPCs');
+  assert.equal(villageNpcs[1], 'innkeeper', 'Innkeeper (M01 step 2) loads second');
+
+  const {document} = parseHTML('<!doctype html><html><body></body></html>');
+  // Simulate a real browser HTMLImageElement.prototype.decode() so new view.Image() uses async decode
+  let resolveDecode;
+  const decodeCalls = [];
+  const imgProto = Object.getPrototypeOf(document.createElement('img'));
+  const prevDecode = Object.getOwnPropertyDescriptor(imgProto, 'decode');
+  imgProto.decode = function fakeDecode() {
+    decodeCalls.push(this.getAttribute('src') || this.src);
+    return new Promise(r => { resolveDecode = r; });
+  };
+
+  const dlg = createDialogue({doc: document, portraitFor, later: fn => { fn(); return () => {}; }});
+  try {
+    const jeffreyArt = portraitFor('제프리');
+    assert.ok(jeffreyArt);
+    // Warm behind the arrival cover before dialogue starts
+    const warmTask = dlg.warm([jeffreyArt]);
+    assert.ok(warmTask, 'warm() returns a Promise when async decode is pending');
+    assert.equal(decodeCalls.length, 1);
+    assert.equal(decodeCalls[0], jeffreyArt);
+    resolveDecode();
+    await warmTask;
+
+    // Subsequent warm() for already-decoded art does zero extra work
+    assert.equal(dlg.warm([jeffreyArt]), null);
+
+    // Opening dialogue now shows Jeffrey's portrait synchronously on frame 0 without hiding
+    void dlg.play([{who: '제프리', text: '누나, 오랜만이에요!'}]);
+    const img = document.querySelector('.v03-dialogue-portrait');
+    assert.equal(img.hidden, false, 'pre-warmed portrait must be visible immediately on first dialogue frame');
+    assert.equal(img.getAttribute('src'), jeffreyArt);
+    assert.equal(decodeCalls.length, 1, 'no redundant second decode fetch on dialogue open');
+  } finally {
+    dlg.dispose();
+    if (prevDecode) Object.defineProperty(imgProto, 'decode', prevDecode);
+    else delete imgProto.decode;
   }
 });

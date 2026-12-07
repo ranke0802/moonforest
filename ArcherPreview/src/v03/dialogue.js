@@ -49,26 +49,57 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
  // Speaker art on the left, behind the box. Swapped only when the speaker changes.
  const portrait=doc.createElement('img');portrait.className='v03-dialogue-portrait';portrait.alt='';portrait.decoding='async';portrait.draggable=false;portrait.hidden=true;
  layer.append(portrait,box);mount.append(layer);
- let shownArt=null,shownHero=false,shownJournal=false,artToken=0,disposed=false;
- const decodedArts=new Set(),view=doc.defaultView;
+ let shownArt=null,shownHero=false,shownJournal=false,artToken=0,artFallbackTimer=null,disposed=false;
+ const decodedArts=new Set(),warmedImages=new Map(),warmingPromises=new Map(),warmTimers=new Set(),view=doc.defaultView;
  const canAsyncDecode=typeof portrait.decode==='function'&&typeof view?.Image==='function';
  function warmArt(art){
-  if(!art||!canAsyncDecode||decodedArts.has(art))return;
+  if(!art||!canAsyncDecode)return Promise.resolve();
+  if(decodedArts.has(art))return Promise.resolve();
+  const pending=warmingPromises.get(art);if(pending)return pending;
   const probe=new view.Image();probe.decoding='async';probe.src=art;
-  const mark=()=>{if(!disposed){if(decodedArts.size>=24)decodedArts.clear();decodedArts.add(art);}};
-  if(typeof probe.decode==='function')probe.decode().then(mark,mark);else probe.onload=mark;
+  if(typeof probe.decode!=='function'){
+   if(decodedArts.size>=24){decodedArts.clear();warmedImages.clear();}
+   decodedArts.add(art);warmedImages.set(art,probe);
+   return Promise.resolve();
+  }
+  let settled=false;
+  const finish=()=>{
+   if(settled)return;settled=true;
+   warmingPromises.delete(art);
+   if(disposed)return;
+   if(decodedArts.size>=24){decodedArts.clear();warmedImages.clear();}
+   decodedArts.add(art);
+   warmedImages.set(art,probe);
+  };
+  let timer=null;
+  const clearTimer=()=>{if(timer!=null){clearTimeout(timer);warmTimers.delete(timer);timer=null;}};
+  const promise=new Promise(resolve=>{
+   timer=setTimeout(()=>{clearTimer();finish();resolve();},2500);
+   timer?.unref?.();warmTimers.add(timer);
+   probe.decode().then(()=>{clearTimer();finish();resolve();},()=>{clearTimer();finish();resolve();});
+  });
+  warmingPromises.set(art,promise);
+  return promise;
+ }
+ function warm(arts){
+  if(!canAsyncDecode||!Array.isArray(arts)||!arts.length)return null;
+  const tasks=[];const seen=new Set();
+  for(const art of arts){if(!art||seen.has(art)||decodedArts.has(art))continue;seen.add(art);tasks.push(warmArt(art));}
+  return tasks.length?Promise.allSettled(tasks):null;
  }
  let lines=null,index=0,finish=null;
  let choices=null,chosen=0,pick=null,armedAt=0,shownAt=-Infinity;
  // A held press: one from a person inside the minimum hold of the line now up.
  const held=event=>trusted(event)&&holding(shownAt,now());
- const hideArt=()=>{artToken++;shownArt=null;shownHero=false;shownJournal=false;portrait.hidden=true;portrait.removeAttribute('src');portrait.classList.remove('is-in','is-hero','is-journal');};
+ const clearArtFallback=()=>{if(artFallbackTimer!=null){clearTimeout(artFallbackTimer);artFallbackTimer=null;}};
+ const hideArt=()=>{artToken++;clearArtFallback();shownArt=null;shownHero=false;shownJournal=false;portrait.hidden=true;portrait.removeAttribute('src');portrait.classList.remove('is-in','is-hero','is-journal');};
  // The art shows only once this element itself has it. decodedArts only says a probe decoded it
  // earlier, and the browser may have let that copy go since (memory pressure: a phone in a big scene).
  // The new src then loads again, and Chrome keeps painting the previous picture meanwhile, so the
  // last speaker faded in, in this speaker's framing (2026-12-07, user: a portrait that did not fit
  // the line flashed mid-talk; reproduced in Chrome with the image caches dropped).
  function commitArt(art,hero,journal,token=artToken){
+  clearArtFallback();
   shownArt=art;shownHero=hero;shownJournal=journal;
   portrait.src=art;
   if(portrait.complete===false){
@@ -89,19 +120,16 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
  function showArt(art,{hero=false,journal=false}={}){
   if(!art){hideArt();return;}
   if(art===shownArt&&hero===shownHero&&journal===shownJournal&&!portrait.hidden)return;
-  const token=++artToken;
+  const token=++artToken;clearArtFallback();
   if(!canAsyncDecode||decodedArts.has(art)){commitArt(art,hero,journal,token);return;}
   // Hide the previous speaker immediately so a stale bitmap never flashes in the new speaker's framing.
+  // Cap the invisible probe wait so slow mobile connections move straight onto the portrait element
+  // (where commitArt's complete===false guard still prevents stale-speaker flashes).
   shownArt=null;portrait.hidden=true;portrait.classList.remove('is-in');
-  const probe=new view.Image();probe.decoding='async';probe.src=art;
-  const finishLoad=()=>{
-   if(disposed||token!==artToken)return;
-   if(decodedArts.size>=24)decodedArts.clear();
-   decodedArts.add(art);
-   commitArt(art,hero,journal,token);
-  };
-  if(typeof probe.decode==='function')probe.decode().then(finishLoad,finishLoad);
-  else{probe.onload=finishLoad;probe.onerror=finishLoad;}
+  let committed=false;
+  const reveal=()=>{if(committed||disposed||token!==artToken)return;committed=true;commitArt(art,hero,journal,token);};
+  artFallbackTimer=setTimeout(reveal,350);artFallbackTimer?.unref?.();
+  void warmArt(art).finally(reveal);
  }
  function mark(){
   [...menu.children].forEach((node,i)=>{node.classList.toggle('is-selected',i===chosen);if(i===chosen)node.setAttribute('aria-current','true');else node.removeAttribute('aria-current');});
@@ -171,6 +199,7 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
  doc.addEventListener('keydown',onKey,true);
  return {
   element:layer,
+  warm,
   get open(){return lines!==null||choices!==null;},
   // Resolves with the played lines when the last one is dismissed.
   play(script){
@@ -208,6 +237,6 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
    if(!lines){if(closing)hideNow();return;}
    typewriter.stop();const done=finish;lines=null;finish=null;hideNow();done?.(null);
   },
-  dispose(){disposed=true;decodedArts.clear();this.cancel();closing?.();closing=null;doc.removeEventListener('keydown',onKey,true);layer.remove();},
+  dispose(){disposed=true;clearArtFallback();for(const id of warmTimers)clearTimeout(id);warmTimers.clear();decodedArts.clear();warmedImages.clear();warmingPromises.clear();this.cancel();closing?.();closing=null;doc.removeEventListener('keydown',onKey,true);layer.remove();},
  };
 }
