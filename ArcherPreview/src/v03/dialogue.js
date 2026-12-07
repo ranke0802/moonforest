@@ -63,18 +63,34 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
  // A held press: one from a person inside the minimum hold of the line now up.
  const held=event=>trusted(event)&&holding(shownAt,now());
  const hideArt=()=>{artToken++;shownArt=null;shownHero=false;shownJournal=false;portrait.hidden=true;portrait.removeAttribute('src');portrait.classList.remove('is-in','is-hero','is-journal');};
- function commitArt(art,hero,journal){
+ // The art shows only once this element itself has it. decodedArts only says a probe decoded it
+ // earlier, and the browser may have let that copy go since (memory pressure: a phone in a big scene).
+ // The new src then loads again, and Chrome keeps painting the previous picture meanwhile, so the
+ // last speaker faded in, in this speaker's framing (2026-12-07, user: a portrait that did not fit
+ // the line flashed mid-talk; reproduced in Chrome with the image caches dropped).
+ function commitArt(art,hero,journal,token=artToken){
   shownArt=art;shownHero=hero;shownJournal=journal;
+  portrait.src=art;
+  if(portrait.complete===false){
+   portrait.hidden=true;portrait.classList.remove('is-in');
+   const ready=()=>{if(!disposed&&token===artToken)revealArt(hero,journal);};
+   if(typeof portrait.decode==='function')portrait.decode().then(ready,ready);
+   else{portrait.addEventListener('load',ready,{once:true});portrait.addEventListener('error',ready,{once:true});}
+   return;
+  }
+  revealArt(hero,journal);
+ }
+ function revealArt(hero,journal){
   portrait.classList.toggle('is-hero',hero);
   portrait.classList.toggle('is-journal',journal);
-  portrait.src=art;portrait.hidden=false;
+  portrait.hidden=false;
   portrait.classList.remove('is-in');void portrait.offsetWidth;portrait.classList.add('is-in');
  }
  function showArt(art,{hero=false,journal=false}={}){
   if(!art){hideArt();return;}
   if(art===shownArt&&hero===shownHero&&journal===shownJournal&&!portrait.hidden)return;
   const token=++artToken;
-  if(!canAsyncDecode||decodedArts.has(art)){commitArt(art,hero,journal);return;}
+  if(!canAsyncDecode||decodedArts.has(art)){commitArt(art,hero,journal,token);return;}
   // Hide the previous speaker immediately so a stale bitmap never flashes in the new speaker's framing.
   shownArt=null;portrait.hidden=true;portrait.classList.remove('is-in');
   const probe=new view.Image();probe.decoding='async';probe.src=art;
@@ -82,7 +98,7 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
    if(disposed||token!==artToken)return;
    if(decodedArts.size>=24)decodedArts.clear();
    decodedArts.add(art);
-   commitArt(art,hero,journal);
+   commitArt(art,hero,journal,token);
   };
   if(typeof probe.decode==='function')probe.decode().then(finishLoad,finishLoad);
   else{probe.onload=finishLoad;probe.onerror=finishLoad;}

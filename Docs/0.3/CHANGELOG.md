@@ -1,5 +1,10 @@
 # 0.3 변경 기록
 
+## 2026-12-07 17시 · 대화 원화 교체 시 직전 화자 그림이 비치던 문제 (Opus 5.5)
+
+- `dialogue.js` `commitArt`: 새 원화가 그 `<img>`에 아직 없으면(`complete===false`) 숨겼다가 `decode()` 뒤에 틀·페이드인. 미리 디코드한 사본을 브라우저가 버린 경우 Chrome이 이전 그림을 계속 그려 직전 화자가 새 틀로 비쳤다(Chrome 재현: 틀린 프레임 54 → 0).
+- `tests/v03-dialogue-portrait-swap.test.js` 추가, `pages.yml` 테스트 목록에 등록.
+
 ## 2026-12-07 저녁 · 사용자 검수 기반 4대 폴리싱 (상자 UI · RPG 공격 예고 · 드랍 그림자 · 자석 루팅) (Neon)
 
 - **상자 열기 UI 통일**(`town-treasure.js`·`v03.css`): `.v03-prompt` 다크 반투명 리본 + 골드 헤어라인 + `[E]` 키캡(터치 숨김) + 등급별 색상 포인트(`data-tier="1..5"`).
