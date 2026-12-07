@@ -31,8 +31,9 @@ export const RETIRED_PAGES=Object.freeze(['moonforest-0.4.html']);
 const CONTENT=/[a-f0-9]{64}\.(?:gltf|bin|png|jpg|jpeg|webp|ktx2|js|wasm|wav|mp3)/g;
 
 const tooWide=profile=>Object.values(profile?.textures??{}).some(texture=>texture?.width>EDITION_TEXTURE_LIMIT||texture?.height>EDITION_TEXTURE_LIMIT);
-// A copy of a manifest without the highTextures profiles 0.3 never promotes. The published manifest is unchanged.
-export function editionScan(_name,data){
+// A copy of a manifest without the highTextures profiles 0.3 never promotes (and 0.1/0.2 training-ground-only
+// entries in environment.json: 0.3 only reads environment.json's scarecrow). The published manifest is unchanged.
+export function editionScan(name,data){
  const copy=value=>{
   if(Array.isArray(value))return value.map(copy);
   if(!value||typeof value!=='object')return value;
@@ -40,7 +41,14 @@ export function editionScan(_name,data){
   for(const [key,item]of Object.entries(value)){if(key==='highTextures'&&tooWide(item))continue;out[key]=copy(item);}
   return out;
  };
- return copy(data);
+ const scanned=copy(data);
+ if(name==='environment.json'&&scanned&&typeof scanned==='object'){
+  delete scanned.ground;
+  if(scanned.assets&&typeof scanned.assets==='object'&&scanned.assets.scarecrow){
+   scanned.assets={scarecrow:scanned.assets.scarecrow};
+  }
+ }
+ return scanned;
 }
 // The 4096 files the "monster-2k" tier replaces.
 export async function editionUnusedContent(publicRoot){
@@ -48,6 +56,51 @@ export async function editionUnusedContent(publicRoot){
  if(!tier||!Object.keys(tier).length)throw new Error('The monster-2k tier is missing: the 4096 monster textures cannot be left out');
  for(const [from,to]of Object.entries(tier))if(!/^[a-f0-9]{64}\.ktx2$/.test(from)||!/^\.\/content\/[a-f0-9]{64}\.ktx2$/.test(to))throw new Error('Unexpected monster-2k entry: '+from);
  return new Set(Object.keys(tier));
+}
+// Unreferenced PNGs left inside actor glTF image tables (no material references them) plus replaced actor PNGs
+// that 0.3 unconditionally swaps to KTX2 at load time.
+export function unreferencedGltfPngs(gltf){
+ const images=gltf?.images??[],textures=gltf?.textures??[];
+ if(!images.length)return [];
+ const usedTex=new Set();
+ const walk=obj=>{
+  if(!obj||typeof obj!=='object')return;
+  for(const [key,val]of Object.entries(obj)){
+   if(val&&typeof val==='object'&&!Array.isArray(val)&&typeof val.index==='number'&&/Texture$|texture$/i.test(key))usedTex.add(val.index);
+   else walk(val);
+  }
+ };
+ for(const mat of gltf?.materials??[])walk(mat);
+ const usedImg=new Set();
+ for(const idx of usedTex){
+  const tex=textures[idx];if(!tex)continue;
+  if(typeof tex.source==='number')usedImg.add(tex.source);
+  for(const ext of Object.values(tex.extensions??{}))if(typeof ext?.source==='number')usedImg.add(ext.source);
+ }
+ const out=[];
+ for(let i=0;i<images.length;i++){
+  const uri=images[i]?.uri;
+  if(!usedImg.has(i)&&typeof uri==='string'&&uri.endsWith('.png'))out.push(uri.split('/').pop());
+ }
+ return out;
+}
+export async function editionPrunedPngContent(publicRoot){
+ const pruned=new Set();
+ try{
+  const replacements=JSON.parse(await readFile(resolve(publicRoot,'assets/texture-replacements.json'),'utf8'));
+  for(const [from,to]of Object.entries(replacements.textures??{})){
+   if(/^[a-f0-9]{64}\.png$/.test(from)&&/^\.\/content\/[a-f0-9]{64}\.ktx2$/.test(to))pruned.add(from);
+  }
+ }catch(error){if(error.code!=='ENOENT')throw error;}
+ for(const manifestName of ['guardian-bear.json','hooded-goblin.json']){
+  try{
+   const mf=JSON.parse(await readFile(resolve(publicRoot,'assets',manifestName),'utf8'));
+   if(typeof mf.model!=='string')continue;
+   const gltf=JSON.parse(await readFile(resolve(publicRoot,'assets',mf.model),'utf8'));
+   for(const name of unreferencedGltfPngs(gltf))pruned.add(name);
+  }catch(error){if(error.code!=='ENOENT')throw error;}
+ }
+ return pruned;
 }
 // Content files named in the game's own source (a path or a bare file name).
 export async function sourceContentNames(sourceRoot){
@@ -65,15 +118,16 @@ export async function sourceContentNames(sourceRoot){
 }
 export async function collectEditionFiles(publicRoot,{sourceRoot=resolve(publicRoot,'../src'),collect=null}={}){
  collect??=(await import('./build-village-site.mjs')).collectVillageSiteFiles;
- const retired=new Set(RETIRED_MANIFESTS),unused=await editionUnusedContent(publicRoot);
- const {files,manifestCount}=await collect(publicRoot,{skipManifest:name=>retired.has(name),scan:editionScan,skipContent:name=>unused.has(name)});
+ const retired=new Set(RETIRED_MANIFESTS),unused=await editionUnusedContent(publicRoot),prunedPng=await editionPrunedPngContent(publicRoot);
+ const skipped=name=>unused.has(name)||prunedPng.has(name);
+ const {files,manifestCount}=await collect(publicRoot,{skipManifest:name=>retired.has(name),scan:editionScan,skipContent:skipped});
  // A file the full site would publish, which the source names directly and this release leaves out, is a
- // request that would fail. (The replaced monster files are named there as the keys of their swap.)
+ // request that would fail. (The replaced monster files and pruned actor PNGs are named only as swap/filter keys.)
  const everything=(await collect(publicRoot)).files,missing=[],left=[];
- for(const [name,from]of await sourceContentNames(sourceRoot))if(everything.has('assets/content/'+name)&&!files.has('assets/content/'+name)&&!unused.has(name))missing.push(name+' ('+from+')');
+ for(const [name,from]of await sourceContentNames(sourceRoot))if(everything.has('assets/content/'+name)&&!files.has('assets/content/'+name)&&!skipped(name))missing.push(name+' ('+from+')');
  if(missing.length)throw new Error('Source names content the 0.3 deployment leaves out: '+missing.slice(0,12).join(', ')+(missing.length>12?' and '+(missing.length-12)+' more':''));
  for(const [path,info]of everything)if(!files.has(path))left.push({path,bytes:info.bytes});
- return {files,manifestCount,unused:[...unused],retired:[...retired],left};
+ return {files,manifestCount,unused:[...unused],prunedPng:[...prunedPng],retired:[...retired],left};
 }
 // The release's own index and bundles (public/assets), added to the inventory.
 export async function buildEditionGraph(publicRoot,files){

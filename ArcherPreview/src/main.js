@@ -137,7 +137,7 @@ import {createFrameDiagnostics,mapStreamSnapshot} from './frame-diagnostics.js';
 import {readRendererInfo,classifyGpuTier,isConstrainedDesktopGpu,isIntegratedDesktopGpu,showSoftwareRendererNotice} from './renderer-diagnostics.js';
 import {SceneDiagnostics} from './scene-diagnostics.js';
 import {LoadDiagnostics,readDiagnosticMemory} from './load-diagnostics.js';
-import {estimateTextureMemory,textureMemoryTotals,createTextureMemoryMeter,compactPerformanceText} from './texture-memory.js';import {setTextureTier,MONSTER_2K_TEXTURES} from './texture-replacements.js';import {createActorMaterialFreeze} from './v03/actor-material-freeze.js';import {castsPlayerShadow} from './v03/actor-shadow-casters.js';
+import {estimateTextureMemory,textureMemoryTotals,createTextureMemoryMeter,compactPerformanceText} from './texture-memory.js';import {setTextureTier,setEditionPngReplacements,MONSTER_2K_TEXTURES} from './texture-replacements.js';import {createActorMaterialFreeze} from './v03/actor-material-freeze.js';import {castsPlayerShadow} from './v03/actor-shadow-casters.js';
 import {smithTextureTier} from './v03/smith-texture.js';
 import {inspectMapDecodeCache} from './map-decode-cache.js';
 import {inspectKtxWorkerPool} from './ktx-worker-supervisor.js';
@@ -1671,6 +1671,7 @@ try {
     if(versionRoute.edition){
       const smith=versionRoute.edition==='moonforest-0.3'&&!versionRoute.worldRevision?smithTextureTier(engine.getCaps()):{};
       setTextureTier({...(useMonster2k?MONSTER_2K_TEXTURES:{}),...smith});
+      setEditionPngReplacements(useMonster2k);
     }
     const info=readRendererInfo(engine);
     gpuTier=classifyGpuTier(info,engine.getCaps?.());
