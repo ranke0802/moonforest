@@ -11,6 +11,7 @@ import {prepareChestOpening,createChestOpening,chestVanishCoverage} from './ches
 import {prepareTreeOcclusion} from './tree-occlusion.js';
 import {lootRarity} from './loot-rarity.js';
 import {normalizeChestItems} from './chest-reward-data.js';
+import {shadowFadeAttribute} from './village-shadow-fade.js';
 
 // An opaque 24-segment annulus replaces the separate 1,250-triangle torus.
 // The points share one 48-triangle geometry and use native instances.
@@ -33,7 +34,37 @@ export function createQuestProps(world,{baseUrl,readManifest=readMapManifest,loa
  let animationTime=null;const opening=new Set(),vanishing=new Set();
  const stats={modelLoads:0,modelFailures:0,instances:0,markerTriangles:48,markerInstances:0,outlineDraws:0,lastError:null};
  const current=revision=>!disposed&&revision===version&&!scene.isDisposed;
+ // 0.3: chests cast a real shadow like the rest of the scenery (2026-12-07, user: the chest had none).
+ // Quest props are not village visibility records (and their kind, 'ground-detail', is one that
+ // selection skips), so they register here. The instances of the two sources (body, lid) batch
+ // into two shadow draws; the caster list is culled to the shadow frustum (scene-lighting.js) and
+ // a chest is enabled only within 30 m. Not marked for the static shadow cache: the lid opens and
+ // an opened chest fades out (its shadow with it, animate()). Released with the map (release()).
+ const shadowCasters=[],chestShadows=new Map();
+ function castChestShadows(list,sources){
+  const shadows=world.shadows;if(!world.gameplayV03||typeof shadows?.addShadowCaster!=='function')return;
+  for(const record of list){
+   for(const mesh of record.meshes){shadows.addShadowCaster(mesh,false);shadowCasters.push(mesh);}
+   chestShadows.set(record.point,record.meshes);
+  }
+  // Ask for the shadow variant now, while the chest loads, not on its first shadow frame
+  // (the same pass ids and arguments as scene-ready.js).
+  const map=shadows.getShadowMap?.(),engine=scene.getEngine();if(!map||typeof shadows.isReady!=='function')return;
+  const pass=engine.currentRenderPassId,instances=!!engine.getCaps?.().instancedArrays;
+  try{
+   for(const id of map.renderPassIds??[map.renderPassId??pass]){
+    engine.currentRenderPassId=id;
+    for(const mesh of sources)for(const sub of mesh.subMeshes??[]){const material=sub.getMaterial?.()??mesh.material;shadows.isReady(sub,instances,material?.needAlphaBlendingForMesh?.(mesh)??false);}
+   }
+  }catch(error){console.warn('[QuestProps] chest shadow warm-up',error);}
+  finally{engine.currentRenderPassId=pass;}
+ }
+ const fadeChestShadow=point=>{
+  const meshes=chestShadows.get(point),coverage=point.chestOpening?.state.coverage;if(!meshes||coverage===undefined)return;
+  for(let i=0;i<meshes.length;i++)if(meshes[i].instancedBuffers)meshes[i].instancedBuffers[shadowFadeAttribute]=coverage;
+ };
  const release=()=>{
+  for(const mesh of shadowCasters)world.shadows?.removeShadowCaster?.(mesh,false);shadowCasters.length=0;chestShadows.clear();
   version++;scope?.abort();scope=null;manifest=null;demand.clear();models=new Map();worker=null;opening.clear();vanishing.clear();animationTime=null;
   for(const record of records){world.questDestructionRecords?.delete(record);world.destruction?.forgetRecord?.(record);delete record.point.destructionHidden;}
   outlines?.dispose();outlines=null;for(const root of owned)root.dispose();for(const c of containers)c.dispose();
@@ -90,6 +121,7 @@ export function createQuestProps(world,{baseUrl,readManifest=readMapManifest,loa
      const ring=record.point.marker;if(ring&&!ring.isDisposed()){ring.unfreezeWorldMatrix();ring.position.set(position.x,world.terrain.heightAt(position.x,position.z)+.05,position.z);ring.computeWorldMatrix(true);ring.freezeWorldMatrix();}
     }};
    }
+   if(id==='chest-common')castChestShadows(localRecords,sources);
    stats.instances=records.length;models.set(id,'ready');sync();
   }catch(error){
    if(current(revision)&&!signal.aborted){models.set(id,'failed');stats.modelFailures++;stats.lastError={model:id,name:error.name,message:error.message,code:error.code??null};}
@@ -135,7 +167,7 @@ export function createQuestProps(world,{baseUrl,readManifest=readMapManifest,loa
     let changed=false;
     for(const point of vanishing){
      point.vanishAt??=time+vanishOpenedAfter;
-     point.chestOpening?.setCoverage(chestVanishCoverage(point.vanishAt-time));
+     point.chestOpening?.setCoverage(chestVanishCoverage(point.vanishAt-time));fadeChestShadow(point);
      if(time<point.vanishAt)continue;
      point.gone=true;vanishing.delete(point);changed=true;
     }
