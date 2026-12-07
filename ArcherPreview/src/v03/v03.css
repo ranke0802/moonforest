@@ -829,7 +829,15 @@ html[data-edition="moonforest-0.3"]:not([data-world]) #app[data-hud-input=touch]
 html[data-edition="moonforest-0.3"]:not([data-world]) #app[data-hud-input=touch] #attack-button.v03-interact .v03-interact-face svg{width:52%;stroke-width:1.9}
 html[data-edition="moonforest-0.3"]:not([data-world]) #app[data-hud-input=touch] #attack-button.v03-interact .v03-interact-face b{display:none}
 html[data-edition="moonforest-0.3"]:not([data-world]) #app[data-hud-input=touch] #live-fps{font-variant-numeric:tabular-nums;font-size:clamp(12px,1.55vmin,13px);white-space:nowrap}
-.mf-treasure-prompt{position:absolute;z-index:9;left:50%;bottom:18%;transform:translateX(-50%);pointer-events:auto;background:#14271ee3;border:1px solid var(--mf-line-mid);border-radius:.3rem;color:#fff3d8;font:inherit;min-height:2.65rem;padding:.35rem .65rem;cursor:pointer}.mf-treasure-prompt[hidden]{display:none}
+/* Treasure chest prompt shares the unified .v03-prompt ribbon, gold hairlines, and keycap language. */
+.v03-prompt.mf-treasure-prompt{z-index:9;bottom:clamp(124px,calc(24vh / var(--v03-ui,1)),210px);min-height:46px;padding:7px 34px 7px 12px;background:linear-gradient(90deg,#101a1400,#101a14e0 14%,#101a14e0 76%,#101a1400);border:0;border-radius:0;color:#f4ead0;font-family:var(--v03-font);box-shadow:none}
+.v03-prompt.mf-treasure-prompt[hidden]{display:none}
+.v03-prompt.mf-treasure-prompt[data-tier="2"] .v03-prompt-name,.v03-prompt.mf-treasure-prompt[data-tier="2"] .v03-prompt-mark{color:#a8e8c4}
+.v03-prompt.mf-treasure-prompt[data-tier="3"] .v03-prompt-name,.v03-prompt.mf-treasure-prompt[data-tier="3"] .v03-prompt-mark{color:#9bcaff}
+.v03-prompt.mf-treasure-prompt[data-tier="4"] .v03-prompt-name,.v03-prompt.mf-treasure-prompt[data-tier="4"] .v03-prompt-mark{color:#d8b8ff}
+.v03-prompt.mf-treasure-prompt[data-tier="5"] .v03-prompt-name,.v03-prompt.mf-treasure-prompt[data-tier="5"] .v03-prompt-mark{color:#ffe082}
+@media (max-height:500px) and (orientation:landscape){.v03-prompt.mf-treasure-prompt{bottom:clamp(58px,calc(18vh / var(--v03-ui,1)),120px)}}
+@media (pointer:coarse){.v03-prompt.mf-treasure-prompt{min-height:48px;padding:8px 36px 8px 16px}}
 
 /* The original acquisition ribbon, below dialogs and above the movement stick on touch. */
 .acquisition-stack.mf-pickup-notice{display:none;z-index:8;font-family:var(--v03-font);overflow-wrap:anywhere}

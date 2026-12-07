@@ -1,5 +1,12 @@
 # 0.3 변경 기록
 
+## 2026-12-07 저녁 · 사용자 검수 기반 4대 폴리싱 (상자 UI · RPG 공격 예고 · 드랍 그림자 · 자석 루팅) (Neon)
+
+- **상자 열기 UI 통일**(`town-treasure.js`·`v03.css`): `.v03-prompt` 다크 반투명 리본 + 골드 헤어라인 + `[E]` 키캡(터치 숨김) + 등급별 색상 포인트(`data-tier="1..5"`).
+- **브롤스타즈/RPG 공격 예상 범위 3종**(`v03/attack-telegraph-fx.js`·`boot.js`): 원형 AOE/원거리 과녁, 전방 부채꼴, 직선 돌진 레인(흐르는 `>>>` 쉐브론) + 실시간 차징 웨이브 + 임팩트 직전 패링 펄스 + 0.14s 임팩트 플래시(7×7 지형 밀착, 단일 공유 메시, 로딩 덮개 뒤 사전 컴파일, 플레이 중 셰이더 0건).
+- **드랍 아이템·골드 바닥 접지 그림자**(`drop-contact-shadow.js`·`item-drop-view.js`·`drop-looks.js`·`gold-loot-view.js`·`main.js`): 텍스처 0 공유 셰이더 접지 그림자(지형 밀착, 아이템별 타원/회전/부유 높이 연동, 씬 이탈 시 완전 해제).
+- **드랍 아이템·골드 자석 획득**(`town-treasure.js`·`item-drop-view.js`·`gold-loot.js`·`gold-loot-view.js`): 아이템 `3.8m`·금화 `3.2m` 반경 진입 시 가속 흡인 루팅(벽 시야선·세이브 위치 보존, 기존 테스트 `137/137` + `19/19` PASS, `leak-probe` 누수 0). (실화면 체감 미확인.)
+
 ## 2026-12-07 오후 2 · 3차 소형 마감 3건 + R2 리소스 경로 3중 수정 (Neon, 사용자 배포 승인)
 
 - **검 궤적 4단 차등화 · 저스트 가드 금빛 링 · 5개 언어 크레딧 링크**(`sword-trail.js`·`main.js`·`boot.js`·`title-screen.js`·`locales/{ko,en,ja,vi,zh}.js`): 4단 궤적 및 저스트 가드 충격 링(신규 셰이더 0건, `tests/sword-trail-tiers.test.js`), 타이틀·설정 크레딧/라이선스 링크 연결.

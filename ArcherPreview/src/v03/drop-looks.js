@@ -209,6 +209,15 @@ export function createDropLooks(scene,{gear=null}={}){
    }
   },
   tier:dropTier,
+  shadowSize(drop){
+   const id=dropItem(drop),item=TOWN_ITEMS[id],look=kind(drop);
+   if(look==='gear'){
+    if(item?.slot==='shield')return {rx:.42,rz:.34,spin:true};
+    return {rx:.54,rz:.28,spin:true};
+   }
+   if(look==='card')return {rx:.38,rz:.38,spin:false};
+   return {rx:.30,rz:.30,spin:false};
+  },
   // Compiles the picture material before a drop needs it (the chest effects' preparation).
   prepare(){
    const probe=quad(ORDER[0]),m=cardMaterial();

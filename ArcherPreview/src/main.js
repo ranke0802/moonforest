@@ -1776,7 +1776,7 @@ try {
   // side-by-side lanes and the HUD keep-out (11-27) pinned them in a row at the top edge; both are off.
   // A critical hit reads "Critical" in every language (user, 2026-11-29 18:14).
   damageNumbers=createDamageNumbers(world.scene,$('#damage-numbers'),{visibleAt:p=>world.caveFog?.allowsPoint(p)??true,near:!!versionRoute.edition,burstStep:versionRoute.edition?8:24});
-  goldLootView=world.goldLootView=createGoldLootView(world.scene,$('#loot-labels'),{visibleAt:p=>world.caveFog?.allowsPoint(p)??true});
+  goldLootView=world.goldLootView=createGoldLootView(world.scene,$('#loot-labels'),{visibleAt:p=>world.caveFog?.allowsPoint(p)??true,contactShadow:true,groundAt:(x,z)=>world.terrain?.heightAt?.(x,z)});
   if(world.gameplayV03)world.sceneryStrikes=createSceneryStrikes(world,audio);
   // Named parameters instead of a rest array per hit: the receivers take at most these eight (position, damage,
   // heavy, kind, burst index, critical, owner, source) and fill the missing ones from their defaults as before.

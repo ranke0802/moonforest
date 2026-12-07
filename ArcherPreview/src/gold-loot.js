@@ -5,6 +5,7 @@ export const GOLD_STORAGE_KEY='moonforest-gold-v1';
 export const GOLD_LEDGER_KEY='moonforest-gold-ledger-v1';
 const STORAGE_KEY=GOLD_STORAGE_KEY,LEDGER_KEY=GOLD_LEDGER_KEY;
 const PICKUP_RETRY_SECONDS=2,NOTHING_COLLECTED=Object.freeze([]);
+export const GOLD_PICKUP_RADIUS=1.1,GOLD_MAGNET_RADIUS=3.2;
 export class GoldLoot {
   constructor({storage,onBalance=()=>{},onPickup=()=>{},coinDrops=GOLD_REWARDS}={}) {
     this.coinDrops=coinDrops;
@@ -54,11 +55,21 @@ export class GoldLoot {
   // Nothing collected (every other frame): one shared frozen empty list instead of a new array per frame.
   update(dt,player,canCollect=true,canReach=()=>true) {
     let collected=null;const previous=this.balance;
+    const stepDt=Math.max(0,dt);
     for(let i=this.drops.length-1;i>=0;i--){
-      const drop=this.drops[i];drop.age+=Math.max(0,dt);
-      if(!canCollect||!player||drop.age<.6)continue;
-      if(Math.hypot(player.x-drop.position.x,player.z-drop.position.z)>1.1){if(drop.retryAt!==undefined)delete drop.retryAt;continue;}
-      if(drop.age<(drop.retryAt??0)||!canReach(player,drop.position))continue;
+      const drop=this.drops[i];drop.age+=stepDt;
+      if(!canCollect||!player||drop.age<.6){drop._magnet=false;continue;}
+      const away=Math.hypot(player.x-drop.position.x,player.z-drop.position.z);
+      if(away>GOLD_MAGNET_RADIUS){if(drop.retryAt!==undefined)delete drop.retryAt;drop._magnet=false;drop._magnetSpeed=0;continue;}
+      if(drop.age<(drop.retryAt??0)||!canReach(player,drop.position)){drop._magnet=false;continue;}
+      if(away>GOLD_PICKUP_RADIUS){
+        drop._magnet=true;
+        drop._magnetSpeed=Math.min(15,(drop._magnetSpeed||4.2)+24*stepDt);
+        const move=Math.min(away,drop._magnetSpeed*stepDt);
+        drop.position.x+=(player.x-drop.position.x)/away*move;
+        drop.position.z+=(player.z-drop.position.z)/away*move;
+        if(away-move>GOLD_PICKUP_RADIUS)continue;
+      }
       (collected??=[]).push(drop);
     }
     if(!collected)return NOTHING_COLLECTED;

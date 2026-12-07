@@ -34,6 +34,7 @@ import {createPrologueVoice} from './prologue-voice.js';
 import {setupSpeechMode,mountSpeechSettings} from './speech-mode.js';
 import {setupCameraTurn,mountCameraTurnSettings} from './camera-turn.js';
 import {createAttackCues,mountAttackTrailSettings} from './attack-cue-fx.js';
+import {createAttackTelegraph} from './attack-telegraph-fx.js';
 import {setupAccessibility,disposeAccessibility,mountAccessibilitySettings} from './accessibility.js';
 import {mountPlayerTextureSettings} from './player-texture-choice.js';
 import {simplifyPlainsDistance} from './plains-distance-choice.js';
@@ -153,24 +154,29 @@ export function setupV03(api){
  // Until it has been judged on screen it runs on the development server and with ?cape=1 only (2026-11-20).
  let cape=null, greatAttackFx=null, greatAttackMap=null;
  let starfallAura=null,parryTrailAction=null; // The whole warrior glows while Starfall charges (starfall-aura.js).
- function resetGreatAttackFx(){greatAttackFx?.reset();starfallAura?.reset();greatAttackMap=null;hitMarks?.reset();hitMap=null;attackCues?.reset();cueMap=null;swordWave?.reset();waveMap=null;parryTrailAction=null;}
+ function resetGreatAttackFx(){greatAttackFx?.reset();starfallAura?.reset();greatAttackMap=null;hitMarks?.reset();hitMap=null;attackCues?.reset();attackTelegraph?.reset();cueMap=null;swordWave?.reset();waveMap=null;parryTrailAction=null;}
  // Sword marks and the contact flash (hit-marks.js): scene-scoped, made when a scene first becomes
  // ready and checked again behind every map-loading cover (main.js calls prepareHitMarks next to
  // prepareGreatAttack), so both programs exist before the first blow. Every warrior has a heavy attack,
  // so unlike Starfall this does not wait for a skill. Emptied on map leave (resetGreatAttackFx),
  // released with the scene.
- let hitMarks=null,hitMap=null,attackCues=null,cueMap=null;
+ let hitMarks=null,hitMap=null,attackCues=null,attackTelegraph=null,cueMap=null;
  const hitFrom={x:0,y:0,z:0},hitScenes=new WeakSet(); // one attempt per scene, without keeping it
  function prepareHitMarks(){
   const scene=api.world?.scene;
   if(hitMarks&&(hitMarks.scene!==scene||scene?.isDisposed)){hitMarks.dispose();hitMarks=null;hitMap=null;}
   if(attackCues&&(attackCues.scene!==scene||scene?.isDisposed)){attackCues.dispose();attackCues=null;}
+  if(attackTelegraph&&(attackTelegraph.scene!==scene||scene?.isDisposed)){attackTelegraph.dispose();attackTelegraph=null;}
   if(hitMarks||!scene?.getEngine||scene.isDisposed||hitScenes.has(scene))return;
   hitScenes.add(scene);
   try{
    // Monster attack cues (attack-cue-fx.js): made with the hit marks, behind the same cover, same lifetime.
    attackCues??=createAttackCues({scene,encounters:()=>battle?.encounters??null,sound:(cue,options)=>api.playSound?.(cue,options)});
   }catch(error){console.warn('[MoonForest 0.3] attack cues unavailable',error);}
+  try{
+   // RPG ground attack telegraph (attack-telegraph-fx.js): prepared behind the same cover (0 in-play shaders).
+   attackTelegraph??=createAttackTelegraph({scene,encounters:()=>battle?.encounters??null,ground:(x,z)=>api.world?.terrain?.heightAt?.(x,z)});
+  }catch(error){console.warn('[MoonForest 0.3] attack telegraph unavailable',error);}
   try{
    hitMarks=createHitMarks({scene,ground:(x,z)=>api.world?.terrain?.heightAt?.(x,z),
     clear:(from,to)=>api.world?.navigation?.segmentClear?.(from,to,0,true)??true});
@@ -1125,7 +1131,16 @@ export function setupV03(api){
   // Cutscene camera target and short slow motion (read by main.js each frame).
   get cameraFocus(){return state.screen==='play'?story.cameraFocus:null;},
   get holdsPlayer(){return state.screen==='play'&&story.holdsPlayer===true;},
-  beforeRender(){if(state.screen==='play'&&!state.disposed)combatFeel.beforeRender();},
+  beforeRender(){
+   if(state.disposed)return;
+   if(state.screen==='play'){
+    combatFeel.beforeRender();
+    if(attackTelegraph){
+     if(story.sceneActive){if(attackTelegraph.live)attackTelegraph.reset();}
+     else attackTelegraph.update();
+    }
+   }else if(attackTelegraph?.live)attackTelegraph.reset();
+  },
   afterRender(){combatFeel.afterRender();},
   get timeScale(){return state.screen==='play'?story.timeScale*combatFeel.timeScale:1;},
   // main.js: added to the sword's attack (heavy attack, dodge counter).
@@ -1154,7 +1169,7 @@ export function setupV03(api){
    }
    if(s.ready&&(hitMarks?hitMarks.scene!==api.world?.scene:!hitScenes.has(api.world?.scene)))prepareHitMarks();
    if(attackCues){
-    if(!s.ready||state.screen!=='play'||story.sceneActive||(cueMap!==null&&cueMap!==s.mapId)){if(attackCues.live)attackCues.reset();cueMap=s.mapId??null;}
+    if(!s.ready||state.screen!=='play'||story.sceneActive||(cueMap!==null&&cueMap!==s.mapId)){if(attackCues.live)attackCues.reset();if(attackTelegraph?.live)attackTelegraph.reset();cueMap=s.mapId??null;}
     else{cueMap=s.mapId??null;attackCues.update();}
    }
    if(hitMarks?.active){
@@ -1243,6 +1258,6 @@ export function setupV03(api){
    foes:()=>(battle.encounters??[]).map(foe=>({kind:foe.summonKind??foe.kind,active:!!foe.active,hp:Math.round(foe.brain?.hp??0),x:+(foe.actor?.position.x??0).toFixed(1),z:+(foe.actor?.position.z??0).toFixed(1)})),
   },
   inspect:()=>({story:story.inspect(),combat:combatTarget.inspect(),feel:combatFeel.inspect(),chain:lightChain?.inspect()??null,duel:duel?.inspect()??null,funnel:funnel.inspect(),screen:state.screen,attract:state.attract,slot:save.slot,intent:save.intent,playSeconds:Math.floor(state.playSeconds),worldStarted:state.worldStarted}),
-  dispose(){if(state.disposed)return;state.disposed=true;uncoverTitle();if(battle?.combat){battle.combat.isParryRiposte=null;if(battle.combat.onJustGuard===handleJustGuard)battle.combat.onJustGuard=null;}duel?.dispose();duel=null;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();loadTrace.dispose();disposeAccessibility();audioMix.dispose();staleBuild.dispose();bgm.dispose();greatAttackFx?.dispose();greatAttackFx=null;attackCues?.dispose();attackCues=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();cape?.dispose();cape=null;liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
+  dispose(){if(state.disposed)return;state.disposed=true;uncoverTitle();if(battle?.combat){battle.combat.isParryRiposte=null;if(battle.combat.onJustGuard===handleJustGuard)battle.combat.onJustGuard=null;}duel?.dispose();duel=null;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();loadTrace.dispose();disposeAccessibility();audioMix.dispose();staleBuild.dispose();bgm.dispose();greatAttackFx?.dispose();greatAttackFx=null;attackCues?.dispose();attackCues=null;attackTelegraph?.dispose();attackTelegraph=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();cape?.dispose();cape=null;liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
  };
 }

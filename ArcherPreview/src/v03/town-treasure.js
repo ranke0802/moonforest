@@ -17,12 +17,15 @@ const spawnId=()=>globalThis.crypto?.randomUUID?.()??Date.now().toString(36)+Mat
 // An opened chest disappears after this many seconds; a looted one never comes back
 // (user, 2026-11-24). The record is economy.state.opened, saved per slot.
 export const CHEST_VANISH_SECONDS=5;
+export const PICKUP_RADIUS=1.3;
+export const MAGNET_RADIUS=3.8;
+const MAGNET_COLLECT_RADIUS=.72,MAGNET_RELEASE_RADIUS=6.5,MAGNET_START_SPEED=4.2,MAGNET_ACCEL=26,MAGNET_MAX_SPEED=16,MAGNET_LIFT=.65,MAGNET_TIMEOUT=1.8;
 export function createTownTreasure({root,world,economy,canInteract,player,sound,props=createQuestProps(world,{vanishOpenedAfter:CHEST_VANISH_SECONDS}),makeDrops=createItemDropView,gear=null,fieldChestsEnabled=new URLSearchParams(globalThis.location?.search).get('fieldChests')!=='0'}){
  let drops=null,map=null,points=[],nearest=null,nearDrops=[],stamp=-1,clock=0,nextScan=0,loaded=false,hadVisibleDrops=false;
  // The scan (every .22 s) refills these two lists in place: written by index, then cut to length,
  // so a steady count keeps its storage. nearList holds save rows (plain data, emptied by clear());
  // take holds drop ids. vanishStep is the per-frame chest fade, made once.
- const nearList=[],take=[];
+ const nearList=[],take=[],magnets=new Map();
  let vanishExpired=false;
  const vanishStep=(at,id)=>{
   const remaining=at-clock;
@@ -34,11 +37,19 @@ export function createTownTreasure({root,world,economy,canInteract,player,sound,
  const vanishingAuthored=new Map();
  let lastAuthoredRuntime=null;
  const doc=root.ownerDocument,button=doc.createElement('button'),pickup=createPickupNotice(root);
- button.type='button';button.className='mf-treasure-prompt';button.hidden=true;root.append(button);
+ button.type='button';button.className='v03-prompt mf-treasure-prompt';button.hidden=true;
+ const promptKey=doc.createElement('span');promptKey.className='v03-prompt-key';promptKey.textContent='E';
+ const promptText=doc.createElement('span');promptText.className='v03-prompt-text';
+ const promptName=doc.createElement('strong');promptName.className='v03-prompt-name';
+ const promptAction=doc.createElement('span');promptAction.className='v03-prompt-action';
+ const promptMark=doc.createElement('span');promptMark.className='v03-prompt-mark';promptMark.setAttribute('aria-hidden','true');promptMark.textContent='◆';
+ promptText.append(promptName,promptAction);button.append(promptKey,promptText,promptMark);
+ root.append(button);
+ const hidePrompt=()=>{button.hidden=true;button.classList.remove('is-in');};
  // A drop shows its item (drop-looks.js): a real sword or shield, or the item's picture; modelFor stays
  // the saved prop model (older readers and the herb).
  const visual=()=>drops??=makeDrops(world,{onError:e=>console.warn('[Town items]',e),looks:world.scene?createDropLooks(world.scene,{gear}):null});
- const clear=()=>{pickup.clear();props.release();drops?.clear();map=null;points=[];nearest=null;nearList.length=0;nearDrops=nearList;clock=0;nextScan=0;stamp=-1;loaded=false;loading=false;retryAt=0;seenFailures=props.stats.modelFailures;hadVisibleDrops=false;button.hidden=true;vanishingAuthored.clear();lastAuthoredRuntime=null;};
+ const clear=()=>{pickup.clear();props.release();drops?.clear();magnets.clear();map=null;points=[];nearest=null;nearList.length=0;nearDrops=nearList;clock=0;nextScan=0;stamp=-1;loaded=false;loading=false;retryAt=0;seenFailures=props.stats.modelFailures;hadVisibleDrops=false;hidePrompt();vanishingAuthored.clear();lastAuthoredRuntime=null;};
  const ground=(point)=>world.terrain?.heightAt?.(point.x,point.z)??0;
  const reach=(from,to)=>!world.navigation||world.navigation.segmentClear(from,to,.06,true);
  function scatterAnchor(origin,near){
@@ -128,7 +139,7 @@ export function createTownTreasure({root,world,economy,canInteract,player,sound,
    vanishingAuthored.set(point.authored,clock+CHEST_VANISH_SECONDS);
   }else props.openChest(point,{time:clock});
   visual().openChest?.({x:point.x,z:point.z,y:ground(point)},point.tier);
-  sound('gold_pickup');nearest=null;button.hidden=true;return true;
+  sound('gold_pickup');nearest=null;hidePrompt();return true;
  }
  const openAuthored=id=>{
   if(map!==world.mapId)enter();
@@ -185,7 +196,7 @@ export function createTownTreasure({root,world,economy,canInteract,player,sound,
    // Rewards are already in the save. Present them when the altar is playable again.
    if(world.v03.story?.endingActive){
     if(hadVisibleDrops){drops?.sync([],0);hadVisibleDrops=false;}
-    nearest=null;button.hidden=true;nextScan=0;return;
+    nearest=null;hidePrompt();nextScan=0;return;
    }
    clock+=dt;
    if(vanishingAuthored.size){
@@ -226,28 +237,60 @@ export function createTownTreasure({root,world,economy,canInteract,player,sound,
      }
     }
     nearest=found;
-    button.hidden=!nearest;
-    if(nearest&&(nearest.tier!==labelTier||language()!==labelLang)){
-     labelTier=nearest.tier;labelLang=language();button.textContent=t('treasure.open',{tier:labelTier});
+    if(!nearest){hidePrompt();}else{
+     button.hidden=false;button.classList.add('is-in');button.dataset.tier=String(nearest.tier||1);
+     promptKey.hidden=root.dataset?.hudInput==='touch';
+     if(nearest.tier!==labelTier||language()!==labelLang){
+      labelTier=nearest.tier;labelLang=language();
+      const full=t('treasure.open',{tier:labelTier}),parts=full.split(' · ');
+      promptName.textContent=parts[1]??full;promptAction.textContent=parts[1]?parts[0]:'';
+      button.setAttribute('aria-label',full);
+     }
     }
     const all=economy.state.drops;let n=0;
     for(let i=0;i<all.length;i++){const d=all[i];if(d.mapId===map&&dist(me,d.position)<24)nearList[n++]=d;}
     nearList.length=n;nearDrops=nearList;
+   }
+   if(nearDrops.length){
+    const step=Math.max(0,Math.min(.1,dt||0)),meY=me.y??ground(me);
     let taking=0;
-    for(let i=0;i<n;i++){const d=nearList[i];if(dist(me,d.position)<=1.3&&drops?.ready(d.id)&&reach(me,d.position))take[taking++]=d.id;}
+    for(let i=0;i<nearDrops.length;i++){
+     const d=nearDrops[i];
+     if(!drops?.ready(d.id))continue;
+     let m=magnets.get(d.id);
+     if(!m){
+      const away=dist(me,d.position);
+      if(away<=PICKUP_RADIUS&&reach(me,d.position)){take[taking++]=d.id;continue;}
+      if(away<=MAGNET_RADIUS&&reach(me,d.position)){
+       m={x:d.position.x,y:d.position.y??ground(d.position),z:d.position.z,speed:MAGNET_START_SPEED,age:0};
+       magnets.set(d.id,m);
+      }else continue;
+     }
+     m.age+=step;m.speed=Math.min(MAGNET_MAX_SPEED,m.speed+MAGNET_ACCEL*step);
+     const dx=me.x-m.x,dz=me.z-m.z,rem=Math.hypot(dx,dz);
+     if(rem>MAGNET_RELEASE_RADIUS||m.age>MAGNET_TIMEOUT){magnets.delete(d.id);continue;}
+     const move=m.speed*step;
+     if(rem<=MAGNET_COLLECT_RADIUS||move>=rem){
+      take[taking++]=d.id;
+     }else{
+      const inv=move/rem;m.x+=dx*inv;m.z+=dz*inv;
+      const targetY=meY+MAGNET_LIFT;m.y+=(targetY-m.y)*Math.min(1,step*9);
+     }
+    }
     take.length=taking;
     if(take.length){
      const before=economy.state.bag,gains=economy.collect(take);
      if(gains){
+      for(let i=0;i<take.length;i++)magnets.delete(take[i]);
       let kept=0;for(let i=0;i<nearList.length;i++){const d=nearList[i];if(!take.includes(d.id))nearList[kept++]=d;}nearList.length=kept;sound('gold_pickup');
       // The bag caps each item stack. Report only what actually entered it.
       for(const id of Object.keys(gains))gains[id]=(economy.state.bag[id]??0)-(before[id]??0);
       pickup.show(gains);
      }
     }
-   }
+   }else if(magnets.size)magnets.clear();
    if(loaded)props.animate(clock);
-   if(nearDrops.length){visual().sync(nearDrops,dt);hadVisibleDrops=true;}else if(hadVisibleDrops){drops?.sync([],dt);hadVisibleDrops=false;}
+   if(nearDrops.length){visual().sync(nearDrops,dt,magnets.size?magnets:null);hadVisibleDrops=true;}else if(hadVisibleDrops){drops?.sync([],dt);hadVisibleDrops=false;}
   },
   // Behind the loading picture (main.js): the chest effects and the drop picture's material.
   prepare(){return world.scene?visual().prepareEffects?.()??Promise.resolve():Promise.resolve();},
