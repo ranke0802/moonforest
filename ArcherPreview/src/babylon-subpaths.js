@@ -41,6 +41,7 @@ export const BABYLON_SUBPATH_MAP=Object.freeze({
   DynamicTexture:'Materials/Textures/dynamicTexture.js',
   RenderTargetTexture:'Materials/Textures/renderTargetTexture.js',
   MirrorTexture:'Materials/Textures/mirrorTexture.js',
+  Camera:'Cameras/camera.js',
   ArcRotateCamera:'Cameras/arcRotateCamera.js',
   HemisphericLight:'Lights/hemisphericLight.js',
   DirectionalLight:'Lights/directionalLight.js',
