@@ -3,6 +3,20 @@
 > **2026-12-04 인계:** 폴리싱·최적화·전투 손맛 1차 구현 전체 변경사항과 검증 결과, 사용자 확정 아트 방향("다크 판타지 서사 + 귀여운 매력 유지")은 `Docs/0.3/CHECKLIST-2026-12-04-POLISH-OPT.md`를 확인한다.
 > **2026-12-02 인계:** 새 세션은 `Docs/0.3/HANDOFF-2026-12-02-OPUS-TO-FABLE.md`부터 읽는다. 페이블이 맡을 작업 5건, 0038 배포 판단, 매 프레임 할당 수정 진행 상황, 오늘 체크리스트 링크가 있다.
 
+## 2026-12-07 밤 3 · 아이폰 14 프로 실측 판독 + 전 기기(아이폰·갤럭시·PC) 청크 통합·1.38 MB 부팅 절감·적응형 Lv 1 방어 (Neon)
+
+**이번 배포본(2026-12-07 22:28, 패치 전 아이폰 14 프로 실측 4건 판독 및 전 기기 공통 병목 일괄 개선).**
+- **아이폰 14 프로 패치 전 실측 4건(`11-53-01-059Z`·`12-03-01-443Z`·`12-11-15-415Z`·`12-11-39-315Z`, iOS 18.7 Safari, `1448×668`, 17분 42초 마녀 동굴 M12 완주) 판독**:
+  - **안정성 확인**: 오류 `0건`, WebGL 문맥 손실 `0건`, 근거리 헛방 `0건`, 플레이 중 셰이더 `0건`, `engineTextureMiB 119 MiB`·`actorSourceCache 0 MiB`(iOS Jetsam 방어 성공).
+  - **신규 확인 병목 2건(+전 기기 공통 1건)**: (1) `LOAD2` 재접속 시 `script` 요청 **383건**(`peakConcurrent 163`, 누적 `103.3초`) — `babylon-tools`의 `priority:20` + `includeDependenciesRecursively:true` + `entriesAware:true`와 삭제 대상 `moonforestV4` 동시 빌드가 `@babylonjs/core`를 수백 개 0.3 KB 마이크로 청크로 분열시키고 있었고, `v03/guide-wisp.js`의 50바이트 `particleSystem.js` 재수출 1줄이 `babylon-lazy`(`1,313.6 kB`: WebGPU WGSL 145개 + FlowGraph 78개 + 미사용 셰이더 132개 + EXR/TGA/HDR/Basis)를 통째로 부팅에 끌어들이고 있었음. (2) 마을 진입(삼각형 91.7만, `sceneCallMs 11.67 ms`) 뒤 `25~31 fps` 정체 구간이 `adaptive` Lv 4(`shadowRefresh: 2`) 발동 즉시 `sceneCallMs 7.54 ms`(−35%)·`41 fps`로 반등. (3) `v03/story.js`·`v03/destruction-world.js`가 `authored-placement-runtime.js`에서 네비게이션 함수 1개만 가져오느라 에디터용 `placement-document`·전 맵 배치 데이터(`great-plains-placements` 337.7 kB + `village-placements` 137.1 kB 등)를 `v03`에 정적 연결하고 있었음.
+- **이번 배포에 반영한 3대 전 기기 개선**:
+  1. **Vite 청크 폭발 제거 & 미사용 `babylon-lazy` 1.3 MB 부팅 절단(`vite.config.js`·`scripts/build-moonforest-edition.mjs`)**: `BABYLON_CODE_SPLITTING_GROUPS`에서 `babylon-tools`·`babylon-lazy`에 `includeDependenciesRecursively:false, entriesAware:false` 적용, `babylon-wgsl`(`568.3 kB`)·`babylon-flowgraph`(`103.2 kB`)·`babylon-shaders`(`488.8 kB`)·`babylon-particles`(`0.05 kB`)를 `babylon-lazy`(`183.2 kB`)에서 분리. `build-moonforest-edition.mjs`에서 삭제 대상 `moonforestV4` 입력 제거 및 0.3 전용 `game-core` 그룹으로 초기 공유 `src/*.js` ~70개 통합(`moonforestShell`은 `1.1 kB` 2파일 유지).
+     - **프로덕션 빌드 실측(전후 비교)**: `moonforestV3` 초기 JS 요청 **`128→11개`(−91.4%)**, `v03` 추가 JS **`1,920.8→602.7 kB` raw (−68.6%, −1,318.1 kB)** / **`489.6→224.0 kB` gzip (−54.2%)**, 부팅 총 JS(`main+v03`) **`147→30개`(−79.6%)** · **`6,645.8→5,267.7 kB` raw (−1.38 MB)** / **`1,888.9→1,572.0 kB` gzip (−316.9 kB)**. 0.3·0.1+스튜디오·0.2 3종 빌드 전부 `verifyRuntimeModuleGraph` PASS.
+  2. **`v03` 에디터 배치물 사슬 절단(`authored-placement-navigation.js` 신규·`authored-placement-runtime.js`·`v03/story.js`·`v03/destruction-world.js`)**: `deriveRouteGrids`·`createAuthoredPlacementNavigation`(92줄, `navigation.js`만 의존)을 분리해 `story.js`·`destruction-world.js`가 에디터/배치물 모듈을 끌지 않도록 절단.
+  3. **적응형 성능 Lv 1 `shadowRefresh: 2` 조기 방어(`adaptive-performance.js`·`tests/adaptive-performance.test.js`)**: 60fps 유지 기기(Lv 0)는 매 프레임 그림자 유지, 2초간 목표 미달 시 Lv 1부터 즉시 그림자 갱신을 2프레임당 1회로 절반 경감(해상도 100%·외곽선·전투 판정 보존).
+- **검증**: 15개 회귀 스위트 **105/105 PASS**(`adaptive-performance` Lv 1 단언 포함), 3종 프로덕션 빌드 `verifyRuntimeModuleGraph` PASS, `leak-probe.mjs 2` 4회 방문 `survivors 0` · `still alive 0` · `liveRetained 73,134 B` 고정.
+- **미확인**: 실제 아이폰 14 프로(iOS Safari 재접속 로딩 시간·`script` 요청 수·마을 FPS), 갤럭시 S23 및 PC에서의 실측 부팅 단축·Lv 1 그림자 전환 체감.
+
 ## 2026-12-07 밤 2 · 28분 S23 풀플레이 실측 기반 8건 병목 수정 + R1 초기 5.5MB 절단 (Neon)
 
 **이번 배포본(2026-12-07 20:30, 사용자 `39607448` S23 28분 풀플레이 확인("깔끔하게 뜸") 및 실측 병목 일괄 개선 지시 반영).**

@@ -11,10 +11,11 @@ export const ADAPTIVE_LEVELS=Object.freeze([
  // plains view (2.4 -> 1.8 -> 1.6). Each level engages only while the device
  // misses its frame target and steps back up after a calm stretch.
  // (Phones are GPU-bound: the shadow pass alone was ~40 % of triangles and
- // draw calls on the plains, measured 2026-11-18.)
+ // draw calls on the plains, measured 2026-11-18; 2026-12-07 iPhone 14 Pro
+ // record showed shadowRefresh:2 cut sceneCallMs by 35% and recovered FPS.)
  Object.freeze({scale:1,viewCap:null,rangeScale:1,detailRange:0,shadows:true,actorShadowRange:32,shadowRefresh:1}),
- Object.freeze({scale:1,viewCap:null,rangeScale:1,detailRange:0,shadows:true,actorShadowRange:20,shadowRefresh:1}),
  Object.freeze({scale:1,viewCap:null,rangeScale:1,detailRange:0,shadows:true,actorShadowRange:20,shadowRefresh:2}),
+ Object.freeze({scale:1,viewCap:null,rangeScale:1,detailRange:0,shadows:true,actorShadowRange:18,shadowRefresh:2}),
  Object.freeze({scale:1,viewCap:1.8,rangeScale:1,detailRange:0,shadows:true,actorShadowRange:16,shadowRefresh:2}),
  Object.freeze({scale:1,viewCap:1.6,rangeScale:1,detailRange:0,shadows:true,actorShadowRange:16,shadowRefresh:2}),
  // Sustained-slowdown levels (2026-11-27, S23 record: frame work 8.8 -> 19 ms

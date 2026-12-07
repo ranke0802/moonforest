@@ -42,19 +42,30 @@ function rawResourceBundles(){
   return {name:'moonforest-raw-resource-bundles',configureServer(server){server.middlewares.use(middleware);},configurePreviewServer(server){server.middlewares.use(middleware);}};
 }
 
+export const BABYLON_CODE_SPLITTING_GROUPS = [
+  // Isolate Gizmos without recursively pulling core engine modules out of babylon-game.
+  {name:'babylon-tools',test:/node_modules[\\/]@babylonjs[\\/]core[\\/]Gizmos[\\/]/,priority:20,includeDependenciesRecursively:false,entriesAware:false},
+  // Keep the game's initial engine dependency closure together so UI/game edits
+  // do not invalidate the engine chunk and lazy tools cannot shatter it into
+  // hundreds of micro-chunks (2026-12-07 iPhone 14 Pro record: 383 requests).
+  {name:'babylon-game',test:/node_modules[\\/]@babylonjs[\\/]/,tags:['$initial'],priority:15,entriesAware:false},
+  // Keep dead/lazy Babylon subsystems (WebGPU WGSL, glTF FlowGraph, lazy shader
+  // includes, and the 50-byte ParticleSystem re-export used by v03 guide-wisp)
+  // separated so v03 boot never downloads ~1.3 MB of unused engine modules.
+  {name:'babylon-wgsl',test:/node_modules[\\/]@babylonjs[\\/]core[\\/]ShadersWGSL[\\/]/,priority:12,includeDependenciesRecursively:false,entriesAware:false},
+  {name:'babylon-flowgraph',test:/node_modules[\\/]@babylonjs[\\/]core[\\/]FlowGraph[\\/]/,priority:12,includeDependenciesRecursively:false,entriesAware:false},
+  {name:'babylon-shaders',test:/node_modules[\\/]@babylonjs[\\/]core[\\/]Shaders[\\/]/,priority:12,includeDependenciesRecursively:false,entriesAware:false},
+  {name:'babylon-particles',test:/node_modules[\\/]@babylonjs[\\/]core[\\/]Particles[\\/]particleSystem\.js$/,priority:12,includeDependenciesRecursively:false,entriesAware:false},
+  {name:'babylon-lazy',test:/node_modules[\\/]@babylonjs[\\/]/,priority:5,includeDependenciesRecursively:false,entriesAware:false},
+];
+
 export default defineConfig({
   base: './',
   plugins: [babylonDirectSubpaths(), rawResourceBundles()],
   optimizeDeps: { entries: ['*.html'] },
-  build: { target: 'es2022', chunkSizeWarningLimit: 1800,
+  build: { target: 'es2022', chunkSizeWarningLimit: 2800,
     // UI/game changes must not invalidate the much larger engine download.
-    rolldownOptions: { output: { codeSplitting: { groups: [
-      {name:'babylon-tools',test:/node_modules[\\/]@babylonjs[\\/]core[\\/]Gizmos[\\/]/,priority:20,entriesAware:true},
-      // Keep the game's initial engine dependency closure together. Additional
-      // lazy tools must not partition it into hundreds of tiny shared requests.
-      {name:'babylon-game',test:/node_modules[\\/]@babylonjs[\\/]/,tags:['$initial'],priority:10,entriesAware:false},
-      {name:'babylon-lazy',test:/node_modules[\\/]@babylonjs[\\/]/,entriesAware:true,entriesAwareMergeThreshold:16384},
-    ] } } },
+    rolldownOptions: { output: { codeSplitting: { groups: BABYLON_CODE_SPLITTING_GROUPS } } },
   },
   server: {
     port: 4173,

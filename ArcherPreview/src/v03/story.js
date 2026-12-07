@@ -21,7 +21,7 @@ import {t,speaker,language} from './i18n.js';
 import {SERVICE_MENUS,STORY_SERVICES,serviceMenu,smithingMenu} from './service-menu.js';
 import {clearAlpha} from './title-camera.js';
 import {blocksView} from '../tree-occlusion.js';
-import {createAuthoredPlacementNavigation} from '../authored-placement-runtime.js';
+import {createAuthoredPlacementNavigation} from '../authored-placement-navigation.js';
 import {createWagonHorse} from './wagon-horse.js';
 import {horseRate} from './horse-gait.js';
 import {createWagonRig,tipQuaternion} from './wagon-rig.js';

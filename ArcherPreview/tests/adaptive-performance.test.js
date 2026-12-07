@@ -8,6 +8,8 @@ test('slow frames step the quality down one level per window, never past the las
  let clock=0;const guard=new AdaptivePerformance({now:()=>clock});
  assert.equal(run(guard,16.7,6),null,'a steady 60 fps changes nothing');
  assert.equal(run(guard,22,2.1)?.actorShadowRange,ADAPTIVE_LEVELS[1].actorShadowRange);
+ assert.equal(ADAPTIVE_LEVELS[0].shadowRefresh,1,'steady 60 fps keeps every-frame shadows');
+ assert.equal(ADAPTIVE_LEVELS[1].shadowRefresh,2,'first step halves shadow map work before prolonged low-fps stall');
  run(guard,22,30);assert.equal(guard.level,ADAPTIVE_NORMAL_LAST,'ordinary misses (45 fps) stop at the last normal level');
  assert.equal(guard.settings.shadows,true,'ordinary misses never switch shadows off');assert.equal(guard.settings.rangeScale,1);
  // The plains view is the very last thing given up, and only partly.

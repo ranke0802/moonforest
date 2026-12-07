@@ -1,5 +1,5 @@
 import {obstacleOwner,destructionMaps} from './placed-destruction.js';
-import {createAuthoredPlacementNavigation} from '../authored-placement-runtime.js';
+import {createAuthoredPlacementNavigation} from '../authored-placement-navigation.js';
 import {applyRubbleGrids} from './rubble-navigation.js';
 import {caveFogRootEnabled} from '../cave-fog-of-war.js';
 import {getDestructible,CAVE_BREACH,createCaveBreachOccluder} from './data/destructibles.js';

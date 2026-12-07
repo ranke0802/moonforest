@@ -12,6 +12,15 @@ import {captureSourceProvenance,verifySourceProvenance,sourceCommitInfo} from '.
 import {RELEASE_V3,RELEASE_V3_MANIFEST,sha256,publishedBytes,deploymentPath,releaseCacheGraph} from './release-deployment.mjs';
 import {collectEditionFiles,buildEditionGraph,RETIRED_PAGES} from './edition-deployment.mjs';
 import {SMITH_COLOR_KTX2} from '../src/v03/smith-texture.js';
+import {BABYLON_CODE_SPLITTING_GROUPS} from '../vite.config.js';
+
+const EDITION_CODE_SPLITTING_GROUPS=[
+ ...BABYLON_CODE_SPLITTING_GROUPS,
+ // 0.3 edition only has moonforest-0.3.html + moonforest-shell.html: keep the
+ // shell's tiny game-viewport helper isolated while collapsing the ~70 shared
+ // initial src/*.js micro-chunks into one game-core request.
+ {name:'game-core',test:id=>/[\\/]src[\\/].*\.js$/.test(id)&&!/[\\/]src[\\/](?:main\.js|v03[\\/]game-viewport\.js)$/.test(id),tags:['$initial'],priority:8,includeDependenciesRecursively:false,entriesAware:false},
+];
 
 const project=resolve(import.meta.dirname,'..');
 const staysInPublic=path=>path.startsWith('assets/content/')||path.startsWith('assets/bundles/');
@@ -34,7 +43,7 @@ export async function buildMoonforestEdition(){
  const define={__MOONFOREST_CACHE_GRAPH__:JSON.stringify(cacheGraph),__MOONFOREST_PACKED_ARCHER__:'true'};
  // The game ships the prebuilt layouts in src/generated/; never package stale ones.
  await assertFixedLayoutsCurrent();
- await build({root:project,publicDir:publicRoot,define,plugins:[packedForestArcher(project),{name:'verify-moonforest-0.3-runtime',generateBundle(_options,bundle){runtimeGraph=verifyRuntimeModuleGraph(bundle);}}],build:{outDir,emptyOutDir:true,copyPublicDir:false,rolldownOptions:{input:{moonforestV3:resolve(project,'moonforest-0.3.html'),moonforestV4:resolve(project,'moonforest-0.4.html'),moonforestShell:resolve(project,'moonforest-shell.html')}}}});
+ await build({root:project,publicDir:publicRoot,define,plugins:[packedForestArcher(project),{name:'verify-moonforest-0.3-runtime',generateBundle(_options,bundle){runtimeGraph=verifyRuntimeModuleGraph(bundle);}}],build:{outDir,emptyOutDir:true,copyPublicDir:false,rolldownOptions:{input:{moonforestV3:resolve(project,'moonforest-0.3.html'),moonforestShell:resolve(project,'moonforest-shell.html')},output:{codeSplitting:{groups:EDITION_CODE_SPLITTING_GROUPS}}}}});
  for(const page of RETIRED_PAGES)await rm(resolve(outDir,page),{force:true});
  // Text files go into the build folder with platform-independent bytes; content and bundles are staged from public.
  const entries=new Map();
