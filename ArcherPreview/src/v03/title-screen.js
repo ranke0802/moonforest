@@ -3,6 +3,13 @@ import {t} from './i18n.js';
 import {chapterPanel,chapterWords} from './chapter-select.js';
 import {createDrawingVeil} from './drawing-veil.js';
 const MENU=['new','load','gallery','settings','quit'];
+export const CREDIT_LINKS=Object.freeze([
+ Object.freeze({id:'audioPage',href:'./audio-credits.html',key:'credits.audioPage',lang:'ko'}),
+ Object.freeze({id:'audioText',href:'./AUDIO_CREDITS.txt',key:'credits.audioText',lang:'en'}),
+ Object.freeze({id:'horseAudio',href:'./v03/horse-audio-r1/AUDIO_CREDITS.txt',key:'credits.horseAudio',lang:'en'}),
+ Object.freeze({id:'licenses',href:'./THIRD_PARTY_LICENSES.txt',key:'credits.licenses',lang:'en'}),
+ Object.freeze({id:'notice',href:'./NOTICE.txt',key:'credits.notice',lang:'en'}),
+]);
 // Set once the title's world has been fully drawn on this browser.
 export const WORLD_DRAWN_KEY='moonforest:world-drawn:v1';
 const el=(doc,tag,className,text)=>{const node=doc.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
@@ -42,7 +49,13 @@ export function createTitleScreen({doc,mount=doc.body,wait=ms=>new Promise(resol
   resume.setAttribute('aria-label',t('menu.continueAria',{record:resumeDetail.textContent}));
   if(resume.parentNode!==menu||menu.firstChild!==resume)menu.prepend(resume);
  }
- const foot=el(doc,'footer','v03-title-foot',`${version} · HYProduct`);
+ const foot=el(doc,'footer','v03-title-foot');
+ foot.style.display='flex';foot.style.alignItems='center';foot.style.gap='8px';foot.style.flexWrap='wrap';
+ const footVersion=el(doc,'span','v03-foot-version',`${version} · HYProduct`);
+ const footSep=el(doc,'span','v03-foot-sep','·');footSep.setAttribute('aria-hidden','true');
+ const footCredits=el(doc,'button','v03-foot-credits');footCredits.type='button';footCredits.dataset.creditsTrigger='footer';
+ footCredits.style.textDecoration='underline';footCredits.style.textUnderlineOffset='3px';footCredits.style.letterSpacing='inherit';
+ foot.append(footVersion,footSep,footCredits);
  inner.append(head,menu,foot);
  const panel=el(doc,'div','v03-panel');panel.hidden=true;panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');
  const black=el(doc,'div','v03-title-black');
@@ -58,10 +71,46 @@ export function createTitleScreen({doc,mount=doc.body,wait=ms=>new Promise(resol
   kicker.textContent=t('title.kicker');sub.textContent=t('title.sub');
   // 새로하기 / 불러오기 (user, 2026-11-24 21:07): both go slot → chapter.
   for(const [id,button] of buttons)button.textContent=t('menu.'+id);
+  footCredits.textContent=t('credits.title');
   if(resumeMeta)setContinue(resumeMeta);
  }
  label();
  let disposed=false,panelClose=null,lastFocus=null;
+ function buildCreditsSection({heading=true}={}){
+  const section=el(doc,'section','v03-credits-section');
+  section.setAttribute('aria-label',t('credits.title'));
+  if(heading){
+   section.style.margin='12px 0 14px';section.style.paddingTop='10px';section.style.borderTop='1px solid var(--mf-line-soft,#c9b98066)';
+   const title=el(doc,'p','v03-credits-heading',t('credits.title'));
+   title.style.margin='0 0 6px';title.style.fontSize='13px';title.style.letterSpacing='.08em';title.style.color='var(--v03-gold,#cfb77b)';
+   section.append(title);
+  }else{
+   section.style.margin='0 0 16px';
+  }
+  const list=el(doc,'ul','v03-credits-links');
+  list.style.display='flex';list.style.flexWrap='wrap';list.style.gap='6px 14px';list.style.margin='0';list.style.padding='0';list.style.listStyle='none';list.style.fontSize='13px';list.style.lineHeight='1.55';
+  for(const item of CREDIT_LINKS){
+   const li=el(doc,'li'),link=el(doc,'a','v03-credit-link',t(item.key));
+   link.href=item.href;link.target='_blank';link.rel='noopener';
+   if(item.lang)link.setAttribute('hreflang',item.lang);
+   link.dataset.creditId=item.id;
+   link.style.color='var(--mf-gold-hi,#e2c994)';link.style.textDecoration='underline';link.style.textUnderlineOffset='3px';
+   li.append(link);list.append(li);
+  }
+  section.append(list);
+  return section;
+ }
+ function showCredits(){
+  return openPanel((box,close)=>{
+   box.append(el(doc,'h2','v03-panel-title',t('credits.title')),el(doc,'p','v03-panel-note',t('credits.note')),buildCreditsSection({heading:false}));
+   const back=el(doc,'button','v03-panel-back',t('panel.back'));back.type='button';back.addEventListener('click',()=>close(null));
+   box.append(back);
+  });
+ }
+ footCredits.addEventListener('click',()=>{
+  if(disposed||!panel.hidden||layer.classList.contains('is-leaving'))return;
+  void showCredits();
+ });
  // 2026-11-20 (user): no entry is boxed when the title comes up. The box and
  // its marker show once the menu is moved with the keys (arrows, or W/S; A/D
  // and left/right only wake it), and go again when the pointer takes over.
@@ -193,9 +242,10 @@ export function createTitleScreen({doc,mount=doc.body,wait=ms=>new Promise(resol
     }
     const game=el(doc,'button','v03-slot v03-settings-game',t('settings.game'));game.type='button';game.addEventListener('click',()=>close({game:true}));
     const back=el(doc,'button','v03-panel-back',t('panel.back'));back.type='button';back.addEventListener('click',()=>close(null));
-    box.append(list,el(doc,'p','v03-panel-note',t('settings.languageNote')),game,back);
+    box.append(list,el(doc,'p','v03-panel-note',t('settings.languageNote')),game,buildCreditsSection(),back);
    });
   },
+  showCredits,
   // A panel in the title's own look (save-transfer.js builds its steps here).
   panel:build=>openPanel(build),
   // One calm line in the title's corner, under any panel (null removes it).

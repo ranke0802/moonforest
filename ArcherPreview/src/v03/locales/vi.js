@@ -128,6 +128,8 @@ export default {
  'waves.start':'Đợt {n}: ma vật tấn công!','waves.cleared':'Vượt qua đợt {n}!','waves.allCleared':'Đã chặn đủ {n} đợt!','waves.lost':'Bị đẩy lùi khỏi hàng rào · Nói chuyện lại để thử lại đợt này','waves.cancelled':'Đã rời làng · Dừng phòng thủ','waves.unavailable':'Chưa thể bắt đầu phòng thủ lúc này','waves.objective.fight':'Đợt {n}/{total} · Còn {left} ma vật','waves.objective.idle':'Đợt {n}/{total} · Nói chuyện với {who}','waves.objective.report':'Vượt {total}/{total} đợt · Báo cho {who}',
   // 1127-combat: dodge counter, heavy finish, level growth.
   'combat.counter':'Phản đòn!','combat.heavyFinish':'Kết liễu bằng đòn mạnh! +50% EXP','levelup.growth':'Máu tối đa +{hp} · Tấn công +{attack}','levelup.hp':'Máu tối đa +{n}','levelup.attack':'Tấn công +{n}',
+  // Credits and third-party license links (CC-BY 4.0 & OSS notices).
+  'credits.title':'Ghi công & Giấy phép','credits.note':'Nguồn âm nhạc, hiệu ứng âm thanh (gồm CC-BY 4.0) và giấy phép bên thứ ba.','credits.audioPage':'Trang ghi công âm thanh','credits.audioText':'Toàn bộ nguồn âm thanh (TXT)','credits.horseAudio':'Nguồn âm thanh ngựa','credits.licenses':'Giấy phép bên thứ ba','credits.notice':'Thông báo bản quyền (NOTICE)',
  },
  story:{
   speakers:{

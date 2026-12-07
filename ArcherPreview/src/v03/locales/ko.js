@@ -124,5 +124,7 @@ export default {
  'waves.start':'{n}단계 습격!','waves.cleared':'{n}단계 돌파!','waves.allCleared':'{n}단계까지 모두 막아 냈다!','waves.lost':'목책에서 밀려났다 · 다시 말을 걸면 같은 단계부터','waves.cancelled':'마을을 떠나 습격 방어를 멈췄다','waves.unavailable':'지금은 습격 방어를 시작할 수 없습니다','waves.objective.fight':'{n}/{total}단계 · 남은 마물 {left}','waves.objective.idle':'{n}/{total}단계 · {who}에게 말 걸기','waves.objective.report':'{total}/{total}단계 돌파 · {who}에게 알리기',
   // 1127-combat: dodge counter, heavy finish, level growth.
   'combat.counter':'반격!','combat.heavyFinish':'강공격 마무리! 경험치 +50%','levelup.growth':'최대 체력 +{hp} · 공격력 +{attack}','levelup.hp':'최대 체력 +{n}','levelup.attack':'공격력 +{n}',
+  // Credits and third-party license links (CC-BY 4.0 & OSS notices).
+  'credits.title':'크레딧 · 라이선스','credits.note':'음악·효과음 출처(CC-BY 4.0 포함)와 오픈소스·서드파티 라이선스 문서입니다.','credits.audioPage':'오디오 크레딧 안내','credits.audioText':'오디오 전체 출처 (TXT)','credits.horseAudio':'말 효과음 출처','credits.licenses':'서드파티 라이선스','credits.notice':'저작권·고지 (NOTICE)',
  },
 };

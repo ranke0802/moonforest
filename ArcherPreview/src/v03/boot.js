@@ -1,7 +1,7 @@
 // MoonForest 0.3 shell: logo → title (attract battle) → prologue → play.
 // It owns no engine, scene, frame loop or timer loop: main.js calls update(dt)
 // from the existing game frame, and every stage change goes through `api`.
-import {createTitleScreen} from './title-screen.js';
+import {createTitleScreen,CREDIT_LINKS} from './title-screen.js';
 import {createSaveTransfer} from './save-transfer.js';
 import {createGreatAttackFx} from './great-attack-fx.js';
 import {createStarfallAura} from './starfall-aura.js';
@@ -152,8 +152,8 @@ export function setupV03(api){
  // A model without the cloth grid, or a world without a scene (tests), leaves a stub so it is not tried every frame.
  // Until it has been judged on screen it runs on the development server and with ?cape=1 only (2026-11-20).
  let cape=null, greatAttackFx=null, greatAttackMap=null;
- let starfallAura=null; // The whole warrior glows while Starfall charges (starfall-aura.js).
- function resetGreatAttackFx(){greatAttackFx?.reset();starfallAura?.reset();greatAttackMap=null;hitMarks?.reset();hitMap=null;attackCues?.reset();cueMap=null;swordWave?.reset();waveMap=null;}
+ let starfallAura=null,parryTrailAction=null; // The whole warrior glows while Starfall charges (starfall-aura.js).
+ function resetGreatAttackFx(){greatAttackFx?.reset();starfallAura?.reset();greatAttackMap=null;hitMarks?.reset();hitMap=null;attackCues?.reset();cueMap=null;swordWave?.reset();waveMap=null;parryTrailAction=null;}
  // Sword marks and the contact flash (hit-marks.js): scene-scoped, made when a scene first becomes
  // ready and checked again behind every map-loading cover (main.js calls prepareHitMarks next to
  // prepareGreatAttack), so both programs exist before the first blow. Every warrior has a heavy attack,
@@ -207,7 +207,7 @@ export function setupV03(api){
    if(at?hitMarks.flash(kind,at.x,at.y,at.z):hitMarks.flashFoe(kind,foe,p?hitFrom:null))hitMap=api.world?.mapId??null;
   }catch(error){console.warn('[MoonForest 0.3] contact flash',error);}
  }
- // A blow on the warrior (hit-marks.js 'hurt'/'guard'): at his chest, a third of a metre toward the foe.
+  // A blow on the warrior (hit-marks.js 'hurt'/'guard'): at his chest, a third of a metre toward the foe.
  function bodyFlash(kind,foe){
   if(!hitMarks||state.screen!=='play')return;
   try{
@@ -215,6 +215,45 @@ export function setupV03(api){
    let dx=f?f.x-p.x:0,dz=f?f.z-p.z:0;const d=Math.hypot(dx,dz);if(d>1e-4){dx/=d;dz/=d;}else{dx=0;dz=0;}
    if(hitMarks.flash(kind,p.x+dx*.32,p.y+1.08,p.z+dz*.32))hitMap=api.world?.mapId??null;
   }catch(error){console.warn('[MoonForest 0.3] body flash',error);}
+ }
+ // Just guard visual ring in front of the shield: reuses already-prepared pooled meshes/effects only (0 new shaders).
+ const shieldPoint={x:0,y:0,z:0};
+ function justGuardRing(foe){
+  if(state.screen!=='play')return false;
+  try{
+   const player=api.getPlayer?.(),p=player?.position,f=foe?.actor?.position;
+   const shield=battle?.playerNodes?.Bunnyguard_Shield??battle?.playerNodes?.['mixamorig:LeftHand']??null;
+   const abs=shield?.getAbsolutePosition?.();
+   let dx=f&&p?f.x-p.x:0,dz=f&&p?f.z-p.z:0;const d=Math.hypot(dx,dz);
+   if(d>1e-4){dx/=d;dz/=d;}else{const yaw=player?.rotation?.y??0;dx=Math.sin(yaw);dz=Math.cos(yaw);}
+   if(abs&&Number.isFinite(abs.x)&&Number.isFinite(abs.y)&&Number.isFinite(abs.z)){
+    shieldPoint.x=abs.x+dx*.18;shieldPoint.y=abs.y;shieldPoint.z=abs.z+dz*.18;
+   }else if(p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&Number.isFinite(p.z)){
+    shieldPoint.x=p.x+dx*.45;shieldPoint.y=p.y+1.12;shieldPoint.z=p.z+dz*.45;
+   }else return false;
+   let triggered=false;
+   if(hitMarks){
+    if(hitMarks.flash('starfall',shieldPoint.x,shieldPoint.y,shieldPoint.z))triggered=true;
+    if(hitMarks.flash('heavy',shieldPoint.x,shieldPoint.y,shieldPoint.z))triggered=true;
+    if(triggered)hitMap=api.world?.mapId??null;
+   }
+   // Also trigger effect-world's pooled burst if already warmed on this world (never constructs or compiles a shader).
+   if(api.world?.effectWorld?.burst?.(shieldPoint))triggered=true;
+   return triggered;
+  }catch(error){console.warn('[MoonForest 0.3] just guard ring',error);return false;}
+ }
+ function swordTrailTier(result){
+  const st=result?.state;
+  const sword=st==='slash'||st==='attack'||st==='judgment';
+  if(!sword){parryTrailAction=null;return null;}
+  if(state.screen!=='play'){parryTrailAction=null;return st;}
+  if(combatFeel.parryCounterOpen){
+   if(result.actionId!=null)parryTrailAction=result.actionId;
+   return 'ember';
+  }
+  if(parryTrailAction!==null&&result?.actionId===parryTrailAction)return 'ember';
+  parryTrailAction=null;
+  return st;
  }
  function prepareGreatAttack(rank){
   const scene=api.world?.scene;
@@ -312,7 +351,7 @@ export function setupV03(api){
   const healed=vitality.claimPlayerRecoverable(1);
   if(healed>0)api.showHealNumber?.(healed);
   combatFeel.justGuard(foe);
-  bodyFlash('counter',foe);
+  justGuardRing(foe);
   duel?.noteCombat?.();
   funnel.mark('first_parry');
  };
@@ -724,7 +763,25 @@ export function setupV03(api){
   hudBlur.mount({host:dialog.querySelector('#frame-diagnostics-options'),t});
   loadTrace.mount({host:dialog.querySelector('#frame-diagnostics-options'),t,context:()=>api.loadTraceContext?.()??null});
   const credits=dialog.querySelector('#v03-audio-credits');
-  if(credits)host.append(credits);
+  if(credits){
+   host.append(credits);
+   const body=credits.querySelector('.settings-section-body');
+   if(body&&!body.querySelector('.v03-license-links')){
+    const more=doc.createElement('p');more.className='v03-license-links';
+    const existing=new Set([...body.querySelectorAll('a[href]')].map(a=>a.getAttribute('href')));
+    for(const item of CREDIT_LINKS){
+     if(existing.has(item.href))continue;
+     if(more.childNodes.length)more.append(' · ');
+     const link=doc.createElement('a');
+     link.href=item.href;link.target='_blank';link.rel='noopener';
+     if(item.lang)link.setAttribute('hreflang',item.lang);
+     link.dataset.creditId=item.id;
+     link.textContent=t(item.key);
+     more.append(link);
+    }
+    if(more.childNodes.length)body.append(more);
+   }
+  }
   if(api.world?.destruction){
    const scenery=doc.createElement('details');scenery.className='settings-section';
    const title=doc.createElement('summary');title.textContent=t('settings.scenery');
@@ -1073,6 +1130,8 @@ export function setupV03(api){
   get timeScale(){return state.screen==='play'?story.timeScale*combatFeel.timeScale:1;},
   // main.js: added to the sword's attack (heavy attack, dodge counter).
   get strikeBonus(){return state.screen==='play'?combatFeel.strikeBonus:0;},
+  get parryCounterOpen(){return state.screen==='play'&&combatFeel.parryCounterOpen;},
+  swordTrailTier,
   // town-services defeat(): a heavy attack's finishing blow on this kind earns more experience (once).
   finishBonus(kind){return state.screen==='play'&&combatFeel.takeFinish(kind);},
   // With the sword wave the light combo glides forward between foes (strike-approach.js SWORD_WAVE_LUNGE).

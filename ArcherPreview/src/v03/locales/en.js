@@ -128,6 +128,8 @@ export default {
  'waves.start':'Stage {n} raid!','waves.cleared':'Stage {n} cleared!','waves.allCleared':'All {n} stages held!','waves.lost':'Pushed back from the palisade · Talk again to retry this stage','waves.cancelled':'You left the village · The defense has stopped','waves.unavailable':'The defense can’t start right now','waves.objective.fight':'Stage {n}/{total} · Fiends left: {left}','waves.objective.idle':'Stage {n}/{total} · Talk to {who}','waves.objective.report':'All {total} stages held · Tell {who}',
   // 1127-combat: dodge counter, heavy finish, level growth.
   'combat.counter':'Counter!','combat.heavyFinish':'Heavy finish! +50% XP','levelup.growth':'Max HP +{hp} · Attack +{attack}','levelup.hp':'Max HP +{n}','levelup.attack':'Attack +{n}',
+  // Credits and third-party license links (CC-BY 4.0 & OSS notices).
+  'credits.title':'Credits & Licenses','credits.note':'Music and sound attributions (including CC-BY 4.0) and third-party license notices.','credits.audioPage':'Audio Credits Guide','credits.audioText':'Full Audio Credits (TXT)','credits.horseAudio':'Horse Audio Credits','credits.licenses':'Third-Party Licenses','credits.notice':'Legal Notice (NOTICE)',
  },
  story:{
   speakers:{

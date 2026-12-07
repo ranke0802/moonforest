@@ -90,6 +90,7 @@ jobs:
           ArcherPreview/tests/v03-warrior-jump-clips.test.js
           ArcherPreview/tests/v03-sword-wave.test.js
           ArcherPreview/tests/v03-sword-wave-motion.test.js
+          ArcherPreview/tests/sword-trail-tiers.test.js
           ArcherPreview/tests/combat-updates.test.js
           ArcherPreview/tests/v03-potion-slots.test.js
           ArcherPreview/tests/v03-skill-training-menu.test.js

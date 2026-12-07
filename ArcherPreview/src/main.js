@@ -1834,7 +1834,7 @@ try {
     const attackBonus=(world.v03?.playing&&townServices)?townServices.attackPower+(world.v03.strikeBonus??0):equippedSwordBonus();
     const strikeLift=jumpPose?.strikeLift()??0;
     let sample=strikeSampler.sample(combatResult,swordNode,shieldNode,isV2(),actor.rotation.y,attackBonus,playerDimensions(actor),strikeLift);
-    try{swordTrail?.update(sample,combatResult.state,elapsed,equipmentChoices.sword,strikeLift);}catch(error){swordTrail?.setEnabled(false);console.warn('[검격 잔상]',error);}
+    try{swordTrail?.update(sample,combatResult.state,elapsed,equipmentChoices.sword,strikeLift,world.v03?.swordTrailTier?.(combatResult)??null);}catch(error){swordTrail?.setEnabled(false);console.warn('[검격 잔상]',error);}
     const contactsStart=frameDiagnostics.mark();
     if(sample?.contacts.length && !combatResult.greatAttack && world.sceneryStrikes && world.v03?.playing && !world.v03.story?.sceneActive &&
        !loadingAsset && !mapTransition?.busy && boss.playerAlive && !controller.captured && !controller.staggerRemaining){

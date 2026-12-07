@@ -119,6 +119,8 @@ export default {
  'waves.start':'第{n}波 来袭！','waves.cleared':'第{n}波 突破！','waves.allCleared':'{n}波全部挡下！','waves.lost':'被逼退出栅栏 · 再次交谈可从这一波重来','waves.cancelled':'已离开村子 · 防守中止','waves.unavailable':'现在无法开始防守','waves.objective.fight':'第{n}/{total}波 · 剩余魔物 {left}','waves.objective.idle':'第{n}/{total}波 · 与{who}交谈','waves.objective.report':'{total}/{total}波已突破 · 告诉{who}',
   // 1127-combat: dodge counter, heavy finish, level growth.
   'combat.counter':'反击！','combat.heavyFinish':'重击收尾！经验 +50%','levelup.growth':'最大生命 +{hp} · 攻击力 +{attack}','levelup.hp':'最大生命 +{n}','levelup.attack':'攻击力 +{n}',
+  // Credits and third-party license links (CC-BY 4.0 & OSS notices).
+  'credits.title':'鸣谢与许可证','credits.note':'音乐与音效署名（含 CC-BY 4.0）以及第三方开源许可证声明。','credits.audioPage':'音频鸣谢页面','credits.audioText':'完整音频署名 (TXT)','credits.horseAudio':'马匹音效署名','credits.licenses':'第三方许可证','credits.notice':'版权与声明 (NOTICE)',
  },
  story:{
   speakers:{

@@ -120,6 +120,8 @@ export default {
  'waves.start':'第{n}段階 襲撃！','waves.cleared':'第{n}段階 突破！','waves.allCleared':'全{n}段階を守り抜いた！','waves.lost':'柵から押し戻された · もう一度話しかけると同じ段階から','waves.cancelled':'村を離れたため防衛を中断した','waves.unavailable':'今は防衛を始められません','waves.objective.fight':'{n}/{total}段階 · 残りの魔物 {left}','waves.objective.idle':'{n}/{total}段階 · {who}に話しかける','waves.objective.report':'{total}/{total}段階突破 · {who}に知らせる',
   // 1127-combat: dodge counter, heavy finish, level growth.
   'combat.counter':'カウンター！','combat.heavyFinish':'強攻撃でとどめ！ 経験値+50%','levelup.growth':'最大HP +{hp} · 攻撃力 +{attack}','levelup.hp':'最大HP +{n}','levelup.attack':'攻撃力 +{n}',
+  // Credits and third-party license links (CC-BY 4.0 & OSS notices).
+  'credits.title':'クレジット・ライセンス','credits.note':'音楽・効果音の出典（CC-BY 4.0 を含む）とサードパーティライセンス文書です。','credits.audioPage':'オーディオクレジット案内','credits.audioText':'オーディオ出典一覧 (TXT)','credits.horseAudio':'馬の効果音クレジット','credits.licenses':'サードパーティライセンス','credits.notice':'著作権・告知 (NOTICE)',
  },
  story:{
   speakers:{
