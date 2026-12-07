@@ -37,6 +37,9 @@ const PAGES_HEADERS=`# Cloudflare Pages cache & security headers for MoonForest 
 
 /ArcherPreviewSite/assets/*.json
   Cache-Control: public, max-age=60, must-revalidate
+
+/ArcherPreviewSite/resource-cache*.js
+  Cache-Control: public, max-age=0, must-revalidate
 `;
 
 const ROOT_INDEX=`<!doctype html>
@@ -88,6 +91,13 @@ export async function stageCloudflareR2(repository,output,{assetBaseUrl=null,fun
         const patched=injectMetaTags(bytes.toString('utf8'),{assetBaseUrl,funnelUrl});
         await writeFile(target,patched,'utf8');
         pagesBytes+=Buffer.byteLength(patched,'utf8');
+      }else if(item.path==='resource-cache.js'&&assetBaseUrl){
+        const normalizedBase=assetBaseUrl.endsWith('/')?assetBaseUrl:assetBaseUrl+'/';
+        const raw=bytes.toString('utf8');
+        if(!raw.includes("const ASSET_BASE_URL = '';"))throw new Error('resource-cache.js is missing the ASSET_BASE_URL placeholder');
+        const patched=raw.replace("const ASSET_BASE_URL = '';",`const ASSET_BASE_URL = ${JSON.stringify(normalizedBase)};`);
+        await writeFile(target,patched,'utf8');
+        pagesBytes+=Buffer.byteLength(patched,'utf8');
       }else{
         await copyFile(source,target);
         pagesBytes+=bytes.length;
@@ -100,6 +110,16 @@ export async function stageCloudflareR2(repository,output,{assetBaseUrl=null,fun
   await writeFile(resolve(pagesRoot,'ArcherPreviewSite',RELEASE_V3_MANIFEST),manifestBytes);
   await writeFile(resolve(pagesRoot,'index.html'),ROOT_INDEX,'utf8');
   await writeFile(resolve(pagesRoot,'_headers'),PAGES_HEADERS,'utf8');
+  if(assetBaseUrl){
+    const base=assetBaseUrl.replace(/\/+$/,'');
+    const redirects=[
+      '# Fallback redirect to Cloudflare R2 before Service Worker activates or when SW is unavailable',
+      `/ArcherPreviewSite/assets/content/* ${base}/assets/content/:splat 302`,
+      `/ArcherPreviewSite/assets/bundles/* ${base}/assets/bundles/:splat 302`,
+      '',
+    ].join('\n');
+    await writeFile(resolve(pagesRoot,'_redirects'),redirects,'utf8');
+  }
   const uploadManifest={
     version:1,
     release:manifest.release,

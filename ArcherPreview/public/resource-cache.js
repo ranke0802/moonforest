@@ -1,5 +1,6 @@
 // This cache is shared by archer and warrior, and survives application deployments.
 const CACHE_NAME = 'moonforest-resources-v1';
+const ASSET_BASE_URL = '';
 const inFlight = new Map();
 const stats = {hits:0,downloads:0,prunedFiles:0,cleanupDeferred:false,cleanupError:null};
 const GRAPH_CACHE='moonforest-resource-graphs-v1';
@@ -52,19 +53,20 @@ self.addEventListener('fetch', event => {
       !/^[a-f0-9]{64}\.(bin|gltf|png|jpg|jpeg|webp|ktx2|js|wasm|wav|mp3)$/.test(url.pathname.split('/').pop())) return;
   // A revision/query string cannot change bytes identified by a content hash.
   url.search='';url.hash='';const key={url:url.href};
+  const networkUrl = ASSET_BASE_URL ? new URL('assets/content/' + url.pathname.split('/').pop(), ASSET_BASE_URL).href : url.href;
   event.respondWith((async () => {
     // A failed, checksum-proven bad entry gets one page-owned repair. Bypass
     // both persistent/HTTP caches and in-flight copies of those same bad bytes.
     if(request.headers.get('X-Moonforest-Cache-Repair')==='1'){
-      stats.downloads++;return fetch(url.href,{cache:'no-store',signal:request.signal});
+      stats.downloads++;return fetch(networkUrl,{cache:'no-store',signal:request.signal});
     }
     let cache;
     try { cache = await caches.open(CACHE_NAME); const hit = await cache.match(url.href,{ignoreVary:true}); if (hit) {stats.hits++;return hit;} } catch { /* Storage denied: normal network fallback. */ }
-    if(request.headers.get('X-Moonforest-Cache-Writer')==='page'){stats.downloads++;return fetch(url.href);}
+    if(request.headers.get('X-Moonforest-Cache-Writer')==='page'){stats.downloads++;return fetch(networkUrl);}
     if (!inFlight.has(key.url)) {
       const pending = (async () => {
         stats.downloads++;
-        const response = await fetch(url.href);
+        const response = await fetch(networkUrl);
         // Failed/partial responses must never poison the persistent cache.
         // Return headers/stream immediately so byte progress is real. Keep the
         // shared response alive until the cache write completes to coalesce

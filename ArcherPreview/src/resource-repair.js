@@ -1,5 +1,6 @@
 import {CONTENT_NAME,getResourceCacheStorage} from './resource-index.js';
 import {MapLoadLifetime} from './map-load-lifetime.js';
+import {resolveAssetBaseUrl,resolveImmutableAssetUrl} from './asset-base-url.js';
 
 const repairs=new WeakMap();
 const mimeTypes={bin:'application/octet-stream',gltf:'model/gltf+json',ktx2:'image/ktx2',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',js:'text/javascript',wasm:'application/wasm',mp3:'audio/mpeg',wav:'audio/wav'};
@@ -7,12 +8,15 @@ const repairError=(message,code,url)=>Object.assign(new Error(message),{code,res
 
 // Used only after a resource fails to load. Never scan or hash the full cache:
 // keep healthy bytes, and replace only a proven bad entry with one verified fetch.
-export async function repairCachedResource(input,{signal,expectedSize,check=()=>{},cacheStorage=getResourceCacheStorage(),fetcher=(...args)=>fetch(...args),timeoutMs=15000,timers,maxBytes=64*1048576}={}){
+export async function repairCachedResource(input,{signal,expectedSize,check=()=>{},cacheStorage=getResourceCacheStorage(),fetcher=(...args)=>fetch(...args),timeoutMs=15000,timers,maxBytes=64*1048576,assetBase}={}){
   const url=new URL(input);url.search='';url.hash='';const name=url.pathname.split('/').at(-1);
   if(!CONTENT_NAME.test(name))throw new Error('Invalid content resource');
   if(expectedSize!==undefined&&(!Number.isSafeInteger(expectedSize)||expectedSize<=0))throw new RangeError('Invalid repair resource size');
   if(!Number.isSafeInteger(maxBytes)||maxBytes<=0)throw new RangeError('Invalid repair read limit');
   const href=url.href,expectedHash=name.slice(0,64),result=status=>({status,repaired:status==='repaired',url:href,expectedHash});
+  const resolvedBase=assetBase===undefined?resolveAssetBaseUrl():assetBase;
+  const networkUrl=resolvedBase?resolveImmutableAssetUrl(url.pathname,href,resolvedBase):href;
+  const repairInit=networkUrl!==href?{cache:'no-store',signal:null}:{cache:'no-store',headers:{'X-Moonforest-Cache-Repair':'1'},signal:null};
   const lifetime=new MapLoadLifetime({signal,timeoutMs,timers,stage:'resource-repair'});
   const current=()=>{lifetime.check();try{check();}catch(error){lifetime.abort(error);throw error;}lifetime.check();};
   const run=async(task,options)=>{current();const value=await lifetime.run(task,options);try{current();}catch(error){options?.onLate?.(value);throw error;}return value;};
@@ -39,7 +43,7 @@ export async function repairCachedResource(input,{signal,expectedSize,check=()=>
     // The worker bypass makes deletion unnecessary. Keep the old entry until
     // a verified replacement is ready; an uncancellable late delete could
     // otherwise remove a newer map's successful repair.
-    const response=await run(()=>fetcher(href,{cache:'no-store',headers:{'X-Moonforest-Cache-Repair':'1'},signal:lifetime.signal}),{onLate:response=>{response.body?.cancel().catch(()=>{});}});
+    const response=await run(()=>fetcher(networkUrl,{...repairInit,signal:lifetime.signal}),{onLate:response=>{response.body?.cancel().catch(()=>{});}});
     if(response.status!==200){response.body?.cancel().catch(()=>{});throw repairError(`리소스 복구 다운로드 실패 (${response.status})`,'RESOURCE_REPAIR_HTTP',href);}
     const bytes=await read(response),freshHash=await digest(bytes);
     if(freshHash!==expectedHash)throw repairError('복구한 리소스의 체크섬이 일치하지 않습니다.','RESOURCE_REPAIR_CHECKSUM',href);

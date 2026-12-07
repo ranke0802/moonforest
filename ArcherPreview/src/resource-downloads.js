@@ -7,9 +7,7 @@ import {resolveAssetBaseUrl,resolveImmutableAssetUrl} from './asset-base-url.js'
 export function resourceUrl(path,base){
   const url=new URL(path,base);
   if(!CONTENT.test(url.pathname.split('/').at(-1)))throw new Error('Invalid content resource');
-  url.search='';url.hash='';
-  const assetBase=resolveAssetBaseUrl();
-  return assetBase?resolveImmutableAssetUrl(url.pathname,base,assetBase):url.href;
+  url.search='';url.hash='';return url.href;
 }
 export function downloadText({loaded,total}){return `${(loaded/1e6).toFixed(1)} / ${(total/1e6).toFixed(1)} MB`;}
 
@@ -61,8 +59,9 @@ async function boundedKeyProbe(read,timers,delay){
 }
 export const recentResourceDownloadStats=()=>recentStats.map(stats=>({...stats}));
 export class ResourceDownloads {
-  constructor(sizes,base,{cacheStorage=getResourceCacheStorage(),fetcher=(...args)=>fetch(...args),now=()=>performance.now(),index=null,idleTimeoutMs=30000,timers,ledgerMaxEntries=4096,ledgerTiming=null,probeCacheKeys=false,adaptiveCacheKeys=false,probeConcurrency=4,scanHistoryStorage,concurrency=1,packConcurrency=1}={}){
+  constructor(sizes,base,{cacheStorage=getResourceCacheStorage(),fetcher=(...args)=>fetch(...args),now=()=>performance.now(),index=null,idleTimeoutMs=30000,timers,ledgerMaxEntries=4096,ledgerTiming=null,probeCacheKeys=false,adaptiveCacheKeys=false,probeConcurrency=4,scanHistoryStorage,concurrency=1,packConcurrency=1,assetBase}={}){
     this.sizes=sizes;this.base=base;this.storage=cacheStorage;this.fetcher=fetcher;this.now=now;this.tail=Promise.resolve();this.storageUnavailable=false;
+    this.assetBase=assetBase===undefined?resolveAssetBaseUrl():assetBase;
     this.probeCacheKeys=probeCacheKeys;this.adaptiveCacheKeys=adaptiveCacheKeys;
     this.probeConcurrency=Math.max(1,Math.min(12,Math.floor(probeConcurrency)||4));
     this.scanHistoryStorage=scanHistoryStorage!==undefined?scanHistoryStorage:defaultScanHistoryStorage(cacheStorage);
@@ -239,11 +238,11 @@ export class ResourceDownloads {
     };
     const packOutcome=await runPool(plan.packs,this.packConcurrency,async(pack,workerSignal)=>trackTransfer(async()=>{
       workerSignal.throwIfAborted();
-      const startedAtMs=this.now(),url=new URL(pack.url,this.base).href,bundle=job.activeRow=this.ledger.fetchBundle(pack,phase);
+      const startedAtMs=this.now(),url=new URL(pack.url,this.base).href,fetchUrl=this.assetBase?resolveImmutableAssetUrl(new URL(url).pathname,this.base,this.assetBase):url,bundle=job.activeRow=this.ledger.fetchBundle(pack,phase);
       const count=countFor(bundle);
       try{
         this.stats.bundleRequests++;
-        await step('resource-bundle',()=>extractResourceBundle({pack,index:this.index,base:this.base,fetcher:this.fetcher,cache,signal:workerSignal,count,onFile:name=>{lifetime.renew('resource-bundle-cache');this.stats.extractedFiles++;this.ledger.extracted(rows.get(new URL('content/'+name,this.base).href),phase,bundle);}}));
+        await step('resource-bundle',()=>extractResourceBundle({pack,index:this.index,base:this.base,fetchUrl,fetcher:this.fetcher,cache,signal:workerSignal,count,onFile:name=>{lifetime.renew('resource-bundle-cache');this.stats.extractedFiles++;this.ledger.extracted(rows.get(new URL('content/'+name,this.base).href),phase,bundle);}}));
         this.ledger.finishBundle(bundle,phase,url,startedAtMs);
       }catch(error){
         if(storageDenied(error)){
@@ -265,9 +264,12 @@ export class ResourceDownloads {
       this.stats.fileRequests++;
       // A server busy for a moment (GitHub Pages answered 503 right after a
       // deploy, 2026-11-20) gets two more tries before the error card.
+      const networkUrl=this.assetBase?resolveImmutableAssetUrl(new URL(url).pathname,this.base,this.assetBase):url;
+      const isExternal=networkUrl!==url;
       let response=null;
       for(let attempt=0;;attempt++){
-        response=await step('resource-response',()=>this.fetcher(url,{cache:'force-cache',headers:{'X-Moonforest-Cache-Writer':'page'},signal:workerSignal}),response=>{response.body?.cancel().catch(()=>{});});
+        const init=isExternal?{cache:'force-cache',signal:workerSignal}:{cache:'force-cache',headers:{'X-Moonforest-Cache-Writer':'page'},signal:workerSignal};
+        response=await step('resource-response',()=>this.fetcher(networkUrl,init),response=>{response.body?.cancel().catch(()=>{});});
         if(response.ok||attempt>=2||!(response.status>=500||response.status===429)||workerSignal.aborted)break;
         await response.body?.cancel().catch(()=>{});
         await new Promise(resolve=>setTimeout(resolve,700*(attempt+1)));

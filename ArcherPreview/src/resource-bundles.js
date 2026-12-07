@@ -3,9 +3,9 @@ export const canExtractResourceBundles=()=>typeof DecompressionStream==='functio
 
 // The archive itself never enters CacheStorage or the HTTP cache. Decompress
 // with backpressure; keep only one <=1 MiB member plus stream chunks in JS.
-export async function extractResourceBundle({pack,index,base,fetcher,cache,signal,count,onFile=()=>{}}){
+export async function extractResourceBundle({pack,index,base,fetchUrl,fetcher,cache,signal,count,onFile=()=>{}}){
   signal.throwIfAborted();
-  const response=await fetcher(new URL(pack.url,base).href,{cache:'no-store',signal});
+  const response=await fetcher(fetchUrl??new URL(pack.url,base).href,{cache:'no-store',signal});
   if(response.status!==200)throw new Error(`묶음 리소스 다운로드 실패 (${response.status})`);
   const network=response.body?.getReader();if(!network)throw new Error('묶음 리소스 스트림이 없습니다.');
   let encoded=0,decoded=0,reader;
