@@ -24,7 +24,7 @@ import {CURSOR_ART} from './cursors.js';
 import {reducedMotion} from './accessibility.js';
 import {phaseShare} from '../phase-share.js';
 
-export const VEIL_ART=new URL('./prologue/00.webp',import.meta.url).href;
+export const VEIL_ART=new URL('./art/dream-veil-preview.webp',import.meta.url).href;
 export const VEIL=Object.freeze({flash:760,flashMin:260,flashOfScreen:.85,bursts:4,motes:14,dustPerPixel:5.6e-5,dustMin:14,dustMax:64,fadeMs:2500});
 // The flash window: 85 % of the screen's short side, 760 px at most.
 export const flashSize=(width,height)=>Math.round(Math.min(VEIL.flash,Math.max(VEIL.flashMin,Math.min(width,height)*VEIL.flashOfScreen)));

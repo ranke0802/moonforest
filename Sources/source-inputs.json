@@ -48895,11 +48895,90 @@
         "ArcherPreview/scripts/pack-vivian.py"
       ],
       "status": "bundled"
+    },
+    {
+      "id": "file:Sources/art/cosmic-horror-loading/2026-11-18-r4/sacred-cosmic-horror-female-warrior.png",
+      "path": "Sources/art/cosmic-horror-loading/2026-11-18-r4/sacred-cosmic-horror-female-warrior.png",
+      "bytes": 2607347,
+      "sha256": "b9d5e89b74c130197d8a226b4efaef7364b1a0c185d249986eabeb25490497eb",
+      "origins": [
+        "Sources/art/cosmic-horror-loading/2026-11-18-r4/manifest.json"
+      ],
+      "requiredBy": [
+        "ArcherPreview/src/v03/prologue/00.webp",
+        "ArcherPreview/src/v03/prologue/00-hd.webp"
+      ],
+      "status": "bundled"
+    },
+    {
+      "id": "file:Sources/art/prologue-dream/2026-11-18-r1/01-healing.png",
+      "path": "Sources/art/prologue-dream/2026-11-18-r1/01-healing.png",
+      "bytes": 2103796,
+      "sha256": "c80d94c46546de295f6d2aa37aac939bd22133b5fdd2681a4a306d01ca123a8d",
+      "origins": [
+        "Sources/art/prologue-dream/2026-11-18-r1/manifest.json"
+      ],
+      "requiredBy": [
+        "ArcherPreview/src/v03/prologue/01.webp"
+      ],
+      "status": "bundled"
+    },
+    {
+      "id": "file:Sources/art/prologue-dream/2026-11-18-r1/02-village-path.png",
+      "path": "Sources/art/prologue-dream/2026-11-18-r1/02-village-path.png",
+      "bytes": 2536079,
+      "sha256": "4d148f32efc6ed129f92ea4ddaa1014e1788e0cc1f21e6fd34a0d4ecba67a2a3",
+      "origins": [
+        "Sources/art/prologue-dream/2026-11-18-r1/manifest.json"
+      ],
+      "requiredBy": [
+        "ArcherPreview/src/v03/prologue/02.webp"
+      ],
+      "status": "bundled"
+    },
+    {
+      "id": "file:Sources/art/prologue-dream/2026-11-18-r1/03-alarm.png",
+      "path": "Sources/art/prologue-dream/2026-11-18-r1/03-alarm.png",
+      "bytes": 1965526,
+      "sha256": "625cb792b0a4d12ecadc8b52e18a1541978fe91e202d147bf49102f701c35551",
+      "origins": [
+        "Sources/art/prologue-dream/2026-11-18-r1/manifest.json"
+      ],
+      "requiredBy": [
+        "ArcherPreview/src/v03/prologue/03.webp"
+      ],
+      "status": "bundled"
+    },
+    {
+      "id": "file:Sources/art/prologue-dream/2026-11-18-r1/04-prayer.png",
+      "path": "Sources/art/prologue-dream/2026-11-18-r1/04-prayer.png",
+      "bytes": 1695788,
+      "sha256": "0382c84c10591d11ed27f06c22d5c41a8131f14f699c9c5f028be4f7f5616e8d",
+      "origins": [
+        "Sources/art/prologue-dream/2026-11-18-r1/manifest.json"
+      ],
+      "requiredBy": [
+        "ArcherPreview/src/v03/prologue/04.webp"
+      ],
+      "status": "bundled"
+    },
+    {
+      "id": "file:Sources/art/prologue-dream/2026-11-18-r1/05-voice.png",
+      "path": "Sources/art/prologue-dream/2026-11-18-r1/05-voice.png",
+      "bytes": 1568919,
+      "sha256": "c385d396967ba0c4a429a7d9898e51301e82b5236a2b5bb0e6fce27632177b67",
+      "origins": [
+        "Sources/art/prologue-dream/2026-11-18-r1/manifest.json"
+      ],
+      "requiredBy": [
+        "ArcherPreview/src/v03/prologue/05.webp"
+      ],
+      "status": "bundled"
     }
   ],
   "summary": {
-    "files": 3759,
-    "bytes": 14032913600,
+    "files": 3765,
+    "bytes": 14045391055,
     "missing": [],
     "layoutDuplicates": 44
   },

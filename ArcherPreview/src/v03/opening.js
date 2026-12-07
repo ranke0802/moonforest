@@ -42,6 +42,9 @@ export const PREP_CREEP_MS=2500,PREP_BACK_AFTER_MS=10000,PREP_TICK_MS=250;
 // Captions type out (typewriter.js). A caption's hold starts only once it is
 // fully shown; a tap, click, Enter or Space on the dream shows it at once.
 export function createOpening({doc,mount=doc.body,flat=false,onCut=()=>{},wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),blip=createTextBlip({view:doc.defaultView??globalThis}),voice=null,mute={on:false},typewriter=createTypewriter({doc,onChar:(ch,count,who)=>{if(!mute.on)blip?.onChar(ch,count,who);}}),typing=()=>typewriterEnabled(doc.defaultView??globalThis),now=()=>doc.defaultView?.performance?.now?.()??Date.now(),trusted=trustedInput,every=(fn,ms)=>{const id=setInterval(fn,ms);id?.unref?.();return ()=>clearInterval(id);}}){
+ // Use the same resolution for the cover, reveal, preloads and final flash.
+ const wide=!flat&&doc.defaultView?.matchMedia?.('(min-width: 1100px) and (pointer: fine)')?.matches;
+ const introImage=wide?art('00-hd'):INTRO.image;
  const layer=doc.createElement('section');layer.className='v03-opening';layer.hidden=true;layer.dataset.v03Layer='opening';layer.setAttribute('aria-live','polite');
  // The same two planes display and preload cuts. Only the rich composition
  // adds a second, blurred drawing of the visible painting.
@@ -182,10 +185,11 @@ export function createOpening({doc,mount=doc.body,flat=false,onCut=()=>{},wait=m
    const voiced=key=>{const seconds=voice?.seconds?.(key)||0;return seconds?VOICE_DELAY_S+seconds+VOICE_TAIL_MS/1000:0;};
    const caption=key=>{advance=false;shownAt=now();speak(key);const text=key?t(key):'';said.textContent=text;const typed=typewriter.start(line,text,{who:null,pace:TYPE_PACE,delay:key?TYPE_DELAY_MS:0});line.classList.remove('is-in');if(key){void line.offsetWidth;line.classList.add('is-in');}return typed;};
    try{
+    setPicture(planes[1-front],introImage);
     await wait(500);
     // 1. The entrance: the table of fate, revealed from the warrior upward.
     if(!skipped&&id===run){
-     onCut('intro');layer.dataset.tone='cosmic';layer.dataset.dream='1';show({image:INTRO.image,drift:'reveal',seconds:INTRO.seconds-FADE_SECONDS*2+INTRO.lines.reduce((sum,row)=>sum+typeMs(row.key),0)/1000},DREAM_BEATS[0].image);
+     onCut('intro');layer.dataset.tone='cosmic';layer.dataset.dream='1';show({image:introImage,drift:'reveal',seconds:INTRO.seconds-FADE_SECONDS*2+INTRO.lines.reduce((sum,row)=>sum+typeMs(row.key),0)/1000},DREAM_BEATS[0].image);
      let clock=0;
      for(const row of INTRO.lines){await hold((row.at-clock)*1000);if(skipped||id!==run)break;await caption(row.key);await read((row.until-row.at)*1000);line.classList.remove('is-in');clock=row.until;}
      await hold((INTRO.seconds-clock)*1000);
@@ -194,7 +198,7 @@ export function createOpening({doc,mount=doc.body,flat=false,onCut=()=>{},wait=m
     }
     for(const [index,beat] of DREAM_BEATS.entries()){
      if(skipped||id!==run)break;
-     onCut(beat.tone);layer.dataset.tone=beat.tone;show({...beat,seconds:Math.max(beat.seconds+typeMs(beat.key)/1000,voiced(beat.key))},DREAM_BEATS[index+1]?.image??INTRO.image);layer.classList.remove('is-shading');
+     onCut(beat.tone);layer.dataset.tone=beat.tone;show({...beat,seconds:Math.max(beat.seconds+typeMs(beat.key)/1000,voiced(beat.key))},DREAM_BEATS[index+1]?.image??introImage);layer.classList.remove('is-shading');
      if(beat===last){onFinal=true;locked=true;finalTyped=caption(beat.key);await finalTyped;finalShownAt=now();}
      else await caption(beat.key);
      // Poll in short steps so a skip never waits for a whole caption.
@@ -208,7 +212,7 @@ export function createOpening({doc,mount=doc.body,flat=false,onCut=()=>{},wait=m
      locked=true;
      if(!onFinal){
       onFinal=true;onCut(last.tone);layer.dataset.tone=last.tone;layer.classList.remove('is-shading');
-      show({...last,seconds:Math.max((FINAL_HOLD_MS+typeMs(last.key))/1000,voiced(last.key))},INTRO.image);
+      show({...last,seconds:Math.max((FINAL_HOLD_MS+typeMs(last.key))/1000,voiced(last.key))},introImage);
       finalTyped=caption(last.key);
      }
      await finalTyped;finalShownAt??=now();
@@ -217,7 +221,7 @@ export function createOpening({doc,mount=doc.body,flat=false,onCut=()=>{},wait=m
     }
     // 2. The wake: the table stabs back, rushes at the fork, whites out.
     if(!skipped&&id===run){
-     onCut('wake');layer.dataset.tone='wake';show({image:INTRO.image,drift:'fork',seconds:1});
+     onCut('wake');layer.dataset.tone='wake';show({image:introImage,drift:'fork',seconds:1});
      await pause(450);
      if(!skipped&&id===run){layer.classList.add('is-flash');await pause(380);}
      if(!skipped&&id===run){clear();layer.classList.add('is-white');await pause(WAKE_SECONDS*1000-830);}
@@ -247,7 +251,7 @@ export function createOpening({doc,mount=doc.body,flat=false,onCut=()=>{},wait=m
   },
   // Shows the black stage without captions (used to hide a stage swap).
   // art: keep the prologue cover painting up (new game, before the dream).
-  cover({art=false,resuming=false}={}){run++;mute.on=false;voice?.stop?.(0);typewriter.stop();doc.removeEventListener('keydown',hurry);layer.classList.remove('is-releasing','is-flash','is-white','is-shading');delete layer.dataset.woke;delete layer.dataset.tone;delete layer.dataset.dream;waiting(resuming);line.textContent='';said.textContent='';dropPictures();layer.hidden=false;if(art)show({image:PROLOGUE_COVER,drift:'breathe',seconds:30});},
+  cover({art=false,resuming=false}={}){run++;mute.on=false;voice?.stop?.(0);typewriter.stop();doc.removeEventListener('keydown',hurry);layer.classList.remove('is-releasing','is-flash','is-white','is-shading');delete layer.dataset.woke;delete layer.dataset.tone;delete layer.dataset.dream;waiting(resuming);line.textContent='';said.textContent='';dropPictures();layer.hidden=false;if(art)show({image:introImage,drift:'breathe',seconds:30});},
   cancel(){run++;mute.on=false;voice?.stop?.(0);voice?.release?.();typewriter.stop();doc.removeEventListener('keydown',hurry);dropPictures();hidePrep();delete bar.dataset.shown;waiting(false);layer.hidden=true;},
   dispose(){this.cancel();layer.removeEventListener('click',hurry);layer.remove();},
  };
