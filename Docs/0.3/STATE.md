@@ -3,6 +3,15 @@
 > **2026-12-04 인계:** 폴리싱·최적화·전투 손맛 1차 구현 전체 변경사항과 검증 결과, 사용자 확정 아트 방향("다크 판타지 서사 + 귀여운 매력 유지")은 `Docs/0.3/CHECKLIST-2026-12-04-POLISH-OPT.md`를 확인한다.
 > **2026-12-02 인계:** 새 세션은 `Docs/0.3/HANDOFF-2026-12-02-OPUS-TO-FABLE.md`부터 읽는다. 페이블이 맡을 작업 5건, 0038 배포 판단, 매 프레임 할당 수정 진행 상황, 오늘 체크리스트 링크가 있다.
 
+## 2026-12-07 오후 2 · 3차 소형 마감 3건 + R2 리소스 경로 근본 수정 배포 (Neon)
+
+**이번 배포본(2026-12-07 16:10, 사용자 "작업 끝나는대로 배포 진행해" · "이어서 작업해줘").**
+- **검 궤적 4단 차등화 + 저스트 가드 금빛 충격 링 + 5개 언어 크레딧/라이선스 링크(`sword-trail.js`·`main.js`·`boot.js`·`title-screen.js`·`locales/{ko,en,ja,vi,zh}.js`)**: 기본/강공/성검/심판 4단 폭·색·지속 차등화 및 저스트 가드 1프레임 충격 링(신규 셰이더 0건, `tests/sword-trail-tiers.test.js`), 타이틀·설정에서 `THIRD-PARTY-NOTICES.txt`/`LICENSE.txt` 링크 노출.
+- **대평원 월드 프레임 할당 안전 절감(`village-visibility.js`·`village-shadow-policy.js`·`tree-occlusion.js`·`village-active-candidates.js`·`scene-lighting.js`·`babylon-subpaths.js`)**: 엔진 내부 무접촉(작업 C 보류 유지). `alloc-probe.mjs` **105.8→94.7 KB/프레임(−10.8 KB/f)**, CPU **1.34→1.03 ms/프레임**. `babylon-subpaths.js`에 `Camera` 매핑 추가해 프로덕션 `babylon-game` **1,743 kB(gzip 433 kB)** 유지.
+- **Cloudflare R2 리소스 경로 불일치 근본 수정(`resource-downloads.js`·`resource-bundles.js`·`resource-repair.js`·`public/resource-cache.js`·`stage-cloudflare-r2.mjs`)**: CacheStorage 키와 앱 논리 URL은 항상 Pages 오리진 유지, 실제 네트워크 fetch만 R2로 라우팅(커스텀 헤더 생략해 CORS preflight 0) + SW `ASSET_BASE_URL` 주입 + Pages `_redirects` 302 폴백의 3중 구조. 기존 GitHub Pages는 미설정 기본값으로 100% 무변경. (`tests/v03-funnel-and-r2.test.js` + 리소스 캐시/다운로드/복구 70/70 PASS.)
+- **검증**: 프로덕션 Vite 빌드 + `verifyRuntimeModuleGraph` 통과, 핵심 회귀 24스위트 231/231 + 번들/프로버넌스 10/10 + 리소스/R2 70/70 PASS, `leak-probe.mjs 2` 4회 방문 `survivors` 0 · `still alive 0` · `liveRetained` 73,134 B 고정.
+- **미확인**: 실제 브라우저·S23 화면(4단 검 궤적·저스트 가드 링·크레딧 링크 체감), S23 실기기 FPS·로딩 기록, 실제 Cloudflare R2 버킷 연결 테스트(사용자 R2 Public URL 수령 대기).
+
 ## 2026-12-07 오후 · 3차 핵심 과제 5건 배포 + RTX 4060 PC 실측 확인 (Neon)
 
 **이번 배포본(2026-12-07 14:27, 사용자 "배포 바로 진행해도 됨").**

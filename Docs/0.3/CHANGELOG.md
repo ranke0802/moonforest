@@ -1,5 +1,11 @@
 # 0.3 변경 기록
 
+## 2026-12-07 오후 2 · 3차 소형 마감 3건 + R2 리소스 경로 3중 수정 (Neon, 사용자 배포 승인)
+
+- **검 궤적 4단 차등화 · 저스트 가드 금빛 링 · 5개 언어 크레딧 링크**(`sword-trail.js`·`main.js`·`boot.js`·`title-screen.js`·`locales/{ko,en,ja,vi,zh}.js`): 4단 궤적 및 저스트 가드 충격 링(신규 셰이더 0건, `tests/sword-trail-tiers.test.js`), 타이틀·설정 크레딧/라이선스 링크 연결.
+- **대평원 월드 프레임 할당 안전 절감**(`village-visibility.js`·`village-shadow-policy.js`·`tree-occlusion.js`·`village-active-candidates.js`·`scene-lighting.js`·`babylon-subpaths.js`): 엔진 무접촉, `alloc-probe.mjs` 105.8→94.7 KB/프레임(−10.8 KB/f), CPU 1.34→1.03 ms/프레임, `babylon-game` 1,743 kB(gzip 433 kB) 유지.
+- **Cloudflare R2 리소스 경로 불일치 근본 수정**(`resource-downloads.js`·`resource-bundles.js`·`resource-repair.js`·`public/resource-cache.js`·`stage-cloudflare-r2.mjs`): 논리 URL·CacheStorage 키는 Pages 오리진 고정, 실제 네트워크 fetch(번들·개별·복구·SW)만 R2로 라우팅 + 커스텀 헤더 생략(CORS preflight 0) + `_redirects` 302 폴백(`tests/v03-funnel-and-r2.test.js` 등 70/70 PASS). 기존 GitHub Pages 동작 무변경. (실화면·S23 FPS·실제 R2 연동은 미확인.)
+
 ## 2026-12-07 오후 · 3차 핵심 과제 5건 (PNG 35 MiB 정리 · 결투 경량 아레나 · 퍼널/R2 · 판독기 · 런칭 키트) (Neon, 사용자 배포 승인)
 
 - **잔존 무압축 PNG 34.9 MiB 제외**(`edition-deployment.mjs`·`texture-replacements.js`·`main.js`): `guardian-bear`/`hooded-goblin` 미참조 고아 PNG 3개(21.04 MiB) + KTX2 교체 완료 액터 PNG 2개(11.14 MiB) + `environment.json` 훈련장 `ground`(2.68 MiB) 0.3 배포·프리페치 제외(잔존 PNG 45.87→8.00 MiB, `tests/edition-png-pruning.test.js`).
