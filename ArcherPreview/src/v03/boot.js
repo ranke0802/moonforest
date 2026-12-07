@@ -49,6 +49,7 @@ import {createActorVisual} from './placeholder-actor.js';
 import {createCastVisuals} from './cast-models.js';
 import {setupGameSelection} from '../game-selection.js';
 import {createGuideWisp} from './guide-wisp.js';
+import {parseDuelOptions,createDuelController,DUEL_STAGE} from './duel-mode.js';
 import {runBeforePageReload} from '../page-reload-hooks.js';
 import * as chapter1 from './data/chapter1.js';
 
@@ -302,16 +303,24 @@ export function setupV03(api){
   onLevelBanner(seconds){story.holdBanner(seconds);story.yieldTip(seconds);}};
  const slowFx=createSlowFx((()=>{try{return view.localStorage;}catch{return null;}})());
  if(battle?.combat)battle.combat.isParryRiposte=()=>state.screen==='play'&&combatFeel.parryCounterOpen;
+ const duelOpts=parseDuelOptions(view?.location?.search??'');
+ let duel=null;
+ const handleJustGuard=foe=>{
+  const healed=vitality.claimPlayerRecoverable(1);
+  if(healed>0)api.showHealNumber?.(healed);
+  combatFeel.justGuard(foe);
+  bodyFlash('counter',foe);
+  duel?.noteCombat?.();
+ };
  const story=createStory({api,doc,save,content:sharedStory,combatLocksTravel,createVisual:api.createVisual??(castPreview()?createCastVisuals({getWorld:()=>api.world}):createActorVisual),createGuide:api.createGuide===undefined?createGuideWisp:api.createGuide,createMarkers:api.createMarkers===undefined?createQuestMarkers:api.createMarkers,slowFx,
   // Quest talk/reward/save stages into the run trail, only while frame diagnostics are on (Astra #211).
   stageMark:stage=>{if(api.world?.frameDiagnostics?.enabled===true)trail.mark(stage);},onScene:gallery.scene,onReward:summary=>rewards.reward(summary),
   // Ember Parry: recover accumulated ember HP immediately, freeze/kick camera, flash golden counter burst and open riposte.
-  onJustGuard:foe=>{
-   const healed=vitality.claimPlayerRecoverable(1);
-   if(healed>0)api.showHealNumber?.(healed);
-   combatFeel.justGuard(foe);
-   bodyFlash('counter',foe);
-  }});
+  onJustGuard:handleJustGuard});
+ if(duelOpts.enabled){
+  duel=createDuelController({doc,view,root,battle,combatFeel,api,boss:duelOpts.boss,storage:prefs});
+  if(battle?.combat)battle.combat.onJustGuard=handleJustGuard;
+ }
  // The title is revealed only once its scene is fully drawn: the attract
  // battle is in place and scenery streaming has been quiet for a moment.
  const REVEAL_QUIET=1.2,REVEAL_LIMIT=25;
@@ -875,7 +884,10 @@ export function setupV03(api){
    return opening.play();
   });
  }
- if(save.intent){
+ if(duel){
+  // Instant 1:1 boss duel (?mode=duel): skip splash, title and prologue entirely.
+  splash?.remove?.();screen('duel');
+ }else if(save.intent){
   // A slot was chosen on a previous document: skip logo and title.
   splash?.remove?.();screen(save.intent.mode==='new'?'opening':'resume');
   // Between the loading card and the dream, never show the raw camera (it
@@ -923,8 +935,8 @@ export function setupV03(api){
   get previousRun(){return trail.previous;},
   // Written into the performance record's metadata (main.js), so two records can be told apart.
   recordMetadata(){return {...hudBlur.metadata(),...loadTrace.metadata()};},
-  // Title/prologue never write progress, quests or map position.
-  get blocksProgress(){return state.screen!=='play';},
+  // Title/prologue/duel never write chapter progress, quests or map position.
+  get blocksProgress(){return !!duel||state.screen!=='play';},
   // A map trip waits here before it takes the loading picture away: the place's people load
   // their models and upload their textures behind it and not in the first seconds of play
   // (2026-11-21: five 2048 px textures, 55-88 ms each, one frame of 0.9 s on a laptop).
@@ -1002,12 +1014,12 @@ export function setupV03(api){
   // into idle and the speaker keeps its talking motion.
   get blocksGame(){return state.screen==='opening'||state.screen==='exit'||gate.active;},
   // Called by the game when an enemy is defeated.
-  defeat(event){if(state.screen==='play'){gallery.encounter(event);story.defeat(event);}},
+  defeat(event){if(state.screen==='play'){if(duel){duel.noteDefeat(event);return;}gallery.encounter(event);story.defeat(event);}},
   // Items the quest makes this foe drop (town-treasure.js defeat, before defeat() counts it).
-  questDrops(event){return state.screen==='play'?story.questDrops(event):null;},
-  // main.js, before the death screen and on its Restart button (Jeffrey's defense errand).
-  interceptDeath(){return state.screen==='play'&&story.interceptDeath?.()===true;},
-  restartAfterDeath(){return state.screen==='play'&&story.restartAfterDeath?.()===true;},
+  questDrops(event){return state.screen==='play'&&!duel?story.questDrops(event):null;},
+  // main.js, before the death screen and on its Restart button (Jeffrey's defense errand / duel mode).
+  interceptDeath(){return state.screen==='play'&&(duel?duel.interceptDeath():story.interceptDeath?.()===true);},
+  restartAfterDeath(){return state.screen==='play'&&(duel?(void duel.start(),true):story.restartAfterDeath?.()===true);},
   elenaRetryPhase(){return state.screen==='play'?story.elenaRetryPhase?.()??1:1;},
   elenaResidentWanted(){return story.elenaResidentWanted?.()??true;},
   decorateFoeBar(element,foe){if(state.screen==='play'){
@@ -1016,12 +1028,13 @@ export function setupV03(api){
   }},
   // main.js: a hit landed (kind 'enemy': on that foe; 'player'/'block': by that foe), and which foe a starting action faces.
   combatEvent(kind,foe,damage,heavy=false){if(state.screen==='play'&&!story.sceneActive){
-   if(foe?.brain&&(kind==='enemy'||kind==='player'||kind==='block'))gallery.encounter(foe);
+   if(!duel&&foe?.brain&&(kind==='enemy'||kind==='player'||kind==='block'))gallery.encounter(foe);
    // A sword wave's cut gets its own small stop and flash; a melee cut keeps the wave of that swing off the foe.
    if(kind==='enemy'&&swordWave?.striking)combatFeel.wave(foe,swordWave.firstStrike);
    else{combatFeel.note(kind,foe,damage,heavy);if(kind==='enemy')swordWave?.noteMelee(foe);}
    combatTarget.note(kind,foe);playerCombatLock.note(kind,foe,damage,api.world.mapId);
    if(kind==='player'||kind==='block')bodyFlash(kind==='block'?'guard':'hurt',foe);
+   duel?.noteCombat?.();
   }},
   get combatLocksTravel(){return combatLocksTravel();},
   // main.js (map-travel storyGate): a road the story keeps shut for now, and the line that says so.
@@ -1044,9 +1057,9 @@ export function setupV03(api){
   get chainFoe(){return state.screen==='play'?combatTarget.chainFoe:null;},
   story,
   get pilotMovement(){return state.attract?pilot.movement:null;},
-  // Tutorial gate for main.js actions; everything is allowed outside play.
+  // Tutorial gate for main.js actions; everything is allowed outside play and in duel mode.
   allows(kind){
-   return state.screen!=='play'||story.allows(kind);
+   return !!duel||state.screen!=='play'||story.allows(kind);
   },
   // Cutscene camera target and short slow motion (read by main.js each frame).
   get cameraFocus(){return state.screen==='play'?story.cameraFocus:null;},
@@ -1119,11 +1132,29 @@ export function setupV03(api){
      save.commit(metaPatch({chapter:1,title:'꿈',titleKey:'dream',playSeconds:0}));transfer?.saved();
      await finishOpening(state.dream);
     })().catch(report);
+   }else if(state.screen==='duel'&&duel&&s.ready&&state.langReady&&!state.busy){
+    if(DUEL_STAGE.map&&s.mapId!==DUEL_STAGE.map&&!state.duelTravel){state.duelTravel=true;void Promise.resolve(api.travel?.('warrior-plains')).catch(report);return;}
+    if(DUEL_STAGE.map&&s.mapId!==DUEL_STAGE.map)return;
+    state.busy=true;
+    void (async()=>{
+     const started=await duel.start();
+     if(!state.disposed&&started){
+      title.hide();input.setSuspended(false);screen('play');
+      mountLanguageSetting();mountControlsGuide();
+     }
+    })().catch(report).finally(()=>{state.busy=false;});
    }else if(state.screen==='resume'&&s.ready&&state.langReady&&!state.busy){
     if(!appleTouch)prepareWorld();
     state.busy=true;void enterPlay({resume:true}).catch(report).finally(()=>{state.busy=false;});
    }else if(state.screen==='play'&&s.ready){
     if(battle.playerAlive===false)playerCombatLock.reset();
+    if(duel){
+     duel.update(dt);
+     combatTarget.update(dt,api.getController?.()?.state,api.getPlayer?.()?.position,s.mapId);
+     vitality.update(dt);
+     cursors.set(battle.combatCount>0?'combat':'play');
+     return;
+    }
     state.playSeconds+=dt;state.sinceSave+=dt;story.update(dt,s);
     combatTarget.update(dt,api.getController()?.state,api.getPlayer()?.position,s.mapId);
     if(story.sceneActive!==state.trailScene){state.trailScene=story.sceneActive;state.wagonShown=false;trail.mark(state.trailScene?'play:opening-scene':'play');}
@@ -1148,7 +1179,7 @@ export function setupV03(api){
    castVisual:id=>story.castVisual?.(id)??null,
    foes:()=>(battle.encounters??[]).map(foe=>({kind:foe.summonKind??foe.kind,active:!!foe.active,hp:Math.round(foe.brain?.hp??0),x:+(foe.actor?.position.x??0).toFixed(1),z:+(foe.actor?.position.z??0).toFixed(1)})),
   },
-  inspect:()=>({story:story.inspect(),combat:combatTarget.inspect(),feel:combatFeel.inspect(),chain:lightChain?.inspect()??null,screen:state.screen,attract:state.attract,slot:save.slot,intent:save.intent,playSeconds:Math.floor(state.playSeconds),worldStarted:state.worldStarted}),
-  dispose(){if(state.disposed)return;state.disposed=true;uncoverTitle();if(battle?.combat)battle.combat.isParryRiposte=null;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();loadTrace.dispose();disposeAccessibility();audioMix.dispose();staleBuild.dispose();bgm.dispose();greatAttackFx?.dispose();greatAttackFx=null;attackCues?.dispose();attackCues=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();cape?.dispose();cape=null;liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
+  inspect:()=>({story:story.inspect(),combat:combatTarget.inspect(),feel:combatFeel.inspect(),chain:lightChain?.inspect()??null,duel:duel?.inspect()??null,screen:state.screen,attract:state.attract,slot:save.slot,intent:save.intent,playSeconds:Math.floor(state.playSeconds),worldStarted:state.worldStarted}),
+  dispose(){if(state.disposed)return;state.disposed=true;uncoverTitle();if(battle?.combat){battle.combat.isParryRiposte=null;if(battle.combat.onJustGuard===handleJustGuard)battle.combat.onJustGuard=null;}duel?.dispose();duel=null;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();loadTrace.dispose();disposeAccessibility();audioMix.dispose();staleBuild.dispose();bgm.dispose();greatAttackFx?.dispose();greatAttackFx=null;attackCues?.dispose();attackCues=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();cape?.dispose();cape=null;liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
  };
 }
