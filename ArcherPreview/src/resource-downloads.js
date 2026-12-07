@@ -3,10 +3,13 @@ import {canExtractResourceBundles,extractResourceBundle} from './resource-bundle
 import {MapLoadLifetime,stacklessError} from './map-load-lifetime.js';
 import {ResourceLoadLedger} from './resource-load-ledger.js';
 import {runtimeTimers} from './runtime-timers.js';
+import {resolveAssetBaseUrl,resolveImmutableAssetUrl} from './asset-base-url.js';
 export function resourceUrl(path,base){
   const url=new URL(path,base);
   if(!CONTENT.test(url.pathname.split('/').at(-1)))throw new Error('Invalid content resource');
-  url.search='';url.hash='';return url.href;
+  url.search='';url.hash='';
+  const assetBase=resolveAssetBaseUrl();
+  return assetBase?resolveImmutableAssetUrl(url.pathname,base,assetBase):url.href;
 }
 export function downloadText({loaded,total}){return `${(loaded/1e6).toFixed(1)} / ${(total/1e6).toFixed(1)} MB`;}
 

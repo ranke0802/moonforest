@@ -1,0 +1,18 @@
+# Copy to wrangler.toml after creating your Cloudflare account.
+name = "moonforest-funnel"
+main = "funnel-worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+# Comma-separated origins allowed to post funnel events
+ALLOWED_ORIGINS = "https://moonforest.pages.dev,https://ranke0802.github.io"
+
+# Option A (Recommended, unlimited free writes up to 100k/day): Analytics Engine
+# [[analytics_engine_datasets]]
+# binding = "FUNNEL_AE"
+# dataset = "moonforest_funnel_v1"
+
+# Option B (Simple daily counts via GET /summary?day=YYYY-MM-DD): KV Namespace
+# [[kv_namespaces]]
+# binding = "FUNNEL_KV"
+# id = "REPLACE_WITH_KV_NAMESPACE_ID"

@@ -103,6 +103,7 @@ jobs:
           ArcherPreview/tests/chest-opening-lifecycle.test.js
           ArcherPreview/tests/v03-title-save-journeys.test.js
           ArcherPreview/tests/v03-duel-mode.test.js
+          ArcherPreview/tests/v03-funnel-and-r2.test.js
           ArcherPreview/tests/v03-character-menu.test.js
           ArcherPreview/tests/v03-menu-language.test.js
           ArcherPreview/tests/v03-shop-cart.test.js

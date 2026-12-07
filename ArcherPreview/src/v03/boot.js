@@ -50,6 +50,7 @@ import {createCastVisuals} from './cast-models.js';
 import {setupGameSelection} from '../game-selection.js';
 import {createGuideWisp} from './guide-wisp.js';
 import {parseDuelOptions,createDuelController,DUEL_STAGE} from './duel-mode.js';
+import {createFunnelTelemetry} from './funnel-telemetry.js';
 import {runBeforePageReload} from '../page-reload-hooks.js';
 import * as chapter1 from './data/chapter1.js';
 
@@ -304,6 +305,8 @@ export function setupV03(api){
  const slowFx=createSlowFx((()=>{try{return view.localStorage;}catch{return null;}})());
  if(battle?.combat)battle.combat.isParryRiposte=()=>state.screen==='play'&&combatFeel.parryCounterOpen;
  const duelOpts=parseDuelOptions(view?.location?.search??'');
+ const funnel=createFunnelTelemetry({view,doc,mode:duelOpts.enabled?'duel':'story',lang:language()});
+ funnel.mark('page_open');funnel.mark('js_ready');
  let duel=null;
  const handleJustGuard=foe=>{
   const healed=vitality.claimPlayerRecoverable(1);
@@ -311,6 +314,7 @@ export function setupV03(api){
   combatFeel.justGuard(foe);
   bodyFlash('counter',foe);
   duel?.noteCombat?.();
+  funnel.mark('first_parry');
  };
  const story=createStory({api,doc,save,content:sharedStory,combatLocksTravel,createVisual:api.createVisual??(castPreview()?createCastVisuals({getWorld:()=>api.world}):createActorVisual),createGuide:api.createGuide===undefined?createGuideWisp:api.createGuide,createMarkers:api.createMarkers===undefined?createQuestMarkers:api.createMarkers,slowFx,
   // Quest talk/reward/save stages into the run trail, only while frame diagnostics are on (Astra #211).
@@ -338,7 +342,7 @@ export function setupV03(api){
  // other screen, on failure and on dispose.
  let releaseTitleCover=(()=>{try{return new URLSearchParams(view?.location?.search??'').get('loadfast')==='0';}catch{return false;}})()?null:coverPreparation();
  const uncoverTitle=()=>{releaseTitleCover?.();releaseTitleCover=null;api.titleProbe?.('drop');};
- const screen=value=>{state.screen=value;if(value!=='boot'&&value!=='title')uncoverTitle();if(value==='play')prologueVoice.release();trail.mark(value);if(value==='title')loadTrace.mark('title:screen');else if(value!=='boot')loadTrace.abandon();html.dataset.v03Screen=value;if(value!=='title')delete html.dataset.v03Veil;try{api.setScore?.(scoreOf(value));api.setSfxMuted?.(value==='boot'||value==='title'||value==='resume');}catch{}};
+ const screen=value=>{state.screen=value;if(value!=='boot'&&value!=='title')uncoverTitle();if(value==='play')prologueVoice.release();trail.mark(value);if(value==='title'){loadTrace.mark('title:screen');funnel.mark('title_seen');}else if(value!=='boot')loadTrace.abandon();if(value==='play')funnel.mark('play_start');html.dataset.v03Screen=value;if(value!=='title')delete html.dataset.v03Veil;try{api.setScore?.(scoreOf(value));api.setSfxMuted?.(value==='boot'||value==='title'||value==='resume');}catch{}};
  const questTitle=id=>content.QUESTS?.find(quest=>quest.id===(LEGACY_TITLE_IDS[id]??id))?.title;
  // Records written before keys were saved carry Korean text only: map it back.
  const describe=meta=>{
@@ -1014,7 +1018,7 @@ export function setupV03(api){
   // into idle and the speaker keeps its talking motion.
   get blocksGame(){return state.screen==='opening'||state.screen==='exit'||gate.active;},
   // Called by the game when an enemy is defeated.
-  defeat(event){if(state.screen==='play'){if(duel){duel.noteDefeat(event);return;}gallery.encounter(event);story.defeat(event);}},
+  defeat(event){if(state.screen==='play'){if(duel){if(duel.noteDefeat(event))funnel.mark('boss_clear',{boss:duelOpts.boss,rank:duel.summary?.rank});return;}if(['wolf','bear','elena','mourning-elena'].includes(event?.kind))funnel.mark('boss_clear',{boss:event.kind});gallery.encounter(event);story.defeat(event);}},
   // Items the quest makes this foe drop (town-treasure.js defeat, before defeat() counts it).
   questDrops(event){return state.screen==='play'&&!duel?story.questDrops(event):null;},
   // main.js, before the death screen and on its Restart button (Jeffrey's defense errand / duel mode).
@@ -1115,7 +1119,7 @@ export function setupV03(api){
    // 0.3's own effects (level-up, forge, horse) are fetched once the loading cover clears (after title reveal, or immediately in opening/resume/play).
    if(!state.soundsAdded&&s.ready&&!html.dataset.loading&&!(state.screen==='title'&&!state.revealed)){state.soundsAdded=true;try{api.addSounds?.(V03_SOUNDS);}catch(error){console.warn('[MoonForest 0.3] sounds unavailable',error);}}
    if(state.screen==='title'){
-    if(s.ready&&!state.sceneShown){state.sceneShown=true;loadTrace.mark('title:world-ready');api.titleProbe?.('start');void startAttract();}
+    if(s.ready&&!state.sceneShown){state.sceneShown=true;loadTrace.mark('title:world-ready');funnel.mark('map_ready');api.titleProbe?.('start');void startAttract();}
     if(state.sceneShown&&!state.revealed){
      state.prepareTime+=dt;
      state.quietTime=!state.summoning&&!(s.pending>0)?state.quietTime+dt:0;
@@ -1179,7 +1183,7 @@ export function setupV03(api){
    castVisual:id=>story.castVisual?.(id)??null,
    foes:()=>(battle.encounters??[]).map(foe=>({kind:foe.summonKind??foe.kind,active:!!foe.active,hp:Math.round(foe.brain?.hp??0),x:+(foe.actor?.position.x??0).toFixed(1),z:+(foe.actor?.position.z??0).toFixed(1)})),
   },
-  inspect:()=>({story:story.inspect(),combat:combatTarget.inspect(),feel:combatFeel.inspect(),chain:lightChain?.inspect()??null,duel:duel?.inspect()??null,screen:state.screen,attract:state.attract,slot:save.slot,intent:save.intent,playSeconds:Math.floor(state.playSeconds),worldStarted:state.worldStarted}),
+  inspect:()=>({story:story.inspect(),combat:combatTarget.inspect(),feel:combatFeel.inspect(),chain:lightChain?.inspect()??null,duel:duel?.inspect()??null,funnel:funnel.inspect(),screen:state.screen,attract:state.attract,slot:save.slot,intent:save.intent,playSeconds:Math.floor(state.playSeconds),worldStarted:state.worldStarted}),
   dispose(){if(state.disposed)return;state.disposed=true;uncoverTitle();if(battle?.combat){battle.combat.isParryRiposte=null;if(battle.combat.onJustGuard===handleJustGuard)battle.combat.onJustGuard=null;}duel?.dispose();duel=null;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();loadTrace.dispose();disposeAccessibility();audioMix.dispose();staleBuild.dispose();bgm.dispose();greatAttackFx?.dispose();greatAttackFx=null;attackCues?.dispose();attackCues=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();cape?.dispose();cape=null;liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
  };
 }
