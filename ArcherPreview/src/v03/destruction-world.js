@@ -77,6 +77,10 @@ export function setDestructionHidden(world,record,hidden){
   const visibility=record.instance?world.authoredPlacements?.visibility:world.villageVisibility;
   visibility?.shadowFade?.active.delete(record);visibility?.shadowFade?.desired.delete(record);
   visibility?.castRecords?.delete(record);record.shadowCaster=false;
+  if(record.min&&record.max&&world.bakedGroundShadow?.clearRect){
+   const minX=record.min._x??record.min.x,maxX=record.max._x??record.max.x,minZ=record.min._z??record.min.z,maxZ=record.max._z??record.max.z;
+   world.bakedGroundShadow.clearRect((minX+maxX)*0.5,(minZ+maxZ)*0.5,(maxX-minX)*0.5+2,(maxZ-minZ)*0.5+2);
+  }
   for(const mesh of record.meshes){
    visibility?.cast?.delete(mesh);world.shadows?.removeShadowCaster(mesh,false);
   }

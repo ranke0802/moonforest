@@ -4,8 +4,8 @@ const _byRank=(a,b)=>a.rank-b.rank;
 const _coord=(v,priv,pub)=>v[priv]!==undefined?v[priv]:v[pub];
 const _isCaveArch=asset=>typeof asset==='string'&&asset.length>=7&&asset.charCodeAt(0)===99&&asset.startsWith('cave-0')&&(asset.charCodeAt(6)===49||asset.charCodeAt(6)===51||asset.charCodeAt(6)===52);
 
-export function selectVillageShadowCasters(records,player,touch,previous=new Set(),out=null){
-  const range=touch?28:36,limit=touch?40:72,px=_coord(player,'_x','x'),pz=_coord(player,'_z','z');
+export function selectVillageShadowCasters(records,player,touch,previous=new Set(),out=null,budget=null){
+  const range=budget?.range>0?budget.range:(touch?28:36),limit=budget?.limit>0?budget.limit:(touch?40:72),majorOnly=budget?.majorOnly===true,px=_coord(player,'_x','x'),pz=_coord(player,'_z','z');
   let count=0;
   for(let i=0,len=records.length;i<len;i++){
     const r=records[i];
@@ -18,6 +18,7 @@ export function selectVillageShadowCasters(records,player,touch,previous=new Set
     const retained=previous.has(r);
     if(!(distance<range+(retained?3:0)))continue;
     const important=major.has(r.placement.kind)||_isCaveArch(r.placement.asset);
+    if(majorOnly&&!important)continue;
     if(!(important||distance<14+(retained?2:0)))continue;
     let slot=_pool[count];
     if(!slot){slot={r:null,important:false,rank:0};_pool[count]=slot;}
@@ -51,8 +52,8 @@ export function selectVillageShadowCasters(records,player,touch,previous=new Set
 // off at the selection edge). Big casters fade over the last 8 m of the range,
 // small ones over the last 4 m of their 14 m reach; the fade budget moves each
 // shadow toward this value, so crossing the edge is a gradual dissolve.
-export function villageShadowTarget(r,player,touch){
-  const range=touch?28:36,px=_coord(player,'_x','x'),pz=_coord(player,'_z','z');
+export function villageShadowTarget(r,player,touch,budget=null){
+  const range=budget?.range>0?budget.range:(touch?28:36),px=_coord(player,'_x','x'),pz=_coord(player,'_z','z');
   const min=r.min,max=r.max;
   const minX=_coord(min,'_x','x'),maxX=_coord(max,'_x','x'),minZ=_coord(min,'_z','z'),maxZ=_coord(max,'_z','z');
   const ax=minX-px,bx=px-maxX,dx=ax>0?ax:bx>0?bx:(ax!==ax||bx!==bx)?NaN:0;

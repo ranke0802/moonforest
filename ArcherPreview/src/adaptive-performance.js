@@ -4,27 +4,23 @@
 // back up after a long calm stretch; a level that drops again soon after a
 // step up becomes the floor for the session. Pure logic: main.js applies it.
 export const ADAPTIVE_LEVELS=Object.freeze([
- // Ordered by how little a phone player can see the change. Resolution is
- // never traded (a softer picture blurs the outlines the art depends on):
- // first distant actors' shadows (a few texels each at phone size), then the
- // shadow map refreshing every other frame, and last a gentle pull-in of the
- // plains view (2.4 -> 1.8 -> 1.6). Each level engages only while the device
- // misses its frame target and steps back up after a calm stretch.
- // (Phones are GPU-bound: the shadow pass alone was ~40 % of triangles and
- // draw calls on the plains, measured 2026-11-18; 2026-12-07 iPhone 14 Pro
- // record showed shadowRefresh:2 cut sceneCallMs by 35% and recovered FPS.)
- Object.freeze({scale:1,viewCap:null,rangeScale:1,detailRange:0,shadows:true,actorShadowRange:32,shadowRefresh:1}),
- Object.freeze({scale:1,viewCap:null,rangeScale:1,detailRange:0,shadows:true,actorShadowRange:20,shadowRefresh:2}),
- Object.freeze({scale:1,viewCap:null,rangeScale:1,detailRange:0,shadows:true,actorShadowRange:18,shadowRefresh:2}),
- Object.freeze({scale:1,viewCap:1.8,rangeScale:1,detailRange:0,shadows:true,actorShadowRange:16,shadowRefresh:2}),
- Object.freeze({scale:1,viewCap:1.6,rangeScale:1,detailRange:0,shadows:true,actorShadowRange:16,shadowRefresh:2}),
- // Sustained-slowdown levels (2026-11-27, S23 record: frame work 8.8 -> 19 ms
- // while the device itself slowed). Entered only from the last normal level
- // after SEVERE_MS of frames averaging over 1.5x the target. They cut CPU
- // work too: `forceActorShadowRange` overrides the "far actor shadows" restore
- // switch, the plains view pulls in to 1.4 and the village range to 0.85.
- Object.freeze({scale:1,viewCap:1.4,rangeScale:.85,detailRange:0,shadows:true,actorShadowRange:12,forceActorShadowRange:true,shadowRefresh:2,emergency:true}),
- Object.freeze({scale:1,viewCap:1.4,rangeScale:.85,detailRange:0,shadows:false,actorShadowRange:12,forceActorShadowRange:true,shadowRefresh:2,emergency:true}),
+ // Ordered by how little a player can see the change. Resolution is never
+ // traded (outlines stay crisp) and shadows are NEVER turned completely off:
+ // instead we progressively tighten the shadow box (keeping near texels sharp),
+ // reduce refresh rate and minor prop casters, and on the deepest sustained
+ // slowdown level switch to static/baked scenery shadows + lightweight contact
+ // shadows under every actor (shadowStaticOnly: true, shadows: true).
+ Object.freeze({scale:1,viewCap:null,rangeScale:1,detailRange:0,shadows:true,actorShadowRange:32,shadowRefresh:1,shadowFrustum:null,shadowLimit:null,shadowMajorOnly:false,shadowStaticOnly:false}),
+ Object.freeze({scale:1,viewCap:null,rangeScale:1,detailRange:0,shadows:true,actorShadowRange:22,shadowRefresh:2,shadowFrustum:46,shadowLimit:24,shadowMajorOnly:false,shadowStaticOnly:false}),
+ Object.freeze({scale:1,viewCap:null,rangeScale:1,detailRange:0,shadows:true,actorShadowRange:18,shadowRefresh:2,shadowFrustum:44,shadowLimit:20,shadowMajorOnly:true,shadowStaticOnly:false}),
+ Object.freeze({scale:1,viewCap:1.8,rangeScale:1,detailRange:0,shadows:true,actorShadowRange:16,shadowRefresh:2,shadowFrustum:42,shadowLimit:16,shadowMajorOnly:true,shadowStaticOnly:false}),
+ Object.freeze({scale:1,viewCap:1.6,rangeScale:1,detailRange:0,shadows:true,actorShadowRange:14,shadowRefresh:3,shadowFrustum:40,shadowLimit:14,shadowMajorOnly:true,shadowStaticOnly:false}),
+ // Sustained-slowdown levels (entered only from the last normal level after
+ // SEVERE_MS of frames averaging over 1.5x the target). Level 6 keeps static &
+ // baked ground shadows alive while handing animated actor shadows to
+ // actor-contact-shadows.js so shadows never vanish.
+ Object.freeze({scale:1,viewCap:1.4,rangeScale:.85,detailRange:0,shadows:true,actorShadowRange:12,forceActorShadowRange:true,shadowRefresh:3,shadowFrustum:38,shadowLimit:12,shadowMajorOnly:true,shadowStaticOnly:false,emergency:true}),
+ Object.freeze({scale:1,viewCap:1.4,rangeScale:.85,detailRange:0,shadows:true,actorShadowRange:0,forceActorShadowRange:true,shadowRefresh:4,shadowFrustum:38,shadowLimit:10,shadowMajorOnly:true,shadowStaticOnly:true,emergency:true}),
 ]);
 // Last level reached by ordinary misses; deeper levels need a sustained slowdown.
 export const ADAPTIVE_NORMAL_LAST=ADAPTIVE_LEVELS.findIndex(level=>level.emergency)-1;

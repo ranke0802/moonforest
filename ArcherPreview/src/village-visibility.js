@@ -108,9 +108,10 @@ export class VillageVisibility {
     this.planeData=new Float64Array(24);
     this.cast=new Set();this.castRecords=new Set();this.shadowTimer=0;this.stats={cells:0,activeCells:0,activeInstances:0,shadowCasters:0};
     this.shadowFade=new ShadowFadeBudget(touch?40:72);
+    this.shadowBudget=world.gameplayV03?(touch?{range:22,limit:28,majorOnly:false}:{range:30,limit:56,majorOnly:false}):null;
     this.shadowScratch=new Set();this.shadowCandidateFlags=new Uint8Array(records.length);
     this.shadowState=new Map();this.shadowStateReady=false;this.shadowActive=null;this.shadowSelected=[];
-    this.shadowTargetPoint={x:0,z:0};this.shadowTargetFn=r=>villageShadowTarget(r,this.shadowTargetPoint,this.touch);
+    this.shadowTargetPoint={x:0,z:0};this.shadowTargetFn=r=>villageShadowTarget(r,this.shadowTargetPoint,this.touch,this.shadowBudget);
     this.cellList=null;this.cellBounds=null;
     for(const [index,record] of records.entries()){
       const key=cellKey(record.placement.x,record.placement.z);
@@ -141,8 +142,15 @@ export class VillageVisibility {
     }
     return list;
   }
+  setShadowBudget(budget){
+    const next=budget?{range:budget.range,limit:budget.limit,majorOnly:budget.majorOnly===true}:null;
+    const prev=this.shadowBudget;
+    if((!prev&&!next)||(prev&&next&&prev.range===next.range&&prev.limit===next.limit&&prev.majorOnly===next.majorOnly))return;
+    this.shadowBudget=next;
+    this.shadowTimer=0;
+  }
   shadowCandidates(player){
-    const flags=this.shadowCandidateFlags,range=(this.touch?28:36)+3,limit=range+1e-6;
+    const flags=this.shadowCandidateFlags,baseRange=this.shadowBudget?.range>0?this.shadowBudget.range:(this.touch?28:36),range=baseRange+3,limit=range+1e-6;
     const px=player.x,pz=player.z;
     flags.fill(0);let checked=0;
     const cells=this.cellArray(),bounds=this.cellBounds;
@@ -174,7 +182,7 @@ export class VillageVisibility {
     else if(this.shadowTimer<=0){
       this.shadowTimer=.35;
       const target=this.shadowTargetPoint;target.x=player.x;target.z=player.z;
-      this.shadowFade.select(selectVillageShadowCasters(this.shadowCandidates(player),player,this.touch,this.castRecords,this.shadowSelected),this.shadowTargetFn);
+      this.shadowFade.select(selectVillageShadowCasters(this.shadowCandidates(player),player,this.touch,this.castRecords,this.shadowSelected,this.shadowBudget),this.shadowTargetFn);
     }
     this.updateShadows(dt);
     const camX=camera.x,camY=camera.y,camZ=camera.z;

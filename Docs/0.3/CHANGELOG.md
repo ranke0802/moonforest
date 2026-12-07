@@ -1,5 +1,12 @@
 # 0.3 변경 기록
 
+## 2026-12-08 새벽 · 그림자 보존·상시 경량화 1~4차 통합 구현 (Neon)
+
+- **Lv 6 `shadows: false` 폐지 + 전 액터 초경량 접지 그림자**(`adaptive-performance.js`·`actor-contact-shadows.js`·`v03/story.js`·`main.js`): 모든 적응형 레벨(`Lv 0..6`)에서 `shadows: true` 유지, Lv 6은 `shadowStaticOnly: true` + 공유 2삼각형 접지 그림자(플레이어·말·몬스터·보스·NPC 최대 48풀, 실시간 범위 안쪽은 자동 숨김으로 이중 겹침 0, 로딩 덮개 뒤 사전 컴파일).
+- **근거리 박스 상시 축소 + 소품 단계 제외**(`scene-lighting.js`·`village-shadow-policy.js`·`village-visibility.js`·`main.js`): 0.3 기본 `48m(모바일)/64m(PC)` 박스·`28/56` 캐스터 상시 적용(근거리 선명도 +33%), 부하 시 `46→38m` 및 `majorOnly` 단계 적용.
+- **정적 캐시 4m 스텝 + 0.3 기본 외곽선 4.3만 정점 그림자 제외**(`scene-lighting.js`·`main.js`): `staticShadows` 스텝 `2m→4m` 및 `leanPlayerShadows` 0.3 기본 ON + 병합 외곽선(`_Outline + 4`, `Outline` 재질) 차단.
+- **정적 건물·나무·탑 바닥 그림자 베이크**(`baked-ground-shadow.js`·`village-toon.js`·`village-ground.js`·`village-streamed-environment.js`·`v03/destruction-world.js`): 512×512 단일 채널 Luminance `RawTexture`(256 KB, 드로우콜 0 추가)를 로딩 덮개 뒤 1회 생성해 `VillageGroundShade`에서 `min(realtime, baked)`로 결합(이중 어두워짐 0%, 파괴 시 `clearRect`). 회귀·`v03-shadow-preservation.test.js`·순환 가드 빌드·`leak-probe` 0 누수 통과. (실기기 체감·FPS 미확인.)
+
 ## 2026-12-07 밤 4 · `68fe9a8f` 부팅 순환 청크 크래시 긴급 수정 및 빌드 순환 가드 추가 (Neon)
 
 - **순환 청크 부팅 크래시 수정**(`scripts/build-moonforest-edition.mjs`): `game-core`에 `includeDependenciesRecursively:true` 적용 및 `\0` 가상 모듈·`node_modules`·`.html`/`.css`·`v03/game-viewport.js` 제외로 `moonforestV3 ↔ game-core` 순환(`Ae.resources` `undefined`) 완전 해소. `moonforestV3` 초기 JS **5개**(총 부팅 **24개**), `moonforestShell` `1.1 kB`(2파일) 유지.

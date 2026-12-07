@@ -2402,6 +2402,20 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   },
   // QA: a cast member's visual (gesture, position) by NPC id.
   castVisual:id=>cast.find(member=>member.npc.id===id)?.visual??null,
+  // Zero-allocation iterator over visible story NPCs & wagon horse for actor-contact-shadows.js.
+  forEachCastShadow(fn){
+   if(!started||disposed)return;
+   for(let i=0;i<cast.length;i++){
+    const member=cast[i];if(member.npc.clue===true||member===fallen.member)continue;
+    const at=member.visual?.position;if(!at)continue;
+    const r=member.npc.kind==='animal'?0.48:0.56;
+    fn(at.x,at.y,at.z,r,r,member.visual?.root?.rotation?.y??0);
+   }
+   if(wagonHorse?.root?.position&&wagonHorse.root.isEnabled?.()){
+    const p=wagonHorse.root.position;
+    fn(p.x,p.y,p.z,1.0,1.55,wagonHorse.root.rotation?.y??0);
+   }
+  },
   // The map's cast once it has been built (first frame there): a promise for all its models, else null.
   castReady:id=>castMap===id?castSettled:null,
   // A map trip, behind its loading picture: build the place's cast now, so its

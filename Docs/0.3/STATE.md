@@ -3,6 +3,20 @@
 > **2026-12-04 인계:** 폴리싱·최적화·전투 손맛 1차 구현 전체 변경사항과 검증 결과, 사용자 확정 아트 방향("다크 판타지 서사 + 귀여운 매력 유지")은 `Docs/0.3/CHECKLIST-2026-12-04-POLISH-OPT.md`를 확인한다.
 > **2026-12-02 인계:** 새 세션은 `Docs/0.3/HANDOFF-2026-12-02-OPUS-TO-FABLE.md`부터 읽는다. 페이블이 맡을 작업 5건, 0038 배포 판단, 매 프레임 할당 수정 진행 상황, 오늘 체크리스트 링크가 있다.
 
+## 2026-12-08 새벽 · 그림자 보존·상시 경량화 1~4차 통합 구현 (Neon)
+
+**이번 배포본(2026-12-08 00:05, 사용자 "그림자는 최대한 살리면서 성능 유지 — 1~4 전부 상시 적용" 지시 반영).**
+- **전 기기 · Lv 0부터 상시 적용(화질 손해 0 / 오히려 화질↑ + 무조건 성능↑)**:
+  1. **플레이어 불필요 외곽선 4.3만 정점 그림자 제외(`main.js`·`scene-lighting.js`)**: 0.3에서 `leanPlayerShadows`(`castsPlayerShadow`)를 기본 ON(`?actorshadow=full`로 비교 가능)으로 전환하고, `isOutlineCaster`가 병합 외곽선(`_Outline + 4`, `Outline` 재질)까지 차단해 매 프레임 41k+ 외곽선 정점이 그림자 패스에 그려지던 낭비 제거.
+  2. **4차 정적 건물·나무·탑·랜드마크 바닥 그림자 베이크(`baked-ground-shadow.js` 신규·`village-toon.js`·`village-ground.js`·`village-streamed-environment.js`·`v03/destruction-world.js`)**: 야외 맵 진입 시 로딩 덮개 뒤 1회(`~6 ms`, 512×512 단일 채널 Luminance `RawTexture` 256 KB VRAM, 드로우콜 0개 추가)로 실제 배치물 월드 경계와 태양 벡터 기준 바닥 그림자를 굽고 `VillageGroundShade`에서 `min(villageGroundShadow, mfBakedVis)`로 결합(이중 어두워짐 0%, 파괴 시 `clearRect`로 즉시 지움, 맵 이탈 시 완전 해제).
+  3. **3차 정적 그림자 캐시 이동 스텝 `2m → 4m`(`scene-lighting.js`)**: 텍셀 정합(떨림 0)을 그대로 유지하면서 달리기·기마 중 정적 캐시 재렌더 빈도를 절반 절감.
+  4. **2차 0.3 기본 그림자 박스 `48m(모바일) / 64m(PC)` 상시 축소 + 캐스터 예산 `28/56`(`scene-lighting.js`·`village-shadow-policy.js`·`village-visibility.js`)**: 바깥을 4차 베이크 그림자가 이어받아 원거리 끊김 없이 모바일 근거리 그림자 해상도 **+33% 선명화** + 시전자 부하 즉시 감소(0.1/0.2 64m/80m 계약 보존).
+  5. **1차 전 액터 초경량 접지 그림자(`actor-contact-shadows.js` 신규·`v03/story.js`·`main.js`)**: 공유 2삼각형 쿼드 + 단일 셰이더(텍스처 0, 로딩 덮개 뒤 사전 컴파일, `CAVE_FOG_GLSL`, 최대 48풀, 할당 0)로 실시간 그림자 범위 바깥의 몬스터·NPC·말을 항상 바닥에 접지(범위 안쪽 실시간 그림자 구간은 자동 숨김 → 이중 겹침 0).
+- **부하 시 그림자 절대 보존 사다리(`adaptive-performance.js`·`main.js`)**:
+  - **Lv 6 `shadows: false` 완전 폐지**: 모든 레벨(`Lv 0..6`)이 `shadows: true`를 유지하며, 부하 시 근거리 박스(`48→46→44→42→40→38m`)·소품 우선 제외(`majorOnly`, Lv 2+)·갱신 주기(`1→2→3→4`)를 단계 적용하고, 최후 Lv 6에서도 `shadowStaticOnly: true`로 정적/베이크 풍경 그림자 + 전원 접지 그림자를 끝까지 유지(섀도우 OFF 전환 셰이더 재컴파일 멈춤도 동시 해소).
+- **검증**: 신규 [v03-shadow-preservation.test.js](ArcherPreview/tests/v03-shadow-preservation.test.js) 포함 그림자·지형·파괴·모듈 그래프 20개 스위트(신규·핵심 94 PASS) + `v03-polish-telegraph-loot`·`shader-birth-watch`·`quality-restore-settings`·`v03-shell`·`v03-opening-cast`·`village-outline-render` PASS, 0.3·0.1+스튜디오 2종 프로덕션 빌드 순환 가드 포함 `verifyRuntimeModuleGraph` PASS, `leak-probe.mjs 2` 4회 왕복 `still alive 0` · `liveRetained 73,134 B` 고정.
+- **미확인**: 실제 아이폰 14 프로·갤럭시 S23·PC 화면에서의 베이크 바닥 그림자 자연스러움·근거리 48m 선명도·Lv 6 접지 그림자 전환 체감 및 FPS 개선폭.
+
 ## 2026-12-07 밤 4 · `68fe9a8f` 부팅 크래시(`Ae.resources` 순환 청크) 긴급 복구 및 영구 순환 가드 추가 (Neon)
 
 - **원인(아이폰 `68fe9a8f` 실기기 캡처 재현)**: `build-moonforest-edition.mjs`의 `game-core` 그룹이 `includeDependenciesRecursively:false` + `\.js$` 필터로 묶이면서 `portraits.json`(`Ae`)이 `moonforestV3`에 남고 `portraits.js`가 `game-core`로 들어가 `moonforestV3 ↔ game-core` 2-청크 정적 순환이 발생 → 모듈 평가 시점 `Ae.resources`가 `undefined`로 크래시.

@@ -158,6 +158,7 @@ import { GameAudio } from './game-audio.js';
 import { ActionAudio } from './action-audio.js';
 import { GoldLoot, CHAPTER_ONE_COIN_DROPS } from './gold-loot.js';
 import { createGoldLootView } from './gold-loot-view.js';
+import { createActorContactShadows } from './actor-contact-shadows.js';
 import { attachCharacterOutlines,setFarOutlinesEnabled } from './character-outlines.js';
 import {setupQualityRestoreSettings,QUALITY_RESTORE_V03} from './quality-restore-settings.js';
 import {runBeforePageReload} from './page-reload-hooks.js';
@@ -208,9 +209,9 @@ if(versionRoute.edition)loadingView.enableEstimate(); // 0.3: the model stage mo
 // pixel-identical at play distance, max 14/255 with the wolf filling the screen. The 4096 originals are not
 // published with 0.3 (scripts/edition-deployment.mjs), so there is no switch back to them.
 const useMonster2k=!!versionRoute.edition;
-// 0.3: ?actorshadow=lean keeps the player's outline shells and small parts out of the shadow pass
-// (v03/actor-shadow-casters.js). On trial until the comparison is approved and measured on a phone.
-const leanPlayerShadows=!!versionRoute.edition&&new URLSearchParams(location.search).get('actorshadow')==='lean';
+// 0.3: keep the player's outline shells (41k+ verts) and tiny sub-parts out of the shadow pass
+// by default (v03/actor-shadow-casters.js). Pass ?actorshadow=full to restore legacy full-mesh casting.
+const leanPlayerShadows=!!versionRoute.edition&&new URLSearchParams(location.search).get('actorshadow')!=='full';
 if(versionRoute.edition)setEnemyTravelRule({
   // VILLAGE_MAP and not world.mapId: the route grids are built while a map loads, before the world says where it is.
   limit:(position,normal)=>VILLAGE_MAP?villageTravelLimit(position,normal+.5)-.5:normal,
@@ -336,9 +337,18 @@ function applyAdaptiveShadows(){
   world.detailCullRange=guard.detailRange??0;
   if(!lighting)return;
   const restore=qualityRestore.value;
-  lighting.actorShadowRange=restore.farActorShadows&&!guard.forceActorShadowRange?Infinity:guard.actorShadowRange??32;
+  lighting.shadowStaticOnly=guard.shadowStaticOnly===true;
+  lighting.actorShadowRange=guard.shadowStaticOnly===true?0:(restore.farActorShadows&&!guard.forceActorShadowRange?Infinity:guard.actorShadowRange??32);
+  lighting.setAdaptiveShadowFrustum?.(guard.shadowFrustum);
+  if(world.gameplayV03&&world.villageVisibility?.setShadowBudget){
+    const frustum=lighting.key?.shadowFrustumSize??lighting.baseShadowFrustum??48;
+    const baseRange=world.touchDevice?22:30,baseLimit=world.touchDevice?28:56;
+    const range=guard.shadowFrustum?Math.min(baseRange,Math.max(16,Math.round(frustum*.45))):baseRange;
+    const limit=guard.shadowLimit?Math.min(baseLimit,guard.shadowLimit):baseLimit;
+    world.villageVisibility.setShadowBudget({range,limit,majorOnly:guard.shadowMajorOnly===true});
+  }
   const map=lighting.shadows?.getShadowMap?.();
-  if(map)map.refreshRate=restore.steadyShadows?1:guard.shadowRefresh??1;
+  if(map)map.refreshRate=restore.steadyShadows&&!guard.shadowStaticOnly?1:guard.shadowRefresh??1;
   lighting.setSceneShadows(!!lighting.shadowsActive&&guard.shadows);
 }
 function applyAdaptivePerformance(){try{globalThis.localStorage?.setItem(ADAPTIVE_LEVEL_KEY,String(adaptivePerformance.level));}catch{/* storage optional */}applyRenderQuality();if(world){applyPlainsViewDistance(world,effectivePlainsView(plainsViewDistanceControl.value));applyAdaptiveRange(world,adaptivePerformance.settings.rangeScale);world.detailCullRange=adaptivePerformance.settings.detailRange??0;}applyAdaptiveShadows();}
@@ -349,6 +359,7 @@ let jumpPose=null,jumpSurfaces=null,footDust=null;const jumpBefore=new Vector3()
 // render() scratch: positions before a move (read by the constraint calls only) and the run step.
 const recoilBefore=new Vector3(),rollBefore=new Vector3(),moveBefore=new Vector3(),moveForward=new Vector3(),moveRight=new Vector3(),moveDirection=new Vector3(),moveStep=new Vector3();
 const frameMovement={x:0,y:0,run:false,alive:true,worldX:0,worldZ:0};const NO_DIRECTION=Object.freeze({x:0,z:0});
+const actorShadowState={player:null,playerVisible:true,horse:null,encounters:null,forEachNpc:null,lighting:null,terrain:null};
 // Existing action sounds (no new audio): the push, the roll, the landing; the plunge drop swings.
 const jumpEffects={
   onTakeoff(){audio.play('jump',{position:actor.position,volume:.5});},
@@ -1214,7 +1225,7 @@ async function loadCharacter() {
     loadMark('load:player-shaders');loadingView.stage('effects',.8,1,loadingGeneration);
     // Keep the loading artwork through shader readiness and the first correctly
     // configured character/UI frame. Do not expose the legacy default scene.
-    assertFrameHealthy();updatePlainsBoundaryAtmosphere(world,actor.position,true);syncCaveFog(true);world.scene.render();await Promise.all([chapterQuests?.prepareEffects?.(),world.goldLootView?.prepare?.(),townServices?.prepareDrops?.()]);loadMark('load:effects-ready');await preloadMapMonsters();loadMark('load:monsters-ready');await waitForSceneReady(world.scene,{onProgress:progress=>{assertFrameHealthy();loadingView.preparing(progress,loadingGeneration);}});
+    assertFrameHealthy();applyAdaptiveShadows();updatePlainsBoundaryAtmosphere(world,actor.position,true);syncCaveFog(true);world.scene.render();await Promise.all([chapterQuests?.prepareEffects?.(),world.goldLootView?.prepare?.(),world.actorContactShadows?.prepare?.(),townServices?.prepareDrops?.()]);loadMark('load:effects-ready');await preloadMapMonsters();loadMark('load:monsters-ready');await waitForSceneReady(world.scene,{onProgress:progress=>{assertFrameHealthy();loadingView.preparing(progress,loadingGeneration);}});
     loadMark('load:scene-ready');
     assertFrameHealthy();applyRenderQuality();world.scene.render();ready=true;audio.setEnvironment(character);updateButtons();render(0);
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
@@ -1619,6 +1630,10 @@ function render(dt) {
     const exploring=simulateFrame&&ready&&!loadingAsset&&!mapTransition?.busy&&world.v03?.playing&&!world.v03.story?.sceneActive&&boss?.playerAlive&&!boss.combatCount;
     world.plainsDecor.updateLeaves(dt,actor?.position,exploring);
   }
+  if(world.actorContactShadows){
+    actorShadowState.player=actor;actorShadowState.playerVisible=actor?.isEnabled?.()!==false;actorShadowState.horse=world.riding;actorShadowState.encounters=boss?.encounters;actorShadowState.forEachNpc=world.v03?.story?.forEachCastShadow;actorShadowState.lighting=world.lighting;actorShadowState.terrain=world.terrain;
+    world.actorContactShadows.update(actorShadowState);
+  }
   try{world.v03?.beforeRender?.();world.scene.render(!world.caveCamera?.applied);}finally{world.v03?.afterRender?.();}
   frameDiagnostics.measure('sceneCallMs',sceneCallStart);
   const projectedHudStart=frameDiagnostics.mark();
@@ -1777,6 +1792,7 @@ try {
   // A critical hit reads "Critical" in every language (user, 2026-11-29 18:14).
   damageNumbers=createDamageNumbers(world.scene,$('#damage-numbers'),{visibleAt:p=>world.caveFog?.allowsPoint(p)??true,near:!!versionRoute.edition,burstStep:versionRoute.edition?8:24});
   goldLootView=world.goldLootView=createGoldLootView(world.scene,$('#loot-labels'),{visibleAt:p=>world.caveFog?.allowsPoint(p)??true,contactShadow:true,groundAt:(x,z)=>world.terrain?.heightAt?.(x,z)});
+  if(world.gameplayV03){world.actorContactShadows=createActorContactShadows(world.scene);world.scene.onDisposeObservable.addOnce(()=>{world.actorContactShadows?.dispose();world.actorContactShadows=null;});}
   if(world.gameplayV03)world.sceneryStrikes=createSceneryStrikes(world,audio);
   // Named parameters instead of a rest array per hit: the receivers take at most these eight (position, damage,
   // heavy, kind, burst index, critical, owner, source) and fill the missing ones from their defaults as before.
@@ -1945,7 +1961,7 @@ try {
       const skyReady=world.cave?Promise.resolve():world.sky.load(new URL(`${import.meta.env.BASE_URL}assets/sky.json`,location.href));
       loadDiagnostics.phase('download');
       await prepareMapResources(world,new URL(`${import.meta.env.BASE_URL}assets/`,location.href),s=>{loadingView.download(s,loadingGeneration);loadDiagnostics.download(s);},s=>loadingView.stream(s));
-      loadDiagnostics.phase('model');loadingView.preparing(undefined,loadingGeneration);await loadVillage(world);
+      loadDiagnostics.phase('model');loadingView.preparing(undefined,loadingGeneration);await loadVillage(world);applyAdaptiveShadows();
       await world.loadAuthoredMap?.();
       world.destruction?.enter();
       if(handoff){const safe=safeRoadArrival(world,actor.position,playerDimensions(actor).moveRadius,movementLimit);actor.position.x=safe.x;actor.position.z=safe.z;world.terrain.place(actor.position);syncCameraFocus(0,{snap:true});}
@@ -1957,7 +1973,7 @@ try {
       if(isCave()&&world.v03?.elenaResidentWanted?.()!==false){const phase=world.v03?.elenaRetryPhase?.()??1;await boss.activateResident(actor,phase===2?{reset:true,phase:2}:undefined);}
       await prepareElenaReview();world.authoredPlacements?.update(0,actor);
       await skyReady;
-      assertFrameHealthy();loadDiagnostics.phase('screen');syncCaveFog(true);world.scene.render();await Promise.all([chapterQuests?.prepareEffects?.(),world.goldLootView?.prepare?.(),townServices?.prepareDrops?.()]);await preloadMapMonsters();await waitForSceneReady(world.scene,{onProgress:progress=>{assertFrameHealthy();loadingView.preparing(progress,loadingGeneration);}});assertFrameHealthy();world.scene.render();
+      assertFrameHealthy();loadDiagnostics.phase('screen');syncCaveFog(true);world.scene.render();await Promise.all([chapterQuests?.prepareEffects?.(),world.goldLootView?.prepare?.(),world.actorContactShadows?.prepare?.(),townServices?.prepareDrops?.()]);await preloadMapMonsters();await waitForSceneReady(world.scene,{onProgress:progress=>{assertFrameHealthy();loadingView.preparing(progress,loadingGeneration);}});assertFrameHealthy();world.scene.render();
     },
     finish:async()=>{
       assertFrameHealthy();

@@ -68,7 +68,7 @@ function groundTextureError(role,url,message,cause){
 export async function applyVillageGround(world,{signal,lifetime,timeoutMs,timers,repairResource=repairCachedResource,createTexture=(scene,callbacks)=>new Texture(null,scene,{noMipmap:false,invertY:true,samplingMode:Texture.TRILINEAR_SAMPLINGMODE,...callbacks})}={}){
   const ownLifetime=!lifetime;lifetime??=new MapLoadLifetime({signal,timeoutMs,timers,stage:'ground'});const snapshot=mapLoadSnapshot(world),scene=snapshot.scene,material=snapshot.floorMaterial,textures=new Set(),disposedTextures=new WeakSet();let released=false,installed=false;
   const disposeTexture=texture=>{if(disposedTextures.has(texture))return;disposedTextures.add(texture);releaseMapTexture(texture,scene);};
-  const release=()=>{if(released)return;released=true;if(!installed)lifetime.abort(mapLoadAbortError());for(const texture of textures)disposeTexture(texture);textures.clear();scene.onDisposeObservable.remove(observer);if(world.releaseGround===release)world.releaseGround=null;};
+  const release=()=>{if(released)return;released=true;if(!installed)lifetime.abort(mapLoadAbortError());world.bakedGroundShadow?.dispose?.();world.bakedGroundShadow=null;material?.pluginManager?.getPlugin('MoonforestVillageToon')?.setBakedShadow?.(null);for(const texture of textures)disposeTexture(texture);textures.clear();scene.onDisposeObservable.remove(observer);if(world.releaseGround===release)world.releaseGround=null;};
   world.releaseGround?.();const observer=scene.onDisposeObservable.addOnce(release);world.releaseGround=release;
   const abort=()=>release();lifetime.signal.addEventListener('abort',abort,{once:true});
   const check=()=>{checkMapLoadSnapshot(world,snapshot,lifetime);if(released)throw mapLoadAbortError();};
