@@ -1,6 +1,7 @@
 import {devControlsHidden} from './v03/dev-controls.js';
 import {combatReturnPoint} from './combat-return.js';
 import {createTitleProbe} from './v03/title-probe.js';
+import {DUEL_ARENA_RADIUS,DUEL_STAGE,parseDuelOptions} from './v03/duel-mode.js';
 import {strikeLungeStep,applyStrikeTravel,strikeAimRange,STARFALL_REACH_SCALE} from './v03/strike-approach.js';
 import {createFoeLift} from './v03/camera-foe-lift.js';
 import {PlayerMeleeAim,meleeNeckPoint,meleeApproachPoint} from './player-melee-aim.js';
@@ -1716,6 +1717,7 @@ try {
   await startupLayouts;
   world = createWorld(engine,{village:isVillage(),forest:isForest(),cave:isCave(),plains:isPlains(),warrior:isWarrior(),touchDevice,lowShadow:!!versionRoute.edition&&isConstrainedDesktopGpu(gpuTier,touchDevice),gameplayV03:!!versionRoute.edition&&!versionRoute.worldRevision});
   world.release=versionRoute.release;world.edition=versionRoute.edition??null;
+  world.duelArena=world.gameplayV03&&parseDuelOptions(location.search).enabled?{x:DUEL_STAGE.x,z:DUEL_STAGE.z,radius:DUEL_ARENA_RADIUS}:null;
   world.buildingTextureSettings=buildingTextures;
   setFrameWorkContext(world.scene,{active:false,frameId:engine.frameId,generation:world.toolGeneration??0});
   world.weather=weatherSettings;weatherSettings.mapChanged();world.dayCycle?.mapChanged();
@@ -1725,6 +1727,7 @@ try {
   if(new URLSearchParams(location.search).get('posetrace')==='1')void import('./pose-trace.js').then(({installPoseTrace})=>installPoseTrace({scene:world.scene,getEncounters:()=>boss?.encounters,getPlayer:()=>actor,getShield:()=>shieldNode})).catch(error=>console.warn('[pose trace]',error));
   if(releaseEnabled){
     world.loadAuthoredMap=async()=>{
+      if(world.duelArena)return null;
       const mapId=world.mapId;
       try{const result=await loadAuthoredMap(world,{storage:journeyStorage,onCommit:()=>minimap.invalidate(world)});world.authoredMapError=null;return result;}
       catch(error){if(error.name!=='AbortError'&&mapId===world.mapId){world.authoredMapError=error.message;console.error('[Authored map]',error);toast('배치를 적용하지 못했습니다: '+error.message);}return null;}

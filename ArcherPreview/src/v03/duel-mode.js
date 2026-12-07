@@ -7,6 +7,30 @@ import {OPENING_STAGE} from './data/chapter1.js';
 
 export const DUEL_BEST_STORAGE_KEY='moonforest-duel-best-v1';
 export const DUEL_STAGE=Object.freeze({...OPENING_STAGE});
+export const DUEL_ARENA_RADIUS=48;
+export const DUEL_ARENA_ASSETS=Object.freeze([
+  'tree-01-round-oak',
+  'tree-02-slender-pine',
+  'rock-01-mossy-boulder',
+  'rock-02-jagged-outcrop',
+  'rail-fence',
+]);
+const DUEL_ARENA_ASSET_SET=new Set(DUEL_ARENA_ASSETS);
+export function filterDuelArenaPlacements(placements,arena=DUEL_STAGE){
+  if(!Array.isArray(placements)||!placements.length)return placements??[];
+  const cx=Number.isFinite(arena?.x)?arena.x:DUEL_STAGE.x;
+  const cz=Number.isFinite(arena?.z)?arena.z:DUEL_STAGE.z;
+  const radius=Number.isFinite(arena?.radius)&&arena.radius>0?arena.radius:DUEL_ARENA_RADIUS;
+  const r2=radius*radius;
+  const kept=[];
+  for(let i=0;i<placements.length;i++){
+    const p=placements[i];
+    if(!p||!DUEL_ARENA_ASSET_SET.has(p.asset))continue;
+    const dx=p.x-cx,dz=p.z-cz;
+    if(dx*dx+dz*dz<=r2)kept.push(p);
+  }
+  return kept.length?kept:placements;
+}
 export const DUEL_BOSSES=Object.freeze({
   wolf:Object.freeze({kind:'wolf',name:'우두머리 늑대',en:'ALPHA WOLF',subtitle:'1:1 패링 결투'}),
   bear:Object.freeze({kind:'bear',name:'수호 곰',en:'GUARDIAN BEAR',subtitle:'1:1 패링 결투'}),

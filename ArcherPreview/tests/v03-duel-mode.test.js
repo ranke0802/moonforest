@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {parseHTML} from 'linkedom';
-import {parseDuelOptions,computeDuelRank,formatDuelTime,formatDuelShareText,renderDuelShareCard,createDuelController,DUEL_BEST_STORAGE_KEY,DUEL_STAGE} from '../src/v03/duel-mode.js';
+import {parseDuelOptions,computeDuelRank,formatDuelTime,formatDuelShareText,renderDuelShareCard,createDuelController,filterDuelArenaPlacements,DUEL_ARENA_ASSETS,DUEL_ARENA_RADIUS,DUEL_BEST_STORAGE_KEY,DUEL_STAGE} from '../src/v03/duel-mode.js';
 import {setupV03} from '../src/v03/boot.js';
+import {sceneryManifestFor} from '../src/village-streamed-environment.js';
+import greatPlainsPlacements from '../src/generated/great-plains-placements.js';
 
 test('parseDuelOptions parses ?mode=duel and whitelists boss ids',()=>{
   assert.deepEqual(parseDuelOptions(''),{enabled:false,boss:'wolf'});
@@ -140,4 +143,24 @@ test('setupV03 with ?mode=duel skips title/opening, keeps saves untouched, summo
   assert.equal(v03.inspect().duel.phase,'victory');
   v03.dispose();
   assert.equal(doc.querySelector('.v03-duel-hud'),null);
+});
+
+test('duel arena filter cuts great-plains placements down to 5 local assets (<5 MiB) and skips gate vista assets',()=>{
+  const gp=JSON.parse(readFileSync(new URL('../public/assets/great-plains.json',import.meta.url),'utf8'));
+  const sizes=JSON.parse(readFileSync(new URL('../public/assets/resource-sizes.json',import.meta.url),'utf8')).files;
+  const kept=filterDuelArenaPlacements(greatPlainsPlacements,{x:DUEL_STAGE.x,z:DUEL_STAGE.z,radius:DUEL_ARENA_RADIUS});
+  assert.ok(kept.length>20&&kept.length<greatPlainsPlacements.length/5,`expected compact arena, got ${kept.length} / ${greatPlainsPlacements.length}`);
+  const assetIds=new Set(kept.map(p=>p.asset));
+  for(const id of assetIds)assert.ok(DUEL_ARENA_ASSETS.includes(id),`unexpected duel asset ${id}`);
+  assert.equal(assetIds.has('village-approach'),false);
+  const resSet=new Set();
+  for(const id of assetIds)for(const lod of gp.assets[id]?.lods??[])for(const r of lod.resources??[])resSet.add(r.split('/').pop());
+  const arenaBytes=[...resSet].reduce((s,n)=>s+(sizes[n]??0),0);
+  assert.ok(arenaBytes<5*1048576,`expected duel scenery <5 MiB, got ${(arenaBytes/1048576).toFixed(2)} MiB`);
+  // sceneryManifestFor skips plainsGateAssets only in duelArena mode; normal great-plains keeps them.
+  const base={assets:{'rock-01-mossy-boulder':{}}};
+  const normalPlains=sceneryManifestFor({gameplayV03:true,plains:true,mapId:'great-plains'},base);
+  const duelPlains=sceneryManifestFor({gameplayV03:true,plains:true,mapId:'great-plains',duelArena:{x:DUEL_STAGE.x,z:DUEL_STAGE.z,radius:DUEL_ARENA_RADIUS}},base);
+  assert.ok(Object.keys(normalPlains.assets).length>Object.keys(base.assets).length);
+  assert.strictEqual(duelPlains,base);
 });

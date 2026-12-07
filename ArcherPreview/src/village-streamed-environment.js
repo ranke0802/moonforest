@@ -31,6 +31,7 @@ import {groupVillageRecords} from './village-scenery-cache.js';
 import {installDetailLods,detailLodEnabled,detailTiersFor,DETAIL_LOD_KINDS} from './v04/detail-lod.js';
 import {createMeadow,createScatterLayer} from './v04/meadow.js';
 import {plainsMeadow,plainsThicket} from './v04/meadow-plains.js';
+import {filterDuelArenaPlacements} from './v03/duel-mode.js';
 const SCATTER_VEGETATION=false;
 
 const geometry=c=>c.meshes.filter(m=>m.getTotalVertices?.()>0);
@@ -73,6 +74,7 @@ export function caveStructuralRecord(record,asset){return record.placement.kind=
 // document adds to it. Shared with the next-map prefetch (0.3), which must
 // name the same files before that map exists.
 export function sceneryManifestFor(world,original){
+  if(world.duelArena)return original;
   return world.mapId==='village'?{...original,assets:{...original.assets,...outskirtsManifest.assets}}:
     world.gameplayV03&&world.plains?{...original,assets:{...original.assets,...plainsGateAssets}}:original;
 }
@@ -92,7 +94,8 @@ export async function prepareVillageStart(world,{signal,lifetime,timeoutMs,timer
   if(world.villagePrepared)return world.villagePrepared;
   if(!manifest.complete||manifest.developmentFixture)throw new Error('완성된 마을 에셋이 필요합니다.');
   const assets=new Map(Object.entries(manifest.assets).map(([id,config])=>[id,{config,levels:villageLodSources(config,world.touchDevice,world.gameplayV03),tiers:new Map(),baseLevel:Infinity,cover:['building','tree','rock'].includes(config.category)||tallProps.has(id)||world.gameplayV03===true&&LOW_COVER_PROPS.has(id)}]));
-  const records=vistaRenderPlacements(world,world.placements??villagePlacements()).map(placement=>{
+  const sourcePlacements=world.duelArena?filterDuelArenaPlacements(world.placements??villagePlacements(),world.duelArena):(world.placements??villagePlacements());
+  const records=vistaRenderPlacements(world,sourcePlacements).map(placement=>{
     const asset=assets.get(placement.asset);if(!asset)throw new Error('Missing village asset '+placement.asset);
     const {root,facing}=createVillageTransform(world,placement,asset.config),bounds=placementBounds(world,placement,asset.config);
     const essentialStructural=world.cave&&asset.config.essentialStructural===true;
@@ -369,7 +372,7 @@ export function loadStreamedVillage(world,{
       await streaming.initial(plan);
       initializing=false;onInitialModelReady=null;
       if(disposed)throw stacklessError(()=>Object.assign(new Error('Map load was released'),{name:'AbortError'}));
-      textures=new VillageTextureStreaming(world,assets,records,url,stats,{cacheCandidates:true});
+      textures=world.duelArena?null:new VillageTextureStreaming(world,assets,records,url,stats,{cacheCandidates:true});
       world.villageRenderRecords=records;stats.ready=true;return stats;
     }catch(error){dispose();throw error;}
   })().catch(error=>{signal?.removeEventListener('abort',forwardAbort);if(world.villageLoadOwner===owner){for(const r of ownedPrepared?.records??[])r.root.dispose();Object.assign(world,{villageLoadOwner:null,villagePrepared:null,villagePromise:null,villageVisibility:null,treeOcclusion:null,villageStreaming:null,releaseEnvironment:null});}throw error;});
