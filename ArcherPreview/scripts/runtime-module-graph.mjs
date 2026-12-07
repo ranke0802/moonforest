@@ -44,6 +44,19 @@ export function verifyRuntimeModuleGraph(output){
     visit(entry);return [...seen].map(name=>chunks.get(name)).filter(Boolean);
   };
   const contains=(chunk,suffix)=>Object.keys(chunk.modules??{}).some(id=>id.replaceAll('\\','/').endsWith(suffix));
+  // Guard against ECMAScript top-level-await deadlocks (2026-12-08 7dfed501):
+  // src/main.js uses top-level `await import('./v03/boot.js')`. If any other
+  // chunk (especially a dynamic chunk like v03) statically imports the chunk
+  // containing src/main.js, module evaluation deadlocks forever on every browser.
+  for(const [mainName,mainChunk]of chunks){
+    if(!contains(mainChunk,'/src/main.js'))continue;
+    for(const [otherName,otherChunk]of chunks){
+      if(otherName===mainName)continue;
+      if(otherChunk.imports.some(ref=>target(otherName,ref)===mainName)){
+        throw new Error(`Chunk ${otherName} statically imports top-level-await entry chunk ${mainName} (src/main.js deadlock)`);
+      }
+    }
+  }
   // Fixed map layouts ship prebuilt (src/generated/, per-region lazy chunks);
   // their generators are editing sources and must not run in a shipped page.
   const generator=/(?:^|\/)src\/(?:village-layout|great-plains-layout|fixed-layout-fallback)\.js$/;

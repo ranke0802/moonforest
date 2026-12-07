@@ -16,12 +16,14 @@ import {BABYLON_CODE_SPLITTING_GROUPS} from '../vite.config.js';
 
 const EDITION_CODE_SPLITTING_GROUPS=[
  ...BABYLON_CODE_SPLITTING_GROUPS,
- // 0.3 edition only has moonforest-0.3.html + moonforest-shell.html: keep the
- // shell's tiny game-viewport helper and Vite virtual modules isolated while
- // collapsing all initial game code + JSON dependencies into one acyclic
- // game-core chunk (includeDependenciesRecursively:true prevents circular
- // moonforestV3 <-> game-core initialization bugs like 68fe9a8f's Ae.resources).
- {name:'game-core',test:id=>!id.startsWith('\0')&&!/node_modules[\\/]/.test(id)&&!/\.(?:html|css)(?:\?|$)/i.test(id)&&!/[\\/]src[\\/]v03[\\/]game-viewport\.js$/.test(id),tags:['$initial'],priority:8,includeDependenciesRecursively:true,entriesAware:false},
+ // 0.3 edition only has moonforest-0.3.html + moonforest-shell.html:
+ // - keep moonforest-shell's tiny game-viewport.js and Vite virtual modules isolated;
+ // - NEVER put src/main.js into game-core! main.js uses top-level `await import('./v03/boot.js')`
+ //   while v03 statically imports game-core; putting main.js inside game-core creates an
+ //   ECMAScript top-level-await deadlock (permanent black screen after logo on every browser).
+ // - keep includeDependenciesRecursively:true so all JS + JSON deps of game-core stay inside
+ //   game-core with zero circular imports back to moonforestV3.
+ {name:'game-core',test:id=>!id.startsWith('\0')&&!/node_modules[\\/]/.test(id)&&!/\.(?:html|css)(?:\?|$)/i.test(id)&&!/[\\/]src[\\/](?:main\.js|v03[\\/]game-viewport\.js)$/.test(id),tags:['$initial'],priority:8,includeDependenciesRecursively:true,entriesAware:false},
 ];
 
 const project=resolve(import.meta.dirname,'..');

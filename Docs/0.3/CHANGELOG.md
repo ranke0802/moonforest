@@ -1,5 +1,10 @@
 # 0.3 변경 기록
 
+## 2026-12-08 새벽 2 · `7dfed501` Top-Level `await` 데드락 긴급 수정 및 영구 TLA 가드 추가 (Neon)
+
+- **로고 후 검은 화면 영구 멈춤 해소**(`scripts/build-moonforest-edition.mjs`): `game-core`에서 `src/main.js`를 제외(`includeDependenciesRecursively:true` 유지)해 `game-core ↔ v03` Top-Level `await` 데드락 제거(`importersOfMain: []`, `v03` 실평가 22ms 통과, 부팅 총 JS 24개 유지).
+- **영구 TLA 데드락 빌드 가드**(`scripts/runtime-module-graph.mjs`·`tests/runtime-module-graph.test.js`): `src/main.js` 포함 청크를 다른 청크가 정적 `import`하는 즉시 빌드 차단. (실기기 재검수 필요.)
+
 ## 2026-12-08 새벽 · 그림자 보존·상시 경량화 1~4차 통합 구현 (Neon)
 
 - **Lv 6 `shadows: false` 폐지 + 전 액터 초경량 접지 그림자**(`adaptive-performance.js`·`actor-contact-shadows.js`·`v03/story.js`·`main.js`): 모든 적응형 레벨(`Lv 0..6`)에서 `shadows: true` 유지, Lv 6은 `shadowStaticOnly: true` + 공유 2삼각형 접지 그림자(플레이어·말·몬스터·보스·NPC 최대 48풀, 실시간 범위 안쪽은 자동 숨김으로 이중 겹침 0, 로딩 덮개 뒤 사전 컴파일).

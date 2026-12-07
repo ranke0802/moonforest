@@ -3,6 +3,14 @@
 > **2026-12-04 인계:** 폴리싱·최적화·전투 손맛 1차 구현 전체 변경사항과 검증 결과, 사용자 확정 아트 방향("다크 판타지 서사 + 귀여운 매력 유지")은 `Docs/0.3/CHECKLIST-2026-12-04-POLISH-OPT.md`를 확인한다.
 > **2026-12-02 인계:** 새 세션은 `Docs/0.3/HANDOFF-2026-12-02-OPUS-TO-FABLE.md`부터 읽는다. 페이블이 맡을 작업 5건, 0038 배포 판단, 매 프레임 할당 수정 진행 상황, 오늘 체크리스트 링크가 있다.
 
+## 2026-12-08 새벽 2 · `7dfed501` Top-Level `await` 데드락(로고 후 검은 화면) 긴급 복구 및 영구 TLA 가드 추가 (Neon)
+
+- **원인(전 기기·전 브라우저 로고 이후 검은 화면 영구 멈춤)**: `7dfed501`에서 `game-core` 그룹이 `src/main.js`까지 흡수하면서, 최상위 `await import('./v03/boot.js')`를 가진 `game-core`를 `v03` 청크가 역으로 정적 `import`하게 되어 ECMAScript Top-Level `await` 데드락이 발생(오류 미발생·`__moonforestStartup.entered()` 완료 상태라 오류 카드도 뜨지 않고 검은 화면 고정).
+- **수정**:
+  1. `scripts/build-moonforest-edition.mjs`: `game-core`에서 `src/main.js`를 제외하고 `includeDependenciesRecursively:true`를 유지 → `moonforestV3`(`130.7 kB`, `main.js` 단독) → `game-core`(`1,897.7 kB`, 순수 동기 의존성) → `babylon-game` 단방향 그래프 복원(`importersOfMain: []`, `v03ImportsMain: false`, `v03ImportsGameCore: true`, 부팅 총 JS **24개** 유지).
+  2. `scripts/runtime-module-graph.mjs`·`tests/runtime-module-graph.test.js`: `src/main.js`가 들어 있는 최상위 `await` 엔트리 청크를 번들의 어떤 다른 청크라도 정적 `import`하면 빌드를 즉시 실패시키는 영구 TLA 데드락 가드 추가.
+- **검증**: 실제 프로덕션 빌드 산출물 `game-core` + `v03`(`setupV03`) + `game-viewport` Node 실평가 통과(0 오류·0 데드락), 0.3·0.1+스튜디오 2종 빌드 모두 새 TLA 가드 포함 `verifyRuntimeModuleGraph` PASS, 계약 테스트 16/16 PASS. (실기기 재접속 검수 필요.)
+
 ## 2026-12-08 새벽 · 그림자 보존·상시 경량화 1~4차 통합 구현 (Neon)
 
 **이번 배포본(2026-12-08 00:05, 사용자 "그림자는 최대한 살리면서 성능 유지 — 1~4 전부 상시 적용" 지시 반영).**

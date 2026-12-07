@@ -20,6 +20,12 @@ test('rejects circular static chunk imports that cause undefined boot exports',(
   graph[1].imports.push(entry);
   assert.throws(()=>verifyRuntimeModuleGraph(graph),/Circular static chunk import detected/);
 });
+test('rejects any chunk statically importing the top-level-await main.js chunk (TLA deadlock)',()=>{
+  const graph=good();
+  graph[0].modules['/project/src/main.js']={};
+  graph[2].imports.push(entry);
+  assert.throws(()=>verifyRuntimeModuleGraph(graph),/statically imports top-level-await entry chunk/);
+});
 test('a loader reached only lazily does not satisfy the initial graph',()=>{
   const graph=good();graph[0].imports=[];graph[0].dynamicImports.push('assets/shared.js');
   assert.throws(()=>verifyRuntimeModuleGraph(graph),/KTX loader is not in the initial module graph/);
