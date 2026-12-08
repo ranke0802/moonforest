@@ -8,6 +8,7 @@ const slots=['sword','shield','armor'];
 const qty=n=>Number.isSafeInteger(n)&&n>0&&n<=99999?n:0;
 const defaultGear={sword:'field-sword',shield:'field-shield',armor:null};
 const own=(state,id)=>!!state.bag[id];
+const GRADE_ORDER=Object.freeze(['Perfect','Success','Near miss','Failed']);
 // goldSource: an errand that took over a main quest keeps that quest's ledger entry (M06, 2026-11-27).
 const goldSource=quest=>quest.goldSource??(quest.giver?'v03-errand-':'v03-quest-')+quest.id;
 const validQuestId=id=>typeof id==='string'&&/^[A-Za-z0-9:_-]{1,80}$/.test(id);
@@ -249,7 +250,11 @@ export function createTownEconomy(wallet,legacy={},{random=Math.random}={}){
   // Every attempt counts towards +N and is written at once, whatever its grade; the grade
   // decides the gain and how much of the rolled wear it takes (FORGE_RULES.gradeWear).
   forge(position,id=state.equipped.sword){if(!Number.isFinite(position)||!api.canForge(id))return null;
-   const grade=gradeStrike(position,gear(id).level),wear=forgeGradeWear(grade,forgeWear(random));
+   return api.forgeGrade(gradeStrike(position,gear(id).level),id);
+  },
+  // One attempt with its grade already decided (the bench's three strikes, combineForgeStrikes).
+  forgeGrade(grade,id=state.equipped.sword){if(!GRADE_ORDER.includes(grade)||!api.canForge(id))return null;
+   const wear=forgeGradeWear(grade,forgeWear(random));
    const material=FORGE_MATERIALS.find(key=>own(state,key));
    return told(transact(-api.forgeCost(id),s=>{
     take(s,material,1);const w=s.condition[id];

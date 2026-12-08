@@ -204,7 +204,7 @@ function buildForgeBench({scene,camera,canvas,piece=null,itemId=null,warriorMesh
   Quaternion.RotationQuaternionFromAxisToRef(new Vector3(1,0,0),new Vector3(0,c,-s),new Vector3(0,s,c),tilt);}
  let fit=1,focusX=0,focusY=0,pixelHeight=1,laid=false,disposed=false;
  const heatColor=Color3.FromHexString(HEAT),gradeColor=new Color3(),glow=new Color3();
- let strikeAt=-1e9,grade=null,fx=null,impacted=false;
+ let strikeAt=-1e9,grade=null,fx=null,impacted=false,strikeFrom=FORGE_VIEW.rest;
  const observer=scene.onDisposeObservable.addOnce(()=>api.dispose());
  // focus: where the strike point sits, in CSS pixels of the page; rect: the canvas's.
  function layout(focus,rect){
@@ -227,9 +227,11 @@ function buildForgeBench({scene,camera,canvas,piece=null,itemId=null,warriorMesh
  }
  // The hammer's angle above the struck pose at this time.
  function hammerAngle(t){
-  const since=t-strikeAt,rest=FORGE_VIEW.rest*(reduced()?1:1+.04*Math.sin(t/260));
+  // Waiting for the strike, the hammer rises and falls like a smith's (2026-12-08, user), from half
+  // raised to a little over the full lift every 0.65 s; a tap brings it down from wherever it is.
+  const since=t-strikeAt,rest=FORGE_VIEW.rest*(reduced()?1:.5+.65*(.5-.5*Math.cos(t*Math.PI*2/650)));
   if(since<0||since>FORGE_VIEW.strikeMs+FORGE_VIEW.holdMs+FORGE_VIEW.liftMs)return grade&&since>=0?FORGE_VIEW.rest*.35:rest;
-  if(since<FORGE_VIEW.strikeMs){const k=since/FORGE_VIEW.strikeMs;return FORGE_VIEW.rest*(1-k*k);}
+  if(since<FORGE_VIEW.strikeMs){const k=since/FORGE_VIEW.strikeMs;return strikeFrom*(1-k*k);}
   if(since<FORGE_VIEW.strikeMs+FORGE_VIEW.holdMs)return 0;
   const k=(since-FORGE_VIEW.strikeMs-FORGE_VIEW.holdMs)/FORGE_VIEW.liftMs;return FORGE_VIEW.rest*.35*(1-(1-k)*(1-k));
  }
@@ -262,7 +264,7 @@ function buildForgeBench({scene,camera,canvas,piece=null,itemId=null,warriorMesh
   // Hidden preparation: compile every material for these meshes.
   warm(){return Promise.all(meshes.map(m=>m.material?.forceCompilationAsync?.(m).catch?.(()=>{}))).then(()=>!disposed);},
   // The hammer falls now; sparks and flash come when it lands.
-  strike(g,t){grade=g;fx=FORGE_FX[g]??FORGE_FX.Failed;fxColor(fx.color,gradeColor);strikeAt=t;impacted=false;},
+  strike(g,t){strikeFrom=grade?FORGE_VIEW.rest:hammerAngle(t);grade=g;fx=FORGE_FX[g]??FORGE_FX.Failed;fxColor(fx.color,gradeColor);strikeAt=t;impacted=false;},
   reset(){grade=null;fx=null;strikeAt=-1e9;impacted=false;sparks.isVisible=false;flash.isVisible=false;},
   // Draw at time t (ms). False until every mesh is ready.
   draw(t){

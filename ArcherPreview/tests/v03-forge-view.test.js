@@ -47,8 +47,12 @@ function forge({id='goblin-cleaver',level=0,bonus=null,max=null,hp=null,blessed=
  const start=button(t('shop.forge',{cost:economy.forgeCost(id)}));
  if(start&&!start.disabled)start.click();
  return {document,window,dialog,economy,shop,button,timers,id,get changes(){return changes;},get pauses(){return pauses;},get frames(){return frames;},get cancelled(){return cancelled;},get pending(){return !!draw;},
-  at(ms){clock=1000+ms;},frameAt(ms){clock=1000+ms;const fn=draw;draw=null;fn?.(clock);},
-  tap(target=dialog.querySelector('.mf-bench')){target.dispatchEvent(new window.Event('pointerdown',{bubbles:true}));}};
+  get now(){return clock-1000;},at(ms){clock=1000+ms;},frameAt(ms){clock=1000+ms;const fn=draw;draw=null;fn?.(clock);},
+  tap(target=dialog.querySelector('.mf-bench')){target.dispatchEvent(new window.Event('pointerdown',{bubbles:true}));},
+  // 2026-12-08 (user): an attempt is three strikes. finish(ms): the strikes still to come, each ms into
+  // its own pulse (the beat between them restarts the ring). tap3(ms): all three at the same point.
+  finish(ms,target){for(let i=0;i<2;i++){const beat=timers.filter(x=>x.ms===560&&x.fn).at(-1);if(!beat)return;const fn=beat.fn;beat.fn=null;fn();clock+=ms;this.tap(target);}},
+  tap3(ms,target){this.at(ms);this.tap(target);this.finish(ms,target);}};
 }
 const gain=(id,n)=>t('shop.gradeGain',{stat:t(TOWN_ITEMS[id].slot==='sword'?'char.attack':'char.defense'),n});
 
@@ -134,8 +138,9 @@ test('a tap strikes once where the ring is; the grade and the changes show large
  try{
   const item=TOWN_ITEMS['goblin-cleaver'],before=h.economy.state.bag['iron-scrap'],sweep=forgeSweepMs(4);
   h.tap(h.dialog.querySelector('header button'));assert.equal(h.dialog.querySelector('.mf-bench').classList.contains('is-struck'),false,'its own buttons never strike');
-  h.at(sweep/2);h.tap(h.dialog);
+  h.tap3(sweep/2,h.dialog);
   const area=h.dialog.querySelector('.mf-bench');
+  assert.deepEqual([...h.dialog.querySelectorAll('.mf-bench-result .mf-bench-hits i')].map(i=>i.dataset.grade),['perfect','perfect','perfect'],'three marks');
   assert.equal(area.dataset.grade,'perfect');assert.equal(h.dialog.querySelector('.mf-bench-burst').dataset.grade,'perfect');
   assert.equal(h.dialog.querySelector('.mf-bench-result strong').textContent,gradeLabel('Perfect'));
   assert.deepEqual(h.economy.gear(),{level:5,bonus:11,blessed:false,hp:item.max-16,max:item.max-16,attack:item.attack+11,defense:0},'one attempt, +3, the maximum kept');
@@ -146,7 +151,7 @@ test('a tap strikes once where the ring is; the grade and the changes show large
   assert.equal(h.dialog.querySelector('.mf-bench-result span').textContent,itemName('goblin-cleaver')+' +5 · '+t('char.durability',{hp:item.max-16,max:item.max-16}));
   assert.equal(h.dialog.querySelector('.mf-forge-ring').style.transform,'scale(0.0350)','the ring stays where it was struck');
   assert.equal(h.changes,1);assert.ok(h.cancelled>=1);assert.equal(h.pending,false,'the 2D bench draws no more frames');
-  assert.equal(h.dialog.querySelectorAll('.mf-bench-spark').length,14);assert.equal(h.dialog.querySelector('.mf-bench-foot').hidden,true);
+  assert.equal(h.dialog.querySelectorAll('.mf-bench-spark').length,42,'14 for each strike');assert.equal(h.dialog.querySelector('.mf-bench-foot').hidden,true);
   const gold=h.economy.gold;h.tap(h.dialog);h.dialog.dispatchEvent(Object.assign(new h.window.Event('keydown',{bubbles:true}),{code:'Space'}));
   assert.equal(h.economy.gold,gold);assert.equal(h.economy.gear().level,5);
   const again=h.button(t('shop.forgeAgain',{cost:h.economy.forgeCost('goblin-cleaver')})),back=h.button(t('panel.back'));
@@ -156,7 +161,9 @@ test('a tap strikes once where the ring is; the grade and the changes show large
   again.click();assert.equal(h.dialog.querySelector('.mf-bench-hint').textContent,t('forge.tap')+' · '+t('forge.speed',{n:125}));
   assert.equal(h.dialog.querySelectorAll('.mf-bench').length,1);
   h.at(forgeSweepMs(5)/2+10000);
-  h.dialog.querySelector('.mf-bench').dispatchEvent(Object.assign(new h.window.Event('keydown',{bubbles:true}),{code:'Enter'}));
+  const enter=()=>h.dialog.querySelector('.mf-bench').dispatchEvent(Object.assign(new h.window.Event('keydown',{bubbles:true}),{code:'Enter'}));
+  enter();assert.equal(h.economy.gear().level,5,'one strike of three is not an attempt yet');
+  for(let i=0;i<2;i++){h.timers.filter(x=>x.ms===560&&x.fn).at(-1).fn();enter();}
   assert.equal(h.dialog.querySelector('.mf-bench').classList.contains('is-struck'),true);assert.equal(h.economy.gear().level,6);
   const pauses=h.pauses;h.button(t('panel.back')).click();
   assert.equal(h.dialog.querySelector('.mf-bench'),null);assert.equal(h.dialog.dataset.mode,'forge');assert.equal(h.dialog.classList.contains('is-bench'),false);
@@ -190,7 +197,7 @@ test('four grades, four results: great keeps the maximum, success and failed wea
   [0,'failed',(TOWN_ITEMS['goblin-cleaver'].max)+' → '+(TOWN_ITEMS['goblin-cleaver'].max-4)+' '+t('shop.forgeWore',{d:4})]]){
   const h=forge();
   try{
-   h.at(ms);h.tap();assert.equal(h.dialog.querySelector('.mf-bench').dataset.grade,key);
+   h.tap3(ms);assert.equal(h.dialog.querySelector('.mf-bench').dataset.grade,key);
    assert.equal(h.dialog.querySelector('.mf-bench-result .mf-forge-history i').dataset.grade,key==='near'?'N':'F');
    assert.equal([...h.dialog.querySelectorAll('.mf-bench-change dd')][2].textContent,line);
    assert.equal(h.dialog.querySelector('.mf-bench-result strong').textContent,gradeLabel(key==='near'?'Near miss':'Failed'));
@@ -229,16 +236,16 @@ test('the 3D bench uses the game scene: the worn piece, hands, hammer and anvil 
    const depth=Vector3.TransformCoordinates(piece.getBoundingInfo().boundingBox.centerWorld,camera.getViewMatrix()).z;
    assert.ok(depth < -camera.minZ&&depth > -camera.maxZ,'the piece is in front of the right-handed game camera');
    assert.ok(Number.parseFloat(h.dialog.querySelector('.mf-forge-aim').style.getPropertyValue('--ring'))>=44);
-   h.at(drawnAt+450);h.tap();assert.equal(area.dataset.grade,'perfect');
+   h.at(drawnAt+450);h.tap();assert.equal(area.dataset.grade,'perfect');h.finish(450);
    assert.equal(h.dialog.querySelectorAll('.mf-bench-spark').length,0,'the 3D bench throws its own sparks');
-   for(let ms=drawnAt+466;ms<2000;ms+=16)h.frameAt(ms);
+   const last=h.now;for(let ms=last+16;ms<last+1550;ms+=16)h.frameAt(ms);
    assert.equal(bench().find(m=>m.name==='v03-forge-sparks').isVisible,false,'sparks are gone again');
-   h.frameAt(2100);assert.equal(h.pending,false,'frames stop after the strike settles');
+   h.frameAt(last+1650);assert.equal(h.pending,false,'frames stop after the strike settles');
    h.timers.find(timer=>timer.ms===450).fn();
    h.button(t('shop.forgeAgain',{cost:h.economy.forgeCost(h.id)})).click();
    const {dataset}=h.document.getElementById('app');
    assert.equal(dataset.forgeStale,'','the previous attempt stays hidden until the new draw');
-   h.frameAt(2116);
+   h.frameAt(last+1666);
    assert.equal(dataset.forgeDrawn,'');
    assert.equal(dataset.forgeStale,undefined,'the retry reveals the fresh canvas');
    h.shop.close();
@@ -270,11 +277,11 @@ test('sound: each strike and result plays its approved forge cue; the fire loops
  const hits=()=>calls.filter(([cue])=>cue!=='v03_forge_ambience').map(([cue])=>cue);
  try{
   assert.deepEqual(calls.map(([cue,o])=>[cue,!!o?.loop]),[['v03_forge_ambience',true]],'the fire starts with the bench');
-  h.at(forgeSweepMs(2)/2);h.tap();
-  assert.deepEqual(hits(),['v03_forge_hit_great','v03_forge_result_great']);
+  h.tap3(forgeSweepMs(2)/2);
+  assert.deepEqual(hits(),['v03_forge_hit_great','v03_forge_hit_great','v03_forge_hit_great','v03_forge_result_great'],'a cue per strike, the result once');
   h.timers.find(timer=>timer.ms===450).fn();
-  h.button(t('shop.forgeAgain',{cost:h.economy.forgeCost(h.id)})).click();h.at(forgeSweepMs(2)/2+2*forgeSweepMs(3));h.tap();
-  assert.deepEqual(hits().slice(2),['v03_forge_hit_fail','v03_forge_result_fail'],'a failed attempt is graded too: its strike and its result');
+  h.button(t('shop.forgeAgain',{cost:h.economy.forgeCost(h.id)})).click();h.tap();h.finish(0);
+  assert.deepEqual(hits().slice(4),['v03_forge_hit_fail','v03_forge_hit_fail','v03_forge_hit_fail','v03_forge_result_fail'],'a failed attempt is graded too: its strikes and its result');
  }finally{h.shop.dispose();}
  assert.ok(calls.some(([cue,o])=>cue==='v03_forge_ambience'&&o?.stopLoop),'the fire stops when the bench goes');
 });

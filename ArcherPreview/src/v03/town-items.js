@@ -181,6 +181,15 @@ export function gradeRing(error,level=0){
 // position: the old bar's 0..1 (centre .5); the ring size is its distance from the centre.
 export const forgeError=position=>Math.abs(Math.max(0,Math.min(1,position))-.5)*2;
 export function gradeStrike(position,level=0){return gradeRing(forgeError(position),level);}
+// A temper is three strikes (2026-12-08, user). Any failed strike fails it and any near miss makes it a near
+// miss (the lowest result counts first); otherwise two or more great strikes make it great, else a success.
+export const TEMPER_STRIKES=3;
+export function combineForgeStrikes(grades){
+ let perfect=0;
+ for(const grade of grades){if(grade==='Failed')return 'Failed';}
+ for(const grade of grades){if(grade==='Near miss')return 'Near miss';if(grade==='Perfect')perfect++;}
+ return perfect>=2?'Perfect':'Success';
+}
 // Maximum durability this grade takes of the rolled wear.
 export function forgeGradeWear(grade,wear){return Math.ceil(wear*(FORGE_RULES.gradeWear[grade]??1));}
 // Stat gained by one attempt of this grade on a piece in `slot`.

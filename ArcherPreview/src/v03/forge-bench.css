@@ -52,12 +52,19 @@ html:has(#app[data-forge-bench]) .v03-hud{visibility:hidden}
 .mf-bench-foot{grid-area:foot;position:relative;z-index:2;display:grid;gap:.2rem;justify-items:center;text-align:center;text-shadow:0 1px 3px #000}
 .mf-bench-foot[hidden]{display:none}
 .mf-bench-hint{margin:0;color:#ffe9b0;font-size:1rem}
+/* One mark per strike of the attempt (town-shop.js): empty until struck, then its grade's colour. */
+.mf-bench-hits{margin:0;display:flex;gap:.4rem;justify-content:center}
+.mf-bench-hits i{width:.85rem;height:.85rem;box-sizing:border-box;border-radius:50%;border:2px solid #fff2c880;background:#0006}
+.mf-bench-hits i[data-grade=perfect]{background:var(--bench-yellow);border-color:#fff3a0}.mf-bench-hits i[data-grade=success]{background:var(--bench-green);border-color:#9fe8a0}
+.mf-bench-hits i[data-grade=near]{background:var(--bench-grey);border-color:#d0d0d0}.mf-bench-hits i[data-grade=failed]{background:#3a1410;border-color:#a0503a}
 .mf-bench-saved{margin:0;color:var(--mf-text-3);font-size:.82rem}
 /* The ring: its centre is placed by translate (set when the view opens or resizes). */
 .mf-forge-aim{position:absolute;left:0;top:0;width:0;height:0;z-index:1;pointer-events:none;--ring:120px}
 .mf-forge-rings{position:absolute;left:calc(-1*var(--ring));top:calc(-1*var(--ring));width:calc(2*var(--ring));height:calc(2*var(--ring));overflow:visible}
 .mf-forge-rings circle{fill:none;vector-effect:non-scaling-stroke;transform-box:fill-box;transform-origin:center}
 .mf-forge-guide{stroke-width:1.5px;stroke-dasharray:5 6;opacity:.6}
+/* The zones as translucent bands (forge-ring.js RING_BANDS; fill set inline as its gradient). */
+.mf-forge-rings .mf-forge-band{stroke:none}
 .mf-forge-guide.is-near{stroke:var(--bench-grey)}.mf-forge-guide.is-success{stroke:var(--bench-green)}
 .mf-forge-guide.is-perfect{stroke:var(--bench-yellow);fill:#ffd23a2e;stroke-dasharray:none;opacity:.9}
 .mf-forge-halo{stroke:#fff2c8;stroke-opacity:.5;stroke-width:11px}

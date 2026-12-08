@@ -8,6 +8,10 @@
 import {forgeZones} from './town-items.js';
 
 const SVG='http://www.w3.org/2000/svg',STEPS=256;
+// The zones as translucent bands under the guides (2026-12-08, user: like the attack warnings on the ground):
+// each fades in toward its outer edge. [zone, colour, alpha at the inner edge, alpha at the outer edge].
+export const RING_BANDS=Object.freeze([['near','#9b9b9b',.05,.22],['success','#4fc256',.06,.3],['perfect','#ffd23a',.12,.42]]);
+let bandIds=0;
 export const RING_COLORS=Object.freeze({centre:'#fff3a0',perfect:'#ffd23a',success:'#4fc256',near:'#9b9b9b',failed:'#000000'});
 // The width (in ring size) over which one zone's colour blends into the next.
 export const RING_BLEND=.035;
@@ -41,6 +45,15 @@ export function createForgeRing(doc,zone=forgeZones()){
  const node=doc.createElement('div');node.className='mf-forge-aim';node.setAttribute('aria-hidden','true');
  const svg=doc.createElementNS(SVG,'svg');svg.setAttribute('viewBox','-100 -100 200 200');svg.setAttribute('class','mf-forge-rings');
  const circle=(cls,r)=>{const c=doc.createElementNS(SVG,'circle');c.setAttribute('class',cls);c.setAttribute('r',String(r));c.setAttribute('cx','0');c.setAttribute('cy','0');svg.append(c);return c;};
+ // Bands, widest first so each smaller one lies on top; a radial gradient per band (made once per view).
+ const defs=doc.createElementNS(SVG,'defs');svg.append(defs);const run=++bandIds;
+ for(const [key,color,inner,outer] of RING_BANDS){
+  const edge=zone[key],from=key==='perfect'?0:key==='success'?zone.perfect:zone.success,id='mf-forge-band-'+run+'-'+key;
+  const gradient=doc.createElementNS(SVG,'radialGradient');gradient.setAttribute('id',id);
+  for(const [offset,alpha] of [[edge?from/edge:0,inner],[1,outer]]){const stop=doc.createElementNS(SVG,'stop');stop.setAttribute('offset',offset.toFixed(3));stop.setAttribute('stop-color',color);stop.setAttribute('stop-opacity',String(alpha));gradient.append(stop);}
+  defs.append(gradient);
+  const band=circle('mf-forge-band is-'+key,(96*edge).toFixed(2));band.style.fill='url(#'+id+')';
+ }
  circle('mf-forge-guide is-near',(96*zone.near).toFixed(2));circle('mf-forge-guide is-success',(96*zone.success).toFixed(2));
  circle('mf-forge-guide is-perfect',(96*zone.perfect).toFixed(2));
  const halo=circle('mf-forge-halo',96),ring=circle('mf-forge-ring',96);
