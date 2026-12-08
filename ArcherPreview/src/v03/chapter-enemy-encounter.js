@@ -14,6 +14,7 @@ import {initializeVillageKtx2} from '../village-ktx2.js';
 import {CHAPTER_MONSTER_MODELS} from './chapter-monster-models.js';
 import {ChapterEnemyBrain,CHAPTER_COMBAT} from './chapter-enemy-brain.js';
 import {mountEnemyWeapon} from './foe-weapons.js';
+import {poisonPools} from './poison-pool.js';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const sight=(world,a,b)=>!world.navigation||world.navigation.segmentClear(a,b,0,true);
@@ -137,12 +138,16 @@ class ChapterEncounter extends BossEncounter {
     this.bolt=arrow?MeshBuilder.CreateCylinder('goblin-arrow',{height:.53,diameterTop:.005,diameterBottom:.052,tessellation:4},scene):
       MeshBuilder.CreateSphere('shaman-ember',{diameter:.23,segments:5},scene);
     this.bolt.isPickable=false;this.bolt.isVisible=false;this.bolt.material=this.ring.material;
-    this.bolt.material.emissiveColor=arrow?new Color3(1,.69,.29):new Color3(.53,.77,.99);
+    // The shaman's spell is poison now (2026-12-08): a green-violet glob that leaves a pool (poison-pool.js).
+    this.bolt.material.emissiveColor=arrow?new Color3(1,.69,.29):new Color3(.5,.95,.3);
     // The battle's post-separation reconciliation updates every warning ring
     // at the actor's feet. Ranged attacks indicate the locked destination.
     const update=this.warningRing.update;
     this.warningRing.update=()=>update(this.aim,arrow?.42:1.05);
     await prepareModelShaders({meshes:[this.bolt]},{preparation:job,keepPrograms:this.keepPreparedPrograms});
+    // The pool's two shaders are requested here, behind the loading cover, and not awaited
+    // (a disc that is not yet visible never reports ready to the shader warm-up).
+    if(!arrow){this.poison=poisonPools(scene).retain();this.poison.warm();}
   }
   ambientUpdatePeriod(player){
     const b=this.brain,p=player?.position,a=this.actor?.position;
@@ -222,7 +227,8 @@ class ChapterEncounter extends BossEncounter {
     const serial=b.serial;
     super.update(dt,player);
     if(!this.bolt||this.corpseGone)return;
-    if(!b.hp){this.cancelShot();this.ring.isVisible=false;return;}
+    if(!b.hp){this.cancelShot();this.poison?.release(this);this.ring.isVisible=false;return;}
+    this.poison?.update(dt,player);
     if(b.mode==='attack'&&b.serial!==serial)this.aim.copyFrom(player.position);
     for(const event of this.pendingEvents)if(event.kind===this.profile.missile&&!this.flying)this.launch();
     this.pendingEvents.length=0;
@@ -293,7 +299,15 @@ class ChapterEncounter extends BossEncounter {
     if(this.watchGaze)this.watchGaze.yaw=this.watchGaze.pitch=0;
     return true;
   }
-  hide(){this.restoreWatchGaze();this.cancelShot();super.hide();}
+  hide(){this.restoreWatchGaze();this.cancelShot();this.poison?.release(this);super.hide();}
+  // A tick of the shaman's poison pool: a little damage, no flinch, no shove, no invulnerable window.
+  poisonPlayer(damage){
+    if(this.externalHold>0||!this.playerAlive||!this.player)return;
+    const before=this.playerHp;this.playerHp=Math.max(0,before-damage);
+    if(this.playerHp<before)this.combat.onPlayerDamaged?.();
+    // Twice a second at most: a fresh point, as hitPlayer gives (the number may keep it).
+    this.onDamage(this.player.position.add(new Vector3(0,playerDimensions(this.player).feedbackHeight,0)),`−${damage}`,false,'player',0,false,null,this);this.onChange(this);
+  }
   cancelShot(){
     if(this.bolt)this.bolt.isVisible=false;
     this.flying=false;this.shotHit=false;
@@ -323,7 +337,10 @@ class ChapterEncounter extends BossEncounter {
       const dx=pos.x-old.x,dy=pos.y-old.y,dz=pos.z-old.z,len=dx*dx+dy*dy+dz*dz;
       const k=len?Math.min(1,Math.max(0,((this.shotAim.x-old.x)*dx+(this.shotAim.y-old.y)*dy+(this.shotAim.z-old.z)*dz)/len)):0;
       this.shotHit=Math.hypot(old.x+dx*k-this.shotAim.x,old.z+dz*k-this.shotAim.z)<.37&&Math.abs(old.y+dy*k-this.shotAim.y)<.57;
-    }else if(t===1)this.shotHit=distance(pos,player.position)<=1.05&&Math.abs(pos.y-player.position.y)<1.15;
+    }else if(t===1){
+      this.shotHit=distance(pos,player.position)<=1.05&&Math.abs(pos.y-player.position.y)<1.15;
+      this.poison?.spawn(this,this.aim.x,this.aim.y,this.aim.z);
+    }
     if(t===1||this.shotHit){this.bolt.isVisible=false;this.flying=false;}
   }
   poseAndContacts(player,action,sample,shield){
@@ -430,6 +447,7 @@ export function createChapterEnemyFactory({world,battle,onDefeat=noop,loadModel=
     function free(){
       enc.instanceProgramOwner=null;
       enc.weapon?.dispose();enc.bolt?.dispose();
+      if(enc.poison){enc.poison.release(enc);enc.poison.unuse();enc.poison=null;}
       enc.animator?.dispose();enc.ring?.material?.dispose();enc.ring?.dispose();
       const asset=owned??enc.asset;
       for(const mesh of asset?.meshes??[])if(mesh.material?.metadata?.moonforestMonsterToon)entry.materials.add(mesh.material);
