@@ -57,15 +57,18 @@ export const TOWN_ITEMS=Object.freeze({
 export const itemPicture=id=>TOWN_ITEMS[id]?.icon??id;
 const wolf=[['wolf-pelt',.6],['wolf-bone',.45],['wolf-fang',.28]];
 const bear=[['bear-meat',.85],['bear-hide',.55],['bear-fur',.48],['bear-bile',.27]];
+// Rows: [item, chance, count (default 1)]. Boss kills give crafting materials, not finished gear
+// (2026-12-08, user); the gear they used to give is forged at the smith (RECIPES.smith).
+// Ordinary foes still drop the weapon they carry now and then.
 export const LOOT_TABLES={
  fox:[['fox-pelt',.72]],boar:[['boar-meat',.80],['boar-tusk',.40]],bear,
- wolf:[...wolf,['wolf-blade',.22],['alpha-wolf-fang',1]],'gray-wolf':wolf,'stylized-wolf':wolf,'wolf-2':wolf,'wolf-3':wolf,
+ wolf:[...wolf,['alpha-wolf-fang',1]],'gray-wolf':wolf,'stylized-wolf':wolf,'wolf-2':wolf,'wolf-3':wolf,
  goblin:[['iron-scrap',.7],['goblin-cleaver',.15]],'goblin-warrior':[['iron-scrap',.7],['raider-dagger',.18]],
  'goblin-archer':[['arrow-fletching',.70],['field-bow',.20]],'goblin-shaman':[['ward-cord',.55],['rune-shard',.7],['crooked-staff',.18]],
- hobgoblin:[['iron-stud',.72],['spiked-club',.23],['oak-shield',.17]],
- zombie:[['grave-dust',.67],['burial-clasp',.42],['rust-blade',.14]],'ghoul-warrior':[['grave-dust',.8],['ghoul-mail',1],['ghoul-blade',.22]],
- 'black-bear':[...bear,['tainted-fang',.65],['cave-claw',.13]],'black-wolf':[...wolf,['tainted-fang',.5],['cave-fang',.15]],
- elena:[['rune-shard',1],['ritual-blade',.36]],
+ hobgoblin:[['iron-stud',1,3],['iron-scrap',.8,2],['wolf-bone',.45]],
+ zombie:[['grave-dust',.67],['burial-clasp',.42],['rust-blade',.14]],'ghoul-warrior':[['grave-dust',.8,2],['ghoul-mail',1],['iron-scrap',.7,2]],
+ 'black-bear':[...bear,['tainted-fang',.9,2],['iron-scrap',.5,2]],'black-wolf':[...wolf,['tainted-fang',.5],['cave-fang',.15]],
+ elena:[['rune-shard',1,3],['iron-stud',.6,2]],
 };
 const lootFamily={
  'hobgoblin-boss':'hobgoblin','corrupted-wolf':'black-wolf','corrupted-bear':'black-bear',
@@ -73,13 +76,21 @@ const lootFamily={
 };
 export function monsterRewards(kind,random=Math.random){
  const table=LOOT_TABLES[lootFamily[kind]??kind]??[];
- return Object.fromEntries(table.filter(([,chance])=>random()<chance).map(([id])=>[id,1]));
+ const out={};for(const [id,chance,count=1] of table)if(random()<chance)out[id]=count;return out;
 }
-const gradePool=[['field-sword','field-shield','leather-coat','potion'],['hunter-knife','oak-shield','hunter-coat','potion'],['wolf-blade','silver-shield','hunter-coat','stamina-tonic'],['ritual-blade','war-blade','silver-shield','guard-armor'],['ghoul-blade','war-blade','guard-armor','silver-shield']];
+// Boxes hold crafting materials and supplies, not finished gear (2026-12-08, user). Each grade
+// leans to the recipes of its tier (RECIPES.smith): grade 1 herbs and scrap, grade 5 the ghoul's
+// mail, studs and runes for the best blades.
+const gradePool=[
+ [{'iron-scrap':2,'moon-herb':2,potion:1},{'fox-pelt':1,'iron-scrap':2,potion:1},{'moon-herb':3,potion:1},{'boar-meat':1,'moon-herb':2,potion:1}],
+ [{'boar-tusk':1,'iron-scrap':2,potion:1},{'wolf-pelt':2,'fox-pelt':1},{'iron-scrap':3,'moon-herb':2},{'wolf-bone':2,potion:1}],
+ [{'wolf-fang':2,'iron-scrap':2},{'wolf-bone':2,'rune-shard':1},{'iron-stud':2,'iron-scrap':2},{'moon-herb':2,'boar-meat':1,'stamina-tonic':1}],
+ [{'rune-shard':2,'iron-scrap':2},{'iron-stud':3,'iron-scrap':1},{'tainted-fang':1,'iron-scrap':2},{'grave-dust':2,'burial-clasp':1,potion:1}],
+ [{'ghoul-mail':1,'grave-dust':2},{'iron-stud':3,'iron-scrap':3},{'rune-shard':3,potion:1},{'tainted-fang':2,'iron-scrap':2}],
+];
 export function treasureRewards(tier,random=Math.random){
  const pool=gradePool[Math.max(0,Math.min(4,Math.floor(tier)-1))];
- const reward=pool[Math.min(pool.length-1,Math.floor(random()*pool.length))];
- return reward==='potion'?{potion:2}:{[reward]:1,potion:1};
+ return {...pool[Math.min(pool.length-1,Math.floor(random()*pool.length))]};
 }
 export const STOCK={
  smith:{'oathblade':55,'goblin-cleaver':95,'oak-shield':65,'silver-shield':155,'light-chain':120,'leather-coat':55,'guard-armor':165,'iron-scrap':7},
@@ -89,7 +100,16 @@ export const RECIPES={
  smith:{'alpha-fang-blade':{gold:0,inputs:{'alpha-wolf-fang':1,'iron-scrap':2}},
   'wolf-blade':{gold:22,inputs:{'wolf-fang':2,'iron-scrap':2}},'hunter-knife':{gold:12,inputs:{'boar-tusk':1,'iron-scrap':1}},'hunter-coat':{gold:12,inputs:{'wolf-pelt':2,'fox-pelt':1}},
   // About half the shop price in gold and materials (iron 3 × 7 G at the smith, wolf bone, a shaman's rune shard).
-  'light-chain':{gold:25,inputs:{'iron-scrap':3,'wolf-bone':2,'rune-shard':1}}},
+  'light-chain':{gold:25,inputs:{'iron-scrap':3,'wolf-bone':2,'rune-shard':1}},
+  // What boxes and bosses used to give (2026-12-08): forged from the materials they give now.
+  'oak-shield':{gold:15,inputs:{'iron-scrap':3}},
+  'ritual-blade':{gold:30,inputs:{'rune-shard':3,'iron-scrap':2}},
+  'cave-claw':{gold:30,inputs:{'tainted-fang':2,'iron-scrap':2}},
+  'spiked-club':{gold:30,inputs:{'iron-stud':3,'wolf-bone':2}},
+  'war-blade':{gold:35,inputs:{'iron-stud':3,'iron-scrap':3}},
+  'silver-shield':{gold:40,inputs:{'iron-stud':2,'rune-shard':1,'iron-scrap':2}},
+  'guard-armor':{gold:40,inputs:{'iron-stud':2,'wolf-pelt':2,'iron-scrap':2}},
+  'ghoul-blade':{gold:45,inputs:{'ghoul-mail':1,'grave-dust':2,'iron-scrap':3}}},
  herbalist:{potion:{gold:2,inputs:{'moon-herb':2}},'stamina-tonic':{gold:4,inputs:{'moon-herb':1,'boar-meat':1}}}
 };
 // Stamina boosts: how long and how much faster stamina recovers (town-economy drink()).

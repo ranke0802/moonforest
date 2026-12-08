@@ -17,7 +17,7 @@ import {castsPlayerShadow} from '../src/v03/actor-shadow-casters.js';
 import {createDropLooks} from '../src/v03/drop-looks.js';
 import {acquireFoeWeapon} from '../src/v03/foe-weapons.js';
 import {createRidingHorse} from '../src/v03/riding-horse.js';
-import {TOWN_ITEMS,treasureRewards} from '../src/v03/town-items.js';
+import {TOWN_ITEMS} from '../src/v03/town-items.js';
 import {setupTownServices} from '../src/v03/town-services.js';
 import {readRuntimeGltf} from './helpers/read-runtime-gltf.js';
 
@@ -107,13 +107,12 @@ test('chest weapons bind the colour of their attack grade between villager and w
     shell.material.bind(shell.computeWorldMatrix(true),shell,effect,shell.subMeshes[0]);
     return bound;
   }
-  // The same war blade occurs in both the fourth and fifth chest pools.
+  // Grades 1-5 (boxes hold materials since 2026-12-08; these blades are forged or dropped now).
   for(const [chest,roll,id,expected] of [
     [1,0,'field-sword','#c6cbc8'],[2,0,'hunter-knife','#72b87a'],[3,0,'wolf-blade','#689edf'],
     [4,0,'ritual-blade','#689edf'],[4,.25,'war-blade','#df7873'],[5,.25,'war-blade','#df7873'],[5,0,'ghoul-blade','#e9c55c']
   ]){
-    const [reward]=Object.keys(treasureRewards(chest,()=>roll));
-    assert.equal(reward,id);
+    const reward=id;assert.ok(TOWN_ITEMS[reward],id);
     const drop={id:'chest:'+chest+':'+id,tier:chest,rewards:{[reward]:1}};
     if(!looks.ready(drop)){await Promise.resolve();await pending;await tick();}
     assert.ok(looks.ready(drop),id);

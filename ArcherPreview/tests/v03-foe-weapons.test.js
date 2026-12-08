@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {setImmediate as tick} from 'node:timers/promises';
 import {Mesh,MeshBuilder,NullEngine,PBRMaterial,Scene,Texture,TransformNode,VertexData} from '@babylonjs/core';
 import {FOE_WEAPON_MODELS,FOE_WEAPONS,mountEnemyWeapon,acquireFoeWeapon} from '../src/v03/foe-weapons.js';
-import {TOWN_ITEMS,monsterRewards} from '../src/v03/town-items.js';
+import {TOWN_ITEMS,monsterRewards,RECIPES} from '../src/v03/town-items.js';
 import en from '../src/v03/locales/en.js';
 import {WarriorEquipment} from '../src/equipment.js';
 
@@ -39,7 +39,9 @@ test('five equipped trophies use the actual enemy paint and shape, and release t
  const unique=new Set();
  try{
   for(const [kind,meta] of Object.entries(FOE_WEAPONS)){
-    const id=Object.keys(monsterRewards(kind,()=>0)).find(item=>TOWN_ITEMS[item].profile==='trophy:'+meta.model);
+    // Bosses give materials (2026-12-08, user); their weapon is forged at the smith instead.
+    const trophy=item=>TOWN_ITEMS[item].profile==='trophy:'+meta.model;
+    const id=Object.keys(monsterRewards(kind,()=>0)).find(trophy)??Object.keys(RECIPES.smith).find(trophy);
     assert.ok(id,kind);const item=TOWN_ITEMS[id];
     const hand=new TransformNode('Hand.'+meta.side,scene);
     const foe=mountEnemyWeapon(scene,{transformNodes:[hand]},kind,acquire);
@@ -53,9 +55,12 @@ test('five equipped trophies use the actual enemy paint and shape, and release t
     equip.selectTrophy('original','');await tick();assert.equal(released.get(path),1);assert.equal(sword.geometry,original);hand.dispose();
   }
   assert.equal(unique.size,5);assert.equal(TOWN_ITEMS['field-bow'].usage,true);assert.match(en.ui['item.usage.field-bow'],/close-range/);
-  for(const id of ['black-bear','black-wolf','zombie'])assert.ok(Object.keys(monsterRewards(id,()=>0)).some(k=>TOWN_ITEMS[k].slot==='sword'));
+  for(const id of ['black-wolf','zombie'])assert.ok(Object.keys(monsterRewards(id,()=>0)).some(k=>TOWN_ITEMS[k].slot==='sword'));
   assert.equal(monsterRewards('corrupted-wolf',()=>0)['cave-fang'],1);
-  assert.equal(monsterRewards('corrupted-bear',()=>0)['cave-claw'],1);
+  // The corrupted bear is a boss: materials, and its claw blade at the forge.
+  assert.equal(monsterRewards('corrupted-bear',()=>0)['cave-claw'],undefined);assert.ok(RECIPES.smith['cave-claw']);
+  for(const kind of ['hobgoblin-boss','ghoul-warrior','corrupted-bear','alpha-wolf','elena'])
+   assert.ok(Object.keys(monsterRewards(kind,()=>0)).every(k=>TOWN_ITEMS[k].type!=='Gear'),kind+' gives no finished gear');
   assert.equal(monsterRewards('alpha-wolf',()=>0)['cave-fang'],undefined);
   assert.equal(monsterRewards('guardian-bear',()=>0)['cave-claw'],undefined);
  }finally{equip.dispose();scene.dispose();engine.dispose();}
