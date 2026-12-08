@@ -137,12 +137,13 @@ test('the coachman sits on the wagon bench: soles on the footboard, seat under h
 });
 
 test('the opening wagon ships with its bench and footboard; the driver data points at them',()=>{
- const doc=json(new URL('../src/v03/models/covered-wagon-seat.glb',import.meta.url)),body=doc.accessors[doc.meshes[0].primitives[0].attributes.POSITION];
+ const doc=json(new URL('../src/v03/models/covered-wagon-seat-v2.glb',import.meta.url)),body=doc.accessors[doc.meshes[0].primitives[0].attributes.POSITION];
  const old=json(new URL('../src/v03/models/covered-wagon-shafts.glb',import.meta.url)),before=old.accessors[old.meshes[0].primitives[0].attributes.POSITION];
- assert.equal(body.count-before.count,168,'7 boards, 24 corners each');
+ // -v2 (2026-12-08): plus 3 own vertices for each of the 269 hem triangles remapped onto clean wood.
+ assert.equal(body.count-before.count,168+269*3,'7 boards, 24 corners each, and the hem triangles');
  // The model's front is its -x (wagon-model.js turns it to the root's +Z): the footboard reaches 1.98 ahead.
  assert.ok(Math.abs(body.min[0]-(-1.98))<1e-4);assert.deepEqual(doc.materials.length,old.materials.length);
  const story=readFileSync(new URL('../src/v03/story.js',import.meta.url),'utf8');
  assert.match(story,/hold\?\.\('Sit_Ride',0\)/);assert.match(story,/bench:WAGON_SEAT\.feet/);
- assert.match(readFileSync(new URL('../src/v03/wagon-model.js',import.meta.url),'utf8'),/models\/covered-wagon-seat\.glb/);
+ assert.match(readFileSync(new URL('../src/v03/wagon-model.js',import.meta.url),'utf8'),/models\/covered-wagon-seat-v2\.glb/);
 });

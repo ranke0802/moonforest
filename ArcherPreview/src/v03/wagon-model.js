@@ -12,7 +12,10 @@ import {applyMonsterToon} from '../monster-toon.js';
 // 2026-12-02 (user: the driver stood on the wagon): covered-wagon-shafts.glb with a driver's bench,
 // its side boards and a footboard added in front of the front wall (84 triangles, the wagon's own
 // atlas: a plain wood patch), built by the 2026-12-02 seat script; the wagon's shape is unchanged.
-const MODEL=new URL('./models/covered-wagon-seat.glb',import.meta.url);
+// 2026-12-08 (user: the wood inside looked smeared with the canopy's colour): -v2 gives the canopy's
+// hem roll and the flaps hanging inside the bed (269 triangles over the rails) their own vertices
+// mapped onto a clean wood patch of the same atlas. Same geometry and texture; the original stays.
+const MODEL=new URL('./models/covered-wagon-seat-v2.glb',import.meta.url);
 // Where the seated driver goes, in the root's frame (heading +Z): his feet on the footboard (y .92),
 // the bench top at 1.36, his back at the front wall (z 1.13). hips: the seated clip's hip height over
 // the feet for a 1.73 m driver (Sit_Ride, coachman.glb), scaled by the actor's height.

@@ -11,7 +11,7 @@ import {createWagonModel} from '../src/v03/wagon-model.js';
 import {HORSE_STRIDE,horseRate,HORSE_WALK_MAX} from '../src/v03/horse-gait.js';
 
 // The shipped opening wagon (with the driver's bench since 2026-12-02).
-const glb=readFileSync(new URL('../src/v03/models/covered-wagon-seat.glb',import.meta.url));
+const glb=readFileSync(new URL('../src/v03/models/covered-wagon-seat-v2.glb',import.meta.url));
 const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
 
 test('the wagon wheels: two axles cut from the body, rolling forward by the distance, nothing left after dispose',async t=>{
