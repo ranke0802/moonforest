@@ -152,6 +152,18 @@ export const PROP_VISUALS=Object.freeze({
  ]},
  'forge-shield':{label:'임시 방패',parts:[cyl(.035,.42,.42,0,0,0,'#7b5a37',null,16),cyl(.045,.1,.1,0,0,0,'#a3a7ad',null,10)]},
  'forge-armor':{label:'임시 갑옷',parts:[box(.38,.05,.3,0,0,0,'#6d5a44'),box(.12,.05,.14,-.24,0,.04,'#5d4c39'),box(.12,.05,.14,.24,0,.04,'#5d4c39')]},
+ // The witch cave's west gate (cave-gate.js, 2026-12-08), stand-ins while the cave's own iron gate leaf
+ // and hand winch (cave-09-iron-gate-leaf, cave-10-hand-winch) are not loaded. Leaf: 2.5 x 3.35 m, bottom
+ // centre at the origin, like the model; winch: 2.13 m along x.
+ 'cave-gate-leaf':{label:'철창 문짝',parts:[
+  box(.12,3.3,.14,-1.19,1.65,0,'#3d4046'),box(.12,3.3,.14,1.19,1.65,0,'#3d4046'),
+  box(2.5,.1,.12,0,.25,0,'#4a4e55'),box(2.5,.1,.12,0,1.7,0,'#4a4e55'),box(2.5,.1,.12,0,3.15,0,'#4a4e55'),
+  ...[-.85,-.51,-.17,.17,.51,.85].map(x=>box(.05,3.1,.05,x,1.6,0,'#585d66')),
+ ]},
+ 'cave-winch':{label:'권양기',parts:[
+  box(.14,1.1,.5,-.95,.55,0,'#5b3d26'),box(.14,1.1,.5,.95,.55,0,'#5b3d26'),
+  cyl(1.8,.42,.42,0,.85,0,'#6e4a2e',[0,0,HALF_TURN],12),box(.08,.08,.5,1.08,.85,.22,'#585d66'),box(.08,.32,.08,1.08,.7,.45,'#585d66'),
+ ]},
 });
 const LIGHT=[-.35,.85,-.4],LIGHT_LENGTH=Math.hypot(...LIGHT);
 function createShadedPropMaterial(scene,name){
