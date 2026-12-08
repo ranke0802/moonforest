@@ -205,6 +205,17 @@ function buildGeometry() {
 // Classify an active foe's attack into a reusable descriptor (writes into `out`, zero allocations).
 export function classifyFoeTelegraph(foe, out) {
   const b = foe?.brain;
+  // A story-driven attack (story.js, the first fight's wolf drills): the story says where the zone is.
+  // foe.storyTell = {shape,x,y,z,yaw,width,length,startOffset,radius,halfAngle,progress,danger,serial} or null.
+  const told = foe?.storyTell;
+  if (told) {
+    if (!foe.active || !b || !(b.hp > 0)) return false;
+    out.shape = told.shape; out.cx = told.x; out.cy = told.y; out.cz = told.z; out.yaw = told.yaw;
+    out.width = told.width; out.length = told.length; out.startOffset = told.startOffset;
+    out.radius = told.radius; out.halfAngle = told.halfAngle; out.progress = told.progress;
+    out.danger = told.danger; out.serial = told.serial;
+    return true;
+  }
   if (!foe?.active || foe.corpseGone || !b || !(b.hp > 0) || b.stagger > 0 || foe.kind === 'elena') return false;
   const actorPos = foe.actor?.position;
   if (!actorPos) return false;

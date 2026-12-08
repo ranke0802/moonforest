@@ -777,7 +777,7 @@ html[lang=ko] .v03-bubble-body{word-break:keep-all}
 /* A puff (the dozing "..zzZZ" at his face, play-hud puff(); 2026-12-08): small, drifts up and to the side, fades. */
 .v03-puff{position:absolute;left:0;top:0;pointer-events:none;white-space:nowrap;font-size:clamp(13px,2.1vmin,18px);font-style:italic;font-weight:700;letter-spacing:.06em;color:#f4ecd2;text-shadow:0 1px 0 #101a14,0 0 6px rgba(16,26,20,.9)}
 .v03-puff.is-on{animation:v03-puff-up var(--v03-puff-seconds,1.5s) ease-out both}
-@keyframes v03-puff-up{from{opacity:0;translate:-50% -50%;scale:.85}20%{opacity:1}to{opacity:0;translate:-20% -190%;scale:1.1}}
+@keyframes v03-puff-up{from{opacity:0;translate:-50% -50%;scale:.8}18%{opacity:1}70%{opacity:1}to{opacity:0;translate:calc(-50% + 16px) calc(-50% - 52px);scale:1.15}}
 @keyframes v03-float-up{from{opacity:0;transform:translate(-6px,6px) scale(.9)}25%{opacity:1}to{opacity:0;transform:translate(10px,-22px) scale(1.08)}}
 
 /* Map loading: the place and a tip over the art (loading-lore.js). Small blocks; only their opacity and transform move. */

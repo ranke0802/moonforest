@@ -674,6 +674,44 @@ test('quest log: defeat counts, multi-target talks in any order, reach, persiste
  for(const quest of QUESTS)for(const step of quest.steps){if(step.intro)assert.ok(DIALOGUES[step.intro]?.length,step.intro);if(step.summon)assert.ok(step.at&&step.map,step.id);}
  store.setItem('v03-story-v1','{"quest":99,"step":0,"done":[]}');assert.equal(createQuestLog({quests:QUESTS,storage:store}).load(),false);
 });
+test('first fight wolf: it stands while it waits, runs at its own pace and its root travel is cancelled (no walking on the spot)',async()=>{
+ const {Vector3}=await import('@babylonjs/core/Maths/math.vector.js');
+ const h=harness();h.finishSplash();await h.reveal();await newGame(h);await settle(40);h.battle.combat.hp=500;
+ const hint=()=>h.document.querySelector('.v03-hint').textContent;
+ for(let i=0;i<200&&!h.shell.story.sceneActive;i++)h.shell.update(.016);
+ for(let i=0;i<3000&&h.shell.story.sceneActive;i++)h.shell.update(.016);h.shell.update(.016);
+ assert.equal(h.shell.story.sceneActive,false);assert.match(hint(),/^이동/);
+ const from={...h.player.position};h.player.position={...from,x:from.x+2};h.shell.update(.016);assert.match(hint(),/^시점 돌리기/);
+ h.camera.alpha+=.5;h.shell.update(.016);assert.match(hint(),/^돌진을 회피/);
+ // A wolf with an animator: every clip the story asks for, the time in it, and where its root is then.
+ const foe=h.battle.encounters[0],plays=[];
+ const rootAt={Circle_Watch_R5:[.44,.06],Wolf_Run_R5:[0,.02],Hit_Cower_R5:[.05,-.1]};
+ foe.actor.rotation={y:0};foe.carrier={position:new Vector3(),rotationQuaternion:null,computeWorldMatrix(){}};
+ foe.brain.gait={runSourceSpeed:2.18,runSourceStart:1/30,runSourceDuration:17/30};foe.brain.modelScale=1.35;
+ foe.animator={durations:{Circle_Watch_R5:43.4,Wolf_Run_R5:.567,Wolf_Walk_R5:1.07,Hit_Cower_R5:1.27,Pin_Throat_Bite_R5:3.4},root:{position:new Vector3(),rotationQuaternion:{x:0,y:0,z:0,w:1}},
+  transition(clip,{clipTime}){plays.push({clip,at:clipTime});const [x,z]=rootAt[clip]??[0,0];this.root.position.set(x,0,z);},update(){}};
+ // The battle loop runs a held foe's story clip every frame (boss-battle.js); here the test does.
+ const tick=()=>{h.shell.update(.016);foe.storyHold?.(.016);};
+ // Turning on him and waiting: one standing frame of the prowl (all paws down), never its walk cycle.
+ for(let i=0;i<20;i++)tick();
+ assert.ok(plays.length>=20);assert.ok(plays.every(p=>p.clip==='Circle_Watch_R5'&&Math.abs(p.at-2)<=.11),'stands: '+JSON.stringify(plays.at(-1)));
+ assert.ok(Math.abs(foe.carrier.position.x+.44)<1e-6&&Math.abs(foe.carrier.position.z+.06)<1e-6,'the clip\'s root travel is cancelled, so it stands where the story put it');
+ // The charge: the gallop, at the speed it covers (7 m/s over 2.94 m/s a cycle), in the gallop keys only.
+ plays.length=0;let frames=0;while(!plays.some(p=>p.clip==='Wolf_Run_R5')&&frames++<200)tick();
+ const before={x:foe.actor.position.x,z:foe.actor.position.z},at0=plays.at(-1).at;tick();
+ const step=Math.hypot(foe.actor.position.x-before.x,foe.actor.position.z-before.z),run=plays.at(-1);
+ assert.equal(run.clip,'Wolf_Run_R5');assert.ok(Math.abs(step-7*.016)<1e-6,'7 m/s: '+step);
+ assert.ok(run.at>=1/30-1e-9&&run.at<=18/30+1e-9);
+ {let turned=run.at-at0;if(turned<0)turned+=17/30;assert.ok(Math.abs(turned-.016*7/(2.18*1.35))<1e-6,'the clip turns as fast as the ground passes: '+turned);}
+ // Cut while it waits: it flinches and gives ground, and does not strike back.
+ frames=0;while(plays.at(-1).clip!=='Circle_Watch_R5'&&frames++<200)tick();
+ const spot={x:foe.actor.position.x,z:foe.actor.position.z},far=Math.hypot(spot.x-h.player.position.x,spot.z-h.player.position.z);
+ foe.brain.hp-=20;plays.length=0;for(let i=0;i<40;i++)tick();
+ assert.ok(plays.slice(0,25).every(p=>p.clip==='Hit_Cower_R5'),'a flinch');assert.equal(plays.at(-1).clip,'Circle_Watch_R5','then it stands again');
+ assert.ok(Math.hypot(foe.actor.position.x-h.player.position.x,foe.actor.position.z-h.player.position.z)>far+.25,'it gives ground');
+ assert.ok(!plays.some(p=>p.clip==='Wolf_Walk_R5'),'no walk cycle anywhere in the drill');
+});
+
 test('story: first fight coaching, driver talk, village cast, rest effect and save title',async()=>{
  const h=harness();h.finishSplash();await h.reveal();await newGame(h);await settle(40);
  h.battle.combat.hp=500;
@@ -699,11 +737,9 @@ test('story: first fight coaching, driver talk, village cast, rest effect and sa
  // each allowing only its own action.
  assert.equal(h.shell.allows('move'),true);assert.equal(h.shell.allows('attack'),false);assert.equal(h.shell.allows('camera'),false);
  assert.equal(h.document.documentElement.dataset.v03Lock,'camera attack dodge guard potion jump');
- // The scene's order (2026-11-30): the guide line in the centre says it first, then the lesson takes the line.
- assert.equal(hud('.v03-hint-what').textContent,'마부를 지켜라');
- // 2026-12-08 (user): the movement keys show from the start, under the guide line.
- assert.equal(hud('.v03-hint-how').hidden,false);assert.equal(hud('.v03-hint-how').textContent,'W A S D');
- await new Promise(resolve=>setTimeout(resolve,2900));h.shell.update(.016);
+ // 2026-12-08 (user video): the first line on screen is the movement lesson itself, with its keys
+ // (it used to be "마부를 지켜라" over the keys for three seconds).
+ assert.equal(hud('.v03-hint-how').hidden,false);
  assert.equal(hud('.v03-hint-what').textContent,'이동');assert.equal(hud('.v03-hint-how').textContent,'W A S D','what to do and how are two lines, never one joined string');
  h.controller.state='slash';h.shell.update(.016);assert.match(hud('.v03-hint').textContent,/^이동/,'attacking early does not skip the movement lesson');
  h.controller.state='idle';const from={...h.player.position};h.player.position={...from,x:from.x+1};h.shell.update(.016);assert.match(hud('.v03-hint').textContent,/^이동/,'a single step is not enough');
@@ -713,27 +749,41 @@ test('story: first fight coaching, driver talk, village cast, rest effect and sa
  for(let i=0;i<2600;i++)h.shell.update(.016);assert.match(hud('.v03-hint').textContent,/회피/,'an ignored lesson gives way only after a long wait');
  assert.equal(h.shell.allows('dodge'),true);assert.equal(h.shell.allows('attack'),false);
 
- h.controller.state='slash';h.shell.update(.016);assert.match(hud('.v03-hint').textContent,/회피/,'only a dodge passes the dodge lesson');
- h.controller.state='dodge';h.shell.update(.016);assert.match(hud('.v03-hint').textContent,/^방어 태세/);
- // The guard has to be held: a moment of it is not enough.
- h.controller.state='idle';h.controller.guarding=true;for(let i=0;i<10;i++)h.shell.update(.016);assert.match(hud('.v03-hint').textContent,/^방어 태세/);
- for(let i=0;i<50;i++)h.shell.update(.016);h.controller.guarding=false;assert.match(hud('.v03-hint').textContent,/^연속 공격/);
+ // 2026-12-08 (user video): the wolf does what the lesson is about. It charges down a marked lane until one
+ // charge is rolled through; a roll with no charge coming does not pass the lesson.
+ const wolfAt=()=>h.battle.encounters[0].actor.position,gap=()=>Math.hypot(wolfAt().x-h.player.position.x,wolfAt().z-h.player.position.z);
+ h.controller.state='slash';h.shell.update(.016);assert.match(hud('.v03-hint').textContent,/^돌진을 회피/,'only a dodge passes the dodge lesson');
+ h.controller.state='dodge';h.shell.update(.016);assert.match(hud('.v03-hint').textContent,/^돌진을 회피/,'a roll before it charges is not the lesson');
+ h.controller.state='idle';let frames=0,told=false;
+ while(!h.battle.encounters[0].storyTell&&frames++<200)h.shell.update(.016);
+ {const tell=h.battle.encounters[0].storyTell;assert.equal(tell?.shape,2,'the charge is announced as a lane on the ground');assert.ok(tell.length>=4.6);told=true;}
+ const before={...wolfAt()};h.controller.state='dodge';frames=0;
+ while(/^돌진을 회피/.test(hud('.v03-hint').textContent)&&frames++<300)h.shell.update(.016);
+ assert.ok(told&&frames<300,'rolling through its charge passes the lesson');assert.ok(Math.hypot(wolfAt().x-before.x,wolfAt().z-before.z)>3,'it ran the lane');
+ assert.match(hud('.v03-hint').textContent,/^물기를 방어/);assert.equal(h.battle.encounters[0].storyTell,null,'no zone is left on the ground');
+ // It closes in and snaps; the lesson passes when a bite lands on the held shield, not by holding alone.
+ h.controller.state='idle';h.controller.guarding=true;for(let i=0;i<10;i++)h.shell.update(.016);assert.match(hud('.v03-hint').textContent,/^물기를 방어/);
+ frames=0;while(/^물기를 방어/.test(hud('.v03-hint').textContent)&&frames++<400)h.shell.update(.016);
+ h.controller.guarding=false;assert.ok(frames<400,'a blocked bite passes it');assert.ok(gap()<2.4,'it came to him: '+gap());assert.match(hud('.v03-hint').textContent,/^연속 공격/);
+ // From here it stands in reach and takes the blows: no zone, and it does not walk away.
+ {const spot={...wolfAt()};for(let i=0;i<120;i++)h.shell.update(.016);assert.equal(h.battle.encounters[0].storyTell,null);assert.ok(Math.hypot(wolfAt().x-spot.x,wolfAt().z-spot.z)<.01,'it stands');}
  // The chain has to reach its third hit: one swing, or the held heavy attack, is not enough.
  h.controller.state='slash';h.controller.attackIndex=1;h.shell.update(.016);assert.match(hud('.v03-hint').textContent,/^연속 공격/,'one swing does not pass the combo lesson');
  h.controller.state='judgment';h.controller.attackIndex=0;h.shell.update(.016);assert.match(hud('.v03-hint').textContent,/^연속 공격/,'the held heavy attack does not pass the combo lesson');
  h.controller.state='attack';h.controller.attackIndex=2;h.shell.update(.016);assert.match(hud('.v03-hint').textContent,/^방패 밀치기/,'two hits in a row pass it (the third hit is gone, user 2026-11-21)');
  h.controller.state='shieldPush';h.controller.attackIndex=0;h.shell.update(.016);assert.match(hud('.v03-hint').textContent,/^강공격/);
  // 2026-12-08 (user): a tap in a hold lesson says to keep the button held, for a few seconds.
- h.controller.state='slash';h.controller.attackIndex=1;h.shell.update(.016);assert.match(hud('.v03-hint').textContent,/^한 번에 안 됐어요/,'a normal attack does not pass the heavy attack lesson');
- h.controller.state='attack';h.controller.attackIndex=2;h.shell.update(.016);assert.match(hud('.v03-hint').textContent,/^한 번에 안 됐어요/,'nor does the chain\'s second hit');
+ h.controller.state='slash';h.controller.attackIndex=1;h.shell.update(.016);assert.match(hud('.v03-hint').textContent,/^꾹 누르고 있기/,'a normal attack does not pass the heavy attack lesson');
+ h.controller.state='attack';h.controller.attackIndex=2;h.shell.update(.016);assert.match(hud('.v03-hint').textContent,/^꾹 누르고 있기/,'nor does the chain\'s second hit');
  h.controller.state='judgment';h.controller.attackIndex=0;h.shell.update(.016);h.controller.state='idle';
  // The lessons done: one line stays in the middle until the wolf is down.
  assert.equal(hud('.v03-hint').hidden,false);assert.equal(hud('.v03-hint-what').textContent,'늑대를 처치하세요');
  assert.equal(h.shell.allows('attack')&&h.shell.allows('potion'),true,'free fight after the lessons');assert.equal(h.document.documentElement.dataset.v03Lock,undefined);
  // One-time tips: low health shows the potion card once, then it expires.
  assert.ok(!h.shell.inspect().story.tips.includes('guide'),'the guide light card waits for the light itself');
- // Stamina is explained as soon as the first-fight lessons are over.
- h.shell.update(.016);assert.equal(hud('.v03-tip-title').textContent,'스태미나');
+ // 2026-12-08: stamina is explained when it first runs low, not over the end of the lessons.
+ h.shell.update(.016);assert.equal(hud('.v03-tip').hidden,true,'no card beside "finish the wolf"');
+ h.controller.maxStamina=100;h.controller.stamina=20;h.shell.update(.016);assert.equal(hud('.v03-tip-title').textContent,'스태미나');h.controller.stamina=100;
  for(let i=0;i<500;i++)h.shell.update(.016);assert.equal(hud('.v03-tip').hidden,true);
  h.battle.combat.hp=200;h.shell.update(.016);
  assert.equal(hud('.v03-tip').hidden,false);assert.equal(hud('.v03-tip-title').textContent,'물약');assert.match(hud('.v03-tip-lead').textContent,/숫자 1~4/);

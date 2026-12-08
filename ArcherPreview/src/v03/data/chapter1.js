@@ -679,13 +679,17 @@ export const CHAPTER_END_NOTE='1장 끝 · 다음 이야기 · 엘레나의 일�
 // nth hit of a chain; with charged, from the held attack only).
 export const COMBAT_HINTS=Object.freeze([
  // 2026-12-08 user: two or three steps are enough (it was 8 m), and the view lesson is turning only.
- {id:'move',text:'이동',keys:'W A S D',touch:'왼쪽 아래 스틱',target:'#joystick',allow:['move'],wolf:'feed',done:{moved:1.8}},
- {id:'camera',text:'시점 돌리기',keys:'마우스 우클릭 드래그로 좌우 회전',touch:'화면 오른쪽을 좌우로 드래그',allow:['camera'],wolf:'feed',done:{camera:.3}},
- {id:'dodge',text:'늑대가 달려들면 회피',keys:'Shift 짧게',touch:'장화 버튼',target:'#dodge-button',allow:['move','camera','dodge'],wolf:'charge',done:{states:['dodge']}},
- {id:'guard',text:'방어 태세',keys:'F를 길게 누르고 있기',touch:'방패 버튼을 길게 누르고 있기',target:'#guard-button',allow:['move','camera','guard'],wolf:'snap',done:{states:['guard'],hold:.8}},
- {id:'attack',text:'연속 공격',keys:'J · 좌클릭을 이어서 두 번',touch:'검 버튼을 이어서 두 번',target:'#attack-button',allow:['move','camera','attack'],wolf:'hold',done:{states:['attack'],combo:2}},
- {id:'push',text:'방패 밀치기',keys:'F를 짧게',touch:'방패 버튼을 짧게',target:'#guard-button',allow:['move','camera','guard'],wolf:'snap',done:{states:['shieldPush']}},
- {id:'heavy',text:'강공격',keys:'J · 좌클릭을 길게 눌렀다 떼기',touch:'검 버튼을 길게 눌렀다 떼기',target:'#attack-button',allow:['move','camera','attack'],wolf:'hold',done:{states:['judgment'],charged:true}},
+ // 2026-12-08 (user video): short lines, only what matters; the first line on screen is this "이동".
+ // wolf: what the wolf does meanwhile (story.js drillWolf): feed (on the horse), charge (a marked gallop to
+ // roll through), snap (a marked bite to take on the shield), stand (stays in reach and takes the blows).
+ // done.evade / done.block: the wolf's own strike has to be rolled through / blocked with the shield held.
+ {id:'move',text:'이동',keys:'W A S D',touch:'왼쪽 스틱',target:'#joystick',allow:['move'],wolf:'feed',done:{moved:1.8}},
+ {id:'camera',text:'시점 돌리기',keys:'우클릭 드래그',touch:'화면 드래그',allow:['camera'],wolf:'feed',done:{camera:.3}},
+ {id:'dodge',text:'돌진을 회피',keys:'Shift',touch:'장화 버튼',target:'#dodge-button',allow:['move','camera','dodge'],wolf:'charge',done:{evade:true}},
+ {id:'guard',text:'물기를 방어',keys:'F 길게',touch:'방패 버튼 길게',target:'#guard-button',allow:['move','camera','guard'],wolf:'snap',done:{block:true}},
+ {id:'attack',text:'연속 공격',keys:'J · 좌클릭 2번',touch:'검 버튼 2번',target:'#attack-button',allow:['move','camera','attack'],wolf:'stand',done:{states:['attack'],combo:2}},
+ {id:'push',text:'방패 밀치기',keys:'F 짧게',touch:'방패 버튼 짧게',target:'#guard-button',allow:['move','camera','guard'],wolf:'stand',done:{states:['shieldPush']}},
+ {id:'heavy',text:'강공격',keys:'J · 좌클릭 길게',touch:'검 버튼 길게',target:'#attack-button',allow:['move','camera','attack'],wolf:'stand',done:{states:['judgment'],charged:true}},
 ]);
 
 // One-time tips, shown the first time a feature becomes relevant (per save).

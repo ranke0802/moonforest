@@ -183,7 +183,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  const settleCast=()=>Promise.allSettled([...cast.map(member=>member.visual.settled),scenery?.settled].filter(Boolean));
  // Tutorial state: sequential fight coaching and one-time tips (saved per slot).
  const TIP_KEY='v03-tips-v1',TIP_SECONDS=7.5;
- const HINT_SECONDS=40,coachState={index:0,moved:0,lastX:null,lastZ:null,alpha:null,shown:0,held:0,nudge:0,nudgeFrom:null},tips={seen:new Set(),queue:[],showing:null,left:0,step:null,engaged:false,yieldFor:0,questDoneWait:0};
+ const HINT_SECONDS=40,coachState={index:0,moved:0,lastX:null,lastZ:null,alpha:null,shown:0,held:0,nudge:0,nudgeFrom:null,evaded:false,blocked:false},tips={seen:new Set(),queue:[],showing:null,left:0,step:null,engaged:false,yieldFor:0,questDoneWait:0};
  // The quest's end card is shorter than a lesson: it says one thing (U15, 2026-11-29).
  const QUEST_DONE_SECONDS=5;
  // A queued end card holds the level-up back at most this long (a boss, a cutscene or a
@@ -1177,25 +1177,26 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  // In time order. line: index into DIALOGUES['ambush-scene'].
  const SCENE_LINES=Object.freeze([{at:SCENE.tense+.05,line:5},{at:SCENE.attack+.1,line:2},{at:SCENE.bite+.05,line:0},{at:SCENE.joltShot+.05,line:1},{at:SCENE.crash+.9,line:3},{at:SCENE.heroShot+1.1,line:4}]);
  // Nodding off: the head sinks slowly and comes up with a start, NOD seconds a nod; "z z Z" over him.
- // 2026-12-08 (user): the "..zzZZ" came once over his head and was gone too soon; he sits with his head
-// bowed, so two puffs rise at his face on every nod while the head sinks (the sleep shot holds two nods).
-const NOD=1.6,SNORES=Object.freeze([0,1].flatMap(nod=>[.12,.5].map(at=>SCENE.sleepShot+(nod+at)*NOD)));
- const heads=new WeakMap(),facePoint=new Vector3(),faceScreen=new Vector3();
- // Just in front of his face, a little to one side (side -1 / 1), on screen.
- function puffAtFace(root,text,side){
+ // 2026-12-08 (user, twice): "..zzZZ" is one floating word from his nose each time his head drops, two in
+// all (it had been a bubble over his head, then four words beside his hair).
+const NOD=1.6,SNORES=Object.freeze([0,1].map(nod=>SCENE.sleepShot+(nod+.3)*NOD));
+ const faces=new WeakMap(),facePoint=new Vector3(),faceScreen=new Vector3();
+ // A word at his face on screen: the rig's own face marker (headfront), a little up for lift > 0.
+ function puffAtFace(root,text,lift=0,seconds=1.1){
   const bscene=api.world?.scene,engine=bscene?.getEngine?.(),camera=api.world?.camera;if(!root||!engine||!camera?.globalPosition||!bscene.getTransformMatrix)return;
-  let head=heads.get(root);
-  if(head===undefined){head=root.getDescendants?.(false).find(node=>node.name==='mixamorig:Head'||node.name.endsWith(':Head'))??null;heads.set(root,head);}
-  root.computeWorldMatrix?.(true);
-  const forward=root.forward,right=root.right;
-  if(head&&!head.isDisposed?.()){head.computeWorldMatrix(true);facePoint.copyFrom(head.getAbsolutePosition());}
+  let face=faces.get(root);
+  if(face===undefined){
+   const nodes=root.getDescendants?.(false)??[];
+   face=nodes.find(node=>node.name==='headfront')??nodes.find(node=>node.name==='mixamorig:Head'||node.name.endsWith(':Head'))??null;faces.set(root,face);
+  }
+  if(face&&!face.isDisposed?.()){face.computeWorldMatrix(true);facePoint.copyFrom(face.getAbsolutePosition());}
   else{const at=root.position;facePoint.set(at.x,heightAt(at.x,at.z)+1.05,at.z);}
-  facePoint.addInPlaceFromFloats(forward.x*.22+right.x*.14*side,.02,forward.z*.22+right.z*.14*side);
+  facePoint.y+=lift;
   const eye=camera.globalPosition,look=camera.target;
   if((facePoint.x-eye.x)*(look.x-eye.x)+(facePoint.y-eye.y)*(look.y-eye.y)+(facePoint.z-eye.z)*(look.z-eye.z)<=0)return;
   Vector3.TransformCoordinatesToRef(facePoint,bscene.getTransformMatrix(),faceScreen);
   const scale=engine.getHardwareScalingLevel(),width=engine.getRenderWidth()*scale,height=engine.getRenderHeight()*scale;
-  hud.puff?.(text,(faceScreen.x*.5+.5)*width,(1-(faceScreen.y*.5+.5))*height);
+  hud.puff?.(text,(faceScreen.x*.5+.5)*width,(1-(faceScreen.y*.5+.5))*height,{seconds});
  }
  // The wagon falls to its left, away from the road side where the driver and
  // the warrior end up; the wolf comes from the right.
@@ -1365,29 +1366,52 @@ const NOD=1.6,SNORES=Object.freeze([0,1].flatMap(nod=>[.12,.5].map(at=>SCENE.sle
  // back about 0.19 of that (measured on the gray wolf's Wolf_Walk_R5 and Wolf_Run_R5 stance phases: ~0.47
  // and ~2.6 model units/s; an estimate from paw tracks, not a tuned value).
  const WOLF_WALK_SHARE=.19;
+ const wolfRunSpeed=foe=>(foe?.brain?.gait?.runSourceSpeed??2.18)*(foe?.brain?.modelScale??1.35);
  function wolfGait(foe,v){
-  const brain=foe?.brain,run=(brain?.gait?.runSourceSpeed??2.18)*(brain?.modelScale??1.35),walk=run*WOLF_WALK_SHARE;
+  const run=wolfRunSpeed(foe),walk=run*WOLF_WALK_SHARE;
   if(!(v>.05)){scene.wolfGait='watch';scene.wolfRate=1;return;}
   if(v<walk*1.7){scene.wolfGait='walk';scene.wolfRate=Math.max(.35,Math.min(1.7,v/walk));return;}
   scene.wolfGait='run';scene.wolfRate=Math.max(.35,Math.min(2.4,v/run));
  }
+ // 2026-12-08 (user video: the wolf still walked on the spot and slid). Measured on the model: its 'watch'
+ // clip (Circle_Watch_R5) is a slow prowl round a 2.1 m circle carried by the root node, and the bite clips
+ // travel with the root too. The wolf's own update cancels that root travel every frame (alignPose); the
+ // story hold did not, so a waiting wolf crept on the spot and a strike slid forward and snapped back.
+ // Now: every story gait but the opening's own two (feed, watch: their root travel is the motion) is
+ // aligned, and a wolf that waits stands ('stand': one frame of the prowl with all four paws down,
+ // swaying a little), it does not walk.
+ const WOLF_STAND=2,WOLF_FLINCH='Hit_Cower_R5';
+ const holdTurn=new Quaternion(),holdOffset=new Vector3();
  function holdWolf(foe){
   const animator=foe.animator,clips=foe.config?.animations??{};if(!animator)return;
-  let clip=null,clock=0;
+  let clip=null,clock=0,aligned=false;
   foe.storyHold=dt=>{
    // Gait chosen by updateScene from the wolf's real travel speed, so the feet
    // never walk or run on the spot.
-   const want=scene.wolfGait==='feed'?(clips.feed??'Pin_Throat_Bite_R5'):scene.wolfGait==='lunge'?(clips.lunge??'Run_Dodge_Lunge_R5'):scene.wolfGait==='snap'?(animator.durations?.[WOLF_V02_SNAP]?WOLF_V02_SNAP:clips.lunge??'Run_Dodge_Lunge_R5'):scene.wolfGait==='run'?(clips.run??'Wolf_Run_R5'):scene.wolfGait==='walk'?(clips.walk??'Wolf_Walk_R5'):(clips.watch??'Circle_Watch_R5');
-   if(want!==clip){clip=want;clock=0;}
-   clock+=dt*(scene.wolfRate??1);const length=animator.durations?.[clip]??1;
-   // The spring at the horse plays once and holds its end.
+   const gait=scene.wolfGait,watch=clips.watch??'Circle_Watch_R5';
+   const want=gait==='feed'?(clips.feed??'Pin_Throat_Bite_R5'):gait==='lunge'?(clips.lunge??'Run_Dodge_Lunge_R5'):gait==='snap'?(animator.durations?.[WOLF_V02_SNAP]?WOLF_V02_SNAP:clips.lunge??'Run_Dodge_Lunge_R5'):gait==='run'?(clips.run??'Wolf_Run_R5'):gait==='walk'?(clips.walk??'Wolf_Walk_R5'):gait==='flinch'&&animator.durations?.[WOLF_FLINCH]?WOLF_FLINCH:watch;
+   const stand=gait==='stand'||(gait==='flinch'&&want===watch),key=want+(stand?'/stand':'');
+   if(key!==clip){clip=key;clock=0;}
+   clock+=dt*(scene.wolfRate??1);const length=animator.durations?.[want]??1;
    // The run loops the gallop keys only (the glTF repeats its first frame: the brain skips it too).
-   const gait=foe.brain?.gait,loop=clip===(clips.run??'Wolf_Run_R5')&&gait?.runSourceDuration>0;
-   const at=scene.wolfGait==='lunge'||scene.wolfGait==='snap'?Math.min(clock,length-.02):loop?Math.min(length,gait.runSourceStart+clock%gait.runSourceDuration):clock%length;
-   animator.transition(clip,{clipTime:at,actionId:'story-'+clip,blendDuration:.18});animator.update(dt);
+   const run=foe.brain?.gait,loop=want===(clips.run??'Wolf_Run_R5')&&run?.runSourceDuration>0;
+   // A strike or a flinch plays once and holds its end.
+   const at=stand?WOLF_STAND+.1*Math.sin(clock*1.7):gait==='lunge'||gait==='snap'||gait==='flinch'?Math.min(clock,length-.02):loop?Math.min(length,run.runSourceStart+clock%run.runSourceDuration):clock%length;
+   animator.transition(want,{clipTime:at,actionId:'story-'+key,blendDuration:.18});animator.update(dt);
+   // The same cancel as WolfEncounter.alignPose, without the fight's procedural layers (they read the
+   // brain's state, which a held wolf does not advance).
+   const root=animator.root,q=root?.rotationQuaternion,carrier=foe.carrier;
+   if(gait!=='feed'&&gait!=='watch'&&q&&carrier?.position){
+    Quaternion.RotationYawPitchRollToRef(-Math.atan2(2*(q.w*q.y+q.x*q.z),1-2*(q.y*q.y+q.z*q.z)),0,0,holdTurn);
+    (carrier.rotationQuaternion??=Quaternion.Identity()).copyFrom(holdTurn);
+    holdOffset.set(-root.position.x,0,-root.position.z);holdOffset.rotateByQuaternionToRef(holdTurn,holdOffset);carrier.position.copyFrom(holdOffset);
+    foe.actor?.computeWorldMatrix?.(true);carrier.computeWorldMatrix?.(true);animator.ensurePoseCurrent?.();aligned=true;
+   }
+   else if(aligned){aligned=false;const carrier=foe.carrier;if(carrier){carrier.position?.set(0,0,0);carrier.rotationQuaternion?.set(0,0,0,1);}}
   };
  }
  function releaseWolf(foe){
+  if(foe)foe.storyTell=null;
   if(!foe?.storyHold)return;foe.storyHold=null;
   const brain=foe.brain;
   // It charged and stands facing the warrior: never fall back to the lying
@@ -1513,6 +1537,8 @@ const NOD=1.6,SNORES=Object.freeze([0,1].flatMap(nod=>[.12,.5].map(at=>SCENE.sle
   let shot=0;while(shot<SHOT_STARTS.length&&now>=SHOT_STARTS[shot])shot++;
   if(shot!==scene.shot){
    scene.shot=shot;
+   // A word left floating belongs to the shot it rose in (it hung over the driver's chest in the next).
+   hud.clearPuffs?.();
    // The driver's "…응?" stays with his shot.
    if(shot===3)clearBubble();
    if(shot===4){api.playSound?.('wolf_alert',{position:wolf.actor.position,volume:.7});cueCombat(true);}
@@ -1520,9 +1546,9 @@ const NOD=1.6,SNORES=Object.freeze([0,1].flatMap(nod=>[.12,.5].map(at=>SCENE.sle
    if(shot===6)scene.shake=.3;
   }
   // One-off beats inside the shots.
-  if(scene.snore<SNORES.length&&now>=SNORES[scene.snore]){if(player)puffAtFace(player,t('scene.snore'+(scene.snore%2)),scene.snore%2?1:-1);scene.snore++;}
+  if(scene.snore<SNORES.length&&now>=SNORES[scene.snore]){if(player&&shot===1)puffAtFace(player,t('scene.snore0'));scene.snore++;}
   // Jerked awake by the horse's scream (2026-12-08, user): a startled word at his face.
-  if(!scene.woke&&now>=SCENE.joltShot+.12){scene.woke=true;if(player)puffAtFace(player,t('scene.wake'),1);}
+  if(!scene.woke&&now>=SCENE.joltShot+.12){scene.woke=true;if(player)puffAtFace(player,t('scene.wake'),.16,1.3);}
   if(!scene.tensed&&now>=SCENE.tense){scene.tensed=true;scene.shake=Math.max(scene.shake,.22);}
   if(!scene.bitten&&now>=SCENE.bite){scene.bitten=true;scene.shake=Math.max(scene.shake,.4);api.playSound?.('v03_horse_whinny',{position:wolf.actor.position,volume:.9});api.playSound?.('wolf_alert',{position:wolf.actor.position,rate:1.25,volume:.6});}
   // Wagon and horse: rolling at a walk, stopping as the wolf strikes, then over.
@@ -1657,7 +1683,7 @@ const NOD=1.6,SNORES=Object.freeze([0,1].flatMap(nod=>[.12,.5].map(at=>SCENE.sle
   if(fallen.state==='thrown')fallen.time=Math.max(fallen.time,DRIVER_DOWN.throwSeconds);
   // The scene state outlives the map: drop what it borrowed (CLAUDE.md, memory review 4).
   scene.wolf=null;scene.driver=null;scene.points=null;
-  hud.setCaption(null);clearBubble();hud.clearPuffs?.();api.input.setSuspended(false);coach();hud.guide(t('scene.protect'),{keepHow:true});coachState.alpha=camera?.alpha??coachState.alpha;
+  hud.setCaption(null);clearBubble();hud.clearPuffs?.();api.input.setSuspended(false);coach();coachState.alpha=camera?.alpha??coachState.alpha;
  }
  // ----- the wagon's own collision -----
  // The map's placed wagon does not collide (its box was the rotated model's
@@ -2192,81 +2218,150 @@ const NOD=1.6,SNORES=Object.freeze([0,1].flatMap(nod=>[.12,.5].map(at=>SCENE.sle
   if(key===lockKey)return;lockKey=key;
   if(key)doc.documentElement.dataset.v03Lock=key;else delete doc.documentElement.dataset.v03Lock;
  }
- const WOLF_PLAY={charge:['lunge'],snap:['quick-bite']};
  let wolfPlay=null;
- // The dodge and shield lessons (2026-12-08, user: the wolf leapt again and again, its feet slid as it
- // charged, it hung in the air after a leap; it should strike once and go back to biting the horse).
- // Driven here like the opening scene (storyHold): it springs once from the horse, trots back and
- // tears at it, and springs again after a pause while the lesson is still not done. Its gait follows
- // its real speed and it stays on the ground; the strike is judged once, at the clip's impact.
- // reach: where the spring starts; hit: how near the warrior must be at the impact to be struck.
- const STRIKE=Object.freeze({first:.8,rest:2.6,back:2.6,
-  charge:Object.freeze({gait:'lunge',reach:2.7,hit:1.9,impact:.34,seconds:.95,surge:5.5,damage:40,push:.9}),
-  snap:Object.freeze({gait:'snap',reach:1.5,hit:1.55,impact:.33,seconds:.8,surge:1.4,damage:30,push:.6})});
- const strike={foe:null,kind:null,phase:'feed',time:0,rested:false,struck:false};
- function wolfStep(foe,tx,tz,speed,dt,face=true){
-  const actor=foe.actor,P=actor.position,dx=tx-P.x,dz=tz-P.z,dist=Math.hypot(dx,dz),step=Math.min(dist,speed*dt);
-  if(dist>1e-6){P.x+=dx/dist*step;P.z+=dz/dist*step;if(face&&actor.rotation)actor.rotation.y=Math.atan2(dx,dz);}
-  P.y=heightAt(P.x,P.z);
-  wolfGait(foe,dt>0?step/dt:0);
-  return dist;
+ // The first fight's wolf does what the lesson in hand is about, and nothing else (2026-12-08, user video:
+ // it trotted back to the horse after a dodge, snapped during the attack lessons, walked on the spot).
+ //  feed   (move, camera): busy with the horse.
+ //  charge (dodge): a marked lane, then a gallop along it and past; again after a breath until one is dodged.
+ //  snap   (guard): close in, a marked bite; again until one is blocked on the raised shield.
+ //  stand  (attack, shove, heavy): stays within reach, facing him, and takes it: it flinches and gives ground.
+ // It never returns to the horse once it has turned on him. Driven here like the opening scene (storyHold),
+ // every clip at the speed it really moves (wolfGait) and standing when it waits; its warnings are the same
+ // ground zones the real attacks draw (attack-telegraph-fx.js storyTell). Once the lessons end it is let go.
+ const DRILL=Object.freeze({turn:.5,breath:.6,rest:1.3,flinch:.5,near:1.65,far:2.3,
+  charge:Object.freeze({ready:.85,speed:7,past:2.6,min:4.6,max:10.5,half:.95,damage:40,push:.9}),
+  snap:Object.freeze({ready:.55,impact:.33,seconds:.8,surge:1.2,reach:2,cone:.75,damage:30,push:.6})});
+ const strike={foe:null,play:null,phase:'feed',time:0,wait:0,serial:0,hp:0,yaw:0,dx:0,dz:0,sx:0,sz:0,left:0,along:0,dodged:false,hit:false,judged:false,slide:0};
+ const wolfTell={shape:2,x:0,y:0,z:0,yaw:0,width:0,length:0,startOffset:0,radius:0,halfAngle:0,progress:0,danger:1,serial:0},wolfSpot={x:0,z:0};
+ const wolfFree=(foe,x,z)=>{const nav=api.world?.navigation;if(!nav?.free)return true;wolfSpot.x=x;wolfSpot.z=z;return nav.free(wolfSpot,foe.radius??.5);};
+ // One step of dist metres along (ux, uz); false when the way is shut (the wreck, a fence).
+ function wolfMove(foe,ux,uz,dist){
+  const P=foe.actor.position,x=P.x+ux*dist,z=P.z+uz*dist;if(!wolfFree(foe,x,z))return false;
+  P.x=x;P.z=z;P.y=heightAt(x,z);return true;
  }
- function lessonStrike(foe,kind,dt){
-  const actor=foe.actor,player=api.getPlayer?.(),home=feedSpot();
-  if(!actor?.position||!player?.position||!home){if(foe.storyHold)releaseWolf(foe);return;}
-  // Taken over from its own fight (a reload, or an earlier lesson let it go): it goes back first.
-  if(strike.foe!==foe||!foe.storyHold){if(!foe.storyHold)holdWolf(foe);strike.foe=foe;strike.phase=Math.hypot(actor.position.x-home.x,actor.position.z-home.z)<.3?'feed':'back';strike.time=0;}
-  if(strike.kind!==kind){strike.kind=kind;strike.rested=false;}
-  const spec=STRIKE[kind],P=actor.position,W=player.position;strike.time+=dt;
-  if(strike.phase==='feed'){
-   scene.wolfGait='feed';scene.wolfRate=1;P.y=heightAt(P.x,P.z);
-   if(actor.rotation)actor.rotation.y=Math.atan2(biteAt.x-P.x,biteAt.z-P.z);
-   if(strike.time>=(strike.rested?STRIKE.rest:STRIKE.first)){strike.phase='go';strike.time=0;api.playSound?.('wolf_alert',{position:P,volume:.7});}
+ function wolfFace(actor,tx,tz,dt,rate=7){
+  if(!actor.rotation)return;
+  let turn=Math.atan2(tx-actor.position.x,tz-actor.position.z)-actor.rotation.y;turn=Math.atan2(Math.sin(turn),Math.cos(turn));
+  const step=rate*dt;actor.rotation.y+=Math.abs(turn)<=step?turn:Math.sign(turn)*step;
+ }
+ const wolfRest=(foe,wait)=>{strike.phase='rest';strike.time=0;strike.wait=wait;foe.storyTell=null;};
+ // hurt: it lost health since the last frame (his shove or his sword).
+ function drillWolf(foe,play,dt,hurt){
+  const actor=foe.actor,player=api.getPlayer?.();
+  if(!actor?.position||!player?.position){if(foe.storyHold)releaseWolf(foe);return;}
+  // Taken over from its own fight (a reload, or it was let go): held again; a new wolf starts the drill afresh.
+  if(strike.foe!==foe){strike.foe=foe;strike.play=null;}
+  if(!foe.storyHold)holdWolf(foe);
+  const P=actor.position,W=player.position,controller=api.getController?.(),state=controller?.guarding?'guard':controller?.state;
+  if(strike.play!==play){
+   // Off the horse it turns on him with a snarl; between two drills it only takes a breath.
+   const turned=strike.play===null||strike.play==='feed';strike.play=play;wolfRest(foe,turned?DRILL.turn:DRILL.breath);
+   if(turned)api.playSound?.('wolf_alert',{position:P,volume:.7});
+  }
+  // coach() looks twice a frame (the second time with no time passed, to unlock at once): nothing moves then.
+  if(!(dt>0))return;
+  strike.time+=dt;P.y=heightAt(P.x,P.z);scene.wolfRate=1;
+  const gapX=W.x-P.x,gapZ=W.z-P.z,dist=Math.hypot(gapX,gapZ);
+  if(hurt&&strike.phase!=='charge'){
+   // Shoved or cut: it flinches and gives ground (further for the shove and the heavy blow).
+   strike.phase='flinch';strike.time=0;foe.storyTell=null;
+   strike.slide=controller?.state==='shieldPush'?1.1:controller?.state==='judgment'?1.6:.3;
+  }
+  if(strike.phase==='flinch'){
+   scene.wolfGait='flinch';const k=Math.max(0,1-strike.time/DRILL.flinch);
+   if(dist>1e-3&&k>0&&!wolfMove(foe,-gapX/dist,-gapZ/dist,strike.slide*2/DRILL.flinch*k*dt))strike.slide=0;
+   if(strike.time>=DRILL.flinch)wolfRest(foe,DRILL.breath);
    return;
   }
-  if(strike.phase==='go'){
-   const bal=foe.brain?.balance??NO_FIELDS,dist=Math.hypot(W.x-P.x,W.z-P.z);
-   if(dist<=spec.reach){strike.phase='hit';strike.time=0;strike.struck=false;scene.wolfGait=spec.gait;scene.wolfRate=1;return;}
-   wolfStep(foe,W.x,W.z,kind==='charge'?(bal.runSpeed??4.2):(bal.runSpeed??4.2)*.6,dt);return;
+  if(strike.phase==='close'){
+   // In to arm's length at the run's own pace; it stops there.
+   const speed=wolfRunSpeed(foe);
+   if(dist<=DRILL.near||!wolfMove(foe,gapX/dist,gapZ/dist,Math.min(dist-DRILL.near+.05,speed*dt))){wolfRest(foe,.2);scene.wolfGait='stand';return;}
+   wolfFace(actor,W.x,W.z,dt,12);wolfGait(foe,speed);return;
   }
-  if(strike.phase==='hit'){
-   // The spring carries it forward until the impact, then it lands where it is.
-   if(strike.time<spec.impact&&actor.rotation){const yaw=actor.rotation.y,k=spec.surge*(1-strike.time/spec.impact)*dt;P.x+=Math.sin(yaw)*k;P.z+=Math.cos(yaw)*k;}
-   P.y=heightAt(P.x,P.z);scene.wolfGait=spec.gait;scene.wolfRate=1;
-   if(!strike.struck&&strike.time>=spec.impact){
-    strike.struck=true;
-    const controller=api.getController?.(),state=controller?.state,dist=Math.hypot(W.x-P.x,W.z-P.z);
-    if(dist<=spec.hit&&foe.brain?.hp>0){
+  if(strike.phase==='ready'){
+   scene.wolfGait='stand';
+   const spec=DRILL[play];wolfTell.progress=Math.max(.04,Math.min(1,strike.time/spec.ready));
+   if(strike.time<spec.ready)return;
+   strike.phase=play==='charge'?'charge':'bite';strike.time=0;strike.dodged=false;strike.hit=false;strike.judged=false;strike.along=0;strike.sx=P.x;strike.sz=P.z;
+   if(play==='charge')api.playSound?.('wolf_alert',{position:P,volume:.6,rate:1.25});
+   return;
+  }
+  if(strike.phase==='charge'){
+   // Along the marked lane and past him: struck if he stands in it as it passes, not if he rolls.
+   const C=DRILL.charge,step=Math.min(strike.left,C.speed*dt);
+   wolfTell.progress=.96;strike.dodged||=state==='dodge';
+   const moved=step>0&&wolfMove(foe,strike.dx,strike.dz,step);if(moved){strike.left-=step;strike.along+=step;}
+   wolfGait(foe,C.speed);
+   const ahead=(W.x-strike.sx)*strike.dx+(W.z-strike.sz)*strike.dz;
+   if(!strike.judged&&strike.along>=ahead-.35){
+    strike.judged=true;
+    const aside=Math.abs((W.x-strike.sx)*strike.dz-(W.z-strike.sz)*strike.dx);
+    if(aside<=C.half&&ahead>-.5&&foe.brain?.hp>0){
      foe.player??=player;
-     const at=W.clone?W.clone():W;
-     if(state==='dodge')foe.onDamage?.(at,'Dodge',false,'evade');
-     else if(kind==='snap'&&(controller?.guarding||state==='shieldPush'))foe.onDamage?.(at,'BLOCK',false,'block');
-     else foe.hitPlayer?.(spec.damage,P,{push:spec.push});
+     if(state==='dodge')foe.onDamage?.(W.clone?W.clone():W,'Dodge',false,'evade');
+     else{strike.hit=true;foe.hitPlayer?.(C.damage,P,{push:C.push});}
     }
    }
-   if(strike.time>=spec.seconds){strike.phase='back';strike.time=0;}
+   if(!moved||strike.left<=0){
+    if(!strike.judged)strike.judged=true;
+    if(!strike.hit&&strike.dodged)coachState.evaded=true;
+    wolfRest(foe,DRILL.rest);
+   }
    return;
   }
-  // back: trots to the horse, slowing to a walk for the last metre, then tears at it again.
-  const left=Math.hypot(home.x-P.x,home.z-P.z);
-  if(left<.12){P.x=home.x;P.z=home.z;strike.phase='feed';strike.time=0;strike.rested=true;return;}
-  wolfStep(foe,home.x,home.z,left>1.2?STRIKE.back:Math.max(.5,STRIKE.back*left/1.2),dt);
+  if(strike.phase==='bite'){
+   const S=DRILL.snap;scene.wolfGait='snap';
+   if(strike.time<S.impact){const yaw=actor.rotation?.y??strike.yaw;wolfMove(foe,Math.sin(yaw),Math.cos(yaw),S.surge*(1-strike.time/S.impact)*dt);}
+   if(!strike.judged&&strike.time>=S.impact){
+    strike.judged=true;foe.storyTell=null;
+    let off=Math.atan2(gapX,gapZ)-(actor.rotation?.y??strike.yaw);off=Math.abs(Math.atan2(Math.sin(off),Math.cos(off)));
+    if(dist<=S.reach&&off<=S.cone+.2&&foe.brain?.hp>0){
+     foe.player??=player;const at=W.clone?W.clone():W;
+     if(state==='dodge')foe.onDamage?.(at,'Dodge',false,'evade');
+     else if(state==='guard'||state==='shieldPush'){foe.onDamage?.(at,'BLOCK',false,'block');api.playSound?.('block',{position:W,volume:.8});if(state==='guard')coachState.blocked=true;}
+     else foe.hitPlayer?.(S.damage,P,{push:S.push});
+    }
+   }
+   if(strike.time>=S.seconds)wolfRest(foe,DRILL.rest);
+   return;
+  }
+  // rest: it stands and watches him, turning as he moves.
+  scene.wolfGait='stand';wolfFace(actor,W.x,W.z,dt);
+  if(play==='stand'){if(dist>DRILL.far){strike.phase='close';strike.time=0;}return;}
+  if(strike.time<strike.wait)return;
+  if(play==='snap'&&dist>DRILL.near+.1){strike.phase='close';strike.time=0;return;}
+  // The warning is laid where the strike will go and stays there (the zone does not follow him).
+  if(actor.rotation&&dist>1e-3)actor.rotation.y=Math.atan2(gapX,gapZ);
+  strike.phase='ready';strike.time=0;const yaw=actor.rotation?.y??Math.atan2(gapX,gapZ);strike.yaw=yaw;
+  wolfTell.x=P.x;wolfTell.y=P.y;wolfTell.z=P.z;wolfTell.yaw=yaw;wolfTell.progress=.04;wolfTell.serial=++strike.serial;
+  if(play==='charge'){
+   const C=DRILL.charge,length=Math.max(C.min,Math.min(C.max,dist+C.past));
+   strike.dx=Math.sin(yaw);strike.dz=Math.cos(yaw);strike.left=length;
+   wolfTell.shape=2;wolfTell.width=Math.max(1.35,(foe.radius??.65)*2.15+.55);wolfTell.length=length;wolfTell.startOffset=-.2;wolfTell.radius=length;wolfTell.halfAngle=0;wolfTell.danger=1;
+  }else{
+   const S=DRILL.snap;
+   wolfTell.shape=1;wolfTell.radius=S.reach;wolfTell.width=S.reach*2;wolfTell.length=S.reach;wolfTell.startOffset=0;wolfTell.halfAngle=S.cone;wolfTell.danger=0;
+  }
+  foe.storyTell=wolfTell;
  }
  function directWolf(dt=0){
   const lesson=lessonActive()?content.COMBAT_HINTS[coachState.index]:null,play=scene.active?'hold':lesson?.wolf??null;
   for(const foe of api.battle.encounters??[]){
    const brain=foe.brain;if(!foe.active||!brain||!(brain.hp>0))continue;
+   const hurt=strike.foe===foe&&brain.hp<strike.hp-.01;
    if(play){
     // Nobody dies mid-lesson: the wolf keeps a third of its health, the player too.
     brain.hp=Math.max(brain.hp,brain.maxHp*.35);
     const combat=api.battle.combat;if(combat&&combat.hp<combat.maxHp*.35)combat.hp=combat.maxHp*.35;
    }
    // Busy with the horse for the first lessons; it turns on the warrior after.
-   if(play==='feed'){if(!foe.storyHold&&!scene.active)feedWolf(foe);}
-   else if((play==='charge'||play==='snap')&&!scene.active)lessonStrike(foe,play,dt);
-   else if(foe.storyHold&&!scene.active){strike.foe=null;releaseWolf(foe);api.playSound?.('wolf_alert',{position:foe.actor?.position,volume:.7});}
+   if(play==='feed'){if(!foe.storyHold&&!scene.active)feedWolf(foe);strike.foe=foe;strike.play='feed';strike.phase='feed';}
+   else if((play==='charge'||play==='snap'||play==='stand')&&!scene.active)drillWolf(foe,play,dt,hurt);
+   else if(!scene.active&&(foe.storyHold||foe.storyTell)){strike.foe=null;strike.play=null;releaseWolf(foe);api.playSound?.('wolf_alert',{position:foe.actor?.position,volume:.7});}
+   if(strike.foe===foe)strike.hp=brain.hp;
    if(play==='hold'&&brain.mode!=='attack'&&brain.mode!=='down'&&brain.mode!=='recover'){brain.behavior='observe';brain.observation=Math.max(brain.observation??0,.6);}
-   if(play!==wolfPlay)brain.configureAttacks?.(WOLF_PLAY[play]?{custom:true,sequence:WOLF_PLAY[play]}:{});
+   if(play!==wolfPlay)brain.configureAttacks?.({});
   }
   wolfPlay=play;
  }
@@ -2292,9 +2387,10 @@ const NOD=1.6,SNORES=Object.freeze([0,1].flatMap(nod=>[.12,.5].map(at=>SCENE.sle
    const chained=controller?.attackIndex??0,acting=done.states?done.states.includes(stateName)&&(!done.combo||chained>=done.combo)&&(!done.charged||chained===0):false;
    // hold: the action kept up for that long in all (the guard stance).
    if(done.hold){if(acting)coachState.held+=dt;}
-   const finished=coachState.shown>=HINT_SECONDS||(done.moved!==undefined?coachState.moved>=done.moved:done.camera!==undefined?Math.abs((camera?.alpha??0)-(coachState.alpha??0))>=done.camera:done.hold?coachState.held>=done.hold:acting);
+   // evade / block: the wolf's own strike was rolled through or taken on the raised shield (drillWolf).
+   const finished=coachState.shown>=HINT_SECONDS||(done.moved!==undefined?coachState.moved>=done.moved:done.camera!==undefined?Math.abs((camera?.alpha??0)-(coachState.alpha??0))>=done.camera:done.evade?coachState.evaded:done.block?coachState.blocked:done.hold?coachState.held>=done.hold:acting);
    if(!finished)break;
-   coachState.shown=0;coachState.moved=0;coachState.held=0;coachState.nudge=0;coachState.alpha=camera?.alpha??null;
+   coachState.shown=0;coachState.moved=0;coachState.held=0;coachState.nudge=0;coachState.evaded=false;coachState.blocked=false;coachState.alpha=camera?.alpha??null;
   }
   // Lessons finished this frame unlock at once.
   showLocks();directWolf();
@@ -2302,7 +2398,7 @@ const NOD=1.6,SNORES=Object.freeze([0,1].flatMap(nod=>[.12,.5].map(at=>SCENE.sle
   const hint=hints[coachState.index];
   // A hold lesson answered with a tap (2026-12-08, user: the guard and heavy lessons kept getting
   // a shield shove or a plain swing): say to keep the button held, for a few seconds.
-  const tapped=hint?.done.hold?stateName==='shieldPush':hint?.done.charged?(stateName==='attack'||stateName==='slash')&&(controller?.attackIndex??0)>0:false;
+  const tapped=hint?.done.hold||hint?.done.block?stateName==='shieldPush':hint?.done.charged?(stateName==='attack'||stateName==='slash')&&(controller?.attackIndex??0)>0:false;
   if(tapped&&coachState.nudgeFrom!==stateName)coachState.nudge=3;
   coachState.nudgeFrom=tapped?stateName:null;coachState.nudge=Math.max(0,coachState.nudge-dt);
   if(hint)hud.setHint(coachState.nudge>0?t('hint.holdLonger'):hint.text,touch?hint.touch:hint.keys);else hud.setHint(finishLine??=t('hint.finishWolf'));
@@ -2319,12 +2415,12 @@ const NOD=1.6,SNORES=Object.freeze([0,1].flatMap(nod=>[.12,.5].map(at=>SCENE.sle
   if(near)trigger('near-npc');
   const combat=api.battle.combat;
   if(combat&&combat.maxHp>0&&combat.hp>0&&combat.hp/combat.maxHp<.6)trigger('low-hp');
-  // Stamina: explained the first time it runs low, or as soon as the
-  // first-fight lessons are over (attacks and dodges have used it by then).
+  // Stamina: explained the first time it runs low (2026-12-08: no longer at the end of the first-fight
+  // lessons, where it opened beside "finish the wolf" in the middle of the fight).
   if(tips.seen.has('stamina'))return;
   const controller=api.getController?.(),max=controller?.maxStamina;
   const low=max>0&&Number.isFinite(controller.stamina)&&controller.stamina<max*.3;
-  if(low||quest?.id==='M00'&&step?.id==='fight'&&coachState.index>=(content.COMBAT_HINTS?.length??0))trigger('low-stamina');
+  if(low)trigger('low-stamina');
  }
  const onKey=event=>{
   if(event.code!=='KeyE'||event.repeat||event.defaultPrevented||!started||dialogue.open)return;
@@ -2440,7 +2536,7 @@ const NOD=1.6,SNORES=Object.freeze([0,1].flatMap(nod=>[.12,.5].map(at=>SCENE.sle
    api.onTownEvent?.(event=>errandEvent(event));
    // A new game opens on the wolf at the wagon (once the cast is placed).
    scene.pending=fresh===true&&log.quest()?.id==='M00';scene.pendingFor=0;
-   started=true;mapId=null;warmStoryVisuals();warmLoot();Object.assign(coachState,{index:0,moved:0,lastX:null,lastZ:null,alpha:null,shown:0,held:0});
+   started=true;mapId=null;warmStoryVisuals();warmLoot();Object.assign(coachState,{index:0,moved:0,lastX:null,lastZ:null,alpha:null,shown:0,held:0,evaded:false,blocked:false});strike.foe=null;strike.play=null;
    rewardNotices.length=0;tips.queue.length=0;tips.showing=null;tips.step=null;hud.setTip(null);loadTips();if(fresh&&!replay){tips.seen.clear();try{save.journey.removeItem(TIP_KEY);}catch{/* optional */}}
    refresh();
    const quest=log.quest();if(quest)save.touch({title:quest.title,titleKey:quest.id});
