@@ -29,7 +29,7 @@ test('Korean is the source: params, particles, fallbacks',()=>{
  setPack('ko',ko);
  assert.equal(t('confirm.overwrite',{slot:2}),'2번 기록을 지우고 새로 시작합니다. 되돌릴 수 없습니다.');
  assert.equal(t('prompt.talkQuest',{name:'여관 주인'}),'여관 주인과 이야기하기');assert.equal(t('prompt.talkQuest',{name:'마부'}),'마부와 이야기하기');
- assert.equal(t('no.such.key'),'no.such.key');assert.equal(tr('검 공격'),'검 공격');assert.equal(speaker('마부'),'마부');
+ assert.equal(t('no.such.key'),'no.such.key');assert.equal(tr('검 공격'),'검 공격');assert.equal(speaker('마부'),'군타','the driver is shown by his name (2026-12-08)');assert.equal(speaker('대장장이'),'대장장이');
 });
 test('a language pack translates story, ui and shared-game text in place',async()=>{
  const pack=(await import('../src/v03/locales/en.js')).default;setPack('en',pack);

@@ -102,7 +102,8 @@ test('chapter one errands can be offered, done and handed in with the game as it
    if(step.type==='defeat'&&step.kind)assert.ok(campKinds.has(step.kind)||step.kind==='wolf'&&step.map==='great-plains',step.kind+' lives in a chapter camp');
   }
   // Errands that need materials give the first ones (give:<item>:<n>).
-  if(errand.steps.some(step=>step.type==='town'&&step.action==='craft'))assert.ok(DIALOGUES[errand.offer].some(line=>line.effects?.some(e=>e.startsWith('give:moon-herb'))));
+  // A potion's herbs, or the scrap for a blade (Gunta's fang errand, 2026-12-08).
+  for(const step of errand.steps)if(step.type==='town'&&step.action==='craft')assert.ok(DIALOGUES[errand.offer].some(line=>line.effects?.some(e=>e.startsWith(step.item==='potion'?'give:moon-herb':'give:iron-scrap'))),errand.id);
   if(errand.steps.some(step=>step.type==='town'&&step.action==='forge'))assert.ok(DIALOGUES[errand.offer].some(line=>line.effects?.some(e=>e.startsWith('give:iron-scrap'))));
  }
  for(const npc of NPCS){assert.ok(npc.clue||DIALOGUES[npc.idle]?.length,npc.id+' idle');if(npc.greet)assert.ok(DIALOGUES[npc.greet]?.length,npc.id+' greet');}

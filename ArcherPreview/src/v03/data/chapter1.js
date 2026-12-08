@@ -514,6 +514,19 @@ export const DIALOGUES=Object.freeze({
   {who:'나',text:'(요아힘의 죽음, 사라진 성녀, 할리안의 검… 모든 실마리가 그 마녀를 가리켜. 확인해야 해.)'},
   {who:'나',text:'금방 돌아올게. 여기서 기다려.'},
  ],
+ // The alpha's fang (2026-12-08, user: Gunta sends the hero to the smith with it; a legendary sword).
+ 'driver-fang':[
+  {who:'마부',text:'그 우두머리 놈 송곳니, 아직 갖고 있지? 버리지 말거라.'},
+  {who:'마부',text:'대장장이한테 가져가 보렴. 그만한 송곳니면 이 근방에 둘도 없는 검이 나올 게다. 고철 두 개는 내가 보태마.',effects:['give:iron-scrap:2']},
+  {who:'나',text:'(망치질이 잘 되면 전설이라 부를 만한 검이 되겠지.)'},
+ ],
+ 'driver-fang-wait':[
+  {who:'마부',text:'송곳니는 대장장이한테. 망치질 한 번 한 번에 정성을 들여야 한다더구나.'},
+ ],
+ 'driver-fang-done':[
+  {who:'마부',text:'허어, 이게 그 송곳니로 만든 검이냐? 날이 살아 있는 것 같구나.'},
+  {who:'마부',text:'이 길을 다시 다닐 수 있게 된 건 다 네 덕이다. 이것도 받아 두거라.'},
+ ],
  'driver-alpha-wait':[
   {who:'마부',text:'우두머리 늑대는 초원 한가운데를 돌아다닌다. 무리째 덤비니 조심하거라.'},
  ],
@@ -628,6 +641,11 @@ export const ERRANDS=Object.freeze([
  {id:'M06',giver:'driver',after:'M04',afterStep:'M04/bear',special:true,goldSource:'v03-quest-M06',reward:{gold:250},title:'우두머리 늑대',offer:'driver-alpha',wait:'driver-alpha-wait',done:'driver-alpha-done',steps:[
   {id:'alpha',text:'초원 한가운데의 우두머리 늑대 쓰러뜨리기',type:'defeat',kind:'wolf',actor:'alpha-wolf.r8',count:1,map:'great-plains',at:{x:29,z:37,radius:28}},
   {id:'report',text:'마부에게 알리기',type:'talk',targets:['driver'],turnIn:true},
+ ]},
+ // Gunta's fang errand (2026-12-08, user): after the alpha, its fang becomes the legendary sword at the smith's.
+ {id:'S08',giver:'driver',after:'M04',afterErrand:'M06',reward:{gold:80},title:'우두머리의 송곳니',offer:'driver-fang',wait:'driver-fang-wait',done:'driver-fang-done',steps:[
+  {id:'blade',text:'대장장이에게 우두머리 송곳니로 검 만들기',type:'town',action:'craft',item:'alpha-fang-blade'},
+  {id:'report',text:'군타에게 검 보여 주기',type:'talk',targets:['driver'],turnIn:true},
  ]},
  // Jeffrey's defense errand (2026-11-27, user; 2026-12-04: unlocks after M11 herbalist+chief talks).
  // Ten stronger stages at the palisade, each started by talking to him; a lost stage goes back to before that talk (defense-waves.js).
