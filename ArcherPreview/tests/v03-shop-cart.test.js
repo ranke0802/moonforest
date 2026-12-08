@@ -152,10 +152,16 @@ test('the three tabs share the pattern: selling pays for the picked stacks, maki
   assert.equal(s.more('alpha-fang-blade').disabled,true,'no alpha fang in the bag');
   s.more('wolf-blade').click();s.more('hunter-knife').click();
   assert.equal(s.sum(),'합계 '+(recipe.gold+RECIPES.smith['hunter-knife'].gold)+' G');
-  const gold=s.economy.gold;s.act().click();
+  // Gear goes to the bench one piece at a time (2026-12-08): five strikes each, the rest stays in the cart.
+  const win=s.dialog.ownerDocument.defaultView;win.requestAnimationFrame=()=>1;win.cancelAnimationFrame=()=>{};
+  const later=win.setTimeout;win.setTimeout=(fn,ms)=>{if(ms===560){fn();return 0;}return later?.(fn,ms)??0;};
+  const hammer=()=>{for(let i=0;i<5;i++)s.dialog.querySelector('.mf-bench').dispatchEvent(new win.Event('pointerdown',{bubbles:true}));[...s.dialog.querySelectorAll('header button')].find(b=>b.textContent===t('panel.back')).click();};
+  const gold=s.economy.gold;s.act().click();hammer();
+  assert.equal(s.count('hunter-knife'),'1','the knife waits in the cart');s.act().click();hammer();
   assert.equal(s.economy.gold,gold-recipe.gold-RECIPES.smith['hunter-knife'].gold);
   assert.deepEqual(['wolf-blade','hunter-knife','wolf-fang','iron-scrap','boar-tusk'].map(id=>s.economy.state.bag[id]??0),[1,1,2,2,0]);
-  assert.equal(s.receipt(),'만들었습니다 · '+itemName('wolf-blade')+' ×1, '+itemName('hunter-knife')+' ×1');
+  assert.ok(s.economy.gear('wolf-blade').quality&&s.economy.gear('hunter-knife').quality,'each has a quality');
+  assert.match(s.receipt(),new RegExp('^만들었습니다 · .*'+itemName('hunter-knife')+' ×1'));
   // The economy makes a cart whole or not at all.
   assert.equal(s.economy.craftAll('smith',{'wolf-blade':1,'hunter-knife':1}),null,'no tusk left for the knife');
   assert.equal(s.economy.state.bag['wolf-fang'],2,'the blade\'s fangs were not taken');
