@@ -48,7 +48,7 @@ test('the innkeeper asks first: one greeting over talk / rest / leave; opening t
   await v.open();
   assert.equal(v.story.dialogueOpen,true);assert.equal(v.menuUp(),true);
   assert.deepEqual(v.entries().map(node=>node.textContent),['대화하기','숙박','대화 종료']);
-  assert.equal(v.$('.v03-dialogue-who').textContent,'여관 주인');
+  assert.equal(v.$('.v03-dialogue-who').textContent,'밀로나','the innkeeper is shown by her name (2026-12-08)');
   assert.equal(v.$('.v03-sr-only').textContent,DIALOGUES['inn-menu'][0].text);
   assert.deepEqual(v.rests,[]);
   // 대화하기: his idle line (which used to rest) only talks, then the choices again.

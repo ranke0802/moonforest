@@ -2152,7 +2152,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   const hint=hints[coachState.index];
   // A hold lesson answered with a tap (2026-12-08, user: the guard and heavy lessons kept getting
   // a shield shove or a plain swing): say to keep the button held, for a few seconds.
-  const tapped=hint?.done.hold?stateName==='shieldPush':hint?.done.charged?stateName==='attack'&&(controller?.attackIndex??0)>0:false;
+  const tapped=hint?.done.hold?stateName==='shieldPush':hint?.done.charged?(stateName==='attack'||stateName==='slash')&&(controller?.attackIndex??0)>0:false;
   if(tapped&&coachState.nudgeFrom!==stateName)coachState.nudge=3;
   coachState.nudgeFrom=tapped?stateName:null;coachState.nudge=Math.max(0,coachState.nudge-dt);
   if(hint)hud.setHint(coachState.nudge>0?t('hint.holdLonger'):hint.text,touch?hint.touch:hint.keys);else hud.setHint(finishLine??=t('hint.finishWolf'));

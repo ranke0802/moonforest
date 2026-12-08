@@ -700,12 +700,15 @@ test('story: first fight coaching, driver talk, village cast, rest effect and sa
  assert.equal(h.shell.allows('move'),true);assert.equal(h.shell.allows('attack'),false);assert.equal(h.shell.allows('camera'),false);
  assert.equal(h.document.documentElement.dataset.v03Lock,'camera attack dodge guard potion jump');
  // The scene's order (2026-11-30): the guide line in the centre says it first, then the lesson takes the line.
- assert.equal(hud('.v03-hint-what').textContent,'마부를 지켜라');assert.equal(hud('.v03-hint-how').hidden,true);
+ assert.equal(hud('.v03-hint-what').textContent,'마부를 지켜라');
+ // 2026-12-08 (user): the movement keys show from the start, under the guide line.
+ assert.equal(hud('.v03-hint-how').hidden,false);assert.equal(hud('.v03-hint-how').textContent,'W A S D');
  await new Promise(resolve=>setTimeout(resolve,2900));h.shell.update(.016);
  assert.equal(hud('.v03-hint-what').textContent,'이동');assert.equal(hud('.v03-hint-how').textContent,'W A S D','what to do and how are two lines, never one joined string');
  h.controller.state='slash';h.shell.update(.016);assert.match(hud('.v03-hint').textContent,/^이동/,'attacking early does not skip the movement lesson');
- h.controller.state='idle';const from={...h.player.position};h.player.position={...from,x:from.x+2};h.shell.update(.016);assert.match(hud('.v03-hint').textContent,/^이동/,'a couple of steps are not enough: the walk lasts eight metres');
- h.player.position={...from,x:from.x+9};h.shell.update(.016);assert.match(hud('.v03-hint').textContent,/^시점 돌리기/);
+ h.controller.state='idle';const from={...h.player.position};h.player.position={...from,x:from.x+1};h.shell.update(.016);assert.match(hud('.v03-hint').textContent,/^이동/,'a single step is not enough');
+ // 2026-12-08 (user): two or three steps finish the movement lesson (1.8 m).
+ h.player.position={...from,x:from.x+2};h.shell.update(.016);assert.match(hud('.v03-hint').textContent,/^시점 돌리기/);
  assert.equal(h.shell.allows('camera'),true);assert.equal(h.shell.allows('move'),false);
  for(let i=0;i<2600;i++)h.shell.update(.016);assert.match(hud('.v03-hint').textContent,/회피/,'an ignored lesson gives way only after a long wait');
  assert.equal(h.shell.allows('dodge'),true);assert.equal(h.shell.allows('attack'),false);
@@ -720,8 +723,9 @@ test('story: first fight coaching, driver talk, village cast, rest effect and sa
  h.controller.state='judgment';h.controller.attackIndex=0;h.shell.update(.016);assert.match(hud('.v03-hint').textContent,/^연속 공격/,'the held heavy attack does not pass the combo lesson');
  h.controller.state='attack';h.controller.attackIndex=2;h.shell.update(.016);assert.match(hud('.v03-hint').textContent,/^방패 밀치기/,'two hits in a row pass it (the third hit is gone, user 2026-11-21)');
  h.controller.state='shieldPush';h.controller.attackIndex=0;h.shell.update(.016);assert.match(hud('.v03-hint').textContent,/^강공격/);
- h.controller.state='slash';h.controller.attackIndex=1;h.shell.update(.016);assert.match(hud('.v03-hint').textContent,/^강공격/,'a normal attack does not pass the heavy attack lesson');
- h.controller.state='attack';h.controller.attackIndex=2;h.shell.update(.016);assert.match(hud('.v03-hint').textContent,/^강공격/,'nor does the chain\'s second hit');
+ // 2026-12-08 (user): a tap in a hold lesson says to keep the button held, for a few seconds.
+ h.controller.state='slash';h.controller.attackIndex=1;h.shell.update(.016);assert.match(hud('.v03-hint').textContent,/^한 번에 안 됐어요/,'a normal attack does not pass the heavy attack lesson');
+ h.controller.state='attack';h.controller.attackIndex=2;h.shell.update(.016);assert.match(hud('.v03-hint').textContent,/^한 번에 안 됐어요/,'nor does the chain\'s second hit');
  h.controller.state='judgment';h.controller.attackIndex=0;h.shell.update(.016);h.controller.state='idle';
  // The lessons done: one line stays in the middle until the wolf is down.
  assert.equal(hud('.v03-hint').hidden,false);assert.equal(hud('.v03-hint-what').textContent,'늑대를 처치하세요');
@@ -791,9 +795,9 @@ test('story: first fight coaching, driver talk, village cast, rest effect and sa
  h.player.position={x:-2.6,z:55};h.shell.update(.016);assert.match(hud('.v03-prompt').getAttribute('aria-label'),/제프리/);
  key('KeyE');await settle();
  for(let i=0;i<DIALOGUES['youth-greet'].length+DIALOGUES['jeffrey-gate'].length;i++){key('KeyE');await settle(2);}await settle();
- h.shell.update(.016);assert.equal(hud('.v03-dialogue').hidden,true);assert.equal(hud('.v03-quest-objective').textContent,'여관 주인과 이야기하기');
+ h.shell.update(.016);assert.equal(hud('.v03-dialogue').hidden,true);assert.equal(hud('.v03-quest-objective').textContent,'밀로나와 이야기하기');
  assert.deepEqual(h.marks.at(-1),[{x:-3.4,z:10.6,glyph:'?'}],'then the innkeeper carries the ? on the minimap');
- h.player.position={x:-3.4,z:10.6};h.shell.update(.016);assert.equal(hud('.v03-prompt').getAttribute('aria-label'),'여관 주인과 이야기하기');assert.equal(hud('.v03-prompt-mark').hidden,true);assert.equal(h.document.documentElement.dataset.v03Cursor,'talk','the cursor offers a conversation');hud('.v03-prompt').dispatchEvent(new h.window.Event('click',{bubbles:true,cancelable:true}));await settle();
+ h.player.position={x:-3.4,z:10.6};h.shell.update(.016);assert.equal(hud('.v03-prompt').getAttribute('aria-label'),'밀로나와 이야기하기');assert.equal(hud('.v03-prompt-mark').hidden,true);assert.equal(h.document.documentElement.dataset.v03Cursor,'talk','the cursor offers a conversation');hud('.v03-prompt').dispatchEvent(new h.window.Event('click',{bubbles:true,cancelable:true}));await settle();
  // The first meeting: her reunion runs straight into the waiting quest line in one window, no menu
  // between (2026-11-30, user); the quest line does not rest by itself (2026-11-27).
  for(let i=0;i<DIALOGUES['inn-greet'].length;i++)key('Space');await settle();
@@ -806,12 +810,12 @@ test('story: first fight coaching, driver talk, village cast, rest effect and sa
   await armed();
   const restChoice=[...h.document.querySelectorAll('.v03-dialogue-choice')].find(button=>button.textContent==='숙박');
   assert.ok(restChoice);restChoice.click();await settle();
- assert.ok(h.log.includes('rest'));assert.ok(h.shell.inspect().story.tips.includes('rest'));assert.equal(hud('.v03-quest-title').textContent,'양아버지');assert.equal(hud('.v03-quest-objective').textContent,'양아버지 찾아뵙기');
+ assert.ok(h.log.includes('rest'));assert.ok(h.shell.inspect().story.tips.includes('rest'));assert.equal(hud('.v03-quest-title').textContent,'발탄');assert.equal(hud('.v03-quest-objective').textContent,'발탄 찾아뵙기');
  assert.ok(h.log.includes('gold:v03-quest-M00:30'),'M00 pays its gold reward once');assert.equal(h.log.filter(x=>x.startsWith('gold:v03-quest-M00')).length,1);
  // A later document resumes the same quest step.
  const again=harness({local:h.local,session:(()=>{const s=memory();createSaveSession({local:h.local,session:s,edition:E}).request(1,'load');return s;})()});
  again.state.mapId='village';again.shell.update(.016);await settle();again.shell.update(.016);
- assert.equal(again.document.querySelector('.v03-quest-title').textContent,'양아버지');
+ assert.equal(again.document.querySelector('.v03-quest-title').textContent,'발탄');
 });
 
 test('guide track keeps a lead, waits for the player and survives a path rebuild',async()=>{
@@ -906,10 +910,10 @@ test('errands: a first greeting once, an errand offered after its main quest, th
  assert.deepEqual(await talk('herbalist',offer.length),offer.map(line=>line.text));
  assert.ok(h.log.includes('grant:moon-herb:2'));assert.notEqual(errandPage(),null);assert.equal(hud('.v03-quest-pager').hidden,false);assert.equal(hud('.v03-quest-count').textContent,'선택 의뢰 1');
  assert.equal(h.shell.story.questPage,null,'taking an errand keeps the main page shown');
- assert.equal(hud('.v03-errand-title').textContent,'물약 한 병');assert.equal(hud('.v03-errand-step').textContent,'약초사에게서 회복약 한 병 조제하기');
+ assert.equal(hud('.v03-errand-title').textContent,'물약 한 병');assert.equal(hud('.v03-errand-step').textContent,'제나에게서 회복약 한 병 조제하기');
  assert.equal(hud('.v03-quest-title').textContent,'마을의 부탁','the main line stays on top');
- townEvent({type:'town',action:'repair',item:'oathblade'});h.shell.update(.016);assert.equal(hud('.v03-errand-step').textContent,'약초사에게서 회복약 한 병 조제하기');
- townEvent({type:'town',action:'craft',item:'potion'});h.shell.update(.016);assert.equal(hud('.v03-errand-step').textContent,'약초사에게 알리기');
+ townEvent({type:'town',action:'repair',item:'oathblade'});h.shell.update(.016);assert.equal(hud('.v03-errand-step').textContent,'제나에게서 회복약 한 병 조제하기');
+ townEvent({type:'town',action:'craft',item:'potion'});h.shell.update(.016);assert.equal(hud('.v03-errand-step').textContent,'제나에게 알리기');
  assert.equal(glyphAt(h,'herbalist'),'!');
  assert.deepEqual(await talk('herbalist',3),DIALOGUES['herbalist-errand-done'].map(line=>line.text));
  assert.ok(h.log.includes('gold:v03-errand-S02:10'));assert.ok(h.log.includes('potions:1'));assert.equal(errandPage(),null);assert.equal(hud('.v03-quest-pager').hidden,true);
