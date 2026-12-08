@@ -82,3 +82,23 @@ test('a better piece picked up offers "+N 착용"; pressing it wears it (2026-12
  buttons[0].click();assert.deepEqual(worn,['wolf-blade']);assert.equal(buttons[0].textContent,'착용함');assert.equal(buttons[0].disabled,true);
  notice.dispose();
 });
+
+test('the worn sword and shield take their crafted quality in their outline ink; plain keeps the ink',async t=>{
+ const {parseHTML}=await import('linkedom');const {GoldLoot}=await import('../src/gold-loot.js');const {setupTownServices}=await import('../src/v03/town-services.js');
+ const {document}=parseHTML('<html><body><main></main></body></html>'),root=document.querySelector('main');
+ const map=new Map(),store={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
+ const shell=()=>({metadata:{moonforestOutline:true,outlineWidth:.01}});
+ const swordShell=shell(),shieldShell=shell(),body={metadata:{}};
+ const mesh=children=>({isDisposed:()=>false,getChildMeshes:()=>children});
+ const equipment={slots:{sword:{mesh:mesh([body,swordShell])},shield:{mesh:mesh([shieldShell])}},selectTrophy(){},select(){}};
+ const town=setupTownServices({root,world:{},wallet:new GoldLoot({storage:store}),legacy:()=>({}),player:()=>({}),battle:()=>null,controls:()=>null,appearance:()=>equipment,notify(){},onPause(){}});
+ t.after(()=>town.dispose());
+ const s=town.economy.state,sword=s.equipped.sword,shield=s.equipped.shield;
+ town.tick(0);assert.equal(swordShell.metadata.outlineTint,undefined,'no quality: the usual ink');
+ s.condition[sword].quality='legendary';if(s.condition[shield])s.condition[shield].quality='sharp';town.tick(0);
+ assert.ok(swordShell.metadata.outlineTint,'legendary sword ink');assert.ok(swordShell.metadata.outlineTint.r>swordShell.metadata.outlineTint.b,'gold');
+ assert.equal(body.metadata.outlineTint,undefined,'only the outline hull');assert.equal(swordShell.metadata.moonforestOutline,true);
+ if(s.condition[shield])assert.ok(shieldShell.metadata.outlineTint.g>shieldShell.metadata.outlineTint.r,'sharp shield green');
+ const tint=swordShell.metadata.outlineTint;town.tick(0);assert.equal(swordShell.metadata.outlineTint,tint,'unchanged: not rewritten');
+ s.condition[sword].quality='plain';town.tick(0);assert.equal(swordShell.metadata.outlineTint,undefined);
+});

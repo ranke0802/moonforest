@@ -6,6 +6,7 @@ import {FINISH_XP} from './combat-feel.js';
 import {createTownTreasure} from './town-treasure.js';
 import {createWeaponConditionHud} from './weapon-condition-hud.js';
 import {createPotionHud} from './potion-hud.js';
+import {Color3} from '@babylonjs/core/Maths/math.color.js';
 
 // random: the economy's dice (temper wear, blessed crafting); tests fix it.
 export function setupTownServices({root,world,wallet,legacy,player,battle,controls,appearance,getWarriorMeshes,canInteract,onPause,notify,sound,usePotion,canOpenPotionPicker,onPotionLayout,onLevelUp=null,random=Math.random}){
@@ -17,6 +18,25 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
  const items=()=>economy.state;
  function syncDurability(){
   if(durabilityHud){const id=items().equipped.sword;durabilityHud.update(id,economy.gear(id));}
+ }
+ // The worn sword's and shield's ink in their crafted quality's colour (2026-12-08, user: the soft green,
+ // red and gold frames also on the worn gear and in the status window, which shows the same meshes).
+ // Their outline hulls take it through character-outlines.js outlineTint; plain and lower keep the ink.
+ // Checked every tick by identity (no allocation); written only when the mesh or the quality changes.
+ const QUALITY_INK=Object.freeze({sharp:Color3.FromHexString('#4fae5c'),excellent:Color3.FromHexString('#c4483d'),legendary:Color3.FromHexString('#e0b232')});
+ const inked={sword:{mesh:null,ink:null},shield:{mesh:null,ink:null}};
+ function inkWorn(){
+  const e=appearance(),s=items();if(!e?.slots)return;
+  for(const slot of ['sword','shield']){
+   const mesh=e.slots[slot]?.mesh,ink=QUALITY_INK[s.condition[s.equipped[slot]]?.quality]??null,seen=inked[slot];
+   if(!mesh||mesh.isDisposed?.()||(seen.mesh===mesh&&seen.ink===ink))continue;
+   seen.mesh=mesh;seen.ink=ink;
+   const shells=mesh.getChildMeshes(true);
+   for(let i=0;i<shells.length;i++){
+    const shell=shells[i];if(!shell.metadata?.moonforestOutline)continue;
+    const metadata={...shell.metadata};if(ink)metadata.outlineTint=ink;else delete metadata.outlineTint;shell.metadata=metadata;
+   }
+  }
  }
  function apply(){
   const e=appearance(),s=items(),sword=TOWN_ITEMS[s.equipped.sword],shield=TOWN_ITEMS[s.equipped.shield];
@@ -37,7 +57,7 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
    c.swordWaveLevel=s.progression.skills.swordWave??0;
    world.v03?.prepareSwordWave?.(c.swordWaveLevel);
   }
-  syncDurability();
+  syncDurability();inkWorn();
  }
  // Maximum health from the level (character-progression.js); a higher maximum adds the difference to
  // the current health, a lower one (a new record) only clamps it.
@@ -180,6 +200,7 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
    if(xp)announceLevel(previous);
   },
   tick(dt){
+   inkWorn();
    if(!world.v03?.playing){if(wasPlaying){treasure?.clear();flush();}wasPlaying=false;return;}
    if(!wasPlaying||appearance()!==appliedTo){wasPlaying=true;apply();}
    economy.tick(dt);const c=controls();if(c&&c.staminaRecoveryScale!==economy.regen)c.staminaRecoveryScale=economy.regen;
