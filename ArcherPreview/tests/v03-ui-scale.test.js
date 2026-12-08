@@ -21,6 +21,10 @@ test('the UI scale follows the window above the reference and never below it',()
  assert.equal(uiScaleFor({width:7680,height:4320}),UI_REFERENCE.max);
  assert.equal(uiScaleFor({width:1920,height:1080,coarse:true}),1,'touch screens keep their tuned layout');
  assert.equal(uiScaleFor({width:0,height:0}),1);
+ // 2026-12-08 (user): below the smallest tuned window the panels shrink, on touch screens too.
+ assert.equal(uiScaleFor({width:667,height:375,coarse:true}),1,'the tuned phone keeps its layout');
+ assert.equal(uiScaleFor({width:615,height:380}),.9);assert.equal(uiScaleFor({width:568,height:320,coarse:true}),.85);
+ assert.equal(uiScaleFor({width:300,height:200}),.6,'never below the floor');
 });
 
 test('setupUiScale writes the factor only when it changes and clears it on dispose',()=>{
@@ -44,8 +48,9 @@ test('setupUiScale writes the factor only when it changes and clears it on dispo
 // be divided by --v03-ui, or a large window counts its size twice.
 const ZOOMED=['v03-quest','v03-hint','v03-banner','v03-place','v03-tip','v03-prompt','v03-caption','v03-dialogue-box','v03-dialogue-who','v03-dialogue-text','v03-dialogue-next','v03-title-inner','v03-title-head','v03-menu','v03-title-foot','v03-panel','v03-opening-line','v03-opening-skip','v03-vital',
  'hud-layout-panel','hud-layout-options','topbar','top-actions','gold-balance','dot-minimap','right-tools','boss-hud','keyboard-hint','action-controls','action-button','player-hud','map-travel','motion-speed-dialog','help-dialog','minimap-travel-dialog','death-dialog','death-screen'];
+const ZOOMED_MODALS=['mf-town-shop','mf-shop-scroll','mf-character-menu','mf-menu-grid','mf-mount-palette','v03-confirm'];ZOOMED.push(...ZOOMED_MODALS);
 const FIXED=['portrait','bubble','v03-ring','v03-focus','toast'];
-const SHEETS=['v03/v03.css','styles.css','mobile-ui.css','hud-layout.css','hud-raster-v1.css','dot-minimap.css','chapter-quest.css','commercial-ui.css'];
+const SHEETS=['v03/town-shop.css','v03/character-menu.css','v03/v03.css','styles.css','mobile-ui.css','hud-layout.css','hud-raster-v1.css','dot-minimap.css','chapter-quest.css','commercial-ui.css'];
 test('zoomed rules divide their viewport units by the UI scale',()=>{
  const raw=[];
  for(const sheet of SHEETS){

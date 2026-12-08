@@ -677,7 +677,7 @@ export const COMBAT_HINTS=Object.freeze([
 // so a calm lesson does not sit over the boss bar when a fight starts.
 export const TIPS=Object.freeze([
  // 2026-12-08 (user): the quest panel turns left and right; the guide light follows the page shown.
- {id:'quest-pages',when:'quest-pages',title:'퀘스트 넘기기',keys:'퀘스트 창의 ‹ ›나 [ ] 키로 넘깁니다.',touch:'퀘스트 창을 좌우로 밀어 넘깁니다.',text:'길잡이 빛은 지금 보이는 퀘스트를 안내합니다.'},
+ {id:'quest-pages',when:'quest-pages',title:'퀘스트 넘기기',keys:'퀘스트 창의 ‹ ›나 [ ] 키로 넘깁니다.',touch:'퀘스트 창을 좌우로 밀어 넘깁니다.',text:'빛은 보이는 퀘스트로 안내합니다.'},
  {id:'guide',when:'guide-shown',title:'길잡이 빛',keys:'빛무리가 갈 곳으로 먼저 날아갑니다.',touch:'빛무리가 갈 곳으로 먼저 날아갑니다.',text:'길을 모를 땐 빛을 따라가세요.'},
  {id:'potion',combat:true,when:'low-hp',title:'물약',target:'#potion-button',keys:'숫자 1~4로 해당 슬롯의 물약을 사용합니다.',touch:'짧게 눌러 쓰고, 길게 눌러 종류를 고릅니다.',text:'가방에서 물약을 슬롯에 등록할 수 있습니다.'},
  {id:'boss',combat:true,when:'step:M04/bear',title:'큰 짐승',keys:'Shift 짧게 눌러 회피 · F 길게 눌러 방어',touch:'장화로 피하고 방패를 길게 눌러 막으세요.',text:'크게 젖히면 강한 공격이 옵니다. 피한 뒤 반격하세요.'},

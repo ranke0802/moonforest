@@ -255,7 +255,7 @@ html[data-loading] .v03-hud{display:none}
 :is(.v03-dialogue-next,.v03-dialogue-choice){min-height:clamp(36px,calc(3.4vmin / var(--v03-ui,1)),56px);padding:.3em 1.1em!important;font-size:clamp(14px,calc(1.7vmin / var(--v03-ui,1)),22px)!important;letter-spacing:.12em;color:var(--v03-gold)!important;border:1px solid #ae925978!important;border-radius:5px}
 :is(.v03-dialogue-next,.v03-dialogue-choice):hover{background:#cfb77b22!important}
 /* 2026-11-26: a yes/no question during play (going straight back to the map just left). */
-.v03-confirm{width:min(26rem,88vw);box-sizing:border-box;padding:1.1rem 1.2rem;border:1px solid var(--mf-line-mid);border-radius:.55rem;color:var(--mf-text-2);background:var(--mf-panel);font-family:var(--v03-font)}
+.v03-confirm{width:min(26rem,calc(88vw / var(--v03-ui,1)));box-sizing:border-box;padding:1.1rem 1.2rem;border:1px solid var(--mf-line-mid);border-radius:.55rem;color:var(--mf-text-2);background:var(--mf-panel);font-family:var(--v03-font)}
 .v03-confirm .v03-danger-word{color:#ff7870}
 .v03-confirm::backdrop{background:#020a07a6}
 .v03-confirm h2{margin:0 0 .5rem;font-size:1.15rem;color:var(--v03-gold)}.v03-confirm p{margin:0 0 1rem;line-height:1.6}
@@ -808,6 +808,9 @@ html[data-v03-zoom] :is(.v03-quest,.v03-hint,.v03-banner,.v03-place,.v03-tip,.v0
 html[data-v03-zoom] #app>:is(.topbar,#gold-balance,#dot-minimap,.right-tools,.boss-hud[data-hud="fixed"],.keyboard-hint,.action-controls,#player-hud,#map-travel),
 html[data-v03-zoom][data-world] #app>.boss-hud[data-hud="world"],
 html[data-v03-zoom] :is(.motion-speed-dialog,.help-dialog,.minimap-travel-dialog,.death-screen){zoom:var(--v03-ui,1)}
+/* The shops, the character menu and its horse palette, and confirmations too (2026-12-08, user: on a
+   small window the smith's rows overlapped; every screen should fit its size). */
+html[data-v03-zoom] :is(.mf-town-shop,.mf-character-menu,.mf-mount-palette,.v03-confirm){zoom:var(--v03-ui,1)}
 /* The HUD editor can set inline offsets on the boss template, which is also
    cloned for ordinary enemies. World labels already have canvas coordinates. */
 html[data-edition="moonforest-0.3"]:not([data-world]) #app>.boss-hud[data-hud="world"]{translate:none!important;scale:none!important;transform-origin:50% 0!important}

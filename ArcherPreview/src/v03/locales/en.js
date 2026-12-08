@@ -269,7 +269,7 @@ export default {
    heavy:{text:'Heavy attack',keys:'Hold J · left click, then release',touch:'Hold the sword button, then release'},
   },
   tips:{
-   'quest-pages':{title:'Turning quests',keys:'Turn the quest panel with ‹ › or the [ ] keys.',touch:'Swipe the quest panel left or right.',text:'The guide light leads to the quest shown.'},
+   'quest-pages':{title:'Turning quests',keys:'Turn pages with ‹ › or [ ].',touch:'Swipe the quest panel left or right.',text:'The light leads to the quest shown.'},
    guide:{title:'Guiding light',keys:'The wisp flies ahead to your goal.',touch:'The wisp flies ahead to your goal.',text:'Lost? Follow the light.'},
    potion:{title:'Potions',keys:'Press 1–4 to use that slot’s potion.',touch:'Tap to use. Hold to choose a potion.',text:'Assign potions to slots in your bag.'},
    boss:{title:'A great beast',keys:'Dodge (tap Shift) or guard (hold F).',touch:'Dodge, or hold the shield to guard.',text:'A big wind-up means a heavy blow. Dodge, then strike back.'},
