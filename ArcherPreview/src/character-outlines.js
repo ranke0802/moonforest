@@ -78,7 +78,11 @@ void main(void) {
 const materials = new WeakMap();
 // Stencil bits 1, 2 and 4 belong to Mourning, fading enemies and scenery.
 const PET_STENCIL_BIT = 8;
-const widths = { sword: .0025, shield: .0035, wolf: .003, bear: .006, goblin: .004, elena: .003, scarecrow: .0035 };
+// 'chapter-foe' (0.3 chapter goblins, ghoul, zombie): a 4 mm world hull vanished below a
+// pixel at play distance (2026-12-08, user: goblins had no outline), so it is drawn
+// in screen pixels like the wolf's.
+const widths = { sword: .0025, shield: .0035, wolf: .003, bear: .006, goblin: .004, 'chapter-foe': .004, elena: .003, scarecrow: .0035 };
+const pixelProfiles = new Set(['elena','wolf','chapter-foe']);
 export const isRuntimeOutline = mesh => mesh.metadata?.moonforestOutline === true;
 
 // Keep Babylon's complete Mesh clone pipeline, including posed bounds, but
@@ -203,7 +207,7 @@ export function attachCharacterOutlines(asset, kind, {skipBoneProof=false,deferC
     shell.morphTargetManager = source.morphTargetManager;
     shell.numBoneInfluencers = source.numBoneInfluencers;
     shell.computeBonesUsingShaders = source.computeBonesUsingShaders;
-    shell.metadata = { moonforestOutline: true, outlineWidth: widths[profile], ...(['elena','wolf'].includes(profile)?{outlinePixels:.5}:{}),...(source.metadata?.characterStyleOverrideGroup?{characterStyleOverrideGroup:source.metadata.characterStyleOverrideGroup}:{}) };
+    shell.metadata = { moonforestOutline: true, outlineWidth: widths[profile], ...(pixelProfiles.has(profile)?{outlinePixels:.5}:{}),...(source.metadata?.characterStyleOverrideGroup?{characterStyleOverrideGroup:source.metadata.characterStyleOverrideGroup}:{}) };
     const mourning=source.metadata?.mourningReferenceLook===true;
     const exteriorOnly = source.metadata?.exteriorInkOnly === true;
     if(exteriorOnly)configureCharacterExteriorStencil(source.material,null,PET_STENCIL_BIT);
@@ -218,7 +222,7 @@ export function attachCharacterOutlines(asset, kind, {skipBoneProof=false,deferC
     // 0.3: the hull keeps half its triangles over the body's own vertex buffers.
     if(simplifierAvailable())simplifySharedShell(shell,{ratio:.5,error:.01});
     if(kind==='warrior')registerCharacterInk(shell,'player');
-    else if(kind==='bear'||kind==='goblin'||kind==='elena'||kind==='wolf')registerCharacterInk(shell,mourning?'mourning':'boss');
+    else if(kind==='bear'||kind==='goblin'||kind==='chapter-foe'||kind==='elena'||kind==='wolf')registerCharacterInk(shell,mourning?'mourning':'boss');
     added.push(shell);
   }
   asset.meshes.push(...added);

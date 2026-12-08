@@ -118,7 +118,8 @@ test('shipped warrior swings track their target and use real contacts on low and
    const before=swing(foe,state,2.1,false,nearSide),after=swing(foe,state,2.1,true,nearSide);
    assert.deepEqual(after.hits,expected,kind+' '+state+' crowded approach');
    assert.equal(after.aimed,kind==='fox'||kind.startsWith('goblin'),'shoulder fit '+kind);
-   if(state==='slash')assert.deepEqual(before.hits,[],kind+' reproduces old crowded miss');
+   // The 1.3x hobgoblin (2026-12-08) is big enough that even the old rule reaches it at 2.1 m.
+   if(state==='slash'&&kind!=='hobgoblin-boss')assert.deepEqual(before.hits,[],kind+' reproduces old crowded miss');
    if(kind.startsWith('goblin-')&&state==='attack')assert.deepEqual(before.hits,['thrust']);
    assert.ok(after.travel<=STRIKE_LUNGE[state].distance*dimensions.ratio+.001,'authored travel budget');
   }

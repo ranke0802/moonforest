@@ -621,7 +621,7 @@ export class BossEncounter {
     this.onPlayerHit(duration,{force:true,reason:'blocked'});
     this.lastHit=`전사 공격 BLOCK · ${duration}초 그로기`;
   }
-  receiveBossHit({damage,grab=false,heavy=false,bodyContact=false,shieldContact=false,action,source=this.actor?.position}){
+  receiveBossHit({event,damage,grab=false,heavy=false,bodyContact=false,shieldContact=false,action,source=this.actor?.position,push=event?.push}){
     // A held foe (holdExternally) deals no damage: a blow or a missile already on its way lands on nothing.
     if(this.externalHold>0)return false;
     if(this.grab.active||(this.combat.grabOwner&&this.combat.grabOwner!==this)||!this.playerAlive||(!bodyContact&&!shieldContact))return false;
@@ -654,10 +654,10 @@ export class BossEncounter {
       if(this.actor)this.bossReaction.start(this.actor.position.subtract(this.player.position),{flashDuration:.45,recoil:false});
       applyHitFlash(this.asset?.meshes,this.brain.flash,this.brain.flashDuration);
       this.onDamage(this.player.position.add(new Vector3(0,playerDimensions(this.player).feedbackHeight,0)),'BLOCK',false,'block',0,false,null,this);this.onChange(this);
-    }else this.hitPlayer(damage,source,{superArmor:action?.state==='judgment'&&action.actionId!=null,knockdown:heavy});
+    }else this.hitPlayer(damage,source,{superArmor:action?.state==='judgment'&&action.actionId!=null,knockdown:heavy,push});
     return true;
   }
-  hitPlayer(damage,source,{superArmor=false,critical:fixedCritical,grabImpact=false,knockdown=false,landed=false}={}){
+  hitPlayer(damage,source,{superArmor=false,critical:fixedCritical,grabImpact=false,knockdown=false,landed=false,push=0}={}){
     if(this.externalHold>0)return;
     if((this.playerInvulnerable&&!grabImpact)||!this.playerAlive)return;
     const critical=fixedCritical??(source?rearDamage(damage,source,this.player.position,facingYaw(this.playerNodes,this.player.rotation?.y||0)).critical:false);
@@ -665,7 +665,8 @@ export class BossEncounter {
     const previousHp=this.playerHp;
     this.playerHp=Math.max(0,previousHp-damage);this.playerInvulnerable=PLAYER_STAGGER;
     if(this.playerHp<previousHp)this.combat.onPlayerDamaged?.();
-    this.playerReaction.start(source?this.player.position.subtract(source):new Vector3(0,0,-1),{recoil:!landed&&(!superArmor||knockdown)});
+    // push (metres, 0.3 chapter foes): a longer shove than the 28 cm flinch.
+    this.playerReaction.start(source?this.player.position.subtract(source):new Vector3(0,0,-1),{recoil:!landed&&(!superArmor||knockdown),...(push>.28?{distance:push}:{})});
     if(knockdown)this.onPlayerHit(PLAYER_STAGGER,{knockdown:true,landed});
     else if(!grabImpact)this.onPlayerHit(PLAYER_STAGGER);
     this.lastHit=this.playerHp?`전사 피격 · −${damage}`:'전투 종료 · 보스를 다시 소환하세요';

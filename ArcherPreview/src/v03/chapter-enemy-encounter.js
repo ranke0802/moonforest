@@ -335,7 +335,7 @@ class ChapterEncounter extends BossEncounter {
     if(this.shotHit){
       this.shotHit=false;
       if(this.brain.hp>0&&sight(this.world,this.origin,player.position))this.receiveBossHit({
-        source:this.origin,damage:this.profile.damage,action,bodyContact:true,shieldContact:shieldIntercepts(this.origin,this.shotAim,shield)
+        source:this.origin,damage:this.profile.damage,push:this.profile.push,action,bodyContact:true,shieldContact:shieldIntercepts(this.origin,this.shotAim,shield)
       });
     }
     return stop;
@@ -422,7 +422,7 @@ export function createChapterEnemyFactory({world,battle,onDefeat=noop,loadModel=
       },
       onDefeat:event=>{if(valid()&&!delivered){delivered=true;onKill({...event,id,kind});}}
     });
-    Object.assign(enc,{id,kind,outlineProfile:'goblin',developmentActor:true,minorEnemy:!profile.boss,displayName:profile.name,
+    Object.assign(enc,{id,kind,outlineProfile:'chapter-foe',developmentActor:true,minorEnemy:!profile.boss,displayName:profile.name,
       model,profile,mountWeapon,keepPreparedPrograms:keepPrograms||warmOnly,radius:model.height*.205,separationRadius:model.height*.25,
       spawn:new Vector3(x,0,z),spawnYaw:yaw,home:{x:home.x??x,z:home.z??z,radius:home.radius??13,combatRadius:home.combatRadius??7.2},
       territoryState:{enabled:true,engaged:false,phase:'ambient'},watchConfirm:0,sightTimer:0,sightPlayerX:Infinity,sightPlayerZ:Infinity,healthAnchor:new Vector3(),aim:new Vector3(x,0,z),

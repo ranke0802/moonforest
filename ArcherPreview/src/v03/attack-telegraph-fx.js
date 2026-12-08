@@ -407,14 +407,16 @@ export function classifyFoeTelegraph(foe, out) {
     return true;
   }
 
-  if (RECT_BOSS_STATES.has(b.state)) {
+  // A stepping lunge (goblin, ghoul) covers ground: a lane as long as the step plus the reach.
+  const lunge = spec?.step?.metres > 0 && b.move === spec;
+  if (RECT_BOSS_STATES.has(b.state) || lunge) {
     out.shape = SHAPE_RECT;
     out.cx = actorPos.x;
     out.cy = actorPos.y;
     out.cz = actorPos.z;
     out.yaw = yaw;
-    out.width = Math.max(1.6, (foe.radius ?? 0.8) * 2.0 + 0.65);
-    out.length = Math.max(3.4, range + 0.9);
+    out.width = lunge ? 1.3 : Math.max(1.6, (foe.radius ?? 0.8) * 2.0 + 0.65);
+    out.length = lunge ? range + spec.step.metres + 0.3 : Math.max(3.4, range + 0.9);
     out.startOffset = -0.25;
     out.radius = out.length;
     out.halfAngle = 0;
