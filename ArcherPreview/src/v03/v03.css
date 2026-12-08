@@ -810,7 +810,8 @@ html[data-v03-zoom][data-world] #app>.boss-hud[data-hud="world"],
 html[data-v03-zoom] :is(.motion-speed-dialog,.help-dialog,.minimap-travel-dialog,.death-screen){zoom:var(--v03-ui,1)}
 /* The shops, the character menu and its horse palette, and confirmations too (2026-12-08, user: on a
    small window the smith's rows overlapped; every screen should fit its size). */
-html[data-v03-zoom] :is(.mf-town-shop,.mf-character-menu,.mf-mount-palette,.v03-confirm){zoom:var(--v03-ui,1)}
+/* The smith's bench (.is-bench) is the whole screen, laid out in page pixels: never zoomed. */
+html[data-v03-zoom] :is(.mf-town-shop:not(.is-bench),.mf-character-menu,.mf-mount-palette,.v03-confirm){zoom:var(--v03-ui,1)}
 /* The HUD editor can set inline offsets on the boss template, which is also
    cloned for ordinary enemies. World labels already have canvas coordinates. */
 html[data-edition="moonforest-0.3"]:not([data-world]) #app>.boss-hud[data-hud="world"]{translate:none!important;scale:none!important;transform-origin:50% 0!important}
