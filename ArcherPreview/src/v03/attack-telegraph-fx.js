@@ -248,6 +248,25 @@ export function classifyFoeTelegraph(foe, out) {
       const totalDist = Math.max(1.5, Math.hypot(foe.aim.x - actorPos.x, foe.aim.z - actorPos.z));
       prog = Math.max(0.55, Math.min(1, 0.55 + 0.45 * (1 - Math.min(1, rem / totalDist))));
     }
+    // An arrow flies straight: a lane from the archer to where it aims (2026-12-08, user: the
+    // archer's mark was a circle). The shaman's spell still lands on a spot.
+    if (arrow) {
+      const dx = aim.x - actorPos.x, dz = aim.z - actorPos.z, along = Math.hypot(dx, dz);
+      out.shape = SHAPE_RECT;
+      out.cx = actorPos.x;
+      out.cy = actorPos.y;
+      out.cz = actorPos.z;
+      out.yaw = along > 0.05 ? Math.atan2(dx, dz) : yaw;
+      out.width = 0.9;
+      out.length = Math.max(2.5, along + 0.8);
+      out.startOffset = 0.3;
+      out.radius = out.length;
+      out.halfAngle = 0;
+      out.progress = prog;
+      out.danger = 0;
+      out.serial = b.serial ?? 0;
+      return true;
+    }
     out.shape = SHAPE_CIRCLE;
     out.cx = aim.x;
     out.cy = aim.y ?? actorPos.y;
@@ -609,6 +628,10 @@ export function createAttackTelegraph({scene, encounters = () => null, ground = 
           }
         }
         if (!slot) continue;
+        // The zone stays where the attack began (2026-12-08, user: the range kept moving with the foe
+        // and was confusing). While the same attack runs in this slot, its place and heading are kept.
+        const latched = slot.active && !slot.flashing && slot.foe === foe && slot.serial === scratch.serial && slot.shape === scratch.shape;
+        if (latched) { scratch.cx = slot.cx; scratch.cy = slot.cy; scratch.cz = slot.cz; scratch.yaw = slot.yaw; }
         slot.active = true;
         slot.flashing = false;
         slot.flashAge = 0;

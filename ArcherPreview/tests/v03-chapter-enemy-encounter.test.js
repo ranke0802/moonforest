@@ -420,7 +420,8 @@ test('forest and cave champions use boss vitality and priority beside an ordinar
 test('all chapter goblin bodies, footprints and base combat values grow together',async t=>{
  const f=fixture();t.after(()=>f.dispose());
  for(const [kind,height,hp,damage] of [['goblin-warrior',1.36,415,68],['goblin-archer',1.31,392,67],['goblin-shaman',1.39,428,77],['hobgoblin-boss',1.98,1000,94],['zombie',1.71,138,19]]){
-  const handle=await f.factory.create(f.params(kind,kind)),enc=handle.encounter,scale=kind==='zombie'?1:1.15;
+  // The hobgoblin is 1.3x larger again (2026-12-08, user: it had no presence).
+  const handle=await f.factory.create(f.params(kind,kind)),enc=handle.encounter,scale=kind==='zombie'?1:kind==='hobgoblin-boss'?1.15*1.3:1.15;
   assert.equal(enc.actor.scaling.x,scale);assert.equal(enc.model.height,height*scale);
   assert.equal(enc.radius,enc.model.height*.205);assert.equal(enc.brain.maxHp,hp);assert.equal(enc.attackDamage(),damage);handle.dispose();
  }

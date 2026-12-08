@@ -1,5 +1,10 @@
 # 0.3 변경 기록
 
+## 2026-12-08 17시 10분 · 공격 범위 표시·동시 공격 (사용자 요청 8·9, Opus 5.5)
+
+- `v03/attack-telegraph-fx.js`: 공격이 시작된 자리와 방향에 범위를 고정(같은 공격 동안 슬롯이 위치·방향을 유지). 고블린 궁수는 원 대신 궁수→조준점 직선 띠. `chapter-enemy-encounter.js`·`boss-encounter.js`: 0.3에서 옛 원형 경고 링을 끔(새 범위 표시와 겹쳐 원만 보였다).
+- `boss-encounter.js`·`v03/chapter-enemy-brain.js`·`boss-battle.js`: 한 번에 한 마리만 공격(`world.attackTurn`). 공격 중인 적이 차례를 갖고, 나머지는 공격을 시작하지 않는다. 챕터 적은 사거리 + 1.6m 밖에서 기다리고, 늑대·곰 계열은 그 자리에서 멈춰 기다린다. 엘레나 제외. 전투가 끝나면(`hide`) 차례를 비운다.
+
 ## 2026-12-08 17시 · 사용자 요청 D 묶음 (Opus 5.5)
 
 - `chapter-monster-models.js`·`chapter-enemy-brain.js`: 홉고블린·구울 전사 1.3배(모델·키·공격 거리; 피격 부피·몸 반경·체력바는 키를 따름).

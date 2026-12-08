@@ -15,8 +15,11 @@ export const CHAPTER_COMBAT = {
 // Telegraph: the hold starts this many seconds before the heavy contact; glow strength (hit flash is .23 s).
 const TELEGRAPH_LEAD=.12,TELEGRAPH_FLASH=.3;
 const labels = {idle:'대기', move:'이동', attack:'공격', dead:'격파', hit:'경직'};
+// Metres outside its reach a foe waits while another one attacks (boss-encounter.js attack turn).
+const HOVER=1.6;
 export class ChapterEnemyBrain {
   constructor(profile, durations, kind) {
+    this.permit=true;
     this.profile=profile;this.durations=durations;this.hp=this.maxHp=profile.hp;
     this.visited=new Set();this.flash=0;this.flashDuration=.23;this.stagger=0;this.serial=0;
     this.wait=.35;this.hasSight=false;this.engaged=false;this.returning=false;
@@ -112,7 +115,9 @@ export class ChapterEnemyBrain {
     }
     const pursue=this.engaged&&available;
     const move=this.moves?.[this.nextMove],startReach=p.reach*(move?.startReach??1);
-    if(pursue&&this.hasSight&&distance<=startReach&&this.wait<=0){
+    // permit (boss-encounter.js, 0.3): false while another foe's attack is under way. Then it holds a
+    // step outside its reach (HOVER) instead of crowding in, and strikes when its turn comes.
+    if(pursue&&this.hasSight&&distance<=startReach&&this.wait<=0&&this.permit!==false){
       this.change('attack','attack');
       if(move){
         this.move=move;
@@ -121,7 +126,8 @@ export class ChapterEnemyBrain {
       }
       return this.out(events,0);
     }
-    const moving=this.returning||(pursue&&(distance>p.reach||!this.hasSight));
+    const keep=this.permit===false?p.reach+HOVER:p.reach;
+    const moving=this.returning||(pursue&&(distance>keep||!this.hasSight));
     const state=moving?'walk':'idle',mode=moving?'move':'idle';
     if(this.mode!==mode)this.change(state,mode);
     this.time=(this.time+dt*(moving?(this.durations.walk/1.1):1))%Math.max(.1,this.durations[state]);

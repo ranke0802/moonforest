@@ -383,7 +383,15 @@ export class BossEncounter {
     const brainDistance=bearReach?distance+(this.brain.mode==='approach'?1.9-bearReach.grabTrigger:2.65-bearReach.normalTrigger):distance;
     // 0.3 attack tells (v03/attack-tells.js): a quick attack's wind-up is stretched to a readable floor.
     const brainDt=this.world.edition==='moonforest-0.3'?tellBrainDt(this,dt):dt;
-    const result=this.brain.update(brainDt,blocked?Math.max(3.8,distance):brainDistance,this.playerAlive&&available&&(!this.grab.active||this.grab.holding));this.pendingEvents=result.events;
+    // 0.3: one attacker at a time (2026-12-08, user: two or more foes struck at once). The turn belongs
+    // to the foe whose attack is under way; the others wait. A brain that can hold a step outside its
+    // reach (permit, the chapter foes) keeps closing in to that ring; the others stop advancing.
+    const turn=this.world.gameplayV03&&this.kind!=='elena'?(this.world.attackTurn??={holder:null}):null,holder=turn?.holder;
+    const turnFree=!turn||!holder||holder===this||!holder.active||holder.corpseGone||!(holder.brain?.hp>0)||holder.brain.mode!=='attack';
+    if(turn&&'permit' in this.brain)this.brain.permit=turnFree;
+    const gated=turn&&!('permit' in this.brain)&&!turnFree&&this.brain.mode!=='attack';
+    const result=this.brain.update(brainDt,blocked?Math.max(3.8,distance):brainDistance,this.playerAlive&&available&&!gated&&(!this.grab.active||this.grab.holding));this.pendingEvents=result.events;
+    if(turn&&turnFree&&this.brain.mode==='attack')turn.holder=this;
     // Travel keeps pace with the slowed clock, so a stretched lunge reaches as far as the authored one.
     if(brainDt<dt&&result.speed>0)result.speed*=brainDt/dt;
     const motion=this.movementPlan(player,result,distance),target=motion.target;
@@ -429,7 +437,8 @@ export class BossEncounter {
       proof.token=this._battleUpdateToken;proof.generation=this._battleUpdateToken.generation;proof.actor=this.actor;proof.scene=this.world.scene;proof.mapId=this.world.mapId;proof.navigation=navigation;proof.obstacles=navigation?.obstacles;proof.cells=navigation?.cells;proof.terrain=this.world.terrain;proof.heights=this.world.terrain?.heights;proof.size=this.world.terrain?.size;proof.subdivisions=this.world.terrain?.subdivisions;proof.radius=this.radius;proof.x=p.x;proof.y=p.y;proof.z=p.z;
     }
     const spec=this.motionSpec(this.brain.state);
-    this.ring.isVisible=this.kind!=='elena'&&this.brain.mode==='attack'&&!this.brain.impacted&&!this.brain.stagger;
+    // 0.3 draws the shaped ground warning instead (v03/attack-telegraph-fx.js); the old circle doubled it.
+    this.ring.isVisible=!this.world.gameplayV03&&this.kind!=='elena'&&this.brain.mode==='attack'&&!this.brain.impacted&&!this.brain.stagger;
     this.warningRing.update(this.actor.position,this.attackRange(spec)+playerHurtBonus(this.player));
     applyHitFlash(this.asset.meshes,this.brain.flash,this.brain.flashDuration);
     this.onChange(this);

@@ -227,7 +227,8 @@ class ChapterEncounter extends BossEncounter {
     for(const event of this.pendingEvents)if(event.kind===this.profile.missile&&!this.flying)this.launch();
     this.pendingEvents.length=0;
     if(this.flying)this.advanceShot(dt,player);
-    this.ring.isVisible=!!this.flying||(b.mode==='attack'&&!b.impacted&&!b.stagger);
+    // 0.3 draws the shaped ground warning instead (attack-telegraph-fx.js); the old circle doubled it.
+    this.ring.isVisible=!this.world.gameplayV03&&(!!this.flying||(b.mode==='attack'&&!b.impacted&&!b.stagger));
     if(this.ring.isVisible)this.warningRing.update();
   }
   restoreWatchGaze(){
