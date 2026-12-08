@@ -37,6 +37,8 @@ function placementFree(navigation,q,radius,limit,occupied){
 }
 
 /** Analytic swept circles for locomotion; a cached grid is only used to find detours. */
+// Road weights per grid (pathPreferring): released with the grid.
+const weightMemos=new WeakMap();
 export class ArenaNavigation {
   constructor(obstacles){this.obstacles=obstacles;this.grids=new Map();this.pathsBuilt=0;}
   free(p,radius,limit=ARENA_RADIUS){
@@ -113,6 +115,26 @@ export class ArenaNavigation {
       open.sort((a,b)=>b.f-a.f);const {i}=open.pop();if(closed[i])continue;closed[i]=1;
       if(i===g){const route=[target];for(let j=g;j>=0;j=parents[j])route.unshift(nodes[j]);return route;}
       for(let bits=mask[i],d=0;d<8;d++){if(!(bits&(1<<d)))continue;const j=i+offsets[d],next=scores[i]+costs[d];if(next>=scores[j])continue;scores[j]=next;parents[j]=i;open.push({i:j,f:next+distance(nodes[j],target)});}
+    }
+    return [];
+  }
+  // The same search, each step's length multiplied by weight(x,z) >= 1 at both ends (the guide light keeps
+  // to the roads: off-road ground costs more, 2026-12-08). No straight-line shortcut unless the two points
+  // are near; weights are read once per node per search and grid (memo, NaN = not read yet).
+  pathPreferring(from,goal,radius,weight,limit=enemyLimitAt(from)){
+    this.pathsBuilt++;const start=this.findFree(from,radius,limit),target=this.findFree(goal,radius,limit);
+    if(distance(start,target)<6&&this.segmentClear(start,target,radius+.025))return [target];
+    const nodes=this.grid(radius,limit),{mask,offsets,costs}=linksOf(nodes);
+    let memo=weightMemos.get(nodes);if(!memo||memo.weight!==weight){memo={weight,values:new Float32Array(nodes.length).fill(Number.NaN)};weightMemos.set(nodes,memo);}
+    const values=memo.values,at=i=>{let w=values[i];if(w!==w){w=Math.max(1,weight(nodes[i].x,nodes[i].z)||1);values[i]=w;}return w;};
+    const nearest=p=>{let best=-1,cost=Infinity;for(let i=0;i<nodes.length;i++)if(nodes[i].free){const d=distance(p,nodes[i]);if(d<cost&&this.segmentClear(p,nodes[i],radius)){best=i;cost=d;}}return best;};
+    const s=nearest(start),g=nearest(target);if(s<0||g<0)return [];
+    const scores=new Float64Array(nodes.length);scores.fill(Infinity);scores[s]=0;
+    const parents=new Int32Array(nodes.length);parents.fill(-1);const closed=new Uint8Array(nodes.length),open=[{i:s,f:distance(start,target)}];
+    while(open.length){
+      open.sort((a,b)=>b.f-a.f);const {i}=open.pop();if(closed[i])continue;closed[i]=1;
+      if(i===g){const route=[target];for(let j=g;j>=0;j=parents[j])route.unshift(nodes[j]);return route;}
+      for(let bits=mask[i],d=0;d<8;d++){if(!(bits&(1<<d)))continue;const j=i+offsets[d],next=scores[i]+costs[d]*.5*(at(i)+at(j));if(next>=scores[j])continue;scores[j]=next;parents[j]=i;open.push({i:j,f:next+distance(nodes[j],target)});}
     }
     return [];
   }

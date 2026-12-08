@@ -72,6 +72,8 @@ function narrowSegment(navigation,a,b,radius){
   const minZ=Math.floor((Math.min(a.z,b.z)-radius)/CELL),maxZ=Math.floor((Math.max(a.z,b.z)+radius)/CELL);
   return !navigation.segmentCellPruningSafe||radius<0||!Number.isFinite(radius)||!Number.isFinite(minX+maxX+minZ+maxZ)||(maxX-minX+1)*(maxZ-minZ+1)<=16||a.x===b.x||a.z===b.z;
 }
+// Road weights per grid (pathPreferring), released with the grid.
+const roadWeightMemos=new WeakMap();
 export class VillageNavigation extends ArenaNavigation {
   constructor(obstacles){
     super(obstacles);this.cells=new Map();this.gridMetadata=new WeakMap();this.obstacleCells=new WeakMap();this.segmentCellPruningSafe=true;
@@ -248,14 +250,25 @@ export class VillageNavigation extends ArenaNavigation {
   path(from,goal,radius,limit=enemyLimitAt(from)){
     const began=performance.now();try{return this.route(from,goal,radius,limit);}finally{navigationWork.pathMs+=performance.now()-began;}
   }
-  route(from,goal,radius,limit){
+  // The guide light's way: each step costs its length times weight(x,z) >= 1 (more off the roads,
+  // 2026-12-08, user: it led straight across instead of along the road). Weights are read once per
+  // node and grid (released with the grid); no straight shortcut unless the two points are near.
+  pathPreferring(from,goal,radius,weight,limit=enemyLimitAt(from)){
+    const began=performance.now();try{return this.route(from,goal,radius,limit,weight);}finally{navigationWork.pathMs+=performance.now()-began;}
+  }
+  route(from,goal,radius,limit,weight=null){
     this.pathsBuilt++;
     const start=this.findFree(from,radius,limit),target=this.findFree(goal,radius,limit);
-    if(this.segmentClear(start,target,radius+.025))return [target];
+    if((!weight||distance(start,target)<6)&&this.segmentClear(start,target,radius+.025))return [target];
     const nodes=this.grid(radius,limit),s=this.nearestNode(start,nodes,radius),g=this.nearestNode(target,nodes,radius);
     if(s<0||g<0)return [];
     const {component}=this.gridMetadata.get(nodes),{mask,offsets,costs}=linksOf(nodes);
     if(component[s]!==component[g])return [];
+    let at=null;
+    if(weight){
+      let memo=roadWeightMemos.get(nodes);if(!memo||memo.weight!==weight){memo={weight,values:new Float32Array(nodes.length).fill(Number.NaN)};roadWeightMemos.set(nodes,memo);}
+      const values=memo.values;at=i=>{let w=values[i];if(w!==w){w=Math.max(1,weight(nodes[i].x,nodes[i].z)||1);values[i]=w;}return w;};
+    }
     // Searches are synchronous; share scratch capacity across all grid radii.
     // A custom reentrant navigation callback receives an independent lease.
     const workspace=this.searchWorkspace?.busy?new NavigationSearchWorkspace():(this.searchWorkspace??=new NavigationSearchWorkspace());
@@ -271,7 +284,7 @@ export class VillageNavigation extends ArenaNavigation {
       }
       for(let bits=mask[i],d=0;d<8;d++){
         if(!(bits&(1<<d)))continue;
-        const j=i+offsets[d],next=scores[i]+costs[d];if(scoreEpoch[j]===epoch&&next>=scores[j])continue;
+        const j=i+offsets[d],next=scores[i]+(at?costs[d]*.5*(at(i)+at(j)):costs[d]);if(scoreEpoch[j]===epoch&&next>=scores[j])continue;
         scores[j]=next;parents[j]=i;scoreEpoch[j]=epoch;open.push(j,next+distance(nodes[j],target));
       }
     }

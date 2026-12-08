@@ -16,6 +16,7 @@ import {createPlayHud} from './play-hud.js';
 import {keepOnScreen} from './guide-on-screen.js';
 import {createHudOccupancy} from './hud-occupancy.js';
 import {createGuideTrack} from './guide-track.js';
+import {guideRoadWeight} from './guide-roads.js';
 import {PLAINS_MONSTER_GROUPS} from '../plains-monster-spawns.js';
 import {portraitFor} from './portraits.js';
 import {t,speaker,language} from './i18n.js';
@@ -755,7 +756,9 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   if(target.key!==guide.key||guide.age>1.2&&(target.chase||moved>5)||guide.age>GUIDE_LEAD.every&&guide.track.offRoute>GUIDE_LEAD.stray){
    let n=wayAt(0,player.x,player.z);
    // Walkable route at the player's own width, so the light only goes where the player can.
-   try{for(const p of api.world.navigation?.path?.(player,guidePoint,GUIDE_PATH_RADIUS)??NO_ROWS)n=wayAt(n,p.x,p.z);}catch{/* fall back to a straight line */}
+   // Along the roads where the map has them (guide-roads.js, 2026-12-08), else the shortest way.
+   try{const nav=api.world.navigation,roads=nav?.pathPreferring?guideRoadWeight(api.world.mapId):null;
+    for(const p of (roads?nav.pathPreferring(player,guidePoint,GUIDE_PATH_RADIUS,roads):nav?.path?.(player,guidePoint,GUIDE_PATH_RADIUS))??NO_ROWS)n=wayAt(n,p.x,p.z);}catch{/* fall back to a straight line */}
    // The path search stays inside the map's enemy area; exits on a road
    // beyond it (the village gate road) are reached by the last straight leg.
    const last=guideWay[n-1];
@@ -1037,6 +1040,8 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  function warmOpening(id){
   warmStoryVisuals();warmLoot();
   try{const player=api.getPlayer()?.position,exit=Object.values(content.ROUTES?.[id]??{})[0];if(player&&exit)api.world.navigation?.path?.(player,exit,GUIDE_PATH_RADIUS);}catch{/* warm-up only */}
+  // The guide's road raster (guide-roads.js, a few ms on the plains) is built here, behind the arrival cover.
+  try{guideRoadWeight(id)?.(0,0);}catch{/* built on first use instead */}
  }
  // A night at the inn: health and potions back, the journey written down.
  function restAtInn(){api.rest?.();save.touch({});hud.flash(t('hud.rested'));trigger('effect:rest');}
