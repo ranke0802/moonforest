@@ -70,3 +70,15 @@ test('the smith repairs: each worn piece with its cost, and all at once (2026-12
  assert.equal(dialog.querySelector('.mf-shop-scroll p').textContent,ko.ui['shop.nothingToRepair']);
  shop.dispose();
 });
+
+test('a better piece picked up offers "+N 착용"; pressing it wears it (2026-12-08, user)',async()=>{
+ const {createPickupNotice}=await import('../src/v03/pickup-notice.js');
+ setPack('ko',ko);
+ const {document}=parseHTML('<html><body><main id="app"></main></body></html>');
+ const worn=[];const notice=createPickupNotice(document.getElementById('app'),{compare:id=>id==='wolf-blade'?3:null,equip:id=>{worn.push(id);return true;}});
+ notice.show({'wolf-blade':1,'iron-scrap':2});
+ const buttons=[...document.querySelectorAll('.mf-pickup-wear')];
+ assert.equal(buttons.length,1);assert.equal(buttons[0].textContent,'+3 착용');
+ buttons[0].click();assert.deepEqual(worn,['wolf-blade']);assert.equal(buttons[0].textContent,'착용함');assert.equal(buttons[0].disabled,true);
+ notice.dispose();
+});

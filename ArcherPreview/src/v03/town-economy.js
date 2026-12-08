@@ -9,6 +9,8 @@ const qty=n=>Number.isSafeInteger(n)&&n>0&&n<=99999?n:0;
 const defaultGear={sword:'field-sword',shield:'field-shield',armor:null};
 const own=(state,id)=>!!state.bag[id];
 const GRADE_ORDER=Object.freeze(['Perfect','Success','Near miss','Failed']);
+// A stat with a crafted quality's change: never below 1 when it had any (the chain's 0 defence stays 0).
+const withQuality=(base,delta=0)=>base>0?Math.max(1,base+(delta??0)):base;
 // goldSource: an errand that took over a main quest keeps that quest's ledger entry (M06, 2026-11-27).
 const goldSource=quest=>quest.goldSource??(quest.giver?'v03-errand-':'v03-quest-')+quest.id;
 const validQuestId=id=>typeof id==='string'&&/^[A-Za-z0-9:_-]{1,80}$/.test(id);
@@ -101,7 +103,7 @@ export function createTownEconomy(wallet,legacy={},{random=Math.random}={}){
   if(!item||!status)return null;
   const q=qualityOf(status.quality),plusAttack=q?.attack??0,plusDefense=q?.defense??0;
   const out={level:status.level,bonus:status.bonus,blessed:status.blessed===true,hp:status.hp,max:status.max,
-   attack:status.hp&&item.attack?Math.max(1,item.attack+status.bonus+plusAttack):0,defense:status.hp&&item.defense?Math.max(1,item.defense+status.bonus+plusDefense):0};
+   attack:status.hp&&item.attack?withQuality(item.attack+status.bonus,plusAttack):0,defense:status.hp&&item.defense?withQuality(item.defense+status.bonus,plusDefense):0};
   if(status.quality)out.quality=status.quality;
   return out;
  }
@@ -112,9 +114,10 @@ export function createTownEconomy(wallet,legacy={},{random=Math.random}={}){
  const api={
   set onEvent(fn){listener=typeof fn==='function'?fn:null;},
   get state(){return state;},get gold(){return wallet.balance;},
-  get attack(){const id=state.equipped.sword,w=state.condition[id];return w.hp?TOWN_ITEMS[id].attack+w.bonus:0;},
+  // A crafted piece's quality adds to its stat (town-items.js QUALITY), never below 1.
+  get attack(){const id=state.equipped.sword,w=state.condition[id];return w.hp?withQuality(TOWN_ITEMS[id].attack+w.bonus,qualityOf(w.quality)?.attack):0;},
   // Shield, then armor (written out: no slot list per hit).
-  get defense(){let total=state.progression.skills.guardTraining,id=state.equipped.shield,w=state.condition[id];if(w?.hp)total+=TOWN_ITEMS[id].defense+w.bonus;id=state.equipped.armor;w=state.condition[id];if(w?.hp)total+=TOWN_ITEMS[id].defense+w.bonus;return total;},
+  get defense(){let total=state.progression.skills.guardTraining,id=state.equipped.shield,w=state.condition[id];if(w?.hp)total+=withQuality(TOWN_ITEMS[id].defense+w.bonus,qualityOf(w.quality)?.defense);id=state.equipped.armor;w=state.condition[id];if(w?.hp)total+=withQuality(TOWN_ITEMS[id].defense+w.bonus,qualityOf(w.quality)?.defense);return total;},
   get regen(){return (state.boost>0?state.boostRate:1)*(1+.02*state.progression.skills.endurance);},gear,flush,
   get progression(){return progressionStatus(state.progression);},
   gainExperience(amount){

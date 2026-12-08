@@ -73,6 +73,9 @@ test('only alpha wolves guarantee a fang and the smith makes its +17 sword from 
  assert.ok(town.buy('smith','iron-scrap'));assert.equal(town.craft('smith',blade),false);assert.equal(town.state.bag[fang],1);
  assert.ok(town.buy('smith','iron-scrap'));assert.equal(town.gold,0);
  const {document,window}=parseHTML('<main></main>'),root=document.querySelector('main');
+ // Gear is hammered out at the bench (2026-12-08): five strikes, each at the ring's centre here.
+ let clock=1000;Object.defineProperty(window,'performance',{value:{now:()=>clock},configurable:true});
+ window.requestAnimationFrame=()=>1;window.cancelAnimationFrame=()=>{};window.setTimeout=(fn,ms)=>{if(ms===560)fn();return 0;};window.clearTimeout=()=>{};
  const shop=createTownShop({root,economy:town,onPause(){},onChange(){}}),dialog=root.querySelector('dialog');
  dialog.showModal=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;dialog.dispatchEvent(new window.Event('close'));};
  // 2026-11-26: the making tab, one of it, then the button at the bottom.
@@ -80,11 +83,13 @@ test('only alpha wolves guarantee a fang and the smith makes its +17 sword from 
  const row=dialog.querySelector('[data-item-icon="'+blade+'"]').closest('.mf-shop-row'),more=row.querySelector('.mf-shop-step button:last-child'),make=dialog.querySelector('.mf-shop-act');
  assert.match(row.querySelector('small').textContent,/\+17/);assert.equal(more.disabled,false);assert.equal(make.disabled,true,'nothing chosen yet');
  more.click();assert.equal(more.disabled,true,'one piece of gear at a time');assert.equal(make.disabled,false);
- make.click();shop.close();await opened;shop.dispose();
+ make.click();
+ for(let i=0;i<5;i++){clock+=450;dialog.querySelector('.mf-bench').dispatchEvent(new window.Event('pointerdown',{bubbles:true}));}
+ shop.close();await opened;shop.dispose();
  assert.equal(town.state.bag[fang],undefined);assert.equal(town.state.bag['iron-scrap'],undefined);
  assert.equal(town.craft('smith',blade),false);assert.equal(town.state.bag[blade],1);assert.ok(town.equip(blade));
- town=createTownEconomy(new GoldLoot({storage}));assert.equal(town.state.equipped.sword,blade);assert.equal(town.attack,17);
- assert.deepEqual(town.gear(blade),{level:0,bonus:0,blessed:false,attack:17,defense:0,hp:100,max:100});
+ town=createTownEconomy(new GoldLoot({storage}));assert.equal(town.state.equipped.sword,blade);assert.equal(town.attack,20,'+17, legendary +3');
+ assert.deepEqual(town.gear(blade),{level:0,bonus:0,blessed:false,attack:20,defense:0,hp:100,max:100,quality:'legendary'});
 });
 test('equipping different blade profiles changes geometry below the guard and preserves hand mount and tip reach',()=>{
  const engine=new NullEngine(),scene=new Scene(engine),sword=MeshBuilder.CreateBox('Golden_Oathblade',{height:2},scene);

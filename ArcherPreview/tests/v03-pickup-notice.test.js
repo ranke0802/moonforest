@@ -72,7 +72,8 @@ test('an alpha fang and its XP reach the bag together when the field is full',ct
  const saved=createTownEconomy(new GoldLoot({storage}));
  assert.equal(saved.state.drops.length,MAX_GROUND_DROPS);assert.equal(saved.state.bag['alpha-wolf-fang'],1);
  assert.equal(saved.state.progression.totalXp,20);
- for(const id of ['wolf-pelt','wolf-bone','wolf-fang','wolf-blade'])assert.equal(saved.state.bag[id],1,id);
+ // The alpha gives materials now, no blade (2026-12-08).
+ for(const id of ['wolf-pelt','wolf-bone','wolf-fang'])assert.equal(saved.state.bag[id],1,id);assert.equal(saved.state.bag['wolf-blade'],undefined);
  assert.equal(root.querySelector('.acquisition-row strong').textContent,itemName('wolf-pelt'));
 });
 test('a legacy mixed pickup splits on entry, persists after partial collection and retains overflow at the ground cap',ctx=>{

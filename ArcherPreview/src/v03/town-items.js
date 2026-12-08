@@ -82,7 +82,7 @@ export function monsterRewards(kind,random=Math.random){
 // leans to the recipes of its tier (RECIPES.smith): grade 1 herbs and scrap, grade 5 the ghoul's
 // mail, studs and runes for the best blades.
 const gradePool=[
- [{'iron-scrap':2,'moon-herb':2,potion:1},{'fox-pelt':1,'iron-scrap':2,potion:1},{'moon-herb':3,potion:1},{'boar-meat':1,'moon-herb':2,potion:1}],
+ [{'iron-scrap':2,'moon-herb':2,potion:1},{'fox-pelt':1,'iron-scrap':2,potion:1},{'moon-herb':3,potion:1},{potion:2}],
  [{'boar-tusk':1,'iron-scrap':2,potion:1},{'wolf-pelt':2,'fox-pelt':1},{'iron-scrap':3,'moon-herb':2},{'wolf-bone':2,potion:1}],
  [{'wolf-fang':2,'iron-scrap':2},{'wolf-bone':2,'rune-shard':1},{'iron-stud':2,'iron-scrap':2},{'moon-herb':2,'boar-meat':1,'stamina-tonic':1}],
  [{'rune-shard':2,'iron-scrap':2},{'iron-stud':3,'iron-scrap':1},{'tainted-fang':1,'iron-scrap':2},{'grave-dust':2,'burial-clasp':1,potion:1}],

@@ -5,7 +5,10 @@ import {itemName} from './town-items.js';
 
 const SHOW_MS=4800,MIN_UPDATE_MS=1200,REWARD_MS=6000,REWARD_WAITING=3,FADE_MS=500;
 
-export function createPickupNotice(root){
+// compare(id): how much a picked-up piece of gear beats the one worn in its slot (a number > 0), or null.
+// equip(id): wears it. A better piece's row gets a "+N 착용" button (2026-12-08, user); a press wears it and the
+// row says so. The row keeps its time; the button is the only control in the stack.
+export function createPickupNotice(root,{compare=null,equip=null}={}){
  const doc=root.ownerDocument,stack=doc.createElement('div');
  stack.className='acquisition-stack mf-pickup-notice';
  stack.setAttribute('role','status');stack.setAttribute('aria-live','polite');stack.setAttribute('aria-atomic','false');
@@ -38,6 +41,12 @@ export function createPickupNotice(root){
    if(visible.has(id))continue;
    waiting.delete(id);
    const row=createAcquisitionRow(doc,id,name(id,count),t('pickup.received'),townItemIcon);
+   const better=compare&&equip?compare(id):null;
+   if(better>0){
+    const wear=doc.createElement('button');wear.type='button';wear.className='mf-pickup-wear';wear.textContent=t('pickup.wear',{n:better});
+    wear.addEventListener('click',event=>{event.stopPropagation();if(equip(id)){wear.textContent=t('pickup.worn');wear.disabled=true;}});
+    row.append(wear);row.classList.add('has-wear');
+   }
    const entry={row,count,timer:null,fadeTimer:null,extended:false};
    visible.set(id,entry);stack.append(row);expireAfter(id,entry,SHOW_MS);
   }

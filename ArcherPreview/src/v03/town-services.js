@@ -93,7 +93,8 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
  function reset(keepOld){generation++;xpRatio=null;shop?.close();potionHud?.clear();treasure?.clear();economy.reset(keepOld?legacy():{});lastGear=null;wasPlaying=false;apply();}
  // A sword or shield on the ground is the real piece (drop-looks.js): an owned copy from the equipment.
  const gearPiece=id=>{const item=TOWN_ITEMS[id],gear=appearance();return item&&gear?.piece?gear.piece(item.slot,item.finish,item.profile):null;};
- function getTreasure(){return treasure??=createTownTreasure({root,world,economy,player,canInteract,sound,gear:gearPiece});}
+ function getTreasure(){return treasure??=createTownTreasure({root,world,economy,player,canInteract,sound,gear:gearPiece,equip:id=>equipGear(id)});}
+ function equipGear(id){if(!economy.equip(id))return false;apply();sound('equip');return true;}
  // The 3D smith's bench: the game's scene and camera, and the piece: the worn mesh when it is
  // the one worn; other swords and shields borrow the same source used for equipment drops.
  function forgeStage(){
@@ -130,7 +131,7 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
    else{notify(boostText('item.boosted',id));apply();}
    return true;
   },
-  equip(id){if(!economy.equip(id))return false;apply();sound('equip');return true;},
+  equip(id){return equipGear(id);},
   // Only completed durability points need feedback. Repeated contacts of the
   // same swing and the fractional wear between points stay in the economy.
   weaponHit(actionId){
