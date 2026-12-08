@@ -125,8 +125,32 @@ export function itemTier(id){
  const sell=item.sell??0;return sell>=20?4:sell>=12?3:sell>=8?2:1;
 }
 export const itemName=id=>t('item.'+id);
-// A blessed piece carries the blessing in its name (crafted gear, 10%: town-economy craft()).
-export const gearName=(id,blessed=false)=>blessed?t('item.blessed',{name:itemName(id)}):itemName(id);
+// Crafted gear's quality (2026-12-08, user): five hammer strikes at the smith's bench, each worth 3 (great),
+// 2 (success), 1 (near miss) or 0 (failed); the sum names the piece. Best first. attack/defense: added to the
+// piece's stat; frame: its icon's border (none up to plain). Shields and armour say "sturdy" for "sharp".
+export const CRAFT_STRIKES=5;
+export const QUALITY=Object.freeze([
+ Object.freeze({key:'legendary',min:14,attack:3,defense:2,frame:'gold'}),
+ Object.freeze({key:'excellent',min:12,attack:2,defense:1,frame:'red'}),
+ Object.freeze({key:'sharp',min:9,attack:1,defense:1,frame:'green'}),
+ Object.freeze({key:'plain',min:6,attack:0,defense:0,frame:null}),
+ Object.freeze({key:'rough',min:3,attack:-1,defense:0,frame:null}),
+ Object.freeze({key:'botched',min:0,attack:-2,defense:-1,frame:null}),
+]);
+export const QUALITY_KEYS=Object.freeze(QUALITY.map(q=>q.key));
+const STRIKE_WORTH=Object.freeze({Perfect:3,Success:2,'Near miss':1,Failed:0});
+export function craftQuality(grades){let sum=0;for(const grade of grades)sum+=STRIKE_WORTH[grade]??0;for(const q of QUALITY)if(sum>=q.min)return q.key;return 'botched';}
+export const qualityOf=key=>QUALITY.find(q=>q.key===key)??null;
+// The better of two qualities (a kind keeps its best piece's quality).
+export const betterQuality=(a,b)=>!a?b:!b?a:QUALITY_KEYS.indexOf(a)<=QUALITY_KEYS.indexOf(b)?a:b;
+export const qualityWord=(key,slot)=>t('item.quality.'+(key==='sharp'&&slot&&slot!=='sword'?'sturdy':key));
+// A blessed piece carries the blessing in its name (crafted gear, 10%: town-economy craft()); a crafted one
+// its quality in front.
+export function gearName(id,blessed=false,quality=null){
+ let name=blessed?t('item.blessed',{name:itemName(id)}):itemName(id);
+ if(quality&&QUALITY_KEYS.includes(quality))name=t('item.withQuality',{q:qualityWord(quality,TOWN_ITEMS[id]?.slot),name});
+ return name;
+}
 export const itemUsage=id=>TOWN_ITEMS[id]?.usage?t('item.usage.'+id):'';
 export const boostText=(key,id)=>{const b=BOOSTS[id];return t(key,{seconds:b.seconds,pct:Math.round((b.rate-1)*100)});};
 // What a supply does, or null for gear and materials.

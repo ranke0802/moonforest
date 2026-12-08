@@ -37,6 +37,8 @@ function readable(node){
 function page(){
  const {document,window}=parseHTML('<html lang="ko"><body><main id="app"></main></body></html>');
  window.ResizeObserver=class{observe(){}disconnect(){}};window.requestAnimationFrame=()=>1;window.cancelAnimationFrame=()=>{};
+ // The beat between the strikes of one attempt (town-shop.js STRIKE_BEAT_MS) passes at once here.
+ const later=window.setTimeout?.bind(window)??setTimeout;window.setTimeout=(fn,ms)=>{if(ms===560){fn();return 0;}return later(fn,ms);};
  return {document,window,root:document.getElementById('app')};
 }
 function modal(dialog,window){dialog.showModal=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;dialog.dispatchEvent(new window.Event('close'));};}
@@ -134,7 +136,8 @@ for(const id of Object.keys(PACKS))test(`village shops and the forge read ${id}`
    assert.deepEqual(zones.map(zone=>zone.querySelector('small').textContent),[t('forge.noWear'),t('forge.wearRange',{min:3,max:6}),t('forge.wearRange',{min:2,max:3}),t('forge.wearRange',{min:3,max:6})]);
    // No strike button: a tap anywhere on the temper view strikes.
    assert.equal([...dialog.querySelectorAll('button')].some(b=>b.textContent===t('shop.strike')),false);
-   dialog.querySelector('.mf-bench-focus').dispatchEvent(new window.Event('pointerdown',{bubbles:true}));
+   // Three strikes make the attempt (2026-12-08).
+   for(let i=0;i<3;i++)dialog.querySelector('.mf-bench-focus').dispatchEvent(new window.Event('pointerdown',{bubbles:true}));
    const grade=dialog.querySelector('.mf-bench-result strong').textContent;
    assert.ok(['Perfect','Success','Near miss','Failed'].some(value=>gradeLabel(value)===grade),id+' forge result: '+grade);
    assert.equal(economy.gear(target).level,1,'the attempt counted');
@@ -173,8 +176,18 @@ for(const id of Object.keys(PACKS))test(`village shops and the forge read ${id}`
    const made=kind==='smith'?'wolf-blade':'potion',before=economy.state.bag[made]??0;
    assert.equal(act().textContent,t(kind==='smith'?'shop.makeAction':'shop.brew'));
    assert.equal(more(made).disabled,false);more(made).click();act().click();
-   assert.equal(economy.state.bag[made],before+1);
-   assert.equal(receipt(),t('shop.madeItems',{items:itemName(made)+' ×1'}));
+   if(kind==='smith'){
+    // A piece of gear is hammered out at the bench: five strikes, then its quality (2026-12-08).
+    expectLanguage(id,readable(dialog),'craft bench');
+    for(let i=0;i<5;i++)dialog.querySelector('.mf-bench-focus').dispatchEvent(new window.Event('pointerdown',{bubbles:true}));
+    assert.equal(economy.state.bag[made],before+1);assert.ok(economy.gear(made).quality,'it has a quality');
+    expectLanguage(id,readable(dialog),'craft result');
+    byText(dialog,'header button',t('panel.back')).click();
+    assert.ok(receipt().includes(itemName(made)),'the list says what was made');
+   }else{
+    assert.equal(economy.state.bag[made],before+1);
+    assert.equal(receipt(),t('shop.madeItems',{items:itemName(made)+' ×1'}));
+   }
    if(kind==='herbalist'){shop.close();await closed;closed=shop.show(kind);}
    tabs()[1].click();expectLanguage(id,readable(dialog),kind+' selling');
    assert.equal(dialog.querySelector('[data-item="wolf-pelt"] .mf-shop-price').textContent,TOWN_ITEMS['wolf-pelt'].sell+' G');

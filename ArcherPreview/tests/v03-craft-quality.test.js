@@ -1,0 +1,53 @@
+// 2026-12-08 user: gear made at the smith's is hammered five times; the result names its quality
+// (legendary … botched) and the best three get a soft green, red or gold frame everywhere.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {parseHTML} from 'linkedom';
+import {GoldLoot} from '../src/gold-loot.js';
+import {createTownEconomy} from '../src/v03/town-economy.js';
+import {QUALITY,CRAFT_STRIKES,craftQuality,gearName,itemName,TOWN_ITEMS} from '../src/v03/town-items.js';
+import {townEquipmentIcon} from '../src/v03/town-item-art.js';
+import {setPack} from '../src/v03/i18n.js';
+import ko from '../src/v03/locales/ko.js';
+import en from '../src/v03/locales/en.js';
+import vi from '../src/v03/locales/vi.js';
+
+const store=()=>{const values=new Map();return {getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)};};
+
+test('five strikes name the quality, best first',()=>{
+ assert.equal(CRAFT_STRIKES,5);
+ const P='Perfect',S='Success',N='Near miss',F='Failed';
+ assert.equal(craftQuality([P,P,P,P,P]),'legendary');assert.equal(craftQuality([P,P,P,P,S]),'legendary');
+ assert.equal(craftQuality([P,P,P,S,S]),'excellent');assert.equal(craftQuality([S,S,S,S,S]),'sharp');
+ assert.equal(craftQuality([S,S,S,N,F]),'plain');assert.equal(craftQuality([N,N,N,F,F]),'rough');assert.equal(craftQuality([F,F,F,F,N]),'botched');
+ assert.deepEqual(QUALITY.filter(q=>q.frame).map(q=>[q.key,q.frame]),[['legendary','gold'],['excellent','red'],['sharp','green']]);
+});
+
+test('a crafted piece keeps its best quality through reloads; it adds to the stat and goes in front of the name',()=>{
+ setPack('ko',ko);
+ const storage=store(),gold=new GoldLoot({storage});gold.creditCumulative('craft',500);
+ const town=createTownEconomy(gold,{},{random:()=>.5});town.grant('wolf-fang',4);town.grant('iron-scrap',8);
+ assert.ok(town.craftAll('smith',{'wolf-blade':1},{quality:'excellent'}));
+ assert.equal(town.gear('wolf-blade').quality,'excellent');assert.equal(town.gear('wolf-blade').attack,TOWN_ITEMS['wolf-blade'].attack+2);
+ assert.ok(town.craftAll('smith',{'wolf-blade':1},{quality:'rough'}));assert.equal(town.gear('wolf-blade').quality,'excellent','the best stays');
+ town.flush?.();
+ const again=createTownEconomy(new GoldLoot({storage}),{},{random:()=>.5});assert.equal(again.gear('wolf-blade').quality,'excellent');
+ assert.equal(gearName('wolf-blade',false,'excellent'),'훌륭한 '+itemName('wolf-blade'));
+ assert.equal(gearName('oak-shield',false,'sharp'),'단단한 '+itemName('oak-shield'),'a shield is sturdy, not sharp');
+ setPack('en',en);assert.equal(gearName('wolf-blade',false,'legendary'),'Legendary '+itemName('wolf-blade'));
+ setPack('vi',vi);assert.equal(gearName('wolf-blade',false,'legendary'),itemName('wolf-blade')+' huyền thoại','Vietnamese puts it after');
+ setPack('ko',ko);
+ assert.equal(town.gear('field-sword').quality,undefined,'bought and found gear has none');
+});
+
+test('the frame shows wherever the piece is drawn',()=>{
+ const {document}=parseHTML('<html><body></body></html>');
+ assert.equal(townEquipmentIcon(document,'wolf-blade',2,'legendary').dataset.quality,'legendary');
+ assert.equal(townEquipmentIcon(document,'wolf-blade',2).dataset.quality,undefined);
+ const css=readFileSync(new URL('../src/v03/equipment-card.css',import.meta.url),'utf8');
+ for(const key of ['sharp','excellent','legendary'])assert.match(css,new RegExp(':is\\(\\.mf-equipment-icon,\\.mf-town-item-icon\\)\\[data-quality='+key+'\\]\\{border-color'));
+ assert.doesNotMatch(css,/data-quality=(plain|rough|botched)\]\{border/,'plain and below: no frame');
+ const menu=readFileSync(new URL('../src/v03/character-menu.js',import.meta.url),'utf8');
+ assert.match(menu,/townEquipmentIcon\(doc,row\.tradeId,row\.level,row\.quality\)/);assert.match(menu,/if\(worn\.quality\)shown\.dataset\.quality=worn\.quality;/);
+});

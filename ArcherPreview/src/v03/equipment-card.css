@@ -12,3 +12,14 @@
 .mf-forge-history>[data-grade=F]{background:#120d0b;border-color:#947767}
 .mf-forge-history>[data-grade="?"]{background:repeating-linear-gradient(135deg,#726957 0 2px,#282620 2px 4px)}
 .mf-bench.is-struck .mf-bench-side .mf-forge-history{display:none}
+/* Crafted quality frames (2026-12-08, user): nothing up to plain; sharp/sturdy a soft green, excellent a soft
+   red, legendary a soft gold. The same frame wherever the piece is drawn: bag, worn slots, status, the bench. */
+:is(.mf-equipment-icon,.mf-town-item-icon)[data-quality=sharp]{border-color:#6fd27a;box-shadow:0 0 0 1px #6fd27a66,0 0 8px #4fc25666}
+:is(.mf-equipment-icon,.mf-town-item-icon)[data-quality=excellent]{border-color:#e0675a;box-shadow:0 0 0 1px #e0675a66,0 0 9px #d9483a70}
+:is(.mf-equipment-icon,.mf-town-item-icon)[data-quality=legendary]{border-color:#f2c84b;box-shadow:0 0 0 1px #f2c84b80,0 0 11px #ffcf4a8c}
+.mf-craft-name[data-quality=sharp]{color:#8fe39a}.mf-craft-name[data-quality=excellent]{color:#ff8f80}.mf-craft-name[data-quality=legendary]{color:#ffd76a}
+.mf-craft-qualities{list-style:none;margin:.35rem 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.1rem .6rem;font-size:.8rem}
+.mf-craft-qualities li{display:flex;justify-content:space-between;gap:.4rem}
+.mf-craft-qualities li[data-quality=sharp] b{color:#8fe39a}.mf-craft-qualities li[data-quality=excellent] b{color:#ff8f80}.mf-craft-qualities li[data-quality=legendary] b{color:#ffd76a}
+.mf-craft-qualities b{font-weight:400}
+.mf-bench-result .mf-craft-icon{--mf-item-icon-size:48px;justify-self:center;border:1px solid var(--mf-line-mid);border-radius:.4rem}

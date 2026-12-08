@@ -24,9 +24,10 @@ export function townItemIcon(doc,id){
  return el;
 }
 
-export function townEquipmentIcon(doc,id,level){
+// quality (crafted gear, town-items.js QUALITY): its frame colour in every list (v03.css [data-quality]).
+export function townEquipmentIcon(doc,id,level,quality=null){
  const frame=doc.createElement('span'),badge=doc.createElement('b');
- frame.className='mf-equipment-icon';
+ frame.className='mf-equipment-icon';if(quality)frame.dataset.quality=quality;
  frame.setAttribute('aria-hidden','true');
  badge.textContent='+'+level;
  frame.append(townItemIcon(doc,id),badge);

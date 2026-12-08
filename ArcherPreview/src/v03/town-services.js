@@ -71,10 +71,10 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
   // Keep a depleted registration editable until the player removes it.
   for(const id of new Set([...Object.keys(s.bag),...s.quickSlots.filter(Boolean)])){
    const it=TOWN_ITEMS[id],count=s.bag[id]??0;if(!it)continue;
-   const row={id,name:it.slot?gearName(id,s.condition[id]?.blessed===true):itemName(id),type:it.type,icon:id,quantity:count,
+   const row={id,name:it.slot?gearName(id,s.condition[id]?.blessed===true,s.condition[id]?.quality):itemName(id),type:it.type,icon:id,quantity:count,
     worn:!!it.slot&&s.equipped[it.slot]===id,slot:it.slot,tradeId:id,quick:it.quick,quickSlot:it.quick?s.quickSlots.indexOf(id):-1};
    if(it.slot){
-    const gear=economy.gear(id);row.level=gear.level;if(!it.chain)row.forgeGrades=s.condition[id]?.grades??'';row.broken=gear.hp===0;
+    const gear=economy.gear(id);row.level=gear.level;if(gear.quality)row.quality=gear.quality;if(!it.chain)row.forgeGrades=s.condition[id]?.grades??'';row.broken=gear.hp===0;
     row.stat=it.slot==='sword'?'attack':'defense';row.value=gear[row.stat];
     row.delta=row.value-(it.slot==='sword'?economy.attack:economy.gear(s.equipped[it.slot])?.defense??0);
     if(gear.level)row.name+=' +'+gear.level;
@@ -137,7 +137,7 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
    const id=items().equipped.sword;
    if(!economy.damageWeapon(actionId))return false;
    syncDurability();
-   if(economy.gear(id)?.hp===0)notify(t('shop.weaponBroken',{name:gearName(id,economy.gear(id).blessed)}));
+   if(economy.gear(id)?.hp===0)notify(t('shop.weaponBroken',{name:gearName(id,economy.gear(id).blessed,economy.gear(id).quality)}));
    return true;
   },
   // Diagnostics only: the worn blade after a hit (plain values).
@@ -149,7 +149,7 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
   rest(){const n=3-(items().bag.potion??0);if(n>0)economy.grant('potion',n);},
   // The sword's attack and the level's (read by main.js for every sampled strike: no allocation).
   get attackPower(){return economy.attack+levelBonus;},
-  get equippedSwordName(){const id=items().equipped.sword;return gearName(id,economy.gear(id)?.blessed);},
+  get equippedSwordName(){const id=items().equipped.sword;return gearName(id,economy.gear(id)?.blessed,economy.gear(id)?.quality);},
   reset,clear(){generation++;shop?.close();potionHud?.clear();treasure?.clear();flush();},
   // view: 'shop' (buy, sell, make) or 'forge' (the smith's bench: repair and temper).
   async openShop(id,view='shop'){

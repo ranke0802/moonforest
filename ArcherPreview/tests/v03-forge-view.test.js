@@ -392,12 +392,17 @@ test('one crafted piece in ten is blessed; the blessing shows in its name, stays
  assert.equal(again.forge(.36,'wolf-blade'),'Success');assert.equal(again.gear('wolf-blade').bonus,6);
  // The shop says so when it happens.
  const {document,window}=parseHTML('<html lang="ko"><body><main id="app"></main></body></html>');
+ window.requestAnimationFrame=()=>1;window.cancelAnimationFrame=()=>{};window.setTimeout=(fn,ms)=>{if(ms===560)fn();return 0;};window.clearTimeout=()=>{};
  const lucky=new GoldLoot({storage:store()});lucky.creditCumulative('shop',500);
  const town=createTownEconomy(lucky,{},{random:()=>.01});town.grant('boar-tusk');town.grant('iron-scrap');
  const shop=createTownShop({root:document.getElementById('app'),economy:town,onChange(){},onPause(){}});
  const dialog=document.querySelector('dialog');dialog.showModal=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;dialog.dispatchEvent(new window.Event('close'));};
  void shop.show('smith','make');
  dialog.querySelector('[data-item="hunter-knife"] .mf-shop-step button:last-child').click();dialog.querySelector('.mf-shop-act').click();
- assert.equal(dialog.querySelector('.mf-shop-receipt').textContent,t('shop.madeItems',{items:itemName('hunter-knife')+' ×1'})+' '+t('shop.blessedMade',{name:'축복받은 '+itemName('hunter-knife')}));
+ // At the bench now (2026-12-08): five strikes, then the receipt names the quality and the blessing.
+ for(let i=0;i<5;i++)dialog.querySelector('.mf-bench').dispatchEvent(new window.Event('pointerdown',{bubbles:true}));
+ const quality=town.gear('hunter-knife').quality;assert.ok(quality);
+ dialog.querySelector('header button').click();
+ assert.equal(dialog.querySelector('.mf-shop-receipt').textContent,t('shop.madeItems',{items:gearName('hunter-knife',false,quality)+' ×1'})+' '+t('shop.blessedMade',{name:gearName('hunter-knife',true,quality)}));
  shop.dispose();
 });

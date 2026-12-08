@@ -1,5 +1,5 @@
 import {forgeHistory} from './forge-history.js';
-import {TOWN_ITEMS,STOCK,RECIPES,FORGE_RULES,FORGE_MATERIALS,FORGE_WEAR_RANGE,GRADE_KEYS,forgeCursor,forgeError,forgeGradeWear,forgePulse,gradeStrike,combineForgeStrikes,TEMPER_STRIKES,forgeZones,forgeGain,gearName,itemName,itemNote,gradeLabel} from './town-items.js';
+import {TOWN_ITEMS,STOCK,RECIPES,FORGE_RULES,FORGE_MATERIALS,FORGE_WEAR_RANGE,GRADE_KEYS,forgeCursor,forgeError,forgeGradeWear,forgePulse,gradeStrike,combineForgeStrikes,TEMPER_STRIKES,CRAFT_STRIKES,QUALITY,craftQuality,qualityWord,forgeZones,forgeGain,gearName,itemName,itemNote,gradeLabel} from './town-items.js';
 import {t} from './i18n.js';
 import {townEquipmentIcon,townItemIcon} from './town-item-art.js';
 import {createForgeRing} from './forge-ring.js';
@@ -143,6 +143,9 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   if(tab==='buy'){ok=economy.buyAll(current,cart);text=t('shop.boughtItems',{items});}
   else if(tab==='sell'){ok=economy.sellAll(current,cart);text=t('shop.soldItems',{items});}
   else{
+   // A piece of gear at the smith's is hammered out at the bench (2026-12-08, user): five strikes name its quality.
+   const piece=current==='smith'?entries.find(([id])=>TOWN_ITEMS[id].slot&&!TOWN_ITEMS[id].chain)?.[0]:null;
+   if(piece&&fits({[piece]:1})){beginCraft(piece);return;}
    const made=economy.craftAll(current,cart);ok=!!made;text=t('shop.madeItems',{items});
    if(made?.blessed.length)text+=' '+t('shop.blessedMade',{name:made.blessed.map(id=>gearName(id,true)).join(', ')});
   }
@@ -221,9 +224,9 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   addButton(dialog.querySelector('header'),t('panel.back'),askSmith);
   const scroll=element('section');scroll.className='mf-shop-scroll';dialog.append(scroll,receipt);
   if(traded){receipt.classList.remove('is-done');if(!reducedMotion()){void receipt.offsetWidth;receipt.classList.add('is-done');}traded=null;}
-  const id=smithTarget??state.equipped.sword,w=economy.gear(id),item=TOWN_ITEMS[id],name=gearName(id,w.blessed);
+  const id=smithTarget??state.equipped.sword,w=economy.gear(id),item=TOWN_ITEMS[id],name=gearName(id,w.blessed,w.quality);
   const select=element('select');select.setAttribute('aria-label',t('shop.target'));
-  for(const key of Object.keys(state.bag).filter(k=>!!TOWN_ITEMS[k].slot&&!TOWN_ITEMS[k].chain)){const option=element('option',gearName(key,economy.gear(key).blessed));option.value=key;option.selected=key===id;select.append(option);}
+  for(const key of Object.keys(state.bag).filter(k=>!!TOWN_ITEMS[k].slot&&!TOWN_ITEMS[k].chain)){const option=element('option',gearName(key,economy.gear(key).blessed,economy.gear(key).quality));option.value=key;option.selected=key===id;select.append(option);}
   select.onchange=()=>{smithTarget=select.value;render();};scroll.append(select);
   const box=row(scroll,name+' +'+w.level,(item.slot==='sword'?t('shop.attack',{n:w.attack}):t('shop.defense',{n:w.defense}))+' · '+t('char.durability',{hp:w.hp,max:w.max}),id);
   box.querySelector('small').after(forgeHistory(doc,w.level,state.condition[id]?.grades));
@@ -276,7 +279,7 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
  }
  function forgeCard(id,lastUsed){
   const item=TOWN_ITEMS[id],w=economy.gear(id),attack=item.slot==='sword',now=attack?w.attack:w.defense;
-  const card=element('div'),icon=townEquipmentIcon(doc,id,w.level),text=element('div'),stats=element('dl');
+  const card=element('div'),icon=townEquipmentIcon(doc,id,w.level,w.quality),text=element('div'),stats=element('dl');
   card.className='mf-forge-item mf-equipment-card';icon.classList.add('mf-forge-icon');
   const stat=(label,value)=>{const pair=element('div');pair.append(element('dt',label),value);stats.append(pair);};
   const change=element('dd');change.append(signed(now)+' → ',element('strong',signed(now+forgeGain(item.slot,'Success',w.blessed))));
@@ -286,7 +289,7 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   stat(t('shop.forgeCount'),element('dd',w.level+' / '+FORGE_RULES.maxLevel));
   const material=FORGE_MATERIALS.find(key=>economy.state.bag[key]);
   const cost=element('small',material?t('shop.forgeCost',{cost:economy.forgeCost(id),material:itemName(material),n:economy.state.bag[material]}):t('shop.forgeNeedsMaterial'));
-  cost.className='mf-forge-cost';text.append(element('strong',gearName(id,w.blessed)+' +'+w.level),stats,forgeHistory(doc,w.level,economy.state.condition[id]?.grades),cost,forgeStock(lastUsed));
+  cost.className='mf-forge-cost';text.append(element('strong',gearName(id,w.blessed,w.quality)+' +'+w.level),stats,forgeHistory(doc,w.level,economy.state.condition[id]?.grades),cost,forgeStock(lastUsed));
   card.append(icon,text);return card;
  }
  // The four grades: their colour, what the stat gains and what the maximum loses.
@@ -390,11 +393,76 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   }
   if(!f.struck||(bench&&!f.flat&&time<f.until))frame=win.requestAnimationFrame(drawBench);
  }
+ // Making a piece at the bench: the same anvil, ring and hammer as the temper, five strikes, no cost until
+ // the last. Its quality comes from the strikes (craftQuality) and goes into its name and its icon's frame.
+ function craftCard(id){
+  const item=TOWN_ITEMS[id],recipe=RECIPES[current][id],card=element('div'),text=element('div'),list=element('ol');
+  card.className='mf-forge-item mf-equipment-card';const icon=townItemIcon(doc,id);icon.classList.add('mf-forge-icon');
+  const need=Object.entries(recipe.inputs).map(([key,n])=>itemName(key)+' '+(economy.state.bag[key]??0)+'/'+n).join(' · ');
+  text.append(element('strong',itemName(id)),element('small',(item.attack?t('shop.attack',{n:item.attack}):t('shop.defense',{n:item.defense}))+' · '+price(recipe.gold)),element('small',need));
+  list.className='mf-craft-qualities';
+  for(const q of QUALITY){
+   const line=element('li'),bonus=item.slot==='sword'?q.attack:q.defense;line.dataset.quality=q.key;
+   line.append(element('b',qualityWord(q.key,item.slot)),element('span',bonus?((bonus>0?'+':'')+bonus):'±0'));list.append(line);
+  }
+  text.append(list);card.append(icon,text);return card;
+ }
+ function beginCraft(id){
+  stop();endForge();rows=[];dialog.replaceChildren();dialog.classList.add('is-bench');receipt.textContent='';
+  const head=element('header');
+  head.append(element('h2',t('craft.title',{name:itemName(id)})));addButton(head,t('panel.back'),render);dialog.append(head);
+  const area=element('section');area.className='mf-bench is-flat is-craft';area.tabIndex=0;area.setAttribute('aria-label',t('forge.tap'));
+  const focus=element('div'),flat=element('div'),anvil=element('i'),piece=townItemIcon(doc,id);
+  focus.className='mf-bench-focus';focus.setAttribute('role','img');focus.setAttribute('aria-label',t('forge.ring'));
+  flat.className='mf-bench-flat';flat.setAttribute('aria-hidden','true');anvil.className='mf-bench-anvil';piece.classList.add('mf-bench-piece');
+  flat.append(anvil,piece);focus.append(flat);
+  const ring=createForgeRing(doc,forgeZones(0));
+  const burst=element('div');burst.className='mf-bench-burst';
+  for(const name of ['glow','rays','smoke','crack'])burst.append(Object.assign(element('i'),{className:'mf-bench-'+name}));
+  ring.node.append(burst);
+  const side=element('div');side.className='mf-bench-side';side.append(craftCard(id));
+  const hint=element('p',t('forge.tap'));hint.className='mf-bench-hint';
+  const hits=element('p');hits.className='mf-bench-hits';hits.setAttribute('aria-label',t('forge.strikeOf',{n:1,total:CRAFT_STRIKES}));
+  for(let i=0;i<CRAFT_STRIKES;i++)hits.append(element('i'));
+  const rule=element('p',t('craft.rule'));rule.className='mf-bench-saved mf-bench-rule';
+  const foot=element('div');foot.className='mf-bench-foot';foot.append(hits,hint,rule);
+  const result=element('div');result.className='mf-bench-result';result.hidden=true;result.setAttribute('role','status');
+  area.append(focus,ring.node,side,foot,result);dialog.append(area);
+  forging={id,level:0,craft:true,area,focus,ring,burst,hint,hits,foot,result,side,struck:false,flat:true,waits:0,until:0,holding:false,holdUntil:0,strikes:[],next:0};
+  root.dataset.forgeBench='';
+  prepareBench(id);bench?.reset();
+  ring.set(1);started=win.performance.now();
+  if(bench||benchPending){forging.holding=true;forging.holdUntil=started+BENCH_HOLD_MS;area.classList.add('is-holding');}
+  layoutBench();win.addEventListener?.('resize',layoutBench);
+  forgeSound(sound,'forge:ambience');onPause();
+  if(!frame)frame=win.requestAnimationFrame(drawBench);area.focus?.({preventScroll:true});
+ }
+ function finishCraft(f,hit,hitKey,time){
+  const quality=craftQuality(f.strikes),made=economy.craftAll(current,{[f.id]:1},{quality});
+  const resultKey=made?(quality==='legendary'||quality==='excellent'?'perfect':quality==='sharp'||quality==='plain'?'success':quality==='rough'?'near':'failed'):'failed';
+  if(made){const next={...cart};delete next[f.id];cart=next;onChange();traded='make';}
+  const name=made?t('item.withQuality',{q:qualityWord(quality,TOWN_ITEMS[f.id].slot),name:itemName(f.id)}):t('shop.failed');
+  receipt.textContent=made?t('shop.madeItems',{items:name+' ×1'})+(made.blessed.length?' '+t('shop.blessedMade',{name:gearName(f.id,true,quality)}):''):t('shop.failed');
+  f.area.classList.add('is-struck');f.area.dataset.grade=resultKey;f.burst.dataset.grade=resultKey;f.area.dataset.quality=quality;
+  forgeSound(sound,'forge:strike:'+hitKey);if(made)forgeSound(sound,'forge:result:'+resultKey);
+  if(bench&&!f.flat){bench.strike(hit,time);f.until=time+1600;}
+  else flatSparks(f.burst,hit);
+  f.foot.hidden=true;
+  const actions=element('div');actions.className='mf-bench-actions';
+  const again=addButton(actions,t('craft.again'),()=>{if(fits({[f.id]:1}))beginCraft(f.id);},true);
+  const back=addButton(actions,t('panel.back'),render,true);
+  const marks=f.hits.cloneNode(true);marks.removeAttribute('aria-label');
+  const title=element('strong',name);title.className='mf-craft-name';if(made)title.dataset.quality=quality;
+  const icon=townItemIcon(doc,f.id);icon.classList.add('mf-craft-icon');if(made)icon.dataset.quality=quality;
+  f.result.replaceChildren(icon,title,marks,element('span',made?t('craft.qualityNote.'+quality):''),actions);
+  f.result.hidden=false;
+  armTimer=win.setTimeout(()=>{armTimer=0;again.disabled=!fits({[f.id]:1});back.disabled=false;(again.disabled?back:again).focus?.({preventScroll:true});},450);
+ }
  function beginForge(id){
   if(!economy.canForge(id))return;
   stop();endForge();rows=[];dialog.replaceChildren();dialog.classList.add('is-bench');receipt.textContent='';
   const w=economy.gear(id),level=w.level,head=element('header');
-  head.append(element('h2',t('shop.temperTitle',{name:gearName(id,w.blessed)})));addButton(head,t('panel.back'),render);dialog.append(head);
+  head.append(element('h2',t('shop.temperTitle',{name:gearName(id,w.blessed,w.quality)})));addButton(head,t('panel.back'),render);dialog.append(head);
   const area=element('section');area.className='mf-bench is-flat';area.tabIndex=0;area.setAttribute('aria-label',t('forge.tap'));
   // The free middle of the view: the strike point (and the ring) sit at its centre; the
   // 2D bench draws its anvil and the piece's picture there.
@@ -446,12 +514,13 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   if(frame&&(!bench||f.flat)){win.cancelAnimationFrame(frame);frame=0;}
   f.strikes.push(hit);
   const mark=f.hits.children[f.strikes.length-1];if(mark)mark.dataset.grade=hitKey;
-  if(f.strikes.length<TEMPER_STRIKES){
+  const total=f.craft?CRAFT_STRIKES:TEMPER_STRIKES;
+  if(f.strikes.length<total){
    // Not the last strike: its sound, sparks and colour, then the ring starts again after a beat.
    f.area.dataset.grade=hitKey;f.burst.dataset.grade=hitKey;forgeSound(sound,'forge:strike:'+hitKey);
    if(bench&&!f.flat){bench.strike(hit,time);f.until=time+STRIKE_BEAT_MS;if(!frame)frame=win.requestAnimationFrame(drawBench);}
    else flatSparks(f.burst,hit);
-   f.hits.setAttribute('aria-label',t('forge.strikeOf',{n:f.strikes.length+1,total:TEMPER_STRIKES}));
+   f.hits.setAttribute('aria-label',t('forge.strikeOf',{n:f.strikes.length+1,total}));
    f.next=win.setTimeout(()=>{
     f.next=0;if(forging!==f)return;
     f.struck=false;delete f.area.dataset.grade;delete f.burst.dataset.grade;bench?.reset();started=win.performance.now();
@@ -459,9 +528,10 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
    },STRIKE_BEAT_MS);
    return;
   }
+  if(f.craft){finishCraft(f,hit,hitKey,time);return;}
   const before=economy.gear(f.id),paid=FORGE_MATERIALS.find(id=>economy.state.bag[id]),grade=economy.forgeGrade(combineForgeStrikes(f.strikes),f.id);
   if(grade)onChange();
-  const w=economy.gear(f.id),key=grade?GRADE_KEYS[grade]:'failed',name=gearName(f.id,w.blessed)+' +'+w.level;
+  const w=economy.gear(f.id),key=grade?GRADE_KEYS[grade]:'failed',name=gearName(f.id,w.blessed,w.quality)+' +'+w.level;
   receipt.textContent=grade?gradeLabel(grade)+' · '+name:t('shop.failed');
   f.area.classList.add('is-struck');f.area.dataset.grade=key;f.burst.dataset.grade=key;
   forgeSound(sound,'forge:strike:'+hitKey);if(grade)forgeSound(sound,'forge:result:'+key);

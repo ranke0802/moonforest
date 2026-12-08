@@ -1,4 +1,4 @@
-import {TOWN_ITEMS,STOCK,RECIPES,BOOSTS,FORGE_RULES,FORGE_MATERIALS,gradeStrike,forgeGradeWear,forgeMax,forgeResult,forgeGain,forgeWear,legacyForgeBonus} from './town-items.js';
+import {TOWN_ITEMS,STOCK,RECIPES,BOOSTS,FORGE_RULES,FORGE_MATERIALS,QUALITY_KEYS,qualityOf,betterQuality,gradeStrike,forgeGradeWear,forgeMax,forgeResult,forgeGain,forgeWear,legacyForgeBonus} from './town-items.js';
 import {validateItemDrop} from '../item-drop-data.js';
 import {MAX_TOTAL_XP,PASSIVE_LIMITS,SKILL_REFUND_GOLD,normalizeProgression,progressionStatus,questExperience,weaponWearInterval} from './character-progression.js';
 export const MAX_GROUND_DROPS=128;
@@ -42,6 +42,7 @@ export function normalizeTown(raw,legacy={}){
   condition[id]={level,bonus,max,hp:Number.isSafeInteger(source?.hp)?Math.max(0,Math.min(max,source.hp)):max};
   if(typeof source?.grades==='string'&&level)condition[id].grades=source.grades.slice(0,level).replace(/[^PSNF?]/g,'?');
   if(source?.blessed===true)condition[id].blessed=true;
+  if(QUALITY_KEYS.includes(source?.quality))condition[id].quality=source.quality;
   if(TOWN_ITEMS[id].slot==='sword'&&condition[id].hp>0&&Number.isInteger(source?.wearUnits)&&source.wearUnits>0&&source.wearUnits<WEAR_UNITS)
    condition[id].wearUnits=source.wearUnits;
  }
@@ -98,7 +99,11 @@ export function createTownEconomy(wallet,legacy={},{random=Math.random}={}){
  function gear(id=state.equipped.sword){
   const item=TOWN_ITEMS[id],status=state.condition[id];
   if(!item||!status)return null;
-  return {level:status.level,bonus:status.bonus,blessed:status.blessed===true,hp:status.hp,max:status.max,attack:status.hp&&item.attack?item.attack+status.bonus:0,defense:status.hp&&item.defense?item.defense+status.bonus:0};
+  const q=qualityOf(status.quality),plusAttack=q?.attack??0,plusDefense=q?.defense??0;
+  const out={level:status.level,bonus:status.bonus,blessed:status.blessed===true,hp:status.hp,max:status.max,
+   attack:status.hp&&item.attack?Math.max(1,item.attack+status.bonus+plusAttack):0,defense:status.hp&&item.defense?Math.max(1,item.defense+status.bonus+plusDefense):0};
+  if(status.quality)out.quality=status.quality;
+  return out;
  }
  // Village service events for the story's errands ({type:'town',action,item}).
  // One listener at a time; the story sets it on start and clears it on stop.
@@ -223,7 +228,8 @@ export function createTownEconomy(wallet,legacy={},{random=Math.random}={}){
   sell(shop,id,count=1){return api.sellAll(shop,{[id]:count});},
   // Returns {blessed:[ids]} or null. A crafted piece of gear is blessed one time in ten
   // (2026-11-26, user); the blessing belongs to that kind of piece in this bag from then on.
-  craftAll(shop,cart){
+  // quality (the bench's five strikes, craftQuality): the crafted gear's quality; a kind keeps its best.
+  craftAll(shop,cart,{quality=null}={}){
    const recipes=RECIPES[shop],items=recipes&&cartOf(cart,id=>!!recipes[id]);if(!items)return null;
    const need={};let gold=0;
    for(const [id,n] of items){gold+=recipes[id].gold*n;for(const [key,each] of Object.entries(recipes[id].inputs))need[key]=(need[key]??0)+each*n;}
@@ -238,6 +244,7 @@ export function createTownEconomy(wallet,legacy={},{random=Math.random}={}){
     for(const [key,n] of Object.entries(need))take(s,key,n);
     for(const [id,n] of items)give(s,id,n);
     for(const id of blessed)s.condition[id].blessed=true;
+    if(QUALITY_KEYS.includes(quality))for(const [id] of items)if(TOWN_ITEMS[id].slot)s.condition[id].quality=betterQuality(s.condition[id].quality,quality);
    }))return null;
    for(const [id] of items)told(true,'craft',id);return {blessed};
   },

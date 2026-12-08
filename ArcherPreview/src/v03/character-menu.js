@@ -137,7 +137,7 @@ export function createCharacterMenu({root,read,equip,equipItem,registerItem,unre
       const worn=items.find(row=>row.slot===slot&&row.worn);
       const entry=make('button');entry.type='button';entry.dataset.gearSlot=slot;
       entry.append(make('small','',label));
-      if(worn)entry.append(icon(worn));
+      if(worn){const shown=icon(worn);if(worn.quality)shown.dataset.quality=worn.quality;entry.append(shown);}
       entry.append(make('span','',worn?.name??'—'));
       slotPicker.bind(entry,slot,worn,label,index%2===0?'left':'right');
       (index%2===0?left:right).append(entry);
@@ -159,7 +159,7 @@ export function createCharacterMenu({root,read,equip,equipItem,registerItem,unre
     const list=bagContents(items,filter,sort,lang()),detail=make('section','mf-menu-card mf-menu-item');
     body.append(bag,detail);
     const nodes=new Map();
-    const bagIcon=row=>row.level===undefined?icon(row):townEquipmentIcon(doc,row.tradeId,row.level);
+    const bagIcon=row=>row.level===undefined?icon(row):townEquipmentIcon(doc,row.tradeId,row.level,row.quality);
     function inspect(row){
       selected=row?.id??'';detail.replaceChildren();
       for(const [id,node] of nodes)node.setAttribute('aria-pressed',String(id===selected));
