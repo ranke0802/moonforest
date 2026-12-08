@@ -1378,8 +1378,8 @@ const NOD=1.6,SNORES=Object.freeze([0,1].map(nod=>SCENE.sleepShot+(nod+.3)*NOD))
  // travel with the root too. The wolf's own update cancels that root travel every frame (alignPose); the
  // story hold did not, so a waiting wolf crept on the spot and a strike slid forward and snapped back.
  // Now: every story gait but the opening's own two (feed, watch: their root travel is the motion) is
- // aligned, and a wolf that waits stands ('stand': one frame of the prowl with all four paws down,
- // swaying a little), it does not walk.
+ // aligned, and a wolf that waits stands ('stand': one frame of the prowl with all four paws down; held
+ // still, because even a tenth of a second of that clip to either side slides a paw 4 to 7 cm).
  const WOLF_STAND=2,WOLF_FLINCH='Hit_Cower_R5';
  const holdTurn=new Quaternion(),holdOffset=new Vector3();
  function holdWolf(foe){
@@ -1396,7 +1396,7 @@ const NOD=1.6,SNORES=Object.freeze([0,1].map(nod=>SCENE.sleepShot+(nod+.3)*NOD))
    // The run loops the gallop keys only (the glTF repeats its first frame: the brain skips it too).
    const run=foe.brain?.gait,loop=want===(clips.run??'Wolf_Run_R5')&&run?.runSourceDuration>0;
    // A strike or a flinch plays once and holds its end.
-   const at=stand?WOLF_STAND+.1*Math.sin(clock*1.7):gait==='lunge'||gait==='snap'||gait==='flinch'?Math.min(clock,length-.02):loop?Math.min(length,run.runSourceStart+clock%run.runSourceDuration):clock%length;
+   const at=stand?WOLF_STAND:gait==='lunge'||gait==='snap'||gait==='flinch'?Math.min(clock,length-.02):loop?Math.min(length,run.runSourceStart+clock%run.runSourceDuration):clock%length;
    animator.transition(want,{clipTime:at,actionId:'story-'+key,blendDuration:.18});animator.update(dt);
    // The same cancel as WolfEncounter.alignPose, without the fight's procedural layers (they read the
    // brain's state, which a held wolf does not advance).

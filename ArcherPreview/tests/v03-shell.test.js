@@ -694,7 +694,7 @@ test('first fight wolf: it stands while it waits, runs at its own pace and its r
  const tick=()=>{h.shell.update(.016);foe.storyHold?.(.016);};
  // Turning on him and waiting: one standing frame of the prowl (all paws down), never its walk cycle.
  for(let i=0;i<20;i++)tick();
- assert.ok(plays.length>=20);assert.ok(plays.every(p=>p.clip==='Circle_Watch_R5'&&Math.abs(p.at-2)<=.11),'stands: '+JSON.stringify(plays.at(-1)));
+ assert.ok(plays.length>=20);assert.ok(plays.every(p=>p.clip==='Circle_Watch_R5'&&p.at===2),'stands: '+JSON.stringify(plays.at(-1)));
  assert.ok(Math.abs(foe.carrier.position.x+.44)<1e-6&&Math.abs(foe.carrier.position.z+.06)<1e-6,'the clip\'s root travel is cancelled, so it stands where the story put it');
  // The charge: the gallop, at the speed it covers (7 m/s over 2.94 m/s a cycle), in the gallop keys only.
  plays.length=0;let frames=0;while(!plays.some(p=>p.clip==='Wolf_Run_R5')&&frames++<200)tick();
