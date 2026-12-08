@@ -30,7 +30,8 @@ function evaluate(source,env){return Function('env','with(env){return ('+source+
 function playback(){
  let wall=0;const queued=new Set(),engine={runRenderLoop:fn=>queued.add(fn),stopRenderLoop:fn=>queued.delete(fn),getFps:()=>30,getRenderWidth:()=>780,getRenderHeight:()=>1688},nodes=Object.fromEntries(['help-dialog','summon-dialog','boss-pattern-dialog','character-style-dialog','diagnostic-detail-dialog'].map(id=>[id,{open:false}]));
  // Main module state the playback slices read, at the values of a page with no town shop, no character menu and a live WebGL context.
- const state={boss:{combat:new PlayerCombat()},loadingAsset:false,hudLayout:null,townServices:null,characterMenu:null,characterMenuOpening:false,contextRecovery:{blocked:false},minimapTravel:null,uiTest:null,document:{hidden:false},mapDeparture:{departing:false},mapTransition:{busy:false},motionSpeedControls:{isOpen:()=>false},deathScreen:{isOpen:()=>false},$:s=>nodes[s.slice(1)],input:{reset(){}},cancelAttackInput(){},text(){},frameDiagnostics:{suspend(){}},audio:{setSuspended(v){this.suspended=v;}},engine,renderActivity:new RenderActivity(true,()=>wall),qualityMode:'high'};
+ // iPhone: a hidden page never plays on (playsHidden is the PC rule, 2026-12-08).
+ const state={playsHidden:()=>false,boss:{combat:new PlayerCombat()},loadingAsset:false,hudLayout:null,townServices:null,characterMenu:null,characterMenuOpening:false,contextRecovery:{blocked:false},minimapTravel:null,uiTest:null,document:{hidden:false},mapDeparture:{departing:false},mapTransition:{busy:false},motionSpeedControls:{isOpen:()=>false},deathScreen:{isOpen:()=>false},$:s=>nodes[s.slice(1)],input:{reset(){}},cancelAttackInput(){},text(){},frameDiagnostics:{suspend(){}},audio:{setSuspended(v){this.suspended=v;}},engine,renderActivity:new RenderActivity(true,()=>wall),qualityMode:'high'};
  state.world={};const loop=state.frameLoop=new FrameLoop(engine,()=>{},()=>wall);state.syncPlayback=evaluate(syncSource,state);state.reconcilePlayback=state.syncPlayback;
  return {state,loop,queued,nodes,wake:evaluate(wakeSource,state),restore:evaluate(restoreSource,state),time:t=>wall=t,tick:t=>{wall=t;for(const fn of [...queued])fn();}};
 }
@@ -106,4 +107,12 @@ test('the actual game frame guard exposes one failure, stops work, and requires 
  env.frameLoop=evaluate(source,env);env.frameLoop.setPaused(false);for(const cb of [...f.queued])cb();
  assert.equal(env.ready,false);assert.equal(env.frameLoop.failed,true);assert.equal(f.queued.size,0);assert.equal(env.frameFailure.message,'test frame failure');assert.equal(document.getElementById('loading').hidden,false);assert.match(document.getElementById('loading-text').textContent,/test frame failure/);
  evaluate(syncSource,env)();assert.equal(f.queued.size,0,'ordinary touches never auto-retry a failed frame');
+});
+
+test('PC 0.3: a page covered by another window keeps the game and its sound running on a timer',()=>{
+ const f=playback();f.state.playsHidden=()=>true;f.state.syncPlayback();
+ f.state.document.hidden=true;f.state.syncPlayback();
+ assert.equal(f.loop.running,true,'not paused');assert.equal(f.loop.background,true,'frames run on a timer');assert.equal(f.state.audio.suspended,false,'music goes on');
+ f.state.document.hidden=false;f.state.syncPlayback();assert.equal(f.loop.background,false,'the engine loop takes over again');
+ f.loop.setBackground(false);
 });

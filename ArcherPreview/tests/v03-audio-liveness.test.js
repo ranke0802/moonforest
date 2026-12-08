@@ -7,12 +7,12 @@ import {createAudioLiveness,STARVE_MS,WATCH_MS} from '../src/audio-liveness.js';
 import {GameAudio,GUARD_HOLD,GUARD_FADE,GUARD_BEAT} from '../src/game-audio.js';
 import {createRunTrail} from '../src/v03/run-trail.js';
 
-function stage({hidden=false}={}){
+function stage({hidden=false,playsHidden}={}){
  let time=0,frame=null,watch=null;const log=[],listeners=new Map();
  const doc={hidden,addEventListener:(k,f)=>listeners.set('doc:'+k,f),removeEventListener:k=>listeners.delete('doc:'+k)};
  const view={addEventListener:(k,f)=>listeners.set('view:'+k,f),removeEventListener:k=>listeners.delete('view:'+k)};
  const live=createAudioLiveness({view,doc,now:()=>time,raf:fn=>{frame=fn;return 1;},cancelRaf:()=>{frame=null;},every:(fn,ms)=>{assert.equal(ms,WATCH_MS);watch=fn;return ()=>{watch=null;};},
-  onStarve:why=>log.push('starve:'+why),onRevive:()=>log.push('revive'),onBeat:()=>log.push('beat')});
+  ...(playsHidden?{playsHidden}:{}),onStarve:why=>log.push('starve:'+why),onRevive:()=>log.push('revive'),onBeat:()=>log.push('beat')});
  return {live,log,doc,listeners,paint(ms=16){time+=ms;const fn=frame;frame=null;fn?.();},idle(ms){time+=ms;watch?.();},get hasFrame(){return !!frame;},get watching(){return !!watch;}};
 }
 
@@ -90,7 +90,7 @@ test('starved: the context is suspended and the playback session handed back, wh
 
 test('main.js wires it for 0.3 only, with the dot-sound context; the trail keeps a snapshot every few seconds',()=>{
  const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
- assert.match(main,/if\(versionRoute\.edition&&!world\.audioLiveness\)\{audio\.enableLiveGuard\(\);world\.audioLiveness=createAudioLiveness\(\{onStarve:\(\)=>\{audio\.setStarved\(true\);suspendTextBlip\(\);\},onRevive:\(\)=>audio\.setStarved\(false\),onBeat:\(\)=>audio\.beat\(\)\}\);\}/);
+ assert.match(main,/if\(versionRoute\.edition&&!world\.audioLiveness\)\{audio\.enableLiveGuard\(\);world\.audioLiveness=createAudioLiveness\(\{playsHidden,onStarve:\(\)=>\{audio\.setStarved\(true\);suspendTextBlip\(\);\},onRevive:\(\)=>audio\.setStarved\(false\),onBeat:\(\)=>audio\.beat\(\)\}\);\}/);
  const store=new Map(),storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)};let time=1000;
  const trail=createRunTrail({storage,now:()=>time});trail.mark('play');
  time=6000;trail.vitals({map:'village',level:5,lost:1,restored:1,gapMs:40});
@@ -111,4 +111,16 @@ test('the dot-sound context is suspended with it and wakes with the next line',a
  suspendTextBlip();assert.equal(ctx.state,'suspended');suspendTextBlip();assert.equal(ctx.suspends,1,'only a running context is suspended');
  blip.prime();assert.equal(ctx.state,'running');
  resetTextBlip();
+});
+
+// 2026-12-08 user (PC): selecting another window stopped the game and its music. On PC a page
+// covered by another window plays on: the watchdog keeps the sound alive instead of starving it.
+test('a PC page covered by another window keeps its sound; phones still starve when hidden',()=>{
+ let pc=true;const s=stage({playsHidden:()=>pc});s.paint();
+ s.doc.hidden=true;s.listeners.get('doc:visibilitychange')();
+ assert.equal(s.live.starved,false);
+ s.idle(WATCH_MS);s.idle(STARVE_MS);assert.equal(s.live.starved,false,'no frames while covered is not a starve');
+ assert.equal(s.log.filter(x=>x==='beat').length,3,'the watchdog beats instead');
+ pc=false;s.idle(WATCH_MS);assert.equal(s.log.at(-1),'starve:hidden','a page that may not play hidden still starves');
+ const phone=stage();phone.paint();phone.doc.hidden=true;phone.listeners.get('doc:visibilitychange')();assert.equal(phone.log.at(-1),'starve:hidden');
 });

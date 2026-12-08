@@ -313,6 +313,9 @@ function assertFrameHealthy(){
   if(frameLoop?.failed===true||frameFailure)throw new Error('게임 실행 오류: '+(frameFailure?.message??'화면 준비 중 실행이 중단되었습니다.'));
 }
 const touchDevice=villageForceMobile||matchMedia('(pointer: coarse)').matches;
+// 0.3 on PC plays on while another window covers the browser (2026-12-08, user: the game and
+// its music stopped). Phones and tablets still pause when the app is put away (heat, battery).
+const playsHidden=()=>!!versionRoute.edition&&!touchDevice;
 const renderActivity=new RenderActivity(touchDevice);
 let gpuTier='unknown';
 // Touch devices and 0.3 desktops: hold the frame cap by trading shadow frequency,
@@ -2036,12 +2039,12 @@ try {
   });
   const syncPlayback=()=>{
     if(mapDeparture?.departing||mapTransition?.busy)return;
-    const summonOpen=$('#summon-dialog').open,optionDialogOpen=summonOpen||hudLayout?.isOpen()||uiTest?.isOpen()||world.authoredInteractions?.isOpen()||motionSpeedControls.isOpen()||$('#help-dialog').open||$('#boss-pattern-dialog').open||$('#character-style-dialog').open||$('#diagnostic-detail-dialog').open||$('#software-renderer-notice')?.open,otherSettings=townServices?.open||characterMenuOpening||characterMenu?.open||minimapTravel?.isOpen()||(optionDialogOpen&&!summonOpen),settingsOpen=summonOpen||otherSettings,paused=document.hidden||settingsOpen||deathScreen.isOpen()||!!world.gameExited||frameLoop.failed===true||mapTransition?.failed===true||frameLoop.loadingFailed===true||contextRecovery?.blocked===true;
+    const summonOpen=$('#summon-dialog').open,optionDialogOpen=summonOpen||hudLayout?.isOpen()||uiTest?.isOpen()||world.authoredInteractions?.isOpen()||motionSpeedControls.isOpen()||$('#help-dialog').open||$('#boss-pattern-dialog').open||$('#character-style-dialog').open||$('#diagnostic-detail-dialog').open||$('#software-renderer-notice')?.open,otherSettings=townServices?.open||characterMenuOpening||characterMenu?.open||minimapTravel?.isOpen()||(optionDialogOpen&&!summonOpen),settingsOpen=summonOpen||otherSettings,hiddenPause=document.hidden&&!playsHidden(),paused=hiddenPause||settingsOpen||deathScreen.isOpen()||!!world.gameExited||frameLoop.failed===true||mapTransition?.failed===true||frameLoop.loadingFailed===true||contextRecovery?.blocked===true;
     world.toolLease?.setPaused(paused);
     if(paused)world.firstPerson?.exit();
-    if(paused){input.reset();cancelAttackInput();world.hudRaster?.clear();boss?.combat?.passiveRecovery?.reset();}frameLoop.setPaused(paused);
+    if(paused){input.reset();cancelAttackInput();world.hudRaster?.clear();boss?.combat?.passiveRecovery?.reset();}frameLoop.setPaused(paused);frameLoop.setBackground?.(!paused&&document.hidden);
     if(paused){if((!characterMenuOpening&&!characterMenu?.open)||frameLoop.failed)text('#live-fps',frameLoop.failed?'실행 오류':'일시정지');frameDiagnostics.suspend({preserveBossBaseline:summonOpen&&!otherSettings&&!document.hidden&&!deathScreen.isOpen()&&frameLoop.failed!==true});}
-    audio.setSuspended(document.hidden||optionDialogOpen||!!world.gameExited||frameLoop.failed===true||mapTransition?.failed===true||frameLoop.loadingFailed===true||contextRecovery?.blocked===true||!!(world.toolLease?.active&&!world.toolLease.audioEnabled));
+    audio.setSuspended(hiddenPause||optionDialogOpen||!!world.gameExited||frameLoop.failed===true||mapTransition?.failed===true||frameLoop.loadingFailed===true||contextRecovery?.blocked===true||!!(world.toolLease?.active&&!world.toolLease.audioEnabled));
     world.developmentCinema?.notifyReady();world.developmentEditor?.notifyReady?.();world.authoringNavigation?.notifyReady();world.developmentToolSettings?.refresh();
   };
   const dialogObserver=new MutationObserver(syncPlayback);
@@ -2059,7 +2062,7 @@ try {
   document.addEventListener('visibilitychange',()=>{syncPlayback();if(!document.hidden)frameLoop.restart();});
   window.addEventListener('pagehide',()=>{combatTrail?.flush();staminaNoticeAnchor.reset();frameLoop.setPaused(true);frameDiagnostics.suspend();audio.setSuspended(true);});
   // 0.3: sound only while the page paints (audio-liveness.js; iPhone kept playing after the app was closed).
-  if(versionRoute.edition&&!world.audioLiveness){audio.enableLiveGuard();world.audioLiveness=createAudioLiveness({onStarve:()=>{audio.setStarved(true);suspendTextBlip();},onRevive:()=>audio.setStarved(false),onBeat:()=>audio.beat()});}
+  if(versionRoute.edition&&!world.audioLiveness){audio.enableLiveGuard();world.audioLiveness=createAudioLiveness({playsHidden,onStarve:()=>{audio.setStarved(true);suspendTextBlip();},onRevive:()=>audio.setStarved(false),onBeat:()=>audio.beat()});}
   const restorePlayback=()=>{syncPlayback();frameLoop.restart();frameDiagnostics.suspend({preserveBossBaseline:$('#summon-dialog').open&&!minimapTravel?.isOpen()&&!document.hidden&&!motionSpeedControls.isOpen()&&!$('#help-dialog').open&&!$('#boss-pattern-dialog').open&&!$('#character-style-dialog').open&&!$('#diagnostic-detail-dialog').open&&!deathScreen.isOpen()&&frameLoop.failed!==true});};
   window.addEventListener('pageshow',restorePlayback);
   window.addEventListener('focus',restorePlayback);

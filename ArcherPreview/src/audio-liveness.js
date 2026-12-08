@@ -16,6 +16,9 @@ export const STARVE_MS=2500,WATCH_MS=1000;
 
 export function createAudioLiveness({view=globalThis,doc=view?.document,now=()=>view.performance.now(),
  onStarve=()=>{},onRevive=()=>{},onBeat=()=>{},
+ // PC: a page covered by another window plays on (2026-12-08, user). While it is hidden and
+ // playsHidden() says so, the watchdog keeps the sound alive instead of starving it.
+ playsHidden=()=>false,
  raf=fn=>view.requestAnimationFrame(fn),cancelRaf=id=>view.cancelAnimationFrame(id),
  every=(fn,ms)=>{const id=view.setInterval(fn,ms);return ()=>view.clearInterval(id);}}={}){
  let last=now(),starved=false,frame=0,disposed=false,starves=0,revivals=0,reason=null;
@@ -29,8 +32,12 @@ export function createAudioLiveness({view=globalThis,doc=view?.document,now=()=>
   }
   frame=raf(tick);
  };
- const watch=()=>{if(doc?.hidden===true)starve('hidden');else if(now()-last>STARVE_MS)starve('no-frames');};
- const onVisibility=()=>{if(doc?.hidden===true)starve('hidden');};
+ const awayPlay=()=>doc?.hidden===true&&playsHidden()===true;
+ const watch=()=>{
+  if(awayPlay()){if(starved){starved=false;revivals++;try{onRevive();}catch{/* the probe goes on */}}last=now();onBeat();return;}
+  if(doc?.hidden===true)starve('hidden');else if(now()-last>STARVE_MS)starve('no-frames');
+ };
+ const onVisibility=()=>{if(doc?.hidden===true&&!awayPlay())starve('hidden');};
  const onPageHide=()=>starve('pagehide'),onFreeze=()=>starve('freeze');
  doc?.addEventListener?.('visibilitychange',onVisibility);doc?.addEventListener?.('freeze',onFreeze);
  view?.addEventListener?.('pagehide',onPageHide);
