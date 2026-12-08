@@ -1,5 +1,11 @@
 # 0.3 변경 기록
 
+## 2026-12-08 15시 · 동굴 이탈 엘레나 해제 · 캐시 병목 (5차 기능 단위 2, Opus 5.5)
+
+- `boss-battle.js`·`boss-models.js`·`v03/elena-limbs.js`·`v03/elena-fight.js`: 0.3 동굴 이탈 시 엘레나 1·2페이즈 복제본과 원본 해제, 재입장 때 재로드. 알파 늑대는 빌려 쓰는 곳이 있어 유지.
+- `resource-downloads.js`·`startup-resources.js`: 커진 캐시에서 `slowPlanSize` 재평가, 0.3 본 다운로더는 120초 안의 확인·기록 파일을 다시 match하지 않음.
+- 2-C 셰이더는 기록 판독 결과 근거 부족으로 코드 변경 없음(STATE 참고).
+
 ## 2026-12-08 14시 · iOS 홈 화면 앱 복귀·회전 재정렬 (5차 기능 단위 1, Opus 5.5)
 
 - `v03/game-viewport.js`·`v03/game-viewport.css`·`viewport-resize.js`: iOS 홈 화면 앱에서만 복귀·회전 때 스크롤 0, `--v03-vh` 실측 높이, viewport 태그 재기록(터치 좌표 재계산), 재측정 이벤트, 진단 필드 5개. 같은 크기 GPU 재할당은 하지 않음.

@@ -3,6 +3,14 @@
 > **2026-12-04 인계:** 폴리싱·최적화·전투 손맛 1차 구현 전체 변경사항과 검증 결과, 사용자 확정 아트 방향("다크 판타지 서사 + 귀여운 매력 유지")은 `Docs/0.3/CHECKLIST-2026-12-04-POLISH-OPT.md`를 확인한다.
 > **2026-12-02 인계:** 새 세션은 `Docs/0.3/HANDOFF-2026-12-02-OPUS-TO-FABLE.md`부터 읽는다. 페이블이 맡을 작업 5건, 0038 배포 판단, 매 프레임 할당 수정 진행 상황, 오늘 체크리스트 링크가 있다.
 
+## 2026-12-08 15시 · 5차 기능 단위 2 — 동굴 이탈 시 엘레나 해제 · 캐시 2중 병목 · 셰이더 판독 (Opus 5.5)
+
+- **2-A 엘레나 해제**(`boss-battle.js` `releaseCaveBossModels`, `boss-models.js` `release()`): 0.3에서 동굴을 떠나는 맵 전환의 release 단계(world.cave가 아직 동굴)에 엘레나 1·2페이즈의 풀 복제본을 먼저 모두 해제하고 원본(4K 텍스처·16384×5 모프 저장소, 보고서 기준 약 49 MiB)을 푼다. 라이브러리는 살아 있어 재입장 때 캐시에서 다시 읽고 `residentForPhase`가 새 개체를 만든다. 활성·로딩·준비 중이거나 해제할 수 없는 복제본이 있는 페이즈는 통째로 유지. 엘레나 팔(`elena-limbs.js`)은 빌린 텍스처의 원본이 풀리면 `stale`이 되고 `elena-fight.js`가 새로 만든다. 성능 기록 `bosses.caveBossRelease`.
+  - 알파 늑대(21.3 MiB)는 해제하지 않음: 0.3에서 타이틀·매복이 같은 라이브러리를 빌려 쓰고(`shareModelKinds`), 빌려 간 복제본 수를 세는 장치가 없다. 0.3 일반 풀 꼬리 정리(`trimDormantEncounterPools`)도 켜지 않음.
+- **2-B 캐시**(`resource-downloads.js`, `startup-resources.js`): (1) 전체 `cache.keys()` 뒤 캐시가 1.5배 넘게 커졌거나 목록 시간이 max(250ms, 이전×1.5)를 넘으면 학습된 `slowPlanSize`를 버림(`cacheSlowPlanResets`). (2) 0.3 본 다운로더는 120초 안에 캐시에서 확인했거나 직접 쓴 파일을 다시 `match`하지 않음(`verifiedTtlMs`, `cacheVerifiedReuse`). 실제 모델·텍스처 읽기는 기존 캐시/네트워크 경로 그대로, 120초 뒤에는 다시 확인. 보고서의 프로브 시간 하한 조정은 하지 않음.
+- **2-C 셰이더(코드 변경 없음, 기록 판독)**: 12-08 기록 4개의 `context.covered`로 보면 ① 동굴 구울 무기·output_unwrapped·guide-core는 양 기기 모두 로딩 덮개 아래에서 컴파일(플레이 중 아님). ② 마녀 2페이즈 셰이더는 변신 순간이 아니라 동굴 도착 직후 배경 준비(`mourningWarmJob`)로 S23 약 3초·아이폰 약 20초에 걸쳐 50~160ms 프레임(보고서의 281ms 프레임은 기록에 없음, 최대 159ms). ③ 오프닝 마차 17~56ms, 145ms는 마부 NPC(`tripo_node_a8347c6d`). ④ 상자 표식 S23 87ms 1회. 근거가 약해 이번에는 바꾸지 않음.
+- 확인: 새 테스트(`boss-cave-release.test.js` 3개, `resource-downloads.test.js` 2개). 실기기·누수 왕복 검사(`leak-probe`)는 이 작업공간에 원본 자산이 없어 미실행. 다음 아이폰 15분 기록에서 동굴→마을 뒤 텍스처 MiB·`caveBossRelease`·`cacheSlowPlanResets`·`cacheVerifiedReuse`를 본다.
+
 ## 2026-12-08 14시 · 5차 기능 단위 1 — iOS 홈 화면 앱 화면 밀림·터치 어긋남 (Opus 5.5)
 
 - 증상(5차 보고서, 아이폰 14 프로 PWA): 메시지 응답 후 복귀하면 화면이 ~59pt 아래로 밀리고, 세로→가로 회전 뒤 그림은 돌아와도 터치는 59pt 아래에 남음.

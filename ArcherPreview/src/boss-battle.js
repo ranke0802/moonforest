@@ -23,7 +23,7 @@ import { MourningCaveNavigation } from './mourning-cave-navigation.js';
 import { TerrainHeightField } from './terrain.js';
 import {MAX_SUMMON_PER_KIND,normalizeSummonCount} from './summon-limits.js';
 import {EnemySeparationWorkspace,separateEnemies} from './enemy-separation.js';
-import {trimDormantEncounterPools} from './dormant-encounter-pool.js';
+import {trimDormantEncounterPools,releaseDormantEncounter} from './dormant-encounter-pool.js';
 import {encounterInCombat} from './combat-readability.js';
 import {AmbientMonsterUpdates} from './ambient-monster-updates.js';
 
@@ -409,7 +409,34 @@ export class BossBattle {
     this.updating = false; this.lastHit = null; this.onChange(this);
   }
   resetBattle() { this.hide(); this.combat.reset(); this.onChange(this); }
+  // 0.3: leaving the witch's cave frees both Elena phases (2026-12-08, iPhone 14 Pro
+  // 15-minute run: back in the village after the cave, textures 130 -> 243 MiB and
+  // 18 fps; her two 4K textures and two 16384x5 morph stores, ~49 MiB, stayed for
+  // the rest of the session). Runs in the map change's release step, while
+  // world.cave still names the map being left. Re-entering reloads her from the
+  // resource cache (residentForPhase makes a fresh encounter). Every pooled clone
+  // goes first, since clones share the source's materials and textures; a phase
+  // with anything active, loading or still preparing is kept whole.
+  // The alpha wolf stays: in 0.3 the title and the ambush borrow its library
+  // (shareModelKinds), and nothing counts those borrowed clones.
+  releaseCaveBossModels(){
+    if(!this.world.gameplayV03||!this.world.cave)return null;
+    if(this.loading||this.residentPending||this.manualTransformPending||this.mourningWarmJob)return null;
+    const result={encounters:0,libraries:0,kept:[]};
+    for(const [name,pool,models] of [['elena',this.elenaPool,this.elenaModels],['mourning-elena',this.mourningPool,this.mourningModels]]){
+      if(pool.some(enemy=>enemy.active||enemy.loading||enemy.hiddenPreparationPending)){result.kept.push(name);continue;}
+      while(pool.length){
+        const enemy=pool.at(-1);
+        if(enemy.asset||enemy.assetAcquisition){if(!releaseDormantEncounter(enemy,models.container))break;}
+        pool.pop();result.encounters++;
+      }
+      if(pool.length){result.kept.push(name);continue;}
+      if(models.release())result.libraries++;
+    }
+    this.caveRelease=result;return result;
+  }
   async trimDormantModels(){
+    if(this.world.gameplayV03){this.releaseCaveBossModels();return;}
     if(this.world.release!=='moonforest-0.2'||this.loading||this.residentPending||this.manualTransformPending||this.mourningWarmJob)return;
     const revision=this.revision,scene=this.world.scene,map=this.world.mapId;
     const current=()=>revision===this.revision&&scene===this.world.scene&&map===this.world.mapId&&!scene.isDisposed&&!this.loading&&!this.residentPending&&!this.manualTransformPending&&!this.mourningWarmJob;
@@ -519,7 +546,7 @@ export class BossBattle {
   inspect() {
     return { active: this.active, loading: this.loading, count: this.encounters.length, living: this.livingCount,
       separation:this.separationWorkspace.inspect(),
-      dormantPoolTrim:this.poolTrim??null,
+      dormantPoolTrim:this.poolTrim??null,caveBossRelease:this.caveRelease??null,
       playerHp: this.playerHp, potions: this.potions.remaining, capturedBy: this.combat.grabOwner?.id ?? null,
       pooledModels: this.allPooled.length, modelLoads: this.models.loads,wolfModelLoads:this.wolfModels.loads,wolfCount:this.encounters.filter(b=>b.kind==='wolf'&&!b.summonKind).length,regularWolves:Object.fromEntries(Object.entries(this.regularWolves).map(([id,entry])=>[id,{count:this.encounters.filter(b=>b.summonKind===id).length,pooled:entry.pool.length,modelLoads:entry.models.loads}])), goblinModelLoads:this.goblinModels.loads,elenaModelLoads:this.elenaModels.loads,mourningModelLoads:this.mourningModels.loads,residentPhase:this.residentPhase,residentError:this.residentError??null,
       summonLimitPerKind:MAX_BOSSES,lastSummon:this.lastSummon??null,elenaCount:this.encounters.filter(b=>b.kind==='elena'&&b.phase===1).length,mourningCount:this.encounters.filter(b=>b.kind==='elena'&&b.phase===2).length,

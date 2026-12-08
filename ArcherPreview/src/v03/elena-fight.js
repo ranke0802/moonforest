@@ -149,7 +149,11 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
  // The arms and the rift: made (and compiled) on arriving in the cave; made on first use otherwise.
  function effects(){
   const scene=api.world?.scene;if(!scene||scene.isDisposed||typeof scene.getClassName!=='function')return null;
-  if(fx&&fxScene===scene)return fx;
+  if(fx&&fxScene===scene){
+   // Her model was let go on leaving the cave: cut new limbs from the reloaded one.
+   if(fx.arms.stale){fx.arms.dispose();fx.arms=createTurnArms(scene);}
+   return fx;
+  }
   disposeEffects();fxScene=scene;fx={arms:createTurnArms(scene),rift:createRift(scene)};return fx;
  }
  function disposeEffects(){if(fxReady)dropped=true;fx?.vivian?.dispose();fx?.shroud?.dispose();fx?.arms.dispose();fx?.rift.dispose();fx=null;fxScene=null;fxReady=null;}

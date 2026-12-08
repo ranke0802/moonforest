@@ -85,6 +85,17 @@ export class BossModelLibrary {
     if(this.disposed)return;this.disposed=true;this.generation++;this.lifetime?.abort(mapLoadAbortError());
     this.container?.dispose();this.container=null;
   }
+  // Frees the loaded source while keeping the library usable: the next load()
+  // reads it again (from the resource cache). 0.3 calls this for Elena when the
+  // hero leaves the witch's cave (boss-battle.js releaseCaveBossModels). The
+  // caller first releases every clone: clones share the source's materials,
+  // textures and morph stores. A load still in flight is left alone.
+  release(){
+    if(this.disposed||!this.container)return false;
+    this.generation++;this.lifetime?.abort(mapLoadAbortError());
+    this.container.dispose();this.container=null;this.pending=null;this.preloadOwners=null;
+    this.releases=(this.releases??0)+1;return true;
+  }
   async instantiate({preparation}={}) {
     await this.load();
     const live=()=>{if(this.disposed||this.scene.isDisposed||!this.container)throw mapLoadAbortError();};

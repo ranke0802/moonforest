@@ -55,6 +55,7 @@ jobs:
           ArcherPreview/tests/v03-low-melee.test.js
           ArcherPreview/tests/actor-encounter-adapter.test.js
           ArcherPreview/tests/resource-downloads.test.js
+          ArcherPreview/tests/boss-cave-release.test.js
           ArcherPreview/tests/v03-talk-stage-trail.test.js
           ArcherPreview/tests/v03-dialog-1128.test.js
           ArcherPreview/tests/v03-opening-final-line.test.js

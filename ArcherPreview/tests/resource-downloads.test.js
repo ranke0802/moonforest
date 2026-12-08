@@ -385,3 +385,51 @@ test('persisted scan telemetry ignores legacy slowPlanSize poison and keeps same
  assert.equal((await small.prepare(paths.slice(0,8))).cached,8*4);
  assert.ok(matchPeak>=2&&matchPeak<=8,`expected parallel small-plan cache.match (2..8), got ${matchPeak}`);
 });
+
+// 2026-12-08 iPhone 14 Pro: a slow-plan size learnt while the cache was small kept
+// every later visit on full cache.keys() listings (6 of them, 6.2 s) after the
+// cache grew to 979 entries.
+test('a slow-plan size learnt on a small cache is dropped once the cache has grown and listing got slow',async()=>{
+ const name=i=>'content/'+i.toString(16).padStart(64,'0')+'.bin';
+ const paths=Array.from({length:1000},(_,i)=>name(i)),sizes=Object.fromEntries(paths.map(p=>[p.split('/').at(-1),4]));
+ const resident=new Set(paths.slice(0,200).map(p=>resourceUrl(p,base)));
+ let clock=0,listCost=100,probeCost=50,listCalls=0,probeCalls=0;
+ const cache={
+  async keys(url){if(url===undefined){listCalls++;clock+=listCost;return [...resident].map(u=>({url:u}));}probeCalls++;clock+=probeCost;return resident.has(url)?[{url}]:[];},
+  async match(url){return resident.has(url)?new Response(new Uint8Array(4)):undefined;},
+  async put(url){resident.add(url);}
+ };
+ const storage={open:async()=>cache};
+ const visit=plan=>new ResourceDownloads(sizes,base,{cacheStorage:storage,adaptiveCacheKeys:true,scanHistoryStorage:null,now:()=>clock,
+  fetcher:async()=>new Response(new Uint8Array(4))}).prepare(plan);
+ await visit(paths.slice(0,150));assert.equal(listCalls,1);
+ await visit(paths.slice(0,120));assert.equal(listCalls,2,'slow probes fall back and learn 120 as a slow plan size');
+ await visit(paths.slice(0,130));assert.equal(listCalls,3,'a plan that large lists again');
+ for(const p of paths.slice(200,979))resident.add(resourceUrl(p,base));listCost=2364;
+ const grown=new ResourceDownloads(sizes,base,{cacheStorage:storage,adaptiveCacheKeys:true,scanHistoryStorage:null,now:()=>clock,fetcher:async()=>new Response(new Uint8Array(4))});
+ await grown.prepare(paths.slice(0,130));assert.equal(listCalls,4);assert.equal(grown.stats.cacheSlowPlanResets,1);
+ probeCost=0;const probes=probeCalls;
+ await visit(paths.slice(0,130));
+ assert.equal(listCalls,4,'the next visit probes again instead of listing 979 entries');assert.equal(probeCalls-probes,130);
+});
+
+// 2026-12-08 records: one map change ran 40-62 small plans with 134-188 cache.match()
+// calls (2.5-5.1 s), mostly for files the same change had just found or written.
+test('0.3 reuses a recent cache hit or write for a short time, then checks again',async()=>{
+ const stored=new Map();let clock=0,matches=0,fetches=0;
+ const sizes={[a.split('/').at(-1)]:8,[b.split('/').at(-1)]:12};
+ const cache={async match(url){matches++;return stored.get(url)?.clone();},async put(url,r){stored.set(url,new Response(await r.arrayBuffer()));}};
+ const create=verifiedTtlMs=>new ResourceDownloads(sizes,base,{cacheStorage:{async open(){return cache;}},concurrency:2,now:()=>clock,verifiedTtlMs,
+  fetcher:async url=>{fetches++;return new Response(new Uint8Array(sizes[new URL(url).pathname.split('/').at(-1)]));}});
+ const downloads=create(1000);
+ assert.equal((await downloads.prepare([a,b])).loaded,20);assert.equal(fetches,2);
+ const before=matches;clock+=500;
+ const again=await downloads.prepare([a,b]);assert.equal(again.cached,20);assert.equal(matches,before,'just written: no match');
+ assert.equal((await downloads.prepare([b])).cached,12);assert.equal(matches,before,'a single-file plan too');
+ assert.equal(downloads.stats.cacheVerifiedReuse,2);
+ stored.delete(resourceUrl(b,base));clock+=1500;
+ const later=await downloads.prepare([a,b]);assert.equal(later.loaded,12,'after the window an evicted file is fetched again');
+ assert.equal(fetches,3);assert.equal(matches,before+2);
+ // Off by default (0.2, prefetch instances): every plan matches as before.
+ const plain=create(0),m=matches;await plain.prepare([a,b]);await plain.prepare([a,b]);assert.equal(matches,m+4);
+});

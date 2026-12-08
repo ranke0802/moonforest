@@ -145,7 +145,7 @@ export function createElenaLimbs(scene,{types=ELENA_LIMBS.types,layout=armLayout
  const slots=limbSlots(layout,types);
  // Work values reused every frame (no allocation on the frame path).
  const m=new Matrix(),q=new Quaternion(),q2=new Quaternion(),s=new Vector3(),at=new Vector3(),dir=new Vector3(),base=new Vector3(),up=Vector3.Up(),axis=new Vector3();
- let shown=false,state='idle',disposed=false,job=null,stats=null;
+ let shown=false,state='idle',disposed=false,job=null,stats=null,fed=null;
  function show(on){if(on!==shown){shown=on;for(const mesh of meshes)mesh.setEnabled(on);}}
  const compile=()=>material.forceCompilationAsync(meshes[0],{useInstances:true});
  return {
@@ -153,10 +153,14 @@ export function createElenaLimbs(scene,{types=ELENA_LIMBS.types,layout=armLayout
   get ready(){return state==='ready';},
   get state(){return state;},
   get stats(){return stats;},
+  // Her texture is borrowed: once the library let its source go (0.3 frees Elena on
+  // leaving the cave, boss-battle.js releaseCaveBossModels) these limbs are spent.
+  get stale(){return !!fed&&fed.library.container!==fed.container;},
   // Her model library (BossBattle.mourningModels): once its source is loaded, the cut starts (once).
   feed(library){
    if(state!=='idle'||disposed||scene.isDisposed)return false;
    const container=library?.container;if(!container||library.disposed)return false;
+   fed={library,container};
    const body=bodyOf(container),map=limbTextureOf(body),source=body?limbSourceFromMesh(body):null;
    if(!source||!map){state='failed';return false;}
    state='cutting';const started=performance.now();
@@ -224,6 +228,7 @@ export function createTurnArms(scene,options){
   get kind(){return use?'limbs':null;},
   get meshes(){return limbs.meshes;},
   feed(library){return limbs.feed(library);},
+  get stale(){return limbs.stale;},
   update(x,y,z,size,grow,t){
    if(grow>.001){if(!use&&limbs.ready)use=limbs;use?.update(x,y,z,size,grow,t);}
    else if(use){use.hide();use=null;}

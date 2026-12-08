@@ -58,10 +58,16 @@ async function boundedKeyProbe(read,timers,delay){
 }
 export const recentResourceDownloadStats=()=>recentStats.map(stats=>({...stats}));
 export class ResourceDownloads {
-  constructor(sizes,base,{cacheStorage=getResourceCacheStorage(),fetcher=(...args)=>fetch(...args),now=()=>performance.now(),index=null,idleTimeoutMs=30000,timers,ledgerMaxEntries=4096,ledgerTiming=null,probeCacheKeys=false,adaptiveCacheKeys=false,probeConcurrency=4,scanHistoryStorage,concurrency=1,packConcurrency=1,assetBase}={}){
+  constructor(sizes,base,{cacheStorage=getResourceCacheStorage(),fetcher=(...args)=>fetch(...args),now=()=>performance.now(),index=null,idleTimeoutMs=30000,timers,ledgerMaxEntries=4096,ledgerTiming=null,probeCacheKeys=false,adaptiveCacheKeys=false,probeConcurrency=4,scanHistoryStorage,concurrency=1,packConcurrency=1,assetBase,verifiedTtlMs=0}={}){
     this.sizes=sizes;this.base=base;this.storage=cacheStorage;this.fetcher=fetcher;this.now=now;this.tail=Promise.resolve();this.storageUnavailable=false;
     this.assetBase=assetBase===undefined?resolveAssetBaseUrl():assetBase;
     this.probeCacheKeys=probeCacheKeys;this.adaptiveCacheKeys=adaptiveCacheKeys;
+    // 0.3 (2026-12-08 records: one map change ran 40-62 small plans and 134-188
+    // cache.match() calls, 2.5-5.1 s, mostly on files the same change had just
+    // found or written). A file seen in the cache within verifiedTtlMs counts as
+    // cached without another match. Later revisits still check for eviction, and
+    // model/texture reads always use the normal cache/network path. 0 = off.
+    this.verifiedTtlMs=Math.max(0,Number(verifiedTtlMs)||0);this.verifiedUrls=this.verifiedTtlMs?new Map():null;
     this.probeConcurrency=Math.max(1,Math.min(12,Math.floor(probeConcurrency)||4));
     this.scanHistoryStorage=scanHistoryStorage!==undefined?scanHistoryStorage:defaultScanHistoryStorage(cacheStorage);
     this.concurrency=Math.max(1,Math.min(8,Math.floor(concurrency)||1));
@@ -91,6 +97,15 @@ export class ResourceDownloads {
   }
   prepare(paths,onProgress=()=>{}){
     const job=this.tail.then(()=>this.run(paths,onProgress));this.tail=job.catch(()=>{});return job;
+  }
+  recentlyVerified(url,at){
+    const seen=this.verifiedUrls?.get(url);
+    return seen!==undefined&&at-seen<=this.verifiedTtlMs;
+  }
+  markVerified(url,at=this.now()){
+    const seen=this.verifiedUrls;if(!seen)return;
+    seen.delete(url);seen.set(url,at);
+    if(seen.size>4096)seen.delete(seen.keys().next().value);
   }
   async run(paths,onProgress){
     const lifetime=new MapLoadLifetime({signal:this.abort.signal,timeoutMs:this.idleTimeoutMs,timers:this.timers,stage:'resource-cache'});
@@ -168,7 +183,14 @@ export class ResourceDownloads {
       if(listed){
         cachedUrls=new Set(listed.map(request=>request.url));this.stats.cacheEntries=cachedUrls.size;
         if(this.adaptiveCacheKeys){
-          const record={revision:this.stats.revision,entries:cachedUrls.size,ms:this.now()-started,slowPlanSize};
+          // A slow-plan size learnt on a small cache must not hold once the cache
+          // has grown or listing it has become slow (2026-12-08 iPhone: learnt at 55
+          // entries, then 6 full listings of up to 979 entries, 6.2 s in all).
+          const ms=this.now()-started;
+          if(priorScan&&Number.isFinite(slowPlanSize)&&(cachedUrls.size>(priorScan.entries??0)*1.5||ms>Math.max(250,(priorScan.ms??0)*1.5))){
+            slowPlanSize=Infinity;this.stats.cacheSlowPlanResets=(this.stats.cacheSlowPlanResets??0)+1;
+          }
+          const record={revision:this.stats.revision,entries:cachedUrls.size,ms,slowPlanSize};
           lastKeyScan.set(this.storage,record);
           writePersistedKeyScan(this.scanHistoryStorage,record);
         }
@@ -187,16 +209,20 @@ export class ResourceDownloads {
       // Batch small-plan cache.match() checks in bounded parallel lanes instead of serially
       // (S23 28-min record: 142 serial small-plan matches took 3,184 ms).
       cachedUrls=new Set();
-      const laneSize=this.probeConcurrency;
-      for(let start=0;start<urlSizes.length&&cache;start+=laneSize){
-        const activeCache=cache,slice=urlSizes.slice(start,start+laneSize);
+      const laneSize=this.probeConcurrency,at=this.now();let pending=urlSizes;
+      if(this.verifiedUrls){
+        pending=[];
+        for(const entry of urlSizes)if(this.recentlyVerified(entry.url,at)){cachedUrls.add(entry.url);this.stats.cacheVerifiedReuse=(this.stats.cacheVerifiedReuse??0)+1;}else pending.push(entry);
+      }
+      for(let start=0;start<pending.length&&cache;start+=laneSize){
+        const activeCache=cache,slice=pending.slice(start,start+laneSize);
         const matches=await Promise.all(slice.map(entry=>readCache('match','resource-cache-match',()=>activeCache.match(entry.url,{ignoreVary:true}))));
         for(let i=0;i<slice.length;i++)if(matches[i])cachedUrls.add(slice[i].url);
       }
     }
     for(const {url,size,row}of urlSizes){
       signal.throwIfAborted();
-      if(cachedUrls?cachedUrls.has(url):cache&&await readCache('match','resource-cache-match',()=>cache.match(url,{ignoreVary:true}))){cached+=size;this.ledger.cached(row,phase);continue;}
+      if(cachedUrls?cachedUrls.has(url):cache&&(this.recentlyVerified(url,this.now())||await readCache('match','resource-cache-match',()=>cache.match(url,{ignoreVary:true})))){cached+=size;this.ledger.cached(row,phase);if(cache)this.markVerified(url);continue;}
       missing.push({url,size});
     }
     const plan=planResourceTransfers(missing,canExtractResourceBundles()?this.index:null);
@@ -325,6 +351,7 @@ export class ResourceDownloads {
         let data=body;
         if(!reader){data=await response.arrayBuffer();received=data.byteLength;if(received!==size)throw incomplete();count(received);}
         await step('resource-cache-write',()=>cache.put(url,new Response(data,{status:response.status,statusText:response.statusText,headers})));
+        this.markVerified(url);
         this.ledger.complete(row,phase,url,startedAtMs);
       }catch(error){
         reader?.cancel(error).catch(()=>{});

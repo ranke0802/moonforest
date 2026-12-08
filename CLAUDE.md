@@ -180,6 +180,7 @@ NPC·등장인물
 (2026-11-21 S23 대평원: 프레임당 13.1ms 중 그리기 제출 6.4ms·물체 고르기 4.1ms·그림자 1.1ms, 몬스터·플레이어 로직 약 2.5ms, 교전 중 20.2ms.)
 
 메모리
+- 2026-12-08 · 0.3 동굴 이탈 시 엘레나 1·2페이즈 복제본·원본(4K 2장·16384×5 모프 2벌, 5차 보고서 기준 약 49 MiB) 해제, 재입장 때 캐시에서 재로드(`boss-battle.js` `releaseCaveBossModels`, `boss-models.js` `release()`). 알파 늑대는 타이틀·매복이 빌려 써서 유지. Node 단위 테스트만, 실기기·leak-probe 미측정. 스위치 없음.
 - 2026-12-07 · 대평원 월드 프레임 할당 안전 절감(`village-visibility.js`·`village-shadow-policy.js`·`tree-occlusion.js`·`village-active-candidates.js`·`scene-lighting.js`, 엔진 무접촉). `alloc-probe.mjs` 105.8→94.7 KB/프레임(−10.8 KB/f), CPU 1.34→1.03 ms/프레임(`village-visibility` 12.17→2.98 KB −75%, 나머지 4개 모듈 할당 0 KB). 스위치 없음. 실기기 측정 전.
 - 2026-12-07 · 0.3 배포 잔존 무압축 PNG 34.9 MiB 제외(`edition-deployment.mjs` `editionPrunedPngContent`·`editionScan('environment.json')` + `texture-replacements.js` `setEditionPngReplacements`: `guardian-bear`/`hooded-goblin` 미참조 고아 PNG 3개 21.0 MiB + 교체 원본 PNG 2개 11.1 MiB + 훈련장 ground 2.7 MiB). 잔존 PNG 45.9→8.0 MiB, 곰 프리페치 −19.5 MiB. 스위치 없음.
 - 2026-12-07 · 0.3 야생 몬스터 오프맵 종 즉시 해제(`authored-monster-runtime.js` `leaveMap(nextMapId)`/`deactivate()`, 대평원 7종 ~81MB) + GLB 내장 텍스처 `_buffer` 분리(`texture-memory.js` `compactRetainedTextureBuffer()`, `wagon-horse` 1,545→73KB, 0.3 GLB 총 ~17.5MB 절감) + `actor-source-cache.js` 텍스처 버퍼 계상. Node 4회 왕복 `leak-probe` `liveRetained` 73,134B 고정(누수 0). 스위치 없음. 실기기 장시간 측정 전.
@@ -199,6 +200,7 @@ NPC·등장인물
 - 말(쓰러진 말·타는 말)의 클립이 혼자 재생될 때 가중치 -1로 뼈에 직접 쓴다(`v03/wagon-horse.js`, 2026-12-03). 가중치 1이면 Babylon이 채널마다 혼합용 객체를 매 프레임 만든다. PC 평원 프레임당 327KB → 297KB. 새 배우도 혼자 도는 클립에는 가중치 -1을 쓴다. 스위치 없음.
 
 로딩·맵 도착
+- 2026-12-08 · 캐시 확인 2중 병목: 캐시가 1.5배 커지거나 목록이 느려지면 `slowPlanSize` 재평가(`cacheSlowPlanResets`), 0.3 본 다운로더는 120초 안에 확인·기록한 파일을 다시 `cache.match()`하지 않음(`verifiedTtlMs`, `cacheVerifiedReuse`; `resource-downloads.js`·`startup-resources.js`). Node 테스트만, 실기기 미측정. 끄기는 `verifiedTtlMs:0`.
 - 2026-12-07 · `?mode=duel` 경량 아레나(`duel-mode.js` `filterDuelArenaPlacements` · `village-streamed-environment.js` · `main.js`): 대평원 1,424개 배치물 중 결투 반경 48m 내 5종(`<5 MiB`)만 로드하고 `village-approach`(11.8 MiB)·성문 원경·편집 배치물·고해상도 텍스처 승격 생략. 본편 1장 무변경.
 - 2026-12-07 · `@babylonjs/core` 배럴 import 150개 파일(64심볼, `Camera` 포함)을 Vite transform에서 정식 서브패스로 자동 변환(`src/babylon-subpaths.js`·`src/babylon-side-effects.js`·`vite.config.js`). 프로덕션 빌드 `babylon-game` 6,356→1,743kB(−72.6%), gzip 1,378→433kB(−68.6%), 변환 모듈 3,993→1,962. 스위치 없음. 실화면·S23 측정 전.
 - 2026-12-07 · 재방문 캐시 `cache.keys()` 비용 메타데이터(`lastKeyScan`)를 `localStorage`에 영속화하고 0.3 프로브 동시성을 8로 확대(`resource-downloads.js`·`startup-resources.js`·`next-map-prefetch.js`). URL 존재 여부는 매번 live 검증. 1,200개 가상 캐시 재방문 스캔 0회. 스위치 없음. S23 실측 전.
