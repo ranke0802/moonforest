@@ -46,13 +46,29 @@ test('UI context menu cancels movement without blur and stale repeats cannot res
  assert.equal(input.value().y,0);window.emit('keyup',{code:'KeyW'});window.emit('keydown',{code:'KeyW',target:{tagName:'BODY'}});assert.equal(input.value().y,1);input.dispose();
 });
 
-test('captured pointer leaving the game and window exit cancel keys, stick, attack and capture',()=>{
- for(const cause of ['bounds','pointerout','mouseout','pagehide','cancel']){
+test('the pointer leaving the game releases what it held but keeps held keys (2026-12-08: the game seemed to stop)',()=>{
+ for(const cause of ['bounds','pointerout','mouseout']){
   let cancels=0;const {input,canvas,pointer}=setup({cancelAttackInput:()=>cancels++});
   window.emit('keydown',{code:'KeyW',target:{tagName:'BODY'}});pointer('pointerdown',1,120,650);pointer('pointermove',1,174,596);
   canvas.emit('pointerdown',{pointerId:8,pointerType:'mouse',buttons:1,button:0,clientX:600,clientY:300});
   if(cause==='bounds')window.emit('pointermove',{pointerType:'mouse',pointerId:8,buttons:1,clientX:1010,clientY:300});
-  else if(cause==='cancel')window.emit('pointercancel',{pointerId:8,pointerType:'mouse'});
+  else window.emit(cause,{pointerType:'mouse',relatedTarget:null});
+  assert.equal(input.value().y,1,cause+': W still moves');assert.equal(input.joystickPointer,null);
+  assert.equal(input.cameraPointers.size,0);assert.equal(canvas.captured.size,0);assert.ok(cancels>0,'the mouse charge is cancelled');
+  canvas.emit('pointermove',{pointerId:8,pointerType:'mouse',buttons:1,clientX:600,clientY:300});assert.equal(input.mousePointer,null);
+  window.emit('keyup',{code:'KeyW'});assert.equal(input.value().y,0);input.dispose();
+ }
+ // Keyboard only: moving the cursor out does nothing at all.
+ const {input}=setup();window.emit('keydown',{code:'KeyW',target:{tagName:'BODY'}});
+ window.emit('pointermove',{pointerType:'mouse',pointerId:3,buttons:0,clientX:1010,clientY:300});window.emit('mouseout',{pointerType:'mouse',relatedTarget:null});
+ assert.equal(input.value().y,1);input.dispose();
+});
+test('window exit cancels keys, stick, attack and capture',()=>{
+ for(const cause of ['pagehide','blur','cancel']){
+  let cancels=0;const {input,canvas,pointer}=setup({cancelAttackInput:()=>cancels++});
+  window.emit('keydown',{code:'KeyW',target:{tagName:'BODY'}});pointer('pointerdown',1,120,650);pointer('pointermove',1,174,596);
+  canvas.emit('pointerdown',{pointerId:8,pointerType:'mouse',buttons:1,button:0,clientX:600,clientY:300});
+  if(cause==='cancel')window.emit('pointercancel',{pointerId:8,pointerType:'mouse'});
   else window.emit(cause,{pointerType:'mouse',relatedTarget:null});
   assert.deepEqual(input.value(),{x:0,y:0,run:false},cause);assert.equal(input.cameraPointers.size,0);assert.equal(canvas.captured.size,0);assert.ok(cancels>0);
   canvas.emit('pointermove',{pointerId:8,pointerType:'mouse',buttons:1,clientX:600,clientY:300});assert.equal(input.mousePointer,null);input.dispose();
@@ -94,7 +110,7 @@ test('null-target boundary event from a changing HUD label inside game does not 
  window.emit('keydown',{code:'KeyW',target:{tagName:'BODY'}});
  for(const type of ['pointerout','mouseout'])window.emit(type,{pointerType:'mouse',relatedTarget:null,target:canvas,clientX:500,clientY:300});
  assert.equal(cancels,0);assert.equal(input.value().y,1);
- window.emit('pointerout',{pointerType:'mouse',relatedTarget:null,target:canvas,clientX:1001,clientY:300});assert.equal(cancels,1);assert.equal(input.value().y,0);input.dispose();
+ window.emit('pointerout',{pointerType:'mouse',relatedTarget:null,target:canvas,clientX:1001,clientY:300});assert.equal(cancels,0,'no mouse charge to cancel');assert.equal(input.value().y,1,'keys survive the cursor leaving');input.dispose();
 });
 
 test('1 uses one potion per fresh press and ignores autorepeat and form typing',()=>{

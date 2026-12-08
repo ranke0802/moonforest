@@ -51,9 +51,9 @@ export class PlaygroundInput {
     const captureOpts = { ...opts, capture: true };
     window.addEventListener('pointermove', e => {
       if (e.pointerType !== 'mouse') return;
-      if (!this.keys.size && this.mousePointer === null && this.joystickPointer === null) return;
+      if (this.mousePointer === null && this.joystickPointer === null && !this.cameraPointers.size) return;
       const box = (canvas.closest?.('#app') ?? canvas).getBoundingClientRect();
-      if (e.clientX < box.left || e.clientX >= box.left + box.width || e.clientY < box.top || e.clientY >= box.top + box.height) this.reset();
+      if (e.clientX < box.left || e.clientX >= box.left + box.width || e.clientY < box.top || e.clientY >= box.top + box.height) this.leaveGame();
     }, captureOpts);
     window.addEventListener('pointerup', e => {
       if (this.ownsPointer(e.pointerId)) this.pointerUp(e);
@@ -65,7 +65,7 @@ export class PlaygroundInput {
       // inside the game. It is not a window exit and must not erase a charge.
       const box=(canvas.closest?.('#app')??canvas).getBoundingClientRect();
       if(e.target!==window&&e.target!==document&&Number.isFinite(e.clientX)&&Number.isFinite(e.clientY)&&e.clientX>=box.left&&e.clientX<box.left+box.width&&e.clientY>=box.top&&e.clientY<box.top+box.height)return;
-      this.reset();
+      this.leaveGame();
     }, captureOpts);
     document.addEventListener('contextmenu', e => this.contextMenu(e), captureOpts);
     window.addEventListener('pagehide', () => this.reset(), opts);
@@ -269,6 +269,22 @@ export class PlaygroundInput {
     if(this.callbacks.cancelShieldInput)this.callbacks.cancelShieldInput();
     else this.callbacks.setShieldHeld?.(false,'keyboard');
     this.callbacks.cancelDodgeInput?.();
+    for (const id of pointers) if (id !== null && this.canvas.hasPointerCapture(id)) {
+      try { this.canvas.releasePointerCapture(id); } catch { /* Native cancellation may release first. */ }
+    }
+  }
+  // The pointer left the game (2026-12-08, user: moving the cursor out of the game
+  // stopped it). The window keeps keyboard focus and still gets every keyup, so held
+  // keys keep moving the hero; only what the pointer held is released (mouse buttons
+  // and a mouse charge, the touch stick, camera drags, captures). Losing focus
+  // (blur, pagehide, hidden) still resets everything.
+  leaveGame() {
+    const pointers = new Set([...this.cameraPointers.keys(), this.joystickPointer, this.mousePointer]);
+    const mouseAttack = this.mouseAttackPointer !== null;
+    if (this.joystickPointer !== null) { this.stick = { x: 0, y: 0 }; this.stickIntent = { x: 0, y: 0 }; this.joystick.hidden = true; this.hint.style.opacity = 1; }
+    this.joystickPointer = null; this.cameraPointers.clear(); this.gesture = null;
+    this.mousePointer = null; this.mouseAttackPointer = null; this.mouseButtons = 0; this.mouseChordReleased = false;
+    if (mouseAttack) { if (this.callbacks.cancelAttackInput) this.callbacks.cancelAttackInput(); else this.callbacks.setAttackHeld?.(false); }
     for (const id of pointers) if (id !== null && this.canvas.hasPointerCapture(id)) {
       try { this.canvas.releasePointerCapture(id); } catch { /* Native cancellation may release first. */ }
     }

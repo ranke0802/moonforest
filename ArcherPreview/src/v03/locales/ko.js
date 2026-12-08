@@ -127,4 +127,6 @@ export default {
   // Credits and third-party license links (CC-BY 4.0 & OSS notices).
   'credits.title':'크레딧 · 라이선스','credits.note':'음악·효과음 출처(CC-BY 4.0 포함)와 오픈소스·서드파티 라이선스 문서입니다.','credits.audioPage':'오디오 크레딧 안내','credits.audioText':'오디오 전체 출처 (TXT)','credits.horseAudio':'말 효과음 출처','credits.licenses':'서드파티 라이선스','credits.notice':'저작권·고지 (NOTICE)',
  },
+ // Display names (2026-12-08, user): speaker keys stay as written in data/chapter1.js (portraits).
+ story:{speakers:{"여관 주인":"밀로나","약초사":"제나","할머니":"할리파","양아버지":"발탄","나":"리카"}},
 };

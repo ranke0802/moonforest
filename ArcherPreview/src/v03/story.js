@@ -514,6 +514,12 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   const shown=questPage&&errands.isActive(questPage)?errands.errand(questPage):afterLine();
   if(shown)return errandTarget(player,shown);
   const step=log.step();if(!step)return null;
+  // The wagon waits to be pushed (2026-12-08, user: the light stayed on the driver instead of
+  // showing where to push): it leads to the pushing spot, and circles the hero once there.
+  if(lift.active&&lift.spot){
+   if(nearLift(player))return null;
+   guidePoint.x=lift.spot.x;guidePoint.z=lift.spot.z;return setGoal('wagon-push',false,0);
+  }
   if(step.type==='defeat')return defeatTarget(player,step);
   if(step.type==='talk'){
    let best=null,bestSq=Infinity,away=null;

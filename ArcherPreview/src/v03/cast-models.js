@@ -46,7 +46,9 @@ export const CAST_PROFILES=Object.freeze({
  herbalist:Object.freeze({animRate:.94,walkRate:.94,fidgetChance:.36,roamChance:.45,fidgets:Object.freeze(['Listening_Gesture','Agree_Gesture']),talk:Object.freeze(['Listening_Gesture','Talk_with_Hands_Open'])}),
  smith:Object.freeze({animRate:.95,walkRate:.95,fidgetChance:.30,roamChance:.32,fidgets:Object.freeze(['Stand_and_Chat','Listening_Gesture']),talk:Object.freeze(['Talk_with_Hands_Open','Listening_Gesture'])}),
  youth:Object.freeze({animRate:1.06,walkRate:1.08,fidgetChance:.52,roamChance:.65,fidgets:FIDGETS,talk:Object.freeze(['Talk_with_Hands_Open','Listening_Gesture'])}),
- driver:Object.freeze({animRate:.97,walkRate:.97,fidgetChance:.35,roamChance:.45,fidgets:FIDGETS,talk:TALK_CLIPS}),
+ // The coachman's rig has no Listening_Gesture: with the shared pool he raised his right hand on every
+ // line (2026-12-08, user). He alternates the open-handed talk with his own calmer chat.
+ driver:Object.freeze({animRate:.97,walkRate:.97,fidgetChance:.35,roamChance:.45,fidgets:FIDGETS,talk:Object.freeze(['Stand_and_Chat','Talk_with_Hands_Open','Stand_and_Chat','Listening_Gesture'])}),
 });
 const DEFAULT_PROFILE=Object.freeze({animRate:1,walkRate:1,fidgetChance:.4,roamChance:.55,fidgets:FIDGETS,talk:TALK_CLIPS});
 const RETRY_LIMIT=3,RETRY_MS=2500;
@@ -185,6 +187,16 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    }
    return false;
   }
+  // The next talk clip the model has: a missing one is skipped, so a rig with a single talk clip
+  // does not repeat it back to back (it rests on its idle in between).
+  function nextTalk(record){
+   for(let i=0;i<roleTalk.length;i++){
+    live.talkIndex=(live.talkIndex+1)%roleTalk.length;const clip=roleTalk[live.talkIndex];
+    if(clip!==live.clip&&length(record,clip)){play(record,clip);return;}
+   }
+   const rest=idleClip(record);if(rest!==live.clip&&length(record,rest)){play(record,rest);return;}
+   if(length(record,roleTalk[live.talkIndex]))play(record,roleTalk[live.talkIndex]);
+  }
   function behave(record,dt){
    live.yaw??=pose.yaw;live.next-=dt;
    if(!length(record,live.clip))live.clip=idleClip(record);
@@ -192,7 +204,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    if(at){
     // In conversation: face the speaker with the whole body, talk with the hands.
     live.mode='talk';turnToward(Math.atan2(at.x-pose.position[0],at.z-pose.position[2]),dt);
-    if(!roleTalk.includes(live.clip)||live.clipTime>=length(record,live.clip)){live.talkIndex=(live.talkIndex+1)%roleTalk.length;play(record,roleTalk[live.talkIndex]);}
+    if(!roleTalk.includes(live.clip)||live.clipTime>=length(record,live.clip))nextTalk(record);
     return;
    }
    if(live.mode==='talk'){if(live.walkYaw!==null){live.mode='walk';play(record,WALK);live.next=20;}else{chooseIdle(record);live.next=2.5;}}

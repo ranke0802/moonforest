@@ -64,7 +64,7 @@ export const DIALOGUES=Object.freeze({
   {who:'마부',text:'어이쿠, 섰다 섰어! …아이고, 바퀴가 아주 박살이 났구나.'},
   {who:'마부',text:'그래도 다행이다. 몬트하임이 바로 저기니 여기서부턴 조금만 걸으면 된다.'},
   {who:'마부',text:'목숨을 구해 줬으니 뭐라도 줘야 할 판이구나. 하나밖에 없는 딸을 아비 없는 자식 만들 뻔했다… 정말 고맙다.'},
-  {who:'마부',text:'삼 년 만의 고향이라 했지? 달빛 여관부터 들르거라. 이 길로 드는 사람은 다 거기서 짐을 푼다.'},
+  {who:'마부',text:'오 년 만의 고향이라 했지? 달빛 여관부터 들르거라. 그 집 밀로나가 네 동무라며. 이 길로 드는 사람은 다 거기서 짐을 푼다.'},
  ],
  // After the prologue, the road into the forest before the warrior has been home (2026-12-02, user:
  // the hero says it in the dialogue window; story.refuseTravel, map-travel storyGate).
@@ -89,13 +89,13 @@ export const DIALOGUES=Object.freeze({
   {who:'마부',text:'길 조심하거라. 요즘 평원 짐승들이 예전 같지 않다.'},
  ],
  'inn-arrive':[
-  {who:'나',text:'아버지 기별을 받고 왔어요. 교회 편지도 같이요. 엘레나 성녀님이 여섯 달째 소식이 없대요.'},
-  {who:'여관 주인',text:'…그 이름 오랜만에 듣는다. 네가 떠난 이듬해에 이 마을에 온 아이다. 다친 사람 곁을 밤새 지키곤 했지.'},
-  {who:'여관 주인',text:'그날 일은 나도 소문으로만 들었다. 네 아버지부터 뵈어라. 그 양반, 너 오기만 기다렸다.'},
-  {who:'여관 주인',text:'2층 끝방을 치워 두마. 쉬고 싶으면 언제든 말하고.',effects:['rest']},
+  {who:'나',text:'아버지 기별 받고 왔어. 교회 편지도 같이. 엘레나 성녀님이 여섯 달째 소식이 없대.'},
+  {who:'여관 주인',text:'…그 이름 오랜만에 듣네. 너 떠나고 이듬해에 이 마을에 오신 분이야. 다친 사람 곁을 밤새 지키곤 하셨지.'},
+  {who:'여관 주인',text:'그날 일은 나도 소문으로만 들었어. 발탄 아저씨부터 뵈러 가. 너 데려다 키운 분이잖아. 너 오기만 기다리셨어.'},
+  {who:'여관 주인',text:'2층 끝방 치워 둘게. 쉬고 싶으면 언제든 말해.',effects:['rest']},
  ],
  'inn-idle':[
-  {who:'여관 주인',text:'좀 쉬었다 가라. 네 방은 늘 비워 두마.',effects:['rest']},
+  {who:'여관 주인',text:'좀 쉬었다 가. 네 방은 늘 비워 둘게.',effects:['rest']},
  ],
  // 2026-12-04 (user, 10:23): the chief knew. After the palisade went to Joachim, Halian's grudge at his father,
  // his killing look at Joachim and his want of the saint were plain to him; he looked away, holding on to the bright,
@@ -170,12 +170,12 @@ export const DIALOGUES=Object.freeze({
 
  // After M08 (2026-11-29): Elena was not killed; Vivian took her and the shrouded Joachim.
  'inn-ending':[
-  {who:'여관 주인',text:'…돌아왔구나. 얼굴 보니 찾긴 찾은 모양이다.'},
-  {who:'나',text:'성녀 엘레나는 동굴 깊은 곳에 있었어요. …마녀가 되어 있었어요.'},
-  {who:'나',text:'겨우 쓰러뜨렸는데, 비비앙이라는 여자가 나타나 성녀님을 데려갔어요. 천에 싸인 누군가도 함께요.'},
-  {who:'여관 주인',text:'비비앙… 처음 듣는 이름이다.'},
-  {who:'여관 주인',text:'그 아이가 사라지기 전날 밤, 방에 늦게까지 불이 켜져 있었다. 내가 본 건 그게 다다.'},
-  {who:'여관 주인',text:'그 방은 그대로 뒀다. 일지가 한 권 남아 있을 거다. 읽고 말고는 네 몫이다.'},
+  {who:'여관 주인',text:'…돌아왔네. 얼굴 보니 찾긴 찾았구나.'},
+  {who:'나',text:'성녀 엘레나는 동굴 깊은 곳에 있었어. …마녀가 되어 있었어.'},
+  {who:'나',text:'겨우 쓰러뜨렸는데, 비비앙이라는 여자가 나타나 성녀님을 데려갔어. 천에 싸인 누군가도 같이.'},
+  {who:'여관 주인',text:'비비앙… 처음 듣는 이름이야.'},
+  {who:'여관 주인',text:'그분 사라지기 전날 밤, 방에 늦게까지 불이 켜져 있었어. 내가 본 건 그게 다야.'},
+  {who:'여관 주인',text:'그 방은 그대로 뒀어. 일지가 한 권 남아 있을 거야. 읽고 말고는 네가 정해.'},
   {who:'나',text:'(그녀가 왜 그렇게 됐는지, 그리고 어디로 갔는지. 남긴 걸 읽어 봐야겠어.)'},
  ],
  'chief-idle':[
@@ -199,7 +199,7 @@ export const DIALOGUES=Object.freeze({
  ],
  // M01 (2026-11-30): a light hello at the gate before the inn (his reunion lines, youth-greet, come first).
  'jeffrey-gate':[
-  {who:'제프리',text:'여관 아주머니한테 먼저 들러요. 누나 온다는 소식에 아침부터 문밖만 내다보시던데요.'},
+  {who:'제프리',text:'밀로나 누나한테 먼저 들러요. 누나 온다는 소식 듣고 아침부터 문밖만 내다보던데요.'},
   {who:'나',text:'그래, 이따 보자.'},
  ],
  'youth-idle':[
@@ -210,29 +210,29 @@ export const DIALOGUES=Object.freeze({
   {who:'양아버지',text:'앉았다 가거라. 날이 무디면 대장간에 들르고. 검은 손질하는 만큼 버틴다.'},
  ],
  'chief-greet':[
-  {who:'촌장',text:'자네로군. 삼 년 만인가. 용병단에 들어갔다더니 제법 태가 나는구먼.'},
+  {who:'촌장',text:'자네로군. 오 년 만인가. 용병단에 들어갔다더니 제법 태가 나는구먼.'},
   {who:'나',text:'촌장님도 평안하셨어요?'},
   {who:'촌장',text:'평안할 틈이 있었겠나. 마을 사정이 좋지 않네. …그래도 잘 왔네.'},
  ],
  'elder-greet':[
-  {who:'할머니',text:'아이고, 이게 누구야! 삼 년 만에 키만 훌쩍 커서 왔구먼. 밥은 먹었니?'},
+  {who:'할머니',text:'아이고, 이게 누구야! 오 년 만에 키만 훌쩍 커서 왔구먼. 밥은 먹었니?'},
   {who:'나',text:'할머니도 참. 오자마자 밥 얘기부터 하세요.'},
   {who:'할머니',text:'밥 얘기 말고 할 얘기가 뭐 있누. 그 먼 데서 몸 성히 왔으면 됐지. 배부터 채워라.'},
  ],
  'herbalist-greet':[
-  {who:'약초사',text:'어머, 돌아오셨네요! 삼 년 만이죠? 몰라볼 뻔했어요.'},
+  {who:'약초사',text:'어머, 돌아오셨네요! 오 년 만이죠? 몰라볼 뻔했어요.'},
   {who:'약초사',text:'아버님이 요즘 부쩍 문 쪽을 보시더니, 기다리셨나 봐요. 다친 데는 없으세요?'},
   {who:'나',text:'멀쩡해요. 약방은 그대로네요.'},
   {who:'약초사',text:'길 떠나실 거면 물약 챙겨 가세요. 사 가셔도 되고, 재료가 있으면 여기서 만들어도 돼요.'},
  ],
  'youth-greet':[
-  {who:'제프리',text:'누나! 진짜 누나 맞아요? 삼 년 만이잖아요. 용병단 들어갔다더니, 검 차고 오니까 딴사람 같네요!'},
+  {who:'제프리',text:'누나! 진짜 누나 맞아요? 오 년 만이잖아요. 용병단 들어갔다더니, 검 차고 오니까 딴사람 같네요!'},
   {who:'나',text:'제프리? 목책에 매달려 놀던 녀석이 언제 이렇게 컸어.'},
   {who:'제프리',text:'저 이제 마을 정찰병이에요. 평원이고 숲 어귀고 제가 제일 많이 돌아요.'},
   {who:'제프리',text:'요즘은 짐승들이 이상하게 사나워서 하루도 편할 날이 없지만요.'},
  ],
  'smith-greet':[
-  {who:'대장장이',text:'손잡이 감은 매듭을 보니 네 검이구나. 삼 년 만이냐.'},
+  {who:'대장장이',text:'손잡이 감은 매듭을 보니 네 검이구나. 오 년 만이냐.'},
   {who:'대장장이',text:'어릴 적엔 저 모루에도 손이 안 닿더니. 용병단 밥이 맞았나 보다.'},
   {who:'대장장이',text:'자, 어디 한번 보자. 날 상했으면 언제든 가져와라.'},
  ],
@@ -360,25 +360,25 @@ export const DIALOGUES=Object.freeze({
  ],
  'smith-chain-done':[
   {who:'대장장이',text:'…오래된 사슬이다. 고리마다 물에 삭은 자국이 있어. 숲 물가에 오래 있던 놈이다.'},
-  {who:'대장장이',text:'누가 입던 건지는 모른다. 내가 아는 건 쇠뿐이야. 숲 물은 손대지 마라. 약초사 말이 맞다.'},
+  {who:'대장장이',text:'누가 입던 건지는 모른다. 내가 아는 건 쇠뿐이야. 숲 물은 손대지 마라. 제나 말이 맞다.'},
  ],
  // 2026-11-27 homecoming line (1127-story): reunions, the new main steps, the forest clues, the driver's alpha errand.
  'village-return':[
-  {who:'나',text:'(삼 년 만이네. 목책도, 여관 불빛도 그대로야.)'},
+  {who:'나',text:'(오 년 만이네. 목책도, 여관 불빛도 그대로야.)'},
  ],
  'inn-greet':[
-  {who:'여관 주인',text:'…왔구나. 제프리 녀석이 아침부터 문 앞을 들락거리더니.'},
-  {who:'여관 주인',text:'삼 년이다. 편지 한 장 없이 삼 년. 살아는 있었구나.'},
-  {who:'나',text:'용병단 일이 바빠서요. 아주머니는 그대로시네요.'},
-  {who:'여관 주인',text:'나야 늘 이 자리지. 앉아라, 따뜻한 거 한 잔 내주마.'},
+  {who:'여관 주인',text:'…왔구나. 제프리 녀석이 아침부터 문 앞을 들락거리더라.'},
+  {who:'여관 주인',text:'오 년이야, 리카. 편지 한 장 없이 오 년. 살아는 있었네.'},
+  {who:'나',text:'용병단 일이 바빠서. 넌 하나도 안 변했다, 밀로나.'},
+  {who:'여관 주인',text:'난 늘 이 자리지. 앉아, 따뜻한 거 한 잔 내줄게.'},
  ],
  'inn-menu':[
-  {who:'여관 주인',text:'왔냐. 쉬어 갈 거냐, 할 얘기가 있냐?'},
+  {who:'여관 주인',text:'왔어? 쉬어 갈 거야, 아니면 할 얘기 있어?'},
  ],
  'instructor-greet':[
-  {who:'양아버지',text:'멀리서부터 네 발소리가 들리더구나. 삼 년이 지났는데도 오른발을 조금 끄는 건 그대로구나.'},
+  {who:'양아버지',text:'멀리서부터 네 발소리가 들리더구나. 오 년이 지났는데도 오른발을 조금 끄는 건 그대로구나.'},
   {who:'나',text:'그걸 듣고 저인 줄 아셨어요?'},
-  {who:'양아버지',text:'그 발걸음을 누가 가르쳤는데. …얼굴 좀 보자. 많이 탔구나. 어디 다친 데는 없고?'},
+  {who:'양아버지',text:'그 발걸음을 누가 가르쳤는데. 너를 데려다 키운 게 누군지 잊었느냐. …얼굴 좀 보자. 많이 탔구나. 어디 다친 데는 없고?'},
   {who:'나',text:'멀쩡해요. 아버지야말로 다리는 좀 어떠세요?'},
   {who:'양아버지',text:'보다시피다. 이리 와 앉아라. 오늘은 검 내려놓고.'},
  ],
@@ -386,7 +386,7 @@ export const DIALOGUES=Object.freeze({
   {who:'양아버지',text:'기별 받고 바로 왔구나. 요즘 짐승들이 울타리 코앞까지 내려온다. 이 다리로는 목책에 설 수가 없어서 너를 불렀다.'},
   {who:'나',text:'성녀님 일도 여쭤보려고요. 아버지도 그분을 아셨어요?'},
   {who:'양아버지',text:'비 오는 날이면 묻지도 않고 와서 이 다리에 약을 갈아 주던 아이다. …그 아이 얘기는 아직 쉽게 안 나오는구나.'},
-  {who:'양아버지',text:'그날 일은 나도 끝난 뒤에 들은 게 전부다. 들은 말을 옮기면 너만 헷갈린다.'},
+  {who:'양아버지',text:'그날 일은 나도 다 끝난 뒤에야 전해 들었다. 내 입으로 옮기느니, 그 자리에 있던 사람들한테 직접 듣는 게 나을 게다.'},
   {who:'양아버지',text:'그리고 네 말 말이다. 네가 떠나던 해에 난 망아지, 내가 여태 돌봤다. 이젠 제법 든든하게 컸다.'},
   {who:'나',text:'그 망아지가요? 아직 데리고 계셨어요?'},
   {who:'양아버지',text:'이 다리로는 탈 일이 없으니 너 오기만 기다렸지. 오늘부터 다시 네 말이다. 길에선 불러 타거라.'},
@@ -395,7 +395,7 @@ export const DIALOGUES=Object.freeze({
  'instructor-joachim':[
   {who:'나',text:'촌장님이 뭔가 숨기시는 것 같아요. 요아힘은 어떤 사람이었어요?'},
   {who:'양아버지',text:'네가 떠난 뒤에 내가 받은 제자다. 검은 누구보다 빨리 늘었고, 성품은 나보다 나았다.'},
-  {who:'양아버지',text:'네가 두고 간 목검을 물려 썼지. 손잡이 매듭까지 네 식으로 감더구나.'},
+  {who:'양아버지',text:'마지막 해엔 대련에서 나도 세 판에 한 판은 내줬다. 수비대 열둘을 혼자 조련했고, 고블린 스무 마리가 목책에 붙었던 밤에도 다친 사람 하나 없이 문을 지켜 낸 게 그 아이다.'},
   {who:'양아버지',text:'그런 아이가 고블린 몇 마리에… 아직도 믿기지가 않는다.'},
   {who:'양아버지',text:'제프리를 찾아가 봐라. 요아힘, 성녀님과 가장 가까웠던 녀석이다. 지금은 마을 정찰을 맡고 있다.'},
  ],
@@ -414,7 +414,7 @@ export const DIALOGUES=Object.freeze({
   {who:'제프리',text:'성녀님이 형을 한참 끌어안고 울면서 회복 기도를 올렸어요. 하지만 형은 이미 숨이 멎어 있었어요.'},
   {who:'제프리',text:'그리고… 성녀님이 갑자기 격분해서 촌장님 아들, 할리안 형한테 달려들려다가 멈췄어요. 그런 성녀님은 처음 봤어요.'},
   {who:'나',text:'(손을 뻗어도 닿지 않던 그 꿈… 설마, 그게 요아힘이었을까.)'},
-  {who:'나',text:'(마비된 것 같은 굼뜬 움직임… 짐작 가는 곳이 있어. 약초사에게 물어보자.)'},
+  {who:'나',text:'(마비된 것 같은 굼뜬 움직임… 짐작 가는 곳이 있어. 제나에게 물어보자.)'},
  ],
  'herbalist-poison':[
   {who:'나',text:'요아힘이 쓰러지던 날, 마비된 것처럼 몸이 굼떴대요. 그런 걸 일으키는 게 있을까요?'},
@@ -425,7 +425,7 @@ export const DIALOGUES=Object.freeze({
   {who:'나',text:'(촌장님께 직접 여쭤봐야겠어.)'},
  ],
  'chief-halian':[
-  {who:'나',text:'촌장님. 그날 요아힘이 마비된 것처럼 몸이 굼떴대요. 약초사는 마비독 같다고 했고요.'},
+  {who:'나',text:'촌장님. 그날 요아힘이 마비된 것처럼 몸이 굼떴대요. 제나는 마비독 같다고 했고요.'},
   {who:'나',text:'그리고 성녀님이 할리안에게 달려들려 했다고 들었어요. 무슨 일이 있었던 거예요?'},
   {who:'촌장',text:'…제프리 녀석이군. 그 아이가 무얼 봤든, 그건 슬픔에 눈이 먼 사람이 한 일일세.'},
   {who:'촌장',text:'마비독? 고블린이 독을 쓴다는 건 이 마을 사람이면 다 아네. 그게 내 아들과 무슨 상관인가.'},
@@ -438,7 +438,7 @@ export const DIALOGUES=Object.freeze({
 
  'clue-poison':[
   {who:'나',text:'(고블린이 떨어뜨린 작은 약병이야. 바닥에 끈적한 게 말라붙어 있어.)'},
-  {who:'나',text:'(무기에 바르는 거겠지. 약초사가 말한 마비독이 이건가.)'},
+  {who:'나',text:'(무기에 바르는 거겠지. 제나가 말한 마비독이 이건가.)'},
  ],
  'clue-sword':[
   {who:'나',text:'(이 검… 손잡이에 감긴 붉은 끈. 할리안이 어릴 때부터 차고 다니던 검이야.)'},
@@ -540,10 +540,10 @@ export const QUESTS=Object.freeze([
  {id:'M01',reward:{potions:1},title:'달빛 여관',steps:[
   // 2026-11-30 (user): at the gate Jeffrey says hello first, then the inn.
   {id:'jeffrey',text:'정문 목탑의 제프리와 인사하기',type:'talk',targets:['youth'],dialogues:{youth:'jeffrey-gate'}},
-  {id:'inn',text:'여관 주인과 이야기하기',type:'talk',targets:['innkeeper'],dialogues:{innkeeper:'inn-arrive'}},
+  {id:'inn',text:'밀로나와 이야기하기',type:'talk',targets:['innkeeper'],dialogues:{innkeeper:'inn-arrive'}},
  ]},
- {id:'M10',reward:{gold:10},title:'양아버지',steps:[
-  {id:'father',text:'양아버지 찾아뵙기',type:'talk',targets:['foster-father'],dialogues:{'foster-father':'instructor-call'}},
+ {id:'M10',reward:{gold:10},title:'발탄',steps:[
+  {id:'father',text:'발탄 찾아뵙기',type:'talk',targets:['foster-father'],dialogues:{'foster-father':'instructor-call'}},
  ]},
  {id:'M03',reward:{gold:60,potions:1},title:'마을의 부탁',steps:[
   {id:'ask',text:'촌장 찾아가기',type:'talk',targets:['chief'],dialogues:{chief:'chief-request'}},
@@ -555,13 +555,13 @@ export const QUESTS=Object.freeze([
  // choice (1127-chapter): the report ends with a pick (dialogue menu); the id is saved (story.js
  // rewardOf) and pays that reward. reward stays the first one for readers that know no choice.
  {id:'M04',reward:{gold:120,armor:'leather'},choice:{line:'jeffrey-bear-reward',options:[{id:'leather',reward:{gold:120,armor:'leather'}},{id:'potions',reward:{gold:120,potions:3}},{id:'gold',reward:{gold:240}}]},title:'대평원의 곰',steps:[
-  {id:'father',text:'양아버지에게 그날 일 여쭙기',type:'talk',targets:['foster-father'],dialogues:{'foster-father':'instructor-joachim'}},
+  {id:'father',text:'발탄에게 그날 일 여쭙기',type:'talk',targets:['foster-father'],dialogues:{'foster-father':'instructor-joachim'}},
   {id:'ask',text:'정찰병 제프리 찾아가기',type:'talk',targets:['youth'],dialogues:{youth:'jeffrey-bear'}},
   {id:'bear',text:'평원 언덕의 곰 쓰러뜨리기',type:'defeat',kind:'bear',count:1,map:'great-plains',at:{x:-25,z:-16,radius:15},tune:{hp:580,damage:.6,rest:.75,telegraph:.3},intro:'bear-start',arrival:'대평원의 곰이 모습을 드러냈다'},
   {id:'report',text:'제프리에게 알리기',type:'talk',targets:['youth'],turnIn:true,dialogues:{youth:'jeffrey-truth'}},
  ]},
  {id:'M11',reward:{gold:40},title:'굳어 버린 몸',steps:[
-  {id:'herbalist',text:'약초사에게 묻기',type:'talk',targets:['herbalist'],dialogues:{herbalist:'herbalist-poison'}},
+  {id:'herbalist',text:'제나에게 묻기',type:'talk',targets:['herbalist'],dialogues:{herbalist:'herbalist-poison'}},
   {id:'chief',text:'촌장에게 할리안의 일 묻기',type:'talk',targets:['chief'],turnIn:true,dialogues:{chief:'chief-halian'}},
  ]},
  {id:'M07',reward:{gold:200,potions:1},title:'마물의 숲',steps:[
@@ -586,7 +586,7 @@ export const QUESTS=Object.freeze([
  {id:'M09',reward:{gold:100},title:'남겨진 방',steps:[
   // 2026-11-30 (user): Elena let slip that Halian was made a ghoul warrior; the chief hears it first.
   {id:'chief',text:'촌장에게 할리안의 소식 전하기',type:'talk',targets:['chief'],dialogues:{chief:'chief-ghoul'}},
-  {id:'report',text:'여관 주인에게 돌아가기',type:'talk',targets:['innkeeper'],turnIn:true,dialogues:{innkeeper:'inn-ending'}},
+  {id:'report',text:'밀로나에게 돌아가기',type:'talk',targets:['innkeeper'],turnIn:true,dialogues:{innkeeper:'inn-ending'}},
  ]},
 ]);
 // Optional errands (선택 의뢰) between main quests, 2026-11-24. Each teaches one
@@ -600,11 +600,11 @@ export const ERRANDS=Object.freeze([
   {id:'report',text:'제프리에게 알리기',type:'talk',targets:['youth'],turnIn:true},
  ]},
  {id:'S02',giver:'herbalist',after:'M10',reward:{gold:10,potions:1},title:'물약 한 병',offer:'herbalist-errand',wait:'herbalist-errand-wait',done:'herbalist-errand-done',steps:[
-  {id:'brew',text:'약초사에게서 회복약 한 병 조제하기',type:'town',action:'craft',item:'potion'},
-  {id:'report',text:'약초사에게 알리기',type:'talk',targets:['herbalist'],turnIn:true},
+  {id:'brew',text:'제나에게서 회복약 한 병 조제하기',type:'town',action:'craft',item:'potion'},
+  {id:'report',text:'제나에게 알리기',type:'talk',targets:['herbalist'],turnIn:true},
  ]},
  {id:'S03',giver:'elder',after:'M03',reward:{gold:20,potions:1},title:'빈 광주리',offer:'elder-errand',wait:'elder-errand-wait',done:'elder-errand-done',steps:[
-  {id:'meat',text:'할머니께 멧돼지 고기 한 덩이 가져다드리기',type:'deliver',item:'boar-meat',count:1,targets:['elder'],source:{id:'S03-boar',map:'great-plains',kind:'boar',at:{x:66,z:-13,radius:10}}},
+  {id:'meat',text:'할리파 할머니께 멧돼지 고기 한 덩이 가져다드리기',type:'deliver',item:'boar-meat',count:1,targets:['elder'],source:{id:'S03-boar',map:'great-plains',kind:'boar',at:{x:66,z:-13,radius:10}}},
  ]},
  {id:'S04',giver:'smith',after:'M04',reward:{gold:30,items:{'iron-scrap':2}},title:'무딘 날',offer:'smith-errand',wait:'smith-errand-wait',done:'smith-errand-done',steps:[
   {id:'repair',text:'대장장이 작업대에서 장비 한 번 수리하기',type:'town',action:'repair'},
