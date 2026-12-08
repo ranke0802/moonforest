@@ -15,6 +15,7 @@ export function serviceMenu(npc,pending=false){
  return [{id:'talk',label:t('talk.menu.talk'),mark:!!pending},...services.map(id=>({id,label:t('talk.menu.'+id)})),{id:'leave',label:t('talk.menu.leave')}];
 }
 
+// 2026-12-08 (user: the smith's choices were unclear): 1. repair 2. make, then enhance.
 export function smithingMenu(){
- return [{id:'make',label:t('shop.makeGear')},{id:'forge',label:t('shop.enhanceGear')},{id:'leave',label:t('talk.menu.leave')}];
+ return [{id:'repair',label:t('shop.repairGear')},{id:'make',label:t('shop.makeGear')},{id:'forge',label:t('shop.enhanceGear')},{id:'leave',label:t('talk.menu.leave')}];
 }

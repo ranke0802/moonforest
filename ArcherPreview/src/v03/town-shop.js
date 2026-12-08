@@ -190,6 +190,7 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   const leaving=!!forging;stop();endForge();if(leaving)onPause();rows=[];dialog.classList.remove('is-forging');dialog.replaceChildren();dialog.setAttribute('aria-label',t('shop.aria'));dialog.dataset.mode=mode;
   const state=economy.state;
   if(mode==='forge'){renderBench(state);return;}
+  if(mode==='repair'){renderRepair(state);return;}
   header(t(current==='smith'?'shop.smith':brewing?'shop.brew':'shop.herbalist'));
   const tabs=element('nav');tabs.className='mf-shop-tabs';tabs.setAttribute('role','tablist');tabs.hidden=brewing;
   for(const key of tabKeys()){
@@ -217,6 +218,30 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   cursor=Math.min(cursor,Math.max(0,rows.length-1));
   for(const id of Object.keys(cart))if(!rows.some(line=>line.id===id))delete cart[id];
   refresh();if(dialog.open&&!measuring)focusList();
+ }
+ // The smith's repair (2026-12-08): every worn piece that is not at full durability, each with its cost,
+ // and one button for all of them.
+ function renderRepair(state){
+  header(t('shop.repairTitle'));
+  addButton(dialog.querySelector('header'),t('panel.back'),askSmith);
+  const scroll=element('section');scroll.className='mf-shop-scroll';dialog.append(scroll,receipt);
+  if(traded){receipt.classList.remove('is-done');if(!reducedMotion()){void receipt.offsetWidth;receipt.classList.add('is-done');}traded=null;}
+  const pieces=Object.keys(state.bag).filter(id=>TOWN_ITEMS[id]?.slot&&!TOWN_ITEMS[id].chain&&economy.repairCost(id)>0);
+  let all=0;
+  for(const id of pieces){
+   const w=economy.gear(id),cost=economy.repairCost(id);all+=cost;
+   const line=row(scroll,gearName(id,w.blessed,w.quality)+(w.level?' +'+w.level:''),t('char.durability',{hp:w.hp,max:w.max})+(w.hp===0?' · '+t('shop.broken'):''),id);
+   const tag=element('b',price(cost));tag.className='mf-shop-price';line.append(tag);
+   addButton(line,t('shop.repairOne'),()=>{const ok=economy.repair(id);receipt.textContent=ok?t('shop.repairedItem',{name:itemName(id)}):t('shop.failed');if(ok){onChange();traded='repair';sound?.('gold_pickup',{volume:.7});}render();},economy.gold<cost);
+  }
+  if(!pieces.length)scroll.append(element('p',t('shop.nothingToRepair')));
+  const bar=element('div');bar.className='mf-shop-bar';
+  const sumLine=element('strong',t('shop.total',{n:all.toLocaleString(lang())}));bar.append(sumLine);
+  addButton(bar,t('shop.repairAll'),()=>{
+   let done=0;for(const id of pieces)if(economy.repairCost(id)>0&&economy.gold>=economy.repairCost(id)&&economy.repair(id))done++;
+   receipt.textContent=done?t('shop.repairedAll',{n:done}):t('shop.failed');if(done){onChange();traded='repair';sound?.('gold_pickup',{volume:.7});}render();
+  },!pieces.length||economy.gold<all).classList.add('mf-shop-act');
+  dialog.append(bar);
  }
  // The smith's bench: choose a piece, repair it, temper it.
  function renderBench(state){
@@ -561,7 +586,7 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
  return {get open(){return dialog.open;},get forging(){return !!forging;},show(shop,view='shop'){
   if(!STOCK[shop]||dialog.open)return Promise.resolve();
   if(shop==='smith'){let place=null;try{place=stage?.();}catch{place=null;}warmForgeModels(place);}
-  nextService=null;current=shop;brewing=shop==='herbalist'&&view==='brew';mode=view==='forge'&&shop==='smith'?'forge':'shop';tab=(view==='make'&&shop==='smith')||brewing?'make':'buy';cart={};cursor=0;smithTarget=null;receipt.textContent='';shownGold=null;traded=null;receipt.classList.remove('is-done');dialog.style.height='';render();dialog.showModal();onPause();
+  nextService=null;current=shop;brewing=shop==='herbalist'&&view==='brew';mode=shop==='smith'&&(view==='forge'||view==='repair')?view:'shop';tab=(view==='make'&&shop==='smith')||brewing?'make':'buy';cart={};cursor=0;smithTarget=null;receipt.textContent='';shownGold=null;traded=null;receipt.classList.remove('is-done');dialog.style.height='';render();dialog.showModal();onPause();
   if(mode==='shop'){lockHeight();focusList();}
   return new Promise(res=>{resolveClose=res;});
  },close(){if(dialog.open)dialog.close();},dispose(){if(dialog.open)dialog.close();finish();win.removeEventListener('resize',onResize);dialog.remove();}};

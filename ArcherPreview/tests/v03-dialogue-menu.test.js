@@ -276,7 +276,7 @@ test('the smith offers talk, shop and tempering, the herbalist talk, shop and br
    assert.deepEqual(smith.map(entry=>entry.label),['talk','shop','forge','leave'].map(id=>pack.ui['talk.menu.'+id]),lang);
    assert.ok(smith.every(entry=>entry.label&&!entry.label.startsWith('talk.')),lang+': every entry has its text');
    assert.equal(new Set(smith.map(entry=>entry.label)).size,4,lang+': four different entries');
-   assert.deepEqual(smithingMenu().map(e=>e.label),['shop.makeGear','shop.enhanceGear','talk.menu.leave'].map(key=>pack.ui[key]),lang);
+   assert.deepEqual(smithingMenu().map(e=>e.label),['shop.repairGear','shop.makeGear','shop.enhanceGear','talk.menu.leave'].map(key=>pack.ui[key]),lang);
    assert.ok(pack.ui['talk.smithingPrompt']?.length,lang);
    assert.equal(smith[0].mark,false);assert.equal(herbalist[0].mark,true);
   }
@@ -332,10 +332,10 @@ test('the smith: shop and tempering end the visit when closed; after a talk the 
   assert.equal(v.story.dialogueOpen,false,'closing the shop ends the visit');assert.equal(v.suspended.at(-1),false,'play input is back');
   // Smithing is a second set of choices in the same conversation.
   v.document.querySelector('.v03-prompt').click();await armed();v.entries()[2].click();await tick();
-  assert.deepEqual(v.entries().map(n=>n.textContent),['장비 제작','장비 강화','대화 종료']);
+  assert.deepEqual(v.entries().map(n=>n.textContent),['장비 수리','장비 제작','장비 강화','대화 종료']);
   assert.equal(v.document.querySelector('.v03-dialogue-who').textContent,'대장장이');
   assert.equal(said(),ko.ui['talk.smithingPrompt']);assert.deepEqual(v.visits,[['smith','shop']]);
-  await armed();v.entries()[1].click();await tick();
+  await armed();v.entries()[2].click();await tick();
   assert.deepEqual(v.visits,[['smith','shop'],['smith','forge']]);
   v.closeShop();await tick();assert.equal(v.story.dialogueOpen,false);
   // Talk: the lines play, then the menu again with the next entry (the shop) highlighted.
@@ -364,10 +364,10 @@ test('the shop header returns to the smith dialogue: make opens recipes, leave e
  try{
   v.document.querySelector('.v03-prompt').click();await armed();v.entries()[1].click();await tick();
   v.closeShop('smithing');await tick();
-  assert.deepEqual(v.entries().map(n=>n.textContent),['장비 제작','장비 강화','대화 종료']);
-  await armed();v.entries()[0].click();await tick();
+  assert.deepEqual(v.entries().map(n=>n.textContent),['장비 수리','장비 제작','장비 강화','대화 종료']);
+  await armed();v.entries()[1].click();await tick();
   assert.deepEqual(v.visits,[['smith','shop'],['smith','make']]);
-  v.closeShop('smithing');await tick();await armed();v.entries()[2].click();await tick();
+  v.closeShop('smithing');await tick();await armed();v.entries()[3].click();await tick();
   assert.equal(v.story.dialogueOpen,false);assert.equal(v.visits.length,2);assert.equal(v.suspended.at(-1),false);
  }finally{v.story.dispose();}
 });

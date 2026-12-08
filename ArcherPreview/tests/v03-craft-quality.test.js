@@ -51,3 +51,22 @@ test('the frame shows wherever the piece is drawn',()=>{
  const menu=readFileSync(new URL('../src/v03/character-menu.js',import.meta.url),'utf8');
  assert.match(menu,/townEquipmentIcon\(doc,row\.tradeId,row\.level,row\.quality\)/);assert.match(menu,/if\(worn\.quality\)shown\.dataset\.quality=worn\.quality;/);
 });
+
+test('the smith repairs: each worn piece with its cost, and all at once (2026-12-08, user: 1. repair 2. make)',async()=>{
+ const {smithingMenu}=await import('../src/v03/service-menu.js');const {createTownShop}=await import('../src/v03/town-shop.js');
+ setPack('ko',ko);assert.deepEqual(smithingMenu().map(e=>e.id),['repair','make','forge','leave']);
+ const {document,window}=parseHTML('<html lang="ko"><body><main id="app"></main></body></html>');
+ window.requestAnimationFrame=()=>1;window.cancelAnimationFrame=()=>{};
+ const gold=new GoldLoot({storage:store()});gold.creditCumulative('repair',500);
+ const town=createTownEconomy(gold,{},{random:()=>.5});town.grant('oak-shield');
+ town.state.condition['field-sword'].hp=10;town.state.condition['oak-shield'].hp=0;
+ const shop=createTownShop({root:document.getElementById('app'),economy:town,onChange(){},onPause(){}});
+ const dialog=document.querySelector('dialog');dialog.showModal=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;dialog.dispatchEvent(new window.Event('close'));};
+ void shop.show('smith','repair');
+ assert.equal(dialog.dataset.mode,'repair');assert.equal(dialog.querySelectorAll('.mf-shop-row').length,2);
+ const cost=town.repairCost('field-sword')+town.repairCost('oak-shield'),before=town.gold;
+ [...dialog.querySelectorAll('button')].find(b=>b.textContent===ko.ui['shop.repairAll']).click();
+ assert.equal(town.gold,before-cost);assert.equal(town.gear('field-sword').hp,town.gear('field-sword').max);assert.equal(town.gear('oak-shield').hp,town.gear('oak-shield').max);
+ assert.equal(dialog.querySelector('.mf-shop-scroll p').textContent,ko.ui['shop.nothingToRepair']);
+ shop.dispose();
+});
