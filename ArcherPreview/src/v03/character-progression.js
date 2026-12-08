@@ -17,7 +17,7 @@ const QUEST_XP=Object.freeze({
   M00:45,M01:35,M02:70,M03:105,M04:120,M05:180,M06:220,M07:240,M08:300,M09:180,
   // 2026-11-27 homecoming line: M02 and M05 left it (kept for saves that earned them); M06 is the driver's errand.
   M10:45,M11:120,M12:60,
-  S01:55,S02:50,S03:65,S04:50,S05:95,S06:100,S07:75,E01:80,E02:180,
+  S01:55,S02:50,S03:65,S04:50,S05:95,S06:100,S07:75,S08:90,E01:80,E02:180,
   // Jeffrey's defense errand: its stages already pay kill XP (about 84 foes); this is the report.
   W01:120,
 });
