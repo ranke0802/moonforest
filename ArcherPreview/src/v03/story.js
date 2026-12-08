@@ -2,7 +2,7 @@
 // conversations, feeds quest events and coaches the first fight. It is driven
 // by boot.js from the game frame; it owns no timer or frame loop.
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode.js';
-import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {STRIKE_LUNGE} from './strike-approach.js';
 import {WOLF_V02_SNAP} from '../wolf-v02-spec.js';
 import {blockBodies,NPC_BODY_RADIUS} from './body-block.js';
@@ -1174,9 +1174,26 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  // In time order. line: index into DIALOGUES['ambush-scene'].
  const SCENE_LINES=Object.freeze([{at:SCENE.tense+.05,line:5},{at:SCENE.attack+.1,line:2},{at:SCENE.bite+.05,line:0},{at:SCENE.joltShot+.05,line:1},{at:SCENE.crash+.9,line:3},{at:SCENE.heroShot+1.1,line:4}]);
  // Nodding off: the head sinks slowly and comes up with a start, NOD seconds a nod; "z z Z" over him.
- // The bubble's speaker for the snores: the warrior's root as he sits in the bed (head about 1.05 m over the boards).
- const snorer={visual:{position:null,height:1.05}};
- const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.4,SCENE.sleepShot+1.4,SCENE.sleepShot+2.4]);
+ // 2026-12-08 (user): the "..zzZZ" came once over his head and was gone too soon; he sits with his head
+// bowed, so two puffs rise at his face on every nod while the head sinks (the sleep shot holds two nods).
+const NOD=1.6,SNORES=Object.freeze([0,1].flatMap(nod=>[.12,.5].map(at=>SCENE.sleepShot+(nod+at)*NOD)));
+ const heads=new WeakMap(),facePoint=new Vector3(),faceScreen=new Vector3();
+ // Just in front of his face, a little to one side (side -1 / 1), on screen.
+ function puffAtFace(root,text,side){
+  const bscene=api.world?.scene,engine=bscene?.getEngine?.(),camera=api.world?.camera;if(!root||!engine||!camera?.globalPosition||!bscene.getTransformMatrix)return;
+  let head=heads.get(root);
+  if(head===undefined){head=root.getDescendants?.(false).find(node=>node.name==='mixamorig:Head'||node.name.endsWith(':Head'))??null;heads.set(root,head);}
+  root.computeWorldMatrix?.(true);
+  const forward=root.forward,right=root.right;
+  if(head&&!head.isDisposed?.()){head.computeWorldMatrix(true);facePoint.copyFrom(head.getAbsolutePosition());}
+  else{const at=root.position;facePoint.set(at.x,heightAt(at.x,at.z)+1.05,at.z);}
+  facePoint.addInPlaceFromFloats(forward.x*.22+right.x*.14*side,.02,forward.z*.22+right.z*.14*side);
+  const eye=camera.globalPosition,look=camera.target;
+  if((facePoint.x-eye.x)*(look.x-eye.x)+(facePoint.y-eye.y)*(look.y-eye.y)+(facePoint.z-eye.z)*(look.z-eye.z)<=0)return;
+  Vector3.TransformCoordinatesToRef(facePoint,bscene.getTransformMatrix(),faceScreen);
+  const scale=engine.getHardwareScalingLevel(),width=engine.getRenderWidth()*scale,height=engine.getRenderHeight()*scale;
+  hud.puff?.(text,(faceScreen.x*.5+.5)*width,(1-(faceScreen.y*.5+.5))*height);
+ }
  // The wagon falls to its left, away from the road side where the driver and
  // the warrior end up; the wolf comes from the right.
  const WAGON_FALL=-1,WOLF_SIDE=1;
@@ -1339,6 +1356,18 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  function poseWagonForStory(){if(!scene.active&&!scene.pending&&!lift.active&&wagonDown()&&!wagonRig.holds(1))wagonRig.pose({along:0,tip:1,side:WAGON_FALL},{rest:true});}
  // One clip per shot, on the scene's own clock: the snarl and watch, the charge
  // run, then watching the warrior who now stands between them.
+ // A story-driven wolf's gait from its real travel speed v (m/s), with the clip's own rate, so the paws keep
+ // to the ground (2026-12-08, user: it walked on the spot and slid). The run clip covers its runSourceSpeed
+ // (model units/s) at 1x, as the wolf's own brain plays it (wolf-v02-spec.js). The walk clip's paws slide
+ // back about 0.19 of that (measured on the gray wolf's Wolf_Walk_R5 and Wolf_Run_R5 stance phases: ~0.47
+ // and ~2.6 model units/s; an estimate from paw tracks, not a tuned value).
+ const WOLF_WALK_SHARE=.19;
+ function wolfGait(foe,v){
+  const brain=foe?.brain,run=(brain?.gait?.runSourceSpeed??2.18)*(brain?.modelScale??1.35),walk=run*WOLF_WALK_SHARE;
+  if(!(v>.05)){scene.wolfGait='watch';scene.wolfRate=1;return;}
+  if(v<walk*1.7){scene.wolfGait='walk';scene.wolfRate=Math.max(.35,Math.min(1.7,v/walk));return;}
+  scene.wolfGait='run';scene.wolfRate=Math.max(.35,Math.min(2.4,v/run));
+ }
  function holdWolf(foe){
   const animator=foe.animator,clips=foe.config?.animations??{};if(!animator)return;
   let clip=null,clock=0;
@@ -1349,7 +1378,9 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    if(want!==clip){clip=want;clock=0;}
    clock+=dt*(scene.wolfRate??1);const length=animator.durations?.[clip]??1;
    // The spring at the horse plays once and holds its end.
-   const at=scene.wolfGait==='lunge'||scene.wolfGait==='snap'?Math.min(clock,length-.02):clock%length;
+   // The run loops the gallop keys only (the glTF repeats its first frame: the brain skips it too).
+   const gait=foe.brain?.gait,loop=clip===(clips.run??'Wolf_Run_R5')&&gait?.runSourceDuration>0;
+   const at=scene.wolfGait==='lunge'||scene.wolfGait==='snap'?Math.min(clock,length-.02):loop?Math.min(length,gait.runSourceStart+clock%gait.runSourceDuration):clock%length;
    animator.transition(clip,{clipTime:at,actionId:'story-'+clip,blendDuration:.18});animator.update(dt);
   };
  }
@@ -1392,7 +1423,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   holdWolf(foe);
   // The shots need a longer arm than play allows; restored at the end.
   scene.upper=camera.upperRadiusLimit;camera.upperRadiusLimit=Math.max(camera.upperRadiusLimit??0,80);
-  Object.assign(scene,{active:true,time:0,beat:0,shot:-1,rolled:false,rollWindow:false,radius:camera.radius,beta:camera.beta,shake:0,thrown:false,placed:false,landed:false,sleeping:true,doze:1,horse:null,snore:0,tensed:false,bitten:false});
+  Object.assign(scene,{active:true,time:0,beat:0,shot:-1,rolled:false,rollWindow:false,radius:camera.radius,beta:camera.beta,shake:0,thrown:false,placed:false,landed:false,sleeping:true,doze:1,horse:null,snore:0,ride:null,inside:null,woke:false,tensed:false,bitten:false});
   // The warrior sleeps in the wagon bed (held off the ground by holdsPlayer).
   showPlayer(true);startSleepPose();
   api.input.setSuspended(true);
@@ -1453,6 +1484,25 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   p.x=seat.x;p.z=seat.z;p.y=ground+BED+SEAT_HIPS-(scene.hipsAbove??0);
   if(player.rotation){player.rotation.y=P.yaw;player.rotation.x=0;player.rotation.z=0;}
  }
+ // He goes over with the wagon (2026-12-08, user: he vanished as it tipped): from tipStart his body keeps
+ // its place and turn in the wagon's frame, so the wagon's roll carries him; he lies in it until his shot.
+ const rideInv=new Matrix(),rideQ=new Quaternion();
+ function rideWagon(player){
+  const root=wagonModel?.root;if(!root||root.isDisposed?.()||!root.rotationQuaternion)return false;
+  root.computeWorldMatrix(true);
+  if(!scene.ride){
+   root.getWorldMatrix().invertToRef(rideInv);
+   const own=player.rotationQuaternion??Quaternion.FromEulerAngles(player.rotation.x,player.rotation.y,player.rotation.z);
+   scene.ride={at:Vector3.TransformCoordinates(player.position,rideInv),q:Quaternion.Inverse(root.rotationQuaternion).multiply(own),ownQ:player.rotationQuaternion??null};
+  }
+  Vector3.TransformCoordinatesToRef(scene.ride.at,root.getWorldMatrix(),player.position);
+  root.rotationQuaternion.multiplyToRef(scene.ride.q,rideQ);(player.rotationQuaternion??=new Quaternion()).copyFrom(rideQ);
+  return true;
+ }
+ function leaveWagon(player){
+  if(!scene.ride)return;const own=scene.ride.ownQ;scene.ride=null;
+  if(player){player.rotationQuaternion=own;if(player.rotation){player.rotation.x=0;player.rotation.z=0;}}
+ }
  function updateScene(dt){
   const lines=content.DIALOGUES['ambush-scene'],P=scene.points,wolf=scene.wolf,player=api.getPlayer();scene.time+=dt;const now=scene.time;
   // The driver's shouts go over his head; the warrior's thoughts stay a caption.
@@ -1467,7 +1517,9 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    if(shot===6)scene.shake=.3;
   }
   // One-off beats inside the shots.
-  if(scene.snore<SNORES.length&&now>=SNORES[scene.snore]){const at=player?.position;if(at){snorer.visual.position=at;sayOver(snorer,t('scene.snore'+scene.snore),1.05,true);}scene.snore++;}
+  if(scene.snore<SNORES.length&&now>=SNORES[scene.snore]){if(player)puffAtFace(player,t('scene.snore'+(scene.snore%2)),scene.snore%2?1:-1);scene.snore++;}
+  // Jerked awake by the horse's scream (2026-12-08, user): a startled word at his face.
+  if(!scene.woke&&now>=SCENE.joltShot+.12){scene.woke=true;if(player)puffAtFace(player,t('scene.wake'),1);}
   if(!scene.tensed&&now>=SCENE.tense){scene.tensed=true;scene.shake=Math.max(scene.shake,.22);}
   if(!scene.bitten&&now>=SCENE.bite){scene.bitten=true;scene.shake=Math.max(scene.shake,.4);api.playSound?.('v03_horse_whinny',{position:wolf.actor.position,volume:.9});api.playSound?.('wolf_alert',{position:wolf.actor.position,rate:1.25,volume:.6});}
   // Wagon and horse: rolling at a walk, stopping as the wolf strikes, then over.
@@ -1498,9 +1550,12 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    const phase=((Math.max(0,now-SCENE.sleepShot))/NOD)%1,nod=phase<.8?ease(phase/.8):1-ease((phase-.8)/.2);
    const awake=ease((now-SCENE.joltShot)/.25);scene.doze=(.55+.45*nod)*(1-awake);scene.sleepWeight=1;
    poseSleeper(player,W0,ground);
-  }else if(scene.sleeping){scene.sleeping=false;stopSleepPose();if(player?.rotation){player.rotation.x=0;player.rotation.z=0;}showPlayer(false);}
+  }else if(player&&scene.sleeping&&now<SCENE.heroShot&&rideWagon(player)){scene.doze=0;}
+  else if(scene.sleeping){scene.sleeping=false;stopSleepPose();if(!scene.ride&&player?.rotation){player.rotation.x=0;player.rotation.z=0;}
+   // His shot: he gets to his feet inside the fallen wagon (below), and rolls out of its open tail.
+   if(player&&scene.ride){const p=player.position;scene.inside={x:p.x,z:p.z};leaveWagon(player);}else showPlayer(false);}
   // The wolf: waits behind the firewood, breaks out round its side, springs at the horse.
-  {const Wf=scene.wolfAt,bal=wolf.brain?.balance??NO_FIELDS,run=bal.runSpeed??4.2,rate=bal.locomotionPlaybackRate??1;
+  {const Wf=scene.wolfAt,bal=wolf.brain?.balance??NO_FIELDS,run=bal.runSpeed??4.2;
    // It breaks cover, runs at the horse and arrives as its spring starts (pounce): the bite clip leaps
    // from where it stands onto the horse, which rears under it (bite), and keeps tearing at it as it falls.
    let target=P.far;const pouncing=now>=SCENE.pounce;
@@ -1512,8 +1567,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    scene.wolfSpeed+=pouncing?want-scene.wolfSpeed:Math.max(-14*dt,Math.min(14*dt,want-scene.wolfSpeed));
    const step=Math.min(dist,scene.wolfSpeed*dt);if(dist>1e-6){Wf.x+=dx/dist*step;Wf.z+=dz/dist*step;}
    const v=scene.wolfSpeed;
-   scene.wolfGait=pouncing?'feed':v>2.4?'run':v>.12?'walk':'watch';
-   scene.wolfRate=scene.wolfGait==='run'?rate*Math.max(.6,Math.min(1.4,v/run)):1;
+   if(pouncing){scene.wolfGait='feed';scene.wolfRate=1;}else wolfGait(wolf,v);
    wolf.actor.position.x=Wf.x;wolf.actor.position.z=Wf.z;wolf.actor.position.y=heightAt(Wf.x,Wf.z);
    // It faces the way it runs (2026-11-20, user: its body swung from side to
    // side as it came out: it ran one way looking another) and turns smoothly;
@@ -1567,10 +1621,12 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    // The warrior comes out from behind the wagon's tail and rolls clear,
    // seen from further down the road with the wreck behind him.
    showPlayer(true);
-   if(player&&!scene.placed){scene.placed=true;const p=player.position;p.x=P.emerge.x;p.z=P.emerge.z;p.y=heightAt(p.x,p.z);if(player.rotation)player.rotation.y=Math.atan2(P.guard.x-p.x,P.guard.z-p.z);}
+   // 2026-12-08 (user): he rolls out of the wagon, not from in front of it: on his feet where he lay in
+   // the bed, facing out of the tail (back along the road).
+   if(player&&!scene.placed){scene.placed=true;const p=player.position,from=scene.inside??P.emerge;p.x=from.x;p.z=from.z;p.y=heightAt(p.x,p.z);if(player.rotation)player.rotation.y=scene.inside?Math.atan2(-fx,-fz):Math.atan2(P.guard.x-p.x,P.guard.z-p.z);}
    {const mx=(P.emerge.x+P.guard.x)/2,mz=(P.emerge.z+P.guard.z)/2,g=heightAt(mx,mz);frameEye(P.S.x-fx*8+rx*WOLF_SIDE*6.2,g+2.3+jolt,P.S.z-fz*8+rz*WOLF_SIDE*6.2,mx,g+.9,mz);}
    if(!scene.rolled&&now>=SCENE.rollAt&&player){
-    scene.rolled=true;const p=player.position;if(player.rotation)player.rotation.y=Math.atan2(P.guard.x-p.x,P.guard.z-p.z);
+    scene.rolled=true;const p=player.position;if(player.rotation)player.rotation.y=scene.inside?Math.atan2(-fx,-fz):Math.atan2(P.guard.x-p.x,P.guard.z-p.z);
     scene.rollWindow=true;try{api.actions?.dodge?.();}finally{scene.rollWindow=false;}
    }
   }else{
@@ -1589,7 +1645,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   const camera=api.world.camera;scene.active=false;scene.cameraFocus=null;wakeVeil(false);
   if(camera&&scene.upper!==undefined){camera.upperRadiusLimit=scene.upper;scene.upper=undefined;}
   if(camera){camera.radius=scene.radius;camera.beta=scene.beta;}
-  const player=api.getPlayer?.();if(player?.rotation){player.rotation.x=0;player.rotation.z=0;}scene.sleeping=false;stopSleepPose();
+  const player=api.getPlayer?.();leaveWagon(player);scene.inside=null;if(player?.rotation){player.rotation.x=0;player.rotation.z=0;}scene.sleeping=false;stopSleepPose();
   showPlayer(true);
   wagonHorse?.play('Horse_Down');horseState.down=true;
   wagonRig.pose({along:0,tip:1,side:WAGON_FALL},{rest:true});
@@ -1597,8 +1653,8 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   if(lessonWolf()==='feed'&&scene.wolf?.storyHold){scene.wolfGait='feed';scene.wolfRate=1;}else releaseWolf(scene.wolf);
   if(fallen.state==='thrown')fallen.time=Math.max(fallen.time,DRIVER_DOWN.throwSeconds);
   // The scene state outlives the map: drop what it borrowed (CLAUDE.md, memory review 4).
-  scene.wolf=null;scene.driver=null;scene.points=null;snorer.visual.position=null;
-  hud.setCaption(null);clearBubble();api.input.setSuspended(false);coach();hud.guide(t('scene.protect'),{keepHow:true});coachState.alpha=camera?.alpha??coachState.alpha;
+  scene.wolf=null;scene.driver=null;scene.points=null;
+  hud.setCaption(null);clearBubble();hud.clearPuffs?.();api.input.setSuspended(false);coach();hud.guide(t('scene.protect'),{keepHow:true});coachState.alpha=camera?.alpha??coachState.alpha;
  }
  // ----- the wagon's own collision -----
  // The map's placed wagon does not collide (its box was the rotated model's
@@ -2149,9 +2205,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   const actor=foe.actor,P=actor.position,dx=tx-P.x,dz=tz-P.z,dist=Math.hypot(dx,dz),step=Math.min(dist,speed*dt);
   if(dist>1e-6){P.x+=dx/dist*step;P.z+=dz/dist*step;if(face&&actor.rotation)actor.rotation.y=Math.atan2(dx,dz);}
   P.y=heightAt(P.x,P.z);
-  const bal=foe.brain?.balance??NO_FIELDS,run=bal.runSpeed??4.2,rate=bal.locomotionPlaybackRate??1,v=dist>1e-6?speed:0;
-  scene.wolfGait=v>1.4?'run':v>.05?'walk':'watch';
-  scene.wolfRate=scene.wolfGait==='run'?rate*Math.max(.45,Math.min(1.4,v/run)):scene.wolfGait==='walk'?Math.max(.6,Math.min(1.6,v/(bal.walkSpeed??.9))):1;
+  wolfGait(foe,dt>0?step/dt:0);
   return dist;
  }
  function lessonStrike(foe,kind,dt){

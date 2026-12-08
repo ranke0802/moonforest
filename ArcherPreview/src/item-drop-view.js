@@ -52,7 +52,7 @@ export function createItemDropView(world,{baseUrl,readManifest=readMapManifest,l
       ?Math.max(authoredScale,(pickupSize[drop.model]??.34)/Math.max(...bounds))
       :authoredScale*.45;
     }
-    root.scaling.setAll(scale);root.rotation.y=(drop.id.length%8)*.6;root.position.copyFromFloats(drop.origin.x,drop.origin.y,drop.origin.z);
+    root.scaling.setAll(scale);root.rotation.y=lootSeed(drop.id+':yaw')*Math.PI*2;root.position.copyFromFloats(drop.origin.x,drop.origin.y,drop.origin.z);
     const foot=looks?.shadowSize?.(drop)??{rx:.32,rz:.32,spin:false};
     const shadow=shadows().spawn('item-drop-shadow-'+drop.id);
     record={root,shadow,shadowRx:foot.rx,shadowRz:foot.rz,shadowSpin:foot.spin,floatNode:null,meshes:root.getChildMeshes(),placement:{kind:'ground-detail',lootTier:looks?.tier?.(drop)??dropItemTier(drop)},chest,seed:lootSeed(drop.id),yaw:root.rotation.y,age:0,settled:false,magnetActive:false};

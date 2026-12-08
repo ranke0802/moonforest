@@ -130,6 +130,9 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
  const place=make('div','v03-place'),placeName=make('strong','v03-place-name');place.append(make('i','v03-place-rule'),placeName,make('i','v03-place-rule'));place.hidden=true;
  place.addEventListener('animationend',event=>{if(event.target!==place)return;place.classList.remove('is-shown');place.hidden=true;});
  root.append(focus,quest,hint,banner,place,tip,prompt,ring,caption,bubble);mount.append(root);
+ // Floating words in the world (2026-12-08, user: the dozing "..zzZZ" at his face, twice a nod). Two
+ // reused spans, so a second puff does not cut the first; each runs its CSS drift once and hides.
+ const puffs=[0,1].map(()=>{const el=make('span','v03-puff');el.hidden=true;root.append(el);return {el,timer:0};});let puffTurn=0;
  prompt.addEventListener('click',event=>{event.preventDefault();if(prompt.classList.contains('is-blocked'))return;onInteract();});
  // The prompt lives on <body> beside the game: a tap or click leaves no focus behind (hud-focus.js).
  const releasePrompt=releaseFocusAfterPointer(prompt);
@@ -214,6 +217,15 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
    clearTimeout(guideTimer);guideText=text;guideKeepsHow=keepHow;paintHint();
    guideTimer=setTimeout(()=>{guideTimer=0;guideText=null;guideKeepsHow=false;paintHint();},seconds*1000);
   },
+  // A word that drifts up from (x, y) in CSS pixels and fades (seconds), then hides.
+  puff(text,x,y,{seconds=1.5}={}){
+   if(!text||!Number.isFinite(x)||!Number.isFinite(y))return;
+   const puff=puffs[puffTurn];puffTurn=(puffTurn+1)%puffs.length;
+   clearTimeout(puff.timer);const el=puff.el;el.textContent=text;el.style.transform=`translate3d(${x}px,${y}px,0)`;
+   el.style.setProperty('--v03-puff-seconds',seconds+'s');el.hidden=false;el.classList.remove('is-on');void el.offsetWidth;el.classList.add('is-on');
+   puff.timer=setTimeout(()=>{puff.timer=0;el.hidden=true;el.classList.remove('is-on');},seconds*1000+50);
+  },
+  clearPuffs(){for(const puff of puffs){clearTimeout(puff.timer);puff.timer=0;puff.el.hidden=true;puff.el.classList.remove('is-on');}},
   setFocus(on){on=!!on;if(last.focus===on)return;last.focus=on;focus.classList.toggle('is-on',on);},
   // The bubble's line (null hides it). A new line pops in.
   // float: no balloon, the text drifts up over the head (2026-12-08, user: the dozing "z z Z").
@@ -308,6 +320,6 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
    const size=Math.max(box.width,box.height)+18;
    ring.style.width=ring.style.height=size+'px';ring.style.left=box.left+box.width/2-size/2+'px';ring.style.top=box.top+box.height/2-size/2+'px';ring.hidden=false;
   },
-  dispose(){clearTimeout(guideTimer);guideTimer=0;guideText=null;questSize?.disconnect();html.style.removeProperty('--v03-quest-end');view?.removeEventListener?.('resize',placeUnderQuest);clearTimeout(lane.timer);lane.timer=null;lane.queue.length=0;if(combat.on)writeCombat(false);releasePrompt();interactButton.dispose();pager.dispose();root.remove();},
+  dispose(){for(const puff of puffs)clearTimeout(puff.timer);clearTimeout(guideTimer);guideTimer=0;guideText=null;questSize?.disconnect();html.style.removeProperty('--v03-quest-end');view?.removeEventListener?.('resize',placeUnderQuest);clearTimeout(lane.timer);lane.timer=null;lane.queue.length=0;if(combat.on)writeCombat(false);releasePrompt();interactButton.dispose();pager.dispose();root.remove();},
  };
 }

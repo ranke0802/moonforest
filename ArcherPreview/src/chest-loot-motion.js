@@ -12,8 +12,29 @@ export function dropItemTier(drop){
 export function scatterChestLoot(world,position,count,seed=0,reachableFrom=position){
  const ground=world.terrain?.heightAt?.(position.x,position.z)??0,origin={x:position.x,y:(Number.isFinite(position.y)?position.y:ground)+.55,z:position.z},placed=[];
  const turns=reachableFrom===position?[0,.32,-.32,.7,-.7,1.2,-1.2]:[0,.32,-.32,.7,-.7,1.2,-1.2,1.8,-1.8,2.4,-2.4,Math.PI];
+ // 2026-12-08 (user: the items fell at even distances in an even ring): they are thrown roughly one way
+ // (seed), each at its own turn and distance, and only a spot clear of the ones already down is taken
+ // (`apart` metres). Seeded, so a reload lays them out the same. The even spiral below stays the fallback.
+ let state=(Math.floor(seed*4294967296)^0x9e3779b9)>>>0;
+ const random=()=>{state=(state+0x6d2b79f5)>>>0;let t=state;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;};
+ const throwYaw=seed*Math.PI*2,fan=count<=2?1.1:count<=6?1.9:2.6,near=.75,far=1.9+.3*Math.sqrt(count),apart=count>12?.5:.62;
+ const usable=(p)=>{
+  if(world.navigation?.free&&!world.navigation.free(p,.18))return null;
+  if(world.navigation?.segmentClear&&!world.navigation.segmentClear(reachableFrom,p,.12))return null;
+  const y=world.terrain?.heightAt?.(p.x,p.z)??0;if(Math.abs(y-ground)>1.2)return null;
+  return y;
+ };
  for(let i=0;i<count;i++){
-  const angle=seed*Math.PI*2+i*2.399963229728653,radius=count===1?1.65:1.55+Math.sqrt((i+.5)/count)*1.35;let landing=null;
+  let landing=null;
+  for(let attempt=0;attempt<12&&!landing;attempt++){
+   // Most land in the throw's fan (a triangular spread round its middle); some roll off anywhere.
+   const angle=random()<.18?random()*Math.PI*2:throwYaw+(random()+random()-1)*fan,distance=near+(far-near)*Math.pow(random(),.8);
+   const p={x:position.x+Math.cos(angle)*distance,z:position.z+Math.sin(angle)*distance};
+   if(placed.some(q=>Math.hypot(q.x-p.x,q.z-p.z)<apart))continue;
+   const y=usable(p);if(y!==null)landing={...p,y:y+.04};
+  }
+  if(landing){placed.push(landing);continue;}
+  const angle=seed*Math.PI*2+i*2.399963229728653,radius=count===1?1.65:1.55+Math.sqrt((i+.5)/count)*1.35;
   for(const distance of [radius,radius*.8,radius*.55,1,.6,.3,0]){
    for(const turn of turns){
     const p={x:position.x+Math.cos(angle+turn)*distance,z:position.z+Math.sin(angle+turn)*distance};
