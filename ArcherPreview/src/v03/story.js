@@ -4,6 +4,7 @@
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode.js';
 import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {STRIKE_LUNGE} from './strike-approach.js';
+import {WOLF_V02_SNAP} from '../wolf-v02-spec.js';
 import {blockBodies,NPC_BODY_RADIUS} from './body-block.js';
 import {isEnemySolid} from '../enemy-collision.js';
 import {createQuestLog} from './quests.js';
@@ -1313,11 +1314,11 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   foe.storyHold=dt=>{
    // Gait chosen by updateScene from the wolf's real travel speed, so the feet
    // never walk or run on the spot.
-   const want=scene.wolfGait==='feed'?(clips.feed??'Pin_Throat_Bite_R5'):scene.wolfGait==='lunge'?(clips.lunge??'Run_Dodge_Lunge_R5'):scene.wolfGait==='run'?(clips.run??'Wolf_Run_R5'):scene.wolfGait==='walk'?(clips.walk??'Wolf_Walk_R5'):(clips.watch??'Circle_Watch_R5');
+   const want=scene.wolfGait==='feed'?(clips.feed??'Pin_Throat_Bite_R5'):scene.wolfGait==='lunge'?(clips.lunge??'Run_Dodge_Lunge_R5'):scene.wolfGait==='snap'?(animator.durations?.[WOLF_V02_SNAP]?WOLF_V02_SNAP:clips.lunge??'Run_Dodge_Lunge_R5'):scene.wolfGait==='run'?(clips.run??'Wolf_Run_R5'):scene.wolfGait==='walk'?(clips.walk??'Wolf_Walk_R5'):(clips.watch??'Circle_Watch_R5');
    if(want!==clip){clip=want;clock=0;}
    clock+=dt*(scene.wolfRate??1);const length=animator.durations?.[clip]??1;
    // The spring at the horse plays once and holds its end.
-   const at=scene.wolfGait==='lunge'?Math.min(clock,length-.02):clock%length;
+   const at=scene.wolfGait==='lunge'||scene.wolfGait==='snap'?Math.min(clock,length-.02):clock%length;
    animator.transition(clip,{clipTime:at,actionId:'story-'+clip,blendDuration:.18});animator.update(dt);
   };
  }
@@ -2103,7 +2104,67 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  }
  const WOLF_PLAY={charge:['lunge'],snap:['quick-bite']};
  let wolfPlay=null;
- function directWolf(){
+ // The dodge and shield lessons (2026-12-08, user: the wolf leapt again and again, its feet slid as it
+ // charged, it hung in the air after a leap; it should strike once and go back to biting the horse).
+ // Driven here like the opening scene (storyHold): it springs once from the horse, trots back and
+ // tears at it, and springs again after a pause while the lesson is still not done. Its gait follows
+ // its real speed and it stays on the ground; the strike is judged once, at the clip's impact.
+ // reach: where the spring starts; hit: how near the warrior must be at the impact to be struck.
+ const STRIKE=Object.freeze({first:.8,rest:2.6,back:2.6,
+  charge:Object.freeze({gait:'lunge',reach:2.7,hit:1.9,impact:.34,seconds:.95,surge:5.5,damage:40,push:.9}),
+  snap:Object.freeze({gait:'snap',reach:1.5,hit:1.55,impact:.33,seconds:.8,surge:1.4,damage:30,push:.6})});
+ const strike={foe:null,kind:null,phase:'feed',time:0,rested:false,struck:false};
+ function wolfStep(foe,tx,tz,speed,dt,face=true){
+  const actor=foe.actor,P=actor.position,dx=tx-P.x,dz=tz-P.z,dist=Math.hypot(dx,dz),step=Math.min(dist,speed*dt);
+  if(dist>1e-6){P.x+=dx/dist*step;P.z+=dz/dist*step;if(face&&actor.rotation)actor.rotation.y=Math.atan2(dx,dz);}
+  P.y=heightAt(P.x,P.z);
+  const bal=foe.brain?.balance??NO_FIELDS,run=bal.runSpeed??4.2,rate=bal.locomotionPlaybackRate??1,v=dist>1e-6?speed:0;
+  scene.wolfGait=v>1.4?'run':v>.05?'walk':'watch';
+  scene.wolfRate=scene.wolfGait==='run'?rate*Math.max(.45,Math.min(1.4,v/run)):scene.wolfGait==='walk'?Math.max(.6,Math.min(1.6,v/(bal.walkSpeed??.9))):1;
+  return dist;
+ }
+ function lessonStrike(foe,kind,dt){
+  const actor=foe.actor,player=api.getPlayer?.(),home=feedSpot();
+  if(!actor?.position||!player?.position||!home){if(foe.storyHold)releaseWolf(foe);return;}
+  // Taken over from its own fight (a reload, or an earlier lesson let it go): it goes back first.
+  if(strike.foe!==foe||!foe.storyHold){if(!foe.storyHold)holdWolf(foe);strike.foe=foe;strike.phase=Math.hypot(actor.position.x-home.x,actor.position.z-home.z)<.3?'feed':'back';strike.time=0;}
+  if(strike.kind!==kind){strike.kind=kind;strike.rested=false;}
+  const spec=STRIKE[kind],P=actor.position,W=player.position;strike.time+=dt;
+  if(strike.phase==='feed'){
+   scene.wolfGait='feed';scene.wolfRate=1;P.y=heightAt(P.x,P.z);
+   if(actor.rotation)actor.rotation.y=Math.atan2(biteAt.x-P.x,biteAt.z-P.z);
+   if(strike.time>=(strike.rested?STRIKE.rest:STRIKE.first)){strike.phase='go';strike.time=0;api.playSound?.('wolf_alert',{position:P,volume:.7});}
+   return;
+  }
+  if(strike.phase==='go'){
+   const bal=foe.brain?.balance??NO_FIELDS,dist=Math.hypot(W.x-P.x,W.z-P.z);
+   if(dist<=spec.reach){strike.phase='hit';strike.time=0;strike.struck=false;scene.wolfGait=spec.gait;scene.wolfRate=1;return;}
+   wolfStep(foe,W.x,W.z,kind==='charge'?(bal.runSpeed??4.2):(bal.runSpeed??4.2)*.6,dt);return;
+  }
+  if(strike.phase==='hit'){
+   // The spring carries it forward until the impact, then it lands where it is.
+   if(strike.time<spec.impact&&actor.rotation){const yaw=actor.rotation.y,k=spec.surge*(1-strike.time/spec.impact)*dt;P.x+=Math.sin(yaw)*k;P.z+=Math.cos(yaw)*k;}
+   P.y=heightAt(P.x,P.z);scene.wolfGait=spec.gait;scene.wolfRate=1;
+   if(!strike.struck&&strike.time>=spec.impact){
+    strike.struck=true;
+    const controller=api.getController?.(),state=controller?.state,dist=Math.hypot(W.x-P.x,W.z-P.z);
+    if(dist<=spec.hit&&foe.brain?.hp>0){
+     foe.player??=player;
+     const at=W.clone?W.clone():W;
+     if(state==='dodge')foe.onDamage?.(at,'Dodge',false,'evade');
+     else if(kind==='snap'&&(controller?.guarding||state==='shieldPush'))foe.onDamage?.(at,'BLOCK',false,'block');
+     else foe.hitPlayer?.(spec.damage,P,{push:spec.push});
+    }
+   }
+   if(strike.time>=spec.seconds){strike.phase='back';strike.time=0;}
+   return;
+  }
+  // back: trots to the horse, slowing to a walk for the last metre, then tears at it again.
+  const left=Math.hypot(home.x-P.x,home.z-P.z);
+  if(left<.12){P.x=home.x;P.z=home.z;strike.phase='feed';strike.time=0;strike.rested=true;return;}
+  wolfStep(foe,home.x,home.z,left>1.2?STRIKE.back:Math.max(.5,STRIKE.back*left/1.2),dt);
+ }
+ function directWolf(dt=0){
   const lesson=lessonActive()?content.COMBAT_HINTS[coachState.index]:null,play=scene.active?'hold':lesson?.wolf??null;
   for(const foe of api.battle.encounters??[]){
    const brain=foe.brain;if(!foe.active||!brain||!(brain.hp>0))continue;
@@ -2114,7 +2175,8 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    }
    // Busy with the horse for the first lessons; it turns on the warrior after.
    if(play==='feed'){if(!foe.storyHold&&!scene.active)feedWolf(foe);}
-   else if(foe.storyHold&&!scene.active){releaseWolf(foe);api.playSound?.('wolf_alert',{position:foe.actor?.position,volume:.7});}
+   else if((play==='charge'||play==='snap')&&!scene.active)lessonStrike(foe,play,dt);
+   else if(foe.storyHold&&!scene.active){strike.foe=null;releaseWolf(foe);api.playSound?.('wolf_alert',{position:foe.actor?.position,volume:.7});}
    if(play==='hold'&&brain.mode!=='attack'&&brain.mode!=='down'&&brain.mode!=='recover'){brain.behavior='observe';brain.observation=Math.max(brain.observation??0,.6);}
    if(play!==wolfPlay)brain.configureAttacks?.(WOLF_PLAY[play]?{custom:true,sequence:WOLF_PLAY[play]}:{});
   }
@@ -2122,7 +2184,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  }
  function coach(dt=0){
   const quest=log.quest(),step=log.step(),hints=content.COMBAT_HINTS??[];
-  directWolf();showLocks();
+  directWolf(dt);showLocks();
   if(scene.active){hud.setHint(null);return;}
   // The lessons done, the fight still on: what is left to do (2026-11-20, user).
   if(quest?.id==='M00'&&step?.id==='fight'&&coachState.index>=hints.length){hud.setHint(finishLine??=t('hint.finishWolf'));if(!tips.showing)hud.setRing(null);return;}
