@@ -121,7 +121,7 @@ export default {
   'treasure.open':'Mở · Bậc {tier}',
   // Optional errands (2026-11-24).
   'hud.errand':'Việc nhờ','hud.special':'Nhiệm vụ đặc biệt','errand.accepted':'Việc nhờ · {title}','errand.done':'Hoàn thành việc nhờ','errand.received':'Đã nhận · {items}',
-  'hud.errandCount':'Việc nhờ {n}','hud.questPage':'Trang nhiệm vụ {n}/{total}',
+  'hud.tracking':'✦ Đang dẫn đường','guide.tracking':({title})=>'Ánh dẫn đường → '+title,'hud.errandCount':'Việc nhờ {n}','hud.questPage':'Trang nhiệm vụ {n}/{total}',
   'talk.menu.rest':'Nghỉ trọ','talk.menu.brew':'Pha chế',
   'settings.playerTexture':'Kết cấu nhân vật','settings.playerTexture2k':'2K (mặc định)','settings.playerTexture4k':'4K','settings.playerTexture4kOff':'4K (thiết bị không hỗ trợ)','settings.playerTextureNote':'4K sắc nét hơn nhưng phải tải nhiều hơn. Thay đổi có hiệu lực từ lần vào sau.','settings.playerTextureNext':'Thay đổi sẽ có hiệu lực từ lần vào sau.','settings.playerTextureNote4kOff':'Thiết bị này không dùng được kết cấu 4K nên dùng 2K.',
   'settings.playerTexture2kPlain':'2K','settings.playerTexture4kDefault':'4K (mặc định)',
@@ -178,7 +178,7 @@ export default {
    'youth-idle':["Mỗi lần đi tuần là dấu chân thú lại nhiều thêm. Chị cũng cẩn thận nhé."],
    'instructor-idle':['Ngồi chút rồi hẵng đi. Lưỡi kiếm cùn thì ghé lò rèn. Kiếm bền được bao lâu là nhờ chăm chút bấy nhiêu.'],
    'chief-greet':["Là cháu đấy à. Năm năm rồi nhỉ. Nghe nói cháu vào đội lính đánh thuê, trông ra dáng lắm rồi.","Trưởng làng vẫn khỏe chứ ạ?","Làm gì có lúc nào mà khỏe. Tình hình trong làng không tốt. …Dù vậy, cháu về là tốt rồi."],
-   'elder-greet':["Ôi chao, ai đây này! Năm năm không gặp mà cao lớn thế này rồi. Cháu ăn cơm chưa?","Bà này. Cháu vừa về là bà hỏi chuyện ăn uống liền.","Không hỏi chuyện ăn thì hỏi chuyện gì. Đi xa thế mà về lành lặn là được rồi. Lo cái bụng trước đi."],
+   'elder-greet':["Ôi chao, ai đây này! Bao lâu rồi nhỉ… bà nhớ không rõ nữa. Chắc cũng hơn năm năm rồi. Cao lớn thế này rồi. Cháu ăn cơm chưa?","Bà này. Cháu vừa về là bà hỏi chuyện ăn uống liền.","Không hỏi chuyện ăn thì hỏi chuyện gì. Đi xa thế mà về lành lặn là được rồi. Lo cái bụng trước đi."],
    'herbalist-greet':["Ôi, cô về rồi! Năm năm rồi nhỉ? Suýt nữa tôi không nhận ra.","Dạo này cha cô cứ hay nhìn ra cửa, chắc là đợi cô đấy. Cô có bị thương chỗ nào không?","Không sao đâu. Tiệm thuốc vẫn như xưa nhỉ.","Nếu sắp lên đường thì mang theo thuốc nhé. Mua cũng được, có nguyên liệu thì làm ở đây cũng được."],
    'youth-greet':["Chị! Đúng là chị thật hả? Năm năm rồi đấy! Nghe nói chị vào đội lính đánh thuê của vương quốc, đeo kiếm vào trông khác hẳn!","Jeffrey? Thằng nhóc hay đu trên hàng rào ngày nào mà giờ cao thế này rồi.","Giờ em là lính trinh sát của làng đấy. Đồng cỏ hay bìa rừng, chẳng ai đi nhiều bằng em.","Có điều dạo này thú hoang dữ một cách lạ lùng, chẳng ngày nào yên."],
    'smith-greet':["Nhìn nút thắt trên chuôi là ta nhận ra kiếm của cháu. Năm năm rồi nhỉ.","Hồi nhỏ cháu còn chẳng với tới cái đe này. Cơm đội lính đánh thuê hợp với cháu đấy.","Nào, đưa ta xem. Lưỡi mà mẻ thì cứ mang đến bất cứ lúc nào."],
@@ -269,6 +269,7 @@ export default {
    heavy:{text:'Đòn mạnh',keys:'Giữ J · chuột trái rồi thả',touch:'Giữ nút kiếm rồi thả'},
   },
   tips:{
+   'quest-pages':{title:'Lật nhiệm vụ',keys:'Lật khung nhiệm vụ bằng ‹ › hoặc phím [ ].',touch:'Vuốt khung nhiệm vụ sang trái hoặc phải.',text:'Ánh dẫn đường chỉ tới nhiệm vụ đang hiện.'},
    guide:{title:'Ánh sáng dẫn đường',keys:'Đốm sáng bay trước đến nơi cần đến.',touch:'Đốm sáng bay trước đến nơi cần đến.',text:'Lạc đường thì đi theo ánh sáng.'},
    potion:{title:'Thuốc',keys:'Nhấn 1–4 để dùng thuốc ở ô tương ứng.',touch:'Chạm để dùng. Nhấn giữ để chọn thuốc.',text:'Gán thuốc vào các ô trong túi đồ.'},
    boss:{title:'Mãnh thú',keys:'Nhấn nhanh Shift để né hoặc giữ F để đỡ.',touch:'Né bằng giày hoặc giữ khiên để đỡ.',text:'Khi nó vung mạnh ra sau là đòn nặng sắp tới. Né rồi phản công.'},

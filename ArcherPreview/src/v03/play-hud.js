@@ -277,7 +277,11 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
   },
   // reward-celebration.js: the level-up banner takes the lane for its seconds.
   bannerBusy(){return laneCovered()||clock()<lane.until||lane.queue.length>0;},
-  holdBanner(seconds){lane.until=Math.max(lane.until,clock()+seconds*1000);lane.holder='level';laneSchedule();},
+  // A level-up goes first (2026-12-08, user: after a quest it showed only once the next talk had
+  // begun, behind the quest banner and card). It waits only for the loading card and a place name
+  // on arrival; a quest line already up steps back and is shown again after it.
+  levelCanTake(){return !laneCovered()&&!(lane.holder==='place'&&clock()<lane.until);},
+  holdBanner(seconds){if(lane.holder==='banner')yieldBanner();lane.until=clock()+seconds*1000;lane.holder='level';laneSchedule();},
   // story.js, every frame: notices the loading card lifting while nothing else asks.
   watchCover(){laneCovered();},
   // The arrival name goes first: over a line (that line plays again after it) and over an

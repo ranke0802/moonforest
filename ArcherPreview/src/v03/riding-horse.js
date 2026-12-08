@@ -66,7 +66,9 @@ function warmRideSpriteArt(doc, onBlob) {
 // joined in one line). Later mounts and every dismount say nothing: the screen shows them.
 const TAUGHT = 'v03:stable:taught';
 // The lesson in lines: "Mounted." then the two controls, broken at the first clause break.
-export const ridingLesson=words=>words.mounted+'\n'+words.controlsHint.replace(/(, |、|，|\. )/,mark=>mark.trimEnd()+'\n');
+// One line (2026-12-08, user: the three-line mount notice cluttered the screen; just say you mounted).
+// The run and charge controls are on the dodge and attack buttons while riding.
+export const ridingLesson=words=>words.mounted;
 const OUTDOORS = new Set(['village', 'great-plains', 'monster-forest']);
 const {gallopSeconds:GALLOP_SECONDS,gallopSpeed:GALLOP_SPEED,speedMultiplier,runMultiplier:RUN_MULTIPLIER,gallopOverRun:GALLOP_OVER_RUN}=RIDING_STATS;
 // Mounted run (2026-11-27): the held run input eases in/out over this time.

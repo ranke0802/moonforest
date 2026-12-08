@@ -315,11 +315,16 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  function selectPage(id){
   const next=id&&errands.isActive(id)?id:null;if(next===questPage)return;
   questPage=next;storePage();guide.key=null;refreshErrands();
+  // Say where the light goes now (2026-12-08, user: the light follows the page shown; players did not know).
+  const title=next?errands.errand(next)?.title:log.quest()?.title;
+  if(title)hud.guide(t('guide.tracking',{title}),{seconds:2.6});
  }
  function refreshErrands(){
   if(questPage&&!errands.isActive(questPage)){questPage=null;storePage();}
   const pages=errands.accepted().map(errand=>{const step=errands.step(errand.id);return {id:errand.id,title:errand.title,step:waves.objective(errand.id)??errands.objective(errand.id,step?.type==='deliver'?api.itemCount?.(step.item)??0:null),special:!!errand.special};});
   hud.setQuestPages(pages,questPage);firstErrand=pages[0]?.id??null;
+  // The first time the panel has pages: how to turn them, and that the light follows the one shown.
+  if(pages.length)trigger('quest-pages');
   errandMarks.clear();quietMarks.clear();
   for(const npc of content.NPCS??[]){
    const waiting=errands.waitingOn(npc.id);
@@ -2272,7 +2277,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   // What the player must do or why an action failed: the centre guide line (play-hud.js guide()).
   guide(text,options){if(started&&!disposed)hud.guide(text,options);},
   // The top-centre lane (play-hud.js), for the level-up banner in boot.js.
-  bannerBusy(){return hud.bannerBusy();},holdBanner(seconds){hud.holdBanner(seconds);},
+  bannerBusy(){return hud.bannerBusy();},levelCanTake(){return hud.levelCanTake?.()??!hud.bannerBusy();},holdBanner(seconds){hud.holdBanner(seconds);},
   // Touch layout only (the card is at the top there): the quest's end card goes before the
   // level-up banner, any other card makes way for it.
   // From the moment the end card is queued (Astra 0009: the level-up came 3 s before it).

@@ -345,7 +345,9 @@ export function setupV03(api){
  const rewards=createRewardCelebration({doc,playCue:cue=>playRewardCue(cue,api.playSound)});
  const rewardFrame={scene:null,player:null,mapId:null,s:null,
   allowed(){const s=this.s;return state.screen==='play'&&!!s?.ready&&!s.failed&&!doc.hidden&&!story.sceneActive&&!story.cutActive&&!story.dialogueOpen&&!gate.active&&!opening.covering&&!doc.querySelector?.('dialog[open]');},
-  bannerFree(){return !story.bannerBusy()&&!story.tipHoldsTop;},
+  // A level-up no longer waits for the quest banner or the quest card (2026-12-08, user): they step
+  // back for its seconds (holdBanner, yieldTip) and come again after.
+  bannerFree(){return story.levelCanTake();},
   onLevelBanner(seconds){story.holdBanner(seconds);story.yieldTip(seconds);}};
  const slowFx=createSlowFx((()=>{try{return view.localStorage;}catch{return null;}})());
  if(battle?.combat)battle.combat.isParryRiposte=()=>state.screen==='play'&&combatFeel.parryCounterOpen;

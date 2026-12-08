@@ -117,7 +117,7 @@ export default {
   'forge.grade.perfect':'대성공','forge.grade.success':'성공','forge.grade.near':'아쉬움','forge.grade.failed':'실패','forge.tap':'원이 가운데로 모일 때 화면을 눌러 내리치세요','forge.speed':'파동 속도 {n}%','forge.temperNote':'+숫자는 단련을 시도한 횟수이고 +{maxLevel}까지 할 수 있습니다. 시도할 때마다 재료 1개를 씁니다. 오르는 수치와 줄어드는 최대 내구도(최소 {minDurability})는 판정에 따라 다릅니다.','forge.temperNoteShort':'+숫자는 단련 횟수(최대 +{maxLevel}) · 시도마다 재료 1개','forge.wearRange':'최대 내구도 −{min}~−{max}','forge.noWear':'최대 내구도 그대로','forge.ring':'검 위에서 커졌다 작아지는 판정 원','forge.maxDurability':'최대 내구도','forge.kept':'그대로',
   // Optional errands (2026-11-24).
   'hud.errand':'선택 의뢰','hud.special':'특수 의뢰','errand.accepted':'선택 의뢰 · {title}','errand.done':'의뢰 완료','errand.received':'받음 · {items}',
-  'hud.errandCount':'선택 의뢰 {n}','hud.questPage':'의뢰 {n}/{total}쪽',
+  'hud.tracking':'✦ 길잡이 안내 중','guide.tracking':({title})=>'길잡이 빛 → '+title,'hud.errandCount':'선택 의뢰 {n}','hud.questPage':'의뢰 {n}/{total}쪽',
   'talk.menu.rest':'숙박','talk.menu.brew':'조제',
   'settings.playerTexture':'캐릭터 텍스처','settings.playerTexture2k':'2K (기본)','settings.playerTexture4k':'4K','settings.playerTexture4kOff':'4K (이 기기 미지원)','settings.playerTextureNote':'4K는 더 선명하고 내려받는 양이 늘어납니다. 바꾸면 다음 접속 때 적용됩니다.','settings.playerTextureNext':'바꾼 값은 다음 접속 때 적용됩니다.','settings.playerTextureNote4kOff':'이 기기는 4K 텍스처를 쓸 수 없어 2K를 씁니다.',
   'settings.playerTexture2kPlain':'2K','settings.playerTexture4kDefault':'4K (기본)',
@@ -128,5 +128,5 @@ export default {
   'credits.title':'크레딧 · 라이선스','credits.note':'음악·효과음 출처(CC-BY 4.0 포함)와 오픈소스·서드파티 라이선스 문서입니다.','credits.audioPage':'오디오 크레딧 안내','credits.audioText':'오디오 전체 출처 (TXT)','credits.horseAudio':'말 효과음 출처','credits.licenses':'서드파티 라이선스','credits.notice':'저작권·고지 (NOTICE)',
  },
  // Display names (2026-12-08, user): speaker keys stay as written in data/chapter1.js (portraits).
- story:{speakers:{"여관 주인":"밀로나","약초사":"제나","할머니":"할리파","양아버지":"발탄","나":"리카"}},
+ story:{speakers:{"여관 주인":"밀로나","약초사":"제나","할머니":"할리파 할머니","양아버지":"발탄","나":"리카"}},
 };

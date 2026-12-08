@@ -4,6 +4,9 @@
 // ("선택 의뢰 2", a dot per page, small arrows) shows only while an errand is active.
 // Turning: a sideways drag on the panel (mouse or touch), the arrows or [ and ] (PC). The
 // mouse wheel is left to the camera zoom.
+// The guide light follows the page shown (story.js selectPage). The bar says so ("✦ 길잡이 안내 중",
+// 2026-12-08, user: players did not know the pages turn, nor that the light follows the one shown).
+
 // Cost: DOM is written only when a page's text, the page list or the page changes;
 // the strip moves by transform alone (a drag writes it from its pointer events,
 // never from the frame). Layout is read once per drag (the panel's width).
@@ -31,9 +34,9 @@ export function writeStep(node,text){
 export function createQuestPager({doc,host,mainPage,onPage=()=>{}}){
  const make=(tag,className,text)=>{const node=doc.createElement(tag);node.className=className;if(text!==undefined)node.textContent=text;return node;};
  const bar=make('div','v03-quest-pager'),prev=make('button','v03-quest-turn is-prev','‹'),next=make('button','v03-quest-turn is-next','›');
- const count=make('span','v03-quest-count'),dots=make('span','v03-quest-dots');
+ const count=make('span','v03-quest-count'),dots=make('span','v03-quest-dots'),tracking=make('span','v03-quest-tracking');
  prev.type=next.type='button';dots.setAttribute('aria-hidden','true');count.setAttribute('aria-live','polite');
- bar.append(prev,count,dots,next);bar.hidden=true;
+ bar.append(prev,count,dots,tracking,next);bar.hidden=true;
  const frame=make('div','v03-quest-pages'),track=make('div','v03-quest-track');
  mainPage.classList.add('v03-quest-page');track.append(mainPage);frame.append(track);
  host.prepend(bar);host.append(frame);
@@ -57,7 +60,7 @@ export function createQuestPager({doc,host,mainPage,onPage=()=>{}}){
   // game the quest does not show until the alpha wolf"): a page turned to an errand left the main page
   // aria-hidden (visibility:hidden) once that errand ended or a new game began, until errands came back.
   if(!on){if(mainPage.getAttribute('aria-hidden')!=='false')mainPage.setAttribute('aria-hidden','false');lastDots=-1;return;}
-  const text=t('hud.errandCount',{n:list.length});if(text!==lastCount){lastCount=text;count.textContent=text;}
+  const text=t('hud.errandCount',{n:list.length});if(text!==lastCount){lastCount=text;count.textContent=text;tracking.textContent=t('hud.tracking');}
   if(total!==lastTotal){lastTotal=total;dots.replaceChildren(...Array.from({length:total},()=>make('i','v03-quest-dot')));lastDots=-1;}
   if(lastDots!==index){
    lastDots=index;let i=0;for(const dot of dots.children)dot.classList.toggle('is-on',i++===index);

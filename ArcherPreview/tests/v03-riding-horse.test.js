@@ -71,7 +71,7 @@ test('mount controls and acquisition/save/load messages follow all five game lan
     // and every dismount add no line.
     const said=h.notices.length;
     await h.click();assert.equal(h.button.textContent,dismount);
-    if(lang==='ko'){assert.equal(h.notices.length,said+1);assert.equal(h.notices.at(-1),ridingLesson(words));assert.equal(h.notices.at(-1).split('\n').length,3);}
+    if(lang==='ko'){assert.equal(h.notices.length,said+1);assert.equal(h.notices.at(-1),ridingLesson(words));assert.equal(h.notices.at(-1),'말에 탑승했습니다.','one line (2026-12-08)');}
     else assert.equal(h.notices.length,said,'taught once per record');
     assert.equal(h.button.getAttribute('aria-label'),dismount);assert.equal(h.button.getAttribute('aria-pressed'),'true');
     assert.equal(h.attack.getAttribute('aria-label'),words.charge);assert.equal(h.attack.title,words.charge+' (J)');

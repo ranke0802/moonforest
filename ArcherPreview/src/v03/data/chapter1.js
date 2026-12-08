@@ -215,7 +215,7 @@ export const DIALOGUES=Object.freeze({
   {who:'촌장',text:'평안할 틈이 있었겠나. 마을 사정이 좋지 않네. …그래도 잘 왔네.'},
  ],
  'elder-greet':[
-  {who:'할머니',text:'아이고, 이게 누구야! 오 년 만에 키만 훌쩍 커서 왔구먼. 밥은 먹었니?'},
+  {who:'할머니',text:'아이고, 이게 누구야! 얼마 만인지 가물가물하구먼… 다섯 해는 넘긴 것 같은데. 키만 훌쩍 커서 왔네. 밥은 먹었니?'},
   {who:'나',text:'할머니도 참. 오자마자 밥 얘기부터 하세요.'},
   {who:'할머니',text:'밥 얘기 말고 할 얘기가 뭐 있누. 그 먼 데서 몸 성히 왔으면 됐지. 배부터 채워라.'},
  ],
@@ -595,7 +595,8 @@ export const QUESTS=Object.freeze([
 // Steps: defeat · talk · reach as in QUESTS, deliver {item,count,targets} hands
 // bag items over in that talk, town {action:craft|forge|repair|buy,item?}.
 export const ERRANDS=Object.freeze([
- {id:'S01',giver:'youth',after:'M04',reward:{gold:25},title:'울타리 밖 발자국',offer:'youth-errand',wait:'youth-errand-wait',done:'youth-errand-done',steps:[
+ // Offered from the chief's first hunt on (2026-12-08, user: take Jeffrey's two-beast errand along with it).
+ {id:'S01',giver:'youth',after:'M03',afterStep:'M03/hunt',reward:{gold:25},title:'울타리 밖 발자국',offer:'youth-errand',wait:'youth-errand-wait',done:'youth-errand-done',steps:[
   {id:'hunt',text:'대평원에서 짐승 두 마리 쫓아내기',type:'defeat',map:'great-plains',count:2},
   {id:'report',text:'제프리에게 알리기',type:'talk',targets:['youth'],turnIn:true},
  ]},
@@ -675,6 +676,8 @@ export const COMBAT_HINTS=Object.freeze([
 // combat:true — a lesson for the fight itself. Other tips wait while a fight is on (story.js runTips),
 // so a calm lesson does not sit over the boss bar when a fight starts.
 export const TIPS=Object.freeze([
+ // 2026-12-08 (user): the quest panel turns left and right; the guide light follows the page shown.
+ {id:'quest-pages',when:'quest-pages',title:'퀘스트 넘기기',keys:'퀘스트 창의 ‹ ›나 [ ] 키로 넘깁니다.',touch:'퀘스트 창을 좌우로 밀어 넘깁니다.',text:'길잡이 빛은 지금 보이는 퀘스트를 안내합니다.'},
  {id:'guide',when:'guide-shown',title:'길잡이 빛',keys:'빛무리가 갈 곳으로 먼저 날아갑니다.',touch:'빛무리가 갈 곳으로 먼저 날아갑니다.',text:'길을 모를 땐 빛을 따라가세요.'},
  {id:'potion',combat:true,when:'low-hp',title:'물약',target:'#potion-button',keys:'숫자 1~4로 해당 슬롯의 물약을 사용합니다.',touch:'짧게 눌러 쓰고, 길게 눌러 종류를 고릅니다.',text:'가방에서 물약을 슬롯에 등록할 수 있습니다.'},
  {id:'boss',combat:true,when:'step:M04/bear',title:'큰 짐승',keys:'Shift 짧게 눌러 회피 · F 길게 눌러 방어',touch:'장화로 피하고 방패를 길게 눌러 막으세요.',text:'크게 젖히면 강한 공격이 옵니다. 피한 뒤 반격하세요.'},

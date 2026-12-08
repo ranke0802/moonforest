@@ -897,6 +897,7 @@ html[data-mf-motion="reduce"] .v03-quest-page[aria-hidden="true"]{transition:non
 @keyframes v03-count-new{0%,100%{transform:none;opacity:1}18%{transform:scale(1.22);opacity:1}40%{opacity:.55}60%{transform:scale(1.08);opacity:1}}
 html[data-mf-motion="reduce"] .v03-quest-count.is-new{animation:v03-count-new-still 1.4s steps(2,jump-none)}
 @keyframes v03-count-new-still{0%,100%{opacity:1}50%{opacity:.5}}
+.v03-quest-tracking{flex:none;white-space:nowrap;font-size:11px;letter-spacing:.02em;color:#f3d98a}
 .v03-quest-dots{display:inline-flex;align-items:center;gap:4px;flex:1;min-width:0}
 .v03-quest-dot{flex:none;width:6px;height:6px;border:1px solid #cfc6eebb;border-radius:50%;box-sizing:border-box}
 .v03-quest-dot.is-on{background:#ece6ff;border-color:#ece6ff}

@@ -191,3 +191,14 @@ test('story: taking a new errand keeps the page and lights the count; finishing 
   assert.equal(v.values.has('v03-quest-page-v1'),false);
  }finally{v.story.dispose();}
 });
+
+// 2026-12-08 (user): players did not know the pages turn, nor that the guide light follows the page shown.
+test('the page bar says the light follows the page shown, and turning says where it goes now',()=>{
+ const f=pager();f.p.set(THREE,null);
+ assert.equal(f.host.querySelector('.v03-quest-tracking').textContent,'✦ 길잡이 안내 중');
+ const story=readFileSync(new URL('../src/v03/story.js',import.meta.url),'utf8');
+ assert.match(story,/if\(title\)hud\.guide\(t\('guide\.tracking',\{title\}\),\{seconds:2\.6\}\);/);
+ assert.match(story,/if\(pages\.length\)trigger\('quest-pages'\);/);
+ assert.ok(ERRANDS&&QUESTS);
+ for(const pack of [en,ja,vi,zh])assert.ok(pack.ui['hud.tracking']&&pack.ui['guide.tracking']&&pack.story.tips['quest-pages']);
+});
