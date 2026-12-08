@@ -368,6 +368,19 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   const offer=errands.offerFor(npc,mainDone,skip,mainReached);if(offer)return {kind:'offer',errand:offer,dialogue:offer.offer};
   const given=errands.givenBy(npc,skip);return given?{kind:'wait',errand:given,dialogue:given.wait}:null;
  }
+ // The service an active errand of this person's waits on (its step is done at their shop), or null.
+ const JOB_VIEWS=Object.freeze({repair:'repair',forge:'forge'});
+ function serviceJob(npc){
+  const services=SERVICE_MENUS[npc];if(!services)return null;
+  const list=errands.active();
+  for(let i=0;i<list.length;i++){
+   const errand=list[i];if(errand.giver!==npc)continue;
+   const step=errands.step(errand.id);if(step?.type!=='town')continue;
+   const view=step.action==='craft'?(services.includes('brew')?'brew':'make'):JOB_VIEWS[step.action];
+   if(view)return view;
+  }
+  return null;
+ }
  function afterErrandTalk(talk,npc){
   if(!talk||talk.kind!=='offer'&&waves.after(talk))return;
   if(talk.kind==='offer'){
@@ -1107,6 +1120,14 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
     after=choice;
     if(choice==='talk'){
      const played=await converse();
+     // A making errand taken or under way here goes straight to the bench or the brew, and its hand-in
+     // follows in the same visit (2026-12-08, user: no talking again for every crafting quest).
+     const job=played&&!disposed?serviceJob(npc):null;
+     if(job){
+      await api.openTownShop(npc,job);
+      if(!disposed&&api.world.mapId===member.npc.map&&errands.waitingOn(npc))await converse();
+      break;
+     }
      if(!played||waiting.questLine||waiting.errand)break;
     }
     else if(choice==='rest'){restAtInn();break;}

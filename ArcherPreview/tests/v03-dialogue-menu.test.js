@@ -9,7 +9,7 @@ import {parseHTML} from 'linkedom';
 import {createDialogue,CHOICE_ARM_MS} from '../src/v03/dialogue.js';
 import {SERVICE_MENUS,serviceMenu,smithingMenu} from '../src/v03/service-menu.js';
 import {createStory} from '../src/v03/story.js';
-import {QUESTS,NPCS,DIALOGUES} from '../src/v03/data/chapter1.js';
+import {QUESTS,NPCS,DIALOGUES,ERRANDS} from '../src/v03/data/chapter1.js';
 import {setPack} from '../src/v03/i18n.js';
 import {portraitFor,PORTRAITS} from '../src/v03/portraits.js';
 import ko from '../src/v03/locales/ko.js';
@@ -288,26 +288,28 @@ test('the smith offers talk, shop and tempering, the herbalist talk, shop and br
 
 const tick=async(n=4)=>{for(let i=0;i<n;i++)await new Promise(resolve=>setTimeout(resolve,0));};
 const armed=()=>new Promise(resolve=>setTimeout(resolve,CHOICE_ARM_MS+30));
-function village(npc,{met=true}={}){
+function village(npc,{met=true,errands=false}={}){
  const {document}=parseHTML('<html><body><main id="app"></main></body></html>');
  const values=new Map(),journey={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,String(v)),removeItem:k=>values.delete(k)};
  // On the way to the forest (no one in the village waits to be talked to); met: everyone was greeted once already.
  const index=QUESTS.findIndex(quest=>quest.id==='M07');
- journey.setItem('v03-story-v1',JSON.stringify({v:2,id:'M07',quest:index,step:0,count:0,done:[]}));
+ journey.setItem('v03-story-v1',JSON.stringify({v:2,id:'M07',quest:index,step:0,count:0,done:errands?QUESTS.slice(0,index).map(q=>q.id):[]}));
  if(met)journey.setItem('v03-greeted-v1',JSON.stringify(NPCS.map(row=>row.id)));
  const player={position:{x:0,z:0}},visits=[],suspended=[];let leaveShop=null;
  const world={scene:{isDisposed:false},mapId:'village',terrain:{heightAt:()=>0},navigation:{free:()=>true,path:()=>null}};
  const api={world,battle:{encounters:[],combatCount:0},input:{setSuspended:on=>suspended.push(on)},getPlayer:()=>player,getController:()=>null,
   creditGold:(_source,n)=>n,addPotions:n=>n,toast(){},
   openTownShop:(id,view)=>{visits.push([id,view]);return new Promise(resolve=>{leaveShop=resolve;});}};
- const story=createStory({api,doc:document,save:{journey,touch:()=>true},content:{QUESTS,NPCS,DIALOGUES},
+ let onTown=null;if(errands){api.itemCount=()=>0;api.onTownEvent=fn=>{onTown=fn;};}
+ const story=createStory({api,doc:document,save:{journey,touch:()=>true},content:{QUESTS,NPCS,DIALOGUES,...(errands?{ERRANDS}:{})},
   createVisual:()=>({place(x,y,z){this.position={x,y,z};},dispose(){}})});
  story.start();
  const frame=()=>story.update(1/60,{ready:true,mapId:'village',character:'warrior-v3'});
  frame();
  const stand=story.castVisual(npc);Object.assign(player.position,{x:stand.position.x,z:stand.position.z});frame();
  const menu=()=>document.querySelector('.v03-dialogue-choices');
- return {document,story,visits,suspended,menu,entries:()=>[...menu().querySelectorAll('.v03-dialogue-choice')],closeShop:next=>leaveShop?.(next)};
+ const townEvent=event=>onTown?.(event);
+ return {document,story,townEvent,visits,suspended,menu,entries:()=>[...menu().querySelectorAll('.v03-dialogue-choice')],closeShop:next=>leaveShop?.(next)};
 }
 
 // 2026-11-29 (checklist U22/U23): closing the shop or the forge ends the visit, and back from a
@@ -423,4 +425,21 @@ test('main.js and the town services pass the chosen view through to the shop',()
  assert.match(main,/openTownShop:\(id,view\)=>townServices\?\.openShop\(id,view\)/);
  const services=readFileSync(new URL('../src/v03/town-services.js',import.meta.url),'utf8');
  assert.match(services,/shop\.show\(id,view\)/);
+});
+
+// 2026-12-08 (user): a making errand goes straight on: taking Jena's potion errand opens her brew, and the
+// brew done, her hand-in plays in the same visit with no second talk.
+test('a making errand opens the service at once and is handed in in the same visit',async()=>{
+ setPack('ko',ko);
+ const v=village('herbalist',{errands:true});
+ try{
+  v.document.querySelector('.v03-prompt').click();await armed();v.entries()[0].click();await tick();
+  for(let i=0;i<40&&v.visits.length===0;i++){v.document.querySelector('.v03-dialogue-next')?.click();await tick(1);}
+  assert.deepEqual(v.visits,[['herbalist','brew']],'the brew opens right after the offer');
+  v.townEvent({type:'town',action:'craft',item:'potion'});
+  v.closeShop();await tick();
+  assert.equal(v.story.dialogueOpen,true,'the hand-in plays without talking again');
+  for(let i=0;i<40&&v.story.dialogueOpen;i++){v.document.querySelector('.v03-dialogue-next')?.click();await tick(1);}
+  assert.equal(v.story.dialogueOpen,false);assert.equal(v.visits.length,1);
+ }finally{v.story.dispose();}
 });
