@@ -140,9 +140,9 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
  // action failed is a yellow line at the centre, not a notice). It shows the step's lesson (setHint)
  // or, for a few seconds, a passing guide (guide()): a stamina shortfall, the first ride, no room for
  // the horse. shown: what is on screen; the DOM is written only when that changes.
- const shown={text:null,how:null};let guideText=null,guideTimer=0;
+ const shown={text:null,how:null};let guideText=null,guideTimer=0,guideKeepsHow=false;
  function paintHint(){
-  const text=guideText??last.hint,how=guideText!=null?null:last.hintHow;
+  const text=guideText??last.hint,how=guideText!=null&&!guideKeepsHow?null:last.hintHow;
   if(shown.text===text&&shown.how===how)return;
   const fresh=shown.text!==text;shown.text=text;shown.how=how;
   hint.hidden=!text;hintWhat.textContent=text??'';hintHow.textContent=text&&how?how:'';hintHow.hidden=!(text&&how);
@@ -207,15 +207,18 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
   },
   // A passing guide line for `seconds`; it stands over the lesson, which comes back after it.
   // A line break in text breaks the line on screen.
-  guide(text,{seconds=2.8}={}){
+  // keepHow: the lesson's keys stay under the line (2026-12-08, user: the move keys came only after
+  // "protect the driver" went away).
+  guide(text,{seconds=2.8,keepHow=false}={}){
    if(text==null||text==='')return;
-   clearTimeout(guideTimer);guideText=text;paintHint();
-   guideTimer=setTimeout(()=>{guideTimer=0;guideText=null;paintHint();},seconds*1000);
+   clearTimeout(guideTimer);guideText=text;guideKeepsHow=keepHow;paintHint();
+   guideTimer=setTimeout(()=>{guideTimer=0;guideText=null;guideKeepsHow=false;paintHint();},seconds*1000);
   },
   setFocus(on){on=!!on;if(last.focus===on)return;last.focus=on;focus.classList.toggle('is-on',on);},
   // The bubble's line (null hides it). A new line pops in.
-  setBubble(text){
-   if(last.bubble===text)return;last.bubble=text;bubble.hidden=!text;bubbleBody.textContent=text??'';
+  // float: no balloon, the text drifts up over the head (2026-12-08, user: the dozing "z z Z").
+  setBubble(text,{float=false}={}){
+   if(last.bubble===text&&last.bubbleFloat===float)return;last.bubble=text;last.bubbleFloat=float;bubble.classList.toggle('is-float',float);bubble.hidden=!text;bubbleBody.textContent=text??'';
    if(!text){last.bubbleX=last.bubbleY=NaN;return;}
    // U40 (2026-11-29): its size, read once per line (not per frame), keeps the whole bubble on screen.
    last.bubbleHalf=(bubbleBody.offsetWidth||0)/2;last.bubbleTall=bubbleBody.offsetHeight||0;last.bubbleX=last.bubbleY=NaN;

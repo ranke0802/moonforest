@@ -659,8 +659,9 @@ export const CHAPTER_END_NOTE='1장 끝 · 다음 이야기 · 엘레나의 일�
 // player's action; with hold, for that many seconds; with combo, as the
 // nth hit of a chain; with charged, from the held attack only).
 export const COMBAT_HINTS=Object.freeze([
- {id:'move',text:'이동',keys:'W A S D',touch:'왼쪽 아래 스틱',target:'#joystick',allow:['move'],wolf:'feed',done:{moved:8}},
- {id:'camera',text:'시점 돌리기',keys:'마우스 우클릭 드래그 · 휠로 확대',touch:'화면 오른쪽을 드래그 · 두 손가락으로 확대',allow:['camera'],wolf:'feed',done:{camera:.3}},
+ // 2026-12-08 user: two or three steps are enough (it was 8 m), and the view lesson is turning only.
+ {id:'move',text:'이동',keys:'W A S D',touch:'왼쪽 아래 스틱',target:'#joystick',allow:['move'],wolf:'feed',done:{moved:1.8}},
+ {id:'camera',text:'시점 돌리기',keys:'마우스 우클릭 드래그로 좌우 회전',touch:'화면 오른쪽을 좌우로 드래그',allow:['camera'],wolf:'feed',done:{camera:.3}},
  {id:'dodge',text:'늑대가 달려들면 회피',keys:'Shift 짧게',touch:'장화 버튼',target:'#dodge-button',allow:['move','camera','dodge'],wolf:'charge',done:{states:['dodge']}},
  {id:'guard',text:'방어 태세',keys:'F를 길게 누르고 있기',touch:'방패 버튼을 길게 누르고 있기',target:'#guard-button',allow:['move','camera','guard'],wolf:'snap',done:{states:['guard'],hold:.8}},
  {id:'attack',text:'연속 공격',keys:'J · 좌클릭을 이어서 두 번',touch:'검 버튼을 이어서 두 번',target:'#attack-button',allow:['move','camera','attack'],wolf:'hold',done:{states:['attack'],combo:2}},

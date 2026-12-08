@@ -178,7 +178,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  const settleCast=()=>Promise.allSettled([...cast.map(member=>member.visual.settled),scenery?.settled].filter(Boolean));
  // Tutorial state: sequential fight coaching and one-time tips (saved per slot).
  const TIP_KEY='v03-tips-v1',TIP_SECONDS=7.5;
- const HINT_SECONDS=40,coachState={index:0,moved:0,lastX:null,lastZ:null,alpha:null,shown:0,held:0},tips={seen:new Set(),queue:[],showing:null,left:0,step:null,engaged:false,yieldFor:0,questDoneWait:0};
+ const HINT_SECONDS=40,coachState={index:0,moved:0,lastX:null,lastZ:null,alpha:null,shown:0,held:0,nudge:0,nudgeFrom:null},tips={seen:new Set(),queue:[],showing:null,left:0,step:null,engaged:false,yieldFor:0,questDoneWait:0};
  // The quest's end card is shorter than a lesson: it says one thing (U15, 2026-11-29).
  const QUEST_DONE_SECONDS=5;
  // A queued end card holds the level-up back at most this long (a boss, a cutscene or a
@@ -1435,7 +1435,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    if(shot===6)scene.shake=.3;
   }
   // One-off beats inside the shots.
-  if(scene.snore<SNORES.length&&now>=SNORES[scene.snore]){const at=player?.position;if(at){snorer.visual.position=at;sayOver(snorer,t('scene.snore'+scene.snore),1.05);}scene.snore++;}
+  if(scene.snore<SNORES.length&&now>=SNORES[scene.snore]){const at=player?.position;if(at){snorer.visual.position=at;sayOver(snorer,t('scene.snore'+scene.snore),1.05,true);}scene.snore++;}
   if(!scene.tensed&&now>=SCENE.tense){scene.tensed=true;scene.shake=Math.max(scene.shake,.22);}
   if(!scene.bitten&&now>=SCENE.bite){scene.bitten=true;scene.shake=Math.max(scene.shake,.4);api.playSound?.('v03_horse_whinny',{position:wolf.actor.position,volume:.9});api.playSound?.('wolf_alert',{position:wolf.actor.position,rate:1.25,volume:.6});}
   // Wagon and horse: rolling at a walk, stopping as the wolf strikes, then over.
@@ -1566,7 +1566,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   if(fallen.state==='thrown')fallen.time=Math.max(fallen.time,DRIVER_DOWN.throwSeconds);
   // The scene state outlives the map: drop what it borrowed (CLAUDE.md, memory review 4).
   scene.wolf=null;scene.driver=null;scene.points=null;snorer.visual.position=null;
-  hud.setCaption(null);clearBubble();api.input.setSuspended(false);hud.guide(t('scene.protect'));coachState.alpha=camera?.alpha??coachState.alpha;
+  hud.setCaption(null);clearBubble();api.input.setSuspended(false);coach();hud.guide(t('scene.protect'),{keepHow:true});coachState.alpha=camera?.alpha??coachState.alpha;
  }
  // ----- the wagon's own collision -----
  // The map's placed wagon does not collide (its box was the rotated model's
@@ -1615,7 +1615,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  // speaker is when the line appears, and stays there (2026-12-02, user: a bubble that followed the
  // driver and the horse around in the ambush, or slid when another line came, was busy on the eyes).
  const bubble={member:null,left:0,placed:false,point:new Vector3(),screen:new Vector3()};
- function sayOver(member,text,seconds=2.4){bubble.member=member;bubble.left=seconds;bubble.placed=false;hud.setBubble(text);}
+ function sayOver(member,text,seconds=2.4,float=false){bubble.member=member;bubble.left=seconds;bubble.placed=false;hud.setBubble(text,{float});}
  function clearBubble(){if(!bubble.member)return;bubble.member=null;hud.setBubble(null);}
  function updateBubble(dt){
   const member=bubble.member;if(!member)return;
@@ -2144,13 +2144,18 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    if(done.hold){if(acting)coachState.held+=dt;}
    const finished=coachState.shown>=HINT_SECONDS||(done.moved!==undefined?coachState.moved>=done.moved:done.camera!==undefined?Math.abs((camera?.alpha??0)-(coachState.alpha??0))>=done.camera:done.hold?coachState.held>=done.hold:acting);
    if(!finished)break;
-   coachState.shown=0;coachState.moved=0;coachState.held=0;coachState.alpha=camera?.alpha??null;
+   coachState.shown=0;coachState.moved=0;coachState.held=0;coachState.nudge=0;coachState.alpha=camera?.alpha??null;
   }
   // Lessons finished this frame unlock at once.
   showLocks();directWolf();
   coachState.shown+=dt;
   const hint=hints[coachState.index];
-  if(hint)hud.setHint(hint.text,touch?hint.touch:hint.keys);else hud.setHint(finishLine??=t('hint.finishWolf'));
+  // A hold lesson answered with a tap (2026-12-08, user: the guard and heavy lessons kept getting
+  // a shield shove or a plain swing): say to keep the button held, for a few seconds.
+  const tapped=hint?.done.hold?stateName==='shieldPush':hint?.done.charged?stateName==='attack'&&(controller?.attackIndex??0)>0:false;
+  if(tapped&&coachState.nudgeFrom!==stateName)coachState.nudge=3;
+  coachState.nudgeFrom=tapped?stateName:null;coachState.nudge=Math.max(0,coachState.nudge-dt);
+  if(hint)hud.setHint(coachState.nudge>0?t('hint.holdLonger'):hint.text,touch?hint.touch:hint.keys);else hud.setHint(finishLine??=t('hint.finishWolf'));
   // The ring marks the one control this lesson is about, on PC and touch alike.
   if(!tips.showing)hud.setRing(hint?.target??null);
  }

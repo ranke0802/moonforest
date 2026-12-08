@@ -771,6 +771,10 @@ html[data-v03-talk] .v03-place{opacity:0!important}
 .v03-bubble-body{position:absolute;left:0;bottom:9px;translate:-50% 0;display:block;width:max-content;max-width:min(300px,62vw);padding:8px 14px 9px;font-size:clamp(15px,2.5vmin,21px);line-height:1.4;color:#fff4d6;text-align:center;white-space:pre-line;background:#101a14f2;border:1px solid #ae9259;border-radius:10px;box-shadow:0 4px 14px #0009}
 .v03-bubble-body::after{content:"";position:absolute;left:50%;bottom:-7px;width:12px;height:12px;margin-left:-6px;background:#101a14;border-right:1px solid #ae9259;border-bottom:1px solid #ae9259;transform:rotate(45deg)}
 html[lang=ko] .v03-bubble-body{word-break:keep-all}
+/* Floating text over a head (the dozing "..zzZZ", 2026-12-08): no balloon or tail; it drifts up and fades (opacity/transform only). */
+.v03-bubble.is-float .v03-bubble-body{background:none;border:0;box-shadow:none;padding:0;font-style:italic;font-weight:700;letter-spacing:.06em;color:#f4ecd2;text-shadow:0 1px 0 #101a14,0 0 6px rgba(16,26,20,.9);animation:v03-float-up 1.05s ease-out both}
+.v03-bubble.is-float .v03-bubble-body::after{display:none}
+@keyframes v03-float-up{from{opacity:0;transform:translate(-6px,6px) scale(.9)}25%{opacity:1}to{opacity:0;transform:translate(10px,-22px) scale(1.08)}}
 
 /* Map loading: the place and a tip over the art (loading-lore.js). Small blocks; only their opacity and transform move. */
 html[data-edition="moonforest-0.3"] #loading-art{transition:opacity .35s ease}

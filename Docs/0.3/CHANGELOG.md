@@ -1,5 +1,11 @@
 # 0.3 변경 기록
 
+## 2026-12-08 17시 · 사용자 요청 D 묶음 (Opus 5.5)
+
+- `chapter-monster-models.js`·`chapter-enemy-brain.js`: 홉고블린·구울 전사 1.3배(모델·키·공격 거리; 피격 부피·몸 반경·체력바는 키를 따름).
+- 튜토리얼(`data/chapter1.js`, `story.js`, `play-hud.js`, 5개 언어): 이동 8m → 1.8m, 시점 설명은 좌우 회전만, "마부를 지켜라"와 함께 처음부터 이동 키 표시, 방어·강공격 단계에서 짧게 눌러 실패하면 3초간 "꾹 누르고 있으세요".
+- 조는 장면: 말풍선 대신 머리 위로 떠오르는 "..zzZZ"(`v03.css` `.v03-bubble.is-float`, opacity·transform 애니메이션만).
+
 ## 2026-12-08 16시 · 입력·길잡이·마부 동작·이름과 말투 (사용자 요청 A·B, Opus 5.5)
 
 - `main.js`·`frame-loop.js`·`audio-liveness.js`: 0.3 PC는 다른 창에 가려져도 게임과 음악이 계속(숨김 동안 50ms 타이머 프레임). 폰은 그대로 정지.
