@@ -16,9 +16,9 @@ function harness({delay=false}={}) {
   const world = {mapId:'great-plains',terrain:{heightAt:()=>0}};
   const saddle = {position:new Vector3(),rotation:new Vector3(),parent:{computeWorldMatrix:()=>Matrix.IdentityReadOnly},isDisposed:()=>false};
   const actor = {position:{x:1,z:2},rotation:{y:0},metadata:{saddleOffset:saddle},getChildMeshes:()=>[]};
-  let paused=false, alive=true, disposeCount=0, loads=0, scans=0, finish;
+  let paused=false, alive=true, disposeCount=0, loads=0, scans=0, finish, clock=100;
   const clips=[],notices=[];
-  const stable=createRidingHorse({root,world,player:()=>actor,
+  const stable=createRidingHorse({root,world,player:()=>actor,now:()=>clock,battle:()=>({combatCount:world.combatCount??0,encounters:[]}),
     storage,ridingAllowed:arrival=>{scans++;return arrival||!paused;},riderAlive:()=>alive,forwardYaw:()=>0,tell:text=>notices.push(text),
     pose:()=>({ready:true,hips:{computeWorldMatrix(){},get absolutePosition(){return new Vector3(0,1+saddle.position.y,0);}},apply(){}}),
     makeHorse:()=>{loads++;return {ready:delay?new Promise(r=>{finish=r;}):Promise.resolve({}),play:c=>clips.push(c),
@@ -30,7 +30,7 @@ function harness({delay=false}={}) {
   };
   const click=async()=>{await button.onclick();advance();};
   return {stable,button,root,attack,doc,clips,notices,world,slot,saddle,click,advance,finish:()=>finish({}),
-    combat:()=>{world.combatCount=1;},pause:value=>{paused=value;},die:()=>{alive=false;},scans:()=>scans,loads:()=>loads,disposed:()=>disposeCount};
+    combat:()=>{world.combatCount=1;},peace:()=>{world.combatCount=0;},tick:s=>{clock+=s;},pause:value=>{paused=value;},die:()=>{alive=false;},scans:()=>scans,loads:()=>loads,disposed:()=>disposeCount};
 }
 test('the driver grants the horse to the current save; only mounting loads the model',async()=>{
   const h=harness();h.stable.updateAvailability();assert.equal(h.button.hidden,true);
@@ -56,8 +56,18 @@ test('dialogue, notices, combat reactions and enemy attack attempts keep the sam
   for(const state of ['dodge','shieldPush','hit','knockdown'])ride.afterMove({state},0);
   assert.equal(foe.playerHp,500);assert.ok(ride.active);assert.equal(h.loads(),1);assert.equal(h.disposed(),0);
   foe.playerInvulnerable=0;foe.receiveBossHit({damage:15,bodyContact:true});
-  assert.equal(foe.playerHp,485);assert.equal(ride.active,false);assert.equal(h.saddle.position.y,0);assert.equal(h.disposed(),1);
-  ride.updateAvailability();assert.equal(h.button.hidden,false);ride.dispose();
+  // 2026-12-08 (user): the horse goes down with the rider and lies there until the fight is over.
+  assert.equal(foe.playerHp,485);assert.equal(ride.active,false);assert.equal(h.saddle.position.y,0);assert.equal(h.disposed(),0);
+  assert.equal(ride.inspect().state,'falling');assert.equal(h.clips.at(-1),'Horse_Fall');
+  for(let i=0;i<90;i++)ride.afterMove({state:'knockdown'},0,1/30);
+  assert.equal(ride.inspect().state,'downed');assert.equal(h.clips.at(-1),'Horse_Down');assert.equal(h.disposed(),0,'it stays');
+  ride.updateAvailability();assert.equal(h.button.hidden,false);
+  const said=h.notices.length;await h.button.onclick();assert.equal(ride.inspect().state,'downed','not while the fight goes on');assert.equal(h.notices.length,said+1);
+  h.peace();await h.button.onclick();assert.equal(ride.inspect().state,'rising');assert.equal(h.clips.at(-1),'Horse_GetUp');
+  for(let i=0;i<90;i++)ride.afterMove({state:'idle'},0,1/30);
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.equal(ride.inspect().state,'mounted','up and back in the saddle');assert.equal(h.disposed(),1);assert.equal(h.loads(),2);
+  ride.dispose();
 });
 test('mount controls and acquisition/save/load messages follow all five game languages',async()=>{
   const h=harness();h.stable.offer();h.stable.updateAvailability();
@@ -179,6 +189,9 @@ test('a gallop launches from rest along the horse heading, steers, and returns t
   assert.equal(ride.travelSpeed(2),3.4);
   ride.startGallop();ride.steerGallop(steer,0,.25);ride.stopGallop();
   assert.equal(ride.travelSpeed(2),3.4);
+  // 2026-12-08 (user): the charge waits 15 s.
+  assert.equal(ride.startGallop(),false,'the charge waits');assert.match(h.notices.at(-1),/\d/);
+  h.tick(15);
   ride.startGallop();h.combat();ride.updateAvailability();
   assert.ok(ride.active);assert.ok(ride.startGallop());
   ride.dismount();assert.equal(ride.inspect().state,'dismounting');h.advance();

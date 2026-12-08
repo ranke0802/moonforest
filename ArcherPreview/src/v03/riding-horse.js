@@ -76,6 +76,12 @@ const RUN_EASE_SECONDS=.25;
 const RAM_MAX=4;
 const MOUNT_SECONDS = 1.45, DISMOUNT_SECONDS = 1.30;
 const FALL_SECONDS = 52/30, FALL_FADE_SECONDS = 1;
+// 2026-12-08 (user): the charge waits 15 s; a hit throws the rider and the horse lies where it fell until
+// the fight is over (Horse_Down, the opening's fallen horse), then gets up (Horse_GetUp) when called and the
+// rider is back on.
+export const CHARGE_COOLDOWN=15;
+const GETUP_SECONDS=2.6, DOWNED_REACH=4, COMBAT_CHECK=.5, COMBAT_TAUGHT='v03-riding-combat-taught';
+const clockSeconds=()=>(globalThis.performance?.now?.()??Date.now())/1000;
 const WHISTLE_ARM = [
   ['mixamorig:RightArm', 'mixamorig:RightForeArm', [-.62,.72,-.20]],
   ['mixamorig:RightForeArm','mixamorig:RightHand',[.86,-.32,.41]]
@@ -102,7 +108,7 @@ for(const [strand,spread] of [['L',.12],['C',0],['R',-.12]]){
 }
 
 export function createRidingHorse({ world, root, storage, player, ridingAllowed, riderAlive=()=>true, tell, guide=tell, forwardYaw, diagnostics, audio, makeHorse = createWagonHorse, pose = createBonePose,
-  battle=()=>null, canRam=()=>true, random=Math.random, makeChargeFx=createRidingChargeFx,
+  battle=()=>null, canRam=()=>true, random=Math.random, makeChargeFx=createRidingChargeFx, now:clock=clockSeconds,
   enabled = new URLSearchParams(globalThis.location?.search).get('riding') !== '0' }) {
   // A URL-only comparison: no horse load, listeners or reads/writes to the player's save.
   if(!enabled){
@@ -154,6 +160,10 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
   // Run: the held run input (dodge button / Shift in 0.3), a sustained faster gait with
   // no charge effects or contact. Charge: the attack input only (2026-11-27).
   let runHeld=false, runStrength=0, launchPending=false, endPending=false, rams=0;
+  // stayDown: the fall that keeps the horse lying (a hit), not the fade of a capture. downedAt: where it lies.
+  let chargeUntil=0, waitSaidAt=-9, stayDown=false, downedYaw=0, combatCheck=0;
+  const downedAt={x:0,y:0,z:0};
+  const inCombat=()=>(battle?.()?.combatCount??0)>0;
   const ram=createRidingRam({random});
   const struckAt=Array.from({length:RAM_MAX},()=>({x:0,z:0,boss:false}));
   function stopGallop() {
@@ -163,7 +173,11 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
   }
   function startGallop() {
     if (!active || travellingTo || !available || !ridingAllowed()) return false;
-    if (!gallopRemaining) {gallopRemaining=GALLOP_SECONDS;ram.begin();launchPending=true;endPending=false;try{audio?.play?.('v03_ride_gallop_start');}catch{/* sound is optional */}}
+    if (!gallopRemaining) {
+      const now=clock();
+      if(now<chargeUntil){if(now-waitSaidAt>1.5){waitSaidAt=now;tell(labels.chargeWait.replace('{s}',String(Math.ceil(chargeUntil-now))));}return false;}
+      chargeUntil=now+CHARGE_COOLDOWN;
+      gallopRemaining=GALLOP_SECONDS;ram.begin();launchPending=true;endPending=false;try{audio?.play?.('v03_ride_gallop_start');}catch{/* sound is optional */}}
     return true;
   }
   function setRunHeld(held) {
@@ -245,11 +259,18 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
     stopGallop();horse.play('Horse_Idle');clip='Horse_Idle';horse.speed(1);
     display();
   }
+  // Hit in the saddle: the horse goes down with the rider (who is knocked down, boss-encounter.js hitPlayer)
+  // and stays down until the fight is over. Hit while getting on or off: the horse goes, as before.
   function playerDamaged() {
-    if(horse&&!travellingTo&&phase!=='departing'&&phase!=='falling')leave();
+    if(!horse||travellingTo||phase==='departing'||phase==='falling'||phase==='downed'||phase==='rising')return;
+    if(phase==='mounted'&&active){throwRider(true);return;}
+    leave();
   }
   function playerCaptured() {
-    if (!horse || travellingTo || phase==='departing' || phase==='falling') return;
+    if (!horse || travellingTo || phase==='departing' || phase==='falling' || phase==='downed' || phase==='rising') return;
+    throwRider(false);
+  }
+  function throwRider(keep) {
     if (!active && !transferring()) { leave(); return; }
     if (active && saddle && !savedPrograms) keepRenderedMountPrograms(saddle,horse.root);
     sounds?.stop();stopGallop();
@@ -262,16 +283,32 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
       const chest=horse.root.getChildTransformNodes(false,node=>node.name==='chest')[0];
       if(chest){chest.computeWorldMatrix(true);saddle.setParent(chest);}
     }
-    active=false;phase='falling';transferTime=0;
+    active=false;phase='falling';transferTime=0;stayDown=keep;
+    if(keep){const r=horse.root?.position;downedYaw=player()?.rotation?.y??0;if(r){downedAt.x=r.x;downedAt.y=r.y;downedAt.z=r.z;}}
     clip='Horse_Fall';horse.play(clip);horse.speed(1);
     display();
   }
   async function toggle() {
     if (travellingTo) return;
     if (phase==='mounted') return dismount();
-    if(transferring()||phase==='departing'||phase==='falling')return;
+    if(phase==='downed')return raiseHorse();
+    if(transferring()||phase==='departing'||phase==='falling'||phase==='rising')return;
     if(horse){leave();return;}
     return mount(false);
+  }
+  function raiseHorse(){
+    if(inCombat()){guide(labels.downedFight);return;}
+    const actor=player();
+    if(!actor||Math.hypot(actor.position.x-downedAt.x,actor.position.z-downedAt.z)>DOWNED_REACH){guide(labels.downedFar);return;}
+    phase='rising';transferTime=0;clip='Horse_GetUp';horse.play(clip);horse.speed(1);display();
+  }
+  // Back on where it got up: the rider is seated on a horse standing in its place and facing.
+  function remount(){
+    const actor=player(),spot={x:downedAt.x,y:downedAt.y,z:downedAt.z};
+    leave();
+    if(!actor||!riderAlive())return;
+    actor.rotation.y=downedYaw;
+    void mount(true,()=>spot);
   }
   async function mount(onArrival,findLanding) {
     const actor = player();
@@ -355,9 +392,12 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
   }
   function advanceSequence(result,dt){
     const delta=Math.max(0,Math.min(dt,.1));
+    if(phase==='downed')return;
+    if(phase==='rising'){transferTime+=delta;if(transferTime>=GETUP_SECONDS)remount();return;}
     if(phase==='falling'){
       transferTime+=delta;
       if(transferTime<FALL_SECONDS)return;
+      if(stayDown){clip='Horse_Down';horse.play(clip);phase='downed';stayDown=false;display();return;}
       if(clip!=='Horse_Down'){clip='Horse_Down';horse.play(clip);}
       const opacity=Math.max(0,1-(transferTime-FALL_SECONDS)/FALL_FADE_SECONDS);
       horse.setOpacity?.(opacity);
@@ -445,6 +485,8 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
     if (!owned || travellingTo) return;
     now??=performance.now();
     if (horse && (world.mapId !== mountMap || (!riderAlive()&&phase!=='falling') || (rider && rider!==player()))) leave();
+    // A horse lying in a field it was ridden in, offered to get up once the fight is over.
+    if (horse && (phase==='downed'||phase==='rising')) { if(!available){available=true;display();} return; }
     // The toolbar samples availability periodically on foot. The call itself
     // rechecks input and player state immediately, including a fresh capture.
     if(!horse && checkedMap===world.mapId && now<nextOfferCheck){
@@ -460,6 +502,8 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
     if(travellingTo||!horse)return;
     if(!active){advanceSequence(result,dt);return;}
     if (player() !== rider || !riderAlive()) { leave(); return; }
+    // The first fight met in the saddle: say to get down, once (2026-12-08, user).
+    if((combatCheck-=dt)<=0){combatCheck=COMBAT_CHECK;if(inCombat()){let taught=false;try{taught=storage.getItem(COMBAT_TAUGHT)==='1';}catch{/* say it */}if(!taught){try{storage.setItem(COMBAT_TAUGHT,'1');}catch{/* once this visit */}guide(labels.combatWarn);}}}
     const yaw = rider.rotation.y - forwardYaw();
     horse.place(rider.position.x,rider.position.z,yaw);
     sounds?.run(speed);
@@ -557,7 +601,10 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
     get galloping(){return gallopRemaining>0;},get locksRider(){return locksRider()&&!travellingTo;},
     // A bound rider may have no visible weapons. Null means the field pose is already on foot.
     get riderEquipment(){return rider?hiddenArms:null;},
-    get blocksFirstPerson(){return phase!=='on-foot'&&phase!=='departing'&&phase!=='falling';},
+    get blocksFirstPerson(){return phase!=='on-foot'&&phase!=='departing'&&phase!=='falling'&&phase!=='downed'&&phase!=='rising';},
+    // In the saddle now: a hit throws the rider (boss-encounter.js hitPlayer knocks them down).
+    get mounted(){return phase==='mounted'&&active&&!travellingTo;},
+    get chargeWait(){return Math.max(0,chargeUntil-clock());},
     inspect:()=>({state:travellingTo?'travelling':phase,mounts,gait:clip||null,...(gallopRemaining>0?{galloping:true}:{}),...(runHeld?{running:true}:{}),...(rams?{rams}:{})}),
     dispose(){disposed=true;if(spriteRestoreObserver)spriteEngine?.onContextRestoredObservable?.remove(spriteRestoreObserver);spriteFallbackStyle?.remove();spriteFallbackStyle=null;for(const u of spriteBlobs.values())URL.revokeObjectURL(u);spriteBlobs.clear();leave(false);sounds?.dispose();doc.removeEventListener('keydown',hotkey);controls.dispose();}
   };

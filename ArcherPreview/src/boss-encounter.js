@@ -662,6 +662,8 @@ export class BossEncounter {
     if((this.playerInvulnerable&&!grabImpact)||!this.playerAlive)return;
     const critical=fixedCritical??(source?rearDamage(damage,source,this.player.position,facingYaw(this.playerNodes,this.player.rotation?.y||0)).critical:false);
     damage=armoredDamage(damage*(critical?1.3:1),this.combat.defense);
+    // 0.3 (2026-12-08, user): a hit in the saddle throws the rider; the horse goes down (riding-horse.js).
+    if(!knockdown&&!grabImpact&&this.world?.riding?.mounted===true)knockdown=true;
     const previousHp=this.playerHp;
     this.playerHp=Math.max(0,previousHp-damage);this.playerInvulnerable=PLAYER_STAGGER;
     if(this.playerHp<previousHp)this.combat.onPlayerDamaged?.();

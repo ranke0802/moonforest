@@ -20,13 +20,23 @@ const charge={
   zh:['奔跑（长按）','全速疾驰・冲撞','按住闪避键（Shift）奔跑，按攻击键（J）全速疾驰并冲撞敌人。'],
   vi:['Chạy (giữ nút)','Phi nước đại · Húc','Giữ nút Né (Shift) để chạy. Nhấn Tấn công (J) để phi nước đại và húc kẻ địch.']
 };
+// 2026-12-08 (user): a hit throws the rider and the horse stays down until the fight ends; the charge
+// waits 15 s; the first fight met in the saddle says to get down.
+const fallen={
+  ko:['전투가 끝나면 말을 일으킬 수 있습니다.','쓰러진 말 가까이 가세요.','말에서 내려 전투에 대비하세요.','돌진은 {s}초 뒤에 다시 쓸 수 있습니다.'],
+  en:['You can help your horse up once the fight is over.','Go closer to your fallen horse.','Dismount and get ready to fight.','Charge ready in {s}s.'],
+  ja:['戦闘が終われば馬を起こせます。','倒れた馬のそばに行ってください。','馬から降りて戦闘に備えましょう。','突進はあと{s}秒で使えます。'],
+  zh:['战斗结束后才能扶起坐骑。','请走到倒下的马旁边。','下马准备战斗。','冲撞还需 {s} 秒。'],
+  vi:['Hết trận mới đỡ ngựa dậy được.','Hãy lại gần con ngựa bị ngã.','Xuống ngựa và chuẩn bị chiến đấu.','Có thể húc lại sau {s} giây.']
+};
 const space={ko:'말 옆에 설 공간이 필요합니다. 조금 더 탁 트인 곳으로 이동하세요.',en:'Move to a clear space beside the horse.',ja:'馬の横に立てる広い場所に移動してください。',zh:'请移到马身旁有足够空间的开阔处。',vi:'Hãy đến chỗ thoáng để có thể đứng bên cạnh ngựa.'};
 const labels={};
 for(const [lang,values] of Object.entries(strings)){
  const [mount,dismount,cancel,acquired,ready,saveError,poseError,loadError]=values;
  const [mounted,dismounted,gallop,parked]=feedback[lang];
  const [run,gallopCharge,controlsHint]=charge[lang];
- labels[lang]={space:space[lang],mount,dismount,cancel,acquired,ready,saveError,poseError,loadError,mounted,dismounted,gallop,parked,run,charge:gallopCharge,controlsHint};
+ const [downedFight,downedFar,combatWarn,chargeWait]=fallen[lang];
+ labels[lang]={space:space[lang],mount,dismount,cancel,acquired,ready,saveError,poseError,loadError,mounted,dismounted,gallop,parked,run,charge:gallopCharge,controlsHint,downedFight,downedFar,combatWarn,chargeWait};
 }
 // Touch screens (2026-11-29, Astra 0009): no H key and no Space/J. The lines name the
 // on-screen horse icon and the dodge/attack buttons instead.
