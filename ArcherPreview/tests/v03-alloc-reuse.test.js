@@ -133,13 +133,14 @@ test('story: the talk prompt is rebuilt when the person or the language changes,
   const prompt=()=>{const node=document.querySelector('.v03-prompt');return node.hidden?null:node.querySelector('.v03-prompt-name').textContent+'|'+node.querySelector('.v03-prompt-action').textContent+'|'+node.getAttribute('aria-label');};
   frame(4);
   const elder=NPCS.find(npc=>npc.id==='elder');
-  assert.equal(prompt(),`${elder.name}|${t('prompt.actionIdle')}|${t('prompt.talkIdle',{name:elder.name})}`);
+  // Shown by her name (할리파, 2026-12-08): ko.story.speakers maps the speaker key.
+  const koName=ko.story?.speakers?.[elder.name]??elder.name;assert.equal(prompt(),`${koName}|${t('prompt.actionIdle')}|${t('prompt.talkIdle',{name:koName})}`);
   assert.equal(story.inspect().guide,'npc:youth','the light leads to Jeffrey');
   setPack('en',en);frame();
   assert.equal(prompt(),`${en.story?.speakers?.[elder.name]??elder.name}|${t('prompt.actionIdle')}|${t('prompt.talkIdle',{name:en.story?.speakers?.[elder.name]??elder.name})}`,'a new language rebuilds it');
   setPack('ko',ko);
   player.position.x=40;frame();assert.equal(prompt(),null,'out of reach');
-  player.position.x=4.0;frame();assert.match(prompt(),new RegExp('^'+elder.name+'\\|'),'back in reach');
+  player.position.x=4.0;frame();assert.match(prompt(),new RegExp('^'+koName+'\\|'),'back in reach');
   const smith=NPCS.find(npc=>npc.id==='smith');player.position.x=smith.x+.3;player.position.z=smith.z;frame();
   assert.match(prompt(),new RegExp('^'+smith.name+'\\|'),'another person');
   story.dispose?.();
