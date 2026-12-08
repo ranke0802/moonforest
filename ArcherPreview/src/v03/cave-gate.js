@@ -31,6 +31,8 @@ export function createCaveGate({api,hud,t,storage,touch=false}){
  let key='v03-cave-gate-v1',opened=false,cleared=false;
  let visit=null;// {ground,root,leaves:[{hinge,side,model}],winch,winchModel,swing,blockState}
  let navBase=null,navOurs=null,serial=0,near=false,told=false,promptLang=null,prompt=null;
+ // A visit whose scene could not take the gate (a test stage, a scene torn down) is not retried every frame.
+ let failedGround=null;
  const world=()=>api.world;
  function load(){opened=false;try{opened=storage()?.getItem(key)==='1';}catch{/* closed */}}
  function save(){try{storage()?.setItem(key,'1');}catch{/* open for this visit */}}
@@ -53,6 +55,10 @@ export function createCaveGate({api,hud,t,storage,touch=false}){
  function build(){
   const w=world(),scene=w?.scene;if(!scene||!w.terrain)return null;
   const root=new TransformNode('v03-cave-gate',scene),heightAt=(x,z)=>w.terrain.heightAt(x,z);
+  try{return dress(root,heightAt);}catch(error){root.dispose(false,false);throw error;}
+ }
+ function dress(root,heightAt){
+  const scene=root.getScene();
   const leaves=HINGES.map(side=>{
    const hx=G.x+side*G.leaf.width,hinge=new TransformNode('v03-cave-gate-hinge'+side,scene);hinge.parent=root;
    hinge.position.set(hx,Math.min(heightAt(hx,G.z),heightAt(G.x,G.z))-.03,G.z);
@@ -62,7 +68,7 @@ export function createCaveGate({api,hud,t,storage,touch=false}){
   const winch=new TransformNode('v03-cave-gate-winch',scene);winch.parent=root;
   winch.position.set(G.winch.x,heightAt(G.winch.x,G.winch.z)-.025,G.winch.z);winch.rotation.y=G.winch.yaw;
   const winchDress=dressNode(winch,G.winch.asset,'cave-winch',G.winch.scale,'v03-cave-gate-winch-model');
-  return {ground:w.ground,root,leaves,winch,winchDress,swing:isOpen()?1:0,moving:false};
+  return {ground:world().ground,root,leaves,winch,winchDress,swing:isOpen()?1:0,moving:false};
  }
  // A leaf that was a stand-in becomes the model once the map has loaded it.
  function upgrade(){
@@ -125,7 +131,11 @@ export function createCaveGate({api,hud,t,storage,touch=false}){
    const w=world();
    if(mapId!==G.map||!w?.scene){if(visit)release();return;}
    if(visit&&visit.ground!==w.ground)release();
-   if(!visit){visit=build();if(!visit)return;pose();}
+   if(!visit){
+    if(failedGround===w.ground)return;
+    try{visit=build();}catch(error){visit=null;failedGround=w.ground;console.warn('[MoonForest 0.3] cave gate skipped',error);}
+    if(!visit)return;pose();
+   }
    upgrade();
    if(isOpen()&&!visit.moving&&visit.swing<1){visit.swing=1;pose();}
    if(visit.moving){
