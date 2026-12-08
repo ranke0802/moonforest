@@ -286,7 +286,7 @@ export default {
    'counter':{title:'Né rồi phản đòn',keys:'Ngay sau khi né, chém bằng J.',touch:'Ngay sau khi né, chạm nút kiếm.',text:'Tối đa 3 đòn trong 2 giây mạnh hơn.'},
   },
  },
- legacy:{
+ legacy:{"보스를 불러오지 못했습니다. 연결을 확인한 뒤 다시 소환해 주세요.":"Không tải được trùm. Hãy kiểm tra kết nối rồi triệu hồi lại.","엘레나를 불러오지 못했습니다.":"Không tải được Elena.","이동할 위치를 사용할 수 없습니다.":"Hiện không thể đến vị trí đó.",
   '게임을 종료했습니다':'Đã thoát trò chơi','다시 시작하면 게임을 다시 불러옵니다.':'Bắt đầu lại để tải lại trò chơi.','다시 시작':'Bắt đầu lại',
   '일시정지':'Tạm dừng','실행 오류':'Lỗi','치명타':'Chí mạng',
   '고블린 전사':'Chiến binh Goblin','고블린 궁수':'Cung thủ Goblin','고블린 주술사':'Pháp sư Goblin','홉고블린':'Hobgoblin','구울 전사':'Chiến binh Ghoul','좀비':'Thây ma','검은 늑대':'Sói đen','마물화된 검은곰':'Gấu đen bị tha hóa',

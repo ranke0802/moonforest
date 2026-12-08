@@ -286,7 +286,7 @@ export default {
    'counter':{title:'Dodge counter',keys:'Right after a dodge, strike with J.',touch:'Right after a dodge, tap the sword.',text:'Up to three hits within 2 s deal more.'},
   },
  },
- legacy:{
+ legacy:{"보스를 불러오지 못했습니다. 연결을 확인한 뒤 다시 소환해 주세요.":"The boss could not be loaded. Check your connection and summon it again.","엘레나를 불러오지 못했습니다.":"Elena could not be loaded.","이동할 위치를 사용할 수 없습니다.":"That place cannot be reached right now.",
   '게임을 종료했습니다':'The game has ended','다시 시작하면 게임을 다시 불러옵니다.':'Restart to load the game again.','다시 시작':'Restart',
   '일시정지':'Paused','실행 오류':'Error','치명타':'Critical',
   '고블린 전사':'Goblin Warrior','고블린 궁수':'Goblin Archer','고블린 주술사':'Goblin Shaman','홉고블린':'Hobgoblin','구울 전사':'Ghoul Warrior','좀비':'Zombie','검은 늑대':'Black Wolf','마물화된 검은곰':'Corrupted Black Bear',
