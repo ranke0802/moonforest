@@ -103,3 +103,66 @@ test('viewport CSS confines the document to the visible height and leaves inner 
   assert.equal(textStyle['touch-action'], 'pan-y');
   assert.equal(textStyle['overflow-y'], 'auto');
 });
+
+// 2026-12-08, iPhone 14 Pro home-screen app: after a message and coming back,
+// the page sat ~59pt low; after turning to landscape the picture returned but
+// touches still landed 59pt lower.
+function iosHost({ua='Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X)', standalone=true}={}) {
+  const host = new EventTarget(), timers = new Map(), frames = [];
+  let id = 0;
+  const visualViewport = Object.assign(new EventTarget(), {offsetTop:59, pageTop:59, height:334, scale:1});
+  Object.assign(host, {
+    navigator:{userAgent:ua, standalone, platform:'iPhone', maxTouchPoints:5},
+    matchMedia:() => ({matches:false}), visualViewport, innerHeight:393, scrollY:59, scrolls:[],
+    scrollTo(x, y) { this.scrolls.push([x, y]); this.scrollY = y; visualViewport.offsetTop = 0; visualViewport.pageTop = 0; },
+    setTimeout(fn, ms) { timers.set(++id, {fn, ms}); return id; },
+    clearTimeout(key) { timers.delete(key); },
+    requestAnimationFrame(fn) { frames.push(fn); return frames.length; },
+    CustomEvent,
+  });
+  return {host, visualViewport, frames,
+    runTimers() { const due = [...timers.values()].sort((a, b) => a.ms - b.ms); timers.clear(); for (const t of due) t.fn(); return due.map(t => t.ms); }};
+}
+
+test('an iOS home-screen page that resumes displaced is put back and its hit-test geometry re-read', () => {
+  const {document} = parseHTML(read('../moonforest-0.3.html'));
+  const ios = iosHost(), meta = document.querySelector('meta[name="viewport"]'), seen = [];
+  ios.host.addEventListener('v03:viewport-realign', event => seen.push(event.detail));
+  vm.runInNewContext(policy, {document, window:ios.host});
+  const root = document.documentElement, locked = meta.content.replace('maximum-scale=1.0', 'maximum-scale=1');
+  assert.equal(root.classList.contains('v03-ios-standalone'), true);
+  assert.deepEqual(ios.host.scrolls, [[0, 0]], 'the restored scroll offset is dropped at once');
+  assert.equal(root.style.getPropertyValue('--v03-vh'), '334px');
+  assert.equal(meta.content.includes('maximum-scale=1.0'), true, 'the viewport tag is re-read while displaced');
+  ios.frames.shift()();
+  assert.equal(meta.content, locked, 'and restored on the next frame');
+  assert.equal(seen.length, 1);assert.equal(seen[0].before.offsetTop, 59);assert.equal(seen[0].after.offsetTop, 0);
+
+  // Coming back from another app: realign now and as WebKit settles.
+  ios.host.scrollY = 59;ios.visualViewport.offsetTop = 59;
+  document.dispatchEvent(new document.defaultView.Event('visibilitychange'));
+  assert.deepEqual(ios.runTimers(), [0, 120, 350, 700]);
+  assert.equal(ios.host.scrolls.length, 2, 'only a displaced page is scrolled');
+  assert.equal(seen.length, 5);assert.equal(seen[1].forced, true);
+  assert.equal(meta.content.includes('maximum-scale=1.0'), true);
+  for (const frame of ios.frames.splice(0)) frame();
+  assert.equal(meta.content, locked);
+  // A rotation is handled the same way, after the earlier probes are cancelled.
+  ios.host.dispatchEvent(new Event('orientationchange'));ios.host.dispatchEvent(new Event('orientationchange'));
+  assert.deepEqual(ios.runTimers(), [0, 120, 350, 700]);
+});
+
+test('browsers, Android and non-installed iOS pages keep the plain viewport policy', () => {
+  for (const options of [{standalone:false}, {ua:'Mozilla/5.0 (Linux; Android 14; SM-S911N)'}]) {
+    const {document} = parseHTML(read('../moonforest-0.3.html'));
+    const ios = iosHost(options), meta = document.querySelector('meta[name="viewport"]');
+    vm.runInNewContext(policy, {document, window:ios.host});
+    assert.equal(document.documentElement.classList.contains('v03-ios-standalone'), false);
+    assert.deepEqual(ios.host.scrolls, []);assert.equal(ios.frames.length, 0);
+    assert.equal(meta.content.includes('maximum-scale=1.0'), false);
+  }
+  const sheet = postcss.parse(read('../src/v03/game-viewport.css'));
+  const ios = [];
+  sheet.walkRules(rule => { if (rule.selector.includes('v03-ios-standalone')) ios.push(rule.selector); });
+  assert.ok(ios.length >= 2 && ios.every(selector => selector.split(',').every(part => part.includes('html.v03-viewport.v03-ios-standalone'))));
+});

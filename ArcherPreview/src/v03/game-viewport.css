@@ -21,3 +21,19 @@ html.v03-viewport #app { min-height: 0; }
 html.v03-viewport :is(#viewport, #app > .action-controls, .v03-prompt, .mf-treasure-prompt, .v03-dialogue, .v03-dialogue-next, .v03-dialogue-choice) {
   touch-action: none;
 }
+
+/* iOS home-screen app only (game-viewport.js adds the class). WebKit kept the
+   portrait status-bar inset as a scroll offset after resuming, and a stale
+   100dvh. Size from the measured visible height and pin the body, so there is
+   no document offset left to keep. Browsers, Android and PC use the rules above. */
+html.v03-viewport.v03-ios-standalone,
+html.v03-viewport.v03-ios-standalone body,
+html.v03-viewport.v03-ios-standalone #app {
+  overflow: hidden;
+  height: var(--v03-vh, 100dvh);
+}
+html.v03-viewport.v03-ios-standalone body {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+}

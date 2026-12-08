@@ -1,5 +1,9 @@
 # 0.3 변경 기록
 
+## 2026-12-08 14시 · iOS 홈 화면 앱 복귀·회전 재정렬 (5차 기능 단위 1, Opus 5.5)
+
+- `v03/game-viewport.js`·`v03/game-viewport.css`·`viewport-resize.js`: iOS 홈 화면 앱에서만 복귀·회전 때 스크롤 0, `--v03-vh` 실측 높이, viewport 태그 재기록(터치 좌표 재계산), 재측정 이벤트, 진단 필드 5개. 같은 크기 GPU 재할당은 하지 않음.
+
 ## 2026-12-08 새벽 3 · S23·아이폰 R4 실측 전면 복구 (그림자 재설계 · 비상 2× MSAA · Context Lost 복구 · 말 아이콘/그림자 · 마부 M06 시점 변경) (Neon)
 
 - **그림자 전면 재설계 + 비상 2× MSAA**(`village-toon.js`·`village-ground.js`·`village-streamed-environment.js`·`v03/destruction-world.js`·`scene-lighting.js`·`village-visibility.js`·`actor-contact-shadows.js`·`adaptive-performance.js`·`main.js`, `baked-ground-shadow.js` 제거): 상시 바닥 타원 얼룩 제거, 0.3 모바일 기본 56m 프러스텀·3m 정적 스텝으로 원본 실시간 그림자 복원; `actor-contact-shadows.js`를 단일 `ThinInstance`(1 Draw Call, Lv 0~5 완전 OFF, Lv 6 `shadows:false`에서만 말·액터·주변 28m 주요 풍경 접지)로 재작성; 비상단계 Lv 5~6 `phoneSharpen`·`npc-interior-ink` `2× MSAA` 자동 절감.

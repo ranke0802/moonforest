@@ -1,8 +1,9 @@
+import {isInstalledDisplay} from './app-display.js';
 // In the Android fullscreen shell the game runs in a same-origin iframe.
 // Only the top-level VisualViewport reports the browser's actual pinch scale.
 export function observePageZoom(host) {
-  let viewport;
-  try { viewport=(host.top??host).visualViewport; } catch { /* Cross-origin embedding. */ }
+  let viewport,outer=host;
+  try { outer=host.top??host; viewport=outer.visualViewport; } catch { outer=null; /* Cross-origin embedding. */ }
   let peak=null;
   function sample(){
     const value=viewport?.scale;
@@ -12,8 +13,17 @@ export function observePageZoom(host) {
   }
   sample();
   viewport?.addEventListener('resize',sample);
+  // Displacement fields (2026-12-08): the iOS home-screen app could resume with
+  // the page ~59pt low. offsetTop/pageTop/scrollY of the outer page show it in
+  // performance records; null where the page cannot be read.
+  const round=value=>Number.isFinite(value)?Math.round(value*100)/100:null;
+  let standalone=null;
+  try{if(outer)standalone=isInstalledDisplay(outer);}catch{standalone=null;}
+  function scrollY(){try{return round(outer?.scrollY);}catch{return null;}}
   return {
-    snapshot:()=>({visualViewportScale:sample(),visualViewportPeakScale:peak}),
+    snapshot:()=>({visualViewportScale:sample(),visualViewportPeakScale:peak,
+      visualViewportOffsetTop:round(viewport?.offsetTop),visualViewportPageTop:round(viewport?.pageTop),
+      visualViewportHeight:round(viewport?.height),windowScrollY:scrollY(),standalone}),
     dispose:()=>viewport?.removeEventListener('resize',sample)
   };
 }
@@ -119,6 +129,10 @@ export function observeViewportSize(canvas, onResize, host = window, {onLayout=(
   listen(host, 'orientationchange', settle);
   listen(host.screen?.orientation, 'change', settle);
   listen(host, 'pageshow', settle);
+  // game-viewport.js realigns an iOS home-screen page after resume/rotation.
+  // Re-measure then: a changed canvas size resizes, an unchanged one only
+  // refreshes layout (no GPU reallocation, held input kept).
+  listen(host, 'v03:viewport-realign', settle);
   listen(doc, 'visibilitychange', visibility);
   listen(doc, 'fullscreenchange', settle);
   listen(doc, 'webkitfullscreenchange', settle);

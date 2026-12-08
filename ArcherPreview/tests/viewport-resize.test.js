@@ -8,12 +8,22 @@ test('page pinch diagnostics use the outer viewport and retain a transient peak'
   const viewport=Object.assign(new EventTarget(),{scale:1});
   const observer=observePageZoom({top:{visualViewport:viewport},visualViewport:{scale:1}});
   viewport.scale=1.8;viewport.dispatchEvent(new Event('resize'));viewport.scale=1;
-  assert.deepEqual(observer.snapshot(),{visualViewportScale:1,visualViewportPeakScale:1.8});
+  assert.deepEqual(observer.snapshot(),{visualViewportScale:1,visualViewportPeakScale:1.8,
+    visualViewportOffsetTop:null,visualViewportPageTop:null,visualViewportHeight:null,windowScrollY:null,standalone:false});
   observer.dispose();viewport.scale=3;viewport.dispatchEvent(new Event('resize'));viewport.scale=1;
   assert.equal(observer.snapshot().visualViewportPeakScale,1.8);
   const inaccessible=observePageZoom({get top(){throw new Error('blocked');}});
-  assert.deepEqual(inaccessible.snapshot(),{visualViewportScale:null,visualViewportPeakScale:null});
+  assert.deepEqual(inaccessible.snapshot(),{visualViewportScale:null,visualViewportPeakScale:null,
+    visualViewportOffsetTop:null,visualViewportPageTop:null,visualViewportHeight:null,windowScrollY:null,standalone:null});
   inaccessible.dispose();
+});
+
+test('page diagnostics record an iOS home-screen page left displaced after resume',()=>{
+  const viewport=Object.assign(new EventTarget(),{scale:1,offsetTop:59,pageTop:59.004,height:334});
+  const top={visualViewport:viewport,scrollY:59,navigator:{standalone:true}};
+  const record=observePageZoom({top}).snapshot();
+  assert.equal(record.visualViewportOffsetTop,59);assert.equal(record.visualViewportPageTop,59);
+  assert.equal(record.visualViewportHeight,334);assert.equal(record.windowScrollY,59);assert.equal(record.standalone,true);
 });
 
 function fixture(t,{width=393,height=852,observer=true,mobile=true,pixelRatio=3}={}){
