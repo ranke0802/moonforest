@@ -51,7 +51,7 @@ export class PlaygroundInput {
     const captureOpts = { ...opts, capture: true };
     window.addEventListener('pointermove', e => {
       if (e.pointerType !== 'mouse') return;
-      if (this.mousePointer === null && this.joystickPointer === null && !this.cameraPointers.size) return;
+      if (!this.keys.size && this.mousePointer === null && this.joystickPointer === null && !this.cameraPointers.size) return;
       const box = (canvas.closest?.('#app') ?? canvas).getBoundingClientRect();
       if (e.clientX < box.left || e.clientX >= box.left + box.width || e.clientY < box.top || e.clientY >= box.top + box.height) this.leaveGame();
     }, captureOpts);
@@ -285,6 +285,9 @@ export class PlaygroundInput {
     this.joystickPointer = null; this.cameraPointers.clear(); this.gesture = null;
     this.mousePointer = null; this.mouseAttackPointer = null; this.mouseButtons = 0; this.mouseChordReleased = false;
     if (mouseAttack) { if (this.callbacks.cancelAttackInput) this.callbacks.cancelAttackInput(); else this.callbacks.setAttackHeld?.(false); }
+    // Shield holds end at a real window exit as before: a HUD shield held with the mouse cannot be let go
+    // out there, and the guard must not stay up unseen.
+    if (this.callbacks.cancelShieldInput) this.callbacks.cancelShieldInput(); else this.callbacks.setShieldHeld?.(false, 'keyboard');
     for (const id of pointers) if (id !== null && this.canvas.hasPointerCapture(id)) {
       try { this.canvas.releasePointerCapture(id); } catch { /* Native cancellation may release first. */ }
     }
