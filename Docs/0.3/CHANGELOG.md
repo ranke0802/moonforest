@@ -1,5 +1,9 @@
 # 0.3 변경 기록
 
+## 2026-12-09 11시 19분 · PWA 설정 내 성능 측정 실행 버튼 & 항목별 끄기 스윕 (단위 D, Neon)
+- **항목별 끄기 스윕(`v03/bench.js`, `village-outlines.js`, `main.js`)**: 기존 오빗·해상도 스윕 뒤에 기준선(`baseline`), MSAA `2×`/`1×`, 선명화 끄기(`sharpenOff`), 그림자 끄기(`shadowsOff`), 외곽선 끄기(`outlinesOff`, `VillageOutlines.suspended` + 외곽선 껍질 메시 일시 숨김)를 순차 측정해 `toggles`·`toggleSummary`로 기록. 모든 변경은 `try/finally`로 원복하고 측정 중 `world.v03.staged`에 포함해 프레임 가드 개입 차단.
+- **PWA 설정 UI 실행 버튼(`v03/load-trace.js`, `v03/boot.js`, `v03/locales/{ko,en,ja,vi,zh}.js`)**: 주소창이 없는 홈 화면 PWA에서도 설정 > 성능 진단에서 `#v03-bench-run`("성능 측정 실행") 버튼으로 즉시 측정을 시작하고 JSON 결과를 복사·저장 가능(5개 언어 완비).
+
 ## 2026-12-09 11시 15분 · 프레임 가드 영구 Lv 6 고착 해소 & 지도별 단계 기억 (단위 C, Neon)
 - **비상 단계 복귀 분기 교정(`adaptive-performance.js`)**: Lv 5~6 비상 단계에서는 하향 기준을 `1.2×` 타겟(50fps 미만)으로 높여 `18.4~19.9ms` 구간이 기존 `1.1×` 하향 분기에 가로막혀 영구 고착되던 문제 해소.
 - **컷씬·대화·1Hz `drawCpu` 스파이크 제외(`v03/boot.js`, `render-cpu-sampler.js`, `scene-diagnostics.js`, `main.js`)**: `world.v03.staged`(스토리 컷씬·보스 컷씬·대화창) 동안 가드 샘플링 중지, `RenderCpuSampler.wasSampled(frameId)`로 1초 1회 `drawCpu` 훅 프레임만 2초 창 리셋 없이 건너뜀(`skipSample`).

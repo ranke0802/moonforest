@@ -212,7 +212,7 @@ export class VillageOutlines {
   }
   afterBase(mesh,subMesh,batch){
     const scene=this.world.scene,engine=scene.getEngine();
-    if(this.drawing||scene._isInIntermediateRendering()||this.drawn.get(mesh)!==scene.getRenderId())return;
+    if(this.suspended||this.drawing||scene._isInIntermediateRendering()||this.drawn.get(mesh)!==scene.getRenderId())return;
     const rubble=this.rubbleMeshes.get(mesh);
     // Consume the proof for this submesh; another submesh needs its own draw.
     this.drawn.delete(mesh);

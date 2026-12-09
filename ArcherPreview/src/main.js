@@ -616,12 +616,12 @@ let phoneSharpen=null,phoneSharpenCamera=null,coveredFrames=0;
 function syncPhoneSharpen(){
   const camera=world?.camera;if(!engine||!camera||camera.isDisposed?.())return;
   const native=globalThis.devicePixelRatio||1,css=Math.max(1,canvas.clientWidth||1),render=engine.getRenderWidth()/css,forced=new URLSearchParams(location.search).get('sharpen'),want=forced==='1'?true:forced==='0'?false:touchDevice&&render<native*.95;
-  if(phoneSharpen&&(!want||phoneSharpenCamera!==camera)){try{phoneSharpen.dispose(phoneSharpenCamera);}catch{}phoneSharpen=null;phoneSharpenCamera=null;}
+  if(phoneSharpen&&(!want||phoneSharpenCamera!==camera)){try{phoneSharpen.dispose(phoneSharpenCamera);}catch{}phoneSharpen=null;phoneSharpenCamera=null;if(world)world.phoneSharpen=null;}
   if(!want)return;
   const targetSamples=Math.min(adaptivePerformance.settings.msaaSamples??4,engine.getCaps().maxMSAASamples||1);
-  if(phoneSharpen){if(phoneSharpen.samples!==targetSamples)phoneSharpen.samples=targetSamples;return;}
-  try{phoneSharpen=new SharpenPostProcess('phone-sharpen',1,camera,undefined,engine);phoneSharpen.edgeAmount=.32;phoneSharpen.colorAmount=1;phoneSharpen.samples=targetSamples;phoneSharpenCamera=camera;}
-  catch(error){console.warn('[render] sharpen unavailable',error);phoneSharpen=null;phoneSharpenCamera=null;}
+  if(phoneSharpen){if(phoneSharpen.samples!==targetSamples)phoneSharpen.samples=targetSamples;if(world)world.phoneSharpen=phoneSharpen;return;}
+  try{phoneSharpen=new SharpenPostProcess('phone-sharpen',1,camera,undefined,engine);phoneSharpen.edgeAmount=.32;phoneSharpen.colorAmount=1;phoneSharpen.samples=targetSamples;phoneSharpenCamera=camera;if(world)world.phoneSharpen=phoneSharpen;}
+  catch(error){console.warn('[render] sharpen unavailable',error);phoneSharpen=null;phoneSharpenCamera=null;if(world)world.phoneSharpen=null;}
 }
 function applyRenderQuality() {
   if (!engine) return;

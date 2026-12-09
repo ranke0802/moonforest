@@ -7,7 +7,7 @@ import {disabledComparisonFeatures} from '../performance-comparison.js';
 // resolution is swept: if the frame time does not move with resolution the
 // CPU is the limit, if it does the GPU (pixels) is. The result is JSON the
 // user can copy or save; nothing is sent anywhere.
-const ORBIT_SECONDS=20,SWEEP_SECONDS=6,SETTLE_SECONDS=5,SWEEP=[1,1.4,2];
+const ORBIT_SECONDS=20,SWEEP_SECONDS=6,TOGGLE_SECONDS=4,SETTLE_SECONDS=5,SWEEP=[1,1.4,2];
 const median=list=>{if(!list?.length)return null;const s=[...list].sort((a,b)=>a-b);return +s[s.length>>1].toFixed(2);};
 const pct=(list,p)=>{if(!list.length)return null;const s=[...list].sort((a,b)=>a-b);return +s[Math.min(s.length-1,Math.floor(s.length*p))].toFixed(2);};
 export function summarize(intervals){
@@ -25,8 +25,19 @@ export function verdict(sweep){
  if(base<=17.5)return 'none';
  return low<base*.85?'gpu':'cpu';
 }
-export function createBench({doc,getWorld,info=()=>({}),travel=null,isReady=()=>true,mode='orbit',wait=ms=>new Promise(r=>setTimeout(r,ms))}){
- let panel=null,disposed=false;
+export function summarizeToggles(toggles){
+ const base=toggles?.find?.(row=>row.name==='baseline')?.frameMsMedian;
+ if(!base)return {baselineMs:null,topBottleneck:null,topDeltaMs:null};
+ let top=null;
+ for(const row of toggles){
+  if(row.name==='baseline'||row.skipped||!Number.isFinite(row.frameMsMedian))continue;
+  const delta=+(row.frameMsMedian-base).toFixed(2);
+  if(!top||delta<top.delta)top={name:row.name,delta};
+ }
+ return {baselineMs:base,topBottleneck:top&&top.delta<=-.5?top.name:'none',topDeltaMs:top?top.delta:0};
+}
+export function createBench({doc,getWorld,info=()=>({}),travel=null,isReady=()=>true,mode='orbit',wait=ms=>new Promise(r=>setTimeout(r,ms)),onStateChange=null}={}){
+ let panel=null,disposed=false,running=false;
  function show(text,result){
   panel??=doc.body.appendChild(Object.assign(doc.createElement('div'),{className:'v03-bench'}));
   panel.style.cssText='position:fixed;left:8px;top:8px;z-index:99999;max-width:min(92vw,560px);max-height:80vh;overflow:auto;background:rgba(10,14,12,.92);color:#e8e2c8;font:12px/1.4 monospace;padding:10px;border:1px solid #c9a75a;border-radius:6px;user-select:text;-webkit-user-select:text;';
@@ -79,26 +90,82 @@ export function createBench({doc,getWorld,info=()=>({}),travel=null,isReady=()=>
   const first=visits[0],last=visits[visits.length-1];
   return {growth:{fps:+(last.fpsAvg-first.fpsAvg).toFixed(1),enabledMeshes:last.enabledMeshes-first.enabledMeshes,meshes:last.meshes-first.meshes,triangles:(last.cpu.triangles??0)-(first.cpu.triangles??0),jsHeapMB:(last.jsHeapMB??0)-(first.jsHeapMB??0)},visits};
  }
+ async function toggleSweep(world,scene,camera){
+  const rows=[],sharpen=world.phoneSharpen??camera._postProcesses?.find?.(p=>p?.name==='phone-sharpen')??null;
+  const record=(name,r,baseMs,extra={})=>{
+   const deltaMs=baseMs&&Number.isFinite(r.frameMsMedian)?+(r.frameMsMedian-baseMs).toFixed(2):null;
+   rows.push({name,fpsAvg:r.fpsAvg,frameMsMedian:r.frameMsMedian,frameMsP95:r.frameMsP95,deltaMs,sceneMs:r.cpuMedian?.sceneMs??null,drawCalls:r.cpuMedian?.drawCalls??null,triangles:r.cpuMedian?.triangles??null,...extra});
+  };
+  await wait(600);if(disposed)return rows;
+  const base=await phase(scene,TOGGLE_SECONDS);
+  const baseMs=base.frameMsMedian;
+  record('baseline',base,null,{samples:sharpen?.samples??null,shadows:!!scene.shadowsEnabled});
+  if(disposed)return rows;
+  const measureWith=async(name,apply,restore)=>{
+   let ok=false;
+   try{ok=apply()!==false;if(!ok)return;await wait(600);if(disposed)return;const r=await phase(scene,TOGGLE_SECONDS);record(name,r,baseMs);}
+   finally{if(ok)try{restore();}catch{/* restore best effort */}}
+  };
+  if(sharpen){
+   const prevSamples=sharpen.samples;
+   if(prevSamples>2)await measureWith('msaa2',()=>{sharpen.samples=2;},()=>{sharpen.samples=prevSamples;});
+   else rows.push({name:'msaa2',skipped:'samples<=2',samples:prevSamples});
+   if(disposed)return rows;
+   if(prevSamples>1)await measureWith('msaa1',()=>{sharpen.samples=1;},()=>{sharpen.samples=prevSamples;});
+   else rows.push({name:'msaa1',skipped:'samples<=1',samples:prevSamples});
+   if(disposed)return rows;
+   await measureWith('sharpenOff',()=>{camera.detachPostProcess(sharpen);},()=>{camera.attachPostProcess(sharpen);});
+  }else{
+   for(const name of ['msaa2','msaa1','sharpenOff'])rows.push({name,skipped:'no-postprocess'});
+  }
+  if(disposed)return rows;
+  if(scene.shadowsEnabled){
+   const prevShadows=scene.shadowsEnabled;
+   await measureWith('shadowsOff',()=>{if(world.lighting?.setSceneShadows)world.lighting.setSceneShadows(false);else scene.shadowsEnabled=false;},()=>{if(world.lighting?.setSceneShadows)world.lighting.setSceneShadows(prevShadows);else scene.shadowsEnabled=prevShadows;});
+  }else rows.push({name:'shadowsOff',skipped:'already-off'});
+  if(disposed)return rows;
+  const vo=world.villageOutlines,hiddenShells=[];
+  const prevSuspended=vo?.suspended??false;
+  await measureWith('outlinesOff',()=>{
+   if(vo)vo.suspended=true;
+   for(const mesh of scene.meshes??[]){
+    if(!mesh.isVisible)continue;
+    if(/_outline/i.test(mesh.name??'')||/outline/i.test(mesh.material?.name??'')){mesh.isVisible=false;hiddenShells.push(mesh);}
+   }
+  },()=>{
+   if(vo)vo.suspended=prevSuspended;
+   for(const mesh of hiddenShells)if(!mesh.isDisposed?.())mesh.isVisible=true;
+   hiddenShells.length=0;
+  });
+  return rows;
+ }
  async function run(){
+  if(running)return null;
   const world=getWorld(),scene=world?.scene,engine=scene?.getEngine(),camera=world?.camera;
   if(!scene||!camera)throw new Error('bench: no scene');
-  show(t(mode==='roundtrip'&&travel?'bench.trip':'bench.running',{step:0}));await wait(SETTLE_SECONDS*1000);if(disposed)return null;
-  if(mode==='roundtrip'&&travel){
-   const engine0=scene.getEngine(),trip=await roundtrip();if(!trip)return null;
-   const result={version:1,mode,at:new Date().toISOString(),...info(),disabledFeatures:disabledComparisonFeatures(doc.defaultView?.location?.search),device:{ua:doc.defaultView?.navigator?.userAgent,dpr:doc.defaultView?.devicePixelRatio,hardwareScaling:engine0.getHardwareScalingLevel(),render:[engine0.getRenderWidth(),engine0.getRenderHeight()]},...trip};
+  running=true;onStateChange?.(true);
+  try{
+   show(t(mode==='roundtrip'&&travel?'bench.trip':'bench.running',{step:0}));await wait(SETTLE_SECONDS*1000);if(disposed)return null;
+   if(mode==='roundtrip'&&travel){
+    const engine0=scene.getEngine(),trip=await roundtrip();if(!trip)return null;
+    const result={version:1,mode,at:new Date().toISOString(),...info(),disabledFeatures:disabledComparisonFeatures(doc.defaultView?.location?.search),device:{ua:doc.defaultView?.navigator?.userAgent,dpr:doc.defaultView?.devicePixelRatio,hardwareScaling:engine0.getHardwareScalingLevel(),render:[engine0.getRenderWidth(),engine0.getRenderHeight()]},...trip};
+    show(t('bench.done'),result);return result;
+   }
+   const alpha=camera.alpha,mem=()=>doc.defaultView?.performance?.memory?Math.round(doc.defaultView.performance.memory.usedJSHeapSize/1048576):null;
+   let orbit;
+   try{orbit=await phase(scene,ORBIT_SECONDS,(dt,elapsed)=>{camera.alpha=alpha+Math.PI*2*Math.min(1,elapsed/(ORBIT_SECONDS*1000));});}
+   finally{camera.alpha=alpha;}
+   if(disposed)return null;
+   const baseLevel=engine.getHardwareScalingLevel(),sweep=[];
+   try{for(const scale of SWEEP){engine.setHardwareScalingLevel(baseLevel*scale);await wait(1000);const r=await phase(scene,SWEEP_SECONDS);sweep.push({scale,width:engine.getRenderWidth(),height:engine.getRenderHeight(),fpsAvg:r.fpsAvg,frameMsMedian:r.frameMsMedian,sceneMs:r.cpuMedian.sceneMs});if(disposed)return null;}}
+   finally{engine.setHardwareScalingLevel(baseLevel);}
+   const toggles=await toggleSweep(world,scene,camera);if(disposed)return null;
+   const result={version:2,at:new Date().toISOString(),map:world.mapId,...info(),disabledFeatures:disabledComparisonFeatures(doc.defaultView?.location?.search),
+    device:{ua:doc.defaultView?.navigator?.userAgent,dpr:doc.defaultView?.devicePixelRatio,hardwareScaling:baseLevel,render:[engine.getRenderWidth(),engine.getRenderHeight()]},
+    scene:{meshes:scene.meshes.length,materials:scene.materials.length,textures:scene.textures.length,animationGroups:scene.animationGroups.length,skeletons:scene.skeletons.length},
+    jsHeapMB:mem(),orbit,sweep,limit:verdict(sweep),toggles,toggleSummary:summarizeToggles(toggles)};
    show(t('bench.done'),result);return result;
-  }
-  const alpha=camera.alpha,mem=()=>doc.defaultView?.performance?.memory?Math.round(doc.defaultView.performance.memory.usedJSHeapSize/1048576):null;
-  const orbit=await phase(scene,ORBIT_SECONDS,(dt,elapsed)=>{camera.alpha=alpha+Math.PI*2*Math.min(1,elapsed/(ORBIT_SECONDS*1000));});
-  camera.alpha=alpha;
-  const baseLevel=engine.getHardwareScalingLevel(),sweep=[];
-  try{for(const scale of SWEEP){engine.setHardwareScalingLevel(baseLevel*scale);await wait(1000);const r=await phase(scene,SWEEP_SECONDS);sweep.push({scale,width:engine.getRenderWidth(),height:engine.getRenderHeight(),fpsAvg:r.fpsAvg,frameMsMedian:r.frameMsMedian,sceneMs:r.cpuMedian.sceneMs});if(disposed)return null;}}
-  finally{engine.setHardwareScalingLevel(baseLevel);}
-  const result={version:1,at:new Date().toISOString(),map:world.mapId,...info(),disabledFeatures:disabledComparisonFeatures(doc.defaultView?.location?.search),
-   device:{ua:doc.defaultView?.navigator?.userAgent,dpr:doc.defaultView?.devicePixelRatio,hardwareScaling:baseLevel,render:[engine.getRenderWidth(),engine.getRenderHeight()]},
-   scene:{meshes:scene.meshes.length,materials:scene.materials.length,textures:scene.textures.length,animationGroups:scene.animationGroups.length,skeletons:scene.skeletons.length},
-   jsHeapMB:mem(),orbit,sweep,limit:verdict(sweep)};
-  show(t('bench.done'),result);return result;
+  }finally{running=false;onStateChange?.(false);}
  }
- return {run,dispose(){disposed=true;panel?.remove();panel=null;}};
+ return {run,get running(){return running;},dispose(){disposed=true;panel?.remove();panel=null;}};
 }

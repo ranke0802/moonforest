@@ -488,6 +488,17 @@ export function setupV03(api){
  // Roaming monsters appear only after the opening quest: the first walk to
  // the village is safe.
  function maybeStartWorld(){if(!state.worldStarted&&story.started&&story.log.quest()?.id!=='M00')startWorld();}
+ // ?bench (URL) or settings > performance diagnostics button: one fixed measurement.
+ function startBench(mode='orbit'){
+  if(state.disposed||state.benchActive||state.bench?.running)return Promise.resolve(null);
+  state.bench?.dispose?.();
+  state.bench={running:true,dispose(){}};state.benchActive=true;
+  return import('./bench.js').then(({createBench})=>{
+   if(state.disposed){state.benchActive=false;return null;}
+   state.bench=createBench({doc,mode,travel:id=>api.travel(id),isReady:()=>api.getState?.().ready!==false,getWorld:()=>api.world,info:()=>({foes:(battle.encounters??[]).filter(foe=>foe.active).length}),onStateChange:active=>{state.benchActive=!!active;}});
+   return state.bench.run();
+  }).catch(error=>{state.benchActive=false;console.error('[bench]',error);return null;});
+ }
  async function enterPlay({resume=false}={}){
   const chapter=chaptersFor(save.journey);
   const entry=CHAPTERS.find(row=>row.id===chapter.id);
@@ -505,8 +516,10 @@ export function setupV03(api){
    const living=battle.encounters?.some?.(foe=>foe.kind==='elena'&&foe.active&&foe.phase===phase&&foe.brain?.hp>0);
    if(!living)await battle.activateResident(api.getPlayer(),{reset:true,phase}).catch(error=>console.warn('[MoonForest 0.3] elena resume',error));
   }
-  // ?bench: one fixed measurement after entering play (structure plan, phase 0).
-  if(!state.bench&&new URLSearchParams(view?.location?.search??'').has('bench')){state.bench={dispose(){}};void import('./bench.js').then(({createBench})=>{if(state.disposed)return;const mode=new URLSearchParams(view?.location?.search??'').get('bench')==='roundtrip'?'roundtrip':'orbit';state.bench=createBench({doc,mode,travel:id=>api.travel(id),isReady:()=>api.getState?.().ready!==false,getWorld:()=>api.world,info:()=>({foes:(battle.encounters??[]).filter(foe=>foe.active).length})});return state.bench.run();}).catch(error=>console.error('[bench]',error));}
+  if(!state.bench&&new URLSearchParams(view?.location?.search??'').has('bench')){
+   const mode=new URLSearchParams(view?.location?.search??'').get('bench')==='roundtrip'?'roundtrip':'orbit';
+   void startBench(mode);
+  }
  }
  // The dream's black stage is released only once the opening scene runs
  // (2026-11-20, user: now and then the stage showed the warrior, the wagon
@@ -769,7 +782,7 @@ export function setupV03(api){
   mountPlayerTextureSettings({doc,host,t,storage:prefs});
   mountCameraTurnSettings({doc,host,t});mountAttackTrailSettings({doc,host,t});
   hudBlur.mount({host:dialog.querySelector('#frame-diagnostics-options'),t});
-  loadTrace.mount({host:dialog.querySelector('#frame-diagnostics-options'),t,context:()=>api.loadTraceContext?.()??null});
+  loadTrace.mount({host:dialog.querySelector('#frame-diagnostics-options'),t,context:()=>api.loadTraceContext?.()??null,onRunBench:()=>{dialog.close?.();api.wake?.();return startBench('orbit');}});
   const credits=dialog.querySelector('#v03-audio-credits');
   if(credits){
    host.append(credits);
@@ -1076,8 +1089,8 @@ export function setupV03(api){
   },
   // The black title before its reveal: nothing of the world is on screen (the frame guard does not sample it).
   get covered(){return state.screen==='boot'||state.screen==='title'&&!state.revealed;},
-  // Scripted cutscenes and dialogue boxes carry non-representative camera/UI costs; the frame guard pauses sampling.
-  get staged(){return !!(story.sceneActive||story.cutActive||story.dialogueOpen);},
+  // Scripted cutscenes, dialogue boxes and active benchmark sweeps carry non-representative costs; the frame guard pauses sampling.
+  get staged(){return !!(story.sceneActive||story.cutActive||story.dialogueOpen||state.benchActive);},
   get stageHidden(){return (state.screen==='opening'||state.screen==='resume')&&opening.covering;},
   // The simulation is frozen while the prologue covers the stage.
   // Dialogue no longer stops the world (2026-11-20, user: the player and the NPC

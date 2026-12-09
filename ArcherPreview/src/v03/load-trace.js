@@ -184,7 +184,7 @@ export function createLoadTrace({view=globalThis,doc=view?.document,storage=null
    return text.length;
   },
   // A button in the performance-check group of the settings.
-  mount({host,t,context=()=>null}){
+  mount({host,t,context=()=>null,onRunBench=null}){
    if(!host||host.querySelector('#v03-load-trace-download'))return null;
    const row=doc.createElement('div'),help=doc.createElement('small');
    button=doc.createElement('button');status=doc.createElement('span');
@@ -195,6 +195,16 @@ export function createLoadTrace({view=globalThis,doc=view?.document,storage=null
     catch(error){status.textContent=String(error?.message??error);}
    });
    row.append(button,status);host.append(row,help);
+   if(typeof onRunBench==='function'&&!host.querySelector('#v03-bench-run')){
+    const benchRow=doc.createElement('div'),benchBtn=doc.createElement('button'),benchStatus=doc.createElement('span'),benchHelp=doc.createElement('small');
+    benchRow.className='v03-load-trace-row';benchBtn.type='button';benchBtn.id='v03-bench-run';benchBtn.textContent=t('settings.bench');
+    benchStatus.setAttribute('role','status');benchHelp.className='v03-load-trace-help';benchHelp.textContent=t('settings.benchNote');
+    benchBtn.addEventListener('click',()=>{
+     benchStatus.textContent=t('settings.benchRunning');
+     Promise.resolve(onRunBench()).catch(error=>{benchStatus.textContent=String(error?.message??error);});
+    });
+    benchRow.append(benchBtn,benchStatus);host.append(benchRow,benchHelp);
+   }
    return row;
   },
   dispose(){close();button=null;status=null;},
