@@ -322,7 +322,8 @@ let gpuTier='unknown';
 // actor shadow range and view distance when frames fall behind.
 const ADAPTIVE_LEVEL_KEY=touchDevice?'moonforest-adaptive-level-v2':'moonforest-adaptive-level-desktop-v1';
 let adaptiveStoredLevel=0;try{adaptiveStoredLevel=Number(globalThis.localStorage?.getItem(ADAPTIVE_LEVEL_KEY))||0;}catch{/* storage optional */}
-const adaptivePerformance=new AdaptivePerformance({enabled:!!versionRoute.edition,level:resumeAdaptiveLevel(adaptiveStoredLevel)});
+const adaptivePerMap=new URLSearchParams(location.search).get('guardmap')!=='0';
+const adaptivePerformance=new AdaptivePerformance({enabled:!!versionRoute.edition,level:resumeAdaptiveLevel(adaptiveStoredLevel),perMap:adaptivePerMap});
 const warmAdaptiveShadows=createAdaptiveShadowWarmup();
 // 0.3, map travel: the frame guard's no-shadow programs are made while the arrival picture still covers
 // the screen (adaptive-shadow-warmup.js, covered). Bounded: the job's own 1.5 s limit, 2 s here.
@@ -1758,6 +1759,7 @@ try {
         setReady:value=>{ready=value;updateButtons();},resetInput:()=>{input?.reset();cancelAttackInput();},reconcile:()=>reconcilePlayback()},options);
     };
   }
+  adaptivePerformance.enter(world.mapId);
   applyPlainsViewDistance(world,effectivePlainsView(plainsViewDistanceControl.value));applyAdaptiveRange(world,adaptivePerformance.settings.rangeScale,true);
   const caveStoryState={position:null,loading:false,dead:false,combat:false,busy:false}; // refilled per call, read at once
   setupCaveStoryInspection({world,getState:()=>{const s=caveStoryState;s.position=actor?.position;s.loading=!ready||loadingAsset||mapTransition?.busy;s.dead=controller?.dead||boss?.playerHp<=0;s.combat=(boss?.combatCount??0)>0;s.busy=controller?.captured||controller?.groggy;return s;},onOpen:()=>{input?.reset();cancelAttackInput();}});
@@ -1949,7 +1951,7 @@ try {
       url.searchParams.delete('elenaReview');
       url.searchParams.delete('waypoint');
       await prepareFixedLayouts(fixedLayoutsForCharacter(destination));
-      replaceWorldMap(world,destination);applyPlainsViewDistance(world,effectivePlainsView(plainsViewDistanceControl.value));applyAdaptiveRange(world,adaptivePerformance.settings.rangeScale,true);applyAdaptiveShadows();character=destination;history.replaceState(null,'',url);
+      replaceWorldMap(world,destination);if(adaptivePerformance.enter(world.mapId))applyRenderQuality();applyPlainsViewDistance(world,effectivePlainsView(plainsViewDistanceControl.value));applyAdaptiveRange(world,adaptivePerformance.settings.rangeScale,true);applyAdaptiveShadows();character=destination;history.replaceState(null,'',url);
       const handoff=context?.boundary?.to===destination?context.boundary:null;
       if(travelResume){travelResume=false;resumePose=readMapResume(journeyStorage,destination,world,{radius:WARRIOR_DIMENSIONS.moveRadius,portalArrival:false});}
       const spawn=handoff?.position??waypoint?.position??mapSpawn();actor.position.set(spawn.x,0,spawn.z);world.terrain.place(actor.position);preCombatPose.valid=false;
@@ -2015,7 +2017,7 @@ try {
     if(characterMenuOpening||characterMenu?.open)return;
     const firstCollectedFrame=frameDiagnostics.beginFrame((ready||!!world.toolLease?.active)&&!loadingAsset&&frameLoop.running,engine.maxFPS);
     if(frameDiagnostics.collecting)shaderBirths.beginFrame(firstCollectedFrame);
-    if(adaptivePerformance.sample(frameLoop.intervalMs||dt*1000,{active:ready&&!loadingAsset&&!mapTransition?.busy&&frameLoop.running&&!document.hidden&&!world.v03?.covered,targetMs:1000/Math.min(engine.maxFPS||60,60),workMs:frameLoop.workMs??undefined}))applyAdaptivePerformance();
+    if(adaptivePerformance.sample(frameLoop.intervalMs||dt*1000,{active:ready&&!loadingAsset&&!mapTransition?.busy&&frameLoop.running&&!document.hidden&&!world.v03?.covered&&!world.v03?.staged,skipSample:sceneDiagnostics.wasDrawCpuSampled(world.scene?.getFrameId?.()),targetMs:1000/Math.min(engine.maxFPS||60,60),workMs:frameLoop.workMs??undefined}))applyAdaptivePerformance();
     if(adaptivePerformance.enabled&&world.gameplayV03)warmAdaptiveShadows(world,ready&&!loadingAsset&&!mapTransition?.busy&&frameLoop.running&&!document.hidden&&world.v03?.playing&&adaptivePerformance.settings.emergency&&adaptivePerformance.settings.shadows&&!boss.combatCount);
     // 0.3: files of the map behind the nearest road, fetched on approach. Owned by this world
     // (v03/next-map-prefetch.js); travel cancels it beside its own downloads.

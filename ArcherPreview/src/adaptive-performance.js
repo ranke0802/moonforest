@@ -63,17 +63,38 @@ export function resumeAdaptiveLevel(stored){
 }
 
 export class AdaptivePerformance {
- constructor({enabled=true,now=()=>performance.now(),level=0}={}){
+ constructor({enabled=true,now=()=>performance.now(),level=0,perMap=true}={}){
   // level: the level to start at (see resumeAdaptiveLevel).
-  this.enabled=enabled;this.now=now;this.level=enabled&&Number.isInteger(level)?Math.min(ADAPTIVE_LEVELS.length-1,Math.max(0,level)):0;this.floor=0;this.calm=0;this.severe=0;this.probeAt=null;this.changes=0;this.history=[];this.windows={down:0,calm:0,neutral:0,calmBlockedBySlow:0,forgiven:0,displayCap:0};this.lastWindow=null;this.previous=0;this.cap=1;this.pinRun=0;this.origin=this.level;this.reset();
+  this.enabled=enabled;this.now=now;this.perMap=perMap!==false;this.mapId=null;this.mapLevels=new Map();this.level=enabled&&Number.isInteger(level)?Math.min(ADAPTIVE_LEVELS.length-1,Math.max(0,level)):0;this.floor=0;this.calm=0;this.severe=0;this.probeAt=null;this.changes=0;this.history=[];this.windows={down:0,calm:0,neutral:0,calmBlockedBySlow:0,forgiven:0,displayCap:0};this.lastWindow=null;this.previous=0;this.cap=1;this.pinRun=0;this.origin=this.level;this.emergencyBaselineMs=null;this.noGainWindows=0;this.emergencyBlockedUntil=-Infinity;this.reset();
  }
  get settings(){return ADAPTIVE_LEVELS[this.level];}
  reset(){this.sum=0;this.count=0;this.slow=0;this.forgiven=0;this.elapsed=0;this.previous=0;this.pin=0;this.work=0;this.worked=0;}
+ // Remember each map's own steady level so a heavy area (e.g. village or combat
+ // spike) does not pin lighter maps at emergency levels after travel.
+ enter(mapId){
+  if(!this.enabled||!this.perMap||!mapId)return null;
+  if(this.mapId===null){this.mapId=mapId;return null;}
+  if(this.mapId===mapId)return null;
+  this.mapLevels.set(this.mapId,{level:this.level,floor:this.floor});
+  this.mapId=mapId;
+  const saved=this.mapLevels.get(mapId);
+  const next=saved?Math.min(ADAPTIVE_NORMAL_LAST,saved.level):0;
+  this.floor=saved?Math.min(ADAPTIVE_NORMAL_LAST,saved.floor):0;
+  this.reset();this.calm=0;this.severe=0;this.probeAt=null;this.pinRun=0;this.origin=next;
+  this.emergencyBaselineMs=null;this.noGainWindows=0;this.emergencyBlockedUntil=-Infinity;
+  if(next===this.level)return null;
+  const from=this.level;this.level=next;this.changes++;
+  this.history.push({atMs:Math.round(this.now()),from,to:next,reason:'map-change',averageMs:0,slowShare:0,forgiven:0,targetMs:0,floor:this.floor});
+  if(this.history.length>HISTORY)this.history.shift();
+  return this.settings;
+ }
  // intervalMs: real time since the previous frame. targetMs: the frame cap.
  // workMs (optional): how long the last frame's own work took; without it a display cap is never concluded.
+ // skipSample: drop a single perturbed frame (e.g. periodic drawCpu hook) without resetting the 2 s window.
  // Returns the new settings when the level changes, otherwise null.
- sample(intervalMs,{active=true,targetMs=1000/60,workMs}={}){
+ sample(intervalMs,{active=true,skipSample=false,targetMs=1000/60,workMs}={}){
   if(!this.enabled)return null;
+  if(skipSample){this.previous=0;return null;}
   // Loading, pauses and hitches longer than 1/4 s say nothing about steady cost.
   if(!active||!(intervalMs>0)||intervalMs>250){this.reset();return null;}
   const slotMs=targetMs;targetMs=slotMs*this.cap;
@@ -105,31 +126,54 @@ export class AdaptivePerformance {
    }
   }else this.pinRun=0;
   const downAverage=this.cap>1?CAPPED_DOWN_AVERAGE:DOWN_AVERAGE,downSlow=this.cap>1?CAPPED_DOWN_SLOW:DOWN_SLOW;
+  const emergency=!!this.settings.emergency;
+  // Emergency levels recover below 1.2x target (~50 fps on 60 Hz). Keeping the
+  // ordinary 1.1x down-branch in front previously trapped 18.4-19.9 ms windows
+  // and prevented ever reaching recovery (2026-12-08 iPhone 20-min record).
+  const effectiveDownAverage=emergency?Math.max(downAverage,1.2):downAverage;
+  const effectiveDownSlow=emergency?Math.max(downSlow,.35):downSlow;
   // Window verdicts for the diagnostics (2026-11-27: the S23 record could not tell which condition held the level).
-  const verdict=average>targetMs*downAverage||slowShare>downSlow?'down':average<targetMs*1.04&&slowShare<.05?'calm':'neutral';this.windows[verdict]++;this.windows.forgiven+=forgiven;if(verdict==='neutral'&&average<targetMs*1.04)this.windows.calmBlockedBySlow++;
+  const verdict=average>targetMs*effectiveDownAverage||slowShare>effectiveDownSlow?'down':average<targetMs*1.04&&slowShare<.05?'calm':'neutral';this.windows[verdict]++;this.windows.forgiven+=forgiven;if(verdict==='neutral'&&average<targetMs*1.04)this.windows.calmBlockedBySlow++;
   this.lastWindow={averageMs:Math.round(average*100)/100,slowShare:Math.round(slowShare*1000)/1000,forgiven,verdict};
   if(average>targetMs*1.5)this.severe+=window;else this.severe=0;
-  if(average>targetMs*downAverage||slowShare>downSlow){
-   this.calm=0;
-   if(this.level<ADAPTIVE_NORMAL_LAST||(this.level<ADAPTIVE_LEVELS.length-1&&this.severe>=SEVERE_MS)){
-    // Dropping right after a step up: that lighter level is the real limit.
-    if(this.probeAt!==null&&this.now()-this.probeAt<PROBE_MS)this.floor=this.level+1;
-    next=this.level+1;reason=this.level>=ADAPTIVE_NORMAL_LAST?'severe':average>targetMs*downAverage?'average':'slow';
-    if(this.level>=ADAPTIVE_NORMAL_LAST)this.severe=0;
+  const emergencyBlocked=this.now()<this.emergencyBlockedUntil;
+  if(this.level===ADAPTIVE_LEVELS.length-1&&workFits&&this.emergencyBaselineMs>0&&average>this.emergencyBaselineMs*.92){
+   this.noGainWindows++;
+   if(this.noGainWindows>=3){
+    // Deepest emergency reduction (shadows off / 2x MSAA) cut frame time by <8% while
+    // frame work still fits a slot: restore real-time shadows instead of trading them for nothing.
+    this.floor=Math.min(this.floor,ADAPTIVE_NORMAL_LAST);
+    next=ADAPTIVE_NORMAL_LAST;this.calm=0;this.severe=0;this.probeAt=null;this.noGainWindows=0;this.emergencyBaselineMs=null;
+    this.emergencyBlockedUntil=this.now()+60000;
+    reason='no-gain';
    }
-   this.probeAt=null;
-  }else if(average<targetMs*1.04&&slowShare<.05){
-   this.calm+=window;
-   if(this.calm>=CALM_MS&&this.level>this.floor){next=this.level-1;this.calm=0;this.probeAt=this.now();reason='calm';}
-  }else if(this.settings.emergency&&average<targetMs*1.2){
-   // Leaving a sustained-slowdown level only needs the device back near target.
-   this.calm+=window;
-   if(this.calm>=CALM_MS&&this.level>this.floor){next=this.level-1;this.calm=0;this.probeAt=this.now();reason='recovered';}
-  }else this.calm=0;
+  }else if(this.level===ADAPTIVE_LEVELS.length-1)this.noGainWindows=0;
+  if(reason===null){
+   if(average>targetMs*effectiveDownAverage||slowShare>effectiveDownSlow){
+    this.calm=0;
+    const canEmergency=!emergencyBlocked&&this.level<ADAPTIVE_LEVELS.length-1&&this.severe>=SEVERE_MS;
+    if(this.level<ADAPTIVE_NORMAL_LAST||canEmergency){
+     // Dropping right after a step up: that lighter level is the real limit.
+     if(this.probeAt!==null&&this.now()-this.probeAt<PROBE_MS)this.floor=this.level+1;
+     if(this.level===ADAPTIVE_NORMAL_LAST)this.emergencyBaselineMs=average;
+     next=this.level+1;reason=this.level>=ADAPTIVE_NORMAL_LAST?'severe':average>targetMs*effectiveDownAverage?'average':'slow';
+     if(this.level>=ADAPTIVE_NORMAL_LAST){this.severe=0;this.noGainWindows=0;}
+    }
+    this.probeAt=null;
+   }else if(average<targetMs*1.04&&slowShare<.05){
+    this.calm+=window;
+    if(this.calm>=CALM_MS&&this.level>this.floor){next=this.level-1;this.calm=0;this.probeAt=this.now();reason='calm';}
+   }else if(emergency&&average<targetMs*1.2){
+    // Leaving a sustained-slowdown level only needs the device back near target.
+    this.calm+=window;
+    if(this.calm>=CALM_MS&&this.level>this.floor){next=this.level-1;this.calm=0;this.probeAt=this.now();reason='recovered';}
+   }else this.calm=0;
+  }
   if(next===this.level)return null;
+  if(next<=ADAPTIVE_NORMAL_LAST){this.emergencyBaselineMs=null;this.noGainWindows=0;}
   this.history.push({atMs:Math.round(this.now()),from:this.level,to:next,reason,averageMs:Math.round(average*100)/100,slowShare:Math.round(slowShare*1000)/1000,forgiven,targetMs:Math.round(targetMs*100)/100,floor:this.floor});
   if(this.history.length>HISTORY)this.history.shift();
   this.level=next;this.changes++;return this.settings;
  }
- inspect(){return {enabled:this.enabled,level:this.level,floor:this.floor,changes:this.changes,displayCapSlots:this.cap,history:this.history.map(entry=>({...entry})),windows:{...this.windows},lastWindow:this.lastWindow&&{...this.lastWindow},...this.settings};}
+ inspect(){return {enabled:this.enabled,perMap:this.perMap,mapId:this.mapId,mapLevels:Object.fromEntries([...this.mapLevels].map(([id,s])=>[id,s.level])),level:this.level,floor:this.floor,changes:this.changes,displayCapSlots:this.cap,history:this.history.map(entry=>({...entry})),windows:{...this.windows},lastWindow:this.lastWindow&&{...this.lastWindow},...this.settings};}
 }

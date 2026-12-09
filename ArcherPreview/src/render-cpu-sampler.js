@@ -47,7 +47,7 @@ function nameShaderOwners(scene,owed){
 // Nested groups must never be added together.
 export class RenderCpuSampler {
  constructor(scene,{now=()=>performance.now(),intervalMs=1000,staleMs=2500}={}){
-  Object.assign(this,{scene,now,intervalMs,staleMs});this.engine=scene.getEngine();this.active=false;this.disposed=false;this.next=0;this.sequence=0;this.latest=null;this.slowSamples=[];this.pending=null;this.hooks=[];this.owed=[];this.requested=null;this.eventAfter=0;
+  Object.assign(this,{scene,now,intervalMs,staleMs});this.engine=scene.getEngine();this.active=false;this.disposed=false;this.next=0;this.sequence=0;this.latest=null;this.slowSamples=[];this.pending=null;this.hooks=[];this.owed=[];this.requested=null;this.eventAfter=0;this.lastSampledFrameId=-1;
   this.before=scene.onBeforeRenderObservable.add(()=>this.begin());
   this.after=scene.onAfterRenderObservable.add(()=>this.end());
   // A failed render may not reach onAfterRender; do not retain wrapped methods.
@@ -57,7 +57,8 @@ export class RenderCpuSampler {
  }
  setActive(active){const next=Boolean(active)&&!this.disposed;if(this.active===next)return;this.active=next;if(!this.active){this.cancel();this.requested=null;}else this.next=0;}
  setContinuous(enabled){this.continuous=enabled===true;if(!this.continuous&&!this.pending)this.restore();}
- reset(){this.cancel();this.latest=null;this.slowSamples=[];this.next=0;this.requested=null;this.eventAfter=0;}
+ reset(){this.cancel();this.latest=null;this.slowSamples=[];this.next=0;this.requested=null;this.eventAfter=0;this.lastSampledFrameId=-1;}
+ wasSampled(frameId){return frameId!==undefined&&frameId!==null&&frameId===this.lastSampledFrameId;}
  requestCapture(reason){
   if(!this.active||this.disposed||this.contextLost)return false;
   // One coalesced request, never a queue. Event probes are opt-in just like
@@ -78,7 +79,9 @@ export class RenderCpuSampler {
   if(!this.continuous&&started<this.next&&!eventReady)return;
   const reason=this.continuous?'continuous':this.requested??'periodic';if(this.requested!==null)this.eventAfter=started+250;
   this.requested=null;this.next=started+this.intervalMs;
-  const pending=this.pending={sampleId:++this.sequence,sceneFrameId:this.scene.getFrameId(),startedAtMs:started,reason,effectChanges:0,groups:{},slowCalls:[]};
+  const frameId=this.scene.getFrameId();
+  this.lastSampledFrameId=frameId;
+  const pending=this.pending={sampleId:++this.sequence,sceneFrameId:frameId,startedAtMs:started,reason,effectChanges:0,groups:{},slowCalls:[]};
   try{
    const probes=[...Object.entries(methods).map(([group,names])=>[this.engine,group,names]),[this.scene,'candidateSelection',['getActiveMeshCandidates']]];
    for(const [,group]of probes)pending.groups[group]={calls:0,ms:0};

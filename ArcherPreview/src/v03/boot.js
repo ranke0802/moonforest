@@ -1076,6 +1076,8 @@ export function setupV03(api){
   },
   // The black title before its reveal: nothing of the world is on screen (the frame guard does not sample it).
   get covered(){return state.screen==='boot'||state.screen==='title'&&!state.revealed;},
+  // Scripted cutscenes and dialogue boxes carry non-representative camera/UI costs; the frame guard pauses sampling.
+  get staged(){return !!(story.sceneActive||story.cutActive||story.dialogueOpen);},
   get stageHidden(){return (state.screen==='opening'||state.screen==='resume')&&opening.covering;},
   // The simulation is frozen while the prologue covers the stage.
   // Dialogue no longer stops the world (2026-11-20, user: the player and the NPC

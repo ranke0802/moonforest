@@ -1,5 +1,10 @@
 # 0.3 변경 기록
 
+## 2026-12-09 11시 15분 · 프레임 가드 영구 Lv 6 고착 해소 & 지도별 단계 기억 (단위 C, Neon)
+- **비상 단계 복귀 분기 교정(`adaptive-performance.js`)**: Lv 5~6 비상 단계에서는 하향 기준을 `1.2×` 타겟(50fps 미만)으로 높여 `18.4~19.9ms` 구간이 기존 `1.1×` 하향 분기에 가로막혀 영구 고착되던 문제 해소.
+- **컷씬·대화·1Hz `drawCpu` 스파이크 제외(`v03/boot.js`, `render-cpu-sampler.js`, `scene-diagnostics.js`, `main.js`)**: `world.v03.staged`(스토리 컷씬·보스 컷씬·대화창) 동안 가드 샘플링 중지, `RenderCpuSampler.wasSampled(frameId)`로 1초 1회 `drawCpu` 훅 프레임만 2초 창 리셋 없이 건너뜀(`skipSample`).
+- **효과 없는 하향(`no-gain`) 복원 & 지도별 단계 기억(`adaptive-performance.js`, `main.js`)**: 최하단 Lv 6에서 `workFits` 상태인데 비상 진입 전(Lv 4) 대비 프레임 시간 개선이 8% 미만인 창이 3회(6초) 지속되면 `no-gain`으로 Lv 4(실시간 그림자 ON)를 복원(60초 재진입 쿨다운). `enter(mapId)`로 지도별 단계 기억(첫 진입 지도는 Lv 0, 재진입은 비상 상한 Lv 4 이하 복원, `?guardmap=0`으로 비활성화 가능). S23 11-27 재생 테스트 3/3 불변 통과.
+
 ## 2026-12-09 11시 11분 · iOS PWA 콜드 기동 334px 보강 & 캐시 조기 폴백 방지·세션 TTL 공유 (단위 B, Neon)
 - **iOS Standalone PWA 콜드 기동 334px(−59pt) 잔류 해소(`v03/game-viewport.js`)**: 가로 화면에서 `visualViewport.height`가 기기 단변(`Math.min(screen.width, screen.height)`)보다 20px 초과 축소되면(입력 포커스 제외) `shortLandscape`로 판정해 `334px`을 `--v03-vh`에 잠그지 않고 즉시 `viewport` 메타 재기록을 수행. 초기 기동 직후에도 120/350/700/1500ms 재측정 프로브를 돌려 `resize` 없이도 WebKit 정착 높이(`393px`)를 회복.
 - **캐시 1~2배치 조기 폴백 방지 & 세션 공유 120초 TTL 검증 캐시(`resource-downloads.js`, `v03/next-map-prefetch.js`)**: 콜드 오픈 첫 1~2배치(24 URL 미만)에서는 추정치가 이전 풀스캔의 2.5배를 넘거나 타임아웃일 때만 조기 폴백하고 3배치 이후 1.0배 기준 적용. `verifiedUrls`를 `WeakMap(cacheStorage)`로 공유하고 번들 추출·대용량 프로브·`next-map-prefetch`(120초 TTL)까지 연결하되, 재사용 히트는 TTL을 무한 연장하지 않아 만료 후 캐시 축출(eviction)을 정상 감지.

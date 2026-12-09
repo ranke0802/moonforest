@@ -104,6 +104,7 @@ export class SceneDiagnostics {
   setActive(active){this.active=Boolean(active);this.gpu?.setActive(this.active);this.cpu?.setActive(this.active);}
   setContinuous(enabled){this.continuous=enabled===true;this.cpu?.setContinuous(this.continuous);}
   requestDrawCpuCapture(reason){return this.cpu?.requestCapture(reason)??false;}
+  wasDrawCpuSampled(frameId){return !!this.cpu?.wasSampled(frameId);}
   resetGpu(){this.gpu?.reset(this.active?'pending':'paused');this.cpu?.reset();this.textureUploads=[];}
   sample(){const i=this.instrumentation;if(!i)return {};
     this.result.drawCalls=i.drawCallsCounter.current;this.result.sceneMs=i.frameTimeCounter.current;this.result.animationMs=i.animationsTimeCounter.current;

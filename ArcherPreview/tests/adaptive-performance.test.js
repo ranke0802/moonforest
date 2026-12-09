@@ -138,3 +138,64 @@ test('heavy work on the way down does not change which level comes back; under t
  for(let t=0;t<12000;t+=33.33){clock+=33.33;later.sample(33.33,{workMs:8});}
  assert.equal(later.inspect().displayCapSlots,2);assert.equal(later.level,2);
 });
+
+// ---- 2026-12-09 R6 frame guard fixes (permanent Lv 6 pin on iPhone 20-min record) ----
+test('emergency levels recover at 50-54 fps (18.5-19.5 ms), skipSample drops periodic drawCpu spikes without resetting the window',()=>{
+ let clock=0;const guard=new AdaptivePerformance({now:()=>clock,level:ADAPTIVE_LEVELS.length-1});
+ // 19 ms (~52.6 fps) is >1.1x target (18.33 ms) but <1.2x target (20 ms): must recover from Lv 6 -> Lv 5 -> Lv 4.
+ for(let i=0;i<12;i++){run(guard,19,2);clock+=2000;}
+ assert.equal(guard.level,ADAPTIVE_NORMAL_LAST+1,'52.6 fps leaves Lv 6 instead of getting trapped by 1.1x down branch');
+ assert.equal(guard.inspect().history.at(-1).reason,'recovered');
+ for(let i=0;i<12;i++){run(guard,19,2);clock+=2000;}
+ assert.equal(guard.level,ADAPTIVE_NORMAL_LAST,'and leaves Lv 5 back to real-time shadows + 4x MSAA');
+
+ // Periodic 1-per-second 32 ms drawCpu hook frames skipped via skipSample keep a healthy 60 fps session at Lv 0 and allow step-ups.
+ const clean=new AdaptivePerformance({now:()=>clock,level:2});
+ for(let i=0;i<1500;i++){
+  const hooked=i%60===30;
+  clock+=hooked?32:16.7;
+  clean.sample(hooked?32:16.7,{skipSample:hooked,workMs:hooked?28:6});
+ }
+ assert.equal(clean.level,1,'skipSample prevents 1 Hz drawCpu spikes from resetting the 2 s window or blocking calm recovery');
+});
+
+test('no-gain emergency reduction restores Lv 4 when shadows-off fails to cut frame time by 8% while work fits a slot',()=>{
+ let clock=0;const guard=new AdaptivePerformance({now:()=>clock,level:ADAPTIVE_NORMAL_LAST});
+ // Varied 24-42 ms frames (outside the 28-38 ms 30 Hz pin band) with light frame work (12 ms < 16.67 ms) drive Lv 4 -> 5 -> 6.
+ const pattern=[24,42,26,40,27,39];let idx=0;
+ const step=(seconds,scale=1)=>{for(let t=0;t<seconds*1000;){const ms=pattern[idx++%pattern.length]*scale;t+=ms;clock+=ms;guard.sample(ms,{workMs:12});}};
+ step(11);assert.equal(guard.level,ADAPTIVE_NORMAL_LAST+1);
+ step(11);assert.equal(guard.level,ADAPTIVE_LEVELS.length-1);
+ // Lv 6 barely improves frame time (3% faster -> <8% gain): 3 windows (6 s) later, restore Lv 4 with shadows on.
+ step(7,.97);
+ assert.equal(guard.level,ADAPTIVE_NORMAL_LAST,'restores real-time shadows when Lv 6 gave <8% gain');
+ assert.equal(guard.inspect().history.at(-1).reason,'no-gain');
+ assert.equal(guard.settings.shadows,true);
+ // Cooldown prevents immediate thrashing back to Lv 5/6.
+ step(15,.97);
+ assert.equal(guard.level,ADAPTIVE_NORMAL_LAST,'holds Lv 4 during no-gain cooldown');
+});
+
+test('per-map adaptive memory isolates emergency levels across travel and honors perMap=false (?guardmap=0)',()=>{
+ let clock=0;const guard=new AdaptivePerformance({now:()=>clock,level:0});
+ guard.enter('great-plains');
+ assert.equal(guard.level,0,'initial enter binds current map without altering startup level');
+ // Drive great-plains all the way to Lv 6.
+ guard.level=ADAPTIVE_LEVELS.length-1;guard.floor=5;
+ // Entering village for the first time starts clean at Lv 0 with shadows on.
+ const entered=guard.enter('village');
+ assert.ok(entered);assert.equal(guard.level,0);assert.equal(guard.floor,0);assert.equal(guard.settings.shadows,true);
+ assert.equal(guard.inspect().history.at(-1).reason,'map-change');
+ // Village settles at Lv 3.
+ guard.level=3;guard.floor=2;
+ // Returning to great-plains restores capped normal level (Lv 4, never emergency Lv 6).
+ guard.enter('great-plains');
+ assert.equal(guard.level,ADAPTIVE_NORMAL_LAST);assert.equal(guard.settings.shadows,true);
+ // Returning to village recalls its saved Lv 3.
+ guard.enter('village');
+ assert.equal(guard.level,3);assert.equal(guard.floor,2);
+ assert.deepEqual(guard.inspect().mapLevels,{'great-plains':ADAPTIVE_NORMAL_LAST,village:3});
+ // ?guardmap=0 disables per-map switching.
+ const shared=new AdaptivePerformance({now:()=>clock,level:ADAPTIVE_LEVELS.length-1,perMap:false});
+ shared.enter('great-plains');assert.equal(shared.enter('village'),null);assert.equal(shared.level,ADAPTIVE_LEVELS.length-1);
+});
