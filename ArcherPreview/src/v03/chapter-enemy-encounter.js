@@ -75,7 +75,11 @@ function makeSoleSampler(body,vertices){
 class ChapterEncounter extends BossEncounter {
   createBrain(durations){return new ChapterEnemyBrain(this.profile,durations,this.kind);}
   createAnimator(){return new CharacterAnimator(this.asset.animationGroups,this.config.animations,{bindingCacheSize:CHAPTER_BINDING_CACHE?Object.keys(this.config.animations).length:0});}
-  alignPose(){} // Fitted clips already include floor compensation at the hip.
+  alignPose(){
+    // Fitted clips already include floor compensation at the hip. Re-apply watch neck/head
+    // gaze after Babylon's animation pass so blending/late bindings never overwrite it.
+    if(this.brain&&!this.brain.engaged&&!this.brain.returning&&this.brain.hp>0&&!this.brain.stagger)this.applyWatchGazePose();
+  }
   motionSpec(){return this.brain.move;}
   attackRange(spec){return this.profile.reach*(spec?.reach??1);}
   attackDamage(event){return event?.damage??this.profile.damage;}
@@ -191,12 +195,18 @@ class ChapterEncounter extends BossEncounter {
         this.sightTimer=.1;
       }
       if(!b.engaged&&!b.returning){
-        const inCombatRange=b.hasSight&&Math.min(toHome,toPlayer)<=this.home.combatRadius;
+        const withinCombat=Math.min(toHome,toPlayer)<=this.home.combatRadius;
+        const inCombatRange=b.hasSight&&withinCombat;
         if(inCombatRange){
           const confirmTime=this.id?.startsWith?.('wave-')?0:WATCH_CONFIRM_SECONDS;
           this.watchConfirm=(this.watchConfirm??0)+Math.max(0,dt);
-          if(this.watchConfirm+1e-6>=confirmTime){b.engaged=true;this.watchConfirm=0;}
-        }else this.watchConfirm=0;
+          if(this.watchConfirm+1e-6>=confirmTime){
+            b.engaged=true;this.watchConfirm=0;
+            // Transition straight into combat readiness once confirmed inside combatRadius.
+            b.wait=Math.min(b.wait??.35,.15);
+            if(this.watchGaze)this.watchGaze.yaw=this.watchGaze.pitch=0;
+          }
+        }else this.watchConfirm=withinCombat?Math.max(0,(this.watchConfirm??0)-Math.max(0,dt)):0;
       }else this.watchConfirm=0;
       this.territoryState.phase=b.engaged?'combat':b.returning?'return':(inWatchZone&&b.hasSight?'watch':'ambient');
     }else this.territoryState.phase='ambient';
@@ -239,14 +249,14 @@ class ChapterEncounter extends BossEncounter {
   }
   restoreWatchGaze(){
     const g=this.watchGaze;if(!g||!g.applied)return;
-    if(g.neck?.rotationQuaternion)g.neck.rotationQuaternion.copyFrom(g.neckOrig);
-    if(g.head?.rotationQuaternion)g.head.rotationQuaternion.copyFrom(g.headOrig);
+    if(g.neck?.rotationQuaternion&&(!g.neckApplied||g.neck.rotationQuaternion.equalsWithEpsilon(g.neckApplied,1e-6)))g.neck.rotationQuaternion.copyFrom(g.neckOrig);
+    if(g.head?.rotationQuaternion&&(!g.headApplied||g.head.rotationQuaternion.equalsWithEpsilon(g.headApplied,1e-6)))g.head.rotationQuaternion.copyFrom(g.headOrig);
     g.applied=false;
   }
   applyWatchGaze(dt,player,watching){
     const neck=this.nodes?.Neck,head=this.nodes?.Head;
     if(!head?.rotationQuaternion||!head.parent)return;
-    const g=this.watchGaze??={neck,head,neckOrig:Quaternion.Identity(),headOrig:Quaternion.Identity(),yaw:0,pitch:0,applied:false,
+    const g=this.watchGaze??={neck,head,neckOrig:Quaternion.Identity(),headOrig:Quaternion.Identity(),neckApplied:Quaternion.Identity(),headApplied:Quaternion.Identity(),yaw:0,pitch:0,applied:false,
       delta:Quaternion.Identity(),world:Quaternion.Identity(),parent:Quaternion.Identity(),desired:Quaternion.Identity(),local:Quaternion.Identity(),right:new Vector3()};
     let wantYaw=0,wantPitch=0;
     if(watching&&player?.position){
@@ -261,6 +271,14 @@ class ChapterEncounter extends BossEncounter {
     const blend=1-Math.exp(-Math.max(0,dt)*6.5);
     g.yaw+=(wantYaw-g.yaw)*blend;g.pitch+=(wantPitch-g.pitch)*blend;
     if(Math.abs(g.yaw)<.005&&Math.abs(g.pitch)<.005){g.yaw=g.pitch=0;return;}
+    this.applyWatchGazePose();
+  }
+  applyWatchGazePose(){
+    const g=this.watchGaze;
+    if(!g||(Math.abs(g.yaw)<.005&&Math.abs(g.pitch)<.005))return;
+    const neck=g.neck,head=g.head;
+    if(!head?.rotationQuaternion||!head.parent)return;
+    if(g.applied)this.restoreWatchGaze();
     if(neck?.rotationQuaternion)g.neckOrig.copyFrom(neck.rotationQuaternion);
     g.headOrig.copyFrom(head.rotationQuaternion);
     const rotate=(node,axis,rad)=>{
@@ -276,10 +294,12 @@ class ChapterEncounter extends BossEncounter {
     if(neck?.rotationQuaternion){
       rotate(neck,UP,g.yaw*.38);rotate(neck,g.right,-g.pitch*.38);
       neck.computeWorldMatrix(true);
+      g.neckApplied.copyFrom(neck.rotationQuaternion);
     }
     rotate(head,UP,g.yaw*(neck?.rotationQuaternion?.62:1));
     rotate(head,g.right,-g.pitch*(neck?.rotationQuaternion?.62:1));
     head.computeWorldMatrix(true);
+    g.headApplied.copyFrom(head.rotationQuaternion);
     g.applied=true;
   }
   resetToHome(){
@@ -347,7 +367,11 @@ class ChapterEncounter extends BossEncounter {
     // Dormant, distant actors have no possible blade/actor contact. The
     // parent's render, navigation and culling continue to own their transforms.
     if(!this.brain.engaged&&!this.brain.returning&&distance(this.actor.position,player.position)>4&&
-       !this.gate.pending.length&&!sample?.radialAttack?.contains(this.actor.position,this.world.navigation))return 0;
+       !this.gate.pending.length&&!sample?.radialAttack?.contains(this.actor.position,this.world.navigation)){
+      // Preserve post-animation neck/head watch gaze across the full outer watch ring (4-13 m).
+      if(this.territoryState?.phase==='watch'||(this.watchGaze&&(Math.abs(this.watchGaze.yaw)>=.005||Math.abs(this.watchGaze.pitch)>=.005)))this.alignPose();
+      return 0;
+    }
     const stop=super.poseAndContacts(player,action,sample,shield);
     if(this.shotHit){
       this.shotHit=false;

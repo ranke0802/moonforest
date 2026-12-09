@@ -51,7 +51,7 @@ export class RegularBoarBrain extends WolfV02Brain{
  update(dt,distance,playerAlive=true){
   if(this.boarPreparation){
    const preparation=this.boarPreparation;dt=Number.isFinite(dt)?Math.max(0,dt):0;distance=Number.isFinite(distance)?Math.max(0,distance):Infinity;
-   if(!playerAlive||this.hp<=0||this.stagger>0||this.sightBlocked||distance>this.balance.detectRange){this.boarPreparation=null;if(this.hp>0&&this.mode==='idle')this.beginStalk();return super.update(dt,distance,playerAlive);}
+   if(!playerAlive||this.hp<=0||this.stagger>0||this.sightBlocked||(!this.territoryEngaged&&distance>this.balance.detectRange)){this.boarPreparation=null;if(this.hp>0&&this.mode==='idle')this.beginStalk();return super.update(dt,distance,playerAlive);}
    // This non-attacking pause uses game dt; attack-speed settings and the
    // encounter's observation/yaw shortcut cannot shorten the visible signal.
    this.lastDistance=distance;this.phase=this.hp<=this.maxHp*.5?2:1;this.combatClock+=dt;this.flash=Math.max(0,this.flash-dt);
@@ -64,7 +64,7 @@ export class RegularBoarBrain extends WolfV02Brain{
    }
    return {events:[],speed:0};
   }
-  if(this.boarObserving&&this.mode==='idle'&&this.behavior==='observe'&&this.hp>0&&playerAlive&&distance<=this.balance.detectRange&&this.observation<=Math.max(0,dt)){
+  if(this.boarObserving&&this.mode==='idle'&&this.behavior==='observe'&&this.hp>0&&playerAlive&&(this.territoryEngaged||distance<=this.balance.detectRange)&&this.observation<=Math.max(0,dt)){
    this.boarObserving=false;this.observation=0;this.boutObserved=true;this.behavior='position';this.plannedId=this.stalkPlannedId=this.chooseAction(distance);
   }
   const result=super.update(dt,distance,playerAlive);

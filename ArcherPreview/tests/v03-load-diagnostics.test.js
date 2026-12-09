@@ -66,7 +66,7 @@ test('H1: an unready BRDF LUT is reported at the materials step with brdf.intern
  const wait=error.modelWait;assert.equal(wait.step,'materials');assert.equal(wait.subStep,'ready');assert.ok(wait.stepMs>=0&&wait.totalMs>=wait.stepMs);
  assert.deepEqual(wait.loader,{views:4,viewsDone:4,images:0,imagesDone:0,textures:0,texturesReady:0});
  const m=wait.materials;assert.equal(m.pending,1);assert.deepEqual(m.brdf,{ready:false,internalReady:false,rgbd:true});
- assert.equal(m.subMeshes[0].material,'ShellBakedColor');assert.equal(m.subMeshes[0].class,'PBRMaterial');assert.deepEqual(m.subMeshes[0].plugins,['MoonforestVillageToon','MoonforestTreeCoverage']);
+ assert.equal(m.subMeshes[0].material,'ShellBakedColor');assert.equal(m.subMeshes[0].class,'PBRMaterial');assert.deepEqual(m.subMeshes[0].plugins,['MoonforestVillageToon']);
  assert.equal(m.subMeshes[0].effect,false,'PBR stops before creating an effect');assert.equal(m.parallelCompile,false);
  assert.equal(error.mapMaterialWait,undefined,'folded into modelWait');
  // (c) primitives only, survives the downloadable record unchanged
@@ -118,7 +118,7 @@ test('H3: a decode that never answers is reported in the container step with loa
 });
 
 test('outline wait: an ink ShaderMaterial whose sampler never readies is reported at the outlines step',async t=>{
- const {world}=plains(t);
+ const {world}=plains(t);world.cave=true;
  const result=await load(world,approachContainer({prepare:scene=>{for(const texture of scene.textures)if(texture.name==='cave-fog-inactive-sampler')texture.getInternalTexture().isReady=false;}}));
  assert.equal(result.state,'rejected');const wait=result.e.modelWait;
  assert.equal(wait.step,'outlines');assert.equal(wait.materials.subMeshes[0].class,'ShaderMaterial');assert.match(wait.materials.subMeshes[0].material,/^village-ink/);

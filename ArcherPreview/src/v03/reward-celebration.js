@@ -16,13 +16,18 @@ export const LEVEL_SECONDS=2.8, REWARD_SECONDS=2.6, MERGE_SECONDS=.9;
 // fall (bossLoot(), from town-treasure.js: straight into the bag) rides with it. Loot without a reward
 // (a clear already settled) shows alone after BOSS_LOOT_WAIT free seconds. A level-up waits for it.
 export const BOSS_SECONDS=5.6, BOSS_LOOT_WAIT=3;
+export const SPECIAL_ACCEPT_SECONDS=3.8, SPECIAL_DONE_SECONDS=4.8;
 
 const merge=(into,event)=>{
  into.level=Math.max(into.level,event.level);into.points+=event.points??0;
  into.ratio=event.ratio??into.ratio;into.cap=event.cap??into.cap;into.hp=(into.hp??0)+(event.hp??0);into.attack=(into.attack??0)+(event.attack??0);return into;
 };
 const copy=event=>({level:event.level,points:event.points??0,cap:event.cap??20,ratio:event.ratio??0,fromRatio:event.fromRatio??0,hp:event.hp??0,attack:event.attack??0});
-const addReward=(into,r)=>{into.gold+=r.gold??0;into.xp+=r.xp??0;into.potions+=r.potions??0;into.armor=r.armor??into.armor;return into;};
+const addReward=(into,r)=>{
+ into.gold+=r.gold??0;into.xp+=r.xp??0;into.potions+=r.potions??0;into.armor=r.armor??into.armor;
+ if(r.items){into.items??={};for(const id in r.items)if(r.items[id]>0)into.items[id]=(into.items[id]??0)+r.items[id];}
+ return into;
+};
 
 export function createRewardCelebration({doc,mount,reduced=reducedMotion,playCue=()=>false,createFx=createLevelUpFx,createHud=createRewardHud}){
  const hud=createHud({doc,mount});
@@ -30,6 +35,7 @@ export function createRewardCelebration({doc,mount,reduced=reducedMotion,playCue
  let pending=null,current=null,age=0;
  let pendingReward=null,rewardAge=-1;
  let pendingBoss=null,bossLoot=null,bossAge=-1,lootWait=0;
+ let pendingSpecial=null,specialAge=-1,specialDuration=SPECIAL_ACCEPT_SECONDS;
  function bindScene(scene,player){
   if(scene!==fxScene||fx&&scene?.isDisposed){
    fx?.dispose();fx=null;fxScene=scene??null;
@@ -47,9 +53,18 @@ export function createRewardCelebration({doc,mount,reduced=reducedMotion,playCue
  }
  function endReward(){rewardAge=-1;hud.hideReward();}
  function endBoss(){bossAge=-1;hud.hideBoss();}
+ function endSpecial(){specialAge=-1;hud.hideBoss();}
  function startBoss(){
   const summary=pendingBoss;summary.items=bossLoot;pendingBoss=null;bossLoot=null;lootWait=0;
   if(hud.showBoss(summary)){bossAge=0;playCue('boss:clear');}
+ }
+ function startSpecial(){
+  const summary=pendingSpecial;pendingSpecial=null;
+  if(hud.showSpecial?.(summary)){
+   specialDuration=summary.kind==='done'?SPECIAL_DONE_SECONDS:SPECIAL_ACCEPT_SECONDS;
+   specialAge=0;
+   if(summary.kind==='done')playCue('boss:clear');
+  }
  }
  function startReward(){
   const summary=pendingReward;pendingReward=null;
@@ -68,6 +83,11 @@ export function createRewardCelebration({doc,mount,reduced=reducedMotion,playCue
   reward(summary){
    if(disposed||!summary)return false;
    if(summary.boss){pendingBoss=addReward(pendingBoss??{gold:0,xp:0,potions:0,armor:null,boss:summary.boss,items:null},summary);return true;}
+   if(summary.special){
+    const spec=summary.special;
+    pendingSpecial=addReward({gold:0,xp:0,potions:0,armor:null,items:null,kind:spec.kind==='done'?'done':'accept',title:spec.title??'',subtitle:spec.subtitle??''},summary);
+    return true;
+   }
    pendingReward=addReward(pendingReward??{gold:0,xp:0,potions:0,armor:null},summary);
    return true;
   },
@@ -83,15 +103,19 @@ export function createRewardCelebration({doc,mount,reduced=reducedMotion,playCue
   update(dt,state){
    if(disposed)return;
    bindScene(state.scene,state.player);
-   if(state.mapId!==mapId){mapId=state.mapId;if(current)endLevel();if(rewardAge>=0)endReward();if(bossAge>=0)endBoss();}
-   if(!current&&!pending&&rewardAge<0&&!pendingReward&&bossAge<0&&!pendingBoss&&!bossLoot)return;
+   if(state.mapId!==mapId){mapId=state.mapId;if(current)endLevel();if(rewardAge>=0)endReward();if(bossAge>=0)endBoss();if(specialAge>=0)endSpecial();}
+   if(!current&&!pending&&rewardAge<0&&!pendingReward&&bossAge<0&&!pendingBoss&&!bossLoot&&specialAge<0&&!pendingSpecial)return;
    const free=state.allowed();
    if(bossAge>=0){
     bossAge+=dt;hud.tick(dt);
     if(!free||bossAge>=BOSS_SECONDS)endBoss();
+   }else if(specialAge>=0){
+    specialAge+=dt;hud.tick(dt);
+    if(!free||specialAge>=specialDuration)endSpecial();
    }else if(pendingBoss){if(free)startBoss();}
+   else if(pendingSpecial){if(free)startSpecial();}
    else if(bossLoot&&free&&(lootWait+=dt)>=BOSS_LOOT_WAIT)pendingBoss={gold:0,xp:0,potions:0,armor:null,boss:'elena',items:null};
-   const bossTurn=bossAge>=0||!!pendingBoss||!!bossLoot;
+   const bossTurn=bossAge>=0||specialAge>=0||!!pendingBoss||!!pendingSpecial||!!bossLoot;
    if(current){
     age+=dt;fx?.tick();
     if(!free||age>=LEVEL_SECONDS)endLevel();
@@ -99,14 +123,14 @@ export function createRewardCelebration({doc,mount,reduced=reducedMotion,playCue
    // banner takes the lane for its seconds once it starts (2026-11-29, U13).
    }else if(pending&&free&&!bossTurn&&state.bannerFree?.()!==false){startLevel();state.onLevelBanner?.(LEVEL_SECONDS);}
    if(rewardAge>=0){
-    rewardAge+=dt;if(bossAge<0)hud.tick(dt);
+    rewardAge+=dt;if(bossAge<0&&specialAge<0)hud.tick(dt);
     if(!free||rewardAge>=REWARD_SECONDS)endReward();
-   }else if(pendingReward&&free)startReward();
+   }else if(pendingReward&&free&&!bossTurn)startReward();
   },
-  get active(){return !!current||rewardAge>=0||bossAge>=0;},
-  get waiting(){return !!pending||!!pendingReward||!!pendingBoss||!!bossLoot;},
-  inspect(){return {level:current?{...current,age}:null,pending:pending?{...pending}:null,reward:rewardAge>=0,pendingReward:!!pendingReward,boss:bossAge>=0?+bossAge.toFixed(2):null,pendingBoss:!!pendingBoss,bossLoot:bossLoot?{...bossLoot}:null,fx:fx?.inspect()??null};},
-  clear(){pending=null;pendingReward=null;pendingBoss=null;bossLoot=null;lootWait=0;if(current)endLevel();if(rewardAge>=0)endReward();if(bossAge>=0)endBoss();},
-  dispose(){if(disposed)return;disposed=true;pending=null;pendingReward=null;pendingBoss=null;bossLoot=null;fx?.dispose();fx=null;fxScene=null;hud.dispose();},
+  get active(){return !!current||rewardAge>=0||bossAge>=0||specialAge>=0;},
+  get waiting(){return !!pending||!!pendingReward||!!pendingBoss||!!pendingSpecial||!!bossLoot;},
+  inspect(){return {level:current?{...current,age}:null,pending:pending?{...pending}:null,reward:rewardAge>=0,pendingReward:!!pendingReward,boss:bossAge>=0?+bossAge.toFixed(2):null,pendingBoss:!!pendingBoss,special:specialAge>=0?+specialAge.toFixed(2):null,pendingSpecial:!!pendingSpecial,bossLoot:bossLoot?{...bossLoot}:null,fx:fx?.inspect()??null};},
+  clear(){pending=null;pendingReward=null;pendingBoss=null;pendingSpecial=null;bossLoot=null;lootWait=0;if(current)endLevel();if(rewardAge>=0)endReward();if(bossAge>=0)endBoss();if(specialAge>=0)endSpecial();},
+  dispose(){if(disposed)return;disposed=true;pending=null;pendingReward=null;pendingBoss=null;pendingSpecial=null;bossLoot=null;fx?.dispose();fx=null;fxScene=null;hud.dispose();},
  };
 }

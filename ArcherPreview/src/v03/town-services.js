@@ -164,7 +164,8 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
     const name=gearName(id,after.blessed,after.quality);
     if(after.hp===0){sound('ui_error');notify(t('shop.weaponBroken',{name}));}
     else if(after.max>0&&before!=null&&before/after.max>.2&&after.hp/after.max<=.2){
-     sound('ui_error');notify(name+' · '+t('char.durability',{hp:after.hp,max:after.max}));
+     // Weapon already surfaces low condition on the weapon HUD (data-low); warn via audio without a mid-fight toast.
+     sound('ui_error');
     }
    }
    return true;

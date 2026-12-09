@@ -19,7 +19,7 @@ export function selectVillageShadowCasters(records,player,touch,previous=new Set
     if(!(distance<range+(retained?3:0)))continue;
     const important=major.has(r.placement.kind)||_isCaveArch(r.placement.asset);
     if(majorOnly&&!important)continue;
-    if(!(important||distance<14+(retained?2:0)))continue;
+    if(!(important||distance<18+(retained?2:0)))continue;
     let slot=_pool[count];
     if(!slot){slot={r:null,important:false,rank:0};_pool[count]=slot;}
     slot.r=r;slot.important=important;slot.rank=distance-(retained?2:0);
@@ -60,6 +60,6 @@ export function villageShadowTarget(r,player,touch,budget=null){
   const az=minZ-pz,bz=pz-maxZ,dz=az>0?az:bz>0?bz:(az!==az||bz!==bz)?NaN:0;
   const distance=Math.sqrt(dx*dx+dz*dz);
   const important=major.has(r.placement.kind)||_isCaveArch(r.placement.asset);
-  const reach=important?range:14,band=important?8:4;
+  const reach=important?range:18,band=important?8:5;
   return Math.max(0,Math.min(1,(reach-distance)/band));
 }

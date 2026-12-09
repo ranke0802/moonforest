@@ -106,6 +106,7 @@ export default {
   'shop.target':'손볼 장비','shop.attack':'공격력 +{n}','shop.defense':'방어력 +{n}','shop.repair':'수리 · {cost} G','shop.repaired':'장비를 수리했습니다.','reward.xp':'경험치 +{n}','reward.levelUp':'레벨 {level} 달성 · 스킬 포인트를 확인하세요.',
   // Level-up banner (reward-hud.js, 2026-11-27).
   'boss.clear':'BOSS CLEAR','boss.kicker':'토벌 완료','boss.rewards':'획득 보상','boss.xp':'경험치','boss.gold':'골드',
+  'special.kicker':'특수 퀘스트','special.accept':'특수 퀘스트 수령','special.clear':'특수 퀘스트 완료','special.accepted':'특수 퀘스트 · {title}',
   'levelup.title':'LEVEL UP','levelup.level':'Lv {level}','levelup.points':'스킬 포인트 +{n}','levelup.max':'최고 레벨 달성','levelup.hint':'캐릭터 창에서 스킬을 올릴 수 있습니다.',
   'shop.weaponBroken':'{name} 파손: 마을 대장장이에게 수리할 때까지 공격력 보너스가 없습니다.','shop.temper':'장비 단련',
   'shop.forgeStock':'보유 단련 재료 · {items}','shop.forge':'단련 · {cost} G','shop.buy':'구매','shop.inBag':'가방에 {n}개',
@@ -116,8 +117,8 @@ export default {
   // Forge bench (2026-11-27): ring timing, four grades, result.
   'forge.strikeOf':'{n}/{total}번째 망치질','forge.threeRule':'세 번 쳐서 정합니다 · 실패·아쉬움이 하나라도 나오면 그 결과 · 대성공 2번 이상이면 대성공','item.withQuality':'{q} {name}','item.quality.legendary':'전설의','item.quality.excellent':'훌륭한','item.quality.sharp':'날카로운','item.quality.sturdy':'단단한','item.quality.plain':'평범한','item.quality.rough':'습작의','item.quality.botched':'엉망진창의','craft.title':'{name} 만들기','craft.rule':'다섯 번 쳐서 품질이 정해집니다 · 대성공이 많을수록 좋은 품질','craft.again':'하나 더 만들기','craft.qualityNote.legendary':'전설로 남을 솜씨입니다. 금빛 테두리가 붙습니다.','craft.qualityNote.excellent':'훌륭한 솜씨입니다. 붉은 테두리가 붙습니다.','craft.qualityNote.sharp':'잘 벼려졌습니다. 녹색 테두리가 붙습니다.','craft.qualityNote.plain':'평범하게 완성됐습니다.','craft.qualityNote.rough':'아직 서툰 솜씨입니다.','craft.qualityNote.botched':'엉망이 됐습니다. 그래도 쓸 수는 있습니다.','shop.repairGear':'장비 수리','shop.repairTitle':'대장장이 · 수리','shop.repairOne':'수리','shop.repairAll':'모두 수리','shop.repairedItem':'수리했습니다 · {name}','shop.repairedAll':'{n}개를 수리했습니다','shop.nothingToRepair':'고칠 장비가 없습니다.','shop.broken':'부서짐','pickup.wear':'+{n} 착용','pickup.worn':'착용함','forge.grade.perfect':'대성공','forge.grade.success':'성공','forge.grade.near':'아쉬움','forge.grade.failed':'실패','forge.tap':'원이 가운데로 모일 때 화면을 눌러 내리치세요','forge.speed':'파동 속도 {n}%','forge.temperNote':'+숫자는 단련을 시도한 횟수이고 +{maxLevel}까지 할 수 있습니다. 시도할 때마다 재료 1개를 씁니다. 오르는 수치와 줄어드는 최대 내구도(최소 {minDurability})는 판정에 따라 다릅니다.','forge.temperNoteShort':'+숫자는 단련 횟수(최대 +{maxLevel}) · 시도마다 재료 1개','forge.wearRange':'최대 내구도 −{min}~−{max}','forge.noWear':'최대 내구도 그대로','forge.ring':'검 위에서 커졌다 작아지는 판정 원','forge.maxDurability':'최대 내구도','forge.kept':'그대로',
   // Optional errands (2026-11-24).
-  'hud.errand':'선택 의뢰','hud.special':'특수 의뢰','errand.accepted':'선택 의뢰 · {title}','errand.done':'의뢰 완료','errand.received':'받음 · {items}',
-  'hud.tracking':'✦ 길잡이 안내 중','guide.tracking':({title})=>'길잡이 빛 → '+title,'hud.errandCount':'선택 의뢰 {n}','hud.questPage':'의뢰 {n}/{total}쪽',
+  'hud.errand':'선택 의뢰','hud.special':'특수 퀘스트','errand.accepted':'선택 의뢰 · {title}','errand.done':'의뢰 완료','errand.received':'받음 · {items}',
+  'hud.tracking':'✦ 길잡이 안내 중','guide.tracking':({title})=>'길잡이 빛 → '+title,'hud.errandCount':'선택 의뢰 {n}','hud.specialCount':'특수 퀘스트 {n}','hud.questPage':'의뢰 {n}/{total}쪽',
   'talk.menu.rest':'숙박','talk.menu.brew':'조제',
   'settings.playerTexture':'캐릭터 텍스처','settings.playerTexture2k':'2K (기본)','settings.playerTexture4k':'4K','settings.playerTexture4kOff':'4K (이 기기 미지원)','settings.playerTextureNote':'4K는 더 선명하고 내려받는 양이 늘어납니다. 바꾸면 다음 접속 때 적용됩니다.','settings.playerTextureNext':'바꾼 값은 다음 접속 때 적용됩니다.','settings.playerTextureNote4kOff':'이 기기는 4K 텍스처를 쓸 수 없어 2K를 씁니다.',
   'settings.playerTexture2kPlain':'2K','settings.playerTexture4kDefault':'4K (기본)',

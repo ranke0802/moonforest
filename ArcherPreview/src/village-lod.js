@@ -23,12 +23,19 @@ export function villageLodTier(coverage){
   return coverage>VILLAGE_LOD_COVERAGE.mid?0:coverage>VILLAGE_LOD_COVERAGE.far?1:2;
 }
 export function villageLodSources(config,touch,gameplayV03=false){
-  if(!config.geometryLod)return config.lods.filter(l=>!touch||l.level>0);
-  const levels=[touch?config.mobileNear:config.lods[0],config.lods[1],config.lods[2]];
-  // 0.3, every device (2026-12-04, user: nothing above 2048): the 2048 exterior phones already used.
-  if(gameplayV03&&config.approvedVillageExterior?.assetId==='village-approach'){
-    // Change both model dependencies and prefetch together, only for the reviewed shell.
-    return levels.map(level=>level.model===mobileExterior.sourceModel?{...level,...mobileExterior.level}:level);
+  let levels;
+  if(!config.geometryLod)levels=config.lods.filter(l=>!touch||l.level>0);
+  else{
+    levels=[touch?config.mobileNear:config.lods[0],config.lods[1],config.lods[2]];
+    // 0.3, every device (2026-12-04, user: nothing above 2048): the 2048 exterior phones already used.
+    if(gameplayV03&&config.approvedVillageExterior?.assetId==='village-approach'){
+      // Change both model dependencies and prefetch together, only for the reviewed shell.
+      levels=levels.map(level=>level.model===mobileExterior.sourceModel?{...level,...mobileExterior.level}:level);
+    }
+  }
+  const near=levels[0];
+  if(gameplayV03&&near?.triangles>0){
+    return levels.map((tier,idx)=>(idx>0&&tier?.triangles>near.triangles?{...near,level:tier.level}:tier));
   }
   return levels;
 }

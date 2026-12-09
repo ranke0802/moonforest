@@ -113,3 +113,20 @@ html[data-mf-motion="reduce"] .mf-pickup-notice .acquisition-row.is-fading{trans
 }
 html[data-mf-motion="reduce"] .v03-boss-rays,html[data-mf-motion="reduce"] .v03-boss-ring,html[data-mf-motion="reduce"] .v03-boss-streak{display:none}
 html[data-mf-motion="reduce"] .v03-boss-title,html[data-mf-motion="reduce"] .v03-boss-name,html[data-mf-motion="reduce"] .v03-boss-slot{animation-name:v03-reward-fade;animation-timing-function:ease-out}
+
+/* Special quest crimson banner (2026-12-09, user: boss-clear silhouette in crimson for accept & clear). */
+.v03-boss-band[data-tone="crimson"]{background:linear-gradient(180deg,transparent,#180408cc 20%,#24060ce8 50%,#180408cc 80%,transparent);animation-duration:4.8s}
+.v03-boss[data-tone="crimson"]{animation-duration:4.8s}
+.v03-boss[data-tone="crimson"] .v03-boss-rays{
+ background:radial-gradient(circle,#ffdbe0e6 0,#ff5c7499 14%,#c8163240 36%,transparent 62%),repeating-conic-gradient(from 4deg,#ff6a804d 0 4deg,transparent 4deg 18deg)}
+.v03-boss[data-tone="crimson"] .v03-boss-ring{border-color:#ff8a9c;box-shadow:0 0 22px #ff3352cc}
+.v03-boss[data-tone="crimson"] .v03-boss-streak{background:linear-gradient(90deg,transparent,#ff9aa8 30%,#fff0f2 50%,#ff9aa8 70%,transparent);box-shadow:0 0 14px #ff405c}
+.v03-boss[data-tone="crimson"] .v03-boss-kicker{color:#ffb3be}
+.v03-boss[data-tone="crimson"] .v03-boss-title{font-size:clamp(30px,8.2vmin,68px);color:#ffe0e4;-webkit-text-stroke:2px #3b0811;text-shadow:0 0 28px #ff2e4ce6,0 0 6px #ffe6ea,0 4px 0 #6e101f,0 7px 14px #000c}
+.v03-boss[data-tone="crimson"] .v03-boss-name{color:#fff0f2;text-shadow:0 0 14px #ff546ecc,0 2px 3px #000c}
+.v03-boss[data-tone="crimson"] .v03-boss-label{color:#f2b6c0;letter-spacing:.14em;margin-right:-.14em}
+.v03-boss[data-tone="crimson"] .v03-boss-cell{background:linear-gradient(180deg,#2a1016f7,#16070af5);border-color:#e86b7e;box-shadow:inset 0 0 0 1px #000a,0 0 14px #ff385866,0 4px 10px #0009}
+.v03-boss[data-tone="crimson"] .v03-boss-count{color:#ffd6dc}
+@media (max-height:500px){
+ .v03-boss[data-tone="crimson"] .v03-boss-title{font-size:clamp(26px,9vmin,44px)}
+}

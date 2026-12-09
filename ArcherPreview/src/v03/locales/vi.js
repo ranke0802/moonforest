@@ -110,6 +110,7 @@ export default {
   'shop.attack':'Tấn công +{n}','shop.defense':'Phòng thủ +{n}','shop.repair':'Sửa · {cost} G','shop.repaired':'Đã sửa trang bị.','reward.xp':'+{n} XP','reward.levelUp':'Đạt cấp {level} · Có điểm kỹ năng để phân bổ.',
   // Level-up banner (reward-hud.js, 2026-11-27).
   'boss.clear':'HẠ GỤC TRÙM','boss.kicker':'Đã chinh phạt','boss.rewards':'Phần thưởng nhận được','boss.xp':'Kinh nghiệm','boss.gold':'Vàng',
+  'special.kicker':'NHIỆM VỤ ĐẶC BIỆT','special.accept':'NHẬN NHIỆM VỤ ĐẶC BIỆT','special.clear':'HOÀN THÀNH NHIỆM VỤ ĐẶC BIỆT','special.accepted':'Nhiệm vụ đặc biệt · {title}',
   'levelup.title':'LÊN CẤP','levelup.level':'Cấp {level}','levelup.points':'Điểm kỹ năng +{n}','levelup.max':'Đã đạt cấp tối đa','levelup.hint':'Có thể nâng kỹ năng trong bảng nhân vật.',
   'shop.weaponBroken':'{name} đã hỏng: không có điểm cộng tấn công cho đến khi thợ rèn trong làng sửa.','shop.temper':'Rèn trang bị',
   'shop.forgeStock':'Nguyên liệu rèn đang có · {items}','shop.forge':'Rèn · {cost} G',
@@ -121,7 +122,7 @@ export default {
   'treasure.open':'Mở · Bậc {tier}',
   // Optional errands (2026-11-24).
   'hud.errand':'Việc nhờ','hud.special':'Nhiệm vụ đặc biệt','errand.accepted':'Việc nhờ · {title}','errand.done':'Hoàn thành việc nhờ','errand.received':'Đã nhận · {items}',
-  'hud.tracking':'✦ Đang dẫn đường','guide.tracking':({title})=>'Ánh dẫn đường → '+title,'hud.errandCount':'Việc nhờ {n}','hud.questPage':'Trang nhiệm vụ {n}/{total}',
+  'hud.tracking':'✦ Đang dẫn đường','guide.tracking':({title})=>'Ánh dẫn đường → '+title,'hud.errandCount':'Việc nhờ {n}','hud.specialCount':'Nhiệm vụ đặc biệt {n}','hud.questPage':'Trang nhiệm vụ {n}/{total}',
   'talk.menu.rest':'Nghỉ trọ','talk.menu.brew':'Pha chế',
   'settings.playerTexture':'Kết cấu nhân vật','settings.playerTexture2k':'2K (mặc định)','settings.playerTexture4k':'4K','settings.playerTexture4kOff':'4K (thiết bị không hỗ trợ)','settings.playerTextureNote':'4K sắc nét hơn nhưng phải tải nhiều hơn. Thay đổi có hiệu lực từ lần vào sau.','settings.playerTextureNext':'Thay đổi sẽ có hiệu lực từ lần vào sau.','settings.playerTextureNote4kOff':'Thiết bị này không dùng được kết cấu 4K nên dùng 2K.',
   'settings.playerTexture2kPlain':'2K','settings.playerTexture4kDefault':'4K (mặc định)',

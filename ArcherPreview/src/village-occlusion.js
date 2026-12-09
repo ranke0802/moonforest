@@ -80,9 +80,9 @@ export class VillageOcclusion {
       try{this.afterRender();}finally{world.frameDiagnostics?.measure('sceneryOcclusionMs',start);}
     });
   }
-  reveal(group){
+  reveal(group,force=false){
     group.hiddenSamples=0;
-    if(!group.anyOccluded)return;
+    if(!force&&!group.anyOccluded)return;
     group.anyOccluded=false;
     for(const r of group.items){r.occluded=false;r.root.setEnabled(caveFogRootEnabled(r));}
   }
@@ -91,7 +91,7 @@ export class VillageOcclusion {
     for(const group of this.groups){
       if(canDelete&&group.query)this.engine.deleteQuery(group.query);
       group.query=null;group.pending=false;group.lastQuery=-Infinity;
-      this.reveal(group);
+      this.reveal(group,true);
     }
   }
   queryDepthUnavailable(){
@@ -177,7 +177,7 @@ export class VillageOcclusion {
       }
     }catch{
       // Optional optimization fails open once; it cannot hide required scenery.
-      this.disabled=true;for(const g of this.groups)this.reveal(g);
+      this.disabled=true;for(const g of this.groups)this.reveal(g,true);
     }
   }
   dispose(){

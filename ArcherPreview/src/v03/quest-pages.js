@@ -60,7 +60,11 @@ export function createQuestPager({doc,host,mainPage,onPage=()=>{}}){
   // game the quest does not show until the alpha wolf"): a page turned to an errand left the main page
   // aria-hidden (visibility:hidden) once that errand ended or a new game began, until errands came back.
   if(!on){if(mainPage.getAttribute('aria-hidden')!=='false')mainPage.setAttribute('aria-hidden','false');lastDots=-1;return;}
-  const text=t('hud.errandCount',{n:list.length});if(text!==lastCount){lastCount=text;count.textContent=text;tracking.textContent=t('hud.tracking');}
+  const specialCount=list.reduce((n,page)=>n+(page.special?1:0),0),normalCount=list.length-specialCount;
+  const onSpecial=index>0&&!!list[index-1]?.special;
+  const text=onSpecial||(specialCount>0&&normalCount===0)?t('hud.specialCount',{n:specialCount}):specialCount>0?`${t('hud.errandCount',{n:normalCount})} · ${t('hud.specialCount',{n:specialCount})}`:t('hud.errandCount',{n:list.length});
+  count.classList.toggle('is-special-count',onSpecial||specialCount>0);
+  if(text!==lastCount){lastCount=text;count.textContent=text;tracking.textContent=t('hud.tracking');}
   if(total!==lastTotal){lastTotal=total;dots.replaceChildren(...Array.from({length:total},()=>make('i','v03-quest-dot')));lastDots=-1;}
   if(lastDots!==index){
    lastDots=index;let i=0;for(const dot of dots.children)dot.classList.toggle('is-on',i++===index);

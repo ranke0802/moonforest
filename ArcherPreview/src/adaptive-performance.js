@@ -11,10 +11,10 @@ export const ADAPTIVE_LEVELS=Object.freeze([
  // real-time 9-tap PCF + shadow FBO work and hands grounding to the single
  // ThinInstance draw call in actor-contact-shadows.js (contactShadows: true).
  Object.freeze({scale:1,viewCap:null,rangeScale:1,detailRange:0,shadows:true,contactShadows:false,actorShadowRange:32,shadowRefresh:1,shadowFrustum:null,shadowLimit:null,shadowMajorOnly:false,msaaSamples:4}),
- Object.freeze({scale:1,viewCap:null,rangeScale:1,detailRange:0,shadows:true,contactShadows:false,actorShadowRange:24,shadowRefresh:2,shadowFrustum:54,shadowLimit:30,shadowMajorOnly:false,msaaSamples:4}),
- Object.freeze({scale:1,viewCap:null,rangeScale:1,detailRange:0,shadows:true,contactShadows:false,actorShadowRange:20,shadowRefresh:2,shadowFrustum:52,shadowLimit:26,shadowMajorOnly:false,msaaSamples:4}),
- Object.freeze({scale:1,viewCap:1.8,rangeScale:1,detailRange:0,shadows:true,contactShadows:false,actorShadowRange:18,shadowRefresh:2,shadowFrustum:50,shadowLimit:22,shadowMajorOnly:true,msaaSamples:4}),
- Object.freeze({scale:1,viewCap:1.6,rangeScale:1,detailRange:45,shadows:true,contactShadows:false,actorShadowRange:16,shadowRefresh:3,shadowFrustum:48,shadowLimit:18,shadowMajorOnly:true,msaaSamples:4}),
+ Object.freeze({scale:1,viewCap:null,rangeScale:1,detailRange:0,shadows:true,contactShadows:false,actorShadowRange:24,shadowRefresh:2,shadowFrustum:54,shadowLimit:34,shadowMajorOnly:false,msaaSamples:4}),
+ Object.freeze({scale:1,viewCap:null,rangeScale:1,detailRange:0,shadows:true,contactShadows:false,actorShadowRange:20,shadowRefresh:2,shadowFrustum:52,shadowLimit:32,shadowMajorOnly:false,msaaSamples:4}),
+ Object.freeze({scale:1,viewCap:1.8,rangeScale:1,detailRange:0,shadows:true,contactShadows:false,actorShadowRange:18,shadowRefresh:2,shadowFrustum:50,shadowLimit:28,shadowMajorOnly:false,msaaSamples:4}),
+ Object.freeze({scale:1,viewCap:1.6,rangeScale:1,detailRange:45,shadows:true,contactShadows:false,actorShadowRange:16,shadowRefresh:3,shadowFrustum:48,shadowLimit:24,shadowMajorOnly:false,msaaSamples:4}),
  // Sustained-slowdown levels (entered only from the last normal level after
  // SEVERE_MS of frames averaging over 1.5x the target). Level 5 halves MSAA
  // while keeping real-time shadows; Level 6 drops real-time shadow passes so

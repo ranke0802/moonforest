@@ -71,7 +71,7 @@ function fixture(t,{storage=saved(),character='warrior-v3'}={}){
  const originalRevive=controller.revive?.bind(controller);if(originalRevive)controller.revive=()=>{counters.revivals++;return originalRevive();};
  const boundary={releaseSelectionValue,releaseEnabled:false,setupMinimapTravel,travelWaypoint,hudLayout:null,updatePlainsBoundaryAtmosphere:noop,staminaFeedback:{reset:noop,advance:noop},applyPlayerFlash:noop,attackPointerTypes:new Map(),saveMapPosition:noop,showMinimap:noop,minimap:{hide:noop},CameraFollow:TrackedCameraFollow,setupCameraFollowControls,setupCameraZoomControls,setupCameraPitchControls,setupDeathScreen,Vector3,world,actor,playerHead:head,controller,cameraPitch:pitch,cameraZoom:zoom,cameraPitchControls:pitchControls,equipmentStorage:storage,input,boss,
   engine,setFrameWorkContext,releaseNpcInteriorInkResources,prepareFixedLayouts,fixedLayoutsForCharacter,applyAdaptiveRange,
-  adaptivePerformance:{settings:{rangeScale:1}},effectivePlainsView:value=>value,applyAdaptiveShadows:noop,
+  adaptivePerformance:{settings:{rangeScale:1},enter:noop},ensureCaveStoryInspection:noop,effectivePlainsView:value=>value,applyAdaptiveShadows:noop,
   mapResourceInspector:{begin:noop,captureReady:noop},preloadMapMonsters:async()=>{},settleWorldBehindCover:async()=>{},
   townServices:null,characterMenu:null,contextRecovery:null,meleeAim:null,jumpPose:null,lungeState:{},swordTrail:null,
   staminaNoticeAnchor:{reset:noop,dispose:noop,setOffset:noop},

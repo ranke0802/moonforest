@@ -108,6 +108,7 @@ export function createRewardHud({doc,mount=doc.body,icon=townItemIcon}){
   // as cells with their count, like the bag's. Returns false when there is nothing to name.
   showBoss({boss:id='elena',gold=0,xp=0,potions=0,armor=null,items=null}={}){
    const keys=BOSS_NAME[id];if(!keys)return false;
+   delete boss.dataset.tone;delete bossBand.dataset.tone;slotList.hidden=false;
    write(bossKicker,t('boss.kicker'));write(bossTitle,t('boss.clear'));write(bossName,keys.map(key=>t(key)).join(' '));write(bossLabel,t('boss.rewards'));
    const rows=[];
    if(xp>0)rows.push(['xp',xp,true,t('boss.xp')]);
@@ -121,7 +122,36 @@ export function createRewardHud({doc,mount=doc.body,icon=townItemIcon}){
    }
    bossRewards.hidden=!rows.length;bossCountAge=0;bossCounting=rows.some(row=>row[2]);bossBand.hidden=false;boss.hidden=false;return true;
   },
-  hideBoss(){boss.hidden=true;bossBand.hidden=true;bossCounting=false;},
+  // Special quest accept / clear banner (2026-12-09, user: crimson variant matching boss-clear style).
+  showSpecial({kind='accept',title:name='',subtitle='',gold=0,xp=0,potions=0,armor=null,items=null}={}){
+   if(!name)return false;
+   const done=kind==='done';
+   boss.dataset.tone='crimson';bossBand.dataset.tone='crimson';
+   write(bossKicker,t('special.kicker'));
+   write(bossTitle,t(done?'special.clear':'special.accept'));
+   write(bossName,name);
+   if(!done){
+    slotList.hidden=true;
+    for(let i=0;i<slots.length;i++)slots[i].li.hidden=true;
+    write(bossLabel,subtitle??'');
+    bossRewards.hidden=!subtitle;
+    bossCountAge=0;bossCounting=false;bossBand.hidden=false;boss.hidden=false;return true;
+   }
+   slotList.hidden=false;
+   write(bossLabel,t('boss.rewards'));
+   const rows=[];
+   if(xp>0)rows.push(['xp',xp,true,t('boss.xp')]);
+   if(gold>0)rows.push(['gold',gold,true,t('boss.gold')]);
+   if(potions>0)rows.push(['potion',potions,false,t('item.potion')]);
+   if(armor&&ARMOR_ICON[armor])rows.push([ARMOR_ICON[armor],1,false,t('item.'+ARMOR_ICON[armor])]);
+   if(items)for(const key in items)if(items[key]>0)rows.push([key,items[key],false,t('item.'+key)]);
+   for(let i=0;i<slots.length;i++){
+    const slot=slots[i],row=rows[i];slot.li.hidden=!row;if(!row)continue;
+    setSlotArt(slot,row[0]);slot.target=row[1];slot.counts=row[2];slot.shown=-1;paintSlot(slot,slot.counts?0:slot.target);write(slot.name,row[3]);
+   }
+   bossRewards.hidden=!rows.length;bossCountAge=0;bossCounting=rows.some(row=>row[2]);bossBand.hidden=false;boss.hidden=false;return true;
+  },
+  hideBoss(){boss.hidden=true;bossBand.hidden=true;delete boss.dataset.tone;delete bossBand.dataset.tone;slotList.hidden=false;bossCounting=false;},
   tick(dt){
    if(bossCounting){
     // The numbers start once the cells have popped in (v03-boss-slot's delay).

@@ -258,8 +258,8 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   if(paid.potions)parts.push(t('reward.potions',{n:paid.potions}));
   if(paid.armor)parts.push(t('reward.armor.'+paid.armor));
   if(paid.items)for(const [itemId,n] of Object.entries(paid.items))parts.push(itemName(itemId)+(n>1?' × '+n:''));
-  // The witch's quest (2026-12-02, user): its reward is shown by the boss-clear banner (reward-celebration.js).
-  announceReward(parts,{xp:paid.xp,gold:paid.gold,potions:paid.potions,armor:paid.armor,boss:quest.id===ELENA_FIGHT.quest?'elena':null});return true;
+  // The witch's quest (2026-12-02) and special quests (2026-12-09): shown by the centred clear banner.
+  announceReward(parts,{xp:paid.xp,gold:paid.gold,potions:paid.potions,armor:paid.armor,items:paid.items??null,boss:quest.id===ELENA_FIGHT.quest?'elena':null,special:quest.special?{kind:'done',title:quest.title}:null});return true;
  }
  // summary: the same reward as numbers, for the gold burst and chips (reward-celebration.js).
  const REWARD_NOTICE_DELAY=1.4,BOSS_NOTICE_DELAY=.5,rewardNotices=[];
@@ -277,8 +277,8 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   if(rewardNotices[0].wait>0||screenCovered())return;
   while(rewardNotices.length&&rewardNotices[0].wait<=0){
    const {text,summary}=rewardNotices.shift();
-   // A boss clear: the banner in the middle shows it; no row, no toast under it.
-   if(summary?.boss&&onReward){onReward(summary);continue;}
+   // A boss clear or special quest clear: the banner in the middle shows it; no row, no toast under it.
+   if((summary?.boss||summary?.special)&&onReward){onReward(summary);continue;}
    if(api.noticeReward?.(text)===true)continue;
    api.toast?.(t('reward.got',{items:text}));if(summary)onReward?.(summary);
   }
@@ -290,7 +290,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   // old toast and the middle chips otherwise. Never both: that was the double reward (U14).
   // It waits while a conversation, a menu or a window covers the screen, so its seconds
   // are not spent unseen behind the inn's menu (Astra 0009, 2026-11-29).
-  rewardNotices.push({text:parts.join(' · '),summary,wait:summary?.boss?BOSS_NOTICE_DELAY:REWARD_NOTICE_DELAY});
+  rewardNotices.push({text:parts.join(' · '),summary,wait:(summary?.boss||summary?.special)?BOSS_NOTICE_DELAY:REWARD_NOTICE_DELAY});
  }
  function grantReward(quest){
   if(!quest||replaying||api.settleQuest)return;
@@ -338,14 +338,18 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   waves.mark(errandMarks);
  }
  function errandDone(errand){
-  if(tips.showing){tips.queue.unshift(tips.showing);tips.showing=null;hud.setRing(null);}
-  tips.queue.unshift({title:t('errand.done'),keys:errand.title,touch:errand.title,text:''});
+  const isSpecial=!!errand?.special;
+  if(!isSpecial||!onReward){
+   if(tips.showing){tips.queue.unshift(tips.showing);tips.showing=null;hud.setRing(null);}
+   tips.queue.unshift({title:t(isSpecial?'special.clear':'errand.done'),keys:errand.title,touch:errand.title,text:''});
+  }
   if(replaying||api.settleQuest)return;
-  const reward=errand.reward??{},parts=[],summary={xp:0,gold:0,potions:0,armor:null};
+  const reward=errand.reward??{},parts=[],summary={xp:0,gold:0,potions:0,armor:null,special:isSpecial?{kind:'done',title:errand.title}:null};
   const xp=api.creditQuestExperience?.([errand.id]);if(xp>0){parts.push(t('reward.xp',{n:xp}));summary.xp=xp;}
   try{if(reward.gold&&api.creditGold?.(errand.goldSource??'v03-errand-'+errand.id,reward.gold)){parts.push(t('reward.gold',{n:reward.gold}));summary.gold=reward.gold;}}catch(error){console.warn('[MoonForest 0.3] errand gold',error);}
   try{if(reward.potions){const n=api.addPotions?.(reward.potions)??0;if(n>0){parts.push(t('reward.potions',{n}));summary.potions=n;}}}catch(error){console.warn('[MoonForest 0.3] errand potions',error);}
-  announceReward(parts,summary);
+  if(parts.length)announceReward(parts,summary);
+  else if(isSpecial&&onReward)rewardNotices.push({text:'',summary,wait:BOSS_NOTICE_DELAY});
  }
  function errandResults(results){
   let changed=false;
@@ -394,8 +398,12 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
     if(hasBlade)errandResults(errands.notify({type:'town',action:'craft',item:'alpha-fang-blade'}));
     else if(!replaying&&(api.itemCount?.('alpha-wolf-fang')??0)===0)api.grantItem?.('alpha-wolf-fang',1);
    }
-   if(tips.showing){tips.queue.unshift(tips.showing);tips.showing=null;hud.setRing(null);}
-   tips.queue.unshift({title:t('errand.accepted',{title:talk.errand.title}),keys:errands.objective(talk.errand.id),touch:errands.objective(talk.errand.id),text:''});
+   if(talk.errand.special&&onReward){
+    onReward({special:{kind:'accept',title:talk.errand.title,subtitle:errands.objective(talk.errand.id)}});
+   }else{
+    if(tips.showing){tips.queue.unshift(tips.showing);tips.showing=null;hud.setRing(null);}
+    tips.queue.unshift({title:t(talk.errand.special?'special.accepted':'errand.accepted',{title:talk.errand.title}),keys:errands.objective(talk.errand.id),touch:errands.objective(talk.errand.id),text:''});
+   }
    // Its page joins the panel; the page shown stays, the count lights up (2026-11-27).
    refreshErrands();hud.pulseErrands();waves.after(talk);return;
   }
@@ -1177,7 +1185,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  // 2026-12-03 (user): the wolf sprang 2 m short of the horse and the horse reared on its own; the driver
  // crossed the falling canopy. The spring now lands on the horse when it rears (bite), and the driver
  // leaves the bench (throw) before the wagon tips (tipStart), forward first.
- const SCENE=Object.freeze({plainsDown:2.6,sleepShot:5.6,driverShot:8.8,tense:10.1,wolfShot:11.2,attack:13.0,pounce:14.2,bite:14.75,joltShot:15.6,crash:16.4,throw:16.45,tipStart:16.8,tipSeconds:.65,heroShot:18.2,rollAt:18.8,settle:20.0,end:21.6});
+ const SCENE=Object.freeze({plainsDown:2.6,sleepShot:5.6,driverShot:8.8,tense:10.1,wolfShot:11.2,attack:13.0,pounce:14.2,bite:14.75,joltShot:15.6,crash:16.4,throw:16.45,tipStart:16.8,tipSeconds:.65,heroShot:18.2,rollAt:18.3,settle:20.0,end:21.6});
  const SHOT_STARTS=Object.freeze([SCENE.sleepShot,SCENE.driverShot,SCENE.wolfShot,SCENE.attack,SCENE.joltShot,SCENE.crash,SCENE.heroShot,SCENE.settle]);
  const RIDE=(()=>{const speed=.85,ease=2.2,stop=SCENE.attack;return Object.freeze({speed,ease,stop,length:speed*(stop-ease/2)});})();
  // In time order. line: index into DIALOGUES['ambush-scene'].
@@ -1375,7 +1383,9 @@ const NOD=1.6,SNORES=Object.freeze([0,1].map(nod=>SCENE.sleepShot+(nod+.3)*NOD))
  const wolfRunSpeed=foe=>(foe?.brain?.gait?.runSourceSpeed??2.18)*(foe?.brain?.modelScale??1.35);
  function wolfGait(foe,v){
   const run=wolfRunSpeed(foe),walk=run*WOLF_WALK_SHARE;
-  if(!(v>.05)){scene.wolfGait='watch';scene.wolfRate=1;return;}
+  // Stationary ambush wait holds the planted four-paw stance ('stand') instead of 'watch'
+  // (Circle_Watch_R5 has circular root travel that made the wolf walk and slide in place).
+  if(!(v>.05)){scene.wolfGait='stand';scene.wolfRate=1;return;}
   if(v<walk*1.7){scene.wolfGait='walk';scene.wolfRate=Math.max(.35,Math.min(1.7,v/walk));return;}
   scene.wolfGait='run';scene.wolfRate=Math.max(.35,Math.min(2.4,v/run));
  }
@@ -1452,7 +1462,7 @@ const NOD=1.6,SNORES=Object.freeze([0,1].map(nod=>SCENE.sleepShot+(nod+.3)*NOD))
   foe.actor.position.x=far.x;foe.actor.position.z=far.z;foe.actor.position.y=heightAt(far.x,far.z);
   if(foe.actor.rotation)foe.actor.rotation.y=Math.atan2(out.x-far.x,out.z-far.z);
   scene.driver=member;scene.wolf=foe;scene.points={S,H,D,far,out,charge,guard,emerge,feed,bite,f,r,yaw,start:{x:player.x,z:player.z}};
-  scene.wolfAt={x:far.x,z:far.z};scene.wolfYaw=null;scene.wolfSpeed=0;scene.wolfGait='watch';scene.wolfRate=1;scene.wolfOut=false;
+  scene.wolfAt={x:far.x,z:far.z};scene.wolfYaw=null;scene.wolfSpeed=0;scene.wolfGait='stand';scene.wolfRate=1;scene.wolfOut=false;
   holdWolf(foe);
   // The shots need a longer arm than play allows; restored at the end.
   scene.upper=camera.upperRadiusLimit;camera.upperRadiusLimit=Math.max(camera.upperRadiusLimit??0,80);
@@ -1587,8 +1597,9 @@ const NOD=1.6,SNORES=Object.freeze([0,1].map(nod=>SCENE.sleepShot+(nod+.3)*NOD))
    poseSleeper(player,W0,ground);
   }else if(player&&scene.sleeping&&now<SCENE.heroShot&&rideWagon(player)){scene.doze=0;}
   else if(scene.sleeping){scene.sleeping=false;stopSleepPose();if(!scene.ride&&player?.rotation){player.rotation.x=0;player.rotation.z=0;}
-   // His shot: he gets to his feet inside the fallen wagon (below), and rolls out of its open tail.
-   if(player&&scene.ride){const p=player.position;scene.inside={x:p.x,z:p.z};leaveWagon(player);}else showPlayer(false);}
+   // Detach from the tipped wagon while still hidden so the upright idle pose never clips inside the wreck.
+   if(player&&scene.ride){const p=player.position;scene.inside={x:p.x,z:p.z};leaveWagon(player);}
+   showPlayer(false);}
   // The wolf: waits behind the firewood, breaks out round its side, springs at the horse.
   {const Wf=scene.wolfAt,bal=wolf.brain?.balance??NO_FIELDS,run=bal.runSpeed??4.2;
    // It breaks cover, runs at the horse and arrives as its spring starts (pounce): the bite clip leaps
@@ -1607,9 +1618,10 @@ const NOD=1.6,SNORES=Object.freeze([0,1].map(nod=>SCENE.sleepShot+(nod+.3)*NOD))
    // It faces the way it runs (2026-11-20, user: its body swung from side to
    // side as it came out: it ran one way looking another) and turns smoothly;
    // standing, springing and feeding it faces the horse.
-   const look=now<SCENE.attack?P.out:P.bite,running=!pouncing&&scene.wolfSpeed>.3&&dist>.3;
-   if(wolf.actor.rotation&&(running||Math.hypot(look.x-Wf.x,look.z-Wf.z)>.2)){
-    const want=running?Math.atan2(dx,dz):Math.atan2(look.x-Wf.x,look.z-Wf.z),from=scene.wolfYaw??wolf.actor.rotation.y;
+   // Track the approaching horse while crouched in cover, face the travel path on the sprint, then lock onto the bite spot.
+   const lookX=now<SCENE.attack?W0.x+fx*3.55:P.bite.x,lookZ=now<SCENE.attack?W0.z+fz*3.55:P.bite.z,running=!pouncing&&scene.wolfSpeed>.3&&dist>.3;
+   if(wolf.actor.rotation&&(running||Math.hypot(lookX-Wf.x,lookZ-Wf.z)>.2)){
+    const want=running?Math.atan2(dx,dz):Math.atan2(lookX-Wf.x,lookZ-Wf.z),from=scene.wolfYaw??wolf.actor.rotation.y;
     let turn=want-from;turn=Math.atan2(Math.sin(turn),Math.cos(turn));
     scene.wolfYaw=from+Math.max(-7*dt,Math.min(7*dt,turn));wolf.actor.rotation.y=scene.wolfYaw;
    }}
@@ -1653,17 +1665,15 @@ const NOD=1.6,SNORES=Object.freeze([0,1].map(nod=>SCENE.sleepShot+(nod+.3)*NOD))
    const mx=(P.S.x+P.H.x)/2,mz=(P.S.z+P.H.z)/2,g=heightAt(mx,mz);
    frameEye(mx+fx*10+rx*WOLF_SIDE*8,g+6+jolt,mz+fz*10+rz*WOLF_SIDE*8,mx+fx*.6,g+.5+jolt,mz+fz*.6);
   }else if(shot===7){
-   // The warrior comes out from behind the wagon's tail and rolls clear,
-   // seen from further down the road with the wreck behind him.
-   showPlayer(true);
-   // 2026-12-08 (user): he rolls out of the wagon, not from in front of it: on his feet where he lay in
-   // the bed, facing out of the tail (back along the road).
-   if(player&&!scene.placed){scene.placed=true;const p=player.position,from=scene.inside??P.emerge;p.x=from.x;p.z=from.z;p.y=heightAt(p.x,p.z);if(player.rotation)player.rotation.y=scene.inside?Math.atan2(-fx,-fz):Math.atan2(P.guard.x-p.x,P.guard.z-p.z);}
+   // The warrior rolls directly out from behind the fallen wagon's open tail without exposing an upright idle pose inside the wreck.
+   if(player&&!scene.placed){scene.placed=true;const p=player.position;p.x=P.emerge.x;p.z=P.emerge.z;p.y=heightAt(p.x,p.z);if(player.rotation)player.rotation.y=Math.atan2(P.guard.x-p.x,P.guard.z-p.z);}
    {const mx=(P.emerge.x+P.guard.x)/2,mz=(P.emerge.z+P.guard.z)/2,g=heightAt(mx,mz);frameEye(P.S.x-fx*8+rx*WOLF_SIDE*6.2,g+2.3+jolt,P.S.z-fz*8+rz*WOLF_SIDE*6.2,mx,g+.9,mz);}
    if(!scene.rolled&&now>=SCENE.rollAt&&player){
-    scene.rolled=true;const p=player.position;if(player.rotation)player.rotation.y=scene.inside?Math.atan2(-fx,-fz):Math.atan2(P.guard.x-p.x,P.guard.z-p.z);
+    scene.rolled=true;const p=player.position;p.x=P.emerge.x;p.z=P.emerge.z;p.y=heightAt(p.x,p.z);
+    if(player.rotation)player.rotation.y=Math.atan2(P.guard.x-p.x,P.guard.z-p.z);
     scene.rollWindow=true;try{api.actions?.dodge?.();}finally{scene.rollWindow=false;}
    }
+   showPlayer(scene.rolled&&now>=SCENE.rollAt+.05);
   }else{
    // Settle on the guard spot facing the wolf, then swing behind.
    showPlayer(true);

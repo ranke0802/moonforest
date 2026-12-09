@@ -102,6 +102,7 @@ export default {
   'shop.attack':'攻击力 +{n}','shop.defense':'防御力 +{n}','shop.repair':'修理 · {cost} G','shop.repaired':'装备已修好。','reward.xp':'经验 +{n}','reward.levelUp':'达到 {level} 级，可分配技能点。',
   // Level-up banner (reward-hud.js, 2026-11-27).
   'boss.clear':'首领击破','boss.kicker':'讨伐完成','boss.rewards':'获得奖励','boss.xp':'经验','boss.gold':'金币',
+  'special.kicker':'特殊任务','special.accept':'接取特殊任务','special.clear':'特殊任务完成','special.accepted':'特殊任务 · {title}',
   'levelup.title':'升级','levelup.level':'Lv {level}','levelup.points':'技能点 +{n}','levelup.max':'已达最高等级','levelup.hint':'可在角色界面提升技能。',
   'shop.weaponBroken':'{name}已损坏：在村里的铁匠修好之前没有攻击力加成。','shop.temper':'锻造装备',
   'shop.forgeStock':'持有的锻造材料 · {items}','shop.forge':'锻造 · {cost} G','shop.buy':'购买','shop.inBag':'背包中 {n}',
@@ -111,8 +112,8 @@ export default {
   // Forge bench (2026-11-27): ring timing, four grades, result.
   'forge.strikeOf':'第 {n}/{total} 锤','forge.threeRule':'敲三锤定结果 · 只要有一锤失败或可惜就按该结果 · 两锤以上大成功即为大成功','item.withQuality':'{q}{name}','item.quality.legendary':'传说的','item.quality.excellent':'精良的','item.quality.sharp':'锋利的','item.quality.sturdy':'坚固的','item.quality.plain':'平凡的','item.quality.rough':'习作的','item.quality.botched':'一塌糊涂的','craft.title':'打造{name}','craft.rule':'敲五锤决定品质 · 大成功越多品质越好','craft.again':'再做一件','craft.qualityNote.legendary':'足以传世的手艺，带金色边框。','craft.qualityNote.excellent':'出色的手艺，带红色边框。','craft.qualityNote.sharp':'锻得不错，带绿色边框。','craft.qualityNote.plain':'做得平平无奇。','craft.qualityNote.rough':'手艺还很生疏。','craft.qualityNote.botched':'一塌糊涂，但还能用。','shop.repairGear':'修理装备','shop.repairTitle':'铁匠 · 修理','shop.repairOne':'修理','shop.repairAll':'全部修理','shop.repairedItem':'已修理 · {name}','shop.repairedAll':'已修理 {n} 件','shop.nothingToRepair':'没有需要修理的装备。','shop.broken':'已损坏','pickup.wear':'+{n} 装备','pickup.worn':'已装备','forge.grade.perfect':'大成功','forge.grade.success':'成功','forge.grade.near':'可惜','forge.grade.failed':'失败','forge.tap':'圆环收拢到中心时点击屏幕敲下','forge.speed':'圆环速度 {n}%','forge.temperNote':'+数字是尝试锻造的次数，最多+{maxLevel}。每次消耗1个材料。判定决定属性提升多少以及最大耐久下降多少（最低{minDurability}）。','forge.temperNoteShort':'+数字为锻造次数(最多+{maxLevel})·每次消耗1个材料','forge.wearRange':'最大耐久 −{min}~−{max}','forge.noWear':'最大耐久不变','forge.ring':'在剑身上扩大缩小的判定圆环','forge.maxDurability':'最大耐久','forge.kept':'不变',
   // Optional errands (2026-11-24).
-  'hud.errand':'委托','hud.special':'特殊委托','errand.accepted':'委托 · {title}','errand.done':'委托完成','errand.received':'获得 · {items}',
-  'hud.tracking':'✦ 引路中','guide.tracking':({title})=>'引路光 → '+title,'hud.errandCount':'委托 {n}','hud.questPage':'任务第 {n}/{total} 页',
+  'hud.errand':'委托','hud.special':'特殊任务','errand.accepted':'委托 · {title}','errand.done':'委托完成','errand.received':'获得 · {items}',
+  'hud.tracking':'✦ 引路中','guide.tracking':({title})=>'引路光 → '+title,'hud.errandCount':'委托 {n}','hud.specialCount':'特殊任务 {n}','hud.questPage':'任务第 {n}/{total} 页',
   'talk.menu.rest':'住宿','talk.menu.brew':'调配',
   'settings.playerTexture':'角色贴图','settings.playerTexture2k':'2K（默认）','settings.playerTexture4k':'4K','settings.playerTexture4kOff':'4K（此设备不支持）','settings.playerTextureNote':'4K 更清晰，但下载量更大。更改将在下次进入时生效。','settings.playerTextureNext':'更改将在下次进入时生效。','settings.playerTextureNote4kOff':'此设备无法使用 4K 贴图，因此使用 2K。',
   'settings.playerTexture2kPlain':'2K','settings.playerTexture4kDefault':'4K（默认）',

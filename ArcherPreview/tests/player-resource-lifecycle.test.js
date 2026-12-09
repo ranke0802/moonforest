@@ -35,7 +35,7 @@ test('actual new-life restart restores resource owners and cannot inherit the ol
   combat.hp=117;controller.stamina=9;combat.recover(1.9,actor,noop);
   const gesture=new DodgeSprintGesture({now:()=>0,onSprint:held=>controller.setSprintHeld(held)});gesture.begin('keyboard');
   const boss={combat,hide:noop,onChange:noop};boss.resetBattle=()=>BossBattle.prototype.resetBattle.call(boss);
-  const env={staminaNoticeAnchor:{reset:noop,dispose:noop,setOffset:noop},boss,controller,actor,staminaFeedback:{reset:noop},input:{reset:()=>gesture.cancel()},goldLoot:{clearDrops:noop},goldLootView:{clear:noop},audio:{stopAll:noop,play:noop,setEnvironment:noop},actionAudio:{reset:noop},character:'warrior-v3',attackSources:new Set(),strikeSampler:{reset:noop},config:{forwardYaw:0},isVillage:()=>false,isCave:()=>false,syncCaveFog:noop,animator:{transition:noop,update:noop},applyHitFlash:noop,container:{meshes:[]},resetCamera:noop,updateButtons:noop,canvas:{focus:noop}};
+  const env={staminaNoticeAnchor:{reset:noop,dispose:noop,setOffset:noop},boss,controller,actor,staminaFeedback:{reset:noop},input:{reset:()=>gesture.cancel()},goldLoot:{clearDrops:noop},goldLootView:{clear:noop},audio:{stopAll:noop,play:noop,setEnvironment:noop},actionAudio:{reset:noop},character:'warrior-v3',attackSources:new Set(),strikeSampler:{reset:noop},config:{forwardYaw:0},isVillage:()=>false,isCave:()=>false,syncCaveFog:noop,animator:{transition:noop,update:noop},applyHitFlash:noop,container:{meshes:[]},resetCamera:noop,updateButtons:noop,canvas:{focus:noop},world:{}};
   const restart=bind(env,`let combatResult={},shotActionId=7;${between('function resetBeforeBoss()','\nfunction setAttackHeld')}return resetBeforeBoss;`);restart();
   assert.equal(combat.hp,combat.maxHp);assert.equal(controller.stamina,controller.maxStamina);assert.equal(combat.potions.remaining,3);assert.equal(combat.passiveRecovery.elapsed,0);assert.equal(gesture.sources.size,0);
   combat.hp=400;assert.equal(combat.recover(.1,actor,noop),0);
@@ -44,7 +44,7 @@ test('actual new-life restart restores resource owners and cannot inherit the ol
 for(const loading of [false,true])test(`actual zero/loading render cannot retain recovery debt (loading=${loading})`,()=>{
   const combat=new PlayerCombat(),actor={position:Vector3.Zero()},events=[];combat.hp=400;combat.recover(1.9,actor,(...args)=>events.push(args));
   const env={cinematicAuthoringPreview:false,mapDeparture:null,mapTransition:{busy:false},ready:!loading,loadingAsset:loading,boss:{combat},actor,controller:{dead:false},frameDiagnostics:{mark:()=>null,measure:noop},syncCameraFocus:noop,syncCaveFog:noop,world:{tick:noop,scene:{render:noop},caveCamera:{beginFrame:noop,endFrame:noop,applied:false}},screenProjection:{beginFrame:noop},updateStaminaNotice:noop,updateHealthBars:noop,goldLootView:{project:noop},training:{update:noop},projectiles:{update:noop},damageNumbers:null};
-  Object.assign(env,{contextRecovery:null,engine:{frameId:0},setFrameWorkContext});
+  Object.assign(env,{contextRecovery:null,engine:{frameId:0},setFrameWorkContext,isWarrior:()=>false});
   const render=bind(env,`let simulateFrame=false,elapsed=0,statusTime=0;${between('function render(dt)','\nfunction bindMapPortal')}return render;`);render(loading ? .1 : 0);
   assert.equal(combat.hp,400);assert.equal(combat.passiveRecovery.elapsed,0);assert.equal(events.length,0);assert.equal(combat.recover(.1,actor,noop),0);
 });

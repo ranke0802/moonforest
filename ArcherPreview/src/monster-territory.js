@@ -79,6 +79,7 @@ export function installMonsterTerritory(encounter,territory,{walkSpeed=1,getPlay
     // reverses smoothly from the current source pose into the same rise clip.
     if(settling&&(next==='combat'||next==='return')){settling=false;if(!protectedReaction(encounter.brain)){rising=true;encounter.brain.mode='rise';}}
     state.phase=next;state.engaged=next==='combat';innerTime=0;travelWait=0;
+    if(encounter.brain)encounter.brain.territoryEngaged=state.engaged;
     if((next==='watch'||next==='disengage')&&riseState&&(rising||settling)&&!protectedReaction(encounter.brain)){
       // Noticing someone is not a command to finish an ambient stand-up.
       // Return along the same keys from the current pose, keeping the head free.
@@ -88,7 +89,21 @@ export function installMonsterTerritory(encounter,territory,{walkSpeed=1,getPlay
   }
   function nativeCombat(){
     const b=encounter.brain;if(protectedReaction(b))return;
-    if(b.beginStalk)b.beginStalk();else{b.start(idleState,'idle');b.wait=Math.max(.35,b.wait??0);}
+    const p=lastPlayer??getPlayer();
+    const gap=p?.position&&encounter.actor?.position?distance(p.position,encounter.actor.position):0;
+    if(b.beginStalk){
+      b.beginStalk();
+      // When combat starts beyond close flank range (e.g. expanded R6 combat rings), charge into
+      // attack positioning instead of circling 2-3 s from afar before closing in.
+      const flankLimit=6.5*(b.spatialScale??1);
+      if(gap>flankLimit&&b.behavior==='flank'){
+        b.boutObserved=true;b.flankRemaining=0;b.behavior='position';b.positionElapsed=0;
+        b.plannedId=b.stalkPlannedId??b.chooseAction?.(gap)??b.plannedId;
+      }else if(b.boarObserving){
+        b.boarObserving=false;b.observation=0;b.boutObserved=true;b.behavior='position';
+        b.plannedId=b.stalkPlannedId=b.chooseAction?.(gap)??'lunge';
+      }
+    }else{b.start(idleState,'idle');b.wait=Math.min(.25,Math.max(.15,b.wait??.25));}
   }
   function engage(player){
     const b=encounter.brain;
@@ -137,7 +152,7 @@ export function installMonsterTerritory(encounter,territory,{walkSpeed=1,getPlay
     }
     if(state.phase==='combat')return;
     const actorDistance=distance(player.position,encounter.actor.position);
-    if(Math.min(playerDistance,actorDistance)<=radius){
+    if(playerDistance<=radius||actorDistance<=combatRadius){
       if(state.phase!=='watch'){watchState=lying(b)&&!stood?alertState:idleState;ambientMoving=false;changePhase('watch');}
       // A wandering animal must still notice a close approach to its actual
       // body. The authored outer circle remains the hard combat leash.
@@ -145,8 +160,9 @@ export function installMonsterTerritory(encounter,territory,{walkSpeed=1,getPlay
       if(innerTime+1e-6>=1){
         // An inner circle on the other side of a cliff/wall is not an
         // invitation to fight. Test only at confirmation, not every frame.
-        innerTime=0;const navigation=encounter.movementNavigation;
-        if(!navigation?.segmentClear||navigation.segmentClear(encounter.actor.position,player.position,0,true))engage(player);
+        const navigation=encounter.movementNavigation;
+        if(!navigation?.segmentClear||navigation.segmentClear(encounter.actor.position,player.position,0,true)){innerTime=0;engage(player);}
+        else innerTime=.75;
       }
     }else if(state.phase!=='ambient')disengage('player-left');
   }
@@ -184,7 +200,7 @@ export function installMonsterTerritory(encounter,territory,{walkSpeed=1,getPlay
       if(!state.enabled)return;
       if(!position||![position.x,position.z].every(Number.isFinite)||distance(position,center)>radius+1e-6)throw new Error('Monster home must be inside its territory');
       home.copyFrom(position);target.copyFrom(position);sceneryRoute.point=sceneryRoute.space=null;sceneryRoute.wait=0;ready=true;arrived=fought=false;reason=null;innerTime=disengageRemaining=travelWait=0;ambientTime=3+random()*2;ambientMoving=rising=settling=false;
-      stood=!restsAtHome&&!lying(encounter.brain);watchState=stood?idleState:alertState;state.phase='ambient';state.engaged=false;noncombatPose();
+      stood=!restsAtHome&&!lying(encounter.brain);watchState=stood?idleState:alertState;state.phase='ambient';state.engaged=false;if(encounter.brain)encounter.brain.territoryEngaged=false;noncombatPose();
     },
     bindBrain(brain){
       if(brains.has(brain))return;brains.add(brain);
@@ -215,7 +231,8 @@ export function installMonsterTerritory(encounter,territory,{walkSpeed=1,getPlay
           if(this.time<=0){settling=false;stood=false;watchState=alertState;noncombatPose();}
           return stopResult;
         }
-        if(state.phase==='combat')return update.call(this,dt,range,alive);
+        if(state.phase==='combat'){this.territoryEngaged=true;return update.call(this,dt,range,alive);}
+        this.territoryEngaged=false;
         if(state.phase==='ambient'){
           ambientTime-=dt;
           // The alpha rests between encounters. A completed homeward walk

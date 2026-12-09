@@ -90,14 +90,7 @@ export async function prepareVillageStart(world,{signal,lifetime,timeoutMs,timer
   const manifest=sceneryManifestFor(world,original);
   if(world.villagePrepared)return world.villagePrepared;
   if(!manifest.complete||manifest.developmentFixture)throw new Error('완성된 마을 에셋이 필요합니다.');
-  const assets=new Map(Object.entries(manifest.assets).map(([id,config])=>{
-    const raw=villageLodSources(config,world.touchDevice,world.gameplayV03);
-    const near=raw[0];
-    const levels=world.gameplayV03&&near?.triangles>0
-      ?raw.map((tier,idx)=>(idx>0&&tier?.triangles>near.triangles?{...near,level:tier.level}:tier))
-      :raw;
-    return [id,{config,levels,tiers:new Map(),baseLevel:Infinity,cover:['building','tree','rock'].includes(config.category)||tallProps.has(id)||world.gameplayV03===true&&LOW_COVER_PROPS.has(id)}];
-  }));
+  const assets=new Map(Object.entries(manifest.assets).map(([id,config])=>[id,{config,levels:villageLodSources(config,world.touchDevice,world.gameplayV03),tiers:new Map(),baseLevel:Infinity,cover:['building','tree','rock'].includes(config.category)||tallProps.has(id)||world.gameplayV03===true&&LOW_COVER_PROPS.has(id)}]));
   const sourcePlacements=world.duelArena?filterDuelArenaPlacements(world.placements??villagePlacements(),world.duelArena):(world.placements??villagePlacements());
   const records=vistaRenderPlacements(world,sourcePlacements).map(placement=>{
     const asset=assets.get(placement.asset);if(!asset)throw new Error('Missing village asset '+placement.asset);

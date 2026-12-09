@@ -103,6 +103,7 @@ export default {
   'shop.attack':'攻撃力 +{n}','shop.defense':'防御力 +{n}','shop.repair':'修理 · {cost} G','shop.repaired':'装備を修理しました。','reward.xp':'経験値 +{n}','reward.levelUp':'レベル{level}に到達 · スキルポイントを確認できます。',
   // Level-up banner (reward-hud.js, 2026-11-27).
   'boss.clear':'BOSS CLEAR','boss.kicker':'討伐完了','boss.rewards':'獲得報酬','boss.xp':'経験値','boss.gold':'ゴールド',
+  'special.kicker':'特殊クエスト','special.accept':'特殊クエスト受注','special.clear':'特殊クエスト達成','special.accepted':'特殊クエスト · {title}',
   'levelup.title':'LEVEL UP','levelup.level':'Lv {level}','levelup.points':'スキルポイント +{n}','levelup.max':'最高レベル到達','levelup.hint':'キャラクター画面でスキルを上げられます。',
   'shop.weaponBroken':'{name}が壊れました。村の鍛冶屋で修理するまで攻撃力ボーナスはありません。','shop.temper':'装備の鍛錬',
   'shop.forgeStock':'所持している鍛錬素材 · {items}','shop.forge':'鍛える · {cost} G','shop.buy':'購入','shop.inBag':'所持 {n}',
@@ -112,8 +113,8 @@ export default {
   // Forge bench (2026-11-27): ring timing, four grades, result.
   'forge.strikeOf':'{total}回中{n}回目','forge.threeRule':'3回打って決まります · 失敗・惜しいが1回でもあればその結果 · 大成功2回以上で大成功','item.withQuality':'{q}{name}','item.quality.legendary':'伝説の','item.quality.excellent':'見事な','item.quality.sharp':'鋭い','item.quality.sturdy':'頑丈な','item.quality.plain':'平凡な','item.quality.rough':'習作の','item.quality.botched':'めちゃくちゃな','craft.title':'{name}を作る','craft.rule':'5回打って品質が決まります · 大成功が多いほど良い品質','craft.again':'もう一つ作る','craft.qualityNote.legendary':'伝説に残る出来です。金色の縁がつきます。','craft.qualityNote.excellent':'見事な出来です。赤い縁がつきます。','craft.qualityNote.sharp':'よく鍛えられました。緑の縁がつきます。','craft.qualityNote.plain':'平凡な仕上がりです。','craft.qualityNote.rough':'まだ未熟な出来です。','craft.qualityNote.botched':'めちゃくちゃですが、使えはします。','shop.repairGear':'装備の修理','shop.repairTitle':'鍛冶屋 · 修理','shop.repairOne':'修理','shop.repairAll':'すべて修理','shop.repairedItem':'修理しました · {name}','shop.repairedAll':'{n}個を修理しました','shop.nothingToRepair':'修理が必要な装備はありません。','shop.broken':'破損','pickup.wear':'+{n} 装備','pickup.worn':'装備した','forge.grade.perfect':'大成功','forge.grade.success':'成功','forge.grade.near':'惜しい','forge.grade.failed':'失敗','forge.tap':'輪が中心に集まった瞬間に画面をタップして打ち下ろしてください','forge.speed':'輪の速さ {n}%','forge.temperNote':'+数字は鍛錬を試した回数で、+{maxLevel}まで行えます。1回ごとに素材を1つ使います。上がる数値と減る最大耐久度(最低{minDurability})は判定で変わります。','forge.temperNoteShort':'+数字は鍛錬回数(最大+{maxLevel})・1回ごとに素材1個','forge.wearRange':'最大耐久度 −{min}〜−{max}','forge.noWear':'最大耐久度そのまま','forge.ring':'刀身の上で広がって縮む判定の輪','forge.maxDurability':'最大耐久度','forge.kept':'そのまま',
   // Optional errands (2026-11-24).
-  'hud.errand':'依頼','hud.special':'特別依頼','errand.accepted':'依頼 · {title}','errand.done':'依頼達成','errand.received':'受け取った · {items}',
-  'hud.tracking':'✦ 案内中','guide.tracking':({title})=>'導きの光 → '+title,'hud.errandCount':'依頼 {n}','hud.questPage':'依頼 {n}/{total}ページ',
+  'hud.errand':'依頼','hud.special':'特殊クエスト','errand.accepted':'依頼 · {title}','errand.done':'依頼達成','errand.received':'受け取った · {items}',
+  'hud.tracking':'✦ 案内中','guide.tracking':({title})=>'導きの光 → '+title,'hud.errandCount':'依頼 {n}','hud.specialCount':'特殊クエスト {n}','hud.questPage':'依頼 {n}/{total}ページ',
   'talk.menu.rest':'泊まる','talk.menu.brew':'調合',
   'settings.playerTexture':'キャラクターのテクスチャ','settings.playerTexture2k':'2K（標準）','settings.playerTexture4k':'4K','settings.playerTexture4kOff':'4K（この端末は非対応）','settings.playerTextureNote':'4Kはより鮮明ですが、ダウンロード量が増えます。変更は次回の起動から反映されます。','settings.playerTextureNext':'変更は次回の起動から反映されます。','settings.playerTextureNote4kOff':'この端末では4Kテクスチャを使えないため、2Kを使います。',
   'settings.playerTexture2kPlain':'2K','settings.playerTexture4kDefault':'4K（標準）',

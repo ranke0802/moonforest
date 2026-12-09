@@ -500,7 +500,9 @@ html[data-v03-vital] #app #gold-balance:before{content:'';display:inline-block;w
 
 /* ----- While a conversation is open the play HUD steps back: only the
    speaker, the line and the top-right menu remain. ----- */
-html[data-v03-talk] #app .action-controls,html[data-v03-talk] #app #joystick-hint,html[data-v03-talk] #app #joystick,html[data-v03-talk] .v03-quest,html[data-v03-talk] .v03-tip,html[data-v03-talk] .v03-hint,html[data-v03-talk] .v03-prompt,html[data-v03-talk] #app #dot-minimap,html[data-v03-talk] #app #live-fps,html[data-v03-talk] #app #gold-balance,html[data-v03-talk] #app #player-hud{opacity:0!important;pointer-events:none!important;transition:opacity .25s ease}
+html[data-v03-talk] #app .action-controls,html[data-v03-talk] #app #joystick-hint,html[data-v03-talk] #app #joystick,html[data-v03-talk] .v03-quest,html[data-v03-talk] .v03-tip,html[data-v03-talk] .v03-hint,html[data-v03-talk] .v03-prompt,html[data-v03-talk] #app #dot-minimap,html[data-v03-talk] #app #live-fps,html[data-v03-talk] #app #gold-balance,html[data-v03-talk] #app #player-hud,html[data-v03-talk] #app #frame-diagnostics{opacity:0!important;pointer-events:none!important;transition:opacity .25s ease}
+/* 0.3 play HUD: keep live frame diagnostics clear of the left quest panel (bottom centre, between joystick and action cluster). */
+html[data-edition="moonforest-0.3"] #app > #frame-diagnostics{left:50%;transform:translateX(-50%);top:auto;bottom:max(10px,env(safe-area-inset-bottom))}
 /* The 3D opening scene (data-v03-cinema, U26; Astra 0016): only the captions stay. Unlike a talk,
    the top bar (menu, fullscreen, fps) goes too, and nothing hidden can take keyboard focus. */
 html[data-v03-cinema] #app :is(.topbar,#live-fps,.right-tools,.keyboard-hint,.action-controls,#joystick-hint,#joystick,#dot-minimap,#gold-balance,#player-hud,#map-travel,#frame-diagnostics),html[data-v03-cinema] :is(.v03-quest,.v03-tip,.v03-hint,.v03-prompt,.v03-place,.mf-pickup-notice){opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:opacity .25s ease,visibility 0s linear .25s}
@@ -640,7 +642,7 @@ html[data-edition="moonforest-0.3"] #loading::after{content:"";position:fixed;in
 .v03-opening[data-tone] .v03-opening-haze{animation:v03-ghost 5.5s ease-in-out infinite alternate}
 @keyframes v03-ghost{from{transform:translate(-.6%,-.2%)}to{transform:translate(.9%,.35%)}}
 .v03-opening-plane.is-in[data-drift="reveal"]{animation-name:v03-reveal;animation-timing-function:cubic-bezier(.45,0,.25,1)}
-@keyframes v03-reveal{0%{opacity:0;transform:scale(2.3) translate(26%,-30%)}8%{opacity:1}22%{transform:scale(2.2) translate(25%,-28%)}100%{opacity:1;transform:scale(1.04) translate(0,11%)}}
+@keyframes v03-reveal{0%{opacity:0;transform:scale(2.3) translate(26%,-30%)}8%{opacity:1}22%{transform:scale(2.2) translate(25%,-28%)}100%{opacity:1;transform:scale(1.16) translate(0,6%)}}
 .v03-opening[data-tone="cosmic"] .v03-opening-art{filter:brightness(.62) saturate(.82) contrast(1.06)}
 .v03-opening[data-tone="cosmic"] .v03-opening-glow{opacity:.2;background:radial-gradient(circle at 50% 18%,#e8d6ff 0%,#0000 42%);animation:v03-candle 2.3s ease-in-out infinite alternate}
 @keyframes v03-candle{from{opacity:.14}to{opacity:.24}}
@@ -685,7 +687,7 @@ html[data-v03-ios] .v03-opening-plane.is-in:is([data-drift="reveal"],[data-drift
  html[data-v03-ios] .v03-opening-plane.is-in[data-drift="reveal"] img{animation:v03-apple-reveal var(--hold,8.6s) cubic-bezier(.45,0,.25,1) both}
  html[data-v03-ios] .v03-opening-plane.is-in[data-drift="fork"] img{animation:v03-apple-fork .95s cubic-bezier(.6,0,.9,.4) both}
 }
-@keyframes v03-apple-reveal{0%{transform:scale(2.3) translate(23%,-26%)}22%{transform:scale(2.2) translate(22%,-25%)}100%{transform:scale(1.04) translate(0,9%)}}
+@keyframes v03-apple-reveal{0%{transform:scale(2.3) translate(23%,-26%)}22%{transform:scale(2.2) translate(22%,-25%)}100%{transform:scale(1.14) translate(0,6%)}}
 @keyframes v03-apple-fork{from{transform:scale(1.15)}to{transform:scale(2.9) translate(3%,-4%)}}
 html[data-v03-ios][data-edition="moonforest-0.3"] #loading::after{inset:0;height:auto;animation:none;will-change:auto}
 html[data-v03-ios][data-v03-screen="opening"] #loading:not(.error)::after,html[data-v03-ios][data-v03-veil] #loading:not(.error)::after{content:none}
@@ -907,6 +909,7 @@ html[data-mf-motion="reduce"] .v03-quest-page[aria-hidden="true"]{transition:non
 .v03-quest-pager{display:flex;align-items:center;gap:7px;margin:-1px 0 5px;font-size:12px;line-height:1.2;color:#cfc6ee;text-shadow:0 1px 4px #000}
 .v03-quest-pager[hidden]{display:none}
 .v03-quest-count{display:inline-block;white-space:nowrap;letter-spacing:.06em;transform-origin:left center}
+.v03-quest-count.is-special-count{color:#ff9c9c;font-weight:700}
 .v03-quest-count.is-new{animation:v03-count-new 1.4s ease-out}
 @keyframes v03-count-new{0%,100%{transform:none;opacity:1}18%{transform:scale(1.22);opacity:1}40%{opacity:.55}60%{transform:scale(1.08);opacity:1}}
 html[data-mf-motion="reduce"] .v03-quest-count.is-new{animation:v03-count-new-still 1.4s steps(2,jump-none)}
