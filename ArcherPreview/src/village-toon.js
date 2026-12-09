@@ -36,8 +36,10 @@ export class VillageToonShade extends MaterialPluginBase {
         // without washing painted colours pale or adding a transparent pass.
         // The same fixed Bayer rule as tree-view coverage and ink composes
         // as min(coverage), never a second multiplicative transparency.
+        float villageCamDist=0.0;
         if(villageFarTone.w>0.5){
-          float villageFarCoverage=1.0-smoothstep(villageFarClip.x,villageFarClip.y,length(vPositionW-vEyePosition.xyz));
+          villageCamDist=length(vPositionW-vEyePosition.xyz);
+          float villageFarCoverage=1.0-smoothstep(villageFarClip.x,villageFarClip.y,villageCamDist);
           if(villageFarCoverage<0.999){
             vec2 villageFarPixel=mod(floor(gl_FragCoord.xy),4.0);
             float villageFarThreshold=(4.0*villageDistanceBayer2(mod(villageFarPixel,2.0))+villageDistanceBayer2(floor(villageFarPixel/2.0))+0.5)/16.0;
@@ -56,7 +58,7 @@ export class VillageToonShade extends MaterialPluginBase {
       #endif
       finalDiffuse = surfaceAlbedo * villageBand * mix(0.76, 1.0, villageShadow);
       if (villageFarTone.w > 0.5) {
-        float villageFarBlend = smoothstep(villageFarTone.x, villageFarTone.y, length(vPositionW-vEyePosition.xyz));
+        float villageFarBlend = smoothstep(villageFarTone.x, villageFarTone.y, villageCamDist);
         finalDiffuse *= mix(1.0, villageFarTone.z, villageFarBlend);
       }
       finalAmbient = vec3(0.0);

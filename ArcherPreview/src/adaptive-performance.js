@@ -14,14 +14,14 @@ export const ADAPTIVE_LEVELS=Object.freeze([
  Object.freeze({scale:1,viewCap:null,rangeScale:1,detailRange:0,shadows:true,contactShadows:false,actorShadowRange:24,shadowRefresh:2,shadowFrustum:54,shadowLimit:30,shadowMajorOnly:false,msaaSamples:4}),
  Object.freeze({scale:1,viewCap:null,rangeScale:1,detailRange:0,shadows:true,contactShadows:false,actorShadowRange:20,shadowRefresh:2,shadowFrustum:52,shadowLimit:26,shadowMajorOnly:false,msaaSamples:4}),
  Object.freeze({scale:1,viewCap:1.8,rangeScale:1,detailRange:0,shadows:true,contactShadows:false,actorShadowRange:18,shadowRefresh:2,shadowFrustum:50,shadowLimit:22,shadowMajorOnly:true,msaaSamples:4}),
- Object.freeze({scale:1,viewCap:1.6,rangeScale:1,detailRange:0,shadows:true,contactShadows:false,actorShadowRange:16,shadowRefresh:3,shadowFrustum:48,shadowLimit:18,shadowMajorOnly:true,msaaSamples:4}),
+ Object.freeze({scale:1,viewCap:1.6,rangeScale:1,detailRange:45,shadows:true,contactShadows:false,actorShadowRange:16,shadowRefresh:3,shadowFrustum:48,shadowLimit:18,shadowMajorOnly:true,msaaSamples:4}),
  // Sustained-slowdown levels (entered only from the last normal level after
  // SEVERE_MS of frames averaging over 1.5x the target). Level 5 halves MSAA
  // while keeping real-time shadows; Level 6 drops real-time shadow passes so
  // the GPU stops evaluating 9-tap PCF across ~900k triangles and relies on the
  // 1-draw-call ThinInstance contact shadows under actors and nearby landmarks.
- Object.freeze({scale:1,viewCap:1.4,rangeScale:.85,detailRange:0,shadows:true,contactShadows:false,actorShadowRange:12,forceActorShadowRange:true,shadowRefresh:3,shadowFrustum:46,shadowLimit:16,shadowMajorOnly:true,msaaSamples:2,emergency:true}),
- Object.freeze({scale:1,viewCap:1.4,rangeScale:.85,detailRange:0,shadows:false,contactShadows:true,actorShadowRange:12,forceActorShadowRange:true,shadowRefresh:3,shadowFrustum:46,shadowLimit:14,shadowMajorOnly:true,msaaSamples:2,emergency:true}),
+ Object.freeze({scale:1,viewCap:1.4,rangeScale:.85,detailRange:40,shadows:true,contactShadows:false,actorShadowRange:12,forceActorShadowRange:true,shadowRefresh:3,shadowFrustum:46,shadowLimit:16,shadowMajorOnly:true,msaaSamples:2,emergency:true}),
+ Object.freeze({scale:1,viewCap:1.4,rangeScale:.85,detailRange:35,shadows:false,contactShadows:true,actorShadowRange:12,forceActorShadowRange:true,shadowRefresh:3,shadowFrustum:46,shadowLimit:14,shadowMajorOnly:true,msaaSamples:2,emergency:true}),
 ]);
 // Last level reached by ordinary misses; deeper levels need a sustained slowdown.
 export const ADAPTIVE_NORMAL_LAST=ADAPTIVE_LEVELS.findIndex(level=>level.emergency)-1;

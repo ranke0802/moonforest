@@ -34,7 +34,9 @@ export function instantiateBossModel(container, timings) {
 }
 
 export class BossModelLibrary {
-  constructor(scene,manifest='guardian-bear',options={}) { this.scene = scene; this.loads = 0; this.manifest=manifest;this.options=options;this.generation=0; }
+  constructor(scene,manifest='guardian-bear',options={}) { this.scene = scene; this.loads = 0; this.manifest=manifest;this.options=options;this.generation=0;this.borrowedCount=0; }
+  borrow(){this.borrowedCount=(this.borrowedCount??0)+1;}
+  unborrow(){if((this.borrowedCount??0)>0)this.borrowedCount--;}
   async load({preloadSignal}={}) {
     if(this.disposed||this.scene.isDisposed||preloadSignal?.aborted)throw mapLoadAbortError();
     if(!this.pending){
@@ -91,7 +93,7 @@ export class BossModelLibrary {
   // caller first releases every clone: clones share the source's materials,
   // textures and morph stores. A load still in flight is left alone.
   release(){
-    if(this.disposed||!this.container)return false;
+    if(this.disposed||!this.container||(this.borrowedCount??0)>0)return false;
     this.generation++;this.lifetime?.abort(mapLoadAbortError());
     this.container.dispose();this.container=null;this.pending=null;this.preloadOwners=null;
     this.releases=(this.releases??0)+1;return true;

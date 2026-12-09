@@ -4,6 +4,7 @@ import {readFileSync,readdirSync} from 'node:fs';
 import {mkdtemp,mkdir,writeFile,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join,dirname} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import {RETIRED_MANIFESTS,RETIRED_PAGES,EDITION_TEXTURE_LIMIT,editionScan,editionUnusedContent,sourceContentNames,collectEditionFiles,stageEdition} from '../scripts/edition-deployment.mjs';
 import {sceneryHighTextureProfile} from '../src/mobile-texture-policy.js';
@@ -62,7 +63,7 @@ test('no 0.3 scenery promotion asks for a texture the scan leaves out',()=>{
 });
 
 test('the monster files left out are exactly the ones the 0.3 tier replaces, and 0.3 always turns the tier on',async()=>{
- const unused=await editionUnusedContent(new URL('../public',import.meta.url).pathname);
+ const unused=await editionUnusedContent(fileURLToPath(new URL('../public',import.meta.url)));
  assert.deepEqual([...unused].sort(),Object.keys(MONSTER_2K_TEXTURES).sort());
  const replacements=json('texture-replacements.json');
  for(const [from,to]of Object.entries(MONSTER_2K_TEXTURES))assert.equal(replacements.tiers['monster-2k'][from],'./content/'+to);
@@ -112,7 +113,7 @@ test('staging: built files from dist, content from public, each checked; one rel
   const write=()=>writeFile(join(dist,'deployment-files-moonforest-0.3.json'),JSON.stringify(manifest));
   await write();
   const out=join(root,'_site'),result=await stageEdition(root,out);
-  assert.equal(result.files,6);assert.equal(result.bytes,manifest.bytes);
+  assert.equal(result.files,7);assert.equal(result.bytes,manifest.bytes);
   assert.equal(await readFile(join(out,'ArcherPreviewSite/assets/content',content),'utf8'),'content');
   await assert.rejects(readFile(join(out,'ArcherPreviewSite/assets/content',other)),{code:'ENOENT'});
   for(const absent of ['ArcherPreviewSite/index.html','ArcherPreviewSite/moonforest-0.2.html','ArcherPreviewSite/deployment-files.json'])await assert.rejects(readFile(join(out,absent)),{code:'ENOENT'});

@@ -1,4 +1,4 @@
-import {Color3,Color4,Constants,Effect,PostProcess,RenderTargetTexture,ShaderMaterial,ThinTexture} from '@babylonjs/core';
+import {Color3,Color4,Constants,Effect,Matrix,PostProcess,RenderTargetTexture,ShaderMaterial,ThinTexture} from '@babylonjs/core';
 import {BindBonesParameters} from '@babylonjs/core/Materials/materialHelper.functions.js';
 import {buildNpcInkFragment} from './character-ink-shaders.js';
 import {bindCaveFogMaterial,readyShaderEffect} from './cave-fog-binding.js';
@@ -50,7 +50,7 @@ void main(void){
 function makeManager(scene,onDisposed=null){
  const engine=scene.getEngine(),entries=new Map(),profiles=new Float32Array(128),profileIds=new Map(),rootScales=new Map();
  let normalMaterial=null,target=null,post=null,camera=null,cameraDispose=null,attached=false,normalDepthView=null,mainDepthView=null,disposed=false,rendering=false,normalFrames=0,resourceCycles=0;
- const active=[],keys=new Map();
+ const active=[],keys=new Map(),savedView=new Matrix(),savedProjection=new Matrix();
  // collect()'s per-entry test, made once per manager: Map.forEach instead of for-of over [mesh,value]
  // entries (an array per NPC mesh per frame); active is emptied with pop() (keeps its capacity).
  const collectEntry=(value,mesh)=>{if(!mesh.isDisposed()&&mesh.isEnabled()&&mesh.isVisible&&mesh.visibility>0&&value.look.interior&&value.look.interiorStrength>0&&(!scene.activeCamera||mesh.layerMask&scene.activeCamera.layerMask)&&actorIntersectsCamera(mesh,scene))active.push(mesh);};
@@ -101,7 +101,7 @@ function makeManager(scene,onDisposed=null){
    engine.clear(scene.clearColor,true,true,!!engine.isStencilEnable);}
   });
   post.onApplyObservable.add(effect=>{
-   const s=target.getSize(),canvas=engine.getRenderingCanvas(),cssHeight=canvas?.getBoundingClientRect?.().height||canvas?.clientHeight||s.height,pixelRatio=s.height/cssHeight;
+   const s=target.getSize(),canvas=engine.getRenderingCanvas(),cssHeight=canvas?.clientHeight||s.height,pixelRatio=s.height/cssHeight;
    const depthView=(previous,texture)=>{if(previous?._texture===texture)return previous;const view=new ThinTexture(texture);view.wrapU=view.wrapV=Constants.TEXTURE_CLAMP_ADDRESSMODE;return view;};
    normalDepthView=depthView(normalDepthView,target.depthStencilTexture);mainDepthView=depthView(mainDepthView,post.inputTexture.depthStencilTexture);
    effect.setTexture('tNormal',target);
@@ -121,7 +121,9 @@ function makeManager(scene,onDisposed=null){
   try{const wasAttached=attached;post.activate(camera,null,true);engine.clear(scene.clearColor,true,true,!!engine.isStencilEnable);engine.restoreDefaultFramebuffer();if(!wasAttached)detach();}catch(error){console.warn('[NPC ink] warm-up skipped',error);}
  }
  function collect(){
-  if(disposed)return;while(active.length)active.pop();
+  if(disposed)return;
+  if(!interiorInkEnabled){if(post)releaseResources();while(active.length)active.pop();return;}
+  while(active.length)active.pop();
   entries.forEach(collectEntry);
   const s=size(),old=target?.getSize();
   // Retain only one camera/size/sample set. Replacing a size also releases the
@@ -141,8 +143,8 @@ function makeManager(scene,onDisposed=null){
  const before=scene.onBeforeRenderObservable.add(collect);
  const render=scene.postProcessManager.onBeforeRenderObservable.add(()=>{
   if(rendering||!attached||!post||!active.length||scene.activeCamera!==camera)return;
-  const view=scene.getViewMatrix().clone(),projection=scene.getProjectionMatrix().clone();
-  rendering=true;try{target.render(false,false);normalFrames++;}finally{rendering=false;scene.setTransformMatrix(view,projection);}
+  savedView.copyFrom(scene.getViewMatrix());savedProjection.copyFrom(scene.getProjectionMatrix());
+  rendering=true;try{target.render(false,false);normalFrames++;}finally{rendering=false;scene.setTransformMatrix(savedView,savedProjection);}
  });
  // The manager outlives nothing: `active` and `keys` held the last frame's NPC
  // meshes, and the module's `managers` set (plus a scene observer per manager)

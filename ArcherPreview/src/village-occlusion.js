@@ -8,7 +8,7 @@ export function stableOcclusion(hiddenSamples,visibleResult){return visibleResul
 // afterRender's group test, a module function rather than a closure per frame.
 const queryCandidate=r=>r.cellActive!==false&&r.fogVisible!==false;
 export function safeQueryBounds(min,max,camera,nearPlane){
-  if(['x','y','z'].every(a=>camera[a]>=min[a]-.2&&camera[a]<=max[a]+.2))return false;
+  if(camera.x>=min.x-.2&&camera.x<=max.x+.2&&camera.y>=min.y-.2&&camera.y<=max.y+.2&&camera.z>=min.z-.2&&camera.z<=max.z+.2)return false;
   // All corners must lie in front of the near plane. A clipped front face or a
   // camera inside the box can otherwise return zero because of back-face culling.
   const n=nearPlane.normal;
@@ -64,7 +64,7 @@ export class VillageOcclusion {
       min.subtractInPlace(new Vector3(.18,.18,.18));max.addInPlace(new Vector3(.18,.18,.18));
       const size=max.subtract(min),proxy=MeshBuilder.CreateBox(`village-visibility-proxy-${key}`,{width:size.x,height:size.y,depth:size.z},world.scene);
       proxy.position.copyFrom(min.add(max).scale(.5));proxy.isVisible=false;proxy.isPickable=false;proxy.setEnabled(false);proxy.computeWorldMatrix(true);proxy.freezeWorldMatrix();
-      this.groups.push({items,proxy,min,max,query:null,pending:false,epoch:0,hiddenSamples:0,lastQuery:-Infinity});
+      this.groups.push({items,proxy,min,max,query:null,pending:false,epoch:0,hiddenSamples:0,anyOccluded:false,lastQuery:-Infinity});
     }
     if(world.gameplayV03&&this.groups.length){
       this.contextLost=this.engine._contextWasLost;
@@ -82,6 +82,8 @@ export class VillageOcclusion {
   }
   reveal(group){
     group.hiddenSamples=0;
+    if(!group.anyOccluded)return;
+    group.anyOccluded=false;
     for(const r of group.items){r.occluded=false;r.root.setEnabled(caveFogRootEnabled(r));}
   }
   discardQueries(canDelete){
@@ -115,7 +117,7 @@ export class VillageOcclusion {
     // allocating a matrix array and one filtered item array per group/frame.
     this.view??=new Float64Array(view.length);this.view.set(view);
     let occludedProps=0;
-    for(const group of this.groups)for(const record of group.items)if(record.occluded)occludedProps++;
+    for(const group of this.groups)if(group.anyOccluded)for(const record of group.items)if(record.occluded)occludedProps++;
     this.stats.occludedProps=occludedProps;
   }
   afterRender(){
@@ -142,7 +144,11 @@ export class VillageOcclusion {
           const visible=Boolean(engine.getQueryResult(g.query));g.pending=false;
           if(g.epoch!==this.epoch){this.reveal(g);continue;}
           g.hiddenSamples=stableOcclusion(g.hiddenSamples,visible);
-          for(const r of g.items){r.occluded=g.hiddenSamples>=2;r.root.setEnabled(caveFogRootEnabled(r));}
+          const hide=g.hiddenSamples>=2;
+          if(hide||g.anyOccluded){
+            g.anyOccluded=hide;
+            for(const r of g.items){r.occluded=hide;r.root.setEnabled(caveFogRootEnabled(r));}
+          }
         }else if(now-g.lastQuery>350){this.reveal(g);}
       }
       let submitted=0;

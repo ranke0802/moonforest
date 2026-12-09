@@ -69,15 +69,21 @@ export function createActorEncounterFactory({world,battle,getPlayer=()=>battle.c
   function entryFor(definition){
     const key=definition.assetId+'@'+definition.assetVersion;
     if(!entries.has(key)){
-      const result=libraryFactory(scene,definition.assetId,definition.assetVersion),library=result.library??result;
-      entries.set(key,{key,library,owned:result.owned!==false,derivedMaterials:new Set(),references:0});
+      const result=libraryFactory(scene,definition.assetId,definition.assetVersion),library=result.library??result,owned=result.owned!==false;
+      if(!owned)library.borrow?.();
+      entries.set(key,{key,library,owned,derivedMaterials:new Set(),references:0});
     }
     return entries.get(key);
   }
   function releaseEntry(entry){
     if(entry.references>0)return;if(entry.released)return entry.releasePromise;entry.released=true;
     if(entries.get(entry.key)===entry)entries.delete(entry.key);
-    if(!entry.owned)return;
+    if(!entry.owned){
+      for(const material of entry.derivedMaterials)material.dispose(false,false);
+      entry.derivedMaterials.clear();
+      entry.library.unborrow?.();
+      return;
+    }
     const disposed=entry.library.dispose?.(); // abort scoped loads before awaiting a late result
     const release=()=>{for(const material of entry.derivedMaterials)material.dispose(false,false);entry.derivedMaterials.clear();entry.library.container?.dispose();};
     const pending=[entry.library.pending,disposed].filter(Boolean);
@@ -157,7 +163,7 @@ export function createActorEncounterFactory({world,battle,getPlayer=()=>battle.c
       }
       for(const manager of managers)if(!sourceManagers.has(manager))manager.dispose();
       ownedAssets.clear();
-      if(entry.released&&entry.owned){for(const material of entry.derivedMaterials)material.dispose(false,false);entry.derivedMaterials.clear();}
+      if(entry.released){for(const material of entry.derivedMaterials)material.dispose(false,false);entry.derivedMaterials.clear();}
     }
     const adapter={
       definition,encounter,id,battleOwned:definition.category!=='npc',

@@ -435,8 +435,23 @@ export class BossBattle {
     }
     this.caveRelease=result;return result;
   }
+  releaseIdleV03Models(){
+    if(!this.world.gameplayV03||this.world.plains)return null;
+    if(this.loading||this.residentPending||this.manualTransformPending||this.mourningWarmJob)return null;
+    const pool=this.wolfPool,models=this.wolfModels;
+    if(!pool||!models||!models.container||(models.borrowedCount??0)>0)return null;
+    if(pool.some(enemy=>enemy.active||enemy.loading||enemy.hiddenPreparationPending))return null;
+    let encounters=0;
+    while(pool.length){
+      const enemy=pool.at(-1);
+      if(enemy.asset||enemy.assetAcquisition){if(!releaseDormantEncounter(enemy,models.container))break;}
+      pool.pop();encounters++;
+    }
+    if(pool.length)return {encounters,libraries:0};
+    return {encounters,libraries:models.release()?1:0};
+  }
   async trimDormantModels(){
-    if(this.world.gameplayV03){this.releaseCaveBossModels();return;}
+    if(this.world.gameplayV03){this.releaseCaveBossModels();this.releaseIdleV03Models();return;}
     if(this.world.release!=='moonforest-0.2'||this.loading||this.residentPending||this.manualTransformPending||this.mourningWarmJob)return;
     const revision=this.revision,scene=this.world.scene,map=this.world.mapId;
     const current=()=>revision===this.revision&&scene===this.world.scene&&map===this.world.mapId&&!scene.isDisposed&&!this.loading&&!this.residentPending&&!this.manualTransformPending&&!this.mourningWarmJob;

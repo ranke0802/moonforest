@@ -17,7 +17,8 @@ export function mapDecodePools(engine){
   // 3.6k evictions, 5.6k misses in 5 min) and re-queued worker decodes. 24 MiB.
   // Geometry views are tiny (tens of bytes to a few KiB): a 256-entry cap evicted
   // within one plains visit and re-queued tens of thousands of worker decodes.
-  pool={geometry:new DecodeCache(24*1048576,8192),textures:new DecodeCache(24*1048576,96),disposed:false};pools.set(engine,pool);
+  const nav=globalThis.navigator,ua=String(nav?.userAgent??''),ios=/iPad|iPhone|iPod/.test(ua)||(ua.includes('Macintosh')&&(nav?.maxTouchPoints??0)>1);
+  pool={geometry:new DecodeCache((ios?8:24)*1048576,ios?4096:8192),textures:new DecodeCache((ios?8:24)*1048576,ios?48:96),disposed:false};pools.set(engine,pool);
   engine.onDisposeObservable.addOnce(()=>{pool.disposed=true;pool.geometry.clear();pool.textures.clear();pools.delete(engine);});return pool;
 }
 export function inspectMapDecodeCache(engine){const p=engine&&pools.get(engine);return p?{geometry:p.geometry.inspect(),textures:p.textures.inspect()}:null;}

@@ -90,7 +90,14 @@ export async function prepareVillageStart(world,{signal,lifetime,timeoutMs,timer
   const manifest=sceneryManifestFor(world,original);
   if(world.villagePrepared)return world.villagePrepared;
   if(!manifest.complete||manifest.developmentFixture)throw new Error('완성된 마을 에셋이 필요합니다.');
-  const assets=new Map(Object.entries(manifest.assets).map(([id,config])=>[id,{config,levels:villageLodSources(config,world.touchDevice,world.gameplayV03),tiers:new Map(),baseLevel:Infinity,cover:['building','tree','rock'].includes(config.category)||tallProps.has(id)||world.gameplayV03===true&&LOW_COVER_PROPS.has(id)}]));
+  const assets=new Map(Object.entries(manifest.assets).map(([id,config])=>{
+    const raw=villageLodSources(config,world.touchDevice,world.gameplayV03);
+    const near=raw[0];
+    const levels=world.gameplayV03&&near?.triangles>0
+      ?raw.map((tier,idx)=>(idx>0&&tier?.triangles>near.triangles?{...near,level:tier.level}:tier))
+      :raw;
+    return [id,{config,levels,tiers:new Map(),baseLevel:Infinity,cover:['building','tree','rock'].includes(config.category)||tallProps.has(id)||world.gameplayV03===true&&LOW_COVER_PROPS.has(id)}];
+  }));
   const sourcePlacements=world.duelArena?filterDuelArenaPlacements(world.placements??villagePlacements(),world.duelArena):(world.placements??villagePlacements());
   const records=vistaRenderPlacements(world,sourcePlacements).map(placement=>{
     const asset=assets.get(placement.asset);if(!asset)throw new Error('Missing village asset '+placement.asset);
@@ -146,7 +153,7 @@ export function installVillageGeometry(asset,container,level,world){
       const copy=mesh.clone(mesh.name+'-stream-lod-'+level,null,true);
       // Babylon treats a null clone parent as "inherit source parent". Detach
       // explicitly so glTF root instantiation cannot duplicate the LOD archive.
-      copy.parent=null;copy.metadata={...mesh.metadata};prepareVillageInstancing([copy],{recoverContext:world.gameplayV03});prepareTreeOcclusion([copy]);return copy;
+      copy.parent=null;copy.metadata={...mesh.metadata};prepareVillageInstancing([copy],{recoverContext:world.gameplayV03});if(asset.cover)prepareTreeOcclusion([copy]);return copy;
     });
     asset.tiers.set(level,{container,meshes:archive});
   }else{
@@ -263,7 +270,7 @@ export function loadStreamedVillage(world,{
         const meshes=geometry(container);
         applyVillagePlainsOutskirtsGround(world,container,{config:asset.config});
         if(world.cave&&asset.config.category==='rock')for(const mesh of meshes)if(mesh.material)mesh.material.metadata={...mesh.material.metadata,caveRockTone:true,caveRockPaletteOnly:asset.config.surfaceStyle==='cave-palette',caveLegacyLaboratoryClip:laboratoryLegacySource(id)};
-        prepareVillageInstancing(meshes,{recoverContext:world.gameplayV03});if(!outskirtsGround){applyVillageToon(meshes,world.lighting);prepareTreeOcclusion(meshes);}
+        prepareVillageInstancing(meshes,{recoverContext:world.gameplayV03});if(!outskirtsGround){applyVillageToon(meshes,world.lighting);if(asset.cover)prepareTreeOcclusion(meshes);}
         for(const mesh of meshes){world.caveAtmosphere?.attachMaterial(mesh.material);world.caveFog?.attach(mesh.material);}
         for(const mesh of meshes){mesh.isPickable=false;mesh.metadata={...mesh.metadata,villageLodLevel:level};configureVillageSurfaceCulling(mesh,{cave:world.cave,assetId:id,category:asset.config.category,level,r2Geometry:asset.config.r2Geometry,approvedVillageExterior:asset.config.approvedVillageExterior});}
         world.lighting.registerMeshes(meshes);stageTime('setup',since,id,level);
@@ -278,7 +285,7 @@ export function loadStreamedVillage(world,{
       // 0.4: derived far-distance levels for small scenery (see v04/detail-lod.js).
       if(detailLodEnabled()&&!asset.detailLods){
         const tiers=instances.length&&!outskirtsGround&&instances.every(record=>DETAIL_LOD_KINDS.has(record.placement.kind))?detailTiersFor(instances.map(record=>record.placement.kind)):null;
-        asset.detailLods=tiers?asset.baseMeshes.flatMap(base=>installDetailLods(base,{tiers,prepare:mesh=>{prepareVillageInstancing([mesh]);prepareTreeOcclusion([mesh]);}})):[];
+        asset.detailLods=tiers?asset.baseMeshes.flatMap(base=>installDetailLods(base,{tiers,prepare:mesh=>{prepareVillageInstancing([mesh]);if(asset.cover)prepareTreeOcclusion([mesh]);}})):[];
         // Scattered vegetation over the open map, drawn from the same models (v04/meadow.js).
         // Switched off (2026-11-18): the evenly scattered tufts and dark shrubs read as
         // litter on the ground, not as a meadow. The plains keep their authored

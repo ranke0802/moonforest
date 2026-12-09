@@ -1417,7 +1417,7 @@ function render(dt) {
     else world.sceneryStrikes.clear();
   }
   training.update(dt);
-  projectiles.update(dt);
+  if(!isWarrior())projectiles.update(dt);
   if (ready) {
     if(isV2()){
       const beforeRecoil=recoilBefore.copyFrom(actor.position);
@@ -1467,8 +1467,10 @@ function render(dt) {
       // This line is the only writer of --charge-progress: compare the number, format only on a change.
       const progress=result.chargeProgress||0;
       if(progress!==attackChargeShown){attackChargeShown=progress;$('#attack-button').style.setProperty('--charge-progress',String(progress));}
-      text('#attack-label',elenaReview?'마법 시전':result.chargeProgress>0?'심판 준비':'검 공격');
-      if(elenaReview)text('#attack-hint',elenaReview.phase===2?'5가지 패턴 순환 · J':'7가지 마법 모션 순환 · J');
+      if(!world.gameplayV03||elenaReview){
+        text('#attack-label',elenaReview?'마법 시전':result.chargeProgress>0?'심판 준비':'검 공격');
+        if(elenaReview)text('#attack-hint',elenaReview.phase===2?'5가지 패턴 순환 · J':'7가지 마법 모션 순환 · J');
+      }
     }
     combatResult=result;
     questLive()?.strike(result,actor.position);
@@ -1625,9 +1627,11 @@ function render(dt) {
     frameDiagnostics.measure('worldVisibilityMs',worldVisibilityStart);
     frameDiagnostics.measure('worldUpdateMs',worldUpdateStart);
     const hudUpdateStart=frameDiagnostics.mark();
-    text('#state-label', result.captured?boss.grab.label:result.groggy?'그로기 · 행동 불가':result.staggered?'피격 · 경직':result.guarding?'방어 태세':result.chargeProgress>0?'심판 준비':isV2() ? V2_LABELS[result.state] : isWarrior() ? WARRIOR_LABELS[result.state] : STATE_LABELS[result.state]);
-    if(lastDisplayedSpeed!==result.speed){lastDisplayedSpeed=result.speed;text('#speed-label', `${result.speed.toFixed(2)} m/s`);}
-    text('#target-label', isV2() ? '검·방패 장착 · 검술 3종 / 방패 밀치기' : isWarrior() ? '검·방패 장착 · 달리기 / 찌르기·베기' : selectedTarget ? archerTargetLabel(selectedTarget) : controller.dead ? '부활하면 전투를 재개합니다' : '허수아비 가까이 이동하세요');
+    if(!world.gameplayV03){
+      text('#state-label', result.captured?boss.grab.label:result.groggy?'그로기 · 행동 불가':result.staggered?'피격 · 경직':result.guarding?'방어 태세':result.chargeProgress>0?'심판 준비':isV2() ? V2_LABELS[result.state] : isWarrior() ? WARRIOR_LABELS[result.state] : STATE_LABELS[result.state]);
+      if(lastDisplayedSpeed!==result.speed){lastDisplayedSpeed=result.speed;text('#speed-label', `${result.speed.toFixed(2)} m/s`);}
+      text('#target-label', isV2() ? '검·방패 장착 · 검술 3종 / 방패 밀치기' : isWarrior() ? '검·방패 장착 · 달리기 / 찌르기·베기' : selectedTarget ? archerTargetLabel(selectedTarget) : controller.dead ? '부활하면 전투를 재개합니다' : '허수아비 가까이 이동하세요');
+    }
     updateButtons();mapPortal?.update(dt);minimap.update(actor,elapsed);saveMapPosition();uiTest?.update(elapsed);world.authoredInteractions?.update(elapsed);
     if(world.gameplayV03&&world.v03?.playing&&!world.v03.story?.sceneActive&&boss&&!boss.combatCount&&!controller.dead&&boss.playerAlive&&!controller.captured){
       preCombatPose.timer+=dt;

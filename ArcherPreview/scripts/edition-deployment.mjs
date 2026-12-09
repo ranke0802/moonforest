@@ -25,23 +25,55 @@ export const RETIRED_MANIFESTS=Object.freeze([
  'warrior-v3.json','warrior-v3-ios.json', // v3 at its original 8K (0.1 / 0.2 desktop and iOS)
  'boar.json','boar-r2.json','fox.json','gray-wolf.json','stylized-wolf.json','wolf-3.json', // replaced by -r2 / -r3
  'v03-seated-instructor-r1.json', // replaced by -r2
+ 'audio-creatures-r1.json', // rolled back unapproved creature audio review manifest
+ 'npc-moonforest-tripo-blacksmith.json','npc-moonforest-tripo-vigilante.json', // unused by 0.3 cast
 ]);
 // Pages that are built with 0.3 but belong to another version.
 export const RETIRED_PAGES=Object.freeze(['moonforest-0.4.html']);
 const CONTENT=/[a-f0-9]{64}\.(?:gltf|bin|png|jpg|jpeg|webp|ktx2|js|wasm|wav|mp3)/g;
+const RETIRED_EXTERIOR_4K=Object.freeze([
+ './content/bc70ff9e9c809de821a746d2d364643ff29043ebbe236a20d5e520c81af94aa6.gltf',
+ './content/df3020b42f478be68e9b079e117b51aaede96720eda78391fac3e7f1d7c03041.ktx2',
+]);
 
 const tooWide=profile=>Object.values(profile?.textures??{}).some(texture=>texture?.width>EDITION_TEXTURE_LIMIT||texture?.height>EDITION_TEXTURE_LIMIT);
 // A copy of a manifest without the highTextures profiles 0.3 never promotes (and 0.1/0.2 training-ground-only
 // entries in environment.json: 0.3 only reads environment.json's scarecrow). The published manifest is unchanged.
 export function editionScan(name,data){
+ const dropped=new Set();
+ const collectDropped=value=>{
+  if(typeof value==='string'){if(value.startsWith('./content/'))dropped.add(value);return;}
+  if(Array.isArray(value)){for(const item of value)collectDropped(item);return;}
+  if(value&&typeof value==='object')for(const item of Object.values(value))collectDropped(item);
+ };
  const copy=value=>{
   if(Array.isArray(value))return value.map(copy);
   if(!value||typeof value!=='object')return value;
   const out={};
-  for(const [key,item]of Object.entries(value)){if(key==='highTextures'&&tooWide(item))continue;out[key]=copy(item);}
+  for(const [key,item]of Object.entries(value)){
+   if(key==='highTextures'&&tooWide(item)){collectDropped(item);continue;}
+   out[key]=copy(item);
+  }
   return out;
  };
  const scanned=copy(data);
+ if(name==='great-plains.json'&&scanned?.assets?.['village-approach']){
+  const approach=scanned.assets['village-approach'];
+  const strip4k=list=>Array.isArray(list)?list.filter(p=>!RETIRED_EXTERIOR_4K.includes(p)):list;
+  if(Array.isArray(approach.lods))approach.lods=approach.lods.map(l=>({...l,model:RETIRED_EXTERIOR_4K.includes(l.model)?undefined:l.model,resources:strip4k(l.resources)}));
+  if(approach.mobileNear)approach.mobileNear={...approach.mobileNear,model:RETIRED_EXTERIOR_4K.includes(approach.mobileNear.model)?undefined:approach.mobileNear.model,resources:strip4k(approach.mobileNear.resources)};
+  for(const p of RETIRED_EXTERIOR_4K)dropped.add(p);
+ }
+ if(dropped.size&&Array.isArray(scanned?.resources)){
+  const kept=new Set();
+  const collectKept=value=>{
+   if(typeof value==='string'){if(value.startsWith('./content/'))kept.add(value);return;}
+   if(Array.isArray(value)){for(const item of value)collectKept(item);return;}
+   if(value&&typeof value==='object')for(const item of Object.values(value))collectKept(item);
+  };
+  for(const [k,v]of Object.entries(scanned))if(k!=='resources')collectKept(v);
+  scanned.resources=scanned.resources.filter(path=>!dropped.has(path)||kept.has(path));
+ }
  if(name==='environment.json'&&scanned&&typeof scanned==='object'){
   delete scanned.ground;
   if(scanned.assets&&typeof scanned.assets==='object'&&scanned.assets.scarecrow){

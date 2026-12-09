@@ -35,20 +35,21 @@ void main(void){
   p.xyz+=normalize(mat3(finalWorld)*normal)*ink.y;
   inkCoverage=${fragmentFog?'ink.x':'ink.x*(1.0-smoothstep(inkFogRange.x,inkFogRange.y,distance(p.xyz,inkCamera)))'};gl_Position=viewProjection*p;
 }`;
-const fragmentSource=(tinted,fragmentFog)=>`precision highp float;
+const fragmentSource=(tinted,fragmentFog,cave=true)=>`precision highp float;
 ${tinted?'varying vec3 inkTint;':'uniform vec3 inkColor;'}varying float inkCoverage;varying vec3 inkWorldPosition;
-uniform float inkCaveActive;uniform vec3 inkCamera;uniform vec3 inkFocus;
+uniform vec3 inkCamera;
 ${fragmentFog?'uniform vec2 inkFogRange;':''}
+${cave?`uniform float inkCaveActive;uniform vec3 inkFocus;
 uniform float inkLegacyLabClip;uniform vec4 inkLaboratoryRect;
 ${CAVE_VIEW_UNIFORMS}
 ${CAVE_VIEW_GLSL}
 ${CAVE_FOG_GLSL}
-${CAVE_LABORATORY_CLIP_GLSL}
+${CAVE_LABORATORY_CLIP_GLSL}`:''}
 float inkBayer2(vec2 p){return 2.0*mod(p.x+p.y,2.0)+mod(p.y,2.0);}
 void main(void){
-  if(caveFogHidesInk(inkWorldPosition))discard;
+  ${cave?`if(caveFogHidesInk(inkWorldPosition))discard;
   if(caveLaboratoryClip(inkWorldPosition,inkLegacyLabClip,inkLaboratoryRect))discard;
-  if(inkCaveActive>.5&&caveForegroundCutaway(inkWorldPosition,inkCamera,inkFocus))discard;
+  if(inkCaveActive>.5&&caveForegroundCutaway(inkWorldPosition,inkCamera,inkFocus))discard;`:''}
   vec2 p=mod(floor(gl_FragCoord.xy),4.0);
   float threshold=(4.0*inkBayer2(mod(p,2.0))+inkBayer2(floor(p/2.0))+0.5)/16.0;
   ${fragmentFog?`
@@ -112,10 +113,15 @@ export class VillageOutlines {
     // A private draw wrapper must not overwrite the base PBR submesh effect.
     this.laboratoryRect=new Vector4();
     this.fogRange=new Vector2(world.scene.fogStart,world.scene.fogEnd);
-    const fragmentFog=world.gameplayV03&&!world.cave;
+    this.cave=!!world.cave;
+    this.rankedScratch=[];
+    const fragmentFog=world.gameplayV03&&!this.cave;
+    const caveUniforms=this.cave?['inkFocus','inkCaveActive','inkLegacyLabClip','inkLaboratoryRect','cavePlayerView','caveBossView','caveFogRect','caveFogActive','caveFogOrigin']:[];
+    const caveSamplers=this.cave?['caveFogMap']:[];
     this.makeMaterial=(tinted,vertexColor=false)=>{
-      const material=new ShaderMaterial((tinted?'village-ink-tinted':'village-ink')+(vertexColor?'-vertex-color':''),world.scene,{vertexSource:vertexSource(tinted,fragmentFog),fragmentSource:fragmentSource(tinted,fragmentFog)},{attributes:['position','normal','villageInk',...(tinted?['villageInkTint']:[])],uniforms:['world','viewProjection','inkColor','inkCamera','inkFogRange','inkSingle','inkFocus','inkCaveActive','inkLegacyLabClip','inkLaboratoryRect','cavePlayerView','caveBossView','caveFogRect','caveFogActive','caveFogOrigin'],samplers:['caveFogMap']},false);
-      material.setFloat('inkLegacyLabClip',0);material.setVector4('inkLaboratoryRect',this.laboratoryRect);material.setFloat('caveFogActive',0);material.setVector2('inkSingle',new Vector2(0,0));
+      const material=new ShaderMaterial((tinted?'village-ink-tinted':'village-ink')+(vertexColor?'-vertex-color':''),world.scene,{vertexSource:vertexSource(tinted,fragmentFog),fragmentSource:fragmentSource(tinted,fragmentFog,this.cave)},{attributes:['position','normal','villageInk',...(tinted?['villageInkTint']:[])],uniforms:['world','viewProjection','inkColor','inkCamera','inkFogRange','inkSingle',...caveUniforms],samplers:caveSamplers},false);
+      if(this.cave){material.setFloat('inkLegacyLabClip',0);material.setVector4('inkLaboratoryRect',this.laboratoryRect);material.setFloat('caveFogActive',0);}
+      material.setVector2('inkSingle',new Vector2(0,0));
       material.backFaceCulling=true;material.cullBackFaces=false;material.disableDepthWrite=true;
       material.metadata={villageOutline:true,villageOutlineUsesSource:source=>this.sources.has(source)&&this.tintedSources.has(source)===tinted&&source.isVerticesDataPresent(VertexBuffer.ColorKind)===vertexColor};
       Object.assign(material.stencil,{enabled:true,func:Constants.NOTEQUAL,backFunc:Constants.NOTEQUAL,funcRef:4,funcMask:4,mask:0,opStencilDepthPass:Constants.KEEP,backOpStencilDepthPass:Constants.KEEP});
@@ -225,8 +231,10 @@ export class VillageOutlines {
     const material=rubble?this.rubbleMaterial:this.materialFor(mesh);
     if(!material?.isReady(mesh,!rubble)){if(!rubble)releaseOutlineBatch(scratch);return;}
     if(rubble)material.setVector2('inkSingle',rubble.rubbleInk);
-    const laboratory=activeLaboratoryClip(scene,mesh.material),rect=laboratory?.bounds;
-    material.setFloat('inkLegacyLabClip',laboratory?1:0);this.laboratoryRect.set(rect?.minX??0,rect?.minZ??0,rect?.maxX??0,rect?.maxZ??0);material.setVector4('inkLaboratoryRect',this.laboratoryRect);
+    if(this.cave){
+      const laboratory=activeLaboratoryClip(scene,mesh.material),rect=laboratory?.bounds;
+      material.setFloat('inkLegacyLabClip',laboratory?1:0);this.laboratoryRect.set(rect?.minX??0,rect?.minZ??0,rect?.maxX??0,rect?.maxZ??0);material.setVector4('inkLaboratoryRect',this.laboratoryRect);
+    }
     const effect=material.getEffect(),depthWrite=engine.getDepthWrite(),depth=engine._depthCullingState;
     const state=this.depthState??={cull:null,cullFace:null,frontFace:null,zOffset:0,zOffsetUnits:0};
     state.cull=depth.cull;state.cullFace=depth.cullFace;state.frontFace=depth.frontFace;state.zOffset=depth.zOffset;state.zOffsetUnits=depth.zOffsetUnits;
@@ -240,7 +248,8 @@ export class VillageOutlines {
       if(mesh._getWorldMatrixDeterminant()<0)orientation=orientation===Constants.MATERIAL_ClockWiseSideOrientation?Constants.MATERIAL_CounterClockWiseSideOrientation:Constants.MATERIAL_ClockWiseSideOrientation;
       material._preBind(undefined,orientation);
       material.bind(mesh.getWorldMatrix(),mesh);
-      bindCaveFogMaterial(scene,material,material._activeEffect??effect);engine.setDepthWrite(false);
+      if(this.cave)bindCaveFogMaterial(scene,material,material._activeEffect??effect);
+      engine.setDepthWrite(false);
       if(rubble)mesh._bind(subMesh,effect,Constants.MATERIAL_TriangleFillMode,false);
       mesh._processRendering(mesh,subMesh,effect,Constants.MATERIAL_TriangleFillMode,inkBatch,!rubble);
       this.stats.outlineDraws=(this.stats.outlineDraws??0)+1;
@@ -253,11 +262,14 @@ export class VillageOutlines {
   }
   updateMaterial(material,fogChanged){
     if(fogChanged)material.setVector2('inkFogRange',this.fogRange);
-    bindCaveFogMaterial(this.world.scene,material);
     material.setVector3('inkCamera',this.world.camera.globalPosition);
-    material.setFloat('inkCaveActive',this.world.cave?1:0);material.setVector3('inkFocus',this.world.camera.target??this.world.camera.getTarget());
+    if(this.cave){
+      bindCaveFogMaterial(this.world.scene,material);
+      material.setFloat('inkCaveActive',1);material.setVector3('inkFocus',this.world.camera.target??this.world.camera.getTarget());
+    }
   }
   update(now){
+    if(this.suspended)return;
     const {fogStart,fogEnd}=this.world.scene;
     const fogChanged=this.fogRange.x!==fogStart||this.fogRange.y!==fogEnd;
     if(fogChanged)this.fogRange.set(fogStart,fogEnd);
@@ -268,7 +280,7 @@ export class VillageOutlines {
     if(this.tintedVertexColorMaterial)this.updateMaterial(this.tintedVertexColorMaterial,fogChanged);
     if(now>=this.next){
       this.next=now+150;const camera=this.world.camera,projection=sceneryProjection(camera),planes=projection.planes;
-      const ranked=[];
+      const ranked=this.rankedScratch;ranked.length=0;
       for(const entry of this.entries){
         const {record,mesh}=entry;
         if(record.fogVisible===false||!record.root.isEnabled()||!mesh.isInFrustum(planes))continue;
