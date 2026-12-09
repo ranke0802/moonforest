@@ -36,7 +36,7 @@ export class VillageTextureStreaming {
     this.lastView=new Float32Array(16);this.hasView=false;this.lastFov=null;this.motionUntil=0;this.lastFinished=-Infinity;
     this.seenSince=new Map();this.replacementSince=new Map();this.clock=()=>performance.now();
     this.candidateCache=cacheCandidates?new VillageTextureDemandCache(this):null;
-    Object.assign(stats,{highTextureProfile:world.touchDevice?'mobile-bounded-color/houses-original':'original',highTextureAssets:0,highTexturePending:0,highTexturePendingAsset:null,highTextureStage:'idle',highTextureViewportWaiting:false,highTextureLastPromoteMs:0,highTextureMax:0,highTextureLoads:0,highTextureReleases:0,highTextureError:null,highTextureBudget:this.budget,highTextureBytes:0,highTextureReserved:0,highTexturePeak:0,highTextureQueued:0,highTextureMoving:false,highTextureMovingLoads:0,highTextureCooldownMs:0,highTextureLastPrepareMs:0});
+    Object.assign(stats,{highTextureProfile:world.touchDevice?'mobile-bounded-color/houses-original':'original',highTextureAssets:0,highTexturePending:0,highTexturePendingAsset:null,highTextureStage:'idle',highTextureViewportWaiting:false,highTextureArrivalSettling:false,highTextureLastPromoteMs:0,highTextureMax:0,highTextureLoads:0,highTextureReleases:0,highTextureError:null,highTextureBudget:this.budget,highTextureBytes:0,highTextureReserved:0,highTexturePeak:0,highTextureQueued:0,highTextureMoving:false,highTextureMovingLoads:0,highTextureCooldownMs:0,highTextureLastPrepareMs:0});
     if(world.buildingTextureSettings){
       stats.highTextureProfile=world.touchDevice?'mobile-bounded-color':'original';
       stats.buildingTextureQuality=world.buildingTextureSettings.value;
@@ -145,9 +145,10 @@ export class VillageTextureStreaming {
     this.stats.highTextureCooldownMs=Math.max(0,this.lastFinished+interval-now);
     // Waiting is not a pending job: missing models and their existing LODs keep
     // priority. No textures are evicted just because the camera moved.
-    if(this.world.villageStreaming?.pending||this.pending){this.syncStats();return;}
+    if(this.world.villageStreaming?.pending||this.pending){this.stats.highTextureArrivalSettling=!!this.pending||this.stats.highTextureQueued>0;this.syncStats();return;}
     for(const id of this.resident.keys())if(!candidates.has(id)&&shouldReleaseHighTexture(this.lastWanted.get(id)??now,now,this.world.touchDevice))this.release(id);
     const ready=this.admission(candidates,now);
+    this.stats.highTextureArrivalSettling=Boolean(ready);
     if(ready&&!this.stats.highTextureCooldownMs){
       // Only reclaim space when the stable replacement can actually start.
       // Keep the base material/geometry drawn throughout, and reserve before
@@ -307,7 +308,7 @@ export class VillageTextureStreaming {
   dispose(){
     if(this.disposed)return;this.disposed=true;this.viewportWait?.cancel(mapLoadAbortError());for(const cancel of [...this.textureWaiters])cancel();
     this.unsubscribeBuildingQuality?.();
-    this.stats.highTexturePendingAsset=null;this.stats.highTextureStage='disposed';this.stats.highTextureViewportWaiting=false;
+    this.stats.highTexturePendingAsset=null;this.stats.highTextureStage='disposed';this.stats.highTextureViewportWaiting=false;this.stats.highTextureArrivalSettling=false;
     this.candidateCache?.dispose();this.world.scene.onAfterRenderObservable.remove(this.observer);
     this.world.scene.onDisposeObservable.remove(this.disposeObserver);
     const engine=this.world.scene.getEngine();engine.onContextLostObservable?.remove(this.contextLostObserver);engine.onContextRestoredObservable?.remove(this.contextRestoredObserver);

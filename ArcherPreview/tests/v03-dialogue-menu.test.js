@@ -443,3 +443,20 @@ test('a making errand opens the service at once and is handed in in the same vis
   assert.equal(v.story.dialogueOpen,false);assert.equal(v.visits.length,1);
  }finally{v.story.dispose();}
 });
+
+test('dialogue open instrumentation measures play and choose latency and reports summary stats',async()=>{
+ const {document}=parseHTML('<html><body></body></html>');
+ let clock=100;const measured=[];
+ const typewriter={start(node,text){clock+=18.5;node.textContent=text;},complete(){return false;},stop(){}};
+ const dialogue=createDialogue({doc:document,blip:null,typewriter,now:()=>clock,onOpenMeasure:(ms,kind)=>measured.push({ms,kind})});
+ const p1=dialogue.play([{who:'대장장이',text:'반갑다.'}]);
+ dialogue.cancel();await p1;
+ const p2=dialogue.choose(SMITH,{who:'대장장이',line:HELLO});
+ dialogue.cancel();await p2;
+ assert.equal(measured.length,2);
+ assert.equal(measured[0].kind,'play');assert.ok(measured[0].ms>=18);
+ assert.equal(measured[1].kind,'choose');assert.ok(measured[1].ms>=18);
+ const stats=dialogue.inspectOpen();
+ assert.equal(stats.opens,2);assert.equal(stats.over16ms,2);assert.ok(stats.maxMs>=18);
+ dialogue.dispose();
+});

@@ -19,7 +19,7 @@ function nextFrame(view){
  if(typeof globalThis.setImmediate==='function')return fn=>{const id=globalThis.setImmediate(fn);return ()=>globalThis.clearImmediate(id);};
  return fn=>{const id=setTimeout(fn,0);return ()=>clearTimeout(id);};
 }
-export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultView),portraitFor=()=>null,onLine=null,blip=createTextBlip({view:doc.defaultView??globalThis}),typewriter=createTypewriter({doc,onChar:(ch,count,who)=>blip?.onChar(ch,count,who)}),
+export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultView),portraitFor=()=>null,onLine=null,onOpenMeasure=null,blip=createTextBlip({view:doc.defaultView??globalThis}),typewriter=createTypewriter({doc,onChar:(ch,count,who)=>blip?.onChar(ch,count,who)}),
  now=()=>doc.defaultView?.performance?.now?.()??Date.now(),trusted=trustedInput,
  // A touch screen (no keyboard in use): the choices show no highlight until a key is used.
  coarse=()=>{try{return !!doc.defaultView?.matchMedia?.('(pointer:coarse)')?.matches;}catch{return false;}}}){
@@ -197,17 +197,28 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
   if(event.code==='Enter'||event.code==='Space'||event.code==='KeyE'){event.preventDefault();event.stopImmediatePropagation();step(event);}
  };
  doc.addEventListener('keydown',onKey,true);
+ const openStats={opens:0,lastMs:0,maxMs:0,over16ms:0,recent:[]};
+ const recordOpen=(kind,started)=>{
+  const ms=Math.max(0,Math.round((now()-started)*100)/100);
+  openStats.opens++;openStats.lastMs=ms;if(ms>openStats.maxMs)openStats.maxMs=ms;
+  if(ms>=16)openStats.over16ms++;
+  openStats.recent.push({kind,ms});if(openStats.recent.length>12)openStats.recent.shift();
+  onOpenMeasure?.(ms,kind);
+ };
  return {
   element:layer,
   warm,
+  inspectOpen(){return {opens:openStats.opens,lastMs:openStats.lastMs,maxMs:openStats.maxMs,over16ms:openStats.over16ms,recent:openStats.recent.map(entry=>({...entry}))};},
   get open(){return lines!==null||choices!==null;},
   // Resolves with the played lines when the last one is dismissed.
   play(script){
    if(lines||choices||!Array.isArray(script)||!script.length)return Promise.resolve(null);
+   const openStart=now();
    if(canAsyncDecode){
     for(const line of script)warmArt(line.illustration??portraitFor(line.who));
    }
    lines=script;index=0;blip?.prime?.();const kept=reopen();show(!kept);next.focus?.({preventScroll:true});
+   recordOpen('play',openStart);
    return new Promise(resolve=>{finish=resolve;});
   },
   // options: [{id,label,mark?}]. line: what the speaker says above the choices (typed like
@@ -215,6 +226,7 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
   // selected: the entry highlighted first (story: the one after what was just done, U22).
   choose(options,{who:name=null,line=null,selected=0}={}){
    if(lines||choices||!Array.isArray(options)||!options.length)return Promise.resolve(null);
+   const openStart=now();
    choices=options;chosen=Math.max(0,Math.min(options.length-1,selected|0));armedAt=now()+CHOICE_ARM_MS;shownAt=now();blip?.prime?.();const kept=reopen();
    who.textContent=name?speaker(name):'';who.hidden=!name;next.hidden=true;box.classList.add('is-choosing');
    if(line){text.hidden=false;said.textContent=line;typewriter.start(text,line,{who:name});text.scrollTop=0;}
@@ -230,6 +242,7 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
    menu.classList.toggle('is-keyed',!coarse());setHint('WASD '+t('talk.hint.move')+' · E '+t('talk.hint.pick'));
    menu.hidden=false;mark();
    if(!kept){box.classList.remove('is-in');void box.offsetWidth;box.classList.add('is-in');}
+   recordOpen('choose',openStart);
    return new Promise(resolve=>{pick=resolve;});
   },
   cancel(){

@@ -269,11 +269,20 @@ let strikeByInput=false,guardFaced=false;
 // on the first frame showed the bare sky colour for 0.1-0.3 s on every arrival.
 async function settleWorldBehindCover(maxMs=2500,travel=false){
  const sc=world?.scene;if(!sc||sc.isDisposed)return;const start=performance.now();let rendered=0,seen=0,clean=0;
+ // 0.3 map travel: keep the arrival picture up (up to 3 s, opt-out via ?arrivaltextures=0)
+ // while visible in-budget 2048 scenery textures finish promoting behind the cover instead of
+ // bursting 100-255 ms uploads into the first 11 s of play (2026-12-08 iPhone village record).
+ const waitTextures=travel&&!!world?.gameplayV03&&new URLSearchParams(location.search).get('arrivaltextures')!=='0';
+ const limitMs=waitTextures?Math.max(maxMs,3000):maxMs;
  const o=sc.onAfterRenderObservable.add(()=>{rendered++;});
- try{while(performance.now()-start<maxMs){
+ try{while(performance.now()-start<limitMs){
   await new Promise(resolve=>{const t=setTimeout(resolve,60);requestAnimationFrame(()=>{clearTimeout(t);resolve();});});
   if(sc.isDisposed)return;if(rendered===seen){try{sc.render();}catch{return;}}seen=rendered;
   let pending=false;for(const mesh of sc.meshes){if(mesh.isVisible&&mesh.getTotalVertices()>0&&mesh.isEnabled()&&!mesh.isReady(true)){pending=true;break;}}
+  if(!pending&&waitTextures){
+   const env=world?.environment;
+   if((env?.highTexturePending??0)>0||env?.highTextureArrivalSettling===true)pending=true;
+  }
   clean=pending?0:clean+1;if(rendered>=6&&clean>=3)break;
  }}finally{sc.onAfterRenderObservable.remove(o);}
  // Map travel only (not the first load): still behind the arrival picture.

@@ -1,5 +1,9 @@
 # 0.3 변경 기록
 
+## 2026-12-09 11시 23분 · 마을 도착 시야 2048 텍스처 대기 & 대화창 열기 계측 (단위 E, Neon)
+- **도착 그림 뒤 시야 내 2048 텍스처 완료 대기(`village-texture-streaming.js`, `main.js`)**: `VillageTextureStreaming`에 `highTextureArrivalSettling` 플래그(예산 내 승격 가능 후보 잔여 여부)를 추가하고, 0.3 맵 이동 시 `settleWorldBehindCover`가 시야 내 텍스처 승격이 끝날 때까지 도착 그림을 최대 3초 유지(`?arrivaltextures=0`로 비교 비활성화 가능). 예산이 찼거나 올릴 텍스처가 없으면 즉시 해제.
+- **대화창 열기 계측(`v03/dialogue.js`, `v03/story.js`, `v03/boot.js`, `frame-diagnostics.js`)**: `dialogue.play()`/`dialogue.choose()` 동기 열기 소요 시간을 측정해 프레임 진단 `dialogueOpenMs` 및 성능 기록 `metadata.dialogueOpen`(`opens`, `lastMs`, `maxMs`, `over16ms`, `recent`)에 기록.
+
 ## 2026-12-09 11시 19분 · PWA 설정 내 성능 측정 실행 버튼 & 항목별 끄기 스윕 (단위 D, Neon)
 - **항목별 끄기 스윕(`v03/bench.js`, `village-outlines.js`, `main.js`)**: 기존 오빗·해상도 스윕 뒤에 기준선(`baseline`), MSAA `2×`/`1×`, 선명화 끄기(`sharpenOff`), 그림자 끄기(`shadowsOff`), 외곽선 끄기(`outlinesOff`, `VillageOutlines.suspended` + 외곽선 껍질 메시 일시 숨김)를 순차 측정해 `toggles`·`toggleSummary`로 기록. 모든 변경은 `try/finally`로 원복하고 측정 중 `world.v03.staged`에 포함해 프레임 가드 개입 차단.
 - **PWA 설정 UI 실행 버튼(`v03/load-trace.js`, `v03/boot.js`, `v03/locales/{ko,en,ja,vi,zh}.js`)**: 주소창이 없는 홈 화면 PWA에서도 설정 > 성능 진단에서 `#v03-bench-run`("성능 측정 실행") 버튼으로 즉시 측정을 시작하고 JSON 결과를 복사·저장 가능(5개 언어 완비).

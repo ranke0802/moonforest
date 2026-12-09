@@ -1016,7 +1016,7 @@ export function setupV03(api){
   // The run before this one (stage it last reached; ended=false and hidden=false: killed on screen).
   get previousRun(){return trail.previous;},
   // Written into the performance record's metadata (main.js), so two records can be told apart.
-  recordMetadata(){return {...hudBlur.metadata(),...loadTrace.metadata()};},
+  recordMetadata(){return {...hudBlur.metadata(),...loadTrace.metadata(),dialogueOpen:story.inspectDialogueOpen?.()??null};},
   // Title/prologue/duel never write chapter progress, quests or map position.
   get blocksProgress(){return !!duel||state.screen!=='play';},
   // A map trip waits here before it takes the loading picture away: the place's people load

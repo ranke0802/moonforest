@@ -144,4 +144,14 @@ test('behind a loading cover promotions follow one another without the dwell or 
   assert.ok(play.length<=3,'paced in play: '+play);
   assert.equal(cover.length,4,'covered: all four maps of the view within the first checks: '+cover);
   assert.ok(cover[3]-cover[0]<=750,'covered: no cooldown between them: '+cover);
+  // Arrival cover settling flag clears once all admittable view textures are resident.
+  const f2=fixture(t),rel=coverPreparation();
+  try{
+    await f2.step({drain:false});
+    assert.equal(f2.stats.highTextureArrivalSettling,true,'settling while admittable textures remain');
+    if(f2.stream.pendingTask)await f2.stream.pendingTask;
+    await f2.steps(4);
+    assert.equal(f2.stream.resident.size,4);
+    assert.equal(f2.stats.highTextureArrivalSettling,false,'clears immediately once visible in-budget textures finish');
+  }finally{rel();}
 });
