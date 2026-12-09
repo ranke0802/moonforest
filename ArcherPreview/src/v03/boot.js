@@ -414,7 +414,7 @@ export function setupV03(api){
  // The first-launch picker lives in the splash, so the choice is read after it.
  let liveText=null;
  const langReady=(api.languageStorage?Promise.resolve(view?.__moonforestSplash?.picked??view?.__moonforestSplash?.done).then(()=>useLanguage(readLanguage(languageStore)??'ko',{doc})).finally(()=>{try{view?.__moonforestSplash?.packReady?.();}catch{/* the splash is gone */}}):startLanguage(view)).then(()=>{
-  if(state.disposed)return;localizeChapter(content,source);title.relabel();transfer?.mount();mountLanguageSetting();gate.enable();translateTree(doc.getElementById('app'));translateTree(doc.getElementById('loading'));translateLabels(doc.getElementById('app'));liveText=watchTranslations(doc);mountControlsGuide();loadingLore??=createLoadingLore({doc,t});state.langReady=true;
+  if(state.disposed)return;localizeChapter(content,source);title.relabel();transfer?.mount();mountLanguageSetting();gate.enable();translateTree(doc.getElementById('app'));translateTree(doc.getElementById('loading'));translateLabels(doc.getElementById('app'));liveText=watchTranslations(doc,{selectors:['#motion-speed-dialog','#minimap-travel-dialog']});mountControlsGuide();loadingLore??=createLoadingLore({doc,t});state.langReady=true;
  }).catch(error=>{console.warn('[MoonForest 0.3] language setup failed',error);state.langReady=true;});
  const splash=view?.__moonforestSplash;
  function report(error){console.error('[MoonForest 0.3]',error);api.toast?.(t('toast.failed'));state.busy=false;}
@@ -1123,6 +1123,7 @@ export function setupV03(api){
   get combatLocksTravel(){return combatLocksTravel();},
   // main.js (map-travel storyGate): a road the story keeps shut for now, and the line that says so.
   travelBlocked(destination){return state.screen==='play'&&!state.disposed&&story.travelBlocked?.(destination)===true;},
+  canVisitSanctuary(){return state.screen==='play'&&!state.disposed&&story.canVisitSanctuary?.()===true;},
   refuseTravel(destination){if(state.screen==='play'&&!state.disposed)story.refuseTravel?.(destination);},
   // main.js (constrainPlayerPosition): people and monsters stop the warrior's step (story.js blockBodies).
   blockBodies(position,previous,radius,monsters=true){return state.screen==='play'&&!state.disposed?story.blockBodies(position,previous,radius,monsters):0;},
@@ -1226,24 +1227,31 @@ export function setupV03(api){
     void (async()=>{
      save.commit(metaPatch({chapter:1,title:'꿈',titleKey:'dream',playSeconds:0}));transfer?.saved();
      await finishOpening(state.dream);
-    })().catch(report);
+    })().catch(error=>{report(error);if(!state.disposed&&state.screen==='opening'){screen('title');title.setEnabled('load',canLoad());title.show();void opening.cancel?.();}});
    }else if(state.screen==='duel'&&duel&&s.ready&&state.langReady&&!state.busy){
-    if(DUEL_STAGE.map&&s.mapId!==DUEL_STAGE.map&&!state.duelTravel){state.duelTravel=true;void Promise.resolve(api.travel?.('warrior-plains')).catch(report);return;}
+    if(DUEL_STAGE.map&&s.mapId!==DUEL_STAGE.map&&!state.duelTravel){state.duelTravel=true;void Promise.resolve(api.travel?.('warrior-plains')).catch(error=>{report(error);if(!state.disposed){screen('title');title.setEnabled('load',canLoad());title.show();}});return;}
     if(DUEL_STAGE.map&&s.mapId!==DUEL_STAGE.map)return;
     state.busy=true;
     void (async()=>{
+     story.resetSlow?.();story.configureCombat?.();
      const started=await duel.start();
-     if(!state.disposed&&started){
-      title.hide();input.setSuspended(false);screen('play');
-      mountLanguageSetting();mountControlsGuide();
+     if(!state.disposed){
+      if(started){
+       title.hide();input.setSuspended(false);screen('play');
+       mountLanguageSetting();mountControlsGuide();
+      }else{
+       report(new Error('Duel start failed'));
+       screen('title');title.setEnabled('load',canLoad());title.show();
+      }
      }
-    })().catch(report).finally(()=>{state.busy=false;});
+    })().catch(error=>{report(error);if(!state.disposed){screen('title');title.setEnabled('load',canLoad());title.show();}}).finally(()=>{state.busy=false;});
    }else if(state.screen==='resume'&&s.ready&&state.langReady&&!state.busy){
     if(!appleTouch)prepareWorld();
-    state.busy=true;void enterPlay({resume:true}).catch(report).finally(()=>{state.busy=false;});
+    state.busy=true;void enterPlay({resume:true}).catch(error=>{report(error);if(!state.disposed&&state.screen==='resume'){screen('title');title.setEnabled('load',canLoad());title.show();void opening.release?.();}}).finally(()=>{state.busy=false;});
    }else if(state.screen==='play'&&s.ready){
     if(battle.playerAlive===false)playerCombatLock.reset();
     if(duel){
+     story.configureCombat?.();story.tickSlow?.(dt);
      duel.update(dt);
      combatTarget.update(dt,api.getController?.()?.state,api.getPlayer?.()?.position,s.mapId);
      vitality.update(dt);

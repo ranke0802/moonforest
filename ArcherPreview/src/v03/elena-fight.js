@@ -721,7 +721,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
    if(foes)for(let i=0;i<foes.length;i++){const foe=foes[i];if(foe.kind!=='elena'||!foe.active||!foe.brain)continue;if(fightStep)foe.brain.v03Phases=true;if(foe.phase===2)second=foe;else first=foe;}
    if(cut.active){if(cut.kind==='intro')updateIntro(dt,first);else if(cut.kind==='turn')updateTurn(dt,first,second);else updateFall(dt,second);if(cut.active)view();return;}
    if(fall.done||done)return;
-   if(second||cut.done||api.battle?.residentPhase===2)setStage(2);
+   if(second||cut.done||(stage>=1&&api.battle?.residentPhase===2))setStage(2);
    else if(fightStep&&first&&(introduced()||first.engaged||first.brain.hp<first.brain.maxHp))setStage(Math.max(stage,1));
    // The witch's model in (preloaded once phase 1 is under way): her limbs are cut for the turn.
    // The witch's model is asked for as soon as the hero is here on this step (it was fetched only once

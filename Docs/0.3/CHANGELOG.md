@@ -1,5 +1,14 @@
 # 0.3 변경 기록
 
+## 2026-12-09 12시 06분 · 7차 폴리싱 배치 7-1: 치명 진행·복구·전투 긴급 수정 (Neon)
+- **마녀 동굴 서쪽 철창 투명벽·2장 재잠김·PC `E`키 복구(`v03/cave-gate.js`, `v03/story.js`)**: 파괴·외부 내비게이션 래핑 이후 철창을 열어도 닫힌 철창 콜라이더(`v03-cave-gate-bars`)가 남지 않도록 `removedIds`로 기존 철창 콜라이더 4종을 명시 제거, 열림 상태 동쪽 문짝 충돌 박스(`v03-cave-gate-leaf-open-e`) 추가, 슬롯 재바인딩(`bind()`) 시 `visit` 즉시 동기화, 2장(M08 미포함) 철창 재잠김 방지. 마차 충돌(`wagonCollision`)에도 동일 `removedIds` 적용. PC 키보드 `E` 핸들러와 `story.near`에 `lift.active || caveGate.near`를 포함해 권양기·마차 밀기 키보드 조작 복구.
+- **롤백된 무음 전조 효과음 4종 폴백 & 챕터 몬스터 전조 보강(`v03/attack-cue-fx.js`, `v03/story.js`)**: 오디오 롤백으로 `audio.json`에서 제거된 `wolf_alert`/`fox_alert`/`boar_alert`/`bear_alert` 호출을 기존 승인 키(`boss_warning`, `bear_attack`, `goblin_attack`)로 폴백(임의 신규 음원 미추가)하고, 챕터 몬스터 6종(`goblin-*`, `hobgoblin-boss`, `ghoul-warrior`, `zombie`) 전조음 매핑 추가.
+- **엘레나 페이즈 잔류 차단(`boss-battle.js`, `main.js`, `v03/elena-fight.js`)**: `BossBattle.hide()` 시 `residentPhase = 1` 초기화, `main.js` 동굴 진입 `activateResident`에 항상 `{reset: true, phase}` 전달, `elena-fight.js`에서 `stage >= 1`일 때만 `residentPhase === 2`를 2페이즈로 승격.
+- **결투 모드(`?mode=duel`) 저스트 가드 활성화 & 시작 실패 무한 루프 차단(`v03/boot.js`, `v03/story.js`)**: 결투 시작·업데이트에서 `story.configureCombat()`과 `story.tickSlow(dt)`를 호출해 `justGuard`/`lightHit`/`combo`를 정상 활성화하고 슬로모션이 자동 해제되도록 수정. `duel.start()`/`enterPlay(resume)`/`opening` 실패 시 타이틀로 안전 복귀해 60fps 무한 재시도 차단.
+- **구 빌드 자동 복구(`v03/stale-build.js`)**: 프로덕션 0.3 엔트리 `moonforestV3-<hash>.js`를 `main-<hash>.js`와 함께 인식하도록 수정.
+- **미니맵 지역 이동 스토리 봉쇄·컷씬 차단·5개 언어 번역(`minimap-travel.js`, `main.js`, `v03/boot.js`, `v03/v03.css`, `v03/locales/{en,ja,vi,zh}.js`)**: `staged` 컷씬/대화 중 열기 차단, 스토리 미해금 지역 비활성화("아직 갈 수 없는 지역"), M08 클리어 전 0.3 성녀의 거처 웨이포인트 숨김·차단, `#minimap-travel-dialog`를 `watchTranslations`에 포함하고 4개 언어 `legacy` 번역과 ≥12px 폰트 규칙 추가.
+- **첫 전투 튜토리얼 늑대 판정 보완(`v03/story.js`)**: 돌진 준비 후반(`progress >= 0.4`) 선회피 인정(`strike.dodged` 유지) 및 방패 입력 대기(`shieldPending`) 중 물기 방어 인정.
+
 ## 2026-12-09 11시 26분 · 재방문 로딩 단축: 해시 JS 청크 SW 캐시 우선(r3) & 폰트 비동기화 (단위 F, Neon)
 - **해시 JS 청크 SW 캐시 우선(`public/resource-cache-0.3-r3.js`, `src/resource-cache.js`, 빌드/배포 스크립트)**: `moonforest-resources-v1`과 분리된 전용 모듈 캐시(`moonforest-modules-0.3-v1`, 최대 400개 자동 정리)를 추가해 불변 콘텐츠 해시 Vite JS 청크를 재방문 시 네트워크 304 왕복 없이 즉시 반환. 기존 `r2`의 일시 오류(502/503/504) 1회 재시도와 오류 미캐시·`X-Moonforest-Cache-Repair` 우회, `r1`/`r2` 업그레이드 호환 파일 보존.
 - **Google Fonts `@import` 렌더 블로킹 제거(`src/styles.css`, `moonforest-0.3.html`, `index.html`, `moonforest-0.2.html`)**: `styles.css:1`의 동기 `@import`를 제거하고 HTML `<head>`에 `preconnect` + 비동기 `<link rel="stylesheet" media="print" onload="this.media='all'">` + `<noscript>` 폴백으로 이동.

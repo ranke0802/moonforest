@@ -1231,7 +1231,7 @@ async function loadCharacter() {
     restoreMapCamera(); updateButtons();
     await skyReady;loadMark('load:player-set-up');
     // 0.3: after M08 Vivian has taken Elena; she no longer waits in the cave (elena-fight.js).
-    if(isCave()&&world.v03?.elenaResidentWanted?.()!==false){const phase=world.v03?.elenaRetryPhase?.()??1;await boss.activateResident(actor,phase===2?{reset:true,phase:2}:undefined);}
+    if(isCave()&&world.v03?.elenaResidentWanted?.()!==false){const phase=world.v03?.elenaRetryPhase?.()??1;await boss.activateResident(actor,{reset:true,phase});}
     await prepareElenaReview();world.authoredPlacements?.update(0,actor);
     loadDiagnostics.phase('screen');loadMark('load:screen');loadingView.stage('shaders',.45,.8,loadingGeneration);
     const preparedPlayer=container,preparedGeneration=world.toolGeneration;
@@ -1985,7 +1985,7 @@ try {
       $('#character-name').textContent=isCave()?'Violet Vanguard v5':isPlains()?'Violet Vanguard · 대평원':isForest()?'Violet Vanguard v4':'Violet Vanguard v3';
       $('#character-subtitle').textContent=isCave()?'마녀의 동굴':isPlains()?'대평원':isForest()?'마물의 숲':'숲의 경계 마을';
       $('#character-select').value=releaseSelectionValue(releaseEnabled,character,uiTestEnabled,world?.release);bindMapPortal(handoff?.from??null,context?.playerTravelFrom);
-      if(isCave()&&world.v03?.elenaResidentWanted?.()!==false){const phase=world.v03?.elenaRetryPhase?.()??1;await boss.activateResident(actor,phase===2?{reset:true,phase:2}:undefined);}
+      if(isCave()&&world.v03?.elenaResidentWanted?.()!==false){const phase=world.v03?.elenaRetryPhase?.()??1;await boss.activateResident(actor,{reset:true,phase});}
       await prepareElenaReview();world.authoredPlacements?.update(0,actor);
       await skyReady;
       assertFrameHealthy();loadDiagnostics.phase('screen');syncCaveFog(true);world.scene.render();await Promise.all([chapterQuests?.prepareEffects?.(),world.goldLootView?.prepare?.(),world.actorContactShadows?.prepare?.(),townServices?.prepareDrops?.()]);await preloadMapMonsters();await waitForSceneReady(world.scene,{onProgress:progress=>{assertFrameHealthy();loadingView.preparing(progress,loadingGeneration);}});assertFrameHealthy();world.scene.render();
@@ -2016,7 +2016,7 @@ try {
     onError:error=>{travelResume=false;loadingAsset=false;ready=false;frameLoop?.setPaused(true);audio.setSuspended(true);world.nextMapPrefetch?.cancel();world.cancelResourceDownloads?.();loadDiagnostics.finish(error.message);console.error('[Map transition]',error);const timedOut=error.name==='TimeoutError'||/시간.*초과/.test(error.message);loadingView.fail(timedOut?'맵 이동 시간이 초과되었습니다':'맵 이동을 완료하지 못했습니다',frameFailure?'게임 실행 오류: '+frameFailure.message:timedOut?'준비 작업의 응답이 없어 이동을 중단했습니다. 아래 버튼으로 다시 시도해 주세요.':'아래 오류 내용과 진단 복사 버튼으로 기록을 전달할 수 있습니다.',{retryLabel:frameFailure?'다시 불러오기':'맵 이동 다시 시도',error:frameFailure??error,phase:loadDiagnostics.snapshot()?.failedPhase??'map-transition'});},
   });
   minimapTravel=setupMinimapTravel({element:$('#dot-minimap'),root:$('#app'),
-    getState:()=>({character,ready:ready&&!loadingAsset&&!mapTransition?.busy,loading:boss.loading,busy:mapTransition?.failed||frameLoop?.failed||frameLoop?.loadingFailed,dead:controller?.dead||boss.playerHp<=0,captured:controller?.captured||controller?.groggy,healing:boss.potions.active,enemies:travelCombatCount()}),
+    getState:()=>({character,ready:ready&&!loadingAsset&&!mapTransition?.busy,loading:boss.loading,busy:mapTransition?.failed||frameLoop?.failed||frameLoop?.loadingFailed,staged:!!world.v03?.staged,edition:!!world.gameplayV03,travelBlocked:dest=>world.v03?.travelBlocked?.(dest)===true,canSanctuary:()=>!world.gameplayV03||world.v03?.canVisitSanctuary?.()===true,dead:controller?.dead||boss.playerHp<=0,captured:controller?.captured||controller?.groggy,healing:boss.potions.active,enemies:travelCombatCount()}),
     onTravel:url=>travelFromMinimap(url),resetInput:()=>{input.reset();cancelAttackInput();},onPauseChange:()=>reconcilePlayback()});
   world.scene.onDisposeObservable.addOnce(()=>minimapTravel?.dispose());
   bindMapPortal();
@@ -2050,7 +2050,7 @@ try {
   });
   const syncPlayback=()=>{
     if(mapDeparture?.departing||mapTransition?.busy)return;
-    const summonOpen=$('#summon-dialog').open,optionDialogOpen=summonOpen||hudLayout?.isOpen()||uiTest?.isOpen()||world.authoredInteractions?.isOpen()||motionSpeedControls.isOpen()||$('#help-dialog').open||$('#boss-pattern-dialog').open||$('#character-style-dialog').open||$('#diagnostic-detail-dialog').open||$('#software-renderer-notice')?.open,otherSettings=townServices?.open||characterMenuOpening||characterMenu?.open||minimapTravel?.isOpen()||(optionDialogOpen&&!summonOpen),settingsOpen=summonOpen||otherSettings,hiddenPause=document.hidden&&!playsHidden(),paused=hiddenPause||settingsOpen||deathScreen.isOpen()||!!world.gameExited||frameLoop.failed===true||mapTransition?.failed===true||frameLoop.loadingFailed===true||contextRecovery?.blocked===true;
+    const summonOpen=$('#summon-dialog').open,optionDialogOpen=summonOpen||hudLayout?.isOpen()||uiTest?.isOpen()||world.authoredInteractions?.isOpen()||motionSpeedControls.isOpen()||$('#help-dialog').open||$('#boss-pattern-dialog').open||$('#character-style-dialog').open||$('#diagnostic-detail-dialog').open||$('#software-renderer-notice')?.open,otherSettings=townServices?.open||characterMenuOpening||characterMenu?.open||hudLayout?.isOpen()||minimapTravel?.isOpen()||(optionDialogOpen&&!summonOpen),settingsOpen=summonOpen||otherSettings,hiddenPause=document.hidden&&!playsHidden(),paused=hiddenPause||settingsOpen||deathScreen.isOpen()||!!world.gameExited||frameLoop.failed===true||mapTransition?.failed===true||frameLoop.loadingFailed===true||contextRecovery?.blocked===true;
     world.toolLease?.setPaused(paused);
     if(paused)world.firstPerson?.exit();
     if(paused){input.reset();cancelAttackInput();world.hudRaster?.clear();boss?.combat?.passiveRecovery?.reset();}frameLoop.setPaused(paused);frameLoop.setBackground?.(!paused&&document.hidden);

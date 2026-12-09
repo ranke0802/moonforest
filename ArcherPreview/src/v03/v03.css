@@ -1040,3 +1040,5 @@ html[data-edition="moonforest-0.3"] .story-game-exit button:active{transform:sca
 html[data-edition="moonforest-0.3"][lang=ko] .story-game-exit :is(h1,p){word-break:keep-all}
 @keyframes v03-exit-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){html[data-edition="moonforest-0.3"] .story-game-exit>div{animation:none}}
+html[data-edition="moonforest-0.3"] #minimap-travel-dialog small,html[data-edition="moonforest-0.3"] #minimap-travel-dialog .minimap-travel-status{font-size:max(12px,.82rem)}
+@media (pointer:coarse){html[data-edition="moonforest-0.3"] #minimap-travel-dialog small,html[data-edition="moonforest-0.3"] #minimap-travel-dialog .minimap-travel-status{font-size:max(13px,.86rem)}}

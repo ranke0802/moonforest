@@ -34,6 +34,7 @@ const currentRegion=(state,region)=>!region.waypoint&&state.character===region.c
 
 export function minimapTravelBlocked(state={}){
  if(!state.ready||state.loading||state.busy||!isWorldCharacter(state.character))return '이동 준비가 끝난 뒤 다시 열어 주세요.';
+ if(state.staged)return '연출이나 대화를 마친 뒤 이동할 수 있습니다.';
  if(state.dead)return '쓰러진 상태에서는 이동할 수 없습니다.';
  if(state.captured)return '행동할 수 있는 상태가 되면 이동할 수 있습니다.';
  if(state.healing)return '회복을 마친 뒤 이동할 수 있습니다.';
@@ -55,13 +56,21 @@ export function setupMinimapTravel({element,root=element?.parentElement,getState
  const status=dialog.querySelector('[role="status"]');
  const refresh=()=>{
   const state=getState(),blocked=minimapTravelBlocked(state);status.textContent=blocked||'목적지를 선택하면 해당 지점으로 이동합니다.';
-  for(const region of MINIMAP_REGIONS){const button=dialog.querySelector(`[data-region="${region.id}"]`),current=currentRegion(state,region);button.disabled=pending||current||!!blocked;button.setAttribute('aria-current',current?'location':'false');button.querySelector('small').textContent=current?'현재 지역':region.note;}
+  for(const region of MINIMAP_REGIONS){
+   const button=dialog.querySelector(`[data-region="${region.id}"]`),current=currentRegion(state,region);
+   const hideWaypoint=Boolean(region.waypoint&&state.edition&&state.canSanctuary&&!state.canSanctuary());
+   const locked=!hideWaypoint&&Boolean(state.travelBlocked?.(region.character));
+   button.hidden=hideWaypoint;
+   button.disabled=hideWaypoint||pending||current||locked||!!blocked;
+   button.setAttribute('aria-current',current?'location':'false');
+   button.querySelector('small').textContent=current?'현재 지역':locked?'아직 갈 수 없는 지역':region.note;
+  }
  };
  const changed=()=>{const open=dialog.open;launcher.setAttribute('aria-expanded',String(open));if(open!==lastOpen){lastOpen=open;onPauseChange();}};
  const close=()=>{if(dialog.open){dialog.close();changed();}};
  const open=()=>{
   if(disposed||pending||element.hidden||dialog.open)return;
-  const state=getState();if(!state.ready||state.loading||state.busy||!isWorldCharacter(state.character)||doc.querySelector('dialog[open]'))return;
+  const state=getState();if(!state.ready||state.loading||state.busy||state.staged||!isWorldCharacter(state.character)||doc.querySelector('dialog[open]'))return;
   resetInput();refresh();dialog.showModal();changed();
  };
  launcher.addEventListener('click',event=>{event.stopPropagation();open();},{signal:abort.signal});
@@ -70,7 +79,8 @@ export function setupMinimapTravel({element,root=element?.parentElement,getState
   if(event.target.closest('[data-region-close]')){close();return;}
   const button=event.target.closest('[data-region]');if(!button||button.disabled||disposed||pending)return;
   const state=getState(),region=MINIMAP_REGIONS.find(region=>region.id===button.dataset.region);
-  if(!region||currentRegion(state,region)||minimapTravelBlocked(state)){refresh();return;}
+  const hideWaypoint=Boolean(region?.waypoint&&state.edition&&state.canSanctuary&&!state.canSanctuary());
+  if(!region||hideWaypoint||currentRegion(state,region)||state.travelBlocked?.(region.character)||minimapTravelBlocked(state)){refresh();return;}
   pending=true;refresh();resetInput();close();
   try{await onTravel(minimapTravelUrl(getHref(),region));}catch(error){onError(error);}finally{pending=false;}
  },{signal:abort.signal});

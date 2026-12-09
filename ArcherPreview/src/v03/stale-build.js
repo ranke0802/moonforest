@@ -10,7 +10,7 @@
 // Lifetime: two listeners on the game window, removed by dispose(); no timer. The page check
 // reads one HTML response (a few KB) and keeps nothing.
 const STALE_MESSAGE=/Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed|Unable to preload CSS|Loading (?:CSS )?chunk/i;
-const MAIN_MODULE=/\/assets\/(main-[A-Za-z0-9_-]+\.js)(?:[?#]|$)/;
+const MAIN_MODULE=/\/assets\/((?:main|moonforestV3)-[A-Za-z0-9_-]+\.js)(?:[?#]|$)/;
 
 export function isStaleBuildError(error){
  const message=typeof error==='string'?error:error?.message;
@@ -33,7 +33,7 @@ export async function newBuildOut({fetch,href,main}){
   const response=await fetch(href,{cache:'reload',credentials:'same-origin'});
   if(!response?.ok)return false;
   const html=await response.text();
-  return html.includes('/assets/main-')&&!html.includes(main);
+  return (html.includes('/assets/moonforestV3-')||html.includes('/assets/main-'))&&!html.includes(main);
  }catch{return false;}
 }
 

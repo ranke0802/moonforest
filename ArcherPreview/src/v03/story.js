@@ -1541,7 +1541,7 @@ const NOD=1.6,SNORES=Object.freeze([0,1].map(nod=>SCENE.sleepShot+(nod+.3)*NOD))
    hud.clearPuffs?.();
    // The driver's "…응?" stays with his shot.
    if(shot===3)clearBubble();
-   if(shot===4){api.playSound?.('wolf_alert',{position:wolf.actor.position,volume:.7});cueCombat(true);}
+   if(shot===4){api.playSound?.('boss_warning',{position:wolf.actor.position,volume:.7});cueCombat(true);}
    if(shot===5){scene.shake=.5;clearBubble();}
    if(shot===6)scene.shake=.3;
   }
@@ -1550,7 +1550,7 @@ const NOD=1.6,SNORES=Object.freeze([0,1].map(nod=>SCENE.sleepShot+(nod+.3)*NOD))
   // Jerked awake by the horse's scream (2026-12-08, user): a startled word at his face.
   if(!scene.woke&&now>=SCENE.joltShot+.12){scene.woke=true;if(player)puffAtFace(player,t('scene.wake'),.16,1.3);}
   if(!scene.tensed&&now>=SCENE.tense){scene.tensed=true;scene.shake=Math.max(scene.shake,.22);}
-  if(!scene.bitten&&now>=SCENE.bite){scene.bitten=true;scene.shake=Math.max(scene.shake,.4);api.playSound?.('v03_horse_whinny',{position:wolf.actor.position,volume:.9});api.playSound?.('wolf_alert',{position:wolf.actor.position,rate:1.25,volume:.6});}
+  if(!scene.bitten&&now>=SCENE.bite){scene.bitten=true;scene.shake=Math.max(scene.shake,.4);api.playSound?.('v03_horse_whinny',{position:wolf.actor.position,volume:.9});api.playSound?.('boss_warning',{position:wolf.actor.position,rate:1.25,volume:.6});}
   // Wagon and horse: rolling at a walk, stopping as the wolf strikes, then over.
   const along=rideAlong(now),fx=P.f.x,fz=P.f.z;
   const W0=sceneWagon;W0.x=P.S.x-fx*along;W0.z=P.S.z-fz*along;const ground=heightAt(W0.x,W0.z);
@@ -1710,7 +1710,7 @@ const NOD=1.6,SNORES=Object.freeze([0,1].map(nod=>SCENE.sleepShot+(nod+.3)*NOD))
   const box=(id,a,s,w,d)=>({id,shape:'box',x:prop.x+f.x*a+r.x*s,z:prop.z+f.z*a+r.z*s,yaw,halfWidth:w,halfDepth:d,radius:Math.hypot(w,d),height:1.6,source:'v03-story-wagon'});
   const blocks=[box('v03-story-wagon-'+state,along,across,halfWidth,halfDepth)];
   if(!up)blocks.push(box('v03-story-horse-down',3.45,.15,.65,1.15));
-  try{const next=createAuthoredPlacementNavigation(base,blocks,'v03-wagon-'+(++blockSerial));world.navigation=next;navOurs=new WeakRef(next);blockState=state;}
+  try{const next=createAuthoredPlacementNavigation(base,blocks,'v03-wagon-'+(++blockSerial),{removedIds:['v03-story-wagon-up','v03-story-wagon-down','v03-story-horse-down']});world.navigation=next;navOurs=new WeakRef(next);blockState=state;}
   catch(error){console.warn('[MoonForest 0.3] wagon collision skipped',error);blockState=state;}
  }
  // ----- talking is safe (2026-11-20, user) -----
@@ -2256,7 +2256,7 @@ const NOD=1.6,SNORES=Object.freeze([0,1].map(nod=>SCENE.sleepShot+(nod+.3)*NOD))
   if(strike.play!==play){
    // Off the horse it turns on him with a snarl; between two drills it only takes a breath.
    const turned=strike.play===null||strike.play==='feed';strike.play=play;wolfRest(foe,turned?DRILL.turn:DRILL.breath);
-   if(turned)api.playSound?.('wolf_alert',{position:P,volume:.7});
+   if(turned)api.playSound?.('boss_warning',{position:P,volume:.7});
   }
   // coach() looks twice a frame (the second time with no time passed, to unlock at once): nothing moves then.
   if(!(dt>0))return;
@@ -2282,9 +2282,10 @@ const NOD=1.6,SNORES=Object.freeze([0,1].map(nod=>SCENE.sleepShot+(nod+.3)*NOD))
   if(strike.phase==='ready'){
    scene.wolfGait='stand';
    const spec=DRILL[play];wolfTell.progress=Math.max(.04,Math.min(1,strike.time/spec.ready));
+   if(play==='charge'&&wolfTell.progress>=.4&&state==='dodge')strike.dodged=true;
    if(strike.time<spec.ready)return;
-   strike.phase=play==='charge'?'charge':'bite';strike.time=0;strike.dodged=false;strike.hit=false;strike.judged=false;strike.along=0;strike.sx=P.x;strike.sz=P.z;
-   if(play==='charge')api.playSound?.('wolf_alert',{position:P,volume:.6,rate:1.25});
+   strike.phase=play==='charge'?'charge':'bite';strike.time=0;if(play!=='charge')strike.dodged=false;strike.hit=false;strike.judged=false;strike.along=0;strike.sx=P.x;strike.sz=P.z;
+   if(play==='charge')api.playSound?.('boss_warning',{position:P,volume:.6,rate:1.25});
    return;
   }
   if(strike.phase==='charge'){
@@ -2319,7 +2320,7 @@ const NOD=1.6,SNORES=Object.freeze([0,1].map(nod=>SCENE.sleepShot+(nod+.3)*NOD))
     if(dist<=S.reach&&off<=S.cone+.2&&foe.brain?.hp>0){
      foe.player??=player;const at=W.clone?W.clone():W;
      if(state==='dodge')foe.onDamage?.(at,'Dodge',false,'evade');
-     else if(state==='guard'||state==='shieldPush'){foe.onDamage?.(at,'BLOCK',false,'block');api.playSound?.('block',{position:W,volume:.8});if(state==='guard')coachState.blocked=true;}
+     else if(state==='guard'||state==='shieldPush'){foe.onDamage?.(at,'BLOCK',false,'block');api.playSound?.('block',{position:W,volume:.8});if(state==='guard'||controller?.shieldPending)coachState.blocked=true;}
      else foe.hitPlayer?.(S.damage,P,{push:S.push});
     }
    }
@@ -2333,7 +2334,7 @@ const NOD=1.6,SNORES=Object.freeze([0,1].map(nod=>SCENE.sleepShot+(nod+.3)*NOD))
   if(play==='snap'&&dist>DRILL.near+.1){strike.phase='close';strike.time=0;return;}
   // The warning is laid where the strike will go and stays there (the zone does not follow him).
   if(actor.rotation&&dist>1e-3)actor.rotation.y=Math.atan2(gapX,gapZ);
-  strike.phase='ready';strike.time=0;const yaw=actor.rotation?.y??Math.atan2(gapX,gapZ);strike.yaw=yaw;
+  strike.phase='ready';strike.time=0;strike.dodged=false;const yaw=actor.rotation?.y??Math.atan2(gapX,gapZ);strike.yaw=yaw;
   wolfTell.x=P.x;wolfTell.y=P.y;wolfTell.z=P.z;wolfTell.yaw=yaw;wolfTell.progress=.04;wolfTell.serial=++strike.serial;
   if(play==='charge'){
    const C=DRILL.charge,length=Math.max(C.min,Math.min(C.max,dist+C.past));
@@ -2358,7 +2359,7 @@ const NOD=1.6,SNORES=Object.freeze([0,1].map(nod=>SCENE.sleepShot+(nod+.3)*NOD))
    // Busy with the horse for the first lessons; it turns on the warrior after.
    if(play==='feed'){if(!foe.storyHold&&!scene.active)feedWolf(foe);strike.foe=foe;strike.play='feed';strike.phase='feed';}
    else if((play==='charge'||play==='snap'||play==='stand')&&!scene.active)drillWolf(foe,play,dt,hurt);
-   else if(!scene.active&&(foe.storyHold||foe.storyTell)){strike.foe=null;strike.play=null;releaseWolf(foe);api.playSound?.('wolf_alert',{position:foe.actor?.position,volume:.7});}
+   else if(!scene.active&&(foe.storyHold||foe.storyTell)){strike.foe=null;strike.play=null;releaseWolf(foe);api.playSound?.('boss_warning',{position:foe.actor?.position,volume:.7});}
    if(strike.foe===foe)strike.hp=brain.hp;
    if(play==='hold'&&brain.mode!=='attack'&&brain.mode!=='down'&&brain.mode!=='recover'){brain.behavior='observe';brain.observation=Math.max(brain.observation??0,.6);}
    if(play!==wolfPlay)brain.configureAttacks?.({});
@@ -2425,7 +2426,7 @@ const NOD=1.6,SNORES=Object.freeze([0,1].map(nod=>SCENE.sleepShot+(nod+.3)*NOD))
  const onKey=event=>{
   if(event.code!=='KeyE'||event.repeat||event.defaultPrevented||!started||dialogue.open)return;
   if(doc.querySelector('dialog[open]'))return;
-  if(near){event.preventDefault();event.stopPropagation();void interact();}
+  if(near||lift.active||caveGate.near){event.preventDefault();event.stopPropagation();void interact();}
  };
  // Capture phase: the game's own key handler on window (E = potion) must not
  // also receive the key that starts a conversation.
@@ -2467,7 +2468,11 @@ const NOD=1.6,SNORES=Object.freeze([0,1].map(nod=>SCENE.sleepShot+(nod+.3)*NOD))
    tips.yieldFor=Math.max(tips.yieldFor,seconds);
   },
   get dialogueOpen(){return dialogue.open;},
-  get near(){return near!==null;},
+  get near(){return near!==null||lift.active||caveGate.near;},
+  configureCombat,
+  tickSlow(dt){slow.left=Math.max(0,slow.left-dt);updateSlowZoom();},
+  resetSlow(){slow.left=0;},
+  canVisitSanctuary(){return !content.QUESTS.some(quest=>quest.id===ELENA_FIGHT.quest)||log.isDone(ELENA_FIGHT.quest);},
   allows,
   beginAmbushScene,
   get sceneActive(){return scene.active;},
@@ -2618,7 +2623,7 @@ const NOD=1.6,SNORES=Object.freeze([0,1].map(nod=>SCENE.sleepShot+(nod+.3)*NOD))
    const player=api.getPlayer()?.position;
    if(wagonDown())poseWagonForStory();horseMotion(dt);wagonCollision(scene.active?null:wagonDown()||lift.active?'down':'up');
    driverMotion();
-   caveGate.update(dt,{mapId,player:api.getPlayer?.()?.position??null,cleared:log.isDone(ELENA_FIGHT.quest),free:!talking&&!dialogue.open&&!lift.active});
+   caveGate.update(dt,{mapId,player:api.getPlayer?.()?.position??null,cleared:!content.QUESTS.some(quest=>quest.id===ELENA_FIGHT.quest)||log.isDone(ELENA_FIGHT.quest),free:!talking&&!dialogue.open&&!lift.active});
    const lifted=updateLift(dt,player);shaftMotion();if(lifted)return;
    if(player&&!talking&&!dialogue.open&&!lift.active){
     let best=null,bestSq=TALK_RANGE_SQ;

@@ -16,6 +16,7 @@ test('the failed lazy import of a replaced release is told apart from other erro
 test('the running main module is read from the page scripts',()=>{
  const doc={scripts:[{src:'https://h/moonforest/ArcherPreviewSite/assets/modulepreload-polyfill-P2Xu9kJm.js'},{src:'https://h/moonforest/ArcherPreviewSite/assets/main-Kn_oOA68.js'}]};
  assert.equal(runningMainModule(doc),'main-Kn_oOA68.js');
+ assert.equal(runningMainModule({scripts:[{src:'https://h/moonforest/ArcherPreviewSite/assets/moonforestV3-XyZ98765.js'}]}),'moonforestV3-XyZ98765.js','0.3 production entry module is recognised');
  assert.equal(runningMainModule({scripts:[{src:'http://127.0.0.1:4173/src/main.js'}]}),null,'development has no hashed main');
 });
 
@@ -24,6 +25,8 @@ test('only a page that names another main module counts as a new release',async(
  const calls=[];
  const fetch=html=>async(href,options)=>{calls.push([href,options.cache]);return {ok:true,text:async()=>html};};
  assert.equal(await newBuildOut({fetch:fetch(page('main-NEW00000.js')),href:'https://h/moonforest-0.3.html',main:'main-Kn_oOA68.js'}),true);
+ assert.equal(await newBuildOut({fetch:fetch(page('moonforestV3-NEW99999.js')),href:'https://h/moonforest-0.3.html',main:'moonforestV3-OLD11111.js'}),true,'detects new moonforestV3 build');
+ assert.equal(await newBuildOut({fetch:fetch(page('moonforestV3-OLD11111.js')),href:'https://h/moonforest-0.3.html',main:'moonforestV3-OLD11111.js'}),false,'same moonforestV3 build');
  assert.deepEqual(calls[0],['https://h/moonforest-0.3.html','reload'],'past the HTTP cache');
  assert.equal(await newBuildOut({fetch:fetch(page('main-Kn_oOA68.js')),href:'x',main:'main-Kn_oOA68.js'}),false,'same release: a network failure, no reload');
  assert.equal(await newBuildOut({fetch:async()=>{throw new TypeError('Failed to fetch');},href:'x',main:'main-Kn_oOA68.js'}),false,'offline');

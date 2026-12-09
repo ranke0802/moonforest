@@ -405,7 +405,7 @@ export class BossBattle {
     this.mourningWarmRequested=false;
     this.revision++; this.active = false; this.updating = true;
     for (const boss of this.allPooled) boss.hide();
-    this.encounters = []; if(this.world.attackTurn)this.world.attackTurn.holder=null; this.potions.cancel(); this.playerReaction.reset();this.combat.v02Impact?.reset();
+    this.encounters = []; this.residentPhase = 1; if(this.world.attackTurn)this.world.attackTurn.holder=null; this.potions.cancel(); this.playerReaction.reset();this.combat.v02Impact?.reset();
     this.updating = false; this.lastHit = null; this.onChange(this);
   }
   resetBattle() { this.hide(); this.combat.reset(); this.onChange(this); }

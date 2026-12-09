@@ -140,3 +140,21 @@ test('the minimap control has a local tap target and chooser bounds/touch target
  const otherSettings=main.match(/\botherSettings\s*=\s*([^;]+?),\s*settingsOpen\s*=/)?.[1];assert.ok(otherSettings,'read the actual playback pause expression');
  assert.match(otherSettings,/\bminimapTravel\?\.isOpen\(\)/);assert.match(otherSettings,/\bhudLayout\?\.isOpen\(\)/);assert.match(main,/minimapTravel\?\.close\(\);(?:if\(!quiet\))?minimap\.hide\(\)/);
 });
+
+test('0.3 story gating blocks staged scenes, locked maps, and hides sanctuary before M08 clear',async t=>{
+ const locked=new Set(['warrior-v4','warrior-v5']);
+ const f=fixture({state:{character:'warrior-v3',staged:false,edition:true,travelBlocked:dest=>locked.has(dest),canSanctuary:()=>false}});
+ t.after(()=>f.api.dispose());
+ f.click('.minimap-travel-launch');
+ assert.equal(f.api.isOpen(),true);
+ assert.equal(f.root.querySelector('[data-region="warrior-v4"]').disabled,true);
+ assert.equal(f.root.querySelector('[data-region="warrior-v4"] small').textContent,'아직 갈 수 없는 지역');
+ assert.equal(f.root.querySelector('[data-region="elena-sanctuary"]').hidden,true);
+ f.click('[data-region="warrior-v4"]');f.click('[data-region="elena-sanctuary"]');await tick();
+ assert.equal(f.requests.length,0);
+ f.api.close();await tick();
+ f.state.staged=true;
+ assert.ok(minimapTravelBlocked(f.state));
+ f.click('.minimap-travel-launch');
+ assert.equal(f.api.isOpen(),false,'does not open while staged cutscene or dialogue is active');
+});

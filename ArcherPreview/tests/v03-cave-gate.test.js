@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {CaveNavigation} from '../src/witch-cave-navigation.js';
+import {createAuthoredPlacementNavigation} from '../src/authored-placement-navigation.js';
 import {CAVE_GATE,createCaveGate} from '../src/v03/cave-gate.js';
 import {PROP_VISUALS} from '../src/v03/placeholder-actor.js';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
@@ -58,4 +59,21 @@ test('a cleared cave keeps the gate open; a new game shuts it again',t=>{
  assert.equal(world.navigation.segmentClear(outside,inside,.4),true);
  gate.dispose();assert.equal(world.navigation,base);
  assert.ok(PROP_VISUALS['cave-gate-leaf']&&PROP_VISUALS['cave-winch'],'stand-ins are registered');
+});
+
+test('opening the gate after an external navigation wrap (e.g. destruction) leaves no invisible closed bar collider',t=>{
+ const {world,gate}=fixture(t);gate.bind('slot-3');
+ const outside={x:CAVE_GATE.x+.55,z:CAVE_GATE.z+1.5},inside={x:CAVE_GATE.x+.55,z:CAVE_GATE.z-1.5};
+ gate.update(1/60,{mapId:'witch-cave',player:{x:-42,z:43}});
+ assert.equal(world.navigation.segmentClear(outside,inside,.4),false,'bars shut before destruction');
+ // Simulate destruction-world wrapping world.navigation while the gate bars are closed.
+ world.navigation=createAuthoredPlacementNavigation(world.navigation,[],'destruction-1',{force:true});
+ assert.equal(world.navigation.segmentClear(outside,inside,.4),false,'bars stay shut across external wrap');
+ gate.update(1/60,{mapId:'witch-cave',player:{x:CAVE_GATE.winch.x+1.2,z:CAVE_GATE.winch.z}});
+ assert.equal(gate.turn(),true);
+ for(let i=0;i<120;i++)gate.update(1/60,{mapId:'witch-cave',player:inside});
+ assert.equal(world.navigation.obstacles.some(o=>o.id==='v03-cave-gate-bars'),false,'closed bar collider removed');
+ assert.equal(world.navigation.obstacles.some(o=>o.id==='v03-cave-gate-leaf-open-e'),true,'east open leaf collider registered');
+ assert.equal(world.navigation.segmentClear(outside,inside,.4),true,'corridor passes freely after opening');
+ gate.dispose();
 });

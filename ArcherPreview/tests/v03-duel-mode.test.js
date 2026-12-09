@@ -136,8 +136,13 @@ test('setupV03 with ?mode=duel skips title/opening, keeps saves untouched, summo
   assert.equal(v03.screen,'play');
   assert.equal(stageResets,1);
   assert.deepEqual(summoned,[{count:1,kind:'wolf'}]);
+  assert.ok(battle.combat.justGuard?.window>0,'duel mode activates justGuard window');
+  assert.equal(typeof battle.combat.onJustGuard,'function','duel mode binds onJustGuard');
   assert.equal(touches.length,0,'duel mode must never touch chapter save slots');
   assert.equal(v03.blocksProgress,true,'blocksProgress stays true during duel');
+  battle.combat.onJustGuard({kind:'wolf',actor:{position:{x:1,y:0,z:1}}});
+  v03.update(0.6);
+  assert.equal(v03.timeScale,1,'justGuard slow motion unwinds during duel');
   v03.update(1.5);
   v03.defeat({kind:'wolf'});
   assert.equal(v03.inspect().duel.phase,'victory');

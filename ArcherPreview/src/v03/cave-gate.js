@@ -53,7 +53,7 @@ export function createCaveGate({api,hud,t,storage,touch=false}){
   return {node:prop.mesh,model:false,prop};
  }
  function build(){
-  const w=world(),scene=w?.scene;if(!scene||!w.terrain)return null;
+  const w=world(),scene=w?.scene;if(!scene||typeof scene.getUniqueId!=='function'||!w.terrain)return null;
   const root=new TransformNode('v03-cave-gate',scene),heightAt=(x,z)=>w.terrain.heightAt(x,z);
   try{return dress(root,heightAt);}catch(error){root.dispose(false,false);throw error;}
  }
@@ -94,12 +94,15 @@ export function createCaveGate({api,hud,t,storage,touch=false}){
  }
 
  // ----- collision -----
+ const GATE_COLLIDER_IDS=Object.freeze(['v03-cave-gate-bars','v03-cave-gate-winch','v03-cave-gate-leaf-open','v03-cave-gate-leaf-open-e']);
  const box=(id,x,z,yaw,halfWidth,halfDepth)=>({id,shape:'box',x,z,yaw,halfWidth,halfDepth,radius:Math.hypot(halfWidth,halfDepth),height:3,source:'v03-cave-gate'});
  function blocks(open){
   const list=[box('v03-cave-gate-winch',G.winch.x,G.winch.z,G.winch.yaw,G.winch.halfWidth,G.winch.halfDepth)];
-  // Open, the west leaf stands along the wall in the wider hall: a thin box where it is drawn.
-  if(open)list.push(box('v03-cave-gate-leaf-open',G.x-G.leaf.width,G.z+G.leaf.width/2,0,.12,G.leaf.width/2));
-  else list.push(box('v03-cave-gate-bars',G.x,G.z,0,G.halfWidth,G.halfDepth));
+  // Open, both leaves stand along the walls in the wider hall: thin boxes where they are drawn.
+  if(open){
+   list.push(box('v03-cave-gate-leaf-open',G.x-G.leaf.width,G.z+G.leaf.width/2,0,.12,G.leaf.width/2));
+   list.push(box('v03-cave-gate-leaf-open-e',G.x+G.leaf.width,G.z+G.leaf.width/2,0,.12,G.leaf.width/2));
+  }else list.push(box('v03-cave-gate-bars',G.x,G.z,0,G.halfWidth,G.halfDepth));
   return list;
  }
  function collide(state){
@@ -108,8 +111,12 @@ export function createCaveGate({api,hud,t,storage,touch=false}){
   if(nav!==ours){navBase=new WeakRef(nav);navOurs=null;visit&&(visit.blockState=null);}
   if(!visit||visit.blockState===state)return;
   const base=navBase?.deref();if(!base)return;
-  try{const next=createAuthoredPlacementNavigation(base,blocks(state==='open'),'v03-cave-gate-'+(++serial));w.navigation=next;navOurs=new WeakRef(next);visit.blockState=state;}
-  catch(error){console.warn('[MoonForest 0.3] cave gate collision skipped',error);visit.blockState=state;}
+  try{
+   // Always strip any prior gate colliders from base so wrapping after destruction-world
+   // cannot trap closed gate bars inside navBase after the gate opens.
+   const next=createAuthoredPlacementNavigation(base,blocks(state==='open'),'v03-cave-gate-'+(++serial),{removedIds:GATE_COLLIDER_IDS});
+   w.navigation=next;navOurs=new WeakRef(next);visit.blockState=state;
+  }catch(error){console.warn('[MoonForest 0.3] cave gate collision skipped',error);visit.blockState=state;}
  }
 
  // ----- the prompt -----
@@ -121,7 +128,7 @@ export function createCaveGate({api,hud,t,storage,touch=false}){
 
  return {
   // key: the record's own key (story start); fresh: a new game.
-  bind(recordKey,fresh=false){key=recordKey?recordKey+':cave-gate':'v03-cave-gate-v1';if(fresh){opened=false;try{storage()?.removeItem(key);}catch{/* optional */}}else load();},
+  bind(recordKey,fresh=false){key=recordKey?recordKey+':cave-gate':'v03-cave-gate-v1';if(fresh){opened=false;try{storage()?.removeItem(key);}catch{/* optional */}}else load();if(visit){visit.swing=isOpen()?1:0;visit.moving=false;visit.blockState=null;pose();}},
   get near(){return near;},
   get prompt(){return prompt;},
   get open(){return isOpen();},

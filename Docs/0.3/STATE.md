@@ -1,5 +1,8 @@
 # 0.3 현재 상태
 
+> **2026-12-09 7차 종합 폴리싱 진행 중 (배치 7-1 완료·배포, Neon):** `Docs/Reports/2026-12-09/MOONFOREST_0.3_7차_종합_검수_및_폴리싱_계획서.html` 기반 7개 배치 순차 배포.
+> - **배치 7-1 완료·배포**: 동굴 철창 파괴 후 투명벽 제거·2장 재잠김 방지·PC `E`키 권양기/마차 밀기 복구, 롤백된 무음 전조음 4종 기존 승인음 폴백+챕터 몬스터 6종 전조 추가, 엘레나 `residentPhase` 잔류 차단, 결투 모드 저스트 가드 활성화 및 시작/재개 실패 무한 루프 차단, `stale-build.js` `moonforestV3-*.js` 인식, 미니맵 빠른 이동 스토리/컷씬 봉쇄·거처 숨김·5개 언어 번역, 튜토리얼 선회피/방어 판정 보완. 검증: `minimap-travel`·`v03-cave-gate`·`v03-stale-build`·`v03-duel-mode`·`v03-elena-fight`·`v03-i18n`·`adaptive-performance`·`runtime-module-graph` 67/67 PASS + `build-moonforest-edition.mjs` 통과. 실기기(S23/iPhone) 검수 전.
+
 > **2026-12-09 6차 폴리싱 + 대장간 UX/2K 6개 기능 단위(A~F) 순차 배포 완료 (Neon):** `Docs/Reports/2026-12-09/MOONFOREST_0.3_6차_실기기검수_및_폴리싱_보고서.html` 및 사용자 10:55 지시 전항 반영.
 > - **단위 F 완료·배포**: 해시 JS 청크 전용 SW 캐시 우선(`resource-cache-0.3-r3.js`, `r1`/`r2` 호환 보존, 최대 400개 자동 정리) + `styles.css:1` 동기 Google Fonts `@import` 제거 및 HTML 비동기 로드. 검증: `v03-module-recovery`·`resource-cache-shell`·`source-provenance`·`release-deployment`·`edition-png-pruning`·`runtime-module-graph` 29/29 PASS, `build-moonforest-edition.mjs` 통과(`r1`/`r2`/`r3`/`smith2k` 포함 확인). 실기기(iPhone 재방문 304 제거·폰트 로딩 단축) 미검증.
 > - **단위 E 완료·배포**: 0.3 맵 이동 시 시야 내 예산 허용 2048 텍스처가 도착 그림 뒤에서 완료되도록 최대 3초 대기(`highTextureArrivalSettling`, `?arrivaltextures=0`), 대화창 `play`/`choose` 열기 시간 `dialogueOpenMs` 및 `metadata.dialogueOpen` 계측 추가. 검증: `village-texture-pacing`·`village-texture-demand-cache`·`v03-dialogue-menu`·`v03-dialogue-portrait-swap`·`runtime-module-graph` 45/45 PASS, `build-moonforest-edition.mjs` 통과. 실기기(iPhone 마을 도착 직후 끊김 감소·대화 열기 수치) 미검증.
