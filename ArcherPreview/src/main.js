@@ -213,6 +213,19 @@ if(versionRoute.edition)document.documentElement.dataset.edition=versionRoute.ed
 if(versionRoute.worldRevision)document.documentElement.dataset.world=versionRoute.worldRevision;
 {const query=new URLSearchParams(location.search);if(import.meta.env.DEV||query.has('dev')||query.has('qa'))document.documentElement.dataset.dev='';}
 let character = uiRoute.character;
+// 0.3 title backdrop stays fixed on the Great Plains wolf showcase (2026-12-09, user):
+// reopening the page after playing in another map starts the title on warrior-plains
+// unless an explicit load/new slot intent or review/duel/dev route targets another map.
+if(versionRoute.edition&&!uiTestEnabled&&!cinematicAuthoringPreview&&character!=='warrior-plains'){
+  const q=new URLSearchParams(location.search);
+  let hasIntent=false;
+  try{hasIntent=!!window.sessionStorage?.getItem(`${versionRoute.edition}:intent:v1`);}catch{}
+  if(!hasIntent&&!q.has('mode')&&!q.has('bench')&&!q.has('arrival')&&!q.has('elenaReview')&&!q.has('dev')&&!q.has('qa')){
+    character='warrior-plains';
+    const fixed=new URL(location.href);fixed.searchParams.set('character','warrior-plains');
+    if(fixed.href!==location.href)history.replaceState(null,'',fixed);
+  }
+}
 // The starting region's prebuilt layout downloads while the engine starts (createWorld awaits it).
 const startupLayouts=prepareFixedLayouts(fixedLayoutsForCharacter(character));startupLayouts.catch(()=>{});
 let uiTest=null;

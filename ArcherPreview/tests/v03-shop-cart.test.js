@@ -243,7 +243,7 @@ test('keyboard checkout keeps focus in the list after opening, changing tab and 
 test('the smith\'s shop and bench are separate views; the shop reopens on the buying tab with an empty cart',async()=>{
  const s=open('smith',{gold:300});
  assert.equal(s.dialog.dataset.mode,'shop');assert.equal(s.dialog.querySelector('select'),null);
- assert.equal(s.dialog.querySelector('h2').textContent,'대장장이');
+ assert.equal(s.dialog.querySelector('h2').textContent,'대장장이 · 가릭');
  s.tabs()[1].click();s.shop.close();await s.closed;assert.equal(s.shop.open,false);
  const bench=s.shop.show('smith','forge');
  assert.equal(s.dialog.dataset.mode,'forge');assert.equal(s.dialog.querySelector('h2').textContent,'작업대');
@@ -254,7 +254,7 @@ test('the smith\'s shop and bench are separate views; the shop reopens on the bu
  assert.deepEqual(s.tabs().map(tab=>tab.getAttribute('aria-selected')),['true','false','false']);assert.equal(s.act().disabled,true);
  s.shop.close();await again;
  // The herbalist has no bench: asking for it opens her shop.
- const herbs=s.shop.show('herbalist','forge');assert.equal(s.dialog.dataset.mode,'shop');assert.equal(s.dialog.querySelector('h2').textContent,'약초사');
+ const herbs=s.shop.show('herbalist','forge');assert.equal(s.dialog.dataset.mode,'shop');assert.equal(s.dialog.querySelector('h2').textContent,'약제사 · 제나');
  s.shop.close();await herbs;s.shop.dispose();
 });
 

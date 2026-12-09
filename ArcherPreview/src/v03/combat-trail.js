@@ -21,7 +21,7 @@ function emptySlot() { return {kind: OPAQUE, id: OPAQUE, name: OPAQUE, mode: OPA
 // scalars (or OPAQUE) between samples, so an equal value is a scalar and only a changed one needs the check.
 function noteActor(slot, foe) {
   const kind = foe.summonKind ?? foe.regularWolfId ?? foe.actorDefinitionId ?? foe.kind;
-  const id = foe.actorId ?? foe.id ?? null, name = foe.displayName ?? (kind === 'bear' ? '수호 곰' : kind);
+  const id = foe.actorId ?? foe.id ?? null, name = foe.displayName ?? (kind === 'bear' ? '그리즐리 베어' : kind);
   const mode = foe.brain?.mode ?? null, motion = foe.brain?.state ?? null, hp = foe.brain?.hp ?? null, phase = foe.phase ?? null;
   let same = true;
   if (kind !== slot.kind) { same = false; if (!scalar(kind)) slot.opaque = true; }
@@ -52,7 +52,7 @@ function actorInfo(foe) {
   const kind = foe.summonKind ?? foe.regularWolfId ?? foe.actorDefinitionId ?? foe.kind;
   return {
     kind, id: foe.actorId ?? foe.id ?? null,
-    name: foe.displayName ?? (kind === 'bear' ? '수호 곰' : kind),
+    name: foe.displayName ?? (kind === 'bear' ? '그리즐리 베어' : kind),
     mode: foe.brain?.mode ?? null, motion: foe.brain?.state ?? null,
     hp: foe.brain?.hp ?? null, phase: foe.phase ?? null,
   };

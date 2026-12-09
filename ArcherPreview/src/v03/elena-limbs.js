@@ -182,24 +182,44 @@ export function createElenaLimbs(scene,{types=ELENA_LIMBS.types,layout=armLayout
    })().catch(error=>{if(disposed)return;state='failed';if(error?.name!=='AbortError')console.warn('[MoonForest 0.3] Elena limbs: stand-in arms instead',error);}).finally(()=>{if(job===prep)job=null;});
    return true;
   },
-  // Same as the stand-in: x,y,z her feet; size her height scale; grow 0..1 (each limb at its delay);
-  // t seconds, for the writhing.
-  update(x,y,z,size,grow,t){
+  // Anatomical eruption: ground-bracing front feet push out first on left/right sides,
+  // followed by paired chimeric arms unfurling symmetrically from shoulders and back.
+  update(x,y,z,size,grow,t,yaw=0){
    const visible=grow>.001&&state==='ready';show(visible);if(!visible)return;
+   const footTotal=types.find(tp=>tp.low)?.count||6,armTotal=Math.max(1,layout.length-footTotal);
+   let footSeen=0,armSeen=0;
    for(let i=0;i<layout.length;i++){
     const a=layout[i],slot=slots[i];if(slot.type<0)continue;
     const type=types[slot.type],matrix=matrices[slot.type],cut=cuts[slot.type],o=slot.index;
-    const k=Math.max(0,Math.min(1,(grow-a.delay*.6)/(1-a.delay*.6))),e=k*k*(3-2*k);
+    const isFoot=!!type.low;
+    const idx=isFoot?footSeen++:armSeen++;
+    const side=(idx%2===0)?1:-1,pair=Math.floor(idx/2);
+    // Feet emerge earlier (0.0..0.48) to brace the ground; arms unfurl afterward (0.20..0.95) in paired arcs.
+    const start=isFoot?(pair*.09):(.18+(pair/Math.max(1,Math.ceil(armTotal/2)))*.42);
+    const span=isFoot?.45:.52;
+    const k=Math.max(0,Math.min(1,(grow-start)/span)),e=k*k*(3-2*k);
     if(e<=.001){matrix.fill(0,o*16,o*16+16);cut[o*4]=2;continue;}
-    const turn=a.turn+.18*Math.sin(t*1.7+a.phase),rise=a.rise+.16*Math.sin(t*2.3+a.phase*1.3);
-    dir.set(Math.cos(turn)*Math.cos(rise),Math.sin(rise),Math.sin(turn)*Math.cos(rise));
-    at.set(x+Math.cos(a.turn)*a.ring*ELENA_LIMBS.ring*size,y+a.height*size,z+Math.sin(a.turn)*a.ring*ELENA_LIMBS.ring*size);
+    let localTurn,rise,anchorH,anchorR,lengthScale;
+    if(isFoot){
+     // Front-side braced stance reaching downward to grip the cave floor.
+     localTurn=yaw+side*(.58+pair*.36)+.08*Math.sin(t*2.1+a.phase);
+     rise=-.42+.14*pair+.06*Math.sin(t*2.5+a.phase);
+     anchorH=.26+.08*pair;anchorR=.22;lengthScale=1.18;
+    }else{
+     // Symmetrical paired arms fanning out from shoulders & upper back like a dark halo.
+     const tier=pair/Math.max(1,Math.ceil(armTotal/2)-1);
+     localTurn=yaw+side*(1.05+.55*tier)+.16*Math.sin(t*1.9+a.phase);
+     rise=.15+.88*tier+.12*Math.sin(t*2.3+a.phase*1.3);
+     anchorH=.62+.58*tier;anchorR=.18+.06*tier;lengthScale=1.05+.22*tier;
+    }
+    dir.set(Math.cos(localTurn)*Math.cos(rise),Math.sin(rise),Math.sin(localTurn)*Math.cos(rise));
+    at.set(x+Math.cos(localTurn)*anchorR*size,y+anchorH*size,z+Math.sin(localTurn)*anchorR*size);
     // Rotation taking +y to dir, then a twist about it (as the stand-in).
     Vector3.CrossToRef(up,dir,axis);const sin=axis.length(),cos=Vector3.Dot(up,dir);
     if(sin<1e-5)q.copyFromFloats(0,0,0,1);else{axis.scaleInPlace(1/sin);Quaternion.RotationAxisToRef(axis,Math.atan2(sin,cos),q);}
-    Quaternion.RotationAxisToRef(dir,a.twist+.4*Math.sin(t*1.3+a.phase),q2);q2.multiplyToRef(q,q);
+    Quaternion.RotationAxisToRef(dir,a.twist+.35*Math.sin(t*1.4+a.phase),q2);q2.multiplyToRef(q,q);
     // Pushed out along dir: the share still inside (buried) is clipped at the anchor.
-    const reach=a.length*size*type.reach,inside=type.bury+(1-e)*(1-type.bury);
+    const reach=a.length*size*type.reach*lengthScale,inside=type.bury+(1-e)*(1-type.bury);
     base.copyFrom(dir).scaleInPlace(-reach*inside).addInPlace(at);
     s.setAll(reach);Matrix.ComposeToRef(s,q,base,m);m.copyToArray(matrix,o*16);cut[o*4]=inside;
    }
@@ -229,8 +249,8 @@ export function createTurnArms(scene,options){
   get meshes(){return limbs.meshes;},
   feed(library){return limbs.feed(library);},
   get stale(){return limbs.stale;},
-  update(x,y,z,size,grow,t){
-   if(grow>.001){if(!use&&limbs.ready)use=limbs;use?.update(x,y,z,size,grow,t);}
+  update(x,y,z,size,grow,t,yaw=0){
+   if(grow>.001){if(!use&&limbs.ready)use=limbs;use?.update(x,y,z,size,grow,t,yaw);}
    else if(use){use.hide();use=null;}
   },
   hide(){use?.hide();use=null;},

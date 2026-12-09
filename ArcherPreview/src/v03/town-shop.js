@@ -1,5 +1,5 @@
 import {forgeHistory} from './forge-history.js';
-import {TOWN_ITEMS,STOCK,RECIPES,FORGE_RULES,FORGE_MATERIALS,FORGE_WEAR_RANGE,GRADE_KEYS,forgeCursor,forgeError,forgeGradeWear,forgePulse,gradeStrike,combineForgeStrikes,TEMPER_STRIKES,CRAFT_STRIKES,QUALITY,craftQuality,qualityWord,forgeZones,forgeGain,gearName,itemName,itemNote,gradeLabel} from './town-items.js';
+import {TOWN_ITEMS,STOCK,RECIPES,FORGE_RULES,FORGE_MATERIALS,FORGE_WEAR_RANGE,GRADE_KEYS,craftStrikeSpeed,forgeCursor,forgeError,forgeGradeWear,forgePulse,gradeStrike,combineForgeStrikes,TEMPER_STRIKES,CRAFT_STRIKES,QUALITY,craftQuality,qualityWord,forgeZones,forgeGain,gearName,itemName,itemNote,gradeLabel} from './town-items.js';
 import {t} from './i18n.js';
 import {townEquipmentIcon,townItemIcon} from './town-item-art.js';
 import {createForgeRing} from './forge-ring.js';
@@ -14,7 +14,7 @@ import {reducedMotion} from './accessibility.js';
 const GEAR_PER_TRADE=1,GOODS_PER_TRADE=99,TAB_KEYS=['buy','sell','make'],TRADE_KEYS=['buy','sell'],BREW_KEYS=['make'];
 // sound(cue, options): the game's sound hook. stage(): {scene, camera, canvas, piece(id)}
 // for the 3D smith's bench, or null (the 2D bench).
-export function createTownShop({root,economy,onChange,onPause,sound=null,stage=null}){
+export function createTownShop({root,economy,onChange,onPause,sound=null,stage=null,random=Math.random}){
  const doc=root.ownerDocument,win=doc.defaultView,dialog=doc.createElement('dialog');
  dialog.className='mf-town-shop';root.append(dialog);
  let current=null,mode='shop',tab='buy',cart={},cursor=0,rows=[],resolveClose=null,frame=0,started=0,smithTarget=null,forging=null,armTimer=0,sparkTimer=0;
@@ -476,10 +476,13 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   // Held: the 3D bench is still coming (made or warming). The pulse starts from rest when it draws.
   if(f.holding&&(!f.flat||time>=f.holdUntil||!(bench||benchPending))){f.holding=false;started=time;f.area.classList.remove('is-holding');}
   if(f.holding)started=time;
-  if(!f.struck)f.ring.set(forgePulse(time-started,f.level));
+  if(!f.struck){
+   const pulse=forgePulse(time-started,f.level,f.speedScale);
+   f.lastPulse=pulse;f.ring.set(pulse);
+  }
   if(bench){
    let drawn=false;
-   try{drawn=bench.draw(time);}catch(error){console.warn('[Forge bench] draw failed; 2D bench',error);dropBench();}
+   try{drawn=bench.draw(time,f.lastPulse);}catch(error){console.warn('[Forge bench] draw failed; 2D bench',error);dropBench();}
    if(drawn&&f.flat){
     f.flat=false;f.area.classList.remove('is-flat');dialog.classList.add('is-3d');
     // The first 3D frame ends the hold: the pulse starts from rest now.
@@ -522,14 +525,15 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   for(const name of ['glow','rays','smoke','crack'])burst.append(Object.assign(element('i'),{className:'mf-bench-'+name}));
   ring.node.append(burst);
   const side=element('div');side.className='mf-bench-side';side.append(craftCard(id));
-  const hint=element('p',t('forge.tap'));hint.className='mf-bench-hint';
+  const speedScale=craftStrikeSpeed(random);
+  const hint=element('p',t('forge.tap')+' · '+t('forge.speed',{n:Math.round(speedScale*100)}));hint.className='mf-bench-hint';
   const hits=element('p');hits.className='mf-bench-hits';hits.setAttribute('aria-label',t('forge.strikeOf',{n:1,total:CRAFT_STRIKES}));
   for(let i=0;i<CRAFT_STRIKES;i++)hits.append(element('i'));
   const rule=element('p',t('craft.rule'));rule.className='mf-bench-saved mf-bench-rule';
   const foot=element('div');foot.className='mf-bench-foot';foot.append(hits,hint,rule);
   const result=element('div');result.className='mf-bench-result';result.hidden=true;result.setAttribute('role','status');
   area.append(focus,ring.node,side,foot,result);dialog.append(area);
-  forging={id,level:0,craft:true,area,focus,ring,burst,hint,hits,foot,result,side,struck:false,flat:true,waits:0,until:0,holding:false,holdUntil:0,strikes:[],next:0};
+  forging={id,level:0,speedScale,lastPulse:1,craft:true,area,focus,ring,burst,hint,hits,foot,result,side,struck:false,flat:true,waits:0,until:0,holding:false,holdUntil:0,strikes:[],next:0};
   root.dataset.forgeBench='';
   prepareBench(id);bench?.reset();
   ring.set(1);started=win.performance.now();
@@ -588,7 +592,7 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   const foot=element('div');foot.className='mf-bench-foot';foot.append(hits,hint,saved,rule);
   const result=element('div');result.className='mf-bench-result';result.hidden=true;result.setAttribute('role','status');
   area.append(focus,ring.node,side,foot,result);dialog.append(area);
-  forging={id,level,area,focus,ring,burst,hint,hits,foot,result,side,struck:false,flat:true,waits:0,until:0,holding:false,holdUntil:0,strikes:[],next:0};
+  forging={id,level,speedScale:1,lastPulse:1,area,focus,ring,burst,hint,hits,foot,result,side,struck:false,flat:true,waits:0,until:0,holding:false,holdUntil:0,strikes:[],next:0};
   root.dataset.forgeBench='';
   prepareBench(id);bench?.reset();
   ring.set(1);started=win.performance.now();
@@ -612,8 +616,8 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
  function strike(){
   const f=forging;if(!f||f.struck||f.holding)return;
   f.struck=true;
-  const time=win.performance.now(),position=forgeCursor(time-started,f.level),hit=gradeStrike(position,f.level),hitKey=GRADE_KEYS[hit];
-  f.ring.set(forgeError(position));
+  const time=win.performance.now(),position=forgeCursor(time-started,f.level,f.speedScale),hit=gradeStrike(position,f.level),hitKey=GRADE_KEYS[hit];
+  f.lastPulse=forgeError(position);f.ring.set(f.lastPulse);bench?.setPulse?.(f.lastPulse);
   if(frame&&(!bench||f.flat)){win.cancelAnimationFrame(frame);frame=0;}
   f.strikes.push(hit);
   const mark=f.hits.children[f.strikes.length-1];if(mark)mark.dataset.grade=hitKey;
@@ -621,12 +625,13 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   if(f.strikes.length<total){
    // Not the last strike: its sound, sparks and colour, then the ring starts again after a beat.
    f.area.dataset.grade=hitKey;f.burst.dataset.grade=hitKey;forgeSound(sound,'forge:strike:'+hitKey);
-   if(bench&&!f.flat){bench.strike(hit,time);f.until=time+STRIKE_BEAT_MS;if(!frame)frame=win.requestAnimationFrame(drawBench);}
+   if(bench&&!f.flat){bench.strike(hit,time,false);f.until=time+STRIKE_BEAT_MS;if(!frame)frame=win.requestAnimationFrame(drawBench);}
    else flatSparks(f.burst,hit);
    f.hits.setAttribute('aria-label',t('forge.strikeOf',{n:f.strikes.length+1,total}));
    f.next=win.setTimeout(()=>{
     f.next=0;if(forging!==f)return;
-    f.struck=false;delete f.area.dataset.grade;delete f.burst.dataset.grade;bench?.reset();started=win.performance.now();
+    if(f.craft){f.speedScale=craftStrikeSpeed(random);f.hint.textContent=t('forge.tap')+' · '+t('forge.speed',{n:Math.round(f.speedScale*100)});}
+    f.struck=false;f.lastPulse=1;f.ring.set(1);delete f.area.dataset.grade;delete f.burst.dataset.grade;bench?.reset();started=win.performance.now();
     if(!frame)frame=win.requestAnimationFrame(drawBench);
    },STRIKE_BEAT_MS);
    return;

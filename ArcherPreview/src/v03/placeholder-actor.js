@@ -26,8 +26,8 @@ export const ACTOR_VISUALS=Object.freeze({
  'apprentice-elena':{label:'견습 성녀 엘레나',color:'#d8cfc0',height:1.65},
  joachim:{label:'요아힘',color:'#3f6fb5',height:1.82},
  vivian:{label:'비비앙',color:'#7a4fb0',height:1.65},
- hobgoblin:{label:'홉고블린',color:'#4f7d3a',height:2.6,width:1.2},
- ghoul:{label:'구울 전사',color:'#6f8073',height:1.9},
+ hobgoblin:{label:'홉 · 고블린',color:'#4f7d3a',height:2.6,width:1.2},
+ ghoul:{label:'전사 · 구울',color:'#6f8073',height:1.9},
  // Forest clues (chapter1 NPCS clue, 2026-11-27): one flat box each, box = [width,height,depth].
  // `model` (prop-models.js, 2026-12-02): the item's model; the box stays as its load-failure stand-in.
  'clue-poison':{label:'고블린의 약병',color:'#6b4f8a',box:[.22,.32,.22]},

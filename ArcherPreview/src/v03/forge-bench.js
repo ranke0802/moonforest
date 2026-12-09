@@ -38,7 +38,7 @@ export const FORGE_VIEW=Object.freeze({look:48,halfX:.68,halfY:.43,distance:6,ar
  elbow:Object.freeze([.74,.2,.5]),rest:.4,strikeMs:85,holdMs:70,liftMs:380});
 // Per grade: sparks, flash strength, shake (px), colour of the flash and the heat.
 export const FORGE_FX=Object.freeze({
- Perfect:Object.freeze({sparks:64,flash:1,shake:7,color:'#ffd54a',spark:'#ffe066'}),
+ Perfect:Object.freeze({sparks:72,flash:1.15,shake:9,color:'#ffd54a',spark:'#ffe066'}),
  Success:Object.freeze({sparks:34,flash:.75,shake:5,color:'#62d85c',spark:'#ffd27a'}),
  'Near miss':Object.freeze({sparks:12,flash:.45,shake:3,color:'#b9b9b9',spark:'#e7a15c'}),
  Failed:Object.freeze({sparks:5,flash:.35,shake:9,color:'#5a2a22',spark:'#a0503a'}),
@@ -204,7 +204,8 @@ function buildForgeBench({scene,camera,canvas,piece=null,itemId=null,warriorMesh
   Quaternion.RotationQuaternionFromAxisToRef(new Vector3(1,0,0),new Vector3(0,c,-s),new Vector3(0,s,c),tilt);}
  let fit=1,focusX=0,focusY=0,pixelHeight=1,laid=false,disposed=false;
  const heatColor=Color3.FromHexString(HEAT),gradeColor=new Color3(),glow=new Color3();
- let strikeAt=-1e9,grade=null,fx=null,impacted=false,strikeFrom=FORGE_VIEW.rest;
+ let strikeAt=-1e9,grade=null,fx=null,impacted=false,strikeFrom=FORGE_VIEW.rest,livePulse=1,strikeFinal=true;
+ const pulseAngle=e=>FORGE_VIEW.rest*(.14+1.01*clamp(e,0,1));
  const observer=scene.onDisposeObservable.addOnce(()=>api.dispose());
  // focus: where the strike point sits, in CSS pixels of the page; rect: the canvas's.
  function layout(focus,rect){
@@ -227,13 +228,16 @@ function buildForgeBench({scene,camera,canvas,piece=null,itemId=null,warriorMesh
  }
  // The hammer's angle above the struck pose at this time.
  function hammerAngle(t){
-  // Waiting for the strike, the hammer rises and falls like a smith's (2026-12-08, user), from half
-  // raised to a little over the full lift every 0.65 s; a tap brings it down from wherever it is.
-  const since=t-strikeAt,rest=FORGE_VIEW.rest*(reduced()?1:.5+.65*(.5-.5*Math.cos(t*Math.PI*2/650)));
-  if(since<0||since>FORGE_VIEW.strikeMs+FORGE_VIEW.holdMs+FORGE_VIEW.liftMs)return grade&&since>=0?FORGE_VIEW.rest*.35:rest;
+  // Synced 1:1 with the timing ring pulse (2026-12-09, user review): as the ring widens (1)
+  // the hammer lifts away from the anvil; as the ring shrinks toward centre (0) the hammer
+  // approaches steadily; tapping drops it cleanly from its live height at any pulse speed.
+  const since=t-strikeAt,synced=pulseAngle(livePulse);
+  if(since<0||since>FORGE_VIEW.strikeMs+FORGE_VIEW.holdMs+FORGE_VIEW.liftMs)return grade&&since>=0?(strikeFinal?FORGE_VIEW.rest*.35:pulseAngle(1)):synced;
   if(since<FORGE_VIEW.strikeMs){const k=since/FORGE_VIEW.strikeMs;return strikeFrom*(1-k*k);}
   if(since<FORGE_VIEW.strikeMs+FORGE_VIEW.holdMs)return 0;
-  const k=(since-FORGE_VIEW.strikeMs-FORGE_VIEW.holdMs)/FORGE_VIEW.liftMs;return FORGE_VIEW.rest*.35*(1-(1-k)*(1-k));
+  const k=(since-FORGE_VIEW.strikeMs-FORGE_VIEW.holdMs)/FORGE_VIEW.liftMs;
+  const liftTo=strikeFinal?FORGE_VIEW.rest*.35:pulseAngle(1);
+  return liftTo*(1-(1-k)*(1-k));
  }
  function impact(){
   const n=fx.sparks*(reduced()?.5:1)|0;sparkCount=n;fxColor(fx.spark,sparkColor);
@@ -264,11 +268,14 @@ function buildForgeBench({scene,camera,canvas,piece=null,itemId=null,warriorMesh
   // Hidden preparation: compile every material for these meshes.
   warm(){return Promise.all(meshes.map(m=>m.material?.forceCompilationAsync?.(m).catch?.(()=>{}))).then(()=>!disposed);},
   // The hammer falls now; sparks and flash come when it lands.
-  strike(g,t){strikeFrom=grade?FORGE_VIEW.rest:hammerAngle(t);grade=g;fx=FORGE_FX[g]??FORGE_FX.Failed;fxColor(fx.color,gradeColor);strikeAt=t;impacted=false;},
-  reset(){grade=null;fx=null;strikeAt=-1e9;impacted=false;sparks.isVisible=false;flash.isVisible=false;},
+  strike(g,t,final=true){strikeFrom=grade?pulseAngle(livePulse):hammerAngle(t);grade=g;strikeFinal=final!==false;fx=FORGE_FX[g]??FORGE_FX.Failed;fxColor(fx.color,gradeColor);strikeAt=t;impacted=false;},
+  reset(){grade=null;fx=null;strikeAt=-1e9;impacted=false;livePulse=1;strikeFinal=true;sparks.isVisible=false;flash.isVisible=false;},
+  setPulse(e){if(Number.isFinite(e))livePulse=clamp(e,0,1);},
+  angleAt(t,pulse){if(Number.isFinite(pulse))livePulse=clamp(pulse,0,1);return hammerAngle(t);},
   // Draw at time t (ms). False until every mesh is ready.
-  draw(t){
+  draw(t,pulse){
    if(disposed||!laid||scene.isDisposed)return false;
+   if(Number.isFinite(pulse))livePulse=clamp(pulse,0,1);
    if(fx&&!impacted&&t-strikeAt>=FORGE_VIEW.strikeMs){impacted=true;impact();}
    animate(t);
    const width=engine.getRenderWidth(),height=engine.getRenderHeight(),pass=engine.currentRenderPassId;

@@ -7,10 +7,10 @@ import {GoldLoot} from '../src/gold-loot.js';
 import {createTownEconomy} from '../src/v03/town-economy.js';
 import {createTownShop} from '../src/v03/town-shop.js';
 import {ArcRotateCamera,MeshBuilder,NullEngine,Scene,StandardMaterial,Vector3} from '@babylonjs/core';
-import {FORGE_RULES,FORGE_MATERIALS,FORGE_WEAR_RANGE,TOWN_ITEMS,forgeCursor,forgeGradeWear,forgePulse,forgeSweepMs,forgeZones,forgeGain,forgeWear,gradeRing,gradeStrike,gradeLabel,gearName,itemName} from '../src/v03/town-items.js';
+import {FORGE_RULES,FORGE_MATERIALS,FORGE_WEAR_RANGE,CRAFT_SPEED_RANGE,TOWN_ITEMS,craftStrikeSpeed,forgeCursor,forgeGradeWear,forgePulse,forgeSweepMs,forgeZones,forgeGain,forgeWear,gradeRing,gradeStrike,gradeLabel,gearName,itemName} from '../src/v03/town-items.js';
 import {ringColor,ringStep,ringTable} from '../src/v03/forge-ring.js';
 import {caveFogFallback} from '../src/cave-fog-binding.js';
-import {FORGE_LAYER} from '../src/v03/forge-bench.js';
+import {FORGE_LAYER,createForgeBench} from '../src/v03/forge-bench.js';
 import {FORGE_SOUNDS} from '../src/v03/forge-sound.js';
 import {setAccessibility} from '../src/v03/accessibility.js';
 import {t} from '../src/v03/i18n.js';
@@ -117,8 +117,8 @@ test('the bench view: ring by transform and colour only, laid out once (not per 
   assert.equal(hint,t('forge.tap')+' · '+t('forge.speed',{n:120}));
   assert.deepEqual([...h.dialog.querySelectorAll('.mf-bench-legend li b')].map(node=>node.textContent),['대성공','성공','아쉬움','실패']);
   assert.deepEqual([...h.dialog.querySelectorAll('.mf-bench-legend li span')].map(node=>node.textContent),[3,2,1,0].map(n=>gain('goblin-cleaver',n)));
-  assert.deepEqual([...h.dialog.querySelectorAll('.mf-bench-legend li small')].map(node=>node.textContent),
-   [t('forge.noWear'),t('forge.wearRange',{min:3,max:6}),t('forge.wearRange',{min:2,max:3}),t('forge.wearRange',{min:3,max:6})]);
+  const wear=t('forge.wearRange',{min:3,max:6});
+  assert.deepEqual([...h.dialog.querySelectorAll('.mf-bench-legend li small')].map(node=>node.textContent),[wear,wear,wear,wear]);
   assert.deepEqual([...h.dialog.querySelectorAll('.mf-bench-legend li')].map(node=>node.dataset.zone),['perfect','success','near','failed']);
   const card=h.dialog.querySelector('.mf-forge-item'),item=TOWN_ITEMS['goblin-cleaver'];
   assert.equal(card.querySelector('.mf-forge-icon b').textContent,'+4');
@@ -143,12 +143,12 @@ test('a tap strikes once where the ring is; the grade and the changes show large
   assert.deepEqual([...h.dialog.querySelectorAll('.mf-bench-result .mf-bench-hits i')].map(i=>i.dataset.grade),['perfect','perfect','perfect'],'three marks');
   assert.equal(area.dataset.grade,'perfect');assert.equal(h.dialog.querySelector('.mf-bench-burst').dataset.grade,'perfect');
   assert.equal(h.dialog.querySelector('.mf-bench-result strong').textContent,gradeLabel('Perfect'));
-  assert.deepEqual(h.economy.gear(),{level:5,bonus:11,blessed:false,hp:item.max-16,max:item.max-16,attack:item.attack+11,defense:0},'one attempt, +3, the maximum kept');
+  assert.deepEqual(h.economy.gear(),{level:5,bonus:11,blessed:false,hp:item.max-20,max:item.max-20,attack:item.attack+11,defense:0},'one attempt, +3, maximum wears equally');
   assert.equal(h.economy.state.bag['iron-scrap']??0,before-1);
   const rows=[...h.dialog.querySelectorAll('.mf-bench-change>div')].map(line=>[line.querySelector('dt').textContent,line.querySelector('dd').textContent]);
   assert.deepEqual(rows,[[t('shop.forgeCount'),'+4 → +5'],[t('char.attack'),'+16 → +19 '+gain('goblin-cleaver',3)],
-   [t('forge.maxDurability'),(item.max-16)+' → '+(item.max-16)+' '+t('forge.kept')]]);
-  assert.equal(h.dialog.querySelector('.mf-bench-result span').textContent,itemName('goblin-cleaver')+' +5 · '+t('char.durability',{hp:item.max-16,max:item.max-16}));
+   [t('forge.maxDurability'),(item.max-16)+' → '+(item.max-20)+' '+t('shop.forgeWore',{d:4})]]);
+  assert.equal(h.dialog.querySelector('.mf-bench-result span').textContent,itemName('goblin-cleaver')+' +5 · '+t('char.durability',{hp:item.max-20,max:item.max-20}));
   assert.equal(h.dialog.querySelector('.mf-forge-ring').style.transform,'scale(0.0350)','the ring stays where it was struck');
   assert.equal(h.changes,1);assert.ok(h.cancelled>=1);assert.equal(h.pending,false,'the 2D bench draws no more frames');
   assert.equal(h.dialog.querySelectorAll('.mf-bench-spark').length,42,'14 for each strike');assert.equal(h.dialog.querySelector('.mf-bench-foot').hidden,true);
@@ -220,13 +220,11 @@ test('craft bench clears shop mode/height, exposes stats+materials+qualities, an
  }finally{shop.dispose();}
 });
 
-test('four grades, four results: great keeps the maximum, success and failed wear the roll, a near miss half of it rounded up',()=>{
- assert.deepEqual(FORGE_RULES.gradeWear,{Perfect:0,Success:1,'Near miss':.5,Failed:1});
- assert.deepEqual([3,4,5,6].map(w=>forgeGradeWear('Near miss',w)),[2,2,3,3]);
- assert.deepEqual([3,4,5,6].map(w=>forgeGradeWear('Perfect',w)),[0,0,0,0]);
- assert.deepEqual([3,4,5,6].map(w=>forgeGradeWear('Success',w)),[3,4,5,6]);assert.deepEqual([3,4,5,6].map(w=>forgeGradeWear('Failed',w)),[3,4,5,6]);
+test('four grades wear maximum durability equally; hammer motion syncs 1:1 with ring pulse and craft speed varies 80-170%',()=>{
+ assert.deepEqual(FORGE_RULES.gradeWear,{Perfect:1,Success:1,'Near miss':1,Failed:1});
+ for(const grade of ['Perfect','Success','Near miss','Failed'])assert.deepEqual([3,4,5,6].map(w=>forgeGradeWear(grade,w)),[3,4,5,6],grade);
  // [position, grade, attack gained, maximum lost with a roll of 4, with a roll of 6]
- const cases=[[.5,'Perfect',3,0,0],[.36,'Success',2,4,6],[.24,'Near miss',1,2,3],[0,'Failed',0,4,6]];
+ const cases=[[.5,'Perfect',3,4,6],[.36,'Success',2,4,6],[.24,'Near miss',1,4,6],[0,'Failed',0,4,6]];
  for(const [position,grade,gainNow,four,six] of cases)for(const [roll,loss] of [[.3,four],[.95,six]]){
   const gold=new GoldLoot({storage:store()});gold.creditCumulative('grades',500);
   const town=createTownEconomy(gold,{},{random:()=>roll});town.grant('oathblade');town.equip('oathblade');town.grant('iron-scrap');
@@ -238,8 +236,8 @@ test('four grades, four results: great keeps the maximum, success and failed wea
   const town=createTownEconomy(gold,{},{random:()=>.95});town.grant('oathblade');town.equip('oathblade');town.grant('iron-scrap',2);
   town.state.condition.oathblade.max=34;town.state.condition.oathblade.hp=34;
   assert.equal(town.forge(.24),'Near miss');assert.equal(town.gear().max,32);assert.equal(town.forge(.5),'Perfect');assert.equal(town.gear().max,32);}
- // The view says what changed: a near miss -2 (of 4), a failure -4.
- for(const [ms,key,line] of [[forgeSweepMs(0)/2*.35,'near',(TOWN_ITEMS['goblin-cleaver'].max)+' → '+(TOWN_ITEMS['goblin-cleaver'].max-2)+' '+t('shop.forgeWore',{d:2})],
+ // The view says what changed: both near miss and failure lose the full rolled wear (4).
+ for(const [ms,key,line] of [[forgeSweepMs(0)/2*.35,'near',(TOWN_ITEMS['goblin-cleaver'].max)+' → '+(TOWN_ITEMS['goblin-cleaver'].max-4)+' '+t('shop.forgeWore',{d:4})],
   [0,'failed',(TOWN_ITEMS['goblin-cleaver'].max)+' → '+(TOWN_ITEMS['goblin-cleaver'].max-4)+' '+t('shop.forgeWore',{d:4})]]){
   const h=forge();
   try{
@@ -249,6 +247,24 @@ test('four grades, four results: great keeps the maximum, success and failed wea
    assert.equal(h.dialog.querySelector('.mf-bench-result strong').textContent,gradeLabel(key==='near'?'Near miss':'Failed'));
   }finally{h.shop.dispose();}
  }
+ // Craft speed varies between 80% and 170% per strike.
+ assert.equal(CRAFT_SPEED_RANGE.min,.8);assert.equal(CRAFT_SPEED_RANGE.max,1.7);
+ assert.ok(Math.abs(craftStrikeSpeed(()=>0)-.8)<1e-9);assert.ok(Math.abs(craftStrikeSpeed(()=>1)-1.7)<1e-9);
+ assert.ok(Math.abs(forgeSweepMs(0,1.7)-FORGE_RULES.sweepMs/1.7)<1e-9);
+ // 3D bench hammer height follows ring pulse monotonically (wide ring = high hammer, narrow ring = close to anvil).
+ const engine=new NullEngine(),scene=new Scene(engine);
+ try{
+  const camera=new ArcRotateCamera('sync',.6,1.1,11,new Vector3(0,0,0),scene);
+  const bench=createForgeBench({scene,camera,canvas:{getBoundingClientRect:()=>({left:0,top:0,width:800,height:600})}});
+  const a0=bench.angleAt(100,0),aHalf=bench.angleAt(100,.5),a1=bench.angleAt(100,1);
+  assert.ok(a0>0&&aHalf>a0&&a1>aHalf,'hammer distance increases linearly with ring size');
+  assert.ok(Math.abs((a1-aHalf)-(aHalf-a0))<1e-6,'constant linear approach rate');
+  // Time alone without pulse change does not drift the hammer out of sync with the ring.
+  assert.equal(bench.angleAt(100,.35),bench.angleAt(735,.35));
+  bench.strike('Perfect',1000,false);
+  assert.equal(bench.angleAt(1085,.35),0,'hammer lands cleanly on the anvil at impact');
+  bench.dispose();
+ }finally{engine.dispose();}
 });
 
 test('the 3D bench uses the game scene: the worn piece, hands, hammer and anvil on their own layer, released on close; a broken stage falls back to 2D',async()=>{
@@ -370,8 +386,8 @@ test('every attempt counts and is saved at once; it wears the maximum by 3 to 6 
  const read=economy=>{const w=economy.gear('oathblade');return [w.level,w.bonus,w.hp,w.max];};
  {const {economy}=seeded(45);assert.equal(economy.forge(.36,'oathblade'),'Success');assert.deepEqual(read(economy),[10,20,45,53]);}
  {const {economy}=seeded(55);assert.equal(economy.forge(.36,'oathblade'),'Success');assert.deepEqual(read(economy),[10,20,53,53],'above the new maximum it follows it');}
- {const {economy}=seeded(45);assert.equal(economy.forge(.5,'oathblade'),'Perfect');assert.deepEqual(read(economy),[10,21,45,57],'a great success is one attempt and keeps the maximum (2026-11-27)');}
- {const {economy}=seeded(45);assert.equal(economy.forge(.3,'oathblade'),'Near miss');assert.deepEqual(read(economy),[10,19,45,55],'a near miss wears half the roll');}
+ {const {economy}=seeded(45);assert.equal(economy.forge(.5,'oathblade'),'Perfect');assert.deepEqual(read(economy),[10,21,45,53],'a great success wears the rolled maximum equally (2026-12-09)');}
+ {const {economy}=seeded(45);assert.equal(economy.forge(.3,'oathblade'),'Near miss');assert.deepEqual(read(economy),[10,19,45,53],'a near miss wears the rolled maximum equally');}
  {const {economy,storage}=seeded(45,[.95]);assert.equal(economy.forge(0,'oathblade'),'Failed');
   assert.deepEqual(read(economy),[10,18,45,51],'a failure counts, adds nothing, and wears like any attempt (6 here)');
   // Saved at once: another reader of the same storage sees it, and repair fills only to the worn maximum.
@@ -389,7 +405,7 @@ test('every attempt counts and is saved at once; it wears the maximum by 3 to 6 
   let cost=0;
   for(let i=0;i<20;i++){cost+=economy.forgeCost('field-sword');assert.equal(economy.forge(.5,'field-sword'),'Perfect');assert.equal(economy.forge(.5,'oak-shield'),'Perfect');}
   assert.equal(cost,1000,'12 G rising by 4 an attempt');
-  assert.deepEqual([economy.gear('field-sword').level,economy.gear('field-sword').attack,economy.gear('field-sword').max],[20,63,180],'great successes keep the maximum');
+  assert.deepEqual([economy.gear('field-sword').level,economy.gear('field-sword').attack,economy.gear('field-sword').max],[20,63,120],'20 attempts at wear 3 reduce 180 to 120');
   assert.deepEqual([economy.gear('oak-shield').level,economy.gear('oak-shield').defense],[20,44]);}
 });
 
@@ -408,8 +424,8 @@ test('saves from the old rule keep their numbers: maximums with failure loss, +1
  assert.equal(first.forge(.5,'oathblade'),'Perfect');assert.equal(first.forge(.5,'oak-shield'),'Perfect');
  for(let i=0;i<2;i++){
   const restored=load();
-  assert.deepEqual(restored.state.condition.oathblade,{level:4,bonus:9,max:87,hp:61,wearUnits:210,grades:'???P'});
-  assert.deepEqual(restored.state.condition['oak-shield'],{level:13,bonus:14,max:61,hp:50,grades:'????????????P'});
+  assert.deepEqual(restored.state.condition.oathblade,{level:4,bonus:9,max:83,hp:61,wearUnits:210,grades:'???P'});
+  assert.deepEqual(restored.state.condition['oak-shield'],{level:13,bonus:14,max:57,hp:50,grades:'????????????P'});
   assert.equal(restored.state.bag['iron-scrap'],1);
  }
  // A bonus that cannot belong to its count is not trusted.

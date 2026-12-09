@@ -1571,7 +1571,7 @@ const NOD=1.6,SNORES=Object.freeze([0,1].map(nod=>SCENE.sleepShot+(nod+.3)*NOD))
   const along=rideAlong(now),fx=P.f.x,fz=P.f.z;
   const W0=sceneWagon;W0.x=P.S.x-fx*along;W0.z=P.S.z-fz*along;const ground=heightAt(W0.x,W0.z);
   const tip=ease((now-SCENE.tipStart)/SCENE.tipSeconds);
-  if(!scene.landed){const landed=now>=SCENE.tipStart+SCENE.tipSeconds;rigPose.along=along;rigPose.tip=landed?1:tip*tip;rigPose.side=WAGON_FALL;rigRest.rest=landed;wagonRig.pose(rigPose,rigRest);if(landed){scene.landed=true;scene.shake=Math.max(scene.shake,.35);api.playSound?.('land',{volume:.9,rate:.7});}}
+  if(!scene.landed){const landed=now>=SCENE.tipStart+SCENE.tipSeconds;rigPose.along=along;rigPose.tip=landed?1:tip*tip;rigPose.side=WAGON_FALL;rigRest.rest=landed;wagonRig.pose(rigPose,rigRest);if(landed){scene.landed=true;scene.shake=Math.max(scene.shake,.52);api.playSound?.('land',{volume:.95,rate:.68});api.world?.v03?.surfaceImpact?.({x:W0.x,y:ground,z:W0.z},true,false,'heavy',true);}}
   shaftMotion();
   wagonModel?.roll?.(RIDE.length-along);
   if(wagonHorse){

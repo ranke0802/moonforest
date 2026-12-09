@@ -43,7 +43,7 @@ test('computeDuelRank awards S+/S/A/B/C/D tiers and formats time and share text'
   assert.equal(defeat.rank,'D');assert.equal(defeat.noHit,false);
 
   const text=formatDuelShareText({boss:'wolf',...sPlus,timeSeconds:42.3,parries:3,ripostes:2,playerHits:0},'https://example.test/?mode=duel');
-  assert.match(text,/우두머리 늑대/);assert.match(text,/\[S\+랭크\]/);assert.match(text,/무피격 NO HIT/);assert.match(text,/https:\/\/example\.test\/\?mode=duel/);
+  assert.match(text,/우두머리 · 늑대/);assert.match(text,/\[S\+랭크\]/);assert.match(text,/무피격 NO HIT/);assert.match(text,/https:\/\/example\.test\/\?mode=duel/);
 });
 
 test('renderDuelShareCard draws a 1200x630 canvas card without throwing',()=>{

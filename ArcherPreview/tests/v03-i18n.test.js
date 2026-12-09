@@ -29,7 +29,7 @@ test('Korean is the source: params, particles, fallbacks',()=>{
  setPack('ko',ko);
  assert.equal(t('confirm.overwrite',{slot:2}),'2번 기록을 지우고 새로 시작합니다. 되돌릴 수 없습니다.');
  assert.equal(t('prompt.talkQuest',{name:'여관 주인'}),'여관 주인과 이야기하기');assert.equal(t('prompt.talkQuest',{name:'마부'}),'마부와 이야기하기');
- assert.equal(t('no.such.key'),'no.such.key');assert.equal(tr('검 공격'),'검 공격');assert.equal(speaker('마부'),'군타','the driver is shown by his name (2026-12-08)');assert.equal(speaker('대장장이'),'대장장이');
+ assert.equal(t('no.such.key'),'no.such.key');assert.equal(tr('검 공격'),'검 공격');assert.equal(speaker('마부'),'마부 · 군타','the driver is shown with his role and name (2026-12-09)');assert.equal(speaker('대장장이'),'대장장이 · 가릭');
 });
 test('a language pack translates story, ui and shared-game text in place',async()=>{
  const pack=(await import('../src/v03/locales/en.js')).default;setPack('en',pack);
@@ -37,7 +37,7 @@ test('a language pack translates story, ui and shared-game text in place',async(
  localizeChapter(content,chapter1);
  assert.equal(content.QUESTS,quests,'same objects: the quest log keeps its references');
  assert.equal(content.QUESTS[0].title,'The Wolf and the Wagon');assert.equal(content.DIALOGUES['driver-idle'][0].who,'마부','speaker keys stay Korean (portraits)');
- assert.equal(speaker('마부'),'Gunta');assert.equal(t('prompt.talkQuest',{name:'Gunta'}),'Talk to Gunta');
+ assert.equal(speaker('마부'),'Driver · Gunta');assert.equal(t('prompt.talkQuest',{name:'Driver · Gunta'}),'Talk to Driver · Gunta');
  assert.equal(tr('검 공격'),'Sword');assert.equal(tr('회복 2/4'),'Healing 2/4');assert.equal(tr('처음 보는 문장'),'처음 보는 문장');
  assert.equal(content.ERRANDS[1].title,'One Potion');assert.equal(content.ERRANDS[1].steps[0].text,'Brew a healing potion at Jena’s');assert.equal(content.DIALOGUES['herbalist-errand'][1].effects[0],'give:moon-herb:2','effects survive translation');
  assert.equal(chapter1.QUESTS[0].title,'늑대와 마차','the Korean source is untouched');

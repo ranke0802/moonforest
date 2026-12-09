@@ -18,6 +18,7 @@ import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import {CreateCylinderVertexData} from '@babylonjs/core/Meshes/Builders/cylinderBuilder.js';
 import {CreateBoxVertexData} from '@babylonjs/core/Meshes/Builders/boxBuilder.js';
 import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial.js';
+import {ShaderMaterial} from '@babylonjs/core/Materials/shaderMaterial.js';
 import {Color3} from '@babylonjs/core/Maths/math.color.js';
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 
@@ -129,46 +130,168 @@ export function createReachingArms(scene){
  };
 }
 
-// ── The rift ─────────────────────────────────────────────────────────────────────────────────
-function riftData(){
- const rows=26,positions=[],colors=[],indices=[];
- let seed=11;const rnd=()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646;};
- // Two lenses: the tear itself (width 1) and its glow (width 3.2, dimmer). Columns: edge, mid, core, mid, edge.
- const lens=(width,core,mid,depth)=>{
-  const base=positions.length/3,offsets=[];for(let r=0;r<=rows;r++)offsets.push((rnd()-.5)*.16);
-  for(let r=0;r<=rows;r++){
-   const v=r/rows,profile=Math.pow(Math.sin(Math.PI*v),.75),cx=offsets[r]*(1-Math.abs(v-.5)),w=width*.5*profile;
-   for(const [u,c] of [[-1,0],[-.45,mid],[0,core],[.45,mid],[1,0]]){
-    positions.push(cx+u*w,v,depth);
-    const rgb=c===0?[0,0,0]:c===core?[.95*c,.86*c,1*c]:[.55*c,.3*c,1*c];colors.push(...rgb,1);
-   }
-  }
-  for(let r=0;r<rows;r++)for(let c=0;c<4;c++){const a=base+r*5+c,b=a+5;indices.push(a,b,a+1,a+1,b,b+1);}
- };
- lens(3.2,.32,.2,.01);lens(1,1,.7,0);
- const data=new VertexData();data.positions=positions;data.colors=colors;data.indices=indices;
- data.normals=new Array(positions.length).fill(0).map((_,i)=>i%3===2?1:0);
+// ── The rift (multi-layer rotating vortex shader + floating shards + floor glow + light pillar) ─
+const RIFT_VS=`precision highp float;
+attribute vec3 position;attribute vec2 uv;
+uniform mat4 worldViewProjection;
+varying vec2 vUv;
+void main(){vUv=uv;gl_Position=worldViewProjection*vec4(position,1.0);}`;
+const RIFT_FS=`precision highp float;
+varying vec2 vUv;
+uniform float riftTime,riftOpen,riftGlow;
+void main(){
+ vec2 p=(vUv-0.5)*2.0;
+ float vy=p.y;
+ float zigzag=0.065*sin(vy*11.0+riftTime*3.4)+0.032*cos(vy*23.0-riftTime*5.2);
+ float tear=pow(max(0.0,1.0-vy*vy),0.68);
+ float x=(p.x-zigzag)/max(0.04,tear);
+ float d=length(vec2(x*1.35,vy*0.88));
+ float angle=atan(vy,x*1.1+1e-5);
+ float swirl=0.5+0.5*sin(angle*4.0-d*9.0+riftTime*5.4);
+ float swirl2=0.5+0.5*cos(angle*6.0+d*13.0-riftTime*3.9);
+ float core=1.0-smoothstep(0.0,0.46,d);
+ float rim=smoothstep(0.28,0.62,d)*(1.0-smoothstep(0.62,0.96,d));
+ float outer=1.0-smoothstep(0.55,1.08,d);
+ vec3 abyss=vec3(0.04,0.01,0.10);
+ vec3 violet=vec3(0.54,0.22,0.98);
+ vec3 edge=vec3(0.97,0.91,1.00);
+ vec3 col=mix(abyss,violet,swirl*0.65+swirl2*0.35);
+ col=mix(col,edge,rim*(0.75+0.25*swirl2));
+ col+=violet*outer*0.42;
+ float alpha=clamp((core*0.95+rim*1.15+outer*0.38)*smoothstep(0.0,0.18,riftOpen),0.0,1.0);
+ if(alpha<0.015)discard;
+ gl_FragColor=vec4(col*riftGlow,alpha);
+}`;
+const RIFT_FX_VS=`precision highp float;
+attribute vec3 position;attribute vec4 color;
+uniform mat4 worldViewProjection;
+uniform float riftTime,riftStyle;
+varying vec4 vCol;
+void main(){
+ vec3 p=position;
+ if(riftStyle>0.5&&riftStyle<1.5){
+  float ang=riftTime*1.35+p.y*2.4;
+  float c=cos(ang),s=sin(ang);
+  p.xz=mat2(c,-s,s,c)*p.xz;
+  p.y+=0.08*sin(riftTime*2.8+p.x*5.0+p.z*5.0);
+ }else if(riftStyle>1.5){
+  float ang=riftTime*0.95;
+  float c=cos(ang),s=sin(ang);
+  p.xz=mat2(c,-s,s,c)*p.xz;
+ }
+ vCol=color;
+ gl_Position=worldViewProjection*vec4(p,1.0);
+}`;
+const RIFT_FX_FS=`precision highp float;
+varying vec4 vCol;
+uniform float riftGlow,riftAlpha;
+void main(){
+ float a=vCol.a*riftAlpha;
+ if(a<0.01)discard;
+ gl_FragColor=vec4(vCol.rgb*riftGlow,a);
+}`;
+function riftPlaneData(){
+ const data=new VertexData();
+ data.positions=[-.95,0,0,.95,0,0,.95,1,0,-.95,1,0];
+ data.uvs=[0,0,1,0,1,1,0,1];
+ data.normals=[0,0,1,0,0,1,0,0,1,0,0,1];
+ data.indices=[0,1,2,0,2,3];
  return data;
 }
+function shardData(){
+ const positions=[],colors=[],indices=[];
+ let seed=17;const rnd=()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646;};
+ for(let i=0;i<14;i++){
+  const a=i/14*Math.PI*2+rnd()*.35,rad=.48+rnd()*.45,y=.12+rnd()*.78,sz=.045+rnd()*.045;
+  const cx=Math.cos(a)*rad,cz=Math.sin(a)*rad,base=positions.length/3;
+  const col=i%2?[.95,.86,1,.92]:[.62,.28,1,.88];
+  const pts=[[cx,y+sz*1.6,cz],[cx+sz,y,cz],[cx,y,cz+sz],[cx-sz,y,cz],[cx,y,cz-sz],[cx,y-sz*1.6,cz]];
+  for(const p of pts){positions.push(...p);colors.push(...col);}
+  for(let s=0;s<4;s++){const b=base+1+s,c=base+1+(s+1)%4;indices.push(base,b,c,base+5,c,b);}
+ }
+ const data=new VertexData();data.positions=positions;data.colors=colors;data.indices=indices;return data;
+}
+function groundDiscData(){
+ const positions=[],colors=[],indices=[],segs=32;
+ positions.push(0,.04,0);colors.push(.55,.22,.98,.55);
+ for(let i=0;i<=segs;i++){
+  const a=i/segs*Math.PI*2,c=Math.cos(a),s=Math.sin(a);
+  positions.push(c*.55,.04,s*.55);colors.push(.78,.48,1,.42);
+  positions.push(c*1.15,.04,s*1.15);colors.push(.42,.12,.85,0);
+ }
+ for(let i=0;i<segs;i++){
+  const a=1+i*2,b=a+2;
+  indices.push(0,a,b,a,a+1,b,b,a+1,b+1);
+ }
+ const data=new VertexData();data.positions=positions;data.colors=colors;data.indices=indices;return data;
+}
+function pillarData(){
+ const positions=[],colors=[],indices=[],segs=20;
+ for(let i=0;i<=segs;i++){
+  const a=i/segs*Math.PI*2,c=Math.cos(a),s=Math.sin(a);
+  positions.push(c*.72,0,s*.72);colors.push(.72,.38,1,.65);
+  positions.push(c*.92,.55,s*.92);colors.push(.94,.78,1,.42);
+  positions.push(c*1.15,1,s*1.15);colors.push(.55,.22,1,0);
+ }
+ for(let i=0;i<segs;i++){
+  const a=i*3,b=a+3;
+  indices.push(a,b,a+1,a+1,b,b+1,a+1,b+1,a+2,a+2,b+1,b+2);
+ }
+ const data=new VertexData();data.positions=positions;data.colors=colors;data.indices=indices;return data;
+}
 export function createRift(scene){
- const material=new StandardMaterial('v03-elena-rift',scene);
- material.disableLighting=true;material.diffuseColor=Color3.Black();material.specularColor=Color3.Black();material.emissiveColor=Color3.White();
- material.alphaMode=1;material.alpha=.999;material.disableDepthWrite=true;material.backFaceCulling=false;
- const mesh=new Mesh('v03-elena-rift',scene);riftData().applyToMesh(mesh);mesh.useVertexColors=true;mesh.hasVertexAlpha=false;
+ const material=new ShaderMaterial('v03-elena-rift',scene,{vertexSource:RIFT_VS,fragmentSource:RIFT_FS},{
+  attributes:['position','uv'],uniforms:['worldViewProjection','riftTime','riftOpen','riftGlow'],needAlphaBlending:true});
+ material.backFaceCulling=false;material.disableDepthWrite=true;material.alphaMode=2;
+ material.setFloat('riftTime',0);material.setFloat('riftOpen',0);material.setFloat('riftGlow',1);
+ const fxMat=new ShaderMaterial('v03-elena-rift-fx',scene,{vertexSource:RIFT_FX_VS,fragmentSource:RIFT_FX_FS},{
+  attributes:['position','color'],uniforms:['worldViewProjection','riftTime','riftStyle','riftGlow','riftAlpha'],needAlphaBlending:true});
+ fxMat.backFaceCulling=false;fxMat.disableDepthWrite=true;fxMat.alphaMode=1;
+ fxMat.setFloat('riftTime',0);fxMat.setFloat('riftStyle',0);fxMat.setFloat('riftGlow',1);fxMat.setFloat('riftAlpha',1);
+ fxMat.onBindObservable.add(mesh=>{
+  const e=fxMat.getEffect();if(!e)return;
+  e.setFloat('riftTime',mesh._riftTime??0);e.setFloat('riftStyle',mesh._riftStyle??0);
+  e.setFloat('riftGlow',mesh._riftGlow??1);e.setFloat('riftAlpha',mesh._riftAlpha??1);
+ });
+ const mesh=new Mesh('v03-elena-rift',scene);riftPlaneData().applyToMesh(mesh);
  mesh.material=material;mesh.isPickable=false;mesh.setEnabled(false);mesh.billboardMode=Mesh.BILLBOARDMODE_Y;
- let shown=false;
+ const shards=new Mesh('v03-elena-rift-shards',scene);shardData().applyToMesh(shards);
+ shards.material=fxMat;shards.isPickable=false;shards.setEnabled(false);shards._riftStyle=1;
+ const groundGlow=new Mesh('v03-elena-rift-ground',scene);groundDiscData().applyToMesh(groundGlow);
+ groundGlow.material=fxMat;groundGlow.isPickable=false;groundGlow.setEnabled(false);groundGlow._riftStyle=2;
+ const pillar=new Mesh('v03-elena-rift-pillar',scene);pillarData().applyToMesh(pillar);
+ pillar.material=fxMat;pillar.isPickable=false;pillar.setEnabled(false);pillar._riftStyle=2;
+ let shown=false,pillarShown=false,clock=0;
  return {
-  mesh,material,
-  // open 0..1 (height grows first, then the width); glow multiplies its light; height in metres.
-  set(x,y,z,open,{height=2.8,glow=1}={}){
-   const visible=open>.001;if(visible!==shown){shown=visible;mesh.setEnabled(visible);}
+  mesh,material,meshes:[mesh,shards,groundGlow,pillar],
+  // open 0..1 (height tears first, then width opens into a rotating amethyst vortex); height in metres.
+  set(x,y,z,open,{height=2.8,glow=1,time=null}={}){
+   const visible=open>.001;
+   if(visible!==shown){shown=visible;mesh.setEnabled(visible);shards.setEnabled(visible);groundGlow.setEnabled(visible);}
    if(!visible)return;
-   const tall=Math.min(1,open*1.6),wide=Math.max(.02,Math.min(1,(open-.25)/.75));
-   mesh.position.set(x,y,z);mesh.scaling.set(.55*wide,height*tall,1);
-   material.emissiveColor.set(glow,glow*.92,glow);
+   clock=Number.isFinite(time)?time:clock+.016;
+   const tall=Math.min(1,open*1.65),wide=Math.max(.04,Math.min(1,(open-.2)/.8));
+   mesh.position.set(x,y,z);mesh.scaling.set(.78*wide,height*tall,1);
+   material.setFloat('riftTime',clock);material.setFloat('riftOpen',open);material.setFloat('riftGlow',glow);
+   shards.position.set(x,y,z);shards.scaling.set(.85+.35*wide,height*tall,.85+.35*wide);
+   shards._riftTime=clock;shards._riftGlow=glow;shards._riftAlpha=Math.min(1,open*1.3);
+   groundGlow.position.set(x,y,z);groundGlow.scaling.set(1.15*wide+.3,1,1.15*wide+.3);
+   groundGlow._riftTime=clock;groundGlow._riftGlow=glow;groundGlow._riftAlpha=Math.min(1,open*1.2);
   },
-  hide(){if(shown){shown=false;mesh.setEnabled(false);}},
-  prepare(){return material.forceCompilationAsync(mesh).catch(()=>{});},
-  dispose(){mesh.dispose();material.dispose();},
+  // Vertical amethyst light pillar / transmutation aura for Joachim's arrival, Elena's turn, and departure dissolve.
+  setPillar(x,y,z,strength,{height=2.4,radius=1.1,glow=1.15,time=null}={}){
+   const visible=strength>.01;
+   if(visible!==pillarShown){pillarShown=visible;pillar.setEnabled(visible);}
+   if(!visible)return;
+   const t=Number.isFinite(time)?time:clock;
+   pillar.position.set(x,y,z);pillar.scaling.set(radius,height,radius);
+   pillar._riftTime=t;pillar._riftGlow=glow;pillar._riftAlpha=Math.min(1,strength);
+  },
+  hide(){
+   if(shown){shown=false;mesh.setEnabled(false);shards.setEnabled(false);groundGlow.setEnabled(false);}
+   if(pillarShown){pillarShown=false;pillar.setEnabled(false);}
+  },
+  prepare(){return Promise.all([material.forceCompilationAsync(mesh).catch(()=>{}),fxMat.forceCompilationAsync(shards).catch(()=>{})]);},
+  dispose(){mesh.dispose();shards.dispose();groundGlow.dispose();pillar.dispose();material.dispose();fxMat.dispose();},
  };
 }

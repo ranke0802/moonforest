@@ -76,6 +76,7 @@ export const PLACE_NAMES=Object.freeze({'warrior-v3':'숲의 경계 마을','war
 // Session flag: a language change reloads the page straight to the title.
 export const SKIP_LOGO_KEY='moonforest-0.3:skip-logo';
 export const TITLE_FOE=Object.freeze({kind:'wolf',count:1,hpFloor:.45});
+export const TITLE_FOE_FADE_SECONDS=1.35;
 // The first fight is one wolf: enough to learn every basic without pressure.
 export const AMBUSH=Object.freeze({kind:'gray-wolf',count:1});
 export const OPENING_STAGE=chapter1.OPENING_STAGE;
@@ -383,7 +384,7 @@ export function setupV03(api){
  const REVEAL_QUIET=1.2,REVEAL_LIMIT=25;
  // Progress shown on the black title while it is drawn (drawing-veil.js).
  const drawing=createDrawingProgress({quiet:REVEAL_QUIET,limit:REVEAL_LIMIT,expectedStart:expectedPhaseMs('title:start',4000)/1000,expectedPending:expectedPhaseMs('title:pending',5000)/1000,glide:.35});
- const state={screen:'boot',revealed:false,prepareTime:0,quietTime:0,attract:false,sceneShown:false,summoning:false,busy:false,disposed:false,playSeconds:save.meta().playSeconds??0,sinceSave:0,ambush:false,worldStarted:false,failed:false,langReady:false};
+ const state={screen:'boot',revealed:false,prepareTime:0,quietTime:0,attract:false,attractFade:1,sceneShown:false,summoning:false,busy:false,disposed:false,playSeconds:save.meta().playSeconds??0,sinceSave:0,ambush:false,worldStarted:false,failed:false,langReady:false};
  // Each screen has its score: the title (and 'drawing the world') the saint's
  // theme with its demo fight silent, the prologue the quiet forest theme
  // (swapped 2026-11-19, user choice); play returns to the map's own music.
@@ -435,36 +436,20 @@ export function setupV03(api){
  function copyFrameState(from){const s=frameState;s.ready=from.ready;s.failed=from.failed;s.character=from.character;s.mapId=from.mapId;s.pending=from.pending;return s;}
 
  // ----- attract battle (title background) -----
- function stopAttract(){
-  state.attract=false;state.crowns=null;pilot.reset();
-  if(state.savedCamera){const camera=api.world.camera,saved=state.savedCamera;camera.alpha=saved.alpha;camera.beta=saved.beta;camera.radius=saved.radius;state.savedCamera=null;}
+ function setFoeVisibility(foe,alpha){
+  const value=alpha>=.999?1:Math.max(0,Math.min(1,alpha));
+  const meshes=foe?.actor?.getChildMeshes?.(false)??[];
+  for(let i=0;i<meshes.length;i++)meshes[i].visibility=value;
+  if(Array.isArray(foe?.meshes))for(let i=0;i<foe.meshes.length;i++)foe.meshes[i].visibility=value;
+  if(foe?.actor&&'visibility' in foe.actor)foe.actor.visibility=value;
  }
- async function startAttract(){
-  if(state.summoning||state.attract||state.screen!=='title')return;
-  state.summoning=true;
-  try{
-   input.setSuspended(true);
-   const ok=await battle.summon(api.getPlayer(),TITLE_FOE.count,TITLE_FOE.kind);
-   if(state.screen!=='title'||state.disposed){if(ok)battle.resetBattle();return;}
-   if(ok){const camera=api.world.camera;state.savedCamera={alpha:camera.alpha,beta:camera.beta,radius:camera.radius};state.attract=true;}
-  }catch(error){console.warn('[MoonForest 0.3] title battle unavailable',error);}
-  finally{state.summoning=false;}
+ function ensureSavedCamera(){
+  if(state.savedCamera)return;
+  const camera=api.world?.camera;if(!camera)return;
+  state.savedCamera={alpha:camera.alpha,beta:camera.beta,radius:camera.radius};
  }
- function driveAttract(dt){
-  const player=api.getPlayer(),controller=api.getController();if(!player||!controller)return;
-  // The showcase never ends: the player is topped up and the foe cannot die,
-  // so no reward, quest or defeat event can come from the title screen.
-  battle.combat.hp=battle.combat.maxHp;
-  let target=null;
-  for(const foe of battle.encounters){
-   // U37 (2026-11-29): the foe's attack-warning ring (boss-attack-warning, gold) lay under the hero on the
-   // title picture. The showcase shows no warnings; a later summon enables the ring again (boss-battle.js).
-   if(foe.ring?.isEnabled?.())foe.ring.setEnabled(false);
-   const brain=foe.brain;if(!foe.active||!brain)continue;
-   const floor=brain.maxHp*TITLE_FOE.hpFloor;if(brain.hp<floor)brain.hp=floor;
-   target??=foe;
-  }
-  const camera=api.world.camera;
+ function orbitTitleCamera(dt,player){
+  const camera=api.world?.camera;if(!camera||!player)return;
   if(state.revealed)camera.alpha+=dt*TITLE_CAMERA.orbit;
   // Tree crowns near the fight: the arm shortens instead of passing through leaves.
   const spot=player.position,crowns=state.crowns;
@@ -476,6 +461,52 @@ export function setupV03(api){
   for(let i=0;i<TITLE_LOOK_AHEAD.length;i++){const ahead=TITLE_LOOK_AHEAD[i],view=clearView(state.crowns.boxes,camera.target??spot,camera.alpha+ahead,TITLE_CAMERA.beta,arm,Math.max(lower,2.5));wanted=Math.min(wanted,view.radius);pitch=Math.max(pitch,view.beta);}
   const quick=Math.min(1,k*2.5);
   camera.radius+=(wanted-camera.radius)*(wanted<camera.radius?quick:k);camera.beta+=(pitch-camera.beta)*(pitch>camera.beta?quick:k);
+ }
+ function stopAttract(){
+  for(const foe of battle.encounters??[])setFoeVisibility(foe,1);
+  state.attract=false;state.attractFade=1;state.crowns=null;pilot.reset();
+  if(state.savedCamera){const camera=api.world.camera,saved=state.savedCamera;camera.alpha=saved.alpha;camera.beta=saved.beta;camera.radius=saved.radius;state.savedCamera=null;}
+ }
+ async function startAttract(){
+  if(state.summoning||state.attract||state.screen!=='title')return;
+  state.summoning=true;
+  try{
+   input.setSuspended(true);
+   const ok=await battle.summon(api.getPlayer(),TITLE_FOE.count,TITLE_FOE.kind);
+   if(state.screen!=='title'||state.disposed){
+    if(ok){for(const foe of battle.encounters??[])setFoeVisibility(foe,1);battle.resetBattle();}
+    return;
+   }
+   if(ok){
+    ensureSavedCamera();
+    state.attractFade=0;
+    for(const foe of battle.encounters??[])setFoeVisibility(foe,.02);
+    state.attract=true;
+   }
+  }catch(error){console.warn('[MoonForest 0.3] title battle unavailable',error);}
+  finally{state.summoning=false;}
+ }
+ function driveAttract(dt){
+  const player=api.getPlayer(),controller=api.getController();if(!player||!controller)return;
+  // The showcase never ends: the player is topped up and the foe cannot die,
+  // so no reward, quest or defeat event can come from the title screen.
+  battle.combat.hp=battle.combat.maxHp;
+  if(state.attractFade<1){
+   state.attractFade=Math.min(1,state.attractFade+Math.max(0,dt)/TITLE_FOE_FADE_SECONDS);
+   const u=state.attractFade,alpha=u>=1?1:.02+.98*u*u*(3-2*u);
+   for(const foe of battle.encounters??[])setFoeVisibility(foe,alpha);
+  }
+  let target=null;
+  for(const foe of battle.encounters){
+   // U37 (2026-11-29): the foe's attack-warning ring (boss-attack-warning, gold) lay under the hero on the
+   // title picture. The showcase shows no warnings; a later summon enables the ring again (boss-battle.js).
+   if(foe.ring?.isEnabled?.())foe.ring.setEnabled(false);
+   const brain=foe.brain;if(!foe.active||!brain)continue;
+   const floor=brain.maxHp*TITLE_FOE.hpFloor;if(brain.hp<floor)brain.hp=floor;
+   target??=foe;
+  }
+  const camera=api.world.camera;
+  orbitTitleCamera(dt,player);
   pilotInput.player=player.position;pilotInput.target=target?.actor.position??null;pilotInput.targetRadius=target?.radius??1;pilotInput.targetAttacking=target?.brain.mode==='attack';
   pilotInput.cameraAlpha=camera.alpha;pilotInput.captured=controller.captured===true;pilotInput.busy=controller.groggy===true||controller.dead===true;pilotInput.actions=actions;
   pilot.update(dt,pilotInput);pilotInput.player=null;pilotInput.target=null;
@@ -871,10 +902,14 @@ export function setupV03(api){
    // Where the player stood: the title's showcase fight wanders, continuing puts them back here.
    const at=api.getPlayer()?.position;state.returnPose=at&&Number.isFinite(at.x)&&Number.isFinite(at.z)?{x:at.x,z:at.z,map:gameState().mapId}:null;
    playerCombatLock.reset();story.stop();api.stopWorld();state.worldStarted=false;
-   api.resetStage(state.returnPose??undefined);
+   if(gameState().character!=='warrior-plains'&&typeof api.travel==='function'){
+    const moved=await api.travel('warrior-plains');
+    if(!moved||state.disposed)return false;
+   }
+   api.resetStage(gameState().mapId===state.returnPose?.map?(state.returnPose??undefined):undefined);
    state.ambush=false;state.sinceSave=0;state.trailScene=false;
    screen('title');title.setEnabled('load',canLoad());title.show();
-   await startAttract();
+   void startAttract();
    await opening.release();
    return true;
   }catch(error){console.warn('[MoonForest 0.3] could not return to the title on this page',error);return false;}
@@ -1056,8 +1091,8 @@ export function setupV03(api){
   // then (uploads keep moving) so the ambush wolf's preparation and the
   // prologue's own animation get the frame time.
   prepareGreatAttack,greatAttackFrame,resetGreatAttackFx,prepareHitMarks,
-  surfaceImpact(point,heavy,cracked,kind=cracked?'fracture':heavy?'heavy':'light'){
-   if(state.screen!=='play'||story.sceneActive||!point)return;
+  surfaceImpact(point,heavy,cracked,kind=cracked?'fracture':heavy?'heavy':'light',allowScene=false){
+   if(state.screen!=='play'||(!allowScene&&story.sceneActive)||!point)return;
    if(hitMarks?.flash(kind,point.x,point.y,point.z))hitMap=api.world?.mapId??null;
   },
   // main.js, each warrior frame after the strike sample: the plain heavy's landing leaves a sword mark.
@@ -1227,14 +1262,17 @@ export function setupV03(api){
    // 0.3's own effects (level-up, forge, horse) are fetched once the loading cover clears (after title reveal, or immediately in opening/resume/play).
    if(!state.soundsAdded&&s.ready&&!html.dataset.loading&&!(state.screen==='title'&&!state.revealed)){state.soundsAdded=true;try{api.addSounds?.(V03_SOUNDS);}catch(error){console.warn('[MoonForest 0.3] sounds unavailable',error);}}
    if(state.screen==='title'){
-    if(s.ready&&!state.sceneShown){state.sceneShown=true;loadTrace.mark('title:world-ready');funnel.mark('map_ready');api.titleProbe?.('start');void startAttract();}
+    if(s.ready&&!state.sceneShown){state.sceneShown=true;input.setSuspended(true);loadTrace.mark('title:world-ready');funnel.mark('map_ready');api.titleProbe?.('start');}
     if(state.sceneShown&&!state.revealed){
      state.prepareTime+=dt;
-     state.quietTime=!state.summoning&&!(s.pending>0)?state.quietTime+dt:0;
-     if(state.quietTime>=REVEAL_QUIET||state.prepareTime>=REVEAL_LIMIT){api.titleProbe?.('stop',state.quietTime>=REVEAL_QUIET?'quiet':'limit');state.revealed=true;title.setSceneReady(true);loadTrace.finish(api.loadTraceContext?.()??null);uncoverTitle();primeAfterReveal();const took=drawing.measured;rememberPhaseMs('title:start',took.start*1000);rememberPhaseMs('title:pending',took.pending*1000);}
+     // Show the Great Plains backdrop and title menu as soon as the world settles; the title wolf
+     // enters in the background and fades in smoothly (2026-12-09, user approval).
+     state.quietTime=!(s.pending>0)?state.quietTime+dt:0;
+     if(state.quietTime>=REVEAL_QUIET||state.prepareTime>=REVEAL_LIMIT){api.titleProbe?.('stop',state.quietTime>=REVEAL_QUIET?'quiet':'limit');state.revealed=true;title.setSceneReady(true);loadTrace.finish(api.loadTraceContext?.()??null);uncoverTitle();void startAttract();primeAfterReveal();const took=drawing.measured;rememberPhaseMs('title:start',took.start*1000);rememberPhaseMs('title:pending',took.pending*1000);}
     }
-    if(!state.revealed&&!(downloadWatch&&html.dataset.loading)){drawInput.dt=dt;drawInput.ready=state.sceneShown;drawInput.pending=s.pending??0;drawInput.summoning=state.summoning;drawInput.quietTime=state.quietTime;drawInput.prepareTime=state.prepareTime;showProgress(drawing.update(drawInput));}
+    if(!state.revealed&&!(downloadWatch&&html.dataset.loading)){drawInput.dt=dt;drawInput.ready=state.sceneShown;drawInput.pending=s.pending??0;drawInput.summoning=false;drawInput.quietTime=state.quietTime;drawInput.prepareTime=state.prepareTime;showProgress(drawing.update(drawInput));}
     if(state.attract&&s.ready)try{driveAttract(dt);}catch(error){console.warn('[MoonForest 0.3] title battle stopped',error);stopAttract();}
+    else if(state.revealed&&s.ready){ensureSavedCamera();try{orbitTitleCamera(dt,api.getPlayer());}catch{/* optional */}}
    }else if(state.screen==='opening'&&save.intent?.mode==='new'&&s.ready&&!state.busy&&state.langReady){
     // The opening is on the plains road; a document opened on another map goes there first.
     if(OPENING_STAGE.map&&s.mapId!==OPENING_STAGE.map&&!state.openingTravel){state.openingTravel=true;void Promise.resolve(api.travel?.('warrior-plains')).catch(report);return;}

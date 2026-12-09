@@ -132,7 +132,7 @@ test('every language names the row, both choices and the notes',()=>{
 
 test('main.js: 0.3 selects through the 2K/4K choice and keeps it in the diagnostics; 0.2 keeps its own list and selection',()=>{
  const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
- assert.match(main,/const selectedProfile=versionRoute\.edition\?selectV03PlayerTextures\(character,caps,undefined,\{storage:v03RawStorage,legacyStorage:equipmentStorage,search:location\.search\}\)\n\s*:selectPlayerTextureProfile\(character,caps,undefined,\{release:versionRoute\.release,desktopPreference:playerTextureSettings\.value,desktopCompressedSize:versionRoute\.edition\?4096:8192\}\);/);
+ assert.match(main,/const selectedProfile=versionRoute\.edition\?selectV03PlayerTextures\(character,caps,undefined,\{storage:v03RawStorage,legacyStorage:equipmentStorage,search:location\.search\}\)\r?\n\s*:selectPlayerTextureProfile\(character,caps,undefined,\{release:versionRoute\.release,desktopPreference:playerTextureSettings\.value,desktopCompressedSize:versionRoute\.edition\?4096:8192\}\);/);
  assert.match(main,/playerTextureSelection=\{status:'selected',\.\.\.selectedProfile\};/,'textureDetail rides along into playerTextures');
  assert.match(main,/setupPlayerTextureSettings\(\{host:\$\('\.settings-display-options'\),storage:equipmentStorage,release:versionRoute\.edition\?null:versionRoute\.release,/);
  const boot=readFileSync(new URL('../src/v03/boot.js',import.meta.url),'utf8');

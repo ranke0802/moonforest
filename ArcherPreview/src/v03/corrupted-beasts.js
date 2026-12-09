@@ -4,8 +4,8 @@ import {applyCharacterSurfaceStyle} from '../character-style.js';
 import {isRuntimeOutline} from '../character-outlines.js';
 
 const beasts={
-  'corrupted-wolf':{id:'gray-wolf.r1',label:'검은 늑대',tint:new Color3(.27,.24,.34),style:'wolf'},
-  'corrupted-bear':{id:'guardian-bear.standard',label:'마물화된 검은곰',tint:new Color3(.28,.21,.25),style:'boss'},
+  'corrupted-wolf':{id:'gray-wolf.r1',label:'검은 · 늑대',tint:new Color3(.27,.24,.34),style:'wolf'},
+  'corrupted-bear':{id:'guardian-bear.standard',label:'마물화 · 그리즐리 베어',tint:new Color3(.28,.21,.25),style:'boss'},
 };
 
 // Give the cave creature a painted coat without modifying the plains library

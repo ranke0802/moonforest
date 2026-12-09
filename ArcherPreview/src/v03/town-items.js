@@ -176,9 +176,8 @@ export const FORGE_RULES=Object.freeze({
  // The zones keep their size; the hammer sweeps faster with each attempt already made
  // (900 ms at +0, about 460 ms at +19).
  sweepMs:900,speedPerLevel:.05,
- // 2026-11-27 (user review: a ring pulses on the blade): what each grade takes of the
- // rolled wear. A great success costs no maximum durability, a near miss half (rounded up).
- gradeWear:Object.freeze({Perfect:0,Success:1,'Near miss':.5,Failed:1}),
+ // 2026-12-09 (user review): every temper grade wears maximum durability equally.
+ gradeWear:Object.freeze({Perfect:1,Success:1,'Near miss':1,Failed:1}),
  // Narrowing of the great/success zones per attempt already made (0 = fixed zones, the
  // 2026-11-26 rule; .03 = the 2026-11-25 rule). The near-miss edge never moves.
  zoneShrink:0,minZoneScale:.4,
@@ -243,10 +242,19 @@ export function forgeResult(level,max,wear){
 export const GRADE_KEYS=Object.freeze({Perfect:'perfect',Success:'success','Near miss':'near',Failed:'failed'});
 // 2026-11-27: the grey grade reads "near miss" (아쉬움), not "fair" (forge.grade.*).
 export const gradeLabel=grade=>t('forge.grade.'+GRADE_KEYS[grade]);
+// Crafted gear's five strikes vary randomly between 80% and 170% ring speed per strike (2026-12-09, user).
+export const CRAFT_SPEED_RANGE=Object.freeze({min:.8,max:1.7});
+export function craftStrikeSpeed(random=Math.random){
+ const r=Number(random());const u=Number.isFinite(r)?Math.max(0,Math.min(1,r)):.5;
+ return CRAFT_SPEED_RANGE.min+(CRAFT_SPEED_RANGE.max-CRAFT_SPEED_RANGE.min)*u;
+}
 // One sweep of the hammer across the bar at this many attempts already made.
-export function forgeSweepMs(level=0){return FORGE_RULES.sweepMs/(1+FORGE_RULES.speedPerLevel*forgeLevel(level));}
+export function forgeSweepMs(level=0,speedScale=1){
+ const scale=Number.isFinite(speedScale)&&speedScale>0?speedScale:1;
+ return FORGE_RULES.sweepMs/(1+FORGE_RULES.speedPerLevel*forgeLevel(level))/scale;
+}
 // Position of the hammer mark (0..1..0).
-export function forgeCursor(elapsed,level=0){const sweep=forgeSweepMs(level),phase=((elapsed%(2*sweep))+2*sweep)%(2*sweep)/sweep;return phase<=1?phase:2-phase;}
+export function forgeCursor(elapsed,level=0,speedScale=1){const sweep=forgeSweepMs(level,speedScale),phase=((elapsed%(2*sweep))+2*sweep)%(2*sweep)/sweep;return phase<=1?phase:2-phase;}
 // The ring's size at this time: widest at the start, closed on the centre every sweep
 // (the moment the old mark crossed the middle), so the timing is unchanged.
-export function forgePulse(elapsed,level=0){return forgeError(forgeCursor(elapsed,level));}
+export function forgePulse(elapsed,level=0,speedScale=1){return forgeError(forgeCursor(elapsed,level,speedScale));}

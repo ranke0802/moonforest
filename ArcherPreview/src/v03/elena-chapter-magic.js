@@ -106,9 +106,25 @@ export class ChapterElenaMagic extends GroundSpellTelegraph {
   advance(dt,owner,player){
     const v=this.view;
     this.poisonDue=false;
+    if(v.castAura){
+      const brain=owner?.brain,casting=brain?.mode==='attack'&&!brain.impacted&&owner.active&&brain.hp>0&&!owner.storyHold;
+      if(casting&&owner.actor?.position){
+        const p=owner.actor.position,dur=Math.max(.2,brain.castWarningDuration||1),prog=Math.max(0,Math.min(1,(brain.castWarningElapsed||0)/dur));
+        const scale=owner.phase===2?1.85:1.05;
+        v.castAura.position.set(p.x,p.y??0,p.z);
+        v.castAura.rotation.y=(v.castAura.rotation.y||0)+dt*(1.8+2.6*prog);
+        v.castAura.scaling.set(scale*(.85+.3*prog),scale*(.9+.2*prog),scale*(.85+.3*prog));
+        v.castAura.age+=dt;v.castAura.opacity=Math.min(1,.28+.72*prog);
+        if(!v.castAura.isEnabled())v.castAura.setEnabled(true);
+      }else if(v.castAura.isEnabled()){
+        v.castAura.opacity=Math.max(0,v.castAura.opacity-dt*4.5);
+        v.castAura.age+=dt;
+        if(v.castAura.opacity<=.01)v.castAura.setEnabled(false);
+      }
+    }
     if(v.ray.isEnabled()){
-      v.ray.age+=dt;v.ray.opacity=Math.max(0,1-v.ray.age/.22);
-      if(v.ray.age>=.22)v.ray.setEnabled(false);
+      v.ray.age+=dt;v.ray.opacity=Math.max(0,1-v.ray.age/.36);
+      if(v.ray.age>=.36)v.ray.setEnabled(false);
     }
     if(this.cloud){
       v.poison.age+=dt;

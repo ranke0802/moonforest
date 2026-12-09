@@ -151,6 +151,7 @@ jobs:
           ArcherPreview/tests/v03-batch76.test.js
           ArcherPreview/tests/v03-batch77.test.js
           ArcherPreview/tests/v03-s23-review-fixes.test.js
+          ArcherPreview/tests/v03-batch78-polish.test.js
       - uses: actions/configure-pages@v6
       - name: Verify and stage the 0.3 site
         run: node ArcherPreview/scripts/stage-edition-pages.mjs _site

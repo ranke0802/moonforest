@@ -41,6 +41,11 @@ const witchHands=Object.freeze({...MOURNING_SPELLS[2],label:'지옥의 손아귀
 const witchPoison=Object.freeze({...MOURNING_SPELLS[1],label:'비탄의 독지대',magic:'poison',area:3.5,damage:38,seconds:10});
 const witchSummon=Object.freeze({...MOURNING_SPELLS[4],label:'망자의 부름',magic:'summon',area:2.4});
 const saintMagic=Object.freeze([saintRay,saintPoison]), witchMagic=Object.freeze([witchRay,witchPoison,witchHands]);
+// Phase 1 cycles across the 6 authored spell-cast clips already bundled in elena.json so she never looks repetitive.
+const SAINT_CAST_CLIPS=Object.freeze({
+  ray:Object.freeze(['mage_soell_cast_6','mage_soell_cast_4','mage_soell_cast_7']),
+  poison:Object.freeze(['mage_soell_cast_2','mage_soell_cast_3','mage_soell_cast_5']),
+});
 export const DEATH_RAY_INTERVAL=.48;
 export function spellImpact(spec,duration){return Math.min(Math.max(1,duration*spec.impact),duration-.25);}
 export const MOURNING_CAST_RATE=1.6;
@@ -57,7 +62,7 @@ export class ElenaBrain {
     this.hp=this.maxHp=mourning?1800:1200;this.serial=0;this.stagger=0;this.flash=0;this.flashDuration=.18;
     this.wait=1.2;this.nextSpell=0;this.movementTurn=0;this.moveKind=null;this.visited=new Set();this.start(this.idle,'idle');
   }
-  start(state,mode){this.state=state;this.mode=mode;this.time=0;this.serial++;this.impacted=false;this.castLeadInRemaining=mode==='attack'&&this.mourning?MOURNING_CAST_LEAD_IN:0;this.visited.add(state);if(mode!=='move')this.repositioning=false;if(mode==='attack'&&!this.mourning)this.spell=this.spells.find(s=>s.name===state);}
+  start(state,mode){this.state=state;this.mode=mode;this.time=0;this.serial++;this.impacted=false;this.castLeadInRemaining=mode==='attack'&&this.mourning?MOURNING_CAST_LEAD_IN:0;this.visited.add(state);if(mode!=='move')this.repositioning=false;if(mode==='attack'&&!this.mourning)this.spell=this.spells.find(s=>s.name===state)??this.spell;}
   configureAttacks(config={}){const old=this.attackSettings;if(old?.custom!==config.custom||old?.sequence?.join('|')!==config.sequence?.join('|'))this.customSpellIndex=0;this.attackSettings=config;}
   // 0.3 story fight (v03/elena-fight.js sets v03Phases; 0.2 never does): phase one shows each
   // spell once in order, then draws them from a shuffled bag (no spell twice in a row); from half
@@ -83,7 +88,18 @@ export class ElenaBrain {
     // Snapshot on cast entry: changing the slider mid-telegraph cannot jump
     // release time or make warning progress run backwards.
     this.castSpeed=Number.isFinite(config?.speed)?Math.max(.5,Math.min(2,config.speed)):1;
-    this.start(this.spell.name,'attack');return this.spell;
+    let clip=this.spell.name;
+    if(this.chapterMagic&&!this.mourning){
+      const pool=SAINT_CAST_CLIPS[this.spell.magic];
+      if(pool?.length){
+        const available=pool.filter(name=>Number.isFinite(this.durations?.[name])&&this.durations[name]>0);
+        if(available.length){
+          const turn=(this.saintClipTurn??0);this.saintClipTurn=turn+1;
+          clip=available[turn%available.length];
+        }
+      }
+    }
+    this.start(clip,'attack');return this.spell;
   }
   drawSpell(){
     const bag=this.bag??=[],n=this.spells.length,random=this.random??Math.random;

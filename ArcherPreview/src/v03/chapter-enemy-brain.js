@@ -3,12 +3,12 @@ import {CHAPTER_BOSS_ATTACKS} from './chapter-boss-attacks.js';
 // Metres and seconds in the chapter maps. Attack animation time is normalized
 // to the published wind-up and recovery, independently of its source frame rate.
 export const CHAPTER_COMBAT = {
-  'goblin-warrior': {name:'고블린 전사', hp:415, damage:68, speed:2.35, reach:1.42, windup:.52, recover:.52, cooldown:.64},
-  'goblin-archer': {name:'고블린 궁수', hp:392, damage:67, speed:1.95, reach:7.6, windup:.72, recover:.58, cooldown:1.15, missile:'arrow', velocity:11, push:.45},
-  'goblin-shaman': {name:'고블린 주술사', hp:428, damage:77, speed:1.6, reach:6.5, windup:1.1, recover:.75, cooldown:1.4, missile:'spell', velocity:6.2, push:.8},
+  'goblin-warrior': {name:'전사 · 고블린', hp:415, damage:68, speed:2.35, reach:1.42, windup:.52, recover:.52, cooldown:.64},
+  'goblin-archer': {name:'궁수 · 고블린', hp:392, damage:67, speed:1.95, reach:7.6, windup:.72, recover:.58, cooldown:1.15, missile:'arrow', velocity:11, push:.45},
+  'goblin-shaman': {name:'주술사 · 고블린', hp:428, damage:77, speed:1.6, reach:6.5, windup:1.1, recover:.75, cooldown:1.4, missile:'spell', velocity:6.2, push:.8},
   // The club telegraphs each heavy contact for 0.3 s.
-  'hobgoblin-boss': {name:'홉고블린', boss:true, hp:1000, damage:94, speed:1.95, reach:2.64, windup:.88, recover:.85, cooldown:.9, heavy:true, telegraph:.3},
-  'ghoul-warrior': {name:'구울 전사', boss:true, hp:720, damage:42, speed:2.55, reach:2.18, windup:.48, recover:.62, cooldown:.72},
+  'hobgoblin-boss': {name:'홉 · 고블린', boss:true, hp:1000, damage:94, speed:1.95, reach:2.64, windup:.88, recover:.85, cooldown:.9, heavy:true, telegraph:.3},
+  'ghoul-warrior': {name:'전사 · 구울', boss:true, hp:720, damage:42, speed:2.55, reach:2.18, windup:.48, recover:.62, cooldown:.72},
   zombie: {name:'좀비', hp:138, damage:19, speed:1.04, reach:1.36, windup:.82, recover:.78, cooldown:.85},
 };
 

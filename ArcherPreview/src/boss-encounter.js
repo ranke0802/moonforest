@@ -47,7 +47,7 @@ function rootSample(config,name,time,out){
 
 export class BossEncounter {
   constructor(world,onChange,onDamage=()=>{},onPlayerHit=()=>{},{combat,loadAsset,onDefeat=()=>{},onPreparationStage=()=>{}}={}){
-    this.kind='bear';this.radius=.7;this.stopDistance=1.65;this.separationRadius=.8;
+    this.kind='bear';this.displayName='그리즐리 베어';this.radius=.7;this.stopDistance=1.65;this.separationRadius=.8;
     this.combat=combat??new PlayerCombat();this.ownsCombat=!combat;this.loadAsset=loadAsset;
     this.death=new EnemyDeath();this.onDefeat=onDefeat;this.onPreparationStage=onPreparationStage;
     this.world=world;this.onChange=onChange;this.onDamage=onDamage;this.active=false;this.loading=false;this.gate=new MeleeContactGate();

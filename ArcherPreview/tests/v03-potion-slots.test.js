@@ -85,7 +85,7 @@ test('a touch tap commits one carried dose, a hold selects without drinking and 
  root.querySelectorAll('.mf-potion-bar button')[1].click();assert.equal(uses,2);assert.equal(battle.potions.active,false);assert.equal(town.economy.state.bag.potion,2);
 });
 
-test('promoting slot four keeps the other two items in order and updates all four numeric bindings together',()=>{
+ test('promoting slot four keeps the other two items in order and updates all four numeric bindings together',()=>{
  const store=storage(),wallet=new GoldLoot({storage:store}),town=createTownEconomy(wallet);
  town.grant('stamina-tonic',2);town.grant('bear-bile',1);
  assert.ok(town.register('stamina-tonic',2));assert.ok(town.register('bear-bile',3));
@@ -98,4 +98,35 @@ test('promoting slot four keeps the other two items in order and updates all fou
  assert.ok(town.drink(2));assert.equal(town.state.bag['stamina-tonic'],1);assert.equal(town.drink(3),false);
  assert.equal(rival.selectQuickSlot(2),false,'a stale writer cannot partly promote its choice');
  assert.deepEqual(rival.state.quickSlots,['bear-bile','potion','stamina-tonic',null]);assert.equal(rival.state.selectedQuickSlot,0);
+});
+
+test('long-press potion choices open above the button on mobile and fall back below only when top room is tight',ctx=>{
+ ctx.mock.timers.enable({apis:['setTimeout','Date']});
+ const {document,window}=parseHTML('<html><body><main><nav><button id="potion-button"><b id="potion-count"></b></button></nav></main></body></html>');
+ window.innerWidth=844;window.innerHeight=390;
+ const root=document.querySelector('main'),button=root.querySelector('button'),store=storage(),wallet=new GoldLoot({storage:store});
+ const battle={playerAlive:true,playerHp:300,playerMaxHp:500,potions:new HealingPotion(),combat:{}};
+ let town;
+ town=setupTownServices({root,world:{},wallet,legacy:()=>({}),player:()=>({}),battle:()=>battle,controls:()=>null,appearance:()=>null,
+  canOpenPotionPicker:()=>true,usePotion:()=>{},notify(){},onPause(){}});
+ ctx.after(()=>town.dispose());
+ town.economy.grant('stamina-tonic',2);town.register('stamina-tonic',1);town.updatePotionHud(true,true);
+ const strip=root.querySelector('.mf-potion-choices');
+ Object.defineProperty(strip,'offsetWidth',{configurable:true,get:()=>112});
+ Object.defineProperty(strip,'offsetHeight',{configurable:true,get:()=>58});
+ const fire=(type,extra={})=>button.dispatchEvent(Object.assign(new window.Event(type,{cancelable:true}),{pointerId:7,pointerType:'touch',button:0,clientX:740,clientY:200,...extra}));
+ // Typical mobile placement (middle-right): opens above the button so a thumb pressing the button never hides choices.
+ button.getBoundingClientRect=()=>({left:720,top:180,width:52,height:52,right:772,bottom:232});
+ fire('pointerdown');ctx.mock.timers.tick(450);fire('pointerup');
+ assert.equal(strip.hidden,false);
+ assert.equal(strip.dataset.placement,'above');
+ assert.equal(strip.style.top,'114px','180 - 8 - 58 = 114px above the potion button');
+ assert.ok(parseInt(strip.style.top,10)+58<180,'strip ends strictly above the button top');
+ // Close and test top-edge fallback when there is no room above.
+ root.dispatchEvent(new window.Event('pointerdown',{bubbles:true}));assert.equal(strip.hidden,true);
+ button.getBoundingClientRect=()=>({left:720,top:20,width:52,height:52,right:772,bottom:72});
+ fire('pointerdown');ctx.mock.timers.tick(450);fire('pointerup');
+ assert.equal(strip.hidden,false);
+ assert.equal(strip.dataset.placement,'below');
+ assert.equal(strip.style.top,'80px','72 + 8 = 80px below when top edge has no room');
 });

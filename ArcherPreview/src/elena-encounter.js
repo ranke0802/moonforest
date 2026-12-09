@@ -15,7 +15,7 @@ import {playerDimensions} from './player-dimensions.js';
 import {prepareBossShaders} from './boss-shader-warmup.js';
 
 export class ElenaEncounter extends BossEncounter {
-  constructor(...args){super(...args);this.kind='elena';this.phase=1;this.home=ELENA_HOME;this.displayName='타락한 성녀 엘레나';this.radius=ELENA_SIZE.radius;this.stopDistance=ELENA_SIZE.stopDistance;this.separationRadius=ELENA_SIZE.separationRadius;this.sizeScale=ELENA_SIZE.scale;this.reviewFocusHeight=ELENA_SIZE.reviewFocusHeight;this.healthAnchor=new Vector3();this.engaged=false;this.motionRootTravel=false;}
+  constructor(...args){super(...args);this.kind='elena';this.phase=1;this.home=ELENA_HOME;this.displayName='타락한 성녀 · 엘레나';this.radius=ELENA_SIZE.radius;this.stopDistance=ELENA_SIZE.stopDistance;this.separationRadius=ELENA_SIZE.separationRadius;this.sizeScale=ELENA_SIZE.scale;this.reviewFocusHeight=ELENA_SIZE.reviewFocusHeight;this.healthAnchor=new Vector3();this.engaged=false;this.motionRootTravel=false;}
   createBrain(durations){return new ElenaBrain(durations,{chapterMagic:this.world.edition==='moonforest-0.3'});}
   async prepareAuxiliary(preparation){
     if(!this.spell&&this.world.edition==='moonforest-0.3'){

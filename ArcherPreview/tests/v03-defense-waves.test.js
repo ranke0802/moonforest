@@ -259,7 +259,7 @@ test('after M11 Jeffrey offers S01 first, then W01; its HUD line names him',()=>
  const waves=createWaveErrand({api:{world:{mapId:'village'}},storage:()=>storage,hud:{},content:{ERRANDS,NPCS}});
  waves.bind(errands);errands.accept('W01');
  assert.equal(NPCS.find(npc=>npc.id==='youth').name,'제프리');
- assert.match(waves.objective('W01'),/^1\/10단계 · 제프리에게 말 걸기$/);
+ assert.match(waves.objective('W01'),/^1\/10단계 · 정찰병 · 제프리에게 말 걸기$/);
  for(const id of Object.keys(DIALOGUES).filter(id=>id.startsWith('jeffrey-waves-')))for(const line of DIALOGUES[id])assert.ok(['제프리','나'].includes(line.who),id);
 });
 
@@ -283,7 +283,7 @@ test('the W01 page shows "n/10단계 · 남은 마물 k"; the light leads to Jef
   story.start();
   assert.equal(story.questPage,'W01');
   assert.equal(at(),'npc:youth','waiting: the light leads to Jeffrey');
-  assert.match(document.body.textContent,/3\/10단계 · 제프리에게 말 걸기/);
+  assert.match(document.body.textContent,/3\/10단계 · 정찰병 · 제프리에게 말 걸기/);
   const talk=story.waves.talk('youth',()=>true);assert.equal(talk.stage,3);
   await flush(30);story.waves.after(talk);
   at();

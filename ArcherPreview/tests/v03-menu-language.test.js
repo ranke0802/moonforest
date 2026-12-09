@@ -133,7 +133,8 @@ for(const id of Object.keys(PACKS))test(`village shops and the forge read ${id}`
    assert.equal(dialog.querySelector('.mf-bench-focus[role="img"]').getAttribute('aria-label'),PACKS[id].ui['forge.ring']);
    assert.equal(dialog.querySelector('.mf-bench').getAttribute('aria-label'),PACKS[id].ui['forge.tap']);
    assert.equal(dialog.querySelector('.mf-bench-saved').textContent,PACKS[id].ui['shop.forgeSaved']);
-   assert.deepEqual(zones.map(zone=>zone.querySelector('small').textContent),[t('forge.noWear'),t('forge.wearRange',{min:3,max:6}),t('forge.wearRange',{min:2,max:3}),t('forge.wearRange',{min:3,max:6})]);
+   const wear=t('forge.wearRange',{min:3,max:6});
+   assert.deepEqual(zones.map(zone=>zone.querySelector('small').textContent),[wear,wear,wear,wear]);
    // No strike button: a tap anywhere on the temper view strikes.
    assert.equal([...dialog.querySelectorAll('button')].some(b=>b.textContent===t('shop.strike')),false);
    // Three strikes make the attempt (2026-12-08).

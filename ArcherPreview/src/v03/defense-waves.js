@@ -207,7 +207,7 @@ export function createWaveErrand({api,storage=()=>null,hud,content,results=()=>{
   warm(stage);
   if(!run){api.toast?.(t('waves.unavailable'));return false;}
   run.snapshot=snapshotNow();run.phase='fight';run.raid.go();lost=false;
-  hud.flash?.(t('waves.start',{n:stage}));focus(id);
+  hud.flash?.(t('waves.start',{n:stage}),{now:true,seconds:2.6,tone:'crimson'});api.playSound?.('boss_warning',{volume:.52,rate:.95});focus(id);
   return true;
  }
  function pay(stage){

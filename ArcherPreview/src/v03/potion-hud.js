@@ -4,9 +4,10 @@ import {t} from './i18n.js';
 import {releaseFocusAfterPointer} from './hud-focus.js';
 
 // Touch uses on release. A hold (450 ms) opens the choice strip and disarms that release, including on
-// devices that subsequently synthesize a click. The strip is a row of the registered potions just under
-// the button, chosen with one tap like the status window's gear (status-equipment.js), not a modal
-// (2026-12-02, user). The game keeps running: the strip is a quick choice, like the slots themselves.
+// devices that subsequently synthesize a click. The strip is a row of the registered potions above
+// the button (so a mobile thumb never covers it; below only when there is no room above), chosen with
+// one tap like the status window's gear (status-equipment.js), not a modal (2026-12-02 / 2026-12-09, user).
+// The game keeps running: the strip is a quick choice, like the slots themselves.
 // Layout is read once when it opens (the button's box and the strip's width), never in the frame.
 export function createPotionHud({root,button,read,canDrink,use,canOpen,select,onPause,onLayout}){
  const doc=root.ownerDocument,win=doc.defaultView;
@@ -69,12 +70,15 @@ export function createPotionHud({root,button,read,canDrink,use,canOpen,select,on
    choices.append(row);
   });
   if(!choices.childElementCount)return;
-  // Under the button, centred on it, inside the window; above it when there is no room below.
+  // Above the button, centred on it, inside the window so a mobile thumb never covers it; below only when there is no room above.
   choices.hidden=false;button.setAttribute('aria-expanded','true');
-  const box=button.getBoundingClientRect(),width=choices.offsetWidth,height=choices.offsetHeight,margin=12,gap=6;
+  const box=button.getBoundingClientRect(),width=choices.offsetWidth,height=choices.offsetHeight,margin=12,gap=8;
   const viewWidth=win.innerWidth||root.clientWidth||0,viewHeight=win.innerHeight||root.clientHeight||0;
   const left=Math.max(margin,Math.min(Math.max(margin,viewWidth-margin-width),box.left+box.width/2-width/2));
-  const below=box.bottom+gap,top=below+height<=viewHeight-margin||box.top-gap-height<margin?below:box.top-gap-height;
+  const above=box.top-gap-height,below=box.bottom+gap;
+  const placeAbove=above>=margin||below+height>viewHeight-margin;
+  const top=placeAbove?Math.max(margin,above):below;
+  choices.dataset.placement=placeAbove?'above':'below';
   choices.style.left=Math.round(left)+'px';choices.style.top=Math.round(top)+'px';
  }
  // A tap anywhere else, Escape or a resize closes the strip (a choice closes it too).

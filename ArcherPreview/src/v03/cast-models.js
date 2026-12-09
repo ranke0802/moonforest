@@ -202,8 +202,8 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    if(!length(record,live.clip))live.clip=idleClip(record);
    const player=live.roam?.player?.()??null,at=watch?.();
    if(at){
-    // In conversation: face the speaker with the whole body, talk with the hands.
-    live.mode='talk';turnToward(Math.atan2(at.x-pose.position[0],at.z-pose.position[2]),dt);
+    // In conversation: smoothly turn toward the speaker within ~0.25-0.4 s and talk with the hands.
+    live.mode='talk';turnToward(Math.atan2(at.x-pose.position[0],at.z-pose.position[2]),dt*2.1);
     if(!roleTalk.includes(live.clip)||live.clipTime>=length(record,live.clip))nextTalk(record);
     return;
    }

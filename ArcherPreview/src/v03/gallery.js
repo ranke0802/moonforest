@@ -9,9 +9,9 @@ import {INTRO,DREAM_BEATS} from './opening.js';
 import {t,tr} from './i18n.js';
 
 const monsters={
- ...MONSTER_NAMES,bear:'수호 곰',wolf:'우두머리 늑대',elena:'타락한 성녀 엘레나','mourning-elena':'비탄의 마녀 엘레나',
+ ...MONSTER_NAMES,bear:'그리즐리 베어',wolf:'우두머리 · 늑대',elena:'타락한 성녀 · 엘레나','mourning-elena':'비탄의 마녀 · 엘레나',
  ...Object.fromEntries(Object.entries(CHAPTER_COMBAT).map(([id,row])=>[id,row.name])),
- 'corrupted-wolf':'검은 늑대','corrupted-bear':'마물화된 검은곰',
+ 'corrupted-wolf':'검은 · 늑대','corrupted-bear':'마물화 · 그리즐리 베어',
 };
 const aliases={'alpha-wolf':'wolf','guardian-bear':'bear','wild-boar':'boar','wolf-2':'stylized-wolf','hooded-goblin':'goblin',hobgoblin:'hobgoblin-boss','black-wolf':'corrupted-wolf','black-bear':'corrupted-bear'};
 const monsterKeys=Object.fromEntries(Object.keys(monsters).map(id=>[id,'foe:'+id]));

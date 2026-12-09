@@ -7,7 +7,7 @@ import {applyMonsterToon} from './monster-toon.js';
 import {playerDimensions} from './player-dimensions.js';
 
 export class WolfEncounter extends BossEncounter{
- constructor(...args){super(...args);this.kind='wolf';this.displayName='우두머리 늑대';this.retainAnimatorForPool=true;this.balance=WOLF_BALANCE;this.radius=this.balance.radius;this.separationRadius=this.balance.separationRadius;this.stopDistance=this.balance.stopDistance;this.renderRangePadding=3*WOLF_SCALE;this.inverseRoot=Quaternion.Identity();this.offset=new Vector3();
+ constructor(...args){super(...args);this.kind='wolf';this.displayName='우두머리 · 늑대';this.retainAnimatorForPool=true;this.balance=WOLF_BALANCE;this.radius=this.balance.radius;this.separationRadius=this.balance.separationRadius;this.stopDistance=this.balance.stopDistance;this.renderRangePadding=3*WOLF_SCALE;this.inverseRoot=Quaternion.Identity();this.offset=new Vector3();
   this.grab=new WolfGrab(captured=>{if(captured)this.combat.grabOwner=this;else if(this.combat.grabOwner===this)this.combat.grabOwner=null;this.playerReaction.cancelRecoil();this.gate.reset();this.onPlayerHit(0,{captured});},()=>{this.hitPlayer(this.balance.pinDamage,this.actor.position,{grabImpact:true});if(!this.playerAlive)this.grab.reset();});
  }
  createBrain(durations){return new WolfBrain(durations,this.balance);}

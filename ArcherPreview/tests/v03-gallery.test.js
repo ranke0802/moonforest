@@ -32,11 +32,11 @@ test('the title combines discoveries in used slots, separates borrowed rigs and 
  f.gallery.encounter({kind:'elena',phase:1});f.gallery.scene('warm');f.gallery.scene('wagon');
  const before=f.writes,[scenes,bestiary,titles]=f.sections();
  assert.equal(scenes.entries.length,2);assert.equal(scenes.total,11);assert.equal(bestiary.total,18);
- assert.deepEqual(new Set(bestiary.entries.map(row=>row.label)),new Set(['검은 늑대','비탄의 마녀 엘레나','타락한 성녀 엘레나','고블린 궁수']));
+ assert.deepEqual(new Set(bestiary.entries.map(row=>row.label)),new Set(['검은 · 늑대','비탄의 마녀 · 엘레나','타락한 성녀 · 엘레나','궁수 · 고블린']));
  assert.equal(titles.entries,undefined);assert.match(titles.note,/현재 획득할 수 있는 칭호가 없습니다/);
  assert.equal(f.writes,before,'opening the title never rewrites the saves');
  f.save.wipe(1);
- assert.deepEqual(f.sections()[1].entries.map(row=>row.label),['타락한 성녀 엘레나']);
+ assert.deepEqual(f.sections()[1].entries.map(row=>row.label),['타락한 성녀 · 엘레나']);
  f.save.restartIn(2);f.save.commit({});f.gallery.reset();
  assert.equal(f.sections()[0].entries.length,0);assert.equal(f.sections()[1].entries.length,0);
 });
@@ -50,10 +50,10 @@ test('legacy checkpoints, optional hunts and named kills restore only directly e
  put(GOLD_LEDGER_KEY,{version:1,balance:0,town:{progression:{quests:['E02']}}});
  const [scenes,bestiary]=f.sections();
  assert.equal(scenes.entries.length,4);assert.ok(scenes.entries.every(row=>/일지|목책|실험/.test(row.label)));
- assert.deepEqual(new Set(bestiary.entries.map(row=>row.label)),new Set(['우두머리 늑대','수호 곰','비탄의 마녀 엘레나','고블린 궁수','좀비']));
+ assert.deepEqual(new Set(bestiary.entries.map(row=>row.label)),new Set(['우두머리 · 늑대','그리즐리 베어','비탄의 마녀 · 엘레나','궁수 · 고블린','좀비']));
  put(questKey(1),{quest:chapter.QUESTS.length,step:9,done:[]});put(questKey(2,true),{});
  s.setItem(CHAPTER_SAVE,'syntax error');put(GOLD_LEDGER_KEY,{version:2,balance:0,town:{progression:{quests:['E02']}}});
- assert.deepEqual(f.sections()[1].entries.map(row=>row.label),['고블린 궁수']);
+ assert.deepEqual(f.sections()[1].entries.map(row=>row.label),['궁수 · 고블린']);
  assert.equal(f.sections()[0].entries.length,0);
 });
 // 2026-11-28: a skip still shows the last words over their painting (opening.js FINAL_HOLD_MS), so
@@ -74,7 +74,7 @@ test('skipping a running dream records the displayed paintings only; translation
   const shown=[...scenes.querySelectorAll('img')].map(img=>img.src);
   assert.equal(shown.length,2,shown.join());assert.match(shown[0],/00\.webp/);assert.match(shown[1],/05\.webp/);
   assert.equal(scenes.querySelector('li').textContent,t('meta.dream'));
-  assert.equal(bestiary.querySelector('li').textContent,tr('구울 전사'));
+  assert.equal(bestiary.querySelector('li').textContent,tr('전사 · 구울'));
   if(lang!=='ko')assert.doesNotMatch(title.element.querySelector('.v03-gallery').textContent,/[가-힣]/);
   title.closePanel();await done;title.dispose();
  }

@@ -94,6 +94,19 @@ function rift(g){
   g.seal([.77,.43,.98,.94]);
   for(let i=0;i<16;i++){const a=i*TAU/16,x=.84*Math.cos(a),z=.84*Math.sin(a);g.tube([x,.01,z],[x*.9,.6+(i%3)*.18,z*.9],.028,.003,[.55,.18,.91,.95],[.98,.61,1,.1]);}
 }
+function castAura(g){
+  // Floor ritual seal + twin floating hand-level arcane orbs + rising energy wisps during cast windup.
+  g.seal([.86,.34,1,.88]);
+  for(const side of [-1,1]){
+    const ox=side*.52,oy=1.18,oz=.22;
+    g.haze(ox,oy,oz,.22,.22,0,[1,.78,1,.92],[.68,.18,1,0]);
+    g.haze(ox,oy,oz,.22,.22,1.57,[1,.78,1,.92],[.68,.18,1,0]);
+  }
+  for(let i=0;i<10;i++){
+    const a=i*TAU/10,r=.76,x=Math.cos(a)*r,z=Math.sin(a)*r;
+    g.tube([x,.04,z],[x*.82,1.25+(i%3)*.22,z*.82],.022,.004,[.62,.16,.96,.72],[1,.74,1,.05],5);
+  }
+}
 export function createMagicView(scene,witch){
   const material=new ShaderMaterial('elena-spell-light',scene,{vertexSource:vertex,fragmentSource:fragment},{
     attributes:['position','color'],uniforms:['world','worldViewProjection','age','style','opacity','caveFogRect','caveFogActive','caveFogOrigin'],samplers:['caveFogMap'],needAlphaBlending:true});
@@ -109,7 +122,7 @@ export function createMagicView(scene,witch){
     mesh.material=material;mesh.isPickable=false;mesh.setEnabled(false);mesh.metadata={moonforestWarmMaterial:true};
     mesh.style=style;mesh.age=0;mesh.opacity=1;meshes.push(mesh);return mesh;
   }
-  return {ray:make('death-ray',ray,0),poison:make('poison-vapour',cloud,1),
+  return {ray:make('death-ray',ray,0),poison:make('poison-vapour',cloud,1),castAura:make('cast-aura',castAura,1),
     hands:witch?make('infernal-hands',grasp,2):null,summon:witch?make('summon-rift',rift,0):null,meshes,
     dispose(){for(const mesh of meshes)mesh.dispose();material.dispose();}};
 }

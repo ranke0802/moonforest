@@ -287,7 +287,7 @@ test('the actual title gallery ignores the attract fight and lists discoveries a
  assert.equal(await h.shell.returnToTitle(),true);
  const filled=await browse();
  assert.equal(filled.querySelectorAll('[data-category=scenes] img').length,6);
- assert.equal(filled.querySelector('[data-category=bestiary] li').textContent,'홉고블린');
+ assert.equal(filled.querySelector('[data-category=bestiary] li').textContent,'홉 · 고블린');
  assert.equal(filled.querySelectorAll('[data-category=bestiary] li').length,1);
  h.click('.v03-panel-back');await settle();
 });
@@ -423,14 +423,17 @@ test('first run: logo → title → attract battle → new game without reload �
  // 불러오기 stays open on an empty device: it leads to restoring a file (2026-11-26).
  assert.equal(h.document.querySelector('[data-action="load"]').disabled,false);
  h.shell.update(.016);await settle();
- assert.ok(h.log.includes('suspend:true'));assert.ok(h.log.includes(`summon:${TITLE_FOE.kind}:${TITLE_FOE.count}`));
- for(let i=0;i<3;i++)h.shell.update(.016);
- assert.ok(h.battle.encounters.every(foe=>foe.ring.enabled===false),'U37: no attack-warning ring on the title picture');
+ assert.ok(h.log.includes('suspend:true'));
+ assert.equal(h.log.includes(`summon:${TITLE_FOE.kind}:${TITLE_FOE.count}`),false,'title wolf loads after reveal instead of blocking it');
  // The menu waits, black, until the scene is drawn and streaming is quiet.
  h.state.pending=3;for(let i=0;i<120;i++)h.shell.update(.016);assert.equal(h.document.querySelector('.v03-title').classList.contains('scene-ready'),false);
  h.click('[data-action="new"]');await settle();assert.equal(h.shell.screen,'title','menu clicks wait for the reveal');
  h.state.pending=0;for(let i=0;i<80;i++)h.shell.update(.016);
  assert.ok(h.document.querySelector('.v03-title').classList.contains('scene-ready'));
+ await settle();
+ assert.ok(h.log.includes(`summon:${TITLE_FOE.kind}:${TITLE_FOE.count}`),'alpha wolf enters in the background right after reveal');
+ for(let i=0;i<3;i++)h.shell.update(.016);
+ assert.ok(h.battle.encounters.every(foe=>foe.ring.enabled===false),'U37: no attack-warning ring on the title picture');
  // Nothing is preselected (새로하기 is what the keys mark first), and 불러오기 on an empty
  // device only opens empty slots offering a restore: it can never continue anything.
  assert.equal(h.document.querySelector('.v03-menu-item.is-current,.v03-menu-item[aria-current]'),null);
@@ -797,11 +800,11 @@ test('story: first fight coaching, driver talk, village cast, rest effect and sa
  // 2026-11-27 R2: a calm tip steps back while a fight is on (a boss bar comes first) and comes back whole after it.
  assert.equal(hud('.v03-tip-title').textContent,'대화');h.battle.combatCount=1;h.shell.update(.016);assert.equal(hud('.v03-tip').hidden,true,'the calm tip yields to the fight');
  h.battle.combatCount=0;h.shell.update(.016);assert.equal(hud('.v03-tip').hidden,false);assert.equal(hud('.v03-tip-title').textContent,'대화');
- assert.equal(hud('.v03-quest-objective').textContent,'마부를 도와 마차 세우기');assert.equal(hud('.v03-prompt').getAttribute('aria-label'),'군타와 이야기하기');assert.equal(hud('.v03-prompt-key').textContent,'E');assert.equal(hud('.v03-prompt-name').textContent,'군타');assert.equal(hud('.v03-prompt-action').textContent,'이야기하기');assert.equal(hud('.v03-prompt-mark').hidden,true,'no ? or ! after the button: the mark over his head says it');
+ assert.equal(hud('.v03-quest-objective').textContent,'마부를 도와 마차 세우기');assert.equal(hud('.v03-prompt').getAttribute('aria-label'),'마부 · 군타와 이야기하기');assert.equal(hud('.v03-prompt-key').textContent,'E');assert.equal(hud('.v03-prompt-name').textContent,'마부 · 군타');assert.equal(hud('.v03-prompt-action').textContent,'이야기하기');assert.equal(hud('.v03-prompt-mark').hidden,true,'no ? or ! after the button: the mark over his head says it');
  assert.ok(h.shell.inspect().story.tips.includes('guide'),'the guide light appears after the fight, and its card with it');
  const potionKey=[];h.window.addEventListener('keydown',()=>potionKey.push('game'));
  key('KeyE');await settle();assert.deepEqual(potionKey,[],'E near an NPC talks and never reaches the potion key');assert.equal(h.shell.blocksGame,false,'the world keeps moving while talking');assert.equal(h.log.at(-1),'suspend:true','input is held instead');
- const portrait=hud('.v03-dialogue-portrait');assert.equal(portrait.hidden,false);assert.match(portrait.src,/portraits\/coachman\.webp$/);assert.equal(hud('.v03-dialogue-who').textContent,'군타');assert.ok(h.log.filter(x=>x==='suspend:true').length>=2);
+ const portrait=hud('.v03-dialogue-portrait');assert.equal(portrait.hidden,false);assert.match(portrait.src,/portraits\/coachman\.webp$/);assert.equal(hud('.v03-dialogue-who').textContent,'마부 · 군타');assert.ok(h.log.filter(x=>x==='suspend:true').length>=2);
  // E advances every line and closes the last one without reopening the talk.
  // Three lines; then the driver goes to the wagon and the warrior pushes it
  // up with him (E three times at the roof side); his thanks follow.
@@ -847,7 +850,7 @@ test('story: first fight coaching, driver talk, village cast, rest effect and sa
  for(let i=0;i<DIALOGUES['youth-greet'].length+DIALOGUES['jeffrey-gate'].length;i++){key('KeyE');await settle(2);}await settle();
  h.shell.update(.016);assert.equal(hud('.v03-dialogue').hidden,true);assert.equal(hud('.v03-quest-objective').textContent,'밀로나와 이야기하기');
  assert.deepEqual(h.marks.at(-1),[{x:-3.4,z:10.6,glyph:'?'}],'then the innkeeper carries the ? on the minimap');
- h.player.position={x:-3.4,z:10.6};h.shell.update(.016);assert.equal(hud('.v03-prompt').getAttribute('aria-label'),'밀로나와 이야기하기');assert.equal(hud('.v03-prompt-mark').hidden,true);assert.equal(h.document.documentElement.dataset.v03Cursor,'talk','the cursor offers a conversation');hud('.v03-prompt').dispatchEvent(new h.window.Event('click',{bubbles:true,cancelable:true}));await settle();
+ h.player.position={x:-3.4,z:10.6};h.shell.update(.016);assert.equal(hud('.v03-prompt').getAttribute('aria-label'),'여관주인 · 밀로나와 이야기하기');assert.equal(hud('.v03-prompt-mark').hidden,true);assert.equal(h.document.documentElement.dataset.v03Cursor,'talk','the cursor offers a conversation');hud('.v03-prompt').dispatchEvent(new h.window.Event('click',{bubbles:true,cancelable:true}));await settle();
  // The first meeting: her reunion runs straight into the waiting quest line in one window, no menu
  // between (2026-11-30, user); the quest line does not rest by itself (2026-11-27).
  for(let i=0;i<DIALOGUES['inn-greet'].length;i++)key('Space');await settle();

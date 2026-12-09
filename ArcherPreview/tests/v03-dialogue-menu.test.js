@@ -48,7 +48,7 @@ test('the choices sit in the actions row under the greeting, the first one selec
  const s=stage();
  const picked=s.dialogue.choose(SMITH,{who:'대장장이',line:HELLO});
  assert.equal(s.dialogue.open,true);assert.equal(s.layer.hidden,false);
- assert.equal($(s,'.v03-dialogue-who').textContent,'대장장이');
+ assert.equal($(s,'.v03-dialogue-who').textContent,'대장장이 · 가릭');
  // The greeting stays readable together with the buttons.
  assert.equal($(s,'.v03-dialogue-text').hidden,false);assert.equal($(s,'.v03-dialogue-text').textContent,HELLO);
  assert.equal($(s,'.v03-sr-only').textContent,HELLO);
@@ -324,7 +324,7 @@ test('the smith: shop and tempering end the visit when closed; after a talk the 
   assert.deepEqual(v.entries().map(node=>node.textContent),['대화하기','상점','장비 제련','대화 종료']);
   const hello=DIALOGUES['smith-menu'][0].text,said=()=>v.document.querySelector('.v03-sr-only').textContent;
   assert.equal(said(),hello,'the greeting is said above the buttons');assert.equal(v.document.querySelector('.v03-dialogue-text').hidden,false);
-  assert.equal(v.document.querySelector('.v03-dialogue-who').textContent,'대장장이');
+  assert.equal(v.document.querySelector('.v03-dialogue-who').textContent,'대장장이 · 가릭');
   assert.match(v.document.querySelector('.v03-dialogue-portrait').getAttribute('src')??'',/portraits\/driver\.webp$/,'the smith is pictured');
   assert.deepEqual(v.suspended,[true],'play input waits while the menu is up');assert.deepEqual(v.visits,[],'no shop opens by itself');
   // Shop: closing it ends the visit (no second "end the talk").
@@ -335,7 +335,7 @@ test('the smith: shop and tempering end the visit when closed; after a talk the 
   // Smithing is a second set of choices in the same conversation.
   v.document.querySelector('.v03-prompt').click();await armed();v.entries()[2].click();await tick();
   assert.deepEqual(v.entries().map(n=>n.textContent),['장비 수리','장비 제작','장비 강화','대화 종료']);
-  assert.equal(v.document.querySelector('.v03-dialogue-who').textContent,'대장장이');
+  assert.equal(v.document.querySelector('.v03-dialogue-who').textContent,'대장장이 · 가릭');
   assert.equal(said(),ko.ui['talk.smithingPrompt']);assert.deepEqual(v.visits,[['smith','shop']]);
   await armed();v.entries()[2].click();await tick();
   assert.deepEqual(v.visits,[['smith','shop'],['smith','forge']]);

@@ -60,13 +60,15 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
  const clock=now??(()=>doc.defaultView?.performance?.now?.()??Date.now());
  const bannerSeconds=text=>Math.min(6,Math.max(3.6,2.4+String(text).length*.06));
  const PLACE_SECONDS=4.2,COVER_RETRY=250,docEl=doc.documentElement;
+ const isPlace=item=>!!(item&&typeof item==='object'&&'place' in item);
+ const bannerText=item=>typeof item==='string'?item:item?.banner??null;
  function laneCovered(){
   const on=docEl?.hasAttribute?.('data-loading')===true;
   if(on===lane.covered)return on;
   lane.covered=on;
   if(!on){
    const at=clock();
-   if(lane.queue.length&&typeof lane.queue[0]!=='string'){
+   if(lane.queue.length&&isPlace(lane.queue[0])){
     yieldBanner();if(!place.hidden){place.classList.remove('is-shown');place.hidden=true;}
     if(lane.holder!=='level')lane.until=at;
    }else{
@@ -81,8 +83,9 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
  // back to right after it and plays again.
  function yieldBanner(){
   if(banner.hidden)return;
-  const text=banner.textContent;banner.classList.remove('is-shown');banner.hidden=true;
-  if(text&&lane.queue[0]!==text&&lane.queue[1]!==text)lane.queue.splice(lane.queue.length&&typeof lane.queue[0]!=='string'?1:0,0,text);
+  const text=banner.textContent,tone=banner.dataset.tone||null;banner.classList.remove('is-shown');banner.hidden=true;
+  const entry=tone?{banner:text,seconds:lane.seconds||null,tone}:text;
+  if(text&&bannerText(lane.queue[0])!==text&&bannerText(lane.queue[1])!==text)lane.queue.splice(lane.queue.length&&isPlace(lane.queue[0])?1:0,0,entry);
  }
  function laneSchedule(){
   if(lane.timer!==null||!lane.queue.length)return;
@@ -92,16 +95,19 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
   lane.timer=null;
   if(laneCovered()||clock()<lane.until){laneSchedule();return;}
   const next=lane.queue.shift();
-  if(typeof next==='string')showBanner(next);else if(next){yieldBanner();showPlaceNow(next.place);}
+  if(typeof next==='string')showBanner(next);
+  else if(next&&'banner' in next)showBanner(next.banner,next.seconds,next.tone);
+  else if(next){yieldBanner();showPlaceNow(next.place);}
  }
  function showPlaceNow(name){
   lane.until=clock()+PLACE_SECONDS*1000;lane.holder='place';
   placeName.textContent=name;place.hidden=false;place.classList.remove('is-shown');void place.offsetWidth;place.classList.add('is-shown');
   laneSchedule();
  }
- function showBanner(text,overrideSeconds=null){
+ function showBanner(text,overrideSeconds=null,tone=null){
   const seconds=overrideSeconds>0?overrideSeconds:bannerSeconds(text);lane.until=clock()+seconds*1000;lane.holder='banner';
   if(!place.hidden){place.hidden=true;place.classList.remove('is-shown');}
+  if(tone)banner.dataset.tone=tone;else delete banner.dataset.tone;
   banner.textContent=text;banner.hidden=false;
   if(lane.seconds!==seconds){lane.seconds=seconds;banner.style.animationDuration=seconds+'s';}
   banner.classList.remove('is-shown');void banner.offsetWidth;banner.classList.add('is-shown');
@@ -279,17 +285,17 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
   // An arrival line wins over a region name on screen (both sit in the upper middle); a waiting
   // line does not cut it short. now: combat feedback (a just guard) shows at once over whatever
   // is up; it is gone in moments.
-  flash(text,{now=false,seconds=null}={}){
+  flash(text,{now=false,seconds=null,tone=null}={}){
    if(text==null||text==='')return;
    const covered=laneCovered();
    if(!covered&&(now||!lane.queue.length&&(clock()>=lane.until||lane.holder==='place'))){
     if(now&&!banner.hidden&&lane.holder==='banner'&&banner.textContent!==text)yieldBanner();
-    showBanner(text,seconds??(now?1.3:null));return;
+    showBanner(text,seconds??(now?1.3:null),tone);return;
    }
    // The same line twice in a row is one; at most three lines wait, the oldest line goes first.
-   if(lane.queue.at(-1)===text||banner.textContent===text&&!lane.queue.length&&clock()<lane.until)return;
-   lane.queue.push(text);
-   if(lane.queue.length>3){let i=0;while(i<lane.queue.length-1&&typeof lane.queue[i]!=='string')i++;lane.queue.splice(i,1);}
+   if(bannerText(lane.queue.at(-1))===text||banner.textContent===text&&!lane.queue.length&&clock()<lane.until)return;
+   lane.queue.push(tone||seconds?{banner:text,seconds,tone}:text);
+   if(lane.queue.length>3){let i=0;while(i<lane.queue.length-1&&isPlace(lane.queue[i]))i++;lane.queue.splice(i,1);}
    laneSchedule();
   },
   // reward-celebration.js: the level-up banner takes the lane for its seconds.
@@ -305,7 +311,7 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
   // older place name. Only a level-up banner keeps the lane; the name waits at the front.
   // Covered: it waits at the front for the card to lift. One waits at most (the newest).
   showPlace(name){
-   for(let i=lane.queue.length-1;i>=0;i--)if(typeof lane.queue[i]!=='string')lane.queue.splice(i,1);
+   for(let i=lane.queue.length-1;i>=0;i--)if(isPlace(lane.queue[i]))lane.queue.splice(i,1);
    if(laneCovered()||lane.holder==='level'&&clock()<lane.until){lane.queue.unshift({place:name});laneSchedule();return;}
    yieldBanner();showPlaceNow(name);
   },

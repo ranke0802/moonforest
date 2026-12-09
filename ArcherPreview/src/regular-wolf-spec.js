@@ -7,9 +7,9 @@ export const REGULAR_WOLF_VERSION='Regular quadrupeds R1 · body-fitted alpha mo
 export const REGULAR_WOLF_SCALED_VERSION='Regular quadrupeds R2 · 1.5x actor scale';
 export const REGULAR_BOAR_SCALED_VERSION='Regular quadrupeds R3 · boar at one third of R2 size';
 const originalVariants={
- 'gray-wolf':Object.freeze({id:'gray-wolf',label:'회색 늑대',height:1.05,width:.55820,length:1.32517}),
- 'stylized-wolf':Object.freeze({id:'stylized-wolf',label:'늑대 2',height:1.1,width:.58350,length:1.37999}),
- 'wolf-3':Object.freeze({id:'wolf-3',label:'늑대 3',height:1.1,width:.41795,length:1.27479}),
+ 'gray-wolf':Object.freeze({id:'gray-wolf',label:'회색 · 늑대',height:1.05,width:.55820,length:1.32517}),
+ 'stylized-wolf':Object.freeze({id:'stylized-wolf',label:'평원 · 늑대',height:1.1,width:.58350,length:1.37999}),
+ 'wolf-3':Object.freeze({id:'wolf-3',label:'어둠갈기 · 늑대',height:1.1,width:.41795,length:1.27479}),
  fox:Object.freeze({id:'fox',label:'여우',height:.7,width:.4480916236040906,length:1.0011178409192127}),
  boar:Object.freeze({id:'boar',label:'멧돼지',height:1,width:.9106487148102815,length:1.5159118727050183}),
 };
