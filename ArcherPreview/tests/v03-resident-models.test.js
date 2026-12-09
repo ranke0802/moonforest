@@ -56,9 +56,32 @@ test('seven shipped cast rigs load sparse cheek weights in Babylon; non-face cha
     const offset=(oldView.byteOffset??0)+(original.byteOffset??0)+i*16;
     for(let k=0;k<4;k++)assert.equal(wp[i*4+k],oldBytes.readFloatLE(offset+k*4));
    }
+   // r2 (the three women): the chin and the hanging locks had no head slot, so the joints of the same
+   // rows are overridden too. Babylon must read both overrides; every other row keeps its bones.
+   const bound=out.accessors[attr.JOINTS_0].sparse,whole=['elder-woman','farmer','herbalist'].some(role=>variant.assetId.endsWith(role));
+   assert.equal(!!bound,whole,variant.assetId);assert.equal(variant.version.endsWith(whole?'-face-r2':'-face-r1'),true);
+   if(bound){
+    assert.equal(bound.count,sparse.count);assert.equal(bound.indices.bufferView,sparse.indices.bufferView);
+    const ip=mesh.getVerticesData(VertexBuffer.MatricesIndicesKind),view=out.bufferViews[bound.values.bufferView];
+    const head=out.skins[0].joints.findIndex(node=>out.nodes[node].name==='mixamorig:Head');
+    const oldJoints=old.accessors[attr.JOINTS_0],jointView=old.bufferViews[oldJoints.bufferView],jointBytes=read('content/'+old.buffers[jointView.buffer].uri);
+    let gained=0;
+    for(let j=0;j<bound.count;j++){
+     const i=blob.readUInt16LE(j*2);let headWeight=0,before=0;
+     for(let k=0;k<4;k++){
+      assert.equal(ip[i*4+k],blob.readUInt16LE(view.byteOffset+(4*j+k)*2));
+      if(ip[i*4+k]===head)headWeight+=wp[i*4+k];
+      if(jointBytes.readUInt16LE((jointView.byteOffset??0)+(oldJoints.byteOffset??0)+i*8+k*2)===head)before+=oldBytes.readFloatLE((oldView.byteOffset??0)+(original.byteOffset??0)+i*16+k*4);
+     }
+     assert.ok(headWeight>before,'a corrected vertex only ever moves toward the head');gained+=headWeight-before;
+    }
+    assert.ok(gained/bound.count>.15,'the rebound rows gain real head weight');// measured: .26 (innkeeper) to .50 (grandmother)
+    for(let i=0;i<oldJoints.count;i+=29)if(!recomputed.has(i))for(let k=0;k<4;k++)
+     assert.equal(ip[i*4+k],jointBytes.readUInt16LE((jointView.byteOffset??0)+(oldJoints.byteOffset??0)+i*8+k*2));
+   }
    container.dispose();correctedRoles++;
   }
-  assert.equal(correctedRoles,7);assert.ok(total>1800&&bytes<40*1024);
+  assert.equal(correctedRoles,7);assert.ok(total>3000&&bytes<80*1024);
  }finally{scene.dispose();engine.dispose();}
 });
 

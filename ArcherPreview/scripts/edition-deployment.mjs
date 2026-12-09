@@ -27,6 +27,7 @@ export const RETIRED_MANIFESTS=Object.freeze([
  'v03-seated-instructor-r1.json', // replaced by -r2
  'audio-creatures-r1.json', // rolled back unapproved creature audio review manifest
  'npc-moonforest-tripo-blacksmith.json','npc-moonforest-tripo-vigilante.json', // unused by 0.3 cast
+ 'npc-v03-resident-face-rig-r1.json', // replaced by -r2 (the three women's whole heads, 2026-12-09)
 ]);
 // Pages that are built with 0.3 but belong to another version.
 export const RETIRED_PAGES=Object.freeze(['moonforest-0.4.html']);

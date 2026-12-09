@@ -2,7 +2,7 @@
 // the player, and turning the whole body toward a conversation.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createCastVisuals} from '../src/v03/cast-models.js';
+import {createCastVisuals,CAST_PROFILES} from '../src/v03/cast-models.js';
 import {NullEngine,Scene,FreeCamera,Vector3} from '@babylonjs/core';
 import {AmbientView} from '../src/ambient-view.js';
 
@@ -102,4 +102,30 @@ test('a cast visual says when its model is on stage; a failed load settles too',
  const scene=h.scene,broken=createCastVisuals({getWorld:()=>({scene}),loadRuntime:()=>({async add(){throw new Error('offline');},get(){},remove(){},setTransform(){}}),fallback:()=>({place(){},dispose(){}})});
  const warn=console.warn;console.warn=()=>{};
  try{const lost=broken(scene,'innkeeper',{id:'lost'});lost.place(0,0,0,0);await lost.settled;lost.dispose?.();}finally{console.warn=warn;}
+});
+
+// 2026-12-09, user: the innkeeper, the grandmother and the herbalist "move grotesquely". Agree_Gesture
+// raises both arms to shoulder height twice in 13 s and nods through 46 degrees (measured on the models);
+// and with the player standing close a fidget never ended, because the close branch returns before the
+// next choice.
+test('the three women do not fidget with the arm-raising clip; a fidget is made once, also with the player close',async t=>{
+ for(const role of ['elder','innkeeper','herbalist']){
+  assert.ok(!CAST_PROFILES[role].fidgets.includes('Agree_Gesture'),role);
+  assert.ok(!CAST_PROFILES[role].talk.includes('Agree_Gesture'),role);
+ }
+ const random=Math.random;Math.random=()=>0;t.after(()=>{Math.random=random;});// every choice is a fidget, the first of the pool
+ const h=harness(),v=h.visuals(h.scene,'innkeeper',{id:'innkeeper'});
+ v.place(10,0,10,0);await settle();await settle();
+ const player={x:100,y:0,z:100};
+ v.roam({radius:2,free:()=>false,heightAt:()=>0,player:()=>player});// nowhere to stroll: it stays and fidgets
+ h.step(2.5);
+ assert.ok(h.samples.at(-1).includes('Listening_Gesture'),'the fidget began: '+h.samples.at(-1));
+ player.x=10.8;player.z=10.6;// the player walks up and stands there
+ const before=h.samples.length;h.step(30);
+ const after=h.samples.slice(before),tail=after.slice(-100);
+ assert.ok(after.some(s=>s==='Listening_Gesture'),'the gesture plays through');
+ assert.ok(tail.every(s=>s==='Idle_Stand'),'then the actor stands, however long the player stays: '+[...new Set(tail)].join(','));
+ // One pass only: the gesture clip is not sampled again after the first return to the idle.
+ const firstIdle=after.indexOf('Idle_Stand');
+ assert.ok(firstIdle>0&&after.slice(firstIdle).every(s=>s==='Idle_Stand'));
 });

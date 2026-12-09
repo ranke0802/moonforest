@@ -39,11 +39,15 @@ const STAND_IN=Object.freeze({Agree_Gesture:'Talk_with_Hands_Open'});
 const TALK_CLIPS=Object.freeze(['Talk_with_Hands_Open','Listening_Gesture']);
 // Per-role animation cadence & gesture pools so villagers move and react with distinct personalities
 // instead of sharing identical Mixamo timing and gestures.
+// The grandmother, the innkeeper and the herbalist do not fidget with Agree_Gesture (2026-12-09, user:
+// "their movement is grotesque"). Measured on their models: that clip lifts both upper arms to 79-88
+// degrees twice in its 13 seconds, hands up to 16 cm above the shoulders, and nods the head through 46
+// degrees; every other clip keeps the arms under 45 degrees and the hands below the shoulders.
 export const CAST_PROFILES=Object.freeze({
- elder:Object.freeze({animRate:.84,walkRate:.86,fidgetChance:.26,roamChance:.32,fidgets:Object.freeze(['Listening_Gesture','Agree_Gesture']),talk:Object.freeze(['Listening_Gesture','Talk_with_Hands_Open'])}),
- innkeeper:Object.freeze({animRate:.92,walkRate:1,fidgetChance:.40,roamChance:.55,fidgets:Object.freeze(['Agree_Gesture','Listening_Gesture']),talk:Object.freeze(['Listening_Gesture','Talk_with_Hands_Open'])}),
+ elder:Object.freeze({animRate:.84,walkRate:.86,fidgetChance:.26,roamChance:.32,fidgets:Object.freeze(['Listening_Gesture']),talk:Object.freeze(['Listening_Gesture','Talk_with_Hands_Open'])}),
+ innkeeper:Object.freeze({animRate:.92,walkRate:1,fidgetChance:.40,roamChance:.55,fidgets:Object.freeze(['Listening_Gesture']),talk:Object.freeze(['Listening_Gesture','Talk_with_Hands_Open'])}),
  chief:Object.freeze({animRate:.88,walkRate:.92,fidgetChance:.34,roamChance:.38,fidgets:Object.freeze(['Stand_and_Chat','Listening_Gesture']),talk:Object.freeze(['Talk_with_Hands_Open','Listening_Gesture'])}),
- herbalist:Object.freeze({animRate:.94,walkRate:.94,fidgetChance:.36,roamChance:.45,fidgets:Object.freeze(['Listening_Gesture','Agree_Gesture']),talk:Object.freeze(['Listening_Gesture','Talk_with_Hands_Open'])}),
+ herbalist:Object.freeze({animRate:.94,walkRate:.94,fidgetChance:.36,roamChance:.45,fidgets:Object.freeze(['Listening_Gesture']),talk:Object.freeze(['Listening_Gesture','Talk_with_Hands_Open'])}),
  smith:Object.freeze({animRate:.95,walkRate:.95,fidgetChance:.30,roamChance:.32,fidgets:Object.freeze(['Stand_and_Chat','Listening_Gesture']),talk:Object.freeze(['Talk_with_Hands_Open','Listening_Gesture'])}),
  youth:Object.freeze({animRate:1.06,walkRate:1.08,fidgetChance:.52,roamChance:.65,fidgets:FIDGETS,talk:Object.freeze(['Talk_with_Hands_Open','Listening_Gesture'])}),
  // The coachman's rig has no Listening_Gesture: with the shared pool he raised his right hand on every
@@ -166,7 +170,18 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    scriptedWalk=false;
    const baseIdle=idleClip(record);
    const fidget=Math.random()<profile.fidgetChance?roleFidgets[Math.floor(Math.random()*roleFidgets.length)]:baseIdle;
-   play(record,length(record,fidget)?fidget:baseIdle);live.mode='idle';live.next=Math.max(3,length(record,live.clip)||3)*(1+Math.random()*.6);
+   // The clip runs at the role's own rate, so the wait is counted in the same seconds: the next choice
+   // used to come before a slowed gesture had finished.
+   play(record,length(record,fidget)?fidget:baseIdle);live.mode='idle';live.next=Math.max(3,length(record,live.clip)||3)/profile.animRate*(1+Math.random()*.6);
+  }
+  // A fidget is made once. When its clip ends the actor settles back on the standing idle, also while
+  // the player stands close: the close branch in behave() returns before the next choice, so a gesture
+  // used to loop for as long as someone stood there, and away from the player it ran on into a second
+  // pass that was cut wherever the wait ran out (2026-12-09).
+  function settleFidget(record){
+   if(live.mode!=='idle'||live.gestureLeft>0)return;
+   const base=idleClip(record);
+   if(live.clip!==base&&live.clip!==WALK&&live.clipTime>=length(record,live.clip)-FADE)play(record,base);
   }
   function chooseWalk(record){
    const roam=live.roam;if(!roam||!length(record,WALK))return false;
@@ -207,7 +222,9 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
     if(!roleTalk.includes(live.clip)||live.clipTime>=length(record,live.clip))nextTalk(record);
     return;
    }
-   if(live.mode==='talk'){if(live.walkYaw!==null){live.mode='walk';play(record,WALK);live.next=20;}else{chooseIdle(record);live.next=2.5;}}
+   // Out of a conversation the actor rests on the standing idle first: a fidget drawn here was cut 2.5 s in.
+   if(live.mode==='talk'){if(live.walkYaw!==null){live.mode='walk';play(record,WALK);live.next=20;}else{scriptedWalk=false;play(record,idleClip(record));live.mode='idle';live.next=2.5;}}
+   settleFidget(record);
    // Someone close by: stop and look over (a light gaze), then carry on.
    const dx=player?player.x-pose.position[0]:0,dz=player?player.z-pose.position[2]:0,close=player&&dx*dx+dz*dz<NOTICE_SQ;
    live.face=close?player:null;
