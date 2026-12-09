@@ -1,5 +1,8 @@
 # 0.3 현재 상태
 
+> **2026-12-09 6차 폴리싱 순차 배포 진행 중 (Neon):** `Docs/Reports/2026-12-09/MOONFOREST_0.3_6차_실기기검수_및_폴리싱_보고서.html` 및 사용자 10:55 지시(대장장이 2048 + 대장간 4대 UX/UI 수정 + P0/P1 순차 기능 단위 배포).
+> - **단위 A 완료·배포**: 대장장이 4K→2K 무손실 밉 트림(`cbcca517...ktx2`, 원본 무삭제), 대장간 2열 행 겹침·제작 작업대 레이아웃/3D 모루 밸런스/정보 카드 복원·작업대 커스텀 장비 피커 교체. 검증: `v03-smith-texture`·`v03-forge-view`·`v03-shop-cart`·`v03-town-economy`·`v03-ui-tone`·`v03-i18n`·`v03-weapon-durability-strikes`·`runtime-module-graph`·`source-provenance`·`edition-png-pruning` PASS 및 `build-moonforest-edition.mjs` 통과(새 2K 포함, 옛 4K 제외). 실기기(iPhone/S23) 대장간 화면·화질 검수 전.
+
 > **2026-12-04 인계:** 폴리싱·최적화·전투 손맛 1차 구현 전체 변경사항과 검증 결과, 사용자 확정 아트 방향("다크 판타지 서사 + 귀여운 매력 유지")은 `Docs/0.3/CHECKLIST-2026-12-04-POLISH-OPT.md`를 확인한다.
 > **2026-12-02 인계:** 새 세션은 `Docs/0.3/HANDOFF-2026-12-02-OPUS-TO-FABLE.md`부터 읽는다. 페이블이 맡을 작업 5건, 0038 배포 판단, 매 프레임 할당 수정 진행 상황, 오늘 체크리스트 링크가 있다.
 

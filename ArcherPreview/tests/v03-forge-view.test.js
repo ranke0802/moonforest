@@ -174,6 +174,44 @@ test('a tap strikes once where the ring is; the grade and the changes show large
  }finally{h.shop.dispose();}
 });
 
+test('craft bench clears shop mode/height, exposes stats+materials+qualities, and workbench uses in-theme custom picker',()=>{
+ const {document,window}=parseHTML('<html lang="ko"><body><main id="app"></main></body></html>');
+ window.requestAnimationFrame=()=>1;window.cancelAnimationFrame=()=>{};
+ const gold=new GoldLoot({storage:store()});gold.creditCumulative('ux',5000);
+ const economy=createTownEconomy(gold,{},{random:()=>.5});
+ economy.grant('wolf-blade');economy.grant('oak-shield');economy.grant('wolf-fang',4);economy.grant('iron-scrap',6);
+ const shop=createTownShop({root:document.getElementById('app'),economy,onChange(){},onPause(){}});
+ const dialog=document.querySelector('dialog');
+ dialog.showModal=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;dialog.dispatchEvent(new window.Event('close'));};
+ try{
+  // 1. Workbench uses custom in-theme picker synchronized with the hidden native select.
+  void shop.show('smith','forge');
+  const nativeSelect=dialog.querySelector('select.mf-bench-select-native');
+  const pickerBtn=dialog.querySelector('.mf-bench-picker-btn');
+  const pickerMenu=dialog.querySelector('.mf-bench-picker-menu');
+  assert.ok(nativeSelect&&pickerBtn&&pickerMenu,'custom picker and synchronized native select exist');
+  assert.equal(pickerMenu.hidden,true);
+  pickerBtn.click();assert.equal(pickerMenu.hidden,false);
+  const opt=dialog.querySelector('.mf-bench-picker-item[data-item="oak-shield"]');assert.ok(opt);
+  opt.click();
+  assert.equal(dialog.querySelector('select.mf-bench-select-native').value,'oak-shield');
+  assert.match(dialog.querySelector('.mf-bench-picker-btn').textContent,new RegExp(itemName('oak-shield')));
+  shop.close();
+  // 2. Crafting clears shop grid mode & locked height so mobile landscape bench never collides with shop 4-column rules.
+  void shop.show('smith','make');
+  dialog.style.height='360px';
+  dialog.querySelector('.mf-shop-row[data-item="wolf-blade"] .mf-shop-step button:last-child').click();
+  dialog.querySelector('.mf-shop-act').click();
+  assert.equal(dialog.dataset.mode,'bench');
+  assert.equal(dialog.style.height,'');
+  assert.ok(dialog.classList.contains('is-bench'));
+  const card=dialog.querySelector('.mf-bench.is-craft .mf-forge-item');
+  assert.ok(card.querySelector('dl'),'craft card shows base stats and gold cost');
+  assert.match(card.querySelector('.mf-craft-materials').textContent,new RegExp(itemName('wolf-fang')));
+  assert.equal(card.querySelectorAll('.mf-craft-qualities li').length,6);
+ }finally{shop.dispose();}
+});
+
 test('four grades, four results: great keeps the maximum, success and failed wear the roll, a near miss half of it rounded up',()=>{
  assert.deepEqual(FORGE_RULES.gradeWear,{Perfect:0,Success:1,'Near miss':.5,Failed:1});
  assert.deepEqual([3,4,5,6].map(w=>forgeGradeWear('Near miss',w)),[2,2,3,3]);

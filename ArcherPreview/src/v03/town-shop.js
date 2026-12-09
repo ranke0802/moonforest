@@ -217,7 +217,8 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   }
   cursor=Math.min(cursor,Math.max(0,rows.length-1));
   for(const id of Object.keys(cart))if(!rows.some(line=>line.id===id))delete cart[id];
-  refresh();if(dialog.open&&!measuring)focusList();
+  refresh();if(leaving&&mode==='shop'&&dialog.open&&!measuring){lockHeight();return;}
+  if(dialog.open&&!measuring)focusList();
  }
  // The smith's repair (2026-12-08): every worn piece that is not at full durability, each with its cost,
  // and one button for all of them.
@@ -250,9 +251,36 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   const scroll=element('section');scroll.className='mf-shop-scroll';dialog.append(scroll,receipt);
   if(traded){receipt.classList.remove('is-done');if(!reducedMotion()){void receipt.offsetWidth;receipt.classList.add('is-done');}traded=null;}
   const id=smithTarget??state.equipped.sword,w=economy.gear(id),item=TOWN_ITEMS[id],name=gearName(id,w.blessed,w.quality);
-  const select=element('select');select.setAttribute('aria-label',t('shop.target'));
-  for(const key of Object.keys(state.bag).filter(k=>!!TOWN_ITEMS[k].slot&&!TOWN_ITEMS[k].chain)){const option=element('option',gearName(key,economy.gear(key).blessed,economy.gear(key).quality));option.value=key;option.selected=key===id;select.append(option);}
-  select.onchange=()=>{smithTarget=select.value;render();};scroll.append(select);
+  const ownedIds=Object.keys(state.bag).filter(k=>!!TOWN_ITEMS[k].slot&&!TOWN_ITEMS[k].chain);
+  const select=element('select');select.className='mf-bench-select-native';select.tabIndex=-1;select.setAttribute('aria-hidden','true');select.setAttribute('aria-label',t('shop.target'));
+  for(const key of ownedIds){const option=element('option',gearName(key,economy.gear(key).blessed,economy.gear(key).quality));option.value=key;option.selected=key===id;select.append(option);}
+  select.onchange=()=>{smithTarget=select.value;render();};
+  // In-theme custom equipment picker (2026-12-09, user review): replaces the white iOS native
+  // <select> sheet while keeping the synchronized hidden <select> for tests and legacy scripts.
+  const picker=element('div');picker.className='mf-bench-picker';
+  const pickerBtn=element('button');pickerBtn.type='button';pickerBtn.className='mf-bench-picker-btn';
+  pickerBtn.setAttribute('aria-haspopup','listbox');pickerBtn.setAttribute('aria-expanded','false');pickerBtn.setAttribute('aria-label',t('shop.target'));
+  const curIcon=townItemIcon(doc,id);if(w.quality)curIcon.dataset.quality=w.quality;
+  const curLabel=element('span');curLabel.className='mf-bench-picker-label';
+  const curTitle=element('strong',name+(w.level?' +'+w.level:''));if(w.quality){curTitle.className='mf-craft-name';curTitle.dataset.quality=w.quality;}
+  const curMeta=element('small',(item.slot==='sword'?t('shop.attack',{n:w.attack}):t('shop.defense',{n:w.defense}))+' · '+t('char.durability',{hp:w.hp,max:w.max}));
+  curLabel.append(curTitle,curMeta);pickerBtn.append(curIcon,curLabel);
+  const pickerMenu=element('ul');pickerMenu.className='mf-bench-picker-menu';pickerMenu.setAttribute('role','listbox');pickerMenu.hidden=true;
+  for(const key of ownedIds){
+   const kw=economy.gear(key),ki=TOWN_ITEMS[key],kName=gearName(key,kw.blessed,kw.quality);
+   const li=element('li'),optBtn=element('button');optBtn.type='button';optBtn.className='mf-bench-picker-item';
+   optBtn.setAttribute('role','option');optBtn.setAttribute('aria-selected',String(key===id));optBtn.dataset.item=key;
+   const check=element('span',key===id?'✓':'');check.className='mf-bench-picker-check';check.setAttribute('aria-hidden','true');
+   const optIcon=townItemIcon(doc,key);if(kw.quality)optIcon.dataset.quality=kw.quality;
+   const optLabel=element('span');optLabel.className='mf-bench-picker-label';
+   const optTitle=element('strong',kName+(kw.level?' +'+kw.level:''));if(kw.quality){optTitle.className='mf-craft-name';optTitle.dataset.quality=kw.quality;}
+   const optMeta=element('small',(ki.slot==='sword'?t('shop.attack',{n:kw.attack}):t('shop.defense',{n:kw.defense}))+' · '+t('char.durability',{hp:kw.hp,max:kw.max}));
+   optLabel.append(optTitle,optMeta);optBtn.append(check,optIcon,optLabel);
+   optBtn.onclick=()=>{smithTarget=key;render();};
+   li.append(optBtn);pickerMenu.append(li);
+  }
+  pickerBtn.onclick=()=>{const open=pickerMenu.hidden;pickerMenu.hidden=!open;pickerBtn.setAttribute('aria-expanded',String(open));};
+  picker.append(select,pickerBtn,pickerMenu);scroll.append(picker);
   const box=row(scroll,name+' +'+w.level,(item.slot==='sword'?t('shop.attack',{n:w.attack}):t('shop.defense',{n:w.defense}))+' · '+t('char.durability',{hp:w.hp,max:w.max}),id);
   box.querySelector('small').after(forgeHistory(doc,w.level,state.condition[id]?.grades));
   const cost=economy.repairCost(id);
@@ -421,19 +449,23 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
  // Making a piece at the bench: the same anvil, ring and hammer as the temper, five strikes, no cost until
  // the last. Its quality comes from the strikes (craftQuality) and goes into its name and its icon's frame.
  function craftCard(id){
-  const item=TOWN_ITEMS[id],recipe=RECIPES[current][id],card=element('div'),text=element('div'),list=element('ol');
+  const item=TOWN_ITEMS[id],recipe=RECIPES[current][id],card=element('div'),text=element('div'),stats=element('dl'),list=element('ol');
   card.className='mf-forge-item mf-equipment-card';const icon=townItemIcon(doc,id);icon.classList.add('mf-forge-icon');
+  const pair=(label,value)=>{const row=element('div');row.append(element('dt',label),element('dd',value));stats.append(row);};
+  if(item.attack)pair(t('char.attack'),'+'+item.attack);
+  if(item.defense)pair(t('char.defense'),'+'+item.defense);
+  pair('G',price(recipe.gold));
   const need=Object.entries(recipe.inputs).map(([key,n])=>itemName(key)+' '+(economy.state.bag[key]??0)+'/'+n).join(' · ');
-  text.append(element('strong',itemName(id)),element('small',(item.attack?t('shop.attack',{n:item.attack}):t('shop.defense',{n:item.defense}))+' · '+price(recipe.gold)),element('small',need));
+  const mats=element('small',need);mats.className='mf-craft-materials';
   list.className='mf-craft-qualities';
   for(const q of QUALITY){
    const line=element('li'),bonus=item.slot==='sword'?q.attack:q.defense;line.dataset.quality=q.key;
    line.append(element('b',qualityWord(q.key,item.slot)),element('span',bonus?((bonus>0?'+':'')+bonus):'±0'));list.append(line);
   }
-  text.append(list);card.append(icon,text);return card;
+  text.append(element('strong',itemName(id)),stats,mats,list);card.append(icon,text);return card;
  }
  function beginCraft(id){
-  stop();endForge();rows=[];dialog.replaceChildren();dialog.classList.add('is-bench');receipt.textContent='';
+  stop();endForge();rows=[];dialog.replaceChildren();dialog.style.height='';dialog.dataset.mode='bench';dialog.classList.add('is-bench');receipt.textContent='';
   const head=element('header');
   head.append(element('h2',t('craft.title',{name:itemName(id)})));addButton(head,t('panel.back'),render);dialog.append(head);
   const area=element('section');area.className='mf-bench is-flat is-craft';area.tabIndex=0;area.setAttribute('aria-label',t('forge.tap'));
@@ -485,7 +517,7 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
  }
  function beginForge(id){
   if(!economy.canForge(id))return;
-  stop();endForge();rows=[];dialog.replaceChildren();dialog.classList.add('is-bench');receipt.textContent='';
+  stop();endForge();rows=[];dialog.replaceChildren();dialog.style.height='';dialog.dataset.mode='bench';dialog.classList.add('is-bench');receipt.textContent='';
   const w=economy.gear(id),level=w.level,head=element('header');
   head.append(element('h2',t('shop.temperTitle',{name:gearName(id,w.blessed,w.quality)})));addButton(head,t('panel.back'),render);dialog.append(head);
   const area=element('section');area.className='mf-bench is-flat';area.tabIndex=0;area.setAttribute('aria-label',t('forge.tap'));

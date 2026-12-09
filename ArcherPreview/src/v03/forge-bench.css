@@ -6,24 +6,29 @@ html:has(#app[data-forge-bench]) .v03-hud{visibility:hidden}
 #app[data-forge-bench]:not([data-forge-drawn]) #viewport,#app[data-forge-stale] #viewport{visibility:hidden}
 .mf-town-shop.is-bench{
   --bench-yellow:#ffd23a;--bench-green:#4fc256;--bench-grey:#9b9b9b;--bench-black:#000;--bench-panel:#120c08d9;
-  position:fixed;inset:0;box-sizing:border-box;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;
+  position:fixed;inset:0;box-sizing:border-box;width:100vw;height:100dvh;height:var(--v03-vh,100dvh);max-width:none;max-height:none;margin:0;padding:0;
   border:0;border-radius:0;overflow:hidden;color:var(--mf-text-2);font-family:var(--v03-font);
   background:radial-gradient(ellipse at 50% 64%,#6a3414 0,#2a160b 46%,#0c0705 100%);
 }
-.mf-town-shop.is-bench[open]{display:grid;grid-template-rows:auto minmax(0,1fr)}
+.mf-town-shop.is-bench[open]{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
 .mf-town-shop.is-bench::backdrop{background:#0c0705}
 .mf-town-shop.is-bench.is-3d{background:radial-gradient(ellipse at 50% 60%,transparent 40%,#0c070599 100%)}
 .mf-town-shop.is-bench.is-3d::backdrop{background:transparent}
-.mf-town-shop.is-bench>header{position:relative;z-index:3;display:flex;align-items:center;gap:.8rem;padding:.35rem .8rem;
-  background:linear-gradient(#0c0705f0,#0c070500)}
+.mf-town-shop.is-bench>header{position:relative;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:.8rem;
+  padding:.35rem max(.8rem,env(safe-area-inset-right)) .35rem max(.8rem,env(safe-area-inset-left));
+  border-bottom:1px solid #ae925938;background:linear-gradient(#0c0705f0,#0c070560)}
 .mf-town-shop.is-bench>header h2{flex:1 1 auto;min-width:0;margin:0;color:var(--mf-gold-hi);font-size:1.15rem;font-weight:400;text-shadow:0 1px 2px #000}
 .mf-town-shop.is-bench button{min-height:44px;padding:.35rem 1rem;border:1px solid var(--mf-line-mid);border-radius:var(--mf-radius);
   color:#fff3d8;background:var(--mf-panel-raised);font:inherit;cursor:pointer;white-space:normal;max-width:100%}
 .mf-town-shop.is-bench button:disabled{opacity:var(--mf-disabled)}
 .mf-town-shop.is-bench button:focus-visible{outline:2px solid var(--mf-focus);outline-offset:2px}
-.mf-bench{position:relative;display:grid;min-height:0;box-sizing:border-box;padding:.3rem .8rem .8rem;gap:.6rem;outline:none;
+.mf-bench{position:relative;display:grid;min-height:0;box-sizing:border-box;
+  padding:.35rem max(.8rem,env(safe-area-inset-right)) max(.8rem,env(safe-area-inset-bottom)) max(.8rem,env(safe-area-inset-left));gap:.6rem;outline:none;
   grid-template-columns:minmax(13rem,18rem) minmax(0,1fr) minmax(11rem,15rem);grid-template-rows:minmax(0,1fr) auto;
   grid-template-areas:"side focus legend" "side foot legend";touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.mf-bench.is-craft{grid-template-columns:minmax(14rem,19rem) minmax(0,1fr);grid-template-areas:"side focus" "side foot"}
+.mf-bench.is-craft .mf-forge-item{align-self:start;max-height:100%;overflow-y:auto}
+.mf-bench .mf-craft-materials{margin:.28rem 0 0;padding:.28rem 0;border-top:1px solid #ffffff1c;border-bottom:1px solid #ffffff1c;color:#e7d9bc;font-size:.82rem;line-height:1.35}
 .mf-bench-side{display:contents}
 .mf-bench .mf-forge-item{grid-area:side;align-self:start;position:relative;z-index:2;padding:.6rem .7rem;border:1px solid var(--mf-line-soft);
   border-radius:var(--mf-radius-lg);background:var(--bench-panel)}
@@ -71,6 +76,7 @@ html:has(#app[data-forge-bench]) .v03-hud{visibility:hidden}
 .mf-forge-ring{stroke:#000;stroke-width:6px}
 .mf-bench.is-struck .mf-forge-ring{stroke-width:8px}
 .mf-bench.is-struck .mf-forge-guide{opacity:.35}
+.mf-bench.is-struck .mf-forge-aim{opacity:.18;transition:opacity .2s ease}
 /* Result. */
 .mf-bench-result{grid-area:focus;align-self:end;justify-self:center;position:relative;z-index:3;display:grid;justify-items:center;gap:.35rem;
   box-sizing:border-box;width:min(100%,26rem);padding:.7rem 1rem .8rem;text-align:center;border:1px solid var(--mf-line-mid);
@@ -120,20 +126,25 @@ html[data-mf-motion] .mf-bench-burst[data-grade=failed] .mf-bench-crack{opacity:
 html[data-mf-motion] .mf-bench-result,html[data-mf-motion] .mf-bench .mf-forge-rings{animation:none}
 /* Short landscape screens (phones): the card and the grades share the left column. */
 @media (max-height:500px) and (orientation:landscape){
-  .mf-town-shop.is-bench>header{padding:.15rem .6rem}
+  .mf-town-shop.is-bench>header{padding:.2rem max(.7rem,env(safe-area-inset-right)) .2rem max(.7rem,env(safe-area-inset-left))}
   .mf-town-shop.is-bench>header h2{font-size:1rem}
-  .mf-bench{grid-template-columns:minmax(12rem,16.5rem) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;
-    grid-template-areas:"side focus" "legend focus" "legend foot";padding:.15rem .6rem .45rem;gap:.35rem .6rem}
-  .mf-bench .mf-forge-item{padding:.35rem .5rem}.mf-bench .mf-forge-icon{width:2.6rem}
-  .mf-bench .mf-forge-item dl{font-size:.82rem}.mf-bench .mf-forge-item>div>small{display:none}
+  .mf-bench{grid-template-columns:minmax(12.5rem,17rem) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;
+    grid-template-areas:"side focus" "legend focus" "legend foot";
+    padding:.2rem max(.7rem,env(safe-area-inset-right)) max(.45rem,env(safe-area-inset-bottom)) max(.7rem,env(safe-area-inset-left));gap:.35rem .6rem}
+  .mf-bench.is-craft{grid-template-columns:minmax(13.5rem,17.5rem) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;
+    grid-template-areas:"side focus" "side foot"}
+  .mf-bench .mf-forge-item{padding:.42rem .55rem}.mf-bench .mf-forge-icon{width:2.6rem}
+  .mf-bench .mf-forge-item dl{font-size:.82rem}.mf-bench:not(.is-craft) .mf-forge-item>div>small{display:none}
+  .mf-bench.is-craft .mf-forge-item{align-self:stretch;overflow-y:auto}
+  .mf-bench.is-craft .mf-craft-materials{font-size:12.5px}
   .mf-bench-legend{align-self:stretch;overflow:auto;padding:.3rem .45rem;gap:.15rem}
   .mf-bench-legend li{grid-template-columns:.9rem auto minmax(0,1fr);column-gap:.35rem;font-size:.8rem}
   .mf-bench-legend i{grid-row:span 2;width:.9rem;height:.9rem;border-width:2px}
   .mf-bench-legend small{grid-column:2/4}
   /* After the strike the result takes the left column, so the bench stays in view. */
   .mf-bench.is-struck .mf-forge-item,.mf-bench.is-struck .mf-bench-legend{display:none}
-  .mf-bench-result{grid-area:1/1/-1/2;align-self:center;justify-self:stretch;width:auto;padding:.4rem .6rem .5rem;gap:.2rem}
-  .mf-bench-result>strong{font-size:clamp(1.6rem,9vmin,2.4rem)}
+  .mf-bench-result{grid-area:1/1/-1/2;align-self:center;justify-self:stretch;width:auto;padding:.45rem .65rem .55rem;gap:.25rem}
+  .mf-bench-result>strong{font-size:clamp(1.45rem,7.5vmin,2.2rem)}
   .mf-bench-change{font-size:.88rem}.mf-bench-change dd b{font-size:1.1rem}
   .mf-bench-saved{display:none}
 }

@@ -29,7 +29,8 @@ test('the village smith requests one colour atlas and prefetch never pulls the u
   for(const [caps,ready,expected] of [
     [{maxTextureSize:4096,astc:true},true,SMITH_COLOR_KTX2],
     [{maxTextureSize:8192,bptc:true},true,SMITH_COLOR_KTX2],
-    [{maxTextureSize:2048,astc:true},true,SMITH_COLOR_JPG],
+    [{maxTextureSize:2048,astc:true},true,SMITH_COLOR_KTX2],
+    [{maxTextureSize:1024,astc:true},true,SMITH_COLOR_JPG],
     [{maxTextureSize:4096,etc2:true},true,SMITH_COLOR_JPG],
     [{maxTextureSize:4096,astc:true},false,SMITH_COLOR_JPG],
   ]){
@@ -42,7 +43,7 @@ test('the village smith requests one colour atlas and prefetch never pulls the u
   }
 });
 
-test('published 4K smith colour transcodes with the shipped ASTC-only and BC7-only WASM paths',async()=>{
+test('published 2K smith colour transcodes with the shipped ASTC-only and BC7-only WASM paths',async()=>{
   const urls=json('ktx2-decoder.json').urls;
   const context={console,WebAssembly,Uint8Array,ArrayBuffer,TextDecoder,URL,Promise,Response,
     fetch:async path=>new Response(read(path),{headers:{'Content-Type':'application/wasm'}})};
@@ -58,7 +59,7 @@ test('published 4K smith colour transcodes with the shipped ASTC-only and BC7-on
     const result=await new sdk.KTX2Decoder().decode(encoded,caps,{});
     assert.equal(result.errors,undefined);assert.equal(result.transcodedFormat,format);
     assert.equal(result.isInGammaSpace,true);assert.equal(result.hasAlpha,false);
-    assert.equal(result.width,4096);assert.equal(result.height,4096);assert.equal(result.mipmaps.length,13);
-    assert.equal(result.mipmaps.reduce((total,mip)=>total+mip.data.byteLength,0),22369648);
+    assert.equal(result.width,2048);assert.equal(result.height,2048);assert.equal(result.mipmaps.length,12);
+    assert.equal(result.mipmaps.reduce((total,mip)=>total+mip.data.byteLength,0),5592432);
   }
 });

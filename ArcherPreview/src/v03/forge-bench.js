@@ -28,10 +28,10 @@ export const FORGE_LAYER=0x10000000;
 // arm: elbow to grip (m); length: a piece's long side. In the game's own proportions (2026-12-02, user: the
 // hands were too big for the sword; measured on the warrior: elbow to grip 0.31, field sword 0.74, shield 0.70,
 // where the bench had 0.38, 0.64 and 0.42). The anvil and hammer models are in the same units.
-export const FORGE_VIEW=Object.freeze({look:50,halfX:.6,halfY:.38,distance:6,arm:.31,
+export const FORGE_VIEW=Object.freeze({look:48,halfX:.68,halfY:.43,distance:6,arm:.31,
  length:Object.freeze({sword:.74,shield:.7,armor:.46}),
  // A blade lies toward the grip so the hammer lands mid-blade and the tip stays in view (browser check, 0.74 m sword).
- shift:Object.freeze({sword:-.08}),
+ shift:Object.freeze({sword:-.05}),
  // Hammer: elbow direction from the strike point, raised and struck angles (radians). The rig's +z
  // points toward the eye (the game scene is right-handed): the elbow is on the player's side of the
  // anvil (2026-11-30, user: the hammer came from the smith's side, across the anvil).
