@@ -2,6 +2,7 @@ import {Quaternion,Vector3} from '@babylonjs/core';
 import {orderPoseNodes,refreshPoseMatrices} from './pose-matrices.js';
 import {haloSpeedAt,windAt,shotWeight,smooth01,mourningMotionWeights,deathHaloSpeedAt,deathHaloAdvance,MOURNING_DEATH_SECONDS,MOURNING_DEATH_BLEND_SECONDS} from './mourning-motion-v2.js';
 import {applyMourningDeathKneeTracks} from './mourning-death-knee.js';
+import {MOURNING_WALK_RATE} from './elena-spec.js';
 
 const clamp=v=>Math.max(0,Math.min(1,v)),smooth=v=>v*v*(3-2*v),TAU=Math.PI*2;
 const REACH=[[0,0],[.25,.08],[.72,.48],[1.18,1],[1.82,1],[2.08,.97],[2.60,.42],[3,0]];
@@ -63,7 +64,7 @@ function applyWeighted(channel,times,weights,hair=false){
 /** r9 playback: independent living actions and a real-time, once-only death. */
 export class MourningElenaAnimator {
   constructor(asset,config,actor){
-    this.asset=asset;this.config=config;this.actor=actor;this.current='idle';this.castTime=0;this.walkTime=0;this.hairTime=0;this.breathClock=0;this.haloTime=0;this.gaitBlend=0;this.gaitRate=2;this.accumulator=0;this.sampleInterval=0;this.samples=0;
+    this.asset=asset;this.config=config;this.actor=actor;this.current='idle';this.castTime=0;this.walkTime=0;this.hairTime=0;this.idleTime=0;this.hitTime=0;this.breathClock=0;this.haloTime=0;this.haloSpeed=1;this.gaitBlend=0;this.gaitRate=MOURNING_WALK_RATE;this.accumulator=0;this.sampleInterval=0;this.samples=0;
     this.deathDuration=MOURNING_DEATH_SECONDS;this.durations={idle:6,walk:2.4,cast:3,cast_slam:3,cast_alternate:3,hit:1.3,dead:this.deathDuration};this.gaitSeconds=config.gaitSeconds??2.4;
     for(const group of asset.animationGroups)group.stop();
     const group=n=>{const g=asset.animationGroups.find(g=>g.name===n);if(!g)throw new Error('마녀 동작 누락: '+n);return g;};
@@ -118,7 +119,7 @@ export class MourningElenaAnimator {
     this.reset();
   }
   reset(){
-    Object.assign(this,{current:'idle',castVariant:'cast',castTime:0,walkTime:0,hairTime:0,idleTime:0,hitTime:0,breathClock:0,haloTime:0,haloSpeed:1,gaitBlend:0,gaitRate:this.config.motion?.defaultGaitRate??2,accumulator:0,staggerRemaining:0,hitActive:false,hitReleaseWeight:0,hitReleaseTime:0,interruptCastWeight:0,interruptHaloSpeed:1,hitPulseTime:HIT_PULSE_SECONDS,hitPulseWeight:0,hitPulseCount:0,knockbackTime:.7,clothInitialized:false,disposed:false,actionId:null,deathTime:0,deathWeight:0,deathStarted:false});
+    Object.assign(this,{current:'idle',castVariant:'cast',castTime:0,walkTime:0,hairTime:0,idleTime:0,hitTime:0,breathClock:0,haloTime:0,haloSpeed:1,gaitBlend:0,gaitRate:this.config.motion?.defaultGaitRate??MOURNING_WALK_RATE,accumulator:0,staggerRemaining:0,hitActive:false,hitReleaseWeight:0,hitReleaseTime:0,interruptCastWeight:0,interruptHaloSpeed:1,hitPulseTime:HIT_PULSE_SECONDS,hitPulseWeight:0,hitPulseCount:0,knockbackTime:.7,clothInitialized:false,disposed:false,actionId:null,deathTime:0,deathWeight:0,deathStarted:false});
     for(const c of this.fixed)c.target[c.property].copyFrom(c.track.keys[0].value);
     this.sample(0);return this;
   }

@@ -48,11 +48,13 @@ const SAINT_CAST_CLIPS=Object.freeze({
 });
 export const DEATH_RAY_INTERVAL=.48;
 export function spellImpact(spec,duration){return Math.min(Math.max(1,duration*spec.impact),duration-.25);}
-export const MOURNING_CAST_RATE=1.6;
+export const SAINT_CAST_RATE=1.4;
+export const MOURNING_CAST_RATE=1.4;
+export const MOURNING_WALK_RATE=1.4;
 // Give the enlarged floor patterns a readable lead-in, then play the authored
-// cast at the requested 1.6x speed. Release still matches its 1.65 s pose.
+// cast at the requested 1.4x speed. Release still matches its 1.65 s pose.
 export const MOURNING_CAST_LEAD_IN=.65;
-export const MOURNING_MOVEMENT=Object.freeze({walkSpeed:1.05,skitterSpeed:3.6,chargeSpeed:5.4,chargeWarning:.9,chargeDamage:42,gaitCap:8});
+export const MOURNING_MOVEMENT=Object.freeze({walkSpeed:+(.3368*MOURNING_SIZE_SCALE*MOURNING_WALK_RATE).toFixed(3),skitterSpeed:3.6,chargeSpeed:5.4,chargeWarning:.9,chargeDamage:42,gaitCap:8});
 const MOURNING_MOVE_ORDER=['walk','skitter','walk','charge'];
 
 export class ElenaBrain {
@@ -130,7 +132,7 @@ export class ElenaBrain {
   cancelCast(){if(this.mode!=='attack')return false;this.start(this.idle,'idle');this.wait=1.2;return true;}
   cancelMovement(){if(!this.repositioning)return false;this.start(this.idle,'idle');this.repositionRemaining=0;this.moveKind=null;return true;}
   get defense(){return null;}
-  get attackPlaybackRate(){return (this.mourning?MOURNING_CAST_RATE:1)*(this.castSpeed??1);}
+  get attackPlaybackRate(){return (this.mourning?MOURNING_CAST_RATE:SAINT_CAST_RATE)*(this.castSpeed??1);}
   get castWarningDuration(){return (this.mourning?MOURNING_CAST_LEAD_IN:0)+spellImpact(this.spell,this.durations[this.state])/this.attackPlaybackRate;}
   get castWarningElapsed(){return (this.mourning?MOURNING_CAST_LEAD_IN-this.castLeadInRemaining:0)+this.time/this.attackPlaybackRate;}
   get label(){return this.mode==='attack'?this.spell?.label:this.repositioning?(this.mourning?this.moveKind==='charge'?(this.time<MOURNING_MOVEMENT.chargeWarning?'돌진 예고':'비탄의 돌진'):this.moveKind==='skitter'?'급속 횡이동':'끊임없는 배회':'자리 바꾸기'):({idle:'경계',move:'접근',down:'쓰러짐',recover:'일어나기',dead:this.mourning?'비탄의 끝':'광폭화'})[this.mode]??'경계';}
@@ -182,7 +184,7 @@ export class ElenaBrain {
     if(this.mourning){if(this.ringDue)this.cast('ring');else this.reposition();return {events,speed:0};}
     this.wait-=dt;
     if(distance<=10&&this.wait<=0){this.cast();return {events,speed:0};}
-    if(distance>5){const state=this.mourning?'walk':distance>7?'Running':'Walking';if(this.state!==state)this.start(state,'move');return {events,speed:this.mourning?.673:distance>7?2.1:1.1};}
+    if(distance>5){const state=this.mourning?'walk':distance>7?'Running':'Walking';if(this.state!==state)this.start(state,'move');return {events,speed:this.mourning?MOURNING_MOVEMENT.walkSpeed:distance>7?2.1:1.1};}
     if(this.mode!=='idle')this.start(this.idle,'idle');
     return {events,speed:0};
   }

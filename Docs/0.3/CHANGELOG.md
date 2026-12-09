@@ -1,5 +1,10 @@
 # 0.3 변경 기록
 
+## 2026-12-09 19시 49분 · 타락한 성녀 영창(영창1·2 포함) & 비탄의 마녀 보행·마법 시전 기본 속도 `1.4×` 통일 (`elena-spec.js`, `mourning-elena-animation.js`, `elena-encounter.js`) (Neon)
+- **타락한 성녀 · 엘레나 영창 기본 `1.4×`(`src/elena-spec.js`)**: `SAINT_CAST_RATE = 1.4`를 신설해 `ElenaBrain.attackPlaybackRate` 기본값을 `1.0× → 1.4×`로 상향(영창 1 `mage_soell_cast_2` · 영창 2 `mage_soell_cast_6` 포함 1페이즈 영창 전체 및 마법진 예고·발사 타이밍 1:1 동기화).
+- **비탄의 마녀 · 엘레나 보행·마법 시전 기본 `1.4×`(`src/elena-spec.js`, `src/mourning-elena-animation.js`, `src/elena-encounter.js`)**: `MOURNING_CAST_RATE`를 `1.6 → 1.4`로 조정하고 `MOURNING_WALK_RATE = 1.4` 신설(`MOURNING_MOVEMENT.walkSpeed = 0.786` = 원본 1.4× 보행 클립과 발 미끄러짐 없는 1:1 보속, 접근 보행·`defaultGaitRate`·리뷰 보행 모두 `1.4×` 통일; 특수 `skitter`/`charge` 유지).
+- **검증**: `elena-size`·`elena-attack-policy`·`boss-pattern-settings`·`boss-pattern-integration`·`elena-reposition`·`mourning-locomotion`·`v03-elena-fight`·`v03-elena-chapter-magic`·`mourning-r9-animation`·`mourning-variants`·`elena` 전수 PASS 및 0.3 빌드 확인. (실기기 동굴 보스전 체감은 배포 후 검수 대상.)
+
 ## 2026-12-09 19시 42분 · S23 8차 실기기 검수 수정: 선택 의뢰 팁 상단 이동 + 0.3 그림자 매 프레임 기본값 ON & 보고서 (Neon)
 - **선택 의뢰 팁 카드 겹침 해소(`src/v03/v03.css`)**: 모바일 터치(`pointer:coarse`) `.v03-tip`을 `top: +48px`에서 `top: calc(max(6px, env(safe-area-inset-top)) + 14px)`(패딩 축소 포함)로 38px 상향해 좌측 `.v03-quest`(`top: 88px`) 상단 문구와 겹치지 않도록 수정.
 - **0.3 그림자 매 프레임 갱신 기본값 ON(`src/quality-restore-settings.js`, `tests/quality-restore-settings.test.js`)**: S23 대평원 실측 벤치마크(`60.0 vs 60.1 FPS`, 그림자 전체 비용 `0.1 ms`)와 실주행 Lv 4 `shadowRefresh: 3`(20 Hz) 버벅임 확인에 따라 `QUALITY_RESTORE_V03`를 `moonforest-quality-restore-v3` 키와 `steadyShadows: true` 기본값으로 전환(기존 저장 기기 자동 상향, 설정창 토글 유지).

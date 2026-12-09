@@ -1,6 +1,6 @@
 import {Vector3} from '@babylonjs/core';
 import {BossEncounter} from './boss-encounter.js';
-import {DEATH_RAY_INTERVAL,ElenaBrain,ELENA_HOME,ELENA_SIZE,ELENA_SPELLS,MOURNING_MOVEMENT,MOURNING_SIZE,MOURNING_SIZE_SCALE} from './elena-spec.js';
+import {DEATH_RAY_INTERVAL,ElenaBrain,ELENA_HOME,ELENA_SIZE,ELENA_SPELLS,MOURNING_MOVEMENT,MOURNING_SIZE,MOURNING_SIZE_SCALE,MOURNING_WALK_RATE} from './elena-spec.js';
 import {createElenaContact} from './elena-style.js';
 import {GroundSpellTelegraph,spellContains} from './elena-ground-magic.js';
 import {shieldIntercepts} from './player-strikes.js';
@@ -199,7 +199,7 @@ export class ElenaEncounter extends BossEncounter {
       const state=moving?this.brain.walk:this.brain.idle;if(this.brain.state!==state)this.brain.start(state,moving?'move':'idle');
       if(moving){const before=this.actor.position.clone(),speed=(this.phase===2?.673:1.1)*(movement.run?1.5:1);this.actor.position.x+=movement.x*speed*dt;this.actor.position.z+=movement.z*speed*dt;this.actor.rotation.y=Math.atan2(movement.x,movement.z);this.movementNavigation?.constrain(this.actor.position,before,this.radius,ENEMY_ARENA_RADIUS);this.world.terrain?.place(this.actor.position);}
     }
-    this.animator.gaitRate=(movement.run?3:2)/(this.phase===2?MOURNING_SIZE_SCALE:1);
+    this.animator.gaitRate=this.phase===2?(movement.run?3/MOURNING_SIZE_SCALE:MOURNING_WALK_RATE):(movement.run?3:2);
     this.animator.transition(this.brain.state,{clipTime:this.brain.time,castVariant:this.brain.spell?.motion,actionId:this.brain.serial,loop:moving,staggerRemaining:this.brain.stagger});this.animator.update(dt);this.ring.isVisible=false;
   }
   // Phase one falls only to rise as the mourning witch (MourningElenaEncounter, phase 2): its fall is not the fight's end.

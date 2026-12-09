@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Vector3} from '@babylonjs/core';
-import {MOURNING_SIZE,MOURNING_SIZE_SCALE,MOURNING_SPELLS,MOURNING_MOVEMENT,MOURNING_CAST_RATE,ELENA_HOME,spellImpact} from '../src/elena-spec.js';
+import {MOURNING_SIZE,MOURNING_SIZE_SCALE,MOURNING_SPELLS,MOURNING_MOVEMENT,SAINT_CAST_RATE,MOURNING_CAST_RATE,MOURNING_WALK_RATE,ELENA_HOME,spellImpact} from '../src/elena-spec.js';
 import {makeSpellPlan,buildGroundSpellGeometry,spellContains,ELENA_GROUND_MAX_RANGE} from '../src/elena-ground-magic.js';
 import {chooseElenaReposition,chooseElenaCharge} from '../src/elena-reposition.js';
 import {chargeTouchesPlayer} from '../src/elena-charge.js';
@@ -24,7 +24,7 @@ test('larger spells enlarge their actual floor shapes within the existing room l
     if(spell.pattern==='cluster')assert.ok(plan.shapes[0].radius>3);
   }
   assert.ok(vertices<7000,'larger floor warnings stay bounded');
-  near(MOURNING_MOVEMENT.walkSpeed,1.05);near(MOURNING_MOVEMENT.chargeSpeed,5.4);near(MOURNING_CAST_RATE,1.6);
+  near(MOURNING_MOVEMENT.walkSpeed,.786);near(MOURNING_MOVEMENT.chargeSpeed,5.4);near(SAINT_CAST_RATE,1.4);near(MOURNING_CAST_RATE,1.4);near(MOURNING_WALK_RATE,1.4);
 });
 
 test('enlarged charge width, visible endpoints and swept damage agree with an unchanged player radius',()=>{

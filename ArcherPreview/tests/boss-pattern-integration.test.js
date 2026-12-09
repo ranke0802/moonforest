@@ -10,7 +10,7 @@ import {instantiateBossModel} from '../src/boss-models.js';
 import {BossBattle} from '../src/boss-battle.js';
 import {BossBrain} from '../src/boss-spec.js';
 import {BossPatternSettings,normalizeBossPatterns} from '../src/boss-pattern-settings.js';
-import {ELENA_SPELLS,MOURNING_SPELLS,MOURNING_CAST_LEAD_IN,spellImpact} from '../src/elena-spec.js';
+import {ELENA_SPELLS,MOURNING_SPELLS,SAINT_CAST_RATE,MOURNING_CAST_RATE,MOURNING_CAST_LEAD_IN,spellImpact} from '../src/elena-spec.js';
 import {mourningMorphs} from '../src/mourning-elena-animation.js';
 import {spellContains} from '../src/elena-ground-magic.js';
 import {setWorldCharacter} from '../src/world-limits.js';
@@ -84,7 +84,7 @@ test('actual two-phase models keep floor warning, one damage release and source 
       encounter.brain.cancelCast();encounter.spell.reset();encounter.pendingEvents=[];battle.combat.reset();encounter.actor.position.set(29,6,-25.5);
       const settings=normalizeBossPatterns({[kind(phase)]:{custom:true,sequence:[id(phase,spec)],speed}});battle.setAttackSettings(settings);
       const selected=encounter.brain.cast();assert.equal(selected,spec);
-      const rate=(phase===2?1.6:1)*speed,impact=spellImpact(spec,encounter.brain.durations[spec.name]),warning=(phase===2?MOURNING_CAST_LEAD_IN:0)+impact/rate;
+      const rate=(phase===2?MOURNING_CAST_RATE:SAINT_CAST_RATE)*speed,impact=spellImpact(spec,encounter.brain.durations[spec.name]),warning=(phase===2?MOURNING_CAST_LEAD_IN:0)+impact/rate;
       near(encounter.brain.attackPlaybackRate,rate,'configured rate');near(encounter.brain.castWarningDuration,warning,'warning seconds');
       minWarning=Math.min(minWarning,warning);
       player.position.copyFrom(encounter.actor.position).addInPlaceFromFloats(0,0,phase===2&&spec.pattern==='ring'?7:4);player.rotation.y=Math.PI;
@@ -105,7 +105,7 @@ test('actual two-phase models keep floor warning, one damage release and source 
         if(!changed&&elapsed>=.2){changed=true;battle.setAttackSettings({...settings,[kind(phase)]:{...settings[kind(phase)],speed:2.5-speed}});}
       }
       assert.equal(releases,1);assert.ok(damageAt!==null);assert.ok(damageAt>=warning-1e-8&&damageAt-warning<=1/fps+1e-8);
-      maxDrift=Math.max(maxDrift,damageAt-warning);encounter.brain.cast();near(encounter.brain.attackPlaybackRate,(phase===2?1.6:1)*(2.5-speed),'next cast takes changed speed');cases++;
+      maxDrift=Math.max(maxDrift,damageAt-warning);encounter.brain.cast();near(encounter.brain.attackPlaybackRate,(phase===2?MOURNING_CAST_RATE:SAINT_CAST_RATE)*(2.5-speed),'next cast takes changed speed');cases++;
     }
   }
   assert.equal(cases,72);t.diagnostic(JSON.stringify({cases,sourceTransformChecks:channels,minWarningSeconds:minWarning,maxReleaseFrameQuantizationSeconds:maxDrift}));
@@ -118,13 +118,13 @@ test('saved settings and duplicate sequence progress survive other boss edits, m
   await battle.activateResident(player);const saint=battle.elenaPool[0];assert.equal(saint.brain.cast().name,'mage_soell_cast_3');
   prefs.set('bear',{custom:true,sequence:['Right_Jab_from_Guard'],speed:1.5});battle.setAttackSettings(prefs.value);
   assert.equal(saint.brain.cast().name,'mage_soell_cast_2','an unrelated boss edit preserves the cursor');
-  prefs.set('elena',{...prefs.value.elena,speed:1.7});battle.setAttackSettings(prefs.value);assert.equal(saint.brain.cast().name,'mage_soell_cast_3');near(saint.brain.attackPlaybackRate,1.7,'new speed');
+  prefs.set('elena',{...prefs.value.elena,speed:1.7});battle.setAttackSettings(prefs.value);assert.equal(saint.brain.cast().name,'mage_soell_cast_3');near(saint.brain.attackPlaybackRate,SAINT_CAST_RATE*1.7,'new speed');
   battle.hide();world.cave=false;assert.equal(await battle.activateResident(player),false);world.cave=true;await battle.activateResident(player);assert.equal(saint.brain.cast().name,'mage_soell_cast_3','sequence wraps after map return');
-  await battle.transformResident(player);const witch=battle.mourningPool[0];assert.equal(witch.brain.cast().pattern,'cross');near(witch.brain.attackPlaybackRate,3.2,'phase-two settings applied on transformation');
+  await battle.transformResident(player);const witch=battle.mourningPool[0];assert.equal(witch.brain.cast().pattern,'cross');near(witch.brain.attackPlaybackRate,MOURNING_CAST_RATE*2,'phase-two settings applied on transformation');
   prefs.set('mourning-elena',{...prefs.value['mourning-elena'],speed:.5});battle.setAttackSettings(prefs.value);battle.hide();world.cave=false;world.cave=true;await battle.activateResident(player);
-  assert.equal(witch.brain.cast().pattern,'fan');near(witch.brain.attackPlaybackRate,.8,'changed speed survives map return');
-  await battle.summonResident(player,2);assert.equal(witch.brain.cast().pattern,'cross','explicit summon starts the selected sequence anew');near(witch.brain.attackPlaybackRate,.8,'summon retains preferences');
-  battle.resetBattle();await battle.activateResident(player,{reset:true});assert.equal(saint.brain.cast().name,'mage_soell_cast_3');near(saint.brain.attackPlaybackRate,1.7,'restart retains preferences');
+  assert.equal(witch.brain.cast().pattern,'fan');near(witch.brain.attackPlaybackRate,MOURNING_CAST_RATE*.5,'changed speed survives map return');
+  await battle.summonResident(player,2);assert.equal(witch.brain.cast().pattern,'cross','explicit summon starts the selected sequence anew');near(witch.brain.attackPlaybackRate,MOURNING_CAST_RATE*.5,'summon retains preferences');
+  battle.resetBattle();await battle.activateResident(player,{reset:true});assert.equal(saint.brain.cast().name,'mage_soell_cast_3');near(saint.brain.attackPlaybackRate,SAINT_CAST_RATE*1.7,'restart retains preferences');
   assert.deepEqual(new BossPatternSettings(saved).value,prefs.value);assert.equal(f.elenaModels.instances,1);assert.equal(f.mourningModels.instances,1);
 });
 

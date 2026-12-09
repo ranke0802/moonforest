@@ -11,7 +11,7 @@ import {readRuntimeGltf} from './helpers/read-runtime-gltf.js';
 import {instantiateBossModel,BossModelLibrary} from '../src/boss-models.js';
 import {BossBattle} from '../src/boss-battle.js';
 import {MourningElenaAnimator} from '../src/mourning-elena-animation.js';
-import {MOURNING_SPELLS,MOURNING_SIZE,MOURNING_SIZE_SCALE,spellImpact} from '../src/elena-spec.js';
+import {MOURNING_SPELLS,MOURNING_SIZE,MOURNING_SIZE_SCALE,MOURNING_WALK_RATE,spellImpact} from '../src/elena-spec.js';
 import {createWitchCaveTerrain} from '../src/witch-cave-terrain.js';
 import {CaveNavigation} from '../src/witch-cave-navigation.js';
 import {caveObstacles} from '../src/witch-cave-layout.js';
@@ -219,7 +219,7 @@ test('phase-two variants keep valid hurt capsules and fixed warnings, and manual
     }
     assert.equal(releases,1);assert.equal(e.spell.fired,true);assert.ok(spellImpact(e.brain.spell,3)>=1);assert.equal(f.battle.playerHp,hitPoints,'review casts never damage the player');
     while(e.brain.mode==='attack')step(f);
-    assert.equal(e.animator.walkTime,0);const resumed=e.actor.position.clone();step(f);assert.equal(e.brain.state,'walk');near(e.animator.walkTime,2/(60*MOURNING_SIZE_SCALE));assert.ok(e.actor.position.x>resumed.x);
+    assert.equal(e.animator.walkTime,0);const resumed=e.actor.position.clone();step(f);assert.equal(e.brain.state,'walk');near(e.animator.walkTime,MOURNING_WALK_RATE/60);assert.ok(e.actor.position.x>resumed.x);
     stableCounts??=snapshot(f);assert.deepEqual(snapshot(f),stableCounts);
   }
   assert.deepEqual(seen,MOURNING_SPELLS.map(s=>s.pattern));assert.equal(f.mourningModels.instances,1);
