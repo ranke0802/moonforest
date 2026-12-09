@@ -190,7 +190,15 @@ test('craft bench clears shop mode/height, exposes stats+materials+qualities, an
   const pickerBtn=dialog.querySelector('.mf-bench-picker-btn');
   const pickerMenu=dialog.querySelector('.mf-bench-picker-menu');
   assert.ok(nativeSelect&&pickerBtn&&pickerMenu,'custom picker and synchronized native select exist');
+  assert.ok(dialog.querySelector('header .mf-shop-head-actions'),'back and close buttons grouped in header');
+  assert.ok(pickerBtn.querySelector('.mf-bench-badge'),'equipped badge rendered on picker');
   assert.equal(pickerMenu.hidden,true);
+  pickerBtn.click();assert.equal(pickerMenu.hidden,false);
+  // Escape closes the open picker first without closing the dialog.
+  const esc=Object.assign(new window.Event('keydown',{bubbles:true,cancelable:true}),{key:'Escape'});
+  pickerMenu.dispatchEvent(esc);
+  assert.equal(pickerMenu.hidden,true,'Escape closes picker menu');
+  assert.equal(dialog.open,true,'Escape leaves dialog open when picker was open');
   pickerBtn.click();assert.equal(pickerMenu.hidden,false);
   const opt=dialog.querySelector('.mf-bench-picker-item[data-item="oak-shield"]');assert.ok(opt);
   opt.click();

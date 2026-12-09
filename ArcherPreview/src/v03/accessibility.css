@@ -11,11 +11,12 @@
    Nested text is not zoomed again (the :not(… *) part), and zoom multiplies with
    the PC window zoom of the panel around it. Fixed-size cells (bag grid, icons,
    portraits, gauges) are left out. */
-html[data-mf-text] :is(.v03-menu,.v03-panel-box,.v03-hud,.v03-dialogue-box,.v03-confirm,.mf-character-menu,.mf-town-shop,#motion-speed-dialog,#help-dialog) :is(p,span,small,strong,b,em,label,summary,button,h1,h2,h3,h4,li,dt,dd,output,select,legend,th,td,a,cite):not(:is(p,span,small,strong,b,em,label,summary,button,h1,h2,h3,h4,li,dt,dd,output,select,legend,th,td,a,cite) *):not(.mf-a11y-fixed,.mf-a11y-fixed *,[aria-hidden="true"],svg *){zoom:var(--mf-text-scale,1)}
+html[data-mf-text] :is(.v03-menu,.v03-panel-box,.v03-hud,.v03-dialogue-box,.v03-confirm,.mf-character-menu,.mf-town-shop,#motion-speed-dialog,#help-dialog,#minimap-travel-dialog,.mf-pickup-notice,.v03-duel-hud,.v03-duel-result) :is(p,span,small,strong,b,em,label,summary,button,h1,h2,h3,h4,li,dt,dd,output,select,legend,th,td,a,cite):not(:is(p,span,small,strong,b,em,label,summary,button,h1,h2,h3,h4,li,dt,dd,output,select,legend,th,td,a,cite) *):not(.mf-a11y-fixed,.mf-a11y-fixed *,[aria-hidden="true"],svg *){zoom:var(--mf-text-scale,1)}
 /* The panels whose root is itself the text (menu entries are the root's children),
    and the dialogue line, which is aria-hidden (its words are read from a twin). */
 html[data-mf-text] :is(.v03-title-kicker,.v03-title-sub,.v03-veil-note,.v03-veil-memory,.v03-dialogue-text,#app>#toast,#app>.chapter-toast){zoom:var(--mf-text-scale,1)}
 html[data-mf-text] :is(.v03-dialogue-text,.v03-dialogue-choice,.v03-quest-objective,.v03-errand-step,.v03-tip-body,.v03-caption-text,.v03-menu-item){overflow-wrap:anywhere}
+html[data-mf-text] :is(.mf-shop-row strong,.mf-shop-row small,.mf-bench-picker-label>small,.v03-slot-title,.v03-slot-detail){white-space:normal}
 html[data-mf-text] .v03-dialogue-choices{flex-wrap:wrap}
 
 /* ----- Reduced motion: the device setting (prefers-reduced-motion, already in
@@ -35,6 +36,7 @@ html[data-mf-motion] .v03-opening-focus{display:none!important}
 html[data-mf-motion] .v03-wake-veil{animation:mf-soft-fade 1.6s ease-out both}
 @keyframes mf-soft-fade{from{opacity:1}to{opacity:0}}
 html[data-mf-motion] .v03-focus{display:none}
+html[data-mf-motion] .v03-cine-flash,html[data-mf-motion] .v03-cine-flash.is-shown{animation:none!important;opacity:0!important}
 /* Forge: no shaking gauge on a miss, no flying sparks; the grade text stays. Low HP: a steady red rim, no pulse. */
 html[data-mf-motion] .mf-forge[data-grade] .mf-forge-gauge{animation:none}
 html[data-mf-motion] .mf-forge-spark{display:none}

@@ -155,7 +155,7 @@ export function createCharacterMenu({root,read,equip,equipItem,registerItem,unre
       const option=make('option','',t('char.sort.'+value));option.value=value;option.selected=value===sort;sorter.append(option);
     }
     sorter.onchange=()=>{sort=sorter.value;show('Inventory');};tools.append(sorter);
-    const grid=make('div','mf-menu-grid');bag.append(tools,grid);
+    const grid=make('div','mf-menu-grid mf-a11y-fixed');bag.append(tools,grid);
     const list=bagContents(items,filter,sort,lang()),detail=make('section','mf-menu-card mf-menu-item');
     body.append(bag,detail);
     const nodes=new Map();
@@ -234,7 +234,7 @@ export function createCharacterMenu({root,read,equip,equipItem,registerItem,unre
     return node;
   }
   function branchIcon(branch){
-    const box=make('span','mf-skill-icon'),art=vector('svg',{viewBox:'0 0 24 24','aria-hidden':'true'});
+    const box=make('span','mf-skill-icon mf-a11y-fixed'),art=vector('svg',{viewBox:'0 0 24 24','aria-hidden':'true'});
     for(const d of BRANCH_ART[branch])art.append(vector('path',{d}));
     box.append(art);return box;
   }

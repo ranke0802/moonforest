@@ -276,7 +276,7 @@ export default {
    'quest-pages':{title:'Turning quests',keys:'Turn pages with ‹ › or [ ].',touch:'Swipe the quest panel left or right.',text:'The light leads to the quest shown.'},
    guide:{title:'Guiding light',keys:'The wisp flies ahead to your goal.',touch:'The wisp flies ahead to your goal.',text:'Lost? Follow the light.'},
    potion:{title:'Potions',keys:'Press 1–4 to use that slot’s potion.',touch:'Tap to use. Hold to choose a potion.',text:'Assign potions to slots in your bag.'},
-   boss:{title:'A great beast',keys:'Dodge (tap Shift) or guard (hold F).',touch:'Dodge, or hold the shield to guard.',text:'A big wind-up means a heavy blow. Dodge, then strike back.'},
+   boss:{title:'A great beast',keys:'Dodge (tap Shift) or guard (hold F).',touch:'Dodge, or hold the shield to guard.',text:'Big wind-up: dodge, then strike back.'},
    talk:{title:'Talk',keys:'Press E nearby to talk.',touch:'Get close and tap the button.',text:'You can’t talk in combat.'},
    sprint:{title:'Sprint',keys:'Hold Shift to run.',touch:'Hold the dodge button to run.',text:'Uses stamina. Follow the goal and map.'},
    stamina:{title:'Stamina',keys:'The yellow bar is stamina.',touch:'The yellow bar is stamina.',text:'Every action uses it. Stop to refill.'},

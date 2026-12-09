@@ -276,7 +276,7 @@ export default {
    'quest-pages':{title:'Lật nhiệm vụ',keys:'Lật bằng ‹ › hoặc phím [ ].',touch:'Vuốt khung nhiệm vụ sang trái hoặc phải.',text:'Ánh dẫn đường chỉ tới nhiệm vụ đang hiện.'},
    guide:{title:'Ánh sáng dẫn đường',keys:'Đốm sáng bay trước đến nơi cần đến.',touch:'Đốm sáng bay trước đến nơi cần đến.',text:'Lạc đường thì đi theo ánh sáng.'},
    potion:{title:'Thuốc',keys:'Nhấn 1–4 để dùng thuốc ở ô tương ứng.',touch:'Chạm để dùng. Nhấn giữ để chọn thuốc.',text:'Gán thuốc vào các ô trong túi đồ.'},
-   boss:{title:'Mãnh thú',keys:'Nhấn nhanh Shift để né hoặc giữ F để đỡ.',touch:'Né bằng giày hoặc giữ khiên để đỡ.',text:'Khi nó vung mạnh ra sau là đòn nặng sắp tới. Né rồi phản công.'},
+   boss:{title:'Mãnh thú',keys:'Nhấn nhanh Shift để né hoặc giữ F để đỡ.',touch:'Né bằng giày hoặc giữ khiên để đỡ.',text:'Nó vung mạnh là đòn nặng. Né rồi đánh.'},
    talk:{title:'Trò chuyện',keys:'Nhấn E khi ở gần để bắt chuyện.',touch:'Lại gần rồi chạm nút hiện ra.',text:'Không thể nói chuyện khi giao chiến.'},
    sprint:{title:'Chạy nhanh',keys:'Giữ Shift để chạy.',touch:'Giữ nút né để chạy.',text:'Tốn thể lực. Hãy theo mục tiêu và bản đồ.'},
    stamina:{title:'Thể lực',keys:'Thanh vàng dưới máu là thể lực.',touch:'Thanh vàng dưới máu là thể lực.',text:'Mọi hành động đều tốn, dừng lại sẽ hồi.'},

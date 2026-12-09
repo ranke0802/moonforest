@@ -60,10 +60,10 @@
 #app[data-raster-hud][data-hud-input=touch]{--hud-v1-attack:clamp(76px,calc(10vw / var(--v03-ui,1)),112px);--hud-v1-small:clamp(60px,calc(7.2vw / var(--v03-ui,1)),80px);--hud-v1-potion:clamp(60px,calc(6.4vw / var(--v03-ui,1)),72px)}
 #app[data-raster-hud][data-hud-input=touch] .keyboard-hint{display:none}
 #app[data-raster-hud][data-hud-input=touch] .action-controls[data-character] #attack-button,#app[data-raster-hud][data-hud-input=touch] .action-controls[data-character] #guard-button,#app[data-raster-hud][data-hud-input=touch] .action-controls[data-character] #dodge-button,#app[data-raster-hud][data-hud-input=touch] .action-controls[data-character] #potion-button{position:absolute;right:auto;bottom:auto;display:block;aspect-ratio:1;height:auto;transform:translate(-50%,-50%)!important}
-#app[data-raster-hud][data-hud-input=touch] .action-controls[data-character] #attack-button{left:89%;top:79%;width:var(--hud-v1-attack)}
-#app[data-raster-hud][data-hud-input=touch] .action-controls[data-character] #guard-button{left:80%;top:65%;width:var(--hud-v1-small)}
-#app[data-raster-hud][data-hud-input=touch] .action-controls[data-character] #dodge-button{left:79%;top:86%;width:var(--hud-v1-small)}
-#app[data-raster-hud][data-hud-input=touch] .action-controls[data-character] #potion-button{left:92%;top:60%;width:var(--hud-v1-potion)}
+#app[data-raster-hud][data-hud-input=touch] .action-controls[data-character] #attack-button{left:calc(89% - env(safe-area-inset-right) * .5);top:calc(79% - env(safe-area-inset-bottom) * .4);width:var(--hud-v1-attack)}
+#app[data-raster-hud][data-hud-input=touch] .action-controls[data-character] #guard-button{left:calc(80% - env(safe-area-inset-right) * .5);top:calc(64% - env(safe-area-inset-bottom) * .4);width:var(--hud-v1-small)}
+#app[data-raster-hud][data-hud-input=touch] .action-controls[data-character] #dodge-button{left:calc(78% - env(safe-area-inset-right) * .5);top:calc(86% - env(safe-area-inset-bottom) * .4);width:var(--hud-v1-small)}
+#app[data-raster-hud][data-hud-input=touch] .action-controls[data-character] #potion-button{left:calc(92% - env(safe-area-inset-right) * .5);top:calc(59% - env(safe-area-inset-bottom) * .4);width:var(--hud-v1-potion)}
 #app[data-raster-hud][data-hud-input=touch] .action-controls[data-character] [data-hud-sprite]>kbd,#app[data-raster-hud][data-hud-input=touch] #potion-status{display:none}
 #app[data-raster-hud][data-hud-input=touch] .chapter-context{right:30%;bottom:42%;max-width:150px}
 #app[data-raster-hud][data-hud-input=touch] .joystick-hint{left:7%;bottom:10%;transform:none;scale:1}
@@ -78,5 +78,5 @@
 @media(max-height:540px){
  #app[data-raster-hud]{--hud-v1-top:18px}
  #app[data-raster-hud] .chapter-stack{top:88px;width:230px}
- #app[data-raster-hud] #dot-minimap{top:64px;width:94px}
+ #app[data-raster-hud] #dot-minimap{top:calc(env(safe-area-inset-top) + 64px);width:94px}
 }

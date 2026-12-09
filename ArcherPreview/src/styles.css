@@ -123,7 +123,7 @@
 /* Gameplay keeps movement, combat actions and summons; options live in settings. */
 .right-tools.summon-tools{top:64px}
 .right-tools.summon-tools .boss-controls{position:static;width:100%;transform:none}
-.game-settings{width:min(480px,calc(100vw - 28px));font-size:12px;color-scheme:dark}
+.game-settings{width:min(480px,calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 28px));font-size:12px;color-scheme:dark}
 .game-settings>header{position:sticky;top:-20px;z-index:1;padding:10px 0;background:#131b2b}
 .game-settings [hidden]{display:none!important}
 .settings-sections{display:grid;gap:8px;margin:14px 0}
@@ -169,7 +169,7 @@
 .player-hud[data-low="true"] progress::-webkit-progress-value{background:#ed776b}
 .player-hud[data-low="true"] progress::-moz-progress-bar{background:#ed776b}
 @media(max-width:800px){.right-tools.summon-tools{top:57px}}
-@media(max-height:500px) and (orientation:landscape){.right-tools.summon-tools{top:47px}.game-settings{max-height:calc(100dvh - 20px)}.player-hud{width:90px;font-size:9px}}
+@media(max-height:500px) and (orientation:landscape){.right-tools.summon-tools{top:47px}.game-settings{max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 20px)}.player-hud{width:90px;font-size:9px}}
 @media(max-width:480px){.game-settings>header{top:-16px}}
 
 #stream-loading{position:absolute;left:16px;bottom:12px;z-index:5;padding:7px 10px;border-radius:6px;background:#08090dcc;color:#d2cfdb;font-size:10px;font-variant-numeric:tabular-nums;pointer-events:none}#stream-loading>div{height:2px;background:#33303d;margin-top:5px;min-width:130px}#stream-progress{display:block;height:100%;width:0;background:#b8a8db}

@@ -67,8 +67,16 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
  // The temper strikes on a tap or click anywhere on the dialog (its backdrop
  // included) or Space/Enter, never on its own buttons (2026-11-25, user).
  const outsideControls=target=>!target?.closest?.('button,select');
- dialog.addEventListener('pointerdown',event=>{if(forging&&!forging.struck&&outsideControls(event.target)){event.preventDefault?.();strike();}});
+ let closeOpenPicker=null;
+ dialog.addEventListener('pointerdown',event=>{
+  if(closeOpenPicker&&!event.target?.closest?.('.mf-bench-picker'))closeOpenPicker(false);
+  if(forging&&!forging.struck&&outsideControls(event.target)){event.preventDefault?.();strike();}
+ });
+ dialog.addEventListener('cancel',event=>{
+  if(closeOpenPicker){event.preventDefault();closeOpenPicker(true);}
+ });
  dialog.addEventListener('keydown',event=>{
+  if(closeOpenPicker&&event.key==='Escape'){event.preventDefault();event.stopPropagation();closeOpenPicker(true);return;}
   if(forging){
    if(forging.struck||event.repeat||(event.code!=='Space'&&event.code!=='Enter')||!outsideControls(event.target))return;
    event.preventDefault();strike();return;
@@ -154,12 +162,12 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   render();
  }
  const row=(parent,name,detail,id)=>{const line=element('div'),meta=element('span');meta.append(element('strong',name),element('small',detail));
-  if(id)line.append(townItemIcon(doc,id));
+  if(id){const ic=townItemIcon(doc,id);ic.classList.add('mf-a11y-fixed');line.append(ic);}
   line.className='mf-shop-row';line.append(meta);parent.append(line);return line;};
  // A list row with its price and a quantity stepper.
  function stepRow(parent,id,name,detail,cost){
   const line=row(parent,name,detail,id),index=rows.length,tag=element('b',cost),step=element('div'),count=element('output','0');
-  line.dataset.item=id;tag.className='mf-shop-price';step.className='mf-shop-step';
+  line.dataset.item=id;tag.className='mf-shop-price';step.className='mf-shop-step mf-a11y-fixed';
   const why=element('small','');why.className='mf-shop-why';why.hidden=true;line.lastElementChild.append(why);   // the name/detail column, after the icon
   line.tabIndex=-1;line.setAttribute('role','group');line.setAttribute('aria-label',name);
   line.addEventListener('focusin',()=>{if(cursor!==index)select(index);});
@@ -172,7 +180,7 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   less.setAttribute('aria-label',t('shop.less',{name}));more.setAttribute('aria-label',t('shop.more',{name}));
   line.append(tag,step);rows.push({id,line,less,more,count,why});
  }
- function header(title){
+ function header(title,backAction=null){
   const head=element('header');
   const purse=element('span'),gold=element('strong',price(economy.gold));purse.className='mf-shop-purse';purse.append(gold);head.append(element('h2',title),purse);
   // After a trade: the balance pops and the change floats up from it (transform/opacity only).
@@ -184,9 +192,15 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
    tag.addEventListener('animationend',()=>tag.remove(),{once:true});   // nothing stays behind once it has floated off
   }
   shownGold=economy.gold;
-  addButton(head,t('dialogue.close'),()=>dialog.close());dialog.append(head);
+  if(backAction){
+   const actions=element('div');actions.className='mf-shop-head-actions';
+   addButton(actions,t('panel.back'),backAction);addButton(actions,t('dialogue.close'),()=>dialog.close());
+   head.append(actions);
+  }else addButton(head,t('dialogue.close'),()=>dialog.close());
+  dialog.append(head);
  }
  function render(){
+  closeOpenPicker=null;
   const leaving=!!forging;stop();endForge();if(leaving)onPause();rows=[];dialog.classList.remove('is-forging');dialog.replaceChildren();dialog.setAttribute('aria-label',t('shop.aria'));dialog.dataset.mode=mode;
   const state=economy.state;
   if(mode==='forge'){renderBench(state);return;}
@@ -223,8 +237,7 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
  // The smith's repair (2026-12-08): every worn piece that is not at full durability, each with its cost,
  // and one button for all of them.
  function renderRepair(state){
-  header(t('shop.repairTitle'));
-  addButton(dialog.querySelector('header'),t('panel.back'),askSmith);
+  header(t('shop.repairTitle'),askSmith);
   const scroll=element('section');scroll.className='mf-shop-scroll';dialog.append(scroll,receipt);
   if(traded){receipt.classList.remove('is-done');if(!reducedMotion()){void receipt.offsetWidth;receipt.classList.add('is-done');}traded=null;}
   const pieces=Object.keys(state.bag).filter(id=>TOWN_ITEMS[id]?.slot&&!TOWN_ITEMS[id].chain&&economy.repairCost(id)>0);
@@ -246,8 +259,7 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
  }
  // The smith's bench: choose a piece, repair it, temper it.
  function renderBench(state){
-  header(t('shop.workbench'));
-  addButton(dialog.querySelector('header'),t('panel.back'),askSmith);
+  header(t('shop.workbench'),askSmith);
   const scroll=element('section');scroll.className='mf-shop-scroll';dialog.append(scroll,receipt);
   if(traded){receipt.classList.remove('is-done');if(!reducedMotion()){void receipt.offsetWidth;receipt.classList.add('is-done');}traded=null;}
   const id=smithTarget??state.equipped.sword,w=economy.gear(id),item=TOWN_ITEMS[id],name=gearName(id,w.blessed,w.quality);
@@ -260,26 +272,57 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   const picker=element('div');picker.className='mf-bench-picker';
   const pickerBtn=element('button');pickerBtn.type='button';pickerBtn.className='mf-bench-picker-btn';
   pickerBtn.setAttribute('aria-haspopup','listbox');pickerBtn.setAttribute('aria-expanded','false');pickerBtn.setAttribute('aria-label',t('shop.target'));
-  const curIcon=townItemIcon(doc,id);if(w.quality)curIcon.dataset.quality=w.quality;
+  const badgeText=(key,kw,ki)=>{
+   const badges=[];
+   if(state.equipped?.[ki.slot]===key)badges.push(t('char.equipped'));
+   if(kw.hp===0)badges.push(t('shop.broken'));
+   return badges;
+  };
+  const appendBadges=(parent,key,kw,ki)=>{
+   for(const label of badgeText(key,kw,ki)){
+    const b=element('em',label);b.className='mf-bench-badge'+(kw.hp===0&&label===t('shop.broken')?' is-broken':'');parent.append(b);
+   }
+  };
+  const curIcon=townItemIcon(doc,id);curIcon.classList.add('mf-a11y-fixed');if(w.quality)curIcon.dataset.quality=w.quality;
   const curLabel=element('span');curLabel.className='mf-bench-picker-label';
   const curTitle=element('strong',name+(w.level?' +'+w.level:''));if(w.quality){curTitle.className='mf-craft-name';curTitle.dataset.quality=w.quality;}
   const curMeta=element('small',(item.slot==='sword'?t('shop.attack',{n:w.attack}):t('shop.defense',{n:w.defense}))+' · '+t('char.durability',{hp:w.hp,max:w.max}));
-  curLabel.append(curTitle,curMeta);pickerBtn.append(curIcon,curLabel);
+  curLabel.append(curTitle,curMeta);appendBadges(curLabel,id,w,item);pickerBtn.append(curIcon,curLabel);
   const pickerMenu=element('ul');pickerMenu.className='mf-bench-picker-menu';pickerMenu.setAttribute('role','listbox');pickerMenu.hidden=true;
+  const optionButtons=[];
+  const setPickerOpen=(open,restoreFocus=false)=>{
+   pickerMenu.hidden=!open;pickerBtn.setAttribute('aria-expanded',String(open));
+   closeOpenPicker=open?(focusBack=>setPickerOpen(false,focusBack)):null;
+   if(open){const active=optionButtons.find(b=>b.getAttribute('aria-selected')==='true')??optionButtons[0];active?.focus?.({preventScroll:true});}
+   else if(restoreFocus)pickerBtn.focus?.({preventScroll:true});
+  };
   for(const key of ownedIds){
    const kw=economy.gear(key),ki=TOWN_ITEMS[key],kName=gearName(key,kw.blessed,kw.quality);
    const li=element('li'),optBtn=element('button');optBtn.type='button';optBtn.className='mf-bench-picker-item';
    optBtn.setAttribute('role','option');optBtn.setAttribute('aria-selected',String(key===id));optBtn.dataset.item=key;
-   const check=element('span',key===id?'✓':'');check.className='mf-bench-picker-check';check.setAttribute('aria-hidden','true');
-   const optIcon=townItemIcon(doc,key);if(kw.quality)optIcon.dataset.quality=kw.quality;
+   const check=element('span',key===id?'✓':'');check.className='mf-bench-picker-check mf-a11y-fixed';check.setAttribute('aria-hidden','true');
+   const optIcon=townItemIcon(doc,key);optIcon.classList.add('mf-a11y-fixed');if(kw.quality)optIcon.dataset.quality=kw.quality;
    const optLabel=element('span');optLabel.className='mf-bench-picker-label';
    const optTitle=element('strong',kName+(kw.level?' +'+kw.level:''));if(kw.quality){optTitle.className='mf-craft-name';optTitle.dataset.quality=kw.quality;}
    const optMeta=element('small',(ki.slot==='sword'?t('shop.attack',{n:kw.attack}):t('shop.defense',{n:kw.defense}))+' · '+t('char.durability',{hp:kw.hp,max:kw.max}));
-   optLabel.append(optTitle,optMeta);optBtn.append(check,optIcon,optLabel);
-   optBtn.onclick=()=>{smithTarget=key;render();};
-   li.append(optBtn);pickerMenu.append(li);
+   optLabel.append(optTitle,optMeta);appendBadges(optLabel,key,kw,ki);optBtn.append(check,optIcon,optLabel);
+   optBtn.onclick=()=>{smithTarget=key;render();dialog.querySelector('.mf-bench-picker-btn')?.focus?.({preventScroll:true});};
+   li.append(optBtn);pickerMenu.append(li);optionButtons.push(optBtn);
   }
-  pickerBtn.onclick=()=>{const open=pickerMenu.hidden;pickerMenu.hidden=!open;pickerBtn.setAttribute('aria-expanded',String(open));};
+  pickerMenu.addEventListener('keydown',event=>{
+   if(!optionButtons.length)return;
+   const idx=optionButtons.indexOf(doc.activeElement);
+   let next=-1;
+   if(event.key==='ArrowDown')next=(idx+1)%optionButtons.length;
+   else if(event.key==='ArrowUp')next=(idx<=0?optionButtons.length:idx)-1;
+   else if(event.key==='Home')next=0;
+   else if(event.key==='End')next=optionButtons.length-1;
+   else if(event.key==='Escape'){event.preventDefault();event.stopPropagation();setPickerOpen(false,true);return;}
+   else return;
+   event.preventDefault();optionButtons[next]?.focus?.({preventScroll:true});
+  });
+  pickerBtn.onclick=()=>setPickerOpen(pickerMenu.hidden,false);
+  pickerBtn.addEventListener('keydown',event=>{if((event.key==='ArrowDown'||event.key==='ArrowUp')&&pickerMenu.hidden){event.preventDefault();setPickerOpen(true,false);}});
   picker.append(select,pickerBtn,pickerMenu);scroll.append(picker);
   const box=row(scroll,name+' +'+w.level,(item.slot==='sword'?t('shop.attack',{n:w.attack}):t('shop.defense',{n:w.defense}))+' · '+t('char.durability',{hp:w.hp,max:w.max}),id);
   box.querySelector('small').after(forgeHistory(doc,w.level,state.condition[id]?.grades));
@@ -291,6 +334,7 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   forge.querySelector('small').title=t('forge.temperNote',FORGE_RULES);   // the whole rule (the durability floor) on hover
   const saved=element('small',t('shop.forgeSaved'));saved.className='mf-forge-saved';
   forge.querySelector('span').append(saved,forgeStock());
+  if(w.hp===0){const brokenWarn=element('small',t('shop.broken'));brokenWarn.className='mf-shop-why';forge.querySelector('span').append(brokenWarn);}
   addButton(forge,w.level>=FORGE_RULES.maxLevel?t('shop.forgeMaxed',FORGE_RULES):t('shop.forge',{cost:economy.forgeCost(id)}),()=>beginForge(id),!economy.canForge(id));
   // Why it cannot be tempered now (U51: the button was only greyed out). Full: the button says so itself.
   if(w.level<FORGE_RULES.maxLevel&&!economy.canForge(id)){
@@ -510,8 +554,10 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   const back=addButton(actions,t('panel.back'),render,true);
   const marks=f.hits.cloneNode(true);marks.removeAttribute('aria-label');
   const title=element('strong',name);title.className='mf-craft-name';if(made)title.dataset.quality=quality;
-  const icon=townItemIcon(doc,f.id);icon.classList.add('mf-craft-icon');if(made)icon.dataset.quality=quality;
-  f.result.replaceChildren(icon,title,marks,element('span',made?t('craft.qualityNote.'+quality):''),actions);
+  const icon=townItemIcon(doc,f.id);icon.classList.add('mf-craft-icon','mf-a11y-fixed');if(made)icon.dataset.quality=quality;
+  const canMore=fits({[f.id]:1}),whyText=!canMore?(RECIPES[current]?.[f.id]?.gold>economy.gold?t('shop.noGold'):t('shop.noMaterial')):'';
+  const whyEl=whyText?Object.assign(element('small',whyText),{className:'mf-shop-why'}):null;
+  f.result.replaceChildren(...[icon,title,marks,element('span',made?t('craft.qualityNote.'+quality):''),whyEl,actions].filter(Boolean));
   f.result.hidden=false;
   armTimer=win.setTimeout(()=>{armTimer=0;again.disabled=!fits({[f.id]:1});back.disabled=false;(again.disabled?back:again).focus?.({preventScroll:true});},450);
  }
@@ -610,7 +656,8 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
    pair(t('forge.maxDurability'),String(before.max),String(w.max),before.max===w.max?t('forge.kept'):t('shop.forgeWore',{d:before.max-w.max}));
   }
   const marks=f.hits.cloneNode(true);marks.removeAttribute('aria-label');
-  f.result.replaceChildren(element('strong',grade?gradeLabel(grade):t('shop.failed')),marks,change,element('span',grade?name+' · '+t('char.durability',{hp:w.hp,max:w.max}):''),forgeHistory(doc,w.level,economy.state.condition[f.id]?.grades),actions);
+  const whyForge=w.level<FORGE_RULES.maxLevel&&!economy.canForge(f.id)?Object.assign(element('small',t(!FORGE_MATERIALS.some(k=>economy.state.bag[k])?'shop.noMaterial':'shop.noGold')),{className:'mf-shop-why'}):null;
+  f.result.replaceChildren(...[element('strong',grade?gradeLabel(grade):t('shop.failed')),marks,change,element('span',grade?name+' · '+t('char.durability',{hp:w.hp,max:w.max}):''),forgeHistory(doc,w.level,economy.state.condition[f.id]?.grades),whyForge,actions].filter(Boolean));
   f.result.hidden=false;
   armTimer=win.setTimeout(()=>{armTimer=0;again.disabled=!economy.canForge(f.id);back.disabled=false;(again.disabled?back:again).focus?.({preventScroll:true});},450);
  }

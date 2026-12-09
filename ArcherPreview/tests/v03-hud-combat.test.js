@@ -125,7 +125,7 @@ test('hit numbers are where they were; a keep-out moves them only when one is gi
 });
 
 test('the shop on short landscape phones: one header row, two columns of 44 px controls, 13 px words on touch',()=>{
- const css=read('v03/town-shop.css');
+ const css=read('v03/town-shop.css').replace(/\r\n/g,'\n');
  const block=css.slice(css.indexOf('@media (max-height:500px) and (orientation:landscape){\n .mf-town-shop[data-mode=shop]'));
  assert.match(block,/\.mf-town-shop\[data-mode=shop\]>header\{display:contents\}/);
  assert.match(block,/grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);

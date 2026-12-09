@@ -36,5 +36,5 @@
  .v03-transfer-card small{font-size:12px}
  .v03-transfer-actions{margin-bottom:8px}
  .v03-transfer-text{min-height:52px;max-height:22vh}
- .v03-title-notice{bottom:max(12px,env(safe-area-inset-bottom));font-size:12px;line-height:1.4;padding:4px 10px}
+ .v03-title-notice{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 44px);font-size:12px;line-height:1.4;padding:4px 10px}
 }

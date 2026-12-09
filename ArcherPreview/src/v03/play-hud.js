@@ -1,5 +1,6 @@
 // In-game 0.3 HUD pieces: quest tracker, coaching hint, interaction prompt and
 import {t} from './i18n.js';
+import {reducedMotion} from './accessibility.js';
 import {createInteractButton} from './interact-button.js';
 import {releaseFocusAfterPointer} from './hud-focus.js';
 import {createQuestPager,writeStep} from './quest-pages.js';
@@ -150,7 +151,7 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
   const fresh=shown.text!==text;shown.text=text;shown.how=how;
   hint.hidden=!text;hintWhat.textContent=text??'';hintHow.textContent=text&&how?how:'';hintHow.hidden=!(text&&how);
   // The pop animates `scale` on its own: the line's place (its CSS transform) stays.
-  if(text&&fresh)try{hint.animate?.([{opacity:0,scale:.86},{opacity:1,scale:1.06,offset:.6},{opacity:1,scale:1}],{duration:420,easing:'ease-out'});}catch{}
+  if(text&&fresh&&!reducedMotion())try{hint.animate?.([{opacity:0,scale:.86},{opacity:1,scale:1.06,offset:.6},{opacity:1,scale:1}],{duration:420,easing:'ease-out'});}catch{}
  }
  // Steps from the bubble's place toward the screen's middle when the HUD covers it (U40).
  const BUBBLE_STEPS=16;
@@ -174,7 +175,7 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
  }
  const questSize=view?.ResizeObserver?new view.ResizeObserver(placeUnderQuest):null;questSize?.observe(quest);
  view?.addEventListener?.('resize',placeUnderQuest);
- function writeCombat(on){combat.on=on;if(on)html.dataset.v03Combat='';else delete html.dataset.v03Combat;placeUnderQuest();}
+ function writeCombat(on){combat.on=on;if(on)html.dataset.v03Combat='';else delete html.dataset.v03Combat;if(!questSize)placeUnderQuest();}
  return {
   element:root,
   setQuest(nextTitle,nextObjective){
@@ -182,11 +183,11 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
    const changedStep=last.objective!==null&&last.objective!==nextObjective;
    last.title=nextTitle;last.objective=nextObjective;quest.hidden=!nextTitle;kicker.textContent=t('hud.main');title.textContent=nextTitle??'';writeStep(objective,nextObjective);
    if(changedStep){quest.classList.remove('is-updated');void quest.offsetWidth;quest.classList.add('is-updated');}
-   placeUnderQuest();
+   if(!questSize)placeUnderQuest();
   },
   // The errand pages ([{id,title,step,special?}]) in accepted order, null: none) and the page
   // shown (an errand id, null: main). Returns the page actually shown.
-  setQuestPages(errands,page=null){const shown=pager.set(errands,page);placeUnderQuest();return shown;},
+  setQuestPages(errands,page=null){const shown=pager.set(errands,page);if(!questSize)placeUnderQuest();return shown;},
   // A new errand was taken: the count line lights up, the page stays.
   pulseErrands(){pager.pulse();},
   get questPage(){return pager.page;},
@@ -234,7 +235,7 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
    if(!text){last.bubbleX=last.bubbleY=NaN;return;}
    // U40 (2026-11-29): its size, read once per line (not per frame), keeps the whole bubble on screen.
    last.bubbleHalf=(bubbleBody.offsetWidth||0)/2;last.bubbleTall=bubbleBody.offsetHeight||0;last.bubbleX=last.bubbleY=NaN;
-   try{bubbleBody.animate?.([{opacity:0,transform:'scale(.8)'},{opacity:1,transform:'scale(1.05)',offset:.6},{opacity:1,transform:'scale(1)'}],{duration:260,easing:'ease-out'});}catch{}
+   if(!reducedMotion())try{bubbleBody.animate?.([{opacity:0,transform:'scale(.8)'},{opacity:1,transform:'scale(1.05)',offset:.6},{opacity:1,transform:'scale(1)'}],{duration:260,easing:'ease-out'});}catch{}
   },
   // Where the speaker's head is on screen (CSS pixels), kept inside the view
   // (width, height). Written only when it moved.

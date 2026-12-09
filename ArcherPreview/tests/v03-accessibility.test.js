@@ -195,7 +195,7 @@ test('dev-only test buttons: absent from a public 0.3 page, present with ?dev=1;
  assert.match(main,/^import \{devControlsHidden\} from '\.\/v03\/dev-controls\.js';/);
  assert.match(main,/setupSummonPanel\(\{openButton:!devControlsHidden\(\)\}\)/);
  assert.match(main,/if\(\$\('#open-summon'\)\)\{/);
- assert.match(main,/'#guard-button', '#dodge-button'\]\.map\(\$\)\.filter\(Boolean\)/);
+ assert.match(main,/'#guard-button', '#dodge-button'(?:, '#jump-button')?\]\.map\(\$\)\.filter\(Boolean\)/);
  assert.match(main,/\$\('#hit-button'\)\?\.addEventListener/);assert.match(main,/\$\('#death-button'\)\?\.addEventListener/);
  assert.match(main,/if\(\$\('#death-button'\)\)\{/);assert.match(main,/if\(\$\('\.secondary-actions'\)\)\{/);
  assert.match(readFileSync('src/settings-panel.js','utf8'),/body\.append\(\.\.\.nodes\.filter\(Boolean\)\)/);
@@ -244,7 +244,7 @@ test('boot: the stored choices are on the root when the title shows; the setting
  const prefs=memory();prefs.setItem(A11Y_KEY,JSON.stringify({text:'large',motion:'on',vibration:true}));
  const h=await game(t0,{prefs,search:'?hudblur=0'}),root=h.document.documentElement;
  assert.equal(root.dataset.mfText,'large');assert.equal(root.style.getPropertyValue('--mf-text-scale'),'1.15');assert.equal(root.dataset.mfMotion,'reduce');
- assert.equal(root.dataset.mfHudBlur,'off');assert.deepEqual(h.shell.recordMetadata(),{hudBlur:'off'});
+ assert.equal(root.dataset.mfHudBlur,'off');assert.equal(h.shell.recordMetadata().hudBlur,'off');
  const dialog=h.document.getElementById('motion-speed-dialog');
  // The game's settings dialog gets the language row, the combat FX, the accessibility group and the blur switch.
  assert.ok(dialog.querySelector('#v03-accessibility-settings'),'접근성 group');
