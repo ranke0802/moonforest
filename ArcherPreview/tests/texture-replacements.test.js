@@ -40,11 +40,11 @@ test('the loader hook swaps only a listed picture, only once the decoder is read
 test('0.3 regular monsters: each 2K file is its 4K original without the top level, byte for byte, and published',()=>{
  const manifest=JSON.parse(readFileSync(new URL('texture-replacements.json',assets),'utf8'));
  assert.deepEqual(manifest.tiers['monster-2k'],Object.fromEntries(Object.entries(MONSTER_2K_TEXTURES).map(([from,to])=>[from,'./content/'+to])));
- const named=['gray-wolf-r2.json','stylized-wolf-r2.json','wolf-3-r2.json','fox-r2.json','boar-r3.json'].map(name=>readFileSync(new URL(name,assets),'utf8')).join('');
- const bosses=['alpha-wolf.json','elena.json','mourning-elena.json'].map(name=>JSON.parse(readFileSync(new URL(name,assets),'utf8')).model);
+ const named=['gray-wolf-r2.json','stylized-wolf-r2.json','wolf-3-r2.json','fox-r2.json','boar-r3.json','alpha-wolf.json'].map(name=>readFileSync(new URL(name,assets),'utf8')).join('');
+ const bosses=['elena.json','mourning-elena.json'].map(name=>JSON.parse(readFileSync(new URL(name,assets),'utf8')).model);
  for(const [from,to] of Object.entries(MONSTER_2K_TEXTURES)){
-  assert.ok(named.includes(from.slice(0,64)),from+' is a regular monster texture');
-  for(const model of bosses)assert.ok(!readFileSync(new URL(model,assets),'utf8').includes(from),'bosses keep 4K');
+  assert.ok(named.includes(from.slice(0,64)),from+' is a 2K-tiered monster/alpha texture');
+  for(const model of bosses)assert.ok(!readFileSync(new URL(model,assets),'utf8').includes(from),'Elena bosses keep 4K');
   const original=readFileSync(new URL('content/'+from,assets)),small=readFileSync(new URL('content/'+to,assets));
   assert.equal(createHash('sha256').update(small).digest('hex'),to.slice(0,64));
   assert.ok(trimTopLevel(original).bytes.equals(small),'the published file is exactly the trimmed original');

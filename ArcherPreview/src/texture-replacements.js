@@ -42,16 +42,17 @@ export function sceneryPrefetchPaths(paths){
   return out;
 }
 
-// 0.3: regular (non-boss) monsters load their 2048 level instead of the 4096 one (2026-11-23, user:
-// free texture memory, keep 4K for bosses). Each file is the original KTX2 with its top mip level
+// 0.3: regular monsters + user-approved alpha-wolf (2026-12-09) load their 2048 level instead of
+// the 4096 one (Elena phase 1 & 2 keep 4K). Each file is the original KTX2 with its top mip level
 // removed (scripts/trim-ktx2-top-level.mjs): the 2048 picture the encoder made, byte for byte.
-// Download, cache read and GPU memory drop to about a quarter (S23: 21.3MB -> 5.3MB a species).
+// Download, cache read and GPU memory drop to about a quarter (21.3 MiB -> 5.3 MiB a species).
 export const MONSTER_2K_TEXTURES=Object.freeze({
  '2b2172d65ea23af3cb0b76ad61ea08487152af482f88eb4768124c62d53c9af0.ktx2':'fb1780ac8c0334fd6d3e5b39eec6063b401b69d3eb0d6c7975b967d6be8f4aeb.ktx2',// gray wolf
  'a66589bb6da2396be286420dc247eba7eb7f544d953ed3380248c0e7dae28254.ktx2':'2aeddc81143df21a87594b80be7bab4ed8bc4a7249ac0d793bd792ef9f8deb9d.ktx2',// wolf 2 (stylized)
  'a328c19df0c9d6ab224c03052df3552db00fc7e604a171d4ca6ec3fbe178ca2a.ktx2':'253dfcd76b5be0bb3cccc8e3c3eadd0266932123947bf056d4a2a69d8365e4a3.ktx2',// wolf 3
  '0687ad19cadfb59cff676af8a8c681a62359761adf8d8bf96cbb8d62ace21e7a.ktx2':'94f4ef62245cfd185d7e1d30b7252a502455eacad91ca229ae325067c7ff96e4.ktx2',// fox
  '577c85721044a7d3e6b58201094e1311ce0b8bc7a782bafadec473dc2df796e2.ktx2':'a95c49e4f5ef086012dc74bbed5a809e89bb82cd6f02a270a7eca5abb40f9b0f.ktx2',// boar
+ '445fbd01f773332c1b5a01bf2381ddd417b3c49fd3358c093d6807b2a50f819a.ktx2':'1281a769f1171b4c150ec594b329d1a50c6ef69143a7a184ffe8ba6d1f88e5e1.ktx2',// alpha wolf (2026-12-09 approved)
 });
 let tier=null;
 export function setTextureTier(map){tier=map&&typeof map==='object'?map:null;}

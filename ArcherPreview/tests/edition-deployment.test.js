@@ -69,8 +69,8 @@ test('the monster files left out are exactly the ones the 0.3 tier replaces, and
  for(const [from,to]of Object.entries(MONSTER_2K_TEXTURES))assert.equal(replacements.tiers['monster-2k'][from],'./content/'+to);
  const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
  assert.ok(main.includes('const useMonster2k=!!versionRoute.edition;'));assert.equal(main.includes('monstertex'),false);
- // No boss file is in the set.
- for(const boss of ['alpha-wolf.json','elena.json','mourning-elena.json'])for(const name of unused)assert.equal(JSON.stringify(json(boss)).includes(name),false,boss);
+ // Elena phase 1 & 2 keep 4K (alpha-wolf 2K was approved on 2026-12-09).
+ for(const boss of ['elena.json','mourning-elena.json'])for(const name of unused)assert.equal(JSON.stringify(json(boss)).includes(name),false,boss);
 });
 
 test('collecting: retired manifests and replaced files are passed to the collector; a file the source names and the release drops stops the build',async()=>{

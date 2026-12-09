@@ -1,5 +1,9 @@
 # 0.3 변경 기록
 
+## 2026-12-09 18시 03분 · 우두머리 · 늑대(`alpha-wolf`) 2K 무손실 밉 트림 적용 (−7.07 MB, VRAM −16 MiB) (Neon)
+- **우두머리 · 늑대 2K 무손실 치환(`src/texture-replacements.js`, `public/assets/texture-replacements.json`, `public/assets/content/1281a769...ktx2`)**: 보스 3종 실색상 4K vs 2K 비교 검수본(`Docs/Reviews/2026-12-09/MOONFOREST_보스3종_4K_2K_실색상_비교검수.html`, 초근접 PSNR 44.4 dB) 사용자 승인에 따라 `alpha-wolf` 텍스처를 0.3 `monster-2k` 티어에 편입. 최상위 4096² 밉 1단계만 바이트 단위 무손실 제거(재인코딩 0%, `10.80 → 3.73 MB`, **−7.07 MB / −65.5%**, GPU VRAM `21.33 → 5.33 MiB`, **−16.00 MiB**). 원본 4K(`445fbd01...ktx2`)는 `public/assets/content/`에 무삭제 보존하며 0.3 배포에서만 제외. 타락한 성녀·비탄의 마녀 엘레나 2종은 4K 유지.
+- **검증**: `texture-replacements`·`edition-deployment` 계약 테스트 갱신 포함 핵심 스위트 및 0.3 CI 빌드·`stage-edition-pages.mjs` 통과. (실기기 타이틀·대평원 외형 및 로딩/VRAM 체감은 배포 후 검수 대상.)
+
 ## 2026-12-09 17시 16분 · 사용자 승인 고용량 모델 2종 적용 (`inn-sign.glb`, `vivian.glb`, 총 −6.56 MB) (Neon)
 - **실색상 24컷 비교 검수본 승인 반영(`v03/models/props/inn-sign.glb`, `v03/models/vivian.glb`)**: Babylon.js 9.31 실제 KTX2/Meshopt 디코더로 4시점(정면·사선·측면·후면/클로즈업) 실색상 비교 HTML(`Docs/Reviews/2026-12-09/MOONFOREST_고용량모델2종_실색상_비교검수.html`) 검수 및 사용자 승인("고용량 모델 2종 검수함. 적용해.")을 거쳐 적용. 원본 파일은 `Sources/props/inn-sign-2026-12-09/inn-sign-original-2k.glb`(4.27 MB) 및 `Sources/actors/vivian/2026-12-09/vivian-original-2k-46k.glb`(5.81 MB, 기존 최초 원본 `Sources/actors/vivian/2026-12-01/vivian-original.glb` 포함)에 무삭제 보존.
 - **여관 간판(`v03/models/props/inn-sign.glb`)**: 2K→1K UASTC 무손실 최상위 밉 1단계 제거(재인코딩 없음, 919△·UV·월 플레이트 위치 그대로 유지). 파일 크기 `4.27 MB → 1.17 MB` (`4,476,872 → 1,229,244 B`, **−72.5% / −3.10 MB**).
