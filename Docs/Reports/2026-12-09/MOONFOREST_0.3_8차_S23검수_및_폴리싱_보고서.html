@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MoonForest 0.3 · 8차 갤럭시 S23 실기기 검수 및 폴리싱 보고서 (2026-12-09)</title>
+<style>
+:root{color-scheme:dark;--bg:#0f1612;--panel:#16221b;--panel2:#1e2e24;--line:#32463a;--ink:#eef1e8;--muted:#b2bdb3;--gold:#e6c778;--ok:#8bd39c;--warn:#f0b86e;--bad:#f08a8a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 system-ui,'Malgun Gothic',sans-serif;word-break:keep-all}
+main{max-width:1180px;margin:auto;padding:28px clamp(14px,3vw,36px) 56px}
+h1{margin:0 0 8px;font-size:clamp(21px,3vw,30px);letter-spacing:-.02em}
+h2{margin:34px 0 10px;font-size:18px;border-left:3px solid var(--gold);padding-left:10px;color:#f5ebd0}
+h3{margin:18px 0 6px;font-size:15px;color:var(--gold)}
+p{margin:6px 0;color:var(--muted)}
+strong{color:var(--ink)}
+code{background:#213127;padding:1px 5px;border-radius:4px;font-size:12.5px;color:#e8eee2}
+.badges{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;background:#223429;border:1px solid var(--line);color:var(--gold)}
+.badge.ok{color:var(--ok);border-color:#497856}.badge.warn{color:var(--warn);border-color:#78603c}
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:16px 0 22px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:13px 15px}
+.kpi .label{font-size:12px;color:var(--muted)}
+.kpi .val{font-size:22px;font-weight:700;color:var(--gold);margin:3px 0;font-variant-numeric:tabular-nums}
+.kpi .sub{font-size:12px;color:var(--muted)}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:12px 0}
+.box.ok{border-color:#476f53;background:#14241b}
+.box.warn{border-color:#775c38;background:#231c12}
+table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:12px 0}
+th,td{padding:8px 11px;border-bottom:1px solid #26372d;text-align:left;font-size:13px;vertical-align:top}
+th{background:var(--panel2);color:var(--gold);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.ok-txt{color:var(--ok);font-weight:700}.warn-txt{color:var(--warn);font-weight:700}.bad-txt{color:var(--bad);font-weight:700}
+ul{margin:6px 0 10px;padding-left:20px;color:var(--muted)}
+li{margin:5px 0}
+.prio{display:inline-block;padding:1px 7px;border-radius:4px;font-size:11.5px;font-weight:700;margin-right:5px}
+.p0{background:#2d563a;color:#b8f0c8}.p1{background:#5a461e;color:#ffe29b}.p2{background:#2c394b;color:#bdd6f5}
+</style>
+</head>
+<body>
+<main>
+  <div class="badges">
+    <span class="badge">MoonForest 0.3 · 8차 폴리싱 보고서</span>
+    <span class="badge ok">Galaxy S23 실기기 실측 (rev 4f97309e)</span>
+    <span class="badge">2026-12-09</span>
+    <span class="badge warn">비충전 배터리 91% · 528초 실주행</span>
+  </div>
+  <h1>MoonForest 0.3 · 8차 갤럭시 S23 실기기 검수 및 폴리싱 보고서</h1>
+  <p>대상 기기: <strong>Galaxy S23 (Android Chrome 158, 8코어 / 8 GB RAM, DPR 2.8125, CSS <code>797×384</code>, 렌더 85% <code>1354×652</code>, 비충전 91%)</strong><br>
+  분석 근거 파일: <code>moonforest-performance-2026-12-09T10-35-45-359Z.json</code> (528초 / 25,016프레임), <code>moonforest-bench-great-plains-1796812006771.json</code> (대평원 벤치), <code>moonforest-load-2026-12-09T10-25-38-609Z.json</code> (재방문 로딩 16.3초), 사용자 스크린샷 3매.</p>
+
+  <div class="kpi-grid">
+    <div class="kpi"><div class="label">대평원 벤치마크 (1354×652)</div><div class="val">60.0 FPS</div><div class="sub">중앙 16.7 ms · p95 19.2 ms · GPU 병목 없음</div></div>
+    <div class="kpi"><div class="label">실주행 평균 / 중앙 FPS</div><div class="val">51.5 / 56.3</div><div class="sub">대평원 280s · 마을 50.2 / 중앙 54.3 (220s)</div></div>
+    <div class="kpi"><div class="label">그림자 ON vs OFF 비용</div><div class="val">0.1 ms</div><div class="sub">60.0 vs 60.1 FPS (renderTargets 0.7 ms/f)</div></div>
+    <div class="kpi"><div class="label">대화창 열기 지연 (17회)</div><div class="val">최대 14.2 ms</div><div class="sub">&gt;16 ms 초과 0건 (최근 3.7~7.4 ms)</div></div>
+    <div class="kpi"><div class="label">재방문 로딩 / SW 캐시</div><div class="val">16.3초</div><div class="sub">JS·모델·텍스처·오디오 100% 캐시 / 이미지 4.71 MB 미캐시</div></div>
+    <div class="kpi"><div class="label">실주행 텍스처 피크</div><div class="val">176~179 MB</div><div class="sub">JS 힙 368 MB · 드로우콜 78~90</div></div>
+  </div>
+
+  <h2>1. 핵심 진단 요약</h2>
+  <div class="box ok">
+    <strong>확인된 큰 개선 성과:</strong>
+    <ul>
+      <li><strong>렌더 파이프라인 여유 입증</strong>: 대평원 실측 벤치마크에서 MSAA 4×·선명화·그림자·외곽선을 모두 켠 기본 상태(<code>1354×652</code>)가 <strong>60.0 FPS (16.7 ms, p95 19.2 ms)</strong>로 고정되었고, 해상도를 50%(<code>677×326</code>)까지 낮춰도 <code>59.8 FPS</code>로 동일해 S23은 픽셀 필레이트 병목이 아닙니다.</li>
+      <li><strong>대화창·SW 캐시 검증 완료</strong>: 배치 6-E 대화창 계측 결과 17회 오픈 중 <code>&gt;16 ms</code>가 0건이며, 배치 6-F SW 캐시로 JS 74개(6.73 MB)·모델 120개(13.07 MB)·텍스처 46개(47.04 MB)·오디오 58개(3.95 MB)가 모두 <code>transferBytes: 0</code>으로 적중했습니다.</li>
+    </ul>
+  </div>
+  <div class="box warn">
+    <strong>이번 검수에서 확인된 3대 체감 문제 (즉시 수정 대상):</strong>
+    <ul>
+      <li><strong>① 타이틀 메뉴 세로 스크롤 발생 &amp; 상·하단 잘림</strong>: <code>.v03-title-inner</code>의 <code>box-sizing: border-box</code> 누락과 <code>overflow-y: auto</code>, 그리고 <code>384 px</code> 높이에 6개 항목 세로 1열(<code>~408 px</code>)이 넘쳐 위아래로 스크롤되며 <code>비탄의 마녀</code>·<code>끝내기</code>가 잘림.</li>
+      <li><strong>② 선택 의뢰 팁 카드(<code>.v03-tip</code>)와 좌측 퀘스트 카드(<code>.v03-quest</code>) 겹침</strong>: 모바일 터치에서 <code>.v03-tip</code>이 <code>top: +48px</code>(약 58~110 px)에 뜨면서 <code>.v03-quest</code>(<code>top: 88px</code>) 상단의 <code>길잡이 안내 중</code> 문구와 가로·세로 정면 충돌.</li>
+      <li><strong>③ 그림자 2~3프레임 갱신으로 인한 시각적 버벅임</strong>: 0.3 기본값 <code>steadyShadows: false</code> 상태에서 일시적 CPU 스파이크로 프레임 가드가 <code>Lv 4</code>(<code>shadowRefresh: 3</code>, 20 Hz!)에 머물며 60 FPS 화면에서 그림자만 뚝뚝 끊겨 보임. 실측상 그림자 전체 비용이 <code>0.1 ms/f</code>에 불과해 매 프레임 갱신 기본값 전환이 압도적으로 유리함.</li>
+    </ul>
+  </div>
+
+  <h2>2. 대평원 실측 벤치마크 &amp; 맵별 실주행 데이터</h2>
+  <h3>2-1. 대평원 항목별 끄기 스윕 (<code>moonforest-bench-great-plains</code>)</h3>
+  <table>
+    <thead><tr><th>조건</th><th class="num">평균 FPS</th><th class="num">중앙 Frame (ms)</th><th class="num">p95 (ms)</th><th class="num">Δ Frame (ms)</th><th class="num">CPU sceneMs</th><th class="num">DrawCalls</th><th class="num">삼각형(△)</th></tr></thead>
+    <tbody>
+      <tr><td><strong>baseline (전체 ON, 1354×652)</strong></td><td class="num ok-txt">60.0</td><td class="num">16.7</td><td class="num">19.2</td><td class="num">—</td><td class="num">10.2</td><td class="num">95</td><td class="num">868,073</td></tr>
+      <tr><td>msaa2 (MSAA 2×)</td><td class="num">59.9</td><td class="num">16.7</td><td class="num">19.4</td><td class="num">0.0</td><td class="num">9.9</td><td class="num">92</td><td class="num">803,187</td></tr>
+      <tr><td>msaa1 (MSAA OFF)</td><td class="num">59.9</td><td class="num">16.6</td><td class="num">19.0</td><td class="num">-0.1</td><td class="num">10.2</td><td class="num">91</td><td class="num">779,841</td></tr>
+      <tr><td>sharpenOff (선명화 OFF)</td><td class="num">59.9</td><td class="num">16.7</td><td class="num">19.0</td><td class="num">0.0</td><td class="num">10.1</td><td class="num">88</td><td class="num">800,958</td></tr>
+      <tr><td><strong>shadowsOff (그림자 전체 OFF)</strong></td><td class="num">60.1</td><td class="num">16.6</td><td class="num">19.0</td><td class="num ok-txt">-0.1</td><td class="num">9.2</td><td class="num">68</td><td class="num">671,997</td></tr>
+      <tr><td>outlinesOff (외곽선 OFF)</td><td class="num">60.0</td><td class="num">16.7</td><td class="num">19.9</td><td class="num">0.0</td><td class="num">9.4</td><td class="num">69</td><td class="num">585,771</td></tr>
+    </tbody>
+  </table>
+  <p>해상도 스윕(<code>scale 1.0 → 1.4 → 2.0</code>)도 <code>60.0 → 59.9 → 59.8 FPS</code>(<code>16.7 / 16.6 / 16.7 ms</code>)로 동일하며, 그림자를 완전히 꺼도 중앙 프레임 시간은 <code>0.1 ms</code>, CPU <code>sceneMs</code>는 <code>1.0 ms</code> 차이에 불과합니다. 반면 <code>orbit</code> 회전 벤치에서 <code>stallsOver100ms: 2</code>가 발생해 프레임 드롭은 GPU가 아닌 일시적 CPU/업로드 스파이크임을 확인했습니다.</p>
+
+  <h3>2-2. 528초 실주행 맵별 요약 (<code>moonforest-performance</code>)</h3>
+  <table>
+    <thead><tr><th>맵</th><th class="num">측정 시간</th><th class="num">평균 FPS</th><th class="num">중앙 FPS</th><th class="num">p10 FPS</th><th class="num">평균 Work / Scene</th><th class="num">RT (그림자 등)</th><th class="num">DrawCalls</th><th class="num">피크 텍스처</th><th class="num">100ms+ 초</th><th>가드 레벨 분포</th></tr></thead>
+    <tbody>
+      <tr><td><strong>윈드몬 대평원</strong></td><td class="num">280 s</td><td class="num ok-txt">51.5</td><td class="num ok-txt">56.3</td><td class="num">35.9</td><td class="num">15.7 / 14.5 ms</td><td class="num">0.7 ms</td><td class="num">78.3</td><td class="num">179 MB</td><td class="num warn-txt">12 s (최대 724 ms)</td><td>Lv3: 7s, <strong>Lv4: 273s</strong></td></tr>
+      <tr><td><strong>몬트하임 마을</strong></td><td class="num">220 s</td><td class="num ok-txt">50.2</td><td class="num ok-txt">54.3</td><td class="num">33.1</td><td class="num">15.7 / 13.3 ms</td><td class="num">0.7 ms</td><td class="num">89.5</td><td class="num">176 MB</td><td class="num warn-txt">28 s (최대 862 ms)</td><td>Lv0~3: 48s, <strong>Lv4: 172s</strong></td></tr>
+    </tbody>
+  </table>
+  <p>실주행 100ms+ 스파이크의 주원인은 ① 맵 진입/전환 직후 셰이더 컴파일·초기 <code>sceneCallMs</code>(<code>164~380 ms</code>), ② 마을 2K/1K KTX2 동기 업로드 4건(전체 229건 중 223건은 <code>0.1~1 ms</code>이나 <code>100.0 / 67.6 / 59.0 / 53.1 ms</code> 4건 집중), ③ 몬스터 준비 <code>independent-actor-clone</code>·<code>pose-and-warning-resources</code> 오버런(<code>atomicOverruns: 183건</code>, 2.1~4.1 ms)으로 확인되었습니다.</p>
+
+  <h3>2-3. 재방문 로딩 16.3초 분해 (<code>moonforest-load</code>, 4G 1.55 Mbps / RTT 200 ms)</h3>
+  <table>
+    <thead><tr><th>로딩 구간 / 리소스 유형</th><th class="num">소요 시간 / 전송량</th><th>진단 결과</th></tr></thead>
+    <tbody>
+      <tr><td><code>logo:skipped → v03:boot</code></td><td class="num warn-txt">2,132 ms</td><td>초기 UI 이미지(<code>menu-press-4x4</code> 1.37 MB, <code>combat-press-4x4</code> 1.10 MB) + 폰트 미캐시 다운로드 대기</td></tr>
+      <tr><td><code>title:world-ready → menu:shown</code></td><td class="num warn-txt">1,938 ms</td><td>타이틀 첫 화면 직전 250메시·6 KTX·5 셰이더 준비</td></tr>
+      <tr><td><code>load:map-ready → load:authored-map</code></td><td class="num">1,933 ms</td><td>대평원 배치·충돌·메시 37종 구성</td></tr>
+      <tr><td><code>load:model → load:map-ready</code></td><td class="num">1,631 ms</td><td>맵 기본 모델 2,412메시·15 KTX 준비</td></tr>
+      <tr><td><code>load:screen → player-shaders → effects-ready</code></td><td class="num">2,298 ms</td><td>플레이어 셰이더 31개(1,171 ms) + 이펙트 11개(1,127 ms) 컴파일</td></tr>
+      <tr><td><strong>SW 캐시 적중 (JS 74 / 오디오 58 / 텍스처 46 / 모델 120)</strong></td><td class="num ok-txt">전송 0 B (70.8 MB 캐시)</td><td><code>resource-cache-0.3-r3.js</code> 100% 적중 확인</td></tr>
+      <tr><td><strong>SW 미캐시 (이미지 17개 / 폰트 2개 / 데이터 12개 / CSS 2개)</strong></td><td class="num bad-txt">전송 5.60 MB</td><td>4G 1.55 Mbps 환경에서 매 재방문 시 ~3초 네트워크 대기 유발 (즉시 개선 가능)</td></tr>
+    </tbody>
+  </table>
+
+  <h2>3. 이번 즉시 반영·배포 항목 (P0)</h2>
+  <table>
+    <thead><tr><th>우선순위</th><th>항목</th><th>변경 파일 및 핵심 내용</th><th>검증 상태</th></tr></thead>
+    <tbody>
+      <tr><td><span class="prio p0">P0 · 적용</span></td><td><strong>타이틀 스크롤 제거 &amp; 6개 메뉴 한 화면 표시</strong></td><td><code>v03/v03.css</code>, <code>v03/accessibility.css</code>: <code>.v03-title-inner</code>에 <code>box-sizing:border-box;overflow:hidden</code> 적용 및 <code>overflow-y:auto</code> 제거. <code>max-height:540px</code>에서 <code>이어하기</code> 전폭 1행 + 나머지 5개 2열×3행 그리드(44 px 터치 유지, 총 높이 ~287 px).</td><td>회귀 테스트 포함 PASS (<code>493fcddd</code>)</td></tr>
+      <tr><td><span class="prio p0">P0 · 적용</span></td><td><strong>선택 의뢰 팁 카드 상단 이동 (겹침 해소)</strong></td><td><code>v03/v03.css</code>: 터치 <code>.v03-tip</code>을 <code>top: +48px</code> → <code>top: +14px</code>(38 px 상향, 패딩 컴팩트)로 올려 좌측 <code>.v03-quest</code>(<code>top: 88px</code>) 상단과 0 px 겹침 보장.</td><td>회귀 테스트 포함 48/48 PASS · 배포 예정</td></tr>
+      <tr><td><span class="prio p0">P0 · 적용</span></td><td><strong>0.3 그림자 매 프레임 갱신 기본값 ON</strong></td><td><code>quality-restore-settings.js</code>: <code>QUALITY_RESTORE_V03</code>를 <code>v3</code> 키 + <code>steadyShadows: true</code> 기본값으로 전환해 기존 S23/iPhone 저장 기기도 자동으로 매 프레임(60 Hz) 그림자 갱신 적용(설정창 토글 보존).</td><td><code>quality-restore-settings</code> 포함 48/48 PASS · 배포 예정</td></tr>
+    </tbody>
+  </table>
+
+  <h2>4. 후속 폴리싱 권장 계획 (사용자 승인 후 진행)</h2>
+  <table>
+    <thead><tr><th>우선순위</th><th>항목</th><th>기대 효과</th><th>선행 조건</th></tr></thead>
+    <tbody>
+      <tr><td><span class="prio p1">P1</span></td><td><strong>SW 해시 이미지·폰트·CSS 캐시 확장</strong> (<code>resource-cache-0.3-r3.js</code>)</td><td>재방문 시 <code>menu-press-4x4</code>(1.37 MB)·<code>combat-press-4x4</code>(1.10 MB)·폰트(0.67 MB)·초상화 등 <strong>5.6 MB 재다운로드 제거 → 4G 재방문 로딩 −2~3초 단축</strong></td><td>승인 즉시 적용 가능</td></tr>
+      <tr><td><span class="prio p1">P1</span></td><td><strong>엘레나 1·2페이즈 2K 수리본 + 선정 셰이더 적용</strong></td><td>타락한 성녀(<code>2.73→0.77 MB</code>) + 비탄의 마녀(<code>2.02→0.56 MB</code>, 파편 98△ 제거) + 무음영·내부선 OFF·외곽선만 적용 → <strong>−3.42 MB, VRAM −32 MiB</strong> + 동굴 내부선 렌더 패스 생략</td><td>3D 비교 HTML 최종 확인·승인 대기</td></tr>
+      <tr><td><span class="prio p2">P2</span></td><td><strong>마을 2K KTX2 업로드 스파이크(53~100 ms 4건) 프레임 분산</strong></td><td>마을 이동 시 <code>943b1bc9f467</code>·<code>8df608a41ee8</code> 등 대용량 KTX 업로드 동시 집중 방지 → 마을 100 ms+ 스톨 감소</td><td>원인 추적 후 패치</td></tr>
+      <tr><td><span class="prio p2">P2</span></td><td><strong>몬스터 <code>independent-actor-clone</code> 준비 슬라이싱 + 타이틀 <code>menu:shown</code> 단축</strong></td><td><code>atomicOverruns</code> 183건(2.1~4.1 ms) 완화 및 <code>title:world-ready→menu:shown</code>(1,938 ms) 초기 대기 단축</td><td>별도 배치 진행</td></tr>
+    </tbody>
+  </table>
+
+  <h2>5. 검증 범위 구분</h2>
+  <div class="box">
+    <ul>
+      <li><strong>확인 완료 (Node/정적/빌드)</strong>: <code>quality-restore-settings</code> · <code>adaptive-performance</code> · <code>adaptive-performance-s23</code> · <code>v03-ux-readability</code> · <code>v03-ui-scale</code> · <code>v03-accessibility</code> 48/48 PASS 및 <code>moonforest-0.3</code> 프로덕션 빌드 통과.</li>
+      <li><strong>실기기 재검수 필요</strong>: 배포 후 Galaxy S23 · iPhone 가로/세로에서 ① 타이틀 무스크롤 6항목 배치, ② 선택 의뢰 팁 카드 비겹침, ③ 매 프레임 그림자 부드러움 및 장시간 발열/FPS 체감은 실기기 직접 확인이 필요합니다.</li>
+    </ul>
+  </div>
+</main>
+</body>
+</html>

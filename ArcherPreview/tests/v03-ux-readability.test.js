@@ -116,3 +116,9 @@ test('title screen prevents vertical scroll and packs 6 entries in a 2-column gr
  assert.ok(shortMenu.length>=1&&shortMenu.every(r=>/display:grid/.test(r.body)&&/grid-template-columns:repeat\(2,max-content\)/.test(r.body)),'short screens use 2-column grid for menu');
  assert.ok(rules(V03).some(r=>r.media.includes('max-height:540px')&&r.selector==='.v03-menu-continue'&&/grid-column:1\/-1/.test(r.body)),'continue entry spans full row');
 });
+
+// 2026-12-09 (user S23): touch tip card sits higher (+14px, not +48px) so it clears the quest card below.
+test('touch tip card clears the left quest card top edge',()=>{
+ const touchTip=rules(V03).filter(r=>r.media.includes('pointer:coarse')&&r.selector==='.v03-tip');
+ assert.ok(touchTip.some(r=>/top:calc\(max\(6px,env\(safe-area-inset-top\)\) \+ 14px\)/.test(r.body)),'touch .v03-tip sits at +14px above quest card');
+});

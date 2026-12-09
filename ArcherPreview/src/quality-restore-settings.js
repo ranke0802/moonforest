@@ -3,9 +3,10 @@
 // restored by default and keeps a switch, so a device can be compared both ways.
 export const QUALITY_RESTORE_KEY='moonforest-quality-restore-v1';
 export const QUALITY_RESTORE_DEFAULTS=Object.freeze({steadyShadows:true,farActorShadows:true,farOutlines:true});
-// 0.3 (user, 2026-11-22): moving shadows may refresh every other frame while the device is short of
-// frames. Its own key, so the new default also reaches devices that had saved the old one.
-export const QUALITY_RESTORE_V03=Object.freeze({key:'moonforest-quality-restore-v2',defaults:Object.freeze({steadyShadows:false,farActorShadows:true,farOutlines:true})});
+// 0.3 (user, 2026-12-09 S23 review): refreshing shadows every 2-3 frames looked choppy while
+// S23 benchmark showed full every-frame shadows cost ~0.1 ms/frame. Keep steadyShadows ON by
+// default under v3 so devices that saved v2's false default adopt smooth every-frame shadows.
+export const QUALITY_RESTORE_V03=Object.freeze({key:'moonforest-quality-restore-v3',defaults:Object.freeze({steadyShadows:true,farActorShadows:true,farOutlines:true})});
 const ROWS=Object.freeze([
  ['steadyShadows','quality-steady-shadows',' 그림자 매 프레임 갱신','끄면 프레임이 모자랄 때 움직이는 그림자를 두 프레임에 한 번만 다시 그립니다.'],
  ['farActorShadows','quality-far-actor-shadows',' 먼 몬스터 그림자','끄면 32m보다 먼 몬스터·인물은 그림자를 그리지 않습니다.'],

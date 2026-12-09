@@ -1,5 +1,11 @@
 # 0.3 변경 기록
 
+## 2026-12-09 19시 42분 · S23 8차 실기기 검수 수정: 선택 의뢰 팁 상단 이동 + 0.3 그림자 매 프레임 기본값 ON & 보고서 (Neon)
+- **선택 의뢰 팁 카드 겹침 해소(`src/v03/v03.css`)**: 모바일 터치(`pointer:coarse`) `.v03-tip`을 `top: +48px`에서 `top: calc(max(6px, env(safe-area-inset-top)) + 14px)`(패딩 축소 포함)로 38px 상향해 좌측 `.v03-quest`(`top: 88px`) 상단 문구와 겹치지 않도록 수정.
+- **0.3 그림자 매 프레임 갱신 기본값 ON(`src/quality-restore-settings.js`, `tests/quality-restore-settings.test.js`)**: S23 대평원 실측 벤치마크(`60.0 vs 60.1 FPS`, 그림자 전체 비용 `0.1 ms`)와 실주행 Lv 4 `shadowRefresh: 3`(20 Hz) 버벅임 확인에 따라 `QUALITY_RESTORE_V03`를 `moonforest-quality-restore-v3` 키와 `steadyShadows: true` 기본값으로 전환(기존 저장 기기 자동 상향, 설정창 토글 유지).
+- **보고서**: `Docs/Reports/2026-12-09/MOONFOREST_0.3_8차_S23검수_및_폴리싱_보고서.html` 작성(S23 실주행 528초·대평원 벤치·재방문 로딩 16.3초 분해 및 P1/P2 후속안 정리).
+- **검증**: `quality-restore-settings`·`adaptive-performance`·`adaptive-performance-s23`·`v03-ux-readability`·`v03-ui-scale`·`v03-accessibility` 48/48 PASS 및 0.3 빌드 통과. (실기기 체감은 배포 후 검수 대상.)
+
 ## 2026-12-09 19시 35분 · 타이틀 메뉴 세로 스크롤 제거 & 6개 항목 한 화면 표시 (`v03.css`, `accessibility.css`) (Neon)
 - **타이틀 메뉴 스크롤 원천 차단 + 전 항목 한 화면 배치(`src/v03/v03.css`, `src/v03/accessibility.css`)**: `.v03-title-inner`에 `box-sizing:border-box;overflow:hidden`을 적용하고 짧은 가로 화면의 `overflow-y:auto`를 제거해 위아래 스크롤 발생 원인을 해소. 모바일 가로 및 짧은 창(`max-height:540px`)에서는 `44px` 터치 타깃 높이와 최소 폰트 규격을 유지하면서 `이어하기`를 상단 전폭 1행, 나머지 5개(`새로하기`·`불러오기`·`갤러리`·`설정`·`끝내기`)를 2열×3행 그리드로 배치해 총 높이 ~287px로 모든 모바일/소형 가로 화면에서 6개 항목 전체가 오른쪽 3D 전투를 가리지 않고 한 화면에 출력되도록 개선(중간 높이 `541~680px`에서도 세로 1열 6개와 푸터 비겹침 보정).
 - **검증**: `v03-ux-readability` 신규 무스크롤·2열 회귀 테스트 포함 `v03-ui-scale`·`v03-accessibility`·`v03-polish-step4` 32/32 PASS 및 0.3 빌드 확인. (실기기 갤럭시/아이폰 가로·세로 타이틀 화면은 배포 후 검수 대상.)

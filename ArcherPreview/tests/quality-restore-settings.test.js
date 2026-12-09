@@ -27,13 +27,13 @@ test('quality restore: each checkbox saves and reports the whole state; dispose 
  inputs[0].checked=false;inputs[0].fire('change');assert.equal(seen.length,1,'no report after dispose');
 });
 
-test('quality restore: 0.3 leaves moving shadows to the frame guard by default and ignores the choice saved under the old key',()=>{
- const storage=storageOf({[QUALITY_RESTORE_KEY]:'{"steadyShadows":true,"farOutlines":false}'});
- assert.deepEqual(readQualityRestore(storage,QUALITY_RESTORE_V03),{steadyShadows:false,farActorShadows:true,farOutlines:true});
+test('quality restore: 0.3 enables every-frame shadows by default under v3 and ignores choices saved under older keys',()=>{
+ const storage=storageOf({[QUALITY_RESTORE_KEY]:'{"steadyShadows":true,"farOutlines":false}','moonforest-quality-restore-v2':'{"steadyShadows":false,"farOutlines":false}'});
+ assert.deepEqual(readQualityRestore(storage,QUALITY_RESTORE_V03),{steadyShadows:true,farActorShadows:true,farOutlines:true});
  const host=fakeHost(),control=setupQualityRestoreSettings({host,storage,...QUALITY_RESTORE_V03}),inputs=host.nodes.filter(node=>node.tag==='label').map(label=>label.children[0]);
- assert.deepEqual(inputs.map(input=>input.checked),[false,true,true]);
- inputs[0].checked=true;inputs[0].fire('change');
- assert.deepEqual(JSON.parse(storage.data.get(QUALITY_RESTORE_V03.key)),{steadyShadows:true,farActorShadows:true,farOutlines:true});
+ assert.deepEqual(inputs.map(input=>input.checked),[true,true,true]);
+ inputs[0].checked=false;inputs[0].fire('change');
+ assert.deepEqual(JSON.parse(storage.data.get(QUALITY_RESTORE_V03.key)),{steadyShadows:false,farActorShadows:true,farOutlines:true});
  assert.equal(storage.data.get(QUALITY_RESTORE_KEY),'{"steadyShadows":true,"farOutlines":false}','the 0.2 choice is left alone');
  control.dispose();
 });

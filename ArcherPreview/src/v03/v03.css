@@ -304,7 +304,7 @@ html[lang=ko] .v03-confirm p{word-break:keep-all}
    the tip card clear of the minimap. */
 @media (pointer:coarse){
  .v03-hint-what{font-size:clamp(18px,min(calc(5vmin / var(--v03-ui,1)),calc(2.6vw / var(--v03-ui,1))),26px)}.v03-hint-how{font-size:clamp(14px,min(calc(3.4vmin / var(--v03-ui,1)),calc(1.75vw / var(--v03-ui,1))),18px)}
- .v03-tip{top:calc(max(10px,env(safe-area-inset-top)) + 48px);right:auto;left:50%;margin-left:calc(min(320px,calc(60vw / var(--v03-ui,1)))/-2);width:min(320px,calc(60vw / var(--v03-ui,1)));padding:8px 12px 9px}
+ .v03-tip{top:calc(max(6px,env(safe-area-inset-top)) + 14px);right:auto;left:50%;margin-left:calc(min(300px,calc(58vw / var(--v03-ui,1)))/-2);width:min(300px,calc(58vw / var(--v03-ui,1)));padding:6px 12px 7px}
  .v03-prompt{bottom:clamp(120px,calc(34vh / var(--v03-ui,1)),220px);min-height:52px;padding:9px 38px 9px 18px}
  .v03-quest{top:clamp(64px,calc(17vh / var(--v03-ui,1)),120px);max-width:calc(46vw / var(--v03-ui,1))}
  .v03-dialogue-box{padding-bottom:54px}:is(.v03-dialogue-next,.v03-dialogue-choice){min-height:44px}
@@ -567,7 +567,7 @@ html[lang=ko] .v03-tip,html[lang=ko] .v03-dialogue-text,html[lang=ko] .v03-quest
    banner (above the hero) and the talk prompt (below the hero) each keep
    their own place. Measured at 760x350 with all four on screen. ----- */
 @media (pointer:coarse){
- .v03-tip{margin-left:calc(min(280px,calc(60vw / var(--v03-ui,1)))/-2 + 30px)}
+ .v03-tip{margin-left:calc(min(280px,calc(58vw / var(--v03-ui,1)))/-2 + 34px)}
  .v03-banner{top:calc(max(10px,env(safe-area-inset-top)) + 122px)}
  .v03-hud:has(.v03-hint:not([hidden])) .v03-banner{top:max(10px,env(safe-area-inset-top))}
  .v03-prompt{bottom:clamp(58px,calc(18vh / var(--v03-ui,1)),120px)}
