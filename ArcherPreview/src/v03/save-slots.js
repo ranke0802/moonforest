@@ -6,7 +6,8 @@ const INDEX_KEY='slots:v1',INTENT_KEY='intent:v1',LAST_KEY='last-slot:v1';
 // drafts and combat sequences are intentionally not inherited.
 export const INHERITED_PREFERENCES=Object.freeze(['archer-render-quality','moonforest-frame-rate-v2','moonforest-render-scale-v1','moonforest-plains-view-distance-v2','moonforest-weather-v1','moonforest-sword-trail-v1','moonforest-camera-motion-follow-v1','moonforest-camera-upward-limit-v1','moonforest-player-texture-pc-v1','moonforest-movement-speed-v1','moonforest-character-style-v1']);
 const usable=raw=>!!raw&&typeof raw.getItem==='function'&&typeof raw.setItem==='function';
-function prefixed(raw,prefix,fallback=null,inherited=[]){
+const isQuota=error=>error?.name==='QuotaExceededError'||error?.name==='NS_ERROR_DOM_QUOTA_REACHED'||error?.code===22||error?.code===1014;
+function prefixed(raw,prefix,fallback=null,inherited=[],onError=null){
  const inherit=new Set(inherited);
  let bindingRevision=0;
  return {
@@ -20,7 +21,11 @@ function prefixed(raw,prefix,fallback=null,inherited=[]){
    if(value!==null||!fallback||!inherit.has(key))return value;
    try{return fallback.getItem(key)??null;}catch{return null;}
   },
-  setItem(key,value){if(!usable(raw))throw new Error('브라우저 저장소를 사용할 수 없습니다.');raw.setItem(prefix+key,String(value));},
+  setItem(key,value){
+   if(!usable(raw))throw new Error('브라우저 저장소를 사용할 수 없습니다.');
+   try{raw.setItem(prefix+key,String(value));}
+   catch(error){if(isQuota(error))onError?.('quota',error);throw error;}
+  },
   keysStartingWith(start){
    const keys=[];
    for(let i=0;i<(raw?.length??0);i++){
@@ -35,7 +40,7 @@ function prefixed(raw,prefix,fallback=null,inherited=[]){
 export const editionPrefix=edition=>edition+':';
 export const slotPrefix=(edition,slot)=>edition+':slot'+slot+':';
 export function editionStorage(raw,fallback,edition){return prefixed(raw,editionPrefix(edition)+'pref:',fallback,INHERITED_PREFERENCES);}
-export function slotStorage(raw,edition,slot){return prefixed(raw,slotPrefix(edition,slot));}
+export function slotStorage(raw,edition,slot,onError=null){return prefixed(raw,slotPrefix(edition,slot),null,[],onError);}
 const validSlot=value=>Number.isInteger(value)&&value>=1&&value<=SLOT_COUNT;
 const emptyMeta=slot=>({slot,used:false});
 function cleanMeta(slot,value){
@@ -45,20 +50,41 @@ function cleanMeta(slot,value){
  return {slot,used:true,chapter:number(value.chapter,1,9),title:text(value.title,60),titleKey:text(value.titleKey,60)||undefined,place:text(value.place,40),placeKey:text(value.placeKey,40)||undefined,character:text(value.character,24),
   level:number(value.level,1,99),playSeconds:Math.floor(number(value.playSeconds,0,3.6e7)),createdAt:number(value.createdAt,0,8.64e15),savedAt:number(value.savedAt,0,8.64e15)};
 }
+function recoverSlotsFromKeys(raw,edition){
+ const recovered=Array.from({length:SLOT_COUNT},(_,i)=>emptyMeta(i+1));
+ if(!raw||typeof raw.key!=='function')return recovered;
+ const count=raw.length??0;
+ for(let slot=1;slot<=SLOT_COUNT;slot++){
+  const prefix=slotPrefix(edition,slot);
+  let hasAny=false;
+  try{
+   for(let i=0;i<count;i++){const key=raw.key(i);if(typeof key==='string'&&key.startsWith(prefix)){hasAny=true;break;}}
+  }catch{hasAny=false;}
+  if(hasAny)recovered[slot-1]=cleanMeta(slot,{used:true,chapter:1,title:'',level:1,playSeconds:0});
+ }
+ return recovered;
+}
 export function readSlotIndex(raw,edition){
- let parsed=null;try{parsed=JSON.parse(raw?.getItem(editionPrefix(edition)+INDEX_KEY)??'null');}catch{parsed=null;}
+ let rawIndex=null;try{rawIndex=raw?.getItem(editionPrefix(edition)+INDEX_KEY)??null;}catch{rawIndex=null;}
+ let parsed=null,damaged=false;
+ if(rawIndex!==null){try{parsed=JSON.parse(rawIndex);}catch{parsed=null;damaged=true;}}
+ if(!parsed||typeof parsed!=='object'||Array.isArray(parsed)){
+  if(damaged||rawIndex===null)return recoverSlotsFromKeys(raw,edition);
+  parsed=null;
+ }
  return Array.from({length:SLOT_COUNT},(_,i)=>cleanMeta(i+1,parsed?.[i+1]));
 }
-function writeIndex(raw,edition,index){
+function writeIndex(raw,edition,index,onError=null){
  if(!usable(raw))return false;
  const out={};for(const meta of index)if(meta.used)out[meta.slot]=meta;
- try{raw.setItem(editionPrefix(edition)+INDEX_KEY,JSON.stringify(out));return true;}catch{return false;}
+ try{raw.setItem(editionPrefix(edition)+INDEX_KEY,JSON.stringify(out));return true;}
+ catch(error){if(isQuota(error))onError?.('quota',error);return false;}
 }
-export function writeSlotMeta(raw,edition,slot,patch){
+export function writeSlotMeta(raw,edition,slot,patch,onError=null){
  if(!validSlot(slot))return false;
  const index=readSlotIndex(raw,edition),current=index[slot-1];
  index[slot-1]=cleanMeta(slot,{...current,...patch,used:true,createdAt:current.used?current.createdAt:patch.createdAt??patch.savedAt});
- return writeIndex(raw,edition,index);
+ return writeIndex(raw,edition,index,onError);
 }
 // Removes every key of one slot. Other slots, preferences and other editions
 // are never touched; an unreadable storage reports false instead of throwing.
@@ -90,13 +116,16 @@ export function writeIntent(session,edition,intent){if(!usable(session))return f
 export function clearIntent(session,edition){try{session?.removeItem(editionPrefix(edition)+INTENT_KEY);}catch{/* optional */}}
 
 // One object for the page: which slot this document is bound to, and why.
-export function createSaveSession({local,session,edition,now=()=>Date.now()}){
+export function createSaveSession({local,session,edition,now=()=>Date.now(),onStorageError=null}){
  const intent=readIntent(session,edition);clearIntent(session,edition);
  let last=null;try{last=Number(local?.getItem(editionPrefix(edition)+LAST_KEY));}catch{last=null;}
+ const listeners=new Set();if(onStorageError)listeners.add(onStorageError);
+ const reportError=(kind,error)=>{for(const fn of listeners)try{fn(kind,error);}catch{/* listener error */}};
  const index=readSlotIndex(local,edition);let slot=chooseBootSlot(index,{requested:intent?.slot??null,last});
- const journey=slotStorage(local,edition,slot);
+ const journey=slotStorage(local,edition,slot,reportError);
  return {
   edition,intent,journey,
+  onStorageError(fn){if(typeof fn==='function')listeners.add(fn);return ()=>listeners.delete(fn);},
   get slot(){return slot;},
   // New game in place (2026-11-19): wipe the target slot and bind this page's
   // progress storage to it, so the title's own click keeps sound and no reload
@@ -115,9 +144,9 @@ export function createSaveSession({local,session,edition,now=()=>Date.now()}){
   inspectSlot:target=>validSlot(target)?slotStorage(local,edition,target):null,
   meta:()=>readSlotIndex(local,edition)[slot-1],
   // Marks the bound slot as a real save. Called when a game actually starts.
-  commit(patch={}){const at=now();try{local?.setItem(editionPrefix(edition)+LAST_KEY,String(slot));}catch{/* optional */}return writeSlotMeta(local,edition,slot,{...patch,savedAt:at,createdAt:at});},
+  commit(patch={}){const at=now();try{local?.setItem(editionPrefix(edition)+LAST_KEY,String(slot));}catch{/* optional */}return writeSlotMeta(local,edition,slot,{...patch,savedAt:at,createdAt:at},reportError);},
   // Updates an existing save only: a slot becomes a save through commit().
-  touch(patch={}){if(!readSlotIndex(local,edition)[slot-1].used)return false;return writeSlotMeta(local,edition,slot,{...patch,savedAt:now()});},
+  touch(patch={}){if(!readSlotIndex(local,edition)[slot-1].used)return false;return writeSlotMeta(local,edition,slot,{...patch,savedAt:now()},reportError);},
   wipe(target){
    if(!wipeSlot(local,edition,target))return false;
    if(target===slot)journey.rebind(slotPrefix(edition,slot));

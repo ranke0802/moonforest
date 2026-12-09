@@ -297,6 +297,12 @@ test('restore from a picked file: errors stay on the file step, the summary is t
  // The slot is filled now: restore is refused without opening anything.
  assert.equal(await h.transfer.run({transfer:'restore',slot:3}),null);
  assert.deepEqual(h.transfer.notice(),{tone:'error',text:t('transfer.error.slot-filled')});
+ // Deleting a filled slot asks confirmation, wipes it, and allows restoring again when all 3 slots are full.
+ const delRun=h.transfer.run({transfer:'delete',slot:3});
+ await waitFor(h.find,'.is-confirm .v03-panel-accept');
+ h.click('.is-confirm .v03-panel-accept');
+ assert.deepEqual(await delRun,{deleted:3});
+ assert.equal(readSlotIndex(local,edition)[2].used,false,'deleted slot becomes empty for restore');
 });
 
 test('export: browser download, share sheet in a home-screen app, and the text box as the last way',async()=>{

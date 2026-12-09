@@ -4,6 +4,9 @@
 .v03-slots.has-transfer{grid-template-columns:minmax(0,1fr) auto;align-items:stretch}
 .v03-slot-row{display:contents}
 .v03-slot-row>.v03-slot{min-width:0}
+.v03-slot-actions{display:flex;gap:4px;align-items:stretch}
+.v03-slot-transfer[data-transfer="delete"]{min-width:56px;border-color:#c66a5866!important;color:#f4c6b8}
+.v03-slot-transfer[data-transfer="delete"]:hover,.v03-slot-transfer[data-transfer="delete"]:focus-visible{background:#8c322433!important;border-color:#e28270!important}
 .v03-slot-transfer{display:flex!important;align-items:center;justify-content:center;min-height:44px;min-width:84px;max-width:9.5em;padding:6px 12px!important;text-align:center;line-height:1.25;font-size:13px!important;letter-spacing:.04em;overflow-wrap:anywhere;background:#ffffff08!important;border:1px solid #ae925940!important;border-radius:4px;color:#e6d8b0;transition:background .15s ease,border-color .15s ease}
 .v03-slot-transfer:hover,.v03-slot-transfer:focus-visible{background:#cfb77b22!important;border-color:var(--v03-gold)!important}
 .v03-slot-transfer[data-transfer="restore"]{border-style:dashed!important}

@@ -188,7 +188,14 @@ export function createTitleScreen({doc,mount=doc.body,wait=ms=>new Promise(resol
      if(transfer&&mode!=='chapters'){
       const kind=meta.used?'export':'restore',row=el(doc,'div','v03-slot-row'),act=el(doc,'button','v03-slot-transfer',t('transfer.'+kind));
       act.type='button';act.dataset.transfer=kind;act.dataset.transferSlot=String(meta.slot);act.setAttribute('aria-label',t('transfer.'+kind+'Aria',{slot:meta.slot}));
-      act.addEventListener('click',()=>close({transfer:kind,slot:meta.slot}));row.append(button,act);list.append(row);
+      act.addEventListener('click',()=>close({transfer:kind,slot:meta.slot}));
+      if(meta.used){
+       const actions=el(doc,'div','v03-slot-actions'),del=el(doc,'button','v03-slot-transfer',t('transfer.delete'));
+       del.type='button';del.dataset.transfer='delete';del.dataset.transferSlot=String(meta.slot);del.setAttribute('aria-label',t('transfer.deleteAria',{slot:meta.slot}));
+       del.addEventListener('click',()=>close({transfer:'delete',slot:meta.slot}));
+       actions.append(act,del);row.append(button,actions);
+      }else row.append(button,act);
+      list.append(row);
      }else list.append(button);
     }
     const back=el(doc,'button','v03-panel-back',t('panel.back'));back.type='button';back.addEventListener('click',()=>close(null));

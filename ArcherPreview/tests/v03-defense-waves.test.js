@@ -253,7 +253,7 @@ import {QUESTS as STORY_QUESTS,ROUTES} from '../src/v03/data/chapter1.js';
 import {setPack} from '../src/v03/i18n.js';
 
 test('after M11 Jeffrey offers S01 first, then W01; its HUD line names him',()=>{
- const storage=memory(),errands=createErrandLog({errands:ERRANDS,storage}),done=id=>id==='M04'||id==='M11';
+ const storage=memory(),errands=createErrandLog({errands:ERRANDS,storage}),done=id=>id==='M03'||id==='M04'||id==='M11';
  assert.equal(errands.offerFor('youth',done)?.id,'S01');errands.accept('S01');
  assert.equal(errands.offerFor('youth',done)?.id,'W01');
  const waves=createWaveErrand({api:{world:{mapId:'village'}},storage:()=>storage,hud:{},content:{ERRANDS,NPCS}});

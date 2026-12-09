@@ -316,18 +316,18 @@ export const DIALOGUES=Object.freeze({
  ],
  'smith-errand':[
   {who:'대장장이',text:'곰하고 붙었다며. 날 좀 보자. …이가 나갔구나.'},
-  {who:'대장장이',text:'우선 작업대에서 무뎌진 장비부터 한 번 수리해 봐. 손질 끝나면 강화에 쓸 쇠조각을 챙겨 주마.'},
+  {who:'대장장이',text:'우선 작업대에서 무뎌진 장비부터 한 번 수리해 봐. 손질 끝나면 강화에 쓸 쇳조각을 챙겨 주마.'},
  ],
  'smith-errand-wait':[
   {who:'대장장이',text:'작업대 비어 있다. 장비 수리부터 한 번 해 봐.'},
  ],
  'smith-errand-done':[
-  {who:'대장장이',text:'깔끔하게 잡혔군. 약속대로 쇠조각을 챙겨 주마.'},
+  {who:'대장장이',text:'깔끔하게 잡혔군. 약속대로 쇳조각을 챙겨 주마.'},
   {who:'대장장이',text:'수리로 끝낼 게 아니라 날을 더 벼려 볼 차례다. 준비되면 다시 말을 걸어.'},
  ],
  'smith-forge-errand':[
   {who:'대장장이',text:'자, 이제 직접 망치를 쥐고 장비를 강화해 볼 차례다.'},
-  {who:'대장장이',text:'작업대에서 장비를 한 번 강화해 봐. 링이 가운데 모일 때 내리치면 된다. 여분으로 쇠조각 하나 더 얹어 주마.',effects:['give:iron-scrap:1']},
+  {who:'대장장이',text:'작업대에서 장비를 한 번 강화해 봐. 링이 가운데 모일 때 내리치면 된다. 여분으로 쇳조각 하나 더 얹어 주마.',effects:['give:iron-scrap:1']},
  ],
  'smith-forge-wait':[
   {who:'대장장이',text:'작업대 비어 있다. 장비 강화 한 번 해 봐. 망치는 링이 가운데 모일 때다.'},
@@ -517,7 +517,7 @@ export const DIALOGUES=Object.freeze({
  // The alpha's fang (2026-12-08, user: Gunta sends the hero to the smith with it; a legendary sword).
  'driver-fang':[
   {who:'마부',text:'그 우두머리 놈 송곳니, 아직 갖고 있지? 버리지 말거라.'},
-  {who:'마부',text:'대장장이한테 가져가 보렴. 그만한 송곳니면 이 근방에 둘도 없는 검이 나올 게다. 고철 두 개는 내가 보태마.',effects:['give:iron-scrap:2']},
+  {who:'마부',text:'대장장이한테 가져가 보렴. 그만한 송곳니면 이 근방에 둘도 없는 검이 나올 게다. 쇳조각 두 개는 내가 보태마.',effects:['give:iron-scrap:2']},
   {who:'나',text:'(망치질이 잘 되면 전설이라 부를 만한 검이 되겠지.)'},
  ],
  'driver-fang-wait':[
@@ -640,7 +640,7 @@ export const ERRANDS=Object.freeze([
  // entry, so an old save is never paid twice.
  {id:'M06',giver:'driver',after:'M04',afterStep:'M04/bear',special:true,goldSource:'v03-quest-M06',reward:{gold:250},title:'우두머리 늑대',offer:'driver-alpha',wait:'driver-alpha-wait',done:'driver-alpha-done',steps:[
   {id:'alpha',text:'초원 한가운데의 우두머리 늑대 쓰러뜨리기',type:'defeat',kind:'wolf',actor:'alpha-wolf.r8',count:1,map:'great-plains',at:{x:29,z:37,radius:28}},
-  {id:'report',text:'마부에게 알리기',type:'talk',targets:['driver'],turnIn:true},
+  {id:'report',text:'군타에게 알리기',type:'talk',targets:['driver'],turnIn:true},
  ]},
  // Gunta's fang errand (2026-12-08, user): after the alpha, its fang becomes the legendary sword at the smith's.
  {id:'S08',giver:'driver',after:'M04',afterErrand:'M06',reward:{gold:80},title:'우두머리의 송곳니',offer:'driver-fang',wait:'driver-fang-wait',done:'driver-fang-done',steps:[
@@ -706,7 +706,7 @@ export const TIPS=Object.freeze([
  {id:'talk',when:'near-npc',title:'대화',keys:'가까이에서 E 키로 말을 겁니다.',touch:'가까이 가면 뜨는 버튼으로 말을 겁니다.',text:'전투 중에는 대화할 수 없습니다.'},
  {id:'sprint',when:'step:M00/road',title:'질주',keys:'Shift를 길게 누르면 달립니다.',touch:'회피 버튼을 길게 누르면 달립니다.',text:'스태미나를 씁니다. 목표·지도를 따라가세요.'},
  {id:'stamina',combat:true,when:'low-stamina',title:'스태미나',keys:'노란 막대가 스태미나입니다.',touch:'노란 막대가 스태미나입니다.',text:'공격·회피·방패·질주에 쓰고, 멈추면 찹니다.'},
- {id:'rest',when:'effect:rest',title:'휴식과 기록',keys:'여관 주인에게 말을 걸면 쉴 수 있습니다.',touch:'여관 주인에게 말을 걸면 쉴 수 있습니다.',text:'체력·회복약이 차고 여정이 기록됩니다.'},
+ {id:'rest',when:'effect:rest',title:'휴식과 기록',keys:'밀로나에게 말을 걸면 쉴 수 있습니다.',touch:'밀로나에게 말을 걸면 쉴 수 있습니다.',text:'체력·회복약이 차고 여정이 기록됩니다.'},
  {id:'clues',when:'step:M07/clues',title:'살펴보기',keys:'수상한 물건 가까이에서 E 키로 살펴봅니다.',touch:'가까이 가면 뜨는 버튼으로 살펴봅니다.',text:'찾은 것은 목표에 표시됩니다.'},
  // 1127-combat: the heavy attack again once the hunt has only used plain hits; the dodge counter the first time it opens.
  {id:'heavy-hunt',combat:true,when:'light-streak',title:'강공격',target:'#attack-button',keys:'J · 좌클릭을 길게 눌렀다 떼세요.',touch:'검 버튼을 길게 눌렀다 떼세요.',text:'강공격으로 마무리하면 경험치 +50%.'},

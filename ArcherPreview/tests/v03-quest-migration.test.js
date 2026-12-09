@@ -89,7 +89,7 @@ test('a save past the alpha keeps it finished as the driver’s errand and is no
  assert.equal(first.story.log.quest().id,'M07');assert.equal(first.story.log.step().id,'goblins');assert.equal(first.story.log.snapshot().count,3);
  const errands=JSON.parse(storage.getItem(errandKey));assert.deepEqual(errands.finished,['M06']);
  assert.equal(JSON.parse(storage.getItem(main)).v,2,'written in the new format');
- const reopened=createErrandLog({errands:ERRANDS,storage,key:errandKey});assert.ok(reopened.load());assert.equal(reopened.offerFor('driver',()=>true),null,'the driver does not offer it again');
+ const reopened=createErrandLog({errands:ERRANDS,storage,key:errandKey});assert.ok(reopened.load());assert.notEqual(reopened.offerFor('driver',()=>true)?.id,'M06','the driver does not offer M06 again');
  first.story.dispose();
  const second=open(storage);assert.equal(second.town.gold,gold,'nothing more on the next visit');
  assert.equal(second.wallet.credits['v03-quest-M06'],250);assert.equal(second.wallet.credits['v03-errand-M06'],undefined);

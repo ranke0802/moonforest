@@ -65,3 +65,14 @@ test('a save session consumes its intent once and commits the bound slot',()=>{
  const next=createSaveSession({local,session,edition:E});assert.equal(next.slot,2);
  assert.equal(writeIntent(null,E,{slot:1,mode:'new'}),false);
 });
+test('damaged slots:v1 recovers occupied slots from prefixed keys and surfaces QuotaExceededError',()=>{
+ const raw=memory({'moonforest-0.3:slots:v1':'{corrupt','moonforest-0.3:slot2:v03-story-v1':'{"v":2,"id":"M01","quest":1,"step":0,"count":0,"done":[]}'});
+ const recovered=readSlotIndex(raw,E);
+ assert.equal(recovered[0].used,false);assert.equal(recovered[1].used,true,'slot 2 recovered from its prefixed keys');assert.equal(recovered[2].used,false);
+ let quotaEvents=0;
+ const full={get length(){return 0;},key:()=>null,getItem:()=>null,setItem(){const e=new Error('quota');e.name='QuotaExceededError';throw e;},removeItem(){}};
+ const session=createSaveSession({local:full,session:memory(),edition:E});
+ session.onStorageError(kind=>{if(kind==='quota')quotaEvents++;});
+ assert.throws(()=>session.journey.setItem('k','v'));
+ assert.equal(quotaEvents,1);
+});

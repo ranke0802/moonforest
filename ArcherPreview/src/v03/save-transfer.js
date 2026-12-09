@@ -135,6 +135,14 @@ function versionCheck(data){
   if(version>known)return 'newer';
   if(version<known)return 'older';
  }
+ if(Object.hasOwn(data,'v03-story-v1')){
+  let value=null;try{value=JSON.parse(data['v03-story-v1']);}catch{return 'damaged';}
+  if(value&&value.v!==undefined){
+   if(!Number.isInteger(value.v))return 'damaged';
+   if(value.v>2)return 'newer';
+   if(value.v<1)return 'older';
+  }
+ }
  return null;
 }
 // → {ok:true,edition,payload,meta,summary,check} | {ok:false,code}
@@ -367,12 +375,22 @@ export function createSaveTransfer({doc,view=doc.defaultView,save,title,describe
   refreshLoss();persist();
   return {restored:slot};
  }
+ async function deleteFlow(slot){
+  const ok=await title.confirm({title:t('confirm.deleteSlotTitle'),message:t('confirm.deleteSlot',{slot}),accept:t('confirm.deleteSlotAccept')});
+  if(disposed)return null;
+  if(!ok){notice={tone:'info',text:t('transfer.cancelled')};return null;}
+  if(!save.wipe?.(slot)){notice={tone:'error',text:t('toast.wipeFailed')};return null;}
+  notice={tone:'info',text:t('transfer.deleted',{slot})};
+  refreshLoss();
+  return {deleted:slot};
+ }
  return {
-  // picked: {transfer:'export'|'restore',slot} from the slot list.
+  // picked: {transfer:'export'|'restore'|'delete',slot} from the slot list.
   async run(picked){
    if(disposed||!picked||!validSlot(picked.slot))return null;
    const meta=readSlotIndex(raw(),edition)[picked.slot-1];
    if(picked.transfer==='export'&&meta.used){await exportFlow(picked.slot);return null;}
+   if(picked.transfer==='delete'&&meta.used)return deleteFlow(picked.slot);
    if(picked.transfer==='restore'&&!meta.used)return restoreFlow(picked.slot);
    notice={tone:'error',text:errorText(picked.transfer==='restore'?'slot-filled':'not-save')};return null;
   },

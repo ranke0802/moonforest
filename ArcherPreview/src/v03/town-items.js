@@ -40,7 +40,7 @@ export const TOWN_ITEMS=Object.freeze({
  'rune-shard':mat(9),'tainted-fang':mat(11),
  'arrow-fletching':mat(5),'ward-cord':mat(8),
  'iron-stud':mat(9),'burial-clasp':mat(6),'ghoul-mail':mat(12),
- 'alpha-wolf-fang':mat(20),
+ 'alpha-wolf-fang':mat(0),
  'alpha-fang-blade':blade(17,100,'violet-silver','alpha-fang'),
  // The Chain of Light (2026-11-30, user): worn in the shield slot, it replaces the guard and the push
  // with a thrown chain (v03/light-chain.js). It never wears (nothing strikes it) and is not tempered.

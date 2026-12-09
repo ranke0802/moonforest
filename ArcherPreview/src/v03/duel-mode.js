@@ -4,6 +4,7 @@
 // per-frame allocations, computes S+/S/A/B/C rank, and renders a 1200x630
 // shareable PNG result card.
 import {OPENING_STAGE} from './data/chapter1.js';
+import {t} from './i18n.js';
 
 export const DUEL_BEST_STORAGE_KEY='moonforest-duel-best-v1';
 export const DUEL_STAGE=Object.freeze({...OPENING_STAGE});
@@ -54,34 +55,36 @@ export function formatDuelTime(seconds){
 }
 
 export function computeDuelRank({timeSeconds=0,parries=0,ripostes=0,playerHits=0,hpRatio=1,cleared=false}={}){
-  const t=Math.max(0,Number.isFinite(timeSeconds)?timeSeconds:0);
+  const timeVal=Math.max(0,Number.isFinite(timeSeconds)?timeSeconds:0);
   const p=Math.max(0,Math.floor(parries)||0);
   const r=Math.max(0,Math.floor(ripostes)||0);
   const h=Math.max(0,Math.floor(playerHits)||0);
   const hp=Math.max(0,Math.min(1,Number.isFinite(hpRatio)?hpRatio:0));
   const noHit=cleared&&h===0;
+  timeSeconds=timeVal;
   if(!cleared){
     const score=Math.max(0,p*450+r*300-h*120);
-    return {rank:'D',title:'패배 · 재도전',score,noHit:false,color:'#c96868'};
+    return {rank:'D',title:t('duel.rankTitle.D'),score,noHit:false,color:'#c96868'};
   }
-  const speedBonus=Math.round(Math.max(0,180-t)*28);
+  const speedBonus=Math.round(Math.max(0,180-timeSeconds)*28);
   const hpBonus=Math.round(hp*1000);
   const score=Math.max(500,5000+speedBonus+p*900+r*600+(noHit?2500:0)+hpBonus-h*450);
-  if(noHit&&p>=2&&t<=75)return {rank:'S+',title:'달빛의 화신 · PERFECT',score,noHit:true,color:'#ffe48f'};
-  if((noHit&&t<=95)||(p>=3&&h<=1&&t<=90))return {rank:'S',title:'달빛 검성',score,noHit,color:'#f0c96d'};
-  if(h<=3&&t<=135)return {rank:'A',title:'은빛 수호자',score,noHit,color:'#9cd8c0'};
-  if(h<=6)return {rank:'B',title:'달숲의 전사',score,noHit,color:'#8fb7dc'};
-  return {rank:'C',title:'생존자',score,noHit,color:'#b8b3a6'};
+  if(noHit&&p>=2&&timeSeconds<=75)return {rank:'S+',title:t('duel.rankTitle.S+'),score,noHit:true,color:'#ffe48f'};
+  if((noHit&&timeSeconds<=95)||(p>=3&&h<=1&&timeSeconds<=90))return {rank:'S',title:t('duel.rankTitle.S'),score,noHit,color:'#f0c96d'};
+  if(h<=3&&timeSeconds<=135)return {rank:'A',title:t('duel.rankTitle.A'),score,noHit,color:'#9cd8c0'};
+  if(h<=6)return {rank:'B',title:t('duel.rankTitle.B'),score,noHit,color:'#8fb7dc'};
+  return {rank:'C',title:t('duel.rankTitle.C'),score,noHit,color:'#b8b3a6'};
 }
 
 export function formatDuelShareText(summary,shareUrl=''){
-  const bossName=DUEL_BOSSES[summary.boss]?.name??'우두머리 늑대';
-  const tags=[`[${summary.rank}랭크]`,formatDuelTime(summary.timeSeconds),`🔥패링 ${summary.parries}회`];
-  if(summary.ripostes>0)tags.push(`⚡반격일섬 ${summary.ripostes}회`);
-  tags.push(summary.noHit?'무피격 NO HIT':`피격 ${summary.playerHits}회`);
-  tags.push(`${summary.score.toLocaleString()}점`);
-  const base=`🌙 MOONFOREST ${bossName} 1:1 결투 ${tags.join(' | ')}`;
-  return shareUrl?`${base}\n도전하기 → ${shareUrl}`:base;
+  const bossKey=summary.boss==='bear'?'duel.boss.bear':'duel.boss.wolf';
+  const bossName=t(bossKey);
+  const tags=[t('duel.rankTag',{rank:summary.rank}),formatDuelTime(summary.timeSeconds),t('duel.shareParry',{n:summary.parries})];
+  if(summary.ripostes>0)tags.push(t('duel.shareRiposte',{n:summary.ripostes}));
+  tags.push(summary.noHit?t('duel.noHitFull'):t('duel.shareHits',{n:summary.playerHits}));
+  tags.push(t('duel.scoreText',{n:summary.score.toLocaleString()}));
+  const base=t('duel.shareLine',{boss:bossName,tags:tags.join(' | ')});
+  return shareUrl?`${base}\n${t('duel.shareChallenge',{url:shareUrl})}`:base;
 }
 
 export function renderDuelShareCard(canvas,summary){
@@ -217,14 +220,15 @@ export function createDuelController({doc,view,root,battle,combatFeel,api,boss='
   style.textContent=DUEL_CSS;
   (doc.head??doc.documentElement).append(style);
 
+  const bossLabel=()=>t(spec.kind==='bear'?'duel.boss.bear':'duel.boss.wolf');
   const hud=doc.createElement('div');
   hud.className='v03-duel-hud';hud.hidden=true;hud.setAttribute('role','status');
-  const bossEl=doc.createElement('span');bossEl.className='v03-duel-boss';bossEl.textContent=spec.name;
+  const bossEl=doc.createElement('span');bossEl.className='v03-duel-boss';bossEl.textContent=bossLabel();
   const timeEl=doc.createElement('span');timeEl.className='v03-duel-time';timeEl.textContent='00:00.0';
-  const parryEl=doc.createElement('span');parryEl.className='v03-duel-pill';parryEl.textContent='🔥 패링 0';
-  const hitEl=doc.createElement('span');hitEl.className='v03-duel-pill is-nohit';hitEl.textContent='NO HIT';
-  const retryHudBtn=doc.createElement('button');retryHudBtn.type='button';retryHudBtn.className='v03-duel-btn';retryHudBtn.dataset.ui='';retryHudBtn.textContent='↺ 재도전';
-  const storyHudBtn=doc.createElement('button');storyHudBtn.type='button';storyHudBtn.className='v03-duel-btn';storyHudBtn.dataset.ui='';storyHudBtn.textContent='본편 →';
+  const parryEl=doc.createElement('span');parryEl.className='v03-duel-pill';parryEl.textContent=t('duel.parryCount',{n:0});
+  const hitEl=doc.createElement('span');hitEl.className='v03-duel-pill is-nohit';hitEl.textContent=t('duel.noHit');
+  const retryHudBtn=doc.createElement('button');retryHudBtn.type='button';retryHudBtn.className='v03-duel-btn';retryHudBtn.dataset.ui='';retryHudBtn.textContent=t('duel.retry');
+  const storyHudBtn=doc.createElement('button');storyHudBtn.type='button';storyHudBtn.className='v03-duel-btn';storyHudBtn.dataset.ui='';storyHudBtn.textContent=t('duel.story');
   hud.append(bossEl,timeEl,parryEl,hitEl,retryHudBtn,storyHudBtn);
 
   const overlay=doc.createElement('div');
@@ -240,14 +244,14 @@ export function createDuelController({doc,view,root,battle,combatFeel,api,boss='
 
   const grid=doc.createElement('div');grid.className='v03-duel-grid';
   const makeStat=label=>{const box=doc.createElement('div');box.className='v03-duel-stat';const s=doc.createElement('span');s.textContent=label;const b=doc.createElement('b');box.append(s,b);grid.append(box);return b;};
-  const statTime=makeStat('클리어 타임'),statParry=makeStat('Ember Parry'),statRiposte=makeStat('반격 일섬'),statHits=makeStat('피격 / 점수');
+  const statTime=makeStat(t('duel.clearTime')),statParry=makeStat('Ember Parry'),statRiposte=makeStat(t('duel.riposte')),statHits=makeStat(t('duel.hitsScore'));
 
   const previewCanvas=doc.createElement('canvas');previewCanvas.className='v03-duel-preview';
   const actions=doc.createElement('div');actions.className='v03-duel-actions';
-  const btnRetry=doc.createElement('button');btnRetry.type='button';btnRetry.className='primary';btnRetry.textContent='↺ 즉시 재도전 (R)';
-  const btnSavePng=doc.createElement('button');btnSavePng.type='button';btnSavePng.textContent='📸 카드 PNG 저장';
-  const btnShare=doc.createElement('button');btnShare.type='button';btnShare.textContent='📋 기록·링크 복사';
-  const btnStory=doc.createElement('button');btnStory.type='button';btnStory.textContent='⚔ 본편 시작';
+  const btnRetry=doc.createElement('button');btnRetry.type='button';btnRetry.className='primary';btnRetry.textContent=t('duel.retryKey');
+  const btnSavePng=doc.createElement('button');btnSavePng.type='button';btnSavePng.textContent=t('duel.savePng');
+  const btnShare=doc.createElement('button');btnShare.type='button';btnShare.textContent=t('duel.copyShare');
+  const btnStory=doc.createElement('button');btnStory.type='button';btnStory.textContent=t('duel.startStory');
   actions.append(btnRetry,btnSavePng,btnShare,btnStory);
   const msgEl=doc.createElement('div');msgEl.className='v03-duel-msg';
 
@@ -270,10 +274,10 @@ export function createDuelController({doc,view,root,battle,combatFeel,api,boss='
   }
   function syncHudCounters(force=false){
     const c=currentCounts();
-    if(force||c.parries!==lastParries){lastParries=c.parries;parryEl.textContent=`🔥 패링 ${c.parries}`;}
+    if(force||c.parries!==lastParries){lastParries=c.parries;parryEl.textContent=t('duel.parryCount',{n:c.parries});}
     if(force||c.playerHits!==lastHits){
       lastHits=c.playerHits;
-      hitEl.textContent=c.playerHits===0?'NO HIT':`피격 ${c.playerHits}`;
+      hitEl.textContent=c.playerHits===0?t('duel.noHit'):t('duel.hitCount',{n:c.playerHits});
       hitEl.classList.toggle('is-nohit',c.playerHits===0);
     }
   }
@@ -317,15 +321,15 @@ export function createDuelController({doc,view,root,battle,combatFeel,api,boss='
     if(isBest)writeBest(storage,spec.kind,summary);
     lastSummary=summary;
 
-    heading.textContent=cleared?`${spec.name} 격파!`:`${spec.name}에게 쓰러졌습니다`;
-    sub.textContent=`${summary.title}${isBest?' · ★ 최고 기록 갱신':''}`;
+    heading.textContent=t(cleared?'duel.victory':'duel.defeat',{boss:bossLabel()});
+    sub.textContent=`${summary.title}${isBest?' · '+t('duel.newBest'):''}`;
     rankBadge.textContent=summary.rank;
     rankBadge.style.borderColor=summary.color;
     rankBadge.style.color=summary.color;
     statTime.textContent=formatDuelTime(summary.timeSeconds);
-    statParry.textContent=`${summary.parries}회`;
-    statRiposte.textContent=`${summary.ripostes}회`;
-    statHits.textContent=`${summary.noHit?'무피격':summary.playerHits+'회'} · ${summary.score.toLocaleString()}점`;
+    statParry.textContent=t('duel.times',{n:summary.parries});
+    statRiposte.textContent=t('duel.times',{n:summary.ripostes});
+    statHits.textContent=`${summary.noHit?t('duel.noHitShort'):t('duel.times',{n:summary.playerHits})} · ${t('duel.scoreText',{n:summary.score.toLocaleString()})}`;
     btnSavePng.hidden=!cleared;
     previewCanvas.hidden=!cleared;
     if(cleared)renderDuelShareCard(previewCanvas,summary);
@@ -343,22 +347,22 @@ export function createDuelController({doc,view,root,battle,combatFeel,api,boss='
       const url=previewCanvas.toDataURL('image/png');
       const a=doc.createElement('a');
       a.href=url;a.download=`moonforest-duel-${lastSummary.boss}-${lastSummary.rank}-${Math.round(lastSummary.timeSeconds)}s.png`;
-      a.click();msgEl.textContent='기록 카드 PNG가 저장되었습니다.';
-    }catch{msgEl.textContent='이미지 저장을 지원하지 않는 환경입니다.';}
+      a.click();msgEl.textContent=t('duel.pngSaved');
+    }catch{msgEl.textContent=t('duel.pngUnsupported');}
   });
   btnShare.addEventListener('click',async()=>{
     if(!lastSummary)return;
     const text=formatDuelShareText(lastSummary,shareUrl());
     try{
-      if(view?.navigator?.share){await view.navigator.share({title:'MOONFOREST 1:1 결투',text});msgEl.textContent='공유창을 열었습니다.';return;}
-      if(view?.navigator?.clipboard?.writeText){await view.navigator.clipboard.writeText(text);msgEl.textContent='기록과 도전 링크를 클립보드에 복사했습니다!';return;}
+      if(view?.navigator?.share){await view.navigator.share({title:'MOONFOREST 1:1',text});msgEl.textContent=t('duel.shared');return;}
+      if(view?.navigator?.clipboard?.writeText){await view.navigator.clipboard.writeText(text);msgEl.textContent=t('duel.copied');return;}
     }catch{}
     msgEl.textContent=text;
   });
 
   const onKey=event=>{
     if(disposed||event.repeat)return;
-    if((event.key==='r'||event.key==='R')&&(phase==='victory'||phase==='defeat')){event.preventDefault();void start();}
+    if((event.code==='KeyR'||event.key==='r'||event.key==='R')&&(phase==='victory'||phase==='defeat')){event.preventDefault();void start();}
   };
   view?.addEventListener?.('keydown',onKey);
 

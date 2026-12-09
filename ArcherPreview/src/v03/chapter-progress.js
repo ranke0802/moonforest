@@ -29,7 +29,10 @@ export function chapterProgress(storage,questSets){
  const lane=(id,replay)=>String(id)+(replay?'-replay':'');
  const persist=value=>{try{storage.setItem(KEY,JSON.stringify(value));return true;}catch{return false;}};
  return {id,replay,done,available,
-  markComplete(){if(done.has(id))return;done.add(id);persist({id,replay,done:[...done],places});},
+  markComplete(){
+   if(replay){persist({id,replay:false,done:[...done],places});return;}
+   if(done.has(id))return;done.add(id);persist({id,replay,done:[...done],places});
+  },
   select(next,{again=false,current}={}){
    if(!available(next)||(again&&!done.has(next)))return null;
    if(current?.character)places[lane(id,replay)]={character:current.character,title:current.title,titleKey:current.titleKey,place:current.place};

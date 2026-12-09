@@ -1,5 +1,11 @@
 # 0.3 변경 기록
 
+## 2026-12-09 12시 19분 · 7차 폴리싱 배치 7-3: 퀘스트·세이브 복원력·5개 언어 정합성 (Neon)
+- **3슬롯 만석 `.mfsave` 복원 해소(`v03/title-screen.js`, `v03/save-transfer.js`, `v03/save-transfer.css`, `v03/boot.js`)**: 사용 중인 슬롯에 `삭제`(`data-transfer="delete"`) 버튼과 2단계 확인 모달을 추가해 3슬롯이 가득 찬 상태에서도 기존 `restoreInto` 안전 계약을 유지하면서 원하는 슬롯을 비우고 `.mfsave` 백업을 복원 가능.
+- **S08 `우두머리의 송곳니` 소프트락 방지 & 서비스 NPC·리플레이 탈출(`v03/town-items.js`, `v03/story.js`, `v03/chapter-select.js`, `v03/chapter-progress.js`, `v03/boot.js`)**: `alpha-wolf-fang` 판매 불가(`sell: 0`) 처리, `alpha-fang-blade` 선제작 보유 시 S08 `blade`→`report` 자동 전환, 구 세이브/미소지 수락 시 송곳니 1개 보충. 서비스 NPC 직접 메뉴 종료 시 완료 의뢰 자동 보고 및 메인 퀘스트 대화 중 작업대 강제 진입 차단. 장 선택에 `자유 탐험으로 돌아가기`(`exitReplay`, 5개 언어) 추가 및 리플레이 완주 시 `replay: false` 자동 복귀.
+- **세이브 복원력 보강(`v03/save-slots.js`, `v03/defense-waves.js`, `v03/quests.js`, `v03/save-transfer.js`)**: `slots:v1` 손상/누락 시 슬롯 접두사 키 스캔으로 점유 슬롯 자동 복구, `QuotaExceededError` 감지 콜백 및 1회 토스트 안내(`toast.storageFull`), `defense-waves.js` 골드 입금 성공 확인 후 영수증 기록, `quests.js` 미래 버전(`v !== 2`) 가드 및 `save-transfer.js` 스토리 커서 버전 검사 추가.
+- **5개 언어 정합성 & 결투 모드 현지화(`v03/locales/{ko,en,ja,vi,zh}.js`, `v03/data/chapter1.js`, `v03/character-mount-locale.js`, `v03/duel-mode.js`)**: `en/ja/vi/zh` 마부 화자·M06 보고를 `Gunta`/`グンタ`/`Gunta`/`贡塔`로 통일, 탈것 잠금 안내 5개 언어 `마부→발탄`, 로딩/휴식 팁 `여관 주인/약초사 → 밀로나/제나`, 한국어 `쇠조각/고철 → 쇳조각`, 일본어 `ハリファばあちゃん` 통일. `duel-mode.js` 5개 언어 현지화(`duel.*`) 및 `event.code === 'KeyR'` IME 대응.
+
 ## 2026-12-09 12시 12분 · 7차 폴리싱 배치 7-2: 모바일 가로·대장간 피커·접근성·테스트 복구 (Neon)
 - **가이드 1줄 폭·가독성·동기 레이아웃 리드 복구(`v03/data/chapter1.js`, `v03/locales/{en,ja,vi}.js`, `v03/v03.css`, `v03/play-hud.js`)**: `ko/en/ja/vi` `boss.text`를 1줄 폭 기준으로 단축(`v03-ui-scale` 6/6 통과), `.v03-quest-tracking`을 `12px`(터치 `13px`)로 상향 및 `.keyboard-hint strong` `12px` 명시(`v03-ux-readability` 7/7 통과), `play-hud.js`에서 `ResizeObserver`가 있을 때 프레임/상태 갱신 중 동기 `getBoundingClientRect()` 호출 제거(`v03-cinema-hud` 5/5 통과).
 - **대장간 커스텀 피커 완결 & 완료 화면 사유·헤더 정렬(`v03/town-shop.js`, `v03/town-shop.css`)**: `.mf-bench-picker-item` `min-height: 2.75rem`(44px), 피커 열림 시 `Escape`/바깥 클릭이 모달보다 먼저 피커를 닫도록 처리, `ArrowUp/Down/Home/End` 키보드 탐색 및 선택 후 버튼 포커스 복원, `착용 중`/`부서짐` 상태 배지와 파손 장비 단련 경고, 제작·단련 완료 화면 재시도 불가 사유(`골드/재료 부족`) 표시, 작업대/수리 헤더 `돌아가기`+`닫기` 우측 정렬 및 모바일 가로 `[data-mode=forge],[data-mode=repair]` 컴팩트·오버레이 피커 적용.

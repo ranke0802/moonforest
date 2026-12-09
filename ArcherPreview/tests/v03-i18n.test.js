@@ -37,7 +37,7 @@ test('a language pack translates story, ui and shared-game text in place',async(
  localizeChapter(content,chapter1);
  assert.equal(content.QUESTS,quests,'same objects: the quest log keeps its references');
  assert.equal(content.QUESTS[0].title,'The Wolf and the Wagon');assert.equal(content.DIALOGUES['driver-idle'][0].who,'마부','speaker keys stay Korean (portraits)');
- assert.equal(speaker('마부'),'Driver');assert.equal(t('prompt.talkQuest',{name:'Driver'}),'Talk to Driver');
+ assert.equal(speaker('마부'),'Gunta');assert.equal(t('prompt.talkQuest',{name:'Gunta'}),'Talk to Gunta');
  assert.equal(tr('검 공격'),'Sword');assert.equal(tr('회복 2/4'),'Healing 2/4');assert.equal(tr('처음 보는 문장'),'처음 보는 문장');
  assert.equal(content.ERRANDS[1].title,'One Potion');assert.equal(content.ERRANDS[1].steps[0].text,'Brew a healing potion at Jena’s');assert.equal(content.DIALOGUES['herbalist-errand'][1].effects[0],'give:moon-herb:2','effects survive translation');
  assert.equal(chapter1.QUESTS[0].title,'늑대와 마차','the Korean source is untouched');

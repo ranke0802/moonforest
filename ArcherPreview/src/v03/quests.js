@@ -17,6 +17,7 @@ export function readCursor(value,quests){
   if(quest<0||quest<quests.length&&value.step>=(quests[quest].steps?.length??Infinity))return null;
   return {quest,step:value.step,count,done};
  }
+ if(value.v!==undefined)return null;
  if(!Number.isInteger(value.quest)||value.quest<0)return null;
  if(isHomecomingLine(quests))return value.quest<=LEGACY_ORDER.length?migrateLegacyCursor(value,quests):null;
  if(value.quest>quests.length)return null;

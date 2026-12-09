@@ -408,6 +408,8 @@ export function setupV03(api){
  // Slot export / restore on the slot screen. A slot restored into the one this
  // page is bound to is read again like another record when it is loaded.
  const transfer=save.local!==undefined?createSaveTransfer({doc,view,save,title,describe}):null,restoredHere=new Set();
+ let quotaWarned=false;
+ const unwatchStorageError=save.onStorageError?.(kind=>{if(kind==='quota'&&!quotaWarned&&!state.disposed){quotaWarned=true;api.toast?.(t('toast.storageFull'));}});
  // 2026-11-26: with restore available, 불러오기 stays open on an empty device (a
  // player who lost their storage looks for the restore there).
  const canLoad=()=>!!transfer||save.index().some(meta=>meta.used);
@@ -653,6 +655,7 @@ export function setupV03(api){
    if(!picked||typeof picked!=='object')return picked;
    const done=await transfer.run(picked);if(state.disposed||state.screen!=='title')return null;
    if(done?.restored===save.slot)restoredHere.add(done.restored);
+   if(done?.deleted===save.slot)restoredHere.add(done.deleted);
    title.setEnabled('load',canLoad());
   }
  }
@@ -685,11 +688,11 @@ export function setupV03(api){
    const slot=action==='continue'?continueSlot():await pickSlot('load');if(slot===null)return;
    const meta=save.index()[slot-1];if(!meta?.used)return;
    const preview=chaptersFor(save.inspectSlot?.(slot)??save.journey);
-   const choice=action==='continue'?{id:preview.id}:await title.chooseChapter({progress:preview,used:true,reset:false});
+   const choice=action==='continue'?{id:preview.id,replay:preview.replay}:await title.chooseChapter({progress:preview,used:true,reset:false});
    if(!choice)return;
    if(!ready){api.toast?.(t('toast.preparing'));return;}
-   // The chapter the record is on (no replay asked) continues exactly where it was.
-   const resume=choice.id===preview.id&&!choice.replay,changed=slot!==save.slot||restoredHere.has(slot);
+   // The chapter the record is on (unless replay or exitReplay was requested) continues where it was.
+   const resume=choice.id===preview.id&&!choice.replay&&!choice.exitReplay,changed=slot!==save.slot||restoredHere.has(slot);
    if(changed){
     restoredHere.delete(slot);
     // In place when the game can read a record again on this page (user, 2026-11-21: no
@@ -1283,6 +1286,6 @@ export function setupV03(api){
    foes:()=>(battle.encounters??[]).map(foe=>({kind:foe.summonKind??foe.kind,active:!!foe.active,hp:Math.round(foe.brain?.hp??0),x:+(foe.actor?.position.x??0).toFixed(1),z:+(foe.actor?.position.z??0).toFixed(1)})),
   },
   inspect:()=>({story:story.inspect(),combat:combatTarget.inspect(),feel:combatFeel.inspect(),chain:lightChain?.inspect()??null,duel:duel?.inspect()??null,funnel:funnel.inspect(),screen:state.screen,attract:state.attract,slot:save.slot,intent:save.intent,playSeconds:Math.floor(state.playSeconds),worldStarted:state.worldStarted}),
-  dispose(){if(state.disposed)return;state.disposed=true;uncoverTitle();if(battle?.combat){battle.combat.isParryRiposte=null;if(battle.combat.onJustGuard===handleJustGuard)battle.combat.onJustGuard=null;}duel?.dispose();duel=null;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();loadTrace.dispose();disposeAccessibility();audioMix.dispose();staleBuild.dispose();bgm.dispose();greatAttackFx?.dispose();greatAttackFx=null;attackCues?.dispose();attackCues=null;attackTelegraph?.dispose();attackTelegraph=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();cape?.dispose();cape=null;liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
+  dispose(){if(state.disposed)return;state.disposed=true;unwatchStorageError?.();uncoverTitle();if(battle?.combat){battle.combat.isParryRiposte=null;if(battle.combat.onJustGuard===handleJustGuard)battle.combat.onJustGuard=null;}duel?.dispose();duel=null;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();loadTrace.dispose();disposeAccessibility();audioMix.dispose();staleBuild.dispose();bgm.dispose();greatAttackFx?.dispose();greatAttackFx=null;attackCues?.dispose();attackCues=null;attackTelegraph?.dispose();attackTelegraph=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();cape?.dispose();cape=null;liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
  };
 }

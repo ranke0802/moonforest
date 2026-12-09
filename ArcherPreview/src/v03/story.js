@@ -389,6 +389,11 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   if(!talk||talk.kind!=='offer'&&waves.after(talk))return;
   if(talk.kind==='offer'){
    if(!errands.accept(talk.errand.id))return;
+   if(talk.errand.id==='S08'){
+    const hasBlade=(api.itemCount?.('alpha-fang-blade')??0)>0;
+    if(hasBlade)errandResults(errands.notify({type:'town',action:'craft',item:'alpha-fang-blade'}));
+    else if(!replaying&&(api.itemCount?.('alpha-wolf-fang')??0)===0)api.grantItem?.('alpha-wolf-fang',1);
+   }
    if(tips.showing){tips.queue.unshift(tips.showing);tips.showing=null;hud.setRing(null);}
    tips.queue.unshift({title:t('errand.accepted',{title:talk.errand.title}),keys:errands.objective(talk.errand.id),touch:errands.objective(talk.errand.id),text:''});
    // Its page joins the panel; the page shown stays, the count lights up (2026-11-27).
@@ -1130,7 +1135,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
      const played=await converse();
      // A making errand taken or under way here goes straight to the bench or the brew, and its hand-in
      // follows in the same visit (2026-12-08, user: no talking again for every crafting quest).
-     const job=played&&!disposed?serviceJob(npc):null;
+     const job=played&&!disposed&&!waiting.questLine?serviceJob(npc):null;
      if(job){
       await api.openTownShop(npc,job);
       if(!disposed&&api.world.mapId===member.npc.map&&errands.waitingOn(npc))await converse();
@@ -1147,6 +1152,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
       if(disposed||!action||action==='leave')break;
       next=await api.openTownShop(npc,action);
      }
+     if(!disposed&&api.world.mapId===member.npc.map&&errands.waitingOn(npc))await converse();
      break;
     }
    }
@@ -2531,6 +2537,9 @@ const NOD=1.6,SNORES=Object.freeze([0,1].map(nod=>SCENE.sleepShot+(nod+.3)*NOD))
    if(!fresh&&!replay&&api.hasSettledQuest){
     if(log.recoverSettled(api.hasSettledQuest)&&log.finished)onChapterEnd?.();
     errands.recoverSettled(api.hasSettledQuest);
+   }
+   if(errands.step('S08')?.id==='blade'&&(api.itemCount?.('alpha-fang-blade')??0)>0){
+    errands.notify({type:'town',action:'craft',item:'alpha-fang-blade'});
    }
    caveGate.bind(key,fresh);
    errandPoll=0;greetKey=key?key+':greeted':GREET_KEY;loadGreeted();
