@@ -1,5 +1,11 @@
 # 0.3 변경 기록
 
+## 2026-12-09 17시 16분 · 사용자 승인 고용량 모델 2종 적용 (`inn-sign.glb`, `vivian.glb`, 총 −6.56 MB) (Neon)
+- **실색상 24컷 비교 검수본 승인 반영(`v03/models/props/inn-sign.glb`, `v03/models/vivian.glb`)**: Babylon.js 9.31 실제 KTX2/Meshopt 디코더로 4시점(정면·사선·측면·후면/클로즈업) 실색상 비교 HTML(`Docs/Reviews/2026-12-09/MOONFOREST_고용량모델2종_실색상_비교검수.html`) 검수 및 사용자 승인("고용량 모델 2종 검수함. 적용해.")을 거쳐 적용. 원본 파일은 `Sources/props/inn-sign-2026-12-09/inn-sign-original-2k.glb`(4.27 MB) 및 `Sources/actors/vivian/2026-12-09/vivian-original-2k-46k.glb`(5.81 MB, 기존 최초 원본 `Sources/actors/vivian/2026-12-01/vivian-original.glb` 포함)에 무삭제 보존.
+- **여관 간판(`v03/models/props/inn-sign.glb`)**: 2K→1K UASTC 무손실 최상위 밉 1단계 제거(재인코딩 없음, 919△·UV·월 플레이트 위치 그대로 유지). 파일 크기 `4.27 MB → 1.17 MB` (`4,476,872 → 1,229,244 B`, **−72.5% / −3.10 MB**).
+- **비비앙(`v03/models/vivian.glb`)**: 2K→1K UASTC 무손실 최상위 밉 트림 + 얼굴·목·초승달 브로치 상체 정점(`y ≥ 1.18 m`) 100% 잠금 메시 단순화(`MeshoptSimplifier`, UV 가중치 `3.0`, `LockBorder`/`PreserveFolds`). 삼각형 `46,464△ → 22,274△` (**−52.1%**), 파일 크기 `5.81 MB → 2.35 MB` (`6,092,492 → 2,461,804 B`, **−59.6% / −3.46 MB**). 신장 `1.65 m`, 66본 스켈레톤 및 3개 애니메이션 클립(`Idle_4`, `Walking`, `Hand_on_Hip_Gesture`) 보존.
+- **검증**: 0.3 CI 빌드 + `v03-prop-models`·`v03-vivian-model` 포함 15개 핵심 스위트 **107/107 PASS** + `stage-edition-pages.mjs` 통과(0.3 전체 배포 크기 `497.62 MB → 490.74 MB`, **−6.56 MB** 절감 실증). (실기기 마을 여관 간판·동굴 비비앙 컷씬 외형·로딩 체감은 배포 후 검수 대상.)
+
 ## 2026-12-09 17시 00분 · 2차 종합 연출·UX·대장간·명칭 폴리싱 & CI 184스위트 통과 배포 (Neon)
 - **타이틀 대평원 늑대 전투씬 고정 + 메뉴 선표시 + 우두머리 늑대 페이드인(`main.js`, `v03/boot.js`)**: 0.3 기본 타이틀 진입 및 게임→타이틀 복귀 시 항상 윈드몬 대평원 쇼케이스(`warrior-plains`)로 고정. 대평원 배경과 타이틀 메뉴를 즉시 먼저 노출하고, 백그라운드로 합류하는 우두머리 늑대가 1.35초간 `0.02 → 1.0`(smoothstep)으로 흐림에서 뚜렷하게 자연 등장하도록 보강(`stopAttract` 시 가시성 `1` 복원).
 - **대장간 미니게임 3대 수정 + 대성공 임팩트 강화(`v03/town-items.js`, `v03/forge-bench.js`, `v03/town-shop.js`, `v03/locales/{ko,en,ja,vi,zh}.js`)**: ① 판정 원형 링과 3D 모루-망치/손 각도를 `livePulse` 1:1 선형 동기화로 통합(커지면 멀어지고 작아지면 접근, 클릭 시 내려치기). ② 장비 제작 5회 타격마다 80~170% 랜덤 속도 가변(`CRAFT_SPEED_RANGE`, 현재 속도 % 힌트 표시). ③ 장비 단련에서 대성공 포함 모든 판정에 최대 내구도 동일 감소(`FORGE_RULES.gradeWear`, 5개 언어 안내 동기화) 및 대성공 불꽃/섬광/진동 강화(`sparks:72, flash:1.15, shake:9`).
