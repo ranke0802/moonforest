@@ -59,17 +59,19 @@ export function createPotionHud({root,button,read,canDrink,use,canOpen,select,on
   choices.setAttribute('aria-label',t('potion.choose'));
   state.quickSlots.forEach((id,slot)=>{
    if(!id)return;
-   const row=make('button'),qty=make('small');row.type='button';qty.textContent=String(state.bag[id]??0);
+   const qtyCount=state.bag[id]??0;
+   const row=make('button'),qty=make('small');row.type='button';qty.textContent=String(qtyCount);
    row.setAttribute('aria-pressed',String(slot===state.selectedQuickSlot));row.dataset.potionChoice=String(slot);
-   row.title=slotLabel(slot,id)+' ×'+(state.bag[id]??0);row.setAttribute('aria-label',row.title);
+   if(qtyCount<=0){row.dataset.empty='';row.disabled=true;}
+   row.title=slotLabel(slot,id)+' ×'+qtyCount;row.setAttribute('aria-label',row.title);
    row.append(townItemIcon(doc,id),qty);
-   row.addEventListener('click',()=>{if(select(slot)){closeChoices();lastState=null;update(active,lastUnlocked);}});
+   row.addEventListener('click',()=>{if(!row.disabled&&select(slot)){closeChoices();lastState=null;update(active,lastUnlocked);}});
    choices.append(row);
   });
   if(!choices.childElementCount)return;
   // Under the button, centred on it, inside the window; above it when there is no room below.
   choices.hidden=false;button.setAttribute('aria-expanded','true');
-  const box=button.getBoundingClientRect(),width=choices.offsetWidth,height=choices.offsetHeight,margin=8,gap=6;
+  const box=button.getBoundingClientRect(),width=choices.offsetWidth,height=choices.offsetHeight,margin=12,gap=6;
   const viewWidth=win.innerWidth||root.clientWidth||0,viewHeight=win.innerHeight||root.clientHeight||0;
   const left=Math.max(margin,Math.min(Math.max(margin,viewWidth-margin-width),box.left+box.width/2-width/2));
   const below=box.bottom+gap,top=below+height<=viewHeight-margin||box.top-gap-height<margin?below:box.top-gap-height;

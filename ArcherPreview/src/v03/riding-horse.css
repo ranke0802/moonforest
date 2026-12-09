@@ -89,7 +89,7 @@
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  background: rgba(12, 18, 15, .58);
+  background-color: rgba(12, 18, 15, .58);
   transform-origin: 50% 100%;
   pointer-events: none;
   z-index: 2;

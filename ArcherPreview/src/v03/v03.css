@@ -91,10 +91,10 @@ html[data-v03-screen="opening"] #app>:not(#viewport):not(#loading):not(dialog){v
 .v03-menu-item{position:relative;min-height:44px;padding:6px 26px 6px 22px!important;font-size:clamp(16px,calc(2.9vmin / var(--v03-ui,1)),24px)!important;letter-spacing:.12em;text-align:left;text-shadow:0 1px 6px #000;opacity:.82;transition:opacity .18s ease,transform .18s ease,color .18s ease}
 /* The marker is a ▶ drawn with borders (2026-11-20, user: not a hyphen), sized by the entry's own text and centred on it. */
 .v03-menu-item::before{content:"";position:absolute;left:1px;top:50%;width:0;height:0;margin-top:-.34em;border-style:solid;border-width:.34em 0 .34em .56em;border-color:transparent transparent transparent var(--v03-gold);opacity:0;transform:translateX(-6px);transition:opacity .18s ease,transform .18s ease}
-.v03-menu-item:hover:not(:disabled),.v03-title.is-keyed .v03-menu-item:focus{opacity:1;color:#fff4d6;transform:translateX(6px)}
-.v03-menu-item:hover:not(:disabled)::before,.v03-title.is-keyed .v03-menu-item:focus::before{opacity:1;transform:none}
-.v03-title:focus,.v03-title:not(.is-keyed) .v03-menu-item:focus,.v03-title:not(.is-keyed) .v03-menu-item:focus-visible{outline:none}
-.v03-title.is-keyed .v03-menu-item:focus{outline:2px solid var(--mf-focus);outline-offset:3px}
+.v03-menu-item:hover:not(:disabled),.v03-title.is-keyed .v03-menu-item:focus,.v03-menu-item:focus-visible{opacity:1;color:#fff4d6;transform:translateX(6px)}
+.v03-menu-item:hover:not(:disabled)::before,.v03-title.is-keyed .v03-menu-item:focus::before,.v03-menu-item:focus-visible::before{opacity:1;transform:none}
+.v03-title:focus,.v03-title:not(.is-keyed) .v03-menu-item:focus:not(:focus-visible){outline:none}
+.v03-title.is-keyed .v03-menu-item:focus,.v03-menu-item:focus-visible{outline:2px solid var(--mf-focus);outline-offset:3px}
 .v03-menu-item:disabled{opacity:.3;cursor:default}
 .v03-title-foot{position:absolute;left:max(clamp(28px,calc(7vw / var(--v03-ui,1)),110px),env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));font-size:12px;letter-spacing:.14em;opacity:.5}
 .v03-title-black{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .65s ease}
@@ -1024,11 +1024,33 @@ html[data-v03-combat] .v03-quest-held{display:-webkit-box;-webkit-box-orient:ver
  min-height:44px;padding:4px 14px;border:1px solid #d7c89d70;border-radius:4px;color:#f3e7c8;background:#121113dc;font:inherit;cursor:pointer}
 /* The potion choice strip (potion-hud.js, 2026-12-02): a row under the potion button, like the status
    window's gear choices; no modal. Placed once when it opens (left/top), never moved in a frame. */
-.mf-potion-choices{position:fixed;z-index:960;display:flex;gap:4px;padding:4px;width:max-content;max-width:calc(100vw - 16px);box-sizing:border-box;background:#15251bf2;border:1px solid #988963;border-radius:6px;pointer-events:auto;font:14px MoonforestUI,sans-serif}
+.mf-potion-choices{position:fixed;z-index:960;display:flex;gap:4px;padding:4px;width:max-content;max-width:calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right));box-sizing:border-box;background:#15251bf2;border:1px solid #988963;border-radius:6px;pointer-events:auto;font:14px var(--v03-font)}
 .mf-potion-choices[hidden]{display:none}
 .mf-potion-choices button{position:relative;display:grid;place-items:center;width:clamp(46px,9vmin,54px);aspect-ratio:1;padding:2px;color:#f4e7c2;background:#1b2b20;border:1px solid #897c56;border-radius:5px;cursor:pointer;--mf-item-icon-size:clamp(26px,calc(6vmin / var(--v03-ui,1)),34px)}
 .mf-potion-choices button[aria-pressed=true]{border-color:#e6c778;background:#354731;box-shadow:inset 0 0 0 1px #e6c778}
+.mf-potion-choices button:disabled,.mf-potion-choices button[data-empty]{opacity:.45;filter:grayscale(.4);cursor:default}
 .mf-potion-choices small{position:absolute;right:3px;bottom:1px;font-size:12px;line-height:1;color:#f4e7c2;text-shadow:0 1px 2px #000}
+
+/* Shared MoonForest custom picker & inline segmented toggle (replaces native <select> popups) */
+select.mf-native-select{position:absolute!important;width:1px!important;height:1px!important;margin:-1px!important;padding:0!important;border:0!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;clip-path:inset(50%)!important;opacity:0!important;pointer-events:none!important}
+.mf-seg-group{display:inline-flex;flex-wrap:wrap;gap:4px;align-items:center}
+.mf-seg-btn{min-height:38px;min-width:44px;padding:6px 11px;border:1px solid var(--mf-line-mid,#c9b980bf);border-radius:5px;background:#192b21;color:var(--mf-text,#ece0bc);font:inherit;font-size:13px;line-height:1.25;cursor:pointer;touch-action:manipulation;transition:background .12s ease,border-color .12s ease,color .12s ease}
+.mf-seg-btn:hover:not(:disabled){background:#243e2d;border-color:var(--mf-gold-hi,#e2c994)}
+.mf-seg-btn[aria-pressed=true]{background:#354731;border-color:#e6c778;color:#fff6dc;box-shadow:inset 0 0 0 1px #e6c778}
+.mf-seg-btn:focus-visible{outline:2px solid var(--mf-focus,#f1d99a);outline-offset:2px}
+.mf-seg-btn:disabled{opacity:.45;cursor:default}
+.mf-picker-wrap{position:relative;display:inline-flex;flex-direction:column;min-width:132px;max-width:100%}
+.mf-picker-trigger{position:relative;min-height:42px;padding:6px 32px 6px 12px;border:1px solid var(--mf-line-mid,#c9b980bf);border-radius:5px;background:#192b21;color:var(--mf-text,#ece0bc);font:inherit;font-size:13px;line-height:1.3;text-align:left;cursor:pointer;touch-action:manipulation}
+.mf-picker-trigger::after{content:'▾';position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--mf-gold-hi,#e2c994);pointer-events:none}
+.mf-picker-trigger:hover:not(:disabled){background:#243e2d;border-color:var(--mf-gold-hi,#e2c994)}
+.mf-picker-trigger:focus-visible{outline:2px solid var(--mf-focus,#f1d99a);outline-offset:2px}
+.mf-picker-menu{position:absolute;left:0;top:calc(100% + 4px);z-index:26000;min-width:100%;max-height:min(240px,42dvh);overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:2px;padding:4px;border:1px solid var(--mf-gold-hi,#e2c994);border-radius:6px;background:#122019fa;box-shadow:0 10px 28px #000b}
+.mf-picker-menu[hidden]{display:none}
+.mf-picker-item{min-height:2.75rem;padding:8px 12px;border:1px solid transparent;border-radius:4px;background:transparent;color:var(--mf-text,#ece0bc);font:inherit;font-size:13px;line-height:1.3;text-align:left;cursor:pointer;touch-action:manipulation}
+.mf-picker-item:hover:not(:disabled){background:#233a2c}
+.mf-picker-item[aria-selected=true]{background:#354731;border-color:#e6c778;color:#fff6dc}
+.mf-picker-item:focus-visible{outline:2px solid var(--mf-focus,#f1d99a);outline-offset:-2px}
+@media (pointer:coarse){.mf-seg-btn,.mf-picker-trigger{min-height:2.75rem}}
 
 /* The screen after "끝내기" (main.js .story-game-exit, 2026-12-02 user: Korean only, another typeface): the game's own
    type and tone. Static once shown; only the small inner block fades in. */

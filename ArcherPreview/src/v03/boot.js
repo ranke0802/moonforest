@@ -2,6 +2,7 @@
 // It owns no engine, scene, frame loop or timer loop: main.js calls update(dt)
 // from the existing game frame, and every stage change goes through `api`.
 import {createTitleScreen,CREDIT_LINKS} from './title-screen.js';
+import {upgradeSelects} from './custom-picker.js';
 import {createSaveTransfer} from './save-transfer.js';
 import {createGreatAttackFx} from './great-attack-fx.js';
 import {createStarfallAura} from './starfall-aura.js';
@@ -665,6 +666,7 @@ export function setupV03(api){
   // 2026-11-24 21:07 (user): 새로하기 → slot (overwrite confirmed) → chapter → a new game;
   // 불러오기 → slot → chapter → that record (its current chapter continues where it was).
   if(action==='new'){
+   if(!ready){api.toast?.(t('toast.preparing'));return;}
    const slot=await pickSlot('new');if(slot===null)return;
    const meta=save.index()[slot-1];
    if(meta.used){
@@ -674,7 +676,7 @@ export function setupV03(api){
    // wiped until a chapter is chosen, so backing out keeps the old record.
    const choice=await title.chooseChapter({progress:chaptersFor(FRESH_RECORD),used:false});
    if(!choice)return;
-   if(!ready){api.toast?.(t('toast.preparing'));return;}
+   if(!gameState().ready){api.toast?.(t('toast.preparing'));return;}
    // In place (2026-11-19, user): wipe and bind the slot on this page so the
    // click that started the game keeps its sound; reload only as a fallback.
    if(meta.used||slot!==save.slot){
@@ -754,6 +756,9 @@ export function setupV03(api){
   const note=doc.createElement('small');note.textContent=t('settings.languageNote');
   row.append(name,select,note);dialog.querySelector('header')?.after(row);
   tidySettings(dialog);
+  upgradeSelects(dialog);
+  const toggleBtn=doc.getElementById('motion-speed-toggle');
+  if(toggleBtn&&!toggleBtn.dataset.v03PickerSync){toggleBtn.dataset.v03PickerSync='1';toggleBtn.addEventListener('click',()=>upgradeSelects(dialog));}
  }
  // Controls guide for players, built from the lesson and tip text already
  // written per language. It replaces the review-era help text (v03.css).

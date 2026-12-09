@@ -10,13 +10,17 @@ export function statusEquipment({doc,win,dialog,stats,model,left,right,items,mak
  const info=make('div','mf-gear-spec-body'),wear=button(t('char.equip'),()=>{
    if(candidate)equip(candidate);
  });
+ const swap=button(t('char.change'),()=>{
+   if(current&&!pinned&&current.alternatives.length)expand(current,false);
+ });
+ swap.className='mf-gear-swap';swap.hidden=true;
  const statWrap=make('div','mf-gear-stats-wrap');
  // 2026-12-02 (user): the description sits under the piece that was tapped, not at the far left over the
  // stats: it shares the picker's layer and is placed under the choice strip (or beside the slot).
  stats.replaceWith(statWrap);statWrap.append(stats);
  layer.append(choices,card);model.append(layer);
  card.setAttribute('role','dialog');card.setAttribute('aria-label',t('char.worn'));
- card.append(info,wear);choices.setAttribute('role','group');
+ card.append(info,wear,swap);choices.setAttribute('role','group');
  let current=null,candidate=null,pinned=false,hold=0;
  card.hidden=choices.hidden=true;
  function cancelHold(){if(hold)win.clearTimeout(hold);hold=0;}
@@ -42,11 +46,15 @@ export function statusEquipment({doc,win,dialog,stats,model,left,right,items,mak
  }
  function describe(row,selectable=false){
    candidate=selectable?row:null;info.replaceChildren();wear.hidden=!candidate;
+   swap.hidden=!!candidate||pinned||!(current?.alternatives?.length>0);
    info.append(make('strong','',row?.name??current.label));
    if(!row)info.append(make('p','',t('char.empty')));
    if(row?.stat){
      info.append(make('p','',t('char.'+row.stat)+'  +'+row.value));
-     if(selectable)info.append(make('p','',t('char.change')+'  '+(row.delta>0?'+':'')+row.delta));
+     if(selectable){
+       const deltaCls=row.delta>0?'is-up':row.delta<0?'is-down':'';
+       info.append(make('p',deltaCls,t('char.change')+'  '+(row.delta>0?'+':'')+row.delta));
+     }
    }
    if(row?.note)info.append(make('p','',row.note));
    if(row?.broken)info.append(make('p','',t('char.repairAtSmith')));
@@ -66,7 +74,9 @@ export function statusEquipment({doc,win,dialog,stats,model,left,right,items,mak
    for(const row of slot.alternatives){
      const preview=()=>describe(row,true),opt=button('',e=>{preview();if(e.detail===0)wear.focus();});
      opt.dataset.gearId=row.id;opt.setAttribute('aria-label',row.name);
+     if(row.quality)opt.dataset.quality=row.quality;
      opt.append(townItemIcon(doc,row.tradeId??row.icon));
+     if(row.level>0)opt.append(make('small','mf-gear-lv','+'+row.level));
      opt.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')preview();});
      opt.addEventListener('focus',preview);choices.append(opt);
    }
@@ -100,7 +110,10 @@ export function statusEquipment({doc,win,dialog,stats,model,left,right,items,mak
    entry.addEventListener('click',e=>{
      if(ignoreClick){ignoreClick=false;return;}
      if(current===item&&pinned){close();return;}
-     if(touch){close();inspect(item);}
+     if(touch){
+       if(current===item&&!pinned&&item.alternatives.length){expand(item,false);return;}
+       close();inspect(item);
+     }
      else expand(item,e.detail===0);
    });
  }

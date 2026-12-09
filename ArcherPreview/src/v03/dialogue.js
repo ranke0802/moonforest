@@ -133,6 +133,7 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
  }
  function mark(){
   [...menu.children].forEach((node,i)=>{node.classList.toggle('is-selected',i===chosen);if(i===chosen)node.setAttribute('aria-current','true');else node.removeAttribute('aria-current');});
+  if(menu.classList.contains('is-keyed'))menu.children[chosen]?.focus?.({preventScroll:true});
  }
  // Closing waits until just before the next paint (2026-11-26, user: talk → lines → the
  // choices again flickered). A play() or choose() started before then, as a caller does

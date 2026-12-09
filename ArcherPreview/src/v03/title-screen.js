@@ -124,12 +124,13 @@ export function createTitleScreen({doc,mount=doc.body,wait=ms=>new Promise(resol
   if(panel.hidden)return;panel.hidden=true;panel.replaceChildren();layer.classList.remove('has-panel');
   const done=panelClose;panelClose=null;lastFocus?.focus?.({preventScroll:true});lastFocus=null;done?.(result);
  }
- function openPanel(build){
+ function openPanel(build,{focusLast=false}={}){
   closePanel(null);
   return new Promise(resolve=>{
    panelClose=resolve;lastFocus=doc.activeElement;panel.replaceChildren();
    const box=el(doc,'div','v03-panel-box');build(box,closePanel);panel.append(box);panel.hidden=false;layer.classList.add('has-panel');
-   box.querySelector('button:not([disabled])')?.focus?.({preventScroll:true});
+   const btns=[...box.querySelectorAll('button:not([disabled])')];
+   (focusLast?btns.at(-1):btns[0])?.focus?.({preventScroll:true});
   });
  }
  menu.addEventListener('click',event=>{
@@ -142,6 +143,17 @@ export function createTitleScreen({doc,mount=doc.body,wait=ms=>new Promise(resol
  const onKey=event=>{
   if(disposed||layer.hidden||layer.classList.contains('is-leaving')||doc.querySelector('dialog[open]'))return;
   const tag=event.target?.tagName;if(tag==='INPUT'||tag==='SELECT'||tag==='TEXTAREA')return;
+  if(event.key==='Tab'){
+   if(!panel.hidden){
+    const focusables=[...panel.querySelectorAll('button,a[href],input,select,[tabindex]')].filter(node=>!node.disabled&&!node.hidden&&node.getAttribute('tabindex')!=='-1');
+    if(focusables.length){
+     const at=focusables.indexOf(doc.activeElement);
+     const next=event.shiftKey?(at<=0?focusables.length-1:at-1):(at<0||at>=focusables.length-1?0:at+1);
+     event.preventDefault();layer.classList.add('is-keyed');focusables[next].focus?.({preventScroll:true});
+    }
+   }else layer.classList.add('is-keyed');
+   return;
+  }
   if(event.key==='Escape'&&!panel.hidden){event.preventDefault();closePanel(null);return;}
   const step=NAV[event.code]??NAV[event.key];if(step===undefined||event.ctrlKey||event.metaKey||event.altKey)return;
   const scope=panel.hidden?menu:panel,items=[...scope.querySelectorAll('button:not([disabled])')];if(!items.length)return;
@@ -207,7 +219,7 @@ export function createTitleScreen({doc,mount=doc.body,wait=ms=>new Promise(resol
     box.classList.add('is-confirm');box.append(el(doc,'h2','v03-panel-title',title),el(doc,'p','v03-panel-note',message));
     const row=el(doc,'div','v03-panel-actions'),no=el(doc,'button','v03-panel-back',cancel),yes=el(doc,'button','v03-panel-accept',accept);
     no.type=yes.type='button';no.addEventListener('click',()=>close(false));yes.addEventListener('click',()=>close(true));row.append(yes,no);box.append(row);
-   }).then(value=>value===true);
+   },{focusLast:true}).then(value=>value===true);
   },
   showGallery({sections}){
    return openPanel((box,close)=>{

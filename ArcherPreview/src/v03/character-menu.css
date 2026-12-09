@@ -218,7 +218,15 @@ html[lang=ko] .mf-character-menu{word-break:keep-all}
 .mf-gear-choices{position:absolute;display:flex;align-items:center;gap:3px;width:max-content;max-width:100%;pointer-events:auto;padding:3px;box-sizing:border-box;background:#17211ff5;border:1px solid var(--line)}
 .mf-gear-choices[data-side=left]{left:0}
 .mf-gear-choices[data-side=right]{right:0;flex-direction:row-reverse}
-.mf-gear-choices button{display:grid;place-items:center;padding:2px;width:clamp(44px,8vmin / var(--v03-ui,1),48px);min-width:0;aspect-ratio:1;color:var(--ink);background:#242e24;border:1px solid var(--line);cursor:pointer;--mf-item-icon-size:clamp(21px,5.4vmin / var(--v03-ui,1),36px)}
+.mf-gear-choices button{position:relative;display:grid;place-items:center;padding:2px;width:clamp(44px,8vmin / var(--v03-ui,1),48px);min-width:0;aspect-ratio:1;color:var(--ink);background:#242e24;border:1px solid var(--line);cursor:pointer;--mf-item-icon-size:clamp(21px,5.4vmin / var(--v03-ui,1),36px)}
+.mf-gear-choices button[data-quality=sharp],.mf-menu-slots button[data-quality=sharp]{border-color:#78c78a}
+.mf-gear-choices button[data-quality=great],.mf-menu-slots button[data-quality=great]{border-color:#e07c70}
+.mf-gear-choices button[data-quality=legendary],.mf-menu-slots button[data-quality=legendary]{border-color:#ebd080;box-shadow:inset 0 0 0 1px #ebd08055}
+.mf-gear-lv{position:absolute;right:2px;bottom:1px;padding:0 3px;border-radius:2px;background:#0e1712d8;color:#f5df9c;font-size:12px;line-height:1.15;pointer-events:none}
+.mf-gear-spec-body p.is-up,.mf-menu-item dd.is-up{color:#8be0a2}
+.mf-gear-spec-body p.is-down,.mf-menu-item dd.is-down{color:#f08a80}
+.mf-skill-reason{margin:.4em 0 0;font-size:12px;color:#e6c080;opacity:.92}
+.mf-skill-next{margin:.35em 0 0;font-size:12px;color:#9cdca8}
 .mf-gear-stats-wrap{position:relative;min-width:0;min-height:0}
 .mf-gear-stats-wrap>.mf-menu-stats{height:100%;box-sizing:border-box}
 /* The description under the tapped piece (status-equipment.js places it, on input only). */
