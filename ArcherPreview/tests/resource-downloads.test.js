@@ -433,3 +433,48 @@ test('0.3 reuses a recent cache hit or write for a short time, then checks again
  // Off by default (0.2, prefetch instances): every plan matches as before.
  const plain=create(0),m=matches;await plain.prepare([a,b]);await plain.prepare([a,b]);assert.equal(matches,m+4);
 });
+
+test('cold first-batch probe jitter does not prematurely fall back to full cache.keys(), and verified TTL shares across managers',async()=>{
+ const paths=Array.from({length:80},(_,i)=>'content/'+i.toString(16).padStart(64,'0')+'.bin');
+ const sizes=Object.fromEntries(paths.map(p=>[p.split('/').at(-1),4]));
+ const resident=new Set(paths.map(p=>resourceUrl(p,base)));
+ let clock=0,listCalls=0,probeCalls=0,matchCalls=0,batchTick=0;
+ const cache={
+  async keys(url){
+   if(url===undefined){listCalls++;clock+=640;return [...resident].map(u=>({url:u}));}
+   probeCalls++;
+   // First 8 probes (batch 1) incur cold-open jitter (80ms total -> est 720ms > 640ms, < 2.5x)
+   clock+=batchTick<8?10:0.5;batchTick++;
+   return resident.has(url)?[{url}]:[];
+  },
+  async match(url){matchCalls++;return resident.has(url)?new Response(new Uint8Array(4)):undefined;},
+  async put(url,response){await response.arrayBuffer();resident.add(url);}
+ };
+ const storage={open:async()=>cache};
+ const make=(extra={})=>new ResourceDownloads(sizes,base,{cacheStorage:storage,adaptiveCacheKeys:true,probeConcurrency:8,scanHistoryStorage:null,now:()=>clock,fetcher:async()=>new Response(new Uint8Array(4)),...extra});
+ // Seed prior scan (640ms for 300 entries so adaptive probes apply for 80 URLs)
+ for(let i=80;i<300;i++)resident.add(resourceUrl('content/'+i.toString(16).padStart(64,'0')+'.bin',base));
+ await make().prepare(paths.slice(0,20));
+ assert.equal(listCalls,1);
+ // Next visit has first-batch jitter (80ms -> est 720ms > 640ms, but < 2.5*640ms) then fast batches: stays on probes!
+ const v1=make({verifiedTtlMs:120000});
+ assert.equal((await v1.prepare(paths)).cached,80*4);
+ assert.equal(listCalls,1,'must not fall back to full cache.keys() on mild 1st-batch jitter');
+ assert.equal(v1.stats.cacheAdaptiveFallbacks,0);
+ assert.equal(probeCalls,80);
+ // Second manager sharing the same CacheStorage within 120s reuses verified URLs on both small and large plans
+ clock+=10000;
+ const v2=make({verifiedTtlMs:120000});
+ const beforeMatches=matchCalls,beforeProbes=probeCalls;
+ assert.equal((await v2.prepare(paths.slice(0,6))).cached,6*4);
+ assert.equal((await v2.prepare(paths.slice(0,40))).cached,40*4);
+ assert.equal(matchCalls,beforeMatches,'small plan across map-change managers skips cache.match within TTL');
+ assert.equal(probeCalls,beforeProbes,'large plan across map-change managers skips cache.keys(url) within TTL');
+ assert.equal(v2.stats.cacheVerifiedReuse,46);
+ // After TTL expires, eviction is detected normally
+ resident.delete(resourceUrl(paths[0],base));
+ clock+=130000;
+ const v3=make({verifiedTtlMs:120000});
+ const afterExpiry=await v3.prepare(paths.slice(0,4));
+ assert.equal(afterExpiry.loaded,4,'evicted file re-fetched after shared TTL expires');
+});

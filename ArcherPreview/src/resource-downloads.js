@@ -20,6 +20,13 @@ const recentStats=[];
 // persisted cost telemetry across reloads). Presence of any content hash must
 // still be checked on the live cache.
 const lastKeyScan=new WeakMap();
+const sharedVerifiedUrls=new WeakMap();
+function verifiedUrlMap(storage){
+  if(!storage||typeof storage!=='object')return new Map();
+  let map=sharedVerifiedUrls.get(storage);
+  if(!map){map=new Map();sharedVerifiedUrls.set(storage,map);}
+  return map;
+}
 const KEY_SCAN_STORAGE_KEY='moonforest-cache-key-scan-v1';
 function defaultScanHistoryStorage(cacheStorage){
   if(!cacheStorage||cacheStorage!==getResourceCacheStorage())return null;
@@ -67,7 +74,7 @@ export class ResourceDownloads {
     // found or written). A file seen in the cache within verifiedTtlMs counts as
     // cached without another match. Later revisits still check for eviction, and
     // model/texture reads always use the normal cache/network path. 0 = off.
-    this.verifiedTtlMs=Math.max(0,Number(verifiedTtlMs)||0);this.verifiedUrls=this.verifiedTtlMs?new Map():null;
+    this.verifiedTtlMs=Math.max(0,Number(verifiedTtlMs)||0);this.verifiedUrls=this.verifiedTtlMs?verifiedUrlMap(this.storage):null;
     this.probeConcurrency=Math.max(1,Math.min(12,Math.floor(probeConcurrency)||4));
     this.scanHistoryStorage=scanHistoryStorage!==undefined?scanHistoryStorage:defaultScanHistoryStorage(cacheStorage);
     this.concurrency=Math.max(1,Math.min(8,Math.floor(concurrency)||1));
@@ -100,7 +107,7 @@ export class ResourceDownloads {
   }
   recentlyVerified(url,at){
     const seen=this.verifiedUrls?.get(url);
-    return seen!==undefined&&at-seen<=this.verifiedTtlMs;
+    return seen!==undefined&&at>=seen&&at-seen<=this.verifiedTtlMs;
   }
   markVerified(url,at=this.now()){
     const seen=this.verifiedUrls;if(!seen)return;
@@ -132,6 +139,7 @@ export class ResourceDownloads {
     // Compare metadata read costs, without using an old list as proof of a hit.
     this.stats.jobs++;
     let cachedUrls=null;
+    const reusedUrls=this.verifiedUrls?new Set():null;
     const largePlan=urls.length>=16;
     let history=this.adaptiveCacheKeys&&largePlan?lastKeyScan.get(this.storage):null;
     let seededFromStorage=false;
@@ -145,8 +153,17 @@ export class ResourceDownloads {
     if(cache?.keys&&(this.probeCacheKeys||adaptive)){
       const started=this.now(),timers=runtimeTimers(this.timers),batchSize=this.probeConcurrency;
       cachedUrls=new Set();
-      for(let start=0;start<urls.length&&cache;start+=batchSize){
-        const batch=urls.slice(start,start+batchSize);
+      let probeUrls=urls;
+      if(this.verifiedUrls){
+        const at=this.now();probeUrls=[];
+        for(const url of urls){
+          if(this.recentlyVerified(url,at)){cachedUrls.add(url);reusedUrls.add(url);this.stats.cacheVerifiedReuse=(this.stats.cacheVerifiedReuse??0)+1;}
+          else probeUrls.push(url);
+        }
+      }
+      let batches=0;
+      for(let start=0;start<probeUrls.length&&cache;start+=batchSize){
+        const batch=probeUrls.slice(start,start+batchSize);
         this.stats.cacheProbeUrls+=batch.length;
         const hits=await readCache('probe','resource-cache-probe',()=>{
           const read=Promise.all(batch.map(url=>cache.keys(url,{ignoreVary:true}).then(keys=>keys.some(key=>key.url===url))));
@@ -155,14 +172,19 @@ export class ResourceDownloads {
           return adaptive?boundedKeyProbe(read,timers,Math.min(100,priorScan.ms/8)):read;
         });
         if(hits)batch.forEach((url,i)=>{if(hits[i])cachedUrls.add(url);});
-        const checked=start+batch.length;
-        if(adaptive&&cache&&(hits===null||(this.now()-started)*(urls.length-checked)/checked>priorScan.ms)){
+        batches++;
+        const checked=start+batch.length,remaining=(this.now()-started)*(probeUrls.length-checked)/checked;
+        // Cold CacheStorage open jitter in the first 1-2 batches must not trigger
+        // a full cache.keys() scan unless probes are clearly >2.5x slower; once
+        // 3 batches (or 24 URLs) are sampled, apply the normal 1x crossover.
+        const earlyFactor=batches>=3||checked>=24?1:2.5;
+        if(adaptive&&cache&&(hits===null||remaining>priorScan.ms*earlyFactor)){
           slowPlanSize=urls.length;
           cachedUrls=null;this.stats.cacheAdaptiveFallbacks++;break;
         }
       }
       if(adaptive&&seededFromStorage&&cachedUrls){
-        if(cachedUrls.size===0){
+        if(probeUrls.length>0&&cachedUrls.size===0){
           // Persisted telemetry claimed a populated cache, yet live probes found 0 hits
           // (e.g. CacheStorage cleared separately). Clear the stale telemetry so the next
           // populated visit re-measures actual full-scan cost.
@@ -212,7 +234,7 @@ export class ResourceDownloads {
       const laneSize=this.probeConcurrency,at=this.now();let pending=urlSizes;
       if(this.verifiedUrls){
         pending=[];
-        for(const entry of urlSizes)if(this.recentlyVerified(entry.url,at)){cachedUrls.add(entry.url);this.stats.cacheVerifiedReuse=(this.stats.cacheVerifiedReuse??0)+1;}else pending.push(entry);
+        for(const entry of urlSizes)if(this.recentlyVerified(entry.url,at)){cachedUrls.add(entry.url);reusedUrls.add(entry.url);this.stats.cacheVerifiedReuse=(this.stats.cacheVerifiedReuse??0)+1;}else pending.push(entry);
       }
       for(let start=0;start<pending.length&&cache;start+=laneSize){
         const activeCache=cache,slice=pending.slice(start,start+laneSize);
@@ -222,7 +244,12 @@ export class ResourceDownloads {
     }
     for(const {url,size,row}of urlSizes){
       signal.throwIfAborted();
-      if(cachedUrls?cachedUrls.has(url):cache&&(this.recentlyVerified(url,this.now())||await readCache('match','resource-cache-match',()=>cache.match(url,{ignoreVary:true})))){cached+=size;this.ledger.cached(row,phase);if(cache)this.markVerified(url);continue;}
+      const singleReused=!cachedUrls&&cache&&this.recentlyVerified(url,this.now());
+      if(cachedUrls?cachedUrls.has(url):cache&&(singleReused||await readCache('match','resource-cache-match',()=>cache.match(url,{ignoreVary:true})))){
+        cached+=size;this.ledger.cached(row,phase);
+        if(cache&&!singleReused&&!reusedUrls?.has(url))this.markVerified(url);
+        continue;
+      }
       missing.push({url,size});
     }
     const plan=planResourceTransfers(missing,canExtractResourceBundles()?this.index:null);
@@ -291,7 +318,7 @@ export class ResourceDownloads {
       const count=countFor(bundle);
       try{
         this.stats.bundleRequests++;
-        await step('resource-bundle',()=>extractResourceBundle({pack,index:this.index,base:this.base,fetchUrl,fetcher:this.fetcher,cache,signal:workerSignal,count,onFile:name=>{lifetime.renew('resource-bundle-cache');this.stats.extractedFiles++;this.ledger.extracted(rows.get(new URL('content/'+name,this.base).href),phase,bundle);}}));
+        await step('resource-bundle',()=>extractResourceBundle({pack,index:this.index,base:this.base,fetchUrl,fetcher:this.fetcher,cache,signal:workerSignal,count,onFile:name=>{lifetime.renew('resource-bundle-cache');this.stats.extractedFiles++;const extractedUrl=new URL('content/'+name,this.base).href;this.markVerified(extractedUrl);this.ledger.extracted(rows.get(extractedUrl),phase,bundle);}}));
         this.ledger.finishBundle(bundle,phase,url,startedAtMs);
       }catch(error){
         if(storageDenied(error)){

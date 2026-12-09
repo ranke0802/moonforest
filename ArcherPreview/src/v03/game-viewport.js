@@ -32,11 +32,13 @@ if (document.documentElement.classList.contains('v03-viewport')) {
     let timers = [], restoring = 0;
     const measure = () => {
       const view = host.visualViewport;
-      return {offsetTop: view?.offsetTop ?? 0, pageTop: view?.pageTop ?? 0, height: view?.height ?? host.innerHeight,
+      return {offsetTop: view?.offsetTop ?? 0, pageTop: view?.pageTop ?? 0,
+        width: view?.width ?? host.innerWidth ?? 0, height: view?.height ?? host.innerHeight,
         scale: view?.scale ?? 1, scrollY: host.scrollY ?? 0};
     };
     // 1. Drop the scroll offset WebKit restores into a page that cannot scroll.
-    // 2. Size the page from what is actually visible instead of a stale 100dvh.
+    // 2. Size the page from what is actually visible instead of a stale 100dvh,
+    //    without locking a portrait-inset landscape height (e.g. 334px on a 393pt phone).
     // 3. When the page was displaced, re-read the viewport tag (same values in
     //    another spelling) so WebKit rebuilds the hit-test geometry with it.
     const realign = force => {
@@ -44,9 +46,16 @@ if (document.documentElement.classList.contains('v03-viewport')) {
       if (before.scrollY || root.scrollTop || document.body?.scrollTop) {
         host.scrollTo(0, 0); root.scrollTop = 0; if (document.body) document.body.scrollTop = 0;
       }
+      const sw = Number(host.screen?.width) || 0, sh = Number(host.screen?.height) || 0;
+      const shortEdge = sw > 0 && sh > 0 ? Math.min(sw, sh) : 0;
+      const editing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '');
+      const shortLandscape = !editing && shortEdge > 0 && before.width > before.height && before.height > 0 && before.height < shortEdge - 20;
       const height = Math.round(before.height * 100) / 100;
-      if (height > 0) root.style.setProperty('--v03-vh', height + 'px');
-      const displaced = before.offsetTop !== 0 || before.pageTop !== 0 || before.scrollY !== 0;
+      if (shortLandscape) {
+        if ((host.innerHeight ?? 0) >= shortEdge - 4) root.style.setProperty('--v03-vh', Math.round(host.innerHeight * 100) / 100 + 'px');
+        else root.style.removeProperty('--v03-vh');
+      } else if (height > 0) root.style.setProperty('--v03-vh', height + 'px');
+      const displaced = before.offsetTop !== 0 || before.pageTop !== 0 || before.scrollY !== 0 || shortLandscape;
       if ((force || displaced) && !restoring && viewport.content.includes('maximum-scale=1')) {
         const content = viewport.content;
         viewport.content = content.replace('maximum-scale=1', 'maximum-scale=1.0');
@@ -54,7 +63,7 @@ if (document.documentElement.classList.contains('v03-viewport')) {
         restoring = host.requestAnimationFrame(() => { restoring = 0; viewport.content = content; void root.offsetHeight; });
       }
       const after = measure();
-      host.dispatchEvent(new host.CustomEvent('v03:viewport-realign', {detail: {before, after, forced: !!force}}));
+      host.dispatchEvent(new host.CustomEvent('v03:viewport-realign', {detail: {before, after, forced: !!force, shortLandscape}}));
     };
     // WebKit finishes resume and rotation layout late; check again as it settles.
     const schedule = force => {
@@ -69,5 +78,9 @@ if (document.documentElement.classList.contains('v03-viewport')) {
     host.visualViewport?.addEventListener('resize', () => schedule(false));
     host.visualViewport?.addEventListener('scroll', () => schedule(false));
     realign(false);
+    // Cold-launching a landscape iOS PWA can report a 59pt-clipped height (334px on 393pt)
+    // at 0ms with zero scroll offset and never emit a resize until focus/rotation; re-probe
+    // while WebKit finishes settling.
+    timers = [120, 350, 700, 1500].map((delay, i, list) => host.setTimeout(() => realign(i === 0 || i === list.length - 1), delay));
   }
 }

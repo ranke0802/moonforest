@@ -166,3 +166,24 @@ test('browsers, Android and non-installed iOS pages keep the plain viewport poli
   sheet.walkRules(rule => { if (rule.selector.includes('v03-ios-standalone')) ios.push(rule.selector); });
   assert.ok(ios.length >= 2 && ios.every(selector => selector.split(',').every(part => part.includes('html.v03-viewport.v03-ios-standalone'))));
 });
+
+test('cold-launched landscape iOS PWA with a 59pt-clipped height (334px on 393pt) re-probes without locking 334px', () => {
+  const {document} = parseHTML(read('../moonforest-0.3.html'));
+  const ios = iosHost(), meta = document.querySelector('meta[name="viewport"]'), seen = [];
+  ios.visualViewport.offsetTop = 0; ios.visualViewport.pageTop = 0; ios.visualViewport.width = 852; ios.visualViewport.height = 334;
+  ios.host.scrollY = 0; ios.host.innerWidth = 852; ios.host.innerHeight = 334;
+  ios.host.screen = {width: 393, height: 852};
+  ios.host.addEventListener('v03:viewport-realign', event => seen.push(event.detail));
+  vm.runInNewContext(policy, {document, window: ios.host});
+  const root = document.documentElement;
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].shortLandscape, true);
+  assert.equal(root.style.getPropertyValue('--v03-vh'), '', 'must not pin the clipped 334px height');
+  assert.equal(meta.content.includes('maximum-scale=1.0'), true, 're-reads viewport metadata immediately on clipped landscape');
+  for (const frame of ios.frames.splice(0)) frame();
+  // WebKit finishes settling to full 393pt height; cold-boot probes pick it up even without resize.
+  ios.visualViewport.height = 393; ios.host.innerHeight = 393;
+  assert.deepEqual(ios.runTimers(), [120, 350, 700, 1500]);
+  assert.equal(root.style.getPropertyValue('--v03-vh'), '393px');
+  assert.equal(seen.at(-1).shortLandscape, false);
+});

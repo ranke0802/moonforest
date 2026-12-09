@@ -1,5 +1,9 @@
 # 0.3 변경 기록
 
+## 2026-12-09 11시 11분 · iOS PWA 콜드 기동 334px 보강 & 캐시 조기 폴백 방지·세션 TTL 공유 (단위 B, Neon)
+- **iOS Standalone PWA 콜드 기동 334px(−59pt) 잔류 해소(`v03/game-viewport.js`)**: 가로 화면에서 `visualViewport.height`가 기기 단변(`Math.min(screen.width, screen.height)`)보다 20px 초과 축소되면(입력 포커스 제외) `shortLandscape`로 판정해 `334px`을 `--v03-vh`에 잠그지 않고 즉시 `viewport` 메타 재기록을 수행. 초기 기동 직후에도 120/350/700/1500ms 재측정 프로브를 돌려 `resize` 없이도 WebKit 정착 높이(`393px`)를 회복.
+- **캐시 1~2배치 조기 폴백 방지 & 세션 공유 120초 TTL 검증 캐시(`resource-downloads.js`, `v03/next-map-prefetch.js`)**: 콜드 오픈 첫 1~2배치(24 URL 미만)에서는 추정치가 이전 풀스캔의 2.5배를 넘거나 타임아웃일 때만 조기 폴백하고 3배치 이후 1.0배 기준 적용. `verifiedUrls`를 `WeakMap(cacheStorage)`로 공유하고 번들 추출·대용량 프로브·`next-map-prefetch`(120초 TTL)까지 연결하되, 재사용 히트는 TTL을 무한 연장하지 않아 만료 후 캐시 축출(eviction)을 정상 감지.
+
 ## 2026-12-09 11시 05분 · 대장장이 2048 무손실 밉 트림 & 대장간 UX/UI·작업대 전면 개선 (사용자 10:55 요청, Neon)
 - **대장장이 텍스처 4096 → 2048 무손실 밉 트림**: 원본 4K KTX2(`a6e082a1...`)를 삭제하지 않고 최상위 4096 밉만 무손실 절단(재인코딩 없음)한 2048×2048 KTX2(`cbcca517...`, 4.56 MB, 원본 대비 −10.8 MB / GPU VRAM 약 −16 MiB)를 0.3 `smith-texture.js`에 연결. ASTC/BC7 WASM 경로 트랜스코드 통과 확인.
 - **대장장이 2열 목록 행 겹침 수정(`town-shop.css`)**: 모바일 가로 2열 목록에서 `-webkit-line-clamp`와 협소한 고정 행 높이로 텍스트·"재료 부족"이 위아래 이웃 행과 겹치던 문제 해소(`row-gap`, `min-height: 3.4rem`, `overflow: hidden`, flex column 정렬).
