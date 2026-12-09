@@ -872,6 +872,7 @@ function resetBeforeCombat(){
   boss.combat.reset();boss.potions.reset();boss.lastHit=null;
   controller.releaseCapture();controller.staggerRemaining=0;controller.hitPose=null;
   controller.resetStamina?.();controller.cancelAttack?.();
+  world.v03?.resetCombatTransient?.();world.poisonPools?.clear?.();
   staminaNoticeAnchor.reset();staminaFeedback.reset(controller);
   input.reset();attackSources.clear();attackPointerTypes.clear();strikeSampler.reset();combatResult=null;shotActionId=null;
   posedYaw=NaN;actor.rotationQuaternion=null;actor.rotation.set(0,preCombatPose.yaw,0);
@@ -891,6 +892,7 @@ function resetBeforeBoss(){
   audio.stopAll();actionAudio.reset();audio.play('revive');
   boss.resetBattle();audio.setEnvironment(character);controller.releaseCapture();controller.staggerRemaining=0;controller.hitPose=null;
   controller.resetStamina?.();
+  world.v03?.resetCombatTransient?.();world.poisonPools?.clear?.();
   staminaNoticeAnchor.reset();staminaFeedback.reset(controller);
   input.reset();attackSources.clear();strikeSampler.reset();combatResult=null;shotActionId=null;
   posedYaw=NaN;actor.rotationQuaternion=null;actor.rotation.set(0,config.forwardYaw||0,0);actor.position.setAll(0);
@@ -1813,7 +1815,7 @@ try {
   // heavy, kind, burst index, critical, owner, source) and fill the missing ones from their defaults as before.
   const damageFeedback=(position,damage,heavy,kind,burstIndex,critical,owner,source)=>{
     const target=owner??source;
-    if(world.v03?.playing&&townServices&&(kind==='block'||kind==='player')&&townServices.economy.wearDefense(kind==='block'))boss.combat.defense=townServices.economy.defense;
+    if(world.v03?.playing&&townServices&&(kind==='block'||kind==='player')&&(townServices.defenseHit?townServices.defenseHit(kind==='block'):townServices.economy.wearDefense(kind==='block')))boss.combat.defense=townServices.economy.defense;
     gameplayTrail()?.hit(world.mapId,kind,target,boss?.playerHp,frameDiagnostics.enabled&&kind==='enemy'?{damage,weapon:townServices?.weaponMark()??null}:null);
     if(frameDiagnostics.enabled&&kind==='enemy')meleeMissWatch.noteHit(combatResult?.actionId);
     if(kind==='block'&&source)world.firstPerson?.block(source.lastHit==='저스트 가드');

@@ -1167,6 +1167,7 @@ export function setupV03(api){
   // main.js: added to the sword's attack (heavy attack, dodge counter).
   get strikeBonus(){return state.screen==='play'?combatFeel.strikeBonus:0;},
   get parryCounterOpen(){return state.screen==='play'&&combatFeel.parryCounterOpen;},
+  resetCombatTransient(){combatFeel.reset();swordWave?.reset();hitMarks?.reset();attackTelegraph?.reset();attackCues?.reset();resetGreatAttackFx();story.resetCombatTransient?.();delete html.dataset.v03ParryCounter;},
   swordTrailTier,
   // town-services defeat(): a heavy attack's finishing blow on this kind earns more experience (once).
   finishBonus(kind){return state.screen==='play'&&combatFeel.takeFinish(kind);},
@@ -1199,6 +1200,8 @@ export function setupV03(api){
    }
    // Expire the preceding frame's hit stop before this frame can register a new wave hit.
    if(state.screen==='play'&&s.ready)combatFeel.update(dt);
+   const parryOn=state.screen==='play'&&combatFeel.parryCounterOpen;
+   if(parryOn!==state.parryShown){state.parryShown=parryOn;if(parryOn)html.dataset.v03ParryCounter='';else delete html.dataset.v03ParryCounter;}
    if(swordWave?.active){
     if(!s.ready||state.screen!=='play'||story.sceneActive||waveMap!==s.mapId){swordWave.reset();waveMap=null;}
     // Game time, as the swing itself: hit stop and slow motion hold the wave too.
@@ -1286,6 +1289,6 @@ export function setupV03(api){
    foes:()=>(battle.encounters??[]).map(foe=>({kind:foe.summonKind??foe.kind,active:!!foe.active,hp:Math.round(foe.brain?.hp??0),x:+(foe.actor?.position.x??0).toFixed(1),z:+(foe.actor?.position.z??0).toFixed(1)})),
   },
   inspect:()=>({story:story.inspect(),combat:combatTarget.inspect(),feel:combatFeel.inspect(),chain:lightChain?.inspect()??null,duel:duel?.inspect()??null,funnel:funnel.inspect(),screen:state.screen,attract:state.attract,slot:save.slot,intent:save.intent,playSeconds:Math.floor(state.playSeconds),worldStarted:state.worldStarted}),
-  dispose(){if(state.disposed)return;state.disposed=true;unwatchStorageError?.();uncoverTitle();if(battle?.combat){battle.combat.isParryRiposte=null;if(battle.combat.onJustGuard===handleJustGuard)battle.combat.onJustGuard=null;}duel?.dispose();duel=null;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();loadTrace.dispose();disposeAccessibility();audioMix.dispose();staleBuild.dispose();bgm.dispose();greatAttackFx?.dispose();greatAttackFx=null;attackCues?.dispose();attackCues=null;attackTelegraph?.dispose();attackTelegraph=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();cape?.dispose();cape=null;liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
+  dispose(){if(state.disposed)return;state.disposed=true;unwatchStorageError?.();delete html.dataset.v03ParryCounter;uncoverTitle();if(battle?.combat){battle.combat.isParryRiposte=null;if(battle.combat.onJustGuard===handleJustGuard)battle.combat.onJustGuard=null;}duel?.dispose();duel=null;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();loadTrace.dispose();disposeAccessibility();audioMix.dispose();staleBuild.dispose();bgm.dispose();greatAttackFx?.dispose();greatAttackFx=null;attackCues?.dispose();attackCues=null;attackTelegraph?.dispose();attackTelegraph=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();cape?.dispose();cape=null;liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
  };
 }

@@ -20,7 +20,7 @@ export function ramDamage(random=Math.random){
 }
 export function isRamBoss(encounter){
   const kind=encounter?.kind;
-  return kind==='bear'||kind==='elena'||(kind==='wolf'&&!encounter.summonKind);
+  return kind==='bear'||kind==='elena'||kind==='hobgoblin-boss'||(kind==='wolf'&&!encounter.summonKind);
 }
 
 // One ram per mount. `begin()` starts a new gallop; the hit list is a WeakSet so a

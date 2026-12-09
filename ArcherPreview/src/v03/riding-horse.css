@@ -85,6 +85,16 @@
 #app[data-v03-riding=mounted] #guard-button > .hud-v1-sprite {
   background-position: var(--hud-sprite-column, 0%) 100%; /* row 2: dismount */
 }
+#attack-button > .v03-ride-cool {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: rgba(12, 18, 15, .58);
+  transform-origin: 50% 100%;
+  pointer-events: none;
+  z-index: 2;
+}
+#attack-button > .v03-ride-cool[hidden] { display: none; }
 /* Charge speed lines (riding-charge-fx.js, 2026-11-27): one layer at the screen
    edges, placed right after the game canvas so every HUD layer stays above it.
    The script writes only its opacity, and hides it at rest. */

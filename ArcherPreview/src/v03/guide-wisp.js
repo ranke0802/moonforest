@@ -42,7 +42,7 @@ export function createGuideWisp(scene){
   show(x,y,z,time=0,moving=false){
    emitter.set(x,y,z);core.position.set(x,y,z);
    // Sized to read at the default follow-camera distance (about 17 m).
-   const pulse=.46+Math.sin(time*5.1)*.05+Math.sin(time*8.3)*.02;core.scaling.setAll(pulse);
+   const pulse=moving?.5+Math.sin(time*7.2)*.07:.44+Math.sin(time*3.8)*.035;core.scaling.setAll(pulse);
    const rate=moving?90:44;if(dust.emitRate!==rate)dust.emitRate=rate;
    if(stopTimer){clearTimeout(stopTimer);stopTimer=null;}
    if(!dustRunning){dustRunning=true;dust.start();}

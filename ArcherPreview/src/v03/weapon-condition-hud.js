@@ -16,9 +16,10 @@ export function createWeaponConditionHud(host){
    if(item===id&&hp===condition.hp&&max===condition.max&&lang===locale)return;
    if(item!==id)el.replaceChildren(townItemIcon(doc,id),value);
    item=id;hp=condition.hp;max=condition.max;lang=locale;
-   const broken=hp===0;
+   const broken=hp===0,low=!broken&&max>0&&hp/max<=.2;
    value.textContent=hp+'/'+max;
    el.toggleAttribute('data-broken',broken);
+   el.toggleAttribute('data-low',low);
    el.setAttribute('aria-label',[itemName(id),t('char.durability',{hp,max}),...(broken?[t('char.gearBroken')]:[])].join(' · '));
    el.hidden=false;
   },

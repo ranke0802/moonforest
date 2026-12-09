@@ -51,7 +51,7 @@ export function createTownTreasure({root,world,economy,canInteract,player,sound,
  const promptMark=doc.createElement('span');promptMark.className='v03-prompt-mark';promptMark.setAttribute('aria-hidden','true');promptMark.textContent='◆';
  promptText.append(promptName,promptAction);button.append(promptKey,promptText,promptMark);
  root.append(button);
- const hidePrompt=()=>{button.hidden=true;button.classList.remove('is-in');};
+ const hidePrompt=()=>{button.hidden=true;button.classList.remove('is-in');if(world.treasureInteract)world.treasureInteract=null;};
  // A drop shows its item (drop-looks.js): a real sword or shield, or the item's picture; modelFor stays
  // the saved prop model (older readers and the herb).
  const visual=()=>drops??=makeDrops(world,{onError:e=>console.warn('[Town items]',e),looks:world.scene?createDropLooks(world.scene,{gear}):null});
@@ -145,7 +145,8 @@ export function createTownTreasure({root,world,economy,canInteract,player,sound,
    vanishingAuthored.set(point.authored,clock+CHEST_VANISH_SECONDS);
   }else props.openChest(point,{time:clock});
   visual().openChest?.({x:point.x,z:point.z,y:ground(point)},point.tier);
-  sound('gold_pickup');nearest=null;hidePrompt();return true;
+  const tier=point.tier||1;
+  sound(tier>=3?'victory':'gold_pickup',tier===2?{rate:1.15}:undefined);nearest=null;hidePrompt();return true;
  }
  const openAuthored=id=>{
   if(map!==world.mapId)enter();
@@ -252,6 +253,11 @@ export function createTownTreasure({root,world,economy,canInteract,player,sound,
       promptName.textContent=parts[1]??full;promptAction.textContent=parts[1]?parts[0]:'';
       button.setAttribute('aria-label',full);
      }
+     const label=button.getAttribute('aria-label')||promptName.textContent;
+     const action=promptAction.textContent||label;
+     if(!world.treasureInteract||world.treasureInteract.label!==label){
+      world.treasureInteract={label,prompt:{act:'push',action,label,touchOnly:true},open:()=>open(nearest)};
+     }
     }
     const all=economy.state.drops;let n=0;
     for(let i=0;i<all.length;i++){const d=all[i];if(d.mapId===map&&dist(me,d.position)<24)nearList[n++]=d;}
@@ -301,6 +307,7 @@ export function createTownTreasure({root,world,economy,canInteract,player,sound,
   // Behind the loading picture (main.js): the chest effects and the drop picture's material.
   prepare(){return world.scene?visual().prepareEffects?.()??Promise.resolve():Promise.resolve();},
   dispose(){clear();pickup.dispose();props.dispose();drops?.dispose();button.remove();doc.defaultView.removeEventListener('keydown',onKey,true);
+   if(world.treasureInteract)delete world.treasureInteract;
    if(world.openAuthoredChest===openAuthored)delete world.openAuthoredChest;if(world.isAuthoredChestOpened===authoredOpened)delete world.isAuthoredChestOpened;
   }};
 }

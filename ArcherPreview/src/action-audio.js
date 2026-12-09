@@ -29,7 +29,7 @@ export class ActionAudio {
         if(result.state==='dodge'){this.cue(previous,clipTime,position,0,'roll');this.cue(previous,clipTime,position,duration*.75,'land',LAND_SOFT);}
       }
       if(archer&&changed&&result.state==='death')this.audio.play('death');
-      if(result.moving&&!mounted){const stride=.85*strideScale;this.footDistance+=result.speed*(result.movementDt??dt);if(this.footDistance>=stride){this.footDistance%=stride;const surface=character==='warrior-v5'?'cave_':character==='warrior-v4'?'forest_':'';this.audio.play(`foot_${surface}${this.foot++%3}`,{position});}}
+      if(result.moving&&!mounted){const stride=.85*strideScale;this.footDistance+=result.speed*(result.movementDt??dt);if(this.footDistance>=stride){this.footDistance%=stride;const surface=character==='warrior-v5'?'cave_':(character==='warrior-v4'||character==='warrior-plains')?'forest_':'';this.audio.play(`foot_${surface}${this.foot++%3}`,{position});}}
       else this.footDistance=0;
     }
     if(result.chargeProgress>=1&&!this.charged)this.audio.play('charge_ready');
@@ -71,7 +71,8 @@ export class ActionAudio {
       memory.key=key;memory.time=b.time;memory.hp=b.hp;return;
     }
     const duration=b.durations[b.state],phase=b.time/duration;
-    const kind=encounter.kind==='goblin'?'goblin':'bear';
+    const isGoblin=encounter.kind==='goblin'||String(encounter.kind).startsWith('goblin-');
+    const kind=isGoblin?'goblin':'bear';
     if(b.hp<memory.hp)this.audio.play(`${kind}_${b.hp<=0?'death':'hurt'}`,{position});
     memory.hp=b.hp;
     if(b.hp<=0){memory.key=key;memory.time=b.time;return;}
@@ -83,10 +84,10 @@ export class ActionAudio {
     }
     if(b.mode==='attack'&&!b.stagger){
       const at=Math.max(0,duration*((encounter.motionSpec?.(b.state)??BOSS_BY_NAME[b.state])?.impact??.45)-.10);
-      if(previous<at&&b.time>=at)this.audio.play(encounter.kind==='goblin'?'slash':'slash_heavy',{position,rate:encounter.kind==='goblin'?1.12:.72,volume:encounter.kind==='goblin'?.45:.8});
+      if(previous<at&&b.time>=at)this.audio.play(isGoblin?'slash':'slash_heavy',{position,rate:isGoblin?1.12:.72,volume:isGoblin?.45:.8});
       if(b.state==='Skill_02'&&encounter.grab?.holding)for(const phase of [.3,.55,.78])if(previous<duration*phase&&b.time>=duration*phase)this.audio.play('slash_heavy',{position,rate:.65,volume:.6});
     }
-    if(b.mode==='move'||b.mode==='approach'){memory.feet+=dt;if(memory.feet>.38){memory.feet%=.38;this.audio.play(`foot_${this.foot++%3}`,{position,volume:encounter.kind==='goblin'?.4:1.7,rate:encounter.kind==='goblin'?1.15:.65});}}
+    if(b.mode==='move'||b.mode==='approach'){memory.feet+=dt;if(memory.feet>.38){memory.feet%=.38;this.audio.play(`foot_${this.foot++%3}`,{position,volume:isGoblin?.4:1.7,rate:isGoblin?1.15:.65});}}
     else memory.feet=0;
     if(b.mode==='down'&&previous<duration*.45&&phase>=.45)this.audio.play('land',{position,rate:.65});
     if(b.mode==='recover'&&previous<duration*.4&&phase>=.4)this.audio.play('equip',{position,rate:.7,volume:.6});

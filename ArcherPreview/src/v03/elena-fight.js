@@ -490,7 +490,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   if(shot===PLEA)radius-=.35*u;
   if(shot===EMPTY)radius+=.55*u;
   if(changed){jump(x,y,z);fall.shot=shot;}else look(dt,x,y,z,7);
-  camera.alpha=alpha;camera.beta=shot.beta;camera.radius=radius;
+  camera.alpha=alpha;camera.beta=shot.beta;camera.radius=Math.min(radius,room({x,y,z},alpha,shot.beta,radius));
   if(cut.fov!==null)camera.fov=shot.fov;
  }
  function prepareVivian(made){
@@ -768,6 +768,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   // story.js and main.js: once she is taken (M08 done), her resident does not come back.
   residentWanted(done){return !done&&!fall.done;},
   // Map left or the run stopped: nothing held, the camera back, blocks, frame and effects gone.
+  resetCombat(){halfSaid=false;},
   reset(){end(false);cut.done=false;cut.introDone=false;fall.phase=null;fall.done=false;fall.talking=false;fall.warmed=false;stage=0;halfSaid=false;anchor.foe=null;disposeEffects();frameDom?.dispose();frameDom=null;},
   dispose(){this.reset();},
   inspect(){return {stage,cut:cut.active?{kind:cut.kind,time:+cut.time.toFixed(2),reveal:cut.revealAt,held:!!cut.held,shake:+cut.applied.toFixed(3)}:null,cutDone:cut.done,fall:fall.phase,fallDone:fall.done,halfSaid,effects:!!fx,

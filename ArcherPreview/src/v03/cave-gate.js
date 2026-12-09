@@ -30,7 +30,7 @@ export function createCaveGate({api,hud,t,storage,touch=false}){
  const G=CAVE_GATE;
  let key='v03-cave-gate-v1',opened=false,cleared=false;
  let visit=null;// {ground,root,leaves:[{hinge,side,model}],winch,winchModel,swing,blockState}
- let navBase=null,navOurs=null,serial=0,near=false,told=false,promptLang=null,prompt=null;
+ let navBase=null,navOurs=null,serial=0,near=false,toldAt=-Infinity,clock=0,promptLang=null,prompt=null;
  // A visit whose scene could not take the gate (a test stage, a scene torn down) is not retried every frame.
  let failedGround=null;
  const world=()=>api.world;
@@ -85,10 +85,11 @@ export function createCaveGate({api,hud,t,storage,touch=false}){
   // leaf's -x turn to +z (rotation.y maps local x to (cos, -sin)).
   const k=visit.swing,ease=k*k*(3-2*k);
   for(const leaf of visit.leaves)leaf.hinge.rotation.y=leaf.side<0?-G.leaf.open*ease:G.leaf.open*ease;
+  if(visit.winch)visit.winch.rotation.y=G.winch.yaw+(visit.moving?Math.sin(k*Math.PI*6)*.08:0);
  }
  function release(){
   if(visit){try{visit.root.dispose(false,false);}catch{/* scene gone */}for(const leaf of visit.leaves)leaf.dress.prop?.dispose();visit.winchDress.prop?.dispose();}
-  visit=null;near=false;told=false;setNear(false);
+  visit=null;near=false;toldAt=-Infinity;clock=0;setNear(false);
   const w=world(),ours=navOurs?.deref(),base=navBase?.deref();
   if(w&&ours&&w.navigation===ours&&base)w.navigation=base;navOurs=null;navBase=null;
  }
@@ -146,15 +147,17 @@ export function createCaveGate({api,hud,t,storage,touch=false}){
    upgrade();
    if(isOpen()&&!visit.moving&&visit.swing<1){visit.swing=1;pose();}
    if(visit.moving){
-    visit.swing=Math.min(1,visit.swing+dt/G.leaf.seconds);pose();
+    visit.swing=Math.min(1,visit.swing+dt/G.leaf.seconds);
     if(visit.swing>=1){visit.moving=false;api.playSound?.('land',{position:{x:G.x,y:0,z:G.z},volume:.8,rate:.55});}
+    pose();
    }
    collide(visit.swing>=.6||isOpen()&&!visit.moving?'open':'closed');
+   clock+=Math.max(0,dt||0);
    if(!player){setNear(false);return;}
    const closed=!isOpen()&&!visit.moving;
    setNear(closed&&free&&player.z<G.z&&Math.hypot(player.x-G.winch.x,player.z-G.winch.z)<=G.reach);
-   // From the entrance side, once a visit: the bars are shut and open from within.
-   if(closed&&!told&&player.z>G.z&&Math.abs(player.x-G.x)<G.halfWidth&&player.z-G.z<G.feel){told=true;hud.guide?.(t('caveGate.locked'),{seconds:3.4});}
+   // From the entrance side, repeat at most every 12 s: the bars are shut and open from within.
+   if(closed&&clock-toldAt>=12&&player.z>G.z&&Math.abs(player.x-G.x)<G.halfWidth&&player.z-G.z<G.feel){toldAt=clock;hud.guide?.(t('caveGate.locked'),{seconds:3.4});}
   },
   // E at the winch: the bars swing open and stay open.
   turn(){

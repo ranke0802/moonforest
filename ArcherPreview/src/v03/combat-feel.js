@@ -210,7 +210,7 @@ export function createCombatFeel({camera=()=>null,controller=()=>null,battle=()=
    stats.hits++;stats.waves++;
    startTremor(foe,.02,.08);
    if(!(foe.brain.hp>0)){
-    stats.kills++;freeze(HIT_STOP.waveKill);kick(KICK.light,(stats.hits&1)?1:-1,.35);vibrate(16);
+    stats.kills++;freeze(HIT_STOP.waveKill);kick(KICK.heavy,(stats.hits&1)?1:-1,.35);vibrate(16);
     onImpact('waveKill',foe);return;
    }
    if(first){freeze(HIT_STOP.wave);kick(KICK.wave,(stats.waves&1)?.75:-.75,-.6);vibrate(16);}

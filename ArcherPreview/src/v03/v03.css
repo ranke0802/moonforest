@@ -481,6 +481,7 @@ html[data-v03-vital] #app #gold-balance:before{content:'';display:inline-block;w
 /* Keep the weapon beside the purse line, anchored to movable player vitals. */
 .mf-weapon-condition{position:absolute;right:0;top:calc(100% + 3px);display:inline-flex;align-items:center;gap:3px;pointer-events:none;color:#eee3c6;white-space:nowrap;font:600 12px/1 var(--v03-font,sans-serif);font-variant-numeric:tabular-nums;text-shadow:0 1px 2px #000,0 0 3px #000}
 .mf-weapon-condition .mf-town-item-icon,.mf-weapon-condition .commercial-icon{width:19px;height:19px}
+.mf-weapon-condition[data-low]{color:#ffd080}
 .mf-weapon-condition[data-broken]{color:#ffc0a2}
 .mf-weapon-condition[data-broken]::after{content:'!';font-weight:800}
 .mf-weapon-condition[hidden],html:not([data-v03-screen=play]) .mf-weapon-condition{display:none}
@@ -1043,3 +1044,4 @@ html[data-edition="moonforest-0.3"][lang=ko] .story-game-exit :is(h1,p){word-bre
 @media(prefers-reduced-motion:reduce){html[data-edition="moonforest-0.3"] .story-game-exit>div{animation:none}}
 html[data-edition="moonforest-0.3"] #minimap-travel-dialog small,html[data-edition="moonforest-0.3"] #minimap-travel-dialog .minimap-travel-status{font-size:max(12px,.82rem)}
 @media (pointer:coarse){html[data-edition="moonforest-0.3"] #minimap-travel-dialog small,html[data-edition="moonforest-0.3"] #minimap-travel-dialog .minimap-travel-status{font-size:max(13px,.86rem)}}
+html[data-v03-parry-counter] #app #attack-button{box-shadow:0 0 0 2px #ffd87a,0 0 14px #ff9a4a99;border-radius:50%}

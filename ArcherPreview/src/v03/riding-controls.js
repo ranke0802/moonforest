@@ -7,6 +7,26 @@ export function createRidingControls(root, toggle) {
   const guard = root.querySelector('#guard-button');
   const dodge = root.querySelector('#dodge-button');
   const button = doc.createElement('button');
+  const cool = attack ? doc.createElement('i') : null;
+  if (cool) {
+    cool.className = 'v03-ride-cool';
+    cool.setAttribute('aria-hidden', 'true');
+    cool.hidden = true;
+    attack.append(cool);
+  }
+  let coolShown = false, coolRatio = -1;
+  function setCooldown(ratio) {
+    if (!cool) return;
+    const clamped = Number.isFinite(ratio) ? Math.max(0, Math.min(1, ratio)) : 0;
+    const active = clamped > 0.005;
+    if (!active) {
+      if (coolShown) { coolShown = false; coolRatio = 0; cool.hidden = true; }
+      return;
+    }
+    const rounded = Math.round(clamped * 100) / 100;
+    if (!coolShown) { coolShown = true; cool.hidden = false; }
+    if (rounded !== coolRatio) { coolRatio = rounded; cool.style.transform = `scaleY(${rounded})`; }
+  }
   button.type = 'button';
   button.className = 'v03-ride-toggle';
   button.dataset.ui = '';
@@ -76,11 +96,12 @@ export function createRidingControls(root, toggle) {
       restore();
     }
   }
-  return { button, show, dispose() {
+  return { button, show, setCooldown, dispose() {
     restore();
     delete root.dataset.v03Riding;
     button.onclick = null;
     releaseFocus();
+    cool?.remove();
     button.remove();
   } };
 }

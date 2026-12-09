@@ -95,7 +95,7 @@ export function createVillagePets(world,{models=PET_MODELS,load=loadVisual,view=
   const visit=new AbortController();
   const residents=VILLAGE_PETS.filter(s=>models[s.id]).map((config,i)=>{
     const home={x:config.origin[0],z:config.origin[1]};
-    return {config,home,x:home.x,z:home.z,y:0,yaw:i*1.4,wait:1.2+i*.85,serial:i,
+    return {config,home,x:home.x,z:home.z,y:world.terrain?.heightAt?.(home.x,home.z)??0,yaw:i*1.4,wait:1.2+i*.85,serial:i,
       target:null,visual:null,nextCheck:0,lastUpdate:0,hidden:true,walking:false,retryAt:0,anchored:false};
   });
   function tickPet(p,elapsed){
@@ -115,6 +115,12 @@ export function createVillagePets(world,{models=PET_MODELS,load=loadVisual,view=
         const step=Math.min(d,p.config.speed*elapsed);
         p.x+=dx/d*step;p.z+=dz/d*step;walking=step>0;
         if(step>=d){p.target=null;p.wait=2+(p.serial%4)*.7;}
+      }
+    }else{
+      const pdx=playerX-p.x,pdz=playerZ-p.z,pd2=pdx*pdx+pdz*pdz;
+      if(pd2>.04&&pd2<=12.25){
+        const diff=wrap(Math.atan2(pdx,pdz)-p.yaw);
+        p.yaw+=Math.sign(diff)*Math.min(Math.abs(diff),3.2*elapsed);
       }
     }
     return walking;

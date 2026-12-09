@@ -8,7 +8,7 @@ const urls=Object.freeze({
 // approved 44.1 kHz recording. The original attack plays before the first loop.
 const LOOP_START=26431/44100,LOOP_END=94485/44100;
 const limit=v=>Math.max(0,Math.min(1,v));
-const gallopRate=speed=>1.15+.4*limit((speed-5.8)/8.2);
+const gallopRate=speed=>speed<5.8?.85+.3*limit((speed-3)/2.8):1.15+.4*limit((speed-5.8)/8.2);
 
 export function createRidingAudio(audio){
   const samples=Object.fromEntries(Object.keys(urls).map(key=>[key,{
@@ -123,7 +123,17 @@ export function createRidingAudio(audio){
     },
     run(speed,gain=1){
       if(!(speed>3)||!Number.isFinite(speed)){
-        if(runSpeed){runSpeed=0;hooves.voice?.stop();hooves.voice=null;hooves.voiceRetry=0;}
+        if(runSpeed){
+          runSpeed=0;
+          const voice=hooves.voice;hooves.voice=null;hooves.voiceRetry=0;
+          if(voice&&!voice.cleaned){
+            const param=voice.gain?.gain;
+            if(context&&context.state==='running'&&typeof param?.linearRampToValueAtTime==='function'){
+              try{const now=context.currentTime;param.cancelScheduledValues?.(now);param.setValueAtTime?.(param.value,now);param.linearRampToValueAtTime(0,now+.04);voice.source?.stop?.(now+.045);}
+              catch{voice.stop();}
+            }else voice.stop();
+          }
+        }
         return;
       }
       if(!listen())return;

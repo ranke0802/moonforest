@@ -203,9 +203,11 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
     const charge=Math.max(GALLOP_SPEED,usual*RUN_MULTIPLIER*GALLOP_OVER_RUN);
     return running+gallopStrength*Math.max(0,charge-running);
   }
+  const chargeRatio = () => (phase === 'mounted' && active && !travellingTo ? Math.min(1, Math.max(0, (chargeUntil - clock()) / CHARGE_COOLDOWN)) : 0);
   const display = () => {
     labels = ridingLabels(doc);
     controls.show(travellingTo ? 'on-foot' : phase, owned && available && !travellingTo, labels);
+    controls.setCooldown?.(chargeRatio());
   };
   function leave(keepPrograms=true) {
     sounds?.stop();wardrobe.closePreview();
@@ -274,6 +276,7 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
     if (!active && !transferring()) { leave(); return; }
     if (active && saddle && !savedPrograms) keepRenderedMountPrograms(saddle,horse.root);
     sounds?.stop();stopGallop();
+    try{audio?.play?.('v03_horse_whinny',{volume:.85});audio?.play?.('land',{volume:.75});}catch{/* sound is optional */}
     if(poseObserver)world.scene.onBeforeRenderObservable.remove(poseObserver);
     poseObserver=null;
     releaseRider(true);
@@ -297,9 +300,13 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
     return mount(false);
   }
   function raiseHorse(){
+    if(!ridingAllowed())return;
     if(inCombat()){guide(labels.downedFight);return;}
     const actor=player();
-    if(!actor||Math.hypot(actor.position.x-downedAt.x,actor.position.z-downedAt.z)>DOWNED_REACH){guide(labels.downedFar);return;}
+    const away=actor?Math.hypot(actor.position.x-downedAt.x,actor.position.z-downedAt.z):Infinity;
+    if(!actor){guide(labels.downedFar);return;}
+    if(away>25){leave();return mount(false);}
+    if(away>DOWNED_REACH){guide(labels.downedFar);return;}
     phase='rising';transferTime=0;clip='Horse_GetUp';horse.play(clip);horse.speed(1);display();
   }
   // Back on where it got up: the rider is seated on a horse standing in its place and facing.
@@ -516,6 +523,7 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
     const hoofDust=speed>2.4?Math.min(.88,.32+(speed-2.4)/10.5):0;
     trail?.update(dt,strength,hoofDust);
     runStrength=Math.max(0,Math.min(1,runStrength+(runHeld?1:-1)*Math.max(0,dt)/RUN_EASE_SECONDS));
+    controls.setCooldown?.(chargeRatio());
     charge(yaw,speed,dt,strength);
     if(!poseObserver)fitSaddle();
   }

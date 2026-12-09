@@ -1067,7 +1067,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   if(!started||talking||dialogue.open||api.battle.combatCount>0)return false;
   // While the wagon waits, E means push (at the roof side next to the driver).
   if(lift.active)return nearLift(api.getPlayer?.()?.position)?push():false;
-  if(!near)return caveGate.turn();
+  if(!near)return caveGate.turn()||api.world?.treasureInteract?.open?.()===true;
   const member=near,npc=member.npc.id,menu=SERVICE_MENUS[npc];
   const services=!!(dialogue.choose&&menu&&(api.openTownShop||menu.every(id=>STORY_SERVICES.includes(id))));
   const restInMenu=services&&menu.includes('rest');
@@ -2197,7 +2197,7 @@ const NOD=1.6,SNORES=Object.freeze([0,1].map(nod=>SCENE.sleepShot+(nod+.3)*NOD))
  function justGuard(foe){
   combatState.justCount++;if(slowSetting().on)slow.left=Math.max(slow.left,JUST_SLOW);
   const controller=api.getController?.();if(controller&&Number.isFinite(controller.stamina))controller.stamina=Math.min(controller.maxStamina??100,controller.stamina+JUST_REFUND);
-  hud.flash(t('combat.justGuard'),{now:true});api.playSound?.('charge_ready',{volume:.45,rate:1.25});
+  hud.flash(t('combat.justGuard'),{now:true,seconds:1.3});api.playSound?.('parry',{volume:.75});api.playSound?.('charge_ready',{volume:.45,rate:1.25});
   try{onJustGuard?.(foe);}catch(error){console.warn('[MoonForest 0.3] just guard reward',error);}
  }
  // ----- first-fight tutorial -----
@@ -2490,6 +2490,7 @@ const NOD=1.6,SNORES=Object.freeze([0,1].map(nod=>SCENE.sleepShot+(nod+.3)*NOD))
   // main.js cave arrival: Vivian took her at the end of M08; the saint no longer waits at the altar.
   // Not in chapter two either (no M08 there): its replayed fight summons her itself (stageFight).
   elenaResidentWanted:()=>elenaFight.residentWanted(!content.QUESTS.some(quest=>quest.id===ELENA_FIGHT.quest)||log.isDone(ELENA_FIGHT.quest)),
+  resetCombatTransient(){slow.left=0;elenaFight.resetCombat?.();},
   get cutActive(){return elenaFight.cutActive;},
   get endingActive(){return elenaFight.endingActive;},
   // The warrior lies in the wagon bed during the opening: main.js keeps him off the ground snap.
@@ -2646,7 +2647,7 @@ const NOD=1.6,SNORES=Object.freeze([0,1].map(nod=>SCENE.sleepShot+(nod+.3)*NOD))
     else if(near){
      const quest=log.isTarget(near.npc.id)||(near.npc.waves===false?quietMarks:errandMarks).has(near.npc.id),clue=near.npc.clue===true;
      showTalkPrompt(near,clue?'inspect':quest?'quest':'idle');
-    }else setPrompt(caveGate.near&&api.battle.combatCount===0?caveGate.prompt:null);
+    }else setPrompt(caveGate.near&&api.battle.combatCount===0?caveGate.prompt:(api.battle.combatCount===0?api.world?.treasureInteract?.prompt??null:null));
    }
    if((errandPoll-=dt)<=0){errandPoll=1;if(deliveryOpen())refreshErrands();}
    updateBubble(dt);shieldTalk();coach(dt);updateSlow(dt);configureCombat();contextTips();runTips(dt);stageFight(player);updateGuide(dt,player);updateMarkers(player);

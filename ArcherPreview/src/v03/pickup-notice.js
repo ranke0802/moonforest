@@ -44,7 +44,7 @@ export function createPickupNotice(root,{compare=null,equip=null}={}){
    const better=compare&&equip?compare(id):null;
    if(better>0){
     const wear=doc.createElement('button');wear.type='button';wear.className='mf-pickup-wear';wear.textContent=t('pickup.wear',{n:better});
-    wear.addEventListener('click',event=>{event.stopPropagation();if(equip(id)){wear.textContent=t('pickup.worn');wear.disabled=true;}});
+    wear.addEventListener('click',event=>{event.stopPropagation();if(!(compare(id)>0)){wear.disabled=true;return;}if(equip(id)){wear.textContent=t('pickup.worn');wear.disabled=true;}});
     row.append(wear);row.classList.add('has-wear');
    }
    const entry={row,count,timer:null,fadeTimer:null,extended:false};

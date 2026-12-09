@@ -99,8 +99,8 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
   placeName.textContent=name;place.hidden=false;place.classList.remove('is-shown');void place.offsetWidth;place.classList.add('is-shown');
   laneSchedule();
  }
- function showBanner(text){
-  const seconds=bannerSeconds(text);lane.until=clock()+seconds*1000;lane.holder='banner';
+ function showBanner(text,overrideSeconds=null){
+  const seconds=overrideSeconds>0?overrideSeconds:bannerSeconds(text);lane.until=clock()+seconds*1000;lane.holder='banner';
   if(!place.hidden){place.hidden=true;place.classList.remove('is-shown');}
   banner.textContent=text;banner.hidden=false;
   if(lane.seconds!==seconds){lane.seconds=seconds;banner.style.animationDuration=seconds+'s';}
@@ -174,7 +174,8 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
   for(const node of [root,html]){if(next)node.style.setProperty('--v03-quest-end',next);else node.style.removeProperty('--v03-quest-end');}
  }
  const questSize=view?.ResizeObserver?new view.ResizeObserver(placeUnderQuest):null;questSize?.observe(quest);
- view?.addEventListener?.('resize',placeUnderQuest);
+ const onResize=()=>{placeUnderQuest();if(last.ring)placeRing(last.ring);};
+ view?.addEventListener?.('resize',onResize);
  function writeCombat(on){combat.on=on;if(on)html.dataset.v03Combat='';else delete html.dataset.v03Combat;if(!questSize)placeUnderQuest();}
  return {
   element:root,
@@ -263,9 +264,9 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
   // blocked: the target is there but a fight holds it (story.js, prompt.clearFoes): the
   // plate reads as shut (v03.css .is-blocked) and a press does nothing.
   setPrompt(value){
-   const id=value?`${value.key}|${value.name}|${value.action}|${value.mark}|${value.act??''}|${value.blocked?1:''}`:null;if(last.prompt===id)return;last.prompt=id;
+   const id=value?`${value.key}|${value.name}|${value.action}|${value.mark}|${value.act??''}|${value.blocked?1:''}|${value.touchOnly?1:''}`:null;if(last.prompt===id)return;last.prompt=id;
    interactButton.sync(value);
-   if(!value){prompt.classList.remove('is-in');prompt.hidden=true;held.hidden=true;return;}
+   if(!value||value.touchOnly){prompt.classList.remove('is-in');prompt.hidden=true;held.hidden=true;return;}
    const blocked=value.blocked===true;prompt.classList.toggle('is-blocked',blocked);
    held.hidden=!blocked;held.textContent=blocked?value.action:'';
    if(blocked)prompt.setAttribute('aria-disabled','true');else prompt.removeAttribute('aria-disabled');
@@ -278,10 +279,13 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
   // An arrival line wins over a region name on screen (both sit in the upper middle); a waiting
   // line does not cut it short. now: combat feedback (a just guard) shows at once over whatever
   // is up; it is gone in moments.
-  flash(text,{now=false}={}){
+  flash(text,{now=false,seconds=null}={}){
    if(text==null||text==='')return;
    const covered=laneCovered();
-   if(!covered&&(now||!lane.queue.length&&(clock()>=lane.until||lane.holder==='place'))){showBanner(text);return;}
+   if(!covered&&(now||!lane.queue.length&&(clock()>=lane.until||lane.holder==='place'))){
+    if(now&&!banner.hidden&&lane.holder==='banner'&&banner.textContent!==text)yieldBanner();
+    showBanner(text,seconds??(now?1.3:null));return;
+   }
    // The same line twice in a row is one; at most three lines wait, the oldest line goes first.
    if(lane.queue.at(-1)===text||banner.textContent===text&&!lane.queue.length&&clock()<lane.until)return;
    lane.queue.push(text);
@@ -313,14 +317,17 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
    if(!value){tip.hidden=true;tip.classList.remove('is-shown');return;}
    tipTitle.textContent=value.title;tipLead.textContent=value.lead;tipText.textContent=value.text??'';tip.hidden=false;tip.classList.remove('is-shown');void tip.offsetWidth;tip.classList.add('is-shown');
   },
-  // Points at a game control. Layout is read once here, never per frame.
+  // Points at a game control. Layout is read once here and on resize, never per frame.
   setRing(selector){
    if(last.ring===selector)return;last.ring=selector;
-   const target=selector?doc.querySelector(selector):null,box=target&&!target.hidden?target.getBoundingClientRect?.():null;
-   if(!box||!box.width){ring.hidden=true;return;}
-   const size=Math.max(box.width,box.height)+18;
-   ring.style.width=ring.style.height=size+'px';ring.style.left=box.left+box.width/2-size/2+'px';ring.style.top=box.top+box.height/2-size/2+'px';ring.hidden=false;
+   placeRing(selector);
   },
-  dispose(){for(const puff of puffs)clearTimeout(puff.timer);clearTimeout(guideTimer);guideTimer=0;guideText=null;questSize?.disconnect();html.style.removeProperty('--v03-quest-end');view?.removeEventListener?.('resize',placeUnderQuest);clearTimeout(lane.timer);lane.timer=null;lane.queue.length=0;if(combat.on)writeCombat(false);releasePrompt();interactButton.dispose();pager.dispose();root.remove();},
+  dispose(){for(const puff of puffs)clearTimeout(puff.timer);clearTimeout(guideTimer);guideTimer=0;guideText=null;questSize?.disconnect();html.style.removeProperty('--v03-quest-end');view?.removeEventListener?.('resize',onResize);clearTimeout(lane.timer);lane.timer=null;lane.queue.length=0;if(combat.on)writeCombat(false);releasePrompt();interactButton.dispose();pager.dispose();root.remove();},
  };
+ function placeRing(selector){
+  const target=selector?doc.querySelector(selector):null,box=target&&!target.hidden&&target.offsetParent!==null?target.getBoundingClientRect?.():target&&!target.hidden?target.getBoundingClientRect?.():null;
+  if(!box||!box.width||!box.height){ring.hidden=true;return;}
+  const size=Math.max(box.width,box.height)+18;
+  ring.style.width=ring.style.height=size+'px';ring.style.left=box.left+box.width/2-size/2+'px';ring.style.top=box.top+box.height/2-size/2+'px';ring.hidden=false;
+ }
 }

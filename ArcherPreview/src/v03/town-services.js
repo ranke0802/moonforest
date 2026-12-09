@@ -156,9 +156,31 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
   // same swing and the fractional wear between points stay in the economy.
   weaponHit(actionId){
    const id=items().equipped.sword;
+   const before=id?economy.gear(id)?.hp:null;
    if(!economy.damageWeapon(actionId))return false;
    syncDurability();
-   if(economy.gear(id)?.hp===0)notify(t('shop.weaponBroken',{name:gearName(id,economy.gear(id).blessed,economy.gear(id).quality)}));
+   const after=economy.gear(id);
+   if(after){
+    const name=gearName(id,after.blessed,after.quality);
+    if(after.hp===0){sound('ui_error');notify(t('shop.weaponBroken',{name}));}
+    else if(after.max>0&&before!=null&&before/after.max>.2&&after.hp/after.max<=.2){
+     sound('ui_error');notify(name+' · '+t('char.durability',{hp:after.hp,max:after.max}));
+    }
+   }
+   return true;
+  },
+  defenseHit(blocked){
+   const slot=blocked?'shield':'armor',id=items().equipped[slot];
+   const before=id?economy.gear(id)?.hp:null;
+   if(!economy.wearDefense(blocked))return false;
+   const after=economy.gear(id);
+   if(after){
+    const name=gearName(id,after.blessed,after.quality);
+    if(after.hp===0){sound('ui_error');notify(name+' · '+t('char.repairAtSmith'));}
+    else if(after.max>0&&before!=null&&before/after.max>.2&&after.hp/after.max<=.2){
+     sound('ui_error');notify(name+' · '+t('char.durability',{hp:after.hp,max:after.max}));
+    }
+   }
    return true;
   },
   // Diagnostics only: the worn blade after a hit (plain values).

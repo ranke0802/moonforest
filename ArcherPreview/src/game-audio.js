@@ -29,7 +29,7 @@ export class GameAudio {
     this.mix={all:true,music:true,ambience:true,sfx:true};this.buses=null;
     this.manifestUrl=manifestUrl;
     this.audioSession=audioSession;this.now=now;this.resumeAttempts=0;this.resumePending=null;this.gestureCleanup=null;
-    this.suspended=false;this.requestedSuspended=false;this.starved=false;this.liveGuard=false;this.guard=null;this.beatAt=-Infinity;this.sfxMuted=false;this.score=null;this.played=0;this.dropped=0;this.failed=0;this.peakVoices=0;this.disposed=false;
+    this.suspended=false;this.requestedSuspended=false;this.starved=false;this.liveGuard=false;this.guard=null;this.beatAt=-Infinity;this.sfxMuted=false;this.score=null;this.pendingScore=null;this.played=0;this.dropped=0;this.failed=0;this.peakVoices=0;this.disposed=false;
     this.loadTimeoutMs=loadTimeoutMs;this.retryDelayMs=retryDelayMs;this.timers=timers;this.audioGeneration=0;this.audioLifetimes=new Set();this.sfxSources=new Map();this.sfxDecodeJobs=new Set();this.sfxLoading=null;
     // Cues added by an edition at run time (addSounds) and the looping voices started by loop().
     this.extraSounds=new Map();this.loops=new Map();this.loopWanted=new Map();
@@ -117,7 +117,9 @@ export class GameAudio {
       // Start I/O in the trusted gesture, even when WebKit resume never settles.
       const response=await lifetime.wait(this.fetcher(manifestUrl,{cache:'no-cache',signal:lifetime.signal}));if(!response.ok)throw new Error('audio manifest');
       const manifest=await lifetime.wait(response.json());this.checkAudioLoad(generation,context,lifetime);this.closeLoadLifetime(lifetime);
-      const {sounds}=manifest;this.cueSettings=manifest.cueSettings;this.beds.configure(manifest,manifestUrl);this.resolvedManifestUrl=manifestUrl;this.selectBed();
+      const {sounds}=manifest;this.cueSettings=manifest.cueSettings;this.beds.configure(manifest,manifestUrl);this.resolvedManifestUrl=manifestUrl;
+      if(this.pendingScore){const pending=this.pendingScore;this.pendingScore=null;this.setScore(pending.key,pending.fade);}
+      this.selectBed();
       this.sfxSources.clear();
       for(const [name,paths] of Object.entries(sounds)){
         const variants=(Array.isArray(paths)?paths:[paths]).map((path,i)=>({key:i?`${name}_${i}`:name,path}));
@@ -228,11 +230,12 @@ export class GameAudio {
   addMusic(entries){const added=this.beds.addMusic(entries);if(added&&this.scoreMap&&!this.score)this.selectBed();return added;}
   setScoreMap(map){this.scoreMap=map&&typeof map==='object'?map:null;if(!this.score)this.selectBed();}
   mapped(key){const to=this.scoreMap?.[key];return to&&this.beds.definitions.music?.[to]?.url&&!this.beds.failed.has('music:'+to)?to:key;}
-  stopAll(){this.stopVoices();this.environment=null;this.place=null;this.combatMode=null;this.combatHeld=false;this.bossTheme=null;this.musicWanted=false;this.beds.stop();}
+  stopAll(){this.stopVoices();this.environment=null;this.place=null;this.combatMode=null;this.combatHeld=false;this.bossTheme=null;this.musicWanted=false;this.pendingScore=null;this.beds.stop();}
   setEnvironment(character){
     const map=character==='warrior-v5'?'cave':character==='warrior-v4'?'forest':'village';
+    const ambience=character==='warrior-v5'?'cave':(character==='warrior-v4'||character==='warrior-plains')?'forest':'village';
     this.environment=map;this.place=character==='warrior-plains'?'plains':map;this.combatMode=null;this.combatHeld=false;this.bossTheme=null;this.selectBed();
-    this.beds.request('ambience','ambience_'+map);
+    this.beds.request('ambience','ambience_'+ambience);
   }
   setCombat({active=false,boss=false,alive=true}={}){
     const mode=!alive?'dead':active?(boss?'boss':'combat'):null;
@@ -256,7 +259,11 @@ export class GameAudio {
   // A screen score (0.3 title / prologue) overrides the map's music; the
   // screen's own sound effects can be muted (the title's demo fight).
   prefetchScore(key){if(!key||!this.beds.definitions?.music?.[key])return Promise.resolve(false);if(!this.context)this.makeContext?.();return this.beds.prefetch('music',key);}
-  setScore(key,fade=1.6){key=key&&this.beds.definitions.music?.[key]?key:null;if(key===this.score)return;this.score=key;if(key){this.musicWanted=false;this.beds.request('music',key,fade);}else this.selectBed();}
+  setScore(key,fade=1.6){
+    if(key&&!this.beds.definitions.music?.[key]&&!this.resolvedManifestUrl){this.pendingScore={key,fade};return;}
+    this.pendingScore=null;
+    key=key&&this.beds.definitions.music?.[key]?key:null;if(key===this.score)return;this.score=key;if(key){this.musicWanted=false;this.beds.request('music',key,fade);}else this.selectBed();
+  }
   setSfxMuted(value){this.sfxMuted=!!value;if(this.sfxMuted)this.stopVoices();}
   selectBed(){
     if(this.score){this.beds.request('music',this.score);return;}

@@ -112,16 +112,17 @@ export class AudioBeds {
   start(channel,key,buffer,definition){
     const context=this.owner.context,now=context.currentTime,id=channel+':'+key,fade=this.fades[channel];
     for(const v of [...this.voices])if(v.channel===channel)this.end(v,v.ending?0:fade);
-    const source=context.createBufferSource(),gain=context.createGain();source.buffer=buffer;source.loop=true;
+    const source=context.createBufferSource(),gain=context.createGain(),duckGain=context.createGain();source.buffer=buffer;source.loop=true;
     // definition.loop [start,end] seconds: the repeating part of a file padded on both sides with the same material,
     // so an mp3 decoder's delay (it differs by browser) cannot open a gap at the wrap. Without it the whole buffer loops.
     // definition.intro: the part before the loop is played once first (the file's own opening), then the loop repeats.
     const loop=definition.loop,looped=Array.isArray(loop)&&loop[1]>loop[0]&&loop[0]>=0&&loop[1]<=(buffer.duration??Infinity);
     if(looped){source.loopStart=loop[0];source.loopEnd=loop[1];}
-    source.connect(gain);gain.connect(this.owner.bus?.(channel)??this.owner.master);
+    duckGain.gain.value=1;
+    source.connect(gain);gain.connect(duckGain);duckGain.connect(this.owner.bus?.(channel)??this.owner.master);
     gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(definition.volume??.25,now+fade);
-    const voice={channel,key,id,source,gain,volume:definition.volume??.25,ending:false,cleaned:false,cleanup:()=>{
-      if(voice.cleaned)return;voice.cleaned=true;source.onended=null;source.disconnect();gain.disconnect();source.buffer=null;
+    const voice={channel,key,id,source,gain,duckGain,volume:definition.volume??.25,ending:false,cleaned:false,cleanup:()=>{
+      if(voice.cleaned)return;voice.cleaned=true;source.onended=null;source.disconnect();gain.disconnect();duckGain.disconnect();source.buffer=null;
       this.voices.delete(voice);if(this.current[channel]===voice){this.current[channel]=null;if(!voice.ending&&this.canPlay)this.sync();}
     }};
     source.onended=voice.cleanup;this.voices.add(voice);this.current[channel]=voice;
@@ -130,9 +131,9 @@ export class AudioBeds {
   }
   duck(now){
     const voice=this.current.music;if(!voice||voice.ending)return;
-    const param=voice.gain.gain,volume=voice.volume;
-    param.cancelScheduledValues(now);param.setValueAtTime(Math.min(param.value,volume),now);
-    param.linearRampToValueAtTime(volume*.48,now+.012);param.linearRampToValueAtTime(volume,now+.28);
+    const param=voice.duckGain?.gain??voice.gain.gain,target=voice.duckGain?1:voice.volume;
+    param.cancelScheduledValues(now);param.setValueAtTime(Math.min(param.value,target),now);
+    param.linearRampToValueAtTime(target*.48,now+.012);param.linearRampToValueAtTime(target,now+.28);
   }
   inspect(){return {context:this.current.music?.key??null,ambience:this.current.ambience?.key??null,loopVoices:this.voices.size,decodedBeds:this.cache.size,decodedBedBytes:this.cacheBytes(),decodedBedLimit:AUDIO_BED_LIMITS.decodedBytes};}
   dispose(){this.disposed=true;this.abort?.abort();this.stop();this.cache.clear();}
