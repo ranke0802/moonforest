@@ -47,7 +47,7 @@ html[data-v03-screen="opening"] #app>:not(#viewport):not(#loading):not(dialog){v
 .v03-title{display:grid;grid-template-columns:minmax(0,1fr);overflow:hidden}
 .v03-title-shade{position:absolute;inset:0;background:#000;opacity:1;transition:opacity 1.8s ease}
 .v03-title.scene-ready .v03-title-shade{opacity:1;background:linear-gradient(90deg,#000000e0 0%,#000000a8 32%,#00000070 62%,#00000062 100%),linear-gradient(0deg,#00000090 0%,#00000000 42%)}
-.v03-title-inner{position:relative;display:flex;flex-direction:column;justify-content:center;gap:clamp(18px,calc(4.5vh / var(--v03-ui,1)),44px);height:100%;padding:max(24px,env(safe-area-inset-top)) max(28px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(clamp(28px,calc(7vw / var(--v03-ui,1)),110px),env(safe-area-inset-left));opacity:0;transform:translateY(10px);transition:opacity 1.2s ease .2s,transform 1.2s ease .2s}
+.v03-title-inner{position:relative;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;gap:clamp(16px,calc(4vh / var(--v03-ui,1)),40px);height:100%;overflow:hidden;padding:max(24px,env(safe-area-inset-top)) max(28px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(clamp(28px,calc(7vw / var(--v03-ui,1)),110px),env(safe-area-inset-left));opacity:0;transform:translateY(10px);transition:opacity 1.2s ease .2s,transform 1.2s ease .2s}
 .v03-title.is-shown.scene-ready .v03-title-inner{opacity:1;transform:none}
 /* Until its scene is fully drawn the title stays black, with a quiet note. */
 .v03-title:not(.scene-ready) .v03-title-inner{pointer-events:none}
@@ -490,16 +490,38 @@ html[data-v03-vital] #app #gold-balance:before{content:'';display:inline-block;w
 .mf-weapon-condition[data-broken]::after{content:'!';font-weight:800}
 .mf-weapon-condition[hidden],html:not([data-v03-screen=play]) .mf-weapon-condition{display:none}
 
-/* ----- Title on short landscape screens: all five entries fit above the
-   edge, and the version line moves to the right corner. ----- */
+/* ----- Title on short landscape screens (2026-12-09, user): never scroll;
+   show all 6 entries (continue + 5 actions) on one screen while preserving
+   the 44 px touch target height. Continue spans the top row; the remaining 5
+   sit in a compact 2-column grid beneath the logo, clear of the 3D scene. ----- */
 .v03-foot-credits{min-height:44px;display:inline-flex;align-items:center;padding:0 4px!important}
-@media (max-height:420px) and (orientation:landscape){
- .v03-title-inner{justify-content:safe center;gap:10px;overflow-y:auto;overscroll-behavior:contain;padding-top:max(12px,env(safe-area-inset-top));padding-bottom:max(12px,env(safe-area-inset-bottom))}
- .v03-title-kicker{margin-bottom:2px}
- .v03-title-sub{margin-top:4px}
- .v03-menu{gap:0}
- .v03-menu-item{min-height:40px;padding-top:3px!important;padding-bottom:3px!important}
- .v03-title-foot{left:auto;right:max(18px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom))}
+@media (max-height:680px) and (min-height:541px){
+ .v03-title-inner{gap:clamp(10px,calc(2.2vh / var(--v03-ui,1)),20px);padding-top:max(14px,env(safe-area-inset-top));padding-bottom:max(14px,env(safe-area-inset-bottom))}
+ .v03-menu{gap:2px}
+ .v03-title-foot{left:auto;right:max(22px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom))}
+}
+@media (max-height:540px) and (min-width:480px){
+ .v03-title-inner{justify-content:center;gap:clamp(6px,calc(1.8vh / var(--v03-ui,1)),12px);overflow:hidden;padding-top:max(10px,env(safe-area-inset-top));padding-bottom:max(10px,env(safe-area-inset-bottom))}
+ .v03-title-kicker{margin-bottom:2px;line-height:1.2}
+ .v03-title-logo{font-size:clamp(28px,7.6vmin,46px);line-height:1.02}
+ .v03-title-crest{margin:4px 0 2px}
+ .v03-title-crest svg{width:clamp(120px,calc(18vw / var(--v03-ui,1)),170px)}
+ .v03-title-sub{margin-top:2px;line-height:1.2}
+ .v03-menu{display:grid;grid-template-columns:repeat(2,max-content);column-gap:clamp(14px,calc(3vw / var(--v03-ui,1)),28px);row-gap:0;align-items:center;justify-items:start}
+ .v03-menu-continue{grid-column:1/-1}
+ .v03-menu-item{min-height:44px;padding:3px 16px 3px 20px!important;font-size:clamp(15px,calc(3.6vmin / var(--v03-ui,1)),20px)!important}
+ .v03-title-foot{left:auto;right:max(18px,env(safe-area-inset-right));bottom:max(6px,env(safe-area-inset-bottom))}
+}
+@media (max-height:540px) and (max-width:479px){
+ .v03-title-inner{justify-content:center;gap:6px;overflow:hidden;padding-top:max(8px,env(safe-area-inset-top));padding-bottom:max(8px,env(safe-area-inset-bottom))}
+ .v03-title-kicker{margin-bottom:1px;line-height:1.15}
+ .v03-title-logo{font-size:clamp(26px,7.2vmin,38px);line-height:1.02}
+ .v03-title-crest{margin:3px 0 1px}
+ .v03-title-sub{margin-top:2px;line-height:1.15}
+ .v03-menu{display:grid;grid-template-columns:repeat(2,max-content);column-gap:12px;row-gap:0;align-items:center;justify-items:start}
+ .v03-menu-continue{grid-column:1/-1}
+ .v03-menu-item{min-height:44px;padding:2px 12px 2px 18px!important;font-size:clamp(14px,calc(3.6vmin / var(--v03-ui,1)),18px)!important}
+ .v03-title-foot{left:auto;right:max(12px,env(safe-area-inset-right));bottom:max(4px,env(safe-area-inset-bottom))}
 }
 
 /* ----- While a conversation is open the play HUD steps back: only the

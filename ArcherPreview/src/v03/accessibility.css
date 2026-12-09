@@ -73,7 +73,7 @@ html[data-edition="moonforest-0.3"][data-mf-hud-blur="off"] #app :is(.action-con
 html[data-mf-text] .v03-menu-item{zoom:1!important;font-size:calc(clamp(16px,calc(2.9vmin / var(--v03-ui,1)),24px) * var(--mf-text-scale,1))!important}
 /* Short landscape screens: the continue entry's record stays on one line (its
    full text is in the button's aria-label). */
-@media (max-height:420px) and (orientation:landscape){
+@media (max-height:540px){
  .v03-menu-item .v03-menu-detail{margin-top:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:min(30em,calc(62vw / var(--v03-ui,1)))}
 }
 

@@ -106,3 +106,13 @@ test('the settings dialog is drawn with the 0.3 tokens',()=>{
 test('0.3 settings do not show the 0.2 equipment picker; the bag is where gear is worn',()=>{
  assert.ok(rules(V03).some(r=>r.selector===`${EDITION} #equipment-panel`&&/display:none/.test(r.body)));
 });
+
+// 2026-12-09 (user): title screen must never vertically scroll; all 6 entries fit one screen.
+test('title screen prevents vertical scroll and packs 6 entries in a 2-column grid on short screens',()=>{
+ const innerRules=rules(V03).filter(r=>r.selector==='.v03-title-inner');
+ assert.ok(innerRules.some(r=>r.media===''&&/box-sizing:border-box/.test(r.body)&&/overflow:hidden/.test(r.body)),'.v03-title-inner uses border-box and overflow:hidden');
+ for(const r of innerRules)assert.doesNotMatch(r.body,/overflow-y\s*:\s*auto/i,'title must never enable vertical scroll');
+ const shortMenu=rules(V03).filter(r=>r.media.includes('max-height:540px')&&r.selector==='.v03-menu');
+ assert.ok(shortMenu.length>=1&&shortMenu.every(r=>/display:grid/.test(r.body)&&/grid-template-columns:repeat\(2,max-content\)/.test(r.body)),'short screens use 2-column grid for menu');
+ assert.ok(rules(V03).some(r=>r.media.includes('max-height:540px')&&r.selector==='.v03-menu-continue'&&/grid-column:1\/-1/.test(r.body)),'continue entry spans full row');
+});
