@@ -103,15 +103,16 @@ test('settings round-trip: set → stored in one key → re-applied at the next 
  store.setItem(A11Y_KEY,'{"text":"huge","motion":7}');assert.deepEqual(readAccessibility(store),{text:'normal',motion:'system',vibration:true});
 });
 
+const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 test('vibration: every call goes through vibrate(), which honours the switch',t0=>{
  const {document}=page(),calls=[],nav={vibrate:p=>{calls.push(p);return true;}};
  setupAccessibility({doc:document,view:device(false).view,storage:memory()});t0.after(disposeAccessibility);
  assert.equal(vibrate(30,nav),true);setAccessibility({vibration:false});assert.equal(vibrate(30,nav),false);assert.deepEqual(calls,[30]);
  assert.equal(vibrate(30,{}),false,'no vibration API: nothing happens');
  // No game code calls navigator.vibrate directly (also not as navigator?.vibrate?.()).
- for(const file of ['src/main.js','src/v03/boot.js','src/v03/story.js','src/v03/play-hud.js','src/v03/great-attack-fx.js'])assert.doesNotMatch(readFileSync(file,'utf8'),/navigator\??\.vibrate/,file);
+ for(const file of ['src/main.js','src/v03/boot.js','src/v03/story.js','src/v03/play-hud.js','src/v03/great-attack-fx.js'])assert.doesNotMatch(read(file),/navigator\??\.vibrate/,file);
  // The Starfall impact buzz goes through vibrate() (great-attack-fx.js).
- assert.match(readFileSync('src/v03/great-attack-fx.js','utf8'),/vibrate\(55,view\.navigator\)/);
+ assert.match(read('src/v03/great-attack-fx.js'),/vibrate\(55,view\.navigator\)/);
  // The switch is in the group, on by default, and turning it off silences vibrate().
  setAccessibility({vibration:true});calls.length=0;
  const {document:d2,window:w2}=page('<div class="settings-sections"></div>'),host=d2.querySelector('.settings-sections');
@@ -159,24 +160,24 @@ test('reduced motion: Starfall windup keeps its slow motion but no zoom and no f
 });
 
 test('reduced motion: the wagon jolt, the slow push-in and the focus lines are gated in story.js; CSS covers the flashes',()=>{
- const story=readFileSync('src/v03/story.js','utf8');
+ const story=read('src/v03/story.js');
  assert.match(story,/const jolt=scene\.shake>0&&!reducedMotion\(\)\?/);
  assert.match(story,/hud\.setFocus\(target===1&&!calm&&/);
  assert.match(story,/camera\.fov=calm\?zoom\.base:/);
- const css=readFileSync('src/v03/accessibility.css','utf8');
+ const css=read('src/v03/accessibility.css');
  for(const rule of ['.v03-opening.is-flash .v03-opening-flash{opacity:.3}','.v03-opening .v03-opening-flash{transition:opacity 1.2s ease!important}','.v03-opening-focus{display:none!important}','.v03-wake-veil{animation:mf-soft-fade','.v03-focus{display:none}','.v03-veil-dot{animation:none','transition-duration:.01s!important'])assert.ok(css.includes(rule),rule);
- assert.match(readFileSync('src/v03/index.js','utf8'),/import '\.\/accessibility\.css';/);
- assert.match(readFileSync('src/v03/riding-gallop-trail.js','utf8'),/onAccessibilityChange\(motionChanged\)/);
+ assert.match(read('src/v03/index.js'),/import '\.\/accessibility\.css';/);
+ assert.match(read('src/v03/riding-gallop-trail.js'),/onAccessibilityChange\(motionChanged\)/);
 });
 
 test('text size: one root variable drives the zoom rule; nested text is not zoomed twice',()=>{
- const css=readFileSync('src/v03/accessibility.css','utf8');
+ const css=read('src/v03/accessibility.css');
  assert.equal((css.match(/zoom:var\(--mf-text-scale,1\)/g)||[]).length,2);
  assert.match(css,/:not\(:is\(p,span,small,strong,b,em,label,summary,button,h1,h2,h3,h4,li,dt,dd,output,select,legend,th,td,a,cite\) \*\)/);
 });
 
 test('dev-only test buttons: absent from a public 0.3 page, present with ?dev=1; 0.2 keeps its buttons',()=>{
- const markup=readFileSync('moonforest-0.3.html','utf8');
+ const markup=read('moonforest-0.3.html');
  const make=search=>{const {document,window}=parseHTML(markup);Object.defineProperty(window,'location',{value:{search},configurable:true});return {document,window};};
  const pub=make('');mountDevControls(pub.document,pub.window);
  for(const id of ['hit-button','death-button','death-label','death-key'])assert.equal(pub.document.getElementById(id),null,id);
@@ -189,16 +190,16 @@ test('dev-only test buttons: absent from a public 0.3 page, present with ?dev=1;
  const dev=make('?dev=1');assert.equal(mountDevControls(dev.document,dev.window),1);
  assert.ok(dev.document.getElementById('hit-button'));assert.ok(dev.document.getElementById('death-button'));assert.equal(devControlsHidden(),false);
  assert.equal(dev.document.querySelector('.action-controls .secondary-actions')?.parentElement?.className,'action-controls');
- const v02=readFileSync('moonforest-0.2.html','utf8');assert.match(v02,/id="hit-button"/);assert.doesNotMatch(v02,/data-dev-only/);
+ const v02=read('moonforest-0.2.html');assert.match(v02,/id="hit-button"/);assert.doesNotMatch(v02,/data-dev-only/);
  // The shared code tolerates their absence.
- const main=readFileSync('src/main.js','utf8');
+ const main=read('src/main.js');
  assert.match(main,/^import \{devControlsHidden\} from '\.\/v03\/dev-controls\.js';/);
  assert.match(main,/setupSummonPanel\(\{openButton:!devControlsHidden\(\)\}\)/);
  assert.match(main,/if\(\$\('#open-summon'\)\)\{/);
  assert.match(main,/'#guard-button', '#dodge-button'(?:, '#jump-button')?\]\.map\(\$\)\.filter\(Boolean\)/);
  assert.match(main,/\$\('#hit-button'\)\?\.addEventListener/);assert.match(main,/\$\('#death-button'\)\?\.addEventListener/);
  assert.match(main,/if\(\$\('#death-button'\)\)\{/);assert.match(main,/if\(\$\('\.secondary-actions'\)\)\{/);
- assert.match(readFileSync('src/settings-panel.js','utf8'),/body\.append\(\.\.\.nodes\.filter\(Boolean\)\)/);
+ assert.match(read('src/settings-panel.js'),/body\.append\(\.\.\.nodes\.filter\(Boolean\)\)/);
 });
 
 test('HUD blur A/B: the switch and ?hudblur=0 set the attribute; the record metadata tells the two apart',()=>{
@@ -211,9 +212,9 @@ test('HUD blur A/B: the switch and ?hudblur=0 set the attribute; the record meta
  change(box,window,true);assert.equal(document.documentElement.dataset.mfHudBlur,'off');assert.deepEqual(blur.metadata(),{hudBlur:'off'});assert.equal(store.getItem(HUD_BLUR_KEY),'1');
  change(box,window,false);assert.equal(document.documentElement.dataset.mfHudBlur,undefined);
  const url=page();createHudBlurDiagnostic({doc:url.document,view:{location:{search:'?hudblur=0'}},storage:memory()});assert.equal(url.document.documentElement.dataset.mfHudBlur,'off');
- const css=readFileSync('src/v03/accessibility.css','utf8');
+ const css=read('src/v03/accessibility.css');
  assert.ok(css.includes('html[data-edition="moonforest-0.3"][data-mf-hud-blur="off"] #app :is(.action-controls .action-button,.joystick-rim,.joystick-ghost){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}'));
- assert.match(readFileSync('src/main.js','utf8'),/previousRun:world\?\.v03\?\.previousRun\?\?null,\.\.\.world\?\.v03\?\.recordMetadata\?\.\(\),/);
+ assert.match(read('src/main.js'),/previousRun:world\?\.v03\?\.previousRun\?\?null,\.\.\.world\?\.v03\?\.recordMetadata\?\.\(\),/);
 });
 
 // ----- through the real 0.3 boot -----
