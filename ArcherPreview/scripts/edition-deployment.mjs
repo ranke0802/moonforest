@@ -160,7 +160,7 @@ export async function stageEdition(repository,output,{verifyProvenance=null}={})
   const target=deploymentPath(resolve(destination,'ArcherPreviewSite'),item.path);await mkdir(dirname(target),{recursive:true});await copyFile(source,target);
  }
  if(total!==manifest.bytes||total>=1_000_000_000)throw new Error('Deployment size budget mismatch');
- for(const path of ['moonforest-0.3.html','moonforest-shell.html','assets/resource-index.json','resource-cache.js','resource-cache-0.3-r2.js'])if(!seen.has(path))throw new Error('The deployment lacks '+path);
+ for(const path of ['moonforest-0.3.html','moonforest-shell.html','assets/resource-index.json','resource-cache.js','resource-cache-0.3-r2.js','resource-cache-0.3-r3.js'])if(!seen.has(path))throw new Error('The deployment lacks '+path);
  for(const name of Object.keys(index.files))if(!seen.has('assets/content/'+name))throw new Error('Indexed content is not published: '+name);
  for(const pack of index.bundles)if(!seen.has('assets/'+pack.url))throw new Error('Indexed bundle is not published: '+pack.url);
  for(const path of RETIRED_PAGES)if(seen.has(path))throw new Error('A retired page is in the deployment: '+path);

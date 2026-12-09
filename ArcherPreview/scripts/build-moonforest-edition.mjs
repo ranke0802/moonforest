@@ -39,7 +39,7 @@ export async function buildMoonforestEdition(){
  }catch(error){if(error.code!=='ENOENT')throw error;}
  const {files,manifestCount,left}=await collectEditionFiles(publicRoot);
  const {index:resourceIndex,audit:bundleAudit}=await buildEditionGraph(publicRoot,files);
- for(const path of ['assets/content/'+SMITH_COLOR_KTX2,'moonforest-0.3.webmanifest','resource-cache-0.3-r1.js','resource-cache-0.3-r2.js','v03/horse-audio-r1/AUDIO_CREDITS.txt']){
+ for(const path of ['assets/content/'+SMITH_COLOR_KTX2,'moonforest-0.3.webmanifest','resource-cache-0.3-r1.js','resource-cache-0.3-r2.js','resource-cache-0.3-r3.js','v03/horse-audio-r1/AUDIO_CREDITS.txt']){
   const absolute=deploymentPath(publicRoot,path);files.set(path,{absolute,bytes:(await readFile(absolute)).length});
  }
  let runtimeGraph;

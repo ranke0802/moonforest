@@ -117,3 +117,58 @@ test('an uncontrolled first visit may auto-refresh once; repeat failures and una
   }
  }
 });
+
+test('resource-cache-0.3-r3 serves immutable hashed JS chunks cache-first, preserves retry and never caches failures',async()=>{
+ const stores=new Map();
+ const caches={async open(name){
+  if(!stores.has(name))stores.set(name,new Map());
+  const map=stores.get(name);
+  return {
+   async match(url){const hit=map.get(url);return hit?new Response(hit,{status:200}):undefined;},
+   async put(url,res){map.set(url,await res.text());},
+   async keys(){return [...map.keys()].map(url=>({url}));},
+   async delete(req){return map.delete(typeof req==='string'?req:req.url);},
+  };
+ }};
+ const calls=[],listeners=[],pending=[];
+ const responses=[200,503,200];
+ const context=vm.createContext({URL,Response,console,caches,Map,Set,
+  setTimeout(fn){return setTimeout(fn,0);},clearTimeout,
+  self:{registration:{scope},clients:{get:async()=>({url:scope+'moonforest-0.3.html'})},
+   skipWaiting(){},
+   addEventListener(type,fn){if(type==='fetch')listeners.push(fn);}},
+  fetch:async(request,options)=>{
+   calls.push({url:request.url,options});
+   const status=responses[calls.length-1]??200;
+   return new Response('chunk-'+calls.length,{status});
+  },
+ });
+ context.importScripts=path=>vm.runInContext(source(path),context);
+ vm.runInContext(source('resource-cache-0.3-r3.js'),context);
+ const load=async(path,init)=>{
+  let found;const event={clientId:'tab',request:new Request(new URL(path,scope),init),respondWith(p){found=p;},waitUntil(p){pending.push(p);}};
+  for(const fn of listeners)fn(event);
+  const res=await found;await Promise.all(pending.splice(0));return res;
+ };
+ // First visit fetches from network and populates the separate module cache.
+ const first=await load(shader);
+ assert.equal(first.status,200);assert.equal(await first.text(),'chunk-1');assert.equal(calls.length,1);
+ assert.ok(stores.has('moonforest-modules-0.3-v1'),'uses dedicated module cache separate from moonforest-resources-v1');
+ assert.equal(stores.has('moonforest-resources-v1'),false);
+ // Revisit hits cache directly without any network round-trip (no 304).
+ const second=await load(shader);
+ assert.equal(second.status,200);assert.equal(await second.text(),'chunk-1');assert.equal(calls.length,1);
+ // Transient 503 on another chunk retries once and caches only the 200 retry.
+ const other='assets/v03-AbCdEf12.js';
+ const recovered=await load(other);
+ assert.equal(recovered.status,200);assert.equal(calls.length,3);
+ assert.equal((await load(other)).status,200);assert.equal(calls.length,3,'recovered 200 chunk is now cached');
+ // Repair/reload request bypasses cache.
+ await load(shader,{headers:{'X-Moonforest-Cache-Repair':'1'}});
+ assert.equal(calls.length,4);
+ // Google Fonts @import is no longer render-blocking in styles.css and loads asynchronously in moonforest-0.3.html.
+ const css=readFileSync(new URL('../src/styles.css',import.meta.url),'utf8');
+ assert.equal(css.includes('@import'),false,'styles.css must not contain blocking @import');
+ const html=readFileSync(new URL('../moonforest-0.3.html',import.meta.url),'utf8');
+ assert.match(html,/rel="stylesheet"[^>]+fonts\.googleapis\.com[^>]+media="print"[^>]+onload="this\.media='all'"/);
+});

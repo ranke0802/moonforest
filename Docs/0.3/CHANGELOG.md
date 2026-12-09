@@ -1,5 +1,9 @@
 # 0.3 변경 기록
 
+## 2026-12-09 11시 26분 · 재방문 로딩 단축: 해시 JS 청크 SW 캐시 우선(r3) & 폰트 비동기화 (단위 F, Neon)
+- **해시 JS 청크 SW 캐시 우선(`public/resource-cache-0.3-r3.js`, `src/resource-cache.js`, 빌드/배포 스크립트)**: `moonforest-resources-v1`과 분리된 전용 모듈 캐시(`moonforest-modules-0.3-v1`, 최대 400개 자동 정리)를 추가해 불변 콘텐츠 해시 Vite JS 청크를 재방문 시 네트워크 304 왕복 없이 즉시 반환. 기존 `r2`의 일시 오류(502/503/504) 1회 재시도와 오류 미캐시·`X-Moonforest-Cache-Repair` 우회, `r1`/`r2` 업그레이드 호환 파일 보존.
+- **Google Fonts `@import` 렌더 블로킹 제거(`src/styles.css`, `moonforest-0.3.html`, `index.html`, `moonforest-0.2.html`)**: `styles.css:1`의 동기 `@import`를 제거하고 HTML `<head>`에 `preconnect` + 비동기 `<link rel="stylesheet" media="print" onload="this.media='all'">` + `<noscript>` 폴백으로 이동.
+
 ## 2026-12-09 11시 23분 · 마을 도착 시야 2048 텍스처 대기 & 대화창 열기 계측 (단위 E, Neon)
 - **도착 그림 뒤 시야 내 2048 텍스처 완료 대기(`village-texture-streaming.js`, `main.js`)**: `VillageTextureStreaming`에 `highTextureArrivalSettling` 플래그(예산 내 승격 가능 후보 잔여 여부)를 추가하고, 0.3 맵 이동 시 `settleWorldBehindCover`가 시야 내 텍스처 승격이 끝날 때까지 도착 그림을 최대 3초 유지(`?arrivaltextures=0`로 비교 비활성화 가능). 예산이 찼거나 올릴 텍스처가 없으면 즉시 해제.
 - **대화창 열기 계측(`v03/dialogue.js`, `v03/story.js`, `v03/boot.js`, `frame-diagnostics.js`)**: `dialogue.play()`/`dialogue.choose()` 동기 열기 소요 시간을 측정해 프레임 진단 `dialogueOpenMs` 및 성능 기록 `metadata.dialogueOpen`(`opens`, `lastMs`, `maxMs`, `over16ms`, `recent`)에 기록.

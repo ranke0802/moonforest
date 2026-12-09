@@ -105,7 +105,7 @@ test('staging: built files from dist, content from public, each checked; one rel
   const dist=join(root,'ArcherPreview/dist/moonforest-0.3'),publicRoot=join(root,'ArcherPreview/public'),content='e'.repeat(64)+'.bin',other='f'.repeat(64)+'.bin';
   const put=async(base,path,body)=>{const target=join(base,path);await mkdir(dirname(target),{recursive:true});await writeFile(target,body);return {path,bytes:Buffer.byteLength(body),sha256:sha(Buffer.from(body))};};
   const index={version:1,revision:'1'.repeat(64),files:{[content]:7},bundles:[]};
-  const files=[await put(dist,'moonforest-0.3.html','<html>0.3</html>'),await put(dist,'moonforest-shell.html','<html>shell</html>'),await put(dist,'resource-cache.js','//sw'),await put(dist,'resource-cache-0.3-r2.js','//sw2'),
+  const files=[await put(dist,'moonforest-0.3.html','<html>0.3</html>'),await put(dist,'moonforest-shell.html','<html>shell</html>'),await put(dist,'resource-cache.js','//sw'),await put(dist,'resource-cache-0.3-r2.js','//sw2'),await put(dist,'resource-cache-0.3-r3.js','//sw3'),
    await put(dist,'assets/resource-index.json',JSON.stringify(index)),await put(publicRoot,'assets/content/'+content,'content')];
   await put(publicRoot,'assets/resource-index.json',JSON.stringify(index));await put(publicRoot,'assets/content/'+other,'not listed');
   const manifest={version:3,release:'moonforest-0.3',standalone:true,resourceRevision:index.revision,bytes:files.reduce((sum,item)=>sum+item.bytes,0),files};
