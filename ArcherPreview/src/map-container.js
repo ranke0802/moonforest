@@ -3,7 +3,7 @@ import '@babylonjs/loaders/glTF/2.0/glTFLoader.js';
 import {cacheMapBufferViews} from './map-decode-cache.js';
 import {MapLoadLifetime,mapLoadAbortError} from './map-load-lifetime.js';
 import {releaseMapTexture} from './map-texture-lifetime.js';
-import {compactRetainedTextureBuffer} from './texture-memory.js';
+import {compactRetainedTextureBuffer,releaseRetainedUrlTextureBuffer} from './texture-memory.js';
 
 // Babylon 9.31's AssetContainer.dispose leaves its scene-disposal closure
 // registered. Its constructor runs synchronously between _getLoader and the
@@ -77,7 +77,7 @@ export async function readMapContainer(scene,json,rootUrl,{bin,skipMaterials=fal
   const sceneObserver=scene.onDisposeObservable.addOnce(()=>lifetime.abort(mapLoadAbortError()));
   try{
     const container=await lifetime.run(()=>loader.loadAssetContainerAsync(scene,{json,bin},rootUrl,undefined,fileName),{onLate:container=>container.dispose()});
-    for(const texture of container.textures??[])compactRetainedTextureBuffer(texture);
+    for(const texture of container.textures??[]){if(!releaseRetainedUrlTextureBuffer(texture))compactRetainedTextureBuffer(texture);}
     if(wait)wait.subStep='ready';
     return container;
   }catch(error){

@@ -5,8 +5,6 @@ import {DUEL_ARENA_RADIUS,DUEL_STAGE,parseDuelOptions} from './v03/duel-mode.js'
 import {strikeLungeStep,applyStrikeTravel,strikeAimRange,STARFALL_REACH_SCALE} from './v03/strike-approach.js';
 import {createFoeLift} from './v03/camera-foe-lift.js';
 import {PlayerMeleeAim,meleeNeckPoint,meleeApproachPoint} from './player-melee-aim.js';
-import {createStoryboardEvents} from './storyboard-events.js';
-import {validateStoryboard} from './storyboard-document.js';
 import './styles.css';
 import './dot-minimap.css';
 import {DotMinimap} from './dot-minimap.js';
@@ -18,9 +16,6 @@ import {releaseStorage} from './release-storage.js';
 import {editionStorage,createSaveSession} from './v03/save-slots.js';
 import {loadAuthoredMap} from './authored-map-loader.js';
 import {authoringCharacter,setupAuthoringNavigation} from './authoring-navigation.js';
-import {readStoryboardOpening,setupStoryboardOpening} from './storyboard-opening.js';
-import {setupUiTest} from './ui-test.js';
-import {setupChapterQuests} from './chapter-quest.js';
 import {setupAuthoredInteractions} from './authored-interactions.js';
 import './ui-test.css';
 import './chapter-quest.css';
@@ -33,12 +28,10 @@ import './hud-layout.css';
 import './hud-raster-v1.css';
 import {setupCommercialUi} from './commercial-ui.js';
 import {setupHudLayout,POTION_SLOTS_HUD_SELECTOR} from './hud-layout.js';
-import {setupHudRasterV1} from './hud-raster-v1.js';
-import {setupCaveStoryInspection} from './cave-story-inspection.js';
 import {setupGameSelection} from './game-selection.js';
 import {setupDeveloperToolSettings,createDeveloperToolSessions} from './tool-visibility-settings.js';
 import { Engine, SceneLoader, SharpenPostProcess, TransformNode, Vector3, VertexBuffer } from '@babylonjs/core';
-import '@babylonjs/loaders/glTF';
+import './gltf-loader-minimal.js';
 import './serial-player-textures.js';
 import {selectPlayerTextureProfile,playerTextureCapabilities} from './player-texture-profile.js';
 import {selectV03PlayerTextures} from './v03/player-texture-choice.js';
@@ -67,7 +60,6 @@ import {recentResourceDownloadStats} from './resource-downloads.js';import {mani
 import { PlaygroundInput } from './input.js';
 import { CharacterController, STATE_LABELS, normalizeAttackSpeed } from './controller.js';
 import { CharacterAnimator } from './animation.js';
-import { NativeWarriorController } from './native-warrior.js';
 import { WarriorV2Controller, V2_LABELS } from './warrior-v2.js';
 import {CameraFollow,setupCameraFollowControls} from './camera-follow.js';
 import {CameraZoom,setupCameraZoomControls} from './camera-zoom.js';
@@ -92,11 +84,8 @@ import { BossBattle } from './boss-battle.js';
 import {releaseNpcInteriorInkResources,setupInteriorInkSettings} from './character-interior-ink.js';
 import { BossSelection, bossSelectionHelp, summonSelectedBoss } from './boss-selection.js';
 import {MonsterSelection,MONSTER_NAMES,monsterSelectionHelp,summonSelectedMonster} from './monster-selection.js';
-import { loadTrainingGround } from './environment.js';
 import { loadVillage } from './village-environment.js';
 import { VILLAGE_SPAWN } from './village-layout-base.js';
-import { createVillageReview } from './village-review.js';
-import { loadVillageTrainingTarget } from './village-training.js';
 import { GOBLIN_MOTIONS } from './goblin-spec.js';
 import { BOSS_ACTIVE_MOTIONS } from './boss-spec.js';
 import {createSceneryStrikes} from './scenery-strikes.js';
@@ -138,7 +127,7 @@ import {createFrameDiagnostics,mapStreamSnapshot} from './frame-diagnostics.js';
 import {readRendererInfo,classifyGpuTier,isConstrainedDesktopGpu,isIntegratedDesktopGpu,showSoftwareRendererNotice} from './renderer-diagnostics.js';
 import {SceneDiagnostics} from './scene-diagnostics.js';
 import {LoadDiagnostics,readDiagnosticMemory} from './load-diagnostics.js';
-import {estimateTextureMemory,textureMemoryTotals,createTextureMemoryMeter,compactPerformanceText} from './texture-memory.js';import {setTextureTier,setEditionPngReplacements,MONSTER_2K_TEXTURES} from './texture-replacements.js';import {createActorMaterialFreeze} from './v03/actor-material-freeze.js';import {castsPlayerShadow} from './v03/actor-shadow-casters.js';
+import {estimateTextureMemory,textureMemoryTotals,createTextureMemoryMeter,compactPerformanceText,releaseRetainedUrlTextureBuffer} from './texture-memory.js';import {setTextureTier,setEditionPngReplacements,MONSTER_2K_TEXTURES} from './texture-replacements.js';import {createActorMaterialFreeze} from './v03/actor-material-freeze.js';import {castsPlayerShadow} from './v03/actor-shadow-casters.js';
 import {smithTextureTier} from './v03/smith-texture.js';
 import {inspectMapDecodeCache} from './map-decode-cache.js';
 import {inspectKtxWorkerPool} from './ktx-worker-supervisor.js';
@@ -1088,9 +1077,9 @@ async function loadCharacter() {
       await world.loadAuthoredMap?.();loadMark('load:authored-map');
       world.destruction?.enter();loadMark('load:world-entered');
       // 0.3 has no practice scarecrow (user, 2026-11-29): its model is not loaded either.
-      if(!world.gameplayV03)await loadVillageTrainingTarget(world,training);
+      if(!world.gameplayV03){const {loadVillageTrainingTarget}=await import('./village-training.js');await loadVillageTrainingTarget(world,training);}
     }
-    else await loadTrainingGround(world,training);
+    else {const {loadTrainingGround}=await import('./environment.js');await loadTrainingGround(world,training);}
     await migrateCachedGlb(config, manifestUrl);loadMark('load:cache-migrated');
     const modelUrl = new URL(config.model, manifestUrl);
     const rootUrl = new URL('.', modelUrl).href;
@@ -1101,6 +1090,7 @@ async function loadCharacter() {
     if (actor) actor.dispose();
     loadMark('load:player-file');loadingView.stage('player',.4,.45,loadingGeneration);
     container = await SceneLoader.LoadAssetContainerAsync(rootUrl, modelUrl.pathname.split('/').pop() + modelUrl.search, world.scene, null, modelUrl.pathname.endsWith('.gltf') ? '.gltf' : '.glb');
+    for (const texture of container.textures ?? []) releaseRetainedUrlTextureBuffer(texture);
     container.addAllToScene();loadMark('load:player-ready');
     if(modelBytes)modelReady(config.resources);
     // 0.3: join rigid shield parts and same-material baked outlines (35 → ~19 player draws). ?mergeplayer=0 turns it off.
@@ -1160,7 +1150,8 @@ async function loadCharacter() {
     // 0.3: every player clip keeps its bindings, created during loading, so a clip change never allocates (S23: 14 ms spikes).
     animator = new CharacterAnimator(container.animationGroups, config.animations,{bindingCacheSize:isV2()?(versionRoute.edition?Object.keys(config.animations).length:4):0,prewarmBindings:isV2()&&!!versionRoute.edition});
     const speeds=isV2()?Object.fromEntries(Object.entries(config.speeds??{}).map(([key,value])=>[key,value*dimensions.ratio])):config.speeds;
-    controller = new (isV2() ? WarriorV2Controller : isWarrior() ? NativeWarriorController : CharacterController)({ durations: animator.durations, speeds, ...(isV2()?{holdNow:()=>performance.now()}:{}) });
+    const ControllerClass = isV2() ? WarriorV2Controller : isWarrior() ? (await import('./native-warrior.js')).NativeWarriorController : CharacterController;
+    controller = new ControllerClass({ durations: animator.durations, speeds, ...(isV2()?{holdNow:()=>performance.now()}:{}) });
     townServices?.economy.resetWeaponAction();
     movementSpeedSettings.apply(controller);
     applyAttackSpeed(readAttackSpeed());
@@ -1777,7 +1768,16 @@ try {
   adaptivePerformance.enter(world.mapId);
   applyPlainsViewDistance(world,effectivePlainsView(plainsViewDistanceControl.value));applyAdaptiveRange(world,adaptivePerformance.settings.rangeScale,true);
   const caveStoryState={position:null,loading:false,dead:false,combat:false,busy:false}; // refilled per call, read at once
-  setupCaveStoryInspection({world,getState:()=>{const s=caveStoryState;s.position=actor?.position;s.loading=!ready||loadingAsset||mapTransition?.busy;s.dead=controller?.dead||boss?.playerHp<=0;s.combat=(boss?.combatCount??0)>0;s.busy=controller?.captured||controller?.groggy;return s;},onOpen:()=>{input?.reset();cancelAttackInput();}});
+  let caveStoryInspectionReady=false;
+  const ensureCaveStoryInspection=()=>{
+    if(caveStoryInspectionReady||!world.cave)return;
+    caveStoryInspectionReady=true;
+    void import('./cave-story-inspection.js').then(({setupCaveStoryInspection})=>{
+      if(world.scene.isDisposed)return;
+      setupCaveStoryInspection({world,getState:()=>{const s=caveStoryState;s.position=actor?.position;s.loading=!ready||loadingAsset||mapTransition?.busy;s.dead=controller?.dead||boss?.playerHp<=0;s.combat=(boss?.combatCount??0)>0;s.busy=controller?.captured||controller?.groggy;return s;},onOpen:()=>{input?.reset();cancelAttackInput();}});
+    }).catch(error=>{caveStoryInspectionReady=false;console.warn('[Cave story inspection]',error);});
+  };
+  if(world.cave)ensureCaveStoryInspection();
   world.caveCamera=new CaveCameraGuard(world);
   setSceneCharacterStyles(world.scene,characterStylePanel.settings.value);
   cameraZoom=new CameraZoom(world.camera,{referenceRadius:isVillage()?17:4.8,storage:equipmentStorage,key:`moonforest-camera-zoom-${isVillage()?'world':'training'}-v1`,
@@ -1804,7 +1804,7 @@ try {
   setupCameraFollowControls(cameraFollow,{onChange:cameraSettingChanged});
   world.villageOverview=isVillage()&&villageOverview;
   if(world.villageOverview){world.scene.fogStart=200;world.scene.fogEnd=260;world.camera.maxZ=500;}
-  if(villageReviewEnabled)villageReview=createVillageReview(world,{forcedMobile:villageForceMobile});
+  if(villageReviewEnabled){const {createVillageReview}=await import('./village-review.js');villageReview=createVillageReview(world,{forcedMobile:villageForceMobile});}
   world.lighting.setQuality(qualityMode);applyAdaptiveShadows();
   screenProjection=new ScreenProjection(world.scene);
   resizeScreenProjection();
@@ -1966,7 +1966,7 @@ try {
       url.searchParams.delete('elenaReview');
       url.searchParams.delete('waypoint');
       await prepareFixedLayouts(fixedLayoutsForCharacter(destination));
-      replaceWorldMap(world,destination);if(adaptivePerformance.enter(world.mapId))applyRenderQuality();applyPlainsViewDistance(world,effectivePlainsView(plainsViewDistanceControl.value));applyAdaptiveRange(world,adaptivePerformance.settings.rangeScale,true);applyAdaptiveShadows();character=destination;history.replaceState(null,'',url);
+      replaceWorldMap(world,destination);if(world.cave)ensureCaveStoryInspection();if(adaptivePerformance.enter(world.mapId))applyRenderQuality();applyPlainsViewDistance(world,effectivePlainsView(plainsViewDistanceControl.value));applyAdaptiveRange(world,adaptivePerformance.settings.rangeScale,true);applyAdaptiveShadows();character=destination;history.replaceState(null,'',url);
       const handoff=context?.boundary?.to===destination?context.boundary:null;
       if(travelResume){travelResume=false;resumePose=readMapResume(journeyStorage,destination,world,{radius:WARRIOR_DIMENSIONS.moveRadius,portalArrival:false});}
       const spawn=handoff?.position??waypoint?.position??mapSpawn();actor.position.set(spawn.x,0,spawn.z);world.terrain.place(actor.position);preCombatPose.valid=false;
@@ -2231,9 +2231,11 @@ try {
   // 0.3 runs its own story/quest runtime (src/v03/story.js) instead of the 0.2 chapter quests.
   if(isWorldCharacter(character)&&!versionRoute.edition&&!elenaReviewMode&&new URLSearchParams(location.search).get('legacyUiTest')!=='1'){
     // Refilled per call (every frame on 0.2 maps); chapter-quest.js reads the fields at once (position: the player's vector).
+    const {setupChapterQuests}=await import('./chapter-quest.js');
     const chapterQuestState={ready:false,character:'',map:null,position:null,dead:false,combat:false,busy:false};
     chapterQuests=setupChapterQuests({root:$('#app'),world,storage:journeyStorage,getWalletState:()=>goldLoot.saveState,onChestOpened:({tier,position})=>{audio.play('gold_pickup',{position,volume:.95+(tier-1)*.1,rate:.85+(tier-1)*.1});if(tier>=4)audio.play('charge_ready',{position,volume:.28,rate:1.05+(tier-4)*.12});},onInteract:({id,kind,mapId})=>world.storyboardEvents?.emit(kind==='npc'?'npc-interact':'object-interact',{targetId:id,mapId}),openEquipment:()=>{const section=$('.character-info')?.closest('details');if(section)section.open=true;$('#motion-speed-toggle').click();},creditGold:total=>goldLoot.creditCumulative('chapter-one',total),getState:()=>{const s=chapterQuestState;s.ready=ready&&!loadingAsset&&!mapTransition?.busy&&!world.v03?.blocksProgress;s.character=character;s.map=world.mapId;s.position=actor?.position;s.dead=controller?.dead||boss.playerHp<=0;s.combat=boss.combatCount>0;s.busy=controller?.captured||controller?.groggy;return s;},resetInput:()=>{input.reset();cancelAttackInput();},onPauseChange:()=>reconcilePlayback(),heal:amount=>{if(!ready||loadingAsset||boss.playerHp<=0||boss.potions.active)return 0;const gained=Math.min(amount,boss.playerMaxHp-boss.playerHp);if(gained>0){boss.combat.hp+=gained;updateHealthBars();boss.onChange(boss);}return gained;}});uiTest=chapterQuests;
   }else if(uiTestEnabled){
+    const {setupUiTest}=await import('./ui-test.js');
     uiTest=setupUiTest({root:$('#app'),storage:journeyStorage,
       getState:()=>({ready:ready&&!loadingAsset&&!mapTransition?.busy,character}),
       resetInput:()=>{input.reset();cancelAttackInput();},onPauseChange:()=>reconcilePlayback(),
@@ -2259,6 +2261,7 @@ try {
   if(isWorldCharacter(character)){
     commercialUi=setupCommercialUi({root:$('#app'),onDiagnostics:()=>$('#diagnostic-expand')?.click()});
     if(world.release==='moonforest-0.2'){
+      const {setupHudRasterV1}=await import('./hud-raster-v1.js');
       world.hudRaster=setupHudRasterV1({root:$('#app'),touchDevice,onLayoutChange:()=>hudLayout?.refresh(),keys:versionRoute.edition?{dodge:['ShiftLeft','ShiftRight']}:null});
       world.scene.onDisposeObservable.addOnce(()=>world.hudRaster?.dispose());
       if(import.meta.hot)import.meta.hot.dispose(()=>world.hudRaster?.dispose());
@@ -2351,21 +2354,33 @@ try {
     if(world.toolLease?.active||world.storyboardOpening?.blocksGame||world.developmentStoryboardEditor?.isVisible?.()||document.querySelector('dialog[open]'))return false;
     const linear=world.developmentStoryboardLive?.inspect?.();return !linear||linear.status!=='preparing'&&linear.status!=='scene';
   };
-  if(releaseEnabled&&!uiTestEnabled&&!['cinematicPreview','cinematic','developer','actorLab','elenaReview','plainsReview','villageReview'].some(key=>eventParams.has(key))){
-  world.storyboardEvents=createStoryboardEvents({storage:journeyStorage,getMap:()=>world.mapId,getCinema:()=>getGameCinematics(),recordQuest:(key,event,story)=>{if(!chapterQuests)throw Error('퀘스트 시스템이 준비되지 않았습니다.');return chapterQuests.event(key,1,event.once?('story-event:'+story.id+':'+event.id):undefined);},onError:error=>{console.error('[스토리 이벤트]',error);toast(error.message);},canStart:storyboardCanStart});
-  try{const saved=journeyStorage?.getItem('moonforest-storyboard-draft-v1');const checked=saved&&validateStoryboard(saved);if(checked?.valid)world.storyboardEvents.configure(checked.document);}catch{}
-  world.scene.onDisposeObservable.addOnce(()=>world.storyboardEvents?.dispose());
+  const storyboardAllowed=releaseEnabled&&!uiTestEnabled&&!['cinematicPreview','cinematic','developer','actorLab','elenaReview','plainsReview','villageReview'].some(key=>eventParams.has(key));
+  const ensureStoryboardEvents=async()=>{
+    if(world.storyboardEvents||!storyboardAllowed)return world.storyboardEvents;
+    const {createStoryboardEvents}=await import('./storyboard-events.js');
+    if(world.scene.isDisposed||world.storyboardEvents)return world.storyboardEvents;
+    world.storyboardEvents=createStoryboardEvents({storage:journeyStorage,getMap:()=>world.mapId,getCinema:()=>getGameCinematics(),recordQuest:(key,event,story)=>{if(!chapterQuests)throw Error('퀘스트 시스템이 준비되지 않았습니다.');return chapterQuests.event(key,1,event.once?('story-event:'+story.id+':'+event.id):undefined);},onError:error=>{console.error('[스토리 이벤트]',error);toast(error.message);},canStart:storyboardCanStart});
+    world.scene.onDisposeObservable.addOnce(()=>world.storyboardEvents?.dispose());
+    return world.storyboardEvents;
+  };
+  let savedStoryboardDraft=null;
+  if(storyboardAllowed){try{savedStoryboardDraft=journeyStorage?.getItem('moonforest-storyboard-draft-v1')||null;}catch{savedStoryboardDraft=null;}}
+  if(savedStoryboardDraft){
+    const [{validateStoryboard},events]=await Promise.all([import('./storyboard-document.js'),ensureStoryboardEvents()]);
+    try{const checked=validateStoryboard(savedStoryboardDraft);if(checked?.valid)events?.configure(checked.document);}catch{}
   }
   const toolSessions=createDeveloperToolSessions({getEnabled:id=>developerTools?.enabled(id)===true,getTools:()=>[world.developmentEditor,world.developmentActorEditor,world.developmentCinema,world.developmentStoryboardEditor]});
   world.scene.onDisposeObservable.addOnce(()=>toolSessions.dispose());
   if(import.meta.hot)import.meta.hot.dispose(()=>toolSessions.dispose());
-  const openingParams=new URLSearchParams(location.search);
-  const openingStory=releaseEnabled&&!uiTestEnabled&&!['cinematicPreview','cinematic','developer','actorLab','elenaReview','plainsReview','villageReview'].some(key=>openingParams.has(key))?readStoryboardOpening(journeyStorage):null;
-  if(openingStory){
-    const {setupStoryboardLive}=await import('./storyboard-live.js');
-    const live=world.developmentStoryboardLive=setupStoryboardLive({root:$('#app'),storage:journeyStorage,world,battle:boss,getPlayer:()=>actor,getQuests:()=>chapterQuests?.inspect(),getCinema:()=>getGameCinematics(),onEdit:()=>world.developmentStoryboardEditor?.show()});
-    world.storyboardOpening=setupStoryboardOpening({root:$('#app'),document:openingStory,live,world,input,isReady:()=>{const state=toolState();return state.ready&&!state.hidden&&!state.settings&&!state.failed;},isFailed:()=>toolState().failed,travel:id=>mapTransition.travel(travelUrl(location.href,authoringCharacter(id))),wake:()=>wakeRendering(),onStart:()=>{world.storyboardGameStarted=true;world.storyboardEvents?.emit('game-start',{mapId:world.mapId});}});
-    world.scene.onDisposeObservable.addOnce(()=>{world.storyboardOpening?.dispose();live.dispose();});
+  if(savedStoryboardDraft){
+    const {readStoryboardOpening,setupStoryboardOpening}=await import('./storyboard-opening.js');
+    const openingStory=readStoryboardOpening(journeyStorage);
+    if(openingStory){
+      const {setupStoryboardLive}=await import('./storyboard-live.js');
+      const live=world.developmentStoryboardLive=setupStoryboardLive({root:$('#app'),storage:journeyStorage,world,battle:boss,getPlayer:()=>actor,getQuests:()=>chapterQuests?.inspect(),getCinema:()=>getGameCinematics(),onEdit:()=>world.developmentStoryboardEditor?.show()});
+      world.storyboardOpening=setupStoryboardOpening({root:$('#app'),document:openingStory,live,world,input,isReady:()=>{const state=toolState();return state.ready&&!state.hidden&&!state.settings&&!state.failed;},isFailed:()=>toolState().failed,travel:id=>mapTransition.travel(travelUrl(location.href,authoringCharacter(id))),wake:()=>wakeRendering(),onStart:()=>{world.storyboardGameStarted=true;world.storyboardEvents?.emit('game-start',{mapId:world.mapId});}});
+      world.scene.onDisposeObservable.addOnce(()=>{world.storyboardOpening?.dispose();live.dispose();});
+    }
   }
   if(releaseEnabled&&new URLSearchParams(location.search).get('cinematicPreview')==='1'){
     getGameCinematics().then(api=>api.notifyReady()).catch(error=>{console.error('[Cinematic player]',error);toast('컷씬 도구를 불러오지 못했습니다.');});
@@ -2404,7 +2419,7 @@ try {
         if(!isCurrent()||world.scene.isDisposed)return;
         const openStoryboard=async()=>{
           if(!world.developmentStoryboardEditor){
-            const [{setupStoryboardEditor},{setupStoryboardLive}]=await Promise.all([import('./storyboard-editor.js'),import('./storyboard-live.js')]);
+            const [{setupStoryboardEditor},{setupStoryboardLive}]=await Promise.all([import('./storyboard-editor.js'),import('./storyboard-live.js'),ensureStoryboardEvents()]);
             if(!isCurrent()||world.scene.isDisposed)return false;
             const live=world.developmentStoryboardLive??=setupStoryboardLive({root:$('#app'),storage:journeyStorage,world,battle:boss,getPlayer:()=>actor,getQuests:()=>chapterQuests?.inspect(),getCinema:()=>getGameCinematics(isCurrent),onEdit:()=>world.developmentStoryboardEditor?.show()});
             world.developmentStoryboardEditor=setupStoryboardEditor({root:$('#app'),storage:journeyStorage,getMap:()=>world.mapId,getPosition:()=>actor?.position,studioUrl:new URL('./cinematic-studio.html',location.href).href,onMapEditor:async()=>{const editor=await getPlacementEditor(isCurrent);return editor.enter({isCurrent});},onStart:(document,options)=>live.start(document,options),onStop:()=>live.stop(),onDocumentChange:document=>world.storyboardEvents?.configure(document),getTargets:(mapId,trigger)=>mapId!==world.mapId?[]:trigger==='npc-interact'?(world.npcWorld?.list?.()??[]).map(row=>({id:row.id,name:row.label??'NPC'})):(world.placementOverlay?.instances??[]).filter(row=>row.interaction).map(row=>({id:row.instanceId,name:world.authoredPlacements?.records?.get(row.instanceId)?.entry?.catalog?.name??'오브젝트'}))});

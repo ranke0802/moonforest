@@ -15,13 +15,14 @@ export async function prepareCaveDebrisField(runtime,ids,setWorker){
  }
  if(!removed.size&&!masks.length)return null;
  const input={removed:[...removed],masks};
+ const {EDITOR_CAVE_COLLISION_DATA:collision}=await import('../editor-cave-collision-data.js');
  let result;
  try{
   const worker=new Worker(new URL('./cave-debris-worker.js',import.meta.url),{type:'module'});
   setWorker(worker);
-  try{result=await new Promise((resolve,reject)=>{worker.onmessage=({data})=>resolve(data);worker.onerror=reject;worker.onmessageerror=reject;worker.postMessage(input);});}
+  try{result=await new Promise((resolve,reject)=>{worker.onmessage=({data})=>resolve(data);worker.onerror=reject;worker.onmessageerror=reject;worker.postMessage({input,collision});});}
   finally{worker.terminate();}
- }catch{const {remainingCaveField}=await import('./cave-debris-field.js');result=remainingCaveField(input);}
+ }catch{const {computeRemainingCaveField}=await import('./cave-debris-core.js');result=computeRemainingCaveField(input,collision);}
  const {field,camera,sight}=result;
  return {clearanceAt:(x,z)=>Math.min(caveClearance(x,z),sampleCaveDistance(field,x,z,grid),caveLaboratoryClearance(x,z)),
   cameraBlocked:(x,y,z,padding)=>caveCameraCellsBlocked(camera,x,y,z,padding,grid),sightBlocked:(x,z,r)=>caveSightBlocked(sight,x,z,r,grid)};

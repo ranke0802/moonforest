@@ -1,5 +1,6 @@
 import {Texture} from '@babylonjs/core';
 import {releaseMapTexture} from './map-texture-lifetime.js';
+import {releaseRetainedUrlTextureBuffer} from './texture-memory.js';
 import {markSceneryPromotion} from './split-texture-upload.js';
 import {VILLAGE_LOD_COVERAGE} from './village-lod.js';
 import {sceneryProjection,projectedSceneryCoverage} from './village-scenery-cache.js';
@@ -248,6 +249,7 @@ export class VillageTextureStreaming {
     for(const key of ['coordinatesIndex','coordinatesMode','wrapU','wrapV','uScale','vScale','uOffset','vOffset','uAng','vAng','wAng','level','hasAlpha']){
       if(old&&old[key]!==undefined)texture[key]=old[key];
     }
+    releaseRetainedUrlTextureBuffer(texture,{url});
     return texture;
   }
   start(id){

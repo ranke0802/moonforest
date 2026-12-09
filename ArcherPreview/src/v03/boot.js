@@ -46,7 +46,6 @@ import {createLightChain} from './light-chain.js';
 import {createChainHud} from './chain-hud.js';
 import {TOWN_ITEMS} from './town-items.js';
 import {findSceneryHook} from '../scenery-strikes.js';
-import {createCapeSpring} from './cape-spring.js';
 import {createActorVisual} from './placeholder-actor.js';
 import {createCastVisuals} from './cast-models.js';
 import {setupGameSelection} from '../game-selection.js';
@@ -314,13 +313,19 @@ export function setupV03(api){
   }catch(error){chainFailedScene=scene;dropChain();console.warn('[MoonForest 0.3] light chain unavailable',error);}
  }
  const capeWanted=(()=>{try{return !!import.meta.env?.DEV||new URLSearchParams(view?.location?.search??'').get('cape')==='1';}catch{return false;}})();
+ let capeLoader=null;
  function bindCape(){
   if(!capeWanted)return;
   const root=api.getPlayer?.()??null,scene=api.world?.scene??null;
   if(cape&&cape.root===root&&cape.scene===scene)return;
   cape?.dispose();cape=null;if(!root||!scene)return;
-  let made=null;try{made=scene.onAfterAnimationsObservable&&root.getDescendants?createCapeSpring({scene,root,getScale:()=>state.screen==='play'?story.timeScale:1}):null;}catch(error){console.warn('[MoonForest 0.3] cape spring skipped',error);}
-  cape=made??{root,scene,dispose(){},inspect:()=>null,takeCost:()=>0,setEnabled(){}};
+  cape={root,scene,dispose(){},inspect:()=>null,takeCost:()=>0,setEnabled(){}};
+  capeLoader??=import('./cape-spring.js').catch(error=>{capeLoader=null;console.warn('[MoonForest 0.3] cape spring unavailable',error);return null;});
+  void capeLoader.then(mod=>{
+   if(!mod||state.disposed||api.getPlayer?.()!==root||api.world?.scene!==scene)return;
+   let made=null;try{made=scene.onAfterAnimationsObservable&&root.getDescendants?mod.createCapeSpring({scene,root,getScale:()=>state.screen==='play'?story.timeScale:1}):null;}catch(error){console.warn('[MoonForest 0.3] cape spring skipped',error);}
+   if(made){cape?.dispose();cape=made;}
+  });
  }
  // Game cursors start after the splash (and its language picker) is done.
  void Promise.resolve(view?.__moonforestSplash?.done).then(()=>{if(!state.disposed)cursors.enable();});

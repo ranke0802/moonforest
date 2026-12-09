@@ -55,6 +55,86 @@ export function compactRetainedTextureBuffer(texture){
  return false;
 }
 
+const CONTENT_ADDRESSED_URL=/(?:^|\/)content\/[0-9a-f]{64}\.(ktx2|png|webp|jpe?g)(?:[?#].*)?$/i;
+const BASE64_DATA_URI=/^data:[^/]*;base64,/i;
+const NOOP_REBUILD_PROXY=Object.freeze({_swapAndDie(){}});
+
+// External glTF images are handed to Babylon with a synthetic `data:<rootUrl><uri>`
+// prefix so the buffer is uploaded directly; recover the real content-addressed URL
+// when present while ignoring inline base64 payloads and dynamic textures.
+export function extractContentAddressedUrl(texture,fallbackUrl){
+ const internal=texture?.getInternalTexture?.()??texture;
+ for(const candidate of [fallbackUrl,internal?._originalUrl,internal?.url]){
+  if(typeof candidate!=='string'||!candidate||BASE64_DATA_URI.test(candidate))continue;
+  const cleaned=candidate.startsWith('data:')?candidate.slice(5):candidate;
+  const match=cleaned.match(CONTENT_ADDRESSED_URL);
+  if(!match)continue;
+  return {url:cleaned,extension:'.'+match[1].toLowerCase()};
+ }
+ return null;
+}
+
+// Reclaim the CPU-side `_buffer` copy of external content-addressed textures once
+// uploaded to the GPU, installing `onRebuildCallback` so WebGL context recovery
+// reloads them from Cache Storage / HTTP cache without keeping tens of MiB pinned
+// in JS memory.
+export function releaseRetainedUrlTextureBuffer(texture,{url,minBytes=65536}={}){
+ const internal=texture?.getInternalTexture?.()??texture;
+ if(!internal||internal.onRebuildCallback||!internal._buffer)return false;
+ const extracted=extractContentAddressedUrl(texture,url);
+ if(!extracted)return false;
+ if(retainedSourceBytes([internal]).bytes<minBytes)return false;
+ const detach=()=>{
+  if(!internal._buffer||internal.onRebuildCallback)return;
+  internal.onRebuildCallback=tex=>{
+   const engine=tex._engine;
+   const result={proxy:null,isReady:true,isAsync:true};
+   result.proxy=new Promise(resolve=>{
+    let settled=false,proxy=null;
+    const done=temp=>{
+     if(settled)return;settled=true;
+     const target=temp||proxy;
+     if(target)target._buffer=null;
+     result.isReady=!!target;
+     resolve(target||NOOP_REBUILD_PROXY);
+    };
+    const fail=(message,error)=>{
+     if(settled)return;settled=true;
+     console.warn('[MoonForest] texture context rebuild failed',extracted.url,error||message);
+     result.isReady=false;
+     resolve(proxy||NOOP_REBUILD_PROXY);
+    };
+    try{
+     proxy=engine.createTexture(
+      extracted.url,
+      !tex.generateMipMaps,
+      tex.invertY,
+      null,
+      tex.samplingMode,
+      done,
+      fail,
+      null,
+      undefined,
+      tex.format,
+      tex._extension||extracted.extension,
+      undefined,
+      undefined,
+      undefined,
+      tex._useSRGBBuffer
+     );
+     if(!settled&&proxy?.isReady)done(proxy);
+    }catch(error){fail(error?.message,error);}
+   });
+   return result;
+  };
+  internal._buffer=null;
+ };
+ if(internal.isReady){detach();return true;}
+ if(internal.onLoadedObservable?.addOnce){internal.onLoadedObservable.addOnce(detach);return true;}
+ if(texture?.onLoadObservable?.addOnce){texture.onLoadObservable.addOnce(detach);return true;}
+ return false;
+}
+
 // Per-second totals for the recorder: the same sum without the per-texture rows.
 export function textureMemoryTotals(engine){
  const cache=engine?.getLoadedTexturesCache?.();if(!cache)return null;
