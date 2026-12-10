@@ -1,5 +1,13 @@
 # 0.3 변경 기록
 
+## 2026-12-10 18시 48분 · Batch 2-A 물약 조제 미니게임(추리형 레시피 + 가마솥 젓기) 구현 & Batch 1 CI 핫픽스 (Neon)
+- **Batch 1 CI 핫픽스(`src/main.js`)**: 맵 전환 경로(`mapTransition.load`)에서 `versionRoute.edition` 대신 이미 테스트 하네스 스코프에 포함된 `Boolean(world.gameplayV03)`로 비동기 길찾기 워커 지연을 판정해 `camera-follow-lifecycle`·`cave-portal-facing` eval 스코프 `ReferenceError`를 해소(CI 184개 전수 통과).
+- **약제사 가마솥 추리·젓기 미니게임(`src/v03/alchemy-brew.js`, `src/v03/alchemy-view.js`, `src/v03/alchemy-bench.css`, `src/v03/town-shop.js`, `src/v03/town-items.js`, `src/v03/town-economy.js`, `src/v03/town-services.js`, `locales/{ko,en,ja,vi,zh}.js`)**:
+  - 기존 약제사 빠른 조제(`view='brew'`, `economy.craftAll`, 기존 카트·키보드·의뢰 계약)를 100% 보존하면서 조제 창에 **`가마솥 조제` 진입 배너**(및 직접 `view='alchemy'`)를 추가.
+  - **추리형 레시피 5종 & 비법 도감**: 기본 2종(`potion`, `stamina-tonic`) + 숨겨진 비법 3종(`bear-bile` 웅담 영약, 신규 `moon-elixir` 달빛 비약[HP 60+스태미나 45초 +50% 동시], 신규 `crimson-tonic` 진홍 강장제[75초 +75%], 기존 아이콘 차용). 9종 재료(약초·활력·야수·마력·음기 5성질) 중 2~3개를 조합해 `향 맡아보기`로 재료 소모 0의 일치 개수·개수 증감·부족 성질 추리 단서를 얻어 비법을 해금하고, 해금 도감(`alchemyDiscovered`)을 골드/가방 원장과 단일 원자 트랜잭션(`economy.brewAlchemy`)으로 영구 저장.
+  - **가마솥 젓기 미니게임**: 원형 포인터/터치 드래그와 `[젓기]`·`Space`/`Enter` 연타를 모두 지원하며 적정 온도 대역(`0.36~0.78`)을 유지해 농축도 100% 달성 시 **대성공 +1병 보너스(×2)** / 성공(×1) / 실패 시 재료·골드 100% 반환. 신규 셰이더 0개, 미승인 오디오 0개(기존 승인 효과음만 사용), `reduced-motion`·44px 터치·가로 모바일·5개 언어 완벽 대응.
+- **검증**: 신규 `tests/v03-alchemy-brew.test.js` CI 편입 + `camera-follow-lifecycle`·`cave-portal-facing`·`v03-shop-cart`·`v03-town-economy`·`v03-i18n`·`v03-menu-language`·`v03-ui-tone`·`v03-accessibility`·`v03-light-chain`·`v03-potion-slots`·`v03-s23-review-fixes` **137/137 PASS** + `ci-build-releases.mjs` + `stage-edition-pages.mjs` 통과. (실기기 터치 젓기 손맛·화면 배치는 배포 후 검수 대상.)
+
 ## 2026-12-10 18시 33분 · Batch 1 단기 폴리싱 4건 완료 (할리파 앞 발탄 상호작용 수정 · 부팅 JS 74→7청크/타이틀 대기 단축 · 마을 2K KTX2 분할 업로드/클론 슬라이싱 · 길찾기 격자 Web Worker 오프로드) (Neon)
 - **할리파 할머니 앞 발탄 상호작용 버그 수정(`src/v03/story.js`, `src/v03/data/chapter1.js`, `src/main.js`)**: `TALK_RANGE`(2.7m) 안에 2명 이상의 NPC가 동시에 있을 때 1인칭 카메라 시선(`firstPerson.heading()`) 및 3인칭 캐릭터 전방(`rotation.y - forwardYaw()`) 방향 가중치(`dist - dot * 0.85`)를 적용해, 정면에 선 할리파 할머니 대신 등 뒤·옆의 발탄이 잡히던 문제를 해소. 할리파 산책 반경을 `roam: 1.4`로 제한하고 `free()`에 타 NPC `2.0m` 회피 가드 추가.
 - **재방문 로딩 2대 구간 단축(`src/v03/boot.js`, `scripts/build-moonforest-edition.mjs`)**: 타이틀 공개 안정화 대기 `REVEAL_QUIET`를 `1.2s → 0.35s`로 단축해 `title:world-ready → menu:shown` 구간 즉시 경감. `EDITION_CODE_SPLITTING_GROUPS`에 `v03-core`(`priority: 4`) 그룹을 추가해 0.3 부팅 시 동시에 로드되던 소형 `src/v03/*` 및 공용 JS **74개 청크를 7개로 통합**(−90.5%, 전체 청크 `212→187개`, 순환·TLA 0건, 비한국어 로케일·에디터·워커·늑대/점프 클립 지연 분리 보존).

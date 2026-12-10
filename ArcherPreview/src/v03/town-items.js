@@ -52,6 +52,9 @@ export const TOWN_ITEMS=Object.freeze({
  'goblin-poison':{type:'Materials',sell:0,quest:true,icon:'potion'},
  'halian-sword':{type:'Materials',sell:0,quest:true,icon:'oathblade'},
  'halian-armor':{type:'Materials',sell:0,quest:true,icon:'leather-coat'},
+ // Secret cauldron elixirs (2026-12-10, herbalist alchemy): borrow existing bottle art after light-chain.
+ 'moon-elixir':{type:'Supplies',quick:true,sell:24,icon:'potion'},
+ 'crimson-tonic':{type:'Supplies',quick:true,sell:22,icon:'bear-bile'},
 });
 // The picture an item is drawn with (its own, or the one it borrows).
 export const itemPicture=id=>TOWN_ITEMS[id]?.icon??id;
@@ -113,7 +116,12 @@ export const RECIPES={
  herbalist:{potion:{gold:2,inputs:{'moon-herb':2}},'stamina-tonic':{gold:4,inputs:{'moon-herb':1,'boar-meat':1}}}
 };
 // Stamina boosts: how long and how much faster stamina recovers (town-economy drink()).
-export const BOOSTS=Object.freeze({'stamina-tonic':Object.freeze({seconds:45,rate:1.5}),'bear-bile':Object.freeze({seconds:90,rate:1.75})});
+export const BOOSTS=Object.freeze({
+ 'stamina-tonic':Object.freeze({seconds:45,rate:1.5}),
+ 'bear-bile':Object.freeze({seconds:90,rate:1.75}),
+ 'moon-elixir':Object.freeze({seconds:45,rate:1.5,heal:true}),
+ 'crimson-tonic':Object.freeze({seconds:75,rate:1.75}),
+});
 // A drop's grade, 1 (일반) .. 5 (전설), drawn in loot-rarity.js's colours (2026-11-30, user: drops
 // framed in their grade's colour). The catalog has no grade of its own: gear goes by its stat,
 // everything else by its price (supplies without one are common).
@@ -157,6 +165,7 @@ export const boostText=(key,id)=>{const b=BOOSTS[id];return t(key,{seconds:b.sec
 export function itemNote(id){
  if(id==='potion')return t('item.note.potion',{amount:POTION.amount*POTION.pulses,seconds:POTION.pulses*POTION.interval});
  if(TOWN_ITEMS[id]?.chain)return t('item.note.'+id,{seconds:CHAIN_RULES.cooldown});
+ if(BOOSTS[id]?.heal)return t('item.note.elixir',{amount:POTION.amount*POTION.pulses,seconds:BOOSTS[id].seconds,pct:Math.round((BOOSTS[id].rate-1)*100)});
  return BOOSTS[id]?boostText('item.note.boost',id):null;
 }
 export const FORGE_RULES=Object.freeze({

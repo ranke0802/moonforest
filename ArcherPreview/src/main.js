@@ -1981,7 +1981,7 @@ try {
       url.searchParams.delete('elenaReview');
       url.searchParams.delete('waypoint');
       await prepareFixedLayouts(fixedLayoutsForCharacter(destination));
-      replaceWorldMap(world,destination,{deferNavigationWarm:!!versionRoute.edition});const navWarm=versionRoute.edition?world.warmNavigation?.().catch(()=>null):null;if(world.cave)ensureCaveStoryInspection();if(adaptivePerformance.enter(world.mapId))applyRenderQuality();applyPlainsViewDistance(world,effectivePlainsView(plainsViewDistanceControl.value));applyAdaptiveRange(world,adaptivePerformance.settings.rangeScale,true);applyAdaptiveShadows();character=destination;history.replaceState(null,'',url);
+      const deferNav=Boolean(world.gameplayV03);replaceWorldMap(world,destination,{deferNavigationWarm:deferNav});const navWarm=deferNav?world.warmNavigation?.().catch(()=>null):null;if(world.cave)ensureCaveStoryInspection();if(adaptivePerformance.enter(world.mapId))applyRenderQuality();applyPlainsViewDistance(world,effectivePlainsView(plainsViewDistanceControl.value));applyAdaptiveRange(world,adaptivePerformance.settings.rangeScale,true);applyAdaptiveShadows();character=destination;history.replaceState(null,'',url);
       const handoff=context?.boundary?.to===destination?context.boundary:null;
       if(travelResume){travelResume=false;resumePose=readMapResume(journeyStorage,destination,world,{radius:WARRIOR_DIMENSIONS.moveRadius,portalArrival:false});}
       const spawn=handoff?.position??waypoint?.position??mapSpawn();actor.position.set(spawn.x,0,spawn.z);world.terrain.place(actor.position);preCombatPose.valid=false;

@@ -1,5 +1,5 @@
 import {createTownEconomy} from './town-economy.js';
-import {TOWN_ITEMS,itemName,gearName,itemNote,itemUsage,boostText} from './town-items.js';
+import {TOWN_ITEMS,BOOSTS,itemName,gearName,itemNote,itemUsage,boostText} from './town-items.js';
 import {t} from './i18n.js';
 import {monsterExperience,levelHp,levelAttack} from './character-progression.js';
 import {FINISH_XP} from './combat-feel.js';
@@ -84,7 +84,9 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
  }
  function canDrink(slot=items().selectedQuickSlot){
   const b=battle(),s=items(),id=s.quickSlots[slot];if(!b||b.loading||b.grab?.active||!b.playerAlive||b.playerHp<=0||!s.bag[id])return false;
-  return id==='potion'?b.playerHp<b.playerMaxHp&&!b.potions.active:s.boost<=0;
+  if(id==='potion')return b.playerHp<b.playerMaxHp&&!b.potions.active;
+  if(BOOSTS[id]?.heal)return (b.playerHp<b.playerMaxHp&&!b.potions.active)||s.boost<=0;
+  return s.boost<=0;
  }
  function bag(){
   const s=items(),equipment=[];
@@ -146,9 +148,11 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
   get equippedFinishes(){const e=items().equipped;return {sword:TOWN_ITEMS[e.sword].finish,shield:TOWN_ITEMS[e.shield].finish};},
   drink(slot=items().selectedQuickSlot){
    if(!canDrink(slot))return false;
-   const b=battle(),id=items().quickSlots[slot];if(!economy.drink(slot))return false;
-   if(id==='potion'){b.potions.remaining=(items().bag.potion??0)+1;b.potions.use(b.playerHp,b.playerMaxHp);}
-   else{notify(boostText('item.boosted',id));apply();}
+   const b=battle(),id=items().quickSlots[slot],boost=BOOSTS[id];if(!economy.drink(slot))return false;
+   if(id==='potion'||boost?.heal){
+    if(b.playerHp<b.playerMaxHp&&!b.potions.active){b.potions.remaining=(items().bag[id]??0)+1;b.potions.use(b.playerHp,b.playerMaxHp);}
+   }
+   if(boost){notify(boostText('item.boosted',id));apply();}
    return true;
   },
   equip(id){return equipGear(id);},
@@ -198,7 +202,7 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
   // view: 'shop' (buy, sell, make) or 'forge' (the smith's bench: repair and temper).
   async openShop(id,view='shop'){
    if(!['smith','herbalist'].includes(id)||!world.v03?.playing||world.mapId!=='village')return;
-   const token=generation;const [{createTownShop}]=await Promise.all([import('./town-shop.js'),import('./town-shop.css'),import('./forge-bench.css')]);
+   const token=generation;const [{createTownShop}]=await Promise.all([import('./town-shop.js'),import('./town-shop.css'),import('./forge-bench.css'),import('./alchemy-bench.css')]);
    if(disposed||generation!==token||!world.v03?.playing||world.mapId!=='village')return;
    shop??=createTownShop({root,economy,onPause,onChange:apply,sound,stage:forgeStage});return shop.show(id,view);
   },

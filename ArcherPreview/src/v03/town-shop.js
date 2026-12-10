@@ -7,6 +7,8 @@ import {createForgeBench} from './forge-bench.js';
 import {createForgeModels} from './prop-models.js';
 import {forgeSound} from './forge-sound.js';
 import {reducedMotion} from './accessibility.js';
+import {ALCHEMY_RECIPES} from './alchemy-brew.js';
+import {mountAlchemyView} from './alchemy-view.js';
 
 // 2026-11-26, user: every shop works the same way. Pick a quantity beside each
 // item, then press the one button that stays at the bottom. The smith's bench
@@ -20,7 +22,7 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
  let current=null,mode='shop',tab='buy',cart={},cursor=0,rows=[],resolveClose=null,frame=0,started=0,smithTarget=null,forging=null,armTimer=0,sparkTimer=0;
  let nextService=null;
  // The herbalist: her shop buys and sells; 'brew' (her own menu entry) shows the brewing list alone.
- let brewing=false;
+ let brewing=false,alchemyView=null;
  const tabKeys=()=>current==='herbalist'?(brewing?BREW_KEYS:TRADE_KEYS):TAB_KEYS;
  function askSmith(){nextService='smithing';dialog.close();}
  let bench=null,benchFor=null,benchCanvas=null,benchTicket=0,benchPending=false;
@@ -42,7 +44,7 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
  // The bar under the list: what the chosen quantities come to, and the one button.
  const bar=element('footer'),sum=element('strong'),act=element('button');
  bar.className='mf-shop-bar';act.type='button';act.className='mf-shop-act';act.onclick=()=>commit();bar.append(sum,act);
- function finish(){stop();endForge();dropBench();forgeModels?.dispose();forgeModels=null;forgeScene=null;if(relockTimer)win.clearTimeout(relockTimer);relockTimer=0;dialog.style.height='';delete root.dataset.forgeStale;current=null;onPause();resolveClose?.(nextService);resolveClose=null;nextService=null;}
+ function finish(){stop();endForge();alchemyView?.dispose();alchemyView=null;dropBench();forgeModels?.dispose();forgeModels=null;forgeScene=null;if(relockTimer)win.clearTimeout(relockTimer);relockTimer=0;dialog.style.height='';delete root.dataset.forgeStale;current=null;onPause();resolveClose?.(nextService);resolveClose=null;nextService=null;}
  dialog.addEventListener('close',finish);
  // U50 (2026-11-29): one height for the three tabs, so the bottom button stays put when the
  // player changes tab. Measured when the shop opens and after the window is resized (layout
@@ -201,10 +203,15 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
  }
  function render(){
   closeOpenPicker=null;
+  alchemyView?.dispose();alchemyView=null;
   const leaving=!!forging;stop();endForge();if(leaving)onPause();rows=[];dialog.classList.remove('is-forging');dialog.replaceChildren();dialog.setAttribute('aria-label',t('shop.aria'));dialog.dataset.mode=mode;
   const state=economy.state;
   if(mode==='forge'){renderBench(state);return;}
   if(mode==='repair'){renderRepair(state);return;}
+  if(mode==='alchemy'){
+   alchemyView=mountAlchemyView({dialog,doc,win,economy,header,onBack:()=>{mode='shop';brewing=true;tab='make';render();if(dialog.open){lockHeight();focusList();}},onChange,sound});
+   return;
+  }
   header(t(current==='smith'?'shop.smith':brewing?'shop.brew':'shop.herbalist'));
   const tabs=element('nav');tabs.className='mf-shop-tabs';tabs.setAttribute('role','tablist');tabs.hidden=brewing;
   for(const key of tabKeys()){
@@ -216,7 +223,14 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
    });
    button.setAttribute('role','tab');button.setAttribute('aria-selected',String(tab===key));
   }
-  const scroll=element('section');scroll.className='mf-shop-scroll';dialog.append(tabs,scroll,receipt,bar);
+  const scroll=element('section');scroll.className='mf-shop-scroll';
+  if(current==='herbalist'&&brewing){
+   const entry=element('div'),copy=element('span');entry.className='mf-alchemy-entry';copy.className='mf-alchemy-entry-copy';
+   const found=(state.alchemyDiscovered??[]).length;
+   copy.append(element('strong',t('alchemy.entryTitle',{n:found,total:ALCHEMY_RECIPES.length})),element('small',t('alchemy.entryNote')));
+   const openBtn=addButton(entry,t('alchemy.open'),()=>{mode='alchemy';render();});openBtn.className='mf-alchemy-entry-btn';openBtn.dataset.alchemyOpen='';
+   entry.prepend(copy);dialog.append(tabs,entry,scroll,receipt,bar);
+  }else dialog.append(tabs,scroll,receipt,bar);
   // A trade just went through: the receipt line pops once (layout read only here, at the trade).
   if(traded){receipt.classList.remove('is-done');if(!reducedMotion()){void receipt.offsetWidth;receipt.classList.add('is-done');}traded=null;}
   if(tab==='buy')for(const [id,cost] of Object.entries(STOCK[current]))stepRow(scroll,id,itemName(id),itemNote(id)??t('shop.inBag',{n:state.bag[id]??0}),price(cost));
@@ -670,7 +684,7 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
  return {get open(){return dialog.open;},get forging(){return !!forging;},show(shop,view='shop'){
   if(!STOCK[shop]||dialog.open)return Promise.resolve();
   if(shop==='smith'){let place=null;try{place=stage?.();}catch{place=null;}warmForgeModels(place);}
-  nextService=null;current=shop;brewing=shop==='herbalist'&&view==='brew';mode=shop==='smith'&&(view==='forge'||view==='repair')?view:'shop';tab=(view==='make'&&shop==='smith')||brewing?'make':'buy';cart={};cursor=0;smithTarget=null;receipt.textContent='';shownGold=null;traded=null;receipt.classList.remove('is-done');dialog.style.height='';render();dialog.showModal();onPause();
+  nextService=null;current=shop;brewing=shop==='herbalist'&&(view==='brew'||view==='alchemy');mode=shop==='smith'&&(view==='forge'||view==='repair')?view:shop==='herbalist'&&view==='alchemy'?'alchemy':'shop';tab=(view==='make'&&shop==='smith')||brewing?'make':'buy';cart={};cursor=0;smithTarget=null;receipt.textContent='';shownGold=null;traded=null;receipt.classList.remove('is-done');dialog.style.height='';render();dialog.showModal();onPause();
   if(mode==='shop'){lockHeight();focusList();}
   return new Promise(res=>{resolveClose=res;});
  },close(){if(dialog.open)dialog.close();},dispose(){if(dialog.open)dialog.close();finish();win.removeEventListener('resize',onResize);dialog.remove();}};

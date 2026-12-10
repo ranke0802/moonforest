@@ -1,4 +1,5 @@
 import {TOWN_ITEMS,STOCK,RECIPES,BOOSTS,FORGE_RULES,FORGE_MATERIALS,QUALITY_KEYS,qualityOf,betterQuality,gradeStrike,forgeGradeWear,forgeMax,forgeResult,forgeGain,forgeWear,legacyForgeBonus} from './town-items.js';
+import {ALCHEMY_RECIPE_BY_ID,countIngredients,normalizeDiscoveredAlchemy} from './alchemy-brew.js';
 import {validateItemDrop} from '../item-drop-data.js';
 import {MAX_TOTAL_XP,PASSIVE_LIMITS,SKILL_REFUND_GOLD,normalizeProgression,progressionStatus,questExperience,weaponWearInterval} from './character-progression.js';
 export const MAX_GROUND_DROPS=128;
@@ -62,7 +63,8 @@ export function normalizeTown(raw,legacy={}){
  for(let i=0;i<quickSlots.length;i++)if(typeof saved[i]==='string'&&TOWN_ITEMS[saved[i]]?.quick&&!quickSlots.includes(saved[i]))quickSlots[i]=saved[i];
  const selectedQuickSlot=validPotionSlot(raw.selectedQuickSlot)&&quickSlots[raw.selectedQuickSlot]?raw.selectedQuickSlot:Math.max(0,quickSlots.findIndex(Boolean));
  return {version:1,bag,equipped,condition,opened,drops,settledQuests,progression:normalizeProgression(raw.progression),quickSlots,selectedQuickSlot,quick:quickSlots[0],
-   boost:Math.max(0,Math.min(90,Number(raw.boost)||0)),boostRate:raw.boostRate===1.75?1.75:1.5};
+   boost:Math.max(0,Math.min(90,Number(raw.boost)||0)),boostRate:raw.boostRate===1.75?1.75:1.5,
+   alchemyDiscovered:normalizeDiscoveredAlchemy(raw.alchemyDiscovered)};
 }
 function give(state,id,count){
  const item=TOWN_ITEMS[id];if(!item||!qty(count))return;
@@ -252,6 +254,22 @@ export function createTownEconomy(wallet,legacy={},{random=Math.random}={}){
    for(const [id] of items)told(true,'craft',id);return {blessed};
   },
   craft(shop,id,count=1){return !!api.craftAll(shop,{[id]:count});},
+  // Herbalist cauldron brewing (2026-12-10): commits inputs, gold fee, output count (1 or 2 on perfect stir),
+  // and permanently unlocks the discovered recipe in the same atomic wallet ledger entry.
+  brewAlchemy(recipeId,outputCount=1){
+   const recipe=ALCHEMY_RECIPE_BY_ID[recipeId];
+   if(!recipe||!TOWN_ITEMS[recipe.output]||!qty(outputCount)||outputCount>2)return null;
+   const need=countIngredients(recipe.inputs);
+   if(wallet.balance<recipe.gold||Object.entries(need).some(([key,n])=>(state.bag[key]??0)<n))return null;
+   const discoveredBefore=state.alchemyDiscovered.includes(recipe.id);
+   if(!transact(-recipe.gold,s=>{
+    for(const [key,n] of Object.entries(need))take(s,key,n);
+    give(s,recipe.output,outputCount);
+    if(!s.alchemyDiscovered.includes(recipe.id))s.alchemyDiscovered=normalizeDiscoveredAlchemy([...s.alchemyDiscovered,recipe.id]);
+   }))return null;
+   told(true,'craft',recipe.output);
+   return {recipeId:recipe.id,output:recipe.output,count:outputCount,discovered:!discoveredBefore};
+  },
   repairCost(id){const w=gear(id);return w?Math.ceil((w.max-w.hp)/7):0;},
   repair(id=state.equipped.sword){const cost=api.repairCost(id);return told(cost>0&&transact(-cost,s=>{s.condition[id].hp=gear(id).max;delete s.condition[id].wearUnits;}),'repair',id);},
   forgeCost(id){return 12+4*(gear(id)?.level??0);},
@@ -305,8 +323,8 @@ export function createTownEconomy(wallet,legacy={},{random=Math.random}={}){
     s.selectedQuickSlot=0;
    });
   },
-  drink(slot=state.selectedQuickSlot){const id=state.quickSlots[slot];if(!validPotionSlot(slot)||!own(state,id)||!TOWN_ITEMS[id]?.quick||BOOSTS[id]&&state.boost>0)return false;
-   return transact(0,s=>{take(s,id,1);if(BOOSTS[id]){s.boost=BOOSTS[id].seconds;s.boostRate=BOOSTS[id].rate;}});
+  drink(slot=state.selectedQuickSlot){const id=state.quickSlots[slot];if(!validPotionSlot(slot)||!own(state,id)||!TOWN_ITEMS[id]?.quick||(BOOSTS[id]&&!BOOSTS[id].heal&&state.boost>0))return false;
+   return transact(0,s=>{take(s,id,1);if(BOOSTS[id]){if(s.boost>0){s.boost=Math.max(s.boost,BOOSTS[id].seconds);s.boostRate=Math.max(s.boostRate,BOOSTS[id].rate);}else{s.boost=BOOSTS[id].seconds;s.boostRate=BOOSTS[id].rate;}}});
   },
   // A chest and its on-ground items must either both exist or neither be committed.
   scatter(drops,chestId=null,experience=0,{intoBag={},replace=[]}={}){

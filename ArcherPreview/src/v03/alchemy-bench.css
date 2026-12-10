@@ -1,0 +1,102 @@
+/* Herbalist cauldron deduction & stirring mini-game (2026-12-10).
+   Matches town-shop.css palette (deep forest ink + warm gold) and 44px touch targets. */
+
+.mf-alchemy-entry{display:flex;align-items:center;justify-content:space-between;gap:.65rem;margin:.4rem 0 .25rem;padding:.45rem .6rem;border:1px solid var(--mf-line-mid);border-radius:.38rem;background:linear-gradient(135deg,#1a3326,#13241b)}
+.mf-alchemy-entry-copy{flex:1;min-width:0;display:flex;flex-direction:column;gap:.1rem}
+.mf-alchemy-entry-copy strong{font-size:.92rem;color:#f5e1a8}
+.mf-alchemy-entry-copy small{font-size:.78rem;color:var(--mf-text-3)}
+.mf-town-shop .mf-alchemy-entry-btn{flex:none;background:#48633d;border-color:var(--mf-gold-hi);color:#fff6dc;font-weight:700}
+
+.mf-town-shop[data-mode=alchemy]{width:min(48rem,calc(96vw / var(--v03-ui,1) - env(safe-area-inset-left) - env(safe-area-inset-right)));max-height:calc(92dvh / var(--v03-ui,1) - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+.mf-alchemy-layout{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:.85rem;margin-top:.55rem;overflow:hidden}
+.mf-alchemy-stage{display:flex;flex-direction:column;align-items:center;gap:.5rem;min-height:0;overflow:auto;padding:.35rem .25rem}
+.mf-alchemy-side{display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--mf-line-soft);padding-left:.75rem}
+.mf-alchemy-side-tabs{padding:0 0 .4rem}
+.mf-alchemy-list{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding-right:.15rem}
+
+/* 3 ingredient slots above cauldron */
+.mf-alchemy-slots{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem}
+.mf-town-shop .mf-alchemy-slot{min-height:3rem;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.15rem;padding:.25rem .3rem;border:1px dashed var(--mf-line-soft);border-radius:.38rem;background:#0f1d16;color:var(--mf-text-3);font-size:.76rem}
+.mf-town-shop .mf-alchemy-slot.is-filled{border-style:solid;border-color:var(--mf-gold-hi);background:var(--mf-panel-raised);color:#fff3d8}
+.mf-alchemy-slot>.mf-town-item-icon{--mf-item-icon-size:24px;flex:none}
+.mf-alchemy-slot>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.mf-alchemy-slot-plus{font-size:1.15rem;opacity:.65}
+
+/* Cauldron visual (CSS gradients + transform/opacity only, zero new WebGL shaders) */
+.mf-alchemy-pot{position:relative;width:clamp(112px,22vmin,152px);aspect-ratio:1;display:grid;place-items:center;touch-action:none;user-select:none;cursor:default}
+.mf-alchemy-pot[data-phase=stir]{cursor:grab}
+.mf-alchemy-pot[data-phase=stir]:active{cursor:grabbing}
+.mf-alchemy-rim{width:100%;height:100%;border-radius:50%;padding:10%;box-sizing:border-box;border:2px solid #8c8267;background:radial-gradient(circle at 35% 30%,#383e3a,#1b1f1c 70%,#0e110f);box-shadow:0 8px 22px #000a,inset 0 2px 5px #ffffff24}
+.mf-alchemy-pot[data-zone=sweet] .mf-alchemy-rim{border-color:#9af0bc;box-shadow:0 0 18px #66e0a055,0 8px 22px #000a}
+.mf-alchemy-pot[data-zone=hot] .mf-alchemy-rim{border-color:#f27663;box-shadow:0 0 18px #f25a4866,0 8px 22px #000a}
+.mf-alchemy-liquid{position:relative;width:100%;height:100%;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 38% 34%,color-mix(in srgb,var(--pot-color,#4d9b78) 80%,#fff 20%),var(--pot-color,#4d9b78) 60%,#11221a 100%);box-shadow:inset 0 0 14px #000a}
+.mf-alchemy-swirl{position:absolute;inset:12%;border-radius:50%;border:2px solid #ffffff38;border-top-color:#ffffffa8;border-right-color:transparent;transform-origin:center;will-change:transform}
+.mf-alchemy-bubble{position:absolute;border-radius:50%;background:#ffffff70;opacity:.65;animation:mf-alchemy-bob 2.1s ease-in-out infinite}
+.mf-alchemy-bubble-1{width:14%;height:14%;left:26%;top:32%}
+.mf-alchemy-bubble-2{width:10%;height:10%;left:62%;top:48%;animation-delay:.7s}
+.mf-alchemy-bubble-3{width:8%;height:8%;left:44%;top:64%;animation-delay:1.3s}
+@keyframes mf-alchemy-bob{0%,100%{transform:translateY(0) scale(.9);opacity:.35}50%{transform:translateY(-4px) scale(1.15);opacity:.85}}
+html[data-mf-motion=reduce] .mf-alchemy-bubble{animation:none}
+
+/* Clue banner & actions */
+.mf-alchemy-clue{width:100%;box-sizing:border-box;margin:0;padding:.45rem .55rem;border-radius:.35rem;border:1px solid var(--mf-line-soft);background:#0f1d16;color:var(--mf-text-2);font-size:.84rem;line-height:1.38;text-align:center}
+.mf-alchemy-clue[data-tone=match]{border-color:#7ce0a8;color:#c8f7da;background:#143022}
+.mf-alchemy-clue[data-tone=clue]{border-color:#e2c26d;color:#f7e2a8;background:#262111}
+.mf-alchemy-clue[data-tone=warn]{border-color:#d96d5a;color:#ffc0a4;background:#331814}
+.mf-alchemy-actions{width:100%;display:flex;gap:.45rem;justify-content:center;flex-wrap:wrap}
+.mf-alchemy-actions button{flex:1 1 auto;min-width:6.5rem}
+
+/* Stirring meters */
+.mf-alchemy-meters{width:100%;display:flex;flex-direction:column;gap:.4rem}
+.mf-alchemy-meter-head{display:flex;align-items:center;justify-content:space-between;font-size:.86rem}
+.mf-alchemy-zone[data-zone=cool]{color:#8cc7f0}
+.mf-alchemy-zone[data-zone=sweet]{color:#8df3b1}
+.mf-alchemy-zone[data-zone=hot]{color:#f5826e}
+.mf-alchemy-timer{font-variant-numeric:tabular-nums;color:#eed493}
+.mf-alchemy-heat-wrap,.mf-alchemy-prog-wrap{display:flex;flex-direction:column;gap:.18rem}
+.mf-alchemy-heat-wrap small,.mf-alchemy-prog-wrap small{font-size:.76rem;color:var(--mf-text-3)}
+.mf-alchemy-heat-track,.mf-alchemy-prog-track{position:relative;height:14px;border-radius:7px;border:1px solid var(--mf-line-soft);background:#0d1913;overflow:hidden}
+.mf-alchemy-sweet-band{position:absolute;top:0;bottom:0;background:#48b57845;border-left:1px solid #8df3b1;border-right:1px solid #8df3b1}
+.mf-alchemy-heat-fill{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#4c8bc7,#58c486 58%,#de6654);opacity:.78}
+.mf-alchemy-heat-marker{position:absolute;top:0;bottom:0;width:4px;margin-left:-2px;background:#fff8df;box-shadow:0 0 6px #fff}
+.mf-alchemy-prog-fill{height:100%;background:linear-gradient(90deg,#52b87e,#e8cb6e)}
+
+/* Result card */
+.mf-alchemy-result{width:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:.35rem;padding:.55rem .6rem;border-radius:.4rem;border:1px solid var(--mf-gold-hi);background:#152a1f;text-align:center}
+.mf-alchemy-result[data-grade=failed]{border-color:#d96d5a;background:#2e1714}
+.mf-alchemy-result>.mf-town-item-icon{--mf-item-icon-size:36px}
+.mf-alchemy-result p{margin:0;font-size:.82rem;color:var(--mf-text-3)}
+.mf-alchemy-discovered-badge{font-style:normal;font-size:.78rem;padding:.15rem .5rem;border-radius:99px;border:1px solid var(--mf-gold-hi);background:#3a3114;color:#ffe69b;font-weight:700}
+
+/* Ingredients grid & recipe book */
+.mf-alchemy-ing-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem}
+.mf-town-shop .mf-alchemy-ing{display:flex;align-items:center;gap:.45rem;min-height:2.85rem;padding:.3rem .45rem;text-align:left}
+.mf-alchemy-ing>.mf-town-item-icon{--mf-item-icon-size:26px;flex:none}
+.mf-alchemy-ing-meta{flex:1;min-width:0;display:flex;flex-direction:column;gap:.05rem}
+.mf-alchemy-ing-meta strong{font-size:.84rem;overflow-wrap:anywhere}
+.mf-alchemy-ing-meta small{font-size:.73rem;color:var(--mf-text-3)}
+
+.mf-alchemy-recipe{display:flex;align-items:center;gap:.5rem;padding:.45rem .35rem;border-bottom:1px solid #ffffff1a}
+.mf-alchemy-recipe>.mf-town-item-icon{--mf-item-icon-size:28px;flex:none}
+.mf-alchemy-secret-mark{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;border:1px dashed var(--mf-line-mid);color:var(--mf-gold-hi);font-weight:700;background:#0e1b14}
+.mf-alchemy-recipe-meta{flex:1;min-width:0;display:flex;flex-direction:column;gap:.1rem}
+.mf-alchemy-recipe-meta strong{font-size:.88rem;color:#fff3d8}
+.mf-alchemy-recipe-meta small{font-size:.76rem;color:var(--mf-text-3);overflow-wrap:anywhere}
+.mf-alchemy-recipe-note{color:#9fdcb9!important}
+.mf-alchemy-recipe button{flex:none;min-width:4.4rem;font-size:.82rem}
+
+@media (max-width:640px) and (orientation:portrait){
+ .mf-alchemy-layout{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:.55rem}
+ .mf-alchemy-side{border-left:0;border-top:1px solid var(--mf-line-soft);padding-left:0;padding-top:.5rem}
+ .mf-alchemy-pot{width:96px}
+}
+@media (max-height:500px) and (orientation:landscape){
+ .mf-town-shop[data-mode=shop]>.mf-alchemy-entry{grid-column:3;grid-row:1;margin:0;padding:.2rem .45rem;gap:.45rem}
+ .mf-town-shop[data-mode=shop]>.mf-alchemy-entry small{display:none}
+ .mf-town-shop[data-mode=alchemy]{width:min(54rem,calc(100vw / var(--v03-ui,1) - env(safe-area-inset-left) - env(safe-area-inset-right) - 20px));max-height:calc(100dvh / var(--v03-ui,1) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 10px);padding:.45rem .7rem .5rem}
+ .mf-alchemy-layout{margin-top:.35rem;gap:.65rem}
+ .mf-alchemy-pot{width:88px}
+ .mf-alchemy-stage{gap:.3rem;padding:.15rem}
+ .mf-town-shop .mf-alchemy-slot{min-height:2.4rem}
+ .mf-alchemy-clue{padding:.3rem .45rem;font-size:.78rem}
+}
