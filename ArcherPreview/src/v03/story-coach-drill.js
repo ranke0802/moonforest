@@ -1,0 +1,299 @@
+// First-fight tutorial drill & input lock controller extracted from story.js (R5, 2026-12-10).
+// Owns lesson locks, tutorial wolf choreography (feed/charge/snap/stand), and coaching hint progression.
+
+const LOCKABLE = Object.freeze(['move', 'camera', 'attack', 'dodge', 'guard', 'potion', 'jump']);
+const NO_ROWS = Object.freeze([]);
+
+const DRILL = Object.freeze({
+ turn: .5, breath: .6, rest: 1.3, flinch: .5, near: 1.65, far: 2.3,
+ charge: Object.freeze({ready: .85, speed: 7, past: 2.6, min: 4.6, max: 10.5, half: .95, damage: 40, push: .9}),
+ snap: Object.freeze({ready: .55, impact: .33, seconds: .8, surge: 1.2, reach: 2, cone: .75, damage: 30, push: .6}),
+});
+
+export function createCoachDrillController({
+ api, doc, hud, log, scene, tips, coachState, hintSeconds, touch,
+ getStarted, getContent, heightAt, wolfRunSpeed, wolfGait, holdWolf, releaseWolf, feedWolf, t,
+}) {
+ const lessonActive = () => getStarted() && log.quest()?.id === 'M00' && log.step()?.id === 'fight' && coachState.index < (getContent().COMBAT_HINTS?.length ?? 0);
+ const lessonWolf = () => lessonActive() ? getContent().COMBAT_HINTS[coachState.index]?.wolf ?? null : null;
+
+ let finishLine = null;
+ let lockKey = '';
+ let lockAllow = null;
+ let lockFor = '';
+ let wolfPlay = null;
+
+ function allows(kind) {
+  if (scene.active) return kind === 'dodge' && scene.rollWindow;
+  if (!lessonActive()) return true;
+  const allow = getContent().COMBAT_HINTS[coachState.index]?.allow;
+  return !allow || allow.includes(kind);
+ }
+
+ function lockList(allow) {
+  if (allow !== lockAllow) {
+   lockFor = LOCKABLE.filter(kind => !allow.includes(kind)).join(' ');
+   lockAllow = allow;
+  }
+  return lockFor;
+ }
+
+ function showLocks() {
+  const allow = scene.active ? NO_ROWS : lessonActive() ? getContent().COMBAT_HINTS[coachState.index]?.allow : null;
+  const key = allow ? lockList(allow) : '';
+  if (key === lockKey) return;
+  lockKey = key;
+  if (key) doc.documentElement.dataset.v03Lock = key;
+  else delete doc.documentElement.dataset.v03Lock;
+ }
+
+ const strike = {
+  foe: null, play: null, phase: 'feed', time: 0, wait: 0, serial: 0, hp: 0, yaw: 0,
+  dx: 0, dz: 0, sx: 0, sz: 0, left: 0, along: 0, dodged: false, hit: false, judged: false, slide: 0,
+ };
+ const wolfTell = {
+  shape: 2, x: 0, y: 0, z: 0, yaw: 0, width: 0, length: 0, startOffset: 0,
+  radius: 0, halfAngle: 0, progress: 0, danger: 1, serial: 0,
+ };
+ const wolfSpot = {x: 0, z: 0};
+
+ const wolfFree = (foe, x, z) => {
+  const nav = api.world?.navigation;
+  if (!nav?.free) return true;
+  wolfSpot.x = x; wolfSpot.z = z;
+  return nav.free(wolfSpot, foe.radius ?? .5);
+ };
+
+ function wolfMove(foe, ux, uz, dist) {
+  const P = foe.actor.position, x = P.x + ux * dist, z = P.z + uz * dist;
+  if (!wolfFree(foe, x, z)) return false;
+  P.x = x; P.z = z; P.y = heightAt(x, z);
+  return true;
+ }
+
+ function wolfFace(actor, tx, tz, dt, rate = 7) {
+  if (!actor.rotation) return;
+  let turn = Math.atan2(tx - actor.position.x, tz - actor.position.z) - actor.rotation.y;
+  turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+  const step = rate * dt;
+  actor.rotation.y += Math.abs(turn) <= step ? turn : Math.sign(turn) * step;
+ }
+
+ const wolfRest = (foe, wait) => {
+  strike.phase = 'rest'; strike.time = 0; strike.wait = wait; foe.storyTell = null;
+ };
+
+ function drillWolf(foe, play, dt, hurt) {
+  const actor = foe.actor, player = api.getPlayer?.();
+  if (!actor?.position || !player?.position) {
+   if (foe.storyHold) releaseWolf(foe);
+   return;
+  }
+  if (strike.foe !== foe) { strike.foe = foe; strike.play = null; }
+  if (!foe.storyHold) holdWolf(foe);
+  const P = actor.position, W = player.position, controller = api.getController?.(), state = controller?.guarding ? 'guard' : controller?.state;
+  if (strike.play !== play) {
+   const turned = strike.play === null || strike.play === 'feed';
+   strike.play = play;
+   wolfRest(foe, turned ? DRILL.turn : DRILL.breath);
+   if (turned) api.playSound?.('boss_warning', {position: P, volume: .7});
+  }
+  if (!(dt > 0)) return;
+  strike.time += dt; P.y = heightAt(P.x, P.z); scene.wolfRate = 1;
+  const gapX = W.x - P.x, gapZ = W.z - P.z, dist = Math.hypot(gapX, gapZ);
+  if (hurt && strike.phase !== 'charge') {
+   strike.phase = 'flinch'; strike.time = 0; foe.storyTell = null;
+   strike.slide = controller?.state === 'shieldPush' ? 1.1 : controller?.state === 'judgment' ? 1.6 : .3;
+  }
+  if (strike.phase === 'flinch') {
+   scene.wolfGait = 'flinch';
+   const k = Math.max(0, 1 - strike.time / DRILL.flinch);
+   if (dist > 1e-3 && k > 0 && !wolfMove(foe, -gapX / dist, -gapZ / dist, strike.slide * 2 / DRILL.flinch * k * dt)) strike.slide = 0;
+   if (strike.time >= DRILL.flinch) wolfRest(foe, DRILL.breath);
+   return;
+  }
+  if (strike.phase === 'close') {
+   const speed = wolfRunSpeed(foe);
+   if (dist <= DRILL.near || !wolfMove(foe, gapX / dist, gapZ / dist, Math.min(dist - DRILL.near + .05, speed * dt))) {
+    wolfRest(foe, .2); scene.wolfGait = 'stand'; return;
+   }
+   wolfFace(actor, W.x, W.z, dt, 12); wolfGait(foe, speed); return;
+  }
+  if (strike.phase === 'ready') {
+   scene.wolfGait = 'stand';
+   const spec = DRILL[play];
+   wolfTell.progress = Math.max(.04, Math.min(1, strike.time / spec.ready));
+   if (play === 'charge' && wolfTell.progress >= .4 && state === 'dodge') strike.dodged = true;
+   if (strike.time < spec.ready) return;
+   strike.phase = play === 'charge' ? 'charge' : 'bite'; strike.time = 0;
+   if (play !== 'charge') strike.dodged = false;
+   strike.hit = false; strike.judged = false; strike.along = 0; strike.sx = P.x; strike.sz = P.z;
+   if (play === 'charge') api.playSound?.('boss_warning', {position: P, volume: .6, rate: 1.25});
+   return;
+  }
+  if (strike.phase === 'charge') {
+   const C = DRILL.charge, step = Math.min(strike.left, C.speed * dt);
+   wolfTell.progress = .96; strike.dodged ||= state === 'dodge';
+   const moved = step > 0 && wolfMove(foe, strike.dx, strike.dz, step);
+   if (moved) { strike.left -= step; strike.along += step; }
+   wolfGait(foe, C.speed);
+   const ahead = (W.x - strike.sx) * strike.dx + (W.z - strike.sz) * strike.dz;
+   if (!strike.judged && strike.along >= ahead - .35) {
+    strike.judged = true;
+    const aside = Math.abs((W.x - strike.sx) * strike.dz - (W.z - strike.sz) * strike.dx);
+    if (aside <= C.half && ahead > -.5 && foe.brain?.hp > 0) {
+     foe.player ??= player;
+     if (state === 'dodge') foe.onDamage?.(W.clone ? W.clone() : W, 'Dodge', false, 'evade');
+     else { strike.hit = true; foe.hitPlayer?.(C.damage, P, {push: C.push}); }
+    }
+   }
+   if (!moved || strike.left <= 0) {
+    if (!strike.judged) strike.judged = true;
+    if (!strike.hit && strike.dodged) coachState.evaded = true;
+    wolfRest(foe, DRILL.rest);
+   }
+   return;
+  }
+  if (strike.phase === 'bite') {
+   const S = DRILL.snap; scene.wolfGait = 'snap';
+   if (strike.time < S.impact) {
+    const yaw = actor.rotation?.y ?? strike.yaw;
+    wolfMove(foe, Math.sin(yaw), Math.cos(yaw), S.surge * (1 - strike.time / S.impact) * dt);
+   }
+   if (!strike.judged && strike.time >= S.impact) {
+    strike.judged = true; foe.storyTell = null;
+    let off = Math.atan2(gapX, gapZ) - (actor.rotation?.y ?? strike.yaw);
+    off = Math.abs(Math.atan2(Math.sin(off), Math.cos(off)));
+    if (dist <= S.reach && off <= S.cone + .2 && foe.brain?.hp > 0) {
+     foe.player ??= player;
+     const at = W.clone ? W.clone() : W;
+     if (state === 'dodge') foe.onDamage?.(at, 'Dodge', false, 'evade');
+     else if (state === 'guard' || state === 'shieldPush') {
+      foe.onDamage?.(at, 'BLOCK', false, 'block');
+      api.playSound?.('block', {position: W, volume: .8});
+      if (state === 'guard' || controller?.shieldPending) coachState.blocked = true;
+     } else foe.hitPlayer?.(S.damage, P, {push: S.push});
+    }
+   }
+   if (strike.time >= S.seconds) wolfRest(foe, DRILL.rest);
+   return;
+  }
+  scene.wolfGait = 'stand'; wolfFace(actor, W.x, W.z, dt);
+  if (play === 'stand') {
+   if (dist > DRILL.far) { strike.phase = 'close'; strike.time = 0; }
+   return;
+  }
+  if (strike.time < strike.wait) return;
+  if (play === 'snap' && dist > DRILL.near + .1) { strike.phase = 'close'; strike.time = 0; return; }
+  if (actor.rotation && dist > 1e-3) actor.rotation.y = Math.atan2(gapX, gapZ);
+  strike.phase = 'ready'; strike.time = 0; strike.dodged = false;
+  const yaw = actor.rotation?.y ?? Math.atan2(gapX, gapZ);
+  strike.yaw = yaw;
+  wolfTell.x = P.x; wolfTell.y = P.y; wolfTell.z = P.z; wolfTell.yaw = yaw;
+  wolfTell.progress = .04; wolfTell.serial = ++strike.serial;
+  if (play === 'charge') {
+   const C = DRILL.charge, length = Math.max(C.min, Math.min(C.max, dist + C.past));
+   strike.dx = Math.sin(yaw); strike.dz = Math.cos(yaw); strike.left = length;
+   wolfTell.shape = 2; wolfTell.width = Math.max(1.35, (foe.radius ?? .65) * 2.15 + .55);
+   wolfTell.length = length; wolfTell.startOffset = -.2; wolfTell.radius = length; wolfTell.halfAngle = 0; wolfTell.danger = 1;
+  } else {
+   const S = DRILL.snap;
+   wolfTell.shape = 1; wolfTell.radius = S.reach; wolfTell.width = S.reach * 2;
+   wolfTell.length = S.reach; wolfTell.startOffset = 0; wolfTell.halfAngle = S.cone; wolfTell.danger = 0;
+  }
+  foe.storyTell = wolfTell;
+ }
+
+ function directWolf(dt = 0) {
+  const lesson = lessonActive() ? getContent().COMBAT_HINTS[coachState.index] : null;
+  const play = scene.active ? 'hold' : lesson?.wolf ?? null;
+  for (const foe of api.battle.encounters ?? []) {
+   const brain = foe.brain;
+   if (!foe.active || !brain || !(brain.hp > 0)) continue;
+   const hurt = strike.foe === foe && brain.hp < strike.hp - .01;
+   if (play) {
+    brain.hp = Math.max(brain.hp, brain.maxHp * .35);
+    const combat = api.battle.combat;
+    if (combat && combat.hp < combat.maxHp * .35) combat.hp = combat.maxHp * .35;
+   }
+   if (play === 'feed') {
+    if (!foe.storyHold && !scene.active) feedWolf(foe);
+    strike.foe = foe; strike.play = 'feed'; strike.phase = 'feed';
+   } else if ((play === 'charge' || play === 'snap' || play === 'stand') && !scene.active) {
+    drillWolf(foe, play, dt, hurt);
+   } else if (!scene.active && (foe.storyHold || foe.storyTell)) {
+    strike.foe = null; strike.play = null; releaseWolf(foe);
+    api.playSound?.('boss_warning', {position: foe.actor?.position, volume: .7});
+   }
+   if (strike.foe === foe) strike.hp = brain.hp;
+   if (play === 'hold' && brain.mode !== 'attack' && brain.mode !== 'down' && brain.mode !== 'recover') {
+    brain.behavior = 'observe'; brain.observation = Math.max(brain.observation ?? 0, .6);
+   }
+   if (play !== wolfPlay) brain.configureAttacks?.({});
+  }
+  wolfPlay = play;
+ }
+
+ function coach(dt = 0) {
+  const quest = log.quest(), step = log.step(), hints = getContent().COMBAT_HINTS ?? [];
+  directWolf(dt); showLocks();
+  if (scene.active) { hud.setHint(null); return; }
+  if (quest?.id === 'M00' && step?.id === 'fight' && coachState.index >= hints.length) {
+   hud.setHint(finishLine ??= t('hint.finishWolf'));
+   if (!tips.showing) hud.setRing(null);
+   return;
+  }
+  if (quest?.id !== 'M00' || step?.id !== 'fight') {
+   hud.setHint(null);
+   if (!tips.showing) hud.setRing(null);
+   return;
+  }
+  const controller = api.getController(), player = api.getPlayer()?.position, camera = api.world.camera;
+  if (player) {
+   if (coachState.lastX !== null) coachState.moved += Math.hypot(player.x - coachState.lastX, player.z - coachState.lastZ);
+   coachState.lastX = player.x; coachState.lastZ = player.z;
+  }
+  if (coachState.alpha === null && camera) coachState.alpha = camera.alpha;
+  const stateName = controller?.guarding ? 'guard' : controller?.state;
+  for (; coachState.index < hints.length; coachState.index++) {
+   const done = hints[coachState.index].done;
+   const chained = controller?.attackIndex ?? 0;
+   const acting = done.states ? done.states.includes(stateName) && (!done.combo || chained >= done.combo) && (!done.charged || chained === 0) : false;
+   if (done.hold) { if (acting) coachState.held += dt; }
+   const finished = coachState.shown >= hintSeconds || (
+    done.moved !== undefined ? coachState.moved >= done.moved
+     : done.camera !== undefined ? Math.abs((camera?.alpha ?? 0) - (coachState.alpha ?? 0)) >= done.camera
+      : done.evade ? coachState.evaded
+       : done.block ? coachState.blocked
+        : done.hold ? coachState.held >= done.hold
+         : acting
+   );
+   if (!finished) break;
+   coachState.shown = 0; coachState.moved = 0; coachState.held = 0; coachState.nudge = 0;
+   coachState.evaded = false; coachState.blocked = false; coachState.alpha = camera?.alpha ?? null;
+  }
+  showLocks(); directWolf();
+  coachState.shown += dt;
+  const hint = hints[coachState.index];
+  const tapped = hint?.done.hold || hint?.done.block
+   ? stateName === 'shieldPush'
+   : hint?.done.charged ? (stateName === 'attack' || stateName === 'slash') && (controller?.attackIndex ?? 0) > 0 : false;
+  if (tapped && coachState.nudgeFrom !== stateName) coachState.nudge = 3;
+  coachState.nudgeFrom = tapped ? stateName : null;
+  coachState.nudge = Math.max(0, coachState.nudge - dt);
+  if (hint) hud.setHint(coachState.nudge > 0 ? t('hint.holdLonger') : hint.text, touch ? hint.touch : hint.keys);
+  else hud.setHint(finishLine ??= t('hint.finishWolf'));
+  if (!tips.showing) hud.setRing(hint?.target ?? null);
+ }
+
+ return {
+  strike,
+  lessonActive,
+  lessonWolf,
+  allows,
+  showLocks,
+  directWolf,
+  coach,
+  resetStrike() { strike.foe = null; strike.play = null; },
+ };
+}

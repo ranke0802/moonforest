@@ -1,5 +1,7 @@
 # 0.3 현재 상태
 
+> **2026-12-10 19:00 Batch 3-A 대형 구조 정리 R5 배포 (Neon):** `story.js`(`2,749→2,156줄`, −593줄)와 `boot.js`(`1,346→1,276줄`, −70줄)에서 4개 응집 서브시스템(`story-coach-drill.js` 첫 전투 튜토리얼, `story-wagon-cover.js` 덤불 은폐, `story-driver-lift.js` 마부 낙마·경로·마차 일으키기, `boot-attract.js` 타이틀 늑대 쇼케이스)을 동작 변경 0으로 수직 분해. `boot.js` `reloadForNewBuild` `v03-stale-build` 순서 보정 포함. 핵심 테스트 + 0.3 빌드·스테이징 통과.
+
 > **2026-12-10 18:54 Batch 2-B 단일 트랜잭션 SaveStore(R4) 배포 (Neon):** `save-store.js` 신설 및 `boot.js` 안전 경계 연동 — ① `runStorageTransaction` 원자적 다중 키 쓰기·읽기 검증·충돌 감지·`QuotaExceededError` 100% 롤백, ② 안전 경계(`toTitle`/`pagehide`/리로드) `cyrb53` 체크섬 슬롯 백업(동일 스냅샷 스킵, 손상 원본 보존 복구), ③ 기존 v1 `.mfsave` 100% 호환 + 전체 슬롯·설정·언어 SHA-256 단일 번들(`moonforest-profile-bundle`), ④ Steam Cloud/Play Games/Web 공용 `CloudSyncManager`(`slot-merge` 기기 간 슬롯별 자동 병합). 110/110 PASS + 0.3 빌드·스테이징 통과.
 
 > **2026-12-10 18:48 Batch 2-A 물약 조제 미니게임(추리형 레시피 + 젓기) & Batch 1 CI 핫픽스 배포 (Neon):** `main.js` 맵 전환 `world.gameplayV03` 가드로 `camera-follow-lifecycle`·`cave-portal-facing` CI 오류 해소. 약제사 조제(`brew`)에 기존 빠른 조제 계약을 유지한 채 **가마솥 비법 조제(`alchemy-brew.js`·`alchemy-view.js`·`alchemy-bench.css`)** 추가(기본 2종+숨겨진 비법 3종 `bear-bile`/`moon-elixir`/`crimson-tonic`, 재료 소모 없는 5성질 추리 단서, 원형 드래그+Space/버튼 젓기로 대성공 ×2 보너스·실패 시 재료 100% 반환, 비법 도감 원자 저장, 5개 언어·44px 터치·신규 셰이더/미승인 음원 0). 137/137 PASS + 0.3 빌드·스테이징 통과. 실기기 터치 검수 대기.

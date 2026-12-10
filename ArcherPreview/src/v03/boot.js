@@ -13,7 +13,7 @@ import {playRewardCue} from './reward-cues.js';
 import {createGallery} from './gallery.js';
 import {createOpening} from './opening.js';
 import {createAttractPilot} from './attract-pilot.js';
-import {crownBoxes,clearView} from './title-camera.js';
+import {createTitleAttractController} from './boot-attract.js';
 import {createStory} from './story.js';
 import {createConfirmDialog} from './confirm-dialog.js';
 import {createPlayerCombatLock} from './player-combat-lock.js';
@@ -437,82 +437,12 @@ export function setupV03(api){
  const frameState={ready:false,failed:false,character:undefined,mapId:undefined,pending:undefined};
  function copyFrameState(from){const s=frameState;s.ready=from.ready;s.failed=from.failed;s.character=from.character;s.mapId=from.mapId;s.pending=from.pending;return s;}
 
- // ----- attract battle (title background) -----
- function setFoeVisibility(foe,alpha){
-  const value=alpha>=.999?1:Math.max(0,Math.min(1,alpha));
-  const meshes=foe?.actor?.getChildMeshes?.(false)??[];
-  for(let i=0;i<meshes.length;i++)meshes[i].visibility=value;
-  if(Array.isArray(foe?.meshes))for(let i=0;i<foe.meshes.length;i++)foe.meshes[i].visibility=value;
-  if(foe?.actor&&'visibility' in foe.actor)foe.actor.visibility=value;
- }
- function ensureSavedCamera(){
-  if(state.savedCamera)return;
-  const camera=api.world?.camera;if(!camera)return;
-  state.savedCamera={alpha:camera.alpha,beta:camera.beta,radius:camera.radius};
- }
- function orbitTitleCamera(dt,player){
-  const camera=api.world?.camera;if(!camera||!player)return;
-  if(state.revealed)camera.alpha+=dt*TITLE_CAMERA.orbit;
-  // Tree crowns near the fight: the arm shortens instead of passing through leaves.
-  const spot=player.position,crowns=state.crowns;
-  if(!crowns||Math.hypot(spot.x-crowns.x,spot.z-crowns.z)>6)state.crowns={x:spot.x,z:spot.z,boxes:crownBoxes(api.world.villageRenderRecords,spot)};
-  const lower=camera.lowerRadiusLimit??1,upper=camera.upperRadiusLimit??60,arm=Math.max(lower,Math.min(upper,TITLE_CAMERA.radius)),k=Math.min(1,dt*1.5);
-  // Looks a little ahead along the orbit so the arm is already short on arrival;
-  // under a crown the view also drops level, below the leaves.
-  let wanted=arm,pitch=TITLE_CAMERA.beta;
-  for(let i=0;i<TITLE_LOOK_AHEAD.length;i++){const ahead=TITLE_LOOK_AHEAD[i],view=clearView(state.crowns.boxes,camera.target??spot,camera.alpha+ahead,TITLE_CAMERA.beta,arm,Math.max(lower,2.5));wanted=Math.min(wanted,view.radius);pitch=Math.max(pitch,view.beta);}
-  const quick=Math.min(1,k*2.5);
-  camera.radius+=(wanted-camera.radius)*(wanted<camera.radius?quick:k);camera.beta+=(pitch-camera.beta)*(pitch>camera.beta?quick:k);
- }
- function stopAttract(){
-  for(const foe of battle.encounters??[])setFoeVisibility(foe,1);
-  state.attract=false;state.attractFade=1;state.crowns=null;pilot.reset();
-  if(state.savedCamera){const camera=api.world.camera,saved=state.savedCamera;camera.alpha=saved.alpha;camera.beta=saved.beta;camera.radius=saved.radius;state.savedCamera=null;}
- }
- async function startAttract(){
-  if(state.summoning||state.attract||state.screen!=='title')return;
-  state.summoning=true;
-  try{
-   input.setSuspended(true);
-   const ok=await battle.summon(api.getPlayer(),TITLE_FOE.count,TITLE_FOE.kind);
-   if(state.screen!=='title'||state.disposed){
-    if(ok){for(const foe of battle.encounters??[])setFoeVisibility(foe,1);battle.resetBattle();}
-    return;
-   }
-   if(ok){
-    ensureSavedCamera();
-    state.attractFade=0;
-    for(const foe of battle.encounters??[])setFoeVisibility(foe,.02);
-    state.attract=true;
-   }
-  }catch(error){console.warn('[MoonForest 0.3] title battle unavailable',error);}
-  finally{state.summoning=false;}
- }
- function driveAttract(dt){
-  const player=api.getPlayer(),controller=api.getController();if(!player||!controller)return;
-  // The showcase never ends: the player is topped up and the foe cannot die,
-  // so no reward, quest or defeat event can come from the title screen.
-  battle.combat.hp=battle.combat.maxHp;
-  if(state.attractFade<1){
-   state.attractFade=Math.min(1,state.attractFade+Math.max(0,dt)/TITLE_FOE_FADE_SECONDS);
-   const u=state.attractFade,alpha=u>=1?1:.02+.98*u*u*(3-2*u);
-   for(const foe of battle.encounters??[])setFoeVisibility(foe,alpha);
-  }
-  let target=null;
-  for(const foe of battle.encounters){
-   // U37 (2026-11-29): the foe's attack-warning ring (boss-attack-warning, gold) lay under the hero on the
-   // title picture. The showcase shows no warnings; a later summon enables the ring again (boss-battle.js).
-   if(foe.ring?.isEnabled?.())foe.ring.setEnabled(false);
-   const brain=foe.brain;if(!foe.active||!brain)continue;
-   const floor=brain.maxHp*TITLE_FOE.hpFloor;if(brain.hp<floor)brain.hp=floor;
-   target??=foe;
-  }
-  const camera=api.world.camera;
-  orbitTitleCamera(dt,player);
-  pilotInput.player=player.position;pilotInput.target=target?.actor.position??null;pilotInput.targetRadius=target?.radius??1;pilotInput.targetAttacking=target?.brain.mode==='attack';
-  pilotInput.cameraAlpha=camera.alpha;pilotInput.captured=controller.captured===true;pilotInput.busy=controller.groggy===true||controller.dead===true;pilotInput.actions=actions;
-  pilot.update(dt,pilotInput);pilotInput.player=null;pilotInput.target=null;
- }
+ // ----- attract battle (title background, boot-attract.js, R5) -----
+ const {ensureSavedCamera,orbitTitleCamera,stopAttract,startAttract,driveAttract}=createTitleAttractController({
+  api,battle,input,actions,pilot,pilotInput,state,
+  titleFoe:TITLE_FOE,titleFoeFadeSeconds:TITLE_FOE_FADE_SECONDS,
+  titleCamera:TITLE_CAMERA,titleLookAhead:TITLE_LOOK_AHEAD,
+ });
 
  // ----- starting a game -----
  // While a record is being continued on another map (state.arriving) the page still stands on
@@ -1055,7 +985,7 @@ export function setupV03(api){
   if(state.disposed)return;
   if(!fresh){api.toast?.(t('toast.failed'));staleBuild.rearm();return;}
   api.toast?.(t('toast.newBuild'));
-  if(state.screen==='play'){save.touch(metaPatch());saveStore?.captureSlotBackup(save.slot);if(reloadInto(save.slot,'load',gameState().character,Date.now().toString(36)))return;}
+  if(state.screen==='play'){saveStore?.captureSlotBackup(save.slot);save.touch(metaPatch());if(reloadInto(save.slot,'load',gameState().character,Date.now().toString(36)))return;}
   try{view.sessionStorage?.setItem(SKIP_LOGO_KEY,'1');}catch{/* the logo plays again */}
   void runBeforePageReload().finally(()=>view.location.reload());
  }

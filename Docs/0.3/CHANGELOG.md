@@ -1,5 +1,15 @@
 # 0.3 변경 기록
 
+## 2026-12-10 19시 00분 · Batch 3-A 대형 구조 정리 R5 (story.js·boot.js 수직 슬라이스 4모듈 분해 & stale-build 순서 보정) (Neon)
+- **`story.js` 모놀리스 수직 슬라이스 3모듈 분해 (`2,749 → 2,156줄`, −593줄 / −21.6%)**:
+  - `src/v03/story-coach-drill.js` 신설: 첫 전투 튜토리얼(조작 잠금 `allows`/`showLocks`, 늑대 훈련 `drillWolf`/`directWolf`, 코칭 힌트 `coach`) 독립 분리.
+  - `src/v03/story-wagon-cover.js` 신설: 오프닝 마차 덤불 은폐 탐색·인스턴스 배치·시선 페이드(`ambushHide`/`placeCover`/`updateCover`/`clearCover`) 독립 분리.
+  - `src/v03/story-driver-lift.js` 신설: 전복 마부 낙마·기상 포즈 오버레이(`driverOverlay`/`layDriver`), 잔해 우회 Dijkstra+Liang-Barsky 경로 탐색(`buildRoute`/`sendDriver`/`followRoute`), 마차 함께 일으키기 물리(`startLift`/`push`/`stepLiftPhysics`) 독립 분리 (`story.js`의 `TransformNode`·`blocksView`·`tipQuaternion`·`story-poses`·`layOnBack` 5개 직접 의존 제거).
+- **`boot.js` 수직 슬라이스 분리 (`1,346 → 1,276줄`, −70줄) & `v03-stale-build` 순서 보정**:
+  - `src/v03/boot-attract.js` 신설: 타이틀 배경 대평원 우두머리 늑대 전투 쇼케이스·1.35초 페이드인·수관 회피 카메라 오빗(`startAttract`/`stopAttract`/`driveAttract`/`orbitTitleCamera`) 독립 분리.
+  - `boot.js` `reloadForNewBuild`의 `saveStore?.captureSlotBackup(save.slot)` 호출을 `save.touch(metaPatch())` 직전으로 정렬해 `v03-stale-build` 계약 복구.
+- **검증**: `v03-stale-build`·`v03-shell`·`v03-wagon-lift`·`v03-body-block`·`v03-cast-direct`·`v03-elena-fight`·`v03-interact-button`·`v03-s23-review-fixes`·`v03-title-save-journeys`·`v03-duel-mode`·`v03-accessibility` 전수 PASS + `ci-build-releases.mjs` + `stage-edition-pages.mjs` 통과.
+
 ## 2026-12-10 18시 54분 · Batch 2-B 단일 트랜잭션 SaveStore(R4) 구현·연동 (원자적 다중 키 트랜잭션 · 체크섬 백업/복구 · 전체 1파일 번들 · CloudSyncAdapter) (Neon)
 - **단일 트랜잭션 `SaveStore` 엔진(`src/v03/save-store.js`)**:
   - `runStorageTransaction`: 다중 키 쓰기·삭제를 메모리 스테이징 후 커밋하며, 선택적 `guardKey`/`expectedRaw` 낙관적 다중 탭 충돌 감지와 전 키 읽기 되돌림 검증(`readback verify`)을 수행. `QuotaExceededError`·읽기 불일치·예외 발생 시 변경 전 스냅샷으로 **100% 롤백**(반쪽 세이브 원천 차단).
