@@ -4,6 +4,7 @@
 import {createTitleScreen,CREDIT_LINKS} from './title-screen.js';
 import {upgradeSelects} from './custom-picker.js';
 import {createSaveTransfer} from './save-transfer.js';
+import {createSaveStore} from './save-store.js';
 import {createGreatAttackFx} from './great-attack-fx.js';
 import {createStarfallAura} from './starfall-aura.js';
 import {starfallGather} from './great-attack.js';
@@ -415,6 +416,7 @@ export function setupV03(api){
  // Slot export / restore on the slot screen. A slot restored into the one this
  // page is bound to is read again like another record when it is loaded.
  const transfer=save.local!==undefined?createSaveTransfer({doc,view,save,title,describe}):null,restoredHere=new Set();
+ const saveStore=save.local!==undefined?createSaveStore({raw:save.local,edition:save.edition}):null;
  let quotaWarned=false;
  const unwatchStorageError=save.onStorageError?.(kind=>{if(kind==='quota'&&!quotaWarned&&!state.disposed){quotaWarned=true;api.toast?.(t('toast.storageFull'));}});
  // 2026-11-26: with restore available, 불러오기 stays open on an empty device (a
@@ -716,8 +718,9 @@ export function setupV03(api){
    // In place (2026-11-19, user): wipe and bind the slot on this page so the
    // click that started the game keeps its sound; reload only as a fallback.
    if(meta.used||slot!==save.slot){
-    if(!api.restartProgress){if(meta.used&&!save.wipe(slot)){api.toast?.(t('toast.wipeFailed'));return;}reloadInto(slot,'new',null);return;}
+    if(!api.restartProgress){if(meta.used&&!save.wipe(slot)){api.toast?.(t('toast.wipeFailed'));return;}saveStore?.clearSlotBackup(slot);reloadInto(slot,'new',null);return;}
     if(!save.restartIn(slot)){api.toast?.(t('toast.wipeFailed'));return;}
+    saveStore?.clearSlotBackup(slot);
     api.restartProgress();
    }
    await beginNewGame();
@@ -776,7 +779,7 @@ export function setupV03(api){
  // reload straight back into this record (no logo, no title).
  function changeLanguage(id){
   if(id===language()||!writeLanguage(languageStore,id))return false;
-  if(state.screen==='play'){save.touch(metaPatch());if(reloadInto(save.slot,'load',gameState().character))return true;}
+  if(state.screen==='play'){save.touch(metaPatch());saveStore?.captureSlotBackup(save.slot);if(reloadInto(save.slot,'load',gameState().character))return true;}
   try{view.sessionStorage?.setItem(SKIP_LOGO_KEY,'1');}catch{/* the logo plays again */}
   stopAttract();void runBeforePageReload().finally(()=>view.location.reload());return true;
  }
@@ -876,7 +879,7 @@ export function setupV03(api){
   leave.addEventListener('click',()=>{
    if(state.screen!=='play')return;
    if(!armed){leave.textContent=t('settings.toTitleConfirm');leave.classList.add('is-armed');armed=view.setTimeout(()=>{armed=0;leave.textContent=t('settings.toTitle');leave.classList.remove('is-armed');},3000);return;}
-   view.clearTimeout(armed);armed=0;leave.textContent=t('settings.toTitle');leave.classList.remove('is-armed');save.touch(metaPatch());
+   view.clearTimeout(armed);armed=0;leave.textContent=t('settings.toTitle');leave.classList.remove('is-armed');save.touch(metaPatch());saveStore?.captureSlotBackup(save.slot);
    // On this page when it can be done (the loaded world stays); the reload is the fallback.
    try{dialog.close?.();}catch{/* stays open: the reload below closes it */}
    void returnToTitle().then(done=>{
@@ -1038,7 +1041,7 @@ export function setupV03(api){
  const loadingCard=doc.getElementById('loading'),Observer=view?.MutationObserver;
  const loadingWatch=loadingCard&&Observer?new Observer(()=>{if(loadingCard.classList.contains('error'))fail();}):null;
  loadingWatch?.observe(loadingCard,{attributes:true,attributeFilter:['class']});
- const onPageHide=()=>{trail.end();if(state.screen==='play')save.touch(metaPatch());};
+ const onPageHide=()=>{trail.end();if(state.screen==='play'){save.touch(metaPatch());saveStore?.captureSlotBackup(save.slot);}};
  const VITALS_SECONDS=5;
  const onVisibility=()=>trail.setHidden(doc.hidden===true);
  doc.addEventListener?.('visibilitychange',onVisibility);
@@ -1052,13 +1055,14 @@ export function setupV03(api){
   if(state.disposed)return;
   if(!fresh){api.toast?.(t('toast.failed'));staleBuild.rearm();return;}
   api.toast?.(t('toast.newBuild'));
-  if(state.screen==='play'){save.touch(metaPatch());if(reloadInto(save.slot,'load',gameState().character,Date.now().toString(36)))return;}
+  if(state.screen==='play'){save.touch(metaPatch());saveStore?.captureSlotBackup(save.slot);if(reloadInto(save.slot,'load',gameState().character,Date.now().toString(36)))return;}
   try{view.sessionStorage?.setItem(SKIP_LOGO_KEY,'1');}catch{/* the logo plays again */}
   void runBeforePageReload().finally(()=>view.location.reload());
  }
 
  return {
   get screen(){return state.screen;},
+  saveStore,
   // Back to the title on this page; false when it could not be done (the settings button then reloads).
   returnToTitle,
   // The run before this one (stage it last reached; ended=false and hidden=false: killed on screen).

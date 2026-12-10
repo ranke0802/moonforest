@@ -1,5 +1,7 @@
 # 0.3 현재 상태
 
+> **2026-12-10 18:54 Batch 2-B 단일 트랜잭션 SaveStore(R4) 배포 (Neon):** `save-store.js` 신설 및 `boot.js` 안전 경계 연동 — ① `runStorageTransaction` 원자적 다중 키 쓰기·읽기 검증·충돌 감지·`QuotaExceededError` 100% 롤백, ② 안전 경계(`toTitle`/`pagehide`/리로드) `cyrb53` 체크섬 슬롯 백업(동일 스냅샷 스킵, 손상 원본 보존 복구), ③ 기존 v1 `.mfsave` 100% 호환 + 전체 슬롯·설정·언어 SHA-256 단일 번들(`moonforest-profile-bundle`), ④ Steam Cloud/Play Games/Web 공용 `CloudSyncManager`(`slot-merge` 기기 간 슬롯별 자동 병합). 110/110 PASS + 0.3 빌드·스테이징 통과.
+
 > **2026-12-10 18:48 Batch 2-A 물약 조제 미니게임(추리형 레시피 + 젓기) & Batch 1 CI 핫픽스 배포 (Neon):** `main.js` 맵 전환 `world.gameplayV03` 가드로 `camera-follow-lifecycle`·`cave-portal-facing` CI 오류 해소. 약제사 조제(`brew`)에 기존 빠른 조제 계약을 유지한 채 **가마솥 비법 조제(`alchemy-brew.js`·`alchemy-view.js`·`alchemy-bench.css`)** 추가(기본 2종+숨겨진 비법 3종 `bear-bile`/`moon-elixir`/`crimson-tonic`, 재료 소모 없는 5성질 추리 단서, 원형 드래그+Space/버튼 젓기로 대성공 ×2 보너스·실패 시 재료 100% 반환, 비법 도감 원자 저장, 5개 언어·44px 터치·신규 셰이더/미승인 음원 0). 137/137 PASS + 0.3 빌드·스테이징 통과. 실기기 터치 검수 대기.
 
 > **2026-12-10 18:33 Batch 1 단기 폴리싱 4건 배포 (Neon):** ① 할리파 할머니 앞 발탄 상호작용 버그 수정(`story.js` 1P/3P 전방 시선 가중치 `dist - dot*0.85`, 타 NPC 2m 회피, `elder roam: 1.4`), ② 재방문 로딩 단축(`REVEAL_QUIET 1.2→0.35s`, `v03-core` 청크 통합으로 0.3 부팅 JS `74→7개`, −90.5%), ③ 마을 2K ASTC 분할 업로드 활성화(`villageArrivalUpload >=2048`) 및 `independent-actor-clone` 3단계 슬라이싱(`instantiateBossModelAsync`), ④ 길찾기 격자 Web Worker 오프로드(`navigation-grid-worker.js` 34 kB, `warmMapNavigationAsync` I/O 병렬 실행 + 동기 폴백). 61/61 PASS + 0.3 빌드·스테이징 통과. 실기기 측정 대기.

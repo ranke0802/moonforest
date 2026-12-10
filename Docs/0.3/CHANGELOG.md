@@ -1,5 +1,13 @@
 # 0.3 변경 기록
 
+## 2026-12-10 18시 54분 · Batch 2-B 단일 트랜잭션 SaveStore(R4) 구현·연동 (원자적 다중 키 트랜잭션 · 체크섬 백업/복구 · 전체 1파일 번들 · CloudSyncAdapter) (Neon)
+- **단일 트랜잭션 `SaveStore` 엔진(`src/v03/save-store.js`)**:
+  - `runStorageTransaction`: 다중 키 쓰기·삭제를 메모리 스테이징 후 커밋하며, 선택적 `guardKey`/`expectedRaw` 낙관적 다중 탭 충돌 감지와 전 키 읽기 되돌림 검증(`readback verify`)을 수행. `QuotaExceededError`·읽기 불일치·예외 발생 시 변경 전 스냅샷으로 **100% 롤백**(반쪽 세이브 원천 차단).
+  - **안전 경계 체크섬 슬롯 백업 & 명시적 복구(`captureSlotBackup`, `auditSlot`, `recoverSlotFromBackup`, `clearSlotBackup`)**: `boot.js`의 안전 경계(`toTitle`·`pagehide`·언어 변경 리로드·구버전 리로드)에서 정상 슬롯만 `cyrb53` 체크섬 백업(동일 스냅샷 중복 쓰기 스킵, 손상 원본은 백업 덮어쓰기 거부). 명시적 복구 시 손상 원본을 `preserved:slot<n>:v1`에 보존한 뒤 단일 트랜잭션으로 복구.
+  - **전체 1파일 프로필 번들(`exportProfileBundle`/`inspectProfileBundle`/`importProfileBundle`)**: 기존 v1 `.mfsave` 단일 슬롯 내보내기/복원 계약을 100% 유지한 채, 전체 슬롯(1~3) + 에디션 설정(`pref:*`) + 언어(`moonforest:lang:v1`)를 SHA-256 + `cyrb53` 2중 서명 단일 번들(`moonforest-profile-bundle` v1)로 원자 내보내기/복원.
+  - **멀티플랫폼 클라우드 동기화 어댑터(`createCloudSyncManager`, `createMemoryCloudAdapter`, `mergeProfilePayloads`)**: Steam Cloud·Google Play Games·Web 백엔드를 3개 메서드(`{id, read, write}`)로 즉시 연결할 수 있는 추상화 및 기기 간 분기 충돌 시 슬롯별 최신 진행(`savedAt`·`playSeconds`) 자동 병합(`slot-merge`) 지원.
+- **검증**: 신규 `tests/v03-save-store.test.js` CI 편입 + `v03-save-slots`·`v03-save-transfer`·`v03-title-save-journeys`·`progress-save-recovery`·`gold-loot`·`v03-shell`·`v03-accessibility` **110/110 PASS** + `ci-build-releases.mjs` + `stage-edition-pages.mjs` 통과.
+
 ## 2026-12-10 18시 48분 · Batch 2-A 물약 조제 미니게임(추리형 레시피 + 가마솥 젓기) 구현 & Batch 1 CI 핫픽스 (Neon)
 - **Batch 1 CI 핫픽스(`src/main.js`)**: 맵 전환 경로(`mapTransition.load`)에서 `versionRoute.edition` 대신 이미 테스트 하네스 스코프에 포함된 `Boolean(world.gameplayV03)`로 비동기 길찾기 워커 지연을 판정해 `camera-follow-lifecycle`·`cave-portal-facing` eval 스코프 `ReferenceError`를 해소(CI 184개 전수 통과).
 - **약제사 가마솥 추리·젓기 미니게임(`src/v03/alchemy-brew.js`, `src/v03/alchemy-view.js`, `src/v03/alchemy-bench.css`, `src/v03/town-shop.js`, `src/v03/town-items.js`, `src/v03/town-economy.js`, `src/v03/town-services.js`, `locales/{ko,en,ja,vi,zh}.js`)**:
