@@ -1,5 +1,5 @@
 {
-  "version": "Fallen Saint Elena · approved 56,918 triangles",
+  "version": "Fallen Saint Elena · approved 56,918 triangles · 2K UV repair",
   "scale": 1.0625,
   "bodyHeight": 1.7,
   "sourceBodyHeight": 1.6,
@@ -12813,11 +12813,11 @@
       "derived": true
     }
   ],
-  "model": "./content/448480b12cb204cc97a969b492a3303aedffb243d20169058b9ebdef1b79163f.gltf",
+  "model": "./content/b504d40b41cda01d038015221dd361f42ddfd1441871a563c4bfb0a2da2ce846.gltf",
   "resources": [
-    "./content/448480b12cb204cc97a969b492a3303aedffb243d20169058b9ebdef1b79163f.gltf",
-    "./content/31b50633725fccf74a1146f354fdd1b3aff70fd8d3c258df6e94d04815054f95.bin",
-    "./content/9b2a4fc63fef9b0d19dbe148bd661af2108954c19b088070bc322dd75e6a434a.ktx2"
+    "./content/b504d40b41cda01d038015221dd361f42ddfd1441871a563c4bfb0a2da2ce846.gltf",
+    "./content/e6c350b25f886b5b80fd368a00fbb473cb26f7aebe635fa0b906c6e1cc76c2dd.bin",
+    "./content/6b887b1d4cb63f01ef9cdec38dfd8ad45d35246f301f4578d5bcdb7f0eb7d199.ktx2"
   ],
   "sourceClips": [
     {
@@ -12931,8 +12931,8 @@
   ],
   "sourceSha256": "3896b89995c7b424aa3f6a35139127609c263e4063c48d5e9165a679baece4ac",
   "texture": {
-    "width": 4096,
-    "height": 4096,
+    "width": 2048,
+    "height": 2048,
     "codec": "ETC1S",
     "mipmaps": true
   },
@@ -12948,19 +12948,20 @@
       "sourceTriangles": 103930,
       "sourceVertices": 158730,
       "sourceModelFile": "e68c1c27eb0d4975714fdd697ec4c017dde11419ee5e8fe5fdd7a9819bc0d03b.gltf",
-      "textureUnchanged": true,
+      "textureUnchanged": false,
       "bonesAndAnimationUnchanged": true,
       "protectedFeatures": "head, neck, hands, fingers, UV seams and true open boundaries",
-      "remainingVisualDifference": "User approved 56,918-triangle candidate after same-pose comparisons. Geometry reduction is lossy; this is not a <=50K model."
+      "remainingVisualDifference": "User approved 56,918-triangle candidate after same-pose comparisons. Geometry reduction is lossy; this is not a <=50K model.",
+      "uvRepairRevision": "2026-12-09-approved-2k-etc1s"
     }
   },
   "magicEffectsEnabled": true,
   "magicEffect": "ground-telegraphs-v1",
   "style": {
     "pbr": false,
-    "outlinePixels": 0.5,
-    "internalLineStrength": 0.2,
-    "brightness": 1.35,
+    "outlinePixels": 0.3,
+    "internalLineStrength": 0.26,
+    "brightness": 1.4,
     "contactGround": true
   }
 }

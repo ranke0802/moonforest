@@ -1,7 +1,7 @@
 import {MaterialPluginBase,MeshBuilder,ShaderMaterial} from '@babylonjs/core';
 import {canInlineHitFlash} from './hit-feedback.js';
 import {characterStyleFor,interiorLinesEnabled} from './character-style.js';
-export const ELENA_STYLE=Object.freeze({outlinePixels:.5,internalLineStrength:.2,brightness:1.35,contactGround:true,pbr:false});
+export const ELENA_STYLE=Object.freeze({outlinePixels:.3,internalLineStrength:.26,brightness:1.4,contactGround:true,pbr:false});
 export class ElenaPaint extends MaterialPluginBase{
   constructor(material){super(material,'ElenaPaint',330,{MOONFOREST_ELENA_PAINT:true},true,false);this.doNotSerialize=true;this.registerForExtraEvents=true;this._enable(true);}
   getClassName(){return 'MoonforestElenaPaint';}
@@ -11,12 +11,14 @@ export class ElenaPaint extends MaterialPluginBase{
     const style=characterStyleFor(mesh);buffer.updateFloat2('elenaPaintStyle',style.brightness,interiorLinesEnabled()&&style.internal?style.internalStrength:0);
   }
   getCustomCode(type){if(type!=='fragment')return null;return {CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION:`
-    // Bright three-band painted shading, with no metallic/roughness reflection.
-    float elenaLight = dot(normalize(normalW),normalize(vec3(-.4,1.0,.6)));
-    float elenaBand = .86 + .07*smoothstep(-.15,-.10,elenaLight) + .07*smoothstep(.45,.50,elenaLight);
-    float elenaCrease = clamp(length(fwidth(normalW))*2.0,0.0,1.0);
-    float elenaPaintEdge = clamp(length(fwidth(surfaceAlbedo))*1.5,0.0,1.0);
-    finalDiffuse *= elenaPaintStyle.x * elenaBand * (1.0 - elenaPaintStyle.y*max(elenaCrease,elenaPaintEdge));
+    // Approved unbanded painted albedo (no cel quantization or metallic/roughness reflection).
+    float elenaPaintFactor = elenaPaintStyle.x;
+    if (elenaPaintStyle.y > 0.0) {
+      float elenaCrease = clamp(length(fwidth(normalW))*2.0,0.0,1.0);
+      float elenaPaintEdge = clamp(length(fwidth(surfaceAlbedo))*1.5,0.0,1.0);
+      elenaPaintFactor *= 1.0 - elenaPaintStyle.y*max(elenaCrease,elenaPaintEdge);
+    }
+    finalDiffuse *= elenaPaintFactor;
   `,CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR:`
     // The legacy white overlay blends after fog and image processing. Opaque
     // Elena meshes produce the same final RGB in their existing body pass.

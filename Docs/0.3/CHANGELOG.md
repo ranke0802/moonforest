@@ -1,5 +1,14 @@
 # 0.3 변경 기록
 
+## 2026-12-10 09시 30분 · SW 해시 정적 자산 캐시 확장 + 엘레나 1·2페이즈 2K 수리본 & 무음영·외곽선 기본 설정 반영 (Neon)
+- **SW 해시 정적 자산 캐시 확장(`public/resource-cache-0.3-r3.js`, `tests/v03-module-recovery.test.js`)**: S23 8차 로딩 진단에서 매 재방문마다 미캐시 재다운로드되던 `5.60 MB` Vite 해시 UI PNG(`menu-press-4x4`·`combat-press-4x4`), 초상화·컷씬 WebP, WOFF2 폰트, CSS, MP3(실제 빌드 기준 278개 파일)를 불변 해시 정규식(`/^[^/]+-[A-Za-z0-9_-]{8}\.(?:js|css|png|webp|woff2|mp3|svg)$/`)으로 `moonforest-modules-0.3-v1` 캐시 우선 제공에 편입하고 상한을 `400 → 600`으로 확대(`Range` 헤더·무해시 `.json`·하위경로·`.glb`는 비가로채기 유지).
+- **타락한 성녀 · 엘레나 & 비탄의 마녀 · 엘레나 2K 수리본 적용(`public/assets/elena.json`, `public/assets/mourning-elena.json`, 신규 content-addressed `.gltf`/`.bin`/`.ktx2` 6개)**: 3D 이전/이후 비교 검수본 사용자 승인에 따라 UV 재패킹·얼룩/파편 수리 2K ETC1S 모델을 무손실 `compressMeshopt`(죽은 bufferView 제거 + `MeshoptDecoder` 바이트 검증)으로 패키징해 반영.
+  - **타락한 성녀(`elena`)**: `7.607 → 5.647 MB`(**−1.960 MB**), 2K ETC1S 12밉(`6b887b1d...ktx2`, 0.77 MB, GPU VRAM `−16 MiB −75%`), 눈 밑 붉은 얼룩·목 옆 앞머리 피부 오염 제거·얼굴/브로치 UV 확대, `56,918△`·1스킨·12클립 보존.
+  - **비탄의 마녀(`mourning-elena`)**: `7.193 → 5.801 MB`(**−1.392 MB**), 2K ETC1S 12밉(`085e6ce5...ktx2`, 0.56 MB, GPU VRAM `−16 MiB −75%`), 왼쪽 리본 86△ + 몸통 12△ = 공중 파편 `98△` 제거(`49,982 → 49,884△`), 정점·모프 11개·2스킨·10클립 보존, `motion.defaultGaitRate: 1.4` 동기화.
+  - **원본 보존**: 기존 4K `.gltf`/`.bin`/`.ktx2` 및 `Sources/actors/mourning-motion/models/r10-original-da215cd8.glb`는 무삭제 보존하며 0.3 배포 번들에서는 자동 제외(0.3 배포 전체 `483.37 → 480.72 MB`).
+- **엘레나 1·2페이즈 3단 음영 제거 & 사용자 선정 기본 스타일 반영(`src/elena-style.js`, `src/mourning-elena-look.js`, `src/character-style-settings.js`, `src/character-style.js`)**: `ElenaPaint`와 `mourning-elena-look`에서 3단 카툰 명암(`elenaBand`/`band`)을 제거해 무음영 리니어 알베도×밝기→sRGB로 전환(3D 검수본과 픽셀 일치). `CHARACTER_STYLE_DEFAULTS`를 `defaultsVersion: 6`으로 갱신해 `boss: {outline:true, outlineWidth:0.30, internal:false, internalStrength:0.26, brightness:1.40}`, `mourning: {outline:true, outlineWidth:0.25, internal:false, internalStrength:0.20, brightness:1.35}` 적용 및 v5 미수정 프로필 자동 1회 마이그레이션 추가(곰·고블린 `boss` 그룹 보정 계수도 `1.4 / 0.26` 기준 중립 `[1.0, 0]`으로 정합화).
+- **검증**: 엘레나·스타일·SW 캐시·배포·셰이더·죽음 보정 28개 스위트 **145/145 PASS** + `build-moonforest-edition.mjs` + `stage-edition-pages.mjs` 통과. (실기기 재방문 로딩·동굴 보스전 외형/VRAM 체감은 배포 후 검수 대상.)
+
 ## 2026-12-09 19시 49분 · 타락한 성녀 영창(영창1·2 포함) & 비탄의 마녀 보행·마법 시전 기본 속도 `1.4×` 통일 (`elena-spec.js`, `mourning-elena-animation.js`, `elena-encounter.js`) (Neon)
 - **타락한 성녀 · 엘레나 영창 기본 `1.4×`(`src/elena-spec.js`)**: `SAINT_CAST_RATE = 1.4`를 신설해 `ElenaBrain.attackPlaybackRate` 기본값을 `1.0× → 1.4×`로 상향(영창 1 `mage_soell_cast_2` · 영창 2 `mage_soell_cast_6` 포함 1페이즈 영창 전체 및 마법진 예고·발사 타이밍 1:1 동기화).
 - **비탄의 마녀 · 엘레나 보행·마법 시전 기본 `1.4×`(`src/elena-spec.js`, `src/mourning-elena-animation.js`, `src/elena-encounter.js`)**: `MOURNING_CAST_RATE`를 `1.6 → 1.4`로 조정하고 `MOURNING_WALK_RATE = 1.4` 신설(`MOURNING_MOVEMENT.walkSpeed = 0.786` = 원본 1.4× 보행 클립과 발 미끄러짐 없는 1:1 보속, 접근 보행·`defaultGaitRate`·리뷰 보행 모두 `1.4×` 통일; 특수 `skitter`/`charge` 유지).

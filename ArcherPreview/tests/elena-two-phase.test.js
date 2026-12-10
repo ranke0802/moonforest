@@ -231,7 +231,7 @@ test('phase-two painted body and morph-normal silhouette compile with stable r9 
   const f=await fixture(t,{pbr:true});f.battle.residentPhase=2;await f.battle.activateResident(f.player);const e=f.battle.mourningPool[0];e.reviewMode=true;e.reviewMovement={x:0,z:0};e.renderVisible=true;
   const body=e.asset.meshes.find(m=>m.name==='Elina_Chimera_Skin'&&!m.metadata?.moonforestOutline),outline=e.asset.meshes.find(m=>m.parent===body&&m.metadata?.moonforestOutline);assert.ok(body);assert.ok(outline);
   assert.strictEqual(outline.morphTargetManager,body.morphTargetManager);assert.equal(body.morphTargetManager.isUsingTextureForTargets,true);assert.equal(body.morphTargetManager.optimizeInfluencers,true);assert.equal(body.morphTargetManager.numMaxInfluencers,11);assert.equal(body.morphTargetManager.numTargets,11);
-  assert.equal(outline.metadata.outlinePixels,.5);assert.equal(body.material.metadata.mourningReferenceLook,true);assert.equal(characterStyleFor(body).brightness,1.3);assert.equal(characterStyleFor(outline).outlineWidth,.25);
+  assert.equal(outline.metadata.outlinePixels,.5);assert.equal(body.material.metadata.mourningReferenceLook,true);assert.equal(characterStyleFor(body).brightness,1.35);assert.equal(characterStyleFor(outline).outlineWidth,.25);
   const effects=[];
   for(const time of [0,1.5,3]){
     e.brain.cast();e.brain.time=time;e.animator.transition('cast',{clipTime:time});e.animator.update(0);e.alignPose();

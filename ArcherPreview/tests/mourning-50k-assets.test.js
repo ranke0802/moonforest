@@ -5,15 +5,16 @@ import {readRuntimeGltf} from './helpers/read-runtime-gltf.js';
 import {compareRetainedMourning,retained} from './helpers/mourning-50k.js';
 import {accessorBytes,morphTextureEstimate} from '../scripts/pack-mourning-elena-v2-1.mjs';
 const base=new URL('../public/assets/',import.meta.url),c=JSON.parse(readFileSync(new URL('mourning-elena.json',base)));
-test('approved 50k body preserves all retained UV/normal/skin/morph entries, clips and texture',async()=>{
+test('approved 50k + 2K UV-repaired body preserves all retained position/normal/skin/morph entries and clips',async()=>{
  const before=await readRuntimeGltf(new URL('content/10eb3c62c2f2cc308a19bd211e774dc083e20de6f2e0e1782eeb948dc87d6a44.gltf',base)),after=await readRuntimeGltf(new URL(c.model,base)),g=before.gltf,h=after.gltf;
- assert.equal(c.geometry.triangles,49982);assert.equal(c.geometry.lossless,false);assert.ok(c.geometry.optimization.textureUnchanged);
- const comparison=compareRetainedMourning(before,after);assert.equal(comparison.newVertices,36196);assert.equal(comparison.triangles,44166);
- assert.deepEqual(g.nodes,h.nodes);assert.deepEqual(g.images,h.images);assert.deepEqual(g.materials,h.materials);
+ assert.equal(c.geometry.triangles,49884);assert.equal(c.geometry.lossless,false);assert.equal(c.geometry.optimization.uvRepairRevision,'2026-12-09-approved-2k-etc1s');
+ const comparison=compareRetainedMourning(before,after,{skipAttributes:['TEXCOORD_0']});assert.equal(comparison.newVertices,36196);assert.equal(comparison.triangles,44154);
+ assert.deepEqual(g.nodes,h.nodes);assert.equal(h.images.length,1);assert.equal(h.images[0].uri,'085e6ce507fae05dac860cd612cdf82ab7cda9074ea55ca8837981dc018e35ac.ktx2');assert.deepEqual(g.materials,h.materials);
  for(let mi=0;mi<g.meshes.length;mi++){
   const a=g.meshes[mi].primitives[0],b=h.meshes[mi].primitives[0];assert.deepEqual(g.meshes[mi].extras,h.meshes[mi].extras);
-  if(mi!==0)for(const [key,id]of Object.entries(a.attributes))assert.ok(accessorBytes(before,id).equals(accessorBytes(after,b.attributes[key])));
-  if(mi!==0)assert.ok(accessorBytes(before,a.indices).equals(accessorBytes(after,b.indices)));
+  if(mi!==0)for(const [key,id]of Object.entries(a.attributes))if(key!=='TEXCOORD_0')assert.ok(accessorBytes(before,id).equals(accessorBytes(after,b.attributes[key])),mi+'/'+key);
+  if(mi!==0&&mi!==3)assert.ok(accessorBytes(before,a.indices).equals(accessorBytes(after,b.indices)));
+  if(mi===3)assert.equal(h.accessors[b.indices].count/3,g.accessors[a.indices].count/3-86,'86 floating ribbon debris triangles removed');
   for(let ti=0;ti<(a.targets?.length??0);ti++)for(const [key,id]of Object.entries(a.targets[ti])){
    const x=accessorBytes(before,id),y=accessorBytes(after,b.targets[ti][key]);if(mi!==0){assert.ok(x.equals(y));continue;}
    const stride=x.length/g.accessors[id].count;assert.equal(y.length,retained.length*stride);

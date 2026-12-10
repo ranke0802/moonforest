@@ -44,7 +44,7 @@ async function fixture(t){
   return {engine,scene,config,world,battle,player,models};
 }
 
-test('Elena source inventory is 18 real 60 fps motions; approved runtime preserves clips and 4K ETC1S',()=>{
+test('Elena source inventory is 18 real 60 fps motions; approved runtime preserves clips and repaired 2K ETC1S',()=>{
   const c=read('elena.json'),g=read(c.model);assert.equal(c.sourceClips.length,18);assert.equal(c.sourceClips.filter(a=>a.name.startsWith('mage_')).length,6);
   assert.ok(c.sourceClips.every(a=>a.fps===60));assert.equal(c.sourceClips.find(a=>a.name==='Axe_Spin_Attack').duration,2.5);
   assert.deepEqual(Object.keys(c.animations),[...ELENA_ACTIVE_CLIPS]);assert.equal(g.animations.length,12);assert.equal(c.magicEffect,'ground-telegraphs-v1');
@@ -52,7 +52,7 @@ test('Elena source inventory is 18 real 60 fps motions; approved runtime preserv
   const triangles=g.meshes.reduce((n,m)=>n+m.primitives.reduce((s,p)=>s+g.accessors[p.indices].count/3,0),0);assert.equal(triangles,56918);
   assert.equal(g.skins.length,1);assert.ok(g.skins[0].joints.length>=80);
   for(const path of c.resources){const data=readFileSync(new URL(path,base));assert.equal(createHash('sha256').update(data).digest('hex'),path.split('/').at(-1).split('.')[0]);}
-  const texture=readFileSync(new URL(g.images[0].uri,new URL(c.model,base)));assert.equal(texture.readUInt32LE(20),4096);assert.equal(texture.readUInt32LE(24),4096);assert.ok(texture.readUInt32LE(40)>1);
+  const texture=readFileSync(new URL(g.images[0].uri,new URL(c.model,base)));assert.equal(texture.readUInt32LE(20),2048);assert.equal(texture.readUInt32LE(24),2048);assert.equal(texture.readUInt32LE(40),12);
 });
 
 test('twenty cave round trips retain one Elena, player health/equipment and boss health without growing scene resources',async t=>{
@@ -163,7 +163,7 @@ test('a late resident download cannot appear after departing the cave',async t=>
   const pending=battle.activateResident(player);battle.hide();world.cave=false;release();assert.equal(await pending,false);assert.equal(models.instances,0);assert.equal(battle.encounters.length,0);
 });
 
-for(const ubo of [false,true])test('S23 shader processing preserves 0.30 px outline / 0.30 inner lines / 1.00 brightness without PBR',async t=>{
+for(const ubo of [false,true])test('S23 shader processing preserves 0.30 px outline / unbanded 1.40 brightness / interior off without PBR',async t=>{
   const engine=new NullEngine(),scene=new Scene(engine);t.after(()=>engine.dispose());engine._webGLVersion=2;engine._getShaderProcessor=()=>new WebGL2ShaderProcessor();engine.disableUniformBuffers=!ubo;
   new FreeCamera('camera',new Vector3(0,1,-3),scene);
   const mesh=MeshBuilder.CreateBox('painted-elena',{},scene),m=new PBRMaterial('paint',scene),texture=RawTexture.CreateRGBATexture(new Uint8Array([128,100,150,255]),1,1,scene,true);
@@ -172,7 +172,7 @@ for(const ubo of [false,true])test('S23 shader processing preserves 0.30 px outl
   const before=scene.materials.length;applyElenaStyle(asset);assert.equal(scene.materials.length,before);
   assert.equal(mesh.material.unlit,true);assert.equal(mesh.material.reflectionTexture,null);assert.equal(mesh.material.metallicTexture,null);assert.deepEqual(mesh.material.metadata.elenaStyle,ELENA_STYLE);
   await mesh.material.forceCompilationAsync(mesh);await asset.meshes[1].material.forceCompilationAsync(asset.meshes[1]);scene.render();
-  const fragment=mesh.subMeshes[0].effect.fragmentSourceCode;assert.match(fragment,/elenaPaintStyle\.x \* elenaBand/);assert.match(fragment,/elenaPaintStyle\.y\*max\(elenaCrease,elenaPaintEdge\)/);
-  const uniforms={};mesh.material.pluginManager.getPlugin('ElenaPaint').hardBindForSubMesh({updateFloat(){},updateFloat2:(name,x,y)=>uniforms[name]=[x,y]},scene,engine,mesh.subMeshes[0]);assert.deepEqual(uniforms.elenaPaintStyle,[1,.3]);
+  const fragment=mesh.subMeshes[0].effect.fragmentSourceCode;assert.match(fragment,/finalDiffuse \*= elenaPaintFactor/);assert.doesNotMatch(fragment,/elenaBand/);assert.match(fragment,/elenaPaintStyle\.y\*max\(elenaCrease,elenaPaintEdge\)/);
+  const uniforms={};mesh.material.pluginManager.getPlugin('ElenaPaint').hardBindForSubMesh({updateFloat(){},updateFloat2:(name,x,y)=>uniforms[name]=[x,y]},scene,engine,mesh.subMeshes[0]);assert.deepEqual(uniforms.elenaPaintStyle,[1.4,0]);
   assert.match(asset.meshes[1].subMeshes[0].effect.vertexSourceCode,/outlinePixels \* 2\.0 \/ outlineViewport/);
 });

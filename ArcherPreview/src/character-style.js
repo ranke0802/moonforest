@@ -53,7 +53,7 @@ export class CharacterSurfaceStyle extends MaterialPluginBase{
     const near=firstPersonCoverage(mesh);
     buffer.updateFloat('firstPersonNear',near);
     buffer.updateFloat('firstPersonFlash',near&&!mesh.metadata?.elenaInlineFlash?(firstPersonFlashes.get(mesh)??0):0);
-    buffer.updateFloat2('characterPaint',style.brightness/(boss?1.35:1),drawInterior?Math.max(0,style.internalStrength-(boss ? .2 : 0)):0);
+    buffer.updateFloat2('characterPaint',style.brightness/(boss?1.4:1),drawInterior?Math.max(0,style.internalStrength-(boss ? .26 : 0)):0);
   }
   getCustomCode(type){if(type!=='fragment')return null;return {CUSTOM_FRAGMENT_MAIN_BEGIN:firstPersonCut,CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR:'finalColor.rgb = mix(finalColor.rgb, vec3(1.0), firstPersonFlash);',CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION:`
     float characterPaintFactor = characterPaint.x;

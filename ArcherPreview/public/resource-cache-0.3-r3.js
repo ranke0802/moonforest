@@ -1,15 +1,16 @@
 // The frozen content cache continues to serve the shared, SHA-addressed assets.
-// r3 adds a separate cache-first store for immutable content-hashed Vite JS chunks
-// so revisits skip ~65 server 304 round-trips (~0.7 s on iPhone) while keeping
-// moonforest-resources-v1 untouched and preserving r2 transient retry recovery.
+// r3 adds a separate cache-first store for immutable content-hashed Vite assets
+// (JS chunks, CSS, PNG/WebP UI art, WOFF2 fonts, MP3/SVG) so revisits skip server
+// round-trips and 5.6 MB of UI/font redownloads while keeping moonforest-resources-v1
+// untouched and preserving r2 transient retry recovery.
 importScripts('./resource-cache.js');
 
 const MODULE_CACHE='moonforest-modules-0.3-v1';
-const MODULE_CACHE_MAX=400;
+const MODULE_CACHE_MAX=600;
 const moduleDirectory=new URL('./assets/',self.registration.scope);
 const editionDocument=new URL('./moonforest-0.3.html',self.registration.scope);
 const shellDocument=new URL('./moonforest-shell.html',self.registration.scope);
-const hashedModule=/^[^/]+-[A-Za-z0-9_-]{8}\.js$/;
+const hashedModule=/^[^/]+-[A-Za-z0-9_-]{8}\.(?:js|css|png|webp|woff2|mp3|svg)$/;
 const transient=new Set([502,503,504]);
 let moduleWrites=0;
 function retryDelay(response){

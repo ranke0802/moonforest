@@ -64,11 +64,8 @@ void main(){
  #ifdef VERTEXCOLOR
  base*=paintColor.rgb;alpha*=paintColor.a;
  #endif
- vec3 n=normalize(paintNormal)*(gl_FrontFacing?1.:-1.);
- float facing=dot(n,normalize(vec3(-.35,.65,.75)));
- float band=.78+.14*smoothstep(-.10,-.02,facing)+.12*smoothstep(.48,.56,facing);
- // Match the approved standalone: exposure in linear colour, then exact sRGB.
- vec4 color=vec4(paintToSRGB(clamp(base*band*paintExposure,0.,1.)),alpha);
+ // Approved unbanded painted albedo: exposure in linear colour, then exact sRGB.
+ vec4 color=vec4(paintToSRGB(clamp(base*paintExposure,0.,1.)),alpha);
  #include<fogFragment>
  color.rgb=mix(color.rgb,vec3(1.),paintHitFlash);
  color.rgb=caveFogShadeSurface(color.rgb,paintPosition,0.);

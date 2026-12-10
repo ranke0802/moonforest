@@ -41,7 +41,7 @@ test('style preferences use approved player defaults, bound invalid data and per
   prefs.set('boss',{brightness:1.8,outlineWidth:1.25,internal:false});assert.deepEqual(new CharacterStyleSettings(s).value,prefs.value);
   prefs.reset('player');assert.equal(prefs.value.player.outline,true);assert.equal(prefs.value.boss.brightness,1.8);
   prefs.set('unknown',{brightness:2});assert.equal(prefs.value.unknown,undefined);
-  assert.equal(normalizeCharacterStyles({boss:{brightness:null}}).boss.brightness,1);
+  assert.equal(normalizeCharacterStyles({boss:{brightness:null}}).boss.brightness,1.4);
   assert.doesNotThrow(()=>new CharacterStyleSettings({getItem(){throw Error();},setItem(){throw Error();}}).set('boss',{outline:false}));
 });
 
@@ -53,18 +53,22 @@ test('untouched legacy defaults migrate once while customized profiles and boss 
  s.setItem(key,JSON.stringify({version:1,player:{...old,brightness:1.1}}));assert.equal(new CharacterStyleSettings(s).value.player.brightness,1.1);
  const oldBoss={outline:true,outlineWidth:.5,internal:true,internalStrength:.2,brightness:1.35};
  s.setItem(key,JSON.stringify({version:1,player:old,boss:oldBoss}));const bossMigrated=new CharacterStyleSettings(s);
- assert.deepEqual(bossMigrated.value.boss,{outline:true,outlineWidth:.3,internal:true,internalStrength:.3,brightness:1});
+ assert.deepEqual(bossMigrated.value.boss,{outline:true,outlineWidth:.3,internal:false,internalStrength:.26,brightness:1.4});
  bossMigrated.set('boss',oldBoss);assert.deepEqual(new CharacterStyleSettings(s).value.boss,oldBoss,'intentional old boss style is retained after migration');
+ const v5Boss={outline:true,outlineWidth:.3,internal:true,internalStrength:.3,brightness:1};
+ s.setItem(key,JSON.stringify({version:1,defaultsVersion:5,boss:v5Boss}));assert.deepEqual(new CharacterStyleSettings(s).value.boss,CHARACTER_STYLE_DEFAULTS.boss);
 });
 
 test('fresh, unchanged legacy and individually saved witch styles select the intended look',()=>{
  const db=storage(),old={outline:true,outlineWidth:.5,internal:true,internalStrength:.2,brightness:1.35};
- const expected={outline:true,outlineWidth:.25,internal:true,internalStrength:.2,brightness:1.3};
+ const expected={outline:true,outlineWidth:.25,internal:false,internalStrength:.2,brightness:1.35};
  assert.deepEqual(new CharacterStyleSettings(db).value.mourning,expected);
  const oldSave=mourning=>db.setItem('moonforest-character-style-v1',JSON.stringify({defaultsVersion:3,mourning,boss:{brightness:1.6}}));
  oldSave(old);const migrated=new CharacterStyleSettings(db);assert.deepEqual(migrated.value.mourning,expected);assert.equal(migrated.value.boss.brightness,1.6);
  migrated.set('mourning',old);assert.deepEqual(new CharacterStyleSettings(db).value.mourning,old);
  const custom={...old,outline:false};oldSave(custom);assert.deepEqual(new CharacterStyleSettings(db).value.mourning,custom);
+ const v5Mourning={outline:true,outlineWidth:.25,internal:true,internalStrength:.2,brightness:1.3};
+ db.setItem('moonforest-character-style-v1',JSON.stringify({defaultsVersion:5,mourning:v5Mourning}));assert.deepEqual(new CharacterStyleSettings(db).value.mourning,expected);
 });
 
 test('modal real controls stay inside fullscreen root, save/reset groups and retain camera controls',t=>{
@@ -77,12 +81,12 @@ test('modal real controls stay inside fullscreen root, save/reset groups and ret
   fire('#open-character-style','click');assert.equal(panel.dialog.hasAttribute('open'),true);
   fire('#character-brightness','input','1.6');assert.equal(panel.settings.value.player.brightness,1.6);
   q('#character-outline-enabled').checked=false;fire('#character-outline-enabled','change');assert.equal(q('#character-outline-width').disabled,true);
-  fire('#character-style-group','change','boss');assert.equal(q('#character-brightness').value,'1');
+  fire('#character-style-group','change','boss');assert.equal(q('#character-brightness').value,'1.4');
   fire('#character-internal-strength','input','.72');fire('#character-outline-width','input','1.25');assert.equal(panel.settings.value.boss.outlineWidth,1.25);assert.equal(panel.settings.value.player.outline,false);
   assert.deepEqual(new CharacterStyleSettings(s).value,panel.settings.value);fire('#reset-character-style','click');assert.deepEqual(panel.settings.value.boss,CHARACTER_STYLE_DEFAULTS.boss);assert.equal(panel.settings.value.player.brightness,1.6);
   fire('#character-style-group','change','mourning');fire('#character-brightness','input','1.8');fire('#reset-character-style','click');
-  assert.equal(q('#character-outline-value').textContent,'0.25 px');assert.equal(q('#character-internal-value').textContent,'0.20');assert.equal(q('#character-brightness-value').textContent,'1.30×');
-  assert.equal(q('#character-outline-enabled').checked,true);assert.equal(q('#character-internal-enabled').checked,true);
+  assert.equal(q('#character-outline-value').textContent,'0.25 px');assert.equal(q('#character-internal-value').textContent,'0.20');assert.equal(q('#character-brightness-value').textContent,'1.35×');
+  assert.equal(q('#character-outline-enabled').checked,true);assert.equal(q('#character-internal-enabled').checked,false);
   fire('.close-style','click');assert.equal(panel.dialog.hasAttribute('open'),false);assert.ok(changed>=5);
 });
 
@@ -116,7 +120,7 @@ for(const ubo of [false,true])test(`uniform-only adjustments preserve shared-mat
   for(const [i,mesh] of [player,boss,other].entries()){mesh.material=material;mesh.position.x=(i-1)*2;}
   applyCharacterSurfaceStyle({meshes:[player]},'player');applyCharacterSurfaceStyle({meshes:[boss]},'boss');
   assert.equal(player.material,boss.material);assert.equal(boss.material,other.material);
-  assert.deepEqual(uniforms(player,'MoonforestCharacterStyle').characterPaint,[.95,.04]);assert.deepEqual(uniforms(boss,'MoonforestCharacterStyle').characterPaint,[1/1.35,.3-.2]);
+  assert.deepEqual(uniforms(player,'MoonforestCharacterStyle').characterPaint,[.95,.04]);assert.deepEqual(uniforms(boss,'MoonforestCharacterStyle').characterPaint,[1,0]);
   const prefs=new CharacterStyleSettings();setSceneCharacterStyles(scene,prefs.value);
   for(const m of [player,boss,other])await material.forceCompilationAsync(m);scene.render();material.freeze();
   const effect=player.subMeshes[0].effect,before=counts(scene),geometry=player.geometry,draws=[];
@@ -124,9 +128,9 @@ for(const ubo of [false,true])test(`uniform-only adjustments preserve shared-mat
   material._uniformBuffer.updateFloat2=(name,x,y,...rest)=>{if(name==='characterPaint')bound=[x,y];return update(name,x,y,...rest);};
   material.onBindObservable.add(mesh=>draws.push([mesh.name,bound]));
   for(let i=0;i<30;i++){
-    prefs.set('player',{brightness:1+i/100,internalStrength:i/100});prefs.set('boss',{brightness:2,internalStrength:.6});setSceneCharacterStyles(scene,prefs.value);draws.length=0;scene.render();
-    assert.deepEqual(draws,[['player',[prefs.value.player.brightness,i/100]],['boss',[2/1.35,.6-.2]],['environment',[1,0]]],'each actual consecutive draw refreshes the frozen material');
-    assert.deepEqual(uniforms(player,'MoonforestCharacterStyle').characterPaint,[prefs.value.player.brightness,i/100]);assert.deepEqual(uniforms(boss,'MoonforestCharacterStyle').characterPaint,[2/1.35,.6-.2]);assert.deepEqual(uniforms(other,'MoonforestCharacterStyle').characterPaint,[1,0]);
+    prefs.set('player',{brightness:1+i/100,internalStrength:i/100});prefs.set('boss',{brightness:2,internal:true,internalStrength:.6});setSceneCharacterStyles(scene,prefs.value);draws.length=0;scene.render();
+    assert.deepEqual(draws,[['player',[prefs.value.player.brightness,i/100]],['boss',[2/1.4,.6-.26]],['environment',[1,0]]],'each actual consecutive draw refreshes the frozen material');
+    assert.deepEqual(uniforms(player,'MoonforestCharacterStyle').characterPaint,[prefs.value.player.brightness,i/100]);assert.deepEqual(uniforms(boss,'MoonforestCharacterStyle').characterPaint,[2/1.4,.6-.26]);assert.deepEqual(uniforms(other,'MoonforestCharacterStyle').characterPaint,[1,0]);
     assert.equal(player.subMeshes[0].effect,effect);assert.equal(player.geometry,geometry);assert.deepEqual(counts(scene),before);
   }
   const late=MeshBuilder.CreateBox('new-summon',{},scene);late.material=material;applyCharacterSurfaceStyle({meshes:[late]},'boss');assert.equal(characterStyleFor(late),prefs.value.boss);
@@ -184,8 +188,8 @@ test('real 8K warrior/equipment and bear/saint/r9 witch keep geometry, skins, mo
     const {asset}=await realAsset(scene,name);applyMonsterToon(asset);if(name!=='guardian-bear')applyElenaStyle(asset);attachCharacterOutlines(asset,name==='guardian-bear'?'bear':'elena');actors.push({asset,group:'boss',name});
     for(const m of asset.meshes.filter(m=>m.getTotalVertices()&&!m.metadata?.moonforestOutline)){
       assert.equal(m.material.unlit,true);assert.equal(m.material.reflectionTexture,null);
-      assert.deepEqual(uniforms(m,'MoonforestCharacterStyle').characterPaint,name==='guardian-bear'?[1/1.35,.3-.2]:[1,0]);
-      if(name!=='guardian-bear')assert.deepEqual(uniforms(m,'ElenaPaint').elenaPaintStyle,[1,.3]);
+      assert.deepEqual(uniforms(m,'MoonforestCharacterStyle').characterPaint,[1,0]);
+      if(name!=='guardian-bear')assert.deepEqual(uniforms(m,'ElenaPaint').elenaPaintStyle,[1.4,0]);
     }
     if(name==='mourning-elena')assert.equal(asset.meshes.filter(m=>m.name.includes('Lament_Mouth_Interior')).length,1,'no new mouth silhouette');
   }
@@ -194,7 +198,7 @@ test('real 8K warrior/equipment and bear/saint/r9 witch keep geometry, skins, mo
   for(const m of samples){await m.material.forceCompilationAsync(m);assert.ok(m.material.isReadyForSubMesh(m,m.subMeshes[0]),m.name+' shader ready');assert.ok(m.subMeshes[0].effect.isReady());}
   const programs=samples.map(m=>m.subMeshes[0].effect);
   for(let i=0;i<20;i++){
-    prefs.set('player',{brightness:1.8,outlineWidth:i/20,internalStrength:.6,outline:i%2===0});prefs.set('boss',{brightness:.85,outlineWidth:i/20,internalStrength:.7,outline:i%2===1});setSceneCharacterStyles(scene,prefs.value);
+    prefs.set('player',{brightness:1.8,outlineWidth:i/20,internalStrength:.6,outline:i%2===0});prefs.set('boss',{brightness:.85,outlineWidth:i/20,internal:true,internalStrength:.7,outline:i%2===1});setSceneCharacterStyles(scene,prefs.value);
     for(const [m,g,s,morph,mat] of snapshot){assert.equal(m.geometry,g);assert.equal(m.skeleton,s);assert.equal(m.morphTargetManager,morph);assert.equal(m.material,mat);}
     for(const [index,m] of samples.entries()){assert.ok(m.material.isReadyForSubMesh(m,m.subMeshes[0]));assert.equal(m.subMeshes[0].effect,programs[index]);}
     assert.deepEqual(counts(scene),before);

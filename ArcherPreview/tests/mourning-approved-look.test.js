@@ -53,7 +53,7 @@ test('approved paint/ink and pooled actors preserve geometry, texture, independe
   const encounter=new MourningElenaEncounter({scene:f.scene,mapId},()=>{});Object.assign(encounter,{asset:a.asset,actor:a.actor,config:f.config});encounter.preparePaint();
   const shells=attachCharacterOutlines(a.asset,'elena',{deferCameraCulling:true});enableEnemyFade(a.asset);assert.equal(shells.length,3);
   const body=a.asset.meshes.find(m=>m.name==='Elina_Chimera_Skin');
-  const triangles=[...before.keys()].reduce((n,m)=>n+m.getTotalIndices()/3,0);assert.equal(triangles,49982);
+  const triangles=[...before.keys()].reduce((n,m)=>n+m.getTotalIndices()/3,0);assert.equal(triangles,49884);
   for(const [mesh,[geometry,skeleton,morph]]of before){assert.equal(mesh.geometry,geometry);assert.equal(mesh.skeleton,skeleton);assert.equal(mesh.morphTargetManager,morph);assert.equal(mesh.material.getClassName(),'ShaderMaterial');assert.equal(mesh.material.backFaceCulling,false);assert.equal(mesh.material.stencil.mask,1);assert.equal(mesh.material.stencil.func,Constants.ALWAYS);assert.equal(mesh.material._textures.paintSampler,f.paint.albedoTexture);}
   for(const shell of shells){assert.equal(shell.geometry,shell.parent.geometry);assert.equal(shell.skeleton,shell.parent.skeleton);assert.equal(shell.morphTargetManager,shell.parent.morphTargetManager);assert.equal(shell.material.stencil.func,Constants.NOTEQUAL);assert.equal(shell.material.stencil.mask,0);assert.notEqual(shell.material,saintShell.material);}
   if(sharedPaint){assert.equal(body.material,sharedPaint);assert.equal(shells[0].material,sharedInk);}sharedPaint=body.material;sharedInk=shells[0].material;
@@ -64,13 +64,13 @@ test('approved paint/ink and pooled actors preserve geometry, texture, independe
   actors.push({...a,body,shells});
  }
  assert.equal(saint.material,saintMaterial);assert.equal(saint.material.getClassName(),'PBRMaterial');assert.equal(saintShell.material.stencil.enabled,false);assert.deepEqual(characterStyleFor(saintShell),settings.value.boss);
- settings.set('mourning',{outline:false,internal:false,brightness:1.1});setSceneCharacterStyles(f.scene,settings.value);assert.ok(actors.flatMap(a=>a.shells).every(m=>!m.isEnabled()));assert.equal(saintShell.isEnabled(),true);assert.equal(characterStyleFor(actors[0].body).brightness,1.1);assert.equal(settings.value.boss.brightness,1);
+ settings.set('mourning',{outline:false,internal:false,brightness:1.1});setSceneCharacterStyles(f.scene,settings.value);assert.ok(actors.flatMap(a=>a.shells).every(m=>!m.isEnabled()));assert.equal(saintShell.isEnabled(),true);assert.equal(characterStyleFor(actors[0].body).brightness,1.1);assert.equal(settings.value.boss.brightness,1.4);
  settings.reset('mourning');setSceneCharacterStyles(f.scene,settings.value);
  const a=actors[0];for(const mesh of [a.body,...a.shells]){await mesh.material.forceCompilationAsync(mesh);assert.equal(mesh.material.isReadyForSubMesh(mesh,mesh.subMeshes[0]),true);}
- const effect=a.body.subMeshes[0].effect;assert.match(effect.fragmentSourceCode,/\.78\+\.14\*smoothstep/);assert.match(effect.fragmentSourceCode,/gl_FrontFacing/);assert.match(effect.fragmentSourceCode,/caveFogShadeSurface/);assert.doesNotMatch(effect.fragmentSourceCode,/fwidth|reflectionSampler/);
- f.scene.render();const values={},original=effect.setFloat.bind(effect);effect.setFloat=(name,value)=>{values[name]=value;return original(name,value);};applyHitFlash(a.asset.meshes,.11);a.body.material.bind(a.body.getWorldMatrix(),a.body,undefined,a.body.subMeshes[0]);assert.equal(values.paintExposure,1.3);assert.equal(values.paintOpacity,1);assert.equal(values.paintHitFlash,.36);
+ const effect=a.body.subMeshes[0].effect;assert.doesNotMatch(effect.fragmentSourceCode,/\.78\+\.14\*smoothstep/);assert.match(effect.fragmentSourceCode,/clamp\(base\*paintExposure/);assert.match(effect.fragmentSourceCode,/caveFogShadeSurface/);assert.doesNotMatch(effect.fragmentSourceCode,/fwidth|reflectionSampler/);
+ f.scene.render();const values={},original=effect.setFloat.bind(effect);effect.setFloat=(name,value)=>{values[name]=value;return original(name,value);};applyHitFlash(a.asset.meshes,.11);a.body.material.bind(a.body.getWorldMatrix(),a.body,undefined,a.body.subMeshes[0]);assert.equal(values.paintExposure,1.35);assert.equal(values.paintOpacity,1);assert.equal(values.paintHitFlash,.36);
  a.body.visibility=.4;a.body.material.bind(a.body.getWorldMatrix(),a.body,undefined,a.body.subMeshes[0]);assert.equal(values.paintOpacity,.4);assert.equal(values.paintHitFlash,0);a.body.visibility=1;
- const texture=f.decoded.gltf.images.find(row=>row.uri?.endsWith('.ktx2'));const bytes=readFileSync(new URL(texture.uri,new URL(f.config.model,new URL('../public/assets/',import.meta.url))));assert.equal(hash(bytes),'b943792deead273c3d9793295a2660c005e750f23e1c4074de95f5e6487c4eb9');
+ const texture=f.decoded.gltf.images.find(row=>row.uri?.endsWith('.ktx2'));const bytes=readFileSync(new URL(texture.uri,new URL(f.config.model,new URL('../public/assets/',import.meta.url))));assert.equal(hash(bytes),'085e6ce507fae05dac860cd612cdf82ab7cda9074ea55ca8837981dc018e35ac');
  assert.equal(inspectNpcInteriorInk(f.scene).renderTargets,0,'unsupported depth never allocates a pass');
  for(const a of actors)a.actor.dispose();assert.equal(inspectNpcInteriorInk(f.scene).registered,0);
 });

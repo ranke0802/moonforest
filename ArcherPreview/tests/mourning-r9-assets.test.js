@@ -32,13 +32,13 @@ test('eleven independent body targets and the neutral-degenerate mouth remain fi
  const base=accessorBytes(source,mouth.primitives[0].attributes.POSITION);for(let i=0;i<base.length;i+=4)assert.equal(base.readFloatLE(i),base.readFloatLE(i%12));
  const opened=accessorBytes(source,mouth.primitives[0].targets[0].POSITION);assert.ok([...new Float32Array(opened.buffer,opened.byteOffset,opened.length/4)].some(v=>Math.abs(v)>.001));
  for(let i=0;i<g.accessors.length;i++)if(g.accessors[i].componentType===5126){const b=accessorBytes(source,i);for(let k=0;k<b.length;k+=4)assert.ok(Number.isFinite(b.readFloatLE(k)),'nonfinite accessor '+i);}
- assert.equal(g.meshes.reduce((n,m)=>n+m.primitives.reduce((n,p)=>n+g.accessors[p.indices].count/3,0),0),49982);
+ assert.equal(g.meshes.reduce((n,m)=>n+m.primitives.reduce((n,p)=>n+g.accessors[p.indices].count/3,0),0),49884);
  const memory=morphTextureEstimate(g);assert.equal(memory.bytes,12985088);assert.equal(memory.meshes.length,2);
 });
 
-test('r9 reuses the exact existing 4K texture and every content-addressed resource verifies',async()=>{
- const {gltf:g}=await packed(),texture='b943792deead273c3d9793295a2660c005e750f23e1c4074de95f5e6487c4eb9.ktx2';
+test('approved 2K UV-repaired texture and every content-addressed resource verifies',async()=>{
+ const {gltf:g}=await packed(),texture='085e6ce507fae05dac860cd612cdf82ab7cda9074ea55ca8837981dc018e35ac.ktx2';
  assert.equal(g.images.length,1);assert.equal(g.images[0].uri,texture);assert.equal(config.resources.filter(p=>p.endsWith('.ktx2')).length,1);
  for(const resource of config.resources){const file=readFileSync(new URL(resource,assets));assert.equal(sha(file),resource.split('/').at(-1).split('.')[0],resource);}
- const bytes=readFileSync(new URL('content/'+texture,assets));assert.equal(bytes.readUInt32LE(20),4096);assert.equal(bytes.readUInt32LE(24),4096);assert.equal(bytes.readUInt32LE(40),13);
+ const bytes=readFileSync(new URL('content/'+texture,assets));assert.equal(bytes.readUInt32LE(20),2048);assert.equal(bytes.readUInt32LE(24),2048);assert.equal(bytes.readUInt32LE(40),12);
 });

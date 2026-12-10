@@ -166,6 +166,23 @@ test('resource-cache-0.3-r3 serves immutable hashed JS chunks cache-first, prese
  // Repair/reload request bypasses cache.
  await load(shader,{headers:{'X-Moonforest-Cache-Repair':'1'}});
  assert.equal(calls.length,4);
+ // Immutable content-hashed UI PNG/WebP, WOFF2 font and CSS assets are also served cache-first on revisits.
+ for(const asset of ['assets/menu-press-4x4-3CFIB5E5.png','assets/elder-Cr8JbMnp.webp','assets/galmuri-bold-D_UVhCL1.woff2','assets/moonforestV3-AbCdEf12.css']){
+  const before=calls.length;
+  assert.equal((await load(asset)).status,200);assert.equal(calls.length,before+1,asset+' fetched once');
+  assert.equal((await load(asset)).status,200);assert.equal(calls.length,before+1,asset+' served from cache on revisit');
+ }
+ // Unhashed assets, nested paths, GLB files and Range requests stay out of the hashed asset cache.
+ for(const skip of ['assets/menu.png','assets/nested/icon-3CFIB5E5.png','assets/tree-Cm7EQpx0.glb']){
+  let handled=false;const event={clientId:'tab',request:new Request(new URL(skip,scope)),respondWith(){handled=true;},waitUntil(){}};
+  for(const fn of listeners)fn(event);
+  assert.equal(handled,false,skip+' is ignored by r3');
+ }
+ {
+  let handled=false;const event={clientId:'tab',request:new Request(new URL('assets/gallop-CivRK8Fi.mp3',scope),{headers:{Range:'bytes=0-1023'}}),respondWith(){handled=true;},waitUntil(){}};
+  for(const fn of listeners)fn(event);
+  assert.equal(handled,false,'Range requests are never intercepted by r3');
+ }
  // Google Fonts @import is no longer render-blocking in styles.css and loads asynchronously in moonforest-0.3.html.
  const css=readFileSync(new URL('../src/styles.css',import.meta.url),'utf8');
  assert.equal(css.includes('@import'),false,'styles.css must not contain blocking @import');

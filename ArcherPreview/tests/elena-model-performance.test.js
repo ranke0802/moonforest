@@ -46,7 +46,7 @@ for(const id of ['elena','mourning-elena'])test(`${id} permits 20 independent pa
   assert.equal(clones,20);assert.equal(new Set(all.map(a=>a.skeletons[0])).size,20);assert.ok(sourceRoots.every(m=>!m.parent));assert.ok([...sourceNodes].every(n=>!n.metadata?.moonforestOutline));
   for(const a of all){assert.notStrictEqual(a.skeletons[0],container.skeletons[0]);for(const g of a.animationGroups)for(const {target}of g.targetedAnimations)assert.equal(sourceTargets.has(target),false);}
   assert.equal(container.meshes.some(m=>m.name==='live-only-child'),false);
-  assert.equal(first.asset.meshes.filter(m=>m.getTotalVertices()).reduce((n,m)=>n+m.getTotalIndices()/3,0),id==='elena'?56918:49982);
+  assert.equal(first.asset.meshes.filter(m=>m.getTotalVertices()).reduce((n,m)=>n+m.getTotalIndices()/3,0),id==='elena'?56918:49884);
 });
 
 test('counted bear instances still receive separate actors',async t=>{
