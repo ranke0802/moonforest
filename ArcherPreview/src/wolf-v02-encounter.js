@@ -18,6 +18,7 @@ import {WolfV02PlayerImpact} from './wolf-v02-momentum.js';
 import {WolfV02AirReaction} from './wolf-v02-air-reaction.js';
 import {WolfV02RunRamLayer,WolfV02ForepawBrace,WOLF_V02_RUN_RAM_OVERLAY} from './wolf-v02-run-ram.js';
 import {isV03} from './v03/edition.js';
+import {angleDelta,hasLineOfSight} from './combat-runtime-core.js';
 
 // These are the physical part envelopes; player capsule radius is added once.
 // Their centres always come from the post-navigation, authored skeletal pose.
@@ -31,7 +32,6 @@ const FALLBACK_COMMIT=Object.freeze({
   [WOLF_CLIPS.pin]:.85,
   [WOLF_CLIPS.lunge]:1.65,
 });
-const angleDelta=(to,from)=>Math.atan2(Math.sin(to-from),Math.cos(to-from));
 const ORBIT_CLIPS=new Set(Object.values(WOLF_V02_ORBIT));
 const fittedMouthGeometry=new WeakSet();
 const mouthParts=new Set(['Mouth_Upper_Interior','Mouth_Lower_Interior','Upper_Canine_-1','Upper_Canine_1','Lower_Canine_-1','Lower_Canine_1']);
@@ -144,7 +144,7 @@ export class WolfV02Encounter extends WolfEncounter{
     this.v02SightRemaining=Math.max(0,(this.v02SightRemaining??0)-Math.max(0,dt));
     if(b&&p&&player&&(navigation!==this.v02SightNavigation||!this.v02SightRemaining)){
       this.v02SightNavigation=navigation;this.v02SightRemaining=.15;
-      b.sightBlocked=!!navigation&&!navigation.segmentClear(p,player.position,0,true);
+      b.sightBlocked=!hasLineOfSight(this.world,p,player.position);
     }
     if(b?.behavior==='observe'&&b.state===WOLF_CLIPS.watch&&p&&player){
       const target=Math.atan2(player.position.x-p.x,player.position.z-p.z);

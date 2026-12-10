@@ -13,6 +13,7 @@ import {chargeTouchesPlayer} from './elena-charge.js';
 import {refreshPoseMatrices} from './pose-matrices.js';
 import {playerDimensions} from './player-dimensions.js';
 import {prepareBossShaders} from './boss-shader-warmup.js';
+import {hasLineOfSight} from './combat-runtime-core.js';
 
 export class ElenaEncounter extends BossEncounter {
   constructor(...args){super(...args);this.kind='elena';this.phase=1;this.home=ELENA_HOME;this.displayName='타락한 성녀 · 엘레나';this.radius=ELENA_SIZE.radius;this.stopDistance=ELENA_SIZE.stopDistance;this.separationRadius=ELENA_SIZE.separationRadius;this.sizeScale=ELENA_SIZE.scale;this.reviewFocusHeight=ELENA_SIZE.reviewFocusHeight;this.healthAnchor=new Vector3();this.engaged=false;this.motionRootTravel=false;}
@@ -98,7 +99,7 @@ export class ElenaEncounter extends BossEncounter {
       this.spell.aim('charge:'+this.brain.serial,'corridor',this.chargeOrigin,this.repositionTarget,{range:Math.hypot(length+this.radius,this.radius),bossRadius:.1,halfWidth:this.radius,scale:MOURNING_SIZE_SCALE});
       this.spell.show(Math.min(this.brain.time,MOURNING_MOVEMENT.chargeWarning),MOURNING_MOVEMENT.chargeWarning,{flash:this.brain.time>=MOURNING_MOVEMENT.chargeWarning});
       if(this.brain.time>=MOURNING_MOVEMENT.chargeWarning){
-        const clear=!this.world.navigation||this.world.navigation.segmentClear(this.actor.position,player.position,0,true);
+        const clear=hasLineOfSight(this.world,this.actor.position,player.position);
         if(!this.chargeResolved&&clear&&chargeTouchesPlayer(this.spell.plan,this.chargePrevious??this.chargeOrigin,this.actor.position,player.position,{reach:this.radius,playerRadius:playerDimensions(player).spellRadius*hitScale.playerHurt})){
           // Consume the one contact even on dodge/block/invulnerability, so an
           // avoided charge cannot hit again when that protection ends.
@@ -136,7 +137,7 @@ export class ElenaEncounter extends BossEncounter {
     }
     if(fire&&!this.spell.fired){
       this.spell.fired=true;
-      const clear=!this.world.navigation||this.world.navigation.segmentClear(this.spell.plan.origin,player.position,0,true);
+      const clear=hasLineOfSight(this.world,this.spell.plan.origin,player.position);
       if(!this.reviewMode&&clear&&spellContains(this.spell.plan,player.position,{radius:playerDimensions(player).spellRadius*hitScale.playerHurt})){
         // The enlarged witch's hand can pass above or behind a nearby player.
         // Her floor spell approaches from the boss, at the player's guard height.

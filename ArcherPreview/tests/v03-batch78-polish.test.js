@@ -16,12 +16,12 @@ import {speaker,tr,useLanguage} from '../src/v03/i18n.js';
 const readSrc=rel=>readFileSync(new URL('../'+rel,import.meta.url),'utf8');
 
 test('title screen locks 0.3 default to great plains, reveals menu early, and fades in the alpha wolf cleanly',()=>{
- const main=readSrc('src/main.js'),boot=readSrc('src/v03/boot.js');
+ const main=readSrc('src/main.js'),boot=readSrc('src/v03/boot.js'),attract=readSrc('src/v03/boot-attract.js');
  assert.match(main,/character='warrior-plains'/,'0.3 title boots on the fixed great-plains showcase');
  assert.match(boot,/const TITLE_FOE_FADE_SECONDS=1\.35;/);
- assert.match(boot,/function setFoeVisibility\(foe,alpha\)/);
- assert.match(boot,/if\(state\.attractFade<1\)\{[\s\S]*setFoeVisibility\(foe,alpha\)/,'alpha wolf fades in smoothly from hazy to solid');
- assert.match(boot,/for\(const foe of battle\.encounters\?\?\[\]\)setFoeVisibility\(foe,1\)/,'stopAttract always restores full visibility');
+ assert.match(attract,/function setFoeVisibility\(foe,\s*alpha\)/);
+ assert.match(attract,/if\s*\(state\.attractFade\s*<\s*1\)\s*\{[\s\S]*setFoeVisibility\(foe,\s*alpha\)/,'alpha wolf fades in smoothly from hazy to solid');
+ assert.match(attract,/for\s*\(const foe of battle\.encounters\s*\?\?\s*\[\]\)\s*setFoeVisibility\(foe,\s*1\)/,'stopAttract always restores full visibility');
  assert.match(boot,/if\(gameState\(\)\.character!=='warrior-plains'&&typeof api\.travel==='function'\)\{[\s\S]*api\.travel\('warrior-plains'\)/,'returning to title from another map restores great-plains showcase');
 });
 

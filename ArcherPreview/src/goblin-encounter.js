@@ -1,5 +1,6 @@
 import { BossEncounter } from './boss-encounter.js';
 import { GoblinBrain, GOBLIN_BY_NAME } from './goblin-spec.js';
+import { updateVerticalCapsule } from './combat-runtime-core.js';
 export class GoblinEncounter extends BossEncounter {
  constructor(world,onChange,onDamage,onPlayerHit,options){
   super(world,onChange,onDamage,onPlayerHit,options);this.kind='goblin';this.displayName='고블린';
@@ -20,12 +21,8 @@ export class GoblinEncounter extends BossEncounter {
   // Height assistance for the short, crouching enemy. Horizontal reach still
   // comes from the actual swept blade and its original active strike windows.
   const radius=.4*this.modelScale,top=Math.max(floor+1.8*this.modelScale,head.y+.26*this.modelScale);
-  const assist=this.goblinAssist??={points:[[0,0,0],[0,0,0]],radius:0};
-  assist.points[0][0]=assist.points[1][0]=hip.x;
-  assist.points[0][1]=floor+radius;assist.points[1][1]=top-radius;
-  assist.points[0][2]=assist.points[1][2]=hip.z;
-  assist.radius=radius;
-  capsules.push(assist);
+  this.goblinAssist=updateVerticalCapsule(this.goblinAssist,hip.x,floor+radius,top-radius,hip.z,radius);
+  capsules.push(this.goblinAssist);
   return capsules;
  }
 }

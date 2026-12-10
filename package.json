@@ -9,6 +9,7 @@
     "build": "node Tools/portable/cli.mjs build",
     "build:village": "node Tools/portable/cli.mjs build",
     "test": "node Tools/portable/cli.mjs test",
+    "test:ci": "node ArcherPreview/scripts/ci-test-manifest.mjs",
     "portable:verify": "node Tools/portable/cli.mjs verify",
     "portable:inventory": "node Tools/portable/cli.mjs inventory",
     "portable:duplicates": "node Tools/portable/cli.mjs duplicates",

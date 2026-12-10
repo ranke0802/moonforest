@@ -15,12 +15,11 @@ import {CHAPTER_MONSTER_MODELS} from './chapter-monster-models.js';
 import {ChapterEnemyBrain,CHAPTER_COMBAT} from './chapter-enemy-brain.js';
 import {mountEnemyWeapon} from './foe-weapons.js';
 import {poisonPools} from './poison-pool.js';
+import {xzDistance,angleDelta,computeFacingDot,sampleBoneCapsules,hasLineOfSight,createSightProbe,stepWatchConfirm} from '../combat-runtime-core.js';
 
-const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
-const sight=(world,a,b)=>!world.navigation||world.navigation.segmentClear(a,b,0,true);
+const distance=xzDistance,sight=hasLineOfSight;
 const noop=()=>{};
 const UP=new Vector3(0,1,0),clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
-const angleDelta=(to,from)=>Math.atan2(Math.sin(to-from),Math.cos(to-from));
 const WATCH_CONFIRM_SECONDS=.85;
 // Off with ?animcache=0 for A/B comparison; chapter rigs have 5 complete 22-track TRS clips.
 const CHAPTER_BINDING_CACHE=(()=>{try{return new URLSearchParams(globalThis.location?.search??'').get('animcache')!=='0';}catch{return true;}})();
@@ -100,12 +99,7 @@ class ChapterEncounter extends BossEncounter {
   // One capsule set per foe, rewritten in place each call (each end copied before the next bone is read).
   // Every reader (melee gate, hit-marks, sword-wave, player-melee-aim) uses it within its own call.
   hurtCapsules(){
-    const node=this.nodes, height=this.model.height, out=this.chapterHurt??=HURT_PAIRS.map(()=>({points:[[0,0,0],[0,0,0]],radius:0}));
-    for(let i=0;i<HURT_PAIRS.length;i++){
-      const pair=HURT_PAIRS[i],capsule=out[i],a=node[pair[0]].getAbsolutePosition(),pa=capsule.points[0];pa[0]=a.x;pa[1]=a.y;pa[2]=a.z;
-      const b=node[pair[1]].getAbsolutePosition(),pb=capsule.points[1];pb[0]=b.x;pb[1]=b.y;pb[2]=b.z;capsule.radius=pair[2]*height;
-    }
-    return out;
+    return sampleBoneCapsules(this.nodes,HURT_PAIRS,this.model.height,this.chapterHurtState??={});
   }
   damageNumberPosition(){this.damageAnchor.copyFrom(this.nodes.Chest.getAbsolutePosition());this.damageAnchor.y+=.24;return this.damageAnchor;}
   // 0.3 hit numbers start just over the chest (U53); its own bones, not the mixamorig ones.
@@ -114,9 +108,8 @@ class ChapterEncounter extends BossEncounter {
   // One slot per foe: poseAndContacts reads it within the same event.
   attackContactPoints(){const out=this.handContact??=[null];out[0]=this.nodes['Hand.R'].getAbsolutePosition();return out;}
   attackBodyContact(event){
-    const target=this.player.position, p=this.actor.position, d=distance(target,p);
-    const facing=d>.01?((target.x-p.x)*Math.sin(this.actor.rotation.y)+(target.z-p.z)*Math.cos(this.actor.rotation.y))/d:1;
-    return facing>(event?.facing??.50)&&Math.abs(target.y-p.y)<this.model.height*.72;
+    const target=this.player.position, p=this.actor.position;
+    return computeFacingDot(p,this.actor.rotation.y,target)>(event?.facing??.50)&&Math.abs(target.y-p.y)<this.model.height*.72;
   }
   async prepareAuxiliary(job){
     if(this.model.soleVertices&&!this.healthFootprint){
@@ -175,38 +168,22 @@ class ChapterEncounter extends BossEncounter {
     if(b.hp>0){
       if(b.engaged&&toHome>this.home.radius){b.engaged=false;b.returning=true;this.watchConfirm=0;}
       if(b.returning&&distance(p,this.spawn)<.2)b.returning=false;
-      this.sightTimer-=dt;
+      this.sightProbe??=createSightProbe({interval:.1,moveThreshold:.55});
       const target=player.position;
       const inWatchZone=toHome<=this.home.radius||toPlayer<=this.home.radius;
-      if(!inWatchZone){
-        b.hasSight=false;this.sightPlayerX=Infinity;
-      }else if(this.sightTimer<=0||Math.abs(this.sightPlayerX-target.x)+Math.abs(this.sightPlayerZ-target.z)>.55){
-        // These maps test static XZ obstacles. While watching from rest the
-        // ray is identical until an endpoint or the map's obstacle set moves.
-        const movingOrFighting=b.engaged||b.returning||b.stagger||b.mode!=='idle';
-        if(movingOrFighting||this.sightPlayerX!==target.x||this.sightPlayerZ!==target.z||
-            this.sightActorX!==p.x||this.sightActorZ!==p.z||
-            this.sightNavigation!==this.world.navigation||this.sightRevision!==this.world.placementRevision){
-          b.hasSight=sight(this.world,p,target);
-          this.sightPlayerX=target.x;this.sightPlayerZ=target.z;
-          this.sightActorX=p.x;this.sightActorZ=p.z;
-          this.sightNavigation=this.world.navigation;this.sightRevision=this.world.placementRevision;
-        }
-        this.sightTimer=.1;
-      }
+      const movingOrFighting=b.engaged||b.returning||b.stagger||b.mode!=='idle';
+      b.hasSight=this.sightProbe.sample(dt,{world:this.world,actorPos:p,targetPos:target,inWatchZone,dynamic:movingOrFighting});
       if(!b.engaged&&!b.returning){
         const withinCombat=Math.min(toHome,toPlayer)<=this.home.combatRadius;
-        const inCombatRange=b.hasSight&&withinCombat;
-        if(inCombatRange){
-          const confirmTime=this.id?.startsWith?.('wave-')?0:WATCH_CONFIRM_SECONDS;
-          this.watchConfirm=(this.watchConfirm??0)+Math.max(0,dt);
-          if(this.watchConfirm+1e-6>=confirmTime){
-            b.engaged=true;this.watchConfirm=0;
-            // Transition straight into combat readiness once confirmed inside combatRadius.
-            b.wait=Math.min(b.wait??.35,.15);
-            if(this.watchGaze)this.watchGaze.yaw=this.watchGaze.pitch=0;
-          }
-        }else this.watchConfirm=withinCombat?Math.max(0,(this.watchConfirm??0)-Math.max(0,dt)):0;
+        const confirmTime=this.id?.startsWith?.('wave-')?0:WATCH_CONFIRM_SECONDS;
+        const step=stepWatchConfirm(this.watchConfirm,dt,{hasSight:b.hasSight,withinCombat,confirmSeconds:confirmTime});
+        this.watchConfirm=step.timer;
+        if(step.confirmed){
+          b.engaged=true;
+          // Transition straight into combat readiness once confirmed inside combatRadius.
+          b.wait=Math.min(b.wait??.35,.15);
+          if(this.watchGaze)this.watchGaze.yaw=this.watchGaze.pitch=0;
+        }
       }else this.watchConfirm=0;
       this.territoryState.phase=b.engaged?'combat':b.returning?'return':(inWatchZone&&b.hasSight?'watch':'ambient');
     }else this.territoryState.phase='ambient';
@@ -466,7 +443,7 @@ export function createChapterEnemyFactory({world,battle,onDefeat=noop,loadModel=
     Object.assign(enc,{id,kind,outlineProfile:'chapter-foe',developmentActor:true,minorEnemy:!profile.boss,displayName:profile.name,
       model,profile,mountWeapon,keepPreparedPrograms:keepPrograms||warmOnly,radius:model.height*.205,separationRadius:model.height*.25,
       spawn:new Vector3(x,0,z),spawnYaw:yaw,home:{x:home.x??x,z:home.z??z,radius:home.radius??13,combatRadius:home.combatRadius??7.2},
-      territoryState:{enabled:true,engaged:false,phase:'ambient'},watchConfirm:0,sightTimer:0,sightPlayerX:Infinity,sightPlayerZ:Infinity,healthAnchor:new Vector3(),aim:new Vector3(x,0,z),
+      territoryState:{enabled:true,engaged:false,phase:'ambient'},watchConfirm:0,sightProbe:createSightProbe({interval:.1,moveThreshold:.55}),healthAnchor:new Vector3(),aim:new Vector3(x,0,z),
       origin:new Vector3(),endpoint:new Vector3(),previousShot:new Vector3(),shotAim:new Vector3()});
     function free(){
       enc.instanceProgramOwner=null;

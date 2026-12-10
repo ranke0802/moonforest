@@ -28,6 +28,7 @@ import { prepareBossShaders } from './boss-shader-warmup.js';
 import { createBossPreparation,bossPreparationCancelled } from './boss-preparation.js';
 import { ARENA_RADIUS, ENEMY_ARENA_RADIUS, withinRenderRange, enemyLimitAt, clampEnemyTravel } from './world-limits.js';
 import { bearEncounterSize,bearApproachDistances } from './bear-size.js';
+import { sampleBoneCapsules } from './combat-runtime-core.js';
 import {BearCombatContact} from './bear-combat-contact.js';
 import {BearLocomotion} from './bear-locomotion.js';
 const EMPTY_CONTACTS=Object.freeze({hits:Object.freeze([]),hitStop:0});
@@ -282,18 +283,7 @@ export class BossEncounter {
     }
   }
   hurtCapsules(){
-    const nodes=this.nodes,scale=this.config.scale;
-    const slots=this.bossHurtSlots??=BOSS_HURT_PAIRS.map(()=>({points:[[0,0,0],[0,0,0]],radius:0}));
-    const out=this.bossHurt??=[];
-    for(let i=0;i<BOSS_HURT_PAIRS.length;i++){
-      const pair=BOSS_HURT_PAIRS[i],capsule=slots[i];
-      const a=nodes[pair[0]].getAbsolutePosition(),pa=capsule.points[0];pa[0]=a.x;pa[1]=a.y;pa[2]=a.z;
-      const b=nodes[pair[1]].getAbsolutePosition(),pb=capsule.points[1];pb[0]=b.x;pb[1]=b.y;pb[2]=b.z;
-      capsule.radius=pair[2]*scale;
-      out[i]=capsule;
-    }
-    out.length=BOSS_HURT_PAIRS.length;
-    return out;
+    return sampleBoneCapsules(this.nodes,BOSS_HURT_PAIRS,this.config.scale,this.bossHurtState??={});
   }
   damageNumberPosition(){
     // Anchor to the posed torso, not the head at the end of a fall/spin. The

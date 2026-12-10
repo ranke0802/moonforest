@@ -1,5 +1,7 @@
 # 0.3 현재 상태
 
+> **2026-12-10 19:07 Batch 3-B/C 대형 구조 정리 R6(전투 런타임 공통화) & R7(CI 매니페스트·순환 감사) 배포 (Neon):** ① `combat-runtime-core.js` 신설로 보스·고블린·늑대·엘레나·챕터 4계통의 0할당 피격 캡슐(`sampleBoneCapsules`/`updateVerticalCapsule`)·시야 캐시(`createSightProbe`/`hasLineOfSight`)·경계 확정(`stepWatchConfirm`)·전방 기하 공통화(기존 전투 판정 100% 동치), ② `scripts/ci-test-manifest.mjs` + `npm run test:ci`로 188개 CI 테스트(`core` 71 + `playable` 117) 단일 매니페스트화 및 `.github/workflows/pages.yml` 단순화, ③ `ci-manifest-and-cycles.test.js`로 `ArcherPreview/src/` 전체 681개 파일 정적 순환 의존성 0건 영구 가드 편입. 전체 188개 CI 스위트 + 0.3 빌드·스테이징 통과.
+
 > **2026-12-10 19:00 Batch 3-A 대형 구조 정리 R5 배포 (Neon):** `story.js`(`2,749→2,156줄`, −593줄)와 `boot.js`(`1,346→1,276줄`, −70줄)에서 4개 응집 서브시스템(`story-coach-drill.js` 첫 전투 튜토리얼, `story-wagon-cover.js` 덤불 은폐, `story-driver-lift.js` 마부 낙마·경로·마차 일으키기, `boot-attract.js` 타이틀 늑대 쇼케이스)을 동작 변경 0으로 수직 분해. `boot.js` `reloadForNewBuild` `v03-stale-build` 순서 보정 포함. 핵심 테스트 + 0.3 빌드·스테이징 통과.
 
 > **2026-12-10 18:54 Batch 2-B 단일 트랜잭션 SaveStore(R4) 배포 (Neon):** `save-store.js` 신설 및 `boot.js` 안전 경계 연동 — ① `runStorageTransaction` 원자적 다중 키 쓰기·읽기 검증·충돌 감지·`QuotaExceededError` 100% 롤백, ② 안전 경계(`toTitle`/`pagehide`/리로드) `cyrb53` 체크섬 슬롯 백업(동일 스냅샷 스킵, 손상 원본 보존 복구), ③ 기존 v1 `.mfsave` 100% 호환 + 전체 슬롯·설정·언어 SHA-256 단일 번들(`moonforest-profile-bundle`), ④ Steam Cloud/Play Games/Web 공용 `CloudSyncManager`(`slot-merge` 기기 간 슬롯별 자동 병합). 110/110 PASS + 0.3 빌드·스테이징 통과.

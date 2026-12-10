@@ -1,5 +1,13 @@
 # 0.3 변경 기록
 
+## 2026-12-10 19시 07분 · Batch 3-B/C 대형 구조 정리 R6(전투 런타임 공통화) & R7(CI 테스트 매니페스트화·순환 의존성 감사) 완료 (Neon)
+- **R6 전투 런타임 공통화(`src/combat-runtime-core.js`, `src/boss-encounter.js`, `src/goblin-encounter.js`, `src/v03/chapter-enemy-encounter.js`, `src/wolf-v02-encounter.js`, `src/elena-encounter.js`)**:
+  - 4계통 전투 인카운터(보스·곰/고블린·늑대·엘레나·챕터 몬스터)에 중복돼 있던 핵심 전투 프리미티브를 `combat-runtime-core.js`로 통합: 0할당 뼈쌍 피격 캡슐 재사용 샘플러(`sampleBoneCapsules`, 외부 push/pop 후 길이 자동 복원), 수직 보조 캡슐 갱신(`updateVerticalCapsule`), 정적 장애물 시야 캐시 프로브(`createSightProbe`·`hasLineOfSight`), 경계·전투 확정 타이머(`stepWatchConfirm`), 전방 내적·각도 기하(`computeFacingDot`·`xzDistance`·`angleDelta`). 기존 곰 스킨 접촉·늑대 R6 반경/접촉창·엘레나 마법·고블린 타점 100% 동치 보존.
+- **R7 CI 테스트 매니페스트화 & 정적 순환 의존성 감사(`scripts/ci-test-manifest.mjs`, `.github/workflows/pages.yml`, `package.json`, `ArcherPreview/package.json`, `tests/ci-manifest-and-cycles.test.js`)**:
+  - `.github/workflows/pages.yml`에 한 줄로 수동 나열돼 있던 188개 CI 테스트를 `ci-test-manifest.mjs`(`core` 71개 + `playable` 117개 = 188개) 단일 진실 공급원으로 매니페스트화하고, 로컬에서도 `npm run test:ci` 한 줄로 GitHub Actions와 동일한 전수 검증(`--tier=core|playable`, `--list`)을 실행할 수 있도록 정비.
+  - 신규 `tests/ci-manifest-and-cycles.test.js`로 매니페스트 실존/비중복·워크플로 연동 및 **`ArcherPreview/src/**/*.js` 전체 681개 파일 정적 ESM 순환 의존성 0건**을 CI 영구 회귀 가드로 편입.
+- **검증**: 신규 `combat-runtime-core.test.js` + `ci-manifest-and-cycles.test.js` 포함 전체 `npm run test:ci` **188개 CI 스위트 전수 PASS** + `ci-build-releases.mjs` + `stage-edition-pages.mjs` 통과.
+
 ## 2026-12-10 19시 00분 · Batch 3-A 대형 구조 정리 R5 (story.js·boot.js 수직 슬라이스 4모듈 분해 & stale-build 순서 보정) (Neon)
 - **`story.js` 모놀리스 수직 슬라이스 3모듈 분해 (`2,749 → 2,156줄`, −593줄 / −21.6%)**:
   - `src/v03/story-coach-drill.js` 신설: 첫 전투 튜토리얼(조작 잠금 `allows`/`showLocks`, 늑대 훈련 `drillWolf`/`directWolf`, 코칭 힌트 `coach`) 독립 분리.
