@@ -4,7 +4,7 @@ import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 import {getEventListeners,once} from 'node:events';
 import {Observable} from '@babylonjs/core/Misc/observable.js';
-import {readMapManifest,manifestReadStats} from '../src/map-manifests.js';
+import {readMapManifest,manifestReadStats,setManifestCacheRevision,clearManifestMemoryCache} from '../src/map-manifests.js';
 import {prepareMapResources} from '../src/startup-resources.js';
 import {ResourceDownloads} from '../src/resource-downloads.js';
 
@@ -97,4 +97,54 @@ test('one cancelled consumer leaves shared backoff live for another; a new visit
  const cancelled=assert.rejects(readMapManifest(url('replace'),{timers:times,signal:c.signal}),{name:'AbortError'});await tick();c.abort();
  const replacement=readMapManifest(url('replace'),{timers:times});
  await cancelled;assert.deepEqual(await replacement,{revision:2});assert.equal(times.pending,0);assert.equal(calls,2);
+});
+test('built-release manifest cache reuses non-index JSON across visits and invalidates on revision or build change',async t=>{
+ const stores=new Map();
+ const originalCaches=globalThis.caches;
+ globalThis.caches={
+  async open(name){
+   let store=stores.get(name);
+   if(!store){store=new Map();stores.set(name,store);}
+   return {
+    async match(key){const entry=store.get(key);return entry?entry.clone():undefined;},
+    async put(key,response){store.set(key,response.clone());},
+   };
+  },
+ };
+ t.after(()=>{globalThis.caches=originalCaches;setManifestCacheRevision(null,{buildTag:null});clearManifestMemoryCache();});
+ let fetches=0,version=1;
+ t.mock.method(globalThis,'fetch',async(key)=>{
+  fetches++;
+  if(String(key).endsWith('/resource-index.json'))return new Response(JSON.stringify({revision:'rev-'+version}));
+  return new Response(JSON.stringify({version,url:String(key)}));
+ });
+ setManifestCacheRevision('rev-1',{buildTag:'moonforestV3-aaaa1111.js'});
+ // 1. Cold read populates Cache Storage.
+ const first=await readMapManifest(url('cached-village'));
+ assert.equal(first.version,1);assert.equal(fetches,1);
+ await tick();
+ // 2. Simulate new visit (memory cleared) on same revision & build -> served from Cache Storage with 0 network fetch.
+ clearManifestMemoryCache();
+ const hitsBefore=manifestReadStats.cacheHits;
+ const warm=await readMapManifest(url('cached-village'));
+ assert.equal(warm.version,1);assert.equal(fetches,1);assert.equal(manifestReadStats.cacheHits-hitsBefore,1);
+ // 3. resource-index.json is NEVER served from Cache Storage across visits.
+ clearManifestMemoryCache();
+ await readMapManifest(url('resource-index'));
+ clearManifestMemoryCache();
+ await readMapManifest(url('resource-index'));
+ assert.equal(fetches,3,'resource-index.json must always revalidate over network');
+ // 4. New revision invalidates the cached manifest automatically.
+ version=2;
+ setManifestCacheRevision('rev-2',{buildTag:'moonforestV3-aaaa1111.js'});
+ clearManifestMemoryCache();
+ const updated=await readMapManifest(url('cached-village'));
+ assert.equal(updated.version,2);assert.equal(fetches,4);
+ await tick();
+ // 5. New build tag also invalidates even if revision stays identical.
+ version=3;
+ setManifestCacheRevision('rev-2',{buildTag:'moonforestV3-bbbb2222.js'});
+ clearManifestMemoryCache();
+ const rebuilt=await readMapManifest(url('cached-village'));
+ assert.equal(rebuilt.version,3);assert.equal(fetches,5);
 });

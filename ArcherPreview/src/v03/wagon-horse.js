@@ -9,6 +9,8 @@ import {loadOwnedModel} from './owned-model.js';
 import {attachCharacterOutlines} from '../character-outlines.js';
 import {HorseCoat} from './horse-coat.js';
 import {applyMonsterToon} from '../monster-toon.js';
+import {createBossPreparation} from '../boss-preparation.js';
+import {prepareModelShaders} from '../boss-shader-warmup.js';
 import {prepareShadowFade,shadowFadeAttribute} from '../village-shadow-fade.js';
 
 const MODEL=new URL('./models/wagon-horse-rig.glb',import.meta.url);
@@ -112,6 +114,7 @@ export function createWagonHorse({scene,heightAt=()=>0,wagon,shadows=null,mounte
     mesh.material.transparencyMode=null;mesh.material.forceDepthWrite=true;
    }
    if(mesh.name==='wagon_horse'&&mesh.material?.metadata?.moonforestMonsterToon)coatPaint=new HorseCoat(mesh.material);
+   if(!mesh.metadata?.moonforestOutline)mesh.metadata={...mesh.metadata,moonforestAlphaWarm:true};
    fadingMeshes.push(mesh);mesh.visibility=opacity;
   }
   // Casts on the ground like the wolf (outline hulls excluded); removed on dispose.
@@ -120,6 +123,13 @@ export function createWagonHorse({scene,heightAt=()=>0,wagon,shadows=null,mounte
   const x=wagon.x+fx*WAGON_HORSE.ahead,z=wagon.z+fz*WAGON_HORSE.ahead;
   root.position=new Vector3(x,heightAt(x,z),z);root.rotation.y=yaw;
   start(wanted,{loop:!ONCE.has(wanted)});
+  const warmMeshes=container.meshes.filter(mesh=>mesh.isEnabled(false)&&mesh.getTotalVertices?.()>0&&mesh.material);
+  if(!disposed&&!scene?.isDisposed&&warmMeshes.length){
+   const warmSignal=loadController?.signal??signal;
+   const job=createBossPreparation({label:mounted?'riding-horse':'opening-horse',scene,signal:warmSignal,isCurrent:()=>!disposed&&!scene.isDisposed&&!warmSignal?.aborted});
+   try{await prepareModelShaders({meshes:warmMeshes},{preparation:job,shadows,includeInstanceVariants:false,keepPrograms:true});}catch(error){if(disposed||warmSignal?.aborted)return null;console.warn('[MoonForest 0.3] horse shader warm skipped',error);}
+  }
+  if(disposed){container.dispose();container=null;root?.dispose();root=null;return null;}
   observer=scene.onBeforeRenderObservable.add(()=>{
    const dt=Math.min(.1,scene.getEngine().getDeltaTime()/1000);
    if(current&&fade<1){

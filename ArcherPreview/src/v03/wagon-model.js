@@ -8,6 +8,8 @@ import {Matrix,Mesh,TransformNode,Quaternion,Vector3,VertexData} from '@babylonj
 import {loadOwnedModel} from './owned-model.js';
 import {attachCharacterOutlines} from '../character-outlines.js';
 import {applyMonsterToon} from '../monster-toon.js';
+import {createBossPreparation} from '../boss-preparation.js';
+import {prepareModelShaders} from '../boss-shader-warmup.js';
 
 // 2026-12-02 (user: the driver stood on the wagon): covered-wagon-shafts.glb with a driver's bench,
 // its side boards and a footboard added in front of the front wall (84 triangles, the wagon's own
@@ -153,6 +155,11 @@ export function createWagonModel({scene,wagon,heightAt=()=>0,shadows=null,signal
    const ahead=Vector3.TransformNormal(Vector3.Forward(),root.getWorldMatrix());spin=Vector3.Dot(after.subtract(before),ahead)>0?-1:1;
    for(const wheel of wheels){wheel.hub.computeWorldMatrix(true);const m=wheel.hub.getWorldMatrix();wheel.metres=Vector3.TransformCoordinates(new Vector3(0,wheel.radius,0),m).subtract(m.getTranslation()).length()||wheel.radius;}
   }
+  if(!disposed&&!scene?.isDisposed&&container.meshes.some(mesh=>mesh.getTotalVertices?.()>0&&mesh.material)){
+   const job=createBossPreparation({label:'opening-wagon',scene,signal,isCurrent:()=>!disposed&&!scene.isDisposed&&!signal?.aborted});
+   try{await prepareModelShaders(container,{preparation:job,shadows,includeInstanceVariants:false,keepPrograms:true});}catch(error){if(disposed||signal?.aborted)return null;console.warn('[MoonForest 0.3] wagon shader warm skipped',error);}
+  }
+  if(disposed){container.dispose();container=null;root?.dispose();root=null;return null;}
   return root;
  })().catch(error=>{if(!disposed)console.warn('[MoonForest 0.3] story wagon unavailable',error);return null;});
  return {

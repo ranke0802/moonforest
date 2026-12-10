@@ -29,9 +29,15 @@ export function makeTrack(animation){
     sample(time){
       if(this.constant)return this.keys[0].value;
       const f=time*this.fps,k=this.keys;
-      if(f<k[this.index].frame)this.index=0;
-      while(this.index<k.length-2&&f>k[this.index+1].frame)this.index++;
-      const a=k[this.index],b=k[this.index+1],t=clamp((f-a.frame)/Math.max(1e-9,b.frame-a.frame));
+      let idx=this.index;
+      if(f<k[idx].frame)idx=0;
+      const last=k.length-2;
+      while(idx<last&&f>k[idx+1].frame)idx++;
+      this.index=idx;
+      const a=k[idx],b=k[idx+1],span=b.frame-a.frame;
+      if(f<=a.frame||span<=1e-9)return a.value;
+      if(f>=b.frame)return b.value;
+      const t=(f-a.frame)/span;
       if(this.quaternion)Quaternion.SlerpToRef(a.value,b.value,t,this.value);else Vector3.LerpToRef(a.value,b.value,t,this.value);
       return this.value;
     }};
@@ -46,18 +52,41 @@ function poseRootState(root,out,at){
   out[at++]=q?1:0;out[at++]=q?.x??0;out[at++]=q?.y??0;out[at++]=q?.z??0;out[at++]=q?.w??0;
   out[at++]=s.x;out[at++]=s.y;out[at++]=s.z;out[at]=root.parent?.uniqueId??-1;
 }
-function applyWeighted(channel,times,weights,hair=false){
-  const out=channel.target[channel.property];let total=0;
-  // Match the reference action order: walk, cast, idle, hit. Zero-weight tracks
-  // do not sample or allocate, including the two new clips during a full cast.
-  for(const name of MIX_ORDER){
-    const weight=weights[name];if(weight<=0)continue;
-    const track=name==='cast'?(channel.castVariants?.[times.castVariant]??channel.cast):channel[name];
-    const value=track.sample(hair&&name==='walk'?times.hairTime:times[name+'Time']);
-    if(total===0)out.copyFrom(value);
-    else if(channel.property==='rotationQuaternion')Quaternion.SlerpToRef(out,value,weight/(total+weight),out);
-    else Vector3.LerpToRef(out,value,weight/(total+weight),out);
-    total+=weight;
+function applyChannelList(list,times,weights,hair=false){
+  const wWalk=weights.walk,wCast=weights.cast,wIdle=weights.idle,wHit=weights.hit;
+  const mask=(wWalk>0?1:0)|(wCast>0?2:0)|(wIdle>0?4:0)|(wHit>0?8:0);
+  if(mask===0)return;
+  const tWalk=hair?times.hairTime:times.walkTime,tCast=times.castTime,tIdle=times.idleTime,tHit=times.hitTime;
+  const cv=times.castVariant,castKey=cv==='cast_slam'?'castSlamTrack':cv==='cast_alternate'?'castAltTrack':'castTrack';
+  // Fast paths for single-track poses (pure walk, pure cast, pure idle, pure hit): zero blend math or property concat.
+  if(mask===1){for(let i=0;i<list.length;i++){const c=list[i];c.target[c.property].copyFrom(c.walk.sample(tWalk));}return;}
+  if(mask===2){for(let i=0;i<list.length;i++){const c=list[i];c.target[c.property].copyFrom(c[castKey].sample(tCast));}return;}
+  if(mask===4){for(let i=0;i<list.length;i++){const c=list[i];c.target[c.property].copyFrom(c.idle.sample(tIdle));}return;}
+  if(mask===8){for(let i=0;i<list.length;i++){const c=list[i];c.target[c.property].copyFrom(c.hit.sample(tHit));}return;}
+  // Match the reference action order: walk, cast, idle, hit. Zero-weight tracks do not sample or allocate.
+  for(let i=0;i<list.length;i++){
+    const c=list[i],out=c.target[c.property],isQuat=c.isQuat;let total=0;
+    if(wWalk>0){out.copyFrom(c.walk.sample(tWalk));total=wWalk;}
+    if(wCast>0){
+      const value=c[castKey].sample(tCast);
+      if(total===0)out.copyFrom(value);
+      else if(isQuat)Quaternion.SlerpToRef(out,value,wCast/(total+wCast),out);
+      else Vector3.LerpToRef(out,value,wCast/(total+wCast),out);
+      total+=wCast;
+    }
+    if(wIdle>0){
+      const value=c.idle.sample(tIdle);
+      if(total===0)out.copyFrom(value);
+      else if(isQuat)Quaternion.SlerpToRef(out,value,wIdle/(total+wIdle),out);
+      else Vector3.LerpToRef(out,value,wIdle/(total+wIdle),out);
+      total+=wIdle;
+    }
+    if(wHit>0){
+      const value=c.hit.sample(tHit);
+      if(total===0)out.copyFrom(value);
+      else if(isQuat)Quaternion.SlerpToRef(out,value,wHit/(total+wHit),out);
+      else Vector3.LerpToRef(out,value,wHit/(total+wHit),out);
+    }
   }
 }
 
@@ -76,10 +105,13 @@ export class MourningElenaAnimator {
       if(!found&&config.animations?.[name])throw new Error('마녀 동작 누락: '+clip);
       variants[name]=found?new Map(channels(found).map(c=>[key(c),c.track])):maps.cast;
     }
-    const combined=walk.map(c=>({...c,walk:c.track,cast:maps.cast.get(key(c))??c.track,idle:maps.idle.get(key(c))??c.track,hit:maps.hit.get(key(c))??c.track}));
-    for(const c of combined)c.castVariants=Object.fromEntries(Object.entries(variants).map(([name,tracks])=>[name,tracks.get(key(c))??c.cast]));
+    const combined=walk.map(c=>({...c,isQuat:c.property==='rotationQuaternion',walk:c.track,cast:maps.cast.get(key(c))??c.track,idle:maps.idle.get(key(c))??c.track,hit:maps.hit.get(key(c))??c.track}));
+    for(const c of combined){
+      c.castVariants=Object.fromEntries(Object.entries(variants).map(([name,tracks])=>[name,tracks.get(key(c))??c.cast]));
+      c.castTrack=c.castVariants.cast??c.cast;c.castSlamTrack=c.castVariants.cast_slam??c.cast;c.castAltTrack=c.castVariants.cast_alternate??c.cast;
+    }
     const dead=channels(group('Chimera_Death_Lament_5p2s'));
-    this.deathChannels=dead.map(c=>({...c,from:c.target[c.property].clone()}));
+    this.deathChannels=dead.map(c=>({...c,isQuat:c.property==='rotationQuaternion',settledAtFull:false,from:c.target[c.property].clone()}));
     applyMourningDeathKneeTracks(this.deathChannels,makeTrack);
     // A short, reversible upper-body delta from the opening of the authored
     // death clip. It never starts the death state or modifies leg/knee tracks.
@@ -128,7 +160,7 @@ export class MourningElenaAnimator {
     this.disposed=false;
     if(state==='dead'){
       if(!this.deathStarted){
-        for(const c of this.deathChannels)c.from.copyFrom(c.target[c.property]);
+        for(const c of this.deathChannels){c.from.copyFrom(c.target[c.property]);c.settledAtFull=false;}
         for(const name of MIX_ORDER)this.deathFromWeights[name]=this.weights?.[name]??(name==='idle'?1:0);
         this.deathTime=0;this.deathWeight=0;this.deathStarted=true;this.accumulator=0;
         this.hitActive=false;this.hitReleaseWeight=0;this.hitPulseTime=HIT_PULSE_SECONDS;this.hitPulseWeight=0;this.staggerRemaining=0;
@@ -185,9 +217,9 @@ export class MourningElenaAnimator {
     if(this.current==='dead'){this.sampleDeath(dt);return;}
     const casting=this.current==='cast'&&!this.hitActive;
     this.weights=mourningMotionWeights(this,casting,this.weights);
-    for(const c of this.body)applyWeighted(c,this,this.weights);
+    applyChannelList(this.body,this,this.weights,false);
     this.applyHitPulse(casting);
-    for(const c of this.hair)applyWeighted(c,this,this.weights,true);
+    applyChannelList(this.hair,this,this.weights,true);
     if(this.knockbackTime<.7){const weight=.7*shotWeight(this.knockbackTime,.7,.12,.25),time=Math.min(.9,this.knockbackTime*1.6);for(const c of this.knockbackChannels){c.inverse.multiplyToRef(c.track.sample(time),c.delta);Quaternion.SlerpToRef(this.hitIdentity,c.delta,weight,c.weighted);c.target.rotationQuaternion.multiplyToRef(c.weighted,c.target.rotationQuaternion);c.target.rotationQuaternion.normalize();}}
     for(const c of this.halo)c.target[c.property].copyFrom(c.track.sample(this.haloTime));
     this.applyMorphs(casting,false);
@@ -205,14 +237,26 @@ export class MourningElenaAnimator {
     for(const target of this.morphs)if(values[target.name]!==undefined)target.influence=values[target.name];
     // The authored mouth is a degenerate point at rest. Skip its draw entirely;
     // a local enabled gate cannot be undone by range/FoW visibility restoration.
-    for(const mesh of this.mouthMeshes)mesh.setEnabled(values.Death_Scream>.0001);
+    const showMouth=values.Death_Scream>.0001;
+    for(const mesh of this.mouthMeshes)if(mesh.isEnabled(false)!==showMouth)mesh.setEnabled(showMouth);
   }
   sampleDeath(dt){
     const weight=this.deathWeight=smooth01(this.deathTime/MOURNING_DEATH_BLEND_SECONDS);
     for(const name of MIX_ORDER)this.weights[name]=this.deathFromWeights[name]*(1-weight);
-    for(const c of this.deathChannels){
-      const to=c.track.sample(this.deathTime),out=c.target[c.property];
-      if(c.property==='rotationQuaternion')Quaternion.SlerpToRef(c.from,to,weight,out);else Vector3.LerpToRef(c.from,to,weight,out);
+    const list=this.deathChannels,time=this.deathTime;
+    if(weight>=1){
+      for(let i=0;i<list.length;i++){
+        const c=list[i];if(c.settledAtFull)continue;
+        c.target[c.property].copyFrom(c.track.sample(time));
+        if(c.track.constant)c.settledAtFull=true;
+      }
+    }else if(weight<=0){
+      for(let i=0;i<list.length;i++){const c=list[i];c.target[c.property].copyFrom(c.from);}
+    }else{
+      for(let i=0;i<list.length;i++){
+        const c=list[i],to=c.track.sample(time),out=c.target[c.property];
+        if(c.isQuat)Quaternion.SlerpToRef(c.from,to,weight,out);else Vector3.LerpToRef(c.from,to,weight,out);
+      }
     }
     for(const c of this.halo)c.target[c.property].copyFrom(c.track.sample(this.haloTime));
     this.applyMorphs(false,true);

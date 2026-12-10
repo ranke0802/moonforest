@@ -1,11 +1,59 @@
 import {MapLoadLifetime,mapLoadAbortError} from './map-load-lifetime.js';
+import {runningMainModule} from './v03/stale-build.js';
 
-// Named manifests may change between releases. Only this document's successful
-// reads can be reused without revalidation. Store JSON, never a caller's signal.
+// Named manifests may change between releases. Within a document they are reused in memory;
+// across visits on a built release they are also cached in Cache Storage keyed by both the
+// running main bundle hash and the freshly validated resource-index.json revision so a new
+// deployment always invalidates stale manifests while warm visits skip 8-12 manifest RTTs.
 const manifests=new Map(),pending=new Map();
 const retryDelays=[160,600,1500],maxRetryWaitMs=3000;
 const transientStatuses=new Set([502,503,504]);
-export const manifestReadStats={requests:0,retries:0,ms:0,maxMs:0,lastStatus:null,lastFailure:null};
+const MANIFEST_CACHE_NAME='moonforest-manifests-0.3-v1';
+const MANIFEST_REV_HEADER='X-MoonForest-Manifest-Rev';
+let cacheRevision=null,explicitBuildTag=null;
+export const manifestReadStats={requests:0,retries:0,ms:0,maxMs:0,lastStatus:null,lastFailure:null,cacheHits:0};
+
+export function setManifestCacheRevision(revision,{buildTag}={}){
+  cacheRevision=typeof revision==='string'&&revision.trim()?revision.trim():null;
+  if(buildTag!==undefined)explicitBuildTag=typeof buildTag==='string'&&buildTag.trim()?buildTag.trim():null;
+}
+
+export function clearManifestMemoryCache(){
+  manifests.clear();
+}
+
+function activeCacheTag(){
+  if(!cacheRevision)return null;
+  const build=explicitBuildTag??runningMainModule(globalThis.document);
+  return build?`${build}:${cacheRevision}`:null;
+}
+
+function isCacheableManifest(file){
+  return file!=='resource-index.json';
+}
+
+async function readCachedManifest(key,tag,lifetime){
+  if(!tag||typeof globalThis.caches?.open!=='function')return null;
+  try{
+    const cache=await lifetime.wait(globalThis.caches.open(MANIFEST_CACHE_NAME));
+    const hit=await lifetime.wait(cache.match(key));
+    if(!hit||hit.headers?.get?.(MANIFEST_REV_HEADER)!==tag)return null;
+    return await lifetime.wait(hit.json());
+  }catch{
+    return null;
+  }
+}
+
+function writeCachedManifest(key,tag,data){
+  if(!tag||typeof globalThis.caches?.open!=='function')return;
+  try{
+    const body=JSON.stringify(data);
+    void globalThis.caches.open(MANIFEST_CACHE_NAME).then(cache=>cache.put(key,new Response(body,{
+      status:200,
+      headers:{'Content-Type':'application/json; charset=utf-8',[MANIFEST_REV_HEADER]:tag}
+    }))).catch(()=>{});
+  }catch{/* non-serializable or storage unavailable */}
+}
 
 function retryWait(response,attempt){
   const backoff=retryDelays[attempt],header=response?.headers?.get('Retry-After')?.trim();
@@ -16,6 +64,18 @@ function retryWait(response,attempt){
 
 async function read(key,lifetime){
   const file=new URL(key).pathname.split('/').pop();
+  const tag=isCacheableManifest(file)?activeCacheTag():null;
+  if(tag){
+    const cacheStart=lifetime.now();
+    const cached=await readCachedManifest(key,tag,lifetime);
+    if(cached!==null){
+      const ms=lifetime.now()-cacheStart;
+      manifestReadStats.cacheHits++;
+      manifestReadStats.ms=Math.round((manifestReadStats.ms+ms)*10)/10;
+      manifestReadStats.maxMs=Math.round(Math.max(manifestReadStats.maxMs,ms)*10)/10;
+      return cached;
+    }
+  }
   let waited=0;
   for(let attempt=0;;attempt++){
     lifetime.check();
@@ -33,7 +93,11 @@ async function read(key,lifetime){
       }
       manifestReadStats.lastStatus=response.status;
       lifetime.check();
-      if(response.ok)return await lifetime.wait(response.json());
+      if(response.ok){
+        const data=await lifetime.wait(response.json());
+        if(tag)writeCachedManifest(key,tag,data);
+        return data;
+      }
       failure=new Error(`리소스 목록을 불러오지 못했습니다 (${response.status}).`);
       manifestReadStats.lastFailure={file,status:response.status,attempt:attempt+1};
       if(response.body)void response.body.cancel().catch(()=>{});

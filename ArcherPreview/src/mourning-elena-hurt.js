@@ -58,15 +58,35 @@ export class MourningHurtVolumes {
       const name=typeof descriptor==='string'?descriptor:descriptor.node,offset=descriptor.offset;
       const key=name+(offset?':'+offset.join(','):'');if(points.has(key))return points.get(key);
       const node=nodes[name];if(!node)return null;
-      const point=[0,0,0];this.endpoints.push({node,point,offset:offset?Vector3.FromArray(offset):null});points.set(key,point);return point;
+      const point=[0,0,0];this.endpoints.push({node,point,offset:offset?Vector3.FromArray(offset):null,flag:-1});points.set(key,point);return point;
     };
     this.capsules=MOURNING_HURT_SEGMENTS.flatMap(({name,a,b,radius})=>{const first=bind(a),last=bind(b);return first&&last?[{name,points:[first,last],radius:radius*scale}]:[];});
     this.scratch=new Vector3();
   }
   sample(){
-    for(const {node,point,offset} of this.endpoints){
-      const position=offset?Vector3.TransformCoordinatesToRef(offset,node.getWorldMatrix(),this.scratch):node.getAbsolutePosition();
-      point[0]=position.x;point[1]=position.y;point[2]=position.z;
+    const list=this.endpoints;
+    for(let i=0;i<list.length;i++){
+      const entry=list[i],node=entry.node,m=node.getWorldMatrix?.(),flag=m?.updateFlag;
+      if(flag!==undefined&&flag===entry.flag)continue;
+      entry.flag=flag;
+      const point=entry.point,offset=entry.offset;
+      if(offset){
+        const a=m?.m;
+        if(a&&a[3]===0&&a[7]===0&&a[11]===0&&a[15]===1){
+          const x=offset.x,y=offset.y,z=offset.z;
+          point[0]=x*a[0]+y*a[4]+z*a[8]+a[12];
+          point[1]=x*a[1]+y*a[5]+z*a[9]+a[13];
+          point[2]=x*a[2]+y*a[6]+z*a[10]+a[14];
+        }else{
+          const position=Vector3.TransformCoordinatesToRef(offset,m,this.scratch);
+          point[0]=position.x;point[1]=position.y;point[2]=position.z;
+        }
+      }else if(m?.m){
+        const a=m.m;point[0]=a[12];point[1]=a[13];point[2]=a[14];
+      }else{
+        const position=node.getAbsolutePosition();
+        point[0]=position.x;point[1]=position.y;point[2]=position.z;
+      }
     }
     return this.capsules;
   }

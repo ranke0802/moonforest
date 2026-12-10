@@ -48,7 +48,7 @@ export function createDirectCastWorld(world,spec,{load=loadOwnedModel,initialize
    await initializeDecoders();job.check();
    const model=await load(scene,spec.url,{signal:job.signal});
    if(removed||scene.isDisposed){model.dispose();throw mapLoadAbortError();}
-   asset=model;root=new TransformNode(instanceId,scene);root.position.copyFromFloats(...position);
+   asset=model;root=new TransformNode(instanceId,scene);root.setEnabled(false);root.position.copyFromFloats(...position);
    root.rotationQuaternion=root.rotationQuaternion??root.rotation.toQuaternion();root.rotationQuaternion.copyFromFloats(...rotation);root.scaling.setAll(scale);
    for(const node of model.rootNodes)node.parent=root;
    for(const group of model.animationGroups)group.stop();
@@ -67,9 +67,10 @@ export function createDirectCastWorld(world,spec,{load=loadOwnedModel,initialize
    const encounter={actor:root,asset:model,config:{animations:{idle:IDLE}}},sampler=createCinematicPoseSampler(encounter);
    const first=clipDurations[clipId]?clipId:clipDurations[IDLE]?IDLE:null;
    if(first)sampler.sample([{clipId:first,time:0,weight:1}],0);
-   await prepareModelShaders(model,{preparation:job,shadows:world.shadows});
+   await prepareModelShaders(model,{preparation:job,shadows:world.shadows,includeInstanceVariants:false});
    await prepareNpcInteriorInk(model,job);job.check();
    if(removed){release();throw mapLoadAbortError();}
+   root.setEnabled(true);
    for(const mesh of model.meshes)if(mesh.getTotalVertices()&&!isRuntimeOutline(mesh)&&world.shadows){world.shadows.addShadowCaster(mesh,false);casters.push(mesh);}
    record={ready:true,clipId,clock:0,loop:true,entry:{assetId:spec.id,geometry:{clipDurations}},encounter,sampler};
    return record;

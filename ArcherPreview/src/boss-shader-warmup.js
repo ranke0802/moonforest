@@ -21,7 +21,7 @@ export async function prepareModelShaders(asset,{preparation,frame,now,shadows,t
   if(ahead||onProgress)for(const mesh of asset.meshes){
    if(!mesh.getTotalVertices?.()||!mesh.material)continue;
    const visibility=mesh.visibility,scene=mesh.getScene?.(),pass=cameraRenderPass(scene);visibilityStates.set(mesh,visibility);
-   const variants=mesh.metadata?.moonforestEnemyFade&&!mesh.metadata?.moonforestOutline?[.5,visibility]:[visibility];
+   const variants=(mesh.metadata?.moonforestEnemyFade||mesh.metadata?.moonforestAlphaWarm)&&!mesh.metadata?.moonforestOutline?(visibility<1?[.5,1]:[.5,visibility]):[visibility];
    for(const value of variants){
     mesh.visibility=value;
     for(const sub of mesh.subMeshes?.length?mesh.subMeshes:[null]){
@@ -44,7 +44,7 @@ export async function prepareModelShaders(asset,{preparation,frame,now,shadows,t
   for(const mesh of asset.meshes){
    if(!mesh.getTotalVertices?.()||!mesh.material)continue;
    const visibility=mesh.visibility,scene=mesh.getScene?.(),pass=cameraRenderPass(scene);visibilityStates.set(mesh,visibility);
-   const variants=mesh.metadata?.moonforestEnemyFade&&!mesh.metadata?.moonforestOutline?[.5,visibility]:[visibility];
+   const variants=(mesh.metadata?.moonforestEnemyFade||mesh.metadata?.moonforestAlphaWarm)&&!mesh.metadata?.moonforestOutline?(visibility<1?[.5,1]:[.5,visibility]):[visibility];
    for(const value of variants){
     mesh.visibility=value;
     for(const sub of mesh.subMeshes?.length?mesh.subMeshes:[null]){

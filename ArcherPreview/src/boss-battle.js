@@ -545,16 +545,26 @@ export class BossBattle {
   }
   poseAndContacts(player, result, sample, shield) {
     if (!this.active) return 0;
-    let hitStop = 0;
+    let hitStop = 0, ran = false;
     const version = this.actionVersion;
     for (const boss of this.encounters) {
       // Far, undrawn foes (see update) have no contact with the player.
       if(!boss.active||boss.corpseGone||boss._far||(boss._ambientSleeping&&boss.ambientUpdatePeriod(player)>0))continue;
+      ran = true;
       const canceled = version !== this.actionVersion || this.grab.active;
       // A mauling owner needs the real frozen knockdown pose for its own bite
       // contact. Captured input never supplies a player weapon sample.
       const maulOwner=boss===this.combat.grabOwner&&boss.grab.maulHolding;
-      hitStop = Math.max(hitStop, boss.poseAndContacts(player, canceled&&!maulOwner ? { state: 'idle', actionId: null } : result, canceled ? null : sample, shield) || 0);
+      boss._batchedPlayerAnchor = true;
+      try {
+        hitStop = Math.max(hitStop, boss.poseAndContacts(player, canceled&&!maulOwner ? { state: 'idle', actionId: null } : result, canceled ? null : sample, shield) || 0);
+      } finally {
+        boss._batchedPlayerAnchor = false;
+      }
+    }
+    if (ran && !this.combat.grabOwner && !this.world.v03?.holdsPlayer) {
+      if (!this.world.playerJumpSurfaces?.anchor(this.world, player.position)) this.world.terrain?.place(player.position);
+      player.computeWorldMatrix(true);
     }
     return hitStop;
   }

@@ -15,7 +15,7 @@ const initialize=()=>Promise.all([initializeVillageMeshopt(),initializeVillageKt
 export function createVivianVisual(world,{load=loadOwnedModel,initializeDecoders=initialize}={}){
   const scene=world.scene,root=new TransformNode('v03-actor-elena-fall-vivian',scene);
   root.setEnabled(false);
-  let fallback=null,disposed=false,asset=null,current=null,requested='Idle_4',ready=false,alpha=1;
+  let fallback=null,disposed=false,asset=null,current=null,requested='Idle_4',ready=false,visible=false,alpha=1;
   const groups=new Map(),job=createBossPreparation({label:'vivian',scene,isCurrent:()=>!disposed&&!scene.isDisposed});
   function applyVisibility(){
     const list=asset?.meshes??fallback?.meshes??[];
@@ -45,27 +45,45 @@ export function createVivianVisual(world,{load=loadOwnedModel,initializeDecoders
       const model=await load(scene,VIVIAN_CAST.url,{signal:job.signal});
       if(disposed||scene.isDisposed){model.dispose();return;}
       asset=model;
+      root.setEnabled(false);
       for(const node of model.rootNodes)node.parent=root;
       for(const group of model.animationGroups){group.stop();groups.set(group.name,group);}
       const idle=groups.get('Idle_4');idle?.start(true);idle?.goToFrame(idle.from);idle?.pause();
       await job.step('vivian-toon',()=>{
         for(const mesh of model.meshes){mesh.isPickable=false;mesh.receiveShadows=true;}
-        applyMonsterToon(model);for(const mesh of model.meshes)if(mesh.material)model.own(mesh.material);
+        applyMonsterToon(model);
+        for(const mesh of model.meshes){
+          if(mesh.material){
+            model.own(mesh.material);
+            if(mesh.material.transparencyMode===0){mesh.material.transparencyMode=null;mesh.material.forceDepthWrite=true;}
+          }
+          if(mesh.getTotalVertices?.())mesh.metadata={...mesh.metadata,moonforestAlphaWarm:true};
+        }
+        world.lighting?.registerMeshes?.(model.meshes);
       });
       await attachCharacterOutlinesAsync(model,'scarecrow',job);
       await job.step('vivian-npc-ink',()=>applyNpcLook(model,VIVIAN_CAST.look,{root,referenceHeight:VIVIAN_CAST.height,baseScale:1}));
-      await prepareModelShaders(model,{preparation:job});
+      await prepareModelShaders(model,{preparation:job,includeInstanceVariants:false});
       await prepareNpcInteriorInk(model,job);job.check();
-      ready=true;applyVisibility();play(requested);
+      ready=true;
+      root.setEnabled(visible);
+      applyVisibility();
+      if(visible)play(requested);
     }catch(error){
       if(disposed)return;
       job.cancel();groups.clear();asset?.dispose();asset=null;
-      fallback=createActorVisual(scene,'vivian',{id:'vivian-load-fallback'});fallback.root.parent=root;applyVisibility();
+      fallback=createActorVisual(scene,'vivian',{id:'vivian-load-fallback'});fallback.root.parent=root;
+      root.setEnabled(visible);applyVisibility();
       console.warn('[MoonForest] Vivian model unavailable',error);
     }
   }
   const settled=prepare();
   return {root,settled,place(x,y,z,yaw){root.position.set(x,y,z);root.rotation.y=yaw;},
-    show(on){root.setEnabled(on);if(on){applyVisibility();play(requested);}else{current?.stop();current=null;}},
+    show(on){
+      visible=!!on;
+      if(!ready&&!fallback){root.setEnabled(false);return;}
+      root.setEnabled(visible);
+      if(visible){applyVisibility();play(requested);}else{current?.stop();current=null;}
+    },
     setVisibility,play,dispose};
 }

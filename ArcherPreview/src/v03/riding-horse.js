@@ -16,6 +16,8 @@ import { createRidingRam } from './riding-charge.js';
 import { createRidingChargeFx } from './riding-charge-fx.js';
 import { createPreparedEffectLease } from '../prepared-effect-lifetime.js';
 import { cameraRenderPass } from '../render-variant-state.js';
+import { createBossPreparation } from '../boss-preparation.js';
+import { prepareModelShaders } from '../boss-shader-warmup.js';
 
 function keepRenderedMountPrograms(saddle,horseRoot){
   const scene=saddle.getScene();
@@ -366,6 +368,15 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
       if(instance.root){
         saddle=createRidingSaddle(instance.root);
         updateReins=createRidingReins(instance.root,actor,saddle.material);
+        // Warm both opaque and ALPHABLEND saddle/reins programs once (kept for the session)
+        // so first mount fade-in or mounted-hit fade-out never compiles mid-combat (S23 12-10: 211 ms).
+        const tackMeshes=[saddle,...instance.root.getChildMeshes(false,m=>m.name==='v03-riding-reins')];
+        for(const m of tackMeshes)m.metadata={...m.metadata,moonforestAlphaWarm:true};
+        if(world.scene&&!world.scene.isDisposed&&world.scene.getEngine?.()){
+          const job=createBossPreparation({label:'riding-tack',scene:world.scene,isCurrent:()=>token===generation&&!disposed&&!world.scene.isDisposed});
+          try{await prepareModelShaders({meshes:tackMeshes},{preparation:job,includeInstanceVariants:false,keepPrograms:true});}catch{/* optional warmup */}
+          if(token!==generation)return;
+        }
         // Charge effects are prepared while the horse approaches and the rider climbs on.
         trail=createRidingGallopTrail(instance.root);
         if(world.scene)chargeFx=makeChargeFx({scene:world.scene,camera:()=>world.camera??world.scene.activeCamera,root});

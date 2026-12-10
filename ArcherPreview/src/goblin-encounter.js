@@ -20,7 +20,12 @@ export class GoblinEncounter extends BossEncounter {
   // Height assistance for the short, crouching enemy. Horizontal reach still
   // comes from the actual swept blade and its original active strike windows.
   const radius=.4*this.modelScale,top=Math.max(floor+1.8*this.modelScale,head.y+.26*this.modelScale);
-  capsules.push({points:[[hip.x,floor+radius,hip.z],[hip.x,top-radius,hip.z]],radius});
+  const assist=this.goblinAssist??={points:[[0,0,0],[0,0,0]],radius:0};
+  assist.points[0][0]=assist.points[1][0]=hip.x;
+  assist.points[0][1]=floor+radius;assist.points[1][1]=top-radius;
+  assist.points[0][2]=assist.points[1][2]=hip.z;
+  assist.radius=radius;
+  capsules.push(assist);
   return capsules;
  }
 }

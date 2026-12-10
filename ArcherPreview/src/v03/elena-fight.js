@@ -781,7 +781,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
    // the fight was joined; the turn then had no limbs to grow), and her limbs are cut once it is in.
    // A restart in place (story.stop → reset) drops the prepared cut pieces without a new arrival: they are made
    // again here, within the shared budget, instead of when the rift opens (Vivian then loaded mid-cut).
-   if(fightStep&&dropped&&!fxReady)this.prepare(mapId);
+   if(fightStep&&(dropped||(second&&second.engaged))&&!fxReady&&!fall.done)this.prepare(mapId);
    if(fightStep&&stage<2){
     if(!fall.warmed){fall.warmed=true;api.battle?.preloadMourning?.();}
     effects()?.arms.feed(api.battle?.mourningModels);

@@ -1,5 +1,20 @@
 # 0.3 변경 기록
 
+## 2026-12-10 12시 45분 · S23 9차 검수 후속 4대 최적화 묶음 반영 (미예열 셰이더 3곳 제거 + 전투·비탄의 마녀 CPU 핫패스 + 매니페스트 리비전 Cache Storage 영구 캐시) (Neon)
+- **미예열 셰이더 3곳 완전 예열(`src/boss-shader-warmup.js`, `src/v03/vivian-visual.js`, `src/v03/elena-fight.js`, `src/v03/cast-direct.js`, `src/v03/wagon-model.js`, `src/v03/wagon-horse.js`, `src/v03/riding-horse.js`, `tests/v03-riding-geometry.test.js`)**:
+  - `boss-shader-warmup.js`에 `moonforestAlphaWarm` 메타데이터 예열 경로를 추가하고, `initialOpacity=0` 시작 메시도 `[.5, 1]`(ALPHABLEND + OPAQUE) 양쪽 변형을 모두 예열하도록 보강(`finally`에서 원래 `visibility` 복원).
+  - **승마 (`wagon_horse`, `v03-riding-saddle`, `v03-riding-reins`)**: 대평원 `t=494s` `219 ms`(`sceneCallMs 210.6 ms`) 스파이크 원인이던 `ALPHABLEND` 변형을 탑승 준비 시 `keepPrograms: true`, `includeInstanceVariants: false`로 사전 예열(`wagon-horse.js`는 활성 메시만 예열, `v03-riding-geometry.test.js` kept=7·누수 0건 계약 갱신).
+  - **비비앙 (`vivian-visual.js`, `elena-fight.js`)**: 동굴 `t=1196s` `266 ms`(`sceneCallMs 182 ms`) 스파이크 원인이던 준비 전 `root.setEnabled(true)` 원본 PBR 1차 컴파일과 `world.lighting.registerMeshes`·`ALPHABLEND` 누락을 해소(준비 완료 전 숨김 유지 + `moonforestAlphaWarm` + `includeInstanceVariants: false`, 2페이즈 교전 시 `prepare` 안전망 추가).
+  - **오프닝 마차·마부 (`cast-direct.js`, `wagon-model.js`, `wagon-horse.js`)**: `t=53s` `204 ms` 스파이크 원인이던 오프닝 마부 준비 전 노출(원본 PBR 컴파일) 차단 및 마차·마차말 `prepareModelShaders` 사전 예열 추가.
+- **마녀 동굴 2페이즈 & 전 맵 전투 `contactsMs` / `bossUpdateMs` CPU 핫패스 최적화(`src/boss-battle.js`, `src/boss-encounter.js`, `src/goblin-encounter.js`, `src/mourning-elena-hurt.js`, `src/mourning-elena-animation.js`)**:
+  - `BossBattle.poseAndContacts()`에서 적 N마리마다 반복되던 `player.computeWorldMatrix(true)` + `terrain.place(player.position)`을 루프 종료 후 1회로 통합(`grab` 이동 및 단독 호출 시 기존 즉시 갱신 100% 보존).
+  - `BossEncounter.hurtCapsules()`·`GoblinEncounter.hurtCapsules()`를 영구 슬롯 재사용 버퍼로 전환해 매 프레임 힙 할당(`41 → 0`) 제거(`capsules.pop()` 등 외부 변경에도 길이·슬롯 자동 복원).
+  - `MourningHurtVolumes.sample()`(49캡슐/55엔드포인트)에 `Matrix.updateFlag` 기반 동일 포즈 캐싱과 affine 행렬 인라인 좌표 변환 적용(수치 `1e-6` 이내 동일).
+  - `MourningElenaAnimator`의 `makeTrack.sample` 경계(`t<=0`/`t>=1`) 단축, `applyChannelList` 문자열 접합(`name+'Time'`) 제거·단일 활성 트랙 고속 경로, `sampleDeath` `weight>=1` 시 743채널 불필요 Slerp 및 상수 채널 재기록 스킵, `mouthMeshes` 상태 불변 `setEnabled` 스킵 적용(화질·LOD·MSAA·전투 판정 100% 보존).
+- **`.json` 매니페스트 리비전·빌드 2중 지문 Cache Storage 영구 캐싱(`src/map-manifests.js`, `src/startup-resources.js`, `tests/map-manifest-retry.test.js`)**:
+  - `prepareStartupResources`에서 `resource-index.json`(항상 네트워크 `no-cache` 재검증)을 1회 먼저 읽어 64자리 SHA-256 `revision`을 확보하고, 프로덕션 빌드 메인 모듈 해시(`runningMainModule`)와 결합한 `${build}:${revision}` 지문으로 나머지 모든 맵·액터 `.json`을 `moonforest-manifests-0.3-v1` Cache Storage에서 재사용(재방문 시 `manifestReads` 8~12 RTT → 1 RTT, 새 배포·리비전 변경 시 자동 무효화, `npm run dev` 및 테스트 기본 환경에서는 자동 비활성화).
+- **검증**: 35개 CI 회귀 스위트 **284/284 PASS**(신규 매니페스트 캐시·무효화 테스트 + 승마 7이펙트 누수 0건 + `v03-low-melee` + `MourningHurtVolumes` 수치 일치 검증 포함) + `ci-build-releases.mjs` + `stage-edition-pages.mjs` 통과. (실기기 갤럭시 S23 / 아이폰 14 프로 체감 FPS·200ms 스파이크·재방문 `manifestReads` 단축은 배포 후 검수 대상.)
+
 ## 2026-12-10 09시 30분 · SW 해시 정적 자산 캐시 확장 + 엘레나 1·2페이즈 2K 수리본 & 무음영·외곽선 기본 설정 반영 (Neon)
 - **SW 해시 정적 자산 캐시 확장(`public/resource-cache-0.3-r3.js`, `tests/v03-module-recovery.test.js`)**: S23 8차 로딩 진단에서 매 재방문마다 미캐시 재다운로드되던 `5.60 MB` Vite 해시 UI PNG(`menu-press-4x4`·`combat-press-4x4`), 초상화·컷씬 WebP, WOFF2 폰트, CSS, MP3(실제 빌드 기준 278개 파일)를 불변 해시 정규식(`/^[^/]+-[A-Za-z0-9_-]{8}\.(?:js|css|png|webp|woff2|mp3|svg)$/`)으로 `moonforest-modules-0.3-v1` 캐시 우선 제공에 편입하고 상한을 `400 → 600`으로 확대(`Range` 헤더·무해시 `.json`·하위경로·`.glb`는 비가로채기 유지).
 - **타락한 성녀 · 엘레나 & 비탄의 마녀 · 엘레나 2K 수리본 적용(`public/assets/elena.json`, `public/assets/mourning-elena.json`, 신규 content-addressed `.gltf`/`.bin`/`.ktx2` 6개)**: 3D 이전/이후 비교 검수본 사용자 승인에 따라 UV 재패킹·얼룩/파편 수리 2K ETC1S 모델을 무손실 `compressMeshopt`(죽은 bufferView 제거 + `MeshoptDecoder` 바이트 검증)으로 패키징해 반영.

@@ -31,6 +31,7 @@ import { bearEncounterSize,bearApproachDistances } from './bear-size.js';
 import {BearCombatContact} from './bear-combat-contact.js';
 import {BearLocomotion} from './bear-locomotion.js';
 const EMPTY_CONTACTS=Object.freeze({hits:Object.freeze([]),hitStop:0});
+const BOSS_HURT_PAIRS=[['mixamorig:Hips','mixamorig:Spine2',.48],['mixamorig:Neck','mixamorig:Head',.35],['mixamorig:LeftArm','mixamorig:LeftForeArm',.23],['mixamorig:LeftForeArm','mixamorig:LeftHand',.23],['mixamorig:RightArm','mixamorig:RightForeArm',.23],['mixamorig:RightForeArm','mixamorig:RightHand',.23],['mixamorig:LeftUpLeg','mixamorig:LeftLeg',.27],['mixamorig:LeftLeg','mixamorig:LeftFoot',.22],['mixamorig:RightUpLeg','mixamorig:RightLeg',.27],['mixamorig:RightLeg','mixamorig:RightFoot',.22]];
 const capPosition=p=>{
   const limit=enemyLimitAt(p),distance=Math.hypot(p.x,p.z);
   if(distance>limit){p.x*=limit/distance;p.z*=limit/distance;}
@@ -281,8 +282,18 @@ export class BossEncounter {
     }
   }
   hurtCapsules(){
-    const pairs=[['Hips','Spine2',.48],['Neck','Head',.35],['LeftArm','LeftForeArm',.23],['LeftForeArm','LeftHand',.23],['RightArm','RightForeArm',.23],['RightForeArm','RightHand',.23],['LeftUpLeg','LeftLeg',.27],['LeftLeg','LeftFoot',.22],['RightUpLeg','RightLeg',.27],['RightLeg','RightFoot',.22]];
-    return pairs.map(([a,b,r])=>({points:[a,b].map(n=>this.nodes[`mixamorig:${n}`].getAbsolutePosition().asArray()),radius:r*this.config.scale}));
+    const nodes=this.nodes,scale=this.config.scale;
+    const slots=this.bossHurtSlots??=BOSS_HURT_PAIRS.map(()=>({points:[[0,0,0],[0,0,0]],radius:0}));
+    const out=this.bossHurt??=[];
+    for(let i=0;i<BOSS_HURT_PAIRS.length;i++){
+      const pair=BOSS_HURT_PAIRS[i],capsule=slots[i];
+      const a=nodes[pair[0]].getAbsolutePosition(),pa=capsule.points[0];pa[0]=a.x;pa[1]=a.y;pa[2]=a.z;
+      const b=nodes[pair[1]].getAbsolutePosition(),pb=capsule.points[1];pb[0]=b.x;pb[1]=b.y;pb[2]=b.z;
+      capsule.radius=pair[2]*scale;
+      out[i]=capsule;
+    }
+    out.length=BOSS_HURT_PAIRS.length;
+    return out;
   }
   damageNumberPosition(){
     // Anchor to the posed torso, not the head at the end of a fall/spin. The
@@ -597,9 +608,10 @@ export class BossEncounter {
     grab.boss=this.actor;grab.nodes=this.nodes;grab.serial=this.brain.serial;grab.state=this.brain.state;grab.clipTime=this.brain.time;
     grab.duration=this.brain.durations[this.brain.state];grab.interrupted=this.brain.stagger>0||this.brain.hp<=0;
     this.grab.update(this.dt,grab);
-    if(!player.position.equals(beforeGrab))this.world.navigation?.constrain(player.position,beforeGrab,playerDimensions(player).moveRadius,ARENA_RADIUS);
+    const movedPlayer=!player.position.equals(beforeGrab);
+    if(movedPlayer)this.world.navigation?.constrain(player.position,beforeGrab,playerDimensions(player).moveRadius,ARENA_RADIUS);
     // 0.3 opening: the warrior lies in the wagon bed, off the ground (story holdsPlayer).
-    if(!this.combat.grabOwner&&!this.world.v03?.holdsPlayer){
+    if((!this._batchedPlayerAnchor||movedPlayer)&&!this.combat.grabOwner&&!this.world.v03?.holdsPlayer){
       if(!this.world.playerJumpSurfaces?.anchor(this.world,player.position))this.world.terrain?.place(player.position);
       player.computeWorldMatrix(true);
     }
