@@ -44,7 +44,7 @@ export function markSceneryPromotion(internal){
 }
 export function villageArrivalUpload(mapId,covered,data,internal){
   const top=data?.mipmaps?.[0];
-  return mapId==='village'&&!covered&&sceneryPromotions.has(internal)&&data?.transcodedFormat===0x93b0&&top?.width===4096&&top.height===4096;
+  return mapId==='village'&&!covered&&sceneryPromotions.has(internal)&&data?.transcodedFormat===0x93b0&&top?.width>=2048&&top.height>=2048;
 }
 
 export function enableSplitTextureUpload(engine,options={}){

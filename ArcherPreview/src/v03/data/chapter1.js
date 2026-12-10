@@ -42,7 +42,7 @@ export const NPCS=Object.freeze([
  {id:'chief',name:'촌장',visual:'chief',map:'village',x:7.2,z:9.4,yaw:-2.2,idle:'chief-idle',greet:'chief-greet'},
  {id:'smith',name:'대장장이',visual:'smith',map:'village',x:7.4,z:3.5,yaw:-1.4,idle:'smith-idle',greet:'smith-greet',menu:'smith-menu'},
  {id:'herbalist',name:'약초사',visual:'herbalist',map:'village',x:-4.4,z:-2.8,yaw:.9,idle:'herbalist-idle',greet:'herbalist-greet',menu:'herbalist-menu'},
- {id:'elder',name:'할머니',visual:'elder',map:'village',x:4.2,z:-2.6,yaw:-1.9,idle:'elder-idle',greet:'elder-greet'},
+ {id:'elder',name:'할머니',visual:'elder',map:'village',x:4.2,z:-2.6,yaw:-1.9,roam:1.4,idle:'elder-idle',greet:'elder-greet'},
  {id:'youth',name:'제프리',visual:'youth',map:'monster-forest',x:22,z:-34,yaw:.8,roam:false,waves:false,walkIn:true,idle:'youth-cave-wait',greet:'youth-greet',during:['M07/report','M12/cave']},
  // clue: things to look at in the forest (M07). They stand only while their step waits on
  // them; temporary blocks from placeholder-actor.js until models exist (ASSETS.md).

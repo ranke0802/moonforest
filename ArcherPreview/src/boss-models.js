@@ -33,6 +33,38 @@ export function instantiateBossModel(container, timings) {
   return asset;
 }
 
+// Sliced clone variant for background monster preparation: yields between source prep,
+// scene instantiation and node collection so 2-4 ms clone spikes stay within frame budgets.
+export async function instantiateBossModelAsync(container, preparation, timings) {
+  if (!preparation?.incremental) return instantiateBossModel(container, timings);
+  await preparation.step('clone-source-prep', () => prepareBossCloneSource(container));
+  const managers=[...new Set(container.meshes.map(mesh=>mesh.morphTargetManager).filter(Boolean))],originals=new Map();let instance;
+  const sources=container.meshes.filter(mesh=>mesh.getTotalVertices?.()>0&&!Object.hasOwn(mesh,'clone')&&canPosedClone(mesh));
+  let started=timings?performance.now():0;
+  try{
+    await preparation.step('independent-actor-clone',()=>{
+      started=timings?performance.now():0;
+      for(const mesh of sources)mesh.clone=(name='',parent=null,doNotCloneChildren)=>parent&&parent._addToSceneRootNodes===undefined?Mesh.prototype.clone.call(mesh,name,parent,doNotCloneChildren):posedClone(mesh,name,parent,doNotCloneChildren);
+      for(const manager of managers){originals.set(manager,Object.getOwnPropertyDescriptor(manager,'clone'));manager.clone=()=>cloneBossMorphManager(manager,container.scene);}
+      instance = container.instantiateModelsToScene(name => name, false, { doNotInstantiate: true });
+    });
+  }finally{for(const mesh of sources)delete mesh.clone;for(const [manager,descriptor]of originals){if(descriptor)Object.defineProperty(manager,'clone',descriptor);else delete manager.clone;}}
+  if(timings){timings.push({name:'model-clone',ms:Math.max(0,performance.now()-started)});}
+  let asset;
+  await preparation.step('clone-node-collection',()=>{
+    const t0=timings?performance.now():0;
+    const nodes = [...new Set(instance.rootNodes.flatMap(root => [root, ...root.getDescendants(false)]))];
+    asset={
+      meshes: nodes.filter(node => node instanceof AbstractMesh),
+      transformNodes: nodes.filter(node => node instanceof TransformNode && !(node instanceof AbstractMesh)),
+      animationGroups: instance.animationGroups,
+      skeletons: instance.skeletons,
+    };
+    if(timings)timings.push({name:'node-collection',ms:Math.max(0,performance.now()-t0)});
+  });
+  return asset;
+}
+
 export class BossModelLibrary {
   constructor(scene,manifest='guardian-bear',options={}) { this.scene = scene; this.loads = 0; this.manifest=manifest;this.options=options;this.generation=0;this.borrowedCount=0; }
   borrow(){this.borrowedCount=(this.borrowedCount??0)+1;}

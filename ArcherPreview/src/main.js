@@ -1088,6 +1088,7 @@ async function loadCharacter() {
     if(isVillage()){
       await loadVillage(world,modelBytes?{onInitialModelReady:modelReady}:undefined);loadMark('load:map-ready');loadingView.stage('world',.2,.4,loadingGeneration);
       await world.loadAuthoredMap?.();loadMark('load:authored-map');
+      await world.pendingNavigationWarm;world.pendingNavigationWarm=null;
       world.destruction?.enter();loadMark('load:world-entered');
       // 0.3 has no practice scarecrow (user, 2026-11-29): its model is not loaded either.
       if(!world.gameplayV03){const {loadVillageTrainingTarget}=await import('./village-training.js');await loadVillageTrainingTarget(world,training);}
@@ -1754,7 +1755,8 @@ try {
   engine.renderEvenInBackground=cinematicAuthoringPreview;
   applyRenderQuality();
   await startupLayouts;
-  world = createWorld(engine,{village:isVillage(),forest:isForest(),cave:isCave(),plains:isPlains(),warrior:isWarrior(),touchDevice,lowShadow:!!versionRoute.edition&&isConstrainedDesktopGpu(gpuTier,touchDevice),gameplayV03:!!versionRoute.edition&&!versionRoute.worldRevision});
+  world = createWorld(engine,{village:isVillage(),forest:isForest(),cave:isCave(),plains:isPlains(),warrior:isWarrior(),touchDevice,lowShadow:!!versionRoute.edition&&isConstrainedDesktopGpu(gpuTier,touchDevice),gameplayV03:!!versionRoute.edition&&!versionRoute.worldRevision,deferNavigationWarm:!!versionRoute.edition&&isVillage()});
+  if(versionRoute.edition&&isVillage())world.pendingNavigationWarm=world.warmNavigation?.().catch(()=>null);
   world.release=versionRoute.release;world.edition=versionRoute.edition??null;
   world.duelArena=world.gameplayV03&&parseDuelOptions(location.search).enabled?{x:DUEL_STAGE.x,z:DUEL_STAGE.z,radius:DUEL_ARENA_RADIUS}:null;
   world.buildingTextureSettings=buildingTextures;
@@ -1979,7 +1981,7 @@ try {
       url.searchParams.delete('elenaReview');
       url.searchParams.delete('waypoint');
       await prepareFixedLayouts(fixedLayoutsForCharacter(destination));
-      replaceWorldMap(world,destination);if(world.cave)ensureCaveStoryInspection();if(adaptivePerformance.enter(world.mapId))applyRenderQuality();applyPlainsViewDistance(world,effectivePlainsView(plainsViewDistanceControl.value));applyAdaptiveRange(world,adaptivePerformance.settings.rangeScale,true);applyAdaptiveShadows();character=destination;history.replaceState(null,'',url);
+      replaceWorldMap(world,destination,{deferNavigationWarm:!!versionRoute.edition});const navWarm=versionRoute.edition?world.warmNavigation?.().catch(()=>null):null;if(world.cave)ensureCaveStoryInspection();if(adaptivePerformance.enter(world.mapId))applyRenderQuality();applyPlainsViewDistance(world,effectivePlainsView(plainsViewDistanceControl.value));applyAdaptiveRange(world,adaptivePerformance.settings.rangeScale,true);applyAdaptiveShadows();character=destination;history.replaceState(null,'',url);
       const handoff=context?.boundary?.to===destination?context.boundary:null;
       if(travelResume){travelResume=false;resumePose=readMapResume(journeyStorage,destination,world,{radius:WARRIOR_DIMENSIONS.moveRadius,portalArrival:false});}
       const spawn=handoff?.position??waypoint?.position??mapSpawn();actor.position.set(spawn.x,0,spawn.z);world.terrain.place(actor.position);preCombatPose.valid=false;
@@ -2006,7 +2008,7 @@ try {
       $('#character-select').value=releaseSelectionValue(releaseEnabled,character,uiTestEnabled,world?.release);bindMapPortal(handoff?.from??null,context?.playerTravelFrom);
       if(isCave()&&world.v03?.elenaResidentWanted?.()!==false){const phase=world.v03?.elenaRetryPhase?.()??1;await boss.activateResident(actor,{reset:true,phase});}
       await prepareElenaReview();world.authoredPlacements?.update(0,actor);
-      await skyReady;
+      await Promise.all([skyReady,navWarm]);
       assertFrameHealthy();loadDiagnostics.phase('screen');syncCaveFog(true);world.scene.render();await Promise.all([chapterQuests?.prepareEffects?.(),world.goldLootView?.prepare?.(),world.actorContactShadows?.prepare?.(),townServices?.prepareDrops?.()]);await preloadMapMonsters();await waitForSceneReady(world.scene,{onProgress:progress=>{assertFrameHealthy();loadingView.preparing(progress,loadingGeneration);}});assertFrameHealthy();world.scene.render();
     },
     finish:async()=>{
@@ -2502,6 +2504,7 @@ try {
     const v03State={ready:false,failed:false,character:'',mapId:null,pending:0};
     const v03HealPoint=new Vector3();
     world.v03=setupV03({root:$('#app'),save:v03Save,world,input,actions,battle:boss,toast,
+      forwardYaw:()=>config?.forwardYaw??0,
       showHealNumber:amount=>{if(!actor||!(amount>0)||!damageNumbers)return;v03HealPoint.copyFrom(actor.position);v03HealPoint.y+=playerDimensions(actor).feedbackHeight;damageNumbers.show(v03HealPoint,`+${amount}`,false,'heal');},
       projectFeet:point=>screenProjection?.transform?screenProjection.project(point):null,
       offerMount:()=>world.riding?.offer(),ownsMount:()=>world.riding?.owned??null,

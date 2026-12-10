@@ -23,7 +23,13 @@ const EDITION_CODE_SPLITTING_GROUPS=[
  //   ECMAScript top-level-await deadlock (permanent black screen after logo on every browser).
  // - keep includeDependenciesRecursively:true so all JS + JSON deps of game-core stay inside
  //   game-core with zero circular imports back to moonforestV3.
- {name:'game-core',test:id=>!id.startsWith('\0')&&!/node_modules[\\/]/.test(id)&&!/\.(?:html|css)(?:\?|$)/i.test(id)&&!/[\\/]src[\\/](?:main\.js|v03[\\/]game-viewport\.js)$/.test(id),tags:['$initial'],priority:8,includeDependenciesRecursively:true,entriesAware:false},
+ {name:'game-core',test:id=>!id.startsWith('\0')&&!/node_modules[\\/]/.test(id)&&!/\.(?:html|css)(?:\?|$)/i.test(id)&&!/[\\/]src[\\/](?:main\.js|navigation-grid-worker\.js|v03[\\/]game-viewport\.js)$/.test(id),tags:['$initial'],priority:8,includeDependenciesRecursively:true,entriesAware:false},
+ // Consolidate the 0.3 boot-loaded dynamic entries (index, destruction, heavy-impact,
+ // falling-scenery-hit, town-services, chapter-resident-visits, riding-horse) and their
+ // ~60 shared small JS helpers into one chunk below game-core(8) & babylon-*(5..20) so
+ // engine/core chunks are untouched, zero circular imports occur, and mobile boot script
+ // fetches drop from ~74 concurrent SW reads (1.42s) to ~10.
+ {name:'v03-core',test:/[\\/]src[\\/]v03[\\/](?:index|destruction|heavy-impact|falling-scenery-hit|town-services|chapter-resident-visits|riding-horse)\.js$/,priority:4,includeDependenciesRecursively:true,entriesAware:false},
 ];
 
 const project=resolve(import.meta.dirname,'..');

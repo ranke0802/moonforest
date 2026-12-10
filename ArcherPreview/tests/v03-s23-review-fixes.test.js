@@ -19,6 +19,11 @@ import {readBinaryMapContainer} from '../src/map-container.js';
 import {CHAPTER_MONSTER_MODELS} from '../src/v03/chapter-monster-models.js';
 import {createChapterEnemyFactory} from '../src/v03/chapter-enemy-encounter.js';
 import {acquireFoeWeapon,mountEnemyWeapon} from '../src/v03/foe-weapons.js';
+import {createStory} from '../src/v03/story.js';
+import {NPCS} from '../src/v03/data/chapter1.js';
+import {VillageNavigation} from '../src/village-navigation.js';
+import {warmMapNavigation,warmMapNavigationAsync,inspectMapNavigationCache} from '../src/map-navigation-cache.js';
+import {linksOf} from '../src/navigation.js';
 
 test('prologue reveal keyframes never expose top black gap and 0.3 diagnostics stays clear of quest card',()=>{
  const css=readFileSync(new URL('../src/v03/v03.css',import.meta.url),'utf8');
@@ -168,4 +173,76 @@ test('chapter enemies preserve post-animation watch gaze beyond 4m and enter com
  assert.equal(e.territoryState.phase,'combat');
  assert.ok(e.brain.mode==='move'||e.brain.mode==='attack',`expected combat mode move/attack, got ${e.brain.mode}`);
  h.dispose();
+});
+
+test('Halifa vs Valtan: facing preference picks the NPC in front over a slightly closer NPC behind, and elder roam avoids crowding',()=>{
+ const elderSpec=NPCS.find(n=>n.id==='elder');
+ assert.ok(elderSpec&&elderSpec.roam<=1.5,'elder roam stays compact near home');
+ const {document}=parseHTML('<!doctype html><html lang="ko"><body><main id="app"><div id="v03-play"></div></main></body></html>');
+ const mem=()=>{const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)};};
+ const save={journey:mem(),slot:1,meta:()=>({}),commit(){},touch(){}};
+ const player={position:new Vector3(5.0,0,-2.0),rotation:{y:0}};
+ const firstPerson={active:false,heading:()=>0};
+ const world={mapId:'village',scene:{},firstPerson,navigation:{free:()=>true},terrain:{heightAt:()=>0}};
+ let freeChecks=new Map();
+ const createVisual=(_scene,visual,{id})=>{
+  const pos={x:0,z:0};
+  return {root:null,settled:Promise.resolve(),get position(){return pos;},place(x,_y,z){pos.x=x;pos.z=z;},roam(opts){if(opts?.free)freeChecks.set(id,opts.free);},talk(){},dispose(){}};
+ };
+ const content={
+  NPCS:[
+   {id:'foster-father',name:'양아버지',visual:'sword-instructor',map:'village',x:6.3,z:-1.2,yaw:-1.38,roam:false,idle:'i',greet:'g'},
+   {id:'elder',name:'할머니',visual:'elder',map:'village',x:4.2,z:-2.6,yaw:-1.9,roam:1.4,idle:'i',greet:'g'},
+  ],
+  QUESTS:[],ERRANDS:[],DIALOGUES:{i:[],g:[]},
+ };
+ const api={world,battle:{combatCount:0,encounters:[]},input:{setSuspended(){}},getPlayer:()=>player,getController:()=>null,forwardYaw:()=>0,resetStage(){},travel(){}};
+ const story=createStory({api,doc:document,save,content,createVisual,createGuide:null,createMarkers:null});
+ try{
+  story.start();
+  story.arrive('village');
+  // Stand between Halifa (4.2, -2.6) and Valtan (6.3, -1.2), slightly closer to Valtan (1.17m) than Halifa (1.36m).
+  player.position.set(5.35,0,-1.9);
+  const towardHalifa=Math.atan2(4.2-5.35,-2.6-(-1.9));
+  const towardValtan=Math.atan2(6.3-5.35,-1.2-(-1.9));
+  // 1. Third-person facing Halifa -> selects Halifa despite Valtan being slightly closer behind.
+  player.rotation.y=towardHalifa;
+  story.update(1/30,{mapId:'village',ready:true});
+  assert.equal(story.inspect().near,'elder','3P facing Halifa picks Halifa');
+  // 2. Third-person facing Valtan -> selects Valtan.
+  player.rotation.y=towardValtan;
+  story.update(1/30,{mapId:'village',ready:true});
+  assert.equal(story.inspect().near,'foster-father','3P facing Valtan picks Valtan');
+  // 3. First-person camera looking at Halifa (even if body yaw points elsewhere) -> selects Halifa.
+  firstPerson.active=true;firstPerson.heading=()=>towardHalifa;player.rotation.y=towardValtan;
+  story.update(1/30,{mapId:'village',ready:true});
+  assert.equal(story.inspect().near,'elder','1P camera looking at Halifa picks Halifa');
+  // 4. Elder roam free() rejects points within 2m of Valtan.
+  const elderFree=freeChecks.get('elder');
+  assert.ok(typeof elderFree==='function');
+  assert.equal(elderFree(6.0,-1.3),false,'elder roam refuses crowding Valtan');
+  assert.equal(elderFree(3.6,-3.0),true,'elder roam allows open spot away from Valtan');
+ }finally{story.dispose();}
+});
+
+test('warmMapNavigationAsync builds byte-identical route grids and caches cleanly when Worker is unavailable',async()=>{
+ const engine=new NullEngine();
+ try{
+  const obstacles=[{id:'rock-1',x:2,z:1,radius:1.2,height:2},{id:'rock-2',x:-3,z:-2,radius:.9,height:2}];
+  const syncNav=new VillageNavigation(obstacles);syncNav.fastRouteGrids=true;
+  const asyncNav=new VillageNavigation(obstacles);asyncNav.fastRouteGrids=true;
+  warmMapNavigation(engine,syncNav,'village',10,{radii:[.34,.7]});
+  const engine2=new NullEngine();
+  try{
+   await warmMapNavigationAsync(engine2,asyncNav,'village',10,{radii:[.34,.7],character:'warrior-v3'});
+   for(const r of [.34,.7]){
+    const a=syncNav.grid(r,10),b=asyncNav.grid(r,10);
+    assert.equal(a.length,b.length);
+    assert.deepEqual(linksOf(a).mask,linksOf(b).mask,`edge mask identical for radius ${r}`);
+    for(let i=0;i<a.length;i++)assert.equal(a[i].free,b[i].free);
+   }
+   const info=inspectMapNavigationCache(engine2);
+   assert.equal(info.entries,1);
+  }finally{engine2.dispose();}
+ }finally{engine.dispose();}
 });

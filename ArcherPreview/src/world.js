@@ -33,7 +33,7 @@ import {createWitchCaveTerrain} from './witch-cave-terrain.js';
 import {CaveNavigation} from './witch-cave-navigation.js';
 import {configureCaveAtmosphere} from './witch-cave-atmosphere.js';
 import {cachedMapTerrain} from './map-terrain-cache.js';
-import {warmMapNavigation} from './map-navigation-cache.js';
+import {warmMapNavigation,warmMapNavigationAsync} from './map-navigation-cache.js';
 import {mapTerrainFactory} from './map-terrain-factory.js';
 import {configureCaveFog} from './cave-fog-runtime.js';
 import {CAMERA_LOWER_BETA,ARCHER_UPPER_BETA,WARRIOR_UPPER_BETA} from './camera-pitch.js';
@@ -84,7 +84,7 @@ export function mapNavigation({cave,forest,plains,village,placements,gameplayV03
   return navigation;
 }
 
-export function createWorld(engine, {village=false,forest=false,cave=false,plains=false,gameplayV03=false,warrior=village||forest||cave||plains,touchDevice=matchMedia('(pointer:coarse)').matches,lowShadow=false}={}) {
+export function createWorld(engine, {village=false,forest=false,cave=false,plains=false,gameplayV03=false,warrior=village||forest||cave||plains,touchDevice=matchMedia('(pointer:coarse)').matches,lowShadow=false,deferNavigationWarm=false}={}) {
   installEffectSourceRelease();
   village=village||forest||cave||plains;
   setWorldCharacter(plains?'warrior-plains':cave?'warrior-v5':forest?'warrior-v4':village?'warrior-v3':'archer');
@@ -184,14 +184,17 @@ export function createWorld(engine, {village=false,forest=false,cave=false,plain
   world.gameplayV03=gameplayV03;
   installSettlementLayout(world);
   world.navigation=mapNavigation(world);
+  const characterName=plains?'warrior-plains':cave?'warrior-v5':forest?'warrior-v4':village?'warrior-v3':'archer';
+  const navWarmOptions={radii:mapId==='great-plains'?[.34,.7,1.7]:[.34,.7],limits:enemyWarmLimits(),character:characterName};
+  world.warmNavigation=(signal)=>warmMapNavigationAsync(engine,world.navigation,mapId,ENEMY_ARENA_RADIUS,{...navWarmOptions,signal});
   // Warm the route grids with the final collision footprints before play.
-  warmMapNavigation(engine,world.navigation,mapId,ENEMY_ARENA_RADIUS,{radii:mapId==='great-plains'?[.34,.7,1.7]:[.34,.7],limits:enemyWarmLimits()});
+  if(!deferNavigationWarm)warmMapNavigation(engine,world.navigation,mapId,ENEMY_ARENA_RADIUS,navWarmOptions);
   world.setMotesVisible(!cave);configureCaveAtmosphere(world);configureCaveFog(world);configurePlainsDecor(world);return world;
 }
 
 // Called after the old streamed environment has drained and released its GPU
 // resources. Keep the same scene, canvas, camera, player and terrain identity.
-export function replaceWorldMap(world,character){
+export function replaceWorldMap(world,character,{deferNavigationWarm=false}={}){
   if(!world.village||!['warrior-v3','warrior-plains','warrior-v4','warrior-v5'].includes(character))throw new Error('Unsupported map transition');
   const forest=character==='warrior-v4',cave=character==='warrior-v5',plains=character==='warrior-plains';setWorldCharacter(character);
   world.caveFog?.dispose();world.caveFog=null;
@@ -206,7 +209,9 @@ export function replaceWorldMap(world,character){
   configureOutdoorVista(world,{village:true,plains,villageNotch:!forest&&!cave&&!plains});
   world.setMotesVisible(!cave);
   world.navigation=mapNavigation(world);
-  warmMapNavigation(world.scene.getEngine(),world.navigation,mapId,ENEMY_ARENA_RADIUS,{radii:mapId==='great-plains'?[.34,.7,1.7]:[.34,.7],limits:enemyWarmLimits()});
+  const navWarmOptions={radii:mapId==='great-plains'?[.34,.7,1.7]:[.34,.7],limits:enemyWarmLimits(),character};
+  world.warmNavigation=(signal)=>warmMapNavigationAsync(world.scene.getEngine(),world.navigation,mapId,ENEMY_ARENA_RADIUS,{...navWarmOptions,signal});
+  if(!deferNavigationWarm)warmMapNavigation(world.scene.getEngine(),world.navigation,mapId,ENEMY_ARENA_RADIUS,navWarmOptions);
   world.ground=createTerrainGround(world.scene,world.terrain,{borderExtension:plains?PLAINS_GROUND_BORDER:SCENERY_VIEW_DISTANCE,borderHeight:!plains&&!forest&&!cave?villageOutskirtsSkirtHeight:null});
   world.floorMaterial=new StandardMaterial('forest-floor-material',world.scene);
   world.floorMaterial.specularColor=Color3.Black();world.ground.material=world.floorMaterial;

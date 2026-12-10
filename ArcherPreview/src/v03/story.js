@@ -928,7 +928,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   const visual=createVisual(scene,npc.visual,{id:npc.id,requireModel:!!openingSignal&&npc.id==='driver'}),spot=findFreeSpot(world.navigation,npc);
   visual.place(spot.x,world.terrain?.heightAt?.(spot.x,spot.z)??0,spot.z,npc.yaw??0);
   // Village folk stroll around their spot and return near home when they drift; the driver stays by his wagon.
-  if(!npc.clue&&npc.roam!==false&&npc.id!=='driver')visual.roam?.({radius:npc.roam??3.2,free:(x,z)=>{try{return world.navigation?.free?.({x,z},.4)??true;}catch{return true;}},heightAt:(x,z)=>world.terrain?.heightAt?.(x,z)??0,player:()=>api.getPlayer?.()?.position??null});
+  if(!npc.clue&&npc.roam!==false&&npc.id!=='driver')visual.roam?.({radius:npc.roam??3.2,free:(x,z)=>{for(const other of cast){if(other.npc.id===npc.id||other.npc.clue===true)continue;const ox=other.x-x,oz=other.z-z;if(ox*ox+oz*oz<4)return false;}try{return world.navigation?.free?.({x,z},.4)??true;}catch{return true;}},heightAt:(x,z)=>world.terrain?.heightAt?.(x,z)??0,player:()=>api.getPlayer?.()?.position??null});
   const member={npc,visual,x:spot.x,z:spot.z};cast.push(member);return member;
  }
  function walkIn(member,world){
@@ -2640,14 +2640,33 @@ const NOD=1.6,SNORES=Object.freeze([0,1].map(nod=>SCENE.sleepShot+(nod+.3)*NOD))
    if(elenaFight.cutActive){updateBubble(dt);updateGuide(dt,null);return;}
    // Strolling actors: talk range and markers follow where they stand now.
    for(const member of cast){const at=member.visual.position;if(at){member.x=at.x;member.z=at.z;}if(member.walkingIn)walkingIn(member,dt);}
-   const player=api.getPlayer()?.position;
+   const playerActor=api.getPlayer?.()??null,player=playerActor?.position;
    if(wagonDown())poseWagonForStory();horseMotion(dt);wagonCollision(scene.active?null:wagonDown()||lift.active?'down':'up');
    driverMotion();
-   caveGate.update(dt,{mapId,player:api.getPlayer?.()?.position??null,cleared:!content.QUESTS.some(quest=>quest.id===ELENA_FIGHT.quest)||log.isDone(ELENA_FIGHT.quest),free:!talking&&!dialogue.open&&!lift.active});
+   caveGate.update(dt,{mapId,player:player??null,cleared:!content.QUESTS.some(quest=>quest.id===ELENA_FIGHT.quest)||log.isDone(ELENA_FIGHT.quest),free:!talking&&!dialogue.open&&!lift.active});
    const lifted=updateLift(dt,player);shaftMotion();if(lifted)return;
    if(player&&!talking&&!dialogue.open&&!lift.active){
-    let best=null,bestSq=TALK_RANGE_SQ;
-    for(const member of cast){if(member===fallen.member)continue;const dx=member.x-player.x,dz=member.z-player.z,sq=dx*dx+dz*dz;if(sq<bestSq){best=member;bestSq=sq;}}
+    let best=null,bestSq=TALK_RANGE_SQ,inRange=0;
+    for(const member of cast){if(member===fallen.member)continue;const dx=member.x-player.x,dz=member.z-player.z,sq=dx*dx+dz*dz;if(sq<TALK_RANGE_SQ){inRange++;if(sq<bestSq){best=member;bestSq=sq;}}}
+    // When two NPCs stand inside TALK_RANGE (e.g. Halifa and Valtan, 2.5 m apart), prefer the one
+    // the player/camera is actually facing so standing in front of one never talks to the one behind.
+    if(inRange>1){
+     let fx=0,fz=0,hasFacing=false;
+     const fp=api.world?.firstPerson;
+     if(fp?.active&&typeof fp.heading==='function'){const h=fp.heading();if(Number.isFinite(h)){fx=Math.sin(h);fz=Math.cos(h);hasFacing=true;}}
+     else if(Number.isFinite(playerActor?.rotation?.y)){const h=playerActor.rotation.y-(api.forwardYaw?.()??0);fx=Math.sin(h);fz=Math.cos(h);hasFacing=true;}
+     if(hasFacing){
+      let bestScore=Infinity;
+      for(const member of cast){
+       if(member===fallen.member)continue;
+       const dx=member.x-player.x,dz=member.z-player.z,sq=dx*dx+dz*dz;
+       if(sq>=TALK_RANGE_SQ)continue;
+       const dist=Math.sqrt(sq),dot=dist>1e-4?(dx*fx+dz*fz)/dist:1;
+       const score=dist-dot*.85;
+       if(score<bestScore){bestScore=score;best=member;}
+      }
+     }
+    }
     near=best;
     // A quest target or clue in reach while foes are still fighting: say why nothing opens (2026-11-27
     // browser playtest: the cave trace looked dead while a shaman behind the hobgoblin was alive).

@@ -8,7 +8,7 @@ import {BossEncounter} from './boss-encounter.js';
 import {GoblinEncounter} from './goblin-encounter.js';
 import {ElenaEncounter} from './elena-encounter.js';
 import {MourningElenaEncounter} from './mourning-elena-encounter.js';
-import {BossModelLibrary,instantiateBossModel} from './boss-models.js';
+import {BossModelLibrary,instantiateBossModel,instantiateBossModelAsync} from './boss-models.js';
 import {createBossPreparation,bossPreparationCancelled} from './boss-preparation.js';
 import {prepareModelShaders} from './boss-shader-warmup.js';
 import {prepareNpcInteriorInk} from './character-interior-ink.js';
@@ -112,7 +112,11 @@ export function createActorEncounterFactory({world,battle,getPlayer=()=>battle.c
         // A library load settles in its last texture's KTX completion task: clone in a task of its own (boss-models.js).
         if(preparation?.incremental){await preparation.nextFrame();check();if(!entry.library.container)throw bossPreparationCancelled();}
         const clone=()=>{check();const asset=instantiateBossModel(entry.library.container,steps);ownedAssets.add(asset);return asset;};
-        const asset=preparation?await preparation.step('independent-actor-clone',clone):clone();
+        let asset;
+        if(preparation?.incremental){
+          asset=await instantiateBossModelAsync(entry.library.container,preparation,steps);
+          ownedAssets.add(asset);check();
+        }else asset=preparation?await preparation.step('independent-actor-clone',clone):clone();
         return {config,asset,modelTimings:{mode:'independent-clone',steps}};
       },
       onDefeat:event=>{

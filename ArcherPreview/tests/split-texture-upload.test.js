@@ -154,21 +154,26 @@ test('it is off unless the address asks for it, and the choice stays with the ta
   assert.equal(splitUploadPreference('',storage),null);
 });
 
-test('only a replacement for an already visible village material can spread its 4K ASTC upload',async()=>{
+test('only a replacement for an already visible village material can spread its 2K/4K ASTC upload',async()=>{
   const {engine,calls,options,frame}=rig();
   let map='village',covered=true,dispose;
   engine.onDisposeObservable={addOnce(fn){dispose=fn;return fn;},remove(){dispose=null;}};
   enableSplitTextureUpload(engine,{...options,accept:(data,item)=>villageArrivalUpload(map,covered,data,item),idleBytes:1<<20});
-  const full=texture(4096),replacement=internalTexture();
-  markSceneryPromotion(replacement);
+  const full=texture(4096),mid2k=texture(2048),replacement=internalTexture(),replacement2k=internalTexture();
+  markSceneryPromotion(replacement);markSceneryPromotion(replacement2k);
   assert.equal(splitTextureUpload(engine,full,replacement,{}),false);
   covered=false;map='great-plains';
   assert.equal(splitTextureUpload(engine,full,replacement,{}),false);
   map='village';
   assert.equal(splitTextureUpload(engine,full,internalTexture(),{}),false,'combat and initial assets');
   assert.equal(splitTextureUpload(engine,{...full,transcodedFormat:37492},replacement,{}),false,'ETC2');
-  assert.equal(splitTextureUpload(engine,texture(2048),replacement,{}),false);
+  assert.equal(splitTextureUpload(engine,texture(1024),replacement,{}),false);
   assert.equal(calls.length,0,'rejected candidates never probe the driver');
+  assert.equal(splitTextureUpload(engine,mid2k,replacement2k,{}),true,'2048 ASTC village promotion splits across frames');
+  const done2k=splitTextureUploadDone(engine,replacement2k);
+  for(let i=0;i<6;i++)frame();
+  assert.equal(await done2k,true);
+  calls.length=0;
   assert.equal(splitTextureUpload(engine,full,replacement,{}),true);
   const done=splitTextureUploadDone(engine,replacement);
   for(let i=0;i<21;i++){
