@@ -394,7 +394,7 @@ export function createDriverLiftController({
   return true;
  }
 
- function stepLiftPhysics(dt) {
+ function stepLiftPhysics(dt, playerNear = true) {
   if (!lift.active) {
    if (lift.weight > 0) { lift.weight = Math.max(0, lift.weight - dt * 5); if (lift.weight === 0) stopPushPose(); }
    if (lift.cheerMember) {
@@ -412,8 +412,8 @@ export function createDriverLiftController({
   }
   if (lift.caption > 0) { lift.caption -= dt; if (lift.caption <= 0) { hud.setCaption(null); clearBubble(); } }
   const placed = driverPlaced();
-  if (placed && !lift.cued) { lift.cued = true; driverSays('lift.ready'); lift.caption = 0; lift.callIn = 1.6; }
-  if (placed && lift.cued && lift.count < LIFT_PUSHES && lift.time >= HEAVE_SECONDS && lift.called !== lift.count) {
+  if (placed && playerNear && !lift.cued) { lift.cued = true; driverSays('lift.ready'); lift.caption = 0; lift.callIn = 1.6; }
+  if (placed && lift.cued && lift.count < LIFT_PUSHES && lift.time >= HEAVE_SECONDS && lift.called !== lift.count && (lift.count > 0 || playerNear)) {
    lift.callIn -= dt;
    if (lift.callIn <= 0) { lift.called = lift.count; driverSays(COUNT_KEYS[lift.count]); lift.caption = 0; }
   }

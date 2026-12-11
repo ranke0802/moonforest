@@ -265,7 +265,8 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
   }
   // Hit in the saddle: the horse goes down with the rider (who is knocked down, boss-encounter.js hitPlayer)
   // and stays down until the fight is over. Hit while getting on or off: the horse goes, as before.
-  function playerDamaged() {
+  function playerDamaged(options) {
+    if(options?.dot)return;
     if(!horse||travellingTo||phase==='departing'||phase==='falling'||phase==='downed'||phase==='rising')return;
     if(phase==='mounted'&&active){throwRider(true);return;}
     leave();
@@ -314,8 +315,9 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
   // Back on where it got up: the rider is seated on a horse standing in its place and facing.
   function remount(){
     const actor=player(),spot={x:downedAt.x,y:downedAt.y,z:downedAt.z};
+    const away=actor?Math.hypot(actor.position.x-downedAt.x,actor.position.z-downedAt.z):Infinity;
     leave();
-    if(!actor||!riderAlive())return;
+    if(!actor||!riderAlive()||away>DOWNED_REACH+1.5)return;
     actor.rotation.y=downedYaw;
     void mount(true,()=>spot);
   }

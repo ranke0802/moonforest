@@ -627,7 +627,7 @@ test('0.3 entry and runtime hooks are wired',()=>{
 test('quest log: defeat counts, multi-target talks in any order, reach, persistence',async()=>{
  const {createQuestLog}=await import('../src/v03/quests.js'),{QUESTS,DIALOGUES,NPCS}=await import('../src/v03/data/chapter1.js');
  const store=memory(),log=createQuestLog({quests:QUESTS,storage:store});log.reset();
- assert.equal(log.objective(),'늑대를 물리치기 (0/1)');
+ assert.equal(log.objective(),'늑대 처치 (0/1)');
  assert.equal(log.notify({type:'talk',npc:'driver'}).changed,false);
  assert.equal(log.notify({type:'defeat',kind:'gray-wolf'}).stepDone,true,'the first fight counts whatever was defeated');assert.equal(log.step().id,'wagon');
  const counted=createQuestLog({quests:[{id:'T',title:'t',steps:[{id:'a',text:'잡기',type:'defeat',kind:'wolf',count:3}]}],storage:memory()});counted.reset();
@@ -646,9 +646,9 @@ test('quest log: defeat counts, multi-target talks in any order, reach, persiste
  // 1127-chapter: two wolves and a fox (quota). A boar does not count, nor a third wolf.
  assert.equal(log.notify({type:'defeat',kind:'boar',map:'great-plains'}).changed,false,'a boar is not in the hunt');
  for(let i=0;i<3;i++)log.notify({type:'defeat',kind:'gray-wolf',map:'great-plains'});
- assert.equal(log.objective(),'대평원의 늑대 둘과 여우 하나 쫓아내기 (2/3)','the third wolf does not count');
+ assert.equal(log.objective(),'늑대 2 · 여우 1 처치 (2/3)','the third wolf does not count');
  log.notify({type:'defeat',kind:'fox',map:'great-plains'});
- assert.equal(log.objective(),'촌장에게 알리기');assert.equal(log.notify({type:'talk',npc:'chief'}).questDone,'M03');
+ assert.equal(log.objective(),'촌장에게 보고');assert.equal(log.notify({type:'talk',npc:'chief'}).questDone,'M03');
  assert.equal(log.notify({type:'talk',npc:'youth'}).changed,false,'the father sends you to Jeffrey');assert.equal(log.notify({type:'talk',npc:'foster-father'}).stepDone,true);
  assert.equal(log.dialogueFor('youth'),'jeffrey-bear');assert.equal(log.notify({type:'talk',npc:'youth'}).stepDone,true);
  assert.equal(log.notify({type:'defeat',kind:'gray-wolf',map:'great-plains'}).changed,false,'only the bear counts for M04');
@@ -659,7 +659,7 @@ test('quest log: defeat counts, multi-target talks in any order, reach, persiste
  // 2026-12-04: the poison and the sword are read from the bag (dropped by goblins), the armour with the cave trace.
  assert.equal(log.notify({type:'talk',npc:'clue-armor'}).changed,false,'the armour is not read in this step');
  assert.equal(log.notify({type:'talk',npc:'clue-poison'}).stepDone,false);
- assert.equal(log.objective(),'고블린이 떨어뜨린 물건 주워 살피기 (1/2)');assert.equal(log.notify({type:'talk',npc:'clue-poison'}).changed,false,'no double count');
+ assert.equal(log.objective(),'고블린 유류품 살피기 (1/2)');assert.equal(log.notify({type:'talk',npc:'clue-poison'}).changed,false,'no double count');
  assert.equal(log.notify({type:'talk',npc:'clue-sword'}).stepDone,true);
  assert.equal(log.notify({type:'defeat',kind:'goblin',map:'monster-forest'}).changed,false,'only the hobgoblin counts');assert.equal(log.notify({type:'defeat',kind:'hobgoblin-boss',map:'monster-forest'}).stepDone,true);
  assert.equal(log.notify({type:'talk',npc:'clue-cave'}).stepDone,false);assert.equal(log.notify({type:'talk',npc:'clue-armor'}).stepDone,true);assert.equal(log.notify({type:'talk',npc:'youth'}).questDone,'M07');
@@ -720,7 +720,7 @@ test('story: first fight coaching, driver talk, village cast, rest effect and sa
  h.battle.combat.hp=500;
  const hud=sel=>h.document.querySelector(sel),key=code=>h.document.dispatchEvent(Object.assign(new h.window.Event('keydown',{bubbles:true,cancelable:true}),{code}));
  h.shell.update(.016);
- assert.equal(hud('.v03-quest-title').textContent,'늑대와 마차');assert.equal(hud('.v03-quest-objective').textContent,'늑대를 물리치기 (0/1)');
+ assert.equal(hud('.v03-quest-title').textContent,'늑대와 마차');assert.equal(hud('.v03-quest-objective').textContent,'늑대 처치 (0/1)');
  assert.deepEqual(h.made.map(v=>v.id),['driver']);assert.ok(h.made[0].placed.y>=2.44-1e-9&&h.made[0].placed.y<=2.44+.0141,'the driver sits on the wagon bench, feet on the footboard (WAGON_SEAT, 2026-12-02), bouncing at most 1.4 cm while it rolls (2026-12-03)');
  // The ambush scene plays first: no control, the wolf is held, captions run.
  assert.equal(h.shell.story.sceneActive,true);assert.equal(h.shell.allows('move'),false);assert.equal(h.shell.allows('attack'),false);
@@ -800,7 +800,7 @@ test('story: first fight coaching, driver talk, village cast, rest effect and sa
  // 2026-11-27 R2: a calm tip steps back while a fight is on (a boss bar comes first) and comes back whole after it.
  assert.equal(hud('.v03-tip-title').textContent,'대화');h.battle.combatCount=1;h.shell.update(.016);assert.equal(hud('.v03-tip').hidden,true,'the calm tip yields to the fight');
  h.battle.combatCount=0;h.shell.update(.016);assert.equal(hud('.v03-tip').hidden,false);assert.equal(hud('.v03-tip-title').textContent,'대화');
- assert.equal(hud('.v03-quest-objective').textContent,'마부를 도와 마차 세우기');assert.equal(hud('.v03-prompt').getAttribute('aria-label'),'마부 · 군타와 이야기하기');assert.equal(hud('.v03-prompt-key').textContent,'E');assert.equal(hud('.v03-prompt-name').textContent,'마부 · 군타');assert.equal(hud('.v03-prompt-action').textContent,'이야기하기');assert.equal(hud('.v03-prompt-mark').hidden,true,'no ? or ! after the button: the mark over his head says it');
+ assert.equal(hud('.v03-quest-objective').textContent,'마차 세우기');assert.equal(hud('.v03-prompt').getAttribute('aria-label'),'마부 · 군타와 이야기하기');assert.equal(hud('.v03-prompt-key').textContent,'E');assert.equal(hud('.v03-prompt-name').textContent,'마부 · 군타');assert.equal(hud('.v03-prompt-action').textContent,'이야기하기');assert.equal(hud('.v03-prompt-mark').hidden,true,'no ? or ! after the button: the mark over his head says it');
  assert.ok(h.shell.inspect().story.tips.includes('guide'),'the guide light appears after the fight, and its card with it');
  const potionKey=[];h.window.addEventListener('keydown',()=>potionKey.push('game'));
  key('KeyE');await settle();assert.deepEqual(potionKey,[],'E near an NPC talks and never reaches the potion key');assert.equal(h.shell.blocksGame,false,'the world keeps moving while talking');assert.equal(h.log.at(-1),'suspend:true','input is held instead');
@@ -816,7 +816,7 @@ test('story: first fight coaching, driver talk, village cast, rest effect and sa
   if(i===2){assert.equal(next.textContent,'닫기');assert.equal(hud('.v03-dialogue-hint').textContent,'E 닫기');}
   key('KeyE');await settle(2);
  }await settle();
- assert.equal(hud('.v03-dialogue').hidden,true);assert.equal(hud('.v03-quest-objective').textContent,'마부를 도와 마차 세우기','the step completes when the wagon stands');
+ assert.equal(hud('.v03-dialogue').hidden,true);assert.equal(hud('.v03-quest-objective').textContent,'마차 세우기','the step completes when the wagon stands');
  const spot=h.shell.inspect().story.lift;assert.ok(spot,'the wagon waits for a push');
  key('KeyE');await settle();assert.equal(h.shell.inspect().story.lift.count,0,'pushing needs the warrior at the wagon');
  h.player.position={x:spot.x,z:spot.z};h.shell.update(.016);assert.match(hud('.v03-prompt').getAttribute('aria-label'),/마부를 기다리는 중/,'until the driver calls');
@@ -828,7 +828,7 @@ test('story: first fight coaching, driver talk, village cast, rest effect and sa
  assert.equal(hud('.v03-dialogue').hidden,false,'the thanks start by themselves once it stands');
  for(let i=0;i<DIALOGUES['driver-thanks'].length;i++){key('KeyE');await settle(2);}await settle();
  assert.equal(hud('.v03-dialogue').hidden,true,'E closes the conversation');
- assert.equal(h.shell.blocksGame,false);assert.equal(hud('.v03-quest-objective').textContent,'길을 따라 몬트하임 마을로 가기');assert.equal(h.log.at(-1),'suspend:false');
+ assert.equal(h.shell.blocksGame,false);assert.equal(hud('.v03-quest-objective').textContent,'몬트하임 마을로 이동');assert.equal(h.log.at(-1),'suspend:false');
  // Walking away: the light follows the navigation path toward the village gate, ahead of the player.
  h.player.position={x:-66,z:-24};for(let i=0;i<300;i++)h.shell.update(.016);
  assert.equal(h.shell.inspect().story.guide,'exit:village');assert.ok(Math.hypot(h.guide.shown.x+66,h.guide.shown.z+24)>4,'the light is ahead of the player');
@@ -848,7 +848,7 @@ test('story: first fight coaching, driver talk, village cast, rest effect and sa
  h.player.position={x:-2.6,z:55};h.shell.update(.016);assert.match(hud('.v03-prompt').getAttribute('aria-label'),/제프리/);
  key('KeyE');await settle();
  for(let i=0;i<DIALOGUES['youth-greet'].length+DIALOGUES['jeffrey-gate'].length;i++){key('KeyE');await settle(2);}await settle();
- h.shell.update(.016);assert.equal(hud('.v03-dialogue').hidden,true);assert.equal(hud('.v03-quest-objective').textContent,'밀로나와 이야기하기');
+ h.shell.update(.016);assert.equal(hud('.v03-dialogue').hidden,true);assert.equal(hud('.v03-quest-objective').textContent,'밀로나와 대화');
  assert.deepEqual(h.marks.at(-1),[{x:-3.4,z:10.6,glyph:'?'}],'then the innkeeper carries the ? on the minimap');
  h.player.position={x:-3.4,z:10.6};h.shell.update(.016);assert.equal(hud('.v03-prompt').getAttribute('aria-label'),'여관주인 · 밀로나와 이야기하기');assert.equal(hud('.v03-prompt-mark').hidden,true);assert.equal(h.document.documentElement.dataset.v03Cursor,'talk','the cursor offers a conversation');hud('.v03-prompt').dispatchEvent(new h.window.Event('click',{bubbles:true,cancelable:true}));await settle();
  // The first meeting: her reunion runs straight into the waiting quest line in one window, no menu
@@ -863,7 +863,7 @@ test('story: first fight coaching, driver talk, village cast, rest effect and sa
   await armed();
   const restChoice=[...h.document.querySelectorAll('.v03-dialogue-choice')].find(button=>button.textContent==='숙박');
   assert.ok(restChoice);restChoice.click();await settle();
- assert.ok(h.log.includes('rest'));assert.ok(h.shell.inspect().story.tips.includes('rest'));assert.equal(hud('.v03-quest-title').textContent,'발탄');assert.equal(hud('.v03-quest-objective').textContent,'발탄 찾아뵙기');
+ assert.ok(h.log.includes('rest'));assert.ok(h.shell.inspect().story.tips.includes('rest'));assert.equal(hud('.v03-quest-title').textContent,'발탄');assert.equal(hud('.v03-quest-objective').textContent,'발탄과 대화');
  assert.ok(h.log.includes('gold:v03-quest-M00:30'),'M00 pays its gold reward once');assert.equal(h.log.filter(x=>x.startsWith('gold:v03-quest-M00')).length,1);
  // A later document resumes the same quest step.
  const again=harness({local:h.local,session:(()=>{const s=memory();createSaveSession({local:h.local,session:s,edition:E}).request(1,'load');return s;})()});
@@ -963,10 +963,10 @@ test('errands: a first greeting once, an errand offered after its main quest, th
  assert.deepEqual(await talk('herbalist',offer.length),offer.map(line=>line.text));
  assert.ok(h.log.includes('grant:moon-herb:2'));assert.notEqual(errandPage(),null);assert.equal(hud('.v03-quest-pager').hidden,false);assert.equal(hud('.v03-quest-count').textContent,'선택 의뢰 1');
  assert.equal(h.shell.story.questPage,null,'taking an errand keeps the main page shown');
- assert.equal(hud('.v03-errand-title').textContent,'물약 한 병');assert.equal(hud('.v03-errand-step').textContent,'제나에게서 회복약 한 병 조제하기');
+ assert.equal(hud('.v03-errand-title').textContent,'물약 한 병');assert.equal(hud('.v03-errand-step').textContent,'회복약 1병 조제');
  assert.equal(hud('.v03-quest-title').textContent,'마을의 부탁','the main line stays on top');
- townEvent({type:'town',action:'repair',item:'oathblade'});h.shell.update(.016);assert.equal(hud('.v03-errand-step').textContent,'제나에게서 회복약 한 병 조제하기');
- townEvent({type:'town',action:'craft',item:'potion'});h.shell.update(.016);assert.equal(hud('.v03-errand-step').textContent,'제나에게 알리기');
+ townEvent({type:'town',action:'repair',item:'oathblade'});h.shell.update(.016);assert.equal(hud('.v03-errand-step').textContent,'회복약 1병 조제');
+ townEvent({type:'town',action:'craft',item:'potion'});h.shell.update(.016);assert.equal(hud('.v03-errand-step').textContent,'제나에게 보고');
  assert.equal(glyphAt(h,'herbalist'),'!');
  assert.deepEqual(await talk('herbalist',3),DIALOGUES['herbalist-errand-done'].map(line=>line.text));
  assert.ok(h.log.includes('gold:v03-errand-S02:10'));assert.ok(h.log.includes('potions:1'));assert.equal(errandPage(),null);assert.equal(hud('.v03-quest-pager').hidden,true);

@@ -167,14 +167,14 @@ export function createCombatFeel({camera=()=>null,controller=()=>null,battle=()=
    if(kind==='evade'){openCounter();return;}
    if(kind!=='enemy'||!foe?.brain||typeof damage!=='number')return;
    const c=controller(),action=c?.action,state=c?.state,heavy=heavyFlag||state==='judgment';
-   const skill=!!action?.greatAttack,killed=!(foe.brain.hp>0);
+   const skill=!!action?.greatAttack,killed=!(foe.brain.hp>0),isShieldPush=state==='shieldPush';
    stats.hits++;
-   const parryRiposte=parryCounterLeft>0&&parryCounterHits<PARRY_COUNTER.hits;
+   const parryRiposte=!isShieldPush&&parryCounterLeft>0&&parryCounterHits<PARRY_COUNTER.hits;
    if(parryRiposte){parryCounterHits++;stats.parryRipostes++;onFlash(text('combat.counter'));}
-   const counter=!parryRiposte&&counterLeft>0&&counterHits<COUNTER.hits;
+   const counter=!isShieldPush&&!parryRiposte&&counterLeft>0&&counterHits<COUNTER.hits;
    if(counter){counterHits++;stats.counterHits++;if(!counterShown){counterShown=true;onFlash(text('combat.counter'));}}
    if(heavy){stats.heavy++;light=0;}
-   else if(++light>=LIGHT_STREAK&&!streakSent&&lessonsOpen()){streakSent=true;onTip('light-streak');}
+   else if(!isShieldPush&&++light>=LIGHT_STREAK&&!streakSent&&lessonsOpen()){streakSent=true;onTip('light-streak');}
    // Heavy bursts and Starfall land several contacts in one action: stop once per action.
    const id=action?.id??null,first=id===null||id!==stopAction;stopAction=id;
    startTremor(foe,heavy||parryRiposte||killed?.028:.018,heavy||parryRiposte||killed?.11:.08);
@@ -208,13 +208,15 @@ export function createCombatFeel({camera=()=>null,controller=()=>null,battle=()=
   wave(foe,first=true){
    if(disposed||!foe?.brain)return;
    stats.hits++;stats.waves++;
-   startTremor(foe,.02,.08);
+   const parryRiposte=first&&parryCounterLeft>0&&parryCounterHits<PARRY_COUNTER.hits;
+   if(parryRiposte){parryCounterHits++;stats.parryRipostes++;onFlash(text('combat.counter'));}
+   startTremor(foe,parryRiposte?.026:.02,parryRiposte?.10:.08);
    if(!(foe.brain.hp>0)){
     stats.kills++;freeze(HIT_STOP.waveKill);kick(KICK.heavy,(stats.hits&1)?1:-1,.35);vibrate(16);
     onImpact('waveKill',foe);return;
    }
-   if(first){freeze(HIT_STOP.wave);kick(KICK.wave,(stats.waves&1)?.75:-.75,-.6);vibrate(16);}
-   onImpact('wave',foe);
+   if(first){freeze(parryRiposte?HIT_STOP.heavy:HIT_STOP.wave);kick(parryRiposte?KICK.heavy:KICK.wave,(stats.waves&1)?.75:-.75,-.6);vibrate(parryRiposte?22:16);}
+   onImpact(parryRiposte?'counter':'wave',foe);
   },
   update(dt){
    if(disposed||!(dt>0))return;

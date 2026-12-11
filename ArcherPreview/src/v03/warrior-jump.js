@@ -55,10 +55,10 @@ const clamp01=x=>x<0?0:x>1?1:x;
 export class PlungeImpact{
   constructor(){this.center={x:0,y:0,z:0};this.radius=JUMP.plungeRadius;this.strength=1;}
   place(x,y,z,strength){this.center.x=x;this.center.y=y;this.center.z=z;this.strength=strength;this.radius=JUMP.plungeRadius*(.8+.2*strength);}
-  contains(position,navigation){
+  contains(position,navigation,targetRadius=0){
     if(!position||Math.abs(position.y-this.center.y)>1.25)return false;
-    const dx=position.x-this.center.x,dz=position.z-this.center.z;
-    return dx*dx+dz*dz<=this.radius*this.radius&&(!navigation||navigation.segmentClear(this.center,position,0,true));
+    const dx=position.x-this.center.x,dz=position.z-this.center.z,r=this.radius+Math.max(0,Number(targetRadius)||0);
+    return dx*dx+dz*dz<=r*r&&(!navigation||navigation.segmentClear(this.center,position,0,true));
   }
 }
 

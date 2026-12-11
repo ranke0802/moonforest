@@ -1,5 +1,28 @@
 # 0.3 변경 기록
 
+## 2026-12-11 12시 16분 · 전 퀘스트 본문 5개국어 간소화 + 초심자 시각 4영역 전면 감사·즉시 폴리싱(그룹 A 32건) 선반영 & 종합 보고서 (Neon)
+- **전 퀘스트 본문 목표 문구 5개국어 간소화(`src/v03/data/chapter1.js`, `src/v03/data/chapter2.js`, `src/v03/locales/{en,ja,vi,zh}.js`)**:
+  - 1장 메인(`M00`~`M10`)·선택(`Q01`~`Q09`)·특수(`Q05`) 및 2장(`J01`~`J05`) 전체 목표 문구를 266px 컴팩트 퀘스트 창에 1줄 내외로 간결히 들어가도록 5개국어(한/영/일/베/중) 일괄 정리(갤러리 라벨 키워드 및 `v03-shell`/`v03-quest-pages`/`v03-forest-camps`/`v03-homecoming-flow`/`v03-i18n` 정합 유지).
+- **초심자 시각 4영역 전면 감사 & 즉시 폴리싱 32건 선반영 (사용자 검수 필요 8건은 그룹 B로 분리·보류)**:
+  - **온보딩·스토리·연출(A-01~A-09)**:
+    - 방패 훈련 `shieldPending` 구분(`story-coach-drill.js`), 조작 가이드 `guide.guard`/`저스트 가드` 반영·중복 `연속 공격` 정리·결투 보스명 `우두머리 · 늑대`/`그리즐리 베어` 통일(`boot.js`, `ko.js`, `duel-mode.js`).
+    - 도착 독백 뒤 지역명 지연 표시·미니맵 마커 활성 퀘스트 동기화·마차 접근(`nearLift`) 뒤 구령·보상 선택 `Escape` 자동 확정 차단(`escapeCloses:false`)·여관 휴식 팁 정상 트리거·`clues` 팁 단계 정합·팁/특수 배너 CSS `animationDuration` 동기화·타이틀 슬롯 삭제/복원 직후 `이어하기` 갱신·`quest-pages` 초기 점 도색(`story.js`, `story-driver-lift.js`, `dialogue.js`, `play-hud.js`, `reward-hud.js`, `quest-pages.js`).
+  - **전투·텔레그래프·보스·승마(A-10~A-17)**:
+    - 0.3 늑대 덮치기(`pin`) 범위 정합화·돌진 원거리 공중 패링 차단·근접 선딜 미래 위치 예측 0·원거리 투사체 텔레그래프 `0~0.55`/`0.55~1.0` 연속 매핑·다단 타격 개별 `lockKey`/진행률/`heavy` 색상·홉고블린 홀드 보정·구울 `lunge` 스텝 구간 한정(`boss-encounter.js`, `wolf-v02-telegraph.js`, `attack-telegraph-fx.js`, `attack-tells.js`).
+    - 그리즐리 베어 0.3 `RECT_BOSS_STATES` 우선 분기 및 근접 선딜 이동 정지, 짧은 `F` 탭 저스트 가드 시 강제 `shieldPush` 차단·`shieldPush` 반격 창 소비 차단·검기 `wave()` 1회 소비(`warrior-v2.js`, `combat-feel.js`).
+    - 엘레나 2페이즈 `ringDue` 비즉사 `상실의 고리` 복구·1페이즈 `mage_soell_cast_5` 시전 3.4초 캡·8연발 데스레이 모션 루프 & 근접 사각 보정(`elena-spec.js`, `elena-encounter.js`).
+    - `attackTurn` `attackPermit` 분리·돌진 준비 선점·18m 해제, 대형 보스(`radius>0.75m`) 별내림·낙하 강타 초과 반경 원-원 판정(`great-attack.js`, `warrior-jump.js`), 승마 독 틱(`{dot:true}`) 낙마 제외·기상 강제 텔레포트 제거·`isRamBoss` `profile?.boss` 반영(`chapter-enemy-encounter.js`, `riding-horse.js`, `riding-charge.js`).
+  - **UI/UX·모바일·다국어(A-18~A-24)**:
+    - 장비 빠른 교체 `char.swap`(5개국어) 분리 & `[data-quality=excellent]` 빨간 테두리 복구, 열린 설정 섹션 `overflow:visible`·HUD 편집기 `.v03-quest` 폴백·설정/가이드 Safe-Area/`--v03-ui` 보정, 가방 `.mf-menu-bag` 스크롤 복원·액션 버튼 8px 간격·가로 필터/빈 가방 보호, 연금술 844×390 가로 젓기 2열 컴팩트·44px 슬롯·모바일 `(Space)` 숨김(5개국어), 스킬 트리 미사용 4열 제거(`SKILL_COLUMNS=3`), `#jump-button` Safe-Area & 미니맵↔물약 여백, 베트남어 `Chiến binh` 교정·약제사 호칭 통일·HUD 편집기/성능 진단 모달 5개국어 번역 연결.
+  - **엔진·GPU/JS 메모리·길찾기·PWA·오디오·세이브(A-25~A-32)**:
+    - `boss-battle.js` `mourningWarmJob` `finally`/`hide` 즉시 해제로 엘레나(~49 MiB) 동굴 퇴장 해제 복구, PC `renderEvenInBackground` & `AdaptivePerformance` 비포커스 제외·`pumpTick` `beginFrame/endFrame`·워커/BlobURL 정리(`frame-loop.js`, `main.js`).
+    - `village-ground-layout.js` 공유로 Web Worker 길찾기 마을 출구 도로 규칙 동기화 + 15초 타임아웃/`messageerror` 폴백, SW `r3` `.wav` 편입·`activate` 정리 & stale-build 자동 복구 캐시 우회(`resource-cache-0.3-r3.js`, `boot.js`).
+    - PC 백그라운드 오디오 `pulse()`·복귀 `beat()` 즉시 갱신·신곡 요청 시 구 곡 다운로드 선점 취소(`audio-liveness.js`, `game-audio.js`, `audio-beds.js`), `map-container.js` 클로저 누수 해제 및 `AbortSignal` 보강, `wipeSlot` 고아 백업 삭제·`QuotaExceededError` 알림·`touch→backup` 순서·iOS `visibilitychange` 백업(`save-slots.js`, `boot.js`), iOS Standalone PWA 입력 중 뷰포트 루프 차단 & `restoring` RAF 정리(`game-viewport.js`).
+- **신규 회귀 테스트 & 종합 보고서**:
+  - `tests/v03-fresh-eyes-polish.test.js` 신설 및 `scripts/ci-test-manifest.mjs` `playable` 편입(총 **189개 CI 스위트**).
+  - 종합 폴리싱 보고서(`Docs/Reports/2026-12-11/MOONFOREST_0.3_종합_초심자시각_폴리싱_보고서.html`) 작성(완료 32+1건 / 검수 요청 B-1~B-8 체크리스트).
+- **검증**: `npm run test:ci` 전체 **189개 스위트(1,317 PASS / 0 FAIL / 7 skipped)** + 0.3 프로덕션 빌드·스테이징 통과. (실기기 iPhone 14 Pro / Galaxy S23 / PC 체감·FPS·화면은 배포본 검수 대상.)
+
 ## 2026-12-11 11시 35분 · 퀘스트 창 컴팩트 리디자인 (폭·높이 축소, `안내 중`, 우측 하단 퀘스트별 컬러 점, 우측 상단 `<`/`>` 버튼·블럭처리) (Neon)
 - **퀘스트 창 크기 컴팩트화 & 중앙 UI 침범 해소(`src/v03/v03.css`, `src/v03/quest-pages.js`)**:
   - `.v03-quest` 및 `.v03-quest.has-pages`의 폭을 `min(266px, calc(37vw / var(--v03-ui, 1)))`로 제한해 지역명 배너 등 중앙 UI 영역 침범을 방지하고, 별도 상단 페이저 줄을 없애 단일 퀘스트 창과 유사한 컴팩트한 상하 높이를 유지.

@@ -7,7 +7,7 @@ export class AudioBeds {
     this.owner=owner;this.definitions={music:{},ambience:{}};this.desired={music:null,ambience:null};
     this.current={music:null,ambience:null};this.cache=new Map();this.voices=new Set();this.failed=new Set();
     this.pending=null;this.disposed=false;this.ready=false;this.abort=null;this.retryAfter=0;
-    this.generation=0;this.fades={music:1.2,ambience:1.2};this.loadingChannel=null;this.extraMusic={};
+    this.generation=0;this.fades={music:1.2,ambience:1.2};this.loadingChannel=null;this.loadingKey=null;this.loadingSuperseded=false;this.extraMusic={};
   }
   configure(manifest,url){this.definitions={music:{...this.extraMusic,...(manifest.music??{})},ambience:manifest.ambience??{}};this.base=url;}
   // Scores an edition adds at run time (0.3's own music, GameAudio.addMusic): {name:{url,volume,loop:[start,end],decodedBytes}}.
@@ -26,6 +26,10 @@ export class AudioBeds {
     this.desired[channel]=key;
     this.fades[channel]=Number.isFinite(fade)?Math.max(0,Math.min(5,fade)):1.2;
     if(!key){for(const voice of [...this.voices])if(voice.channel===channel)this.end(voice,fade);}
+    if(key&&this.loadingChannel===channel&&this.loadingKey&&this.loadingKey!==key&&this.abort){
+      this.loadingSuperseded=true;
+      try{this.abort.abort();}catch{}
+    }
     this.sync();
   }
   end(voice,fade=0){
@@ -90,7 +94,7 @@ export class AudioBeds {
       const key=this.desired[channel],generation=this.generation,id=channel+':'+key,definition=this.definitions[channel][key];
       let buffer=this.cache.get(id);
       if(!buffer){
-        const controller=new AbortController();this.abort=controller;this.loadingChannel=channel;
+        const controller=new AbortController();this.abort=controller;this.loadingChannel=channel;this.loadingKey=key;this.loadingSuperseded=false;
         const timeout=setTimeout(()=>controller.abort(),20000);
         try{
           const estimate=definition.decodedBytes;
@@ -103,8 +107,12 @@ export class AudioBeds {
           if(controller.signal.aborted)throw new Error('Audio bed cancelled');
           if(!this.makeRoom(channel,key,decodedBedBytes(buffer)))throw new Error('Audio bed exceeds decoded budget');
           this.cache.set(id,buffer);
-        }catch{buffer=null;if(!this.disposed&&this.generation===generation){this.failed.add(id);this.retryAfter=(this.owner.now?.()??Date.now())+5000;this.owner.failed++;this.owner.onBedError?.(channel,key);}}
-        finally{clearTimeout(timeout);if(this.abort===controller){this.abort=null;this.loadingChannel=null;}}
+        }catch{
+          const superseded=this.abort===controller&&this.loadingSuperseded;
+          buffer=null;
+          if(!superseded&&!this.disposed&&this.generation===generation){this.failed.add(id);this.retryAfter=(this.owner.now?.()??Date.now())+5000;this.owner.failed++;this.owner.onBedError?.(channel,key);}
+        }
+        finally{clearTimeout(timeout);if(this.abort===controller){this.abort=null;this.loadingChannel=null;this.loadingKey=null;this.loadingSuperseded=false;}}
       }
       if(buffer&&this.canPlay&&this.desired[channel]===key)this.start(channel,key,buffer,definition);
     }

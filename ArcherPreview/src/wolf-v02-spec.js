@@ -401,6 +401,7 @@ export class WolfV02Brain extends WolfBrain{
    this.time=this.gait.runSourceStart+this.gaitClock%this.gait.runSourceDuration;
    return {events,speed:this.approachSpeed,retreat:false,stopDistance:this.sightBlocked||chosen.momentumRam?0:chosen.preferredDistance};
   }
+  if(this.attackPermit===false){this.beginStalk();return {events,speed:0};}
   this.planIndex++;if(this.attackSettings?.custom)this.customAttackIndex=(this.customAttackIndex??0)+1;this.startAction(chosen.id,{distance});
   if(chosen.momentumRam)return this.updateMomentumRam(dt);
   return {events,speed:0};

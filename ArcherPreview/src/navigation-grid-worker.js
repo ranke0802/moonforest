@@ -3,7 +3,8 @@
 // dependency and returns compact bitset + edge-mask typed arrays as transferables.
 import {linksOf} from './navigation.js';
 import {VillageNavigation} from './village-navigation.js';
-import {setWorldCharacter} from './world-limits.js';
+import {ARENA_RADIUS,setEnemyTravelRule,setWorldCharacter} from './world-limits.js';
+import {VILLAGE_EXIT_LIMIT,villageTravelLimit} from './village-ground-layout.js';
 
 function encodeGrid(nodes, radius, limit) {
   const step = limit > 12 ? .75 : .5;
@@ -20,9 +21,18 @@ function encodeGrid(nodes, radius, limit) {
 }
 
 globalThis.onmessage = event => {
-  const {id, character, obstacles, radii, limits, fastRouteGrids, sharedRouteGrids} = event.data || {};
+  const {id, character, obstacles, radii, limits, fastRouteGrids, sharedRouteGrids, villageExitCorridor} = event.data || {};
   try {
     if (character) setWorldCharacter(character);
+    if (villageExitCorridor) {
+      setEnemyTravelRule({
+        limit: (position, normal) => villageTravelLimit(position, normal + .5) - .5,
+        outside: (point, limit) => limit > ARENA_RADIUS && Math.hypot(point.x, point.z) > ARENA_RADIUS && villageTravelLimit(point, 0) === 0,
+        warmLimits: () => [VILLAGE_EXIT_LIMIT - .5],
+      });
+    } else {
+      setEnemyTravelRule(null);
+    }
     const nav = new VillageNavigation(obstacles || []);
     nav.fastRouteGrids = !!fastRouteGrids;
     nav.sharedRouteGrids = sharedRouteGrids !== false;

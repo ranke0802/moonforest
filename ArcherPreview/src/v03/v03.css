@@ -544,7 +544,7 @@ html[data-v03-cinema] .v03-caption{top:auto;bottom:max(10px,env(safe-area-inset-
 /* ----- Controls guide (settings → controls): one row per action, showing
    the touch wording on touch screens and the keys elsewhere. ----- */
 html[data-edition] #help-dialog>:not(#close-help):not(.v03-guide){display:none!important}
-html[data-edition] #help-dialog{scale:none;width:min(680px,calc(calc(100vw / var(--v03-ui,1)) - 28px));max-height:calc(calc(100dvh / var(--v03-ui,1)) - 16px);margin:auto;padding:14px 18px 16px;border:1px solid #ae925980;border-radius:6px;background:linear-gradient(180deg,#18241cf7,#101812f7);color:#e8dec0;box-shadow:0 18px 60px #000c;scrollbar-width:thin;scrollbar-color:#ae925980 transparent}
+html[data-edition] #help-dialog{scale:none;width:min(680px,calc(100vw / var(--v03-ui,1) - env(safe-area-inset-left) - env(safe-area-inset-right) - 28px));max-height:calc(100dvh / var(--v03-ui,1) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);margin:auto;padding:14px 18px 16px;border:1px solid #ae925980;border-radius:6px;background:linear-gradient(180deg,#18241cf7,#101812f7);color:#e8dec0;box-shadow:0 18px 60px #000c;scrollbar-width:thin;scrollbar-color:#ae925980 transparent}
 html[data-edition] #help-dialog::backdrop{background:#0009}
 html[data-edition] #help-dialog #close-help{top:8px;right:10px;width:44px;height:44px;color:#e8dec0;background:none;border:0;font-size:24px}
 .v03-guide-title{display:inline-block;margin:0 14px 10px 0;font-size:clamp(17px,2.8vmin,22px);letter-spacing:.14em;color:#f4ead0}
@@ -603,11 +603,12 @@ html[data-edition="moonforest-0.3"] #motion-speed-dialog :is(#motion-speed-descr
    the 0.3 font, 3/6 px radii and the one focus ring, the same at the title (no
    commercial frame yet) and in play. Generic selectors, so a group added later
    (accessibility.css) takes the same look; layout and markup are unchanged. ----- */
-html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings{border:1px solid var(--mf-line-mid);border-radius:var(--mf-radius-lg);background:var(--mf-panel);color:var(--mf-text-2);font-family:var(--v03-font);box-shadow:0 18px 60px #000c}
+html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings{border:1px solid var(--mf-line-mid);border-radius:var(--mf-radius-lg);background:var(--mf-panel);color:var(--mf-text-2);font-family:var(--v03-font);box-shadow:0 18px 60px #000c;width:min(680px,calc(100vw / var(--v03-ui,1) - env(safe-area-inset-left) - env(safe-area-inset-right) - 24px));max-height:calc(100dvh / var(--v03-ui,1) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 18px)}
 html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings::backdrop{background:#020a07a6;backdrop-filter:none}
 html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings>header{background:var(--mf-panel);border-bottom:1px solid var(--mf-line-soft);color:var(--mf-text-2)}
 html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings h2{color:var(--mf-gold-hi);font-weight:400}
 html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings .settings-section{border:1px solid var(--mf-line-soft);border-radius:var(--mf-radius);background:#ffffff06}
+html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings .settings-section[open]{overflow:visible}
 html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings summary{color:var(--mf-text-2)}
 html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings .settings-section>summary{background:none;border-bottom:0}
 html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings .settings-section[open]>summary{background:var(--mf-panel-raised);color:var(--mf-gold-hi);border-bottom:1px solid var(--mf-line-soft)}
@@ -1059,7 +1060,7 @@ html[data-v03-combat] .v03-quest-held{display:-webkit-box;-webkit-box-orient:ver
 /* 0.3 jump (2026-11-30): touch only, a small disc left of the dodge button; every other button keeps
    its place. PC jumps with Space (key hints). Press feedback is transform/opacity on the small face. */
 #app #jump-button{display:none}
-#app[data-raster-hud][data-hud-input=touch] .action-controls[data-character] #jump-button:not([hidden]){position:absolute;display:block;left:calc(79% - var(--hud-v1-small,64px) * 1.02);top:88.5%;right:auto;bottom:auto;width:calc(var(--hud-v1-small,64px) * .78);min-width:44px;aspect-ratio:1;height:auto;transform:translate(-50%,-50%)!important;padding:0;border:0;background:none;box-shadow:none;pointer-events:auto;color:var(--mf-disc-ink);touch-action:none}
+#app[data-raster-hud][data-hud-input=touch] .action-controls[data-character] #jump-button:not([hidden]){position:absolute;display:block;left:calc(79% - env(safe-area-inset-right) * .5 - var(--hud-v1-small,64px) * 1.02);top:calc(88.5% - env(safe-area-inset-bottom) * .4);right:auto;bottom:auto;width:calc(var(--hud-v1-small,64px) * .78);min-width:44px;aspect-ratio:1;height:auto;transform:translate(-50%,-50%)!important;padding:0;border:0;background:none;box-shadow:none;pointer-events:auto;color:var(--mf-disc-ink);touch-action:none}
 #app #jump-button .jump-face{position:absolute;inset:6%;display:grid;place-items:center;border-radius:50%;border:2px solid var(--mf-disc-rim);background:var(--mf-disc-face);opacity:var(--mf-touch-art)}
 #app #jump-button:active .jump-face{opacity:var(--mf-touch-art-press);transform:scale(var(--mf-press-scale))}
 #app #jump-button .jump-face svg{width:54%;height:auto;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}

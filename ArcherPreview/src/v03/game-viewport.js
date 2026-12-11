@@ -3,7 +3,7 @@
 if (document.documentElement.classList.contains('v03-viewport')) {
   const viewport = document.querySelector('meta[name="viewport"]');
   // The optional outer frame also serves the 0.4 demo, which keeps its own policy.
-  if (!viewport.content.includes('maximum-scale')) viewport.content += ', minimum-scale=1, maximum-scale=1';
+  if (viewport && !viewport.content.includes('maximum-scale')) viewport.content += ', minimum-scale=1, maximum-scale=1';
 
   const options = {capture: true, passive: false};
   const preventZoom = event => event.preventDefault();
@@ -29,7 +29,11 @@ if (document.documentElement.classList.contains('v03-viewport')) {
     const root = document.documentElement;
     root.classList.add('v03-ios-standalone');
     const PROBES = [0, 120, 350, 700];
-    let timers = [], restoring = 0;
+    let timers = [], restoring = 0, restoreContent = null;
+    const cancelRestore = () => {
+      if (restoring) { host.cancelAnimationFrame?.(restoring); restoring = 0; }
+      if (restoreContent !== null && viewport) { viewport.content = restoreContent; restoreContent = null; }
+    };
     const measure = () => {
       const view = host.visualViewport;
       return {offsetTop: view?.offsetTop ?? 0, pageTop: view?.pageTop ?? 0,
@@ -42,25 +46,27 @@ if (document.documentElement.classList.contains('v03-viewport')) {
     // 3. When the page was displaced, re-read the viewport tag (same values in
     //    another spelling) so WebKit rebuilds the hit-test geometry with it.
     const realign = force => {
+      const editing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '');
+      if (editing) return;
       const before = measure();
       if (before.scrollY || root.scrollTop || document.body?.scrollTop) {
         host.scrollTo(0, 0); root.scrollTop = 0; if (document.body) document.body.scrollTop = 0;
       }
       const sw = Number(host.screen?.width) || 0, sh = Number(host.screen?.height) || 0;
       const shortEdge = sw > 0 && sh > 0 ? Math.min(sw, sh) : 0;
-      const editing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '');
-      const shortLandscape = !editing && shortEdge > 0 && before.width > before.height && before.height > 0 && before.height < shortEdge - 20;
+      const shortLandscape = shortEdge > 0 && before.width > before.height && before.height > 0 && before.height < shortEdge - 20;
       const height = Math.round(before.height * 100) / 100;
       if (shortLandscape) {
         if ((host.innerHeight ?? 0) >= shortEdge - 4) root.style.setProperty('--v03-vh', Math.round(host.innerHeight * 100) / 100 + 'px');
         else root.style.removeProperty('--v03-vh');
       } else if (height > 0) root.style.setProperty('--v03-vh', height + 'px');
       const displaced = before.offsetTop !== 0 || before.pageTop !== 0 || before.scrollY !== 0 || shortLandscape;
-      if ((force || displaced) && !restoring && viewport.content.includes('maximum-scale=1')) {
+      if ((force || displaced) && !restoring && viewport && viewport.content.includes('maximum-scale=1')) {
         const content = viewport.content;
+        restoreContent = content;
         viewport.content = content.replace('maximum-scale=1', 'maximum-scale=1.0');
         void root.offsetHeight;
-        restoring = host.requestAnimationFrame(() => { restoring = 0; viewport.content = content; void root.offsetHeight; });
+        restoring = host.requestAnimationFrame(() => { restoring = 0; restoreContent = null; viewport.content = content; void root.offsetHeight; });
       }
       const after = measure();
       host.dispatchEvent(new host.CustomEvent('v03:viewport-realign', {detail: {before, after, forced: !!force, shortLandscape}}));
@@ -70,8 +76,10 @@ if (document.documentElement.classList.contains('v03-viewport')) {
       for (const id of timers) host.clearTimeout(id);
       timers = PROBES.map((delay, i) => host.setTimeout(() => realign(force && i === 0 || force && i === PROBES.length - 1), delay));
     };
-    const resume = () => { if (!document.hidden) schedule(true); };
+    const resume = () => { if (document.hidden) cancelRestore(); else schedule(true); };
     document.addEventListener('visibilitychange', resume);
+    document.addEventListener('focusout', () => schedule(true));
+    host.addEventListener('pagehide', cancelRestore);
     host.addEventListener('pageshow', resume);
     host.addEventListener('focus', resume);
     host.addEventListener('orientationchange', () => schedule(true));

@@ -322,6 +322,7 @@ export function mountAlchemyView({dialog, doc, win, economy, header, onBack, onC
 
  function renderStage(evalRes) {
   const stage = el('section', null, 'mf-alchemy-stage');
+  stage.dataset.phase = phase;
   const color = phase === 'stir' && activeRecipe
    ? activeRecipe.color
    : phase === 'result' && lastResult?.recipe
@@ -379,9 +380,10 @@ export function mountAlchemyView({dialog, doc, win, economy, header, onBack, onC
    progTrack.append(progFillEl);
    progWrap.append(el('small', t('alchemy.progressLabel')), progTrack);
 
-   const stirGuide = el('p', t('alchemy.stirHint'), 'mf-alchemy-clue');
+   const isTouch = !!doc.defaultView?.matchMedia?.('(pointer:coarse)')?.matches;
+   const stirGuide = el('p', t(isTouch ? 'alchemy.stirHintTouch' : 'alchemy.stirHint'), 'mf-alchemy-clue');
    const actions = el('div', null, 'mf-alchemy-actions');
-   const stirBtn = el('button', t('alchemy.stirBtn'), 'mf-shop-act mf-alchemy-stir-btn');
+   const stirBtn = el('button', t(isTouch ? 'alchemy.stirBtnTouch' : 'alchemy.stirBtn'), 'mf-shop-act mf-alchemy-stir-btn');
    stirBtn.type = 'button';
    stirBtn.onclick = doPulseStir;
    const cancelBtn = el('button', t('alchemy.cancelStir'));

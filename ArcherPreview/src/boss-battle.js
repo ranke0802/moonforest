@@ -177,22 +177,25 @@ export class BossBattle {
     return this.activateResident(player).catch(error=>{this.residentError=String(error.message??error);this.lastHit='광폭화 모델을 불러오지 못했습니다. 연결을 확인해 주세요.';this.onChange(this);console.error('[Elena transformation]',error);return false;});
   }
   preloadMourning({modelsOnly=false}={}){
-    if(this.mourningWarmRequested)return this.mourningWarmPending??Promise.resolve(this.mourningWarmJob?.status==='prepared');this.mourningWarmRequested=true;
-    const preparation=this.residentPreparation(this.residentRevision,{allowAnyMap:modelsOnly}),jobId=this.mourningWarmSerial=(this.mourningWarmSerial??0)+1,job={jobId,status:'loading',preparation};this.mourningWarmJob=job;
+    if(this.mourningWarmRequested)return this.mourningWarmPending??Promise.resolve(this.mourningWarmStatus==='prepared');this.mourningWarmRequested=true;
+    const preparation=this.residentPreparation(this.residentRevision,{allowAnyMap:modelsOnly}),jobId=this.mourningWarmSerial=(this.mourningWarmSerial??0)+1,job={jobId,status:'loading',preparation};this.mourningWarmJob=job;this.mourningWarmStatus='loading';
     this.onDiagnosticEvent({type:'prefetch-start',label:'광폭화 모델',jobId});
     const pending=preparation.wait(this.mourningModels.load()).then(async()=>{
       preparation.check();
       if(!modelsOnly&&typeof this.mourningModels.instantiate==='function'){
-        job.status='preparing';job.resident=this.residentForPhase(2);
+        job.status='preparing';this.mourningWarmStatus='preparing';job.resident=this.residentForPhase(2);
         await job.resident.prepareHidden({preparation});
       }
-      job.status='prepared';return true;
+      job.status='prepared';this.mourningWarmStatus='prepared';return true;
     }).catch(error=>{
-      if(error.name==='AbortError'){job.status='cancelled';return false;}
-      job.status='error';job.error=this.residentError=String(error.message??error);console.warn('[Elena preload]',error);return false;
+      if(error.name==='AbortError'){job.status='cancelled';this.mourningWarmStatus='cancelled';return false;}
+      job.status='error';this.mourningWarmStatus='error';job.error=this.residentError=String(error.message??error);console.warn('[Elena preload]',error);return false;
     }).finally(()=>{
       const stats=preparation.stats,preparationStats={yields:stats.yields,slices:stats.slices,maxSliceMs:stats.maxSliceMs,steps:stats.steps.map(({name,ms})=>({name,ms}))};
-      this.onDiagnosticEvent({type:'prefetch-end',label:'광폭화 모델',jobId,status:job.status,preparationStats,...(job.error?{error:job.error}:{})});if(this.mourningWarmPending===pending)this.mourningWarmPending=null;
+      this.onDiagnosticEvent({type:'prefetch-end',label:'광폭화 모델',jobId,status:job.status,preparationStats,...(job.error?{error:job.error}:{})});
+      job.resident=null;job.preparation=null;
+      if(this.mourningWarmJob===job)this.mourningWarmJob=null;
+      if(this.mourningWarmPending===pending)this.mourningWarmPending=null;
     });
     this.mourningWarmPending=pending;return pending;
   }
@@ -398,7 +401,7 @@ export class BossBattle {
   hide() {
     this.developmentLifecycle?.();
     this.residentRevision++;
-    this.residentPendingPreparation?.cancel();this.mourningWarmJob?.preparation.cancel();
+    this.residentPendingPreparation?.cancel();this.mourningWarmJob?.preparation?.cancel();this.mourningWarmJob=null;this.mourningWarmStatus=null;
     this.summonPreparation?.cancel();
     this.manualTransformPreparation?.cancel();
     this.blockedManualTransforms?.clear();
@@ -421,7 +424,7 @@ export class BossBattle {
   // (shareModelKinds), and nothing counts those borrowed clones.
   releaseCaveBossModels(){
     if(!this.world.gameplayV03||!this.world.cave)return null;
-    if(this.loading||this.residentPending||this.manualTransformPending||this.mourningWarmJob)return null;
+    if(this.loading||this.residentPending||this.manualTransformPending||this.mourningWarmPending||this.mourningWarmJob)return null;
     const result={encounters:0,libraries:0,kept:[]};
     for(const [name,pool,models] of [['elena',this.elenaPool,this.elenaModels],['mourning-elena',this.mourningPool,this.mourningModels]]){
       if(pool.some(enemy=>enemy.active||enemy.loading||enemy.hiddenPreparationPending)){result.kept.push(name);continue;}
@@ -437,7 +440,7 @@ export class BossBattle {
   }
   releaseIdleV03Models(){
     if(!this.world.gameplayV03||this.world.plains)return null;
-    if(this.loading||this.residentPending||this.manualTransformPending||this.mourningWarmJob)return null;
+    if(this.loading||this.residentPending||this.manualTransformPending||this.mourningWarmPending||this.mourningWarmJob)return null;
     const pool=this.wolfPool,models=this.wolfModels;
     if(!pool||!models||!models.container||(models.borrowedCount??0)>0)return null;
     if(pool.some(enemy=>enemy.active||enemy.loading||enemy.hiddenPreparationPending))return null;
@@ -452,9 +455,9 @@ export class BossBattle {
   }
   async trimDormantModels(){
     if(this.world.gameplayV03){this.releaseCaveBossModels();this.releaseIdleV03Models();return;}
-    if(this.world.release!=='moonforest-0.2'||this.loading||this.residentPending||this.manualTransformPending||this.mourningWarmJob)return;
+    if(this.world.release!=='moonforest-0.2'||this.loading||this.residentPending||this.manualTransformPending||this.mourningWarmPending||this.mourningWarmJob)return;
     const revision=this.revision,scene=this.world.scene,map=this.world.mapId;
-    const current=()=>revision===this.revision&&scene===this.world.scene&&map===this.world.mapId&&!scene.isDisposed&&!this.loading&&!this.residentPending&&!this.manualTransformPending&&!this.mourningWarmJob;
+    const current=()=>revision===this.revision&&scene===this.world.scene&&map===this.world.mapId&&!scene.isDisposed&&!this.loading&&!this.residentPending&&!this.manualTransformPending&&!this.mourningWarmPending&&!this.mourningWarmJob;
     const groups=[{pool:this.pool,models:this.models},{pool:this.wolfPool,models:this.wolfModels},...Object.values(this.regularWolves),{pool:this.goblinPool,models:this.goblinModels},{pool:this.elenaPool,models:this.elenaModels},{pool:this.mourningPool,models:this.mourningModels}];
     const preparation=createBossPreparation({label:'trim-dormant',incremental:true,isCurrent:current});
     try{this.poolTrim=await trimDormantEncounterPools(groups,{current,pause:()=>preparation.pause()});}

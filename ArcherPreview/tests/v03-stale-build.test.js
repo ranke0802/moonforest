@@ -54,7 +54,7 @@ test('boot saves and reloads into the same record only for a new release',()=>{
  const boot=readFileSync(new URL('../src/v03/boot.js',import.meta.url),'utf8');
  const body=boot.slice(boot.indexOf('async function reloadForNewBuild'),boot.indexOf('async function reloadForNewBuild')+900);
  assert.match(body,/if\(!fresh\)\{api\.toast\?\.\(t\('toast\.failed'\)\);staleBuild\.rearm\(\);return;\}/);
- assert.match(body,/save\.touch\(metaPatch\(\)\);if\(reloadInto\(save\.slot,'load',gameState\(\)\.character,/);
+ assert.match(body,/save\.touch\(metaPatch\(\)\);(?:saveStore\?\.captureSlotBackup\(save\.slot\);)?if\(reloadInto\(save\.slot,'load',gameState\(\)\.character,/);
  assert.match(boot,/staleBuild\.dispose\(\)/);
 });
 

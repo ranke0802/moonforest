@@ -53,7 +53,7 @@ test('Jeffrey is named, and his first meeting can come before or inside a quest 
  const h=play('M04','ask');
  try{
   const {said,label}=await h.talk('youth');
-  assert.equal(label,'제프리와 이야기하기');
+  assert.equal(label,'정찰병 · 제프리와 이야기하기');
   assert.equal(said.length,DIALOGUES['youth-greet'].length+DIALOGUES['jeffrey-bear'].length);
   assert.equal(h.story.log.step().id,'bear');
  }finally{h.story.dispose();}
@@ -70,13 +70,13 @@ test('the forest finds drop from their foes and are read from the bag; a hobgobl
   assert.deepEqual(drops,[null,null,null,{'halian-sword':1}]);
   h.frame();assert.equal(h.story.log.step().id,'clues');assert.deepEqual(h.castIds(),[]);
   assert.deepEqual(await h.pick('halian-sword'),DIALOGUES['clue-sword'].map(l=>l.text));
-  assert.equal(h.story.log.objective(),'고블린이 떨어뜨린 물건 주워 살피기 (1/2)');
+  assert.equal(h.story.log.objective(),'고블린 유류품 살피기 (1/2)');
   // The armour comes into the bag before its step: read now, counted when the step comes.
   assert.deepEqual(await h.pick('halian-armor'),DIALOGUES['clue-armor'].map(l=>l.text));
   await h.pick('goblin-poison');
   // The hobgoblin already fell on this visit: the step passes at once, the armour counts, the cave trace stands.
   for(let i=0;i<30;i++){h.frame();await settle(1);}
-  assert.equal(h.story.log.step().id,'trace');assert.equal(h.story.log.objective(),'홉고블린이 떨어뜨린 갑옷과 동굴 쪽 흔적 살피기 (1/2)');
+  assert.equal(h.story.log.step().id,'trace');assert.equal(h.story.log.objective(),'갑옷·동굴 흔적 살피기 (1/2)');
   assert.deepEqual(h.castIds(),['clue-cave']);
   // 1127-chapter: Jeffrey has followed to the cave mouth for the report (NPCS during).
   await h.talk('clue-cave');assert.equal(h.story.log.step().id,'report');assert.deepEqual(h.castIds(),['youth']);

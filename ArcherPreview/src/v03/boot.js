@@ -364,6 +364,8 @@ export function setupV03(api){
  funnel.mark('page_open');funnel.mark('js_ready');
  let duel=null;
  const handleJustGuard=foe=>{
+  const ctrl=api.getController?.();
+  if(ctrl?.action?.state==='shieldPush')ctrl.action.justGuarded=true;
   const healed=vitality.claimPlayerRecoverable(1);
   if(healed>0)api.showHealNumber?.(healed);
   combatFeel.justGuard(foe);
@@ -418,16 +420,17 @@ export function setupV03(api){
  // Slot export / restore on the slot screen. A slot restored into the one this
  // page is bound to is read again like another record when it is loaded.
  const transfer=save.local!==undefined?createSaveTransfer({doc,view,save,title,describe}):null,restoredHere=new Set();
- const saveStore=save.local!==undefined?createSaveStore({raw:save.local,edition:save.edition}):null;
  let quotaWarned=false;
- const unwatchStorageError=save.onStorageError?.(kind=>{if(kind==='quota'&&!quotaWarned&&!state.disposed){quotaWarned=true;api.toast?.(t('toast.storageFull'));}});
+ const notifyQuota=kind=>{if(kind==='quota'&&!quotaWarned&&!state.disposed){quotaWarned=true;api.toast?.(t('toast.storageFull'));}};
+ const saveStore=save.local!==undefined?createSaveStore({raw:save.local,edition:save.edition,onStorageError:notifyQuota}):null;
+ const unwatchStorageError=save.onStorageError?.(notifyQuota);
  // 2026-11-26: with restore available, 불러오기 stays open on an empty device (a
  // player who lost their storage looks for the restore there).
  const canLoad=()=>!!transfer||save.index().some(meta=>meta.used);
  // The first-launch picker lives in the splash, so the choice is read after it.
  let liveText=null;
  const langReady=(api.languageStorage?Promise.resolve(view?.__moonforestSplash?.picked??view?.__moonforestSplash?.done).then(()=>useLanguage(readLanguage(languageStore)??'ko',{doc})).finally(()=>{try{view?.__moonforestSplash?.packReady?.();}catch{/* the splash is gone */}}):startLanguage(view)).then(()=>{
-  if(state.disposed)return;localizeChapter(content,source);title.relabel();transfer?.mount();mountLanguageSetting();gate.enable();translateTree(doc.getElementById('app'));translateTree(doc.getElementById('loading'));translateLabels(doc.getElementById('app'));liveText=watchTranslations(doc,{selectors:['#motion-speed-dialog','#minimap-travel-dialog']});mountControlsGuide();loadingLore??=createLoadingLore({doc,t});state.langReady=true;
+  if(state.disposed)return;localizeChapter(content,source);title.relabel();transfer?.mount();mountLanguageSetting();gate.enable();translateTree(doc.getElementById('app'));translateTree(doc.getElementById('loading'));translateLabels(doc.getElementById('app'));liveText=watchTranslations(doc,{selectors:['#motion-speed-dialog','#minimap-travel-dialog','#hud-layout-dialog','#diagnostic-detail-dialog']});mountControlsGuide();loadingLore??=createLoadingLore({doc,t});state.langReady=true;
  }).catch(error=>{console.warn('[MoonForest 0.3] language setup failed',error);state.langReady=true;});
  const splash=view?.__moonforestSplash;
  function report(error){console.error('[MoonForest 0.3]',error);api.toast?.(t('toast.failed'));state.busy=false;}
@@ -648,7 +651,9 @@ export function setupV03(api){
    const done=await transfer.run(picked);if(state.disposed||state.screen!=='title')return null;
    if(done?.restored===save.slot)restoredHere.add(done.restored);
    if(done?.deleted===save.slot)restoredHere.add(done.deleted);
+   if(done?.deleted)saveStore?.clearSlotBackup(done.deleted);
    title.setEnabled('load',canLoad());
+   {const nextSlot=continueSlot();title.setContinue(nextSlot?save.index()[nextSlot-1]:null);}
   }
  }
  async function handle(action){
@@ -762,8 +767,8 @@ export function setupV03(api){
    [hint('move')?.text,hint('move')],[hint('camera')?.text,hint('camera')],
    [t('guide.dodge'),hint('dodge')],[tip('sprint')?.title,tip('sprint')],
    [t('guide.jump'),{touch:t('guide.jumpTouch'),keys:t('guide.jumpKeys')}],[t('guide.air'),{touch:t('guide.airTouch'),keys:t('guide.airKeys')}],
-   [hint('guard')?.text,hint('guard')],[t('guide.justGuard'),both('guide.justGuardText')],
-   [hint('attack')?.text,hint('attack')],[t('guide.combo'),both('guide.comboText')],
+   [t('guide.guard'),hint('guard')],[t('guide.justGuard'),both('guide.justGuardText')],
+   [t('guide.combo'),hint('attack')],
    [hint('push')?.text,hint('push')],[hint('heavy')?.text,hint('heavy')],
    [tip('stamina')?.title,tip('stamina')],[tip('potion')?.title,tip('potion')],[tip('talk')?.title,tip('talk')],
   ].filter(([name,row])=>name&&row);
@@ -996,7 +1001,7 @@ export function setupV03(api){
  loadingWatch?.observe(loadingCard,{attributes:true,attributeFilter:['class']});
  const onPageHide=()=>{trail.end();if(state.screen==='play'){save.touch(metaPatch());saveStore?.captureSlotBackup(save.slot);}};
  const VITALS_SECONDS=5;
- const onVisibility=()=>{const hidden=doc.hidden===true;trail.setHidden(hidden);if(!hidden&&state.screen==='title')void checkTitleUpdate(false);};
+ const onVisibility=()=>{const hidden=doc.hidden===true;trail.setHidden(hidden);if(hidden&&state.screen==='play'){save.touch(metaPatch());saveStore?.captureSlotBackup(save.slot);}if(!hidden&&state.screen==='title')void checkTitleUpdate(false);};
  doc.addEventListener?.('visibilitychange',onVisibility);
  view?.addEventListener?.('pagehide',onPageHide);
  // Non-blocking version check on the title screen: keeps the default 10-minute natural HTTP refresh,
@@ -1018,9 +1023,9 @@ export function setupV03(api){
  function applyTitleUpdate(){
   if(state.disposed||!pendingUpdateMain)return;
   try{view.sessionStorage?.setItem(SKIP_LOGO_KEY,'1');}catch{/* logo plays again */}
-  try{view.navigator?.serviceWorker?.getRegistration?.().then(reg=>reg?.update?.()).catch(()=>{});}catch{/* optional */}
+  const swUpdate=(()=>{try{const p=view.navigator?.serviceWorker?.getRegistration?.().then(reg=>reg?.update?.()).catch(()=>{});return p?Promise.race([p,wait(350)]):Promise.resolve();}catch{return Promise.resolve();}})();
   const nextHref=buildUpdateUrl(view?.location?.href,pendingUpdateMain);
-  void runBeforePageReload().finally(()=>{
+  void Promise.allSettled([runBeforePageReload(),swUpdate]).finally(()=>{
    if(nextHref&&typeof view?.location?.replace==='function')view.location.replace(nextHref);
    else view?.location?.reload?.();
   });
@@ -1030,13 +1035,18 @@ export function setupV03(api){
  // server still serves this release (no signal, say) only a toast, and the next failure asks again.
  const staleBuild=watchStaleBuild({view,recover:()=>void reloadForNewBuild()});
  async function reloadForNewBuild(){
-  const main=runningMainModule(doc),fresh=await newBuildOut({fetch:view?.fetch?.bind(view),href:view?.location?.href,main});
+  const main=runningMainModule(doc),latest=await checkNewBuild({fetch:view?.fetch?.bind(view),href:view?.location?.href,main});
+  const fresh=!!latest||await newBuildOut({fetch:view?.fetch?.bind(view),href:view?.location?.href,main});
   if(state.disposed)return;
   if(!fresh){api.toast?.(t('toast.failed'));staleBuild.rearm();return;}
   api.toast?.(t('toast.newBuild'));
-  if(state.screen==='play'){saveStore?.captureSlotBackup(save.slot);save.touch(metaPatch());if(reloadInto(save.slot,'load',gameState().character,Date.now().toString(36)))return;}
+  if(state.screen==='play'){save.touch(metaPatch());saveStore?.captureSlotBackup(save.slot);if(reloadInto(save.slot,'load',gameState().character,Date.now().toString(36)))return;}
   try{view.sessionStorage?.setItem(SKIP_LOGO_KEY,'1');}catch{/* the logo plays again */}
-  void runBeforePageReload().finally(()=>view.location.reload());
+  const nextHref=latest?buildUpdateUrl(view?.location?.href,latest):null;
+  void runBeforePageReload().finally(()=>{
+   if(nextHref&&typeof view?.location?.replace==='function')view.location.replace(nextHref);
+   else view.location.reload();
+  });
  }
 
  return {

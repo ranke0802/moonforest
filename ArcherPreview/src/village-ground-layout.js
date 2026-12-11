@@ -24,3 +24,11 @@ export const VILLAGE_GROUND_ROUTES=[
 ];
 
 export function groundLayout(){return VILLAGE_GROUND_ROUTES.map(route=>({...route,samples:sampleGroundCurve(route.points,route)}));}
+
+const exitSamples=sampleGroundCurve(VILLAGE_GROUND_ROUTES[1].points).filter(p=>p[1]>=40);
+export function exitRoadX(z){
+  let nearest=exitSamples[0];for(const p of exitSamples)if(Math.abs(p[1]-z)<Math.abs(nearest[1]-z))nearest=p;return nearest[0];
+}
+export function inVillageExitCorridor(position){return !!position&&position.z>=43-1e-6&&Math.abs(position.x-exitRoadX(position.z))<=22+1e-6;}
+export const VILLAGE_EXIT_LIMIT=80;
+export function villageTravelLimit(position,normal=48){return inVillageExitCorridor(position)?VILLAGE_EXIT_LIMIT:normal;}

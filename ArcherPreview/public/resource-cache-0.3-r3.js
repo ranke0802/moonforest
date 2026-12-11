@@ -10,9 +10,17 @@ const MODULE_CACHE_MAX=600;
 const moduleDirectory=new URL('./assets/',self.registration.scope);
 const editionDocument=new URL('./moonforest-0.3.html',self.registration.scope);
 const shellDocument=new URL('./moonforest-shell.html',self.registration.scope);
-const hashedModule=/^[^/]+-[A-Za-z0-9_-]{8}\.(?:js|css|png|webp|woff2|mp3|svg)$/;
+const hashedModule=/^[^/]+-[A-Za-z0-9_-]{8}\.(?:js|css|png|webp|woff2|mp3|wav|svg)$/;
 const transient=new Set([502,503,504]);
 let moduleWrites=0;
+async function trimModuleCache(target){
+ try{
+  const keys=await target.keys();
+  if(keys.length>MODULE_CACHE_MAX){
+   for(const old of keys.slice(0,keys.length-MODULE_CACHE_MAX))await target.delete(old);
+  }
+ }catch{/* ignore trim errors */}
+}
 function retryDelay(response){
  const value=response?.headers.get('Retry-After');
  if(!value)return 160;
@@ -33,12 +41,7 @@ async function storeModule(cache,href,response){
  try{
   const target=cache??await caches.open(MODULE_CACHE);
   await target.put(href,response);
-  if(++moduleWrites%16===0){
-   const keys=await target.keys();
-   if(keys.length>MODULE_CACHE_MAX){
-    for(const old of keys.slice(0,keys.length-MODULE_CACHE_MAX))await target.delete(old);
-   }
-  }
+  if(++moduleWrites%8===0||moduleWrites===1)await trimModuleCache(target);
  }catch{/* Storage denied or full: keep serving from network without breaking startup. */}
 }
 async function fetchModule(event){
@@ -82,6 +85,10 @@ async function fetchModule(event){
  if(first?.body)void first.body.cancel().catch(()=>{});
  return saveIfOk(await fetch(request,{cache:'reload'}));
 }
+self.addEventListener('activate',event=>{
+ if(typeof caches==='undefined')return;
+ event.waitUntil(caches.open(MODULE_CACHE).then(trimModuleCache).catch(()=>{}));
+});
 self.addEventListener('fetch',event=>{
  const request=event.request,url=new URL(request.url);
  if(request.method!=='GET'||request.headers.has('range')||url.origin!==moduleDirectory.origin||

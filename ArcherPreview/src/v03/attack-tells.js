@@ -33,8 +33,10 @@ export function impactIn(foe){
  if(charge)return Math.max(0,(b.chargeWindup?.seconds??.9)-charge.elapsed);
  if(b.mode!=='attack')return -1;
  if(b.profile&&'elapsed' in b){
-  if(b.move){const hit=b.move.hits[b.nextHit];return hit&&b.nextHit===0?Math.max(0,hit.at-b.elapsed):-1;}
-  return b.impacted?-1:Math.max(0,b.profile.windup-b.elapsed);
+  const tele=b.profile.telegraph>0?b.profile.telegraph:0;
+  const holdRem=tele>0&&b.heldHit!==b.nextHit?Math.max(0,tele-(b.hold||0)):0;
+  if(b.move){const hit=b.move.hits[b.nextHit];return hit&&b.nextHit===0?Math.max(0,hit.at-b.elapsed)+holdRem:-1;}
+  return b.impacted?-1:Math.max(0,b.profile.windup-b.elapsed)+holdRem;
  }
  if(b.action){
   const a=b.action;

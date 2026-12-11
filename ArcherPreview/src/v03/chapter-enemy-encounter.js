@@ -301,7 +301,7 @@ class ChapterEncounter extends BossEncounter {
   poisonPlayer(damage){
     if(this.externalHold>0||!this.playerAlive||!this.player)return;
     const before=this.playerHp;this.playerHp=Math.max(0,before-damage);
-    if(this.playerHp<before)this.combat.onPlayerDamaged?.();
+    if(this.playerHp<before)this.combat.onPlayerDamaged?.({dot:true});
     // Twice a second at most: a fresh point, as hitPlayer gives (the number may keep it).
     this.onDamage(this.player.position.add(new Vector3(0,playerDimensions(this.player).feedbackHeight,0)),`−${damage}`,false,'player',0,false,null,this);this.onChange(this);
   }

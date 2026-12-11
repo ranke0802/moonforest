@@ -54,7 +54,7 @@ export const SKILL_TREE=Object.freeze([
   {id:'sprint',action:'dodge',branch:'footwork',row:6,col:1,need:['dodge']}
 ]);
 export const SKILL_OPEN=Object.freeze([[1,2],[2,3],[3,3],[4,2],[5,2],[6,2]]);
-export const SKILL_COLUMNS=4;
+export const SKILL_COLUMNS=3;
 
 // Optional training occupies the existing empty cells. Unlike the seven
 // tutorial controls, players may train these immediately and refund them.

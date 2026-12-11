@@ -51,10 +51,10 @@ export class GreatAttackCast{
     return this.charging?Math.min(dt,Math.max(0,(GREAT_ATTACK_POSE-clipTime)/rate)):dt;
   }
 
-  contains(position,navigation){
+  contains(position,navigation,targetRadius=0){
     if(!this.impacted||!position||Math.abs(position.y-this.center.y)>GREAT_ATTACK_BASE_RADIUS)return false;
-    const dx=position.x-this.center.x,dz=position.z-this.center.z;
-    return dx*dx+dz*dz<=this.radius*this.radius&&(!navigation||navigation.segmentClear(this.center,position,0,true));
+    const dx=position.x-this.center.x,dz=position.z-this.center.z,r=this.radius+Math.max(0,Number(targetRadius)||0);
+    return dx*dx+dz*dz<=r*r&&(!navigation||navigation.segmentClear(this.center,position,0,true));
   }
 
   placeImpact(feet,blade,world,heading){

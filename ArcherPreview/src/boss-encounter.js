@@ -390,11 +390,18 @@ export class BossEncounter {
     // to the foe whose attack is under way; the others wait. A brain that can hold a step outside its
     // reach (permit, the chapter foes) keeps closing in to that ring; the others stop advancing.
     const turn=this.world.gameplayV03&&this.kind!=='elena'?(this.world.attackTurn??={holder:null}):null,holder=turn?.holder;
-    const turnFree=!turn||!holder||holder===this||!holder.active||holder.corpseGone||!(holder.brain?.hp>0)||holder.brain.mode!=='attack';
-    if(turn&&'permit' in this.brain)this.brain.permit=turnFree;
-    const gated=turn&&!('permit' in this.brain)&&!turnFree&&this.brain.mode!=='attack';
+    const holderWindup=!!(holder?.brain?.chargeWindup?.pending||holder?.brain?.boarPreparation);
+    const holderTooFar=!!(holder?.actor?.position&&player?.position&&Vector3.DistanceSquared(holder.actor.position,player.position)>324);
+    const turnFree=!turn||!holder||holder===this||!holder.active||holder.corpseGone||!(holder.brain?.hp>0)||holderTooFar||(holder.brain.mode!=='attack'&&!holderWindup);
+    if(turn&&turnFree&&holder&&holder!==this)turn.holder=null;
+    if(turn){
+      if('permit' in this.brain)this.brain.permit=turnFree;
+      else if(this.brain.actions)this.brain.attackPermit=turnFree;
+    }
+    const ownWindup=!!(this.brain.chargeWindup?.pending||this.brain.boarPreparation);
+    const gated=turn&&!('permit' in this.brain)&&!this.brain.actions&&!turnFree&&this.brain.mode!=='attack'&&!ownWindup;
     const result=this.brain.update(brainDt,blocked?Math.max(3.8,distance):brainDistance,this.playerAlive&&available&&!gated&&(!this.grab.active||this.grab.holding));this.pendingEvents=result.events;
-    if(turn&&turnFree&&this.brain.mode==='attack')turn.holder=this;
+    if(turn&&turnFree&&(this.brain.mode==='attack'||this.brain.chargeWindup?.pending||this.brain.boarPreparation))turn.holder=this;
     // Travel keeps pace with the slowed clock, so a stretched lunge reaches as far as the authored one.
     if(brainDt<dt&&result.speed>0)result.speed*=brainDt/dt;
     const motion=this.movementPlan(player,result,distance),target=motion.target;
@@ -412,11 +419,17 @@ export class BossEncounter {
       const t=turn.elapsed/.15;this.actor.rotation.y=turn.start+turn.delta*t*t*(3-2*t);
       if(t>=1)this.knockTurn=null;
     }
-    if(!this.impactFlight&&result.speed&&travelDistance>motion.stopDistance&&travel.lengthSquared()>.0001)this.actor.position.addInPlace(travel.normalize().scaleInPlace(Math.min(result.speed*dt,travelDistance-motion.stopDistance)));
+    const holdBearWalk=this.world.gameplayV03&&this.kind==='bear'&&this.brain.mode==='attack'&&!this.brain.impacted&&this.v03TelegraphZone?.active&&this.v03TelegraphZone.shape!==SHAPE_RECT;
+    if(!holdBearWalk&&!this.impactFlight&&result.speed&&travelDistance>motion.stopDistance&&travel.lengthSquared()>.0001)this.actor.position.addInPlace(travel.normalize().scaleInPlace(Math.min(result.speed*dt,travelDistance-motion.stopDistance)));
     if(!this._ambientLogicalOnly){
       // Every transition() destructures its options (wolf-v02 spreads them): none keeps this object.
       const options=this.motionOptions??={clipTime:0,castVariant:undefined,actionId:null,staggerRemaining:0,loop:false,blendDuration:.16};
-      options.clipTime=this.brain.time;options.castVariant=this.brain.spell?.motion;options.actionId=this.brain.serial;options.staggerRemaining=this.brain.stagger;options.loop=isMoving(this.brain.mode);options.blendDuration=isDowned(this.brain.mode)?.10:.16;
+      let animTime=this.brain.time;
+      if(this.kind==='elena'&&this.phase===2&&this.brain.mode==='attack'&&(this.brain.spell?.shots??1)>1){
+        const dur=this.brain.durations?.[this.brain.state]||3;
+        if(animTime>dur-.15){const span=.8;animTime=1.1+((animTime-(dur-.15))%span);}
+      }
+      options.clipTime=animTime;options.castVariant=this.brain.spell?.motion;options.actionId=this.brain.serial;options.staggerRemaining=this.brain.stagger;options.loop=isMoving(this.brain.mode);options.blendDuration=isDowned(this.brain.mode)?.10:.16;
       this.animator.transition(this.brain.state,options);
       this.animator.update(this._ambientWake?Math.max(dt,.2):dt);
     }
@@ -509,7 +522,8 @@ export class BossEncounter {
       let contactCapsules=capsules;
       if(skillCore){const list=this.skillContactCapsules??=[];for(let i=0;i<capsules.length;i++)list[i]=capsules[i];list[capsules.length]=skillCore;list.length=capsules.length+1;contactCapsules=list;}
       const grounded=isDowned(this.brain.mode);
-      const areaContact=area&&sample.contacts.length>0?area.contains(this.actor.position,this.world.navigation):undefined;
+      const areaTargetRadius=this.radius>.75?this.radius-.75:0;
+      const areaContact=area&&sample.contacts.length>0?area.contains(this.actor.position,this.world.navigation,areaTargetRadius):undefined;
       // Downed/recovering bosses are always vulnerable within melee range, even
       // when an upright sword swing passes above the lying skeleton. The gate
       // still enforces strike windows, per-swing deduplication and burst timing.
@@ -590,7 +604,7 @@ export class BossEncounter {
       if(event.disabled)continue;
       // 0.3: ground telegraph (cone/rect/circle) is the single source of truth for melee/charge hit detection.
       // Standing inside the shown cone/circle/lane hits reliably (with normal guard/dodge); outside never hits.
-      const v03Zone=this.world.gameplayV03&&this.kind!=='elena'&&event.kind!=='grab'&&this.v02RamPhase?.config.kind!=='maul'&&this.v03TelegraphZone?.active?this.v03TelegraphZone:null;
+      const v03Zone=this.world.gameplayV03&&this.kind!=='elena'&&event.kind!=='grab'&&!event.capture&&this.v02RamPhase?.config.kind!=='maul'&&this.v03TelegraphZone?.active?this.v03TelegraphZone:null;
       if(v03Zone){
         if(clearSight&&pointInTelegraph(v03Zone,player.position.x,player.position.z,.08)){
           const aim=player.position.add(new Vector3(0,playerDimensions(player).bodyAimHeight,0));
@@ -600,6 +614,7 @@ export class BossEncounter {
             const reach=(this.radius??.7)+playerHurtRadius(player)+.65;
             const nearRam=Math.hypot(player.position.x-this.actor.position.x,player.position.z-this.actor.position.z)<=reach;
             bodyContact=this.attackBodyContact(event,aim,limbs)||nearRam;
+            if(!bodyContact)continue;
           }
           const originAim=this.actor.position.add(new Vector3(0,Math.min(1.1,playerDimensions(player).bodyAimHeight),0));
           const shieldContact=(this.kind==='bear'&&this.bearSize?this.bearCombatContact.shieldContact(event,shield):false)||shieldIntercepts(limbs[0],aim,shield)||shieldIntercepts(originAim,aim,shield);

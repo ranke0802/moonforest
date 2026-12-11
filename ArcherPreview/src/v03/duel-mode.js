@@ -33,8 +33,8 @@ export function filterDuelArenaPlacements(placements,arena=DUEL_STAGE){
   return kept.length?kept:placements;
 }
 export const DUEL_BOSSES=Object.freeze({
-  wolf:Object.freeze({kind:'wolf',name:'우두머리 늑대',en:'ALPHA WOLF',subtitle:'1:1 패링 결투'}),
-  bear:Object.freeze({kind:'bear',name:'수호 곰',en:'GUARDIAN BEAR',subtitle:'1:1 패링 결투'}),
+  wolf:Object.freeze({kind:'wolf',name:'우두머리 · 늑대',en:'ALPHA WOLF',subtitle:'1:1 패링 결투'}),
+  bear:Object.freeze({kind:'bear',name:'그리즐리 베어',en:'GRIZZLY BEAR',subtitle:'1:1 패링 결투'}),
 });
 
 export function parseDuelOptions(search=''){

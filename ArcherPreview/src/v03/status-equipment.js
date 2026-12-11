@@ -10,7 +10,7 @@ export function statusEquipment({doc,win,dialog,stats,model,left,right,items,mak
  const info=make('div','mf-gear-spec-body'),wear=button(t('char.equip'),()=>{
    if(candidate)equip(candidate);
  });
- const swap=button(t('char.change'),()=>{
+ const swap=button(t('char.swap'),()=>{
    if(current&&!pinned&&current.alternatives.length)expand(current,false);
  });
  swap.className='mf-gear-swap';swap.hidden=true;
@@ -75,7 +75,9 @@ export function statusEquipment({doc,win,dialog,stats,model,left,right,items,mak
      const preview=()=>describe(row,true),opt=button('',e=>{preview();if(e.detail===0)wear.focus();});
      opt.dataset.gearId=row.id;opt.setAttribute('aria-label',row.name);
      if(row.quality)opt.dataset.quality=row.quality;
-     opt.append(townItemIcon(doc,row.tradeId??row.icon));
+     const ic=townItemIcon(doc,row.tradeId??row.icon);
+     if(row.quality)ic.dataset.quality=row.quality;
+     opt.append(ic);
      if(row.level>0)opt.append(make('small','mf-gear-lv','+'+row.level));
      opt.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')preview();});
      opt.addEventListener('focus',preview);choices.append(opt);

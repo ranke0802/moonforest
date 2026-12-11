@@ -321,7 +321,9 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
   // One-time tutorial card; pass null to hide it.
   setTip(value){
    if(!value){tip.hidden=true;tip.classList.remove('is-shown');return;}
-   tipTitle.textContent=value.title;tipLead.textContent=value.lead;tipText.textContent=value.text??'';tip.hidden=false;tip.classList.remove('is-shown');void tip.offsetWidth;tip.classList.add('is-shown');
+   tipTitle.textContent=value.title;tipLead.textContent=value.lead;tipText.textContent=value.text??'';
+   tip.style.animationDuration=value.seconds>0?value.seconds+'s':'';
+   tip.hidden=false;tip.classList.remove('is-shown');void tip.offsetWidth;tip.classList.add('is-shown');
   },
   // Points at a game control. Layout is read once here and on resize, never per frame.
   setRing(selector){

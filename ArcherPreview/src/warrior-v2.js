@@ -263,7 +263,7 @@ export class WarriorV2Controller {
       if(!this.shieldHeld)return true;
       // Classify using physical time even when release arrives before another frame.
       this.syncShieldHold();
-      const tap=this.shieldPending&&!this.dead&&!this.captured&&!this.knockedDown&&!this.groggy;
+      const tap=this.shieldPending&&!this.action?.justGuarded&&!this.dead&&!this.captured&&!this.knockedDown&&!this.groggy;
       if(tap&&this.spendStamina('shieldPush'))delete this.action.shieldMode;
       else if(this.shieldPending||this.guarding)this.action=null;
       this.shieldHeld=false;this.shieldHoldTime=0;this.shieldStartedAt=null;this.shieldExhausted=false;

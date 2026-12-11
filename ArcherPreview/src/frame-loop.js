@@ -12,8 +12,8 @@ export class FrameLoop {
     this.once=()=>{this.engine.stopRenderLoop(this.once);this.frames++;this.draw(0);};
   }
   setPaused(paused) {
-    if(paused){this.engine.stopRenderLoop(this.frame);this.engine.stopRenderLoop(this.once);this.running=false;this.last=null;}
-    else if(!this.running){this.engine.stopRenderLoop(this.once);this.last=null;this.scheduledAt=this.now();this.running=true;this.engine.runRenderLoop(this.frame);}
+    if(paused){this.engine.stopRenderLoop(this.frame);this.engine.stopRenderLoop(this.once);this.running=false;this.last=null;this.stopPump();}
+    else if(!this.running){this.engine.stopRenderLoop(this.once);this.last=null;this.scheduledAt=this.now();this.running=true;this.engine.runRenderLoop(this.frame);if(this.background||this.unfocused)this.startPump(this.pumpEvery,this.pumpTimers);}
   }
   invalidate(){if(!this.running)this.engine.runRenderLoop(this.once);}
   restart(){
@@ -38,7 +38,10 @@ export class FrameLoop {
     }else if(this.last!==null&&this.now()-this.last<this.pumpEvery*.5){
       return;
     }
-    this.frame();
+    if(typeof this.engine.beginFrame==='function'&&typeof this.engine.endFrame==='function'){
+      this.engine.beginFrame();
+      try{this.frame();}finally{this.engine.endFrame();}
+    }else this.frame();
   }
   startPump(every,timers){
     this.stopPump();
@@ -46,15 +49,16 @@ export class FrameLoop {
     // Prefer a dedicated Web Worker heartbeat in real browsers so Chromium's hidden-page
     // 1 Hz main-thread timer throttling does not stall the game when another window covers it.
     if(timers===globalThis&&typeof Worker==='function'&&typeof Blob==='function'&&typeof URL?.createObjectURL==='function'){
+      let url=null;
       try{
-        const url=URL.createObjectURL(new Blob([WORKER_HEARTBEAT],{type:'text/javascript'}));
+        url=URL.createObjectURL(new Blob([WORKER_HEARTBEAT],{type:'text/javascript'}));
         const worker=new Worker(url);
         worker.onmessage=()=>this.pumpTick();
         worker.onerror=()=>{if(this.backgroundWorker===worker)this.startFallbackTimer(every,timers);};
         this.backgroundWorker=worker;this.backgroundWorkerUrl=url;
         worker.postMessage(every);
         return;
-      }catch{/* fall back to setTimeout */}
+      }catch{if(url){try{URL.revokeObjectURL(url);}catch{/* optional */}}}
     }
     this.startFallbackTimer(every,timers);
   }

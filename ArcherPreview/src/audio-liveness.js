@@ -49,6 +49,13 @@ export function createAudioLiveness({view=globalThis,doc=view?.document,now=()=>
  const stopWatch=every(watch,WATCH_MS);
  return {
   get starved(){return starved;},
+  pulse(){
+   if(disposed)return;
+   if(doc?.hidden===true&&playsHidden()!==true)return;
+   last=now();
+   if(starved){starved=false;revivals++;try{onRevive();}catch{/* the probe goes on */}}
+   onBeat();
+  },
   inspect(){return {starved,starves,revivals,reason,sinceFrameMs:Math.round(now()-last)};},
   dispose(){
    if(disposed)return;disposed=true;if(frame)cancelRaf(frame);frame=0;stopWatch();

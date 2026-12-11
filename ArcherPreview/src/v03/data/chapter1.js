@@ -545,60 +545,60 @@ export const QUESTS=Object.freeze([
  {id:'M00',reward:{gold:30,potions:1},title:'늑대와 마차',steps:[
   // A record continued during this fight has no ambush wolf (the opening stages it only for a new game,
   // and the roaming packs wait for M00): the story calls one in next to the player, anywhere on the plains (2026-11-27 playtest).
-  {id:'fight',text:'늑대를 물리치기',type:'defeat',count:1,map:'great-plains',at:{x:OPENING_STAGE.x,z:OPENING_STAGE.z,radius:120},summon:{kind:'gray-wolf',count:1}},
-  {id:'wagon',text:'마부를 도와 마차 세우기',type:'talk',targets:['driver'],dialogues:{driver:'driver-wagon'}},
-  {id:'driver',text:'마부와 이야기하기',type:'talk',targets:['driver'],turnIn:true,dialogues:{driver:'driver-thanks'}},
-  {id:'road',text:'길을 따라 몬트하임 마을로 가기',type:'reach',map:'village',reading:'village-return'},
+  {id:'fight',text:'늑대 처치',type:'defeat',count:1,map:'great-plains',at:{x:OPENING_STAGE.x,z:OPENING_STAGE.z,radius:120},summon:{kind:'gray-wolf',count:1}},
+  {id:'wagon',text:'마차 세우기',type:'talk',targets:['driver'],dialogues:{driver:'driver-wagon'}},
+  {id:'driver',text:'군타와 대화',type:'talk',targets:['driver'],turnIn:true,dialogues:{driver:'driver-thanks'}},
+  {id:'road',text:'몬트하임 마을로 이동',type:'reach',map:'village',reading:'village-return'},
  ]},
  {id:'M01',reward:{potions:1},title:'달빛 여관',steps:[
   // 2026-11-30 (user): at the gate Jeffrey says hello first, then the inn.
-  {id:'jeffrey',text:'정문 목탑의 제프리와 인사하기',type:'talk',targets:['youth'],dialogues:{youth:'jeffrey-gate'}},
-  {id:'inn',text:'밀로나와 이야기하기',type:'talk',targets:['innkeeper'],dialogues:{innkeeper:'inn-arrive'}},
+  {id:'jeffrey',text:'정문의 제프리와 대화',type:'talk',targets:['youth'],dialogues:{youth:'jeffrey-gate'}},
+  {id:'inn',text:'밀로나와 대화',type:'talk',targets:['innkeeper'],dialogues:{innkeeper:'inn-arrive'}},
  ]},
  {id:'M10',reward:{gold:10},title:'발탄',steps:[
-  {id:'father',text:'발탄 찾아뵙기',type:'talk',targets:['foster-father'],dialogues:{'foster-father':'instructor-call'}},
+  {id:'father',text:'발탄과 대화',type:'talk',targets:['foster-father'],dialogues:{'foster-father':'instructor-call'}},
  ]},
  {id:'M03',reward:{gold:60,potions:1},title:'마을의 부탁',steps:[
-  {id:'ask',text:'촌장 찾아가기',type:'talk',targets:['chief'],dialogues:{chief:'chief-request'}},
+  {id:'ask',text:'촌장과 대화',type:'talk',targets:['chief'],dialogues:{chief:'chief-request'}},
   // 3a (1127-chapter): two kinds of beast, so the first hunt shows two ways to fight. quota: kill
   // kinds that fill each part (quests.js); the near ones: lone wolves -57,-50 / -82,8, foxes -72,-10 / -77,-52.
-  {id:'hunt',text:'대평원의 늑대 둘과 여우 하나 쫓아내기',type:'defeat',map:'great-plains',count:3,quota:[{id:'wolf',count:2,kinds:['gray-wolf','stylized-wolf','wolf-3','wolf']},{id:'fox',count:1,kinds:['fox']}]},
-  {id:'report',text:'촌장에게 알리기',type:'talk',targets:['chief'],turnIn:true,dialogues:{chief:'chief-report'}},
+  {id:'hunt',text:'늑대 2 · 여우 1 처치',type:'defeat',map:'great-plains',count:3,quota:[{id:'wolf',count:2,kinds:['gray-wolf','stylized-wolf','wolf-3','wolf']},{id:'fox',count:1,kinds:['fox']}]},
+  {id:'report',text:'촌장에게 보고',type:'talk',targets:['chief'],turnIn:true,dialogues:{chief:'chief-report'}},
  ]},
  // choice (1127-chapter): the report ends with a pick (dialogue menu); the id is saved (story.js
  // rewardOf) and pays that reward. reward stays the first one for readers that know no choice.
  {id:'M04',reward:{gold:120,armor:'leather'},choice:{line:'jeffrey-bear-reward',options:[{id:'leather',reward:{gold:120,armor:'leather'}},{id:'potions',reward:{gold:120,potions:3}},{id:'gold',reward:{gold:240}}]},title:'대평원의 곰',steps:[
-  {id:'father',text:'발탄에게 그날 일 여쭙기',type:'talk',targets:['foster-father'],dialogues:{'foster-father':'instructor-joachim'}},
-  {id:'ask',text:'정찰병 제프리 찾아가기',type:'talk',targets:['youth'],dialogues:{youth:'jeffrey-bear'}},
-  {id:'bear',text:'평원 언덕의 곰 쓰러뜨리기',type:'defeat',kind:'bear',count:1,map:'great-plains',at:{x:-25,z:-16,radius:15},tune:{hp:580,damage:.6,rest:.75,telegraph:.3},intro:'bear-start',arrival:'대평원의 곰이 모습을 드러냈다'},
-  {id:'report',text:'제프리에게 알리기',type:'talk',targets:['youth'],turnIn:true,dialogues:{youth:'jeffrey-truth'}},
+  {id:'father',text:'발탄에게 묻기',type:'talk',targets:['foster-father'],dialogues:{'foster-father':'instructor-joachim'}},
+  {id:'ask',text:'제프리 찾아가기',type:'talk',targets:['youth'],dialogues:{youth:'jeffrey-bear'}},
+  {id:'bear',text:'평원 언덕 곰 처치',type:'defeat',kind:'bear',count:1,map:'great-plains',at:{x:-25,z:-16,radius:15},tune:{hp:580,damage:.6,rest:.75,telegraph:.3},intro:'bear-start',arrival:'대평원의 곰이 모습을 드러냈다'},
+  {id:'report',text:'제프리에게 보고',type:'talk',targets:['youth'],turnIn:true,dialogues:{youth:'jeffrey-truth'}},
  ]},
  {id:'M11',reward:{gold:40},title:'굳어 버린 몸',steps:[
   {id:'herbalist',text:'제나에게 묻기',type:'talk',targets:['herbalist'],dialogues:{herbalist:'herbalist-poison'}},
-  {id:'chief',text:'촌장에게 할리안의 일 묻기',type:'talk',targets:['chief'],turnIn:true,dialogues:{chief:'chief-halian'}},
+  {id:'chief',text:'촌장에게 할리안 묻기',type:'talk',targets:['chief'],turnIn:true,dialogues:{chief:'chief-halian'}},
  ]},
  {id:'M07',reward:{gold:200,potions:1},title:'마물의 숲',steps:[
-  {id:'forest',text:'평원 동쪽 끝에서 마물의 숲으로 들어가기',type:'reach',map:'monster-forest'},
+  {id:'forest',text:'마물의 숲으로 이동',type:'reach',map:'monster-forest'},
   // drops (2026-12-04, user): the first goblin of the step drops the poison, the fifth Halian's sword, the hobgoblin his
   // armour; only while these steps are open (story.js questDrops). items: a reading step's clue is read from the bag.
   // Step ids and order are kept for saved records (the armour is read in the trace step).
-  {id:'goblins',text:'숲의 두 야영지에서 고블린 물리치기',type:'defeat',kind:'goblin',count:5,map:'monster-forest',at:{x:0,z:1,radius:10},intro:'forest-camp',arrival:'고블린 야영지다!',drops:[{item:'goblin-poison',at:1},{item:'halian-sword',at:5}]},
-  {id:'clues',text:'고블린이 떨어뜨린 물건 주워 살피기',type:'talk',targets:['clue-poison','clue-sword'],items:{'clue-poison':'goblin-poison','clue-sword':'halian-sword'},dialogues:{'clue-poison':'clue-poison','clue-sword':'clue-sword'}},
-  {id:'hobgoblin',text:'숲 안쪽의 홉고블린 쓰러뜨리기',type:'defeat',kind:'hobgoblin-boss',count:1,map:'monster-forest',at:{x:8,z:-33,radius:12},early:true,intro:'hobgoblin-start',arrival:'홉고블린이 앞을 막아선다',drops:[{item:'halian-armor',at:1}]},
-  {id:'trace',text:'홉고블린이 떨어뜨린 갑옷과 동굴 쪽 흔적 살피기',type:'talk',targets:['clue-armor','clue-cave'],items:{'clue-armor':'halian-armor'},dialogues:{'clue-cave':'clue-cave'}},
-  {id:'report',text:'따라온 제프리와 이야기하기',type:'talk',targets:['youth'],turnIn:true,dialogues:{youth:'jeffrey-witch'}},
+  {id:'goblins',text:'야영지 고블린 처치',type:'defeat',kind:'goblin',count:5,map:'monster-forest',at:{x:0,z:1,radius:10},intro:'forest-camp',arrival:'고블린 야영지다!',drops:[{item:'goblin-poison',at:1},{item:'halian-sword',at:5}]},
+  {id:'clues',text:'고블린 유류품 살피기',type:'talk',targets:['clue-poison','clue-sword'],items:{'clue-poison':'goblin-poison','clue-sword':'halian-sword'},dialogues:{'clue-poison':'clue-poison','clue-sword':'clue-sword'}},
+  {id:'hobgoblin',text:'홉고블린 처치',type:'defeat',kind:'hobgoblin-boss',count:1,map:'monster-forest',at:{x:8,z:-33,radius:12},early:true,intro:'hobgoblin-start',arrival:'홉고블린이 앞을 막아선다',drops:[{item:'halian-armor',at:1}]},
+  {id:'trace',text:'갑옷·동굴 흔적 살피기',type:'talk',targets:['clue-armor','clue-cave'],items:{'clue-armor':'halian-armor'},dialogues:{'clue-cave':'clue-cave'}},
+  {id:'report',text:'제프리와 대화',type:'talk',targets:['youth'],turnIn:true,dialogues:{youth:'jeffrey-witch'}},
  ]},
  {id:'M12',reward:{gold:50},title:'마녀의 동굴로',steps:[
-  {id:'cave',text:'숲 깊은 곳의 동굴로 들어가기',type:'reach',map:'witch-cave'},
+  {id:'cave',text:'마녀의 동굴로 이동',type:'reach',map:'witch-cave'},
  ]},
  {id:'M08',reward:{gold:300},title:'타락의 성소',steps:[
   // fight: the objective once she fights (phase 1, phase 2), elena-fight.js. at: her altar (ELENA_HOME); the
   // talk starts inside 11 m, before she turns on the hero at 8 m.
-  {id:'saint',text:'동굴 깊은 곳의 성녀와 마주하기',fight:['타락한 성녀 엘레나 막기','비탄의 마녀 엘레나 쓰러뜨리기'],type:'defeat',kind:'elena',count:1,map:'witch-cave',at:{x:29,z:-25.5,radius:11},intro:'elena-start'},
+  {id:'saint',text:'성소의 성녀 만나기',fight:['타락한 성녀 저지','비탄의 마녀 처치'],type:'defeat',kind:'elena',count:1,map:'witch-cave',at:{x:29,z:-25.5,radius:11},intro:'elena-start'},
  ]},
  {id:'M09',reward:{gold:100},title:'남겨진 방',steps:[
   // 2026-11-30 (user): Elena let slip that Halian was made a ghoul warrior; the chief hears it first.
-  {id:'chief',text:'촌장에게 할리안의 소식 전하기',type:'talk',targets:['chief'],dialogues:{chief:'chief-ghoul'}},
+  {id:'chief',text:'촌장에게 소식 전하기',type:'talk',targets:['chief'],dialogues:{chief:'chief-ghoul'}},
   {id:'report',text:'밀로나에게 돌아가기',type:'talk',targets:['innkeeper'],turnIn:true,dialogues:{innkeeper:'inn-ending'}},
  ]},
 ]);
@@ -610,47 +610,47 @@ export const QUESTS=Object.freeze([
 export const ERRANDS=Object.freeze([
  // Offered from the chief's first hunt on (2026-12-08, user: take Jeffrey's two-beast errand along with it).
  {id:'S01',giver:'youth',after:'M03',afterStep:'M03/hunt',reward:{gold:25},title:'울타리 밖 발자국',offer:'youth-errand',wait:'youth-errand-wait',done:'youth-errand-done',steps:[
-  {id:'hunt',text:'대평원에서 짐승 두 마리 쫓아내기',type:'defeat',map:'great-plains',count:2},
-  {id:'report',text:'제프리에게 알리기',type:'talk',targets:['youth'],turnIn:true},
+  {id:'hunt',text:'대평원 짐승 처치',type:'defeat',map:'great-plains',count:2},
+  {id:'report',text:'제프리에게 보고',type:'talk',targets:['youth'],turnIn:true},
  ]},
  {id:'S02',giver:'herbalist',after:'M10',reward:{gold:10,potions:1},title:'물약 한 병',offer:'herbalist-errand',wait:'herbalist-errand-wait',done:'herbalist-errand-done',steps:[
-  {id:'brew',text:'제나에게서 회복약 한 병 조제하기',type:'town',action:'craft',item:'potion'},
-  {id:'report',text:'제나에게 알리기',type:'talk',targets:['herbalist'],turnIn:true},
+  {id:'brew',text:'회복약 1병 조제',type:'town',action:'craft',item:'potion'},
+  {id:'report',text:'제나에게 보고',type:'talk',targets:['herbalist'],turnIn:true},
  ]},
  {id:'S03',giver:'elder',after:'M03',reward:{gold:20,potions:1},title:'빈 광주리',offer:'elder-errand',wait:'elder-errand-wait',done:'elder-errand-done',steps:[
-  {id:'meat',text:'할리파 할머니께 멧돼지 고기 한 덩이 가져다드리기',type:'deliver',item:'boar-meat',count:1,targets:['elder'],source:{id:'S03-boar',map:'great-plains',kind:'boar',at:{x:66,z:-13,radius:10}}},
+  {id:'meat',text:'할리파께 멧돼지 고기 전달',type:'deliver',item:'boar-meat',count:1,targets:['elder'],source:{id:'S03-boar',map:'great-plains',kind:'boar',at:{x:66,z:-13,radius:10}}},
  ]},
  {id:'S04',giver:'smith',after:'M04',reward:{gold:30,items:{'iron-scrap':2}},title:'무딘 날',offer:'smith-errand',wait:'smith-errand-wait',done:'smith-errand-done',steps:[
-  {id:'repair',text:'대장장이 작업대에서 장비 한 번 수리하기',type:'town',action:'repair'},
-  {id:'report',text:'대장장이에게 알리기',type:'talk',targets:['smith'],turnIn:true},
+  {id:'repair',text:'작업대서 장비 수리',type:'town',action:'repair'},
+  {id:'report',text:'대장장이에게 보고',type:'talk',targets:['smith'],turnIn:true},
  ]},
  {id:'S07',giver:'smith',after:'M04',afterErrand:'S04',reward:{gold:40},title:'날을 벼리다',offer:'smith-forge-errand',wait:'smith-forge-wait',done:'smith-forge-done',steps:[
-  {id:'temper',text:'대장장이 작업대에서 장비 한 번 강화하기',type:'town',action:'forge'},
-  {id:'report',text:'대장장이에게 알리기',type:'talk',targets:['smith'],turnIn:true},
+  {id:'temper',text:'작업대서 장비 강화',type:'town',action:'forge'},
+  {id:'report',text:'대장장이에게 보고',type:'talk',targets:['smith'],turnIn:true},
  ]},
  {id:'S05',giver:'chief',after:'M11',reward:{gold:60},title:'숲 어귀의 궁수',offer:'chief-errand',wait:'chief-errand-wait',done:'chief-errand-done',steps:[
-  {id:'archers',text:'마물의 숲에서 고블린 궁수 둘 쓰러뜨리기',type:'defeat',kind:'goblin-archer',map:'monster-forest',count:2},
-  {id:'report',text:'촌장에게 알리기',type:'talk',targets:['chief'],turnIn:true},
+  {id:'archers',text:'숲 고블린 궁수 처치',type:'defeat',kind:'goblin-archer',map:'monster-forest',count:2},
+  {id:'report',text:'촌장에게 보고',type:'talk',targets:['chief'],turnIn:true},
  ]},
  {id:'S06',giver:'smith',after:'M07',reward:{gold:50},title:'구울의 사슬',offer:'smith-chain',wait:'smith-chain-wait',done:'smith-chain-done',steps:[
-  {id:'link',text:'구울 사슬 고리 하나를 대장장이에게 가져가기',type:'deliver',item:'ghoul-mail',count:1,targets:['smith'],source:{id:'S06-ghoul',map:'witch-cave',kind:'ghoul-warrior',at:{x:31,z:10,radius:8}}},
+  {id:'link',text:'대장장이께 구울 사슬 전달',type:'deliver',item:'ghoul-mail',count:1,targets:['smith'],source:{id:'S06-ghoul',map:'witch-cave',kind:'ghoul-warrior',at:{x:31,z:10,radius:8}}},
  ]},
  // The alpha wolf: main quest M06 until 2026-11-27, now the driver's special boss errand unlocked
  // as soon as Jeffrey sends the player out to hunt the bear (M04/bear). Same id and gold ledger
  // entry, so an old save is never paid twice.
  {id:'M06',giver:'driver',after:'M04',afterStep:'M04/bear',special:true,goldSource:'v03-quest-M06',reward:{gold:250},title:'우두머리 늑대',offer:'driver-alpha',wait:'driver-alpha-wait',done:'driver-alpha-done',steps:[
-  {id:'alpha',text:'초원 한가운데의 우두머리 늑대 쓰러뜨리기',type:'defeat',kind:'wolf',actor:'alpha-wolf.r8',count:1,map:'great-plains',at:{x:29,z:37,radius:28}},
-  {id:'report',text:'군타에게 알리기',type:'talk',targets:['driver'],turnIn:true},
+  {id:'alpha',text:'대평원 우두머리 늑대 처치',type:'defeat',kind:'wolf',actor:'alpha-wolf.r8',count:1,map:'great-plains',at:{x:29,z:37,radius:28}},
+  {id:'report',text:'군타에게 보고',type:'talk',targets:['driver'],turnIn:true},
  ]},
  // Gunta's fang errand (2026-12-08, user): after the alpha, its fang becomes the legendary sword at the smith's.
  {id:'S08',giver:'driver',after:'M04',afterErrand:'M06',reward:{gold:80},title:'우두머리의 송곳니',offer:'driver-fang',wait:'driver-fang-wait',done:'driver-fang-done',steps:[
-  {id:'blade',text:'대장장이에게 우두머리 송곳니로 검 만들기',type:'town',action:'craft',item:'alpha-fang-blade'},
-  {id:'report',text:'군타에게 검 보여 주기',type:'talk',targets:['driver'],turnIn:true},
+  {id:'blade',text:'우두머리 송곳니 검 제작',type:'town',action:'craft',item:'alpha-fang-blade'},
+  {id:'report',text:'군타에게 검 보이기',type:'talk',targets:['driver'],turnIn:true},
  ]},
  // Jeffrey's defense errand (2026-11-27, user; 2026-12-04: unlocks after M11 herbalist+chief talks).
  // Ten stronger stages at the palisade, each started by talking to him; a lost stage goes back to before that talk (defense-waves.js).
  {id:'W01',giver:'youth',after:'M11',reward:{gold:500},title:'마물들이 몰려오고 있어요',offer:'jeffrey-waves-offer',wait:'jeffrey-waves-hold',done:'jeffrey-waves-done',steps:[
-  {id:'waves',text:'목책에서 몰려오는 마물 막아내기',type:'waves',map:'village',targets:['youth'],at:{x:0,z:60.5,radius:9},from:{x:0,z:68},maxAlive:6,
+  {id:'waves',text:'목책 마물 방어',type:'waves',map:'village',targets:['youth'],at:{x:0,z:60.5,radius:9},from:{x:0,z:68},maxAlive:6,
    kinds:{goblin:'goblin-warrior',archer:'goblin-archer',elite:'hobgoblin-boss'},lines:{retry:'jeffrey-waves-retry',thanks:'jeffrey-waves-thanks'},stages:[
    {goblin:3,archer:0,elite:0,hp:1,damage:1,gold:60,line:'jeffrey-waves-early'},
    {goblin:4,archer:0,elite:0,hp:1,damage:1,gold:80,line:'jeffrey-waves-early'},
@@ -707,7 +707,7 @@ export const TIPS=Object.freeze([
  {id:'sprint',when:'step:M00/road',title:'질주',keys:'Shift를 길게 누르면 달립니다.',touch:'회피 버튼을 길게 누르면 달립니다.',text:'스태미나를 씁니다. 목표·지도를 따라가세요.'},
  {id:'stamina',combat:true,when:'low-stamina',title:'스태미나',keys:'노란 막대가 스태미나입니다.',touch:'노란 막대가 스태미나입니다.',text:'공격·회피·방패·질주에 쓰고, 멈추면 찹니다.'},
  {id:'rest',when:'effect:rest',title:'휴식과 기록',keys:'밀로나에게 말을 걸면 쉴 수 있습니다.',touch:'밀로나에게 말을 걸면 쉴 수 있습니다.',text:'체력·회복약이 차고 여정이 기록됩니다.'},
- {id:'clues',when:'step:M07/clues',title:'살펴보기',keys:'수상한 물건 가까이에서 E 키로 살펴봅니다.',touch:'가까이 가면 뜨는 버튼으로 살펴봅니다.',text:'찾은 것은 목표에 표시됩니다.'},
+ {id:'clues',when:'step:M07/trace',title:'살펴보기',keys:'수상한 물건 가까이에서 E 키로 살펴봅니다.',touch:'가까이 가면 뜨는 버튼으로 살펴봅니다.',text:'찾은 것은 목표에 표시됩니다.'},
  // 1127-combat: the heavy attack again once the hunt has only used plain hits; the dodge counter the first time it opens.
  {id:'heavy-hunt',combat:true,when:'light-streak',title:'강공격',target:'#attack-button',keys:'J · 좌클릭을 길게 눌렀다 떼세요.',touch:'검 버튼을 길게 눌렀다 떼세요.',text:'강공격으로 마무리하면 경험치 +50%.'},
  {id:'counter',combat:true,when:'dodge-counter',title:'회피 반격',target:'#attack-button',keys:'피한 직후 J로 반격하세요.',touch:'피한 직후 검 버튼으로 반격하세요.',text:'2초 동안 세 번까지 피해가 커집니다.'},

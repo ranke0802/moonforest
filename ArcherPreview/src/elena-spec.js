@@ -73,7 +73,7 @@ export class ElenaBrain {
   // pattern: that spell now, outside the rotation.
   cast(pattern=null){
     const config=this.attackSettings,sequence=config?.custom?config.sequence:null;
-    const forced=pattern?this.spells.find(s=>s.pattern===pattern)??null:null;
+    const forced=pattern?(this.chapterMagic&&this.mourning&&pattern==='ring'?MOURNING_SPELLS[2]:this.spells.find(s=>s.pattern===pattern)??null):null;
     const id=!forced&&sequence?.length?sequence[(this.customSpellIndex??0)%sequence.length]:null;
     if(id)this.customSpellIndex=(this.customSpellIndex??0)+1;
     if(forced)this.spell=forced;
@@ -132,8 +132,9 @@ export class ElenaBrain {
   cancelCast(){if(this.mode!=='attack')return false;this.start(this.idle,'idle');this.wait=1.2;return true;}
   cancelMovement(){if(!this.repositioning)return false;this.start(this.idle,'idle');this.repositionRemaining=0;this.moveKind=null;return true;}
   get defense(){return null;}
+  get effectiveCastDuration(){const raw=this.durations?.[this.state]??1;return this.chapterMagic&&!this.mourning&&this.mode==='attack'?Math.min(raw,3.4):raw;}
   get attackPlaybackRate(){return (this.mourning?MOURNING_CAST_RATE:SAINT_CAST_RATE)*(this.castSpeed??1);}
-  get castWarningDuration(){return (this.mourning?MOURNING_CAST_LEAD_IN:0)+spellImpact(this.spell,this.durations[this.state])/this.attackPlaybackRate;}
+  get castWarningDuration(){return (this.mourning?MOURNING_CAST_LEAD_IN:0)+spellImpact(this.spell,this.effectiveCastDuration)/this.attackPlaybackRate;}
   get castWarningElapsed(){return (this.mourning?MOURNING_CAST_LEAD_IN-this.castLeadInRemaining:0)+this.time/this.attackPlaybackRate;}
   get label(){return this.mode==='attack'?this.spell?.label:this.repositioning?(this.mourning?this.moveKind==='charge'?(this.time<MOURNING_MOVEMENT.chargeWarning?'돌진 예고':'비탄의 돌진'):this.moveKind==='skitter'?'급속 횡이동':'끊임없는 배회':'자리 바꾸기'):({idle:'경계',move:'접근',down:'쓰러짐',recover:'일어나기',dead:this.mourning?'비탄의 끝':'광폭화'})[this.mode]??'경계';}
   hit({damage=14,heavy=false,stun=0,interruptsBoss=false}={}){
@@ -156,7 +157,7 @@ export class ElenaBrain {
     const lead=this.mode==='attack'?Math.min(dt,this.castLeadInRemaining):0;
     this.castLeadInRemaining-=lead;
     this.time+=(dt-lead)*(this.mode==='attack'?this.attackPlaybackRate:1);if(this.hp<=0)return {events,speed:0};
-    const duration=this.durations[this.state];
+    const duration=this.effectiveCastDuration;
     if(this.mode==='down'){if(this.time>=duration)this.start('Stand_Up9','recover');return {events,speed:0};}
     if(this.mode==='recover'){if(this.time>=duration){this.start(this.idle,'idle');this.wait=.9;}return {events,speed:0};}
     if(!playerAlive){if(this.mode!=='idle')this.start(this.idle,'idle');return {events,speed:0};}

@@ -314,7 +314,7 @@ export function classifyFoeTelegraph(foe, out) {
   if (foe.profile?.missile && (foe.flying || (b.mode === 'attack' && !b.impacted))) {
     const arrow = foe.profile.missile === 'arrow';
     const aim = foe.aim ?? actorPos;
-    let prog = tellProg >= 0 ? tellProg : 0.5;
+    let prog = tellProg >= 0 ? Math.min(0.55, tellProg * 0.55) : 0.35;
     if (foe.flying && foe.bolt?.position && foe.aim) {
       const rem = Math.hypot(foe.aim.x - foe.bolt.position.x, foe.aim.z - foe.bolt.position.z);
       const totalDist = Math.max(1.5, Math.hypot(foe.aim.x - actorPos.x, foe.aim.z - actorPos.z));
@@ -477,11 +477,20 @@ export function classifyFoeTelegraph(foe, out) {
   const rawRange = typeof foe.attackRange === 'function' ? foe.attackRange(spec) : (b.profile?.reach ?? 2.2);
   const range = Math.max(1.35, rawRange + bonus);
 
+  const hitIndex = b.move?.hits ? (b.nextHit ?? 0) : 0;
+  const hitSpec = b.move?.hits?.[hitIndex] ?? null;
+  const multiHit = (b.move?.hits?.length ?? 0) > 1;
+  const hitLockKey = multiHit ? `${b.serial ?? 0}:${hitIndex}` : (b.serial ?? 0);
+
   let prog = tellProg;
   if (prog < 0) {
     if (b.profile && 'elapsed' in b) {
-      const targetAt = b.move?.hits?.[b.nextHit]?.at ?? b.profile.windup ?? 0.5;
-      prog = Math.max(0.05, Math.min(1, b.elapsed / Math.max(0.1, targetAt)));
+      const targetAt = hitSpec?.at ?? b.profile.windup ?? 0.5;
+      const prevAt = hitIndex > 0 ? (b.move.hits[hitIndex - 1]?.at ?? 0) : 0;
+      const tele = b.profile.telegraph > 0 ? b.profile.telegraph : 0;
+      const holdSpent = tele > 0 ? (b.heldHit === hitIndex ? tele : Math.min(tele, b.hold || 0)) : 0;
+      const span = Math.max(0.1, (targetAt - prevAt) + tele);
+      prog = Math.max(0.05, Math.min(1, ((b.elapsed - prevAt) + holdSpent) / span));
     } else if (b.durations && spec?.impact > 0) {
       const impactTime = (b.durations[b.state] || 1) * spec.impact;
       prog = Math.max(0.05, Math.min(1, b.time / Math.max(0.08, impactTime)));
@@ -490,7 +499,27 @@ export function classifyFoeTelegraph(foe, out) {
     }
   }
 
-  const isHeavy = BOSS_HEAVY_ATTACKS.has(b.state) || !!b.profile?.heavy || !!b.profile?.boss || spec?.kind === 'grab';
+  const isHeavy = BOSS_HEAVY_ATTACKS.has(b.state) || !!hitSpec?.heavy || !!b.profile?.heavy || !!b.profile?.boss || spec?.kind === 'grab';
+
+  // A stepping lunge (goblin, ghoul) covers ground only during its forward step window; check before spin.
+  const lunge = spec?.step?.metres > 0 && b.move === spec && b.elapsed < (spec.step.to ?? Infinity) + 1e-4;
+  if (RECT_BOSS_STATES.has(b.state) || lunge) {
+    out.shape = SHAPE_RECT;
+    out.cx = actorPos.x;
+    out.cy = actorPos.y;
+    out.cz = actorPos.z;
+    out.yaw = yaw;
+    out.width = lunge ? 1.3 : Math.max(1.6, (foe.radius ?? 0.8) * 2.0 + 0.65);
+    out.length = lunge ? range + spec.step.metres + 0.3 : Math.max(3.4, range + 0.9);
+    out.startOffset = -0.25;
+    out.radius = out.length;
+    out.halfAngle = 0;
+    out.progress = prog;
+    out.danger = 1;
+    out.serial = b.serial ?? 0;
+    out.lockKey = hitLockKey;
+    return true;
+  }
 
   if (spec?.kind === 'spin') {
     out.shape = SHAPE_CIRCLE;
@@ -506,27 +535,7 @@ export function classifyFoeTelegraph(foe, out) {
     out.progress = prog;
     out.danger = 1;
     out.serial = b.serial ?? 0;
-    out.lockKey = b.serial ?? 0;
-    return true;
-  }
-
-  // A stepping lunge (goblin, ghoul) covers ground: a lane as long as the step plus the reach.
-  const lunge = spec?.step?.metres > 0 && b.move === spec;
-  if (RECT_BOSS_STATES.has(b.state) || lunge) {
-    out.shape = SHAPE_RECT;
-    out.cx = actorPos.x;
-    out.cy = actorPos.y;
-    out.cz = actorPos.z;
-    out.yaw = yaw;
-    out.width = lunge ? 1.3 : Math.max(1.6, (foe.radius ?? 0.8) * 2.0 + 0.65);
-    out.length = lunge ? range + spec.step.metres + 0.3 : Math.max(3.4, range + 0.9);
-    out.startOffset = -0.25;
-    out.radius = out.length;
-    out.halfAngle = 0;
-    out.progress = prog;
-    out.danger = 1;
-    out.serial = b.serial ?? 0;
-    out.lockKey = b.serial ?? 0;
+    out.lockKey = hitLockKey;
     return true;
   }
 
@@ -544,7 +553,7 @@ export function classifyFoeTelegraph(foe, out) {
   out.progress = prog;
   out.danger = isHeavy ? 1 : 0;
   out.serial = b.serial ?? 0;
-  out.lockKey = b.serial ?? 0;
+  out.lockKey = hitLockKey;
   return true;
 }
 

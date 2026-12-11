@@ -185,7 +185,7 @@ export function createWorld(engine, {village=false,forest=false,cave=false,plain
   installSettlementLayout(world);
   world.navigation=mapNavigation(world);
   const characterName=plains?'warrior-plains':cave?'warrior-v5':forest?'warrior-v4':village?'warrior-v3':'archer';
-  const navWarmOptions={radii:mapId==='great-plains'?[.34,.7,1.7]:[.34,.7],limits:enemyWarmLimits(),character:characterName};
+  const navWarmOptions={radii:mapId==='great-plains'?[.34,.7,1.7]:[.34,.7],limits:enemyWarmLimits(),character:characterName,villageExitCorridor:mapId==='village'&&enemyWarmLimits().length>0};
   world.warmNavigation=(signal)=>warmMapNavigationAsync(engine,world.navigation,mapId,ENEMY_ARENA_RADIUS,{...navWarmOptions,signal});
   // Warm the route grids with the final collision footprints before play.
   if(!deferNavigationWarm)warmMapNavigation(engine,world.navigation,mapId,ENEMY_ARENA_RADIUS,navWarmOptions);
@@ -209,7 +209,7 @@ export function replaceWorldMap(world,character,{deferNavigationWarm=false}={}){
   configureOutdoorVista(world,{village:true,plains,villageNotch:!forest&&!cave&&!plains});
   world.setMotesVisible(!cave);
   world.navigation=mapNavigation(world);
-  const navWarmOptions={radii:mapId==='great-plains'?[.34,.7,1.7]:[.34,.7],limits:enemyWarmLimits(),character};
+  const navWarmOptions={radii:mapId==='great-plains'?[.34,.7,1.7]:[.34,.7],limits:enemyWarmLimits(),character,villageExitCorridor:mapId==='village'&&enemyWarmLimits().length>0};
   world.warmNavigation=(signal)=>warmMapNavigationAsync(world.scene.getEngine(),world.navigation,mapId,ENEMY_ARENA_RADIUS,{...navWarmOptions,signal});
   if(!deferNavigationWarm)warmMapNavigation(world.scene.getEngine(),world.navigation,mapId,ENEMY_ARENA_RADIUS,navWarmOptions);
   world.ground=createTerrainGround(world.scene,world.terrain,{borderExtension:plains?PLAINS_GROUND_BORDER:SCENERY_VIEW_DISTANCE,borderHeight:!plains&&!forest&&!cave?villageOutskirtsSkirtHeight:null});

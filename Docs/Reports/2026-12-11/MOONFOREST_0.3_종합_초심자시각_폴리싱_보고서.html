@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MoonForest 0.3 · 초심자 시각 전체 게임 감사 &amp; 종합 폴리싱 보고서 (2026-12-11)</title>
+<style>
+:root{
+  --bg:#0b120e;--panel:#131f18;--panel2:#1a2a21;--ink:#f1e8d0;--muted:#b9b098;
+  --gold:#dfbf7c;--gold-soft:#dfbf7c44;--ok:#7ce0a8;--ok-bg:#143022;
+  --warn:#f5b864;--warn-bg:#2c2210;--crit:#f27d72;--crit-bg:#331715;
+  --info:#94c2f5;--info-bg:#142336;--line:#2d4234;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font:14px/1.65 "Malgun Gothic","Apple SD Gothic Neo","Segoe UI",sans-serif}
+.wrap{max-width:1160px;margin:0 auto;padding:28px 20px 64px}
+header.hero{background:linear-gradient(145deg,#17281e,#0e1812);border:1px solid var(--gold-soft);border-top:3px solid var(--gold);border-radius:10px;padding:26px 28px;margin-bottom:22px;box-shadow:0 16px 40px #0008}
+.kicker{font-size:12px;letter-spacing:.2em;color:var(--gold);text-transform:uppercase;margin:0 0 6px}
+h1{margin:0 0 10px;font-size:26px;line-height:1.3;color:#fff5dc}
+.lead{margin:0;color:var(--muted);max-width:920px}
+.meta{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:99px;font-size:12px;border:1px solid var(--line);background:#0f1913;color:var(--ink)}
+.pill.ok{border-color:#5ec48c66;background:var(--ok-bg);color:var(--ok)}
+.pill.warn{border-color:#e8ab5266;background:var(--warn-bg);color:var(--warn)}
+.pill.info{border-color:#78aee866;background:var(--info-bg);color:var(--info)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:20px 0 26px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px}
+.kpi small{display:block;color:var(--muted);font-size:12px}
+.kpi strong{display:block;font-size:24px;color:var(--gold);line-height:1.25;margin-top:4px}
+.kpi span{display:block;font-size:12px;color:#cfd9c9;margin-top:2px}
+section{margin-top:28px}
+h2{font-size:19px;margin:0 0 12px;padding-bottom:8px;border-bottom:1px solid var(--line);color:#fff2ce;display:flex;align-items:center;gap:10px}
+h3{font-size:15px;margin:18px 0 8px;color:var(--gold)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px 18px;margin-bottom:12px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
+.tag{display:inline-block;padding:1px 8px;border-radius:4px;font-size:11px;font-weight:700;vertical-align:1px;margin-right:6px}
+.tag.done{background:var(--ok-bg);color:var(--ok);border:1px solid #5ec48c55}
+.tag.p1{background:var(--crit-bg);color:var(--crit);border:1px solid #f27d7266}
+.tag.p2{background:var(--warn-bg);color:var(--warn);border:1px solid #f5b86466}
+.tag.p3{background:var(--info-bg);color:var(--info);border:1px solid #94c2f566}
+.tag.area{background:#213227;color:#d6cba8;border:1px solid #496050}
+ul.chk{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+ul.chk li{background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:11px 14px;display:grid;grid-template-columns:22px 1fr;gap:10px;align-items:start}
+ul.chk li .mark{font-size:15px;line-height:1.45;font-weight:700}
+ul.chk li.is-done .mark{color:var(--ok)}
+ul.chk li.is-todo .mark{color:var(--warn)}
+.item-title{font-weight:700;color:#fff6dc;margin-bottom:3px}
+.item-desc{color:#d3ccb6;font-size:13px;margin:0}
+.item-files{color:#8fa697;font-size:12px;margin-top:4px;font-family:Consolas,monospace}
+.review-card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid #dfbf7c55;border-left:4px solid var(--gold);border-radius:8px;padding:15px 18px;margin-bottom:12px}
+.review-card .opts{margin:8px 0 0;padding:8px 12px;background:#0e1712;border:1px solid var(--line);border-radius:6px;font-size:13px}
+.review-card .opts b{color:#ffe49c}
+.notice{background:#18211b;border:1px solid #dfbf7c66;border-left:4px solid var(--warn);border-radius:8px;padding:14px 16px;color:#ebe1c6;font-size:13px}
+.filters{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.filters button{background:#16241c;color:var(--ink);border:1px solid var(--line);border-radius:5px;padding:5px 11px;font:inherit;font-size:12px;cursor:pointer}
+.filters button.on{background:#2d4735;border-color:var(--gold);color:#fff6dc}
+table{width:100%;border-collapse:collapse;font-size:13px;background:var(--panel);border-radius:8px;overflow:hidden;border:1px solid var(--line)}
+th,td{padding:9px 11px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:#17251d;color:var(--gold);font-weight:700}
+tr:last-child td{border-bottom:0}
+code{background:#0e1712;border:1px solid #26392d;border-radius:3px;padding:1px 5px;font:12px Consolas,monospace;color:#f3d893}
+a{color:#f2d68d}
+.urlbox{display:inline-block;padding:6px 12px;background:#0e1712;border:1px solid var(--gold-soft);border-radius:6px;font-family:Consolas,monospace;font-size:13px;word-break:break-all}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <p class="kicker">MoonForest 0.3 · Comprehensive Fresh-Eyes Audit &amp; Polish Report</p>
+  <h1>처음 보는 시각으로 점검한 게임 전체 감사 및 종합 폴리싱 보고서</h1>
+  <p class="lead">
+    신규 플레이어이자 상용 액션 RPG QA의 시각으로 <strong>① 온보딩·스토리·퀘스트</strong>, <strong>② 전투·텔레그래프·보스·승마</strong>,
+    <strong>③ 모바일·PC UI/UX·마을·다국어</strong>, <strong>④ 엔진·메모리·길찾기·PWA·오디오·세이브</strong> 4개 영역을 전수 감사했습니다.
+    사용자의 검수 우선 성향에 따라 <strong>명확한 버그·판정 결함·누수·오역·레이아웃 파손은 즉시 선반영</strong>했고,
+    <strong>연출·UI 정보구조·밸런스·원본 정책 등 의사결정이 필요한 8건은 검수 요청</strong>으로 분리했습니다.
+  </p>
+  <div class="meta">
+    <span class="pill ok">작성일: 2026-12-11</span>
+    <span class="pill ok">즉시 선반영: 36건 (오늘 누적)</span>
+    <span class="pill warn">사용자 검수 요청: 8건</span>
+    <span class="pill info">화질·LOD·MSAA·0.2·승인 음원 100% 보존</span>
+  </div>
+</header>
+
+<div class="kpis">
+  <div class="kpi">
+    <small>전면 감사 4영역 발굴</small>
+    <strong>32 + 5건</strong>
+    <span>전투 8 · 엔진/PWA 8 · UI/UX 8 · 온보딩 8 + 보조 5</span>
+  </div>
+  <div class="kpi">
+    <small>즉시 선반영 완료 (그룹 A)</small>
+    <strong>36건</strong>
+    <span>선행 4건 + 문구 5개국어 + 감사 31건</span>
+  </div>
+  <div class="kpi">
+    <small>검수·결정 대기 (그룹 B)</small>
+    <strong>8건</strong>
+    <span>P1 3건 · P2 4건 · P3 1건</span>
+  </div>
+  <div class="kpi">
+    <small>공식 통일 검수·플레이 URL</small>
+    <strong style="font-size:14px;margin-top:8px">단일 진입 경로</strong>
+    <span>아이폰·갤럭시(자동 셸)·PC 공통</span>
+  </div>
+</div>
+
+<section>
+  <h2>1. 총평 — 처음 게임을 켠 상용 리뷰어 시각</h2>
+  <div class="grid2">
+    <div class="card">
+      <h3 style="margin-top:0;color:var(--ok)">이미 매우 탄탄한 강점</h3>
+      <p class="item-desc">
+        • <strong>웹 3D 액션 RPG로서의 밀도</strong>: 타이틀 실시간 전투 배경 → 프롤로그 꿈(음성·불티) → 마차 습격·구령 세우기 → 마을 귀향·대장간 단련·연금술 가마솥 → 2장 엘레나 일지까지 완결된 서사 루프.<br>
+        • <strong>엔진·배포 체계</strong>: 189개 CI 스위트, 순환 의존성 0건, 5개 언어 완전 파리티, iOS/Android PWA 대응, 0.2/0.3 분리 격리.<br>
+        • <strong>전투 손맛</strong>: 저스트 가드(Ember Parry) 4단계 검격 잔상, 체력 회복 가능 게이지, 부채꼴·직선·원형 텔레그래프, 빛의 사슬, 승마 돌진 등 액션 깊이가 풍부함.
+      </p>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0;color:var(--warn)">처음 보는 눈으로 포착한 4대 마찰 축</h3>
+      <p class="item-desc">
+        • <strong>전투 공정성 함정</strong>: 짧은 <code>F</code> 탭 저스트 가드 시 강제 방패 밀치기가 반격 일섬을 증발시키고, 늑대 돌진 원거리 공중 패링·엘레나 30% 즉사기 오발동·별내림 대형 보스 초근접 미스 등이 손맛을 깎고 있었음.<br>
+        • <strong>엔진 숨은 누수</strong>: <code>mourningWarmJob</code> 영구 잔류로 엘레나(~49 MiB) 해제가 무력화되고, PC 비포커스 시 7.5 FPS + 그림자 OFF 강등, <code>readMapContainer</code> 클로저 JS 힙 누수, SW 45.5 MB <code>.glb</code> 미캐시가 잠재해 있었음.<br>
+        • <strong>모바일 가로·다국어 잔여 결함</strong>: 844×390에서 연금술 젓기 버튼 잘림, 미니맵↔물약 겹침, 점프 버튼 Safe-Area 누락, 상태창 <code>변화</code> 오역 및 <code>excellent</code> 테두리 오타, 베트남어 여전사 오역.<br>
+        • <strong>초반 호흡·후반 동선</strong>: 튜토리얼 <code>F</code> 홀드 시 오경고, 마차 조기 구령, 퀘스트 추적과 미니맵 마커 불일치, 그리고 1장 완료 후 2장 진입 안내 부재(검수 요청).
+      </p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>2. 작업 완료 체크리스트 — 오늘 즉시 선반영 완료 (그룹 A · 36건)</h2>
+  <div class="filters" id="done-filters">
+    <button type="button" class="on" data-filter="all">전체 보기 (36)</button>
+    <button type="button" data-filter="prior">선행 반영 (5)</button>
+    <button type="button" data-filter="story">온보딩·스토리 (9)</button>
+    <button type="button" data-filter="combat">전투·보스·승마 (8)</button>
+    <button type="button" data-filter="ui">UI/UX·다국어 (7)</button>
+    <button type="button" data-filter="engine">엔진·PWA·오디오·세이브 (8)</button>
+  </div>
+
+  <ul class="chk" id="done-list">
+    <!-- 선행 반영 -->
+    <li class="is-done" data-cat="prior"><span class="mark">[x]</span><div>
+      <div class="item-title"><span class="tag done">완료</span><span class="tag area">전투·선행</span>전투 공격 범위(Telegraph) 3대 수정 — 구형 원형 링 제거 · 판정 1:1 정합화 · 선딜/돌진 고정</div>
+      <p class="item-desc">0.3에서 부채꼴·직선 위 구형 주황 원형 링 중복 제거, 표시된 장판과 실제 피격 판정을 <code>pointInTelegraph</code> 단일 진실로 통합, <code>chargeWindup → momentumRam</code> 단일 레인 승계 및 선딜 중 회전·미끄러짐 억제.</p>
+      <div class="item-files">커밋 6f1965ac · wolf-v02-telegraph.js, wolf-v02-run-ram.js, attack-telegraph-fx.js, wolf-v02-encounter.js, boss-encounter.js</div>
+    </div></li>
+    <li class="is-done" data-cat="prior"><span class="mark">[x]</span><div>
+      <div class="item-title"><span class="tag done">완료</span><span class="tag area">타이틀·선행</span>타이틀 로고 구분선 안 A-1(좌측 픽셀 점 + 우측 페이드 금빛 단선) 적용</div>
+      <p class="item-desc">단일 HTML 시안 비교본 사용자 승인에 따라 기존 <code>——— ( ◊ ) ———</code> 벡터 장식을 좌측 정렬 도트 로고에 어울리는 A-1 인라인 SVG로 교체.</p>
+      <div class="item-files">커밋 a06c078f · title-screen.js, v03.css, v03-polish-step4.test.js</div>
+    </div></li>
+    <li class="is-done" data-cat="prior"><span class="mark">[x]</span><div>
+      <div class="item-title"><span class="tag done">완료</span><span class="tag area">PWA·선행</span>타이틀 수동 <code>새 버전 적용</code> 버튼 추가 &amp; 단일 검수 경로(<code>moonforest-0.3.html</code>) 통일</div>
+      <p class="item-desc">기존 10분 자연 HTTP 갱신을 유지하면서 타이틀 진입/복귀 시 비차단 1회 확인으로 새 배포 감지 시 버튼 노출. 아이폰 PWA·갤럭시 셸 iframe·PC 모두 <code>?_v=</code>로 즉시 전환.</p>
+      <div class="item-files">커밋 d151db9c · stale-build.js, title-screen.js, boot.js, v03.css, locales/*.js</div>
+    </div></li>
+    <li class="is-done" data-cat="prior"><span class="mark">[x]</span><div>
+      <div class="item-title"><span class="tag done">완료</span><span class="tag area">퀘스트 UI·선행</span>퀘스트 창 컴팩트 리디자인 — 폭·높이 축소, <code>✦ 안내 중</code>, 우측 하단 퀘스트별 컬러 점, 우측 상단 <code>&lt; &gt;</code> 블럭처리</div>
+      <p class="item-desc">폭 <code>min(266px, 37vw)</code>로 중앙 UI 침범 제거, 우측 하단 메인(금)/선택(연보라)/특수(붉은색) 작은 점(활성 확대), 우측 상단 화살표 끝단 비활성 블럭처리(1개뿐일 때만 숨김). 초기 로드 메인 점 1개 보장.</p>
+      <div class="item-files">커밋 8e34876f + 보강 · quest-pages.js, v03.css, locales/{ko,vi,zh}.js</div>
+    </div></li>
+    <li class="is-done" data-cat="prior"><span class="mark">[x]</span><div>
+      <div class="item-title"><span class="tag done">완료</span><span class="tag area">퀘스트 문구</span>전 퀘스트 본문 목표 문구 5개국어 일괄 간소화 (1장 메인·선택·특수 + 2장 일지)</div>
+      <p class="item-desc">최대 27자 이상으로 2줄 밀림을 유발하던 모든 목표 문구를 한국어 5~14자(영어 23자, 일어 13자, 중국어 10자, 베트남어 25자 이내)로 간결화해 266px 컴팩트 창에 1줄 수납. 2장 갤러리 라벨 일관성 유지.</p>
+      <div class="item-files">chapter1.js, chapter2.js, locales/{en,ja,vi,zh}.js, 테스트 4종</div>
+    </div></li>
+
+    <!-- 온보딩·스토리 -->
+    <li class="is-done" data-cat="story"><span class="mark">[x]</span><div>
+      <div class="item-title"><span class="tag done">완료</span><span class="tag area">온보딩</span>[A-01] 첫 전투 튜토리얼 <code>shieldPending</code> 오판 수정</div>
+      <p class="item-desc">4단계 방어(<code>F 길게</code>)에서 누르자마자 0.2초간 <code>"꾹 누르고 있기!"</code>가 오경고되고, 6단계 방패 밀치기가 누른 첫 프레임에 0프레임 자동 통과되던 버그를 <code>shieldPending</code> 구분으로 해결.</p>
+      <div class="item-files">src/v03/story-coach-drill.js</div>
+    </div></li>
+    <li class="is-done" data-cat="story"><span class="mark">[x]</span><div>
+      <div class="item-title"><span class="tag done">완료</span><span class="tag area">온보딩·명칭</span>[A-02] 조작 가이드(<code>?</code>) <code>물기를 방어</code> 유출·<code>연속 공격</code> 중복·<code>받아치기</code>→<code>저스트 가드</code> 통일 + 결투 보스 명칭 동기화</div>
+      <p class="item-desc">조작 안내에 <code>t('guide.guard')</code> 적용, 중복 <code>연속 공격</code> 2줄을 1줄로 통합, <code>guide.justGuard</code>를 <code>저스트 가드</code>로 통일. 결투 모드 잔여 <code>수호 곰</code>/<code>우두머리 늑대</code>를 <code>그리즐리 베어</code>/<code>우두머리 · 늑대</code>로 통일.</p>
+      <div class="item-files">src/v03/boot.js, src/v03/locales/ko.js, src/v03/duel-mode.js</div>
+    </div></li>
+    <li class="is-done" data-cat="story"><span class="mark">[x]</span><div>
+      <div class="item-title"><span class="tag done">완료</span><span class="tag area">스토리 연출</span>[A-03] 첫 마을 도착(<code>M00/road</code>)·2장 동굴 도착 지역명 연출 증발 수정</div>
+      <p class="item-desc">맵 진입 직후 자동 독백 대화가 열려 <code>몬트하임 마을</code> 지역명 배너가 <code>opacity:0</code>으로 소모되던 문제를 독백 종료 직후 지연 표시로 수정.</p>
+      <div class="item-files">src/v03/story.js</div>
+    </div></li>
+    <li class="is-done" data-cat="story"><span class="mark">[x]</span><div>
+      <div class="item-title"><span class="tag done">완료</span><span class="tag area">길잡이</span>[A-04] 선택·특수 퀘스트 추적(<code>✦ 안내 중</code>) ↔ 미니맵 <code>&gt;</code>/<code>*</code> 마커 단일 동기화</div>
+      <p class="item-desc">3D 길잡이 빛은 선택한 의뢰(예: 우두머리 늑대)로 향하는데 미니맵 마커는 메인 퀘스트만 가리키던 불일치를 해결해 추적 중인 페이지 기준으로 완전 통일.</p>
+      <div class="item-files">src/v03/story.js</div>
+    </div></li>
+    <li class="is-done" data-cat="story"><span class="mark">[x]</span><div>
+      <div class="item-title"><span class="tag done">완료</span><span class="tag area">온보딩</span>[A-05] 마차 세우기(<code>M00/wagon</code>) 플레이어 도착 전 마부 조기 구령 방지</div>
+      <p class="item-desc">플레이어가 마차 옆(<code>nearLift</code>)에 도달한 뒤 마부가 준비 멘트와 <code>"하나!"</code> 구령을 시작하도록 변경해 허공 말풍선과 호흡 어긋남 해소.</p>
+      <div class="item-files">src/v03/story-driver-lift.js, src/v03/story.js</div>
+    </div></li>
+    <li class="is-done" data-cat="story"><span class="mark">[x]</span><div>
+      <div class="item-title"><span class="tag done">완료</span><span class="tag area">퀘스트</span>[A-06] M04 곰 보상 선택지 <code>Esc</code> 키 입력 시 <code>240 G</code> 의도치 않은 영구 확정 차단</div>
+      <p class="item-desc"><code>dialogue.choose</code>에 <code>escapeCloses</code> 옵션을 추가하고 <code>pickReward</code>에서 <code>false</code>로 호출해, <code>Esc</code>로 무료 가죽 갑옷을 영구히 놓치는 사고를 원천 차단.</p>
+      <div class="item-files">src/v03/dialogue.js, src/v03/story.js</div>
+    </div></li>
+    <li class="is-done" data-cat="story"><span class="mark">[x]</span><div>
+      <div class="item-title"><span class="tag done">완료</span><span class="tag area">온보딩</span>[A-07] 초반 핵심 팁 2종(<code>휴식과 기록</code>·<code>살펴보기</code>) 트리거 교정</div>
+      <p class="item-desc">여관 첫 대화(<code>M01/inn</code>) 직후 휴식 팁이 즉시 뜨도록 보정하고, <code>살펴보기</code> 팁을 실제 E키 조사 대상(<code>clue-cave</code>)이 있는 <code>M07/trace</code>로 이동.</p>
+      <div class="item-files">src/v03/story.js, src/v03/data/chapter1.js</div>
+    </div></li>
+    <li class="is-done" data-cat="story"><span class="mark">[x]</span><div>
+      <div class="item-title"><span class="tag done">완료</span><span class="tag area">타이틀</span>[A-08] 타이틀 슬롯 삭제·복원 후 <code>이어하기</code> 유령 버튼 즉시 갱신</div>
+      <p class="item-desc">슬롯 관리에서 기록을 삭제하거나 복원한 직후 <code>title.setContinue(...)</code>를 동기화해 삭제된 기록이 <code>이어하기</code>에 남는 현상 제거.</p>
+      <div class="item-files">src/v03/boot.js</div>
+    </div></li>
+    <li class="is-done" data-cat="story"><span class="mark">[x]</span><div>
+      <div class="item-title"><span class="tag done">완료</span><span class="tag area">연출</span>[A-09] 퀘스트 완료 카드(5s) &amp; 특수 퀘스트 수령 배너(3.8s) 페이드아웃 뚝 끊김 수정</div>
+      <p class="item-desc">JS 표시 시간(5s / 3.8s)보다 CSS 애니메이션(7.5s / 4.8s)이 길어 불투명 상태에서 갑자기 꺼지던 문제를 <code>animationDuration</code> 동기화로 부드럽게 마무리.</p>
+      <div class="item-files">src/v03/story.js, src/v03/play-hud.js, src/v03/reward-hud.js</div>
+    </div></li>
+
+    <!-- 전투·보스·승마 -->
+    <li class="is-done" data-cat="combat"><span class="mark">[x]</span><div>
+      <div class="item-title"><span class="tag done">완료</span><span class="tag area">전투·판정</span>[A-10] 늑대·멧돼지·여우 돌진 원거리 공중 패링 + 근접 1m 과대 장판 + <code>pin</code> 포획 예외 수정</div>
+      <p class="item-desc">0.3 돌진 중 실제 접촉 전(3~4m 밖) 원격 공중 블록/저스트가드 차단, 근접 선딜 정지 시 미래 이동 예측치를 제거해 입 앞 허공 피격 해소, <code>event.capture</code>(<code>pin</code>)를 일반 장판 강제 명중에서 제외(0.2 무영향).</p>
+      <div class="item-files">src/boss-encounter.js, src/wolf-v02-telegraph.js</div>
+    </div></li>
+    <li class="is-done" data-cat="combat"><span class="mark">[x]</span><div>
+      <div class="item-title"><span class="tag done">완료</span><span class="tag area">전투·예고</span>[A-11] 챕터 적·보스 다단·원거리 텔레그래프 정합화 (구울·고블린·홉고블린·궁수·주술사)</div>
+      <p class="item-desc">구울 제자리 2타의 3.6m 허공 직선 장판 제거, 고블린 2연타 <code>lockKey</code> 분리 및 2타 진행률 정상화, 홉고블린 0.3s 홀드 중 채움 정지 해소, 궁수·주술사 발사 시 <code>1.0→0.55</code> 역행·거짓 패링 플래시 제거.</p>
+      <div class="item-files">src/v03/attack-telegraph-fx.js, src/v03/attack-tells.js</div>
+    </div></li>
+    <li class="is-done" data-cat="combat"><span class="mark">[x]</span><div>
+      <div class="item-title"><span class="tag done">완료</span><span class="tag area">보스전</span>[A-12] 그리즐리 베어 0.3 <code>Lunge_Spin_Kick</code> 분기 순서 &amp; 전진 3연타 선딜 장판 이탈 수정</div>
+      <p class="item-desc"><code>RECT_BOSS_STATES</code> 판정을 <code>spin</code> 원형보다 먼저 수행해 데드코드 해소, 0.3 곰 일반 근접 선딜 중 <code>result.speed</code> 걷기 전진도 정지시켜 고정 부채꼴 밖으로 걸어 나가는 괴리 제거(0.2 무영향).</p>
+      <div class="item-files">src/v03/attack-telegraph-fx.js, src/boss-encounter.js</div>
+    </div></li>
+    <li class="is-done" data-cat="combat"><span class="mark">[x]</span><div>
+      <div class="item-title"><span class="tag done">완료</span><span class="tag area">전투 손맛</span>[A-13] 0.3 저스트 가드(Ember Parry) 짧은 <code>F</code> 탭 패링 시 반격 일섬 증발 수정 + 검기 소비 일관성</div>
+      <p class="item-desc">저스트 가드가 성공한 짧은 <code>F</code> 탭에서 손을 뗄 때 의도치 않은 <code>shieldPush</code>(-20 스태미나 + 반격 일섬 증발)가 나가지 않도록 <code>justGuarded</code> 가드 추가, <code>shieldPush</code>의 반격 창 소비 차단, 검기 <code>wave()</code> 1회 소비 정합화.</p>
+      <div class="item-files">src/warrior-v2.js, src/v03/boot.js, src/v03/combat-feel.js</div>
+    </div></li>
+    <li class="is-done" data-cat="combat"><span class="mark">[x]</span><div>
+      <div class="item-title"><span class="tag done">완료</span><span class="tag area">보스전</span>[A-14] 엘레나 1·2페이즈 치명 패턴 버그 3종 수정 (즉사기 오발 연계 · 8.1초 경직 · 2.4초 석화 &amp; 근접 사각)</div>
+      <p class="item-desc">2페이즈 30% 돌진 직후 <code>cast('ring')</code>이 즉사기 <code>지옥의 손아귀</code>를 오발동하던 문제를 원래 의도인 비즉사 <code>상실의 고리</code>(40 대미지)로 교정. 1페이즈 <code>mage_soell_cast_5</code>(11.37s) 시전 캡(3.4s)으로 8.1초 경직 해소, 8연발 데스레이 후속 사격 모션 루프 샘플링 및 근접 <code>bossRadius</code> 축소.</p>
+      <div class="item-files">src/elena-spec.js, src/elena-encounter.js, src/boss-encounter.js</div>
+    </div></li>
+    <li class="is-done" data-cat="combat"><span class="mark">[x]</span><div>
+      <div class="item-title"><span class="tag done">완료</span><span class="tag area">AI·무리 전투</span>[A-15] 0.3 <code>attackTurn</code> 무리 전투 얼음땡 &amp; 95% 돌진 장판 공중 증발 수정</div>
+      <p class="item-desc">늑대·멧돼지 턴 대기 시 <code>playerAlive=false</code> 주입 대신 <code>attackPermit=false</code>로 자연스러운 측면 배회 유지, 돌진 준비 단계부터 턴 선점 및 18m 이탈 시 자동 해제.</p>
+      <div class="item-files">src/boss-encounter.js, src/wolf-v02-spec.js</div>
+    </div></li>
+    <li class="is-done" data-cat="combat"><span class="mark">[x]</span><div>
+      <div class="item-title"><span class="tag done">완료</span><span class="tag area">스킬 판정</span>[A-16] 별내림(<code>GreatAttackCast</code>)·낙하 강타(<code>PlungeImpact</code>) 대형 보스 초근접 0 대미지 미스 수정</div>
+      <p class="item-desc">우두머리 늑대(반경 1.625m)·비탄의 마녀(1.50m) 등 대형 보스(<code>radius &gt; 0.75m</code>) 코앞에서 중심점만 검사해 0 대미지로 빗나가던 결함을 초과 몸체 반경(<code>radius - 0.75</code>) 원-원 교차 판정으로 수정(일반 적 0.0001m 경계 계약 보존).</p>
+      <div class="item-files">src/boss-encounter.js, src/v03/great-attack.js, src/v03/warrior-jump.js</div>
+    </div></li>
+    <li class="is-done" data-cat="combat"><span class="mark">[x]</span><div>
+      <div class="item-title"><span class="tag done">완료</span><span class="tag area">승마</span>[A-17] 승마 독 웅덩이 낙마 차단 + 기상 강제 순간이동 제거 + <code>전사 · 구울</code> 보스 판정 추가</div>
+      <p class="item-desc">주술사 독 틱(<code>{dot:true}</code>)이 말을 쓰러뜨리지 않도록 분리, 말 기상 중 멀리 이동 시 강제 텔레포트 재탑승 차단, <code>isRamBoss</code>에 <code>profile?.boss === true</code> 반영.</p>
+      <div class="item-files">src/v03/chapter-enemy-encounter.js, src/v03/riding-horse.js, src/v03/riding-charge.js</div>
+    </div></li>
+
+    <!-- UI/UX·다국어 -->
+    <li class="is-done" data-cat="ui"><span class="mark">[x]</span><div>
+      <div class="item-title"><span class="tag done">완료</span><span class="tag area">상태창 UX</span>[A-18] 장비 빠른 교체 <code>"변화"</code> 오역 → <code>"교체"</code>(5개국어) + 뛰어난(<code>excellent</code>) 등급 빨간 테두리 복구</div>
+      <p class="item-desc">스탯 증감 키(<code>char.change</code>) 재사용 오역을 전용 <code>char.swap</code>으로 분리하고, CSS 오타 <code>[data-quality=great]</code>를 <code>[data-quality=excellent]</code>로 교정 및 선택지 아이콘 품질 속성 부여.</p>
+      <div class="item-files">src/v03/status-equipment.js, src/v03/character-menu.css, locales/*.js</div>
+    </div></li>
+    <li class="is-done" data-cat="ui"><span class="mark">[x]</span><div>
+      <div class="item-title"><span class="tag done">완료</span><span class="tag area">설정·HUD 편집</span>[A-19] 설정 커스텀 피커 잘림(<code>overflow:hidden</code>) + HUD 편집기 <code>.v03-quest</code> 누락 + Safe-Area/<code>--v03-ui</code> 보정</div>
+      <p class="item-desc">열린 설정 섹션에 <code>overflow:visible</code> 적용으로 드롭다운 잘림 해소, <code>hud-layout.js</code>가 <code>#app</code> 밖 <code>.v03-quest</code>를 탐색하도록 폴백 추가, 설정·조작 가이드에 Safe-Area 및 <code>--v03-ui</code> 반영.</p>
+      <div class="item-files">src/v03/v03.css, src/hud-layout.js</div>
+    </div></li>
+    <li class="is-done" data-cat="ui"><span class="mark">[x]</span><div>
+      <div class="item-title"><span class="tag done">완료</span><span class="tag area">가방 UX</span>[A-20] 가방 스크롤 복원 대상 교정 + 물약 액션 버튼 간격 8px 확보 + 가로 필터/빈 가방 붕괴 방지</div>
+      <p class="item-desc">실제 스크롤 컨테이너 <code>.mf-menu-bag</code>으로 스크롤 복원 교정, <code>사용</code>/<code>슬롯에서 빼기</code> 0px 밀착을 <code>.mf-menu-actions</code>(8px gap)로 분리, 가로 필터 1줄 스크롤 및 빈 가방 최소 폭 유지.</p>
+      <div class="item-files">src/v03/character-menu.js, src/v03/character-menu.css</div>
+    </div></li>
+    <li class="is-done" data-cat="ui"><span class="mark">[x]</span><div>
+      <div class="item-title"><span class="tag done">완료</span><span class="tag area">연금술 UX</span>[A-21] 연금술 가마솥 844×390 가로 <code>젓기</code> 잘림 해소 · 44px 터치 크기 · 모바일 <code>(Space)</code> 문구 숨김</div>
+      <p class="item-desc">가로 젓기 단계(<code>data-phase=stir</code>)에서 솥+계기 2열 컴팩트 배치로 스크롤 없이 모든 버튼 수용, 슬롯 44px(<code>2.75rem</code>) 유지, 터치 기기용 <code>stirBtnTouch</code>/<code>stirHintTouch</code>(5개국어) 분기.</p>
+      <div class="item-files">src/v03/alchemy-view.js, src/v03/alchemy-bench.css, locales/*.js</div>
+    </div></li>
+    <li class="is-done" data-cat="ui"><span class="mark">[x]</span><div>
+      <div class="item-title"><span class="tag done">완료</span><span class="tag area">스킬 트리</span>[A-22] 스킬 트리 미사용 빈 4열 제거(<code>SKILL_COLUMNS=3</code>)로 카드 폭 +33% 확장 &amp; 다국어 분기 라벨 정렬</div>
+      <p class="item-desc">영구 공백이던 4열을 제거해 844×390 및 다국어 스킬 카드 가독성을 개선하고 영어·베트남어 세로 라벨 자간을 축소해 행 정렬 오차 완화.</p>
+      <div class="item-files">src/v03/character-menu-data.js, src/v03/character-menu.css</div>
+    </div></li>
+    <li class="is-done" data-cat="ui"><span class="mark">[x]</span><div>
+      <div class="item-title"><span class="tag done">완료</span><span class="tag area">모바일 HUD</span>[A-23] <code>#jump-button</code> Safe-Area·좌측 정렬 보정 + <code>#dot-minimap</code>↔<code>#potion-button</code> 겹침 여백 확보</div>
+      <p class="item-desc">점프 버튼에 우측·하단 Safe-Area 및 <code>hud-landscape.json</code> <code>jump</code> 배치를 추가해 회피 왼쪽·홈바 위로 정렬하고, 미니맵과 물약 버튼 간 안전 여백을 확보.</p>
+      <div class="item-files">src/v03/v03.css, src/v03/data/hud-landscape.json</div>
+    </div></li>
+    <li class="is-done" data-cat="ui"><span class="mark">[x]</span><div>
+      <div class="item-title"><span class="tag done">완료</span><span class="tag area">5개국어</span>[A-24] 베트남어 <code>여전사</code> 오역 교정 · 약제사 호칭 통일 · HUD 편집기/성능 진단 모달 5개국어 번역 연결</div>
+      <p class="item-desc"><code>Nữ chiến binh</code> → <code>Chiến binh</code>, 영어/베트남어 약제사 호칭 통일, <code>watchTranslations</code>에 <code>#hud-layout-dialog</code>·<code>#diagnostic-detail-dialog</code> 추가 및 4개 언어 핵심 <code>legacy</code> 번역 27종 추가.</p>
+      <div class="item-files">src/v03/chapter-select.js, src/v03/boot.js, locales/{en,ja,vi,zh}.js</div>
+    </div></li>
+
+    <!-- 엔진·PWA·오디오·세이브 -->
+    <li class="is-done" data-cat="engine"><span class="mark">[x]</span><div>
+      <div class="item-title"><span class="tag done">완료</span><span class="tag area">GPU 메모리</span>[A-25] <code>boss-battle.js</code> <code>mourningWarmJob</code> 영구 잔류로 엘레나(~49 MiB)·유휴 늑대 GPU 해제 무력화 버그 수정</div>
+      <p class="item-desc">완료/취소 후에도 비워지지 않던 <code>mourningWarmJob</code> 참조를 <code>finally</code>/<code>hide</code>에서 즉시 해제하고 진행 상태(<code>mourningWarmStatus</code>)를 분리해 iPhone 14 Pro 동굴→마을 텍스처 누적·OOM 위험 해소.</p>
+      <div class="item-files">src/boss-battle.js, src/content-runtime-budget.js</div>
+    </div></li>
+    <li class="is-done" data-cat="engine"><span class="mark">[x]</span><div>
+      <div class="item-title"><span class="tag done">완료</span><span class="tag area">PC 성능</span>[A-26] PC 비포커스 7.5 FPS 추락 + <code>AdaptivePerformance</code> PC 그림자 강제 OFF + 워커/BlobURL 누수 수정</div>
+      <p class="item-desc"><code>engine.renderEvenInBackground = cinematicAuthoringPreview || playsHidden()</code> 적용, 비포커스·백그라운드 프레임을 프레임 가드 샘플링에서 제외, <code>pumpTick</code> <code>beginFrame/endFrame</code> 감싸기 및 <code>setPaused(true)</code> 워커 종료·BlobURL 해제.</p>
+      <div class="item-files">src/main.js, src/frame-loop.js</div>
+    </div></li>
+    <li class="is-done" data-cat="engine"><span class="mark">[x]</span><div>
+      <div class="item-title"><span class="tag done">완료</span><span class="tag area">길찾기</span>[A-27] Web Worker 길찾기 마을 출구 도로 규칙 동기화 + 15초 타임아웃·<code>messageerror</code> 폴백 보강</div>
+      <p class="item-desc">순수 수학 <code>village-ground-layout.js</code>로 <code>exitRoadX</code>/<code>villageTravelLimit</code>를 공유해 워커 격자에서 진입 불가 숲(r=48~79.5m) 오생성을 제거하고, 워커 무응답 시 15초 타임아웃으로 메인 동기 폴백 보장.</p>
+      <div class="item-files">src/village-ground-layout.js, src/map-travel.js, src/navigation-grid-worker.js, src/map-navigation-cache.js, src/world.js</div>
+    </div></li>
+    <li class="is-done" data-cat="engine"><span class="mark">[x]</span><div>
+      <div class="item-title"><span class="tag done">완료</span><span class="tag area">PWA 캐시</span>[A-28] SW 해시 캐시 <code>.wav</code> 추가·<code>activate</code> 정리 보강 + stale-build 자동 복구 캐시 우회</div>
+      <p class="item-desc">Vite 해시 오디오(<code>.wav</code>)를 r3 모듈 캐시에 편입하고(대용량 <code>.glb</code>는 기존 계약대로 <code>moonforest-resources-v1</code> 전담 유지) <code>activate</code> 정리를 추가. 자동 stale-build 복구도 <code>checkNewBuild</code>+<code>buildUpdateUrl</code>로 10분 HTTP 캐시 루프를 우회.</p>
+      <div class="item-files">public/resource-cache-0.3-r3.js, src/v03/boot.js, tests/v03-stale-build.test.js</div>
+    </div></li>
+    <li class="is-done" data-cat="engine"><span class="mark">[x]</span><div>
+      <div class="item-title"><span class="tag done">완료</span><span class="tag area">오디오 제어</span>[A-29] 오디오 끊김·무음 3종 수정 (PC 백그라운드 <code>pulse()</code> · 복귀 <code>beat()</code> 즉시 갱신 · BGM 로딩 선점 취소)</div>
+      <p class="item-desc">PC 워커 프레임 틱에서 라이브 가드 갱신(3.4초 백그라운드 무음 방지), 오디오 복귀 시 <code>beat()</code> 즉시 실행, 구 곡 다운로드 중 신곡 요청 시 실패 카운트 없이 즉시 abort 전환(기존 승인 음원 100% 유지).</p>
+      <div class="item-files">src/audio-liveness.js, src/game-audio.js, src/audio-beds.js, src/main.js</div>
+    </div></li>
+    <li class="is-done" data-cat="engine"><span class="mark">[x]</span><div>
+      <div class="item-title"><span class="tag done">완료</span><span class="tag area">JS 메모리</span>[A-30] <code>readMapContainer</code> 공유 클로저 누수 해제 + <code>readBinaryMapContainer</code> <code>reject(undefined)</code> 가드</div>
+      <p class="item-desc"><code>container.dispose</code> 래퍼를 모듈 최상위로 분리하고 <code>finally</code>에서 <code>json/bin/loader/implementation</code>을 명시 해제해 모델당 수십 MiB JS 힙 잔류 제거 및 <code>AbortSignal</code>·에러 객체 보강.</p>
+      <div class="item-files">src/map-container.js</div>
+    </div></li>
+    <li class="is-done" data-cat="engine"><span class="mark">[x]</span><div>
+      <div class="item-title"><span class="tag done">완료</span><span class="tag area">세이브 안전</span>[A-31] <code>SaveStore</code> 슬롯 삭제 고아 백업 정리 · <code>QuotaExceededError</code> 연결 · 백업 순서 교정 · iOS <code>visibilitychange</code> 백업</div>
+      <p class="item-desc"><code>wipeSlot</code> 시 <code>backup</code>/<code>preserved</code> 키 동시 삭제, <code>onStorageError</code> 토스트 연결, 리로드 전 <code>touch → backup</code> 순서 교정, iOS 백그라운드 전환 시 안전 백업 추가.</p>
+      <div class="item-files">src/v03/save-slots.js, src/v03/boot.js</div>
+    </div></li>
+    <li class="is-done" data-cat="engine"><span class="mark">[x]</span><div>
+      <div class="item-title"><span class="tag done">완료</span><span class="tag area">iOS PWA</span>[A-32] iOS Standalone PWA 텍스트 입력 중 뷰포트 피드백 루프 차단 + <code>restoring</code> RAF 정리</div>
+      <p class="item-desc"><code>INPUT/TEXTAREA/SELECT</code> 포커스 중 <code>scrollTo(0,0)</code>·<code>--v03-vh</code> 축소·<code>&lt;meta viewport&gt;</code> 토글을 중단하고 <code>focusout</code> 후 1회 재정렬. 백그라운드 전환 시 대기 RAF 원복 및 <code>viewport</code> null 가드 추가.</p>
+      <div class="item-files">src/v03/game-viewport.js</div>
+    </div></li>
+  </ul>
+</section>
+
+<section>
+  <h2>3. 앞으로 작업할 내용 / 사용자 검수 요청 체크리스트 (그룹 B · 8건)</h2>
+  <p class="lead" style="margin-bottom:14px">
+    아래 8건은 <strong>스토리 동선 · UI 정보구조 · 전투 시각/밸런스 · 오디오/리소스 정책</strong>에 영향을 주므로 임의로 변경하지 않았습니다.
+    원하시는 항목 번호와 선택지(예: <em>"B-1 A, B-2 A, B-3 A 진행해줘"</em>)를 알려주시면 바로 구현·검수본 제작에 들어가겠습니다.
+  </p>
+
+  <div class="review-card">
+    <div><span class="tag p1">P1 · 최우선</span><span class="tag area">스토리 동선</span><strong>[ ] B-1. 1장 엔딩 후 2장(<code>엘레나의 일지</code>) 자연 진입 경로 연결</strong></div>
+    <p class="item-desc" style="margin-top:6px">현재 1장 완료 후 퀘스트 창에 1줄만 뜨고 타이틀 <code>이어하기</code>도 1장으로 돌아가, 처음 플레이하는 유저 대부분이 이미 구현된 2장을 놓칩니다.</p>
+    <div class="opts">
+      <b>안 A (권장):</b> 1장 마지막 대화 직후 및 여관주인 밀로나 메뉴에 <code>"2장 · 엘레나의 일지 시작 / 자유 탐험 계속"</code> 선택지 제공<br>
+      <b>안 B (최소):</b> 엔딩 문구에 <code>"타이틀 &gt; 불러오기에서 2장을 시작할 수 있습니다"</code> 안내만 추가
+    </div>
+  </div>
+
+  <div class="review-card">
+    <div><span class="tag p1">P1 · 최우선</span><span class="tag area">설정 IA</span><strong>[ ] B-2. 설정 창 0.3 플레이어 전용 정보구조 정리 (개발·QA 섹션 13개 분리)</strong></div>
+    <p class="item-desc" style="margin-top:6px">현재 일반 플레이어가 설정을 열면 최상단에 <code>캐릭터·장비(전사 v3/UI테스트)</code>, <code>공통 속도</code>, <code>보스 전투</code>, <code>모션별 속도</code>, <code>개발 도구</code> 등 13개 아코디언이 혼재되어 있습니다.</p>
+    <div class="opts">
+      <b>안 A (권장):</b> 일반 플레이는 <code>언어 / 소리 / 화면·카메라 / 접근성 / 조작 안내 / 크레딧 / 타이틀로</code>로 간결화하고, 개발·QA 섹션은 <code>?dev=1</code> 또는 최하단 접힘 <code>"고급 · 개발자 도구"</code>로 분리<br>
+      <b>안 B:</b> 현행 유지
+    </div>
+  </div>
+
+  <div class="review-card">
+    <div><span class="tag p1">P1 · 최우선</span><span class="tag area">보스 연출·공정성</span><strong>[ ] B-3. 곰 보스 잡기(<code>Skill_02</code>, 300 대미지·가드/회피 불가) 전용 텔레그래프 구분 연출</strong></div>
+    <p class="item-desc" style="margin-top:6px">현재 방어·구르기를 모두 무시하는 300 대미지 잡기가 일반 강공격과 똑같은 붉은 부채꼴 + 패링 유도 황금 플래시로 표시되어 초행 유저를 속입니다.</p>
+    <div class="opts">
+      <b>안 A (권장):</b> 잡기·가드불가 전용 플래그 추가 → 황금 패링 플래시 OFF + 보라/진홍 이중 경계 텔레그래프 (필요 시 단일 HTML 프리뷰 먼저 제출)<br>
+      <b>안 B:</b> 색상은 유지하되 패링 유도 황금 플래시만 제거 + 0.3 잡기 범위와 부채꼴 1:1 일치
+    </div>
+  </div>
+
+  <div class="review-card">
+    <div><span class="tag p2">P2 · 권장</span><span class="tag area">전투·승마 조작감</span><strong>[ ] B-4. 전투 중 승마 하마(<code>dismount</code>) 1.3초 무방비 해소 + 0.3 구르기 입력 버퍼(0.12s)</strong></div>
+    <p class="item-desc" style="margin-top:6px">게임 안내대로 전투 중 말에서 내리면 1.3초간 회피·방어·물약이 전면 잠겨 확정 피격되며, 넉다운 기상·착지 직전 <code>Shift</code> 구르기에 버퍼가 없어 입력이 종종 씹힙니다.</p>
+    <div class="opts">
+      <b>안 A (권장):</b> 전투 중 하마 시 <code>Shift</code> 구르기 캔슬 허용 + 0.3 전용 <code>0.12s</code> 구르기 입력 버퍼 추가 (0.2 무영향)<br>
+      <b>안 B:</b> 하마 구르기 캔슬만 적용 &nbsp;|&nbsp; <b>안 C:</b> 현행 유지
+    </div>
+  </div>
+
+  <div class="review-card">
+    <div><span class="tag p2">P2 · 권장</span><span class="tag area">보스 밸런스</span><strong>[ ] B-5. 엘레나 2페이즈 <code>지옥의 손아귀</code> 즉사기 밸런스 조정 여부</strong></div>
+    <p class="item-desc" style="margin-top:6px">30% 돌진 연계 오발동 버그는 그룹 A에서 즉시 수정했습니다. 정상 로테이션에서 시전되는 <code>지옥의 손아귀</code>는 현재 가드·탈출 불가 100% 즉사입니다.</p>
+    <div class="opts">
+      <b>안 A:</b> 최대 HP 60% 수준 고대미지(또는 연타 탈출 가능)로 완화해 실수 1회 즉사 스트레스 감소<br>
+      <b>안 B:</b> 긴장감 유지를 위해 현행 즉사 판정 유지 (회피 여유/시각 예고만 보강)
+    </div>
+  </div>
+
+  <div class="review-card">
+    <div><span class="tag p2">P2 · 권장</span><span class="tag area">가방 UX</span><strong>[ ] B-6. 가방 미등록 소비 아이템(물약·비약) 즉시 사용 허용 여부</strong></div>
+    <p class="item-desc" style="margin-top:6px">현재 연금술로 만든 달빛 비약·곰쓸개 등을 마시려면 반드시 퀵슬롯 1~4에 먼저 등록해야 <code>사용</code> 버튼이 나타납니다.</p>
+    <div class="opts">
+      <b>안 A (권장):</b> 퀵슬롯 미등록 상태에서도 가방 상세에서 바로 <code>사용</code> 버튼 제공<br>
+      <b>안 B:</b> 퀵슬롯 전용 정책 유지 + 짧은 안내 문구만 표시
+    </div>
+  </div>
+
+  <div class="review-card">
+    <div><span class="tag p2">P2 · 권장</span><span class="tag area">세이브 복구 UI</span><strong>[ ] B-7. 손상된 세이브 감지 시 체크섬 백업 복구 확인 다이얼로그 연결</strong></div>
+    <p class="item-desc" style="margin-top:6px"><code>SaveStore</code>의 <code>auditSlot()</code>/<code>recoverSlotFromBackup()</code> 엔진은 준비되어 있으나 UI 복구 확인창은 아직 미노출 상태입니다(손상 원본 자동 덮어쓰기 금지 원칙 준수).</p>
+    <div class="opts">
+      <b>안 A (권장):</b> 손상 감지 시 손상본을 <code>preserved</code>에 보존한 채 사용자 확인을 받아 직전 정상 백업으로 복구하는 모달 연결<br>
+      <b>안 B:</b> 현행(백업 저장만 유지) 보류
+    </div>
+  </div>
+
+  <div class="review-card">
+    <div><span class="tag p3">P3 · 후속/실기기</span><span class="tag area">엔진·실기기·음향</span><strong>[ ] B-8. 보스 셰이더 웜업 상한 폴백 + 기존 실기기 측정 및 음향 검수 대기 항목</strong></div>
+    <p class="item-desc" style="margin-top:6px">
+      • <code>boss-shader-warmup.js:49-70</code>의 엔진 셰이더 상한(256) 초과 시 <code>keepPreparedEffect()</code> 폴백 추가(장기 세션 재컴파일 방지).<br>
+      • 지난 폴리싱에서 배포 완료된 실기기 측정 대기 항목(S23 마녀 2페이즈 FPS / iPhone 14 Pro 동굴→마을 메모리 회수·콜드 기동·PWA <code>새 버전 적용</code> 버튼).<br>
+      • 신규 음향(종별 SFX/보스곡)은 <code>AGENTS.md</code> 규칙에 따라 기존 음원과 동음량 비교 단일 HTML 검수본 승인 후에만 연결.
+    </p>
+  </div>
+</section>
+
+<section>
+  <h2>4. 검증 결과 및 실기기 검수 경계 (투명성 고지)</h2>
+  <table>
+    <thead>
+      <tr><th>구분</th><th>검증 항목</th><th>상태</th><th>비고</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>자동 회귀 CI</strong></td>
+        <td><code>npm run test:ci</code> 전체 189개 스위트 (신규 <code>v03-fresh-eyes-polish.test.js</code> 포함 · 1,317 PASS / 0 FAIL)</td>
+        <td><span class="tag done">PASS</span></td>
+        <td>Node/NullEngine 기반 로직·기하·i18n·순환의존성 0건 검증</td>
+      </tr>
+      <tr>
+        <td><strong>프로덕션 빌드</strong></td>
+        <td><code>ci-build-releases.mjs</code> + <code>stage-edition-pages.mjs</code></td>
+        <td><span class="tag done">PASS</span></td>
+        <td>0.3 프로덕션 번들·SW(<code>r3</code> <code>wav</code> + <code>activate</code> 정리)·스테이징 정합 확인</td>
+      </tr>
+      <tr>
+        <td><strong>라이브 배포</strong></td>
+        <td><code>warrior</code> &amp; <code>archer</code> 푸시 및 GitHub Pages HTTP 200·새 번들 확인</td>
+        <td><span class="tag done">배포 확인</span></td>
+        <td>단일 검수 경로 <span class="urlbox">https://ranke0802.github.io/moonforest/ArcherPreviewSite/moonforest-0.3.html</span></td>
+      </tr>
+      <tr>
+        <td><strong>실기기 체감</strong></td>
+        <td>iPhone 14 Pro (PWA) · Galaxy S23 · PC 실화면·FPS·발열·터치 감각</td>
+        <td><span class="tag p2">사용자 검수 대기</span></td>
+        <td>Node/NullEngine·HTTP 검증은 실기기 GPU/FPS/발열 인증이 아님</td>
+      </tr>
+    </tbody>
+  </table>
+  <div class="notice" style="margin-top:14px">
+    <strong>보존 확인:</strong> 0.2 전투·리깅·원형 링 동작, 기존 화질·LOD·MSAA·승인 음원, 4K 원본 에셋 및 기존 <code>validation.json</code> 2건은 단 1바이트도 손상·삭제하지 않았습니다.
+  </div>
+</section>
+
+</div>
+<script>
+const btns=[...document.querySelectorAll('#done-filters button')];
+const rows=[...document.querySelectorAll('#done-list li')];
+for(const btn of btns){
+  btn.addEventListener('click',()=>{
+    const f=btn.dataset.filter;
+    for(const b of btns)b.classList.toggle('on',b===btn);
+    for(const li of rows)li.style.display=(f==='all'||li.dataset.cat===f)?'':'none';
+  });
+}
+</script>
+</body>
+</html>

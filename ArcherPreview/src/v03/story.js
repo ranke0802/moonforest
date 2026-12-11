@@ -218,7 +218,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   if(!tips.queue.length||dialogue.open||boss)return;
   let at=0;
   if(engaged){at=-1;for(let i=0;i<tips.queue.length;i++)if(tips.queue[i].combat===true){at=i;break;}if(at<0)return;}
-  const tip=at?tips.queue.splice(at,1)[0]:tips.queue.shift();tips.showing=tip;tips.left=tip.seconds??TIP_SECONDS;hud.setTip({title:tip.title,lead:touch?tip.touch:tip.keys,text:tip.text});if(touch&&tip.target)hud.setRing(tip.target);
+  const tip=at?tips.queue.splice(at,1)[0]:tips.queue.shift();tips.showing=tip;tips.left=tip.seconds??TIP_SECONDS;hud.setTip({title:tip.title,lead:touch?tip.touch:tip.keys,text:tip.text,seconds:tips.left});if(touch&&tip.target)hud.setRing(tip.target);
  }
  // Commit the 0.3 reward (and any final delivery) before advancing the log.
  // If the log write is interrupted its wallet receipt restores the completion.
@@ -242,7 +242,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   const options=quest.choice.options,picks=readPicks();
   if(options.some(option=>option.id===picks[quest.id])||!dialogue.choose)return;
   const hello=content.DIALOGUES[quest.choice.line]?.[0];
-  const id=await dialogue.choose(options.map(option=>({id:option.id,label:rewardLabel(option.reward)})),{who:hello?.who??null,line:hello?.text??null});
+  const id=await dialogue.choose(options.map(option=>({id:option.id,label:rewardLabel(option.reward)})),{who:hello?.who??null,line:hello?.text??null,escapeCloses:false});
   picks[quest.id]=options.some(option=>option.id===id)?id:options[0].id;
   try{save.journey.setItem(pickKey,JSON.stringify(picks));}catch{/* the first option is paid */}
   stageMark?.('pick:'+quest.id+':'+picks[quest.id]);
@@ -836,23 +836,46 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
     markers?.set(member.npc.id,null);member.showingQuestMark=false;
    }
   }
-  // Goals on another map: mark the way out instead.
-  const step=log.step();let away=null;
-  if(step?.type==='reach'||step?.type==='defeat')away=step.map;
-  else if(step?.type==='talk')for(const id of step.targets){
-   if(!log.isTarget(id))continue;
-   let present=false;for(const member of cast)if(member.npc.id===id){present=true;break;}
-   if(!present&&(away=npcHome(id)?.map))break;
+  // Goals on another map or combat spot: follow the currently tracked quest page (errand/special or main).
+  const shownErrand=questPage&&errands.isActive(questPage)?errands.errand(questPage):afterLine();
+  const trackedStep=shownErrand?errands.step(shownErrand.id):log.step();
+  let away=null,spotGoal=null;
+  if(shownErrand&&trackedStep){
+   if(trackedStep.type==='defeat'){
+    if(trackedStep.map&&trackedStep.map!==mapId)away=trackedStep.map;
+    else if(trackedStep.at)spotGoal=trackedStep.at;
+    else if(!trackedStep.kind&&mapId==='great-plains'&&player)spotGoal=nearestDen(player,null);
+   }else if(trackedStep.type==='deliver'&&trackedStep.source&&!deliverReady(shownErrand)){
+    if(trackedStep.source.map&&trackedStep.source.map!==mapId)away=trackedStep.source.map;
+    else if(trackedStep.source.at)spotGoal=trackedStep.source.at;
+    else if(mapId==='great-plains'&&player)spotGoal=nearestDen(player,trackedStep.source.kind?[trackedStep.source.kind]:null);
+   }else if(trackedStep.type==='reach'){
+    away=trackedStep.map;
+   }else if(trackedStep.type==='waves'){
+    const g=waves.guide();
+    if(g&&!g.npc){if(g.map&&g.map!==mapId)away=g.map;else spotGoal=g;}
+   }else{
+    const ids=trackedStep.type==='town'?[townHost(trackedStep)].filter(Boolean):(trackedStep.targets??[shownErrand.giver]);
+    for(const id of ids){
+     let present=false;for(const member of cast)if(member.npc.id===id){present=true;break;}
+     if(!present&&(away=npcHome(id)?.map))break;
+    }
+   }
+  }else if(trackedStep){
+   if(trackedStep.type==='reach'||trackedStep.type==='defeat')away=trackedStep.map;
+   else if(trackedStep.type==='talk')for(const id of trackedStep.targets){
+    if(!log.isTarget(id))continue;
+    let present=false;for(const member of cast)if(member.npc.id===id){present=true;break;}
+    if(!present&&(away=npcHome(id)?.map))break;
+   }
+   if(trackedStep.type==='defeat'&&(!trackedStep.map||trackedStep.map===mapId)&&trackedStep.id!=='fight'){
+    const den=!trackedStep.at&&!trackedStep.kind&&mapId==='great-plains'&&player?nearestDen(player,trackedStep.quota?openKinds:null):null;
+    spotGoal=trackedStep.at??den;
+   }
   }
   const exit=away&&away!==mapId?content.ROUTES?.[mapId]?.[away]:null;
   if(exit)addMapMark(exit.x,exit.z,'>');
-  // U11 (2026-11-29 player review: no goal on the minimap): a fight on this map is marked where it
-  // is fought, or for a hunt at the nearest plains den (the guide light's own choice). The opening
-  // fight is beside the player. Written only when the goal moves.
-  if(step?.type==='defeat'&&(!step.map||step.map===mapId)&&step.id!=='fight'){
-   const den=!step.at&&!step.kind&&mapId==='great-plains'&&player?nearestDen(player,step.quota?openKinds:null):null,goal=step.at??den;
-   if(goal)addMapMark(goal.x,goal.z,'*');
-  }
+  if(spotGoal)addMapMark(spotGoal.x,spotGoal.z,'*');
   if(marksChanged||mapMarks.length!==markCount){mapMarks.length=markCount;api.setMapMarkers?.(mapMarks.slice());}
   markers?.update(guide.time);
  }
@@ -1064,7 +1087,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  function runEffects(lines,{rest=true}={}){
   for(const line of lines)for(const effect of line.effects??[]){
    if(effect==='right-wagon')continue;// handled by interact (needs the member)
-   if(effect==='rest'){if(rest)restAtInn();continue;}
+   if(effect==='rest'){if(rest)restAtInn();else trigger('effect:rest');continue;}
    // give:<item>:<count> — the speaker hands bag items over (errand materials).
    if(effect.startsWith('give:')){const [,item,count]=effect.split(':'),n=Number(count)||1;if(!replaying&&api.grantItem?.(item,n)){hud.flash(t('errand.received',{items:itemName(item)+' ×'+n}));refreshErrands();}}
   }
@@ -1719,7 +1742,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
  });
  const {fallen,route,lift,thanks,resetDriver,layDriver,sendDriver,stopRoute,followRoute,driverMotion,endLift,startLift,nearLift,push}=driverLift;
  function updateLift(dt,player){
-  const step=driverLift.stepLiftPhysics(dt);
+  const step=driverLift.stepLiftPhysics(dt,nearLift(player));
   if(!step.active)return step.finished;
   if(lift.count<PUSHES&&!talking&&!dialogue.open){
    // A fight keeps the sword (interact() does not push then either).
@@ -2031,12 +2054,20 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   update(dt,s){
    if(!started||disposed||!s.ready)return;
    hud.watchCover?.();flushRewardNotices(dt);
+   let pendingPlaceName=null;
    if(s.mapId!==mapId){
     // arrive() may have built this place's cast behind the loading picture already.
     mapId=s.mapId;hudSpace?.rescan();visitKills.clear();if(castMap!==mapId)buildCast(mapId);if(!log.step()?.reading)emit({type:'reach',map:mapId});
     // The place's name in the middle of the screen on arrival (2026-11-20,
-    // user). Not over the opening scene.
-    if(!scene.pending&&!scene.active){const key='place.'+s.character,name=t(key);if(name!==key)hud.showPlace(name);}
+    // user). Not over the opening scene; if an arrival monologue plays immediately, wait until it closes.
+    if(!scene.pending&&!scene.active){
+     const key='place.'+s.character,name=t(key);
+     if(name!==key){
+      const nextStep=log.step();
+      if(nextStep?.reading&&nextStep.type==='reach'&&nextStep.map===mapId)pendingPlaceName=name;
+      else hud.showPlace(name);
+     }
+    }
    }
    // It waits for the wolf and the driver to be there (a few seconds at most): the stage stays covered meanwhile (boot.js).
    if(scene.pending){scene.pendingFor=(scene.pendingFor??0)+dt;try{if(beginAmbushScene()||scene.pendingFor>4){scene.pending=false;scene.pendingFor=0;}}catch(error){scene.pending=false;scene.pendingFor=0;console.warn('[MoonForest 0.3] ambush scene skipped',error);scene.active=false;releaseWolf(scene.wolf);api.input.setSuspended(false);}}
@@ -2045,10 +2076,11 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    if(reading?.early&&reading.type==='defeat'&&reading.map===mapId&&visitKills.has(reading.kind)&&!livingFoe(reading.kind)){visitKills.delete(reading.kind);emit({type:'defeat',kind:reading.kind,map:mapId});}
    if(reading?.reading&&reading.type==='reach'&&reading.map===mapId&&!talking&&!dialogue.open&&api.battle.combatCount===0){
     talking=true;api.input.setSuspended(true);
+    const placeAfter=pendingPlaceName;pendingPlaceName=null;
     const playing=dialogue.play(content.DIALOGUES[reading.reading]);
     if(dialogue.open)onScene?.(reading.reading);
-    void playing.then(played=>{if(played&&started&&log.step()===reading)emit({type:'reach',map:mapId});}).finally(()=>{talking=false;if(started&&!disposed)api.input.setSuspended(false);});
-   }
+    void playing.then(played=>{if(played&&started&&log.step()===reading)emit({type:'reach',map:mapId});}).finally(()=>{talking=false;if(started&&!disposed){api.input.setSuspended(false);if(placeAfter&&mapId===s.mapId)hud.showPlace(placeAfter);}});
+   }else if(pendingPlaceName){hud.showPlace(pendingPlaceName);}
    clueItems(dt);
    waves.update(dt,mapId,talking||dialogue.open);
    hidePlacedWagon();updateCover(dt);

@@ -90,10 +90,12 @@ export function writeSlotMeta(raw,edition,slot,patch,onError=null){
 // are never touched; an unreadable storage reports false instead of throwing.
 export function wipeSlot(raw,edition,slot){
  if(!validSlot(slot)||!usable(raw))return false;
- const prefix=slotPrefix(edition,slot),doomed=[];
+ const prefix=slotPrefix(edition,slot),ed=editionPrefix(edition),doomed=[];
+ const backupKeys=[`${ed}backup:slot${slot}:v1`,`${ed}preserved:slot${slot}:v1`];
  try{
   for(let i=0;i<(raw.length??0);i++){const key=raw.key(i);if(typeof key==='string'&&key.startsWith(prefix))doomed.push(key);}
   for(const key of doomed)raw.removeItem(key);
+  for(const key of backupKeys)raw.removeItem(key);
  }catch{return false;}
  const index=readSlotIndex(raw,edition);index[slot-1]=emptyMeta(slot);
  return writeIndex(raw,edition,index);

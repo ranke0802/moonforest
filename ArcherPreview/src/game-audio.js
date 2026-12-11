@@ -82,7 +82,7 @@ export class GameAudio {
     if(this.liveGuard)this.wireGuard();else this.master.connect(this.context.destination);
     this.buses={};for(const kind of AUDIO_BUSES){const bus=this.context.createGain();bus.gain.value=this.mix[kind]===false?0:1;bus.connect(this.master);this.buses[kind]=bus;}
     const context=this.context;
-    this.contextStateChanged=()=>{if(!this.disposed&&this.context===context&&context.state==='running'&&!this.suspended){this.syncMusic();this.startWantedLoops();}};
+    this.contextStateChanged=()=>{if(!this.disposed&&this.context===context&&context.state==='running'&&!this.suspended){this.beatAt=-Infinity;this.beat();this.syncMusic();this.startWantedLoops();}};
     context.addEventListener?.('statechange',this.contextStateChanged);
     // A one-frame silent source is started in the same gesture as resume,
     // rather than waiting for the first downloaded sound to unlock the route.
@@ -90,13 +90,13 @@ export class GameAudio {
   }
   resumeContext({gesture=false}={}){
     const context=this.context;if(!context||context.state==='closed'||this.suspended||this.disposed)return Promise.resolve();
-    if(context.state==='running'){this.syncMusic();this.startWantedLoops();return Promise.resolve();}
+    if(context.state==='running'){this.beatAt=-Infinity;this.beat();this.syncMusic();this.startWantedLoops();return Promise.resolve();}
     // A fresh trusted tap must be able to retry a WebKit resume promise which
     // never settled. Automatic visibility updates still share one request.
     if(this.resumePending&&!gesture)return this.resumePending;
     this.selectAudioSession();this.resumeAttempts++;
     let pending;try{pending=Promise.resolve(context.resume());}catch{this.failed++;return Promise.resolve();}
-    const settled=pending.then(()=>{if(this.disposed||this.context!==context)return;if(this.suspended&&context.state==='running')context.suspend().catch(()=>{});else if(context.state==='running'){this.syncMusic();this.startWantedLoops();}},()=>{if(!this.disposed)this.failed++;}).finally(()=>{if(this.resumePending===settled)this.resumePending=null;});
+    const settled=pending.then(()=>{if(this.disposed||this.context!==context)return;if(this.suspended&&context.state==='running')context.suspend().catch(()=>{});else if(context.state==='running'){this.beatAt=-Infinity;this.beat();this.syncMusic();this.startWantedLoops();}},()=>{if(!this.disposed)this.failed++;}).finally(()=>{if(this.resumePending===settled)this.resumePending=null;});
     this.resumePending=settled;return settled;
   }
   unlock(){

@@ -158,6 +158,7 @@ export function createQuestPager({doc,host,mainPage,onPage=()=>{}}){
   event.preventDefault();go(event.code===PAGE_KEYS.next?1:-1);
  };
  doc.addEventListener('keydown',key);
+ paintDots();
  return {
   set,go,pulse,
   get page(){return index===0?null:list[index-1]?.id??null;},

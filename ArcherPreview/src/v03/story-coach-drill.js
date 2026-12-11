@@ -258,7 +258,7 @@ export function createCoachDrillController({
    coachState.lastX = player.x; coachState.lastZ = player.z;
   }
   if (coachState.alpha === null && camera) coachState.alpha = camera.alpha;
-  const stateName = controller?.guarding ? 'guard' : controller?.state;
+  const stateName = controller?.guarding ? 'guard' : controller?.shieldPending ? 'shieldPending' : controller?.state;
   for (; coachState.index < hints.length; coachState.index++) {
    const done = hints[coachState.index].done;
    const chained = controller?.attackIndex ?? 0;

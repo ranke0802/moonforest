@@ -108,7 +108,7 @@ export function createRewardHud({doc,mount=doc.body,icon=townItemIcon}){
   // as cells with their count, like the bag's. Returns false when there is nothing to name.
   showBoss({boss:id='elena',gold=0,xp=0,potions=0,armor=null,items=null}={}){
    const keys=BOSS_NAME[id];if(!keys)return false;
-   delete boss.dataset.tone;delete bossBand.dataset.tone;slotList.hidden=false;
+   delete boss.dataset.tone;delete bossBand.dataset.tone;boss.style.animationDuration='';bossBand.style.animationDuration='';slotList.hidden=false;
    write(bossKicker,t('boss.kicker'));write(bossTitle,t('boss.clear'));write(bossName,keys.map(key=>t(key)).join(' '));write(bossLabel,t('boss.rewards'));
    const rows=[];
    if(xp>0)rows.push(['xp',xp,true,t('boss.xp')]);
@@ -127,6 +127,7 @@ export function createRewardHud({doc,mount=doc.body,icon=townItemIcon}){
    if(!name)return false;
    const done=kind==='done';
    boss.dataset.tone='crimson';bossBand.dataset.tone='crimson';
+   const dur=done?'4.8s':'3.8s';boss.style.animationDuration=dur;bossBand.style.animationDuration=dur;
    write(bossKicker,t('special.kicker'));
    write(bossTitle,t(done?'special.clear':'special.accept'));
    write(bossName,name);

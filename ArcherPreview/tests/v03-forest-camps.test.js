@@ -73,7 +73,7 @@ test('M07 goblins: entering the forest brings the camp goblins, their defeats co
   // The sword is picked up first: read, and it counts; then the poison.
   const read=async()=>{const said=[];for(let i=0;i<80;i++){frame();await tick();if(story.dialogueOpen){said.push(document.querySelector('.v03-dialogue-text').textContent);document.querySelector('.v03-dialogue-next').click();}else if(said.length)break;}for(let i=0;i<4;i++){frame();await tick();}return said;};
   grantItem('halian-sword');assert.ok((await read()).length>0,'the sword is read');
-  assert.equal(story.log.objective(),'고블린이 떨어뜨린 물건 주워 살피기 (1/2)');
+  assert.equal(story.log.objective(),'고블린 유류품 살피기 (1/2)');
   grantItem('goblin-poison');assert.ok((await read()).length>0,'the poison is read');
   assert.equal(story.log.step().id,'hobgoblin');
   // Only the hobgoblin of this step drops the armour; a goblin now drops nothing of the quest.

@@ -1753,7 +1753,7 @@ try {
   // The Studio controls live outside the preview iframe. Moving focus to
   // those controls blurs its window even while the document stays visible.
   // Actual hidden/modal suspension is still owned by syncPlayback below.
-  engine.renderEvenInBackground=cinematicAuthoringPreview;
+  engine.renderEvenInBackground=cinematicAuthoringPreview||playsHidden();
   applyRenderQuality();
   await startupLayouts;
   world = createWorld(engine,{village:isVillage(),forest:isForest(),cave:isCave(),plains:isPlains(),warrior:isWarrior(),touchDevice,lowShadow:!!versionRoute.edition&&isConstrainedDesktopGpu(gpuTier,touchDevice),gameplayV03:!!versionRoute.edition&&!versionRoute.worldRevision,deferNavigationWarm:!!versionRoute.edition&&isVillage()});
@@ -2044,12 +2044,13 @@ try {
   world.scene.onDisposeObservable.addOnce(()=>minimapTravel?.dispose());
   bindMapPortal();
   frameLoop=new FrameLoop(engine,dt=>{
+    world.audioLiveness?.pulse?.();
     world.loadProbe?.frame(frameLoop.workMs??0);loadPhaseProbe?.frame(frameLoop.workMs??0);
     // Resize/context callbacks can request an isolated frame while the gameplay loop is paused.
     if(characterMenuOpening||characterMenu?.open)return;
     const firstCollectedFrame=frameDiagnostics.beginFrame((ready||!!world.toolLease?.active)&&!loadingAsset&&frameLoop.running,engine.maxFPS);
     if(frameDiagnostics.collecting)shaderBirths.beginFrame(firstCollectedFrame);
-    if(adaptivePerformance.sample(frameLoop.intervalMs||dt*1000,{active:ready&&!loadingAsset&&!mapTransition?.busy&&frameLoop.running&&!document.hidden&&!world.v03?.covered&&!world.v03?.staged,skipSample:sceneDiagnostics.wasDrawCpuSampled(world.scene?.getFrameId?.()),targetMs:1000/Math.min(engine.maxFPS||60,60),workMs:frameLoop.workMs??undefined}))applyAdaptivePerformance();
+    if(adaptivePerformance.sample(frameLoop.intervalMs||dt*1000,{active:ready&&!loadingAsset&&!mapTransition?.busy&&frameLoop.running&&!document.hidden&&!frameLoop.background&&!windowBlurred&&!world.v03?.covered&&!world.v03?.staged,skipSample:sceneDiagnostics.wasDrawCpuSampled(world.scene?.getFrameId?.()),targetMs:1000/Math.min(engine.maxFPS||60,60),workMs:frameLoop.workMs??undefined}))applyAdaptivePerformance();
     if(adaptivePerformance.enabled&&world.gameplayV03)warmAdaptiveShadows(world,ready&&!loadingAsset&&!mapTransition?.busy&&frameLoop.running&&!document.hidden&&world.v03?.playing&&adaptivePerformance.settings.emergency&&adaptivePerformance.settings.shadows&&!boss.combatCount);
     // 0.3: files of the map behind the nearest road, fetched on approach. Owned by this world
     // (v03/next-map-prefetch.js); travel cancels it beside its own downloads.

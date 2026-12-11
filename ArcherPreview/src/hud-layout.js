@@ -102,7 +102,7 @@ export function resolveHudBox(group,value,box,viewport,responsiveScale=1){
 export const POTION_SLOTS_HUD_SELECTOR='#app[data-potion-slots][data-hud-input=pc] .mf-potion-bar, #app:not([data-potion-slots]) #potion-button, #app:not([data-hud-input=pc]) #potion-button';
 export function setupHudLayout({root,storage,getReady=()=>true,resetInput=()=>{},onPauseChange=()=>{},onClose=()=>{},selectors={},orientationDefaults=null}){
   const doc=root.ownerDocument,win=doc.defaultView;
-  const resolveGroups=()=>HUD_GROUPS.map(g=>({...g,selector:selectors[g.id]??g.selector})).map(g=>({...g,node:root.querySelector(g.selector)})).filter(g=>g.node);
+  const resolveGroups=()=>HUD_GROUPS.map(g=>({...g,selector:selectors[g.id]??g.selector})).map(g=>({...g,node:root.querySelector(g.selector)??doc.querySelector(g.selector)})).filter(g=>g.node);
   let groups=resolveGroups();
   const original=new Map(groups.map(g=>[g.id,{translate:g.node.style.translate||'',scale:g.node.style.scale||'',origin:g.node.style.transformOrigin||''}]));
   // PC (mouse and keyboard) keeps its own layout and default, apart from the

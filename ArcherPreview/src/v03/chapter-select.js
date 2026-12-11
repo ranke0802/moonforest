@@ -6,7 +6,7 @@ const WORDS={
  en:{menu:'Chapters',resume:'Continue',newSlot:'Begin',complete:'Cleared · Explore',locked:'Clear the previous chapter',later:'Coming later',reset:'Start over in this slot',again:'Replay',exitReplay:'Return to Free Explore',chapters:['The Warrior','Elena','The Demon King’s Castle','Vivian','A Choice Rewound','The Table of Bonds','Epilogue']},
  ja:{menu:'章を選ぶ',resume:'続きから',newSlot:'はじめる',complete:'クリア済み・自由探索',locked:'前章クリアで解放',later:'準備中',reset:'このスロットで最初から',again:'再プレイ',exitReplay:'自由探索に戻る',chapters:['戦士編','エレナ編','魔王城','ヴィヴィアン編','巻き戻された選択','絆の食卓','エピローグ']},
  zh:{menu:'章节选择',resume:'继续',newSlot:'开始冒险',complete:'已通关 · 自由探索',locked:'通关上一章后解锁',later:'尚未开放',reset:'在此存档重新开始',again:'重玩',exitReplay:'返回自由探索',chapters:['战士篇','艾莲娜篇','魔王城','薇薇安篇','回溯的抉择','羁绊的餐桌','尾声']},
- vi:{menu:'Chọn chương',resume:'Tiếp tục',newSlot:'Bắt đầu',complete:'Đã xong · Khám phá',locked:'Hoàn thành chương trước',later:'Sắp ra mắt',reset:'Chơi lại từ đầu ở ô này',again:'Chơi lại',exitReplay:'Về chế độ Khám phá',chapters:['Nữ chiến binh','Elena','Lâu đài Ma Vương','Vivian','Lựa chọn được tua lại','Bàn tiệc duyên phận','Vĩ thanh']},
+ vi:{menu:'Chọn chương',resume:'Tiếp tục',newSlot:'Bắt đầu',complete:'Đã xong · Khám phá',locked:'Hoàn thành chương trước',later:'Sắp ra mắt',reset:'Chơi lại từ đầu ở ô này',again:'Chơi lại',exitReplay:'Về chế độ Khám phá',chapters:['Chiến binh','Elena','Lâu đài Ma Vương','Vivian','Lựa chọn được tua lại','Bàn tiệc duyên phận','Vĩ thanh']},
 };
 export const chapterWords=(lang=language())=>WORDS[lang]??WORDS.en;
 // used: the slot already holds a record (the chapter it is on reads "continue").

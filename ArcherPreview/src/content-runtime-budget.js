@@ -19,7 +19,7 @@ function manualOwner(battle){
  for(const actor of actors){if(actor.hiddenPreparationPending||actor.loading){result.preparing++;continue;}if(actor.active&&!actor.corpseGone)result.live++;else result.dormant++;if(!actor.assetPrepared)result.unprepared++;}
  const libraries=new Set([battle?.models,battle?.wolfModels,battle?.goblinModels,battle?.elenaModels,battle?.mourningModels,...Object.values(battle?.regularWolves??{}).map(entry=>entry.models)].filter(Boolean));
  for(const library of libraries)if(library.lifetime&&!library.lifetime.signal?.aborted)result.sourceLoadsPending++;
- result.pendingOperations=(battle?.loading?1:0)+(battle?.residentPendingPreparation?1:0)+(battle?.mourningWarmJob?1:0)+(battle?.manualTransformPreparation?1:0);
+ result.pendingOperations=(battle?.loading?1:0)+(battle?.residentPendingPreparation?1:0)+(battle?.mourningWarmPending?1:0)+(battle?.manualTransformPreparation?1:0);
  return result;
 }
 function npcOwner(runtime,snapshot){

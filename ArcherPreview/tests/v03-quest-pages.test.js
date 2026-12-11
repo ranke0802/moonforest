@@ -156,7 +156,7 @@ test('story: pages in the order taken, the stored page comes back, a finished or
   assert.deepEqual(v.pages(),['main','S04','S01','S02'],'accepted order, not definition order');
   assert.equal(v.story.questPage,'S01');assert.equal(v.$('.v03-quest-count').textContent,'선택 의뢰 3');
   assert.equal(v.$('.v03-quest-track').style.transform,'translate3d(-200%,0,0)');
-  assert.equal(v.$('[data-page=S01] .v03-errand-step').textContent,'대평원에서 짐승 두 마리 쫓아내기 (1/2)');
+  assert.equal(v.$('[data-page=S01] .v03-errand-step').textContent,'대평원 짐승 처치 (1/2)');
   // Turning stores the id (never translated text).
   v.$('.v03-quest-turn.is-next').click();assert.equal(v.story.questPage,'S02');assert.equal(v.values.get('v03-quest-page-v1'),'S02');
   v.$('.v03-quest-turn.is-prev').click();v.$('.v03-quest-turn.is-prev').click();v.$('.v03-quest-turn.is-prev').click();
@@ -185,7 +185,7 @@ test('story: taking a new errand keeps the page and lights the count; finishing 
   assert.ok(v.$('.v03-quest-count').classList.contains('is-new'));assert.equal(v.$('.v03-quest-count').textContent,'선택 의뢰 2');
   // The last beast on the plains, then the report to Jeffrey (the youth).
   v.story.update(1/60,{ready:true,mapId:'great-plains',character:'warrior-plains'});v.story.defeat({kind:'wolf'});
-  assert.equal(v.$('[data-page=S01] .v03-errand-step').textContent,'제프리에게 알리기');assert.equal(v.story.questPage,'S01');
+  assert.equal(v.$('[data-page=S01] .v03-errand-step').textContent,'제프리에게 보고');assert.equal(v.story.questPage,'S01');
   await talkTo(v,'youth');
   assert.equal(v.story.questPage,null,'back on the main page');assert.deepEqual(v.pages(),['main','S02']);
   assert.equal(v.values.has('v03-quest-page-v1'),false);

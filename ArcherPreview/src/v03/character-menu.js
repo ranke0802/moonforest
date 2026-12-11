@@ -196,9 +196,11 @@ export function createCharacterMenu({root,read,equip,equipItem,registerItem,unre
           targets.append(slot);
         });
         if(row.quickSlot>=0){
+          const actions=make('div','mf-menu-actions');
           const use=button(t('char.use'),()=>{if(read().canUseSlot?.(row.quickSlot)){dialog.close();usePotion(row.quickSlot);}});
           use.disabled=!state.canUseSlot?.(row.quickSlot);
-          detail.append(use,button(t('potion.remove'),()=>{restoreBagFocus=true;unregisterItem?.(row.quickSlot);show('Inventory');}));
+          actions.append(use,button(t('potion.remove'),()=>{restoreBagFocus=true;unregisterItem?.(row.quickSlot);show('Inventory');}));
+          detail.append(actions);
         }
         return;
       }
@@ -230,7 +232,7 @@ export function createCharacterMenu({root,read,equip,equipItem,registerItem,unre
     for(let i=list.length;i<Math.ceil(list.length/6)*6;i++){const blank=make('i','mf-menu-empty');blank.setAttribute('aria-hidden','true');grid.append(blank);}
     const current=list.find(row=>row.id===selected)??list[0];
     inspect(current);
-    if(bagScrollTop>0)grid.scrollTop=bagScrollTop;
+    if(bagScrollTop>0)bag.scrollTop=bagScrollTop;
     if(restoreBagFocus){restoreBagFocus=false;nodes.get(current?.id)?.focus?.({preventScroll:true});}
   }
   function vector(tag,attributes){
@@ -364,8 +366,8 @@ export function createCharacterMenu({root,read,equip,equipItem,registerItem,unre
   }
   function show(name){
     if(disposed)return;
-    const prevGrid=page==='Inventory'&&name==='Inventory'?body.querySelector('.mf-menu-grid'):null;
-    bagScrollTop=prevGrid?prevGrid.scrollTop:0;
+    const prevBag=page==='Inventory'&&name==='Inventory'?body.querySelector('.mf-menu-bag'):null;
+    bagScrollTop=prevBag?prevBag.scrollTop:0;
     if(pendingDraw)win.cancelAnimationFrame(pendingDraw);pendingDraw=0;
     slotPicker?.dispose();slotPicker=null;clearMount();page=name;poseFrame=null;delete root.dataset.characterPortrait;relabel();
     if(!dialog.open){

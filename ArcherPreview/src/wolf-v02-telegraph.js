@@ -51,9 +51,10 @@ export class WolfV02Telegraph{
   this.serial=b.serial;this.phase=phase.id;this.stage=b.time<phase.start?'windup':b.time<=phase.end?'active':'recovery';this.samples=phase.samples.length;
   const clip=profile.clip,scale=e.config.scale,yaw=e.motionYaw??e.actor.rotation.y,cos=Math.cos(yaw),sin=Math.sin(yaw),originYaw=yawAt(clip,action.clipStart??0);
   rootAt(clip,b.time,this.root);
+  const v03StaticMelee=!!(e.world?.gameplayV03&&!action.momentumRam&&!action.capture&&b.time<(action.contactStart??action.impact??0));
   for(let i=0;i<phase.samples.length;i++){
    const sample=phase.samples[i],point=this.points[i];rootAt(clip,sample.time,this.futureRoot);
-   const x=(this.futureRoot[0]-this.root[0])*scale,z=(this.futureRoot[2]-this.root[2])*scale,angle=yaw+yawAt(clip,sample.time)-originYaw,c=Math.cos(angle),s=Math.sin(angle);
+   const x=v03StaticMelee?0:(this.futureRoot[0]-this.root[0])*scale,z=v03StaticMelee?0:(this.futureRoot[2]-this.root[2])*scale,angle=yaw+yawAt(clip,sample.time)-originYaw,c=Math.cos(angle),s=Math.sin(angle);
    const extra=phase.kind==='maul'?1-e.v02Ram.chaseProgress:0;
    point.x=e.actor.position.x+x*cos+z*sin+(sample.point[0]*c+sample.point[2]*s)*scale+e.v02Ram.chaseCorrectionX*extra;point.z=e.actor.position.z+z*cos-x*sin+(sample.point[2]*c-sample.point[0]*s)*scale+e.v02Ram.chaseCorrectionZ*extra;
    point.radius=sample.radius+e.player.metadata?.playerDimensions?.moveRadius*hitScale.playerHurt;

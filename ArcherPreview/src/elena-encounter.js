@@ -125,7 +125,7 @@ export class ElenaEncounter extends BossEncounter {
         const dx=aim.x-origin.x,dz=aim.z-origin.z;
         if(dx*dx+dz*dz>.0025)this.actor.rotation.y=Math.atan2(dx,dz);
       }
-      this.spell.aim(aimSerial,spec.pattern,origin,aim,{range:spec.range,bossRadius:this.radius+.3,
+      this.spell.aim(aimSerial,spec.pattern,origin,aim,{range:spec.range,bossRadius:spec.magic==='ray'?Math.min(this.radius*.55,.85):this.radius+.3,
         scale:this.phase===2?MOURNING_SIZE_SCALE:1,halfWidth:spec.halfWidth,targetRadius:spec.area,magic:spec.magic});
     }
     const warnDuration=multiRay&&shotIndex>0?DEATH_RAY_INTERVAL:this.brain.castWarningDuration;

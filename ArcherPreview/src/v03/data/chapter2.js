@@ -26,12 +26,12 @@ const lines={
  ],
 };
 const objectives=[
- ['여관에서 일지의 첫 장 읽기','Read the first page at the inn','宿で日誌の最初の頁を読む','到旅店读日记的第一页','Đọc trang đầu tại quán trọ'],
+ ['여관서 일지 첫 장 읽기','Read journal page 1','宿で日誌の1頁を読む','旅店读日记首页','Đọc trang 1 nhật ký'],
  // The palisade scout is Jeffrey since 2026-11-27 (chapter1.js NPCS youth): the prompt names him, so does the goal.
- ['목책을 지키는 제프리에게 다음 장 건네받기','Collect the next page from Jeffrey at the palisade','柵を守るジェフリーから次の頁を受け取る','向守木栅的杰弗里领取下一页','Nhận trang tiếp theo từ Jeffrey ở hàng rào'],
- ['동굴로 돌아가 실험 기록 찾기','Return to the cave for the laboratory notes','洞窟へ戻り実験記録を探す','回到洞穴寻找实验记录','Trở lại hang tìm ghi chép thí nghiệm'],
- ['성소에서 비탄의 마녀와의 전투 되짚기','Relive the encounter with the Mourning Witch','聖所で悲嘆の魔女との戦いを追体験する','在圣所重温与悲恸魔女的战斗','Sống lại trận chiến với Phù thủy Bi ai'],
- ['여관에서 일지의 마지막 장 덮기','Close the last page at the inn','宿で日誌の最後の頁を閉じる','到旅店合上日记的末页','Khép trang cuối tại quán trọ'],
+ ['제프리에게 일지 받기','Get next journal page','ジェフリーから日誌を受取る','找杰弗里领下一页','Nhận trang nhật ký sau'],
+ ['동굴서 실험 기록 찾기','Find lab notes in cave','洞窟で実験記録を探す','洞穴寻找实验记录','Tìm ghi chép trong hang'],
+ ['성소서 마녀전 되짚기','Relive Witch battle','聖所で魔女戦を追体験','圣所重温魔女战','Sống lại trận Phù thủy'],
+ ['여관서 일지 덮기','Close journal at inn','宿で日誌を閉じる','旅店合上日记','Khép trang nhật ký ở quán trọ'],
 ];
 const caption=['엘레나의 일지','Elena’s Journal','エレナの日誌','艾莲娜的日记','Nhật ký của Elena'];
 const end=['2장 끝 · 엘레나의 일지','Chapter 2 complete · Elena’s Journal','第2章 完 · エレナの日誌','第二章 完 · 艾莲娜的日记','Hết chương 2 · Nhật ký của Elena'];

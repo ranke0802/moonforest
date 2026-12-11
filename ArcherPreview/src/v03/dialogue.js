@@ -88,7 +88,7 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
   return tasks.length?Promise.allSettled(tasks):null;
  }
  let lines=null,index=0,finish=null;
- let choices=null,chosen=0,pick=null,armedAt=0,shownAt=-Infinity;
+ let choices=null,chosen=0,pick=null,armedAt=0,shownAt=-Infinity,allowEscape=true;
  // A held press: one from a person inside the minimum hold of the line now up.
  const held=event=>trusted(event)&&holding(shownAt,now());
  const clearArtFallback=()=>{if(artFallbackTimer!=null){clearTimeout(artFallbackTimer);artFallbackTimer=null;}};
@@ -188,7 +188,7 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
    else if(code==='KeyD'||code==='ArrowRight'||code==='KeyS'||code==='ArrowDown'){chosen=Math.min(last,chosen+1);mark();}
    // While the greeting is still typing the first press shows it whole, as on any line.
    else if(code==='Enter'||code==='Space'||code==='KeyE'){if(event.repeat)return;if(!typewriter.complete())settle(chosen,{event});}
-   else if(code==='Escape')settle(last,{event});
+   else if(code==='Escape'){if(allowEscape)settle(last,{event});}
    else return;
    event.preventDefault();event.stopImmediatePropagation();return;
   }
@@ -225,10 +225,10 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
   // options: [{id,label,mark?}]. line: what the speaker says above the choices (typed like
   // any line; none leaves only the name). Resolves with the picked id (null when cancelled).
   // selected: the entry highlighted first (story: the one after what was just done, U22).
-  choose(options,{who:name=null,line=null,selected=0}={}){
+  choose(options,{who:name=null,line=null,selected=0,escapeCloses=true}={}){
    if(lines||choices||!Array.isArray(options)||!options.length)return Promise.resolve(null);
    const openStart=now();
-   choices=options;chosen=Math.max(0,Math.min(options.length-1,selected|0));armedAt=now()+CHOICE_ARM_MS;shownAt=now();blip?.prime?.();const kept=reopen();
+   choices=options;allowEscape=escapeCloses!==false;chosen=Math.max(0,Math.min(options.length-1,selected|0));armedAt=now()+CHOICE_ARM_MS;shownAt=now();blip?.prime?.();const kept=reopen();
    who.textContent=name?speaker(name):'';who.hidden=!name;next.hidden=true;box.classList.add('is-choosing');
    if(line){text.hidden=false;said.textContent=line;typewriter.start(text,line,{who:name});text.scrollTop=0;}
    else{typewriter.stop();said.textContent='';text.textContent='';text.hidden=true;}
