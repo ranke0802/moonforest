@@ -271,3 +271,34 @@ test('0.3 dynamic day-night progression, random rain transitions, and minimap ti
   remaster.dispose();
   assert.equal(minimapEl.querySelector('.v03-sky-chip'),null,'chip removed cleanly on dispose');
 });
+
+test('0.3 hotfix guards: mountain material unfreezes at most once (no 0.25s scene-wide scans) and meadow LRU evicts without full cache wipe',tCtx=>{
+  const {world}=makeWorld(tCtx,{mapId:'great-plains',touchDevice:true});
+  let unfreezeCalls=0;
+  const origUnfreeze=world.mountains.material.unfreeze.bind(world.mountains.material);
+  world.mountains.material.unfreeze=()=>{unfreezeCalls++;return origUnfreeze();};
+  let clearMonoCalls=0;
+  world.sceneryInk={next:999,clearMonochrome(){clearMonoCalls++;}};
+
+  const remaster=createV03Remaster({world,getWeather:()=>'auto'});
+  const meadow=createV03NatureMeadow(world,{ios:false});
+  remaster.attachNature({meadow});
+  tCtx.after(()=>remaster.dispose());
+
+  // Advance across the entire dusk transition (16:00 -> 20:30, ~135s = >500 clock refreshes)
+  remaster.setHour(16.0);
+  for(let s=0;s<140;s+=0.5){
+    remaster.tick(s,0.5,{x:0,y:0,z:0},{playing:true});
+  }
+  assert.equal(unfreezeCalls,1,'distant mountain material must unfreeze once and stay unfrozen across clock updates');
+  assert.equal(clearMonoCalls,1,'sceneryInk.clearMonochrome must run only on outline mode transition, not every 0.25s tick');
+
+  // Walk across many chunks inside the plains radius: meadow fills progressively and never drops cache to 0 on eviction
+  for(let step=0;step<80;step++){
+    const x=-55+(step%14)*8,z=-45+Math.floor(step/14)*16;
+    remaster.tick(200+step*0.1,0.016,{x,y:0,z},{playing:true});
+  }
+  const mInfo=meadow.inspect();
+  assert.ok(mInfo.cachedChunks>=100,'LRU eviction preserves hot chunks instead of wiping entire chunkCache');
+  assert.ok(mInfo.grassCount>0,'meadow keeps active grass instances while moving');
+});

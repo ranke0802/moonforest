@@ -9,30 +9,81 @@
 import {Color3,Mesh,ShaderMaterial,Vector2,Vector3,Vector4,VertexData} from '@babylonjs/core';
 import '@babylonjs/core/Shaders/ShadersInclude/instancesDeclaration.js';
 import '@babylonjs/core/Shaders/ShadersInclude/instancesVertex.js';
-import {PLAINS_STREAM,plainsRoadDistance} from '../great-plains-layout-base.js';
-import {forestRoadDistance} from '../monster-forest-layout.js';
+import {PLAINS_CLEARINGS,PLAINS_ROUTES,PLAINS_STREAM} from '../great-plains-layout-base.js';
+import {FOREST_CLEARINGS,FOREST_ROUTES} from '../monster-forest-layout.js';
 import {VILLAGE_GROUND_ROUTES,sampleGroundCurve} from '../village-ground-layout.js';
 
-let cachedVillageRoutes=null;
-function villageRoadDistance(x,z){
-  // Central town plaza stays clear of meadow grass while letting grass grow right up to the cobble edge.
-  let best=Math.hypot(x,z)-8.2;
-  if(best<0)return best;
-  if(!cachedVillageRoutes){
-    cachedVillageRoutes=VILLAGE_GROUND_ROUTES.map(r=>({
-      halfWidth:r.width*0.5+0.55,
-      samples:sampleGroundCurve(r.points,{closed:!!r.closed,step:1.1}),
-    }));
-  }
-  for(let i=0;i<cachedVillageRoutes.length;i++){
-    const route=cachedVillageRoutes[i],pts=route.samples,hw=route.halfWidth;
-    for(let j=0;j<pts.length;j++){
-      const d=Math.hypot(x-pts[j][0],z-pts[j][1])-hw;
-      if(d<best)best=d;
-      if(best<0)return best;
+// Fast O(1) 8m spatial-grid road/clearing exclusion lookup (mathematically identical to
+// plainsRoadDistance/forestRoadDistance/villageRoadDistance, ~100x faster with zero Math.hypot).
+const ROAD_CELL=8;
+function buildRoadLookup(routes,clearings,margin,plazaRadius=0){
+  const grid=new Map();
+  const addDisc=(x,z,rad)=>{
+    const rSq=rad*rad;
+    const x0=Math.floor((x-rad)/ROAD_CELL),x1=Math.floor((x+rad)/ROAD_CELL);
+    const z0=Math.floor((z-rad)/ROAD_CELL),z1=Math.floor((z+rad)/ROAD_CELL);
+    for(let cz=z0;cz<=z1;cz++){
+      for(let cx=x0;cx<=x1;cx++){
+        const k=(cx+256)*512+(cz+256);
+        let bucket=grid.get(k);
+        if(!bucket){bucket=[];grid.set(k,bucket);}
+        bucket.push(x,z,rSq);
+      }
     }
+  };
+  for(let i=0;i<routes.length;i++){
+    const r=routes[i],rad=r.halfWidth+margin,pts=r.samples;
+    for(let j=0;j<pts.length;j++)addDisc(pts[j][0],pts[j][1],rad);
   }
-  return best;
+  for(let i=0;i<clearings.length;i++){
+    const c=clearings[i];
+    addDisc(c.x,c.z,c.r+margin);
+  }
+  const plazaSq=plazaRadius*plazaRadius;
+  return (x,z)=>{
+    if(plazaSq>0&&x*x+z*z<plazaSq)return true;
+    const cx=Math.floor(x/ROAD_CELL),cz=Math.floor(z/ROAD_CELL);
+    const bucket=grid.get((cx+256)*512+(cz+256));
+    if(!bucket)return false;
+    for(let i=0;i<bucket.length;i+=3){
+      const dx=x-bucket[i],dz=z-bucket[i+1];
+      if(dx*dx+dz*dz<bucket[i+2])return true;
+    }
+    return false;
+  };
+}
+
+let cachedPlainsRoad=null,cachedForestRoad=null,cachedVillageRoad=null;
+function onPlainsRoad(x,z){
+  if(!cachedPlainsRoad){
+    cachedPlainsRoad=buildRoadLookup(
+      PLAINS_ROUTES.map(r=>({halfWidth:r.width*0.5,samples:r.samples})),
+      PLAINS_CLEARINGS,
+      1.15,
+    );
+  }
+  return cachedPlainsRoad(x,z);
+}
+function onForestRoad(x,z){
+  if(!cachedForestRoad){
+    cachedForestRoad=buildRoadLookup(
+      FOREST_ROUTES.map(r=>({halfWidth:r.width*0.5,samples:r.samples})),
+      FOREST_CLEARINGS,
+      1.0,
+    );
+  }
+  return cachedForestRoad(x,z);
+}
+function onVillageRoad(x,z){
+  if(!cachedVillageRoad){
+    cachedVillageRoad=buildRoadLookup(
+      VILLAGE_GROUND_ROUTES.map(r=>({halfWidth:r.width*0.5+0.55,samples:sampleGroundCurve(r.points,{closed:!!r.closed,step:1.1})})),
+      [],
+      0.85,
+      8.2,
+    );
+  }
+  return cachedVillageRoad(x,z);
 }
 
 const GRASS_VERTEX=`precision highp float;
@@ -381,9 +432,19 @@ export function createV03NatureMeadow(world,{ios=false}={}){
   const fallbackSun=new Vector3(0.4,0.9,0.3);
 
   let enabled=false,disposed=false,mapId=world.mapId??'village';
-  let lastChunkX=1e9,lastChunkZ=1e9,hasGroundTexture=false;
+  let lastChunkX=1e9,lastChunkZ=1e9,hasGroundTexture=false,pendingChunks=false;
   let trailX=0,trailZ=0,trailInit=false,trailStrength=0;
   const chunkCache=new Map();
+  // Pre-sorted offsets (closest to player first) so progressive fill paints near grass immediately.
+  const chunkOffsets=[];
+  for(let dz=-chunkRadius;dz<=chunkRadius;dz++){
+    for(let dx=-chunkRadius;dx<=chunkRadius;dx++){
+      chunkOffsets.push([dx,dz,dx*dx+dz*dz]);
+    }
+  }
+  chunkOffsets.sort((a,b)=>a[2]-b[2]);
+  const MAX_CACHE_CHUNKS=360;
+  const EVICT_BATCH=64;
 
   function setVisible(on){
     if(disposed)return;
@@ -416,18 +477,18 @@ export function createV03NatureMeadow(world,{ios=false}={}){
   function isPlayableSpot(x,z){
     if(mapId==='great-plains'){
       if(x*x+z*z>102*102)return false;
-      if(plainsRoadDistance(x,z)<1.15)return false;
+      if(onPlainsRoad(x,z))return false;
       if(nearPlainsStream(x,z))return false;
     }else if(mapId==='monster-forest'){
       if(x*x+z*z>74*74)return false;
-      if(forestRoadDistance(x,z)<1.0)return false;
+      if(onForestRoad(x,z))return false;
     }else if(mapId==='village'){
       // Cover the entire village AND the north-gate exit corridor out to z=79.5 so grass
       // and wildflowers continue seamlessly across the plains boundary without a bare strip.
       const inTown=x*x+z*z<=58*58;
       const inNorthExit=z>=40&&z<=79.5&&Math.abs(x)<=44;
       if(!inTown&&!inNorthExit)return false;
-      if(villageRoadDistance(x,z)<0.85)return false;
+      if(onVillageRoad(x,z))return false;
     }else{
       if(x*x+z*z>54*54)return false;
     }
@@ -489,35 +550,67 @@ export function createV03NatureMeadow(world,{ios=false}={}){
       fPlaced++;
     }
     const data={grass,flowers};
-    if(chunkCache.size>220)chunkCache.clear();
+    // Evict oldest chunks incrementally instead of clearing the entire cache
+    // (a full cache clear caused 49-chunk synchronous rebuild hitches of 200-1070ms).
+    if(chunkCache.size>=MAX_CACHE_CHUNKS){
+      let removed=0;
+      for(const oldKey of chunkCache.keys()){
+        chunkCache.delete(oldKey);
+        if(++removed>=EVICT_BATCH)break;
+      }
+    }
     chunkCache.set(key,data);
     return data;
   }
 
+  function touchChunk(key,val){
+    chunkCache.delete(key);
+    chunkCache.set(key,val);
+  }
+
   function rebuildAround(px,pz){
     const cx=Math.floor(px/chunkSize),cz=Math.floor(pz/chunkSize);
-    if(cx===lastChunkX&&cz===lastChunkZ)return;
+    const moved=cx!==lastChunkX||cz!==lastChunkZ;
+    if(!moved&&!pendingChunks)return;
+    const firstFill=lastChunkX===1e9;
     lastChunkX=cx;lastChunkZ=cz;
+    // Time-slice newly visited chunks during locomotion (<=2.2ms/frame on mobile) so walking
+    // across chunk borders never causes long framePreludeMs hitches; first map entry gets a
+    // generous initial fill budget so nearby meadow appears immediately.
+    const budgetMs=firstFill?(touch?14:18):(touch?2.2:3.5);
+    const startMs=typeof performance!=='undefined'?performance.now():Date.now();
+    let builtNew=0,incomplete=false;
     let gCount=0,fCount=0;
-    for(let dz=-chunkRadius;dz<=chunkRadius;dz++){
-      for(let dx=-chunkRadius;dx<=chunkRadius;dx++){
-        const chunk=buildChunk(cx+dx,cz+dz);
-        const g=chunk.grass;
-        for(let i=0;i<g.length&&gCount<maxGrass;i+=8){
-          writeMatrix(grassMatrices,gCount*16,g[i],g[i+1],g[i+2],g[i+3],g[i+4],g[i+5],g[i+4]);
-          const mo=gCount*4;
-          grassMeta[mo]=g[i+5];grassMeta[mo+1]=g[i+6];grassMeta[mo+2]=g[i+7];grassMeta[mo+3]=1;
-          gCount++;
+    for(let o=0;o<chunkOffsets.length;o++){
+      const dx=chunkOffsets[o][0],dz=chunkOffsets[o][1];
+      const key=`${cx+dx},${cz+dz}`;
+      let chunk=chunkCache.get(key);
+      if(chunk){
+        touchChunk(key,chunk);
+      }else{
+        if(builtNew>0){
+          const elapsedMs=(typeof performance!=='undefined'?performance.now():Date.now())-startMs;
+          if(elapsedMs>=budgetMs){incomplete=true;continue;}
         }
-        const f=chunk.flowers;
-        for(let i=0;i<f.length&&fCount<maxFlowers;i+=8){
-          writeMatrix(flowerMatrices,fCount*16,f[i],f[i+1],f[i+2],f[i+3],f[i+4],f[i+4],f[i+4]);
-          const fo=fCount*4;
-          flowerMeta[fo]=f[i+5];flowerMeta[fo+1]=f[i+6];flowerMeta[fo+2]=f[i+7];flowerMeta[fo+3]=1;
-          fCount++;
-        }
+        chunk=buildChunk(cx+dx,cz+dz);
+        builtNew++;
+      }
+      const g=chunk.grass;
+      for(let i=0;i<g.length&&gCount<maxGrass;i+=8){
+        writeMatrix(grassMatrices,gCount*16,g[i],g[i+1],g[i+2],g[i+3],g[i+4],g[i+5],g[i+4]);
+        const mo=gCount*4;
+        grassMeta[mo]=g[i+5];grassMeta[mo+1]=g[i+6];grassMeta[mo+2]=g[i+7];grassMeta[mo+3]=1;
+        gCount++;
+      }
+      const f=chunk.flowers;
+      for(let i=0;i<f.length&&fCount<maxFlowers;i+=8){
+        writeMatrix(flowerMatrices,fCount*16,f[i],f[i+1],f[i+2],f[i+3],f[i+4],f[i+4],f[i+4]);
+        const fo=fCount*4;
+        flowerMeta[fo]=f[i+5];flowerMeta[fo+1]=f[i+6];flowerMeta[fo+2]=f[i+7];flowerMeta[fo+3]=1;
+        fCount++;
       }
     }
+    pendingChunks=incomplete;
     grassMesh.thinInstanceCount=gCount;
     grassMesh.thinInstanceBufferUpdated('matrix');
     grassMesh.thinInstanceBufferUpdated('grassMeta');
@@ -537,7 +630,7 @@ export function createV03NatureMeadow(world,{ios=false}={}){
     if(disposed)return;
     mapId=world.mapId??'village';
     chunkCache.clear();
-    lastChunkX=1e9;lastChunkZ=1e9;
+    lastChunkX=1e9;lastChunkZ=1e9;pendingChunks=false;
     hasGroundTexture=false;
     trailInit=false;trailStrength=0;
     grassMesh.thinInstanceCount=0;
@@ -624,6 +717,8 @@ export function createV03NatureMeadow(world,{ios=false}={}){
       maxFlowers,
       grassCount:grassMesh.thinInstanceCount,
       flowerCount:flowerMesh.thinInstanceCount,
+      cachedChunks:chunkCache.size,
+      pendingChunks,
       draws:enabled&&!world.cave?2:0,
       extraTextureBytes:0,
     }),

@@ -625,7 +625,7 @@ export function createV03Remaster({
     chip.setAttribute('aria-label',`${clockText} · ${weatherLabel}`);
   }
 
-  let disposed=false,lastVistaScale=1,lastMountainKey='';
+  let disposed=false,lastVistaScale=1,lastMountainKey='',lastBgOutlines=null;
   let meadow=null,weatherFx=null;
   const listeners=new Set();
 
@@ -744,11 +744,11 @@ export function createV03Remaster({
             mountainHaze.set(hz0,hz1,hz2);
             const mMat=world.mountains.material;
             if(mMat.albedoColor){
-              const wasFrozen=mMat.isFrozen;
-              if(wasFrozen)mMat.unfreeze();
+              // Keep the single distant-mountain material unfrozen once thawed:
+              // Babylon's unfreeze() scans every submesh in the entire scene (3,000+ meshes -> 90-160ms hitch).
+              if(mMat.isFrozen)mMat.unfreeze();
               mMat.albedoColor.copyFrom(mountainColor);
               if(mMat.emissiveColor)mMat.emissiveColor.copyFrom(mountainHaze);
-              if(wasFrozen)mMat.freeze();
             }
           }
         }
@@ -764,19 +764,18 @@ export function createV03Remaster({
           lastMountainKey='classic';
           const mMat=world.mountains?.material;
           if(mMat?.albedoColor){
-            const wasFrozen=mMat.isFrozen;
-            if(wasFrozen)mMat.unfreeze();
+            if(mMat.isFrozen)mMat.unfreeze();
             mMat.albedoColor.copyFrom(WHITE);
             if(mMat.emissiveColor)mMat.emissiveColor.copyFrom(BLACK);
-            if(wasFrozen)mMat.freeze();
           }
         }
         applyOutdoorFog(scene,state);
       }
     }
 
-    // Toggle background outlines live without destroying tinted chest / rubble outlines.
-    if(world.sceneryInk){
+    // Toggle background outlines only when bgOutlines actually changes (never scan every 0.25s clock tick).
+    if(world.sceneryInk&&lastBgOutlines!==state.bgOutlines){
+      lastBgOutlines=state.bgOutlines;
       world.sceneryInk.next=0;
       if(state.bgOutlines===false){
         world.sceneryInk.clearMonochrome?.();
@@ -913,7 +912,7 @@ export function createV03Remaster({
       apply();notify();
     },
     onMapChanged(){
-      world.villageVistaScale=1;lastVistaScale=1;lastMountainKey='';lastChipKey='';
+      world.villageVistaScale=1;lastVistaScale=1;lastMountainKey='';lastChipKey='';lastBgOutlines=null;
       meadow?.onMapChanged?.();
       weatherFx?.onMapChanged?.();
       apply();
