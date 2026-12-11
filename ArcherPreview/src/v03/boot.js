@@ -30,7 +30,7 @@ import {createCursors} from './cursors.js';
 import {createOrientationGate,isIos} from './orientation-gate.js';
 import {setupUiScale} from './ui-scale.js';
 import {setupAudioMix,mountAudioSettings} from './audio-mix.js';
-import {watchStaleBuild,newBuildOut,runningMainModule} from './stale-build.js';
+import {watchStaleBuild,newBuildOut,checkNewBuild,buildUpdateUrl,runningMainModule} from './stale-build.js';
 import {setupBgm,mountBgmSettings,screenScore} from './bgm.js';
 import {createPrologueVoice} from './prologue-voice.js';
 import {setupSpeechMode,mountSpeechSettings} from './speech-mode.js';
@@ -386,6 +386,8 @@ export function setupV03(api){
  // Progress shown on the black title while it is drawn (drawing-veil.js).
  const drawing=createDrawingProgress({quiet:REVEAL_QUIET,limit:REVEAL_LIMIT,expectedStart:expectedPhaseMs('title:start',4000)/1000,expectedPending:expectedPhaseMs('title:pending',5000)/1000,glide:.35});
  const state={screen:'boot',revealed:false,prepareTime:0,quietTime:0,attract:false,attractFade:1,sceneShown:false,summoning:false,busy:false,disposed:false,playSeconds:save.meta().playSeconds??0,sinceSave:0,ambush:false,worldStarted:false,failed:false,langReady:false};
+ const UPDATE_CHECK_COOLDOWN_MS=60000;
+ let lastUpdateCheck=0,updateChecking=false,pendingUpdateMain=null;
  // Each screen has its score: the title (and 'drawing the world') the saint's
  // theme with its demo fight silent, the prologue the quiet forest theme
  // (swapped 2026-11-19, user choice); play returns to the map's own music.
@@ -397,7 +399,7 @@ export function setupV03(api){
  // other screen, on failure and on dispose.
  let releaseTitleCover=(()=>{try{return new URLSearchParams(view?.location?.search??'').get('loadfast')==='0';}catch{return false;}})()?null:coverPreparation();
  const uncoverTitle=()=>{releaseTitleCover?.();releaseTitleCover=null;api.titleProbe?.('drop');};
- const screen=value=>{state.screen=value;if(value!=='boot'&&value!=='title')uncoverTitle();if(value==='play')prologueVoice.release();trail.mark(value);if(value==='title'){loadTrace.mark('title:screen');funnel.mark('title_seen');}else if(value!=='boot')loadTrace.abandon();if(value==='play')funnel.mark('play_start');html.dataset.v03Screen=value;if(value!=='title')delete html.dataset.v03Veil;try{api.setScore?.(scoreOf(value));api.setSfxMuted?.(value==='boot'||value==='title'||value==='resume');}catch{}};
+ const screen=value=>{state.screen=value;if(value!=='boot'&&value!=='title')uncoverTitle();if(value==='play')prologueVoice.release();trail.mark(value);if(value==='title'){loadTrace.mark('title:screen');funnel.mark('title_seen');void checkTitleUpdate(false);}else if(value!=='boot')loadTrace.abandon();if(value==='play')funnel.mark('play_start');html.dataset.v03Screen=value;if(value!=='title')delete html.dataset.v03Veil;try{api.setScore?.(scoreOf(value));api.setSfxMuted?.(value==='boot'||value==='title'||value==='resume');}catch{}};
  const questTitle=id=>content.QUESTS?.find(quest=>quest.id===(LEGACY_TITLE_IDS[id]??id))?.title;
  // Records written before keys were saved carry Korean text only: map it back.
  const describe=meta=>{
@@ -994,9 +996,35 @@ export function setupV03(api){
  loadingWatch?.observe(loadingCard,{attributes:true,attributeFilter:['class']});
  const onPageHide=()=>{trail.end();if(state.screen==='play'){save.touch(metaPatch());saveStore?.captureSlotBackup(save.slot);}};
  const VITALS_SECONDS=5;
- const onVisibility=()=>trail.setHidden(doc.hidden===true);
+ const onVisibility=()=>{const hidden=doc.hidden===true;trail.setHidden(hidden);if(!hidden&&state.screen==='title')void checkTitleUpdate(false);};
  doc.addEventListener?.('visibilitychange',onVisibility);
  view?.addEventListener?.('pagehide',onPageHide);
+ // Non-blocking version check on the title screen: keeps the default 10-minute natural HTTP refresh,
+ // while surfacing a manual "Apply update" button whenever a newer release is already live.
+ async function checkTitleUpdate(force=false){
+  if(state.disposed||updateChecking||pendingUpdateMain)return;
+  const nowMs=Date.now();
+  if(!force&&lastUpdateCheck&&nowMs-lastUpdateCheck<UPDATE_CHECK_COOLDOWN_MS)return;
+  const main=runningMainModule(doc),href=view?.location?.href;
+  if(!main||!href||typeof view?.fetch!=='function')return;
+  updateChecking=true;lastUpdateCheck=nowMs;
+  try{
+   const latest=await checkNewBuild({fetch:view.fetch.bind(view),href,main});
+   if(state.disposed||!latest)return;
+   pendingUpdateMain=latest;
+   title.setUpdateAvailable(true,()=>applyTitleUpdate());
+  }finally{updateChecking=false;}
+ }
+ function applyTitleUpdate(){
+  if(state.disposed||!pendingUpdateMain)return;
+  try{view.sessionStorage?.setItem(SKIP_LOGO_KEY,'1');}catch{/* logo plays again */}
+  try{view.navigator?.serviceWorker?.getRegistration?.().then(reg=>reg?.update?.()).catch(()=>{});}catch{/* optional */}
+  const nextHref=buildUpdateUrl(view?.location?.href,pendingUpdateMain);
+  void runBeforePageReload().finally(()=>{
+   if(nextHref&&typeof view?.location?.replace==='function')view.location.replace(nextHref);
+   else view?.location?.reload?.();
+  });
+ }
  // A release while this page is open: its next lazy import answers 404 (stale-build.js; 2026-12-02,
  // the shops did not open). Save and reload into the same record on the new release; when the
  // server still serves this release (no signal, say) only a toast, and the next failure asks again.

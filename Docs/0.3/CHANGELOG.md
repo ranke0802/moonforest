@@ -1,5 +1,13 @@
 # 0.3 변경 기록
 
+## 2026-12-11 11시 28분 · 타이틀 화면 수동 `새 버전 적용` 버튼 추가 (iOS/갤럭시 PWA · PC 공통, 단일 검수 경로 통일) (Neon)
+- **비차단 새 버전 감지 & 수동 적용(`src/v03/stale-build.js`, `src/v03/title-screen.js`, `src/v03/boot.js`, `src/v03/v03.css`, `src/v03/locales/{ko,en,ja,vi,zh}.js`)**:
+  - 기존 GitHub Pages 10분 자연 HTTP 갱신 흐름(HTML 비가로채기 + `moonforest-0.3.webmanifest`)을 그대로 유지한 채, 타이틀 진입 및 백그라운드 복귀(60초 쿨다운) 시 비차단 3초 타임아웃으로 최신 `moonforest-0.3.html`을 1회 확인(`checkNewBuild`, `?_chk=...`, `no-store`)합니다.
+  - 최신 버전이거나 오프라인·개발 모드에서는 숨김 유지(로딩 지연 0ms). 서버에 새 메인 번들이 있을 때만 타이틀 우측 상단 세이프에어리어에 **`새 버전 적용`** 버튼(44px 터치, 13px 폰트, 5개 언어)이 나타납니다.
+  - 버튼 클릭 시 `SKIP_LOGO_KEY` 설정 + 서비스워커 `update()` 트리거 + `buildUpdateUrl`(`?_v=<새해시>`)로 `location.replace()`해, **아이폰 Safari/홈 화면 PWA와 갤럭시 Chrome/`moonforest-shell.html` 전체화면 iframe 모두** 10분 HTTP 캐시를 즉시 우회하여 새 버전으로 전환합니다.
+  - **단일 고정 진입/검수 경로 통일**: `moonforest-0.3.html` 하나로 접속 시 PC/아이폰은 직접 실행, 갤럭시/안드로이드는 자동으로 `moonforest-shell.html` 전체화면 셸로 핸드오버(기존 구현 활용).
+- **검증**: `v03-stale-build`·`v03-i18n`·`v03-ux-readability`·`v03-shell`·`v03-accessibility`·`v03-title-save-journeys`·`ci-manifest-and-cycles` 테스트 통과 + 0.3 프로덕션 빌드·스테이징 통과. (실기기 아이폰/갤럭시 PWA 버튼 전환 체감은 배포 후 확인 대상.)
+
 ## 2026-12-11 11시 08분 · 타이틀 로고 구분선 안 A-1(좌측 그라데이션 단선) 반영 (Neon)
 - **타이틀 구분 장식 교체(`src/v03/title-screen.js`, `src/v03/v03.css`, `tests/v03-polish-step4.test.js`)**:
   - 단일 HTML 시안 비교본(`MOONFOREST_타이틀로고_시안비교.html`) 사용자 승인에 따라 기존 중앙 대칭 벡터 `——— ( ◊ ) ———` 장식을 제거하고, **안 A-1(좌측 4×2px 픽셀 금점 `#f0d99e` + 우측으로 페이드아웃되는 2px 금빛 그라데이션 단선 `v03-crest-fade`, `crispEdges` 인라인 SVG)**로 교체.

@@ -37,6 +37,47 @@ export async function newBuildOut({fetch,href,main}){
  }catch{return false;}
 }
 
+// Non-blocking release check for the title screen's manual update button (iOS & Android PWA + desktop).
+// Uses a cache-busting query + no-store + short timeout so GitHub Pages' 10-minute HTTP cache is bypassed
+// only for this tiny HTML check, while the default 10-minute natural refresh stays untouched.
+// Returns the newer main module filename (e.g. 'moonforestV3-DS4CaGJL.js'), or null when up-to-date/offline.
+export async function checkNewBuild({fetch,href,main,timeoutMs=3000,now=()=>Date.now()}={}){
+ if(!main||typeof fetch!=='function'||!href)return null;
+ let targetHref=href;
+ try{
+  const url=new URL(href);
+  url.searchParams.delete('rev');
+  url.searchParams.delete('_v');
+  url.searchParams.set('_chk',String(now()));
+  targetHref=url.href;
+ }catch{return null;}
+ const controller=typeof AbortController==='function'?new AbortController():null;
+ const timer=controller&&timeoutMs>0?setTimeout(()=>controller.abort(),timeoutMs):null;
+ try{
+  const response=await fetch(targetHref,{cache:'no-store',credentials:'same-origin',...(controller?{signal:controller.signal}:{})});
+  if(!response?.ok)return null;
+  const html=await response.text();
+  const match=/\/assets\/((?:main|moonforestV3)-[A-Za-z0-9_-]+\.js)(?:[?#"'&\s]|$)/.exec(html);
+  const latest=match?.[1]??null;
+  return latest&&latest!==main?latest:null;
+ }catch{return null;}
+ finally{if(timer!==null)clearTimeout(timer);}
+}
+
+// Build a cache-bypassing URL on the same page so clicking "Apply update" immediately loads the
+// newest release on both iOS standalone PWA and Android shell iframe without losing fullscreen.
+export function buildUpdateUrl(href,nextMain){
+ if(!href||!nextMain)return null;
+ try{
+  const url=new URL(href);
+  const tag=String(nextMain).replace(/\.js$/,'').replace(/^(?:moonforestV3|main)-/,'')||String(Date.now());
+  url.searchParams.delete('rev');
+  url.searchParams.delete('_chk');
+  url.searchParams.set('_v',tag);
+  return url.href;
+ }catch{return null;}
+}
+
 // recover(error): called once for the first failed lazy import; rearm() listens again after
 // the caller found no new build.
 export function watchStaleBuild({view,recover}){

@@ -58,8 +58,18 @@ export function createTitleScreen({doc,mount=doc.body,wait=ms=>new Promise(resol
  foot.append(footVersion,footSep,footCredits);
  inner.append(head,menu,foot);
  const panel=el(doc,'div','v03-panel');panel.hidden=true;panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');
+ const updateBtn=el(doc,'button','v03-title-update');updateBtn.type='button';updateBtn.hidden=true;updateBtn.dataset.action='apply-update';
+ const updateDot=el(doc,'span','v03-title-update-dot');updateDot.setAttribute('aria-hidden','true');
+ const updateLabel=el(doc,'span','v03-title-update-label');
+ updateBtn.append(updateDot,updateLabel);
+ let updateHandler=null,updating=false;
+ updateBtn.addEventListener('click',()=>{
+  if(disposed||updating||updateBtn.hidden||!panel.hidden||layer.classList.contains('is-leaving'))return;
+  updating=true;updateBtn.disabled=true;updateLabel.textContent=t('title.updating');
+  try{updateHandler?.();}catch{updating=false;updateBtn.disabled=false;updateLabel.textContent=t('title.updateAvailable');}
+ });
  const black=el(doc,'div','v03-title-black');
- layer.append(shade,inner,panel,black);mount.append(layer);
+ layer.append(shade,inner,updateBtn,panel,black);mount.append(layer);
  // While the scene is drawn behind the black: the cosmic cut seen by the pointer's light, and progress.
  // A world drawn once before (kept in the browser) is "unfolded" the next time.
  const drawnBefore=(()=>{try{return doc.defaultView?.localStorage?.getItem(WORLD_DRAWN_KEY)==='1';}catch{return false;}})();
@@ -72,6 +82,7 @@ export function createTitleScreen({doc,mount=doc.body,wait=ms=>new Promise(resol
   // 새로하기 / 불러오기 (user, 2026-11-24 21:07): both go slot → chapter.
   for(const [id,button] of buttons)button.textContent=t('menu.'+id);
   footCredits.textContent=t('credits.title');
+  updateLabel.textContent=t(updating?'title.updating':'title.updateAvailable');
   if(resumeMeta)setContinue(resumeMeta);
  }
  label();
@@ -273,6 +284,13 @@ export function createTitleScreen({doc,mount=doc.body,wait=ms=>new Promise(resol
    if(!text){line?.remove();return;}
    if(!line){line=el(doc,'p','v03-title-notice');line.setAttribute('role','status');layer.insertBefore(line,panel);}
    if(line.textContent!==text)line.textContent=text;
+  },
+  setUpdateAvailable(available,onApply=null){
+   updateHandler=available?onApply:null;
+   if(!available){updating=false;updateBtn.hidden=true;updateBtn.disabled=false;return;}
+   updating=false;updateBtn.disabled=false;
+   updateLabel.textContent=t('title.updateAvailable');
+   updateBtn.hidden=false;
   },
   closePanel:()=>closePanel(null),
   dispose(){if(disposed)return;disposed=true;doc.removeEventListener('keydown',onKey);closePanel(null);veil.dispose();layer.remove();},

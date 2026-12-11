@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {isStaleBuildError,runningMainModule,newBuildOut,watchStaleBuild} from '../src/v03/stale-build.js';
+import {parseHTML} from 'linkedom';
+import {isStaleBuildError,runningMainModule,newBuildOut,checkNewBuild,buildUpdateUrl,watchStaleBuild} from '../src/v03/stale-build.js';
+import {createTitleScreen} from '../src/v03/title-screen.js';
 
 test('the failed lazy import of a replaced release is told apart from other errors',()=>{
  for(const message of [
@@ -54,4 +56,50 @@ test('boot saves and reloads into the same record only for a new release',()=>{
  assert.match(body,/if\(!fresh\)\{api\.toast\?\.\(t\('toast\.failed'\)\);staleBuild\.rearm\(\);return;\}/);
  assert.match(body,/save\.touch\(metaPatch\(\)\);if\(reloadInto\(save\.slot,'load',gameState\(\)\.character,/);
  assert.match(boot,/staleBuild\.dispose\(\)/);
+});
+
+test('checkNewBuild detects a newer release past cache, ignores same/offline/dev, and buildUpdateUrl creates a clean cache-bypassing URL',async()=>{
+ const page=main=>`<script type="module" crossorigin src="./assets/${main}"></script>`;
+ const calls=[];
+ const fakeFetch=html=>async(href,options)=>{calls.push([href,options.cache]);return {ok:true,text:async()=>html};};
+ const latest=await checkNewBuild({
+  fetch:fakeFetch(page('moonforestV3-NEW99999.js')),
+  href:'https://ranke0802.github.io/moonforest/ArcherPreviewSite/moonforest-0.3.html?rev=old123&_v=OLD11111',
+  main:'moonforestV3-OLD11111.js',
+  now:()=>1700000000000,
+ });
+ assert.equal(latest,'moonforestV3-NEW99999.js');
+ assert.equal(calls[0][0],'https://ranke0802.github.io/moonforest/ArcherPreviewSite/moonforest-0.3.html?_chk=1700000000000');
+ assert.equal(calls[0][1],'no-store');
+ assert.equal(await checkNewBuild({fetch:fakeFetch(page('moonforestV3-OLD11111.js')),href:'https://h/moonforest-0.3.html',main:'moonforestV3-OLD11111.js'}),null,'same build');
+ assert.equal(await checkNewBuild({fetch:async()=>{throw new TypeError('offline');},href:'https://h/moonforest-0.3.html',main:'moonforestV3-OLD11111.js'}),null,'offline ignored');
+ assert.equal(await checkNewBuild({fetch:fakeFetch(page('moonforestV3-NEW99999.js')),href:'https://h/moonforest-0.3.html',main:null}),null,'dev mode skipped');
+
+ assert.equal(
+  buildUpdateUrl('https://ranke0802.github.io/moonforest/ArcherPreviewSite/moonforest-0.3.html?rev=old&_chk=1&slot=2','moonforestV3-DS4CaGJL.js'),
+  'https://ranke0802.github.io/moonforest/ArcherPreviewSite/moonforest-0.3.html?slot=2&_v=DS4CaGJL',
+ );
+});
+
+test('title screen keeps update button hidden by default and reveals it only when a new release is detected',()=>{
+ const {document}=parseHTML('<!doctype html><html><body></body></html>');
+ const screen=createTitleScreen({doc:document});
+ try{
+  const btn=document.querySelector('.v03-title-update');
+  assert.ok(btn,'update button mounted');
+  assert.equal(btn.hidden,true,'hidden by default when up to date');
+  let applied=0;
+  screen.setUpdateAvailable(true,()=>{applied++;});
+  assert.equal(btn.hidden,false,'shown when newer release detected');
+  assert.equal(btn.disabled,false);
+  btn.click();
+  assert.equal(applied,1,'clicking invokes update handler once');
+  assert.equal(btn.disabled,true,'prevents duplicate clicks while applying');
+  btn.click();
+  assert.equal(applied,1);
+  screen.setUpdateAvailable(false);
+  assert.equal(btn.hidden,true);
+ }finally{
+  screen.dispose();
+ }
 });

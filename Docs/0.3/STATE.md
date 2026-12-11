@@ -1,5 +1,7 @@
 # 0.3 현재 상태
 
+> **2026-12-11 11:28 타이틀 수동 `새 버전 적용` 버튼 추가 & 단일 검수 경로 통일 배포 (Neon):** 기존 10분 자연 HTTP 갱신을 유지한 채 타이틀 진입/복귀 시 비차단 1회 서버 확인(`checkNewBuild`, 3초 타임아웃·60초 쿨다운·로딩 지연 0)으로 새 배포 감지 시 우측 상단에 `새 버전 적용` 버튼(44px·13px·5개 언어) 노출. 클릭 시 `?_v=<새해시>` `location.replace()`로 아이폰 PWA·갤럭시 셸 iframe·PC 모두 즉시 최신 버전으로 전환. 단일 고정 검수 경로는 `ArcherPreviewSite/moonforest-0.3.html`(안드로이드는 자동 셸 핸드오버). 관련 CI 스위트 + 0.3 빌드·스테이징 통과.
+
 > **2026-12-11 11:08 타이틀 로고 구분선 안 A-1 적용 배포 (Neon):** 시안 비교본 사용자 승인에 따라 `.v03-title-crest`를 기존 중앙 대칭 다이아몬드 선에서 **안 A-1(좌측 4×2px 픽셀 점 + 우측 페이드 2px 금빛 단선 `v03-crest-fade` 인라인 SVG)**로 교체(`title-screen.js`, `v03.css`, `v03-polish-step4.test.js`). 관련 테스트 + 0.3 빌드·스테이징 통과.
 
 > **2026-12-11 11:03 전투 공격 범위(Telegraph) 3대 버그 수정 배포 & 타이틀 로고 시안 검수본 작성 (Neon):** ① `WolfV02Telegraph`/`WolfV02RunRamLayer`에 0.3(`gameplayV03`) 구형 원형 링 비표시 가드를 추가해 부채꼴·직선 위 주황 원형 링 이중 표출 완전 제거(0.2 무변경), ② `attack-telegraph-fx.js`에 `pointInTelegraph`/`syncFoeTelegraphZone`을 추가하고 `BossEncounter` 0.3 타격 판정을 표시된 텔레그래프와 1:1 정합화(부채꼴·직선·원형 내부 확정 명중[방어·회피 유지] / 외부 비피격), ③ `chargeWindup`/`boarPreparation` → `momentumRam('charge')` `serial` 전환 시 단일 `v03LockedCharge`/`lockKey` 승계 및 `miss-brake` 부채꼴 누수 차단 + 0.3 선딜·돌진 준비 중 추적 회전·위치 미끄러짐·돌진 커브 조향 억제. 타이틀 로고 구분선 6종 단일 HTML 비교본(`Docs/Reviews/2026-12-11/MOONFOREST_타이틀로고_시안비교.html`) 생성(승인 대기, 게임 미반영). 전체 188개 CI 스위트(1,309 PASS / 0 FAIL) + 0.3 빌드·스테이징 통과. 실기기 전투 체감 검수 대기.
