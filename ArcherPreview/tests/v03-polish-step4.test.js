@@ -49,7 +49,10 @@ test('title screen renders decorative inline SVG crest without altering logo tex
   assert.equal(logo?.textContent,'MOONFOREST');
   assert.ok(crest,'crest wrapper exists');
   assert.equal(crest.getAttribute('aria-hidden'),'true');
-  assert.ok(crest.querySelector('svg'),'inline SVG crest rendered');
+  const svg=crest.querySelector('svg');
+  assert.ok(svg,'inline SVG crest rendered');
+  assert.equal(svg.querySelectorAll('rect').length,2,'A-1 minimal pixel dot + left-aligned fade rule');
+  assert.equal(svg.querySelector('linearGradient')?.getAttribute('id'),'v03-crest-fade');
  }finally{
   screen.dispose();
  }

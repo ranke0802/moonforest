@@ -1,5 +1,11 @@
 # 0.3 변경 기록
 
+## 2026-12-11 11시 08분 · 타이틀 로고 구분선 안 A-1(좌측 그라데이션 단선) 반영 (Neon)
+- **타이틀 구분 장식 교체(`src/v03/title-screen.js`, `src/v03/v03.css`, `tests/v03-polish-step4.test.js`)**:
+  - 단일 HTML 시안 비교본(`MOONFOREST_타이틀로고_시안비교.html`) 사용자 승인에 따라 기존 중앙 대칭 벡터 `——— ( ◊ ) ———` 장식을 제거하고, **안 A-1(좌측 4×2px 픽셀 금점 `#f0d99e` + 우측으로 페이드아웃되는 2px 금빛 그라데이션 단선 `v03-crest-fade`, `crispEdges` 인라인 SVG)**로 교체.
+  - PC·모바일 가로 모든 화면 비율에서 좌측 정렬 도트 로고(`MOONFOREST`)와 1열 메뉴의 여백 위계를 유지(`height: 2px`, 폭 `clamp(150px, 24vw, 280px)` / 짧은 화면 `clamp(132px, 20vw, 196px)`).
+- **검증**: `v03-polish-step4`·`v03-ux-readability`·`v03-shell`·`v03-accessibility` 테스트 통과 + 0.3 프로덕션 빌드·스테이징 통과. (실화면 체감은 배포본 확인 대상.)
+
 ## 2026-12-11 11시 03분 · 전투 공격 범위(Telegraph) 3대 버그 수정(부채꼴·직선·원형 판정 1:1 정합화, 구형 원형 링 제거, 선딜·돌진 이동/회전 고정) & 타이틀 로고 시안 비교본 (Neon)
 - **구형 원형 링 이중 출력 완전 제거(`src/wolf-v02-telegraph.js`, `src/wolf-v02-run-ram.js`, `src/boss-encounter.js`)**:
   - 0.3(`world.gameplayV03`)에서도 매 프레임 `e.ring.isVisible = true`를 강제하던 `WolfV02Telegraph.update()`와 `WolfV02RunRamLayer.updateWarning()`에 0.3 비표시 가드를 추가해, 부채꼴(`SHAPE_CONE`)·직선(`SHAPE_RECT`)과 구형 주황 원형 링이 동시에 겹치거나 돌진 중 늑대 이마 밑에 추가 원형이 뜨던 문제를 근본 제거(0.2 판정·링·버텍스 동작은 100% 보존).
