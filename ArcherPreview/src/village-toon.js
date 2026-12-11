@@ -100,6 +100,8 @@ export class VillageGroundShade extends VillageToonShade {
       if (villageRemasterSun.w > 0.5) {
         vec3 rmGroundShadow = mix(villageRemasterShadow.rgb, vec3(1.0), villageGroundShadow);
         color.rgb *= villageRemasterSun.rgb * rmGroundShadow;
+        float rmGroundLuma = dot(color.rgb, vec3(0.299, 0.587, 0.114));
+        color.rgb = max(vec3(0.0), mix(vec3(rmGroundLuma), color.rgb, villageRemasterSun.w));
       } else {
         color.rgb *= mix(0.60, 1.0, villageGroundShadow);
       }

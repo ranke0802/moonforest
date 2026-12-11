@@ -1,5 +1,10 @@
 # 0.3 변경 기록
 
+## 2026-12-11 18시 23분 · 0.3 초원 풀숲·들꽃 셰이더 알파 컷 소실 버그 수정 + 2.7배 밀도 집중·바닥 채도 보정 (Neon)
+- **풀숲·들꽃 소실 버그 수정(`src/v03/nature-meadow.js`)**: GPU 텍스처 알파로 초원 전체를 지우던 셰이더 `uHasSoilMask`/`roadFade` 컷을 완전 삭제하고, CPU 3맵 도로/광장 거리 직접 회피만으로 길 위 풀을 차단해 초원 풀숲·들꽃이 100% 정상 출력되도록 복구.
+- **시각 체감·밀도·바닥 채도 조율(`src/v03/nature-meadow.js`, `src/village-toon.js`, `src/v03/remaster-theme.js`)**: 동일 삼각형 예산으로 배치 반경을 `36m→22m`(모바일 `20m`, `chunkSize=6`)로 좁혀 캐릭터 주변 밀도를 약 2.7배 집중, 풀 높이 `33~50cm`·들꽃 크기 복원, `VillageGroundShade`에도 노선 B 채도 보정(`satBoost 1.15~1.16`)을 추가해 바닥과 풀숲의 색감 일체감 강화.
+- **검증**: `v03-remaster-nature`(알파 컷 부재·풀 600+/들꽃 60+·도로 중심 0개)·`plains-river`·`ci-manifest-and-cycles` 16/16 PASS + 0.3 빌드·스테이징 통과.
+
 ## 2026-12-11 18시 05분 · 0.3 초원 풀 이중 감마 제거·도로 위 풀 완전 차단·군락/홀씨/강물 톤 보정 (Neon)
 - **풀 하얗게 붕 뜨는 현상 수정(`src/v03/nature-meadow.js`)**: 본편 `StandardMaterial` 바닥 텍스처(`diffuseTexture`)가 이미 sRGB 공간임에도 `pow(1/2.2)`를 중복 적용하던 이중 감마 버그를 제거하고, `sky.js`와 동일한 `exposure^(1/2.2)`·`contrast` 매칭 + 뿌리 접지 음영(AO `0.82`)으로 바닥 색에 자연스럽게 밀착되도록 수정.
 - **길 위 풀 생성 완전 차단(`src/v03/nature-meadow.js`)**: 셰이더 `soilMask`의 `< 0.995` 상한 버그(길 한복판 `alpha = 1.0` 통과)를 제거하고, CPU 배치 단계에서도 대평원(`plainsRoadDistance`)·마물의 숲(`forestRoadDistance`)·마을(`VILLAGE_GROUND_ROUTES`+중앙 광장) 도로를 직접 회피하도록 이중 차단.

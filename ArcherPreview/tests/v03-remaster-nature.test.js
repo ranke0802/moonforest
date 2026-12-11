@@ -130,7 +130,8 @@ test('0.3 meadow, weather, and V2 plains river honor draw/texture budgets and di
 
   remaster.tick(2.5,0.016,{x:10,y:0,z:12});
   const mInfo=meadow.inspect(),wInfo=weatherFx.inspect(),rInfo=river.inspect();
-  assert.equal(mInfo.draws,2);assert.equal(mInfo.extraTextureBytes,0);assert.ok(mInfo.grassCount>0,'meadow populates grass around player');
+  assert.equal(mInfo.draws,2);assert.equal(mInfo.extraTextureBytes,0);assert.ok(mInfo.grassCount>=600,'meadow populates rich grass clusters around player');assert.ok(mInfo.flowerCount>=60,'meadow populates visible wildflowers');
+  assert.doesNotMatch(meadow.grassMesh.material._shaderPath.vertexSource,/uHasSoilMask|roadFade/,'grass shader must not discard meadow via ground alpha');
   assert.doesNotMatch(meadow.grassMesh.material._shaderPath.fragmentSource,/pow\([^)]*1\.0\/2\.2/,'grass must not double-gamma StandardMaterial sRGB ground color');
   assert.doesNotMatch(meadow.flowerMesh.material._shaderPath.fragmentSource,/pow\([^)]*1\.0\/2\.2/,'flowers must not double-gamma StandardMaterial sRGB ground color');
   assert.equal(wInfo.draws,2,'rain renders streaks + ground ripples');assert.equal(wInfo.extraTextureBytes,0);

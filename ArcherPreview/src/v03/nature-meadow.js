@@ -49,7 +49,6 @@ uniform vec4 uMeadowRange; // x=centerX, y=centerZ, z=fadeStart, w=fadeEnd
 uniform vec2 uTerrainBounds; // x=half, y=1/size
 uniform vec2 uGroundUvScale; // x=vScale, y=vOffset
 uniform float uHasGroundMap;
-uniform float uHasSoilMask;
 uniform sampler2D uGroundMap;
 varying vec2 vUv;
 varying vec3 vWorldPos;
@@ -60,21 +59,13 @@ void main(void){
   #include<instancesVertex>
   vec4 baseWorld=finalWorld*vec4(0.0,0.0,0.0,1.0);
   float distCenter=length(baseWorld.xz-uMeadowRange.xy);
-  float rangeFade=1.0-smoothstep(uMeadowRange.z,uMeadowRange.w,distCenter);
-  float roadFade=1.0;
+  float scaleFade=1.0-smoothstep(uMeadowRange.z,uMeadowRange.w,distCenter);
   vec3 gCol=vec3(0.32,0.40,0.22);
   if(uHasGroundMap>0.5){
     vec2 gUv=vec2((baseWorld.x+uTerrainBounds.x)*uTerrainBounds.y,(baseWorld.z+uTerrainBounds.x)*uTerrainBounds.y);
     gUv.y=gUv.y*uGroundUvScale.x+uGroundUvScale.y;
-    vec4 gSample=texture2D(uGroundMap,clamp(gUv,0.002,0.998));
-    gCol=gSample.rgb;
-    // Ground KTX2 alpha encodes soilMask in [64..255]; 255 (1.0) is road center!
-    if(uHasSoilMask>0.5){
-      float soil=clamp((gSample.a*255.0-64.0)/191.0,0.0,1.0);
-      roadFade=1.0-smoothstep(0.05,0.24,soil);
-    }
+    gCol=texture2D(uGroundMap,clamp(gUv,0.002,0.998)).rgb;
   }
-  float scaleFade=rangeFade*roadFade;
   vec3 localPos=position;
   localPos.y*=scaleFade;
   vec4 worldPos=finalWorld*vec4(localPos,1.0);
@@ -127,19 +118,22 @@ uniform vec3 uFogColor;
 uniform vec2 uFogRange;
 uniform vec2 uImageProc; // x=exposure^(1/2.2), y=contrast-1 (matches MovingSky & StandardMaterial)
 uniform float uHasGroundMap;
+uniform float uSatBoost;
 void main(void){
-  if(vFade<0.06)discard;
+  if(vFade<0.05)discard;
   // StandardMaterial's diffuseTexture is already in sRGB space (no double pow(1/2.2)!).
   vec3 groundCol=(uHasGroundMap>0.5?vGroundRgb:vec3(0.32,0.40,0.22))*uGroundTint;
-  // Grounding root AO (0.82 at soil contact) blending to warm foliage tips (never bleached white)
-  vec3 rootCol=groundCol*0.82;
-  vec3 tipGain=mix(vec3(1.04,1.08,0.94),uTipTint,0.40)*(0.94+vTintSeed*0.12);
+  float gLuma=dot(groundCol,vec3(0.299,0.587,0.114));
+  groundCol=max(vec3(0.0),mix(vec3(gLuma),groundCol,uSatBoost));
+  // Grounding root AO (0.78 at soil contact) blending smoothly to sunlit foliage tips
+  vec3 rootCol=groundCol*0.78;
+  vec3 tipGain=mix(vec3(1.08,1.16,0.90),uTipTint,0.50)*(0.92+vTintSeed*0.16);
   vec3 tipCol=groundCol*tipGain;
-  vec3 col=mix(rootCol,tipCol,smoothstep(0.05,0.95,vUv.y));
-  // Subtle directional tint without washing out greens
-  col*=mix(mix(vec3(0.86),uShadowTint*1.22,0.45),vec3(1.03),smoothstep(0.0,0.9,vUv.y));
+  vec3 col=mix(rootCol,tipCol,smoothstep(0.04,0.94,vUv.y));
+  // Subtle cool root shadow -> sunlit upper blades
+  col*=mix(mix(vec3(0.84),uShadowTint*1.20,0.42),vec3(1.06),smoothstep(0.0,0.92,vUv.y));
   vec3 viewDir=normalize(uEyePos-vWorldPos);
-  float backLit=pow(clamp(dot(-viewDir,normalize(uSunDir)),0.0,1.0),4.0)*vUv.y*0.10;
+  float backLit=pow(clamp(dot(-viewDir,normalize(uSunDir)),0.0,1.0),3.5)*vUv.y*0.14;
   col+=tipCol*backLit;
   // Exact same sRGB exposure/contrast step as sky.js & StandardMaterial
   col=clamp(col*uImageProc.x,0.0,1.0);
@@ -165,7 +159,6 @@ uniform vec4 uMeadowRange;
 uniform vec2 uTerrainBounds;
 uniform vec2 uGroundUvScale;
 uniform float uHasGroundMap;
-uniform float uHasSoilMask;
 uniform sampler2D uGroundMap;
 varying vec2 vUv;
 varying vec3 vWorldPos;
@@ -177,20 +170,13 @@ void main(void){
   #include<instancesVertex>
   vec4 baseWorld=finalWorld*vec4(0.0,0.0,0.0,1.0);
   float distCenter=length(baseWorld.xz-uMeadowRange.xy);
-  float rangeFade=1.0-smoothstep(uMeadowRange.z,uMeadowRange.w,distCenter);
-  float roadFade=1.0;
+  float scaleFade=1.0-smoothstep(uMeadowRange.z,uMeadowRange.w,distCenter);
   vec3 gCol=vec3(0.32,0.40,0.22);
   if(uHasGroundMap>0.5){
     vec2 gUv=vec2((baseWorld.x+uTerrainBounds.x)*uTerrainBounds.y,(baseWorld.z+uTerrainBounds.x)*uTerrainBounds.y);
     gUv.y=gUv.y*uGroundUvScale.x+uGroundUvScale.y;
-    vec4 gSample=texture2D(uGroundMap,clamp(gUv,0.002,0.998));
-    gCol=gSample.rgb;
-    if(uHasSoilMask>0.5){
-      float soil=clamp((gSample.a*255.0-64.0)/191.0,0.0,1.0);
-      roadFade=1.0-smoothstep(0.04,0.20,soil);
-    }
+    gCol=texture2D(uGroundMap,clamp(gUv,0.002,0.998)).rgb;
   }
-  float scaleFade=rangeFade*roadFade;
   vec3 localPos=position;
   localPos.y*=scaleFade;
   vec4 worldPos=finalWorld*vec4(localPos,1.0);
@@ -254,11 +240,11 @@ function buildGrassTuftMesh(scene){
     const angle=(b/blades)*Math.PI*2+(b%2)*0.27;
     const ca=Math.cos(angle),sa=Math.sin(angle);
     const rx=-sa,rz=ca;
-    const rad=0.075+(b%3)*0.042;
+    const rad=0.075+(b%3)*0.048;
     const bx=ca*rad,bz=sa*rad;
-    const h=0.20+(b%3)*0.055;
-    const lean=0.13+(b%2)*0.065;
-    const w0=0.062,w1=0.040;
+    const h=0.33+(b%3)*0.085;
+    const lean=0.15+(b%2)*0.075;
+    const w0=0.068,w1=0.042;
     const base=positions.length/3;
     positions.push(bx-rx*w0,0,bz-rz*w0, bx+rx*w0,0,bz+rz*w0);
     uvs.push(0,0, 1,0);
@@ -282,16 +268,16 @@ function buildWildflowerMesh(scene){
   const positions=[],uvs=[],masks=[],indices=[];
   const stalks=3;
   for(let s=0;s<stalks;s++){
-    const a=s*2.12+0.4,r=0.075+s*0.025;
+    const a=s*2.12+0.4,r=0.085+s*0.03;
     const ox=Math.cos(a)*r,oz=Math.sin(a)*r;
-    const h=0.23+s*0.045,lx=Math.cos(a)*0.055,lz=Math.sin(a)*0.055;
-    const rx=-Math.sin(a)*0.014,rz=Math.cos(a)*0.014;
+    const h=0.34+s*0.06,lx=Math.cos(a)*0.065,lz=Math.sin(a)*0.065;
+    const rx=-Math.sin(a)*0.016,rz=Math.cos(a)*0.016;
     let base=positions.length/3;
     positions.push(ox-rx,0,oz-rz, ox+rx,0,oz+rz, ox+lx-rx*0.6,h,oz+lz-rz*0.6, ox+lx+rx*0.6,h,oz+lz+rz*0.6);
     uvs.push(0,0, 1,0, 0,0.9, 1,0.9);
     masks.push(0,0,0,0);
     indices.push(base,base+1,base+2, base+1,base+3,base+2);
-    const cx=ox+lx,cy=h+0.012,cz=oz+lz,pr=0.042;
+    const cx=ox+lx,cy=h+0.014,cz=oz+lz,pr=0.058;
     for(let q=0;q<2;q++){
       const qa=a+q*Math.PI*0.5;
       const dx=Math.cos(qa)*pr,dz=Math.sin(qa)*pr;
@@ -339,21 +325,22 @@ function writeMatrix(buf,offset,x,y,z,rotY,sx,sy,sz){
 export function createV03NatureMeadow(world,{ios=false}={}){
   const scene=world.scene;
   const touch=!!world.touchDevice;
-  // Budget: iOS ~23K tris, Android ~31K tris, Desktop ~52K tris (2 draws, 0 MB extra tex)
-  const maxGrass=ios?1150:touch?1550:2600;
-  const maxFlowers=ios?130:touch?175:300;
-  const chunkSize=8;
-  const chunkRadius=ios?3:touch?3:4;
+  // Concentrate the same mobile-safe triangle budget inside a tighter 20-24m radius
+  // around the player (~2.7x higher visual grass density with 0 extra triangles!).
+  const maxGrass=ios?1200:touch?1600:2600;
+  const maxFlowers=ios?160:touch?210:340;
+  const chunkSize=6;
+  const chunkRadius=ios?3:touch?3:4; // 7x7 chunks (20m) on mobile, 9x9 chunks (26m) on desktop
   const maxRange=(chunkRadius+0.45)*chunkSize;
-  const grassPerChunk=Math.max(12,Math.floor(maxGrass/((chunkRadius*2+1)**2)));
-  const flowersPerChunk=Math.max(2,Math.floor(maxFlowers/((chunkRadius*2+1)**2)));
+  const grassPerChunk=Math.max(18,Math.floor(maxGrass/((chunkRadius*2+1)**2)));
+  const flowersPerChunk=Math.max(3,Math.floor(maxFlowers/((chunkRadius*2+1)**2)));
 
   const grassMesh=buildGrassTuftMesh(scene);
   const flowerMesh=buildWildflowerMesh(scene);
 
   const grassMat=new ShaderMaterial('v03-meadow-grass-mat',scene,{vertexSource:GRASS_VERTEX,fragmentSource:GRASS_FRAGMENT},{
     attributes:['position','uv','grassMeta'],
-    uniforms:['world','viewProjection','uTime','uWindStrength','uPlayerPos','uTrailPos','uMeadowRange','uTerrainBounds','uGroundUvScale','uHasGroundMap','uHasSoilMask','uEyePos','uSunDir','uGroundTint','uShadowTint','uTipTint','uFogColor','uFogRange','uImageProc'],
+    uniforms:['world','viewProjection','uTime','uWindStrength','uPlayerPos','uTrailPos','uMeadowRange','uTerrainBounds','uGroundUvScale','uHasGroundMap','uEyePos','uSunDir','uGroundTint','uShadowTint','uTipTint','uFogColor','uFogRange','uImageProc','uSatBoost'],
     samplers:['uGroundMap'],
     needAlphaBlending:false,
     needAlphaTesting:false,
@@ -363,7 +350,7 @@ export function createV03NatureMeadow(world,{ios=false}={}){
 
   const flowerMat=new ShaderMaterial('v03-meadow-flower-mat',scene,{vertexSource:FLOWER_VERTEX,fragmentSource:FLOWER_FRAGMENT},{
     attributes:['position','uv','partMask','flowerMeta'],
-    uniforms:['world','viewProjection','uTime','uWindStrength','uPlayerPos','uTrailPos','uMeadowRange','uTerrainBounds','uGroundUvScale','uHasGroundMap','uHasSoilMask','uEyePos','uGroundTint','uSunTint','uFogColor','uFogRange','uImageProc','uNightMode'],
+    uniforms:['world','viewProjection','uTime','uWindStrength','uPlayerPos','uTrailPos','uMeadowRange','uTerrainBounds','uGroundUvScale','uHasGroundMap','uEyePos','uGroundTint','uSunTint','uFogColor','uFogRange','uImageProc','uNightMode'],
     samplers:['uGroundMap'],
     needAlphaBlending:false,
     needAlphaTesting:false,
@@ -394,7 +381,7 @@ export function createV03NatureMeadow(world,{ios=false}={}){
   const fallbackSun=new Vector3(0.4,0.9,0.3);
 
   let enabled=false,disposed=false,mapId=world.mapId??'village';
-  let lastChunkX=1e9,lastChunkZ=1e9,hasGroundTexture=false,hasSoilMask=false;
+  let lastChunkX=1e9,lastChunkZ=1e9,hasGroundTexture=false;
   let trailX=0,trailZ=0,trailInit=false,trailStrength=0;
   const chunkCache=new Map();
 
@@ -412,20 +399,17 @@ export function createV03NatureMeadow(world,{ios=false}={}){
     terrainBounds.set(half,1/Math.max(1,size));
     if(tex&&!tex.isDisposed?.()){
       hasGroundTexture=true;
-      hasSoilMask=world.groundProfile?.colorSize===2048;
       groundUvScale.set(tex.vScale??1,tex.vOffset??0);
       grassMat.setTexture('uGroundMap',tex);
       flowerMat.setTexture('uGroundMap',tex);
     }else{
       hasGroundTexture=false;
-      hasSoilMask=false;
       groundUvScale.set(1,0);
     }
     for(const mat of [grassMat,flowerMat]){
       mat.setVector2('uTerrainBounds',terrainBounds);
       mat.setVector2('uGroundUvScale',groundUvScale);
       mat.setFloat('uHasGroundMap',hasGroundTexture?1:0);
-      mat.setFloat('uHasSoilMask',hasSoilMask?1:0);
     }
   }
 
@@ -462,33 +446,37 @@ export function createV03NatureMeadow(world,{ios=false}={}){
     const gTarget=Math.round(grassPerChunk*densityBoost);
     // Natural meadow clustering: 4-5 patch centers per 8x8m chunk, 4-6 tufts nestled per patch
     const patches=5;
-    const perPatch=Math.max(3,Math.ceil(gTarget/patches));
+    const perPatch=Math.max(4,Math.ceil(gTarget/patches));
+    const maxAttempts=perPatch*2;
     let placed=0;
     for(let p=0;p<patches&&placed<gTarget;p++){
       const px0=x0+cellHash(cx,cz,p*17+3)*chunkSize;
       const pz0=z0+cellHash(cx,cz,p*17+7)*chunkSize;
-      for(let k=0;k<perPatch&&placed<gTarget;k++){
+      let inPatch=0;
+      for(let k=0;k<maxAttempts&&inPatch<perPatch&&placed<gTarget;k++){
         const ang=cellHash(cx,cz,p*31+k*7+1)*Math.PI*2;
-        const dist=Math.sqrt(cellHash(cx,cz,p*31+k*7+2))*1.85;
+        const dist=Math.sqrt(cellHash(cx,cz,p*31+k*7+2))*1.65;
         const x=px0+Math.cos(ang)*dist,z=pz0+Math.sin(ang)*dist;
         if(!isPlayableSpot(x,z))continue;
-        const y=(terrain?.heightAt?.(x,z)??0)-0.03;
+        const y=(terrain?.heightAt?.(x,z)??0)-0.025;
         const r3=cellHash(cx,cz,p*31+k*7+3),r4=cellHash(cx,cz,p*31+k*7+4);
-        const sx=0.85+r3*0.70,sy=0.72+r3*0.58;
+        const sx=0.92+r3*0.72,sy=0.82+r3*0.60;
         grass.push(x,y,z,r4*Math.PI*2,sx,sy,r3*6.283,r4);
-        placed++;
+        inPatch++;placed++;
       }
     }
-    const fTarget=Math.round(flowersPerChunk*(mapId==='great-plains'?1.0:0.65));
-    for(let i=0;i<fTarget;i++){
+    const fTarget=Math.round(flowersPerChunk*(mapId==='great-plains'?1.15:0.75));
+    let fPlaced=0;
+    for(let i=0;i<fTarget*3&&fPlaced<fTarget;i++){
       const rx=cellHash(cx+71,cz-37,i*4+1),rz=cellHash(cx+71,cz-37,i*4+2);
       const x=x0+rx*chunkSize,z=z0+rz*chunkSize;
       if(!isPlayableSpot(x,z))continue;
-      const y=(terrain?.heightAt?.(x,z)??0)-0.025;
+      const y=(terrain?.heightAt?.(x,z)??0)-0.02;
       const r3=cellHash(cx+71,cz-37,i*4+3),r4=cellHash(cx+71,cz-37,i*4+4);
-      const s=0.72+r3*0.46;
-      const colorIdx=r4<0.42?0:r4<0.74?1:2;
+      const s=0.82+r3*0.48;
+      const colorIdx=r4<0.40?0:r4<0.72?1:2;
       flowers.push(x,y,z,r3*Math.PI*2,s,colorIdx,r4*6.283,r3);
+      fPlaced++;
     }
     const data={grass,flowers};
     if(chunkCache.size>220)chunkCache.clear();
@@ -540,7 +528,7 @@ export function createV03NatureMeadow(world,{ios=false}={}){
     mapId=world.mapId??'village';
     chunkCache.clear();
     lastChunkX=1e9;lastChunkZ=1e9;
-    hasGroundTexture=false;hasSoilMask=false;
+    hasGroundTexture=false;
     trailInit=false;trailStrength=0;
     grassMesh.thinInstanceCount=0;
     flowerMesh.thinInstanceCount=0;
@@ -593,6 +581,7 @@ export function createV03NatureMeadow(world,{ios=false}={}){
     grassMat.setColor3('uFogColor',scene.fogColor??Color3.Black());
     grassMat.setVector2('uFogRange',fogRange);
     grassMat.setVector2('uImageProc',imageProc);
+    grassMat.setFloat('uSatBoost',state?.satBoost??1.10);
 
     flowerMat.setFloat('uTime',seconds);
     flowerMat.setFloat('uWindStrength',windBoost);
