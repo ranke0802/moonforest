@@ -1,6 +1,7 @@
 // MoonForest 0.3 background art remaster (Route B: 4-map color temperatures,
 // cool teal/indigo colored shadows, crisp silhouette without dark background
-// ink) and time-of-day / weather coordination.
+// ink), continuous day-night cycle, random dynamic weather (clear/cloudy/fog/rain),
+// and minimap clock/weather HUD chip.
 //
 // Characters, NPCs and monsters are deliberately untouched (no GBR toon/rim
 // override): PaintedModelShade, monster-toon and npc-look keep their approved
@@ -9,11 +10,86 @@
 import {Color3,Vector3} from '@babylonjs/core';
 import {SKY_HORIZON} from '../sky.js';
 import {plainsRenderRange} from '../plains-view-distance.js';
+import {t} from './i18n.js';
 
 export const V03_REMASTER_KEY='moonforest:v03-remaster:v1';
+export const V03_CLOCK_KEY='moonforest:v03-clock:v1';
 export const REMASTER_TIMES=Object.freeze(['auto','morning','sunset','moonlit']);
+export const V03_WEATHERS=Object.freeze(['clear','cloudy','fog','rain']);
+// 12 real minutes per 24 game hours (1 game hour = 30 real seconds, 5 game min = 2.5s).
+export const V03_DAY_SECONDS=12*60;
+export const V03_START_HOUR=9;
+const WEATHER_BLEND_SECONDS=10;
+const CLOCK_REFRESH_SECONDS=0.25;
+const CLOCK_SAVE_SECONDS=15;
 
 const DEFAULT_PREFS=Object.freeze({enabled:true,time:'auto',nature:true,bgOutlines:false});
+
+export function wrapHour(hour){
+  const n=Number(hour);
+  if(!Number.isFinite(n))return V03_START_HOUR;
+  return ((n%24)+24)%24;
+}
+
+export function formatClock(hour){
+  const totalFiveMin=Math.floor((wrapHour(hour)+1e-6)*12)%(24*12);
+  const whole=Math.floor(totalFiveMin/12);
+  const mins=(totalFiveMin%12)*5;
+  return String(whole).padStart(2,'0')+':'+String(mins).padStart(2,'0');
+}
+
+export function timePhaseForHour(hour){
+  const h=wrapHour(hour);
+  if(h<4.8||h>=20.2)return 'night';
+  if(h<7.4)return 'dawn';
+  if(h<16.6)return 'day';
+  return 'dusk';
+}
+
+export function moonDirectionForHour(hour,out){
+  const h=wrapHour(hour);
+  const u=((h+24-18)%24)/12; // 18:00 -> 0 (east rise), 00:00 -> 0.5 (high), 06:00 -> 1 (west set)
+  if(u>1){
+    if(out){out[0]=0;out[1]=-1;out[2]=0;return out;}
+    return [0,-1,0];
+  }
+  const angle=Math.PI*u;
+  const x=Math.cos(angle)*0.82;
+  const y=Math.sin(angle)*0.72+0.12;
+  const z=-0.52;
+  if(out){out[0]=x;out[1]=y;out[2]=z;return out;}
+  return [x,y,z];
+}
+
+// Random Markov weather roll (game hours). Rain occurs naturally and often clears through cloud.
+export function rollV03Weather(previous='clear',hour=12,random=Math.random){
+  const h=wrapHour(hour);
+  const earlyDawn=h>=4.5&&h<=8.2;
+  const table={
+    clear:earlyDawn
+      ?[['clear',.24],['cloudy',.36],['rain',.24],['fog',.16]]
+      :[['clear',.34],['cloudy',.36],['rain',.24],['fog',.06]],
+    cloudy:[['rain',.46],['clear',.34],['cloudy',.10],['fog',.10]],
+    rain:[['cloudy',.46],['clear',.34],['rain',.12],['fog',.08]],
+    fog:[['clear',.52],['cloudy',.32],['rain',.16]],
+  }[previous]??[['clear',.4],['cloudy',.35],['rain',.25]];
+  let r=Math.max(0,Math.min(0.999999,Number(random?.())||0));
+  let picked=table[table.length-1][0];
+  for(const [id,w] of table){
+    if(r<w){picked=id;break;}
+    r-=w;
+  }
+  const span={clear:[2.0,4.2],cloudy:[1.4,2.8],rain:[1.6,3.2],fog:[1.2,2.2]}[picked]??[2.0,3.5];
+  const hours=span[0]+(span[1]-span[0])*(Number(random?.())||0);
+  return {weather:picked,hours};
+}
+
+const WEATHER_TARGETS=Object.freeze({
+  clear:Object.freeze({cloud:0,rain:0,fog:0}),
+  cloudy:Object.freeze({cloud:0.46,rain:0,fog:0}),
+  fog:Object.freeze({cloud:0.55,rain:0,fog:1}),
+  rain:Object.freeze({cloud:0.74,rain:1,fog:0}),
+});
 
 export function readRemasterPrefs(storage){
   const out={...DEFAULT_PREFS};
@@ -109,6 +185,7 @@ export const MAP_REMASTER_PRESETS=Object.freeze({
     horizon:[0.22,0.31,0.47],
     fogColor:[0.18,0.26,0.40],
     mountainTint:[0.52,0.64,0.86],
+    mountainHaze:[0.02,0.04,0.08],
     skyNight:0.86,
     skyGlow:[0.02,0.06,0.16],
     moonDir:[0.38,0.56,-0.73],
@@ -132,6 +209,7 @@ export const MAP_REMASTER_PRESETS=Object.freeze({
     horizon:null,
     fogColor:null,
     mountainTint:null,
+    mountainHaze:null,
     skyNight:0,
     skyGlow:[0,0,0],
     moonDir:[0,-1,0],
@@ -145,19 +223,21 @@ export const MAP_REMASTER_PRESETS=Object.freeze({
 
 export const TIME_REMASTER_OVERRIDES=Object.freeze({
   morning:Object.freeze({
+    hour:10.0,
     sunTint:[1.06,1.03,0.95],
     shadowTint:[0.63,0.82,0.92],
     groundTint:[1.04,1.05,0.97],
     groundShadowTint:[0.53,0.72,0.83],
-    satBoost:1.09,
-    topLift:0.07,
-    exposure:1.16,
+    satBoost:1.15,
+    topLift:0.08,
+    exposure:1.17,
     contrast:1.08,
-    horizon:[0.62,0.81,0.92],
-    fogColor:[0.56,0.74,0.82],
+    horizon:[0.61,0.80,0.91],
+    fogColor:[0.55,0.73,0.83],
     mountainTint:[1.24,1.38,1.50],
+    mountainHaze:[0.08,0.14,0.20],
     skyNight:0,
-    skyGlow:[0.08,0.045,0.01],
+    skyGlow:[0.07,0.04,0.01],
     moonDir:[0.35,0.52,-0.78],
     riverShallow:[0.19,0.45,0.41],
     riverDeep:[0.08,0.26,0.33],
@@ -166,17 +246,19 @@ export const TIME_REMASTER_OVERRIDES=Object.freeze({
     particleMode:'pollen',
   }),
   sunset:Object.freeze({
+    hour:18.0,
     sunTint:[1.15,0.94,0.77],
     shadowTint:[0.58,0.62,0.88],
     groundTint:[1.10,0.95,0.82],
     groundShadowTint:[0.50,0.54,0.78],
-    satBoost:1.12,
+    satBoost:1.14,
     topLift:0.06,
     exposure:1.14,
     contrast:1.10,
     horizon:[0.90,0.63,0.46],
     fogColor:[0.80,0.56,0.44],
     mountainTint:[1.30,0.98,0.90],
+    mountainHaze:[0.12,0.07,0.06],
     skyNight:0.10,
     skyGlow:[0.44,0.18,0.04],
     moonDir:[0.35,0.52,-0.78],
@@ -187,6 +269,7 @@ export const TIME_REMASTER_OVERRIDES=Object.freeze({
     particleMode:'pollen',
   }),
   moonlit:Object.freeze({
+    hour:22.5,
     sunTint:[0.80,0.90,1.12],
     shadowTint:[0.42,0.56,0.85],
     groundTint:[0.79,0.89,1.06],
@@ -198,6 +281,7 @@ export const TIME_REMASTER_OVERRIDES=Object.freeze({
     horizon:[0.21,0.30,0.46],
     fogColor:[0.18,0.26,0.40],
     mountainTint:[0.50,0.62,0.86],
+    mountainHaze:[0.02,0.04,0.08],
     skyNight:0.88,
     skyGlow:[0.02,0.06,0.16],
     moonDir:[0.38,0.56,-0.73],
@@ -209,12 +293,173 @@ export const TIME_REMASTER_OVERRIDES=Object.freeze({
   }),
 });
 
-export function resolveRemasterPreset(mapId,time='auto'){
-  const base=MAP_REMASTER_PRESETS[mapId]??MAP_REMASTER_PRESETS['great-plains'];
-  if(base.cave||!time||time==='auto')return base;
-  const over=TIME_REMASTER_OVERRIDES[time];
-  return over?{...base,...over}:base;
+// Continuous 24-hour outdoor keyframes for natural time progression.
+const NIGHT_KEY=Object.freeze({
+  sunTint:[0.80,0.90,1.12],shadowTint:[0.42,0.56,0.85],
+  groundTint:[0.79,0.89,1.06],groundShadowTint:[0.39,0.51,0.75],
+  satBoost:1.05,topLift:0.04,exposure:1.08,contrast:1.09,
+  horizon:[0.20,0.29,0.45],fogColor:[0.17,0.25,0.39],
+  mountainTint:[0.50,0.62,0.86],mountainHaze:[0.02,0.04,0.08],
+  skyNight:0.90,skyGlow:[0.02,0.06,0.16],
+  riverShallow:[0.10,0.36,0.48],riverDeep:[0.04,0.15,0.29],riverSky:[0.24,0.38,0.62],
+  grassTipTint:[0.78,1.10,1.14],
+});
+const DAWN_KEY=Object.freeze({
+  sunTint:[1.08,0.96,0.92],shadowTint:[0.56,0.66,0.90],
+  groundTint:[1.03,0.96,0.93],groundShadowTint:[0.48,0.58,0.80],
+  satBoost:1.10,topLift:0.06,exposure:1.12,contrast:1.09,
+  horizon:[0.82,0.66,0.62],fogColor:[0.70,0.58,0.58],
+  mountainTint:[1.10,0.96,1.12],mountainHaze:[0.09,0.08,0.11],
+  skyNight:0.28,skyGlow:[0.34,0.16,0.14],
+  riverShallow:[0.24,0.46,0.46],riverDeep:[0.10,0.23,0.34],riverSky:[0.74,0.58,0.56],
+  grassTipTint:[1.12,1.08,0.92],
+});
+const MORNING_KEY=Object.freeze({
+  sunTint:[1.06,1.03,0.94],shadowTint:[0.62,0.81,0.92],
+  groundTint:[1.04,1.05,0.96],groundShadowTint:[0.52,0.71,0.82],
+  satBoost:1.16,topLift:0.08,exposure:1.17,contrast:1.08,
+  horizon:[0.60,0.79,0.91],fogColor:[0.55,0.73,0.83],
+  mountainTint:[1.24,1.38,1.50],mountainHaze:[0.08,0.14,0.20],
+  skyNight:0.0,skyGlow:[0.06,0.035,0.0],
+  riverShallow:[0.19,0.44,0.40],riverDeep:[0.08,0.25,0.32],riverSky:[0.42,0.61,0.70],
+  grassTipTint:[1.06,1.12,0.88],
+});
+const AFTERNOON_KEY=Object.freeze({
+  sunTint:[1.08,1.02,0.91],shadowTint:[0.62,0.79,0.91],
+  groundTint:[1.05,1.03,0.94],groundShadowTint:[0.52,0.69,0.81],
+  satBoost:1.16,topLift:0.08,exposure:1.17,contrast:1.08,
+  horizon:[0.64,0.80,0.89],fogColor:[0.58,0.73,0.80],
+  mountainTint:[1.24,1.34,1.44],mountainHaze:[0.08,0.13,0.18],
+  skyNight:0.0,skyGlow:[0.11,0.055,0.01],
+  riverShallow:[0.21,0.45,0.41],riverDeep:[0.09,0.25,0.32],riverSky:[0.48,0.63,0.69],
+  grassTipTint:[1.10,1.12,0.86],
+});
+const SUNSET_KEY=Object.freeze({
+  sunTint:[1.15,0.94,0.77],shadowTint:[0.58,0.62,0.88],
+  groundTint:[1.10,0.95,0.82],groundShadowTint:[0.50,0.54,0.78],
+  satBoost:1.14,topLift:0.06,exposure:1.14,contrast:1.10,
+  horizon:[0.90,0.63,0.46],fogColor:[0.80,0.56,0.44],
+  mountainTint:[1.30,0.98,0.90],mountainHaze:[0.12,0.07,0.06],
+  skyNight:0.10,skyGlow:[0.44,0.18,0.04],
+  riverShallow:[0.34,0.50,0.46],riverDeep:[0.13,0.24,0.34],riverSky:[0.90,0.58,0.40],
+  grassTipTint:[1.28,1.06,0.74],
+});
+const TWILIGHT_KEY=Object.freeze({
+  sunTint:[0.90,0.86,1.04],shadowTint:[0.46,0.54,0.86],
+  groundTint:[0.88,0.87,1.00],groundShadowTint:[0.42,0.49,0.76],
+  satBoost:1.08,topLift:0.05,exposure:1.10,contrast:1.10,
+  horizon:[0.42,0.36,0.54],fogColor:[0.34,0.31,0.47],
+  mountainTint:[0.72,0.68,0.92],mountainHaze:[0.05,0.05,0.10],
+  skyNight:0.55,skyGlow:[0.18,0.09,0.14],
+  riverShallow:[0.16,0.38,0.47],riverDeep:[0.06,0.18,0.31],riverSky:[0.44,0.40,0.60],
+  grassTipTint:[0.94,1.04,1.04],
+});
+
+const DAY_KEYFRAMES=Object.freeze([
+  Object.freeze({hour:0.0,...NIGHT_KEY}),
+  Object.freeze({hour:4.5,...NIGHT_KEY}),
+  Object.freeze({hour:5.9,...DAWN_KEY}),
+  Object.freeze({hour:7.5,...MORNING_KEY}),
+  Object.freeze({hour:14.5,...MORNING_KEY}),
+  Object.freeze({hour:16.2,...AFTERNOON_KEY}),
+  Object.freeze({hour:17.9,...SUNSET_KEY}),
+  Object.freeze({hour:19.3,...TWILIGHT_KEY}),
+  Object.freeze({hour:20.6,...NIGHT_KEY}),
+  Object.freeze({hour:24.0,...NIGHT_KEY}),
+]);
+
+function lerp(a,b,k){return a+(b-a)*k;}
+function lerpTriple(out,a,b,k){
+  out[0]=a[0]+(b[0]-a[0])*k;
+  out[1]=a[1]+(b[1]-a[1])*k;
+  out[2]=a[2]+(b[2]-a[2])*k;
 }
+function smoothstep01(t){const c=Math.max(0,Math.min(1,t));return c*c*(3-2*c);}
+
+function makeSampleBuffer(){
+  return {
+    sunTint:[1,1,1],shadowTint:[0.6,0.8,0.9],
+    groundTint:[1,1,1],groundShadowTint:[0.5,0.7,0.8],
+    satBoost:1.15,topLift:0.08,exposure:1.17,contrast:1.08,
+    horizon:[0.6,0.79,0.91],fogColor:[0.55,0.73,0.83],
+    mountainTint:[1.24,1.38,1.50],mountainHaze:[0.08,0.14,0.20],
+    skyNight:0,skyGlow:[0.06,0.035,0],moonDir:[0.35,0.52,-0.78],
+    riverShallow:[0.19,0.44,0.40],riverDeep:[0.08,0.25,0.32],riverSky:[0.42,0.61,0.70],
+    grassTipTint:[1.06,1.12,0.88],
+    particleMode:'pollen',
+    cave:false,
+  };
+}
+
+export function sampleDayPalette(hour,mapId='great-plains',out=makeSampleBuffer()){
+  const base=MAP_REMASTER_PRESETS[mapId]??MAP_REMASTER_PRESETS['great-plains'];
+  if(base.cave)return base;
+  const h=wrapHour(hour);
+  let i=0;
+  while(i<DAY_KEYFRAMES.length-2&&h>=DAY_KEYFRAMES[i+1].hour)i++;
+  const a=DAY_KEYFRAMES[i],b=DAY_KEYFRAMES[i+1];
+  const k=smoothstep01((h-a.hour)/Math.max(1e-4,b.hour-a.hour));
+  out.cave=false;
+  lerpTriple(out.sunTint,a.sunTint,b.sunTint,k);
+  lerpTriple(out.shadowTint,a.shadowTint,b.shadowTint,k);
+  lerpTriple(out.groundTint,a.groundTint,b.groundTint,k);
+  lerpTriple(out.groundShadowTint,a.groundShadowTint,b.groundShadowTint,k);
+  out.satBoost=lerp(a.satBoost,b.satBoost,k);
+  out.topLift=lerp(a.topLift,b.topLift,k);
+  out.exposure=lerp(a.exposure,b.exposure,k);
+  out.contrast=lerp(a.contrast,b.contrast,k);
+  lerpTriple(out.horizon,a.horizon,b.horizon,k);
+  lerpTriple(out.fogColor,a.fogColor,b.fogColor,k);
+  lerpTriple(out.mountainTint,a.mountainTint,b.mountainTint,k);
+  lerpTriple(out.mountainHaze,a.mountainHaze,b.mountainHaze,k);
+  out.skyNight=lerp(a.skyNight,b.skyNight,k);
+  lerpTriple(out.skyGlow,a.skyGlow,b.skyGlow,k);
+  moonDirectionForHour(h,out.moonDir);
+  lerpTriple(out.riverShallow,a.riverShallow,b.riverShallow,k);
+  lerpTriple(out.riverDeep,a.riverDeep,b.riverDeep,k);
+  lerpTriple(out.riverSky,a.riverSky,b.riverSky,k);
+  lerpTriple(out.grassTipTint,a.grassTipTint,b.grassTipTint,k);
+
+  // Monster Forest sits beneath a dense moonlit canopy: keep it slightly cooler
+  // and deeper than the open plains even by day, while still tracking the 24h cycle.
+  if(mapId==='monster-forest'){
+    const canopy=0.45;
+    const f=MAP_REMASTER_PRESETS['monster-forest'];
+    lerpTriple(out.sunTint,out.sunTint,f.sunTint,canopy);
+    lerpTriple(out.shadowTint,out.shadowTint,f.shadowTint,canopy);
+    lerpTriple(out.groundTint,out.groundTint,f.groundTint,canopy);
+    lerpTriple(out.groundShadowTint,out.groundShadowTint,f.groundShadowTint,canopy);
+    lerpTriple(out.horizon,out.horizon,f.horizon,canopy*0.65);
+    lerpTriple(out.fogColor,out.fogColor,f.fogColor,canopy*0.7);
+    lerpTriple(out.mountainTint,out.mountainTint,f.mountainTint,canopy*0.65);
+    out.exposure=lerp(out.exposure,f.exposure,canopy*0.6);
+    out.skyNight=Math.max(out.skyNight,0.22);
+  }
+
+  out.particleMode=(out.skyNight>=0.38||mapId==='monster-forest')?'firefly':'pollen';
+  return out;
+}
+
+export function resolveRemasterPreset(mapId,time='auto',hour=null){
+  const base=MAP_REMASTER_PRESETS[mapId]??MAP_REMASTER_PRESETS['great-plains'];
+  if(base.cave)return base;
+  if(time&&time!=='auto'){
+    const over=TIME_REMASTER_OVERRIDES[time];
+    return over?{...base,...over}:base;
+  }
+  if(Number.isFinite(hour))return sampleDayPalette(hour,mapId);
+  return base;
+}
+
+const CHIP_ICONS=Object.freeze({
+  sun:'<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3.1"/><path d="M8 1.2v2.2M8 12.6v2.2M1.2 8h2.2M12.6 8h2.2M3.2 3.2l1.6 1.6M11.2 11.2l1.6 1.6M12.8 3.2l-1.6 1.6M4.8 11.2l-1.6 1.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
+  dawn:'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 11.5h12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M4.6 11.5a3.4 3.4 0 0 1 6.8 0Z"/><path d="M8 4v2M3.8 6.4l1.4 1.4M12.2 6.4l-1.4 1.4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>',
+  moon:'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11.6 10.9A5.6 5.6 0 0 1 6.2 2.2a6 6 0 1 0 7.6 7.6 5.6 5.6 0 0 1-2.2 1.1Z"/></svg>',
+  cloudy:'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.6 12.2a3 3 0 0 1-.4-6 4 4 0 0 1 7.6.9 2.6 2.6 0 0 1-.2 5.1Z"/></svg>',
+  fog:'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.6 8.8a2.7 2.7 0 0 1-.4-5.4 3.6 3.6 0 0 1 6.9.8 2.3 2.3 0 0 1-.2 4.6Z"/><path d="M2.5 11.2h11M4 13.6h8" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>',
+  rain:'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 9.3a3 3 0 0 1-.4-6 4 4 0 0 1 7.6.9 2.6 2.6 0 0 1-.2 5.1Z"/><path d="M5.1 11.3 4.2 14M8.2 11.3 7.3 14M11.2 11.3l-.9 2.7" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>',
+  cave:'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 13.5 3.6 6.2A4.6 4.6 0 0 1 8 2.8a4.6 4.6 0 0 1 4.4 3.4L14 13.5h-3.4l-.8-3.8a1.9 1.9 0 0 0-3.6 0l-.8 3.8Z"/></svg>',
+});
 
 const WHITE=Color3.White();
 
@@ -227,7 +472,10 @@ function ensureRemasterState(scene){
       nature:false,
       mapId:'village',
       timeMode:'auto',
+      timePhase:'day',
+      hour:V03_START_HOUR,
       weatherMode:'clear',
+      weatherSetting:'auto',
       rainIntensity:0,
       sunTint:[1,1,1],
       shadowTint:[0.76,0.76,0.76],
@@ -248,8 +496,17 @@ function ensureRemasterState(scene){
 
 function copyTriple(dst,src){dst[0]=src[0];dst[1]=src[1];dst[2]=src[2];}
 
-export function createV03Remaster({world,storage=null,getWeather=()=>'clear',onChange=()=>{}}){
+export function createV03Remaster({
+  world,
+  storage=null,
+  clockStorage=null,
+  getWeather=()=>'auto',
+  chipHost=null,
+  random=Math.random,
+  onChange=()=>{},
+}){
   const prefs=readRemasterPrefs(storage);
+  const persistClock=clockStorage??storage;
   const skyNightVec=new Vector3(0,0,0);
   const skyGlowVec=new Vector3(0,0,0);
   const moonDirVec=new Vector3(0,-1,0);
@@ -258,7 +515,117 @@ export function createV03Remaster({world,storage=null,getWeather=()=>'clear',onC
   const mountainColor=new Color3(1,1,1);
   const mountainHaze=new Color3(0,0,0);
   const BLACK=Color3.Black();
-  let lastWeather='clear',disposed=false,lastVistaScale=1;
+  const sampleBuf=makeSampleBuffer();
+
+  // Continuous day-night & random weather runtime state.
+  const clock={
+    hour:V03_START_HOUR,
+    autoWeather:'clear',
+    weatherLeft:1.5+Math.max(0,Math.min(1,Number(random?.())||0))*1.0, // ~45..75s until first random weather shift
+    cloud:0,
+    rain:0,
+    fog:0,
+    refreshTimer:0,
+    saveTimer:CLOCK_SAVE_SECONDS,
+  };
+  try{
+    const saved=JSON.parse(persistClock?.getItem?.(V03_CLOCK_KEY)??'null');
+    if(saved&&typeof saved==='object'){
+      if(Number.isFinite(saved.hour))clock.hour=wrapHour(saved.hour);
+      if(V03_WEATHERS.includes(saved.weather))clock.autoWeather=saved.weather;
+      if(Number.isFinite(saved.left)&&saved.left>0.05)clock.weatherLeft=Math.min(8,saved.left);
+      const tgt=WEATHER_TARGETS[clock.autoWeather]??WEATHER_TARGETS.clear;
+      clock.cloud=tgt.cloud;clock.rain=tgt.rain;clock.fog=tgt.fog;
+    }
+  }catch{/* start with clean morning */}
+
+  function saveClock(){
+    try{
+      persistClock?.setItem?.(V03_CLOCK_KEY,JSON.stringify({
+        hour:+clock.hour.toFixed(3),
+        weather:clock.autoWeather,
+        left:+clock.weatherLeft.toFixed(3),
+      }));
+    }catch{/* storage optional */}
+  }
+
+  // Minimap time + weather HUD chip (mounted inside #dot-minimap when chipHost is provided).
+  let chip=null,chipIcon=null,chipTime=null,chipWeather=null,lastChipKey='';
+  function ensureChip(){
+    if(disposed||!chipHost)return;
+    const host=typeof chipHost==='function'?chipHost():chipHost;
+    if(!host?.ownerDocument)return;
+    if(!chip){
+      const doc=host.ownerDocument;
+      chip=doc.createElement('div');
+      chip.className='v03-sky-chip';
+      chip.setAttribute('role','status');
+      chip.setAttribute('aria-live','off');
+      chipIcon=doc.createElement('i');
+      chipTime=doc.createElement('b');
+      chipWeather=doc.createElement('span');
+      chip.append(chipIcon,chipTime,chipWeather);
+    }
+    if(chip.parentNode!==host)host.append(chip);
+  }
+
+  function effectiveHour(){
+    if(prefs.time==='morning')return TIME_REMASTER_OVERRIDES.morning.hour;
+    if(prefs.time==='sunset')return TIME_REMASTER_OVERRIDES.sunset.hour;
+    if(prefs.time==='moonlit')return TIME_REMASTER_OVERRIDES.moonlit.hour;
+    return clock.hour;
+  }
+
+  function weatherSetting(){
+    const raw=getWeather?.();
+    if(raw==='auto'||V03_WEATHERS.includes(raw))return raw;
+    return 'auto';
+  }
+
+  function activeWeather(){
+    const setting=weatherSetting();
+    return setting==='auto'?clock.autoWeather:setting;
+  }
+
+  function syncWeatherBlends(instant){
+    const w=activeWeather();
+    const tgt=WEATHER_TARGETS[w]??WEATHER_TARGETS.clear;
+    if(instant){
+      clock.cloud=tgt.cloud;
+      clock.rain=tgt.rain;
+      clock.fog=tgt.fog;
+    }
+    return tgt;
+  }
+
+  function updateChip(){
+    ensureChip();
+    if(!chip)return;
+    const cave=!!world?.cave;
+    const h=effectiveHour();
+    const phase=timePhaseForHour(h);
+    const w=cave?'cave':activeWeather();
+    const clockText=formatClock(h);
+    const weatherLabel=t(`sky.${w}`);
+    const iconKey=cave
+      ?'cave'
+      :w!=='clear'
+        ?w
+        :phase==='night'
+          ?'moon'
+          :(phase==='dawn'||phase==='dusk')?'dawn':'sun';
+    const key=`${iconKey}|${clockText}|${weatherLabel}|${phase}|${w}`;
+    if(key===lastChipKey)return;
+    lastChipKey=key;
+    chipIcon.innerHTML=CHIP_ICONS[iconKey]??CHIP_ICONS.sun;
+    chipTime.textContent=clockText;
+    chipWeather.textContent=weatherLabel;
+    chip.dataset.phase=phase;
+    chip.dataset.weather=w;
+    chip.setAttribute('aria-label',`${clockText} · ${weatherLabel}`);
+  }
+
+  let disposed=false,lastVistaScale=1,lastMountainKey='';
   let meadow=null,weatherFx=null;
   const listeners=new Set();
 
@@ -267,22 +634,55 @@ export function createV03Remaster({world,storage=null,getWeather=()=>'clear',onC
     onChange(prefs);
   }
 
-  function apply(){
+  function applyOutdoorFog(scene,state){
+    if(world.cave||world.villageOverview)return;
+    const baseRange=plainsRenderRange(world);
+    const baseStart=baseRange.fogStart;
+    const baseEnd=baseRange.fogEnd;
+    let targetStart=baseStart;
+    let targetEnd=baseEnd;
+    if(clock.fog>0.005){
+      const fogS=Math.min(baseStart,22);
+      const fogE=Math.min(baseEnd,65);
+      targetStart=lerp(targetStart,fogS,clock.fog);
+      targetEnd=lerp(targetEnd,fogE,clock.fog);
+    }
+    if(clock.rain>0.005){
+      const rainStartCap=world.mapId==='village'&&world.villageVistaScale>1.05?96:46;
+      const rainEndCap=world.mapId==='village'&&world.villageVistaScale>1.05?168:116;
+      const rainS=Math.min(baseStart,rainStartCap);
+      const rainE=Math.min(baseEnd,rainEndCap);
+      targetStart=lerp(targetStart,rainS,clock.rain);
+      targetEnd=lerp(targetEnd,rainE,clock.rain);
+    }
+    scene.fogStart=targetStart;
+    scene.fogEnd=targetEnd;
+  }
+
+  function apply({instantWeather=false}={}){
     if(disposed||!world?.scene||world.scene.isDisposed)return;
     const scene=world.scene,state=ensureRemasterState(scene);
     const mapId=world.mapId??'village',cave=!!world.cave;
-    const weather=getWeather?.()??'clear';
-    lastWeather=weather;
+    const setting=weatherSetting();
+    const weather=activeWeather();
+    if(instantWeather||setting!=='auto')syncWeatherBlends(true);
     const active=prefs.enabled===true;
-    const preset=resolveRemasterPreset(mapId,prefs.time);
+    const h=effectiveHour();
+    const phase=timePhaseForHour(h);
+    const preset=prefs.time==='auto'
+      ?sampleDayPalette(h,mapId,sampleBuf)
+      :resolveRemasterPreset(mapId,prefs.time);
 
     state.active=active;
     state.bgOutlines=!active||prefs.bgOutlines===true;
     state.nature=active&&prefs.nature===true&&!cave;
     state.mapId=mapId;
     state.timeMode=prefs.time;
+    state.timePhase=phase;
+    state.hour=h;
+    state.weatherSetting=setting;
     state.weatherMode=weather;
-    state.rainIntensity=!cave&&weather==='rain'?1:0;
+    state.rainIntensity=cave?0:clock.rain;
 
     if(active){
       copyTriple(state.sunTint,preset.sunTint);
@@ -295,7 +695,7 @@ export function createV03Remaster({world,storage=null,getWeather=()=>'clear',onC
       copyTriple(state.riverDeep,preset.riverDeep);
       copyTriple(state.riverSky,preset.riverSky);
       copyTriple(state.grassTipTint,preset.grassTipTint);
-      state.particleMode=cave?'none':weather==='rain'?'rain':preset.particleMode;
+      state.particleMode=cave?'none':clock.rain>=0.95?'rain':preset.particleMode;
       state.skyNight=cave?0:preset.skyNight;
     }else{
       copyTriple(state.sunTint,[1,1,1]);
@@ -311,7 +711,8 @@ export function createV03Remaster({world,storage=null,getWeather=()=>'clear',onC
     // Apply sky / fog / mountain atmosphere for outdoor maps only.
     // Cave atmosphere & FoW remain completely owned by cave-fog / cave-atmosphere.
     if(!cave&&world.sky?.material){
-      const rainMix=weather==='rain'?0.42:weather==='cloudy'?0.22:weather==='fog'?0.32:0;
+      world.sky.material.setFloat('weatherCloud',clock.cloud);
+      const rainMix=Math.min(0.48,clock.rain*0.42+clock.fog*0.32+Math.max(0,clock.cloud-clock.rain*0.74-clock.fog*0.55)*0.48);
       if(active&&preset.horizon){
         const [hr,hg,hb]=preset.horizon;
         const rainHr=hr*(1-rainMix)+0.46*rainMix,rainHg=hg*(1-rainMix)+0.53*rainMix,rainHb=hb*(1-rainMix)+0.59*rainMix;
@@ -332,19 +733,26 @@ export function createV03Remaster({world,storage=null,getWeather=()=>'clear',onC
         scene.imageProcessingConfiguration.contrast=preset.contrast;
         if(world.mountains?.material&&preset.mountainTint){
           const [mr,mg,mb]=preset.mountainTint;
-          mountainColor.set(mr,mg,mb);
           const haze=preset.mountainHaze;
-          if(haze)mountainHaze.set(haze[0]*(1-rainMix*.5),haze[1]*(1-rainMix*.5),haze[2]*(1-rainMix*.5));
-          else mountainHaze.copyFrom(BLACK);
-          const mMat=world.mountains.material;
-          if(mMat.albedoColor){
-            const wasFrozen=mMat.isFrozen;
-            if(wasFrozen)mMat.unfreeze();
-            mMat.albedoColor.copyFrom(mountainColor);
-            if(mMat.emissiveColor)mMat.emissiveColor.copyFrom(mountainHaze);
-            if(wasFrozen)mMat.freeze();
+          const hz0=haze?haze[0]*(1-rainMix*.5):0;
+          const hz1=haze?haze[1]*(1-rainMix*.5):0;
+          const hz2=haze?haze[2]*(1-rainMix*.5):0;
+          const mKey=`${Math.round(mr*200)},${Math.round(mg*200)},${Math.round(mb*200)},${Math.round(hz0*200)},${Math.round(hz1*200)},${Math.round(hz2*200)}`;
+          if(mKey!==lastMountainKey){
+            lastMountainKey=mKey;
+            mountainColor.set(mr,mg,mb);
+            mountainHaze.set(hz0,hz1,hz2);
+            const mMat=world.mountains.material;
+            if(mMat.albedoColor){
+              const wasFrozen=mMat.isFrozen;
+              if(wasFrozen)mMat.unfreeze();
+              mMat.albedoColor.copyFrom(mountainColor);
+              if(mMat.emissiveColor)mMat.emissiveColor.copyFrom(mountainHaze);
+              if(wasFrozen)mMat.freeze();
+            }
           }
         }
+        applyOutdoorFog(scene,state);
       }else{
         world.sky.material.setColor3('horizon',SKY_HORIZON);
         world.sky.material.setVector3('skyGlow',Vector3.Zero());
@@ -352,14 +760,18 @@ export function createV03Remaster({world,storage=null,getWeather=()=>'clear',onC
         scene.clearColor?.set(SKY_HORIZON.r,SKY_HORIZON.g,SKY_HORIZON.b,1);
         scene.imageProcessingConfiguration.exposure=world.forest?1.08:1.15;
         scene.imageProcessingConfiguration.contrast=1.08;
-        const mMat=world.mountains?.material;
-        if(mMat?.albedoColor){
-          const wasFrozen=mMat.isFrozen;
-          if(wasFrozen)mMat.unfreeze();
-          mMat.albedoColor.copyFrom(WHITE);
-          if(mMat.emissiveColor)mMat.emissiveColor.copyFrom(BLACK);
-          if(wasFrozen)mMat.freeze();
+        if(lastMountainKey!=='classic'){
+          lastMountainKey='classic';
+          const mMat=world.mountains?.material;
+          if(mMat?.albedoColor){
+            const wasFrozen=mMat.isFrozen;
+            if(wasFrozen)mMat.unfreeze();
+            mMat.albedoColor.copyFrom(WHITE);
+            if(mMat.emissiveColor)mMat.emissiveColor.copyFrom(BLACK);
+            if(wasFrozen)mMat.freeze();
+          }
         }
+        applyOutdoorFog(scene,state);
       }
     }
 
@@ -373,6 +785,7 @@ export function createV03Remaster({world,storage=null,getWeather=()=>'clear',onC
 
     meadow?.syncState?.(state);
     weatherFx?.syncState?.(state);
+    updateChip();
   }
 
   function updateVillageNorthVista(playerPos,state){
@@ -383,25 +796,54 @@ export function createV03Remaster({world,storage=null,getWeather=()=>'clear',onC
     const pz=Number.isFinite(playerPos?.z)?playerPos.z:0;
     // Smoothly widen fog and scenery cull as the player approaches the north gate (z 26..60 -> 1.0..1.75)
     // so the reciprocal plains lookout hill and trees never clip into a white fog wall or Bayer-dither.
-    const t=Math.max(0,Math.min(1,(pz-26)/34));
-    const smooth=t*t*(3-2*t);
+    const tNorm=Math.max(0,Math.min(1,(pz-26)/34));
+    const smooth=tNorm*tNorm*(3-2*tNorm);
     const next=Math.round((1+smooth*0.75)*100)/100;
     if(next===lastVistaScale)return;
     lastVistaScale=next;
     world.villageVistaScale=next;
-    if(state.weatherMode!=='fog'&&!world.villageOverview){
-      const range=plainsRenderRange(world);
-      world.scene.fogStart=state.weatherMode==='rain'?Math.min(range.fogStart,96):range.fogStart;
-      world.scene.fogEnd=state.weatherMode==='rain'?Math.min(range.fogEnd,168):range.fogEnd;
-      if(world.villageVisibility)world.villageVisibility.timer=0;
-      world.villageStreaming?.demand?.invalidate?.();
+    applyOutdoorFog(world.scene,state);
+    if(world.villageVisibility)world.villageVisibility.timer=0;
+    world.villageStreaming?.demand?.invalidate?.();
+  }
+
+  function advanceClock(dt){
+    if(!(dt>0))return;
+    const hours=dt*24/V03_DAY_SECONDS;
+    if(prefs.time==='auto'){
+      clock.hour=wrapHour(clock.hour+hours);
+    }
+    if(weatherSetting()==='auto'){
+      clock.weatherLeft-=hours;
+      if(clock.weatherLeft<=0){
+        const rolled=rollV03Weather(clock.autoWeather,clock.hour,random);
+        clock.autoWeather=rolled.weather;
+        clock.weatherLeft=rolled.hours;
+      }
+      const tgt=WEATHER_TARGETS[clock.autoWeather]??WEATHER_TARGETS.clear;
+      const step=dt/WEATHER_BLEND_SECONDS;
+      const ease=(cur,dst)=>cur<dst?Math.min(dst,cur+step):Math.max(dst,cur-step);
+      clock.cloud=ease(clock.cloud,tgt.cloud);
+      clock.rain=ease(clock.rain,tgt.rain);
+      clock.fog=ease(clock.fog,tgt.fog);
+    }
+    clock.refreshTimer-=dt;
+    if(clock.refreshTimer<=0){
+      clock.refreshTimer=CLOCK_REFRESH_SECONDS;
+      apply();
+    }
+    clock.saveTimer-=dt;
+    if(clock.saveTimer<=0){
+      clock.saveTimer=CLOCK_SAVE_SECONDS;
+      saveClock();
     }
   }
 
-  function tick(seconds,dt,playerPos){
+  function tick(seconds,dt,playerPos,options){
     if(disposed||!world?.scene||world.scene.isDisposed)return;
     const state=world.scene.metadata?.v03Remaster;
     if(!state)return;
+    if(options?.playing!==false)advanceClock(dt);
     updateVillageNorthVista(playerPos,state);
     if(state.active&&!world.cave&&state.skyNight>0&&world.sky?.material){
       skyNightVec.y=(seconds*1.6)%(Math.PI*200);
@@ -423,7 +865,7 @@ export function createV03Remaster({world,storage=null,getWeather=()=>'clear',onC
     get state(){return world?.scene?.metadata?.v03Remaster??null;},
     attachNature({meadow:m,weather:w}={}){
       meadow=m??meadow;weatherFx=w??weatherFx;
-      apply();
+      apply({instantWeather:true});
     },
     setEnabled(value){
       const next=value!==false;
@@ -438,6 +880,26 @@ export function createV03Remaster({world,storage=null,getWeather=()=>'clear',onC
       prefs.time=next;writeRemasterPrefs(storage,prefs);
       apply();notify();
     },
+    setHour(hour){
+      clock.hour=wrapHour(hour);
+      clock.refreshTimer=CLOCK_REFRESH_SECONDS;
+      apply();saveClock();
+    },
+    setAutoWeather(weather,hours=2.5,{instant=false}={}){
+      if(!V03_WEATHERS.includes(weather))return false;
+      clock.autoWeather=weather;
+      clock.weatherLeft=Math.max(0.2,Number(hours)||2.5);
+      if(instant)syncWeatherBlends(true);
+      apply();saveClock();
+      return true;
+    },
+    restUntilMorning(){
+      clock.hour=7;
+      clock.autoWeather='clear';
+      clock.weatherLeft=3;
+      syncWeatherBlends(true);
+      apply();saveClock();
+    },
     setNature(value){
       const next=value!==false;
       if(prefs.nature===next)return;
@@ -451,7 +913,7 @@ export function createV03Remaster({world,storage=null,getWeather=()=>'clear',onC
       apply();notify();
     },
     onMapChanged(){
-      world.villageVistaScale=1;lastVistaScale=1;
+      world.villageVistaScale=1;lastVistaScale=1;lastMountainKey='';lastChipKey='';
       meadow?.onMapChanged?.();
       weatherFx?.onMapChanged?.();
       apply();
@@ -461,15 +923,28 @@ export function createV03Remaster({world,storage=null,getWeather=()=>'clear',onC
       apply();
     },
     onWeatherChanged(){
-      apply();
+      apply({instantWeather:weatherSetting()!=='auto'});
     },
+    inspectClock:()=>({
+      hour:+effectiveHour().toFixed(2),
+      clock:formatClock(effectiveHour()),
+      phase:timePhaseForHour(effectiveHour()),
+      weather:world?.cave?'cave':activeWeather(),
+      weatherSetting:weatherSetting(),
+      weatherLeft:+clock.weatherLeft.toFixed(2),
+      cloud:+clock.cloud.toFixed(2),
+      rain:+clock.rain.toFixed(2),
+      fog:+clock.fog.toFixed(2),
+    }),
     subscribe(fn){listeners.add(fn);return ()=>listeners.delete(fn);},
     apply,
     tick,
     dispose(){
       if(disposed)return;
       disposed=true;
+      saveClock();
       listeners.clear();
+      chip?.remove?.();chip=null;chipIcon=null;chipTime=null;chipWeather=null;
       meadow?.dispose?.();meadow=null;
       weatherFx?.dispose?.();weatherFx=null;
       if(world?.scene?.metadata?.v03Remaster)world.scene.metadata.v03Remaster.active=false;
@@ -477,7 +952,7 @@ export function createV03Remaster({world,storage=null,getWeather=()=>'clear',onC
   };
 }
 
-export function mountRemasterSettings({doc,host,remaster,t}){
+export function mountRemasterSettings({doc,host,remaster,t:translate=t}){
   if(!doc||!host||!remaster||host.querySelector('.v03-remaster-row'))return null;
   const display=host.querySelector('.settings-display-options')??host;
   const make=(tag,className,text)=>{const n=doc.createElement(tag);if(className)n.className=className;if(text!==undefined)n.textContent=text;return n;};
@@ -486,24 +961,24 @@ export function mountRemasterSettings({doc,host,remaster,t}){
   const timeRow=make('label','v03-remaster-row v03-remaster-time-row mf-a11y-row');
   const timeSelect=make('select','quality-select');timeSelect.id='v03-remaster-time-select';
   const timeOptions=[['auto','settings.timeAuto'],['morning','settings.timeMorning'],['sunset','settings.timeSunset'],['moonlit','settings.timeMoonlit']];
-  for(const [val,key] of timeOptions){const o=make('option','',t(key));o.value=val;timeSelect.append(o);}
-  timeRow.append(make('span','',t('settings.timeOfDay')),timeSelect);
+  for(const [val,key] of timeOptions){const o=make('option','',translate(key));o.value=val;timeSelect.append(o);}
+  timeRow.append(make('span','',translate('settings.timeOfDay')),timeSelect);
 
   // 2. Background Remaster & Nature toggle
   const modeRow=make('label','v03-remaster-mode-row mf-a11y-row');
   const modeSelect=make('select','quality-select');modeSelect.id='v03-remaster-mode-select';
-  const modeOn=make('option','',t('settings.remasterOn'));modeOn.value='on';
-  const modeOff=make('option','',t('settings.remasterOff'));modeOff.value='off';
+  const modeOn=make('option','',translate('settings.remasterOn'));modeOn.value='on';
+  const modeOff=make('option','',translate('settings.remasterOff'));modeOff.value='off';
   modeSelect.append(modeOn,modeOff);
-  modeRow.append(make('span','',t('settings.remaster')),modeSelect);
+  modeRow.append(make('span','',translate('settings.remaster')),modeSelect);
 
   // 3. Background dark outlines toggle (OFF by default in 0.3 for clarity & mobile perf)
   const inkRow=make('label','v03-remaster-ink-row mf-a11y-row');
   const inkSelect=make('select','quality-select');inkSelect.id='v03-remaster-ink-select';
-  const inkOff=make('option','',t('settings.bgOutlinesOff'));inkOff.value='off';
-  const inkOn=make('option','',t('settings.bgOutlinesOn'));inkOn.value='on';
+  const inkOff=make('option','',translate('settings.bgOutlinesOff'));inkOff.value='off';
+  const inkOn=make('option','',translate('settings.bgOutlinesOn'));inkOn.value='on';
   inkSelect.append(inkOff,inkOn);
-  inkRow.append(make('span','',t('settings.bgOutlines')),inkSelect);
+  inkRow.append(make('span','',translate('settings.bgOutlines')),inkSelect);
 
   const sync=()=>{
     const p=remaster.prefs;

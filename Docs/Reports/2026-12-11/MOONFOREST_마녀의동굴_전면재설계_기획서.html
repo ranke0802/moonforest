@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MoonForest 0.3 — 마녀의 동굴 전면 재설계 &amp; 비탄의 마녀 영역전개 기획서</title>
+<style>
+  :root {
+    --bg: #0b0e17;
+    --surface: #121726;
+    --surface2: #181f33;
+    --border: #28324e;
+    --text: #e6ecf8;
+    --muted: #98a4c2;
+    --moon: #7fd4ff;
+    --emerald: #44e0be;
+    --candle: #f7c26b;
+    --violet: #b678ff;
+    --crimson: #f0627d;
+    --gold: #e6c67c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 0;
+    background: radial-gradient(ellipse at 50% 0%, #16213d 0%, var(--bg) 55%);
+    color: var(--text);
+    font-family: 'Pretendard', 'Malgun Gothic', -apple-system, BlinkMacSystemFont, sans-serif;
+    line-height: 1.68;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 36px 24px 80px; }
+  .hero {
+    background: linear-gradient(135deg, rgba(22,38,72,.92) 0%, rgba(28,18,52,.92) 60%, rgba(45,16,38,.9) 100%);
+    border: 1px solid rgba(127,212,255,.28);
+    border-radius: 18px;
+    padding: 36px 34px;
+    box-shadow: 0 24px 64px rgba(0,0,0,.55);
+    margin-bottom: 30px;
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::before {
+    content: "";
+    position: absolute; top: -60px; right: -40px; width: 320px; height: 320px;
+    background: radial-gradient(circle, rgba(182,120,255,.22), transparent 70%);
+    pointer-events: none;
+  }
+  .badge {
+    display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: .08em;
+    padding: 4px 11px; border-radius: 999px;
+    background: rgba(127,212,255,.14); color: var(--moon); border: 1px solid rgba(127,212,255,.35);
+    margin-bottom: 12px;
+  }
+  h1 { margin: 0 0 10px; font-size: 30px; line-height: 1.25; color: #fff; }
+  .subtitle { margin: 0 0 18px; color: #c7d4ee; font-size: 15.5px; }
+  .meta-row { display: flex; flex-wrap: wrap; gap: 10px; font-size: 13px; color: var(--muted); }
+  .meta-chip {
+    background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1);
+    padding: 5px 12px; border-radius: 8px;
+  }
+
+  h2 {
+    font-size: 21px; margin: 38px 0 14px; padding-bottom: 8px;
+    border-bottom: 1px solid var(--border); color: #fff;
+    display: flex; align-items: center; gap: 10px;
+  }
+  h2 .num {
+    font-size: 12px; font-weight: 800; color: #0b0e17; background: var(--gold);
+    padding: 2px 8px; border-radius: 6px;
+  }
+  h3 { font-size: 16.5px; margin: 18px 0 8px; color: var(--moon); }
+  p { margin: 8px 0 12px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 18px 20px;
+  }
+  .card.accent-moon { border-color: rgba(127,212,255,.35); }
+  .card.accent-violet { border-color: rgba(182,120,255,.38); }
+  .card.accent-crimson { border-color: rgba(240,98,125,.40); }
+  .card.accent-emerald { border-color: rgba(68,224,190,.35); }
+  .card.accent-candle { border-color: rgba(247,194,107,.38); }
+
+  .callout {
+    background: linear-gradient(90deg, rgba(127,212,255,.10), rgba(182,120,255,.08));
+    border-left: 4px solid var(--moon);
+    border-radius: 0 12px 12px 0;
+    padding: 15px 18px; margin: 16px 0;
+    font-size: 14.5px;
+  }
+  .callout.warn {
+    background: rgba(240,98,125,.09);
+    border-left-color: var(--crimson);
+  }
+  ul { margin: 8px 0; padding-left: 20px; }
+  li { margin: 5px 0; }
+  code {
+    background: rgba(255,255,255,.08); padding: 2px 6px; border-radius: 5px;
+    font-family: Consolas, monospace; font-size: 12.5px; color: #d5e6ff;
+  }
+
+  .act-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    padding: 18px 20px; margin-bottom: 14px;
+    display: grid; grid-template-columns: 165px 1fr; gap: 18px; align-items: start;
+  }
+  @media (max-width: 720px) { .act-card { grid-template-columns: 1fr; } }
+  .act-tag {
+    border-radius: 10px; padding: 12px; text-align: center;
+    border: 1px solid rgba(255,255,255,.12);
+  }
+  .act-tag .step { font-size: 11px; font-weight: 800; letter-spacing: .08em; opacity: .85; }
+  .act-tag .title { font-size: 15px; font-weight: 800; margin: 4px 0 6px; color: #fff; }
+  .swatch-row { display: flex; justify-content: center; gap: 6px; margin-top: 8px; }
+  .swatch { width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(255,255,255,.35); }
+
+  table {
+    width: 100%; border-collapse: collapse; margin: 14px 0;
+    background: var(--surface); border-radius: 12px; overflow: hidden; font-size: 13.8px;
+  }
+  th, td { padding: 11px 13px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+  th { background: var(--surface2); color: #dce7ff; font-weight: 700; }
+  tr:last-child td { border-bottom: none; }
+  .pill {
+    display: inline-block; font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+  }
+  .pill.green { background: rgba(68,224,190,.16); color: var(--emerald); }
+  .pill.blue { background: rgba(127,212,255,.16); color: var(--moon); }
+  .pill.purple { background: rgba(182,120,255,.18); color: var(--violet); }
+  .pill.gold { background: rgba(247,194,107,.16); color: var(--candle); }
+  .pill.red { background: rgba(240,98,125,.18); color: var(--crimson); }
+
+  .diagram-box {
+    background: #090d16; border: 1px solid var(--border); border-radius: 14px;
+    padding: 18px; margin: 16px 0; text-align: center;
+  }
+  .diagram-box svg { max-width: 100%; height: auto; display: block; margin: 0 auto; }
+  .caption { font-size: 12.8px; color: var(--muted); margin-top: 10px; }
+
+  .check-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin-top: 12px; }
+  .check-item {
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px;
+  }
+  .check-item strong { display: block; color: var(--gold); margin-bottom: 5px; font-size: 14.5px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <div class="badge">MOONFOREST 0.3 · LEVEL, ART &amp; BOSS DOMAIN EXPANSION PROPOSAL</div>
+    <h1>마녀의 동굴 전면 재설계 기획서<br>— 「수몰된 월광 성소」 × 「영역전개: 비탄의 거울」</h1>
+    <p class="subtitle">
+      어둡고 답답한 회색 암굴 구조를 완전히 뒤집어 <strong>입장 첫 1초에 “와!” 소리가 터지는 거대 천창 월광 대공동 · 수몰 고대 성당</strong>으로 재탄생시키고, 최종 보스 <strong>비탄의 마녀 엘레나 2페이즈에는 FX Lab 소금사막 거울반사를 「돔 확장형 영역전개(Domain Expansion)」로 이식</strong>해 압도적인 클라이맥스를 완성하는 종합 설계안입니다.
+    </p>
+    <div class="meta-row">
+      <span class="meta-chip">작성일: 2026-12-11 (영역전개 통합 R2)</span>
+      <span class="meta-chip">엔진 규격: Babylon.js 9.31 WebGL2 (iPhone / Galaxy S23 60FPS 준수)</span>
+      <span class="meta-chip">FX Lab 소금사막 거울반사(0-텍스처 하늘 + 초경량 미러 RTT) 실사 반영</span>
+      <span class="meta-chip">기존 R2 동굴 에셋 22종 재활용 + 히어로 랜드마크 4종</span>
+    </div>
+  </header>
+
+  <!-- 1. 현재 진단 -->
+  <h2><span class="num">01</span> 왜 지금 마녀의 동굴은 “와!” 소리가 안 나오는가? (코드 실사 진단)</h2>
+  <div class="grid-2">
+    <div class="card accent-crimson">
+      <h3>① 입장 첫 장면(“WOW 샷”)의 부재</h3>
+      <p>현재 입구 <code>(-42, 43, y=0)</code>는 천장이 낮고(<code>6.8~7.6m</code>), 앞을 가로막는 짙은 남검정 안개(<code>#06070a</code>)와 2D <code>CaveFog</code> 흑벽 때문에 들어가자마자 <strong>“좁고 시커먼 바위 굴에서 바닥만 보며 헤매는”</strong> 인상을 줍니다. 목적지(엘레나의 성소)가 보이지 않아 설렘과 시선 유도가 끊깁니다.</p>
+    </div>
+    <div class="card accent-crimson">
+      <h3>② 전 구역이 똑같은 회갈색 바위의 반복</h3>
+      <p><code>CAVE_ROOMS</code> 6개와 4개 선반이 수평 링으로 이어져 있지만, 피난처·연구실·통로·보스방이 모두 같은 바위 톤과 같은 노란 등불에 묻혀 <strong>“요아힘을 되살리려다 신성한 성소를 오염시킨 타락한 성녀”</strong>라는 비극적 서사가 공간 색·빛으로 체감되지 않습니다.</p>
+    </div>
+    <div class="card accent-crimson">
+      <h3>③ 2D FoW 흑벽 &amp; 전경 벽 컷어웨이의 답답함</h3>
+      <p>시야 밖을 먹물처럼 가리는 <code>CaveFog</code>와 카메라 앞 벽을 픽셀 <code>discard</code>로 도려내는 <code>caveForegroundCutaway</code>는 3D 원근감과 웅장함을 갉아먹습니다. 동굴이 넓어 보이지 않고 “잘린 미니어처 상자”처럼 보이게 만듭니다.</p>
+    </div>
+    <div class="card accent-crimson">
+      <h3>④ 빛·물·랜드마크의 빈약함</h3>
+      <p>현재 천장 돔에는 빛이 새어드는 구멍(천창)이 하나도 없고, 물은 어두운 단색 판(<code>.105,.205,.245</code>), 폭포는 단순 사인 줄무늬 2개입니다. <strong>“고대 성당이 지하로 가라앉아 달빛과 보라빛 마력이 부딪히는”</strong> 상징적 실루엣이 비어 있습니다.</p>
+    </div>
+  </div>
+
+  <!-- 2. 핵심 콘셉트 -->
+  <h2><span class="num">02</span> 재설계 핵심 비전: “엘든링 시프라 강 × 지브리 천공의 성” 지하 대성당</h2>
+  <div class="callout">
+    <strong>핵심 디자인 원칙 3가지:</strong><br>
+    1. <strong>입구 1초 비스타(Vista) 규칙:</strong> 동굴에 들어선 바로 그 자리에서 <strong>24m 상공 천창(Oculus)으로 쏟아지는 달빛 기둥</strong>, 발아래 <strong>거울 같은 에메랄드 지하 호수</strong>, 그리고 75m 정면 너머 <strong>보스방 부활 제단에서 솟구치는 보랏빛 영혼 기둥</strong>이 한 프레임에 모두 잡힙니다.<br>
+    2. <strong>어두운 굴이 아니라 “빛과 어둠의 대비가 선명한 성소”:</strong> 동굴이 어둡다고 화면 전체를 검게 칠하지 않습니다. 깊은 남청색 심연(<code>#0d152b</code>) 위에 <strong>달빛(청은) · 발광 이끼(에메랄드) · 촛불(호박금) · 타락 마력(자수정/진홍)</strong> 4색이 보석처럼 대비되게 설계합니다.<br>
+    3. <strong>벽에 가리지 않는 개방형 협곡 동선(Open-Chasm Spine):</strong> 사방이 막힌 좁은 터널 대신, <strong>거대한 중앙 수몰 대협곡을 한 바퀴 감싸며 올라가는 반개방 절벽·성당 회랑</strong>으로 구조를 완전히 뒤집어, 카메라가 항상 열린 대공동 쪽을 등지므로 벽 잘림·시야 가림이 근본적으로 사라집니다.
+  </div>
+
+  <!-- 3. 평면도 & 수직 단면도 SVG -->
+  <h2><span class="num">03</span> 완전 신규 공간 구조: 5막 수직 나선형 대성소 (평면도 &amp; 단면도)</h2>
+  <p>기존의 미로 같은 4갈래 좁은 선반 구조를 완전히 폐기하고, <strong>마비노기 던전의 “방 클리어 → 봉인 해제 → 시네마틱 개방” 리듬</strong>과 <strong>오픈 비스타(항상 중앙 거대 지하 호수와 보스방 첨탑이 보이는 구조)</strong>를 결합한 5막 구조로 재편합니다.</p>
+
+  <div class="diagram-box">
+    <svg viewBox="0 0 980 460" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <radialGradient id="lakeGlow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#22868a" stop-opacity="0.65"/>
+          <stop offset="65%" stop-color="#11364c" stop-opacity="0.5"/>
+          <stop offset="100%" stop-color="#090e1c" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="moonSpot" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#9be4ff" stop-opacity="0.75"/>
+          <stop offset="60%" stop-color="#4ba6dc" stop-opacity="0.22"/>
+          <stop offset="100%" stop-color="#4ba6dc" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="bossGlow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#d27dff" stop-opacity="0.72"/>
+          <stop offset="55%" stop-color="#6b2da8" stop-opacity="0.28"/>
+          <stop offset="100%" stop-color="#2a1045" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="candleSpot" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#ffca6d" stop-opacity="0.65"/>
+          <stop offset="70%" stop-color="#a85b22" stop-opacity="0.18"/>
+          <stop offset="100%" stop-color="#a85b22" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+
+      <!-- Outer cavern dark rock mass -->
+      <rect width="980" height="460" rx="12" fill="#090d16"/>
+      <path d="M55,240 C40,95 160,30 390,26 C640,22 860,55 925,190 C965,280 915,415 720,432 C500,450 180,435 90,365 Z" fill="#13192b" stroke="#283556" stroke-width="2"/>
+
+      <!-- Central Sunken Mirror Lake (y = -3.5m) -->
+      <ellipse cx="485" cy="235" rx="265" ry="128" fill="url(#lakeGlow)" stroke="#2c6f7e" stroke-width="1.5" stroke-dasharray="5 4"/>
+      <text x="485" y="230" text-anchor="middle" fill="#6fd6cb" font-size="13" font-weight="700">중앙 수몰 거울 호수 (y = −3.5m)</text>
+      <text x="485" y="249" text-anchor="middle" fill="#88aebd" font-size="11">천창 달빛 기둥 · 대형 폭포 2줄기 · 반사 수면 (항상 개방 시야)</text>
+
+      <!-- Sightline from Act 1 Balcony to Act 5 Boss Cathedral -->
+      <line x1="150" y1="295" x2="775" y2="175" stroke="#9be4ff" stroke-width="1.5" stroke-dasharray="6 5" opacity="0.7"/>
+      <text x="458" y="193" text-anchor="middle" fill="#9be4ff" font-size="11" font-weight="700" transform="rotate(-10 458 193)">입구 1초 직선 시선(Leading Line): 호수 너머 보스 대성소 영혼 기둥이 바로 보임!</text>
+
+      <!-- Act 1: Moonwell Balcony -->
+      <circle cx="150" cy="295" r="78" fill="url(#moonSpot)"/>
+      <circle cx="150" cy="295" r="38" fill="#1b2b4a" stroke="#7fd4ff" stroke-width="2.5"/>
+      <text x="150" y="290" text-anchor="middle" fill="#fff" font-size="12.5" font-weight="800">① 월광 현관</text>
+      <text x="150" y="307" text-anchor="middle" fill="#a9e2ff" font-size="10.5">입구 · y=+2.0m</text>
+
+      <!-- Route 1->2 -->
+      <path d="M180,320 Q260,382 365,365" fill="none" stroke="#44e0be" stroke-width="14" stroke-linecap="round" opacity="0.45"/>
+      <path d="M180,320 Q260,382 365,365" fill="none" stroke="#85ffe4" stroke-width="2" stroke-dasharray="4 4"/>
+
+      <!-- Act 2: Sunken Nave -->
+      <ellipse cx="420" cy="360" rx="68" ry="38" fill="#14323b" stroke="#44e0be" stroke-width="2.5"/>
+      <text x="420" y="355" text-anchor="middle" fill="#fff" font-size="12.5" font-weight="800">② 수몰 기도실</text>
+      <text x="420" y="372" text-anchor="middle" fill="#89f5dc" font-size="10.5">수문 해금 · y=0.0m</text>
+
+      <!-- Route 2->3 -->
+      <path d="M485,355 Q585,345 620,305" fill="none" stroke="#f7c26b" stroke-width="12" stroke-linecap="round" opacity="0.4"/>
+
+      <!-- Act 3: Refuge & Laboratory (Dual contrast room) -->
+      <circle cx="640" cy="290" r="68" fill="url(#candleSpot)"/>
+      <rect x="572" y="254" width="136" height="68" rx="18" fill="#231c36" stroke="#f7c26b" stroke-width="2.5"/>
+      <text x="640" y="280" text-anchor="middle" fill="#fff" font-size="12" font-weight="800">③ 성녀의 거처 · 연구실</text>
+      <text x="640" y="298" text-anchor="middle" fill="#ffd996" font-size="10.5">촛불 침실 ⇄ 보라 연금실</text>
+      <text x="640" y="313" text-anchor="middle" fill="#caa5ff" font-size="10">y=+2.5m (서사 대비 공간)</text>
+
+      <!-- Route 3->4 (Grand Bridge) -->
+      <path d="M620,252 Q595,165 675,135" fill="none" stroke="#b678ff" stroke-width="14" stroke-linecap="round" opacity="0.5"/>
+      <rect x="576" y="132" width="112" height="32" rx="8" fill="#261844" stroke="#b678ff" stroke-width="2"/>
+      <text x="632" y="152" text-anchor="middle" fill="#ebd2ff" font-size="11.5" font-weight="800">④ 영혼 포집 대교</text>
+
+      <!-- Shortcut (West Gate unlocked after Act 3 -> fast boss retry!) -->
+      <path d="M168,262 Q285,115 568,144" fill="none" stroke="#ffd479" stroke-width="3" stroke-dasharray="6 5" opacity="0.8"/>
+      <rect x="278" y="114" width="176" height="24" rx="6" fill="#262015" stroke="#ffd479" stroke-width="1.2"/>
+      <text x="366" y="130" text-anchor="middle" fill="#ffe29c" font-size="10.5" font-weight="700">권양기 숏컷 회랑 (재도전 10초)</text>
+
+      <!-- Act 5: Cathedral of Sorrow (Boss Arena) -->
+      <circle cx="805" cy="178" r="105" fill="url(#bossGlow)"/>
+      <circle cx="805" cy="178" r="68" fill="#21133a" stroke="#d07fff" stroke-width="3"/>
+      <circle cx="805" cy="178" r="46" fill="none" stroke="#f0627d" stroke-width="1.3" stroke-dasharray="4 3"/>
+      <text x="805" y="166" text-anchor="middle" fill="#fff" font-size="13.5" font-weight="800">⑤ 타락의 대성소</text>
+      <text x="805" y="184" text-anchor="middle" fill="#e6b8ff" font-size="10.5">원형 수몰 성단 (r=18m)</text>
+      <text x="805" y="200" text-anchor="middle" fill="#ff9eb0" font-size="10">엘레나 1·2페이즈 · y=+5.0m</text>
+
+      <!-- Inner Chamber (Joachim's Shroud behind altar) -->
+      <rect x="876" y="146" width="66" height="62" rx="10" fill="#171026" stroke="#f0627d" stroke-width="1.8"/>
+      <text x="909" y="172" text-anchor="middle" fill="#ffbfd0" font-size="10.5" font-weight="700">안쪽 방</text>
+      <text x="909" y="188" text-anchor="middle" fill="#cfa6b6" font-size="9.5">요아힘 석관</text>
+      <text x="909" y="200" text-anchor="middle" fill="#cfa6b6" font-size="9">(비비앙 컷씬)</text>
+    </svg>
+    <div class="caption">▲ 신규 마녀의 동굴 평면 구조: 입구 ①에서 거대 중앙 호수를 가로질러 최종 성소 ⑤가 한눈에 보이며, ②→③→④를 돌아 숏컷을 열면 보스 재도전이 10초 안에 가능합니다.</div>
+  </div>
+
+  <!-- 4. 5막 공간별 상세 연출 -->
+  <h2><span class="num">04</span> 5막 공간별 연출 &amp; 감정선 설계</h2>
+
+  <div class="act-card">
+    <div class="act-tag" style="background:linear-gradient(160deg,#162e4d,#0f1d33);">
+      <div class="step" style="color:#7fd4ff;">ACT 1 · ENTRY</div>
+      <div class="title">월광의 현관</div>
+      <div style="font-size:12px;color:#b8d7ef;">경외감 · 1초 WOW 샷</div>
+      <div class="swatch-row">
+        <span class="swatch" style="background:#7fd4ff;" title="달빛 갓레이"></span>
+        <span class="swatch" style="background:#267378;" title="에메랄드 수면"></span>
+        <span class="swatch" style="background:#152038;" title="심연 암벽"></span>
+      </div>
+    </div>
+    <div>
+      <p><strong>입장 직후 카메라 2초 자동 팬(선택 스킵 가능):</strong> 동굴 입구 아치를 통과하면 시야가 갑자기 <strong>높이 24m 천창 대공동</strong>으로 활짝 열립니다. 부서진 성당 난간 발코니에서 내려다보는 순간, 위에서는 <strong>푸른 달빛 기둥 3줄기</strong>가 물안개를 뚫고 수직으로 꽂히고, 호수 건너편에는 <strong>엘레나의 보라빛 영혼 첨탑</strong>이 맥동하며 최종 목적지를 각인시킵니다.</p>
+      <ul>
+        <li><strong>전투 없음(안전 지대):</strong> 유저가 천천히 경치를 감상하고 포탈 귀환·정비할 수 있는 호흡 구간.</li>
+        <li><strong>시각 소품:</strong> 무너진 고대 성당 대아치 2개, 발광 이끼가 핀 여신 문장 석판, 발아래 낙차 8m 폭포.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="act-card">
+    <div class="act-tag" style="background:linear-gradient(160deg,#123539,#0f202c);">
+      <div class="step" style="color:#44e0be;">ACT 2 · TRIAL</div>
+      <div class="title">수몰된 기도실</div>
+      <div style="font-size:12px;color:#a5e5d8;">탐험 · 마비노기 방 해금</div>
+      <div class="swatch-row">
+        <span class="swatch" style="background:#44e0be;" title="발광 이끼/수정"></span>
+        <span class="swatch" style="background:#f5b864;" title="성소 등불"></span>
+        <span class="swatch" style="background:#173140;" title="얕은 물"></span>
+      </div>
+    </div>
+    <div>
+      <p><strong>발목까지 차오른 얕은 거울 수면 위 고대 회랑:</strong> 걸을 때마다 발밑에 잔잔한 수면 파문이 퍼지고, 벽면의 청록 발광 수정과 성소 등불이 물에 길게 반사됩니다. 깨진 석상 주변의 <strong>좀비·구울 무리</strong>를 처치하면 붉게 잠겨 있던 <strong>봉인 철창·수문(<code>iron-gate-leaf</code>, <code>sluice-shutter</code>)</strong>이 굉음과 함께 열리며 다음 구역으로 이어지는 석교가 드러납니다.</p>
+      <ul>
+        <li><strong>전투 리듬:</strong> 개방된 원형 수몰 광장(반경 11m)이라 기존 좁은 통로처럼 벽에 끼거나 카메라가 잘리지 않습니다.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="act-card">
+    <div class="act-tag" style="background:linear-gradient(160deg,#3a281d,#231738);">
+      <div class="step" style="color:#f7c26b;">ACT 3 · STORY</div>
+      <div class="title">성녀의 거처 · 연구실</div>
+      <div style="font-size:12px;color:#ebd3a7;">비극 · 빛과 광기의 대비</div>
+      <div class="swatch-row">
+        <span class="swatch" style="background:#f7c26b;" title="따뜻한 촛불"></span>
+        <span class="swatch" style="background:#9e62e8;" title="연금 마력"></span>
+        <span class="swatch" style="background:#261a38;" title="보라 그림자"></span>
+      </div>
+    </div>
+    <div>
+      <p><strong>한 방 안에서 반으로 갈라지는 빛의 서사:</strong> 왼쪽 반원은 촛불과 따뜻한 금빛 아래 소박한 침대(<code>modest-cot</code>)·바랜 여신 문장(<code>faded-sacred-emblem</code>)·요아힘과 함께하던 시절의 흔적이 남아 있고, 오른쪽 반원은 차가운 보랏빛 수정과 어지럽혀진 연금술 작업대(<code>alchemy-workbench</code>)·약병 선반(<code>apothecary-shelf</code>)·구울 실험 기록이 놓여 있습니다.</p>
+      <ul>
+        <li><strong>숏컷 기믹:</strong> 방 끝의 <strong>손 권양기(<code>hand-winch</code>)</strong>를 돌리면 입구 ① 월광 현관과 곧장 연결되는 서쪽 다리 철창이 열려, 이후 보스 재도전·마을 정비 동선이 10초로 단축됩니다.</li>
+        <li><strong>M09 남겨진 방 연계:</strong> 엘레나 퇴장 후 이 방의 연금 작업대와 일지를 조사해 2장 단서를 얻는 동선과 완벽 호환됩니다.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="act-card">
+    <div class="act-tag" style="background:linear-gradient(160deg,#2d184b,#171029);">
+      <div class="step" style="color:#c58aff;">ACT 4 · CLIMAX APPROACH</div>
+      <div class="title">영혼 포집의 대교</div>
+      <div style="font-size:12px;color:#d6b9ff;">긴장감 고조 · 보스 예고</div>
+      <div class="swatch-row">
+        <span class="swatch" style="background:#c58aff;" title="영혼 빔"></span>
+        <span class="swatch" style="background:#6f3dc4;" title="자수정 수정"></span>
+        <span class="swatch" style="background:#130d24;" title="심연"></span>
+      </div>
+    </div>
+    <div>
+      <p><strong>중앙 수몰 호수 상공을 가로지르는 폭 6.5m 웅장한 아치 석교:</strong> 다리 양옆에 도열한 <strong>영혼 포집기 팔(<code>soul-collector-arm</code>) 6기</strong>가 보스방 제단 상공으로 보랏빛 마력 실(Soul Tether)을 실시간으로 쏘아 올립니다. 다리 한가운데를 지키는 정예 <strong>전사 · 구울(할리안의 잔재 암시)</strong>을 격파하면 대성소 입구의 보랏빛 봉인 장막이 흩어집니다.</p>
+    </div>
+  </div>
+
+  <div class="act-card">
+    <div class="act-tag" style="background:linear-gradient(160deg,#381447,#3d1026);">
+      <div class="step" style="color:#f0627d;">ACT 5 · BOSS ARENA</div>
+      <div class="title">타락의 대성소</div>
+      <div style="font-size:12px;color:#ffb4c4;">엘레나 1·2페이즈 · 비비앙</div>
+      <div class="swatch-row">
+        <span class="swatch" style="background:#8cb8ff;" title="1P 서글픈 월광"></span>
+        <span class="swatch" style="background:#c959ff;" title="보라 마력"></span>
+        <span class="swatch" style="background:#f04f73;" title="2P 비탄 진홍"></span>
+      </div>
+    </div>
+    <div>
+      <p><strong>반경 18m 원형 수몰 성단 + 붕괴된 고딕 스테인드글라스 아치:</strong> 바닥 전체에 얇은 거울 물막이 깔려 있어 엘레나의 보라빛 마법진과 검기, 회피 파문이 바닥에 그대로 비칩니다. 제단(<code>resurrection-altar</code>) 뒤편에는 <strong>요아힘의 시신이 안치된 안쪽 방 석관 아치</strong>가 촛불 너머로 희미하게 보여 비비앙 컷씬의 설득력이 극대화됩니다.</p>
+      <ul>
+        <li><strong>1페이즈(타락한 성녀 · 동굴 대성소):</strong> 차가운 청은 달빛 + 흩날리는 은빛 성가 먼지 + 맑은 보랏빛 영혼 실이 대성소 천창에서 쏟아지며 정통 고딕 보스전을 펼칩니다.</li>
+        <li><strong>2페이즈(비탄의 마녀 · 영역전개 「비탄의 거울」):</strong> 쓰러진 엘레나의 몸에서 팔·다리·몸통이 뻗어나오는 변신 컷씬 직후, <strong>엘레나 주변으로 보랏빛-은빛 균열 돔이 사방으로 팽창하며 동굴 전체를 FX Lab 기반 「무한 거울 소금사막 심상 공간」으로 변환</strong>합니다! <em>(아래 05절 상세 설계)</em></li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- 5. 신규 핵심: 비탄의 마녀 엘레나 2페이즈 영역전개 (FX Lab 소금사막 거울반사) -->
+  <h2><span class="num">05</span> 핵심 클라이맥스: 비탄의 마녀 2페이즈 「영역전개 — 비탄의 거울」 (FX Lab 거울반사 통합)</h2>
+  <p>
+    <code>C:\dev\MoonForest\.cache\fxlab\</code> 및 <code>ArcherPreview/src/fxlab/</code>(<code>shaders.js</code>, <code>fx-lab.js</code>)의 <strong>소금사막 거울반사 기술</strong>을 실사 분석한 결과, 비탄의 마녀 엘레나 2페이즈의 <strong>돔 확장형 영역전개(Domain Expansion)</strong>로 이식할 경우 <strong>“숨이 멎는 시각적 충격”</strong>과 <strong>“오히려 동굴 본편보다 가벼워지는 60FPS 성능”</strong>을 동시에 달성할 수 있습니다.
+  </p>
+
+  <div class="diagram-box">
+    <svg viewBox="0 0 980 265" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="duskSky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#2c1d4c"/>
+          <stop offset="50%" stop-color="#a8495c"/>
+          <stop offset="100%" stop-color="#3c1b3d"/>
+        </linearGradient>
+        <linearGradient id="nightSky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#070a1c"/>
+          <stop offset="50%" stop-color="#1b153c"/>
+          <stop offset="100%" stop-color="#0c1124"/>
+        </linearGradient>
+        <radialGradient id="domeWave" cx="50%" cy="62%" r="52%">
+          <stop offset="0%" stop-color="#27174a" stop-opacity="0.92"/>
+          <stop offset="72%" stop-color="#6d38b8" stop-opacity="0.55"/>
+          <stop offset="90%" stop-color="#d796ff" stop-opacity="0.95"/>
+          <stop offset="100%" stop-color="#ff6b98" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <rect width="980" height="265" rx="12" fill="#090d16"/>
+
+      <!-- Step 1 -->
+      <rect x="18" y="22" width="215" height="220" rx="12" fill="#13192b" stroke="#364873" stroke-width="1.5"/>
+      <text x="125" y="45" text-anchor="middle" fill="#7fd4ff" font-size="12" font-weight="800">STEP 1 · 1P 격파 &amp; 변신</text>
+      <ellipse cx="125" cy="148" rx="76" ry="26" fill="#1b2640" stroke="#5b6f9c" stroke-width="1.2"/>
+      <path d="M52,145 Q125,65 198,145" fill="none" stroke="#45557c" stroke-width="3"/>
+      <circle cx="125" cy="128" r="16" fill="#c06bff" opacity="0.3"/>
+      <circle cx="125" cy="128" r="7" fill="#f0627d"/>
+      <text x="125" y="198" text-anchor="middle" fill="#dbe6ff" font-size="11">동굴 타락의 대성소</text>
+      <text x="125" y="216" text-anchor="middle" fill="#98a4c2" font-size="10">쓰러진 성녀 → 비탄의 마녀 변신</text>
+
+      <!-- Arrow 1->2 -->
+      <path d="M239,132 L261,132" stroke="#b678ff" stroke-width="2.5" marker-end="none"/>
+      <polygon points="263,132 255,127 255,137" fill="#b678ff"/>
+
+      <!-- Step 2 -->
+      <rect x="268" y="22" width="222" height="220" rx="12" fill="#151226" stroke="#b678ff" stroke-width="2"/>
+      <text x="379" y="45" text-anchor="middle" fill="#d9a8ff" font-size="12" font-weight="800">STEP 2 · 영역 돔 팽창 (2.4초)</text>
+      <path d="M294,162 Q379,52 464,162 Z" fill="url(#domeWave)" stroke="#e5b8ff" stroke-width="2.2"/>
+      <ellipse cx="379" cy="162" rx="85" ry="18" fill="none" stroke="#ff82ad" stroke-width="2" stroke-dasharray="6 3"/>
+      <circle cx="379" cy="146" r="6" fill="#fff"/>
+      <text x="379" y="198" text-anchor="middle" fill="#f0d9ff" font-size="11">r = 0.5m → 52m 돔 파동 확장</text>
+      <text x="379" y="216" text-anchor="middle" fill="#b9a7d6" font-size="10">동굴 암벽 침식 · 1.6초에 배경 OFF</text>
+
+      <!-- Arrow 2->3 -->
+      <path d="M496,132 L518,132" stroke="#b678ff" stroke-width="2.5"/>
+      <polygon points="520,132 512,127 512,137" fill="#b678ff"/>
+
+      <!-- Step 3 -->
+      <rect x="525" y="22" width="222" height="220" rx="12" fill="url(#nightSky)" stroke="#7fd4ff" stroke-width="2"/>
+      <text x="636" y="45" text-anchor="middle" fill="#fff" font-size="12" font-weight="800">STEP 3 · 「비탄의 거울」 2P 전투</text>
+      <!-- Horizon & stars -->
+      <line x1="538" y1="126" x2="734" y2="126" stroke="#9977d4" stroke-width="1" opacity="0.75"/>
+      <circle cx="565" cy="76" r="1.5" fill="#fff"/><circle cx="605" cy="64" r="1.8" fill="#d9c4ff"/><circle cx="688" cy="72" r="1.6" fill="#fff"/><circle cx="712" cy="96" r="1.3" fill="#ffbdd6"/>
+      <circle cx="585" cy="95" r="1.2" fill="#9be4ff"/><circle cx="655" cy="86" r="1.5" fill="#fff"/>
+      <!-- Standing & mirrored silhouettes -->
+      <rect x="590" y="106" width="8" height="24" rx="3" fill="#b3d4ff"/>
+      <rect x="590" y="132" width="8" height="22" rx="3" fill="#b3d4ff" opacity="0.38"/>
+      <ellipse cx="594" cy="131" rx="16" ry="4" fill="none" stroke="#9be4ff" stroke-width="1" opacity="0.7"/>
+      <rect x="670" y="92" width="14" height="38" rx="5" fill="#e56eff"/>
+      <rect x="670" y="132" width="14" height="34" rx="5" fill="#e56eff" opacity="0.38"/>
+      <ellipse cx="677" cy="131" rx="22" ry="5" fill="none" stroke="#ff7ba3" stroke-width="1.2" opacity="0.8"/>
+      <text x="636" y="198" text-anchor="middle" fill="#cfe9ff" font-size="11">무한 거울 수면 + 별밤/노을 은하수</text>
+      <text x="636" y="216" text-anchor="middle" fill="#9cc3e0" font-size="10">전사·엘레나만 초경량 미러 RTT 반사</text>
+
+      <!-- Arrow 3->4 -->
+      <path d="M753,132 L775,132" stroke="#f0627d" stroke-width="2.5"/>
+      <polygon points="777,132 769,127 769,137" fill="#f0627d"/>
+
+      <!-- Step 4 -->
+      <rect x="782" y="22" width="180" height="220" rx="12" fill="#171326" stroke="#f0627d" stroke-width="1.8"/>
+      <text x="872" y="45" text-anchor="middle" fill="#ff9eb5" font-size="12" font-weight="800">STEP 4 · 격파 &amp; 영역 붕괴</text>
+      <path d="M810,80 L872,126 L934,76 M832,165 L872,126 L916,162 M872,62 L872,170" stroke="#ffd2e4" stroke-width="1.5" opacity="0.8"/>
+      <circle cx="872" cy="126" r="24" fill="#ff7aa8" opacity="0.22"/>
+      <text x="872" y="198" text-anchor="middle" fill="#ffe1e9" font-size="11">거울 유리 균열 붕괴 (2.0초)</text>
+      <text x="872" y="216" text-anchor="middle" fill="#cfa6b6" font-size="10">대성소 복귀 → 비비앙 컷씬</text>
+    </svg>
+    <div class="caption">▲ 비탄의 마녀 엘레나 2페이즈 영역전개 4단계 시퀀스: 돔 팽창으로 동굴을 삼키고 무한 거울 소금사막에서 결전을 치른 뒤, 격파와 함께 유리처럼 깨지며 원래 동굴 대성소(요아힘 안쪽 방 앞)로 복귀합니다.</div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card accent-violet">
+      <h3>🔬 FX Lab 소금사막 코드 실사 근거 (<code>src/fxlab/</code>)</h3>
+      <ul>
+        <li><strong>하늘·은하수·별·노을 = 텍스처 0장 GLSL:</strong> <code>shaders.js</code>의 <code>sky(vec3 d)</code> 함수 하나로 하늘 돔과 바닥 수면 반사(<code>reflect(-V, n)</code>)를 모두 계산합니다. 배경 반사용 렌더타깃이 0개입니다.</li>
+        <li><strong>육각 결정 + 잔물결 + 발밑 파문:</strong> <code>saltFS</code>의 <code>hexEdge()</code>와 <code>vnoise</code> 잔물결, 이동 시 퍼지는 동심원 파문이 바닥 법선을 미세하게 흔들어 몽환적인 거울 왜곡을 만듭니다.</li>
+        <li><strong>캐릭터 전용 초경량 <code>MirrorTexture</code>:</strong> <code>fx-lab.js</code>처럼 <code>mirror.renderList</code>에 <strong>전사와 비탄의 마녀(및 마법 구체)만 등록</strong>하고 5탭 십자 블러(<code>mirrorTexel</code>)를 적용하면 30~40% 저해상도에서도 선명하고 부드러운 반사가 나옵니다.</li>
+      </ul>
+    </div>
+    <div class="card accent-moon">
+      <h3>⚡ 0.3 본편 이식 5대 기술 설계 (60FPS &amp; iOS 안전)</h3>
+      <ul>
+        <li><strong>실시간 돔 침식 마스크:</strong> 팽창 반경 <code>uDomainRadius (0.5→52m)</code>를 거울 바닥 셰이더에 전달해 안쪽만 거울 수면으로 드러내고, 경계선 <code>0.6m</code> 폭에 타오르는 자수정-은빛 결계 띠와 반구형 에너지 셸을 겹칩니다.</li>
+        <li><strong>동굴 배경 OFF → 성능 역전:</strong> 돔이 외벽(<code>26m</code>)을 삼키는 <code>1.6초</code> 시점에 동굴 암벽·기둥·소품 루트를 <code>setEnabled(false)</code> 처리합니다. 드로우콜·삼각형이 대폭 줄어든 여유로 미러 RTT를 돌려 <strong>오히려 일반 동굴보다 가볍거나 동등한 60FPS</strong>를 확보합니다.</li>
+        <li><strong>전투 좌표·충돌 100% 보존:</strong> 바닥은 끝없는 <code>1,400m</code> 거울 지평선이지만, 실제 보스 전투 반경(<code>r=18m</code>)과 내비게이션은 그대로 유지하며 외곽 접근 시에만 반투명 룬 결계 파문으로 경계를 안내합니다.</li>
+        <li><strong>다중 발밑 파문 확장:</strong> FX Lab의 플레이어 단일 파문을 <code>playerPos + elenaPos + 마법 착탄 4슬롯</code>으로 확장해 보스의 이동·마법 시전마다 거울 수면이 장엄하게 출렁입니다.</li>
+        <li><strong>iOS VRAM &lt; 1.5MB 캡 &amp; 폴백:</strong> 2페이즈 진입 시 생성·격파 시 즉시 <code>dispose()</code>(평소 VRAM 0MB). 해상도는 PC <code>55%</code> · Android <code>40%</code> · iOS <code>30%</code>(MSAA 1x ≈ 0.6MB 컬러 + 0.6MB 뎁스). 저사양 자동 폴백(<code>mirrorOn=0</code>) 시에도 하늘·별·은하수·육각 수면 반사는 100% 유지됩니다.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>🎨 영역전개 하늘·거울 시간대 연출 후보 (FX Lab 실사 2종 기반)</h3>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:22%;">연출안</th>
+        <th style="width:36%;">시각 무드 (FX Lab 기준 시간)</th>
+        <th style="width:42%;">장점 및 서사 어울림</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><span class="pill purple">권장안 A</span><br><strong>HP 연동 동적 전환<br>(노을 → 별밤 심연)</strong></td>
+        <td>2P 개시: <strong>진홍·자홍 노을 (17.4시)</strong><br>HP 50% 이하 광폭화: <strong>은하수 별밤 (0.7시)</strong>으로 서서히 변이</td>
+        <td>FX Lab의 <code>SKY_KEYS</code> 키프레임 보간을 0 cost로 활용! 슬프고 몽환적인 황혼에서 절망적인 별밤 심연으로 바뀌며 보스전 텐션이 극대화됩니다.</td>
+      </tr>
+      <tr>
+        <td><span class="pill blue">대안 B</span><br><strong>은하수 별밤 고정<br>(0.7시 심연)</strong></td>
+        <td>깊은 남보라 밤하늘 + 보랏빛 은하수 + 수면에 쏟아지는 별빛</td>
+        <td>「달숲(MoonForest)」 타이틀 정체성과 비탄의 마녀의 보랏빛·청은 마법 이펙트 가독성이 가장 또렷하게 돋보입니다.</td>
+      </tr>
+      <tr>
+        <td><span class="pill red">대안 C</span><br><strong>진홍·자홍 노을 고정<br>(17.4시 황혼)</strong></td>
+        <td>붉게 타는 지평선 + 자줏빛 육각 소금 거울 바닥</td>
+        <td>동굴의 푸른 달빛(1P)과 가장 극명한 보색 대비를 이루며, 처연하고 비극적인 감정이 단번에 전달됩니다.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <!-- 6. 6대 GPU 시각 마법 & 성능 예산 -->
+  <h2><span class="num">06</span> 모바일 60FPS에서 “와!”를 만드는 GPU 시각 기법 &amp; 예산표</h2>
+  <p>아이폰 13 Pro Max / 14 Pro · 갤럭시 S23에서 <strong>동굴 본편 추가 VRAM 4MB 이하</strong>, <strong>영역전개 중에는 동굴 배경 비활성화로 미러 RTT 포함 &lt; 1.5MB 추가</strong>로 60FPS를 지키는 설계입니다.</p>
+
+  <table>
+    <thead>
+      <tr>
+        <th style="width:20%;">시각 시스템</th>
+        <th style="width:44%;">구현 방식 (WebGL2 / Babylon.js 9.31)</th>
+        <th style="width:18%;">드로우콜 / 삼각형</th>
+        <th style="width:18%;">추가 텍스처</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>① 천창 달빛 갓레이<br>(Volumetric God Rays)</strong></td>
+        <td>반투명 <code>ALPHA_ADD</code> 원뿔 6개(ThinInstance). 시선 각도 Fresnel 페이드 + 느린 2중 먼지 노이즈 스크롤로 24m 높이에서 쏟아지는 진짜 빛기둥 연출.</td>
+        <td><span class="pill green">1 draw · ~360△</span></td>
+        <td><strong>0 MB</strong> (절차적 GLSL)</td>
+      </tr>
+      <tr>
+        <td><strong>② 거울 수몰 호수 &amp; 발밑 파문</strong></td>
+        <td>기존 <code>cave-painted-water</code> 업그레이드. 천창 달빛·등불·영혼 기둥의 해석적 반사(Analytic Reflection) + 플레이어/엘레나 발밑 동심원 파문 + 얕은 청록↔깊은 심연 수심 그라데이션.</td>
+        <td><span class="pill green">1 draw (기존 대체)</span></td>
+        <td><strong>0 MB</strong> (기존 16KB 노이즈 재사용)</td>
+      </tr>
+      <tr>
+        <td><strong>③ 4색 구역 컬러 라이트맵<br>(CavePaintLight V2)</strong></td>
+        <td>기존 2D <code>cavePaintLightMap</code> 1장을 그대로 쓰되, RGB를 구역별 시그니처 색온도(청은 월광·에메랄드 수면 반사광·호박 촛불·자수정 마력)로 베이크 + 2페이즈 <code>uCorruption</code> 색 전이.</td>
+        <td><span class="pill green">0 draw (기존 셰이더)</span></td>
+        <td><strong>0 MB</strong> (기존 256×256 유지)</td>
+      </tr>
+      <tr>
+        <td><strong>④ 발광 수정·청록 이끼 군락</strong></td>
+        <td>암벽·기둥·수면가에 박힌 발광 크리스탈/버섯(ThinInstance 1 draw)에 부드러운 자체 발광(Emissive Pulse) 적용. 어두운 암벽을 보석처럼 살려주는 핵심 포인트.</td>
+        <td><span class="pill blue">1 draw · ~14K△</span></td>
+        <td><strong>~0.5 MB</strong> (1K KTX2 1장)</td>
+      </tr>
+      <tr>
+        <td><strong>⑤ 영혼 포집 마력 빔<br>(Soul Tethers)</strong></td>
+        <td>4구역 대교 포집기 팔과 5구역 제단 상공을 잇는 반투명 에너지 리본. 흐르는 룬 파동 셰이더로 멀리서도 최종 보스방 위치를 직관적으로 안내.</td>
+        <td><span class="pill blue">1 draw · ~480△</span></td>
+        <td><strong>0 MB</strong> (절차적 GLSL)</td>
+      </tr>
+      <tr>
+        <td><strong>⑥ 지하 물안개·영혼 불빛 파티클</strong></td>
+        <td><code>nature-weather.js</code>와 동일한 1-draw GPU 가우시안 글로우 빌보드. 1~2구역은 푸른 물안개/포자, 3구역은 금빛 촛불 불티, 4~5구역은 상승하는 보랏빛 영혼 불빛으로 구역별 자동 색 전환.</td>
+        <td><span class="pill green">1 draw · ~160△</span></td>
+        <td><strong>0 MB</strong> (절차적 GLSL)</td>
+      </tr>
+      <tr>
+        <td><strong>⑦ 2D FoW 흑벽 폐지 →<br>마력 봉인 장막 + 깊이 안개</strong></td>
+        <td>답답한 검정 FoW 흑벽과 벽 픽셀 잘림을 없애고, 깊고 푸른 지하 깊이 안개 + 미해금 구역 입구에만 반투명 보라 룬 장막 1장 배치.</td>
+        <td><span class="pill green">−2 draw (FoW 오버헤드 절감!)</span></td>
+        <td><strong>−0.25 MB</strong> (오히려 감소)</td>
+      </tr>
+      <tr>
+        <td><strong>⑧ 2P 영역전개 「비탄의 거울」<br>(FX Lab 소금사막 이식)</strong></td>
+        <td>2P 발동 시 돔 팽창(<code>r: 0→52m</code>) 후 <strong>동굴 배경 전체 OFF</strong> → 0-텍스처 프로시저럴 <code>sky()</code> 돔 + 육각 거울 수면 + 전사·엘레나 전용 저해상도 <code>MirrorTexture</code>(iOS 30% / Android 40% / PC 55%).</td>
+        <td><span class="pill purple">동굴 OFF로 순감!</span><br>(본체+미러 ~18 draw)</td>
+        <td><strong>~1.2 MB</strong> (2P 중 임시, 종료 시 즉시 해제)</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="callout">
+    <strong>총 성능 영향 요약:</strong> 동굴 본편은 신규 드로우콜 순증 <strong>+3개</strong> · 추가 텍스처 <strong>~2~4 MB 이하</strong>이며, 2페이즈 영역전개 중에는 동굴 암벽·소품 전체가 숨겨지므로 <strong>전사·엘레나 미러 RTT를 켜고도 일반 동굴보다 가볍거나 동등한 GPU 부하(아이폰·S23 60FPS 목표)</strong>로 동작합니다.
+  </div>
+
+  <!-- 7. 에셋 전략 -->
+  <h2><span class="num">07</span> 에셋 전략: 기존 22종 100% 재활용 + 히어로 랜드마크 4종만 신규 제작</h2>
+  <div class="grid-2">
+    <div class="card accent-emerald">
+      <h3>♻️ 그대로 재활용하는 기존 R2 동굴 에셋 (22종)</h3>
+      <ul>
+        <li><strong>암반·구조 9종:</strong> <code>eroded-wall</code>, <code>rock-ledge</code>, <code>great-column</code>(12m 거대 기둥!), <code>natural-arch</code>, <code>stalagmites</code>, <code>stalactite-canopy</code>, <code>scree-ramp</code>, <code>solid-cliff-base</code>, <code>dry-spillway-rock</code></li>
+        <li><strong>기믹·던전 6종:</strong> <code>timber-brace</code>, <code>iron-gate-leaf</code>, <code>hand-winch</code>, <code>sluice-shutter</code>, <code>lift-platform</code>, <code>hidden-pressure-stone</code></li>
+        <li><strong>서사·성소 7종:</strong> <code>votive-lantern</code>, <code>resurrection-altar</code>, <code>soul-collector-arm</code>, <code>faded-sacred-emblem</code>, <code>alchemy-workbench</code>, <code>apothecary-shelf</code>, <code>modest-cot</code></li>
+      </ul>
+      <p style="color:var(--muted);font-size:13px;">이미 R2 2,000△ 규격과 2K KTX2가 완비돼 있어 스케일·배치·4색 라이팅만 재구성해도 체감이 완전히 바뀝니다.</p>
+    </div>
+    <div class="card accent-violet">
+      <h3>✨ “와!”를 완성할 신규 히어로 랜드마크 (딱 4종)</h3>
+      <ol style="padding-left:18px;margin:8px 0;">
+        <li><strong>무너진 고딕 성당 대아치 &amp; 로즈윈도우 프레임</strong> (<code>cave-h01-cathedral-arch</code>, ~3,000△) — 입구·수몰 기도실·보스방 배경의 압도적 실루엣!</li>
+        <li><strong>눈물 흘리는 깨진 성녀/여신 석상</strong> (<code>cave-h02-weeping-statue</code>, ~3,200△) — 중앙 호수와 2구역 기도실의 상징 랜드마크.</li>
+        <li><strong>발광 자수정/월광 수정 군락 3변형</strong> (<code>cave-h03-luminous-crystal</code>, ~900△) — 암벽·호숫가·보스방에 색과 생명을 불어넣는 보석 포인트.</li>
+        <li><strong>고대 성당 석교 &amp; 부서진 난간 모듈</strong> (<code>cave-h04-cathedral-bridge</code>, ~1,800△) — 1구역 발코니와 4구역 영혼 대교의 입체적 건축미 완성.</li>
+      </ol>
+      <p style="color:var(--muted);font-size:13px;">※ 모든 신규 에셋은 <code>AGENTS.md</code> R2 품질 기준(실색상 정면/측면/사선 UV 검수, 원본 보존, 2K KTX2) 통과 후 적용합니다.</p>
+    </div>
+  </div>
+
+  <!-- 8. 단계별 제작 로드맵 -->
+  <h2><span class="num">08</span> 단계별 구현 &amp; 사용자 검수 로드맵 (빠른 검수 우선 원칙)</h2>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:16%;">단계</th>
+        <th style="width:46%;">핵심 작업 내용</th>
+        <th style="width:24%;">사용자 검수 산출물</th>
+        <th style="width:14%;">리스크</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><span class="pill blue">1단계 · 시안</span><br><strong>3D 컨셉 + 영역전개 검수</strong></td>
+        <td>기존 동굴 에셋 + 신규 6대 셰이더(달빛 갓레이·거울 호수·4색 라이트·발광 수정·영혼 빔)로 <strong>입구 1초 WOW 샷 ~ 보스 대성소</strong>를 돌아보고, 버튼 하나로 <strong>「영역전개: 돔 팽창 → 소금사막 거울반사(노을/별밤) → 유리 붕괴 복귀」</strong>까지 직접 체험하는 단일 3D HTML 시안 제작.</td>
+        <td><strong>단일 3D HTML 검수본</strong><br>(시점 이동 · 영역전개 발동/붕괴 버튼 · 노을/별밤 슬라이더)</td>
+        <td><span class="pill green">매우 낮음</span><br>(본편 무변경)</td>
+      </tr>
+      <tr>
+        <td><span class="pill purple">2단계 · 아트</span><br><strong>신규 랜드마크 4종 제작</strong></td>
+        <td>승인된 콘셉트에 맞춰 고딕 대아치·깨진 석상·발광 수정·석교 4종을 제작·R2 감량·실색상 3D 비교 검수 후 <code>public/assets/</code> 편입.</td>
+        <td>4종 실색상 3D 검수 HTML</td>
+        <td><span class="pill gold">보통</span></td>
+      </tr>
+      <tr>
+        <td><span class="pill gold">3단계 · 본편</span><br><strong>0.3 동굴 전면 교체 + 2P 영역전개 연동</strong></td>
+        <td>신규 5막 지형(<code>witch-cave-terrain-v2</code>)·레이아웃·권양기 숏컷·마비노기식 방 봉인 해제·M08/M09·엘레나 1·2P(<strong>변신 컷씬 직결 영역전개 돔 팽창 &amp; 격파 시 붕괴 복귀</strong>)·비비앙 컷씬 좌표 정합화 + 전체 CI 검증·배포.<br><em>(0.2 기존 마녀의 동굴은 무변경 보존!)</em></td>
+        <td>0.3 라이브 배포본 + 실기기(iPhone/S23/PC) 60FPS 검수</td>
+        <td><span class="pill gold">보통</span><br>(0.2 분리로 안전)</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <!-- 9. 의사결정 체크리스트 -->
+  <h2><span class="num">09</span> 착수 전 사용자 확정 필요 사항 (5가지)</h2>
+  <div class="check-grid">
+    <div class="check-item">
+      <strong>1. 동굴 전체 아트 분위기</strong>
+      권장안 <strong>「수몰된 월광 고대 대성당」</strong>(푸른 달빛 + 에메랄드 거울 호수 + 보스방 보라/진홍 대비)으로 갈까요, 아니면 더 어둡고 기괴한 <strong>「핏빛 지하 납골당/고어 호러」</strong> 쪽을 원하시나요?
+    </div>
+    <div class="check-item">
+      <strong>2. 2P 영역전개 하늘·거울 시간대</strong>
+      비탄의 마녀 2페이즈 영역전개(소금사막 거울반사)는 <strong>① 권장안 A: 노을(17.4시) → HP 50% 이하 별밤 은하수(0.7시) 동적 전환</strong>, <strong>② 은하수 별밤 고정</strong>, <strong>③ 진홍 노을 고정</strong> 중 어느 쪽이 가장 마음에 드시나요?
+    </div>
+    <div class="check-item">
+      <strong>3. 던전 진행 방식</strong>
+      권장안 <strong>5막 개방형 대협곡 + 방 클리어 봉인 해제 + 권양기 숏컷</strong>으로 갈까요? (현재 2D 검은 전장의 안개 FoW는 폐지하고 마력 봉인 장막 + 깊은 안개로 교체)
+    </div>
+    <div class="check-item">
+      <strong>4. 신규 랜드마크 4종 범위</strong>
+      기존 에셋 22종을 최대한 살리고 <strong>히어로 4종(고딕 대아치·깨진 석상·발광 수정·석교)만 추가</strong>하는 구성이 적당한가요, 아니면 추가하고 싶은 상징 오브젝트가 있으신가요?
+    </div>
+    <div class="check-item">
+      <strong>5. 1단계 3D HTML 시안 먼저 보기</strong>
+      본편을 바로 건드리기 전에, <strong>입구 1초 월광 대공동 + 보스 대성소 + 「영역전개 돔 팽창 → 소금사막 거울반사」</strong>를 직접 3D로 돌려보고 체험할 수 있는 <strong>1단계 단일 HTML 검수본</strong>부터 제작할까요?
+    </div>
+  </div>
+</div>
+</body>
+</html>

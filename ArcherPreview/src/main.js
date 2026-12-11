@@ -1418,7 +1418,7 @@ function render(dt) {
   const framePreludeStart=frameDiagnostics.mark();
   elapsed += dt;
   world.tick(elapsed);
-  world.v03Remaster?.tick(elapsed,dt,actor?.position);
+  world.v03Remaster?.tick(elapsed,dt,actor?.position,{playing:world.v03?.playing!==false});
   if(world.dayCycle&&world.v03?.playing!==false)world.dayCycle.update(dt);
   world.effectWorld?.update(dt);
   if(world.sceneryStrikes){
@@ -1770,7 +1770,7 @@ try {
   world.weather=weatherSettings;weatherSettings.mapChanged();world.dayCycle?.mapChanged();
   if(world.gameplayV03){
     const nav=globalThis.navigator,iosDevice=!!nav&&(/iPad|iPhone|iPod/.test(nav.userAgent??'')||(nav.platform==='MacIntel'&&nav.maxTouchPoints>1));
-    const remaster=createV03Remaster({world,storage:equipmentStorage,getWeather:()=>weatherSettings.value,onChange:()=>{renderActivity.wake();frameLoop?.invalidate();}});
+    const remaster=createV03Remaster({world,storage:equipmentStorage,clockStorage:journeyStorage,getWeather:()=>weatherSettings.value,chipHost:()=>$('#dot-minimap'),onChange:()=>{renderActivity.wake();frameLoop?.invalidate();}});
     world.v03Remaster=remaster;
     remaster.attachNature({meadow:createV03NatureMeadow(world,{ios:iosDevice}),weather:createV03NatureWeather(world,{ios:iosDevice})});
     world.scene.onDisposeObservable.addOnce(()=>remaster.dispose());
@@ -2591,7 +2591,7 @@ try {
         if(!extra.length)return true;
         await runtime.apply({...runtime.document,revision:runtime.document.revision+1,instances:[...runtime.document.instances,...extra]});return true;
       },
-      rest:()=>{if(!ready||!boss||boss.playerHp<=0)return false;boss.combat.hp=boss.playerMaxHp;boss.potions.reset?.();townServices?.rest();controller?.resetStamina?.();updateHealthBars();boss.onChange(boss);saveMapPosition(true);world.dayCycle?.restUntilMorning();return true;},
+      rest:()=>{if(!ready||!boss||boss.playerHp<=0)return false;boss.combat.hp=boss.playerMaxHp;boss.potions.reset?.();townServices?.rest();controller?.resetStamina?.();updateHealthBars();boss.onChange(boss);saveMapPosition(true);world.dayCycle?.restUntilMorning();world.v03Remaster?.restUntilMorning();return true;},
       setMapMarkers:list=>minimap.setMarkers(list),
       playerLevel:()=>townServices?.economy.progression.level??1,
       ...(townServices?{settleQuest:(quest,step)=>townServices.settleQuest(quest,step),hasSettledQuest:id=>townServices.economy.hasSettledQuest(id)}:{}),

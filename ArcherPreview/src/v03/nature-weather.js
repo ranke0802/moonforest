@@ -252,13 +252,14 @@ export function createV03NatureWeather(world,{ios=false}={}){
   const glowBox=new Vector3(26,5.5,26);
   const rainBox=new Vector3(24,14,24);
   const colorA=new Color3(1.0,0.95,0.72),colorB=new Color3(0.84,1.0,0.76);
-  let mode='none',enabled=false,disposed=false;
+  let mode='none',enabled=false,rainAmount=0,disposed=false;
 
   function applyVisibility(){
     if(disposed)return;
     const outdoor=enabled&&!world.cave;
-    glowMesh.setEnabled(outdoor&&(mode==='pollen'||mode==='firefly'));
-    const raining=outdoor&&mode==='rain';
+    const raining=outdoor&&(mode==='rain'||rainAmount>0.02);
+    const showGlow=outdoor&&(mode==='pollen'||mode==='firefly')&&rainAmount<0.95;
+    glowMesh.setEnabled(showGlow);
     rainMesh.setEnabled(raining);
     rippleMesh.setEnabled(raining);
   }
@@ -267,10 +268,12 @@ export function createV03NatureWeather(world,{ios=false}={}){
     if(disposed)return;
     enabled=!!state?.nature&&!world.cave;
     mode=enabled?(state?.particleMode??'none'):'none';
+    rainAmount=enabled&&Number.isFinite(state?.rainIntensity)?Math.max(0,Math.min(1,state.rainIntensity)):0;
+    const phase=state?.timePhase??state?.timeMode;
     if(mode==='firefly'){
       colorA.set(0.55,1.0,0.88);
       colorB.set(0.95,0.96,0.52);
-    }else if(state?.timeMode==='sunset'){
+    }else if(phase==='sunset'||phase==='dusk'||phase==='dawn'){
       colorA.set(1.0,0.84,0.52);
       colorB.set(1.0,0.94,0.74);
     }else{
@@ -287,12 +290,20 @@ export function createV03NatureWeather(world,{ios=false}={}){
 
   function update(seconds,_dt,playerPos,state){
     if(disposed||!enabled||world.cave)return;
+    if(state){
+      const nextRain=Number.isFinite(state.rainIntensity)?Math.max(0,Math.min(1,state.rainIntensity)):0;
+      const nextMode=state.particleMode??'none';
+      if(nextMode!==mode||Math.abs(nextRain-rainAmount)>0.015){
+        syncState(state);
+      }
+    }
     const px=Number.isFinite(playerPos?.x)?playerPos.x:0;
     const py=Number.isFinite(playerPos?.y)?playerPos.y:0;
     const pz=Number.isFinite(playerPos?.z)?playerPos.z:0;
     if(glowMesh.isEnabled()){
       const isFirefly=mode==='firefly';
       const eye=world.camera?.globalPosition??world.camera?.position??center;
+      const fade=Math.max(0,1-rainAmount);
       center.set(px,py+(isFirefly?1.65:2.1),pz);
       glowMat.setFloat('uTime',seconds);
       glowMat.setVector3('uCenter',center);
@@ -302,10 +313,10 @@ export function createV03NatureWeather(world,{ios=false}={}){
       glowMat.setFloat('uSpeed',isFirefly?0.85:0.55);
       glowMat.setColor3('uColorA',colorA);
       glowMat.setColor3('uColorB',colorB);
-      glowMat.setFloat('uIntensity',isFirefly?0.92:0.56);
+      glowMat.setFloat('uIntensity',(isFirefly?0.92:0.56)*fade);
     }
     if(rainMesh.isEnabled()){
-      const rainAmt=state?.rainIntensity??1;
+      const rainAmt=state?.rainIntensity??rainAmount??1;
       center.set(px,py+6.5,pz);
       rainMat.setFloat('uTime',seconds);
       rainMat.setVector3('uCenter',center);
@@ -324,9 +335,9 @@ export function createV03NatureWeather(world,{ios=false}={}){
     glowMesh,rainMesh,rippleMesh,
     syncState,onMapChanged,update,
     inspect:()=>({
-      disposed,enabled,mode,
+      disposed,enabled,mode,rainAmount,
       moteCount,rainCount,rippleCount,
-      draws:glowMesh.isEnabled()?1:(rainMesh.isEnabled()?2:0),
+      draws:(glowMesh.isEnabled()?1:0)+(rainMesh.isEnabled()?1:0)+(rippleMesh.isEnabled()?1:0),
       extraTextureBytes:0,
     }),
     dispose(){

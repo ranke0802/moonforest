@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {parseHTML} from 'linkedom';
 import {Color3,FreeCamera,MeshBuilder,NullEngine,PBRMaterial,Scene,StandardMaterial,TransformNode,Vector3} from '@babylonjs/core';
-import {createV03Remaster,mountRemasterSettings,resolveRemasterPreset,V03_REMASTER_KEY} from '../src/v03/remaster-theme.js';
+import {createV03Remaster,formatClock,mountRemasterSettings,resolveRemasterPreset,rollV03Weather,sampleDayPalette,V03_CLOCK_KEY,V03_DAY_SECONDS,V03_REMASTER_KEY} from '../src/v03/remaster-theme.js';
 import {createV03NatureMeadow} from '../src/v03/nature-meadow.js';
 import {createV03NatureWeather} from '../src/v03/nature-weather.js';
 import {applyVillageToon,VillageGroundShade} from '../src/village-toon.js';
@@ -40,10 +40,10 @@ test('0.3 background remaster separates 4-map palettes, keeps cave fog untouched
   assert.equal(world.scene.metadata.v03Remaster.bgOutlines,false,'0.3 disables monochrome scenery outlines by default');
   assert.equal(skyUniforms.skyNight.x,0);
 
-  // Switching to monster-forest activates cool moonlit night sky & fireflies
+  // Switching to monster-forest keeps deeper moonlit canopy & fireflies
   world.mapId='monster-forest';world.forest=true;world.plains=false;
   remaster.onMapChanged();
-  assert.ok(skyUniforms.skyNight.x>0.8);
+  assert.ok(skyUniforms.skyNight.x>=0.22,'monster-forest keeps dusk/moonlit canopy depth');
   assert.equal(world.scene.metadata.v03Remaster.particleMode,'firefly');
 
   // Time override sunset works on outdoor maps, but never overrides cave atmosphere
@@ -177,7 +177,9 @@ test('0.3 rain weather option, remaster settings UI, and iOS stability guards wo
   tCtx.after(()=>weather.dispose());
   weather.mapChanged();
   const wSelect=host.querySelector('select');
+  assert.ok(wSelect.innerHTML.includes('value="auto"'));
   assert.ok(wSelect.innerHTML.includes('value="rain"'));
+  assert.equal(weather.value,'auto','0.3 weather defaults to dynamic auto mode');
   wSelect.value='rain';wSelect.dispatchEvent(new window.Event('change'));
   assert.equal(weather.value,'rain');
 
@@ -195,4 +197,77 @@ test('0.3 rain weather option, remaster settings UI, and iOS stability guards wo
   const webgl2={isWebGPU:false,webGLVersion:2,_features:{supportDepthStencilTexture:true}};
   assert.equal(staticShadowCacheAllowed(webgl2,{touch:true,v03:true,ios:true}),false,'iOS skips dual shadow depth copy');
   assert.equal(staticShadowCacheAllowed(webgl2,{touch:true,v03:true,ios:false}),true,'non-iOS touch keeps static shadow cache');
+});
+
+test('0.3 dynamic day-night progression, random rain transitions, and minimap time/weather HUD chip',tCtx=>{
+  const {document}=parseHTML('<aside id="dot-minimap" class="dot-minimap"><strong>윈드몬 대평원</strong><canvas width="96" height="96"></canvas></aside>');
+  const minimapEl=document.querySelector('#dot-minimap');
+  const {world,skyUniforms}=makeWorld(tCtx,{mapId:'great-plains',touchDevice:true});
+  const store=new Map(),storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)};
+  // Deterministic RNG: initial weatherLeft=1.5h (45s), first roll 0.75 picks 'rain' for 3.2h (96s).
+  const rolls=[0.0,0.75,1.0,0.4,0.5];
+  let idx=0;
+  const random=()=>rolls[idx++%rolls.length];
+  const remaster=createV03Remaster({world,storage,getWeather:()=>'auto',chipHost:()=>minimapEl,random});
+  const weatherFx=createV03NatureWeather(world,{ios:false});
+  remaster.attachNature({weather:weatherFx});
+  tCtx.after(()=>remaster.dispose());
+
+  // Initial state: 09:00 clear morning shown on minimap chip
+  const chip=minimapEl.querySelector('.v03-sky-chip');
+  assert.ok(chip,'minimap time/weather chip mounts inside #dot-minimap');
+  assert.equal(chip.querySelector('b').textContent,'09:00');
+  assert.equal(chip.dataset.weather,'clear');
+  assert.equal(chip.dataset.phase,'day');
+
+  // After ~2 game hours (60s), random weather rolls into rain and smoothly ramps up rain intensity & 3D streaks
+  const twoHoursSec=V03_DAY_SECONDS*(2/24);
+  for(let s=0;s<twoHoursSec;s+=1){
+    remaster.tick(s,1,{x:0,y:0,z:0},{playing:true});
+  }
+  const rainInfo=remaster.inspectClock();
+  assert.equal(rainInfo.weather,'rain','auto weather rolled into random rain');
+  assert.ok(rainInfo.rain>0.8,'rain intensity blended in smoothly');
+  assert.equal(weatherFx.rainMesh.isEnabled(),true,'3D rain streaks enabled during random rain');
+  assert.equal(chip.dataset.weather,'rain');
+  assert.equal(chip.querySelector('b').textContent,formatClock(rainInfo.hour));
+
+  // Advancing another 7 game hours smoothly moves into sunset (~18:00)
+  const toSunsetSec=V03_DAY_SECONDS*(7/24);
+  for(let s=0;s<toSunsetSec;s+=1){
+    remaster.tick(twoHoursSec+s,1,{x:0,y:0,z:0},{playing:true});
+  }
+  const info=remaster.inspectClock();
+  assert.ok(info.hour>=17.9&&info.hour<=18.2,`clock advanced smoothly to ~18:00 (got ${info.hour})`);
+  assert.equal(info.phase,'dusk');
+  assert.ok(skyUniforms.skyGlow.x>0.2,'sunset horizon glow rises smoothly as time passes');
+  assert.equal(chip.querySelector('b').textContent,formatClock(info.hour));
+
+  // Advancing another 4.5 hours reaches moonlit night (~22:30) with stars & moon
+  const nineHoursSec=twoHoursSec+toSunsetSec;
+  const nightSec=V03_DAY_SECONDS*(4.5/24);
+  for(let s=0;s<nightSec;s+=1){
+    remaster.tick(nineHoursSec+s,1,{x:0,y:0,z:0},{playing:true});
+  }
+  assert.equal(remaster.inspectClock().phase,'night');
+  assert.ok(skyUniforms.skyNight.x>0.8,'night sky activates stars & moon naturally');
+  assert.ok(store.has(V03_CLOCK_KEY),'clock and weather state persisted');
+
+  // Entering cave shows cave label on chip and hides outdoor rain
+  world.mapId='witch-cave';world.cave=true;world.plains=false;
+  remaster.onMapChanged();
+  assert.equal(chip.dataset.weather,'cave');
+  assert.equal(weatherFx.inspect().draws,0);
+
+  // Resting at inn resets to 07:00 clear morning
+  world.mapId='village';world.cave=false;
+  remaster.onMapChanged();
+  remaster.restUntilMorning();
+  assert.equal(remaster.inspectClock().clock,'07:00');
+  assert.equal(remaster.inspectClock().weather,'clear');
+  assert.equal(sampleDayPalette(12,'great-plains').skyNight,0);
+  assert.ok(['clear','cloudy','fog','rain'].includes(rollV03Weather('clear',12,()=>0.8).weather));
+
+  remaster.dispose();
+  assert.equal(minimapEl.querySelector('.v03-sky-chip'),null,'chip removed cleanly on dispose');
 });
