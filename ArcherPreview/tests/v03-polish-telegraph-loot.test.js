@@ -20,7 +20,11 @@ import {
   SHAPE_RECT,
   classifyFoeTelegraph,
   createAttackTelegraph,
+  pointInTelegraph,
+  syncFoeTelegraphZone,
 } from '../src/v03/attack-telegraph-fx.js';
+import {WolfV02Telegraph} from '../src/wolf-v02-telegraph.js';
+import {WolfV02RunRamLayer} from '../src/wolf-v02-run-ram.js';
 
 const tick = () => new Promise(r => setTimeout(r, 0));
 
@@ -324,4 +328,98 @@ test('wolf-v02-clip-names stays in exact lockstep with wolf-v02-authored-clips a
   assert.deepEqual([...WOLF_V02_ACTIVE_CLIP_NAMES], WOLF_V02_ACTIVE_CLIPS.map(c => c.name));
   assert.equal(MAP_SHADER_CACHE_LIMIT, 64);
   assert.equal(ACTOR_SOURCE_CACHE_BUDGETS.touch, 64);
+});
+
+test('0.3 telegraph hit geometry matches cone/rect/circle, suppresses legacy rings, and keeps charge lane locked across serial transition', () => {
+  // 1) Cone geometry: inside front cone hits; side/behind inside same circle radius misses
+  const cone = {active: true, shape: SHAPE_CONE, cx: 0, cz: 0, yaw: 0, radius: 3.0, halfAngle: 0.98};
+  assert.equal(pointInTelegraph(cone, 0, 2.5, 0.08), true, 'front inside cone must hit');
+  assert.equal(pointInTelegraph(cone, 1.4, 2.0, 0.08), true, 'angled inside cone must hit');
+  assert.equal(pointInTelegraph(cone, 2.0, 0, 0.08), false, 'flank outside cone (within circular radius) must miss');
+  assert.equal(pointInTelegraph(cone, 0, -1.5, 0.08), false, 'behind foe outside cone must miss');
+  assert.equal(pointInTelegraph(cone, 0, 3.4, 0.08), false, 'beyond cone reach must miss');
+
+  // 2) Straight charge lane geometry: inside lane hits, sidestep outside width misses
+  const rect = {active: true, shape: SHAPE_RECT, cx: 0, cz: 0, yaw: Math.PI / 2, width: 1.8, length: 6.0, startOffset: -0.2};
+  assert.equal(pointInTelegraph(rect, 3.0, 0.5, 0.08), true, 'inside straight lane must hit');
+  assert.equal(pointInTelegraph(rect, 3.0, 1.4, 0.08), false, 'sidestep outside straight lane must miss');
+  assert.equal(pointInTelegraph(rect, -1.0, 0, 0.08), false, 'behind charge start must miss');
+
+  // 3) Circle geometry
+  const circle = {active: true, shape: SHAPE_CIRCLE, cx: 1, cz: 2, radius: 2.0};
+  assert.equal(pointInTelegraph(circle, 2.5, 2.0, 0.08), true);
+  assert.equal(pointInTelegraph(circle, 3.5, 2.0, 0.08), false);
+
+  // 4) Charge windup (serial 10) -> gallop-ram charge (serial 11) keeps identical locked rect & lockKey,
+  //    and miss-brake does not fall through to an extraneous cone
+  const pending = {elapsed: 0.25};
+  const wolf = {
+    active: true, kind: 'wolf', regularWolfId: 'gray-wolf', radius: 0.65,
+    actor: {position: new Vector3(1, 0, 2), rotation: {y: 0.5}},
+    motionYaw: 0.5,
+    v02Telegraph: {stage: 'windup', samples: 1, points: [{x: 1, z: 3, radius: 0.8}]},
+    brain: {hp: 100, mode: 'idle', stagger: 0, serial: 10, lastDistance: 5.0, chargeWindup: {seconds: 0.55, pending}},
+  };
+  const z1 = syncFoeTelegraphZone(wolf);
+  assert.ok(z1 && z1.active && z1.shape === SHAPE_RECT);
+  const lockedSnapshot = {cx: z1.cx, cz: z1.cz, yaw: z1.yaw, width: z1.width, length: z1.length, lockKey: z1.lockKey};
+
+  // Even if the wolf tries to rotate/drift mid-windup, the locked zone never moves
+  wolf.actor.position.set(2.5, 0, 3.5);
+  wolf.motionYaw = 1.9;
+  pending.elapsed = 0.5;
+  const z2 = syncFoeTelegraphZone(wolf);
+  assert.equal(z2.cx, lockedSnapshot.cx);
+  assert.equal(z2.cz, lockedSnapshot.cz);
+  assert.equal(z2.yaw, lockedSnapshot.yaw);
+  assert.equal(z2.length, lockedSnapshot.length);
+  assert.equal(z2.lockKey, lockedSnapshot.lockKey);
+
+  // Transition to momentumRam 'charge' (serial increments 10 -> 11): inherits the exact same locked lane
+  wolf.brain.chargeWindup.pending = null;
+  wolf.brain.mode = 'attack';
+  wolf.brain.serial = 11;
+  wolf.brain.ramStage = 'charge';
+  wolf.brain.action = {id: 'lunge', momentumRam: true};
+  const z3 = syncFoeTelegraphZone(wolf);
+  assert.ok(z3 && z3.active && z3.shape === SHAPE_RECT);
+  assert.equal(z3.cx, lockedSnapshot.cx);
+  assert.equal(z3.cz, lockedSnapshot.cz);
+  assert.equal(z3.yaw, lockedSnapshot.yaw);
+  assert.equal(z3.length, lockedSnapshot.length);
+  assert.equal(z3.lockKey, lockedSnapshot.lockKey);
+
+  // Transition to miss-brake: must clear telegraph rather than emitting an unexpected cone
+  wolf.brain.ramStage = 'miss-brake';
+  const z4 = syncFoeTelegraphZone(wolf);
+  assert.equal(z4, null);
+  assert.equal(wolf.v03TelegraphZone.active, false);
+
+  // 5) Legacy WolfV02Telegraph and WolfV02RunRamLayer never turn e.ring visible under gameplayV03
+  const ring = {isVisible: true, position: {setAll() {}}, material: {alpha: 0, emissiveColor: {copyFrom() {}, set() {}}}, getVerticesData: () => new Float32Array(65 * 6), updateVerticesData() { throw new Error('must not upload legacy ring vertices in 0.3'); }};
+  const clip = {fps: 30, rootTrack: [[0, 0, 0], [0, 0, 0]], yawTrack: [0, 0]};
+  const profiles = new Map([['quick-bite', {clip, phases: [{id: 'quick-bite', kind: 'strike', start: 0.29, end: 0.4, samples: [{point: [0, 0, 1], radius: 0.6, time: 0.33}]}]}]]);
+  const mockWolf = {
+    active: true,
+    world: {gameplayV03: true, terrain: null},
+    ring,
+    actor: {position: new Vector3(0, 0, 0), rotation: {y: 0}},
+    motionYaw: 0,
+    config: {scale: 1},
+    player: {metadata: {playerDimensions: {moveRadius: 0.32}}},
+    v02Ram: {authorized: false, proneValid: false, chaseProgress: 0, chaseCorrectionX: 0, chaseCorrectionZ: 0, current: {resolved: false, config: {kind: 'ram', contactStart: 0.28}}},
+    brain: {hp: 100, mode: 'attack', stagger: 0, serial: 5, time: 0.15, ramStage: 'charge', action: {id: 'quick-bite', clipStart: 0}},
+  };
+  const v02Tele = new WolfV02Telegraph(mockWolf, profiles);
+  v02Tele.update();
+  assert.equal(ring.isVisible, false, 'WolfV02Telegraph must keep legacy ring hidden in 0.3');
+  assert.equal(v02Tele.stage, 'windup', 'WolfV02Telegraph still populates stage/points for 0.3 cone sizing');
+  assert.equal(v02Tele.samples, 1);
+
+  ring.isVisible = true;
+  mockWolf.brain.action = {id: 'lunge', momentumRam: true};
+  const ramLayer = Object.create(WolfV02RunRamLayer.prototype);
+  ramLayer.e = mockWolf;
+  assert.equal(ramLayer.updateWarning(), true);
+  assert.equal(ring.isVisible, false, 'WolfV02RunRamLayer must keep legacy ring hidden in 0.3');
 });

@@ -59,6 +59,7 @@ export class WolfV02Telegraph{
    point.radius=sample.radius+e.player.metadata?.playerDimensions?.moveRadius*hitScale.playerHurt;
    if(!Number.isFinite(point.radius))point.radius=sample.radius+.2881;
   }
+  if(e.world?.gameplayV03){e.ring.isVisible=false;this.lastVisible=false;return;}
   e.ring.isVisible=true;e.ring.position.setAll(0);const material=e.ring.material;material.emissiveColor.copyFrom(this.stage==='windup'?amber:this.stage==='active'?red:blue);material.alpha=.88;
   const terrain=e.world.terrain,height=terrain?.heightAt,unchanged=this.lastVisible&&this.lastPhase===phase.id&&this.lastSerial===b.serial&&this.lastStage===this.stage&&this.lastTerrain===terrain&&this.lastHeight===height&&this.lastY===e.actor.position.y&&this.points.every((point,i)=>i>=this.samples||Math.hypot(point.x-this.lastPoints[i].x,point.z-this.lastPoints[i].z)<.015&&point.radius===this.lastPoints[i].radius);
   if(unchanged)return;

@@ -227,8 +227,8 @@ export class WolfV02Encounter extends WolfEncounter{
   movementPlan(player,result){
     if(result.momentumRam){
       const b=this.brain,p=this.actor.position,target=Math.atan2(player.position.x-p.x,player.position.z-p.z);
-      if(this.v14HeadingSerial!==b.serial){this.v14HeadingSerial=b.serial;this.v14Yaw=target;}
-      else if(b.ramStage==='chase'||b.ramStage==='charge'&&b.ramLayerTime<b.action.commitTime){const limit=1.8*Math.max(0,this.dt??0);this.v14Yaw+=Math.max(-limit,Math.min(limit,angleDelta(target,this.v14Yaw)));}
+      if(this.v14HeadingSerial!==b.serial){this.v14HeadingSerial=b.serial;this.v14Yaw=(this.world.gameplayV03&&Number.isFinite(this.v03LockedCharge?.yaw))?this.v03LockedCharge.yaw:target;}
+      else if(b.ramStage==='chase'||(!this.world.gameplayV03&&b.ramStage==='charge'&&b.ramLayerTime<b.action.commitTime)){const limit=1.8*Math.max(0,this.dt??0);this.v14Yaw+=Math.max(-limit,Math.min(limit,angleDelta(target,this.v14Yaw)));}
       const gap=Math.hypot(player.position.x-p.x,player.position.z-p.z),available=b.ramStage==='chase'?Math.max(0,gap-(this.runtimeProfile?.catchDistance??1.85)):100;
       return {target:this.v02MoveTarget.set(p.x+Math.sin(this.v14Yaw)*100,p.y,p.z+Math.cos(this.v14Yaw)*100),stopDistance:100-available,direct:true};
     }
@@ -270,11 +270,14 @@ export class WolfV02Encounter extends WolfEncounter{
       this.v02RootYaw=sampleYaw(clip,start);
       this.v02CommitRoot=action?sampleRoot(clip,action.commitTime):null;
     }
-    if((brain.mode==='retreat'||brain.state===WOLF_V02_BRACE||brain.state===WOLF_V02_BACK_RUN)&&!this.knockTurn&&this.player){
+    const v03=!!this.world.gameplayV03;
+    const v03Prep=v03&&!!(brain.chargeWindup?.pending||brain.boarPreparation);
+    const v03MeleeLock=v03&&!!action&&!action.momentumRam&&!action.capture;
+    if(!v03Prep&&(brain.mode==='retreat'||brain.state===WOLF_V02_BRACE||brain.state===WOLF_V02_BACK_RUN)&&!this.knockTurn&&this.player){
       const target=Math.atan2(this.player.position.x-this.actor.position.x,this.player.position.z-this.actor.position.z),limit=1.6*Math.max(0,this.dt??0);
       this.motionYaw+=Math.max(-limit,Math.min(limit,angleDelta(target,this.motionYaw)));
     }
-    if(action&&!this.knockTurn&&!brain.stagger){
+    if(!v03&&action&&!this.knockTurn&&!brain.stagger){
       const commit=action.commitTime??(action.clipStart>0?1.45:FALLBACK_COMMIT[clip.name]??0);
       if(time<commit&&this.player){
         const dx=this.player.position.x-this.actor.position.x,dz=this.player.position.z-this.actor.position.z;
@@ -300,7 +303,7 @@ export class WolfV02Encounter extends WolfEncounter{
       // The large 2.5x body amplified both authored fall travel and impulse.
       // Keep the pose curve intact and shorten only the world displacement.
       const fallScale=brain.state===WOLF_V02_DEATH?1:['down','recover'].includes(brain.mode)?WOLF_V02_KNOCKBACK_SCALE:1;
-      if(action&&!this.knockTurn&&this.previousWolfTime<action.commitTime&&time>=action.commitTime){
+      if(!v03&&action&&!this.knockTurn&&this.previousWolfTime<action.commitTime&&time>=action.commitTime){
         // Fast source playback can cross the final dodge and take-off in one
         // simulation tick. Finish that authored dodge before snapshotting the
         // leap heading, rather than aiming from the previous tick's position.
@@ -313,6 +316,7 @@ export class WolfV02Encounter extends WolfEncounter{
       const x=(root[0]-this.lastRoot[0]+(wrappedBack?backEnd[0]-backStart[0]:0))*this.config.scale*fallScale,z=(root[2]-this.lastRoot[2]+(wrappedBack?backEnd[2]-backStart[2]:0))*this.config.scale*fallScale;
       const yaw=this.motionYaw;
       const dx=x*Math.cos(yaw)+z*Math.sin(yaw),dz=z*Math.cos(yaw)-x*Math.sin(yaw);
+      const holdInPlace=v03Prep||(v03MeleeLock&&time<(action.contactStart??action.impact??0));
       if(stalking){
         const player=this.player.position,p=this.actor.position;
         const distance=Math.hypot(p.x-player.x,p.z-player.z),navigation=this.movementNavigation;
@@ -342,11 +346,11 @@ export class WolfV02Encounter extends WolfEncounter{
         }
       }else if(backRunning&&this.movementNavigation&&!this.movementNavigation.segmentClear(this.actor.position,this.v02MoveTarget.set(this.actor.position.x+dx,this.actor.position.y,this.actor.position.z+dz),this.radius)){
         brain.time=this.previousWolfTime;brain.backRunBlocked=true;this.animator.transition(brain.state,{clipTime:brain.time,actionId:brain.serial});this.animator.update(0);for(let i=0;i<3;i++)root[i]=this.lastRoot[i];
-      }else{this.actor.position.x+=dx;this.actor.position.z+=dz;}
+      }else if(!holdInPlace){this.actor.position.x+=dx;this.actor.position.z+=dz;}
       if(action?.ramPhases&&!action.momentumRam)this.v02Ram.chaseStep(root,clip);
     }
     if(brain.mode!=='move'&&!this.knockTurn&&!stalking){
-      this.actor.rotation.y=this.motionYaw+sampleYaw(clip,time)-(this.v02RootYaw??0);
+      this.actor.rotation.y=(v03Prep||v03MeleeLock)?this.motionYaw:(this.motionYaw+sampleYaw(clip,time)-(this.v02RootYaw??0));
     }
     this.previousWolfTime=brain.time;
     if(!stalking){this.v02StalkRadius=null;brain.suppressStalkStep=false;}
@@ -490,6 +494,7 @@ export class WolfV02Encounter extends WolfEncounter{
     this.v02PinBiteContact=null;
     this.v02ContactSerial=null;this.v02ResolvedSerial=null;this.v02StalkRadius=null;this.v02OrbitDistance=0;
     this.v02SightRemaining=0;this.v02SightNavigation=null;
+    this.v03LockedCharge=null;if(this.v03TelegraphZone)this.v03TelegraphZone.active=false;
   }
 
   inspect(){

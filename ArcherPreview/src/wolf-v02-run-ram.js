@@ -43,6 +43,7 @@ export class WolfV02RunRamLayer{
   const e=this.e,b=e.brain;if(!b.action?.momentumRam)return false;
   const phase=e.v02Ram.current,ram=b.ramStage==='charge',maul=b.ramStage==='maul';
   if(!e.active||b.hp<=0||b.stagger||!phase||phase.resolved||!ram&&!maul||maul&&(!e.v02Ram.proneValid||!b.ramPawBraced)){e.ring.isVisible=false;return true;}
+  if(e.world?.gameplayV03){e.ring.isVisible=false;return true;}
   const name=ram?'head':'jaw',shape=e.contactShape(name,phase.config.kind),offset=ram?this.foreheadOffset:shape.offset,radius=(ram?this.overlay.contactCenter.radiusWorld:shape.radius)+playerHurtRadius(e.player);
   Vector3.TransformCoordinatesToRef(offset,e.nodes[name].getWorldMatrix(),this.warningPoint);const p=this.warningPoint,active=(b.ramContactTime??0)>=phase.config.contactStart;
   e.ring.isVisible=true;e.ring.position.setAll(0);e.ring.material.alpha=.88;e.ring.material.emissiveColor.set(1,active?.08:.55,active?.025:.08);

@@ -1,5 +1,18 @@
 # 0.3 변경 기록
 
+## 2026-12-11 11시 03분 · 전투 공격 범위(Telegraph) 3대 버그 수정(부채꼴·직선·원형 판정 1:1 정합화, 구형 원형 링 제거, 선딜·돌진 이동/회전 고정) & 타이틀 로고 시안 비교본 (Neon)
+- **구형 원형 링 이중 출력 완전 제거(`src/wolf-v02-telegraph.js`, `src/wolf-v02-run-ram.js`, `src/boss-encounter.js`)**:
+  - 0.3(`world.gameplayV03`)에서도 매 프레임 `e.ring.isVisible = true`를 강제하던 `WolfV02Telegraph.update()`와 `WolfV02RunRamLayer.updateWarning()`에 0.3 비표시 가드를 추가해, 부채꼴(`SHAPE_CONE`)·직선(`SHAPE_RECT`)과 구형 주황 원형 링이 동시에 겹치거나 돌진 중 늑대 이마 밑에 추가 원형이 뜨던 문제를 근본 제거(0.2 판정·링·버텍스 동작은 100% 보존).
+- **표시된 공격 범위 = 실제 피격 판정 1:1 일치(`src/v03/attack-telegraph-fx.js`, `src/boss-encounter.js`)**:
+  - 셰이더 좌표계와 동일한 순수 기하 판정 함수 `pointInTelegraph(zone, x, z, pad = 0.08)` 및 단일 잠금 동기화 `syncFoeTelegraphZone(foe)`를 추가.
+  - 0.3 근접/돌진 타격 판정이 `v03TelegraphZone`을 단일 진실 공급원으로 사용하도록 통합해, 부채꼴·원형·직선 범위 **안**에 있으면 확실히 타격 판정(방패 가드·저스트가드·회피 무적 정상 작동)되고 범위 **밖**(옆·뒤·레인 밖)에 있으면 원형 반경 내라도 절대 피격되지 않도록 수정(0.2 곰 스킨 접촉·늑대 R13 접촉 및 `grab`/`maul`/엘레나 전용 판정 보존).
+- **직선 돌진 단일 레인 승계 & 공격 범위 표출 중 위치·방향 완전 고정(`src/v03/attack-telegraph-fx.js`, `src/wolf-v02-encounter.js`, `src/boss-encounter.js`)**:
+  - `chargeWindup`/`boarPreparation` 시작 시 고정한 `v03LockedCharge`와 `lockKey`를 `momentumRam('charge')`(`serial` 증가)까지 그대로 승계해 전환 순간 새 직선 레인이 튀거나 이중 표기되는 현상을 제거하고, `miss-brake`/`chase`/`settle` 단계에서 부채꼴로 누수되지 않도록 차단.
+  - 0.3에서 돌진 준비(`chargeWindup`/`boarPreparation`) 및 일반 근접 선딜(`quick-bite`/`chain-bite`/`paw-swipe`, 곰 일반 근접) 중 몬스터의 추적 회전(`actor.rotation.y`/`motionYaw`/`commitTime` 스냅)과 선딜 미끄러짐(`dx, dz`), 돌진 중 커브 조향을 억제해 처음 표시된 범위와 방향 그대로 정직하게 공격·직진 돌진하도록 수정.
+- **타이틀 로고 구분선 6종 비교 단일 HTML 검수본(`Docs/Reviews/2026-12-11/MOONFOREST_타이틀로고_시안비교.html`)**:
+  - 실제 게임 Galmuri 도트 폰트·배경 스크린샷·1열 메뉴를 내장한 자체완결 비교본 생성(사용자 승인 전 실제 게임 `title-screen.js` 미반영).
+- **검증**: 신규 회귀 테스트(`v03-polish-telegraph-loot.test.js` 부채꼴/직선/원형 기하, `chargeWindup→ram` 단일 `lockKey` 고정, 0.3 구형 링 비표시) 포함 전체 `npm run test:ci` **188개 CI 스위트(1,309 PASS / 0 FAIL)** + 0.3 빌드·스테이징 통과. (실기기·실브라우저 전투 체감은 배포본 확인 대상.)
+
 ## 2026-12-11 10시 17분 · PC 비포커스 실행 유지 · 타이틀 1열 적응형 메뉴 · 튜토리얼 완료/중단 복구 · 마차 `..zzZZ` 연출 개선 (Neon)
 - **PC 다른 창 선택 시 멈춤 방지(`src/frame-loop.js`, `src/audio-liveness.js`, `src/main.js`)**:
   - `FrameLoop`에 전용 인라인 Web Worker 하트비트(`BACKGROUND_MS = 33ms`, 테스트 주입 시 `timers.setTimeout` 폴백)와 비포커스 가시 창용 `setUnfocused` RAF 정체 폴백(`120ms` 초과 정체 시에만 자동 보완, 정상 RAF 시 중복 렌더 0)을 추가해, Chromium의 백그라운드 메인 스레드 `1Hz` 타이머 스로틀링 및 `blur` 시 RAF 정체를 우회.

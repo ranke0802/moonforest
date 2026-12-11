@@ -34,6 +34,44 @@ const IMPACT_FLASH_SECONDS = 0.14;
 
 const RECT_BOSS_STATES = new Set(['Lunge_Spin_Kick', 'Flying_Fist_Kick', 'Rising_Flying_Kick']);
 
+// Exact 2D ground membership test matching the telegraph shader's coordinate frame.
+// Used by 0.3 combat (boss-encounter.js) so the rendered danger zone is the actual hit zone.
+export function pointInTelegraph(zone, x, z, pad = 0.08) {
+  if (!zone || !zone.active) return false;
+  const dx = x - zone.cx, dz = z - zone.cz;
+  const margin = Number.isFinite(pad) ? Math.max(0, pad) : 0;
+  if (zone.shape === SHAPE_CIRCLE) {
+    const r = zone.radius + margin;
+    return dx * dx + dz * dz <= r * r;
+  }
+  const sinY = Math.sin(zone.yaw), cosY = Math.cos(zone.yaw);
+  const rightX = cosY, rightZ = -sinY;
+  const fwdX = sinY, fwdZ = cosY;
+  const lx = dx * rightX + dz * rightZ;
+  const ly = dx * fwdX + dz * fwdZ;
+  if (zone.shape === SHAPE_CONE) {
+    const dist = Math.hypot(lx, ly);
+    if (dist > zone.radius + margin) return false;
+    if (dist <= Math.max(0.15, margin)) return true;
+    const halfAngle = Math.max(0.2, zone.halfAngle);
+    const ang = Math.abs(Math.atan2(lx, ly));
+    if (ang <= halfAngle) return true;
+    if (margin <= 0) return false;
+    // Euclidean distance from the two side rays (length = zone.radius) for fair edge tolerance
+    const rx = Math.sin(halfAngle), ry = Math.cos(halfAngle);
+    const ax = Math.abs(lx);
+    const alongEdge = Math.max(0, Math.min(zone.radius, ax * rx + ly * ry));
+    return Math.hypot(ax - alongEdge * rx, ly - alongEdge * ry) <= margin;
+  }
+  if (zone.shape === SHAPE_RECT) {
+    const halfW = zone.width * 0.5 + margin;
+    const minAlong = zone.startOffset - margin;
+    const maxAlong = zone.startOffset + zone.length + margin;
+    return Math.abs(lx) <= halfW && ly >= minAlong && ly <= maxAlong;
+  }
+  return false;
+}
+
 const vertex = `
  precision highp float;
  attribute vec3 position;
@@ -214,9 +252,13 @@ export function classifyFoeTelegraph(foe, out) {
     out.width = told.width; out.length = told.length; out.startOffset = told.startOffset;
     out.radius = told.radius; out.halfAngle = told.halfAngle; out.progress = told.progress;
     out.danger = told.danger; out.serial = told.serial;
+    out.lockKey = `story:${told.serial}`;
     return true;
   }
-  if (!foe?.active || foe.corpseGone || !b || !(b.hp > 0) || b.stagger > 0 || foe.kind === 'elena') return false;
+  if (!foe?.active || foe.corpseGone || !b || !(b.hp > 0) || b.stagger > 0 || foe.kind === 'elena') {
+    if (foe?.v03LockedCharge) foe.v03LockedCharge = null;
+    return false;
+  }
   const actorPos = foe.actor?.position;
   if (!actorPos) return false;
 
@@ -227,25 +269,44 @@ export function classifyFoeTelegraph(foe, out) {
     : -1;
 
   // 1) Charge crouch / boar preparation -> Brawl-style straight charge lane (SHAPE_RECT)
+  // Lock position, yaw and lane dimensions once at windup start so the lane stays fixed
+  // through the entire preparation AND carries over seamlessly into the actual gallop-ram charge.
   const chargePending = b.chargeWindup?.pending;
   const boarPrep = b.boarPreparation;
   if (chargePending || boarPrep) {
+    const prepRef = chargePending ?? boarPrep;
     const total = chargePending ? (b.chargeWindup.seconds || 0.55) : 0.9;
     const elapsed = chargePending ? chargePending.elapsed : boarPrep.elapsed;
-    const distHint = Number.isFinite(b.lastDistance) ? b.lastDistance : 5.5;
+    let locked = foe.v03LockedCharge;
+    if (!locked || locked.prep !== prepRef) {
+      const distHint = Number.isFinite(b.lastDistance) ? b.lastDistance : 5.5;
+      locked = foe.v03LockedCharge = {
+        prep: prepRef,
+        ramSerial: null,
+        cx: actorPos.x,
+        cy: actorPos.y,
+        cz: actorPos.z,
+        yaw,
+        width: Math.max(1.35, (foe.radius ?? 0.65) * 2.15 + 0.55),
+        length: Math.max(4.6, Math.min(10.5, distHint + 1.4)),
+        startOffset: -0.2,
+        lockKey: `charge:${b.serial ?? 0}`,
+      };
+    }
     out.shape = SHAPE_RECT;
-    out.cx = actorPos.x;
-    out.cy = actorPos.y;
-    out.cz = actorPos.z;
-    out.yaw = yaw;
-    out.width = Math.max(1.35, (foe.radius ?? 0.65) * 2.15 + 0.55);
-    out.length = Math.max(4.6, Math.min(10.5, distHint + 1.4));
-    out.startOffset = -0.2;
-    out.radius = out.length;
+    out.cx = locked.cx;
+    out.cy = locked.cy;
+    out.cz = locked.cz;
+    out.yaw = locked.yaw;
+    out.width = locked.width;
+    out.length = locked.length;
+    out.startOffset = locked.startOffset;
+    out.radius = locked.length;
     out.halfAngle = 0;
     out.progress = Math.max(0.04, Math.min(1, elapsed / Math.max(0.1, total)));
     out.danger = 1;
     out.serial = b.serial ?? 0;
+    out.lockKey = locked.lockKey;
     return true;
   }
 
@@ -276,6 +337,7 @@ export function classifyFoeTelegraph(foe, out) {
       out.progress = prog;
       out.danger = 0;
       out.serial = b.serial ?? 0;
+      out.lockKey = b.serial ?? 0;
       return true;
     }
     out.shape = SHAPE_CIRCLE;
@@ -291,32 +353,57 @@ export function classifyFoeTelegraph(foe, out) {
     out.progress = prog;
     out.danger = arrow ? 0 : 2;
     out.serial = b.serial ?? 0;
+    out.lockKey = b.serial ?? 0;
     return true;
   }
 
-  if (b.mode !== 'attack') return false;
+  if (b.mode !== 'attack') {
+    if (foe.v03LockedCharge) foe.v03LockedCharge = null;
+    return false;
+  }
 
   // 3) Wolf / Fox / Boar V02 attacks
   if (b.action) {
     const a = b.action;
-    // Active gallop-ram charge -> keep straight lane visible during charge phase
+    // Active gallop-ram charge -> keep the exact same locked lane from chargeWindup (no jump/double mark)
     if (a.momentumRam && b.ramStage === 'charge') {
-      const distHint = Number.isFinite(b.lastDistance) ? b.lastDistance : 4.5;
+      let locked = foe.v03LockedCharge;
+      if (locked && (locked.ramSerial === null || locked.ramSerial === b.serial)) {
+        locked.ramSerial = b.serial;
+      } else {
+        const distHint = Number.isFinite(b.lastDistance) ? b.lastDistance : 4.5;
+        locked = foe.v03LockedCharge = {
+          prep: null,
+          ramSerial: b.serial,
+          cx: actorPos.x,
+          cy: actorPos.y,
+          cz: actorPos.z,
+          yaw,
+          width: Math.max(1.35, (foe.radius ?? 0.65) * 2.15 + 0.55),
+          length: Math.max(4.6, Math.min(10.5, distHint + 1.4)),
+          startOffset: -0.2,
+          lockKey: `charge:${b.serial ?? 0}`,
+        };
+      }
       out.shape = SHAPE_RECT;
-      out.cx = actorPos.x;
-      out.cy = actorPos.y;
-      out.cz = actorPos.z;
-      out.yaw = yaw;
-      out.width = Math.max(1.35, (foe.radius ?? 0.65) * 2.15 + 0.55);
-      out.length = Math.max(3.6, Math.min(8.5, distHint + 1.2));
-      out.startOffset = -0.2;
-      out.radius = out.length;
+      out.cx = locked.cx;
+      out.cy = locked.cy;
+      out.cz = locked.cz;
+      out.yaw = locked.yaw;
+      out.width = locked.width;
+      out.length = locked.length;
+      out.startOffset = locked.startOffset;
+      out.radius = locked.length;
       out.halfAngle = 0;
-      out.progress = 0.92;
+      out.progress = 0.94;
       out.danger = 1;
       out.serial = b.serial ?? 0;
+      out.lockKey = locked.lockKey;
       return true;
     }
+    if (foe.v03LockedCharge) foe.v03LockedCharge = null;
+    // Never fall through to a melee cone during non-charge gallop-ram transitions (miss-brake/chase/settle)
+    if (a.momentumRam && b.ramStage !== 'maul') return false;
 
     // Standard wolf/canine telegraph window
     const v02 = foe.v02Telegraph;
@@ -360,6 +447,7 @@ export function classifyFoeTelegraph(foe, out) {
       out.progress = prog;
       out.danger = 1;
       out.serial = b.serial ?? 0;
+      out.lockKey = `maul:${b.serial ?? 0}`;
       return true;
     }
 
@@ -376,8 +464,11 @@ export function classifyFoeTelegraph(foe, out) {
     out.progress = prog;
     out.danger = foe.kind === 'wolf' && !foe.regularWolfId ? 1 : 0;
     out.serial = b.serial ?? 0;
+    out.lockKey = b.serial ?? 0;
     return true;
   }
+
+  if (foe.v03LockedCharge) foe.v03LockedCharge = null;
 
   // 4) Chapter enemies (goblin-warrior, hobgoblin-boss, ghoul-warrior, zombie) & BossEncounter (bear, goblin)
   if (b.impacted) return false;
@@ -415,6 +506,7 @@ export function classifyFoeTelegraph(foe, out) {
     out.progress = prog;
     out.danger = 1;
     out.serial = b.serial ?? 0;
+    out.lockKey = b.serial ?? 0;
     return true;
   }
 
@@ -434,6 +526,7 @@ export function classifyFoeTelegraph(foe, out) {
     out.progress = prog;
     out.danger = 1;
     out.serial = b.serial ?? 0;
+    out.lockKey = b.serial ?? 0;
     return true;
   }
 
@@ -451,7 +544,56 @@ export function classifyFoeTelegraph(foe, out) {
   out.progress = prog;
   out.danger = isHeavy ? 1 : 0;
   out.serial = b.serial ?? 0;
+  out.lockKey = b.serial ?? 0;
   return true;
+}
+
+const syncScratch = {
+  shape: 0, cx: 0, cy: 0, cz: 0, yaw: 0, radius: 1, width: 1, length: 1,
+  startOffset: 0, halfAngle: 1, progress: 0, danger: 0, serial: 0, lockKey: 0,
+};
+
+// Latch the foe's ground telegraph once per attack/charge sequence so rendering and hit checks
+// always read the exact same locked geometry (never drifting while the foe winds up or strikes).
+export function syncFoeTelegraphZone(foe) {
+  if (!foe) return null;
+  const zone = foe.v03TelegraphZone ?? (foe.v03TelegraphZone = {
+    active: false, lockKey: null, serial: -1, shape: 0,
+    cx: 0, cy: 0, cz: 0, yaw: 0, radius: 1, width: 1, length: 1,
+    startOffset: 0, halfAngle: 1, progress: 0, danger: 0,
+  });
+  const ok = classifyFoeTelegraph(foe, syncScratch);
+  if (!ok) {
+    // Keep the latched zone alive across the single impact tick while pending attack events resolve.
+    const b = foe.brain;
+    const resolvingImpact = zone.active && b && b.hp > 0 && !(b.stagger > 0)
+      && zone.serial === (b.serial ?? -2)
+      && Array.isArray(foe.pendingEvents)
+      && foe.pendingEvents.some(ev => ev?.type === 'attack');
+    if (resolvingImpact) return zone;
+    zone.active = false;
+    return null;
+  }
+  const key = syncScratch.lockKey ?? syncScratch.serial;
+  const latched = zone.active && zone.lockKey === key && zone.shape === syncScratch.shape;
+  if (!latched) {
+    zone.cx = syncScratch.cx;
+    zone.cy = syncScratch.cy;
+    zone.cz = syncScratch.cz;
+    zone.yaw = syncScratch.yaw;
+    zone.radius = syncScratch.radius;
+    zone.width = syncScratch.width;
+    zone.length = syncScratch.length;
+    zone.startOffset = syncScratch.startOffset;
+    zone.halfAngle = syncScratch.halfAngle;
+  }
+  zone.active = true;
+  zone.lockKey = key;
+  zone.serial = syncScratch.serial;
+  zone.shape = syncScratch.shape;
+  zone.progress = syncScratch.progress;
+  zone.danger = syncScratch.danger;
+  return zone;
 }
 
 const DANGER_COLORS = [
@@ -498,6 +640,7 @@ export function createAttackTelegraph({scene, encounters = () => null, ground = 
     flashAge: 0,
     foe: null,
     serial: -1,
+    lockKey: null,
     shape: 0,
     cx: 0,
     cy: 0,
@@ -514,7 +657,7 @@ export function createAttackTelegraph({scene, encounters = () => null, ground = 
   }));
   const scratch = {
     shape: 0, cx: 0, cy: 0, cz: 0, yaw: 0, radius: 1, width: 1, length: 1,
-    startOffset: 0, halfAngle: 1, progress: 0, danger: 0, serial: 0,
+    startOffset: 0, halfAngle: 1, progress: 0, danger: 0, serial: 0, lockKey: 0,
   };
 
   let ready = false, disposed = false, liveCount = 0, lastClock = now() / 1000;
@@ -588,6 +731,7 @@ export function createAttackTelegraph({scene, encounters = () => null, ground = 
       slot.flashing = false;
       slot.flashAge = 0;
       slot.foe = null;
+      slot.lockKey = null;
       slot.alpha = 0;
     }
     liveCount = 0;
@@ -626,9 +770,10 @@ export function createAttackTelegraph({scene, encounters = () => null, ground = 
     if (list && list.length) {
       for (let i = 0; i < list.length; i++) {
         const foe = list[i];
-        if (!classifyFoeTelegraph(foe, scratch)) continue;
-        // Hide the legacy thin single-line ring so the new RPG telegraph never double-draws
-        if (foe.ring?.isVisible) foe.ring.isVisible = false;
+        // Always suppress the legacy single-line ring in 0.3 so no attack ever double-draws
+        if (foe?.ring?.isVisible) foe.ring.isVisible = false;
+        const zone = syncFoeTelegraphZone(foe);
+        if (!zone) continue;
 
         // Reuse this foe's slot or pick an empty slot
         let slot = null;
@@ -641,28 +786,30 @@ export function createAttackTelegraph({scene, encounters = () => null, ground = 
           }
         }
         if (!slot) continue;
-        // The zone stays where the attack began (2026-12-08, user: the range kept moving with the foe
-        // and was confusing). While the same attack runs in this slot, its place and heading are kept.
-        const latched = slot.active && !slot.flashing && slot.foe === foe && slot.serial === scratch.serial && slot.shape === scratch.shape;
-        if (latched) { scratch.cx = slot.cx; scratch.cy = slot.cy; scratch.cz = slot.cz; scratch.yaw = slot.yaw; }
+        // Render the exact locked zone from syncFoeTelegraphZone (Single Source of Truth with hit detection).
+        const key = zone.lockKey ?? zone.serial;
+        const latched = slot.active && !slot.flashing && slot.foe === foe && slot.lockKey === key && slot.shape === zone.shape;
         slot.active = true;
         slot.flashing = false;
         slot.flashAge = 0;
         slot.foe = foe;
         slot._seen = true;
-        slot.serial = scratch.serial;
-        slot.shape = scratch.shape;
-        slot.cx = scratch.cx;
-        slot.cy = scratch.cy;
-        slot.cz = scratch.cz;
-        slot.yaw = scratch.yaw;
-        slot.radius = scratch.radius;
-        slot.width = scratch.width;
-        slot.length = scratch.length;
-        slot.startOffset = scratch.startOffset;
-        slot.halfAngle = scratch.halfAngle;
-        slot.progress = scratch.progress;
-        slot.danger = scratch.danger;
+        slot.serial = zone.serial;
+        slot.lockKey = key;
+        slot.shape = zone.shape;
+        if (!latched) {
+          slot.cx = zone.cx;
+          slot.cy = zone.cy;
+          slot.cz = zone.cz;
+          slot.yaw = zone.yaw;
+          slot.radius = zone.radius;
+          slot.width = zone.width;
+          slot.length = zone.length;
+          slot.startOffset = zone.startOffset;
+          slot.halfAngle = zone.halfAngle;
+        }
+        slot.progress = zone.progress;
+        slot.danger = zone.danger;
         slot.alpha = 1;
       }
     }

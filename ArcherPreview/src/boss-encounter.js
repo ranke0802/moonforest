@@ -1,5 +1,6 @@
 import {trackFirstPersonFoe} from './first-person-surface.js';
 import {tellBrainDt} from './v03/attack-tells.js';
+import {SHAPE_RECT,pointInTelegraph,syncFoeTelegraphZone} from './v03/attack-telegraph-fx.js';
 import {initializeVillageKtx2} from './village-ktx2.js';
 import { Color3, Matrix, SceneLoader, StandardMaterial, TransformNode, Vector3, VertexBuffer } from '@babylonjs/core';
 import { CharacterAnimator } from './animation.js';
@@ -18,7 +19,7 @@ import { shieldIntercepts } from './player-strikes.js';
 import { rearDamage, facingYaw } from './combat-damage.js';
 import { BossGrab } from './boss-grab.js';
 import { PlayerCombat } from './player-combat.js';
-import {playerDimensions,playerHurtBonus} from './player-dimensions.js';
+import {playerDimensions,playerHurtBonus,playerHurtRadius} from './player-dimensions.js';
 import { orderPoseNodes, refreshPoseMatrices, refreshPoseBranch } from './pose-matrices.js';
 import { isEnemySolid, dodgeSeparation } from './enemy-collision.js';
 import { armoredDamage } from './equipment-stats.js';
@@ -202,7 +203,7 @@ export class BossEncounter {
     }catch(error){this.active=false;this.actor?.setEnabled(false);throw error;}
     finally{this.loading=false;this.onChange(this);}
   }
-  hide(){if(this.impactFlight)this.world.heavyImpacts.cancel(this);this.lastLaunchAction=null;this.externalHold=0;this.bearLocomotion?.reset();this.bearCombatContact?.reset();this.grab.reset();if(this.ownsCombat){this.potions.cancel();this.playerReaction.reset();}this.active=false;this.bossReaction.reset();this.knockTurn=null;if(!this.retainAnimatorForPool)this.animator?.dispose();this.actor?.setEnabled(false);this.setShadowCasting(false);if(this.ring)this.ring.isVisible=false;this.pendingEvents=[];this.gate.reset();this.onChange(this);}
+  hide(){if(this.impactFlight)this.world.heavyImpacts.cancel(this);this.lastLaunchAction=null;this.externalHold=0;this.bearLocomotion?.reset();this.bearCombatContact?.reset();this.grab.reset();if(this.ownsCombat){this.potions.cancel();this.playerReaction.reset();}this.active=false;this.bossReaction.reset();this.knockTurn=null;if(!this.retainAnimatorForPool)this.animator?.dispose();this.actor?.setEnabled(false);this.setShadowCasting(false);if(this.ring)this.ring.isVisible=false;this.v03LockedCharge=null;if(this.v03TelegraphZone)this.v03TelegraphZone.active=false;this.pendingEvents=[];this.gate.reset();this.onChange(this);}
   setShadowCasting(enabled){
     enabled=enabled&&this.renderVisible!==false&&!(this.death.started&&this.death.opacity<1);
     // Retain pooled geometry for a warm return, but do not keep retired phases
@@ -277,7 +278,8 @@ export class BossEncounter {
   attackBodyContact(event){return this.kind==='bear'&&this.bearSize?this.bearCombatContact?.contact(event,this.player)===true:true;}
   applyMotionRoot(root){
     if(this.kind==='bear'&&this.bearSize&&this.brain.mode==='evade'&&this.brain.state==='Backflip'){if(this.motionRootTravel!==false)this.bearLocomotion?.backflip();return;}
-    if(this.motionRootTravel!==false&&this.lastSerial===this.brain.serial&&this.lastRoot&&(this.brain.mode==='attack'||this.brain.mode==='evade')&&!this.brain.stagger){
+    const holdBearWindup=this.world.gameplayV03&&this.kind==='bear'&&this.brain.mode==='attack'&&!this.brain.impacted&&this.v03TelegraphZone?.active&&this.v03TelegraphZone.shape!==SHAPE_RECT;
+    if(!holdBearWindup&&this.motionRootTravel!==false&&this.lastSerial===this.brain.serial&&this.lastRoot&&(this.brain.mode==='attack'||this.brain.mode==='evade')&&!this.brain.stagger){
       const x=(root[0]-this.lastRoot[0])*this.config.scale,z=(root[2]-this.lastRoot[2])*this.config.scale,yaw=this.actor.rotation.y;
       this.actor.position.x+=x*Math.cos(yaw)+z*Math.sin(yaw);this.actor.position.z+=z*Math.cos(yaw)-x*Math.sin(yaw);
     }
@@ -401,7 +403,8 @@ export class BossEncounter {
     const travel=(this.travelVector??=new Vector3()).set((waypoint??target).x-this.actor.position.x,0,(waypoint??target).z-this.actor.position.z);
     const travelDistance=Math.hypot(target.x-this.actor.position.x,target.z-this.actor.position.z);
     if(this.brain.mode==='evade')this.showDefense('evade');
-    if(!this.knockTurn&&(this.brain.mode==='idle'||isMoving(this.brain.mode)||this.lastSerial!==this.brain.serial)){
+    const prepLocked=this.world.gameplayV03&&!!(this.brain.chargeWindup?.pending||this.brain.boarPreparation)&&this.lastSerial===this.brain.serial;
+    if(!this.knockTurn&&!prepLocked&&(this.brain.mode==='idle'||isMoving(this.brain.mode)||this.lastSerial!==this.brain.serial)){
       if(!this.grab.active&&!isDowned(this.brain.mode)&&!(this.brain.hp<=0&&this.death.holdPose)&&distance>.01){const facing=isMoving(this.brain.mode)?travel:direction;this.actor.rotation.y=Math.atan2(facing.x,facing.z);}
     }
     if(this.knockTurn){
@@ -441,6 +444,10 @@ export class BossEncounter {
     // 0.3 draws the shaped ground warning instead (v03/attack-telegraph-fx.js); the old circle doubled it.
     this.ring.isVisible=!this.world.gameplayV03&&this.kind!=='elena'&&this.brain.mode==='attack'&&!this.brain.impacted&&!this.brain.stagger;
     this.warningRing.update(this.actor.position,this.attackRange(spec)+playerHurtBonus(this.player));
+    if(this.world.gameplayV03){
+      if(this.ring)this.ring.isVisible=false;
+      syncFoeTelegraphZone(this);
+    }
     applyHitFlash(this.asset.meshes,this.brain.flash,this.brain.flashDuration);
     this.onChange(this);
   }
@@ -581,6 +588,25 @@ export class BossEncounter {
     for(const event of this.pendingEvents){
       if(this.grab.active||this.brain.stagger||this.brain.hp<=0||['down','recover'].includes(this.brain.mode))continue;
       if(event.disabled)continue;
+      // 0.3: ground telegraph (cone/rect/circle) is the single source of truth for melee/charge hit detection.
+      // Standing inside the shown cone/circle/lane hits reliably (with normal guard/dodge); outside never hits.
+      const v03Zone=this.world.gameplayV03&&this.kind!=='elena'&&event.kind!=='grab'&&this.v02RamPhase?.config.kind!=='maul'&&this.v03TelegraphZone?.active?this.v03TelegraphZone:null;
+      if(v03Zone){
+        if(clearSight&&pointInTelegraph(v03Zone,player.position.x,player.position.z,.08)){
+          const aim=player.position.add(new Vector3(0,playerDimensions(player).bodyAimHeight,0));
+          const limbs=this.attackContactPoints(aim);
+          let bodyContact=true;
+          if(this.v02RamPhase?.config.kind==='ram'){
+            const reach=(this.radius??.7)+playerHurtRadius(player)+.65;
+            const nearRam=Math.hypot(player.position.x-this.actor.position.x,player.position.z-this.actor.position.z)<=reach;
+            bodyContact=this.attackBodyContact(event,aim,limbs)||nearRam;
+          }
+          const originAim=this.actor.position.add(new Vector3(0,Math.min(1.1,playerDimensions(player).bodyAimHeight),0));
+          const shieldContact=(this.kind==='bear'&&this.bearSize?this.bearCombatContact.shieldContact(event,shield):false)||shieldIntercepts(limbs[0],aim,shield)||shieldIntercepts(originAim,aim,shield);
+          this.receiveBossHit({event,damage:this.attackDamage(event),grab:false,heavy:this.isHeavyAttack(event),bodyContact,shieldContact,action:result});
+        }
+        continue;
+      }
       if(clearSight&&distance<=this.attackRange(event)+playerHurtBonus(player)){
         const facing=distance<.01?1:(d.x*Math.sin(this.actor.rotation.y)+d.z*Math.cos(this.actor.rotation.y))/distance;
         if(this.bearCombatContact||event.kind==='spin'||event.kind==='grab'||facing>.2){
