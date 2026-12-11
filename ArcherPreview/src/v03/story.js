@@ -1189,13 +1189,11 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  const RIDE=(()=>{const speed=.85,ease=2.2,stop=SCENE.attack;return Object.freeze({speed,ease,stop,length:speed*(stop-ease/2)});})();
  // In time order. line: index into DIALOGUES['ambush-scene'].
  const SCENE_LINES=Object.freeze([{at:SCENE.tense+.05,line:5},{at:SCENE.attack+.1,line:2},{at:SCENE.bite+.05,line:0},{at:SCENE.joltShot+.05,line:1},{at:SCENE.crash+.9,line:3},{at:SCENE.heroShot+1.1,line:4}]);
- // Nodding off: the head sinks slowly and comes up with a start, NOD seconds a nod; "z z Z" over him.
- // 2026-12-08 (user, twice): "..zzZZ" is one floating word from his nose each time his head drops, two in
-// all (it had been a bubble over his head, then four words beside his hair).
-const NOD=1.6,SNORES=Object.freeze([0,1].map(nod=>SCENE.sleepShot+(nod+.3)*NOD));
+ // Nodding off: one slow, long floating "..zzZZ" rising gently near the hero's face (2026-12-11, user).
+const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
  const faces=new WeakMap(),facePoint=new Vector3(),faceScreen=new Vector3();
  // A word at his face on screen: the rig's own face marker (headfront), a little up for lift > 0.
- function puffAtFace(root,text,lift=0,seconds=1.1){
+ function puffAtFace(root,text,lift=0,seconds=1.1,{slow=false}={}){
   const bscene=api.world?.scene,engine=bscene?.getEngine?.(),camera=api.world?.camera;if(!root||!engine||!camera?.globalPosition||!bscene.getTransformMatrix)return;
   let face=faces.get(root);
   if(face===undefined){
@@ -1209,7 +1207,7 @@ const NOD=1.6,SNORES=Object.freeze([0,1].map(nod=>SCENE.sleepShot+(nod+.3)*NOD))
   if((facePoint.x-eye.x)*(look.x-eye.x)+(facePoint.y-eye.y)*(look.y-eye.y)+(facePoint.z-eye.z)*(look.z-eye.z)<=0)return;
   Vector3.TransformCoordinatesToRef(facePoint,bscene.getTransformMatrix(),faceScreen);
   const scale=engine.getHardwareScalingLevel(),width=engine.getRenderWidth()*scale,height=engine.getRenderHeight()*scale;
-  hud.puff?.(text,(faceScreen.x*.5+.5)*width,(1-(faceScreen.y*.5+.5))*height,{seconds});
+  hud.puff?.(text,(faceScreen.x*.5+.5)*width,(1-(faceScreen.y*.5+.5))*height,{seconds,slow});
  }
  // The wagon falls to its left, away from the road side where the driver and
  // the warrior end up; the wolf comes from the right.
@@ -1342,6 +1340,15 @@ const NOD=1.6,SNORES=Object.freeze([0,1].map(nod=>SCENE.sleepShot+(nod+.3)*NOD))
   if(!on){if(scene.hidden===null){scene.hidden=root.isEnabled?.()!==false;root.setEnabled(false);}return;}
   if(scene.hidden!==null){root.setEnabled(scene.hidden);scene.hidden=null;}
  }
+ function ambushGuardPose(){
+  const prop=openingWagon()??(content.PROPS??NO_ROWS).find(row=>row.asset==='covered-wagon')??null;
+  if(!prop)return null;
+  const yaw=prop.yaw??0,f={x:Math.sin(yaw),z:Math.cos(yaw)},r={x:Math.cos(yaw),z:-Math.sin(yaw)};
+  const guard=freeNear({x:prop.x-f.x*4.6+r.x*WOLF_SIDE*2.6,z:prop.z-f.z*4.6+r.z*WOLF_SIDE*2.6});
+  const ahead=3.55+FEED.ahead,bx=prop.x+f.x*ahead,bz=prop.z+f.z*ahead;
+  const look={x:bx+r.x*WOLF_SIDE*FEED.side,z:bz+r.z*WOLF_SIDE*FEED.side};
+  return {map:prop.map,x:guard.x,z:guard.z,yaw:Math.atan2(look.x-guard.x,look.z-guard.z),lookX:look.x,lookZ:look.z};
+ }
  function beginAmbushScene(){
   const player=api.getPlayer()?.position,camera=api.world.camera,lines=content.DIALOGUES['ambush-scene'];
   const foe=(api.battle.encounters??[]).find(row=>row.active&&row.brain?.hp>0),member=cast.find(row=>row.npc.id==='driver');
@@ -1464,7 +1471,7 @@ const NOD=1.6,SNORES=Object.freeze([0,1].map(nod=>SCENE.sleepShot+(nod+.3)*NOD))
    if(shot===6)scene.shake=.3;
   }
   // One-off beats inside the shots.
-  if(scene.snore<SNORES.length&&now>=SNORES[scene.snore]){if(player&&shot===1)puffAtFace(player,t('scene.snore0'));scene.snore++;}
+  if(scene.snore<SNORES.length&&now>=SNORES[scene.snore]){if(player&&shot===1)puffAtFace(player,t('scene.snore0'),.16,SNORE_SECONDS,{slow:true});scene.snore++;}
   // Jerked awake by the horse's scream (2026-12-08, user): a startled word at his face.
   if(!scene.woke&&now>=SCENE.joltShot+.12){scene.woke=true;if(player)puffAtFace(player,t('scene.wake'),.16,1.3);}
   if(!scene.tensed&&now>=SCENE.tense){scene.tensed=true;scene.shake=Math.max(scene.shake,.22);}
@@ -1705,7 +1712,7 @@ const NOD=1.6,SNORES=Object.freeze([0,1].map(nod=>SCENE.sleepShot+(nod+.3)*NOD))
  const DRIVER_DOWN=Object.freeze({hips:.13,bench:WAGON_SEAT.feet,throwSeconds:1.4,leave:[.15,.5],turn:[.5,.6],travel:[.15,.8],loosen:[.55,.42],flail:[.12,.3,.5,.4],release:.95,impact:.95,jolt:[.1,4.5],slide:[.85,.5,.3],arc:.2,riseIn:.25,sitSeconds:1.25,holdSeconds:.5,crouchSeconds:1,standSeconds:1,head:[.8,.6]});
  const PUSHES=LIFT_PUSHES;
  const driverLift=createDriverLiftController({
-  api,hud,log,scene,wagonRig,wagonFall:WAGON_FALL,driverDown:DRIVER_DOWN,ease,
+  api,hud,getLog:()=>log,scene,wagonRig,wagonFall:WAGON_FALL,driverDown:DRIVER_DOWN,ease,
   openingWagon,heightAt,freeNear,getWagonModel:()=>wagonModel,getDriverMember:()=>driverMember,
   isDisposed:()=>disposed,isTalking:()=>talking,isDialogueOpen:()=>dialogue.open,
   setNearAndInteract:member=>{near=member;void interact();},setPrompt,sayOver,clearBubble,emit,
@@ -1825,7 +1832,7 @@ const NOD=1.6,SNORES=Object.freeze([0,1].map(nod=>SCENE.sleepShot+(nod+.3)*NOD))
  }
  // ----- first-fight tutorial (story-coach-drill.js, R5) -----
  const coachDrill=createCoachDrillController({
-  api,doc,hud,log,scene,tips,coachState,hintSeconds:HINT_SECONDS,touch,
+  api,doc,hud,getLog:()=>log,scene,tips,coachState,hintSeconds:HINT_SECONDS,touch,
   getStarted:()=>started,getContent:()=>content,heightAt,wolfRunSpeed,wolfGait,holdWolf,releaseWolf,feedWolf,t,
  });
  const {strike,lessonWolf,allows,showLocks,directWolf,coach}=coachDrill;
@@ -1897,6 +1904,7 @@ const NOD=1.6,SNORES=Object.freeze([0,1].map(nod=>SCENE.sleepShot+(nod+.3)*NOD))
   resetSlow(){slow.left=0;},
   canVisitSanctuary(){return !content.QUESTS.some(quest=>quest.id===ELENA_FIGHT.quest)||log.isDone(ELENA_FIGHT.quest);},
   allows,
+  ambushGuardPose,
   beginAmbushScene,
   get sceneActive(){return scene.active;},
   // True while a new game's opening scene has not been able to start yet.
@@ -1967,10 +1975,15 @@ const NOD=1.6,SNORES=Object.freeze([0,1].map(nod=>SCENE.sleepShot+(nod+.3)*NOD))
    elenaPhaseKey=key?key+':elena-phase':ELENA_PHASE_KEY;if(fresh){savedElenaPhase=1;try{save.journey.removeItem(elenaPhaseKey);}catch{/* optional */}}else loadElenaPhase();
    api.onTownEvent?.(event=>errandEvent(event));
    // A new game opens on the wolf at the wagon (once the cast is placed).
+   // A record continued during M00/fight restarts from the post-ambush tutorial fight
+   // (move step, wolf tearing at the fallen horse) without replaying the wagon ride.
+   const resumingTutorial=!fresh&&log.quest()?.id==='M00'&&log.step()?.id==='fight';
    scene.pending=fresh===true&&log.quest()?.id==='M00';scene.pendingFor=0;
-   started=true;mapId=null;warmStoryVisuals();warmLoot();Object.assign(coachState,{index:0,moved:0,lastX:null,lastZ:null,alpha:null,shown:0,held:0,evaded:false,blocked:false});strike.foe=null;strike.play=null;
-   rewardNotices.length=0;tips.queue.length=0;tips.showing=null;tips.step=null;hud.setTip(null);loadTips();if(fresh&&!replay){tips.seen.clear();try{save.journey.removeItem(TIP_KEY);}catch{/* optional */}}
-   refresh();
+   endLift();resetDriver();stopRoute();thanks.done=false;coachDrill.resetStrike();
+   started=true;mapId=null;warmStoryVisuals();warmLoot();Object.assign(coachState,{index:0,moved:0,lastX:null,lastZ:null,alpha:null,shown:0,held:0,nudge:0,nudgeFrom:null,evaded:false,blocked:false});
+   cueCombat(resumingTutorial);
+   rewardNotices.length=0;tips.queue.length=0;tips.showing=null;tips.step=null;hud.setTip(null);hud.setHint(null);hud.setRing(null);loadTips();if(fresh&&!replay){tips.seen.clear();try{save.journey.removeItem(TIP_KEY);}catch{/* optional */}}
+   refresh();showLocks();
    const quest=log.quest();if(quest)save.touch({title:quest.title,titleKey:quest.id});
   },
   // The reverse of start() (user, 2026-11-21: going back to the title reloaded the page and

@@ -35,7 +35,11 @@ export function createAudioLiveness({view=globalThis,doc=view?.document,now=()=>
  const awayPlay=()=>doc?.hidden===true&&playsHidden()===true;
  const watch=()=>{
   if(awayPlay()){if(starved){starved=false;revivals++;try{onRevive();}catch{/* the probe goes on */}}last=now();onBeat();return;}
-  if(doc?.hidden===true)starve('hidden');else if(now()-last>STARVE_MS)starve('no-frames');
+  if(doc?.hidden===true)starve('hidden');
+  else if(now()-last>STARVE_MS){
+   if(playsHidden()===true){if(starved){starved=false;revivals++;try{onRevive();}catch{/* the probe goes on */}}last=now();onBeat();return;}
+   starve('no-frames');
+  }
  };
  const onVisibility=()=>{if(doc?.hidden===true&&!awayPlay())starve('hidden');};
  const onPageHide=()=>starve('pagehide'),onFreeze=()=>starve('freeze');

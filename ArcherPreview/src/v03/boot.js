@@ -470,6 +470,25 @@ export function setupV03(api){
    return state.bench.run();
   }).catch(error=>{state.benchActive=false;console.error('[bench]',error);return null;});
  }
+ // Mid-tutorial resume (2026-12-11, user): if a record quit during M00/fight before defeating the ambush wolf,
+ // resume from right after the wagon ambush (warrior at guard spot facing the wolf feeding on the fallen horse,
+ // tutorial starting at step 0 '이동'), without replaying the wagon cutscene.
+ async function stageTutorialResume(){
+  if(state.disposed||state.screen!=='play')return;
+  if(story.log.quest()?.id!=='M00'||story.log.step()?.id!=='fight')return;
+  if(gameState().mapId!==OPENING_STAGE.map)return;
+  const pose=story.ambushGuardPose?.();
+  if(pose){
+   api.resetStage?.({x:pose.x,z:pose.z,yaw:pose.yaw});
+   const camera=api.world?.camera;
+   if(camera&&Number.isFinite(pose.lookX)&&Number.isFinite(pose.lookZ))camera.alpha=Math.atan2(pose.z-pose.lookZ,pose.x-pose.lookX);
+  }
+  const hasWolf=battle.encounters?.some?.(foe=>foe.active&&foe.brain?.hp>0);
+  if(!hasWolf&&typeof battle.summon==='function'){
+   if(battle.summonPending)await battle.summonPending.catch(()=>{});
+   if(!state.disposed&&state.screen==='play')await battle.summon(api.getPlayer(),AMBUSH.count,AMBUSH.kind).catch(error=>console.warn('[MoonForest 0.3] tutorial resume wolf',error));
+  }
+ }
  async function enterPlay({resume=false}={}){
   const chapter=chaptersFor(save.journey);
   const entry=CHAPTERS.find(row=>row.id===chapter.id);
@@ -481,6 +500,7 @@ export function setupV03(api){
   if(!chapter.replay)api.creditQuestExperience?.(recordedQuestIds(save.journey,questSets),true,source);
   screen('play');input.setSuspended(false);api.wake?.();story.start({fresh:!resume,key:questKey(chapter.id,chapter.replay),replay:chapter.replay,onComplete:()=>chapter.markComplete()});
   maybeStartWorld();
+  if(resume&&!state.arriving)await stageTutorialResume();
   // Resuming directly on the cave map: restore Elena at her persisted phase (1 or 2) behind the cover (2026-12-04).
   if(!state.arriving&&gameState().mapId==='witch-cave'&&story.elenaResidentWanted?.()!==false&&typeof battle.activateResident==='function'){
    const phase=story.elenaRetryPhase?.()??1;
@@ -605,6 +625,7 @@ export function setupV03(api){
     // If the trip does not get there, open the record on its own map in a clean document rather than play it on the wrong one.
     const moved=await Promise.resolve(api.travel(meta.character,{resume:true})).then(value=>value===true,error=>{console.warn('[MoonForest 0.3] could not travel to the record\'s map',error);return false;});
     if(!moved||gameState().character!==meta.character){if(reloadInto(save.slot,'load',meta.character))return;}
+    await stageTutorialResume();
    }
   }finally{state.arriving=false;}
   state.busy=false;await opening.release();

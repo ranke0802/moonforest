@@ -107,14 +107,19 @@ test('0.3 settings do not show the 0.2 equipment picker; the bag is where gear i
  assert.ok(rules(V03).some(r=>r.selector===`${EDITION} #equipment-panel`&&/display:none/.test(r.body)));
 });
 
-// 2026-12-09 (user): title screen must never vertically scroll; all 6 entries fit one screen.
-test('title screen prevents vertical scroll and packs 6 entries in a 2-column grid on short screens',()=>{
+// 2026-12-11 (user): title screen must never vertically scroll and always stays ONE vertical column
+// (never 2 columns), scaling head/menu spacing fluidly so all 6 entries fit every aspect ratio.
+test('title screen prevents vertical scroll and keeps all 6 entries in 1 fluid column across heights',()=>{
  const innerRules=rules(V03).filter(r=>r.selector==='.v03-title-inner');
  assert.ok(innerRules.some(r=>r.media===''&&/box-sizing:border-box/.test(r.body)&&/overflow:hidden/.test(r.body)),'.v03-title-inner uses border-box and overflow:hidden');
  for(const r of innerRules)assert.doesNotMatch(r.body,/overflow-y\s*:\s*auto/i,'title must never enable vertical scroll');
- const shortMenu=rules(V03).filter(r=>r.media.includes('max-height:540px')&&r.selector==='.v03-menu');
- assert.ok(shortMenu.length>=1&&shortMenu.every(r=>/display:grid/.test(r.body)&&/grid-template-columns:repeat\(2,max-content\)/.test(r.body)),'short screens use 2-column grid for menu');
- assert.ok(rules(V03).some(r=>r.media.includes('max-height:540px')&&r.selector==='.v03-menu-continue'&&/grid-column:1\/-1/.test(r.body)),'continue entry spans full row');
+ const menuRules=rules(V03).filter(r=>r.selector==='.v03-menu');
+ assert.ok(menuRules.length>=2,'base and short-screen .v03-menu rules exist');
+ for(const r of menuRules){
+  assert.doesNotMatch(r.body,/display\s*:\s*grid|grid-template-columns/i,'title menu never switches to 2-column grid');
+ }
+ assert.ok(menuRules.some(r=>r.media.includes('max-height:540px')&&/flex-direction:column/.test(r.body)),'short screens keep single-column flex menu');
+ assert.ok(rules(V03).some(r=>r.media.includes('max-height:540px')&&r.selector==='.v03-menu-item'&&/min-height:clamp\(/.test(r.body)),'short screens scale item rhythm fluidly');
 });
 
 // 2026-12-09 (user S23): touch tip card sits higher (+14px, not +48px) so it clears the quest card below.

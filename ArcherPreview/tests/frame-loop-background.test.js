@@ -26,3 +26,15 @@ test('a paused or failed loop draws nothing in the background',()=>{
  r.loop.setPaused(false);r.loop.failed=true;r.tick(BACKGROUND_MS);assert.equal(r.frames.length,0,'failed');
  r.loop.setBackground(true,{timers:r.clock});assert.equal(r.timers.size,1,'a second call does not start a second timer');
 });
+
+test('unfocused visible PC window lets native RAF run without double draws and takes over only if RAF stalls',()=>{
+ const r=rig();r.loop.setPaused(false);
+ r.loop.setUnfocused(true,{timers:r.clock,stallMs:120});assert.equal(r.timers.size,1);
+ // Native RAF runs at 16ms: unfocused watchdog does not add extra draws.
+ for(const fn of [...r.loops])fn();
+ r.tick(16);assert.equal(r.frames.length,1,'active RAF frame is not doubled');
+ // RAF stalls past stallMs (e.g. another window took focus and browser paused RAF): watchdog drives the loop.
+ r.tick(130);assert.equal(r.frames.length,2,'watchdog resumes simulation once RAF stalls');
+ assert.equal(r.frames.at(-1),.1,'dt remains capped at 0.1 s');
+ r.loop.setUnfocused(false,{timers:r.clock});assert.equal(r.timers.size,0);
+});

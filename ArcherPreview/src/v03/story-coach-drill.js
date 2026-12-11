@@ -11,10 +11,14 @@ const DRILL = Object.freeze({
 });
 
 export function createCoachDrillController({
- api, doc, hud, log, scene, tips, coachState, hintSeconds, touch,
+ api, doc, hud, log, getLog, scene, tips, coachState, hintSeconds, touch,
  getStarted, getContent, heightAt, wolfRunSpeed, wolfGait, holdWolf, releaseWolf, feedWolf, t,
 }) {
- const lessonActive = () => getStarted() && log.quest()?.id === 'M00' && log.step()?.id === 'fight' && coachState.index < (getContent().COMBAT_HINTS?.length ?? 0);
+ const activeLog = typeof getLog === 'function' ? getLog : () => log;
+ const lessonActive = () => {
+  const current = activeLog();
+  return getStarted() && current?.quest()?.id === 'M00' && current?.step()?.id === 'fight' && coachState.index < (getContent().COMBAT_HINTS?.length ?? 0);
+ };
  const lessonWolf = () => lessonActive() ? getContent().COMBAT_HINTS[coachState.index]?.wolf ?? null : null;
 
  let finishLine = null;
@@ -235,7 +239,7 @@ export function createCoachDrillController({
  }
 
  function coach(dt = 0) {
-  const quest = log.quest(), step = log.step(), hints = getContent().COMBAT_HINTS ?? [];
+  const current = activeLog(), quest = current?.quest(), step = current?.step(), hints = getContent().COMBAT_HINTS ?? [];
   directWolf(dt); showLocks();
   if (scene.active) { hud.setHint(null); return; }
   if (quest?.id === 'M00' && step?.id === 'fight' && coachState.index >= hints.length) {

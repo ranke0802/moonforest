@@ -1,5 +1,18 @@
 # 0.3 변경 기록
 
+## 2026-12-11 10시 17분 · PC 비포커스 실행 유지 · 타이틀 1열 적응형 메뉴 · 튜토리얼 완료/중단 복구 · 마차 `..zzZZ` 연출 개선 (Neon)
+- **PC 다른 창 선택 시 멈춤 방지(`src/frame-loop.js`, `src/audio-liveness.js`, `src/main.js`)**:
+  - `FrameLoop`에 전용 인라인 Web Worker 하트비트(`BACKGROUND_MS = 33ms`, 테스트 주입 시 `timers.setTimeout` 폴백)와 비포커스 가시 창용 `setUnfocused` RAF 정체 폴백(`120ms` 초과 정체 시에만 자동 보완, 정상 RAF 시 중복 렌더 0)을 추가해, Chromium의 백그라운드 메인 스레드 `1Hz` 타이머 스로틀링 및 `blur` 시 RAF 정체를 우회.
+  - `main.js`에서 `document.hidden`이 `playsHidden()`을 무시하고 일시정지하던 누락 지점 4곳(맵 전환 완료 `finish`의 RAF 대기/일시정지·오디오 정지, `chapterResidents.update`, `authoredMonsterRuntime.paused`)과 `blur`/`focus` 연동을 보완하고, `audio-liveness.js`가 PC 비포커스 `no-frames` 구간에서도 사운드를 유지하도록 수정(모바일 발열/배터리 보호 및 `pagehide`/`freeze` 즉시 정지 유지).
+- **타이틀 메뉴 1열 고정 & 화면 비율 적응형 축소(`src/v03/v03.css`, `tests/v03-ux-readability.test.js`)**:
+  - `max-height:540px` 구간의 2열 그리드(`grid-template-columns:repeat(2,max-content)`)를 완전 제거하고, 모든 창 크기·화면 비율에서 6개 항목(`이어하기`~`끝내기`)이 항상 **1열 세로 정렬 + 세로 스크롤 없음**으로 수납되도록 로고·간격·항목 높이를 `dvh`/`vh` 기반 `clamp()`로 유동 축소(터치 기기 `pointer:coarse` `44px` 터치 규격 및 `12/13px` 가독성 하한 유지).
+- **튜토리얼 완료 후 재진입 버그 수정 & 중단 후 재개 복구(`src/v03/story-coach-drill.js`, `src/v03/story-driver-lift.js`, `src/v03/story.js`, `src/v03/boot.js`)**:
+  - R5 분해 시 `story-coach-drill.js`와 `story-driver-lift.js`가 `story.start()`에서 재할당되는 `log` 대신 초기 `M00/fight` 인스턴스를 값 복사해 붙잡던 클로저 버그를 `getLog: () => log`로 수정. 튜토리얼 완료 저장본(`M01`/`M10` 등)을 불러올 때 조작 잠금·`돌진을 회피` 코칭·쓰러진 마부가 다시 뜨는 문제를 근본 해결.
+  - 튜토리얼 도중(`M00/fight`) 중단 후 `이어하기`/`불러오기` 시 마차 주행 컷씬은 건너뛰고, 습격 직후 위치(`ambushGuardPose`)·말을 공격 중인 늑대(`gray-wolf` 소환 + `feedWolf`)·쓰러진 마부·전복 마차 상태에서 **이동 단계(`index 0`)부터** 재시작하도록 `stageTutorialResume()` 추가.
+- **오프닝 마차 `..zzZZ` 연출 개선(`src/v03/story.js`, `src/v03/play-hud.js`, `src/v03/v03.css`)**:
+  - 기존 2회 반복·우측 이동(`+16px`) 애니메이션을 제거하고, 주인공 얼굴 주변(`lift 0.16`)에서 **한 번만 길게(`2.55s`)** 수직 위로 가볍게 떠오르며 천천히 나타났다가 천천히 사라지는(`v03-puff-slow`, `ease-in-out`) 플로팅 텍스트로 변경.
+- **검증**: 신규 회귀 테스트(`frame-loop-background`, `v03-audio-liveness`, `v03-ux-readability`, `v03-shell`) 포함 전체 `npm run test:ci` **188개 CI 스위트(1,308 PASS / 0 FAIL)** + 0.3 빌드·스테이징 통과. (실기기·실브라우저 창 전환 체감 및 화면 검수는 배포본 확인 대상.)
+
 ## 2026-12-10 19시 07분 · Batch 3-B/C 대형 구조 정리 R6(전투 런타임 공통화) & R7(CI 테스트 매니페스트화·순환 의존성 감사) 완료 (Neon)
 - **R6 전투 런타임 공통화(`src/combat-runtime-core.js`, `src/boss-encounter.js`, `src/goblin-encounter.js`, `src/v03/chapter-enemy-encounter.js`, `src/wolf-v02-encounter.js`, `src/elena-encounter.js`)**:
   - 4계통 전투 인카운터(보스·곰/고블린·늑대·엘레나·챕터 몬스터)에 중복돼 있던 핵심 전투 프리미티브를 `combat-runtime-core.js`로 통합: 0할당 뼈쌍 피격 캡슐 재사용 샘플러(`sampleBoneCapsules`, 외부 push/pop 후 길이 자동 복원), 수직 보조 캡슐 갱신(`updateVerticalCapsule`), 정적 장애물 시야 캐시 프로브(`createSightProbe`·`hasLineOfSight`), 경계·전투 확정 타이머(`stepWatchConfirm`), 전방 내적·각도 기하(`computeFacingDot`·`xzDistance`·`angleDelta`). 기존 곰 스킨 접촉·늑대 R6 반경/접촉창·엘레나 마법·고블린 타점 100% 동치 보존.

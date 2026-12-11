@@ -225,15 +225,15 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
    clearTimeout(guideTimer);guideText=text;guideKeepsHow=keepHow;paintHint();
    guideTimer=setTimeout(()=>{guideTimer=0;guideText=null;guideKeepsHow=false;paintHint();},seconds*1000);
   },
-  // A word that drifts up from (x, y) in CSS pixels and fades (seconds), then hides.
-  puff(text,x,y,{seconds=1.5}={}){
+  // A word that drifts gently up from (x, y) in CSS pixels and fades (seconds), then hides.
+  puff(text,x,y,{seconds=1.5,slow=false}={}){
    if(!text||!Number.isFinite(x)||!Number.isFinite(y))return;
    const puff=puffs[puffTurn];puffTurn=(puffTurn+1)%puffs.length;
    clearTimeout(puff.timer);const el=puff.el;el.textContent=text;el.style.transform=`translate3d(${x}px,${y}px,0)`;
-   el.style.setProperty('--v03-puff-seconds',seconds+'s');el.hidden=false;el.classList.remove('is-on');void el.offsetWidth;el.classList.add('is-on');
-   puff.timer=setTimeout(()=>{puff.timer=0;el.hidden=true;el.classList.remove('is-on');},seconds*1000+50);
+   el.style.setProperty('--v03-puff-seconds',seconds+'s');el.classList.toggle('is-slow',slow===true);el.hidden=false;el.classList.remove('is-on');void el.offsetWidth;el.classList.add('is-on');
+   puff.timer=setTimeout(()=>{puff.timer=0;el.hidden=true;el.classList.remove('is-on','is-slow');},seconds*1000+50);
   },
-  clearPuffs(){for(const puff of puffs){clearTimeout(puff.timer);puff.timer=0;puff.el.hidden=true;puff.el.classList.remove('is-on');}},
+  clearPuffs(){for(const puff of puffs){clearTimeout(puff.timer);puff.timer=0;puff.el.hidden=true;puff.el.classList.remove('is-on','is-slow');}},
   setFocus(on){on=!!on;if(last.focus===on)return;last.focus=on;focus.classList.toggle('is-on',on);},
   // The bubble's line (null hides it). A new line pops in.
   // float: no balloon, the text drifts up over the head (2026-12-08, user: the dozing "z z Z").

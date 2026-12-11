@@ -327,6 +327,7 @@ const touchDevice=villageForceMobile||matchMedia('(pointer: coarse)').matches;
 // 0.3 on PC plays on while another window covers the browser (2026-12-08, user: the game and
 // its music stopped). Phones and tablets still pause when the app is put away (heat, battery).
 const playsHidden=()=>!!versionRoute.edition&&!touchDevice;
+let windowBlurred=typeof document.hasFocus==='function'?!document.hasFocus():false;
 const renderActivity=new RenderActivity(touchDevice);
 let gpuTier='unknown';
 // Touch devices and 0.3 desktops: hold the frame cap by trading shadow frequency,
@@ -1377,7 +1378,7 @@ function render(dt) {
   setFrameWorkContext(world.scene,frameWork);
   world.v03?.update(dt);
   world.riding?.updateAvailability();
-  if(world.chapterResidents&&!mapTransition?.busy)world.chapterResidents.update(dt,world.v03?.playing,world.v03?.story?.sceneActive||input?.suspended||document.hidden||!boss?.playerAlive);
+  if(world.chapterResidents&&!mapTransition?.busy)world.chapterResidents.update(dt,world.v03?.playing,world.v03?.story?.sceneActive||input?.suspended||(document.hidden&&!playsHidden())||!boss?.playerAlive);
   if(world.v03&&(shownGreatAttack||controller?.action?.greatAttack)&&(!world.v03.playing||world.v03.story?.sceneActive||world.v03.story?.dialogueOpen||world.v03.blocksGame))interruptGreatAttack();
   // 0.3 slow motion (short, story-driven): the rest of the frame runs scaled.
   dt*=world.v03?.timeScale??1;
@@ -2015,12 +2016,13 @@ try {
       assertFrameHealthy();
       loadingAsset=false;ready=true;audio.setEnvironment(character);if(!world.nextMapPrefetch?.quietActive)audio.play('portal_arrive');updateButtons();
       world.storyboardEvents?.emit('map-enter',{mapId:world.mapId});
-      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      await new Promise(resolve=>{let done=false;const end=()=>{if(done)return;done=true;clearTimeout(timer);resolve();};const timer=setTimeout(end,120);requestAnimationFrame(()=>requestAnimationFrame(end));});
       assertFrameHealthy();
       applyRenderQuality();loadDiagnostics.finish();mapResourceInspector.captureReady();
       const modalOpen=townServices?.open||characterMenu?.open||hudLayout?.isOpen()||minimapTravel?.isOpen()||uiTest?.isOpen()||motionSpeedControls.isOpen()||$('#help-dialog').open||$('#summon-dialog').open||$('#boss-pattern-dialog').open||$('#character-style-dialog').open||$('#diagnostic-detail-dialog').open;
-      frameLoop.setPaused(document.hidden||modalOpen||deathScreen.isOpen()||contextRecovery?.blocked===true);
-      audio.setSuspended(document.hidden||modalOpen||contextRecovery?.blocked===true);
+      const keepHidden=typeof playsHidden==='function'&&playsHidden(),hiddenPause=document.hidden&&!keepHidden,paused=hiddenPause||modalOpen||deathScreen.isOpen()||contextRecovery?.blocked===true;
+      frameLoop.setPaused(paused);frameLoop.setBackground?.(!paused&&document.hidden);frameLoop.setUnfocused?.(!paused&&!document.hidden&&keepHidden&&typeof windowBlurred==='boolean'&&windowBlurred);
+      audio.setSuspended(hiddenPause||modalOpen||contextRecovery?.blocked===true);
       world.villageStreaming.active=true;
       // 0.3: the arrival picture still covers the screen here, so the place's people, pets and camps are prepared on the
       // covered rule (8 ms slices, no frame waits). Until 2026-12-05 the cover was released when the map's own load
@@ -2071,10 +2073,10 @@ try {
   });
   const syncPlayback=()=>{
     if(mapDeparture?.departing||mapTransition?.busy)return;
-    const summonOpen=$('#summon-dialog').open,optionDialogOpen=summonOpen||hudLayout?.isOpen()||uiTest?.isOpen()||world.authoredInteractions?.isOpen()||motionSpeedControls.isOpen()||$('#help-dialog').open||$('#boss-pattern-dialog').open||$('#character-style-dialog').open||$('#diagnostic-detail-dialog').open||$('#software-renderer-notice')?.open,otherSettings=townServices?.open||characterMenuOpening||characterMenu?.open||hudLayout?.isOpen()||minimapTravel?.isOpen()||(optionDialogOpen&&!summonOpen),settingsOpen=summonOpen||otherSettings,hiddenPause=document.hidden&&!playsHidden(),paused=hiddenPause||settingsOpen||deathScreen.isOpen()||!!world.gameExited||frameLoop.failed===true||mapTransition?.failed===true||frameLoop.loadingFailed===true||contextRecovery?.blocked===true;
+    const summonOpen=$('#summon-dialog').open,optionDialogOpen=summonOpen||hudLayout?.isOpen()||uiTest?.isOpen()||world.authoredInteractions?.isOpen()||motionSpeedControls.isOpen()||$('#help-dialog').open||$('#boss-pattern-dialog').open||$('#character-style-dialog').open||$('#diagnostic-detail-dialog').open||$('#software-renderer-notice')?.open,otherSettings=townServices?.open||characterMenuOpening||characterMenu?.open||hudLayout?.isOpen()||minimapTravel?.isOpen()||(optionDialogOpen&&!summonOpen),settingsOpen=summonOpen||otherSettings,keepHidden=typeof playsHidden==='function'&&playsHidden(),hiddenPause=document.hidden&&!keepHidden,paused=hiddenPause||settingsOpen||deathScreen.isOpen()||!!world.gameExited||frameLoop.failed===true||mapTransition?.failed===true||frameLoop.loadingFailed===true||contextRecovery?.blocked===true;
     world.toolLease?.setPaused(paused);
     if(paused)world.firstPerson?.exit();
-    if(paused){input.reset();cancelAttackInput();world.hudRaster?.clear();boss?.combat?.passiveRecovery?.reset();}frameLoop.setPaused(paused);frameLoop.setBackground?.(!paused&&document.hidden);
+    if(paused){input.reset();cancelAttackInput();world.hudRaster?.clear();boss?.combat?.passiveRecovery?.reset();}frameLoop.setPaused(paused);frameLoop.setBackground?.(!paused&&document.hidden);frameLoop.setUnfocused?.(!paused&&!document.hidden&&keepHidden&&typeof windowBlurred==='boolean'&&windowBlurred);
     if(paused){if((!characterMenuOpening&&!characterMenu?.open)||frameLoop.failed)text('#live-fps',frameLoop.failed?'실행 오류':'일시정지');frameDiagnostics.suspend({preserveBossBaseline:summonOpen&&!otherSettings&&!document.hidden&&!deathScreen.isOpen()&&frameLoop.failed!==true});}
     audio.setSuspended(hiddenPause||optionDialogOpen||!!world.gameExited||frameLoop.failed===true||mapTransition?.failed===true||frameLoop.loadingFailed===true||contextRecovery?.blocked===true||!!(world.toolLease?.active&&!world.toolLease.audioEnabled));
     world.developmentCinema?.notifyReady();world.developmentEditor?.notifyReady?.();world.authoringNavigation?.notifyReady();world.developmentToolSettings?.refresh();
@@ -2092,12 +2094,13 @@ try {
   // preview frame; combat remains frozen during both settings dialogs.
   for(const selector of ['#motion-speed-dialog','#character-style-dialog'])for(const event of ['click','change','input'])$(selector).addEventListener(event,()=>{if(!mapDeparture?.departing&&!mapTransition?.busy)frameLoop.invalidate();});
   document.addEventListener('visibilitychange',()=>{syncPlayback();if(!document.hidden)frameLoop.restart();});
-  window.addEventListener('pagehide',()=>{combatTrail?.flush();staminaNoticeAnchor.reset();frameLoop.setPaused(true);frameDiagnostics.suspend();audio.setSuspended(true);});
+  window.addEventListener('pagehide',()=>{combatTrail?.flush();staminaNoticeAnchor.reset();frameLoop.setPaused(true);frameLoop.setBackground?.(false);frameLoop.setUnfocused?.(false);frameDiagnostics.suspend();audio.setSuspended(true);});
   // 0.3: sound only while the page paints (audio-liveness.js; iPhone kept playing after the app was closed).
   if(versionRoute.edition&&!world.audioLiveness){audio.enableLiveGuard();world.audioLiveness=createAudioLiveness({playsHidden,onStarve:()=>{audio.setStarved(true);suspendTextBlip();},onRevive:()=>audio.setStarved(false),onBeat:()=>audio.beat()});}
   const restorePlayback=()=>{syncPlayback();frameLoop.restart();frameDiagnostics.suspend({preserveBossBaseline:$('#summon-dialog').open&&!minimapTravel?.isOpen()&&!document.hidden&&!motionSpeedControls.isOpen()&&!$('#help-dialog').open&&!$('#boss-pattern-dialog').open&&!$('#character-style-dialog').open&&!$('#diagnostic-detail-dialog').open&&!deathScreen.isOpen()&&frameLoop.failed!==true});};
-  window.addEventListener('pageshow',restorePlayback);
-  window.addEventListener('focus',restorePlayback);
+  window.addEventListener('pageshow',()=>{windowBlurred=typeof document.hasFocus==='function'?!document.hasFocus():false;restorePlayback();});
+  window.addEventListener('focus',()=>{windowBlurred=false;restorePlayback();});
+  window.addEventListener('blur',()=>{windowBlurred=true;syncPlayback();});
   if(versionRoute.release==='moonforest-0.2'||world.gameplayV03){
     const notice=createContextRecoveryNotice(document,world.gameplayV03?{translate:t}:undefined);let inputWasSuspended=false;
     contextRecovery=createContextRecovery(engine,{
@@ -2333,7 +2336,7 @@ try {
       if(world.scene.isDisposed)throw new Error('맵을 다시 열어 주세요.');
       // Refilled on every call (before and after the battle each frame); the runtime reads it at once.
       const authoredMonsterState={ready:false,dead:false,paused:false};
-      const runtime=createAuthoredMonsterRuntime({world,battle:boss,active,getPlayer:()=>actor,getFocus:()=>world.v03?.questSpot??null,storage:journeyStorage,defaultDocument:defaults?.PLAINS_MONSTER_SPAWNS,defaultRevision:defaults?.PLAINS_MONSTER_SPAWNS_REVISION,getState:()=>{const s=authoredMonsterState;s.ready=ready&&!loadingAsset&&!mapTransition?.busy;s.dead=controller?.dead||boss.playerHp<=0;s.paused=document.hidden||!!document.querySelector('dialog[open]')||!!world.toolLease?.active||!!world.storyboardOpening?.blocksGame;return s;},onDefeat:(event,row)=>{if(row.rewardEnabled)townServices?.defeat(event);if(chapterQuests)chapterQuests.defeat(event,{rewardEnabled:row.rewardEnabled,dropAssetId:row.drop.assetId,dropEffectEnabled:row.drop.effectEnabled});else if(row.rewardEnabled)goldLoot.drop(event.kind,event.position);world.developmentStoryboardLive?.defeat(event);try{world.v03?.defeat(event);}catch(error){console.error('[MoonForest 0.3]',error);}},onError:error=>console.error('[몬스터 배치]',error)});
+      const runtime=createAuthoredMonsterRuntime({world,battle:boss,active,getPlayer:()=>actor,getFocus:()=>world.v03?.questSpot??null,storage:journeyStorage,defaultDocument:defaults?.PLAINS_MONSTER_SPAWNS,defaultRevision:defaults?.PLAINS_MONSTER_SPAWNS_REVISION,getState:()=>{const s=authoredMonsterState;s.ready=ready&&!loadingAsset&&!mapTransition?.busy;s.dead=controller?.dead||boss.playerHp<=0;s.paused=(document.hidden&&!playsHidden())||!!document.querySelector('dialog[open]')||!!world.toolLease?.active||!!world.storyboardOpening?.blocksGame;return s;},onDefeat:(event,row)=>{if(row.rewardEnabled)townServices?.defeat(event);if(chapterQuests)chapterQuests.defeat(event,{rewardEnabled:row.rewardEnabled,dropAssetId:row.drop.assetId,dropEffectEnabled:row.drop.effectEnabled});else if(row.rewardEnabled)goldLoot.drop(event.kind,event.position);world.developmentStoryboardLive?.defeat(event);try{world.v03?.defeat(event);}catch(error){console.error('[MoonForest 0.3]',error);}},onError:error=>console.error('[몬스터 배치]',error)});
       world.authoredMonsters=runtime;world.scene.onDisposeObservable.addOnce(()=>runtime.dispose());return runtime;
     }).catch(error=>{authoredMonsterTask=null;throw error;});world.authoredMonstersTask=authoredMonsterTask;return authoredMonsterTask.then(runtime=>{if(active)runtime.activate?.();return runtime;});
   };

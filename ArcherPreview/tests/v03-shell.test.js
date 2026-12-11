@@ -1048,3 +1048,62 @@ test('title keeps world population, extra sounds, score prefetch and camera orbi
  const alphaAfter=h.camera.alpha;for(let i=0;i<30;i++)h.shell.update(.016);
  assert.ok(h.camera.alpha>alphaAfter,'camera orbits once revealed');
 });
+
+test('completed tutorial never replays on reload; mid-tutorial reload restarts at post-ambush move step with feeding wolf',async t=>{
+ // Case 1: M00 already cleared (e.g. M10 Balten), standing on great-plains beside the wagon.
+ {
+  const local=memory(),session=memory();
+  const s=createSaveSession({local,session,edition:E});
+  s.commit({title:'발탄',titleKey:'M10',character:'warrior-plains'});
+  s.journey.setItem('v03-story-v1',JSON.stringify({v:2,id:'M10',quest:2,step:0,count:0,done:[]}));
+  s.request(1,'load');
+  const h=harness({local,session});t.after(()=>h.shell.dispose());
+  await settle();h.shell.update(.016);await settle();
+  for(let i=0;i<5;i++)h.shell.update(.016);
+  assert.equal(h.shell.screen,'play');
+  assert.equal(h.shell.story.log.quest().id,'M10');
+  assert.equal(h.shell.allows('attack'),true,'combat inputs stay unlocked after tutorial');
+  assert.equal(h.shell.allows('dodge'),true);
+  assert.equal(h.shell.allows('guard'),true);
+  assert.equal(h.document.documentElement.dataset.v03Lock,undefined,'no tutorial lock attribute');
+  assert.equal(h.shell.story.inspect().driver,'up','driver stays upright after tutorial');
+  assert.equal(h.log.some(x=>x.startsWith('summon:')),false,'no ambush wolf resummoned after tutorial');
+ }
+ // Case 2: Quit mid-tutorial (M00/fight) -> reload resumes right after wagon ambush at step 0 ('이동') with wolf feeding on horse.
+ {
+  const local=memory(),session=memory();
+  const s=createSaveSession({local,session,edition:E});
+  s.commit({title:'늑대와 마차',titleKey:'M00',character:'warrior-plains'});
+  s.journey.setItem('v03-story-v1',JSON.stringify({v:2,id:'M00',quest:0,step:0,count:0,done:[]}));
+  s.request(1,'load');
+  const h=harness({local,session});t.after(()=>h.shell.dispose());
+  await settle();h.shell.update(.016);await settle(20);
+  // First play frame builds the cast (driver) and places the feeding wolf; attach animator & visual overlay stubs so holdWolf() and layDriver() run in full.
+  h.shell.update(.016);
+  const driverVisual=h.shell.story.castVisual?.('driver');
+  if(driverVisual){driverVisual.overlay=fn=>{driverVisual._overlay=fn;};driverVisual.hold=()=>{};}
+  const wolf=h.battle.encounters[0];
+  if(wolf){wolf.animator={durations:{Pin_Throat_Bite_R5:1,Circle_Watch_R5:1},transition(){},update(){}};}
+  for(let i=0;i<5;i++)h.shell.update(.016);
+  assert.equal(h.shell.screen,'play');
+  assert.equal(h.shell.story.log.quest().id,'M00');
+  assert.equal(h.shell.story.log.step().id,'fight');
+  assert.equal(h.shell.story.sceneActive,false,'does not replay the wagon ride cutscene');
+  assert.equal(h.shell.story.inspect().hint,0,'restarts at move step (index 0)');
+  assert.equal(h.shell.allows('move'),true);
+  assert.equal(h.shell.allows('dodge'),false,'move step locks later actions');
+  assert.ok(h.log.includes(`summon:${AMBUSH.kind}:${AMBUSH.count}`),'ambush wolf is summoned behind resume cover');
+  assert.ok(h.log.some(x=>x.startsWith('resetStage:')&&x!=='resetStage:spawn'),'warrior is placed at post-ambush guard spot');
+  assert.equal(typeof h.battle.encounters[0]?.storyHold,'function','wolf is held feeding on the fallen horse');
+  assert.equal(h.shell.story.inspect().driver,'down','driver lies thrown beside the overturned wagon');
+ }
+});
+
+test('opening wagon ..zzZZ floats once slowly straight up with no sideways drift',()=>{
+ const css=readFileSync(new URL('../src/v03/v03.css',import.meta.url),'utf8');
+ const storySrc=readFileSync(new URL('../src/v03/story.js',import.meta.url),'utf8');
+ assert.match(storySrc,/SNORES=Object\.freeze\(\[SCENE\.sleepShot\+\.35\]\),SNORE_SECONDS=2\.55/);
+ assert.match(storySrc,/puffAtFace\(player,t\('scene\.snore0'\),\.16,SNORE_SECONDS,\{slow:true\}\)/);
+ assert.match(css,/\.v03-puff\.is-slow\.is-on\{animation:v03-puff-slow var\(--v03-puff-seconds,2\.6s\) ease-in-out both\}/);
+ assert.doesNotMatch(css,/@keyframes v03-puff-(?:up|slow)\{[^}]*\+\s*16px/,'no left-to-right drift');
+});

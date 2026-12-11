@@ -24,11 +24,12 @@ const PUSH_CLIP = 'Push_Wagon';
 const PUSH_AT = Object.freeze({grip: .35, lean: 1.9});
 
 export function createDriverLiftController({
- api, hud, log, scene, wagonRig, wagonFall, driverDown, ease,
+ api, hud, log, getLog, scene, wagonRig, wagonFall, driverDown, ease,
  openingWagon, heightAt, freeNear, getWagonModel, getDriverMember,
  isDisposed, isTalking, isDialogueOpen, setNearAndInteract,
  setPrompt, sayOver, clearBubble, emit,
 }) {
+ const activeLog = typeof getLog === 'function' ? getLog : () => log;
  const fallen = {
   ahead: {x: 0, z: 1}, state: 'up', time: 0, stir: 0, groan: 0,
   member: null, lie: null, flail: null, rise: null, contact: null,
@@ -279,7 +280,7 @@ export function createDriverLiftController({
  function driverMotion() {
   const driverMember = getDriverMember();
   if (!driverMember) return;
-  const quest = log.quest()?.id === 'M00', step = quest ? log.step()?.id : null, down = step === 'fight';
+  const current = activeLog(), quest = current?.quest()?.id === 'M00', step = quest ? current.step()?.id : null, down = step === 'fight';
   if (down && fallen.state === 'up') layDriver(driverMember, 'down');
   else if (!down && fallen.state === 'down') { fallen.state = 'rising'; fallen.time = 0; }
   if (step === 'wagon') driverThanks();

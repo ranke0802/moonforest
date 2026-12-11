@@ -47,7 +47,7 @@ html[data-v03-screen="opening"] #app>:not(#viewport):not(#loading):not(dialog){v
 .v03-title{display:grid;grid-template-columns:minmax(0,1fr);overflow:hidden}
 .v03-title-shade{position:absolute;inset:0;background:#000;opacity:1;transition:opacity 1.8s ease}
 .v03-title.scene-ready .v03-title-shade{opacity:1;background:linear-gradient(90deg,#000000e0 0%,#000000a8 32%,#00000070 62%,#00000062 100%),linear-gradient(0deg,#00000090 0%,#00000000 42%)}
-.v03-title-inner{position:relative;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;gap:clamp(16px,calc(4vh / var(--v03-ui,1)),40px);height:100%;overflow:hidden;padding:max(24px,env(safe-area-inset-top)) max(28px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(clamp(28px,calc(7vw / var(--v03-ui,1)),110px),env(safe-area-inset-left));opacity:0;transform:translateY(10px);transition:opacity 1.2s ease .2s,transform 1.2s ease .2s}
+.v03-title-inner{position:relative;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;gap:clamp(10px,calc(3.4dvh / var(--v03-ui,1)),40px);height:100%;overflow:hidden;padding:max(clamp(8px,calc(2.6dvh / var(--v03-ui,1)),24px),env(safe-area-inset-top)) max(28px,env(safe-area-inset-right)) max(clamp(8px,calc(2.6dvh / var(--v03-ui,1)),24px),env(safe-area-inset-bottom)) max(clamp(28px,calc(7vw / var(--v03-ui,1)),110px),env(safe-area-inset-left));opacity:0;transform:translateY(10px);transition:opacity 1.2s ease .2s,transform 1.2s ease .2s}
 .v03-title.is-shown.scene-ready .v03-title-inner{opacity:1;transform:none}
 /* Until its scene is fully drawn the title stays black, with a quiet note. */
 .v03-title:not(.scene-ready) .v03-title-inner{pointer-events:none}
@@ -82,13 +82,13 @@ html[data-v03-screen="opening"] #app>:not(#viewport):not(#loading):not(dialog){v
 .v03-veil-memory{margin:0 0 .55em;font-size:12px;letter-spacing:.2em;color:#ece0bc;opacity:0;pointer-events:none;transition:opacity 1.2s ease}
 .v03-veil.is-first .v03-veil-memory{opacity:.5}
 .v03-title.has-panel .v03-title-inner{opacity:.25;pointer-events:none}
-.v03-title-kicker{margin:0 0 6px;font-size:clamp(12px,1.6vmin,16px);letter-spacing:.42em;color:var(--v03-gold);opacity:.88}
-.v03-title-logo{margin:0;font-size:clamp(34px,8.2vmin,84px);font-weight:700;letter-spacing:.14em;line-height:1.05;color:#f4ead0;text-shadow:0 3px 16px #000c,0 1px 0 #0b0e0c}
-.v03-title-crest{display:flex;align-items:center;margin:8px 0 2px;color:var(--v03-gold);opacity:.85;pointer-events:none}
-.v03-title-crest svg{width:clamp(130px,calc(22vw / var(--v03-ui,1)),200px);height:auto;display:block}
-.v03-title-sub{margin:6px 0 0;font-size:clamp(12px,1.8vmin,17px);letter-spacing:.22em;opacity:.78}
-.v03-menu{display:flex;flex-direction:column;align-items:flex-start;gap:clamp(2px,calc(.8vh / var(--v03-ui,1)),8px)}
-.v03-menu-item{position:relative;min-height:44px;padding:6px 26px 6px 22px!important;font-size:clamp(16px,calc(2.9vmin / var(--v03-ui,1)),24px)!important;letter-spacing:.12em;text-align:left;text-shadow:0 1px 6px #000;opacity:.82;transition:opacity .18s ease,transform .18s ease,color .18s ease}
+.v03-title-kicker{margin:0 0 clamp(1px,calc(.6dvh / var(--v03-ui,1)),6px);font-size:clamp(12px,calc(1.6vmin / var(--v03-ui,1)),16px);letter-spacing:.42em;line-height:1.2;color:var(--v03-gold);opacity:.88}
+.v03-title-logo{margin:0;font-size:clamp(26px,calc(8.2vmin / var(--v03-ui,1)),84px);font-weight:700;letter-spacing:.14em;line-height:1.02;color:#f4ead0;text-shadow:0 3px 16px #000c,0 1px 0 #0b0e0c}
+.v03-title-crest{display:flex;align-items:center;margin:clamp(2px,calc(.9dvh / var(--v03-ui,1)),8px) 0 2px;color:var(--v03-gold);opacity:.85;pointer-events:none}
+.v03-title-crest svg{width:clamp(116px,calc(22vw / var(--v03-ui,1)),200px);height:auto;display:block}
+.v03-title-sub{margin:clamp(1px,calc(.7dvh / var(--v03-ui,1)),6px) 0 0;font-size:clamp(12px,calc(1.8vmin / var(--v03-ui,1)),17px);letter-spacing:.22em;line-height:1.2;opacity:.78}
+.v03-menu{display:flex;flex-direction:column;align-items:flex-start;gap:clamp(0px,calc(.8dvh / var(--v03-ui,1)),8px)}
+.v03-menu-item{position:relative;min-height:clamp(30px,calc(6.2dvh / var(--v03-ui,1)),44px);padding:clamp(2px,calc(.8dvh / var(--v03-ui,1)),6px) 26px clamp(2px,calc(.8dvh / var(--v03-ui,1)),6px) 22px!important;font-size:clamp(14px,calc(2.9vmin / var(--v03-ui,1)),24px)!important;line-height:1.22;letter-spacing:.12em;text-align:left;text-shadow:0 1px 6px #000;opacity:.82;transition:opacity .18s ease,transform .18s ease,color .18s ease}
 /* The marker is a ▶ drawn with borders (2026-11-20, user: not a hyphen), sized by the entry's own text and centred on it. */
 .v03-menu-item::before{content:"";position:absolute;left:1px;top:50%;width:0;height:0;margin-top:-.34em;border-style:solid;border-width:.34em 0 .34em .56em;border-color:transparent transparent transparent var(--v03-gold);opacity:0;transform:translateX(-6px);transition:opacity .18s ease,transform .18s ease}
 .v03-menu-item:hover:not(:disabled),.v03-title.is-keyed .v03-menu-item:focus,.v03-menu-item:focus-visible{opacity:1;color:#fff4d6;transform:translateX(6px)}
@@ -490,38 +490,25 @@ html[data-v03-vital] #app #gold-balance:before{content:'';display:inline-block;w
 .mf-weapon-condition[data-broken]::after{content:'!';font-weight:800}
 .mf-weapon-condition[hidden],html:not([data-v03-screen=play]) .mf-weapon-condition{display:none}
 
-/* ----- Title on short landscape screens (2026-12-09, user): never scroll;
-   show all 6 entries (continue + 5 actions) on one screen while preserving
-   the 44 px touch target height. Continue spans the top row; the remaining 5
-   sit in a compact 2-column grid beneath the logo, clear of the 3D scene. ----- */
+/* ----- Title on short screens (2026-12-11, user): always keep ONE vertical column;
+   never wrap into 2 columns and never scroll. Shrink logo, gaps and item rhythm
+   proportionally with viewport height so all 6 entries fit every aspect ratio. ----- */
 .v03-foot-credits{min-height:44px;display:inline-flex;align-items:center;padding:0 4px!important}
-@media (max-height:680px) and (min-height:541px){
- .v03-title-inner{gap:clamp(10px,calc(2.2vh / var(--v03-ui,1)),20px);padding-top:max(14px,env(safe-area-inset-top));padding-bottom:max(14px,env(safe-area-inset-bottom))}
- .v03-menu{gap:2px}
- .v03-title-foot{left:auto;right:max(22px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom))}
+@media (max-height:680px){
+ .v03-title-inner{gap:clamp(6px,calc(2vh / var(--v03-ui,1)),18px);padding-top:max(clamp(6px,calc(1.8vh / var(--v03-ui,1)),14px),env(safe-area-inset-top));padding-bottom:max(clamp(6px,calc(1.8vh / var(--v03-ui,1)),14px),env(safe-area-inset-bottom))}
+ .v03-menu{gap:clamp(0px,calc(.4vh / var(--v03-ui,1)),4px)}
+ .v03-title-foot{left:auto;right:max(18px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom))}
 }
-@media (max-height:540px) and (min-width:480px){
- .v03-title-inner{justify-content:center;gap:clamp(6px,calc(1.8vh / var(--v03-ui,1)),12px);overflow:hidden;padding-top:max(10px,env(safe-area-inset-top));padding-bottom:max(10px,env(safe-area-inset-bottom))}
- .v03-title-kicker{margin-bottom:2px;line-height:1.2}
- .v03-title-logo{font-size:clamp(28px,7.6vmin,46px);line-height:1.02}
- .v03-title-crest{margin:4px 0 2px}
- .v03-title-crest svg{width:clamp(120px,calc(18vw / var(--v03-ui,1)),170px)}
- .v03-title-sub{margin-top:2px;line-height:1.2}
- .v03-menu{display:grid;grid-template-columns:repeat(2,max-content);column-gap:clamp(14px,calc(3vw / var(--v03-ui,1)),28px);row-gap:0;align-items:center;justify-items:start}
- .v03-menu-continue{grid-column:1/-1}
- .v03-menu-item{min-height:44px;padding:3px 16px 3px 20px!important;font-size:clamp(15px,calc(3.6vmin / var(--v03-ui,1)),20px)!important}
- .v03-title-foot{left:auto;right:max(18px,env(safe-area-inset-right));bottom:max(6px,env(safe-area-inset-bottom))}
-}
-@media (max-height:540px) and (max-width:479px){
- .v03-title-inner{justify-content:center;gap:6px;overflow:hidden;padding-top:max(8px,env(safe-area-inset-top));padding-bottom:max(8px,env(safe-area-inset-bottom))}
+@media (max-height:540px){
+ .v03-title-inner{justify-content:center;gap:clamp(4px,calc(1.4vh / var(--v03-ui,1)),10px);overflow:hidden;padding-top:max(6px,env(safe-area-inset-top));padding-bottom:max(6px,env(safe-area-inset-bottom))}
  .v03-title-kicker{margin-bottom:1px;line-height:1.15}
- .v03-title-logo{font-size:clamp(26px,7.2vmin,38px);line-height:1.02}
- .v03-title-crest{margin:3px 0 1px}
- .v03-title-sub{margin-top:2px;line-height:1.15}
- .v03-menu{display:grid;grid-template-columns:repeat(2,max-content);column-gap:12px;row-gap:0;align-items:center;justify-items:start}
- .v03-menu-continue{grid-column:1/-1}
- .v03-menu-item{min-height:44px;padding:2px 12px 2px 18px!important;font-size:clamp(14px,calc(3.6vmin / var(--v03-ui,1)),18px)!important}
- .v03-title-foot{left:auto;right:max(12px,env(safe-area-inset-right));bottom:max(4px,env(safe-area-inset-bottom))}
+ .v03-title-logo{font-size:clamp(24px,calc(6.6vh / var(--v03-ui,1)),40px);line-height:1}
+ .v03-title-crest{margin:2px 0 1px}
+ .v03-title-crest svg{width:clamp(108px,calc(16vw / var(--v03-ui,1)),156px)}
+ .v03-title-sub{margin-top:1px;line-height:1.15}
+ .v03-menu{display:flex;flex-direction:column;align-items:flex-start;gap:clamp(0px,calc(.3vh / var(--v03-ui,1)),3px)}
+ .v03-menu-item{min-height:clamp(28px,calc(7.4vh / var(--v03-ui,1)),38px);padding:2px 20px 2px 20px!important;font-size:clamp(14px,calc(3.4vh / var(--v03-ui,1)),19px)!important;line-height:1.18}
+ .v03-title-foot{left:auto;right:max(14px,env(safe-area-inset-right));bottom:max(4px,env(safe-area-inset-bottom))}
 }
 
 /* ----- While a conversation is open the play HUD steps back: only the
@@ -804,10 +791,12 @@ html[lang=ko] .v03-bubble-body{word-break:keep-all}
 /* Floating text over a head (the dozing "..zzZZ", 2026-12-08): no balloon or tail; it drifts up and fades (opacity/transform only). */
 .v03-bubble.is-float .v03-bubble-body{background:none;border:0;box-shadow:none;padding:0;font-style:italic;font-weight:700;letter-spacing:.06em;color:#f4ecd2;text-shadow:0 1px 0 #101a14,0 0 6px rgba(16,26,20,.9);animation:v03-float-up 1.05s ease-out both}
 .v03-bubble.is-float .v03-bubble-body::after{display:none}
-/* A puff (the dozing "..zzZZ" at his face, play-hud puff(); 2026-12-08): small, drifts up and to the side, fades. */
+/* A puff (the dozing "..zzZZ" at his face, play-hud puff(); 2026-12-11, user): gently floats straight up near the face, fading in and out slowly with no sideways drift. */
 .v03-puff{position:absolute;left:0;top:0;pointer-events:none;white-space:nowrap;font-size:clamp(13px,2.1vmin,18px);font-style:italic;font-weight:700;letter-spacing:.06em;color:#f4ecd2;text-shadow:0 1px 0 #101a14,0 0 6px rgba(16,26,20,.9)}
 .v03-puff.is-on{animation:v03-puff-up var(--v03-puff-seconds,1.5s) ease-out both}
-@keyframes v03-puff-up{from{opacity:0;translate:-50% -50%;scale:.8}18%{opacity:1}70%{opacity:1}to{opacity:0;translate:calc(-50% + 16px) calc(-50% - 52px);scale:1.15}}
+.v03-puff.is-slow.is-on{animation:v03-puff-slow var(--v03-puff-seconds,2.6s) ease-in-out both}
+@keyframes v03-puff-up{from{opacity:0;translate:-50% -50%;scale:.88}20%{opacity:1}72%{opacity:1}to{opacity:0;translate:-50% calc(-50% - 34px);scale:1.06}}
+@keyframes v03-puff-slow{0%{opacity:0;translate:-50% -50%;scale:.94}32%{opacity:.95}68%{opacity:.95}100%{opacity:0;translate:-50% calc(-50% - 26px);scale:1.03}}
 @keyframes v03-float-up{from{opacity:0;transform:translate(-6px,6px) scale(.9)}25%{opacity:1}to{opacity:0;transform:translate(10px,-22px) scale(1.08)}}
 
 /* Map loading: the place and a tip over the art (loading-lore.js). Small blocks; only their opacity and transform move. */

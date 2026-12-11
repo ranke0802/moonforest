@@ -122,5 +122,8 @@ test('a PC page covered by another window keeps its sound; phones still starve w
  s.idle(WATCH_MS);s.idle(STARVE_MS);assert.equal(s.live.starved,false,'no frames while covered is not a starve');
  assert.equal(s.log.filter(x=>x==='beat').length,3,'the watchdog beats instead');
  pc=false;s.idle(WATCH_MS);assert.equal(s.log.at(-1),'starve:hidden','a page that may not play hidden still starves');
+ const pcBlur=stage({playsHidden:()=>true});pcBlur.paint();
+ pcBlur.idle(STARVE_MS+WATCH_MS);assert.equal(pcBlur.live.starved,false,'unfocused PC window with stalled RAF keeps sound alive');
+ assert.equal(pcBlur.log.filter(x=>x==='beat').length,2,'watchdog beats for unfocused PC window');
  const phone=stage();phone.paint();phone.doc.hidden=true;phone.listeners.get('doc:visibilitychange')();assert.equal(phone.log.at(-1),'starve:hidden');
 });
