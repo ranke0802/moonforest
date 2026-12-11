@@ -120,6 +120,9 @@ test('title screen prevents vertical scroll and keeps all 6 entries in 1 fluid c
  }
  assert.ok(menuRules.some(r=>r.media.includes('max-height:540px')&&/flex-direction:column/.test(r.body)),'short screens keep single-column flex menu');
  assert.ok(rules(V03).some(r=>r.media.includes('max-height:540px')&&r.selector==='.v03-menu-item'&&/min-height:clamp\(/.test(r.body)),'short screens scale item rhythm fluidly');
+ // Title-to-menu separation must stay visibly larger than item-to-item spacing.
+ const shortInner=innerRules.find(r=>r.media.includes('max-height:540px'));
+ assert.ok(shortInner&&/gap:clamp\(18px/.test(shortInner.body),'title head keeps generous separation above the menu on short screens');
 });
 
 // 2026-12-09 (user S23): touch tip card sits higher (+14px, not +48px) so it clears the quest card below.
