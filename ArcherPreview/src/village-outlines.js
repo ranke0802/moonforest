@@ -169,13 +169,29 @@ export class VillageOutlines {
       if(!preparedSources.has(source)||(tinted&&!preparedSources.get(source))){this.sourceFor(source,tinted);preparedSources.set(source,tinted);}
       mesh.instancedBuffers.villageInk=new Vector2(0,0);
       if(this.tintedSources.has(source))mesh.instancedBuffers.villageInkTint=tier?Color3.FromHexString(lootRarity(tier).color):new Color3(.065,.052,.044);
-      this.entries.push({record,mesh,coverage:0,inkWidth:tier?.028:villageInkWidth(record.placement.kind)});
+      this.entries.push({record,mesh,coverage:0,tinted:Boolean(tier),inkWidth:tier?.028:villageInkWidth(record.placement.kind)});
     }
     this.next=0;
   }
+  isMonochromeSkipped(){return this.world.scene?.metadata?.v03Remaster?.bgOutlines===false;}
+  clearMonochrome(){
+    for(const entry of [...this.selected]){
+      if(entry.rubbleInk||entry.tinted)continue;
+      entry.mesh.instancedBuffers?.villageInk?.set(0,0);
+      this.selected.delete(entry);
+      this.selectedMeshes.delete(entry.mesh);
+    }
+    this.stats.outlineInstances=this.selected.size;
+  }
   async prepare(sources=this.sources,{cancelled=()=>false,tinted=false,signal,preparation}={}){
+    const skipMono=this.world?.scene?.metadata?.v03Remaster?.bgOutlines===false;
     const groups=new Map();
-    for(const source of sources){const material=this.materialFor(source,tinted||this.tintedSources.has(source));if(!groups.has(material))groups.set(material,[]);groups.get(material).push(source);}
+    for(const source of sources){
+      const isTinted=tinted||this.tintedSources.has(source);
+      if(skipMono&&!isTinted)continue;
+      const material=this.materialFor(source,isTinted);
+      if(!groups.has(material))groups.set(material,[]);groups.get(material).push(source);
+    }
     const stopped=()=>this.world.scene.isDisposed||cancelled();
     for(const [material,items]of groups){if(stopped())break;await prepareMapMaterials(items,{material,cancelled:stopped,signal,preparation});}
   }
@@ -220,6 +236,7 @@ export class VillageOutlines {
     const scene=this.world.scene,engine=scene.getEngine();
     if(this.suspended||this.drawing||scene._isInIntermediateRendering()||this.drawn.get(mesh)!==scene.getRenderId())return;
     const rubble=this.rubbleMeshes.get(mesh);
+    if(this.isMonochromeSkipped()&&!rubble&&!this.tintedSources.has(mesh))return;
     // Consume the proof for this submesh; another submesh needs its own draw.
     this.drawn.delete(mesh);
     const scratch=this.batchScratch??=createOutlineBatchScratch();
@@ -270,18 +287,24 @@ export class VillageOutlines {
   }
   update(now){
     if(this.suspended)return;
+    const skipMono=this.isMonochromeSkipped();
+    if(skipMono&&!this.tintedMaterial&&this.rubbleMeshes.size===0){
+      if(this.selected.size){this.clearMonochrome();this.stats.outlineTriangles=0;}
+      return;
+    }
     const {fogStart,fogEnd}=this.world.scene;
     const fogChanged=this.fogRange.x!==fogStart||this.fogRange.y!==fogEnd;
     if(fogChanged)this.fogRange.set(fogStart,fogEnd);
-    this.updateMaterial(this.material,fogChanged);
+    if(!skipMono)this.updateMaterial(this.material,fogChanged);
     if(this.rubbleMaterial)this.updateMaterial(this.rubbleMaterial,fogChanged);
     if(this.tintedMaterial)this.updateMaterial(this.tintedMaterial,fogChanged);
-    if(this.vertexColorMaterial)this.updateMaterial(this.vertexColorMaterial,fogChanged);
+    if(!skipMono&&this.vertexColorMaterial)this.updateMaterial(this.vertexColorMaterial,fogChanged);
     if(this.tintedVertexColorMaterial)this.updateMaterial(this.tintedVertexColorMaterial,fogChanged);
     if(now>=this.next){
       this.next=now+150;const camera=this.world.camera,projection=sceneryProjection(camera),planes=projection.planes;
       const ranked=this.rankedScratch;ranked.length=0;
       for(const entry of this.entries){
+        if(skipMono&&!entry.rubbleInk&&!entry.tinted)continue;
         const {record,mesh}=entry;
         if(record.fogVisible===false||!record.root.isEnabled()||!mesh.isInFrustum(planes))continue;
         entry.coverage=projectedSceneryCoverage(projection,mesh.getBoundingInfo().boundingSphere);

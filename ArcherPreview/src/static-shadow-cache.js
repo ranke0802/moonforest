@@ -28,6 +28,7 @@ export const staticShadowCacheDefault=({touch=false,v03=false}={})=>touch===true
 export function staticShadowCacheAllowed(engine,device={}){
   const forced=new URLSearchParams(globalThis.location?.search??'').get('shadowcache');
   if(forced==='0')return false;
+  if(device?.ios===true&&forced!=='1')return false;
   if(STATIC_SHADOW_CACHE_OPT_IN&&forced!=='1'&&!staticShadowCacheDefault(device))return false;
   return !engine.isWebGPU&&engine.webGLVersion>=2&&!!engine._features?.supportDepthStencilTexture;
 }
@@ -93,7 +94,8 @@ export function releaseCachedRenderLists(target){
 
 export function installStaticShadowCache(lighting,{decorate}={}){
   const scene=lighting.scene,engine=scene.getEngine(),main=lighting.shadows,mainMap=main.getShadowMap();
-  if(!staticShadowCacheAllowed(engine,{touch:lighting.touchDevice===true,v03:lighting.gameplayV03===true})||main.filter!==ShadowGenerator.FILTER_PCF)return null;
+  const nav=globalThis.navigator,ios=!!nav&&(/iPad|iPhone|iPod/.test(nav.userAgent??'')||(nav.platform==='MacIntel'&&nav.maxTouchPoints>1));
+  if(!staticShadowCacheAllowed(engine,{touch:lighting.touchDevice===true,v03:lighting.gameplayV03===true,ios})||main.filter!==ShadowGenerator.FILTER_PCF)return null;
   const light=lighting.key,size=mainMap.getSize().width,key={};
   // A camera key keeps the light's own (null) slot pointing at the live map;
   // dropping the entry afterwards keeps Babylon from rendering it by itself.

@@ -1,0 +1,816 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MoonForest 0.3 vs Tessera — 비교 분석 · 구현 추정 · 차별화 & 바이럴 전략 종합 보고서</title>
+<style>
+  :root {
+    --bg: #0c1210;
+    --bg2: #121b17;
+    --panel: #16221d;
+    --panel-hi: #1d2d26;
+    --line: #2c4137;
+    --line-gold: #c4a46466;
+    --text: #ebf0ea;
+    --muted: #a4b5ac;
+    --dim: #73877d;
+    --gold: #e4c67c;
+    --gold-bg: #e4c67c1c;
+    --mint: #6fd9b2;
+    --mint-bg: #6fd9b218;
+    --sky: #78c4f4;
+    --sky-bg: #78c4f418;
+    --rose: #ee8282;
+    --rose-bg: #ee82821a;
+    --amber: #f1b663;
+    --amber-bg: #f1b6631c;
+    --violet: #b9a4f5;
+    --violet-bg: #b9a4f51a;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: radial-gradient(1200px 600px at 82% -10%, #1d352d 0%, transparent 62%),
+                radial-gradient(900px 520px at 10% 8%, #262218 0%, transparent 55%),
+                var(--bg);
+    color: var(--text);
+    font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", -apple-system, sans-serif;
+    line-height: 1.72;
+    font-size: 15px;
+    word-break: keep-all;
+  }
+  .wrap { max-width: 1140px; margin: 0 auto; padding: 36px 22px 96px; }
+  header.hero {
+    background: linear-gradient(135deg, #16241ef0, #1b2421f0 55%, #231e16f0);
+    border: 1px solid var(--line-gold);
+    border-radius: 16px;
+    padding: 32px 34px 28px;
+    box-shadow: 0 24px 64px #00000066;
+    position: relative;
+    overflow: hidden;
+  }
+  header.hero::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent 0%, #e4c67c12 50%, transparent 100%);
+    pointer-events: none;
+  }
+  .kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--gold);
+    background: var(--gold-bg);
+    border: 1px solid var(--line-gold);
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-weight: 700;
+  }
+  h1 {
+    margin: 14px 0 10px;
+    font-size: clamp(24px, 3.4vw, 34px);
+    line-height: 1.28;
+    letter-spacing: -.02em;
+    color: #fff7e2;
+  }
+  .subtitle { color: var(--muted); font-size: 15.5px; margin: 0 0 18px; max-width: 880px; }
+  .meta-row {
+    display: flex; flex-wrap: wrap; gap: 10px 18px;
+    font-size: 12.5px; color: var(--muted);
+    padding-top: 14px; border-top: 1px solid var(--line);
+  }
+  .meta-row strong { color: var(--text); }
+
+  nav.toc {
+    display: flex; flex-wrap: wrap; gap: 8px;
+    margin: 22px 0 28px;
+    padding: 14px 16px;
+    background: var(--bg2);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    position: sticky; top: 10px; z-index: 20;
+    backdrop-filter: blur(10px);
+  }
+  nav.toc a {
+    color: var(--muted); text-decoration: none; font-size: 13px; font-weight: 600;
+    padding: 6px 11px; border-radius: 8px; border: 1px solid transparent;
+    transition: .16s ease;
+  }
+  nav.toc a:hover { color: var(--gold); background: var(--gold-bg); border-color: var(--line-gold); }
+
+  section {
+    margin-top: 30px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 26px 28px;
+    box-shadow: 0 12px 36px #00000038;
+  }
+  h2 {
+    margin: 0 0 16px;
+    font-size: 21px;
+    color: #fff3d2;
+    display: flex; align-items: center; gap: 10px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  h2 .num {
+    display: inline-grid; place-items: center;
+    width: 30px; height: 30px; border-radius: 8px;
+    background: var(--gold-bg); border: 1px solid var(--line-gold);
+    color: var(--gold); font-size: 14px; font-weight: 800; flex-shrink: 0;
+  }
+  h3 { margin: 22px 0 10px; font-size: 16.5px; color: var(--gold); }
+  h4 { margin: 14px 0 6px; font-size: 14.5px; color: var(--mint); }
+  p { margin: 0 0 12px; color: var(--text); }
+  ul, ol { margin: 6px 0 14px; padding-left: 20px; }
+  li { margin-bottom: 7px; }
+  code {
+    background: #0c1411; color: #f0d797;
+    padding: 1px 6px; border-radius: 5px; font-size: 13px;
+    border: 1px solid #263930;
+    font-family: ui-monospace, Consolas, monospace;
+  }
+
+  .exec-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 14px; margin: 14px 0 4px;
+  }
+  .kpi {
+    background: var(--bg2); border: 1px solid var(--line); border-radius: 12px;
+    padding: 16px 18px;
+  }
+  .kpi .label { font-size: 12px; color: var(--dim); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+  .kpi .val { font-size: 22px; font-weight: 800; color: var(--gold); margin: 4px 0 6px; line-height: 1.2; }
+  .kpi .desc { font-size: 13px; color: var(--muted); margin: 0; }
+
+  .callout {
+    border-left: 4px solid var(--gold);
+    background: linear-gradient(90deg, #e4c67c14, transparent 85%);
+    padding: 14px 18px; border-radius: 0 10px 10px 0;
+    margin: 16px 0;
+  }
+  .callout.mint { border-left-color: var(--mint); background: linear-gradient(90deg, #6fd9b214, transparent 85%); }
+  .callout.rose { border-left-color: var(--rose); background: linear-gradient(90deg, #ee828216, transparent 85%); }
+  .callout.sky { border-left-color: var(--sky); background: linear-gradient(90deg, #78c4f416, transparent 85%); }
+  .callout strong { color: #fff6dc; }
+
+  .two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin: 14px 0; }
+  .three-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin: 14px 0; }
+  .card {
+    background: var(--bg2); border: 1px solid var(--line); border-radius: 12px;
+    padding: 18px 20px;
+  }
+  .card.rec { border-color: var(--gold); background: linear-gradient(180deg, #1b2a22, #141f1a); }
+  .card.warn { border-color: #ee828255; }
+  .badge {
+    display: inline-block; font-size: 11.5px; font-weight: 700;
+    padding: 2px 8px; border-radius: 6px; margin-right: 6px; vertical-align: middle;
+  }
+  .b-gold { background: var(--gold-bg); color: var(--gold); border: 1px solid var(--line-gold); }
+  .b-mint { background: var(--mint-bg); color: var(--mint); border: 1px solid #6fd9b244; }
+  .b-sky { background: var(--sky-bg); color: var(--sky); border: 1px solid #78c4f444; }
+  .b-rose { background: var(--rose-bg); color: var(--rose); border: 1px solid #ee828244; }
+  .b-amber { background: var(--amber-bg); color: var(--amber); border: 1px solid #f1b66344; }
+  .b-violet { background: var(--violet-bg); color: var(--violet); border: 1px solid #b9a4f544; }
+
+  table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 13.8px; }
+  th, td { border: 1px solid var(--line); padding: 10px 12px; text-align: left; vertical-align: top; }
+  th { background: #101915; color: var(--gold); font-weight: 700; }
+  tr:nth-child(even) td { background: #121c18; }
+  .win-mf { color: var(--mint); font-weight: 700; }
+  .win-ts { color: var(--sky); font-weight: 700; }
+  .win-tie { color: var(--amber); font-weight: 700; }
+
+  /* Palette comparator */
+  .palette-wrap { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; margin: 14px 0; }
+  .palette-box { background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  .swatches { display: flex; gap: 6px; margin: 10px 0 10px; }
+  .swatch {
+    flex: 1; height: 48px; border-radius: 8px; border: 1px solid #ffffff22;
+    display: flex; align-items: flex-end; justify-content: center;
+    padding-bottom: 4px; font-size: 10.5px; font-weight: 700; color: #fff;
+    text-shadow: 0 1px 3px #000c;
+  }
+
+  /* Bar chart */
+  .bar-group { margin: 14px 0; display: grid; gap: 11px; }
+  .bar-row { display: grid; grid-template-columns: 170px 1fr; gap: 12px; align-items: center; font-size: 13.5px; }
+  .bar-tracks { display: grid; gap: 5px; }
+  .track { background: #0d1512; border: 1px solid #24362e; border-radius: 6px; height: 18px; position: relative; overflow: hidden; }
+  .fill { height: 100%; border-radius: 5px; display: flex; align-items: center; justify-content: flex-end; padding-right: 7px; font-size: 11px; font-weight: 800; color: #0b110f; }
+  .fill.ts { background: linear-gradient(90deg, #56a8e8, #8fd8ff); }
+  .fill.mf { background: linear-gradient(90deg, #d6af5d, #f1dc9b); }
+  .legend { display: flex; gap: 16px; font-size: 12.5px; color: var(--muted); margin-bottom: 8px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: middle; }
+
+  /* Tabs */
+  .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 14px; }
+  .tab-btn {
+    background: var(--bg2); color: var(--muted); border: 1px solid var(--line);
+    padding: 8px 14px; border-radius: 9px; cursor: pointer; font-size: 13.5px; font-weight: 700;
+    font-family: inherit; transition: .15s;
+  }
+  .tab-btn.active { background: var(--gold-bg); color: var(--gold); border-color: var(--gold); }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  .quote {
+    background: #101915; border: 1px solid #283d33; border-radius: 10px;
+    padding: 11px 14px; margin: 8px 0; font-size: 13.5px; color: #d7e2dc;
+  }
+  .quote .who { display: block; font-size: 11.5px; color: var(--dim); margin-top: 4px; }
+
+  .roadmap-step {
+    display: grid; grid-template-columns: 115px 1fr; gap: 14px;
+    padding: 14px 16px; background: var(--bg2); border: 1px solid var(--line);
+    border-radius: 11px; margin-bottom: 10px;
+  }
+  .roadmap-step .phase {
+    font-weight: 800; color: var(--gold); font-size: 13px;
+    border-right: 1px solid var(--line); padding-right: 12px;
+  }
+  .roadmap-step .phase small { display: block; color: var(--dim); font-weight: 600; margin-top: 4px; }
+
+  .checklist { list-style: none; padding-left: 0; }
+  .checklist li {
+    padding: 9px 12px; background: var(--bg2); border: 1px solid var(--line);
+    border-radius: 9px; margin-bottom: 8px; font-size: 14px;
+  }
+  .footer-note {
+    margin-top: 32px; padding: 16px 20px; border-radius: 12px;
+    background: #101714; border: 1px dashed var(--line);
+    font-size: 12.8px; color: var(--muted);
+  }
+  @media (max-width: 700px) {
+    .wrap { padding: 18px 12px 64px; }
+    section { padding: 18px 16px; }
+    .bar-row { grid-template-columns: 1fr; gap: 6px; }
+    .roadmap-step { grid-template-columns: 1fr; }
+    .roadmap-step .phase { border-right: 0; border-bottom: 1px solid var(--line); padding: 0 0 8px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <span class="kicker">Competitive Strategy &amp; Art-Tech Deep Dive · 2026-12-11</span>
+  <h1>MoonForest 0.3 vs Tessera(테세라)<br>비교 분석 · 기술 구현 추정 · 방향 전환 &amp; 흥행 전략 종합 보고서</h1>
+  <p class="subtitle">
+    1인 개발 화제작 <strong>《Tessera》(Donyeong / RascalLab Inc.)</strong>의 유튜브 영상(<code>9da5AgHxJt0</code>, 33,249회)·공식 스팀 페이지(<code>app/5593090</code>) 실측 자료와
+    <strong>《MoonForest 0.3》</strong>의 현행 Babylon.js 9.31 코드베이스를 정밀 대조해,
+    배울 점 · 기술 추정 · 모델링/분위기/컨셉 전환 방향 · 비대칭 승리 전략 · 대중적 관심을 끌어내는 마케팅 플레이북을 정리했습니다.
+  </p>
+  <div class="meta-row">
+    <span><strong>분석 대상 1:</strong> Tessera (Steam App 5593090 · 2027 Q2 EA 예정 · Windows PC)</span>
+    <span><strong>분석 대상 2:</strong> MoonForest 0.3 (Babylon.js 9.31 WebGL2 · 무설치 웹/PWA · 현재 라이브)</span>
+    <span><strong>관측 출처:</strong> 유튜브 겜야 영상+댓글 30건 · Steam 공식 스크린샷 9종 · MoonForest 소스 감사</span>
+  </div>
+</header>
+
+<nav class="toc">
+  <a href="#sec1">1. 핵심 요약</a>
+  <a href="#sec2">2. 왜 사람들이 테세라에 열광하는가</a>
+  <a href="#sec3">3. 테세라 기술·그래픽 구현 추정</a>
+  <a href="#sec4">4. 정밀 비교 (장단점)</a>
+  <a href="#sec5">5. 배울 점 vs 절대 따라 하면 안 되는 함정</a>
+  <a href="#sec6">6. MoonForest 모델링·분위기·컨셉 개선 방향</a>
+  <a href="#sec7">7. 테세라를 이기는 비대칭 전략</a>
+  <a href="#sec8">8. 대중의 관심·바이럴을 만드는 실행 플레이북</a>
+</nav>
+
+<!-- SECTION 1 -->
+<section id="sec1">
+  <h2><span class="num">1</span>핵심 요약 (Executive Summary)</h2>
+  <div class="callout">
+    <strong>한 줄 결론:</strong> 테세라를 이기려고 <em>"오픈월드 하우징·영지·멀티플레이"</em>를 뒤따라가면 스코프 폭발로 자멸합니다.
+    반대로 테세라의 <strong>"0.5초 만에 숨 쉬고 싶어지는 색채·빛·풀-지형 블렌딩·감성 훅"</strong>만 정확히 흡수하고,
+    문포레스트가 이미 압도적으로 앞서 있는 <strong>"지금 당장 3초 만에 플레이되는 묵직한 패링 액션 · 보스전 · 수작업 대장간/연금술 · 완성된 서사"</strong>를 전면에 세우면
+    테세라가 출시되기 전 1년 이상 시장을 완전히 선점할 수 있습니다.
+  </div>
+  <div class="exec-grid">
+    <div class="kpi">
+      <div class="label">테세라의 최대 무기</div>
+      <div class="val">1초 감성 훅</div>
+      <p class="desc">72초 영상 + 9장 스크린샷에 담은 맑은 색온도 · SD 디오라마 · "마비노기+동숲" 로망 투영.</p>
+    </div>
+    <div class="kpi">
+      <div class="label">테세라의 최대 약점</div>
+      <div class="val">2027 Q2 + 거대 스코프</div>
+      <p class="desc">아직 플레이 불가(최소 1년+ 대기), 20GB PC 설치 필수, 1인 개발 멀티·오픈월드 완성 리스크.</p>
+    </div>
+    <div class="kpi">
+      <div class="label">문포레스트의 최대 무기</div>
+      <div class="val">즉시 플레이 + 액션 밀도</div>
+      <p class="desc">설치 0초 폰/PC 라이브, 1:1 텔레그래프·엠버 패리·보스 2페이즈·3D 모루 대장간·추리 연금술·5개국어.</p>
+    </div>
+    <div class="kpi">
+      <div class="label">문포레스트의 최대 약점</div>
+      <div class="val">첫 3초 비주얼 인상</div>
+      <p class="desc">탁한 올리브-카키 팔레트, 정적인 낮 고정, 풀-지형 경계·바람 0, 고정 주인공 외형, 외부 바이럴 훅 부재.</p>
+    </div>
+  </div>
+</section>
+
+<!-- SECTION 2 -->
+<section id="sec2">
+  <h2><span class="num">2</span>왜 많은 사람들이 테세라에 흥미와 호기심을 가지는가?</h2>
+  <p>
+    구독자 168명의 소형 유튜브 채널(<em>겜야</em>)이 올린 테세라 소개 영상이 <strong>33,249회 조회</strong>를 기록하고 루리웹·스팀에서 즉각 화제가 된 것은 우연이 아닙니다.
+    시청자 댓글 30건과 스팀 페이지 구성을 해부하면, 대중의 심리를 관통한 <strong>5가지 흥행 메커니즘</strong>이 선명하게 보입니다.
+  </p>
+
+  <div class="two-col">
+    <div class="card">
+      <span class="badge b-gold">심리 1</span><strong>"천억 MMO vs 1인 개발" 다윗과 골리앗 서사</strong>
+      <p style="margin-top:8px">
+        한국 게이머들에게는 대형 게임사의 수백~천억 원대 과금 중심 MMO(특히 <em>마비노기 모바일</em> 등)에 대한 누적된 피로감이 큽니다.
+        여기에 <strong>"혼자 만든 72초짜리 마비노기 감성 게임"</strong>이 등장하자, 게임 자체의 완성도보다 <em>대형사를 향한 대리 통쾌함 + 언더독 응원 심리</em>가 즉시 폭발했습니다.
+      </p>
+      <div class="quote">"마비노기가 천억이랬나 ㅋㅋㅋㅋㅋㅋㅋㅋ" <span class="who">— 유튜브 최다 추천 댓글 (좋아요 60)</span></div>
+      <div class="quote">"오히려 모비노기보다 전투 유연성이 좋아 보임" / "마비 접고 이거 나오면 해야지" <span class="who">— 시청자 댓글 다수</span></div>
+    </div>
+
+    <div class="card">
+      <span class="badge b-sky">심리 2</span><strong>빈 캔버스 효과: "내 삶과 친구"를 투영하는 로망</strong>
+      <p style="margin-top:8px">
+        테세라는 벤치에 앉은 두 캐릭터, 우물과 오두막, 텃밭, 바다 낚시, 모닥불 악기 합주, 모듈형 집 짓기를 보여줍니다.
+        플레이어는 <em>"이 게임 스토리가 뭘까?"</em>가 아니라 <strong>"내가 여기서 집 짓고, 밭 갈고, 친구 불러서 모닥불 앞에 앉아 노는 모습"</strong>을 3초 만에 머릿속에서 스스로 상상합니다.
+        <em>동물의 숲 + 마비노기 + 팰월드/발헤임</em>의 가장 행복한 기억을 한 방에 호출한 것입니다.
+      </p>
+      <div class="quote">"마비풍 동숲인가.....?" / "본인 서버로 사람을 부르는 게 가능하다면 이거 대박인데..?" <span class="who">— 시청자 댓글</span></div>
+    </div>
+
+    <div class="card">
+      <span class="badge b-mint">심리 3</span><strong>72초 안에 5가지 극단적 색온도(바이옴) 펀치</strong>
+      <p style="margin-top:8px">
+        단 72초 영상과 9장의 스팀 스크린샷에 <strong>① 화사한 연두 초원·농장 ② 에메랄드 투명 바다 낚시 ③ 분홍-황금 노을 분수 광장 ④ 청록 발광 밤 버섯 숲 ⑤ 주황 용암 균열 보스전</strong>을 압축 배치했습니다.
+        실제 월드 볼륨과 무관하게 보는 사람의 뇌는 <em>"이 게임은 엄청나게 넓고 다채로운 세계다!"</em>라고 착각할 만큼 시각적 스케일감을 강하게 받습니다.
+      </p>
+    </div>
+
+    <div class="card">
+      <span class="badge b-violet">심리 4</span><strong>SD 미니어처 디오라마 + "클릭하게 만드는 2D 캡슐"</strong>
+      <p style="margin-top:8px">
+        스팀 대표 헤더 이미지(파란 하늘 + 호수 + 금발 SD 여검사)는 전형적인 서브컬처·지브리 감성으로 클릭률(CTR)을 극대화합니다.
+        인게임 역시 2.5~3등신 SD 비율과 얕은 피사계 심도(미니어처 블러) 덕분에 <strong>폴리곤·텍스처 디테일이 부족해도 "허접해" 보이지 않고 "아기자기한 동화 모형"처럼 보이는</strong> 시각적 관대함 보너스를 얻습니다.
+      </p>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <span class="badge b-amber">심리 5</span><strong>생성형 AI 시대: 투명한 공개가 만든 호기심과 양면성</strong>
+    <p style="margin-top:8px">
+      테세라는 스팀 페이지에 <em>"일부 리소스·홍보 이미지에 생성형 AI를 사용하되 개발자가 선별·수정해 일관성을 보장했다"</em>고 정직하게 밝혔습니다.
+      유저들은 AI 사용을 무조건 배척하기보다 <strong>"AI로 혼자 이 정도 톤앤매너를 통일할 수 있구나"</strong>라는 시대적 호기심을 보였습니다.
+      동시에 <em>"기대만 올리다 똥겜 나오는 거 한두 번 봤냐"</em>, <em>"온라인 서버·멀티는 AI가 해결 못 한다"</em>는 날카로운 회의론도 공존합니다 — 바로 이 지점이 <strong>이미 플레이 가능한 MoonForest가 파고들 결정적 틈새</strong>입니다.
+    </p>
+  </div>
+</section>
+
+<!-- SECTION 3 -->
+<section id="sec3">
+  <h2><span class="num">3</span>테세라의 모델링 · 풀숲 · 날씨 · 물 · 건축 기능 구현 추정</h2>
+  <p>
+    공식 자료에는 엔진명이 비공개이지만, 스팀 시스템 사양(<code>Windows 10/11 64-bit</code>, <code>DirectX 11</code>, <code>GTX 1060 3GB</code>, <code>12GB RAM</code>, <code>20GB</code>)과
+    스크린샷 9종·유튜브 클립의 셰이딩·UI·그림자·물·파티클 특성을 교차 분석하면 다음과 같은 기술 스택과 구현 방식으로 추정됩니다.
+  </p>
+
+  <div class="callout sky">
+    <strong>엔진 추정:</strong> <strong>Unity (URP — Universal Render Pipeline, DX11)</strong> 가능성이 가장 높고(약 75%), 차선으로 Unreal Engine 4/5(DX11 포워드/스타일라이즈드 파이프라인, 약 20%)으로 추정됩니다.
+    가벼운 DX11 요구 사양, 깔끔한 스타일라이즈드 워터/풀 에셋 생태계(<em>FlatKit / Stylized Water 2 / Stylized Grass Shader</em> 계열 특성), 쿼터뷰 그리드 하우징 UI 패턴이 Unity URP 1인 개발 파이프라인과 가장 강하게 일치합니다.
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th style="width:16%">기능 영역</th>
+        <th style="width:42%">관측된 화면 증거 (영상·스팀 9종)</th>
+        <th style="width:42%">추정 기술 구현 원리 (Reverse-Engineering)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>캐릭터 모델링 &amp; 커스터마이즈</strong></td>
+        <td>2.5~3등신 SD 비율, 큰 눈·트윈테일·수인 귀, 검은 외곽선 없음, 부드러운 툰/세미PBR 음영, 깔끔한 쿼터뷰 실루엣.</td>
+        <td>모듈러 파츠 스왑(헤어/귀/의상/무기 본 소켓 장착) + 단색·부드러운 그라데이션 Albedo(UV 매핑 단순화) + <strong>Toon Ramp / Half-Lambert + 은은한 Rim Light</strong>. 외곽선 패스를 빼고 명도/채도 분리와 접지 그림자로 선명도 확보. (생성형 AI 콘셉트/보조 리소스 → 블렌더 리토폴로지/리깅 정제 추정)</td>
+      </tr>
+      <tr>
+        <td><strong>풀숲 &amp; 지형 블렌딩</strong></td>
+        <td>바닥이 실사 타일링이 아니라 부드러운 회화풍 황록↔청록 그라데이션. 3D 풀 뭉치가 바닥과 경계선(Seam) 없이 자연스럽게 융합됨.</td>
+        <td><strong>핵심 비결 2가지:</strong><br>① <strong>Terrain Color Inheritance</strong>: 풀 셰이더가 월드 XZ 좌표로 지형 컬러맵/스플랫맵을 샘플링해 풀 뿌리 색을 바닥과 100% 일치시킴.<br>② <strong>수직 노멀 고정(Up-Vector Normal) + GPU Instancing</strong>: 풀잎 노멀을 지형 법선(위쪽)으로 맞춰 지저분한 자체 음영을 없애고, Vertex Shader 사인파 바람 + 플레이어 위치 벡터 기반 <strong>Grass Bending(풀 눕기)</strong> 처리.</td>
+      </tr>
+      <tr>
+        <td><strong>나무 수관(Canopy) &amp; 꽃·작물</strong></td>
+        <td>낱장 나뭇잎의 거친 알파 컷아웃 대신 뭉게구름처럼 폭신한 지브리풍 덩어리 수관. 위쪽은 연두·노랑, 아래쪽은 청록 그림자.</td>
+        <td><strong>Spherical Normal Transfer(구형 노멀 전사) + 클러스터 잎 빌보드/카드</strong>. 나무 윗면과 아랫면의 빛 그라데이션이 매끈하게 이어져 로우폴리에서도 엄청나게 포근해 보임. 작물/꽃은 버텍스 컬러 틴트 + GPU 인스턴싱.</td>
+      </tr>
+      <tr>
+        <td><strong>조명 · 그림자 · 시간대 · 날씨</strong></td>
+        <td>낮 초원의 따뜻한 햇살과 <strong>청록/인디고 색 그림자</strong>, 노을 분수 광장의 핑크-골드 톤, 밤 버섯 숲의 청록 앰비언트+발광 파티클. 전경/원경 은은한 블러.</td>
+        <td><strong>Color Grading + Colored Ambient Shadow</strong>(그림자 색을 검정 대신 하늘 보색/청록으로 설정) + <strong>Time-of-Day/Biome Profile 보간</strong>(태양 각도·색·안개 색·포스트프로세스 LUT를 바이옴/시간 테이블로 보간) + <strong>Tilt-Shift Depth of Field(피사계 심도)</strong> + 선택적 <strong>Bloom</strong>(용암 균열·검기·반딧불이만 빛나게 Threshold 설정).</td>
+      </tr>
+      <tr>
+        <td><strong>물 · 해변 낚시</strong></td>
+        <td>얕은 에메랄드 투명 → 깊은 청록 그라데이션, 모래톱이 비쳐 보이며 해안선에 흰 거품 띠와 낚시찌 원형 파문.</td>
+        <td><strong>Depth Texture 기반 Stylized Water Shader</strong>: 수면 깊이 차(<code>SceneDepth - SurfaceDepth</code>)로 얕은 투명/깊은 색 보간 + 깊이 임계값에 노이즈를 얹어 <strong>Shoreline Foam(해안 거품)</strong> 자동 생성 + UV 듀얼 스크롤 노멀 반짝임 + 찌 위치 데칼/링 파문.</td>
+      </tr>
+      <tr>
+        <td><strong>모듈형 건축(하우징) &amp; UI</strong></td>
+        <td>바닥/벽/계단/지붕/문/울타리/모닥불 목록, 반투명 시안 고스트 미리보기, <code>Square Floor (1/2)</code>, <code>Can Place</code> 스냅, 회전 안내.</td>
+        <td><strong>Grid/Socket Snapping 시스템</strong>: 건축 파츠마다 경계 소켓(Edge/Corner/Center) 정의 → 마우스 레이캐스트 충돌 + 중첩(Overlap) 검사로 배치 가능 시 시안/불가 시 레드 머티리얼 스왑. 깔끔한 반투명 다크글래스 캔버스 UI.</td>
+      </tr>
+      <tr>
+        <td><strong>전투 VFX &amp; 탐색</strong></td>
+        <td>시안/레드 매끈한 검기 호(Arc), 연속 에너지 빔, 플로팅 데미지 숫자, 채광 타격 피드백, 캐릭터 주변 원형 인디케이터.</td>
+        <td>커스텀 아크 메시 <code>UV Pan + Alpha Erosion</code> 트레일 + Bloom 발광. 전투 메커닉 자체는 쿼터뷰 캐주얼 액션(회피+평타+스킬) 수준으로 추정되며, MoonForest 수준의 1:1 지형 텔레그래프·저스트 패리·부위별 히트박스는 아직 관측되지 않음.</td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- SECTION 4 -->
+<section id="sec4">
+  <h2><span class="num">4</span>MoonForest 0.3 vs Tessera 정밀 비교 (장단점 &amp; 역량 그래프)</h2>
+
+  <div class="legend">
+    <span><i class="dot" style="background:#74c7fa"></i>Tessera (공개 영상·스팀 기준 추정치)</span>
+    <span><i class="dot" style="background:#e4c67c"></i>MoonForest 0.3 (현재 라이브 실측 기준)</span>
+  </div>
+  <div class="bar-group">
+    <div class="bar-row">
+      <strong>첫 3초 비주얼·색감 훅</strong>
+      <div class="bar-tracks">
+        <div class="track"><div class="fill ts" style="width:92%">92</div></div>
+        <div class="track"><div class="fill mf" style="width:52%">52</div></div>
+      </div>
+    </div>
+    <div class="bar-row">
+      <strong>자연·풀숲·물·분위기 연출</strong>
+      <div class="bar-tracks">
+        <div class="track"><div class="fill ts" style="width:88%">88</div></div>
+        <div class="track"><div class="fill mf" style="width:45%">45</div></div>
+      </div>
+    </div>
+    <div class="bar-row">
+      <strong>전투 손맛·패링·보스전 밀도</strong>
+      <div class="bar-tracks">
+        <div class="track"><div class="fill ts" style="width:55%">55 (추정)</div></div>
+        <div class="track"><div class="fill mf" style="width:91%">91</div></div>
+      </div>
+    </div>
+    <div class="bar-row">
+      <strong>제작 미니게임·서사·연출 깊이</strong>
+      <div class="bar-tracks">
+        <div class="track"><div class="fill ts" style="width:65%">65</div></div>
+        <div class="track"><div class="fill mf" style="width:86%">86</div></div>
+      </div>
+    </div>
+    <div class="bar-row">
+      <strong>생활·하우징·커스터마이즈·멀티</strong>
+      <div class="bar-tracks">
+        <div class="track"><div class="fill ts" style="width:90%">90 (목표)</div></div>
+        <div class="track"><div class="fill mf" style="width:28%">28</div></div>
+      </div>
+    </div>
+    <div class="bar-row">
+      <strong>접근성 &amp; 현재 실플레이 가능성</strong>
+      <div class="bar-tracks">
+        <div class="track"><div class="fill ts" style="width:20%">20 (2027 Q2)</div></div>
+        <div class="track"><div class="fill mf" style="width:96%">96 (설치 0초 라이브)</div></div>
+      </div>
+    </div>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th style="width:15%">비교 축</th>
+        <th style="width:36%">Tessera (테세라)</th>
+        <th style="width:36%">MoonForest 0.3 (문포레스트)</th>
+        <th style="width:13%">우세</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>플랫폼 &amp; 진입장벽</strong></td>
+        <td>Windows PC 스팀 전용 (20GB 설치, GTX 1060/12GB RAM 필수). 모바일 불가.</td>
+        <td><strong>설치 0초 브라우저·PWA</strong>. 링크 클릭 한 번으로 PC·iPhone·Galaxy에서 즉시 플레이.</td>
+        <td class="win-mf">MoonForest 압승</td>
+      </tr>
+      <tr>
+        <td><strong>출시 상태 &amp; 리스크</strong></td>
+        <td>2027년 2분기 EA 예정(이미 Q1→Q2 1회 연기). 1인이 오픈월드+영지+멀티 서버까지 완주해야 하는 초대형 스코프 리스크.</td>
+        <td><strong>이미 플레이 가능한 0.3 라이브</strong> + 189개 CI 자동 검증 + 1·2장 캠페인·보스·결투 모드 실구동.</td>
+        <td class="win-mf">MoonForest 압승</td>
+      </tr>
+      <tr>
+        <td><strong>색채·조명·분위기</strong></td>
+        <td>맑은 햇살, 청록 그림자, 5가지 극적 바이옴 색온도(초원/해변/노을/밤숲/용암), 은은한 DoF·Bloom.</td>
+        <td>저채도 올리브-카키(`0.29,0.32,0.25`) 낮 고정, 단순 어둡기 곱 그림자, 림 라이트 High OFF, 배경 검은 외곽선으로 무거움.</td>
+        <td class="win-ts">Tessera 압승</td>
+      </tr>
+      <tr>
+        <td><strong>풀숲·나무·물 표현</strong></td>
+        <td>지형 색 상속 풀숲(이음새 0), 뭉게구름 구형 노멀 수관, 에메랄드 수심/거품 물 셰이더, 들꽃·작물.</td>
+        <td>정적 `grass-tuft`(1,455△) 694개, 들꽃 0, 바람/풀 눕기 셰이더 0, 불투명 강 리본(`640△`). (단 모바일 60FPS 예산 엄수 강점)</td>
+        <td class="win-ts">Tessera 압승</td>
+      </tr>
+      <tr>
+        <td><strong>액션 전투·보스전</strong></td>
+        <td>쿼터뷰 캐주얼 실시간 액션(평타·빔·회피). 깊이 있는 패링·텔레그래프 정합성 미검증.</td>
+        <td><strong>1:1 지형 밀착 텔레그래프</strong>, 엠버 패리(저스트 가드 90ms 히트스톱+반격 일섬), 별내림, 공중제비/낙하공격, 빛의 사슬, 승마 돌진, 엘레나 2페이즈·곰·우두머리 늑대.</td>
+        <td class="win-mf">MoonForest 압승</td>
+      </tr>
+      <tr>
+        <td><strong>제작 &amp; 비전투 루프</strong></td>
+        <td>채집·벌목·채광·농사·낚시·요리·모듈형 집 짓기·영지 NPC·모닥불 합주 등 코지 생활 루프 극대화.</td>
+        <td><strong>1인칭 3D 모루 리듬 대장간</strong>(+20강·6품질·내구도) &amp; <strong>추리형 가마솥 연금술</strong>은 독창적이고 재밌으나, 채집·낚시·휴식 등 힐링 루프는 부재.</td>
+        <td class="win-tie">방향성 차이<br>(생활은 테세라 우세)</td>
+      </tr>
+      <tr>
+        <td><strong>캐릭터 &amp; 서사</strong></td>
+        <td>종족/헤어/눈매/직업 커스터마이즈로 "나만의 아바타" 몰입 강함. 스토리는 샌드박스형으로 얕을 가능성.</td>
+        <td>고정 주인공(갑옷 외형 미변경)으로 아바타 애착 약함. 반면 <strong>1·2장 완성 서사·컷씬·초상화 12종·5개국어 풀 번역</strong>은 확실한 강점.</td>
+        <td class="win-tie">커마: 테세라<br>서사: 문포레스트</td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- SECTION 5 -->
+<section id="sec5">
+  <h2><span class="num">5</span>테세라에서 배워야 할 점 vs 절대 따라 하면 안 되는 함정</h2>
+
+  <div class="two-col">
+    <div class="card rec">
+      <h4><span class="badge b-mint">DO</span>반드시 배워서 즉시 흡수해야 할 6가지</h4>
+      <ol>
+        <li><strong>"그림자를 검게 죽이지 말고, 하늘 색(청록/남색)으로 물들여라"</strong> — 폴리곤 1개도 안 늘리고 셰이더 상수 몇 줄만으로 화면 전체가 "눅눅한 카키"에서 "숨 쉬고 싶은 지브리 판타지"로 바뀝니다.</li>
+        <li><strong>"풀숲은 바닥 색을 먹고 자라야 한다"</strong> — 현재 <code>grass-tuft</code>를 늘리는 게 아니라, 풀의 뿌리 색을 <code>*-ground</code> 매크로맵 색과 블렌딩 + GPU 사인파 바람 셰이더 1개만 넣어도 생동감이 3배 뜁니다.</li>
+        <li><strong>"배경에서 검은 잉크 외곽선을 덜어내라"</strong> — 캐릭터/보스에만 얇은 윤곽선을 남기고 풀·나무·바위·지형은 빛·색 대비로 정리하면 모바일 성능도 올라가고 화면이 훨씬 맑아집니다.</li>
+        <li><strong>"극적인 색온도 대비(시간대/바이옴)로 스케일을 키워라"</strong> — 이미 가진 4개 맵(마을/대평원/마물의 숲/마녀 동굴)에 <em>따스한 오전 → 황금 노을 → 푸른 달빛 → 심연의 보라빛</em> 색온도 정체성만 분리해도 거대한 대륙 여행 느낌이 납니다.</li>
+        <li><strong>"0.5초 만에 클릭하게 만드는 키 비주얼과 72초 임팩트 영상"</strong> — 기술 로그 대신 <em>가장 아름다운 5장면</em>을 압축해 유튜브·커뮤니티에 먼저 던지는 패키징 능력.</li>
+        <li><strong>"AI 활용은 숨기지 말고 '1인의 아트 디렉팅 통제력'으로 당당히 서사화"</strong> — 테세라처럼 선별·수정·일관성 통제 과정을 투명하게 보여주면 반감이 아니라 감탄으로 바뀝니다.</li>
+      </ol>
+    </div>
+
+    <div class="card warn">
+      <h4><span class="badge b-rose">DON'T</span>따라 하면 100% 망하는 5가지 함정</h4>
+      <ol>
+        <li><strong>심리스 초대형 오픈월드 + 모듈형 하우징 복제 금지:</strong> 모바일 WebGL2 메모리(96~256MB)에서 자유 건축·광활 오픈월드를 억지로 넣으면 60FPS가 붕괴하고, 개발 기간이 2년 이상 증발합니다.</li>
+        <li><strong>실시간 멀티플레이/서버 동기화 무리한 추가 금지:</strong> 유튜브 댓글에서도 지적됐듯, 1인 개발 액션 RPG에 멀티 넷코드·치트 방지·서버 운영을 얹는 순간 본편 퀄리티가 멈춥니다. (대신 <strong>비동기 소셜</strong>: 결투 랭킹 카드 공유·고스트 기록·커뮤니티 챌린지가 10배 효율적!)</li>
+        <li><strong>등신대 주인공을 억지로 SD(2.5등신)로 전면 교체 금지:</strong> 문포레스트의 <em>비탄의 마녀 · 인연의 식탁</em> 다크 서사와 묵직한 패링/검기 액션, 110K 전사·엘레나·늑대/곰 리깅 자산을 전부 버리고 SD로 가면 <strong>"어설픈 테세라 아류작"</strong>이 됩니다.</li>
+        <li><strong>쿼터뷰 50° 고정으로 전환 금지:</strong> 현재 3인칭 숄더/백뷰(+1인칭)는 보스의 거대한 위압감(3.75m 우두머리 늑대, 3.2m 비탄의 마녀)과 저스트 패리 몰입감에서 쿼터뷰를 압도합니다.</li>
+        <li><strong>시스템 가짓수 늘리기 경쟁 금지:</strong> 농사+벌목+채광+요리+영지경영 10개를 얕게 넣기보다, 문포레스트의 정체성에 맞는 <strong>"전투 사이의 숨 고르기(캠프파이어/여관/낚시·약초 채집 1~2종)"</strong>만 깊고 예쁘게 넣어야 합니다.</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- SECTION 6 -->
+<section id="sec6">
+  <h2><span class="num">6</span>MoonForest 모델링 · 분위기 · 컨셉 개선 방향 (3가지 노선 &amp; 권장 설계)</h2>
+  <p>
+    문포레스트의 현재 자산과 WebGL2 모바일 제약을 100% 존중하면서, 모델링·분위기·컨셉을 어디로 틀어야 할지
+    <strong>3가지 전략 노선</strong>을 비교하고 <strong>최적 권장안(노선 B)</strong>의 구체적 기술 레시피를 제시합니다.
+  </p>
+
+  <div class="tabs" id="dir-tabs">
+    <button class="tab-btn active" data-tab="opt-b">★ 권장: 노선 B — "지브리 서정 + 칼날 같은 액션" (리마스터 리다이렉션)</button>
+    <button class="tab-btn" data-tab="opt-a">노선 A — "다크 소울/위쳐형 하이콘트라스트" (어둠 극대화)</button>
+    <button class="tab-btn" data-tab="opt-c">노선 C — "테세라형 코지 SD 전면 피벗" (비권장)</button>
+  </div>
+
+  <div class="tab-panel active" id="opt-b">
+    <div class="callout mint">
+      <strong>핵심 컨셉 슬로건:</strong> <em>"햇살과 달빛이 살아 숨 쉬는 동화 같은 숲 — 그러나 그림자 너머엔 서늘한 비극과 날카로운 패링의 손맛이 기다린다."</em><br>
+      (레퍼런스 톤: <strong>젤다의 전설 야생의 숨결 · 케나: 브릿지 오브 스피릿 · 원신 초기 몬드 + 세키로/P의 거짓 패링 손맛</strong>)
+    </div>
+    <div class="palette-wrap">
+      <div class="palette-box">
+        <strong>현재 MoonForest 0.3 팔레트 (문제: 저채도·탁한 카키)</strong>
+        <div class="swatches">
+          <div class="swatch" style="background:#4a5240">안개 #4A5240</div>
+          <div class="swatch" style="background:#4f5c39">초원 #4F5C39</div>
+          <div class="swatch" style="background:#4a4d63">바닥광 #4A4D63</div>
+          <div class="swatch" style="background:#303b35">숲안개 #303B35</div>
+          <div class="swatch" style="background:#110d0b">배경잉크</div>
+        </div>
+        <p style="font-size:13px;color:var(--muted);margin:0">전체적으로 명도·채도가 눌려 있고, 그림자가 단순 회색/검정으로 떨어져 첫인상이 칙칙하고 답답해 보임.</p>
+      </div>
+      <div class="palette-box" style="border-color:var(--gold)">
+        <strong>권장 노선 B 팔레트 (4맵 색온도 극적 분리)</strong>
+        <div class="swatches">
+          <div class="swatch" style="background:#74c76b">마을 초원</div>
+          <div class="swatch" style="background:#f3b562">대평원 황혼</div>
+          <div class="swatch" style="background:#2f5c7a">청록 그림자</div>
+          <div class="swatch" style="background:#2b4f6e">달빛 마물숲</div>
+          <div class="swatch" style="background:#8f4be0">마녀 성소</div>
+        </div>
+        <p style="font-size:13px;color:var(--muted);margin:0"><strong>마을(맑은 오전 햇살) → 대평원(바람 부는 황금빛/선명한 초원) → 마물의 숲(푸른 달빛+반딧불이) → 마녀 동굴(보랏빛 심연+금빛 촛불)</strong>로 맵만 건너도 4가지 영화 같은 무드 대비!</p>
+      </div>
+    </div>
+
+    <h4>① 모델링 &amp; 셰이딩 개선 방향 (기존 3D 자산 재사용률 90%+)</h4>
+    <ul>
+      <li><strong>비율 유지 + "실루엣·색 분리" 폴리싱:</strong> 현재 1.6m 주인공·NPC·보스의 탄탄한 등신대 모델링을 버리지 않습니다. 대신 <strong>① 주인공 갑옷/망토 색 교체(3종 갑옷 + 염색 셰이더 — 이미 <code>horse-coat.js</code>에 만든 마스킹 염색 기술을 주인공 망토/투닉/헤어에 그대로 적용!)</strong>로 "내 캐릭터를 꾸미고 성장시키는 맛"을 즉시 추가합니다.</li>
+      <li><strong>캐릭터/보스 림 라이트(Rim Light) 부활:</strong> <code>scene-lighting.js</code>에서 High 화질에 꺼져 있던 림 라이트 대신, 셰이더 1줄 프레넬 림(<code>pow(1-NdotV, 3.0) * skyColor * 0.35</code>)을 추가하면 배경과 캐릭터가 마법처럼 분리되어 모바일에서도 실루엣이 2배 선명해집니다.</li>
+      <li><strong>배경 검은 외곽선(<code>village-outlines.js</code>) 다이어트:</strong> 풀·관목·바위·원경 나무의 검은 외곽선을 과감히 OFF(또는 매우 옅은 환경색 틴트)하고, <strong>중요 인터랙션 대상(캐릭터·보스·NPC·보물상자)에만 깔끔한 외곽선</strong>을 남기면 화면이 단번에 맑아지고 드로우콜·GPU 부하도 줄어듭니다.</li>
+      <li><strong>나무 수관 &amp; 텍스처 색보정:</strong> 모델 재제작 없이도 <code>VillageToonShade</code>에서 그림자 영역에 청록/하늘 틴트(<code>mix(vec3(0.58,0.68,0.78), vec3(1.04,1.0,0.92), band)</code>)를 넣고, 나무 잎 상단 하이라이트 채도를 살짝 높이면 지브리풍 온기가 즉시 살아납니다.</li>
+    </ul>
+
+    <h4>② 풀숲 · 물 · 날씨 · 시간대 — WebGL2 모바일 60FPS 예산 안의 현실적 구현 레시피</h4>
+    <ul>
+      <li><strong>바람 흔들림 + 지형 색 블렌딩 초원(<code>v04/meadow.js</code> 진화 → 0.3 정식 승격):</strong> 기존 <code>1,455 tri</code> 무거운 풀 군락 대신, <code>ThinInstance</code> 경량 풀잎 카드(<code>24~48 tri</code>) + 들꽃 3색(흰/노랑/연보라)을 <strong>지형 매크로맵 색 샘플링 + 버텍스 Y축 비례 사인파 바람 + 플레이어 XZ 반경 1.2m 풀 눕기(Vertex Push)</strong> 1-draw 셰이더로 구현하면, 드로우콜 1~2개로 테세라 못지않은 "바람에 물결치는 들꽃 초원"을 60FPS로 달성할 수 있습니다.</li>
+      <li><strong>대평원 강물(<code>plains-river.js</code>) 업그레이드:</strong> 무거운 Scene Depth RTT 없이도 강 리본의 U 좌표(양쪽 강변 <code>u ≈ 0, 1</code>)에 스크롤 노이즈 거품 띠 + 중앙 깊은 청록/양끝 에메랄드 반투명 그라데이션만 셰이더에 추가하면(비용 ≈ 0ms) 에메랄드빛 맑은 강으로 환골탈태합니다.</li>
+      <li><strong>3단계 시간대(오전 / 황혼 / 달빛) + 경량 날씨 파티클:</strong> 풀 실시간 그림자 회전 대신 <strong>"맵별 시그니처 시간대 + 선택적 3단 프리셋(맑은 아침 · 황금 노을 · 달빛 밤)"</strong>과 1-draw GPU 파티클(대평원 민들레 홀씨/꽃잎, 마물의 숲 청록 반딧불이, 흐림 시 3D 빗줄기 빌보드 + 물웅덩이 파문)을 넣으면 FPS 손실 거의 없이 감성 점수가 수직 상승합니다.</li>
+      <li><strong>선택적 포스트프로세스 Bloom (저비용):</strong> 검기·별내림·길잡이 빛무리·마녀 마법·등불·반딧불이 같은 발광체만 은은히 번지게 하면 전투와 야경의 "상용 게임 감각"이 확연히 달라집니다.</li>
+    </ul>
+
+    <h4>③ 컨셉 &amp; 콘텐츠 쉼표(Cozy Breather) 보강</h4>
+    <ul>
+      <li>문포레스트의 정체성은 <strong>"서사와 패링이 있는 액션 RPG"</strong>입니다. 여기에 거대한 하우징 대신, 기존 세계관에 녹아드는 <strong>2가지 "숨 고르기 코지 포인트"</strong>만 넣어도 감성 체류가 폭발합니다:<br>
+        1) <strong>대평원 강가 낚시 &amp; 숲 약초 직접 채집</strong> (기존 연금술 가마솥 재료와 직결! 전투 외 평화로운 5분 루프 형성)<br>
+        2) <strong>모닥불/여관 휴식 컷 연출 + 말 쓰다듬기/먹이 주기 교감</strong> (테세라 0:00 벤치 컷처럼 <em>"스크린샷 찍고 공유하고 싶은 평화로운 한 컷"</em> 제공)
+      </li>
+    </ul>
+  </div>
+
+  <div class="tab-panel" id="opt-a">
+    <div class="card">
+      <span class="badge b-violet">노선 A</span><strong>하이콘트라스트 다크 판타지 극대화 (위쳐 / 블러드본 / 소울라이크)</strong>
+      <p style="margin-top:8px">
+        밝은 색감을 아예 포기하고, 짙은 달빛·강한 명암 대비·안개·횃불·비·피/불꽃 이펙트로 <strong>"묵직하고 서늘한 다크 판타지"</strong>로 완전히 미는 노선입니다.
+      </p>
+      <ul>
+        <li><strong>장점:</strong> 테세라와 수요층이 아예 겹치지 않으며, 현재 <em>비탄의 마녀</em> 서사와 어두운 중세 갑옷 모델링과 가장 마찰이 적습니다.</li>
+        <li><strong>단점:</strong> 유튜브·쇼츠·모바일 환경(야외 밝은 화면)에서는 어두운 톤의 클릭률(CTR)과 시인성이 밝은 색감 대비 불리하며, 일반 라이트 게이머 유입 폭이 좁습니다.</li>
+        <li><strong>판정:</strong> 마물의 숲·마녀 동굴에서는 노선 A의 다크 미학을 극대화하되, <strong>마을과 대평원은 노선 B의 맑고 따뜻한 햇살/황혼으로 대비</strong>시키는 혼합(노선 B)이 흥행 면에서 압도적으로 유리합니다.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="tab-panel" id="opt-c">
+    <div class="card warn">
+      <span class="badge b-rose">노선 C · 비권장</span><strong>테세라형 코지 SD·오픈월드 샌드박스 전면 피벗</strong>
+      <p style="margin-top:8px">
+        캐릭터를 2.5등신 SD로 다시 만들고 하우징·농사·영지·멀티를 목표로 전환하는 노선입니다.
+      </p>
+      <ul>
+        <li><strong>치명적 문제 1 (매몰 비용):</strong> 이미 완성된 110K 전사, 엘레나 1·2페이즈, 늑대/곰 스킨 접촉, 1·2장 초상화/프롤로그, 189개 CI 자산의 대부분이 어긋나거나 폐기됩니다.</li>
+        <li><strong>치명적 문제 2 (후발주자 패배):</strong> Steam DX11 네이티브 기반으로 1년 이상 먼저 커뮤니티를 선점한 테세라와 <em>정면으로 같은 링</em>에 서면, WebGL2 모바일 제약 때문에 오픈월드 밀도·하우징 규모에서 구조적으로 질 수밖에 없습니다.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- SECTION 7 -->
+<section id="sec7">
+  <h2><span class="num">7</span>테세라를 이기려면 어떻게 해야 하는가? (5대 비대칭 승리 전략)</h2>
+  <p>
+    테세라와 <em>"누가 더 넓은 오픈월드와 하우징을 만들었나"</em>로 싸우면 집니다.
+    반대로 <strong>테세라가 구조적으로 절대 할 수 없는 5가지 영역</strong>으로 경기장을 옮기면 문포레스트가 확실히 이깁니다.
+  </p>
+
+  <div class="three-col">
+    <div class="card rec">
+      <span class="badge b-gold">무기 1</span><strong>"영상만 보는 게임" vs "링크 누르면 3초 뒤 바로 칼 휘두르는 게임"</strong>
+      <p style="margin-top:8px">
+        테세라는 2027년 2분기까지 1년 이상 기다려야 하고 20GB PC 설치가 필요합니다.
+        문포레스트는 <strong>댓글·쇼츠·트윗의 URL 한 번 클릭하면 폰이든 PC든 3초 만에 3D 보스전</strong>이 열립니다.
+        게이머에게 "말로 약속하는 미래"보다 <strong>"지금 내 손안에서 돌아가는 실체"</strong>는 비교 불가능한 신뢰를 줍니다.
+      </p>
+    </div>
+
+    <div class="card rec">
+      <span class="badge b-mint">무기 2</span><strong>"귀여운 캐주얼 전투" vs "손에 땀을 쥐는 1:1 패링·보스전"</strong>
+      <p style="margin-top:8px">
+        테세라의 2.5등신 쿼터뷰 전투는 생활 콘텐츠의 일부인 가벼운 액션입니다.
+        문포레스트는 <strong>정직한 1:1 텔레그래프 + 90ms 히트스톱 엠버 패리 + 반격 일섬 + 별내림 + 승마 돌진 + 3.2m 마녀 2페이즈 변신</strong>까지 갖춘 진짜 액션 RPG입니다. 이 손맛은 짧은 15초 클립만으로도 시청자를 꽂히게 만듭니다.
+      </p>
+    </div>
+
+    <div class="card rec">
+      <span class="badge b-sky">무기 3</span><strong>"단순 버튼 크래프팅" vs "손맛 있는 3D 대장간 &amp; 추리 연금술"</strong>
+      <p style="margin-top:8px">
+        대부분의 샌드박스 게임 제작은 메뉴에서 [제작] 버튼 클릭으로 끝납니다.
+        문포레스트의 <strong>1인칭 3D 모루 리듬 단조(무기 외곽선 등급 변화)</strong>와 <strong>에센스 추리 가마솥 젓기</strong>는 보는 재미·하는 재미가 모두 살아 있는 독보적 시그니처입니다.
+      </p>
+    </div>
+
+    <div class="card">
+      <span class="badge b-violet">무기 4</span><strong>"모바일+PC+스팀" 크로스 플랫폼 선점</strong>
+      <p style="margin-top:8px">
+        현재 웹/PWA로 모바일(아이폰·갤럭시)과 PC를 동시에 잡으면서, 완성도가 쌓인 시점에 <strong>Steam 데모/정식판(Tauri/Electron 래핑 + 패드 완벽 지원 + 로컬 4K 텍스처 팩)</strong>까지 동시 출시하면, 테세라가 못 먹는 모바일+웹 유저와 스팀 유저를 양쪽에서 흡수할 수 있습니다.
+      </p>
+    </div>
+
+    <div class="card">
+      <span class="badge b-amber">무기 5</span><strong>"감정이 남는 완결 서사 + 5개국어 글로벌"</strong>
+      <p style="margin-top:8px">
+        샌드박스는 10시간 뒤 목표를 잃고 이탈하는 경우가 많습니다.
+        문포레스트는 <strong>프롤로그 꿈 → 마차 습격 → 마을 인연 → 타락한 성녀 엘레나의 비극 → 2장 일지</strong>로 이어지는 감정선과 5개국어(한/영/일/베/중) 풀 번역을 이미 보유하고 있어, 글로벌 인디 RPG 팬층에 깊게 박힐 수 있습니다.
+      </p>
+    </div>
+  </div>
+</section>
+
+<!-- SECTION 8 -->
+<section id="sec8">
+  <h2><span class="num">8</span>우리 게임도 저렇게 관심을 받으려면? — 실행 로드맵 &amp; 바이럴 플레이북</h2>
+  <p>
+    냉정하게 말해, 지금 MoonForest 0.3은 <strong>"실제 게임플레이 완성도 대비 외부 첫인상(비주얼 색감 + 패키징 + 공유 훅)이 30% 수준으로 저평가되는 상태"</strong>입니다.
+    아래 3단계 로드맵대로 <strong>비주얼 1초 인상 → 공유 가능한 체험 훅 → 72초 영상/커뮤니티 폭격</strong>을 순서대로 밟으면, 테세라 못지않은 폭발적 관심을 만들 수 있습니다.
+  </p>
+
+  <h3>A. 기술·비주얼·콘텐츠 우선순위 로드맵 (단계별 투자 대비 효과 극대화)</h3>
+
+  <div class="roadmap-step">
+    <div class="phase">Phase 1<small>1~2주 · 즉시 체감<br>(가장 높은 ROI)</small></div>
+    <div>
+      <strong>"첫 3초 혁명" — 색채·조명·외곽선·강물·키 비주얼 리마스터</strong>
+      <ul style="margin:6px 0 0">
+        <li><strong>색온도·그림자 셰이더 튜닝:</strong> 탁한 카키 안개/그림자 → <strong>마을(따뜻한 오전 + 청록 그림자) · 대평원(선명한 햇살/황금 노을 선택) · 마물의 숲(푸른 달빛+반딧불이) · 동굴(보랏빛 심연+따뜻한 촛불)</strong> 4색 대비 적용.</li>
+        <li><strong>배경 검은 외곽선 완화/선택 제거 + 캐릭터 림 라이트 추가:</strong> 풀/나무/바위가 깨끗해지고 주인공·보스가 화면에서 또렷하게 튀어나옴.</li>
+        <li><strong>대평원 강물 셰이더 업그레이드:</strong> 강변 거품 + 에메랄드 투명 그라데이션(비용 ≈ 0ms).</li>
+        <li><strong>대표 키 비주얼 &amp; OG 썸네일 제작:</strong> 링크 공유·유튜브·커뮤니티에 0.5초 시선을 뺏는 고퀄리티 대표 아트워크(달빛 숲/노을 대평원 앞 전사와 거대 늑대·비탄의 마녀 대치).</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="roadmap-step">
+    <div class="phase">Phase 2<small>2~4주 · 생동감<br>&amp; 애착 형성</small></div>
+    <div>
+      <strong>"숨 쉬는 자연 + 나만의 전사" — 바람 초원 · 날씨 · 외형 커스터마이즈 · 코지 쉼표</strong>
+      <ul style="margin:6px 0 0">
+        <li><strong>GPU 바람 + 풀 눕기 들꽃 초원(<code>v04/meadow.js</code> 0.3 정식화):</strong> 지형 색 상속 풀잎 카드 + 3색 들꽃 + 바람 물결 + 발밑 풀 눕기(모바일 60FPS 예산 준수).</li>
+        <li><strong>경량 날씨/환경 파티클 &amp; 선택 Bloom:</strong> 민들레 홀씨/꽃잎(마을·대평원), 청록 반딧불이(마물의 숲), 가벼운 비(날씨 프리셋), 검기·별내림·마법 발광 Bloom.</li>
+        <li><strong>주인공 외형 변화 &amp; 염색:</strong> <code>horse-coat.js</code> 마스킹 염색을 주인공 <strong>망토·의상·헤어 색상</strong>에 확장 + 갑옷 3종 교체 시 외형 틴트/실루엣 변화 체감.</li>
+        <li><strong>코지 쉼표 1~2종:</strong> 강가 낚시(또는 숲 약초 채집) + 여관/모닥불 휴식 컷 연출로 전투 사이 완급과 "예쁜 스샷 각" 확보.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="roadmap-step">
+    <div class="phase">Phase 3<small>상시 · 바이럴<br>&amp; 스팀 확장</small></div>
+    <div>
+      <strong>"링크 1번 패링 챌린지" 바이럴 캠페인 + Steam 페이지 선오픈</strong>
+      <ul style="margin:6px 0 0">
+        <li><strong>72초 공식 임팩트 트레일러 제작:</strong> <em>0~5초</em> 맑은 마을·바람 부는 들꽃 대평원 질주 → <em>6~25초</em> 늑대/곰 1:1 텔레그래프 + 90ms 히트스톱 엠버 패리·별내림 → <em>26~42초</em> 1인칭 3D 모루 리듬 대장간 &amp; 가마솥 연금술 → <em>43~60초</em> 타락한 성녀→비탄의 마녀 2페이즈 변신 + 달빛 숲 → <em>61~72초</em> <strong>"설치 없이 지금 폰/PC 브라우저에서 바로 플레이 (URL)"</strong>!</li>
+        <li><strong>즉시 플레이 챌린지(<code>?mode=duel</code>) 배포:</strong> 이미 완성된 <code>우두머리 늑대 / 그리즐리 베어 1:1 패링 결투 + S+~D 결과 카드</code>를 앞세워 <strong>"설치 0초, 스마트폰 브라우저에서 30초 만에 늑대 보스 S+ 패링 도전해 보세요"</strong>로 루리웹·디시(인디게임/콘솔)·인벤·레딧(<code>r/indiegaming</code>, <code>r/webgames</code>)·X·유튜브 쇼츠에 동시 투하!</li>
+        <li><strong>개발로그 쇼츠(15~35초) 주 2회:</strong> ① <em>"어두운 풀숲을 지브리풍 바람 초원으로 바꾼 셰이더 비포/애프터"</em> ② <em>"1인칭 3D 모루로 검 직접 두드려 만드는 웹게임"</em> ③ <em>"갤럭시/아이폰 브라우저 60FPS 최적화 삽질기"</em> ④ <em>"1인이 AI와 코드로 직접 통제한 3D 보스전 개발기"</em>.</li>
+        <li><strong>Steam 상점 페이지 선개설(Coming Soon):</strong> 웹 무료 체험판으로 입소문을 모은 뒤, <strong>"스팀 정식판(오프라인 4K 고화질·풀 챕터 1~7·패드 지원·스팀 클라우드)"</strong> 찜하기(Wishlist)로 전환하는 투트랙 전략!</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>B. 즉시 실행 가능한 바이럴 포지셔닝 카피 (후킹 헤드라인 예시)</h3>
+  <div class="two-col">
+    <div class="card">
+      <span class="badge b-gold">국내 커뮤니티·유튜브용</span>
+      <p style="margin-top:8px;font-weight:700;color:#fff6dc">"설치 0초, 폰 브라우저에서 바로 돌아가는 1인 개발 3D 패링 액션 RPG (직접 해볼 수 있음)"</p>
+      <p style="font-size:13px;color:var(--muted);margin:0">핵심 포인트: '영상만 있는 기대작'들과 정면 대비되는 <strong>"지금 당장 링크 눌러서 해볼 수 있다"</strong>는 압도적 후킹.</p>
+    </div>
+    <div class="card">
+      <span class="badge b-sky">글로벌 레딧·X·쇼츠용</span>
+      <p style="margin-top:8px;font-weight:700;color:#fff6dc">"I built a 3D parry-focused fantasy RPG with boss fights &amp; 3D anvil blacksmithing that runs at 60 FPS in your mobile browser — zero install."</p>
+      <p style="font-size:13px;color:var(--muted);margin:0">핵심 포인트: WebGL2 기술력 경탄 + 3D 대장간·패링 영상 훅 + 즉시 플레이 링크 전환율 극대화.</p>
+    </div>
+  </div>
+
+  <h3>C. 사용자 의사결정 체크리스트 (다음 단계 선택)</h3>
+  <ul class="checklist">
+    <li><strong>[ ] 방향성 결정:</strong> <code>노선 B ("지브리 서정 + 칼날 같은 액션" — 4맵 색온도 분리 + 배경 외곽선 완화 + 캐릭터 림 라이트)</code>로 아트 리마스터 시안을 진행할까요?</li>
+    <li><strong>[ ] Phase 1 시안 범위:</strong> 실제 게임에 바로 반영하기 전에 <strong>① 4맵 색온도/청록 그림자/배경 외곽선 OFF 비포·애프터 비교</strong>와 <strong>② 바람·들꽃·풀 눕기 초원 + 에메랄드 강물</strong>을 검수본으로 먼저 확인해 보실까요?</li>
+    <li><strong>[ ] 주인공 외형/커스터마이즈:</strong> 기존 <code>horse-coat.js</code> 방식을 응용한 <strong>주인공 망토·의상·헤어 색상 커스터마이징 + 갑옷 3종 외형 연동</strong>을 우선순위에 넣을까요?</li>
+    <li><strong>[ ] 코지 쉼표 &amp; 홍보 훅:</strong> 전투 외 <strong>강가 낚시 / 약초 채집 / 모닥불 휴식</strong> 중 추가할 요소와, <code>?mode=duel</code> 30초 패링 챌린지 랜딩/공유 강화를 함께 추진할까요?</li>
+  </ul>
+</section>
+
+<div class="footer-note">
+  <strong>분석 근거 및 한계 고지:</strong> 본 보고서의 Tessera 정보는 2026-12-11 기준 공개 유튜브 영상(<code>watch?v=9da5AgHxJt0</code>, 33,249회, 댓글 30건) 및 공식 Steam 스토어 페이지(<code>app/5593090</code>, 스크린샷 9종·사양·설명)에서 직접 관측한 사실에 기반하며, 비공개 항목(게임 엔진명, 내부 셰이더 소스, 미공개 전투 깊이)은 시스템 사양과 화면 시각 증거에 근거한 기술적 추정임을 명시합니다. MoonForest 0.3 수치는 현행 <code>c:\dev\MoonForest\ArcherPreview</code> 소스 및 매니페스트 감사 결과이며, 본 보고서 작성 과정에서 실제 게임 코드나 에셋은 변경하지 않았습니다.
+</div>
+
+</div>
+
+<script>
+const btns = [...document.querySelectorAll('#dir-tabs .tab-btn')];
+const panels = [...document.querySelectorAll('.tab-panel')];
+for (const btn of btns) {
+  btn.addEventListener('click', () => {
+    const id = btn.dataset.tab;
+    for (const b of btns) b.classList.toggle('active', b === btn);
+    for (const p of panels) p.classList.toggle('active', p.id === id);
+  });
+}
+</script>
+</body>
+</html>

@@ -112,6 +112,7 @@ export async function applyVillageGround(world,{signal,lifetime,timeoutMs,timers
   const existingShade=material.pluginManager?.getPlugin('MoonforestVillageToon');
   if(existingShade)existingShade.lighting=world.lighting;else new VillageGroundShade(material,world.lighting);
   world.groundProfile={colorSize:2048,detailSize:256,gpuBytes:config.gpuBytesWithMips,extraDrawCalls:0};
+  world.v03Remaster?.onGroundReady?.();
   installed=true;
   }catch(error){lifetime.abort(error);release();error.stage??='ground';throw error;}finally{lifetime.signal.removeEventListener('abort',abort);if(ownLifetime)lifetime.close();}
 }

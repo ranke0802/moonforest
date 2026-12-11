@@ -58,9 +58,13 @@ export const PREFETCH_RETRY_MS=15000;
 // at 328 MB (2026-11-25); 32 MB more is a sixth of the first figure. Not measured
 // on a device yet: `?stage=<MB>` sets it for a test, `?stage=0` turns staging off.
 export const STAGE_BYTES_TOUCH=32*2**20,STAGE_BYTES_DESKTOP=192*2**20;
-export function stageBudget(search,touch){
+export function stageBudget(search,touch,nav=globalThis.navigator){
   const raw=new URLSearchParams(search??'').get('stage'),megabytes=raw===null||raw===''?NaN:Number(raw);
-  return Number.isFinite(megabytes)&&megabytes>=0?Math.min(megabytes,512)*2**20:touch?STAGE_BYTES_TOUCH:STAGE_BYTES_DESKTOP;
+  if(Number.isFinite(megabytes)&&megabytes>=0)return Math.min(megabytes,512)*2**20;
+  // iOS Safari: keep Cache Storage file prefetch, but avoid holding a second map's GPU containers
+  // resident on top of the active map (prevents WebKit GPU Process memory freezes on 6GB iPhones).
+  if(touch&&nav&&(/iPad|iPhone|iPod/.test(nav.userAgent??'')||(nav.platform==='MacIntel'&&nav.maxTouchPoints>1)))return 0;
+  return touch?STAGE_BYTES_TOUCH:STAGE_BYTES_DESKTOP;
 }
 // Unused containers go this long after arriving, or this long after the player
 // was last near the road without travelling.

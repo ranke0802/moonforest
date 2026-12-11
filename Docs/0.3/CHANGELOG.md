@@ -1,5 +1,20 @@
 # 0.3 변경 기록
 
+## 2026-12-11 17시 45분 · 0.3 배경 리마스터(노선 B · 캐릭터/몬스터 GBR 미적용) + 자연 연출 4종 + 아이폰 13 Pro Max 멈춤 방지 5대 안정화 패치 배포 (Neon)
+- **0.3 배경 리마스터 노선 B (캐릭터·몬스터 GBR 미적용 100% 보존)**:
+  - `src/v03/remaster-theme.js` 신설 및 `src/village-toon.js` 확장: 0.3 전용 4맵 시그니처 색온도(숲의 경계 마을=맑은 오전 햇살+청록 그림자, 윈드몬 대평원=선명한 초원 낮, 마물의 숲=서늘한 푸른 달빛 밤+별·달, 마녀의 동굴=보랏빛 심연·기존 FoW 유지) 및 `VillageToonShade`/`VillageGroundShade` 청록·인디고 색 그림자 적용(0.2는 `w=0` 분기로 바이트 동일 동작 보존).
+  - 주인공(`PaintedModelShade`), 몬스터(`monster-toon`), NPC(`npc-look`), 엘레나 2K 무음영+외곽선(`defaultsVersion: 6`)은 일절 변경하지 않아 기존 본연의 또렷한 색감 유지.
+  - `src/village-outlines.js`: 0.3 배경 검은 외곽선 기본 OFF(`bgOutlines: false`, 보물상자 레어리티 틴트 외곽선·파괴 잔해 외곽선만 유지)로 화면 선명도 개선 및 대평원 매 프레임 −107K△ / −10 draw calls·스트리밍 외곽선 셰이더 준비 256ms 제거.
+  - `src/plains-boundary-atmosphere.js`: 대평원↔마물의 숲 경계 안개가 0.3 리마스터 팔레트와 자연스럽게 보간되도록 연동.
+- **0.3 자연 연출 4종 (모바일 60FPS 예산 준수, 추가 텍스처 0 MB)**:
+  - `src/plains-river.js`: 0.3 전용 `riverV2` 에메랄드 수심 그라데이션 + 강변 거품 + 가성 반짝임 + 시간대 반사 + 플레이어 발담금 동심원 파문 + 비 빗방울 파문(기존 1 draw / 640△ / `opaque: true` / 16KB 노이즈 계약 유지).
+  - `src/v03/nature-meadow.js`: 0.3 야외 3맵 플레이어 주변 결정적 청크 풀숲·3색 들꽃(2 draw calls, 추가 텍스처 0 MB, `floorMaterial.diffuseTexture` KTX2 지형 색 상속 + sRGB/Linear·노출·대비 일치 + `soilMask` 흙길 자동 회피 + GPU 2중 바람 + 발밑 풀 눕기; iOS ~23K△ / Android ~30K△ / PC ~50K△).
+  - `src/v03/nature-weather.js`: 1-draw GPU 소프트 라디얼 글로우 홀씨·반딧불이(`ALPHA_ADD`, 0 MB 텍스처) + 날씨 `비` 선택 시 3D 빗줄기·지면 빗방울 파문(동굴 자동 숨김).
+  - `src/weather-settings.js`, `src/v03/boot.js`, `src/v03/locales/{ko,en,ja,vi,zh}.js`: 0.3 설정 화면에 `시간대(자동/맑은 오전/황금 노을/푸른 달빛)`, `배경 리마스터 · 자연 연출`, `배경 검은 외곽선`, 날씨 `비` 5개국어 추가.
+- **아이폰 13 Pro Max 플레이 중 멈춤 방지 5대 안정화 패치**:
+  - ① 0.3 배경 검은 외곽선 기본 OFF(−107K△, −10 draws, 스트리밍 256ms 스톨 제거), ② iOS PostProcess(`phoneSharpen`·`character-interior-ink`) MSAA 4x→2x 캡(−30MB VRAM & Metal `resolveMSAADepth` GPU Hang 방지), ③ iOS 이중 `static-shadow-cache` Depth 복사 비활성(−8MB 비압축 Depth & `gl_FragDepth` TBDR 스톨 제거), ④ iOS 배경 고해상도 텍스처 스트리밍 96→48 MiB 캡(`village-texture-streaming.js`), ⑤ iOS 다음 맵 GPU 중복 스테이징 32→0 MiB 차단(`next-map-prefetch.js`, 디스크 캐시 프리패치 유지).
+- **검증**: 신규 `tests/v03-remaster-nature.test.js` 편입(`scripts/ci-test-manifest.mjs`, 총 **190개 CI 스위트**), 전체 CI **0 FAIL** + 0.3 빌드(`moonforestV3-C5iL1IYR.js`)·스테이징 통과. (실기기 iPhone 13 Pro Max·14 Pro·Galaxy S23·PC 화면·체감 및 멈춤 해소는 배포 후 검수 대상.)
+
 ## 2026-12-11 12시 16분 · 전 퀘스트 본문 5개국어 간소화 + 초심자 시각 4영역 전면 감사·즉시 폴리싱(그룹 A 32건) 선반영 & 종합 보고서 (Neon)
 - **전 퀘스트 본문 목표 문구 5개국어 간소화(`src/v03/data/chapter1.js`, `src/v03/data/chapter2.js`, `src/v03/locales/{en,ja,vi,zh}.js`)**:
   - 1장 메인(`M00`~`M10`)·선택(`Q01`~`Q09`)·특수(`Q05`) 및 2장(`J01`~`J05`) 전체 목표 문구를 266px 컴팩트 퀘스트 창에 1줄 내외로 간결히 들어가도록 5개국어(한/영/일/베/중) 일괄 정리(갤러리 라벨 키워드 및 `v03-shell`/`v03-quest-pages`/`v03-forest-camps`/`v03-homecoming-flow`/`v03-i18n` 정합 유지).

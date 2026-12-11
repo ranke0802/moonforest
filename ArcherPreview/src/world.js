@@ -223,4 +223,5 @@ export function replaceWorldMap(world,character,{deferNavigationWarm=false}={}){
   configureCaveFog(world);
   configurePlainsDecor(world);
   world.weather?.mapChanged();
+  world.v03Remaster?.onMapChanged?.();
 }

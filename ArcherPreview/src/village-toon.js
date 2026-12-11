@@ -15,16 +15,24 @@ export function villageDistanceCoverage(distance,fogStart=65,fogEnd=80,enabled=t
 // Keep glTF's correct sRGB decoding and Babylon's shadow/instance support.
 // Replace the lighting result with painted color and three bright diffuse bands.
 export class VillageToonShade extends MaterialPluginBase {
-  constructor(material,lighting,{ground=false}={}){super(material,'MoonforestVillageToon',310,{MOONFOREST_VILLAGE_TOON:true,MOONFOREST_VILLAGE_GROUND_SHADE:ground},true,false);this.doNotSerialize=true;this.lighting=lighting;this.registerForExtraEvents=true;this._enable(true);}
+  constructor(material,lighting,{ground=false}={}){super(material,'MoonforestVillageToon',310,{MOONFOREST_VILLAGE_TOON:true,MOONFOREST_VILLAGE_GROUND_SHADE:ground},true,false);this.doNotSerialize=true;this.lighting=lighting;this._ground=ground;this.registerForExtraEvents=true;this._enable(true);}
   getClassName(){return 'MoonforestVillageToonShade';}
-  getUniforms(){return {ubo:[{name:'villageSun',size:4,type:'vec4'},{name:'villageFarTone',size:4,type:'vec4'},{name:'villageFarClip',size:2,type:'vec2'}],fragment:'uniform vec4 villageSun;uniform vec4 villageFarTone;uniform vec2 villageFarClip;'};}
+  getUniforms(){return {ubo:[{name:'villageSun',size:4,type:'vec4'},{name:'villageFarTone',size:4,type:'vec4'},{name:'villageFarClip',size:2,type:'vec2'},{name:'villageRemasterSun',size:4,type:'vec4'},{name:'villageRemasterShadow',size:4,type:'vec4'}],fragment:'uniform vec4 villageSun;uniform vec4 villageFarTone;uniform vec2 villageFarClip;uniform vec4 villageRemasterSun;uniform vec4 villageRemasterShadow;'};}
   bindForSubMesh(buffer){const {direction,shadowsActive}=this.lighting;buffer.updateFloat4('villageSun',direction.x,direction.y,direction.z,shadowsActive?1:0);}
   hardBindForSubMesh(buffer){
-    const scene=this._material.getScene(),p=VILLAGE_DISTANCE_TONE,start=Math.max(p.minimumStart,scene.fogStart*p.startRatio),end=Math.max(start+1,scene.fogEnd*p.endRatio),paint=scene.metadata?.cavePaintLighting;
+    const scene=this._material.getScene(),p=VILLAGE_DISTANCE_TONE,start=Math.max(p.minimumStart,scene.fogStart*p.startRatio),end=Math.max(start+1,scene.fogEnd*p.endRatio),paint=scene.metadata?.cavePaintLighting,rm=scene.metadata?.v03Remaster;
     // Retained/frozen LOD materials bind the CURRENT region, never the map in
     // which they were first loaded. CavePaint/FoW own all cave attenuation.
     buffer.updateFloat4('villageFarTone',start,end,p.farFactor,paint&&!paint.disposed?0:1);
     buffer.updateFloat2('villageFarClip',scene.fogStart,Math.max(scene.fogStart+1,scene.fogEnd));
+    if(rm?.active){
+      const sun=this._ground?rm.groundTint:rm.sunTint,sh=this._ground?rm.groundShadowTint:rm.shadowTint;
+      buffer.updateFloat4('villageRemasterSun',sun[0],sun[1],sun[2],rm.satBoost??1);
+      buffer.updateFloat4('villageRemasterShadow',sh[0],sh[1],sh[2],rm.topLift??0);
+    }else{
+      buffer.updateFloat4('villageRemasterSun',1,1,1,0);
+      buffer.updateFloat4('villageRemasterShadow',.76,.76,.76,0);
+    }
   }
   getCustomCode(type){
     if(type!=='fragment')return null;
@@ -56,7 +64,16 @@ export class VillageToonShade extends MaterialPluginBase {
         villageShadow = clamp(1.0 - numLights * (1.0 - aggShadow), 0.0, 1.0);
       }
       #endif
-      finalDiffuse = surfaceAlbedo * villageBand * mix(0.76, 1.0, villageShadow);
+      if (villageRemasterSun.w > 0.5) {
+        vec3 rmAlbedo = surfaceAlbedo;
+        float rmLuma = dot(rmAlbedo, vec3(0.299, 0.587, 0.114));
+        rmAlbedo = max(vec3(0.0), mix(vec3(rmLuma), rmAlbedo, villageRemasterSun.w));
+        float rmUp = clamp(normalW.y * 0.5 + 0.5, 0.0, 1.0) * villageRemasterShadow.w;
+        vec3 rmShadowCol = mix(villageRemasterShadow.rgb, vec3(1.0), villageShadow);
+        finalDiffuse = rmAlbedo * (villageBand + rmUp) * villageRemasterSun.rgb * rmShadowCol;
+      } else {
+        finalDiffuse = surfaceAlbedo * villageBand * mix(0.76, 1.0, villageShadow);
+      }
       if (villageFarTone.w > 0.5) {
         float villageFarBlend = smoothstep(villageFarTone.x, villageFarTone.y, villageCamDist);
         finalDiffuse *= mix(1.0, villageFarTone.z, villageFarBlend);
@@ -80,7 +97,12 @@ export class VillageGroundShade extends VillageToonShade {
       if (villageSun.w > 0.5 && numLights > 0.0) {
         villageGroundShadow = clamp(1.0 - numLights * (1.0 - aggShadow), 0.0, 1.0);
       }
-      color.rgb *= mix(0.60, 1.0, villageGroundShadow);
+      if (villageRemasterSun.w > 0.5) {
+        vec3 rmGroundShadow = mix(villageRemasterShadow.rgb, vec3(1.0), villageGroundShadow);
+        color.rgb *= villageRemasterSun.rgb * rmGroundShadow;
+      } else {
+        color.rgb *= mix(0.60, 1.0, villageGroundShadow);
+      }
     `};
   }
 }

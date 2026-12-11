@@ -34,6 +34,12 @@ export class VillageTextureStreaming {
     this.compressedSupported=!!(caps.astc||caps.etc2||caps.s3tc||caps.bptc||caps.etc1||caps.pvrtc);
     const profiles=[...assets].map(([id])=>this.profile(id)).filter(Boolean);
     if(world.touchDevice&&this.compressedSupported&&profiles.every(p=>this.profileBytes(p)<highTextureBytes(p,false)))this.budget=VILLAGE_TEXTURE_BUDGET.mobileCompressed;
+    // iOS Safari (6GB devices like iPhone 13 Pro Max): cap resident streamed high-res textures to 48 MiB
+    // so cumulative GPU texture growth never pushes WebKit GPU Process into Jetsam/freeze during long play.
+    const nav=globalThis.navigator;
+    if(world.touchDevice&&nav&&(/iPad|iPhone|iPod/.test(nav.userAgent??'')||(nav.platform==='MacIntel'&&nav.maxTouchPoints>1))){
+      this.budget=Math.min(this.budget,48*1024*1024);
+    }
     this.lastView=new Float32Array(16);this.hasView=false;this.lastFov=null;this.motionUntil=0;this.lastFinished=-Infinity;
     this.seenSince=new Map();this.replacementSince=new Map();this.clock=()=>performance.now();
     this.candidateCache=cacheCandidates?new VillageTextureDemandCache(this):null;

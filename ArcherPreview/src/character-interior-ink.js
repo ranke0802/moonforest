@@ -56,7 +56,12 @@ function makeManager(scene,onDisposed=null){
  const collectEntry=(value,mesh)=>{if(!mesh.isDisposed()&&mesh.isEnabled()&&mesh.isVisible&&mesh.visibility>0&&value.look.interior&&value.look.interiorStrength>0&&(!scene.activeCamera||mesh.layerMask&scene.activeCamera.layerMask)&&actorIntersectsCamera(mesh,scene))active.push(mesh);};
  const maximumProfiles=Math.min(64,Math.max(2,(engine.getCaps().maxFragmentUniformVectors??128)-12));
  const size=()=>({width:Math.max(1,engine.getRenderWidth(true)),height:Math.max(1,engine.getRenderHeight(true))});
- const samplesFor=nextCamera=>Math.min(engine.getCaps().maxMSAASamples??1,Math.max(1,nextCamera?._postProcesses?.find(value=>value&&value!==post)?.samples??(engine.getCreationOptions?.().antialias?4:1)));
+ const isIosDevice=()=>{const nav=globalThis.navigator;return !!nav&&(/iPad|iPhone|iPod/.test(nav.userAgent??'')||(nav.platform==='MacIntel'&&nav.maxTouchPoints>1));};
+ // Cap iOS MSAA to 2x on the offscreen depth-resolve PostProcess to halve VRAM and avoid Metal depth-resolve GPU hangs.
+ const samplesFor=nextCamera=>{
+  const cap=Math.min(engine.getCaps().maxMSAASamples??1,isIosDevice()?2:4);
+  return Math.min(cap,Math.max(1,nextCamera?._postProcesses?.find(value=>value&&value!==post)?.samples??(engine.getCreationOptions?.().antialias?cap:1)));
+ };
  function detach(){
   if(!attached)return;attached=false;camera?.detachPostProcess(post);
  }

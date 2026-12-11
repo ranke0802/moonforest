@@ -101,6 +101,9 @@ import { PlayerHealthBar } from './player-health-bar.js';
 import { setupSettingsPanel } from './settings-panel.js';
 import {setupMovementSpeedSettings} from './movement-speed-settings.js';
 import {setupWeatherSettings} from './weather-settings.js';
+import {createV03Remaster} from './v03/remaster-theme.js';
+import {createV03NatureMeadow} from './v03/nature-meadow.js';
+import {createV03NatureWeather} from './v03/nature-weather.js';
 import {setupSummonPanel} from './summon-panel.js';
 import {setupBossPatternPanel} from './boss-pattern-settings.js';
 import {setupCharacterStylePanel} from './character-style-settings.js';
@@ -396,7 +399,7 @@ const swordTrailSettings=setupSwordTrailSettings({host:$('.settings-display-opti
 const interiorInkSettings=setupInteriorInkSettings({...(versionRoute.edition?{key:'moonforest-interior-ink-v3'}:null),host:$('.settings-display-options'),storage:equipmentStorage,onToggle:setInteriorLinesEnabled,onChange:()=>{renderActivity.wake();frameLoop?.invalidate();}});
 const qualityRestore=setupQualityRestoreSettings({...(versionRoute.edition?QUALITY_RESTORE_V03:null),host:$('.settings-display-options'),storage:equipmentStorage,onChange:value=>{setFarOutlinesEnabled(value.farOutlines);applyAdaptiveShadows();renderActivity.wake();frameLoop?.invalidate();}});setFarOutlinesEnabled(qualityRestore.value.farOutlines);
 if(import.meta.hot)import.meta.hot.dispose(()=>swordTrailSettings.dispose());
-const weatherSettings=setupWeatherSettings({host:$('.settings-display-options'),storage:equipmentStorage,getWorld:()=>world,onChange:()=>{renderActivity.wake();frameLoop?.invalidate();}});
+const weatherSettings=setupWeatherSettings({host:$('.settings-display-options'),storage:equipmentStorage,getWorld:()=>world,allowRain:!!versionRoute.edition&&!versionRoute.worldRevision,onChange:()=>{renderActivity.wake();frameLoop?.invalidate();}});
 const frameRateControl=setupFrameRateControl({select:$('#frame-rate-select'),storage:equipmentStorage,activity:renderActivity,onChange:fps=>{if(engine)engine.maxFPS=fps;}});
 if(import.meta.hot)import.meta.hot.dispose(()=>frameRateControl.dispose());
 const plainsViewDistanceControl=setupPlainsViewDistanceControl({select:$('#plains-view-distance-select'),storage:equipmentStorage,onChange:value=>{if(world)applyPlainsViewDistance(world,effectivePlainsView(value));renderActivity.wake();frameLoop?.invalidate();}});
@@ -630,7 +633,8 @@ function syncPhoneSharpen(){
   const native=globalThis.devicePixelRatio||1,css=Math.max(1,canvas.clientWidth||1),render=engine.getRenderWidth()/css,forced=new URLSearchParams(location.search).get('sharpen'),want=forced==='1'?true:forced==='0'?false:touchDevice&&render<native*.95;
   if(phoneSharpen&&(!want||phoneSharpenCamera!==camera)){try{phoneSharpen.dispose(phoneSharpenCamera);}catch{}phoneSharpen=null;phoneSharpenCamera=null;if(world)world.phoneSharpen=null;}
   if(!want)return;
-  const targetSamples=Math.min(adaptivePerformance.settings.msaaSamples??4,engine.getCaps().maxMSAASamples||1);
+  const nav=globalThis.navigator,iosDevice=!!nav&&(/iPad|iPhone|iPod/.test(nav.userAgent??'')||(nav.platform==='MacIntel'&&nav.maxTouchPoints>1));
+  const targetSamples=Math.min(iosDevice?2:4,adaptivePerformance.settings.msaaSamples??4,engine.getCaps().maxMSAASamples||1);
   if(phoneSharpen){if(phoneSharpen.samples!==targetSamples)phoneSharpen.samples=targetSamples;if(world)world.phoneSharpen=phoneSharpen;return;}
   try{phoneSharpen=new SharpenPostProcess('phone-sharpen',1,camera,undefined,engine);phoneSharpen.edgeAmount=.32;phoneSharpen.colorAmount=1;phoneSharpen.samples=targetSamples;phoneSharpenCamera=camera;if(world)world.phoneSharpen=phoneSharpen;}
   catch(error){console.warn('[render] sharpen unavailable',error);phoneSharpen=null;phoneSharpenCamera=null;if(world)world.phoneSharpen=null;}
@@ -1414,6 +1418,7 @@ function render(dt) {
   const framePreludeStart=frameDiagnostics.mark();
   elapsed += dt;
   world.tick(elapsed);
+  world.v03Remaster?.tick(elapsed,dt,actor?.position);
   if(world.dayCycle&&world.v03?.playing!==false)world.dayCycle.update(dt);
   world.effectWorld?.update(dt);
   if(world.sceneryStrikes){
@@ -1763,6 +1768,13 @@ try {
   world.buildingTextureSettings=buildingTextures;
   setFrameWorkContext(world.scene,{active:false,frameId:engine.frameId,generation:world.toolGeneration??0});
   world.weather=weatherSettings;weatherSettings.mapChanged();world.dayCycle?.mapChanged();
+  if(world.gameplayV03){
+    const nav=globalThis.navigator,iosDevice=!!nav&&(/iPad|iPhone|iPod/.test(nav.userAgent??'')||(nav.platform==='MacIntel'&&nav.maxTouchPoints>1));
+    const remaster=createV03Remaster({world,storage:equipmentStorage,getWeather:()=>weatherSettings.value,onChange:()=>{renderActivity.wake();frameLoop?.invalidate();}});
+    world.v03Remaster=remaster;
+    remaster.attachNature({meadow:createV03NatureMeadow(world,{ios:iosDevice}),weather:createV03NatureWeather(world,{ios:iosDevice})});
+    world.scene.onDisposeObservable.addOnce(()=>remaster.dispose());
+  }
   world.frameDiagnostics=frameDiagnostics;
   // 0.3: freeze drawn character materials (v03/actor-material-freeze.js); on trial with ?matfreeze=1.
   if(versionRoute.edition&&new URLSearchParams(location.search).get('matfreeze')==='1')world.actorMaterialFreeze=createActorMaterialFreeze(world.scene);

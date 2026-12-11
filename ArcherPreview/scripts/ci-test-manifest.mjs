@@ -201,6 +201,7 @@ export const CI_TEST_TIERS = Object.freeze({
   'ArcherPreview/tests/v03-save-store.test.js',
   'ArcherPreview/tests/combat-runtime-core.test.js',
   'ArcherPreview/tests/v03-fresh-eyes-polish.test.js',
+  'ArcherPreview/tests/v03-remaster-nature.test.js',
  ]),
 });
 
