@@ -34,14 +34,16 @@ export function writeStep(node,text){
 export function createQuestPager({doc,host,mainPage,onPage=()=>{}}){
  const make=(tag,className,text)=>{const node=doc.createElement(tag);node.className=className;if(text!==undefined)node.textContent=text;return node;};
  const bar=make('div','v03-quest-pager'),prev=make('button','v03-quest-turn is-prev','‹'),next=make('button','v03-quest-turn is-next','›');
- const count=make('span','v03-quest-count'),dots=make('span','v03-quest-dots'),tracking=make('span','v03-quest-tracking');
+ const count=make('span','v03-quest-count v03-sr-only'),dots=make('div','v03-quest-dots'),tracking=make('span','v03-quest-tracking');
+ const turns=make('span','v03-quest-turns');
  prev.type=next.type='button';dots.setAttribute('aria-hidden','true');count.setAttribute('aria-live','polite');
- bar.append(prev,count,dots,tracking,next);bar.hidden=true;
+ turns.append(prev,next);
+ bar.append(count,tracking,turns);bar.hidden=true;
  const frame=make('div','v03-quest-pages'),track=make('div','v03-quest-track');
  mainPage.classList.add('v03-quest-page');track.append(mainPage);frame.append(track);
- host.prepend(bar);host.append(frame);
+ host.prepend(bar);host.append(frame,dots);
  // id -> {id,node,title,step,titleText,stepText}; list: the errand pages in order.
- const pages=new Map();let list=[],index=0,order='',lastTransform='',lastCount='',lastDots=-1,lastTotal=-1;
+ const pages=new Map();let list=[],index=0,order='',lastTransform='',lastCount='',lastDots=-1,lastDotSig='';
  function pageFor(id){
   let page=pages.get(id);if(page)return page;
   const node=make('div','v03-quest-page v03-quest-errand'),kicker=make('small','v03-quest-kicker',t('hud.errand')),title=make('strong','v03-errand-title'),step=make('p','v03-errand-step');
@@ -52,22 +54,35 @@ export function createQuestPager({doc,host,mainPage,onPage=()=>{}}){
   const at=index?-index*100:0,value=dx?`translate3d(${at}%,0,0) translateX(${Math.round(dx)}px)`:`translate3d(${at}%,0,0)`;
   if(value===lastTransform)return;lastTransform=value;track.style.transform=value;
  }
+ function paintDots(){
+  const sig='m'+list.map(page=>page.special?'s':'e').join('');
+  if(sig!==lastDotSig){
+   lastDotSig=sig;
+   const nodes=[make('i','v03-quest-dot is-main')];
+   for(const page of list)nodes.push(make('i',page.special?'v03-quest-dot is-special':'v03-quest-dot is-errand'));
+   dots.replaceChildren(...nodes);
+   lastDots=-1;
+  }
+  if(lastDots!==index){
+   let i=0;for(const dot of dots.children)dot.classList.toggle('is-on',i++===index);
+  }
+ }
  function paintBar(){
   const total=list.length+1,on=list.length>0;
   bar.hidden=!on;host.classList.toggle('has-pages',on);
   host.classList.toggle('is-special-page',index>0&&!!list[index-1]?.special);
+  paintDots();
   // No errand pages: the main quest is the only page and always shown. 2026-12-02 (user: "from a new
   // game the quest does not show until the alpha wolf"): a page turned to an errand left the main page
   // aria-hidden (visibility:hidden) once that errand ended or a new game began, until errands came back.
-  if(!on){if(mainPage.getAttribute('aria-hidden')!=='false')mainPage.setAttribute('aria-hidden','false');lastDots=-1;return;}
+  if(!on){if(mainPage.getAttribute('aria-hidden')!=='false')mainPage.setAttribute('aria-hidden','false');lastDots=index;return;}
   const specialCount=list.reduce((n,page)=>n+(page.special?1:0),0),normalCount=list.length-specialCount;
   const onSpecial=index>0&&!!list[index-1]?.special;
   const text=onSpecial||(specialCount>0&&normalCount===0)?t('hud.specialCount',{n:specialCount}):specialCount>0?`${t('hud.errandCount',{n:normalCount})} · ${t('hud.specialCount',{n:specialCount})}`:t('hud.errandCount',{n:list.length});
   count.classList.toggle('is-special-count',onSpecial||specialCount>0);
   if(text!==lastCount){lastCount=text;count.textContent=text;tracking.textContent=t('hud.tracking');}
-  if(total!==lastTotal){lastTotal=total;dots.replaceChildren(...Array.from({length:total},()=>make('i','v03-quest-dot')));lastDots=-1;}
   if(lastDots!==index){
-   lastDots=index;let i=0;for(const dot of dots.children)dot.classList.toggle('is-on',i++===index);
+   lastDots=index;
    mainPage.setAttribute('aria-hidden',String(index!==0));
    for(const [i,page] of list.entries())page.node.setAttribute('aria-hidden',String(i+1!==index));
    prev.disabled=index===0;next.disabled=index===total-1;
@@ -102,11 +117,12 @@ export function createQuestPager({doc,host,mainPage,onPage=()=>{}}){
   if(to===index){place();return false;}
   index=to;paintBar();place();onPage(index===0?null:list[index-1].id);return true;
  }
- // A new errand: the page stays, the count line lights up for a moment.
- function pulse(){if(bar.hidden)return;count.classList.remove('is-new');void count.offsetWidth;count.classList.add('is-new');}
+ // A new errand: the page stays, the dots & count pulse for a moment.
+ function pulse(){if(bar.hidden)return;for(const node of [count,dots]){node.classList.remove('is-new');void node.offsetWidth;node.classList.add('is-new');}}
  const onPrev=event=>{event.preventDefault();go(-1);},onNext=event=>{event.preventDefault();go(1);};
  prev.addEventListener('click',onPrev);next.addEventListener('click',onNext);
  count.addEventListener('animationend',()=>count.classList.remove('is-new'));
+ dots.addEventListener('animationend',()=>dots.classList.remove('is-new'));
  // Mouse, pen and touch share the same drag threshold.
  let drag=null;
  const down=event=>{

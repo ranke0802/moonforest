@@ -122,7 +122,7 @@ export default {
   'treasure.open':'Mở · Bậc {tier}',
   // Optional errands (2026-11-24).
   'hud.errand':'Việc nhờ','hud.special':'Nhiệm vụ đặc biệt','errand.accepted':'Việc nhờ · {title}','errand.done':'Hoàn thành việc nhờ','errand.received':'Đã nhận · {items}',
-  'hud.tracking':'✦ Đang dẫn đường','guide.tracking':({title})=>'Ánh dẫn đường → '+title,'hud.errandCount':'Việc nhờ {n}','hud.specialCount':'Nhiệm vụ đặc biệt {n}','hud.questPage':'Trang nhiệm vụ {n}/{total}',
+  'hud.tracking':'✦ Đang dẫn','guide.tracking':({title})=>'Ánh dẫn đường → '+title,'hud.errandCount':'Việc nhờ {n}','hud.specialCount':'Nhiệm vụ đặc biệt {n}','hud.questPage':'Trang nhiệm vụ {n}/{total}',
   'talk.menu.rest':'Nghỉ trọ','talk.menu.brew':'Pha chế',
   'settings.playerTexture':'Kết cấu nhân vật','settings.playerTexture2k':'2K (mặc định)','settings.playerTexture4k':'4K','settings.playerTexture4kOff':'4K (thiết bị không hỗ trợ)','settings.playerTextureNote':'4K sắc nét hơn nhưng phải tải nhiều hơn. Thay đổi có hiệu lực từ lần vào sau.','settings.playerTextureNext':'Thay đổi sẽ có hiệu lực từ lần vào sau.','settings.playerTextureNote4kOff':'Thiết bị này không dùng được kết cấu 4K nên dùng 2K.',
   'settings.playerTexture2kPlain':'2K','settings.playerTexture4kDefault':'4K (mặc định)',

@@ -193,12 +193,44 @@ test('story: taking a new errand keeps the page and lights the count; finishing 
 });
 
 // 2026-12-08 (user): players did not know the pages turn, nor that the guide light follows the page shown.
-test('the page bar says the light follows the page shown, and turning says where it goes now',()=>{
+ test('the page bar says the light follows the page shown, and turning says where it goes now',()=>{
  const f=pager();f.p.set(THREE,null);
- assert.equal(f.host.querySelector('.v03-quest-tracking').textContent,'✦ 길잡이 안내 중');
+ assert.equal(f.host.querySelector('.v03-quest-tracking').textContent,'✦ 안내 중');
  const story=readFileSync(new URL('../src/v03/story.js',import.meta.url),'utf8');
  assert.match(story,/if\(title\)hud\.guide\(t\('guide\.tracking',\{title\}\),\{seconds:2\.6\}\);/);
  assert.match(story,/if\(pages\.length\)trigger\('quest-pages'\);/);
  assert.ok(ERRANDS&&QUESTS);
  for(const pack of [en,ja,vi,zh])assert.ok(pack.ui['hud.tracking']&&pack.ui['guide.tracking']&&pack.story.tips['quest-pages']);
+});
+
+test('compact quest panel keeps bottom-right typed color dots and top-right arrows with edge blocking',()=>{
+ const f=pager();
+ // Single main quest: no arrows, 1 main dot active
+ f.p.set([],null);
+ assert.equal(f.$('.v03-quest-pager').hidden,true,'arrows hidden when there is nothing to turn');
+ const mainOnly=[...f.host.querySelectorAll('.v03-quest-dot')];
+ assert.equal(mainOnly.length,1);
+ assert.ok(mainOnly[0].classList.contains('is-main')&&mainOnly[0].classList.contains('is-on'));
+
+ // Main + optional errand + special quest: bottom-right typed dots & top-right arrows with disabled edge blocking
+ f.p.set([
+  {id:'S01',title:'울타리 밖 발자국',step:'진행 중 (0/2)'},
+  {id:'S08',title:'우두머리 늑대',step:'우두머리 처치',special:true},
+ ],null);
+ assert.equal(f.$('.v03-quest-pager').hidden,false);
+ const dots=[...f.host.querySelectorAll('.v03-quest-dot')];
+ assert.deepEqual(dots.map(d=>d.classList.contains('is-main')?'main':d.classList.contains('is-special')?'special':'errand'),['main','errand','special']);
+ assert.deepEqual(dots.map(d=>d.classList.contains('is-on')),[true,false,false]);
+ // First page: prev stays visible in DOM and is disabled (blocked), next is enabled
+ assert.equal(f.$('.v03-quest-turn.is-prev').hidden,false);
+ assert.equal(f.$('.v03-quest-turn.is-prev').disabled,true);
+ assert.equal(f.$('.v03-quest-turn.is-next').disabled,false);
+ // Move to last page (special): prev enabled, next stays visible and is disabled (blocked)
+ f.$('.v03-quest-turn.is-next').click();
+ f.$('.v03-quest-turn.is-next').click();
+ assert.deepEqual([...f.host.querySelectorAll('.v03-quest-dot')].map(d=>d.classList.contains('is-on')),[false,false,true]);
+ assert.equal(f.$('.v03-quest-turn.is-prev').disabled,false);
+ assert.equal(f.$('.v03-quest-turn.is-next').hidden,false);
+ assert.equal(f.$('.v03-quest-turn.is-next').disabled,true);
+ f.p.dispose();
 });
