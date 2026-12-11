@@ -81,18 +81,18 @@ void main(){
   vec2 ripple2=(wave2.rg*2.0-1.0)*.12;
   vec2 slope2=vec2(-bend.y,bend.x)*(ripple.x+ripple2.x)+bend*(ripple.y+ripple2.y);
   n=normalize(vec3(slope2.x,1.0,slope2.y));
-  vec3 shallowCol=mix(vec3(.29,.35,.22),riverShallow,smoothstep(.0,.14,bank));
-  color=mix(shallowCol,riverDeep,smoothstep(.08,.82,depth));
-  float caustic=smoothstep(.54,.84,wave.b*wave2.b*1.65)*(1.0-depth*.42);
-  color+=vec3(.16,.28,.24)*caustic*.62;
-  float fresnel=pow(1.0-clamp(dot(n,eye),0.0,1.0),2.6);
-  color=mix(color,riverSky,fresnel*.55);
+  vec3 shallowCol=mix(vec3(.30,.34,.22),riverShallow,smoothstep(.0,.22,bank));
+  color=mix(shallowCol,riverDeep,smoothstep(.10,.86,depth));
+  float caustic=smoothstep(.56,.86,wave.b*wave2.b*1.65)*(1.0-depth*.48);
+  color+=vec3(.11,.20,.17)*caustic*.48;
+  float fresnel=pow(1.0-clamp(dot(n,eye),0.0,1.0),2.8);
+  color=mix(color,riverSky,fresnel*.42);
   vec3 halfLight=normalize(normalize(sunDirection)+eye);
   float glint=pow(max(0.0,dot(n,halfLight)),44.0);
-  color+=mix(vec3(.92,.96,.88),riverSky,.35)*glint*.52;
+  color+=mix(vec3(.88,.92,.82),riverSky,.30)*glint*.40;
   float shoreWave=wave.b*.65+wave2.b*.35;
-  float foamEdge=(1.0-smoothstep(.015,.15,bank))*smoothstep(.46,.74,shoreWave+.12*(1.0-bank*6.0));
-  color=mix(color,vec3(.88,.95,.93),clamp(foamEdge*.72,0.0,0.82));
+  float foamEdge=(1.0-smoothstep(.015,.13,bank))*smoothstep(.50,.76,shoreWave+.10*(1.0-bank*6.0));
+  color=mix(color,vec3(.78,.85,.82),clamp(foamEdge*.58,0.0,0.65));
   // Player wading ripple rings near the river
   float pDist=length(vPosition.xz-riverPlayer.xy);
   if(pDist<3.6){

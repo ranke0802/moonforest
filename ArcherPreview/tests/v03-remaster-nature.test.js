@@ -131,8 +131,19 @@ test('0.3 meadow, weather, and V2 plains river honor draw/texture budgets and di
   remaster.tick(2.5,0.016,{x:10,y:0,z:12});
   const mInfo=meadow.inspect(),wInfo=weatherFx.inspect(),rInfo=river.inspect();
   assert.equal(mInfo.draws,2);assert.equal(mInfo.extraTextureBytes,0);assert.ok(mInfo.grassCount>0,'meadow populates grass around player');
+  assert.doesNotMatch(meadow.grassMesh.material._shaderPath.fragmentSource,/pow\([^)]*1\.0\/2\.2/,'grass must not double-gamma StandardMaterial sRGB ground color');
+  assert.doesNotMatch(meadow.flowerMesh.material._shaderPath.fragmentSource,/pow\([^)]*1\.0\/2\.2/,'flowers must not double-gamma StandardMaterial sRGB ground color');
   assert.equal(wInfo.draws,2,'rain renders streaks + ground ripples');assert.equal(wInfo.extraTextureBytes,0);
   assert.equal(rInfo.draws,1);assert.equal(rInfo.opaque,true);assert.equal(rInfo.textureBytes,16384);
+
+  // Verify no grass instance is spawned on authored plains roads (e.g. village road around (-61, -20))
+  remaster.tick(3.0,0.016,{x:-61,y:0,z:-20});
+  const matBuf=meadow.grassMesh._thinInstanceDataStorage.matrixData;
+  const gCount=meadow.grassMesh.thinInstanceCount;
+  for(let i=0;i<gCount;i++){
+    const gx=matBuf[i*16+12],gz=matBuf[i*16+14];
+    assert.ok(Math.hypot(gx-(-61),gz-(-20))>1.5,'grass must stay off road center (-61, -20)');
+  }
 
   // Entering cave hides both outdoor meadow & weather (0 draws)
   world.mapId='witch-cave';world.cave=true;remaster.onMapChanged();

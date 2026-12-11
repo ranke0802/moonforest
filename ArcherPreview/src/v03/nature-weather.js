@@ -16,6 +16,7 @@ uniform mat4 view;
 uniform mat4 viewProjection;
 uniform float uTime;
 uniform vec3 uCenter;
+uniform vec3 uEyePos;
 uniform vec3 uBoxSize; // x=width, y=height, z=depth
 uniform float uScale;
 uniform float uSpeed;
@@ -31,17 +32,18 @@ void main(void){
   raw.y+=sin(uTime*0.65*uSpeed+moteSeed.w*11.3)*0.65+uTime*0.18*uSpeed;
   vec3 rel=mod(raw-uCenter,uBoxSize)-uBoxSize*0.5;
   vec3 centerW=uCenter+rel;
-  // Soft fade near volume boundaries so particles never pop
+  // Soft fade near volume boundaries and near the camera lens so motes never blow up close-up
   vec3 edgeDist=1.0-abs(rel)/(uBoxSize*0.5);
-  float edgeFade=smoothstep(0.0,0.22,min(edgeDist.x,min(edgeDist.y,edgeDist.z)));
+  float edgeFade=smoothstep(0.0,0.24,min(edgeDist.x,min(edgeDist.y,edgeDist.z)));
+  float nearCamFade=smoothstep(2.4,5.8,length(centerW-uEyePos));
   float pulse=0.45+0.55*sin(uTime*2.2+moteSeed.w*17.0);
   // Camera-facing billboard quad
   vec3 camRight=vec3(view[0][0],view[1][0],view[2][0]);
   vec3 camUp=vec3(view[0][1],view[1][1],view[2][1]);
-  float size=uScale*(0.65+0.65*fract(moteSeed.w*13.7));
+  float size=uScale*(0.65+0.55*fract(moteSeed.w*13.7));
   vec3 worldPos=centerW+(camRight*position.x+camUp*position.y)*size;
   vUv=uv;
-  vAlpha=edgeFade*pulse;
+  vAlpha=edgeFade*nearCamFade*pulse;
   vSeed=fract(moteSeed.w*7.3);
   gl_Position=viewProjection*vec4(worldPos,1.0);
 }`;
@@ -182,7 +184,7 @@ export function createV03NatureWeather(world,{ios=false}={}){
   const glowMesh=buildQuad('v03-weather-glow',scene,false);
   const glowMat=new ShaderMaterial('v03-weather-glow-mat',scene,{vertexSource:GLOW_VERTEX,fragmentSource:GLOW_FRAGMENT},{
     attributes:['position','uv','moteSeed'],
-    uniforms:['world','view','viewProjection','uTime','uCenter','uBoxSize','uScale','uSpeed','uColorA','uColorB','uIntensity'],
+    uniforms:['world','view','viewProjection','uTime','uCenter','uEyePos','uBoxSize','uScale','uSpeed','uColorA','uColorB','uIntensity'],
     needAlphaBlending:true,
     needAlphaTesting:false,
   });
@@ -290,15 +292,17 @@ export function createV03NatureWeather(world,{ios=false}={}){
     const pz=Number.isFinite(playerPos?.z)?playerPos.z:0;
     if(glowMesh.isEnabled()){
       const isFirefly=mode==='firefly';
-      center.set(px,py+(isFirefly?1.75:2.2),pz);
+      const eye=world.camera?.globalPosition??world.camera?.position??center;
+      center.set(px,py+(isFirefly?1.65:2.1),pz);
       glowMat.setFloat('uTime',seconds);
       glowMat.setVector3('uCenter',center);
+      glowMat.setVector3('uEyePos',eye);
       glowMat.setVector3('uBoxSize',glowBox);
-      glowMat.setFloat('uScale',isFirefly?0.17:0.13);
+      glowMat.setFloat('uScale',isFirefly?0.105:0.058);
       glowMat.setFloat('uSpeed',isFirefly?0.85:0.55);
       glowMat.setColor3('uColorA',colorA);
       glowMat.setColor3('uColorB',colorB);
-      glowMat.setFloat('uIntensity',isFirefly?1.05:0.78);
+      glowMat.setFloat('uIntensity',isFirefly?0.92:0.56);
     }
     if(rainMesh.isEnabled()){
       const rainAmt=state?.rainIntensity??1;

@@ -1,5 +1,11 @@
 # 0.3 변경 기록
 
+## 2026-12-11 18시 05분 · 0.3 초원 풀 이중 감마 제거·도로 위 풀 완전 차단·군락/홀씨/강물 톤 보정 (Neon)
+- **풀 하얗게 붕 뜨는 현상 수정(`src/v03/nature-meadow.js`)**: 본편 `StandardMaterial` 바닥 텍스처(`diffuseTexture`)가 이미 sRGB 공간임에도 `pow(1/2.2)`를 중복 적용하던 이중 감마 버그를 제거하고, `sky.js`와 동일한 `exposure^(1/2.2)`·`contrast` 매칭 + 뿌리 접지 음영(AO `0.82`)으로 바닥 색에 자연스럽게 밀착되도록 수정.
+- **길 위 풀 생성 완전 차단(`src/v03/nature-meadow.js`)**: 셰이더 `soilMask`의 `< 0.995` 상한 버그(길 한복판 `alpha = 1.0` 통과)를 제거하고, CPU 배치 단계에서도 대평원(`plainsRoadDistance`)·마물의 숲(`forestRoadDistance`)·마을(`VILLAGE_GROUND_ROUTES`+중앙 광장) 도로를 직접 회피하도록 이중 차단.
+- **군락·홀씨·강물 마감(`src/v03/nature-meadow.js`, `src/v03/nature-weather.js`, `src/v03/remaster-theme.js`, `src/plains-river.js`)**: 풀을 6잎 낮고 넓은 군락형(청크당 5패치 뭉침)으로 개편하고, 카메라 코앞 홀씨 크기 축소(`0.13→0.058`) 및 근접 페이드아웃(`2.4~5.8m`), 강물 채도 차분화 반영.
+- **검증**: `v03-remaster-nature`(이중 감마 부재·도로 중심 풀 0개 회귀 포함)·`plains-river`·`ci-manifest-and-cycles` 16/16 PASS + 0.3 빌드·스테이징 통과.
+
 ## 2026-12-11 17시 45분 · 0.3 배경 리마스터(노선 B · 캐릭터/몬스터 GBR 미적용) + 자연 연출 4종 + 아이폰 13 Pro Max 멈춤 방지 5대 안정화 패치 배포 (Neon)
 - **0.3 배경 리마스터 노선 B (캐릭터·몬스터 GBR 미적용 100% 보존)**:
   - `src/v03/remaster-theme.js` 신설 및 `src/village-toon.js` 확장: 0.3 전용 4맵 시그니처 색온도(숲의 경계 마을=맑은 오전 햇살+청록 그림자, 윈드몬 대평원=선명한 초원 낮, 마물의 숲=서늘한 푸른 달빛 밤+별·달, 마녀의 동굴=보랏빛 심연·기존 FoW 유지) 및 `VillageToonShade`/`VillageGroundShade` 청록·인디고 색 그림자 적용(0.2는 `w=0` 분기로 바이트 동일 동작 보존).
