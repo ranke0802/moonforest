@@ -146,6 +146,16 @@ test('0.3 meadow, weather, and V2 plains river honor draw/texture budgets and di
     assert.ok(Math.hypot(gx-(-61),gz-(-20))>1.5,'grass must stay off road center (-61, -20)');
   }
 
+  // Verify village north gate (z=72) keeps meadow grass & wildflowers seamlessly and expands vista fog
+  world.mapId='village';world.plains=false;world.cave=false;
+  remaster.onMapChanged();
+  remaster.tick(3.5,0.016,{x:0,y:0,z:72});
+  const vInfo=meadow.inspect();
+  assert.ok(vInfo.grassCount>=400,'village north exit corridor must retain lush meadow grass');
+  assert.ok(vInfo.flowerCount>=40,'village north exit corridor must retain wildflowers');
+  assert.ok(world.villageVistaScale>1.6,'village north gate widens plains vista fog & cull range');
+  assert.ok(world.scene.fogStart>=95,'village north gate prevents white fog wall over plains lookout hill');
+
   // Entering cave hides both outdoor meadow & weather (0 draws)
   world.mapId='witch-cave';world.cave=true;remaster.onMapChanged();
   assert.equal(meadow.inspect().draws,0);

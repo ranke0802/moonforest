@@ -1,5 +1,10 @@
 # 0.3 변경 기록
 
+## 2026-12-11 18시 42분 · 마을 대평원 전경 안개·원경 산 개선 + 마을 전체·성문 밖 풀숲·들꽃 대평원 수준 통일 (Neon)
+- **마을 북쪽 대평원 전경 개선(`src/plains-view-distance.js`, `src/v03/remaster-theme.js`)**: 마을 북쪽 성문/출구 길(`z 26..60m`) 접근 시 `villageVistaScale(1.0→1.75)`로 안개(`fogStart/fogEnd`)와 셀 컬링(`cellCull`)을 부드럽게 열어 대평원 전망대 언덕이 하얀 안개 벽에 깎이거나 나무가 Bayer 도트 점박이로 잘리는 현상을 제거하고, 원경 산(`mountains`)에 맑은 청록 대기 산란 톤(`mountainTint [1.24, 1.38, 1.50]`)을 맞춰 정원근감 복원.
+- **마을 풀숲·들꽃 대평원 통일(`src/v03/nature-meadow.js`, `src/v03/remaster-theme.js`)**: 마을 풀숲 영역을 `54m` 제한에서 북쪽 성문 출구·전경 경계(`z ≤ 79.5, |x| ≤ 44`)까지 확장하고, 마을 밀도(`0.72→0.96`)·들꽃(`0.75→1.10`)·색감 팔레트를 대평원과 동일하게 통일해 포탈 이동 시 생경함 해소.
+- **검증**: `v03-remaster-nature`(마을 북쪽 성문 `z=72` 풀 400+/들꽃 40+·`villageVistaScale>1.6`·안개 확장 포함)·`plains-river`·`village-plains-outskirts-ground`·`ci-manifest-and-cycles` 20/20 PASS + 0.3 빌드·스테이징 통과.
+
 ## 2026-12-11 18시 23분 · 0.3 초원 풀숲·들꽃 셰이더 알파 컷 소실 버그 수정 + 2.7배 밀도 집중·바닥 채도 보정 (Neon)
 - **풀숲·들꽃 소실 버그 수정(`src/v03/nature-meadow.js`)**: GPU 텍스처 알파로 초원 전체를 지우던 셰이더 `uHasSoilMask`/`roadFade` 컷을 완전 삭제하고, CPU 3맵 도로/광장 거리 직접 회피만으로 길 위 풀을 차단해 초원 풀숲·들꽃이 100% 정상 출력되도록 복구.
 - **시각 체감·밀도·바닥 채도 조율(`src/v03/nature-meadow.js`, `src/village-toon.js`, `src/v03/remaster-theme.js`)**: 동일 삼각형 예산으로 배치 반경을 `36m→22m`(모바일 `20m`, `chunkSize=6`)로 좁혀 캐릭터 주변 밀도를 약 2.7배 집중, 풀 높이 `33~50cm`·들꽃 크기 복원, `VillageGroundShade`에도 노선 B 채도 보정(`satBoost 1.15~1.16`)을 추가해 바닥과 풀숲의 색감 일체감 강화.

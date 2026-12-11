@@ -8,6 +8,7 @@
 // fog, river, meadow and weather particles receive the remastered palette.
 import {Color3,Vector3} from '@babylonjs/core';
 import {SKY_HORIZON} from '../sky.js';
+import {plainsRenderRange} from '../plains-view-distance.js';
 
 export const V03_REMASTER_KEY='moonforest:v03-remaster:v1';
 export const REMASTER_TIMES=Object.freeze(['auto','morning','sunset','moonlit']);
@@ -51,23 +52,24 @@ export function writeRemasterPrefs(storage,prefs){
 export const MAP_REMASTER_PRESETS=Object.freeze({
   village:Object.freeze({
     id:'village',
-    sunTint:[1.05,1.02,0.95],
-    shadowTint:[0.64,0.82,0.92],
-    groundTint:[1.03,1.04,0.97],
-    groundShadowTint:[0.54,0.72,0.83],
-    satBoost:1.15,
+    sunTint:[1.06,1.03,0.94],
+    shadowTint:[0.62,0.81,0.92],
+    groundTint:[1.04,1.05,0.96],
+    groundShadowTint:[0.52,0.71,0.82],
+    satBoost:1.16,
     topLift:0.08,
-    exposure:1.16,
+    exposure:1.17,
     contrast:1.08,
-    horizon:[0.62,0.80,0.90],
-    fogColor:[0.56,0.72,0.78],
-    mountainTint:[0.86,0.96,1.04],
+    horizon:[0.60,0.79,0.91],
+    fogColor:[0.55,0.73,0.83],
+    mountainTint:[1.24,1.38,1.50],
+    mountainHaze:[0.08,0.14,0.20],
     skyNight:0,
-    skyGlow:[0.07,0.04,0.01],
+    skyGlow:[0.06,0.035,0.0],
     moonDir:[0.35,0.52,-0.78],
-    riverShallow:[0.20,0.44,0.40],
-    riverDeep:[0.09,0.26,0.32],
-    riverSky:[0.44,0.62,0.70],
+    riverShallow:[0.19,0.44,0.40],
+    riverDeep:[0.08,0.25,0.32],
+    riverSky:[0.42,0.61,0.70],
     grassTipTint:[1.06,1.12,0.88],
     particleMode:'pollen',
   }),
@@ -83,7 +85,8 @@ export const MAP_REMASTER_PRESETS=Object.freeze({
     contrast:1.08,
     horizon:[0.60,0.79,0.91],
     fogColor:[0.55,0.73,0.83],
-    mountainTint:[0.84,0.95,1.05],
+    mountainTint:[1.22,1.36,1.48],
+    mountainHaze:[0.08,0.14,0.20],
     skyNight:0,
     skyGlow:[0.06,0.035,0.0],
     moonDir:[0.35,0.52,-0.78],
@@ -152,7 +155,7 @@ export const TIME_REMASTER_OVERRIDES=Object.freeze({
     contrast:1.08,
     horizon:[0.62,0.81,0.92],
     fogColor:[0.56,0.74,0.82],
-    mountainTint:[0.86,0.96,1.05],
+    mountainTint:[1.24,1.38,1.50],
     skyNight:0,
     skyGlow:[0.08,0.045,0.01],
     moonDir:[0.35,0.52,-0.78],
@@ -173,7 +176,7 @@ export const TIME_REMASTER_OVERRIDES=Object.freeze({
     contrast:1.10,
     horizon:[0.90,0.63,0.46],
     fogColor:[0.80,0.56,0.44],
-    mountainTint:[1.04,0.76,0.70],
+    mountainTint:[1.30,0.98,0.90],
     skyNight:0.10,
     skyGlow:[0.44,0.18,0.04],
     moonDir:[0.35,0.52,-0.78],
@@ -253,7 +256,9 @@ export function createV03Remaster({world,storage=null,getWeather=()=>'clear',onC
   const horizonColor=new Color3();
   const baseFogColor=new Color3(0.55,0.73,0.83);
   const mountainColor=new Color3(1,1,1);
-  let lastWeather='clear',disposed=false;
+  const mountainHaze=new Color3(0,0,0);
+  const BLACK=Color3.Black();
+  let lastWeather='clear',disposed=false,lastVistaScale=1;
   let meadow=null,weatherFx=null;
   const listeners=new Set();
 
@@ -328,11 +333,15 @@ export function createV03Remaster({world,storage=null,getWeather=()=>'clear',onC
         if(world.mountains?.material&&preset.mountainTint){
           const [mr,mg,mb]=preset.mountainTint;
           mountainColor.set(mr,mg,mb);
+          const haze=preset.mountainHaze;
+          if(haze)mountainHaze.set(haze[0]*(1-rainMix*.5),haze[1]*(1-rainMix*.5),haze[2]*(1-rainMix*.5));
+          else mountainHaze.copyFrom(BLACK);
           const mMat=world.mountains.material;
           if(mMat.albedoColor){
             const wasFrozen=mMat.isFrozen;
             if(wasFrozen)mMat.unfreeze();
             mMat.albedoColor.copyFrom(mountainColor);
+            if(mMat.emissiveColor)mMat.emissiveColor.copyFrom(mountainHaze);
             if(wasFrozen)mMat.freeze();
           }
         }
@@ -348,6 +357,7 @@ export function createV03Remaster({world,storage=null,getWeather=()=>'clear',onC
           const wasFrozen=mMat.isFrozen;
           if(wasFrozen)mMat.unfreeze();
           mMat.albedoColor.copyFrom(WHITE);
+          if(mMat.emissiveColor)mMat.emissiveColor.copyFrom(BLACK);
           if(wasFrozen)mMat.freeze();
         }
       }
@@ -365,10 +375,34 @@ export function createV03Remaster({world,storage=null,getWeather=()=>'clear',onC
     weatherFx?.syncState?.(state);
   }
 
+  function updateVillageNorthVista(playerPos,state){
+    if(world.mapId!=='village'||world.cave||!state?.active){
+      if(world.villageVistaScale&&world.villageVistaScale!==1){world.villageVistaScale=1;lastVistaScale=1;}
+      return;
+    }
+    const pz=Number.isFinite(playerPos?.z)?playerPos.z:0;
+    // Smoothly widen fog and scenery cull as the player approaches the north gate (z 26..60 -> 1.0..1.75)
+    // so the reciprocal plains lookout hill and trees never clip into a white fog wall or Bayer-dither.
+    const t=Math.max(0,Math.min(1,(pz-26)/34));
+    const smooth=t*t*(3-2*t);
+    const next=Math.round((1+smooth*0.75)*100)/100;
+    if(next===lastVistaScale)return;
+    lastVistaScale=next;
+    world.villageVistaScale=next;
+    if(state.weatherMode!=='fog'&&!world.villageOverview){
+      const range=plainsRenderRange(world);
+      world.scene.fogStart=state.weatherMode==='rain'?Math.min(range.fogStart,96):range.fogStart;
+      world.scene.fogEnd=state.weatherMode==='rain'?Math.min(range.fogEnd,168):range.fogEnd;
+      if(world.villageVisibility)world.villageVisibility.timer=0;
+      world.villageStreaming?.demand?.invalidate?.();
+    }
+  }
+
   function tick(seconds,dt,playerPos){
     if(disposed||!world?.scene||world.scene.isDisposed)return;
     const state=world.scene.metadata?.v03Remaster;
     if(!state)return;
+    updateVillageNorthVista(playerPos,state);
     if(state.active&&!world.cave&&state.skyNight>0&&world.sky?.material){
       skyNightVec.y=(seconds*1.6)%(Math.PI*200);
       world.sky.material.setVector4('skyNight',{x:state.skyNight,y:skyNightVec.y,z:0,w:0});
@@ -417,6 +451,7 @@ export function createV03Remaster({world,storage=null,getWeather=()=>'clear',onC
       apply();notify();
     },
     onMapChanged(){
+      world.villageVistaScale=1;lastVistaScale=1;
       meadow?.onMapChanged?.();
       weatherFx?.onMapChanged?.();
       apply();

@@ -15,12 +15,12 @@ import {VILLAGE_GROUND_ROUTES,sampleGroundCurve} from '../village-ground-layout.
 
 let cachedVillageRoutes=null;
 function villageRoadDistance(x,z){
-  // Central town plaza stays clear of meadow grass.
-  let best=Math.hypot(x,z)-10.5;
+  // Central town plaza stays clear of meadow grass while letting grass grow right up to the cobble edge.
+  let best=Math.hypot(x,z)-8.2;
   if(best<0)return best;
   if(!cachedVillageRoutes){
     cachedVillageRoutes=VILLAGE_GROUND_ROUTES.map(r=>({
-      halfWidth:r.width*0.5+0.85,
+      halfWidth:r.width*0.5+0.55,
       samples:sampleGroundCurve(r.points,{closed:!!r.closed,step:1.1}),
     }));
   }
@@ -414,16 +414,22 @@ export function createV03NatureMeadow(world,{ios=false}={}){
   }
 
   function isPlayableSpot(x,z){
-    const limit=mapId==='great-plains'?102:mapId==='monster-forest'?74:54;
-    if(x*x+z*z>limit*limit)return false;
-    // Direct CPU exclusion of authored roads, trails, plazas and river
     if(mapId==='great-plains'){
+      if(x*x+z*z>102*102)return false;
       if(plainsRoadDistance(x,z)<1.15)return false;
       if(nearPlainsStream(x,z))return false;
     }else if(mapId==='monster-forest'){
+      if(x*x+z*z>74*74)return false;
       if(forestRoadDistance(x,z)<1.0)return false;
     }else if(mapId==='village'){
-      if(villageRoadDistance(x,z)<0.9)return false;
+      // Cover the entire village AND the north-gate exit corridor out to z=79.5 so grass
+      // and wildflowers continue seamlessly across the plains boundary without a bare strip.
+      const inTown=x*x+z*z<=58*58;
+      const inNorthExit=z>=40&&z<=79.5&&Math.abs(x)<=44;
+      if(!inTown&&!inNorthExit)return false;
+      if(villageRoadDistance(x,z)<0.85)return false;
+    }else{
+      if(x*x+z*z>54*54)return false;
     }
     const terrain=world.terrain;
     if(terrain?.heightAt){
@@ -431,7 +437,11 @@ export function createV03NatureMeadow(world,{ios=false}={}){
       const hx=terrain.heightAt(x+0.8,z),hz=terrain.heightAt(x,z+0.8);
       if(Math.abs(hx-h0)>0.58||Math.abs(hz-h0)>0.58)return false;
     }
-    if(world.navigation?.free&&!world.navigation.free({x,z},0.55))return false;
+    // In the village north-gate exterior (z > 48), navigation marks outside the corridor
+    // non-walkable even though visual meadow grass should fill the roadside verge.
+    if(world.navigation?.free&&!(mapId==='village'&&z>48)){
+      if(!world.navigation.free({x,z},0.50))return false;
+    }
     return true;
   }
 
@@ -442,9 +452,9 @@ export function createV03NatureMeadow(world,{ios=false}={}){
     const x0=cx*chunkSize,z0=cz*chunkSize;
     const grass=[],flowers=[];
     const terrain=world.terrain;
-    const densityBoost=mapId==='village'?0.72:mapId==='monster-forest'?0.86:1.0;
+    const densityBoost=mapId==='village'?0.96:mapId==='monster-forest'?0.88:1.0;
     const gTarget=Math.round(grassPerChunk*densityBoost);
-    // Natural meadow clustering: 4-5 patch centers per 8x8m chunk, 4-6 tufts nestled per patch
+    // Natural meadow clustering: 4-5 patch centers per 6x6m chunk, 4-6 tufts nestled per patch
     const patches=5;
     const perPatch=Math.max(4,Math.ceil(gTarget/patches));
     const maxAttempts=perPatch*2;
@@ -465,7 +475,7 @@ export function createV03NatureMeadow(world,{ios=false}={}){
         inPatch++;placed++;
       }
     }
-    const fTarget=Math.round(flowersPerChunk*(mapId==='great-plains'?1.15:0.75));
+    const fTarget=Math.round(flowersPerChunk*(mapId==='great-plains'?1.15:mapId==='village'?1.10:0.75));
     let fPlaced=0;
     for(let i=0;i<fTarget*3&&fPlaced<fTarget;i++){
       const rx=cellHash(cx+71,cz-37,i*4+1),rz=cellHash(cx+71,cz-37,i*4+2);

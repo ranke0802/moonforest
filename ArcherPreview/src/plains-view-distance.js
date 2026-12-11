@@ -22,8 +22,12 @@ export function plainsRenderRange(world,touch=world.touchDevice){
   const cinematic=cinematicSceneryRange(world,touch);if(cinematic)return cinematic;
   const base=villageRenderRange(touch);
   // Frame guard (touch): the village may pull its range in a little.
+  // 0.3 village north gate vista (remaster-theme.js): gently expands fog/cull when
+  // looking out over the plains outskirts so the lookout hill and trees do not clip in fog.
   const guard=world.mapId==='village'&&world.adaptiveRangeScale>0&&world.adaptiveRangeScale<1?world.adaptiveRangeScale:1;
-  if(world.mapId!=='great-plains')return guard===1?base:scaledRange(base,guard);
+  const vista=world.mapId==='village'&&world.villageVistaScale>1?world.villageVistaScale:1;
+  const villageScale=guard*vista;
+  if(world.mapId!=='great-plains')return villageScale===1?base:scaledRange(base,villageScale);
   const scale=normalizePlainsViewDistance(world.plainsViewDistance);
   if(scale===1)return base;
   return scaledRange(base,scale);
