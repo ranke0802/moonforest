@@ -62,8 +62,8 @@ function createShroud(scene,name){
    const angle=j*2*Math.PI/sides,top=Math.cos(angle),side=Math.sin(angle);
    const fold=Math.cos(3*angle+i*.75),radius=1+.045*fold;
    positions.push(x,.012+height*((top+1)/2)*radius,width*side*radius);
-   const light=.69+.19*top-.08*side+.045*fold;
-   colors.push(.89*light,.85*light,.77*light,1);
+   const light=.52+.24*top-.09*side+.05*fold;
+   colors.push(.68*light,.66*light,.72*light,1);
    if(i+1<sections.length){
     const a=i*sides+j,b=i*sides+(j+1)%sides;
     indices.push(a,a+sides,b,b,a+sides,b+sides);

@@ -58,26 +58,26 @@ function buildV03SanctuaryLightBytes(map){
     // Start from existing baked wall-shadowed lantern light, then lift into the
     // 0.3 "Sunken Moonlit Catacomb" 4-zone color palette (0 extra runtime lights!).
     let r=src[i]/255,g=src[i+1]/255,b=src[i+2]/255;
-    // 1) Cool moonlit indigo-slate base replacing pitch-black 0.14 darkness
-    r=Math.max(r,.30);g=Math.max(g,.38);b=Math.max(b,.52);
-    // 2) Central open-oculus silver-blue moonlight + entry overlook & east overlook emerald-cyan bounce
-    const moonCenter=1-smooth(0,27,Math.hypot(x+10,z-7));
-    const moonEntry=1-smooth(0,18,Math.hypot(x+40,z-40));
+    // 1) Rich moonlit midnight-sapphire base with true depth contrast (warm candle vs cool moonlight)
+    r=Math.max(r,.22);g=Math.max(g,.29);b=Math.max(b,.45);
+    // 2) Central open-oculus silver-cyan moonlight + entry overlook & east overlook turquoise bounce
+    const moonCenter=1-smooth(0,28,Math.hypot(x+10,z-7));
+    const moonEntry=1-smooth(0,19,Math.hypot(x+40,z-40));
     const moonEast=1-smooth(0,18,Math.hypot(x-7,z-27));
-    const moon=Math.max(moonCenter,moonEntry*.88);
-    r=Math.max(r,.30+.24*moon);g=Math.max(g,.38+.36*moon+.20*moonEast);b=Math.max(b,.52+.40*moon+.18*moonEast);
-    // 3) Saint's Refuge (-30, 19): warm golden candlelight contrast
-    const refuge=1-smooth(0,12,Math.hypot(x+30,z-19));
-    if(refuge>0){r=r+(.92-r)*refuge*.72;g=g+(.68-g)*refuge*.62;b=b+(.38-b)*refuge*.55;}
-    // 4) Alchemy Laboratory (-35, -18): eerie cold amethyst-violet obsession
+    const moon=Math.max(moonCenter,moonEntry*.90);
+    r=Math.max(r,.22+.28*moon);g=Math.max(g,.29+.44*moon+.24*moonEast);b=Math.max(b,.45+.48*moon+.22*moonEast);
+    // 3) Saint's Refuge (-30, 19): warm golden candlelight pool contrasting cool blue stone
+    const refuge=1-smooth(0,13,Math.hypot(x+30,z-19));
+    if(refuge>0){r=r+(.98-r)*refuge*.78;g=g+(.72-g)*refuge*.66;b=b+(.36-b)*refuge*.56;}
+    // 4) Alchemy Laboratory (-35, -18): eerie amethyst-violet ritual glow
     const lab=1-smooth(0,13.5,Math.hypot(x+35,z+18));
-    if(lab>0){r=r+(.64-r)*lab*.65;g=g+(.38-g)*lab*.55;b=b+(.92-b)*lab*.72;}
-    // 5) Cathedral of Sorrow Boss Arena (29, -30) & Resurrection Altar (29, -39.5)
-    const boss=1-smooth(0,22,Math.hypot(x-29,z+30));
-    if(boss>0){r=r+(.64-r)*boss*.62;g=g+(.50-g)*boss*.50;b=b+(.92-b)*boss*.72;}
-    // 6) Warm sanctuary radiance spilling from Joachim's Chapel behind the Resurrection Altar (29, -45)
-    const chapel=1-smooth(0,11,Math.hypot(x-29,z+44.5));
-    if(chapel>0){r=Math.max(r,.92*chapel);g=Math.max(g,.72*chapel);b=Math.max(b,.46*chapel);}
+    if(lab>0){r=r+(.58-r)*lab*.64;g=g+(.36-g)*lab*.52;b=b+(.92-b)*lab*.74;}
+    // 5) Cathedral of Sorrow Boss Arena (29, -30): solemn moonlit indigo-violet cathedral illumination
+    const boss=1-smooth(0,23,Math.hypot(x-29,z+30));
+    if(boss>0){r=r+(.54-r)*boss*.62;g=g+(.44-g)*boss*.52;b=b+(.88-b)*boss*.76;}
+    // 6) Sacred golden-amethyst glow radiating from the Resurrection Altar (29, -39.5)
+    const altarGlow=1-smooth(0,11.5,Math.hypot(x-29,z+39.5));
+    if(altarGlow>0){r=Math.max(r,.82*altarGlow);g=Math.max(g,.62*altarGlow);b=Math.max(b,.88*altarGlow);}
     out[i]=Math.round(clamp01(r)*255);out[i+1]=Math.round(clamp01(g)*255);out[i+2]=Math.round(clamp01(b)*255);out[i+3]=src[i+3];
   }
   return out;

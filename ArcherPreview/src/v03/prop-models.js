@@ -19,7 +19,7 @@ import {createBossPreparation} from '../boss-preparation.js';
 export const PROP_MODELS=Object.freeze({
  'halian-sword':Object.freeze({url:new URL('./models/props/halian-sword.glb',import.meta.url),outline:'sword',pixels:.35}),
  'halian-armor':Object.freeze({url:new URL('./models/props/halian-armor.glb',import.meta.url),outline:'scarecrow',pixels:.45}),
- 'joachim-shroud':Object.freeze({url:new URL('./models/props/joachim-shroud.glb',import.meta.url),outline:'scarecrow',pixels:.5}),
+ 'joachim-shroud':Object.freeze({url:new URL('./models/props/joachim-shroud.glb',import.meta.url),outline:'scarecrow',pixels:.55,brightness:.72}),
  'inn-sign':Object.freeze({url:new URL('./models/props/inn-sign.glb',import.meta.url),outline:'scarecrow',pixels:.45}),
  'forge-anvil':Object.freeze({url:new URL('./models/props/forge-anvil.glb',import.meta.url),outline:null}),
  'forge-hammer':Object.freeze({url:new URL('./models/props/forge-hammer.glb',import.meta.url),outline:null}),
@@ -38,7 +38,7 @@ export async function loadPropModel(scene,id,{signal,load=loadOwnedModel,prepare
   applyMonsterToon(asset);
   for(const mesh of asset.meshes)if(mesh.material)asset.own(mesh.material);
   if(spec.outline)attachCharacterOutlines(asset,spec.outline);
-  applyNpcLook(asset,{outlinePixels:spec.pixels??0,interior:false,brightness:1.2});
+  applyNpcLook(asset,{outlinePixels:spec.pixels??0,interior:false,brightness:spec.brightness??1.2});
   if(prepare)await prepareModelShaders(asset,{preparation:preparation??createBossPreparation({label:'prop',scene,isCurrent:()=>!scene.isDisposed&&!signal?.aborted})});
   return asset;
  }catch(error){asset.dispose();throw error;}

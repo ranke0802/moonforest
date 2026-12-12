@@ -1,15 +1,18 @@
-// MoonForest 0.3 — Witch Cave Redesign: "Sunken Moonlit Catacomb" (수몰된 월광 성소)
+// MoonForest 0.3 — Witch Cave Redesign: "Sunken Moonlit Cathedral" (수몰된 월광 대성당)
 // 0.3-only module: zero impact on 0.2, zero changes to collision/navigation/quests.
 // Provides:
 //   - Shared FX Lab 0-texture procedural sky GLSL + palette (reused by 2P Domain Expansion)
+//     with `#ifdef MOBILE_DOMAIN` fast path for 60 FPS mobile fragment budget
 //   - Starry Milky Way & full moon dome seen through the open ceiling Oculus
 //   - 3 Volumetric Moonlight God Rays, 28m Boss Violet Soul Pillar, Soul Collector Tethers
 //   - 1-draw GPU zone-colored rising Spores/Candle Embers/Soul Wisps + Lantern Flame Glows
-//   - Real textured KTX2 hero landmarks loaded async from shipped village/forest assets:
-//     * Half-sunken tilted stone chapel in the central mirror lake
-//     * Towering Joachim's Sanctuary chapel behind the Resurrection Altar
-//     * Ruined cathedral walls ringing the outer Boss Cathedral perimeter
-//     * Bioluminescent turquoise & amethyst glowing fungi clusters along rock/water margins
+//   - 1-draw low-lying Mirror Lake Mist + 1-draw Sacred Boss Cathedral Floor Rune Seal
+//   - 100% tone-unified KTX2 cave/dark-forest landmarks (applyVillageToon + caveAtmosphere + caveFog):
+//     * Colossal stone cathedral arches (Apse, Twin Wings, Cliff Overlook, Submerged Lake Arch)
+//     * 8 towering Cathedral Great Columns ringing the outer Boss Sanctuary + 2 sunken lake spires
+//     * 6 hanging Oculus Stalactite Canopies framing the open starry skylights
+//     * 4 petrified dead trees gripping high rock shoulders along the sunlit/moonlit rim
+//     * Slope-verified, deeply grounded bioluminescent fungi with true 3D cave toon shading
 import {
   Color3,
   Constants,
@@ -26,6 +29,7 @@ import '@babylonjs/core/Shaders/ShadersInclude/instancesVertex.js';
 import { CAVE_BOSS, CAVE_PLACEMENTS, CAVE_STORY_ZONES } from '../witch-cave-layout.js';
 import { initializeVillageMeshopt } from '../village-meshopt.js';
 import { initializeVillageKtx2 } from '../village-ktx2.js';
+import { applyVillageToon } from '../village-toon.js';
 import { loadOwnedModel } from './owned-model.js';
 import { createBossPreparation } from '../boss-preparation.js';
 import { prepareModelShaders } from '../boss-shader-warmup.js';
@@ -52,6 +56,26 @@ vec3 fxSky(vec3 d){
   float sd=max(dot(d,skySunDir),0.);
   col+=sunGlow*(pow(sd,6.)*.45+pow(sd,48.)*.7);
   col+=skySunCol*smoothstep(.9988,.9995,sd)*5.5;
+  #ifdef MOBILE_DOMAIN
+  if(starAmount>.01){
+    vec3 mwN=normalize(vec3(.35,.25,.9));float band=exp(-pow(dot(d,mwN)*2.6,2.));
+    float skyAz=atan(d.z,d.x+1e-6);
+    float neb=vnoise(vec2(skyAz*2.5,d.y*4.)+3.)*.65+vnoise(vec2(skyAz*5.1,d.y*8.2)+19.7)*.35;
+    col+=mix(vec3(.22,.2,.55),vec3(.9,.55,.8),neb)*band*smoothstep(.3,.75,neb)*starAmount*.92;
+    vec2 su=vec2(skyAz/6.2832+.5,d.y);
+    vec2 g=su*vec2(320.,80.);vec2 id=floor(g);vec2 f=fract(g);
+    float r=hash12(id);float th=.92-band*.06;
+    vec2 c=vec2(hash12(id+7.1),hash12(id+3.3))*.6+.2;
+    float st=smoothstep(.15,0.,length(f-c))*step(th,r)*(.6+.4*sin(skyTime*2.3+r*80.))*1.55;
+    col+=vec3(.95,.95,1.)*st*starAmount;
+  }
+  vec2 cuv=d.xz/(d.y+.12);
+  vec2 cp=cuv*1.15+vec2(skyTime*.012,skyTime*.004);
+  float c=vnoise(cp)*.64+vnoise(cp*2.12+17.1)*.36;
+  float m=smoothstep(.5-cloudCover*.22,.78,c*1.08)*smoothstep(0.,.18,d.y);
+  vec3 cc=mix(cloudShade,cloudLight,clamp(c*1.3-.12+sd*.4,0.,1.));
+  col=mix(col,cc,m*.90);
+  #else
   if(starAmount>.01){
     vec3 mwN=normalize(vec3(.35,.25,.9));float band=exp(-pow(dot(d,mwN)*2.6,2.));
     float skyAz=atan(d.z,d.x+1e-6);
@@ -72,6 +96,7 @@ vec3 fxSky(vec3 d){
   float m=smoothstep(.5-cloudCover*.22,.78,c*.75+c2*.35)*smoothstep(0.,.18,d.y);
   vec3 cc=mix(cloudShade,cloudLight,clamp(c2*1.3-.15+sd*.4,0.,1.));
   col=mix(col,cc,m*.92);
+  #endif
   return col;
 }
 `;
@@ -178,7 +203,7 @@ export function applyFxSkyUniforms(materials, sample) {
 }
 
 // ---------------------------------------------------------------------------
-// 2. Cave Sanctuary Volumetric & Particle Shaders (0 textures, ALPHA_ADD)
+// 2. Cave Sanctuary Volumetric, Mist, Floor Rune & Particle Shaders (0 textures)
 // ---------------------------------------------------------------------------
 const GODRAY_VS = /* glsl */`
 precision highp float;
@@ -235,9 +260,6 @@ void main(){
   vec3 wp=base+(right*position.x+up*position.y)*sz;
   vUv=uv;
   vAlpha=.45+.55*sin(uTime*2.6+wispSeed.z*25.);
-  // Real witch-cave zone coloring:
-  // Boss Cathedral (29,-30) / Lab (-35,-18) -> amethyst; Refuge (-30,19) -> warm candle;
-  // Central flooded lake (-10,7) -> turquoise emerald; Entry (-42,43) -> silver-blue moonlight
   if(length(base.xz-vec2(29.,-30.))<24. || length(base.xz-vec2(-35.,-18.))<15.) vCol=vec3(.84,.48,1.0);
   else if(length(base.xz-vec2(-30.,19.))<11.) vCol=vec3(1.0,.76,.38);
   else if(length(base.xz-vec2(-10.,7.))<24.) vCol=vec3(.30,.96,.84);
@@ -290,30 +312,129 @@ void main(){
 }
 `;
 
-// Curated hero landmark placements inside the real witch-cave coordinates
-// (All strictly outside walkable routes & boss combat circle — zero navigation impact!)
-const CHAPEL_PLACEMENTS = Object.freeze([
-  // 1) Half-sunken tilted ancient stone chapel rising out of central mirror lake (-10, 7)
-  Object.freeze({ x: -12.5, y: -4.1, z: 4.5, rotY: 2.35, rotX: 0.09, rotZ: -0.07, scale: 1.18 }),
-  // 2) Towering Joachim's Sanctuary behind the Resurrection Altar (29, -39.5)
-  Object.freeze({ x: 29.0, y: 5.55, z: -49.2, rotY: 0.0, rotX: 0.0, rotZ: 0.0, scale: 1.42 }),
+// 1-draw horizontal drifting mist sheets hovering softly above the central mirror lake
+const LAKE_MIST_VS = /* glsl */`
+precision highp float;
+attribute vec3 position;attribute vec2 uv;attribute vec4 mistSeed;
+#include<instancesDeclaration>
+uniform mat4 viewProjection;uniform float uTime;
+varying vec2 vUv;varying vec4 vSeed;
+void main(){
+  #include<instancesVertex>
+  vec3 base=finalWorld[3].xyz;
+  float sz=mistSeed.z;
+  float driftX=sin(uTime*.14+mistSeed.x*6.283)*1.6;
+  float driftZ=cos(uTime*.11+mistSeed.y*6.283)*1.4;
+  vec3 wp=base+vec3(position.x*sz+driftX,0.,position.z*sz+driftZ);
+  vUv=uv;vSeed=mistSeed;
+  gl_Position=viewProjection*vec4(wp,1.);
+}
+`;
+
+const LAKE_MIST_FS = /* glsl */`
+precision highp float;
+varying vec2 vUv;varying vec4 vSeed;
+uniform float uTime;uniform float uIntensity;
+${FXLAB_NOISE_GLSL}
+void main(){
+  vec2 p=vUv*2.-1.;float r2=dot(p,p);if(r2>1.)discard;
+  float radial=pow(1.-r2,1.85);
+  float n=vnoise(vUv*3.1+vec2(uTime*.055+vSeed.x*5.,-uTime*.04+vSeed.y*5.));
+  float wisps=.52+.48*smoothstep(.22,.82,n);
+  float a=radial*wisps*vSeed.w*uIntensity;
+  vec3 col=mix(vec3(.24,.56,.78),vec3(.56,.86,.94),n);
+  gl_FragColor=vec4(col*a,a);
+}
+`;
+
+// 1-draw sacred arcane floor seal etched across the Boss Cathedral stone floor
+const ALTAR_SEAL_VS = /* glsl */`
+precision highp float;
+attribute vec3 position;attribute vec2 uv;
+uniform mat4 world;uniform mat4 viewProjection;
+varying vec2 vUv;
+void main(){vUv=uv;gl_Position=viewProjection*(world*vec4(position,1.));}
+`;
+
+const ALTAR_SEAL_FS = /* glsl */`
+precision highp float;
+varying vec2 vUv;
+uniform float uTime;uniform float uIntensity;
+void main(){
+  vec2 p=vUv*2.-1.;float r=length(p);if(r>1.)discard;
+  float ang=atan(p.y,p.x);
+  float outer=exp(-pow((r-.88)*32.,2.));
+  float mid=exp(-pow((r-.64)*34.,2.));
+  float inner=exp(-pow((r-.34)*30.,2.));
+  float petal=exp(-pow((r-(.49+.14*cos(ang*8.+uTime*.18)))*26.,2.));
+  float rays=pow(max(0.,cos(ang*8.-uTime*.12)),12.)*smoothstep(.32,.40,r)*smoothstep(.88,.68,r);
+  float notches=step(.55,sin(ang*24.+uTime*.22))*exp(-pow((r-.76)*24.,2.))*.65;
+  float breath=.78+.22*sin(uTime*1.35-r*4.5);
+  float glow=(outer*.95+mid*.80+inner*.72+petal*.62+rays*.45+notches)*breath;
+  float halo=smoothstep(1.,.12,r)*.16*breath;
+  float a=(glow+halo)*uIntensity;
+  if(a<.005)discard;
+  vec3 col=mix(vec3(.48,.28,.92),vec3(.88,.82,1.0),clamp(glow*.85,0.,1.));
+  gl_FragColor=vec4(col*a,clamp(a,0.,1.));
+}
+`;
+
+// ---------------------------------------------------------------------------
+// 3. Tone-Unified Architectural & Ecological Placements (verified vs real terrain)
+//    All coordinates strictly outside walkable routes & CAVE_BOSS combat circle!
+// ---------------------------------------------------------------------------
+
+// Monumental stone cathedral arches (cave-04-natural-arch, 9m wide x 4.6m tall)
+const ARCH_PLACEMENTS = Object.freeze([
+  // 1) Half-submerged cathedral arch rising out of the central mirror lake (-10, 7) beneath the main moonlight beam
+  Object.freeze({ x: -14.2, y: -3.85, z: 4.5, rotY: 0.65, rotX: 0.03, rotZ: -0.04, scale: 1.95 }),
+  // 2) Grand Sanctuary Apse Arch framing the Resurrection Altar & 28m Violet Soul Pillar
+  Object.freeze({ x: 29.0, y: 4.9, z: -45.2, rotY: 0.0, rotX: 0.0, rotZ: 0.0, scale: 1.95 }),
+  // 3) Twin flanking basilica wing arches embracing the Boss Cathedral apse
+  Object.freeze({ x: 15.4, y: 5.2, z: -36.8, rotY: 1.15, rotX: 0.0, rotZ: 0.0, scale: 1.48 }),
+  Object.freeze({ x: 42.6, y: 5.2, z: -36.8, rotY: -1.15, rotX: 0.0, rotZ: 0.0, scale: 1.48 }),
+  // 4) Southern Cliff Overlook Cathedral Arch crowning the Boss Sanctuary from across the lake
+  Object.freeze({ x: 29.0, y: 4.6, z: -14.8, rotY: 0.0, rotX: 0.0, rotZ: 0.0, scale: 1.72 }),
 ]);
 
-// Ruined cathedral walls framing the outer perimeter of Boss Cathedral (29, -30, r=16.2 > CAVE_BOSS.r=14)
-const BOSS_RUIN_ANGLES = Object.freeze([-2.65, -2.15, -0.95, -0.45, 0.25, 0.85, 2.25, 2.75]);
+// 8 towering Cathedral Great Columns ringing the Boss Sanctuary perimeter (r=15.8 > CAVE_BOSS.r=14)
+// avoiding west/east approach roads, plus 2 sunken lake ruin spires in the central cavern.
+const BOSS_COLUMN_ANGLES = Object.freeze([-2.62, -2.10, -1.04, -0.52, 0.16, 1.28, 1.88, 2.46]);
+const LAKE_SPIRE_PLACEMENTS = Object.freeze([
+  Object.freeze({ x: -4.5, y: -4.2, z: 13.8, rotY: 1.1, scale: 1.05 }),
+  Object.freeze({ x: -19.5, y: -4.0, z: -2.5, rotY: 2.6, scale: 0.95 }),
+]);
 
-// Bioluminescent mushroom clusters along water banks, refuge cliffs, lab & boss perimeter
+// 6 hanging Oculus Stalactite Canopies framing the open ceiling skylights against the Milky Way
+const OCULUS_CANOPY_PLACEMENTS = Object.freeze([
+  // Around Boss Cathedral Oculus (29, -30)
+  Object.freeze({ x: 17.5, y: 15.4, z: -36.5, rotY: 0.7, scale: 1.65 }),
+  Object.freeze({ x: 40.5, y: 15.2, z: -36.5, rotY: -0.8, scale: 1.65 }),
+  Object.freeze({ x: 29.0, y: 16.0, z: -42.8, rotY: 0.0, scale: 1.75 }),
+  // Around Central Mirror Lake Oculus (-10, 7)
+  Object.freeze({ x: -24.5, y: 14.8, z: 15.5, rotY: 2.1, scale: 1.70 }),
+  Object.freeze({ x: 6.5, y: 14.8, z: 15.0, rotY: -1.4, scale: 1.65 }),
+  Object.freeze({ x: -12.0, y: 15.2, z: -6.5, rotY: 0.4, scale: 1.75 }),
+]);
+
+// 4 ancient petrified dead trees gripping high rock shoulders around the moonlit oculus rim
+const DEAD_TREE_PLACEMENTS = Object.freeze([
+  Object.freeze({ x: -23.0, z: 27.5, rotY: 0.85, rotX: 0.06, rotZ: -0.10, scale: 1.28 }),
+  Object.freeze({ x: 17.5, z: 16.5, rotY: -1.35, rotX: 0.05, rotZ: 0.08, scale: 1.32 }),
+  Object.freeze({ x: -38.0, z: 29.0, rotY: 2.25, rotX: -0.05, rotZ: 0.09, scale: 1.18 }),
+  Object.freeze({ x: 20.5, z: -45.5, rotY: -0.45, rotX: 0.08, rotZ: 0.05, scale: 1.35 }),
+]);
+
+// Slope-verified flat-edge bioluminescent mushroom clusters (strictly clear of cutscenes & walkways)
 const FUNGI_SPOTS = Object.freeze([
-  // Turquoise moonlit bioluminescent clusters (entry / central flooded lake / east overlook)
-  [-38.5, 36.5, 2.2, false], [-32.0, 26.5, 2.0, false], [-22.5, 16.5, 2.6, false],
-  [-15.5, 18.5, 2.4, false], [-6.5, 17.5, 2.5, false], [4.5, 22.0, 2.4, false],
-  [12.5, 23.0, 2.2, false], [20.5, 16.5, 2.4, false], [29.5, 12.5, 2.3, false],
-  [-24.5, 2.5, 2.6, false], [-18.5, -6.5, 2.5, false], [3.5, -10.5, 2.5, false],
-  // Amethyst violet bioluminescent clusters (alchemy laboratory & boss cathedral perimeter)
-  [-39.5, -13.5, 2.2, true], [-31.0, -22.5, 2.3, true], [-26.5, -15.0, 2.1, true],
-  [14.5, -25.5, 2.5, true], [18.5, -39.0, 2.8, true], [39.5, -39.0, 2.8, true],
-  [43.0, -25.0, 2.6, true], [16.5, -21.0, 2.4, true], [36.5, -16.5, 2.5, true],
-  [22.5, -42.5, 2.5, true],
+  // Moonlit turquoise clusters along entry, refuge & lake banks
+  [-46.0, 41.0, 1.85, false], [-35.0, 24.0, 1.75, false], [-24.0, 17.0, 2.05, false],
+  [-18.0, 19.0, 1.95, false], [-6.0, 22.0, 1.90, false], [4.0, 22.0, 1.85, false],
+  [25.0, 19.0, 1.80, false], [36.0, 16.0, 1.85, false], [42.0, 5.0, 1.75, false],
+  [-31.0, -1.0, 1.95, false], [-12.0, -14.0, 2.00, false], [5.0, -10.0, 1.95, false],
+  // Soft amethyst clusters around laboratory & outer Boss Cathedral margin (clear of rear altar close-up)
+  [-42.0, -16.0, 1.85, true], [-33.0, -25.0, 1.90, true], [-4.0, -30.0, 1.80, true],
+  [11.0, -31.0, 1.85, true], [17.0, -25.0, 1.95, true], [42.0, -35.0, 2.05, true],
 ]);
 
 // Resolve shipped asset model URL dynamically from public/assets manifests (no hardcoded hashes)
@@ -331,26 +452,24 @@ async function resolveManifestModelUrl(baseUrl, manifestName, assetKey) {
   return { url: new URL(picked.model.replace(/^\.\//, ''), baseUrl), normScale, resources };
 }
 
-function tuneSanctuaryMaterial(mat, { masonry = false, fungiTint = null } = {}) {
-  if (!mat) return;
-  if (mat.usePhysicalLightFalloff !== undefined) mat.usePhysicalLightFalloff = false;
-  if (mat.metallic !== undefined) mat.metallic = 0;
-  if (mat.roughness !== undefined) mat.roughness = 0.92;
-  if (mat.directIntensity !== undefined) mat.directIntensity = 1.25;
-  if (masonry) {
-    if (mat.albedoColor) mat.albedoColor = new Color3(0.76, 0.85, 0.98);
-    if (mat.emissiveColor) mat.emissiveColor = new Color3(0.065, 0.095, 0.16);
-  } else if (fungiTint === 'cyan') {
-    if (mat.albedoColor) mat.albedoColor = new Color3(0.45, 1.0, 0.94);
-    if (mat.emissiveColor) mat.emissiveColor = new Color3(0.16, 0.72, 0.66);
-  } else if (fungiTint === 'violet') {
-    if (mat.albedoColor) mat.albedoColor = new Color3(0.88, 0.58, 1.0);
-    if (mat.emissiveColor) mat.emissiveColor = new Color3(0.48, 0.20, 0.80);
+// Grade sanctuary materials through the EXACT witch-cave toon + painted light + cave fog pipeline
+// so zero landmarks ever look like detached bright daylight cutouts.
+function unifySanctuaryMaterials(world, meshes, { caveRockTone = false, albedoTint = null } = {}) {
+  if (world.lighting) applyVillageToon(meshes, world.lighting);
+  for (const m of meshes) {
+    const mat = m.material;
+    if (!mat) continue;
+    if (caveRockTone) mat.metadata = { ...mat.metadata, caveRockTone: true };
+    if (albedoTint && mat.albedoColor) mat.albedoColor = albedoTint.clone();
+    world.caveAtmosphere?.attachMaterial?.(mat);
+    world.caveFog?.attach?.(mat);
+    if (!mat.isFrozen) mat.freeze();
   }
 }
 
 export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = null } = {}) {
   const scene = world.scene;
+  const mobile = ios || !!world.touchDevice;
   let root = null;
   let skyDome = null;
   let skyMat = null;
@@ -359,6 +478,8 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
   let tetherMat = null;
   let wispMat = null;
   let flameMat = null;
+  let lakeMistMat = null;
+  let altarSealMat = null;
   const ownedAssets = [];
   const ownedClonedMaterials = [];
   const ownedMeshes = [];
@@ -389,11 +510,11 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
     ownedMeshes.length = 0;
     for (const n of ownedNodes) { try { if (!n.isDisposed()) n.dispose(); } catch { /* ignore */ } }
     ownedNodes.length = 0;
-    for (const mat of [skyMat, godRayMat, bossPillarMat, tetherMat, wispMat, flameMat]) {
+    for (const mat of [skyMat, godRayMat, bossPillarMat, tetherMat, wispMat, flameMat, lakeMistMat, altarSealMat]) {
       try { mat?.dispose(); } catch { /* ignore */ }
     }
     skyDome = null; skyMat = null; godRayMat = null; bossPillarMat = null;
-    tetherMat = null; wispMat = null; flameMat = null;
+    tetherMat = null; wispMat = null; flameMat = null; lakeMistMat = null; altarSealMat = null;
     try { root?.dispose(); } catch { /* ignore */ }
     root = null;
   }
@@ -411,6 +532,7 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
     skyMat = new ShaderMaterial('v03-cave-oculus-sky-mat', scene, { vertexSource: FXLAB_SKY_VS, fragmentSource: FXLAB_SKY_FS }, {
       attributes: ['position'],
       uniforms: ['world', 'viewProjection', 'uSkyAlpha', ...FXLAB_SKY_UNIFORMS],
+      defines: mobile ? ['#define MOBILE_DOMAIN'] : [],
       needAlphaBlending: false,
     });
     skyMat.backFaceCulling = false;
@@ -437,10 +559,9 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
     godRayMat.alphaMode = Constants.ALPHA_ADD;
     godRayMat.disableDepthWrite = true;
     godRayMat.backFaceCulling = false;
-    godRayMat.setColor3('uColor', new Color3(0.58, 0.88, 1.0));
+    godRayMat.setColor3('uColor', new Color3(0.56, 0.86, 1.0));
 
-    // Positioned directly beneath the 3 open skylight windows: central lake, entry overlook, east overlook
-    [[-10, 9.5, 7, 3.6, 9.0, 26], [-38, 10.5, 39, 2.4, 6.0, 24], [7, 10.5, 25, 2.5, 6.2, 24]].forEach(([x, y, z, dt, db, h], i) => {
+    [[-10, 9.5, 7, 3.8, 9.5, 26], [-38, 10.5, 39, 2.5, 6.2, 24], [7, 10.5, 25, 2.6, 6.4, 24]].forEach(([x, y, z, dt, db, h], i) => {
       const cone = MeshBuilder.CreateCylinder(`v03-cave-ray-${i}`, { height: h, diameterTop: dt, diameterBottom: db, tessellation: 18, cap: Mesh.NO_CAP }, scene);
       cone.parent = root;
       cone.position.set(x, y, z);
@@ -451,7 +572,7 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
       ownedMeshes.push(cone);
     });
 
-    // 3) 28m Boss Violet Soul Pillar rising from the Resurrection Altar (29, -39.5) — 1-second entrance WOW landmark!
+    // 3) 28m Boss Violet Soul Pillar rising from the Resurrection Altar (29, -39.5)
     bossPillarMat = new ShaderMaterial('v03-cave-boss-pillar-mat', scene, { vertexSource: GODRAY_VS, fragmentSource: GODRAY_FS }, {
       attributes: ['position', 'normal', 'uv'],
       uniforms: ['world', 'viewProjection', 'cameraPos', 'uTime', 'uIntensity', 'uColor'],
@@ -460,7 +581,7 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
     bossPillarMat.alphaMode = Constants.ALPHA_ADD;
     bossPillarMat.disableDepthWrite = true;
     bossPillarMat.backFaceCulling = false;
-    bossPillarMat.setColor3('uColor', new Color3(0.84, 0.44, 1.0));
+    bossPillarMat.setColor3('uColor', new Color3(0.82, 0.44, 1.0));
     const ritual = CAVE_STORY_ZONES.resurrection;
     const pillar = MeshBuilder.CreateCylinder('v03-cave-boss-pillar', { height: 28, diameterTop: 2.6, diameterBottom: 5.4, tessellation: 20, cap: Mesh.NO_CAP }, scene);
     pillar.parent = root;
@@ -585,9 +706,68 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
       flameMesh.thinInstanceSetBuffer('flameSeed', fSeeds, 4, true);
       ownedMeshes.push(flameMesh);
     }
+
+    // 7) 1-draw Low-Lying Drifting Silver-Turquoise Mist over the central mirror lake & waterfalls
+    const mistMesh = new Mesh('v03-cave-lake-mist', scene);
+    mistMesh.parent = root;
+    const mvd = new VertexData();
+    mvd.positions = [-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1];
+    mvd.uvs = [0, 0, 1, 0, 1, 1, 0, 1];
+    mvd.indices = [0, 1, 2, 0, 2, 3];
+    mvd.applyToMesh(mistMesh, false);
+    lakeMistMat = new ShaderMaterial('v03-cave-lake-mist-mat', scene, { vertexSource: LAKE_MIST_VS, fragmentSource: LAKE_MIST_FS }, {
+      attributes: ['position', 'uv', 'mistSeed'],
+      uniforms: ['world', 'viewProjection', 'uTime', 'uIntensity'],
+      needAlphaBlending: true,
+    });
+    lakeMistMat.alphaMode = Constants.ALPHA_ADD;
+    lakeMistMat.disableDepthWrite = true;
+    lakeMistMat.backFaceCulling = false;
+    mistMesh.material = lakeMistMat;
+    mistMesh.isPickable = false;
+    mistMesh.alwaysSelectAsActiveMesh = true;
+    mistMesh.metadata = { caveNoShadow: true };
+    const mistSpots = [
+      [-10, -2.55, 7, 13.5, 0.85], [-18, -2.48, 3, 10.0, 0.78], [-3, -2.50, 12, 11.0, 0.80],
+      [-14, -2.42, 14, 9.5, 0.72], [-4, -2.45, -1, 10.5, 0.75], [-21, -2.35, -1, 8.5, 0.92],
+      [2, -0.55, -16, 11.5, 0.70], [12, -0.55, -18, 9.5, 0.65], [-10, -2.50, 44, 11.0, 0.68],
+      [28, -3.75, 36, 9.0, 0.85],
+    ];
+    const mMats = new Float32Array(mistSpots.length * 16);
+    const mSeeds = new Float32Array(mistSpots.length * 4);
+    const mm = new Matrix();
+    mistSpots.forEach(([x, y, z, sz, op], i) => {
+      Matrix.TranslationToRef(x, y, z, mm);
+      mm.copyToArray(mMats, i * 16);
+      mSeeds[i * 4] = i * 0.29;
+      mSeeds[i * 4 + 1] = i * 0.61;
+      mSeeds[i * 4 + 2] = sz;
+      mSeeds[i * 4 + 3] = op;
+    });
+    mistMesh.thinInstanceSetBuffer('matrix', mMats, 16, true);
+    mistMesh.thinInstanceSetBuffer('mistSeed', mSeeds, 4, true);
+    ownedMeshes.push(mistMesh);
+
+    // 8) 1-draw Sacred Arcane Floor Seal etched onto the Boss Cathedral stone floor
+    altarSealMat = new ShaderMaterial('v03-cave-altar-seal-mat', scene, { vertexSource: ALTAR_SEAL_VS, fragmentSource: ALTAR_SEAL_FS }, {
+      attributes: ['position', 'uv'],
+      uniforms: ['world', 'viewProjection', 'uTime', 'uIntensity'],
+      needAlphaBlending: true,
+    });
+    altarSealMat.alphaMode = Constants.ALPHA_ADD;
+    altarSealMat.disableDepthWrite = true;
+    altarSealMat.backFaceCulling = false;
+    const seal = MeshBuilder.CreateGround('v03-cave-altar-seal', { width: 15.6, height: 15.6, subdivisions: 1 }, scene);
+    seal.parent = root;
+    seal.position.set(CAVE_BOSS.x, CAVE_BOSS.height + 0.014, CAVE_BOSS.z - 2.2);
+    seal.material = altarSealMat;
+    seal.isPickable = false;
+    seal.metadata = { caveNoShadow: true };
+    seal.freezeWorldMatrix();
+    ownedMeshes.push(seal);
   }
 
-  // Async non-blocking load of 3 real KTX2 textured landmarks (chapel, wall-03-breached, poison-fungi)
+  // Async non-blocking load of 100% tone-unified cave & dark-forest KTX2 landmarks
   async function loadRealLandmarks(myVisit) {
     if (landmarksStarted || typeof fetch !== 'function') return;
     const baseUrl = resolveAssetsBase();
@@ -597,17 +777,20 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
       await Promise.all([initializeVillageMeshopt(), initializeVillageKtx2()]);
       if (disposed || scene.isDisposed || visitSerial !== myVisit || !root) return;
 
-      const [chapelInfo, wallInfo, fungiInfo] = await Promise.all([
-        resolveManifestModelUrl(baseUrl, 'village.json', 'chapel').catch(() => null),
-        resolveManifestModelUrl(baseUrl, 'village.json', 'wall-03-breached').catch(() => null),
+      const [archInfo, colInfo, canopyInfo, treeInfo, fungiInfo] = await Promise.all([
+        resolveManifestModelUrl(baseUrl, 'witch-cave.json', 'cave-04-natural-arch').catch(() => null),
+        resolveManifestModelUrl(baseUrl, 'witch-cave.json', 'cave-03-great-column').catch(() => null),
+        resolveManifestModelUrl(baseUrl, 'witch-cave.json', 'cave-06-stalactite-canopy').catch(() => null),
+        resolveManifestModelUrl(baseUrl, 'monster-forest.json', 'forest-02-dead-tree').catch(() => null),
         resolveManifestModelUrl(baseUrl, 'monster-forest.json', 'forest-04-poison-fungi').catch(() => null),
       ]);
       if (disposed || scene.isDisposed || visitSerial !== myVisit || !root) return;
 
-      // Ensure shipped .mfp.gz bundles containing these 3 models are unpacked into Cache Storage
       const allResources = [
-        ...(chapelInfo?.resources ?? []),
-        ...(wallInfo?.resources ?? []),
+        ...(archInfo?.resources ?? []),
+        ...(colInfo?.resources ?? []),
+        ...(canopyInfo?.resources ?? []),
+        ...(treeInfo?.resources ?? []),
         ...(fungiInfo?.resources ?? []),
       ];
       if (allResources.length && typeof world.prefetchResources === 'function') {
@@ -615,7 +798,7 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
         if (disposed || scene.isDisposed || visitSerial !== myVisit || !root) return;
       }
 
-      const instantiateFrom = (asset, name, x, y, z, rotY, scale, { rotX = 0, rotZ = 0, mat = null, hidden = false } = {}) => {
+      const instantiateFrom = (asset, name, x, y, z, rotY, scale, { rotX = 0, rotZ = 0, hidden = false } = {}) => {
         const holder = new TransformNode(name, scene);
         holder.parent = root;
         holder.position.set(x, y, z);
@@ -627,15 +810,9 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
         ownedNodes.push(holder);
         for (const srcMesh of asset.meshes) {
           if (!srcMesh.getTotalVertices?.()) continue;
-          let m;
-          if (mat) {
-            m = srcMesh.clone(`${name}_${srcMesh.name}`, holder, true);
-            if (m) m.material = mat;
-          } else {
-            m = srcMesh.createInstance(`${name}_${srcMesh.name}`);
-            if (m) m.parent = holder;
-          }
+          const m = srcMesh.createInstance(`${name}_${srcMesh.name}`);
           if (m) {
+            m.parent = holder;
             m.isVisible = true;
             m.isPickable = false;
             m.receiveShadows = false;
@@ -655,44 +832,72 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
         if (first) warmSamples.push(first);
       };
 
-      // 1) Half-sunken Chapel in central lake + Towering Joachim's Sanctuary behind Boss Altar
-      if (chapelInfo?.url) {
-        const chapelAsset = await loadOwnedModel(scene, chapelInfo.url);
-        if (disposed || scene.isDisposed || visitSerial !== myVisit || !root) { chapelAsset.dispose(); return; }
-        ownedAssets.push(chapelAsset);
-        for (const m of chapelAsset.meshes) {
-          m.isVisible = false; m.isPickable = false;
-          tuneSanctuaryMaterial(m.material, { masonry: true });
-          if (m.material && !m.material.isFrozen) m.material.freeze();
-        }
-        CHAPEL_PLACEMENTS.forEach((p, idx) => {
-          const h = instantiateFrom(chapelAsset, `v03-cave-chapel-${idx}`, p.x, p.y, p.z, p.rotY, p.scale * chapelInfo.normScale, { rotX: p.rotX, rotZ: p.rotZ, hidden: true });
+      // 1) Monumental Stone Cathedral Arches (Apse, Twin Wings, Cliff Overlook, Submerged Lake Arch)
+      if (archInfo?.url) {
+        const archAsset = await loadOwnedModel(scene, archInfo.url);
+        if (disposed || scene.isDisposed || visitSerial !== myVisit || !root) { archAsset.dispose(); return; }
+        ownedAssets.push(archAsset);
+        for (const m of archAsset.meshes) { m.isVisible = false; m.isPickable = false; }
+        unifySanctuaryMaterials(world, archAsset.meshes, { caveRockTone: true });
+        ARCH_PLACEMENTS.forEach((p, idx) => {
+          const h = instantiateFrom(archAsset, `v03-cave-arch-${idx}`, p.x, p.y, p.z, p.rotY, p.scale * archInfo.normScale, { rotX: p.rotX, rotZ: p.rotZ, hidden: true });
           hiddenHolders.push(h);
           if (idx === 0) recordSample(h);
         });
       }
 
-      // 2) Ruined Cathedral perimeter walls framing Boss Cathedral (29, -30)
-      if (wallInfo?.url) {
-        const wallAsset = await loadOwnedModel(scene, wallInfo.url);
-        if (disposed || scene.isDisposed || visitSerial !== myVisit || !root) { wallAsset.dispose(); return; }
-        ownedAssets.push(wallAsset);
-        for (const m of wallAsset.meshes) {
-          m.isVisible = false; m.isPickable = false;
-          tuneSanctuaryMaterial(m.material, { masonry: true });
-          if (m.material && !m.material.isFrozen) m.material.freeze();
-        }
-        BOSS_RUIN_ANGLES.forEach((ang, idx) => {
-          const wx = CAVE_BOSS.x + Math.cos(ang) * 16.4;
-          const wz = CAVE_BOSS.z + Math.sin(ang) * 16.4;
-          const h = instantiateFrom(wallAsset, `v03-cave-ruin-${idx}`, wx, CAVE_BOSS.height - 0.15, wz, -ang + Math.PI / 2, 1.35 * wallInfo.normScale, { hidden: true });
+      // 2) 8 Towering Boss Cathedral Great Columns + 2 Sunken Mirror Lake Spires
+      if (colInfo?.url) {
+        const colAsset = await loadOwnedModel(scene, colInfo.url);
+        if (disposed || scene.isDisposed || visitSerial !== myVisit || !root) { colAsset.dispose(); return; }
+        ownedAssets.push(colAsset);
+        for (const m of colAsset.meshes) { m.isVisible = false; m.isPickable = false; }
+        unifySanctuaryMaterials(world, colAsset.meshes, { caveRockTone: true });
+        BOSS_COLUMN_ANGLES.forEach((ang, idx) => {
+          const cx = CAVE_BOSS.x + Math.cos(ang) * 15.8;
+          const cz = CAVE_BOSS.z + Math.sin(ang) * 15.8;
+          const sc = (1.24 + (idx % 3) * 0.08) * colInfo.normScale;
+          const h = instantiateFrom(colAsset, `v03-cave-col-${idx}`, cx, CAVE_BOSS.height - 2.2, cz, -ang + idx * 0.6, sc, { hidden: true });
+          hiddenHolders.push(h);
+          if (idx === 0) recordSample(h);
+        });
+        LAKE_SPIRE_PLACEMENTS.forEach((p, idx) => {
+          const h = instantiateFrom(colAsset, `v03-cave-spire-${idx}`, p.x, p.y, p.z, p.rotY, p.scale * colInfo.normScale, { hidden: true });
+          hiddenHolders.push(h);
+        });
+      }
+
+      // 3) 6 Hanging Oculus Stalactite Canopies framing the open starry sky windows
+      if (canopyInfo?.url) {
+        const canopyAsset = await loadOwnedModel(scene, canopyInfo.url);
+        if (disposed || scene.isDisposed || visitSerial !== myVisit || !root) { canopyAsset.dispose(); return; }
+        ownedAssets.push(canopyAsset);
+        for (const m of canopyAsset.meshes) { m.isVisible = false; m.isPickable = false; }
+        unifySanctuaryMaterials(world, canopyAsset.meshes, { caveRockTone: true });
+        OCULUS_CANOPY_PLACEMENTS.forEach((p, idx) => {
+          const h = instantiateFrom(canopyAsset, `v03-cave-canopy-${idx}`, p.x, p.y, p.z, p.rotY, p.scale * canopyInfo.normScale, { hidden: true });
           hiddenHolders.push(h);
           if (idx === 0) recordSample(h);
         });
       }
 
-      // 3) Bioluminescent Turquoise & Amethyst Fungi Clusters along lake banks & sanctuary margins
-      //    Use 2 shared source meshes (cyan + violet) + hardware instances -> 2 draw calls total (was 44)!
+      // 4) 4 Ancient Petrified Dead Trees gripping the high rock shoulders around the oculus rim
+      if (treeInfo?.url) {
+        const treeAsset = await loadOwnedModel(scene, treeInfo.url);
+        if (disposed || scene.isDisposed || visitSerial !== myVisit || !root) { treeAsset.dispose(); return; }
+        ownedAssets.push(treeAsset);
+        for (const m of treeAsset.meshes) { m.isVisible = false; m.isPickable = false; }
+        unifySanctuaryMaterials(world, treeAsset.meshes, { albedoTint: new Color3(0.46, 0.54, 0.70) });
+        DEAD_TREE_PLACEMENTS.forEach((p, idx) => {
+          const ty = (world.terrain?.heightAt?.(p.x, p.z) ?? 6) - 0.85;
+          const h = instantiateFrom(treeAsset, `v03-cave-deadtree-${idx}`, p.x, ty, p.z, p.rotY, p.scale * treeInfo.normScale, { rotX: p.rotX, rotZ: p.rotZ, hidden: true });
+          hiddenHolders.push(h);
+          if (idx === 0) recordSample(h);
+        });
+      }
+
+      // 5) Slope-verified, deeply grounded bioluminescent fungi with full 3D cave toon shading
+      //    (never flat neon pink cutouts, never floating on cliff edges!)
       if (fungiInfo?.url) {
         const fungiAsset = await loadOwnedModel(scene, fungiInfo.url);
         if (disposed || scene.isDisposed || visitSerial !== myVisit || !root) { fungiAsset.dispose(); return; }
@@ -705,10 +910,6 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
           if (!cyanMat && m.material) {
             cyanMat = m.material.clone('v03-cave-fungi-cyan');
             violetMat = m.material.clone('v03-cave-fungi-violet');
-            tuneSanctuaryMaterial(cyanMat, { fungiTint: 'cyan' });
-            tuneSanctuaryMaterial(violetMat, { fungiTint: 'violet' });
-            if (!cyanMat.isFrozen) cyanMat.freeze();
-            if (!violetMat.isFrozen) violetMat.freeze();
             ownedClonedMaterials.push(cyanMat, violetMat);
           }
           const cSrc = m.clone(`v03-cave-fungi-cyan-src_${m.name}`, null, true);
@@ -716,22 +917,33 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
           if (cSrc) { cSrc.material = cyanMat ?? m.material; cSrc.isVisible = false; cSrc.isPickable = false; cyanSources.push(cSrc); ownedMeshes.push(cSrc); }
           if (vSrc) { vSrc.material = violetMat ?? m.material; vSrc.isVisible = false; vSrc.isPickable = false; violetSources.push(vSrc); ownedMeshes.push(vSrc); }
         }
+        unifySanctuaryMaterials(world, cyanSources, { albedoTint: new Color3(0.46, 0.98, 0.92) });
+        unifySanctuaryMaterials(world, violetSources, { albedoTint: new Color3(0.74, 0.56, 0.98) });
+
         const cyanGroup = { meshes: cyanSources }, violetGroup = { meshes: violetSources };
-        const spots = (ios || world.touchDevice) ? FUNGI_SPOTS.filter((_, i) => i % 2 === 0) : FUNGI_SPOTS;
+        const spots = mobile ? FUNGI_SPOTS.filter((_, i) => i % 2 === 0) : FUNGI_SPOTS;
         let sampledCyan = false, sampledViolet = false;
+        const hAt = (x, z) => world.terrain?.heightAt?.(x, z);
         spots.forEach(([fx, fz, sc, isViolet], idx) => {
-          const fy = (world.terrain?.heightAt?.(fx, fz) ?? 0) - 0.08;
+          const y0 = hAt(fx, fz);
+          if (!Number.isFinite(y0) || y0 < -2.4) return;
+          const samples = [y0, hAt(fx + 0.45, fz), hAt(fx - 0.45, fz), hAt(fx, fz + 0.45), hAt(fx, fz - 0.45)].filter(Number.isFinite);
+          const yMin = Math.min(...samples), yMax = Math.max(...samples);
+          if (yMax - yMin > 0.65) return; // Never place on steep cliff faces
+          const fy = yMin - 0.08;
           const group = isViolet ? violetGroup : cyanGroup;
           const ha = instantiateFrom(group, `v03-cave-fungi-${idx}a`, fx, fy, fz, idx * 1.7, sc * fungiInfo.normScale, { hidden: true });
-          const hb = instantiateFrom(group, `v03-cave-fungi-${idx}b`, fx + Math.cos(idx * 2.3) * 0.55, fy, fz + Math.sin(idx * 2.3) * 0.55, idx * 2.9 + 1.1, sc * 0.68 * fungiInfo.normScale, { hidden: true });
+          const bx = fx + Math.cos(idx * 2.3) * 0.48, bz = fz + Math.sin(idx * 2.3) * 0.48;
+          const by = Math.min(fy, (hAt(bx, bz) ?? fy) - 0.08);
+          const hb = instantiateFrom(group, `v03-cave-fungi-${idx}b`, bx, by, bz, idx * 2.9 + 1.1, sc * 0.68 * fungiInfo.normScale, { hidden: true });
           hiddenHolders.push(ha, hb);
           if (!isViolet && !sampledCyan) { sampledCyan = true; recordSample(ha); }
           if (isViolet && !sampledViolet) { sampledViolet = true; recordSample(ha); }
         });
       }
 
-      // Warm landmark PBR instance shaders incrementally while hidden so revealing cave landmarks
-      // never blocks drawSubmissionMs with a 94 ms synchronous compile hitch (S23 12-12 log).
+      // Warm landmark shaders incrementally while hidden so revealing cave landmarks
+      // never blocks drawSubmissionMs with a synchronous compile hitch.
       if (warmSamples.length && scene.getEngine?.()) {
         const job = createBossPreparation({
           label: 'cave-sanctuary-landmarks',
@@ -782,11 +994,13 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
     const camPos = world.camera?.globalPosition ?? world.camera?.position;
     if (!staticUniformsBound) {
       staticUniformsBound = true;
-      godRayMat?.setFloat('uIntensity', 0.24);
-      bossPillarMat?.setFloat('uIntensity', 0.34);
-      tetherMat?.setFloat('uIntensity', 0.72);
+      godRayMat?.setFloat('uIntensity', 0.25);
+      bossPillarMat?.setFloat('uIntensity', 0.36);
+      tetherMat?.setFloat('uIntensity', 0.74);
       wispMat?.setFloat('uIntensity', 0.85);
       flameMat?.setFloat('uIntensity', 1.0);
+      lakeMistMat?.setFloat('uIntensity', 0.16);
+      altarSealMat?.setFloat('uIntensity', 0.44);
     }
     if (skyMat) skyMat.setFloat('skyTime', seconds);
     if (godRayMat && camPos) {
@@ -800,6 +1014,8 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
     if (tetherMat) tetherMat.setFloat('uTime', seconds);
     if (wispMat) wispMat.setFloat('uTime', seconds);
     if (flameMat) flameMat.setFloat('uTime', seconds);
+    if (lakeMistMat) lakeMistMat.setFloat('uTime', seconds);
+    if (altarSealMat) altarSealMat.setFloat('uTime', seconds);
   }
 
   function setDomainHidden(hidden) {

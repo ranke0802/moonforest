@@ -37,7 +37,7 @@ export function applyVillagePlainsOutskirtsGround(world,container,{config}={}){
    if(original.metadata?.villageOutskirtsGround&&original.getClassName()==='StandardMaterial')material=original;
    else{
     material=new StandardMaterial(`${original.name}-outskirts-floor`,world.scene);container.materials.push(material);
-    material.diffuseTexture=color;material.diffuseColor=Color3.White();material.specularColor=Color3.Black();
+    material.diffuseTexture=color;material.diffuseColor=new Color3(.89,.90,.86);material.specularColor=Color3.Black();
     material.ambientColor=world.floorMaterial.ambientColor?.clone()??Color3.Black();material.emissiveColor=Color3.Black();
     material.alpha=1;material.transparencyMode=Material.MATERIAL_OPAQUE;material.useAlphaFromDiffuseTexture=false;
     material.backFaceCulling=world.floorMaterial.backFaceCulling;material.fogEnabled=world.floorMaterial.fogEnabled;
@@ -49,6 +49,10 @@ export function applyVillagePlainsOutskirtsGround(world,container,{config}={}){
    replacements.set(original,material);
   }
   mesh.material=material;mesh.metadata={...mesh.metadata,villageOutskirtsGround:true,villageNoOutline:true,villageNoShadowCaster:true};
+  // Village's yaw=0 blue-rim directional light hits the -Z-facing lookout hill head-on,
+  // washing the slope chalky pale compared to Great Plains' yaw=1.166 lighting.
+  const rimExcluded=world.lighting?.rim?.excludedMeshes;
+  if(Array.isArray(rimExcluded)&&!rimExcluded.includes(mesh))rimExcluded.push(mesh);
  }
  return true;
 }

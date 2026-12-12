@@ -85,23 +85,23 @@ void main(){
  vec2 toP=p.xz-cavePaintPlayer.xz;float pd=length(toP);
  float pRing=cavePaintPlayer.w>.5?sin(pd*8.5-time*6.2)*exp(-pd*.65)*smoothstep(.15,.65,pd):0.;
  vec3 n=normalize(vec3(rip.x*.055+toP.x/(pd+1e-3)*pRing*.05,1.,rip.y*.055+toP.y/(pd+1e-3)*pRing*.05));
- vec3 col=mix(vec3(.045,.155,.255),vec3(.135,.46,.50),shallow);
+ vec3 col=mix(vec3(.028,.115,.225),vec3(.115,.45,.52),shallow);
  float caust=cwNoise(p.xz*1.45+vec2(time*.32,-time*.22))*cwNoise(p.xz*2.1-vec2(time*.18,time*.28));
- col+=vec3(.18,.62,.66)*smoothstep(.26,.65,caust)*shallow*.38;
+ col+=vec3(.22,.72,.76)*smoothstep(.24,.64,caust)*shallow*.46;
  // Analytic moonlit oculus, warm refuge candlelight, emerald nave & violet boss cathedral reflections
- float moonSpec=exp(-length(p.xz-vec2(-10.,7.))*.055)*(.74+.26*cwNoise(p.xz*.42+time*.28));
- float entrySpec=exp(-length(p.xz-vec2(-35.,32.))*.075);
- float candleSpec=exp(-length(p.xz-vec2(-30.,19.))*.085);
+ float moonSpec=exp(-length(p.xz-vec2(-10.,7.))*.052)*(.76+.24*cwNoise(p.xz*.42+time*.28));
+ float entrySpec=exp(-length(p.xz-vec2(-35.,32.))*.072);
+ float candleSpec=exp(-length(p.xz-vec2(-30.,19.))*.082);
  float bossSpec=exp(-length(p.xz-vec2(29.,-30.))*.044)*(.82+.18*sin(time*2.2));
- col+=vec3(.44,.82,1.0)*moonSpec*.68;
- col+=vec3(.32,.86,.94)*entrySpec*.42;
- col+=vec3(1.0,.72,.35)*candleSpec*.45;
- col+=vec3(.78,.44,1.0)*bossSpec*.72;
- float fres=pow(1.-max(dot(n,V),0.),3.2);
- col=mix(col,vec3(.24,.46,.68),fres*.56);
+ col+=vec3(.48,.86,1.0)*moonSpec*.78;
+ col+=vec3(.36,.88,.96)*entrySpec*.48;
+ col+=vec3(1.0,.74,.34)*candleSpec*.52;
+ col+=vec3(.74,.44,1.0)*bossSpec*.74;
+ float fres=pow(1.-max(dot(n,V),0.),3.0);
+ col=mix(col,vec3(.22,.46,.72),fres*.60);
  col+=vec3(.62,.94,1.0)*abs(pRing)*.26;
- float haze=smoothstep(38.,132.,length(p-eye));
- gl_FragColor=vec4(mix(col,vec3(.052,.088,.175),haze),1.);
+ float haze=smoothstep(34.,126.,length(p-eye));
+ gl_FragColor=vec4(mix(col,vec3(.032,.056,.145),haze),1.);
 }`;
 const v03RoofFragment=`precision highp float;varying vec3 p;varying vec3 caveRoofNormal;uniform vec3 eye;uniform vec3 focus;
 ${CAVE_FOG_GLSL}
@@ -119,11 +119,11 @@ void main(){
  float dEntry=length(p.xz-vec2(-40.,40.))/(9.5+sin(p.x*.6)*1.3);
  float dBoss=length(p.xz-vec2(29.,-30.))/(14.5+cos(p.z*.5)*1.5);
  if(dMain<1.0||dEntry<1.0||dBoss<1.0)discard;
- float rim=1.-smoothstep(1.0,1.22,min(dMain,min(dEntry,dBoss)));
+ float rim=1.-smoothstep(1.0,1.24,min(dMain,min(dEntry,dBoss)));
  vec3 color=pow(max(caveRockAlbedo(p,caveRoofNormal)*cavePaintFactor(p),vec3(0.)),vec3(.454545));
- color+=vec3(.26,.46,.76)*rim*.34;
- float fog=smoothstep(42.,136.,length(p-eye));
- gl_FragColor=vec4(mix(color,vec3(.052,.088,.175),fog),1.);
+ color+=vec3(.30,.54,.86)*rim*.42;
+ float fog=smoothstep(38.,130.,length(p-eye));
+ gl_FragColor=vec4(mix(color,vec3(.032,.056,.145),fog),1.);
 }`;
 const v03FallFragment=`precision highp float;varying vec3 p;uniform float time;uniform vec3 eye;
 ${CAVE_FOG_GLSL}
@@ -132,8 +132,8 @@ void main(){
  float ribbon=sin(p.x*9.+p.z*6.+sin(p.y*1.4-time*2.1))*.5+.5;
  float foam=pow(max(0.,sin(p.y*8.+time*4.5)),6.);
  vec3 color=mix(vec3(.22,.52,.64),vec3(.68,.92,1.0),ribbon*.5+foam*.38);
- float haze=smoothstep(38.,132.,length(p-eye));
- gl_FragColor=vec4(mix(color,vec3(.052,.088,.175),haze),1.);
+ float haze=smoothstep(34.,126.,length(p-eye));
+ gl_FragColor=vec4(mix(color,vec3(.032,.056,.145),haze),1.);
 }`;
 const fogUniforms=['caveFogRect','caveFogActive','caveFogOrigin'];
 function bindCaveFog(world,material){
@@ -202,11 +202,11 @@ export function configureCaveAtmosphere(world){
   world.lighting.followHeight=world.cave;
   if(!world.cave){world.scene.clearColor=new Color4(.61,.71,.77,1);return;}
   const v03=world.gameplayV03===true;
-  world.scene.clearColor=v03?new Color4(.052,.088,.175,1):new Color4(.024,.028,.038,1);
+  world.scene.clearColor=v03?new Color4(.032,.056,.145,1):new Color4(.024,.028,.038,1);
   // Fog adds the colour of distant cave air, never a separate bright wash on
   // characters or legacy materials. Their near lighting/style remains intact.
-  world.scene.fogColor=v03?new Color3(.052,.088,.175):new Color3(.024,.028,.038);
-  world.scene.fogStart=v03?38:CAVE_FOG_START;world.scene.fogEnd=v03?132:CAVE_FOG_END;
+  world.scene.fogColor=v03?new Color3(.032,.056,.145):new Color3(.024,.028,.038);
+  world.scene.fogStart=v03?34:CAVE_FOG_START;world.scene.fogEnd=v03?126:CAVE_FOG_END;
   const paint=new CavePaintLightRuntime(world),water=caveWater(world),style=caveSurfaceStyle(world),lanternSupports=createCaveLanternSupports(world,style);
   const glows=[caveGlow(world,'votive-lantern','#e6b46b',.8),caveGlow(world,'soul-collector-arm','#ad8dd3',2.784,.774)],ceiling=caveCeiling(world);
   const right=Vector3.Right(),up=Vector3.Up();

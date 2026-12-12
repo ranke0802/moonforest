@@ -137,7 +137,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
  // end: the opening turn about the falling witch (planEnding, updateEnding); halo holds her nodes only while the cut plays.
  const fall={revision:0,line:0,lineAt:0,shot:null,phase:null,done:false,at:{x:0,z:0},away:{x:0,z:1},summoned:null,talking:false,blocks:[],rift:{x:0,y:0,z:0},vivian:null,shroud:null,from:{x:0,z:0},to:{x:0,z:0},flashed:false,step2:false,
   staged:false,pose:null,posed:null,poseScene:null,reach:0,plea:0,altar:{x:0,z:-1},warmed:false,saint:{foe:null,x:0,y:0,z:0,sx:1,sy:1,sz:1},
-  turnScale:{foe:null,sx:1,sy:1,sz:1},
+  turnScale:{foe:null,sx:1,sy:1,sz:1,baseY:0},
   end:{clip:5.2,from:0,sweep:0,beta:1.2,front:0,floor:0,gentle:false,halo:[],box:{x0:0,y0:0,z0:0,x1:0,y1:0,z1:0},base:{x:0,y:0,z:0}}};
  // A block's placement (placeholder-actor.js visuals freeze their matrices: moving or scaling means placing again).
  const shown=(visual,on)=>visual?.show?visual.show(on):visual?.root?.setEnabled?.(on);
@@ -153,15 +153,19 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   const list=foe?.actor?.getChildMeshes?.(false)??[];
   for(let i=0;i<list.length;i++)list[i].visibility=a;
  }
- function applyTurnScale(foe,factor){
+ function applyTurnScale(foe,factor,liftY=0){
   const actor=foe?.actor;if(!actor?.scaling)return;
   const keep=fall.turnScale;
-  if(keep.foe!==foe){restoreTurnScale();keep.foe=foe;keep.sx=actor.scaling.x;keep.sy=actor.scaling.y;keep.sz=actor.scaling.z;}
+  if(keep.foe!==foe){restoreTurnScale();keep.foe=foe;keep.sx=actor.scaling.x;keep.sy=actor.scaling.y;keep.sz=actor.scaling.z;keep.baseY=actor.position?.y??0;}
   actor.scaling.x=keep.sx*factor;actor.scaling.y=keep.sy*factor;actor.scaling.z=keep.sz*factor;
+  if(actor.position&&Number.isFinite(keep.baseY))actor.position.y=keep.baseY+liftY;
  }
  function restoreTurnScale(){
   const keep=fall.turnScale,actor=keep.foe?.actor;keep.foe=null;
-  if(actor?.scaling&&!actor.isDisposed?.()){actor.scaling.x=keep.sx;actor.scaling.y=keep.sy;actor.scaling.z=keep.sz;}
+  if(actor?.scaling&&!actor.isDisposed?.()){
+   actor.scaling.x=keep.sx;actor.scaling.y=keep.sy;actor.scaling.z=keep.sz;
+   if(actor.position&&Number.isFinite(keep.baseY))actor.position.y=keep.baseY;
+  }
  }
  function put(visual,x,y,z,yaw,scale=1){if(!visual)return;visual.root?.scaling?.setAll?.(scale);visual.place(x,y,z,yaw);const at=visual.at??={};at.x=x;at.y=y;at.z=z;at.yaw=yaw;}
  let stage=0,halfSaid=false,fightStep=false,player=null,frameDom=null,fx=null,fxScene=null,fxReady=null,dropped=false;
@@ -313,21 +317,31 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   if(second?.brain?.hp>0)hold(second,'pray');
   const witch=cut.held;
   if(!witch){
-   const sp=first?.actor?.position;if(sp){cut.at.x=sp.x;cut.at.y=sp.y??0;cut.at.z=sp.z;}
+   const sp=first?.actor?.position;
+   if(sp){cut.at.x=sp.x;cut.at.y=fall.turnScale.foe===first?fall.turnScale.baseY:(sp.y??0);cut.at.z=sp.z;}
    const yaw=first?.actor?.rotation?.y??0;
-   // Feet brace the cave floor first, then paired giant arms unfurl as the saint swells.
+   // Dramatic staged metamorphosis: arcane sorrow seal blooms -> saint levitates in a crimson-violet
+   // silk cocoon while giant limbs erupt -> peak energy surge seamlessly bridges into the 4.5 m Witch.
+   const gather=ease(clamp01(now/.95));
    const grow=clamp01((now-T.grow[0])/(T.grow[1]-T.grow[0])),eg=ease(grow);
-   const climax=now>T.grow[1]?.08*Math.sin((now-T.grow[1])*10):0;
-   if(first)applyTurnScale(first,1+.24*eg+(climax>0?climax*.2:0));
-   arms?.update(cut.at.x,cut.at.y,cut.at.z,.95+.55*eg+climax,grow,now,yaw);
-   rift?.setPillar?.(cut.at.x,cut.at.y,cut.at.z,eg*.82,{height:2.1+eg*1.6,radius:.95+eg*.65,glow:1.15,time:now});
-   look(dt,cut.at.x,cut.at.y+1.05+.35*eg,cut.at.z);aim((cut.alpha??0)+.22*now,1.42-.14*eg,3.2+1.7*eg,1.5);
-   cut.shake=Math.max(cut.shake,.02+.09*ease(clamp01(now/T.flash))+(now>=T.grow[1]?.05:0));
-   if(!cut.pulsed&&now>=T.pulse){cut.pulsed=true;frame().flash('#6a0716',.34,700);}
-   if(!cut.pulsed2&&now>=T.pulse2){cut.pulsed2=true;frame().flash('#8f0a28',.44,750);cut.shake=Math.max(cut.shake,.11);}
-   if(!cut.pulsed3&&now>=T.pulse3){cut.pulsed3=true;frame().flash('#4c0622',.48,650);cut.shake=Math.max(cut.shake,.15);}
-   // Brief translucent energy surge instead of a full opaque whiteout cut so the body expansion stays visible.
-   if(!cut.flashed&&now>=T.flash){cut.flashed=true;frame().flash('#ffffff',.42,420);cut.shake=.22;}
+   const surge=ease(clamp01((now-T.grow[1])/Math.max(.2,T.flash-T.grow[1])));
+   const climax=now>T.grow[1]?.07*Math.sin((now-T.grow[1])*11):0;
+   const lift=.88*ease(clamp01((now-.45)/2.9))+.14*surge;
+   if(first)applyTurnScale(first,1+.28*eg+.10*surge+(climax>0?climax*.2:0),lift);
+   arms?.update(cut.at.x,cut.at.y+lift*.55,cut.at.z,.95+.62*eg+climax,grow,now,yaw);
+   rift?.setPillar?.(cut.at.x,cut.at.y,cut.at.z,Math.min(1,gather*.55+eg*.45+surge*.25),{
+    height:2.4+eg*2.4+surge*1.6,radius:1.05+eg*.85+surge*.45,glow:1.15+.65*surge,time:now,crimson:true,seal:true,
+   });
+   const camRad=now<1.2?(4.6-1.35*gather):(3.25+2.05*eg+.85*surge);
+   const camBeta=1.44-.18*eg-.06*surge;
+   look(dt,cut.at.x,cut.at.y+1.05+lift*.85+.25*eg,cut.at.z,4.8);
+   aim((cut.alpha??0)+.28*now,camBeta,camRad,1.9);
+   cut.shake=Math.max(cut.shake,.022+.10*ease(clamp01(now/T.flash))+(now>=T.grow[1]?.065:0));
+   if(!cut.pulsed&&now>=T.pulse){cut.pulsed=true;frame().flash('#6a0716',.36,700);api.playSound?.('boss_cast',{position:cut.at,volume:.62});}
+   if(!cut.pulsed2&&now>=T.pulse2){cut.pulsed2=true;frame().flash('#8f0a28',.48,760);cut.shake=Math.max(cut.shake,.13);}
+   if(!cut.pulsed3&&now>=T.pulse3){cut.pulsed3=true;frame().flash('#5a0b38',.56,680);cut.shake=Math.max(cut.shake,.18);}
+   // Bright amethyst-white metamorphosis burst bridges the 1P->2P swap without an abrupt pop.
+   if(!cut.flashed&&now>=T.flash){cut.flashed=true;frame().flash('#ffffff',.78,560);cut.shake=.26;}
    // The witch late: dark until she stands (the flash has faded by then).
    if(now>=T.veilAt)veil(true);
    if(now>=T.veilCap){end(true);setStage(2);}
@@ -335,18 +349,23 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
    const reveal=cut.revealAt===null;
    if(reveal){
     restoreTurnScale();
-    cut.revealAt=now;veil(false);cut.shake=Math.max(cut.shake,.12);
-    if(!cut.flashed){cut.flashed=true;frame().flash('#ffffff',.42,420);}
+    cut.revealAt=now;veil(false);cut.shake=Math.max(cut.shake,.16);
+    if(!cut.flashed){cut.flashed=true;frame().flash('#ffffff',.78,560);}
     made?.domain?.expand?.(witch.actor?.position);
    }
    const k=now-cut.revealAt,p=witch.actor.position,e=ease(k/T.crane),yaw=witch.actor.rotation?.y??0;
-   // One-take growth: the witch rises from saint stature (0.42x) to her full 4.5 m height over 1.6 s.
-   const expand=ease(k/1.6);
-   if(expand<.999)applyTurnScale(witch,.42+.58*expand);else restoreTurnScale();
-   // Her limbs absorb naturally into the expanding witch while the transmutation pillar fades.
-   arms?.update(p.x,p.y??0,p.z,1.35+.6*expand,clamp01(1-k/T.retract),now,yaw);
-   rift?.setPillar?.(p.x,p.y??0,p.z,clamp01(1-k/1.4)*.85,{height:3.6+expand*1.4,radius:1.6+expand*.5,glow:1.25,time:now});
-   if(reveal){fall.end.floor=Number.isFinite(p.y)?p.y:ground(p.x,p.z);haloOf(witch);}
+   // Continuous descent & expansion: the witch emerges from the luminous cocoon (0.52x -> 1.0x) as her
+   // feet settle onto the altar stone and her sorrow veil sweeps outward into the Domain Expansion.
+   const expand=ease(k/1.75);
+   const descend=.58*(1-expand);
+   if(expand<.999)applyTurnScale(witch,.52+.48*expand,descend);else restoreTurnScale();
+   const baseY=fall.turnScale.foe===witch?fall.turnScale.baseY:(p.y??0);
+   // Her limbs absorb naturally into the expanding witch while the crimson-amethyst seal fades.
+   arms?.update(p.x,baseY,p.z,1.35+.6*expand,clamp01(1-k/T.retract),now,yaw);
+   rift?.setPillar?.(p.x,baseY,p.z,clamp01(1-k/1.85)*.92,{
+    height:4.4+expand*1.8,radius:1.85+expand*1.15,glow:1.45,time:now,crimson:true,seal:true,
+   });
+   if(reveal){fall.end.floor=Number.isFinite(baseY)?baseY:ground(p.x,p.z);haloOf(witch);}
    wholeBody(dt,witch,Math.PI/2-(witch.actor.rotation?.y??0),T.frontBeta,reveal,T.near+T.back*e);
    aim(null,null,null);
    if(!cut.lineSaid&&k>=T.line){cut.lineSaid=true;say(over(witch,MOURNING_SIZE.bodyHeight),line('elena-turn',0),3);}
@@ -633,79 +652,85 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
      fall.rift.x=rx;fall.rift.z=rz;fall.rift.y=ground(rx,rz);
      shown(block('rift',rx,rz,Math.atan2(a.x,a.z)+Math.PI/2),false);
      fall.vivian=block('vivian',rx,rz,Math.atan2(-a.x,-a.z));shown(fall.vivian,false);setVisualVisibility(fall.vivian,0);
-     fall.from.x=rx;fall.from.z=rz;fall.to.x=qx;fall.to.z=qz;cut.shake=.08;cut.flashed=false;fall.step2=false;
+     fall.from.x=rx;fall.from.z=rz;fall.to.x=qx;fall.to.z=qz;cut.shake=.06;cut.flashed=false;fall.step2=false;
     }
-    rift?.set(fall.rift.x,fall.rift.y,fall.rift.z,ease((now-.35)/(R.open-.35)),{height:R.height,glow:1+.65*Math.max(0,1-Math.abs(now-R.flash)*3),time:now});
-    if(now>.35&&now<R.open)cut.shake=Math.max(cut.shake,.035);
-    if(!cut.flashed&&now>=R.step[0]-.1){cut.flashed=true;api.playSound?.('foot_cave_0',{position:fall.rift,volume:.55});}
+    const openK=ease((now-.25)/(R.open-.25));
+    rift?.set(fall.rift.x,fall.rift.y,fall.rift.z,openK,{height:R.height,glow:1.05+.55*Math.max(0,1-Math.abs(now-R.flash)*2.8),time:now});
+    // Soft amethyst mist veil shrouds the rift threshold as Vivian emerges smoothly from the tear.
+    const emergeMist=Math.sin(Math.PI*clamp01((now-.55)/(R.talk-.65)))*.78;
+    rift?.setPillar?.(fall.rift.x,fall.rift.y,fall.rift.z,emergeMist,{height:2.75,radius:.95,glow:1.12,time:now});
+    if(now>.25&&now<R.open)cut.shake=Math.max(cut.shake,.03);
+    if(!cut.flashed&&now>=R.flash){cut.flashed=true;frame().flash('#b996ff',.22,360);api.playSound?.('foot_cave_0',{position:fall.rift,volume:.55});}
     if(!fall.step2&&now>=R.step[0]+.45){fall.step2=true;api.playSound?.('foot_cave_0',{position:fall.to,volume:.5});}
     const k=ease((now-R.step[0])/(R.step[1]-R.step[0]));
     if(now>=R.step[0]&&fall.vivian){
      shown(fall.vivian,true);
-     setVisualVisibility(fall.vivian,ease(k*1.55));
-     fall.vivian.play?.(k<1?'Walking':'Idle_4',1.05);
+     setVisualVisibility(fall.vivian,ease(clamp01(k*1.38)));
+     fall.vivian.play?.(k<.98?'Walking':'Idle_4',.96);
      const vx=fall.from.x+(fall.to.x-fall.from.x)*k,vz=fall.from.z+(fall.to.z-fall.from.z)*k;
      put(fall.vivian,vx,ground(vx,vz),vz,Math.atan2(-a.x,-a.z));
     }
-    if(now>=R.talk){if(fall.vivian)setVisualVisibility(fall.vivian,1);talk('elena-vivian','shroud');}
+    if(now>=R.talk){rift?.setPillar?.(fall.rift.x,fall.rift.y,fall.rift.z,0);if(fall.vivian)setVisualVisibility(fall.vivian,1);talk('elena-vivian','shroud');}
     break;
    }
    case 'shroud':{
-    rift?.set(fall.rift.x,fall.rift.y,fall.rift.z,1,{height:R.height,time:now+3});
-    // 2026-12-09 (user polish): remove miniature 0.35->1.0 scale trick; Vivian casts toward the side
-    // while an amethyst spatial light pillar manifests the full 1:1 shroud gently onto the floor.
+    rift?.set(fall.rift.x,fall.rift.y,fall.rift.z,1,{height:R.height,glow:1.05,time:now+3});
+    // Vivian gestures gently toward the side while a soft moonlight-amethyst veil lowers the full 1:1 shroud onto the stone.
     const S=F.stage,a=fall.away,k=ease(now/F.shroud.carry);
     const sx=at.x+a.x*S.shroud[0]-a.z*S.shroud[1],sz=at.z+a.z*S.shroud[0]+a.x*S.shroud[1],sy=ground(sx,sz);
     if(fall.vivian){
      const va=fall.vivian.at;
      if(va){
       const toward=Math.atan2(sx-va.x,sz-va.z),back=Math.atan2(-a.x,-a.z);
-      const yaw=k<.82?toward:toward+wrap(back-toward)*ease((k-.82)/.18);
+      const yaw=k<.80?back+wrap(toward-back)*ease(k/.22):toward+wrap(back-toward)*ease((k-.80)/.20);
       put(fall.vivian,va.x,va.y,va.z,yaw);
      }
      fall.vivian.play?.(k<.78?'Hand_on_Hip_Gesture':'Idle_4');
     }
     if(!fall.shroud){fall.shroud=block('joachim-shroud',sx,sz,Math.atan2(a.x,a.z));setVisualVisibility(fall.shroud,0);}
     const settle=1-Math.pow(1-k,3);
-    rift?.setPillar?.(sx,sy,sz,Math.sin(Math.PI*clamp01(k*1.05))*.92,{height:2.4,radius:1.2,glow:1.3,time:now});
+    rift?.setPillar?.(sx,sy,sz,Math.sin(Math.PI*clamp01(k*1.04))*.82,{height:2.25,radius:1.08,glow:1.08,time:now});
     if(fall.shroud&&now<=F.shroud.carry+.1){
-     setVisualVisibility(fall.shroud,ease(k*1.35));
-     put(fall.shroud,sx,sy+.52*(1-settle),sz,Math.atan2(a.x,a.z),1);
+     setVisualVisibility(fall.shroud,ease(k*1.32));
+     put(fall.shroud,sx,sy+.42*(1-settle),sz,Math.atan2(a.x,a.z),1);
     }
     if(now>=F.shroud.talk){if(fall.shroud)setVisualVisibility(fall.shroud,1);rift?.setPillar?.(sx,sy,sz,0);talk('elena-shroud','vanish');}
     break;
    }
    case 'vanish':{
     const V=F.vanish,k=ease(now/V.implode);
-    // 2026-12-09 (user polish): remove 0.05x ant-shrinking; Elena and Joachim dissolve upward inside
-    // an amethyst light pillar at full 1:1 scale while Vivian turns and walks back into the closing rift.
+    // Elena and Joachim dissolve softly into rising silver-amethyst moonlight mist while Vivian
+    // turns smoothly (no instant yaw snap), walks back into the glowing dimensional rift, and fades inside.
     if(now<V.flash){
-     cut.shake=Math.max(cut.shake,.04+.08*k);
-     const dissolve=ease(now/.85);
+     cut.shake=Math.max(cut.shake,.03+.065*k);
+     const dissolve=ease(now/.88);
      shrink(dissolve);
-     rift?.setPillar?.(at.x,gy,at.z,Math.sin(Math.PI*clamp01(dissolve))*.95,{height:2.9,radius:1.65,glow:1.45,time:now});
+     rift?.setPillar?.(at.x,gy,at.z,Math.sin(Math.PI*clamp01(dissolve))*.92,{height:2.95,radius:1.55,glow:1.3,time:now,seal:true});
      if(fall.shroud?.at){
       const from=fall.shroud.from??={x:fall.shroud.at.x,y:fall.shroud.at.y,z:fall.shroud.at.z};
-      put(fall.shroud,from.x,from.y+.28*dissolve,from.z,fall.shroud.at.yaw,1);
-      setVisualVisibility(fall.shroud,clamp01(1-dissolve*1.15));
+      put(fall.shroud,from.x,from.y+.26*dissolve,from.z,fall.shroud.at.yaw,1);
+      setVisualVisibility(fall.shroud,clamp01(1-dissolve*1.12));
      }
      if(fall.vivian?.at){
-      const from=fall.vivian.from??={x:fall.vivian.at.x,y:fall.vivian.at.y,z:fall.vivian.at.z};
-      const walkK=ease((now-.2)/(V.flash-.2));
+      const from=fall.vivian.from??={x:fall.vivian.at.x,y:fall.vivian.at.y,z:fall.vivian.at.z,yaw:fall.vivian.at.yaw??0};
+      const turnK=ease(clamp01(now/.26));
+      const walkK=ease(clamp01((now-.16)/(V.flash-.18)));
       const toRiftYaw=Math.atan2(fall.rift.x-from.x,fall.rift.z-from.z);
+      const yaw=from.yaw+wrap(toRiftYaw-from.yaw)*turnK;
       const vx=from.x+(fall.rift.x-from.x)*walkK,vz=from.z+(fall.rift.z-from.z)*walkK;
-      fall.vivian.play?.('Walking',1.05);
-      put(fall.vivian,vx,ground(vx,vz),vz,toRiftYaw,1);
-      setVisualVisibility(fall.vivian,clamp01(1-ease((walkK-.35)/.65)));
+      fall.vivian.play?.(walkK>.02?'Walking':'Idle_4',.96);
+      put(fall.vivian,vx,ground(vx,vz),vz,yaw,1);
+      setVisualVisibility(fall.vivian,clamp01(1-ease(clamp01((walkK-.25)/.72))));
      }
-     rift?.set(fall.rift.x,fall.rift.y,fall.rift.z,1,{height:R.height,glow:1+1.5*k,time:now+6});
+     rift?.set(fall.rift.x,fall.rift.y,fall.rift.z,1,{height:R.height,glow:1.1+1.2*k,time:now+6});
     }else{
      if(!fall.flashed||fall.blocks.length||cut.held){
-      if(!fall.flashed){fall.flashed=true;cut.shake=.035;}
+      if(!fall.flashed){fall.flashed=true;cut.shake=.03;frame().flash('#d8c4ff',.26,360);}
       rift?.setPillar?.(at.x,gy,at.z,0);
       unshrink();release();api.battle?.hide?.();for(const b of fall.blocks)b.dispose();fall.blocks.length=0;fall.vivian=null;fall.shroud=null;
      }
-     rift?.set(fall.rift.x,fall.rift.y,fall.rift.z,clamp01(1-(now-V.flash)/(V.close-V.flash)),{height:R.height,glow:1.5,time:now+6});
+     const closeK=clamp01(1-(now-V.flash)/(V.close-V.flash));
+     rift?.set(fall.rift.x,fall.rift.y,fall.rift.z,ease(closeK),{height:R.height,glow:1.0+.65*closeK,time:now+6});
     }
     if(now>=V.talk){rift?.hide();talk('elena-gone','over');}
     break;

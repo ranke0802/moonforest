@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MeshBuilder, NullEngine, PBRMaterial, Vector3 } from '@babylonjs/core';
+import { MeshBuilder, NullEngine, PBRMaterial, TransformNode, Vector3 } from '@babylonjs/core';
 import { WebGL2ShaderProcessor } from '@babylonjs/core/Engines/WebGL/webGL2ShaderProcessors.js';
 import { createWorld, replaceWorldMap } from '../src/world.js';
 import { prepareMapMaterials } from '../src/map-shader-cache.js';
@@ -84,10 +84,13 @@ test('Mourning Elena 2P Domain Expansion (Mirror of Sorrow) expands, hides cave,
     const mockPlayer = { position: new Vector3(CAVE_BOSS.x - 5, CAVE_BOSS.height, CAVE_BOSS.z + 2) };
     const mockBoss = { actor: { position: new Vector3(CAVE_BOSS.x, CAVE_BOSS.height, CAVE_BOSS.z) }, brain: { hp: 1000, maxHp: 1000, actionId: 'idle' } };
 
-    // Verify cave rock root stays disabled across VillageVisibility camera updates and scene.fogMode never flips
+    // Verify cave rock root, authoredPlacements Map records, and quest-prop chests stay disabled during Domain Expansion
     const caveRockRoot = MeshBuilder.CreateBox('test-cave-rock-root', { size: 2 }, world.scene);
+    const authoredPropRoot = new TransformNode('test-authored-prop', world.scene);
+    const questChestRoot = new TransformNode('quest-prop-chest-0', world.scene);
     const rockRec = { root: caveRockRoot, placement: { x: CAVE_BOSS.x, z: CAVE_BOSS.z, kind: 'rock' }, min: new Vector3(CAVE_BOSS.x - 1, 0, CAVE_BOSS.z - 1), max: new Vector3(CAVE_BOSS.x + 1, 2, CAVE_BOSS.z + 1), meshes: [caveRockRoot] };
     world.villagePrepared = { records: [rockRec] };
+    world.authoredPlacements = { records: new Map([['authored-1', { root: authoredPropRoot }]]) };
     world.shadows = { addShadowCaster() {}, removeShadowCaster() {} };
     const visibility = new VillageVisibility(world, [rockRec], { touch: true });
     world.villageVisibility = visibility;
@@ -103,6 +106,10 @@ test('Mourning Elena 2P Domain Expansion (Mirror of Sorrow) expands, hides cave,
     assert.equal(world.scene.fogMode, origFogMode, 'Domain Expansion must never mutate scene.fogMode (avoids 1.4-1.8s full-scene shader recompiles)');
     assert.ok(world.scene.fogStart >= 400 && world.scene.fogEnd >= 800, 'Domain pushes fog range past arena instead of toggling FOGMODE');
     assert.equal(caveRockRoot.isEnabled(), false, 'cave rocks disabled during Domain Expansion');
+    assert.equal(authoredPropRoot.isEnabled(), false, 'Map-backed authoredPlacements hidden during Domain Expansion');
+    assert.equal(questChestRoot.isEnabled(), false, 'quest-prop treasure chests hidden during Domain Expansion');
+    const domainSky = world.scene.getMeshByName('v03-domain-sky');
+    assert.ok(domainSky && domainSky.alphaIndex < 0, 'domain sky draws after opaque salt mirror ground for Early-Z culling');
     // Camera update must NOT re-enable hidden cave rocks during Domain Expansion
     visibility.timer = 0;
     visibility.update(world.camera.globalPosition, mockPlayer.position, 0.016);
@@ -130,6 +137,8 @@ test('Mourning Elena 2P Domain Expansion (Mirror of Sorrow) expands, hides cave,
     assert.equal(world.scene.fogStart, origFogStart);
     assert.equal(world.scene.fogEnd, origFogEnd);
     assert.equal(caveRockRoot.isEnabled(), true, 'cave rocks restored on shatter');
+    assert.equal(authoredPropRoot.isEnabled(), true, 'Map-backed authoredPlacements restored on shatter');
+    assert.equal(questChestRoot.isEnabled(), true, 'quest-prop treasure chests restored on shatter');
     visibility.dispose();
     assert.equal(world.ground.isEnabled(), true, 'cave ground restored on shatter');
     assert.equal(world.caveAtmosphere.inspect().domainHidden, false);
@@ -219,13 +228,24 @@ test('all assembled WebGL2 GLSL shaders for 0.2 and 0.3 witch-cave and Elena dom
         }
 
         const sanc = createV03CaveSanctuary(world, { ios: false, assetsBaseUrl: null });
-        for (const name of ['v03-cave-oculus-sky', 'v03-cave-ray-0', 'v03-cave-boss-pillar', 'v03-cave-tether-0', 'v03-cave-wisps', 'v03-cave-lantern-flames']) {
+        for (const name of ['v03-cave-oculus-sky', 'v03-cave-ray-0', 'v03-cave-boss-pillar', 'v03-cave-tether-0', 'v03-cave-wisps', 'v03-cave-lantern-flames', 'v03-cave-lake-mist', 'v03-cave-altar-seal']) {
           const m = world.scene.getMeshByName(name);
           assert.ok(m, `missing sanctuary mesh ${name}`);
           await prepareMapMaterials([m], { instances: m.hasThinInstances });
           const eff = m.subMeshes[0]._getDrawWrapper(pass, false)?.effect ?? m.material.getEffect();
           assertValidGlsl(`v03:${name}`, eff?.vertexSourceCode, eff?.fragmentSourceCode);
         }
+
+        const { createRift } = await import('../src/v03/elena-cinema.js');
+        const rift = createRift(world.scene);
+        rift.set(CAVE_BOSS.x, CAVE_BOSS.height, CAVE_BOSS.z, 1, { height: 2.8, glow: 1.2, time: 1.0 });
+        rift.setPillar(CAVE_BOSS.x, CAVE_BOSS.height, CAVE_BOSS.z, 0.9, { height: 3.0, radius: 1.5, glow: 1.3, time: 1.0, crimson: true, seal: true });
+        for (const m of rift.meshes) {
+          await prepareMapMaterials([m], { instances: false });
+          const eff = m.subMeshes[0]._getDrawWrapper(pass, false)?.effect ?? m.material.getEffect();
+          assertValidGlsl(`v03:${m.name}`, eff?.vertexSourceCode, eff?.fragmentSourceCode);
+        }
+        rift.dispose();
 
         const dom = createElenaDomain(world, { ios: true, touch: true, doc: null });
         dom.expand();
@@ -310,4 +330,16 @@ test('0.3 cave & 2P domain preview routes parse safely, spawn Mourning Elena + D
   } finally {
     engine.dispose();
   }
+});
+
+test('Fallen Saint Elena outline guarantees crisp visible pixel ink on mobile without altering boss/monster defaults', async () => {
+  const { exteriorInkPixels } = await import('../src/character-style.js');
+  const { CHARACTER_STYLE_DEFAULTS } = await import('../src/character-style-settings.js');
+  const mockScene = { getEngine: () => ({ getHardwareScalingLevel: () => 1.4 }), metadata: {} };
+  const saintMesh = { metadata: { characterStyleGroup: 'boss', saintOutline: true }, getScene: () => mockScene };
+  const bearMesh = { metadata: { characterStyleGroup: 'boss' }, getScene: () => mockScene };
+  const saintPx = exteriorInkPixels(saintMesh, CHARACTER_STYLE_DEFAULTS.boss.outlineWidth);
+  const bearPx = exteriorInkPixels(bearMesh, CHARACTER_STYLE_DEFAULTS.boss.outlineWidth);
+  assert.ok(saintPx >= 1.8, `Fallen Saint outline stays clearly visible on mobile (got ${saintPx} CSS px)`);
+  assert.equal(bearPx, CHARACTER_STYLE_DEFAULTS.boss.outlineWidth, `Non-saint boss outline preserves approved default (${bearPx})`);
 });

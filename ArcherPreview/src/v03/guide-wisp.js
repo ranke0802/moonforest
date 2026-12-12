@@ -12,7 +12,7 @@ function drawGlow(texture){
  const size=64,ctx=texture.getContext();
  if(!ctx)return;
  const gradient=ctx.createRadialGradient(size/2,size/2,0,size/2,size/2,size/2);
- gradient.addColorStop(0,'rgba(255,255,255,1)');gradient.addColorStop(.22,'rgba(214,240,255,.85)');gradient.addColorStop(.55,'rgba(150,205,255,.28)');gradient.addColorStop(1,'rgba(120,185,255,0)');
+ gradient.addColorStop(0,'rgba(255,252,240,.92)');gradient.addColorStop(.18,'rgba(205,235,255,.68)');gradient.addColorStop(.48,'rgba(130,192,255,.20)');gradient.addColorStop(1,'rgba(110,175,255,0)');
  ctx.clearRect(0,0,size,size);ctx.fillStyle=gradient;ctx.fillRect(0,0,size,size);texture.update(false);
 }
 function glowTexture(scene){
@@ -41,9 +41,19 @@ export function createGuideWisp(scene){
  return {
   show(x,y,z,time=0,moving=false){
    emitter.set(x,y,z);core.position.set(x,y,z);
-   // Sized to read at the default follow-camera distance (about 17 m).
-   const pulse=moving?.5+Math.sin(time*7.2)*.07:.44+Math.sin(time*3.8)*.035;core.scaling.setAll(pulse);
-   const rate=moving?90:44;if(dust.emitRate!==rate)dust.emitRate=rate;
+   // Soften and shrink near the camera (especially in 1st-person view) so the additive
+   // guide light never blows out into a screen-filling white glare orb.
+   const cam=scene.activeCamera?.globalPosition??scene.activeCamera?.position;
+   let nearFade=1;
+   if(cam&&Number.isFinite(cam.x)&&Number.isFinite(cam.y)&&Number.isFinite(cam.z)){
+    const dist=Math.hypot(x-cam.x,y-cam.y,z-cam.z);
+    const t=Math.max(0,Math.min(1,(dist-0.9)/2.7));
+    nearFade=0.34+0.66*(t*t*(3-2*t));
+   }
+   const pulse=(moving?.32+Math.sin(time*7.2)*.045:.27+Math.sin(time*3.8)*.025)*nearFade;
+   core.scaling.setAll(pulse);
+   core.visibility=nearFade;
+   const rate=Math.round((moving?64:32)*nearFade);if(dust.emitRate!==rate)dust.emitRate=rate;
    if(stopTimer){clearTimeout(stopTimer);stopTimer=null;}
    if(!dustRunning){dustRunning=true;dust.start();}
    if(!shown){shown=true;core.setEnabled(true);}

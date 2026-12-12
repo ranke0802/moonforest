@@ -136,12 +136,12 @@ export const MAP_REMASTER_PRESETS=Object.freeze({
     topLift:0.08,
     exposure:1.17,
     contrast:1.08,
-    horizon:[0.60,0.79,0.91],
-    fogColor:[0.55,0.73,0.83],
-    mountainTint:[1.24,1.38,1.50],
-    mountainHaze:[0.08,0.14,0.20],
+    horizon:[0.64,0.80,0.92],
+    fogColor:[0.56,0.72,0.84],
+    mountainTint:[1.12,1.22,1.36],
+    mountainHaze:[0.09,0.14,0.22],
     skyNight:0,
-    skyGlow:[0.06,0.035,0.0],
+    skyGlow:[0.13,0.085,0.035],
     moonDir:[0.35,0.52,-0.78],
     riverShallow:[0.19,0.44,0.40],
     riverDeep:[0.08,0.25,0.32],
@@ -159,12 +159,12 @@ export const MAP_REMASTER_PRESETS=Object.freeze({
     topLift:0.08,
     exposure:1.17,
     contrast:1.08,
-    horizon:[0.60,0.79,0.91],
-    fogColor:[0.55,0.73,0.83],
-    mountainTint:[1.22,1.36,1.48],
-    mountainHaze:[0.08,0.14,0.20],
+    horizon:[0.64,0.80,0.92],
+    fogColor:[0.56,0.72,0.84],
+    mountainTint:[1.10,1.20,1.34],
+    mountainHaze:[0.09,0.14,0.22],
     skyNight:0,
-    skyGlow:[0.06,0.035,0.0],
+    skyGlow:[0.13,0.085,0.035],
     moonDir:[0.35,0.52,-0.78],
     riverShallow:[0.19,0.44,0.40],
     riverDeep:[0.08,0.25,0.32],
@@ -295,22 +295,22 @@ export const TIME_REMASTER_OVERRIDES=Object.freeze({
 
 // Continuous 24-hour outdoor keyframes for natural time progression.
 const NIGHT_KEY=Object.freeze({
-  sunTint:[0.76,0.86,1.08],shadowTint:[0.40,0.54,0.83],
-  groundTint:[0.75,0.85,1.02],groundShadowTint:[0.37,0.49,0.73],
-  satBoost:1.05,topLift:0.04,exposure:1.08,contrast:1.09,
-  horizon:[0.20,0.29,0.45],fogColor:[0.17,0.25,0.39],
-  mountainTint:[0.50,0.62,0.86],mountainHaze:[0.02,0.04,0.08],
-  skyNight:0.90,skyGlow:[0.02,0.06,0.16],
-  riverShallow:[0.10,0.36,0.48],riverDeep:[0.04,0.15,0.29],riverSky:[0.24,0.38,0.62],
-  grassTipTint:[0.78,1.10,1.14],
+  sunTint:[0.56,0.68,0.96],shadowTint:[0.28,0.40,0.70],
+  groundTint:[0.54,0.66,0.92],groundShadowTint:[0.26,0.37,0.62],
+  satBoost:1.05,topLift:0.03,exposure:1.06,contrast:1.10,
+  horizon:[0.14,0.21,0.36],fogColor:[0.12,0.19,0.33],
+  mountainTint:[0.40,0.52,0.78],mountainHaze:[0.02,0.04,0.09],
+  skyNight:0.92,skyGlow:[0.02,0.05,0.14],
+  riverShallow:[0.09,0.32,0.46],riverDeep:[0.03,0.13,0.26],riverSky:[0.20,0.34,0.58],
+  grassTipTint:[0.70,0.98,1.10],
 });
 const DAWN_KEY=Object.freeze({
   sunTint:[1.08,0.96,0.92],shadowTint:[0.56,0.66,0.90],
   groundTint:[1.03,0.96,0.93],groundShadowTint:[0.48,0.58,0.80],
   satBoost:1.10,topLift:0.06,exposure:1.12,contrast:1.09,
-  horizon:[0.82,0.66,0.62],fogColor:[0.70,0.58,0.58],
-  mountainTint:[1.10,0.96,1.12],mountainHaze:[0.09,0.08,0.11],
-  skyNight:0.28,skyGlow:[0.34,0.16,0.14],
+  horizon:[0.84,0.68,0.62],fogColor:[0.70,0.58,0.58],
+  mountainTint:[0.98,0.88,1.06],mountainHaze:[0.09,0.08,0.12],
+  skyNight:0.28,skyGlow:[0.36,0.18,0.14],
   riverShallow:[0.24,0.46,0.46],riverDeep:[0.10,0.23,0.34],riverSky:[0.74,0.58,0.56],
   grassTipTint:[1.12,1.08,0.92],
 });
@@ -318,9 +318,9 @@ const MORNING_KEY=Object.freeze({
   sunTint:[1.06,1.03,0.94],shadowTint:[0.62,0.81,0.92],
   groundTint:[1.04,1.05,0.96],groundShadowTint:[0.52,0.71,0.82],
   satBoost:1.16,topLift:0.08,exposure:1.17,contrast:1.08,
-  horizon:[0.60,0.79,0.91],fogColor:[0.55,0.73,0.83],
-  mountainTint:[1.24,1.38,1.50],mountainHaze:[0.08,0.14,0.20],
-  skyNight:0.0,skyGlow:[0.06,0.035,0.0],
+  horizon:[0.64,0.80,0.92],fogColor:[0.56,0.72,0.84],
+  mountainTint:[1.12,1.22,1.36],mountainHaze:[0.09,0.14,0.22],
+  skyNight:0.0,skyGlow:[0.13,0.085,0.035],
   riverShallow:[0.19,0.44,0.40],riverDeep:[0.08,0.25,0.32],riverSky:[0.42,0.61,0.70],
   grassTipTint:[1.06,1.12,0.88],
 });
@@ -328,9 +328,9 @@ const AFTERNOON_KEY=Object.freeze({
   sunTint:[1.08,1.02,0.91],shadowTint:[0.62,0.79,0.91],
   groundTint:[1.05,1.03,0.94],groundShadowTint:[0.52,0.69,0.81],
   satBoost:1.16,topLift:0.08,exposure:1.17,contrast:1.08,
-  horizon:[0.64,0.80,0.89],fogColor:[0.58,0.73,0.80],
-  mountainTint:[1.24,1.34,1.44],mountainHaze:[0.08,0.13,0.18],
-  skyNight:0.0,skyGlow:[0.11,0.055,0.01],
+  horizon:[0.68,0.80,0.89],fogColor:[0.59,0.72,0.80],
+  mountainTint:[1.12,1.18,1.30],mountainHaze:[0.09,0.13,0.19],
+  skyNight:0.0,skyGlow:[0.18,0.105,0.035],
   riverShallow:[0.21,0.45,0.41],riverDeep:[0.09,0.25,0.32],riverSky:[0.48,0.63,0.69],
   grassTipTint:[1.10,1.12,0.86],
 });
@@ -740,7 +740,7 @@ export function createV03Remaster({
         const [mx,my,mz]=preset.moonDir;
         moonDirVec.set(mx,my,mz).normalize();
         world.sky.material.setVector3('moonDirection',moonDirVec);
-        skyNightVec4.set(preset.skyNight,skyNightVec.y,0,0);
+        skyNightVec4.set(preset.skyNight,skyNightVec.y,1,0);
         world.sky.material.setVector4('skyNight',skyNightVec4);
         // Keep imageProcessing exposure/contrast constant across continuous 24h auto-clock
         // ticks (time-of-day brightness lives in zero-cost sunTint/groundTint uniforms) so
@@ -870,7 +870,7 @@ export function createV03Remaster({
     updateVillageNorthVista(playerPos,state);
     if(state.active&&!world.cave&&state.skyNight>0&&world.sky?.material){
       skyNightVec.y=(seconds*1.6)%(Math.PI*200);
-      skyNightVec4.set(state.skyNight,skyNightVec.y,0,0);
+      skyNightVec4.set(state.skyNight,skyNightVec.y,1,0);
       world.sky.material.setVector4('skyNight',skyNightVec4);
     }
     if(world.plainsDecor?.river?.setPlayer&&playerPos){

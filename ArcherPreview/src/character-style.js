@@ -17,6 +17,10 @@ export function characterStyleFor(mesh){
 // Keep the mobile sampling aid at its original 0.50 px threshold. Lower slider
 // values, including the approved 0.40 px look, render at their selected width.
 export function exteriorInkPixels(mesh,cssPixels){
+  if(mesh.metadata?.saintOutline===true&&cssPixels>0){
+    const scale=mesh.getScene()?.getEngine?.()?.getHardwareScalingLevel?.()||1;
+    return Math.max(cssPixels*2.8,0.95,1.35*scale);
+  }
   if(mesh.metadata?.characterStyleGroup!=='mourning'||cssPixels<.5)return cssPixels;
   const scene=mesh.getScene();
   if(scene.metadata?.caveFogRuntime?.world?.edition!=='moonforest-0.3')return cssPixels;

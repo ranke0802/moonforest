@@ -122,6 +122,7 @@ class ChapterEncounter extends BossEncounter {
       const held=this.asset.transformNodes.flatMap(node=>node.name==='Hand.R'||node.name==='Hand.L'?node.getChildMeshes(false):[]).filter(mesh=>mesh.name===this.kind+'-held-weapon');
       if(held.length){
         this.world.lighting?.registerMeshes(held);
+        for(const mesh of held)mesh.metadata={...mesh.metadata,moonforestAlphaWarm:true};
         const equipment={meshes:held};
         await attachCharacterOutlinesAsync(equipment,this.outlineProfile,job);
         enableEnemyFade(equipment);

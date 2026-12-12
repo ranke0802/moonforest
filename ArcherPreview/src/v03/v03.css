@@ -981,10 +981,10 @@ html[data-mf-motion="reduce"] .v03-quest-count.is-new,html[data-mf-motion="reduc
 /* U29 (2026-11-29): a combat tip (stamina) on a PC window reached from the right edge past the
    middle (900 px wide: 504..882 px) over the fight. In a fight it keeps to the right edge, narrower. */
 @media not (pointer:coarse){html[data-v03-combat] .v03-tip{width:clamp(220px,calc(26vw / var(--v03-ui,1)),320px);padding:8px 20px 9px 12px}}
-html[data-v03-combat] .v03-quest{width:clamp(200px,calc(30vw / var(--v03-ui,1)),300px);padding:4px 10px 5px 9px;opacity:.82;background:linear-gradient(90deg,#101a14b3,#101a1466 70%,#101a1400);pointer-events:none}
+html[data-v03-combat] .v03-quest{width:clamp(216px,calc(36vw / var(--v03-ui,1)),348px);padding:4px 10px 5px 9px;opacity:.82;background:linear-gradient(90deg,#101a14b3,#101a1466 70%,#101a1400);pointer-events:none}
 html[data-v03-combat] .v03-quest :is(.v03-quest-pager,.v03-quest-kicker,.v03-quest-title,.v03-errand-title){display:none}
 html[data-v03-combat] .v03-quest .v03-quest-dots{display:none}
-html[data-v03-combat] .v03-quest :is(.v03-quest-objective,.v03-errand-step){margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;line-height:1.35}
+html[data-v03-combat] .v03-quest :is(.v03-quest-objective,.v03-errand-step){margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;line-height:1.35}
 html[data-v03-combat] .v03-quest-track{transition:none}
 html:not([data-v03-combat]) .v03-quest:not([hidden]){animation:v03-quest-open .32s ease-out}
 @keyframes v03-quest-open{from{opacity:.4;transform:translateX(-6px)}to{opacity:1;transform:none}}

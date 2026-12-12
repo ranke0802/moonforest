@@ -207,8 +207,9 @@ export function attachCharacterOutlines(asset, kind, {skipBoneProof=false,deferC
     shell.morphTargetManager = source.morphTargetManager;
     shell.numBoneInfluencers = source.numBoneInfluencers;
     shell.computeBonesUsingShaders = source.computeBonesUsingShaders;
-    shell.metadata = { moonforestOutline: true, outlineWidth: widths[profile], ...(pixelProfiles.has(profile)?{outlinePixels:.5}:{}),...(source.metadata?.characterStyleOverrideGroup?{characterStyleOverrideGroup:source.metadata.characterStyleOverrideGroup}:{}) };
     const mourning=source.metadata?.mourningReferenceLook===true;
+    const saintOutline=kind==='elena'&&!mourning;
+    shell.metadata = { moonforestOutline: true, outlineWidth: widths[profile], ...(pixelProfiles.has(profile)?{outlinePixels:.5}:{}),...(saintOutline?{saintOutline:true}:{}),...(source.metadata?.characterStyleOverrideGroup?{characterStyleOverrideGroup:source.metadata.characterStyleOverrideGroup}:{}) };
     const exteriorOnly = source.metadata?.exteriorInkOnly === true;
     if(exteriorOnly)configureCharacterExteriorStencil(source.material,null,PET_STENCIL_BIT);
     shell.material = outlineMaterial(source.getScene(),exteriorOnly?'pet':mourning);
@@ -220,7 +221,8 @@ export function attachCharacterOutlines(asset, kind, {skipBoneProof=false,deferC
     // (the ink is thin there). The player's own outline always stays.
     if(kind!=='warrior'){farOutlineShells.add(shell);shell.onDisposeObservable.addOnce(()=>farOutlineShells.delete(shell));if(!farOutlines)shell.addLODLevel(OUTLINE_FAR_DISTANCE,null);}
     // 0.3: the hull keeps half its triangles over the body's own vertex buffers.
-    if(simplifierAvailable())simplifySharedShell(shell,{ratio:.5,error:.01});
+    // Keep full silhouette fidelity on Fallen Saint Elena so hood/hair ink never breaks.
+    if(simplifierAvailable()&&!saintOutline)simplifySharedShell(shell,{ratio:.5,error:.01});
     if(kind==='warrior')registerCharacterInk(shell,'player');
     else if(kind==='bear'||kind==='goblin'||kind==='chapter-foe'||kind==='elena'||kind==='wolf')registerCharacterInk(shell,mourning?'mourning':'boss');
     added.push(shell);

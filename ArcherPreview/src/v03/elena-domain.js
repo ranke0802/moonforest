@@ -188,7 +188,7 @@ export function domainTodForHpRatio(hpRatio) {
 export function createElenaDomain(world, { ios = false, touch = false, doc = globalThis.document } = {}) {
   const scene = world.scene;
   const mobile = ios || touch;
-  const mirrorRatio = ios ? 0.25 : touch ? 0.30 : 0.50;
+  const mirrorRatio = ios ? 0.22 : touch ? 0.25 : 0.50;
   const arenaY = CAVE_BOSS.height + 0.006; // Strictly below telegraphs (+0.045) & ground magic!
   const arenaCenter = new Vector3(CAVE_BOSS.x, CAVE_BOSS.height, CAVE_BOSS.z);
   const origin = arenaCenter.clone();
@@ -234,8 +234,9 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
 
     skyMat = new ShaderMaterial('v03-domain-sky-mat', scene, { vertexSource: FXLAB_SKY_VS, fragmentSource: FXLAB_SKY_FS }, {
       attributes: ['position'],
+      defines: mobile ? ['#define MOBILE_DOMAIN'] : [],
       uniforms: ['world', 'viewProjection', 'uSkyAlpha', ...FXLAB_SKY_UNIFORMS],
-      needAlphaBlending: false,
+      needAlphaBlending: true,
     });
     skyMat.backFaceCulling = false;
     skyMat.disableDepthWrite = true;
@@ -244,6 +245,8 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
     skyDome = MeshBuilder.CreateSphere('v03-domain-sky', { diameter: 1100, segments: 24, sideOrientation: Mesh.BACKSIDE }, scene);
     skyDome.infiniteDistance = true;
     skyDome.alwaysSelectAsActiveMesh = true;
+    // Draw after opaque mirror ground so hardware depth rejects all occluded lower-hemisphere sky pixels.
+    skyDome.alphaIndex = -1000000;
     skyDome.material = skyMat;
     skyDome.isPickable = false;
     skyDome.applyFog = false;
@@ -304,6 +307,11 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
       if (!isNull) {
         mirror = new MirrorTexture('v03-domain-mirror', { ratio: mirrorRatio }, scene, false);
         mirror.mirrorPlane = Plane.FromPositionAndNormal(new Vector3(0, arenaY, 0), new Vector3(0, -1, 0));
+        // Actors stand strictly above the flat salt plane: clearing scene.clipPlane after
+        // MirrorTexture's own observer prevents Babylon from triggering a 1.4s synchronous
+        // #define CLIPPLANE shader recompile on all 13 Warrior + Mourning Elena submeshes!
+        mirror.onBeforeRenderObservable.add(() => { scene.clipPlane = null; });
+        mirror.refreshRate = mobile ? 2 : 1;
         mirror.renderList = [];
         mirror.clearColor = new Color4(0, 0, 0, 0);
         saltMat.setTexture('mirrorTex', mirror);
@@ -380,25 +388,28 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
       world.caveSanctuary?.setDomainHidden?.(true);
 
       hiddenRoots.length = 0;
+      const hiddenSeen = new Set();
+      const hideNode = (node) => {
+        if (!node || hiddenSeen.has(node) || node.isDisposed?.() || !node.isEnabled?.()) return;
+        node.setEnabled(false);
+        hiddenSeen.add(node);
+        hiddenRoots.push(node);
+      };
       const hideList = (records) => {
         if (!records) return;
-        for (let i = 0; i < records.length; i++) {
-          const r = records[i]?.root;
-          if (r && !r.isDisposed?.() && r.isEnabled()) {
-            r.setEnabled(false);
-            hiddenRoots.push(r);
-          }
-        }
+        const iter = typeof records.values === 'function' ? records.values() : records;
+        for (const rec of iter) hideNode(rec?.root ?? rec?.visual);
       };
       hideList(world.villagePrepared?.records ?? world.villageRenderRecords);
       hideList(world.authoredPlacements?.records);
-      // Also hide v03 cave-gate / cave-debris / lantern supports if present
+      hideList(world.authoredPlacements?.renderRecords);
+      hideList(world.questDestructionRecords);
+      // Also hide cave quest chests, cave gate, lantern supports & loot drops floating above the cave floor
+      for (const n of scene.transformNodes ?? []) {
+        if (/^(quest-prop-|v03-cave-gate|cave-lantern-supports|v03-item-drop-)/.test(n.name)) hideNode(n);
+      }
       for (const name of ['v03-cave-gate', 'cave-lantern-supports']) {
-        const n = scene.getTransformNodeByName?.(name) ?? scene.getMeshByName?.(name);
-        if (n && !n.isDisposed?.() && n.isEnabled()) {
-          n.setEnabled(false);
-          hiddenRoots.push(n);
-        }
+        hideNode(scene.getTransformNodeByName?.(name) ?? scene.getMeshByName?.(name));
       }
 
       // Never mutate scene.fogMode (changing FOGMODE invalidates #define FOG on every material

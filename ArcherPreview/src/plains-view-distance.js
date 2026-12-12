@@ -36,9 +36,9 @@ export function plainsRenderRange(world,touch=world.touchDevice){
     if(world.mapId==='village'){
       const baseFogS=touch?96/base.fogStart:122/base.fogStart;
       const baseFogE=touch?162/base.fogEnd:205/base.fogEnd;
-      const vistaFog=vista>1?1+(vista-1)*(touch?0.55:0.50):1;
-      const baseCull=touch?102/base.cellCull:130/base.cellCull;
-      const vistaCull=vista>1?1+(vista-1)*(touch?0.03:0.18):1;
+      const vistaFog=vista>1?1+(vista-1)*(touch?0.62:0.55):1;
+      const baseCull=touch?96/base.cellCull:130/base.cellCull;
+      const vistaCull=vista>1?1+(vista-1)*(touch?0.11:0.25):1;
       return scaledRange(base,guard*baseFogS*vistaFog,guard*baseCull*vistaCull,guard*baseFogE*vistaFog);
     }
     if(world.mapId==='monster-forest'){

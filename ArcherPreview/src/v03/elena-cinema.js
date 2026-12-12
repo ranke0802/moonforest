@@ -130,7 +130,7 @@ export function createReachingArms(scene){
  };
 }
 
-// ── The rift (multi-layer rotating vortex shader + floating shards + floor glow + light pillar) ─
+// ── The rift (ethereal painterly dimensional tear + soft floating starlight motes + mist veil + transmutation seal) ─
 const RIFT_VS=`precision highp float;
 attribute vec3 position;attribute vec2 uv;
 uniform mat4 worldViewProjection;
@@ -139,56 +139,109 @@ void main(){vUv=uv;gl_Position=worldViewProjection*vec4(position,1.0);}`;
 const RIFT_FS=`precision highp float;
 varying vec2 vUv;
 uniform float riftTime,riftOpen,riftGlow;
+float rHash(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
+float rNoise(vec2 p){vec2 i=floor(p),f=fract(p);vec2 u=f*f*(3.-2.*f);
+ return mix(mix(rHash(i),rHash(i+vec2(1.,0.)),u.x),mix(rHash(i+vec2(0.,1.)),rHash(i+vec2(1.,1.)),u.x),u.y);}
+float rFbm(vec2 p){return rNoise(p)*.62+rNoise(p*2.15+vec2(7.3,-4.1))*.38;}
 void main(){
  vec2 p=(vUv-0.5)*2.0;
  float vy=p.y;
- float zigzag=0.065*sin(vy*11.0+riftTime*3.4)+0.032*cos(vy*23.0-riftTime*5.2);
- float tear=pow(max(0.0,1.0-vy*vy),0.68);
- float x=(p.x-zigzag)/max(0.04,tear);
- float d=length(vec2(x*1.35,vy*0.88));
- float angle=atan(vy,x*1.1+1e-5);
- float swirl=0.5+0.5*sin(angle*4.0-d*9.0+riftTime*5.4);
- float swirl2=0.5+0.5*cos(angle*6.0+d*13.0-riftTime*3.9);
- float core=1.0-smoothstep(0.0,0.46,d);
- float rim=smoothstep(0.28,0.62,d)*(1.0-smoothstep(0.62,0.96,d));
- float outer=1.0-smoothstep(0.55,1.08,d);
- vec3 abyss=vec3(0.04,0.01,0.10);
- vec3 violet=vec3(0.54,0.22,0.98);
- vec3 edge=vec3(0.97,0.91,1.00);
- vec3 col=mix(abyss,violet,swirl*0.65+swirl2*0.35);
- col=mix(col,edge,rim*(0.75+0.25*swirl2));
- col+=violet*outer*0.42;
- float alpha=clamp((core*0.95+rim*1.15+outer*0.38)*smoothstep(0.0,0.18,riftOpen),0.0,1.0);
- if(alpha<0.015)discard;
+ float wave=0.038*sin(vy*4.2-riftTime*2.1)+0.018*cos(vy*8.6+riftTime*3.0);
+ // Smooth almond-shaped dimensional aperture that opens organically from a hairline slit.
+ float aperture=pow(max(0.0,1.0-vy*vy),0.58);
+ float x=(p.x-wave)/max(0.035,aperture);
+ float d=length(vec2(x*1.28,vy*0.92));
+ float ang=atan(vy,x*1.1+1e-5);
+ float neb=rFbm(vec2(ang*1.8-riftTime*0.55,d*3.4-riftTime*0.85));
+ float wispy=rFbm(vec2(p.x*3.2+riftTime*0.45,vy*4.4-riftTime*1.1));
+ float core=1.0-smoothstep(0.0,0.48,d);
+ float innerRim=smoothstep(0.32,0.58,d)*(1.0-smoothstep(0.58,0.88,d));
+ float halo=1.0-smoothstep(0.45,1.05,d);
+ vec3 abyss=vec3(0.025,0.012,0.075);
+ vec3 nebula=vec3(0.40,0.18,0.84);
+ vec3 lilac=vec3(0.76,0.60,1.00);
+ vec3 moonRim=vec3(0.94,0.90,1.00);
+ vec3 col=mix(abyss,nebula,neb*0.72);
+ col=mix(col,lilac,smoothstep(0.42,0.82,wispy)*0.45*(1.0-core*0.55));
+ col=mix(col,moonRim,innerRim*(0.55+0.45*wispy));
+ col+=nebula*halo*0.48;
+ float edgeFade=smoothstep(1.04,0.62,d)*smoothstep(1.0,0.78,abs(vy));
+ float openFade=smoothstep(0.0,0.22,riftOpen);
+ float alpha=clamp((core*0.92+innerRim*0.85+halo*0.46)*edgeFade*openFade,0.0,1.0);
+ if(alpha<0.01)discard;
  gl_FragColor=vec4(col*riftGlow,alpha);
 }`;
-const RIFT_FX_VS=`precision highp float;
-attribute vec3 position;attribute vec4 color;
-uniform mat4 worldViewProjection;
-uniform float riftTime,riftStyle;
-varying vec4 vCol;
+// Soft GPU starlight motes orbiting the rift/cocoon (zero sharp polygon edges!).
+const RIFT_MOTE_VS=`precision highp float;
+attribute vec3 position;attribute vec2 uv;attribute vec4 color;
+uniform mat4 world,view,viewProjection;
+uniform float riftTime,riftHeight,riftRadius;
+varying vec2 vUv;varying vec4 vCol;
 void main(){
- vec3 p=position;
- if(riftStyle>0.5&&riftStyle<1.5){
-  float ang=riftTime*1.35+p.y*2.4;
-  float c=cos(ang),s=sin(ang);
-  p.xz=mat2(c,-s,s,c)*p.xz;
-  p.y+=0.08*sin(riftTime*2.8+p.x*5.0+p.z*5.0);
- }else if(riftStyle>1.5){
-  float ang=riftTime*0.95;
-  float c=cos(ang),s=sin(ang);
-  p.xz=mat2(c,-s,s,c)*p.xz;
- }
- vCol=color;
- gl_Position=worldViewProjection*vec4(p,1.0);
+ // position.xyz encodes seed (angle, normHeight, radiusFrac); uv encodes quad corner (-1..1)
+ float seed=position.x*6.28318;
+ float ang=seed+riftTime*(0.65+0.45*position.z);
+ float rad=(0.38+0.62*position.z)*riftRadius;
+ float y=fract(position.y+riftTime*(0.09+0.07*position.z))*riftHeight;
+ float taper=0.55+0.45*sin(clamp(y/max(riftHeight,0.1),0.0,1.0)*3.14159);
+ vec3 center=(world*vec4(cos(ang)*rad*taper,y,sin(ang)*rad*taper,1.0)).xyz;
+ vec3 right=vec3(view[0][0],view[1][0],view[2][0]);
+ vec3 up=vec3(view[0][1],view[1][1],view[2][1]);
+ float twinkle=0.72+0.28*sin(riftTime*3.6+seed*3.0);
+ float sz=(0.045+0.055*position.z)*twinkle;
+ vec3 wp=center+(right*(uv.x*2.0-1.0)+up*(uv.y*2.0-1.0))*sz;
+ vUv=uv;vCol=vec4(color.rgb,color.a*twinkle*smoothstep(0.0,0.14,y/max(riftHeight,0.1))*smoothstep(1.0,0.80,y/max(riftHeight,0.1)));
+ gl_Position=viewProjection*vec4(wp,1.0);
 }`;
-const RIFT_FX_FS=`precision highp float;
-varying vec4 vCol;
+const RIFT_MOTE_FS=`precision highp float;
+varying vec2 vUv;varying vec4 vCol;
 uniform float riftGlow,riftAlpha;
 void main(){
- float a=vCol.a*riftAlpha;
+ vec2 d=vUv*2.0-1.0;float r2=dot(d,d);if(r2>1.0)discard;
+ float spark=exp(-r2*10.0)+exp(-r2*2.8)*0.45;
+ float a=spark*vCol.a*riftAlpha;
  if(a<0.01)discard;
- gl_FragColor=vec4(vCol.rgb*riftGlow,a);
+ gl_FragColor=vec4(vCol.rgb*riftGlow*1.15,clamp(a,0.0,1.0));
+}`;
+// Smooth mist veil, floor ripple pool, and transmutation arcane seal (1 shader, 0 hard edges).
+const RIFT_VEIL_VS=`precision highp float;
+attribute vec3 position;attribute vec2 uv;
+uniform mat4 worldViewProjection;
+varying vec2 vUv;
+void main(){vUv=uv;gl_Position=worldViewProjection*vec4(position,1.0);}`;
+const RIFT_VEIL_FS=`precision highp float;
+varying vec2 vUv;
+uniform float riftTime,riftStyle,riftGlow,riftAlpha;
+uniform vec3 riftColorA,riftColorB;
+float vHash(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
+float vNoise(vec2 p){vec2 i=floor(p),f=fract(p);vec2 u=f*f*(3.-2.*f);
+ return mix(mix(vHash(i),vHash(i+vec2(1.,0.)),u.x),mix(vHash(i+vec2(0.,1.)),vHash(i+vec2(1.,1.)),u.x),u.y);}
+void main(){
+ if(riftStyle<0.5){
+  // Floor mist ripple pool / arcane transmutation seal
+  vec2 p=vUv*2.0-1.0;float r=length(p);if(r>1.0)discard;
+  float ang=atan(p.y,p.x);
+  float mist=vNoise(p*3.4+vec2(riftTime*0.35,-riftTime*0.28));
+  float outerRing=exp(-pow((r-0.78)*18.0,2.0))*(0.55+0.45*sin(ang*8.0+riftTime*2.4));
+  float innerRing=exp(-pow((r-0.46)*22.0,2.0))*(0.55+0.45*cos(ang*6.0-riftTime*3.1));
+  float pool=smoothstep(1.0,0.08,r)*(0.45+0.55*mist);
+  float a=(pool*0.42+outerRing*0.58+innerRing*0.44)*riftAlpha;
+  if(a<0.008)discard;
+  vec3 col=mix(riftColorA,riftColorB,clamp(outerRing+innerRing+pool*0.35,0.0,1.0));
+  gl_FragColor=vec4(col*riftGlow,clamp(a,0.0,1.0));
+ }else{
+  // Silky rising moonlight / sorrow transmutation veil cylinder
+  float y=vUv.y;
+  float band=smoothstep(0.0,0.16,y)*smoothstep(1.0,0.18,y);
+  float strandA=vNoise(vec2(vUv.x*8.0+riftTime*0.65,y*3.2-riftTime*1.35));
+  float strandB=vNoise(vec2(vUv.x*14.0-riftTime*0.95,y*5.5-riftTime*2.0));
+  float silk=smoothstep(0.28,0.84,strandA*0.65+strandB*0.35);
+  float swirl=0.65+0.35*sin(vUv.x*18.849-y*7.0+riftTime*3.6);
+  float a=band*(0.24+0.76*silk*swirl)*riftAlpha;
+  if(a<0.008)discard;
+  vec3 col=mix(riftColorA,riftColorB,silk*0.75+0.15*(1.0-y));
+  gl_FragColor=vec4(col*riftGlow,clamp(a,0.0,1.0));
+ }
 }`;
 function riftPlaneData(){
  const data=new VertexData();
@@ -198,100 +251,125 @@ function riftPlaneData(){
  data.indices=[0,1,2,0,2,3];
  return data;
 }
-function shardData(){
- const positions=[],colors=[],indices=[];
+function moteData(){
+ const positions=[],uvs=[],colors=[],indices=[],count=30;
  let seed=17;const rnd=()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646;};
- for(let i=0;i<14;i++){
-  const a=i/14*Math.PI*2+rnd()*.35,rad=.48+rnd()*.45,y=.12+rnd()*.78,sz=.045+rnd()*.045;
-  const cx=Math.cos(a)*rad,cz=Math.sin(a)*rad,base=positions.length/3;
-  const col=i%2?[.95,.86,1,.92]:[.62,.28,1,.88];
-  const pts=[[cx,y+sz*1.6,cz],[cx+sz,y,cz],[cx,y,cz+sz],[cx-sz,y,cz],[cx,y,cz-sz],[cx,y-sz*1.6,cz]];
-  for(const p of pts){positions.push(...p);colors.push(...col);}
-  for(let s=0;s<4;s++){const b=base+1+s,c=base+1+(s+1)%4;indices.push(base,b,c,base+5,c,b);}
+ for(let i=0;i<count;i++){
+  const a=i/count+rnd()*0.06,y=rnd(),r=rnd();
+  const base=i*4;
+  const col=i%3===0?[0.96,0.92,1.0,0.90]:i%3===1?[0.74,0.52,1.0,0.85]:[0.54,0.34,0.98,0.78];
+  for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]]){
+   positions.push(a,y,r);uvs.push(u,v);colors.push(...col);
+  }
+  indices.push(base,base+1,base+2,base,base+2,base+3);
  }
- const data=new VertexData();data.positions=positions;data.colors=colors;data.indices=indices;return data;
+ const data=new VertexData();data.positions=positions;data.uvs=uvs;data.colors=colors;data.indices=indices;return data;
 }
 function groundDiscData(){
- const positions=[],colors=[],indices=[],segs=32;
- positions.push(0,.04,0);colors.push(.55,.22,.98,.55);
- for(let i=0;i<=segs;i++){
-  const a=i/segs*Math.PI*2,c=Math.cos(a),s=Math.sin(a);
-  positions.push(c*.55,.04,s*.55);colors.push(.78,.48,1,.42);
-  positions.push(c*1.15,.04,s*1.15);colors.push(.42,.12,.85,0);
- }
- for(let i=0;i<segs;i++){
-  const a=1+i*2,b=a+2;
-  indices.push(0,a,b,a,a+1,b,b,a+1,b+1);
- }
- const data=new VertexData();data.positions=positions;data.colors=colors;data.indices=indices;return data;
+ const data=new VertexData();
+ data.positions=[-1.2,.04,-1.2,1.2,.04,-1.2,1.2,.04,1.2,-1.2,.04,1.2];
+ data.uvs=[0,0,1,0,1,1,0,1];
+ data.indices=[0,1,2,0,2,3];
+ return data;
 }
 function pillarData(){
- const positions=[],colors=[],indices=[],segs=20;
+ const positions=[],uvs=[],indices=[],segs=24;
  for(let i=0;i<=segs;i++){
-  const a=i/segs*Math.PI*2,c=Math.cos(a),s=Math.sin(a);
-  positions.push(c*.72,0,s*.72);colors.push(.72,.38,1,.65);
-  positions.push(c*.92,.55,s*.92);colors.push(.94,.78,1,.42);
-  positions.push(c*1.15,1,s*1.15);colors.push(.55,.22,1,0);
+  const u=i/segs,a=u*Math.PI*2,c=Math.cos(a),s=Math.sin(a);
+  positions.push(c*.76,0,s*.76);uvs.push(u,0);
+  positions.push(c*.92,.55,s*.92);uvs.push(u,.55);
+  positions.push(c*1.18,1,s*1.18);uvs.push(u,1);
  }
  for(let i=0;i<segs;i++){
   const a=i*3,b=a+3;
   indices.push(a,b,a+1,a+1,b,b+1,a+1,b+1,a+2,a+2,b+1,b+2);
  }
- const data=new VertexData();data.positions=positions;data.colors=colors;data.indices=indices;return data;
+ const data=new VertexData();data.positions=positions;data.uvs=uvs;data.indices=indices;return data;
 }
 export function createRift(scene){
  const material=new ShaderMaterial('v03-elena-rift',scene,{vertexSource:RIFT_VS,fragmentSource:RIFT_FS},{
   attributes:['position','uv'],uniforms:['worldViewProjection','riftTime','riftOpen','riftGlow'],needAlphaBlending:true});
  material.backFaceCulling=false;material.disableDepthWrite=true;material.alphaMode=2;
  material.setFloat('riftTime',0);material.setFloat('riftOpen',0);material.setFloat('riftGlow',1);
- const fxMat=new ShaderMaterial('v03-elena-rift-fx',scene,{vertexSource:RIFT_FX_VS,fragmentSource:RIFT_FX_FS},{
-  attributes:['position','color'],uniforms:['worldViewProjection','riftTime','riftStyle','riftGlow','riftAlpha'],needAlphaBlending:true});
- fxMat.backFaceCulling=false;fxMat.disableDepthWrite=true;fxMat.alphaMode=1;
- fxMat.setFloat('riftTime',0);fxMat.setFloat('riftStyle',0);fxMat.setFloat('riftGlow',1);fxMat.setFloat('riftAlpha',1);
- fxMat.onBindObservable.add(mesh=>{
-  const e=fxMat.getEffect();if(!e)return;
+ const moteMat=new ShaderMaterial('v03-elena-rift-motes',scene,{vertexSource:RIFT_MOTE_VS,fragmentSource:RIFT_MOTE_FS},{
+  attributes:['position','uv','color'],uniforms:['world','view','viewProjection','riftTime','riftHeight','riftRadius','riftGlow','riftAlpha'],needAlphaBlending:true});
+ moteMat.backFaceCulling=false;moteMat.disableDepthWrite=true;moteMat.alphaMode=1;
+ moteMat.setFloat('riftTime',0);moteMat.setFloat('riftHeight',2.8);moteMat.setFloat('riftRadius',1.0);moteMat.setFloat('riftGlow',1);moteMat.setFloat('riftAlpha',1);
+ const veilMat=new ShaderMaterial('v03-elena-rift-fx',scene,{vertexSource:RIFT_VEIL_VS,fragmentSource:RIFT_VEIL_FS},{
+  attributes:['position','uv'],uniforms:['worldViewProjection','riftTime','riftStyle','riftGlow','riftAlpha','riftColorA','riftColorB'],needAlphaBlending:true});
+ veilMat.backFaceCulling=false;veilMat.disableDepthWrite=true;veilMat.alphaMode=1;
+ const defaultColA=new Color3(.48,.22,.92),defaultColB=new Color3(.92,.82,1.0);
+ const turnColA=new Color3(.64,.10,.42),turnColB=new Color3(.98,.64,1.0);
+ veilMat.setFloat('riftTime',0);veilMat.setFloat('riftStyle',0);veilMat.setFloat('riftGlow',1);veilMat.setFloat('riftAlpha',1);
+ veilMat.setColor3('riftColorA',defaultColA);veilMat.setColor3('riftColorB',defaultColB);
+ veilMat.onBindObservable.add(mesh=>{
+  const e=veilMat.getEffect();if(!e)return;
   e.setFloat('riftTime',mesh._riftTime??0);e.setFloat('riftStyle',mesh._riftStyle??0);
   e.setFloat('riftGlow',mesh._riftGlow??1);e.setFloat('riftAlpha',mesh._riftAlpha??1);
+  e.setColor3('riftColorA',mesh._riftColA??defaultColA);e.setColor3('riftColorB',mesh._riftColB??defaultColB);
  });
  const mesh=new Mesh('v03-elena-rift',scene);riftPlaneData().applyToMesh(mesh);
  mesh.material=material;mesh.isPickable=false;mesh.setEnabled(false);mesh.billboardMode=Mesh.BILLBOARDMODE_Y;
- const shards=new Mesh('v03-elena-rift-shards',scene);shardData().applyToMesh(shards);
- shards.material=fxMat;shards.isPickable=false;shards.setEnabled(false);shards._riftStyle=1;
+ const shards=new Mesh('v03-elena-rift-shards',scene);moteData().applyToMesh(shards);
+ shards.material=moteMat;shards.isPickable=false;shards.alwaysSelectAsActiveMesh=true;shards.setEnabled(false);
  const groundGlow=new Mesh('v03-elena-rift-ground',scene);groundDiscData().applyToMesh(groundGlow);
- groundGlow.material=fxMat;groundGlow.isPickable=false;groundGlow.setEnabled(false);groundGlow._riftStyle=2;
+ groundGlow.material=veilMat;groundGlow.isPickable=false;groundGlow.setEnabled(false);groundGlow._riftStyle=0;
  const pillar=new Mesh('v03-elena-rift-pillar',scene);pillarData().applyToMesh(pillar);
- pillar.material=fxMat;pillar.isPickable=false;pillar.setEnabled(false);pillar._riftStyle=2;
- let shown=false,pillarShown=false,clock=0;
+ pillar.material=veilMat;pillar.isPickable=false;pillar.setEnabled(false);pillar._riftStyle=1;
+ let shown=false,pillarShown=false,sealShown=false,clock=0;
  return {
   mesh,material,meshes:[mesh,shards,groundGlow,pillar],
-  // open 0..1 (height tears first, then width opens into a rotating amethyst vortex); height in metres.
+  // open 0..1 (height tears first, then width opens into a smooth cosmic amethyst aperture); height in metres.
   set(x,y,z,open,{height=2.8,glow=1,time=null}={}){
    const visible=open>.001;
-   if(visible!==shown){shown=visible;mesh.setEnabled(visible);shards.setEnabled(visible);groundGlow.setEnabled(visible);}
+   if(visible!==shown){shown=visible;mesh.setEnabled(visible);shards.setEnabled(visible);if(!sealShown)groundGlow.setEnabled(visible);}
    if(!visible)return;
    clock=Number.isFinite(time)?time:clock+.016;
-   const tall=Math.min(1,open*1.65),wide=Math.max(.04,Math.min(1,(open-.2)/.8));
-   mesh.position.set(x,y,z);mesh.scaling.set(.78*wide,height*tall,1);
+   const tall=Math.min(1,open*1.55),wide=Math.max(.04,Math.min(1,(open-.18)/.82));
+   mesh.position.set(x,y,z);mesh.scaling.set(.82*wide,height*tall,1);
    material.setFloat('riftTime',clock);material.setFloat('riftOpen',open);material.setFloat('riftGlow',glow);
-   shards.position.set(x,y,z);shards.scaling.set(.85+.35*wide,height*tall,.85+.35*wide);
-   shards._riftTime=clock;shards._riftGlow=glow;shards._riftAlpha=Math.min(1,open*1.3);
-   groundGlow.position.set(x,y,z);groundGlow.scaling.set(1.15*wide+.3,1,1.15*wide+.3);
-   groundGlow._riftTime=clock;groundGlow._riftGlow=glow;groundGlow._riftAlpha=Math.min(1,open*1.2);
+   shards.position.set(x,y,z);shards.scaling.setAll(1);
+   moteMat.setFloat('riftTime',clock);moteMat.setFloat('riftHeight',height*tall);moteMat.setFloat('riftRadius',.75+.45*wide);
+   moteMat.setFloat('riftGlow',glow);moteMat.setFloat('riftAlpha',Math.min(1,open*1.25));
+   if(!sealShown){
+    groundGlow.position.set(x,y,z);groundGlow.scaling.set(1.2*wide+.4,1,1.2*wide+.4);
+    groundGlow._riftTime=clock;groundGlow._riftGlow=glow*.95;groundGlow._riftAlpha=Math.min(1,open*1.15);
+    groundGlow._riftColA=defaultColA;groundGlow._riftColB=defaultColB;
+   }
   },
-  // Vertical amethyst light pillar / transmutation aura for Joachim's arrival, Elena's turn, and departure dissolve.
-  setPillar(x,y,z,strength,{height=2.4,radius=1.1,glow=1.15,time=null}={}){
+  // Vertical amethyst/crimson veil & transmutation aura for Elena's turn, Joachim's shroud, and departure dissolve.
+  setPillar(x,y,z,strength,{height=2.4,radius=1.1,glow=1.15,time=null,crimson=false,seal=false}={}){
    const visible=strength>.01;
    if(visible!==pillarShown){pillarShown=visible;pillar.setEnabled(visible);}
+   const wantSeal=visible&&seal;
+   if(wantSeal!==sealShown){
+    sealShown=wantSeal;
+    groundGlow.setEnabled(wantSeal||shown);
+    if(!shown)shards.setEnabled(wantSeal);
+   }
    if(!visible)return;
    const t=Number.isFinite(time)?time:clock;
+   const colA=crimson?turnColA:defaultColA,colB=crimson?turnColB:defaultColB;
    pillar.position.set(x,y,z);pillar.scaling.set(radius,height,radius);
    pillar._riftTime=t;pillar._riftGlow=glow;pillar._riftAlpha=Math.min(1,strength);
+   pillar._riftColA=colA;pillar._riftColB=colB;
+   if(wantSeal){
+    groundGlow.position.set(x,y,z);groundGlow.scaling.set(radius*1.65,1,radius*1.65);
+    groundGlow._riftTime=t;groundGlow._riftGlow=glow*1.15;groundGlow._riftAlpha=Math.min(1,strength*1.1);
+    groundGlow._riftColA=colA;groundGlow._riftColB=colB;
+    if(!shown){
+     shards.position.set(x,y,z);shards.scaling.setAll(1);
+     moteMat.setFloat('riftTime',t*1.35);moteMat.setFloat('riftHeight',height);moteMat.setFloat('riftRadius',radius*1.15);
+     moteMat.setFloat('riftGlow',glow*1.2);moteMat.setFloat('riftAlpha',Math.min(1,strength));
+    }
+   }
   },
   hide(){
    if(shown){shown=false;mesh.setEnabled(false);shards.setEnabled(false);groundGlow.setEnabled(false);}
    if(pillarShown){pillarShown=false;pillar.setEnabled(false);}
+   if(sealShown){sealShown=false;groundGlow.setEnabled(false);shards.setEnabled(false);}
   },
-  prepare(){return Promise.all([material.forceCompilationAsync(mesh).catch(()=>{}),fxMat.forceCompilationAsync(shards).catch(()=>{})]);},
-  dispose(){mesh.dispose();shards.dispose();groundGlow.dispose();pillar.dispose();material.dispose();fxMat.dispose();},
+  prepare(){return Promise.all([material.forceCompilationAsync(mesh).catch(()=>{}),moteMat.forceCompilationAsync(shards).catch(()=>{}),veilMat.forceCompilationAsync(groundGlow).catch(()=>{})]);},
+  dispose(){mesh.dispose();shards.dispose();groundGlow.dispose();pillar.dispose();material.dispose();moteMat.dispose();veilMat.dispose();},
  };
 }

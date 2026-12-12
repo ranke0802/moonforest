@@ -4,10 +4,22 @@ const TAU = Math.PI * 2;
 const clamp = value => Math.max(0, Math.min(1, value));
 const mix = (a, b, weight) => a.map((value, i) => value + (b[i] - value) * weight);
 const grass = [.32, .40, .29], rock = [.53, .54, .49], distant = [.40, .51, .55];
+// 0.3 loading-art inspired layered Alpine palette: deep pine-slate foothills + misty twilight-blue peaks
+const alpineFoothill = [.20, .31, .31], alpinePineRock = [.34, .42, .47], alpineMist = [.55, .67, .79], alpinePeak = [.29, .41, .57], alpineCrest = [.68, .77, .86];
 // Irregular peak spacing leaves valleys and avoids enclosing the clearing with
 // a continuous wall. Heights/widths are authored, not regenerated on each load.
 const nearPeaks = [[.12,8,.28],[.73,6,.23],[1.22,10,.31],[1.95,6,.35],[2.43,9,.26],[3.18,7,.38],[3.81,9,.28],[4.4,5,.23],[4.88,8,.36],[5.54,6,.3],[6.04,7,.21]];
 const farPeaks = [[.28,17,.3],[.94,20,.39],[1.65,14,.3],[2.19,19,.33],[2.91,15,.31],[3.58,21,.42],[4.25,17,.35],[4.99,20,.45],[5.75,17,.32]];
+// Continuous 360-degree layered Alpine horizon for 0.3 (inspired by Montheim loading illustration):
+// unbroken overlapping foothills & soaring jagged peaks with dramatic saddles, zero isolated lone cones.
+const naturalNearPeaks = [
+  [.08,9.5,.38],[.52,8.0,.34],[.98,11.5,.42],[1.42,8.8,.36],[1.82,11.0,.40],[2.28,9.2,.36],[2.72,10.5,.40],
+  [3.18,8.5,.38],[3.62,11.2,.42],[4.08,8.2,.36],[4.52,9.8,.38],[4.98,10.8,.42],[5.44,8.6,.36],[5.92,9.6,.38]
+];
+const naturalFarPeaks = [
+  [.18,22,.48],[.66,26,.46],[1.14,21,.44],[1.56,28,.52],[2.04,24,.46],[2.52,27,.50],[3.02,21,.46],
+  [3.48,26,.50],[3.96,23,.48],[4.44,27,.50],[4.92,22,.46],[5.38,25,.48],[5.86,23,.48]
+];
 export const MOUNTAIN_RIDGE_LAYOUT=Object.freeze({
   far:Object.freeze({segments:128,radii:Object.freeze([79,90,110,123,143])}),
   near:Object.freeze({segments:192,radii:Object.freeze([43,50,55,58,68,86])}),
@@ -50,11 +62,25 @@ export function createMountainBackdrop(scene, {natural=false}={}) {
     const nx = uy*vz-uz*vy, ny = uz*vx-ux*vz, nz = ux*vy-uy*vx;
     const length = Math.hypot(nx, ny, nz);
     const sunlight = Math.max(0, (nx*.42+ny*.83+nz*.37)/length);
-    const shade = .73 + sunlight*.27 + variation;
-    if (!far) palette=mix(palette,rock,clamp((.94-ny/length)*1.8));
+    const shade = natural ? (.66 + sunlight*.34 + variation) : (.73 + sunlight*.27 + variation);
+    if (!far) palette=mix(palette,natural?alpinePineRock:rock,clamp((.94-ny/length)*1.8));
     const start = positions.length/3;
     for (const point of [a,b,c]) {
-      const foot = far ? palette : mix(palette,[.50,.52,.39],clamp(1-point[1]/3)*.8);
+      let foot;
+      if (natural) {
+        if (far) {
+          // Aerial perspective: misty valley haze pooling at base -> deep indigo mid -> sunlit crest
+          const mistBand = clamp(1 - point[1] / 14) * .72;
+          const crestLift = clamp((point[1] - 18) / 14) * .45;
+          foot = mix(mix(palette, alpineMist, mistBand), alpineCrest, crestLift);
+        } else {
+          // Layered dark spruce foothills softening into cool valley mist near ground level
+          const baseMist = clamp(1 - point[1] / 4.2) * .48;
+          foot = mix(palette, alpineMist, baseMist);
+        }
+      } else {
+        foot = far ? palette : mix(palette,[.50,.52,.39],clamp(1-point[1]/3)*.8);
+      }
       const tint = new Color3(...foot.map(value => value * shade)).toLinearSpace();
       positions.push(...point); colors.push(tint.r,tint.g,tint.b,1);
     }
@@ -66,7 +92,7 @@ export function createMountainBackdrop(scene, {natural=false}={}) {
     const points = [], profiles = [];
     for (let i=0;i<segments;i++) {
       const angle = i/segments*TAU;
-      const height = (far?4:1.5)+(natural?naturalHeight(angle,far?farPeaks:nearPeaks,far):peakHeight(angle,far?farPeaks:nearPeaks));
+      const height = (far?(natural?7.5:4):(natural?2.8:1.5))+(natural?naturalHeight(angle,far?naturalFarPeaks:naturalNearPeaks,far):peakHeight(angle,far?farPeaks:nearPeaks));
       const cliff = clamp((Math.sin(angle*3+.6)*.6+Math.cos(angle*5-1.8)*.4-.05)*3);
       const bend = Math.sin(angle*3-.5)*3+Math.sin(angle*9)*1.6;
       profiles.push({angle,cliff});
@@ -85,12 +111,12 @@ export function createMountainBackdrop(scene, {natural=false}={}) {
       const next=(i+1)%segments, {angle,cliff}=profiles[i];
       for (let row=0;row<rows.length-1;row++) {
         let palette;
-        if (far) palette=mix(distant,[.49,.57,.58],row===2?.35:0);
+        if (far) palette=natural?mix(alpinePeak,alpineMist,row===2?.28:row===1?.45:0):mix(distant,[.49,.57,.58],row===2?.35:0);
         else {
           const stone = row===2 ? .15+cliff*.3 : row===3 ? .1+cliff*.2 : row===4 ? .3 : .08;
-          palette=mix(grass,rock,stone);
+          palette=mix(natural?alpineFoothill:grass,natural?alpinePineRock:rock,stone);
           // A restrained cool tint separates the ridges from the playable forest.
-          palette=mix(palette,distant,.12);
+          palette=mix(palette,natural?alpineMist:distant,natural?.18:.12);
         }
         const variation=Math.sin(angle*23+row*4)*.018;
         const a=points[i][row], b=points[next][row], c=points[i][row+1], d=points[next][row+1];
