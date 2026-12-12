@@ -390,10 +390,10 @@ export function setupV03(api){
  }
  // The title is revealed only once its scene is fully drawn: the attract
  // battle is in place and scenery streaming has been quiet for a moment.
- const REVEAL_QUIET=.25,REVEAL_LIMIT=2.2;
+ const REVEAL_QUIET=.2,REVEAL_LIMIT=2.0;
  // Progress shown on the black title while it is drawn (drawing-veil.js).
  const drawing=createDrawingProgress({quiet:REVEAL_QUIET,limit:REVEAL_LIMIT,expectedStart:expectedPhaseMs('title:start',4000)/1000,expectedPending:expectedPhaseMs('title:pending',5000)/1000,glide:.35});
- const state={screen:'boot',revealed:false,prepareTime:0,quietTime:0,attract:false,attractFade:1,sceneShown:false,summoning:false,busy:false,disposed:false,playSeconds:save.meta().playSeconds??0,sinceSave:0,ambush:false,worldStarted:false,failed:false,langReady:false};
+ const state={screen:'boot',revealed:false,prepareTime:0,worldReadyAt:0,quietTime:0,attract:false,attractFade:1,sceneShown:false,summoning:false,busy:false,disposed:false,playSeconds:save.meta().playSeconds??0,sinceSave:0,ambush:false,worldStarted:false,failed:false,langReady:false};
  const UPDATE_CHECK_COOLDOWN_MS=60000;
  let lastUpdateCheck=0,updateChecking=false,pendingUpdateMain=null;
  // Each screen has its score: the title (and 'drawing the world') the saint's
@@ -1265,13 +1265,15 @@ export function setupV03(api){
    // 0.3's own effects (level-up, forge, horse) are fetched once the loading cover clears (after title reveal, or immediately in opening/resume/play).
    if(!state.soundsAdded&&s.ready&&!html.dataset.loading&&!(state.screen==='title'&&!state.revealed)){state.soundsAdded=true;try{api.addSounds?.(V03_SOUNDS);}catch(error){console.warn('[MoonForest 0.3] sounds unavailable',error);}}
    if(state.screen==='title'){
-    if(s.ready&&!state.sceneShown){state.sceneShown=true;input.setSuspended(true);loadTrace.mark('title:world-ready');api.titleProbe?.('start');funnel.mark('map_ready');}
+    if(s.ready&&!state.sceneShown){state.sceneShown=true;state.worldReadyAt=performance.now();input.setSuspended(true);loadTrace.mark('title:world-ready');api.titleProbe?.('start');funnel.mark('map_ready');}
     if(state.sceneShown&&!state.revealed){
      state.prepareTime+=dt;
-     // Show the Great Plains backdrop and title menu as soon as the world settles; the title wolf
-     // enters in the background and fades in smoothly (2026-12-09, user approval).
+     const wallElapsed=state.worldReadyAt>0?(performance.now()-state.worldReadyAt)/1000:state.prepareTime;
+     // Show the Great Plains backdrop and title menu as soon as the world settles or wall-clock
+     // reaches REVEAL_LIMIT (avoid stretching 1.2s into 3.3s when clamped dt lags behind KTX/meshopt);
+     // the title wolf enters in the background and fades in smoothly.
      state.quietTime=!(s.pending>0)?state.quietTime+dt:0;
-     if(state.quietTime>=REVEAL_QUIET||state.prepareTime>=REVEAL_LIMIT){api.titleProbe?.('stop',state.quietTime>=REVEAL_QUIET?'quiet':'limit');state.revealed=true;title.setSceneReady(true);loadTrace.finish(api.loadTraceContext?.()??null);uncoverTitle();void startAttract();primeAfterReveal();const took=drawing.measured;rememberPhaseMs('title:start',took.start*1000);rememberPhaseMs('title:pending',took.pending*1000);}
+     if(state.quietTime>=REVEAL_QUIET||state.prepareTime>=REVEAL_LIMIT||wallElapsed>=REVEAL_LIMIT){api.titleProbe?.('stop',state.quietTime>=REVEAL_QUIET?'quiet':'limit');state.revealed=true;title.setSceneReady(true);loadTrace.finish(api.loadTraceContext?.()??null);uncoverTitle();void startAttract();primeAfterReveal();const took=drawing.measured;rememberPhaseMs('title:start',took.start*1000);rememberPhaseMs('title:pending',took.pending*1000);}
     }
     if(!state.revealed&&!(downloadWatch&&html.dataset.loading)){drawInput.dt=dt;drawInput.ready=state.sceneShown;drawInput.pending=s.pending??0;drawInput.summoning=false;drawInput.quietTime=state.quietTime;drawInput.prepareTime=state.prepareTime;showProgress(drawing.update(drawInput));}
     if(state.attract&&s.ready)try{driveAttract(dt);}catch(error){console.warn('[MoonForest 0.3] title battle stopped',error);stopAttract();}

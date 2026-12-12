@@ -11,7 +11,7 @@ import {preparationCovered} from './boss-preparation.js';
 import {runtimeTimers} from './runtime-timers.js';
 import {VillageTextureDemandCache} from './village-texture-demand-cache.js';
 
-export const shouldReleaseHighTexture=(lastWanted,now,touch)=>now-lastWanted>(touch?12000:20000);
+export const shouldReleaseHighTexture=(lastWanted,now,touch,gameplayV03=false)=>now-lastWanted>(gameplayV03&&touch?30000:touch?12000:20000);
 export const VILLAGE_TEXTURE_PACING=Object.freeze({checkMs:250,motionHoldMs:600,visibleGapMs:750,fillDwellMs:250,replacementDwellMs:3000,minResidenceMs:6000,mobileMovingMs:2000,mobileIdleMs:750,desktopMovingMs:750,desktopIdleMs:350,visibleReplacementRatio:1.5});
 // gammaSpace's getter is false for glTF textures already decoded by the GPU.
 // Copying that value to a plain RGBA texture skips sRGB decoding and washes out
@@ -148,13 +148,14 @@ export class VillageTextureStreaming {
     // it. Discard/redecode loops waste work; residency remains byte-budgeted.
     this.wanted=new Map(candidates);if(this.pending)this.wanted.set(this.pending,candidates.get(this.pending)??0);
     this.stats.highTextureQueued=[...candidates.keys()].filter(id=>!this.resident.has(id)&&id!==this.pending).length;
-    const interval=covered?0:this.world.touchDevice?(moving?policy.mobileMovingMs:policy.mobileIdleMs):(moving?policy.desktopMovingMs:policy.desktopIdleMs);
+    const mobileMovingInterval=this.world.gameplayV03?Math.max(policy.mobileMovingMs,3500):policy.mobileMovingMs;
+    const interval=covered?0:this.world.touchDevice?(moving?mobileMovingInterval:policy.mobileIdleMs):(moving?policy.desktopMovingMs:policy.desktopIdleMs);
     this.stats.highTextureCooldownMs=Math.max(0,this.lastFinished+interval-now);
     // Waiting is not a pending job: missing models and their existing LODs keep
     // priority. No textures are evicted just because the camera moved.
     if(this.world.villageStreaming?.pending||this.pending){this.stats.highTextureArrivalSettling=!!this.pending||this.stats.highTextureQueued>0;this.syncStats();return;}
-    for(const id of this.resident.keys())if(!candidates.has(id)&&shouldReleaseHighTexture(this.lastWanted.get(id)??now,now,this.world.touchDevice))this.release(id);
-    const ready=this.admission(candidates,now);
+    for(const id of this.resident.keys())if(!candidates.has(id)&&shouldReleaseHighTexture(this.lastWanted.get(id)??now,now,this.world.touchDevice,this.world.gameplayV03===true))this.release(id);
+    const ready=this.admission(candidates,now,moving);
     this.stats.highTextureArrivalSettling=Boolean(ready);
     if(ready&&!this.stats.highTextureCooldownMs){
       // Only reclaim space when the stable replacement can actually start.
@@ -184,13 +185,14 @@ export class VillageTextureStreaming {
     }
     return candidates;
   }
-  admission(candidates,now){
+  admission(candidates,now,moving=false){
     const policy=VILLAGE_TEXTURE_PACING,used=[...this.resident.values()].reduce((sum,e)=>sum+e.bytes,0);
+    const fillDwell=moving&&this.world.gameplayV03&&this.world.touchDevice?Math.max(policy.fillDwellMs,900):policy.fillDwellMs;
     for(const [id,coverage]of [...candidates].sort((a,b)=>b[1]-a[1])){
       if(this.resident.has(id))continue;
       const config=this.profile(id),bytes=this.profileBytes(config);
       if(config?.textures?.albedo?.width>this.maxTextureSize||bytes>this.budget)continue;
-      if(!this.coveredNow&&now-this.seenSince.get(id)<policy.fillDwellMs)continue;
+      if(!this.coveredNow&&now-this.seenSince.get(id)<fillDwell)continue;
       if(used+bytes<=this.budget)return {id,evict:[]};
       // A visible resident is only displaced by a substantially closer asset;
       // an off-screen one is kept through short pan/return sequences.

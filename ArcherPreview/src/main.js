@@ -365,8 +365,12 @@ function applyAdaptiveShadows(){
   lighting.setAdaptiveShadowFrustum?.(guard.shadowFrustum);
   if(world.gameplayV03&&world.villageVisibility?.setShadowBudget){
     const frustum=lighting.key?.shadowFrustumSize??lighting.baseShadowFrustum??56;
-    const baseRange=world.touchDevice?26:32,baseLimit=world.touchDevice?34:56;
-    const range=guard.shadowFrustum?Math.min(baseRange,Math.max(18,Math.round(frustum*.46))):baseRange;
+    // 0.3 shadow budgets: cave walls already carry baked moonlit shading, so cap cave casters
+    // tightly around the hero & nearby arches; outdoor mobile caps Lv 0 at 24 crisp local casters
+    // (22 m radius) instead of 34 to trim shadow draw calls & triangles without reducing refreshRate.
+    const baseRange=world.cave?(world.touchDevice?18:24):(world.touchDevice?22:32);
+    const baseLimit=world.cave?(world.touchDevice?12:24):(world.touchDevice?24:56);
+    const range=guard.shadowFrustum?Math.min(baseRange,Math.max(16,Math.round(frustum*.46))):baseRange;
     const limit=guard.shadowLimit?Math.min(baseLimit,guard.shadowLimit):baseLimit;
     world.villageVisibility.setShadowBudget({range,limit,majorOnly:guard.shadowMajorOnly===true});
   }

@@ -25,9 +25,9 @@ export const DETAIL_LOD_KINDS=new Set(['ground-detail','rock','shrub','fence','g
 // LOD0 and mid LOD1 stay 100% untouched while distant silhouettes drop 65-80%
 // in triangles to unlock open-horizon vistas without thermal throttling.
 const tiers=(mid,far)=>Object.freeze([Object.freeze({id:'mid',...mid}),Object.freeze({id:'far',...far})]);
-const TREE_TIERS=tiers({coverage:.034,share:.32,floor:420,cap:820},{coverage:.011,share:.14,floor:240,cap:360});
-const WALL_TIERS=tiers({coverage:.016,share:.28,floor:130,cap:480},{coverage:.0045,share:.10,floor:52,cap:180});
-const SMALL_TIERS=tiers({coverage:.015,share:.22,floor:110,cap:420},{coverage:.0038,share:.08,floor:44,cap:160});
+const TREE_TIERS=tiers({coverage:.025,share:.34,floor:520,cap:900},{coverage:.008,share:.16,floor:280,cap:420});
+const WALL_TIERS=tiers({coverage:.008,share:.30,floor:140,cap:480},{coverage:.0025,share:.10,floor:56,cap:180});
+const SMALL_TIERS=tiers({coverage:.004,share:.22,floor:110,cap:420},{coverage:.0012,share:.08,floor:44,cap:160});
 export const DETAIL_LOD_KIND_TIERS=Object.freeze({tree:TREE_TIERS,wall:WALL_TIERS,prop:WALL_TIERS,fence:WALL_TIERS,garden:WALL_TIERS,shrub:SMALL_TIERS,rock:SMALL_TIERS,'ground-detail':SMALL_TIERS});
 const SIZE_CLASS=[TREE_TIERS,WALL_TIERS,SMALL_TIERS];
 // One asset can be placed as several kinds; it takes the largest class among

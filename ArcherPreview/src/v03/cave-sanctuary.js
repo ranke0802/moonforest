@@ -619,6 +619,8 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
         holder.position.set(x, y, z);
         holder.rotation.set(rotX, rotY, rotZ);
         holder.scaling.setAll(scale);
+        holder.computeWorldMatrix(true);
+        holder.freezeWorldMatrix();
         ownedNodes.push(holder);
         for (const srcMesh of asset.meshes) {
           if (!srcMesh.getTotalVertices?.()) continue;
@@ -635,6 +637,8 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
             m.isPickable = false;
             m.receiveShadows = false;
             m.metadata = { caveNoShadow: true };
+            m.computeWorldMatrix(true);
+            m.freezeWorldMatrix();
             ownedMeshes.push(m);
           }
         }
@@ -649,6 +653,7 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
         for (const m of chapelAsset.meshes) {
           m.isVisible = false; m.isPickable = false;
           tuneSanctuaryMaterial(m.material, { masonry: true });
+          if (m.material && !m.material.isFrozen) m.material.freeze();
         }
         CHAPEL_PLACEMENTS.forEach((p, idx) => {
           instantiateFrom(chapelAsset, `v03-cave-chapel-${idx}`, p.x, p.y, p.z, p.rotY, p.scale * chapelInfo.normScale, { rotX: p.rotX, rotZ: p.rotZ });
@@ -663,6 +668,7 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
         for (const m of wallAsset.meshes) {
           m.isVisible = false; m.isPickable = false;
           tuneSanctuaryMaterial(m.material, { masonry: true });
+          if (m.material && !m.material.isFrozen) m.material.freeze();
         }
         BOSS_RUIN_ANGLES.forEach((ang, idx) => {
           const wx = CAVE_BOSS.x + Math.cos(ang) * 16.4;
@@ -687,6 +693,8 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
             violetMat = m.material.clone('v03-cave-fungi-violet');
             tuneSanctuaryMaterial(cyanMat, { fungiTint: 'cyan' });
             tuneSanctuaryMaterial(violetMat, { fungiTint: 'violet' });
+            if (!cyanMat.isFrozen) cyanMat.freeze();
+            if (!violetMat.isFrozen) violetMat.freeze();
             ownedClonedMaterials.push(cyanMat, violetMat);
           }
           const cSrc = m.clone(`v03-cave-fungi-cyan-src_${m.name}`, null, true);
@@ -695,7 +703,7 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
           if (vSrc) { vSrc.material = violetMat ?? m.material; vSrc.isVisible = false; vSrc.isPickable = false; violetSources.push(vSrc); ownedMeshes.push(vSrc); }
         }
         const cyanGroup = { meshes: cyanSources }, violetGroup = { meshes: violetSources };
-        const spots = ios ? FUNGI_SPOTS.filter((_, i) => i % 2 === 0) : FUNGI_SPOTS;
+        const spots = (ios || world.touchDevice) ? FUNGI_SPOTS.filter((_, i) => i % 2 === 0) : FUNGI_SPOTS;
         spots.forEach(([fx, fz, sc, isViolet], idx) => {
           const fy = (world.terrain?.heightAt?.(fx, fz) ?? 0) - 0.08;
           const group = isViolet ? violetGroup : cyanGroup;
@@ -716,8 +724,11 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
     void loadRealLandmarks(visitSerial);
   }
 
+  let staticUniformsBound = false;
+
   function onMapChanged() {
     release();
+    staticUniformsBound = false;
     if (disposed || !world.cave || world.mapId !== 'witch-cave' || !scene || scene.isDisposed) return;
     active = true;
     const myVisit = visitSerial;
@@ -736,29 +747,26 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
   function update(seconds) {
     if (!active || domainHidden || disposed || !scene || scene.isDisposed) return;
     const camPos = world.camera?.globalPosition ?? world.camera?.position;
+    if (!staticUniformsBound) {
+      staticUniformsBound = true;
+      godRayMat?.setFloat('uIntensity', 0.24);
+      bossPillarMat?.setFloat('uIntensity', 0.34);
+      tetherMat?.setFloat('uIntensity', 0.72);
+      wispMat?.setFloat('uIntensity', 0.85);
+      flameMat?.setFloat('uIntensity', 1.0);
+    }
     if (skyMat) skyMat.setFloat('skyTime', seconds);
     if (godRayMat && camPos) {
       godRayMat.setVector3('cameraPos', camPos);
       godRayMat.setFloat('uTime', seconds);
-      godRayMat.setFloat('uIntensity', 0.24);
     }
     if (bossPillarMat && camPos) {
       bossPillarMat.setVector3('cameraPos', camPos);
       bossPillarMat.setFloat('uTime', seconds);
-      bossPillarMat.setFloat('uIntensity', 0.34);
     }
-    if (tetherMat) {
-      tetherMat.setFloat('uTime', seconds);
-      tetherMat.setFloat('uIntensity', 0.72);
-    }
-    if (wispMat) {
-      wispMat.setFloat('uTime', seconds);
-      wispMat.setFloat('uIntensity', 0.85);
-    }
-    if (flameMat) {
-      flameMat.setFloat('uTime', seconds);
-      flameMat.setFloat('uIntensity', 1.0);
-    }
+    if (tetherMat) tetherMat.setFloat('uTime', seconds);
+    if (wispMat) wispMat.setFloat('uTime', seconds);
+    if (flameMat) flameMat.setFloat('uTime', seconds);
   }
 
   function setDomainHidden(hidden) {
