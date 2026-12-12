@@ -27,6 +27,8 @@ import { CAVE_BOSS, CAVE_PLACEMENTS, CAVE_STORY_ZONES } from '../witch-cave-layo
 import { initializeVillageMeshopt } from '../village-meshopt.js';
 import { initializeVillageKtx2 } from '../village-ktx2.js';
 import { loadOwnedModel } from './owned-model.js';
+import { createBossPreparation } from '../boss-preparation.js';
+import { prepareModelShaders } from '../boss-shader-warmup.js';
 
 const lerp = (a, b, t) => a + (b - a) * t;
 
@@ -613,7 +615,7 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
         if (disposed || scene.isDisposed || visitSerial !== myVisit || !root) return;
       }
 
-      const instantiateFrom = (asset, name, x, y, z, rotY, scale, { rotX = 0, rotZ = 0, mat = null } = {}) => {
+      const instantiateFrom = (asset, name, x, y, z, rotY, scale, { rotX = 0, rotZ = 0, mat = null, hidden = false } = {}) => {
         const holder = new TransformNode(name, scene);
         holder.parent = root;
         holder.position.set(x, y, z);
@@ -621,6 +623,7 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
         holder.scaling.setAll(scale);
         holder.computeWorldMatrix(true);
         holder.freezeWorldMatrix();
+        if (hidden) holder.setEnabled(false);
         ownedNodes.push(holder);
         for (const srcMesh of asset.meshes) {
           if (!srcMesh.getTotalVertices?.()) continue;
@@ -645,6 +648,13 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
         return holder;
       };
 
+      const hiddenHolders = [];
+      const warmSamples = [];
+      const recordSample = (holder) => {
+        const first = holder?.getChildMeshes?.(true)?.find(m => m.getTotalVertices?.() > 0 && m.material);
+        if (first) warmSamples.push(first);
+      };
+
       // 1) Half-sunken Chapel in central lake + Towering Joachim's Sanctuary behind Boss Altar
       if (chapelInfo?.url) {
         const chapelAsset = await loadOwnedModel(scene, chapelInfo.url);
@@ -656,7 +666,9 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
           if (m.material && !m.material.isFrozen) m.material.freeze();
         }
         CHAPEL_PLACEMENTS.forEach((p, idx) => {
-          instantiateFrom(chapelAsset, `v03-cave-chapel-${idx}`, p.x, p.y, p.z, p.rotY, p.scale * chapelInfo.normScale, { rotX: p.rotX, rotZ: p.rotZ });
+          const h = instantiateFrom(chapelAsset, `v03-cave-chapel-${idx}`, p.x, p.y, p.z, p.rotY, p.scale * chapelInfo.normScale, { rotX: p.rotX, rotZ: p.rotZ, hidden: true });
+          hiddenHolders.push(h);
+          if (idx === 0) recordSample(h);
         });
       }
 
@@ -673,7 +685,9 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
         BOSS_RUIN_ANGLES.forEach((ang, idx) => {
           const wx = CAVE_BOSS.x + Math.cos(ang) * 16.4;
           const wz = CAVE_BOSS.z + Math.sin(ang) * 16.4;
-          instantiateFrom(wallAsset, `v03-cave-ruin-${idx}`, wx, CAVE_BOSS.height - 0.15, wz, -ang + Math.PI / 2, 1.35 * wallInfo.normScale);
+          const h = instantiateFrom(wallAsset, `v03-cave-ruin-${idx}`, wx, CAVE_BOSS.height - 0.15, wz, -ang + Math.PI / 2, 1.35 * wallInfo.normScale, { hidden: true });
+          hiddenHolders.push(h);
+          if (idx === 0) recordSample(h);
         });
       }
 
@@ -704,13 +718,32 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
         }
         const cyanGroup = { meshes: cyanSources }, violetGroup = { meshes: violetSources };
         const spots = (ios || world.touchDevice) ? FUNGI_SPOTS.filter((_, i) => i % 2 === 0) : FUNGI_SPOTS;
+        let sampledCyan = false, sampledViolet = false;
         spots.forEach(([fx, fz, sc, isViolet], idx) => {
           const fy = (world.terrain?.heightAt?.(fx, fz) ?? 0) - 0.08;
           const group = isViolet ? violetGroup : cyanGroup;
-          instantiateFrom(group, `v03-cave-fungi-${idx}a`, fx, fy, fz, idx * 1.7, sc * fungiInfo.normScale);
-          instantiateFrom(group, `v03-cave-fungi-${idx}b`, fx + Math.cos(idx * 2.3) * 0.55, fy, fz + Math.sin(idx * 2.3) * 0.55, idx * 2.9 + 1.1, sc * 0.68 * fungiInfo.normScale);
+          const ha = instantiateFrom(group, `v03-cave-fungi-${idx}a`, fx, fy, fz, idx * 1.7, sc * fungiInfo.normScale, { hidden: true });
+          const hb = instantiateFrom(group, `v03-cave-fungi-${idx}b`, fx + Math.cos(idx * 2.3) * 0.55, fy, fz + Math.sin(idx * 2.3) * 0.55, idx * 2.9 + 1.1, sc * 0.68 * fungiInfo.normScale, { hidden: true });
+          hiddenHolders.push(ha, hb);
+          if (!isViolet && !sampledCyan) { sampledCyan = true; recordSample(ha); }
+          if (isViolet && !sampledViolet) { sampledViolet = true; recordSample(ha); }
         });
       }
+
+      // Warm landmark PBR instance shaders incrementally while hidden so revealing cave landmarks
+      // never blocks drawSubmissionMs with a 94 ms synchronous compile hitch (S23 12-12 log).
+      if (warmSamples.length && scene.getEngine?.()) {
+        const job = createBossPreparation({
+          label: 'cave-sanctuary-landmarks',
+          scene,
+          isCurrent: () => !disposed && !scene.isDisposed && visitSerial === myVisit && !!root,
+        });
+        try {
+          await prepareModelShaders({ meshes: warmSamples }, { preparation: job, includeInstanceVariants: false, keepPrograms: true });
+        } catch { /* optional warmup */ }
+        if (disposed || scene.isDisposed || visitSerial !== myVisit || !root) return;
+      }
+      for (const h of hiddenHolders) if (!h.isDisposed?.()) h.setEnabled(true);
 
       syncEnabled();
     } catch (error) {

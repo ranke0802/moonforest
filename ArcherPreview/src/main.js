@@ -1860,7 +1860,7 @@ try {
   damageNumbers=createDamageNumbers(world.scene,$('#damage-numbers'),{visibleAt:p=>world.caveFog?.allowsPoint(p)??true,near:!!versionRoute.edition,burstStep:versionRoute.edition?8:24});
   goldLootView=world.goldLootView=createGoldLootView(world.scene,$('#loot-labels'),{visibleAt:p=>world.caveFog?.allowsPoint(p)??true,contactShadow:true,groundAt:(x,z)=>world.terrain?.heightAt?.(x,z)});
   if(world.gameplayV03){world.actorContactShadows=createActorContactShadows(world.scene);world.scene.onDisposeObservable.addOnce(()=>{world.actorContactShadows?.dispose();world.actorContactShadows=null;});}
-  if(world.gameplayV03)world.sceneryStrikes=createSceneryStrikes(world,audio);
+  if(world.gameplayV03){world.sceneryStrikes=createSceneryStrikes(world,audio);world.sceneryStrikes.warm?.();}
   // Named parameters instead of a rest array per hit: the receivers take at most these eight (position, damage,
   // heavy, kind, burst index, critical, owner, source) and fill the missing ones from their defaults as before.
   const damageFeedback=(position,damage,heavy,kind,burstIndex,critical,owner,source)=>{

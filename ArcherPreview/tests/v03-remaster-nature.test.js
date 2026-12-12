@@ -136,7 +136,17 @@ test('0.3 meadow, weather, and V2 plains river honor draw/texture budgets and di
   remaster.tick(2.5,0.016,{x:10,y:0,z:12});
   const mInfo=meadow.inspect(),wInfo=weatherFx.inspect(),rInfo=river.inspect();
   assert.equal(mInfo.draws,2);assert.equal(mInfo.extraTextureBytes,0);assert.ok(mInfo.grassCount>=600,'meadow populates rich grass clusters around player');assert.ok(mInfo.flowerCount>=60,'meadow populates visible wildflowers');
+  assert.equal(mInfo.pendingChunks,false,'initial map entry pre-grows all visible meadow chunks synchronously with no pop-in');
+  assert.ok(mInfo.forwardReach>=42&&mInfo.fullHeightAhead>=36,'meadow stays 100% full-grown deep into the forward camera view instead of visibly sprouting at 14-20m');
+  // Verify grass instances actually extend far ahead in the camera look direction (+Z)
+  {
+    const buf=meadow.grassMesh._thinInstanceDataStorage.matrixData,n=meadow.grassMesh.thinInstanceCount;
+    let maxAhead=0;
+    for(let i=0;i<n;i++)maxAhead=Math.max(maxAhead,buf[i*16+14]-12);
+    assert.ok(maxAhead>=30,`expected pre-grown grass >=30m ahead along view direction (got ${maxAhead.toFixed(1)}m)`);
+  }
   assert.doesNotMatch(meadow.grassMesh.material._shaderPath.vertexSource,/uHasSoilMask|roadFade/,'grass shader must not discard meadow via ground alpha');
+  assert.match(meadow.grassMesh.material._shaderPath.fragmentSource,/vMelt/,'grass fragment shader optically merges distant rim into ground color');
   assert.doesNotMatch(meadow.grassMesh.material._shaderPath.fragmentSource,/\bdiscard\s*;/,'opaque grass fragment shader must stay discard-free for hardware Early-Z');
   assert.doesNotMatch(meadow.flowerMesh.material._shaderPath.fragmentSource,/\bdiscard\s*;/,'opaque flower fragment shader must stay discard-free for hardware Early-Z');
   assert.doesNotMatch(meadow.grassMesh.material._shaderPath.fragmentSource,/pow\([^)]*1\.0\/2\.2/,'grass must not double-gamma StandardMaterial sRGB ground color');

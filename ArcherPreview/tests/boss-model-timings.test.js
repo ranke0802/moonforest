@@ -6,7 +6,8 @@ import {GLTFFileLoader} from '@babylonjs/loaders/glTF/glTFFileLoader.js';
 import '@babylonjs/loaders/glTF/2.0/glTFLoader.js';
 import '@babylonjs/loaders/glTF/2.0/Extensions/index.js';
 import {readRuntimeGltf} from './helpers/read-runtime-gltf.js';
-import {BossModelLibrary} from '../src/boss-models.js';
+import {BossModelLibrary,instantiateBossModelAsync} from '../src/boss-models.js';
+import {createBossPreparation} from '../src/boss-preparation.js';
 const base=new URL('../public/assets/',import.meta.url);
 for(const id of ['guardian-bear','hooded-goblin','elena','mourning-elena'])test(`actual ${id} timing preserves independent clones from the cached clean source`,async t=>{
  const engine=new NullEngine(),scene=new Scene(engine);scene.useRightHandedSystem=true;
@@ -28,4 +29,37 @@ for(const id of ['guardian-bear','hooded-goblin','elena','mourning-elena'])test(
   const ga=a.asset.animationGroups[i],gb=b.asset.animationGroups[i];assert.notStrictEqual(ga,gb);assert.equal(ga.targetedAnimations.length,gb.targetedAnimations.length);
   for(let j=0;j<ga.targetedAnimations.length;j++){assert.notStrictEqual(ga.targetedAnimations[j].target,gb.targetedAnimations[j].target);assert.strictEqual(ga.targetedAnimations[j].animation,gb.targetedAnimations[j].animation);}
  }
+});
+
+test('instantiateBossModelAsync keeps raw cloned roots disabled across frame yield so un-tooned PBR shaders never compile mid-play',async t=>{
+ const engine=new NullEngine(),scene=new Scene(engine);
+ const {MeshBuilder}=await import('@babylonjs/core');
+ const sourceMesh=MeshBuilder.CreateBox('raw-wolf-body',{size:1},scene);
+ const container={
+  scene,
+  meshes:[sourceMesh],
+  animationGroups:[],
+  skeletons:[],
+  instantiateModelsToScene(){
+   const clone=sourceMesh.clone('raw-wolf-clone',null);
+   clone.setEnabled(true);
+   return {rootNodes:[clone],animationGroups:[],skeletons:[]};
+  },
+ };
+ t.after(()=>{scene.dispose();engine.dispose();});
+ const yieldedEnabledStates=[];
+ const preparation=createBossPreparation({
+  scene,
+  incremental:true,
+  budgetMs:0,
+  maxBlocks:1,
+  frame:async()=>{
+   const live=scene.getMeshByName('raw-wolf-clone');
+   if(live)yieldedEnabledStates.push(live.isEnabled(false));
+  },
+ });
+ const asset=await instantiateBossModelAsync(container,preparation,[]);
+ assert.ok(yieldedEnabledStates.length>=1,'yielded at least one frame between clone and node collection');
+ assert.ok(yieldedEnabledStates.every(v=>v===false),'cloned raw mesh must stay disabled during yielded frame');
+ assert.equal(asset.meshes[0].isEnabled(false),true,'root re-enabled synchronously when handed off to caller');
 });

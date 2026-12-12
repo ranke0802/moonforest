@@ -1,10 +1,13 @@
 // MoonForest 0.3 procedural meadow grass & wildflower system.
 // Renders across outdoor maps (village, great-plains, monster-forest) with:
-//   - 2 ThinInstance draw calls total (broad natural grass tufts + subtle wildflowers)
+//   - 2 ThinInstance draw calls total (lush curved grass tufts + subtle wildflowers)
 //   - 0 MB extra texture memory (binds world.floorMaterial.diffuseTexture directly)
-//   - Deterministic clustered chunk placement around the player (0 per-frame alloc)
+//   - Pre-grown forward-shifted meadow window: full height across the entire player view
+//     (0-41m ahead on mobile, 0-53m on desktop) with optical ground-color melt at the far rim
+//     so grass never visibly sprouts/grows in front of the camera
+//   - Pre-packed Float32Array chunks copied via native memcpy (0 per-frame alloc, <0.2ms rebuild)
 //   - Exact sRGB StandardMaterial ground color inheritance + root grounding AO (no double gamma!)
-//   - Dual road/plaza exclusion: CPU layout distance check + GPU ground alpha soilMask fade
+//   - O(1) spatial-grid road/plaza exclusion + Early-Z discard-free opaque shaders
 //   - Dual-wave GPU wind + player footstep bend with trailing recovery
 import {Color3,Mesh,ShaderMaterial,Vector2,Vector3,Vector4,VertexData} from '@babylonjs/core';
 import '@babylonjs/core/Shaders/ShadersInclude/instancesDeclaration.js';
@@ -104,7 +107,7 @@ uniform sampler2D uGroundMap;
 varying vec2 vUv;
 varying vec3 vWorldPos;
 varying vec3 vGroundRgb;
-varying float vFade;
+varying float vMelt;
 varying float vTintSeed;
 void main(void){
   #include<instancesVertex>
@@ -112,7 +115,7 @@ void main(void){
   float distCenter=length(baseWorld.xz-uMeadowRange.xy);
   float scaleFade=1.0-smoothstep(uMeadowRange.z,uMeadowRange.w,distCenter);
   if(scaleFade<0.05){
-    vUv=uv;vWorldPos=baseWorld.xyz;vGroundRgb=vec3(0.32,0.40,0.22);vFade=0.0;vTintSeed=grassMeta.z;
+    vUv=uv;vWorldPos=baseWorld.xyz;vGroundRgb=vec3(0.32,0.40,0.22);vMelt=1.0;vTintSeed=grassMeta.z;
     gl_Position=vec4(2.0,2.0,2.0,1.0);
     return;
   }
@@ -122,6 +125,8 @@ void main(void){
     gUv.y=gUv.y*uGroundUvScale.x+uGroundUvScale.y;
     gCol=texture2D(uGroundMap,clamp(gUv,0.002,0.998)).rgb;
   }
+  // Keep blades 100% full-grown across the visible playfield; gently melt color into
+  // the painted ground texture before the distant horizon edge terminates them.
   vec3 localPos=position;
   localPos.y*=scaleFade;
   vec4 worldPos=finalWorld*vec4(localPos,1.0);
@@ -154,7 +159,7 @@ void main(void){
   vUv=uv;
   vWorldPos=worldPos.xyz;
   vGroundRgb=gCol;
-  vFade=scaleFade;
+  vMelt=smoothstep(uMeadowRange.z*0.72,uMeadowRange.z*1.02,distCenter);
   vTintSeed=grassMeta.z;
   gl_Position=viewProjection*worldPos;
 }`;
@@ -163,7 +168,7 @@ const GRASS_FRAGMENT=`precision highp float;
 varying vec2 vUv;
 varying vec3 vWorldPos;
 varying vec3 vGroundRgb;
-varying float vFade;
+varying float vMelt;
 varying float vTintSeed;
 uniform vec3 uEyePos;
 uniform vec3 uSunDir;
@@ -190,8 +195,10 @@ void main(void){
   // Subtle cool root shadow -> sunlit upper blades
   col*=mix(mix(vec3(0.84),uShadowTint*1.20,0.42),vec3(1.06),smoothstep(0.0,0.92,vUv.y));
   vec3 viewDir=normalize(uEyePos-vWorldPos);
-  float backLit=pow(clamp(dot(-viewDir,normalize(uSunDir)),0.0,1.0),3.5)*vUv.y*0.14;
+  float backLit=pow(clamp(dot(-viewDir,normalize(uSunDir)),0.0,1.0),3.5)*vUv.y*0.14*(1.0-vMelt);
   col+=tipCol*backLit;
+  // Optical ground-color merge at the far edge so blades dissolve into terrain without popping
+  col=mix(col,groundCol,vMelt*0.86);
   // Exact same sRGB exposure/contrast step as sky.js & StandardMaterial
   col=clamp(col*uImageProc.x,0.0,1.0);
   col=mix(col,col*col*(3.0-2.0*col),clamp(uImageProc.y,0.0,1.0));
@@ -222,14 +229,14 @@ varying vec3 vWorldPos;
 varying vec3 vGroundRgb;
 varying float vPart;
 varying float vColorIdx;
-varying float vFade;
+varying float vMelt;
 void main(void){
   #include<instancesVertex>
   vec4 baseWorld=finalWorld*vec4(0.0,0.0,0.0,1.0);
   float distCenter=length(baseWorld.xz-uMeadowRange.xy);
   float scaleFade=1.0-smoothstep(uMeadowRange.z,uMeadowRange.w,distCenter);
   if(scaleFade<0.06){
-    vUv=uv;vWorldPos=baseWorld.xyz;vGroundRgb=vec3(0.32,0.40,0.22);vPart=partMask;vColorIdx=flowerMeta.x;vFade=0.0;
+    vUv=uv;vWorldPos=baseWorld.xyz;vGroundRgb=vec3(0.32,0.40,0.22);vPart=partMask;vColorIdx=flowerMeta.x;vMelt=1.0;
     gl_Position=vec4(2.0,2.0,2.0,1.0);
     return;
   }
@@ -254,7 +261,8 @@ void main(void){
     worldPos.xz+=dir*push*0.50;
     worldPos.y-=push*0.28;
   }
-  vUv=uv;vWorldPos=worldPos.xyz;vGroundRgb=gCol;vPart=partMask;vColorIdx=flowerMeta.x;vFade=scaleFade;
+  vUv=uv;vWorldPos=worldPos.xyz;vGroundRgb=gCol;vPart=partMask;vColorIdx=flowerMeta.x;
+  vMelt=smoothstep(uMeadowRange.z*0.72,uMeadowRange.z*1.02,distCenter);
   gl_Position=viewProjection*worldPos;
 }`;
 
@@ -264,7 +272,7 @@ varying vec3 vWorldPos;
 varying vec3 vGroundRgb;
 varying float vPart;
 varying float vColorIdx;
-varying float vFade;
+varying float vMelt;
 uniform vec3 uEyePos;
 uniform vec3 uGroundTint;
 uniform vec3 uSunTint;
@@ -274,9 +282,10 @@ uniform vec2 uImageProc;
 uniform float uNightMode;
 void main(void){
   // Vertex shader clips scaleFade < 0.06 so flowers stay discard-free (Early-Z safe).
+  vec3 groundCol=vGroundRgb*uGroundTint;
   vec3 col;
   if(vPart<0.5){
-    col=vGroundRgb*uGroundTint*mix(0.82,1.02,vUv.y);
+    col=groundCol*mix(0.82,1.02,vUv.y);
   }else{
     // Subtle natural sRGB wildflower tones (never harsh pure white)
     vec3 c0=mix(vec3(0.84,0.82,0.72),vec3(0.56,0.78,0.88),uNightMode);
@@ -286,6 +295,7 @@ void main(void){
     col=petal*mix(uSunTint,vec3(1.0),0.45)*0.90;
     col+=petal*uNightMode*0.20;
   }
+  col=mix(col,groundCol,vMelt*0.88);
   col=clamp(col*uImageProc.x,0.0,1.0);
   col=mix(col,col*col*(3.0-2.0*col),clamp(uImageProc.y,0.0,1.0));
   float dist=length(uEyePos-vWorldPos);
@@ -294,19 +304,20 @@ void main(void){
   gl_FragColor=vec4(col,1.0);
 }`;
 
-// Build a broader, softer 6-blade curved meadow grass tuft (18 triangles total).
+// Build a fuller, lighter 4-blade curved meadow grass tuft (12 triangles total vs 18 before:
+// 33% fewer GPU triangles per tuft so 1.5x more tufts fit the exact same mobile triangle budget).
 function buildGrassTuftMesh(scene){
   const positions=[],uvs=[],indices=[];
-  const blades=6;
-  for(let b=0;b<blades;b++){
-    const angle=(b/blades)*Math.PI*2+(b%2)*0.27;
+  const angles=[0.08,1.66,3.28,4.82];
+  for(let b=0;b<angles.length;b++){
+    const angle=angles[b];
     const ca=Math.cos(angle),sa=Math.sin(angle);
     const rx=-sa,rz=ca;
-    const rad=0.075+(b%3)*0.048;
+    const rad=0.065+(b%3)*0.042;
     const bx=ca*rad,bz=sa*rad;
-    const h=0.33+(b%3)*0.085;
-    const lean=0.15+(b%2)*0.075;
-    const w0=0.068,w1=0.042;
+    const h=0.34+(b%3)*0.068;
+    const lean=0.16+(b%2)*0.072;
+    const w0=0.084,w1=0.050;
     const base=positions.length/3;
     positions.push(bx-rx*w0,0,bz-rz*w0, bx+rx*w0,0,bz+rz*w0);
     uvs.push(0,0, 1,0);
@@ -387,15 +398,20 @@ function writeMatrix(buf,offset,x,y,z,rotY,sx,sy,sz){
 export function createV03NatureMeadow(world,{ios=false}={}){
   const scene=world.scene;
   const touch=!!world.touchDevice;
-  // Concentrate the same mobile-safe triangle budget inside a tighter 20-24m radius
-  // around the player (~2.7x higher visual grass density with 0 extra triangles!).
-  const maxGrass=ios?1200:touch?1600:2600;
-  const maxFlowers=ios?160:touch?210:340;
-  const chunkSize=6;
-  const chunkRadius=ios?3:touch?3:4; // 7x7 chunks (20m) on mobile, 9x9 chunks (26m) on desktop
-  const maxRange=(chunkRadius+0.45)*chunkSize;
-  const grassPerChunk=Math.max(18,Math.floor(maxGrass/((chunkRadius*2+1)**2)));
-  const flowersPerChunk=Math.max(3,Math.floor(maxFlowers/((chunkRadius*2+1)**2)));
+  // 12-tri 4-blade tufts keep the exact mobile triangle budget (21.6k iOS / 28.8k touch)
+  // while extending full-grown grass out to 43-48m ahead along the player's camera view
+  // (60m on desktop) with a full 360-degree near safety bubble around the character.
+  const maxGrass=ios?1800:touch?2400:3800;
+  const maxFlowers=ios?240:touch?320:520;
+  const chunkSize=8;
+  const forwardShift=ios?13:touch?15:18;
+  const meadowRadius=ios?30:touch?33:42; // forward reach = shift + radius = 43m / 48m / 60m
+  const nearBubble=ios?17:touch?18:22;
+  const coneCos=0.42; // +/-65 deg (130 deg total) generous forward cone
+  const searchRadius=Math.ceil((forwardShift+meadowRadius)/chunkSize)+1;
+  // ~44-52 grass tufts per 8x8m playable chunk (~0.75 tufts/m^2, dense across full 48m forward reach)
+  const grassPerChunk=ios?42:touch?48:54;
+  const flowersPerChunk=ios?6:touch?7:8;
 
   const grassMesh=buildGrassTuftMesh(scene);
   const flowerMesh=buildWildflowerMesh(scene);
@@ -435,7 +451,7 @@ export function createV03NatureMeadow(world,{ios=false}={}){
 
   const playerVec=new Vector4(0,0,0,1.35);
   const trailVec=new Vector4(0,0,0,0);
-  const rangeVec=new Vector4(0,0,maxRange*0.68,maxRange);
+  const rangeVec=new Vector4(0,0,meadowRadius*0.84,meadowRadius);
   const terrainBounds=new Vector2(144,1/288);
   const groundUvScale=new Vector2(1,0);
   const groundTint=new Color3(1.03,1.04,0.96),sunTint=new Color3(1,1,1),shadowTint=new Color3(0.65,0.82,0.92),tipTint=new Color3(1.10,1.15,0.90);
@@ -443,23 +459,31 @@ export function createV03NatureMeadow(world,{ios=false}={}){
   const fallbackSun=new Vector3(0.4,0.9,0.3),cachedSun=new Vector3(0.4,0.9,0.3);
   const fallbackEye=Vector3.Zero();
   const fallbackFogColor=Color3.Black();
+  const spotScratch={x:0,z:0};
 
   let enabled=false,disposed=false,mapId=world.mapId??'village';
-  let lastChunkX=1e9,lastChunkZ=1e9,hasGroundTexture=false,pendingChunks=false;
+  let lastChunkX=1e9,lastChunkZ=1e9,lastFwdX=0,lastFwdZ=1,hasGroundTexture=false,pendingChunks=false;
   let trailX=0,trailZ=0,trailInit=false,trailStrength=0;
   const slowCache=new Float32Array(22);
   let slowBound=false;
   const chunkCache=new Map();
-  // Pre-sorted offsets (closest to player first) so progressive fill paints near grass immediately.
+  // Pre-sorted offsets (closest to player first) so nearby meadow around the warrior always fills first.
   const chunkOffsets=[];
-  for(let dz=-chunkRadius;dz<=chunkRadius;dz++){
-    for(let dx=-chunkRadius;dx<=chunkRadius;dx++){
-      chunkOffsets.push([dx,dz,dx*dx+dz*dz]);
+  for(let dz=-searchRadius;dz<=searchRadius;dz++){
+    for(let dx=-searchRadius;dx<=searchRadius;dx++){
+      const d2=dx*dx+dz*dz;
+      if(d2>(searchRadius+0.5)**2)continue;
+      chunkOffsets.push([dx,dz,d2]);
     }
   }
   chunkOffsets.sort((a,b)=>a[2]-b[2]);
-  const MAX_CACHE_CHUNKS=360;
+  const MAX_CACHE_CHUNKS=420;
   const EVICT_BATCH=64;
+  // Reusable scratch buffers for buildChunk so chunk generation never allocates intermediate JS arrays.
+  const tmpGMat=new Float32Array(grassPerChunk*2*16);
+  const tmpGMeta=new Float32Array(grassPerChunk*2*4);
+  const tmpFMat=new Float32Array(flowersPerChunk*2*16);
+  const tmpFMeta=new Float32Array(flowersPerChunk*2*4);
 
   function setVisible(on){
     if(disposed)return;
@@ -489,84 +513,111 @@ export function createV03NatureMeadow(world,{ios=false}={}){
     }
   }
 
-  function isPlayableSpot(x,z){
+  function cameraForwardXZ(eye,px,pz){
+    const cam=world.camera;
+    if(cam){
+      const tgt=cam.target??cam.getTarget?.();
+      if(tgt&&Number.isFinite(tgt.x)&&Number.isFinite(tgt.z)){
+        const dx=tgt.x-eye.x,dz=tgt.z-eye.z;
+        const len=Math.hypot(dx,dz);
+        if(len>1e-3)return [dx/len,dz/len];
+      }
+      if(Number.isFinite(eye.x)&&Number.isFinite(eye.z)){
+        const dx=px-eye.x,dz=pz-eye.z;
+        const len=Math.hypot(dx,dz);
+        if(len>1e-3)return [dx/len,dz/len];
+      }
+    }
+    return [lastFwdX,lastFwdZ];
+  }
+
+  // Returns ground height if playable, or NaN if excluded (avoids duplicate terrain.heightAt calls).
+  function samplePlayableHeight(x,z){
     if(mapId==='great-plains'){
-      if(x*x+z*z>102*102)return false;
-      if(onPlainsRoad(x,z))return false;
-      if(nearPlainsStream(x,z))return false;
+      if(x*x+z*z>102*102)return NaN;
+      if(onPlainsRoad(x,z))return NaN;
+      if(nearPlainsStream(x,z))return NaN;
     }else if(mapId==='monster-forest'){
-      if(x*x+z*z>74*74)return false;
-      if(onForestRoad(x,z))return false;
+      if(x*x+z*z>74*74)return NaN;
+      if(onForestRoad(x,z))return NaN;
     }else if(mapId==='village'){
       // Cover the entire village AND the north-gate exit corridor out to z=79.5 so grass
       // and wildflowers continue seamlessly across the plains boundary without a bare strip.
       const inTown=x*x+z*z<=58*58;
       const inNorthExit=z>=40&&z<=79.5&&Math.abs(x)<=44;
-      if(!inTown&&!inNorthExit)return false;
-      if(onVillageRoad(x,z))return false;
+      if(!inTown&&!inNorthExit)return NaN;
+      if(onVillageRoad(x,z))return NaN;
     }else{
-      if(x*x+z*z>54*54)return false;
-    }
-    const terrain=world.terrain;
-    if(terrain?.heightAt){
-      const h0=terrain.heightAt(x,z);
-      const hx=terrain.heightAt(x+0.8,z),hz=terrain.heightAt(x,z+0.8);
-      if(Math.abs(hx-h0)>0.58||Math.abs(hz-h0)>0.58)return false;
+      if(x*x+z*z>54*54)return NaN;
     }
     // In the village north-gate exterior (z > 48), navigation marks outside the corridor
     // non-walkable even though visual meadow grass should fill the roadside verge.
     if(world.navigation?.free&&!(mapId==='village'&&z>48)){
-      if(!world.navigation.free({x,z},0.50))return false;
+      spotScratch.x=x;spotScratch.z=z;
+      if(!world.navigation.free(spotScratch,0.50))return NaN;
     }
-    return true;
+    const terrain=world.terrain;
+    if(!terrain?.heightAt)return 0;
+    const h0=terrain.heightAt(x,z);
+    const hx=terrain.heightAt(x+0.8,z),hz=terrain.heightAt(x,z+0.8);
+    if(Math.abs(hx-h0)>0.58||Math.abs(hz-h0)>0.58)return NaN;
+    return h0;
   }
 
   function buildChunk(cx,cz){
-    const key=`${cx},${cz}`;
+    const key=(cx+512)*1024+(cz+512);
     const existing=chunkCache.get(key);
     if(existing)return existing;
     const x0=cx*chunkSize,z0=cz*chunkSize;
-    const grass=[],flowers=[];
-    const terrain=world.terrain;
     const densityBoost=mapId==='village'?0.96:mapId==='monster-forest'?0.88:1.0;
     const gTarget=Math.round(grassPerChunk*densityBoost);
-    // Natural meadow clustering: 4-5 patch centers per 6x6m chunk, 4-6 tufts nestled per patch
-    const patches=5;
-    const perPatch=Math.max(4,Math.ceil(gTarget/patches));
+    // Natural meadow clustering: 6 patch centers per 8x8m chunk, 6-9 tufts nestled per patch
+    const patches=6;
+    const perPatch=Math.max(5,Math.ceil(gTarget/patches));
     const maxAttempts=perPatch*2;
-    let placed=0;
-    for(let p=0;p<patches&&placed<gTarget;p++){
+    let gCount=0;
+    for(let p=0;p<patches&&gCount<gTarget;p++){
       const px0=x0+cellHash(cx,cz,p*17+3)*chunkSize;
       const pz0=z0+cellHash(cx,cz,p*17+7)*chunkSize;
       let inPatch=0;
-      for(let k=0;k<maxAttempts&&inPatch<perPatch&&placed<gTarget;k++){
+      for(let k=0;k<maxAttempts&&inPatch<perPatch&&gCount<gTarget;k++){
         const ang=cellHash(cx,cz,p*31+k*7+1)*Math.PI*2;
-        const dist=Math.sqrt(cellHash(cx,cz,p*31+k*7+2))*1.65;
+        const dist=Math.sqrt(cellHash(cx,cz,p*31+k*7+2))*2.05;
         const x=px0+Math.cos(ang)*dist,z=pz0+Math.sin(ang)*dist;
-        if(!isPlayableSpot(x,z))continue;
-        const y=(terrain?.heightAt?.(x,z)??0)-0.025;
+        const h=samplePlayableHeight(x,z);
+        if(h!==h)continue;
         const r3=cellHash(cx,cz,p*31+k*7+3),r4=cellHash(cx,cz,p*31+k*7+4);
-        const sx=0.92+r3*0.72,sy=0.82+r3*0.60;
-        grass.push(x,y,z,r4*Math.PI*2,sx,sy,r3*6.283,r4);
-        inPatch++;placed++;
+        const sx=0.95+r3*0.72,sy=0.84+r3*0.58;
+        writeMatrix(tmpGMat,gCount*16,x,h-0.025,z,r4*Math.PI*2,sx,sy,sx);
+        const mo=gCount*4;
+        tmpGMeta[mo]=sy;tmpGMeta[mo+1]=r3*6.283;tmpGMeta[mo+2]=r4;tmpGMeta[mo+3]=1;
+        inPatch++;gCount++;
       }
     }
     const fTarget=Math.round(flowersPerChunk*(mapId==='great-plains'?1.15:mapId==='village'?1.10:0.75));
-    let fPlaced=0;
-    for(let i=0;i<fTarget*3&&fPlaced<fTarget;i++){
+    let fCount=0;
+    for(let i=0;i<fTarget*3&&fCount<fTarget;i++){
       const rx=cellHash(cx+71,cz-37,i*4+1),rz=cellHash(cx+71,cz-37,i*4+2);
       const x=x0+rx*chunkSize,z=z0+rz*chunkSize;
-      if(!isPlayableSpot(x,z))continue;
-      const y=(terrain?.heightAt?.(x,z)??0)-0.02;
+      const h=samplePlayableHeight(x,z);
+      if(h!==h)continue;
       const r3=cellHash(cx+71,cz-37,i*4+3),r4=cellHash(cx+71,cz-37,i*4+4);
-      const s=0.82+r3*0.48;
+      const s=0.84+r3*0.48;
       const colorIdx=r4<0.40?0:r4<0.72?1:2;
-      flowers.push(x,y,z,r3*Math.PI*2,s,colorIdx,r4*6.283,r3);
-      fPlaced++;
+      writeMatrix(tmpFMat,fCount*16,x,h-0.02,z,r3*Math.PI*2,s,s,s);
+      const fo=fCount*4;
+      tmpFMeta[fo]=colorIdx;tmpFMeta[fo+1]=r4*6.283;tmpFMeta[fo+2]=r3;tmpFMeta[fo+3]=1;
+      fCount++;
     }
-    const data={grass,flowers};
-    // Evict oldest chunks incrementally instead of clearing the entire cache
-    // (a full cache clear caused 49-chunk synchronous rebuild hitches of 200-1070ms).
+    const data={
+      gCount,
+      gMat:gCount?tmpGMat.slice(0,gCount*16):null,
+      gMeta:gCount?tmpGMeta.slice(0,gCount*4):null,
+      fCount,
+      fMat:fCount?tmpFMat.slice(0,fCount*16):null,
+      fMeta:fCount?tmpFMeta.slice(0,fCount*4):null,
+    };
+    // Evict oldest chunks incrementally instead of clearing the entire cache.
     if(chunkCache.size>=MAX_CACHE_CHUNKS){
       let removed=0;
       for(const oldKey of chunkCache.keys()){
@@ -583,46 +634,61 @@ export function createV03NatureMeadow(world,{ios=false}={}){
     chunkCache.set(key,val);
   }
 
-  function rebuildAround(px,pz){
+  function rebuildAround(px,pz,fwdX,fwdZ){
     const cx=Math.floor(px/chunkSize),cz=Math.floor(pz/chunkSize);
     const moved=cx!==lastChunkX||cz!==lastChunkZ;
-    if(!moved&&!pendingChunks)return;
+    // Also refresh when the camera rotates noticeably (>= ~18 deg) so the forward cone
+    // immediately covers the newly viewed direction with pre-grown cached grass.
+    const turned=(fwdX*lastFwdX+fwdZ*lastFwdZ)<0.95;
+    if(!moved&&!turned&&!pendingChunks)return;
     const firstFill=lastChunkX===1e9;
-    lastChunkX=cx;lastChunkZ=cz;
-    // Time-slice newly visited chunks during locomotion (<=2.2ms/frame on mobile) so walking
-    // across chunk borders never causes long framePreludeMs hitches; first map entry gets a
-    // generous initial fill budget so nearby meadow appears immediately.
-    const budgetMs=firstFill?(touch?14:18):(touch?2.2:3.5);
-    const startMs=typeof performance!=='undefined'?performance.now():Date.now();
+    lastChunkX=cx;lastChunkZ=cz;lastFwdX=fwdX;lastFwdZ=fwdZ;
+    const centerX=px+fwdX*forwardShift,centerZ=pz+fwdZ*forwardShift;
+    const halfChunk=chunkSize*0.5;
+    const chunkPad=chunkSize*0.72;
+    const nearLimSq=(nearBubble+chunkPad)**2;
+    const centerLimSq=(meadowRadius+chunkPad)**2;
+    // Complete the initial fill synchronously behind/at map entry so all visible grass is
+    // already grown before play starts; during locomotion stay within a tight frame budget.
+    const budgetMs=firstFill?Infinity:(touch?1.8:3.0);
+    const startMs=firstFill?0:(typeof performance!=='undefined'?performance.now():Date.now());
     let builtNew=0,incomplete=false;
     let gCount=0,fCount=0;
     for(let o=0;o<chunkOffsets.length;o++){
       const dx=chunkOffsets[o][0],dz=chunkOffsets[o][1];
-      const key=`${cx+dx},${cz+dz}`;
+      const wx=(cx+dx)*chunkSize+halfChunk,wz=(cz+dz)*chunkSize+halfChunk;
+      const rx=wx-px,rz=wz-pz;
+      const dPlayerSq=rx*rx+rz*rz;
+      if(dPlayerSq>nearLimSq){
+        const cdx=wx-centerX,cdz=wz-centerZ;
+        if(cdx*cdx+cdz*cdz>centerLimSq)continue;
+        // Outside the 360-degree near safety bubble, restrict to the generous 130-deg forward cone.
+        const invLen=1/Math.sqrt(dPlayerSq);
+        if((rx*fwdX+rz*fwdZ)*invLen<coneCos)continue;
+      }
+      const key=(cx+dx+512)*1024+(cz+dz+512);
       let chunk=chunkCache.get(key);
       if(chunk){
         touchChunk(key,chunk);
       }else{
-        if(builtNew>0){
+        if(builtNew>0&&budgetMs<Infinity){
           const elapsedMs=(typeof performance!=='undefined'?performance.now():Date.now())-startMs;
           if(elapsedMs>=budgetMs){incomplete=true;continue;}
         }
         chunk=buildChunk(cx+dx,cz+dz);
         builtNew++;
       }
-      const g=chunk.grass;
-      for(let i=0;i<g.length&&gCount<maxGrass;i+=8){
-        writeMatrix(grassMatrices,gCount*16,g[i],g[i+1],g[i+2],g[i+3],g[i+4],g[i+5],g[i+4]);
-        const mo=gCount*4;
-        grassMeta[mo]=g[i+5];grassMeta[mo+1]=g[i+6];grassMeta[mo+2]=g[i+7];grassMeta[mo+3]=1;
-        gCount++;
+      if(chunk.gCount&&gCount<maxGrass){
+        const take=Math.min(chunk.gCount,maxGrass-gCount);
+        grassMatrices.set(take===chunk.gCount?chunk.gMat:chunk.gMat.subarray(0,take*16),gCount*16);
+        grassMeta.set(take===chunk.gCount?chunk.gMeta:chunk.gMeta.subarray(0,take*4),gCount*4);
+        gCount+=take;
       }
-      const f=chunk.flowers;
-      for(let i=0;i<f.length&&fCount<maxFlowers;i+=8){
-        writeMatrix(flowerMatrices,fCount*16,f[i],f[i+1],f[i+2],f[i+3],f[i+4],f[i+4],f[i+4]);
-        const fo=fCount*4;
-        flowerMeta[fo]=f[i+5];flowerMeta[fo+1]=f[i+6];flowerMeta[fo+2]=f[i+7];flowerMeta[fo+3]=1;
-        fCount++;
+      if(chunk.fCount&&fCount<maxFlowers){
+        const take=Math.min(chunk.fCount,maxFlowers-fCount);
+        flowerMatrices.set(take===chunk.fCount?chunk.fMat:chunk.fMat.subarray(0,take*16),fCount*16);
+        flowerMeta.set(take===chunk.fCount?chunk.fMeta:chunk.fMeta.subarray(0,take*4),fCount*4);
+        fCount+=take;
       }
     }
     pendingChunks=incomplete;
@@ -659,7 +725,9 @@ export function createV03NatureMeadow(world,{ios=false}={}){
     const px=Number.isFinite(playerPos?.x)?playerPos.x:0;
     const py=Number.isFinite(playerPos?.y)?playerPos.y:0;
     const pz=Number.isFinite(playerPos?.z)?playerPos.z:0;
-    rebuildAround(px,pz);
+    const eye=world.camera?.globalPosition??world.camera?.position??fallbackEye;
+    const [fwdX,fwdZ]=cameraForwardXZ(eye,px,pz);
+    rebuildAround(px,pz,fwdX,fwdZ);
 
     if(!trailInit){trailX=px;trailZ=pz;trailInit=true;trailStrength=0;}
     else{
@@ -670,10 +738,11 @@ export function createV03NatureMeadow(world,{ios=false}={}){
     }
     playerVec.set(px,py,pz,1.35);
     trailVec.set(trailX,py,trailZ,trailStrength);
-    rangeVec.set(px,pz,maxRange*0.66,maxRange);
+    // Keep grass 100% full-grown from 0 to 84% of the forward-shifted field (0-42.7m ahead on S23),
+    // tapering only in the far rim where color has already melted into the painted ground texture.
+    rangeVec.set(px+fwdX*forwardShift,pz+fwdZ*forwardShift,meadowRadius*0.84,meadowRadius);
 
     const windBoost=state?.weatherMode==='rain'?1.55:state?.weatherMode==='cloudy'?1.2:1.0;
-    const eye=world.camera?.globalPosition??world.camera?.position??fallbackEye;
 
     grassMat.setFloat('uTime',seconds);
     grassMat.setVector4('uPlayerPos',playerVec);
@@ -768,6 +837,8 @@ export function createV03NatureMeadow(world,{ios=false}={}){
       flowerCount:flowerMesh.thinInstanceCount,
       cachedChunks:chunkCache.size,
       pendingChunks,
+      forwardReach:forwardShift+meadowRadius,
+      fullHeightAhead:forwardShift+meadowRadius*0.84,
       draws:enabled&&!world.cave?2:0,
       extraTextureBytes:0,
     }),

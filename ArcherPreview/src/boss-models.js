@@ -41,27 +41,40 @@ export async function instantiateBossModelAsync(container, preparation, timings)
   const managers=[...new Set(container.meshes.map(mesh=>mesh.morphTargetManager).filter(Boolean))],originals=new Map();let instance;
   const sources=container.meshes.filter(mesh=>mesh.getTotalVertices?.()>0&&!Object.hasOwn(mesh,'clone')&&canPosedClone(mesh));
   let started=timings?performance.now():0;
+  const hiddenRoots=[];
   try{
     await preparation.step('independent-actor-clone',()=>{
       started=timings?performance.now():0;
       for(const mesh of sources)mesh.clone=(name='',parent=null,doNotCloneChildren)=>parent&&parent._addToSceneRootNodes===undefined?Mesh.prototype.clone.call(mesh,name,parent,doNotCloneChildren):posedClone(mesh,name,parent,doNotCloneChildren);
       for(const manager of managers){originals.set(manager,Object.getOwnPropertyDescriptor(manager,'clone'));manager.clone=()=>cloneBossMorphManager(manager,container.scene);}
       instance = container.instantiateModelsToScene(name => name, false, { doNotInstantiate: true });
+      // Keep raw un-tooned lit-PBR clones disabled across the frame yield before node collection
+      // so the main render loop never draws them at (0,0,0) or triggers 60-188 ms throwaway PBR compiles.
+      for(const root of instance.rootNodes)if(root.isEnabled(false)){root.setEnabled(false);hiddenRoots.push(root);}
     });
   }finally{for(const mesh of sources)delete mesh.clone;for(const [manager,descriptor]of originals){if(descriptor)Object.defineProperty(manager,'clone',descriptor);else delete manager.clone;}}
   if(timings){timings.push({name:'model-clone',ms:Math.max(0,performance.now()-started)});}
   let asset;
-  await preparation.step('clone-node-collection',()=>{
-    const t0=timings?performance.now():0;
-    const nodes = [...new Set(instance.rootNodes.flatMap(root => [root, ...root.getDescendants(false)]))];
-    asset={
-      meshes: nodes.filter(node => node instanceof AbstractMesh),
-      transformNodes: nodes.filter(node => node instanceof TransformNode && !(node instanceof AbstractMesh)),
-      animationGroups: instance.animationGroups,
-      skeletons: instance.skeletons,
-    };
-    if(timings)timings.push({name:'node-collection',ms:Math.max(0,performance.now()-t0)});
-  });
+  try{
+    await preparation.step('clone-node-collection',()=>{
+      const t0=timings?performance.now():0;
+      const nodes = [...new Set(instance.rootNodes.flatMap(root => [root, ...root.getDescendants(false)]))];
+      for(const root of hiddenRoots)if(!root.isDisposed?.())root.setEnabled(true);
+      asset={
+        meshes: nodes.filter(node => node instanceof AbstractMesh),
+        transformNodes: nodes.filter(node => node instanceof TransformNode && !(node instanceof AbstractMesh)),
+        animationGroups: instance.animationGroups,
+        skeletons: instance.skeletons,
+      };
+      if(timings)timings.push({name:'node-collection',ms:Math.max(0,performance.now()-t0)});
+    });
+  }catch(error){
+    // Release hidden clone if preparation was cancelled between clone and node collection.
+    for(const group of instance?.animationGroups??[])try{group.stop();group.dispose();}catch{}
+    for(const sk of instance?.skeletons??[])try{sk.dispose();}catch{}
+    for(const root of instance?.rootNodes??[])try{if(!root.isDisposed?.())root.dispose(false,false);}catch{}
+    throw error;
+  }
   return asset;
 }
 

@@ -34,6 +34,8 @@ import {lootRarity} from '../loot-rarity.js';
 import {pieceAxes} from './forge-bench.js';
 import {outlineMaterial} from '../character-outlines.js';
 import {configureCharacterExteriorStencil} from '../character-ink-stencil.js';
+import {createBossPreparation} from '../boss-preparation.js';
+import {prepareModelShaders} from '../boss-shader-warmup.js';
 
 // A piece's grade outline is drawn outside its silhouette only (2026-12-02, user: "only the edge in the grade
 // colour; the inside is painted thick too and the item looks odd"). The worn piece's hull showed through the
@@ -152,13 +154,26 @@ export function createDropLooks(scene,{gear=null}={}){
  function request(id){
   if(pieces.has(id)||failed.has(id)||!gear)return;
   const ticket=generation,pending={piece:null};pieces.set(id,pending);
-  Promise.resolve().then(()=>gear(id)).then(piece=>{
+  Promise.resolve().then(()=>gear(id)).then(async piece=>{
    if(ticket!==generation||scene.isDisposed){piece?.dispose?.();return;}
    if(!piece?.geometry){pieces.delete(id);failed.add(id);return;}
    // A hidden holder keeps the geometry while no drop shows it (a mesh's dispose frees an unshared geometry).
    const holder=new Mesh('v03-drop-piece-source-'+id,scene);piece.geometry.applyToMesh(holder);holder.setEnabled(false);holder.isPickable=false;
    // The piece's material is its own copy (equipment.js piece): both faces draw, and it marks its pixels for the hull.
-   if(piece.material){piece.material.backFaceCulling=false;configureCharacterExteriorStencil(piece.material,null,DROP_STENCIL_BIT);}
+   if(piece.material){
+    piece.material.backFaceCulling=false;configureCharacterExteriorStencil(piece.material,null,DROP_STENCIL_BIT);
+    holder.material=piece.material;if(piece.sideOrientation!=null)holder.sideOrientation=piece.sideOrientation;
+    holder.metadata={...piece.metadata};
+    // Warm the equipment-palette shader off-screen before exposing the drop so first loot drops
+    // never stall mid-combat draw submission (S23 12-12: 62-181 ms per first drop piece).
+    if(scene.getEngine?.()){
+     const job=createBossPreparation({label:'drop-piece',scene,frame:()=>Promise.resolve(),isCurrent:()=>ticket===generation&&!scene.isDisposed});
+     const origSleep=job.sleep.bind(job);let firstSleep=true;
+     job.sleep=ms=>origSleep(firstSleep?(firstSleep=false,0):ms);
+     try{await prepareModelShaders({meshes:[holder]},{preparation:job,includeInstanceVariants:false,keepPrograms:true});}catch{/* optional warmup */}
+    }
+    if(ticket!==generation||scene.isDisposed){holder.dispose(false,false);piece.dispose?.();return;}
+   }
    pending.piece=piece;pending.holder=holder;
   },()=>{if(ticket===generation){pieces.delete(id);failed.add(id);}});
  }
@@ -229,6 +244,6 @@ export function createDropLooks(scene,{gear=null}={}){
    for(const source of quads.values())source.dispose();quads.clear();floating.clear();
    material?.dispose(false,false);material=null;texture?.dispose();texture=null;
   },
-  inspect(){return {quads:quads.size,floating:floating.size,pieces:[...pieces.keys()],failed:[...failed],material:!!material};},
+  inspect(){return {quads:quads.size,floating:floating.size,pieces:[...pieces.entries()].filter(([,p])=>p.piece).map(([k])=>k),failed:[...failed],material:!!material};},
  };
 }

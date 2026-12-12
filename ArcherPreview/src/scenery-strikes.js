@@ -1,6 +1,7 @@
 import {Color3, Matrix, Mesh, Ray, StandardMaterial, Vector3, VertexData} from '@babylonjs/core';
 import {createPlainsLeafDrift} from './plains-leaf-drift.js';
 import {caveRockFace} from './v03/placed-destruction.js';
+import {prepareModelShaders} from './boss-shader-warmup.js';
 
 export function strikeMaterial(p, id=p.asset) {
   if (p.background || p.decorative) return null;
@@ -309,6 +310,16 @@ export function createSceneryStrikes(world,audio) {
         if(!sparkTime)sparks.setEnabled(false);
       }
       if(leaves?.active)leaves.update(dt,player,!battle?.combatCount,false);
+    },
+    // Pre-compile the tiny spark fan program once behind the loading screen so the first stone
+    // clang in combat never stalls drawSubmissionMs (S23 12-12: 40-57 ms).
+    warm(){
+      const scene=world.scene;
+      if(!scene||scene.isDisposed||!scene.getEngine?.())return;
+      const probe=sparkFan(scene);
+      void prepareModelShaders({meshes:[probe]},{includeInstanceVariants:false,keepPrograms:true})
+        .catch(()=>{})
+        .finally(()=>{if(!probe.isDisposed?.())probe.dispose(false,true);});
     },
     clear,leave,dispose(){world.scene.onDisposeObservable.remove(observer);leave();}
   };
