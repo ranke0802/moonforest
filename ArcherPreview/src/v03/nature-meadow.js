@@ -637,13 +637,13 @@ export function createV03NatureMeadow(world,{ios=false}={}){
     chunkCache.set(key,val);
   }
 
-  function rebuildAround(px,pz,fwdX,fwdZ){
+  function rebuildAround(px,pz,fwdX,fwdZ,force=false){
     const cx=Math.floor(px/chunkSize),cz=Math.floor(pz/chunkSize);
     const moved=cx!==lastChunkX||cz!==lastChunkZ;
     // Also refresh when the camera rotates noticeably (>= ~18 deg) so the forward cone
     // immediately covers the newly viewed direction with pre-grown cached grass.
     const turned=(fwdX*lastFwdX+fwdZ*lastFwdZ)<0.95;
-    if(!moved&&!turned&&!pendingChunks)return;
+    if(!force&&!moved&&!turned&&!pendingChunks)return;
     const firstFill=lastChunkX===1e9;
     lastChunkX=cx;lastChunkZ=cz;lastFwdX=fwdX;lastFwdZ=fwdZ;
     const centerX=px+fwdX*forwardShift,centerZ=pz+fwdZ*forwardShift;
@@ -652,9 +652,9 @@ export function createV03NatureMeadow(world,{ios=false}={}){
     const nearLimSq=(nearBubble+chunkPad)**2;
     const centerLimSq=(meadowRadius+chunkPad)**2;
     // Complete the initial fill synchronously behind/at map entry so all visible grass is
-    // already grown before play starts; during locomotion stay within a tight frame budget.
-    const budgetMs=firstFill?Infinity:(touch?1.8:3.0);
-    const startMs=firstFill?0:(typeof performance!=='undefined'?performance.now():Date.now());
+    // already grown before play starts; during locomotion keep enough budget to avoid visible edge pop-in.
+    const budgetMs=(firstFill||force)?Infinity:(touch?3.4:4.8);
+    const startMs=(firstFill||force)?0:(typeof performance!=='undefined'?performance.now():Date.now());
     let builtNew=0,incomplete=false;
     let gCount=0,fCount=0;
     for(let o=0;o<chunkOffsets.length;o++){
@@ -681,14 +681,18 @@ export function createV03NatureMeadow(world,{ios=false}={}){
         chunk=buildChunk(cx+dx,cz+dz);
         builtNew++;
       }
+      // Scale tuft density uniformly PER CHUNK (never by truncating the tail of the distance-ordered
+      // buffer, which previously chopped off distant forward chunks and caused visible grass sprouting!).
       if(chunk.gCount&&gCount<maxGrass){
-        const take=Math.min(chunk.gCount,maxGrass-gCount);
+        const scaledG=densityScale<0.995?Math.max(1,Math.round(chunk.gCount*densityScale)):chunk.gCount;
+        const take=Math.min(scaledG,chunk.gCount,maxGrass-gCount);
         grassMatrices.set(take===chunk.gCount?chunk.gMat:chunk.gMat.subarray(0,take*16),gCount*16);
         grassMeta.set(take===chunk.gCount?chunk.gMeta:chunk.gMeta.subarray(0,take*4),gCount*4);
         gCount+=take;
       }
       if(chunk.fCount&&fCount<maxFlowers){
-        const take=Math.min(chunk.fCount,maxFlowers-fCount);
+        const scaledF=densityScale<0.995?Math.max(1,Math.round(chunk.fCount*densityScale)):chunk.fCount;
+        const take=Math.min(scaledF,chunk.fCount,maxFlowers-fCount);
         flowerMatrices.set(take===chunk.fCount?chunk.fMat:chunk.fMat.subarray(0,take*16),fCount*16);
         flowerMeta.set(take===chunk.fCount?chunk.fMeta:chunk.fMeta.subarray(0,take*4),fCount*4);
         fCount+=take;
@@ -697,21 +701,24 @@ export function createV03NatureMeadow(world,{ios=false}={}){
     pendingChunks=incomplete;
     rawGrassCount=gCount;
     rawFlowerCount=fCount;
-    grassMesh.thinInstanceCount=Math.round(rawGrassCount*densityScale);
+    grassMesh.thinInstanceCount=gCount;
     grassMesh.thinInstanceBufferUpdated('matrix');
     grassMesh.thinInstanceBufferUpdated('grassMeta');
-    flowerMesh.thinInstanceCount=Math.round(rawFlowerCount*densityScale);
+    flowerMesh.thinInstanceCount=fCount;
     flowerMesh.thinInstanceBufferUpdated('matrix');
     flowerMesh.thinInstanceBufferUpdated('flowerMeta');
   }
 
+  let lastRebuildPx=0,lastRebuildPz=0;
   function setDensityScale(scale){
     if(disposed)return;
     const next=Number.isFinite(scale)?Math.max(0.45,Math.min(1,scale)):1;
     if(Math.abs(next-densityScale)<0.01)return;
     densityScale=next;
-    grassMesh.thinInstanceCount=Math.round(rawGrassCount*densityScale);
-    flowerMesh.thinInstanceCount=Math.round(rawFlowerCount*densityScale);
+    // Immediately re-pack from cached chunks at uniform per-chunk density so full forward reach stays 100% covered!
+    if(lastChunkX!==1e9){
+      rebuildAround(lastRebuildPx,lastRebuildPz,lastFwdX,lastFwdZ,true);
+    }
   }
 
   function syncState(state){
@@ -740,6 +747,7 @@ export function createV03NatureMeadow(world,{ios=false}={}){
     const px=Number.isFinite(playerPos?.x)?playerPos.x:0;
     const py=Number.isFinite(playerPos?.y)?playerPos.y:0;
     const pz=Number.isFinite(playerPos?.z)?playerPos.z:0;
+    lastRebuildPx=px;lastRebuildPz=pz;
     const eye=world.camera?.globalPosition??world.camera?.position??fallbackEye;
     const [fwdX,fwdZ]=cameraForwardXZ(eye,px,pz);
     rebuildAround(px,pz,fwdX,fwdZ);
@@ -753,9 +761,9 @@ export function createV03NatureMeadow(world,{ios=false}={}){
     }
     playerVec.set(px,py,pz,1.35);
     trailVec.set(trailX,py,trailZ,trailStrength);
-    // Keep grass 100% full-grown from 0 to 84% of the forward-shifted field (0-42.7m ahead on S23),
+    // Keep grass 100% full-grown across 0..88% of the forward-shifted field (0..44m ahead on S23),
     // tapering only in the far rim where color has already melted into the painted ground texture.
-    rangeVec.set(px+fwdX*forwardShift,pz+fwdZ*forwardShift,meadowRadius*0.84,meadowRadius);
+    rangeVec.set(px+fwdX*forwardShift,pz+fwdZ*forwardShift,meadowRadius*0.88,meadowRadius);
 
     const windBoost=state?.weatherMode==='rain'?1.55:state?.weatherMode==='cloudy'?1.2:1.0;
 

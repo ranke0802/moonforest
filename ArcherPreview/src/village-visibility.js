@@ -13,17 +13,23 @@ export function cellKey(x,z,size=16){return `${Math.floor(x/size)}:${Math.floor(
 // 360-degree painted WebP midground forest ring (midground-forest-ring.webp), eliminating
 // distant tree pop-in when entering the village and dithered far rim trees on the plains
 // while keeping all playable, village-interior, gate-road and portal-boundary 3D trees intact.
+function angleDiffDeg(a,b){return Math.abs(((a-b+540)%360)-180);}
+
 export function isBackdropReplacedTree(world,placement){
   if(!world?.gameplayV03||!placement||placement.kind!=='tree'||placement.lootTier!==undefined)return false;
   if(world.villageOverview)return false;
   const r=Math.hypot(placement.x,placement.z);
   if(world.mapId==='village'){
-    if(placement.villagePlainsOutskirts)return true;
+    if(placement.villagePlainsOutskirts)return placement.z>=122;
     if(placement.z>39&&Math.abs(placement.x)<28)return false;
     return r>54;
   }
   if(world.mapId==='great-plains'){
-    if(placement.villageBoundary||placement.forestBoundary)return false;
+    // Always preserve Monster Forest entrance/transition trees and Village boundary trees in full 3D!
+    if(placement.villageBoundary||placement.forestBoundary||placement.forestTransition)return false;
+    if(/^forest-/.test(placement.asset??'')||/^forest-/.test(placement.id??''))return false;
+    const deg=Math.atan2(placement.z,placement.x)*(180/Math.PI);
+    if(angleDiffDeg(deg,-158.5)<28||angleDiffDeg(deg,-46)<28)return false;
     return r>104;
   }
   return false;

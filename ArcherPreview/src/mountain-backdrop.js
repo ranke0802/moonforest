@@ -160,15 +160,19 @@ export function buildMidgroundRingGeometry(mode = 'village') {
     let r = baseR;
     let top = yTop;
     if (mode === 'village') {
-      // Push back smoothly past the north gate's plains-outskirts lookout hill (+Z = PI/2)
+      // Push back smoothly past the north gate's plains-outskirts lookout hill (+Z = +90 deg)
       const northOpen = angularPassage(angle, Math.PI * 0.5, 0.24, 0.62);
-      r += northOpen * 96;
-      top += northOpen * 9.5;
+      r += northOpen * 106;
+      top += northOpen * 10;
     } else if (mode === 'great-plains') {
-      // Push back past the distant village exterior (-159.5 deg) so village roofs sit cleanly in front
-      const townOpen = angularPassage(angle, -159.5 * Math.PI / 180, 0.28, 0.58);
-      r += townOpen * 54;
-      top += townOpen * 5;
+      // Push back past the 3D village exterior (center (-164,-65), r=176m, world angle -158.5 deg)
+      // so the full Montheim village roofs & watchtowers sit cleanly in front of the forest ring.
+      const townOpen = angularPassage(angle, -158.5 * Math.PI / 180, 0.36, 0.66);
+      // Push back past the Monster Forest entrance & sickly/dead transition treeline (-46 deg, r=110..155m)
+      // so the dark 3D Monster Forest entrance remains completely unobstructed.
+      const forestOpen = angularPassage(angle, -46.0 * Math.PI / 180, 0.36, 0.68);
+      r += Math.max(townOpen * 106, forestOpen * 62);
+      top += Math.max(townOpen * 9.5, forestOpen * 6.0);
     }
     const x = Math.cos(angle) * r;
     const z = Math.sin(angle) * r;

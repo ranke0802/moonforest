@@ -75,6 +75,8 @@ test('0.3 natural mountain backdrop renders a lightweight 128-triangle painted W
   assert.equal(isBackdropReplacedTree(w02v, { kind: 'tree', x: -65, z: -20 }), false, '0.2 never replaces trees');
   assert.equal(isBackdropReplacedTree(w03p, { kind: 'tree', x: 50, z: 40 }), false, 'playable plains tree stays 3D');
   assert.equal(isBackdropReplacedTree(w03p, { kind: 'tree', x: 118, z: 10 }), true, 'far rim plains tree replaced by WebP ring');
+  assert.equal(isBackdropReplacedTree(w03p, { kind: 'tree', x: 114, z: -77, id: 'forest-north-6', asset: 'forest-01-sickly-oak', forestTransition: true }), false, 'Monster Forest entrance transition trees stay 3D on plains');
+  assert.equal(isBackdropReplacedTree(w03p, { kind: 'tree', x: -118, z: -45 }), false, 'village approach corridor trees stay 3D on plains');
 });
 
 test('0.3 witch-cave disables circular pinhole cutaway while 0.2 preserves it', t => {

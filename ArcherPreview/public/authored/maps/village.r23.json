@@ -1,0 +1,203 @@
+{
+  "version": 1,
+  "mapId": "village",
+  "baseRevision": "base-v1-091c11088a21af52",
+  "revision": 23,
+  "coordinateSystem": "RH_Y_UP_METRES",
+  "instances": [
+    {
+      "instanceId": "rail-fence-571",
+      "assetId": "rail-fence",
+      "assetVersion": "4b054087e0a00f565e78c87a59c17914ef34f093628bdc939a839c8c9190ef19",
+      "transform": {
+        "position": [
+          8.141741662949144,
+          0.11999999731779099,
+          21.53477579858034
+        ],
+        "rotation": [
+          0,
+          0.01749910607441355,
+          0,
+          0.9998468789202657
+        ],
+        "scale": 1.0000000216744163,
+        "aspect": [
+          1.006248361208313,
+          1,
+          1.0000000267945197
+        ]
+      },
+      "attachment": {
+        "surface": "ground",
+        "normal": [
+          0,
+          1,
+          0
+        ],
+        "offset": -0.02499999850988388,
+        "supportId": "terrain"
+      },
+      "collision": "solid",
+      "sourceInstanceId": "rail-fence-571"
+    },
+    {
+      "instanceId": "bush-683",
+      "assetId": "bush",
+      "assetVersion": "6f1068c421e4acc3d3f1ef3f521ac8eb34f7745e0530e5645e1da1cf6889ece7",
+      "transform": {
+        "position": [
+          6.702505588531494,
+          0.11999999731779099,
+          25.882692337036133
+        ],
+        "rotation": [
+          0,
+          0.8881658948199807,
+          0,
+          0.45952295185183406
+        ],
+        "scale": 0.8753506036905142
+      },
+      "attachment": {
+        "surface": "ground",
+        "normal": [
+          0,
+          1,
+          0
+        ],
+        "offset": -0.02499999850988388,
+        "supportId": "terrain"
+      },
+      "collision": "none",
+      "sourceInstanceId": "bush-683"
+    },
+    {
+      "instanceId": "tree-02-slender-pine-157",
+      "assetId": "tree-02-slender-pine",
+      "assetVersion": "cee7e65140c81946d9401afb05dc6c115f5f983dbb46e4e841bc1c3cd79d0249",
+      "transform": {
+        "position": [
+          -0.795894205570221,
+          2.067838936052695,
+          -49.22178649902344
+        ],
+        "rotation": [
+          0,
+          0.9971465957541001,
+          0,
+          0.07548951302008149
+        ],
+        "scale": 0.7923938311636448
+      },
+      "attachment": {
+        "surface": "ground",
+        "normal": [
+          0,
+          1,
+          0
+        ],
+        "offset": -0.024999885759726226,
+        "supportId": "terrain"
+      },
+      "collision": "solid",
+      "sourceInstanceId": "tree-02-slender-pine-157"
+    },
+    {
+      "instanceId": "tree-01-round-oak-156",
+      "assetId": "tree-01-round-oak",
+      "assetVersion": "5538e1885e7db61f8234a2bad9d4bd0b4a4d2fcb034df817ca772040d3c42559",
+      "transform": {
+        "position": [
+          6.224569320678711,
+          2.753658725418063,
+          -51.339412689208984
+        ],
+        "rotation": [
+          0,
+          0.0743166793834016,
+          0,
+          0.9972346921188737
+        ],
+        "scale": 0.8330209382593634
+      },
+      "attachment": {
+        "surface": "ground",
+        "normal": [
+          0,
+          1,
+          0
+        ],
+        "offset": -0.025000049270602176,
+        "supportId": "terrain"
+      },
+      "collision": "none",
+      "sourceInstanceId": "tree-01-round-oak-156"
+    },
+    {
+      "instanceId": "tree-01-round-oak-155",
+      "assetId": "tree-01-round-oak",
+      "assetVersion": "5538e1885e7db61f8234a2bad9d4bd0b4a4d2fcb034df817ca772040d3c42559",
+      "transform": {
+        "position": [
+          13.535699452148926,
+          2.4773321913445723,
+          -50.20494385232955
+        ],
+        "rotation": [
+          0,
+          -0.04461601404291124,
+          0,
+          0.9990042098464464
+        ],
+        "scale": 0.8783119618892671
+      },
+      "attachment": {
+        "surface": "ground",
+        "normal": [
+          0.08149515228618713,
+          0.9947136565120076,
+          0.06247624910606058
+        ],
+        "offset": -0.025000054501106206,
+        "supportId": "terrain"
+      },
+      "collision": "none",
+      "sourceInstanceId": "tree-01-round-oak-155"
+    },
+    {
+      "instanceId": "tree-01-round-oak-159",
+      "assetId": "tree-01-round-oak",
+      "assetVersion": "5538e1885e7db61f8234a2bad9d4bd0b4a4d2fcb034df817ca772040d3c42559",
+      "transform": {
+        "position": [
+          -9.32079029083252,
+          0.9434091789733543,
+          -51.76117706298828
+        ],
+        "rotation": [
+          0,
+          -0.06264813231353118,
+          0,
+          0.9980356764753584
+        ],
+        "scale": 0.824710875749588
+      },
+      "attachment": {
+        "surface": "ground",
+        "normal": [
+          0,
+          1,
+          0
+        ],
+        "offset": -0.02500001025310894,
+        "supportId": "terrain"
+      },
+      "collision": "none",
+      "sourceInstanceId": "tree-01-round-oak-159"
+    }
+  ],
+  "removedBaseIds": [
+    "rail-fence-424"
+  ]
+}

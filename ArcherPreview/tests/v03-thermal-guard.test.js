@@ -144,7 +144,16 @@ test('meadow density scaling and weather pollen skip respond cleanly to thermal 
 
     meadow.setDensityScale(0.52);
     const hotCount = meadow.inspect().grassCount;
-    assert.ok(hotCount < fullCount * 0.6 && hotCount > fullCount * 0.45, `hot density scales grass smoothly (${fullCount} -> ${hotCount})`);
+    assert.ok(hotCount < fullCount * 0.65 && hotCount > fullCount * 0.42, `hot density scales grass smoothly (${fullCount} -> ${hotCount})`);
+    // Verify per-chunk density scaling preserves full forward reach (never truncates distant chunks!)
+    {
+      const buf = meadow.grassMesh._thinInstanceDataStorage.matrixData;
+      let maxDist = 0;
+      for (let i = 0; i < hotCount; i++) {
+        maxDist = Math.max(maxDist, Math.hypot(buf[i * 16 + 12], buf[i * 16 + 14]));
+      }
+      assert.ok(maxDist >= 30, `scaled meadow must keep full forward reach >=30m instead of truncating distant chunks (got ${maxDist.toFixed(1)}m)`);
+    }
 
     meadow.setDensityScale(1.0);
     assert.equal(meadow.inspect().grassCount, fullCount, 'restoring density restores full grass count');

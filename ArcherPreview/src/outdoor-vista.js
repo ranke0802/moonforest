@@ -71,7 +71,9 @@ export function configureOutdoorVista(world,{village=true,plains=false,villageNo
    }
    mid.unfreezeWorldMatrix();
    mid.scaling.set(1,1,1);
-   mid.rotation.y=plains?boundary.yaw:0;
+   // Keep midground ring in exact world coordinates so world-angle portal notches
+   // (village exterior at -158.5 deg, monster forest at -46 deg, village north gate at +90 deg) align 1:1.
+   mid.rotation.y=0;
    mid.freezeWorldMatrix();
   }
  }else{
