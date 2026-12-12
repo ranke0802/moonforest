@@ -63,7 +63,8 @@ export function createWagonHorse({scene,heightAt=()=>0,wagon,shadows=null,mounte
   value=Math.min(1,Math.max(0,value));
   if(value===opacity)return;
   opacity=value;
-  for(const mesh of fadingMeshes)mesh.visibility=value;
+  const visible=value>0;
+  for(const mesh of fadingMeshes){mesh.visibility=value;mesh.isVisible=visible;}
   for(const mesh of fadingCasters)mesh.instancedBuffers[shadowFadeAttribute]=value;
  }
  function start(name,{loop=true}={}){
@@ -115,19 +116,22 @@ export function createWagonHorse({scene,heightAt=()=>0,wagon,shadows=null,mounte
    }
    if(mesh.name==='wagon_horse'&&mesh.material?.metadata?.moonforestMonsterToon)coatPaint=new HorseCoat(mesh.material);
    if(!mesh.metadata?.moonforestOutline)mesh.metadata={...mesh.metadata,moonforestAlphaWarm:true};
-   fadingMeshes.push(mesh);mesh.visibility=opacity;
+   fadingMeshes.push(mesh);mesh.visibility=opacity;mesh.isVisible=opacity>0;
   }
   // Casts on the ground like the wolf (outline hulls excluded); removed on dispose.
   if(shadows)for(const mesh of container.meshes)if(mesh.isEnabled(false)&&mesh.getTotalVertices?.()>0&&!mesh.metadata?.moonforestOutline&&!/outline/i.test(mesh.name)){shadows.addShadowCaster(mesh,false);casters.push(mesh);}
-  const yaw=wagon.yaw??0,fx=Math.sin(yaw),fz=Math.cos(yaw);
-  const x=wagon.x+fx*WAGON_HORSE.ahead,z=wagon.z+fz*WAGON_HORSE.ahead;
+  const yaw=wagon.yaw??0,fx=Math.sin(yaw),fz=Math.cos(yaw),ahead=wagon.exact?0:WAGON_HORSE.ahead;
+  const x=wagon.x+fx*ahead,z=wagon.z+fz*ahead;
   root.position=new Vector3(x,heightAt(x,z),z);root.rotation.y=yaw;
+  root.computeWorldMatrix(true);
   start(wanted,{loop:!ONCE.has(wanted)});
   const warmMeshes=container.meshes.filter(mesh=>mesh.isEnabled(false)&&mesh.getTotalVertices?.()>0&&mesh.material);
   if(!disposed&&!scene?.isDisposed&&warmMeshes.length){
    const warmSignal=loadController?.signal??signal;
    const job=createBossPreparation({label:mounted?'riding-horse':'opening-horse',scene,signal:warmSignal,isCurrent:()=>!disposed&&!scene.isDisposed&&!warmSignal?.aborted});
+   if(mounted)for(const mesh of fadingMeshes)mesh.isVisible=false;
    try{await prepareModelShaders({meshes:warmMeshes},{preparation:job,shadows,includeInstanceVariants:false,keepPrograms:true});}catch(error){if(disposed||warmSignal?.aborted)return null;console.warn('[MoonForest 0.3] horse shader warm skipped',error);}
+   finally{if(!disposed&&mounted)for(const mesh of fadingMeshes)mesh.isVisible=opacity>0;}
   }
   if(disposed){container.dispose();container=null;root?.dispose();root=null;return null;}
   observer=scene.onBeforeRenderObservable.add(()=>{

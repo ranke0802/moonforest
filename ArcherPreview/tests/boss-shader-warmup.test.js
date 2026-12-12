@@ -5,11 +5,17 @@ import {createBossPreparation} from '../src/boss-preparation.js';
 
 test('enemy fade variant warms before opaque and restores mesh visibility on cancellation',async()=>{
  for(const fail of [false,true]){
-  const seen=[],mesh={metadata:{moonforestEnemyFade:true},visibility:1,getTotalVertices:()=>3,material:{metadata:{moonforestMonsterToon:true},allowShaderHotSwapping:true,isReady(m){seen.push(m.visibility);if(fail)throw Error('cancel fade compile');return true;}}};
-  const pending=prepareBossShaders({meshes:[mesh]},{frame:async()=>{}});
+  const seen=[],yielded=[],mesh={metadata:{moonforestEnemyFade:true},visibility:1,getTotalVertices:()=>3,material:{metadata:{moonforestMonsterToon:true},allowShaderHotSwapping:true,isReady(m){seen.push(m.visibility);if(fail)throw Error('cancel fade compile');return true;}}};
+  const pending=prepareBossShaders({meshes:[mesh]},{frame:async()=>{yielded.push(mesh.visibility);}});
   if(fail)await assert.rejects(pending,/cancel fade/);else await pending;
   assert.deepEqual(seen,fail?[.5]:[.5,1]);assert.equal(mesh.visibility,1);assert.equal(mesh.material.allowShaderHotSwapping,true);
+  assert.ok(yielded.every(v=>v===1),'never exposes temporary warmup visibility across yielded frames');
  }
+ // A hidden alpha-warm mesh (visibility=0, e.g. summoned riding horse) must never flicker to 0.5/1 during frame yields.
+ const seenZero=[],yieldedZero=[],hiddenMesh={metadata:{moonforestAlphaWarm:true},visibility:0,getTotalVertices:()=>3,material:{allowShaderHotSwapping:true,isReady(m){seenZero.push(m.visibility);return true;}}};
+ await prepareBossShaders({meshes:[hiddenMesh]},{frame:async()=>{yieldedZero.push(hiddenMesh.visibility);}});
+ assert.deepEqual(seenZero,[.5,1]);assert.equal(hiddenMesh.visibility,0);
+ assert.ok(yieldedZero.every(v=>v===0),'hidden mesh stays at visibility 0 across every yielded frame');
 });
 test('hidden boss body and silhouette check serially while cheap ready variants share one bounded slice',async()=>{
   const calls=[];

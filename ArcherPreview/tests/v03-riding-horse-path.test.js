@@ -206,16 +206,25 @@ test('packed animated horse and hull fade together, share the skinned shadow and
     installVillageShadowFade(shadows);const map=shadows.getShadowMap();
     for(let cycle=0;cycle<2;cycle++){
       const world=worldFor(),heightAt=world.terrain.heightAt;
-      const horse=createWagonHorse({scene,heightAt,wagon:rider.position,shadows,mounted:true,initialOpacity:0});
+      const plan=planHorseApproach(world,rider,0);
+      const startYaw=plan.initialHeading??Math.atan2((plan.points[1]?.x??plan.end.x)-plan.start.x,(plan.points[1]?.z??plan.end.z)-plan.start.z);
+      const horse=createWagonHorse({scene,heightAt,wagon:{x:plan.start.x,z:plan.start.z,yaw:startYaw,exact:true},shadows,mounted:true,initialOpacity:0});
       assert.ok(await horse.ready);
       const skin=scene.getMeshByName('wagon_horse'),shell=skin.getChildMeshes(true)[0];
       assert.ok(shell.metadata.moonforestOutline&&shell.skeleton===skin.skeleton);
       assert.equal(scene.getMeshByName('harness').isEnabled(),false);
-      assert.deepEqual(map.renderList.map(mesh=>mesh.name),[skin.name]);near(skin.visibility,0);near(shell.visibility,0);
+      near(horse.root.position.x,plan.start.x);near(horse.root.position.z,plan.start.z);
+      assert.deepEqual(map.renderList.map(mesh=>mesh.name),[skin.name]);
+      near(skin.visibility,0);near(shell.visibility,0);
+      assert.equal(skin.isVisible,false);assert.equal(shell.isVisible,false);
+      scene.render();
+      assert.equal(scene.isActiveMesh(skin),false,'hidden summoned horse must not draw before travel fade-in');
+      assert.equal(scene.isActiveMesh(shell),false,'hidden summoned outline must not draw before travel fade-in');
       const material=skin.material,source=skin.subMeshes[0].getMaterial(true,map.renderPassId);
-      const plan=planHorseApproach(world,rider,0),arrival=startHorseTravel(horse,plan);
+      const arrival=startHorseTravel(horse,plan);
       assert.equal(arrival.update(.12),false);
       assert.ok(skin.visibility>0&&skin.visibility<1);near(shell.visibility,skin.visibility);
+      assert.equal(skin.isVisible,true);assert.equal(shell.isVisible,true);
       assert.equal(material.needAlphaBlendingForMesh(skin),true);
       assert.equal(source.needAlphaBlendingForMesh(skin),false);
       near(skin.instancedBuffers[shadowFadeAttribute],skin.visibility);
@@ -246,11 +255,13 @@ test('packed animated horse and hull fade together, share the skinned shadow and
       }
       const departure=startHorseTravel(horse,planHorseDeparture(world,plan.end,0),{departing:true});
       assert.equal(departure.update(20),true);near(skin.visibility,0);near(shell.visibility,0);
+      assert.equal(skin.isVisible,false);assert.equal(shell.isVisible,false);
       near(skin.instancedBuffers[shadowFadeAttribute],0);
       horse.dispose();horse.dispose();
       assert.equal(skin.isDisposed(),true);assert.equal(shell.isDisposed(),true);
       assert.equal(map.renderList.length,0);assert.equal(scene.meshes.length,0);
       assert.equal(scene.skeletons.length,0);assert.equal(scene.animationGroups.length,0);
+      for(const texture of scene.textures)if(texture.name==='cave-fog-inactive-sampler'&&texture.getInternalTexture())texture.getInternalTexture().isReady=true;
     }
   }finally{scene.dispose();engine.dispose();}
 });

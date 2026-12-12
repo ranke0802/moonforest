@@ -344,13 +344,20 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
         hideEquipment(actor);
         if(world.scene)poseObserver=world.scene.onBeforeRenderObservable.add(drawMountedPose);
       }
-      const instance = makeHorse({scene:world.scene,shadows:world.shadows,wagon:actor.position,heightAt:(x,z)=>world.terrain.heightAt(x,z),mounted:true,initialOpacity:onArrival?1:0});
+      const startHeading=!onArrival&&route
+        ?(route.initialHeading??(route.points?.[1]?Math.atan2(route.points[1].x-route.start.x,route.points[1].z-route.start.z):route.heading??0))
+        :(actor.rotation?.y??0)-forwardYaw();
+      const spawn=!onArrival&&route
+        ?{x:route.start.x,z:route.start.z,yaw:startHeading,exact:true}
+        :{x:actor.position.x,z:actor.position.z,yaw:startHeading,exact:true};
+      const instance = makeHorse({scene:world.scene,shadows:world.shadows,wagon:spawn,heightAt:(x,z)=>world.terrain.heightAt(x,z),mounted:true,initialOpacity:onArrival?1:0});
       horse=instance;display();
       // If a cave return cannot load the horse, release the travel curtain on foot.
       const model=onArrival?await Promise.race([instance.ready,new Promise(resolve=>{timer=setTimeout(()=>resolve(null),4000);})]):await instance.ready;
       if (token !== generation) return;
       if(!model){leave();tell(ridingLabels(doc).loadError);return;}
       if(actor!==player()||world.mapId!==mountMap||!riderAlive()||(onArrival&&(!ridingAllowed(true)||!placeAtArrival(actor,findLanding)))){leave();return;}
+      if(onArrival){instance.place?.(actor.position.x,actor.position.z,(actor.rotation?.y??0)-forwardYaw());instance.root?.computeWorldMatrix?.(true);}
       instance.setCoat?.(wardrobe.coat);
       rider = actor; lift = actor.metadata?.saddleOffset;
       if (!lift) { leave(); return; }
@@ -369,14 +376,19 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
       }
       if(instance.root){
         saddle=createRidingSaddle(instance.root);
+        if(!onArrival){saddle.visibility=0;saddle.isVisible=false;}
+        placeSaddle();
         updateReins=createRidingReins(instance.root,actor,saddle.material);
         // Warm both opaque and ALPHABLEND saddle/reins programs once (kept for the session)
         // so first mount fade-in or mounted-hit fade-out never compiles mid-combat (S23 12-10: 211 ms).
         const tackMeshes=[saddle,...instance.root.getChildMeshes(false,m=>m.name==='v03-riding-reins')];
         for(const m of tackMeshes)m.metadata={...m.metadata,moonforestAlphaWarm:true};
         if(world.scene&&!world.scene.isDisposed&&world.scene.getEngine?.()){
+          const restoreSaddle=saddle.isVisible;
+          saddle.isVisible=false;
           const job=createBossPreparation({label:'riding-tack',scene:world.scene,isCurrent:()=>token===generation&&!disposed&&!world.scene.isDisposed});
           try{await prepareModelShaders({meshes:tackMeshes},{preparation:job,includeInstanceVariants:false,keepPrograms:true});}catch{/* optional warmup */}
+          finally{if(saddle&&!saddle.isDisposed?.())saddle.isVisible=restoreSaddle;}
           if(token!==generation)return;
         }
         // Charge effects are prepared while the horse approaches and the rider climbs on.
@@ -421,7 +433,7 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
       if(clip!=='Horse_Down'){clip='Horse_Down';horse.play(clip);}
       const opacity=Math.max(0,1-(transferTime-FALL_SECONDS)/FALL_FADE_SECONDS);
       horse.setOpacity?.(opacity);
-      if(saddle)saddle.visibility=opacity;
+      if(saddle){saddle.visibility=opacity;saddle.isVisible=opacity>0;}
       if(!opacity)leave();
       return;
     }

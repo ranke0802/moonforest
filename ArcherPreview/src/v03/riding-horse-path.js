@@ -203,7 +203,8 @@ export function startHorseTravel(horse,plan,{departing=false,saddle=null}={}){
   let opacity;
   function show(value){
     if(value===opacity)return;
-    opacity=value;horse.setOpacity?.(value);if(saddle)saddle.visibility=value;
+    opacity=value;horse.setOpacity?.(value);
+    if(saddle){saddle.visibility=value;saddle.isVisible=value>0;}
   }
   if(plan.stationary){
     let elapsed=0;
@@ -224,6 +225,7 @@ export function startHorseTravel(horse,plan,{departing=false,saddle=null}={}){
   // The clips play at the rate their hooves cover this ground (horse-gait.js, 2026-11-30).
   horse.play('Horse_Gallop');horse.speed?.(horseRate('Horse_Gallop',GALLOP_SPEED));
   horse.place(plan.start.x,plan.start.z,plan.initialHeading??legs[0].heading);
+  horse.root?.computeWorldMatrix?.(true);
   show(departing?1:0);
   return {get speed(){return done?0:walk?WALK_SPEED:GALLOP_SPEED;},get progress(){return progress/length;},update(dt){
     if(done)return true;

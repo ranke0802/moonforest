@@ -215,3 +215,26 @@ test('the rider is released on landing while the departing horse still owns its 
   reach('departing');assert.equal(ride.active,false);assert.ok(!ride.locksRider&&!ride.blocksFirstPerson);
   assert.equal(h.disposed(),1);reach('on-foot');assert.equal(h.disposed(),2);assert.ok(!h.button.disabled);
 });
+
+test('calling the horse spawns it at the approach route start with exact coordinates instead of north of the rider',async()=>{
+  const {document:doc}=parseHTML('<html lang="en"><body><main id="app"><div class="top-actions"></div><button id="attack-button"></button></main></body></html>');
+  const root=doc.getElementById('app');
+  const slot=new Map([['v03:stable:horse','1']]);
+  const storage={getItem:k=>slot.get(k),setItem:(k,v)=>slot.set(k,v)};
+  const world={mapId:'great-plains',terrain:{heightAt:()=>0},camera:{position:{x:1,z:-5}}};
+  const saddleOffset={position:new Vector3(),rotation:new Vector3(),parent:{computeWorldMatrix:()=>Matrix.IdentityReadOnly},isDisposed:()=>false};
+  const actor={position:{x:1,z:2},rotation:{y:0},metadata:{saddleOffset},getChildMeshes:()=>[]};
+  let spawnArg=null,firstPlace=null;
+  const stable=createRidingHorse({root,world,player:()=>actor,storage,ridingAllowed:()=>true,riderAlive:()=>true,forwardYaw:()=>0,tell(){},
+    pose:()=>({ready:true,hips:{computeWorldMatrix(){},get absolutePosition(){return new Vector3(0,1,0);}},apply(){}}),
+    makeHorse:opts=>{spawnArg=opts;return {ready:Promise.resolve({}),play(){},saddleContactToRef(v){v.set(0,1.48,0);return true;},speed(){},
+      place(x,z,yaw){firstPlace??={x,z,yaw};},dispose(){}};}});
+  stable.updateAvailability();
+  await root.querySelector('.v03-ride-toggle').onclick();
+  assert.ok(spawnArg&&firstPlace);
+  assert.equal(spawnArg.initialOpacity,0);
+  assert.equal(spawnArg.wagon.exact,true);
+  assert.ok(Math.abs(spawnArg.wagon.x-firstPlace.x)<1e-6&&Math.abs(spawnArg.wagon.z-firstPlace.z)<1e-6,
+    `spawn (${spawnArg.wagon.x},${spawnArg.wagon.z}) must match route start (${firstPlace.x},${firstPlace.z})`);
+  stable.dispose();
+});
