@@ -251,7 +251,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   cut.veil?.remove();cut.veil=null;cut.veilOn=false;anchor.foe=null;
   unshrink();restoreTurnScale();unpose();
   for(const block of fall.blocks)block.dispose();fall.blocks.length=0;fall.vivian=null;fall.shroud=null;
-  fx?.arms.hide();fx?.rift.hide();frameDom?.bars(false);
+  fx?.arms.hide();fx?.rift.hide();if(kind==='fall')fx?.domain?.reset?.();frameDom?.bars(false);
   if(kind==='turn')cut.done=true;else if(kind==='fall'){fall.done=complete;fall.phase=null;if(complete)savePhase(0);}else if(kind==='intro')cut.introDone=true;
   api.input?.setSuspended?.(false);
   if(complete)onCutEnd(kind);
@@ -353,7 +353,15 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
    if(!cut.titled&&k>=T.title){cut.titled=true;frame().title(t('cine.witch'),t('cine.elena'));}
    if(k>=T.hold){end(true);setStage(2);return;}
   }
-  if(cut.active){made?.domain?.update?.(dt,{player,boss:second??first});steer(dt);if(now>=T.cap){end(true);setStage(2);}}
+  if(cut.active){
+   const wasHidden=made?.domain?.caveHidden===true;
+   made?.domain?.update?.(dt,{player,boss:second??first});
+   if(!wasHidden&&made?.domain?.caveHidden===true){
+    cut.shake=Math.max(cut.shake,.16);
+    frame().flash('#5b1478',.26,360);
+   }
+   steer(dt);if(now>=T.cap){end(true);setStage(2);}
+  }
  }
  // ── her fall: the opening turn about the falling witch ───────────────────────────────────
  // Her body now, padded, from her floor up: the hurt capsules (bones and their radii, MourningHurtVolumes)

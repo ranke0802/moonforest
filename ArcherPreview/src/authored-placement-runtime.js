@@ -335,12 +335,43 @@ export class AuthoredPlacementRuntime {
   try{
    await this._warmSources(next.instances,generation);this._check(generation);if(request!==this.request)throw mapLoadAbortError();
    const preparation=this._loadPreparation(generation),deferred=preparation?[]:null;
-   for(const instance of next.instances){
-    const old=this.records.get(instance.instanceId);
-    if(old&&this._key(old.instance)===this._key(instance)){staged.set(instance.instanceId,old);continue;}
-    const entry=await this._acquire(instance,deferred);this._check(generation);
-    if(request!==this.request){this._release(entry);throw mapLoadAbortError();}
-    const record=this._makeRecord(instance,entry,terrain);created.push(record);staged.set(instance.instanceId,record);
+   // 0.3: pre-decode distinct new placement assets in bounded parallel (4-way) so meshopt
+   // and KTX2 worker pools overlap instead of decoding each placed model strictly serially.
+   const preAcquired=[];
+   try{
+    if(this.world.gameplayV03){
+     const uniqueNew=[],seenKeys=new Set();
+     for(const instance of next.instances){
+      const old=this.records.get(instance.instanceId);
+      if(old&&this._key(old.instance)===this._key(instance))continue;
+      const key=this._key(instance);
+      if(seenKeys.has(key)||this.assets.has(key))continue;
+      seenKeys.add(key);uniqueNew.push(instance);
+     }
+     if(uniqueNew.length>1){
+      let cursor=0;
+      const workers=Array.from({length:Math.min(4,uniqueNew.length)},async()=>{
+       while(cursor<uniqueNew.length&&this._current(generation)&&request===this.request){
+        const rep=uniqueNew[cursor++];
+        try{
+         const entry=await this._acquire(rep,deferred);
+         preAcquired.push(entry);
+        }catch{/* the ordered loop below surfaces the exact failure deterministically */}
+       }
+      });
+      await Promise.all(workers);
+      this._check(generation);if(request!==this.request)throw mapLoadAbortError();
+     }
+    }
+    for(const instance of next.instances){
+     const old=this.records.get(instance.instanceId);
+     if(old&&this._key(old.instance)===this._key(instance)){staged.set(instance.instanceId,old);continue;}
+     const entry=await this._acquire(instance,deferred);this._check(generation);
+     if(request!==this.request){this._release(entry);throw mapLoadAbortError();}
+     const record=this._makeRecord(instance,entry,terrain);created.push(record);staged.set(instance.instanceId,record);
+    }
+   }finally{
+    for(const entry of preAcquired)this._release(entry);
    }
    if(deferred?.length){
     const steps=this.stats.tierSteps??={},at=performance.now();

@@ -14,7 +14,7 @@ import {uiTestRoute,uiTestSelectionUrl,uiTestStorage} from './ui-test-route.js';
 import {releaseRoute,releaseSelectionUrl,releaseSelectionValue,isMoonforestRelease} from './release-route.js';
 import {releaseStorage} from './release-storage.js';
 import {editionStorage,createSaveSession} from './v03/save-slots.js';
-import {loadAuthoredMap} from './authored-map-loader.js';
+import {loadAuthoredMap,preloadAuthoredMap} from './authored-map-loader.js';
 import {authoringCharacter,setupAuthoringNavigation} from './authoring-navigation.js';
 import {setupAuthoredInteractions} from './authored-interactions.js';
 import './ui-test.css';
@@ -279,7 +279,8 @@ async function settleWorldBehindCover(maxMs=2500,travel=false){
  // while visible in-budget 2048 scenery textures finish promoting behind the cover instead of
  // bursting 100-255 ms uploads into the first 11 s of play (2026-12-08 iPhone village record).
  const waitTextures=travel&&!!world?.gameplayV03&&new URLSearchParams(location.search).get('arrivaltextures')!=='0';
- const limitMs=waitTextures?Math.max(maxMs,3000):maxMs;
+ const limitMs=waitTextures?Math.min(maxMs,1200):maxMs;
+ const minFrames=!travel&&world?.gameplayV03?2:6,minClean=!travel&&world?.gameplayV03?2:3;
  const o=sc.onAfterRenderObservable.add(()=>{rendered++;});
  try{while(performance.now()-start<limitMs){
   await new Promise(resolve=>{const t=setTimeout(resolve,60);requestAnimationFrame(()=>{clearTimeout(t);resolve();});});
@@ -289,7 +290,7 @@ async function settleWorldBehindCover(maxMs=2500,travel=false){
    const env=world?.environment;
    if((env?.highTexturePending??0)>0||env?.highTextureArrivalSettling===true)pending=true;
   }
-  clean=pending?0:clean+1;if(rendered>=6&&clean>=3)break;
+  clean=pending?0:clean+1;if(rendered>=minFrames&&clean>=minClean)break;
  }}finally{sc.onAfterRenderObservable.remove(o);}
  // Map travel only (not the first load): still behind the arrival picture.
  if(travel)await warmAdaptiveShadowsBehindCover();
@@ -1092,6 +1093,7 @@ async function loadCharacter() {
     if(modelBytes)loadingView.modelBytes(modelBytes,loadingGeneration);
     const skyReady=world.cave?Promise.resolve():world.sky.load(new URL(`${import.meta.env.BASE_URL}assets/sky.json`, location.href));
     if(isVillage()){
+      world.preloadAuthoredMap?.();
       await loadVillage(world,modelBytes?{onInitialModelReady:modelReady}:undefined);loadMark('load:map-ready');loadingView.stage('world',.2,.4,loadingGeneration);
       await world.loadAuthoredMap?.();loadMark('load:authored-map');
       await world.pendingNavigationWarm;world.pendingNavigationWarm=null;
@@ -1252,7 +1254,7 @@ async function loadCharacter() {
     loadMark('load:player-shaders');loadingView.stage('effects',.8,1,loadingGeneration);
     // Keep the loading artwork through shader readiness and the first correctly
     // configured character/UI frame. Do not expose the legacy default scene.
-    assertFrameHealthy();applyAdaptiveShadows();updatePlainsBoundaryAtmosphere(world,actor.position,true);syncCaveFog(true);world.scene.render();await Promise.all([chapterQuests?.prepareEffects?.(),world.goldLootView?.prepare?.(),world.actorContactShadows?.prepare?.(),townServices?.prepareDrops?.()]);loadMark('load:effects-ready');await preloadMapMonsters();loadMark('load:monsters-ready');await waitForSceneReady(world.scene,{onProgress:progress=>{assertFrameHealthy();loadingView.preparing(progress,loadingGeneration);}});
+    assertFrameHealthy();applyAdaptiveShadows();updatePlainsBoundaryAtmosphere(world,actor.position,true);syncCaveFog(true);world.scene.render();const monstersPrep=preloadMapMonsters();await Promise.all([chapterQuests?.prepareEffects?.(),world.goldLootView?.prepare?.(),world.actorContactShadows?.prepare?.(),townServices?.prepareDrops?.()]);loadMark('load:effects-ready');await monstersPrep;loadMark('load:monsters-ready');await waitForSceneReady(world.scene,{onProgress:progress=>{assertFrameHealthy();loadingView.preparing(progress,loadingGeneration);}});
     loadMark('load:scene-ready');
     assertFrameHealthy();applyRenderQuality();world.scene.render();ready=true;audio.setEnvironment(character);updateButtons();render(0);
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
@@ -1783,6 +1785,9 @@ try {
   if(versionRoute.edition&&new URLSearchParams(location.search).get('matfreeze')==='1')world.actorMaterialFreeze=createActorMaterialFreeze(world.scene);
   if(new URLSearchParams(location.search).get('posetrace')==='1')void import('./pose-trace.js').then(({installPoseTrace})=>installPoseTrace({scene:world.scene,getEncounters:()=>boss?.encounters,getPlayer:()=>actor,getShield:()=>shieldNode})).catch(error=>console.warn('[pose trace]',error));
   if(releaseEnabled){
+    world.preloadAuthoredMap=()=>{
+      if(world.gameplayV03&&!world.duelArena)void preloadAuthoredMap(world.mapId,{storage:journeyStorage});
+    };
     world.loadAuthoredMap=async()=>{
       if(world.duelArena)return null;
       const mapId=world.mapId;
@@ -2013,7 +2018,7 @@ try {
       const skyReady=world.cave?Promise.resolve():world.sky.load(new URL(`${import.meta.env.BASE_URL}assets/sky.json`,location.href));
       loadDiagnostics.phase('download');
       await prepareMapResources(world,new URL(`${import.meta.env.BASE_URL}assets/`,location.href),s=>{loadingView.download(s,loadingGeneration);loadDiagnostics.download(s);},s=>loadingView.stream(s));
-      loadDiagnostics.phase('model');loadingView.preparing(undefined,loadingGeneration);await loadVillage(world);applyAdaptiveShadows();
+      loadDiagnostics.phase('model');loadingView.preparing(undefined,loadingGeneration);world.preloadAuthoredMap?.();await loadVillage(world);applyAdaptiveShadows();
       await world.loadAuthoredMap?.();
       world.destruction?.enter();
       if(handoff){const safe=safeRoadArrival(world,actor.position,playerDimensions(actor).moveRadius,movementLimit);actor.position.x=safe.x;actor.position.z=safe.z;world.terrain.place(actor.position);syncCameraFocus(0,{snap:true});}
@@ -2025,7 +2030,7 @@ try {
       if(isCave()&&world.v03?.elenaResidentWanted?.()!==false){const phase=world.v03?.elenaRetryPhase?.()??1;await boss.activateResident(actor,{reset:true,phase});}
       await prepareElenaReview();world.authoredPlacements?.update(0,actor);
       await Promise.all([skyReady,navWarm]);
-      assertFrameHealthy();loadDiagnostics.phase('screen');syncCaveFog(true);world.scene.render();await Promise.all([chapterQuests?.prepareEffects?.(),world.goldLootView?.prepare?.(),world.actorContactShadows?.prepare?.(),townServices?.prepareDrops?.()]);await preloadMapMonsters();await waitForSceneReady(world.scene,{onProgress:progress=>{assertFrameHealthy();loadingView.preparing(progress,loadingGeneration);}});assertFrameHealthy();world.scene.render();
+      assertFrameHealthy();loadDiagnostics.phase('screen');syncCaveFog(true);world.scene.render();await Promise.all([chapterQuests?.prepareEffects?.(),world.goldLootView?.prepare?.(),world.actorContactShadows?.prepare?.(),townServices?.prepareDrops?.(),preloadMapMonsters()]);await waitForSceneReady(world.scene,{onProgress:progress=>{assertFrameHealthy();loadingView.preparing(progress,loadingGeneration);}});assertFrameHealthy();world.scene.render();
     },
     finish:async()=>{
       assertFrameHealthy();

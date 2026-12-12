@@ -9,7 +9,7 @@ import {ASSET_CATALOG,getCatalogAsset} from '../src/asset-catalog.js';
 import {createBasePlacementManifest,createEmptyPlacementDocument} from '../src/placement-document.js';
 import {collectVillageSiteFiles} from '../scripts/build-village-site.mjs';
 import {applyAuthoredMap} from '../scripts/apply-authored-map.mjs';
-import {authoredMapReference,authoredMapStorageKey,loadAuthoredMap} from '../src/authored-map-loader.js';
+import {authoredMapReference,authoredMapStorageKey,loadAuthoredMap,preloadAuthoredMap} from '../src/authored-map-loader.js';
 
 async function temporary(t){const path=await mkdtemp(join(tmpdir(),'mf-authored-map-'));t.after(async()=>{assert.equal(dirname(resolve(path)),resolve(tmpdir()));assert.ok(basename(path).startsWith('mf-authored-map-'));await rm(path,{recursive:true,force:true});});return path;}
 function document(mapId='village'){
@@ -35,12 +35,34 @@ test('ordinary play has no authored work or fetch, and applied browser data is a
  assert.throws(()=>authoredMapReference('village',null,{version:2,maps:{}}),/버전/);
  assert.throws(()=>authoredMapReference('village',null,{version:1,maps:{village:{path:'https://outside.test/file.json',sha256:'a'.repeat(64)}}}),/경로/);
 });
-test('a project file with the wrong SHA never replaces active geometry/navigation',async t=>{
+test('a project file with the wrong SHA retries with no-cache once and never replaces active geometry/navigation',async t=>{
  const fetch=globalThis.fetch;t.after(()=>{globalThis.fetch=fetch;});const bytes=new TextEncoder().encode(JSON.stringify(document()));
- globalThis.fetch=async()=>({ok:true,arrayBuffer:async()=>bytes.buffer});let disposed=0;const existing={dispose(){disposed++;}},navigation={};
+ const cacheModes=[];
+ globalThis.fetch=async(_url,init)=>{cacheModes.push(init?.cache);return {ok:true,arrayBuffer:async()=>bytes.buffer};};let disposed=0;const existing={dispose(){disposed++;}},navigation={};
  const world={mapId:'village',toolGeneration:1,navigation,scene:{isDisposed:false,onDisposeObservable:new Observable()},authoredPlacements:existing};
  await assert.rejects(loadAuthoredMap(world,{registry:{version:1,maps:{village:{path:'authored/maps/village.json',sha256:'0'.repeat(64),revision:1,baseRevision:document().baseRevision}}},baseUrl:'https://game.test/ArcherPreviewSite/'}),/해시/);
+ assert.deepEqual(cacheModes,['default','no-cache'],'retries once with no-cache before rejecting hash mismatch');
  assert.equal(disposed,0);assert.equal(world.authoredPlacements,existing);assert.equal(world.navigation,navigation);
+});
+
+test('preloadAuthoredMap caches SHA-verified project JSON in RAM and deduplicates repeat network reads',async t=>{
+ const fetch=globalThis.fetch;t.after(()=>{globalThis.fetch=fetch;});
+ const doc=document('village'),raw=JSON.stringify(doc),bytes=new TextEncoder().encode(raw);
+ const sha256=createHash('sha256').update(bytes).digest('hex');
+ let calls=0;
+ globalThis.fetch=async()=>{calls++;return {ok:true,arrayBuffer:async()=>bytes.slice().buffer};};
+ const registry={version:1,maps:{village:{path:'authored/maps/village.json',sha256,revision:doc.revision,baseRevision:doc.baseRevision}}};
+ const baseUrl='https://game.test/ArcherPreviewSite/cache-check/';
+ const [first,second]=await Promise.all([
+  preloadAuthoredMap('village',{registry,baseUrl}),
+  preloadAuthoredMap('village',{registry,baseUrl}),
+ ]);
+ assert.equal(calls,1,'concurrent preloads share one verified fetch');
+ assert.equal(first?.revision,doc.revision);
+ assert.equal(second?.revision,doc.revision);
+ const third=await preloadAuthoredMap('village',{registry,baseUrl});
+ assert.equal(calls,1,'subsequent preload hits in-memory verified cache');
+ assert.equal(third?.revision,doc.revision);
 });
 
 

@@ -254,6 +254,7 @@ test('skip is available throughout the ending, releases controls and ignores a l
    assert.deepEqual(r.suspended,[true,false]);assert.equal(r.camera.fov,.8);
    assert.equal(r.document.querySelector('.v03-ending-skip'),null);
    assert.equal(r.fight.inspect().fallDone,true);
+   if(r.fight.inspect().domain)assert.equal(r.fight.inspect().domain.mode,'idle','skipping fall resets Elena domain cleanly so mirror dome never lingers in cave');
   }finally{r.fight.reset();r.engine.dispose();}
  }
 });

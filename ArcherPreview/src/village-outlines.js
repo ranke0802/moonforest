@@ -147,7 +147,7 @@ export class VillageOutlines {
       if(this.sources.has(original)){for(const lod of original.getLODLevels())if(lod.mesh)this.sourceFor(lod.mesh,tinted);return;}
       this.sources.add(original);
       const observer=original.onBeforeDrawObservable.add(()=>{
-        if(!this.drawing&&!world.scene._isInIntermediateRendering())this.drawn.set(original,world.scene.getRenderId());
+        if(!this.drawing&&!world.scene._isInIntermediateRendering()&&!(this.isMonochromeSkipped()&&!this.tintedSources.has(original)))this.drawn.set(original,world.scene.getRenderId());
       });
       this.baseObservers.push({original,observer});
       for(const lod of original.getLODLevels())if(lod.mesh)this.sourceFor(lod.mesh,tinted);

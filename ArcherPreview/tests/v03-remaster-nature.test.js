@@ -25,7 +25,8 @@ function makeWorld(tCtx,{mapId='great-plains',cave=false,touchDevice=true}={}){
   const floorMaterial=new StandardMaterial('floor',scene);
   const terrain=createGreatPlainsTerrain();
   scene.fogStart=65;scene.fogEnd=120;scene.fogColor=new Color3(.6,.7,.75);
-  const world={scene,camera,sky,mountains,floorMaterial,terrain,mapId,cave,plains:mapId==='great-plains',forest:mapId==='monster-forest',gameplayV03:true,touchDevice,lighting:{direction:new Vector3(.3,.9,.25),shadowsActive:true},navigation:{free:()=>true}};
+  let motesVisible=true;
+  const world={scene,camera,sky,mountains,floorMaterial,terrain,mapId,cave,plains:mapId==='great-plains',forest:mapId==='monster-forest',gameplayV03:true,touchDevice,lighting:{direction:new Vector3(.3,.9,.25),shadowsActive:true},navigation:{free:()=>true},get motesVisible(){return motesVisible;},setMotesVisible(v){motesVisible=!!v;}};
   tCtx.after(()=>{scene.dispose();engine.dispose();});
   return {world,skyUniforms};
 }
@@ -39,6 +40,7 @@ test('0.3 background remaster separates 4-map palettes, keeps cave fog untouched
   remaster.apply();
   assert.equal(world.scene.metadata.v03Remaster.active,true);
   assert.equal(world.scene.metadata.v03Remaster.bgOutlines,false,'0.3 disables monochrome scenery outlines by default');
+  assert.equal(world.motesVisible,false,'0.3 disables 28 legacy per-frame CPU motes while GPU nature particles are enabled');
   assert.equal(skyUniforms.skyNight.x,0);
 
   // Switching to monster-forest keeps deeper moonlit canopy & fireflies
@@ -66,6 +68,8 @@ test('0.3 background remaster separates 4-map palettes, keeps cave fog untouched
   remaster.setEnabled(false);
   assert.equal(world.scene.metadata.v03Remaster.active,false);
   assert.equal(world.scene.metadata.v03Remaster.bgOutlines,true);
+  remaster.setNature(false);
+  assert.equal(world.motesVisible,true,'disabling 0.3 nature particles restores legacy outdoor motes');
   assert.equal(resolveRemasterPreset('great-plains','moonlit').particleMode,'firefly');
 });
 
@@ -133,6 +137,8 @@ test('0.3 meadow, weather, and V2 plains river honor draw/texture budgets and di
   const mInfo=meadow.inspect(),wInfo=weatherFx.inspect(),rInfo=river.inspect();
   assert.equal(mInfo.draws,2);assert.equal(mInfo.extraTextureBytes,0);assert.ok(mInfo.grassCount>=600,'meadow populates rich grass clusters around player');assert.ok(mInfo.flowerCount>=60,'meadow populates visible wildflowers');
   assert.doesNotMatch(meadow.grassMesh.material._shaderPath.vertexSource,/uHasSoilMask|roadFade/,'grass shader must not discard meadow via ground alpha');
+  assert.doesNotMatch(meadow.grassMesh.material._shaderPath.fragmentSource,/\bdiscard\s*;/,'opaque grass fragment shader must stay discard-free for hardware Early-Z');
+  assert.doesNotMatch(meadow.flowerMesh.material._shaderPath.fragmentSource,/\bdiscard\s*;/,'opaque flower fragment shader must stay discard-free for hardware Early-Z');
   assert.doesNotMatch(meadow.grassMesh.material._shaderPath.fragmentSource,/pow\([^)]*1\.0\/2\.2/,'grass must not double-gamma StandardMaterial sRGB ground color');
   assert.doesNotMatch(meadow.flowerMesh.material._shaderPath.fragmentSource,/pow\([^)]*1\.0\/2\.2/,'flowers must not double-gamma StandardMaterial sRGB ground color');
   assert.equal(wInfo.draws,2,'rain renders streaks + ground ripples');assert.equal(wInfo.extraTextureBytes,0);

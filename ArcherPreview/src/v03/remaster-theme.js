@@ -799,6 +799,9 @@ export function createV03Remaster({
       }
     }
 
+    // When 0.3 GPU nature motes are active, retire the 28 legacy unfrozen sphere motes
+    // to save 28 active-mesh evaluations, 28 world-matrix updates and 1 draw call per frame.
+    world.setMotesVisible?.(!cave&&!state.nature);
     meadow?.syncState?.(state);
     weatherFx?.syncState?.(state);
     updateChip();

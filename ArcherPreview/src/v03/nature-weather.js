@@ -253,6 +253,9 @@ export function createV03NatureWeather(world,{ios=false}={}){
   const rainBox=new Vector3(24,14,24);
   const colorA=new Color3(1.0,0.95,0.72),colorB=new Color3(0.84,1.0,0.76);
   let mode='none',enabled=false,rainAmount=0,disposed=false;
+  glowMat.setVector3('uBoxSize',glowBox);
+  rainMat.setVector3('uBoxSize',rainBox);
+  let glowStyleDirty=true,lastGlowIntensity=-1;
 
   function applyVisibility(){
     if(disposed)return;
@@ -280,6 +283,7 @@ export function createV03NatureWeather(world,{ios=false}={}){
       colorA.set(1.0,0.97,0.78);
       colorB.set(0.84,1.0,0.78);
     }
+    glowStyleDirty=true;
     applyVisibility();
   }
 
@@ -308,19 +312,25 @@ export function createV03NatureWeather(world,{ios=false}={}){
       glowMat.setFloat('uTime',seconds);
       glowMat.setVector3('uCenter',center);
       glowMat.setVector3('uEyePos',eye);
-      glowMat.setVector3('uBoxSize',glowBox);
-      glowMat.setFloat('uScale',isFirefly?0.105:0.058);
-      glowMat.setFloat('uSpeed',isFirefly?0.85:0.55);
-      glowMat.setColor3('uColorA',colorA);
-      glowMat.setColor3('uColorB',colorB);
-      glowMat.setFloat('uIntensity',(isFirefly?0.92:0.56)*fade);
+      const glowIntensity=(isFirefly?0.92:0.56)*fade;
+      if(glowStyleDirty){
+        glowStyleDirty=false;
+        glowMat.setFloat('uScale',isFirefly?0.105:0.058);
+        glowMat.setFloat('uSpeed',isFirefly?0.85:0.55);
+        glowMat.setColor3('uColorA',colorA);
+        glowMat.setColor3('uColorB',colorB);
+        glowMat.setFloat('uIntensity',glowIntensity);
+        lastGlowIntensity=glowIntensity;
+      }else if(Math.abs(glowIntensity-lastGlowIntensity)>0.005){
+        glowMat.setFloat('uIntensity',glowIntensity);
+        lastGlowIntensity=glowIntensity;
+      }
     }
     if(rainMesh.isEnabled()){
       const rainAmt=state?.rainIntensity??rainAmount??1;
       center.set(px,py+6.5,pz);
       rainMat.setFloat('uTime',seconds);
       rainMat.setVector3('uCenter',center);
-      rainMat.setVector3('uBoxSize',rainBox);
       rainMat.setFloat('uIntensity',rainAmt);
 
       center.set(px,world.terrain?.heightAt?.(px,pz)??py,pz);

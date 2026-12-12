@@ -111,6 +111,11 @@ void main(void){
   vec4 baseWorld=finalWorld*vec4(0.0,0.0,0.0,1.0);
   float distCenter=length(baseWorld.xz-uMeadowRange.xy);
   float scaleFade=1.0-smoothstep(uMeadowRange.z,uMeadowRange.w,distCenter);
+  if(scaleFade<0.05){
+    vUv=uv;vWorldPos=baseWorld.xyz;vGroundRgb=vec3(0.32,0.40,0.22);vFade=0.0;vTintSeed=grassMeta.z;
+    gl_Position=vec4(2.0,2.0,2.0,1.0);
+    return;
+  }
   vec3 gCol=vec3(0.32,0.40,0.22);
   if(uHasGroundMap>0.5){
     vec2 gUv=vec2((baseWorld.x+uTerrainBounds.x)*uTerrainBounds.y,(baseWorld.z+uTerrainBounds.x)*uTerrainBounds.y);
@@ -171,7 +176,8 @@ uniform vec2 uImageProc; // x=exposure^(1/2.2), y=contrast-1 (matches MovingSky 
 uniform float uHasGroundMap;
 uniform float uSatBoost;
 void main(void){
-  if(vFade<0.05)discard;
+  // Vertex shader clips scaleFade < 0.05 outside NDC so this opaque fragment shader stays
+  // discard-free and preserves hardware Early-Z / HSR on Apple TBDR & Qualcomm Adreno.
   // StandardMaterial's diffuseTexture is already in sRGB space (no double pow(1/2.2)!).
   vec3 groundCol=(uHasGroundMap>0.5?vGroundRgb:vec3(0.32,0.40,0.22))*uGroundTint;
   float gLuma=dot(groundCol,vec3(0.299,0.587,0.114));
@@ -222,6 +228,11 @@ void main(void){
   vec4 baseWorld=finalWorld*vec4(0.0,0.0,0.0,1.0);
   float distCenter=length(baseWorld.xz-uMeadowRange.xy);
   float scaleFade=1.0-smoothstep(uMeadowRange.z,uMeadowRange.w,distCenter);
+  if(scaleFade<0.06){
+    vUv=uv;vWorldPos=baseWorld.xyz;vGroundRgb=vec3(0.32,0.40,0.22);vPart=partMask;vColorIdx=flowerMeta.x;vFade=0.0;
+    gl_Position=vec4(2.0,2.0,2.0,1.0);
+    return;
+  }
   vec3 gCol=vec3(0.32,0.40,0.22);
   if(uHasGroundMap>0.5){
     vec2 gUv=vec2((baseWorld.x+uTerrainBounds.x)*uTerrainBounds.y,(baseWorld.z+uTerrainBounds.x)*uTerrainBounds.y);
@@ -262,7 +273,7 @@ uniform vec2 uFogRange;
 uniform vec2 uImageProc;
 uniform float uNightMode;
 void main(void){
-  if(vFade<0.06)discard;
+  // Vertex shader clips scaleFade < 0.06 so flowers stay discard-free (Early-Z safe).
   vec3 col;
   if(vPart<0.5){
     col=vGroundRgb*uGroundTint*mix(0.82,1.02,vUv.y);
@@ -429,12 +440,15 @@ export function createV03NatureMeadow(world,{ios=false}={}){
   const groundUvScale=new Vector2(1,0);
   const groundTint=new Color3(1.03,1.04,0.96),sunTint=new Color3(1,1,1),shadowTint=new Color3(0.65,0.82,0.92),tipTint=new Color3(1.10,1.15,0.90);
   const fogRange=new Vector2(65,120),imageProc=new Vector2(1.07,0.08);
-  const fallbackSun=new Vector3(0.4,0.9,0.3);
+  const fallbackSun=new Vector3(0.4,0.9,0.3),cachedSun=new Vector3(0.4,0.9,0.3);
+  const fallbackEye=Vector3.Zero();
   const fallbackFogColor=Color3.Black();
 
   let enabled=false,disposed=false,mapId=world.mapId??'village';
   let lastChunkX=1e9,lastChunkZ=1e9,hasGroundTexture=false,pendingChunks=false;
   let trailX=0,trailZ=0,trailInit=false,trailStrength=0;
+  const slowCache=new Float32Array(22);
+  let slowBound=false;
   const chunkCache=new Map();
   // Pre-sorted offsets (closest to player first) so progressive fill paints near grass immediately.
   const chunkOffsets=[];
@@ -659,46 +673,80 @@ export function createV03NatureMeadow(world,{ios=false}={}){
     rangeVec.set(px,pz,maxRange*0.66,maxRange);
 
     const windBoost=state?.weatherMode==='rain'?1.55:state?.weatherMode==='cloudy'?1.2:1.0;
-    const eye=world.camera?.globalPosition??world.camera?.position??Vector3.Zero();
-    const sun=world.lighting?.direction??fallbackSun;
-    const gTint=state?.groundTint??[1.03,1.04,0.96],sTint=state?.sunTint??[1,1,1],shTint=state?.shadowTint??[0.64,0.82,0.92],tTint=state?.grassTipTint??[1.08,1.14,0.88];
-    groundTint.set(gTint[0],gTint[1],gTint[2]);
-    sunTint.set(sTint[0],sTint[1],sTint[2]);
-    shadowTint.set(shTint[0],shTint[1],shTint[2]);
-    tipTint.set(tTint[0],tTint[1],tTint[2]);
-    fogRange.set(scene.fogStart??65,Math.max((scene.fogStart??65)+1,scene.fogEnd??120));
-    const exp=scene.imageProcessingConfiguration?.exposure??1.15;
-    const con=scene.imageProcessingConfiguration?.contrast??1.08;
-    imageProc.set(exp**(1/2.2),con-1);
-    const nightAmt=state?.skyNight??0;
+    const eye=world.camera?.globalPosition??world.camera?.position??fallbackEye;
 
     grassMat.setFloat('uTime',seconds);
-    grassMat.setFloat('uWindStrength',windBoost);
     grassMat.setVector4('uPlayerPos',playerVec);
     grassMat.setVector4('uTrailPos',trailVec);
     grassMat.setVector4('uMeadowRange',rangeVec);
     grassMat.setVector3('uEyePos',eye);
-    grassMat.setVector3('uSunDir',sun);
-    grassMat.setColor3('uGroundTint',groundTint);
-    grassMat.setColor3('uShadowTint',shadowTint);
-    grassMat.setColor3('uTipTint',tipTint);
-    grassMat.setColor3('uFogColor',scene.fogColor??fallbackFogColor);
-    grassMat.setVector2('uFogRange',fogRange);
-    grassMat.setVector2('uImageProc',imageProc);
-    grassMat.setFloat('uSatBoost',state?.satBoost??1.10);
 
     flowerMat.setFloat('uTime',seconds);
-    flowerMat.setFloat('uWindStrength',windBoost);
     flowerMat.setVector4('uPlayerPos',playerVec);
     flowerMat.setVector4('uTrailPos',trailVec);
     flowerMat.setVector4('uMeadowRange',rangeVec);
     flowerMat.setVector3('uEyePos',eye);
-    flowerMat.setColor3('uGroundTint',groundTint);
-    flowerMat.setColor3('uSunTint',sunTint);
-    flowerMat.setColor3('uFogColor',scene.fogColor??fallbackFogColor);
-    flowerMat.setVector2('uFogRange',fogRange);
-    flowerMat.setVector2('uImageProc',imageProc);
-    flowerMat.setFloat('uNightMode',nightAmt);
+
+    // Upload slow-changing atmosphere/palette uniforms only when values actually change (zero heap allocation).
+    const sun=world.lighting?.direction??fallbackSun;
+    const gTint=state?.groundTint??[1.03,1.04,0.96],sTint=state?.sunTint??[1,1,1],shTint=state?.shadowTint??[0.64,0.82,0.92],tTint=state?.grassTipTint??[1.08,1.14,0.88];
+    const fogStart=scene.fogStart??65,fogEnd=Math.max(fogStart+1,scene.fogEnd??120);
+    const fogCol=scene.fogColor??fallbackFogColor;
+    const exp=scene.imageProcessingConfiguration?.exposure??1.15;
+    const con=scene.imageProcessingConfiguration?.contrast??1.08;
+    const sat=state?.satBoost??1.10;
+    const nightAmt=state?.skyNight??0;
+    let slowChanged=!slowBound;
+    const sc=slowCache;
+    if(!slowChanged){
+      slowChanged=
+        Math.abs(sc[0]-windBoost)>1e-3||
+        Math.abs(sc[1]-gTint[0])>2e-3||Math.abs(sc[2]-gTint[1])>2e-3||Math.abs(sc[3]-gTint[2])>2e-3||
+        Math.abs(sc[4]-sTint[0])>2e-3||Math.abs(sc[5]-sTint[1])>2e-3||Math.abs(sc[6]-sTint[2])>2e-3||
+        Math.abs(sc[7]-shTint[0])>2e-3||Math.abs(sc[8]-shTint[1])>2e-3||Math.abs(sc[9]-shTint[2])>2e-3||
+        Math.abs(sc[10]-tTint[0])>2e-3||Math.abs(sc[11]-tTint[1])>2e-3||Math.abs(sc[12]-tTint[2])>2e-3||
+        Math.abs(sc[13]-fogCol.r)>2e-3||Math.abs(sc[14]-fogCol.g)>2e-3||Math.abs(sc[15]-fogCol.b)>2e-3||
+        Math.abs(sc[16]-fogStart)>0.05||Math.abs(sc[17]-fogEnd)>0.05||
+        Math.abs(sc[18]-exp)>1e-3||Math.abs(sc[19]-con)>1e-3||
+        Math.abs(sc[20]-sat)>2e-3||Math.abs(sc[21]-nightAmt)>2e-3||
+        Math.abs(sun.x-cachedSun.x)+Math.abs(sun.y-cachedSun.y)+Math.abs(sun.z-cachedSun.z)>1e-3;
+    }
+    if(slowChanged){
+      slowBound=true;
+      sc[0]=windBoost;
+      sc[1]=gTint[0];sc[2]=gTint[1];sc[3]=gTint[2];
+      sc[4]=sTint[0];sc[5]=sTint[1];sc[6]=sTint[2];
+      sc[7]=shTint[0];sc[8]=shTint[1];sc[9]=shTint[2];
+      sc[10]=tTint[0];sc[11]=tTint[1];sc[12]=tTint[2];
+      sc[13]=fogCol.r;sc[14]=fogCol.g;sc[15]=fogCol.b;
+      sc[16]=fogStart;sc[17]=fogEnd;
+      sc[18]=exp;sc[19]=con;sc[20]=sat;sc[21]=nightAmt;
+      cachedSun.copyFrom(sun);
+      groundTint.set(gTint[0],gTint[1],gTint[2]);
+      sunTint.set(sTint[0],sTint[1],sTint[2]);
+      shadowTint.set(shTint[0],shTint[1],shTint[2]);
+      tipTint.set(tTint[0],tTint[1],tTint[2]);
+      fogRange.set(fogStart,fogEnd);
+      imageProc.set(exp**(1/2.2),con-1);
+
+      grassMat.setFloat('uWindStrength',windBoost);
+      grassMat.setVector3('uSunDir',sun);
+      grassMat.setColor3('uGroundTint',groundTint);
+      grassMat.setColor3('uShadowTint',shadowTint);
+      grassMat.setColor3('uTipTint',tipTint);
+      grassMat.setColor3('uFogColor',fogCol);
+      grassMat.setVector2('uFogRange',fogRange);
+      grassMat.setVector2('uImageProc',imageProc);
+      grassMat.setFloat('uSatBoost',sat);
+
+      flowerMat.setFloat('uWindStrength',windBoost);
+      flowerMat.setColor3('uGroundTint',groundTint);
+      flowerMat.setColor3('uSunTint',sunTint);
+      flowerMat.setColor3('uFogColor',fogCol);
+      flowerMat.setVector2('uFogRange',fogRange);
+      flowerMat.setVector2('uImageProc',imageProc);
+      flowerMat.setFloat('uNightMode',nightAmt);
+    }
   }
 
   bindGroundTexture();

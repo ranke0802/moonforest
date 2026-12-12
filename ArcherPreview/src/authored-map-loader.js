@@ -16,23 +16,73 @@ export function authoredMapReference(mapId,storage,registry=index){
  return {kind:'project-file',...entry};
 }
 
+const verifiedDocuments=new Map();
+const inFlightDocuments=new Map();
+let moduleBundlePromise=null;
+
+function loadAuthoredModules(){
+ return moduleBundlePromise??=Promise.all([import('./asset-catalog.js'),import('./authored-placement-runtime.js'),import('./map-load-lifetime.js'),import('./placement-document.js')]).catch(error=>{moduleBundlePromise=null;throw error;});
+}
+
+async function fetchVerifiedAuthoredDocument(url,expectedSha256,signal){
+ const readOnce=async cacheMode=>{
+  const response=await fetch(url,{cache:cacheMode,signal});
+  if(!response.ok)throw new Error('배치 파일 HTTP '+response.status);
+  const bytes=await response.arrayBuffer();
+  if(bytes.byteLength>512*1024)throw new Error('배치 파일이 512 KiB를 초과했습니다.');
+  const digest=await crypto.subtle.digest('SHA-256',bytes);
+  const sha256=Array.from(new Uint8Array(digest),value=>value.toString(16).padStart(2,'0')).join('');
+  return {bytes,sha256};
+ };
+ // URL carries immutable ?v=<sha256>; use browser HTTP cache first and revalidate once on mismatch.
+ let attempt=await readOnce('default');
+ if(attempt.sha256!==expectedSha256)attempt=await readOnce('no-cache');
+ if(attempt.sha256!==expectedSha256)throw new Error('배치 파일 해시가 등록 내용과 다릅니다.');
+ return JSON.parse(new TextDecoder().decode(attempt.bytes));
+}
+
+// 0.3 startup/travel helper: overlaps dynamic module imports + content-addressed JSON fetch
+// with loadVillage() so loadAuthoredMap() hits RAM immediately once terrain/scenery finish.
+export function preloadAuthoredMap(mapId,{storage,registry=index,baseUrl=globalThis.location?.href}={}){
+ const reference=authoredMapReference(mapId,storage,registry);
+ if(!reference)return Promise.resolve(null);
+ void loadAuthoredModules().catch(()=>{});
+ if(reference.document||!baseUrl)return Promise.resolve(null);
+ const url=new URL(reference.path,new URL('./',baseUrl));url.searchParams.set('v',reference.sha256);
+ const key=`${url.href}|${reference.sha256}`;
+ if(verifiedDocuments.has(key))return Promise.resolve(verifiedDocuments.get(key));
+ if(inFlightDocuments.has(key))return inFlightDocuments.get(key);
+ const task=fetchVerifiedAuthoredDocument(url,reference.sha256,undefined).then(doc=>{
+  if(verifiedDocuments.size>=16)verifiedDocuments.delete(verifiedDocuments.keys().next().value);
+  verifiedDocuments.set(key,doc);
+  return doc;
+ }).catch(()=>null).finally(()=>{if(inFlightDocuments.get(key)===task)inFlightDocuments.delete(key);});
+ inFlightDocuments.set(key,task);
+ return task;
+}
+
 export async function loadAuthoredMap(world,{storage,registry=index,onCommit=()=>{},baseUrl=globalThis.location?.href,runtimeOptions={}}={}){
  const reference=authoredMapReference(world.mapId,storage,registry);if(!reference)return null;
  const mapId=world.mapId,scene=world.scene,generation=world.toolGeneration;
- const [{ASSET_CATALOG},{AuthoredPlacementRuntime},{MapLoadLifetime},{validatePlacementDocument,createBasePlacementManifest}]=await Promise.all([import('./asset-catalog.js'),import('./authored-placement-runtime.js'),import('./map-load-lifetime.js'),import('./placement-document.js')]);
+ const [{ASSET_CATALOG},{AuthoredPlacementRuntime},{MapLoadLifetime},{validatePlacementDocument,createBasePlacementManifest}]=await loadAuthoredModules();
  if(world.mapId!==mapId||world.scene!==scene||scene.isDisposed||world.toolGeneration!==generation)throw Object.assign(new Error('배치 로딩 중 지역이 변경되었습니다.'),{name:'AbortError'});
  let document=reference.document;
  if(!document){
   const url=new URL(reference.path,new URL('./',baseUrl));url.searchParams.set('v',reference.sha256);
-  const lifetime=new MapLoadLifetime({stage:'authored-map'});world.authoredDataLifetime=lifetime;
-  const observer=scene.onDisposeObservable.addOnce(()=>lifetime.abort());
-  try{
-   const response=await lifetime.run(()=>fetch(url,{cache:'no-cache',signal:lifetime.signal}));if(!response.ok)throw new Error('배치 파일 HTTP '+response.status);
-   const bytes=await lifetime.run(()=>response.arrayBuffer());if(bytes.byteLength>512*1024)throw new Error('배치 파일이 512 KiB를 초과했습니다.');
-   const digest=await lifetime.run(()=>crypto.subtle.digest('SHA-256',bytes)),sha256=Array.from(new Uint8Array(digest),value=>value.toString(16).padStart(2,'0')).join('');
-   if(sha256!==reference.sha256)throw new Error('배치 파일 해시가 등록 내용과 다릅니다.');
-   document=JSON.parse(new TextDecoder().decode(bytes));
-  }finally{lifetime.close();scene.onDisposeObservable.remove(observer);if(world.authoredDataLifetime===lifetime)world.authoredDataLifetime=null;}
+  const key=`${url.href}|${reference.sha256}`;
+  if(verifiedDocuments.has(key)){
+   document=structuredClone(verifiedDocuments.get(key));
+  }else{
+   const lifetime=new MapLoadLifetime({stage:'authored-map'});world.authoredDataLifetime=lifetime;
+   const observer=scene.onDisposeObservable.addOnce(()=>lifetime.abort());
+   try{
+    const preloaded=inFlightDocuments.has(key)?await lifetime.run(()=>inFlightDocuments.get(key)):null;
+    const verified=preloaded??await lifetime.run(()=>fetchVerifiedAuthoredDocument(url,reference.sha256,lifetime.signal));
+    if(verifiedDocuments.size>=16)verifiedDocuments.delete(verifiedDocuments.keys().next().value);
+    verifiedDocuments.set(key,verified);
+    document=structuredClone(verified);
+   }finally{lifetime.close();scene.onDisposeObservable.remove(observer);if(world.authoredDataLifetime===lifetime)world.authoredDataLifetime=null;}
+  }
  }
  if(world.mapId!==mapId||world.toolGeneration!==generation)throw Object.assign(new Error('배치 로딩 중 지역이 변경되었습니다.'),{name:'AbortError'});
  if(reference.kind==='project-file'&&(document.revision!==reference.revision||document.baseRevision!==reference.baseRevision))throw new Error('배치 파일 revision/baseRevision이 레지스트리와 다릅니다.');

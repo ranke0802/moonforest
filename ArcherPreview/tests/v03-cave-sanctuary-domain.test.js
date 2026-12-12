@@ -218,4 +218,35 @@ test('all assembled WebGL2 GLSL shaders for 0.2 and 0.3 witch-cave and Elena dom
       engine.dispose();
     }
   }
+
+  // Also verify all 0.3 meadow and weather shaders assemble cleanly with zero undefined prototypes or #include leaks
+  const { createV03NatureMeadow } = await import('../src/v03/nature-meadow.js');
+  const { createV03NatureWeather } = await import('../src/v03/nature-weather.js');
+  const outdoorEngine = new NullEngine();
+  outdoorEngine._webGLVersion = 2;
+  outdoorEngine._getShaderProcessor = () => new WebGL2ShaderProcessor();
+  outdoorEngine.getCaps().instancedArrays = true;
+  outdoorEngine.createCanvas = (w, h) => ({ width: w, height: h, getContext: () => ({ fillRect() {}, strokeRect() {}, fillText() {} }) });
+  const outdoorWorld = createWorld(outdoorEngine, { village: true, plains: true, touchDevice: true, gameplayV03: true });
+  try {
+    const oPass = cameraRenderPass(outdoorWorld.scene);
+    const meadow = createV03NatureMeadow(outdoorWorld, { ios: true });
+    const weather = createV03NatureWeather(outdoorWorld, { ios: true });
+    for (const m of [meadow.grassMesh, meadow.flowerMesh, weather.glowMesh, weather.rainMesh, weather.rippleMesh]) {
+      m.setEnabled(true);
+      if (m.thinInstanceCount === 0) m.thinInstanceCount = 1;
+      await prepareMapMaterials([m], { instances: true });
+      const eff = m.subMeshes[0]._getDrawWrapper(oPass, false)?.effect ?? m.material.getEffect();
+      assertValidGlsl(`v03:${m.name}`, eff?.vertexSourceCode, eff?.fragmentSourceCode);
+    }
+    // Verify discard-free Early-Z on assembled grass & flower fragment shaders
+    const gEff = meadow.grassMesh.subMeshes[0]._getDrawWrapper(oPass, false)?.effect ?? meadow.grassMesh.material.getEffect();
+    const fEff = meadow.flowerMesh.subMeshes[0]._getDrawWrapper(oPass, false)?.effect ?? meadow.flowerMesh.material.getEffect();
+    assert.doesNotMatch(gEff.fragmentSourceCode, /\bdiscard\s*;/, 'assembled grass FS must stay discard-free');
+    assert.doesNotMatch(fEff.fragmentSourceCode, /\bdiscard\s*;/, 'assembled flower FS must stay discard-free');
+    meadow.dispose();
+    weather.dispose();
+  } finally {
+    outdoorEngine.dispose();
+  }
 });
