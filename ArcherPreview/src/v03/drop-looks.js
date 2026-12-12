@@ -166,8 +166,9 @@ export function createDropLooks(scene,{gear=null}={}){
     holder.metadata={...piece.metadata};
     // Warm the equipment-palette shader off-screen before exposing the drop so first loot drops
     // never stall mid-combat draw submission (S23 12-12: 62-181 ms per first drop piece).
-    if(scene.getEngine?.()){
-     const job=createBossPreparation({label:'drop-piece',scene,frame:()=>Promise.resolve(),isCurrent:()=>ticket===generation&&!scene.isDisposed});
+    const texturesReady=(piece.material.getActiveTextures?.()??[]).every(t=>t?.isReady?.()!==false);
+    if(scene.getEngine?.()&&scene.activeCamera&&texturesReady){
+     const job=createBossPreparation({label:'drop-piece',scene,timeoutMs:1500,frame:()=>Promise.resolve(),isCurrent:()=>ticket===generation&&!scene.isDisposed});
      const origSleep=job.sleep.bind(job);let firstSleep=true;
      job.sleep=ms=>origSleep(firstSleep?(firstSleep=false,0):ms);
      try{await prepareModelShaders({meshes:[holder]},{preparation:job,includeInstanceVariants:false,keepPrograms:true});}catch{/* optional warmup */}
