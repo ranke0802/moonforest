@@ -120,6 +120,8 @@ export default {
   'settings.timeOfDay':'时段','settings.timeAuto':'自动（昼夜交替）','settings.timeMorning':'晴朗清晨','settings.timeSunset':'金色黄昏','settings.timeMoonlit':'蓝色月夜',
   'settings.remaster':'背景重制与自然表现','settings.remasterOn':'开启（默认）','settings.remasterOff':'关闭（旧版0.3）',
   'settings.bgOutlines':'背景黑色描边','settings.bgOutlinesOff':'关闭（默认·更流畅）','settings.bgOutlinesOn':'开启',
+  'settings.thermal':'发热控制','settings.thermalAuto':'自动温控（默认）','settings.thermalCool':'低发热模式（30 FPS·长续航）',
+  'settings.thermalMax':'最高性能（不限速）','settings.thermalNote':'对话、菜单和待机时自动降低功耗，并在机身升温前平滑调节分辨率与帧率。',
  'waves.start':'第{n}波 来袭！','waves.cleared':'第{n}波 突破！','waves.allCleared':'{n}波全部挡下！','waves.lost':'被逼退出栅栏 · 再次交谈可从这一波重来','waves.cancelled':'已离开村子 · 防守中止','waves.unavailable':'现在无法开始防守','waves.objective.fight':'第{n}/{total}波 · 剩余魔物 {left}','waves.objective.idle':'第{n}/{total}波 · 与{who}交谈','waves.objective.report':'{total}/{total}波已突破 · 告诉{who}',
   // 1127-combat: dodge counter, heavy finish, level growth.
   'combat.counter':'反击！','combat.heavyFinish':'重击收尾！经验 +50%','levelup.growth':'最大生命 +{hp} · 攻击力 +{attack}','levelup.hp':'最大生命 +{n}','levelup.attack':'攻击力 +{n}',

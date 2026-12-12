@@ -129,6 +129,8 @@ export default {
   'settings.timeOfDay':'Thời gian trong ngày','settings.timeAuto':'Tự động (ngày đêm)','settings.timeMorning':'Sáng trong xanh','settings.timeSunset':'Hoàng hôn vàng','settings.timeMoonlit':'Trăng xanh ban đêm',
   'settings.remaster':'Làm mới nền & thiên nhiên','settings.remasterOn':'Bật (mặc định)','settings.remasterOff':'Tắt (0.3 cũ)',
   'settings.bgOutlines':'Viền đen cảnh nền','settings.bgOutlinesOff':'Tắt (mặc định · mượt hơn)','settings.bgOutlinesOn':'Bật',
+  'settings.thermal':'Kiểm soát nhiệt','settings.thermalAuto':'Tự động giảm nhiệt (mặc định)','settings.thermalCool':'Chế độ mát máy (30 FPS)',
+  'settings.thermalMax':'Hiệu năng tối đa (không giới hạn)','settings.thermalNote':'Tự giảm tải khi hội thoại, mở menu hoặc đứng yên, và điều chỉnh mượt trước khi máy nóng.',
  'waves.start':'Đợt {n}: ma vật tấn công!','waves.cleared':'Vượt qua đợt {n}!','waves.allCleared':'Đã chặn đủ {n} đợt!','waves.lost':'Bị đẩy lùi khỏi hàng rào · Nói chuyện lại để thử lại đợt này','waves.cancelled':'Đã rời làng · Dừng phòng thủ','waves.unavailable':'Chưa thể bắt đầu phòng thủ lúc này','waves.objective.fight':'Đợt {n}/{total} · Còn {left} ma vật','waves.objective.idle':'Đợt {n}/{total} · Nói chuyện với {who}','waves.objective.report':'Vượt {total}/{total} đợt · Báo cho {who}',
   // 1127-combat: dodge counter, heavy finish, level growth.
   'combat.counter':'Phản đòn!','combat.heavyFinish':'Kết liễu bằng đòn mạnh! +50% EXP','levelup.growth':'Máu tối đa +{hp} · Tấn công +{attack}','levelup.hp':'Máu tối đa +{n}','levelup.attack':'Tấn công +{n}',

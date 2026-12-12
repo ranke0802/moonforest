@@ -465,6 +465,7 @@ export function createV03NatureMeadow(world,{ios=false}={}){
 
   let enabled=false,disposed=false,mapId=world.mapId??'village';
   let lastChunkX=1e9,lastChunkZ=1e9,lastFwdX=0,lastFwdZ=1,hasGroundTexture=false,pendingChunks=false;
+  let rawGrassCount=0,rawFlowerCount=0,densityScale=1;
   let trailX=0,trailZ=0,trailInit=false,trailStrength=0;
   const slowCache=new Float32Array(22);
   let slowBound=false;
@@ -694,12 +695,23 @@ export function createV03NatureMeadow(world,{ios=false}={}){
       }
     }
     pendingChunks=incomplete;
-    grassMesh.thinInstanceCount=gCount;
+    rawGrassCount=gCount;
+    rawFlowerCount=fCount;
+    grassMesh.thinInstanceCount=Math.round(rawGrassCount*densityScale);
     grassMesh.thinInstanceBufferUpdated('matrix');
     grassMesh.thinInstanceBufferUpdated('grassMeta');
-    flowerMesh.thinInstanceCount=fCount;
+    flowerMesh.thinInstanceCount=Math.round(rawFlowerCount*densityScale);
     flowerMesh.thinInstanceBufferUpdated('matrix');
     flowerMesh.thinInstanceBufferUpdated('flowerMeta');
+  }
+
+  function setDensityScale(scale){
+    if(disposed)return;
+    const next=Number.isFinite(scale)?Math.max(0.45,Math.min(1,scale)):1;
+    if(Math.abs(next-densityScale)<0.01)return;
+    densityScale=next;
+    grassMesh.thinInstanceCount=Math.round(rawGrassCount*densityScale);
+    flowerMesh.thinInstanceCount=Math.round(rawFlowerCount*densityScale);
   }
 
   function syncState(state){
@@ -716,6 +728,7 @@ export function createV03NatureMeadow(world,{ios=false}={}){
     lastChunkX=1e9;lastChunkZ=1e9;pendingChunks=false;
     hasGroundTexture=false;
     trailInit=false;trailStrength=0;
+    rawGrassCount=0;rawFlowerCount=0;
     grassMesh.thinInstanceCount=0;
     flowerMesh.thinInstanceCount=0;
     setVisible(enabled&&!world.cave);
@@ -841,6 +854,7 @@ export function createV03NatureMeadow(world,{ios=false}={}){
     flowerMesh,
     bindGroundTexture,
     syncState,
+    setDensityScale,
     onMapChanged,
     update,
     inspect:()=>({

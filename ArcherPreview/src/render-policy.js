@@ -35,10 +35,14 @@ export class RenderActivity {
     if (tier === 'software' || tier === 'integrated-low' || tier === 'integrated-mid') this.targetFps = 60;
     return this.targetFps;
   }
-  limit({ busy = false } = {}) {
+  limit({ busy = false, thermalRest = false, overlayOpen = false, restFps = 30, activeCap = null, idleMs = 3000 } = {}) {
     if (busy) this.wake();
     // Explicit user choice is independent of device and resolution quality.
     // Real frame time still drives simulation; this is a cap, not a time scale.
-    return this.targetFps;
+    const base = activeCap > 0 ? Math.min(this.targetFps, activeCap) : this.targetFps;
+    if (!this.touchDevice || !thermalRest || !(restFps > 0) || base <= restFps) return base;
+    if (overlayOpen && !busy) return Math.min(base, restFps);
+    if (!busy && this.now() - this.lastActive >= idleMs) return Math.min(base, restFps);
+    return base;
   }
 }

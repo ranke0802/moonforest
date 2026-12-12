@@ -40,6 +40,7 @@ import {createAttackTelegraph} from './attack-telegraph-fx.js';
 import {setupAccessibility,disposeAccessibility,mountAccessibilitySettings} from './accessibility.js';
 import {mountPlayerTextureSettings} from './player-texture-choice.js';
 import {mountRemasterSettings} from './remaster-theme.js';
+import {mountThermalSettings} from './thermal-guard.js';
 import {simplifyPlainsDistance} from './plains-distance-choice.js';
 import {createHudBlurDiagnostic} from './hud-blur-diagnostic.js';
 import {createVitalityHud} from './vitality-hud.js';
@@ -792,6 +793,7 @@ export function setupV03(api){
   mountAudioSettings({doc,host,t});mountBgmSettings({doc,host,t});mountSpeechSettings({doc,host,t});
   mountPlayerTextureSettings({doc,host,t,storage:prefs});
   if(api.world?.v03Remaster)mountRemasterSettings({doc,host,remaster:api.world.v03Remaster,t});
+  if(api.thermalGuard)mountThermalSettings({doc,host,guard:api.thermalGuard,t});
   mountCameraTurnSettings({doc,host,t});mountAttackTrailSettings({doc,host,t});
   hudBlur.mount({host:dialog.querySelector('#frame-diagnostics-options'),t});
   loadTrace.mount({host:dialog.querySelector('#frame-diagnostics-options'),t,context:()=>api.loadTraceContext?.()??null,onRunBench:()=>{dialog.close?.();api.wake?.();return startBench('orbit');}});

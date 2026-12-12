@@ -121,6 +121,8 @@ export default {
   'settings.timeOfDay':'時間帯','settings.timeAuto':'自動（時間経過）','settings.timeMorning':'晴れた朝','settings.timeSunset':'黄金の夕暮れ','settings.timeMoonlit':'青い月夜',
   'settings.remaster':'背景リマスター・自然演出','settings.remasterOn':'オン（標準）','settings.remasterOff':'オフ（旧0.3）',
   'settings.bgOutlines':'背景の黒い輪郭線','settings.bgOutlinesOff':'オフ（標準・高速）','settings.bgOutlinesOn':'オン',
+  'settings.thermal':'発熱管理','settings.thermalAuto':'自動発熱抑制（標準）','settings.thermalCool':'低発熱モード（30 FPS・長時間）',
+  'settings.thermalMax':'最大パフォーマンス（制限なし）','settings.thermalNote':'会話・メニュー・待機時は自動で負荷を下げ、発熱前に解像度とフレームを滑らかに調整します。',
  'waves.start':'第{n}段階 襲撃！','waves.cleared':'第{n}段階 突破！','waves.allCleared':'全{n}段階を守り抜いた！','waves.lost':'柵から押し戻された · もう一度話しかけると同じ段階から','waves.cancelled':'村を離れたため防衛を中断した','waves.unavailable':'今は防衛を始められません','waves.objective.fight':'{n}/{total}段階 · 残りの魔物 {left}','waves.objective.idle':'{n}/{total}段階 · {who}に話しかける','waves.objective.report':'{total}/{total}段階突破 · {who}に知らせる',
   // 1127-combat: dodge counter, heavy finish, level growth.
   'combat.counter':'カウンター！','combat.heavyFinish':'強攻撃でとどめ！ 経験値+50%','levelup.growth':'最大HP +{hp} · 攻撃力 +{attack}','levelup.hp':'最大HP +{n}','levelup.attack':'攻撃力 +{n}',

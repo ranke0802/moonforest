@@ -1,0 +1,281 @@
+// MoonForest 0.3 — Mobile Thermal Guard & Power Management (모바일 발열 억제 엔진)
+// 0.3-only module: zero impact on 0.2 or desktop defaults.
+// Combines:
+//   1. Minute-0 GPU/CPU efficiency on mobile (1.65 DPR cap in 'auto', idle/dialogue/menu 30 FPS rest,
+//      mobile detailCull floor, static-idle shadow throttling)
+//   2. Proactive 3-stage thermal step-down (Stage 0 cool -> Stage 1 warm -> Stage 2 hot) watching
+//      real frame workMs, AdaptivePerformance level, and PressureObserver cpuPressure, with hysteresis
+//      cool-down recovery so phones never lock into a 35 FPS thermal death spiral
+//   3. One-tap user mode selector in Display Settings:
+//      - 'auto' (자동 발열 관리 · 기본 on mobile): 60 FPS cool -> warm GPU trim -> hot 30 FPS cool-down
+//      - 'cool' (저발열 모드): steady 30 FPS VSync lock + 1.35 DPR cap + trimmed meadow/shadows for cool marathon play
+//      - 'max'  (최대 성능 · 기본 on PC): disables automatic thermal downscaling
+export const THERMAL_MODE_KEY = 'moonforest-v03-thermal-v1';
+export const THERMAL_MODES = Object.freeze(['auto', 'cool', 'max']);
+
+export const THERMAL_PROFILES = Object.freeze({
+  // Stage 0 (auto cool): crisp 60 FPS active play, 30 FPS rest during dialogue/menus/idle,
+  // 1.65 DPR cap trims wasted >1.65 HiDPI overdraw (~32% less GPU fill vs 2.0 DPR on S23).
+  auto0: Object.freeze({
+    stage: 0, label: 'cool', activeFpsCap: 60, idleFpsCap: 30, idleRest: true,
+    renderScaleMul: 1.0, maxTouchPixelRatio: 1.65,
+    meadowScale: 1.0, detailCullCap: 58, shadowRefresh: null, actorShadowRange: null, skipPollen: false,
+  }),
+  // Stage 1 (auto warm): proactive GPU wattage trim BEFORE chassis heats up; keeps full 60 FPS!
+  auto1: Object.freeze({
+    stage: 1, label: 'warm', activeFpsCap: 60, idleFpsCap: 30, idleRest: true,
+    renderScaleMul: 0.88, maxTouchPixelRatio: 1.48,
+    meadowScale: 0.70, detailCullCap: 44, shadowRefresh: 2, actorShadowRange: 22, skipPollen: true,
+  }),
+  // Stage 2 (auto hot): breaks sustained thermal throttling with clean 2:1 VSync 30 FPS + -58% pixels.
+  auto2: Object.freeze({
+    stage: 2, label: 'hot', activeFpsCap: 30, idleFpsCap: 24, idleRest: true,
+    renderScaleMul: 0.78, maxTouchPixelRatio: 1.30,
+    meadowScale: 0.52, detailCullCap: 34, shadowRefresh: 2, actorShadowRange: 16, skipPollen: true,
+  }),
+  // Explicit low-heat marathon mode: cuts SoC wattage by >50% from second 0.
+  cool: Object.freeze({
+    stage: 2, label: 'cool-lock', activeFpsCap: 30, idleFpsCap: 24, idleRest: true,
+    renderScaleMul: 0.82, maxTouchPixelRatio: 1.35,
+    meadowScale: 0.60, detailCullCap: 38, shadowRefresh: 2, actorShadowRange: 18, skipPollen: true,
+  }),
+  // Uncapped max-performance mode (desktop default / user opt-out on mobile).
+  max: Object.freeze({
+    stage: 0, label: 'max', activeFpsCap: null, idleFpsCap: null, idleRest: false,
+    renderScaleMul: 1.0, maxTouchPixelRatio: Infinity,
+    meadowScale: 1.0, detailCullCap: 0, shadowRefresh: null, actorShadowRange: null, skipPollen: false,
+  }),
+});
+
+export function defaultThermalMode(touchDevice = false) {
+  return touchDevice ? 'auto' : 'max';
+}
+
+export function normalizeThermalMode(value, touchDevice = false) {
+  return THERMAL_MODES.includes(value) ? value : defaultThermalMode(touchDevice);
+}
+
+export function readThermalMode(storage, touchDevice = false) {
+  try {
+    return normalizeThermalMode(storage?.getItem?.(THERMAL_MODE_KEY), touchDevice);
+  } catch {
+    return defaultThermalMode(touchDevice);
+  }
+}
+
+export function writeThermalMode(storage, mode, touchDevice = false) {
+  const clean = normalizeThermalMode(mode, touchDevice);
+  try { storage?.setItem?.(THERMAL_MODE_KEY, clean); } catch { /* storage optional */ }
+  return clean;
+}
+
+const WINDOW_MS = 2000;
+const WARM_HOLD_MS = 10000;
+const HOT_HOLD_MS = 12000;
+const COOLDOWN_MS = 26000;
+const MAX_HISTORY = 16;
+
+export function createThermalGuard({
+  touchDevice = false,
+  storage = null,
+  now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()),
+  getCpuPressure = null,
+  onChange = () => {},
+} = {}) {
+  let mode = readThermalMode(storage, touchDevice);
+  let stage = 0; // 0 = cool, 1 = warm, 2 = hot (used when mode === 'auto')
+  let workSum = 0, workCount = 0, windowElapsed = 0;
+  let warmMs = 0, hotMs = 0, coolMs = 0;
+  let lastAvgWorkMs = 0, lastPressure = null, changes = 0;
+  const history = [];
+  const listeners = new Set();
+
+  function activeProfile() {
+    if (!touchDevice || mode === 'max') return THERMAL_PROFILES.max;
+    if (mode === 'cool') return THERMAL_PROFILES.cool;
+    return stage >= 2 ? THERMAL_PROFILES.auto2 : stage === 1 ? THERMAL_PROFILES.auto1 : THERMAL_PROFILES.auto0;
+  }
+
+  function emit(reason) {
+    const profile = activeProfile();
+    for (const fn of listeners) { try { fn(profile, mode, reason); } catch { /* isolate */ } }
+    onChange(profile, mode, reason);
+  }
+
+  function resetWindow() {
+    workSum = 0; workCount = 0; windowElapsed = 0;
+  }
+
+  function setStage(next, reason, avgWorkMs) {
+    if (next === stage) return false;
+    const from = stage;
+    stage = next;
+    warmMs = 0; hotMs = 0; coolMs = 0;
+    changes++;
+    history.push({ atMs: Math.round(now()), from, to: next, reason, avgWorkMs: Math.round(avgWorkMs * 10) / 10 });
+    if (history.length > MAX_HISTORY) history.shift();
+    emit(reason);
+    return true;
+  }
+
+  function setMode(next) {
+    const clean = writeThermalMode(storage, next, touchDevice);
+    if (clean === mode) return activeProfile();
+    mode = clean;
+    if (mode !== 'auto') { stage = 0; warmMs = 0; hotMs = 0; coolMs = 0; resetWindow(); }
+    changes++;
+    emit('mode-change');
+    return activeProfile();
+  }
+
+  // Feed per-frame timing & hardware hints. Zero allocations on hot path; evaluates every 2s window.
+  function sample(intervalMs, { active = true, workMs = null, adaptiveLevel = 0, cpuPressure = null, domainActive = false } = {}) {
+    if (!touchDevice || mode !== 'auto') return null;
+    if (!active || !(intervalMs > 0) || intervalMs > 250 || domainActive) {
+      resetWindow();
+      return null;
+    }
+    windowElapsed += intervalMs;
+    if (Number.isFinite(workMs) && workMs >= 0) {
+      workSum += workMs;
+      workCount++;
+    }
+    if (cpuPressure) lastPressure = cpuPressure;
+    if (windowElapsed < WINDOW_MS) return null;
+    if (!cpuPressure && typeof getCpuPressure === 'function') {
+      const p = getCpuPressure();
+      if (p) lastPressure = p;
+    }
+
+    const avgWork = workCount > 0 ? workSum / workCount : 0;
+    const dtMs = windowElapsed;
+    lastAvgWorkMs = avgWork;
+    resetWindow();
+
+    const pressureHot = lastPressure === 'serious' || lastPressure === 'critical';
+    const pressureWarm = lastPressure === 'fair';
+
+    if (stage === 0) {
+      const isWarm = avgWork >= 11.5 || adaptiveLevel >= 2 || pressureWarm || pressureHot;
+      if (isWarm) {
+        warmMs += pressureHot ? dtMs * 2 : dtMs;
+        if (warmMs >= WARM_HOLD_MS) {
+          setStage(1, pressureHot ? 'cpu-pressure' : adaptiveLevel >= 2 ? 'adaptive-level' : 'sustained-work', avgWork);
+          return activeProfile();
+        }
+      } else {
+        warmMs = Math.max(0, warmMs - dtMs * 0.5);
+      }
+      return null;
+    }
+
+    if (stage === 1) {
+      const isHot = avgWork >= 15.2 || adaptiveLevel >= 4 || pressureHot;
+      const isCool = avgWork > 0 && avgWork < 9.2 && adaptiveLevel <= 1 && !pressureWarm && !pressureHot;
+      if (isHot) {
+        coolMs = 0;
+        hotMs += pressureHot ? dtMs * 2 : dtMs;
+        if (hotMs >= HOT_HOLD_MS) {
+          setStage(2, pressureHot ? 'cpu-pressure-hot' : adaptiveLevel >= 4 ? 'adaptive-hot' : 'sustained-hot', avgWork);
+          return activeProfile();
+        }
+      } else if (isCool) {
+        hotMs = 0;
+        coolMs += dtMs;
+        if (coolMs >= COOLDOWN_MS) {
+          setStage(0, 'cooled', avgWork);
+          return activeProfile();
+        }
+      } else {
+        hotMs = Math.max(0, hotMs - dtMs * 0.5);
+        coolMs = Math.max(0, coolMs - dtMs * 0.5);
+      }
+      return null;
+    }
+
+    // stage === 2 (hot 30 FPS cool-down): stay cool until work drops comfortably below 10.5 ms
+    const canRecover = avgWork > 0 && avgWork < 10.5 && adaptiveLevel <= 2 && !pressureHot;
+    if (canRecover) {
+      coolMs += dtMs;
+      if (coolMs >= COOLDOWN_MS) {
+        setStage(1, 'cooled-from-hot', avgWork);
+        return activeProfile();
+      }
+    } else {
+      coolMs = Math.max(0, coolMs - dtMs * 0.5);
+    }
+    return null;
+  }
+
+  return {
+    get mode() { return mode; },
+    get stage() { return stage; },
+    get profile() { return activeProfile(); },
+    setMode,
+    sample,
+    subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+    inspect() {
+      const p = activeProfile();
+      return {
+        touchDevice,
+        mode,
+        stage: p.stage,
+        label: p.label,
+        activeFpsCap: p.activeFpsCap,
+        idleFpsCap: p.idleFpsCap,
+        renderScaleMul: p.renderScaleMul,
+        maxTouchPixelRatio: Number.isFinite(p.maxTouchPixelRatio) ? p.maxTouchPixelRatio : null,
+        meadowScale: p.meadowScale,
+        detailCullCap: p.detailCullCap,
+        shadowRefresh: p.shadowRefresh,
+        lastAvgWorkMs: Math.round(lastAvgWorkMs * 10) / 10,
+        lastPressure,
+        changes,
+        history: history.map(e => ({ ...e })),
+      };
+    },
+  };
+}
+
+export function mountThermalSettings({ doc, host, guard, t = key => key }) {
+  if (!doc || !host || !guard || host.querySelector('.v03-thermal-row')) return null;
+  const display = host.querySelector('.settings-display-options') ?? host;
+  const row = doc.createElement('label');
+  row.className = 'v03-thermal-row mf-a11y-row';
+  const label = doc.createElement('span');
+  label.textContent = t('settings.thermal');
+  const select = doc.createElement('select');
+  select.id = 'v03-thermal-select';
+  select.className = 'quality-select';
+  const opts = [
+    ['auto', 'settings.thermalAuto'],
+    ['cool', 'settings.thermalCool'],
+    ['max', 'settings.thermalMax'],
+  ];
+  for (const [val, key] of opts) {
+    const o = doc.createElement('option');
+    o.value = val;
+    o.textContent = t(key);
+    select.append(o);
+  }
+  const note = doc.createElement('small');
+  note.className = 'mf-a11y-note';
+  note.textContent = t('settings.thermalNote');
+  row.append(label, select);
+
+  const sync = () => { select.value = guard.mode; };
+  const onSelect = () => { guard.setMode(select.value); };
+  select.addEventListener('change', onSelect);
+  const unsub = guard.subscribe(sync);
+  display.append(row, note);
+  sync();
+  return {
+    row, note, select, sync,
+    dispose() {
+      unsub();
+      select.removeEventListener('change', onSelect);
+      row.remove();
+      note.remove();
+    },
+  };
+}

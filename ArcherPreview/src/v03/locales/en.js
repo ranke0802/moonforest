@@ -129,6 +129,8 @@ export default {
   'settings.timeOfDay':'Time of day','settings.timeAuto':'Auto (day-night cycle)','settings.timeMorning':'Clear morning','settings.timeSunset':'Golden sunset','settings.timeMoonlit':'Blue moonlight',
   'settings.remaster':'Background remaster & nature','settings.remasterOn':'On (default)','settings.remasterOff':'Off (classic 0.3)',
   'settings.bgOutlines':'Background dark outlines','settings.bgOutlinesOff':'Off (default · faster)','settings.bgOutlinesOn':'On',
+  'settings.thermal':'Thermal control','settings.thermalAuto':'Auto thermal guard (default)','settings.thermalCool':'Cool mode (30 FPS · long play)',
+  'settings.thermalMax':'Max performance (uncapped)','settings.thermalNote':'Rests GPU during dialogue, menus and idle, and smoothly trims load before the phone overheats.',
  'waves.start':'Stage {n} raid!','waves.cleared':'Stage {n} cleared!','waves.allCleared':'All {n} stages held!','waves.lost':'Pushed back from the palisade · Talk again to retry this stage','waves.cancelled':'You left the village · The defense has stopped','waves.unavailable':'The defense can’t start right now','waves.objective.fight':'Stage {n}/{total} · Fiends left: {left}','waves.objective.idle':'Stage {n}/{total} · Talk to {who}','waves.objective.report':'All {total} stages held · Tell {who}',
   // 1127-combat: dodge counter, heavy finish, level growth.
   'combat.counter':'Counter!','combat.heavyFinish':'Heavy finish! +50% XP','levelup.growth':'Max HP +{hp} · Attack +{attack}','levelup.hp':'Max HP +{n}','levelup.attack':'Attack +{n}',

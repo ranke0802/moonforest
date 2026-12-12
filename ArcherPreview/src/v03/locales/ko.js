@@ -125,6 +125,8 @@ export default {
   'settings.timeOfDay':'시간대','settings.timeAuto':'자동 (시간 흐름)','settings.timeMorning':'맑은 오전','settings.timeSunset':'황금 노을','settings.timeMoonlit':'푸른 달빛',
   'settings.remaster':'배경 리마스터 · 자연 연출','settings.remasterOn':'켜기 (기본)','settings.remasterOff':'끄기 (이전 0.3)',
   'settings.bgOutlines':'배경 검은 외곽선','settings.bgOutlinesOff':'끄기 (기본 · 고성능)','settings.bgOutlinesOn':'켜기',
+  'settings.thermal':'발열 관리','settings.thermalAuto':'자동 발열 관리 (기본)','settings.thermalCool':'저발열 모드 (30 FPS · 장시간)',
+  'settings.thermalMax':'최대 성능 (제한 해제)','settings.thermalNote':'대화·메뉴·대기 시 자동으로 부하를 낮추고, 기기가 뜨거워지면 해상도와 프레임을 부드럽게 조절합니다.',
  'waves.start':'{n}단계 습격!','waves.cleared':'{n}단계 돌파!','waves.allCleared':'{n}단계까지 모두 막아 냈다!','waves.lost':'목책에서 밀려났다 · 다시 말을 걸면 같은 단계부터','waves.cancelled':'마을을 떠나 습격 방어를 멈췄다','waves.unavailable':'지금은 습격 방어를 시작할 수 없습니다','waves.objective.fight':'{n}/{total}단계 · 남은 마물 {left}','waves.objective.idle':'{n}/{total}단계 · {who}에게 말 걸기','waves.objective.report':'{total}/{total}단계 돌파 · {who}에게 알리기',
   // 1127-combat: dodge counter, heavy finish, level growth.
   'combat.counter':'반격!','combat.heavyFinish':'강공격 마무리! 경험치 +50%','levelup.growth':'최대 체력 +{hp} · 공격력 +{attack}','levelup.hp':'최대 체력 +{n}','levelup.attack':'공격력 +{n}',

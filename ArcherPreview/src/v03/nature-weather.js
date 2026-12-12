@@ -252,7 +252,7 @@ export function createV03NatureWeather(world,{ios=false}={}){
   const glowBox=new Vector3(26,5.5,26);
   const rainBox=new Vector3(24,14,24);
   const colorA=new Color3(1.0,0.95,0.72),colorB=new Color3(0.84,1.0,0.76);
-  let mode='none',enabled=false,rainAmount=0,disposed=false;
+  let mode='none',enabled=false,rainAmount=0,skipPollen=false,disposed=false;
   glowMat.setVector3('uBoxSize',glowBox);
   rainMat.setVector3('uBoxSize',rainBox);
   let glowStyleDirty=true,lastGlowIntensity=-1;
@@ -261,7 +261,7 @@ export function createV03NatureWeather(world,{ios=false}={}){
     if(disposed)return;
     const outdoor=enabled&&!world.cave;
     const raining=outdoor&&(mode==='rain'||rainAmount>0.02);
-    const showGlow=outdoor&&(mode==='pollen'||mode==='firefly')&&rainAmount<0.95;
+    const showGlow=outdoor&&!skipPollen&&(mode==='pollen'||mode==='firefly')&&rainAmount<0.95;
     if(glowMesh.isEnabled()!==showGlow)glowMesh.setEnabled(showGlow);
     if(rainMesh.isEnabled()!==raining)rainMesh.setEnabled(raining);
     if(rippleMesh.isEnabled()!==raining)rippleMesh.setEnabled(raining);
@@ -272,6 +272,7 @@ export function createV03NatureWeather(world,{ios=false}={}){
     enabled=!!state?.nature&&!world.cave;
     mode=enabled?(state?.particleMode??'none'):'none';
     rainAmount=enabled&&Number.isFinite(state?.rainIntensity)?Math.max(0,Math.min(1,state.rainIntensity)):0;
+    skipPollen=state?.skipPollen===true;
     const phase=state?.timePhase??state?.timeMode;
     if(mode==='firefly'){
       colorA.set(0.55,1.0,0.88);
@@ -297,7 +298,8 @@ export function createV03NatureWeather(world,{ios=false}={}){
     if(state){
       const nextRain=Number.isFinite(state.rainIntensity)?Math.max(0,Math.min(1,state.rainIntensity)):0;
       const nextMode=state.particleMode??'none';
-      if(nextMode!==mode||Math.abs(nextRain-rainAmount)>0.015){
+      const nextSkip=state.skipPollen===true;
+      if(nextMode!==mode||nextSkip!==skipPollen||Math.abs(nextRain-rainAmount)>0.015){
         syncState(state);
       }
     }

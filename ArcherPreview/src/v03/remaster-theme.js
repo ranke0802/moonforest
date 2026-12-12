@@ -801,6 +801,9 @@ export function createV03Remaster({
 
     // When 0.3 GPU nature motes are active, retire the 28 legacy unfrozen sphere motes
     // to save 28 active-mesh evaluations, 28 world-matrix updates and 1 draw call per frame.
+    const thermal=world.thermalProfile??null;
+    state.skipPollen=thermal?.skipPollen===true;
+    meadow?.setDensityScale?.(thermal?.meadowScale??1);
     world.setMotesVisible?.(!cave&&!state.nature);
     meadow?.syncState?.(state);
     weatherFx?.syncState?.(state);
@@ -879,6 +882,9 @@ export function createV03Remaster({
     if(world.cave){
       caveSanctuary?.update?.(seconds);
     }else if(state.nature){
+      const thermal=world.thermalProfile??null;
+      state.skipPollen=thermal?.skipPollen===true;
+      meadow?.setDensityScale?.(thermal?.meadowScale??1);
       meadow?.update?.(seconds,dt,playerPos,state);
       weatherFx?.update?.(seconds,dt,playerPos,state);
     }

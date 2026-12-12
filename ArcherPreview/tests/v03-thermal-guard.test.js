@@ -1,0 +1,204 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { NullEngine } from '@babylonjs/core';
+import { createWorld } from '../src/world.js';
+import { RenderActivity } from '../src/render-policy.js';
+import {
+  THERMAL_MODE_KEY,
+  THERMAL_PROFILES,
+  createThermalGuard,
+  defaultThermalMode,
+  mountThermalSettings,
+  readThermalMode,
+} from '../src/v03/thermal-guard.js';
+import { createV03NatureMeadow } from '../src/v03/nature-meadow.js';
+import { createV03NatureWeather } from '../src/v03/nature-weather.js';
+
+function memoryStorage() {
+  const map = new Map();
+  return {
+    getItem: k => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => map.set(k, String(v)),
+  };
+}
+
+test('0.3 thermal guard defaults to auto on mobile, max on PC, and steps through warm/hot/cooldown cleanly', () => {
+  assert.equal(defaultThermalMode(true), 'auto');
+  assert.equal(defaultThermalMode(false), 'max');
+
+  const store = memoryStorage();
+  let clock = 0;
+  const changes = [];
+  const guard = createThermalGuard({
+    touchDevice: true,
+    storage: store,
+    now: () => clock,
+    onChange: (profile, mode, reason) => changes.push({ stage: profile.stage, mode, reason }),
+  });
+
+  // Minute-0 mobile cool state: 60 FPS active, 30 FPS idle rest, 1.65 DPR cap, 58m detailCull
+  assert.equal(guard.mode, 'auto');
+  assert.equal(guard.stage, 0);
+  assert.equal(guard.profile.activeFpsCap, 60);
+  assert.equal(guard.profile.idleFpsCap, 30);
+  assert.equal(guard.profile.maxTouchPixelRatio, 1.65);
+  assert.equal(guard.profile.detailCullCap, 58);
+
+  const advance = (seconds, opts) => {
+    const steps = Math.ceil(seconds / 0.02);
+    for (let i = 0; i < steps; i++) {
+      clock += 20;
+      guard.sample(20, opts);
+    }
+  };
+
+  // Sustained warm workload (>=11.5 ms for 10s+) -> Stage 1 warm (proactive GPU trim, still 60 FPS)
+  advance(11, { active: true, workMs: 12.5, adaptiveLevel: 2 });
+  assert.equal(guard.stage, 1, 'enters warm stage after sustained load');
+  assert.equal(guard.profile.activeFpsCap, 60, 'warm stage preserves 60 FPS while trimming GPU pixels & grass');
+  assert.ok(guard.profile.renderScaleMul < 0.92 && guard.profile.meadowScale <= 0.75);
+  assert.equal(guard.profile.shadowRefresh, 2);
+
+  // Domain Expansion pauses thermal stepping so 2P fight does not trigger mid-cut transitions
+  advance(15, { active: true, workMs: 18, adaptiveLevel: 5, domainActive: true });
+  assert.equal(guard.stage, 1, 'ignores frames while 2P Domain Expansion owns the scene');
+
+  // Sustained hot workload (>=15.2 ms / Lv 4 for 12s+) -> Stage 2 hot (clean 30 FPS cool-down lock)
+  advance(13, { active: true, workMs: 16.4, adaptiveLevel: 4 });
+  assert.equal(guard.stage, 2, 'enters hot cool-down stage under sustained throttling');
+  assert.equal(guard.profile.activeFpsCap, 30, 'hot stage drops cleanly to 30 FPS (2:1 VSync)');
+  assert.ok(guard.profile.maxTouchPixelRatio <= 1.35);
+
+  // Sustained light workload (<10.5 ms for 26s+) -> recovers smoothly Stage 2 -> 1 -> 0
+  advance(28, { active: true, workMs: 7.5, adaptiveLevel: 1 });
+  assert.equal(guard.stage, 1, 'cools down from stage 2 to stage 1');
+  advance(28, { active: true, workMs: 7.0, adaptiveLevel: 0 });
+  assert.equal(guard.stage, 0, 'recovers fully to stage 0 once phone is cool');
+  assert.ok(changes.length >= 4);
+
+  // Explicit cool mode and max mode persist cleanly
+  guard.setMode('cool');
+  assert.equal(readThermalMode(store, true), 'cool');
+  assert.equal(store.getItem(THERMAL_MODE_KEY), 'cool');
+  assert.equal(guard.profile, THERMAL_PROFILES.cool);
+  assert.equal(guard.profile.activeFpsCap, 30);
+
+  guard.setMode('max');
+  assert.equal(guard.profile, THERMAL_PROFILES.max);
+  assert.equal(guard.profile.idleRest, false);
+  assert.equal(guard.profile.maxTouchPixelRatio, Infinity);
+
+  // Desktop stays uncapped by default
+  const pcGuard = createThermalGuard({ touchDevice: false, storage: memoryStorage() });
+  assert.equal(pcGuard.mode, 'max');
+  assert.equal(pcGuard.profile, THERMAL_PROFILES.max);
+});
+
+test('RenderActivity applies 30 FPS idle and overlay thermal rest on touch only, waking immediately on input', () => {
+  let clock = 1000;
+  const phone = new RenderActivity(true, () => clock);
+  const pc = new RenderActivity(false, () => clock);
+
+  // Existing callers without thermalRest keep exact 60 / 120 defaults
+  assert.equal(phone.limit(), 60);
+  assert.equal(pc.limit(), 120);
+
+  // Active play stays 60 FPS
+  assert.equal(phone.limit({ busy: true, thermalRest: true, restFps: 30, activeCap: 60 }), 60);
+
+  // Dialogue / menu overlay immediately rests at 30 FPS when not in combat/moving
+  assert.equal(phone.limit({ busy: false, overlayOpen: true, thermalRest: true, restFps: 30, activeCap: 60 }), 30);
+  // Combat or movement overrides overlay rest immediately
+  assert.equal(phone.limit({ busy: true, overlayOpen: true, thermalRest: true, restFps: 30, activeCap: 60 }), 60);
+
+  // Standing idle: stays 60 FPS for 3s grace, then rests at 30 FPS
+  clock += 2000;
+  assert.equal(phone.limit({ busy: false, thermalRest: true, restFps: 30, activeCap: 60 }), 60);
+  clock += 1500;
+  assert.equal(phone.limit({ busy: false, thermalRest: true, restFps: 30, activeCap: 60 }), 30);
+
+  // Instant wakeup on touch / wake()
+  phone.wake();
+  assert.equal(phone.limit({ busy: false, thermalRest: true, restFps: 30, activeCap: 60 }), 60);
+
+  // Cool mode active cap = 30 FPS
+  assert.equal(phone.limit({ busy: true, thermalRest: true, restFps: 24, activeCap: 30 }), 30);
+  assert.equal(phone.limit({ busy: false, overlayOpen: true, thermalRest: true, restFps: 24, activeCap: 30 }), 24);
+
+  // Desktop never rests even if thermalRest passed
+  clock += 10000;
+  assert.equal(pc.limit({ busy: false, overlayOpen: true, thermalRest: true, restFps: 30 }), 120);
+});
+
+test('meadow density scaling and weather pollen skip respond cleanly to thermal profiles without breaking rain', () => {
+  const engine = new NullEngine();
+  const world = createWorld(engine, { village: true, plains: true, touchDevice: true, gameplayV03: true });
+  try {
+    const meadow = createV03NatureMeadow(world, { ios: false });
+    const weather = createV03NatureWeather(world, { ios: false });
+    const state = { nature: true, particleMode: 'pollen', rainIntensity: 0, skipPollen: false, weatherMode: 'clear', timeMode: 'morning' };
+    meadow.syncState(state);
+    meadow.update(1, 0.016, { x: 0, y: 0, z: 0 }, state);
+    const fullCount = meadow.inspect().grassCount;
+    assert.ok(fullCount > 100, `meadow fills grass tufts (${fullCount})`);
+
+    meadow.setDensityScale(0.52);
+    const hotCount = meadow.inspect().grassCount;
+    assert.ok(hotCount < fullCount * 0.6 && hotCount > fullCount * 0.45, `hot density scales grass smoothly (${fullCount} -> ${hotCount})`);
+
+    meadow.setDensityScale(1.0);
+    assert.equal(meadow.inspect().grassCount, fullCount, 'restoring density restores full grass count');
+
+    weather.syncState(state);
+    assert.equal(weather.glowMesh.isEnabled(), true);
+    state.skipPollen = true;
+    weather.update(2, 0.016, { x: 0, y: 0, z: 0 }, state);
+    assert.equal(weather.glowMesh.isEnabled(), false, 'thermal skipPollen hides ambient glow motes');
+    state.particleMode = 'rain';
+    state.rainIntensity = 0.8;
+    weather.update(3, 0.016, { x: 0, y: 0, z: 0 }, state);
+    assert.equal(weather.rainMesh.isEnabled(), true, 'rain remains visible even when pollen is skipped');
+
+    meadow.dispose();
+    weather.dispose();
+  } finally {
+    engine.dispose();
+  }
+});
+
+test('mountThermalSettings renders options, updates guard mode, and cleans up on dispose', () => {
+  const created = [];
+  const makeEl = tag => {
+    const listeners = new Map();
+    const el = {
+      tagName: tag.toUpperCase(),
+      className: '',
+      id: '',
+      textContent: '',
+      value: '',
+      children: [],
+      append(...nodes) { this.children.push(...nodes); },
+      addEventListener(ev, fn) { listeners.set(ev, fn); },
+      removeEventListener(ev) { listeners.delete(ev); },
+      dispatch(ev) { listeners.get(ev)?.(); },
+      remove() { this.removed = true; },
+      querySelector() { return null; },
+    };
+    created.push(el);
+    return el;
+  };
+  const doc = { createElement: makeEl };
+  const display = makeEl('div');
+  const host = { querySelector: sel => (sel === '.settings-display-options' ? display : null) };
+  const guard = createThermalGuard({ touchDevice: true, storage: memoryStorage() });
+  const ui = mountThermalSettings({ doc, host, guard });
+  assert.ok(ui);
+  assert.equal(ui.select.value, 'auto');
+  assert.equal(ui.select.children.length, 3);
+  ui.select.value = 'cool';
+  ui.select.dispatch('change');
+  assert.equal(guard.mode, 'cool');
+  ui.dispose();
+  assert.equal(ui.row.removed, true);
+  assert.equal(ui.note.removed, true);
+});

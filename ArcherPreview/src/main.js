@@ -155,6 +155,7 @@ import { createGoldLootView } from './gold-loot-view.js';
 import { createActorContactShadows } from './actor-contact-shadows.js';
 import { attachCharacterOutlines,setFarOutlinesEnabled } from './character-outlines.js';
 import {setupQualityRestoreSettings,QUALITY_RESTORE_V03} from './quality-restore-settings.js';
+import {createThermalGuard} from './v03/thermal-guard.js';
 import {runBeforePageReload} from './page-reload-hooks.js';
 import {DodgeSprintGesture} from './dodge-sprint-input.js';
 // Shared-game text in the 0.3 player's language (identity in Korean / 0.2).
@@ -358,10 +359,14 @@ function effectivePlainsView(value){const cap=adaptivePerformance.settings.viewC
 function applyAdaptiveShadows(){
   if(!world)return;
   const guard=adaptivePerformance.settings,lighting=world.lighting;
-  world.detailCullRange=guard.detailRange??0;
+  const thermal=thermalGuard?.profile??null;
+  world.thermalProfile=thermal;
+  const guardDetail=guard.detailRange??0,thermalDetail=thermal?.detailCullCap??0;
+  world.detailCullRange=guardDetail>0&&thermalDetail>0?Math.min(guardDetail,thermalDetail):(thermalDetail>0?thermalDetail:guardDetail);
   if(!lighting)return;
   const restore=qualityRestore.value;
-  lighting.actorShadowRange=restore.farActorShadows&&!guard.forceActorShadowRange?Infinity:guard.actorShadowRange??32;
+  const baseActorRange=restore.farActorShadows&&!guard.forceActorShadowRange?Infinity:guard.actorShadowRange??32;
+  lighting.actorShadowRange=thermal?.actorShadowRange>0?Math.min(baseActorRange,thermal.actorShadowRange):baseActorRange;
   lighting.setAdaptiveShadowFrustum?.(guard.shadowFrustum);
   if(world.gameplayV03&&world.villageVisibility?.setShadowBudget){
     const frustum=lighting.key?.shadowFrustumSize??lighting.baseShadowFrustum??56;
@@ -375,7 +380,11 @@ function applyAdaptiveShadows(){
     world.villageVisibility.setShadowBudget({range,limit,majorOnly:guard.shadowMajorOnly===true});
   }
   const map=lighting.shadows?.getShadowMap?.();
-  if(map)map.refreshRate=restore.steadyShadows?1:guard.shadowRefresh??1;
+  if(map){
+    if(thermalResting&&!(boss?.combatCount>0)&&!world.v03?.story?.cutActive)map.refreshRate=4;
+    else if(thermal?.shadowRefresh>1)map.refreshRate=thermal.shadowRefresh;
+    else map.refreshRate=restore.steadyShadows?1:guard.shadowRefresh??1;
+  }
   lighting.setSceneShadows(!!lighting.shadowsActive&&guard.shadows);
 }
 function applyAdaptivePerformance(){try{globalThis.localStorage?.setItem(ADAPTIVE_LEVEL_KEY,String(adaptivePerformance.level));}catch{/* storage optional */}applyRenderQuality();if(world){applyPlainsViewDistance(world,effectivePlainsView(plainsViewDistanceControl.value));applyAdaptiveRange(world,adaptivePerformance.settings.rangeScale);world.detailCullRange=adaptivePerformance.settings.detailRange??0;}applyAdaptiveShadows();}
@@ -400,6 +409,10 @@ const v03RawStorage=equipmentStorage;
 equipmentStorage=releaseStorage(equipmentStorage,versionRoute.release);
 // 0.3 keeps its own preferences; progress lives in a save slot (journeyStorage).
 if(versionRoute.edition)equipmentStorage=editionStorage(v03RawStorage,equipmentStorage,versionRoute.edition);
+let thermalResting=false;
+const thermalGuard=versionRoute.edition&&!versionRoute.worldRevision
+  ?createThermalGuard({touchDevice,storage:equipmentStorage,getCpuPressure:()=>deviceCondition.sample().cpuPressure,onChange:()=>applyAdaptivePerformance()})
+  :null;
 const buildingTextures=versionRoute.edition&&!versionRoute.worldRevision
   ?setupBuildingTextureSettings({host:$('.settings-display-options'),storage:equipmentStorage,fixed:'standard'}):null;
 if(import.meta.hot)import.meta.hot.dispose(()=>buildingTextures?.dispose());
@@ -591,7 +604,7 @@ const frameDiagnostics=createFrameDiagnostics({autoRecord:!!versionRoute.edition
   renderMetrics:()=>sceneDiagnostics.sample(),
   zoom:()=>cameraZoom?.snapshot()??null,
   memory:()=>readDiagnosticMemory(performance,{textureSample:compactMeterEnabled?sampleTextureMemory(engine):null,highTextureBytes:world?.environment?.highTextureBytes,highTextureBudget:world?.environment?.highTextureBudget,textures:world?.scene.textures.length,meshes:world?.scene.meshes.length,geometries:world?.scene.geometries.length}),
-  metadata:()=>({...mapWorkDiagnostics(),gpuTier,adaptive:adaptivePerformance.inspect(),nextMapPrefetch:world?.nextMapPrefetch?.inspect()??null,actorSourceCache:world?.scene?inspectActorSourceCache(world.scene):null,fixedLayouts:structuredClone(fixedLayoutStats),resourceDownloadVisits:recentResourceDownloadStats(),manifestReads:{...manifestReadStats},speeds:{...movementSpeedSettings.value,attack:attackSpeed},splitUpload:splitTextureUploadStats(world?.scene?.getEngine?.()),animationCompaction:{...animationCompaction,ms:Math.round(animationCompaction.ms)},previousRun:world?.v03?.previousRun??null,...world?.v03?.recordMetadata?.(),...(combatTrail?{previousCombat:combatTrail.previous,currentCombat:combatTrail.current}:{}),meleeMisses:meleeMissWatch.snapshot(),textureMemory:estimateTextureMemory(world?.scene?.getEngine?.()),...(versionRoute.edition?{renderTarget:inspectSceneRenderTarget(world?.scene?.getEngine?.(),world?.scene?.activeCamera),villageInk:inspectVillageInk(world)}:{}),gcCanary:gcCanarySnapshot(world?.scene?.getEngine?.()),sceneResources:world?.scene?{meshes:world.scene.meshes?.length??null,skeletons:world.scene.skeletons?.length??null,animationGroups:world.scene.animationGroups?.length??null,sdkActiveAnimatablesIncludingPaused:world.scene._activeAnimatables?.length??null,materials:world.scene.materials?.length??null,textures:world.scene.textures?.length??null,geometries:world.scene.geometries?.length??null,transformNodes:world.scene.transformNodes?.length??null,disposeObserverKinds:observerKinds(world.scene.onDisposeObservable),sceneObservers:{beforeRender:world.scene.onBeforeRenderObservable?.observers?.length??null,afterRender:world.scene.onAfterRenderObservable?.observers?.length??null,dispose:world.scene.onDisposeObservable?.observers?.length??null}}:null,summonPreparation:boss?.lastSummon??null,animationBindings:{player:animator?.inspectBindingCache?.()??null,enemies:(boss?.encounters??[]).map(enemy=>({kind:enemy.kind,active:enemy.active,state:enemy.brain?.state??null,bindings:enemy.animator?.inspectBindingCache?.()??null}))},playerResources:{hp:boss?.playerHp??null,maxHp:boss?.playerMaxHp??null,stamina:controller?.stamina??null,maxStamina:controller?.maxStamina??null},plainsViewDistance:world?{selected:plainsViewDistanceControl.value,applied:world.mapId==='great-plains',range:plainsRenderRange(world)}:null,questProps:chapterQuests?.propDiagnostics?.()??null,playerSize:actor?playerDimensions(actor):null,mapTransition:mapTransition?.inspect?.()??null,viewportResize:world?.viewportResize?.snapshot?.()??null,goldLootPreparation:goldLootView?.inspect?.()??null,lastFrameError:frameFailure,playback:{ready,loading:loadingAsset,running:frameLoop?.running,failed:!!(frameLoop?.failed||frameLoop?.loadingFailed),frames:frameLoop?.frames},character,quality:qualityMode,touchDevice,userAgent:navigator.userAgent,bundle:document.querySelector('script[type="module"][src]')?.getAttribute('src'),build:buildChunks(),renderSize:engine?[engine.getRenderWidth(),engine.getRenderHeight()]:null,mapDecodeCache:inspectMapDecodeCache(engine),ktxWorker:inspectKtxWorkerPool(),meshoptWorker:inspectMeshoptWorkerPool(),skyLoad:world?.sky?.lastLoad??null,screenReady:world?.scene?.metadata?.screenReady??null,mapTerrainCache:inspectMapTerrainCache(engine),mapNavigationCache:inspectMapNavigationCache(engine),caveMaterials:world?.caveAtmosphere?.inspect()??null,cameraGuard:world?.caveCamera?.inspect()??null,resourceDownloads:world?.resourceDownloadStats??null,textureStreaming:world?.environment?Object.fromEntries(Object.entries(world.environment).filter(([key])=>key.startsWith('highTexture'))):null}),
+  metadata:()=>({...mapWorkDiagnostics(),gpuTier,adaptive:adaptivePerformance.inspect(),thermal:thermalGuard?.inspect?.()??null,nextMapPrefetch:world?.nextMapPrefetch?.inspect()??null,actorSourceCache:world?.scene?inspectActorSourceCache(world.scene):null,fixedLayouts:structuredClone(fixedLayoutStats),resourceDownloadVisits:recentResourceDownloadStats(),manifestReads:{...manifestReadStats},speeds:{...movementSpeedSettings.value,attack:attackSpeed},splitUpload:splitTextureUploadStats(world?.scene?.getEngine?.()),animationCompaction:{...animationCompaction,ms:Math.round(animationCompaction.ms)},previousRun:world?.v03?.previousRun??null,...world?.v03?.recordMetadata?.(),...(combatTrail?{previousCombat:combatTrail.previous,currentCombat:combatTrail.current}:{}),meleeMisses:meleeMissWatch.snapshot(),textureMemory:estimateTextureMemory(world?.scene?.getEngine?.()),...(versionRoute.edition?{renderTarget:inspectSceneRenderTarget(world?.scene?.getEngine?.(),world?.scene?.activeCamera),villageInk:inspectVillageInk(world)}:{}),gcCanary:gcCanarySnapshot(world?.scene?.getEngine?.()),sceneResources:world?.scene?{meshes:world.scene.meshes?.length??null,skeletons:world.scene.skeletons?.length??null,animationGroups:world.scene.animationGroups?.length??null,sdkActiveAnimatablesIncludingPaused:world.scene._activeAnimatables?.length??null,materials:world.scene.materials?.length??null,textures:world.scene.textures?.length??null,geometries:world.scene.geometries?.length??null,transformNodes:world.scene.transformNodes?.length??null,disposeObserverKinds:observerKinds(world.scene.onDisposeObservable),sceneObservers:{beforeRender:world.scene.onBeforeRenderObservable?.observers?.length??null,afterRender:world.scene.onAfterRenderObservable?.observers?.length??null,dispose:world.scene.onDisposeObservable?.observers?.length??null}}:null,summonPreparation:boss?.lastSummon??null,animationBindings:{player:animator?.inspectBindingCache?.()??null,enemies:(boss?.encounters??[]).map(enemy=>({kind:enemy.kind,active:enemy.active,state:enemy.brain?.state??null,bindings:enemy.animator?.inspectBindingCache?.()??null}))},playerResources:{hp:boss?.playerHp??null,maxHp:boss?.playerMaxHp??null,stamina:controller?.stamina??null,maxStamina:controller?.maxStamina??null},plainsViewDistance:world?{selected:plainsViewDistanceControl.value,applied:world.mapId==='great-plains',range:plainsRenderRange(world)}:null,questProps:chapterQuests?.propDiagnostics?.()??null,playerSize:actor?playerDimensions(actor):null,mapTransition:mapTransition?.inspect?.()??null,viewportResize:world?.viewportResize?.snapshot?.()??null,goldLootPreparation:goldLootView?.inspect?.()??null,lastFrameError:frameFailure,playback:{ready,loading:loadingAsset,running:frameLoop?.running,failed:!!(frameLoop?.failed||frameLoop?.loadingFailed),frames:frameLoop?.frames},character,quality:qualityMode,touchDevice,userAgent:navigator.userAgent,bundle:document.querySelector('script[type="module"][src]')?.getAttribute('src'),build:buildChunks(),renderSize:engine?[engine.getRenderWidth(),engine.getRenderHeight()]:null,mapDecodeCache:inspectMapDecodeCache(engine),ktxWorker:inspectKtxWorkerPool(),meshoptWorker:inspectMeshoptWorkerPool(),skyLoad:world?.sky?.lastLoad??null,screenReady:world?.scene?.metadata?.screenReady??null,mapTerrainCache:inspectMapTerrainCache(engine),mapNavigationCache:inspectMapNavigationCache(engine),caveMaterials:world?.caveAtmosphere?.inspect()??null,cameraGuard:world?.caveCamera?.inspect()??null,resourceDownloads:world?.resourceDownloadStats??null,textureStreaming:world?.environment?Object.fromEntries(Object.entries(world.environment).filter(([key])=>key.startsWith('highTexture'))):null}),
   context:()=>({...mapWorkDiagnostics(),activity:[combatResult?.moving?'이동':null,input?.cameraPointers.size?'회전/시점 조작':null,world?.environment?.geometryPending?'모델 준비':null,world?.environment?.highTexturePending?'텍스처 준비':null].filter(Boolean).join(' · ')||'플레이',
     ...viewpointSample(),
     cameraZoom:cameraZoom?.snapshot()??null,
@@ -653,7 +666,11 @@ function syncPhoneSharpen(){
 }
 function applyRenderQuality() {
   if (!engine) return;
-  const ratio = renderPixelRatio(window.devicePixelRatio, qualityMode, touchDevice,renderScaleControl.value,versionRoute.edition?{gpuTier}:null)*adaptivePerformance.settings.scale;
+  let ratio = renderPixelRatio(window.devicePixelRatio, qualityMode, touchDevice,renderScaleControl.value,versionRoute.edition?{gpuTier}:null)*adaptivePerformance.settings.scale;
+  const thermal=thermalGuard?.profile??null;
+  if(touchDevice&&thermal){
+    ratio=Math.max(.75,Math.min(thermal.maxTouchPixelRatio,ratio*thermal.renderScaleMul));
+  }
   const viewportKey=`${canvas.clientWidth}:${canvas.clientHeight}:${ratio}`;
   const renderW=engine.getRenderWidth?.(),renderH=engine.getRenderHeight?.();
   const sizeMismatch=Number.isFinite(renderW)&&Number.isFinite(renderH)&&canvas.clientWidth>0&&canvas.clientHeight>0&&(Math.abs(renderW-Math.round(canvas.clientWidth*ratio))>2||Math.abs(renderH-Math.round(canvas.clientHeight*ratio))>2);
@@ -667,7 +684,7 @@ function applyRenderQuality() {
   }
   resizeScreenProjection();
   renderActivity.wake();
-  engine.maxFPS=renderActivity.limit({quality:qualityMode});
+  engine.maxFPS=renderActivity.limit({quality:qualityMode,thermalRest:!!thermal?.idleRest,restFps:thermal?.idleFpsCap??30,activeCap:thermal?.activeFpsCap??null});
   world?.lighting.setQuality(qualityMode);applyAdaptiveShadows();syncPhoneSharpen();
   $('#quality-select').value = qualityMode;
   if(!document.hidden)frameLoop?.invalidate();
@@ -1339,7 +1356,8 @@ const playerBarMarker={enabled:false,clearToPlayer:false,groundY:0},playerBarSta
 const caveFogOptions={force:false,encounters:EMPTY_LIST};
 function syncCaveFog(force=false){if(actor&&!actor.isDisposed()&&world.caveFog){caveFogOptions.force=force;caveFogOptions.encounters=boss?.encounters??EMPTY_LIST;world.caveFog.update(actor,elapsed,caveFogOptions);caveFogOptions.encounters=EMPTY_LIST;}}
 // render() scratch, reused every frame (the ready branch): each receiver reads (destructures) it during the call and keeps nothing.
-const renderLimitState={busy:false,quality:null};
+const renderLimitState={busy:false,quality:null,thermalRest:false,overlayOpen:false,restFps:30,activeCap:null};
+const thermalSampleState={active:false,workMs:undefined,adaptiveLevel:0,domainActive:false};
 const chainRunTransition={clipTime:0,loop:true,blendDuration:.12};
 const playerAudioState={character:'',position:null,duration:1,clipTime:0,strideScale:1,mounted:false};
 const ATTACK_STATES=new Set(['attack','moveAttack','slash','judgment','shieldPush']);
@@ -1498,10 +1516,18 @@ function render(dt) {
     }
     combatResult=result;
     questLive()?.strike(result,actor.position);
-    const busy=!!elenaReview||result.moving||result.state!=='idle'||result.chargeProgress>0||attackSources.size>0||input.cameraPointers.size>0||boss.combatCount>0||boss.loading||!!world.v03?.story?.cutActive||!!world.v03?.story?.dialogueOpen;
+    const thermal=thermalGuard?.profile??null;
+    const overlayOpen=!!world.v03?.story?.dialogueOpen||!world.v03?.playing||!!$('#motion-speed-dialog')?.open||!!townServices?.isOpen?.()||!!deathScreen?.isOpen?.();
+    const busy=!!elenaReview||result.moving||result.state!=='idle'||result.chargeProgress>0||attackSources.size>0||input.cameraPointers.size>0||boss.combatCount>0||boss.loading||!!world.v03?.story?.cutActive;
     renderLimitState.busy=busy;renderLimitState.quality=qualityMode;
+    renderLimitState.thermalRest=!!thermal?.idleRest;
+    renderLimitState.overlayOpen=overlayOpen;
+    renderLimitState.restFps=thermal?.idleFpsCap??30;
+    renderLimitState.activeCap=thermal?.activeFpsCap??null;
     const frameLimit=renderActivity.limit(renderLimitState);
     if(engine.maxFPS!==frameLimit)engine.maxFPS=frameLimit;
+    const nextRest=!!thermal?.idleRest&&!busy&&frameLimit<=(thermal.idleFpsCap??30);
+    if(nextRest!==thermalResting){thermalResting=nextRest;applyAdaptiveShadows();}
     const playerAnimationStart=frameDiagnostics.mark();
     jumpPose?.restore();meleeAim?.restore();meleeAimDt=dt;
     // 0.3 jump: a Blender jump clip (or the plunge's fallback clip) when one covers this frame.
@@ -1722,7 +1748,7 @@ function travelFromMinimap(href){
 
 try {
   if (!Engine.isSupported()) throw new Error('이 브라우저에서 WebGL을 사용할 수 없습니다.');
-  engine = new Engine(canvas, true, { preserveDrawingBuffer: false, stencil: true, powerPreference: 'high-performance',loseContextOnDispose:true });
+  engine = new Engine(canvas, true, { preserveDrawingBuffer: false, stencil: true, powerPreference: touchDevice ? 'default' : 'high-performance', loseContextOnDispose: true });
   trackRenderTargetHealth(engine);
   // What had been built when a load mark was taken (load-trace.js SAMPLE_FIELDS). Marks only, never per frame.
   if(globalThis.__moonforestLoadMark)globalThis.__moonforestLoadSample=()=>[Object.keys(engine?._compiledEffects??{}).length,inspectKtxWorkerPool()?.counts?.completed??0,inspectMeshoptWorkerPool()?.counts?.completed??0,world?.scene?.meshes?.length??0,world?.scene?.textures?.length??0];
@@ -2080,7 +2106,15 @@ try {
     if(characterMenuOpening||characterMenu?.open)return;
     const firstCollectedFrame=frameDiagnostics.beginFrame((ready||!!world.toolLease?.active)&&!loadingAsset&&frameLoop.running,engine.maxFPS);
     if(frameDiagnostics.collecting)shaderBirths.beginFrame(firstCollectedFrame);
-    if(adaptivePerformance.sample(frameLoop.intervalMs||dt*1000,{active:ready&&!loadingAsset&&!mapTransition?.busy&&frameLoop.running&&!document.hidden&&!frameLoop.background&&!windowBlurred&&!world.v03?.covered&&!world.v03?.staged&&!world.elenaDomainActive,skipSample:sceneDiagnostics.wasDrawCpuSampled(world.scene?.getFrameId?.()),targetMs:1000/Math.min(engine.maxFPS||60,60),workMs:frameLoop.workMs??undefined}))applyAdaptivePerformance();
+    const sampleActive=ready&&!loadingAsset&&!mapTransition?.busy&&frameLoop.running&&!document.hidden&&!frameLoop.background&&!windowBlurred&&!world.v03?.covered&&!world.v03?.staged;
+    if(adaptivePerformance.sample(frameLoop.intervalMs||dt*1000,{active:sampleActive&&!world.elenaDomainActive,skipSample:sceneDiagnostics.wasDrawCpuSampled(world.scene?.getFrameId?.()),targetMs:1000/Math.min(engine.maxFPS||60,60),workMs:frameLoop.workMs??undefined}))applyAdaptivePerformance();
+    if(thermalGuard){
+      thermalSampleState.active=sampleActive;
+      thermalSampleState.workMs=frameLoop.workMs??undefined;
+      thermalSampleState.adaptiveLevel=adaptivePerformance.level;
+      thermalSampleState.domainActive=!!world.elenaDomainActive;
+      if(thermalGuard.sample(frameLoop.intervalMs||dt*1000,thermalSampleState))applyAdaptivePerformance();
+    }
     if(adaptivePerformance.enabled&&world.gameplayV03)warmAdaptiveShadows(world,ready&&!loadingAsset&&!mapTransition?.busy&&frameLoop.running&&!document.hidden&&world.v03?.playing&&adaptivePerformance.settings.emergency&&adaptivePerformance.settings.shadows&&!boss.combatCount);
     // 0.3: files of the map behind the nearest road, fetched on approach. Owned by this world
     // (v03/next-map-prefetch.js); travel cancels it beside its own downloads.
@@ -2537,7 +2571,7 @@ try {
     // getState() refills one object (boot.js reads each call at once; its frame state is its own copy).
     const v03State={ready:false,failed:false,character:'',mapId:null,pending:0};
     const v03HealPoint=new Vector3();
-    world.v03=setupV03({root:$('#app'),save:v03Save,world,input,actions,battle:boss,toast,
+    world.v03=setupV03({root:$('#app'),save:v03Save,world,input,actions,battle:boss,toast,thermalGuard,
       forwardYaw:()=>config?.forwardYaw??0,
       showHealNumber:amount=>{if(!actor||!(amount>0)||!damageNumbers)return;v03HealPoint.copyFrom(actor.position);v03HealPoint.y+=playerDimensions(actor).feedbackHeight;damageNumbers.show(v03HealPoint,`+${amount}`,false,'heal');},
       projectFeet:point=>screenProjection?.transform?screenProjection.project(point):null,
