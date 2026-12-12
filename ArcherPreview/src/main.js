@@ -104,6 +104,7 @@ import {setupWeatherSettings} from './weather-settings.js';
 import {createV03Remaster} from './v03/remaster-theme.js';
 import {createV03NatureMeadow} from './v03/nature-meadow.js';
 import {createV03NatureWeather} from './v03/nature-weather.js';
+import {createV03CaveSanctuary} from './v03/cave-sanctuary.js';
 import {setupSummonPanel} from './summon-panel.js';
 import {setupBossPatternPanel} from './boss-pattern-settings.js';
 import {setupCharacterStylePanel} from './character-style-settings.js';
@@ -1772,8 +1773,10 @@ try {
     const nav=globalThis.navigator,iosDevice=!!nav&&(/iPad|iPhone|iPod/.test(nav.userAgent??'')||(nav.platform==='MacIntel'&&nav.maxTouchPoints>1));
     const remaster=createV03Remaster({world,storage:equipmentStorage,clockStorage:journeyStorage,getWeather:()=>weatherSettings.value,chipHost:()=>$('#dot-minimap'),onChange:()=>{renderActivity.wake();frameLoop?.invalidate();}});
     world.v03Remaster=remaster;
-    remaster.attachNature({meadow:createV03NatureMeadow(world,{ios:iosDevice}),weather:createV03NatureWeather(world,{ios:iosDevice})});
-    world.scene.onDisposeObservable.addOnce(()=>remaster.dispose());
+    const caveSanctuary=createV03CaveSanctuary(world,{ios:iosDevice});
+    world.caveSanctuary=caveSanctuary;
+    remaster.attachNature({meadow:createV03NatureMeadow(world,{ios:iosDevice}),weather:createV03NatureWeather(world,{ios:iosDevice}),caveSanctuary});
+    world.scene.onDisposeObservable.addOnce(()=>{remaster.dispose();world.caveSanctuary=null;});
   }
   world.frameDiagnostics=frameDiagnostics;
   // 0.3: freeze drawn character materials (v03/actor-material-freeze.js); on trial with ?matfreeze=1.

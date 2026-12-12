@@ -44,10 +44,45 @@ vec3 cavePaintFactor(vec3 p){
 `;
 const functions=CAVE_PAINT_LIGHT_GLSL.replace('uniform vec4 cavePaintRect;','').replace('uniform float cavePaintActive;','').replace('uniform vec4 cavePaintPlayer;uniform vec4 cavePaintForward;','');
 
+function buildV03SanctuaryLightBytes(map){
+  const src=map.data,out=new Uint8Array(src.length),w=map.width,h=map.height,[rx,rz,rw,rh]=map.rect;
+  const clamp01=v=>v<0?0:v>1?1:v;
+  const smooth=(a,b,x)=>{const t=clamp01((x-a)/(b-a));return t*t*(3-2*t);};
+  for(let row=0;row<h;row++)for(let col=0;col<w;col++){
+    const x=rx+(col+.5)*rw/w,z=rz+(row+.5)*rh/h,i=(row*w+col)*4;
+    // Start from existing baked wall-shadowed lantern light, then lift into the
+    // 0.3 "Sunken Moonlit Catacomb" 4-zone color palette (0 extra runtime lights!).
+    let r=src[i]/255,g=src[i+1]/255,b=src[i+2]/255;
+    // 1) Cool moonlit indigo-slate base replacing pitch-black 0.14 darkness
+    r=Math.max(r,.30);g=Math.max(g,.38);b=Math.max(b,.52);
+    // 2) Central open-oculus silver-blue moonlight + entry overlook & east overlook emerald-cyan bounce
+    const moonCenter=1-smooth(0,27,Math.hypot(x+10,z-7));
+    const moonEntry=1-smooth(0,18,Math.hypot(x+40,z-40));
+    const moonEast=1-smooth(0,18,Math.hypot(x-7,z-27));
+    const moon=Math.max(moonCenter,moonEntry*.88);
+    r=Math.max(r,.30+.24*moon);g=Math.max(g,.38+.36*moon+.20*moonEast);b=Math.max(b,.52+.40*moon+.18*moonEast);
+    // 3) Saint's Refuge (-30, 19): warm golden candlelight contrast
+    const refuge=1-smooth(0,12,Math.hypot(x+30,z-19));
+    if(refuge>0){r=r+(.92-r)*refuge*.72;g=g+(.68-g)*refuge*.62;b=b+(.38-b)*refuge*.55;}
+    // 4) Alchemy Laboratory (-35, -18): eerie cold amethyst-violet obsession
+    const lab=1-smooth(0,13.5,Math.hypot(x+35,z+18));
+    if(lab>0){r=r+(.64-r)*lab*.65;g=g+(.38-g)*lab*.55;b=b+(.92-b)*lab*.72;}
+    // 5) Cathedral of Sorrow Boss Arena (29, -30) & Resurrection Altar (29, -39.5)
+    const boss=1-smooth(0,22,Math.hypot(x-29,z+30));
+    if(boss>0){r=r+(.64-r)*boss*.62;g=g+(.50-g)*boss*.50;b=b+(.92-b)*boss*.72;}
+    // 6) Warm sanctuary radiance spilling from Joachim's Chapel behind the Resurrection Altar (29, -45)
+    const chapel=1-smooth(0,11,Math.hypot(x-29,z+44.5));
+    if(chapel>0){r=Math.max(r,.92*chapel);g=Math.max(g,.72*chapel);b=Math.max(b,.46*chapel);}
+    out[i]=Math.round(clamp01(r)*255);out[i+1]=Math.round(clamp01(g)*255);out[i+2]=Math.round(clamp01(b)*255);out[i+3]=src[i+3];
+  }
+  return out;
+}
+
 export class CavePaintLightRuntime{
  constructor(world){
   this.world=world;this.disposed=false;this.shaderDisposals=new Map();this.forward=new Vector4(0,0,1,0);this.map=getCavePaintLight(world.terrain,{receiverAt:caveRockPaintReceiver});this.rect=new Vector4(...this.map.rect);this.inactivePlayer=new Vector4(0,0,0,0);
-  this.texture=new RawTexture(this.map.data,this.map.width,this.map.height,Constants.TEXTUREFORMAT_RGBA,world.scene,false,false,Texture.BILINEAR_SAMPLINGMODE,Constants.TEXTURETYPE_UNSIGNED_BYTE);
+  const data=world.gameplayV03?buildV03SanctuaryLightBytes(this.map):this.map.data;
+  this.texture=new RawTexture(data,this.map.width,this.map.height,Constants.TEXTUREFORMAT_RGBA,world.scene,false,false,Texture.BILINEAR_SAMPLINGMODE,Constants.TEXTURETYPE_UNSIGNED_BYTE);
   this.texture.name='cave-static-painted-light';this.texture.gammaSpace=false;this.texture.wrapU=this.texture.wrapV=Texture.CLAMP_ADDRESSMODE;
   this.texture.anisotropicFilteringLevel=1;
   world.scene.metadata={...world.scene.metadata,cavePaintLighting:this};

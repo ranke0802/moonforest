@@ -626,7 +626,7 @@ export function createV03Remaster({
   }
 
   let disposed=false,lastVistaScale=1,lastMountainKey='',lastBgOutlines=null;
-  let meadow=null,weatherFx=null;
+  let meadow=null,weatherFx=null,caveSanctuary=null;
   const listeners=new Set();
 
   function notify(){
@@ -851,7 +851,9 @@ export function createV03Remaster({
     if(world.plainsDecor?.river?.setPlayer&&playerPos){
       world.plainsDecor.river.setPlayer(playerPos.x,playerPos.z,state.rainIntensity);
     }
-    if(state.nature&&!world.cave){
+    if(world.cave){
+      caveSanctuary?.update?.(seconds);
+    }else if(state.nature){
       meadow?.update?.(seconds,dt,playerPos,state);
       weatherFx?.update?.(seconds,dt,playerPos,state);
     }
@@ -862,8 +864,8 @@ export function createV03Remaster({
     get active(){return prefs.enabled===true;},
     get baseFogColor(){return baseFogColor;},
     get state(){return world?.scene?.metadata?.v03Remaster??null;},
-    attachNature({meadow:m,weather:w}={}){
-      meadow=m??meadow;weatherFx=w??weatherFx;
+    attachNature({meadow:m,weather:w,caveSanctuary:cs}={}){
+      meadow=m??meadow;weatherFx=w??weatherFx;caveSanctuary=cs??caveSanctuary;
       apply({instantWeather:true});
     },
     setEnabled(value){
@@ -915,10 +917,12 @@ export function createV03Remaster({
       world.villageVistaScale=1;lastVistaScale=1;lastMountainKey='';lastChipKey='';lastBgOutlines=null;
       meadow?.onMapChanged?.();
       weatherFx?.onMapChanged?.();
+      caveSanctuary?.onMapChanged?.();
       apply();
     },
     onGroundReady(){
       meadow?.bindGroundTexture?.();
+      caveSanctuary?.ensureLandmarks?.();
       apply();
     },
     onWeatherChanged(){
@@ -946,6 +950,7 @@ export function createV03Remaster({
       chip?.remove?.();chip=null;chipIcon=null;chipTime=null;chipWeather=null;
       meadow?.dispose?.();meadow=null;
       weatherFx?.dispose?.();weatherFx=null;
+      caveSanctuary?.dispose?.();caveSanctuary=null;
       if(world?.scene?.metadata?.v03Remaster)world.scene.metadata.v03Remaster.active=false;
     },
   };

@@ -41,27 +41,32 @@ export function fogBoundsFullyVisible(fog,min,max){
 }
 
 export class CaveFogRuntime {
-  constructor(world,{memory=world.caveFogMemory??=new CaveFogMemory(4),isOpaque=(x,z)=>world.terrain.destructibleWall?.covers(x,z,.2)||world.terrain.heightAt(x,z)>caveSurface(x,z).height+1.5||(world.terrain.authoredCaveCollision?world.terrain.authoredCaveCollision.sightBlocked(x,z,.2):caveRockOccludes(x,z,.2)),coverDistanceCulling=true,...options}={}){
-    this.world=world;this.fog=new CaveFogOfWar({...options,isOpaque,memory,mapKey:'witch-cave'});this.rect=new Vector4(this.fog.minX,this.fog.minZ,this.fog.cols*this.fog.cellSize,this.fog.rows*this.fog.cellSize);
+  constructor(world,{memory=world.caveFogMemory??=new CaveFogMemory(4),openVista=false,isOpaque=(x,z)=>world.terrain.destructibleWall?.covers(x,z,.2)||world.terrain.heightAt(x,z)>caveSurface(x,z).height+1.5||(world.terrain.authoredCaveCollision?world.terrain.authoredCaveCollision.sightBlocked(x,z,.2):caveRockOccludes(x,z,.2)),coverDistanceCulling=true,...options}={}){
+    this.world=world;this.openVista=openVista===true;this.fog=new CaveFogOfWar({...options,isOpaque,memory,mapKey:'witch-cave'});this.rect=new Vector4(this.fog.minX,this.fog.minZ,this.fog.cols*this.fog.cellSize,this.fog.rows*this.fog.cellSize);
     this.texture=new RawTexture(this.fog.rgba,this.fog.cols,this.fog.rows,Constants.TEXTUREFORMAT_RGBA,world.scene,false,false,Texture.BILINEAR_SAMPLINGMODE,Constants.TEXTURETYPE_UNSIGNED_BYTE);
     this.texture.name='cave-player-visibility';this.texture.wrapU=this.texture.wrapV=Texture.CLAMP_ADDRESSMODE;this.texture.gammaSpace=false;
     this.plugins=new Set();this.materials=new WeakSet();this.materialDisposals=new Map();this.shaderDisposals=new Map();this.recordMeshes=new WeakSet();this.hidden=new Map();this.hiddenOverlays=new Set();this.owned=new Set();this.shadowScratch=[];this.shadowOriginal=null;this.encounters=[];this.time=0;this.disposed=false;this.patches=[];this.dynamic=[];this.inventoryDirty=true;this.materialDirty=true;this.meshCount=-1;this.materialCount=-1;
     this.stats={uploads:0,hiddenRecords:0,hiddenMeshes:0,hiddenShadowCasters:0,detailPatches:0,coverPatches:0,coverDraws:0,coverTriangles:0,distanceHiddenCoverPatches:0};
     this.coverDistanceCulling=coverDistanceCulling;this.coverDistanceEye=new Float64Array(3).fill(NaN);
     this.playerForward=new Vector4(0,0,1,0);this.playerView=new Vector4(0,0,0,0);this.bossView=new Vector4(0,0,0,0);this.distanceOrigin=new Vector4(0,0,0,1);
-    world.scene.metadata={...world.scene.metadata,caveFogRuntime:this};this.previousClearColor=world.scene.clearColor;this.clearColor=new Color4(.024,.028,.038,1);world.scene.clearColor=this.clearColor;
-    this.installGround(world.ground);
-    this.materialObserver=world.scene.onNewMaterialAddedObservable.add(material=>this.attach(material));
-    this.removedMaterial=world.scene.onMaterialRemovedObservable.add(()=>{this.materialDirty=true;});
-    this.newMesh=world.scene.onNewMeshAddedObservable.add(()=>{this.inventoryDirty=true;});
-    this.removedMesh=world.scene.onMeshRemovedObservable.add(()=>{this.inventoryDirty=true;});
-    this.before=world.scene.onBeforeRenderObservable.add(()=>this.beforeRender());
-    this.after=world.scene.onAfterRenderObservable.add(()=>this.restore());
+    world.scene.metadata={...world.scene.metadata,caveFogRuntime:this};this.previousClearColor=world.scene.clearColor;
+    if(!this.openVista){
+      this.clearColor=new Color4(.024,.028,.038,1);world.scene.clearColor=this.clearColor;
+      this.installGround(world.ground);
+      this.materialObserver=world.scene.onNewMaterialAddedObservable.add(material=>this.attach(material));
+      this.removedMaterial=world.scene.onMaterialRemovedObservable.add(()=>{this.materialDirty=true;});
+      this.newMesh=world.scene.onNewMeshAddedObservable.add(()=>{this.inventoryDirty=true;});
+      this.removedMesh=world.scene.onMeshRemovedObservable.add(()=>{this.inventoryDirty=true;});
+      this.before=world.scene.onBeforeRenderObservable.add(()=>this.beforeRender());
+      this.after=world.scene.onAfterRenderObservable.add(()=>this.restore());
+      for(const material of world.scene.materials)this.attach(material);
+    }else{
+      this.clearColor=null;this.materialObserver=null;this.removedMaterial=null;this.newMesh=null;this.removedMesh=null;this.before=null;this.after=null;
+    }
     this.sceneDispose=world.scene.onDisposeObservable.addOnce(()=>this.dispose());
-    for(const material of world.scene.materials)this.attach(material);
   }
   attach(material){
-    if(this.disposed||this.materials.has(material)||!['PBRMaterial','StandardMaterial'].includes(material.getClassName()))return;
+    if(this.disposed||this.openVista||this.materials.has(material)||!['PBRMaterial','StandardMaterial'].includes(material.getClassName()))return;
     this.materials.add(material);const frozen=material.isFrozen;material.unfreeze();
     const plugin=material.pluginManager?.getPlugin('CaveFogOfWar')??new CaveFogShade(material,this);plugin.runtime=this;this.plugins.add(plugin);if(frozen)material.freeze();
     // A disposed material's plugin can outlive it: a shared program keeps the
@@ -71,6 +76,16 @@ export class CaveFogRuntime {
   }
   bind(material,effect=null){
     if(this.disposed){bindCaveFogMaterial(this.world.scene,material,effect);return;}
+    if(this.openVista){
+      const fallback=caveFogFallback(this.world.scene);
+      material.setTexture('caveFogMap',fallback);material.setFloat('caveFogActive',0);
+      this.distanceOrigin.set(this.playerView.x,this.playerView.y,this.playerView.z,Math.max(2.6,cinematicSceneryScale(this.world)));
+      material.setVector4('caveFogOrigin',this.distanceOrigin);material.setVector4('cavePlayerView',this.playerView);material.setVector4('caveBossView',this.bossView);
+      effect=readyShaderEffect(effect);if(!effect)return;
+      effect.setTexture('caveFogMap',fallback);effect.setFloat('caveFogActive',0);
+      effect.setVector4('caveFogOrigin',this.distanceOrigin);effect.setVector4('cavePlayerView',this.playerView);effect.setVector4('caveBossView',this.bossView);
+      return;
+    }
     // Retained player/boss ShaderMaterials test their samplers BEFORE onBind.
     // Replace our mask during teardown, not on the next draw: an unready
     // disposed sampler would prevent that next draw and its repair callback.
@@ -83,12 +98,17 @@ export class CaveFogRuntime {
     effect.setTexture('caveFogMap',this.texture);effect.setVector4('caveFogRect',this.rect);effect.setFloat('caveFogActive',active);
     effect.setVector4('caveFogOrigin',this.distanceOrigin);effect.setVector4('cavePlayerView',this.playerView);effect.setVector4('caveBossView',this.bossView);
   }
-  allowsPoint(position){return !this.fog.ready||this.fog.stateAt(position.x,position.z)===CAVE_FOG_VISIBLE;}
-  allowsBounds(min,max){return this.fog.boundsVisible(min,max);}
+  allowsPoint(position){return this.openVista||!this.fog.ready||this.fog.stateAt(position.x,position.z)===CAVE_FOG_VISIBLE;}
+  allowsBounds(min,max){return this.openVista||this.fog.boundsVisible(min,max);}
   update(player,time=this.time,{force=false,encounters=this.encounters}={}){
     if(this.disposed)return false;this.time=time;this.encounters=encounters??[];this.playerRoot=player?.position?player:null;
     const position=player?.position??player;if(!position)return false;
     const yaw=this.playerRoot?.rotation?.y??0;this.playerForward.set(Math.sin(yaw),0,Math.cos(yaw),0);
+    if(this.openVista){
+      for(const enemy of this.encounters)if(enemy.renderVisible!==false)enemy.prepareVisiblePose?.();
+      this.playerView.set(position.x,(position.y??this.world.terrain.heightAt(position.x,position.z))+playerDimensions(this.playerRoot).sightFocusHeight,position.z,1);this.updateBossView();
+      return false;
+    }
     const changed=this.fog.update(position,time,{force});
     // Main calls update before scene.animate/contacts; beforeRender calls it
     // again for paused or asynchronous first draws. Prepare hidden idles before
@@ -201,4 +221,4 @@ export class CaveFogRuntime {
     this.dynamic=[];this.patches.length=0;this.hidden.clear();this.hiddenOverlays.clear();this.owned.clear();this.shadowScratch.length=0;this.shadowOriginal=null;this.playerRoot=null;this.ground=null;this.cover=null;this.coverMaterial=null;
   }
 }
-export function configureCaveFog(world){world.caveFog?.dispose();world.caveFog=null;world.caveFogMemory??=new CaveFogMemory(4);if(world.cave)world.caveFog=new CaveFogRuntime(world);return world.caveFog;}
+export function configureCaveFog(world){world.caveFog?.dispose();world.caveFog=null;world.caveFogMemory??=new CaveFogMemory(4);if(world.cave)world.caveFog=new CaveFogRuntime(world,{openVista:world.gameplayV03===true});return world.caveFog;}

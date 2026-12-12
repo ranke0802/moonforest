@@ -69,6 +69,71 @@ void main(){
  color=caveFogShadeSurface(color*sqrt(cavePaintFactor(p)),p,1.);
  gl_FragColor=vec4(mix(color,vec3(.024,.028,.038),haze),1.);
 }`;
+const v03WaterFragment=`precision highp float;
+varying vec3 p;uniform float time;uniform vec3 eye;
+${CAVE_FOG_GLSL}
+${CAVE_PAINT_LIGHT_GLSL}
+float cwHash(vec2 q){vec3 p3=fract(vec3(q.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
+float cwNoise(vec2 q){vec2 i=floor(q),f=fract(q);vec2 u=f*f*(3.-2.*f);
+  return mix(mix(cwHash(i),cwHash(i+vec2(1.,0.)),u.x),mix(cwHash(i+vec2(0.,1.)),cwHash(i+vec2(1.,1.)),u.x),u.y);}
+void main(){
+ vec4 painted=cavePaintSample(p);
+ float waterDepth=max(0.,p.y-cavePaintFloorHeight(painted));
+ float shallow=1.-smoothstep(.15,1.65,waterDepth);
+ vec3 V=normalize(eye-p);
+ vec2 rip=vec2(cwNoise(p.xz*.55+time*.26),cwNoise(p.xz*.62-time*.22+7.))-.5;
+ vec2 toP=p.xz-cavePaintPlayer.xz;float pd=length(toP);
+ float pRing=cavePaintPlayer.w>.5?sin(pd*8.5-time*6.2)*exp(-pd*.65)*smoothstep(.15,.65,pd):0.;
+ vec3 n=normalize(vec3(rip.x*.055+toP.x/(pd+1e-3)*pRing*.05,1.,rip.y*.055+toP.y/(pd+1e-3)*pRing*.05));
+ vec3 col=mix(vec3(.045,.155,.255),vec3(.135,.46,.50),shallow);
+ float caust=cwNoise(p.xz*1.45+vec2(time*.32,-time*.22))*cwNoise(p.xz*2.1-vec2(time*.18,time*.28));
+ col+=vec3(.18,.62,.66)*smoothstep(.26,.65,caust)*shallow*.38;
+ // Analytic moonlit oculus, warm refuge candlelight, emerald nave & violet boss cathedral reflections
+ float moonSpec=exp(-length(p.xz-vec2(-10.,7.))*.055)*(.74+.26*cwNoise(p.xz*.42+time*.28));
+ float entrySpec=exp(-length(p.xz-vec2(-35.,32.))*.075);
+ float candleSpec=exp(-length(p.xz-vec2(-30.,19.))*.085);
+ float bossSpec=exp(-length(p.xz-vec2(29.,-30.))*.044)*(.82+.18*sin(time*2.2));
+ col+=vec3(.44,.82,1.0)*moonSpec*.68;
+ col+=vec3(.32,.86,.94)*entrySpec*.42;
+ col+=vec3(1.0,.72,.35)*candleSpec*.45;
+ col+=vec3(.78,.44,1.0)*bossSpec*.72;
+ float fres=pow(1.-max(dot(n,V),0.),3.2);
+ col=mix(col,vec3(.24,.46,.68),fres*.56);
+ col+=vec3(.62,.94,1.0)*abs(pRing)*.26;
+ float haze=smoothstep(38.,132.,length(p-eye));
+ gl_FragColor=vec4(mix(col,vec3(.052,.088,.175),haze),1.);
+}`;
+const v03RoofFragment=`precision highp float;varying vec3 p;varying vec3 caveRoofNormal;uniform vec3 eye;uniform vec3 focus;
+${CAVE_FOG_GLSL}
+${CAVE_ROCK_GLSL}
+${CAVE_PAINT_LIGHT_GLSL}
+${CAVE_VIEW_UNIFORMS}
+${CAVE_VIEW_GLSL}
+void main(){
+ // 0.3 Open-Oculus Sunken Moonlit Catacomb: jagged sky windows above the central
+ // flooded cavern (-10, 7), entrance overlook (-40, 40) and Boss Cathedral (29, -30)
+ // reveal the real procedural starry Milky Way & full moon overhead.
+ float jag=sin(atan(p.z-7.,p.x+10.)*7.)*2.4+cos(atan(p.z-7.,p.x+10.)*11.)*1.4;
+ float dMain=length((p.xz-vec2(-10.,7.))/vec2(24.+jag,18.+jag*.75));
+ float dEntry=length(p.xz-vec2(-40.,40.))/(9.5+sin(p.x*.6)*1.3);
+ float dBoss=length(p.xz-vec2(29.,-30.))/(14.5+cos(p.z*.5)*1.5);
+ if(dMain<1.0||dEntry<1.0||dBoss<1.0)discard;
+ float rim=1.-smoothstep(1.0,1.22,min(dMain,min(dEntry,dBoss)));
+ vec3 color=pow(max(caveRockAlbedo(p,caveRoofNormal)*cavePaintFactor(p),vec3(0.)),vec3(.454545));
+ color+=vec3(.26,.46,.76)*rim*.34;
+ float fog=smoothstep(42.,136.,length(p-eye));
+ gl_FragColor=vec4(mix(color,vec3(.052,.088,.175),fog),1.);
+}`;
+const v03FallFragment=`precision highp float;varying vec3 p;uniform float time;uniform vec3 eye;
+${CAVE_FOG_GLSL}
+${CAVE_PAINT_LIGHT_GLSL}
+void main(){
+ float ribbon=sin(p.x*9.+p.z*6.+sin(p.y*1.4-time*2.1))*.5+.5;
+ float foam=pow(max(0.,sin(p.y*8.+time*4.5)),6.);
+ vec3 color=mix(vec3(.22,.52,.64),vec3(.68,.92,1.0),ribbon*.5+foam*.38);
+ float haze=smoothstep(38.,132.,length(p-eye));
+ gl_FragColor=vec4(mix(color,vec3(.052,.088,.175),haze),1.);
+}`;
 const fogUniforms=['caveFogRect','caveFogActive','caveFogOrigin'];
 function bindCaveFog(world,material){
  material.setFloat('caveFogActive',0);
@@ -76,8 +141,8 @@ function bindCaveFog(world,material){
  return material;
 }
 function caveWater(world){
- const scene=world.scene,materials=[],meshes=[];
- const material=bindCaveFog(world,new ShaderMaterial('cave-painted-water',scene,{vertexSource,fragmentSource},{attributes:['position'],uniforms:['world','worldViewProjection','time','eye',...fogUniforms,...CAVE_PAINT_UNIFORMS],samplers:['caveFogMap',...CAVE_PAINT_SAMPLERS]}));materials.push(material);
+ const scene=world.scene,materials=[],meshes=[],v03=world.gameplayV03===true;
+ const material=bindCaveFog(world,new ShaderMaterial('cave-painted-water',scene,{vertexSource,fragmentSource:v03?v03WaterFragment:fragmentSource},{attributes:['position'],uniforms:['world','worldViewProjection','time','eye',...fogUniforms,...CAVE_PAINT_UNIFORMS],samplers:['caveFogMap',...CAVE_PAINT_SAMPLERS]}));materials.push(material);
  for(const [i,pool]of CAVE_POOLS.entries()){
   const positions=[pool.x,pool.height,pool.z],indices=[],segments=64;
   for(let k=0;k<=segments;k++){
@@ -89,13 +154,13 @@ function caveWater(world){
   mesh.material=material;mesh.isPickable=false;mesh.freezeWorldMatrix();meshes.push(mesh);
  }
  material.backFaceCulling=false;
- const falls=bindCaveFog(world,new ShaderMaterial('cave-flowing-water',scene,{vertexSource,fragmentSource:fallFragment},{attributes:['position'],uniforms:['world','worldViewProjection','time','eye',...fogUniforms,...CAVE_PAINT_UNIFORMS],samplers:['caveFogMap',...CAVE_PAINT_SAMPLERS]}));falls.backFaceCulling=false;materials.push(falls);
+ const falls=bindCaveFog(world,new ShaderMaterial('cave-flowing-water',scene,{vertexSource,fragmentSource:v03?v03FallFragment:fallFragment},{attributes:['position'],uniforms:['world','worldViewProjection','time','eye',...fogUniforms,...CAVE_PAINT_UNIFORMS],samplers:['caveFogMap',...CAVE_PAINT_SAMPLERS]}));falls.backFaceCulling=false;materials.push(falls);
  for(const [i,p]of CAVE_WATERFALLS.entries()){
   const mesh=new Mesh('cave-waterfall-'+i,scene),data=new VertexData();
   Object.assign(data,caveFlowGeometry(p));data.applyToMesh(mesh);
   mesh.material=falls;mesh.isPickable=false;mesh.freezeWorldMatrix();meshes.push(mesh);
  }
- return {tick(time){for(const mat of materials){mat.setFloat('time',time);mat.setVector3('eye',world.camera.globalPosition);}},dispose(){for(const mesh of meshes)mesh.dispose();for(const mat of materials)mat.dispose();}};
+ return {meshes,setEnabled(on){for(const m of meshes)if(!m.isDisposed())m.setEnabled(on);},tick(time){for(const mat of materials){mat.setFloat('time',time);mat.setVector3('eye',world.camera.globalPosition);}},dispose(){for(const mesh of meshes)mesh.dispose();for(const mat of materials)mat.dispose();}};
 }
 function caveCeiling(world){
   const positions=[],indices=[],segments=64,rings=12;
@@ -109,9 +174,9 @@ function caveCeiling(world){
   const edge=positions.length/3;
   for(let i=0;i<=segments;i++){const a=i/segments*Math.PI*2;positions.push(Math.cos(a)*180,-28,Math.sin(a)*180);if(i){const prev=rings*(segments+1)+i;indices.push(prev,edge+i-1,edge+i,prev,prev-1,edge+i-1);}}
   const mesh=new Mesh('cave-distant-ceiling',world.scene),data=new VertexData();data.positions=positions;data.indices=indices;data.normals=[];VertexData.ComputeNormals(positions,indices,data.normals,{useRightHandedSystem:world.scene.useRightHandedSystem});data.applyToMesh(mesh);mesh.isPickable=false;mesh.freezeWorldMatrix();
-  const material=bindCaveFog(world,new ShaderMaterial('cave-ceiling-paint',world.scene,{vertexSource:roofVertex,fragmentSource:roofFragment},{attributes:['position','normal'],uniforms:['world','worldViewProjection','eye','focus','cavePlayerView','caveBossView',...fogUniforms,...CAVE_PAINT_UNIFORMS],samplers:['caveFogMap',...CAVE_PAINT_SAMPLERS]}));material.onBindObservable.add(()=>{material.setVector3('eye',world.camera.globalPosition);material.setVector3('focus',world.camera.target);});material.backFaceCulling=false;mesh.material=material;mesh.metadata={caveNoShadow:true,caveBackdrop:true};mesh.receiveShadows=false;
+  const material=bindCaveFog(world,new ShaderMaterial('cave-ceiling-paint',world.scene,{vertexSource:roofVertex,fragmentSource:world.gameplayV03?v03RoofFragment:roofFragment},{attributes:['position','normal'],uniforms:['world','worldViewProjection','eye','focus','cavePlayerView','caveBossView',...fogUniforms,...CAVE_PAINT_UNIFORMS],samplers:['caveFogMap',...CAVE_PAINT_SAMPLERS]}));material.onBindObservable.add(()=>{material.setVector3('eye',world.camera.globalPosition);material.setVector3('focus',world.camera.target);});material.backFaceCulling=false;mesh.material=material;mesh.metadata={caveNoShadow:true,caveBackdrop:true};mesh.receiveShadows=false;
   let laboratoryRevision=null;
-  return {material,prepareLaboratory:contract=>appendLaboratoryVault(clipLaboratoryCeiling(data,contract),contract),replaceLaboratory(geometry,contract){if(laboratoryRevision===contract.revision)return;const replacement=new VertexData();replacement.positions=geometry.positions;replacement.indices=geometry.indices;replacement.normals=[];VertexData.ComputeNormals(replacement.positions,replacement.indices,replacement.normals,{useRightHandedSystem:world.scene.useRightHandedSystem});replacement.applyToMesh(mesh);mesh.refreshBoundingInfo();laboratoryRevision=contract.revision;mesh.metadata={...mesh.metadata,caveLaboratoryRevision:laboratoryRevision,caveLowerVaultTriangles:288};},dispose(){mesh.dispose();material.dispose();}};
+  return {mesh,material,setEnabled(on){if(!mesh.isDisposed())mesh.setEnabled(on);},prepareLaboratory:contract=>appendLaboratoryVault(clipLaboratoryCeiling(data,contract),contract),replaceLaboratory(geometry,contract){if(laboratoryRevision===contract.revision)return;const replacement=new VertexData();replacement.positions=geometry.positions;replacement.indices=geometry.indices;replacement.normals=[];VertexData.ComputeNormals(replacement.positions,replacement.indices,replacement.normals,{useRightHandedSystem:world.scene.useRightHandedSystem});replacement.applyToMesh(mesh);mesh.refreshBoundingInfo();laboratoryRevision=contract.revision;mesh.metadata={...mesh.metadata,caveLaboratoryRevision:laboratoryRevision,caveLowerVaultTriangles:288};},dispose(){mesh.dispose();material.dispose();}};
 }
 function caveGlow(world,asset,tint,height,offsetX=0){
   const material=bindCaveFog(world,new ShaderMaterial('cave-glow-'+asset,world.scene,{vertexSource:glowVertex,fragmentSource:glowFragment},{attributes:['position','uv'],uniforms:['world','viewProjection','right','up','tint',...fogUniforms],samplers:['caveFogMap'],needAlphaBlending:true}));
@@ -128,31 +193,35 @@ function caveGlow(world,asset,tint,height,offsetX=0){
   const instances=CAVE_PLACEMENTS.filter(p=>p.asset.includes(asset)).map((p,i)=>{
     const mesh=source.createInstance('cave-glow-'+asset+i);mesh.position.set(p.x+Math.cos(p.yaw)*offsetX*p.scale,(p.elevation??world.terrain.heightAt(p.x,p.z))+height*p.scale,p.z-Math.sin(p.yaw)*offsetX*p.scale);mesh.isPickable=false;mesh.freezeWorldMatrix();return mesh;
   });
-  return {material,dispose(){for(const m of instances)m.dispose();source.dispose();material.dispose();}};
+  return {material,setEnabled(on){for(const m of instances)if(!m.isDisposed())m.setEnabled(on);},dispose(){for(const m of instances)m.dispose();source.dispose();material.dispose();}};
 }
 export function configureCaveAtmosphere(world){
   world.caveAtmosphere?.dispose();world.caveAtmosphere=null;
   world.sky.mesh.setEnabled(!world.cave);world.mountains.setEnabled(!world.cave);
   world.lighting.followHeight=world.cave;
   if(!world.cave){world.scene.clearColor=new Color4(.61,.71,.77,1);return;}
-  world.scene.clearColor=new Color4(.024,.028,.038,1);
+  const v03=world.gameplayV03===true;
+  world.scene.clearColor=v03?new Color4(.052,.088,.175,1):new Color4(.024,.028,.038,1);
   // Fog adds the colour of distant cave air, never a separate bright wash on
   // characters or legacy materials. Their near lighting/style remains intact.
-  world.scene.fogColor=new Color3(.024,.028,.038);
-  world.scene.fogStart=CAVE_FOG_START;world.scene.fogEnd=CAVE_FOG_END;
+  world.scene.fogColor=v03?new Color3(.052,.088,.175):new Color3(.024,.028,.038);
+  world.scene.fogStart=v03?38:CAVE_FOG_START;world.scene.fogEnd=v03?132:CAVE_FOG_END;
   const paint=new CavePaintLightRuntime(world),water=caveWater(world),style=caveSurfaceStyle(world),lanternSupports=createCaveLanternSupports(world,style);
   const glows=[caveGlow(world,'votive-lantern','#e6b46b',.8),caveGlow(world,'soul-collector-arm','#ad8dd3',2.784,.774)],ceiling=caveCeiling(world);
   const right=Vector3.Right(),up=Vector3.Up();
-  let laboratoryRevision=null;
-  world.caveAtmosphere={attachMaterial:material=>style.attach(material),activateLaboratoryGeometry(contract=CAVE_LABORATORY_GEOMETRY){
+  let laboratoryRevision=null,domainHidden=false;
+  world.caveAtmosphere={attachMaterial:material=>style.attach(material),setDomainHidden(hidden){
+    const next=hidden===true;if(next===domainHidden)return;domainHidden=next;
+    water.setEnabled(!next);ceiling.setEnabled(!next);for(const g of glows)g.setEnabled(!next);
+  },activateLaboratoryGeometry(contract=CAVE_LABORATORY_GEOMETRY){
     if(!laboratoryEnabled(contract))return false;if(laboratoryRevision===contract.revision)return true;
     const prepared=world.villagePrepared,asset=prepared?.assets.get(contract.assetId);
     if(!asset?.tiers.has(2)||!prepared.records.some(r=>r.placement.asset===contract.assetId&&r.essentialStructural&&r.structuralReady))throw Error('Laboratory enclosure must be ready before retiring source surfaces');
     const geometry=ceiling.prepareLaboratory(contract);style.activateLaboratory(contract);ceiling.replaceLaboratory(geometry,contract);laboratoryRevision=contract.revision;return true;
-  },tick(time){water.tick(time);
+  },tick(time){if(domainHidden)return;water.tick(time);
     const m=world.camera.getWorldMatrix().m;right.set(m[0],m[1],m[2]);up.set(m[4],m[5],m[6]);
     for(const glow of glows){glow.material.setVector3('right',right);glow.material.setVector3('up',up);}
     ceiling.material.setVector3('eye',world.camera.globalPosition);ceiling.material.setVector3('focus',world.camera.target);
-  },inspect:()=>({...style.inspect(),paintedLight:paint.inspect(),projectedRockAtlas:false,laboratoryRevision}),dispose(){lanternSupports.dispose();style.dispose();ceiling.dispose();for(const glow of glows)glow.dispose();water.dispose();paint.dispose();}};
+  },inspect:()=>({...style.inspect(),paintedLight:paint.inspect(),projectedRockAtlas:false,laboratoryRevision,v03Sanctuary:v03,domainHidden}),dispose(){lanternSupports.dispose();style.dispose();ceiling.dispose();for(const glow of glows)glow.dispose();water.dispose();paint.dispose();}};
   world.caveAtmosphere.tick(0);
 }

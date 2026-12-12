@@ -46,6 +46,7 @@ import {createVivianVisual} from './vivian-visual.js';
 import {createCinemaFrame,createRift} from './elena-cinema.js';
 import {createTurnArms} from './elena-limbs.js';
 import {createSaintFallPose} from './elena-fall-pose.js';
+import {createElenaDomain} from './elena-domain.js';
 import {reducedMotion} from './accessibility.js';
 
 export const ELENA_FIGHT=Object.freeze({
@@ -177,9 +178,12 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
    if(fx.arms.stale){fx.arms.dispose();fx.arms=createTurnArms(scene);}
    return fx;
   }
-  disposeEffects();fxScene=scene;fx={arms:createTurnArms(scene),rift:createRift(scene)};return fx;
+  disposeEffects();fxScene=scene;
+  const ios=doc?.documentElement?.dataset?.v03Ios==='1';
+  fx={arms:createTurnArms(scene),rift:createRift(scene),domain:createElenaDomain(api.world,{ios,touch:!!api.world?.touchDevice,doc})};
+  return fx;
  }
- function disposeEffects(){if(fxReady)dropped=true;fx?.vivian?.dispose();fx?.shroud?.dispose();fx?.arms.dispose();fx?.rift.dispose();fx=null;fxScene=null;fxReady=null;}
+ function disposeEffects(){if(fxReady)dropped=true;fx?.domain?.dispose();fx?.vivian?.dispose();fx?.shroud?.dispose();fx?.arms.dispose();fx?.rift.dispose();fx=null;fxScene=null;fxReady=null;}
  function setStage(next){if(next===2)savePhase(2);if(next!==stage){stage=next;onStage(stage);}}
  function hold(foe,pose){
   if(cut.held===foe)return;release();cut.held=foe;
@@ -333,6 +337,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
     restoreTurnScale();
     cut.revealAt=now;veil(false);cut.shake=Math.max(cut.shake,.12);
     if(!cut.flashed){cut.flashed=true;frame().flash('#ffffff',.42,420);}
+    made?.domain?.expand?.(witch.actor?.position);
    }
    const k=now-cut.revealAt,p=witch.actor.position,e=ease(k/T.crane),yaw=witch.actor.rotation?.y??0;
    // One-take growth: the witch rises from saint stature (0.42x) to her full 4.5 m height over 1.6 s.
@@ -348,7 +353,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
    if(!cut.titled&&k>=T.title){cut.titled=true;frame().title(t('cine.witch'),t('cine.elena'));}
    if(k>=T.hold){end(true);setStage(2);return;}
   }
-  if(cut.active){steer(dt);if(now>=T.cap){end(true);setStage(2);}}
+  if(cut.active){made?.domain?.update?.(dt,{player,boss:second??first});steer(dt);if(now>=T.cap){end(true);setStage(2);}}
  }
  // ── her fall: the opening turn about the falling witch ───────────────────────────────────
  // Her body now, padded, from her floor up: the hurt capsules (bones and their radii, MourningHurtVolumes)
@@ -394,7 +399,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
  // (witch-cave-camera.js; a scripted shot has no upward lift there). Outside the cave: R.
  function room(o,alpha,beta,R){
   const w=api.world,terrain=w?.terrain;
-  if(!w?.cave||typeof terrain?.heightAt!=='function')return R;
+  if(!w?.cave||w.elenaDomainActive||typeof terrain?.heightAt!=='function')return R;
   return caveSafeCameraRadius(terrain,o,alpha,beta,R,{upward:false});
  }
  // The pitch along the turn (u 0..1): up to `high` while it turns, then down to look up at her from
@@ -581,6 +586,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   // Her late arrival (a slow load past the wait) still lies down.
   if(talking&&!cut.held&&fall.phase!=='vanish'&&fall.phase!=='elena-gone'&&fall.phase!=='over'){const saint=findSaint();if(saint){hold(saint,'down');stageFall(saint);}}
   const rift=effects()?.rift;
+  effects()?.domain?.update?.(dt,{player,boss:second});
   // Her hand: it rises over her third line, reaches up over her fourth, stays toward the rift while
   // Vivian comes, and sinks when the shroud is brought.
   {
@@ -725,7 +731,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
    // The shroud model (prop-models.js) settles once it is loaded and its programs are built; the
    // block stand-in has no `settled` and compiles its one material here.
    const cloth=made.shroud.meshes[0],shroudReady=made.shroud.settled??cloth?.material?.forceCompilationAsync(cloth);
-   return fxReady=Promise.all([made.arms.prepare(),made.rift.prepare(),made.vivian.settled,shroudReady]).then(()=>true,()=>false);
+   return fxReady=Promise.all([made.arms.prepare(),made.rift.prepare(),made.domain?.prepare?.(),made.vivian.settled,shroudReady]).then(()=>true,()=>false);
   },
   // story.js: the entrance talk is about to play (true: this cut frames it).
   beginIntro(){
@@ -795,7 +801,15 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
      const p=first.actor.position;start('turn',p.x,p.y??0,p.z);updateTurn(0,first,second);view();return;
     }
    }
+   if(stage===2&&second&&second.brain.hp>0&&!fall.phase){
+    const dom=effects()?.domain;
+    if(dom){
+     if(!dom.active)dom.activateImmediate(second.actor?.position,second.brain.hp/Math.max(1,second.brain.maxHp));
+     dom.update(dt,{player,boss:second});
+    }
+   }
    if(stage===2&&second&&second.brain.hp<=0&&!fall.phase){
+    effects()?.domain?.shatter?.();
     const p=second.actor.position,from=player?.position;
     fall.at.x=p.x;fall.at.z=p.z;
     // "Away" is from the hero through her (2026-12-02: it was away from the camera, which put the hero
@@ -821,11 +835,12 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   // story.js and main.js: once she is taken (M08 done), her resident does not come back.
   residentWanted(done){return !done&&!fall.done;},
   // Map left or the run stopped: nothing held, the camera back, blocks, frame and effects gone.
-  resetCombat(){halfSaid=false;},
+  resetCombat(){halfSaid=false;fx?.domain?.reset?.();},
   reset(){end(false);cut.done=false;cut.introDone=false;fall.phase=null;fall.done=false;fall.talking=false;fall.warmed=false;stage=0;halfSaid=false;anchor.foe=null;disposeEffects();frameDom?.dispose();frameDom=null;},
   dispose(){this.reset();},
   inspect(){return {stage,cut:cut.active?{kind:cut.kind,time:+cut.time.toFixed(2),reveal:cut.revealAt,held:!!cut.held,shake:+cut.applied.toFixed(3)}:null,cutDone:cut.done,fall:fall.phase,fallDone:fall.done,halfSaid,effects:!!fx,
    endingShot:fall.shot?Object.keys(ENDING_SHOTS).find(key=>ENDING_SHOTS[key]===fall.shot):null,
-   ending:fall.phase==='collapse'?{clip:fall.end.clip,sweep:+fall.end.sweep.toFixed(3),gentle:fall.end.gentle}:null};},
+   ending:fall.phase==='collapse'?{clip:fall.end.clip,sweep:+fall.end.sweep.toFixed(3),gentle:fall.end.gentle}:null,
+   domain:fx?.domain?.inspect?.()??null};},
  };
 }
