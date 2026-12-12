@@ -22,11 +22,32 @@ export function plainsRenderRange(world,touch=world.touchDevice){
   const cinematic=cinematicSceneryRange(world,touch);if(cinematic)return cinematic;
   const base=villageRenderRange(touch);
   // Frame guard (touch): the village may pull its range in a little.
-  // 0.3 village north gate vista (remaster-theme.js): expands fog cleanly up to 1.75x so the
-  // plains lookout hill never clips into a white fog wall, while keeping cell/mesh cull gently
-  // bounded on mobile (max ~1.21x vs 1.75x) so dense village geometry never surges to 1.8M tris.
+  // 0.3 open-vista horizon (2026-12-12, user): paired with distant detail-LOD and
+  // restored occlusion culling, push the fog wall far back into a gentle horizon
+  // atmospheric haze across village, plains and forest while keeping mobile cull
+  // bounds controlled so triangles stay light and thermal throttling stays away.
   const guard=world.mapId==='village'&&world.adaptiveRangeScale>0&&world.adaptiveRangeScale<1?world.adaptiveRangeScale:1;
   const vista=world.mapId==='village'&&world.villageVistaScale>1?world.villageVistaScale:1;
+  if(world.gameplayV03){
+    if(world.mapId==='great-plains'){
+      const scale=normalizePlainsViewDistance(world.plainsViewDistance);
+      return scaledRange(base,scale*1.15,scale,scale*1.48);
+    }
+    if(world.mapId==='village'){
+      const baseFogS=touch?96/base.fogStart:122/base.fogStart;
+      const baseFogE=touch?162/base.fogEnd:205/base.fogEnd;
+      const vistaFog=vista>1?1+(vista-1)*(touch?0.55:0.50):1;
+      const baseCull=touch?90/base.cellCull:118/base.cellCull;
+      const vistaCull=vista>1?1+(vista-1)*(touch?0.17:0.22):1;
+      return scaledRange(base,guard*baseFogS*vistaFog,guard*baseCull*vistaCull,guard*baseFogE*vistaFog);
+    }
+    if(world.mapId==='monster-forest'){
+      const fogS=touch?86/base.fogStart:112/base.fogStart;
+      const fogE=touch?148/base.fogEnd:192/base.fogEnd;
+      const cull=touch?90/base.cellCull:118/base.cellCull;
+      return scaledRange(base,fogS,cull,fogE);
+    }
+  }
   const fogScale=guard*vista;
   const cullVista=vista>1?1+(vista-1)*(touch?0.28:0.45):1;
   const cullScale=guard*cullVista;
@@ -37,11 +58,11 @@ export function plainsRenderRange(world,touch=world.touchDevice){
 }
 // Called every frame by the scenery systems: the scaled range is kept until the base or scales change
 // (a new object per call was 1-2 KB a frame with the callers' use of it; alloc-probe 2026-12-05). Callers only read it.
-let scaledBase=null,scaledFog=1,scaledCull=1,scaled=null;
-function scaledRange(base,fogScale,cullScale=fogScale){
-  if(scaled&&scaledBase===base&&scaledFog===fogScale&&scaledCull===cullScale)return scaled;
-  scaledBase=base;scaledFog=fogScale;scaledCull=cullScale;
-  return scaled=Object.freeze({...base,fogStart:base.fogStart*fogScale,fogEnd:base.fogEnd*fogScale,cellCull:base.cellCull*cullScale,meshCull:base.meshCull*cullScale});
+let scaledBase=null,scaledFog=1,scaledCull=1,scaledFogEnd=1,scaled=null;
+function scaledRange(base,fogScale,cullScale=fogScale,fogEndScale=fogScale){
+  if(scaled&&scaledBase===base&&scaledFog===fogScale&&scaledCull===cullScale&&scaledFogEnd===fogEndScale)return scaled;
+  scaledBase=base;scaledFog=fogScale;scaledCull=cullScale;scaledFogEnd=fogEndScale;
+  return scaled=Object.freeze({...base,fogStart:base.fogStart*fogScale,fogEnd:base.fogEnd*fogEndScale,cellCull:base.cellCull*cullScale,meshCull:base.meshCull*cullScale});
 }
 // Map replacement restores its own atmosphere first; call this after replacement.
 export function applyPlainsViewDistance(world,value){

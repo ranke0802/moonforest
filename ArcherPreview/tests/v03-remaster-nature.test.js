@@ -308,19 +308,26 @@ test('0.3 hotfix guards: mountain material unfreezes at most once (no 0.25s scen
   assert.equal(unfreezeCalls,1,'distant mountain material must unfreeze once and stay unfrozen across clock updates');
   assert.equal(clearMonoCalls,1,'sceneryInk.clearMonochrome must run only on outline mode transition, not every 0.25s tick');
 
-  // Village north gate separates fog expansion (up to 1.75x) from mobile cull expansion (~1.21x)
-  // so the plains lookout hill never clips in fog while dense village triangles stay bounded.
+  // Village open-vista fog pushes far back while mobile cull stays strictly bounded
   world.mapId='village';world.plains=false;world.cave=false;
   remaster.onMapChanged();
+  const townRange=plainsRenderRange(world,true);
+  assert.ok(townRange.fogStart>=95&&townRange.fogEnd>=160,'0.3 village clears close fog wall for open vista');
   remaster.tick(800,0.016,{x:0,y:0,z:72},{playing:true});
   const northRange=plainsRenderRange(world,true);
   assert.ok(world.villageVistaScale>=1.7,'north gate still expands vista scale for open horizon fog');
-  assert.ok(northRange.fogStart>=110,'north gate pushes fog past the plains lookout hill');
+  assert.ok(northRange.fogStart>=130&&northRange.fogEnd>=220,'north gate opens full lookout horizon vista');
   assert.ok(northRange.cellCull<=105,'mobile north gate cellCull stays bounded to prevent 1.8M-tri spikes');
   assert.ok(northRange.meshCull<=115,'mobile north gate meshCull stays bounded to prevent 1.8M-tri spikes');
 
-  // Walk across many chunks inside the plains radius: meadow fills progressively and never drops cache to 0 on eviction
-  world.mapId='great-plains';world.plains=true;
+  // Great Plains & Monster Forest 0.3 open-horizon atmospheric haze
+  world.mapId='great-plains';world.plains=true;world.plainsViewDistance=2.4;
+  const plainsRange=plainsRenderRange(world,true);
+  assert.ok(plainsRange.fogStart>=175&&plainsRange.fogEnd>=280,'0.3 plains pushes haze into smooth horizon gradient');
+  world.mapId='monster-forest';world.plains=false;world.forest=true;
+  const forestRange=plainsRenderRange(world,true);
+  assert.ok(forestRange.fogStart>=85&&forestRange.fogEnd>=145,'0.3 forest opens clear forward sightline');
+  world.mapId='great-plains';world.plains=true;world.forest=false;
   remaster.onMapChanged();
   for(let step=0;step<80;step++){
     const x=-55+(step%14)*8,z=-45+Math.floor(step/14)*16;

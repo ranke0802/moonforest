@@ -275,10 +275,11 @@ export function loadStreamedVillage(world,{
         installVillageGeometry(asset,container,level,world);stageTime('install',since,id,level);
       }
       const instances=recordsByAsset.get(id)??[];
-      // 0.4: derived far-distance levels for small scenery (see v04/detail-lod.js).
-      if(detailLodEnabled()&&!asset.detailLods){
+      // 0.3/0.4: derived far-distance levels for outdoor trees/shrubs/rocks/props (see v04/detail-lod.js).
+      // Cave interiors keep their full structural rock & sanctuary geometry untouched.
+      if(detailLodEnabled()&&!world.cave&&!asset.detailLods){
         const tiers=instances.length&&!outskirtsGround&&instances.every(record=>DETAIL_LOD_KINDS.has(record.placement.kind))?detailTiersFor(instances.map(record=>record.placement.kind)):null;
-        asset.detailLods=tiers?asset.baseMeshes.flatMap(base=>installDetailLods(base,{tiers,prepare:mesh=>{prepareVillageInstancing([mesh]);if(asset.cover)prepareTreeOcclusion([mesh]);}})):[];
+        asset.detailLods=tiers?asset.baseMeshes.flatMap(base=>installDetailLods(base,{tiers,prepare:mesh=>{prepareVillageInstancing([mesh],{recoverContext:world.gameplayV03});if(asset.cover)prepareTreeOcclusion([mesh]);}})):[];
         // Scattered vegetation over the open map, drawn from the same models (v04/meadow.js).
         // Switched off (2026-11-18): the evenly scattered tufts and dark shrubs read as
         // litter on the ground, not as a meadow. The plains keep their authored

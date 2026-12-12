@@ -2,6 +2,7 @@ import {devControlsHidden} from './v03/dev-controls.js';
 import {combatReturnPoint} from './combat-return.js';
 import {createTitleProbe} from './v03/title-probe.js';
 import {DUEL_ARENA_RADIUS,DUEL_STAGE,parseDuelOptions} from './v03/duel-mode.js';
+import {parseCavePreview} from './v03/cave-preview.js';
 import {strikeLungeStep,applyStrikeTravel,strikeAimRange,STARFALL_REACH_SCALE} from './v03/strike-approach.js';
 import {createFoeLift} from './v03/camera-foe-lift.js';
 import {PlayerMeleeAim,meleeNeckPoint,meleeApproachPoint} from './player-melee-aim.js';
@@ -217,14 +218,16 @@ if(versionRoute.edition)document.documentElement.dataset.edition=versionRoute.ed
 if(versionRoute.worldRevision)document.documentElement.dataset.world=versionRoute.worldRevision;
 {const query=new URLSearchParams(location.search);if(import.meta.env.DEV||query.has('dev')||query.has('qa'))document.documentElement.dataset.dev='';}
 let character = uiRoute.character;
+const cavePreviewOpts=versionRoute.edition?parseCavePreview(location.search):{enabled:false};
+if(cavePreviewOpts.enabled)character=cavePreviewOpts.character;
 // 0.3 title backdrop stays fixed on the Great Plains wolf showcase (2026-12-09, user):
 // reopening the page after playing in another map starts the title on warrior-plains
-// unless an explicit load/new slot intent or review/duel/dev route targets another map.
-if(versionRoute.edition&&!uiTestEnabled&&!cinematicAuthoringPreview&&character!=='warrior-plains'){
+// unless an explicit load/new slot intent or review/duel/preview/dev route targets another map.
+if(versionRoute.edition&&!uiTestEnabled&&!cinematicAuthoringPreview&&!cavePreviewOpts.enabled&&character!=='warrior-plains'){
   const q=new URLSearchParams(location.search);
   let hasIntent=false;
   try{hasIntent=!!window.sessionStorage?.getItem(`${versionRoute.edition}:intent:v1`);}catch{}
-  if(!hasIntent&&!q.has('mode')&&!q.has('bench')&&!q.has('arrival')&&!q.has('elenaReview')&&!q.has('dev')&&!q.has('qa')){
+  if(!hasIntent&&!q.has('mode')&&!q.has('preview')&&!q.has('bench')&&!q.has('arrival')&&!q.has('elenaReview')&&!q.has('dev')&&!q.has('qa')){
     character='warrior-plains';
     const fixed=new URL(location.href);fixed.searchParams.set('character','warrior-plains');
     if(fixed.href!==location.href)history.replaceState(null,'',fixed);
@@ -632,7 +635,10 @@ function updateStaminaNotice(){staminaNoticeAnchor.update(screenProjection,actor
 let phoneSharpen=null,phoneSharpenCamera=null,coveredFrames=0;
 function syncPhoneSharpen(){
   const camera=world?.camera;if(!engine||!camera||camera.isDisposed?.())return;
-  const native=globalThis.devicePixelRatio||1,css=Math.max(1,canvas.clientWidth||1),render=engine.getRenderWidth()/css,forced=new URLSearchParams(location.search).get('sharpen'),want=forced==='1'?true:forced==='0'?false:touchDevice&&render<native*.95;
+  // 0.3 mobile skips the offscreen MSAA sharpen post-process by default (?sharpen=1 opts in):
+  // avoiding the extra 2x/4x MSAA FBO resolve saves mobile tile-GPU bandwidth & VRAM and
+  // re-enables hardware VillageOcclusion queries behind village buildings and walls.
+  const native=globalThis.devicePixelRatio||1,css=Math.max(1,canvas.clientWidth||1),render=engine.getRenderWidth()/css,forced=new URLSearchParams(location.search).get('sharpen'),want=forced==='1'?true:forced==='0'?false:(!world?.gameplayV03&&touchDevice&&render<native*.95);
   if(phoneSharpen&&(!want||phoneSharpenCamera!==camera)){try{phoneSharpen.dispose(phoneSharpenCamera);}catch{}phoneSharpen=null;phoneSharpenCamera=null;if(world)world.phoneSharpen=null;}
   if(!want)return;
   const nav=globalThis.navigator,iosDevice=!!nav&&(/iPad|iPhone|iPod/.test(nav.userAgent??'')||(nav.platform==='MacIntel'&&nav.maxTouchPoints>1));

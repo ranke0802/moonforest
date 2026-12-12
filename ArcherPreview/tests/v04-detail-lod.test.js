@@ -24,7 +24,7 @@ test('small scenery gains two far levels chosen by screen coverage; the source m
  scene.dispose();engine.dispose();
 });
 
-test('0.3 tiers: size classes by kind; mixed kinds take the largest; 0.4 keeps its own',async()=>{
+test('0.3 tiers: size classes by kind; mixed kinds take the largest; 0.4 keeps its own; 0.3 enables detail-lod by default',async t=>{
  const {detailTiersFor,DETAIL_LOD_KIND_TIERS:K}=await import('../src/v04/detail-lod.js');
  assert.equal(detailTiersFor(['tree','tree'],{world:'0.3'}),K.tree);
  assert.equal(detailTiersFor(['prop'],{world:'0.3'}),K.wall);
@@ -33,4 +33,15 @@ test('0.3 tiers: size classes by kind; mixed kinds take the largest; 0.4 keeps i
  assert.equal(detailTiersFor(['building'],{world:'0.3'}),null);
  assert.equal(detailTiersFor(['shrub'],{world:'0.4'}),DETAIL_LOD.tiers);
  assert.ok(K.tree[0].coverage>K.tree[1].coverage&&K.tree[0].coverage>K.shrub[0].coverage);
+ for(const group of [K.tree,K.wall,K.shrub]){
+  assert.ok(group[0].coverage<0.035,'derived detail-LOD must stay strictly below packed LOD2 coverage (0.035) to prevent LOD inversion');
+  assert.ok(group[1].coverage<group[0].coverage);
+ }
+ const oldDoc=globalThis.document,oldLoc=globalThis.location;
+ t.after(()=>{globalThis.document=oldDoc;globalThis.location=oldLoc;});
+ globalThis.document={documentElement:{dataset:{edition:'moonforest-0.3'}}};
+ globalThis.location={search:''};
+ assert.equal(detailLodEnabled(),true,'0.3 enables distant detail-LOD by default');
+ globalThis.location={search:'?detaillod=0'};
+ assert.equal(detailLodEnabled(),false,'?detaillod=0 disables distant detail-LOD');
 });

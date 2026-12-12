@@ -53,6 +53,7 @@ import {createCastVisuals} from './cast-models.js';
 import {setupGameSelection} from '../game-selection.js';
 import {createGuideWisp} from './guide-wisp.js';
 import {parseDuelOptions,createDuelController,DUEL_STAGE} from './duel-mode.js';
+import {parseCavePreview,createCavePreviewController} from './cave-preview.js';
 import {createFunnelTelemetry} from './funnel-telemetry.js';
 import {runBeforePageReload} from '../page-reload-hooks.js';
 import * as chapter1 from './data/chapter1.js';
@@ -361,9 +362,10 @@ export function setupV03(api){
  const slowFx=createSlowFx((()=>{try{return view.localStorage;}catch{return null;}})());
  if(battle?.combat)battle.combat.isParryRiposte=()=>state.screen==='play'&&combatFeel.parryCounterOpen;
  const duelOpts=parseDuelOptions(view?.location?.search??'');
- const funnel=createFunnelTelemetry({view,doc,mode:duelOpts.enabled?'duel':'story',lang:language()});
+ const previewOpts=!duelOpts.enabled?parseCavePreview(view?.location?.search??''):{enabled:false};
+ const funnel=createFunnelTelemetry({view,doc,mode:duelOpts.enabled?'duel':previewOpts.enabled?'preview':'story',lang:language()});
  funnel.mark('page_open');funnel.mark('js_ready');
- let duel=null;
+ let duel=null,cavePreview=null;
  const handleJustGuard=foe=>{
   const ctrl=api.getController?.();
   if(ctrl?.action?.state==='shieldPush')ctrl.action.justGuarded=true;
@@ -381,6 +383,9 @@ export function setupV03(api){
   onJustGuard:handleJustGuard});
  if(duelOpts.enabled){
   duel=createDuelController({doc,view,root,battle,combatFeel,api,boss:duelOpts.boss,storage:prefs});
+  if(battle?.combat)battle.combat.onJustGuard=handleJustGuard;
+ }else if(previewOpts.enabled){
+  cavePreview=createCavePreviewController({doc,view,root,battle,api,mode:previewOpts.mode});
   if(battle?.combat)battle.combat.onJustGuard=handleJustGuard;
  }
  // The title is revealed only once its scene is fully drawn: the attract
@@ -980,6 +985,9 @@ export function setupV03(api){
  if(duel){
   // Instant 1:1 boss duel (?mode=duel): skip splash, title and prologue entirely.
   splash?.remove?.();screen('duel');
+ }else if(cavePreview){
+  // Instant cave / 2P domain sandbox preview (?preview=cave | ?preview=elena2p).
+  splash?.remove?.();screen('preview');
  }else if(save.intent){
   // A slot was chosen on a previous document: skip logo and title.
   splash?.remove?.();screen(save.intent.mode==='new'?'opening':'resume');
@@ -1060,8 +1068,8 @@ export function setupV03(api){
   get previousRun(){return trail.previous;},
   // Written into the performance record's metadata (main.js), so two records can be told apart.
   recordMetadata(){return {...hudBlur.metadata(),...loadTrace.metadata(),dialogueOpen:story.inspectDialogueOpen?.()??null};},
-  // Title/prologue/duel never write chapter progress, quests or map position.
-  get blocksProgress(){return !!duel||state.screen!=='play';},
+  // Title/prologue/duel/preview never write chapter progress, quests or map position.
+  get blocksProgress(){return !!duel||!!cavePreview||state.screen!=='play';},
   // A map trip waits here before it takes the loading picture away: the place's people load
   // their models and upload their textures behind it and not in the first seconds of play
   // (2026-11-21: five 2048 px textures, 55-88 ms each, one frame of 0.9 s on a laptop).
@@ -1141,12 +1149,12 @@ export function setupV03(api){
   // into idle and the speaker keeps its talking motion.
   get blocksGame(){return state.screen==='opening'||state.screen==='exit'||gate.active;},
   // Called by the game when an enemy is defeated.
-  defeat(event){if(state.screen==='play'){if(duel){if(duel.noteDefeat(event))funnel.mark('boss_clear',{boss:duelOpts.boss,rank:duel.summary?.rank});return;}if(['wolf','bear','elena','mourning-elena'].includes(event?.kind))funnel.mark('boss_clear',{boss:event.kind});gallery.encounter(event);story.defeat(event);}},
+  defeat(event){if(state.screen==='play'){if(duel){if(duel.noteDefeat(event))funnel.mark('boss_clear',{boss:duelOpts.boss,rank:duel.summary?.rank});return;}if(cavePreview)return;if(['wolf','bear','elena','mourning-elena'].includes(event?.kind))funnel.mark('boss_clear',{boss:event.kind});gallery.encounter(event);story.defeat(event);}},
   // Items the quest makes this foe drop (town-treasure.js defeat, before defeat() counts it).
-  questDrops(event){return state.screen==='play'&&!duel?story.questDrops(event):null;},
-  // main.js, before the death screen and on its Restart button (Jeffrey's defense errand / duel mode).
-  interceptDeath(){return state.screen==='play'&&(duel?duel.interceptDeath():story.interceptDeath?.()===true);},
-  restartAfterDeath(){return state.screen==='play'&&(duel?(void duel.start(),true):story.restartAfterDeath?.()===true);},
+  questDrops(event){return state.screen==='play'&&!duel&&!cavePreview?story.questDrops(event):null;},
+  // main.js, before the death screen and on its Restart button (Jeffrey's defense errand / duel mode / preview).
+  interceptDeath(){return state.screen==='play'&&(duel?duel.interceptDeath():cavePreview?cavePreview.interceptDeath():story.interceptDeath?.()===true);},
+  restartAfterDeath(){return state.screen==='play'&&(duel?(void duel.start(),true):cavePreview?cavePreview.restartAfterDeath():story.restartAfterDeath?.()===true);},
   elenaRetryPhase(){return state.screen==='play'?story.elenaRetryPhase?.()??1:1;},
   elenaResidentWanted(){return story.elenaResidentWanted?.()??true;},
   decorateFoeBar(element,foe){if(state.screen==='play'){
@@ -1187,7 +1195,7 @@ export function setupV03(api){
   get pilotMovement(){return state.attract?pilot.movement:null;},
   // Tutorial gate for main.js actions; everything is allowed outside play and in duel mode.
   allows(kind){
-   return !!duel||state.screen!=='play'||story.allows(kind);
+   return !!duel||!!cavePreview||state.screen!=='play'||story.allows(kind);
   },
   // Cutscene camera target and short slow motion (read by main.js each frame).
   get cameraFocus(){return state.screen==='play'?story.cameraFocus:null;},
@@ -1294,6 +1302,22 @@ export function setupV03(api){
       }
      }
     })().catch(error=>{report(error);if(!state.disposed){screen('title');title.setEnabled('load',canLoad());title.show();}}).finally(()=>{state.busy=false;});
+   }else if(state.screen==='preview'&&cavePreview&&s.ready&&state.langReady&&!state.busy){
+    if(s.mapId!=='witch-cave'&&!state.previewTravel){state.previewTravel=true;void Promise.resolve(api.travel?.('warrior-v5')).catch(report);return;}
+    if(s.mapId!=='witch-cave')return;
+    state.busy=true;
+    void (async()=>{
+     story.resetSlow?.();story.configureCombat?.();
+     const started=await cavePreview.start();
+     if(!state.disposed){
+      if(started){
+       title.hide();input.setSuspended(false);screen('play');
+       mountLanguageSetting();mountControlsGuide();
+      }else{
+       screen('title');title.setEnabled('load',canLoad());title.show();
+      }
+     }
+    })().catch(error=>{report(error);if(!state.disposed){screen('title');title.setEnabled('load',canLoad());title.show();}}).finally(()=>{state.busy=false;});
    }else if(state.screen==='resume'&&s.ready&&state.langReady&&!state.busy){
     if(!appleTouch)prepareWorld();
     state.busy=true;void enterPlay({resume:true}).catch(error=>{report(error);if(!state.disposed&&state.screen==='resume'){screen('title');title.setEnabled('load',canLoad());title.show();void opening.release?.();}}).finally(()=>{state.busy=false;});
@@ -1302,6 +1326,14 @@ export function setupV03(api){
     if(duel){
      story.configureCombat?.();story.tickSlow?.(dt);
      duel.update(dt);
+     combatTarget.update(dt,api.getController?.()?.state,api.getPlayer?.()?.position,s.mapId);
+     vitality.update(dt);
+     cursors.set(battle.combatCount>0?'combat':'play');
+     return;
+    }
+    if(cavePreview){
+     story.configureCombat?.();story.tickSlow?.(dt);
+     cavePreview.update(dt);
      combatTarget.update(dt,api.getController?.()?.state,api.getPlayer?.()?.position,s.mapId);
      vitality.update(dt);
      cursors.set(battle.combatCount>0?'combat':'play');
@@ -1332,6 +1364,6 @@ export function setupV03(api){
    foes:()=>(battle.encounters??[]).map(foe=>({kind:foe.summonKind??foe.kind,active:!!foe.active,hp:Math.round(foe.brain?.hp??0),x:+(foe.actor?.position.x??0).toFixed(1),z:+(foe.actor?.position.z??0).toFixed(1)})),
   },
   inspect:()=>({story:story.inspect(),combat:combatTarget.inspect(),feel:combatFeel.inspect(),chain:lightChain?.inspect()??null,duel:duel?.inspect()??null,funnel:funnel.inspect(),screen:state.screen,attract:state.attract,slot:save.slot,intent:save.intent,playSeconds:Math.floor(state.playSeconds),worldStarted:state.worldStarted}),
-  dispose(){if(state.disposed)return;state.disposed=true;unwatchStorageError?.();delete html.dataset.v03ParryCounter;uncoverTitle();if(battle?.combat){battle.combat.isParryRiposte=null;if(battle.combat.onJustGuard===handleJustGuard)battle.combat.onJustGuard=null;}duel?.dispose();duel=null;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();loadTrace.dispose();disposeAccessibility();audioMix.dispose();staleBuild.dispose();bgm.dispose();greatAttackFx?.dispose();greatAttackFx=null;attackCues?.dispose();attackCues=null;attackTelegraph?.dispose();attackTelegraph=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();cape?.dispose();cape=null;liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
+  dispose(){if(state.disposed)return;state.disposed=true;unwatchStorageError?.();delete html.dataset.v03ParryCounter;uncoverTitle();if(battle?.combat){battle.combat.isParryRiposte=null;if(battle.combat.onJustGuard===handleJustGuard)battle.combat.onJustGuard=null;}duel?.dispose();duel=null;cavePreview?.dispose();cavePreview=null;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();loadTrace.dispose();disposeAccessibility();audioMix.dispose();staleBuild.dispose();bgm.dispose();greatAttackFx?.dispose();greatAttackFx=null;attackCues?.dispose();attackCues=null;attackTelegraph?.dispose();attackTelegraph=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();cape?.dispose();cape=null;liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
  };
 }

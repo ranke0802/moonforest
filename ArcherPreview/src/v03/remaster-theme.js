@@ -654,14 +654,14 @@ export function createV03Remaster({
     let targetStart=baseStart;
     let targetEnd=baseEnd;
     if(clock.fog>0.005){
-      const fogS=Math.min(baseStart,22);
-      const fogE=Math.min(baseEnd,65);
+      const fogS=Math.min(baseStart,38);
+      const fogE=Math.min(baseEnd,105);
       targetStart=lerp(targetStart,fogS,clock.fog);
       targetEnd=lerp(targetEnd,fogE,clock.fog);
     }
     if(clock.rain>0.005){
-      const rainStartCap=world.mapId==='village'&&world.villageVistaScale>1.05?96:46;
-      const rainEndCap=world.mapId==='village'&&world.villageVistaScale>1.05?168:116;
+      const rainStartCap=world.mapId==='village'&&world.villageVistaScale>1.05?108:68;
+      const rainEndCap=world.mapId==='village'&&world.villageVistaScale>1.05?205:158;
       const rainS=Math.min(baseStart,rainStartCap);
       const rainE=Math.min(baseEnd,rainEndCap);
       targetStart=lerp(targetStart,rainS,clock.rain);

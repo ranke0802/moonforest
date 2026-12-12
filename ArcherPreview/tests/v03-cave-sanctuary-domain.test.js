@@ -10,6 +10,7 @@ import { prepareTreeOcclusion } from '../src/tree-occlusion.js';
 import { prepareVillageInstancing } from '../src/village-instancing.js';
 import { createV03CaveSanctuary } from '../src/v03/cave-sanctuary.js';
 import { createElenaDomain, domainTodForHpRatio } from '../src/v03/elena-domain.js';
+import { parseCavePreview, createCavePreviewController } from '../src/v03/cave-preview.js';
 import { CAVE_BOSS } from '../src/witch-cave-layout.js';
 import { CaveCameraGuard } from '../src/witch-cave-camera.js';
 
@@ -248,5 +249,36 @@ test('all assembled WebGL2 GLSL shaders for 0.2 and 0.3 witch-cave and Elena dom
     weather.dispose();
   } finally {
     outdoorEngine.dispose();
+  }
+});
+
+test('0.3 cave & 2P domain preview routes parse safely, spawn Mourning Elena + Domain Expansion, and clean up on dispose', async () => {
+  assert.equal(parseCavePreview('').enabled, false);
+  assert.equal(parseCavePreview('?preview=unknown').enabled, false);
+  assert.deepEqual(parseCavePreview('?preview=cave').mode, 'cave');
+  assert.equal(parseCavePreview('?preview=elena2p').character, 'warrior-v5');
+
+  const engine = new NullEngine();
+  const world = createWorld(engine, { cave: true, gameplayV03: true, touchDevice: true });
+  try {
+    const boss = { kind: 'elena', phase: 2, active: true, actor: { position: new Vector3(CAVE_BOSS.x, CAVE_BOSS.height, CAVE_BOSS.z) }, brain: { hp: 1800, maxHp: 1800, actionId: 'idle' } };
+    const player = { position: new Vector3(CAVE_BOSS.x, CAVE_BOSS.height, CAVE_BOSS.z + 7) };
+    const activated = [];
+    const battle = { encounters: [boss], potions: { setRemaining() {} }, async activateResident(_p, opts) { activated.push(opts); } };
+    const api = { world, resetStage() {}, getPlayer: () => player };
+    const ctrl = createCavePreviewController({ doc: null, view: null, root: null, battle, api, mode: 'elena2p' });
+    assert.equal(await ctrl.start(), true);
+    assert.equal(activated.length, 1);
+    assert.equal(activated[0].phase, 2);
+    for (let i = 0; i < 65; i++) ctrl.update(0.05);
+    assert.equal(ctrl.inspect().expanded, true);
+    assert.equal(world.elenaDomainActive, true, '2P preview auto-expands Mirror of Sorrow domain');
+    boss.brain.hp = 0;
+    ctrl.update(0.05);
+    assert.equal(ctrl.inspect().shattered, true);
+    ctrl.dispose();
+    assert.equal(world.elenaDomainActive, false, 'disposing preview restores cave state cleanly');
+  } finally {
+    engine.dispose();
   }
 });

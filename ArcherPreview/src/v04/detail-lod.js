@@ -21,12 +21,13 @@ export const DETAIL_LOD_KINDS=new Set(['ground-detail','rock','shrub','fence','g
 // 0.3 (phone budget): the packed "far" levels are nearly full detail (round
 // oak 2,383 / 3,085, bush 2,238 / 2,499), so at the village edge 122 bushes
 // and 83 trees up to 125 m away cost ~520K triangles (measured 2026-11-19).
-// Derived levels start by screen coverage per size class: a round oak reaches
-// `mid` at ~35 m and `far` at ~60 m, a bush at ~25 m / ~45 m.
+// Derived levels stay strictly below VILLAGE_LOD_COVERAGE.far (0.035) so near
+// LOD0 and mid LOD1 stay 100% untouched while distant silhouettes drop 65-80%
+// in triangles to unlock open-horizon vistas without thermal throttling.
 const tiers=(mid,far)=>Object.freeze([Object.freeze({id:'mid',...mid}),Object.freeze({id:'far',...far})]);
-const TREE_TIERS=tiers({coverage:.03,share:.35,floor:400},{coverage:.01,share:.12,floor:150});
-const WALL_TIERS=tiers({coverage:.008,share:.3,floor:120},{coverage:.0025,share:.1,floor:40});
-const SMALL_TIERS=tiers({coverage:.004,share:.2,floor:60},{coverage:.0012,share:.06,floor:24});
+const TREE_TIERS=tiers({coverage:.034,share:.32,floor:420,cap:820},{coverage:.011,share:.14,floor:240,cap:360});
+const WALL_TIERS=tiers({coverage:.016,share:.28,floor:130,cap:480},{coverage:.0045,share:.10,floor:52,cap:180});
+const SMALL_TIERS=tiers({coverage:.015,share:.22,floor:110,cap:420},{coverage:.0038,share:.08,floor:44,cap:160});
 export const DETAIL_LOD_KIND_TIERS=Object.freeze({tree:TREE_TIERS,wall:WALL_TIERS,prop:WALL_TIERS,fence:WALL_TIERS,garden:WALL_TIERS,shrub:SMALL_TIERS,rock:SMALL_TIERS,'ground-detail':SMALL_TIERS});
 const SIZE_CLASS=[TREE_TIERS,WALL_TIERS,SMALL_TIERS];
 // One asset can be placed as several kinds; it takes the largest class among
@@ -37,11 +38,10 @@ export const detailTiersFor=(kinds,{world=globalThis.document?.documentElement?.
  let best=-1;for(const kind of new Set(kinds)){const at=SIZE_CLASS.indexOf(DETAIL_LOD_KIND_TIERS[kind]);if(at<0)return null;if(best<0||at<best)best=at;}
  return best<0?null:SIZE_CLASS[best];
 };
-// 0.4 world. In 0.3 only with ?detaillod=1: it cuts triangles, and the
-// phone bench (2026-11-19) showed the GPU was not the limit, so the coarser
-// distance is not worth the look by default.
+// Active by default in 0.4 and 0.3 (opt out with ?detaillod=0) so wide open
+// vistas keep distant trees, shrubs and rocks light without altering near LOD0/LOD1.
 export const detailLodEnabled=()=>{const data=globalThis.document?.documentElement?.dataset;if(!data)return false;if(data.world==='0.4')return true;
- return !!data.edition&&new URLSearchParams(globalThis.location?.search??'').get('detaillod')==='1';};
+ return !!data.edition&&new URLSearchParams(globalThis.location?.search??'').get('detaillod')!=='0';};
 
 function read(mesh){
  const positions=mesh.getVerticesData('position'),indices=mesh.getIndices();
@@ -75,7 +75,9 @@ export function installDetailLods(base,{prepare=()=>{},tiers=DETAIL_LOD.tiers}={
  const triangles=source.indices.length/3;if(triangles<DETAIL_LOD.minTriangles)return [];
  const made=[];let previous=triangles;
  for(const tier of tiers){
-  const copy=deriveDetailMesh(base,Math.max(tier.floor,Math.floor(triangles*tier.share)),base.name+'-detail-'+tier.id,source);
+  const rawBudget=Math.max(tier.floor,Math.floor(triangles*tier.share));
+  const target=Number.isFinite(tier.cap)?Math.min(tier.cap,rawBudget):rawBudget;
+  const copy=deriveDetailMesh(base,target,base.name+'-detail-'+tier.id,source);
   if(!copy)continue;
   if(copy.metadata.detailTriangles>previous*.7){copy.dispose();continue;}
   copy.metadata.detailLod=tier.id;
