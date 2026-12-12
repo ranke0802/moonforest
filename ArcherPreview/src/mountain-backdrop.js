@@ -1,5 +1,6 @@
 import { Color3, Constants, Mesh, PBRMaterial, RawTexture, ShaderMaterial, Texture, VertexData } from '@babylonjs/core';
 const HORIZON_MOUNTAINS_URL = new URL('./v03/art/horizon-mountains.webp', import.meta.url).href;
+const MIDGROUND_FOREST_URL = new URL('./v03/art/midground-forest-ring.webp', import.meta.url).href;
 
 const TAU = Math.PI * 2;
 const clamp = value => Math.max(0, Math.min(1, value));
@@ -63,6 +64,9 @@ varying vec2 vUv;
 void main() {
   vUv = uv;
   gl_Position = viewProjection * (world * vec4(position, 1.0));
+  // Keep distant alpine peaks strictly behind all 3D terrain/scenery and just in front of MovingSky (0.999999)
+  // so camera.maxZ never clips a hole through the mountain horizon.
+  gl_Position.z = gl_Position.w * 0.999985;
 }
 `;
 
@@ -77,16 +81,112 @@ uniform vec3 uSunGlow;
 void main() {
   vec4 tex = texture2D(uTex, vUv);
   if (tex.a < 0.015) discard;
-  float footMist = smoothstep(0.30, 0.02, vUv.y);
-  float crestMask = smoothstep(0.35, 0.92, vUv.y);
+  float crestMask = smoothstep(0.32, 0.94, vUv.y);
+  // Subtle lower atmospheric depth without turning the mountain base into a pale sky-colored gap band.
+  float valleyMist = smoothstep(0.36, 0.08, vUv.y) * 0.16;
   vec3 col = tex.rgb * uTint + uSunGlow * crestMask * 0.36;
-  col = mix(col, uHaze, clamp(uHazeStrength + footMist * 0.58, 0.0, 0.92));
+  col = mix(col, uHaze, clamp(uHazeStrength + valleyMist, 0.0, 0.88));
   gl_FragColor = vec4(col, tex.a);
 }
 `;
 
+const MIDGROUND_VS = /* glsl */`
+precision highp float;
+attribute vec3 position;
+attribute vec2 uv;
+uniform mat4 world;
+uniform mat4 viewProjection;
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = viewProjection * (world * vec4(position, 1.0));
+}
+`;
+
+const MIDGROUND_FS = /* glsl */`
+precision highp float;
+varying vec2 vUv;
+uniform sampler2D uTex;
+uniform vec3 uTint;
+uniform vec3 uHaze;
+uniform float uHazeStrength;
+uniform vec3 uSunGlow;
+uniform vec3 uGroundBlend;
+void main() {
+  vec4 tex = texture2D(uTex, vUv);
+  if (tex.a < 0.02) discard;
+  float crownMask = smoothstep(0.45, 0.95, vUv.y);
+  float footBlend = smoothstep(0.14, 0.0, vUv.y);
+  vec3 col = tex.rgb * uTint + uSunGlow * crownMask * 0.24;
+  col = mix(col, uGroundBlend, footBlend * 0.55);
+  col = mix(col, uHaze, clamp(uHazeStrength, 0.0, 0.82));
+  gl_FragColor = vec4(col, tex.a);
+}
+`;
+
+function loadWebpOrFallback(scene, url, name, fallbackRgba) {
+  const eng = scene.getEngine?.();
+  const isNull = eng?.constructor?.name === 'NullEngine' || !eng?._gl;
+  let tex;
+  if (isNull) {
+    tex = new RawTexture(new Uint8Array(fallbackRgba), 1, 1, Constants.TEXTUREFORMAT_RGBA, scene, false, false, Texture.BILINEAR_SAMPLINGMODE, Constants.TEXTURETYPE_UNSIGNED_BYTE);
+    tex.name = name + '-fallback';
+    const internal = tex.getInternalTexture?.();
+    if (internal) internal.isReady = true;
+  } else {
+    tex = new Texture(url, scene, false, true, Texture.TRILINEAR_SAMPLINGMODE);
+    tex.name = name;
+  }
+  tex.wrapU = Texture.WRAP_ADDRESSMODE;
+  tex.wrapV = Texture.CLAMP_ADDRESSMODE;
+  return tex;
+}
+
+const smoothstep01 = t => { const c = Math.max(0, Math.min(1, t)); return c * c * (3 - 2 * c); };
+function angularPassage(angle, center, inner, outer) {
+  const d = Math.abs(Math.atan2(Math.sin(angle - center), Math.cos(angle - center)));
+  return 1 - smoothstep01((d - inner) / (outer - inner));
+}
+
+export function buildMidgroundRingGeometry(mode = 'village') {
+  const segments = 64, repeatU = mode === 'great-plains' ? 4 : 3;
+  const baseR = mode === 'great-plains' ? 142 : mode === 'monster-forest' ? 72 : 70;
+  const yBottom = mode === 'great-plains' ? -6 : -3.5;
+  const yTop = mode === 'great-plains' ? 21 : mode === 'monster-forest' ? 17.5 : 13.5;
+  const positions = [], uvs = [], indices = [];
+  for (let i = 0; i <= segments; i++) {
+    const t = i / segments;
+    const angle = t * TAU;
+    let r = baseR;
+    let top = yTop;
+    if (mode === 'village') {
+      // Push back smoothly past the north gate's plains-outskirts lookout hill (+Z = PI/2)
+      const northOpen = angularPassage(angle, Math.PI * 0.5, 0.24, 0.62);
+      r += northOpen * 96;
+      top += northOpen * 9.5;
+    } else if (mode === 'great-plains') {
+      // Push back past the distant village exterior (-159.5 deg) so village roofs sit cleanly in front
+      const townOpen = angularPassage(angle, -159.5 * Math.PI / 180, 0.28, 0.58);
+      r += townOpen * 54;
+      top += townOpen * 5;
+    }
+    const x = Math.cos(angle) * r;
+    const z = Math.sin(angle) * r;
+    const u = t * repeatU;
+    positions.push(x, yBottom, z, x, top, z);
+    uvs.push(u, 0, u, 1);
+  }
+  for (let i = 0; i < segments; i++) {
+    const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
+    indices.push(a, c, b, b, c, d);
+  }
+  return { positions, uvs, indices };
+}
+
 function createPaintedHorizonBackdrop(scene) {
-  const segments = 64, radius = 160, yBottom = -14, yTop = 66, repeatU = 2;
+  // Infinite-distance Alpine peak cylinder: lowered natural elevation (~13.5 deg above horizon)
+  // so generous sky remains visible above roofs & treetops and camera.maxZ never clips it.
+  const segments = 64, radius = 140, yBottom = -16, yTop = 34, repeatU = 2;
   const positions = [], uvs = [], indices = [];
   for (let i = 0; i <= segments; i++) {
     const t = i / segments;
@@ -122,33 +222,78 @@ function createPaintedHorizonBackdrop(scene) {
   material.disableDepthWrite = true;
   material.setColor3('uTint', new Color3(1.0, 1.03, 1.08));
   material.setColor3('uHaze', new Color3(0.56, 0.72, 0.84));
-  material.setFloat('uHazeStrength', 0.16);
+  material.setFloat('uHazeStrength', 0.14);
   material.setColor3('uSunGlow', new Color3(0.08, 0.06, 0.03));
 
-  const eng = scene.getEngine?.();
-  const isNull = eng?.constructor?.name === 'NullEngine' || !eng?._gl;
-  let tex;
-  if (isNull) {
-    tex = new RawTexture(new Uint8Array([92, 118, 138, 255]), 1, 1, Constants.TEXTUREFORMAT_RGBA, scene, false, false, Texture.BILINEAR_SAMPLINGMODE, Constants.TEXTURETYPE_UNSIGNED_BYTE);
-    tex.name = 'horizon-mountains-fallback';
-    const internal = tex.getInternalTexture?.();
-    if (internal) internal.isReady = true;
-  } else {
-    tex = new Texture(HORIZON_MOUNTAINS_URL, scene, false, true, Texture.TRILINEAR_SAMPLINGMODE);
-    tex.name = 'horizon-mountains-webp';
-  }
-  tex.wrapU = Texture.WRAP_ADDRESSMODE;
-  tex.wrapV = Texture.CLAMP_ADDRESSMODE;
+  const tex = loadWebpOrFallback(scene, HORIZON_MOUNTAINS_URL, 'horizon-mountains-webp', [92, 118, 138, 255]);
   material.setTexture('uTex', tex);
 
   mesh.material = material;
+  mesh.infiniteDistance = true;
+  mesh.alwaysSelectAsActiveMesh = true;
   mesh.alphaIndex = -500;
   mesh.applyFog = false;
   mesh.isPickable = false;
   mesh.checkCollisions = false;
   mesh.receiveShadows = false;
   mesh.freezeWorldMatrix();
-  mesh.metadata = { background: true, paintedPanorama: true, triangles: indices.length / 3 };
+
+  // Midground painted forest treeline ring: bridges warm olive 3D foreground trees with
+  // cool alpine peaks, hides distant pale fog skirts, and replaces unreachable outer pop-in trees.
+  const midMesh = new Mesh('forest-midground-ring', scene);
+  const midGeom = buildMidgroundRingGeometry('village');
+  const midData = new VertexData();
+  midData.positions = midGeom.positions;
+  midData.uvs = midGeom.uvs;
+  midData.indices = midGeom.indices;
+  midData.applyToMesh(midMesh, false);
+
+  const midMat = new ShaderMaterial('midground-forest-panorama', scene,
+    { vertexSource: MIDGROUND_VS, fragmentSource: MIDGROUND_FS },
+    {
+      attributes: ['position', 'uv'],
+      uniforms: ['world', 'viewProjection', 'uTint', 'uHaze', 'uHazeStrength', 'uSunGlow', 'uGroundBlend'],
+      samplers: ['uTex'],
+      needAlphaBlending: true,
+    });
+  midMat.backFaceCulling = false;
+  midMat.disableDepthWrite = true;
+  midMat.setColor3('uTint', new Color3(0.98, 1.0, 0.94));
+  midMat.setColor3('uHaze', new Color3(0.54, 0.70, 0.80));
+  midMat.setFloat('uHazeStrength', 0.08);
+  midMat.setColor3('uSunGlow', new Color3(0.06, 0.05, 0.02));
+  midMat.setColor3('uGroundBlend', new Color3(0.35, 0.42, 0.25));
+
+  const midTex = loadWebpOrFallback(scene, MIDGROUND_FOREST_URL, 'midground-forest-ring-webp', [86, 108, 62, 255]);
+  midMat.setTexture('uTex', midTex);
+
+  midMesh.material = midMat;
+  midMesh.alwaysSelectAsActiveMesh = true;
+  midMesh.alphaIndex = -480;
+  midMesh.applyFog = false;
+  midMesh.isPickable = false;
+  midMesh.checkCollisions = false;
+  midMesh.receiveShadows = false;
+  midMesh.freezeWorldMatrix();
+  midMesh.metadata = { background: true, midgroundForestRing: true, mode: 'village', triangles: midGeom.indices.length / 3 };
+
+  // Keep midground ring lifecycle & visibility synced with world.mountains (e.g., cave hides both automatically)
+  const origSetEnabled = mesh.setEnabled.bind(mesh);
+  mesh.setEnabled = (value) => {
+    origSetEnabled(value);
+    if (!midMesh.isDisposed?.()) midMesh.setEnabled(value);
+  };
+  mesh.onDisposeObservable.addOnce(() => {
+    if (!midMesh.isDisposed?.()) midMesh.dispose(false, true);
+  });
+
+  mesh.metadata = {
+    background: true,
+    paintedPanorama: true,
+    triangles: indices.length / 3,
+    midgroundRing: midMesh,
+    midgroundMaterial: midMat,
+  };
   return mesh;
 }
 

@@ -317,7 +317,7 @@ export class VillageOutlines {
       for(const entry of this.entries){
         if(skipMono&&!entry.rubbleInk&&!entry.tinted)continue;
         const {record,mesh}=entry;
-        if(record.fogVisible===false||!record.root.isEnabled()||!mesh.isInFrustum(planes))continue;
+        if(record.fogVisible===false||record.backdropReplaced===true||!record.root.isEnabled()||!mesh.isInFrustum(planes))continue;
         entry.coverage=projectedSceneryCoverage(projection,mesh.getBoundingInfo().boundingSphere);
         const minForEntry=entry.tinted?this.minimumCoverage:effMinCov;
         if(entry.coverage>minForEntry)ranked.push(entry);

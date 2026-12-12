@@ -9,6 +9,26 @@ import {sceneryDistanceRange as cinematicSceneryRange} from './scenery-distance-
 
 export function cellKey(x,z,size=16){return `${Math.floor(x/size)}:${Math.floor(z/size)}`;}
 
+// 0.3 outdoor maps replace unreachable outer perimeter background 3D trees with the
+// 360-degree painted WebP midground forest ring (midground-forest-ring.webp), eliminating
+// distant tree pop-in when entering the village and dithered far rim trees on the plains
+// while keeping all playable, village-interior, gate-road and portal-boundary 3D trees intact.
+export function isBackdropReplacedTree(world,placement){
+  if(!world?.gameplayV03||!placement||placement.kind!=='tree'||placement.lootTier!==undefined)return false;
+  if(world.villageOverview)return false;
+  const r=Math.hypot(placement.x,placement.z);
+  if(world.mapId==='village'){
+    if(placement.villagePlainsOutskirts)return true;
+    if(placement.z>39&&Math.abs(placement.x)<28)return false;
+    return r>54;
+  }
+  if(world.mapId==='great-plains'){
+    if(placement.villageBoundary||placement.forestBoundary)return false;
+    return r>104;
+  }
+  return false;
+}
+
 // updateShadows' per-record step (this = VillageVisibility); shadowChanged is the loop's running 'changed'.
 function syncShadowState(distanceFade,record){
   const states=this.shadowState,fade=distanceFade*(record.chestOpening?.state?.coverage??1);
@@ -78,7 +98,7 @@ function cullCells(cells,bounds,p,camX,camY,camZ,range,detailRange,stats){
       activeCells++;
       for(let k=0,records=cell.records;k<records.length;k++){
         const r=records[k];
-        if(r.meshes.length&&!r.occluded&&r.detailCulled!==true&&r.fogVisible!==false&&r.authoredSuppressed!==true)activeInstances++;
+        if(r.meshes.length&&!r.occluded&&r.detailCulled!==true&&r.fogVisible!==false&&r.authoredSuppressed!==true&&r.backdropReplaced!==true)activeInstances++;
       }
     }
   }
@@ -117,6 +137,10 @@ export class VillageVisibility {
     this.shadowTargetPoint={x:0,z:0};this.shadowTargetFn=r=>villageShadowTarget(r,this.shadowTargetPoint,this.touch,this.shadowBudget);
     this.cellList=null;this.cellBounds=null;
     for(const [index,record] of records.entries()){
+      if(isBackdropReplacedTree(world,record.placement)){
+        record.backdropReplaced=true;
+        record.root?.setEnabled?.(false);
+      }
       const key=cellKey(record.placement.x,record.placement.z);
       if(!this.cells.has(key))this.cells.set(key,{records:[],indices:[],min:new Vector3(Infinity,Infinity,Infinity),max:new Vector3(-Infinity,-Infinity,-Infinity),active:true,detailFar:false});
       const cell=this.cells.get(key);cell.records.push(record);cell.indices.push(index);
@@ -167,7 +191,7 @@ export class VillageVisibility {
     this.stats.shadowRecordsTotal=this.records.length;this.stats.shadowRecordsChecked=checked;
     // One list reused between selections (every 0.35 s): the caller reads it at once and keeps no reference.
     const out=this.shadowCandidateList??=[];let count=0;
-    for(let i=0,records=this.records;i<records.length;i++){const r=records[i];if(flags[i]&&r.meshes.length&&r.fogVisible!==false&&r.authoredSuppressed!==true)out[count++]=r;}
+    for(let i=0,records=this.records;i<records.length;i++){const r=records[i];if(flags[i]&&r.meshes.length&&r.fogVisible!==false&&r.authoredSuppressed!==true&&r.backdropReplaced!==true)out[count++]=r;}
     out.length=count;return out;
   }
   update(camera,player,dt){

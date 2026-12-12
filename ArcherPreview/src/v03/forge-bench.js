@@ -104,7 +104,7 @@ function buildForgeBench({scene,camera,canvas,piece=null,itemId=null,warriorMesh
  const own=visual=>{owned.push(visual);return keep(visual.mesh);};
  function outlined(body){
   const shell=keep(new Mesh(body.name+'-ink',scene));body.geometry.applyToMesh(shell);
-  shell.metadata={moonforestOutline:true,outlinePixels:1.35,forgeOutline:true};shell.material=outlineMaterial(scene);
+  shell.metadata={moonforestOutline:true,outlinePixels:0.85,forgeOutline:true};shell.material=outlineMaterial(scene);
   shell.sideOrientation=body.sideOrientation;shell.parent=body;
   return shell;
  }
@@ -126,13 +126,13 @@ function buildForgeBench({scene,camera,canvas,piece=null,itemId=null,warriorMesh
   // a copy without it threw there and dropped the bench to 2D (2026-11-27 browser playtest).
   source.geometry.applyToMesh(surface);surface.material=source.material;surface.sideOrientation=source.sideOrientation;surface.metadata={...source.metadata};
   const inkSource=source.getChildMeshes?.(true).find(m=>m.metadata?.moonforestOutline&&m.geometry);
-  if(inkSource){ink=keep(new Mesh('v03-forge-piece-ink',scene));inkSource.geometry.applyToMesh(ink);ink.material=inkSource.material;ink.sideOrientation=inkSource.sideOrientation;ink.metadata={...inkSource.metadata,moonforestOutline:true,outlinePixels:1.35,forgeOutline:true};ink.parent=surface;}
+  if(inkSource){ink=keep(new Mesh('v03-forge-piece-ink',scene));inkSource.geometry.applyToMesh(ink);ink.material=inkSource.material;ink.sideOrientation=inkSource.sideOrientation;ink.metadata={...inkSource.metadata,moonforestOutline:true,outlinePixels:0.85,forgeOutline:true};ink.parent=surface;}
  }else if(piece?.geometry&&piece.material){
   // A piece that is not worn (2026-11-30, user: no block for a real sword): equipment.js forgePiece, owned
   // by this bench (geometry and material go with it); its ink shell borrows the worn outline's material.
   surface=keep(new Mesh('v03-forge-piece-surface',scene));piece.geometry.applyToMesh(surface);surface.material=piece.material;
   if(piece.sideOrientation!=null)surface.sideOrientation=piece.sideOrientation;surface.metadata={...piece.metadata};
-  if(piece.ink){ink=keep(new Mesh('v03-forge-piece-ink',scene));piece.geometry.applyToMesh(ink);ink.material=piece.ink.material;ink.sideOrientation=piece.ink.sideOrientation;ink.metadata={...piece.ink.metadata,moonforestOutline:true,outlinePixels:1.35,forgeOutline:true};ink.parent=surface;}
+  if(piece.ink){ink=keep(new Mesh('v03-forge-piece-ink',scene));piece.geometry.applyToMesh(ink);ink.material=piece.ink.material;ink.sideOrientation=piece.ink.sideOrientation;ink.metadata={...piece.ink.metadata,moonforestOutline:true,outlinePixels:0.85,forgeOutline:true};ink.parent=surface;}
  }else if(slot==='armor'){const armour=models?.armor?.[itemId??'leather-coat'];surface=keep(armour?copyOf(armour,'v03-forge-armor'):forgeModel(scene,itemId??'leather-coat'));}
  else surface=own(createPropVisual(scene,slot==='shield'?'forge-shield':slot==='armor'?'forge-armor':'forge-blade'));
  surface.parent=holder;if(!ink)ink=outlined(surface);

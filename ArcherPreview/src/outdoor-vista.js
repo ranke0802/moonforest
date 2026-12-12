@@ -1,7 +1,7 @@
 import {VILLAGE_PLAINS_BOUNDARY as boundary} from './village-plains-boundary.js';
 import {PLAINS_RADIUS} from './great-plains-layout-base.js';
 import {greatPlainsHeight} from './great-plains-terrain.js';
-import {MOUNTAIN_RIDGE_LAYOUT} from './mountain-backdrop.js';
+import {MOUNTAIN_RIDGE_LAYOUT,buildMidgroundRingGeometry} from './mountain-backdrop.js';
 
 export const PLAINS_VISTA_FAR=1024;
 export const VILLAGE_MOUNTAIN_SCALE=Object.freeze([1.9,1.3,1.9]);
@@ -51,14 +51,29 @@ const states=new WeakMap();
 export function configureOutdoorVista(world,{village=true,plains=false,villageNotch=village}={}){
  const mesh=world.mountains;
  if(mesh?.metadata?.paintedPanorama){
+  const mode=plains?'great-plains':villageNotch?'village':'monster-forest';
   mesh.unfreezeWorldMatrix();
-  // Radius 160 m base cylinder -> plains 416 m (well inside 1024 far & outside 106 m playable disk),
-  // village 280 m (inside 350 far & outside village walls), forest 184 m (inside 220 far).
-  if(plains)mesh.scaling.set(2.6,2.35,2.6);
-  else if(village)mesh.scaling.set(1.75,1.45,1.75);
-  else mesh.scaling.set(1.15,1.15,1.15);
+  // Infinite-distance Alpine peak cylinder: tuned elevation per map so generous sky opens above roofs & treetops.
+  if(plains)mesh.scaling.set(1,1.10,1);
+  else if(villageNotch)mesh.scaling.set(1,0.90,1);
+  else mesh.scaling.set(1,0.96,1);
   mesh.rotation.y=plains?boundary.yaw:0;
   mesh.freezeWorldMatrix();
+
+  const mid=mesh.metadata.midgroundRing;
+  if(mid&&!mid.isDisposed?.()){
+   if(mid.metadata?.mode!==mode){
+    const g=buildMidgroundRingGeometry(mode);
+    mid.setVerticesData('position',g.positions,false);
+    mid.setVerticesData('uv',g.uvs,false);
+    mid.refreshBoundingInfo();
+    mid.metadata.mode=mode;
+   }
+   mid.unfreezeWorldMatrix();
+   mid.scaling.set(1,1,1);
+   mid.rotation.y=plains?boundary.yaw:0;
+   mid.freezeWorldMatrix();
+  }
  }else{
   let state=states.get(mesh);
   if(!state){state={base:Float32Array.from(mesh.getVerticesData('position')),plains:null,village:null,mode:'base'};states.set(mesh,state);}

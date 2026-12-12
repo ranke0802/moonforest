@@ -138,7 +138,7 @@ export function outlineMaterial(scene,exterior=false) {
     const weapon=mesh.metadata.weaponOutline===true;
     effect?.setFloat('outlineWidth',pixelOutline?0:mesh.metadata.outlineWidth*(boss?style.outlineWidth/.5:1));
     const cssPixels=weapon
-      ? Math.max(0.45, (mesh.metadata.outlinePixels ?? 1.15) + style.outlineWidth)
+      ? Math.max(0.28, (mesh.metadata.outlinePixels ?? 0.48) + style.outlineWidth * 0.65)
       : (group==='player'||(boss&&pixelOutline)?style.outlineWidth:mesh.metadata.outlinePixels??0);
     effect?.setFloat('outlinePixels',exteriorInkPixels(mesh,cssPixels));
     const engine=scene.getEngine(),canvas=engine.getRenderingCanvas();
@@ -213,7 +213,7 @@ export function attachCharacterOutlines(asset, kind, {skipBoneProof=false,deferC
     const mourning=source.metadata?.mourningReferenceLook===true;
     const saintOutline=kind==='elena'&&!mourning;
     const weaponOutline=profile==='sword'||profile==='shield';
-    shell.metadata = { moonforestOutline: true, outlineWidth: widths[profile], ...(pixelProfiles.has(profile)?{outlinePixels:weaponOutline?(profile==='sword'?1.15:0.95):.5}:{}),...(weaponOutline?{weaponOutline:true}:{}),...(saintOutline?{saintOutline:true}:{}),...(source.metadata?.characterStyleOverrideGroup?{characterStyleOverrideGroup:source.metadata.characterStyleOverrideGroup}:{}) };
+    shell.metadata = { moonforestOutline: true, outlineWidth: widths[profile], ...(pixelProfiles.has(profile)?{outlinePixels:weaponOutline?(profile==='sword'?0.48:0.44):.5}:{}),...(weaponOutline?{weaponOutline:true}:{}),...(saintOutline?{saintOutline:true}:{}),...(source.metadata?.characterStyleOverrideGroup?{characterStyleOverrideGroup:source.metadata.characterStyleOverrideGroup}:{}) };
     const exteriorOnly = source.metadata?.exteriorInkOnly === true;
     if(exteriorOnly)configureCharacterExteriorStencil(source.material,null,PET_STENCIL_BIT);
     shell.material = outlineMaterial(source.getScene(),exteriorOnly?'pet':mourning);

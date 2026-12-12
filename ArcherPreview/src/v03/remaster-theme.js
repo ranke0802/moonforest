@@ -759,11 +759,20 @@ export function createV03Remaster({
           const mMat=world.mountains.material;
           if(world.mountains.metadata?.paintedPanorama&&mMat.setColor3){
             const night=preset.skyNight??0;
-            const fogStr=Math.min(0.68,0.14+rainMix*0.30+(state.fogIntensity??0)*0.34+night*0.10);
-            const ptR=Math.min(1.22,mr*(0.88-night*0.44)+0.06);
-            const ptG=Math.min(1.22,mg*(0.86-night*0.38)+0.08);
-            const ptB=Math.min(1.28,mb*(0.84-night*0.20)+0.14);
-            const pKey=`p:${Math.round(ptR*100)},${Math.round(ptG*100)},${Math.round(ptB*100)},${Math.round(baseFogColor.r*100)},${Math.round(baseFogColor.g*100)},${Math.round(baseFogColor.b*100)},${Math.round(fogStr*100)}`;
+            const fogVal=state.fogIntensity??0;
+            const fogStr=Math.min(0.72,0.12+rainMix*0.34+fogVal*0.38+night*0.12);
+            const ptR=Math.min(1.22,mr*(0.88-night*0.46)+0.05);
+            const ptG=Math.min(1.22,mg*(0.86-night*0.40)+0.07);
+            const ptB=Math.min(1.28,mb*(0.84-night*0.20)+0.13);
+            const sunTint=preset.sunTint??[1,1,1];
+            const gTint=preset.groundTint??[1,1,1];
+            // Midground forest ring shifts smoothly with time-of-day (dawn/day/sunset/night) and weather (rain/fog/cloud)
+            // while carrying ~45% of the distant peaks' aerial haze for crisp 3-layer depth separation.
+            const midR=Math.min(1.18,sunTint[0]*(0.94-night*0.56)*(1-rainMix*0.18)+0.04);
+            const midG=Math.min(1.18,sunTint[1]*(0.95-night*0.50)*(1-rainMix*0.14)+0.05);
+            const midB=Math.min(1.22,sunTint[2]*(0.92-night*0.26)*(1-rainMix*0.06)+0.09);
+            const midHaze=Math.min(0.62,0.06+rainMix*0.28+fogVal*0.34+night*0.08);
+            const pKey=`p:${Math.round(ptR*100)},${Math.round(ptG*100)},${Math.round(ptB*100)},${Math.round(midR*100)},${Math.round(midG*100)},${Math.round(midB*100)},${Math.round(baseFogColor.r*100)},${Math.round(baseFogColor.g*100)},${Math.round(baseFogColor.b*100)},${Math.round(fogStr*100)}`;
             if(pKey!==lastMountainKey){
               lastMountainKey=pKey;
               mountainColor.set(ptR,ptG,ptB);
@@ -771,7 +780,20 @@ export function createV03Remaster({
               mMat.setColor3('uTint',mountainColor);
               mMat.setColor3('uHaze',mountainHaze);
               mMat.setFloat('uHazeStrength',fogStr);
-              mMat.setColor3('uSunGlow',new Color3(skyGlowVec.x,skyGlowVec.y,skyGlowVec.z));
+              const glowCol=new Color3(skyGlowVec.x,skyGlowVec.y,skyGlowVec.z);
+              mMat.setColor3('uSunGlow',glowCol);
+              const midMat=world.mountains.metadata.midgroundMaterial;
+              if(midMat?.setColor3){
+                midMat.setColor3('uTint',new Color3(midR,midG,midB));
+                midMat.setColor3('uHaze',mountainHaze);
+                midMat.setFloat('uHazeStrength',midHaze);
+                midMat.setColor3('uSunGlow',glowCol);
+                midMat.setColor3('uGroundBlend',new Color3(
+                  Math.max(0.06,0.34*gTint[0]*(1-night*0.62)*(1-rainMix*0.18)),
+                  Math.max(0.08,0.41*gTint[1]*(1-night*0.54)*(1-rainMix*0.14)),
+                  Math.max(0.06,0.24*gTint[2]*(1-night*0.32)*(1-rainMix*0.06))
+                ));
+              }
             }
           }else{
             const mKey=`${Math.round(mr*200)},${Math.round(mg*200)},${Math.round(mb*200)},${Math.round(hz0*200)},${Math.round(hz1*200)},${Math.round(hz2*200)}`;
@@ -805,6 +827,14 @@ export function createV03Remaster({
             mMat.setColor3('uHaze',SKY_HORIZON);
             mMat.setFloat('uHazeStrength',0.14);
             mMat.setColor3('uSunGlow',BLACK);
+            const midMat=world.mountains.metadata.midgroundMaterial;
+            if(midMat?.setColor3){
+              midMat.setColor3('uTint',WHITE);
+              midMat.setColor3('uHaze',SKY_HORIZON);
+              midMat.setFloat('uHazeStrength',0.08);
+              midMat.setColor3('uSunGlow',BLACK);
+              midMat.setColor3('uGroundBlend',new Color3(0.35,0.42,0.25));
+            }
           }else if(mMat?.albedoColor){
             if(mMat.isFrozen)mMat.unfreeze();
             mMat.albedoColor.copyFrom(WHITE);
