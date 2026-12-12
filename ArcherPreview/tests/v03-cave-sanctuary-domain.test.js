@@ -13,6 +13,7 @@ import { createElenaDomain, domainTodForHpRatio } from '../src/v03/elena-domain.
 import { parseCavePreview, createCavePreviewController } from '../src/v03/cave-preview.js';
 import { CAVE_BOSS } from '../src/witch-cave-layout.js';
 import { CaveCameraGuard } from '../src/witch-cave-camera.js';
+import { VillageVisibility } from '../src/village-visibility.js';
 
 test('0.3 witch-cave enables open-vista moonlit sanctuary without breaking 0.2 defaults', () => {
   const engine02 = new NullEngine();
@@ -83,11 +84,29 @@ test('Mourning Elena 2P Domain Expansion (Mirror of Sorrow) expands, hides cave,
     const mockPlayer = { position: new Vector3(CAVE_BOSS.x - 5, CAVE_BOSS.height, CAVE_BOSS.z + 2) };
     const mockBoss = { actor: { position: new Vector3(CAVE_BOSS.x, CAVE_BOSS.height, CAVE_BOSS.z) }, brain: { hp: 1000, maxHp: 1000, actionId: 'idle' } };
 
+    // Verify cave rock root stays disabled across VillageVisibility camera updates and scene.fogMode never flips
+    const caveRockRoot = MeshBuilder.CreateBox('test-cave-rock-root', { size: 2 }, world.scene);
+    const rockRec = { root: caveRockRoot, placement: { x: CAVE_BOSS.x, z: CAVE_BOSS.z, kind: 'rock' }, min: new Vector3(CAVE_BOSS.x - 1, 0, CAVE_BOSS.z - 1), max: new Vector3(CAVE_BOSS.x + 1, 2, CAVE_BOSS.z + 1), meshes: [caveRockRoot] };
+    world.villagePrepared = { records: [rockRec] };
+    world.shadows = { addShadowCaster() {}, removeShadowCaster() {} };
+    const visibility = new VillageVisibility(world, [rockRec], { touch: true });
+    world.villageVisibility = visibility;
+    const origFogMode = world.scene.fogMode;
+    const origFogStart = world.scene.fogStart;
+    const origFogEnd = world.scene.fogEnd;
+
     // Step through 2.6 s expansion -> cave hides at r > 24 m and completes to 'active'
     for (let i = 0; i < 60; i++) domain.update(0.05, { player: mockPlayer, boss: mockBoss });
     assert.equal(domain.mode, 'active');
     assert.equal(domain.caveHidden, true);
     assert.equal(world.elenaDomainActive, true);
+    assert.equal(world.scene.fogMode, origFogMode, 'Domain Expansion must never mutate scene.fogMode (avoids 1.4-1.8s full-scene shader recompiles)');
+    assert.ok(world.scene.fogStart >= 400 && world.scene.fogEnd >= 800, 'Domain pushes fog range past arena instead of toggling FOGMODE');
+    assert.equal(caveRockRoot.isEnabled(), false, 'cave rocks disabled during Domain Expansion');
+    // Camera update must NOT re-enable hidden cave rocks during Domain Expansion
+    visibility.timer = 0;
+    visibility.update(world.camera.globalPosition, mockPlayer.position, 0.016);
+    assert.equal(caveRockRoot.isEnabled(), false, 'VillageVisibility stays paused while elenaDomainActive');
     assert.equal(world.ground.isEnabled(), false, 'heavy cave ground hidden during Domain Expansion');
     assert.equal(world.caveAtmosphere.inspect().domainHidden, true, 'cave water/ceiling hidden during Domain Expansion');
     assert.equal(sanctuary.domainHidden, true, 'cave sanctuary landmarks hidden during Domain Expansion');
@@ -102,11 +121,16 @@ test('Mourning Elena 2P Domain Expansion (Mirror of Sorrow) expands, hides cave,
     for (let i = 0; i < 80; i++) domain.update(0.05, { player: mockPlayer, boss: mockBoss });
     assert.ok(domain.tod < 0.12 || domain.tod > 0.92, `HP 20% shifts sky toward starry night (tod=${domain.tod})`);
 
-    // Defeat -> shatter restores all cave meshes and returns cleanly to 'idle'
+    // Defeat -> shatter restores all cave meshes, fog range, and returns cleanly to 'idle'
     assert.equal(domain.shatter(), true);
     assert.equal(domain.mode, 'shattering');
     assert.equal(domain.caveHidden, false);
     assert.equal(world.elenaDomainActive, false);
+    assert.equal(world.scene.fogMode, origFogMode);
+    assert.equal(world.scene.fogStart, origFogStart);
+    assert.equal(world.scene.fogEnd, origFogEnd);
+    assert.equal(caveRockRoot.isEnabled(), true, 'cave rocks restored on shatter');
+    visibility.dispose();
     assert.equal(world.ground.isEnabled(), true, 'cave ground restored on shatter');
     assert.equal(world.caveAtmosphere.inspect().domainHidden, false);
     assert.equal(sanctuary.domainHidden, false);
@@ -211,6 +235,11 @@ test('all assembled WebGL2 GLSL shaders for 0.2 and 0.3 witch-cave and Elena dom
           await prepareMapMaterials([m], { instances: false });
           const eff = m.subMeshes[0]._getDrawWrapper(pass, false)?.effect ?? m.material.getEffect();
           assertValidGlsl(`v03:${name}`, eff?.vertexSourceCode, eff?.fragmentSourceCode);
+          if (name === 'v03-domain-salt-ground') {
+            const fxCalls = (eff.fragmentSourceCode.match(/\bfxSky\s*\(/g) ?? []).length;
+            assert.equal(fxCalls, 2, 'salt shader declares fxSky once and invokes it only once (no duplicate horizon fxSky call)');
+            assert.equal((eff.fragmentSourceCode.match(/texture(?:2D)?\s*\(\s*mirrorTex/g) ?? []).length, 1, 'mobile domain emits single-tap mirror lookup instead of 5-tap blur');
+          }
         }
         dom.dispose();
         sanc.dispose();

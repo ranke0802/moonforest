@@ -15,6 +15,8 @@ import '@babylonjs/core/Shaders/ShadersInclude/instancesVertex.js';
 import {PLAINS_CLEARINGS,PLAINS_ROUTES,PLAINS_STREAM} from '../great-plains-layout-base.js';
 import {FOREST_CLEARINGS,FOREST_ROUTES} from '../monster-forest-layout.js';
 import {VILLAGE_GROUND_ROUTES,sampleGroundCurve} from '../village-ground-layout.js';
+import {createBossPreparation} from '../boss-preparation.js';
+import {prepareModelShaders} from '../boss-shader-warmup.js';
 
 // Fast O(1) 8m spatial-grid road/clearing exclusion lookup (mathematically identical to
 // plainsRoadDistance/forestRoadDistance/villageRoadDistance, ~100x faster with zero Math.hypot).
@@ -820,6 +822,19 @@ export function createV03NatureMeadow(world,{ios=false}={}){
 
   bindGroundTexture();
   setVisible(false);
+  // Pre-compile the 2 ThinInstance meadow shaders off-screen behind the loading cover so the
+  // first outdoor frame never blocks drawSubmissionMs (S23 12-12: 73.5 ms).
+  if(scene?.getEngine?.()){
+    grassMesh.thinInstanceCount=1;flowerMesh.thinInstanceCount=1;
+    const warmJob=createBossPreparation({label:'meadow-shaders',scene,isCurrent:()=>!disposed&&!scene.isDisposed});
+    void prepareModelShaders({meshes:[grassMesh,flowerMesh]},{preparation:warmJob,includeInstanceVariants:false,keepPrograms:true})
+      .catch(()=>{})
+      .finally(()=>{
+        if(!disposed&&lastChunkX===1e9){
+          grassMesh.thinInstanceCount=0;flowerMesh.thinInstanceCount=0;
+        }
+      });
+  }
 
   return {
     grassMesh,

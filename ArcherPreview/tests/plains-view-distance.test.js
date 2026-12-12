@@ -67,3 +67,26 @@ test('touch cap keeps the same fog-to-cull margin and overview is unaffected',()
  const range=plainsRenderRange(world);assert.deepEqual([range.fogStart,range.fogEnd,range.cellCull],[65*2,80*2,82*2]);
  assert.ok(range.cellCull>range.fogEnd);
 });
+
+test('0.3 village mobile cull covers perimeter trees beyond fogStart with hysteresis to prevent distant tree flicker',t=>{
+ const engine=new NullEngine({renderWidth:1280,renderHeight:720}),scene=new Scene(engine);
+ t.after(()=>{scene.dispose();engine.dispose();});
+ const camera=new FreeCamera('camera',new Vector3(0,2,0),scene);camera.setTarget(new Vector3(0,2,10));camera.minZ=.1;camera.maxZ=350;
+ const world={scene,camera,mapId:'village',gameplayV03:true,touchDevice:true,lighting:{shadowsActive:false},shadows:{removeShadowCaster(){},addShadowCaster(){}}};
+ const range=plainsRenderRange(world,true);
+ assert.ok(range.cellCull>=100&&range.cellCull>range.fogStart,'0.3 village mobile cellCull extends past fogStart so perimeter trees stay steady');
+ const center=new Vector3(0,2,100),min=center.subtract(new Vector3(1,1,1)),max=center.add(new Vector3(1,1,1));
+ const rec={root:new TransformNode('rim-tree',scene),placement:{x:0,z:100,asset:'tree-01-round-oak',kind:'tree'},bounds:{center,radius:1,min,max},min,max,meshes:[]};
+ const visibility=new VillageVisibility(world,[rec],{touch:true});t.after(()=>visibility.dispose());
+ visibility.update(camera.globalPosition,camera.target,.2);
+ assert.equal(rec.root.isEnabled(),true,'tree at 100m enters active visibility');
+ // Stepping back 4m past cull range must NOT blink the tree off (6m hysteresis band)
+ camera.position.set(0,2,-5);camera.setTarget(new Vector3(0,2,10));visibility.timer=0;
+ visibility.update(camera.globalPosition,camera.target,.2);
+ assert.equal(rec.root.isEnabled(),true,'hysteresis keeps distant perimeter tree steady without flickering');
+ // Moving well past range+6m cleanly culls it
+ camera.position.set(0,2,-15);camera.setTarget(new Vector3(0,2,10));visibility.timer=0;
+ visibility.update(camera.globalPosition,camera.target,.2);
+ assert.equal(rec.cellActive,false,'tree well beyond hysteresis band culls cleanly');
+ assert.equal(rec.root.isEnabled(),false);
+});

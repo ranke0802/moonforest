@@ -157,7 +157,11 @@ export function createWagonModel({scene,wagon,heightAt=()=>0,shadows=null,signal
   }
   if(!disposed&&!scene?.isDisposed&&container.meshes.some(mesh=>mesh.getTotalVertices?.()>0&&mesh.material)){
    const job=createBossPreparation({label:'opening-wagon',scene,signal,isCurrent:()=>!disposed&&!scene.isDisposed&&!signal?.aborted});
+   // Keep the story wagon hidden during async shader warm-up so scene.render() never draws
+   // un-warmed meshes on the first frame yield (S23 12-12: 146.1 ms drawSubmissionMs stall).
+   root.setEnabled(false);
    try{await prepareModelShaders(container,{preparation:job,shadows,includeInstanceVariants:false,keepPrograms:true});}catch(error){if(disposed||signal?.aborted)return null;console.warn('[MoonForest 0.3] wagon shader warm skipped',error);}
+   finally{if(!disposed&&root&&!root.isDisposed?.())root.setEnabled(true);}
   }
   if(disposed){container.dispose();container=null;root?.dispose();root=null;return null;}
   return root;

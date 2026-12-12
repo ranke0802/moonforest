@@ -58,8 +58,11 @@ function cullCells(cells,bounds,p,camX,camY,camZ,range,detailRange,stats){
     const dx=camX-cx,dy=camY-cy,dz=camZ-cz;
     const distance=Math.sqrt(dx*dx+dy*dy+dz*dz)-radius;
     let active=false;
-    if(distance<range){
-      const limit=-radius-5;
+    // Hysteresis prevents distant village/forest tree cells from blinking on/off as the
+    // camera walks or orbits near the cull edge.
+    const effectiveRange=cell.active?range+6:range;
+    if(distance<effectiveRange){
+      const limit=-radius-(cell.active?8:5);
       active=
         p[0]*cx+p[1]*cy+p[2]*cz+p[3]>=limit&&
         p[4]*cx+p[5]*cy+p[6]*cz+p[7]>=limit&&
@@ -168,6 +171,8 @@ export class VillageVisibility {
     out.length=count;return out;
   }
   update(camera,player,dt){
+    // Keep cave rocks & cave shadow casters hidden while Mourning Elena 2P Domain Expansion owns the scene.
+    if(this.world.elenaDomainActive)return;
     const runtime=this.world.caveFog;
     if(this.fogRuntime!==runtime||this.fogRevision!==runtime?.fog.revision){
       this.fogRuntime=runtime;this.fogRevision=runtime?.fog.revision;

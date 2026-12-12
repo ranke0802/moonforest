@@ -18,13 +18,14 @@ import {
   MirrorTexture,
   Plane,
   RawTexture,
-  Scene,
   ShaderMaterial,
   Texture,
   Vector2,
   Vector3,
 } from '@babylonjs/core';
 import { CAVE_BOSS } from '../witch-cave-layout.js';
+import { createBossPreparation } from '../boss-preparation.js';
+import { prepareModelShaders } from '../boss-shader-warmup.js';
 import {
   FXLAB_NOISE_GLSL,
   FXLAB_SKY_FS,
@@ -66,6 +67,7 @@ uniform float uDomainRadius;
 uniform float uDomainFull;
 uniform float uArenaRadius;
 ${FXLAB_NOISE_GLSL}${FXLAB_SKY_GLSL}
+float fbm2(vec2 p){return vnoise(p)*.66+vnoise(p*2.03+17.1)*.34;}
 float hexDist(vec2 p){p=abs(p);return max(dot(p,normalize(vec2(1.,1.732))),p.x);}
 float hexEdge(vec2 uv){const vec2 r=vec2(1.,1.732);vec2 hh=r*.5;vec2 a=mod(uv,r)-hh;vec2 b=mod(uv-hh,r)-hh;
   vec2 g=dot(a,a)<dot(b,b)?a:b;return smoothstep(.065,.0,.5-hexDist(g));}
@@ -75,7 +77,7 @@ void main(){
 
   vec2 p=vPos.xz;
   vec3 V=normalize(cameraPos-vPos);
-  float wet=smoothstep(.28,.38,fbm(p*.025+7.));
+  float wet=smoothstep(.28,.38,fbm2(p*.025+7.));
   vec2 rip=vec2(vnoise(p*.9+skyTime*.35),vnoise(p*.9-skyTime*.3+9.))-.5;
 
   // Player foot ripple
@@ -102,15 +104,19 @@ void main(){
 
   if(mirrorOn>.5){
     vec2 mu=clamp(gl_FragCoord.xy/screenSize+n.xz*.22,vec2(0.002),vec2(0.998));
+    #ifdef MOBILE_DOMAIN
+    vec4 m=texture2D(mirrorTex,mu);
+    #else
     vec4 m=texture2D(mirrorTex,mu)*.4
       +(texture2D(mirrorTex,mu+mirrorTexel)
        +texture2D(mirrorTex,mu-mirrorTexel)
        +texture2D(mirrorTex,mu+vec2(mirrorTexel.x,-mirrorTexel.y))
        +texture2D(mirrorTex,mu-vec2(mirrorTexel.x,-mirrorTexel.y)))*.15;
+    #endif
     refl=mix(refl,m.rgb/max(m.a,.001),m.a*.94);
   }
 
-  vec2 hu=p*.52+vec2(fbm(p*.28),fbm(p*.28+4.))*1.1;
+  vec2 hu=p*.52+vec2(fbm2(p*.28),fbm2(p*.28+4.))*1.1;
   float ridge=hexEdge(hu);
   vec3 skyAmb=mix(horizonCol,zenithCol,.5)*.75+horizonCol*.25;
   vec3 salt=vec3(.95,.93,.98)*(skyAmb*.92+skySunCol*max(skySunDir.y,0.)*.75+vec3(.07));
@@ -129,8 +135,12 @@ void main(){
     col+=mix(vec3(.78,.36,1.0),vec3(1.0,.86,1.0),rim)*rim*2.2;
   }
 
+  // Analytical horizon blend avoids a duplicate full sky + 12-octave fbm evaluation per pixel.
   float dist=length(vPos-cameraPos);
-  col=mix(col,fxSky(normalize(vec3(-V.x,.002,-V.z))),smoothstep(horizonFog*.42,horizonFog,dist)*(1.-wet*.6));
+  vec3 horizDir=normalize(vec3(-V.x,.002,-V.z));
+  float horizSun=max(dot(horizDir,skySunDir),0.);
+  vec3 horizFade=horizonCol+sunGlow*(pow(horizSun,6.)*.45);
+  col=mix(col,horizFade,smoothstep(horizonFog*.42,horizonFog,dist)*(1.-wet*.6));
   gl_FragColor=vec4(col,1.);
 }
 `;
@@ -177,7 +187,8 @@ export function domainTodForHpRatio(hpRatio) {
 
 export function createElenaDomain(world, { ios = false, touch = false, doc = globalThis.document } = {}) {
   const scene = world.scene;
-  const mirrorRatio = ios ? 0.30 : touch ? 0.40 : 0.55;
+  const mobile = ios || touch;
+  const mirrorRatio = ios ? 0.25 : touch ? 0.30 : 0.50;
   const arenaY = CAVE_BOSS.height + 0.006; // Strictly below telegraphs (+0.045) & ground magic!
   const arenaCenter = new Vector3(CAVE_BOSS.x, CAVE_BOSS.height, CAVE_BOSS.z);
   const origin = arenaCenter.clone();
@@ -211,7 +222,8 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
   const hiddenRoots = [];
   let savedGroundEnabled = true;
   let savedClearColor = null;
-  let savedFogMode = null;
+  let savedFogStart = null;
+  let savedFogEnd = null;
   let savedFogColor = null;
   let shatterDom = null;
   let renderListTimer = 0;
@@ -240,6 +252,7 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
 
     saltMat = new ShaderMaterial('v03-domain-salt-mat', scene, { vertexSource: DOMAIN_SALT_VS, fragmentSource: DOMAIN_SALT_FS }, {
       attributes: ['position'],
+      defines: mobile ? ['#define MOBILE_DOMAIN'] : [],
       uniforms: [
         'world', 'viewProjection', ...FXLAB_SKY_UNIFORMS,
         'cameraPos', 'playerPos', 'bossPos', 'moving', 'shockOrigin', 'shockAge',
@@ -367,14 +380,18 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
       world.caveSanctuary?.setDomainHidden?.(true);
 
       hiddenRoots.length = 0;
-      const records = world.villagePrepared?.records ?? world.villageRenderRecords ?? [];
-      for (let i = 0; i < records.length; i++) {
-        const r = records[i]?.root;
-        if (r && !r.isDisposed?.() && r.isEnabled()) {
-          r.setEnabled(false);
-          hiddenRoots.push(r);
+      const hideList = (records) => {
+        if (!records) return;
+        for (let i = 0; i < records.length; i++) {
+          const r = records[i]?.root;
+          if (r && !r.isDisposed?.() && r.isEnabled()) {
+            r.setEnabled(false);
+            hiddenRoots.push(r);
+          }
         }
-      }
+      };
+      hideList(world.villagePrepared?.records ?? world.villageRenderRecords);
+      hideList(world.authoredPlacements?.records);
       // Also hide v03 cave-gate / cave-debris / lantern supports if present
       for (const name of ['v03-cave-gate', 'cave-lantern-supports']) {
         const n = scene.getTransformNodeByName?.(name) ?? scene.getMeshByName?.(name);
@@ -384,10 +401,15 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
         }
       }
 
+      // Never mutate scene.fogMode (changing FOGMODE invalidates #define FOG on every material
+      // in the scene and triggers 1.4-1.8 s synchronous shader recompiles on S23). Pushing
+      // fogStart/fogEnd far out clears fog from the Warrior & Elena with zero recompiles.
       savedClearColor = scene.clearColor?.clone?.() ?? null;
-      savedFogMode = scene.fogMode;
+      savedFogStart = scene.fogStart;
+      savedFogEnd = scene.fogEnd;
       savedFogColor = scene.fogColor?.clone?.() ?? null;
-      scene.fogMode = Scene.FOGMODE_NONE;
+      scene.fogStart = 500;
+      scene.fogEnd = 900;
       if (world.lighting?.key) world.lighting.key.intensity = Math.max(world.lighting.key.intensity ?? 1, 1.15);
     } else {
       if (world.ground && !world.ground.isDisposed?.()) world.ground.setEnabled(savedGroundEnabled);
@@ -398,10 +420,12 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
         if (r && !r.isDisposed?.()) r.setEnabled(true);
       }
       hiddenRoots.length = 0;
+      if (world.villageVisibility) world.villageVisibility.timer = 0;
       if (savedClearColor && scene.clearColor) scene.clearColor.copyFrom(savedClearColor);
-      if (savedFogMode !== null) scene.fogMode = savedFogMode;
+      if (savedFogStart !== null) scene.fogStart = savedFogStart;
+      if (savedFogEnd !== null) scene.fogEnd = savedFogEnd;
       if (savedFogColor && scene.fogColor) scene.fogColor.copyFrom(savedFogColor);
-      savedClearColor = null; savedFogMode = null; savedFogColor = null;
+      savedClearColor = null; savedFogStart = null; savedFogEnd = null; savedFogColor = null;
     }
   }
 
@@ -424,10 +448,13 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
 
   function prepare() {
     if (!ensureBuilt()) return Promise.resolve(false);
-    const checks = [ground, skyDome, shell]
-      .filter(Boolean)
-      .map(m => m.material?.forceCompilationAsync?.(m).catch(() => null));
-    return Promise.all(checks).then(() => true, () => false);
+    const meshes = [ground, skyDome, shell].filter(Boolean);
+    if (scene?.getEngine?.() && meshes.length) {
+      const job = createBossPreparation({ label: 'elena-domain', scene, isCurrent: () => !disposed && !scene.isDisposed });
+      return prepareModelShaders({ meshes }, { preparation: job, includeInstanceVariants: false, keepPrograms: true })
+        .then(() => true, () => false);
+    }
+    return Promise.resolve(true);
   }
 
   function expand(at = null) {
