@@ -184,8 +184,9 @@ export class WarriorEquipment {
     for (const mesh of [entry.mesh, ...entry.mesh.getChildMeshes(true)]) {
       const previous = mesh.geometry;
       if (!previous || previous === next) continue;
-      const reducedOutline = mesh.metadata?.moonforestOutline && mesh.metadata.simplifiedTriangles;
-      if (mesh !== entry.mesh && previous !== entry.worn && previous !== standard && !reducedOutline) continue;
+      const isOutline = mesh.metadata?.moonforestOutline === true;
+      const reducedOutline = isOutline && mesh.metadata.simplifiedTriangles;
+      if (mesh !== entry.mesh && previous !== entry.worn && previous !== standard && !isOutline) continue;
       if (reducedOutline && next === entry.worn) continue;
 
       // All weapon models have one painted primitive. Babylon otherwise retains a

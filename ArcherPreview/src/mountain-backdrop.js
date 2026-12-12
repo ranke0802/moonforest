@@ -1,4 +1,5 @@
-import { Color3, Mesh, PBRMaterial, VertexData } from '@babylonjs/core';
+import { Color3, Constants, Mesh, PBRMaterial, RawTexture, ShaderMaterial, Texture, VertexData } from '@babylonjs/core';
+const HORIZON_MOUNTAINS_URL = new URL('./v03/art/horizon-mountains.webp', import.meta.url).href;
 
 const TAU = Math.PI * 2;
 const clamp = value => Math.max(0, Math.min(1, value));
@@ -52,9 +53,108 @@ function peakHeight(angle, peaks) {
   return height;
 }
 
-// Two closed, irregular ridgelines. All shading is baked into vertex colors at
-// creation; no textures, lights, shadows, collision, animation or frame updates.
+const PANORAMA_VS = /* glsl */`
+precision highp float;
+attribute vec3 position;
+attribute vec2 uv;
+uniform mat4 world;
+uniform mat4 viewProjection;
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = viewProjection * (world * vec4(position, 1.0));
+}
+`;
+
+const PANORAMA_FS = /* glsl */`
+precision highp float;
+varying vec2 vUv;
+uniform sampler2D uTex;
+uniform vec3 uTint;
+uniform vec3 uHaze;
+uniform float uHazeStrength;
+uniform vec3 uSunGlow;
+void main() {
+  vec4 tex = texture2D(uTex, vUv);
+  if (tex.a < 0.015) discard;
+  float footMist = smoothstep(0.30, 0.02, vUv.y);
+  float crestMask = smoothstep(0.35, 0.92, vUv.y);
+  vec3 col = tex.rgb * uTint + uSunGlow * crestMask * 0.36;
+  col = mix(col, uHaze, clamp(uHazeStrength + footMist * 0.58, 0.0, 0.92));
+  gl_FragColor = vec4(col, tex.a);
+}
+`;
+
+function createPaintedHorizonBackdrop(scene) {
+  const segments = 64, radius = 160, yBottom = -14, yTop = 66, repeatU = 2;
+  const positions = [], uvs = [], indices = [];
+  for (let i = 0; i <= segments; i++) {
+    const t = i / segments;
+    const angle = t * TAU;
+    const x = Math.cos(angle) * radius;
+    const z = Math.sin(angle) * radius;
+    const u = t * repeatU;
+    positions.push(x, yBottom, z, x, yTop, z);
+    // Babylon Texture defaults to invertY=true, so v=0 is bottom (pine foothills) and v=1 is top (alpine peaks)
+    uvs.push(u, 0, u, 1);
+  }
+  for (let i = 0; i < segments; i++) {
+    const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
+    // Inward-facing cylinder winding
+    indices.push(a, c, b, b, c, d);
+  }
+  const mesh = new Mesh('forest-mountain-backdrop', scene);
+  const data = new VertexData();
+  data.positions = positions;
+  data.uvs = uvs;
+  data.indices = indices;
+  data.applyToMesh(mesh, false);
+
+  const material = new ShaderMaterial('mountain-painted-panorama', scene,
+    { vertexSource: PANORAMA_VS, fragmentSource: PANORAMA_FS },
+    {
+      attributes: ['position', 'uv'],
+      uniforms: ['world', 'viewProjection', 'uTint', 'uHaze', 'uHazeStrength', 'uSunGlow'],
+      samplers: ['uTex'],
+      needAlphaBlending: true,
+    });
+  material.backFaceCulling = false;
+  material.disableDepthWrite = true;
+  material.setColor3('uTint', new Color3(1.0, 1.03, 1.08));
+  material.setColor3('uHaze', new Color3(0.56, 0.72, 0.84));
+  material.setFloat('uHazeStrength', 0.16);
+  material.setColor3('uSunGlow', new Color3(0.08, 0.06, 0.03));
+
+  const eng = scene.getEngine?.();
+  const isNull = eng?.constructor?.name === 'NullEngine' || !eng?._gl;
+  let tex;
+  if (isNull) {
+    tex = new RawTexture(new Uint8Array([92, 118, 138, 255]), 1, 1, Constants.TEXTUREFORMAT_RGBA, scene, false, false, Texture.BILINEAR_SAMPLINGMODE, Constants.TEXTURETYPE_UNSIGNED_BYTE);
+    tex.name = 'horizon-mountains-fallback';
+    const internal = tex.getInternalTexture?.();
+    if (internal) internal.isReady = true;
+  } else {
+    tex = new Texture(HORIZON_MOUNTAINS_URL, scene, false, true, Texture.TRILINEAR_SAMPLINGMODE);
+    tex.name = 'horizon-mountains-webp';
+  }
+  tex.wrapU = Texture.WRAP_ADDRESSMODE;
+  tex.wrapV = Texture.CLAMP_ADDRESSMODE;
+  material.setTexture('uTex', tex);
+
+  mesh.material = material;
+  mesh.alphaIndex = -500;
+  mesh.applyFog = false;
+  mesh.isPickable = false;
+  mesh.checkCollisions = false;
+  mesh.receiveShadows = false;
+  mesh.freezeWorldMatrix();
+  mesh.metadata = { background: true, paintedPanorama: true, triangles: indices.length / 3 };
+  return mesh;
+}
+
+// Two closed, irregular ridgelines (0.2) or 360-degree hand-painted WebP Alpine panorama (0.3 natural).
 export function createMountainBackdrop(scene, {natural=false}={}) {
+  if (natural) return createPaintedHorizonBackdrop(scene);
   const positions = [], colors = [], indices = [];
   function triangle(a, b, c, palette, variation, far) {
     const ux = b[0]-a[0], uy = b[1]-a[1], uz = b[2]-a[2];

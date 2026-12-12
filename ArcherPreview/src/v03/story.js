@@ -26,6 +26,7 @@ import {createWagonHorse} from './wagon-horse.js';
 import {horseRate} from './horse-gait.js';
 import {createWagonRig} from './wagon-rig.js';
 import {createCaveGate} from './cave-gate.js';
+import {createCaveDungeon} from './cave-dungeon.js';
 import {createWagonModel,WAGON_SEAT} from './wagon-model.js';
 import {createSitPose} from './sit-pose.js';
 import {createCoachDrillController} from './story-coach-drill.js';
@@ -174,6 +175,8 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  // Jeffrey's defense errand (W01, defense-waves.js): stages, rewards and a lost stage's undo.
  // The witch cave's west gate and its winch (cave-gate.js, 2026-12-08).
  const caveGate=createCaveGate({api,hud,t,storage:()=>save.journey,touch});
+ // 0.3 Witch Cave 4-chamber sealed dungeon & Saint Elena clue relics (cave-dungeon.js).
+ const caveDungeon=createCaveDungeon({api,hud,t,storage:()=>save.journey,touch,doc,onModalChange:open=>api.input?.setSuspended?.(open)});
  const waves=createWaveErrand({api,storage:()=>save.journey,hud,content,results:rows=>errandResults(rows),announce:(parts,summary)=>announceReward(parts,summary),refresh:()=>refreshErrands(),focus:id=>selectPage(id)});
  const cast=[];let mapId=null,near=null,started=false,talking=false,disposed=false;
  // The cast of castMap, settled when every member's model is on stage (cast-models.js).
@@ -691,7 +694,8 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
     staged.introduced.add(key);staged.busy=true;talking=true;api.input.setSuspended(true);
     // Elena's entrance is a cut: the camera takes her lines and the hero's (elena-fight.js).
     const framed=step.intro==='elena-start'&&elenaFight.beginIntro();
-    void dialogue.play(content.DIALOGUES[step.intro]).catch(()=>null).then(played=>{if(framed)elenaFight.endIntro(!!played&&!disposed);}).finally(()=>{talking=false;staged.busy=false;if(!disposed){api.input.setSuspended(false);if(step.arrival)hud.flash(step.arrival);}});
+    const introLines=step.intro==='elena-start'?caveDungeon.enhanceElenaStartLines(content.DIALOGUES[step.intro]):content.DIALOGUES[step.intro];
+    void dialogue.play(introLines).catch(()=>null).then(played=>{if(framed)elenaFight.endIntro(!!played&&!disposed);}).finally(()=>{talking=false;staged.busy=false;if(!disposed){api.input.setSuspended(false);if(step.arrival)hud.flash(step.arrival);}});
    }
    return;
   }
@@ -1097,7 +1101,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   if(!started||talking||dialogue.open||api.battle.combatCount>0)return false;
   // While the wagon waits, E means push (at the roof side next to the driver).
   if(lift.active)return nearLift(api.getPlayer?.()?.position)?push():false;
-  if(!near)return caveGate.turn()||api.world?.treasureInteract?.open?.()===true;
+  if(!near)return caveDungeon.inspectNear()||caveGate.turn()||api.world?.treasureInteract?.open?.()===true;
   const member=near,npc=member.npc.id,menu=SERVICE_MENUS[npc];
   const services=!!(dialogue.choose&&menu&&(api.openTownShop||menu.every(id=>STORY_SERVICES.includes(id))));
   const restInMenu=services&&menu.includes('rest');
@@ -1879,7 +1883,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
  const onKey=event=>{
   if(event.code!=='KeyE'||event.repeat||event.defaultPrevented||!started||dialogue.open)return;
   if(doc.querySelector('dialog[open]'))return;
-  if(near||lift.active||caveGate.near){event.preventDefault();event.stopPropagation();void interact();}
+  if(near||lift.active||caveGate.near||caveDungeon.near){event.preventDefault();event.stopPropagation();void interact();}
  };
  // Capture phase: the game's own key handler on window (E = potion) must not
  // also receive the key that starts a conversation.
@@ -1921,7 +1925,8 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    tips.yieldFor=Math.max(tips.yieldFor,seconds);
   },
   get dialogueOpen(){return dialogue.open;},
-  get near(){return near!==null||lift.active||caveGate.near;},
+  get near(){return near!==null||lift.active||caveGate.near||caveDungeon.near;},
+  get caveDungeon(){return caveDungeon;},
   configureCombat,
   tickSlow(dt){slow.left=Math.max(0,slow.left-dt);updateSlowZoom();},
   resetSlow(){slow.left=0;},
@@ -1991,6 +1996,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
     errands.notify({type:'town',action:'craft',item:'alpha-fang-blade'});
    }
    caveGate.bind(key,fresh);
+   caveDungeon.bind(key,fresh);
    errandPoll=0;greetKey=key?key+':greeted':GREET_KEY;loadGreeted();
    if(fresh){greeted.clear();try{save.journey.removeItem(greetKey);}catch{/* optional */}}
    pageKey=key?key+':page':PAGE_KEY;loadPage();if(fresh){questPage=null;storePage();}
@@ -2022,7 +2028,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    scene.pending=false;scene.pendingFor=0;
    try{dialogue.cancel();}catch{/* nothing open */}talking=false;
    elenaFight.reset();heldDefeat=null;
-   clearCast();caveGate.release();mapId=null;started=false;
+   clearCast();caveGate.release();caveDungeon.release();mapId=null;started=false;
    api.onTownEvent?.(null);hud.setQuestPages(null);errandMarks.clear();waves.stop();
    guide.visual?.hide();guide.key=null;guide.shown=false;
    try{api.setMapMarkers?.([]);}catch{/* optional */}
@@ -2040,6 +2046,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   questDrops,
   defeat(event){
    if(!started||!event)return;
+   caveDungeon.noteDefeat({...event,map:mapId});
    const step=log.step(),row={type:'defeat',kind:event.family&&step?.kind===event.family?event.family:event.kind,family:event.family??null,source:event.kind,actor:event.actorDefinitionId??null,map:mapId};
    if(event.kind&&!event.wave)visitKills.add(event.kind);
    if(event.kind==='elena'&&event.phase===2&&elenaFight.holdsDefeat(step)){heldDefeat=row;return;}
@@ -2095,7 +2102,9 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    const playerActor=api.getPlayer?.()??null,player=playerActor?.position;
    if(wagonDown())poseWagonForStory();horseMotion(dt);wagonCollision(scene.active?null:wagonDown()||lift.active?'down':'up');
    driverMotion();
-   caveGate.update(dt,{mapId,player:player??null,cleared:!content.QUESTS.some(quest=>quest.id===ELENA_FIGHT.quest)||log.isDone(ELENA_FIGHT.quest),free:!talking&&!dialogue.open&&!lift.active});
+   const caveCleared=!content.QUESTS.some(quest=>quest.id===ELENA_FIGHT.quest)||log.isDone(ELENA_FIGHT.quest);
+   caveGate.update(dt,{mapId,player:player??null,cleared:caveCleared,free:!talking&&!dialogue.open&&!lift.active&&!caveDungeon.modalOpen});
+   caveDungeon.update(dt,{mapId,player:player??null,cleared:caveCleared,free:!talking&&!dialogue.open&&!lift.active});
    const lifted=updateLift(dt,player);shaftMotion();if(lifted)return;
    if(player&&!talking&&!dialogue.open&&!lift.active){
     let best=null,bestSq=TALK_RANGE_SQ,inRange=0;
@@ -2128,7 +2137,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
     else if(near){
      const quest=log.isTarget(near.npc.id)||(near.npc.waves===false?quietMarks:errandMarks).has(near.npc.id),clue=near.npc.clue===true;
      showTalkPrompt(near,clue?'inspect':quest?'quest':'idle');
-    }else{const alt=caveGate.near?caveGate.prompt:api.world?.treasureInteract?.prompt??null;setPrompt(alt&&api.battle.combatCount===0?alt:null);}
+    }else{const alt=caveDungeon.near?caveDungeon.prompt:caveGate.near?caveGate.prompt:api.world?.treasureInteract?.prompt??null;setPrompt(alt&&api.battle.combatCount===0?alt:null);}
    }
    if((errandPoll-=dt)<=0){errandPoll=1;if(deliveryOpen())refreshErrands();}
    updateBubble(dt);shieldTalk();coach(dt);updateSlow(dt);configureCombat();contextTips();runTips(dt);stageFight(player);updateGuide(dt,player);updateMarkers(player);
@@ -2196,6 +2205,6 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   },
   inspectDialogueOpen:()=>dialogue.inspectOpen(),
   inspect:()=>({sceneTime:scene.active?+scene.time.toFixed(2):null,driver:fallen.state,lift:lift.active?{x:lift.spot.x,z:lift.spot.z,count:lift.count}:null,started,mapId,cast:cast.map(member=>({id:member.npc.id,x:member.x,z:member.z})),near:near?.npc.id??null,quest:log.quest()?.id??null,step:log.step()?.id??null,objective:log.objective(),dialogue:dialogue.open,hint:coachState.index,guideVisible:guide.visual?.visible===true,guide:guide.key,guideAt:guide.key?{x:+guide.track.position.x.toFixed(1),z:+guide.track.position.z.toFixed(1)}:null,tips:[...tips.seen],tip:tips.showing?.id??null,justGuards:combatState.justCount}),
-  dispose(){if(disposed)return;cueCombat(false);disposed=true;caveGate.dispose();elenaFight.dispose();cinema(false);if(api.world?.ridingBlockers===castBlocks)api.world.ridingBlockers=null;hudSpace?.dispose();hudSpace=null;restoreSlowZoom();zoom.camera=null;cancelOpeningCast();cancelRaidWarning();api.onTownEvent?.(null);stopSleepPose();doc.removeEventListener('keydown',onKey,true);guide.visual?.dispose();guide.visual=null;clearCast();markers?.dispose();markers=null;api.setMapMarkers?.([]);dialogue.dispose();hud.dispose();},
+  dispose(){if(disposed)return;cueCombat(false);disposed=true;caveGate.dispose();caveDungeon.dispose();elenaFight.dispose();cinema(false);if(api.world?.ridingBlockers===castBlocks)api.world.ridingBlockers=null;hudSpace?.dispose();hudSpace=null;restoreSlowZoom();zoom.camera=null;cancelOpeningCast();cancelRaidWarning();api.onTownEvent?.(null);stopSleepPose();doc.removeEventListener('keydown',onKey,true);guide.visual?.dispose();guide.visual=null;clearCast();markers?.dispose();markers=null;api.setMapMarkers?.([]);dialogue.dispose();hud.dispose();},
  };
 }

@@ -15,29 +15,29 @@ export const THERMAL_MODES = Object.freeze(['auto', 'cool', 'max']);
 
 export const THERMAL_PROFILES = Object.freeze({
   // Stage 0 (auto cool): crisp 60 FPS active play, 30 FPS rest during dialogue/menus/idle,
-  // 1.65 DPR cap trims wasted >1.65 HiDPI overdraw (~32% less GPU fill vs 2.0 DPR on S23).
+  // 1.50 DPR cap trims wasted >1.50 HiDPI overdraw (~44% less GPU fill vs 2.0 DPR on S23).
   auto0: Object.freeze({
     stage: 0, label: 'cool', activeFpsCap: 60, idleFpsCap: 30, idleRest: true,
-    renderScaleMul: 1.0, maxTouchPixelRatio: 1.65,
-    meadowScale: 1.0, detailCullCap: 58, shadowRefresh: null, actorShadowRange: null, skipPollen: false,
+    renderScaleMul: 1.0, maxTouchPixelRatio: 1.50,
+    meadowScale: 0.88, detailCullCap: 48, shadowRefresh: null, actorShadowRange: null, skipPollen: false,
   }),
   // Stage 1 (auto warm): proactive GPU wattage trim BEFORE chassis heats up; keeps full 60 FPS!
   auto1: Object.freeze({
     stage: 1, label: 'warm', activeFpsCap: 60, idleFpsCap: 30, idleRest: true,
-    renderScaleMul: 0.88, maxTouchPixelRatio: 1.48,
-    meadowScale: 0.70, detailCullCap: 44, shadowRefresh: 2, actorShadowRange: 22, skipPollen: true,
+    renderScaleMul: 0.88, maxTouchPixelRatio: 1.35,
+    meadowScale: 0.65, detailCullCap: 36, shadowRefresh: 2, actorShadowRange: 20, skipPollen: true,
   }),
-  // Stage 2 (auto hot): breaks sustained thermal throttling with clean 2:1 VSync 30 FPS + -58% pixels.
+  // Stage 2 (auto hot): breaks sustained thermal throttling with clean 2:1 VSync 30 FPS + -63% pixels.
   auto2: Object.freeze({
     stage: 2, label: 'hot', activeFpsCap: 30, idleFpsCap: 24, idleRest: true,
-    renderScaleMul: 0.78, maxTouchPixelRatio: 1.30,
-    meadowScale: 0.52, detailCullCap: 34, shadowRefresh: 2, actorShadowRange: 16, skipPollen: true,
+    renderScaleMul: 0.78, maxTouchPixelRatio: 1.22,
+    meadowScale: 0.48, detailCullCap: 28, shadowRefresh: 2, actorShadowRange: 14, skipPollen: true,
   }),
-  // Explicit low-heat marathon mode: cuts SoC wattage by >50% from second 0.
+  // Explicit low-heat marathon mode: cuts SoC wattage by >55% from second 0.
   cool: Object.freeze({
     stage: 2, label: 'cool-lock', activeFpsCap: 30, idleFpsCap: 24, idleRest: true,
-    renderScaleMul: 0.82, maxTouchPixelRatio: 1.35,
-    meadowScale: 0.60, detailCullCap: 38, shadowRefresh: 2, actorShadowRange: 18, skipPollen: true,
+    renderScaleMul: 0.80, maxTouchPixelRatio: 1.28,
+    meadowScale: 0.55, detailCullCap: 34, shadowRefresh: 2, actorShadowRange: 16, skipPollen: true,
   }),
   // Uncapped max-performance mode (desktop default / user opt-out on mobile).
   max: Object.freeze({
@@ -70,8 +70,8 @@ export function writeThermalMode(storage, mode, touchDevice = false) {
 }
 
 const WINDOW_MS = 2000;
-const WARM_HOLD_MS = 10000;
-const HOT_HOLD_MS = 12000;
+const WARM_HOLD_MS = 8000;
+const HOT_HOLD_MS = 10000;
 const COOLDOWN_MS = 26000;
 const MAX_HISTORY = 16;
 
@@ -156,7 +156,7 @@ export function createThermalGuard({
     const pressureWarm = lastPressure === 'fair';
 
     if (stage === 0) {
-      const isWarm = avgWork >= 11.5 || adaptiveLevel >= 2 || pressureWarm || pressureHot;
+      const isWarm = avgWork >= 10.5 || adaptiveLevel >= 2 || pressureWarm || pressureHot;
       if (isWarm) {
         warmMs += pressureHot ? dtMs * 2 : dtMs;
         if (warmMs >= WARM_HOLD_MS) {
@@ -170,8 +170,8 @@ export function createThermalGuard({
     }
 
     if (stage === 1) {
-      const isHot = avgWork >= 15.2 || adaptiveLevel >= 4 || pressureHot;
-      const isCool = avgWork > 0 && avgWork < 9.2 && adaptiveLevel <= 1 && !pressureWarm && !pressureHot;
+      const isHot = avgWork >= 14.5 || adaptiveLevel >= 4 || pressureHot;
+      const isCool = avgWork > 0 && avgWork < 8.8 && adaptiveLevel <= 1 && !pressureWarm && !pressureHot;
       if (isHot) {
         coolMs = 0;
         hotMs += pressureHot ? dtMs * 2 : dtMs;

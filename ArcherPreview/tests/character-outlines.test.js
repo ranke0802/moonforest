@@ -57,6 +57,13 @@ test('equipment silhouettes follow mounted transforms without copying buffers or
   const shells = attachCharacterOutlines(asset, 'warrior');
   assert.equal(shells.length, 2); assert.equal(scene.geometries.length, geometries);
   assert.deepEqual(attachCharacterOutlines(asset, 'warrior'), [], 'repeated setup must not stack outlines');
+  const swordShell = shells.find(s => s.parent.name === 'Golden_Oathblade');
+  assert.equal(swordShell?.metadata?.weaponOutline, true, 'equipped sword uses screen-pixel weapon outline');
+  assert.ok((swordShell?.metadata?.outlinePixels ?? 0) >= 1.15, 'equipped sword keeps visible pixel ink thickness');
+  const swordBound = {};
+  swordShell.material.getEffect = () => ({ isReady:()=>true, setTexture(){}, setFloat:(k,v)=>{ swordBound[k]=v; }, setFloat2(){}, setColor3(){} });
+  swordShell.material.onBindObservable.notifyObservers(swordShell);
+  assert.ok(swordBound.outlinePixels >= 1.15 && swordBound.outlineWidth === 0, 'sword binds screen-pixel outline instead of sub-pixel world width');
   for (const shell of shells) {
     const source = shell.parent;
     assert.equal(shell.geometry, source.geometry);

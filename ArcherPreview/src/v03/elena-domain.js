@@ -307,10 +307,15 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
       if (!isNull) {
         mirror = new MirrorTexture('v03-domain-mirror', { ratio: mirrorRatio }, scene, false);
         mirror.mirrorPlane = Plane.FromPositionAndNormal(new Vector3(0, arenaY, 0), new Vector3(0, -1, 0));
-        // Actors stand strictly above the flat salt plane: clearing scene.clipPlane after
-        // MirrorTexture's own observer prevents Babylon from triggering a 1.4s synchronous
-        // #define CLIPPLANE shader recompile on all 13 Warrior + Mourning Elena submeshes!
-        mirror.onBeforeRenderObservable.add(() => { scene.clipPlane = null; });
+        // Actors stand strictly above the flat salt plane: clearing scene.clipPlane and
+        // scene._mirroredCameraPosition after MirrorTexture's own observer prevents Babylon
+        // from triggering a 1.38s synchronous #define CLIPPLANE / #define MIRRORED shader
+        // recompile on all 10+ Warrior & Mourning Elena PBR submeshes (_forcedViewPosition
+        // still supplies the reflected eye position to shaders).
+        mirror.onBeforeRenderObservable.add(() => {
+          scene.clipPlane = null;
+          scene._mirroredCameraPosition = null;
+        });
         mirror.refreshRate = mobile ? 2 : 1;
         mirror.renderList = [];
         mirror.clearColor = new Color4(0, 0, 0, 0);
@@ -404,11 +409,11 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
       hideList(world.authoredPlacements?.records);
       hideList(world.authoredPlacements?.renderRecords);
       hideList(world.questDestructionRecords);
-      // Also hide cave quest chests, cave gate, lantern supports & loot drops floating above the cave floor
+      // Also hide cave quest chests, cave gate, dungeon seals/clues, lantern supports & loot drops floating above the cave floor
       for (const n of scene.transformNodes ?? []) {
-        if (/^(quest-prop-|v03-cave-gate|cave-lantern-supports|v03-item-drop-)/.test(n.name)) hideNode(n);
+        if (/^(quest-prop-|v03-cave-gate|v03-cave-dungeon|cave-lantern-supports|v03-item-drop-)/.test(n.name)) hideNode(n);
       }
-      for (const name of ['v03-cave-gate', 'cave-lantern-supports']) {
+      for (const name of ['v03-cave-gate', 'v03-cave-dungeon', 'cave-lantern-supports']) {
         hideNode(scene.getTransformNodeByName?.(name) ?? scene.getMeshByName?.(name));
       }
 
@@ -461,6 +466,11 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
     if (!ensureBuilt()) return Promise.resolve(false);
     const meshes = [ground, skyDome, shell].filter(Boolean);
     if (scene?.getEngine?.() && meshes.length) {
+      // Pre-trigger ShaderMaterial compilation behind the cave loading cover so Phase 2
+      // domain expansion never stalls on v03-domain-salt-mat / shell / sky first draw.
+      for (let i = 0; i < meshes.length; i++) {
+        try { meshes[i].material?.isReady?.(meshes[i], false); } catch { /* ignore */ }
+      }
       const job = createBossPreparation({ label: 'elena-domain', scene, isCurrent: () => !disposed && !scene.isDisposed });
       return prepareModelShaders({ meshes }, { preparation: job, includeInstanceVariants: false, keepPrograms: true })
         .then(() => true, () => false);

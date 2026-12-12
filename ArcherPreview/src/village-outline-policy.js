@@ -15,8 +15,8 @@ function triangleCount(mesh,coverage,lodCache,triangleCache){
   const triangles=Math.ceil(chosen.getTotalIndices()/3);triangleCache?.set(chosen,triangles);return triangles;
 }
 export function outlineTriangleCount(mesh,coverage){return triangleCount(mesh,coverage);}
-export function selectVillageOutlines(entries,touch,previous=new Set(),minimumCoverage=VILLAGE_INK_MIN_COVERAGE){
-  const budget=touch?160000:260000,limit=touch?96:144;
+export function selectVillageOutlines(entries,touch,previous=new Set(),minimumCoverage=VILLAGE_INK_MIN_COVERAGE,{budget:customBudget=null,limit:customLimit=null}={}){
+  const budget=customBudget??(touch?160000:260000),limit=customLimit??(touch?96:144);
   // Restrict memoization to this synchronous selection: streamed LOD promotion
   // and index changes must be observed by the very next selection.
   const lodCache=new Map(),triangleCache=new Map();
@@ -32,4 +32,4 @@ export function selectVillageOutlines(entries,touch,previous=new Set(),minimumCo
   }
   return {chosen,triangles};
 }
-export function villageInkWidth(kind){return kind==='tree'?.007:['shrub','garden','ground-detail'].includes(kind)?.004:.012;}
+export function villageInkWidth(kind,editionV03=false){return kind==='tree'?(editionV03?.009:.007):['shrub','garden','ground-detail'].includes(kind)?.004:.012;}

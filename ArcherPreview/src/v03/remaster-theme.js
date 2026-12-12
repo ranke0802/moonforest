@@ -23,7 +23,7 @@ const WEATHER_BLEND_SECONDS=10;
 const CLOCK_REFRESH_SECONDS=0.25;
 const CLOCK_SAVE_SECONDS=15;
 
-const DEFAULT_PREFS=Object.freeze({enabled:true,time:'auto',nature:true,bgOutlines:false});
+const DEFAULT_PREFS=Object.freeze({enabled:true,time:'auto',nature:true,bgOutlines:true});
 
 export function wrapHour(hour){
   const n=Number(hour);
@@ -102,7 +102,8 @@ export function readRemasterPrefs(storage){
       if(typeof parsed.enabled==='boolean')out.enabled=parsed.enabled;
       if(REMASTER_TIMES.includes(parsed.time))out.time=parsed.time;
       if(typeof parsed.nature==='boolean')out.nature=parsed.nature;
-      if(typeof parsed.bgOutlines==='boolean')out.bgOutlines=parsed.bgOutlines;
+      // v2 default enables lightweight near-range scenery ink for art consistency across weapons, forge & forest.
+      if(typeof parsed.bgOutlines==='boolean'&&(parsed.bgOutlinesV2===true||parsed.bgOutlines===true))out.bgOutlines=parsed.bgOutlines;
     }
   }catch{/* invalid saved preference falls back to defaults */}
   return out;
@@ -116,6 +117,7 @@ export function writeRemasterPrefs(storage,prefs){
       time:REMASTER_TIMES.includes(prefs.time)?prefs.time:'auto',
       nature:prefs.nature!==false,
       bgOutlines:prefs.bgOutlines===true,
+      bgOutlinesV2:true,
     };
     storage.setItem(V03_REMASTER_KEY,JSON.stringify(clean));
     return true;
@@ -754,18 +756,36 @@ export function createV03Remaster({
           const hz0=haze?haze[0]*(1-rainMix*.5):0;
           const hz1=haze?haze[1]*(1-rainMix*.5):0;
           const hz2=haze?haze[2]*(1-rainMix*.5):0;
-          const mKey=`${Math.round(mr*200)},${Math.round(mg*200)},${Math.round(mb*200)},${Math.round(hz0*200)},${Math.round(hz1*200)},${Math.round(hz2*200)}`;
-          if(mKey!==lastMountainKey){
-            lastMountainKey=mKey;
-            mountainColor.set(mr,mg,mb);
-            mountainHaze.set(hz0,hz1,hz2);
-            const mMat=world.mountains.material;
-            if(mMat.albedoColor){
-              // Keep the single distant-mountain material unfrozen once thawed:
-              // Babylon's unfreeze() scans every submesh in the entire scene (3,000+ meshes -> 90-160ms hitch).
-              if(mMat.isFrozen)mMat.unfreeze();
-              mMat.albedoColor.copyFrom(mountainColor);
-              if(mMat.emissiveColor)mMat.emissiveColor.copyFrom(mountainHaze);
+          const mMat=world.mountains.material;
+          if(world.mountains.metadata?.paintedPanorama&&mMat.setColor3){
+            const night=preset.skyNight??0;
+            const fogStr=Math.min(0.68,0.14+rainMix*0.30+(state.fogIntensity??0)*0.34+night*0.10);
+            const ptR=Math.min(1.22,mr*(0.88-night*0.44)+0.06);
+            const ptG=Math.min(1.22,mg*(0.86-night*0.38)+0.08);
+            const ptB=Math.min(1.28,mb*(0.84-night*0.20)+0.14);
+            const pKey=`p:${Math.round(ptR*100)},${Math.round(ptG*100)},${Math.round(ptB*100)},${Math.round(baseFogColor.r*100)},${Math.round(baseFogColor.g*100)},${Math.round(baseFogColor.b*100)},${Math.round(fogStr*100)}`;
+            if(pKey!==lastMountainKey){
+              lastMountainKey=pKey;
+              mountainColor.set(ptR,ptG,ptB);
+              mountainHaze.set(baseFogColor.r,baseFogColor.g,baseFogColor.b);
+              mMat.setColor3('uTint',mountainColor);
+              mMat.setColor3('uHaze',mountainHaze);
+              mMat.setFloat('uHazeStrength',fogStr);
+              mMat.setColor3('uSunGlow',new Color3(skyGlowVec.x,skyGlowVec.y,skyGlowVec.z));
+            }
+          }else{
+            const mKey=`${Math.round(mr*200)},${Math.round(mg*200)},${Math.round(mb*200)},${Math.round(hz0*200)},${Math.round(hz1*200)},${Math.round(hz2*200)}`;
+            if(mKey!==lastMountainKey){
+              lastMountainKey=mKey;
+              mountainColor.set(mr,mg,mb);
+              mountainHaze.set(hz0,hz1,hz2);
+              if(mMat.albedoColor){
+                // Keep the single distant-mountain material unfrozen once thawed:
+                // Babylon's unfreeze() scans every submesh in the entire scene (3,000+ meshes -> 90-160ms hitch).
+                if(mMat.isFrozen)mMat.unfreeze();
+                mMat.albedoColor.copyFrom(mountainColor);
+                if(mMat.emissiveColor)mMat.emissiveColor.copyFrom(mountainHaze);
+              }
             }
           }
         }
@@ -780,7 +800,12 @@ export function createV03Remaster({
         if(lastMountainKey!=='classic'){
           lastMountainKey='classic';
           const mMat=world.mountains?.material;
-          if(mMat?.albedoColor){
+          if(world.mountains?.metadata?.paintedPanorama&&mMat?.setColor3){
+            mMat.setColor3('uTint',WHITE);
+            mMat.setColor3('uHaze',SKY_HORIZON);
+            mMat.setFloat('uHazeStrength',0.14);
+            mMat.setColor3('uSunGlow',BLACK);
+          }else if(mMat?.albedoColor){
             if(mMat.isFrozen)mMat.unfreeze();
             mMat.albedoColor.copyFrom(WHITE);
             if(mMat.emissiveColor)mMat.emissiveColor.copyFrom(BLACK);

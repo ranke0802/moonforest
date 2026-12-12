@@ -4,6 +4,8 @@
 import {CAVE_BOSS} from '../witch-cave-layout.js';
 import {CAVE_SPAWN} from '../map-route.js';
 import {createElenaDomain} from './elena-domain.js';
+import {createCaveDungeon} from './cave-dungeon.js';
+import {t} from './i18n.js';
 
 export const CAVE_PREVIEW_MODES=Object.freeze({
  cave:Object.freeze({character:'warrior-v5',mapId:'witch-cave',label:'검수 · 마녀의 동굴 (성소)'}),
@@ -30,9 +32,9 @@ function buildSwitchHref(href,nextPreview){
  }catch{return null;}
 }
 
-export function createCavePreviewController({doc,view,root,battle,api,mode}){
+ export function createCavePreviewController({doc,view,root,battle,api,mode}){
  const info=CAVE_PREVIEW_MODES[mode]??CAVE_PREVIEW_MODES.cave;
- let domain=null,banner=null,disposed=false,expandDelay=0,expanded=false,shattered=false;
+ let domain=null,dungeon=null,dungeonUnlocked=false,keyHandler=null,clueBtn=null,banner=null,disposed=false,expandDelay=0,expanded=false,shattered=false;
 
  function mountBanner(){
   if(banner||!doc?.createElement)return;
@@ -60,7 +62,14 @@ export function createCavePreviewController({doc,view,root,battle,api,mode}){
     if(href)view?.location?.replace?.(href);
    });
    banner.append(toCave);
-  }else{
+   }else{
+   const unlockBtn=doc.createElement('button');
+   unlockBtn.type='button';unlockBtn.textContent='봉인 전체 열기';unlockBtn.style.cssText=btnStyle;
+   unlockBtn.addEventListener('click',()=>{
+    dungeonUnlocked=!dungeonUnlocked;
+    unlockBtn.textContent=dungeonUnlocked?'봉인 복구':'봉인 전체 열기';
+   });
+   banner.append(unlockBtn);
    const toBoss=doc.createElement('button');
    toBoss.type='button';toBoss.textContent='2P 영역전개로';toBoss.style.cssText=btnStyle;
    toBoss.addEventListener('click',()=>{
@@ -117,7 +126,7 @@ export function createCavePreviewController({doc,view,root,battle,api,mode}){
    domain=createElenaDomain(api.world,{ios,touch:!!api.world?.touchDevice,doc});
    await domain.prepare?.();
    shattered=false;expanded=false;expandDelay=0.55;
-  }else{
+   }else{
    const px=CAVE_SPAWN.x,pz=CAVE_SPAWN.z;
    const yaw=Math.atan2(bx-px,bz-pz);
    api.resetStage?.({x:px,z:pz,yaw});
@@ -125,14 +134,44 @@ export function createCavePreviewController({doc,view,root,battle,api,mode}){
    if(typeof battle?.activateResident==='function'){
     await battle.activateResident(api.getPlayer?.(),{reset:true,phase:1,home:{x:bx,z:bz}});
    }
+   dungeon?.dispose?.();
+   dungeon=createCaveDungeon({api,hud:null,t,storage:()=>null,touch:!!api.world?.touchDevice,doc,onModalChange:open=>api.input?.setSuspended?.(open)});
+   dungeon.bind(null,true);
+   if(doc?.addEventListener&&!keyHandler){
+    keyHandler=ev=>{
+     if(ev.code==='KeyE'&&!ev.repeat&&dungeon?.near){ev.preventDefault();ev.stopPropagation();dungeon.inspectNear();}
+    };
+    doc.addEventListener('keydown',keyHandler,true);
+   }
   }
   return true;
  }
 
  function update(dt){
-  if(disposed||mode!=='elena2p'||!domain)return;
-  const boss=activeBoss();
+  if(disposed)return;
   const player=api.getPlayer?.();
+  if(mode==='cave'&&dungeon){
+   dungeon.update(dt,{mapId:'witch-cave',player:player?.position??null,cleared:dungeonUnlocked,preview2p:false,free:true});
+   if(dungeon.near&&!dungeon.modalOpen){
+    if(!clueBtn&&doc?.createElement){
+     clueBtn=doc.createElement('button');
+     clueBtn.type='button';
+     clueBtn.style.cssText='position:fixed;left:50%;bottom:max(26px,calc(env(safe-area-inset-bottom) + 18px));transform:translateX(-50%);z-index:46;padding:10px 20px;border-radius:999px;border:1px solid #e6c778cc;background:linear-gradient(160deg,#2a2040ee,#161124f2);color:#fff4d6;font:600 14px/1.2 var(--v03-font,sans-serif);box-shadow:0 6px 22px #000a;cursor:pointer;touch-action:manipulation;';
+     clueBtn.addEventListener('click',()=>dungeon?.inspectNear?.());
+     (doc.body??root)?.append(clueBtn);
+    }
+    if(clueBtn){
+     clueBtn.hidden=false;
+     const label=dungeon.prompt?`${dungeon.prompt.name} · ${dungeon.prompt.action}`:t('caveDungeon.inspect');
+     if(clueBtn.textContent!==label)clueBtn.textContent=label;
+    }
+   }else if(clueBtn){
+    clueBtn.hidden=true;
+   }
+   return;
+  }
+  if(mode!=='elena2p'||!domain)return;
+  const boss=activeBoss();
   if(!expanded){
    expandDelay-=dt;
    if(expandDelay<=0){
@@ -150,6 +189,9 @@ export function createCavePreviewController({doc,view,root,battle,api,mode}){
 
  function dispose(){
   disposed=true;
+  if(keyHandler&&doc?.removeEventListener){doc.removeEventListener('keydown',keyHandler,true);keyHandler=null;}
+  clueBtn?.remove?.();clueBtn=null;
+  dungeon?.dispose?.();dungeon=null;
   domain?.dispose?.();domain=null;
   banner?.remove?.();banner=null;
  }

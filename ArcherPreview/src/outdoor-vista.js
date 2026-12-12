@@ -49,15 +49,27 @@ export function villageVistaPositions(source){
 
 const states=new WeakMap();
 export function configureOutdoorVista(world,{village=true,plains=false,villageNotch=village}={}){
- const mesh=world.mountains;let state=states.get(mesh);
- if(!state){state={base:Float32Array.from(mesh.getVerticesData('position')),plains:null,village:null,mode:'base'};states.set(mesh,state);}
- const mode=plains?'plains':villageNotch?'village':'base';
- if(state.mode!==mode){
-  if(plains&&!state.plains)state.plains=plainsVistaPositions(state.base);
-  if(mode==='village'&&!state.village)state.village=villageVistaPositions(state.base);
-  mesh.setVerticesData('position',plains?state.plains:mode==='village'?state.village:state.base,false);mesh.refreshBoundingInfo();state.mode=mode;
+ const mesh=world.mountains;
+ if(mesh?.metadata?.paintedPanorama){
+  mesh.unfreezeWorldMatrix();
+  // Radius 160 m base cylinder -> plains 416 m (well inside 1024 far & outside 106 m playable disk),
+  // village 280 m (inside 350 far & outside village walls), forest 184 m (inside 220 far).
+  if(plains)mesh.scaling.set(2.6,2.35,2.6);
+  else if(village)mesh.scaling.set(1.75,1.45,1.75);
+  else mesh.scaling.set(1.15,1.15,1.15);
+  mesh.rotation.y=plains?boundary.yaw:0;
+  mesh.freezeWorldMatrix();
+ }else{
+  let state=states.get(mesh);
+  if(!state){state={base:Float32Array.from(mesh.getVerticesData('position')),plains:null,village:null,mode:'base'};states.set(mesh,state);}
+  const mode=plains?'plains':villageNotch?'village':'base';
+  if(state.mode!==mode){
+   if(plains&&!state.plains)state.plains=plainsVistaPositions(state.base);
+   if(mode==='village'&&!state.village)state.village=villageVistaPositions(state.base);
+   mesh.setVerticesData('position',plains?state.plains:mode==='village'?state.village:state.base,false);mesh.refreshBoundingInfo();state.mode=mode;
+  }
+  mesh.unfreezeWorldMatrix();mesh.scaling.set(...(plains?[1,1,1]:village?VILLAGE_MOUNTAIN_SCALE:[1,1,1]));mesh.freezeWorldMatrix();
  }
- mesh.unfreezeWorldMatrix();mesh.scaling.set(...(plains?[1,1,1]:village?VILLAGE_MOUNTAIN_SCALE:[1,1,1]));mesh.freezeWorldMatrix();
  const yaw=plains?boundary.yaw:0;
  if(world.sky?.mesh)world.sky.mesh.rotation.y=yaw;
  world.lighting?.setWorldYaw(yaw);

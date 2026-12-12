@@ -125,7 +125,7 @@ export class VillageOutlines {
       material.backFaceCulling=true;material.cullBackFaces=false;material.disableDepthWrite=true;
       material.metadata={villageOutline:true,villageOutlineUsesSource:source=>this.sources.has(source)&&this.tintedSources.has(source)===tinted&&source.isVerticesDataPresent(VertexBuffer.ColorKind)===vertexColor};
       Object.assign(material.stencil,{enabled:true,func:Constants.NOTEQUAL,backFunc:Constants.NOTEQUAL,funcRef:4,funcMask:4,mask:0,opStencilDepthPass:Constants.KEEP,backOpStencilDepthPass:Constants.KEEP});
-      material.setColor3('inkColor',new Color3(.065,.052,.044));material.setVector2('inkFogRange',this.fogRange);
+      material.setColor3('inkColor',world.gameplayV03?new Color3(.085,.072,.068):new Color3(.065,.052,.044));material.setVector2('inkFogRange',this.fogRange);
       // A streamed geometry promotion can add a variant after onBeforeRender.
       // Give it the same current uniforms even if its first draw is this frame.
       this.updateMaterial(material,true);return material;
@@ -169,7 +169,7 @@ export class VillageOutlines {
       if(!preparedSources.has(source)||(tinted&&!preparedSources.get(source))){this.sourceFor(source,tinted);preparedSources.set(source,tinted);}
       mesh.instancedBuffers.villageInk=new Vector2(0,0);
       if(this.tintedSources.has(source))mesh.instancedBuffers.villageInkTint=tier?Color3.FromHexString(lootRarity(tier).color):new Color3(.065,.052,.044);
-      this.entries.push({record,mesh,coverage:0,tinted:Boolean(tier),inkWidth:tier?.028:villageInkWidth(record.placement.kind)});
+      this.entries.push({record,mesh,coverage:0,tinted:Boolean(tier),inkWidth:tier?.028:villageInkWidth(record.placement.kind,this.world.gameplayV03)});
     }
     this.next=0;
   }
@@ -282,7 +282,8 @@ export class VillageOutlines {
     material.setVector3('inkCamera',this.world.camera.globalPosition);
     if(this.cave){
       bindCaveFogMaterial(this.world.scene,material);
-      material.setFloat('inkCaveActive',1);material.setVector3('inkFocus',this.world.camera.target??this.world.camera.getTarget());
+      // 0.3 uses CaveCameraGuard instead of the circular pinhole cutaway so indoor & outdoor views stay consistent.
+      material.setFloat('inkCaveActive',this.world.gameplayV03?0:1);material.setVector3('inkFocus',this.world.camera.target??this.world.camera.getTarget());
     }
   }
   update(now){
@@ -303,14 +304,25 @@ export class VillageOutlines {
     if(now>=this.next){
       this.next=now+150;const camera=this.world.camera,projection=sceneryProjection(camera),planes=projection.planes;
       const ranked=this.rankedScratch;ranked.length=0;
+      const lightV03=this.world.gameplayV03===true;
+      const effMinCov=lightV03&&this.minimumCoverage===VILLAGE_INK_MIN_COVERAGE
+        ?(this.world.touchDevice?.011:.005)
+        :this.minimumCoverage;
+      const thermalHot=lightV03&&this.world.touchDevice&&(this.world.thermalProfile?.stage??0)>=2;
+      const policyOpts=lightV03
+        ?(this.world.touchDevice
+          ?(thermalHot?{budget:34000,limit:16}:{budget:58000,limit:30})
+          :{budget:140000,limit:72})
+        :undefined;
       for(const entry of this.entries){
         if(skipMono&&!entry.rubbleInk&&!entry.tinted)continue;
         const {record,mesh}=entry;
         if(record.fogVisible===false||!record.root.isEnabled()||!mesh.isInFrustum(planes))continue;
         entry.coverage=projectedSceneryCoverage(projection,mesh.getBoundingInfo().boundingSphere);
-        if(entry.coverage>this.minimumCoverage)ranked.push(entry);
+        const minForEntry=entry.tinted?this.minimumCoverage:effMinCov;
+        if(entry.coverage>minForEntry)ranked.push(entry);
       }
-      const {chosen:selected,triangles}=selectVillageOutlines(ranked,this.world.touchDevice,this.selected,this.minimumCoverage);
+      const {chosen:selected,triangles}=selectVillageOutlines(ranked,this.world.touchDevice,this.selected,this.minimumCoverage,policyOpts);
       for(const entry of this.selected)if(!selected.has(entry))(entry.rubbleInk??entry.mesh.instancedBuffers.villageInk).set(0,0);
       this.selected=selected;this.stats.outlineInstances=selected.size;this.stats.outlineTriangles=triangles;
     }

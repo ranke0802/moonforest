@@ -36,13 +36,13 @@ test('0.3 thermal guard defaults to auto on mobile, max on PC, and steps through
     onChange: (profile, mode, reason) => changes.push({ stage: profile.stage, mode, reason }),
   });
 
-  // Minute-0 mobile cool state: 60 FPS active, 30 FPS idle rest, 1.65 DPR cap, 58m detailCull
+  // Minute-0 mobile cool state: 60 FPS active, 30 FPS idle rest, 1.50 DPR cap, 48m detailCull
   assert.equal(guard.mode, 'auto');
   assert.equal(guard.stage, 0);
   assert.equal(guard.profile.activeFpsCap, 60);
   assert.equal(guard.profile.idleFpsCap, 30);
-  assert.equal(guard.profile.maxTouchPixelRatio, 1.65);
-  assert.equal(guard.profile.detailCullCap, 58);
+  assert.equal(guard.profile.maxTouchPixelRatio, 1.50);
+  assert.equal(guard.profile.detailCullCap, 48);
 
   const advance = (seconds, opts) => {
     const steps = Math.ceil(seconds / 0.02);
