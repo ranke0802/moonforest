@@ -144,7 +144,7 @@ export class CaveFogRuntime {
     this.ground=ground;this.cover=cover;this.coverMaterial=material;this.shellTriangles=shell.triangles;this.originalGroundTriangles=shell.originalTriangles;
   }
   replaceGround(ground,{force=false}={}){
-    if(this.disposed||(!force&&ground===this.ground))return;
+    if(this.disposed||this.openVista||(!force&&ground===this.ground))return;
     this.restore();
     for(const p of this.patches){p.source.isInFrustum=p.sourceCull;p.source.render=p.sourceRender;}
     this.patches.length=0;this.cover?.dispose();this.coverMaterial?.dispose();

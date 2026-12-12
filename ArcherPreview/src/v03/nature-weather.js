@@ -259,9 +259,9 @@ export function createV03NatureWeather(world,{ios=false}={}){
     const outdoor=enabled&&!world.cave;
     const raining=outdoor&&(mode==='rain'||rainAmount>0.02);
     const showGlow=outdoor&&(mode==='pollen'||mode==='firefly')&&rainAmount<0.95;
-    glowMesh.setEnabled(showGlow);
-    rainMesh.setEnabled(raining);
-    rippleMesh.setEnabled(raining);
+    if(glowMesh.isEnabled()!==showGlow)glowMesh.setEnabled(showGlow);
+    if(rainMesh.isEnabled()!==raining)rainMesh.setEnabled(raining);
+    if(rippleMesh.isEnabled()!==raining)rippleMesh.setEnabled(raining);
   }
 
   function syncState(state){

@@ -7,7 +7,7 @@
 // override): PaintedModelShade, monster-toon and npc-look keep their approved
 // crisp colors, while only background scenery, ground, sky, distant mountains,
 // fog, river, meadow and weather particles receive the remastered palette.
-import {Color3,Vector3} from '@babylonjs/core';
+import {Color3,Vector3,Vector4} from '@babylonjs/core';
 import {SKY_HORIZON} from '../sky.js';
 import {plainsRenderRange} from '../plains-view-distance.js';
 import {t} from './i18n.js';
@@ -295,8 +295,8 @@ export const TIME_REMASTER_OVERRIDES=Object.freeze({
 
 // Continuous 24-hour outdoor keyframes for natural time progression.
 const NIGHT_KEY=Object.freeze({
-  sunTint:[0.80,0.90,1.12],shadowTint:[0.42,0.56,0.85],
-  groundTint:[0.79,0.89,1.06],groundShadowTint:[0.39,0.51,0.75],
+  sunTint:[0.76,0.86,1.08],shadowTint:[0.40,0.54,0.83],
+  groundTint:[0.75,0.85,1.02],groundShadowTint:[0.37,0.49,0.73],
   satBoost:1.05,topLift:0.04,exposure:1.08,contrast:1.09,
   horizon:[0.20,0.29,0.45],fogColor:[0.17,0.25,0.39],
   mountainTint:[0.50,0.62,0.86],mountainHaze:[0.02,0.04,0.08],
@@ -508,6 +508,7 @@ export function createV03Remaster({
   const prefs=readRemasterPrefs(storage);
   const persistClock=clockStorage??storage;
   const skyNightVec=new Vector3(0,0,0);
+  const skyNightVec4=new Vector4(0,0,0,0);
   const skyGlowVec=new Vector3(0,0,0);
   const moonDirVec=new Vector3(0,-1,0);
   const horizonColor=new Color3();
@@ -625,9 +626,20 @@ export function createV03Remaster({
     chip.setAttribute('aria-label',`${clockText} · ${weatherLabel}`);
   }
 
-  let disposed=false,lastVistaScale=1,lastMountainKey='',lastBgOutlines=null;
+  let disposed=false,lastVistaScale=1,lastDemandVista=1,lastMountainKey='',lastBgOutlines=null;
   let meadow=null,weatherFx=null,caveSanctuary=null;
   const listeners=new Set();
+
+  // Updating scene.imageProcessingConfiguration.exposure/contrast fires Babylon's
+  // onUpdateParameters observable, marking EVERY PBR submesh dirty (128 materials x
+  // 1,018 meshes -> 50-172ms hitch every 0.25s during dawn/dusk). Only write when the
+  // target actually changes (map entry or explicit setting switch), never on 0.25s ticks.
+  function syncImageProcessing(scene,exposure,contrast){
+    const ipc=scene?.imageProcessingConfiguration;
+    if(!ipc)return;
+    if(Math.abs((ipc.exposure??1)-exposure)>1e-4)ipc.exposure=exposure;
+    if(Math.abs((ipc.contrast??1)-contrast)>1e-4)ipc.contrast=contrast;
+  }
 
   function notify(){
     for(const fn of listeners){try{fn(prefs);}catch{/* listener error isolated */}}
@@ -655,8 +667,8 @@ export function createV03Remaster({
       targetStart=lerp(targetStart,rainS,clock.rain);
       targetEnd=lerp(targetEnd,rainE,clock.rain);
     }
-    scene.fogStart=targetStart;
-    scene.fogEnd=targetEnd;
+    if(Math.abs((scene.fogStart??0)-targetStart)>1e-3)scene.fogStart=targetStart;
+    if(Math.abs((scene.fogEnd??0)-targetEnd)>1e-3)scene.fogEnd=targetEnd;
   }
 
   function apply({instantWeather=false}={}){
@@ -728,9 +740,14 @@ export function createV03Remaster({
         const [mx,my,mz]=preset.moonDir;
         moonDirVec.set(mx,my,mz).normalize();
         world.sky.material.setVector3('moonDirection',moonDirVec);
-        world.sky.material.setVector4('skyNight',{x:preset.skyNight,y:skyNightVec.y,z:0,w:0});
-        scene.imageProcessingConfiguration.exposure=preset.exposure;
-        scene.imageProcessingConfiguration.contrast=preset.contrast;
+        skyNightVec4.set(preset.skyNight,skyNightVec.y,0,0);
+        world.sky.material.setVector4('skyNight',skyNightVec4);
+        // Keep imageProcessing exposure/contrast constant across continuous 24h auto-clock
+        // ticks (time-of-day brightness lives in zero-cost sunTint/groundTint uniforms) so
+        // Babylon never invalidates all scene PBR materials every 0.25s.
+        const fixedExp=prefs.time==='auto'?(mapId==='monster-forest'?1.09:1.15):preset.exposure;
+        const fixedCon=prefs.time==='auto'?1.08:preset.contrast;
+        syncImageProcessing(scene,fixedExp,fixedCon);
         if(world.mountains?.material&&preset.mountainTint){
           const [mr,mg,mb]=preset.mountainTint;
           const haze=preset.mountainHaze;
@@ -756,10 +773,10 @@ export function createV03Remaster({
       }else{
         world.sky.material.setColor3('horizon',SKY_HORIZON);
         world.sky.material.setVector3('skyGlow',Vector3.Zero());
-        world.sky.material.setVector4('skyNight',{x:0,y:0,z:0,w:0});
+        skyNightVec4.set(0,0,0,0);
+        world.sky.material.setVector4('skyNight',skyNightVec4);
         scene.clearColor?.set(SKY_HORIZON.r,SKY_HORIZON.g,SKY_HORIZON.b,1);
-        scene.imageProcessingConfiguration.exposure=world.forest?1.08:1.15;
-        scene.imageProcessingConfiguration.contrast=1.08;
+        syncImageProcessing(scene,world.forest?1.08:1.15,1.08);
         if(lastMountainKey!=='classic'){
           lastMountainKey='classic';
           const mMat=world.mountains?.material;
@@ -789,21 +806,25 @@ export function createV03Remaster({
 
   function updateVillageNorthVista(playerPos,state){
     if(world.mapId!=='village'||world.cave||!state?.active){
-      if(world.villageVistaScale&&world.villageVistaScale!==1){world.villageVistaScale=1;lastVistaScale=1;}
+      if(world.villageVistaScale&&world.villageVistaScale!==1){world.villageVistaScale=1;lastVistaScale=1;lastDemandVista=1;}
       return;
     }
     const pz=Number.isFinite(playerPos?.z)?playerPos.z:0;
-    // Smoothly widen fog and scenery cull as the player approaches the north gate (z 26..60 -> 1.0..1.75)
-    // so the reciprocal plains lookout hill and trees never clip into a white fog wall or Bayer-dither.
+    // Smoothly widen north-gate fog (up to 1.75x) while plainsRenderRange caps scenery cull
+    // expansion on mobile so the lookout hill never clips into fog without exploding triangles.
+    // Quantize to 0.05 steps (15 steps) to avoid churning visibility/demand every meter walked.
     const tNorm=Math.max(0,Math.min(1,(pz-26)/34));
     const smooth=tNorm*tNorm*(3-2*tNorm);
-    const next=Math.round((1+smooth*0.75)*100)/100;
+    const next=Math.round((1+smooth*0.75)*20)/20;
     if(next===lastVistaScale)return;
     lastVistaScale=next;
     world.villageVistaScale=next;
     applyOutdoorFog(world.scene,state);
     if(world.villageVisibility)world.villageVisibility.timer=0;
-    world.villageStreaming?.demand?.invalidate?.();
+    if(Math.abs(next-lastDemandVista)>=0.15||(next===1&&lastDemandVista!==1)||(next>=1.75&&lastDemandVista<1.75)){
+      lastDemandVista=next;
+      world.villageStreaming?.demand?.invalidate?.();
+    }
   }
 
   function advanceClock(dt){
@@ -846,7 +867,8 @@ export function createV03Remaster({
     updateVillageNorthVista(playerPos,state);
     if(state.active&&!world.cave&&state.skyNight>0&&world.sky?.material){
       skyNightVec.y=(seconds*1.6)%(Math.PI*200);
-      world.sky.material.setVector4('skyNight',{x:state.skyNight,y:skyNightVec.y,z:0,w:0});
+      skyNightVec4.set(state.skyNight,skyNightVec.y,0,0);
+      world.sky.material.setVector4('skyNight',skyNightVec4);
     }
     if(world.plainsDecor?.river?.setPlayer&&playerPos){
       world.plainsDecor.river.setPlayer(playerPos.x,playerPos.z,state.rainIntensity);
@@ -914,7 +936,7 @@ export function createV03Remaster({
       apply();notify();
     },
     onMapChanged(){
-      world.villageVistaScale=1;lastVistaScale=1;lastMountainKey='';lastChipKey='';lastBgOutlines=null;
+      world.villageVistaScale=1;lastVistaScale=1;lastDemandVista=1;lastMountainKey='';lastChipKey='';lastBgOutlines=null;
       meadow?.onMapChanged?.();
       weatherFx?.onMapChanged?.();
       caveSanctuary?.onMapChanged?.();

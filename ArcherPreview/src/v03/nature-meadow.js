@@ -430,6 +430,7 @@ export function createV03NatureMeadow(world,{ios=false}={}){
   const groundTint=new Color3(1.03,1.04,0.96),sunTint=new Color3(1,1,1),shadowTint=new Color3(0.65,0.82,0.92),tipTint=new Color3(1.10,1.15,0.90);
   const fogRange=new Vector2(65,120),imageProc=new Vector2(1.07,0.08);
   const fallbackSun=new Vector3(0.4,0.9,0.3);
+  const fallbackFogColor=Color3.Black();
 
   let enabled=false,disposed=false,mapId=world.mapId??'village';
   let lastChunkX=1e9,lastChunkZ=1e9,hasGroundTexture=false,pendingChunks=false;
@@ -449,8 +450,8 @@ export function createV03NatureMeadow(world,{ios=false}={}){
   function setVisible(on){
     if(disposed)return;
     const show=!!on&&!world.cave;
-    grassMesh.setEnabled(show);
-    flowerMesh.setEnabled(show);
+    if(grassMesh.isEnabled()!==show)grassMesh.setEnabled(show);
+    if(flowerMesh.isEnabled()!==show)flowerMesh.setEnabled(show);
   }
 
   function bindGroundTexture(){
@@ -681,7 +682,7 @@ export function createV03NatureMeadow(world,{ios=false}={}){
     grassMat.setColor3('uGroundTint',groundTint);
     grassMat.setColor3('uShadowTint',shadowTint);
     grassMat.setColor3('uTipTint',tipTint);
-    grassMat.setColor3('uFogColor',scene.fogColor??Color3.Black());
+    grassMat.setColor3('uFogColor',scene.fogColor??fallbackFogColor);
     grassMat.setVector2('uFogRange',fogRange);
     grassMat.setVector2('uImageProc',imageProc);
     grassMat.setFloat('uSatBoost',state?.satBoost??1.10);
@@ -694,7 +695,7 @@ export function createV03NatureMeadow(world,{ios=false}={}){
     flowerMat.setVector3('uEyePos',eye);
     flowerMat.setColor3('uGroundTint',groundTint);
     flowerMat.setColor3('uSunTint',sunTint);
-    flowerMat.setColor3('uFogColor',scene.fogColor??Color3.Black());
+    flowerMat.setColor3('uFogColor',scene.fogColor??fallbackFogColor);
     flowerMat.setVector2('uFogRange',fogRange);
     flowerMat.setVector2('uImageProc',imageProc);
     flowerMat.setFloat('uNightMode',nightAmt);

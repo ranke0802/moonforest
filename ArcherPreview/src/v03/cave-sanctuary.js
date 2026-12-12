@@ -52,9 +52,10 @@ vec3 fxSky(vec3 d){
   col+=skySunCol*smoothstep(.9988,.9995,sd)*5.5;
   if(starAmount>.01){
     vec3 mwN=normalize(vec3(.35,.25,.9));float band=exp(-pow(dot(d,mwN)*2.6,2.));
-    float neb=fbm(vec2(atan(d.z,d.x)*2.5,d.y*4.)+3.);
+    float skyAz=atan(d.z,d.x+1e-6);
+    float neb=fbm(vec2(skyAz*2.5,d.y*4.)+3.);
     col+=mix(vec3(.22,.2,.55),vec3(.9,.55,.8),neb)*band*smoothstep(.3,.75,neb)*starAmount*.92;
-    vec2 su=vec2(atan(d.z,d.x)/6.2832+.5,d.y);
+    vec2 su=vec2(skyAz/6.2832+.5,d.y);
     float st=0.;
     for(int k=0;k<2;k++){float sc=k==0?70.:160.;vec2 g=su*vec2(sc*4.,sc);vec2 id=floor(g);vec2 f=fract(g);
       float r=hash12(id+float(k)*31.);float th=k==0?.93-band*.05:.86-band*.12;
@@ -671,13 +672,16 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
       }
 
       // 3) Bioluminescent Turquoise & Amethyst Fungi Clusters along lake banks & sanctuary margins
+      //    Use 2 shared source meshes (cyan + violet) + hardware instances -> 2 draw calls total (was 44)!
       if (fungiInfo?.url) {
         const fungiAsset = await loadOwnedModel(scene, fungiInfo.url);
         if (disposed || scene.isDisposed || visitSerial !== myVisit || !root) { fungiAsset.dispose(); return; }
         ownedAssets.push(fungiAsset);
         let cyanMat = null, violetMat = null;
+        const cyanSources = [], violetSources = [];
         for (const m of fungiAsset.meshes) {
           m.isVisible = false; m.isPickable = false;
+          if (!m.getTotalVertices?.()) continue;
           if (!cyanMat && m.material) {
             cyanMat = m.material.clone('v03-cave-fungi-cyan');
             violetMat = m.material.clone('v03-cave-fungi-violet');
@@ -685,13 +689,18 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
             tuneSanctuaryMaterial(violetMat, { fungiTint: 'violet' });
             ownedClonedMaterials.push(cyanMat, violetMat);
           }
+          const cSrc = m.clone(`v03-cave-fungi-cyan-src_${m.name}`, null, true);
+          const vSrc = m.clone(`v03-cave-fungi-violet-src_${m.name}`, null, true);
+          if (cSrc) { cSrc.material = cyanMat ?? m.material; cSrc.isVisible = false; cSrc.isPickable = false; cyanSources.push(cSrc); ownedMeshes.push(cSrc); }
+          if (vSrc) { vSrc.material = violetMat ?? m.material; vSrc.isVisible = false; vSrc.isPickable = false; violetSources.push(vSrc); ownedMeshes.push(vSrc); }
         }
+        const cyanGroup = { meshes: cyanSources }, violetGroup = { meshes: violetSources };
         const spots = ios ? FUNGI_SPOTS.filter((_, i) => i % 2 === 0) : FUNGI_SPOTS;
         spots.forEach(([fx, fz, sc, isViolet], idx) => {
           const fy = (world.terrain?.heightAt?.(fx, fz) ?? 0) - 0.08;
-          const mat = isViolet ? violetMat : cyanMat;
-          instantiateFrom(fungiAsset, `v03-cave-fungi-${idx}a`, fx, fy, fz, idx * 1.7, sc * fungiInfo.normScale, { mat });
-          instantiateFrom(fungiAsset, `v03-cave-fungi-${idx}b`, fx + Math.cos(idx * 2.3) * 0.55, fy, fz + Math.sin(idx * 2.3) * 0.55, idx * 2.9 + 1.1, sc * 0.68 * fungiInfo.normScale, { mat });
+          const group = isViolet ? violetGroup : cyanGroup;
+          instantiateFrom(group, `v03-cave-fungi-${idx}a`, fx, fy, fz, idx * 1.7, sc * fungiInfo.normScale);
+          instantiateFrom(group, `v03-cave-fungi-${idx}b`, fx + Math.cos(idx * 2.3) * 0.55, fy, fz + Math.sin(idx * 2.3) * 0.55, idx * 2.9 + 1.1, sc * 0.68 * fungiInfo.normScale);
         });
       }
 

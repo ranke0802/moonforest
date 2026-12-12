@@ -22,23 +22,26 @@ export function plainsRenderRange(world,touch=world.touchDevice){
   const cinematic=cinematicSceneryRange(world,touch);if(cinematic)return cinematic;
   const base=villageRenderRange(touch);
   // Frame guard (touch): the village may pull its range in a little.
-  // 0.3 village north gate vista (remaster-theme.js): gently expands fog/cull when
-  // looking out over the plains outskirts so the lookout hill and trees do not clip in fog.
+  // 0.3 village north gate vista (remaster-theme.js): expands fog cleanly up to 1.75x so the
+  // plains lookout hill never clips into a white fog wall, while keeping cell/mesh cull gently
+  // bounded on mobile (max ~1.21x vs 1.75x) so dense village geometry never surges to 1.8M tris.
   const guard=world.mapId==='village'&&world.adaptiveRangeScale>0&&world.adaptiveRangeScale<1?world.adaptiveRangeScale:1;
   const vista=world.mapId==='village'&&world.villageVistaScale>1?world.villageVistaScale:1;
-  const villageScale=guard*vista;
-  if(world.mapId!=='great-plains')return villageScale===1?base:scaledRange(base,villageScale);
+  const fogScale=guard*vista;
+  const cullVista=vista>1?1+(vista-1)*(touch?0.28:0.45):1;
+  const cullScale=guard*cullVista;
+  if(world.mapId!=='great-plains')return fogScale===1&&cullScale===1?base:scaledRange(base,fogScale,cullScale);
   const scale=normalizePlainsViewDistance(world.plainsViewDistance);
   if(scale===1)return base;
-  return scaledRange(base,scale);
+  return scaledRange(base,scale,scale);
 }
-// Called every frame by the scenery systems: the scaled range is kept until the base or the scale changes
+// Called every frame by the scenery systems: the scaled range is kept until the base or scales change
 // (a new object per call was 1-2 KB a frame with the callers' use of it; alloc-probe 2026-12-05). Callers only read it.
-let scaledBase=null,scaledBy=1,scaled=null;
-function scaledRange(base,scale){
-  if(scaled&&scaledBase===base&&scaledBy===scale)return scaled;
-  scaledBase=base;scaledBy=scale;
-  return scaled=Object.freeze({...base,fogStart:base.fogStart*scale,fogEnd:base.fogEnd*scale,cellCull:base.cellCull*scale,meshCull:base.meshCull*scale});
+let scaledBase=null,scaledFog=1,scaledCull=1,scaled=null;
+function scaledRange(base,fogScale,cullScale=fogScale){
+  if(scaled&&scaledBase===base&&scaledFog===fogScale&&scaledCull===cullScale)return scaled;
+  scaledBase=base;scaledFog=fogScale;scaledCull=cullScale;
+  return scaled=Object.freeze({...base,fogStart:base.fogStart*fogScale,fogEnd:base.fogEnd*fogScale,cellCull:base.cellCull*cullScale,meshCull:base.meshCull*cullScale});
 }
 // Map replacement restores its own atmosphere first; call this after replacement.
 export function applyPlainsViewDistance(world,value){

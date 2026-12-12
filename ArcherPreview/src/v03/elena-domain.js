@@ -17,8 +17,10 @@ import {
   MeshBuilder,
   MirrorTexture,
   Plane,
+  RawTexture,
   Scene,
   ShaderMaterial,
+  Texture,
   Vector2,
   Vector3,
 } from '@babylonjs/core';
@@ -99,7 +101,7 @@ void main(){
   vec3 refl=fxSky(normalize(R));
 
   if(mirrorOn>.5){
-    vec2 mu=gl_FragCoord.xy/screenSize+n.xz*.22;
+    vec2 mu=clamp(gl_FragCoord.xy/screenSize+n.xz*.22,vec2(0.002),vec2(0.998));
     vec4 m=texture2D(mirrorTex,mu)*.4
       +(texture2D(mirrorTex,mu+mirrorTexel)
        +texture2D(mirrorTex,mu-mirrorTexel)
@@ -118,7 +120,7 @@ void main(){
   vec3 col=mix(salt,wetCol,wet);
 
   // Subtle violet-silver arena perimeter rune ring matching real CAVE_BOSS.r (14 m)
-  float arenaRing=exp(-pow((domD-uArenaRadius)*2.2,2.))*(.36+.24*sin(skyTime*2.6+atan(vPos.z-uDomainOrigin.z,vPos.x-uDomainOrigin.x)*8.));
+  float arenaRing=exp(-pow((domD-uArenaRadius)*2.2,2.))*(.36+.24*sin(skyTime*2.6+atan(vPos.z-uDomainOrigin.z,vPos.x-uDomainOrigin.x+1e-6)*8.));
   col+=vec3(.78,.56,1.0)*arenaRing*.58;
   col+=vec3(.92,.62,1.0)*shockGlow*.72;
 
@@ -190,6 +192,7 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
   let ground = null, saltMat = null;
   let shell = null, shellMat = null;
   let mirror = null;
+  let fallbackMirrorTex = null;
   let mirrorSupported = true;
   let mirrorAttached = false;
   let built = false;
@@ -297,6 +300,14 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
     } catch {
       mirrorSupported = false;
       mirror = null;
+    }
+    if (!mirror) {
+      // Bind a 1x1 transparent fallback texture so WebGL2 never sees an unbound mirrorTex sampler.
+      fallbackMirrorTex = new RawTexture(new Uint8Array([0, 0, 0, 0]), 1, 1, Constants.TEXTUREFORMAT_RGBA, scene, false, false, Texture.NEAREST_SAMPLINGMODE, Constants.TEXTURETYPE_UNSIGNED_BYTE);
+      fallbackMirrorTex.name = 'v03-domain-mirror-fallback';
+      const internal = fallbackMirrorTex.getInternalTexture?.();
+      if (internal && !scene.getEngine?.()?._gl) internal.isReady = true;
+      saltMat.setTexture('mirrorTex', fallbackMirrorTex);
     }
 
     applySky(tod);
@@ -612,6 +623,10 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
     if (mirror) {
       try { mirror.dispose(); } catch { /* ignore */ }
       mirror = null;
+    }
+    if (fallbackMirrorTex) {
+      try { fallbackMirrorTex.dispose(); } catch { /* ignore */ }
+      fallbackMirrorTex = null;
     }
     for (const m of [ground, skyDome, shell]) {
       try { if (m && !m.isDisposed?.()) m.dispose(false, false); } catch { /* ignore */ }

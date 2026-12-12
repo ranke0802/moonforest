@@ -113,7 +113,8 @@ void main(){
  // 0.3 Open-Oculus Sunken Moonlit Catacomb: jagged sky windows above the central
  // flooded cavern (-10, 7), entrance overlook (-40, 40) and Boss Cathedral (29, -30)
  // reveal the real procedural starry Milky Way & full moon overhead.
- float jag=sin(atan(p.z-7.,p.x+10.)*7.)*2.4+cos(atan(p.z-7.,p.x+10.)*11.)*1.4;
+ float oculusAng=atan(p.z-7.,p.x+10.+1e-6);
+ float jag=sin(oculusAng*7.)*2.4+cos(oculusAng*11.)*1.4;
  float dMain=length((p.xz-vec2(-10.,7.))/vec2(24.+jag,18.+jag*.75));
  float dEntry=length(p.xz-vec2(-40.,40.))/(9.5+sin(p.x*.6)*1.3);
  float dBoss=length(p.xz-vec2(29.,-30.))/(14.5+cos(p.z*.5)*1.5);

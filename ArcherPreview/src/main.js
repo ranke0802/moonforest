@@ -2537,8 +2537,9 @@ try {
       // The Chain of Light moves the warrior through the same checks as walking (v03/light-chain.js).
       constrainPlayer:previous=>constrainPlayerPosition(previous),playerRadius:()=>playerDimensions(actor).moveRadius,
       getState:()=>{const s=v03State;s.ready=ready&&!loadingAsset&&!mapTransition?.busy;s.failed=frameLoop?.failed===true||frameLoop?.loadingFailed===true||mapTransition?.failed===true;s.character=character;s.mapId=world.mapId;
-        // Scenery still streaming in (models and higher-resolution textures).
-        s.pending=(world.environment?.geometryPending??0)+(world.environment?.highTexturePending??0);return s;},
+        // Only block the title reveal veil on pending geometry; progressive high-res texture
+        // upgrades stream seamlessly after the base textures are already crisp on screen.
+        s.pending=world.environment?.geometryPending??0;return s;},
       // Load trace (v03/load-trace.js): what the first load used, read when the menu appears or the file is asked for.
       // The black title's own measurements (v03/title-probe.js): first title of a page only, while the load trace still runs.
       titleProbe:(action,reason)=>{

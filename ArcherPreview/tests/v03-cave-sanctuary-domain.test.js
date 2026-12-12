@@ -1,7 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { NullEngine, Vector3 } from '@babylonjs/core';
+import { MeshBuilder, NullEngine, PBRMaterial, Vector3 } from '@babylonjs/core';
+import { WebGL2ShaderProcessor } from '@babylonjs/core/Engines/WebGL/webGL2ShaderProcessors.js';
 import { createWorld, replaceWorldMap } from '../src/world.js';
+import { prepareMapMaterials } from '../src/map-shader-cache.js';
+import { cameraRenderPass } from '../src/render-variant-state.js';
+import { applyVillageToon } from '../src/village-toon.js';
+import { prepareTreeOcclusion } from '../src/tree-occlusion.js';
+import { prepareVillageInstancing } from '../src/village-instancing.js';
 import { createV03CaveSanctuary } from '../src/v03/cave-sanctuary.js';
 import { createElenaDomain, domainTodForHpRatio } from '../src/v03/elena-domain.js';
 import { CAVE_BOSS } from '../src/witch-cave-layout.js';
@@ -118,5 +124,98 @@ test('Mourning Elena 2P Domain Expansion (Mirror of Sorrow) expands, hides cave,
     sanctuary.dispose();
     guard.dispose();
     engine.dispose();
+  }
+});
+
+test('all assembled WebGL2 GLSL shaders for 0.2 and 0.3 witch-cave and Elena domain have zero undefined prototypes or unresolved includes', async () => {
+  function assertValidGlsl(label, vert, frag) {
+    assert.ok(vert && vert.length > 50, `${label}: missing vertex shader`);
+    assert.ok(frag && frag.length > 50, `${label}: missing fragment shader`);
+    const protoRe = /\b(?:void|float|vec2|vec3|vec4|int|bool|mat3|mat4)\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\([^)]*\)\s*;/g;
+    const defRe = /\b(?:void|float|vec2|vec3|vec4|int|bool|mat3|mat4)\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\([^)]*\)\s*\{/g;
+    for (const [stage, src] of [['VS', vert], ['FS', frag]]) {
+      const defs = new Set();
+      let m;
+      while ((m = defRe.exec(src))) defs.add(m[1]);
+      while ((m = protoRe.exec(src))) {
+        assert.ok(defs.has(m[1]), `${label} ${stage}: undefined prototype '${m[1]}' (causes WebGL2 GPU link crash)`);
+      }
+      if (/\bcaveFogLanternVisibility\s*\(/.test(src)) {
+        assert.ok(defs.has('caveFogLanternVisibility'), `${label} ${stage}: calls caveFogLanternVisibility without concrete body`);
+      }
+      assert.equal(src.includes('#include<'), false, `${label} ${stage}: unresolved #include directive`);
+      let depth = 0;
+      for (const ch of src) {
+        if (ch === '{') depth++;
+        else if (ch === '}') depth--;
+        assert.ok(depth >= 0, `${label} ${stage}: unmatched closing brace`);
+      }
+      assert.equal(depth, 0, `${label} ${stage}: unbalanced braces (${depth})`);
+    }
+  }
+
+  for (const gameplayV03 of [false, true]) {
+    const engine = new NullEngine();
+    engine._webGLVersion = 2;
+    engine._getShaderProcessor = () => new WebGL2ShaderProcessor();
+    engine.getCaps().instancedArrays = true;
+    engine.createCanvas = (w, h) => ({ width: w, height: h, getContext: () => ({ fillRect() {}, strokeRect() {}, fillText() {} }) });
+    const world = createWorld(engine, { village: true, cave: true, touchDevice: true, gameplayV03 });
+    try {
+      const pass = cameraRenderPass(world.scene);
+      const rock = MeshBuilder.CreateBox('test-rock', { size: 1 }, world.scene);
+      rock.material = new PBRMaterial('test-rock-pbr', world.scene);
+      prepareVillageInstancing([rock]);
+      applyVillageToon([rock], world.lighting);
+      prepareTreeOcclusion([rock]);
+      world.caveAtmosphere.attachMaterial(rock.material);
+      world.caveFog.attach(rock.material);
+      world.lighting.registerMeshes([rock]);
+      const inst = rock.createInstance('test-rock-i');
+      inst.instancedBuffers.treeCoverage = 1;
+
+      await prepareMapMaterials([rock, world.ground]);
+      const rockEff = rock.subMeshes[0]._getDrawWrapper(pass, false)?.effect;
+      const gndEff = world.ground.subMeshes[0]._getDrawWrapper(pass, false)?.effect;
+      assertValidGlsl(`${gameplayV03 ? 'v03' : 'v02'}:cave-rock-PBR`, rockEff?.vertexSourceCode, rockEff?.fragmentSourceCode);
+      assertValidGlsl(`${gameplayV03 ? 'v03' : 'v02'}:cave-ground-Std`, gndEff?.vertexSourceCode, gndEff?.fragmentSourceCode);
+
+      if (gameplayV03) {
+        // replaceGround must stay a no-op under 0.3 openVista (never spawn dark 0.2 FoW cover)
+        world.caveFog.replaceGround(world.ground, { force: true });
+        assert.equal(world.caveFog.cover ?? null, null, '0.3 openVista must never install opaque 0.2 fog cover');
+
+        for (const name of ['cave-still-water', 'cave-waterfall-0', 'cave-distant-ceiling', 'cave-glow-source-votive-lantern']) {
+          const m = world.scene.getMeshByName(name);
+          assert.ok(m, `missing atmosphere mesh ${name}`);
+          await prepareMapMaterials([m], { instances: name.includes('glow') });
+          const eff = m.subMeshes[0]._getDrawWrapper(pass, false)?.effect ?? m.material.getEffect();
+          assertValidGlsl(`v03:${name}`, eff?.vertexSourceCode, eff?.fragmentSourceCode);
+        }
+
+        const sanc = createV03CaveSanctuary(world, { ios: false, assetsBaseUrl: null });
+        for (const name of ['v03-cave-oculus-sky', 'v03-cave-ray-0', 'v03-cave-boss-pillar', 'v03-cave-tether-0', 'v03-cave-wisps', 'v03-cave-lantern-flames']) {
+          const m = world.scene.getMeshByName(name);
+          assert.ok(m, `missing sanctuary mesh ${name}`);
+          await prepareMapMaterials([m], { instances: m.hasThinInstances });
+          const eff = m.subMeshes[0]._getDrawWrapper(pass, false)?.effect ?? m.material.getEffect();
+          assertValidGlsl(`v03:${name}`, eff?.vertexSourceCode, eff?.fragmentSourceCode);
+        }
+
+        const dom = createElenaDomain(world, { ios: true, touch: true, doc: null });
+        dom.expand();
+        for (const name of ['v03-domain-sky', 'v03-domain-salt-ground', 'v03-domain-shell']) {
+          const m = world.scene.getMeshByName(name);
+          assert.ok(m, `missing domain mesh ${name}`);
+          await prepareMapMaterials([m], { instances: false });
+          const eff = m.subMeshes[0]._getDrawWrapper(pass, false)?.effect ?? m.material.getEffect();
+          assertValidGlsl(`v03:${name}`, eff?.vertexSourceCode, eff?.fragmentSourceCode);
+        }
+        dom.dispose();
+        sanc.dispose();
+      }
+    } finally {
+      engine.dispose();
+    }
   }
 });

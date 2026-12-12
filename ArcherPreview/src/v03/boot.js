@@ -385,7 +385,7 @@ export function setupV03(api){
  }
  // The title is revealed only once its scene is fully drawn: the attract
  // battle is in place and scenery streaming has been quiet for a moment.
- const REVEAL_QUIET=.35,REVEAL_LIMIT=25;
+ const REVEAL_QUIET=.25,REVEAL_LIMIT=2.2;
  // Progress shown on the black title while it is drawn (drawing-veil.js).
  const drawing=createDrawingProgress({quiet:REVEAL_QUIET,limit:REVEAL_LIMIT,expectedStart:expectedPhaseMs('title:start',4000)/1000,expectedPending:expectedPhaseMs('title:pending',5000)/1000,glide:.35});
  const state={screen:'boot',revealed:false,prepareTime:0,quietTime:0,attract:false,attractFade:1,sceneShown:false,summoning:false,busy:false,disposed:false,playSeconds:save.meta().playSeconds??0,sinceSave:0,ambush:false,worldStarted:false,failed:false,langReady:false};
@@ -1257,7 +1257,7 @@ export function setupV03(api){
    // 0.3's own effects (level-up, forge, horse) are fetched once the loading cover clears (after title reveal, or immediately in opening/resume/play).
    if(!state.soundsAdded&&s.ready&&!html.dataset.loading&&!(state.screen==='title'&&!state.revealed)){state.soundsAdded=true;try{api.addSounds?.(V03_SOUNDS);}catch(error){console.warn('[MoonForest 0.3] sounds unavailable',error);}}
    if(state.screen==='title'){
-    if(s.ready&&!state.sceneShown){state.sceneShown=true;input.setSuspended(true);loadTrace.mark('title:world-ready');funnel.mark('map_ready');api.titleProbe?.('start');}
+    if(s.ready&&!state.sceneShown){state.sceneShown=true;input.setSuspended(true);loadTrace.mark('title:world-ready');api.titleProbe?.('start');funnel.mark('map_ready');}
     if(state.sceneShown&&!state.revealed){
      state.prepareTime+=dt;
      // Show the Great Plains backdrop and title menu as soon as the world settles; the title wolf

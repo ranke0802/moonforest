@@ -8,6 +8,7 @@ import {createV03NatureWeather} from '../src/v03/nature-weather.js';
 import {applyVillageToon,VillageGroundShade} from '../src/village-toon.js';
 import {VillageOutlines} from '../src/village-outlines.js';
 import {createPlainsRiver} from '../src/plains-river.js';
+import {plainsRenderRange} from '../src/plains-view-distance.js';
 import {createGreatPlainsTerrain} from '../src/great-plains-terrain.js';
 import {setupWeatherSettings} from '../src/weather-settings.js';
 import {stageBudget,STAGE_BYTES_TOUCH} from '../src/v03/next-map-prefetch.js';
@@ -285,18 +286,39 @@ test('0.3 hotfix guards: mountain material unfreezes at most once (no 0.25s scen
   remaster.attachNature({meadow});
   tCtx.after(()=>remaster.dispose());
 
-  // Advance across the entire dusk transition (16:00 -> 20:30, ~135s = >500 clock refreshes)
+  // Subscribe AFTER initial setup: continuous 24h auto-clock progression must trigger
+  // ZERO imageProcessingConfiguration.onUpdateParameters events (which previously marked
+  // all 128 PBR materials dirty every 0.25s and caused 50-172ms hitches on iPhone/S23).
+  let ipcUpdates=0;
+  const ipcObs=world.scene.imageProcessingConfiguration.onUpdateParameters.add(()=>{ipcUpdates++;});
+  tCtx.after(()=>world.scene.imageProcessingConfiguration.onUpdateParameters.remove(ipcObs));
+
+  // Advance across the entire 24h day-night cycle including dusk/night/dawn (>1,400 ticks)
   remaster.setHour(16.0);
-  for(let s=0;s<140;s+=0.5){
+  for(let s=0;s<V03_DAY_SECONDS+20;s+=0.5){
     remaster.tick(s,0.5,{x:0,y:0,z:0},{playing:true});
   }
+  assert.equal(ipcUpdates,0,'continuous day-night clock must never fire imageProcessingConfiguration.onUpdateParameters');
   assert.equal(unfreezeCalls,1,'distant mountain material must unfreeze once and stay unfrozen across clock updates');
   assert.equal(clearMonoCalls,1,'sceneryInk.clearMonochrome must run only on outline mode transition, not every 0.25s tick');
 
+  // Village north gate separates fog expansion (up to 1.75x) from mobile cull expansion (~1.21x)
+  // so the plains lookout hill never clips in fog while dense village triangles stay bounded.
+  world.mapId='village';world.plains=false;world.cave=false;
+  remaster.onMapChanged();
+  remaster.tick(800,0.016,{x:0,y:0,z:72},{playing:true});
+  const northRange=plainsRenderRange(world,true);
+  assert.ok(world.villageVistaScale>=1.7,'north gate still expands vista scale for open horizon fog');
+  assert.ok(northRange.fogStart>=110,'north gate pushes fog past the plains lookout hill');
+  assert.ok(northRange.cellCull<=105,'mobile north gate cellCull stays bounded to prevent 1.8M-tri spikes');
+  assert.ok(northRange.meshCull<=115,'mobile north gate meshCull stays bounded to prevent 1.8M-tri spikes');
+
   // Walk across many chunks inside the plains radius: meadow fills progressively and never drops cache to 0 on eviction
+  world.mapId='great-plains';world.plains=true;
+  remaster.onMapChanged();
   for(let step=0;step<80;step++){
     const x=-55+(step%14)*8,z=-45+Math.floor(step/14)*16;
-    remaster.tick(200+step*0.1,0.016,{x,y:0,z},{playing:true});
+    remaster.tick(900+step*0.1,0.016,{x,y:0,z},{playing:true});
   }
   const mInfo=meadow.inspect();
   assert.ok(mInfo.cachedChunks>=100,'LRU eviction preserves hot chunks instead of wiping entire chunkCache');

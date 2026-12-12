@@ -15,7 +15,11 @@ uniform vec4 cavePaintRect;
 uniform float cavePaintActive;
 uniform vec4 cavePaintPlayer;uniform vec4 cavePaintForward;
 #ifndef CAVE_FOG_STATE_DEFINED
+#ifdef MOONFOREST_CAVE_OPEN_VISTA
+float caveFogLanternVisibility(vec3 p){return 1.;}
+#else
 float caveFogLanternVisibility(vec3 p);
+#endif
 #endif
 ${CAVE_PLAYER_FILL_GLSL}
 vec4 cavePaintSample(vec3 p){
@@ -43,6 +47,7 @@ vec3 cavePaintFactor(vec3 p){
 #endif
 `;
 const functions=CAVE_PAINT_LIGHT_GLSL.replace('uniform vec4 cavePaintRect;','').replace('uniform float cavePaintActive;','').replace('uniform vec4 cavePaintPlayer;uniform vec4 cavePaintForward;','');
+const openVistaFunctions=functions.replace('#ifdef MOONFOREST_CAVE_OPEN_VISTA\nfloat caveFogLanternVisibility(vec3 p){return 1.;}\n#else\nfloat caveFogLanternVisibility(vec3 p);\n#endif','float caveFogLanternVisibility(vec3 p){return 1.;}');
 
 function buildV03SanctuaryLightBytes(map){
   const src=map.data,out=new Uint8Array(src.length),w=map.width,h=map.height,[rx,rz,rw,rh]=map.rect;
@@ -107,8 +112,9 @@ export class CavePaintLightRuntime{
 }
 
 export class CavePaintLightShade extends MaterialPluginBase{
- constructor(material,{ground=false}={}){super(material,'CavePaintLight',400,{MOONFOREST_CAVE_PAINT_LIGHT:true,MOONFOREST_CAVE_PAINT_GROUND:ground},true,false);this.doNotSerialize=true;this.ground=ground;this.active=true;this.registerForExtraEvents=true;this._enable(true);}
+ constructor(material,{ground=false,openVista=false}={}){super(material,'CavePaintLight',400,{MOONFOREST_CAVE_PAINT_LIGHT:true,MOONFOREST_CAVE_PAINT_GROUND:ground,MOONFOREST_CAVE_OPEN_VISTA:openVista},true,false);this.doNotSerialize=true;this.ground=ground;this.openVista=openVista===true;this.active=true;this.registerForExtraEvents=true;this._enable(true);}
  getClassName(){return 'MoonforestCavePaintLightShade';}
+ prepareDefines(defines){defines.MOONFOREST_CAVE_OPEN_VISTA=this.openVista===true;}
  getSamplers(samplers){samplers.push('cavePaintLightMap');}
  getUniforms(){return {ubo:[{name:'cavePaintRect',size:4,type:'vec4'},{name:'cavePaintActive',size:1,type:'float'},{name:'cavePaintPlayer',size:4,type:'vec4'},{name:'cavePaintForward',size:4,type:'vec4'}],fragment:'uniform vec4 cavePaintRect;uniform float cavePaintActive;uniform vec4 cavePaintPlayer;uniform vec4 cavePaintForward;'};}
  hardBindForSubMesh(buffer){
@@ -121,7 +127,7 @@ export class CavePaintLightShade extends MaterialPluginBase{
  }
  getCustomCode(type){
   if(type!=='fragment')return null;
-  return {CUSTOM_FRAGMENT_DEFINITIONS:functions,CUSTOM_FRAGMENT_BEFORE_FOG:this.ground?'color.rgb*=cavePaintFactor(vPositionW);':'',CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION:this.ground?'':'finalDiffuse*=cavePaintFactor(vPositionW);'};
+  return {CUSTOM_FRAGMENT_DEFINITIONS:this.openVista?openVistaFunctions:functions,CUSTOM_FRAGMENT_BEFORE_FOG:this.ground?'color.rgb*=cavePaintFactor(vPositionW);':'',CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION:this.ground?'':'finalDiffuse*=cavePaintFactor(vPositionW);'};
  }
 }
 

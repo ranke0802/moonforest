@@ -3,7 +3,7 @@ import {createBossPreparation} from './boss-preparation.js';
 import {createPreparedEffectLease,keepPreparedEffect} from './prepared-effect-lifetime.js';
 import {cameraRenderPass,readMaterialVariant,shaderVariantError,subMeshMaterial} from './render-variant-state.js';
 
-const MAX_VARIANTS=12;
+const MAX_VARIANTS=24;
 const RETRY_MS=2000;
 
 function visibleShadowVariants(scene,state){

@@ -79,7 +79,8 @@ if(caveMoodActive>.5&&caveRockTone>.5){
 }
 export function caveSurfaceStyle(world){
  partitionCaveGround(world.ground,world.terrain);
- const activate=(material,ground=false)=>{const plugin=material.pluginManager?.getPlugin(ground?'CaveGroundMood':'CaveRockMood')??new CaveSurfaceShade(material,{ground,camera:world.camera});plugin.camera=world.camera;plugin.active=true;plugin.previousFogEnabled=material.fogEnabled;material.fogEnabled=false;const paint=material.pluginManager?.getPlugin('CavePaintLight')??new CavePaintLightShade(material,{ground});paint.active=true;return plugin;};
+ const openVista=world.gameplayV03===true;
+ const activate=(material,ground=false)=>{const plugin=material.pluginManager?.getPlugin(ground?'CaveGroundMood':'CaveRockMood')??new CaveSurfaceShade(material,{ground,camera:world.camera});plugin.camera=world.camera;plugin.active=true;plugin.previousFogEnabled=material.fogEnabled;if(!openVista)material.fogEnabled=false;const paint=material.pluginManager?.getPlugin('CavePaintLight')??new CavePaintLightShade(material,{ground,openVista});paint.openVista=openVista;paint.active=true;return plugin;};
  const plugins=new Map([[world.floorMaterial,activate(world.floorMaterial,true)]]),seen=new WeakSet(),pending=new Set(),watched=new Map(),dead=new WeakSet();
  let disposed=false,activeLaboratory=null;
  const track=material=>{
