@@ -311,8 +311,8 @@ export class VillageOutlines {
       const thermalHot=lightV03&&this.world.touchDevice&&(this.world.thermalProfile?.stage??0)>=2;
       const policyOpts=lightV03
         ?(this.world.touchDevice
-          ?(thermalHot?{budget:34000,limit:16}:{budget:58000,limit:30})
-          :{budget:140000,limit:72})
+          ?(thermalHot?{budget:22000,limit:12}:{budget:34000,limit:18})
+          :{budget:110000,limit:56})
         :undefined;
       for(const entry of this.entries){
         if(skipMono&&!entry.rubbleInk&&!entry.tinted)continue;

@@ -36,12 +36,13 @@ test('0.3 thermal guard defaults to auto on mobile, max on PC, and steps through
     onChange: (profile, mode, reason) => changes.push({ stage: profile.stage, mode, reason }),
   });
 
-  // Minute-0 mobile cool state: 60 FPS active, 30 FPS idle rest, 1.50 DPR cap, 48m detailCull
+  // Minute-0 mobile cool state: 60 FPS active, 30 FPS idle rest, 1.45 DPR cap, 100% lush grass, 48m detailCull
   assert.equal(guard.mode, 'auto');
   assert.equal(guard.stage, 0);
   assert.equal(guard.profile.activeFpsCap, 60);
   assert.equal(guard.profile.idleFpsCap, 30);
-  assert.equal(guard.profile.maxTouchPixelRatio, 1.50);
+  assert.equal(guard.profile.maxTouchPixelRatio, 1.45);
+  assert.equal(guard.profile.meadowScale, 1.0);
   assert.equal(guard.profile.detailCullCap, 48);
 
   const advance = (seconds, opts) => {
@@ -52,22 +53,23 @@ test('0.3 thermal guard defaults to auto on mobile, max on PC, and steps through
     }
   };
 
-  // Sustained warm workload (>=11.5 ms for 10s+) -> Stage 1 warm (proactive GPU trim, still 60 FPS)
-  advance(11, { active: true, workMs: 12.5, adaptiveLevel: 2 });
+  // Sustained warm workload (>=10.5 ms for 10s+) -> Stage 1 warm (proactive GPU trim, still 60 FPS & lush grass)
+  advance(12, { active: true, workMs: 12.5, adaptiveLevel: 2 });
   assert.equal(guard.stage, 1, 'enters warm stage after sustained load');
-  assert.equal(guard.profile.activeFpsCap, 60, 'warm stage preserves 60 FPS while trimming GPU pixels & grass');
-  assert.ok(guard.profile.renderScaleMul < 0.92 && guard.profile.meadowScale <= 0.75);
+  assert.equal(guard.profile.activeFpsCap, 60, 'warm stage preserves 60 FPS while trimming GPU pixels');
+  assert.ok(guard.profile.renderScaleMul < 0.92 && guard.profile.meadowScale >= 0.88 && guard.profile.meadowScale < 1.0);
   assert.equal(guard.profile.shadowRefresh, 2);
 
   // Domain Expansion pauses thermal stepping so 2P fight does not trigger mid-cut transitions
   advance(15, { active: true, workMs: 18, adaptiveLevel: 5, domainActive: true });
   assert.equal(guard.stage, 1, 'ignores frames while 2P Domain Expansion owns the scene');
 
-  // Sustained hot workload (>=15.2 ms / Lv 4 for 12s+) -> Stage 2 hot (clean 30 FPS cool-down lock)
-  advance(13, { active: true, workMs: 16.4, adaptiveLevel: 4 });
+  // Sustained hot workload (>=14.5 ms / Lv 4 for 12s+) -> Stage 2 hot (clean 30 FPS cool-down lock, >=80% grass)
+  advance(14, { active: true, workMs: 16.4, adaptiveLevel: 4 });
   assert.equal(guard.stage, 2, 'enters hot cool-down stage under sustained throttling');
   assert.equal(guard.profile.activeFpsCap, 30, 'hot stage drops cleanly to 30 FPS (2:1 VSync)');
-  assert.ok(guard.profile.maxTouchPixelRatio <= 1.35);
+  assert.ok(guard.profile.maxTouchPixelRatio <= 1.25);
+  assert.ok(guard.profile.meadowScale >= 0.80, 'hot stage never halves meadow grass');
 
   // Sustained light workload (<10.5 ms for 26s+) -> recovers smoothly Stage 2 -> 1 -> 0
   advance(28, { active: true, workMs: 7.5, adaptiveLevel: 1 });

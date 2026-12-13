@@ -487,6 +487,8 @@ export function createV03NatureMeadow(world,{ios=false}={}){
   const tmpGMeta=new Float32Array(grassPerChunk*2*4);
   const tmpFMat=new Float32Array(flowersPerChunk*2*16);
   const tmpFMeta=new Float32Array(flowersPerChunk*2*4);
+  const patchX=new Float64Array(6),patchZ=new Float64Array(6);
+  const patchK=new Int32Array(6),patchIn=new Int32Array(6);
 
   function setVisible(on){
     if(disposed)return;
@@ -574,28 +576,40 @@ export function createV03NatureMeadow(world,{ios=false}={}){
     const x0=cx*chunkSize,z0=cz*chunkSize;
     const densityBoost=mapId==='village'?0.96:mapId==='monster-forest'?0.88:1.0;
     const gTarget=Math.round(grassPerChunk*densityBoost);
-    // Natural meadow clustering: 6 patch centers per 8x8m chunk, 6-9 tufts nestled per patch
+    // Natural meadow clustering: 6 patch centers per 8x8m chunk, stored in round-robin
+    // patch-interleaved order so even mild density scaling keeps all 6 patches evenly populated
+    // instead of wiping half the chunk's patches!
     const patches=6;
     const perPatch=Math.max(5,Math.ceil(gTarget/patches));
     const maxAttempts=perPatch*2;
+    for(let p=0;p<patches;p++){
+      patchX[p]=x0+cellHash(cx,cz,p*17+3)*chunkSize;
+      patchZ[p]=z0+cellHash(cx,cz,p*17+7)*chunkSize;
+      patchK[p]=0;
+      patchIn[p]=0;
+    }
     let gCount=0;
-    for(let p=0;p<patches&&gCount<gTarget;p++){
-      const px0=x0+cellHash(cx,cz,p*17+3)*chunkSize;
-      const pz0=z0+cellHash(cx,cz,p*17+7)*chunkSize;
-      let inPatch=0;
-      for(let k=0;k<maxAttempts&&inPatch<perPatch&&gCount<gTarget;k++){
-        const ang=cellHash(cx,cz,p*31+k*7+1)*Math.PI*2;
-        const dist=Math.sqrt(cellHash(cx,cz,p*31+k*7+2))*2.05;
-        const x=px0+Math.cos(ang)*dist,z=pz0+Math.sin(ang)*dist;
-        const h=samplePlayableHeight(x,z);
-        if(h!==h)continue;
-        const r3=cellHash(cx,cz,p*31+k*7+3),r4=cellHash(cx,cz,p*31+k*7+4);
-        const sx=0.95+r3*0.72,sy=0.84+r3*0.58;
-        writeMatrix(tmpGMat,gCount*16,x,h-0.025,z,r4*Math.PI*2,sx,sy,sx);
-        const mo=gCount*4;
-        tmpGMeta[mo]=sy;tmpGMeta[mo+1]=r3*6.283;tmpGMeta[mo+2]=r4;tmpGMeta[mo+3]=1;
-        inPatch++;gCount++;
+    for(let round=0;round<perPatch&&gCount<gTarget;round++){
+      let placedAny=false;
+      for(let p=0;p<patches&&gCount<gTarget;p++){
+        if(patchIn[p]>=perPatch)continue;
+        while(patchK[p]<maxAttempts){
+          const k=patchK[p]++;
+          const ang=cellHash(cx,cz,p*31+k*7+1)*Math.PI*2;
+          const dist=Math.sqrt(cellHash(cx,cz,p*31+k*7+2))*2.05;
+          const x=patchX[p]+Math.cos(ang)*dist,z=patchZ[p]+Math.sin(ang)*dist;
+          const h=samplePlayableHeight(x,z);
+          if(h!==h)continue;
+          const r3=cellHash(cx,cz,p*31+k*7+3),r4=cellHash(cx,cz,p*31+k*7+4);
+          const sx=0.95+r3*0.72,sy=0.84+r3*0.58;
+          writeMatrix(tmpGMat,gCount*16,x,h-0.025,z,r4*Math.PI*2,sx,sy,sx);
+          const mo=gCount*4;
+          tmpGMeta[mo]=sy;tmpGMeta[mo+1]=r3*6.283;tmpGMeta[mo+2]=r4;tmpGMeta[mo+3]=1;
+          patchIn[p]++;gCount++;placedAny=true;
+          break;
+        }
       }
+      if(!placedAny)break;
     }
     const fTarget=Math.round(flowersPerChunk*(mapId==='great-plains'?1.15:mapId==='village'?1.10:0.75));
     let fCount=0;
@@ -652,8 +666,8 @@ export function createV03NatureMeadow(world,{ios=false}={}){
     const nearLimSq=(nearBubble+chunkPad)**2;
     const centerLimSq=(meadowRadius+chunkPad)**2;
     // Complete the initial fill synchronously behind/at map entry so all visible grass is
-    // already grown before play starts; during locomotion keep enough budget to avoid visible edge pop-in.
-    const budgetMs=(firstFill||force)?Infinity:(touch?3.4:4.8);
+    // already grown before play starts; during locomotion keep tight CPU budget like Saturday build.
+    const budgetMs=(firstFill||force)?Infinity:(touch?2.0:3.2);
     const startMs=(firstFill||force)?0:(typeof performance!=='undefined'?performance.now():Date.now());
     let builtNew=0,incomplete=false;
     let gCount=0,fCount=0;
@@ -761,9 +775,9 @@ export function createV03NatureMeadow(world,{ios=false}={}){
     }
     playerVec.set(px,py,pz,1.35);
     trailVec.set(trailX,py,trailZ,trailStrength);
-    // Keep grass 100% full-grown across 0..88% of the forward-shifted field (0..44m ahead on S23),
+    // Keep grass 100% full-grown across 0..86% of the forward-shifted field (0..43m ahead on S23),
     // tapering only in the far rim where color has already melted into the painted ground texture.
-    rangeVec.set(px+fwdX*forwardShift,pz+fwdZ*forwardShift,meadowRadius*0.88,meadowRadius);
+    rangeVec.set(px+fwdX*forwardShift,pz+fwdZ*forwardShift,meadowRadius*0.86,meadowRadius);
 
     const windBoost=state?.weatherMode==='rain'?1.55:state?.weatherMode==='cloudy'?1.2:1.0;
 

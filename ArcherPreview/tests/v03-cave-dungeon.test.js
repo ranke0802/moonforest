@@ -57,9 +57,25 @@ test('0.3 natural mountain backdrop renders a lightweight 128-triangle painted W
   assert.equal(v03.infiniteDistance, true, 'alpine horizon uses infiniteDistance so camera.maxZ never clips it');
   assert.equal(v03.metadata.triangles, 128);
   assert.equal(v03.material.name, 'mountain-painted-panorama');
+  assert.equal(v03.material.backFaceCulling, true, 'alpine horizon uses single-sided inward culling to halve overdraw');
+  assert.doesNotMatch(v03.material._shaderPath.fragmentSource, /\bdiscard\s*;/, 'alpine horizon stays discard-free for mobile Early-Z');
   const mid = v03.metadata.midgroundRing;
   assert.ok(mid && mid.metadata.midgroundForestRing, '0.3 attaches midground forest treeline WebP ring');
   assert.equal(mid.metadata.triangles, 128);
+  assert.equal(mid.material.backFaceCulling, true, 'midground forest ring uses single-sided inward culling');
+  assert.doesNotMatch(mid.material._shaderPath.fragmentSource, /\bdiscard\s*;/, 'midground forest ring stays discard-free for mobile Early-Z');
+  // Verify inward-facing CW winding matches Babylon LH Mesh.BACKSIDE (RH-cross dot inward < 0)
+  {
+    const pos = mid.getVerticesData('position'), idx = mid.getIndices();
+    const p0 = [pos[idx[0]*3], pos[idx[0]*3+1], pos[idx[0]*3+2]];
+    const p1 = [pos[idx[1]*3], pos[idx[1]*3+1], pos[idx[1]*3+2]];
+    const p2 = [pos[idx[2]*3], pos[idx[2]*3+1], pos[idx[2]*3+2]];
+    const e1 = [p1[0]-p0[0], p1[1]-p0[1], p1[2]-p0[2]];
+    const e2 = [p2[0]-p0[0], p2[1]-p0[1], p2[2]-p0[2]];
+    const nx = e1[1]*e2[2]-e1[2]*e2[1], nz = e1[0]*e2[1]-e1[1]*e2[0];
+    const dotInward = -(nx*(p0[0]+p1[0]+p2[0])/3 + nz*(p0[2]+p1[2]+p2[2])/3);
+    assert.ok(dotInward < 0, `midground ring winding must face inward for backFaceCulling=true (got ${dotInward.toFixed(1)})`);
+  }
   v03.setEnabled(false);
   assert.equal(mid.isEnabled(), false, 'hiding mountains also hides midground ring (e.g. cave)');
   v03.setEnabled(true);

@@ -39,7 +39,7 @@ test('0.3 background remaster separates 4-map palettes, keeps cave fog untouched
   tCtx.after(()=>remaster.dispose());
   remaster.apply();
   assert.equal(world.scene.metadata.v03Remaster.active,true);
-  assert.equal(world.scene.metadata.v03Remaster.bgOutlines,true,'0.3 enables lightweight near-range scenery outlines by default');
+  assert.equal(world.scene.metadata.v03Remaster.bgOutlines,false,'0.3 keeps heavy background scenery outlines OFF by default for cool mobile performance');
   assert.equal(world.motesVisible,false,'0.3 disables 28 legacy per-frame CPU motes while GPU nature particles are enabled');
   assert.equal(skyUniforms.skyNight.x,0);
 
@@ -99,7 +99,7 @@ test('VillageToonShade and VillageGroundShade keep 0.2 behavior unchanged and ap
   assert.ok(bound.get('villageRemasterShadow')[2]>bound.get('villageRemasterShadow')[0],'cool ground shadow tint active');
 });
 
-test('0.3 enables lightweight near-range scenery outlines by default and skips monochrome ink cleanly when disabled',tCtx=>{
+test('0.3 skips monochrome scenery ink by default for cool mobile GPU and preserves graded loot ink',tCtx=>{
   const {world}=makeWorld(tCtx,{mapId:'great-plains'});
   const remaster=createV03Remaster({world});
   tCtx.after(()=>remaster.dispose());
@@ -115,14 +115,14 @@ test('0.3 enables lightweight near-range scenery outlines by default and skips m
     {root:chestRoot,meshes:[chestInst],placement:{kind:'prop',lootTier:2}},
   ],stats);
   tCtx.after(()=>outlines.dispose());
-  assert.equal(outlines.isMonochromeSkipped(),false,'lightweight scenery ink is on by default for visual consistency');
-  remaster.setBgOutlines(false);
-  assert.equal(outlines.isMonochromeSkipped(),true);
+  assert.equal(outlines.isMonochromeSkipped(),true,'heavy monochrome scenery ink is off by default on 0.3');
   outlines.next=0;outlines.update(100);
   // Tree (monochrome) is skipped when disabled; graded chest stays eligible
   assert.equal(outlines.selectedMeshes.has(treeInst),false);
   remaster.setBgOutlines(true);
   assert.equal(outlines.isMonochromeSkipped(),false);
+  remaster.setBgOutlines(false);
+  assert.equal(outlines.isMonochromeSkipped(),true);
 });
 
 test('0.3 meadow, weather, and V2 plains river honor draw/texture budgets and dispose cleanly with zero leaks',tCtx=>{
@@ -318,11 +318,11 @@ test('0.3 hotfix guards: mountain material unfreezes at most once (no 0.25s scen
   }
   assert.equal(ipcUpdates,0,'continuous day-night clock must never fire imageProcessingConfiguration.onUpdateParameters');
   assert.ok(unfreezeCalls<=1,'distant mountain material must unfreeze at most once across clock updates');
-  assert.equal(clearMonoCalls,0,'clearMonochrome does not run while bgOutlines stays enabled');
+  assert.equal(clearMonoCalls,1,'sceneryInk.clearMonochrome must run only once on initial bgOutlines=false state, not every 0.25s tick');
+  remaster.setBgOutlines(true);
   remaster.setBgOutlines(false);
   remaster.tick(V03_DAY_SECONDS+22,0.5,{x:0,y:0,z:0},{playing:true});
-  assert.equal(clearMonoCalls,1,'sceneryInk.clearMonochrome must run only on outline mode transition, not every 0.25s tick');
-  remaster.setBgOutlines(true);
+  assert.equal(clearMonoCalls,2,'sceneryInk.clearMonochrome runs only on outline mode transition, not every 0.25s tick');
 
   // Village open-vista fog pushes far back while mobile cull stays strictly bounded
   world.mapId='village';world.plains=false;world.cave=false;

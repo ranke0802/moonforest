@@ -55,8 +55,9 @@ void main() {
     vec3 paintedCloud = mix(coolShade, warmTop, clamp(cloudLift * .85 + h * .25, 0.0, 1.0));
     float bankMask = smoothstep(.04, .26, h) * smoothstep(.96, .35, h) * cloudDensity;
     vec3 painterly = mix(skyGrad, paintedCloud, bankMask * mix(.68, .88, weatherCloud));
-    // Soft luminous mist ribbon right behind the distant mountain skyline.
-    float ridgeMist = exp(-abs(h - .04) * 14.0) * (1.0 - weatherCloud * .45);
+    // Soft luminous mist ribbon right behind the distant mountain skyline (cheap cubic avoids exp()).
+    float mistD = max(0.0, 1.0 - abs(h - .04) * 9.0);
+    float ridgeMist = mistD * mistD * mistD * (1.0 - weatherCloud * .45);
     painterly += mix(vec3(.14, .12, .08), vec3(.05, .07, .12), skyNight.x) * ridgeMist;
     color = mix(color, painterly, skyNight.z);
   }
@@ -101,7 +102,7 @@ export class MovingSky {
       samplers: ['cloudMap'], needAlphaBlending: true,
     });
     this.material.disableDepthWrite = true;
-    this.material.backFaceCulling = false;
+    this.material.backFaceCulling = true;
     this.material.setColor3('horizon', SKY_HORIZON);
     this.material.setFloat('weatherCloud',0);
     this.material.setVector4('skyNight',new Vector4(0,0,0,0));this.material.setVector3('skyGlow',Vector3.Zero());this.material.setVector3('moonDirection',new Vector3(0,-1,0));

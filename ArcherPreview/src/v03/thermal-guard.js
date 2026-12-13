@@ -15,29 +15,32 @@ export const THERMAL_MODES = Object.freeze(['auto', 'cool', 'max']);
 
 export const THERMAL_PROFILES = Object.freeze({
   // Stage 0 (auto cool): crisp 60 FPS active play, 30 FPS rest during dialogue/menus/idle,
-  // 1.50 DPR cap trims wasted >1.50 HiDPI overdraw (~44% less GPU fill vs 2.0 DPR on S23).
+  // 1.45 DPR cap trims wasted HiDPI overdraw (~47% less GPU fill vs 2.0 DPR on S23) while
+  // keeping 100% lush Saturday meadow grass (2 Early-Z opaque draw calls are NOT the heat bottleneck).
   auto0: Object.freeze({
     stage: 0, label: 'cool', activeFpsCap: 60, idleFpsCap: 30, idleRest: true,
-    renderScaleMul: 1.0, maxTouchPixelRatio: 1.50,
-    meadowScale: 0.88, detailCullCap: 48, shadowRefresh: null, actorShadowRange: null, skipPollen: false,
+    renderScaleMul: 1.0, maxTouchPixelRatio: 1.45,
+    meadowScale: 1.0, detailCullCap: 48, shadowRefresh: null, actorShadowRange: null, skipPollen: false,
   }),
-  // Stage 1 (auto warm): proactive GPU wattage trim BEFORE chassis heats up; keeps full 60 FPS!
+  // Stage 1 (auto warm): proactive GPU wattage trim BEFORE chassis heats up; keeps full 60 FPS
+  // and keeps >=90% lush grass across all patches!
   auto1: Object.freeze({
     stage: 1, label: 'warm', activeFpsCap: 60, idleFpsCap: 30, idleRest: true,
-    renderScaleMul: 0.88, maxTouchPixelRatio: 1.35,
-    meadowScale: 0.65, detailCullCap: 36, shadowRefresh: 2, actorShadowRange: 20, skipPollen: true,
+    renderScaleMul: 0.88, maxTouchPixelRatio: 1.32,
+    meadowScale: 0.90, detailCullCap: 36, shadowRefresh: 2, actorShadowRange: 20, skipPollen: true,
   }),
-  // Stage 2 (auto hot): breaks sustained thermal throttling with clean 2:1 VSync 30 FPS + -63% pixels.
+  // Stage 2 (auto hot): breaks sustained thermal throttling with clean 2:1 VSync 30 FPS + -65% pixels
+  // while retaining >=82% meadow density so the plains never look barren.
   auto2: Object.freeze({
     stage: 2, label: 'hot', activeFpsCap: 30, idleFpsCap: 24, idleRest: true,
-    renderScaleMul: 0.78, maxTouchPixelRatio: 1.22,
-    meadowScale: 0.48, detailCullCap: 28, shadowRefresh: 2, actorShadowRange: 14, skipPollen: true,
+    renderScaleMul: 0.80, maxTouchPixelRatio: 1.18,
+    meadowScale: 0.82, detailCullCap: 28, shadowRefresh: 2, actorShadowRange: 14, skipPollen: true,
   }),
-  // Explicit low-heat marathon mode: cuts SoC wattage by >55% from second 0.
+  // Explicit low-heat marathon mode: cuts SoC wattage by >55% from second 0 while keeping rich grass.
   cool: Object.freeze({
     stage: 2, label: 'cool-lock', activeFpsCap: 30, idleFpsCap: 24, idleRest: true,
-    renderScaleMul: 0.80, maxTouchPixelRatio: 1.28,
-    meadowScale: 0.55, detailCullCap: 34, shadowRefresh: 2, actorShadowRange: 16, skipPollen: true,
+    renderScaleMul: 0.80, maxTouchPixelRatio: 1.24,
+    meadowScale: 0.85, detailCullCap: 34, shadowRefresh: 2, actorShadowRange: 16, skipPollen: true,
   }),
   // Uncapped max-performance mode (desktop default / user opt-out on mobile).
   max: Object.freeze({
@@ -70,9 +73,9 @@ export function writeThermalMode(storage, mode, touchDevice = false) {
 }
 
 const WINDOW_MS = 2000;
-const WARM_HOLD_MS = 8000;
-const HOT_HOLD_MS = 10000;
-const COOLDOWN_MS = 26000;
+const WARM_HOLD_MS = 10000;
+const HOT_HOLD_MS = 12000;
+const COOLDOWN_MS = 24000;
 const MAX_HISTORY = 16;
 
 export function createThermalGuard({

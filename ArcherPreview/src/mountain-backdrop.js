@@ -71,7 +71,7 @@ void main() {
 `;
 
 const PANORAMA_FS = /* glsl */`
-precision highp float;
+precision mediump float;
 varying vec2 vUv;
 uniform sampler2D uTex;
 uniform vec3 uTint;
@@ -79,14 +79,16 @@ uniform vec3 uHaze;
 uniform float uHazeStrength;
 uniform vec3 uSunGlow;
 void main() {
+  // Discard-free alpha blend preserves mobile hardware Early-Z / LRZ so pixels occluded
+  // by terrain, buildings, trees and grass skip this shader completely (0 texture fetches).
   vec4 tex = texture2D(uTex, vUv);
-  if (tex.a < 0.015) discard;
+  float alpha = smoothstep(0.015, 0.06, tex.a);
   float crestMask = smoothstep(0.32, 0.94, vUv.y);
   // Subtle lower atmospheric depth without turning the mountain base into a pale sky-colored gap band.
   float valleyMist = smoothstep(0.36, 0.08, vUv.y) * 0.16;
   vec3 col = tex.rgb * uTint + uSunGlow * crestMask * 0.36;
   col = mix(col, uHaze, clamp(uHazeStrength + valleyMist, 0.0, 0.88));
-  gl_FragColor = vec4(col, tex.a);
+  gl_FragColor = vec4(col, alpha);
 }
 `;
 
@@ -104,7 +106,7 @@ void main() {
 `;
 
 const MIDGROUND_FS = /* glsl */`
-precision highp float;
+precision mediump float;
 varying vec2 vUv;
 uniform sampler2D uTex;
 uniform vec3 uTint;
@@ -113,14 +115,15 @@ uniform float uHazeStrength;
 uniform vec3 uSunGlow;
 uniform vec3 uGroundBlend;
 void main() {
+  // Discard-free alpha blend keeps mobile Early-Z / LRZ intact behind terrain, houses & trees.
   vec4 tex = texture2D(uTex, vUv);
-  if (tex.a < 0.02) discard;
+  float alpha = smoothstep(0.02, 0.07, tex.a);
   float crownMask = smoothstep(0.45, 0.95, vUv.y);
   float footBlend = smoothstep(0.14, 0.0, vUv.y);
   vec3 col = tex.rgb * uTint + uSunGlow * crownMask * 0.24;
   col = mix(col, uGroundBlend, footBlend * 0.55);
   col = mix(col, uHaze, clamp(uHazeStrength, 0.0, 0.82));
-  gl_FragColor = vec4(col, tex.a);
+  gl_FragColor = vec4(col, alpha);
 }
 `;
 
@@ -134,8 +137,9 @@ function loadWebpOrFallback(scene, url, name, fallbackRgba) {
     const internal = tex.getInternalTexture?.();
     if (internal) internal.isReady = true;
   } else {
-    tex = new Texture(url, scene, false, true, Texture.TRILINEAR_SAMPLINGMODE);
+    tex = new Texture(url, scene, false, true, Texture.BILINEAR_SAMPLINGMODE);
     tex.name = name;
+    tex.anisotropicFilteringLevel = 1;
   }
   tex.wrapU = Texture.WRAP_ADDRESSMODE;
   tex.wrapV = Texture.CLAMP_ADDRESSMODE;
@@ -182,7 +186,8 @@ export function buildMidgroundRingGeometry(mode = 'village') {
   }
   for (let i = 0; i < segments; i++) {
     const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
-    indices.push(a, c, b, b, c, d);
+    // Inward-facing CW winding (matches Babylon LH Mesh.BACKSIDE) so backFaceCulling = true culls the far shell.
+    indices.push(a, b, c, b, d, c);
   }
   return { positions, uvs, indices };
 }
@@ -204,8 +209,8 @@ function createPaintedHorizonBackdrop(scene) {
   }
   for (let i = 0; i < segments; i++) {
     const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
-    // Inward-facing cylinder winding
-    indices.push(a, c, b, b, c, d);
+    // Inward-facing CW winding (matches Babylon LH Mesh.BACKSIDE) so backFaceCulling = true draws only the inner face.
+    indices.push(a, b, c, b, d, c);
   }
   const mesh = new Mesh('forest-mountain-backdrop', scene);
   const data = new VertexData();
@@ -222,7 +227,7 @@ function createPaintedHorizonBackdrop(scene) {
       samplers: ['uTex'],
       needAlphaBlending: true,
     });
-  material.backFaceCulling = false;
+  material.backFaceCulling = true;
   material.disableDepthWrite = true;
   material.setColor3('uTint', new Color3(1.0, 1.03, 1.08));
   material.setColor3('uHaze', new Color3(0.56, 0.72, 0.84));
@@ -260,7 +265,7 @@ function createPaintedHorizonBackdrop(scene) {
       samplers: ['uTex'],
       needAlphaBlending: true,
     });
-  midMat.backFaceCulling = false;
+  midMat.backFaceCulling = true;
   midMat.disableDepthWrite = true;
   midMat.setColor3('uTint', new Color3(0.98, 1.0, 0.94));
   midMat.setColor3('uHaze', new Color3(0.54, 0.70, 0.80));

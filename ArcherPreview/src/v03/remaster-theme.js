@@ -23,7 +23,7 @@ const WEATHER_BLEND_SECONDS=10;
 const CLOCK_REFRESH_SECONDS=0.25;
 const CLOCK_SAVE_SECONDS=15;
 
-const DEFAULT_PREFS=Object.freeze({enabled:true,time:'auto',nature:true,bgOutlines:true});
+const DEFAULT_PREFS=Object.freeze({enabled:true,time:'auto',nature:true,bgOutlines:false});
 
 export function wrapHour(hour){
   const n=Number(hour);
@@ -102,8 +102,9 @@ export function readRemasterPrefs(storage){
       if(typeof parsed.enabled==='boolean')out.enabled=parsed.enabled;
       if(REMASTER_TIMES.includes(parsed.time))out.time=parsed.time;
       if(typeof parsed.nature==='boolean')out.nature=parsed.nature;
-      // v2 default enables lightweight near-range scenery ink for art consistency across weapons, forge & forest.
-      if(typeof parsed.bgOutlines==='boolean'&&(parsed.bgOutlinesV2===true||parsed.bgOutlines===true))out.bgOutlines=parsed.bgOutlines;
+      // v3 restores the cool Saturday default (bgOutlines OFF) so heavy 58k-tri Bayer-discard
+      // scenery ink passes do not overheat mobile GPUs; hero/weapon/forge/monster/drop outlines remain ON.
+      if(typeof parsed.bgOutlines==='boolean'&&parsed.bgOutlinesV3===true)out.bgOutlines=parsed.bgOutlines;
     }
   }catch{/* invalid saved preference falls back to defaults */}
   return out;
@@ -117,7 +118,7 @@ export function writeRemasterPrefs(storage,prefs){
       time:REMASTER_TIMES.includes(prefs.time)?prefs.time:'auto',
       nature:prefs.nature!==false,
       bgOutlines:prefs.bgOutlines===true,
-      bgOutlinesV2:true,
+      bgOutlinesV3:true,
     };
     storage.setItem(V03_REMASTER_KEY,JSON.stringify(clean));
     return true;
@@ -517,6 +518,9 @@ export function createV03Remaster({
   const baseFogColor=new Color3(0.55,0.73,0.83);
   const mountainColor=new Color3(1,1,1);
   const mountainHaze=new Color3(0,0,0);
+  const mountainGlow=new Color3(0,0,0);
+  const midTintColor=new Color3(1,1,1);
+  const midGroundColor=new Color3(0.35,0.42,0.25);
   const BLACK=Color3.Black();
   const sampleBuf=makeSampleBuffer();
 
@@ -777,22 +781,24 @@ export function createV03Remaster({
               lastMountainKey=pKey;
               mountainColor.set(ptR,ptG,ptB);
               mountainHaze.set(baseFogColor.r,baseFogColor.g,baseFogColor.b);
+              mountainGlow.set(skyGlowVec.x,skyGlowVec.y,skyGlowVec.z);
               mMat.setColor3('uTint',mountainColor);
               mMat.setColor3('uHaze',mountainHaze);
               mMat.setFloat('uHazeStrength',fogStr);
-              const glowCol=new Color3(skyGlowVec.x,skyGlowVec.y,skyGlowVec.z);
-              mMat.setColor3('uSunGlow',glowCol);
+              mMat.setColor3('uSunGlow',mountainGlow);
               const midMat=world.mountains.metadata.midgroundMaterial;
               if(midMat?.setColor3){
-                midMat.setColor3('uTint',new Color3(midR,midG,midB));
-                midMat.setColor3('uHaze',mountainHaze);
-                midMat.setFloat('uHazeStrength',midHaze);
-                midMat.setColor3('uSunGlow',glowCol);
-                midMat.setColor3('uGroundBlend',new Color3(
+                midTintColor.set(midR,midG,midB);
+                midGroundColor.set(
                   Math.max(0.06,0.34*gTint[0]*(1-night*0.62)*(1-rainMix*0.18)),
                   Math.max(0.08,0.41*gTint[1]*(1-night*0.54)*(1-rainMix*0.14)),
                   Math.max(0.06,0.24*gTint[2]*(1-night*0.32)*(1-rainMix*0.06))
-                ));
+                );
+                midMat.setColor3('uTint',midTintColor);
+                midMat.setColor3('uHaze',mountainHaze);
+                midMat.setFloat('uHazeStrength',midHaze);
+                midMat.setColor3('uSunGlow',mountainGlow);
+                midMat.setColor3('uGroundBlend',midGroundColor);
               }
             }
           }else{
@@ -833,7 +839,8 @@ export function createV03Remaster({
               midMat.setColor3('uHaze',SKY_HORIZON);
               midMat.setFloat('uHazeStrength',0.08);
               midMat.setColor3('uSunGlow',BLACK);
-              midMat.setColor3('uGroundBlend',new Color3(0.35,0.42,0.25));
+              midGroundColor.set(0.35,0.42,0.25);
+              midMat.setColor3('uGroundBlend',midGroundColor);
             }
           }else if(mMat?.albedoColor){
             if(mMat.isFrozen)mMat.unfreeze();
