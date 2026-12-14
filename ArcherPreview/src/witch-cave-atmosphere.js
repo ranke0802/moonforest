@@ -110,18 +110,20 @@ ${CAVE_PAINT_LIGHT_GLSL}
 ${CAVE_VIEW_UNIFORMS}
 ${CAVE_VIEW_GLSL}
 void main(){
- // 0.3 Open-Oculus Sunken Moonlit Catacomb: jagged sky windows above the central
- // flooded cavern (-10, 7), entrance overlook (-40, 40) and Boss Cathedral (29, -30)
- // reveal the real procedural starry Milky Way & full moon overhead.
+ // 0.3 Open-Oculus Sunken Moonlit Cathedral: two grand natural sky openings
+ // — Central Mirror Lake Oculus (-10, 7) and Boss Cathedral Oculus (29, -30) —
+ // without thin floating bridge slivers between entry & main lake.
  float oculusAng=atan(p.z-7.,p.x+10.+1e-6);
- float jag=sin(oculusAng*7.)*2.4+cos(oculusAng*11.)*1.4;
- float dMain=length((p.xz-vec2(-10.,7.))/vec2(24.+jag,18.+jag*.75));
- float dEntry=length(p.xz-vec2(-40.,40.))/(9.5+sin(p.x*.6)*1.3);
- float dBoss=length(p.xz-vec2(29.,-30.))/(14.5+cos(p.z*.5)*1.5);
- if(dMain<1.0||dEntry<1.0||dBoss<1.0)discard;
- float rim=1.-smoothstep(1.0,1.24,min(dMain,min(dEntry,dBoss)));
+ float jag=sin(oculusAng*6.)*2.0+cos(oculusAng*10.)*1.1;
+ float dMain=length((p.xz-vec2(-10.,7.))/vec2(23.+jag,17.+jag*.75));
+ float bossAng=atan(p.z+30.,p.x-29.+1e-6);
+ float dBoss=length(p.xz-vec2(29.,-30.))/(15.2+cos(bossAng*5.)*1.4);
+ if(dMain<1.0||dBoss<1.0)discard;
+ float minD=min(dMain,dBoss);
+ float rim=1.-smoothstep(1.0,1.28,minD);
  vec3 color=pow(max(caveRockAlbedo(p,caveRoofNormal)*cavePaintFactor(p),vec3(0.)),vec3(.454545));
- color+=vec3(.30,.54,.86)*rim*.42;
+ color*=mix(.86,1.0,smoothstep(1.0,1.45,minD));
+ color+=vec3(.32,.58,.92)*rim*.52;
  float fog=smoothstep(38.,130.,length(p-eye));
  gl_FragColor=vec4(mix(color,vec3(.032,.056,.145),fog),1.);
 }`;
@@ -214,6 +216,7 @@ export function configureCaveAtmosphere(world){
   world.caveAtmosphere={attachMaterial:material=>style.attach(material),setDomainHidden(hidden){
     const next=hidden===true;if(next===domainHidden)return;domainHidden=next;
     water.setEnabled(!next);ceiling.setEnabled(!next);for(const g of glows)g.setEnabled(!next);
+    if(lanternSupports?.mesh&&!lanternSupports.mesh.isDisposed?.())lanternSupports.mesh.setEnabled(!next);
   },activateLaboratoryGeometry(contract=CAVE_LABORATORY_GEOMETRY){
     if(!laboratoryEnabled(contract))return false;if(laboratoryRevision===contract.revision)return true;
     const prepared=world.villagePrepared,asset=prepared?.assets.get(contract.assetId);

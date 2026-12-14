@@ -64,7 +64,7 @@ function onPlainsRoad(x,z){
     cachedPlainsRoad=buildRoadLookup(
       PLAINS_ROUTES.map(r=>({halfWidth:r.width*0.5,samples:r.samples})),
       PLAINS_CLEARINGS,
-      1.15,
+      0.45,
     );
   }
   return cachedPlainsRoad(x,z);
@@ -74,7 +74,7 @@ function onForestRoad(x,z){
     cachedForestRoad=buildRoadLookup(
       FOREST_ROUTES.map(r=>({halfWidth:r.width*0.5,samples:r.samples})),
       FOREST_CLEARINGS,
-      1.0,
+      0.40,
     );
   }
   return cachedForestRoad(x,z);
@@ -84,7 +84,7 @@ function onVillageRoad(x,z){
     cachedVillageRoad=buildRoadLookup(
       VILLAGE_GROUND_ROUTES.map(r=>({halfWidth:r.width*0.5+0.55,samples:sampleGroundCurve(r.points,{closed:!!r.closed,step:1.1})})),
       [],
-      0.85,
+      0.35,
       8.2,
     );
   }
@@ -111,13 +111,14 @@ varying vec3 vWorldPos;
 varying vec3 vGroundRgb;
 varying float vMelt;
 varying float vTintSeed;
+varying float vWave;
 void main(void){
   #include<instancesVertex>
   vec4 baseWorld=finalWorld*vec4(0.0,0.0,0.0,1.0);
   float distCenter=length(baseWorld.xz-uMeadowRange.xy);
   float scaleFade=1.0-smoothstep(uMeadowRange.z,uMeadowRange.w,distCenter);
   if(scaleFade<0.05){
-    vUv=uv;vWorldPos=baseWorld.xyz;vGroundRgb=vec3(0.32,0.40,0.22);vMelt=1.0;vTintSeed=grassMeta.z;
+    vUv=uv;vWorldPos=baseWorld.xyz;vGroundRgb=vec3(0.32,0.40,0.22);vMelt=1.0;vTintSeed=grassMeta.z;vWave=0.0;
     gl_Position=vec4(2.0,2.0,2.0,1.0);
     return;
   }
@@ -125,7 +126,15 @@ void main(void){
   if(uHasGroundMap>0.5){
     vec2 gUv=vec2((baseWorld.x+uTerrainBounds.x)*uTerrainBounds.y,(baseWorld.z+uTerrainBounds.x)*uTerrainBounds.y);
     gUv.y=gUv.y*uGroundUvScale.x+uGroundUvScale.y;
-    gCol=texture2D(uGroundMap,clamp(gUv,0.002,0.998)).rgb;
+    vec4 gSample=texture2D(uGroundMap,clamp(gUv,0.002,0.998));
+    gCol=gSample.rgb;
+    float soilMask=clamp((gSample.a*255.0-64.0)/191.0,0.0,1.0);
+    scaleFade*=1.0-smoothstep(0.28,0.78,soilMask)*0.78;
+    if(scaleFade<0.05){
+      vUv=uv;vWorldPos=baseWorld.xyz;vGroundRgb=gCol;vMelt=1.0;vTintSeed=grassMeta.z;vWave=0.0;
+      gl_Position=vec4(2.0,2.0,2.0,1.0);
+      return;
+    }
   }
   // Keep blades 100% full-grown across the visible playfield; gently melt color into
   // the painted ground texture before the distant horizon edge terminates them.
@@ -163,6 +172,7 @@ void main(void){
   vGroundRgb=gCol;
   vMelt=smoothstep(uMeadowRange.z*0.72,uMeadowRange.z*1.02,distCenter);
   vTintSeed=grassMeta.z;
+  vWave=clamp(w1*0.5+0.5,0.0,1.0);
   gl_Position=viewProjection*worldPos;
 }`;
 
@@ -172,6 +182,7 @@ varying vec3 vWorldPos;
 varying vec3 vGroundRgb;
 varying float vMelt;
 varying float vTintSeed;
+varying float vWave;
 uniform vec3 uEyePos;
 uniform vec3 uSunDir;
 uniform vec3 uGroundTint;
@@ -194,8 +205,12 @@ void main(void){
   vec3 tipGain=mix(vec3(1.08,1.16,0.90),uTipTint,0.50)*(0.92+vTintSeed*0.16);
   vec3 tipCol=groundCol*tipGain;
   vec3 col=mix(rootCol,tipCol,smoothstep(0.04,0.94,vUv.y));
-  // Subtle cool root shadow -> sunlit upper blades
-  col*=mix(mix(vec3(0.84),uShadowTint*1.20,0.42),vec3(1.06),smoothstep(0.0,0.92,vUv.y));
+  // Subtle cool root shadow -> natural upper blades (no flat *1.06 over-bright shadow glow)
+  col*=mix(mix(vec3(0.84),uShadowTint*1.16,0.42),vec3(0.98),smoothstep(0.0,0.92,vUv.y));
+  // Subtle 2-ALU blade midrib fold + rolling wind-wave sheen across upper tips
+  float midrib=0.92+0.12*abs(vUv.x*2.0-1.0);
+  float waveSheen=1.0+vWave*vUv.y*0.08*(1.0-vMelt);
+  col*=midrib*waveSheen;
   vec3 viewDir=normalize(uEyePos-vWorldPos);
   float backLit=pow(clamp(dot(-viewDir,normalize(uSunDir)),0.0,1.0),3.5)*vUv.y*0.14*(1.0-vMelt);
   col+=tipCol*backLit;
@@ -246,12 +261,20 @@ void main(void){
   if(uHasGroundMap>0.5){
     vec2 gUv=vec2((baseWorld.x+uTerrainBounds.x)*uTerrainBounds.y,(baseWorld.z+uTerrainBounds.x)*uTerrainBounds.y);
     gUv.y=gUv.y*uGroundUvScale.x+uGroundUvScale.y;
-    gCol=texture2D(uGroundMap,clamp(gUv,0.002,0.998)).rgb;
+    vec4 gSample=texture2D(uGroundMap,clamp(gUv,0.002,0.998));
+    gCol=gSample.rgb;
+    float soilMask=clamp((gSample.a*255.0-64.0)/191.0,0.0,1.0);
+    scaleFade*=1.0-smoothstep(0.28,0.78,soilMask)*0.78;
+    if(scaleFade<0.06){
+      vUv=uv;vWorldPos=baseWorld.xyz;vGroundRgb=gCol;vPart=partMask;vColorIdx=flowerMeta.x;vMelt=1.0;
+      gl_Position=vec4(2.0,2.0,2.0,1.0);
+      return;
+    }
   }
   vec3 localPos=position;
   localPos.y*=scaleFade;
   vec4 worldPos=finalWorld*vec4(localPos,1.0);
-  float bend=uv.y*uv.y;
+  float bend=mix(uv.y*uv.y,0.85+uv.y*0.15,partMask);
   float gust=(sin(uTime*2.0+baseWorld.x*0.24+baseWorld.z*0.16+flowerMeta.y)+sin(uTime*3.4+baseWorld.z*0.5)*0.38)*0.10*uWindStrength*bend*scaleFade;
   worldPos.x+=gust;
   worldPos.z+=gust*0.55;
@@ -289,13 +312,17 @@ void main(void){
   if(vPart<0.5){
     col=groundCol*mix(0.82,1.02,vUv.y);
   }else{
-    // Subtle natural sRGB wildflower tones (never harsh pure white)
-    vec3 c0=mix(vec3(0.84,0.82,0.72),vec3(0.56,0.78,0.88),uNightMode);
-    vec3 c1=mix(vec3(0.88,0.72,0.28),vec3(0.66,0.82,0.48),uNightMode);
-    vec3 c2=mix(vec3(0.64,0.55,0.84),vec3(0.52,0.64,0.92),uNightMode);
+    // Subtle natural sRGB wildflower tones with warm golden stamen center -> soft outer petals
+    vec3 c0=mix(vec3(0.86,0.84,0.75),vec3(0.56,0.78,0.88),uNightMode);
+    vec3 c1=mix(vec3(0.90,0.74,0.30),vec3(0.66,0.82,0.48),uNightMode);
+    vec3 c2=mix(vec3(0.66,0.57,0.86),vec3(0.52,0.64,0.92),uNightMode);
     vec3 petal=vColorIdx<0.5?c0:(vColorIdx<1.5?c1:c2);
-    col=petal*mix(uSunTint,vec3(1.0),0.45)*0.90;
-    col+=petal*uNightMode*0.20;
+    vec3 stamen=mix(vec3(0.94,0.72,0.22),vec3(0.60,0.74,0.44),uNightMode);
+    float radial=smoothstep(0.32,0.72,vUv.y);
+    vec3 bloom=mix(stamen,petal,radial);
+    float cupShade=mix(0.84,1.04,smoothstep(0.25,1.0,vUv.y));
+    col=bloom*cupShade*mix(uSunTint,vec3(1.0),0.45)*0.90;
+    col+=bloom*uNightMode*0.18;
   }
   col=mix(col,groundCol,vMelt*0.88);
   col=clamp(col*uImageProc.x,0.0,1.0);
@@ -310,16 +337,19 @@ void main(void){
 // 33% fewer GPU triangles per tuft so 1.5x more tufts fit the exact same mobile triangle budget).
 function buildGrassTuftMesh(scene){
   const positions=[],uvs=[],indices=[];
-  const angles=[0.08,1.66,3.28,4.82];
+  const angles=[0.14,1.52,3.36,4.98];
+  const heights=[0.31,0.44,0.37,0.49];
+  const leans=[0.14,0.23,0.18,0.25];
+  const radii=[0.058,0.105,0.082,0.124];
   for(let b=0;b<angles.length;b++){
     const angle=angles[b];
     const ca=Math.cos(angle),sa=Math.sin(angle);
     const rx=-sa,rz=ca;
-    const rad=0.065+(b%3)*0.042;
+    const rad=radii[b];
     const bx=ca*rad,bz=sa*rad;
-    const h=0.34+(b%3)*0.068;
-    const lean=0.16+(b%2)*0.072;
-    const w0=0.084,w1=0.050;
+    const h=heights[b];
+    const lean=leans[b];
+    const w0=0.064,w1=0.038;
     const base=positions.length/3;
     positions.push(bx-rx*w0,0,bz-rz*w0, bx+rx*w0,0,bz+rz*w0);
     uvs.push(0,0, 1,0);
@@ -338,31 +368,44 @@ function buildGrassTuftMesh(scene){
   return mesh;
 }
 
-// Build a delicate 3-blossom wildflower cluster (18 triangles total).
+// Build a delicate 3-blossom cupped wildflower cluster (18 triangles, 27 vertices).
+// Each blossom is a 5-vertex cupped star/diamond: center at vUv.y=0.25 (golden stamen)
+// rising to 4 cupped outer petal tips at vUv.y=1.0 (soft colored petals).
 function buildWildflowerMesh(scene){
   const positions=[],uvs=[],masks=[],indices=[];
   const stalks=3;
   for(let s=0;s<stalks;s++){
     const a=s*2.12+0.4,r=0.085+s*0.03;
-    const ox=Math.cos(a)*r,oz=Math.sin(a)*r;
-    const h=0.34+s*0.06,lx=Math.cos(a)*0.065,lz=Math.sin(a)*0.065;
-    const rx=-Math.sin(a)*0.016,rz=Math.cos(a)*0.016;
+    const ca=Math.cos(a),sa=Math.sin(a);
+    const ox=ca*r,oz=sa*r;
+    const h=0.34+s*0.06,lx=ca*0.065,lz=sa*0.065;
+    const rx=-sa*0.015,rz=ca*0.015;
     let base=positions.length/3;
     positions.push(ox-rx,0,oz-rz, ox+rx,0,oz+rz, ox+lx-rx*0.6,h,oz+lz-rz*0.6, ox+lx+rx*0.6,h,oz+lz+rz*0.6);
     uvs.push(0,0, 1,0, 0,0.9, 1,0.9);
     masks.push(0,0,0,0);
     indices.push(base,base+1,base+2, base+1,base+3,base+2);
-    const cx=ox+lx,cy=h+0.014,cz=oz+lz,pr=0.058;
-    for(let q=0;q<2;q++){
-      const qa=a+q*Math.PI*0.5;
-      const dx=Math.cos(qa)*pr,dz=Math.sin(qa)*pr;
-      const px=-dz,pz=dx;
-      base=positions.length/3;
-      positions.push(cx-dx,cy-0.008,cz-dz, cx+dx,cy-0.008,cz+dz, cx-px,cy+0.02,cz-pz, cx+px,cy+0.02,cz+pz);
-      uvs.push(0,1, 1,1, 0,1, 1,1);
-      masks.push(1,1,1,1);
-      indices.push(base,base+1,base+2, base+1,base+3,base+2);
-    }
+    const cx=ox+lx,cy=h+0.012,cz=oz+lz,pr=0.056+(s%2)*0.008;
+    const rot=a+s*0.35;
+    const dx=Math.cos(rot)*pr,dz=Math.sin(rot)*pr;
+    const px=-dz,pz=dx;
+    base=positions.length/3;
+    // Center stamen vertex (cupped slightly downward) + 4 outer cupped petal tips
+    positions.push(
+      cx,cy-0.008,cz,
+      cx+dx,cy+0.017,cz+dz,
+      cx+px,cy+0.023,cz+pz,
+      cx-dx,cy+0.015,cz-dz,
+      cx-px,cy+0.021,cz-pz,
+    );
+    uvs.push(0.5,0.25, 0,1, 1,1, 0,1, 1,1);
+    masks.push(1,1,1,1,1);
+    indices.push(
+      base,base+1,base+2,
+      base,base+2,base+3,
+      base,base+3,base+4,
+      base,base+4,base+1,
+    );
   }
   const mesh=new Mesh('v03-meadow-flowers',scene);
   const vd=new VertexData();

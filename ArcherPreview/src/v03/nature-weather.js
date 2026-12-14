@@ -115,6 +115,7 @@ const RIPPLE_VERTEX=`precision highp float;
 attribute vec3 position;
 attribute vec2 uv;
 attribute vec4 rippleSeed; // x=xOff, y=zOff, z=phase, w=scale
+attribute float rippleY;   // per-ripple terrain ground Y offset relative to uCenter.y
 #include<instancesDeclaration>
 uniform mat4 viewProjection;
 uniform float uTime;
@@ -125,7 +126,7 @@ void main(void){
   #include<instancesVertex>
   float phase=fract(uTime*1.35+rippleSeed.z);
   float rad=(0.10+phase*0.42)*rippleSeed.w;
-  vec3 worldPos=vec3(uCenter.x+rippleSeed.x+position.x*rad,uCenter.y+0.04,uCenter.z+rippleSeed.y+position.z*rad);
+  vec3 worldPos=vec3(uCenter.x+rippleSeed.x+position.x*rad,uCenter.y+rippleY+0.04,uCenter.z+rippleSeed.y+position.z*rad);
   vUv=uv;
   vPhase=phase;
   gl_Position=viewProjection*vec4(worldPos,1.0);
@@ -228,7 +229,7 @@ export function createV03NatureWeather(world,{ios=false}={}){
   // 3. Ground raindrop ripples (hidden unless weather === 'rain')
   const rippleMesh=buildQuad('v03-weather-ripples',scene,true);
   const rippleMat=new ShaderMaterial('v03-weather-ripple-mat',scene,{vertexSource:RIPPLE_VERTEX,fragmentSource:RIPPLE_FRAGMENT},{
-    attributes:['position','uv','rippleSeed'],
+    attributes:['position','uv','rippleSeed','rippleY'],
     uniforms:['world','viewProjection','uTime','uCenter','uIntensity'],
     needAlphaBlending:true,
     needAlphaTesting:false,
@@ -237,8 +238,9 @@ export function createV03NatureWeather(world,{ios=false}={}){
   rippleMat.disableDepthWrite=true;
   rippleMesh.material=rippleMat;
   const rippleSeeds=new Float32Array(rippleCount*4);
+  const rippleHeights=new Float32Array(rippleCount);
   for(let i=0;i<rippleCount;i++){
-    const a=seedVal(i,131)*Math.PI*2,r=Math.sqrt(seedVal(i,149))*12.5;
+    const a=seedVal(i,131)*Math.PI*2,r=Math.sqrt(seedVal(i,149))*8.5;
     rippleSeeds[i*4]=Math.cos(a)*r;
     rippleSeeds[i*4+1]=Math.sin(a)*r;
     rippleSeeds[i*4+2]=seedVal(i,163);
@@ -246,7 +248,9 @@ export function createV03NatureWeather(world,{ios=false}={}){
   }
   rippleMesh.thinInstanceSetBuffer('matrix',fillIdentityMatrices(rippleCount),16,true);
   rippleMesh.thinInstanceSetBuffer('rippleSeed',rippleSeeds,4,true);
+  rippleMesh.thinInstanceSetBuffer('rippleY',rippleHeights,1,false);
   rippleMesh.thinInstanceCount=rippleCount;
+  let lastRippleX=1e9,lastRippleZ=1e9;
 
   const center=new Vector3(0,2,0);
   const glowBox=new Vector3(26,5.5,26);
@@ -290,6 +294,7 @@ export function createV03NatureWeather(world,{ios=false}={}){
 
   function onMapChanged(){
     if(disposed)return;
+    lastRippleX=1e9;lastRippleZ=1e9;
     applyVisibility();
   }
 
@@ -335,7 +340,22 @@ export function createV03NatureWeather(world,{ios=false}={}){
       rainMat.setVector3('uCenter',center);
       rainMat.setFloat('uIntensity',rainAmt);
 
-      center.set(px,world.terrain?.heightAt?.(px,pz)??py,pz);
+      const terrain=world.terrain;
+      const baseY=terrain?.heightAt?.(px,pz)??py;
+      const rdx=px-lastRippleX,rdz=pz-lastRippleZ;
+      if(rdx*rdx+rdz*rdz>=1.44){
+        lastRippleX=px;lastRippleZ=pz;
+        if(terrain?.heightAt){
+          for(let i=0;i<rippleCount;i++){
+            const hy=terrain.heightAt(px+rippleSeeds[i*4],pz+rippleSeeds[i*4+1]);
+            rippleHeights[i]=Number.isFinite(hy)?hy-baseY:0;
+          }
+        }else{
+          rippleHeights.fill(0);
+        }
+        rippleMesh.thinInstanceBufferUpdated('rippleY');
+      }
+      center.set(px,baseY,pz);
       rippleMat.setFloat('uTime',seconds);
       rippleMat.setVector3('uCenter',center);
       rippleMat.setFloat('uIntensity',rainAmt);

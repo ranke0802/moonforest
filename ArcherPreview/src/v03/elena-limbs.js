@@ -89,7 +89,10 @@ void main(){
  vec3 n=normalize(paintNormal)*(gl_FrontFacing?1.:-1.);
  float facing=dot(n,normalize(vec3(-.35,.65,.75)));
  float band=.78+.14*smoothstep(-.10,-.02,facing)+.12*smoothstep(.48,.56,facing);
- vec4 color=vec4(paintToSRGB(clamp(base*band*paintExposure,0.,1.)),1.);
+ // Subtle crimson-amethyst Fresnel aura so emerging limbs integrate with the transformation light pillar.
+ float fresRim=pow(1.-abs(n.z),2.6);
+ vec3 lit=clamp(base*band*paintExposure+vec3(.22,.05,.18)*fresRim,0.,1.);
+ vec4 color=vec4(paintToSRGB(lit),1.);
  #include<fogFragment>
  color.rgb=caveFogShadeSurface(color.rgb,paintPosition,0.);
  gl_FragColor=color;

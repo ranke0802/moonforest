@@ -376,8 +376,8 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
    const wasHidden=made?.domain?.caveHidden===true;
    made?.domain?.update?.(dt,{player,boss:second??first});
    if(!wasHidden&&made?.domain?.caveHidden===true){
-    cut.shake=Math.max(cut.shake,.16);
-    frame().flash('#5b1478',.26,360);
+    cut.shake=Math.max(cut.shake,.18);
+    frame().flash('#6e1a8f',.56,420);
    }
    steer(dt);if(now>=T.cap){end(true);setStage(2);}
   }

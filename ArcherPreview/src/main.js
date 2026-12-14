@@ -1842,7 +1842,7 @@ try {
   const caveStoryState={position:null,loading:false,dead:false,combat:false,busy:false}; // refilled per call, read at once
   let caveStoryInspectionReady=false;
   const ensureCaveStoryInspection=()=>{
-    if(caveStoryInspectionReady||!world.cave)return;
+    if(caveStoryInspectionReady||!world.cave||world.gameplayV03)return;
     caveStoryInspectionReady=true;
     void import('./cave-story-inspection.js').then(({setupCaveStoryInspection})=>{
       if(world.scene.isDisposed)return;

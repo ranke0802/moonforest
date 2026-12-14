@@ -17,6 +17,8 @@ export function createCoachDrillController({
  const activeLog = typeof getLog === 'function' ? getLog : () => log;
  const lessonActive = () => {
   const current = activeLog();
+  const map = api.world?.mapId;
+  if (map && map !== 'great-plains') return false;
   return getStarted() && current?.quest()?.id === 'M00' && current?.step()?.id === 'fight' && coachState.index < (getContent().COMBAT_HINTS?.length ?? 0);
  };
  const lessonWolf = () => lessonActive() ? getContent().COMBAT_HINTS[coachState.index]?.wolf ?? null : null;

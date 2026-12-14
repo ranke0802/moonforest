@@ -24,7 +24,7 @@ import {VILLAGE_PLAINS_OUTSKIRTS_PLACEMENTS} from './village-plains-outskirts.js
 import {villageOutskirtsSkirtHeight} from './village-outskirts-skirt.js';
 import {createGreatPlainsTerrain,createGreatPlainsV03Terrain} from './great-plains-terrain.js';
 import {configurePlainsDecor} from './great-plains-decor.js';
-import {settlementPlacements} from './v03/settlement-scenery.js';
+import {settlementPlacements,forestSettlementObstacles} from './v03/settlement-scenery.js';
 import {CAVE_BREACH_OBSTACLE,createCaveBreachOccluder} from './v03/data/destructibles.js';
 import {fitOutdoorRockBodies} from './scenery-rock-bodies.js';
 import {retainMapEffect} from './map-shader-cache.js';
@@ -72,7 +72,7 @@ function outdoorFogColor({village,forest,plains,cave}){
 export function mapNavigation({cave,forest,plains,village,placements,gameplayV03=false}){
   const townBase=village&&!plains&&!forest&&!cave?(gameplayV03&&placements?placements.filter(p=>!p.villagePlainsOutskirts):villagePlacements()):[];
   const boundaryTrees=village&&!plains&&!forest&&!cave?townBase.filter(p=>isVillageBoundaryTree(p)&&Math.hypot(p.x,p.z)>=50&&p.z>=43&&Math.abs(p.x)<26).flatMap(p=>villageObstacles([{...p,x:0,z:0}]).map(o=>({...o,x:o.x+p.x,z:o.z+p.z}))):[];
-  const obstacles=plains?[...plainsObstacles(gameplayV03&&placements?placements:plainsPlacements()),...plainsCliffObstacles()]:cave?caveObstacles():forest?forestObstacles():village?[...villageObstacles(townBase),...boundaryTrees]:FOREST_OBSTACLES;
+  const obstacles=plains?[...plainsObstacles(gameplayV03&&placements?placements:plainsPlacements(),{fords:gameplayV03}),...plainsCliffObstacles()]:cave?caveObstacles():forest?(gameplayV03&&placements?forestSettlementObstacles(placements):forestObstacles()):village?[...villageObstacles(townBase),...boundaryTrees]:FOREST_OBSTACLES;
   // 0.3 has no practice scarecrow (user, 2026-11-29), so no body to walk around either (Astra 0014).
   const training=gameplayV03?[]:TRAINING_OBSTACLES.map(o=>plains?{...o,x:-55,z:37}:cave?{...o,x:caveTrainingSpawn.x,z:caveTrainingSpawn.z}:o);
   if(gameplayV03&&placements&&!cave)fitOutdoorRockBodies(obstacles,placements);

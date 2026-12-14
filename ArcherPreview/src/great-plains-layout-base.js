@@ -37,13 +37,24 @@ export const PLAINS_TREASURE_ANCHORS=[
 ];
 export function plainsRoadDistance(x,z){let best=Infinity;for(const r of PLAINS_ROUTES)for(const [px,pz]of r.samples)best=Math.min(best,Math.hypot(x-px,z-pz)-r.width*.5);for(const c of PLAINS_CLEARINGS)best=Math.min(best,Math.hypot(x-c.x,z-c.z)-c.r);return best;}
 export function plainsStreamDistance(x,z){let best=Infinity;for(const [px,pz]of PLAINS_STREAM)best=Math.min(best,Math.hypot(x-px,z-pz));return best;}
-export function plainsObstacles(placements){
- const out=placements.filter(p=>!isSoftVegetation(p)&&(p.colliderRadius||p.colliderFootprint)).map(p=>{
+export const PLAINS_RIVER_FORDS=Object.freeze([
+ Object.freeze({id:'mid-east',x:77.6,z:14.5,halfWidth:4.3}),
+ Object.freeze({id:'central-east',x:82.6,z:-0.9,halfWidth:4.3}),
+]);
+export function isPlainsRiverFord(x,z){
+ for(const ford of PLAINS_RIVER_FORDS)if(Math.hypot(x-ford.x,z-ford.z)<=ford.halfWidth)return true;
+ return false;
+}
+export function plainsObstacles(placements,{fords=false}={}){
+ const out=placements.filter(p=>!p.decorative&&!isSoftVegetation(p)&&(p.colliderRadius||p.colliderFootprint)).map(p=>{
   // Boundary offsets are physical metres after the original source's refined
   // trunk normalization. Rotate them with the same rigid scene transform.
   const [dx,dz]=p.villageBoundary?p.colliderOffset??[0,0]:[0,0],c=Math.cos(p.yaw),s=Math.sin(p.yaw),x=p.x+c*dx+s*dz,z=p.z-s*dx+c*dz;
   return p.colliderFootprint?{id:p.id,x,z,shape:'box',halfWidth:p.colliderFootprint[0]/2,halfDepth:p.colliderFootprint[1]/2,yaw:p.yaw,radius:Math.hypot(...p.colliderFootprint)/2,height:1.1}:{id:p.id,x,z,radius:p.colliderRadius,height:p.kind==='tree'?8:p.kind==='rock'?2:1.5};
  });
- for(const [i,[x,z]]of PLAINS_STREAM.entries())out.push({id:'river-'+i,x,z,radius:2,height:.1});
+ for(const [i,[x,z]]of PLAINS_STREAM.entries()){
+  if(fords&&isPlainsRiverFord(x,z))continue;
+  out.push({id:'river-'+i,x,z,radius:2,height:.1});
+ }
  return out;
 }

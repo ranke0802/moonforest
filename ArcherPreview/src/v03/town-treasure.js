@@ -173,10 +173,11 @@ export function createTownTreasure({root,world,economy,canInteract,player,sound,
  button.onclick=()=>open(nearest);
  function onKey(e){if(e.code==='KeyE'&&!e.repeat&&!e.defaultPrevented&&nearest&&!world.v03?.story?.near&&open(nearest)){e.preventDefault();e.stopImmediatePropagation();}}
  doc.defaultView.addEventListener('keydown',onKey,true);
+ const isFieldChest=p=>p.treasure||(p.map==='great-plains'&&p.model==='chest-common'&&!p.requires);
  function enter(){
   clear();map=world.mapId;savedDropsReady=false;pendingChest=null;
   if(!fieldChestsEnabled)return;
-  points=CHAPTER_POINTS.filter(p=>p.treasure&&p.map===map&&!economy.state.opened.includes(p.id)).map(p=>{
+  points=CHAPTER_POINTS.filter(p=>isFieldChest(p)&&p.map===map&&!economy.state.opened.includes(p.id)).map(p=>{
    const free=world.navigation?.findFree?.(p,.62,world.plains?105:world.cave?64:world.forest?55:48)??p;
    return {...p,x:free.x,z:free.z,opened:false,wasLooted:false};
   });

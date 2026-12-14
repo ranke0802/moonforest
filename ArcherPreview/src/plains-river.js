@@ -68,6 +68,7 @@ uniform vec4 riverPlayer;
 uniform vec3 riverShallow;
 uniform vec3 riverDeep;
 uniform vec3 riverSky;
+uniform float uLightScale;
 void main(){
  vec4 bed=texture2D(riverNoise,vec2(vUV.x*2.2,vUV.y));
  vec4 wave=texture2D(riverNoise,vec2(vUV.x*2.2+flowTime*.015625,vUV.y-flowTime*.125));
@@ -81,18 +82,18 @@ void main(){
   vec2 ripple2=(wave2.rg*2.0-1.0)*.12;
   vec2 slope2=vec2(-bend.y,bend.x)*(ripple.x+ripple2.x)+bend*(ripple.y+ripple2.y);
   n=normalize(vec3(slope2.x,1.0,slope2.y));
-  vec3 shallowCol=mix(vec3(.30,.34,.22),riverShallow,smoothstep(.0,.22,bank));
+  vec3 shallowCol=mix(vec3(.30,.34,.22)*uLightScale,riverShallow,smoothstep(.0,.22,bank));
   color=mix(shallowCol,riverDeep,smoothstep(.10,.86,depth));
   float caustic=smoothstep(.56,.86,wave.b*wave2.b*1.65)*(1.0-depth*.48);
-  color+=vec3(.11,.20,.17)*caustic*.48;
+  color+=vec3(.11,.20,.17)*caustic*.48*uLightScale;
   float fresnel=pow(1.0-clamp(dot(n,eye),0.0,1.0),2.8);
   color=mix(color,riverSky,fresnel*.42);
   vec3 halfLight=normalize(normalize(sunDirection)+eye);
   float glint=pow(max(0.0,dot(n,halfLight)),44.0);
-  color+=mix(vec3(.88,.92,.82),riverSky,.30)*glint*.40;
+  color+=mix(vec3(.88,.92,.82)*uLightScale,riverSky,.30)*glint*.40*uLightScale;
   float shoreWave=wave.b*.65+wave2.b*.35;
   float foamEdge=(1.0-smoothstep(.015,.13,bank))*smoothstep(.50,.76,shoreWave+.10*(1.0-bank*6.0));
-  color=mix(color,vec3(.78,.85,.82),clamp(foamEdge*.58,0.0,0.65));
+  color=mix(color,vec3(.78,.85,.82)*uLightScale,clamp(foamEdge*.58,0.0,0.65));
   // Player wading ripple rings near the river
   float pDist=length(vPosition.xz-riverPlayer.xy);
   if(pDist<3.6){
@@ -100,7 +101,7 @@ void main(){
    float ring2=sin(pDist*11.0-flowTime*6.8+1.4)*.5+.5;
    float atten=(1.0-smoothstep(.2,3.6,pDist))*clamp(.35+riverPlayer.z*.65,0.0,1.0);
    float pFoam=smoothstep(.68,.95,ring1*.65+ring2*.35)*atten;
-   color=mix(color,vec3(.90,.97,.96),pFoam*.68);
+   color=mix(color,vec3(.90,.97,.96)*uLightScale,pFoam*.68);
   }
   // Raindrop surface ripples when rain weather is active
   if(riverPlayer.w>0.05){
@@ -110,7 +111,7 @@ void main(){
    float phase=fract(flowTime*.95+h);
    float rad=phase*.48;
    float dropRing=exp(-pow((length(f)-rad)*22.0,2.0))*(1.0-phase)*riverPlayer.w;
-   color+=vec3(.55,.68,.72)*dropRing*.55;
+   color+=vec3(.55,.68,.72)*uLightScale*dropRing*.55;
   }
  }else{
   vec3 bottom=mix(vec3(.22,.255,.16),vec3(.32,.33,.225),bed.a);
@@ -140,7 +141,7 @@ export function createPlainsRiver(world){
  mesh.setIndices(geometry.indices);mesh.isPickable=false;mesh.receiveShadows=false;mesh.freezeWorldMatrix();
  const texture=RawTexture.CreateRGBATexture(plainsRiverNoise(),PLAINS_RIVER_NOISE_SIZE,PLAINS_RIVER_NOISE_SIZE,scene,true,false,Texture.TRILINEAR_SAMPLINGMODE);
  texture.name='plains-stream-flow-detail';texture.wrapU=texture.wrapV=Texture.WRAP_ADDRESSMODE;texture.anisotropicFilteringLevel=2;
- const material=new ShaderMaterial('plains-stream-water',scene,{vertexSource:PLAINS_RIVER_VERTEX,fragmentSource:PLAINS_RIVER_FRAGMENT},{attributes:['position','uv','riverData','flowDirection'],uniforms:['worldViewProjection','flowTime','eyePosition','sunDirection','fogInfo','fogColor','riverV2','riverPlayer','riverShallow','riverDeep','riverSky'],samplers:['riverNoise'],needAlphaBlending:false,needAlphaTesting:false});
+ const material=new ShaderMaterial('plains-stream-water',scene,{vertexSource:PLAINS_RIVER_VERTEX,fragmentSource:PLAINS_RIVER_FRAGMENT},{attributes:['position','uv','riverData','flowDirection'],uniforms:['worldViewProjection','flowTime','eyePosition','sunDirection','fogInfo','fogColor','riverV2','riverPlayer','riverShallow','riverDeep','riverSky','uLightScale'],samplers:['riverNoise'],needAlphaBlending:false,needAlphaTesting:false});
  material.backFaceCulling=false;material.transparencyMode=Material.MATERIAL_OPAQUE;material.alpha=1;mesh.material=material;
  material.setTexture('riverNoise',texture);let disposed=false,time=0;
  const fogInfo=new Vector4(0,0,1,0),fallbackSun=new Vector3(.3,.9,.25),fallbackFog=Color3.Black();
@@ -170,6 +171,9 @@ export function createPlainsRiver(world){
   material.setColor3('riverShallow',shallowColor);
   material.setColor3('riverDeep',deepColor);
   material.setColor3('riverSky',skyColor);
+  const night=rm?.active&&Number.isFinite(rm.skyNight)?clamp(rm.skyNight):0;
+  const sunLuma=rm?.sunTint?(rm.sunTint[0]*.299+rm.sunTint[1]*.587+rm.sunTint[2]*.114):1;
+  material.setFloat('uLightScale',clamp((1-night*.68)*clamp(sunLuma,.45,1.05),.24,1.05));
  };
  material.onBindObservable.add(bind);bind();
  return {mesh,material,texture,setPlayer,tick(seconds){if(!disposed&&Number.isFinite(seconds))time=((seconds%64)+64)%64;},bind,inspect:()=>({disposed,time,vertices:mesh.getTotalVertices(),triangles:mesh.getTotalIndices()/3,textureBytes:PLAINS_RIVER_NOISE_SIZE**2*4,draws:1,opaque:true}),dispose(){if(disposed)return;disposed=true;material.onBindObservable.clear();mesh.dispose();material.dispose();texture.dispose();}};

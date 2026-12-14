@@ -10,9 +10,9 @@
 // Collision: one box over the navigation, like the story wagon (story.js wagonCollision): the map's
 // navigation is wrapped, never edited, and only weakly held.
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode.js';
-import {createAuthoredPlacementNavigation} from '../authored-placement-navigation.js';
 import {instantiateStaticMap} from '../static-map-instances.js';
 import {createPropVisual} from './placeholder-actor.js';
+import {syncCaveNavLayer,releaseCaveNavLayer} from './cave-nav-layers.js';
 
 export const CAVE_GATE=Object.freeze({
  map:'witch-cave',
@@ -30,7 +30,7 @@ export function createCaveGate({api,hud,t,storage,touch=false}){
  const G=CAVE_GATE;
  let key='v03-cave-gate-v1',opened=false,cleared=false;
  let visit=null;// {ground,root,leaves:[{hinge,side,model}],winch,winchModel,swing,blockState}
- let navBase=null,navOurs=null,serial=0,near=false,toldAt=-Infinity,clock=0,promptLang=null,prompt=null;
+ let near=false,toldAt=-Infinity,clock=0,promptLang=null,prompt=null;
  // A visit whose scene could not take the gate (a test stage, a scene torn down) is not retried every frame.
  let failedGround=null;
  const world=()=>api.world;
@@ -90,8 +90,7 @@ export function createCaveGate({api,hud,t,storage,touch=false}){
  function release(){
   if(visit){try{visit.root.dispose(false,false);}catch{/* scene gone */}for(const leaf of visit.leaves)leaf.dress.prop?.dispose();visit.winchDress.prop?.dispose();}
   visit=null;near=false;toldAt=-Infinity;clock=0;setNear(false);
-  const w=world(),ours=navOurs?.deref(),base=navBase?.deref();
-  if(w&&ours&&w.navigation===ours&&base)w.navigation=base;navOurs=null;navBase=null;
+  releaseCaveNavLayer(world(),'v03-cave-gate');
  }
 
  // ----- collision -----
@@ -107,16 +106,13 @@ export function createCaveGate({api,hud,t,storage,touch=false}){
   return list;
  }
  function collide(state){
-  const w=world(),nav=w?.navigation;if(!nav)return;
-  const ours=navOurs?.deref();
-  if(nav!==ours){navBase=new WeakRef(nav);navOurs=null;visit&&(visit.blockState=null);}
-  if(!visit||visit.blockState===state)return;
-  const base=navBase?.deref();if(!base)return;
+  const w=world();if(!w?.navigation||!visit)return;
   try{
-   // Always strip any prior gate colliders from base so wrapping after destruction-world
-   // cannot trap closed gate bars inside navBase after the gate opens.
-   const next=createAuthoredPlacementNavigation(base,blocks(state==='open'),'v03-cave-gate-'+(++serial),{removedIds:GATE_COLLIDER_IDS});
-   w.navigation=next;navOurs=new WeakRef(next);visit.blockState=state;
+   // Compose cleanly through the shared cave navigation layer manager so cave-gate
+   // and cave-dungeon never overwrite each other per frame, while stripping any prior
+   // gate colliders across external wrappers (e.g. destruction-world).
+   syncCaveNavLayer(w,'v03-cave-gate',{key:state,obstacles:blocks(state==='open'),removedIds:GATE_COLLIDER_IDS});
+   visit.blockState=state;
   }catch(error){console.warn('[MoonForest 0.3] cave gate collision skipped',error);visit.blockState=state;}
  }
 

@@ -66,6 +66,7 @@ uniform vec3 uDomainOrigin;
 uniform float uDomainRadius;
 uniform float uDomainFull;
 uniform float uArenaRadius;
+uniform float uSkyAmbient;
 ${FXLAB_NOISE_GLSL}${FXLAB_SKY_GLSL}
 float fbm2(vec2 p){return vnoise(p)*.66+vnoise(p*2.03+17.1)*.34;}
 float hexDist(vec2 p){p=abs(p);return max(dot(p,normalize(vec2(1.,1.732))),p.x);}
@@ -103,7 +104,8 @@ void main(){
   vec3 refl=fxSky(normalize(R));
 
   if(mirrorOn>.5){
-    vec2 mu=clamp(gl_FragCoord.xy/screenSize+n.xz*.22,vec2(0.002),vec2(0.998));
+    // Refined ripple refraction (0.055 vs 0.22) keeps reflected silhouettes crisp on the salt mirror
+    vec2 mu=clamp(gl_FragCoord.xy/screenSize+n.xz*.055,vec2(0.002),vec2(0.998));
     #ifdef MOBILE_DOMAIN
     vec4 m=texture2D(mirrorTex,mu);
     #else
@@ -113,7 +115,8 @@ void main(){
        +texture2D(mirrorTex,mu+vec2(mirrorTexel.x,-mirrorTexel.y))
        +texture2D(mirrorTex,mu-vec2(mirrorTexel.x,-mirrorTexel.y)))*.15;
     #endif
-    refl=mix(refl,m.rgb/max(m.a,.001),m.a*.94);
+    float reflStrength=mix(.58,.92,clamp(uSkyAmbient,0.,1.));
+    refl=mix(refl,m.rgb/max(m.a,.001),m.a*reflStrength);
   }
 
   vec2 hu=p*.52+vec2(fbm2(p*.28),fbm2(p*.28+4.))*1.1;
@@ -225,6 +228,9 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
   let savedFogStart = null;
   let savedFogEnd = null;
   let savedFogColor = null;
+  let savedKeyDiffuse = null;
+  let savedKeyIntensity = null;
+  let skyFade = 0;
   let shatterDom = null;
   let renderListTimer = 0;
 
@@ -238,11 +244,12 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
       uniforms: ['world', 'viewProjection', 'uSkyAlpha', ...FXLAB_SKY_UNIFORMS],
       needAlphaBlending: true,
     });
-    skyMat.backFaceCulling = false;
+    skyMat.backFaceCulling = true;
     skyMat.disableDepthWrite = true;
     skyMat.setFloat('uSkyAlpha', 1);
 
-    skyDome = MeshBuilder.CreateSphere('v03-domain-sky', { diameter: 1100, segments: 24, sideOrientation: Mesh.BACKSIDE }, scene);
+    // Unit-scale BACKSIDE sphere pinned at far Z in FXLAB_SKY_VS so cave camera.maxZ never clips the sunset/Milky Way!
+    skyDome = MeshBuilder.CreateSphere('v03-domain-sky', { diameter: 4, segments: 24, sideOrientation: Mesh.BACKSIDE }, scene);
     skyDome.infiniteDistance = true;
     skyDome.alwaysSelectAsActiveMesh = true;
     // Draw after opaque mirror ground so hardware depth rejects all occluded lower-hemisphere sky pixels.
@@ -260,11 +267,12 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
         'world', 'viewProjection', ...FXLAB_SKY_UNIFORMS,
         'cameraPos', 'playerPos', 'bossPos', 'moving', 'shockOrigin', 'shockAge',
         'screenSize', 'mirrorOn', 'horizonFog', 'mirrorTexel',
-        'uDomainOrigin', 'uDomainRadius', 'uDomainFull', 'uArenaRadius',
+        'uDomainOrigin', 'uDomainRadius', 'uDomainFull', 'uArenaRadius', 'uSkyAmbient',
       ],
       samplers: ['mirrorTex'],
       needAlphaBlending: false,
     });
+    saltMat.setFloat('uSkyAmbient', 0.76);
     saltMat.setFloat('horizonFog', 480);
     saltMat.setVector3('uDomainOrigin', arenaCenter);
     saltMat.setFloat('uDomainRadius', 0);
@@ -379,6 +387,13 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
     if (!skyMat || !saltMat) return;
     sampleFxSkyPalette(todVal, skyScratch, { oculusMoon: false });
     applyFxSkyUniforms([skyMat, saltMat], skyScratch);
+    saltMat.setFloat('uSkyAmbient', skyScratch.ambient);
+    // Gently harmonize scene key light with sunset -> starry night transition (zero shader recompile)
+    if (caveHidden && world.lighting?.key?.diffuse) {
+      const k = clamp((skyScratch.ambient - 0.42) / 0.34, 0, 1);
+      world.lighting.key.diffuse.set(lerp(0.76, 1.0, k), lerp(0.84, 0.88, k), lerp(1.0, 0.80, k));
+      world.lighting.key.intensity = lerp(0.95, 1.18, k);
+    }
   }
 
   function setCaveHidden(hide) {
@@ -409,11 +424,11 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
       hideList(world.authoredPlacements?.records);
       hideList(world.authoredPlacements?.renderRecords);
       hideList(world.questDestructionRecords);
-      // Also hide cave quest chests, cave gate, dungeon seals/clues, lantern supports & loot drops floating above the cave floor
+      // Also hide cave quest chests, cave gate, dungeon seals/clues, lantern wall brackets & loot drops floating above the floor
       for (const n of scene.transformNodes ?? []) {
-        if (/^(quest-prop-|v03-cave-gate|v03-cave-dungeon|cave-lantern-supports|v03-item-drop-)/.test(n.name)) hideNode(n);
+        if (/^(quest-prop-|v03-cave-gate|v03-cave-dungeon|cave-lantern-|v03-item-drop-|v03-fractured-)/.test(n.name)) hideNode(n);
       }
-      for (const name of ['v03-cave-gate', 'v03-cave-dungeon', 'cave-lantern-supports']) {
+      for (const name of ['v03-cave-gate', 'v03-cave-dungeon', 'cave-lantern-wall-fittings', 'cave-lantern-supports', 'v03-fractured-crosscut-wall']) {
         hideNode(scene.getTransformNodeByName?.(name) ?? scene.getMeshByName?.(name));
       }
 
@@ -424,6 +439,8 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
       savedFogStart = scene.fogStart;
       savedFogEnd = scene.fogEnd;
       savedFogColor = scene.fogColor?.clone?.() ?? null;
+      savedKeyDiffuse = world.lighting?.key?.diffuse?.clone?.() ?? null;
+      savedKeyIntensity = world.lighting?.key?.intensity ?? null;
       scene.fogStart = 500;
       scene.fogEnd = 900;
       if (world.lighting?.key) world.lighting.key.intensity = Math.max(world.lighting.key.intensity ?? 1, 1.15);
@@ -441,7 +458,10 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
       if (savedFogStart !== null) scene.fogStart = savedFogStart;
       if (savedFogEnd !== null) scene.fogEnd = savedFogEnd;
       if (savedFogColor && scene.fogColor) scene.fogColor.copyFrom(savedFogColor);
+      if (savedKeyDiffuse && world.lighting?.key?.diffuse) world.lighting.key.diffuse.copyFrom(savedKeyDiffuse);
+      if (savedKeyIntensity !== null && world.lighting?.key) world.lighting.key.intensity = savedKeyIntensity;
       savedClearColor = null; savedFogStart = null; savedFogEnd = null; savedFogColor = null;
+      savedKeyDiffuse = null; savedKeyIntensity = null;
     }
   }
 
@@ -451,15 +471,22 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
       shatterDom = doc.createElement('div');
       shatterDom.setAttribute('aria-hidden', 'true');
       shatterDom.style.cssText =
-        'position:fixed;inset:0;pointer-events:none;opacity:0;z-index:26;transition:opacity .28s ease-out;' +
-        'background:linear-gradient(28deg,transparent 49.4%,rgba(255,230,248,.88) 49.8%,rgba(255,230,248,.88) 50.2%,transparent 50.6%),' +
-        'linear-gradient(-37deg,transparent 49.4%,rgba(215,175,255,.82) 49.8%,rgba(215,175,255,.82) 50.2%,transparent 50.6%),' +
-        'linear-gradient(81deg,transparent 49.5%,rgba(255,255,255,.82) 49.9%,rgba(255,255,255,.82) 50.1%,transparent 50.5%),' +
-        'radial-gradient(circle at 50% 50%,rgba(255,245,255,.78),rgba(240,120,175,.32) 50%,transparent 78%);';
+        'position:fixed;inset:0;pointer-events:none;opacity:0;z-index:848;' +
+        'background:linear-gradient(28deg,transparent 49.4%,rgba(255,230,248,.92) 49.8%,rgba(255,230,248,.92) 50.2%,transparent 50.6%),' +
+        'linear-gradient(-37deg,transparent 49.4%,rgba(215,175,255,.88) 49.8%,rgba(215,175,255,.88) 50.2%,transparent 50.6%),' +
+        'linear-gradient(81deg,transparent 49.5%,rgba(255,255,255,.88) 49.9%,rgba(255,255,255,.88) 50.1%,transparent 50.5%),' +
+        'radial-gradient(circle at 50% 50%,rgba(255,248,255,.88),rgba(240,120,175,.42) 52%,rgba(34,16,52,.35) 84%);';
       doc.body.append(shatterDom);
     }
-    shatterDom.style.opacity = '0.92';
-    setTimeout(() => { if (shatterDom) shatterDom.style.opacity = '0'; }, 380);
+    // Instant glass-shatter peak masks the cave restoration seamlessly, then eases out over 420ms.
+    shatterDom.style.transition = 'none';
+    shatterDom.style.opacity = '0.96';
+    void shatterDom.offsetWidth;
+    setTimeout(() => {
+      if (!shatterDom) return;
+      shatterDom.style.transition = 'opacity .42s ease-out';
+      shatterDom.style.opacity = '0';
+    }, 140);
   }
 
   function prepare() {
@@ -521,6 +548,8 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
     saltMat.setFloat('uDomainFull', 1);
 
     setCaveHidden(true);
+    skyFade = 1;
+    skyMat.setFloat('uSkyAlpha', 1);
     ground.setEnabled(true);
     skyDome.setEnabled(true);
     shell.setEnabled(false);
@@ -583,18 +612,27 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
     if (mode === 'expanding') {
       phaseT += step;
       const p = clamp(phaseT / 2.4, 0, 1);
-      const ease = 1 - Math.pow(1 - p, 3);
+      // Smooth S-curve prevents abrupt 0.39s cave pop-out while fading the sunset sky smoothly in.
+      const ease = p * p * (3 - 2 * p);
       radius = lerp(0.5, 58, ease);
       shell.scaling.setAll(radius);
       shellMat.setFloat('uOpacity', Math.sin(p * Math.PI) * 1.15);
       saltMat.setFloat('uDomainRadius', radius);
       if (radius > 24 && !caveHidden) {
         setCaveHidden(true);
+        skyFade = 0.05;
+        skyMat.setFloat('uSkyAlpha', skyFade);
         skyDome.setEnabled(true);
         applySky(tod);
       }
+      if (caveHidden && skyFade < 1) {
+        skyFade = Math.min(1, skyFade + step * 2.4);
+        skyMat.setFloat('uSkyAlpha', skyFade);
+      }
       if (p >= 1) {
         mode = 'active';
+        skyFade = 1;
+        skyMat.setFloat('uSkyAlpha', 1);
         shell.setEnabled(false);
         saltMat.setFloat('uDomainFull', 1);
         applySky(tod);

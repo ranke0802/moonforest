@@ -7,7 +7,7 @@
 // override): PaintedModelShade, monster-toon and npc-look keep their approved
 // crisp colors, while only background scenery, ground, sky, distant mountains,
 // fog, river, meadow and weather particles receive the remastered palette.
-import {Color3,Vector3,Vector4} from '@babylonjs/core';
+import {Color3,Vector2,Vector3,Vector4} from '@babylonjs/core';
 import {SKY_HORIZON} from '../sky.js';
 import {plainsRenderRange} from '../plains-view-distance.js';
 import {t} from './i18n.js';
@@ -134,7 +134,7 @@ export const MAP_REMASTER_PRESETS=Object.freeze({
     sunTint:[1.06,1.03,0.94],
     shadowTint:[0.62,0.81,0.92],
     groundTint:[1.04,1.05,0.96],
-    groundShadowTint:[0.52,0.71,0.82],
+    groundShadowTint:[0.47,0.62,0.78],
     satBoost:1.16,
     topLift:0.08,
     exposure:1.17,
@@ -157,7 +157,7 @@ export const MAP_REMASTER_PRESETS=Object.freeze({
     sunTint:[1.07,1.03,0.94],
     shadowTint:[0.62,0.81,0.92],
     groundTint:[1.04,1.05,0.96],
-    groundShadowTint:[0.52,0.71,0.82],
+    groundShadowTint:[0.47,0.62,0.78],
     satBoost:1.16,
     topLift:0.08,
     exposure:1.17,
@@ -230,7 +230,7 @@ export const TIME_REMASTER_OVERRIDES=Object.freeze({
     sunTint:[1.06,1.03,0.95],
     shadowTint:[0.63,0.82,0.92],
     groundTint:[1.04,1.05,0.97],
-    groundShadowTint:[0.53,0.72,0.83],
+    groundShadowTint:[0.48,0.63,0.79],
     satBoost:1.15,
     topLift:0.08,
     exposure:1.17,
@@ -319,7 +319,7 @@ const DAWN_KEY=Object.freeze({
 });
 const MORNING_KEY=Object.freeze({
   sunTint:[1.06,1.03,0.94],shadowTint:[0.62,0.81,0.92],
-  groundTint:[1.04,1.05,0.96],groundShadowTint:[0.52,0.71,0.82],
+  groundTint:[1.04,1.05,0.96],groundShadowTint:[0.47,0.62,0.78],
   satBoost:1.16,topLift:0.08,exposure:1.17,contrast:1.08,
   horizon:[0.64,0.80,0.92],fogColor:[0.56,0.72,0.84],
   mountainTint:[1.12,1.22,1.36],mountainHaze:[0.09,0.14,0.22],
@@ -329,7 +329,7 @@ const MORNING_KEY=Object.freeze({
 });
 const AFTERNOON_KEY=Object.freeze({
   sunTint:[1.08,1.02,0.91],shadowTint:[0.62,0.79,0.91],
-  groundTint:[1.05,1.03,0.94],groundShadowTint:[0.52,0.69,0.81],
+  groundTint:[1.05,1.03,0.94],groundShadowTint:[0.47,0.61,0.77],
   satBoost:1.16,topLift:0.08,exposure:1.17,contrast:1.08,
   horizon:[0.68,0.80,0.89],fogColor:[0.59,0.72,0.80],
   mountainTint:[1.12,1.18,1.30],mountainHaze:[0.09,0.13,0.19],
@@ -465,6 +465,9 @@ const CHIP_ICONS=Object.freeze({
 });
 
 const WHITE=Color3.White();
+const ONE_TRIPLE=Object.freeze([1,1,1]);
+const CLASSIC_SHADOW_TRIPLE=Object.freeze([0.76,0.76,0.76]);
+const CLASSIC_GROUND_SHADOW_TRIPLE=Object.freeze([0.60,0.60,0.60]);
 
 function ensureRemasterState(scene){
   scene.metadata??={};
@@ -480,6 +483,7 @@ function ensureRemasterState(scene){
       weatherMode:'clear',
       weatherSetting:'auto',
       rainIntensity:0,
+      fogIntensity:0,
       sunTint:[1,1,1],
       shadowTint:[0.76,0.76,0.76],
       groundTint:[1,1,1],
@@ -519,6 +523,7 @@ export function createV03Remaster({
   const mountainColor=new Color3(1,1,1);
   const mountainHaze=new Color3(0,0,0);
   const mountainGlow=new Color3(0,0,0);
+  const mountainImageProc=new Vector2(1.07,0.08);
   const midTintColor=new Color3(1,1,1);
   const midGroundColor=new Color3(0.35,0.42,0.25);
   const BLACK=Color3.Black();
@@ -701,6 +706,7 @@ export function createV03Remaster({
     state.weatherSetting=setting;
     state.weatherMode=weather;
     state.rainIntensity=cave?0:clock.rain;
+    state.fogIntensity=cave?0:clock.fog;
 
     if(active){
       copyTriple(state.sunTint,preset.sunTint);
@@ -716,10 +722,10 @@ export function createV03Remaster({
       state.particleMode=cave?'none':clock.rain>=0.95?'rain':preset.particleMode;
       state.skyNight=cave?0:preset.skyNight;
     }else{
-      copyTriple(state.sunTint,[1,1,1]);
-      copyTriple(state.shadowTint,[0.76,0.76,0.76]);
-      copyTriple(state.groundTint,[1,1,1]);
-      copyTriple(state.groundShadowTint,[0.60,0.60,0.60]);
+      copyTriple(state.sunTint,ONE_TRIPLE);
+      copyTriple(state.shadowTint,CLASSIC_SHADOW_TRIPLE);
+      copyTriple(state.groundTint,ONE_TRIPLE);
+      copyTriple(state.groundShadowTint,CLASSIC_GROUND_SHADOW_TRIPLE);
       state.satBoost=1;
       state.topLift=0;
       state.particleMode='none';
@@ -768,24 +774,26 @@ export function createV03Remaster({
             const ptR=Math.min(1.22,mr*(0.88-night*0.46)+0.05);
             const ptG=Math.min(1.22,mg*(0.86-night*0.40)+0.07);
             const ptB=Math.min(1.28,mb*(0.84-night*0.20)+0.13);
-            const sunTint=preset.sunTint??[1,1,1];
-            const gTint=preset.groundTint??[1,1,1];
+            const sunTint=preset.sunTint??ONE_TRIPLE;
+            const gTint=preset.groundTint??ONE_TRIPLE;
             // Midground forest ring shifts smoothly with time-of-day (dawn/day/sunset/night) and weather (rain/fog/cloud)
             // while carrying ~45% of the distant peaks' aerial haze for crisp 3-layer depth separation.
             const midR=Math.min(1.18,sunTint[0]*(0.94-night*0.56)*(1-rainMix*0.18)+0.04);
             const midG=Math.min(1.18,sunTint[1]*(0.95-night*0.50)*(1-rainMix*0.14)+0.05);
             const midB=Math.min(1.22,sunTint[2]*(0.92-night*0.26)*(1-rainMix*0.06)+0.09);
-            const midHaze=Math.min(0.62,0.06+rainMix*0.28+fogVal*0.34+night*0.08);
-            const pKey=`p:${Math.round(ptR*100)},${Math.round(ptG*100)},${Math.round(ptB*100)},${Math.round(midR*100)},${Math.round(midG*100)},${Math.round(midB*100)},${Math.round(baseFogColor.r*100)},${Math.round(baseFogColor.g*100)},${Math.round(baseFogColor.b*100)},${Math.round(fogStr*100)}`;
+            const midHaze=Math.min(0.62,0.11+rainMix*0.28+fogVal*0.34+night*0.08);
+            const pKey=`p:${Math.round(ptR*100)},${Math.round(ptG*100)},${Math.round(ptB*100)},${Math.round(midR*100)},${Math.round(midG*100)},${Math.round(midB*100)},${Math.round(baseFogColor.r*100)},${Math.round(baseFogColor.g*100)},${Math.round(baseFogColor.b*100)},${Math.round(fogStr*100)},${Math.round(midHaze*100)},${Math.round(fixedExp*100)},${Math.round(fixedCon*100)}`;
             if(pKey!==lastMountainKey){
               lastMountainKey=pKey;
               mountainColor.set(ptR,ptG,ptB);
               mountainHaze.set(baseFogColor.r,baseFogColor.g,baseFogColor.b);
               mountainGlow.set(skyGlowVec.x,skyGlowVec.y,skyGlowVec.z);
+              mountainImageProc.set(fixedExp**(1/2.2),fixedCon-1);
               mMat.setColor3('uTint',mountainColor);
               mMat.setColor3('uHaze',mountainHaze);
               mMat.setFloat('uHazeStrength',fogStr);
               mMat.setColor3('uSunGlow',mountainGlow);
+              if(mMat.setVector2)mMat.setVector2('uImageProc',mountainImageProc);
               const midMat=world.mountains.metadata.midgroundMaterial;
               if(midMat?.setColor3){
                 midTintColor.set(midR,midG,midB);
@@ -799,6 +807,7 @@ export function createV03Remaster({
                 midMat.setFloat('uHazeStrength',midHaze);
                 midMat.setColor3('uSunGlow',mountainGlow);
                 midMat.setColor3('uGroundBlend',midGroundColor);
+                if(midMat.setVector2)midMat.setVector2('uImageProc',mountainImageProc);
               }
             }
           }else{
@@ -824,15 +833,18 @@ export function createV03Remaster({
         skyNightVec4.set(0,0,0,0);
         world.sky.material.setVector4('skyNight',skyNightVec4);
         scene.clearColor?.set(SKY_HORIZON.r,SKY_HORIZON.g,SKY_HORIZON.b,1);
-        syncImageProcessing(scene,world.forest?1.08:1.15,1.08);
+        const classicExp=world.forest?1.08:1.15,classicCon=1.08;
+        syncImageProcessing(scene,classicExp,classicCon);
         if(lastMountainKey!=='classic'){
           lastMountainKey='classic';
           const mMat=world.mountains?.material;
           if(world.mountains?.metadata?.paintedPanorama&&mMat?.setColor3){
+            mountainImageProc.set(classicExp**(1/2.2),classicCon-1);
             mMat.setColor3('uTint',WHITE);
             mMat.setColor3('uHaze',SKY_HORIZON);
             mMat.setFloat('uHazeStrength',0.14);
             mMat.setColor3('uSunGlow',BLACK);
+            if(mMat.setVector2)mMat.setVector2('uImageProc',mountainImageProc);
             const midMat=world.mountains.metadata.midgroundMaterial;
             if(midMat?.setColor3){
               midMat.setColor3('uTint',WHITE);
@@ -841,6 +853,7 @@ export function createV03Remaster({
               midMat.setColor3('uSunGlow',BLACK);
               midGroundColor.set(0.35,0.42,0.25);
               midMat.setColor3('uGroundBlend',midGroundColor);
+              if(midMat.setVector2)midMat.setVector2('uImageProc',mountainImageProc);
             }
           }else if(mMat?.albedoColor){
             if(mMat.isFrozen)mMat.unfreeze();

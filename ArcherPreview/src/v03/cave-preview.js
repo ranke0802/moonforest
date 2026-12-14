@@ -50,7 +50,9 @@ function buildSwitchHref(href,nextPreview){
    const replay=doc.createElement('button');
    replay.type='button';replay.textContent='영역전개 다시 보기';replay.style.cssText=btnStyle;
    replay.addEventListener('click',()=>{
-    if(disposed||!domain)return;
+    if(disposed)return;
+    if(battle?.playerHp<=0){void start();return;}
+    if(!domain)return;
     domain.reset();
     shattered=false;expanded=false;expandDelay=0.25;
    });
@@ -149,10 +151,13 @@ function buildSwitchHref(href,nextPreview){
 
  function update(dt){
   if(disposed)return;
+  const currentMap=api.world?.mapId??'witch-cave';
+  const inCave=currentMap==='witch-cave';
+  if(banner&&banner.hidden!==!inCave)banner.hidden=!inCave;
   const player=api.getPlayer?.();
   if(mode==='cave'&&dungeon){
-   dungeon.update(dt,{mapId:'witch-cave',player:player?.position??null,cleared:dungeonUnlocked,preview2p:false,free:true});
-   if(dungeon.near&&!dungeon.modalOpen){
+   dungeon.update(dt,{mapId:currentMap,player:player?.position??null,cleared:dungeonUnlocked,preview2p:false,free:true});
+   if(inCave&&dungeon.near&&!dungeon.modalOpen){
     if(!clueBtn&&doc?.createElement){
      clueBtn=doc.createElement('button');
      clueBtn.type='button';

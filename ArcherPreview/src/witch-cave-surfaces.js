@@ -49,6 +49,13 @@ if(caveCliff>.001){
  float caveRockShadow = 1.;
  if(numLights>0.)caveRockShadow=clamp(1.-numLights*(1.-aggShadow),0.,1.);
  color.rgb=mix(color.rgb,caveRock*mix(.60,1.,caveRockShadow),caveCliff*.92);
+}else if(caveCutawayActive<.5){
+ // 0.3 moonlit sanctuary floor polish (0 extra textures): damp stone flagging modulation
+ // + cool lunar ambient tint so walkable corridors feel like carved wet cave stone, not flat mud.
+ float flagA = sin(vPositionW.x * 1.15 + sin(vPositionW.z * 0.42)) * cos(vPositionW.z * 1.15 - sin(vPositionW.x * 0.38));
+ float flagB = sin(vPositionW.x * 3.1 - vPositionW.z * 2.7) * 0.5 + 0.5;
+ float damp = smoothstep(-0.2, 0.85, flagA * 0.65 + flagB * 0.35);
+ color.rgb *= mix(vec3(0.84, 0.88, 0.98), vec3(1.02, 1.04, 1.10), damp);
 }
 #endif
 `;

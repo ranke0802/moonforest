@@ -1,0 +1,555 @@
+{
+  "wood-02-cross-barricade": {
+    "name": "교차 바리케이드",
+    "category": "defense",
+    "height": 1.4,
+    "bounds": [
+      2.1179699897766113,
+      1.2000000476837158,
+      0.24174103140830994
+    ],
+    "origin": "bottom-center",
+    "frontYawOffset": 0,
+    "visualReview": "APPROVED",
+    "lods": [
+      {
+        "level": 0,
+        "model": "./content/7ad392300be678f5c8ebef536af91e28a48a0075a86d618e5bc3fca3811cc0f0.gltf",
+        "resources": [
+          "./content/b5bfa9512d404d7bb3e38f53c5608e5cd10b8ce1bde699fd51b925976b347e26.bin",
+          "./content/80ecb61b73fa92ee8333f85ab11b4bad6813c88f554d33656aa1c7620eb06e22.ktx2",
+          "./content/7ad392300be678f5c8ebef536af91e28a48a0075a86d618e5bc3fca3811cc0f0.gltf"
+        ],
+        "triangles": 1488,
+        "textureSize": 1024,
+        "normalMap": false,
+        "bytes": 288947,
+        "compression": {
+          "encodedViews": 4,
+          "rawViews": 0,
+          "verifiedViews": 4
+        }
+      },
+      {
+        "level": 1,
+        "model": "./content/e5083c0f4ffb97936c05e587bdadcd2c018713c0dae9bab3e448ab5bcb616a3e.gltf",
+        "resources": [
+          "./content/c625443fda166cbc7e236385e2037584e4692ed3f6b4b5bfd8d75175dfc90d07.bin",
+          "./content/11a92738c1783fc482bdb42d9641a38aed5922a7aa9c83cc149caafb52f0d826.bin",
+          "./content/1a52e9ab300dc4459d8b0f8947e8afb4f3c5b963cb4bb23aaaf4ff22f4d51503.bin",
+          "./content/4fe8db5674f1d386ae5d25c7f11545dd6c8798c093c7a5f5ef7804e341c8217d.bin",
+          "./content/29c2e01f89130e7699c17f6096ed92fe6a858bdb7a03fb7ef9eb4a0f60078547.ktx2",
+          "./content/e5083c0f4ffb97936c05e587bdadcd2c018713c0dae9bab3e448ab5bcb616a3e.gltf"
+        ],
+        "triangles": 2586,
+        "textureSize": 512,
+        "normalMap": false,
+        "bytes": 195285
+      },
+      {
+        "level": 2,
+        "model": "./content/316899c6b861b0c2a5f2509346ccb38337a1dfe9ef3847c3968b87df3ae8a7bc.gltf",
+        "resources": [
+          "./content/5831cfbf760a2f9e38cf1fdbd8d53291ce8f9f958297c2fde1ad67dac7c447e2.bin",
+          "./content/6a5d60ab52d467b04c7f08bed35201c7fff2059af85dd26b7f355d1fe0bd9f79.bin",
+          "./content/da5505c9a6d14b5126b6bd76aff87ab91969131290e9a1bd508374ae8f58d403.bin",
+          "./content/081a0acbc6c61e4881e6a80f6beb4109141f0481ed1e70c7c885465840a83387.bin",
+          "./content/f077180fd5205862cff2dd8879f3a3e406dd4881118da1d6fdc3fd409ce1c044.ktx2",
+          "./content/316899c6b861b0c2a5f2509346ccb38337a1dfe9ef3847c3968b87df3ae8a7bc.gltf"
+        ],
+        "triangles": 1137,
+        "textureSize": 256,
+        "normalMap": false,
+        "bytes": 90712
+      }
+    ],
+    "mobileNear": {
+      "level": 0,
+      "model": "./content/dd1db9c20a92e6b962db34d3a41b947ba2444facbfb6309911b8f10603d4d062.gltf",
+      "resources": [
+        "./content/b5bfa9512d404d7bb3e38f53c5608e5cd10b8ce1bde699fd51b925976b347e26.bin",
+        "./content/b77d19ff1ed24ae077c63586ae8abb5b52d2c26757ca74a557378091d0126a33.ktx2",
+        "./content/dd1db9c20a92e6b962db34d3a41b947ba2444facbfb6309911b8f10603d4d062.gltf"
+      ],
+      "triangles": 1488,
+      "textureSize": 512,
+      "normalMap": false,
+      "bytes": 152125,
+      "compression": {
+        "encodedViews": 4,
+        "rawViews": 0,
+        "verifiedViews": 4
+      }
+    },
+    "geometryLod": true,
+    "highTextures": {
+      "textures": {
+        "albedo": {
+          "url": "./content/a2a377f51f77f430ae6cccb013d65260e1c48f8b0d666419065f8865e3d85f99.ktx2",
+          "width": 2048,
+          "height": 2048,
+          "bytes": 605998,
+          "codec": "etc1s",
+          "alpha": false,
+          "gpuBlockBytes": 8
+        }
+      },
+      "resources": [
+        "./content/a2a377f51f77f430ae6cccb013d65260e1c48f8b0d666419065f8865e3d85f99.ktx2"
+      ],
+      "colorResolution": 2048,
+      "colorEncoding": "KTX2 ETC1S / sRGB / full mip chain",
+      "shading": "toon-color"
+    },
+    "toonSourceModelSha256": "18f7c42381ffb220736e988c728f272ea3d8ddaf8c521c296077e0035ff9ed7c",
+    "mobileHighTextures": {
+      "textures": {
+        "albedo": {
+          "url": "./content/80ecb61b73fa92ee8333f85ab11b4bad6813c88f554d33656aa1c7620eb06e22.ktx2",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 224801,
+          "codec": "etc1s",
+          "alpha": false,
+          "gpuBlockBytes": 8
+        }
+      },
+      "resources": [
+        "./content/80ecb61b73fa92ee8333f85ab11b4bad6813c88f554d33656aa1c7620eb06e22.ktx2"
+      ],
+      "colorResolution": 1024,
+      "colorEncoding": "KTX2 ETC1S / sRGB / full mip chain / mobile 1024",
+      "shading": "toon-color"
+    },
+    "r2Geometry": {
+      "revision": "approved-review-r2-2026-11-09",
+      "assetId": "wood-02-cross-barricade",
+      "requestedCap": 1500,
+      "actualTriangles": 1488,
+      "catalogAssetVersion": "05f6cf949c765478aaf373052c8ec2f5fc3adbf771341e305098630c2475ef75",
+      "beforeModelSha256": "05f6cf949c765478aaf373052c8ec2f5fc3adbf771341e305098630c2475ef75",
+      "appliedModelSha256": "7ad392300be678f5c8ebef536af91e28a48a0075a86d618e5bc3fca3811cc0f0",
+      "nativeConfigSha256": "51b980fe079d3c5db2a5dfa8fa496f2b50b49a02f5b95c9078959a125f39f2ff",
+      "lodModels": [
+        "7ad392300be678f5c8ebef536af91e28a48a0075a86d618e5bc3fca3811cc0f0",
+        "e5083c0f4ffb97936c05e587bdadcd2c018713c0dae9bab3e448ab5bcb616a3e",
+        "316899c6b861b0c2a5f2509346ccb38337a1dfe9ef3847c3968b87df3ae8a7bc"
+      ],
+      "mobileNearModelSha256": "dd1db9c20a92e6b962db34d3a41b947ba2444facbfb6309911b8f10603d4d062",
+      "derivedAtlasSourceSha256": "221e5027b56ec7f9481615a4e31d6661759286173745accfe70196bd2c53cbf9",
+      "texturePixelsUnchanged": false,
+      "lodDistancesUnchanged": true
+    }
+  },
+  "crate-barrel-cluster": {
+    "name": "상자와 통 묶음",
+    "category": "prop",
+    "height": 1.6,
+    "bounds": [
+      1.014009952545166,
+      0.8999999761581421,
+      1.0287209749221802
+    ],
+    "origin": "bottom-center",
+    "frontYawOffset": 0,
+    "visualReview": "APPROVED",
+    "lods": [
+      {
+        "level": 0,
+        "model": "./content/dd5fd06d3d88601efc8aef1262583df0042f70547384173716c08dc1a3be9789.gltf",
+        "resources": [
+          "./content/bcae42bd65062c7b4d173af09945d20ae97fa59fad84d63579671be906c97a2a.bin",
+          "./content/a49b27ebb673e4424b474de907ebbbc40ceb90a50e5ef3baabe9897245c3e66b.ktx2",
+          "./content/dd5fd06d3d88601efc8aef1262583df0042f70547384173716c08dc1a3be9789.gltf"
+        ],
+        "triangles": 1964,
+        "textureSize": 1024,
+        "normalMap": false,
+        "bytes": 313869,
+        "compression": {
+          "encodedViews": 4,
+          "rawViews": 0,
+          "verifiedViews": 4
+        }
+      },
+      {
+        "level": 1,
+        "model": "./content/fe07e1d77f16bc9871621e9de6e183d5a38604111316736686493f77a9b74ab5.gltf",
+        "resources": [
+          "./content/2a3cc30b43d704ffdb593e27b8f29e841eeca4c2a9bba37a61139399883db2df.bin",
+          "./content/297b74093fbf6049ea85c0b74f20c1f8a792248d2302155c7f68d9de75a95dfa.bin",
+          "./content/a93a344adecd327f0e1c19f5c85d77e316e0adbeb2db9a0a0737008469847cd0.bin",
+          "./content/82c314b0b562262c1bd476bf2656a96062cbd6cc44aab34ad68537e30268aef7.bin",
+          "./content/1429c47367287cdd8a5db729f96fcb3fa68d3e9d6a38111c31e9be77f53b6c58.ktx2",
+          "./content/fe07e1d77f16bc9871621e9de6e183d5a38604111316736686493f77a9b74ab5.gltf"
+        ],
+        "triangles": 3091,
+        "textureSize": 512,
+        "normalMap": false,
+        "bytes": 228804
+      },
+      {
+        "level": 2,
+        "model": "./content/e089e76e9f6d18cf40a13e0db994db6b4d0e1fef543dee6b746664bb32394df7.gltf",
+        "resources": [
+          "./content/8eb8da6f4817ea1086028c18ed90792aab3a190d4e5c4fadbaa4bfbf52bac268.bin",
+          "./content/8d4101411748cb2491e8d8c69fcaca796a486bd05d2d4bfc3e676ed81ec429ad.bin",
+          "./content/ca8e61cfe291209902b1bdd545f0a03ec7e2919c108733ecbc00c247846fdcdb.bin",
+          "./content/fce396e03a6095fefab21335308c6c641a00b58b50fded80add8fd38b7d6cbd9.bin",
+          "./content/3d9c0e0ea59da77bca69f681e40fe0bbcbf5163da59d5b30189e991bf902fe65.ktx2",
+          "./content/e089e76e9f6d18cf40a13e0db994db6b4d0e1fef543dee6b746664bb32394df7.gltf"
+        ],
+        "triangles": 1969,
+        "textureSize": 256,
+        "normalMap": false,
+        "bytes": 126567
+      }
+    ],
+    "mobileNear": {
+      "level": 0,
+      "model": "./content/0fd0377535b70b8c1505323fadfbcef5b290612ba679c9271473e7d0de173b58.gltf",
+      "resources": [
+        "./content/bcae42bd65062c7b4d173af09945d20ae97fa59fad84d63579671be906c97a2a.bin",
+        "./content/534b6a4d579bc8c854a53cc030bf020dc3aac8b9079653fc06369ed5143aec42.ktx2",
+        "./content/0fd0377535b70b8c1505323fadfbcef5b290612ba679c9271473e7d0de173b58.gltf"
+      ],
+      "triangles": 1964,
+      "textureSize": 512,
+      "normalMap": false,
+      "bytes": 178253,
+      "compression": {
+        "encodedViews": 4,
+        "rawViews": 0,
+        "verifiedViews": 4
+      }
+    },
+    "geometryLod": true,
+    "highTextures": {
+      "textures": {
+        "albedo": {
+          "url": "./content/6d2fb95bfa0dcabf45f82ef5dec98a30a845c34ffe43be9386fa61b06c81c7f0.ktx2",
+          "width": 2048,
+          "height": 2048,
+          "bytes": 602272,
+          "codec": "etc1s",
+          "alpha": false,
+          "gpuBlockBytes": 8
+        }
+      },
+      "resources": [
+        "./content/6d2fb95bfa0dcabf45f82ef5dec98a30a845c34ffe43be9386fa61b06c81c7f0.ktx2"
+      ],
+      "colorResolution": 2048,
+      "colorEncoding": "KTX2 ETC1S / sRGB / full mip chain",
+      "shading": "toon-color"
+    },
+    "toonSourceModelSha256": "431bab011dedfd4d7d0cdc0ce27050d2e4191497f4e8feba9d70816c046d8a74",
+    "mobileHighTextures": {
+      "textures": {
+        "albedo": {
+          "url": "./content/a49b27ebb673e4424b474de907ebbbc40ceb90a50e5ef3baabe9897245c3e66b.ktx2",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 223166,
+          "codec": "etc1s",
+          "alpha": false,
+          "gpuBlockBytes": 8
+        }
+      },
+      "resources": [
+        "./content/a49b27ebb673e4424b474de907ebbbc40ceb90a50e5ef3baabe9897245c3e66b.ktx2"
+      ],
+      "colorResolution": 1024,
+      "colorEncoding": "KTX2 ETC1S / sRGB / full mip chain / mobile 1024",
+      "shading": "toon-color"
+    },
+    "r2Geometry": {
+      "revision": "approved-review-r2-2026-11-09",
+      "assetId": "crate-barrel-cluster",
+      "requestedCap": 2000,
+      "actualTriangles": 1964,
+      "catalogAssetVersion": "1a65245898501375700e71c84af6e3af818a02359eb83cc8440884efe7e751d8",
+      "beforeModelSha256": "1a65245898501375700e71c84af6e3af818a02359eb83cc8440884efe7e751d8",
+      "appliedModelSha256": "dd5fd06d3d88601efc8aef1262583df0042f70547384173716c08dc1a3be9789",
+      "nativeConfigSha256": "a3e3c20d140359f1938e87e100249a6c046ac1b0c91f79b34628b3edc33dcd13",
+      "lodModels": [
+        "dd5fd06d3d88601efc8aef1262583df0042f70547384173716c08dc1a3be9789",
+        "fe07e1d77f16bc9871621e9de6e183d5a38604111316736686493f77a9b74ab5",
+        "e089e76e9f6d18cf40a13e0db994db6b4d0e1fef543dee6b746664bb32394df7"
+      ],
+      "mobileNearModelSha256": "0fd0377535b70b8c1505323fadfbcef5b290612ba679c9271473e7d0de173b58",
+      "derivedAtlasSourceSha256": "66e4f7d6556b96e25c1bcf66daa00d93d5f6b73dbe8db5452ed64935325e0953",
+      "texturePixelsUnchanged": false,
+      "lodDistancesUnchanged": true
+    }
+  },
+  "firewood": {
+    "name": "장작 거치대",
+    "category": "prop",
+    "height": 1.2,
+    "bounds": [
+      1.4825549125671387,
+      0.800000011920929,
+      0.7191600203514099
+    ],
+    "origin": "bottom-center",
+    "frontYawOffset": 0,
+    "visualReview": "APPROVED",
+    "lods": [
+      {
+        "level": 0,
+        "model": "./content/de9379cc1d1e570dd8a5343e10f5ae062f14e3cf28f889aa021bbc5f0e7ec7a0.gltf",
+        "resources": [
+          "./content/70317137f1549bdc73b3e4148133f6d794133d7a198731bac3fc52f82b73c2f8.bin",
+          "./content/b293f6788bf507d011692a8834cb88f857f1788ea68710bc870024aca16401d3.ktx2",
+          "./content/de9379cc1d1e570dd8a5343e10f5ae062f14e3cf28f889aa021bbc5f0e7ec7a0.gltf"
+        ],
+        "triangles": 1941,
+        "textureSize": 1024,
+        "normalMap": false,
+        "bytes": 306283,
+        "compression": {
+          "encodedViews": 4,
+          "rawViews": 0,
+          "verifiedViews": 4
+        }
+      },
+      {
+        "level": 1,
+        "model": "./content/2bef5a5fcd7d436c947267c09cdad63eed8eb02bbc387850976ddde3d95ce3f9.gltf",
+        "resources": [
+          "./content/bc8755b759a4cc9204312729e3bea00d41d36b3edc759f8707d4e1d6a43528fe.bin",
+          "./content/db9a6e29d5f72446baef7d0c7cfca8496f8f665a74e3843d5d1c27f7bf4be2a9.bin",
+          "./content/ad3e350d6006552e788942cbd362a120470a2f497f5d0f8d50a882a77ff53657.bin",
+          "./content/3f79422c52a185e28afc4de198aace388c3229ee5263236917937df158369859.bin",
+          "./content/da4b7593353d30c659840b777f854f473e1a093e536f74978cc28486727ce2cf.ktx2",
+          "./content/2bef5a5fcd7d436c947267c09cdad63eed8eb02bbc387850976ddde3d95ce3f9.gltf"
+        ],
+        "triangles": 2407,
+        "textureSize": 512,
+        "normalMap": false,
+        "bytes": 216584
+      },
+      {
+        "level": 2,
+        "model": "./content/c0558c9b3a77ff3ca091ebf48461a9ef7032a1eb63a99a9409519436cf4666b2.gltf",
+        "resources": [
+          "./content/d885256d8399ad4b86bbc2d671bf7a8f8dfa7bedb62557977dbd487fb4064a38.bin",
+          "./content/63092846bb1932ecbfad690c10956312b64dab70a6ff4120aacabf0d3d660909.bin",
+          "./content/b85b23385ba98ad21c9bd3922f3f86086d31e1b6e2178beea2c1eef23f313547.bin",
+          "./content/a7b54e904e0f1f4357bc36df12943b4a4c7ec64f4f3df29ac6aaf8c38ac1def0.bin",
+          "./content/2274c97252f7a9feeca642a220f4d5cead6dae976a15820dd25cdea069205b9d.ktx2",
+          "./content/c0558c9b3a77ff3ca091ebf48461a9ef7032a1eb63a99a9409519436cf4666b2.gltf"
+        ],
+        "triangles": 1719,
+        "textureSize": 256,
+        "normalMap": false,
+        "bytes": 128129
+      }
+    ],
+    "mobileNear": {
+      "level": 0,
+      "model": "./content/68ba9aa5d862328b3fa227015bc7f2288959218192043737e5250a96dd20196f.gltf",
+      "resources": [
+        "./content/70317137f1549bdc73b3e4148133f6d794133d7a198731bac3fc52f82b73c2f8.bin",
+        "./content/38f45ab1efb41c9564e63f17734d04ebf52ca2021274c1dc8c0a82d568cb74d0.ktx2",
+        "./content/68ba9aa5d862328b3fa227015bc7f2288959218192043737e5250a96dd20196f.gltf"
+      ],
+      "triangles": 1941,
+      "textureSize": 512,
+      "normalMap": false,
+      "bytes": 168781,
+      "compression": {
+        "encodedViews": 4,
+        "rawViews": 0,
+        "verifiedViews": 4
+      }
+    },
+    "geometryLod": true,
+    "highTextures": {
+      "textures": {
+        "albedo": {
+          "url": "./content/115cbe57ecbcdd127161769f7c9ed79c69432a02705b5f0db9ed648d8e8bbee7.ktx2",
+          "width": 2048,
+          "height": 2048,
+          "bytes": 609531,
+          "codec": "etc1s",
+          "alpha": false,
+          "gpuBlockBytes": 8
+        }
+      },
+      "resources": [
+        "./content/115cbe57ecbcdd127161769f7c9ed79c69432a02705b5f0db9ed648d8e8bbee7.ktx2"
+      ],
+      "colorResolution": 2048,
+      "colorEncoding": "KTX2 ETC1S / sRGB / full mip chain",
+      "shading": "toon-color"
+    },
+    "toonSourceModelSha256": "d7c703c5423351ec87c53a9283228e1dcf392f0a2ce5c158b03b495d81211fc9",
+    "mobileHighTextures": {
+      "textures": {
+        "albedo": {
+          "url": "./content/b293f6788bf507d011692a8834cb88f857f1788ea68710bc870024aca16401d3.ktx2",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 223839,
+          "codec": "etc1s",
+          "alpha": false,
+          "gpuBlockBytes": 8
+        }
+      },
+      "resources": [
+        "./content/b293f6788bf507d011692a8834cb88f857f1788ea68710bc870024aca16401d3.ktx2"
+      ],
+      "colorResolution": 1024,
+      "colorEncoding": "KTX2 ETC1S / sRGB / full mip chain / mobile 1024",
+      "shading": "toon-color"
+    },
+    "r2Geometry": {
+      "revision": "approved-review-r2-2026-11-09",
+      "assetId": "firewood",
+      "requestedCap": 2000,
+      "actualTriangles": 1941,
+      "catalogAssetVersion": "27b463ad3c38ef1edba3aaa932d47c53a9df5c330871df2568d6f12cf16978cb",
+      "beforeModelSha256": "27b463ad3c38ef1edba3aaa932d47c53a9df5c330871df2568d6f12cf16978cb",
+      "appliedModelSha256": "de9379cc1d1e570dd8a5343e10f5ae062f14e3cf28f889aa021bbc5f0e7ec7a0",
+      "nativeConfigSha256": "c65a851970ff3d3986b0b5e5c4d5f6b87f42d687c424cd42f9a2de0c3f9c11be",
+      "lodModels": [
+        "de9379cc1d1e570dd8a5343e10f5ae062f14e3cf28f889aa021bbc5f0e7ec7a0",
+        "2bef5a5fcd7d436c947267c09cdad63eed8eb02bbc387850976ddde3d95ce3f9",
+        "c0558c9b3a77ff3ca091ebf48461a9ef7032a1eb63a99a9409519436cf4666b2"
+      ],
+      "mobileNearModelSha256": "68ba9aa5d862328b3fa227015bc7f2288959218192043737e5250a96dd20196f",
+      "derivedAtlasSourceSha256": "32cdc1dd7313eb61c4bb7c01eb69974c5b5e705bbb1a099fac5b4c1eef84d49c",
+      "texturePixelsUnchanged": false,
+      "lodDistancesUnchanged": true
+    }
+  },
+  "handcart": {
+    "name": "두 바퀴 손수레",
+    "category": "prop",
+    "height": 1.5,
+    "bounds": [
+      1.3336839675903391,
+      1,
+      2.0656750202179
+    ],
+    "origin": "bottom-center",
+    "frontYawOffset": 1.5707963267949,
+    "visualReview": "APPROVED",
+    "lods": [
+      {
+        "level": 0,
+        "model": "./content/fd8f15da408c0db5613a605257d000e08d2999bc560cd4528ef1ea3a0a7446ce.gltf",
+        "resources": [
+          "./content/207455a364df57ff32f66b0b3b67012cb32eff88fc8ab4bb006ed08df5057d55.bin",
+          "./content/35b3f819b45d015baa72f4acf5d4d124e18721e05607abdce9f0e41d9536ab3e.ktx2",
+          "./content/fd8f15da408c0db5613a605257d000e08d2999bc560cd4528ef1ea3a0a7446ce.gltf"
+        ],
+        "triangles": 2500,
+        "textureSize": 1024,
+        "normalMap": false,
+        "bytes": 351689
+      },
+      {
+        "level": 1,
+        "model": "./content/85dd9015f1a81d0d7d45817ffe5c4b2a87bf41bf5fa76ce233ee28c3e01a1512.gltf",
+        "resources": [
+          "./content/3407be9e4a95d33e63791fe5a8215bb17c600f7842128ea69e984e56801ac2a6.bin",
+          "./content/1dd9531c0d25fcf52aa4167aff0935057ec5d26a2350aed6721af1f78b30f00a.bin",
+          "./content/97ae5388c54de2eaca12af2753204e11cbcc243ba90afd350129edfc2fb4eeca.bin",
+          "./content/29ac340019fac3ec4b247379179432970b3d2cbbe8294474a951963e19bfd281.bin",
+          "./content/81c4d3b40598749f5d9f31c157a210aa2d35c630fb59038fa126311b9ed53e86.ktx2",
+          "./content/85dd9015f1a81d0d7d45817ffe5c4b2a87bf41bf5fa76ce233ee28c3e01a1512.gltf"
+        ],
+        "triangles": 2367,
+        "textureSize": 512,
+        "normalMap": false,
+        "bytes": 220987
+      },
+      {
+        "level": 2,
+        "model": "./content/02bf571f84504e7b6c245cee508c7ea46aa16e1e33ddeaac1e9c2d13bdb3e2c8.gltf",
+        "resources": [
+          "./content/0395a5c717c9d019591fbebb65f84167b7063c845c2843bebb5fed906489ce38.bin",
+          "./content/8850c729e2ad30a9e46d444922cd0125a7adf78cd915dfb40bdf862bc9dbd645.bin",
+          "./content/3fbc90ef6280ef2c5ee03305dffc8284d3a66f8fae028d984c8293b99038be68.bin",
+          "./content/2a06db94bf08441e0f81713e2f3307e6f3ad0dd784aee66c63a60b888099f268.bin",
+          "./content/83b1f79d832612a00c90ba7ef3858dba0ed4247db95bf6f02579bf82d8bb253d.ktx2",
+          "./content/02bf571f84504e7b6c245cee508c7ea46aa16e1e33ddeaac1e9c2d13bdb3e2c8.gltf"
+        ],
+        "triangles": 1387,
+        "textureSize": 256,
+        "normalMap": false,
+        "bytes": 120421
+      }
+    ],
+    "mobileNear": {
+      "level": 0,
+      "model": "./content/50d33571cd90906225d78460949d7ab577246e77a1c07f1eed9055a48180c96c.gltf",
+      "resources": [
+        "./content/207455a364df57ff32f66b0b3b67012cb32eff88fc8ab4bb006ed08df5057d55.bin",
+        "./content/81c4d3b40598749f5d9f31c157a210aa2d35c630fb59038fa126311b9ed53e86.ktx2",
+        "./content/50d33571cd90906225d78460949d7ab577246e77a1c07f1eed9055a48180c96c.gltf"
+      ],
+      "triangles": 2500,
+      "textureSize": 512,
+      "normalMap": false,
+      "bytes": 190641
+    },
+    "geometryLod": true,
+    "highTextures": {
+      "textures": {
+        "albedo": {
+          "url": "./content/7e5fa23addcca00f1485a0338a5471203e3f1743770078db40353add8f19adad.ktx2",
+          "width": 2048,
+          "height": 2048,
+          "bytes": 800904,
+          "codec": "etc1s",
+          "alpha": false,
+          "gpuBlockBytes": 8
+        }
+      },
+      "resources": [
+        "./content/7e5fa23addcca00f1485a0338a5471203e3f1743770078db40353add8f19adad.ktx2"
+      ],
+      "colorResolution": 2048,
+      "colorEncoding": "KTX2 ETC1S / sRGB / full mip chain",
+      "shading": "toon-color"
+    },
+    "toonSourceModelSha256": "c021b37e17f2455924ea0bd2e1ed487aee2f301ca8f51adde52660dead4b7204",
+    "mobileHighTextures": {
+      "textures": {
+        "albedo": {
+          "url": "./content/e2ef053df0d7d58975740ca9a079982684e2c41ac53b73a06c5b4dae57322319.ktx2",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 224690,
+          "codec": "etc1s",
+          "alpha": false,
+          "gpuBlockBytes": 8
+        }
+      },
+      "resources": [
+        "./content/e2ef053df0d7d58975740ca9a079982684e2c41ac53b73a06c5b4dae57322319.ktx2"
+      ],
+      "colorResolution": 1024,
+      "colorEncoding": "KTX2 ETC1S / sRGB / full mip chain / mobile 1024",
+      "shading": "toon-color"
+    },
+    "geometryBudget": {
+      "revision": "approved-scenery-budget-v1",
+      "date": "2026-11-09",
+      "assetId": "handcart",
+      "cap": 2500,
+      "catalogAssetVersion": "9b1bebd6fcbe4831391a0b21504cb8d998b5082c0a144e87a21ba6ee9c37bb4d",
+      "beforeModelSha256": "9b1bebd6fcbe4831391a0b21504cb8d998b5082c0a144e87a21ba6ee9c37bb4d",
+      "appliedModelSha256": "fd8f15da408c0db5613a605257d000e08d2999bc560cd4528ef1ea3a0a7446ce",
+      "nativeConfigSha256": "955d93518178e09e23675039d17f149a844f4c4e4c334052483325465c72509a",
+      "texturePixelsUnchanged": true,
+      "lodDistancesUnchanged": true,
+      "retention": "Original source and runtime files retained; deletion awaits user decision.",
+      "approval": "Category replacement authorized; applied build awaits user inspection."
+    }
+  }
+}

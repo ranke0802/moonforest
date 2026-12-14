@@ -1,17 +1,18 @@
-// MoonForest 0.3 — Witch Cave 4-Chamber Sealed Dungeon & Saint Elena Clues
-// 0.3-only module: zero impact on 0.2 witch-cave layout, navigation, or existing CHAPTER_CAMPS tests.
+// MoonForest 0.3 — Witch Cave 4-Chamber Pilgrimage Dungeon & Saint Elena Clues
+// 0.3-only module: zero impact on 0.2 witch-cave layout, navigation, or existing tests.
 //
-// Dungeon Progression (topology verified via A* on real witch-cave navigation):
-//   Chamber 1 — Flooded Pilgrim Hall (entry -> north hall -> refuge):
-//     Defeat 2 corrupted guardians (zombie / corrupted-wolf) -> shatters Seal 1 (east passage)
-//     Clue #1 in refuge: "Faded Saint's Prayer Book" (NanoBanana WebP)
-//   Chamber 2 — Moonlit Flooded Plaza (east plaza & central bridge):
-//     Defeat 2 corrupted guardians (corrupted-bear / ghoul-warrior) -> shatters Seal 2 (alchemy wing)
-//     Clue #2 on flooded plaza altar: "Cracked Chalice of Healing" (NanoBanana WebP)
-//   Chamber 3 — Forbidden Alchemy Workshop (west lab & south hall):
-//     Inspect Clue #3 on workbench: "Blood-Stained Alchemy Journal" (NanoBanana WebP)
-//     -> Resonates & shatters Final Sanctuary Seal (Cathedral entrance)
-//   Chamber 4 — Cathedral of Sorrow (Elena Boss Arena):
+// Clockwise Pilgrimage Loop (A*-verified WITH closed west caveGate + CAVE_BREACH_OBSTACLE,
+// guaranteeing ZERO softlocks and ZERO backtracking):
+//   Chamber 1 — Flooded Pilgrim Corridor (entry -42,43 -> east hall -15,34 -> north plaza 7,27 -> 17,26):
+//     Defeat 2 guardians (zombie / corrupted-bear) -> shatters Ancient Lunar Seal I (east plaza gate)
+//     Clue #1 on North Plaza stone altar (7.0, 29.8): "Faded Saint's Prayer Book"
+//   Chamber 2 — Moonlit Flooded Plaza & Central Bridge (35,9 -> central bridge -11,-11):
+//     Defeat 2 guardians (ghoul-warrior / bridge-sentry zombie) -> shatters Ancient Lunar Seal II (west wing)
+//     Clue #2 on Flooded Plaza stone altar (35.5, 11.2): "Cracked Chalice of Healing"
+//   Chamber 3 — Saint's Refuge (-30,19: shortcut winch + black-wolf) & Forbidden Alchemy Workshop (-35,-18):
+//     Inspect Clue #3 on workshop stone pedestal (-34.2,-17.2): "Blood-Stained Alchemy Journal"
+//     -> Resonates & shatters Final Sanctuary Seal III -> direct south corridor into Boss Cathedral
+//   Chamber 4 — Cathedral of Sorrow (29,-30):
 //     Enhanced Elena confrontation dialogue referencing discovered clues -> Fallen Saint -> Mourning Witch 2P
 import {
   Color3,
@@ -22,7 +23,7 @@ import {
   TransformNode,
   Vector3,
 } from '@babylonjs/core';
-import { createAuthoredPlacementNavigation } from '../authored-placement-navigation.js';
+import { syncCaveNavLayer, releaseCaveNavLayer } from './cave-nav-layers.js';
 
 const CLUE_ART_URLS = Object.freeze({
   'prayer-book': new URL('./art/clue-prayer-book.webp', import.meta.url).href,
@@ -32,15 +33,15 @@ const CLUE_ART_URLS = Object.freeze({
 
 const yawAcross = (dx, dz) => Math.atan2(dx, dz);
 
-// Every barrier lies across a narrow witch-cave corridor; A*-verified to isolate Chambers 1 -> 2 -> 3 -> 4 cleanly.
+// Every Ancient Lunar Rune Barrier lies across a narrow witch-cave corridor; A*-verified
+// WITH closed west caveGate + CAVE_BREACH_OBSTACLE to isolate Chambers 1 -> 2 -> 3 -> 4 cleanly.
 export const CAVE_DUNGEON_SEALS = Object.freeze([
-  // Stage 1 seal: opens once Chamber 1 guardians (2 kills) fall
-  Object.freeze({ id: 'v03-dungeon-seal-1-east', stage: 1, x: 13.0, z: 25.6, yaw: yawAcross(17, -4), halfWidth: 5.6, halfDepth: 0.7, height: 4.8 }),
-  // Stage 2 seals: open once Chamber 2 guardians (2 kills) fall
-  Object.freeze({ id: 'v03-dungeon-seal-2-west', stage: 2, x: -35.0, z: 3.0, yaw: yawAcross(0, -16), halfWidth: 4.6, halfDepth: 0.7, height: 4.8 }),
+  // Stage 1 seal: east corridor gateway into Moonlit Flooded Plaza (opens after Chamber 1: zombie + bear)
+  Object.freeze({ id: 'v03-dungeon-seal-1-east', stage: 1, x: 26.2, z: 20.4, yaw: yawAcross(11, -14), halfWidth: 5.5, halfDepth: 0.7, height: 4.8 }),
+  // Stage 2 seals: central bridge exit into West Refuge/Alchemy Wing + east shortcut to Cathedral (opens after Chamber 2: ghoul + bridge sentry)
   Object.freeze({ id: 'v03-dungeon-seal-2-bridge', stage: 2, x: -26.0, z: -7.0, yaw: yawAcross(15, -4), halfWidth: 4.8, halfDepth: 0.7, height: 4.8 }),
   Object.freeze({ id: 'v03-dungeon-seal-2-east', stage: 2, x: 41.5, z: -5.5, yaw: yawAcross(7, -15), halfWidth: 5.0, halfDepth: 0.7, height: 4.8 }),
-  // Stage 3 seals (Sanctuary gate): open once Clue #3 (Alchemy Journal) is inspected in the workshop
+  // Stage 3 seals (Sanctuary gate): opens once Clue #3 (Alchemy Journal) is inspected in Chamber 3
   Object.freeze({ id: 'v03-dungeon-seal-3-west', stage: 3, x: 14.5, z: -27.5, yaw: yawAcross(17, 5), halfWidth: 5.8, halfDepth: 0.7, height: 5.2 }),
   Object.freeze({ id: 'v03-dungeon-seal-3-east', stage: 3, x: 37.5, z: -20.0, yaw: yawAcross(-10, -4), halfWidth: 5.5, halfDepth: 0.7, height: 5.2 }),
 ]);
@@ -52,9 +53,9 @@ export const CAVE_DUNGEON_CLUES = Object.freeze([
     id: 'prayer-book',
     index: 1,
     stage: 0,
-    x: -27.2,
-    z: 19.2,
-    reach: 2.7,
+    x: 7.0,
+    z: 29.8,
+    reach: 2.8,
     color: Object.freeze([0.96, 0.85, 0.56]),
     art: CLUE_ART_URLS['prayer-book'],
     titleKey: 'caveDungeon.clue1Title',
@@ -68,8 +69,8 @@ export const CAVE_DUNGEON_CLUES = Object.freeze([
     stage: 1,
     x: 35.5,
     z: 11.2,
-    reach: 2.7,
-    color: Object.freeze([0.76, 0.62, 1.0]),
+    reach: 2.8,
+    color: Object.freeze([0.72, 0.84, 1.0]),
     art: CLUE_ART_URLS.chalice,
     titleKey: 'caveDungeon.clue2Title',
     whereKey: 'caveDungeon.clue2Where',
@@ -83,7 +84,7 @@ export const CAVE_DUNGEON_CLUES = Object.freeze([
     x: -34.2,
     z: -17.2,
     reach: 2.9,
-    color: Object.freeze([0.95, 0.44, 0.86]),
+    color: Object.freeze([0.95, 0.48, 0.88]),
     art: CLUE_ART_URLS['alchemy-journal'],
     titleKey: 'caveDungeon.clue3Title',
     whereKey: 'caveDungeon.clue3Where',
@@ -92,8 +93,8 @@ export const CAVE_DUNGEON_CLUES = Object.freeze([
   }),
 ]);
 
-export const CHAMBER1_KINDS = new Set(['zombie', 'corrupted-wolf']);
-export const CHAMBER2_KINDS = new Set(['corrupted-bear', 'ghoul-warrior']);
+export const CHAMBER1_KINDS = new Set(['zombie', 'corrupted-bear']);
+export const CHAMBER2_KINDS = new Set(['ghoul-warrior', 'zombie', 'corrupted-wolf']);
 
 const SEAL_VS = /* glsl */`
 precision highp float;
@@ -111,8 +112,11 @@ void main() {
 }
 `;
 
+// Ancient Lunar Rune Barrier (replaces sci-fi hex grid with rotating sacred lunar rings,
+// drifting vertical moonlight aurora veil, floating ancient rune script bands & flanking light pillars;
+// discard-free mediump shader preserves mobile Early-Z).
 const SEAL_FS = /* glsl */`
-precision highp float;
+precision mediump float;
 varying vec2 vUv;
 varying vec3 vWorldPos;
 uniform float uTime;
@@ -120,33 +124,61 @@ uniform float uAlpha;
 uniform vec3 uColor;
 uniform vec3 uPlayerPos;
 
-float hexGrid(vec2 p) {
-  vec2 r = vec2(1.0, 1.73205);
-  vec2 h = r * 0.5;
-  vec2 a = mod(p, r) - h;
-  vec2 b = mod(p - h, r) - h;
-  vec2 g = dot(a, a) < dot(b, b) ? a : b;
-  vec2 ag = abs(g);
-  float d = max(dot(ag, normalize(r)), ag.x);
-  return smoothstep(0.055, 0.01, 0.5 - d);
-}
-
 void main() {
-  if (uAlpha <= 0.01) discard;
-  vec2 q = vUv * vec2(8.0, 4.2);
-  float grid = hexGrid(q + vec2(0.0, -uTime * 0.35));
-  float scan = 0.5 + 0.5 * sin(vUv.y * 22.0 - uTime * 3.8 + sin(vUv.x * 9.0) * 1.1);
-  float edgeV = smoothstep(0.0, 0.14, vUv.y) * smoothstep(1.0, 0.72, vUv.y);
+  vec2 centered = (vUv - vec2(0.5, 0.48)) * vec2(1.9, 1.0);
+  float r = length(centered);
+  float ang = atan(centered.y, centered.x);
+  // Concentric rotating sacred lunar rings + 12-spoke cathedral rose ticks
+  float outerRing = exp(-pow((r - 0.34) * 34.0, 2.0));
+  float innerRing = exp(-pow((r - 0.22) * 36.0, 2.0));
+  float runeTicks = step(0.45, sin(ang * 16.0 + uTime * 0.55)) * exp(-pow((r - 0.28) * 28.0, 2.0)) * 0.72;
+  float crescent = exp(-pow((length(centered - vec2(0.05, 0.0)) - 0.14) * 30.0, 2.0)) * smoothstep(0.02, 0.14, length(centered - vec2(0.11, 0.03)));
+  float sigil = outerRing * 0.9 + innerRing * 0.75 + runeTicks + crescent * 0.85;
+  // Soft flowing vertical veil & rising moonlit dust curtains
+  float veilWave = 0.5 + 0.5 * sin(vUv.x * 18.0 + sin(vUv.y * 5.0 - uTime * 1.1) * 1.6);
+  float veilRise = 0.5 + 0.5 * sin(vUv.y * 12.0 - uTime * 1.8 + vUv.x * 4.0);
+  float edgeV = smoothstep(0.0, 0.14, vUv.y) * smoothstep(1.0, 0.68, vUv.y);
   float edgeH = smoothstep(0.0, 0.08, vUv.x) * smoothstep(1.0, 0.92, vUv.x);
-  float pillar = smoothstep(0.11, 0.0, vUv.x) + smoothstep(0.89, 1.0, vUv.x);
-  float prox = smoothstep(4.5, 0.6, distance(vWorldPos.xz, uPlayerPos.xz));
-  float ripple = prox * (0.5 + 0.5 * sin(distance(vWorldPos.xz, uPlayerPos.xz) * 7.0 - uTime * 8.0));
-  float sigilRing = smoothstep(0.06, 0.0, abs(length((vUv - vec2(0.5, 0.48)) * vec2(1.8, 1.0)) - 0.26));
-  float base = (0.14 + grid * 0.36 + scan * 0.10 + sigilRing * 0.55 + ripple * 0.42) * edgeV * edgeH + pillar * 0.45 * edgeV;
-  vec3 col = mix(uColor, vec3(0.98, 0.86, 1.0), clamp(grid * 0.45 + sigilRing * 0.7 + ripple * 0.5 + pillar * 0.4, 0.0, 1.0));
-  float a = clamp(base * uAlpha, 0.0, 0.92);
-  if (a < 0.015) discard;
-  gl_FragColor = vec4(col * (1.1 + ripple * 0.6), a);
+  float groundBand = exp(-pow(vUv.y * 10.0, 2.0)) * edgeH * 0.65;
+  float pillar = (smoothstep(0.09, 0.0, vUv.x) + smoothstep(0.91, 1.0, vUv.x)) * edgeV;
+  float prox = smoothstep(4.5, 0.7, distance(vWorldPos.xz, uPlayerPos.xz));
+  float ripple = prox * (0.5 + 0.5 * sin(distance(vWorldPos.xz, uPlayerPos.xz) * 6.0 - uTime * 6.5));
+  float base = (0.09 + veilWave * 0.12 + veilRise * 0.08 + sigil * 0.62 + ripple * 0.34) * edgeV * edgeH + groundBand + pillar * 0.42;
+  vec3 silverMoon = vec3(0.86, 0.92, 1.0);
+  vec3 col = mix(uColor, silverMoon, clamp(sigil * 0.65 + groundBand * 0.5 + ripple * 0.4 + pillar * 0.35, 0.0, 1.0));
+  float a = clamp(base * uAlpha, 0.0, 0.86);
+  gl_FragColor = vec4(col * (1.05 + ripple * 0.45), a);
+}
+`;
+
+const PEDESTAL_VS = /* glsl */`
+precision highp float;
+attribute vec3 position;
+attribute vec3 normal;
+uniform mat4 world;
+uniform mat4 viewProjection;
+varying vec3 vNormal;
+varying vec3 vWorldPos;
+void main() {
+  vec4 wp = world * vec4(position, 1.0);
+  vWorldPos = wp.xyz;
+  vNormal = normalize(mat3(world) * normal);
+  gl_Position = viewProjection * wp;
+}
+`;
+
+const PEDESTAL_FS = /* glsl */`
+precision mediump float;
+varying vec3 vNormal;
+varying vec3 vWorldPos;
+uniform vec3 uGlowColor;
+void main() {
+  vec3 n = normalize(vNormal);
+  float topLight = clamp(dot(n, normalize(vec3(-0.25, 0.92, 0.28))), 0.0, 1.0);
+  float grain = 0.88 + 0.12 * sin(vWorldPos.x * 9.0 + vWorldPos.z * 7.0) * cos(vWorldPos.y * 14.0);
+  vec3 stone = vec3(0.18, 0.21, 0.29) * (0.55 + topLight * 0.65) * grain;
+  float rimGlow = smoothstep(0.55, 0.98, n.y) * 0.28;
+  gl_FragColor = vec4(stone + uGlowColor * rimGlow, 1.0);
 }
 `;
 
@@ -203,10 +235,7 @@ export function createCaveDungeon({
 
   let visit = null; // { ground, root, sealMats, seals, clues }
   let failedGround = null;
-  let navBase = null;
-  let navOurs = null;
   let navStageApplied = -1;
-  let navSerial = 0;
 
   let nearClue = null;
   let prompt = null;
@@ -282,7 +311,7 @@ export function createCaveDungeon({
 
     const kind = String(event.kind ?? '');
     let changed = false;
-    if (stage === 0 && (CHAMBER1_KINDS.has(kind) || /^drowned-road|^black-wolf/.test(eid ?? ''))) {
+    if (stage === 0 && (CHAMBER1_KINDS.has(kind) || /^drowned-road|^black-bear/.test(eid ?? ''))) {
       ch1Kills = Math.min(2, ch1Kills + 1);
       changed = true;
       if (ch1Kills >= 2) {
@@ -291,7 +320,7 @@ export function createCaveDungeon({
         hud?.guide?.(t('caveDungeon.chamber1Progress', { n: ch1Kills, total: 2 }), { seconds: 3.4 });
       }
       persist();
-    } else if (stage === 1 && (CHAMBER2_KINDS.has(kind) || /^black-bear|^ghoul-patrol/.test(eid ?? ''))) {
+    } else if (stage === 1 && (CHAMBER2_KINDS.has(kind) || /^ghoul-patrol|^bridge-sentry|^black-wolf/.test(eid ?? ''))) {
       ch2Kills = Math.min(2, ch2Kills + 1);
       changed = true;
       if (ch2Kills >= 2) {
@@ -311,11 +340,11 @@ export function createCaveDungeon({
     const root = new TransformNode('v03-cave-dungeon', scene);
     const heightAt = (x, z) => w.terrain.heightAt(x, z);
 
-    // 3 per-stage barrier materials (allows independent smooth dissolve per unlocked stage)
+    // 3 per-stage barrier materials: moonlit sapphire -> silver-amethyst -> crimson-violet sanctuary
     const stageColors = {
-      1: new Color3(0.56, 0.34, 0.96),
-      2: new Color3(0.72, 0.30, 0.94),
-      3: new Color3(0.92, 0.28, 0.68),
+      1: new Color3(0.46, 0.72, 0.98),
+      2: new Color3(0.68, 0.44, 0.98),
+      3: new Color3(0.92, 0.36, 0.74),
     };
     const sealMats = new Map();
     for (const sNum of [1, 2, 3]) {
@@ -369,36 +398,41 @@ export function createCaveDungeon({
       mat.setColor3('uColor', new Color3(spec.color[0], spec.color[1], spec.color[2]));
       mat.setFloat('uDim', foundClues.has(spec.id) ? 1 : 0);
 
-      // Crossed vertical beacon planes (only 4 triangles total per clue!)
-      const b1 = MeshBuilder.CreatePlane(`v03-clue-beam-a-${spec.id}`, { width: 1.05, height: 3.1 }, scene);
-      b1.parent = holder; b1.position.y = 1.55; b1.material = mat; b1.isPickable = false; b1.applyFog = false; b1.metadata = { caveNoShadow: true };
-      const b2 = MeshBuilder.CreatePlane(`v03-clue-beam-b-${spec.id}`, { width: 1.05, height: 3.1 }, scene);
-      b2.parent = holder; b2.position.y = 1.55; b2.rotation.y = Math.PI * 0.5; b2.material = mat; b2.isPickable = false; b2.applyFog = false; b2.metadata = { caveNoShadow: true };
+      // Grounded 2-tier ancient stone relic altar pedestal (0 textures, replaces floating beam-in-midair)
+      const pedMat = new ShaderMaterial(`v03-dungeon-pedestal-mat-${spec.id}`, scene,
+        { vertexSource: PEDESTAL_VS, fragmentSource: PEDESTAL_FS },
+        {
+          attributes: ['position', 'normal'],
+          uniforms: ['world', 'viewProjection', 'uGlowColor'],
+          needAlphaBlending: false,
+        });
+      pedMat.setColor3('uGlowColor', new Color3(spec.color[0], spec.color[1], spec.color[2]));
+      const baseStep = MeshBuilder.CreateCylinder(`v03-clue-step-${spec.id}`, { height: 0.26, diameterTop: 1.55, diameterBottom: 1.82, tessellation: 8 }, scene);
+      baseStep.parent = holder; baseStep.position.y = 0.10; baseStep.material = pedMat; baseStep.isPickable = false; baseStep.metadata = { caveNoShadow: true };
+      const plinth = MeshBuilder.CreateCylinder(`v03-clue-plinth-${spec.id}`, { height: 0.74, diameterTop: 0.88, diameterBottom: 1.08, tessellation: 8 }, scene);
+      plinth.parent = holder; plinth.position.y = 0.56; plinth.material = pedMat; plinth.isPickable = false; plinth.metadata = { caveNoShadow: true };
 
-      // Floating glowing diamond crystal marker at waist height
-      const gem = MeshBuilder.CreatePolyhedron(`v03-clue-gem-${spec.id}`, { type: 1, size: 0.24 }, scene);
-      gem.parent = holder; gem.position.y = 1.05; gem.material = mat; gem.isPickable = false; gem.applyFog = false; gem.metadata = { caveNoShadow: true };
+      // Crossed vertical beacon planes rising from the altar top (only 4 triangles total per clue!)
+      const b1 = MeshBuilder.CreatePlane(`v03-clue-beam-a-${spec.id}`, { width: 0.92, height: 2.35 }, scene);
+      b1.parent = holder; b1.position.y = 2.02; b1.material = mat; b1.isPickable = false; b1.applyFog = false; b1.metadata = { caveNoShadow: true };
+      const b2 = MeshBuilder.CreatePlane(`v03-clue-beam-b-${spec.id}`, { width: 0.92, height: 2.35 }, scene);
+      b2.parent = holder; b2.position.y = 2.02; b2.rotation.y = Math.PI * 0.5; b2.material = mat; b2.isPickable = false; b2.applyFog = false; b2.metadata = { caveNoShadow: true };
 
-      return { spec, holder, mat, meshes: [b1, b2, gem], gem };
+      // Floating glowing relic crystal + halo ring hovering over the altar pedestal
+      const gem = MeshBuilder.CreatePolyhedron(`v03-clue-gem-${spec.id}`, { type: 1, size: 0.22 }, scene);
+      gem.parent = holder; gem.position.y = 1.32; gem.material = mat; gem.isPickable = false; gem.applyFog = false; gem.metadata = { caveNoShadow: true };
+
+      return { spec, holder, mat, pedMat, meshes: [baseStep, plinth, b1, b2, gem], gem };
     });
 
     return { ground: w.ground, root, sealMats, seals, clues };
   }
 
-  // ----- Navigation Collision (safe wrapper, coexists cleanly with cave-gate.js) -----
+  // ----- Navigation Collision (shared layer composer; zero per-frame rebuild ping-pong with cave-gate.js!) -----
   function syncCollision() {
-    const w = world(), nav = w?.navigation;
-    if (!nav) return;
-    const ours = navOurs?.deref();
-    if (nav !== ours) {
-      navBase = new WeakRef(nav);
-      navOurs = null;
-      navStageApplied = -1;
-    }
+    const w = world();
+    if (!w?.navigation) return;
     const eff = effectiveStage();
-    if (navStageApplied === eff) return;
-    const base = navBase?.deref();
-    if (!base) return;
     const activeBoxes = CAVE_DUNGEON_SEALS
       .filter(s => s.stage > eff)
       .map(s => ({
@@ -414,9 +448,11 @@ export function createCaveDungeon({
         source: 'v03-cave-dungeon',
       }));
     try {
-      const next = createAuthoredPlacementNavigation(base, activeBoxes, 'v03-cave-dungeon-' + (++navSerial), { removedIds: CAVE_DUNGEON_SEAL_IDS });
-      w.navigation = next;
-      navOurs = new WeakRef(next);
+      syncCaveNavLayer(w, 'v03-cave-dungeon', {
+        key: `stage:${eff}`,
+        obstacles: activeBoxes,
+        removedIds: CAVE_DUNGEON_SEAL_IDS,
+      });
       navStageApplied = eff;
     } catch (error) {
       console.warn('[MoonForest 0.3] cave dungeon seal collision skipped', error);
@@ -584,6 +620,7 @@ export function createCaveDungeon({
     if (visit) {
       for (const c of visit.clues) {
         try { c.mat?.dispose(); } catch { /* ignore */ }
+        try { c.pedMat?.dispose(); } catch { /* ignore */ }
       }
       for (const mat of visit.sealMats.values()) {
         try { mat?.dispose(); } catch { /* ignore */ }
@@ -591,10 +628,7 @@ export function createCaveDungeon({
       try { visit.root?.dispose(false, false); } catch { /* ignore */ }
       visit = null;
     }
-    const w = world(), ours = navOurs?.deref(), base = navBase?.deref();
-    if (w && ours && w.navigation === ours && base) w.navigation = base;
-    navOurs = null;
-    navBase = null;
+    releaseCaveNavLayer(world(), 'v03-cave-dungeon');
     navStageApplied = -1;
     clock = 0;
     bumpAt = -Infinity;
@@ -671,7 +705,7 @@ export function createCaveDungeon({
         c.mat.setFloat('uTime', clock);
         c.mat.setFloat('uDim', foundClues.has(c.spec.id) ? 1 : 0);
         c.gem.rotation.y = clock * 1.45 + c.spec.index;
-        c.gem.position.y = 1.05 + Math.sin(clock * 2.4 + c.spec.index) * 0.14;
+        c.gem.position.y = 1.32 + Math.sin(clock * 2.4 + c.spec.index) * 0.12;
         if (player && free && !modalOpen && !w.elenaDomainActive) {
           const d = Math.hypot(player.x - c.spec.x, player.z - c.spec.z);
           if (d <= c.spec.reach && d < closestDist) {

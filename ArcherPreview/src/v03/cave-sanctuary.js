@@ -111,7 +111,12 @@ precision highp float;
 attribute vec3 position;
 uniform mat4 world;uniform mat4 viewProjection;
 varying vec3 vDir;
-void main(){vDir=position;gl_Position=viewProjection*(world*vec4(position,1.));}
+void main(){
+  vDir=position;
+  gl_Position=viewProjection*(world*vec4(position,1.));
+  // Pin procedural sky to far depth (just inside 1.0) so camera.maxZ never clips it!
+  gl_Position.z=gl_Position.w*.999999;
+}
 `;
 
 export const FXLAB_SKY_FS = /* glsl */`
@@ -395,6 +400,10 @@ const ARCH_PLACEMENTS = Object.freeze([
   Object.freeze({ x: 42.6, y: 5.2, z: -36.8, rotY: -1.15, rotX: 0.0, rotZ: 0.0, scale: 1.48 }),
   // 4) Southern Cliff Overlook Cathedral Arch crowning the Boss Sanctuary from across the lake
   Object.freeze({ x: 29.0, y: 4.6, z: -14.8, rotY: 0.0, rotX: 0.0, rotZ: 0.0, scale: 1.72 }),
+  // 5) Chamber 1 Pilgrim Hall entrance arch framing the first vista over the moonlit lake
+  Object.freeze({ x: -18.5, y: 0.05, z: 35.2, rotY: 1.24, rotX: 0.0, rotZ: 0.0, scale: 1.38 }),
+  // 6) Chamber 2 -> Chamber 3 Alchemy Wing bridge gateway arch
+  Object.freeze({ x: -24.0, y: 1.65, z: -7.6, rotY: 1.26, rotX: 0.0, rotZ: 0.0, scale: 1.32 }),
 ]);
 
 // 8 towering Cathedral Great Columns ringing the Boss Sanctuary perimeter (r=15.8 > CAVE_BOSS.r=14)
@@ -529,21 +538,23 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
     root = new TransformNode('v03-cave-sanctuary', scene);
 
     // 1) Procedural FX Lab Starry Milky Way & Full Moon Sky Dome (seen through open ceiling Oculus)
+    // Compact unit-scale BACKSIDE sphere pinned at far Z via FXLAB_SKY_VS so camera.maxZ never clips it!
     skyMat = new ShaderMaterial('v03-cave-oculus-sky-mat', scene, { vertexSource: FXLAB_SKY_VS, fragmentSource: FXLAB_SKY_FS }, {
       attributes: ['position'],
       uniforms: ['world', 'viewProjection', 'uSkyAlpha', ...FXLAB_SKY_UNIFORMS],
       defines: mobile ? ['#define MOBILE_DOMAIN'] : [],
-      needAlphaBlending: false,
+      needAlphaBlending: true,
     });
-    skyMat.backFaceCulling = false;
+    skyMat.backFaceCulling = true;
     skyMat.disableDepthWrite = true;
     skyMat.setFloat('uSkyAlpha', 1);
     sampleFxSkyPalette(0.02, skyScratch, { oculusMoon: true });
     applyFxSkyUniforms([skyMat], skyScratch);
 
-    skyDome = MeshBuilder.CreateSphere('v03-cave-oculus-sky', { diameter: 900, segments: 24, sideOrientation: Mesh.BACKSIDE }, scene);
+    skyDome = MeshBuilder.CreateSphere('v03-cave-oculus-sky', { diameter: 4, segments: 24, sideOrientation: Mesh.BACKSIDE }, scene);
     skyDome.infiniteDistance = true;
     skyDome.alwaysSelectAsActiveMesh = true;
+    skyDome.alphaIndex = -1000000;
     skyDome.material = skyMat;
     skyDome.isPickable = false;
     skyDome.applyFog = false;

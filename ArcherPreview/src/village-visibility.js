@@ -20,17 +20,17 @@ export function isBackdropReplacedTree(world,placement){
   if(world.villageOverview)return false;
   const r=Math.hypot(placement.x,placement.z);
   if(world.mapId==='village'){
-    if(placement.villagePlainsOutskirts)return placement.z>=122;
+    if(placement.villagePlainsOutskirts)return placement.z>=150;
     if(placement.z>39&&Math.abs(placement.x)<28)return false;
     return r>54;
   }
   if(world.mapId==='great-plains'){
     // Always preserve Monster Forest entrance/transition trees and Village boundary trees in full 3D!
     if(placement.villageBoundary||placement.forestBoundary||placement.forestTransition)return false;
-    if(/^forest-/.test(placement.asset??'')||/^forest-/.test(placement.id??''))return false;
+    if(/^forest-/.test(placement.asset??''))return false;
     const deg=Math.atan2(placement.z,placement.x)*(180/Math.PI);
     if(angleDiffDeg(deg,-158.5)<28||angleDiffDeg(deg,-46)<28)return false;
-    return r>104;
+    return r>106;
   }
   return false;
 }

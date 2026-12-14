@@ -44,26 +44,33 @@ void main() {
   // warm cream-lit cloud banks and atmospheric horizon mist band. 0.2 stays exact.
   if (skyNight.z > 0.01) {
     float h = clamp(direction.y, 0.0, 1.0);
-    float cloudDensity = clamp((gray - 0.36) * 2.1, 0.0, 1.0);
-    float cloudLift = clamp((layerB.r - layerA.b) * 1.4 + 0.5, 0.0, 1.0);
-    vec3 zenithDay = mix(vec3(.16, .34, .64), vec3(.22, .29, .44), weatherCloud * .65);
-    vec3 midDay = mix(vec3(.42, .62, .84), vec3(.48, .54, .62), weatherCloud * .55);
+    // Red-minus-blue chroma separates clear blue sky (r-b ~ -0.45) from white/cream clouds (r-b ~ -0.15..+0.08).
+    float cloudChroma = smoothstep(-0.34, -0.04, clouds.r - clouds.b);
+    float cloudDensity = clamp(mix(cloudChroma, 0.86, weatherCloud * 0.45), 0.0, 1.0);
+    float cloudLift = clamp(smoothstep(-0.26, 0.04, layerA.r - layerA.b) * 0.85 + h * 0.22, 0.0, 1.0);
+    vec3 zenithDay = mix(vec3(.16, .40, .74), vec3(.22, .28, .40), weatherCloud * .78);
+    vec3 midDay = mix(vec3(.42, .68, .90), vec3(.44, .50, .58), weatherCloud * .72);
     vec3 skyGrad = mix(horizon, midDay, smoothstep(0.0, .24, h));
     skyGrad = mix(skyGrad, zenithDay, smoothstep(.20, .82, h));
-    vec3 warmTop = mix(vec3(1.0, .96, .89), vec3(.84, .86, .90), weatherCloud * .65);
-    vec3 coolShade = mix(vec3(.56, .66, .82), vec3(.45, .50, .58), weatherCloud * .55);
-    vec3 paintedCloud = mix(coolShade, warmTop, clamp(cloudLift * .85 + h * .25, 0.0, 1.0));
-    float bankMask = smoothstep(.04, .26, h) * smoothstep(.96, .35, h) * cloudDensity;
-    vec3 painterly = mix(skyGrad, paintedCloud, bankMask * mix(.68, .88, weatherCloud));
+    vec3 warmTop = mix(vec3(1.0, .98, .92), vec3(.76, .80, .85), weatherCloud * .78);
+    vec3 coolShade = mix(vec3(.66, .76, .90), vec3(.42, .47, .55), weatherCloud * .75);
+    vec3 paintedCloud = mix(coolShade, warmTop, cloudLift);
+    float bankMask = smoothstep(.04, .24, h) * smoothstep(.98, .32, h) * cloudDensity;
+    vec3 painterly = mix(skyGrad, paintedCloud, bankMask * mix(.82, .92, weatherCloud));
     // Soft luminous mist ribbon right behind the distant mountain skyline (cheap cubic avoids exp()).
     float mistD = max(0.0, 1.0 - abs(h - .04) * 9.0);
     float ridgeMist = mistD * mistD * mistD * (1.0 - weatherCloud * .45);
-    painterly += mix(vec3(.14, .12, .08), vec3(.05, .07, .12), skyNight.x) * ridgeMist;
+    painterly += mix(vec3(.12, .11, .08), vec3(.05, .07, .12), skyNight.x) * ridgeMist;
     color = mix(color, painterly, skyNight.z);
   }
-  // Warm band at the horizon (dawn, sunset).
+  // Warm band at the horizon (dawn, sunset); 0.3 concentrates glow toward the sun/west azimuth.
   float band = 1.0 - smoothstep(0.0, .5, abs(direction.y));
-  color += skyGlow * band * band;
+  float glowBias = 1.0;
+  if (skyNight.z > 0.01) {
+    float sunAz = clamp(dot(normalize(direction.xz + vec2(1e-4)), vec2(-0.78, 0.62)), 0.0, 1.0);
+    glowBias = mix(1.0, 0.48 + 0.52 * sunAz, skyNight.z);
+  }
+  color += skyGlow * band * band * glowBias;
   if (skyNight.x > 0.0) {
     color = mix(color, color * vec3(.42, .50, .82), skyNight.x * .76);
     // Stars on a coarse grid of the same flat projection as the clouds.

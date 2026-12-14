@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {parseHTML} from 'linkedom';
+import {NullEngine,Scene} from '@babylonjs/core';
 import {mapNavigation} from '../src/world.js';
 import {plainsPlacements,villagePlacements} from '../src/fixed-layouts.js';
 import {VILLAGE_PLAINS_OUTSKIRTS_PLACEMENTS} from '../src/village-plains-outskirts.js';
@@ -8,7 +10,15 @@ import {villageToPlains,VILLAGE_PLAINS_BOUNDARY} from '../src/village-plains-bou
 import {NPCS} from '../src/v03/data/chapter1.js';
 import {ASSET_CATALOG} from '../src/asset-catalog.js';
 import {createBasePlacementManifest,validatePlacementDocument} from '../src/placement-document.js';
-import {settlementPlacements,villageGate,plainsGateAssets} from '../src/v03/settlement-scenery.js';
+import {settlementPlacements,villageGate,plainsGateAssets,forestCampAssets,forestGoblinCamp,plainsFords,plainsRuins,villagePolish} from '../src/v03/settlement-scenery.js';
+import {buildMidgroundRingGeometry,createMountainBackdrop} from '../src/mountain-backdrop.js';
+import {isBackdropReplacedTree} from '../src/village-visibility.js';
+import {FOREST_PLACEMENTS,FOREST_ROUTES,FOREST_CLEARINGS,FOREST_RADIUS} from '../src/monster-forest-layout.js';
+import {CHAPTER_CAMPS} from '../src/v03/chapter-wildlife.js';
+import {PLAINS_TREASURE_ANCHORS} from '../src/great-plains-layout-base.js';
+import {VILLAGE_HOMES} from '../src/village-layout-base.js';
+import {sceneryManifestFor} from '../src/village-streamed-environment.js';
+import {createTownTreasure} from '../src/v03/town-treasure.js';
 
 const town=Object.freeze([...villagePlacements(),...VILLAGE_PLAINS_OUTSKIRTS_PLACEMENTS]);
 const plains=plainsPlacements(), town03=settlementPlacements('village',town);
@@ -84,4 +94,94 @@ test('plains versions of the entrance use the corresponding village poses and re
   }
   assert.equal(new Set(villageGate.map(p=>p.asset)).size,2);
   assert.equal(settlementPlacements('witch-cave',plains),plains);
+});
+
+test('0.3 outdoor vista ring keeps north gate >=120m clear, encloses forest trees, and exposes uImageProc',t=>{
+  const villageRing=buildMidgroundRingGeometry('village');
+  let maxNorthZ=-Infinity,minFwdDist=Infinity;
+  for(let i=0;i<villageRing.positions.length;i+=6){
+    const x=villageRing.positions[i],z=villageRing.positions[i+2];
+    if(z>maxNorthZ)maxNorthZ=z;
+    const dx=x,dz=z-79.5,d=Math.hypot(dx,dz),deg=Math.atan2(dz,dx)*(180/Math.PI);
+    if(deg>=30&&deg<=150)minFwdDist=Math.min(minFwdDist,d);
+  }
+  assert.ok(maxNorthZ>=214&&maxNorthZ<=216,`village north opening should reach ~215m (got ${maxNorthZ.toFixed(1)})`);
+  assert.ok(minFwdDist>=120,`village north-gate forward cone must stay >=120m from z=79.5 (got ${minFwdDist.toFixed(1)}m)`);
+
+  const forestRing=buildMidgroundRingGeometry('monster-forest');
+  let minForestR=Infinity;
+  for(let i=0;i<forestRing.positions.length;i+=6)minForestR=Math.min(minForestR,Math.hypot(forestRing.positions[i],forestRing.positions[i+2]));
+  assert.ok(minForestR>=83.9,`monster-forest midground ring baseR must be >=84 (got ${minForestR.toFixed(1)})`);
+  const forest03=settlementPlacements('monster-forest',FOREST_PLACEMENTS);
+  const maxForestTreeR=Math.max(...forest03.filter(p=>p.kind==='tree').map(p=>Math.hypot(p.x,p.z)));
+  assert.ok(maxForestTreeR<=70,`0.3 outer forest trees must clamp to r<=70 (got ${maxForestTreeR.toFixed(2)})`);
+
+  const engine=new NullEngine(),scene=new Scene(engine);
+  t.after(()=>{scene.dispose();engine.dispose();});
+  const sky=createMountainBackdrop(scene,{natural:true});
+  assert.match(sky.material._shaderPath.fragmentSource,/\buImageProc\b/);
+  const mid=sky.metadata.midgroundRing;
+  assert.match(mid.material._shaderPath.fragmentSource,/\buImageProc\b/);
+  assert.match(mid.material._shaderPath.fragmentSource,/vec3\(0\.14,\s*0\.18,\s*0\.13\)/);
+
+  // Lookout oak at z=137.7 stays 3D from village; far plains east rim trees are replaced
+  const w03v={gameplayV03:true,mapId:'village'},w03p={gameplayV03:true,mapId:'great-plains'};
+  assert.equal(isBackdropReplacedTree(w03v,{kind:'tree',x:13.7,z:137.7,villagePlainsOutskirts:true}),false);
+  assert.equal(isBackdropReplacedTree(w03v,{kind:'tree',x:2.2,z:159.0,villagePlainsOutskirts:true}),true);
+  assert.equal(isBackdropReplacedTree(w03p,{kind:'tree',id:'forest-east-84',asset:'tree-01-round-oak',x:112,z:-28}),true);
+  assert.equal(isBackdropReplacedTree(w03p,{kind:'tree',id:'forest-north-6',asset:'forest-01-sickly-oak',x:114,z:-77}),false);
+});
+
+test('0.3 great-plains opens shallow river fords, adds SE stone ruins, and restores exploration chests',()=>{
+  const nav03=navigation(plains03,true);
+  const nav02=mapNavigation({village:true,plains:true,gameplayV03:false,placements:plains});
+  assert.equal(nav02.segmentClear({x:72,z:11.5},{x:83,z:17.5},.35),false,'0.2 keeps full stream collision');
+  assert.equal(nav03.segmentClear({x:72,z:11.5},{x:83,z:17.5},.35),true,'0.3 mid-east ford allows wading');
+  assert.equal(nav03.segmentClear({x:75,z:-1.5},{x:88,z:-1.5},.35),true,'0.3 central-east ford allows wading');
+  assert.ok(plainsFords.every(p=>plains03.includes(p)));
+  assert.ok(plainsRuins.every(p=>plains03.includes(p)));
+  assert.ok(nav03.free({x:13.2,z:-73.5},.5,106),'SE ruins interior is walkable');
+  assert.equal(nav03.free({x:13.8,z:-75.6},.35,106),false,'SE ruin altar has solid collision');
+
+  const {document}=parseHTML('<main></main>');
+  let loadedRows=[];
+  const world={mapId:'great-plains',plains:true,v03:{playing:true},scene:{isDisposed:false},navigation:nav03};
+  const props={stats:{modelFailures:0},release(){},dispose(){},animate(){},load(rows){loadedRows=rows;return Promise.resolve(true);},update(){},isReady:()=>true};
+  const treasure=createTownTreasure({root:document.querySelector('main'),world,props,economy:{state:{opened:[],drops:[]}},player:()=>({x:-30,z:-23}),canInteract:()=>true,sound(){}});
+  try{
+    treasure.tick(.1);
+    const ids=new Set(loadedRows.map(r=>r.id));
+    for(const anchor of PLAINS_TREASURE_ANCHORS)assert.ok(ids.has(anchor.id),`missing 0.3 plains exploration chest ${anchor.id}`);
+  }finally{treasure.dispose();}
+});
+
+test('0.3 monster-forest realizes the goblin camp and village frames the sealed south gate without blocking routes or saves',()=>{
+  const forest03=settlementPlacements('monster-forest',FOREST_PLACEMENTS);
+  assert.ok(forestGoblinCamp.every(p=>forest03.includes(p)));
+  const forestManifest=JSON.parse(readFileSync(new URL('../public/assets/monster-forest.json',import.meta.url),'utf8'));
+  const merged=sceneryManifestFor({gameplayV03:true,forest:true,mapId:'monster-forest'},forestManifest);
+  for(const id of Object.keys(forestCampAssets))assert.ok(merged.assets[id],'merged forest manifest provides '+id);
+  for(const p of forest03)assert.ok(merged.assets[p.asset],'forest placement asset missing: '+p.asset);
+  const fNav=mapNavigation({village:true,forest:true,gameplayV03:true,placements:forest03});
+  for(const route of FOREST_ROUTES)for(let i=0;i<route.samples.length;i++){
+    const [x,z]=route.samples[i];assert.ok(fNav.free({x,z},.7,FOREST_RADIUS),'forest route blocked at '+x+','+z);
+    if(i){const [px,pz]=route.samples[i-1];assert.ok(fNav.segmentClear({x:px,z:pz},{x,z},.7));}
+  }
+  for(const c of FOREST_CLEARINGS)assert.ok(fNav.free(c,.7,FOREST_RADIUS));
+  for(const g of CHAPTER_CAMPS['monster-forest'])assert.ok(fNav.free(g,.7,FOREST_RADIUS),'goblin blocked '+g.id);
+
+  assert.ok(villagePolish.every(p=>town03.includes(p)));
+  const vNav=navigation(town03,false);
+  assert.ok(vNav.segmentClear({x:0,z:-4},{x:0,z:-39},.7),'south road remains clear up to sealed gate');
+  assert.ok(vNav.segmentClear({x:4,z:0},{x:35,z:0},.7),'east road stays clear');
+  assert.ok(vNav.segmentClear({x:-4,z:0},{x:-35,z:0},.7),'west road stays clear');
+  for(const npc of NPCS.filter(n=>n.map==='village'))assert.ok(vNav.free(npc,.55,90),'village NPC blocked: '+npc.id);
+  for(const home of VILLAGE_HOMES){
+    const front=home.colliderFootprint[1]*home.scale*.5+.7;
+    assert.ok(vNav.free({x:home.x+Math.sin(home.yaw)*front,z:home.z+Math.cos(home.yaw)*front},.32,48),'door blocked '+home.id);
+  }
+  const vEntry=JSON.parse(readFileSync(new URL('../src/authored-map-index.json',import.meta.url),'utf8')).maps.village;
+  const vDoc=JSON.parse(readFileSync(new URL('../public/'+vEntry.path,import.meta.url),'utf8'));
+  const vBase=createBasePlacementManifest('village',{catalog:ASSET_CATALOG,placements:town03});
+  assert.equal(vBase.baseRevision,vDoc.baseRevision,'village.r23.json stays compatible');
 });

@@ -16,9 +16,10 @@ export const CHAPTER_CAMPS = Object.freeze({
   ]),
   'witch-cave': Object.freeze([
     ...camp('drowned-road',-15,34,[['zombie',0,0]]),
-    ...camp('black-wolf',-29,18,[['corrupted-wolf',0,0]]),
     ...camp('black-bear',17,26,[['corrupted-bear',0,0]]),
     ...camp('ghoul-patrol',31,10,[['ghoul-warrior',0,0]]),
+    ...camp('bridge-sentry',-11,-11,[['zombie',0,0]]),
+    ...camp('black-wolf',-29,18,[['corrupted-wolf',0,0]]),
   ]),
 });
 // Longer than a boss preparation's own timeout (45 s, boss-preparation.js).
