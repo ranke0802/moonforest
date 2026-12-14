@@ -202,9 +202,9 @@ export function buildMidgroundRingGeometry(mode = 'village') {
 }
 
 function createPaintedHorizonBackdrop(scene) {
-  // Infinite-distance Alpine peak cylinder: lowered natural elevation (~13.5 deg above horizon)
-  // so generous sky remains visible above roofs & treetops and camera.maxZ never clips it.
-  const segments = 64, radius = 140, yBottom = -16, yTop = 34, repeatU = 2;
+  // Infinite-distance Alpine peak cylinder: physically realistic distant elevation (~6.1 deg above
+  // horizon, repeatU=3) so mountains frame village roofs & treetops gracefully with wide open sky above.
+  const segments = 64, radius = 140, yBottom = -11, yTop = 15.0, repeatU = 3;
   const positions = [], uvs = [], indices = [];
   for (let i = 0; i <= segments; i++) {
     const t = i / segments;

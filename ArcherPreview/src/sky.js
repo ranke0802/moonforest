@@ -73,16 +73,23 @@ void main() {
   color += skyGlow * band * band * glowBias;
   if (skyNight.x > 0.0) {
     color = mix(color, color * vec3(.42, .50, .82), skyNight.x * .76);
-    // Stars on a coarse grid of the same flat projection as the clouds.
+    // Pinpoint circular twinkling stars inside each sky cell (never solid white grid squares).
 #ifdef GL_FRAGMENT_PRECISION_HIGH
-    highp vec2 cell = floor(direction.xz / (max(direction.y, 0.0) + .6) * 70.0);
+    highp vec2 starUv = direction.xz / (max(direction.y, 0.0) + .55) * 95.0;
+    highp vec2 cell = floor(starUv);
+    highp vec2 starF = fract(starUv) - 0.5;
     highp float seed = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+    highp vec2 starOff = (vec2(fract(seed * 31.7), fract(seed * 73.1)) - 0.5) * 0.52;
 #else
-    vec2 cell = floor(direction.xz / (max(direction.y, 0.0) + .6) * 40.0);
+    vec2 starUv = direction.xz / (max(direction.y, 0.0) + .55) * 60.0;
+    vec2 cell = floor(starUv);
+    vec2 starF = fract(starUv) - 0.5;
     float seed = fract(sin(dot(cell, vec2(1.29898, 7.8233))) * 437.585);
+    vec2 starOff = (vec2(fract(seed * 17.3), fract(seed * 37.9)) - 0.5) * 0.52;
 #endif
-    float star = step(.994, seed) * smoothstep(.06, .32, direction.y) * (1.0 - weatherCloud);
-    color += vec3(star) * skyNight.x * (.65 + .35 * sin(skyNight.y + seed * 40.0));
+    float starDot = 1.0 - smoothstep(0.02, 0.14, length(starF - starOff));
+    float star = step(.982, seed) * starDot * smoothstep(.06, .32, direction.y) * (1.0 - weatherCloud);
+    color += vec3(0.96, 0.98, 1.0) * star * skyNight.x * (.65 + .35 * sin(skyNight.y + seed * 40.0));
     float moon = dot(direction, moonDirection);
     color += vec3(.98, .95, .84) * smoothstep(.9982, .9990, moon) * skyNight.x * (1.0 - weatherCloud * .8);
     color += vec3(.30, .36, .52) * smoothstep(.93, 1.0, moon) * skyNight.x * .5;

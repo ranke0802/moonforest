@@ -47,10 +47,26 @@ float caveCliff = 1.0-smoothstep(.42,.86,abs(normalW.y));
 if(caveCliff>.001){
  vec3 caveRock = caveRockAlbedo(vPositionW,normalW);
  if(caveCutawayActive<.5){
-  // 0.3 carved-stone micro-relief so terrain walls match the visual grit of 3D cave arches & columns.
-  float rockGrain = sin(vPositionW.y*1.45+sin(vPositionW.x*.34)*1.3)*cos(vPositionW.x*.38-vPositionW.z*.36);
-  float rockCrest = sin(vPositionW.x*.82+vPositionW.z*.74+vPositionW.y*.65)*.5+.5;
-  caveRock *= mix(.76,1.16,clamp(.5+rockGrain*.36+(rockCrest-.5)*.30,0.,1.));
+  // 0.3 triplanar rock grit + chiseled sedimentary ledges & sharp fracture crevices (0 extra textures):
+  // eliminates smooth clay-like terrain walls so canyon faces match sculpted 3D cave arches.
+  float rockTex = .5;
+  #ifdef MOONFOREST_GROUND_DETAIL
+  vec2 sideW = abs(normalW.xz);
+  sideW /= max(sideW.x + sideW.y, 1e-4);
+  vec2 triA = texture2D(villageSurfaceSampler, vPositionW.xy * .22).rg * sideW.y
+            + texture2D(villageSurfaceSampler, vPositionW.zy * .22).rg * sideW.x;
+  vec2 triB = texture2D(villageSurfaceSampler, vPositionW.xy * .58 + vec2(.37,.19)).rg * sideW.y
+            + texture2D(villageSurfaceSampler, vPositionW.zy * .58 + vec2(.13,.51)).rg * sideW.x;
+  rockTex = clamp(.5 + (triA.g * .62 + triB.r * .38 - .5) * 2.1, 0., 1.);
+  #else
+  rockTex = clamp(.5 + .28 * sin(vPositionW.y*1.45+sin(vPositionW.x*.34)*1.3)*cos(vPositionW.x*.38-vPositionW.z*.36) + .22 * sin(vPositionW.x*.82+vPositionW.z*.74+vPositionW.y*.65), 0., 1.);
+  #endif
+  float ledgeWave = fract(vPositionW.y * .48 + (rockTex - .5) * .95 + sin(vPositionW.x * .21 - vPositionW.z * .19) * .35);
+  float ledge = smoothstep(.08, .26, ledgeWave) * (1. - smoothstep(.84, .98, ledgeWave) * .38);
+  float ridgeA = abs(sin(vPositionW.x * .68 - vPositionW.z * .64 + rockTex * 2.9));
+  float ridgeB = abs(sin(vPositionW.y * 1.12 + vPositionW.x * .28 + rockTex * 2.3));
+  float crack = smoothstep(.08, .48, min(ridgeA, ridgeB * 1.15));
+  caveRock *= (.56 + .76 * rockTex) * mix(.68, 1.16, ledge) * mix(.52, 1.06, crack);
  }
  float caveRockShadow = 1.;
  if(numLights>0.)caveRockShadow=clamp(1.-numLights*(1.-aggShadow),0.,1.);
@@ -87,10 +103,12 @@ if(caveMoodActive>.5&&caveRockTone>.5){
  if(numLights>0.)caveToneShadow=clamp(1.-numLights*(1.-aggShadow),0.,1.);
  vec3 caveBroad=caveRockAlbedo(vPositionW,caveToneNormal)*mix(.76,1.,caveToneShadow);
  if(caveCutawayActive<.5){
-  // 0.3: preserve carved KTX2 stone relief while capping bright chalky limestone highlights
-  // so 3D arches, columns & boulders match terrain walls cleanly instead of glowing white.
-  vec3 caveDetail=clamp(finalDiffuse,caveBroad*.62,caveBroad*1.22);
-  finalDiffuse=mix(caveBroad,caveDetail,caveRockPaintedWeight*1.4);
+  // 0.3: preserve 100% of KTX2 carved rock relief via luminance ratio while locking stone hue
+  // identically to caveBroad so 3D arches & columns never show pink/purple cast against canyon walls.
+  float bLum=max(dot(caveBroad,vec3(.299,.587,.114)),.02);
+  float pLum=dot(finalDiffuse,vec3(.299,.587,.114));
+  float relief=clamp(pLum/bLum,.48,1.38);
+  finalDiffuse=caveBroad*mix(1.0,relief,.76);
  }else{
   finalDiffuse=mix(caveBroad,caveRockPaintedDetail(caveBroad,finalDiffuse),caveRockPaintedWeight);
  }
