@@ -47,26 +47,23 @@ float caveCliff = 1.0-smoothstep(.42,.86,abs(normalW.y));
 if(caveCliff>.001){
  vec3 caveRock = caveRockAlbedo(vPositionW,normalW);
  if(caveCutawayActive<.5){
-  // 0.3 triplanar rock grit + chiseled sedimentary ledges & sharp fracture crevices (0 extra textures):
-  // eliminates smooth clay-like terrain walls so canyon faces match sculpted 3D cave arches.
+  // 0.3 natural multi-scale triplanar rock grain (0 extra textures, 0 procedural grid lines):
+  // samples the stone/pebble channel (.g) across rotated scales so canyon walls match 3D cave arches.
   float rockTex = .5;
   #ifdef MOONFOREST_GROUND_DETAIL
   vec2 sideW = abs(normalW.xz);
+  sideW *= sideW;
   sideW /= max(sideW.x + sideW.y, 1e-4);
-  vec2 triA = texture2D(villageSurfaceSampler, vPositionW.xy * .22).rg * sideW.y
-            + texture2D(villageSurfaceSampler, vPositionW.zy * .22).rg * sideW.x;
-  vec2 triB = texture2D(villageSurfaceSampler, vPositionW.xy * .58 + vec2(.37,.19)).rg * sideW.y
-            + texture2D(villageSurfaceSampler, vPositionW.zy * .58 + vec2(.13,.51)).rg * sideW.x;
-  rockTex = clamp(.5 + (triA.g * .62 + triB.r * .38 - .5) * 2.1, 0., 1.);
+  mat2 caveRot = mat2(.84, .54, -.54, .84);
+  float triA = texture2D(villageSurfaceSampler, vPositionW.xy * vec2(.08, .13)).g * sideW.y
+             + texture2D(villageSurfaceSampler, vPositionW.zy * vec2(.08, .13) + vec2(.41, .23)).g * sideW.x;
+  float triB = texture2D(villageSurfaceSampler, caveRot * vPositionW.xy * .28 + vec2(.37, .19)).g * sideW.y
+             + texture2D(villageSurfaceSampler, caveRot * vPositionW.zy * .28 + vec2(.13, .51)).g * sideW.x;
+  rockTex = clamp(.5 + (triA - .5) * 2.0 + (triB - .5) * 1.4, 0., 1.);
   #else
-  rockTex = clamp(.5 + .28 * sin(vPositionW.y*1.45+sin(vPositionW.x*.34)*1.3)*cos(vPositionW.x*.38-vPositionW.z*.36) + .22 * sin(vPositionW.x*.82+vPositionW.z*.74+vPositionW.y*.65), 0., 1.);
+  rockTex = clamp(.5 + .10 * sin(vPositionW.y * .45 + vPositionW.x * .12) * cos(vPositionW.z * .14), 0., 1.);
   #endif
-  float ledgeWave = fract(vPositionW.y * .48 + (rockTex - .5) * .95 + sin(vPositionW.x * .21 - vPositionW.z * .19) * .35);
-  float ledge = smoothstep(.08, .26, ledgeWave) * (1. - smoothstep(.84, .98, ledgeWave) * .38);
-  float ridgeA = abs(sin(vPositionW.x * .68 - vPositionW.z * .64 + rockTex * 2.9));
-  float ridgeB = abs(sin(vPositionW.y * 1.12 + vPositionW.x * .28 + rockTex * 2.3));
-  float crack = smoothstep(.08, .48, min(ridgeA, ridgeB * 1.15));
-  caveRock *= (.56 + .76 * rockTex) * mix(.68, 1.16, ledge) * mix(.52, 1.06, crack);
+  caveRock *= mix(.74, 1.24, rockTex);
  }
  float caveRockShadow = 1.;
  if(numLights>0.)caveRockShadow=clamp(1.-numLights*(1.-aggShadow),0.,1.);

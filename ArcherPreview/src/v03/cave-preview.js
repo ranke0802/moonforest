@@ -65,35 +65,36 @@ function buildSwitchHref(href,nextPreview){
    });
    banner.append(toCave);
    }else{
-   const unlockBtn=doc.createElement('button');
-   unlockBtn.type='button';unlockBtn.textContent='봉인 전체 열기';unlockBtn.style.cssText=btnStyle;
-   unlockBtn.addEventListener('click',()=>{
-    dungeonUnlocked=!dungeonUnlocked;
-    unlockBtn.textContent=dungeonUnlocked?'봉인 복구':'봉인 전체 열기';
-   });
-   banner.append(unlockBtn);
    const toLake=doc.createElement('button');
-   toLake.type='button';toLake.textContent='호수 점프섬';toLake.style.cssText=btnStyle;
+   toLake.type='button';toLake.textContent='호수 북안 (파일럿)';toLake.style.cssText=btnStyle;
    toLake.addEventListener('click',()=>{
     if(disposed)return;
-    const px=-14.2,pz=23.0,lx=-22.0,lz=8.8;
-    api.resetStage?.({x:px,z:pz,yaw:Math.atan2(lx-px,lz-pz)});
-    placeCameraBehind(px,pz,lx,lz);
-    if(api.world?.camera){api.world.camera.beta=1.18;api.world.camera.radius=9.8;}
-   });
-   banner.append(toLake);
-   const toAbyss=doc.createElement('button');
-   toAbyss.type='button';toAbyss.textContent='심연 공중다리';toAbyss.style.cssText=btnStyle;
-   toAbyss.addEventListener('click',()=>{
-    if(disposed)return;
-    dungeonUnlocked=true;
-    unlockBtn.textContent='봉인 복구';
-    const px=-24.8,pz=-16.0,lx=20.2,lz=-21.0;
+    const px=-16.6,pz=21.8,lx=-22.5,lz=10.1;
     api.resetStage?.({x:px,z:pz,yaw:Math.atan2(lx-px,lz-pz)});
     placeCameraBehind(px,pz,lx,lz);
     if(api.world?.camera){api.world.camera.beta=1.16;api.world.camera.radius=9.8;}
    });
-   banner.append(toAbyss);
+   banner.append(toLake);
+   const toBridge=doc.createElement('button');
+   toBridge.type='button';toBridge.textContent='중앙다리 (폭포뷰)';toBridge.style.cssText=btnStyle;
+   toBridge.addEventListener('click',()=>{
+    if(disposed)return;
+    const px=-12.6,pz=-10.5,lx=-20.0,lz=5.1;
+    api.resetStage?.({x:px,z:pz,yaw:Math.atan2(lx-px,lz-pz)});
+    placeCameraBehind(px,pz,lx,lz);
+    if(api.world?.camera){api.world.camera.beta=1.16;api.world.camera.radius=9.8;}
+   });
+   banner.append(toBridge);
+   const toCathedral=doc.createElement('button');
+   toCathedral.type='button';toCathedral.textContent='보스 대성당';toCathedral.style.cssText=btnStyle;
+   toCathedral.addEventListener('click',()=>{
+    if(disposed)return;
+    const px=CAVE_BOSS.x,pz=CAVE_BOSS.z+10.5,lx=CAVE_BOSS.x,lz=CAVE_BOSS.z-9.5;
+    api.resetStage?.({x:px,z:pz,yaw:Math.atan2(lx-px,lz-pz)});
+    placeCameraBehind(px,pz,lx,lz);
+    if(api.world?.camera){api.world.camera.beta=1.14;api.world.camera.radius=10.5;}
+   });
+   banner.append(toCathedral);
    const toBoss=doc.createElement('button');
    toBoss.type='button';toBoss.textContent='2P 영역전개로';toBoss.style.cssText=btnStyle;
    toBoss.addEventListener('click',()=>{

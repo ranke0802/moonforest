@@ -1,31 +1,27 @@
-// MoonForest 0.3 — Witch Cave Vertical Stone Platform & Shortcut Jump Dungeon
+// MoonForest 0.3 — Witch Cave Natural Rock Island Pilot (Central Mirror Lake)
 // 0.3-only module: zero impact on 0.2 witch-cave layout, collision, navigation, or monster AI.
 //
-// Builds 5 handcrafted vertical exploration & shortcut courses across the Sunken Moonlit Cathedral:
-//   Course 1 (Entry Pilgrim Overlook Balcony): instant 3-step jump stairs + 2F overlook above Corridor 1
-//   Course 2 (North Prayer Hall Tiered Altar): elevates Clue #1 onto a 2-tier ancient stone dais
-//   Course 3 (Central Mirror Lake Oculus Relic Isle + Falls Shortcut): stepping-stone pillars across
-//             the open starry lake to the Moonlit Oculus Isle (bonus blessing shrine) + Stage-1 rising
-//             shortcut bridge past the waterfall directly to the Central Bridge
-//   Course 4 (East Flooded Plaza Twin-Route Chalice Dais): 2-route stepped terrace elevating Clue #2
-//   Course 5 (South Abyss Lake Sky Bridge): 10-pillar ascending stone bridge from Alchemy Workshop
-//             to a mid-lake Cathedral overlook (Stage 2) and final Stage-3 rising skyway to Boss Cathedral
+// Replaces the previous procedural octagonal stone prisms & blue jump runes with 100% real
+// sculpted KTX2 3D assets already resident in witch-cave.json (0 extra downloads, 0 extra textures):
+//   - Walkable natural rock plateaus: `cave-02-rock-ledge` (flat sculpted top within +/-2cm)
+//   - Submerged sea-stack pillar roots: `cave-03-great-column` (sunk >=0.5m below lakebed, zero floating)
+//   - Natural waterline shoal outcrops: `rock-01-mossy-boulder` & `rock-02-jagged-outcrop` (700 tris)
+//   - Minimal natural wayfinding & Oculus Shrine: `cave-14-hidden-pressure-stone` & `cave-13-votive-lantern`
 //
-// Performance budget (mobile 60 FPS / low heat):
-//   - 0 downloads, 0 textures, discard-free mediump shaders matching 0.3 cave stone palette & 26..118m fog
-//   - At most 3 merged stone-architecture meshes (stage 0 / 1 / 3) + 1 merged lunar jump-rune mesh
-//   - Zero per-frame heap allocations during update/collision queries.
-import {
-  Color3,
-  Constants,
-  Mesh,
-  ShaderMaterial,
-  TransformNode,
-  Vector3,
-  VertexData,
-} from '@babylonjs/core';
+// Pilot Route (Exploration & Scenic Focus — broad 3.8..5.6m rock ledges, effortless 0.85..1.25m hops):
+//   North Shore (-16.6, 21.8) -> 7 sculpted natural rock islands across the Moonlit Mirror Lake
+//   -> Oculus Sanctuary Isle (-22.5, 10.1) -> leap directly UNDER the half-submerged Cathedral Arch
+//   -> Waterfall Vista Ledge -> Central Bridge Bank (-12.6, -10.5).
+import { TransformNode } from '@babylonjs/core';
 import { CAVE_POOLS } from '../witch-cave-layout.js';
-import { caveClearance, witchCaveHeight } from '../witch-cave-terrain.js';
+import { caveClearance } from '../witch-cave-terrain.js';
+import { instantiateStaticMap } from '../static-map-instances.js';
+import { initializeVillageMeshopt } from '../village-meshopt.js';
+import { initializeVillageKtx2 } from '../village-ktx2.js';
+import { applyVillageToon } from '../village-toon.js';
+import { createBossPreparation } from '../boss-preparation.js';
+import { prepareModelShaders } from '../boss-shader-warmup.js';
+import { loadOwnedModel } from './owned-model.js';
 import { syncCaveNavLayer, releaseCaveNavLayer } from './cave-nav-layers.js';
 
 // Shared token placed in JumpSurfaces' `over` Set so ONLY the jumping/platform-walking
@@ -34,380 +30,173 @@ export const CAVE_PLATFORM_CORRIDOR = Symbol('v03-cave-platform-corridor');
 
 export const CAVE_OCULUS_SHRINE = Object.freeze({
   id: 'oculus-blessing-shrine',
-  x: -22.0,
-  z: 8.8,
-  topY: 2.46,
+  x: -22.5,
+  z: 10.1,
+  topY: 2.02,
   reach: 2.8,
   goldReward: 250,
 });
 
-// All platform specs are A*- and jump-physics-verified:
-//   - Every mandatory step rise <= 0.85m (Warrior 1st jump APEX = 1.10m)
-//   - Every edge-to-edge gap <= 1.85m (1st jump covers ~2.8-3.5m; 2nd jump skips pillars cleanly)
-//   - Every lake pillar sits >= 7m clear of central cavern-82 great-column & existing props
-//   - Every pillar shaft descends deep below terrain/lakebed (never floating)
+// Measured flat top heights from decoded witch-cave.json GLTF meshes (in normalized asset height units):
+//   cave-02-rock-ledge: flat top plateau across ~7.0x5.4m lies at 2.80m (full bounds height 3.00m)
+//   cave-03-great-column: flat top crown lies at 11.75m (full bounds height 12.00m)
+const LEDGE_TOP_AT_UNIT_SCALE = 2.80;
+const COLUMN_TOP_AT_UNIT_SCALE = 11.75;
+const FALLBACK_DELAY_SECONDS = 1.25;
+
+// 7 broad sculpted natural rock islands forming the Central Mirror Lake pilot course.
+// All specs are verified against witch-cave terrain/pools/columns/arch/waterfall:
+//   - Broad natural plateaus: width 4.0..5.6m, depth 3.4..4.6m
+//   - Gentle scenic water gaps: 0.82..1.24m (effortless single-jump, zero touch-control stress)
+//   - Gentle step rise: +0.16..+0.28m (Warrior 1st jump apex = 1.10m)
+//   - Deeply rooted submerged trunks: column base plunges >= 0.55m below lakebed (zero floating)
+//   - All open naturally from arrival (no artificial pop-up-from-water gimmick).
 export const CAVE_PLATFORM_SPECS = Object.freeze([
-  // --- Course 1: Entry Pilgrim Overlook Balcony (visible immediately upon entering Witch Cave) ---
-  Object.freeze({ id: 'v03-plat-c1-step1', course: 1, minStage: 0, overWater: false, x: -35.2, z: 40.2, width: 2.5, depth: 2.3, yaw: -0.24, topY: 0.92, rune: 1.0 }),
-  Object.freeze({ id: 'v03-plat-c1-step2', course: 1, minStage: 0, overWater: false, x: -31.7, z: 39.4, width: 2.5, depth: 2.3, yaw: -0.24, topY: 1.56, rune: 1.0 }),
-  Object.freeze({ id: 'v03-plat-c1-overlook', course: 1, minStage: 0, overWater: false, x: -27.8, z: 38.4, width: 3.4, depth: 2.8, yaw: -0.25, topY: 2.12, rune: 0.75, grand: true }),
-  Object.freeze({ id: 'v03-plat-c1-bridge', course: 1, minStage: 0, overWater: false, x: -23.5, z: 37.3, width: 2.9, depth: 2.6, yaw: -0.28, topY: 1.98, rune: 0.85 }),
-  Object.freeze({ id: 'v03-plat-c1-drop', course: 1, minStage: 0, overWater: false, x: -19.4, z: 35.8, width: 2.8, depth: 2.6, yaw: -0.36, topY: 1.52, rune: 0.75 }),
-
-  // --- Course 2: North Prayer Hall Tiered Altar (Clue #1 at 7.0, 29.8) ---
-  Object.freeze({ id: 'v03-plat-c2-step', course: 2, minStage: 0, overWater: false, x: 3.9, z: 28.5, width: 2.5, depth: 2.5, yaw: 0.40, topY: 2.12, rune: 0.95 }),
-  Object.freeze({ id: 'v03-plat-c2-altar', course: 2, minStage: 0, overWater: false, x: 7.0, z: 29.8, width: 3.6, depth: 3.6, yaw: 0.25, topY: 2.62, rune: 0.55, grand: true }),
-
-  // --- Course 3: Central Mirror Lake Oculus Relic Isle (stage 0) + Waterfall Shortcut (stage 1) ---
-  Object.freeze({ id: 'v03-plat-c3-north-dock', course: 3, minStage: 0, overWater: true, x: -15.4, z: 21.6, width: 2.9, depth: 2.9, yaw: -0.58, topY: 1.72, rune: 1.0 }),
-  Object.freeze({ id: 'v03-plat-c3-lake1', course: 3, minStage: 0, overWater: true, x: -18.2, z: 18.0, width: 2.8, depth: 2.8, yaw: -0.62, topY: 1.96, rune: 1.0 }),
-  Object.freeze({ id: 'v03-plat-c3-lake2', course: 3, minStage: 0, overWater: true, x: -20.6, z: 14.2, width: 2.8, depth: 2.8, yaw: -0.50, topY: 2.20, rune: 1.0 }),
-  Object.freeze({ id: 'v03-plat-c3-oculus-isle', course: 3, minStage: 0, overWater: true, x: -22.0, z: 8.8, width: 5.4, depth: 5.4, yaw: -0.22, topY: 2.46, rune: 0.9, grand: true }),
-  Object.freeze({ id: 'v03-plat-c3-falls1', course: 3, minStage: 1, overWater: true, x: -20.2, z: 3.4, width: 2.8, depth: 2.8, yaw: 0.36, topY: 2.66, rune: 1.0 }),
-  Object.freeze({ id: 'v03-plat-c3-falls2', course: 3, minStage: 1, overWater: true, x: -17.8, z: -0.4, width: 2.8, depth: 2.8, yaw: 0.56, topY: 2.86, rune: 1.0 }),
-  Object.freeze({ id: 'v03-plat-c3-south1', course: 3, minStage: 1, overWater: true, x: -15.3, z: -4.2, width: 2.8, depth: 2.8, yaw: 0.58, topY: 3.04, rune: 1.0 }),
-  Object.freeze({ id: 'v03-plat-c3-south-dock', course: 3, minStage: 1, overWater: true, x: -12.7, z: -8.0, width: 3.2, depth: 3.0, yaw: 0.60, topY: 3.16, rune: 0.9 }),
-
-  // --- Course 4: East Flooded Plaza Twin-Route Chalice Terrace (Clue #2 at 35.5, 11.2) ---
-  Object.freeze({ id: 'v03-plat-c4-step-nw', course: 4, minStage: 0, overWater: false, x: 31.7, z: 12.2, width: 2.8, depth: 2.6, yaw: -0.25, topY: 3.96, rune: 0.95 }),
-  Object.freeze({ id: 'v03-plat-c4-step-sw', course: 4, minStage: 0, overWater: false, x: 33.2, z: 7.6, width: 2.6, depth: 2.5, yaw: 0.60, topY: 3.98, rune: 0.95 }),
-  Object.freeze({ id: 'v03-plat-c4-altar', course: 4, minStage: 0, overWater: false, x: 35.5, z: 11.2, width: 4.2, depth: 4.2, yaw: 0.15, topY: 4.68, rune: 0.6, grand: true }),
-
-  // --- Course 5: South Abyss Lake Sky Bridge (west overlook stage 0 -> Boss Cathedral skyway stage 3) ---
-  Object.freeze({ id: 'v03-plat-c5-west-dock', course: 5, minStage: 0, overWater: true, x: -22.2, z: -16.4, width: 3.0, depth: 3.0, yaw: -0.14, topY: 3.74, rune: 0.95 }),
-  Object.freeze({ id: 'v03-plat-c5-abyss1', course: 5, minStage: 0, overWater: true, x: -17.9, z: -16.9, width: 2.9, depth: 2.9, yaw: -0.08, topY: 4.04, rune: 1.0 }),
-  Object.freeze({ id: 'v03-plat-c5-abyss2', course: 5, minStage: 0, overWater: true, x: -13.5, z: -17.0, width: 2.9, depth: 2.9, yaw: 0.02, topY: 4.34, rune: 1.0 }),
-  Object.freeze({ id: 'v03-plat-c5-abyss3', course: 5, minStage: 0, overWater: true, x: -9.3, z: -16.8, width: 3.0, depth: 3.0, yaw: 0.04, topY: 4.66, rune: 1.0 }),
-  Object.freeze({ id: 'v03-plat-c5-abyss-rest', course: 5, minStage: 0, overWater: true, x: -4.0, z: -16.8, width: 4.0, depth: 4.0, yaw: 0.0, topY: 5.00, rune: 0.85, grand: true }),
-  Object.freeze({ id: 'v03-plat-c5-sanctum1', course: 5, minStage: 3, overWater: true, x: 1.3, z: -17.0, width: 3.0, depth: 3.0, yaw: -0.05, topY: 5.30, rune: 1.0 }),
-  Object.freeze({ id: 'v03-plat-c5-sanctum2', course: 5, minStage: 3, overWater: true, x: 6.0, z: -17.4, width: 3.0, depth: 3.0, yaw: -0.09, topY: 5.56, rune: 1.0 }),
-  Object.freeze({ id: 'v03-plat-c5-sanctum3', course: 5, minStage: 3, overWater: true, x: 10.7, z: -18.0, width: 3.0, depth: 3.0, yaw: -0.15, topY: 5.80, rune: 1.0 }),
-  Object.freeze({ id: 'v03-plat-c5-sanctum4', course: 5, minStage: 3, overWater: true, x: 15.5, z: -19.2, width: 3.2, depth: 3.2, yaw: -0.28, topY: 6.02, rune: 1.0 }),
-  Object.freeze({ id: 'v03-plat-c5-sanctum-dock', course: 5, minStage: 3, overWater: true, x: 20.2, z: -21.0, width: 3.4, depth: 3.2, yaw: -0.38, topY: 6.08, rune: 0.9 }),
+  Object.freeze({
+    id: 'v03-lake-north-shelf',
+    course: 'mirror-lake',
+    minStage: 0,
+    overWater: true,
+    x: -18.0,
+    z: 19.3,
+    width: 4.1,
+    depth: 3.4,
+    yaw: -0.40,
+    topY: 1.46,
+    ledgeScale: 0.54,
+    colScale: 0.45,
+    colYaw: 0.30,
+  }),
+  Object.freeze({
+    id: 'v03-lake-moon-ledge',
+    course: 'mirror-lake',
+    minStage: 0,
+    overWater: true,
+    x: -20.6,
+    z: 15.2,
+    width: 4.2,
+    depth: 3.5,
+    yaw: -0.52,
+    topY: 1.74,
+    ledgeScale: 0.56,
+    colScale: 0.48,
+    colYaw: 1.70,
+    shoal: Object.freeze({ asset: 'rock-01-mossy-boulder', ox: -2.4, oz: 0.5, y: -1.15, scale: 0.85, yaw: 0.9 }),
+  }),
+  Object.freeze({
+    id: 'v03-lake-oculus-isle',
+    course: 'mirror-lake',
+    minStage: 0,
+    overWater: true,
+    x: -22.5,
+    z: 10.1,
+    width: 5.6,
+    depth: 4.6,
+    yaw: -0.18,
+    topY: 2.02,
+    ledgeScale: 0.74,
+    colScale: 0.56,
+    colYaw: 2.90,
+    grand: true,
+    shoal: Object.freeze({ asset: 'rock-02-jagged-outcrop', ox: -3.2, oz: -1.4, y: -3.15, scale: 0.92, yaw: 2.1 }),
+  }),
+  Object.freeze({
+    id: 'v03-lake-arch-ledge',
+    course: 'mirror-lake',
+    minStage: 0,
+    overWater: true,
+    x: -20.0,
+    z: 5.1,
+    width: 4.3,
+    depth: 3.6,
+    yaw: 0.52,
+    topY: 2.26,
+    ledgeScale: 0.56,
+    colScale: 0.52,
+    colYaw: 4.10,
+  }),
+  Object.freeze({
+    id: 'v03-lake-falls-ledge',
+    course: 'mirror-lake',
+    minStage: 0,
+    overWater: true,
+    x: -17.3,
+    z: 0.8,
+    width: 4.3,
+    depth: 3.6,
+    yaw: 0.46,
+    topY: 2.48,
+    ledgeScale: 0.56,
+    colScale: 0.54,
+    colYaw: 5.20,
+    shoal: Object.freeze({ asset: 'rock-01-mossy-boulder', ox: 2.5, oz: -0.6, y: -1.35, scale: 0.90, yaw: 3.7 }),
+  }),
+  Object.freeze({
+    id: 'v03-lake-south-ledge',
+    course: 'mirror-lake',
+    minStage: 0,
+    overWater: true,
+    x: -15.3,
+    z: -3.7,
+    width: 4.1,
+    depth: 3.4,
+    yaw: 0.32,
+    topY: 2.68,
+    ledgeScale: 0.54,
+    colScale: 0.52,
+    colYaw: 0.90,
+  }),
+  Object.freeze({
+    id: 'v03-lake-bridge-shelf',
+    course: 'mirror-lake',
+    minStage: 0,
+    overWater: true,
+    x: -13.6,
+    z: -8.1,
+    width: 4.0,
+    depth: 3.4,
+    yaw: 0.22,
+    topY: 2.84,
+    ledgeScale: 0.52,
+    colScale: 0.48,
+    colYaw: 2.30,
+  }),
 ]);
 
 export const CAVE_PLATFORM_IDS = Object.freeze(CAVE_PLATFORM_SPECS.map(p => p.id));
 
-// Lake-crossing jump corridors: capsule segments connecting consecutive water platforms.
-// Width gives comfortable aerial jump leeway while keeping players cleanly inside the lake bridge lane.
-const LAKE_CORRIDORS = Object.freeze([
-  // Course 3: North shore -> Oculus Relic Isle (stage 0)
-  Object.freeze({ minStage: 0, ax: -14.2, az: 23.0, bx: -15.4, bz: 21.6, halfWidth: 2.4 }),
-  Object.freeze({ minStage: 0, ax: -15.4, az: 21.6, bx: -18.2, bz: 18.0, halfWidth: 2.3 }),
-  Object.freeze({ minStage: 0, ax: -18.2, az: 18.0, bx: -20.6, bz: 14.2, halfWidth: 2.3 }),
-  Object.freeze({ minStage: 0, ax: -20.6, az: 14.2, bx: -22.0, bz: 8.8, halfWidth: 2.8 }),
-  // Course 3: Oculus Relic Isle -> Waterfall Shortcut -> Central Bridge (stage 1)
-  Object.freeze({ minStage: 1, ax: -22.0, az: 8.8, bx: -20.2, bz: 3.4, halfWidth: 2.5 }),
-  Object.freeze({ minStage: 1, ax: -20.2, az: 3.4, bx: -17.8, bz: -0.4, halfWidth: 2.3 }),
-  Object.freeze({ minStage: 1, ax: -17.8, az: -0.4, bx: -15.3, bz: -4.2, halfWidth: 2.3 }),
-  Object.freeze({ minStage: 1, ax: -15.3, az: -4.2, bx: -12.7, bz: -8.0, halfWidth: 2.4 }),
-  Object.freeze({ minStage: 1, ax: -12.7, az: -8.0, bx: -11.4, bz: -10.2, halfWidth: 2.6 }),
-  // Course 5: Alchemy Workshop east bank -> Abyss Mid-Lake Overlook (stage 0)
-  Object.freeze({ minStage: 0, ax: -25.2, az: -16.2, bx: -22.2, bz: -16.4, halfWidth: 2.6 }),
-  Object.freeze({ minStage: 0, ax: -22.2, az: -16.4, bx: -17.9, bz: -16.9, halfWidth: 2.4 }),
-  Object.freeze({ minStage: 0, ax: -17.9, az: -16.9, bx: -13.5, bz: -17.0, halfWidth: 2.3 }),
-  Object.freeze({ minStage: 0, ax: -13.5, az: -17.0, bx: -9.3, bz: -16.8, halfWidth: 2.3 }),
-  Object.freeze({ minStage: 0, ax: -9.3, az: -16.8, bx: -4.0, bz: -16.8, halfWidth: 2.6 }),
-  // Course 5: Abyss Overlook -> Boss Cathedral Forecourt Skyway (stage 3)
-  Object.freeze({ minStage: 3, ax: -4.0, az: -16.8, bx: 1.3, bz: -17.0, halfWidth: 2.5 }),
-  Object.freeze({ minStage: 3, ax: 1.3, az: -17.0, bx: 6.0, bz: -17.4, halfWidth: 2.3 }),
-  Object.freeze({ minStage: 3, ax: 6.0, az: -17.4, bx: 10.7, bz: -18.0, halfWidth: 2.3 }),
-  Object.freeze({ minStage: 3, ax: 10.7, az: -18.0, bx: 15.5, bz: -19.2, halfWidth: 2.4 }),
-  Object.freeze({ minStage: 3, ax: 15.5, az: -19.2, bx: 20.2, bz: -21.0, halfWidth: 2.6 }),
-  Object.freeze({ minStage: 3, ax: 20.2, az: -21.0, bx: 22.4, bz: -22.2, halfWidth: 2.8 }),
+// Minimal real Saint's votive lanterns (cave-13-votive-lantern) replacing all blue magic runes.
+// Exported so cave-sanctuary.js appends their flame glows into its single thin-instance draw call.
+export const CAVE_PILOT_LANTERNS = Object.freeze([
+  // North shore entry beacon on outer west edge of Island 1
+  Object.freeze({ id: 'v03-lake-lantern-north', x: -19.55, y: 1.42, z: 18.85, yaw: 0.45, scale: 0.90, violet: false }),
+  // Pair of votive lanterns framing the ancient stone slab on Oculus Sanctuary Isle
+  Object.freeze({ id: 'v03-lake-lantern-isle-nw', x: -24.35, y: 1.98, z: 10.85, yaw: 0.90, scale: 0.92, violet: false }),
+  Object.freeze({ id: 'v03-lake-lantern-isle-se', x: -20.65, y: 1.98, z: 9.25, yaw: -2.20, scale: 0.92, violet: false }),
+  // Bridgehead exit lantern marking the south bank transition from both ends
+  Object.freeze({ id: 'v03-lake-lantern-bridge', x: -15.10, y: 2.80, z: -7.75, yaw: -0.60, scale: 0.90, violet: false }),
 ]);
 
-const STAGE_BUCKETS = Object.freeze([0, 1, 3]);
-const RISE_DEPTH = 4.2;
+// Lake-crossing jump corridors: capsule segments connecting consecutive broad rock islands.
+// Generous halfWidth covers the entire walkable rock plateau while keeping players inside the lane.
+const LAKE_CORRIDORS = Object.freeze([
+  Object.freeze({ minStage: 0, ax: -16.6, az: 21.8, bx: -18.0, bz: 19.3, halfWidth: 2.9 }),
+  Object.freeze({ minStage: 0, ax: -18.0, az: 19.3, bx: -20.6, bz: 15.2, halfWidth: 2.9 }),
+  Object.freeze({ minStage: 0, ax: -20.6, az: 15.2, bx: -22.5, bz: 10.1, halfWidth: 3.4 }),
+  Object.freeze({ minStage: 0, ax: -22.5, az: 10.1, bx: -20.0, bz: 5.1, halfWidth: 3.4 }),
+  Object.freeze({ minStage: 0, ax: -20.0, az: 5.1, bx: -17.3, bz: 0.8, halfWidth: 3.0 }),
+  Object.freeze({ minStage: 0, ax: -17.3, az: 0.8, bx: -15.3, bz: -3.7, halfWidth: 2.9 }),
+  Object.freeze({ minStage: 0, ax: -15.3, az: -3.7, bx: -13.6, bz: -8.1, halfWidth: 2.8 }),
+  Object.freeze({ minStage: 0, ax: -13.6, az: -8.1, bx: -12.6, bz: -10.5, halfWidth: 2.9 }),
+]);
 
 // ---------------------------------------------------------------------------
-// 0-Texture Chiseled Moonlit Cathedral Stone Shader (discard-free, mediump)
-// Matches 0.3 witch-cave slate rock palette + linear distance fog (26..118m).
-// ---------------------------------------------------------------------------
-const STONE_VS = /* glsl */`
-precision highp float;
-attribute vec3 position;
-attribute vec3 normal;
-attribute vec2 uv;
-uniform mat4 world;
-uniform mat4 viewProjection;
-varying vec3 vWorldPos;
-varying vec3 vNormalW;
-varying vec2 vLocalUv;
-void main() {
-  vec4 wp = world * vec4(position, 1.0);
-  vWorldPos = wp.xyz;
-  vNormalW = normalize(mat3(world) * normal);
-  vLocalUv = uv;
-  gl_Position = viewProjection * wp;
-}
-`;
-
-const STONE_FS = /* glsl */`
-precision mediump float;
-varying vec3 vWorldPos;
-varying vec3 vNormalW;
-varying vec2 vLocalUv;
-uniform vec3 uCameraPos;
-uniform float uTime;
-
-float hash21(vec2 p) {
-  p = fract(p * vec2(123.34, 456.21));
-  p += dot(p, p + 45.32);
-  return fract(p.x * p.y);
-}
-
-void main() {
-  vec3 n = normalize(vNormalW);
-  float topFace = smoothstep(0.55, 0.92, n.y);
-
-  // Carved ashlar masonry block joints & chiseled stone grain (0 textures)
-  float bx = vWorldPos.x * 1.15 + floor(vWorldPos.y * 2.1) * 0.45;
-  float bz = vWorldPos.z * 1.15 + floor(vWorldPos.y * 2.1) * 0.35;
-  float by = vWorldPos.y * 2.1;
-  float gx = abs(fract(bx) - 0.5);
-  float gz = abs(fract(bz) - 0.5);
-  float gy = abs(fract(by) - 0.5);
-  float sideSeam = smoothstep(0.42, 0.485, max(max(gx, gz), gy));
-  float topSeam = smoothstep(0.43, 0.49, max(abs(fract(vWorldPos.x * 0.95) - 0.5), abs(fract(vWorldPos.z * 0.95) - 0.5)));
-  float seam = mix(sideSeam, topSeam, topFace);
-
-  float micro = 0.88 + 0.12 * sin(vWorldPos.x * 4.7 + sin(vWorldPos.z * 3.1)) * cos(vWorldPos.y * 6.3 + vWorldPos.z * 2.9);
-  float blockVar = 0.90 + 0.16 * hash21(floor(vec2(bx + bz * 0.5, by)));
-
-  // 0.3 Witch Cave unified cool moonlit slate palette (matches caveRockAlbedo)
-  vec3 baseStone = vec3(0.245, 0.275, 0.365) * micro * blockVar;
-  vec3 topSlab = vec3(0.305, 0.345, 0.445) * micro;
-  vec3 col = mix(baseStone, topSlab, topFace);
-
-  // Darken mortar crevices + highlight bevelled slab rim for crisp platform readability
-  col *= mix(1.0, 0.60, seam * 0.72);
-  float edgeRim = smoothstep(0.32, 0.48, max(abs(vLocalUv.x - 0.5), abs(vLocalUv.y - 0.5))) * topFace;
-  col += vec3(0.11, 0.16, 0.25) * edgeRim;
-
-  // Damp waterline darkening on submerged lake pillar bases
-  float wet = 1.0 - smoothstep(-3.0, -0.4, vWorldPos.y);
-  col *= mix(vec3(1.0), vec3(0.56, 0.66, 0.82), wet * 0.72);
-
-  // Moonlit overhead key + subtle cathedral cool rim bounce
-  vec3 moonDir = normalize(vec3(-0.22, 0.92, 0.30));
-  float ndl = clamp(dot(n, moonDir), 0.0, 1.0);
-  float hemi = 0.52 + 0.48 * clamp(n.y * 0.5 + 0.5, 0.0, 1.0);
-  col *= (0.48 + ndl * 0.62) * hemi * 1.18;
-
-  // Subtle silvery moonlit edge sheen so silhouettes stand out crisply over dark lakes
-  vec3 viewDir = normalize(uCameraPos - vWorldPos);
-  float fresnel = pow(1.0 - max(dot(n, viewDir), 0.0), 3.0);
-  col += vec3(0.14, 0.21, 0.34) * fresnel * (0.45 + 0.35 * topFace);
-
-  // Match 0.3 Witch Cave linear distance fog (26..118m)
-  float dist = length(uCameraPos - vWorldPos);
-  float fogF = clamp((dist - 26.0) / 92.0, 0.0, 1.0);
-  vec3 fogCol = vec3(0.068, 0.088, 0.145);
-  col = mix(col, fogCol, fogF * 0.88);
-
-  gl_FragColor = vec4(col, 1.0);
-}
-`;
-
-// ---------------------------------------------------------------------------
-// 0-Texture Moonlit Jump Guide Rune Overlay (1 merged draw, ALPHA_ADD, discard-free)
-// ---------------------------------------------------------------------------
-const RUNE_VS = /* glsl */`
-precision highp float;
-attribute vec3 position;
-attribute vec2 uv;
-uniform mat4 world;
-uniform mat4 viewProjection;
-varying vec2 vUv;
-varying vec3 vWorldPos;
-void main() {
-  vUv = uv;
-  vec4 wp = world * vec4(position, 1.0);
-  vWorldPos = wp.xyz;
-  gl_Position = viewProjection * wp;
-}
-`;
-
-const RUNE_FS = /* glsl */`
-precision mediump float;
-varying vec2 vUv;
-varying vec3 vWorldPos;
-uniform float uTime;
-uniform float uAlpha;
-
-void main() {
-  vec2 p = vUv * 2.0 - 1.0;
-  float r = length(p);
-  float ang = atan(p.y, p.x);
-  float outer = exp(-pow((r - 0.72) * 14.0, 2.0));
-  float inner = exp(-pow((r - 0.44) * 16.0, 2.0)) * 0.72;
-  float ticks = (0.5 + 0.5 * sin(ang * 8.0 + uTime * 0.85)) * exp(-pow((r - 0.58) * 16.0, 2.0)) * 0.55;
-  float crescent = exp(-pow((length(p - vec2(0.08, 0.0)) - 0.24) * 14.0, 2.0))
-                 * smoothstep(0.04, 0.24, length(p - vec2(0.20, 0.05)));
-  float pulse = 0.76 + 0.24 * sin(uTime * 2.2 + vWorldPos.x * 0.25 + vWorldPos.z * 0.25);
-  float mask = (outer + inner + ticks + crescent * 0.9) * smoothstep(1.0, 0.82, r);
-  vec3 col = mix(vec3(0.42, 0.70, 1.0), vec3(0.90, 0.96, 1.0), clamp(crescent + outer * 0.5, 0.0, 1.0));
-  float a = clamp(mask * pulse * 0.46 * uAlpha, 0.0, 0.72);
-  gl_FragColor = vec4(col * 1.15, a);
-}
-`;
-
-// ---------------------------------------------------------------------------
-// Procedural Merged Stone Platform Geometry Builder (0 external models/textures)
-// ---------------------------------------------------------------------------
-function makeBuilder() {
-  return { positions: [], normals: [], uvs: [], indices: [] };
-}
-
-function pushPrism(b, cx, cz, yaw, yBottom, yTop, rxBottom, rzBottom, rxTop, rzTop, sides = 8) {
-  const cos = Math.cos(yaw), sin = Math.sin(yaw);
-  const rot = (lx, lz) => [cx + lx * cos + lz * sin, cz - lx * sin + lz * cos];
-
-  // Octagonal chamfered ring points (gives chiseled architectural stone bevels, never plain cubes)
-  const ring = [];
-  if (sides === 8) {
-    const c = 0.76;
-    ring.push(
-      [-c, -1], [c, -1], [1, -c], [1, c],
-      [c, 1], [-c, 1], [-1, c], [-1, -c],
-    );
-  } else {
-    for (let i = 0; i < sides; i++) {
-      const a = (i / sides) * Math.PI * 2 + Math.PI / sides;
-      ring.push([Math.cos(a), Math.sin(a)]);
-    }
-  }
-  const n = ring.length;
-
-  // Side quads (flat-shaded per facet for crisp chiseled stone lighting)
-  for (let i = 0; i < n; i++) {
-    const j = (i + 1) % n;
-    const [u0, v0] = ring[i], [u1, v1] = ring[j];
-    const [bx0, bz0] = rot(u0 * rxBottom, v0 * rzBottom);
-    const [bx1, bz1] = rot(u1 * rxBottom, v1 * rzBottom);
-    const [tx0, tz0] = rot(u0 * rxTop, v0 * rzTop);
-    const [tx1, tz1] = rot(u1 * rxTop, v1 * rzTop);
-
-    const ex = bx1 - bx0, ey = 0, ez = bz1 - bz0;
-    const fx = tx0 - bx0, fy = yTop - yBottom, fz = tz0 - bz0;
-    let nx = ey * fz - ez * fy;
-    let ny = ez * fx - ex * fz;
-    let nz = ex * fy - ey * fx;
-    const len = Math.hypot(nx, ny, nz) || 1;
-    // Ensure outward normal points away from center (cx, cz)
-    const mx = (bx0 + bx1 + tx0 + tx1) * 0.25 - cx;
-    const mz = (bz0 + bz1 + tz0 + tz1) * 0.25 - cz;
-    const flip = (nx * mx + nz * mz) < 0 ? -1 : 1;
-    nx = (nx / len) * flip;
-    ny = (ny / len) * flip;
-    nz = (nz / len) * flip;
-
-    // Check triangle geometric normal against outward radial direction in Babylon's left-handed winding
-    // (tri = base, base+1, base+2 -> edge1 = v1-v0 = (ex,0,ez), edge2 = v2-v0 = (tx1-bx0, yTop-yBottom, tz1-bz0)).
-    const g1x = bx1 - bx0, g1y = 0, g1z = bz1 - bz0;
-    const g2x = tx1 - bx0, g2y = yTop - yBottom, g2z = tz1 - bz0;
-    const wnx = g1y * g2z - g1z * g2y;
-    const wnz = g1x * g2y - g1y * g2x;
-    const leftHandOut = (wnx * mx + wnz * mz) < 0;
-
-    const base = b.positions.length / 3;
-    b.positions.push(bx0, yBottom, bz0, bx1, yBottom, bz1, tx1, yTop, tz1, tx0, yTop, tz0);
-    b.normals.push(nx, ny, nz, nx, ny, nz, nx, ny, nz, nx, ny, nz);
-    b.uvs.push(0, 0, 1, 0, 1, 1, 0, 1);
-    if (leftHandOut) b.indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
-    else b.indices.push(base, base + 2, base + 1, base, base + 3, base + 2);
-  }
-
-  // Top cap fan (clean flat walkable surface)
-  const centerIdx = b.positions.length / 3;
-  b.positions.push(cx, yTop, cz);
-  b.normals.push(0, 1, 0);
-  b.uvs.push(0.5, 0.5);
-  for (let i = 0; i < n; i++) {
-    const [u, v] = ring[i];
-    const [tx, tz] = rot(u * rxTop, v * rzTop);
-    b.positions.push(tx, yTop, tz);
-    b.normals.push(0, 1, 0);
-    b.uvs.push(u * 0.5 + 0.5, v * 0.5 + 0.5);
-  }
-  for (let i = 0; i < n; i++) {
-    const a = centerIdx + 1 + i;
-    const next = centerIdx + 1 + ((i + 1) % n);
-    b.indices.push(centerIdx, next, a);
-  }
-}
-
-function pushPlatformGeometry(b, spec, terrainHeightAt) {
-  const hw = spec.width * 0.5;
-  const hd = spec.depth * 0.5;
-  const groundY = terrainHeightAt ? terrainHeightAt(spec.x, spec.z) : witchCaveHeight(spec.x, spec.z);
-  const footY = Math.min(groundY - 1.15, spec.overWater ? -4.85 : groundY - 0.95);
-  const yTop = spec.topY;
-  const capBottom = yTop - 0.34;
-  const collarBottom = capBottom - 0.28;
-
-  // 1. Bevelled walkable stone cap slab
-  pushPrism(b, spec.x, spec.z, spec.yaw, capBottom, yTop, hw * 0.94, hd * 0.94, hw, hd, 8);
-  // 2. Recessed carved cornice collar beneath the slab
-  pushPrism(b, spec.x, spec.z, spec.yaw, collarBottom, capBottom + 0.02, hw * 0.78, hd * 0.78, hw * 0.88, hd * 0.88, 8);
-  // 3. Deep tapered octagonal stone pier anchored into the terrain/lakebed (zero floating!)
-  const shaftBotScale = spec.overWater ? 0.96 : 0.84;
-  pushPrism(b, spec.x, spec.z, spec.yaw, footY, collarBottom + 0.04, hw * shaftBotScale, hd * shaftBotScale, hw * 0.68, hd * 0.68, 8);
-
-  // 4. Grand dais/isle architectural corner buttresses (gives silhouette & ancient cathedral feel)
-  if (spec.grand) {
-    const cos = Math.cos(spec.yaw), sin = Math.sin(spec.yaw);
-    const ox = hw * 0.72, oz = hd * 0.72;
-    for (const sx of [-1, 1]) {
-      for (const sz of [-1, 1]) {
-        const px = spec.x + (sx * ox) * cos + (sz * oz) * sin;
-        const pz = spec.z - (sx * ox) * sin + (sz * oz) * cos;
-        pushPrism(b, px, pz, spec.yaw, footY, yTop - 0.08, 0.36, 0.36, 0.28, 0.28, 6);
-      }
-    }
-  }
-}
-
-function pushRuneQuad(b, spec) {
-  const half = Math.min(spec.width, spec.depth) * 0.36;
-  const cos = Math.cos(spec.yaw), sin = Math.sin(spec.yaw);
-  const y = spec.topY + 0.028;
-  const corners = [[-half, -half, 0, 0], [half, -half, 1, 0], [half, half, 1, 1], [-half, half, 0, 1]];
-  const base = b.positions.length / 3;
-  for (const [lx, lz, u, v] of corners) {
-    b.positions.push(spec.x + lx * cos + lz * sin, y, spec.z - lx * sin + lz * cos);
-    b.normals.push(0, 1, 0);
-    b.uvs.push(u, v);
-  }
-  b.indices.push(base, base + 2, base + 1, base, base + 3, base + 2);
-}
-
-function buildMergedMesh(name, b, scene, material, parent) {
-  if (!b.positions.length) return null;
-  const mesh = new Mesh(name, scene);
-  const vd = new VertexData();
-  vd.positions = b.positions;
-  vd.normals = b.normals;
-  vd.uvs = b.uvs;
-  vd.indices = b.indices;
-  vd.applyToMesh(mesh, false);
-  mesh.parent = parent;
-  mesh.material = material;
-  mesh.isPickable = false;
-  mesh.applyFog = false;
-  mesh.metadata = { caveNoShadow: true, v03CavePlatform: true };
-  return mesh;
-}
-
-// ---------------------------------------------------------------------------
-// Geometry Math Helpers (zero allocations)
+// Geometry Math Helpers (zero per-frame allocations)
 // ---------------------------------------------------------------------------
 function pointInPlatform(x, z, spec, margin = 0) {
   const dx = x - spec.x;
   const dz = z - spec.z;
   const cos = Math.cos(spec.yaw), sin = Math.sin(spec.yaw);
-  // Inverse rotation matching rot(lx, lz) = (lx*cos + lz*sin, -lx*sin + lz*cos)
   const lx = dx * cos - dz * sin;
   const lz = dx * sin + dz * cos;
   return Math.abs(lx) <= spec.width * 0.5 + margin && Math.abs(lz) <= spec.depth * 0.5 + margin;
@@ -431,8 +220,6 @@ function poolHeightAt(x, z) {
   return best;
 }
 
-// Walk prototype chain to find the underlying CaveNavigation instance so
-// cave-gate/cave-dungeon wrappers automatically inherit platformClearance.
 function findBaseCaveNav(nav) {
   let cur = nav;
   while (cur) {
@@ -446,33 +233,133 @@ function findBaseCaveNav(nav) {
   return nav && typeof nav.clearanceAt === 'function' ? nav : null;
 }
 
+async function resolveCaveManifestAsset(baseUrl, assetKey) {
+  const res = await fetch(new URL('witch-cave.json', baseUrl));
+  if (!res.ok) return null;
+  const manifest = await res.json();
+  const entry = manifest?.assets?.[assetKey];
+  if (!entry) return null;
+  const picked = entry.mobileNear ?? entry.lods?.[0];
+  if (!picked?.model) return null;
+  const rawH = entry.bounds?.[1] ?? entry.height ?? 1;
+  const normScale = rawH > 0.01 ? (entry.height ?? rawH) / rawH : 1;
+  const frontYaw = entry.frontYawOffset ?? 0;
+  const resources = Array.isArray(picked.resources) && picked.resources.length ? picked.resources : [picked.model];
+  const isRock = entry.category === 'rock';
+  return { url: new URL(picked.model.replace(/^\.\//, ''), baseUrl), normScale, frontYaw, resources, isRock };
+}
+
+function unifyFallbackMaterials(world, meshes, { caveRockTone = false } = {}) {
+  if (world.lighting) applyVillageToon(meshes, world.lighting);
+  for (const m of meshes) {
+    const mat = m.material;
+    if (!mat) continue;
+    if (caveRockTone) mat.metadata = { ...mat.metadata, caveRockTone: true };
+    world.caveAtmosphere?.attachMaterial?.(mat);
+    world.caveFog?.attach?.(mat);
+    if (!mat.isFrozen) mat.freeze();
+  }
+}
+
+// Build the flat list of real 3D instances that compose the Mirror Lake pilot.
+function buildInstanceSpecs() {
+  const list = [];
+  for (const spec of CAVE_PLATFORM_SPECS) {
+    // 1. Flat sculpted natural rock plateau (cave-02-rock-ledge)
+    const ledgeY = spec.topY - LEDGE_TOP_AT_UNIT_SCALE * spec.ledgeScale;
+    list.push({
+      key: `${spec.id}-ledge`,
+      asset: 'cave-02-rock-ledge',
+      x: spec.x,
+      y: ledgeY,
+      z: spec.z,
+      yaw: spec.yaw,
+      scale: spec.ledgeScale,
+    });
+    // 2. Submerged sea-stack pillar trunk (cave-03-great-column) deeply rooted below lakebed
+    const colY = spec.topY - 0.65 - COLUMN_TOP_AT_UNIT_SCALE * spec.colScale;
+    list.push({
+      key: `${spec.id}-column`,
+      asset: 'cave-03-great-column',
+      x: spec.x,
+      y: colY,
+      z: spec.z,
+      yaw: spec.colYaw ?? spec.yaw,
+      scale: spec.colScale,
+    });
+    // 3. Optional waterline natural rock shoal accent outside the walking plateau
+    if (spec.shoal) {
+      list.push({
+        key: `${spec.id}-shoal`,
+        asset: spec.shoal.asset,
+        x: spec.x + spec.shoal.ox,
+        y: spec.shoal.y,
+        z: spec.z + spec.shoal.oz,
+        yaw: spec.shoal.yaw,
+        scale: spec.shoal.scale,
+      });
+    }
+  }
+  // 4. Oculus Sanctuary Isle ancient carved stone slab (cave-14-hidden-pressure-stone)
+  list.push({
+    key: 'v03-oculus-shrine-slab',
+    asset: 'cave-14-hidden-pressure-stone',
+    x: CAVE_OCULUS_SHRINE.x,
+    y: CAVE_OCULUS_SHRINE.topY - 0.12,
+    z: CAVE_OCULUS_SHRINE.z,
+    yaw: -0.18,
+    scale: 1.05,
+  });
+  // 5. Minimal real votive lanterns (cave-13-votive-lantern) replacing blue jump runes
+  for (const l of CAVE_PILOT_LANTERNS) {
+    list.push({
+      key: l.id,
+      asset: 'cave-13-votive-lantern',
+      x: l.x,
+      y: l.y,
+      z: l.z,
+      yaw: l.yaw,
+      scale: l.scale,
+    });
+  }
+  return list;
+}
+
+const PILOT_INSTANCE_SPECS = Object.freeze(buildInstanceSpecs().map(Object.freeze));
+
 // ---------------------------------------------------------------------------
 // Public Factory: createV03CavePlatforms(world, options)
 // ---------------------------------------------------------------------------
-export function createV03CavePlatforms(world, { ios = false } = {}) {
+export function createV03CavePlatforms(world, { ios = false, assetsBaseUrl = null } = {}) {
   const scene = world?.scene;
   let active = false;
   let domainHidden = false;
   let disposed = false;
   let unlockedStage = 0;
-  let navStageApplied = -1;
+  let navApplied = false;
   let boundNav = null;
   let root = null;
-  let stoneMat = null;
-  let runeMat = null;
-  let shrineMat = null;
-  let shrineNode = null;
-  let shrineGem = null;
   let shrineClaimed = false;
-  const buckets = new Map(); // stage -> { node, stone, rune, lift }
+  let visitSerial = 0;
+  let elapsedSinceMap = 0;
+  let fallbackTriggered = false;
+
   const activeSolids = [];
+  const instantiatedKeys = new Set();
+  const ownedNodes = [];
+  const ownedMeshes = [];
+  const ownedFallbackAssets = [];
+  const fallbackSources = new Map(); // assetId -> { asset, normScale, frontYaw }
 
   // Safe fall-recovery tracking (zero HP loss on water fall)
   const lastSafe = { valid: false, x: -42, y: 0, z: 43 };
   let rescueCooldown = 0;
 
-  function platformUnlocked(spec) {
-    return spec.minStage <= unlockedStage;
+  function resolveAssetsBase() {
+    if (assetsBaseUrl) return assetsBaseUrl;
+    if (!globalThis.location?.href) return null;
+    const base = typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL ? import.meta.env.BASE_URL : './';
+    return new URL(`${base}assets/`, globalThis.location.href);
   }
 
   function makeSolid(spec) {
@@ -501,7 +388,6 @@ export function createV03CavePlatforms(world, { ios = false } = {}) {
     let best = -100;
     for (let i = 0; i < LAKE_CORRIDORS.length; i++) {
       const c = LAKE_CORRIDORS[i];
-      if (c.minStage > unlockedStage) continue;
       const clr = capsuleClearance(x, z, c.ax, c.az, c.bx, c.bz, c.halfWidth);
       if (clr > best) best = clr;
     }
@@ -528,139 +414,202 @@ export function createV03CavePlatforms(world, { ios = false } = {}) {
   function syncNavLayer(force = false) {
     if (!active || !world?.navigation) return;
     attachNavHook();
-    if (!force && navStageApplied === unlockedStage && activeSolids.length) return;
+    if (!force && navApplied && activeSolids.length) return;
     activeSolids.length = 0;
     for (let i = 0; i < CAVE_PLATFORM_SPECS.length; i++) {
-      const spec = CAVE_PLATFORM_SPECS[i];
-      if (platformUnlocked(spec)) activeSolids.push(makeSolid(spec));
+      activeSolids.push(makeSolid(CAVE_PLATFORM_SPECS[i]));
     }
     try {
       syncCaveNavLayer(world, 'v03-cave-platforms', {
-        key: `stage:${unlockedStage}`,
+        key: 'mirror-lake-pilot-v1',
         obstacles: activeSolids.slice(),
         removedIds: CAVE_PLATFORM_IDS,
       });
     } catch (error) {
       console.warn('[MoonForest 0.3] cave platform nav sync skipped', error);
     }
-    navStageApplied = unlockedStage;
+    navApplied = true;
   }
 
   function syncEnabled() {
-    const showRoot = active && !domainHidden;
+    const showRoot = active && !domainHidden && !disposed;
     if (root && !root.isDisposed?.()) root.setEnabled(showRoot);
-    for (const [st, entry] of buckets) {
-      const unlocked = st <= unlockedStage;
-      const show = showRoot && unlocked;
-      if (entry.node && !entry.node.isDisposed?.()) entry.node.setEnabled(show);
-    }
   }
 
-  function buildMeshes() {
-    if (!scene || scene.isDisposed || typeof scene.getUniqueId !== 'function') return;
-    root = new TransformNode('v03-cave-platforms', scene);
-    const hAt = (x, z) => world.terrain?.heightAt?.(x, z) ?? witchCaveHeight(x, z);
+  // Primary zero-download path: instance directly from world.villagePrepared.assets (shared LOD/KTX2/toon)
+  function spawnFromPrepared(item, preparedAsset) {
+    const cfg = preparedAsset.config;
+    const rawH = cfg?.bounds?.[1] ?? cfg?.height ?? 1;
+    const norm = rawH > 0.01 ? (cfg?.height ?? rawH) / rawH : 1;
+    const frontYaw = cfg?.frontYawOffset ?? 0;
 
-    stoneMat = new ShaderMaterial('v03-cave-platform-stone-mat', scene,
-      { vertexSource: STONE_VS, fragmentSource: STONE_FS },
-      {
-        attributes: ['position', 'normal', 'uv'],
-        uniforms: ['world', 'viewProjection', 'uCameraPos', 'uTime'],
-        needAlphaBlending: false,
-      });
-    stoneMat.backFaceCulling = false;
-    stoneMat.setVector3('uCameraPos', new Vector3(0, 6, 0));
-    stoneMat.setFloat('uTime', 0);
+    const holder = new TransformNode(item.key, scene);
+    holder.parent = root;
+    holder.position.set(item.x, item.y, item.z);
+    holder.rotation.y = item.yaw;
+    holder.scaling.setAll(norm * item.scale);
 
-    runeMat = new ShaderMaterial('v03-cave-platform-rune-mat', scene,
-      { vertexSource: RUNE_VS, fragmentSource: RUNE_FS },
-      {
-        attributes: ['position', 'uv'],
-        uniforms: ['world', 'viewProjection', 'uTime', 'uAlpha'],
-        needAlphaBlending: true,
-      });
-    runeMat.backFaceCulling = false;
-    runeMat.disableDepthWrite = true;
-    runeMat.alphaMode = Constants.ALPHA_ADD;
-    runeMat.setFloat('uTime', 0);
-    runeMat.setFloat('uAlpha', ios ? 0.85 : 1.0);
+    const facing = new TransformNode(`${item.key}-front`, scene);
+    facing.parent = holder;
+    facing.rotation.y = frontYaw;
 
-    for (const st of STAGE_BUCKETS) {
-      const specs = CAVE_PLATFORM_SPECS.filter(s => s.minStage === st);
-      if (!specs.length) continue;
-      const node = new TransformNode(`v03-cave-platforms-stage-${st}`, scene);
-      node.parent = root;
-      const stoneB = makeBuilder();
-      const runeB = makeBuilder();
-      for (const spec of specs) {
-        pushPlatformGeometry(stoneB, spec, hAt);
-        if (spec.rune > 0) pushRuneQuad(runeB, spec);
-      }
-      const stone = buildMergedMesh(`v03-cave-platforms-stone-s${st}`, stoneB, scene, stoneMat, node);
-      const rune = buildMergedMesh(`v03-cave-platforms-runes-s${st}`, runeB, scene, runeMat, node);
-      const initiallyOpen = st <= unlockedStage;
-      const lift = initiallyOpen ? 1 : 0;
-      node.position.y = (1 - lift) * -RISE_DEPTH;
-      buckets.set(st, { node, stone, rune, lift });
+    const made = instantiateStaticMap(preparedAsset.source, part => `${item.key}-${part}`);
+    for (const node of made.rootNodes) node.parent = facing;
+    for (const mesh of holder.getChildMeshes()) {
+      mesh.isPickable = false;
+      mesh.receiveShadows = false;
+      mesh.cullingStrategy = 1;
+      mesh.metadata = { ...mesh.metadata, caveNoShadow: true, v03CavePlatform: true };
+      mesh.computeWorldMatrix(true);
+      mesh.freezeWorldMatrix();
+      ownedMeshes.push(mesh);
     }
+    facing.computeWorldMatrix(true);
+    facing.freezeWorldMatrix();
+    holder.computeWorldMatrix(true);
+    holder.freezeWorldMatrix();
+    ownedNodes.push(holder, facing);
+    instantiatedKeys.add(item.key);
+  }
 
-    // Bonus Moonlit Oculus Blessing Shrine atop Course 3's Central Lake Isle (-22.0, 8.8)
-    const stage0 = buckets.get(0)?.node ?? root;
-    shrineNode = new TransformNode('v03-cave-oculus-shrine', scene);
-    shrineNode.parent = stage0;
-    shrineNode.position.set(CAVE_OCULUS_SHRINE.x, CAVE_OCULUS_SHRINE.topY, CAVE_OCULUS_SHRINE.z);
+  // Safety fallback path: only used if an asset was not streamed yet (e.g. instant ?preview=cave jump)
+  function spawnFromFallback(item, fb) {
+    const holder = new TransformNode(item.key, scene);
+    holder.parent = root;
+    holder.position.set(item.x, item.y, item.z);
+    holder.rotation.y = item.yaw;
+    holder.scaling.setAll(fb.normScale * item.scale);
 
-    const shrineStone = makeBuilder();
-    pushPrism(shrineStone, 0, 0, 0, 0, 0.24, 0.95, 0.95, 0.82, 0.82, 8);
-    pushPrism(shrineStone, 0, 0, 0, 0.22, 1.02, 0.44, 0.44, 0.34, 0.34, 8);
-    buildMergedMesh('v03-oculus-shrine-pedestal', shrineStone, scene, stoneMat, shrineNode);
+    const facing = new TransformNode(`${item.key}-front`, scene);
+    facing.parent = holder;
+    facing.rotation.y = fb.frontYaw;
 
-    shrineMat = new ShaderMaterial('v03-oculus-shrine-gem-mat', scene,
-      { vertexSource: RUNE_VS, fragmentSource: RUNE_FS },
-      {
-        attributes: ['position', 'uv'],
-        uniforms: ['world', 'viewProjection', 'uTime', 'uAlpha'],
-        needAlphaBlending: true,
-      });
-    shrineMat.backFaceCulling = false;
-    shrineMat.disableDepthWrite = true;
-    shrineMat.alphaMode = Constants.ALPHA_ADD;
-    shrineMat.setFloat('uTime', 0);
-    shrineMat.setFloat('uAlpha', 1.0);
+    for (const srcMesh of fb.asset.meshes) {
+      if (!srcMesh.getTotalVertices?.()) continue;
+      const m = srcMesh.createInstance(`${item.key}_${srcMesh.name}`);
+      if (m) {
+        m.parent = facing;
+        m.isVisible = true;
+        m.isPickable = false;
+        m.receiveShadows = false;
+        m.cullingStrategy = 1;
+        m.metadata = { ...m.metadata, caveNoShadow: true, v03CavePlatform: true };
+        m.computeWorldMatrix(true);
+        m.freezeWorldMatrix();
+        ownedMeshes.push(m);
+      }
+    }
+    facing.computeWorldMatrix(true);
+    facing.freezeWorldMatrix();
+    holder.computeWorldMatrix(true);
+    holder.freezeWorldMatrix();
+    ownedNodes.push(holder, facing);
+    instantiatedKeys.add(item.key);
+  }
 
-    const gemB = makeBuilder();
-    pushPrism(gemB, 0, 0, 0, 0.0, 0.38, 0.02, 0.02, 0.26, 0.26, 6);
-    pushPrism(gemB, 0, 0, 0, 0.38, 0.76, 0.26, 0.26, 0.02, 0.02, 6);
-    shrineGem = buildMergedMesh('v03-oculus-shrine-gem', gemB, scene, shrineMat, shrineNode);
-    if (shrineGem) shrineGem.position.y = 1.24;
+  function tryInstantiateReady() {
+    if (!root || root.isDisposed?.() || !scene || scene.isDisposed) return true;
+    const assetsMap = world?.villagePrepared?.assets;
+    let remaining = 0;
+    for (let i = 0; i < PILOT_INSTANCE_SPECS.length; i++) {
+      const item = PILOT_INSTANCE_SPECS[i];
+      if (instantiatedKeys.has(item.key)) continue;
+      const prepared = assetsMap?.get?.(item.asset);
+      if (prepared?.source) {
+        spawnFromPrepared(item, prepared);
+        continue;
+      }
+      const fb = fallbackSources.get(item.asset);
+      if (fb) {
+        spawnFromFallback(item, fb);
+        continue;
+      }
+      remaining++;
+    }
+    return remaining === 0;
+  }
 
-    syncEnabled();
+  async function loadMissingFallbackAssets(myVisit) {
+    if (fallbackTriggered || typeof fetch !== 'function') return;
+    const baseUrl = resolveAssetsBase();
+    if (!baseUrl) return;
+    const assetsMap = world?.villagePrepared?.assets;
+    const missing = new Set();
+    for (const item of PILOT_INSTANCE_SPECS) {
+      if (instantiatedKeys.has(item.key)) continue;
+      if (assetsMap?.get?.(item.asset)?.source) continue;
+      if (fallbackSources.has(item.asset)) continue;
+      missing.add(item.asset);
+    }
+    if (!missing.size) return;
+    fallbackTriggered = true;
+    try {
+      await Promise.all([initializeVillageMeshopt(), initializeVillageKtx2()]);
+      if (disposed || scene.isDisposed || visitSerial !== myVisit || !root) return;
+
+      const infos = await Promise.all([...missing].map(async id => {
+        const info = await resolveCaveManifestAsset(baseUrl, id).catch(() => null);
+        return info ? [id, info] : null;
+      }));
+      if (disposed || scene.isDisposed || visitSerial !== myVisit || !root) return;
+
+      const valid = infos.filter(Boolean);
+      const resources = valid.flatMap(([, info]) => info.resources);
+      if (resources.length && typeof world.prefetchResources === 'function') {
+        await world.prefetchResources(resources).catch(() => null);
+        if (disposed || scene.isDisposed || visitSerial !== myVisit || !root) return;
+      }
+
+      const warmSamples = [];
+      for (const [id, info] of valid) {
+        // Re-check villagePrepared in case streaming finished while prefetching
+        if (world?.villagePrepared?.assets?.get?.(id)?.source) continue;
+        const loaded = await loadOwnedModel(scene, info.url);
+        if (disposed || scene.isDisposed || visitSerial !== myVisit || !root) { loaded.dispose(); return; }
+        ownedFallbackAssets.push(loaded);
+        for (const m of loaded.meshes) { m.isVisible = false; m.isPickable = false; }
+        unifyFallbackMaterials(world, loaded.meshes, { caveRockTone: info.isRock });
+        const sample = loaded.meshes.find(m => m.getTotalVertices?.() > 0 && m.material);
+        if (sample) warmSamples.push(sample);
+        fallbackSources.set(id, { asset: loaded, normScale: info.normScale, frontYaw: info.frontYaw });
+      }
+      if (warmSamples.length && scene.getEngine?.()) {
+        const job = createBossPreparation({
+          label: 'cave-platforms-fallback',
+          scene,
+          isCurrent: () => !disposed && !scene.isDisposed && visitSerial === myVisit && !!root,
+        });
+        try {
+          await prepareModelShaders({ meshes: warmSamples }, { preparation: job, includeInstanceVariants: false, keepPrograms: true });
+        } catch { /* optional warmup */ }
+        if (disposed || scene.isDisposed || visitSerial !== myVisit || !root) return;
+      }
+      tryInstantiateReady();
+      syncEnabled();
+    } catch (error) {
+      if (!disposed) console.warn('[MoonForest 0.3] cave platform asset fallback skipped', error);
+    }
   }
 
   function release() {
+    visitSerial++;
     active = false;
+    elapsedSinceMap = 0;
+    fallbackTriggered = false;
     detachNavHook();
     releaseCaveNavLayer(world, 'v03-cave-platforms');
-    navStageApplied = -1;
+    navApplied = false;
     activeSolids.length = 0;
+    instantiatedKeys.clear();
+    fallbackSources.clear();
     lastSafe.valid = false;
     rescueCooldown = 0;
-    for (const entry of buckets.values()) {
-      try { entry.stone?.dispose(false, false); } catch { /* ignore */ }
-      try { entry.rune?.dispose(false, false); } catch { /* ignore */ }
-      try { entry.node?.dispose(false, false); } catch { /* ignore */ }
-    }
-    buckets.clear();
-    try { shrineGem?.dispose(false, false); } catch { /* ignore */ }
-    try { shrineNode?.dispose(false, false); } catch { /* ignore */ }
-    shrineGem = null;
-    shrineNode = null;
-    try { stoneMat?.dispose(); } catch { /* ignore */ }
-    try { runeMat?.dispose(); } catch { /* ignore */ }
-    try { shrineMat?.dispose(); } catch { /* ignore */ }
-    stoneMat = null;
-    runeMat = null;
-    shrineMat = null;
+    for (const m of ownedMeshes) { try { if (!m.isDisposed?.()) m.dispose(false, false); } catch { /* ignore */ } }
+    ownedMeshes.length = 0;
+    for (const n of ownedNodes) { try { if (!n.isDisposed?.()) n.dispose(false, false); } catch { /* ignore */ } }
+    ownedNodes.length = 0;
+    for (const a of ownedFallbackAssets) { try { a.dispose(); } catch { /* ignore */ } }
+    ownedFallbackAssets.length = 0;
     try { root?.dispose(false, false); } catch { /* ignore */ }
     root = null;
   }
@@ -670,7 +619,11 @@ export function createV03CavePlatforms(world, { ios = false } = {}) {
     if (disposed || !world.cave || world.mapId !== 'witch-cave' || !scene || scene.isDisposed) return;
     active = true;
     try {
-      buildMeshes();
+      if (typeof scene.getUniqueId === 'function') {
+        root = new TransformNode('v03-cave-platforms', scene);
+        tryInstantiateReady();
+        syncEnabled();
+      }
       syncNavLayer(true);
     } catch (error) {
       console.warn('[MoonForest 0.3] cave platforms setup skipped', error);
@@ -679,16 +632,8 @@ export function createV03CavePlatforms(world, { ios = false } = {}) {
   }
 
   function setStage(stage) {
-    const next = Math.max(0, Math.min(3, Number.isFinite(stage) ? Math.floor(stage) : 0));
-    if (next === unlockedStage) {
-      if (active) attachNavHook();
-      return;
-    }
-    unlockedStage = next;
-    if (active) {
-      syncNavLayer(true);
-      syncEnabled();
-    }
+    unlockedStage = Math.max(0, Math.min(3, Number.isFinite(stage) ? Math.floor(stage) : 0));
+    if (active) attachNavHook();
   }
 
   function topAt(x, z, margin = 0.08) {
@@ -696,7 +641,6 @@ export function createV03CavePlatforms(world, { ios = false } = {}) {
     let best = -Infinity;
     for (let i = 0; i < CAVE_PLATFORM_SPECS.length; i++) {
       const spec = CAVE_PLATFORM_SPECS[i];
-      if (!platformUnlocked(spec)) continue;
       if (pointInPlatform(x, z, spec, margin) && spec.topY > best) {
         best = spec.topY;
       }
@@ -714,7 +658,6 @@ export function createV03CavePlatforms(world, { ios = false } = {}) {
     const tx = to?.x ?? fx, tz = to?.z ?? fz;
     for (let i = 0; i < LAKE_CORRIDORS.length; i++) {
       const c = LAKE_CORRIDORS[i];
-      if (c.minStage > unlockedStage) continue;
       if (capsuleClearance(fx, fz, c.ax, c.az, c.bx, c.bz, c.halfWidth + 1.4) >= 0 ||
           capsuleClearance(tx, tz, c.ax, c.az, c.bx, c.bz, c.halfWidth + 1.4) >= 0) {
         return true;
@@ -723,7 +666,7 @@ export function createV03CavePlatforms(world, { ios = false } = {}) {
     return false;
   }
 
-  // Zero-damage lunar fall-recovery when a player misses a lake stepping-stone jump.
+  // Zero-damage lunar fall-recovery when a player steps or slips into the mirror lake.
   function checkWaterRescue(dt, actorPos, jump, jumpSurfaces, onRescue) {
     if (!active || domainHidden || !actorPos) return false;
     if (rescueCooldown > 0) rescueCooldown = Math.max(0, rescueCooldown - dt);
@@ -748,9 +691,9 @@ export function createV03CavePlatforms(world, { ios = false } = {}) {
 
     if (fellIntoWater && rescueCooldown <= 0) {
       rescueCooldown = 0.75;
-      const rx = lastSafe.valid ? lastSafe.x : -42;
-      const rz = lastSafe.valid ? lastSafe.z : 43;
-      const ry = lastSafe.valid ? lastSafe.y : (world.terrain?.heightAt?.(rx, rz) ?? 0);
+      const rx = lastSafe.valid ? lastSafe.x : -16.6;
+      const rz = lastSafe.valid ? lastSafe.z : 21.8;
+      const ry = lastSafe.valid ? lastSafe.y : (world.terrain?.heightAt?.(rx, rz) ?? 1.2);
       jump?.reset?.();
       jumpSurfaces?.reset?.();
       actorPos.set(rx, ry, rz);
@@ -760,36 +703,15 @@ export function createV03CavePlatforms(world, { ios = false } = {}) {
     return false;
   }
 
-  function update(seconds, dt = 0.016) {
+  function update(_seconds, dt = 0.016) {
     if (!active || domainHidden || disposed || !scene || scene.isDisposed) return;
     attachNavHook();
-    const step = Math.min(0.05, Math.max(0, dt || 0.016));
-    const camPos = world.camera?.globalPosition ?? world.camera?.position;
-    if (stoneMat) {
-      if (camPos) stoneMat.setVector3('uCameraPos', camPos);
-      stoneMat.setFloat('uTime', seconds);
-    }
-    if (runeMat) runeMat.setFloat('uTime', seconds);
-    if (shrineMat) {
-      shrineMat.setFloat('uTime', seconds);
-      shrineMat.setFloat('uAlpha', shrineClaimed ? 0.32 : 1.0);
-    }
-    if (shrineGem && !shrineGem.isDisposed?.()) {
-      shrineGem.rotation.y = seconds * 1.35;
-      shrineGem.position.y = 1.24 + Math.sin(seconds * 2.5) * 0.11;
-    }
-
-    // Smoothly raise newly unlocked shortcut bridges from the mirror lake!
-    for (const [st, entry] of buckets) {
-      const target = st <= unlockedStage ? 1 : 0;
-      if (entry.lift !== target) {
-        entry.lift = target > entry.lift
-          ? Math.min(1, entry.lift + step * 0.9)
-          : Math.max(0, entry.lift - step * 1.4);
-        const eased = entry.lift * entry.lift * (3 - 2 * entry.lift);
-        if (entry.node && !entry.node.isDisposed?.()) {
-          entry.node.position.y = (1 - eased) * -RISE_DEPTH;
-        }
+    const step = Math.min(0.1, Math.max(0, dt || 0.016));
+    elapsedSinceMap += step;
+    if (instantiatedKeys.size < PILOT_INSTANCE_SPECS.length) {
+      const allReady = tryInstantiateReady();
+      if (!allReady && !fallbackTriggered && elapsedSinceMap >= FALLBACK_DELAY_SECONDS) {
+        void loadMissingFallbackAssets(visitSerial);
       }
     }
   }
@@ -828,7 +750,9 @@ export function createV03CavePlatforms(world, { ios = false } = {}) {
         stage: unlockedStage,
         totalPlatforms: CAVE_PLATFORM_SPECS.length,
         activePlatforms: activeSolids.length,
-        bucketCount: buckets.size,
+        instantiatedCount: instantiatedKeys.size,
+        expectedInstances: PILOT_INSTANCE_SPECS.length,
+        proceduralShaders: 0,
         shrineClaimed,
       };
     },

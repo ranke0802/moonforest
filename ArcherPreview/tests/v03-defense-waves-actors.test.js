@@ -61,7 +61,35 @@ test('a stage brings real foes in, marches them on the palisade, tunes their hit
   assert.ok(Math.abs(goblin.actor.position.z-before)<.05,'they wait outside');
   raid.go();
   for(let i=0;i<400;i++){for(const foe of foes)foe.update(.05,player);raid.update(.05);}
-  assert.ok(goblin.actor.position.z<before-3&&goblin.actor.position.z>59,`the goblin marched in (z ${before.toFixed(1)} → ${goblin.actor.position.z.toFixed(1)})`);
+  assert.ok(goblin.actor.position.z<58&&goblin.brain.engaged&&!goblin.brain.returning,`the goblin invaded into the village (z ${before.toFixed(1)} → ${goblin.actor.position.z.toFixed(1)})`);
+  // Retreating deeper into Montheim village must NOT leash wave foes back to the entrance.
+  player.position.set(0,0,-15);
+  const midZ=goblin.actor.position.z;
+  for(let i=0;i<160;i++){for(const foe of foes)foe.update(.05,player);raid.update(.05);}
+  assert.ok(goblin.brain.engaged&&!goblin.brain.returning,'still engaged deep inside the village');
+  assert.ok(goblin.actor.position.z<midZ-5,`keeps pursuing deeper into town (z ${midZ.toFixed(1)} → ${goblin.actor.position.z.toFixed(1)})`);
+  // 0.3 dialogue open: engaged foes must hold off attacks, arrows and damage until dialogue closes.
+  world.gameplayV03=true;
+  world.v03={story:{dialogueOpen:true}};
+  const archer=foes.find(foe=>foe.kind==='goblin-archer');
+  player.position.set(goblin.actor.position.x,0,goblin.actor.position.z-1);
+  const hpBefore=battle.combat.hp;
+  for(let i=0;i<60;i++){for(const foe of foes)foe.update(.05,player);raid.update(.05);}
+  assert.notEqual(goblin.brain.mode,'attack','goblin does not attack while dialogue is open');
+  assert.notEqual(archer.brain.mode,'attack','archer does not attack while dialogue is open');
+  assert.equal(archer.flying,false,'archer does not launch arrows while dialogue is open');
+  assert.equal(goblin.receiveBossHit({damage:40,bodyContact:true}),false,'melee hit is ignored during dialogue');
+  goblin.hitPlayer(40,goblin.actor.position);
+  goblin.poisonPlayer(15);
+  assert.equal(battle.combat.hp,hpBefore,'player takes zero damage while dialogue is open');
+  // 0.2 isolation: dialogue flag does nothing when gameplayV03 is false.
+  world.gameplayV03=false;
+  assert.equal(goblin.dialoguePaused,false,'0.2 ignores 0.3 dialogue pause');
+  world.gameplayV03=true;
+  world.v03.story.dialogueOpen=false;
+  let attackedAfterClose=false;
+  for(let i=0;i<80;i++){for(const foe of foes)foe.update(.05,player);raid.update(.05);if(goblin.brain.mode==='attack')attackedAfterClose=true;}
+  assert.ok(attackedAfterClose,'goblin resumes attacking once dialogue closes');
   // One falls: the next (the hobgoblin, last in the queue) comes in.
   goblin.brain.hit({damage:9999});goblin.update(.02,player);goblin.update(.02,player);
   assert.equal(defeats.length,1);assert.equal(defeats[0].wave,5);assert.equal(defeats[0].family,'goblin');assert.equal(defeats[0].kind,'goblin-warrior');

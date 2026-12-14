@@ -44,7 +44,16 @@ test('0.3 witch-cave enables open-vista moonlit sanctuary without breaking 0.2 d
     const sanctuary = createV03CaveSanctuary(world03, { assetsBaseUrl: null });
     world03.caveSanctuary = sanctuary;
     assert.equal(sanctuary.active, true);
-    assert.ok(sanctuary.inspect().meshes >= 6, 'creates sky dome, god rays, boss pillar, tethers, wisps, lantern flames');
+    assert.equal(sanctuary.inspect().meshes, 6, 'restrained moonlit cavern creates sky dome, 3 god rays, lantern flames & lake mist');
+    assert.equal(world03.scene.getMeshByName('v03-cave-boss-pillar'), null, 'boss violet cylinder pillar removed');
+    assert.equal(world03.scene.getMeshByName('v03-cave-altar-seal'), null, 'boss 15.6m purple floor magic seal removed');
+    assert.equal(world03.scene.getMeshByName('v03-cave-wisps'), null, 'excessive floating neon spores removed');
+    assert.equal(world03.scene.getMeshByName('v03-cave-tether-0'), null, 'violet soul tether tubes removed');
+    for (const matName of ['v03-cave-godray-mat', 'v03-cave-flame-mat', 'v03-cave-lake-mist-mat']) {
+      const m = world03.scene.getMaterialByName(matName);
+      assert.ok(m, `expected restrained sanctuary material ${matName}`);
+      assert.doesNotMatch(m.shaderPath.fragmentSource, /\bdiscard\s*;/, `${matName} must stay discard-free for mobile Early-Z`);
+    }
     sanctuary.update(1.5);
 
     // Leaving cave cleanly releases sanctuary meshes
@@ -186,6 +195,22 @@ test('all assembled WebGL2 GLSL shaders for 0.2 and 0.3 witch-cave and Elena dom
       }
       assert.equal(depth, 0, `${label} ${stage}: unbalanced braces (${depth})`);
     }
+    // WebGL2 / OpenGL ES 3.0 linker rejects shared uniforms with mismatched default float precision.
+    const defaultPrec = s => (s.match(/precision\s+(lowp|mediump|highp)\s+float\s*;/) || [])[1] || 'highp';
+    const extractUniformPrec = (s, defP) => {
+      const map = new Map();
+      const re = /\buniform\s+(?:(lowp|mediump|highp)\s+)?(?:float|vec[234]|mat[234])\s+([a-zA-Z_][a-zA-Z0-9_]*)\b/g;
+      let m;
+      while ((m = re.exec(s))) map.set(m[2], m[1] || defP);
+      return map;
+    };
+    const vsU = extractUniformPrec(vert, defaultPrec(vert));
+    const fsU = extractUniformPrec(frag, defaultPrec(frag));
+    for (const [name, vp] of vsU) {
+      if (fsU.has(name)) {
+        assert.equal(fsU.get(name), vp, `${label}: uniform '${name}' precision mismatch (VS=${vp}, FS=${fsU.get(name)})`);
+      }
+    }
   }
 
   for (const gameplayV03 of [false, true]) {
@@ -228,7 +253,7 @@ test('all assembled WebGL2 GLSL shaders for 0.2 and 0.3 witch-cave and Elena dom
         }
 
         const sanc = createV03CaveSanctuary(world, { ios: false, assetsBaseUrl: null });
-        for (const name of ['v03-cave-oculus-sky', 'v03-cave-ray-0', 'v03-cave-boss-pillar', 'v03-cave-tether-0', 'v03-cave-wisps', 'v03-cave-lantern-flames', 'v03-cave-lake-mist', 'v03-cave-altar-seal']) {
+        for (const name of ['v03-cave-oculus-sky', 'v03-cave-ray-0', 'v03-cave-lantern-flames', 'v03-cave-lake-mist']) {
           const m = world.scene.getMeshByName(name);
           assert.ok(m, `missing sanctuary mesh ${name}`);
           await prepareMapMaterials([m], { instances: m.hasThinInstances });

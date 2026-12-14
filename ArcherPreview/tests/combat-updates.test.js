@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Matrix, Vector3, NullEngine, Scene, TransformNode } from '@babylonjs/core';
 import { WarriorV2Controller } from '../src/warrior-v2.js';
 import { BossBrain, BOSS_ADVANCING_COMBO, BOSS_DAMAGE, BOSS_ATTACKS } from '../src/boss-spec.js';
-import { BossEncounter } from '../src/boss-encounter.js';
+import { BossEncounter, V03_BEAR_DAMAGE, V03_BEAR_MAX_DAMAGE } from '../src/boss-encounter.js';
 import { GoblinEncounter } from '../src/goblin-encounter.js';
 import { PlayerStrikeSampler, PLAYER_STRIKES } from '../src/player-strikes.js';
 import { BossGrab } from '../src/boss-grab.js';
@@ -136,4 +136,26 @@ for(const level of [0,5])test(`actual grab captures Judgment at rank ${level} be
  assert.equal(c.captured,true);assert.equal(c.action,null);assert.equal(c.held,false);assert.equal(b.gate.pending.length,0);
  for(let i=0;i<100;i++){const r=c.update(.1,{x:1});assert.equal(r.actionId,null);assert.equal(sampler.sample(r,null,null),null);}
  b.grab.reset();scene.dispose();engine.dispose();
+});
+
+test('0.3 bear grab spin-throw deals 50 damage and no bear hit exceeds 59 (even on rear crits) while 0.2 stays unchanged',()=>{
+ const v03=new BossEncounter({gameplayV03:true},()=>{});
+ v03.active=true;v03.player={position:Vector3.Zero()};
+ v03.actor={position:new Vector3(0,0,-2)};
+ assert.equal(V03_BEAR_DAMAGE.Skill_02,50);
+ assert.equal(v03.attackDamage({name:'Skill_02'}),50);
+ v03.playerHp=220;v03.playerMaxHp=220;
+ v03.grab.onImpact(true);
+ assert.equal(v03.playerHp,170,'0.3 bear grab spin-throw deals exactly 50 damage');
+ for(const name of Object.keys(BOSS_DAMAGE)){
+  const base=v03.attackDamage({name});
+  assert.ok(base>0&&base<=V03_BEAR_MAX_DAMAGE,`${name} base ${base} <= ${V03_BEAR_MAX_DAMAGE}`);
+  v03.playerHp=220;v03.playerInvulnerable=0;
+  v03.hitPlayer(base,new Vector3(0,0,-2),{critical:true});
+  const dealt=220-v03.playerHp;
+  assert.ok(dealt>0&&dealt<=V03_BEAR_MAX_DAMAGE,`${name} rear-crit dealt ${dealt} <= ${V03_BEAR_MAX_DAMAGE}`);
+ }
+ const v02=new BossEncounter({gameplayV03:false},()=>{});
+ assert.equal(v02.attackDamage({name:'Skill_02'}),300);
+ assert.equal(v02.attackDamage({name:'Skill_01'}),180);
 });

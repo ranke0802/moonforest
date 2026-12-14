@@ -150,12 +150,13 @@ export class ElenaEncounter extends BossEncounter {
   update(dt,player){
     if(!this.active||this.corpseGone)return;
     this.residentPosePrepared=false;
+    const dialoguePaused=this.dialoguePaused;
     if(this.spell?.advance){
-      if(this.brain.hp>0&&this.playerAlive){this.magicStopped=false;this.spell.advance(dt,this,player);}
-      else if(!this.magicStopped){this.magicStopped=true;this.spell.endFight();}
+      if(this.brain.hp>0&&this.playerAlive&&!dialoguePaused){this.magicStopped=false;this.spell.advance(dt,this,player);}
+      else if(!dialoguePaused&&!this.magicStopped){this.magicStopped=true;this.spell.endFight();}
     }
     if(this.reviewMode){this.prepareVisiblePose({align:false});this.updateReview(dt,player);return;}
-    if(this.brain.hp<=0||this.brain.stagger)this.spell?.reset();
+    if(this.brain.hp<=0||this.brain.stagger||dialoguePaused)this.spell?.reset();
     // Separate enter/leave distances so motion along the detection edge cannot
     // alternate returning home and attacking on adjacent frames.
     const slack=this.phase===2&&this.engaged?1.5:0;

@@ -107,6 +107,25 @@ test('0.3 outdoor vista ring keeps north gate >=120m clear, encloses forest tree
   }
   assert.ok(maxNorthZ>=214&&maxNorthZ<=216,`village north opening should reach ~215m (got ${maxNorthZ.toFixed(1)})`);
   assert.ok(minFwdDist>=120,`village north-gate forward cone must stay >=120m from z=79.5 (got ${minFwdDist.toFixed(1)}m)`);
+  // Village->Great Plains north corridor opens midground forest ring alpha cleanly (no forest wall across plains).
+  const northIdx=16*4;// segment 16/64 = +90 deg (+Z)
+  const eastIdx=0;// segment 0/64 = 0 deg (+X)
+  assert.equal(villageRing.uvs2[northIdx],0,'village north Great Plains vista must fade 2D forest ring to 0');
+  assert.equal(villageRing.uvs2[eastIdx],1,'village east flank keeps midground forest ring opaque');
+  // Arc-length U keeps native 4:1 aspect ratio without horizontal taffy stretching across all 3 outdoor modes.
+  for(const mode of ['village','great-plains','monster-forest']){
+    const ring=buildMidgroundRingGeometry(mode);
+    const totalU=ring.uvs[ring.uvs.length-2];
+    assert.ok(Math.abs(totalU-Math.round(totalU))<1e-6,`${mode} ring must wrap seamlessly to integer tiles (got ${totalU})`);
+    for(let i=0;i<64;i++){
+      const p0=i*6,p1=(i+1)*6,u0=i*4,u1=(i+1)*4;
+      const ds=Math.hypot(ring.positions[p1]-ring.positions[p0],ring.positions[p1+2]-ring.positions[p0+2]);
+      const avgH=0.5*((ring.positions[p0+4]-ring.positions[p0+1])+(ring.positions[p1+4]-ring.positions[p1+1]));
+      const du=ring.uvs[u1]-ring.uvs[u0];
+      const renderedAspect=(ds/du)/avgH;
+      assert.ok(renderedAspect>=3.4&&renderedAspect<=4.6,`${mode} seg ${i} aspect ${renderedAspect.toFixed(2)} must stay close to native 4:1`);
+    }
+  }
 
   const forestRing=buildMidgroundRingGeometry('monster-forest');
   let minForestR=Infinity;

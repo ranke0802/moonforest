@@ -33,6 +33,24 @@ import { sampleBoneCapsules } from './combat-runtime-core.js';
 import {BearCombatContact} from './bear-combat-contact.js';
 import {BearLocomotion} from './bear-locomotion.js';
 const EMPTY_CONTACTS=Object.freeze({hits:Object.freeze([]),hitStop:0});
+// 0.3 first-boss bear balance: grab spin-throw (Skill_02) = 50 and no bear blow exceeds 59
+// (including rear crits) so early players learn dodge/block/parry instead of getting one-shot.
+// 0.2 keeps BOSS_DAMAGE untouched.
+export const V03_BEAR_MAX_DAMAGE=59;
+export const V03_BEAR_DAMAGE=Object.freeze({
+  Right_Jab_from_Guard:26,
+  Left_Hook_from_Guard:32,
+  Shield_Push_Left:32,
+  Left_Uppercut_from_Guard:36,
+  Rising_Flying_Kick:42,
+  Flying_Fist_Kick:45,
+  Lunge_Spin_Kick:45,
+  Axe_Spin_Attack:48,
+  Skill_03:48,
+  Skill_02:50,
+  Skill_01:54,
+  Weapon_Combo:54,
+});
 const BOSS_HURT_PAIRS=[['mixamorig:Hips','mixamorig:Spine2',.48],['mixamorig:Neck','mixamorig:Head',.35],['mixamorig:LeftArm','mixamorig:LeftForeArm',.23],['mixamorig:LeftForeArm','mixamorig:LeftHand',.23],['mixamorig:RightArm','mixamorig:RightForeArm',.23],['mixamorig:RightForeArm','mixamorig:RightHand',.23],['mixamorig:LeftUpLeg','mixamorig:LeftLeg',.27],['mixamorig:LeftLeg','mixamorig:LeftFoot',.22],['mixamorig:RightUpLeg','mixamorig:RightLeg',.27],['mixamorig:RightLeg','mixamorig:RightFoot',.22]];
 const capPosition=p=>{
   const limit=enemyLimitAt(p),distance=Math.hypot(p.x,p.z);
@@ -66,7 +84,8 @@ export class BossEncounter {
       // Hand off the landing to the authored knockdown clip instead of rotating
       // the whole captured actor upright during BossGrab's generic recovery.
       this.grab.reset();
-      this.hitPlayer(BOSS_DAMAGE.Skill_02,this.actor.position,{superArmor:true,critical,grabImpact:true,knockdown:true,landed:true});
+      const v03Bear=this.world?.gameplayV03===true&&this.kind==='bear';
+      this.hitPlayer(v03Bear?V03_BEAR_DAMAGE.Skill_02:BOSS_DAMAGE.Skill_02,this.actor.position,{superArmor:true,critical:v03Bear?false:critical,grabImpact:true,knockdown:true,landed:true});
     },{heightAt:world.terrain?(x,z)=>world.terrain.heightAt(x,z):undefined,
       constrainLanding:(to,from)=>world.navigation?.constrain(to,from,playerDimensions(this.player).moveRadius,ENEMY_ARENA_RADIUS)});
   }
@@ -272,7 +291,13 @@ export class BossEncounter {
   contactSeparation(){const dimensions=playerDimensions(this.player);return this.dodgeContactClearance?dodgeSeparation(this,dimensions):this.radius+(this.kind==='bear'&&this.bearSize?dimensions.moveRadius:dimensions.standingClearance);}
   motionSpec(name){return BOSS_BY_NAME[name];}
   attackRange(spec){return bossAttackRange(spec)*(this.bearSize?.attackRangeScale??1);}
-  attackDamage(event){const base=BOSS_DAMAGE[event.name];return this.damageScale&&base?Math.round(base*this.damageScale):base;}
+  attackDamage(event){
+    if(this.world?.gameplayV03===true&&this.kind==='bear'){
+      const v03=V03_BEAR_DAMAGE[event?.name];
+      if(v03!=null)return Math.min(V03_BEAR_MAX_DAMAGE,v03);
+    }
+    const base=BOSS_DAMAGE[event.name];return this.damageScale&&base?Math.round(base*this.damageScale):base;
+  }
   isHeavyAttack(event){return BOSS_HEAVY_ATTACKS.has(event.name);}
   attackContactPoints(aim){return ['RightHand','LeftHand','RightFoot','LeftFoot'].map(n=>this.nodes[`mixamorig:${n}`].getAbsolutePosition()).sort((a,b)=>Vector3.DistanceSquared(a,aim)-Vector3.DistanceSquared(b,aim));}
   attackBodyContact(event){return this.kind==='bear'&&this.bearSize?this.bearCombatContact?.contact(event,this.player)===true:true;}
@@ -364,6 +389,7 @@ export class BossEncounter {
   get playerReaction(){return this.combat.reaction;}
   get potions(){return this.combat.potions;}
   get playerNodes(){return this.combat.nodes;} set playerNodes(value){this.combat.nodes=value;}
+  get dialoguePaused(){const s=this.world?.v03?.story;return this.world?.gameplayV03===true&&(s?.dialogueOpen===true||s?.caveDungeon?.modalOpen===true);}
   get canUsePotion(){return this.active&&!this.loading&&!this.grab.active&&!this.combat.grabOwner&&this.potions.canUse(this.playerHp,this.playerMaxHp);}
   usePotion(){
     if(!this.canUsePotion)return false;
@@ -379,7 +405,8 @@ export class BossEncounter {
     if(this.ownsCombat)this.combat.update(dt,player,this.onDamage);
     const direction=player.position.subtractToRef(this.actor.position,this.updateDirection??=new Vector3());direction.y=0;const distance=direction.length();
     const blocked=this.world.navigation&&(this.motionRootTravel!==false||this.brain.mode!=='attack')&&!this.world.navigation.segmentClear(this.actor.position,player.position,0,true);
-    const available=!this.combat.grabOwner||this.combat.grabOwner===this;
+    const dialoguePaused=this.dialoguePaused;
+    const available=!dialoguePaused&&(!this.combat.grabOwner||this.combat.grabOwner===this);
     const bearReach=this.kind==='bear'&&this.bearSize?bearApproachDistances(this.bearSize,playerDimensions(player).moveRadius):null;
     // Adapt the unchanged native AI gates to the current bear + real player
     // capsules; the previous 4.5m metre offsets cannot survive a size change.
@@ -392,8 +419,8 @@ export class BossEncounter {
     const turn=this.world.gameplayV03&&this.kind!=='elena'?(this.world.attackTurn??={holder:null}):null,holder=turn?.holder;
     const holderWindup=!!(holder?.brain?.chargeWindup?.pending||holder?.brain?.boarPreparation);
     const holderTooFar=!!(holder?.actor?.position&&player?.position&&Vector3.DistanceSquared(holder.actor.position,player.position)>324);
-    const turnFree=!turn||!holder||holder===this||!holder.active||holder.corpseGone||!(holder.brain?.hp>0)||holderTooFar||(holder.brain.mode!=='attack'&&!holderWindup);
-    if(turn&&turnFree&&holder&&holder!==this)turn.holder=null;
+    const turnFree=!dialoguePaused&&(!turn||!holder||holder===this||!holder.active||holder.corpseGone||!(holder.brain?.hp>0)||holderTooFar||(holder.brain.mode!=='attack'&&!holderWindup));
+    if(turn&&((dialoguePaused&&holder===this)||(turnFree&&holder&&holder!==this)))turn.holder=null;
     if(turn){
       if('permit' in this.brain)this.brain.permit=turnFree;
       else if(this.brain.actions)this.brain.attackPermit=turnFree;
@@ -401,6 +428,7 @@ export class BossEncounter {
     const ownWindup=!!(this.brain.chargeWindup?.pending||this.brain.boarPreparation);
     const gated=turn&&!('permit' in this.brain)&&!this.brain.actions&&!turnFree&&this.brain.mode!=='attack'&&!ownWindup;
     const result=this.brain.update(brainDt,blocked?Math.max(3.8,distance):brainDistance,this.playerAlive&&available&&!gated&&(!this.grab.active||this.grab.holding));this.pendingEvents=result.events;
+    if(dialoguePaused){this.pendingEvents.length=0;this.v02Telegraph?.reset?.();this.v02Ram?.reset?.();this.v02RamPhase=null;}
     if(turn&&turnFree&&(this.brain.mode==='attack'||this.brain.chargeWindup?.pending||this.brain.boarPreparation))turn.holder=this;
     // Travel keeps pace with the slowed clock, so a stretched lunge reaches as far as the authored one.
     if(brainDt<dt&&result.speed>0)result.speed*=brainDt/dt;
@@ -455,11 +483,12 @@ export class BossEncounter {
     }
     const spec=this.motionSpec(this.brain.state);
     // 0.3 draws the shaped ground warning instead (v03/attack-telegraph-fx.js); the old circle doubled it.
-    this.ring.isVisible=!this.world.gameplayV03&&this.kind!=='elena'&&this.brain.mode==='attack'&&!this.brain.impacted&&!this.brain.stagger;
+    this.ring.isVisible=!dialoguePaused&&!this.world.gameplayV03&&this.kind!=='elena'&&this.brain.mode==='attack'&&!this.brain.impacted&&!this.brain.stagger;
     this.warningRing.update(this.actor.position,this.attackRange(spec)+playerHurtBonus(this.player));
     if(this.world.gameplayV03){
       if(this.ring)this.ring.isVisible=false;
       syncFoeTelegraphZone(this);
+      if(dialoguePaused&&this.v03TelegraphZone)this.v03TelegraphZone.active=false;
     }
     applyHitFlash(this.asset.meshes,this.brain.flash,this.brain.flashDuration);
     this.onChange(this);
@@ -668,8 +697,8 @@ export class BossEncounter {
     this.lastHit=`전사 공격 BLOCK · ${duration}초 그로기`;
   }
   receiveBossHit({event,damage,grab=false,heavy=false,bodyContact=false,shieldContact=false,action,source=this.actor?.position,push=event?.push}){
-    // A held foe (holdExternally) deals no damage: a blow or a missile already on its way lands on nothing.
-    if(this.externalHold>0)return false;
+    // A held foe (holdExternally) or an open 0.3 dialogue deals no damage: a blow or a missile already on its way lands on nothing.
+    if(this.externalHold>0||this.dialoguePaused)return false;
     if(this.grab.active||(this.combat.grabOwner&&this.combat.grabOwner!==this)||!this.playerAlive||(!bodyContact&&!shieldContact))return false;
     // A grab checks range at its cast frame. Neither a dodge nor a shield can
     // block it; moving outside the capture radius is the way to escape.
@@ -704,10 +733,12 @@ export class BossEncounter {
     return true;
   }
   hitPlayer(damage,source,{superArmor=false,critical:fixedCritical,grabImpact=false,knockdown=false,landed=false,push=0}={}){
-    if(this.externalHold>0)return;
+    if(this.externalHold>0||this.dialoguePaused)return;
     if((this.playerInvulnerable&&!grabImpact)||!this.playerAlive)return;
     const critical=fixedCritical??(source?rearDamage(damage,source,this.player.position,facingYaw(this.playerNodes,this.player.rotation?.y||0)).critical:false);
-    damage=armoredDamage(damage*(critical?1.3:1),this.combat.defense);
+    let rawDamage=damage*(critical?1.3:1);
+    if(this.world?.gameplayV03===true&&this.kind==='bear')rawDamage=Math.min(V03_BEAR_MAX_DAMAGE,rawDamage);
+    damage=armoredDamage(rawDamage,this.combat.defense);
     // 0.3 (2026-12-08, user): a hit in the saddle throws the rider; the horse goes down (riding-horse.js).
     if(!knockdown&&!grabImpact&&this.world?.riding?.mounted===true)knockdown=true;
     const previousHp=this.playerHp;

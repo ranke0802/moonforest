@@ -156,7 +156,7 @@ export function installMonsterTerritory(encounter,territory,{walkSpeed=1,getPlay
       if(state.phase!=='watch'){watchState=lying(b)&&!stood?alertState:idleState;ambientMoving=false;changePhase('watch');}
       // A wandering animal must still notice a close approach to its actual
       // body. The authored outer circle remains the hard combat leash.
-      innerTime=Math.min(playerDistance,actorDistance)<=combatRadius?innerTime+dt:0;
+      innerTime=!encounter.dialoguePaused&&Math.min(playerDistance,actorDistance)<=combatRadius?innerTime+dt:0;
       if(innerTime+1e-6>=1){
         // An inner circle on the other side of a cliff/wall is not an
         // invitation to fight. Test only at confirmation, not every frame.

@@ -71,7 +71,7 @@ void main() {
 `;
 
 const PANORAMA_FS = /* glsl */`
-precision mediump float;
+precision highp float;
 varying vec2 vUv;
 uniform sampler2D uTex;
 uniform vec3 uTint;
@@ -99,18 +99,22 @@ const MIDGROUND_VS = /* glsl */`
 precision highp float;
 attribute vec3 position;
 attribute vec2 uv;
+attribute vec2 uv2;
 uniform mat4 world;
 uniform mat4 viewProjection;
 varying vec2 vUv;
+varying float vFade;
 void main() {
   vUv = uv;
+  vFade = uv2.x;
   gl_Position = viewProjection * (world * vec4(position, 1.0));
 }
 `;
 
 const MIDGROUND_FS = /* glsl */`
-precision mediump float;
+precision highp float;
 varying vec2 vUv;
+varying float vFade;
 uniform sampler2D uTex;
 uniform vec3 uTint;
 uniform vec3 uHaze;
@@ -121,7 +125,7 @@ uniform vec2 uImageProc;
 void main() {
   // Discard-free alpha blend keeps mobile Early-Z / LRZ intact behind terrain, houses & trees.
   vec4 tex = texture2D(uTex, vUv);
-  float alpha = smoothstep(0.02, 0.07, tex.a);
+  float alpha = smoothstep(0.02, 0.07, tex.a) * vFade;
   float crownMask = smoothstep(0.45, 0.95, vUv.y);
   float footBlend = smoothstep(0.14, 0.0, vUv.y);
   // Gently lift harsh dark ink lines in the 2D treeline so it blends cleanly behind 3D foreground trees.
@@ -161,22 +165,25 @@ function angularPassage(angle, center, inner, outer) {
 }
 
 export function buildMidgroundRingGeometry(mode = 'village') {
-  const segments = 64, repeatU = mode === 'monster-forest' ? 3 : 4;
+  const segments = 64, texAspect = 4.0; // midground-forest-ring.webp is 2048x512 (4:1)
   const baseR = mode === 'great-plains' ? 142 : mode === 'monster-forest' ? 84 : 96;
   const yBottom = mode === 'great-plains' ? -6 : -3.5;
   const yTop = mode === 'great-plains' ? 21 : mode === 'monster-forest' ? 17.5 : 18.5;
-  const positions = [], uvs = [], indices = [];
+  const pts = [];
   for (let i = 0; i <= segments; i++) {
     const t = i / segments;
     const angle = t * TAU;
     let r = baseR;
     let top = yTop;
+    let fade = 1;
     if (mode === 'village') {
-      // Push back widely past the north gate's plains-outskirts lookout hill (+Z = +90 deg)
-      // so standing at z=79.5 looking NE/N/NW keeps the painted treeline >= 120m away.
+      // Push back past the north gate's plains-outskirts lookout hill (+Z = +90 deg)
+      // AND smoothly open alpha to 0 across the north Great Plains sight corridor so a
+      // dense 2D forest wall never blocks the open plains vista ahead of the village road.
       const northOpen = angularPassage(angle, Math.PI * 0.5, 0.52, 0.96);
       r += northOpen * 119;
       top += northOpen * 10;
+      fade = 1 - angularPassage(angle, Math.PI * 0.5, 0.60, 1.05);
     } else if (mode === 'great-plains') {
       // Push back past the 3D village exterior (center (-164,-65), r=176m, world angle -158.5 deg)
       // so the full Montheim village roofs & watchtowers sit cleanly in front of the forest ring.
@@ -187,24 +194,40 @@ export function buildMidgroundRingGeometry(mode = 'village') {
       r += Math.max(townOpen * 106, forestOpen * 62);
       top += Math.max(townOpen * 9.5, forestOpen * 6.0);
     }
-    const x = Math.cos(angle) * r;
-    const z = Math.sin(angle) * r;
-    const u = t * repeatU;
+    pts.push({ x: Math.cos(angle) * r, z: Math.sin(angle) * r, top, fade });
+  }
+  // Arc-length-proportional U mapping keeps tree proportions near 1:1 native aspect (4:1)
+  // around the whole cylinder AND along radial push-out shoulders (no horizontal taffy stretch).
+  const uRaw = new Float64Array(segments + 1);
+  for (let i = 1; i <= segments; i++) {
+    const ds = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
+    const avgH = 0.5 * ((pts[i].top - yBottom) + (pts[i - 1].top - yBottom));
+    uRaw[i] = uRaw[i - 1] + ds / (Math.max(8, avgH) * texAspect);
+  }
+  const totalU = uRaw[segments] || 1;
+  const tiles = Math.max(4, Math.round(totalU));
+  const uScale = tiles / totalU;
+  const positions = [], uvs = [], uvs2 = [], indices = [];
+  for (let i = 0; i <= segments; i++) {
+    const { x, z, top, fade } = pts[i];
+    const u = uRaw[i] * uScale;
     positions.push(x, yBottom, z, x, top, z);
     uvs.push(u, 0, u, 1);
+    uvs2.push(fade, 0, fade, 0);
   }
   for (let i = 0; i < segments; i++) {
     const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
     // Inward-facing CW winding (matches Babylon LH Mesh.BACKSIDE) so backFaceCulling = true culls the far shell.
     indices.push(a, b, c, b, d, c);
   }
-  return { positions, uvs, indices };
+  return { positions, uvs, uvs2, indices };
 }
 
 function createPaintedHorizonBackdrop(scene) {
-  // Infinite-distance Alpine peak cylinder: physically realistic distant elevation (~6.1 deg above
-  // horizon, repeatU=3) so mountains frame village roofs & treetops gracefully with wide open sky above.
-  const segments = 64, radius = 140, yBottom = -11, yTop = 15.0, repeatU = 3;
+  // Infinite-distance Alpine peak cylinder: horizon-mountains.webp is 2048x768 (2.67:1).
+  // Use repeatU=8 with height=31m (~8.5 deg elevation) so peaks keep natural alpine angles
+  // without horizontal taffy stretching while leaving wide open sky above roofs & treetops.
+  const segments = 64, radius = 140, yBottom = -10, yTop = 21.0, repeatU = 8;
   const positions = [], uvs = [], indices = [];
   for (let i = 0; i <= segments; i++) {
     const t = i / segments;
@@ -264,13 +287,14 @@ function createPaintedHorizonBackdrop(scene) {
   const midData = new VertexData();
   midData.positions = midGeom.positions;
   midData.uvs = midGeom.uvs;
+  midData.uvs2 = midGeom.uvs2;
   midData.indices = midGeom.indices;
   midData.applyToMesh(midMesh, false);
 
   const midMat = new ShaderMaterial('midground-forest-panorama', scene,
     { vertexSource: MIDGROUND_VS, fragmentSource: MIDGROUND_FS },
     {
-      attributes: ['position', 'uv'],
+      attributes: ['position', 'uv', 'uv2'],
       uniforms: ['world', 'viewProjection', 'uTint', 'uHaze', 'uHazeStrength', 'uSunGlow', 'uGroundBlend', 'uImageProc'],
       samplers: ['uTex'],
       needAlphaBlending: true,

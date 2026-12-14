@@ -1,17 +1,16 @@
-// MoonForest 0.3 — Witch Cave Redesign: "Sunken Moonlit Cathedral" (수몰된 월광 대성당)
+// MoonForest 0.3 — Witch Cave Redesign: "Restrained Moonlit Cavern" (절제된 월광 대동굴)
 // 0.3-only module: zero impact on 0.2, zero changes to collision/navigation/quests.
 // Provides:
 //   - Shared FX Lab 0-texture procedural sky GLSL + palette (reused by 2P Domain Expansion)
 //     with `#ifdef MOBILE_DOMAIN` fast path for 60 FPS mobile fragment budget
 //   - Starry Milky Way & full moon dome seen through the open ceiling Oculus
-//   - 3 Volumetric Moonlight God Rays, 28m Boss Violet Soul Pillar, Soul Collector Tethers
-//   - 1-draw GPU zone-colored rising Spores/Candle Embers/Soul Wisps + Lantern Flame Glows
-//   - 1-draw low-lying Mirror Lake Mist + 1-draw Sacred Boss Cathedral Floor Rune Seal
+//   - 3 Subtle Moonlight God Rays (discard-free)
+//   - 1-draw discard-free Lantern Flame Glows covering existing + pilot + clue votive lanterns
+//   - 1-draw discard-free low-lying Mirror Lake Mist
 //   - 100% tone-unified KTX2 cave/dark-forest landmarks (applyVillageToon + caveAtmosphere + caveFog):
-//     * Colossal stone cathedral arches (Apse, Twin Wings, Cliff Overlook, Submerged Lake Arch)
-//     * 8 towering Cathedral Great Columns ringing the outer Boss Sanctuary + 2 sunken lake spires
-//     * 6 hanging Oculus Stalactite Canopies framing the open starry skylights
-//     * 4 petrified dead trees gripping high rock shoulders along the sunlit/moonlit rim
+//     * Colossal stone cathedral arches (Submerged Mirror Lake Arch framing the jump lane, Apse, Twin Wings, etc.)
+//     * 8 towering Cathedral Great Columns ringing the outer Boss Sanctuary + 2 background lake spires
+//     * 4 petrified dead trees gripping high rock shoulders along the moonlit rim
 //     * Slope-verified, deeply grounded bioluminescent fungi with true 3D cave toon shading
 import {
   Color3,
@@ -26,13 +25,15 @@ import {
 } from '@babylonjs/core';
 import '@babylonjs/core/Shaders/ShadersInclude/instancesDeclaration.js';
 import '@babylonjs/core/Shaders/ShadersInclude/instancesVertex.js';
-import { CAVE_BOSS, CAVE_PLACEMENTS, CAVE_STORY_ZONES } from '../witch-cave-layout.js';
+import { CAVE_BOSS, CAVE_PLACEMENTS } from '../witch-cave-layout.js';
 import { initializeVillageMeshopt } from '../village-meshopt.js';
 import { initializeVillageKtx2 } from '../village-ktx2.js';
 import { applyVillageToon } from '../village-toon.js';
 import { loadOwnedModel } from './owned-model.js';
 import { createBossPreparation } from '../boss-preparation.js';
 import { prepareModelShaders } from '../boss-shader-warmup.js';
+import { CAVE_PILOT_LANTERNS } from './cave-platforms.js';
+import { CAVE_CLUE_LANTERNS } from './cave-dungeon.js';
 
 const lerp = (a, b, t) => a + (b - a) * t;
 
@@ -208,7 +209,7 @@ export function applyFxSkyUniforms(materials, sample) {
 }
 
 // ---------------------------------------------------------------------------
-// 2. Cave Sanctuary Volumetric, Mist, Floor Rune & Particle Shaders (0 textures)
+// 2. Cave Sanctuary Restrained Volumetric, Mist & Lantern Flame Shaders (0 textures, discard-free)
 // ---------------------------------------------------------------------------
 const GODRAY_VS = /* glsl */`
 precision highp float;
@@ -225,62 +226,11 @@ uniform vec3 cameraPos;uniform float uTime;uniform float uIntensity;uniform vec3
 ${FXLAB_NOISE_GLSL}
 void main(){
   vec3 V=normalize(cameraPos-vPos);
-  float edge=pow(abs(dot(normalize(vN),V)),1.95);
-  float along=smoothstep(0.,.22,vUv.y)*smoothstep(1.,.22,vUv.y);
-  float dust=.65+.35*vnoise(vec2(vUv.x*7.,vUv.y*3.-uTime*.22));
+  float edge=pow(abs(dot(normalize(vN),V)),2.15);
+  float along=smoothstep(0.,.24,vUv.y)*smoothstep(1.,.24,vUv.y);
+  float dust=.72+.28*vnoise(vec2(vUv.x*6.,vUv.y*2.6-uTime*.18));
   float a=edge*along*dust*uIntensity;
   gl_FragColor=vec4(uColor*a,a);
-}
-`;
-
-const TETHER_FS = /* glsl */`
-precision highp float;
-varying vec2 vUv;
-uniform float uTime;uniform float uIntensity;uniform vec3 uColorA;uniform vec3 uColorB;
-void main(){
-  float core=exp(-pow((vUv.x-.5)*5.2,2.));
-  float pulse=.55+.45*sin(vUv.y*22.-uTime*5.2);
-  float ends=smoothstep(0.,.08,vUv.y)*smoothstep(1.,.88,vUv.y);
-  float a=core*pulse*ends*uIntensity;
-  vec3 col=mix(uColorA,uColorB,core);
-  gl_FragColor=vec4(col*a*1.35,clamp(a,0.,1.));
-}
-`;
-
-const WISP_VS = /* glsl */`
-precision highp float;
-attribute vec3 position;attribute vec2 uv;attribute vec4 wispSeed;
-#include<instancesDeclaration>
-uniform mat4 view;uniform mat4 viewProjection;uniform float uTime;
-varying vec2 vUv;varying float vAlpha;varying vec3 vCol;
-void main(){
-  #include<instancesVertex>
-  vec3 base=finalWorld[3].xyz;
-  base.y+=mod(uTime*(.42+wispSeed.w*.45)+wispSeed.z*8.,7.5);
-  base.x+=sin(uTime*.85+wispSeed.x*18.)*.7;
-  base.z+=cos(uTime*.78+wispSeed.y*15.)*.7;
-  vec3 right=vec3(view[0][0],view[1][0],view[2][0]);
-  vec3 up=vec3(view[0][1],view[1][1],view[2][1]);
-  float sz=.12+wispSeed.w*.14;
-  vec3 wp=base+(right*position.x+up*position.y)*sz;
-  vUv=uv;
-  vAlpha=.45+.55*sin(uTime*2.6+wispSeed.z*25.);
-  if(length(base.xz-vec2(29.,-30.))<24. || length(base.xz-vec2(-35.,-18.))<15.) vCol=vec3(.84,.48,1.0);
-  else if(length(base.xz-vec2(-30.,19.))<11.) vCol=vec3(1.0,.76,.38);
-  else if(length(base.xz-vec2(-10.,7.))<24.) vCol=vec3(.30,.96,.84);
-  else vCol=vec3(.56,.88,1.0);
-  gl_Position=viewProjection*vec4(wp,1.);
-}
-`;
-
-const WISP_FS = /* glsl */`
-precision highp float;
-varying vec2 vUv;varying float vAlpha;varying vec3 vCol;
-uniform float uIntensity;
-void main(){
-  vec2 d=vUv*2.-1.;float r2=dot(d,d);if(r2>1.)discard;
-  float g=(exp(-r2*9.)+exp(-r2*3.)*.45)*vAlpha*uIntensity;
-  gl_FragColor=vec4(vCol*g,clamp(g,0.,1.));
 }
 `;
 
@@ -304,20 +254,23 @@ void main(){
 }
 `;
 
+// Discard-free additive flame billboard (preserves mobile Early-Z / HSR)
 const FLAME_FS = /* glsl */`
 precision highp float;
 varying vec2 vUv;varying float vFlicker;varying vec3 vCol;
 uniform float uIntensity;
 void main(){
-  vec2 d=vUv*2.-1.;float r2=dot(d,d);if(r2>1.)discard;
-  float core=exp(-r2*14.);
-  float halo=exp(-r2*2.8)*.52;
+  vec2 d=vUv*2.-1.;float r2=dot(d,d);
+  float edge=smoothstep(1.0,.18,r2);
+  float core=exp(-r2*14.)*edge;
+  float halo=exp(-r2*2.8)*.48*edge;
+  float a=clamp(core+halo,0.,1.);
   vec3 c=mix(vCol,vec3(1.,.96,.85),core)*vFlicker*uIntensity;
-  gl_FragColor=vec4(c*(core+halo),clamp(core+halo,0.,1.));
+  gl_FragColor=vec4(c*a,a);
 }
 `;
 
-// 1-draw horizontal drifting mist sheets hovering softly above the central mirror lake
+// 1-draw discard-free horizontal drifting mist sheets hovering softly above the central mirror lake
 const LAKE_MIST_VS = /* glsl */`
 precision highp float;
 attribute vec3 position;attribute vec2 uv;attribute vec4 mistSeed;
@@ -342,45 +295,13 @@ varying vec2 vUv;varying vec4 vSeed;
 uniform float uTime;uniform float uIntensity;
 ${FXLAB_NOISE_GLSL}
 void main(){
-  vec2 p=vUv*2.-1.;float r2=dot(p,p);if(r2>1.)discard;
-  float radial=pow(1.-r2,1.85);
+  vec2 p=vUv*2.-1.;float r2=dot(p,p);
+  float radial=pow(max(0.,1.-r2),2.1);
   float n=vnoise(vUv*3.1+vec2(uTime*.055+vSeed.x*5.,-uTime*.04+vSeed.y*5.));
   float wisps=.52+.48*smoothstep(.22,.82,n);
   float a=radial*wisps*vSeed.w*uIntensity;
   vec3 col=mix(vec3(.24,.56,.78),vec3(.56,.86,.94),n);
   gl_FragColor=vec4(col*a,a);
-}
-`;
-
-// 1-draw sacred arcane floor seal etched across the Boss Cathedral stone floor
-const ALTAR_SEAL_VS = /* glsl */`
-precision highp float;
-attribute vec3 position;attribute vec2 uv;
-uniform mat4 world;uniform mat4 viewProjection;
-varying vec2 vUv;
-void main(){vUv=uv;gl_Position=viewProjection*(world*vec4(position,1.));}
-`;
-
-const ALTAR_SEAL_FS = /* glsl */`
-precision highp float;
-varying vec2 vUv;
-uniform float uTime;uniform float uIntensity;
-void main(){
-  vec2 p=vUv*2.-1.;float r=length(p);if(r>1.)discard;
-  float ang=atan(p.y,p.x);
-  float outer=exp(-pow((r-.88)*32.,2.));
-  float mid=exp(-pow((r-.64)*34.,2.));
-  float inner=exp(-pow((r-.34)*30.,2.));
-  float petal=exp(-pow((r-(.49+.14*cos(ang*8.+uTime*.18)))*26.,2.));
-  float rays=pow(max(0.,cos(ang*8.-uTime*.12)),12.)*smoothstep(.32,.40,r)*smoothstep(.88,.68,r);
-  float notches=step(.55,sin(ang*24.+uTime*.22))*exp(-pow((r-.76)*24.,2.))*.65;
-  float breath=.78+.22*sin(uTime*1.35-r*4.5);
-  float glow=(outer*.95+mid*.80+inner*.72+petal*.62+rays*.45+notches)*breath;
-  float halo=smoothstep(1.,.12,r)*.16*breath;
-  float a=(glow+halo)*uIntensity;
-  if(a<.005)discard;
-  vec3 col=mix(vec3(.48,.28,.92),vec3(.88,.82,1.0),clamp(glow*.85,0.,1.));
-  gl_FragColor=vec4(col*a,clamp(a,0.,1.));
 }
 `;
 
@@ -391,9 +312,10 @@ void main(){
 
 // Monumental stone cathedral arches (cave-04-natural-arch, 9m wide x 4.6m tall)
 const ARCH_PLACEMENTS = Object.freeze([
-  // 1) Half-submerged cathedral arch rising out of the central mirror lake (-10, 7) beneath the main moonlight beam
-  Object.freeze({ x: -14.2, y: -3.85, z: 4.5, rotY: 0.65, rotX: 0.03, rotZ: -0.04, scale: 1.95 }),
-  // 2) Grand Sanctuary Apse Arch framing the Resurrection Altar & 28m Violet Soul Pillar
+  // 1) Half-submerged cathedral arch spanning directly over the Mirror Lake jump lane
+  //    between Oculus Sanctuary Isle (-22.5, 10.1) and Arch Ledge (-20.0, 5.1) — apex y=+6.54m!
+  Object.freeze({ x: -20.8, y: -2.2, z: 6.8, rotY: -0.58, rotX: 0.02, rotZ: -0.02, scale: 1.90 }),
+  // 2) Grand Sanctuary Apse Arch framing the Resurrection Altar
   Object.freeze({ x: 29.0, y: 4.9, z: -45.2, rotY: 0.0, rotX: 0.0, rotZ: 0.0, scale: 1.95 }),
   // 3) Twin flanking basilica wing arches embracing the Boss Cathedral apse
   Object.freeze({ x: 15.4, y: 5.2, z: -36.8, rotY: 1.15, rotX: 0.0, rotZ: 0.0, scale: 1.48 }),
@@ -407,11 +329,11 @@ const ARCH_PLACEMENTS = Object.freeze([
 ]);
 
 // 8 towering Cathedral Great Columns ringing the Boss Sanctuary perimeter (r=15.8 > CAVE_BOSS.r=14)
-// avoiding west/east approach roads, plus 2 sunken lake ruin spires in the central cavern.
+// avoiding west/east approach roads, plus 2 background sunken lake spires strictly clear of the pilot lane.
 const BOSS_COLUMN_ANGLES = Object.freeze([-2.62, -2.10, -1.04, -0.52, 0.16, 1.28, 1.88, 2.46]);
 const LAKE_SPIRE_PLACEMENTS = Object.freeze([
   Object.freeze({ x: -4.5, y: -4.2, z: 13.8, rotY: 1.1, scale: 1.05 }),
-  Object.freeze({ x: -19.5, y: -4.0, z: -2.5, rotY: 2.6, scale: 0.95 }),
+  Object.freeze({ x: -4.5, y: -4.0, z: -1.8, rotY: 2.6, scale: 0.95 }),
 ]);
 
 // Hanging mid-air oculus canopy boulders were removed in 0.3 (they floated ~15m below
@@ -474,12 +396,8 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
   let skyDome = null;
   let skyMat = null;
   let godRayMat = null;
-  let bossPillarMat = null;
-  let tetherMat = null;
-  let wispMat = null;
   let flameMat = null;
   let lakeMistMat = null;
-  let altarSealMat = null;
   const ownedAssets = [];
   const ownedClonedMaterials = [];
   const ownedMeshes = [];
@@ -510,11 +428,11 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
     ownedMeshes.length = 0;
     for (const n of ownedNodes) { try { if (!n.isDisposed()) n.dispose(); } catch { /* ignore */ } }
     ownedNodes.length = 0;
-    for (const mat of [skyMat, godRayMat, bossPillarMat, tetherMat, wispMat, flameMat, lakeMistMat, altarSealMat]) {
+    for (const mat of [skyMat, godRayMat, flameMat, lakeMistMat]) {
       try { mat?.dispose(); } catch { /* ignore */ }
     }
-    skyDome = null; skyMat = null; godRayMat = null; bossPillarMat = null;
-    tetherMat = null; wispMat = null; flameMat = null; lakeMistMat = null; altarSealMat = null;
+    skyDome = null; skyMat = null; godRayMat = null;
+    flameMat = null; lakeMistMat = null;
     try { root?.dispose(); } catch { /* ignore */ }
     root = null;
   }
@@ -552,7 +470,7 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
     skyDome.metadata = { caveNoShadow: true, caveBackdrop: true };
     ownedMeshes.push(skyDome);
 
-    // 2) Volumetric Moonlight God Rays streaming down through the open ceiling Oculus
+    // 2) Subtle Volumetric Moonlight God Rays streaming down through the open ceiling Oculus
     godRayMat = new ShaderMaterial('v03-cave-godray-mat', scene, { vertexSource: GODRAY_VS, fragmentSource: GODRAY_FS }, {
       attributes: ['position', 'normal', 'uv'],
       uniforms: ['world', 'viewProjection', 'cameraPos', 'uTime', 'uIntensity', 'uColor'],
@@ -563,7 +481,7 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
     godRayMat.backFaceCulling = false;
     godRayMat.setColor3('uColor', new Color3(0.56, 0.86, 1.0));
 
-    [[-10, 9.5, 7, 3.8, 9.5, 26], [-38, 10.5, 39, 2.5, 6.2, 24], [7, 10.5, 25, 2.6, 6.4, 24]].forEach(([x, y, z, dt, db, h], i) => {
+    [[-15, 9.5, 8.5, 4.0, 10.0, 26], [-38, 10.5, 39, 2.4, 5.8, 24], [7, 10.5, 25, 2.5, 6.0, 24]].forEach(([x, y, z, dt, db, h], i) => {
       const cone = MeshBuilder.CreateCylinder(`v03-cave-ray-${i}`, { height: h, diameterTop: dt, diameterBottom: db, tessellation: 18, cap: Mesh.NO_CAP }, scene);
       cone.parent = root;
       cone.position.set(x, y, z);
@@ -574,104 +492,32 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
       ownedMeshes.push(cone);
     });
 
-    // 3) 28m Boss Violet Soul Pillar rising from the Resurrection Altar (29, -39.5)
-    bossPillarMat = new ShaderMaterial('v03-cave-boss-pillar-mat', scene, { vertexSource: GODRAY_VS, fragmentSource: GODRAY_FS }, {
-      attributes: ['position', 'normal', 'uv'],
-      uniforms: ['world', 'viewProjection', 'cameraPos', 'uTime', 'uIntensity', 'uColor'],
-      needAlphaBlending: true,
-    });
-    bossPillarMat.alphaMode = Constants.ALPHA_ADD;
-    bossPillarMat.disableDepthWrite = true;
-    bossPillarMat.backFaceCulling = false;
-    bossPillarMat.setColor3('uColor', new Color3(0.82, 0.44, 1.0));
-    const ritual = CAVE_STORY_ZONES.resurrection;
-    const pillar = MeshBuilder.CreateCylinder('v03-cave-boss-pillar', { height: 28, diameterTop: 2.6, diameterBottom: 5.4, tessellation: 20, cap: Mesh.NO_CAP }, scene);
-    pillar.parent = root;
-    pillar.position.set(ritual.x, ritual.height + 13.5, ritual.z);
-    pillar.material = bossPillarMat;
-    pillar.isPickable = false;
-    pillar.metadata = { caveNoShadow: true };
-    ownedMeshes.push(pillar);
-
-    // 4) Flowing Violet Soul Tether Ribbons from Soul Collector Arms -> Resurrection Altar Apex
-    tetherMat = new ShaderMaterial('v03-cave-tether-mat', scene, { vertexSource: GODRAY_VS, fragmentSource: TETHER_FS }, {
-      attributes: ['position', 'normal', 'uv'],
-      uniforms: ['world', 'viewProjection', 'uTime', 'uIntensity', 'uColorA', 'uColorB'],
-      needAlphaBlending: true,
-    });
-    tetherMat.alphaMode = Constants.ALPHA_ADD;
-    tetherMat.disableDepthWrite = true;
-    tetherMat.backFaceCulling = false;
-    tetherMat.setColor3('uColorA', new Color3(0.66, 0.30, 1.0));
-    tetherMat.setColor3('uColorB', new Color3(1.0, 0.80, 1.0));
-    const apex = new Vector3(ritual.x, ritual.height + 8.6, ritual.z);
-    const tetherSources = [
-      new Vector3(24.7, ritual.height + 3.6, -39.3),
-      new Vector3(33.3, ritual.height + 3.6, -39.3),
-      new Vector3(18.5, ritual.height + 4.4, -33.0),
-      new Vector3(39.5, ritual.height + 4.4, -33.0),
+    // 3) 1-draw discard-free GPU Flickering Lantern Flame Billboards covering ALL real votive lanterns
+    //    (original cave lanterns + Central Mirror Lake pilot lanterns + 3 clue sanctuary lanterns)
+    const allLanterns = [
+      ...CAVE_PLACEMENTS.filter(p => p.asset?.includes('votive-lantern')).map(p => ({
+        x: p.x,
+        y: (p.elevation ?? world.terrain?.heightAt?.(p.x, p.z) ?? 0) + 0.86 * (p.scale ?? 1),
+        z: p.z,
+        scale: p.scale ?? 1,
+        violet: Math.hypot(p.x - CAVE_BOSS.x, p.z - CAVE_BOSS.z) < 22 || Math.hypot(p.x + 35, p.z + 18) < 13,
+      })),
+      ...CAVE_PILOT_LANTERNS.map(p => ({
+        x: p.x,
+        y: p.y + 0.86 * (p.scale ?? 1),
+        z: p.z,
+        scale: p.scale ?? 1,
+        violet: p.violet === true,
+      })),
+      ...CAVE_CLUE_LANTERNS.map(p => ({
+        x: p.x,
+        y: (world.terrain?.heightAt?.(p.x, p.z) ?? 0) + 0.86 * (p.scale ?? 1),
+        z: p.z,
+        scale: p.scale ?? 1,
+        violet: p.violet === true,
+      })),
     ];
-    tetherSources.forEach((src, i) => {
-      const mid = src.add(apex).scale(0.5);
-      mid.y += 3.0 + (i % 2) * 1.1;
-      const pts = [];
-      for (let s = 0; s <= 10; s++) {
-        const k = s / 10, ik = 1 - k;
-        pts.push(new Vector3(
-          ik * ik * src.x + 2 * ik * k * mid.x + k * k * apex.x,
-          ik * ik * src.y + 2 * ik * k * mid.y + k * k * apex.y,
-          ik * ik * src.z + 2 * ik * k * mid.z + k * k * apex.z,
-        ));
-      }
-      const tube = MeshBuilder.CreateTube(`v03-cave-tether-${i}`, { path: pts, radius: 0.12, tessellation: 6 }, scene);
-      tube.parent = root;
-      tube.material = tetherMat;
-      tube.isPickable = false;
-      tube.metadata = { caveNoShadow: true };
-      ownedMeshes.push(tube);
-    });
-
-    // 5) 1-draw GPU Zone-Colored Rising Spores / Candle Embers / Soul Wisps
-    const wispMesh = new Mesh('v03-cave-wisps', scene);
-    wispMesh.parent = root;
-    const wvd = new VertexData();
-    wvd.positions = [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0];
-    wvd.uvs = [0, 0, 1, 0, 1, 1, 0, 1];
-    wvd.indices = [0, 1, 2, 0, 2, 3];
-    wvd.applyToMesh(wispMesh, false);
-    wispMat = new ShaderMaterial('v03-cave-wisp-mat', scene, { vertexSource: WISP_VS, fragmentSource: WISP_FS }, {
-      attributes: ['position', 'uv', 'wispSeed'],
-      uniforms: ['world', 'view', 'viewProjection', 'uTime', 'uIntensity'],
-      needAlphaBlending: true,
-    });
-    wispMat.alphaMode = Constants.ALPHA_ADD;
-    wispMat.disableDepthWrite = true;
-    wispMat.backFaceCulling = false;
-    wispMesh.material = wispMat;
-    wispMesh.isPickable = false;
-    wispMesh.alwaysSelectAsActiveMesh = true;
-    wispMesh.metadata = { caveNoShadow: true };
-    const wispCount = ios ? 96 : 150;
-    const wMats = new Float32Array(wispCount * 16);
-    const wSeeds = new Float32Array(wispCount * 4);
-    let ws = 109;
-    const wrnd = () => { ws = (Math.imul(ws, 1664525) + 1013904223) >>> 0; return ws / 4294967296; };
-    const wm = new Matrix();
-    for (let i = 0; i < wispCount; i++) {
-      const x = -48 + wrnd() * 98, z = -44 + wrnd() * 92;
-      const baseH = Number.isFinite(world.terrain?.heightAt?.(x, z)) ? world.terrain.heightAt(x, z) : 0;
-      const y = Math.max(-2.2, baseH) + 0.3 + wrnd() * 5.0;
-      Matrix.TranslationToRef(x, y, z, wm);
-      wm.copyToArray(wMats, i * 16);
-      wSeeds[i * 4] = wrnd(); wSeeds[i * 4 + 1] = wrnd(); wSeeds[i * 4 + 2] = wrnd(); wSeeds[i * 4 + 3] = wrnd();
-    }
-    wispMesh.thinInstanceSetBuffer('matrix', wMats, 16, true);
-    wispMesh.thinInstanceSetBuffer('wispSeed', wSeeds, 4, true);
-    ownedMeshes.push(wispMesh);
-
-    // 6) 1-draw GPU Flickering Lantern Flame Billboards inside every real votive-lantern
-    const lanterns = CAVE_PLACEMENTS.filter(p => p.asset?.includes('votive-lantern'));
-    if (lanterns.length) {
+    if (allLanterns.length) {
       const flameMesh = new Mesh('v03-cave-lantern-flames', scene);
       flameMesh.parent = root;
       const fvd = new VertexData();
@@ -691,25 +537,23 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
       flameMesh.isPickable = false;
       flameMesh.alwaysSelectAsActiveMesh = true;
       flameMesh.metadata = { caveNoShadow: true };
-      const fMats = new Float32Array(lanterns.length * 16);
-      const fSeeds = new Float32Array(lanterns.length * 4);
+      const fMats = new Float32Array(allLanterns.length * 16);
+      const fSeeds = new Float32Array(allLanterns.length * 4);
       const fm = new Matrix();
-      lanterns.forEach((p, i) => {
-        const y = (p.elevation ?? world.terrain?.heightAt?.(p.x, p.z) ?? 0) + 0.86 * (p.scale ?? 1);
-        const isViolet = Math.hypot(p.x - CAVE_BOSS.x, p.z - CAVE_BOSS.z) < 22 || Math.hypot(p.x + 35, p.z + 18) < 13;
-        Matrix.TranslationToRef(p.x, y, p.z, fm);
+      allLanterns.forEach((p, i) => {
+        Matrix.TranslationToRef(p.x, p.y, p.z, fm);
         fm.copyToArray(fMats, i * 16);
         fSeeds[i * 4] = i * 0.37;
         fSeeds[i * 4 + 1] = i * 0.71;
-        fSeeds[i * 4 + 2] = 0.42 * (p.scale ?? 1);
-        fSeeds[i * 4 + 3] = isViolet ? 1 : 0;
+        fSeeds[i * 4 + 2] = 0.40 * (p.scale ?? 1);
+        fSeeds[i * 4 + 3] = p.violet ? 1 : 0;
       });
       flameMesh.thinInstanceSetBuffer('matrix', fMats, 16, true);
       flameMesh.thinInstanceSetBuffer('flameSeed', fSeeds, 4, true);
       ownedMeshes.push(flameMesh);
     }
 
-    // 7) 1-draw Low-Lying Drifting Silver-Turquoise Mist over the central mirror lake & waterfalls
+    // 4) 1-draw discard-free Low-Lying Drifting Silver-Turquoise Mist over the central mirror lake & waterfalls
     const mistMesh = new Mesh('v03-cave-lake-mist', scene);
     mistMesh.parent = root;
     const mvd = new VertexData();
@@ -749,24 +593,6 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
     mistMesh.thinInstanceSetBuffer('matrix', mMats, 16, true);
     mistMesh.thinInstanceSetBuffer('mistSeed', mSeeds, 4, true);
     ownedMeshes.push(mistMesh);
-
-    // 8) 1-draw Sacred Arcane Floor Seal etched onto the Boss Cathedral stone floor
-    altarSealMat = new ShaderMaterial('v03-cave-altar-seal-mat', scene, { vertexSource: ALTAR_SEAL_VS, fragmentSource: ALTAR_SEAL_FS }, {
-      attributes: ['position', 'uv'],
-      uniforms: ['world', 'viewProjection', 'uTime', 'uIntensity'],
-      needAlphaBlending: true,
-    });
-    altarSealMat.alphaMode = Constants.ALPHA_ADD;
-    altarSealMat.disableDepthWrite = true;
-    altarSealMat.backFaceCulling = false;
-    const seal = MeshBuilder.CreateGround('v03-cave-altar-seal', { width: 15.6, height: 15.6, subdivisions: 1 }, scene);
-    seal.parent = root;
-    seal.position.set(CAVE_BOSS.x, CAVE_BOSS.height + 0.014, CAVE_BOSS.z - 2.2);
-    seal.material = altarSealMat;
-    seal.isPickable = false;
-    seal.metadata = { caveNoShadow: true };
-    seal.freezeWorldMatrix();
-    ownedMeshes.push(seal);
   }
 
   // Async non-blocking load of 100% tone-unified cave & dark-forest KTX2 landmarks
@@ -980,28 +806,17 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
     const camPos = world.camera?.globalPosition ?? world.camera?.position;
     if (!staticUniformsBound) {
       staticUniformsBound = true;
-      godRayMat?.setFloat('uIntensity', 0.25);
-      bossPillarMat?.setFloat('uIntensity', 0.36);
-      tetherMat?.setFloat('uIntensity', 0.74);
-      wispMat?.setFloat('uIntensity', 0.85);
-      flameMat?.setFloat('uIntensity', 1.0);
-      lakeMistMat?.setFloat('uIntensity', 0.16);
-      altarSealMat?.setFloat('uIntensity', 0.44);
+      godRayMat?.setFloat('uIntensity', 0.16);
+      flameMat?.setFloat('uIntensity', 0.92);
+      lakeMistMat?.setFloat('uIntensity', 0.12);
     }
     if (skyMat) skyMat.setFloat('skyTime', seconds);
     if (godRayMat && camPos) {
       godRayMat.setVector3('cameraPos', camPos);
       godRayMat.setFloat('uTime', seconds);
     }
-    if (bossPillarMat && camPos) {
-      bossPillarMat.setVector3('cameraPos', camPos);
-      bossPillarMat.setFloat('uTime', seconds);
-    }
-    if (tetherMat) tetherMat.setFloat('uTime', seconds);
-    if (wispMat) wispMat.setFloat('uTime', seconds);
     if (flameMat) flameMat.setFloat('uTime', seconds);
     if (lakeMistMat) lakeMistMat.setFloat('uTime', seconds);
-    if (altarSealMat) altarSealMat.setFloat('uTime', seconds);
   }
 
   function setDomainHidden(hidden) {

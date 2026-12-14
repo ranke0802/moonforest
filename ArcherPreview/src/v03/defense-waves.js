@@ -17,9 +17,9 @@ const STORE_KEY='v03-waves-v1';
 export const WAVE_KINDS=Object.freeze({goblin:'goblin-warrior',archer:'goblin-archer',elite:'hobgoblin-boss'});
 // The wave elite starts at 60% of the forest boss's HP and 75% of its attack, then takes the stage multiplier.
 export const WAVE_ELITE=Object.freeze({hp:.6,damage:.75});
-// Metres from the palisade spot: inside it the foes fight the player; outside
-// it they hold the palisade. Jeffrey stays in the village.
-const HOLD_RADIUS=20,ENGAGE_RADIUS=16,TICK=.25,SPAWN_CLEARANCE=.42;
+// Metres from the palisade spot: wide enough to cover the whole village so wave
+// foes invade into Montheim instead of leashing back to the north entrance.
+const HOLD_RADIUS=160,ENGAGE_RADIUS=160,TICK=.25,SPAWN_CLEARANCE=.42;
 
 // The stage's foes in arrival order: archers spread among the goblins, the
 // elites last (they come in once the first ones fall).

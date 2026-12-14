@@ -66,6 +66,7 @@ export function configureOutdoorVista(world,{village=true,plains=false,villageNo
     const g=buildMidgroundRingGeometry(mode);
     mid.setVerticesData('position',g.positions,false);
     mid.setVerticesData('uv',g.uvs,false);
+    mid.setVerticesData('uv2',g.uvs2,false);
     mid.refreshBoundingInfo();
     mid.metadata.mode=mode;
    }

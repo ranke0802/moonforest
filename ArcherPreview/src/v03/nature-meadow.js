@@ -200,18 +200,19 @@ void main(void){
   vec3 groundCol=(uHasGroundMap>0.5?vGroundRgb:vec3(0.32,0.40,0.22))*uGroundTint;
   float gLuma=dot(groundCol,vec3(0.299,0.587,0.114));
   groundCol=max(vec3(0.0),mix(vec3(gLuma),groundCol,uSatBoost));
-  // Seamless Ghibli/BotW ground color inheritance: blade root hugs the exact terrain color
-  // (0.93x, no double-darkened cold blue shadow crush) and lifts softly to sunlit meadow tips.
-  vec3 rootCol=groundCol*0.93;
-  vec3 tipGain=mix(vec3(1.05,1.08,0.96),uTipTint,0.28)*(0.96+vTintSeed*0.10);
+  // Seamless Ghibli/BotW ground color inheritance with clear readable blade contrast:
+  // grounded root shadow (0.80x) lifting into sunlit warm-green tips so grass reads clearly
+  // as living foliage without clashing with the painted terrain palette.
+  vec3 rootCol=groundCol*0.80;
+  vec3 tipGain=mix(vec3(1.10,1.17,0.93),uTipTint,0.40)*(0.93+vTintSeed*0.14);
   vec3 tipCol=groundCol*tipGain;
-  vec3 col=mix(rootCol,tipCol,smoothstep(0.06,0.92,vUv.y));
+  vec3 col=mix(rootCol,tipCol,smoothstep(0.05,0.92,vUv.y));
   // Subtle 2-ALU blade midrib fold + rolling sunlit wind-wave sheen across upper tips
-  float midrib=0.96+0.08*abs(vUv.x*2.0-1.0);
-  float waveSheen=1.0+vWave*vUv.y*0.09*(1.0-vMelt);
+  float midrib=0.93+0.12*abs(vUv.x*2.0-1.0);
+  float waveSheen=1.0+vWave*vUv.y*0.12*(1.0-vMelt);
   col*=midrib*waveSheen;
   vec3 viewDir=normalize(uEyePos-vWorldPos);
-  float backLit=pow(clamp(dot(-viewDir,normalize(uSunDir)),0.0,1.0),3.5)*vUv.y*0.14*(1.0-vMelt);
+  float backLit=pow(clamp(dot(-viewDir,normalize(uSunDir)),0.0,1.0),3.5)*vUv.y*0.18*(1.0-vMelt);
   col+=tipCol*backLit;
   // Optical ground-color merge at the far edge so blades dissolve into terrain without popping
   col=mix(col,groundCol,vMelt*0.86);
@@ -332,15 +333,15 @@ void main(void){
   gl_FragColor=vec4(col,1.0);
 }`;
 
-// Build a realistic, airy 6-blade slender curved meadow grass tuft (18 triangles, ~3x slimmer
-// blades than before: less pixel overdraw while reading as genuine wispy wild grass, not thick ribbons).
+// Build a realistic, readable 6-blade slender curved meadow grass tuft (18 triangles;
+// balanced width avoids sub-pixel dropout while staying crisp and slender, never thick ribbons).
 function buildGrassTuftMesh(scene){
   const positions=[],uvs=[],indices=[];
   const angles=[0.12,1.18,2.24,3.31,4.38,5.42];
-  const heights=[0.24,0.39,0.31,0.45,0.28,0.41];
-  const leans=[0.11,0.24,0.16,0.29,0.14,0.22];
-  const radii=[0.032,0.115,0.072,0.142,0.088,0.128];
-  const widths=[0.020,0.023,0.019,0.024,0.018,0.022];
+  const heights=[0.28,0.43,0.34,0.48,0.31,0.44];
+  const leans=[0.12,0.25,0.17,0.30,0.15,0.23];
+  const radii=[0.036,0.120,0.076,0.146,0.092,0.132];
+  const widths=[0.034,0.038,0.032,0.040,0.032,0.036];
   for(let b=0;b<angles.length;b++){
     const angle=angles[b];
     const ca=Math.cos(angle),sa=Math.sin(angle);
@@ -349,7 +350,7 @@ function buildGrassTuftMesh(scene){
     const bx=ca*rad,bz=sa*rad;
     const h=heights[b];
     const lean=leans[b];
-    const w0=widths[b],w1=w0*0.52;
+    const w0=widths[b],w1=w0*0.56;
     const base=positions.length/3;
     positions.push(bx-rx*w0,0,bz-rz*w0, bx+rx*w0,0,bz+rz*w0);
     uvs.push(0,0, 1,0);
@@ -644,7 +645,7 @@ export function createV03NatureMeadow(world,{ios=false}={}){
           const h=samplePlayableHeight(x,z);
           if(h!==h)continue;
           const r3=cellHash(cx,cz,p*31+k*7+3),r4=cellHash(cx,cz,p*31+k*7+4);
-          const sx=0.82+r3*0.44,sy=0.78+r3*0.56;
+          const sx=0.90+r3*0.48,sy=0.86+r3*0.54;
           writeMatrix(tmpGMat,gCount*16,x,h-0.025,z,r4*Math.PI*2,sx,sy,sx);
           const mo=gCount*4;
           tmpGMeta[mo]=sy;tmpGMeta[mo+1]=r3*6.283;tmpGMeta[mo+2]=r4;tmpGMeta[mo+3]=1;

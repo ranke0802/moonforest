@@ -166,6 +166,7 @@ class ChapterEncounter extends BossEncounter {
       const yaw=this.actor.rotation.y;
       b.guardFacing=(player.position.x-p.x)*Math.sin(yaw)+(player.position.z-p.z)*Math.cos(yaw)>=toPlayer*.4;
     }
+    const dialoguePaused=this.dialoguePaused;
     if(b.hp>0){
       if(b.engaged&&toHome>this.home.radius){b.engaged=false;b.returning=true;this.watchConfirm=0;}
       if(b.returning&&distance(p,this.spawn)<.2)b.returning=false;
@@ -175,15 +176,19 @@ class ChapterEncounter extends BossEncounter {
       const movingOrFighting=b.engaged||b.returning||b.stagger||b.mode!=='idle';
       b.hasSight=this.sightProbe.sample(dt,{world:this.world,actorPos:p,targetPos:target,inWatchZone,dynamic:movingOrFighting});
       if(!b.engaged&&!b.returning){
-        const withinCombat=Math.min(toHome,toPlayer)<=this.home.combatRadius;
-        const confirmTime=this.id?.startsWith?.('wave-')?0:WATCH_CONFIRM_SECONDS;
-        const step=stepWatchConfirm(this.watchConfirm,dt,{hasSight:b.hasSight,withinCombat,confirmSeconds:confirmTime});
-        this.watchConfirm=step.timer;
-        if(step.confirmed){
-          b.engaged=true;
-          // Transition straight into combat readiness once confirmed inside combatRadius.
-          b.wait=Math.min(b.wait??.35,.15);
-          if(this.watchGaze)this.watchGaze.yaw=this.watchGaze.pitch=0;
+        if(dialoguePaused){
+          this.watchConfirm=0;
+        }else{
+          const withinCombat=Math.min(toHome,toPlayer)<=this.home.combatRadius;
+          const confirmTime=this.id?.startsWith?.('wave-')?0:WATCH_CONFIRM_SECONDS;
+          const step=stepWatchConfirm(this.watchConfirm,dt,{hasSight:b.hasSight,withinCombat,confirmSeconds:confirmTime});
+          this.watchConfirm=step.timer;
+          if(step.confirmed){
+            b.engaged=true;
+            // Transition straight into combat readiness once confirmed inside combatRadius.
+            b.wait=Math.min(b.wait??.35,.15);
+            if(this.watchGaze)this.watchGaze.yaw=this.watchGaze.pitch=0;
+          }
         }
       }else this.watchConfirm=0;
       this.territoryState.phase=b.engaged?'combat':b.returning?'return':(inWatchZone&&b.hasSight?'watch':'ambient');
@@ -216,6 +221,7 @@ class ChapterEncounter extends BossEncounter {
     super.update(dt,player);
     if(!this.bolt||this.corpseGone)return;
     if(!b.hp){this.cancelShot();this.poison?.release(this);this.ring.isVisible=false;return;}
+    if(dialoguePaused){this.cancelShot();this.pendingEvents.length=0;this.ring.isVisible=false;return;}
     this.poison?.update(dt,player);
     if(b.mode==='attack'&&b.serial!==serial)this.aim.copyFrom(player.position);
     for(const event of this.pendingEvents)if(event.kind===this.profile.missile&&!this.flying)this.launch();
@@ -300,7 +306,7 @@ class ChapterEncounter extends BossEncounter {
   hide(){this.restoreWatchGaze();this.cancelShot();this.poison?.release(this);super.hide();}
   // A tick of the shaman's poison pool: a little damage, no flinch, no shove, no invulnerable window.
   poisonPlayer(damage){
-    if(this.externalHold>0||!this.playerAlive||!this.player)return;
+    if(this.externalHold>0||this.dialoguePaused||!this.playerAlive||!this.player)return;
     const before=this.playerHp;this.playerHp=Math.max(0,before-damage);
     if(this.playerHp<before)this.combat.onPlayerDamaged?.({dot:true});
     // Twice a second at most: a fresh point, as hitPlayer gives (the number may keep it).

@@ -114,7 +114,7 @@ test('0.3 witch-cave disables circular pinhole cutaway while 0.2 preserves it', 
   assert.equal(bound03.get('caveCutawayActive'), 0, '0.3 disables circular pinhole cutaway');
 });
 
-test('0.3 witch-cave 4-chamber pilgrimage dungeon works WITH closed caveGate + CAVE_BREACH (zero softlock, zero nav ping-pong), unlocks cleanly, and disposes', async t => {
+test('0.3 witch-cave free-exploration relics work WITH closed caveGate + CAVE_BREACH (zero magic seals, zero procedural pedestals, zero nav ping-pong), persist clues, and dispose cleanly', async t => {
   setWorldCharacter('warrior-v5');
   const engine = new NullEngine();
   const world = createWorld(engine, { cave: true, village: true, gameplayV03: true, touchDevice: true });
@@ -128,14 +128,14 @@ test('0.3 witch-cave 4-chamber pilgrimage dungeon works WITH closed caveGate + C
   const tr = key => key;
 
   const baseMeshes = world.scene.meshes.length;
-  const baseMats = world.scene.materials.length;
 
   // Run BOTH caveGate (closed west bars) AND caveDungeon TOGETHER on real 0.3 world (with CAVE_BREACH_OBSTACLE!)
   const gate = createCaveGate({ api, hud, t: tr, storage: () => store });
   const dungeon = createCaveDungeon({ api, hud, t: tr, storage: () => store, doc: null });
   gate.bind('slot-1', true);
   dungeon.bind('slot-1', true);
-  assert.equal(dungeon.stage, 0);
+  assert.equal(CAVE_DUNGEON_SEALS.length, 0, 'all glowing magic corridor barriers are removed');
+  assert.equal(dungeon.stage, 3, 'free exploration keeps all chambers open from arrival');
 
   const stepBoth = (player = { x: -42, y: 0, z: 43 }) => {
     gate.update(0.016, { mapId: 'witch-cave', player, cleared: false, free: true });
@@ -147,53 +147,36 @@ test('0.3 witch-cave 4-chamber pilgrimage dungeon works WITH closed caveGate + C
     return !!last && Math.hypot(last.x - to.x, last.z - to.z) < 1.6;
   };
 
-  // Stage 0: Chamber 1 accessible via east pilgrim corridor (zombie, bear, clue 1) WITH closed west gate & breach wall!
   stepBoth({ x: -42, y: 0, z: 43 });
   // Regression guard: repeated updates must NEVER ping-pong / rebuild world.navigation!
   const navAfterInit = world.navigation;
   for (let i = 0; i < 6; i++) stepBoth({ x: -42, y: 0, z: 43 });
-  assert.equal(world.navigation, navAfterInit, 'caveGate + caveDungeon must share one navigation layer without per-frame ping-pong');
+  assert.equal(world.navigation, navAfterInit, 'caveGate + caveDungeon must never rebuild navigation per frame');
 
-  assert.equal(dungeon.inspect().activeSeals, CAVE_DUNGEON_SEALS.length);
+  assert.equal(dungeon.inspect().activeSeals, 0, 'zero active magic barriers');
+  assert.equal(dungeon.inspect().proceduralShaders, 0, 'zero procedural pedestal/beam/seal shaders');
+  assert.equal(world.scene.materials.some(m => /v03-dungeon-(seal|pedestal|relic)-mat/.test(m.name)), false, 'no procedural barrier/pedestal/beam materials');
+
+  // With closed west iron gate, the entire east route -> central bridge -> alchemy workshop -> boss cathedral is open!
   assert.equal(reach({ x: -15, z: 34 }), true, 'Chamber 1 zombie reachable');
-  assert.equal(reach({ x: 17, z: 26 }), true, 'Chamber 1 bear reachable');
-  assert.equal(reach({ x: CAVE_DUNGEON_CLUES[0].x, z: CAVE_DUNGEON_CLUES[0].z }), true, 'Clue 1 reachable in Chamber 1');
-  assert.equal(reach({ x: 31, z: 10 }), false, 'Chamber 2 ghoul blocked by Seal 1');
-  assert.equal(reach({ x: 29, z: -30 }), false, 'Boss cathedral blocked at Stage 0');
+  assert.equal(reach({ x: 31, z: 10 }), true, 'Chamber 2 ghoul reachable freely');
+  assert.equal(reach({ x: CAVE_DUNGEON_CLUES[0].x, z: CAVE_DUNGEON_CLUES[0].z }), true, 'Clue 1 reachable');
+  assert.equal(reach({ x: CAVE_DUNGEON_CLUES[1].x, z: CAVE_DUNGEON_CLUES[1].z }), true, 'Clue 2 reachable');
+  assert.equal(reach({ x: CAVE_DUNGEON_CLUES[2].x, z: CAVE_DUNGEON_CLUES[2].z }), true, 'Clue 3 reachable');
+  assert.equal(reach({ x: 29, z: -30 }), true, 'Boss cathedral reachable via east route without magic barriers');
 
-  // Inspect Clue #1 on North Plaza pedestal
+  // Inspect Clue #1 & Clue #3 on natural stone slabs
   stepBoth({ x: CAVE_DUNGEON_CLUES[0].x, y: 1.4, z: CAVE_DUNGEON_CLUES[0].z });
   assert.equal(dungeon.near, true);
   assert.equal(dungeon.inspectNear(), true);
   assert.equal(dungeon.foundCount, 1);
   assert.equal(dungeon.hasClue('prayer-book'), true);
 
-  // Defeat 2 Chamber 1 foes (zombie + bear) -> Seal 1 breaks -> Chamber 2 plaza & central bridge open!
-  dungeon.noteDefeat({ id: 'drowned-road-0', kind: 'zombie', map: 'witch-cave' });
-  assert.equal(dungeon.stage, 0);
-  dungeon.noteDefeat({ id: 'black-bear-0', kind: 'corrupted-bear', map: 'witch-cave' });
-  assert.equal(dungeon.stage, 1);
-  stepBoth({ x: 24, y: 2.2, z: 22 });
-  assert.equal(reach({ x: 31, z: 10 }), true, 'Chamber 2 ghoul reachable after Seal 1 breaks');
-  assert.equal(reach({ x: -11, z: -11 }), true, 'Chamber 2 central bridge sentry reachable');
-  assert.equal(reach({ x: CAVE_DUNGEON_CLUES[1].x, z: CAVE_DUNGEON_CLUES[1].z }), true, 'Clue 2 chalice altar reachable');
-  assert.equal(reach({ x: CAVE_DUNGEON_CLUES[2].x, z: CAVE_DUNGEON_CLUES[2].z }), false, 'Chamber 3 alchemy workshop blocked by Seal 2');
-
-  // Defeat 2 Chamber 2 foes (ghoul + bridge sentry) -> Seal 2 breaks -> West Refuge (shortcut winch + wolf) & Alchemy Workshop open!
-  dungeon.noteDefeat({ id: 'ghoul-patrol-0', kind: 'ghoul-warrior', map: 'witch-cave' });
-  dungeon.noteDefeat({ id: 'bridge-sentry-0', kind: 'zombie', map: 'witch-cave' });
-  assert.equal(dungeon.stage, 2);
-  stepBoth({ x: -24, y: 2.5, z: -7 });
-  assert.equal(reach({ x: CAVE_DUNGEON_CLUES[2].x, z: CAVE_DUNGEON_CLUES[2].z }), true, 'Clue 3 alchemy journal reachable');
-  assert.equal(reach({ x: -29, z: 18 }), true, 'West refuge & shortcut winch reachable in Chamber 3');
-  assert.equal(reach({ x: 29, z: -30 }), false, 'Cathedral still sealed until Alchemy Journal is inspected');
-
-  // Inspect Clue #3 (Alchemy Journal) -> Final Sanctuary Seal shatters -> Boss Cathedral opens directly via south corridor!
   stepBoth({ x: CAVE_DUNGEON_CLUES[2].x, y: 3, z: CAVE_DUNGEON_CLUES[2].z });
+  assert.equal(dungeon.near, true);
   assert.equal(dungeon.inspectNear(), true);
-  assert.equal(dungeon.stage, 3);
-  stepBoth({ x: -34, y: 3, z: -17 });
-  assert.equal(reach({ x: 29, z: -30 }), true, 'Boss cathedral open after discovering Alchemy Journal');
+  assert.equal(dungeon.foundCount, 2);
+  assert.equal(dungeon.hasClue('alchemy-journal'), true);
 
   // Enhanced Elena confrontation lines include clue-driven dialogue
   const baseLines = [{ who: '엘레나', text: 'a' }, { who: '엘레나', text: 'b' }, { who: '나', text: 'c' }, { who: '엘레나', text: 'd' }];
@@ -208,7 +191,7 @@ test('0.3 witch-cave 4-chamber pilgrimage dungeon works WITH closed caveGate + C
   assert.equal(restored.hasClue('alchemy-journal'), true);
   restored.dispose();
 
-  // Disposal leaves zero orphan dungeon meshes or materials (gate stand-in shares 1 placeholder material)
+  // Disposal leaves zero orphan dungeon meshes or materials
   dungeon.dispose();
   gate.dispose();
   assert.equal(world.scene.meshes.length, baseMeshes, 'no orphan dungeon meshes after dispose');

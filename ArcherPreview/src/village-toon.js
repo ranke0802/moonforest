@@ -132,35 +132,33 @@ export class VillageGroundShade extends VillageToonShade {
         float cliffW = 0.0;
         #ifdef NORMAL
         if (villageRockStyle.z > 0.5) {
-          // 0.3 outdoor terrain cliffs: triplanar rock detail (zero vertical UV stretch) + sharp
-          // terraced strata & fracture crevices matching our unified 3D granite/slate rock tone.
+          // 0.3 outdoor terrain cliffs: natural multi-scale triplanar rock grain from the
+          // existing detail texture's stone/pebble channel (.g) with zero vertical UV stretch
+          // and zero procedural grid/stripe lines, matching unified 3D granite/slate rocks.
           cliffW = 1.0 - smoothstep(0.40, 0.82, abs(normalW.y));
           if (cliffW > 0.001) {
             float cTex = 0.5;
             #ifdef MOONFOREST_GROUND_DETAIL
             vec2 cSide = abs(normalW.xz);
+            cSide *= cSide;
             cSide /= max(cSide.x + cSide.y, 1e-4);
-            vec2 cTriA = texture2D(villageSurfaceSampler, vPositionW.xy * 0.22).rg * cSide.y
-                       + texture2D(villageSurfaceSampler, vPositionW.zy * 0.22).rg * cSide.x;
-            vec2 cTriB = texture2D(villageSurfaceSampler, vPositionW.xy * 0.56 + vec2(0.31, 0.17)).rg * cSide.y
-                       + texture2D(villageSurfaceSampler, vPositionW.zy * 0.56 + vec2(0.19, 0.43)).rg * cSide.x;
-            cTex = clamp(0.5 + (cTriA.g * 0.62 + cTriB.r * 0.38 - 0.5) * 2.1, 0.0, 1.0);
+            mat2 cRot = mat2(0.84, 0.54, -0.54, 0.84);
+            float cCoarse = texture2D(villageSurfaceSampler, vPositionW.xy * vec2(0.08, 0.13)).g * cSide.y
+                          + texture2D(villageSurfaceSampler, vPositionW.zy * vec2(0.08, 0.13) + vec2(0.41, 0.23)).g * cSide.x;
+            float cFine = texture2D(villageSurfaceSampler, cRot * vPositionW.xy * 0.26 + vec2(0.31, 0.17)).g * cSide.y
+                        + texture2D(villageSurfaceSampler, cRot * vPositionW.zy * 0.26 + vec2(0.19, 0.43)).g * cSide.x;
+            cTex = clamp(0.5 + (cCoarse - 0.5) * 2.0 + (cFine - 0.5) * 1.4, 0.0, 1.0);
             #else
-            cTex = clamp(0.5 + 0.25 * sin(vPositionW.y * 1.15 + vPositionW.x * 0.28) + 0.25 * cos(vPositionW.x * 0.55 - vPositionW.z * 0.48), 0.0, 1.0);
+            cTex = clamp(0.5 + 0.10 * sin(vPositionW.y * 0.45 + vPositionW.x * 0.12) * cos(vPositionW.z * 0.14), 0.0, 1.0);
             #endif
-            float cLedgeWave = fract(vPositionW.y * 0.52 + (cTex - 0.5) * 0.90 + sin(vPositionW.x * 0.22 + vPositionW.z * 0.19) * 0.32);
-            float cLedge = smoothstep(0.08, 0.28, cLedgeWave) * (1.0 - smoothstep(0.84, 0.98, cLedgeWave) * 0.35);
-            float cCrackA = abs(sin(vPositionW.x * 0.65 - vPositionW.z * 0.60 + cTex * 2.8));
-            float cCrackB = abs(sin(vPositionW.y * 1.10 + vPositionW.z * 0.30 + cTex * 2.2));
-            float cCrack = smoothstep(0.08, 0.46, min(cCrackA, cCrackB * 1.15));
             vec3 cBase = mix(
-              mix(vec3(0.41, 0.40, 0.36), vec3(0.54, 0.52, 0.47), cTex),
-              mix(vec3(0.28, 0.32, 0.38), vec3(0.40, 0.44, 0.50), cTex),
+              mix(vec3(0.39, 0.38, 0.34), vec3(0.55, 0.53, 0.48), cTex),
+              mix(vec3(0.27, 0.31, 0.38), vec3(0.42, 0.46, 0.52), cTex),
               villageRockStyle.y
             );
             float cFacing = dot(normalize(normalW), villageSun.xyz);
             float cBand = 0.74 + 0.17 * smoothstep(-0.12, 0.04, cFacing) + 0.11 * smoothstep(0.42, 0.62, cFacing);
-            vec3 cRock = cBase * mix(0.72, 1.14, cLedge) * mix(0.58, 1.05, cCrack) * cBand * (1.0 - villageRockStyle.w * 0.12);
+            vec3 cRock = cBase * cBand * (1.0 - villageRockStyle.w * 0.12);
             color.rgb = mix(color.rgb, cRock, cliffW * 0.90);
           }
         }

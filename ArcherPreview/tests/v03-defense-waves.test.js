@@ -98,12 +98,14 @@ test('at most six foes are up at once; each fall lets the next one in',async()=>
  raid.end();raid.update(.3);assert.ok(!raid.running);assert.ok(enemies.made.every(h=>h.disposed),'faded corpses are released');
 });
 
-test('engaging: inside the palisade ring the foes fight; the raid is gone with the map',async()=>{
+test('engaging: wave foes stay engaged even deep inside the village; the raid is gone with the map',async()=>{
  const {raid,enemies,player,world}=raidWorld();
  raid.begin(wavePlan(STEP,1));await flush(20);raid.go();
- const foe=enemies.made[0];foe.encounter.actor.position={x:0,z:63};player.position={x:0,z:60};
+ const foe=enemies.made[0];foe.encounter.actor.position={x:0,z:63};player.position={x:0,z:-25};
  raid.update(.3);
- assert.ok(foe.encounter.brain.engaged);assert.ok(!foe.encounter.brain.returning);
+ assert.ok(foe.encounter.brain.engaged,'engages even when the player retreats deep into the village');
+ assert.ok(!foe.encounter.brain.returning,'does not turn back to the north entrance');
+ assert.ok(foe.home.radius>=120,'home leash covers the whole village interior');
  world.mapId='great-plains';raid.update(.3);
  assert.ok(raid.disposed);assert.ok(enemies.made.every(h=>h.disposed),'leaving the village releases every foe');
 });
