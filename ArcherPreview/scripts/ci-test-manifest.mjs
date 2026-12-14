@@ -80,6 +80,7 @@ export const CI_TEST_TIERS = Object.freeze({
   'ArcherPreview/tests/edition-png-pruning.test.js',
   'ArcherPreview/tests/texture-replacements.test.js',
   'ArcherPreview/tests/v03-player-texture.test.js',
+  'ArcherPreview/tests/v03-cave-platforms.test.js',
   'ArcherPreview/tests/ci-manifest-and-cycles.test.js',
  ]),
  playable: Object.freeze([

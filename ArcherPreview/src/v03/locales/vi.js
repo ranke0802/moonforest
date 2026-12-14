@@ -75,6 +75,7 @@ export default {
   'hud.main':'Chính','hud.chapterNext':'Câu chuyện còn tiếp','reward.got':'Phần thưởng · {items}','reward.gold':'{n} G','reward.potions':'{n} bình hồi máu','reward.armor.leather':'Giáp da (Phòng thủ +2)','combat.justGuard':'Đỡ hoàn hảo!','hud.complete':'Hoàn thành · {done}','hud.completeNext':'Hoàn thành · {done}  →  {next}','hud.questDone':'Hoàn thành nhiệm vụ','hud.questNext':'Tiếp theo · {next}','hud.rested':'Đã nghỉ ngơi · Đã ghi lại hành trình',
   'prompt.actionQuest':'Nói chuyện','prompt.actionIdle':'Bắt chuyện','prompt.wagonName':'Xe ngựa','caveGate.winch':'Tời quay','caveGate.turn':'Quay','caveGate.locked':'Song sắt đóng chặt. Có vẻ có thể mở từ đâu đó bên trong.','caveGate.opened':'Song sắt đã mở: lối tắt quay về cửa hang.',
   'caveDungeon.inspect':'Xem manh mối','caveDungeon.close':'Đóng','caveDungeon.clueCounter':'Manh mối Thánh nữ {n} / {total}','caveDungeon.clueFoundFlash':'Tìm thấy manh mối · {title} ({n}/{total})',
+  'caveDungeon.shrineName':'Bia Ân Sủng Ánh Trăng','caveDungeon.shrineAction':'Nhận chúc phúc','caveDungeon.shrineBlessed':'Ân sủng ánh trăng! Hồi đầy HP · +{gold} G','caveDungeon.shrineSpent':'Ánh trăng dịu dàng chữa lành vết thương · Hồi đầy HP',
   'caveDungeon.hudStage0':'Khu 1 · Hành lang Hành hương ({n}/{total}) · Manh mối {clues}/3',
   'caveDungeon.hudStage1':'Khu 2 · Quảng trường Ngập nước ({n}/{total}) · Manh mối {clues}/3',
   'caveDungeon.hudStage2':'Khu 3 · Xem nhật ký tại Xưởng Giả kim · Manh mối {clues}/3',

@@ -24,6 +24,7 @@ import {
   Vector3,
 } from '@babylonjs/core';
 import { syncCaveNavLayer, releaseCaveNavLayer } from './cave-nav-layers.js';
+import { CAVE_OCULUS_SHRINE } from './cave-platforms.js';
 
 const CLUE_ART_URLS = Object.freeze({
   'prayer-book': new URL('./art/clue-prayer-book.webp', import.meta.url).href,
@@ -230,6 +231,7 @@ export function createCaveDungeon({
   let ch2Kills = 0;
   const killedIds = new Set();
   const foundClues = new Set();
+  let shrineClaimed = false;
   let cleared = false;
   let forceOpen = false; // preview=elena2p or M08 cleared
 
@@ -261,6 +263,7 @@ export function createCaveDungeon({
     ch2Kills = 0;
     killedIds.clear();
     foundClues.clear();
+    shrineClaimed = false;
     try {
       const raw = storage?.()?.getItem?.(key);
       if (!raw) return;
@@ -272,6 +275,7 @@ export function createCaveDungeon({
         if (Array.isArray(parsed.clues)) {
           for (const id of parsed.clues) if (CLUE_ART_URLS[id]) foundClues.add(id);
         }
+        shrineClaimed = parsed.shrineClaimed === true;
       }
     } catch { /* fresh dungeon state */ }
   }
@@ -284,6 +288,7 @@ export function createCaveDungeon({
         ch1Kills,
         ch2Kills,
         clues: [...foundClues],
+        shrineClaimed,
       }));
     } catch { /* storage optional */ }
   }
@@ -381,7 +386,8 @@ export function createCaveDungeon({
 
     const clues = CAVE_DUNGEON_CLUES.map(spec => {
       const holder = new TransformNode(`v03-dungeon-clue-${spec.id}`, scene);
-      const y = heightAt(spec.x, spec.z);
+      const platTop = w.cavePlatforms?.topAt?.(spec.x, spec.z) ?? -Infinity;
+      const y = Math.max(heightAt(spec.x, spec.z), platTop);
       holder.parent = root;
       holder.position.set(spec.x, y, spec.z);
 
@@ -422,7 +428,7 @@ export function createCaveDungeon({
       const gem = MeshBuilder.CreatePolyhedron(`v03-clue-gem-${spec.id}`, { type: 1, size: 0.22 }, scene);
       gem.parent = holder; gem.position.y = 1.32; gem.material = mat; gem.isPickable = false; gem.applyFog = false; gem.metadata = { caveNoShadow: true };
 
-      return { spec, holder, mat, pedMat, meshes: [baseStep, plinth, b1, b2, gem], gem };
+      return { spec, holder, mat, pedMat, meshes: [baseStep, plinth, b1, b2, gem], gem, altarY: y };
     });
 
     return { ground: w.ground, root, sealMats, seals, clues };
@@ -564,6 +570,25 @@ export function createCaveDungeon({
   function inspectNear() {
     if (modalOpen) { closeModal(); return true; }
     if (!nearClue) return false;
+    if (nearClue.id === CAVE_OCULUS_SHRINE.id) {
+      const w = world();
+      if (!shrineClaimed) {
+        shrineClaimed = true;
+        if (w?.cavePlatforms) w.cavePlatforms.shrineClaimed = true;
+        persist();
+        try { api?.rest?.(); } catch { /* optional */ }
+        try { api?.creditGold?.('v03-cave-oculus-shrine', CAVE_OCULUS_SHRINE.goldReward); } catch { /* optional */ }
+        api?.playSound?.('gold_pickup', { volume: 0.85 });
+        hud?.flash?.(t('caveDungeon.shrineBlessed', { gold: CAVE_OCULUS_SHRINE.goldReward }));
+        hud?.guide?.(t('caveDungeon.shrineBlessed', { gold: CAVE_OCULUS_SHRINE.goldReward }), { seconds: 4.0 });
+      } else {
+        try { api?.rest?.(); } catch { /* optional */ }
+        api?.playSound?.('item', { volume: 0.6, rate: 1.05 });
+        hud?.flash?.(t('caveDungeon.shrineSpent'));
+      }
+      promptKey = '';
+      return true;
+    }
     const clue = nearClue;
     const newlyFound = !foundClues.has(clue.id);
     foundClues.add(clue.id);
@@ -597,17 +622,20 @@ export function createCaveDungeon({
   }
 
   function setPromptFor(clue) {
-    const k = clue ? `${clue.id}:${t(clue.titleKey)}` : '';
+    const isShrine = clue?.id === CAVE_OCULUS_SHRINE.id;
+    const name = isShrine ? t('caveDungeon.shrineName') : (clue ? t(clue.titleKey) : '');
+    const action = isShrine ? t('caveDungeon.shrineAction') : t('caveDungeon.inspect');
+    const k = clue ? `${clue.id}:${name}:${shrineClaimed ? 1 : 0}` : '';
     if (k === promptKey) return;
     promptKey = k;
     nearClue = clue;
     prompt = clue
       ? {
           key: touch ? null : 'E',
-          name: t(clue.titleKey),
-          action: t('caveDungeon.inspect'),
-          mark: foundClues.has(clue.id) ? null : 'clue',
-          label: t('caveDungeon.inspect'),
+          name,
+          action,
+          mark: isShrine ? (shrineClaimed ? null : 'clue') : (foundClues.has(clue.id) ? null : 'clue'),
+          label: action,
           act: 'inspect',
         }
       : null;
@@ -643,6 +671,7 @@ export function createCaveDungeon({
         ch2Kills = 0;
         killedIds.clear();
         foundClues.clear();
+        shrineClaimed = false;
         try { storage?.()?.removeItem?.(key); } catch { /* optional */ }
       } else {
         load();
@@ -681,6 +710,10 @@ export function createCaveDungeon({
       updateHudChip(true);
 
       const eff = effectiveStage();
+      if (w.cavePlatforms) {
+        w.cavePlatforms.setStage?.(eff);
+        w.cavePlatforms.shrineClaimed = shrineClaimed;
+      }
       if (player) playerScratch.set(player.x ?? 0, player.y ?? 0, player.z ?? 0);
 
       // Animate seals (smooth dissolve when unlocked; ripple response when player approaches)
@@ -699,7 +732,7 @@ export function createCaveDungeon({
         mat.setVector3('uPlayerPos', playerScratch);
       }
 
-      // Animate clue beacons & detect nearest inspectable clue
+      // Animate clue beacons & detect nearest inspectable clue (plus Oculus Isle blessing shrine)
       let closest = null, closestDist = Infinity;
       for (const c of visit.clues) {
         c.mat.setFloat('uTime', clock);
@@ -708,10 +741,18 @@ export function createCaveDungeon({
         c.gem.position.y = 1.32 + Math.sin(clock * 2.4 + c.spec.index) * 0.12;
         if (player && free && !modalOpen && !w.elenaDomainActive) {
           const d = Math.hypot(player.x - c.spec.x, player.z - c.spec.z);
-          if (d <= c.spec.reach && d < closestDist) {
+          const dy = Math.abs((player.y ?? c.altarY) - c.altarY);
+          if (d <= c.spec.reach && dy <= 1.7 && d < closestDist) {
             closestDist = d;
             closest = c.spec;
           }
+        }
+      }
+      if (!closest && player && free && !modalOpen && !w.elenaDomainActive && w.cavePlatforms?.active) {
+        const ds = Math.hypot(player.x - CAVE_OCULUS_SHRINE.x, player.z - CAVE_OCULUS_SHRINE.z);
+        const dys = Math.abs((player.y ?? CAVE_OCULUS_SHRINE.topY) - CAVE_OCULUS_SHRINE.topY);
+        if (ds <= CAVE_OCULUS_SHRINE.reach && dys <= 1.7) {
+          closest = CAVE_OCULUS_SHRINE;
         }
       }
       setPromptFor(closest);

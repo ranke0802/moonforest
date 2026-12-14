@@ -72,6 +72,26 @@ function buildSwitchHref(href,nextPreview){
     unlockBtn.textContent=dungeonUnlocked?'봉인 복구':'봉인 전체 열기';
    });
    banner.append(unlockBtn);
+   const toLake=doc.createElement('button');
+   toLake.type='button';toLake.textContent='호수 점프섬';toLake.style.cssText=btnStyle;
+   toLake.addEventListener('click',()=>{
+    if(disposed)return;
+    const px=-14.2,pz=23.0,lx=-22.0,lz=8.8;
+    api.resetStage?.({x:px,z:pz,yaw:Math.atan2(lx-px,lz-pz)});
+    placeCameraBehind(px,pz,lx,lz);
+   });
+   banner.append(toLake);
+   const toAbyss=doc.createElement('button');
+   toAbyss.type='button';toAbyss.textContent='심연 공중다리';toAbyss.style.cssText=btnStyle;
+   toAbyss.addEventListener('click',()=>{
+    if(disposed)return;
+    dungeonUnlocked=true;
+    unlockBtn.textContent='봉인 복구';
+    const px=-25.2,pz=-18.0,lx=20.2,lz=-21.0;
+    api.resetStage?.({x:px,z:pz,yaw:Math.atan2(lx-px,lz-pz)});
+    placeCameraBehind(px,pz,lx,lz);
+   });
+   banner.append(toAbyss);
    const toBoss=doc.createElement('button');
    toBoss.type='button';toBoss.textContent='2P 영역전개로';toBoss.style.cssText=btnStyle;
    toBoss.addEventListener('click',()=>{

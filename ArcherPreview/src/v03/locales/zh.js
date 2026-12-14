@@ -75,6 +75,7 @@ export default {
   'hud.main':'主线','hud.chapterNext':'故事未完待续','reward.got':'奖励 · {items}','reward.gold':'{n} G','reward.potions':'回复药水 {n} 瓶','reward.armor.leather':'皮甲（防御力 +2）','combat.justGuard':'完美格挡！','hud.complete':'完成 · {done}','hud.completeNext':'完成 · {done}  →  {next}','hud.questDone':'任务完成','hud.questNext':'接下来 · {next}','hud.rested':'已休息 · 旅程已记录',
   'prompt.actionQuest':'交谈','prompt.actionIdle':'搭话','prompt.wagonName':'马车','caveGate.winch':'绞盘','caveGate.turn':'转动','caveGate.locked':'铁栅栏紧紧关着。似乎能从里面某处打开。','caveGate.opened':'铁栅栏打开了。这是回到入口的近路。',
   'caveDungeon.inspect':'调查线索','caveDungeon.close':'关闭','caveDungeon.clueCounter':'圣女线索 {n} / {total}','caveDungeon.clueFoundFlash':'发现线索 · {title} ({n}/{total})',
+  'caveDungeon.shrineName':'月光恩宠石碑','caveDungeon.shrineAction':'接受祝福','caveDungeon.shrineBlessed':'月光恩宠！生命完全恢复 · +{gold} G','caveDungeon.shrineSpent':'柔和月光抚平了伤势 · 生命恢复',
   'caveDungeon.hudStage0':'第1区域 · 朝圣回廊魔物 ({n}/{total}) · 线索 {clues}/3',
   'caveDungeon.hudStage1':'第2区域 · 月光水没广场魔物 ({n}/{total}) · 线索 {clues}/3',
   'caveDungeon.hudStage2':'第3区域 · 在炼金工坊调查圣女日记 · 线索 {clues}/3',

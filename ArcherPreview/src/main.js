@@ -106,6 +106,7 @@ import {createV03Remaster} from './v03/remaster-theme.js';
 import {createV03NatureMeadow} from './v03/nature-meadow.js';
 import {createV03NatureWeather} from './v03/nature-weather.js';
 import {createV03CaveSanctuary} from './v03/cave-sanctuary.js';
+import {createV03CavePlatforms} from './v03/cave-platforms.js';
 import {setupSummonPanel} from './summon-panel.js';
 import {setupBossPatternPanel} from './boss-pattern-settings.js';
 import {setupCharacterStylePanel} from './character-style-settings.js';
@@ -1394,6 +1395,12 @@ function syncCameraFocus(dt,options){
   else{
     const enemy=cameraFollow.settings.followMotion?boss?.nearestTarget(actor.position):null;
     target.copyFrom(cameraFollow.focus(actor,playerHead,enemy?.actor.position,world.camera.radius,world.riding?.active));
+    // 0.3 cave lake jumping: keep camera horizon steady when feet cross deep water gaps
+    // (actor.position.y drops to lakebed while jump.height holds the true world foot altitude).
+    if(world.gameplayV03&&world.cavePlatforms?.active&&controller?.jump?.flying&&controller.jump.height>1.8){
+      const airTargetY=actor.position.y+controller.jump.height-.9+(cameraFollow.stableFocusHeight??1.45);
+      if(airTargetY>target.y)target.y=airTargetY;
+    }
     // 0.3 jump: a smoothed share of the height and the landing kick, never the raw bob.
     if(jumpPose)target.y+=jumpPose.cameraOffset(cameraFollow.settings.followMotion);
   }
@@ -1615,6 +1622,12 @@ function render(dt) {
         if(jumpSurfaces.place(world,actor.position,controller.jump,dt)){
           result.jump=controller.jump.publish(dt);result.airborne=controller.jump.airborne;
         }
+        if(world.gameplayV03&&world.cavePlatforms?.active){
+          if(world.cavePlatforms.checkWaterRescue(dt,actor.position,controller.jump,jumpSurfaces,()=>audio.play('land',{volume:.55,rate:1.35}))){
+            result.jump=controller.jump.publish(dt);result.airborne=controller.jump.airborne;
+            toast('월광이 안전한 석판으로 되돌렸습니다');
+          }
+        }
       }else{if(jumpSurfaces?.navigation)jumpSurfaces.reset();world.terrain.place(actor.position);}
     }else if(jumpSurfaces?.supportSolid)jumpSurfaces.reset();
     if(jumpPose){
@@ -1813,8 +1826,10 @@ try {
     world.v03Remaster=remaster;
     const caveSanctuary=createV03CaveSanctuary(world,{ios:iosDevice});
     world.caveSanctuary=caveSanctuary;
-    remaster.attachNature({meadow:createV03NatureMeadow(world,{ios:iosDevice}),weather:createV03NatureWeather(world,{ios:iosDevice}),caveSanctuary});
-    world.scene.onDisposeObservable.addOnce(()=>{remaster.dispose();world.caveSanctuary=null;});
+    const cavePlatforms=createV03CavePlatforms(world,{ios:iosDevice});
+    world.cavePlatforms=cavePlatforms;
+    remaster.attachNature({meadow:createV03NatureMeadow(world,{ios:iosDevice}),weather:createV03NatureWeather(world,{ios:iosDevice}),caveSanctuary,cavePlatforms});
+    world.scene.onDisposeObservable.addOnce(()=>{remaster.dispose();world.caveSanctuary=null;world.cavePlatforms=null;});
   }
   world.frameDiagnostics=frameDiagnostics;
   // 0.3: freeze drawn character materials (v03/actor-material-freeze.js); on trial with ?matfreeze=1.

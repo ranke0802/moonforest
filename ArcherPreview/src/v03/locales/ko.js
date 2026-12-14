@@ -77,6 +77,7 @@ export default {
   'hud.main':'메인','hud.chapterNext':'이야기의 다음 장','reward.got':'보상 · {items}','reward.gold':'{n} G','reward.potions':'회복 물약 {n}개','reward.armor.leather':'가죽 갑옷 (방어력 +2)','combat.justGuard':'저스트 가드!','hud.complete':'완료 · {done}','hud.completeNext':'완료 · {done}  →  {next}','hud.questDone':'퀘스트 완료','hud.questNext':'다음 · {next}','hud.rested':'쉬었습니다 · 여정을 기록했습니다',
   'prompt.actionQuest':'이야기하기','prompt.actionIdle':'말 걸기','prompt.wagonName':'마차','caveGate.winch':'권양기','caveGate.turn':'돌리기','caveGate.locked':'굳게 닫힌 철창이다. 안쪽 어딘가에서 열 수 있을 것 같다.','caveGate.opened':'철창이 열렸다. 입구로 돌아가는 지름길이다.',
   'caveDungeon.inspect':'단서 조사','caveDungeon.close':'닫기','caveDungeon.clueCounter':'성녀의 단서 {n} / {total}','caveDungeon.clueFoundFlash':'성녀의 단서 발견 · {title} ({n}/{total})',
+  'caveDungeon.shrineName':'월광의 은총 석비','caveDungeon.shrineAction':'축복 받기','caveDungeon.shrineBlessed':'월광의 은총! 체력 완전 회복 · +{gold} G','caveDungeon.shrineSpent':'월광이 상처를 부드럽게 어루만졌습니다 · 체력 회복',
   'caveDungeon.hudStage0':'제1구역 · 순례자의 회랑 마물 ({n}/{total}) · 단서 {clues}/3',
   'caveDungeon.hudStage1':'제2구역 · 월광 수몰 광장 마물 ({n}/{total}) · 단서 {clues}/3',
   'caveDungeon.hudStage2':'제3구역 · 연금 공방에서 성녀의 일지 조사 · 단서 {clues}/3',

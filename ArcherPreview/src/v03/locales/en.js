@@ -75,6 +75,7 @@ export default {
   'hud.main':'Main','hud.chapterNext':'The story continues','reward.got':'Reward · {items}','reward.gold':'{n} G','reward.potions':'{n} Healing Potion(s)','reward.armor.leather':'Leather Armor (Defense +2)','combat.justGuard':'Just Guard!','hud.complete':'Complete · {done}','hud.completeNext':'Complete · {done}  →  {next}','hud.questDone':'Quest complete','hud.questNext':'Next · {next}','hud.rested':'Rested · Journey recorded',
   'prompt.actionQuest':'Talk','prompt.actionIdle':'Chat','prompt.wagonName':'Wagon','caveGate.winch':'Winch','caveGate.turn':'Turn','caveGate.locked':'The iron bars are shut fast. They must open from somewhere inside.','caveGate.opened':'The bars are open: a short way back to the entrance.',
   'caveDungeon.inspect':'Inspect Clue','caveDungeon.close':'Close','caveDungeon.clueCounter':'Saint\'s Clues {n} / {total}','caveDungeon.clueFoundFlash':'Clue Found · {title} ({n}/{total})',
+  'caveDungeon.shrineName':'Moonlit Grace Shrine','caveDungeon.shrineAction':'Receive Blessing','caveDungeon.shrineBlessed':'Moonlit Grace! Full HP Restored · +{gold} G','caveDungeon.shrineSpent':'Soft moonlight restores your strength · Full HP',
   'caveDungeon.hudStage0':'Chamber 1 · Pilgrim Hall Foes ({n}/{total}) · Clues {clues}/3',
   'caveDungeon.hudStage1':'Chamber 2 · Flooded Plaza Foes ({n}/{total}) · Clues {clues}/3',
   'caveDungeon.hudStage2':'Chamber 3 · Inspect the Journal in the Alchemy Wing · Clues {clues}/3',

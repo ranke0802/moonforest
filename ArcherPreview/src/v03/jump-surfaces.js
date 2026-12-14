@@ -2,6 +2,7 @@ import {Matrix,Ray,Vector3} from '@babylonjs/core';
 import {contactMesh} from '../scenery-strikes.js';
 import {obstacleClearance} from '../village-collision.js';
 import {cellKey} from '../village-visibility.js';
+import {CAVE_PLATFORM_CORRIDOR} from './cave-platforms.js';
 
 const CONTACT=.025,MAX_STEP=.16;
 const standable=new Set(['rock','prop','building','wall','fence','tower','landmark']);
@@ -68,7 +69,8 @@ export class JumpSurfaces{
  }
  constrain(world,position,from,jump,radius,limit){
   const navigation=world.navigation;
-  if(!navigation?.nearby||(!jump?.flying&&!this.supportSolid)||jump.carried)return false;
+  const allowCorridor=world.cavePlatforms?.allowsCorridor?.(from,position,jump,this.supportSolid)===true;
+  if(!navigation?.nearby||(!jump?.flying&&!this.supportSolid&&!allowCorridor)||jump.carried)return false;
   this.sync(world);
   const delta=this.delta;delta.x=position.x-from.x;delta.z=position.z-from.z;
   const distance=Math.hypot(delta.x,delta.z);if(!distance)return false;
@@ -76,9 +78,14 @@ export class JumpSurfaces{
   const step=this.supportSolid?Math.min(MAX_STEP,distance+.02):CONTACT;
   const over=this.over;let obstructed=false;
   try{
+   if(allowCorridor)over.add(CAVE_PLATFORM_CORRIDOR);
    for(const solid of navigation.nearby(from,position,radius)){
     const before=obstacleClearance(from,solid),after=obstacleClearance(position,solid);
     if(Math.min(before,after)>radius+distance+.01)continue;
+    if(solid.source==='cave-platform'){
+     if(solid.topY<=feet+step)over.add(solid);
+     continue;
+    }
     if(solid.source==='destruction-rubble'){
      if(world.terrain.heightAt(solid.x,solid.z)+solid.height<=feet+step)over.add(solid);
      continue;
@@ -126,7 +133,10 @@ export class JumpSurfaces{
   for(const solid of navigation.nearby(position,position,.35)){
    if(obstacleClearance(position,solid)>1.5)continue;
    let row=null,height;
-   if(solid.source==='destruction-rubble'){
+   if(solid.source==='cave-platform'){
+    if(obstacleClearance(position,solid)>.06)continue;
+    height=solid.topY;
+   }else if(solid.source==='destruction-rubble'){
     if(obstacleClearance(position,solid)>0)continue;
     height=terrain.heightAt(solid.x,solid.z)+solid.height;
    }else{

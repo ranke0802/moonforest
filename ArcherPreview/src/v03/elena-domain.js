@@ -406,6 +406,7 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
       if (world.ground && !world.ground.isDisposed?.()) world.ground.setEnabled(false);
       world.caveAtmosphere?.setDomainHidden?.(true);
       world.caveSanctuary?.setDomainHidden?.(true);
+      world.cavePlatforms?.setDomainHidden?.(true);
 
       hiddenRoots.length = 0;
       const hiddenSeen = new Set();
@@ -426,9 +427,9 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
       hideList(world.questDestructionRecords);
       // Also hide cave quest chests, cave gate, dungeon seals/clues, lantern wall brackets & loot drops floating above the floor
       for (const n of scene.transformNodes ?? []) {
-        if (/^(quest-prop-|v03-cave-gate|v03-cave-dungeon|cave-lantern-|v03-item-drop-|v03-fractured-)/.test(n.name)) hideNode(n);
+        if (/^(quest-prop-|v03-cave-gate|v03-cave-dungeon|v03-cave-platforms|cave-lantern-|v03-item-drop-|v03-fractured-)/.test(n.name)) hideNode(n);
       }
-      for (const name of ['v03-cave-gate', 'v03-cave-dungeon', 'cave-lantern-wall-fittings', 'cave-lantern-supports', 'v03-fractured-crosscut-wall']) {
+      for (const name of ['v03-cave-gate', 'v03-cave-dungeon', 'v03-cave-platforms', 'cave-lantern-wall-fittings', 'cave-lantern-supports', 'v03-fractured-crosscut-wall']) {
         hideNode(scene.getTransformNodeByName?.(name) ?? scene.getMeshByName?.(name));
       }
 
@@ -448,6 +449,7 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
       if (world.ground && !world.ground.isDisposed?.()) world.ground.setEnabled(savedGroundEnabled);
       world.caveAtmosphere?.setDomainHidden?.(false);
       world.caveSanctuary?.setDomainHidden?.(false);
+      world.cavePlatforms?.setDomainHidden?.(false);
       for (let i = 0; i < hiddenRoots.length; i++) {
         const r = hiddenRoots[i];
         if (r && !r.isDisposed?.()) r.setEnabled(true);

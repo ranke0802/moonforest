@@ -75,6 +75,7 @@ export default {
   'hud.main':'メイン','hud.chapterNext':'物語の続き','reward.got':'報酬 · {items}','reward.gold':'{n} G','reward.potions':'回復薬 {n}個','reward.armor.leather':'革の鎧（防御力+2）','combat.justGuard':'ジャストガード！','hud.complete':'完了 · {done}','hud.completeNext':'完了 · {done}  →  {next}','hud.questDone':'クエスト達成','hud.questNext':'次 · {next}','hud.rested':'休みました · 旅を記録しました',
   'prompt.actionQuest':'話す','prompt.actionIdle':'話しかける','prompt.wagonName':'馬車','caveGate.winch':'巻き上げ機','caveGate.turn':'回す','caveGate.locked':'鉄格子は固く閉ざされている。内側のどこかで開けられそうだ。','caveGate.opened':'鉄格子が開いた。入口へ戻る近道だ。',
   'caveDungeon.inspect':'手がかりを調べる','caveDungeon.close':'閉じる','caveDungeon.clueCounter':'聖女の手がかり {n} / {total}','caveDungeon.clueFoundFlash':'手がかり発見・{title} ({n}/{total})',
+  'caveDungeon.shrineName':'月光の恩寵の石碑','caveDungeon.shrineAction':'祝福を受ける','caveDungeon.shrineBlessed':'月光の恩寵！体力全回復・+{gold} G','caveDungeon.shrineSpent':'柔らかな月光が傷を癒やした・体力全回復',
   'caveDungeon.hudStage0':'第1区画・巡礼の回廊 魔物 ({n}/{total})・手がかり {clues}/3',
   'caveDungeon.hudStage1':'第2区画・月光の水没広場 魔物 ({n}/{total})・手がかり {clues}/3',
   'caveDungeon.hudStage2':'第3区画・錬金工房で聖女の日誌を調べる・手がかり {clues}/3',

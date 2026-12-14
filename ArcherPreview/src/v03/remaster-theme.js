@@ -639,7 +639,7 @@ export function createV03Remaster({
   }
 
   let disposed=false,lastVistaScale=1,lastDemandVista=1,lastCaveApproach=0,lastMountainKey='',lastBgOutlines=null;
-  let meadow=null,weatherFx=null,caveSanctuary=null;
+  let meadow=null,weatherFx=null,caveSanctuary=null,cavePlatforms=null;
   const listeners=new Set();
 
   // Updating scene.imageProcessingConfiguration.exposure/contrast fires Babylon's
@@ -989,6 +989,7 @@ export function createV03Remaster({
     }
     if(world.cave){
       caveSanctuary?.update?.(seconds);
+      cavePlatforms?.update?.(seconds,dt);
     }else if(state.nature){
       const thermal=world.thermalProfile??null;
       state.skipPollen=thermal?.skipPollen===true;
@@ -1003,8 +1004,8 @@ export function createV03Remaster({
     get active(){return prefs.enabled===true;},
     get baseFogColor(){return baseFogColor;},
     get state(){return world?.scene?.metadata?.v03Remaster??null;},
-    attachNature({meadow:m,weather:w,caveSanctuary:cs}={}){
-      meadow=m??meadow;weatherFx=w??weatherFx;caveSanctuary=cs??caveSanctuary;
+    attachNature({meadow:m,weather:w,caveSanctuary:cs,cavePlatforms:cp}={}){
+      meadow=m??meadow;weatherFx=w??weatherFx;caveSanctuary=cs??caveSanctuary;cavePlatforms=cp??cavePlatforms;
       apply({instantWeather:true});
     },
     setEnabled(value){
@@ -1058,6 +1059,7 @@ export function createV03Remaster({
       meadow?.onMapChanged?.();
       weatherFx?.onMapChanged?.();
       caveSanctuary?.onMapChanged?.();
+      cavePlatforms?.onMapChanged?.();
       apply();
     },
     onGroundReady(){
@@ -1091,6 +1093,7 @@ export function createV03Remaster({
       meadow?.dispose?.();meadow=null;
       weatherFx?.dispose?.();weatherFx=null;
       caveSanctuary?.dispose?.();caveSanctuary=null;
+      cavePlatforms?.dispose?.();cavePlatforms=null;
       if(world?.scene?.metadata?.v03Remaster)world.scene.metadata.v03Remaster.active=false;
     },
   };
