@@ -50,7 +50,7 @@ if(caveCliff>.001){
   // 0.3 carved-stone micro-relief so terrain walls match the visual grit of 3D cave arches & columns.
   float rockGrain = sin(vPositionW.y*1.45+sin(vPositionW.x*.34)*1.3)*cos(vPositionW.x*.38-vPositionW.z*.36);
   float rockCrest = sin(vPositionW.x*.82+vPositionW.z*.74+vPositionW.y*.65)*.5+.5;
-  caveRock *= mix(.84,1.14,clamp(.5+rockGrain*.32+(rockCrest-.5)*.28,0.,1.));
+  caveRock *= mix(.76,1.16,clamp(.5+rockGrain*.36+(rockCrest-.5)*.30,0.,1.));
  }
  float caveRockShadow = 1.;
  if(numLights>0.)caveRockShadow=clamp(1.-numLights*(1.-aggShadow),0.,1.);

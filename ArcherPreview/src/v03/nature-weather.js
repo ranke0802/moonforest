@@ -166,15 +166,18 @@ varying vec2 vUv;
 uniform float uTime;
 void main(){
   vec2 p=vUv*2.0-1.0;
-  float arch=smoothstep(1.0,0.22,length(vec2(p.x*1.05,max(0.0,p.y)*1.15)));
-  float baseFade=smoothstep(-1.0,-0.45,p.y);
+  float arch=smoothstep(1.0,0.24,length(vec2(p.x*1.04,max(0.0,p.y)*1.12)));
+  float baseFade=smoothstep(-1.0,-0.52,p.y);
+  float mask=arch*baseFade;
   float w1=0.5+0.5*sin(vUv.x*5.2+uTime*0.45+sin(vUv.y*3.4-uTime*0.6));
   float w2=0.5+0.5*cos(vUv.x*8.4-uTime*0.35-vUv.y*5.6);
-  float wisp=pow(max(0.0,sin(vUv.x*12.0+sin(uTime*0.5+vUv.y*4.0))*0.5+0.5),5.0)*smoothstep(0.05,0.75,vUv.y);
-  float mist=(0.24+0.36*w1*w2+0.26*wisp)*arch*baseFade;
-  vec3 col=mix(vec3(0.14,0.34,0.62),vec3(0.46,0.78,0.98),w1*0.65+wisp*0.35);
-  col=mix(col,vec3(0.48,0.30,0.82),smoothstep(0.35,0.92,vUv.y)*0.32);
-  gl_FragColor=vec4(col,clamp(mist*0.62,0.0,0.58));
+  float wisp=pow(max(0.0,sin(vUv.x*12.0+sin(uTime*0.5+vUv.y*4.0))*0.5+0.5),5.0)*smoothstep(0.08,0.78,vUv.y);
+  // Deep Witch Cave midnight-indigo void core with drifting moonlit cyan-amethyst wisps
+  vec3 voidCol=vec3(0.032,0.056,0.145);
+  vec3 mistCol=mix(vec3(0.18,0.44,0.72),vec3(0.56,0.40,0.88),smoothstep(0.28,0.88,vUv.y));
+  vec3 col=mix(voidCol,mistCol,clamp(0.16+0.30*w1*w2+0.42*wisp,0.0,0.72));
+  float alpha=clamp(mask*(0.84+0.14*w1),0.0,0.94);
+  gl_FragColor=vec4(col,alpha);
 }`;
 
 function buildQuad(name,scene,horizontal=false){
@@ -293,7 +296,7 @@ export function createV03NatureWeather(world,{ios=false}={}){
   });
   caveVeilMat.backFaceCulling=false;
   caveVeilMat.disableDepthWrite=true;
-  caveVeilMat.alphaMode=Constants.ALPHA_ADD;
+  caveVeilMat.alphaMode=Constants.ALPHA_COMBINE;
   caveVeilMesh.material=caveVeilMat;
   caveVeilMesh.position.set(28,1.95,-42.3);
   caveVeilMesh.scaling.set(3.2,2.15,1);

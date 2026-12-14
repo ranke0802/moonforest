@@ -84,7 +84,7 @@ export class VillageToonShade extends MaterialPluginBase {
         if (villageRockStyle.x > 0.5) {
           // 0.3 outdoor rock unification: neutralize bright salmon/terracotta albedo cast so
           // boulders, hill buttresses & forest cave mouth blend seamlessly with terrain cliffs.
-          vec3 rockGrade = mix(vec3(0.75, 0.80, 0.79), vec3(0.56, 0.65, 0.76), villageRockStyle.y);
+          vec3 rockGrade = mix(vec3(0.68, 0.79, 0.75), vec3(0.54, 0.64, 0.76), villageRockStyle.y);
           rmAlbedo *= rockGrade * (1.0 - villageRockStyle.w * 0.15);
           float rockMoss = smoothstep(0.58, 0.94, normalW.y) * 0.24;
           vec3 mossCol = mix(vec3(0.16, 0.24, 0.10), vec3(0.08, 0.15, 0.16), villageRockStyle.y);

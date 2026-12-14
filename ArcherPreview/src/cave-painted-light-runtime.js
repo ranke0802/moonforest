@@ -139,10 +139,11 @@ if(cavePaintActive>.5){
  #ifdef NORMAL
  cCliff=1.0-smoothstep(.42,.86,abs(normalW.y));
  #endif
- // Unify sRGB terrain cliffs with PBR 3D cave rocks using the exact Linear->sRGB + 1.15 exposure curve
- // and identical 26..118m moonlit navy mist so canyon walls and 3D arches/columns merge seamlessly.
- vec3 cWallCol=pow(max(color.rgb*cLit*1.15,vec3(0.)),vec3(.454545));
- vec3 cFloorCol=color.rgb*pow(max(cLit*1.18,vec3(0.)),vec3(.454545));
+ // Unify sRGB terrain cliffs with PBR 3D cave rocks (matching PBR's 1.08 contrast S-curve
+ // darkening at dark midtones) and identical 26..118m moonlit navy mist so canyon walls and
+ // 3D arches/columns lock 1:1 in brightness and hue.
+ vec3 cWallCol=pow(max(color.rgb*cLit*.56,vec3(0.)),vec3(.454545));
+ vec3 cFloorCol=color.rgb*pow(max(cLit*.96,vec3(0.)),vec3(.454545));
  color.rgb=mix(cFloorCol,cWallCol,cCliff*.92);
  float cHaze=smoothstep(26.,118.,length(vPositionW-vEyePosition.xyz));
  color.rgb=mix(color.rgb,vec3(.032,.056,.145),cHaze*.88);
