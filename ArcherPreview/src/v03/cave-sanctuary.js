@@ -414,17 +414,8 @@ const LAKE_SPIRE_PLACEMENTS = Object.freeze([
   Object.freeze({ x: -19.5, y: -4.0, z: -2.5, rotY: 2.6, scale: 0.95 }),
 ]);
 
-// 6 hanging Oculus Stalactite Canopies framing the open ceiling skylights against the Milky Way
-const OCULUS_CANOPY_PLACEMENTS = Object.freeze([
-  // Around Boss Cathedral Oculus (29, -30)
-  Object.freeze({ x: 17.5, y: 15.4, z: -36.5, rotY: 0.7, scale: 1.65 }),
-  Object.freeze({ x: 40.5, y: 15.2, z: -36.5, rotY: -0.8, scale: 1.65 }),
-  Object.freeze({ x: 29.0, y: 16.0, z: -42.8, rotY: 0.0, scale: 1.75 }),
-  // Around Central Mirror Lake Oculus (-10, 7)
-  Object.freeze({ x: -24.5, y: 14.8, z: 15.5, rotY: 2.1, scale: 1.70 }),
-  Object.freeze({ x: 6.5, y: 14.8, z: 15.0, rotY: -1.4, scale: 1.65 }),
-  Object.freeze({ x: -12.0, y: 15.2, z: -6.5, rotY: 0.4, scale: 1.75 }),
-]);
+// Hanging mid-air oculus canopy boulders were removed in 0.3 (they floated ~15m below
+// the open cathedral skylight without ceiling contact); grounded arches & columns frame the vista cleanly.
 
 // 4 ancient petrified dead trees gripping high rock shoulders around the moonlit oculus rim
 const DEAD_TREE_PLACEMENTS = Object.freeze([
@@ -788,10 +779,9 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
       await Promise.all([initializeVillageMeshopt(), initializeVillageKtx2()]);
       if (disposed || scene.isDisposed || visitSerial !== myVisit || !root) return;
 
-      const [archInfo, colInfo, canopyInfo, treeInfo, fungiInfo] = await Promise.all([
+      const [archInfo, colInfo, treeInfo, fungiInfo] = await Promise.all([
         resolveManifestModelUrl(baseUrl, 'witch-cave.json', 'cave-04-natural-arch').catch(() => null),
         resolveManifestModelUrl(baseUrl, 'witch-cave.json', 'cave-03-great-column').catch(() => null),
-        resolveManifestModelUrl(baseUrl, 'witch-cave.json', 'cave-06-stalactite-canopy').catch(() => null),
         resolveManifestModelUrl(baseUrl, 'monster-forest.json', 'forest-02-dead-tree').catch(() => null),
         resolveManifestModelUrl(baseUrl, 'monster-forest.json', 'forest-04-poison-fungi').catch(() => null),
       ]);
@@ -800,7 +790,6 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
       const allResources = [
         ...(archInfo?.resources ?? []),
         ...(colInfo?.resources ?? []),
-        ...(canopyInfo?.resources ?? []),
         ...(treeInfo?.resources ?? []),
         ...(fungiInfo?.resources ?? []),
       ];
@@ -878,21 +867,7 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
         });
       }
 
-      // 3) 6 Hanging Oculus Stalactite Canopies framing the open starry sky windows
-      if (canopyInfo?.url) {
-        const canopyAsset = await loadOwnedModel(scene, canopyInfo.url);
-        if (disposed || scene.isDisposed || visitSerial !== myVisit || !root) { canopyAsset.dispose(); return; }
-        ownedAssets.push(canopyAsset);
-        for (const m of canopyAsset.meshes) { m.isVisible = false; m.isPickable = false; }
-        unifySanctuaryMaterials(world, canopyAsset.meshes, { caveRockTone: true });
-        OCULUS_CANOPY_PLACEMENTS.forEach((p, idx) => {
-          const h = instantiateFrom(canopyAsset, `v03-cave-canopy-${idx}`, p.x, p.y, p.z, p.rotY, p.scale * canopyInfo.normScale, { hidden: true });
-          hiddenHolders.push(h);
-          if (idx === 0) recordSample(h);
-        });
-      }
-
-      // 4) 4 Ancient Petrified Dead Trees gripping the high rock shoulders around the oculus rim
+      // 3) 4 Ancient Petrified Dead Trees gripping the high rock shoulders around the oculus rim
       if (treeInfo?.url) {
         const treeAsset = await loadOwnedModel(scene, treeInfo.url);
         if (disposed || scene.isDisposed || visitSerial !== myVisit || !root) { treeAsset.dispose(); return; }

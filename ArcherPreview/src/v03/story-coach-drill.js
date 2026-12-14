@@ -243,7 +243,12 @@ export function createCoachDrillController({
  function coach(dt = 0) {
   const current = activeLog(), quest = current?.quest(), step = current?.step(), hints = getContent().COMBAT_HINTS ?? [];
   directWolf(dt); showLocks();
-  if (scene.active) { hud.setHint(null); return; }
+  const map = api.world?.mapId;
+  if (scene.active || (map && map !== 'great-plains')) {
+   hud.setHint(null);
+   if (!tips.showing) hud.setRing(null);
+   return;
+  }
   if (quest?.id === 'M00' && step?.id === 'fight' && coachState.index >= hints.length) {
    hud.setHint(finishLine ??= t('hint.finishWolf'));
    if (!tips.showing) hud.setRing(null);

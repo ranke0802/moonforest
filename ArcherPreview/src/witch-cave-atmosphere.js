@@ -122,7 +122,7 @@ void main(){
  float minD=min(dMain,dBoss);
  float rim=1.-smoothstep(1.0,1.28,minD);
  vec3 color=pow(max(caveRockAlbedo(p,caveRoofNormal)*cavePaintFactor(p),vec3(0.)),vec3(.454545));
- color*=mix(.86,1.0,smoothstep(1.0,1.45,minD));
+ color*=vec3(.68,.78,.96)*mix(.86,1.0,smoothstep(1.0,1.45,minD));
  color+=vec3(.32,.58,.92)*rim*.52;
  float fog=smoothstep(38.,130.,length(p-eye));
  gl_FragColor=vec4(mix(color,vec3(.032,.056,.145),fog),1.);
@@ -166,10 +166,14 @@ function caveWater(world){
  return {meshes,setEnabled(on){for(const m of meshes)if(!m.isDisposed())m.setEnabled(on);},tick(time){for(const mat of materials){mat.setFloat('time',time);mat.setVector3('eye',world.camera.globalPosition);}},dispose(){for(const mesh of meshes)mesh.dispose();for(const mat of materials)mat.dispose();}};
 }
 function caveCeiling(world){
+  const v03=world.gameplayV03===true;
   const positions=[],indices=[],segments=64,rings=12;
   for(let ring=0;ring<=rings;ring++)for(let i=0;i<=segments;i++){
     const a=i/segments*Math.PI*2,r=ring/rings*72,x=Math.cos(a)*r,z=Math.sin(a)*r;
-    positions.push(x,caveRoofHeight(x,z)+.6*Math.sin(x*.24)*Math.cos(z*.19),z);
+    // 0.3 uses a smooth high cathedral vault around the open sky oculus instead of 0.2's
+    // CAVE_LOW_VAULTS dips (which created dangling low-poly ceiling slabs beside the skylight).
+    const baseH=v03?(11+.36*Math.sqrt(Math.max(0,72*72-r*r))):caveRoofHeight(x,z);
+    positions.push(x,baseH+.6*Math.sin(x*.24)*Math.cos(z*.19),z);
     if(ring&&i){const at=ring*(segments+1)+i;indices.push(at,at-1,at-segments-2);if(ring>1)indices.push(at,at-segments-2,at-segments-1);}
   }
   // A distant lining closes the old open dome edge. It is decoration outside
