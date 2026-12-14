@@ -79,6 +79,7 @@ function buildSwitchHref(href,nextPreview){
     const px=-14.2,pz=23.0,lx=-22.0,lz=8.8;
     api.resetStage?.({x:px,z:pz,yaw:Math.atan2(lx-px,lz-pz)});
     placeCameraBehind(px,pz,lx,lz);
+    if(api.world?.camera){api.world.camera.beta=1.18;api.world.camera.radius=9.8;}
    });
    banner.append(toLake);
    const toAbyss=doc.createElement('button');
@@ -87,9 +88,10 @@ function buildSwitchHref(href,nextPreview){
     if(disposed)return;
     dungeonUnlocked=true;
     unlockBtn.textContent='봉인 복구';
-    const px=-25.2,pz=-18.0,lx=20.2,lz=-21.0;
+    const px=-24.8,pz=-16.0,lx=20.2,lz=-21.0;
     api.resetStage?.({x:px,z:pz,yaw:Math.atan2(lx-px,lz-pz)});
     placeCameraBehind(px,pz,lx,lz);
+    if(api.world?.camera){api.world.camera.beta=1.16;api.world.camera.radius=9.8;}
    });
    banner.append(toAbyss);
    const toBoss=doc.createElement('button');

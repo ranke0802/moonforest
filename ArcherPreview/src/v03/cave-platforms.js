@@ -74,9 +74,9 @@ export const CAVE_PLATFORM_SPECS = Object.freeze([
   Object.freeze({ id: 'v03-plat-c4-altar', course: 4, minStage: 0, overWater: false, x: 35.5, z: 11.2, width: 4.2, depth: 4.2, yaw: 0.15, topY: 4.68, rune: 0.6, grand: true }),
 
   // --- Course 5: South Abyss Lake Sky Bridge (west overlook stage 0 -> Boss Cathedral skyway stage 3) ---
-  Object.freeze({ id: 'v03-plat-c5-west-dock', course: 5, minStage: 0, overWater: true, x: -23.2, z: -17.8, width: 3.0, depth: 3.0, yaw: 0.08, topY: 3.72, rune: 0.95 }),
-  Object.freeze({ id: 'v03-plat-c5-abyss1', course: 5, minStage: 0, overWater: true, x: -18.6, z: -17.4, width: 2.9, depth: 2.9, yaw: 0.08, topY: 4.02, rune: 1.0 }),
-  Object.freeze({ id: 'v03-plat-c5-abyss2', course: 5, minStage: 0, overWater: true, x: -14.0, z: -17.0, width: 2.9, depth: 2.9, yaw: 0.06, topY: 4.32, rune: 1.0 }),
+  Object.freeze({ id: 'v03-plat-c5-west-dock', course: 5, minStage: 0, overWater: true, x: -22.2, z: -16.4, width: 3.0, depth: 3.0, yaw: -0.14, topY: 3.74, rune: 0.95 }),
+  Object.freeze({ id: 'v03-plat-c5-abyss1', course: 5, minStage: 0, overWater: true, x: -17.9, z: -16.9, width: 2.9, depth: 2.9, yaw: -0.08, topY: 4.04, rune: 1.0 }),
+  Object.freeze({ id: 'v03-plat-c5-abyss2', course: 5, minStage: 0, overWater: true, x: -13.5, z: -17.0, width: 2.9, depth: 2.9, yaw: 0.02, topY: 4.34, rune: 1.0 }),
   Object.freeze({ id: 'v03-plat-c5-abyss3', course: 5, minStage: 0, overWater: true, x: -9.3, z: -16.8, width: 3.0, depth: 3.0, yaw: 0.04, topY: 4.66, rune: 1.0 }),
   Object.freeze({ id: 'v03-plat-c5-abyss-rest', course: 5, minStage: 0, overWater: true, x: -4.0, z: -16.8, width: 4.0, depth: 4.0, yaw: 0.0, topY: 5.00, rune: 0.85, grand: true }),
   Object.freeze({ id: 'v03-plat-c5-sanctum1', course: 5, minStage: 3, overWater: true, x: 1.3, z: -17.0, width: 3.0, depth: 3.0, yaw: -0.05, topY: 5.30, rune: 1.0 }),
@@ -103,10 +103,10 @@ const LAKE_CORRIDORS = Object.freeze([
   Object.freeze({ minStage: 1, ax: -15.3, az: -4.2, bx: -12.7, bz: -8.0, halfWidth: 2.4 }),
   Object.freeze({ minStage: 1, ax: -12.7, az: -8.0, bx: -11.4, bz: -10.2, halfWidth: 2.6 }),
   // Course 5: Alchemy Workshop east bank -> Abyss Mid-Lake Overlook (stage 0)
-  Object.freeze({ minStage: 0, ax: -25.4, az: -18.0, bx: -23.2, bz: -17.8, halfWidth: 2.5 }),
-  Object.freeze({ minStage: 0, ax: -23.2, az: -17.8, bx: -18.6, bz: -17.4, halfWidth: 2.3 }),
-  Object.freeze({ minStage: 0, ax: -18.6, az: -17.4, bx: -14.0, bz: -17.0, halfWidth: 2.3 }),
-  Object.freeze({ minStage: 0, ax: -14.0, az: -17.0, bx: -9.3, bz: -16.8, halfWidth: 2.3 }),
+  Object.freeze({ minStage: 0, ax: -25.2, az: -16.2, bx: -22.2, bz: -16.4, halfWidth: 2.6 }),
+  Object.freeze({ minStage: 0, ax: -22.2, az: -16.4, bx: -17.9, bz: -16.9, halfWidth: 2.4 }),
+  Object.freeze({ minStage: 0, ax: -17.9, az: -16.9, bx: -13.5, bz: -17.0, halfWidth: 2.3 }),
+  Object.freeze({ minStage: 0, ax: -13.5, az: -17.0, bx: -9.3, bz: -16.8, halfWidth: 2.3 }),
   Object.freeze({ minStage: 0, ax: -9.3, az: -16.8, bx: -4.0, bz: -16.8, halfWidth: 2.6 }),
   // Course 5: Abyss Overlook -> Boss Cathedral Forecourt Skyway (stage 3)
   Object.freeze({ minStage: 3, ax: -4.0, az: -16.8, bx: 1.3, bz: -17.0, halfWidth: 2.5 }),
@@ -303,11 +303,19 @@ function pushPrism(b, cx, cz, yaw, yBottom, yTop, rxBottom, rzBottom, rxTop, rzT
     ny = (ny / len) * flip;
     nz = (nz / len) * flip;
 
+    // Check triangle geometric normal against outward radial direction in Babylon's left-handed winding
+    // (tri = base, base+1, base+2 -> edge1 = v1-v0 = (ex,0,ez), edge2 = v2-v0 = (tx1-bx0, yTop-yBottom, tz1-bz0)).
+    const g1x = bx1 - bx0, g1y = 0, g1z = bz1 - bz0;
+    const g2x = tx1 - bx0, g2y = yTop - yBottom, g2z = tz1 - bz0;
+    const wnx = g1y * g2z - g1z * g2y;
+    const wnz = g1x * g2y - g1y * g2x;
+    const leftHandOut = (wnx * mx + wnz * mz) < 0;
+
     const base = b.positions.length / 3;
     b.positions.push(bx0, yBottom, bz0, bx1, yBottom, bz1, tx1, yTop, tz1, tx0, yTop, tz0);
     b.normals.push(nx, ny, nz, nx, ny, nz, nx, ny, nz, nx, ny, nz);
     b.uvs.push(0, 0, 1, 0, 1, 1, 0, 1);
-    if (flip > 0) b.indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    if (leftHandOut) b.indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
     else b.indices.push(base, base + 2, base + 1, base, base + 3, base + 2);
   }
 
@@ -560,7 +568,7 @@ export function createV03CavePlatforms(world, { ios = false } = {}) {
         uniforms: ['world', 'viewProjection', 'uCameraPos', 'uTime'],
         needAlphaBlending: false,
       });
-    stoneMat.backFaceCulling = true;
+    stoneMat.backFaceCulling = false;
     stoneMat.setVector3('uCameraPos', new Vector3(0, 6, 0));
     stoneMat.setFloat('uTime', 0);
 
