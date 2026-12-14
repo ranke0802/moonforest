@@ -55,29 +55,31 @@ function buildV03SanctuaryLightBytes(map){
   const smooth=(a,b,x)=>{const t=clamp01((x-a)/(b-a));return t*t*(3-2*t);};
   for(let row=0;row<h;row++)for(let col=0;col<w;col++){
     const x=rx+(col+.5)*rw/w,z=rz+(row+.5)*rh/h,i=(row*w+col)*4;
-    // Start from existing baked wall-shadowed lantern light, then lift into the
-    // 0.3 "Sunken Moonlit Catacomb" 4-zone color palette (0 extra runtime lights!).
+    // Start from existing baked wall-shadowed lantern light, then calibrate in LINEAR
+    // light space for the 0.3 "Sunken Moonlit Catacomb" palette (0 extra runtime lights!).
+    // Keeping linear values balanced (0.085..0.50) ensures PBR 3D arches/columns and
+    // gamma-matched terrain walls converge to rich moonlit slate instead of chalky white vs black.
     let r=src[i]/255,g=src[i+1]/255,b=src[i+2]/255;
-    // 1) Rich moonlit midnight-sapphire base with true depth contrast (warm candle vs cool moonlight)
-    r=Math.max(r,.22);g=Math.max(g,.29);b=Math.max(b,.45);
-    // 2) Central open-oculus silver-cyan moonlight + entry overlook & east overlook turquoise bounce
+    // 1) Deep wet moonlit-slate ambient base (sRGB after rock*1.15^0.4545 -> ~46..68/255)
+    r=Math.max(r*.58,.085);g=Math.max(g*.58,.115);b=Math.max(b*.62,.195);
+    // 2) Central open-oculus silver-cyan moonlight + entry & east overlook turquoise bounce
     const moonCenter=1-smooth(0,28,Math.hypot(x+10,z-7));
     const moonEntry=1-smooth(0,19,Math.hypot(x+40,z-40));
     const moonEast=1-smooth(0,18,Math.hypot(x-7,z-27));
-    const moon=Math.max(moonCenter,moonEntry*.90);
-    r=Math.max(r,.22+.28*moon);g=Math.max(g,.29+.44*moon+.24*moonEast);b=Math.max(b,.45+.48*moon+.22*moonEast);
+    const moon=Math.max(moonCenter,moonEntry*.88);
+    r=Math.max(r,.085+.135*moon);g=Math.max(g,.115+.205*moon+.095*moonEast);b=Math.max(b,.195+.285*moon+.110*moonEast);
     // 3) Saint's Refuge (-30, 19): warm golden candlelight pool contrasting cool blue stone
     const refuge=1-smooth(0,13,Math.hypot(x+30,z-19));
-    if(refuge>0){r=r+(.98-r)*refuge*.78;g=g+(.72-g)*refuge*.66;b=b+(.36-b)*refuge*.56;}
+    if(refuge>0){r=r+(.52-r)*refuge*.72;g=g+(.35-g)*refuge*.64;b=b+(.16-b)*refuge*.56;}
     // 4) Alchemy Laboratory (-35, -18): eerie amethyst-violet ritual glow
     const lab=1-smooth(0,13.5,Math.hypot(x+35,z+18));
-    if(lab>0){r=r+(.58-r)*lab*.64;g=g+(.36-g)*lab*.52;b=b+(.92-b)*lab*.74;}
+    if(lab>0){r=r+(.28-r)*lab*.64;g=g+(.16-g)*lab*.52;b=b+(.48-b)*lab*.74;}
     // 5) Cathedral of Sorrow Boss Arena (29, -30): solemn moonlit indigo-violet cathedral illumination
     const boss=1-smooth(0,23,Math.hypot(x-29,z+30));
-    if(boss>0){r=r+(.54-r)*boss*.62;g=g+(.44-g)*boss*.52;b=b+(.88-b)*boss*.76;}
+    if(boss>0){r=r+(.26-r)*boss*.62;g=g+(.20-g)*boss*.52;b=b+(.46-b)*boss*.74;}
     // 6) Sacred golden-amethyst glow radiating from the Resurrection Altar (29, -39.5)
     const altarGlow=1-smooth(0,11.5,Math.hypot(x-29,z+39.5));
-    if(altarGlow>0){r=Math.max(r,.82*altarGlow);g=Math.max(g,.62*altarGlow);b=Math.max(b,.88*altarGlow);}
+    if(altarGlow>0){r=Math.max(r,.48*altarGlow);g=Math.max(g,.34*altarGlow);b=Math.max(b,.52*altarGlow);}
     out[i]=Math.round(clamp01(r)*255);out[i+1]=Math.round(clamp01(g)*255);out[i+2]=Math.round(clamp01(b)*255);out[i+3]=src[i+3];
   }
   return out;
@@ -127,7 +129,33 @@ export class CavePaintLightShade extends MaterialPluginBase{
  }
  getCustomCode(type){
   if(type!=='fragment')return null;
-  return {CUSTOM_FRAGMENT_DEFINITIONS:this.openVista?openVistaFunctions:functions,CUSTOM_FRAGMENT_BEFORE_FOG:this.ground?'color.rgb*=cavePaintFactor(vPositionW);':'',CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION:this.ground?'':'finalDiffuse*=cavePaintFactor(vPositionW);'};
+  if(this.openVista){
+   return {
+    CUSTOM_FRAGMENT_DEFINITIONS:openVistaFunctions,
+    CUSTOM_FRAGMENT_BEFORE_FOG:this.ground?`
+if(cavePaintActive>.5){
+ vec3 cLit=cavePaintFactor(vPositionW);
+ float cCliff=0.0;
+ #ifdef NORMAL
+ cCliff=1.0-smoothstep(.42,.86,abs(normalW.y));
+ #endif
+ // Unify sRGB terrain cliffs with PBR 3D cave rocks using the exact Linear->sRGB + 1.15 exposure curve
+ // and identical 26..118m moonlit navy mist so canyon walls and 3D arches/columns merge seamlessly.
+ vec3 cWallCol=pow(max(color.rgb*cLit*1.15,vec3(0.)),vec3(.454545));
+ vec3 cFloorCol=color.rgb*pow(max(cLit*1.18,vec3(0.)),vec3(.454545));
+ color.rgb=mix(cFloorCol,cWallCol,cCliff*.92);
+ float cHaze=smoothstep(26.,118.,length(vPositionW-vEyePosition.xyz));
+ color.rgb=mix(color.rgb,vec3(.032,.056,.145),cHaze*.88);
+}`:'',
+    CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION:this.ground?'':`
+if(cavePaintActive>.5){
+ finalDiffuse*=cavePaintFactor(vPositionW);
+ float cHaze=smoothstep(26.,118.,length(vPositionW-vEyePosition.xyz));
+ finalDiffuse=mix(finalDiffuse,vec3(.00045,.00155,.0124),cHaze*.88);
+}`,
+   };
+  }
+  return {CUSTOM_FRAGMENT_DEFINITIONS:functions,CUSTOM_FRAGMENT_BEFORE_FOG:this.ground?'color.rgb*=cavePaintFactor(vPositionW);':'',CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION:this.ground?'':'finalDiffuse*=cavePaintFactor(vPositionW);'};
  }
 }
 

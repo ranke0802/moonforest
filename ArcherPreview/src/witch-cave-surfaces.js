@@ -46,6 +46,12 @@ const cliffCode=`
 float caveCliff = 1.0-smoothstep(.42,.86,abs(normalW.y));
 if(caveCliff>.001){
  vec3 caveRock = caveRockAlbedo(vPositionW,normalW);
+ if(caveCutawayActive<.5){
+  // 0.3 carved-stone micro-relief so terrain walls match the visual grit of 3D cave arches & columns.
+  float rockGrain = sin(vPositionW.y*1.45+sin(vPositionW.x*.34)*1.3)*cos(vPositionW.x*.38-vPositionW.z*.36);
+  float rockCrest = sin(vPositionW.x*.82+vPositionW.z*.74+vPositionW.y*.65)*.5+.5;
+  caveRock *= mix(.84,1.14,clamp(.5+rockGrain*.32+(rockCrest-.5)*.28,0.,1.));
+ }
  float caveRockShadow = 1.;
  if(numLights>0.)caveRockShadow=clamp(1.-numLights*(1.-aggShadow),0.,1.);
  color.rgb=mix(color.rgb,caveRock*mix(.60,1.,caveRockShadow),caveCliff*.92);
@@ -80,14 +86,21 @@ if(caveMoodActive>.5&&caveRockTone>.5){
  float caveToneShadow=1.;
  if(numLights>0.)caveToneShadow=clamp(1.-numLights*(1.-aggShadow),0.,1.);
  vec3 caveBroad=caveRockAlbedo(vPositionW,caveToneNormal)*mix(.76,1.,caveToneShadow);
- finalDiffuse=mix(caveBroad,caveRockPaintedDetail(caveBroad,finalDiffuse),caveRockPaintedWeight);
+ if(caveCutawayActive<.5){
+  // 0.3: preserve carved KTX2 stone relief while capping bright chalky limestone highlights
+  // so 3D arches, columns & boulders match terrain walls cleanly instead of glowing white.
+  vec3 caveDetail=clamp(finalDiffuse,caveBroad*.62,caveBroad*1.22);
+  finalDiffuse=mix(caveBroad,caveDetail,caveRockPaintedWeight*1.4);
+ }else{
+  finalDiffuse=mix(caveBroad,caveRockPaintedDetail(caveBroad,finalDiffuse),caveRockPaintedWeight);
+ }
 }`};
  }
 }
 export function caveSurfaceStyle(world){
  partitionCaveGround(world.ground,world.terrain);
  const openVista=world.gameplayV03===true;
- const activate=(material,ground=false)=>{const plugin=material.pluginManager?.getPlugin(ground?'CaveGroundMood':'CaveRockMood')??new CaveSurfaceShade(material,{ground,camera:world.camera,openVista});plugin.camera=world.camera;plugin.openVista=openVista;plugin.active=true;plugin.previousFogEnabled=material.fogEnabled;if(!openVista)material.fogEnabled=false;const paint=material.pluginManager?.getPlugin('CavePaintLight')??new CavePaintLightShade(material,{ground,openVista});paint.openVista=openVista;paint.active=true;return plugin;};
+ const activate=(material,ground=false)=>{const plugin=material.pluginManager?.getPlugin(ground?'CaveGroundMood':'CaveRockMood')??new CaveSurfaceShade(material,{ground,camera:world.camera,openVista});plugin.camera=world.camera;plugin.openVista=openVista;plugin.active=true;plugin.previousFogEnabled=material.fogEnabled;material.fogEnabled=false;const paint=material.pluginManager?.getPlugin('CavePaintLight')??new CavePaintLightShade(material,{ground,openVista});paint.openVista=openVista;paint.active=true;return plugin;};
  const plugins=new Map([[world.floorMaterial,activate(world.floorMaterial,true)]]),seen=new WeakSet(),pending=new Set(),watched=new Map(),dead=new WeakSet();
  let disposed=false,activeLaboratory=null;
  const track=material=>{

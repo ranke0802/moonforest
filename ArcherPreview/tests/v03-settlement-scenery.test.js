@@ -10,7 +10,7 @@ import {villageToPlains,VILLAGE_PLAINS_BOUNDARY} from '../src/village-plains-bou
 import {NPCS} from '../src/v03/data/chapter1.js';
 import {ASSET_CATALOG} from '../src/asset-catalog.js';
 import {createBasePlacementManifest,validatePlacementDocument} from '../src/placement-document.js';
-import {settlementPlacements,villageGate,plainsGateAssets,forestCampAssets,forestGoblinCamp,plainsFords,plainsRuins,villagePolish} from '../src/v03/settlement-scenery.js';
+import {settlementPlacements,villageGate,plainsGateAssets,forestCampAssets,forestGoblinCamp,forestCaveApproach,plainsFords,plainsRuins,villagePolish} from '../src/v03/settlement-scenery.js';
 import {buildMidgroundRingGeometry,createMountainBackdrop} from '../src/mountain-backdrop.js';
 import {isBackdropReplacedTree} from '../src/village-visibility.js';
 import {FOREST_PLACEMENTS,FOREST_ROUTES,FOREST_CLEARINGS,FOREST_RADIUS} from '../src/monster-forest-layout.js';
@@ -155,9 +155,10 @@ test('0.3 great-plains opens shallow river fords, adds SE stone ruins, and resto
   }finally{treasure.dispose();}
 });
 
-test('0.3 monster-forest realizes the goblin camp and village frames the sealed south gate without blocking routes or saves',()=>{
+test('0.3 monster-forest realizes the goblin camp and cave approach continuity and village frames the sealed south gate without blocking routes or saves',()=>{
   const forest03=settlementPlacements('monster-forest',FOREST_PLACEMENTS);
   assert.ok(forestGoblinCamp.every(p=>forest03.includes(p)));
+  assert.ok(forestCaveApproach.every(p=>forest03.includes(p)),'forest cave approach sanctuary columns/lanterns/fungi present in 0.3');
   const forestManifest=JSON.parse(readFileSync(new URL('../public/assets/monster-forest.json',import.meta.url),'utf8'));
   const merged=sceneryManifestFor({gameplayV03:true,forest:true,mapId:'monster-forest'},forestManifest);
   for(const id of Object.keys(forestCampAssets))assert.ok(merged.assets[id],'merged forest manifest provides '+id);

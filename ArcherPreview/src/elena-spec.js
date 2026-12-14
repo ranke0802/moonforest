@@ -142,6 +142,15 @@ export class ElenaBrain {
     this.hp=Math.max(0,this.hp-damage);this.flash=this.flashDuration;
     if(!this.hp){this.stagger=0;this.start(this.mourning?'dead':'Knock_Down','dead');}
     else if(heavy&&!this.mourning&&!['down','recover'].includes(this.mode)){this.stagger=0;this.start('Knock_Down','down');}
+    else if(this.mourning&&this.chapterMagic){
+      // 0.3 Mourning Witch boss super-armor: heavy sword strikes (Judgment/Starfall/Plunge),
+      // interruptsBoss flags, and short sword-wave stuns (<1s) never interrupt her cast or charge.
+      // Only a full defensive stun (>=1s, e.g., shield push) or parry() can break her posture.
+      if(stun>=1&&!['down','recover'].includes(this.mode)){
+        this.stagger=Math.max(this.stagger,stun);
+        if(this.mode==='attack'||(this.repositioning&&this.moveKind==='charge')){this.start(this.idle,'idle');this.wait=1.2;}
+      }
+    }
     else if((heavy||stun||interruptsBoss)&&!['down','recover'].includes(this.mode)){
       this.stagger=Math.max(this.stagger,stun||.35);
       if(this.mode==='attack'||(this.mourning&&this.repositioning&&this.moveKind==='charge')){this.start(this.idle,'idle');this.wait=1.2;}

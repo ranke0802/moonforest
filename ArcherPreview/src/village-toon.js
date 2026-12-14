@@ -17,7 +17,7 @@ export function villageDistanceCoverage(distance,fogStart=65,fogEnd=80,enabled=t
 export class VillageToonShade extends MaterialPluginBase {
   constructor(material,lighting,{ground=false}={}){super(material,'MoonforestVillageToon',310,{MOONFOREST_VILLAGE_TOON:true,MOONFOREST_VILLAGE_GROUND_SHADE:ground},true,false);this.doNotSerialize=true;this.lighting=lighting;this._ground=ground;this.registerForExtraEvents=true;this._enable(true);}
   getClassName(){return 'MoonforestVillageToonShade';}
-  getUniforms(){return {ubo:[{name:'villageSun',size:4,type:'vec4'},{name:'villageFarTone',size:4,type:'vec4'},{name:'villageFarClip',size:2,type:'vec2'},{name:'villageRemasterSun',size:4,type:'vec4'},{name:'villageRemasterShadow',size:4,type:'vec4'},{name:'villageRemasterFog',size:4,type:'vec4'}],fragment:'uniform vec4 villageSun;uniform vec4 villageFarTone;uniform vec2 villageFarClip;uniform vec4 villageRemasterSun;uniform vec4 villageRemasterShadow;uniform vec4 villageRemasterFog;'};}
+  getUniforms(){return {ubo:[{name:'villageSun',size:4,type:'vec4'},{name:'villageFarTone',size:4,type:'vec4'},{name:'villageFarClip',size:2,type:'vec2'},{name:'villageRemasterSun',size:4,type:'vec4'},{name:'villageRemasterShadow',size:4,type:'vec4'},{name:'villageRemasterFog',size:4,type:'vec4'},{name:'villageRockStyle',size:4,type:'vec4'}],fragment:'uniform vec4 villageSun;uniform vec4 villageFarTone;uniform vec2 villageFarClip;uniform vec4 villageRemasterSun;uniform vec4 villageRemasterShadow;uniform vec4 villageRemasterFog;uniform vec4 villageRockStyle;'};}
   bindForSubMesh(buffer){const {direction,shadowsActive}=this.lighting;buffer.updateFloat4('villageSun',direction.x,direction.y,direction.z,shadowsActive?1:0);}
   hardBindForSubMesh(buffer){
     const scene=this._material.getScene(),p=VILLAGE_DISTANCE_TONE,start=Math.max(p.minimumStart,scene.fogStart*p.startRatio),end=Math.max(start+1,scene.fogEnd*p.endRatio),paint=scene.metadata?.cavePaintLighting,rm=scene.metadata?.v03Remaster;
@@ -32,10 +32,15 @@ export class VillageToonShade extends MaterialPluginBase {
       const fc=scene.fogColor;
       const fr=fc?Math.max(0,fc.r)**2.2:.28,fg=fc?Math.max(0,fc.g)**2.2:.48,fb=fc?Math.max(0,fc.b)**2.2:.68;
       buffer.updateFloat4('villageRemasterFog',fr,fg,fb,0.34);
+      const isForest=rm.mapId==='monster-forest';
+      const rockCool=isForest?Math.min(1,0.72+(rm.caveApproach??0)*0.28):0;
+      const isOutdoorRock=!this._ground&&this._material.metadata?.outdoorRockTone===true?1:0;
+      buffer.updateFloat4('villageRockStyle',isOutdoorRock,rockCool,this._ground?1:0,rm.rainIntensity??0);
     }else{
       buffer.updateFloat4('villageRemasterSun',1,1,1,0);
       buffer.updateFloat4('villageRemasterShadow',.76,.76,.76,0);
       buffer.updateFloat4('villageRemasterFog',0,0,0,0);
+      buffer.updateFloat4('villageRockStyle',0,0,0,0);
     }
   }
   getCustomCode(type){
@@ -73,8 +78,19 @@ export class VillageToonShade extends MaterialPluginBase {
                             + 0.14 * smoothstep(0.48, 0.56, villageFacing);
         vec3 rmAlbedo = surfaceAlbedo;
         float rmLuma = dot(rmAlbedo, vec3(0.299, 0.587, 0.114));
-        rmAlbedo = max(vec3(0.0), mix(vec3(rmLuma), rmAlbedo, villageRemasterSun.w));
+        float rmSat = villageRockStyle.x > 0.5 ? 0.56 : villageRemasterSun.w;
+        rmAlbedo = max(vec3(0.0), mix(vec3(rmLuma), rmAlbedo, rmSat));
         float rmUp = clamp(normalW.y * 0.5 + 0.5, 0.0, 1.0) * villageRemasterShadow.w;
+        if (villageRockStyle.x > 0.5) {
+          // 0.3 outdoor rock unification: neutralize bright salmon/terracotta albedo cast so
+          // boulders, hill buttresses & forest cave mouth blend seamlessly with terrain cliffs.
+          vec3 rockGrade = mix(vec3(0.75, 0.80, 0.79), vec3(0.56, 0.65, 0.76), villageRockStyle.y);
+          rmAlbedo *= rockGrade * (1.0 - villageRockStyle.w * 0.15);
+          float rockMoss = smoothstep(0.58, 0.94, normalW.y) * 0.24;
+          vec3 mossCol = mix(vec3(0.16, 0.24, 0.10), vec3(0.08, 0.15, 0.16), villageRockStyle.y);
+          rmAlbedo = mix(rmAlbedo, mossCol, rockMoss);
+          rmUp *= 0.42;
+        }
         float formShade = smoothstep(-0.22, 0.35, villageFacing);
         float coolMix = min(villageShadow, mix(0.48, 1.0, formShade));
         vec3 rmShadowCol = mix(villageRemasterShadow.rgb, vec3(1.0), coolMix);
@@ -110,6 +126,26 @@ export class VillageGroundShade extends VillageToonShade {
         villageGroundShadow = clamp(1.0 - numLights * (1.0 - aggShadow), 0.0, 1.0);
       }
       if (villageRemasterSun.w > 0.01) {
+        #ifdef NORMAL
+        if (villageRockStyle.z > 0.5) {
+          // 0.3 outdoor terrain cliffs: replace stretched dark top-down UV streaks with directional
+          // world-space granite/slate strata matching the unified 3D rock palette across all biomes.
+          float cliffW = 1.0 - smoothstep(0.40, 0.82, abs(normalW.y));
+          if (cliffW > 0.001) {
+            float cStrata = 0.5 + 0.5 * sin(vPositionW.y * 1.15 + sin(vPositionW.x * 0.22 + vPositionW.z * 0.19) * 1.6);
+            float cGrain = 0.5 + 0.5 * cos(vPositionW.x * 0.55 - vPositionW.z * 0.48 + vPositionW.y * 0.42);
+            vec3 cBase = mix(
+              mix(vec3(0.40, 0.37, 0.33), vec3(0.50, 0.46, 0.41), cStrata * 0.65 + cGrain * 0.35),
+              mix(vec3(0.28, 0.32, 0.37), vec3(0.37, 0.41, 0.46), cStrata * 0.65 + cGrain * 0.35),
+              villageRockStyle.y
+            );
+            float cFacing = dot(normalize(normalW), villageSun.xyz);
+            float cBand = 0.75 + 0.17 * smoothstep(-0.12, 0.04, cFacing) + 0.10 * smoothstep(0.42, 0.62, cFacing);
+            vec3 cRock = cBase * cBand * (1.0 - villageRockStyle.w * 0.12);
+            color.rgb = mix(color.rgb, cRock, cliffW * 0.88);
+          }
+        }
+        #endif
         vec3 rmGroundShadow = mix(villageRemasterShadow.rgb, vec3(1.0), villageGroundShadow);
         color.rgb *= villageRemasterSun.rgb * rmGroundShadow;
         float rmGroundLuma = dot(color.rgb, vec3(0.299, 0.587, 0.114));

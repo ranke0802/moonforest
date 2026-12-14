@@ -580,7 +580,8 @@ export class BossEncounter {
         if(this.brain.hp>0)this.animator?.reactToHit?.();
         hitStop=Math.max(hitStop,contacts.hitStop);this.hitCount++;
         applyHitFlash(this.asset?.meshes,this.brain.flash,this.brain.flashDuration);
-        if(hit.heavy||shieldPush){
+        const mourningPoise=this.kind==='elena'&&this.phase===2&&this.brain.chapterMagic&&!this.brain.stagger&&this.brain.mode!=='down';
+        if((hit.heavy||shieldPush)&&!mourningPoise){
           this.heavyCount++;const away=this.actor.position.subtract(player.position);away.y=0;
           if(away.lengthSquared()<1e-8)away.set(Math.sin(player.rotation?.y??0),0,Math.cos(player.rotation?.y??0));
           away.normalize();
@@ -594,8 +595,10 @@ export class BossEncounter {
             this.knockTurn={start,delta:Math.atan2(Math.sin(target-start),Math.cos(target-start)),elapsed:0};
           }
           if(this.brain.hp>0)this.animator?.reactToKnockback?.();
+        }else if(hit.heavy||shieldPush){
+          this.heavyCount++;
         }
-        this.lastHit=grounded?'다운·기상 중 추가 타격':hit.heavy?'강공격 명중 · 넉백':shieldPush?'방패 명중 · 넉백':this.brain.stagger?'검 명중 · 경직':'검 명중 · 보스 기술 유지';
+        this.lastHit=grounded?'다운·기상 중 추가 타격':mourningPoise?'강공격 명중 · 보스 기술 유지':hit.heavy?'강공격 명중 · 넉백':shieldPush?'방패 명중 · 넉백':this.brain.stagger?'검 명중 · 경직':'검 명중 · 보스 기술 유지';
         this.onDamage(this.damageNumberPosition(),hit.damage,hit.heavy,'enemy',hit.burstIndex,hit.critical,this);this.onChange(this);
       }
     }else this.gate.previous=null;

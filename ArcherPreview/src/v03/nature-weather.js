@@ -146,6 +146,37 @@ void main(void){
   gl_FragColor=vec4(0.80,0.89,0.94,a);
 }`;
 
+// 0.3 Monster Forest -> Witch Cave mouth moonlit mist veil (1 draw ONLY in monster-forest,
+// 0 extra textures, discard-free Early-Z safe): previews the cave's cyan-amethyst sanctuary air.
+const CAVE_VEIL_VERTEX=`
+precision highp float;
+attribute vec3 position;
+attribute vec2 uv;
+uniform mat4 world;
+uniform mat4 viewProjection;
+varying vec2 vUv;
+void main(){
+  vUv=uv;
+  gl_Position=viewProjection*(world*vec4(position,1.0));
+}`;
+
+const CAVE_VEIL_FRAGMENT=`
+precision mediump float;
+varying vec2 vUv;
+uniform float uTime;
+void main(){
+  vec2 p=vUv*2.0-1.0;
+  float arch=smoothstep(1.0,0.22,length(vec2(p.x*1.05,max(0.0,p.y)*1.15)));
+  float baseFade=smoothstep(-1.0,-0.45,p.y);
+  float w1=0.5+0.5*sin(vUv.x*5.2+uTime*0.45+sin(vUv.y*3.4-uTime*0.6));
+  float w2=0.5+0.5*cos(vUv.x*8.4-uTime*0.35-vUv.y*5.6);
+  float wisp=pow(max(0.0,sin(vUv.x*12.0+sin(uTime*0.5+vUv.y*4.0))*0.5+0.5),5.0)*smoothstep(0.05,0.75,vUv.y);
+  float mist=(0.24+0.36*w1*w2+0.26*wisp)*arch*baseFade;
+  vec3 col=mix(vec3(0.14,0.34,0.62),vec3(0.46,0.78,0.98),w1*0.65+wisp*0.35);
+  col=mix(col,vec3(0.48,0.30,0.82),smoothstep(0.35,0.92,vUv.y)*0.32);
+  gl_FragColor=vec4(col,clamp(mist*0.62,0.0,0.58));
+}`;
+
 function buildQuad(name,scene,horizontal=false){
   const mesh=new Mesh(name,scene);
   const vd=new VertexData();
@@ -252,11 +283,29 @@ export function createV03NatureWeather(world,{ios=false}={}){
   rippleMesh.thinInstanceCount=rippleCount;
   let lastRippleX=1e9,lastRippleZ=1e9;
 
+  // 4. Monster Forest cave-mouth moonlit mist veil (active ONLY in monster-forest)
+  const caveVeilMesh=buildQuad('v03-forest-cave-veil',scene,false);
+  const caveVeilMat=new ShaderMaterial('v03-forest-cave-veil-mat',scene,{vertexSource:CAVE_VEIL_VERTEX,fragmentSource:CAVE_VEIL_FRAGMENT},{
+    attributes:['position','uv'],
+    uniforms:['world','viewProjection','uTime'],
+    needAlphaBlending:true,
+    needAlphaTesting:false,
+  });
+  caveVeilMat.backFaceCulling=false;
+  caveVeilMat.disableDepthWrite=true;
+  caveVeilMat.alphaMode=Constants.ALPHA_ADD;
+  caveVeilMesh.material=caveVeilMat;
+  caveVeilMesh.position.set(28,1.95,-42.3);
+  caveVeilMesh.scaling.set(3.2,2.15,1);
+  caveVeilMesh.computeWorldMatrix(true);
+  caveVeilMesh.freezeWorldMatrix();
+  caveVeilMesh.setEnabled(false);
+
   const center=new Vector3(0,2,0);
   const glowBox=new Vector3(26,5.5,26);
   const rainBox=new Vector3(24,14,24);
   const colorA=new Color3(1.0,0.95,0.72),colorB=new Color3(0.84,1.0,0.76);
-  let mode='none',enabled=false,rainAmount=0,skipPollen=false,disposed=false;
+  let mode='none',enabled=false,rainAmount=0,skipPollen=false,caveApproach=0,disposed=false;
   glowMat.setVector3('uBoxSize',glowBox);
   rainMat.setVector3('uBoxSize',rainBox);
   let glowStyleDirty=true,lastGlowIntensity=-1;
@@ -266,9 +315,11 @@ export function createV03NatureWeather(world,{ios=false}={}){
     const outdoor=enabled&&!world.cave;
     const raining=outdoor&&(mode==='rain'||rainAmount>0.02);
     const showGlow=outdoor&&!skipPollen&&(mode==='pollen'||mode==='firefly')&&rainAmount<0.95;
+    const showCaveVeil=outdoor&&world.mapId==='monster-forest';
     if(glowMesh.isEnabled()!==showGlow)glowMesh.setEnabled(showGlow);
     if(rainMesh.isEnabled()!==raining)rainMesh.setEnabled(raining);
     if(rippleMesh.isEnabled()!==raining)rippleMesh.setEnabled(raining);
+    if(caveVeilMesh.isEnabled()!==showCaveVeil)caveVeilMesh.setEnabled(showCaveVeil);
   }
 
   function syncState(state){
@@ -277,10 +328,12 @@ export function createV03NatureWeather(world,{ios=false}={}){
     mode=enabled?(state?.particleMode??'none'):'none';
     rainAmount=enabled&&Number.isFinite(state?.rainIntensity)?Math.max(0,Math.min(1,state.rainIntensity)):0;
     skipPollen=state?.skipPollen===true;
+    caveApproach=enabled&&world.mapId==='monster-forest'&&Number.isFinite(state?.caveApproach)?Math.max(0,Math.min(1,state.caveApproach)):0;
     const phase=state?.timePhase??state?.timeMode;
     if(mode==='firefly'){
-      colorA.set(0.55,1.0,0.88);
-      colorB.set(0.95,0.96,0.52);
+      const ca=caveApproach;
+      colorA.set(0.55+(0.42-0.55)*ca,1.0+(0.86-1.0)*ca,0.88+(1.0-0.88)*ca);
+      colorB.set(0.95+(0.66-0.95)*ca,0.96+(0.42-0.96)*ca,0.52+(0.98-0.52)*ca);
     }else if(phase==='sunset'||phase==='dusk'||phase==='dawn'){
       colorA.set(1.0,0.84,0.52);
       colorB.set(1.0,0.94,0.74);
@@ -304,9 +357,13 @@ export function createV03NatureWeather(world,{ios=false}={}){
       const nextRain=Number.isFinite(state.rainIntensity)?Math.max(0,Math.min(1,state.rainIntensity)):0;
       const nextMode=state.particleMode??'none';
       const nextSkip=state.skipPollen===true;
-      if(nextMode!==mode||nextSkip!==skipPollen||Math.abs(nextRain-rainAmount)>0.015){
+      const nextApproach=world.mapId==='monster-forest'&&Number.isFinite(state.caveApproach)?Math.max(0,Math.min(1,state.caveApproach)):0;
+      if(nextMode!==mode||nextSkip!==skipPollen||Math.abs(nextRain-rainAmount)>0.015||Math.abs(nextApproach-caveApproach)>0.04){
         syncState(state);
       }
+    }
+    if(caveVeilMesh.isEnabled()){
+      caveVeilMat.setFloat('uTime',seconds);
     }
     const px=Number.isFinite(playerPos?.x)?playerPos.x:0;
     const py=Number.isFinite(playerPos?.y)?playerPos.y:0;
@@ -364,12 +421,12 @@ export function createV03NatureWeather(world,{ios=false}={}){
 
   applyVisibility();
   return {
-    glowMesh,rainMesh,rippleMesh,
+    glowMesh,rainMesh,rippleMesh,caveVeilMesh,
     syncState,onMapChanged,update,
     inspect:()=>({
       disposed,enabled,mode,rainAmount,
       moteCount,rainCount,rippleCount,
-      draws:(glowMesh.isEnabled()?1:0)+(rainMesh.isEnabled()?1:0)+(rippleMesh.isEnabled()?1:0),
+      draws:(glowMesh.isEnabled()?1:0)+(rainMesh.isEnabled()?1:0)+(rippleMesh.isEnabled()?1:0)+(caveVeilMesh.isEnabled()?1:0),
       extraTextureBytes:0,
     }),
     dispose(){
@@ -378,6 +435,7 @@ export function createV03NatureWeather(world,{ios=false}={}){
       glowMesh.dispose();glowMat.dispose();
       rainMesh.dispose();rainMat.dispose();
       rippleMesh.dispose();rippleMat.dispose();
+      caveVeilMesh.dispose();caveVeilMat.dispose();
     },
   };
 }

@@ -551,5 +551,509 @@
       "retention": "Original source and runtime files retained; deletion awaits user decision.",
       "approval": "Category replacement authorized; applied build awaits user inspection."
     }
+  },
+  "cave-13-votive-lantern": {
+    "name": "성녀의 봉헌 등불",
+    "category": "prop",
+    "bounds": [
+      0.3817344307899475,
+      1.2000000476837158,
+      0.45130807161331177
+    ],
+    "height": 1.2000000476837158,
+    "frontYawOffset": 0,
+    "geometryLod": true,
+    "lods": [
+      {
+        "level": 0,
+        "model": "./content/87b3676c94de275d94148d0f921e517edd6a9cbbf3a819bbdd04773727b7c84b.gltf",
+        "resources": [
+          "./content/4369fb914f23b877e473fda3007b5a5817ecc264417cacf9268f847fd58ff0fa.bin",
+          "./content/859ded358e30252e954356c70b8f2919ab723b5393c73902208dee2cf157443a.ktx2",
+          "./content/87b3676c94de275d94148d0f921e517edd6a9cbbf3a819bbdd04773727b7c84b.gltf"
+        ],
+        "bytes": 326660,
+        "triangles": 1500,
+        "textureSize": 1024,
+        "codec": "ETC1S",
+        "compression": {
+          "encodedViews": 5,
+          "rawViews": 0,
+          "verifiedViews": 5
+        },
+        "bounds": [
+          [
+            -0.19086721539497375,
+            -0.22565403580665588,
+            0
+          ],
+          [
+            0.19086721539497375,
+            0.22565403580665588,
+            1.2000000476837158
+          ]
+        ]
+      },
+      {
+        "level": 1,
+        "model": "./content/1500f848124bcf5c65021f52f6c2923e516b0b4ca32a47924a06f6f1fa2fcefb.gltf",
+        "resources": [
+          "./content/c5e421f4c9efbb0f93df20e5870bb0df114dcc9d20c0b51fbfba06c4fdc11118.bin",
+          "./content/859ded358e30252e954356c70b8f2919ab723b5393c73902208dee2cf157443a.ktx2",
+          "./content/1500f848124bcf5c65021f52f6c2923e516b0b4ca32a47924a06f6f1fa2fcefb.gltf"
+        ],
+        "bytes": 328379,
+        "triangles": 1498,
+        "textureSize": 1024,
+        "codec": "ETC1S",
+        "compression": {
+          "encodedViews": 5,
+          "rawViews": 0,
+          "verifiedViews": 5
+        },
+        "bounds": [
+          [
+            -0.19086721539497375,
+            -0.22454312443733215,
+            0
+          ],
+          [
+            0.1909918636083603,
+            0.22565403580665588,
+            1.2000000476837158
+          ]
+        ]
+      },
+      {
+        "level": 2,
+        "model": "./content/e364a6086cf1f20c2f2357742ec371337d8ad90d7a95471722f5f41defdedc55.gltf",
+        "resources": [
+          "./content/f8fae716c2468d138b9320357df55da846d75cecb15b98d3c65e7d254d82bdc7.bin",
+          "./content/f7325751b952a517537ecd6e3113ccad369bde136f37f8ce79972085f7374a03.ktx2",
+          "./content/e364a6086cf1f20c2f2357742ec371337d8ad90d7a95471722f5f41defdedc55.gltf"
+        ],
+        "bytes": 166704,
+        "triangles": 1496,
+        "textureSize": 512,
+        "codec": "ETC1S",
+        "compression": {
+          "encodedViews": 5,
+          "rawViews": 0,
+          "verifiedViews": 5
+        },
+        "bounds": [
+          [
+            -0.19086721539497375,
+            -0.22454312443733215,
+            0
+          ],
+          [
+            0.1909918636083603,
+            0.22565403580665588,
+            1.2000000476837158
+          ]
+        ]
+      }
+    ],
+    "mobileNear": {
+      "level": 0,
+      "model": "./content/87b3676c94de275d94148d0f921e517edd6a9cbbf3a819bbdd04773727b7c84b.gltf",
+      "resources": [
+        "./content/4369fb914f23b877e473fda3007b5a5817ecc264417cacf9268f847fd58ff0fa.bin",
+        "./content/859ded358e30252e954356c70b8f2919ab723b5393c73902208dee2cf157443a.ktx2",
+        "./content/87b3676c94de275d94148d0f921e517edd6a9cbbf3a819bbdd04773727b7c84b.gltf"
+      ],
+      "bytes": 326660,
+      "triangles": 1500,
+      "textureSize": 1024,
+      "codec": "ETC1S",
+      "compression": {
+        "encodedViews": 5,
+        "rawViews": 0,
+        "verifiedViews": 5
+      },
+      "bounds": [
+        [
+          -0.19086721539497375,
+          -0.22565403580665588,
+          0
+        ],
+        [
+          0.19086721539497375,
+          0.22565403580665588,
+          1.2000000476837158
+        ]
+      ]
+    },
+    "visualReview": "APPROVED",
+    "mobileHighTextures": {
+      "shading": "toon-color",
+      "textures": {
+        "albedo": {
+          "url": "./content/9b2e8418e5889078ed0d2c27b842519446b9eb666598562e47a56ab4967c9249.ktx2",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 229939,
+          "codec": "etc1s",
+          "alpha": false,
+          "gpuBlockBytes": 8
+        }
+      },
+      "resources": [
+        "./content/9b2e8418e5889078ed0d2c27b842519446b9eb666598562e47a56ab4967c9249.ktx2"
+      ],
+      "colorResolution": 1024,
+      "colorEncoding": "KTX2 ETC1S / sRGB / full mip chain / mobile 1024"
+    },
+    "geometryBudget": {
+      "revision": "approved-scenery-budget-v1",
+      "date": "2026-11-09",
+      "assetId": "cave-13-votive-lantern",
+      "cap": 1500,
+      "catalogAssetVersion": "16a9f1b71b231ee718dcacf52baef777899512bb759d1bb2a825d342a9a7ad43",
+      "beforeModelSha256": "16a9f1b71b231ee718dcacf52baef777899512bb759d1bb2a825d342a9a7ad43",
+      "appliedModelSha256": "87b3676c94de275d94148d0f921e517edd6a9cbbf3a819bbdd04773727b7c84b",
+      "nativeConfigSha256": "8fcd3286b2c44c784454b72b181c505f014faf9b172ddcee055ce1963bc11c05",
+      "texturePixelsUnchanged": true,
+      "lodDistancesUnchanged": true,
+      "retention": "Original source and runtime files retained; deletion awaits user decision.",
+      "approval": "Category replacement authorized; applied build awaits user inspection."
+    }
+  },
+  "cave-03-great-column": {
+    "name": "대형 자연 석주",
+    "category": "rock",
+    "bounds": [
+      8.084019660949707,
+      12,
+      8.084005355834961
+    ],
+    "height": 12,
+    "frontYawOffset": 0,
+    "geometryLod": true,
+    "lods": [
+      {
+        "level": 0,
+        "model": "./content/3bd21d89881819f85ae15918d661ee922b18171bb91c37a8fcef435d4ccbcdfa.gltf",
+        "resources": [
+          "./content/6af43376ccb68ceb8c301aae102f239d9b29989a77830354493b8ab7d44318ab.bin",
+          "./content/84afb54a17242dde15fb089fdd75c9cd18e8be3733078221c60fef08715f127e.ktx2",
+          "./content/3bd21d89881819f85ae15918d661ee922b18171bb91c37a8fcef435d4ccbcdfa.gltf"
+        ],
+        "bytes": 333521,
+        "triangles": 2000,
+        "textureSize": 1024,
+        "codec": "ETC1S",
+        "compression": {
+          "encodedViews": 5,
+          "rawViews": 0,
+          "verifiedViews": 5
+        },
+        "bounds": [
+          [
+            -4.0420098304748535,
+            -4.0420026779174805,
+            0
+          ],
+          [
+            4.0420098304748535,
+            4.0420026779174805,
+            12
+          ]
+        ]
+      },
+      {
+        "level": 1,
+        "model": "./content/fd7f2264aabb93c947d37859f004092a43406c3560aedb6066a048cd257b13d8.gltf",
+        "resources": [
+          "./content/96b4c0b4487ce57b31a5538d00e7e12ac662b153dd71be0d23a48974f269964d.bin",
+          "./content/84afb54a17242dde15fb089fdd75c9cd18e8be3733078221c60fef08715f127e.ktx2",
+          "./content/fd7f2264aabb93c947d37859f004092a43406c3560aedb6066a048cd257b13d8.gltf"
+        ],
+        "bytes": 332860,
+        "triangles": 1998,
+        "textureSize": 1024,
+        "codec": "ETC1S",
+        "compression": {
+          "encodedViews": 5,
+          "rawViews": 0,
+          "verifiedViews": 5
+        },
+        "bounds": [
+          [
+            -4.040125846862793,
+            -4.0420026779174805,
+            0.00019391013483982533
+          ],
+          [
+            3.940124750137329,
+            4.038975238800049,
+            11.997514724731445
+          ]
+        ]
+      },
+      {
+        "level": 2,
+        "model": "content/a4dc2a747027023ce20274fd3a4adb3ab9e9488a1640fd741dce70fae5b7e314.gltf",
+        "resources": [
+          "content/8de86badf9bd387b0a0b91d164079f0549eea9b39f3f4b0f251aaf7927899455.bin",
+          "content/73c2d6bc7f92be0c56592b60d42df303b3753a40a961681a4f0aa0c4db3c28f4.ktx2",
+          "content/a4dc2a747027023ce20274fd3a4adb3ab9e9488a1640fd741dce70fae5b7e314.gltf"
+        ],
+        "bytes": 148872,
+        "triangles": 1399,
+        "textureSize": 512,
+        "codec": "ETC1S",
+        "compression": {
+          "encodedViews": 5,
+          "rawViews": 0,
+          "verifiedViews": 5
+        },
+        "bounds": [
+          [
+            -3.959716796875,
+            -3.9177064895629883,
+            -0.0035892624873667955
+          ],
+          [
+            3.8232743740081787,
+            4.038975238800049,
+            11.997514724731445
+          ]
+        ]
+      }
+    ],
+    "mobileNear": {
+      "level": 0,
+      "model": "./content/3bd21d89881819f85ae15918d661ee922b18171bb91c37a8fcef435d4ccbcdfa.gltf",
+      "resources": [
+        "./content/6af43376ccb68ceb8c301aae102f239d9b29989a77830354493b8ab7d44318ab.bin",
+        "./content/84afb54a17242dde15fb089fdd75c9cd18e8be3733078221c60fef08715f127e.ktx2",
+        "./content/3bd21d89881819f85ae15918d661ee922b18171bb91c37a8fcef435d4ccbcdfa.gltf"
+      ],
+      "bytes": 333521,
+      "triangles": 2000,
+      "textureSize": 1024,
+      "codec": "ETC1S",
+      "compression": {
+        "encodedViews": 5,
+        "rawViews": 0,
+        "verifiedViews": 5
+      },
+      "bounds": [
+        [
+          -4.0420098304748535,
+          -4.0420026779174805,
+          0
+        ],
+        [
+          4.0420098304748535,
+          4.0420026779174805,
+          12
+        ]
+      ]
+    },
+    "visualReview": "APPROVED",
+    "mobileHighTextures": {
+      "shading": "toon-color",
+      "textures": {
+        "albedo": {
+          "url": "./content/58fa5f23aa6be77439f59f5be9973324297dcaf1ba16311111c8e73bf0b59641.ktx2",
+          "width": 2048,
+          "height": 2048,
+          "bytes": 806541,
+          "codec": "etc1s",
+          "alpha": false,
+          "gpuBlockBytes": 8
+        }
+      },
+      "resources": [
+        "./content/58fa5f23aa6be77439f59f5be9973324297dcaf1ba16311111c8e73bf0b59641.ktx2"
+      ],
+      "colorResolution": 2048,
+      "colorEncoding": "KTX2 ETC1S / sRGB / full mip chain / mobile 2048"
+    },
+    "geometryBudget": {
+      "revision": "approved-scenery-budget-v1",
+      "date": "2026-11-09",
+      "assetId": "cave-03-great-column",
+      "cap": 2000,
+      "catalogAssetVersion": "fc2f168318ba9a96dda5fba4e5a6a7741164b1983ff3eed73582184dc7ea895f",
+      "beforeModelSha256": "fc2f168318ba9a96dda5fba4e5a6a7741164b1983ff3eed73582184dc7ea895f",
+      "appliedModelSha256": "3bd21d89881819f85ae15918d661ee922b18171bb91c37a8fcef435d4ccbcdfa",
+      "nativeConfigSha256": "79f6efbbc376784efb8f50480486b6396a259292a8d41824fdb6860416d78d64",
+      "texturePixelsUnchanged": true,
+      "lodDistancesUnchanged": true,
+      "retention": "Original source and runtime files retained; deletion awaits user decision.",
+      "approval": "Category replacement authorized; applied build awaits user inspection."
+    }
+  },
+  "cave-01-eroded-wall": {
+    "name": "침식된 동굴 암벽",
+    "category": "rock",
+    "bounds": [
+      8,
+      5.085721015930176,
+      5.800004482269287
+    ],
+    "height": 5.085721015930176,
+    "frontYawOffset": 0,
+    "geometryLod": true,
+    "lods": [
+      {
+        "level": 0,
+        "model": "./content/fd7581a528586e0a2f45e7ea3eceeb0d681826e497d44eedbc53d8d74ee1df2f.gltf",
+        "resources": [
+          "./content/fb9492a798c8e58f442f2975d29e6353cd79a9b7360b05b4bfa76af6a91f934c.bin",
+          "./content/2417faa19aa9c1a86cdcb8c7e26011420a65ab9aab9f667e3fdf2d6bf9673167.ktx2",
+          "./content/fd7581a528586e0a2f45e7ea3eceeb0d681826e497d44eedbc53d8d74ee1df2f.gltf"
+        ],
+        "bytes": 319181,
+        "triangles": 2000,
+        "textureSize": 1024,
+        "codec": "ETC1S",
+        "compression": {
+          "encodedViews": 5,
+          "rawViews": 0,
+          "verifiedViews": 5
+        },
+        "bounds": [
+          [
+            -4,
+            -2.9000022411346436,
+            0
+          ],
+          [
+            4,
+            2.9000022411346436,
+            5.085721015930176
+          ]
+        ]
+      },
+      {
+        "level": 1,
+        "model": "./content/8f2ae47c5588c7b2f87dc8f60700a15c32b5448c53bf28b354ec7022c91c85f4.gltf",
+        "resources": [
+          "./content/42589b9d52b13f2f749b460d9151eb233f964869240a6199e1a4177ddd9dadfe.bin",
+          "./content/2417faa19aa9c1a86cdcb8c7e26011420a65ab9aab9f667e3fdf2d6bf9673167.ktx2",
+          "./content/8f2ae47c5588c7b2f87dc8f60700a15c32b5448c53bf28b354ec7022c91c85f4.gltf"
+        ],
+        "bytes": 318843,
+        "triangles": 1998,
+        "textureSize": 1024,
+        "codec": "ETC1S",
+        "compression": {
+          "encodedViews": 5,
+          "rawViews": 0,
+          "verifiedViews": 5
+        },
+        "bounds": [
+          [
+            -3.940746545791626,
+            -2.8967764377593994,
+            0
+          ],
+          [
+            3.9510393142700195,
+            2.918778896331787,
+            5.08859920501709
+          ]
+        ]
+      },
+      {
+        "level": 2,
+        "model": "./content/4de4b912ff903f96f9e7ec969404e6b43437b3affeae6b952f65109ad6d5f0e3.gltf",
+        "resources": [
+          "./content/a9e65a816b9e911aca47984f01d2f310cf0870253760ad0cd2e174a8c39eaaa7.bin",
+          "./content/25678d7761b88d0584bbf635eaf6f9b2d6d9bbb97786de94000a17ed9f4f0abd.ktx2",
+          "./content/4de4b912ff903f96f9e7ec969404e6b43437b3affeae6b952f65109ad6d5f0e3.gltf"
+        ],
+        "bytes": 144267,
+        "triangles": 1400,
+        "textureSize": 512,
+        "codec": "ETC1S",
+        "compression": {
+          "encodedViews": 5,
+          "rawViews": 0,
+          "verifiedViews": 5
+        },
+        "bounds": [
+          [
+            -3.961047410964966,
+            -2.8887171745300293,
+            0.0030435642693191767
+          ],
+          [
+            3.879406213760376,
+            2.86488676071167,
+            5.08859920501709
+          ]
+        ]
+      }
+    ],
+    "mobileNear": {
+      "level": 0,
+      "model": "./content/fd7581a528586e0a2f45e7ea3eceeb0d681826e497d44eedbc53d8d74ee1df2f.gltf",
+      "resources": [
+        "./content/fb9492a798c8e58f442f2975d29e6353cd79a9b7360b05b4bfa76af6a91f934c.bin",
+        "./content/2417faa19aa9c1a86cdcb8c7e26011420a65ab9aab9f667e3fdf2d6bf9673167.ktx2",
+        "./content/fd7581a528586e0a2f45e7ea3eceeb0d681826e497d44eedbc53d8d74ee1df2f.gltf"
+      ],
+      "bytes": 319181,
+      "triangles": 2000,
+      "textureSize": 1024,
+      "codec": "ETC1S",
+      "compression": {
+        "encodedViews": 5,
+        "rawViews": 0,
+        "verifiedViews": 5
+      },
+      "bounds": [
+        [
+          -4,
+          -2.9000022411346436,
+          0
+        ],
+        [
+          4,
+          2.9000022411346436,
+          5.085721015930176
+        ]
+      ]
+    },
+    "visualReview": "APPROVED",
+    "mobileHighTextures": {
+      "shading": "toon-color",
+      "textures": {
+        "albedo": {
+          "url": "./content/2c75c027c32ba89962181356f1228156f1160fe632c7dd7a10687d0a3968be48.ktx2",
+          "width": 2048,
+          "height": 2048,
+          "bytes": 773019,
+          "codec": "etc1s",
+          "alpha": false,
+          "gpuBlockBytes": 8
+        }
+      },
+      "resources": [
+        "./content/2c75c027c32ba89962181356f1228156f1160fe632c7dd7a10687d0a3968be48.ktx2"
+      ],
+      "colorResolution": 2048,
+      "colorEncoding": "KTX2 ETC1S / sRGB / full mip chain / mobile 2048"
+    },
+    "geometryBudget": {
+      "revision": "approved-scenery-budget-v1",
+      "date": "2026-11-09",
+      "assetId": "cave-01-eroded-wall",
+      "cap": 2000,
+      "catalogAssetVersion": "1fc5e63ce447b58540de76878efa7a4eaed50c135d7fbedce20eb91e981a93a5",
+      "beforeModelSha256": "1fc5e63ce447b58540de76878efa7a4eaed50c135d7fbedce20eb91e981a93a5",
+      "appliedModelSha256": "fd7581a528586e0a2f45e7ea3eceeb0d681826e497d44eedbc53d8d74ee1df2f",
+      "nativeConfigSha256": "64325609da364d81047a9f86a057f789b7c1639f0726d322c91a857974cfb334",
+      "texturePixelsUnchanged": true,
+      "lodDistancesUnchanged": true,
+      "retention": "Original source and runtime files retained; deletion awaits user decision.",
+      "approval": "Category replacement authorized; applied build awaits user inspection."
+    }
   }
 }

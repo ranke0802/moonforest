@@ -264,6 +264,7 @@ export function loadStreamedVillage(world,{
         const meshes=geometry(container);
         applyVillagePlainsOutskirtsGround(world,container,{config:asset.config});
         if(world.cave&&asset.config.category==='rock')for(const mesh of meshes)if(mesh.material)mesh.material.metadata={...mesh.material.metadata,caveRockTone:true,caveRockPaletteOnly:asset.config.surfaceStyle==='cave-palette',caveLegacyLaboratoryClip:laboratoryLegacySource(id)};
+        else if(!world.cave&&asset.config.category==='rock')for(const mesh of meshes)if(mesh.material)mesh.material.metadata={...mesh.material.metadata,outdoorRockTone:true};
         prepareVillageInstancing(meshes,{recoverContext:world.gameplayV03});if(!outskirtsGround){applyVillageToon(meshes,world.lighting);if(asset.cover)prepareTreeOcclusion(meshes);}
         for(const mesh of meshes){world.caveAtmosphere?.attachMaterial(mesh.material);world.caveFog?.attach(mesh.material);}
         for(const mesh of meshes){mesh.isPickable=false;mesh.metadata={...mesh.metadata,villageLodLevel:level};configureVillageSurfaceCulling(mesh,{cave:world.cave,assetId:id,category:asset.config.category,level,r2Geometry:asset.config.r2Geometry,approvedVillageExterior:asset.config.approvedVillageExterior});}

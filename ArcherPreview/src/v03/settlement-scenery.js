@@ -130,6 +130,32 @@ export const forestGoblinCamp = Object.freeze([
   structure('v03-goblin-east-firewood','firewood',27.4,19.2,1.1,'prop',.78),
 ]);
 
+// 0.3 Monster Forest -> Witch Cave threshold continuity: reuse approved cave columns, eroded walls,
+// votive sanctuary lanterns, and bioluminescent fungi clusters to preview the moonlit underground
+// cathedral right at FOREST_CAVE (28,-43) while keeping the approach trail & clearing unobstructed.
+export const forestCaveApproach = Object.freeze([
+  // Ruined moonlit cathedral twin columns flanking the cave threshold
+  {id:'v03-forest-cave-col-w',asset:'cave-03-great-column',x:20.6,z:-39.2,yaw:.55,scale:.48,kind:'rock',colliderRadius:1.4,yOffset:-.35},
+  {id:'v03-forest-cave-col-e',asset:'cave-03-great-column',x:34.8,z:-38.8,yaw:-.75,scale:.46,kind:'rock',colliderRadius:1.4,yOffset:-.35},
+  // Cave-interior stone wall shoulders bridging the cave mouth with forest rock outcrops
+  {id:'v03-forest-cave-wall-w',asset:'cave-01-eroded-wall',x:21.5,z:-43.2,yaw:.58,scale:.82,kind:'rock',colliderRadius:1.6,yOffset:-.25},
+  {id:'v03-forest-cave-wall-e',asset:'cave-01-eroded-wall',x:34.5,z:-43.0,yaw:-.52,scale:.82,kind:'rock',colliderRadius:1.6,yOffset:-.25},
+  // Four votive sanctuary lanterns lining the approach from clearing (27,-34) to cave mouth (28,-43)
+  {id:'v03-forest-cave-lantern-w1',asset:'cave-13-votive-lantern',x:24.2,z:-39.6,yaw:.28,scale:.95,kind:'prop',colliderRadius:.3},
+  {id:'v03-forest-cave-lantern-e1',asset:'cave-13-votive-lantern',x:31.8,z:-39.6,yaw:-.28,scale:.95,kind:'prop',colliderRadius:.3},
+  {id:'v03-forest-cave-lantern-w2',asset:'cave-13-votive-lantern',x:22.4,z:-35.4,yaw:.42,scale:.92,kind:'prop',colliderRadius:.3},
+  {id:'v03-forest-cave-lantern-e2',asset:'cave-13-votive-lantern',x:33.2,z:-35.0,yaw:-.42,scale:.92,kind:'prop',colliderRadius:.3},
+  // Bioluminescent cave fungi clusters framing the columns, lanterns, and cave mouth shoulders (zero collision)
+  {id:'v03-forest-cave-fungi-0',asset:'forest-04-poison-fungi',x:23.8,z:-40.8,yaw:.4,scale:1.15,kind:'garden',colliderRadius:0},
+  {id:'v03-forest-cave-fungi-1',asset:'forest-04-poison-fungi',x:32.2,z:-40.8,yaw:2.1,scale:1.18,kind:'garden',colliderRadius:0},
+  {id:'v03-forest-cave-fungi-2',asset:'forest-04-poison-fungi',x:21.4,z:-37.6,yaw:1.3,scale:1.25,kind:'garden',colliderRadius:0},
+  {id:'v03-forest-cave-fungi-3',asset:'forest-04-poison-fungi',x:34.0,z:-37.4,yaw:3.7,scale:1.22,kind:'garden',colliderRadius:0},
+  {id:'v03-forest-cave-fungi-4',asset:'forest-04-poison-fungi',x:24.6,z:-38.2,yaw:4.8,scale:.95,kind:'garden',colliderRadius:0},
+  {id:'v03-forest-cave-fungi-5',asset:'forest-04-poison-fungi',x:31.2,z:-38.0,yaw:.9,scale:.98,kind:'garden',colliderRadius:0},
+  {id:'v03-forest-cave-fungi-6',asset:'forest-04-poison-fungi',x:20.8,z:-34.8,yaw:2.8,scale:1.10,kind:'garden',colliderRadius:0},
+  {id:'v03-forest-cave-fungi-7',asset:'forest-04-poison-fungi',x:34.2,z:-34.4,yaw:5.2,scale:1.12,kind:'garden',colliderRadius:0},
+]);
+
 const FOREST_OUTER_TREE_MAX_R = 70;
 function clampForestOuterTree(p) {
   let next = p.id === 'forest-rock-01-mossy-boulder-71' ? {...p, scale: .38} : p;
@@ -202,7 +228,7 @@ export function settlementPlacements(mapId,base) {
     if(!base.some(p=>p.asset===CAVE_BREACH_PLACEMENT.asset))return base;
     placements=[...base,CAVE_BREACH_PLACEMENT];
   }else if(mapId==='monster-forest'){
-    placements=[...base.map(clampForestOuterTree),...forestGoblinCamp];
+    placements=[...base.map(clampForestOuterTree),...forestGoblinCamp,...forestCaveApproach];
   }else if(mapId==='village'){
     placements=[...base.filter(p=>!excludedVillagePlacements.has(p.id)),inn,...villageGate,...villagePolish];
   }else{

@@ -484,6 +484,7 @@ function ensureRemasterState(scene){
       weatherSetting:'auto',
       rainIntensity:0,
       fogIntensity:0,
+      caveApproach:0,
       sunTint:[1,1,1],
       shadowTint:[0.76,0.76,0.76],
       groundTint:[1,1,1],
@@ -637,7 +638,7 @@ export function createV03Remaster({
     chip.setAttribute('aria-label',`${clockText} · ${weatherLabel}`);
   }
 
-  let disposed=false,lastVistaScale=1,lastDemandVista=1,lastMountainKey='',lastBgOutlines=null;
+  let disposed=false,lastVistaScale=1,lastDemandVista=1,lastCaveApproach=0,lastMountainKey='',lastBgOutlines=null;
   let meadow=null,weatherFx=null,caveSanctuary=null;
   const listeners=new Set();
 
@@ -677,6 +678,20 @@ export function createV03Remaster({
       const rainE=Math.min(baseEnd,rainEndCap);
       targetStart=lerp(targetStart,rainS,clock.rain);
       targetEnd=lerp(targetEnd,rainE,clock.rain);
+    }
+    if(world.mapId==='monster-forest'&&state?.active&&(state.caveApproach??0)>0.005){
+      const ca=state.caveApproach;
+      targetStart=lerp(targetStart,Math.min(targetStart,34),ca*0.42);
+      targetEnd=lerp(targetEnd,Math.min(targetEnd,96),ca*0.36);
+      if(scene.fogColor){
+        scene.fogColor.set(
+          lerp(baseFogColor.r,0.032,ca*0.62),
+          lerp(baseFogColor.g,0.056,ca*0.62),
+          lerp(baseFogColor.b,0.145,ca*0.62)
+        );
+      }
+    }else if(scene.fogColor&&state?.active&&!world.cave){
+      scene.fogColor.copyFrom(baseFogColor);
     }
     if(Math.abs((scene.fogStart??0)-targetStart)>1e-3)scene.fogStart=targetStart;
     if(Math.abs((scene.fogEnd??0)-targetEnd)>1e-3)scene.fogEnd=targetEnd;
@@ -908,6 +923,23 @@ export function createV03Remaster({
     }
   }
 
+  function updateForestCaveApproach(playerPos,state){
+    if(world.mapId!=='monster-forest'||world.cave||!state?.active){
+      if(lastCaveApproach!==0){lastCaveApproach=0;if(state)state.caveApproach=0;}
+      return;
+    }
+    const px=Number.isFinite(playerPos?.x)?playerPos.x:0;
+    const pz=Number.isFinite(playerPos?.z)?playerPos.z:0;
+    const dist=Math.hypot(px-28,pz+43);
+    const tNorm=Math.max(0,Math.min(1,(28-dist)/21));
+    const smooth=tNorm*tNorm*(3-2*tNorm);
+    const next=Math.round(smooth*20)/20;
+    if(next===lastCaveApproach)return;
+    lastCaveApproach=next;
+    state.caveApproach=next;
+    applyOutdoorFog(world.scene,state);
+  }
+
   function advanceClock(dt){
     if(!(dt>0))return;
     const hours=dt*24/V03_DAY_SECONDS;
@@ -946,6 +978,7 @@ export function createV03Remaster({
     if(!state)return;
     if(options?.playing!==false)advanceClock(dt);
     updateVillageNorthVista(playerPos,state);
+    updateForestCaveApproach(playerPos,state);
     if(state.active&&!world.cave&&state.skyNight>0&&world.sky?.material){
       skyNightVec.y=(seconds*1.6)%(Math.PI*200);
       skyNightVec4.set(state.skyNight,skyNightVec.y,1,0);
@@ -1020,7 +1053,8 @@ export function createV03Remaster({
       apply();notify();
     },
     onMapChanged(){
-      world.villageVistaScale=1;lastVistaScale=1;lastDemandVista=1;lastMountainKey='';lastChipKey='';lastBgOutlines=null;
+      world.villageVistaScale=1;lastVistaScale=1;lastDemandVista=1;lastCaveApproach=0;lastMountainKey='';lastChipKey='';lastBgOutlines=null;
+      const st=world?.scene?.metadata?.v03Remaster;if(st)st.caveApproach=0;
       meadow?.onMapChanged?.();
       weatherFx?.onMapChanged?.();
       caveSanctuary?.onMapChanged?.();

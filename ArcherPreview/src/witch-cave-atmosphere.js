@@ -120,12 +120,12 @@ void main(){
  float dBoss=length(p.xz-vec2(29.,-30.))/(15.2+cos(bossAng*5.)*1.4);
  if(dMain<1.0||dBoss<1.0)discard;
  float minD=min(dMain,dBoss);
- float rim=1.-smoothstep(1.0,1.28,minD);
- vec3 color=pow(max(caveRockAlbedo(p,caveRoofNormal)*cavePaintFactor(p),vec3(0.)),vec3(.454545));
- color*=vec3(.68,.78,.96)*mix(.86,1.0,smoothstep(1.0,1.45,minD));
- color+=vec3(.32,.58,.92)*rim*.52;
- float fog=smoothstep(38.,130.,length(p-eye));
- gl_FragColor=vec4(mix(color,vec3(.032,.056,.145),fog),1.);
+ float rim=1.-smoothstep(1.0,1.38,minD);
+ vec3 color=pow(max(caveRockAlbedo(p,caveRoofNormal)*cavePaintFactor(p)*1.15,vec3(0.)),vec3(.454545));
+ color*=mix(.88,1.0,smoothstep(1.0,1.48,minD));
+ color+=vec3(.18,.34,.62)*rim*.26;
+ float fog=smoothstep(26.,118.,length(p-eye));
+ gl_FragColor=vec4(mix(color,vec3(.032,.056,.145),fog*.88),1.);
 }`;
 const v03FallFragment=`precision highp float;varying vec3 p;uniform float time;uniform vec3 eye;
 ${CAVE_FOG_GLSL}

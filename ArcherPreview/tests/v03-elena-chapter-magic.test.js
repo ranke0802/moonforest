@@ -108,3 +108,33 @@ test('multi-shot Mourning Witch death ray re-aims toward a moving player between
   runPose(true); // shot 2 fires toward +X
   assert.equal(pulses.length,2);assert.ok(pulses[1].dirX>.95,'shot 2 tracks player new position');
 });
+
+test('0.3 Mourning Witch keeps boss super-armor against heavy strikes and sword waves while parry/shield stun still break posture',()=>{
+  const w=brain(true);
+  w.cast('corridor');
+  const serial=w.serial,startHp=w.hp;
+  w.time=0.5;
+  // Heavy sword strike (Judgment/Starfall) deals damage without interrupting cast
+  assert.equal(w.hit({damage:64,heavy:true}),true);
+  assert.equal(w.hp,startHp-64);assert.equal(w.mode,'attack');assert.equal(w.serial,serial);assert.equal(w.stagger,0);
+  // Plunge slam (heavy + interruptsBoss) deals damage without interrupting cast
+  assert.equal(w.hit({damage:50,heavy:true,interruptsBoss:true}),true);
+  assert.equal(w.mode,'attack');assert.equal(w.serial,serial);assert.equal(w.stagger,0);
+  // Sword wave short stun (<1s) does not interrupt cast
+  assert.equal(w.hit({damage:30,stun:0.16}),true);
+  assert.equal(w.mode,'attack');assert.equal(w.serial,serial);assert.equal(w.stagger,0);
+  // Same poise during Mourning charge
+  w.movementTurn=3;w.reposition();w.time=1.0;const chargeSerial=w.serial;
+  assert.equal(w.hit({damage:64,heavy:true,interruptsBoss:true}),true);
+  assert.equal(w.repositioning,true);assert.equal(w.moveKind,'charge');assert.equal(w.serial,chargeSerial);assert.equal(w.stagger,0);
+  // Full defensive stun (>=1s shield push) still interrupts charge
+  assert.equal(w.hit({damage:10,heavy:true,stun:1.5}),true);
+  assert.equal(w.repositioning,false);assert.equal(w.stagger,1.5);
+  // Parry still interrupts cast
+  w.stagger=0;w.cast('ring');w.parry();
+  assert.notEqual(w.mode,'attack');assert.equal(w.stagger,1);
+  // Phase 1 Saint still gets knocked down by heavy hits
+  const saint=brain(false);saint.cast();
+  assert.equal(saint.hit({damage:64,heavy:true}),true);
+  assert.equal(saint.mode,'down');
+});
