@@ -17,10 +17,13 @@ export function villageDistanceCoverage(distance,fogStart=65,fogEnd=80,enabled=t
 export class VillageToonShade extends MaterialPluginBase {
   constructor(material,lighting,{ground=false}={}){super(material,'MoonforestVillageToon',310,{MOONFOREST_VILLAGE_TOON:true,MOONFOREST_VILLAGE_GROUND_SHADE:ground},true,false);this.doNotSerialize=true;this.lighting=lighting;this._ground=ground;this.registerForExtraEvents=true;this._enable(true);}
   getClassName(){return 'MoonforestVillageToonShade';}
-  getUniforms(){return {ubo:[{name:'villageSun',size:4,type:'vec4'},{name:'villageFarTone',size:4,type:'vec4'},{name:'villageFarClip',size:2,type:'vec2'},{name:'villageRemasterSun',size:4,type:'vec4'},{name:'villageRemasterShadow',size:4,type:'vec4'},{name:'villageRemasterFog',size:4,type:'vec4'},{name:'villageRockStyle',size:4,type:'vec4'}],fragment:'uniform vec4 villageSun;uniform vec4 villageFarTone;uniform vec2 villageFarClip;uniform vec4 villageRemasterSun;uniform vec4 villageRemasterShadow;uniform vec4 villageRemasterFog;uniform vec4 villageRockStyle;'};}
+  getUniforms(){return {ubo:[{name:'villageSun',size:4,type:'vec4'},{name:'villageFarTone',size:4,type:'vec4'},{name:'villageFarClip',size:2,type:'vec2'},{name:'villageRemasterSun',size:4,type:'vec4'},{name:'villageRemasterShadow',size:4,type:'vec4'},{name:'villageRemasterFog',size:4,type:'vec4'},{name:'villageRockStyle',size:4,type:'vec4'},{name:'villageGroundContact',size:4,type:'vec4'}],fragment:'uniform vec4 villageSun;uniform vec4 villageFarTone;uniform vec2 villageFarClip;uniform vec4 villageRemasterSun;uniform vec4 villageRemasterShadow;uniform vec4 villageRemasterFog;uniform vec4 villageRockStyle;uniform vec4 villageGroundContact;'};}
   bindForSubMesh(buffer){const {direction,shadowsActive}=this.lighting;buffer.updateFloat4('villageSun',direction.x,direction.y,direction.z,shadowsActive?1:0);}
   hardBindForSubMesh(buffer){
-    const scene=this._material.getScene(),p=VILLAGE_DISTANCE_TONE,start=Math.max(p.minimumStart,scene.fogStart*p.startRatio),end=Math.max(start+1,scene.fogEnd*p.endRatio),paint=scene.metadata?.cavePaintLighting,rm=scene.metadata?.v03Remaster;
+    const scene=this._material.getScene(),p=VILLAGE_DISTANCE_TONE,paint=scene.metadata?.cavePaintLighting,rm=scene.metadata?.v03Remaster;
+    const isCave=rm?.mapId==='witch-cave'||(paint&&!paint.disposed);
+    const startRatio=rm?.active&&!isCave?0.35:p.startRatio;
+    const start=Math.max(p.minimumStart,scene.fogStart*startRatio),end=Math.max(start+1,scene.fogEnd*p.endRatio);
     // Retained/frozen LOD materials bind the CURRENT region, never the map in
     // which they were first loaded. CavePaint/FoW own all cave attenuation.
     buffer.updateFloat4('villageFarTone',start,end,p.farFactor,paint&&!paint.disposed?0:1);
@@ -29,26 +32,51 @@ export class VillageToonShade extends MaterialPluginBase {
     buffer.updateFloat2('villageFarClip',clipStart,Math.max(clipStart+1,clipEnd));
     if(rm?.active){
       const sun=this._ground?rm.groundTint:rm.sunTint,sh=this._ground?rm.groundShadowTint:rm.shadowTint;
-      buffer.updateFloat4('villageRemasterSun',sun[0],sun[1],sun[2],rm.satBoost??1);
-      buffer.updateFloat4('villageRemasterShadow',sh[0],sh[1],sh[2],rm.topLift??0);
+      // VillageGroundShade runs on StandardMaterial (sRGB), while VillageToonShade runs on
+      // PBRMaterial (linear -> gamma 1/2.2). Convert outdoor PBR sun/shadow tints to linear
+      // so rocks, trees and bushes match terrain brightness and color temperature across day/sunset/night.
+      const toLinear=!this._ground&&!isCave;
+      const sr=toLinear?Math.max(0,sun[0])**2.2:sun[0],sg=toLinear?Math.max(0,sun[1])**2.2:sun[1],sb=toLinear?Math.max(0,sun[2])**2.2:sun[2];
+      const hr=toLinear?Math.max(0,sh[0])**2.2:sh[0],hg=toLinear?Math.max(0,sh[1])**2.2:sh[1],hb=toLinear?Math.max(0,sh[2])**2.2:sh[2];
+      buffer.updateFloat4('villageRemasterSun',sr,sg,sb,rm.satBoost??1);
+      buffer.updateFloat4('villageRemasterShadow',hr,hg,hb,rm.topLift??0);
       const fc=scene.fogColor;
       const fr=fc?Math.max(0,fc.r)**2.2:.28,fg=fc?Math.max(0,fc.g)**2.2:.48,fb=fc?Math.max(0,fc.b)**2.2:.68;
-      buffer.updateFloat4('villageRemasterFog',fr,fg,fb,Math.min(.78,0.34+(rm.fogIntensity??0)*0.42));
+      buffer.updateFloat4('villageRemasterFog',fr,fg,fb,Math.min(.84,0.42+(rm.fogIntensity??0)*0.40+(rm.skyNight??0)*0.10));
       const isForest=rm.mapId==='monster-forest';
       const rockCool=isForest?Math.min(1,0.72+(rm.caveApproach??0)*0.28):0;
-      const isOutdoorRock=!this._ground&&this._material.metadata?.outdoorRockTone===true?1:0;
+      const isOutdoorRock=!this._ground&&!isCave&&this._material.metadata?.outdoorRockTone===true?1:0;
       buffer.updateFloat4('villageRockStyle',isOutdoorRock,rockCool,this._ground?1:0,rm.rainIntensity??0);
+      if(toLinear){
+        const kind=this._material.metadata?.groundContactKind??(isOutdoorRock?'rock':null);
+        const nightLift=Math.max(0,Math.min(1,rm.skyNight??0))*0.75;
+        if(kind==='rock')buffer.updateFloat4('villageGroundContact',0.78,0.54,0.28,nightLift);
+        else if(kind==='tree')buffer.updateFloat4('villageGroundContact',1.05,0.52,0.26,nightLift);
+        else if(kind==='plant')buffer.updateFloat4('villageGroundContact',0.52,0.56,0.34,nightLift);
+        else if(kind==='prop')buffer.updateFloat4('villageGroundContact',0.38,0.34,0.14,nightLift);
+        else buffer.updateFloat4('villageGroundContact',0,0,0,nightLift);
+      }else{
+        buffer.updateFloat4('villageGroundContact',0,0,0,0);
+      }
     }else{
       buffer.updateFloat4('villageRemasterSun',1,1,1,0);
       buffer.updateFloat4('villageRemasterShadow',.76,.76,.76,0);
       buffer.updateFloat4('villageRemasterFog',0,0,0,0);
       buffer.updateFloat4('villageRockStyle',0,0,0,0);
+      buffer.updateFloat4('villageGroundContact',0,0,0,0);
     }
   }
   getCustomCode(type){
+    if(type==='vertex'){
+      return {
+        CUSTOM_VERTEX_DEFINITIONS:'varying float vVillageBaseH;',
+        CUSTOM_VERTEX_MAIN_END:'vVillageBaseH=max(0.0,worldPos.y-finalWorld[3].y);',
+      };
+    }
     if(type!=='fragment')return null;
     return {
       CUSTOM_FRAGMENT_DEFINITIONS:`
+        varying float vVillageBaseH;
         float villageDistanceBayer2(vec2 p){return 2.0*mod(p.x+p.y,2.0)+mod(p.y,2.0);}`,
       CUSTOM_FRAGMENT_MAIN_BEGIN:`
         // The old sky fog hid the CPU cell-cull edge. Retain that coverage,
@@ -80,26 +108,41 @@ export class VillageToonShade extends MaterialPluginBase {
                             + 0.14 * smoothstep(0.48, 0.56, villageFacing);
         vec3 rmAlbedo = surfaceAlbedo;
         float rmLuma = dot(rmAlbedo, vec3(0.299, 0.587, 0.114));
-        float rmSat = villageRockStyle.x > 0.5 ? 0.56 : villageRemasterSun.w;
+        float rmSat = villageRockStyle.x > 0.5 ? 0.52 : villageRemasterSun.w;
         rmAlbedo = max(vec3(0.0), mix(vec3(rmLuma), rmAlbedo, rmSat));
         float rmUp = clamp(normalW.y * 0.5 + 0.5, 0.0, 1.0) * villageRemasterShadow.w;
         if (villageRockStyle.x > 0.5) {
-          // 0.3 outdoor rock unification: preserve authored stone luminance relief and genuine green moss
-          // patches while remapping salmon/purple rock albedo onto the neutral weathered granite palette
-          // shared identically with terrain cliffs (warmer gray-taupe on plains/village, cool slate in forest).
+          // 0.3 outdoor rock unification in linear PBR space: match terrain cliff granite/slate
+          // (sRGB 0.39..0.55 -> linear 0.13..0.27) while preserving authored crevices and moss patches.
           float mossKeep = clamp((surfaceAlbedo.g - surfaceAlbedo.r) * 4.5, 0.0, 1.0);
-          vec3 graniteBase = mix(vec3(0.45, 0.44, 0.40), vec3(0.30, 0.35, 0.42), villageRockStyle.y);
-          vec3 gradedStone = mix(graniteBase * (0.44 + 1.38 * rmLuma), rmAlbedo * vec3(0.76, 0.84, 0.72), mossKeep * 0.85);
-          rmAlbedo = mix(gradedStone, rmAlbedo * vec3(0.74, 0.78, 0.74), 0.18) * (1.0 - villageRockStyle.w * 0.14);
-          float rockMoss = smoothstep(0.60, 0.94, normalW.y) * 0.22;
-          vec3 mossCol = mix(vec3(0.15, 0.23, 0.10), vec3(0.08, 0.15, 0.16), villageRockStyle.y);
+          vec3 graniteBase = mix(vec3(0.185, 0.175, 0.145), vec3(0.085, 0.115, 0.165), villageRockStyle.y);
+          vec3 gradedStone = mix(graniteBase * (0.48 + 1.45 * clamp(rmLuma, 0.0, 0.75)), rmAlbedo * vec3(0.76, 0.84, 0.72), mossKeep * 0.85);
+          rmAlbedo = mix(gradedStone, rmAlbedo * vec3(0.74, 0.78, 0.74), 0.08);
+          float rockMoss = smoothstep(0.60, 0.94, normalW.y) * 0.24;
+          vec3 mossCol = mix(vec3(0.048, 0.082, 0.028), vec3(0.022, 0.048, 0.052), villageRockStyle.y);
           rmAlbedo = mix(rmAlbedo, mossCol, rockMoss);
           rmUp *= 0.35;
         }
+        // Subtle rain darkening across all outdoor rocks, trees, bushes and props
+        rmAlbedo *= 1.0 - villageRockStyle.w * 0.12;
+        // 0-draw ground contact AO + subtle terrain color bounce along the object's base seam
+        float baseT = villageGroundContact.x > 0.01 ? (1.0 - smoothstep(0.0, villageGroundContact.x, vVillageBaseH)) : 0.0;
+        float baseGrad = baseT * baseT;
+        if (baseGrad > 0.001) {
+          vec3 baseEarth = mix(vec3(0.068, 0.095, 0.044), vec3(0.026, 0.046, 0.050), villageRockStyle.y);
+          rmAlbedo = mix(rmAlbedo, baseEarth, baseGrad * villageGroundContact.z);
+        }
+        float baseAo = 1.0 - baseGrad * villageGroundContact.y;
+        rmUp *= (1.0 - baseGrad);
         float formShade = smoothstep(-0.22, 0.35, villageFacing);
         float coolMix = min(villageShadow, mix(0.48, 1.0, formShade));
         vec3 rmShadowCol = mix(villageRemasterShadow.rgb, vec3(1.0), coolMix);
-        finalDiffuse = rmAlbedo * (rmBand + rmUp) * villageRemasterSun.rgb * rmShadowCol;
+        finalDiffuse = rmAlbedo * (rmBand + rmUp) * villageRemasterSun.rgb * rmShadowCol * baseAo;
+        if (villageGroundContact.w > 0.001) {
+          // Gentle cool moonlight top-contour lift at night for silhouette readability without floating the base
+          float nightRim = smoothstep(0.18, 0.88, normalW.y) * villageGroundContact.w * (1.0 - baseGrad);
+          finalDiffuse += rmAlbedo * vec3(0.16, 0.24, 0.42) * nightRim;
+        }
       } else {
         finalDiffuse = surfaceAlbedo * villageBand * mix(0.76, 1.0, villageShadow);
       }

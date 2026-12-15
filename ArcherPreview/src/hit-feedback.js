@@ -4,27 +4,31 @@ import { Color3, Vector3 } from '@babylonjs/core';
 export const PLAYER_STAGGER = .2;
 export const PLAYER_BLOCK_GROGGY = 1.5;
 const WHITE = Color3.White();
+export const PARRY_FLASH_TINT = new Color3(1, .92, .62);
 const flashValues=new WeakMap();
+const flashTints=new WeakMap();
 export function canInlineHitFlash(mesh){
   const material=mesh?.material;
   if(mesh&&firstPersonEnemy(mesh)&&!mesh.metadata?.elenaInlineFlash&&material?.pluginManager?.getPlugin('MoonforestCharacterStyle'))return true;
   return mesh?.metadata?.elenaInlineFlash===true&&mesh.visibility===1&&material?.alpha===1
     &&!material.needAlphaBlendingForMesh(mesh)&&!material.needAlphaTestingForMesh(mesh);
 }
-export function applyHitFlash(meshes, remaining, duration=.22) {
+export function applyHitFlash(meshes, remaining, duration=.22, tint=null) {
   if(!meshes)return;
   const alpha=.72*Math.min(1,Math.max(0,remaining/duration));
-  if(flashValues.get(meshes)===alpha){
+  const color=tint??WHITE;
+  if(flashValues.get(meshes)===alpha&&flashTints.get(meshes)===color){
     // An opacity change can require the original overlay even at the same flash time.
     if(alpha>0)for(const mesh of meshes)if(mesh.metadata?.elenaInlineFlash||mesh.metadata?.characterStyleGroup==='boss'&&!mesh.metadata?.moonforestOutline)mesh.renderOverlay=!canInlineHitFlash(mesh);
     return;
   }
   flashValues.set(meshes,alpha);
+  flashTints.set(meshes,color);
   for(const mesh of meshes||[]){
     // The one-pass outline shader reads the parent's flash; avoid another overlay draw.
     if(mesh.metadata?.moonforestOutline)continue;
     if(mesh.metadata?.characterStyleGroup==='boss'||mesh.metadata?.characterStyleGroup==='mourning')firstPersonFlashes.set(mesh,alpha);
-    mesh.overlayColor=WHITE;mesh.overlayAlpha=alpha;mesh.renderOverlay=alpha>0&&!canInlineHitFlash(mesh);
+    mesh.overlayColor=color;mesh.overlayAlpha=alpha;mesh.renderOverlay=alpha>0&&!canInlineHitFlash(mesh);
   }
 }
 

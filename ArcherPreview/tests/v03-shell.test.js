@@ -69,6 +69,7 @@ test('attract pilot attacks in range, defends against an attack and escapes a gr
  assert.ok(Math.hypot(pilot.movement.x,pilot.movement.y)>.9,'dodge has a direction');
  pilot.update(.016,{...near,targetAttacking:true});assert.deepEqual(calls.filter(name=>name!=='move'),['dodge'],'defence has a cooldown');
  roll=.95;calls.length=0;pilot.reset();pilot.update(.016,{...near,targetAttacking:true});assert.deepEqual(calls,['guard']);
+ roll=.95;calls.length=0;pilot.reset();pilot.update(.016,{...near,targetAttacking:true,targetRam:true});assert.deepEqual(calls,['dodge'],'unblockable ram always sidesteps instead of guarding');
  calls.length=0;pilot.reset();for(let i=0;i<30;i++)pilot.update(.016,{...near,captured:true});
  assert.ok(calls.length>=2&&calls.every(name=>name==='attack'));
  calls.length=0;pilot.reset();pilot.update(.016,{player:{x:0,z:0},target:null,actions});assert.deepEqual(calls,[]);assert.equal(pilot.movement.x,0);
@@ -425,8 +426,8 @@ test('first run: logo → title → attract battle → new game without reload �
  h.shell.update(.016);await settle();
  assert.ok(h.log.includes('suspend:true'));
  assert.equal(h.log.includes(`summon:${TITLE_FOE.kind}:${TITLE_FOE.count}`),false,'title wolf loads after reveal instead of blocking it');
- // The menu waits, black, until the scene is drawn and streaming is quiet.
- h.state.pending=3;for(let i=0;i<120;i++)h.shell.update(.016);assert.equal(h.document.querySelector('.v03-title').classList.contains('scene-ready'),false);
+ // The menu waits, black, until the scene is drawn and streaming is quiet (under REVEAL_LIMIT=1.0s).
+ h.state.pending=3;for(let i=0;i<50;i++)h.shell.update(.016);assert.equal(h.document.querySelector('.v03-title').classList.contains('scene-ready'),false);
  h.click('[data-action="new"]');await settle();assert.equal(h.shell.screen,'title','menu clicks wait for the reveal');
  h.state.pending=0;for(let i=0;i<80;i++)h.shell.update(.016);
  assert.ok(h.document.querySelector('.v03-title').classList.contains('scene-ready'));

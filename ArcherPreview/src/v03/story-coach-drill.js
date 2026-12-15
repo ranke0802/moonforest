@@ -6,13 +6,19 @@ const NO_ROWS = Object.freeze([]);
 
 const DRILL = Object.freeze({
  turn: .5, breath: .6, rest: 1.3, flinch: .5, near: 1.65, far: 2.3,
- charge: Object.freeze({ready: .85, speed: 7, past: 2.6, min: 4.6, max: 10.5, half: .95, damage: 40, push: .9}),
- snap: Object.freeze({ready: .55, impact: .33, seconds: .8, surge: 1.2, reach: 2, cone: .75, damage: 30, push: .6}),
+ charge: Object.freeze({ready: .85, glintAt: .45, speed: 7, past: 2.6, min: 4.6, max: 10.5, half: .95, damage: 40, push: .9}),
+ snap: Object.freeze({ready: .55, impact: .33, parryGlintBefore: .22, seconds: .8, surge: 1.2, reach: 2, cone: .75, damage: 30, push: .6}),
+});
+
+export const TUTORIAL_BEATS = Object.freeze({
+ turn: Object.freeze({dim: .16, cool: .20, sat: .90, hold: .12, fade: .38, fovPunch: .03, fovSeconds: .42}),
+ unleash: Object.freeze({dim: .20, cool: .18, sat: .86, hold: .08, fade: .30, fovPunch: .035, fovSeconds: .32}),
 });
 
 export function createCoachDrillController({
  api, doc, hud, log, getLog, scene, tips, coachState, hintSeconds, touch,
  getStarted, getContent, heightAt, wolfRunSpeed, wolfGait, holdWolf, releaseWolf, feedWolf, t,
+ flashPoint = null, onEncounterBeat = null,
 }) {
  const activeLog = typeof getLog === 'function' ? getLog : () => log;
  const lessonActive = () => {
@@ -56,12 +62,45 @@ export function createCoachDrillController({
  const strike = {
   foe: null, play: null, phase: 'feed', time: 0, wait: 0, serial: 0, hp: 0, yaw: 0,
   dx: 0, dz: 0, sx: 0, sz: 0, left: 0, along: 0, dodged: false, hit: false, judged: false, slide: 0,
+  glintReady: false, glintParry: false,
  };
  const wolfTell = {
   shape: 2, x: 0, y: 0, z: 0, yaw: 0, width: 0, length: 0, startOffset: 0,
   radius: 0, halfAngle: 0, progress: 0, danger: 1, serial: 0,
  };
  const wolfSpot = {x: 0, z: 0};
+ const glintPos = {x: 0, y: 0, z: 0};
+
+ function glintWolf(foe, danger = false) {
+  if (!flashPoint || !foe?.actor?.position) return false;
+  const yaw = foe.actor.rotation?.y ?? strike.yaw ?? 0;
+  const fx = Math.sin(yaw), fz = Math.cos(yaw);
+  const head = foe.nodes?.head ?? foe.nodes?.jaw ?? null;
+  const abs = head?.getAbsolutePosition?.();
+  if (abs && Number.isFinite(abs.x) && Number.isFinite(abs.y) && Number.isFinite(abs.z)) {
+   glintPos.x = abs.x + fx * .16; glintPos.y = abs.y + .08; glintPos.z = abs.z + fz * .16;
+  } else {
+   const P = foe.actor.position;
+   glintPos.x = P.x + fx * .55; glintPos.y = P.y + .92; glintPos.z = P.z + fz * .55;
+  }
+  return flashPoint(danger ? 'glintDanger' : 'glint', glintPos.x, glintPos.y, glintPos.z);
+ }
+
+ // Mirror tutorial drill windup/bite into foe.tellState so attack-cue-fx draws swing ribbons without brain.update.
+ function syncDrillTell(foe, active, remaining = -1, isCharge = false) {
+  if (!foe) return;
+  const s = foe.tellState ??= {serial: -1, charge: false, windup: false, total: 0, hold: 0, held: false, factor: 1, remaining: -1, since: 0, impactSerial: -1};
+  if (!active) {
+   if (s.windup) { s.windup = false; s.since = 0; s.impactSerial = s.serial; }
+   s.remaining = -1; s.charge = false; s.factor = 1; s.hold = 0;
+   return;
+  }
+  s.serial = 9000 + strike.serial;
+  s.charge = isCharge;
+  s.windup = true;
+  s.remaining = remaining;
+  s.factor = 1;
+ }
 
  const wolfFree = (foe, x, z) => {
   const nav = api.world?.navigation;
@@ -86,7 +125,7 @@ export function createCoachDrillController({
  }
 
  const wolfRest = (foe, wait) => {
-  strike.phase = 'rest'; strike.time = 0; strike.wait = wait; foe.storyTell = null;
+  strike.phase = 'rest'; strike.time = 0; strike.wait = wait; foe.storyTell = null; syncDrillTell(foe, false);
  };
 
  function drillWolf(foe, play, dt, hurt) {
@@ -101,14 +140,20 @@ export function createCoachDrillController({
   if (strike.play !== play) {
    const turned = strike.play === null || strike.play === 'feed';
    strike.play = play;
-   wolfRest(foe, turned ? DRILL.turn : DRILL.breath);
-   if (turned) api.playSound?.('boss_warning', {position: P, volume: .7});
+   // Preserve an active parry/block flinch recoil when a successful guard immediately advances the lesson.
+   if (strike.phase !== 'flinch') wolfRest(foe, turned ? DRILL.turn : DRILL.breath);
+   if (turned) {
+    glintWolf(foe, true);
+    onEncounterBeat?.(TUTORIAL_BEATS.turn);
+    api.playSound?.('boss_warning', {position: P, volume: .75, rate: .92});
+   }
   }
   if (!(dt > 0)) return;
+  foe.tickFlash?.(dt);
   strike.time += dt; P.y = heightAt(P.x, P.z); scene.wolfRate = 1;
   const gapX = W.x - P.x, gapZ = W.z - P.z, dist = Math.hypot(gapX, gapZ);
   if (hurt && strike.phase !== 'charge') {
-   strike.phase = 'flinch'; strike.time = 0; foe.storyTell = null;
+   strike.phase = 'flinch'; strike.time = 0; foe.storyTell = null; syncDrillTell(foe, false);
    strike.slide = controller?.state === 'shieldPush' ? 1.1 : controller?.state === 'judgment' ? 1.6 : .3;
   }
   if (strike.phase === 'flinch') {
@@ -126,15 +171,28 @@ export function createCoachDrillController({
    wolfFace(actor, W.x, W.z, dt, 12); wolfGait(foe, speed); return;
   }
   if (strike.phase === 'ready') {
-   scene.wolfGait = 'stand';
+   // Crouch anticipation pose instead of frozen stand (uses Wolf_Backward_Brace_V02 in holdWolf).
+   scene.wolfGait = 'brace';
    const spec = DRILL[play];
    wolfTell.progress = Math.max(.04, Math.min(1, strike.time / spec.ready));
-   if (play === 'charge' && wolfTell.progress >= .4 && state === 'dodge') strike.dodged = true;
+   if (play === 'charge') {
+    syncDrillTell(foe, true, Math.max(0, spec.ready - strike.time), true);
+    if (!strike.glintReady && strike.time >= spec.glintAt) {
+     strike.glintReady = true;
+     glintWolf(foe, true);
+    }
+    if (wolfTell.progress >= .4 && state === 'dodge') strike.dodged = true;
+   } else {
+    syncDrillTell(foe, true, Math.max(0, spec.ready - strike.time) + DRILL.snap.impact, false);
+   }
    if (strike.time < spec.ready) return;
    strike.phase = play === 'charge' ? 'charge' : 'bite'; strike.time = 0;
    if (play !== 'charge') strike.dodged = false;
    strike.hit = false; strike.judged = false; strike.along = 0; strike.sx = P.x; strike.sz = P.z;
-   if (play === 'charge') api.playSound?.('boss_warning', {position: P, volume: .6, rate: 1.25});
+   if (play === 'charge') {
+    syncDrillTell(foe, false);
+    api.playSound?.('boss_warning', {position: P, volume: .6, rate: 1.25});
+   }
    return;
   }
   if (strike.phase === 'charge') {
@@ -149,7 +207,7 @@ export function createCoachDrillController({
     const aside = Math.abs((W.x - strike.sx) * strike.dz - (W.z - strike.sz) * strike.dx);
     if (aside <= C.half && ahead > -.5 && foe.brain?.hp > 0) {
      foe.player ??= player;
-     if (state === 'dodge') foe.onDamage?.(W.clone ? W.clone() : W, 'Dodge', false, 'evade');
+     if (state === 'dodge') foe.onDamage?.(W.clone ? W.clone() : W, 'Dodge', false, 'evade', 0, false, null, foe);
      else { strike.hit = true; foe.hitPlayer?.(C.damage, P, {push: C.push}); }
     }
    }
@@ -163,21 +221,45 @@ export function createCoachDrillController({
   if (strike.phase === 'bite') {
    const S = DRILL.snap; scene.wolfGait = 'snap';
    if (strike.time < S.impact) {
+    syncDrillTell(foe, true, Math.max(0, S.impact - strike.time), false);
+    // Golden parry-timing glint ~0.22s before contact (inside the 0.25s justGuard window).
+    if (!strike.glintParry && strike.time >= S.impact - S.parryGlintBefore) {
+     strike.glintParry = true;
+     glintWolf(foe, false);
+     api.playSound?.('charge_ready', {position: P, volume: .28, rate: 1.48});
+    }
     const yaw = actor.rotation?.y ?? strike.yaw;
     wolfMove(foe, Math.sin(yaw), Math.cos(yaw), S.surge * (1 - strike.time / S.impact) * dt);
    }
    if (!strike.judged && strike.time >= S.impact) {
-    strike.judged = true; foe.storyTell = null;
+    strike.judged = true; foe.storyTell = null; syncDrillTell(foe, false);
     let off = Math.atan2(gapX, gapZ) - (actor.rotation?.y ?? strike.yaw);
     off = Math.abs(Math.atan2(Math.sin(off), Math.cos(off)));
     if (dist <= S.reach && off <= S.cone + .2 && foe.brain?.hp > 0) {
      foe.player ??= player;
      const at = W.clone ? W.clone() : W;
-     if (state === 'dodge') foe.onDamage?.(at, 'Dodge', false, 'evade');
+     if (state === 'dodge') foe.onDamage?.(at, 'Dodge', false, 'evade', 0, false, null, foe);
      else if (state === 'guard' || state === 'shieldPush') {
-      foe.onDamage?.(at, 'BLOCK', false, 'block');
-      api.playSound?.('block', {position: W, volume: .8});
-      if (state === 'guard' || controller?.shieldPending) coachState.blocked = true;
+      const action = controller?.action;
+      const casting = action?.state === 'shieldPush' && action.actionId != null;
+      const just = api.battle?.combat?.justGuard;
+      const isJust = !!(just && casting && Number.isFinite(action.actionElapsed) && action.actionElapsed <= just.window);
+      if (isJust) {
+       foe.lastHit = '저스트 가드';
+       try { api.battle.combat.onJustGuard?.(foe); } catch (error) { console.warn('[just guard]', error); }
+       foe.onDamage?.(at, 'BLOCK', false, 'block', 0, false, null, foe);
+       foe.triggerFlash?.(.45, {parry: true});
+       strike.phase = 'flinch'; strike.time = 0; strike.slide = 1.05;
+      } else {
+       foe.onDamage?.(at, 'BLOCK', false, 'block', 0, false, null, foe);
+       api.playSound?.('block', {position: W, volume: .85});
+       foe.triggerFlash?.(.24);
+       // Regular held block absorbs in place (flinch pose without sliding out of follow-up melee reach);
+       // timed Ember Parry above drives the full knockback recoil slide.
+       strike.phase = 'flinch'; strike.time = 0; strike.slide = 0;
+      }
+      if (state === 'guard' || controller?.shieldPending || isJust) coachState.blocked = true;
+      return;
      } else foe.hitPlayer?.(S.damage, P, {push: S.push});
     }
    }
@@ -192,7 +274,7 @@ export function createCoachDrillController({
   if (strike.time < strike.wait) return;
   if (play === 'snap' && dist > DRILL.near + .1) { strike.phase = 'close'; strike.time = 0; return; }
   if (actor.rotation && dist > 1e-3) actor.rotation.y = Math.atan2(gapX, gapZ);
-  strike.phase = 'ready'; strike.time = 0; strike.dodged = false;
+  strike.phase = 'ready'; strike.time = 0; strike.dodged = false; strike.glintReady = false; strike.glintParry = false;
   const yaw = actor.rotation?.y ?? Math.atan2(gapX, gapZ);
   strike.yaw = yaw;
   wolfTell.x = P.x; wolfTell.y = P.y; wolfTell.z = P.z; wolfTell.yaw = yaw;
@@ -228,8 +310,13 @@ export function createCoachDrillController({
    } else if ((play === 'charge' || play === 'snap' || play === 'stand') && !scene.active) {
     drillWolf(foe, play, dt, hurt);
    } else if (!scene.active && (foe.storyHold || foe.storyTell)) {
-    strike.foe = null; strike.play = null; releaseWolf(foe);
-    api.playSound?.('boss_warning', {position: foe.actor?.position, volume: .7});
+    strike.foe = null; strike.play = null; syncDrillTell(foe, false);
+    foe.triggerFlash?.(0);
+    releaseWolf(foe);
+    glintWolf(foe, true);
+    onEncounterBeat?.(TUTORIAL_BEATS.unleash);
+    api.playSound?.('boss_warning', {position: foe.actor?.position, volume: .75, rate: 1.08});
+    api.playSound?.('land', {position: foe.actor?.position, volume: .45, rate: .62});
    }
    if (strike.foe === foe) strike.hp = brain.hp;
    if (play === 'hold' && brain.mode !== 'attack' && brain.mode !== 'down' && brain.mode !== 'recover') {

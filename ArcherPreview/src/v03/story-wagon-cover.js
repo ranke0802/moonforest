@@ -13,6 +13,7 @@ const COVER_SEEN = .15;
 
 export function createWagonCoverController({api, scene, getContent, heightAt, wolfSide}) {
  let coverNodes = [];
+ const coverShadowCasters = [];
  const cover = [];
  const coverAim = {x: 0, y: 0, z: 0};
  let coverCheck = 0;
@@ -20,6 +21,11 @@ export function createWagonCoverController({api, scene, getContent, heightAt, wo
  let hideCache = null;
 
  function clearCover() {
+  const shadows = api.world?.shadows;
+  for (const mesh of coverShadowCasters) {
+   try { shadows?.removeShadowCaster?.(mesh, false); } catch {}
+  }
+  coverShadowCasters.length = 0;
   for (const node of coverNodes) {
    try { node.dispose(false, false); } catch {}
   }
@@ -85,10 +91,11 @@ export function createWagonCoverController({api, scene, getContent, heightAt, wo
      }
     }
     const root = new TransformNode('v03-ambush-bush-' + i, bscene);
-    root.position.set(x, heightAt(x, z), z);
+    root.position.set(x, heightAt(x, z) - .05, z);
     root.rotation.y = bush.yaw;
     root.scaling.setAll(bush.scale * unit);
     const meshes = [];
+    const shadows = api.world?.shadows;
     for (const part of parts) {
      const instance = part.source.createInstance('v03-ambush-bush-' + i + '-' + part.source.name);
      if (part.source.instancedBuffers) {
@@ -99,6 +106,10 @@ export function createWagonCoverController({api, scene, getContent, heightAt, wo
      instance.parent = root;
      part.local.decompose(instance.scaling, instance.rotationQuaternion ??= new Quaternion(), instance.position);
      instance.isPickable = false;
+     if (shadows?.addShadowCaster) {
+      shadows.addShadowCaster(instance, false);
+      coverShadowCasters.push(instance);
+     }
      meshes.push(instance);
     }
     root.computeWorldMatrix(true);

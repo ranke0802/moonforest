@@ -71,6 +71,7 @@ export function applyPlainsViewDistance(world,value){
   if(world.mapId!=='great-plains'||world.villageOverview)return;
   const range=plainsRenderRange(world);
   world.scene.fogStart=range.fogStart;world.scene.fogEnd=range.fogEnd;
+  if(world.v03Remaster?.active&&!world.cave)world.v03Remaster.apply();
   if(world.villageVisibility)world.villageVisibility.timer=0;
   world.villageStreaming?.demand?.invalidate();
 }
@@ -81,6 +82,7 @@ export function applyAdaptiveRange(world,scale,force=false){
   if(world.mapId!=='village'||world.villageOverview)return;
   const range=plainsRenderRange(world);
   world.scene.fogStart=range.fogStart;world.scene.fogEnd=range.fogEnd;
+  if(world.v03Remaster?.active&&!world.cave)world.v03Remaster.apply();
   if(world.villageVisibility)world.villageVisibility.timer=0;
   world.villageStreaming?.demand?.invalidate();
 }

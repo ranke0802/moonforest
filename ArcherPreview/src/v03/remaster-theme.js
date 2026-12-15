@@ -16,8 +16,8 @@ export const V03_REMASTER_KEY='moonforest:v03-remaster:v1';
 export const V03_CLOCK_KEY='moonforest:v03-clock:v1';
 export const REMASTER_TIMES=Object.freeze(['auto','morning','sunset','moonlit']);
 export const V03_WEATHERS=Object.freeze(['clear','cloudy','fog','rain']);
-// 12 real minutes per 24 game hours (1 game hour = 30 real seconds, 5 game min = 2.5s).
-export const V03_DAY_SECONDS=12*60;
+// 24 real minutes per 24 game hours (1 game hour = 1 real minute, night = 12 real minutes).
+export const V03_DAY_SECONDS=24*60;
 export const V03_START_HOUR=9;
 const WEATHER_BLEND_SECONDS=10;
 const CLOCK_REFRESH_SECONDS=0.25;
@@ -519,6 +519,7 @@ export function createV03Remaster({
   const skyNightVec4=new Vector4(0,0,0,0);
   const skyGlowVec=new Vector3(0,0,0);
   const moonDirVec=new Vector3(0,-1,0);
+  const liveMoonBuf=[0,-1,0];
   const horizonColor=new Color3();
   const baseFogColor=new Color3(0.55,0.73,0.83);
   const mountainColor=new Color3(1,1,1);
@@ -529,28 +530,84 @@ export function createV03Remaster({
   const midGroundColor=new Color3(0.35,0.42,0.25);
   const BLACK=Color3.Black();
   const sampleBuf=makeSampleBuffer();
+  // Zero-thermal transient combat tone pulse buffers (multiplied into frozen-material UBO state only;
+  // never touches exposure/contrast, fogMode or material.unfreeze()).
+  const baseSun=[1,1,1],baseShadow=[0.76,0.76,0.76],baseGround=[1,1,1],baseGroundShadow=[0.6,0.6,0.6];
+  let baseSat=1;
+  const tonePulse={active:false,elapsed:0,hold:0,fade:0.2,dim:0,cool:0,sat:1};
+
+  function syncTonePulse(state){
+    if(!state)return;
+    if(!tonePulse.active){
+      copyTriple(state.sunTint,baseSun);
+      copyTriple(state.shadowTint,baseShadow);
+      copyTriple(state.groundTint,baseGround);
+      copyTriple(state.groundShadowTint,baseGroundShadow);
+      state.satBoost=baseSat;
+      return;
+    }
+    const e=tonePulse.elapsed<=tonePulse.hold?1:Math.max(0,1-(tonePulse.elapsed-tonePulse.hold)/Math.max(0.01,tonePulse.fade));
+    const w=e*e;
+    const lum=1-tonePulse.dim*w;
+    const cool=tonePulse.cool*w;
+    const rMul=lum*(1-cool*0.45),gMul=lum*(1-cool*0.14),bMul=lum*(1+cool*0.22);
+    state.sunTint[0]=baseSun[0]*rMul;state.sunTint[1]=baseSun[1]*gMul;state.sunTint[2]=baseSun[2]*bMul;
+    state.shadowTint[0]=baseShadow[0]*rMul;state.shadowTint[1]=baseShadow[1]*gMul;state.shadowTint[2]=baseShadow[2]*bMul;
+    state.groundTint[0]=baseGround[0]*rMul;state.groundTint[1]=baseGround[1]*gMul;state.groundTint[2]=baseGround[2]*bMul;
+    state.groundShadowTint[0]=baseGroundShadow[0]*rMul;state.groundShadowTint[1]=baseGroundShadow[1]*gMul;state.groundShadowTint[2]=baseGroundShadow[2]*bMul;
+    state.satBoost=baseSat*(1+(tonePulse.sat-1)*w);
+  }
+  function clearTonePulse(){
+    if(!tonePulse.active)return;
+    tonePulse.active=false;tonePulse.elapsed=0;
+    const st=world?.scene?.metadata?.v03Remaster;
+    if(st)syncTonePulse(st);
+  }
+  function pulseTone({dim=0.22,cool=0.18,sat=0.85,hold=0.06,fade=0.22}={}){
+    if(disposed||!world?.scene||world.scene.isDisposed)return false;
+    const st=world.scene.metadata?.v03Remaster;
+    if(!st?.active)return false;
+    const d=Math.max(0,Math.min(0.45,Number(dim)||0));
+    const c=Math.max(0,Math.min(0.45,Number(cool)||0));
+    const s=Math.max(0.45,Math.min(1.25,Number.isFinite(sat)?sat:1));
+    const h=Math.max(0,Math.min(0.4,Number(hold)||0));
+    const f=Math.max(0.05,Math.min(0.8,Number(fade)||0.2));
+    if(tonePulse.active&&tonePulse.dim>d&&tonePulse.elapsed<(tonePulse.hold+tonePulse.fade)*0.4)return false;
+    tonePulse.active=true;tonePulse.elapsed=0;tonePulse.dim=d;tonePulse.cool=c;tonePulse.sat=s;tonePulse.hold=h;tonePulse.fade=f;
+    syncTonePulse(st);
+    return true;
+  }
 
   // Continuous day-night & random weather runtime state.
   const clock={
     hour:V03_START_HOUR,
     autoWeather:'clear',
-    weatherLeft:1.5+Math.max(0,Math.min(1,Number(random?.())||0))*1.0, // ~45..75s until first random weather shift
+    weatherLeft:1.5,
     cloud:0,
     rain:0,
     fog:0,
     refreshTimer:0,
     saveTimer:CLOCK_SAVE_SECONDS,
   };
-  try{
-    const saved=JSON.parse(persistClock?.getItem?.(V03_CLOCK_KEY)??'null');
-    if(saved&&typeof saved==='object'){
-      if(Number.isFinite(saved.hour))clock.hour=wrapHour(saved.hour);
-      if(V03_WEATHERS.includes(saved.weather))clock.autoWeather=saved.weather;
-      if(Number.isFinite(saved.left)&&saved.left>0.05)clock.weatherLeft=Math.min(8,saved.left);
-      const tgt=WEATHER_TARGETS[clock.autoWeather]??WEATHER_TARGETS.clear;
-      clock.cloud=tgt.cloud;clock.rain=tgt.rain;clock.fog=tgt.fog;
-    }
-  }catch{/* start with clean morning */}
+  function loadClockFromStorage(){
+    clock.hour=V03_START_HOUR;
+    clock.autoWeather='clear';
+    clock.weatherLeft=1.5+Math.max(0,Math.min(1,Number(random?.())||0))*1.0; // ~45..75s until first random weather shift
+    clock.cloud=0;clock.rain=0;clock.fog=0;
+    clock.refreshTimer=0;
+    clock.saveTimer=CLOCK_SAVE_SECONDS;
+    try{
+      const saved=JSON.parse(persistClock?.getItem?.(V03_CLOCK_KEY)??'null');
+      if(saved&&typeof saved==='object'){
+        if(Number.isFinite(saved.hour))clock.hour=wrapHour(saved.hour);
+        if(V03_WEATHERS.includes(saved.weather))clock.autoWeather=saved.weather;
+        if(Number.isFinite(saved.left)&&saved.left>0.05)clock.weatherLeft=Math.min(8,saved.left);
+        const tgt=WEATHER_TARGETS[clock.autoWeather]??WEATHER_TARGETS.clear;
+        clock.cloud=tgt.cloud;clock.rain=tgt.rain;clock.fog=tgt.fog;
+      }
+    }catch{/* start with clean morning */}
+  }
+  loadClockFromStorage();
 
   function saveClock(){
     try{
@@ -727,11 +784,11 @@ export function createV03Remaster({
     state.fogIntensity=cave?0:clock.fog;
 
     if(active){
-      copyTriple(state.sunTint,preset.sunTint);
-      copyTriple(state.shadowTint,preset.shadowTint);
-      copyTriple(state.groundTint,preset.groundTint);
-      copyTriple(state.groundShadowTint,preset.groundShadowTint);
-      state.satBoost=preset.satBoost;
+      copyTriple(baseSun,preset.sunTint);
+      copyTriple(baseShadow,preset.shadowTint);
+      copyTriple(baseGround,preset.groundTint);
+      copyTriple(baseGroundShadow,preset.groundShadowTint);
+      baseSat=preset.satBoost;
       state.topLift=preset.topLift;
       copyTriple(state.riverShallow,preset.riverShallow);
       copyTriple(state.riverDeep,preset.riverDeep);
@@ -740,15 +797,16 @@ export function createV03Remaster({
       state.particleMode=cave?'none':clock.rain>=0.95?'rain':preset.particleMode;
       state.skyNight=cave?0:preset.skyNight;
     }else{
-      copyTriple(state.sunTint,ONE_TRIPLE);
-      copyTriple(state.shadowTint,CLASSIC_SHADOW_TRIPLE);
-      copyTriple(state.groundTint,ONE_TRIPLE);
-      copyTriple(state.groundShadowTint,CLASSIC_GROUND_SHADOW_TRIPLE);
-      state.satBoost=1;
+      copyTriple(baseSun,ONE_TRIPLE);
+      copyTriple(baseShadow,CLASSIC_SHADOW_TRIPLE);
+      copyTriple(baseGround,ONE_TRIPLE);
+      copyTriple(baseGroundShadow,CLASSIC_GROUND_SHADOW_TRIPLE);
+      baseSat=1;
       state.topLift=0;
       state.particleMode='none';
       state.skyNight=0;
     }
+    syncTonePulse(state);
 
     // Apply sky / fog / mountain atmosphere for outdoor maps only.
     // Cave atmosphere & FoW remain completely owned by cave-fog / cave-atmosphere.
@@ -980,12 +1038,23 @@ export function createV03Remaster({
     const state=world.scene.metadata?.v03Remaster;
     if(!state)return;
     if(options?.playing!==false)advanceClock(dt);
+    const pulseDt=Number.isFinite(options?.realDt)?options.realDt:dt;
+    if(tonePulse.active&&pulseDt>0){
+      tonePulse.elapsed+=pulseDt;
+      if(tonePulse.elapsed>=tonePulse.hold+tonePulse.fade){tonePulse.active=false;tonePulse.elapsed=0;}
+      syncTonePulse(state);
+    }
     updateVillageNorthVista(playerPos,state);
     updateForestCaveApproach(playerPos,state);
     if(state.active&&!world.cave&&state.skyNight>0&&world.sky?.material){
       skyNightVec.y=(seconds*1.6)%(Math.PI*200);
       skyNightVec4.set(state.skyNight,skyNightVec.y,1,0);
       world.sky.material.setVector4('skyNight',skyNightVec4);
+      if(prefs.time==='auto'){
+        moonDirectionForHour(clock.hour,liveMoonBuf);
+        moonDirVec.set(liveMoonBuf[0],liveMoonBuf[1],liveMoonBuf[2]).normalize();
+        world.sky.material.setVector3('moonDirection',moonDirVec);
+      }
     }
     if(world.plainsDecor?.river?.setPlayer&&playerPos){
       world.plainsDecor.river.setPlayer(playerPos.x,playerPos.z,state.rainIntensity);
@@ -998,7 +1067,7 @@ export function createV03Remaster({
       state.skipPollen=thermal?.skipPollen===true;
       meadow?.setDensityScale?.(thermal?.meadowScale??1);
       meadow?.update?.(seconds,dt,playerPos,state);
-      weatherFx?.update?.(seconds,dt,playerPos,state);
+      weatherFx?.update?.(seconds,dt,options?.weatherPos??playerPos,state);
     }
   }
 
@@ -1044,6 +1113,11 @@ export function createV03Remaster({
       syncWeatherBlends(true);
       apply();saveClock();
     },
+    reloadClock(){
+      loadClockFromStorage();
+      syncWeatherBlends(true);
+      apply({instantWeather:true});
+    },
     setNature(value){
       const next=value!==false;
       if(prefs.nature===next)return;
@@ -1057,6 +1131,7 @@ export function createV03Remaster({
       apply();notify();
     },
     onMapChanged(){
+      clearTonePulse();
       world.villageVistaScale=1;lastVistaScale=1;lastDemandVista=1;lastCaveApproach=0;lastMountainKey='';lastChipKey='';lastBgOutlines=null;
       const st=world?.scene?.metadata?.v03Remaster;if(st)st.caveApproach=0;
       meadow?.onMapChanged?.();
@@ -1085,11 +1160,14 @@ export function createV03Remaster({
       fog:+clock.fog.toFixed(2),
     }),
     subscribe(fn){listeners.add(fn);return ()=>listeners.delete(fn);},
+    pulseTone,
+    clearTonePulse,
     apply,
     tick,
     dispose(){
       if(disposed)return;
       disposed=true;
+      tonePulse.active=false;
       saveClock();
       listeners.clear();
       chip?.remove?.();chip=null;chipIcon=null;chipTime=null;chipWeather=null;

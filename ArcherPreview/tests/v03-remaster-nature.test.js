@@ -284,6 +284,9 @@ test('0.3 dynamic day-night progression, random rain transitions, and minimap ti
   }
   assert.equal(remaster.inspectClock().phase,'night');
   assert.ok(skyUniforms.skyNight.x>0.8,'night sky activates stars & moon naturally');
+  const moonBefore=skyUniforms.moonDirection.x;
+  remaster.tick(nineHoursSec+nightSec+0.05,0.05,{x:0,y:0,z:0},{playing:true});
+  assert.notEqual(skyUniforms.moonDirection.x,moonBefore,'moonDirection glides smoothly per frame without 0.25s stepping');
   assert.ok(store.has(V03_CLOCK_KEY),'clock and weather state persisted');
 
   // Entering cave shows cave label on chip and hides outdoor rain
@@ -409,11 +412,117 @@ test('0.3 far backdrop (mountains + sky) damps camera orbit yaw so distant horiz
   const dampedShift = projFar(dAlpha * FAR_BACKDROP_YAW_DAMP) - farX0;
   assert.equal(Math.sign(dampedShift), Math.sign(treeShift), 'damped mountain moves in the exact same screen direction as 3D scenery');
   assert.ok(Math.abs(undampedShift) > Math.abs(treeShift) * 1.5, 'without damping, infinite horizon moves >1.5x faster than nearby tree');
-  assert.ok(Math.abs(dampedShift) < Math.abs(treeShift), `damped horizon (${Math.abs(dampedShift).toFixed(4)}) moves slower than 15m tree (${Math.abs(treeShift).toFixed(4)})`);
+  assert.ok(Math.abs(dampedShift) < Math.abs(treeShift) * 0.5, `damped horizon (${Math.abs(dampedShift).toFixed(4)}) moves calmly (<0.5x 15m tree ${Math.abs(treeShift).toFixed(4)})`);
+  assert.ok((1 - FAR_BACKDROP_YAW_DAMP) * 180 > 36.1, '180-deg turn still clears the moon off even a 20:9 phone screen');
+
+  // Infinite-distance painted mountains must stay unfrozen so they track camera.globalPosition anywhere on the map
+  assert.equal(mt.isWorldMatrixFrozen, false, 'infiniteDistance painted mountain backdrop must not freeze its world matrix');
+  cam.target.set(-71, 1, -25);
+  cam.getViewMatrix(true);
+  scene.render();
+  assert.ok(Math.abs(mt.getWorldMatrix().m[12] - cam.globalPosition.x) < 1e-3, 'painted mountains stay centered on camera when player walks away from origin');
+  assert.ok(Math.abs(mt.getWorldMatrix().m[14] - cam.globalPosition.z) < 1e-3);
 
   // 0.2 tick(time) without yawOffset binds 0
   sky.tick(1.0);
   assert.equal(sky.material._floats.uYawOffset, 0);
   sky.tick(1.0, cam.alpha * FAR_BACKDROP_YAW_DAMP);
   assert.ok(Math.abs(sky.material._floats.uYawOffset - cam.alpha * FAR_BACKDROP_YAW_DAMP) < 1e-6);
+});
+
+test('0.3 outdoor rocks/trees/bushes match terrain color space, bind base grounding AO, sink cleanly on slopes, and keep 0.2/cave untouched', async tCtx => {
+  const {createVillageTransform} = await import('../src/village-transform.js');
+  const {selectVillageShadowCasters} = await import('../src/village-shadow-policy.js');
+  const {world} = makeWorld(tCtx, {mapId: 'great-plains'});
+  const rock = MeshBuilder.CreateBox('rock', {}, world.scene), rockMat = new PBRMaterial('rock-pbr', world.scene);
+  rockMat.metadata = {outdoorRockTone: true, groundContactKind: 'rock'};
+  rock.material = rockMat;
+  const bush = MeshBuilder.CreateBox('bush', {}, world.scene), bushMat = new PBRMaterial('bush-pbr', world.scene);
+  bushMat.metadata = {groundContactKind: 'plant'};
+  bush.material = bushMat;
+  applyVillageToon([rock, bush], world.lighting);
+  const rockToon = rockMat.pluginManager.getPlugin('MoonforestVillageToon');
+  const bushToon = bushMat.pluginManager.getPlugin('MoonforestVillageToon');
+  const groundPlugin = new VillageGroundShade(world.floorMaterial, world.lighting);
+
+  // Vertex shader computes local height above ground pivot only on PBR scenery, not StandardMaterial ground
+  assert.match(rockToon.getCustomCode('vertex').CUSTOM_VERTEX_MAIN_END, /vVillageBaseH/);
+  assert.equal(groundPlugin.getCustomCode('vertex'), null);
+
+  const remaster = createV03Remaster({world});
+  tCtx.after(() => remaster.dispose());
+  remaster.setHour(23.0);
+
+  const bindOf = plugin => {
+    const bound = new Map();
+    plugin.hardBindForSubMesh({updateFloat4: (k, ...v) => bound.set(k, v), updateFloat2: (k, ...v) => bound.set(k, v)});
+    return bound;
+  };
+  const rBind = bindOf(rockToon), bBind = bindOf(bushToon), gBind = bindOf(groundPlugin);
+  // At 23:00 night, PBR scenery sunTint is linear-converted (0.56^2.2 ~= 0.28) so after gamma it matches sRGB ground (~0.54)
+  assert.ok(rBind.get('villageRemasterSun')[0] < 0.35, `outdoor PBR night red tint must be linear-converted (got ${rBind.get('villageRemasterSun')[0]})`);
+  assert.ok(gBind.get('villageRemasterSun')[0] > 0.45, 'StandardMaterial ground keeps sRGB tint directly');
+  assert.ok(rBind.get('villageGroundContact')[0] > 0.6 && rBind.get('villageGroundContact')[1] > 0.45, 'rock binds base grounding AO');
+  assert.ok(rBind.get('villageGroundContact')[3] > 0.5, 'night upper-contour moon lift active at 23:00');
+  assert.ok(bBind.get('villageGroundContact')[0] > 0.4 && bBind.get('villageGroundContact')[2] > 0.25, 'plant binds base ground-color bounce');
+  assert.deepEqual(gBind.get('villageGroundContact'), [0, 0, 0, 0], 'ground itself never applies base contact AO');
+
+  // Witch Cave keeps existing lighting curve & zero outdoor contact AO
+  world.mapId = 'witch-cave'; world.cave = true; world.plains = false;
+  remaster.onMapChanged();
+  const caveBind = bindOf(rockToon);
+  assert.deepEqual(caveBind.get('villageGroundContact'), [0, 0, 0, 0]);
+  assert.equal(caveBind.get('villageRockStyle')[0], 0);
+
+  // Slope-sinking on 0.3 outdoor rocks vs 0.2 single-point height
+  const slopedTerrain = {heightAt: (x, z) => x * 0.5};
+  const v03World = {scene: world.scene, terrain: slopedTerrain, gameplayV03: true, cave: false};
+  const v02World = {scene: world.scene, terrain: slopedTerrain, gameplayV03: false, cave: false};
+  const rockCfg = {height: 2.2, bounds: [2, 1, 2]};
+  const rockPlacement = {id: 'r1', kind: 'rock', x: 10, z: 0, yaw: 0, scale: 1};
+  const t03 = createVillageTransform(v03World, rockPlacement, rockCfg);
+  const t02 = createVillageTransform(v02World, rockPlacement, rockCfg);
+  assert.ok(t03.root.position.y < t02.root.position.y - 0.15, '0.3 sinks rock on slope so downhill edge does not float');
+  assert.ok(t03.root.position.y >= slopedTerrain.heightAt(10, 0) - 0.85, 'slope sink stays bounded by maxSink');
+  t03.root.dispose(); t02.root.dispose();
+
+  // includeRocks shadow budget prioritizes rocks only when enabled (0.3)
+  const rec = (id, kind, x) => ({id, root: {isEnabled: () => true}, placement: {kind, x, z: 0}, min: {x: x - 1, z: -1}, max: {x: x + 1, z: 1}});
+  const farRock = rec('rock-far', 'rock', 23);
+  const picked02 = selectVillageShadowCasters([farRock], {x: 0, z: 0}, true);
+  const picked03 = selectVillageShadowCasters([farRock], {x: 0, z: 0}, true, new Set(), null, {range: 26, limit: 36, majorOnly: false, includeRocks: true});
+  assert.equal(picked02.includes(farRock), false, '0.2 keeps small non-major rock cutoff at 18m');
+  assert.equal(picked03.includes(farRock), true, '0.3 includes nearby rocks in major shadow priority');
+});
+
+test('0.3 tutorial cutscene preserves weather fog across applyPlainsViewDistance, anchors weather to cutscene focus, and reloads slot clock', async tCtx => {
+  const {applyPlainsViewDistance} = await import('../src/plains-view-distance.js');
+  const {world} = makeWorld(tCtx, {mapId: 'great-plains', touchDevice: true});
+  const clockData = new Map([[V03_CLOCK_KEY, JSON.stringify({hour: 22.5, weather: 'rain', left: 2.0})]]);
+  const clockStorage = {getItem: k => clockData.get(k) ?? null, setItem: (k, v) => clockData.set(k, v)};
+  const remaster = createV03Remaster({world, clockStorage, getWeather: () => 'fog'});
+  world.v03Remaster = remaster;
+  tCtx.after(() => remaster.dispose());
+  const weatherCalls = [];
+  remaster.attachNature({
+    meadow: {syncState() {}, update() {}, onMapChanged() {}, bindGroundTexture() {}, setDensityScale() {}},
+    weather: {syncState() {}, update(_s, _dt, pos) { weatherCalls.push({x: pos.x, y: pos.y, z: pos.z}); }, onMapChanged() {}},
+  });
+
+  // Fog weather must survive applyPlainsViewDistance (boot & adaptive scaling)
+  applyPlainsViewDistance(world, 2.4);
+  assert.ok(world.scene.fogStart <= 40, `fog weather fogStart preserved after applyPlainsViewDistance (got ${world.scene.fogStart})`);
+
+  // Cutscene tick anchors weather effects to camera/cutscene focus rather than hidden warrior inside wagon
+  remaster.tick(1.0, 0.016, {x: 0, y: 1, z: 0}, {playing: true, weatherPos: {x: 42, y: 12, z: -18}});
+  assert.deepEqual(weatherCalls.at(-1), {x: 42, y: 12, z: -18});
+
+  // Reloading clock after slot wipe resets to morning clear; loading saved slot restores night/rain
+  assert.equal(remaster.inspectClock().hour, 22.5);
+  clockData.clear();
+  remaster.reloadClock();
+  assert.equal(remaster.inspectClock().hour, 9);
+  clockData.set(V03_CLOCK_KEY, JSON.stringify({hour: 18.0, weather: 'rain', left: 1.5}));
+  remaster.reloadClock();
+  assert.equal(remaster.inspectClock().hour, 18);
 });

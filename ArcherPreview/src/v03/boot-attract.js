@@ -99,7 +99,9 @@ export function createTitleAttractController({
   pilotInput.player = player.position;
   pilotInput.target = target?.actor.position ?? null;
   pilotInput.targetRadius = target?.radius ?? 1;
-  pilotInput.targetAttacking = target?.brain.mode === 'attack';
+  const targetRam = !!(target?.brain.chargeWindup?.pending || target?.brain.action?.momentumRam);
+  pilotInput.targetAttacking = target?.brain.mode === 'attack' || targetRam;
+  pilotInput.targetRam = targetRam;
   pilotInput.cameraAlpha = camera.alpha;
   pilotInput.captured = controller.captured === true;
   pilotInput.busy = controller.groggy === true || controller.dead === true;

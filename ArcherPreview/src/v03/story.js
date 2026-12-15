@@ -3,7 +3,7 @@
 // by boot.js from the game frame; it owns no timer or frame loop.
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {STRIKE_LUNGE} from './strike-approach.js';
-import {WOLF_V02_SNAP} from '../wolf-v02-spec.js';
+import {WOLF_V02_BRACE,WOLF_V02_SNAP} from '../wolf-v02-spec.js';
 import {blockBodies,NPC_BODY_RADIUS} from './body-block.js';
 import {isEnemySolid} from '../enemy-collision.js';
 import {createQuestLog} from './quests.js';
@@ -115,7 +115,7 @@ export function findFreeSpot(navigation,point,radius=.42){
  return {x:point.x,z:point.z};
 }
 export {particle} from './korean.js';
-export function createStory({api,doc,save,content,createVisual,createGuide=null,createMarkers=null,slowFx=null,combatLocksTravel=()=>api.battle.combatCount>0,stageMark=null,onScene=null,onReward=null,onJustGuard=null}){
+export function createStory({api,doc,save,content,createVisual,createGuide=null,createMarkers=null,slowFx=null,combatFeel=null,flashPoint=null,combatLocksTravel=()=>api.battle.combatCount>0,stageMark=null,onScene=null,onReward=null,onJustGuard=null}){
  const view=doc.defaultView,touch=view?.matchMedia?.('(pointer: coarse)')?.matches===true;
  // Memo of stepKey() (declared first: npcHere may run while the story is set up).
  let keyQuest=null,keyStep=null,keyText='';
@@ -1332,14 +1332,14 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    // Gait chosen by updateScene from the wolf's real travel speed, so the feet
    // never walk or run on the spot.
    const gait=scene.wolfGait,watch=clips.watch??'Circle_Watch_R5';
-   const want=gait==='feed'?(clips.feed??'Pin_Throat_Bite_R5'):gait==='lunge'?(clips.lunge??'Run_Dodge_Lunge_R5'):gait==='snap'?(animator.durations?.[WOLF_V02_SNAP]?WOLF_V02_SNAP:clips.lunge??'Run_Dodge_Lunge_R5'):gait==='run'?(clips.run??'Wolf_Run_R5'):gait==='walk'?(clips.walk??'Wolf_Walk_R5'):gait==='flinch'&&animator.durations?.[WOLF_FLINCH]?WOLF_FLINCH:watch;
-   const stand=gait==='stand'||(gait==='flinch'&&want===watch),key=want+(stand?'/stand':'');
+   const want=gait==='feed'?(clips.feed??'Pin_Throat_Bite_R5'):gait==='lunge'?(clips.lunge??'Run_Dodge_Lunge_R5'):gait==='snap'?(animator.durations?.[WOLF_V02_SNAP]?WOLF_V02_SNAP:clips.lunge??'Run_Dodge_Lunge_R5'):gait==='brace'&&animator.durations?.[WOLF_V02_BRACE]?WOLF_V02_BRACE:gait==='run'?(clips.run??'Wolf_Run_R5'):gait==='walk'?(clips.walk??'Wolf_Walk_R5'):gait==='flinch'&&animator.durations?.[WOLF_FLINCH]?WOLF_FLINCH:watch;
+   const stand=gait==='stand'||((gait==='flinch'||gait==='brace')&&want===watch),key=want+(stand?'/stand':'');
    if(key!==clip){clip=key;clock=0;}
    clock+=dt*(scene.wolfRate??1);const length=animator.durations?.[want]??1;
    // The run loops the gallop keys only (the glTF repeats its first frame: the brain skips it too).
    const run=foe.brain?.gait,loop=want===(clips.run??'Wolf_Run_R5')&&run?.runSourceDuration>0;
-   // A strike or a flinch plays once and holds its end.
-   const at=stand?WOLF_STAND:gait==='lunge'||gait==='snap'||gait==='flinch'?Math.min(clock,length-.02):loop?Math.min(length,run.runSourceStart+clock%run.runSourceDuration):clock%length;
+   // A strike, crouch brace or flinch plays once and holds its end.
+   const at=stand?WOLF_STAND:gait==='lunge'||gait==='snap'||gait==='flinch'||gait==='brace'?Math.min(clock,length-.02):loop?Math.min(length,run.runSourceStart+clock%run.runSourceDuration):clock%length;
    animator.transition(want,{clipTime:at,actionId:'story-'+key,blendDuration:.18});animator.update(dt);
    // The same cancel as WolfEncounter.alignPose, without the fight's procedural layers (they read the
    // brain's state, which a held wolf does not advance).
@@ -1405,6 +1405,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   Object.assign(scene,{active:true,time:0,beat:0,shot:-1,rolled:false,rollWindow:false,radius:camera.radius,beta:camera.beta,shake:0,thrown:false,placed:false,landed:false,sleeping:true,doze:1,horse:null,snore:0,ride:null,inside:null,woke:false,tensed:false,bitten:false});
   // The warrior sleeps in the wagon bed (held off the ground by holdsPlayer).
   showPlayer(true);startSleepPose();
+  api.world?.v03Remaster?.apply?.({instantWeather:true});
   api.input.setSuspended(true);
   return true;
  }
@@ -1815,21 +1816,23 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   const camera=api.world?.camera;if(!camera||!Number.isFinite(camera.fov))return;
   const now=performance.now(),dt=zoom.last?Math.min(.1,(now-zoom.last)/1000):0;zoom.last=now;
   if(zoom.camera!==camera){restoreSlowZoom();zoom.camera=camera;}
-  const skill=chargingGreatAttack(),target=slow.left>0||skill?1:0;
+  const skill=chargingGreatAttack(),legacyTarget=slow.left>0||skill?1:0;
+  const feelFov=!scene.active&&!elenaFight.cutActive?(combatFeel?.fovScale??1):1;
+  const target=legacyTarget||(feelFov<.9999)?1:0;
   zoom.skillWeight=skill?Math.min(1,zoom.skillWeight+dt/STARFALL_ZOOM_IN):Math.max(0,zoom.skillWeight-dt/STARFALL_ZOOM_OUT);
   // Focus lines at the screen's edge for as long as the beat lasts (hud: one
   // small canvas, written only when the value changes).
   // Reduced motion (accessibility.js): no focus lines and no push-in; the slow beat itself stays.
   const calm=reducedMotion();
-  hud.setFocus(target===1&&!calm&&slowSetting().on&&slowSetting().lines);
-  if(zoom.weight===0&&target===0){zoom.base=null;return;}
+  hud.setFocus(legacyTarget===1&&!calm&&slowSetting().on&&slowSetting().lines);
+  if(zoom.weight===0&&zoom.skillWeight===0&&target===0){if(zoom.base!==null)restoreSlowZoom();return;}
   // Scenery detail keeps the un-zoomed view for the length of the push-in (zoom-lod-pin.js).
   if(zoom.base===null){zoom.base=camera.fov;pinScreenArea(camera);}
-  zoom.weight=target?Math.min(1,zoom.weight+dt/SLOW_ZOOM_IN):Math.max(0,zoom.weight-dt/SLOW_ZOOM_OUT);
+  zoom.weight=legacyTarget?Math.min(1,zoom.weight+dt/SLOW_ZOOM_IN):Math.max(0,zoom.weight-dt/SLOW_ZOOM_OUT);
   const eased=zoom.weight*zoom.weight*(3-2*zoom.weight);
   const skillEase=zoom.skillWeight*zoom.skillWeight*(3-2*zoom.skillWeight);
-  camera.fov=calm?zoom.base:zoom.base*(1-slowSetting().zoom*eased)*(1-.10*skillEase);
-  if(zoom.weight===0&&!target)restoreSlowZoom();
+  camera.fov=calm?zoom.base:zoom.base*(1-slowSetting().zoom*eased)*(1-.10*skillEase)*feelFov;
+  if(zoom.weight===0&&zoom.skillWeight===0&&!target)restoreSlowZoom();
  }
  // ----- light combat (M3 prototype: Genshin-like) -----
  // Taps chain two hits (slash → thrust);
@@ -1861,6 +1864,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
  const coachDrill=createCoachDrillController({
   api,doc,hud,getLog:()=>log,scene,tips,coachState,hintSeconds:HINT_SECONDS,touch,
   getStarted:()=>started,getContent:()=>content,heightAt,wolfRunSpeed,wolfGait,holdWolf,releaseWolf,feedWolf,t,
+  flashPoint,onEncounterBeat:spec=>combatFeel?.encounterBeat?.(spec),
  });
  const {strike,lessonWolf,allows,showLocks,directWolf,coach}=coachDrill;
  // 'step:quest/step' for the tips, built when the step changes.
@@ -1943,7 +1947,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   // main.js cave arrival: Vivian took her at the end of M08; the saint no longer waits at the altar.
   // Not in chapter two either (no M08 there): its replayed fight summons her itself (stageFight).
   elenaResidentWanted:()=>elenaFight.residentWanted(!content.QUESTS.some(quest=>quest.id===ELENA_FIGHT.quest)||log.isDone(ELENA_FIGHT.quest)),
-  resetCombatTransient(){slow.left=0;elenaFight.resetCombat?.();},
+  resetCombatTransient(){slow.left=0;restoreSlowZoom();elenaFight.resetCombat?.();},
   get cutActive(){return elenaFight.cutActive;},
   get endingActive(){return elenaFight.endingActive;},
   // The warrior lies in the wagon bed during the opening: main.js keeps him off the ground snap.
@@ -2035,6 +2039,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    rewardNotices.length=0;tips.queue.length=0;tips.showing=null;tips.step=null;
    hud.setTip(null);hud.setCaption(null);setPrompt(null);hud.setHint(null);hud.setRing(null);hud.setFocus(false);
    slow.left=0;slow.calm=0;
+   combatFeel?.cancelFocus?.();
    restoreSlowZoom();
    staged.key=null;staged.busy=false;staged.next=0;
    return true;
@@ -2047,7 +2052,14 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   defeat(event){
    if(!started||!event)return;
    caveDungeon.noteDefeat({...event,map:mapId});
-   const step=log.step(),row={type:'defeat',kind:event.family&&step?.kind===event.family?event.family:event.kind,family:event.family??null,source:event.kind,actor:event.actorDefinitionId??null,map:mapId};
+   const quest=log.quest(),step=log.step(),row={type:'defeat',kind:event.family&&step?.kind===event.family?event.family:event.kind,family:event.family??null,source:event.kind,actor:event.actorDefinitionId??null,map:mapId};
+   if(quest?.id==='M00'&&step?.id==='fight'){
+    const fallenFoe=(api.battle.encounters??[]).find(f=>f.active&&f.brain?.hp<=0)??(event.position?{actor:{position:event.position},radius:.65}:null);
+    combatFeel?.signatureKill?.(fallenFoe,{slowSeconds:.35,focusSeconds:.45});
+    const at=fallenFoe?.actor?.position??event.position??null;
+    api.playSound?.('critical',{position:at,volume:.85});
+    api.playSound?.('land',{position:at,volume:.55,rate:.65});
+   }
    if(event.kind&&!event.wave)visitKills.add(event.kind);
    if(event.kind==='elena'&&event.phase===2&&elenaFight.holdsDefeat(step)){heldDefeat=row;return;}
    if(!step?.phase||event.phase===step.phase)emit(row);else errandEvent(row);
@@ -2096,7 +2108,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    elenaInput.mapId=mapId;elenaInput.step=log.step();elenaInput.player=api.getPlayer?.()??null;
    elenaFight.update(dt,elenaInput);elenaInput.step=null;elenaInput.player=null;
    cinema(elenaFight.cutActive);
-   if(elenaFight.cutActive){updateBubble(dt);updateGuide(dt,null);return;}
+   if(elenaFight.cutActive){if(zoom.base!==null)restoreSlowZoom();updateBubble(dt);updateGuide(dt,null);return;}
    // Strolling actors: talk range and markers follow where they stand now.
    for(const member of cast){const at=member.visual.position;if(at){member.x=at.x;member.z=at.z;}if(member.walkingIn)walkingIn(member,dt);}
    const playerActor=api.getPlayer?.()??null,player=playerActor?.position;

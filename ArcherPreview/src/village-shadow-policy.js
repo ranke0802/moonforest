@@ -5,7 +5,7 @@ const _coord=(v,priv,pub)=>v[priv]!==undefined?v[priv]:v[pub];
 const _isCaveArch=asset=>typeof asset==='string'&&asset.length>=7&&asset.charCodeAt(0)===99&&asset.startsWith('cave-0')&&(asset.charCodeAt(6)===49||asset.charCodeAt(6)===51||asset.charCodeAt(6)===52);
 
 export function selectVillageShadowCasters(records,player,touch,previous=new Set(),out=null,budget=null){
-  const range=budget?.range>0?budget.range:(touch?28:36),limit=budget?.limit>0?budget.limit:(touch?40:72),majorOnly=budget?.majorOnly===true,px=_coord(player,'_x','x'),pz=_coord(player,'_z','z');
+  const range=budget?.range>0?budget.range:(touch?28:36),limit=budget?.limit>0?budget.limit:(touch?40:72),majorOnly=budget?.majorOnly===true,includeRocks=budget?.includeRocks===true,px=_coord(player,'_x','x'),pz=_coord(player,'_z','z');
   let count=0;
   for(let i=0,len=records.length;i<len;i++){
     const r=records[i];
@@ -17,7 +17,7 @@ export function selectVillageShadowCasters(records,player,touch,previous=new Set
     const distance=Math.sqrt(dx*dx+dz*dz);
     const retained=previous.has(r);
     if(!(distance<range+(retained?3:0)))continue;
-    const important=major.has(r.placement.kind)||_isCaveArch(r.placement.asset);
+    const important=major.has(r.placement.kind)||(includeRocks&&r.placement.kind==='rock')||_isCaveArch(r.placement.asset);
     if(majorOnly&&!important)continue;
     if(!(important||distance<18+(retained?2:0)))continue;
     let slot=_pool[count];
@@ -59,7 +59,7 @@ export function villageShadowTarget(r,player,touch,budget=null){
   const ax=minX-px,bx=px-maxX,dx=ax>0?ax:bx>0?bx:(ax!==ax||bx!==bx)?NaN:0;
   const az=minZ-pz,bz=pz-maxZ,dz=az>0?az:bz>0?bz:(az!==az||bz!==bz)?NaN:0;
   const distance=Math.sqrt(dx*dx+dz*dz);
-  const important=major.has(r.placement.kind)||_isCaveArch(r.placement.asset);
+  const important=major.has(r.placement.kind)||(budget?.includeRocks===true&&r.placement.kind==='rock')||_isCaveArch(r.placement.asset);
   const reach=important?range:18,band=important?8:5;
   return Math.max(0,Math.min(1,(reach-distance)/band));
 }

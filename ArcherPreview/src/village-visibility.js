@@ -137,7 +137,7 @@ export class VillageVisibility {
     this.planeData=new Float64Array(24);
     this.cast=new Set();this.castRecords=new Set();this.shadowTimer=0;this.stats={cells:0,activeCells:0,activeInstances:0,shadowCasters:0};
     this.shadowFade=new ShadowFadeBudget(touch?40:72);
-    this.shadowBudget=world.gameplayV03?(touch?{range:26,limit:34,majorOnly:false}:{range:32,limit:56,majorOnly:false}):null;
+    this.shadowBudget=world.gameplayV03?(touch?{range:26,limit:36,majorOnly:false,includeRocks:true}:{range:32,limit:60,majorOnly:false,includeRocks:true}):null;
     this.shadowScratch=new Set();this.shadowCandidateFlags=new Uint8Array(records.length);
     this.shadowState=new Map();this.shadowStateReady=false;this.shadowActive=null;this.shadowSelected=[];
     this.shadowTargetPoint={x:0,z:0};this.shadowTargetFn=r=>villageShadowTarget(r,this.shadowTargetPoint,this.touch,this.shadowBudget);
@@ -176,9 +176,10 @@ export class VillageVisibility {
     return list;
   }
   setShadowBudget(budget){
-    const next=budget?{range:budget.range,limit:budget.limit,majorOnly:budget.majorOnly===true}:null;
+    const includeRocks=budget?.includeRocks??(this.world.gameplayV03===true);
+    const next=budget?{range:budget.range,limit:budget.limit,majorOnly:budget.majorOnly===true,includeRocks}:null;
     const prev=this.shadowBudget;
-    if((!prev&&!next)||(prev&&next&&prev.range===next.range&&prev.limit===next.limit&&prev.majorOnly===next.majorOnly))return;
+    if((!prev&&!next)||(prev&&next&&prev.range===next.range&&prev.limit===next.limit&&prev.majorOnly===next.majorOnly&&prev.includeRocks===next.includeRocks))return;
     this.shadowBudget=next;
     this.shadowTimer=0;
   }

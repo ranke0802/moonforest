@@ -206,6 +206,7 @@ export const CI_TEST_TIERS = Object.freeze({
   'ArcherPreview/tests/v03-cave-sanctuary-domain.test.js',
   'ArcherPreview/tests/v03-thermal-guard.test.js',
   'ArcherPreview/tests/v03-cave-dungeon.test.js',
+  'ArcherPreview/tests/v03-signature-combat-core.test.js',
  ]),
 });
 

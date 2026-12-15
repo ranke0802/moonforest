@@ -58,7 +58,6 @@ export function configureOutdoorVista(world,{village=true,plains=false,villageNo
   else if(villageNotch)mesh.scaling.set(1,0.90,1);
   else mesh.scaling.set(1,0.96,1);
   mesh.rotation.y=plains?boundary.yaw:0;
-  mesh.freezeWorldMatrix();
 
   const mid=mesh.metadata.midgroundRing;
   if(mid&&!mid.isDisposed?.()){

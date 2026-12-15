@@ -54,7 +54,9 @@ function peakHeight(angle, peaks) {
   return height;
 }
 
-export const FAR_BACKDROP_YAW_DAMP = 0.52;
+// Damps camera-orbit yaw on the infinite-distance sky & alpine horizon so turning or curving
+// keeps clouds, moon, and peaks calmly anchored (~22% yaw rate; 180-deg turn still clears a 20:9 phone FOV).
+export const FAR_BACKDROP_YAW_DAMP = 0.78;
 
 const PANORAMA_VS = /* glsl */`
 precision highp float;
@@ -285,7 +287,8 @@ function createPaintedHorizonBackdrop(scene, { touchDevice = false } = {}) {
   mesh.isPickable = false;
   mesh.checkCollisions = false;
   mesh.receiveShadows = false;
-  mesh.freezeWorldMatrix();
+  // Never freezeWorldMatrix() on an infiniteDistance mesh: Babylon updates its translation
+  // to activeCamera.globalPosition every frame so horizon parallax stays centered on the player.
 
   // Midground painted forest treeline ring: bridges warm olive 3D foreground trees with
   // cool alpine peaks, hides distant pale fog skirts, and replaces unreachable outer pop-in trees.

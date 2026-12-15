@@ -18,7 +18,7 @@ export function createAttractPilot({random=Math.random}={}){
   movement,
   reset(){stop();attackWait=.9;commit=0;defendWait=0;escapeWait=0;strafeWait=1.8;moving=false;combo=0;},
   // player/target: {x,z}. Returns nothing; issues actions as side effects.
-  update(dt,{player,target,targetRadius=1,targetAttacking=false,cameraAlpha=0,captured=false,busy=false,actions}){
+  update(dt,{player,target,targetRadius=1,targetAttacking=false,targetRam=false,cameraAlpha=0,captured=false,busy=false,actions}){
    dt=Number.isFinite(dt)?Math.max(0,Math.min(.1,dt)):0;
    attackWait-=dt;commit-=dt;defendWait-=dt;escapeWait-=dt;strafeWait-=dt;
    if(captured){stop();moving=false;if(escapeWait<=0){escapeWait=.16;actions.attack();}return;}
@@ -26,9 +26,10 @@ export function createAttractPilot({random=Math.random}={}){
    const dx=target.x-player.x,dz=target.z-player.z,gap=Math.hypot(dx,dz)||1e-6,nx=dx/gap,nz=dz/gap,reach=gap-targetRadius;
    if(strafeWait<=0){strafe=random()<.5?-1:1;strafeWait=1.4+random()*1.8;}
    // Read the enemy first: sidestep or shield-push as its attack begins.
-   if(targetAttacking&&reach<THREAT&&defendWait<=0&&!busy){
-    defendWait=1.15+random()*.5;commit=0;
-    if(random()<.68){steer(-nz*strafe,nx*strafe,cameraAlpha);actions.dodge();}
+   // Unblockable momentum rams always sidestep-dodge rather than blocking into knockdown/maul.
+   if((targetAttacking||targetRam)&&reach<(targetRam?THREAT+2.4:THREAT)&&defendWait<=0&&!busy){
+    defendWait=targetRam?.75+random()*.3:1.15+random()*.5;commit=0;
+    if(targetRam||random()<.68){steer(-nz*strafe,nx*strafe,cameraAlpha);actions.dodge();}
     else{stop();actions.guard();}
     return;
    }

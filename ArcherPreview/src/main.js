@@ -946,7 +946,7 @@ function resetBeforeBoss(){
 // final press must not also queue a sword swing or a jump.
 function consumeGrabPress(){
   if(!ready||!world?.gameplayV03||!controller?.captured)return false;
-  if(!input.suspended&&boss?.canEscapeGrab&&boss.escapeGrab())audio.play('grab_escape');
+  if((!input.suspended||world.v03?.pilotMovement)&&boss?.canEscapeGrab&&boss.escapeGrab())audio.play('grab_escape');
   return true;
 }
 
@@ -1404,6 +1404,16 @@ function syncCameraFocus(dt,options){
     // 0.3 jump: a smoothed share of the height and the landing kick, never the raw bob.
     if(jumpPose)target.y+=jumpPose.cameraOffset(cameraFollow.settings.followMotion);
   }
+  const focusBias=!scripted&&!elenaReview&&world.gameplayV03?world.v03?.cameraFocusOffset:null;
+  if(focusBias&&focusBias.weight>0){
+    if(input?.cameraPointers?.size>0||input?.mousePointer!=null)world.v03.cancelCameraFocusOffset?.();
+    else{
+      const w=focusBias.weight;
+      target.x+=(focusBias.x-target.x)*w;
+      target.y+=(focusBias.y-target.y)*w;
+      target.z+=(focusBias.z-target.z)*w;
+    }
+  }
   const pan=input?.panOffset;
   if(pan){target.x+=pan.x;target.y+=pan.y;target.z+=pan.z;}
   const pitchFollow=cameraFollow.pitchFollow??={snap:false,exact:false};pitchFollow.snap=options?.snap||scripted?.snap===true;pitchFollow.exact=!!scripted;
@@ -1423,6 +1433,7 @@ function render(dt) {
   if(world.chapterResidents&&!mapTransition?.busy)world.chapterResidents.update(dt,world.v03?.playing,world.v03?.story?.sceneActive||input?.suspended||(document.hidden&&!playsHidden())||!boss?.playerAlive);
   if(world.v03&&(shownGreatAttack||controller?.action?.greatAttack)&&(!world.v03.playing||world.v03.story?.sceneActive||world.v03.story?.dialogueOpen||world.v03.blocksGame))interruptGreatAttack();
   // 0.3 slow motion (short, story-driven): the rest of the frame runs scaled.
+  const realDt=dt;
   dt*=world.v03?.timeScale??1;
   world.storyboardOpening?.update();
   world.storyboardEvents?.update();
@@ -1456,7 +1467,25 @@ function render(dt) {
   const framePreludeStart=frameDiagnostics.mark();
   elapsed += dt;
   world.tick(elapsed);
-  world.v03Remaster?.tick(elapsed,dt,actor?.position,{playing:world.v03?.playing!==false});
+  let remasterMeadowPos=actor?.position,remasterWeatherPos=null;
+  const scriptedFocus=world.v03?.cameraFocus;
+  if(scriptedFocus&&Number.isFinite(scriptedFocus.x)&&Number.isFinite(scriptedFocus.z)){
+    const focusPos=world._cutsceneMeadowPos??=(new Vector3());
+    focusPos.set(scriptedFocus.x,Number.isFinite(scriptedFocus.y)?scriptedFocus.y:0,scriptedFocus.z);
+    remasterMeadowPos=focusPos;
+    const wPos=world._cutsceneWeatherPos??=(new Vector3());
+    const eye=world.camera?.globalPosition;
+    const dx=eye?focusPos.x-eye.x:0,dy=eye?focusPos.y-eye.y:0,dz=eye?focusPos.z-eye.z:0;
+    const dist=Math.hypot(dx,dy,dz);
+    if(eye&&dist>14){const k=10/dist;wPos.set(eye.x+dx*k,eye.y+dy*k-3,eye.z+dz*k);}
+    else wPos.copyFrom(focusPos);
+    remasterWeatherPos=wPos;
+  }
+  const remasterTickOpts=world._remasterTickOpts??={playing:true,realDt:0,weatherPos:null};
+  remasterTickOpts.playing=world.v03?.playing!==false;
+  remasterTickOpts.realDt=realDt;
+  remasterTickOpts.weatherPos=remasterWeatherPos;
+  world.v03Remaster?.tick(elapsed,dt,remasterMeadowPos,remasterTickOpts);
   if(world.dayCycle&&world.v03?.playing!==false)world.dayCycle.update(dt);
   world.effectWorld?.update(dt);
   if(world.sceneryStrikes){
@@ -2680,8 +2709,8 @@ try {
       // Starts sound without a tap where the browser already allows it (a reloaded new game).
       // A new game in place (0.3): the slot storage was wiped and rebound; drop what memory still holds from the old record.
       // Another record was bound to this page (save.bindTo): read again what is kept in memory from the record.
-      reloadProgress:()=>{world.destruction?.enter();goldLoot.reload();world.riding?.reload();townServices?.reset(true);resumeStore.last='';resumePose=readMapResume(journeyStorage,character,world,{radius:WARRIOR_DIMENSIONS.moveRadius,portalArrival:false});if(boss){boss.combat.defense=playerDefense();boss.potions.reset?.();boss.combat.hp=boss.playerMaxHp;}controller?.resetStamina?.();world.authoredMonsters?.reloadSaved?.();updateHealthBars?.();return true;},
-      restartProgress:()=>{world.destruction?.enter();goldLoot.reload();world.riding?.reload();townServices?.reset(false);resumePose=null;resumeStore.last='';if(boss){boss.combat.defense=playerDefense();boss.potions.reset?.();boss.combat.hp=boss.playerMaxHp;}controller?.resetStamina?.();updateHealthBars?.();return true;},
+      reloadProgress:()=>{world.destruction?.enter();goldLoot.reload();world.riding?.reload();townServices?.reset(true);resumeStore.last='';resumePose=readMapResume(journeyStorage,character,world,{radius:WARRIOR_DIMENSIONS.moveRadius,portalArrival:false});if(boss){boss.combat.defense=playerDefense();boss.potions.reset?.();boss.combat.hp=boss.playerMaxHp;}controller?.resetStamina?.();world.authoredMonsters?.reloadSaved?.();world.v03Remaster?.reloadClock?.();updateHealthBars?.();return true;},
+      restartProgress:()=>{world.destruction?.enter();goldLoot.reload();world.riding?.reload();townServices?.reset(false);resumePose=null;resumeStore.last='';if(boss){boss.combat.defense=playerDefense();boss.potions.reset?.();boss.combat.hp=boss.playerMaxHp;}controller?.resetStamina?.();world.v03Remaster?.reloadClock?.();updateHealthBars?.();return true;},
       unlockAudio:()=>{try{return audio.unlock();}catch{return null;}},
       exit:()=>world.showGameExit?.(),wake:()=>wakeRendering()});
     world.scene.onDisposeObservable.addOnce(()=>{interruptGreatAttack();world.v03?.dispose();});

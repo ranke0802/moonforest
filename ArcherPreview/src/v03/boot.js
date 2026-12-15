@@ -117,7 +117,7 @@ export function setupV03(api){
  }
  const pilot=createAttractPilot({random:api.random});
  // The pilot's per-frame input, rewritten each title frame; the positions are let go after the call.
- const pilotInput={player:null,target:null,targetRadius:1,targetAttacking:false,cameraAlpha:0,captured:false,busy:false,actions:null};
+ const pilotInput={player:null,target:null,targetRadius:1,targetAttacking:false,targetRam:false,cameraAlpha:0,captured:false,busy:false,actions:null};
  const appleTouch=isIos(view);
  if(appleTouch)html.dataset.v03Ios='1';
  const trail=createRunTrail({storage:(()=>{try{return view?.localStorage??null;}catch{return null;}})()});
@@ -150,7 +150,8 @@ export function setupV03(api){
  const playerCombatLock=createPlayerCombatLock();
  // Hit stop, camera kick, dodge counter and the heavy-attack lesson (combat-feel.js, 1127-combat).
  const combatFeel=createCombatFeel({camera:()=>api.world?.camera??null,controller:()=>api.getController?.()??null,battle:()=>battle,player:()=>api.getPlayer?.()??null,
-  onTip:when=>story.tip(when),onFlash:text=>story.flash(text,{now:true}),onImpact:(kind,foe)=>impactFlash(kind,foe),sound:(cue,options)=>api.playSound?.(cue,options),text:key=>t(key),
+  onTip:when=>story.tip(when),onFlash:text=>story.flash(text,{now:true}),onImpact:(kind,foe)=>impactFlash(kind,foe),
+  onTonePulse:spec=>api.world?.v03Remaster?.pulseTone?.(spec),sound:(cue,options)=>api.playSound?.(cue,options),text:key=>t(key),
   lessonsOpen:()=>story.started&&story.log?.quest?.()?.id!=='M00'});
  const combatLocksTravel=()=>api.world?.gameplayV03 ? playerCombatLock.active(api.world.mapId,battle) : battle.combatCount>0;
  let returnQuestion=null;
@@ -217,6 +218,13 @@ export function setupV03(api){
    const at=swordWave?.contact;
    if(at?hitMarks.flash(kind,at.x,at.y,at.z):hitMarks.flashFoe(kind,foe,p?hitFrom:null))hitMap=api.world?.mapId??null;
   }catch(error){console.warn('[MoonForest 0.3] contact flash',error);}
+ }
+ function flashPoint(kind,x,y,z){
+  if(!hitMarks||state.screen!=='play')return false;
+  try{
+   if(hitMarks.flash(kind,x,y,z)){hitMap=api.world?.mapId??null;return true;}
+  }catch(error){console.warn('[MoonForest 0.3] point flash',error);}
+  return false;
  }
   // A blow on the warrior (hit-marks.js 'hurt'/'guard'): at his chest, a third of a metre toward the foe.
  function bodyFlash(kind,foe){
@@ -377,7 +385,7 @@ export function setupV03(api){
   duel?.noteCombat?.();
   funnel.mark('first_parry');
  };
- const story=createStory({api,doc,save,content:sharedStory,combatLocksTravel,createVisual:api.createVisual??(castPreview()?createCastVisuals({getWorld:()=>api.world}):createActorVisual),createGuide:api.createGuide===undefined?createGuideWisp:api.createGuide,createMarkers:api.createMarkers===undefined?createQuestMarkers:api.createMarkers,slowFx,
+ const story=createStory({api,doc,save,content:sharedStory,combatLocksTravel,createVisual:api.createVisual??(castPreview()?createCastVisuals({getWorld:()=>api.world}):createActorVisual),createGuide:api.createGuide===undefined?createGuideWisp:api.createGuide,createMarkers:api.createMarkers===undefined?createQuestMarkers:api.createMarkers,slowFx,combatFeel,flashPoint,
   // Quest talk/reward/save stages into the run trail, only while frame diagnostics are on (Astra #211).
   stageMark:stage=>{if(api.world?.frameDiagnostics?.enabled===true)trail.mark(stage);},onScene:gallery.scene,onReward:summary=>rewards.reward(summary),
   // Ember Parry: recover accumulated ember HP immediately, freeze/kick camera, flash golden counter burst and open riposte.
@@ -1201,6 +1209,8 @@ export function setupV03(api){
   },
   // Cutscene camera target and short slow motion (read by main.js each frame).
   get cameraFocus(){return state.screen==='play'?story.cameraFocus:null;},
+  get cameraFocusOffset(){return state.screen==='play'&&!story.sceneActive&&!story.cutActive?combatFeel.focusOffset:null;},
+  cancelCameraFocusOffset(){combatFeel.cancelFocus();},
   get holdsPlayer(){return state.screen==='play'&&story.holdsPlayer===true;},
   beforeRender(){
    if(state.disposed)return;
@@ -1217,7 +1227,7 @@ export function setupV03(api){
   // main.js: added to the sword's attack (heavy attack, dodge counter).
   get strikeBonus(){return state.screen==='play'?combatFeel.strikeBonus:0;},
   get parryCounterOpen(){return state.screen==='play'&&combatFeel.parryCounterOpen;},
-  resetCombatTransient(){combatFeel.reset();swordWave?.reset();hitMarks?.reset();attackTelegraph?.reset();attackCues?.reset();resetGreatAttackFx();story.resetCombatTransient?.();delete html.dataset.v03ParryCounter;},
+  resetCombatTransient(){combatFeel.reset();api.world?.v03Remaster?.clearTonePulse?.();swordWave?.reset();hitMarks?.reset();attackTelegraph?.reset();attackCues?.reset();resetGreatAttackFx();story.resetCombatTransient?.();delete html.dataset.v03ParryCounter;},
   swordTrailTier,
   // town-services defeat(): a heavy attack's finishing blow on this kind earns more experience (once).
   finishBonus(kind){return state.screen==='play'&&combatFeel.takeFinish(kind);},
@@ -1244,12 +1254,12 @@ export function setupV03(api){
     if(!s.ready||state.screen!=='play'||story.sceneActive||(cueMap!==null&&cueMap!==s.mapId)){if(attackCues.live)attackCues.reset();if(attackTelegraph?.live)attackTelegraph.reset();cueMap=s.mapId??null;}
     else{cueMap=s.mapId??null;attackCues.update();}
    }
-   if(hitMarks?.active){
-    if(!s.ready||state.screen!=='play'||hitMap!==s.mapId){hitMarks.reset();hitMap=null;}
-    else hitMarks.tick();
-   }
    // Expire the preceding frame's hit stop before this frame can register a new wave hit.
    if(state.screen==='play'&&s.ready)combatFeel.update(dt);
+   if(hitMarks?.active){
+    if(!s.ready||state.screen!=='play'||hitMap!==s.mapId){hitMarks.reset();hitMap=null;}
+    else hitMarks.tick(dt,Math.max(.15,story.timeScale*combatFeel.timeScale));
+   }
    const parryOn=state.screen==='play'&&combatFeel.parryCounterOpen;
    if(parryOn!==state.parryShown){state.parryShown=parryOn;if(parryOn)html.dataset.v03ParryCounter='';else delete html.dataset.v03ParryCounter;}
    if(swordWave?.active){

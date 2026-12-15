@@ -15,7 +15,7 @@ import {prepareNpcInteriorInk} from './character-interior-ink.js';
 import {prepareActorCameraCullingAsync} from './mourning-camera-culling.js';
 import { BossBrain, BOSS_BY_NAME, BOSS_DAMAGE, BOSS_GROUNDED_HIT_RANGE, BOSS_HEAVY_ATTACKS, bossAttackRange } from './boss-spec.js';
 import { MeleeContactGate } from './melee-collision.js';
-import { applyHitFlash, PlayerHitReaction, PLAYER_STAGGER, PLAYER_BLOCK_GROGGY } from './hit-feedback.js';
+import { applyHitFlash, PARRY_FLASH_TINT, PlayerHitReaction, PLAYER_STAGGER, PLAYER_BLOCK_GROGGY } from './hit-feedback.js';
 
 import { shieldIntercepts } from './player-strikes.js';
 import { rearDamage, facingYaw } from './combat-damage.js';
@@ -213,7 +213,7 @@ export class BossEncounter {
         for(const [mesh,visibility] of this.deathVisibility)mesh.visibility=visibility;
         if(activate)this.setShadowCasting(true);
       if(this.ownsCombat)this.combat.reset();
-      this.bossReaction.reset();applyHitFlash(this.asset.meshes,0);
+      this._flashTint=null;this.bossReaction.reset();applyHitFlash(this.asset.meshes,0);
         this.actor.setEnabled(activate);this.actor.position.copyFrom(position??player.position.add(new Vector3(Math.sin(player.rotation.y)*2.8,0,Math.cos(player.rotation.y)*2.8)));
         this.ring.setEnabled(activate);
       capPosition(this.actor.position);this.actor.rotation.y=rotationY??player.rotation.y+Math.PI;
@@ -492,8 +492,22 @@ export class BossEncounter {
       syncFoeTelegraphZone(this);
       if(dialoguePaused&&this.v03TelegraphZone)this.v03TelegraphZone.active=false;
     }
-    applyHitFlash(this.asset.meshes,this.brain.flash,this.brain.flashDuration);
+    if(!(this.brain.flash>0))this._flashTint=null;
+    applyHitFlash(this.asset.meshes,this.brain.flash,this.brain.flashDuration,this._flashTint);
     this.onChange(this);
+  }
+  triggerFlash(duration=.45,{parry=false}={}){
+    if(!this.brain)return;
+    this.brain.flash=Math.max(0,duration);
+    if(duration>0)this.brain.flashDuration=duration;
+    this._flashTint=duration>0&&parry&&this.world?.gameplayV03?PARRY_FLASH_TINT:null;
+    applyHitFlash(this.asset?.meshes,this.brain.flash,this.brain.flashDuration||.45,this._flashTint);
+  }
+  tickFlash(dt){
+    if(!this.brain||!(this.brain.flash>0))return;
+    this.brain.flash=Math.max(0,this.brain.flash-dt);
+    if(this.brain.flash<=0)this._flashTint=null;
+    applyHitFlash(this.asset?.meshes,this.brain.flash,this.brain.flashDuration||.45,this._flashTint);
   }
   alignPose(){
     // Keep source skeletal animation untouched. Separate planar root travel from the
@@ -610,6 +624,7 @@ export class BossEncounter {
         if(flinch&&this.brain.hp>0&&this.brain.mode!=='down'&&!this.brain.unflinching){const away=this.actor.position.subtract(player.position);away.y=0;if(away.lengthSquared()>1e-8)this.knockVelocity.copyFrom(away.normalize().scale(light.push));}
         if(this.brain.hp>0)this.animator?.reactToHit?.();
         hitStop=Math.max(hitStop,contacts.hitStop);this.hitCount++;
+        this._flashTint=null;
         applyHitFlash(this.asset?.meshes,this.brain.flash,this.brain.flashDuration);
         const mourningPoise=this.kind==='elena'&&this.phase===2&&this.brain.chapterMagic&&!this.brain.stagger&&this.brain.mode!=='down';
         if((hit.heavy||shieldPush)&&!mourningPoise){
@@ -724,12 +739,14 @@ export class BossEncounter {
       // Optional just guard (an edition sets combat.justGuard): a shield raised
       // just before contact staggers the attacker longer and is reported once.
       const just=this.combat.justGuard,elapsed=action?.actionElapsed;
-      if(just&&casting&&Number.isFinite(elapsed)&&elapsed<=just.window){
+      const isJust=!!(just&&casting&&Number.isFinite(elapsed)&&elapsed<=just.window);
+      if(isJust){
         if(Number.isFinite(this.brain.stagger))this.brain.stagger=Math.max(this.brain.stagger,just.stagger??0);
         this.lastHit='저스트 가드';try{this.combat.onJustGuard?.(this);}catch(error){console.warn('[just guard]',error);}
       }
       if(this.actor)this.bossReaction.start(this.actor.position.subtract(this.player.position),{flashDuration:.45,recoil:false});
-      applyHitFlash(this.asset?.meshes,this.brain.flash,this.brain.flashDuration);
+      this._flashTint=isJust&&this.world?.gameplayV03?PARRY_FLASH_TINT:null;
+      applyHitFlash(this.asset?.meshes,this.brain.flash,this.brain.flashDuration,this._flashTint);
       this.onDamage(this.player.position.add(new Vector3(0,playerDimensions(this.player).feedbackHeight,0)),'BLOCK',false,'block',0,false,null,this);this.onChange(this);
     }else this.hitPlayer(damage,source,{superArmor:action?.state==='judgment'&&action.actionId!=null,knockdown:heavy,push});
     return true;

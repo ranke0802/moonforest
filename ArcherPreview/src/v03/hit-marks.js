@@ -68,6 +68,9 @@ export const FLASH_KINDS=Object.freeze({
  // white-blue star where his guard caught it. Same program, other tint rows: no new shader.
  hurt:Object.freeze({size:1,seconds:.26,tint:9}),
  guard:Object.freeze({size:.9,seconds:.22,tint:10}),
+ // Sharp 4-ray cross eye glints for anticipation cues (same pooled 1-DC mesh, 0 new shaders).
+ glint:Object.freeze({size:.48,seconds:.22,tint:11}),
+ glintDanger:Object.freeze({size:.64,seconds:.26,tint:12}),
 });
 // A copied blade older than this is not used for a contact point (the foe's body is used instead).
 const BLADE_FRESH=.3;
@@ -189,7 +192,7 @@ const flashVertex=`
    #endif
    float age=clock-flashInfo.x,life=max(flashInfo.y,0.001),seed=flashInfo.w,tint=flashInfo.z;
    float k=clamp(age/life,0.,1.);
-   flashTint=tint<0.5?vec3(1.,0.93,0.70):tint<1.5?vec3(1.,0.86,0.48):tint<2.5?vec3(0.80,0.92,1.):tint<3.5?vec3(1.,0.72,0.36):tint<4.5?vec3(1.,0.90,0.62):tint<8.5?vec3(0.80,0.90,1.):tint<9.5?vec3(1.,0.40,0.22):vec3(0.70,0.88,1.);
+   flashTint=tint<0.5?vec3(1.,0.93,0.70):tint<1.5?vec3(1.,0.86,0.48):tint<2.5?vec3(0.80,0.92,1.):tint<3.5?vec3(1.,0.72,0.36):tint<4.5?vec3(1.,0.90,0.62):tint<8.5?vec3(0.80,0.90,1.):tint<9.5?vec3(1.,0.40,0.22):tint<10.5?vec3(0.70,0.88,1.):tint<11.5?vec3(1.,0.86,0.42):vec3(1.,0.22,0.16);
    vec3 right=vec3(view[0][0],view[1][0],view[2][0]);
    vec3 up=vec3(view[0][1],view[1][1],view[2][1]);
    vec3 forward=vec3(view[0][2],view[1][2],view[2][2]);
@@ -197,7 +200,30 @@ const flashVertex=`
    center-=forward*size*0.55;
    vec2 q;
    float part=position.z;
-   if(tint>7.5&&tint<8.5){
+   if(tint>10.5){
+     // Sharp 4-ray asymmetric cross eye glint: long razor horizontal flare + crisp short vertical cross.
+     float snap=smoothstep(0.,0.18,k);
+     float shrink=1.-smoothstep(0.18,1.,k);
+     if(part<0.5){
+       q=position.xy*size*(0.34+0.14*snap)*(0.35+0.65*shrink);
+       flashLook=vec4(position.xy,k,5.5);
+     }else{
+       float i=part-1.;
+       if(mod(i,2.)>0.5){
+         q=vec2(0.);
+         flashLook=vec4(0.,1.,1.,6.5);
+       }else{
+         float tilt=(seed-0.5)*0.20;
+         float angle=i*0.78539816+tilt;
+         bool horiz=mod(i,4.)<0.5;
+         float len=size*(horiz?1.48:0.74)*(0.25+0.75*snap)*(0.20+0.80*shrink);
+         float width=size*(horiz?0.075:0.062)*(0.25+0.75*shrink);
+         vec2 d=vec2(cos(angle),sin(angle)),n=vec2(-d.y,d.x);
+         q=d*(len*position.x+size*0.02)+n*position.y*width*(1.-position.x*0.92);
+         flashLook=vec4(position.y,position.x,k,6.5);
+       }
+     }
+   }else if(tint>7.5&&tint<8.5){
      // The existing eight ray quads become short-lived flecks of rock, in the contact plane.
      if(part<.5){
        q=position.xy*size*.38;
@@ -247,6 +273,25 @@ const flashFragment=`
    // Holds its strength for most of its short life, then drops.
    float k=flashLook.z,fade=1.-k*k*(0.4+0.6*k),glow;
    vec3 c;
+   if(flashLook.w>=6.){
+     float side=abs(flashLook.x),along=flashLook.y;
+     float env=smoothstep(0.,0.16,k)*(1.-k*k);
+     float beam=pow(max(0.,1.-side),2.0)*pow(max(0.,1.-along),1.35)*env*1.85;
+     c=mix(vec3(1.),flashTint,smoothstep(0.08,0.65,along));
+     gl_FragColor=vec4(c*beam,min(1.,beam*0.85));
+     return;
+   }
+   if(flashLook.w>=5.){
+     float r=length(flashLook.xy);
+     if(r>1.)discard;
+     float env=smoothstep(0.,0.14,k)*(1.-k*k);
+     float core=exp(-r*r*14.)*2.1*env;
+     float halo=exp(-r*r*4.5)*0.65*env;
+     float rim=exp(-r*r*3.0)*0.50*env;
+     vec3 lit=mix(flashTint,vec3(1.),clamp(core*0.7,0.,1.))*(core+halo);
+     gl_FragColor=vec4(lit,min(1.,(core+halo)*0.75+rim));
+     return;
+   }
    if(flashLook.w>=4.){
      vec2 q=flashLook.xy;
      if(abs(q.x+.24*q.y)+.69*abs(q.y)>1.12)discard;
@@ -436,7 +481,7 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
  flash.material.depthFunction=Constants.ALWAYS;
  flash.isPickable=false;flash.alwaysSelectAsActiveMesh=true;flash.receiveShadows=false;flash.setEnabled(false);
  const flashBounds=flash.getBoundingInfo();
- let live=0,flashEpoch=0;
+ let live=0,flashEpoch=0,flashSimClock=0,useFlashSim=false;
 
  // ---- strike watch and the last blade (copied; the strike sample is not kept) ----
  const blade=new Float32Array(6),feetAt={x:0,y:0,z:0},lineFrom={x:0,y:0,z:0},lineTo={x:0,y:0,z:0},point={x:0,y:0,z:0};
@@ -496,9 +541,10 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
  function moveFlash(from,to){
   matrices.copyWithin(to*16,from*16,from*16+16);flashInfo.copyWithin(to*4,from*4,from*4+4);flashEnd[to]=flashEnd[from];
  }
+ function flashNow(){return useFlashSim?flashSimClock:seconds(flashEpoch);}
  function expireFlashes(){
   if(!live)return;
-  const clock=seconds(flashEpoch);let changed=false;
+  const clock=flashNow();let changed=false;
   for(let i=0;i<live;i++){
    if(clock<flashEnd[i])continue;
    live--;if(i<live)moveFlash(live,i);
@@ -594,8 +640,8 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
   const spec=FLASH_KINDS[kind]??FLASH_KINDS.light;
   expireFlashes();
   const stamp=now();
-  if(!live)flashEpoch=stamp;
-  const clock=(stamp-flashEpoch)/1000;
+  if(!live){flashEpoch=stamp;if(useFlashSim)flashSimClock=0;}
+  const clock=useFlashSim?flashSimClock:(stamp-flashEpoch)/1000;
   let slot=live;
   if(live===FLASH_CAPACITY){
    // Full: the flash closest to its end gives way.
@@ -649,9 +695,16 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
    const at=contactPoint(foe,fresh?blade:null,from,point);
    return at?flashAt(kind,at.x,at.y,at.z):false;
   },
-  tick(){if(!disposed){expireMarks();expireFlashes();}},
+  tick(dt,scale){
+   if(disposed)return;
+   if(Number.isFinite(dt)&&dt>0&&Number.isFinite(scale)){
+    useFlashSim=true;
+    if(live)flashSimClock+=dt*Math.max(.12,Math.min(2,scale));
+   }
+   expireMarks();expireFlashes();
+  },
   reset(){
-   watchAction=null;lastClip=Infinity;bladeAt=-Infinity;
+   watchAction=null;lastClip=Infinity;bladeAt=-Infinity;flashSimClock=0;
    if(count){count=0;head=0;syncMarks();}
    if(live){live=0;syncFlash();}
   },
