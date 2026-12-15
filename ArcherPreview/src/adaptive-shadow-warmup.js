@@ -98,7 +98,10 @@ export function createAdaptiveShadowWarmup({now=()=>performance.now(),frame}={})
     }
     if(state.job||state.count>=MAX_VARIANTS||now()<state.nextAt)return;
     const batch=state,ownsScene=()=>state===batch&&world.scene===scene&&world.toolGeneration===generation&&!scene.isDisposed&&!scene.getEngine()._contextWasLost;
-    const job=createBossPreparation({label:'no-shadow-warm',scene,now,frame,timeoutMs:1500,maxBlocks:4,isCurrent:ownsScene});
+    // Behind the arrival cover, prepare up to 4 blocks per frame; during live play
+    // cap to 1 block per frame so synchronous mobile Metal/GL shader compiles do not
+    // stack into 50-80 ms multi-mesh frame hitches (2026-12-16 iPhone record).
+    const job=createBossPreparation({label:'no-shadow-warm',scene,now,frame,timeoutMs:1500,maxBlocks:covered?4:1,isCurrent:ownsScene});
     state.job=job;batch.covered=covered;
     return prepareNoShadowVariants(scene,batch,job,ownsScene).catch(()=>{
       // Optional preparation: ordinary material readiness still handles a

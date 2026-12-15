@@ -21,6 +21,7 @@ import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial.js';
 import {ShaderMaterial} from '@babylonjs/core/Materials/shaderMaterial.js';
 import {Color3} from '@babylonjs/core/Maths/math.color.js';
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {prepareModelShaders} from '../boss-shader-warmup.js';
 
 export const ARM_COUNT=22;
 
@@ -309,13 +310,13 @@ export function createRift(scene){
   e.setColor3('riftColorA',mesh._riftColA??defaultColA);e.setColor3('riftColorB',mesh._riftColB??defaultColB);
  });
  const mesh=new Mesh('v03-elena-rift',scene);riftPlaneData().applyToMesh(mesh);
- mesh.material=material;mesh.isPickable=false;mesh.setEnabled(false);mesh.billboardMode=Mesh.BILLBOARDMODE_Y;
+ mesh.material=material;mesh.isPickable=false;mesh.applyFog=false;mesh.setEnabled(false);mesh.billboardMode=Mesh.BILLBOARDMODE_Y;
  const shards=new Mesh('v03-elena-rift-shards',scene);moteData().applyToMesh(shards);
- shards.material=moteMat;shards.isPickable=false;shards.alwaysSelectAsActiveMesh=true;shards.setEnabled(false);
+ shards.material=moteMat;shards.isPickable=false;shards.applyFog=false;shards.alwaysSelectAsActiveMesh=true;shards.setEnabled(false);
  const groundGlow=new Mesh('v03-elena-rift-ground',scene);groundDiscData().applyToMesh(groundGlow);
- groundGlow.material=veilMat;groundGlow.isPickable=false;groundGlow.setEnabled(false);groundGlow._riftStyle=0;
+ groundGlow.material=veilMat;groundGlow.isPickable=false;groundGlow.applyFog=false;groundGlow.setEnabled(false);groundGlow._riftStyle=0;
  const pillar=new Mesh('v03-elena-rift-pillar',scene);pillarData().applyToMesh(pillar);
- pillar.material=veilMat;pillar.isPickable=false;pillar.setEnabled(false);pillar._riftStyle=1;
+ pillar.material=veilMat;pillar.isPickable=false;pillar.applyFog=false;pillar.setEnabled(false);pillar._riftStyle=1;
  let shown=false,pillarShown=false,sealShown=false,clock=0;
  return {
   mesh,material,meshes:[mesh,shards,groundGlow,pillar],
@@ -369,7 +370,11 @@ export function createRift(scene){
    if(pillarShown){pillarShown=false;pillar.setEnabled(false);}
    if(sealShown){sealShown=false;groundGlow.setEnabled(false);shards.setEnabled(false);}
   },
-  prepare(){return Promise.all([material.forceCompilationAsync(mesh).catch(()=>{}),moteMat.forceCompilationAsync(shards).catch(()=>{}),veilMat.forceCompilationAsync(groundGlow).catch(()=>{})]);},
+  prepare(){
+   const all=[mesh,shards,groundGlow,pillar];
+   return prepareModelShaders({meshes:all},{includeInstanceVariants:false,keepPrograms:true}).catch(()=>
+    Promise.all([material.forceCompilationAsync(mesh),moteMat.forceCompilationAsync(shards),veilMat.forceCompilationAsync(groundGlow),veilMat.forceCompilationAsync(pillar)]).catch(()=>{}));
+  },
   dispose(){mesh.dispose();shards.dispose();groundGlow.dispose();pillar.dispose();material.dispose();moteMat.dispose();veilMat.dispose();},
  };
 }

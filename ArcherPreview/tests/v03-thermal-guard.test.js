@@ -242,3 +242,24 @@ test('thermal guard never deadlocks a cool phone at 30 FPS when adaptiveLevel si
   assert.equal(guard.stage, 1, 'recovers out of 30 FPS Stage 2 when real work cools below 9.2 ms despite adaptiveLevel 4');
   assert.equal(guard.profile.activeFpsCap, 60);
 });
+
+test('iPhone GPU-bound slowdown with low CPU workMs enters Stage 1 warm proactively without firing under a 30 Hz display cap', () => {
+  let clock = 0;
+  const gpuBound = createThermalGuard({ touchDevice: true, storage: memoryStorage(), now: () => clock });
+  const advance30 = (guard, seconds, opts) => {
+    for (let i = 0; i < Math.ceil(seconds / 0.031); i++) {
+      clock += 31;
+      guard.sample(31, opts);
+    }
+  };
+  // iPhone village: ~32 fps (31 ms/frame) at adaptiveLevel 4 while CPU workMs is only 6 ms
+  advance30(gpuBound, 12, { active: true, workMs: 6.0, adaptiveLevel: 4, displayCapSlots: 1 });
+  assert.equal(gpuBound.stage, 1, 'GPU-bound 32 fps at Lv 4 proactively enters Stage 1 warm');
+  assert.equal(gpuBound.profile.activeFpsCap, 60, 'warm stage keeps 60 fps cap while trimming DPR & shadow refresh');
+  assert.equal(gpuBound.inspect().history.at(-1).reason, 'gpu-bound');
+
+  // 30 Hz Low Power Mode display cap (displayCapSlots = 2) stays cool at Stage 0
+  const capped = createThermalGuard({ touchDevice: true, storage: memoryStorage(), now: () => clock });
+  advance30(capped, 16, { active: true, workMs: 6.0, adaptiveLevel: 4, displayCapSlots: 2 });
+  assert.equal(capped.stage, 0, '30 Hz display cap must not falsely enter GPU-bound warm stage');
+});

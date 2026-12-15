@@ -9,9 +9,29 @@ export function prepareBossCloneSource(container){
   // This existing immutable death-target correction is actor-independent.
   // Correct it once before cloning; target objects/weights remain independent,
   // while Babylon shares their immutable data arrays. No live actor is adopted.
+  // A detached clone source container is never rendered directly: release its
+  // unused RawTexture2DArray (13.8 MiB GPU + 13.8 MiB retained CPU on Mourning
+  // Elena) and keep the template manager frozen so cloning only keeps one live
+  // morph texture per active boss (2026-12-16 iPhone witch-cave VRAM fix).
+  const sceneMeshes=container.scene?.meshes;
+  const detached=Array.isArray(sceneMeshes)&&container.meshes.length>0&&container.meshes.every(mesh=>!sceneMeshes.includes(mesh));
   for(const manager of new Set(container.meshes.map(mesh=>mesh.morphTargetManager).filter(Boolean))){
     manager.areUpdatesFrozen=true;
-    try{prepareMourningDeathDepth(manager,container.meshes);}finally{manager.areUpdatesFrozen=false;}
+    let ok=false;
+    try{
+      prepareMourningDeathDepth(manager,container.meshes);
+      ok=true;
+    }finally{
+      if(ok&&detached){
+        if(manager._targetStoreTexture){
+          try{manager._targetStoreTexture.dispose();}catch{/* already released */}
+          manager._targetStoreTexture=null;
+        }
+        manager._mustSynchronize=false;
+      }else{
+        manager.areUpdatesFrozen=false;
+      }
+    }
   }
   preparedCloneSources.add(container);
 }

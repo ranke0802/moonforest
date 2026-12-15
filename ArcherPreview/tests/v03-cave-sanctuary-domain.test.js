@@ -377,3 +377,28 @@ test('Fallen Saint Elena outline guarantees crisp visible pixel ink on mobile wi
   assert.ok(saintPx >= 1.8, `Fallen Saint outline stays clearly visible on mobile (got ${saintPx} CSS px)`);
   assert.equal(bearPx, CHARACTER_STYLE_DEFAULTS.boss.outlineWidth, `Non-saint boss outline preserves approved default (${bearPx})`);
 });
+
+test('0.3 touch witch-cave suspends outdoor panorama textures while indoors and restores cleanly outdoors', () => {
+  const prevDoc = globalThis.document;
+  globalThis.document = { documentElement: { dataset: { edition: 'moonforest-0.3' } }, addEventListener() {}, removeEventListener() {} };
+  const engine = new NullEngine();
+  try {
+    const world = createWorld(engine, { village: true, cave: true, gameplayV03: true, touchDevice: true });
+    const panoCount = () => world.scene.textures.filter(t => /horizon-mountains|midground-forest-ring/.test(t.name)).length;
+    assert.equal(world.mountains.metadata.paintedPanorama, true);
+    assert.equal(world.mountains.metadata.caveSuspended, true, 'touch cave starts with outdoor panorama textures suspended');
+    assert.equal(panoCount(), 2);
+    const indoorTextures = world.scene.textures.length;
+    replaceWorldMap(world, 'warrior-v4');
+    assert.equal(world.mountains.metadata.caveSuspended, false, 'leaving cave restores outdoor panorama textures');
+    assert.equal(panoCount(), 2, 'restoring textures disposes old fallbacks cleanly without leaking');
+    replaceWorldMap(world, 'warrior-v5');
+    assert.equal(world.mountains.metadata.caveSuspended, true, 're-entering cave suspends outdoor panorama textures again');
+    assert.equal(panoCount(), 2, 're-suspending disposes replaced textures cleanly without leaking');
+    assert.equal(world.scene.textures.length, indoorTextures, 'roundtrip cave -> forest -> cave leaves exact texture count');
+  } finally {
+    engine.dispose();
+    if (prevDoc === undefined) delete globalThis.document;
+    else globalThis.document = prevDoc;
+  }
+});

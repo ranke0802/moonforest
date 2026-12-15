@@ -108,12 +108,15 @@ const shot=(along,side,y,angle,beta,r,fov)=>Object.freeze({along,side,y,angle,be
 // 2026-12-02: set in the running game with the hero stood before her (ELENA_FIGHT.stage). angle: radians
 // from behind the hero (negative: toward her feet). Level shots (beta near PI/2) keep the bodies above
 // the subtitle band; PLEA alone looks down, from over her head, at the hand she reaches up.
-const SWORD=shot(-.5,.1,.8,-.28,1.22,3.6,.74), SAINT=shot(0,-.25,.3,-.5,1.38,2.2,.55);
-const HAND=shot(.05,-.38,.34,-.42,1.42,1.55,.5), PLEA=shot(.1,-.15,.35,-1.3,.5,3,.62);
-const TEAR=shot(.6,.2,.95,-.42,1.5,5.6,.8), REVEAL=shot(2.35,0,.28,.34,1.34,3.55,.68);
-const PAIR=shot(1.25,.15,.7,-.5,1.46,4.3,.7), VIVIAN=shot(2.2,0,1.38,.78,1.36,3.1,.57);
-const CARRY=shot(1.5,.5,.75,-.35,1.46,4.9,.72), CLOTH=shot(1.7,1.5,.3,.48,1.05,2.65,.54);
-const HESITATE=shot(.9,.2,.95,-.25,1.47,5.4,.76), LOOK_BACK=shot(2.2,0,1.48,-.3,1.38,3,.55);
+// 2026-12-16 (iPhone 852x393 review): frame fallen Elena, Vivian and the shroud cleanly in the upper-right
+// visible window (y 16-52%, x 42-88%) above the bottom dialogue box (~58%+) and clear of the left 2D portrait
+// (~0-38%), without changing any dialogue UI or CSS. Every target keeps y >= 0.30 for CaveCameraGuard safety.
+const SWORD=shot(-1.38,-.32,.42,-.26,1.22,4.15,.76), SAINT=shot(-1.05,-.35,.30,-.44,1.22,2.55,.62);
+const HAND=shot(-.90,-.38,.36,-.42,1.24,2.65,.66), PLEA=shot(-.25,.20,.32,-1.30,.62,3.35,.66);
+const TEAR=shot(.6,.2,.95,-.42,1.5,5.6,.8), REVEAL=shot(2.35,-.55,.28,.30,1.30,3.75,.72);
+const PAIR=shot(-.40,-.50,.36,-.36,1.34,5.60,.80), VIVIAN=shot(2.20,-.45,.94,.72,1.30,3.35,.62);
+const CARRY=shot(1.5,.5,.75,-.35,1.46,4.9,.72), CLOTH=shot(1.05,1.10,.30,.38,1.12,2.85,.58);
+const HESITATE=shot(-.50,-.30,.38,-.22,1.32,5.85,.82), LOOK_BACK=shot(2.20,-.45,.92,-.26,1.32,3.45,.62);
 // EMPTY is along the line from where she lay to the altar: the empty floor, the altar beyond.
 const DEPART=shot(1.2,.2,1,-.42,1.5,6.2,.8), EMPTY=shot(3,0,1.2,0,1.48,7.5,.8);
 // The cave's resurrection altar (its mesh bounds' centre, read in the running game).
@@ -541,7 +544,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   const u=gentle?0:ease(elapsed/(shot===REVEAL?1.75:1.5));
   const x=at.x+a.x*shot.along-a.z*shot.side,z=at.z+a.z*shot.along+a.x*shot.side;
   let y=floor+shot.y;
-  if(shot===REVEAL)y+=(gentle||phase==='elena-vivian'?1:u)*1.12;
+  if(shot===REVEAL)y+=(gentle||phase==='elena-vivian'?1:u)*.66;
   const alpha=Math.atan2(-a.z,-a.x)+shot.angle;
   const changed=fall.shot!==shot;
   // A cut lands on the new subject immediately. Movement inside that shot is independent of reading speed.

@@ -202,3 +202,93 @@ test('the cave render guard: a scripted (exact) shot keeps its eye below the piv
   }
  }finally{guard.dispose();scene.dispose();engine.dispose();}
 });
+
+// 2026-12-16 (iPhone 852x393 review): fallen Elena, Vivian and the shroud must stay strictly above the bottom
+// dialogue box (~58%+) and clear of the left 2D portrait (~0-38%) through the real CaveCameraGuard, without
+// altering any dialogue UI or CSS.
+test('post-defeat dialogue shots frame fallen Elena, Vivian and shroud above the phone dialogue box and right of the 2D portrait',async t=>{
+ await prepareCaveCameraField();const terrain=createWitchCaveTerrain();
+ for(const [label,width,height] of [['iPhone 852x393',852,393],['Desktop 1280x720',1280,720]]){
+  const {document}=parseHTML('<html><body></body></html>');
+  const engine=new NullEngine({renderWidth:width,renderHeight:height}),scene=new Scene(engine);scene.useRightHandedSystem=true;
+  const at={x:29,z:-27.5},hero={x:29,z:-22.5},floor=terrain.heightAt(at.x,at.z),heroFloor=terrain.heightAt(hero.x,hero.z);
+  const witch=makeWitch(at.x,at.z,Math.atan2(hero.x-at.x,hero.z-at.z),floor);
+  const camera=new ArcRotateCamera('game',Math.atan2(hero.z-at.z,hero.x-at.x),1.18,7,new Vector3(hero.x,heroFloor+1.4,hero.z),scene);
+  camera.minZ=.05;camera.maxZ=350;camera.fov=.65;camera.lowerRadiusLimit=.8;camera.upperRadiusLimit=7;camera.lowerBetaLimit=.25;camera.upperBetaLimit=1.78;
+  const world={camera,scene,terrain,cave:true,v03:{}};
+  const guard=new CaveCameraGuard(world);
+  let closeTalk=null;
+  const battle={encounters:[witch],combat:{invulnerable:0},residentPhase:2,combatCount:0,
+   activateResident(player,options){const saint={kind:'elena',phase:1,active:true,brain:{hp:1200,maxHp:1200,idle:'idle',durations:{Knock_Down:2}},actor:{position:{x:options.home.x,y:floor,z:options.home.z},rotation:{y:0}},animator:{transition(){},update(){}}};
+    for(const f of this.encounters)f.active=false;this.encounters.splice(0,this.encounters.length,saint);this.residentPhase=1;return Promise.resolve(true);},
+   hide(){for(const f of this.encounters)f.active=false;this.encounters.length=0;}};
+  const fight=createElenaFight({api:{battle,world,input:{setSuspended(){}}},doc:document,line:(id,i)=>id+':'+i,say(){},
+   playScene:()=>new Promise(resolve=>{closeTalk=resolve;}),introduced:()=>true,ground:(x,z)=>terrain.heightAt(x,z),reduced:()=>false,
+   makeVivian:({scene:s})=>{const root=new Vector3();return {root:{position:root,scaling:{setAll(){}},setEnabled(){},dispose(){}},place(x,y,z){root.set(x,y,z);},dispose(){},settled:Promise.resolve()};}});
+  world.v03={get cameraFocus(){return fight.cameraFocus;}};
+  const step=chapter1.QUESTS.find(q=>q.id==='M08').steps[0],player={position:{x:hero.x,y:heroFloor,z:hero.z},rotation:{y:0}};
+  const tick=async(n=1)=>{
+   for(let i=0;i<n;i++){
+    fight.update(DT,{mapId:'witch-cave',step,player});
+    for(const foe of [...battle.encounters]){if(foe.storyHold&&foe.active)foe.storyHold(DT);else foe.step?.(DT);}
+    const f=fight.cameraFocus;if(f)camera.target.copyFromFloats(f.x,f.y,f.z);
+    for(let k=0;k<4;k++)await Promise.resolve();
+   }
+  };
+  const a={x:0,z:-1};
+  const stagePt=(along,side,y)=>new Vector3(at.x+a.x*along-a.z*side,floor+y,at.z+a.z*along+a.x*side);
+  const subjects={
+   elenaHead:stagePt(0,-.55,.25),elenaMid:stagePt(0,0,.24),elenaHand:stagePt(.35,-.15,.82),
+   vivHead:stagePt(2.2,0,1.55),vivMid:stagePt(2.2,0,.95),shroud:stagePt(1.7,1.55,.26),
+  };
+  const project=(pt)=>{
+   const f=fight.cameraFocus;
+   guard.follow(new Vector3(f.x,f.y,f.z),DT,{exact:true});guard.beginFrame();
+   const view=camera.getViewMatrix(true),proj=camera.getProjectionMatrix(true),p=Vector3.TransformCoordinates(pt,view.multiply(proj));
+   const eye=camera.globalPosition.clone();
+   guard.endFrame();
+   assert.equal(caveCameraBlocked(terrain,eye.x,eye.y,eye.z,.1),false,`${label} eye in rock`);
+   return {x:(p.x*.5+.5)*100,y:(.5-p.y*.5)*100};
+  };
+  try{
+   await tick(1);witch.brain.hp=0;
+   for(let i=0;i<400&&fight.inspect().fall!=='elena-fall';i++)await tick(1);
+   assert.equal(fight.inspect().fall,'elena-fall');
+   const checks=[
+    ['elena-fall',0,'SWORD',['elenaHead','elenaMid']],
+    ['elena-fall',1,'SAINT',['elenaHead','elenaMid']],
+    ['elena-fall',2,'HAND',['elenaHead','elenaMid','elenaHand']],
+    ['elena-fall',3,'PLEA',['elenaHead','elenaMid','elenaHand']],
+   ];
+   const runPhase=async(phase,rows)=>{
+    for(const [,idx,shotName,keys] of rows){
+     fight.line(idx,{});await tick(2);
+     assert.equal(fight.inspect().endingShot,shotName);
+     for(const key of keys){
+      const s=project(subjects[key]);
+      t.diagnostic(`${label} ${shotName}.${key}: (${s.x.toFixed(1)}%, ${s.y.toFixed(1)}%)`);
+      assert.ok(s.x>=40&&s.x<=94,`${label} ${shotName}.${key} x=${s.x.toFixed(1)}% must stay right of 2D portrait and inside frame`);
+      assert.ok(s.y>=11&&s.y<=55,`${label} ${shotName}.${key} y=${s.y.toFixed(1)}% must stay below letterbox and above 58% dialogue box`);
+     }
+    }
+   };
+   await runPhase('elena-fall',checks);
+   closeTalk?.();closeTalk=null;
+   for(let i=0;i<200&&fight.inspect().fall!=='elena-vivian';i++)await tick(1);
+   assert.equal(fight.inspect().fall,'elena-vivian');
+   await runPhase('elena-vivian',[
+    ['elena-vivian',0,'REVEAL',['vivHead','vivMid']],
+    ['elena-vivian',1,'PAIR',['elenaHead','elenaMid','vivHead']],
+    ['elena-vivian',2,'VIVIAN',['vivHead','vivMid']],
+   ]);
+   closeTalk?.();closeTalk=null;
+   for(let i=0;i<200&&fight.inspect().fall!=='elena-shroud';i++)await tick(1);
+   assert.equal(fight.inspect().fall,'elena-shroud');
+   await runPhase('elena-shroud',[
+    ['elena-shroud',0,'CLOTH',['shroud']],
+    ['elena-shroud',1,'HESITATE',['elenaMid','vivHead','shroud']],
+    ['elena-shroud',2,'LOOK_BACK',['vivHead','vivMid']],
+   ]);
+  }finally{fight.dispose();guard.dispose();scene.dispose();engine.dispose();}
+ }
+});

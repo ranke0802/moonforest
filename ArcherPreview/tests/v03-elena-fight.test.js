@@ -300,3 +300,18 @@ test('a restart in place prepares the cut pieces again on the fight step, not wh
   fight.update(.1,frame);assert.equal(made,2,'once');
  }finally{fight.dispose();}
 });
+
+test('cave arrival prepares Elena rift & domain even during M12 first entry and disables unused fog on rift meshes',async()=>{
+ const story=readFileSync(new URL('../src/v03/story.js',import.meta.url),'utf8');
+ assert.match(story,/id===ELENA_FIGHT\.map&&!log\.isDone\(ELENA_FIGHT\.quest\)\?elenaFight\.prepare\(id\):null/,'M12 first cave arrival must precompile Elena rift and domain behind the loading cover');
+ const r=rig();caveFogFallback(r.scene);
+ try{
+  const ready=r.fight.prepare('witch-cave');assert.ok(ready);
+  await Promise.race([ready,new Promise(resolve=>setTimeout(resolve,200))]);
+  for(const name of ['v03-elena-rift','v03-elena-rift-shards','v03-elena-rift-ground','v03-elena-rift-pillar']){
+   const m=r.scene.getMeshByName(name);
+   assert.ok(m,name+' exists after prepare');
+   assert.equal(m.applyFog,false,name+' skips unused FOG define variant');
+  }
+ }finally{r.fight.dispose();r.scene.dispose();r.engine.dispose();}
+});

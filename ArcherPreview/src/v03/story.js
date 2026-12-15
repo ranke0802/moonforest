@@ -2238,8 +2238,10 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    const arts=[portraitFor('나')];
    for(const member of cast){const art=portraitFor(member.npc.name);if(art)arts.push(art);}
    const portraits=dialogue.warm?.(arts)??null;
-   // The cut pieces of Elena's fight (arms, rift) compile behind the loading picture in her cave.
-   const cut=log.quest?.()?.id===ELENA_FIGHT.quest&&!log.isDone(ELENA_FIGHT.quest)?elenaFight.prepare(id):null,castReady=castMap===id?castSettled:null;
+   // The cut pieces of Elena's fight (arms, rift, domain, Vivian, shroud) compile behind the loading
+   // picture on every cave arrival before M08 is done — including first entry while M12 ("reach witch-cave")
+   // is still active before the first play frame advances it to M08 (2026-12-16 iPhone 227 ms P2 stall fix).
+   const cut=id===ELENA_FIGHT.map&&!log.isDone(ELENA_FIGHT.quest)?elenaFight.prepare(id):null,castReady=castMap===id?castSettled:null;
    // The quest marks read this map's variant behind the same cover (2026-12-01: built in play, 48 ms).
    let marks=null;try{if(createMarkers&&api.world?.scene){markers??=createMarkers(api.world.scene);marks=markers.warm?.()??null;}}catch{/* built on first use instead */}
    const parts=[castReady,portraits,cut,marks].filter(Boolean);

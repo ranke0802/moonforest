@@ -199,3 +199,14 @@ test('per-map adaptive memory isolates emergency levels across travel and honors
  const shared=new AdaptivePerformance({now:()=>clock,level:ADAPTIVE_LEVELS.length-1,perMap:false});
  shared.enter('great-plains');assert.equal(shared.enter('village'),null);assert.equal(shared.level,ADAPTIVE_LEVELS.length-1);
 });
+
+test('thermal 30 fps target change does not trigger false no-gain Lv 6 -> Lv 4 shadow thrashing',()=>{
+ let clock=0;const guard=new AdaptivePerformance({now:()=>clock,level:ADAPTIVE_NORMAL_LAST});
+ const pattern=[24,42,26,40,27,39];let idx=0;
+ const step=(seconds,targetMs=1000/60,msFixed=null)=>{for(let t=0;t<seconds*1000;){const ms=msFixed??pattern[idx++%pattern.length];t+=ms;clock+=ms;guard.sample(ms,{targetMs,workMs:10});}};
+ step(11);assert.equal(guard.level,ADAPTIVE_NORMAL_LAST+1);
+ step(11);assert.equal(guard.level,ADAPTIVE_LEVELS.length-1);
+ // Thermal guard now shifts engine.maxFPS to 30 (targetMs=33.33): 32 ms VSync frames meet the new cap and must NOT fire no-gain!
+ step(8,1000/30,32);
+ assert.notEqual(guard.inspect().history.at(-1).reason,'no-gain','30 fps thermal cap must not falsely revert Lv 6 via no-gain');
+});

@@ -205,6 +205,7 @@ function caveGlow(world,asset,tint,height,offsetX=0){
 export function configureCaveAtmosphere(world){
   world.caveAtmosphere?.dispose();world.caveAtmosphere=null;
   world.sky.mesh.setEnabled(!world.cave);world.mountains.setEnabled(!world.cave);
+  if(world.touchDevice)world.mountains?.metadata?.setCaveSuspended?.(world.cave);
   world.lighting.followHeight=world.cave;
   if(!world.cave){world.scene.clearColor=new Color4(.61,.71,.77,1);return;}
   const v03=world.gameplayV03===true;

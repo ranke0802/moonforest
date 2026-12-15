@@ -148,20 +148,23 @@ void main() {
 }
 `;
 
-function loadWebpOrFallback(scene, url, name, fallbackRgba, { noMipmap = false } = {}) {
+function createFallbackTex(scene, name, fallbackRgba) {
+  const tex = new RawTexture(new Uint8Array(fallbackRgba), 1, 1, Constants.TEXTUREFORMAT_RGBA, scene, false, false, Texture.BILINEAR_SAMPLINGMODE, Constants.TEXTURETYPE_UNSIGNED_BYTE);
+  tex.name = name + '-fallback';
+  const internal = tex.getInternalTexture?.();
+  if (internal) internal.isReady = true;
+  tex.wrapU = Texture.WRAP_ADDRESSMODE;
+  tex.wrapV = Texture.CLAMP_ADDRESSMODE;
+  return tex;
+}
+
+function loadWebpOrFallback(scene, url, name, fallbackRgba, { noMipmap = false, deferred = false } = {}) {
   const eng = scene.getEngine?.();
   const isNull = eng?.constructor?.name === 'NullEngine' || !eng?._gl;
-  let tex;
-  if (isNull) {
-    tex = new RawTexture(new Uint8Array(fallbackRgba), 1, 1, Constants.TEXTUREFORMAT_RGBA, scene, false, false, Texture.BILINEAR_SAMPLINGMODE, Constants.TEXTURETYPE_UNSIGNED_BYTE);
-    tex.name = name + '-fallback';
-    const internal = tex.getInternalTexture?.();
-    if (internal) internal.isReady = true;
-  } else {
-    tex = new Texture(url, scene, noMipmap, true, Texture.BILINEAR_SAMPLINGMODE);
-    tex.name = name;
-    tex.anisotropicFilteringLevel = 1;
-  }
+  if (isNull || deferred) return createFallbackTex(scene, name, fallbackRgba);
+  const tex = new Texture(url, scene, noMipmap, true, Texture.BILINEAR_SAMPLINGMODE);
+  tex.name = name;
+  tex.anisotropicFilteringLevel = 1;
   tex.wrapU = Texture.WRAP_ADDRESSMODE;
   tex.wrapV = Texture.CLAMP_ADDRESSMODE;
   return tex;
@@ -232,7 +235,7 @@ export function buildMidgroundRingGeometry(mode = 'village') {
   return { positions, uvs, uvs2, indices };
 }
 
-function createPaintedHorizonBackdrop(scene, { touchDevice = false } = {}) {
+function createPaintedHorizonBackdrop(scene, { touchDevice = false, cave = false } = {}) {
   // Infinite-distance Alpine peak cylinder: horizon-mountains.webp is 2048x768 (2.67:1).
   // Use even repeatU=6 with height=31m so broad, calm alpine ranges wrap seamlessly under
   // yaw parallax damping while leaving generous open sky above roofs & treetops.
@@ -277,7 +280,8 @@ function createPaintedHorizonBackdrop(scene, { touchDevice = false } = {}) {
   material.setColor3('uSunGlow', new Color3(0.08, 0.06, 0.03));
   material.setVector2('uImageProc', new Vector2(1.0, 0.0));
 
-  const tex = loadWebpOrFallback(scene, HORIZON_MOUNTAINS_URL, 'horizon-mountains-webp', [92, 118, 138, 255], { noMipmap: touchDevice });
+  let suspended = !!(cave && touchDevice);
+  let tex = loadWebpOrFallback(scene, HORIZON_MOUNTAINS_URL, 'horizon-mountains-webp', [92, 118, 138, 255], { noMipmap: touchDevice, deferred: suspended });
   material.setTexture('uTex', tex);
 
   mesh.material = material;
@@ -319,7 +323,7 @@ function createPaintedHorizonBackdrop(scene, { touchDevice = false } = {}) {
   midMat.setColor3('uGroundBlend', new Color3(0.35, 0.42, 0.25));
   midMat.setVector2('uImageProc', new Vector2(1.0, 0.0));
 
-  const midTex = loadWebpOrFallback(scene, MIDGROUND_FOREST_URL, 'midground-forest-ring-webp', [86, 108, 62, 255], { noMipmap: touchDevice });
+  let midTex = loadWebpOrFallback(scene, MIDGROUND_FOREST_URL, 'midground-forest-ring-webp', [86, 108, 62, 255], { noMipmap: touchDevice, deferred: suspended });
   midMat.setTexture('uTex', midTex);
 
   midMesh.material = midMat;
@@ -342,19 +346,36 @@ function createPaintedHorizonBackdrop(scene, { touchDevice = false } = {}) {
     if (!midMesh.isDisposed?.()) midMesh.dispose(false, true);
   });
 
+  // On mobile/iOS inside indoor witch-cave, release the two uncompressed outdoor panorama
+  // textures (~10 MiB VRAM) and rebind them from HTTP cache when returning outdoors.
+  const setCaveSuspended = (want) => {
+    const next = !!want;
+    if (next === suspended || mesh.isDisposed?.() || midMesh.isDisposed?.() || scene.isDisposed) return;
+    suspended = next;
+    const oldTex = tex, oldMid = midTex;
+    tex = loadWebpOrFallback(scene, HORIZON_MOUNTAINS_URL, 'horizon-mountains-webp', [92, 118, 138, 255], { noMipmap: touchDevice, deferred: next });
+    midTex = loadWebpOrFallback(scene, MIDGROUND_FOREST_URL, 'midground-forest-ring-webp', [86, 108, 62, 255], { noMipmap: touchDevice, deferred: next });
+    material.setTexture('uTex', tex);
+    midMat.setTexture('uTex', midTex);
+    try { oldTex?.dispose?.(); } catch { /* ignore */ }
+    try { oldMid?.dispose?.(); } catch { /* ignore */ }
+  };
+
   mesh.metadata = {
     background: true,
     paintedPanorama: true,
     triangles: indices.length / 3,
     midgroundRing: midMesh,
     midgroundMaterial: midMat,
+    setCaveSuspended,
+    get caveSuspended() { return suspended; },
   };
   return mesh;
 }
 
 // Two closed, irregular ridgelines (0.2) or 360-degree hand-painted WebP Alpine panorama (0.3 natural).
-export function createMountainBackdrop(scene, {natural=false,touchDevice=false}={}) {
-  if (natural) return createPaintedHorizonBackdrop(scene, { touchDevice });
+export function createMountainBackdrop(scene, {natural=false,touchDevice=false,cave=false}={}) {
+  if (natural) return createPaintedHorizonBackdrop(scene, { touchDevice, cave });
   const positions = [], colors = [], indices = [];
   function triangle(a, b, c, palette, variation, far) {
     const ux = b[0]-a[0], uy = b[1]-a[1], uz = b[2]-a[2];

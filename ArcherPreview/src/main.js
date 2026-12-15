@@ -2177,9 +2177,10 @@ try {
       thermalSampleState.workMs=frameLoop.workMs??undefined;
       thermalSampleState.adaptiveLevel=adaptivePerformance.level;
       thermalSampleState.domainActive=!!world.elenaDomainActive;
+      thermalSampleState.displayCapSlots=adaptivePerformance.cap;
       if(thermalGuard.sample(frameLoop.intervalMs||dt*1000,thermalSampleState))applyAdaptivePerformance();
     }
-    if(adaptivePerformance.enabled&&world.gameplayV03)warmAdaptiveShadows(world,ready&&!loadingAsset&&!mapTransition?.busy&&frameLoop.running&&!document.hidden&&world.v03?.playing&&adaptivePerformance.settings.emergency&&adaptivePerformance.settings.shadows&&!boss.combatCount);
+    if(adaptivePerformance.enabled&&world.gameplayV03)warmAdaptiveShadows(world,ready&&!loadingAsset&&!mapTransition?.busy&&frameLoop.running&&!document.hidden&&world.v03?.playing&&adaptivePerformance.settings.emergency&&adaptivePerformance.settings.shadows&&!boss.combatCount&&(thermalGuard?.stage??0)<2);
     // 0.3: files of the map behind the nearest road, fetched on approach. Owned by this world
     // (v03/next-map-prefetch.js); travel cancels it beside its own downloads.
     if(world.gameplayV03)(world.nextMapPrefetch??=createNextMapPrefetch({world,base:new URL(`${import.meta.env.BASE_URL}assets/`,location.href)})).update(dt,actor?.position,!ready||loadingAsset||!!mapTransition?.busy||!frameLoop.running||!world.v03?.playing||!!world.resourceDownloadStats?.waitStage);

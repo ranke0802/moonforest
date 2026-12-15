@@ -87,7 +87,7 @@ export function createThermalGuard({
 } = {}) {
   let mode = readThermalMode(storage, touchDevice);
   let stage = 0; // 0 = cool, 1 = warm, 2 = hot (used when mode === 'auto')
-  let workSum = 0, workCount = 0, windowElapsed = 0;
+  let workSum = 0, workCount = 0, intervalCount = 0, windowElapsed = 0;
   let warmMs = 0, hotMs = 0, coolMs = 0;
   let lastAvgWorkMs = 0, lastPressure = null, changes = 0;
   const history = [];
@@ -106,7 +106,7 @@ export function createThermalGuard({
   }
 
   function resetWindow() {
-    workSum = 0; workCount = 0; windowElapsed = 0;
+    workSum = 0; workCount = 0; intervalCount = 0; windowElapsed = 0;
   }
 
   function setStage(next, reason, avgWorkMs) {
@@ -132,13 +132,14 @@ export function createThermalGuard({
   }
 
   // Feed per-frame timing & hardware hints. Zero allocations on hot path; evaluates every 2s window.
-  function sample(intervalMs, { active = true, workMs = null, adaptiveLevel = 0, cpuPressure = null, domainActive = false } = {}) {
+  function sample(intervalMs, { active = true, workMs = null, adaptiveLevel = 0, cpuPressure = null, domainActive = false, displayCapSlots = 1 } = {}) {
     if (!touchDevice || mode !== 'auto') return null;
     if (!active || !(intervalMs > 0) || intervalMs > 250 || domainActive) {
       resetWindow();
       return null;
     }
     windowElapsed += intervalMs;
+    intervalCount++;
     if (Number.isFinite(workMs) && workMs >= 0) {
       workSum += workMs;
       workCount++;
@@ -151,6 +152,7 @@ export function createThermalGuard({
     }
 
     const avgWork = workCount > 0 ? workSum / workCount : 0;
+    const avgInterval = intervalCount > 0 ? windowElapsed / intervalCount : 0;
     const dtMs = windowElapsed;
     lastAvgWorkMs = avgWork;
     resetWindow();
@@ -159,11 +161,15 @@ export function createThermalGuard({
     const pressureWarm = lastPressure === 'fair';
 
     if (stage === 0) {
-      const isWarm = avgWork >= 10.5 || (adaptiveLevel >= 2 && avgWork >= 8.5) || pressureWarm || pressureHot;
+      // Apple Silicon iPhone can be GPU-fill bound (~32 fps, interval >= 24.5 ms) at adaptive Lv 3+
+      // while CPU workMs stays ~6 ms: step proactively to Stage 1 warm (1.32 DPR, shadowRefresh 2,
+      // keeping 60 fps cap & 90% grass) before chassis heat builds up. Never fires under 30 Hz display cap.
+      const gpuBound = displayCapSlots === 1 && adaptiveLevel >= 3 && avgInterval >= 24.5;
+      const isWarm = avgWork >= 10.5 || (adaptiveLevel >= 2 && avgWork >= 8.5) || gpuBound || pressureWarm || pressureHot;
       if (isWarm) {
         warmMs += pressureHot ? dtMs * 2 : dtMs;
         if (warmMs >= WARM_HOLD_MS) {
-          setStage(1, pressureHot ? 'cpu-pressure' : adaptiveLevel >= 2 ? 'adaptive-level' : 'sustained-work', avgWork);
+          setStage(1, pressureHot ? 'cpu-pressure' : gpuBound ? 'gpu-bound' : adaptiveLevel >= 2 ? 'adaptive-level' : 'sustained-work', avgWork);
           return activeProfile();
         }
       } else {
