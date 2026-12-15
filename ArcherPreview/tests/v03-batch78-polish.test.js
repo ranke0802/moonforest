@@ -120,7 +120,9 @@ test('wagon crash impact, NPC turn smoothing, and Vivian 1:1 shroud/departure co
  const boot=readSrc('src/v03/boot.js'),story=readSrc('src/v03/story.js'),fight=readSrc('src/v03/elena-fight.js'),cast=readSrc('src/v03/cast-models.js');
  assert.match(boot,/surfaceImpact\(point,heavy,cracked,kind=[^,]+,allowScene=false\)/);
  assert.match(story,/surfaceImpact\?\.\(.*true\)/);
- assert.match(cast,/turnToward\(Math\.atan2\([^)]+\),dt\*2\.1\)/);
+ assert.match(cast,/const wantYaw=Math\.atan2\([^)]+\)/);
+ assert.match(cast,/turnToward\(wantYaw,dt\*1\.35\)/);
+ assert.match(cast,/turnToward\(wantYaw,dt\*2\.1\)/);
  assert.doesNotMatch(fight,/\.scaling\.setAll\(\.35\+/,'Joachim shroud no longer pops up as a 0.35 miniature');
  assert.doesNotMatch(fight,/\.scaling\.setAll\(Math\.max\(\.05,/,'departure no longer shrinks characters to 0.05');
 });

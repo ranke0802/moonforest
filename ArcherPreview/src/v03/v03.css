@@ -408,10 +408,10 @@ html[data-v03-vital] #player-hud>progress:not(#player-stamina):not(#player-exper
 /* Foes: a red as saturated and light as the player's green (#8df3b1 -> hue 0). */
 .v03-vital-foe .v03-vital-fill{background:#f38d8d;box-shadow:inset 0 -1px #b9545488}
 #player-hud .v03-vital-player{grid-column:1;grid-row:1;align-self:center;height:12px}
-html[data-v03-vital] #player-hud #player-stamina{height:2px!important;background:#2c2717!important;box-shadow:0 0 0 1px #0b080c}
+html[data-v03-vital] #player-hud #player-stamina{height:4px!important;border:0!important;background:#2c2717!important;box-shadow:0 0 0 1px #0b080c}
 html[data-v03-vital] #player-stamina::-webkit-progress-bar{background:#2c2717}
-html[data-v03-vital] #player-stamina::-webkit-progress-value{background:linear-gradient(90deg,#f6dc7a,#e9b843)!important;box-shadow:0 0 4px #f2c94c88}
-html[data-v03-vital] #player-stamina::-moz-progress-bar{background:#efc54f!important}
+html[data-v03-vital] #player-stamina::-webkit-progress-value{background:linear-gradient(90deg,#ffe680,#ebb838)!important;box-shadow:0 0 5px #f5ce5499}
+html[data-v03-vital] #player-stamina::-moz-progress-bar{background:#f2c744!important}
 html[data-v03-vital] #player-hud[data-low=true] .v03-vital{box-shadow:0 0 0 1px #d0604a,inset 0 1px 3px #000c;animation:v03-low 1.2s ease-in-out infinite}
 @keyframes v03-low{50%{box-shadow:0 0 0 1px #ff8a6a,0 0 10px #d0604a88,inset 0 1px 3px #000c}}
 /* Monster bars */
@@ -433,10 +433,10 @@ html[data-v03-vital] #player-hud .v03-vital-player{height:13px;border-radius:1px
 /* The player's bar is the green of the +5 healing number (.damage-number.heal, #8df3b1). */
 html[data-v03-vital] #player-hud .v03-vital-fill{background:#8df3b1;box-shadow:inset 0 -2px #4fb97f99,inset 0 1px #dcffe966}
 html[data-v03-vital] #app #player-hud #player-health{font-size:clamp(12px,calc(1.5vmin / var(--v03-ui,1)),13px);letter-spacing:.04em;color:#f1e6c6;font-variant-numeric:tabular-nums;text-shadow:0 1px 2px #000,0 0 6px #000a}
-html[data-v03-vital] #app #player-hud #player-stamina{grid-column:1;grid-row:1;align-self:center;transform:translateY(7px);width:calc(100% - 2px)!important;justify-self:center;height:2px!important;margin:0!important;border-radius:0 2px 2px 0;background:#231f12!important;box-shadow:0 0 0 1px #0b080c,0 1px 3px #0008}
-html[data-v03-vital] #app #gold-balance{top:calc(env(safe-area-inset-top) + var(--hud-v1-top,20px) + 31px);left:calc(env(safe-area-inset-left) + var(--hud-v1-edge,18px) + 15px);font-size:clamp(12px,calc(1.5vmin / var(--v03-ui,1)),13px);letter-spacing:.05em;color:#e6c97e;text-shadow:0 1px 2px #000}
-html[data-v03-vital] .v03-quest{top:calc(env(safe-area-inset-top) + var(--v03-quest-top,88px))}
-html[data-v03-vital],html[data-v03-vital] #app{--v03-quest-top:calc(clamp(20px,calc(4vh / var(--v03-ui,1)),44px) + 66px)}
+html[data-v03-vital] #app #player-hud #player-stamina{grid-column:1;grid-row:2;align-self:center;transform:none;width:100%!important;justify-self:stretch;height:4px!important;margin:1px 0 0!important;border:0!important;border-radius:1px;background:#231f12!important;box-shadow:0 0 0 1px #0b080c,0 1px 3px #0008}
+html[data-v03-vital] #app #gold-balance{top:calc(env(safe-area-inset-top) + var(--hud-v1-top,20px) + 38px);left:calc(env(safe-area-inset-left) + var(--hud-v1-edge,18px) + 15px);font-size:clamp(12px,calc(1.5vmin / var(--v03-ui,1)),13px);letter-spacing:.05em;color:#e6c97e;text-shadow:0 1px 2px #000}
+html[data-v03-vital] .v03-quest{top:calc(env(safe-area-inset-top) + var(--v03-quest-top,95px))}
+html[data-v03-vital],html[data-v03-vital] #app{--v03-quest-top:calc(clamp(20px,calc(4vh / var(--v03-ui,1)),44px) + 73px)}
 
 /* ----- Panels on short landscape screens (phones): the records stay one
    above another as on PC, compact so the list fits without scrolling, and a
@@ -991,7 +991,7 @@ html:not([data-v03-combat]) .v03-quest:not([hidden]){animation:v03-quest-open .3
 html[data-mf-motion="reduce"] .v03-quest{animation:none!important}
 /* Stamina: its own line clear of the health bar's gold frame, a little thicker on
    touch, ember when nearly spent (player-health-bar.js data-tired, written on change). */
-html[data-v03-vital] #app #player-hud #player-experience{appearance:none;grid-column:1;grid-row:2;justify-self:stretch;box-sizing:border-box;width:100%;min-width:0;height:5px;margin:2px 0 0;padding:0;border:1px solid #201a24;border-radius:2px;overflow:hidden;background:#30283b;color:#b597da}
+html[data-v03-vital] #app #player-hud #player-experience{appearance:none;grid-column:1;grid-row:3;justify-self:stretch;box-sizing:border-box;width:100%;min-width:0;height:5px;margin:1px 0 0;padding:0;border:1px solid #201a24;border-radius:2px;overflow:hidden;background:#30283b;color:#b597da}
 html[data-v03-vital] #player-experience::-webkit-progress-bar{background:#30283b}
 html[data-v03-vital] #player-experience::-webkit-progress-value{background:#b597da}
 html[data-v03-vital] #player-experience::-moz-progress-bar{background:#b597da}

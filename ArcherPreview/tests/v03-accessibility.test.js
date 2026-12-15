@@ -162,7 +162,7 @@ test('reduced motion: Starfall windup keeps its slow motion but no zoom and no f
 test('reduced motion: the wagon jolt, the slow push-in and the focus lines are gated in story.js; CSS covers the flashes',()=>{
  const story=read('src/v03/story.js');
  assert.match(story,/const jolt=scene\.shake>0&&!reducedMotion\(\)\?/);
- assert.match(story,/hud\.setFocus\(target===1&&!calm&&/);
+ assert.match(story,/hud\.setFocus\((?:legacyTarget|target)===1&&!calm&&/);
  assert.match(story,/camera\.fov=calm\?zoom\.base:/);
  const css=read('src/v03/accessibility.css');
  for(const rule of ['.v03-opening.is-flash .v03-opening-flash{opacity:.3}','.v03-opening .v03-opening-flash{transition:opacity 1.2s ease!important}','.v03-opening-focus{display:none!important}','.v03-wake-veil{animation:mf-soft-fade','.v03-focus{display:none}','.v03-veil-dot{animation:none','transition-duration:.01s!important'])assert.ok(css.includes(rule),rule);

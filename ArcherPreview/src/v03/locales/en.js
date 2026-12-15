@@ -315,7 +315,7 @@ export default {
    move:{text:'Move',keys:'W A S D',touch:'Left stick'},
    camera:{text:'Turn the camera',keys:'Right-drag',touch:'Drag the screen'},
    dodge:{text:'Dodge the charge',keys:'Shift',touch:'Boot button'},
-   guard:{text:'Block the bite',keys:'Hold F',touch:'Hold the shield button'},
+   guard:{text:'Block the bite',keys:'Hold F · Tap on glint to parry',touch:'Hold shield · Tap on glint to parry'},
    attack:{text:'Combo attack',keys:'J · left click ×2',touch:'Sword button ×2'},
    push:{text:'Shield shove',keys:'Tap F',touch:'Tap the shield button'},
    heavy:{text:'Heavy attack',keys:'Hold J · left click',touch:'Hold the sword button'},

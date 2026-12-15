@@ -17,32 +17,44 @@ import {reducedMotion,vibrate as buzz} from './accessibility.js';
 //   a heavy attack that fells a foe says so and earns FINISH_XP of its kill experience more.
 // Nothing here allocates per frame. Idle (no hit, no kick, no counter, no fight) update() returns at once.
 export const FREEZE_SCALE=.06;
-export const HIT_STOP=Object.freeze({light:.045,heavy:.088,counter:.072,justGuard:.095,kill:.12,heavyKill:.175,signatureKill:.16,chain:.06,wave:.065,waveKill:.095});
-// rollHeavy / rollKill: view roll in radians at the peak of the kick (about 0.8 and 1.2 degrees).
-export const KICK=Object.freeze({light:.048,wave:.075,heavy:.095,kill:.115,signatureKill:.125,chain:.06,justGuard:.092,playerHit:.068,block:.038,seconds:.17,rollHeavy:.014,rollKill:.021,rollJustGuard:.016,rollPlayerHit:.012});
+export const HIT_STOP=Object.freeze({light:.042,lightFinish:.075,heavy:.115,parryRiposte:.130,counter:.085,justGuard:.125,kill:.140,heavyKill:.195,signatureKill:.200,chain:.065,wave:.065,waveKill:.110});
+// rollHeavy / rollKill: view roll in radians at the peak of the kick (single directional punch + 1 damped return).
+export const KICK=Object.freeze({light:.072,lightFinish:.130,wave:.105,heavy:.195,kill:.215,signatureKill:.255,chain:.090,justGuard:.205,playerHit:.145,block:.075,seconds:.20,rollHeavy:.022,rollKill:.032,rollJustGuard:.026,rollPlayerHit:.020});
 // Lightweight 0-cost slow-motion tails (decoupled from legacy focus-lines slow-fx setting).
 export const SLOW_TAIL=Object.freeze({
- justGuard:Object.freeze({scale:.28,seconds:.22}),
- parryRiposte:Object.freeze({scale:.40,seconds:.16}),
- evade:Object.freeze({scale:.45,seconds:.16}),
- kill:Object.freeze({scale:.26,seconds:.24}),
- signatureKill:Object.freeze({scale:.20,seconds:.35}),
+ justGuard:Object.freeze({scale:.24,seconds:.24}),
+ parryRiposte:Object.freeze({scale:.30,seconds:.22}),
+ evade:Object.freeze({scale:.38,seconds:.20}),
+ kill:Object.freeze({scale:.22,seconds:.32}),
+ signatureKill:Object.freeze({scale:.16,seconds:.58}),
+});
+// Approved audio.json cue mapping until Phase 1 HTML comparison review approves replacements.
+export const SIGNATURE_SFX=Object.freeze({
+ glintParry:'charge_ready',
+ emberParry:'parry',
+ emberParryAccent:'charge_ready',
+ riposteCut:null,
+ signatureKill:'critical',
+ signatureKillSub:'land',
+ wolfSnarl:'boss_warning',
 });
 // Micro FOV punches applied through story.js's single FOV owner (with pinScreenArea LOD guard).
 export const FOV_PUNCH=Object.freeze({
- heavy:Object.freeze({drop:.04,hold:.04,fade:.14}),
- parryRiposte:Object.freeze({drop:.045,hold:.05,fade:.15}),
- justGuard:Object.freeze({drop:.055,hold:.07,fade:.17}),
- kill:Object.freeze({drop:.06,hold:.07,fade:.21}),
- signatureKill:Object.freeze({drop:.07,hold:.10,fade:.25}),
+ lightFinish:Object.freeze({drop:.030,hold:.03,fade:.13}),
+ heavy:Object.freeze({drop:.065,hold:.06,fade:.18}),
+ parryRiposte:Object.freeze({drop:.075,hold:.07,fade:.20}),
+ justGuard:Object.freeze({drop:.085,hold:.09,fade:.22}),
+ kill:Object.freeze({drop:.085,hold:.09,fade:.26}),
+ signatureKill:Object.freeze({drop:.115,hold:.15,fade:.38}),
 });
-// Zero-allocation frozen presets for remaster-theme.js UBO tone pulses.
+// Screen-wide background tone dimming disabled (2026-12-15 user feedback: screen flicker causes eye strain).
+// Preserved as neutral zero-op presets so combat-feel API stays stable without flashing screen luminance.
 export const TONE_PULSE=Object.freeze({
- heavy:Object.freeze({dim:.14,cool:.08,sat:.92,hold:.04,fade:.14}),
- parryRiposte:Object.freeze({dim:.18,cool:.12,sat:.90,hold:.05,fade:.16}),
- justGuard:Object.freeze({dim:.28,cool:.24,sat:.85,hold:.08,fade:.20}),
- kill:Object.freeze({dim:.22,cool:.16,sat:.82,hold:.06,fade:.22}),
- signatureKill:Object.freeze({dim:.32,cool:.26,sat:.72,hold:.12,fade:.30}),
+ heavy:Object.freeze({dim:0,cool:0,sat:1,hold:0,fade:0}),
+ parryRiposte:Object.freeze({dim:0,cool:0,sat:1,hold:0,fade:0}),
+ justGuard:Object.freeze({dim:0,cool:0,sat:1,hold:0,fade:0}),
+ kill:Object.freeze({dim:0,cool:0,sat:1,hold:0,fade:0}),
+ signatureKill:Object.freeze({dim:0,cool:0,sat:1,hold:0,fade:0}),
 });
 export const COUNTER=Object.freeze({seconds:2,hits:3,bonus:14,range:4.5});
 // Ember Parry riposte window: a just guard opens one guaranteed-critical strike with extra power.
@@ -57,7 +69,7 @@ const clamp=(n,lo,hi)=>n<lo?lo:n>hi?hi:n;
 const OWN_WARNING=/Skill|Flying|Spin/;
 
 export function createCombatFeel({camera=()=>null,controller=()=>null,battle=()=>null,player=()=>null,
- onTip=()=>{},onFlash=()=>{},onImpact=()=>{},onTonePulse=()=>{},sound=()=>{},text=key=>key,lessonsOpen=()=>true,reduced=reducedMotion,vibrate=buzz}={}){
+ onTip=()=>{},onFlash=()=>{},onImpact=()=>{},onTonePulse=()=>{},sound=()=>{},text=key=>key,lessonsOpen=()=>true,isSignatureFoe=()=>false,reduced=reducedMotion,vibrate=buzz}={}){
  let clock=0,stop=0,kickAge=-1,kickAmp=0,kickX=0,kickY=0,appliedX=0,appliedY=0,kickCamera=null;
  let kickRoll=0,appliedRoll=0,rollTurn=1,rollCamera=null,rollObserver=null;
  // Action-beat slow tail: waits while hit stop holds, then eases back to 1x.
@@ -76,8 +88,31 @@ export function createCombatFeel({camera=()=>null,controller=()=>null,battle=()=
  const stats={hits:0,heavy:0,kills:0,heavyKills:0,counters:0,counterHits:0,justGuards:0,parryRipostes:0,playerHits:0,blocks:0,stops:0,waves:0,signatureKills:0,encounterBeats:0};
  // The warning cue's options: audio.play reads them during the call; the foe's position is let go after it.
  const warning={position:null,volume:.4};
+ const killAudioOpt={position:null,volume:.85};
+ const killSubAudioOpt={position:null,volume:.55,rate:.65};
+ const riposteAudioOpt={position:null,volume:.75};
  const dirScratch={x:0,y:0};
  function warn(position){warning.position=position;try{sound('boss_warning',warning);}finally{warning.position=null;}}
+ function playSignatureKillAudio(position,skipCrit=false){
+  if(!skipCrit&&SIGNATURE_SFX.signatureKill){
+   killAudioOpt.position=position;
+   try{sound(SIGNATURE_SFX.signatureKill,killAudioOpt);}finally{killAudioOpt.position=null;}
+  }
+  if(SIGNATURE_SFX.signatureKillSub){
+   killSubAudioOpt.position=position;
+   try{sound(SIGNATURE_SFX.signatureKillSub,killSubAudioOpt);}finally{killSubAudioOpt.position=null;}
+  }
+ }
+ function runSignatureKill(foe,{slowSeconds=SLOW_TAIL.signatureKill.seconds,focusSeconds=.65,playAudio=false,skipCrit=false}={}){
+  stats.signatureKills++;
+  freeze(HIT_STOP.signatureKill);
+  if(slowSeconds>0){slowScale=SLOW_TAIL.signatureKill.scale;slowDur=slowSeconds;slowElapsed=0;}
+  kickFrom(foe,true,KICK.signatureKill,0,-1,KICK.rollKill);
+  startFov(FOV_PUNCH.signatureKill);startTone(TONE_PULSE.signatureKill);
+  if(focusSeconds>0)startFocus(foe,focusSeconds,.44);
+  vibrate(34);
+  if(playAudio)playSignatureKillAudio(foe?.actor?.position??null,skipCrit);
+ }
  function freeze(seconds){if(seconds>stop)stop=seconds;stats.stops++;}
  function startSlow(spec){
   if(!spec||!(spec.seconds>0)||!(spec.scale>0&&spec.scale<1))return;
@@ -89,10 +124,11 @@ export function createCombatFeel({camera=()=>null,controller=()=>null,battle=()=
   const total=(spec.hold??0)+(spec.fade??.16);
   if(!(total>0))return;
   if(fovElapsed>=0&&fovDrop>spec.drop&&fovElapsed<(fovHold+fovFade)*.5)return;
-  fovDrop=clamp(spec.drop,0,.09);fovHold=Math.max(0,spec.hold??0);fovFade=Math.max(.04,spec.fade??.16);fovElapsed=0;fovCur=1-fovDrop;
+  fovDrop=clamp(spec.drop,0,.14);fovHold=Math.max(0,spec.hold??0);fovFade=Math.max(.04,spec.fade??.16);fovElapsed=0;fovCur=1-fovDrop;
  }
  function startTone(spec){
   if(!spec)return;
+  if(!(spec.dim>0)&&!(spec.cool>0)&&(spec.sat===undefined||spec.sat===1))return;
   try{onTonePulse(spec);}catch{/* tone pulse is optional */}
  }
  function startFocus(foe,seconds=.45,maxWeight=.36){
@@ -180,12 +216,12 @@ export function createCombatFeel({camera=()=>null,controller=()=>null,battle=()=
  }
  function tremorAmpFor(foe,strong){
   const radius=Number.isFinite(foe?.radius)&&foe.radius>0?foe.radius:.6;
-  const scale=clamp(radius/.72,.75,1.65);
-  return strong?clamp(.060*scale,.052,.085):clamp(.038*scale,.032,.055);
+  const scale=clamp(radius/.72,.78,1.75);
+  return strong?clamp(.095*scale,.080,.135):clamp(.062*scale,.052,.088);
  }
  function startTremor(foe,strong=false,durOverride=0){
   if(reduced()||!foe?.carrier?.position)return;
-  const amp=tremorAmpFor(foe,strong),dur=durOverride>0?durOverride:(strong?.13:.095);
+  const amp=tremorAmpFor(foe,strong),dur=durOverride>0?durOverride:(strong?.17:.12);
   if(!(amp>0)||!(dur>0))return;
   afterRender();
   tremorFoe=foe;tremorAge=0;tremorDur=dur;tremorAmp=amp;
@@ -230,7 +266,8 @@ export function createCombatFeel({camera=()=>null,controller=()=>null,battle=()=
    const foe=list[i],brain=foe?.brain;if(!foe.active||!brain||!(brain.hp>0))continue;
    if(brain.telegraphSerial&&foe.v03FeelTelegraph!==brain.telegraphSerial){
     foe.v03FeelTelegraph=brain.telegraphSerial;
-    if(!OWN_WARNING.test(brain.state))warn(foe.actor?.position);
+    const cueOwns=foe.storyHold||!!(foe.tellState?.windup&&foe.tellState.serial===brain.serial);
+    if(!cueOwns&&!OWN_WARNING.test(brain.state))warn(foe.actor?.position);
    }
    const struck=brain.mode==='attack'&&brain.impacted===true;
    const mark=struck?brain.serial:-1;
@@ -269,22 +306,36 @@ export function createCombatFeel({camera=()=>null,controller=()=>null,battle=()=
    else if(!isShieldPush&&++light>=LIGHT_STREAK&&!streakSent&&lessonsOpen()){streakSent=true;onTip('light-streak');}
    // Heavy bursts and Starfall land several contacts in one action: stop once per action.
    const id=action?.id??null,first=id===null||id!==stopAction;stopAction=id;
-   startTremor(foe,heavy||parryRiposte||killed);
+   // Distinguish the 2nd combo's follow-cut finisher (clip time >= 1.05s) from lighter opener hits.
+   const lightFinish=!heavy&&!isShieldPush&&state==='attack'&&Number.isFinite(action?.time)&&action.time>=1.05;
+   startTremor(foe,heavy||parryRiposte||killed||lightFinish);
    if(killed){
     stats.kills++;
-    // Starfall keeps its own timing: no stop for the foes it fells.
-    if(!skill){freeze(heavy?HIT_STOP.heavyKill:HIT_STOP.kill);startSlow(SLOW_TAIL.kill);}
-    kickFrom(foe,true,KICK.kill,0,-1,KICK.rollKill);startFov(FOV_PUNCH.kill);startTone(TONE_PULSE.kill);vibrate(heavy?40:24);
-    onImpact(skill?'starfall':'kill',foe);
+    const signature=!skill&&foe.risesAgain!==true&&isSignatureFoe(foe)===true;
+    if(signature){
+     runSignatureKill(foe,{playAudio:true,skipCrit:parryRiposte});
+    }else{
+     // Starfall keeps its own timing: no stop for the foes it fells.
+     if(!skill){freeze(heavy?HIT_STOP.heavyKill:HIT_STOP.kill);startSlow(SLOW_TAIL.kill);}
+     kickFrom(foe,true,KICK.kill,0,-1,KICK.rollKill);startFov(FOV_PUNCH.kill);startTone(TONE_PULSE.kill);vibrate(heavy?40:24);
+    }
+    onImpact(skill?'starfall':signature?'signatureKill':'kill',foe);
     // A foe that rises again (Elena's first phase) is not finished: no finish line or bonus (Astra 0020).
     if(heavy&&!skill&&foe.risesAgain!==true){stats.heavyKills++;finishKind=foe.summonKind??foe.kind??null;finishAt=clock;onFlash(text('combat.heavyFinish'));}
     return;
    }
    if(skill){if(first)kickFrom(foe,true,KICK.heavy,0,-1,KICK.rollHeavy);onImpact('starfall',foe);return;}
-   if(parryRiposte){freeze(HIT_STOP.heavy);startSlow(SLOW_TAIL.parryRiposte);kickFrom(foe,true,KICK.heavy,0,-1,KICK.rollHeavy);startFov(FOV_PUNCH.parryRiposte);startTone(TONE_PULSE.parryRiposte);vibrate(24);onImpact('counter',foe);return;}
+   if(parryRiposte){
+    freeze(HIT_STOP.parryRiposte);startSlow(SLOW_TAIL.parryRiposte);kickFrom(foe,true,KICK.heavy,0,-1,KICK.rollHeavy);startFov(FOV_PUNCH.parryRiposte);startTone(TONE_PULSE.parryRiposte);vibrate(24);
+    if(SIGNATURE_SFX.riposteCut){riposteAudioOpt.position=foe?.actor?.position??null;try{sound(SIGNATURE_SFX.riposteCut,riposteAudioOpt);}finally{riposteAudioOpt.position=null;}}
+    onImpact('counter',foe);return;
+   }
    if(heavy){if(first){freeze(HIT_STOP.heavy);kickFrom(foe,true,KICK.heavy,0,-1,KICK.rollHeavy);startFov(FOV_PUNCH.heavy);startTone(TONE_PULSE.heavy);vibrate(18);}onImpact(first?'heavy':'echo',foe);return;}
-   freeze(counter?HIT_STOP.counter:HIT_STOP.light);kickFrom(foe,true,counter?KICK.heavy:KICK.light,(stats.hits&1)?1:-1,.35);
-   onImpact(counter?'counter':'light',foe);
+   const lightStop=counter?HIT_STOP.counter:lightFinish?HIT_STOP.lightFinish:HIT_STOP.light;
+   const lightKick=counter?KICK.heavy:lightFinish?KICK.lightFinish:KICK.light;
+   freeze(lightStop);kickFrom(foe,true,lightKick,(stats.hits&1)?1:-1,lightFinish?-.55:.35,lightFinish?KICK.rollHeavy*.55:0);
+   if(lightFinish)startFov(FOV_PUNCH.lightFinish);
+   onImpact(counter?'counter':lightFinish?'heavy':'light',foe);
   },
   // Ember Parry: called on a just guard to freeze briefly, slow-tail, punch FOV/tone, kick camera, shake attacker and open riposte.
   justGuard(foe){
@@ -297,18 +348,12 @@ export function createCombatFeel({camera=()=>null,controller=()=>null,battle=()=
    startTremor(foe,true);
   },
   // Shared signature finish beat (tutorial first wolf & upcoming 2/3/4 boss kills).
-  signatureKill(foe,{slowSeconds=SLOW_TAIL.signatureKill.seconds,focusSeconds=.45}={}){
+  signatureKill(foe,options={}){
    if(disposed)return;
-   stats.signatureKills++;
-   freeze(HIT_STOP.signatureKill);
-   if(slowSeconds>0){slowScale=SLOW_TAIL.signatureKill.scale;slowDur=slowSeconds;slowElapsed=0;}
-   kickFrom(foe,true,KICK.signatureKill,0,-1,KICK.rollKill);
-   startFov(FOV_PUNCH.signatureKill);startTone(TONE_PULSE.signatureKill);
-   if(focusSeconds>0)startFocus(foe,focusSeconds,.36);
-   vibrate(34);
+   runSignatureKill(foe,options);
   },
   // Shared lightweight beat for encounter intros / phase turns without stealing player control.
-  encounterBeat({dim=.16,cool=.18,sat=.90,hold=.10,fade=.32,fovPunch=0,fovSeconds=.35}={}){
+  encounterBeat({dim=0,cool=0,sat=1,hold=0,fade=0,fovPunch=0,fovSeconds=.35}={}){
    if(disposed)return;
    stats.encounterBeats++;
    startTone({dim,cool,sat,hold,fade});
@@ -326,10 +371,15 @@ export function createCombatFeel({camera=()=>null,controller=()=>null,battle=()=
    if(parryRiposte){parryCounterHits++;stats.parryRipostes++;onFlash(text('combat.counter'));}
    startTremor(foe,parryRiposte);
    if(!(foe.brain.hp>0)){
-    stats.kills++;freeze(HIT_STOP.waveKill);startSlow(SLOW_TAIL.kill);kickFrom(foe,true,KICK.heavy,(stats.hits&1)?1:-1,.35);startFov(FOV_PUNCH.kill);startTone(TONE_PULSE.kill);vibrate(16);
+    stats.kills++;
+    if(foe.risesAgain!==true&&isSignatureFoe(foe)===true){
+     runSignatureKill(foe,{playAudio:true,skipCrit:parryRiposte});
+    }else{
+     freeze(HIT_STOP.waveKill);startSlow(SLOW_TAIL.kill);kickFrom(foe,true,KICK.heavy,(stats.hits&1)?1:-1,.35);startFov(FOV_PUNCH.kill);startTone(TONE_PULSE.kill);vibrate(16);
+    }
     onImpact('waveKill',foe);return;
    }
-   if(first){freeze(parryRiposte?HIT_STOP.heavy:HIT_STOP.wave);if(parryRiposte)startSlow(SLOW_TAIL.parryRiposte);kickFrom(foe,true,parryRiposte?KICK.heavy:KICK.wave,(stats.waves&1)?.75:-.75,-.6);if(parryRiposte){startFov(FOV_PUNCH.parryRiposte);startTone(TONE_PULSE.parryRiposte);}vibrate(parryRiposte?22:16);}
+   if(first){freeze(parryRiposte?HIT_STOP.parryRiposte:HIT_STOP.wave);if(parryRiposte)startSlow(SLOW_TAIL.parryRiposte);kickFrom(foe,true,parryRiposte?KICK.heavy:KICK.wave,(stats.waves&1)?.75:-.75,-.6);if(parryRiposte){startFov(FOV_PUNCH.parryRiposte);startTone(TONE_PULSE.parryRiposte);}vibrate(parryRiposte?22:16);}
    onImpact(parryRiposte?'counter':'wave',foe);
   },
   update(dt){
@@ -349,8 +399,8 @@ export function createCombatFeel({camera=()=>null,controller=()=>null,battle=()=
     const total=fovHold+fovFade;
     if(reduced()||fovElapsed>=total){fovElapsed=-1;fovDrop=0;fovCur=1;}
     else if(fovElapsed<=fovHold){
-     const inT=fovHold>1e-4?Math.min(1,fovElapsed/(fovHold*.45+1e-4)):1;
-     fovCur=1-fovDrop*inT;
+     // Hold clean peak punch throughout fovHold (no frame-1 dip back toward 1).
+     fovCur=1-fovDrop;
     }else{
      const u=(fovElapsed-fovHold)/fovFade,inv=1-u;
      fovCur=1-fovDrop*inv*inv;
@@ -372,6 +422,8 @@ export function createCombatFeel({camera=()=>null,controller=()=>null,battle=()=
    if(kickAge>=0||appliedX||appliedY||appliedRoll)applyKick(dt);
   },
   beforeRender,afterRender,
+  // Remaining hit-stop seconds (read by main.js in 0.3 to avoid stacking controller.pauseOnImpact).
+  get hitStopRemaining(){return stop;},
   // Multiplied into the 0.3 time scale: 1 unless a hit stop or action-beat slow tail holds.
   get timeScale(){
    if(stop>0)return FREEZE_SCALE;

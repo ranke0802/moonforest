@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {parseHTML} from 'linkedom';
 import {Color3,FreeCamera,MeshBuilder,NullEngine,PBRMaterial,Scene,StandardMaterial,TransformNode,Vector3} from '@babylonjs/core';
-import {createV03Remaster,formatClock,mountRemasterSettings,resolveRemasterPreset,rollV03Weather,sampleDayPalette,V03_CLOCK_KEY,V03_DAY_SECONDS,V03_REMASTER_KEY} from '../src/v03/remaster-theme.js';
+import {createV03Remaster,formatClock,mountRemasterSettings,resolveRemasterPreset,rollV03Weather,sampleDayPalette,sunDirectionForHour,V03_CLOCK_KEY,V03_DAY_SECONDS,V03_REMASTER_KEY} from '../src/v03/remaster-theme.js';
 import {createV03NatureMeadow} from '../src/v03/nature-meadow.js';
 import {createV03NatureWeather} from '../src/v03/nature-weather.js';
 import {applyVillageToon,VillageGroundShade} from '../src/village-toon.js';
@@ -371,7 +371,7 @@ test('0.3 hotfix guards: mountain material unfreezes at most once (no 0.25s scen
   assert.ok(mInfo.grassCount>0,'meadow keeps active grass instances while moving');
 });
 
-test('0.3 far backdrop (mountains + sky) damps camera orbit yaw so distant horizon moves slower than nearby trees while keeping 0.2 untouched', async tCtx => {
+test('0.3 far backdrop (mountains + sky) stays 3D world-locked during yaw orbit, tracks camera walking via infiniteDistance, and adds 0-DC sun/moon crepuscular rays while keeping 0.2 untouched', async tCtx => {
   const {ArcRotateCamera} = await import('@babylonjs/core');
   const {createMountainBackdrop, FAR_BACKDROP_YAW_DAMP} = await import('../src/mountain-backdrop.js');
   const {MovingSky} = await import('../src/sky.js');
@@ -383,37 +383,19 @@ test('0.3 far backdrop (mountains + sky) damps camera orbit yaw so distant horiz
   const mt = createMountainBackdrop(scene, {natural: true, touchDevice: true});
   const sky = new MovingSky(scene);
 
-  // Verify shader uniforms exist and repeatU is an even 6 for seamless 360-degree damping
+  // Far horizon yaw damping must be 0 so distant peaks/moon stay 100% locked in 3D world space when turning left/right
+  assert.equal(FAR_BACKDROP_YAW_DAMP, 0, 'distant mountain & sky stay 3D world-locked without horizontal yaw sliding');
+
+  // Verify shader uniforms exist and repeatU is an even 6
   const uvs = mt.getVerticesData('uv');
   const maxU = Math.max(...uvs.filter((_, i) => i % 2 === 0));
   assert.equal(Math.round(maxU), 6, 'distant mountain panorama uses calm even repeatU=6');
-  assert.match(mt.material._shaderPath.vertexSource, /uYawOffset/, 'mountain VS supports damped yaw rotation');
-  assert.match(sky.material._shaderPath.vertexSource, /uYawOffset/, 'sky VS supports synced damped yaw rotation');
+  assert.match(sky.material._shaderPath.fragmentSource, /uniform vec3 sunDirection/, 'sky FS binds sunDirection for daytime atmospheric glow');
+  assert.doesNotMatch(sky.material._shaderPath.fragmentSource, /sin\(ang \* 8\.0/, 'moon/sky stays serene with zero radial pinwheel starburst spikes');
 
-  // Verify exact RHS projection math: damped distant peak moves strictly slower than a 15m foreground tree in the SAME direction
-  cam.getViewMatrix(true);
-  const fwd = cam.target.subtract(cam.globalPosition).normalize();
-  const localFar = fwd.scale(140);
-  const treeWorld = cam.target.add(fwd.scale(15));
-  const projWorld = p => {
-    cam.getViewMatrix(true);
-    return Vector3.TransformCoordinates(p, cam.getViewMatrix().multiply(cam.getProjectionMatrix(true))).x;
-  };
-  const projFar = yawOff => {
-    const c = Math.cos(yawOff), s = Math.sin(yawOff);
-    const rx = localFar.x * c - localFar.z * s, rz = localFar.x * s + localFar.z * c;
-    return projWorld(new Vector3(cam.globalPosition.x + rx, cam.globalPosition.y + localFar.y, cam.globalPosition.z + rz));
-  };
-  const treeX0 = projWorld(treeWorld), farX0 = projFar(0);
-  const dAlpha = 0.1;
-  cam.alpha = 1.0 + dAlpha;
-  const treeShift = projWorld(treeWorld) - treeX0;
-  const undampedShift = projFar(0) - farX0;
-  const dampedShift = projFar(dAlpha * FAR_BACKDROP_YAW_DAMP) - farX0;
-  assert.equal(Math.sign(dampedShift), Math.sign(treeShift), 'damped mountain moves in the exact same screen direction as 3D scenery');
-  assert.ok(Math.abs(undampedShift) > Math.abs(treeShift) * 1.5, 'without damping, infinite horizon moves >1.5x faster than nearby tree');
-  assert.ok(Math.abs(dampedShift) < Math.abs(treeShift) * 0.5, `damped horizon (${Math.abs(dampedShift).toFixed(4)}) moves calmly (<0.5x 15m tree ${Math.abs(treeShift).toFixed(4)})`);
-  assert.ok((1 - FAR_BACKDROP_YAW_DAMP) * 180 > 36.1, '180-deg turn still clears the moon off even a 20:9 phone screen');
+  // Verify sunDirectionForHour rises by day and sets at night
+  assert.ok(sunDirectionForHour(12)[1] > 0.6, 'midday sun sits high in the sky for sunbeams');
+  assert.ok(sunDirectionForHour(23)[1] < 0, 'nighttime sun drops below horizon so moonbeams take over');
 
   // Infinite-distance painted mountains must stay unfrozen so they track camera.globalPosition anywhere on the map
   assert.equal(mt.isWorldMatrixFrozen, false, 'infiniteDistance painted mountain backdrop must not freeze its world matrix');
@@ -426,8 +408,6 @@ test('0.3 far backdrop (mountains + sky) damps camera orbit yaw so distant horiz
   // 0.2 tick(time) without yawOffset binds 0
   sky.tick(1.0);
   assert.equal(sky.material._floats.uYawOffset, 0);
-  sky.tick(1.0, cam.alpha * FAR_BACKDROP_YAW_DAMP);
-  assert.ok(Math.abs(sky.material._floats.uYawOffset - cam.alpha * FAR_BACKDROP_YAW_DAMP) < 1e-6);
 });
 
 test('0.3 outdoor rocks/trees/bushes match terrain color space, bind base grounding AO, sink cleanly on slopes, and keep 0.2/cave untouched', async tCtx => {
@@ -450,28 +430,76 @@ test('0.3 outdoor rocks/trees/bushes match terrain color space, bind base ground
   assert.equal(groundPlugin.getCustomCode('vertex'), null);
 
   const remaster = createV03Remaster({world});
+  const weatherFx = createV03NatureWeather(world, {ios: false});
+  remaster.attachNature({weather: weatherFx});
   tCtx.after(() => remaster.dispose());
-  remaster.setHour(23.0);
 
   const bindOf = plugin => {
     const bound = new Map();
     plugin.hardBindForSubMesh({updateFloat4: (k, ...v) => bound.set(k, v), updateFloat2: (k, ...v) => bound.set(k, v)});
     return bound;
   };
+  // Early night (~20:30) keeps twilight-night brightness; deep night (23:00) darkens significantly while activating 7.5m firefly radiance
+  remaster.setHour(20.5);
+  const gEarly = bindOf(groundPlugin);
+  assert.ok(gEarly.get('villageRemasterSun')[0] > 0.48, 'early evening (20:30) retains atmospheric dusk-night ground brightness');
+
+  remaster.setHour(23.0);
+  remaster.tick(2.0, 0.016, {x: 12, y: 1.5, z: -8}, {playing: true});
   const rBind = bindOf(rockToon), bBind = bindOf(bushToon), gBind = bindOf(groundPlugin);
-  // At 23:00 night, PBR scenery sunTint is linear-converted (0.56^2.2 ~= 0.28) so after gamma it matches sRGB ground (~0.54)
-  assert.ok(rBind.get('villageRemasterSun')[0] < 0.35, `outdoor PBR night red tint must be linear-converted (got ${rBind.get('villageRemasterSun')[0]})`);
-  assert.ok(gBind.get('villageRemasterSun')[0] > 0.45, 'StandardMaterial ground keeps sRGB tint directly');
+  assert.ok(gBind.get('villageRemasterSun')[0] < gEarly.get('villageRemasterSun')[0] * 0.65, `deep night (23:00) ground (${gBind.get('villageRemasterSun')[0]}) is clearly darker than 20:30 (${gEarly.get('villageRemasterSun')[0]})`);
+  assert.ok(rBind.get('villageRemasterSun')[0] < gBind.get('villageRemasterSun')[0] * 0.45, `outdoor PBR deep-night red tint (${rBind.get('villageRemasterSun')[0]}) stays linear-converted below sRGB ground (${gBind.get('villageRemasterSun')[0]})`);
   assert.ok(rBind.get('villageGroundContact')[0] > 0.6 && rBind.get('villageGroundContact')[1] > 0.45, 'rock binds base grounding AO');
-  assert.ok(rBind.get('villageGroundContact')[3] > 0.5, 'night upper-contour moon lift active at 23:00');
+  assert.ok(rBind.get('villageGroundContact')[3] > 0.8, 'deep-night upper-contour moon lift strengthens silhouette readability at 23:00');
   assert.ok(bBind.get('villageGroundContact')[0] > 0.4 && bBind.get('villageGroundContact')[2] > 0.25, 'plant binds base ground-color bounce');
   assert.deepEqual(gBind.get('villageGroundContact'), [0, 0, 0, 0], 'ground itself never applies base contact AO');
+  const ffRock = rBind.get('villageFireflyLight'), ffGround = gBind.get('villageFireflyLight');
+  assert.ok(ffRock[3] > 0.7 && ffGround[3] > 0.7, '0-DC 7.5m firefly radiance binds around player at deep night');
+  assert.equal(ffRock[0], 12);
+  assert.equal(ffRock[2], -8);
 
-  // Witch Cave keeps existing lighting curve & zero outdoor contact AO
+  // Even during deep-night rain (23:30 rain), fireflies remain softly glowing alongside rain
+  assert.ok(weatherFx.godrayMesh.isEnabled(), 'clear deep night enables 1-DC single 3D moonbeam onto terrain');
+  assert.equal(weatherFx.godrayMesh.thinInstanceCount, 1, 'exactly one cohesive sun/moon light shaft');
+  assert.doesNotMatch(weatherFx.godrayMesh.material._shaderPath.fragmentSource, /\bdiscard\s*;/, '3D light shaft stays discard-free');
+  assert.match(weatherFx.godrayMesh.material._shaderPath.fragmentSource, /precision highp float;/, 'godrays FS precision matches VS for shared uTime uniform on ANGLE/D3D11');
+  assert.doesNotMatch(weatherFx.godrayMesh.material._shaderPath.fragmentSource, /pow\(/, 'godrays FS avoids pow() on signed values');
+  // Verify sky.mesh.rotation.y rotates the 3D shaft's uRayDir into exact world-space moon alignment
+  const skyDummy = new TransformNode('sky-rot', world.scene);
+  skyDummy.rotation.y = Math.PI * 0.5;
+  skyDummy.computeWorldMatrix(true);
+  world.sky.mesh = skyDummy;
+  remaster.tick(2.1, 0.016, {x: 12, y: 1.5, z: -8}, {playing: true});
+  const mSky = skyDummy.getWorldMatrix().m;
+  const [mx, my, mz] = world.scene.metadata.v03Remaster.moonDir;
+  const expDir = new Vector3(mx * mSky[0] + my * mSky[4] + mz * mSky[8], mx * mSky[1] + my * mSky[5] + mz * mSky[9], mx * mSky[2] + my * mSky[6] + mz * mSky[10]).normalize();
+  const actualDir = weatherFx.godrayMesh.material._vectors3.uRayDir;
+  assert.ok(Vector3.Dot(actualDir, expDir) > 0.999, '3D moonbeam shaft aligns with rotated world-space moon direction');
+  skyDummy.dispose(); world.sky.mesh = null;
+  assert.ok(weatherFx.glowMesh.thinInstanceCount >= 24 && weatherFx.glowMesh.thinInstanceCount <= 40, `firefly count stays balanced (got ${weatherFx.glowMesh.thinInstanceCount})`);
+  remaster.setAutoWeather('rain', 2.0, {instant: true});
+  remaster.tick(2.5, 0.016, {x: 12, y: 1.5, z: -8}, {playing: true});
+  assert.equal(weatherFx.rainMesh.isEnabled(), true, 'rain streaks active in night rain');
+  assert.equal(weatherFx.glowMesh.isEnabled(), true, 'fireflies remain softly glowing in night rain');
+  assert.equal(weatherFx.godrayMesh.isEnabled(), false, 'heavy rain suppresses 3D sun/moon shafts');
+  assert.ok(bindOf(groundPlugin).get('villageFireflyLight')[3] > 0.35, 'firefly ground glow stays readable during night rain');
+
+  // Inside Montheim Village plaza/houses fireflies are excluded; they fade in near outer trees (r > 41m)
+  world.mapId = 'village'; world.plains = false; world.cave = false;
+  remaster.onMapChanged();
+  remaster.setAutoWeather('clear', 2.0, {instant: true});
+  remaster.tick(3.0, 0.016, {x: 4, y: 0, z: 6}, {playing: true});
+  assert.equal(weatherFx.glowMesh.material._vectors4.uExclude.w, 41, 'village binds 41m town-center exclusion for fireflies');
+  assert.equal(bindOf(groundPlugin).get('villageFireflyLight')[3], 0, 'no firefly ground glow inside village plaza');
+  remaster.tick(3.1, 0.016, {x: 0, y: 0, z: 50}, {playing: true});
+  assert.ok(bindOf(groundPlugin).get('villageFireflyLight')[3] > 0.6, 'firefly ground glow returns outside village walls near outer trees');
+
+  // Witch Cave keeps existing lighting curve & zero outdoor contact AO / firefly glow
   world.mapId = 'witch-cave'; world.cave = true; world.plains = false;
   remaster.onMapChanged();
   const caveBind = bindOf(rockToon);
   assert.deepEqual(caveBind.get('villageGroundContact'), [0, 0, 0, 0]);
+  assert.deepEqual(caveBind.get('villageFireflyLight'), [0, 0, 0, 0]);
   assert.equal(caveBind.get('villageRockStyle')[0], 0);
 
   // Slope-sinking on 0.3 outdoor rocks vs 0.2 single-point height

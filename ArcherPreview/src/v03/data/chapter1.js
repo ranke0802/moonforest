@@ -14,11 +14,14 @@ export const PROPS=Object.freeze([
  {id:'v03-opening-wagon',asset:'covered-wagon',map:'great-plains',x:-71.49,z:-25.83,yaw:-2.078,collision:'none'},
 ]);
 // Where to walk to leave a map toward another one (used by the guide light).
+// Road exits sit ~11 m past each 0.3 map-transition trigger (roadDepth=2) along the
+// road into the destination vista so the light keeps beckoning past the crossing line
+// instead of stopping and waiting behind the transition boundary.
 export const ROUTES=Object.freeze({
  // Keyed by destination map: indirect destinations name the first exit to take.
- 'great-plains':{village:{x:-92.6,z:-34.6},'monster-forest':{x:65,z:-72},'witch-cave':{x:65,z:-72}},
- village:{'great-plains':{x:.35,z:74.5},'monster-forest':{x:.35,z:74.5},'witch-cave':{x:.35,z:74.5}},
- 'monster-forest':{'great-plains':{x:0,z:51},village:{x:0,z:51},'witch-cave':{x:28,z:-41}},
+ 'great-plains':{village:{x:-108.6,z:-39.0},'monster-forest':{x:73.3,z:-84.5},'witch-cave':{x:73.3,z:-84.5}},
+ village:{'great-plains':{x:1.0,z:86},'monster-forest':{x:1.0,z:86},'witch-cave':{x:1.0,z:86}},
+ 'monster-forest':{'great-plains':{x:0,z:61},village:{x:0,z:61},'witch-cave':{x:28,z:-41}},
  'witch-cave':{'monster-forest':{x:-46,z:47},'great-plains':{x:-46,z:47},village:{x:-46,z:47}},
 });
 // Villagers greet the warrior once per save as after three years away (NPCS greet). Chapter 2
@@ -686,7 +689,7 @@ export const COMBAT_HINTS=Object.freeze([
  {id:'move',text:'이동',keys:'W A S D',touch:'왼쪽 스틱',target:'#joystick',allow:['move'],wolf:'feed',done:{moved:1.8}},
  {id:'camera',text:'시점 돌리기',keys:'우클릭 드래그',touch:'화면 드래그',allow:['camera'],wolf:'feed',done:{camera:.3}},
  {id:'dodge',text:'돌진을 회피',keys:'Shift',touch:'장화 버튼',target:'#dodge-button',allow:['move','camera','dodge'],wolf:'charge',done:{evade:true}},
- {id:'guard',text:'물기를 방어',keys:'F 길게',touch:'방패 버튼 길게',target:'#guard-button',allow:['move','camera','guard'],wolf:'snap',done:{block:true}},
+ {id:'guard',text:'물기를 방어',keys:'F 길게 · 직전 방어 시 패링',touch:'방패 길게 · 직전 방어 시 패링',target:'#guard-button',allow:['move','camera','guard'],wolf:'snap',done:{block:true}},
  {id:'attack',text:'연속 공격',keys:'J · 좌클릭 2번',touch:'검 버튼 2번',target:'#attack-button',allow:['move','camera','attack'],wolf:'stand',done:{states:['attack'],combo:2}},
  {id:'push',text:'방패 밀치기',keys:'F 짧게',touch:'방패 버튼 짧게',target:'#guard-button',allow:['move','camera','guard'],wolf:'stand',done:{states:['shieldPush']}},
  {id:'heavy',text:'강공격',keys:'J · 좌클릭 길게',touch:'검 버튼 길게',target:'#attack-button',allow:['move','camera','attack'],wolf:'stand',done:{states:['judgment'],charged:true}},

@@ -54,9 +54,10 @@ function peakHeight(angle, peaks) {
   return height;
 }
 
-// Damps camera-orbit yaw on the infinite-distance sky & alpine horizon so turning or curving
-// keeps clouds, moon, and peaks calmly anchored (~22% yaw rate; 180-deg turn still clears a 20:9 phone FOV).
-export const FAR_BACKDROP_YAW_DAMP = 0.78;
+// Far horizon (alpine mountains + sky + moon) stays locked in true 3D world coordinates
+// (0% yaw damping): orbiting in place never drags distant peaks across the midground forest,
+// while walking preserves natural infinite-distance parallax.
+export const FAR_BACKDROP_YAW_DAMP = 0;
 
 const PANORAMA_VS = /* glsl */`
 precision highp float;
@@ -93,10 +94,10 @@ void main() {
   vec4 tex = texture2D(uTex, vUv);
   float alpha = smoothstep(0.015, 0.06, tex.a);
   float crestMask = smoothstep(0.32, 0.94, vUv.y);
-  // Subtle lower atmospheric depth without turning the mountain base into a pale sky-colored gap band.
-  float valleyMist = smoothstep(0.36, 0.08, vUv.y) * 0.16;
+  // Softly blend the lower alpine pine skirt into horizon mist so distant peaks transition cleanly behind the midground treeline.
+  float valleyMist = smoothstep(0.42, 0.04, vUv.y) * 0.30;
   vec3 col = tex.rgb * uTint + uSunGlow * crestMask * 0.36;
-  col = mix(col, uHaze, clamp(uHazeStrength + valleyMist, 0.0, 0.88));
+  col = mix(col, uHaze, clamp(uHazeStrength + valleyMist, 0.0, 0.90));
   col = clamp(col * uImageProc.x, 0.0, 1.0);
   col = mix(col, col * col * (3.0 - 2.0 * col), clamp(uImageProc.y, 0.0, 1.0));
   gl_FragColor = vec4(col, alpha);
@@ -133,13 +134,13 @@ uniform vec2 uImageProc;
 void main() {
   // Discard-free alpha blend keeps mobile Early-Z / LRZ intact behind terrain, houses & trees.
   vec4 tex = texture2D(uTex, vUv);
-  float alpha = smoothstep(0.02, 0.07, tex.a) * vFade;
+  float alpha = smoothstep(0.03, 0.10, tex.a) * vFade;
   float crownMask = smoothstep(0.45, 0.95, vUv.y);
-  float footBlend = smoothstep(0.14, 0.0, vUv.y);
-  // Gently lift harsh dark ink lines in the 2D treeline so it blends cleanly behind 3D foreground trees.
-  vec3 baseCol = mix(tex.rgb, max(tex.rgb, vec3(0.14, 0.18, 0.13)), 0.35);
+  float footBlend = smoothstep(0.18, 0.0, vUv.y);
+  // Match 3D outdoor tree foliage warmth and softly anchor the base into terrain mist.
+  vec3 baseCol = mix(tex.rgb, max(tex.rgb, vec3(0.12, 0.16, 0.10)), 0.22);
   vec3 col = baseCol * uTint + uSunGlow * crownMask * 0.24;
-  col = mix(col, uGroundBlend, footBlend * 0.55);
+  col = mix(col, uGroundBlend, footBlend * 0.62);
   col = mix(col, uHaze, clamp(uHazeStrength, 0.0, 0.82));
   col = clamp(col * uImageProc.x, 0.0, 1.0);
   col = mix(col, col * col * (3.0 - 2.0 * col), clamp(uImageProc.y, 0.0, 1.0));

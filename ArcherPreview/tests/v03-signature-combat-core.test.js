@@ -1,17 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {ArcRotateCamera, FreeCamera, NullEngine, Scene, Vector3} from '@babylonjs/core';
 import {parseHTML} from 'linkedom';
 import {
- createCombatFeel, FREEZE_SCALE, HIT_STOP, SLOW_TAIL, FOV_PUNCH, TONE_PULSE,
+ createCombatFeel, FREEZE_SCALE, HIT_STOP, KICK, SLOW_TAIL, FOV_PUNCH, TONE_PULSE, SIGNATURE_SFX,
 } from '../src/v03/combat-feel.js';
 import {createHitMarks, FLASH_KINDS} from '../src/v03/hit-marks.js';
+import {createAttackCues} from '../src/v03/attack-cue-fx.js';
+import {tellBrainDt} from '../src/v03/attack-tells.js';
 import {createV03Remaster} from '../src/v03/remaster-theme.js';
 import {createCoachDrillController, TUTORIAL_BEATS} from '../src/v03/story-coach-drill.js';
 import {createStory} from '../src/v03/story.js';
 import * as chapter1 from '../src/v03/data/chapter1.js';
 import {caveFogFallback} from '../src/cave-fog-binding.js';
 import {applyHitFlash, PARRY_FLASH_TINT} from '../src/hit-feedback.js';
+import {WarriorV2Controller} from '../src/warrior-v2.js';
 
 const run = (fn, seconds, dt = 1 / 60) => {
  for (let s = 0; s < seconds - 1e-9; s += dt) fn(dt);
@@ -36,13 +40,14 @@ test('combat-feel: justGuard, evade, and signatureKill drive independent slow ta
   vibrate: () => false,
  });
 
- // 1) Just Guard: hit stop -> slow tail -> FOV punch -> tone pulse -> body-scaled tremor
+ // 1) Just Guard: hit stop -> slow tail -> FOV punch -> body-scaled tremor (no eye-straining screen flicker)
  feel.justGuard(foe);
  assert.equal(feel.timeScale, FREEZE_SCALE);
- assert.ok(feel.fovScale < 1 && feel.fovScale >= 0.93, 'justGuard applies micro FOV punch: ' + feel.fovScale);
- assert.equal(tones.at(-1), TONE_PULSE.justGuard);
+ assert.ok(feel.fovScale < 1 && feel.fovScale >= 0.88, 'justGuard applies micro FOV punch: ' + feel.fovScale);
+ assert.equal(tones.length, 0, 'combat hits do not flash screen-wide brightness');
+ assert.equal(TONE_PULSE.justGuard.dim, 0);
 
- // Body-scaled tremor: large foe (radius 1.4) peaks > 5.5cm and <= 8.5cm, restoring to exact 0 every frame
+ // Body-scaled tremor: large foe (radius 1.4) peaks > 8cm and <= 14cm, restoring to exact 0 every frame
  let peakTremor = 0;
  for (let i = 0; i < 6; i++) {
   feel.update(1 / 120);
@@ -52,7 +57,7 @@ test('combat-feel: justGuard, evade, and signatureKill drive independent slow ta
   assert.equal(carrier.position.x, 0);
   assert.equal(carrier.position.z, 0);
  }
- assert.ok(peakTremor > 0.055 && peakTremor <= 0.086, 'scaled tremor peak visible on large foe: ' + peakTremor);
+ assert.ok(peakTremor > 0.08 && peakTremor <= 0.14, 'scaled tremor peak visible on large foe: ' + peakTremor);
 
  // After HIT_STOP.justGuard ends, slow tail holds timeScale below 1 before recovering to 1
  run(dt => feel.update(dt), HIT_STOP.justGuard);
@@ -68,17 +73,18 @@ test('combat-feel: justGuard, evade, and signatureKill drive independent slow ta
  run(dt => feel.update(dt), SLOW_TAIL.evade.seconds + 0.05);
  assert.equal(feel.timeScale, 1);
 
- // 3) Signature Kill: freeze -> slow tail -> FOV punch -> tone pulse -> soft focus cancelled immediately on user input
+ // 3) Signature Kill: freeze -> slow tail -> FOV punch -> soft focus cancelled immediately on user input (no screen flicker)
  feel.signatureKill(foe, {slowSeconds: 0.35, focusSeconds: 0.45});
  assert.equal(feel.timeScale, FREEZE_SCALE);
- assert.equal(tones.at(-1), TONE_PULSE.signatureKill);
+ assert.equal(tones.length, 0, 'signatureKill keeps stable screen brightness');
+ assert.equal(TONE_PULSE.signatureKill.dim, 0);
  assert.ok(Math.abs(feel.fovScale - (1 - FOV_PUNCH.signatureKill.drop)) < 0.02);
  feel.update(0.06);
  assert.ok(feel.focusOffset && feel.focusOffset.weight > 0, 'soft finish focus active');
  feel.cancelFocus();
  assert.equal(feel.focusOffset, null, 'user drag cancels soft finish focus immediately');
 
- run(dt => feel.update(dt), 0.7);
+ run(dt => feel.update(dt), 1.0);
  assert.equal(feel.timeScale, 1);
  assert.equal(feel.fovScale, 1);
  assert.ok(Math.abs(cam.targetScreenOffset.x) < 1e-12 && Math.abs(cam.targetScreenOffset.y) < 1e-12);
@@ -112,7 +118,7 @@ test('combat-feel: reducedMotion disables FOV punch, soft focus, kick, and tremo
  feel.dispose();
 });
 
-test('hit-marks: 4-ray eye glint reuses the single pooled 1-DC flash mesh (0 new shaders) and syncs with hit-stop clock', async t => {
+test('hit-marks: 4-ray eye glint and single hollow parry ring reuse the single pooled 1-DC flash mesh (0 new shaders)', async t => {
  const engine = new NullEngine();
  Object.assign(engine.getCaps(), {instancedArrays: true});
  const scene = new Scene(engine);
@@ -127,13 +133,14 @@ test('hit-marks: 4-ray eye glint reuses the single pooled 1-DC flash mesh (0 new
  const meshesBefore = scene.meshes.length;
  const effectsBefore = Object.keys(engine._compiledEffects).length;
 
- assert.ok(FLASH_KINDS.glint && FLASH_KINDS.glintDanger);
+ assert.ok(FLASH_KINDS.glint && FLASH_KINDS.glintDanger && FLASH_KINDS.parry);
  assert.equal(fx.flash('glint', 1, 1.1, 2), true);
  assert.equal(fx.flash('glintDanger', -1, 1.2, 2), true);
- assert.equal(fx.inspect().flashes, 2);
- assert.equal(scene.meshes.length, meshesBefore, '0 new meshes for eye glints');
+ assert.equal(fx.flash('parry', 0, 1.1, 1), true);
+ assert.equal(fx.inspect().flashes, 3);
+ assert.equal(scene.meshes.length, meshesBefore, '0 new meshes for eye glints & parry ring');
  scene.render();
- assert.equal(Object.keys(engine._compiledEffects).length, effectsBefore, '0 new shader compilations for eye glints');
+ assert.equal(Object.keys(engine._compiledEffects).length, effectsBefore, '0 new shader compilations for eye glints & parry ring');
 
  // Scaled tick slows flash expiration during hit stop instead of vanishing in real time
  fx.reset();
@@ -231,7 +238,10 @@ test('story-coach-drill: tutorial wolf uses brace anticipation, fires eye glints
   hitPlayer() { damages.push(['hitPlayer']); },
  };
  const player = {position: {x: 0, y: 0, z: 0}};
- const ctrl = {state: 'idle', guarding: false, shieldPending: false, action: null};
+ // Real WarriorV2Controller (action.id / action.elapsed — NOT legacy mock actionId/actionElapsed).
+ const ctrl = new WarriorV2Controller({
+  durations: {idle: 1, run: 1, slash: 1, attack: 1.8, judgment: 2, shieldPush: 1.4, dodge: 0.8, hit: 0.5, knockdown: 1, getUp: 1},
+ });
  const battle = {
   encounters: [foe],
   combat: {
@@ -245,10 +255,13 @@ test('story-coach-drill: tutorial wolf uses brace anticipation, fires eye glints
  const scene = {active: false, wolfGait: 'stand', wolfRate: 1};
  const coachState = {index: 1, moved: 0, lastX: null, lastZ: null, alpha: 0, shown: 0, held: 0, nudge: 0, nudgeFrom: null, evaded: false, blocked: false};
  const log = {quest: () => ({id: 'M00'}), step: () => ({id: 'fight'})};
+ // Start camera looking away from the wolf (+PI/2 vs desired -PI/2) to exercise Option A soft gaze.
+ const camera = {alpha: Math.PI / 2};
+ let cameraDragged = false;
 
  const drill = createCoachDrillController({
   api: {
-   world: {mapId: 'great-plains', camera: {alpha: 0}},
+   world: {mapId: 'great-plains', camera},
    battle,
    getPlayer: () => player,
    getController: () => ctrl,
@@ -266,41 +279,54 @@ test('story-coach-drill: tutorial wolf uses brace anticipation, fires eye glints
   t: k => k,
   flashPoint: (kind, x, y, z) => { glints.push({kind, x, y, z}); return true; },
   onEncounterBeat: spec => beats.push(spec),
+  isCameraControlled: () => cameraDragged,
+  reduced: () => false,
  });
 
- // 1) Turn into charge lesson -> turn beat + danger glint + brace pose + ready glint
+ // 1) Turn into charge lesson -> turn beat + danger glint + Option A soft gaze + single warning cue
  drill.coach(0.05);
  assert.equal(beats[0], TUTORIAL_BEATS.turn, 'turn into first drill emits encounter beat');
  assert.equal(glints[0].kind, 'glintDanger', 'turn emits danger glint');
- run(dt => drill.coach(dt), 0.6); // pass DRILL.turn(0.5) -> enter ready
+ assert.equal(drill.gazeActive, true, 'Option A soft gaze starts when camera faces away from wolf');
+ const alphaBefore = camera.alpha;
+ run(dt => drill.coach(dt), 0.25);
+ assert.notEqual(camera.alpha, alphaBefore, 'soft gaze eases camera toward wolf');
+ // Finish gaze (0.45s total) and enter ready brace
+ run(dt => drill.coach(dt), 0.35);
+ assert.equal(drill.gazeActive, false, 'soft gaze completes cleanly after 0.45s');
  assert.equal(scene.wolfGait, 'brace', 'ready phase holds crouch brace pose instead of stand');
  run(dt => drill.coach(dt), 0.5); // pass glintAt(0.45)
  assert.ok(glints.length >= 2 && glints[1].kind === 'glintDanger', 'charge ready fires danger glint');
  assert.ok(foe.tellState, 'drill syncs tellState for attack-cue-fx');
+ run(dt => drill.coach(dt), 0.45); // enter charge run
+ const warningCountInCharge = sounds.filter(s => s.cue === SIGNATURE_SFX.wolfSnarl).length;
+ assert.equal(warningCountInCharge, 1, 'charge drill plays boss_warning/wolfSnarl only once (no triple spam)');
 
- // 2) Move to guard ('snap') lesson -> timed shieldPush triggers Ember Parry + wolf flinch + completes lesson
+ // 2) Move to guard ('snap') lesson -> real WarriorV2Controller timed shield triggers Ember Parry
  coachState.index = 2;
  drill.coach(0.05); // switch play to 'snap' (rest 0.6s)
  run(dt => drill.coach(dt), 0.65); // enter snap ready
  assert.equal(scene.wolfGait, 'brace', 'snap ready holds crouch brace');
- run(dt => drill.coach(dt), 0.60); // enter bite phase
+ run(dt => drill.coach(dt), 0.50); // pass parry glint lead on stationary crouched wolf (ready 0.62 - 0.16 = 0.46s)
+ assert.ok(glints.some(g => g.kind === 'glint'), 'snap fires golden parry-timing eye glint on stationary brace before bite');
+ for (let i = 0; i < 30 && drill.strike.phase !== 'bite'; i++) drill.coach(1 / 60);
  assert.equal(drill.strike.phase, 'bite');
- // Advance past parry glint timing (impact 0.33 - 0.22 = 0.11s)
- run(dt => drill.coach(dt), 0.14);
- assert.ok(glints.some(g => g.kind === 'glint'), 'snap fires golden parry-timing eye glint before contact');
  assert.equal(foe.tellState.windup, true, 'bite keeps tellState active for attack-cue-fx ribbon');
 
- // Raise shield right before contact (within 0.25s justGuard window)
- ctrl.state = 'shieldPush';
- ctrl.shieldPending = true;
- ctrl.action = {id: 42, state: 'shieldPush', actionId: 42, actionElapsed: 0.08};
- run(dt => drill.coach(dt), 0.22); // cross impact 0.33s
+ // Raise shield with real WarriorV2Controller right before contact (within 0.25s justGuard window)
+ assert.equal(ctrl.setShieldHeld(true), true);
+ ctrl.advance(0.08);
+ assert.equal(ctrl.action.state, 'shieldPush');
+ assert.ok(ctrl.action.id != null && ctrl.action.actionId === undefined, 'real WarriorV2Controller uses action.id, not actionId');
+ assert.ok(Math.abs(ctrl.action.elapsed - 0.08) < 1e-6 && ctrl.action.actionElapsed === undefined, 'real WarriorV2Controller uses action.elapsed');
+ run(dt => drill.coach(dt), 0.30); // cross impact 0.28s
 
- assert.equal(justGuards.length, 1, 'timed guard in tutorial triggers Ember Parry (onJustGuard)');
+ assert.equal(justGuards.length, 1, 'timed guard with real WarriorV2Controller triggers Ember Parry (onJustGuard)');
  assert.equal(justGuards[0], foe);
  assert.equal(mesh.overlayColor, PARRY_FLASH_TINT, 'parried tutorial wolf flashes parry tint');
  assert.equal(drill.strike.phase, 'flinch', 'parried wolf immediately enters flinch recoil');
  assert.equal(coachState.index, 3, 'successful parry advances guard lesson straight into attack follow-up');
+ ctrl.setShieldHeld(false);
 
  // 3) Completing all lessons unleashes wolf with signature beat + danger glint
  coachState.index = hints.length;
@@ -310,66 +336,241 @@ test('story-coach-drill: tutorial wolf uses brace anticipation, fires eye glints
  assert.equal(glints.at(-1).kind, 'glintDanger', 'release fires danger glint');
 });
 
-test('story: single FOV owner pins screenArea during combatFeel FOV punch (even with slow-fx OFF) and M00/fight defeat fires signatureKill', t => {
+test('story-coach-drill: Option A soft gaze cancels immediately on user drag or reducedMotion and fires 0-frame parry before advance()', () => {
+ const hints = [
+  {id: 'dodge', text: '회피', keys: 'Shift', touch: 'boot', allow: ['move', 'camera', 'dodge'], wolf: 'charge', done: {evade: true}},
+  {id: 'guard', text: '방어', keys: 'F', touch: 'shield', allow: ['move', 'camera', 'guard'], wolf: 'snap', done: {block: true}},
+ ];
+ const foe = {
+  active: true, kind: 'wolf', radius: 0.65,
+  actor: {position: {x: 0, y: 0, z: 1.2}, rotation: {y: Math.PI}},
+  brain: {hp: 300, maxHp: 300, flash: 0, flashDuration: 0.22, mode: 'idle', configureAttacks() {}},
+  storyHold: null, storyTell: null, onDamage() {}, hitPlayer() {},
+ };
+ const justGuards = [];
+ const ctrl = new WarriorV2Controller({
+  durations: {idle: 1, run: 1, slash: 1, attack: 1.8, judgment: 2, shieldPush: 1.4, dodge: 0.8, hit: 0.5, knockdown: 1, getUp: 1},
+ });
+ const camera = {alpha: Math.PI / 2};
+ let dragged = false, reduced = false;
+ const coachState = {index: 0, moved: 0, lastX: null, lastZ: null, alpha: 0, shown: 0, held: 0, nudge: 0, nudgeFrom: null, evaded: false, blocked: false};
+ const drill = createCoachDrillController({
+  api: {
+   world: {mapId: 'great-plains', camera},
+   battle: {encounters: [foe], combat: {hp: 100, maxHp: 100, justGuard: {window: 0.25, stagger: 1.6}, onJustGuard: f => justGuards.push(f)}},
+   getPlayer: () => ({position: {x: 0, y: 0, z: 0}}),
+   getController: () => ctrl,
+   playSound() {},
+  },
+  doc: {documentElement: {dataset: {}}},
+  hud: {setHint() {}, setRing() {}},
+  getLog: () => ({quest: () => ({id: 'M00'}), step: () => ({id: 'fight'})}),
+  scene: {active: false, wolfGait: 'stand', wolfRate: 1},
+  tips: {showing: null}, coachState, hintSeconds: 40, touch: false,
+  getStarted: () => true, getContent: () => ({COMBAT_HINTS: hints}),
+  heightAt: () => 0, wolfRunSpeed: () => 6, wolfGait() {},
+  holdWolf: f => { f.storyHold = () => {}; }, releaseWolf: f => { f.storyHold = null; }, feedWolf() {},
+  t: k => k, isCameraControlled: () => dragged, reduced: () => reduced,
+ });
+
+ // User drag cancels soft gaze immediately
+ drill.coach(0.05);
+ assert.equal(drill.gazeActive, true);
+ dragged = true;
+ const frozenAlpha = camera.alpha;
+ drill.coach(0.05);
+ assert.equal(drill.gazeActive, false, 'user drag cancels soft gaze immediately');
+ assert.equal(camera.alpha, frozenAlpha);
+
+ // reducedMotion skips soft gaze entirely
+ drill.resetStrike();
+ dragged = false; reduced = true; camera.alpha = Math.PI / 2;
+ drill.coach(0.05);
+ assert.equal(drill.gazeActive, false, 'reducedMotion disables soft gaze');
+ assert.equal(camera.alpha, Math.PI / 2);
+
+ // 0-frame shield press (setShieldHeld before controller.advance) still registers Ember Parry
+ coachState.index = 1;
+ drill.coach(0.05);
+ for (let i = 0; i < 120 && drill.strike.phase !== 'bite'; i++) drill.coach(1 / 60);
+ assert.equal(drill.strike.phase, 'bite');
+ run(dt => drill.coach(dt), 0.22); // right before 0.28 impact
+ ctrl.setShieldHeld(true); // NOT calling ctrl.advance() — simulates same-frame keydown before advance
+ assert.equal(ctrl.state, 'idle');
+ assert.equal(ctrl.shieldPending, true);
+ run(dt => drill.coach(dt), 0.10); // crosses impact 0.28s
+ assert.equal(justGuards.length, 1, 'same-frame shieldPending press before advance() registers Ember Parry');
+});
+
+test('combat-feel + story: single-shot signatureKill fires once on 0th kill frame (no double roll/sound) and combo cadence distinguishes light vs follow-cut vs heavy', () => {
  const engine = new NullEngine();
  const scene = new Scene(engine);
  const cam = new ArcRotateCamera('cam', 0, 1.2, 7, new Vector3(0, 1, 0), scene);
+ cam.getViewMatrix(true);
  const baseFov = cam.fov;
  const {document} = parseHTML('<html><body><main id="app"></main></body></html>');
  const sounds = [];
- const sigCalls = [];
- let fovScale = 1;
- const combatFeel = {
-  get fovScale() { return fovScale; },
-  signatureKill(foe, opts) { sigCalls.push({foe, opts}); },
-  encounterBeat() {},
-  cancelFocus() {},
- };
- const wolf = {active: true, kind: 'wolf', radius: 0.65, brain: {hp: 0}, actor: {position: {x: 1, y: 0, z: 2}}};
+ const ctrl = {state: 'slash', action: {id: 1, state: 'slash', time: 0.45}};
+ const wolf = {active: true, kind: 'wolf', radius: 0.65, brain: {hp: 100}, actor: {position: {x: 1, y: 0, z: 2}}};
  const world = {scene, camera: cam, mapId: 'great-plains', navigation: {obstacles: []}};
  const journey = {getItem: () => null, setItem() {}, removeItem() {}};
  const api = {
   world,
-  battle: {encounters: [wolf], combatCount: 0},
-  getController: () => null,
-  getPlayer: () => null,
+  battle: {encounters: [wolf], combatCount: 1},
+  getController: () => ctrl,
+  getPlayer: () => ({position: {x: 0, y: 0, z: 0}}),
   input: {setSuspended() {}},
   playSound: (cue, opts) => sounds.push({cue, opts}),
  };
- const story = createStory({api, doc: document, content: chapter1, save: {journey, touch() {}}, combatFeel});
- t.after(() => { story.dispose(); scene.dispose(); engine.dispose(); });
+ let storyRef = null;
+ const feel = createCombatFeel({
+  camera: () => cam,
+  controller: () => ctrl,
+  battle: () => api.battle,
+  player: () => api.getPlayer(),
+  sound: (cue, opts) => sounds.push({cue, opts}),
+  isSignatureFoe: f => storyRef?.isSignatureFoe?.(f) === true,
+  reduced: () => false,
+  vibrate: () => false,
+ });
+ storyRef = createStory({api, doc: document, content: chapter1, save: {journey, touch() {}}, combatFeel: feel});
+ const story = storyRef;
 
- // 1) Single FOV owner with default slow-fx OFF: pinScreenArea while combatFeel.fovScale < 1, restore & unpin at 1
- assert.equal(Object.prototype.hasOwnProperty.call(cam, 'screenArea'), false, 'unpinned at rest');
- fovScale = 0.94;
- story.tickSlow(1 / 60);
- assert.equal(Object.prototype.hasOwnProperty.call(cam, 'screenArea'), true, 'screenArea pinned during FOV punch');
- assert.ok(Math.abs(cam.fov - baseFov * 0.94) < 1e-6, 'camera.fov follows combatFeel.fovScale');
+ try {
+  // 1) Combo cadence: slash(light) < attack follow-cut(lightFinish) < heavy < parryRiposte
+  feel.note('enemy', wolf, 20, false);
+  const stopLight = feel.hitStopRemaining;
+  feel.reset();
 
- // Resetting combat transient immediately restores base FOV and unpins screenArea
- fovScale = 1;
- story.resetCombatTransient();
- assert.equal(Object.prototype.hasOwnProperty.call(cam, 'screenArea'), false, 'screenArea unpinned on resetCombatTransient');
- assert.ok(Math.abs(cam.fov - baseFov) < 1e-9, 'base FOV restored cleanly');
+  ctrl.state = 'attack';
+  ctrl.action = {id: 2, state: 'attack', time: 1.20}; // follow-cut window (>= 1.05s)
+  feel.note('enemy', wolf, 22, false);
+  const stopFinish = feel.hitStopRemaining;
+  feel.reset();
 
- // Normal recovery through tickSlow also restores and unpins
- fovScale = 0.95;
- story.tickSlow(1 / 60);
- assert.equal(Object.prototype.hasOwnProperty.call(cam, 'screenArea'), true);
- fovScale = 1;
- story.tickSlow(1 / 60);
- assert.equal(Object.prototype.hasOwnProperty.call(cam, 'screenArea'), false, 'screenArea unpinned when fovScale returns to 1');
- assert.ok(Math.abs(cam.fov - baseFov) < 1e-9);
+  ctrl.state = 'judgment';
+  ctrl.action = {id: 3, state: 'judgment', time: 0.90};
+  feel.note('enemy', wolf, 36, true);
+  const stopHeavy = feel.hitStopRemaining;
+  feel.reset();
 
- // 2) M00/fight tutorial wolf defeat invokes signatureKill + critical/land sound layering
- story.start({fresh: false});
- assert.equal(story.log.quest()?.id, 'M00');
- assert.equal(story.log.step()?.id, 'fight');
- story.defeat({kind: 'wolf', position: {x: 1, y: 0, z: 2}});
- assert.equal(sigCalls.length, 1, 'M00/fight defeat invokes combatFeel.signatureKill');
- assert.equal(sigCalls[0].foe, wolf);
- assert.equal(sigCalls[0].opts.slowSeconds, 0.35);
- assert.equal(sigCalls[0].opts.focusSeconds, 0.45);
- assert.ok(sounds.some(s => s.cue === 'critical'), 'tutorial wolf kill layers critical sound');
- assert.ok(sounds.some(s => s.cue === 'land'), 'tutorial wolf kill layers heavy land thud');
+  feel.justGuard(wolf);
+  feel.update(HIT_STOP.justGuard + 0.01);
+  ctrl.state = 'slash';
+  ctrl.action = {id: 4, state: 'slash', time: 0.45};
+  feel.note('enemy', wolf, 40, false);
+  const stopRiposte = feel.hitStopRemaining;
+  feel.reset();
+
+  assert.equal(stopLight, HIT_STOP.light);
+  assert.equal(stopFinish, HIT_STOP.lightFinish);
+  assert.equal(stopHeavy, HIT_STOP.heavy);
+  assert.equal(stopRiposte, HIT_STOP.parryRiposte);
+  assert.ok(stopLight < stopFinish && stopFinish < stopHeavy && stopHeavy < stopRiposte, 'cadence strictly ordered');
+  assert.ok(KICK.light < KICK.lightFinish && KICK.lightFinish < KICK.heavy);
+
+  // 2) Single FOV owner + 0-frame syncFov() pins screenArea immediately after combatFeel impact
+  assert.equal(Object.prototype.hasOwnProperty.call(cam, 'screenArea'), false, 'unpinned at rest');
+  feel.note('enemy', wolf, 36, true);
+  story.syncFov(); // called in boot.beforeRender() on frame 0
+  assert.equal(Object.prototype.hasOwnProperty.call(cam, 'screenArea'), true, 'screenArea pinned on 0th impact frame');
+  assert.ok(cam.fov < baseFov, 'camera.fov punches on 0th frame via syncFov()');
+  feel.reset();
+  story.resetCombatTransient();
+  assert.equal(Object.prototype.hasOwnProperty.call(cam, 'screenArea'), false, 'screenArea unpinned on resetCombatTransient');
+  assert.ok(Math.abs(cam.fov - baseFov) < 1e-9);
+
+  // 3) M00/fight tutorial wolf kill fires signatureKill ONCE on 0th frame; story.defeat() never double-fires
+  story.start({fresh: false});
+  assert.equal(story.log.quest()?.id, 'M00');
+  assert.equal(story.log.step()?.id, 'fight');
+  assert.equal(story.isSignatureFoe(wolf), true);
+
+  sounds.length = 0;
+  wolf.brain.hp = 0;
+  ctrl.state = 'slash';
+  ctrl.action = {id: 5, state: 'slash', time: 0.45};
+  feel.note('enemy', wolf, 25, false);
+  assert.equal(feel.inspect().signatureKills, 1, '0th kill frame fires signatureKill once');
+  assert.equal(feel.hitStopRemaining, HIT_STOP.signatureKill);
+  assert.equal(sounds.filter(s => s.cue === SIGNATURE_SFX.signatureKill).length, 1);
+  assert.equal(sounds.filter(s => s.cue === SIGNATURE_SFX.signatureKillSub).length, 1);
+
+  // Next-frame story.defeat() advances quest without double-firing signatureKill or audio
+  story.defeat({kind: 'wolf', position: {x: 1, y: 0, z: 2}});
+  assert.equal(feel.inspect().signatureKills, 1, 'story.defeat() does not duplicate signatureKill');
+  assert.equal(sounds.filter(s => s.cue === SIGNATURE_SFX.signatureKill).length, 1, 'no duplicate kill audio');
+  // Conservative rollout: after M00/fight ends, regular foes are not signature foes
+  assert.equal(story.isSignatureFoe(wolf), false, 'signatureKill stays scoped to M00/fight (conservative rollout)');
+ } finally {
+  feel.dispose();
+  story.dispose();
+  scene.dispose();
+  engine.dispose();
+ }
+});
+
+test('attack-cue-fx: shared eye glint fires once per attack HOLD for live foes, respects camera facing, and skips storyHold tutorial wolf', async t => {
+ const engine = new NullEngine();
+ const scene = new Scene(engine);
+ const cam = new FreeCamera('cam', new Vector3(0, 2, -5), scene);
+ cam.setTarget(new Vector3(0, 1, 5));
+ cam.getViewMatrix(true);
+ caveFogFallback(scene).getInternalTexture().isReady = true;
+
+ const sounds = [], glints = [];
+ const makeFoe = (z, storyHold = null) => ({
+  active: true,
+  kind: 'wolf',
+  regularWolfId: 'gray-wolf',
+  radius: 0.65,
+  actor: {position: new Vector3(0, 0, z), rotation: {y: Math.PI}},
+  nodes: {head: {getAbsolutePosition: () => new Vector3(0, 0.9, z)}},
+  brain: {hp: 100, mode: 'attack', serial: 11, stagger: 0, impacted: false, durations: {Bite: 1}, state: 'Bite', time: 0},
+  motionSpec: () => ({impact: 0.30}), // natural impact 0.268s < TELL.min(0.45s) -> triggers HOLD
+  storyHold,
+ });
+ const liveFront = makeFoe(4, null);
+ const liveBehind = makeFoe(-12, null);
+ const tutorialHeld = makeFoe(3, () => {});
+ tutorialHeld.tellState = {serial: 9001, charge: false, windup: true, total: 0.5, hold: 0.1, held: true, factor: 1, remaining: 0.2, since: 0, impactSerial: -1};
+
+ const cues = createAttackCues({
+  scene,
+  encounters: () => [liveFront, liveBehind, tutorialHeld],
+  sound: (cue, opts) => sounds.push({cue, opts}),
+  flashPoint: (kind, x, y, z) => { glints.push({kind, x, y, z}); return true; },
+  camera: () => cam,
+ });
+ t.after(() => { cues.dispose(); scene.dispose(); engine.dispose(); });
+
+ // Drive live foes into HOLD via real tellBrainDt
+ for (let i = 0; i < 16; i++) {
+  const dt = 1 / 60;
+  liveFront.brain.time += tellBrainDt(liveFront, dt) * 1.12;
+  liveBehind.brain.time += tellBrainDt(liveBehind, dt) * 1.12;
+  cues.update();
+ }
+ assert.equal(liveFront.tellState.held, true);
+ assert.equal(glints.length, 1, 'live foe in front of camera emits shared HOLD eye glint once per serial');
+ assert.equal(glints[0].kind, 'glint');
+ assert.equal(sounds.length, 2, 'only the 2 live foes emit alert sounds; storyHold tutorial wolf is skipped');
+});
+
+test('0.2 isolation & 5-locale guard parry hints stay intact', async () => {
+ const mainSrc = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+ const bossSrc = readFileSync(new URL('../src/boss-encounter.js', import.meta.url), 'utf8');
+ assert.match(mainSrc, /const v03Stop=world\.gameplayV03\?\(world\.v03\?\.hitStopRemaining\?\?0\):0;/);
+ assert.match(mainSrc, /const focusDt=focusActive&&Number\.isFinite\(options\?\.realDt\)&&options\.realDt>0\?options\.realDt:dt;/);
+ assert.match(bossSrc, /this\._flashTint=parryRiposte&&this\.world\?\.gameplayV03\?PARRY_FLASH_TINT:null;/);
+
+ const guardHint = chapter1.COMBAT_HINTS.find(h => h.id === 'guard');
+ assert.deepEqual(guardHint.done, {block: true}, 'guard tutorial completion stays beginner-safe normal block');
+ assert.match(guardHint.keys, /패링/);
+ assert.match(guardHint.touch, /패링/);
+ for (const lang of ['en', 'ja', 'zh', 'vi']) {
+  const {default: pack} = await import(`../src/v03/locales/${lang}.js`);
+  assert.ok(pack.story.hints.guard.keys.includes('·'), lang + ' guard keys carries parry sub-hint');
+  assert.ok(pack.story.hints.guard.touch.includes('·'), lang + ' guard touch carries parry sub-hint');
+ }
 });

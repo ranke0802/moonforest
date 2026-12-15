@@ -141,7 +141,7 @@ test('0.3 outdoor vista ring keeps north gate >=120m clear, encloses forest tree
   assert.match(sky.material._shaderPath.fragmentSource,/\buImageProc\b/);
   const mid=sky.metadata.midgroundRing;
   assert.match(mid.material._shaderPath.fragmentSource,/\buImageProc\b/);
-  assert.match(mid.material._shaderPath.fragmentSource,/vec3\(0\.14,\s*0\.18,\s*0\.13\)/);
+  assert.match(mid.material._shaderPath.fragmentSource,/vec3\(0\.12,\s*0\.16,\s*0\.10\)/);
 
   // Lookout oak at z=137.7 stays 3D from village; far plains east rim trees are replaced
   const w03v={gameplayV03:true,mapId:'village'},w03p={gameplayV03:true,mapId:'great-plains'};

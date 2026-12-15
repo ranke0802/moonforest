@@ -1,7 +1,7 @@
 // Path-following logic for the guide light. Pure maths over {x,z} points; the
 // visual lives in guide-wisp.js. The light keeps a lead ahead of the player,
 // waits when they fall behind, and never teleports when the path is rebuilt.
-const LEAD=5.5,MAX_SPEED=12,REJOIN=6,BACK_SPEED=6,HEADING=3;
+const LEAD=5.5,MAX_SPEED=12,REJOIN=12,BACK_SPEED=6,HEADING=3;
 export function createGuideTrack(){
  let points=[],lengths=[0],total=0,s=0,lastPlayerS=0,offRoute=0;const position={x:0,z:0},heading={x:0,z:0},scratch={s:0,distance:Infinity};
  function project(p){
@@ -40,7 +40,7 @@ export function createGuideTrack(){
    points=next.map(p=>({x:p.x,z:p.z}));lengths=[0];total=0;lastPlayerS=0;
    for(let i=1;i<points.length;i++){total+=Math.hypot(points[i].x-points[i-1].x,points[i].z-points[i-1].z);lengths.push(total);}
    if(points.length<2){this.clear();return;}
-   // Keep the light where it is when the new path passes nearby.
+   // Keep the light smoothly anchored on the new path instead of snapping backwards to s=0.
    const near=had?project(previous):null;
    place(near&&near.distance<=REJOIN?near.s:0);
   },

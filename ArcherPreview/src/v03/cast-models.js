@@ -30,6 +30,9 @@ const MODEL_HEIGHT=1.85,IDLE='Idle_Stand',GAZE_IN=.35,GAZE_OUT=.8,GAZE_LINGER=1.
 // stroll around home when given room (roam), a stop and a look when the player
 // comes close, and the whole body turning to face whoever talks to them.
 const WALK='Casual_Walk',WALK_SPEED=.95,TURN_RATE=3.2,FADE=.3,NOTICE=3.4,NOTICE_SQ=NOTICE*NOTICE;
+// Natural in-place turn thresholds (radians): small angles use neck/head gaze only
+// so boots stay planted; wider turns step around with Casual_Walk until aligned.
+const PROXIMITY_TURN_START=.48,TALK_TURN_START=.42,TURN_STEP_STOP=.08;
 const FIDGETS=Object.freeze(['Stand_and_Chat','Agree_Gesture','Listening_Gesture']);
 // Clips a model cannot play cleanly. The blacksmith's apron is skinned to his
 // right hand: in Agree_Gesture the hand to the chest drags the apron up like
@@ -150,7 +153,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
   // once its map bookkeeping moves on, and this actor is owned by the story.
   const apply=record=>{const root=record.encounter.actor,yaw=pose.yaw,p=pose.position;root.position.copyFromFloats(p[0],p[1],p[2]);root.rotationQuaternion?.copyFromFloats(0,Math.sin(yaw/2),0,Math.cos(yaw/2));root.computeWorldMatrix(true);};
   // Behaviour state (all per actor, no per-frame allocation).
-  const live={walkYaw:null,walkHeight:null,walkSpeed:WALK_SPEED,actualSpeed:WALK_SPEED,route:null,routeIndex:0,gestureLeft:0,mode:'idle',clip:IDLE,from:null,fromTime:0,fade:0,fromStill:false,clipTime:0,next:2+Math.random()*4,target:{x:0,z:0},roam:null,talking:false,talkIndex:0,yaw:null,face:null};
+  const live={walkYaw:null,walkHeight:null,walkSpeed:WALK_SPEED,actualSpeed:WALK_SPEED,route:null,routeIndex:0,gestureLeft:0,mode:'idle',turning:false,clip:IDLE,from:null,fromTime:0,fade:0,fromStill:false,clipTime:0,next:2+Math.random()*4,target:{x:0,z:0},roam:null,talking:false,talkIndex:0,yaw:null,face:null};
   const skip=SKIP_CLIPS[assetId];
   const profile=CAST_PROFILES[key]??DEFAULT_PROFILE;
   const roleFidgets=profile.fidgets??FIDGETS,roleTalk=profile.talk??TALK_CLIPS;
@@ -212,23 +215,67 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    const rest=idleClip(record);if(rest!==live.clip&&length(record,rest)){play(record,rest);return;}
    if(length(record,roleTalk[live.talkIndex]))play(record,roleTalk[live.talkIndex]);
   }
-  function behave(record,dt){
+   function behave(record,dt){
    live.yaw??=pose.yaw;live.next-=dt;
    if(!length(record,live.clip))live.clip=idleClip(record);
    const player=live.roam?.player?.()??null,at=watch?.();
+   const base=idleClip(record),canWalkTurn=length(record,WALK)>0;
    if(at){
-    // In conversation: smoothly turn toward the speaker within ~0.25-0.4 s and talk with the hands.
-    live.mode='talk';turnToward(Math.atan2(at.x-pose.position[0],at.z-pose.position[2]),dt*2.1);
+    // In conversation: step around with Casual_Walk when facing away, then talk with the hands.
+    const wantYaw=Math.atan2(at.x-pose.position[0],at.z-pose.position[2]);
+    live.mode='talk';
+    if(canWalkTurn){
+     const diff=Math.abs(wrap(wantYaw-live.yaw));
+     if(!live.turning&&diff>=TALK_TURN_START)live.turning=true;
+     if(live.turning){
+      play(record,WALK);
+      turnToward(wantYaw,dt*1.35);
+      if(Math.abs(wrap(wantYaw-live.yaw))<=TURN_STEP_STOP){live.turning=false;nextTalk(record);}
+      return;
+     }
+    }else{
+     turnToward(wantYaw,dt*2.1);
+    }
     if(!roleTalk.includes(live.clip)||live.clipTime>=length(record,live.clip))nextTalk(record);
     return;
    }
    // Out of a conversation the actor rests on the standing idle first: a fidget drawn here was cut 2.5 s in.
-   if(live.mode==='talk'){if(live.walkYaw!==null){live.mode='walk';play(record,WALK);live.next=20;}else{scriptedWalk=false;play(record,idleClip(record));live.mode='idle';live.next=2.5;}}
-   settleFidget(record);
-   // Someone close by: stop and look over (a light gaze), then carry on.
+   if(live.mode==='talk'){live.turning=false;if(live.walkYaw!==null){live.mode='walk';play(record,WALK);live.next=20;}else{scriptedWalk=false;play(record,base);live.mode='idle';live.next=2.5;}}
+   // Someone close by: stop strolling, look over with neck/head gaze, and step-turn with Casual_Walk
+   // only when the player is wide enough to need a body turn (never sliding rigid feet in Idle_Stand).
    const dx=player?player.x-pose.position[0]:0,dz=player?player.z-pose.position[2]:0,close=player&&dx*dx+dz*dz<NOTICE_SQ;
    live.face=close?player:null;
-   if(close&&live.walkYaw===null&&live.gestureLeft<=0){if(live.mode==='walk'){chooseIdle(record);}turnToward(Math.atan2(dx,dz),dt*.5);return;}
+   if(close&&live.walkYaw===null&&live.gestureLeft<=0){
+    const wantYaw=Math.atan2(dx,dz),diff=Math.abs(wrap(wantYaw-live.yaw));
+    if(live.mode==='walk'){
+     scriptedWalk=false;live.mode='idle';
+     if(canWalkTurn&&diff>TURN_STEP_STOP){live.turning=true;play(record,WALK);}
+     else{live.turning=false;play(record,base);}
+    }
+    const inFidget=live.mode==='idle'&&live.clip!==base&&live.clip!==WALK;
+    if(inFidget){
+     if(live.clipTime>=length(record,live.clip)-FADE){
+      if(canWalkTurn&&diff>=PROXIMITY_TURN_START){live.turning=true;play(record,WALK);}
+      else play(record,base);
+     }
+     return;
+    }
+    if(canWalkTurn){
+     if(!live.turning&&diff>=PROXIMITY_TURN_START){live.turning=true;play(record,WALK);}
+     if(live.turning){
+      play(record,WALK);
+      turnToward(wantYaw,dt*.80);
+      if(Math.abs(wrap(wantYaw-live.yaw))<=TURN_STEP_STOP){live.turning=false;play(record,base);}
+     }else if(live.clip!==base){
+      play(record,base);
+     }
+    }else{
+     turnToward(wantYaw,dt*.5);
+    }
+    return;
+   }
+   if(live.turning){live.turning=false;if(live.mode!=='walk')play(record,base);}
+   settleFidget(record);
    if(live.gestureLeft>0){live.gestureLeft-=dt;if(live.gestureLeft<=0)chooseIdle(record);return;}
    if(live.mode==='walk'){
     const tx=live.target.x-pose.position[0],tz=live.target.z-pose.position[2],gap=Math.hypot(tx,tz);
@@ -271,8 +318,8 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
     // A story pose owns the body (see overlay): no strolling, fidgets or gaze under it.
     const holding=held&&length(record,held.clip)>0;
     const baseIdle=idleClip(record);
-    if(overlay||holding){if(!holding&&live.clip!==baseIdle)play(record,baseIdle);live.mode='idle';live.gestureLeft=0;}else behave(record,dt);
-    const clipRate=live.mode==='walk'?Math.min(2.1,Math.max(.35,(live.actualSpeed??WALK_SPEED)/WALK_SPEED)):profile.animRate;
+    if(overlay||holding){if(!holding&&live.clip!==baseIdle)play(record,baseIdle);live.mode='idle';live.turning=false;live.gestureLeft=0;}else behave(record,dt);
+    const clipRate=live.turning?(live.mode==='talk'?.85:.72)*profile.walkRate:live.mode==='walk'?Math.min(2.1,Math.max(.35,(live.actualSpeed??WALK_SPEED)/WALK_SPEED)):profile.animRate;
     live.clipTime+=dt*clipRate;if(!live.fromStill)live.fromTime+=dt*profile.animRate;live.fade=Math.max(0,live.fade-dt);
     if(hidden){
      hiddenInterval=live.mode==='walk' ? .5 : 1;
@@ -324,7 +371,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    },
    place(x,y,z,yaw=0){
     if(sleeping)actor.tick(0,true);
-    scriptedWalk=false;live.route=null;
+    scriptedWalk=false;live.route=null;live.turning=false;
     pose={position:[x,y,z],yaw};live.yaw=yaw;if(live.roam){live.roam.home.x=x;live.roam.home.z=z;}if(live.mode==='walk')live.mode='idle';
     if(block)return block.place(x,y,z,yaw);
     if(wake){const resolve=wake;wake=null;resolve();}
@@ -343,11 +390,11 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
     if(sleeping)actor.tick(0,true);
     live.route=via?.length?[...via,{x,z}]:null;live.routeIndex=0;
     const first=live.route?.[0];
-    held=null;heldSampled=false;scriptedWalk=true;live.walkSpeed=speed;live.target.x=first?.x??x;live.target.z=first?.z??z;live.walkYaw=yaw;
+    held=null;heldSampled=false;scriptedWalk=true;live.turning=false;live.walkSpeed=speed;live.target.x=first?.x??x;live.target.z=first?.z??z;live.walkYaw=yaw;
     live.walkHeight=heightAt;live.mode='walk';live.next=20;live.gestureLeft=0;
     const record=npc?.get?.(instanceId);if(record?.ready)play(record,WALK);else live.clip=WALK;
    },
-   gesture(clip){const record=npc?.get?.(instanceId);if(record?.ready&&!length(record,clip)&&STAND_IN[clip])clip=STAND_IN[clip];if(!record?.ready||!length(record,clip))return;if(sleeping)actor.tick(0,true);live.mode='idle';play(record,clip);live.gestureLeft=Math.min(2.2,length(record,clip));},
+   gesture(clip){const record=npc?.get?.(instanceId);if(record?.ready&&!length(record,clip)&&STAND_IN[clip])clip=STAND_IN[clip];if(!record?.ready||!length(record,clip))return;if(sleeping)actor.tick(0,true);live.mode='idle';live.turning=false;play(record,clip);live.gestureLeft=Math.min(2.2,length(record,clip));},
    // A story pose over the idle clip (lying thrown, pushing the wagon):
    // fn(root, asset, dt) runs each frame after the clip is sampled and may
    // set the root and turn bones; null hands the body back. It may return

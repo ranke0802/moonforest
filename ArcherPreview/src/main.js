@@ -52,6 +52,7 @@ import {updatePlainsBoundaryAtmosphere} from './plains-boundary-atmosphere.js';
 import {travelWaypoint} from './map-waypoints.js';
 import {applyPlayerDetail} from './player-detail.js';import {mergePlayerMeshes} from './player-mesh-merge.js';import {createRefreshMeter,calibrationMs} from './display-refresh.js';import {createDeviceCondition,calibrationDue} from './device-condition.js';import {simplifierReady,simplifyEnabled,simplifyOwnMesh} from './mesh-simplify.js';
 import {CaveCameraGuard,cavePlayerMarkerClear} from './witch-cave-camera.js';
+import {OutdoorCameraGuard} from './outdoor-camera-guard.js';
 import {waitForSceneReady} from './scene-ready.js';
 import {worldSpawn,mapForCharacter,isWorldCharacter,travelUrl} from './map-route.js';
 import {createMapPortal,consumeTravel,villageTravelLimit,clampVillageExit,safeRoadArrival,VILLAGE_EXIT_LIMIT} from './map-travel.js';
@@ -93,6 +94,7 @@ import { BOSS_ACTIVE_MOTIONS } from './boss-spec.js';
 import {createSceneryStrikes} from './scenery-strikes.js';
 import { PlayerStrikeSampler, PLAYER_STRIKE_AIM_YAW, PLAYER_STRIKES, setPlayerGuardLift } from './player-strikes.js';
 import {createJumpPose} from './v03/jump-pose.js';
+import {createPlayerGaze} from './v03/player-gaze.js';
 import {createFootDust} from './v03/foot-dust.js';
 import {JumpSurfaces} from './v03/jump-surfaces.js';
 import {createSwordTrail,setupSwordTrailSettings} from './sword-trail.js';
@@ -393,7 +395,7 @@ function applyAdaptivePerformance(){try{globalThis.localStorage?.setItem(ADAPTIV
 let rollDirection={x:0,z:1},breakfallSeen=0;
 const strikeSampler=new PlayerStrikeSampler();
 // 0.3 jump (v03/jump-pose.js): the lift node's pose layer for the loaded player, and a scratch anchor.
-let jumpPose=null,jumpSurfaces=null,footDust=null;const jumpBefore=new Vector3();
+let jumpPose=null,jumpSurfaces=null,footDust=null,playerGaze=null;const jumpBefore=new Vector3();
 // render() scratch: positions before a move (read by the constraint calls only) and the run step.
 const recoilBefore=new Vector3(),rollBefore=new Vector3(),moveBefore=new Vector3(),moveForward=new Vector3(),moveRight=new Vector3(),moveDirection=new Vector3(),moveStep=new Vector3();
 const frameMovement={x:0,y:0,run:false,alive:true,worldX:0,worldZ:0};const NO_DIRECTION=Object.freeze({x:0,z:0});
@@ -1134,7 +1136,7 @@ async function loadCharacter() {
     await migrateCachedGlb(config, manifestUrl);loadMark('load:cache-migrated');
     const modelUrl = new URL(config.model, manifestUrl);
     const rootUrl = new URL('.', modelUrl).href;
-    meleeAim?.reset();meleeAim=null;jumpPose?.dispose();jumpPose=null;jumpSurfaces?.reset();jumpSurfaces=world.playerJumpSurfaces=null;footDust?.dispose();footDust=null;setPlayerGuardLift(0);swordTrail?.clear();if (animator) animator.dispose();
+    meleeAim?.reset();meleeAim=null;jumpPose?.dispose();jumpPose=null;playerGaze?.reset();playerGaze=null;jumpSurfaces?.reset();jumpSurfaces=world.playerJumpSurfaces=null;footDust?.dispose();footDust=null;setPlayerGuardLift(0);swordTrail?.clear();if (animator) animator.dispose();
     equipment?.dispose(); equipment = null;
     if (container) { for (const mesh of container.meshes) world.shadows.removeShadowCaster(mesh, false); container.dispose(); }
     boss?.combat?.v02Impact?.reset();
@@ -1216,6 +1218,7 @@ async function loadCharacter() {
     boss.playerNodes=Object.fromEntries(container.transformNodes.map(node=>[node.name,node]));
     if(isV2())meleeAim=new PlayerMeleeAim(container);
     // 0.3: the controller jumps; the pose layer lives as long as this player (released above on reload).
+    if(isV2()&&world.gameplayV03)playerGaze=createPlayerGaze({actor,nodes:container.transformNodes,forwardYaw:()=>config?.forwardYaw??0});
     if(isV2()&&world.gameplayV03&&actor.metadata?.jumpLift){
       controller.enableJump();
       jumpSurfaces=world.playerJumpSurfaces=new JumpSurfaces();
@@ -1405,9 +1408,11 @@ function syncCameraFocus(dt,options){
     if(jumpPose)target.y+=jumpPose.cameraOffset(cameraFollow.settings.followMotion);
   }
   const focusBias=!scripted&&!elenaReview&&world.gameplayV03?world.v03?.cameraFocusOffset:null;
+  let focusActive=false;
   if(focusBias&&focusBias.weight>0){
     if(input?.cameraPointers?.size>0||input?.mousePointer!=null)world.v03.cancelCameraFocusOffset?.();
     else{
+      focusActive=true;
       const w=focusBias.weight;
       target.x+=(focusBias.x-target.x)*w;
       target.y+=(focusBias.y-target.y)*w;
@@ -1416,10 +1421,14 @@ function syncCameraFocus(dt,options){
   }
   const pan=input?.panOffset;
   if(pan){target.x+=pan.x;target.y+=pan.y;target.z+=pan.z;}
+  // Keep signature finish focus tracking on real time so hit-stop/slow-mo never stalls and snaps the camera.
+  const focusDt=focusActive&&Number.isFinite(options?.realDt)&&options.realDt>0?options.realDt:dt;
   const pitchFollow=cameraFollow.pitchFollow??={snap:false,exact:false};pitchFollow.snap=options?.snap||scripted?.snap===true;pitchFollow.exact=!!scripted;
-  cameraPitch.follow(target,dt,pitchFollow);
+  cameraPitch.follow(target,focusDt,pitchFollow);
   const caveCamera=world.caveCamera;
-  if(caveCamera){const caveFollow=cameraFollow.caveFollow??={stable:false,exact:false};caveFollow.stable=!cameraFollow.settings.followMotion;caveFollow.exact=!!scripted;caveCamera.follow(target,dt,caveFollow);}
+  if(caveCamera){const caveFollow=cameraFollow.caveFollow??={stable:false,exact:false};caveFollow.stable=!cameraFollow.settings.followMotion;caveFollow.exact=!!scripted;caveCamera.follow(target,focusDt,caveFollow);}
+  const outdoorCamera=world.outdoorCamera;
+  if(outdoorCamera){const outdoorFollow=cameraFollow.outdoorFollow??={exact:false,bodyScale:1};outdoorFollow.exact=!!scripted;outdoorFollow.bodyScale=playerDimensions(actor).ratio;outdoorCamera.follow(target,focusDt,outdoorFollow);}
 }
 
 function render(dt) {
@@ -1463,7 +1472,7 @@ function render(dt) {
   if(!simulateFrame||!ready||loadingAsset||mapTransition?.busy)boss?.combat?.passiveRecovery?.reset();
   if(!simulateFrame&&world.v03?.stageHidden&&(coveredFrames=(coveredFrames+1)%12)!==0)return;
   if(world.coveredDraw&&loadingAsset&&!ready){world.coveredDraw.held=(world.coveredDraw.held|0)+1;return;}
-  if(!simulateFrame){syncCameraFocus(0);world.caveCamera?.beginFrame();syncCaveFog();world.scene.render(!world.caveCamera?.applied);screenProjection.beginFrame();updateStaminaNotice();updateHealthBars();goldLootView.project(screenProjection);world.caveCamera?.endFrame();return;}
+  if(!simulateFrame){syncCameraFocus(0);world.caveCamera?.beginFrame();world.outdoorCamera?.beginFrame();syncCaveFog();world.scene.render(!(world.caveCamera?.applied||world.outdoorCamera?.applied));screenProjection.beginFrame();updateStaminaNotice();updateHealthBars();goldLootView.project(screenProjection);world.outdoorCamera?.endFrame();world.caveCamera?.endFrame();return;}
   const framePreludeStart=frameDiagnostics.mark();
   elapsed += dt;
   world.tick(elapsed);
@@ -1565,7 +1574,7 @@ function render(dt) {
     const nextRest=!!thermal?.idleRest&&!busy&&frameLimit<=(thermal.idleFpsCap??30);
     if(nextRest!==thermalResting){thermalResting=nextRest;applyAdaptiveShadows();}
     const playerAnimationStart=frameDiagnostics.mark();
-    jumpPose?.restore();meleeAim?.restore();meleeAimDt=dt;
+    jumpPose?.restore();meleeAim?.restore();playerGaze?.restore();meleeAimDt=dt;
     // 0.3 jump: a Blender jump clip (or the plunge's fallback clip) when one covers this frame.
     const jumpShown=jumpPose?.animation(result)??null;
     if(!jumpShown&&result.state==='chainThrow'&&result.moving){
@@ -1699,11 +1708,13 @@ function render(dt) {
     goldLootView.sync(goldLoot.drops);
     // worldUpdateMs stays the whole block; the four parts name where a long one went
     // (S23 2026-11-25: 226 ms and 98 ms frames here, part unknown). Marks are null when not recording.
-    const worldUpdateStart=frameDiagnostics.mark();syncCameraFocus(dt);
+    const cameraSyncOptions=cameraFollow.syncOptions??={realDt:0};cameraSyncOptions.realDt=realDt;
+    const worldUpdateStart=frameDiagnostics.mark();syncCameraFocus(dt,cameraSyncOptions);
     {const lift=!!(world.v03?.playing&&actor&&boss&&!world.v03.cameraFocus&&!world.firstPerson?.active&&!mapTransition?.busy);
      if(lift){foeLiftFocus.copyFrom(actor.position);foeLiftFocus.y+=playerDimensions(actor).chestHeight;}
      foeLift.update(world.camera,foeLiftFocus,boss?.encounters,dt,lift);}
     world.caveCamera?.beginFrame();
+    world.outdoorCamera?.beginFrame();
     if(isVillage()){world.camera.getViewMatrix();world.camera.getProjectionMatrix();}
     updatePlainsBoundaryAtmosphere(world,actor.position);world.lighting.follow(actor.position);
     frameDiagnostics.measure('worldCameraMs',worldUpdateStart);
@@ -1746,7 +1757,7 @@ function render(dt) {
     actorShadowState.player=actor;actorShadowState.playerVisible=actor?.isEnabled?.()!==false;actorShadowState.horse=world.riding;actorShadowState.encounters=boss?.encounters;actorShadowState.forEachNpc=world.v03?.story?.forEachCastShadow;actorShadowState.sceneryRecords=world.villageVisibility?.records??null;actorShadowState.lighting=world.lighting;actorShadowState.terrain=world.terrain;
     world.actorContactShadows.update(actorShadowState);
   }
-  try{world.v03?.beforeRender?.();world.scene.render(!world.caveCamera?.applied);}finally{world.v03?.afterRender?.();}
+  try{world.v03?.beforeRender?.();world.scene.render(!(world.caveCamera?.applied||world.outdoorCamera?.applied));}finally{world.v03?.afterRender?.();}
   frameDiagnostics.measure('sceneCallMs',sceneCallStart);
   const projectedHudStart=frameDiagnostics.mark();
   screenProjection.beginFrame();
@@ -1754,6 +1765,7 @@ function render(dt) {
   damageNumbers?.update(dt,screenProjection);
   goldLootView.project(screenProjection);
   updateHealthBars();
+  world.outdoorCamera?.endFrame();
   world.caveCamera?.endFrame();
   frameDiagnostics.measure('hudUpdateMs',projectedHudStart);
 }
@@ -1895,6 +1907,7 @@ try {
   };
   if(world.cave)ensureCaveStoryInspection();
   world.caveCamera=new CaveCameraGuard(world);
+  world.outdoorCamera=new OutdoorCameraGuard(world);
   setSceneCharacterStyles(world.scene,characterStylePanel.settings.value);
   cameraZoom=new CameraZoom(world.camera,{referenceRadius:isVillage()?17:4.8,storage:equipmentStorage,key:`moonforest-camera-zoom-${isVillage()?'world':'training'}-v1`,
     // 0.3 field zoom limits. Personal ranges carry forward.
@@ -1983,6 +1996,10 @@ try {
     if(combatResult.moving&&combatResult.state==='chainThrow')world.v03?.runningThrowPose?.(combatResult,animator);
     // 0.3 sword wave: the light combo's whip and elbow limit, before the blade is sampled.
     world.v03?.strikePose?.(combatResult,actor,animator,meleeAimDt);
+    if(playerGaze){
+      const canGaze=!!(world.gameplayV03&&world.v03?.playing&&!world.firstPerson?.active&&!world.riding?.active&&!world.v03.story?.sceneActive&&!world.v03.holdsPlayer&&!combatResult.airborne&&!combatResult.captured&&!combatResult.staggered&&!combatResult.groggy&&!combatResult.guarding&&!ATTACK_STATES.has(combatResult.state)&&!controller?.dead);
+      playerGaze.apply(meleeAimDt,canGaze);
+    }
     frameDiagnostics.measure('playerMeleeAimMs',meleeAimStart);
     const attackBonus=(world.v03?.playing&&townServices)?townServices.attackPower+(world.v03.strikeBonus??0):equippedSwordBonus();
     const strikeLift=jumpPose?.strikeLift()??0;
@@ -2018,7 +2035,10 @@ try {
     const bossStop=isV2()?boss.poseAndContacts(actor,combatResult,sample,world.v03?.chainEquipped?null:shieldNode):0;
     frameDiagnostics.measure('contactsMs',contactsStart);
     const targetStop=!controller.captured&&!controller.staggerRemaining&&(!cast||controller.action?.greatAttack===cast)?training.melee(sample,boss.combat.onBladeContact,world.navigation):0;
-    if(isV2())controller.pauseOnImpact(Math.max(bossStop||0,targetStop||0));
+    const rawStop=Math.max(bossStop||0,targetStop||0);
+    const v03Stop=world.gameplayV03?(world.v03?.hitStopRemaining??0):0;
+    const extraStop=world.gameplayV03?Math.max(0,rawStop-v03Stop):rawStop;
+    if(isV2()&&extraStop>0)controller.pauseOnImpact(extraStop);
   });
   training = createTrainingTargets(world.scene, world.shadows,damageFeedback,world.terrain,world.gameplayV03?{definitions:[]}:undefined);
   world.trainingTargets=training;
@@ -2072,7 +2092,7 @@ try {
       frameLoop?.setPaused(true);frameDiagnostics.suspend();if(!quiet){audio.stopAll();audio.play('portal_depart');}actionAudio.reset();
       boss.hide();releaseNpcInteriorInkResources(world.scene);applyPlayerFlash(container?.meshes,boss?.playerReaction,staminaFeedback);for(const enemy of boss.allPooled)enemy.routeState={};
       goldLoot.clearDrops();goldLootView.clear();projectiles.clear();training.setSelected(null);
-      combatResult=null;meleeAim?.reset();lungeState.id=null;lungeState.foe=null;strikeSampler.reset();swordTrail?.clear();mapPortal?.dispose();mapPortal=null;
+      combatResult=null;meleeAim?.reset();playerGaze?.reset();lungeState.id=null;lungeState.foe=null;strikeSampler.reset();swordTrail?.clear();mapPortal?.dispose();mapPortal=null;
       world.nextMapPrefetch?.travel(new URL(href,location.href).searchParams.get('character'));world.cancelResourceDownloads?.();
       prepareFixedLayouts(fixedLayoutsForCharacter(new URL(href,location.href).searchParams.get('character'))).catch(()=>{});
     },
@@ -2171,6 +2191,7 @@ try {
       frameLoop.failed=true;frameLoop.setPaused(true);input.reset();cancelAttackInput();audio.setSuspended(true);updateButtons();
       console.error('[Game frame]',error);loadingView.fail('게임 실행이 중단되었습니다','다시 불러오기를 눌러 주세요. '+frameFailure.message,{error,phase:'frame'});
     }finally{
+      world.outdoorCamera?.endFrame();
       world.caveCamera?.endFrame();
       if(frameDiagnostics.collecting){
         shaderBirths.endFrame();
@@ -2621,7 +2642,7 @@ try {
       projectFeet:point=>screenProjection?.transform?screenProjection.project(point):null,
       offerMount:()=>world.riding?.offer(),ownsMount:()=>world.riding?.owned??null,
       // U48: trees between the camera and the one being talked to fade like those before the hero.
-      viewPartner:point=>{if(point)world.treeOcclusion?.setPartner?.(point.x,point.z);else world.treeOcclusion?.clearPartner?.();},
+      viewPartner:(point,height)=>{if(point)world.treeOcclusion?.setPartner?.(point.x,point.z);else world.treeOcclusion?.clearPartner?.();playerGaze?.setTarget(point,height);},
       faceWaveTarget:(yaw,id)=>{
         if(actor&&combatResult?.actionId===id&&!combatResult.captured&&!combatResult.staggered&&!combatResult.greatAttack)
           faceStrike(yaw+(config.forwardYaw||0),combatResult.state);

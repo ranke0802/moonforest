@@ -1,0 +1,195 @@
+// Natural upper-body & head gaze toward a conversation partner (0.3).
+// Splits the turn across Spine2 (22%), Neck (62%, matching Mixamo chin skinning)
+// and Head (16%) within comfortable human limits (~46 deg yaw, ~13 deg pitch),
+// smoothly eases in/out, and restores local quaternions before each clip sample
+// so nothing ever accumulates or drifts. Zero per-frame allocations.
+import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+
+export const PLAYER_GAZE_LIMITS=Object.freeze({
+ maxTotalYaw:.80,       // ~45.8 deg total comfortable turn
+ spineYawShare:.22,     // max ~10.1 deg upper chest
+ neckYawShare:.62,      // max ~28.4 deg neck (main turn; avoids Mixamo jaw stretch)
+ headYawShare:.16,      // max ~7.3 deg head
+ maxPitchUp:.22,        // ~12.6 deg up
+ maxPitchDown:.18,      // ~10.3 deg down
+ neckPitchShare:.65,
+ headPitchShare:.35,
+ behindStart:1.85,      // ~106 deg: begins easing into a natural over-the-shoulder glance
+ behindDead:3.04,       // ~174 deg: directly behind spine -> relax gently
+ easeInRate:3.4,        // ~0.30 s smooth entry
+ easeOutRate:4.0,       // ~0.25 s smooth return
+ trackRate:9.0,
+ defaultTargetHeight:1.52,
+});
+
+const UP=new Vector3(0,1,0);
+const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+
+// Maps any relative yaw (-PI..PI) to a natural, non-grotesque head-turn angle.
+export function naturalGazeYaw(relYaw,sideLock=0){
+ const a=wrap(relYaw),abs=Math.abs(a),L=PLAYER_GAZE_LIMITS;
+ if(abs<=L.behindStart)return clamp(a,-L.maxTotalYaw,L.maxTotalYaw);
+ if(abs>=L.behindDead)return 0;
+ const sign=sideLock||(a<0?-1:1);
+ // Smooth over-the-shoulder glance: holds ~44 deg near 106 deg, eases down toward ~22 deg before dead-behind.
+ const t=(abs-L.behindStart)/(L.behindDead-L.behindStart);
+ const smooth=t*t*(3-2*t);
+ return sign*L.maxTotalYaw*(1-smooth*.52);
+}
+
+function findNode(list,name){
+ for(let i=0;i<list.length;i++){
+  const node=list[i];
+  if(!node||node.isDisposed?.())continue;
+  if(node.name===name||node.name.endsWith(' '+name)||node.name.endsWith('.'+name))return node;
+ }
+ return null;
+}
+
+export function createPlayerGaze({actor,nodes=null,forwardYaw=()=>0}={}){
+ const list=nodes??actor?.getDescendants?.(false)??[];
+ const spine=findNode(list,'mixamorig:Spine2');
+ const neck=findNode(list,'mixamorig:Neck');
+ const head=findNode(list,'mixamorig:Head');
+ const joints=[spine,neck,head].filter(Boolean);
+ const saved=joints.map(()=>new Quaternion());
+ let applied=false;
+
+ const targetPoint=new Vector3();
+ let liveTarget=null,targetHeight=PLAYER_GAZE_LIMITS.defaultTargetHeight,hasTarget=false;
+ let weight=0,currentYaw=0,currentPitch=0,sideLock=0;
+
+ const deltaQ=new Quaternion(),desiredQ=new Quaternion(),parentInvQ=new Quaternion();
+ const rightAxis=new Vector3(),headPos=new Vector3();
+
+ function ensureQuat(node){
+  if(!node.rotationQuaternion){
+   node.rotationQuaternion=Quaternion.FromEulerAngles(node.rotation?.x??0,node.rotation?.y??0,node.rotation?.z??0);
+  }
+  return node.rotationQuaternion;
+ }
+
+ function rotateWorld(node,axis,radians){
+  if(!node||Math.abs(radians)<1e-5||!node.parent)return;
+  const q=ensureQuat(node);
+  node.computeWorldMatrix(true);
+  Quaternion.RotationAxisToRef(axis,radians,deltaQ);
+  deltaQ.multiplyToRef(node.absoluteRotationQuaternion,desiredQ);
+  node.parent.computeWorldMatrix(true);
+  parentInvQ.copyFrom(node.parent.absoluteRotationQuaternion).conjugateInPlace();
+  parentInvQ.multiplyToRef(desiredQ,q);
+  q.normalize();
+  node.markAsDirty();
+  node.computeWorldMatrix(true);
+  for(const child of node.getDescendants(false))child.computeWorldMatrix?.(true);
+ }
+
+ function restore(){
+  if(!applied)return;
+  applied=false;
+  for(let i=0;i<joints.length;i++){
+   const node=joints[i];
+   if(!node||node.isDisposed?.()||!node.rotationQuaternion)continue;
+   node.rotationQuaternion.copyFrom(saved[i]);
+   node.markAsDirty();
+  }
+ }
+
+ function setTarget(point,height){
+  if(point&&Number.isFinite(point.x)&&Number.isFinite(point.z)){
+   liveTarget=point;
+   targetHeight=Number.isFinite(height)&&height>0?height*.88:PLAYER_GAZE_LIMITS.defaultTargetHeight;
+   targetPoint.set(point.x,(Number.isFinite(point.y)?point.y:0)+targetHeight,point.z);
+   if(!hasTarget)sideLock=0;
+   hasTarget=true;
+  }else{
+   liveTarget=null;
+   hasTarget=false;
+   sideLock=0;
+  }
+ }
+
+ function apply(dt,enabled=true){
+  if(!joints.length||!actor||actor.isDisposed?.())return false;
+  const step=Number.isFinite(dt)?Math.max(0,Math.min(.1,dt)):0;
+  const want=hasTarget&&enabled?1:0;
+  if(want>weight)weight=Math.min(1,weight+step*PLAYER_GAZE_LIMITS.easeInRate);
+  else if(want<weight)weight=Math.max(0,weight-step*PLAYER_GAZE_LIMITS.easeOutRate);
+  if(weight<=1e-4){
+   weight=0;currentYaw=0;currentPitch=0;sideLock=0;
+   return false;
+  }
+
+  if(hasTarget&&liveTarget&&Number.isFinite(liveTarget.x)&&Number.isFinite(liveTarget.z)){
+   targetPoint.set(liveTarget.x,(Number.isFinite(liveTarget.y)?liveTarget.y:0)+targetHeight,liveTarget.z);
+  }
+
+  actor.computeWorldMatrix(true);
+  if(head&&!head.isDisposed?.()){head.computeWorldMatrix(true);headPos.copyFrom(head.getAbsolutePosition());}
+  else headPos.set(actor.position.x,actor.position.y+1.38,actor.position.z);
+
+  const dx=targetPoint.x-headPos.x,dy=targetPoint.y-headPos.y,dz=targetPoint.z-headPos.z;
+  const horiz=Math.hypot(dx,dz);
+  if(horiz>.12){
+   const bodyYaw=(actor.rotation?.y??0)-(forwardYaw?.()??0);
+   const relYaw=wrap(Math.atan2(dx,dz)-bodyYaw);
+   if(!sideLock&&Math.abs(relYaw)>1.35&&Math.abs(relYaw)<PLAYER_GAZE_LIMITS.behindDead){
+    sideLock=relYaw<0?-1:1;
+   }
+   const goalYaw=naturalGazeYaw(relYaw,sideLock);
+   const rawPitch=clamp(Math.atan2(dy,horiz),-PLAYER_GAZE_LIMITS.maxPitchDown,PLAYER_GAZE_LIMITS.maxPitchUp);
+   const goalPitch=rawPitch*Math.max(.35,Math.cos(goalYaw));
+   const alpha=step>0?1-Math.exp(-PLAYER_GAZE_LIMITS.trackRate*step):1;
+   currentYaw+=(goalYaw-currentYaw)*alpha;
+   currentPitch+=(goalPitch-currentPitch)*alpha;
+  }
+
+  const eased=weight*weight*(3-2*weight);
+  const yaw=currentYaw*eased,pitch=currentPitch*eased;
+  if(Math.abs(yaw)<1e-4&&Math.abs(pitch)<1e-4)return false;
+
+  for(let i=0;i<joints.length;i++){
+   saved[i].copyFrom(ensureQuat(joints[i]));
+  }
+  applied=true;
+
+  const bodyYaw=(actor.rotation?.y??0)-(forwardYaw?.()??0);
+  const lookYaw=bodyYaw+yaw;
+  rightAxis.set(Math.cos(lookYaw),0,-Math.sin(lookYaw));
+
+  // Distribute turn smoothly from chest -> neck -> head (parents before children).
+  if(spine&&!spine.isDisposed?.())rotateWorld(spine,UP,yaw*PLAYER_GAZE_LIMITS.spineYawShare);
+  if(neck&&!neck.isDisposed?.()){
+   rotateWorld(neck,UP,yaw*PLAYER_GAZE_LIMITS.neckYawShare);
+   rotateWorld(neck,rightAxis,-pitch*PLAYER_GAZE_LIMITS.neckPitchShare);
+  }
+  if(head&&!head.isDisposed?.()){
+   rotateWorld(head,UP,yaw*PLAYER_GAZE_LIMITS.headYawShare);
+   rotateWorld(head,rightAxis,-pitch*PLAYER_GAZE_LIMITS.headPitchShare);
+  }
+  return true;
+ }
+
+ function reset(){
+  restore();
+  liveTarget=null;hasTarget=false;weight=0;currentYaw=0;currentPitch=0;sideLock=0;
+ }
+
+ return {
+  get ready(){return joints.length>0;},
+  get active(){return applied;},
+  setTarget,
+  restore,
+  apply,
+  reset,
+  inspect:()=>({
+   ready:joints.length>0,
+   active:applied,
+   hasTarget,
+   weight:+weight.toFixed(3),
+   yawDeg:+(currentYaw*180/Math.PI).toFixed(1),
+   pitchDeg:+(currentPitch*180/Math.PI).toFixed(1),
+  }),
+ };
+}

@@ -37,7 +37,11 @@ function roadOutwardProgress(mapId,portal,position){
 }
 const RETURN_ROAD_MOVEMENT=0.3;
 // Where each road strip starts, in the same outward measure (0.3 roadDepth below).
-const ROAD_START=Object.freeze({'village>warrior-plains':73,'monster-forest>warrior-plains':48,'great-plains>warrior-v3':-77.5,'great-plains>warrior-v4':-54});
+// Keep >=2 m hysteresis between reciprocal 0.3 road triggers so crossing in either
+// direction lands clear of the reverse trigger and never prompts/bounces on arrival:
+//   village -> plains: z >= 75.0   |   plains -> village: p.z <= 73.0 (2.0 m gap)
+//   forest  -> plains: z >= 50.0   |   plains -> forest : p.z <= 47.5 (2.5 m gap)
+const ROAD_START=Object.freeze({'village>warrior-plains':73,'monster-forest>warrior-plains':48,'great-plains>warrior-v3':-75,'great-plains>warrior-v4':-49.5});
 // How far into its strip the player has walked toward the destination (metres).
 export function roadDepth(mapId,portal,position){
  const progress=roadOutwardProgress(mapId,portal,position),start=ROAD_START[mapId+'>'+portal?.destination];
@@ -133,13 +137,18 @@ export function createMapPortal(world,{button,getState,onTravel,storage,persistT
     }
     if(returnGate&&dt>0&&sinceArrival<returnGate.seconds&&!state.loading&&!asking)sinceArrival+=dt;
     if(disarmed&&position){
-      disarmState.position=position;const still=inside(disarmed,disarmState);disarmState.position=null;
-      if(!still){disarmed=null;shutByStory=false;}
-      else if(!shutByStory){
+      if(state.loading){
         const progress=roadOutwardProgress(world.mapId,disarmed,position);
-        if(Number.isFinite(progress)){
-          if(!Number.isFinite(inwardProgress)||progress<inwardProgress)inwardProgress=progress;
-          else if(progress-inwardProgress>=RETURN_ROAD_MOVEMENT)disarmed=null;
+        if(Number.isFinite(progress))inwardProgress=progress;
+      }else{
+        disarmState.position=position;const still=inside(disarmed,disarmState);disarmState.position=null;
+        if(!still){disarmed=null;shutByStory=false;}
+        else if(!shutByStory){
+          const progress=roadOutwardProgress(world.mapId,disarmed,position);
+          if(Number.isFinite(progress)){
+            if(!Number.isFinite(inwardProgress)||progress<inwardProgress)inwardProgress=progress;
+            else if(progress-inwardProgress>=RETURN_ROAD_MOVEMENT)disarmed=null;
+          }
         }
       }
     }

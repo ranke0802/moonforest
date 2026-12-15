@@ -18,6 +18,7 @@ uniform float uTime;
 uniform vec3 uCenter;
 uniform vec3 uEyePos;
 uniform vec3 uBoxSize; // x=width, y=height, z=depth
+uniform vec4 uExclude; // xz=town center, w=exclusion radius (0=off)
 uniform float uScale;
 uniform float uSpeed;
 varying vec2 vUv;
@@ -35,15 +36,21 @@ void main(void){
   // Soft fade near volume boundaries and near the camera lens so motes never blow up close-up
   vec3 edgeDist=1.0-abs(rel)/(uBoxSize*0.5);
   float edgeFade=smoothstep(0.0,0.24,min(edgeDist.x,min(edgeDist.y,edgeDist.z)));
-  float nearCamFade=smoothstep(2.4,5.8,length(centerW-uEyePos));
-  float pulse=0.45+0.55*sin(uTime*2.2+moteSeed.w*17.0);
+  float nearCamFade=smoothstep(1.6,3.8,length(centerW-uEyePos));
+  float blink=0.5+0.5*sin(uTime*1.85+moteSeed.w*17.0);
+  float pulse=0.48+0.52*blink;
   // Camera-facing billboard quad
   vec3 camRight=vec3(view[0][0],view[1][0],view[2][0]);
   vec3 camUp=vec3(view[0][1],view[1][1],view[2][1]);
   float size=uScale*(0.65+0.55*fract(moteSeed.w*13.7));
   vec3 worldPos=centerW+(camRight*position.x+camUp*position.y)*size;
+  float townMask=1.0;
+  if(uExclude.w>0.5){
+    // Keep fireflies out of Montheim Village center/houses; spawn softly around the outer trees.
+    townMask=smoothstep(uExclude.w,uExclude.w+8.0,length(centerW.xz-uExclude.xz));
+  }
   vUv=uv;
-  vAlpha=edgeFade*nearCamFade*pulse;
+  vAlpha=edgeFade*nearCamFade*pulse*townMask;
   vSeed=fract(moteSeed.w*7.3);
   gl_Position=viewProjection*vec4(worldPos,1.0);
 }`;
@@ -59,14 +66,79 @@ void main(void){
   vec2 d=vUv*2.0-1.0;
   float r2=dot(d,d);
   if(r2>1.0)discard;
-  // Soft Gaussian glow core + delicate halo (zero hard polygon edges)
-  float core=exp(-r2*9.5);
-  float halo=exp(-r2*3.4)*0.52;
+  // Crisp luminous core + soft warm firefly halo (clearly bright without giant white balls)
+  float core=exp(-r2*7.8);
+  float halo=exp(-r2*2.6)*0.56;
   float glow=(core+halo)*vAlpha*uIntensity;
   if(glow<0.01)discard;
   vec3 col=mix(uColorA,uColorB,vSeed);
-  col+=vec3(0.45,0.48,0.42)*core;
+  col+=vec3(0.45,0.50,0.24)*core;
   gl_FragColor=vec4(col*glow,clamp(glow,0.0,1.0));
+}`;
+
+// 0.3 1-DC single slanted sunbeam (day) / moonbeam (night) descending straight from the
+// sky's exact world-space sun/moon direction onto the terrain: 1 axial-billboard quad, 0 textures, 0 discard.
+const GODRAY_VERTEX=`precision highp float;
+attribute vec3 position;
+attribute vec2 uv;
+attribute vec4 raySeed;   // x,y,z=unused, w=phase
+attribute vec4 rayGround; // xyz=world terrain contact point, w=unused
+#include<instancesDeclaration>
+uniform mat4 viewProjection;
+uniform vec3 uCenter;
+uniform vec3 uEyePos;
+uniform vec3 uRayDir;
+uniform float uTime;
+varying vec2 vUv;
+varying float vAlpha;
+varying float vSeed;
+void main(void){
+  #include<instancesVertex>
+  vec3 axis=normalize(uRayDir);
+  float beamLen=78.0;
+  vec3 basePos=rayGround.xyz-axis*2.4;
+  vec3 midPos=basePos+axis*(beamLen*0.28);
+  vec3 toEye=uEyePos-midPos;
+  float eyeDist=length(toEye);
+  vec3 eyeDir=toEye/max(eyeDist,0.001);
+  vec3 rawSide=cross(axis,eyeDir);
+  float sideLen=length(rawSide);
+  vec3 side=sideLen>0.001?rawSide/sideLen:vec3(1.0,0.0,0.0);
+  // Single graceful shaft: tighter toward the sky/cloud gap, gently fanning out onto the ground
+  float halfW=4.2*mix(1.45,0.52,uv.y);
+  vec3 worldPos=basePos+axis*(uv.y*beamLen)+side*(position.x*halfW);
+  float distFromPlayer=length(rayGround.xz-uCenter.xz);
+  float edgeFade=1.0-smoothstep(32.0,44.0,distFromPlayer);
+  float nearCamFade=smoothstep(3.5,8.5,eyeDist);
+  float angleFade=smoothstep(0.05,0.25,sideLen);
+  float driftPulse=0.88+0.12*sin(uTime*0.32+raySeed.w*6.283);
+  vUv=uv;
+  vAlpha=edgeFade*nearCamFade*angleFade*driftPulse;
+  vSeed=raySeed.w;
+  gl_Position=viewProjection*vec4(worldPos,1.0);
+}`;
+
+const GODRAY_FRAGMENT=`precision highp float;
+varying vec2 vUv;
+varying float vAlpha;
+varying float vSeed;
+uniform vec3 uColor;
+uniform float uIntensity;
+uniform float uTime;
+void main(void){
+  float x=vUv.x*2.0-1.0;
+  float edgeZero=max(0.0,1.0-x*x);
+  float across=exp(-x*x*3.6)*edgeZero;
+  // Soft internal light filaments inside one cohesive beam (never separated thin bars)
+  float s1=0.5+0.5*sin(vUv.x*12.56+vSeed*10.0+uTime*0.14);
+  float s2=0.5+0.5*sin(vUv.x*21.99-vSeed*7.0-uTime*0.09);
+  float strands=0.66+0.34*(s1*0.65+s2*0.35);
+  float foot=smoothstep(0.0,0.08,vUv.y);
+  float top=smoothstep(1.0,0.22,vUv.y);
+  float gOff=(vUv.y-0.07)*10.0;
+  float groundKiss=1.0+0.55*exp(-(gOff*gOff));
+  float a=across*strands*foot*top*groundKiss*vAlpha*uIntensity;
+  gl_FragColor=vec4(uColor*a,clamp(a,0.0,1.0));
 }`;
 
 const RAIN_VERTEX=`precision highp float;
@@ -212,14 +284,16 @@ export function createV03NatureWeather(world,{ios=false}={}){
   const scene=world.scene;
   const touch=!!world.touchDevice;
   const moteCount=ios?56:touch?72:96;
+  const fireflyCount=ios?24:touch?30:38;
   const rainCount=ios?110:touch?140:200;
   const rippleCount=ios?24:touch?30:40;
+  const rayCount=1;
 
   // 1. Soft radial glow motes (pollen by day, fireflies by night/forest)
   const glowMesh=buildQuad('v03-weather-glow',scene,false);
   const glowMat=new ShaderMaterial('v03-weather-glow-mat',scene,{vertexSource:GLOW_VERTEX,fragmentSource:GLOW_FRAGMENT},{
     attributes:['position','uv','moteSeed'],
-    uniforms:['world','view','viewProjection','uTime','uCenter','uEyePos','uBoxSize','uScale','uSpeed','uColorA','uColorB','uIntensity'],
+    uniforms:['world','view','viewProjection','uTime','uCenter','uEyePos','uBoxSize','uExclude','uScale','uSpeed','uColorA','uColorB','uIntensity'],
     needAlphaBlending:true,
     needAlphaTesting:false,
   });
@@ -304,12 +378,45 @@ export function createV03NatureWeather(world,{ios=false}={}){
   caveVeilMesh.freezeWorldMatrix();
   caveVeilMesh.setEnabled(false);
 
+  // 5. 3D slanted ground-reaching sunbeams (day) & moonbeams (night): 1 ThinInstance draw, 0 textures, 0 discard
+  const godrayMesh=buildQuad('v03-weather-godrays',scene,false);
+  const godrayMat=new ShaderMaterial('v03-weather-godrays-mat',scene,{vertexSource:GODRAY_VERTEX,fragmentSource:GODRAY_FRAGMENT},{
+    attributes:['position','uv','raySeed','rayGround'],
+    uniforms:['world','viewProjection','uCenter','uEyePos','uRayDir','uTime','uColor','uIntensity'],
+    needAlphaBlending:true,
+    needAlphaTesting:false,
+  });
+  godrayMat.backFaceCulling=false;
+  godrayMat.disableDepthWrite=true;
+  godrayMat.alphaMode=Constants.ALPHA_ADD;
+  godrayMesh.material=godrayMat;
+  const raySeeds=new Float32Array(rayCount*4);
+  const rayGround=new Float32Array(rayCount*4);
+  raySeeds[3]=0.35;
+  godrayMesh.thinInstanceSetBuffer('matrix',fillIdentityMatrices(rayCount),16,true);
+  godrayMesh.thinInstanceSetBuffer('raySeed',raySeeds,4,true);
+  godrayMesh.thinInstanceSetBuffer('rayGround',rayGround,4,false);
+  godrayMesh.thinInstanceCount=rayCount;
+  godrayMesh.setEnabled(false);
+  let lastRayX=1e9,lastRayZ=1e9,lastRayDirX=1e9,lastRayDirZ=1e9;
+  const rayDirVec=new Vector3(0.45,0.68,-0.55);
+  const rayColor=new Color3(1.0,0.93,0.72);
   const center=new Vector3(0,2,0);
-  const glowBox=new Vector3(26,5.5,26);
+  godrayMat.setVector3('uCenter',center);
+  godrayMat.setVector3('uEyePos',center);
+  godrayMat.setVector3('uRayDir',rayDirVec);
+  godrayMat.setFloat('uTime',0);
+  godrayMat.setColor3('uColor',rayColor);
+  godrayMat.setFloat('uIntensity',0);
+
+  const pollenBox=new Vector3(26,5.5,26);
+  const fireflyBox=new Vector3(22,4.0,22);
   const rainBox=new Vector3(24,14,24);
+  const excludeZone=new Vector4(0,0,0,0);
   const colorA=new Color3(1.0,0.95,0.72),colorB=new Color3(0.84,1.0,0.76);
   let mode='none',enabled=false,rainAmount=0,skipPollen=false,caveApproach=0,disposed=false;
-  glowMat.setVector3('uBoxSize',glowBox);
+  glowMat.setVector3('uBoxSize',pollenBox);
+  glowMat.setVector4('uExclude',excludeZone);
   rainMat.setVector3('uBoxSize',rainBox);
   let glowStyleDirty=true,lastGlowIntensity=-1;
 
@@ -317,12 +424,14 @@ export function createV03NatureWeather(world,{ios=false}={}){
     if(disposed)return;
     const outdoor=enabled&&!world.cave;
     const raining=outdoor&&(mode==='rain'||rainAmount>0.02);
-    const showGlow=outdoor&&!skipPollen&&(mode==='pollen'||mode==='firefly')&&rainAmount<0.95;
+    const showGlow=outdoor&&!skipPollen&&((mode==='firefly')||(mode==='pollen'&&rainAmount<0.95));
     const showCaveVeil=outdoor&&world.mapId==='monster-forest';
+    const showGodrays=outdoor&&!skipPollen&&rainAmount<0.85;
     if(glowMesh.isEnabled()!==showGlow)glowMesh.setEnabled(showGlow);
     if(rainMesh.isEnabled()!==raining)rainMesh.setEnabled(raining);
     if(rippleMesh.isEnabled()!==raining)rippleMesh.setEnabled(raining);
     if(caveVeilMesh.isEnabled()!==showCaveVeil)caveVeilMesh.setEnabled(showCaveVeil);
+    if(godrayMesh.isEnabled()!==showGodrays)godrayMesh.setEnabled(showGodrays);
   }
 
   function syncState(state){
@@ -335,8 +444,8 @@ export function createV03NatureWeather(world,{ios=false}={}){
     const phase=state?.timePhase??state?.timeMode;
     if(mode==='firefly'){
       const ca=caveApproach;
-      colorA.set(0.55+(0.42-0.55)*ca,1.0+(0.86-1.0)*ca,0.88+(1.0-0.88)*ca);
-      colorB.set(0.95+(0.66-0.95)*ca,0.96+(0.42-0.96)*ca,0.52+(0.98-0.52)*ca);
+      colorA.set(0.76+(0.42-0.76)*ca,1.0+(0.86-1.0)*ca,0.46+(1.0-0.46)*ca);
+      colorB.set(1.0+(0.66-1.0)*ca,0.94+(0.42-0.94)*ca,0.40+(0.98-0.40)*ca);
     }else if(phase==='sunset'||phase==='dusk'||phase==='dawn'){
       colorA.set(1.0,0.84,0.52);
       colorB.set(1.0,0.94,0.74);
@@ -351,6 +460,8 @@ export function createV03NatureWeather(world,{ios=false}={}){
   function onMapChanged(){
     if(disposed)return;
     lastRippleX=1e9;lastRippleZ=1e9;
+    lastRayX=1e9;lastRayZ=1e9;lastRayDirX=1e9;lastRayDirZ=1e9;
+    glowStyleDirty=true;
     applyVisibility();
   }
 
@@ -374,16 +485,20 @@ export function createV03NatureWeather(world,{ios=false}={}){
     if(glowMesh.isEnabled()){
       const isFirefly=mode==='firefly';
       const eye=world.camera?.globalPosition??world.camera?.position??center;
-      const fade=Math.max(0,1-rainAmount);
-      center.set(px,py+(isFirefly?1.65:2.1),pz);
+      const fade=isFirefly?Math.max(0.38,1-rainAmount*0.62):Math.max(0,1-rainAmount);
+      center.set(px,py+(isFirefly?1.35:2.1),pz);
       glowMat.setFloat('uTime',seconds);
       glowMat.setVector3('uCenter',center);
       glowMat.setVector3('uEyePos',eye);
-      const glowIntensity=(isFirefly?0.92:0.56)*fade;
+      const glowIntensity=(isFirefly?1.65:0.56)*fade;
       if(glowStyleDirty){
         glowStyleDirty=false;
-        glowMat.setFloat('uScale',isFirefly?0.105:0.058);
-        glowMat.setFloat('uSpeed',isFirefly?0.85:0.55);
+        glowMesh.thinInstanceCount=isFirefly?fireflyCount:moteCount;
+        glowMat.setVector3('uBoxSize',isFirefly?fireflyBox:pollenBox);
+        excludeZone.set(0,0,0,isFirefly&&world.mapId==='village'?41.0:0.0);
+        glowMat.setVector4('uExclude',excludeZone);
+        glowMat.setFloat('uScale',isFirefly?0.145:0.058);
+        glowMat.setFloat('uSpeed',isFirefly?0.72:0.55);
         glowMat.setColor3('uColorA',colorA);
         glowMat.setColor3('uColorB',colorB);
         glowMat.setFloat('uIntensity',glowIntensity);
@@ -392,6 +507,60 @@ export function createV03NatureWeather(world,{ios=false}={}){
         glowMat.setFloat('uIntensity',glowIntensity);
         lastGlowIntensity=glowIntensity;
       }
+    }
+    if(godrayMesh.isEnabled()){
+      const skyNight=Number.isFinite(state?.skyNight)?state.skyNight:0;
+      const isNight=skyNight>=0.42;
+      const srcDir=isNight?state?.moonDir:state?.sunDir;
+      const eye=world.camera?.globalPosition??world.camera?.position??center;
+      // Transform sky-local sun/moon direction by sky.mesh's world matrix (e.g. outdoor-vista
+      // / plains-boundary sky.mesh.rotation.y) so the 3D beam aligns 100% with the visible moon/sun!
+      let sx=srcDir&&srcDir[1]>0.02?srcDir[0]:(isNight?0.36:0.48);
+      let sy=srcDir&&srcDir[1]>0.02?srcDir[1]:0.68;
+      let sz=srcDir&&srcDir[1]>0.02?srcDir[2]:-0.54;
+      const skyMesh=world.sky?.mesh;
+      if(skyMesh?.getWorldMatrix){
+        skyMesh.computeWorldMatrix?.(false);
+        const m=skyMesh.getWorldMatrix().m;
+        const wx=sx*m[0]+sy*m[4]+sz*m[8];
+        const wy=sx*m[1]+sy*m[5]+sz*m[9];
+        const wz=sx*m[2]+sy*m[6]+sz*m[10];
+        sx=wx;sy=wy;sz=wz;
+      }
+      rayDirVec.set(sx,sy,sz).normalize();
+      // World-locked 92m tile anchor: across a 200m map like Great Plains the player encounters
+      // 1-2 serene sunlit/moonlit spots planted firmly on the terrain (never stalking the player).
+      // Reposition happens at >46m where edgeFade (32..44m) is already 0, so transitions are invisible.
+      const rayTile=92;
+      const gx=Math.round((px+22)/rayTile)*rayTile-22;
+      const gz=Math.round((pz-8)/rayTile)*rayTile+8;
+      if(gx!==lastRayX||gz!==lastRayZ){
+        lastRayX=gx;lastRayZ=gz;
+        const gy=world.terrain?.heightAt?.(gx,gz)??py;
+        rayGround[0]=gx;
+        rayGround[1]=Number.isFinite(gy)?gy:py;
+        rayGround[2]=gz;
+        rayGround[3]=1;
+        godrayMesh.thinInstanceBufferUpdated('rayGround');
+      }
+      const phase=state?.timePhase??state?.timeMode;
+      if(isNight){
+        rayColor.set(0.66,0.84,1.0);
+      }else if(phase==='sunset'||phase==='dusk'||phase==='dawn'){
+        rayColor.set(1.0,0.78,0.46);
+      }else{
+        rayColor.set(1.0,0.94,0.76);
+      }
+      const srcElev=srcDir?Math.max(0,Math.min(1,(srcDir[1]-0.02)/0.18)):1;
+      const rainSoft=Math.max(0,1-rainAmount*1.15);
+      const baseInt=isNight?0.42:(phase==='sunset'||phase==='dusk'||phase==='dawn')?0.40:0.34;
+      center.set(px,py,pz);
+      godrayMat.setFloat('uTime',seconds);
+      godrayMat.setVector3('uCenter',center);
+      godrayMat.setVector3('uEyePos',eye);
+      godrayMat.setVector3('uRayDir',rayDirVec);
+      godrayMat.setColor3('uColor',rayColor);
+      godrayMat.setFloat('uIntensity',baseInt*srcElev*rainSoft);
     }
     if(rainMesh.isEnabled()){
       const rainAmt=state?.rainIntensity??rainAmount??1;
@@ -424,12 +593,12 @@ export function createV03NatureWeather(world,{ios=false}={}){
 
   applyVisibility();
   return {
-    glowMesh,rainMesh,rippleMesh,caveVeilMesh,
+    glowMesh,rainMesh,rippleMesh,caveVeilMesh,godrayMesh,
     syncState,onMapChanged,update,
     inspect:()=>({
       disposed,enabled,mode,rainAmount,
-      moteCount,rainCount,rippleCount,
-      draws:(glowMesh.isEnabled()?1:0)+(rainMesh.isEnabled()?1:0)+(rippleMesh.isEnabled()?1:0)+(caveVeilMesh.isEnabled()?1:0),
+      moteCount,fireflyCount,rainCount,rippleCount,rayCount,
+      draws:(glowMesh.isEnabled()?1:0)+(rainMesh.isEnabled()?1:0)+(rippleMesh.isEnabled()?1:0)+(caveVeilMesh.isEnabled()?1:0)+(godrayMesh.isEnabled()?1:0),
       extraTextureBytes:0,
     }),
     dispose(){
@@ -439,6 +608,7 @@ export function createV03NatureWeather(world,{ios=false}={}){
       rainMesh.dispose();rainMat.dispose();
       rippleMesh.dispose();rippleMat.dispose();
       caveVeilMesh.dispose();caveVeilMat.dispose();
+      godrayMesh.dispose();godrayMat.dispose();
     },
   };
 }

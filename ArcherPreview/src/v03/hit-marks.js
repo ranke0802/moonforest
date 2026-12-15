@@ -51,26 +51,29 @@ export const FLASH_CAPACITY=8;
 // pale light added onto bright grass. Now about 1.5x the size and 1.6x the time, rays 1.7x as wide, a solid
 // core with a dark rim behind it and a ring that runs outward, so a hit reads against any ground.
 export const FLASH_KINDS=Object.freeze({
- light:Object.freeze({size:.56,seconds:.18,tint:0}),
+ light:Object.freeze({size:.64,seconds:.19,tint:0}),
  // Wall hits leave a short seam and eight tumbling chips in the existing flash mesh.
  rockChip:Object.freeze({size:.54,seconds:.44,tint:8}),
  fracture:Object.freeze({size:.80,seconds:.42,tint:6}),
- echo:Object.freeze({size:.34,seconds:.1,tint:0}),
- heavy:Object.freeze({size:.95,seconds:.22,tint:1}),
- counter:Object.freeze({size:.8,seconds:.2,tint:2}),
- kill:Object.freeze({size:1.15,seconds:.28,tint:3}),
+ echo:Object.freeze({size:.38,seconds:.12,tint:0}),
+ heavy:Object.freeze({size:1.12,seconds:.25,tint:1}),
+ counter:Object.freeze({size:1.05,seconds:.24,tint:2}),
+ kill:Object.freeze({size:1.18,seconds:.30,tint:3}),
+ signatureKill:Object.freeze({size:1.60,seconds:.42,tint:3}),
  starfall:Object.freeze({size:1.2,seconds:.26,tint:4}),
  // Sword wave (sword-wave.js): a foe it cuts, and the small burst where a wall or rock stops it.
  wave:Object.freeze({size:.9,seconds:.22,tint:7}),
- waveKill:Object.freeze({size:1.1,seconds:.26,tint:7}),
+ waveKill:Object.freeze({size:1.25,seconds:.30,tint:7}),
  waveBurst:Object.freeze({size:.6,seconds:.16,tint:5}),
  // Blows the warrior takes (2026-12-03): a red-orange cut where the foe's strike met him, and a cold
  // white-blue star where his guard caught it. Same program, other tint rows: no new shader.
  hurt:Object.freeze({size:1,seconds:.26,tint:9}),
  guard:Object.freeze({size:.9,seconds:.22,tint:10}),
- // Sharp 4-ray cross eye glints for anticipation cues (same pooled 1-DC mesh, 0 new shaders).
- glint:Object.freeze({size:.48,seconds:.22,tint:11}),
- glintDanger:Object.freeze({size:.64,seconds:.26,tint:12}),
+ // Crisp daylight-readable 4-ray anamorphic eye glints with dark contrast rim (1-DC pooled mesh, 0 new shaders).
+ glint:Object.freeze({size:.92,seconds:.42,tint:11}),
+ glintDanger:Object.freeze({size:1.18,seconds:.48,tint:12}),
+ // High-contrast hollow gold-white double parry ring + 4-ray cross spark (preserves center silhouette, 1 thin-instance).
+ parry:Object.freeze({size:1.28,seconds:.32,tint:13}),
 });
 // A copied blade older than this is not used for a contact point (the foe's body is used instead).
 const BLADE_FRESH=.3;
@@ -192,7 +195,7 @@ const flashVertex=`
    #endif
    float age=clock-flashInfo.x,life=max(flashInfo.y,0.001),seed=flashInfo.w,tint=flashInfo.z;
    float k=clamp(age/life,0.,1.);
-   flashTint=tint<0.5?vec3(1.,0.93,0.70):tint<1.5?vec3(1.,0.86,0.48):tint<2.5?vec3(0.80,0.92,1.):tint<3.5?vec3(1.,0.72,0.36):tint<4.5?vec3(1.,0.90,0.62):tint<8.5?vec3(0.80,0.90,1.):tint<9.5?vec3(1.,0.40,0.22):tint<10.5?vec3(0.70,0.88,1.):tint<11.5?vec3(1.,0.86,0.42):vec3(1.,0.22,0.16);
+   flashTint=tint<0.5?vec3(1.,0.93,0.70):tint<1.5?vec3(1.,0.86,0.48):tint<2.5?vec3(0.80,0.92,1.):tint<3.5?vec3(1.,0.72,0.36):tint<4.5?vec3(1.,0.90,0.62):tint<8.5?vec3(0.80,0.90,1.):tint<9.5?vec3(1.,0.40,0.22):tint<10.5?vec3(0.70,0.88,1.):tint<11.5?vec3(1.,0.84,0.24):tint<12.5?vec3(1.,0.16,0.10):vec3(1.,0.88,0.40);
    vec3 right=vec3(view[0][0],view[1][0],view[2][0]);
    vec3 up=vec3(view[0][1],view[1][1],view[2][1]);
    vec3 forward=vec3(view[0][2],view[1][2],view[2][2]);
@@ -200,12 +203,35 @@ const flashVertex=`
    center-=forward*size*0.55;
    vec2 q;
    float part=position.z;
-   if(tint>10.5){
-     // Sharp 4-ray asymmetric cross eye glint: long razor horizontal flare + crisp short vertical cross.
-     float snap=smoothstep(0.,0.18,k);
-     float shrink=1.-smoothstep(0.18,1.,k);
+   if(tint>12.5){
+     // Single high-contrast parry double shockwave ring (hollow center so hero/foe silhouette stays clean) + 4-ray cross spark.
+     float snap=smoothstep(0.,0.12,k);
+     float hold=1.-smoothstep(0.42,1.,k);
      if(part<0.5){
-       q=position.xy*size*(0.34+0.14*snap)*(0.35+0.65*shrink);
+       float expand=0.45+0.78*(1.-(1.-k)*(1.-k));
+       q=position.xy*size*expand;
+       flashLook=vec4(position.xy,k,7.5);
+     }else{
+       float i=part-1.;
+       if(mod(i,2.)>0.5){
+         q=vec2(0.);
+         flashLook=vec4(0.,1.,1.,6.5);
+       }else{
+         float angle=i*0.78539816+0.35+(seed-0.5)*0.22;
+         bool major=mod(i,4.)<0.5;
+         float len=size*(major?1.58:1.10)*(0.35+0.65*snap)*(0.22+0.78*hold);
+         float width=size*0.098*(0.30+0.70*hold);
+         vec2 d=vec2(cos(angle),sin(angle)),n=vec2(-d.y,d.x);
+         q=d*(len*position.x+size*0.06)+n*position.y*width*(1.-position.x*0.86);
+         flashLook=vec4(position.y,position.x,k,6.5);
+       }
+     }
+   }else if(tint>10.5){
+     // Daylight-readable 4-ray anamorphic eye glint: instant snap -> clear hold (14%-55%) -> crisp vanish.
+     float snap=smoothstep(0.,0.14,k);
+     float hold=1.-smoothstep(0.55,1.,k);
+     if(part<0.5){
+       q=position.xy*size*(0.52+0.26*snap)*(0.32+0.68*hold);
        flashLook=vec4(position.xy,k,5.5);
      }else{
        float i=part-1.;
@@ -213,13 +239,13 @@ const flashVertex=`
          q=vec2(0.);
          flashLook=vec4(0.,1.,1.,6.5);
        }else{
-         float tilt=(seed-0.5)*0.20;
+         float tilt=(seed-0.5)*0.16;
          float angle=i*0.78539816+tilt;
          bool horiz=mod(i,4.)<0.5;
-         float len=size*(horiz?1.48:0.74)*(0.25+0.75*snap)*(0.20+0.80*shrink);
-         float width=size*(horiz?0.075:0.062)*(0.25+0.75*shrink);
+         float len=size*(horiz?2.15:1.05)*(0.25+0.75*snap)*(0.20+0.80*hold);
+         float width=size*(horiz?0.125:0.095)*(0.30+0.70*hold);
          vec2 d=vec2(cos(angle),sin(angle)),n=vec2(-d.y,d.x);
-         q=d*(len*position.x+size*0.02)+n*position.y*width*(1.-position.x*0.92);
+         q=d*(len*position.x+size*0.02)+n*position.y*width*(1.-position.x*0.88);
          flashLook=vec4(position.y,position.x,k,6.5);
        }
      }
@@ -273,23 +299,44 @@ const flashFragment=`
    // Holds its strength for most of its short life, then drops.
    float k=flashLook.z,fade=1.-k*k*(0.4+0.6*k),glow;
    vec3 c;
+   if(flashLook.w>=7.){
+     float r=length(flashLook.xy);
+     if(r>1.)discard;
+     float easeOut=1.-(1.-k)*(1.-k);
+     float ringAt=0.28+0.64*easeOut;
+     float thick=0.105*(1.-0.45*k)+0.028;
+     float dist=abs(r-ringAt);
+     float line=(1.-smoothstep(0.,thick,dist))*(1.-k*k)*(1.-smoothstep(0.90,1.,r));
+     float innerAt=max(0.18,ringAt-0.20);
+     float innerDist=abs(r-innerAt);
+     float innerLine=(1.-smoothstep(0.,thick*0.65,innerDist))*(1.-k)*(1.-smoothstep(0.85,1.,r))*0.70;
+     float dark=((1.-smoothstep(thick*0.8,thick*2.1,dist))+(1.-smoothstep(thick*0.5,thick*1.4,innerDist))*0.55)*(1.-k*k)*0.62;
+     float hot=exp(-(dist*dist)/(thick*thick*0.28))*(1.-k);
+     vec3 col=mix(flashTint,vec3(1.,0.99,0.92),clamp(hot*0.9,0.,1.))*(line*2.0+innerLine*1.35);
+     gl_FragColor=vec4(col,min(1.,line*0.92+innerLine*0.6+dark));
+     return;
+   }
    if(flashLook.w>=6.){
      float side=abs(flashLook.x),along=flashLook.y;
-     float env=smoothstep(0.,0.16,k)*(1.-k*k);
-     float beam=pow(max(0.,1.-side),2.0)*pow(max(0.,1.-along),1.35)*env*1.85;
-     c=mix(vec3(1.),flashTint,smoothstep(0.08,0.65,along));
-     gl_FragColor=vec4(c*beam,min(1.,beam*0.85));
+     float env=smoothstep(0.,0.12,k)*(1.-smoothstep(0.55,1.,k));
+     float coreBeam=pow(max(0.,1.-side*1.35),1.7)*pow(max(0.,1.-along),1.15)*env*2.35;
+     float darkEdge=smoothstep(1.,0.15,side)*pow(max(0.,1.-along),0.85)*env*0.72;
+     c=mix(vec3(1.),flashTint,smoothstep(0.06,0.52,along));
+     gl_FragColor=vec4(c*coreBeam,min(1.,coreBeam*0.88+darkEdge));
      return;
    }
    if(flashLook.w>=5.){
      float r=length(flashLook.xy);
      if(r>1.)discard;
-     float env=smoothstep(0.,0.14,k)*(1.-k*k);
-     float core=exp(-r*r*14.)*2.1*env;
-     float halo=exp(-r*r*4.5)*0.65*env;
-     float rim=exp(-r*r*3.0)*0.50*env;
-     vec3 lit=mix(flashTint,vec3(1.),clamp(core*0.7,0.,1.))*(core+halo);
-     gl_FragColor=vec4(lit,min(1.,(core+halo)*0.75+rim));
+     float env=smoothstep(0.,0.12,k)*(1.-smoothstep(0.55,1.,k));
+     float core=exp(-r*r*11.)*2.4*env;
+     float halo=exp(-r*r*3.6)*0.95*env;
+     // Expanding eye-pulse ring + dark contrast underlay so glints punch cleanly over sunlit grass/sky.
+     float eyeRingAt=0.22+0.68*(1.-(1.-k)*(1.-k));
+     float eyeRing=(1.-smoothstep(0.,0.11,abs(r-eyeRingAt)))*(1.-k)*env*1.15;
+     float rim=exp(-r*r*2.4)*0.78*env;
+     vec3 lit=mix(flashTint,vec3(1.),clamp(core*0.75,0.,1.))*(core+halo)+flashTint*eyeRing;
+     gl_FragColor=vec4(lit,min(1.,(core+halo)*0.82+eyeRing*0.70+rim));
      return;
    }
    if(flashLook.w>=4.){

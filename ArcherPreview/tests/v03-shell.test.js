@@ -1,7 +1,7 @@
 import test from 'node:test';
 import {PLAINS_MONSTER_GROUPS} from '../src/plains-monster-spawns.js';
 import {createStory,GUIDE_LEAD} from '../src/v03/story.js';
-import {NPCS,DIALOGUES} from '../src/v03/data/chapter1.js';
+import {NPCS,DIALOGUES,QUESTS} from '../src/v03/data/chapter1.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {parseHTML} from 'linkedom';
@@ -1107,4 +1107,36 @@ test('opening wagon ..zzZZ floats once slowly straight up with no sideways drift
  assert.match(storySrc,/puffAtFace\(player,t\('scene\.snore0'\),\.16,SNORE_SECONDS,\{slow:true\}\)/);
  assert.match(css,/\.v03-puff\.is-slow\.is-on\{animation:v03-puff-slow var\(--v03-puff-seconds,2\.6s\) ease-in-out both\}/);
  assert.doesNotMatch(css,/@keyframes v03-puff-(?:up|slow)\{[^}]*\+\s*16px/,'no left-to-right drift');
+});
+
+test('village palisade gate: trying to walk past Jeffrey during M01/jeffrey automatically starts his greeting and advances to M01/inn',async t=>{
+ const local=memory(),session=memory();
+ const s=createSaveSession({local,session,edition:E});
+ s.commit({title:'달빛 여관',titleKey:'M01',character:'warrior-v3'});
+ s.journey.setItem('v03-story-v1',JSON.stringify({v:2,id:'M01',quest:QUESTS.findIndex(q=>q.id==='M01'),step:0,count:0,done:['M00']}));
+ s.request(1,'load');
+ const h=harness({local,session});t.after(()=>h.shell.dispose());
+ h.state.mapId='village';h.state.character='warrior-v3';
+ h.player.position={x:0.5,z:70};
+ await settle();h.shell.update(.016);await settle(20);
+ h.shell.update(.016);
+ assert.equal(h.shell.story.log.quest().id,'M01');
+ assert.equal(h.shell.story.log.step().id,'jeffrey');
+ assert.equal(h.document.querySelector('.v03-dialogue').hidden,true,'does not fire at the far north entrance road');
+
+ // Walk past Jeffrey down the middle/right of the palisade watchtowers without pressing E
+ h.player.position={x:1.2,z:55.0};
+ h.shell.update(.016);await settle(2);
+ assert.equal(h.document.querySelector('.v03-dialogue').hidden,false,'Jeffrey automatically calls out when passing between the palisades');
+
+ const key=code=>h.document.dispatchEvent(Object.assign(new h.window.Event('keydown',{bubbles:true,cancelable:true}),{code}));
+ for(let i=0;i<DIALOGUES['youth-greet'].length+DIALOGUES['jeffrey-gate'].length;i++){key('KeyE');await settle(2);}await settle();
+ h.shell.update(.016);
+ assert.equal(h.document.querySelector('.v03-dialogue').hidden,true);
+ assert.equal(h.shell.story.log.step().id,'inn','dialogue completes M01/jeffrey and advances to Milona');
+
+ // Walking back through the gate after M01/jeffrey no longer auto-triggers
+ h.player.position={x:1.2,z:53.0};
+ h.shell.update(.016);await settle(2);
+ assert.equal(h.document.querySelector('.v03-dialogue').hidden,true);
 });

@@ -152,7 +152,8 @@ export function setupV03(api){
  const combatFeel=createCombatFeel({camera:()=>api.world?.camera??null,controller:()=>api.getController?.()??null,battle:()=>battle,player:()=>api.getPlayer?.()??null,
   onTip:when=>story.tip(when),onFlash:text=>story.flash(text,{now:true}),onImpact:(kind,foe)=>impactFlash(kind,foe),
   onTonePulse:spec=>api.world?.v03Remaster?.pulseTone?.(spec),sound:(cue,options)=>api.playSound?.(cue,options),text:key=>t(key),
-  lessonsOpen:()=>story.started&&story.log?.quest?.()?.id!=='M00'});
+  lessonsOpen:()=>story.started&&story.log?.quest?.()?.id!=='M00',
+  isSignatureFoe:foe=>(!!duel&&foe?.kind===duel.boss)||story.isSignatureFoe?.(foe)===true});
  const combatLocksTravel=()=>api.world?.gameplayV03 ? playerCombatLock.active(api.world.mapId,battle) : battle.combatCount>0;
  let returnQuestion=null;
  // The cape's spring (cape-spring.js): bound to the warrior of the current scene, rebuilt when either changes.
@@ -177,7 +178,7 @@ export function setupV03(api){
   hitScenes.add(scene);
   try{
    // Monster attack cues (attack-cue-fx.js): made with the hit marks, behind the same cover, same lifetime.
-   attackCues??=createAttackCues({scene,encounters:()=>battle?.encounters??null,sound:(cue,options)=>api.playSound?.(cue,options)});
+   attackCues??=createAttackCues({scene,encounters:()=>battle?.encounters??null,sound:(cue,options)=>api.playSound?.(cue,options),flashPoint});
   }catch(error){console.warn('[MoonForest 0.3] attack cues unavailable',error);}
   try{
    // RPG ground attack telegraph (attack-telegraph-fx.js): prepared behind the same cover (0 in-play shaders).
@@ -250,15 +251,11 @@ export function setupV03(api){
    }else if(p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&Number.isFinite(p.z)){
     shieldPoint.x=p.x+dx*.45;shieldPoint.y=p.y+1.12;shieldPoint.z=p.z+dz*.45;
    }else return false;
-   let triggered=false;
-   if(hitMarks){
-    if(hitMarks.flash('starfall',shieldPoint.x,shieldPoint.y,shieldPoint.z))triggered=true;
-    if(hitMarks.flash('heavy',shieldPoint.x,shieldPoint.y,shieldPoint.z))triggered=true;
-    if(triggered)hitMap=api.world?.mapId??null;
+   if(hitMarks&&hitMarks.flash('parry',shieldPoint.x,shieldPoint.y,shieldPoint.z)){
+    hitMap=api.world?.mapId??null;
+    return true;
    }
-   // Also trigger effect-world's pooled burst if already warmed on this world (never constructs or compiles a shader).
-   if(api.world?.effectWorld?.burst?.(shieldPoint))triggered=true;
-   return triggered;
+   return false;
   }catch(error){console.warn('[MoonForest 0.3] just guard ring',error);return false;}
  }
  function swordTrailTier(result){
@@ -1215,6 +1212,7 @@ export function setupV03(api){
   beforeRender(){
    if(state.disposed)return;
    if(state.screen==='play'){
+    story.syncFov?.();
     combatFeel.beforeRender();
     if(attackTelegraph){
      if(story.sceneActive){if(attackTelegraph.live)attackTelegraph.reset();}
@@ -1223,6 +1221,7 @@ export function setupV03(api){
    }else if(attackTelegraph?.live)attackTelegraph.reset();
   },
   afterRender(){combatFeel.afterRender();},
+  get hitStopRemaining(){return state.screen==='play'?combatFeel.hitStopRemaining:0;},
   get timeScale(){return state.screen==='play'?story.timeScale*combatFeel.timeScale:1;},
   // main.js: added to the sword's attack (heavy attack, dodge counter).
   get strikeBonus(){return state.screen==='play'?combatFeel.strikeBonus:0;},

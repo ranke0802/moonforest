@@ -4,7 +4,12 @@ import {NullEngine,Scene,Vector3} from '@babylonjs/core';
 import {parseHTML} from 'linkedom';
 import {VillageNavigation} from '../src/village-navigation.js';
 import {villageObstacles} from '../src/village-layout.js';
-import {exitRoadX,createMapPortal} from '../src/map-travel.js';
+import {readFileSync} from 'node:fs';
+import {exitRoadX,createMapPortal,roadDepth,roadPortalContains} from '../src/map-travel.js';
+import {mapPortals} from '../src/map-route.js';
+import {villageToPlains,plainsToVillage} from '../src/village-plains-boundary.js';
+import {forestToPlains,plainsToForest} from '../src/plains-forest-boundary.js';
+import {ROUTES} from '../src/v03/data/chapter1.js';
 import {createConfirmDialog} from '../src/v03/confirm-dialog.js';
 import {useLanguage,t} from '../src/v03/i18n.js';
 
@@ -160,4 +165,65 @@ test('a road the story keeps shut refuses once per approach and opens when the s
  g.walkTo(77.4);assert.equal(refused.length,1,'pushing on does not repeat the line');assert.deepEqual(g.trips,[]);
  g.walkTo(66);g.walkTo(76);assert.equal(refused.length,2,'a new approach says it again');assert.deepEqual(g.trips,[]);
  shut=false;g.walkTo(66);g.walkTo(76);assert.equal(refused.length,2);assert.deepEqual(g.trips,['warrior-plains']);
+});
+
+// 2026-12-15 (user): reciprocal 0.3 road triggers must keep >=2 m hysteresis so crossing from
+// great-plains into village lands strictly clear of village's return trigger (and vice versa).
+test('0.3 reciprocal road triggers keep >=2 m hysteresis with zero overlap and never bounce on arrival',()=>{
+ const vPortal=mapPortals('village').find(p=>p.destination==='warrior-plains');
+ const gpToV=mapPortals('great-plains').find(p=>p.destination==='warrior-v3');
+ const fPortal=mapPortals('monster-forest').find(p=>p.destination==='warrior-plains');
+ const gpToF=mapPortals('great-plains').find(p=>p.destination==='warrior-v4');
+
+ // Cross great-plains -> village right at its 0.3 roadDepth=2 trigger (z_v = 73.0).
+ const gpToVTrigger=villageToPlains({x:exitRoadX(72.95),z:72.95});
+ assert.equal(roadPortalContains('great-plains',gpToV,gpToVTrigger),true);
+ assert.ok(roadDepth('great-plains',gpToV,gpToVTrigger)>=2,'plains -> village fires at z_v <= 73.0');
+ const arrivedVillage=plainsToVillage(gpToVTrigger);
+ assert.ok(roadDepth('village',vPortal,arrivedVillage)<=0,'arriving in village lands >=2 m clear of return trigger (z >= 75.0)');
+ assert.equal(roadPortalContains('village',vPortal,arrivedVillage),false,'arriving in village lands outside the return strip');
+
+ // Cross village -> great-plains right at its 0.3 roadDepth=2 trigger (z_v = 75.05).
+ const vToGpTrigger={x:exitRoadX(75.05),z:75.05};
+ assert.equal(roadPortalContains('village',vPortal,vToGpTrigger),true);
+ assert.ok(roadDepth('village',vPortal,vToGpTrigger)>=2,'village -> plains fires at z_v >= 75.0');
+ const arrivedPlainsFromV=villageToPlains(vToGpTrigger);
+ assert.ok(roadDepth('great-plains',gpToV,arrivedPlainsFromV)<=0,'arriving on plains lands >=2 m clear of village trigger');
+
+ // Same hysteresis check on great-plains <-> monster-forest.
+ const gpToFTrigger=forestToPlains({x:0,z:47.45});
+ assert.equal(roadPortalContains('great-plains',gpToF,gpToFTrigger),true);
+ assert.ok(roadDepth('great-plains',gpToF,gpToFTrigger)>=2,'plains -> forest fires at z_f <= 47.5');
+ const arrivedForest=plainsToForest(gpToFTrigger);
+ assert.ok(roadDepth('monster-forest',fPortal,arrivedForest)<=0,'arriving in forest lands >=2.5 m clear of return trigger');
+ assert.equal(roadPortalContains('monster-forest',fPortal,arrivedForest),false);
+
+ const fToGpTrigger={x:0,z:50.05};
+ assert.ok(roadDepth('monster-forest',fPortal,fToGpTrigger)>=2);
+ const arrivedPlainsFromF=forestToPlains(fToGpTrigger);
+ assert.ok(roadDepth('great-plains',gpToF,arrivedPlainsFromF)<=0,'arriving on plains from forest lands >=2.5 m clear of forest trigger');
+});
+
+// 2026-12-15 (user): guide light exit targets sit well past the 0.3 map-transition trigger so
+// the light keeps beckoning past the crossing point instead of waiting behind it.
+test('all four 0.3 road exit ROUTES lie at least 8 m past their roadDepth=2 map-transition line',()=>{
+ const checks=[
+  ['great-plains','village','warrior-v3'],
+  ['village','great-plains','warrior-plains'],
+  ['great-plains','monster-forest','warrior-v4'],
+  ['monster-forest','great-plains','warrior-plains'],
+ ];
+ for(const [map,toMap,dest] of checks){
+  const portal=mapPortals(map).find(p=>p.destination===dest);
+  const target=ROUTES[map][toMap];
+  const depth=roadDepth(map,portal,target);
+  assert.ok(depth>=10,`${map}->${toMap} guide target roadDepth=${depth.toFixed(2)} must be >= 10 (>=8 m past depth=2 trigger)`);
+ }
+});
+
+// 2026-12-15 (user): yellow stamina bar sits cleanly below HP on its own row (not crushed at 2px into HP border).
+test('0.3 vitality HUD places yellow stamina bar cleanly on row 2 above experience bar on row 3',()=>{
+ const css=readFileSync(new URL('../src/v03/v03.css',import.meta.url),'utf8');
+ assert.match(css,/html\[data-v03-vital\] #app #player-hud #player-stamina\{[^}]*grid-row:2;[^}]*height:4px!important/);
+ assert.match(css,/html\[data-v03-vital\] #app #player-hud #player-experience\{[^}]*grid-row:3;/);
 });

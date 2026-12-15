@@ -86,7 +86,7 @@ function geometry(){
  data.positions=new Float32Array(VERTS*3);data.indices=indices;return data;
 }
 
-export function createAttackCues({scene,encounters=()=>null,sound=()=>{},camera=()=>scene.activeCamera,now=()=>performance.now()}){
+export function createAttackCues({scene,encounters=()=>null,sound=()=>{},flashPoint=null,camera=()=>scene.activeCamera,now=()=>performance.now()}){
  const mesh=new Mesh('v03-attack-cues',scene);
  geometry().applyToMesh(mesh,true);
  const positions=new Float32Array(VERTS*3),cues=new Float32Array(VERTS*4);
@@ -104,6 +104,33 @@ export function createAttackCues({scene,encounters=()=>null,sound=()=>{},camera=
   .then(()=>{ready=!disposed;})
   .catch(error=>{if(!disposed&&!scene.isDisposed)console.warn('[MoonForest 0.3] attack cues preparation',error);});
  const seconds=()=>now()/1000;
+ const GLINT_MAX_DIST_SQ=22*22;
+ const HEAVY_GLINT_KINDS=new Set(['bear','hobgoblin-boss','ghoul-warrior']);
+ function isDangerGlint(foe,s){
+  return !!(s.charge||HEAVY_GLINT_KINDS.has(foe.kind)||foe.brain?.profile?.boss||foe.brain?.action?.heavy);
+ }
+ function fireGlint(foe,danger){
+  if(!flashPoint||!foe?.actor?.position)return false;
+  const pos=foe.actor.position;
+  const view=camera(),eye=view?.globalPosition??view?.position;
+  if(eye&&Number.isFinite(eye.x)&&Number.isFinite(eye.z)){
+   const dx=pos.x-eye.x,dy=pos.y-eye.y,dz=pos.z-eye.z;
+   if(dx*dx+dy*dy+dz*dz>GLINT_MAX_DIST_SQ)return false;
+   const target=view.getTarget?.();
+   if(target){
+    const fx=target.x-eye.x,fy=target.y-eye.y,fz=target.z-eye.z;
+    if(fx*fx+fy*fy+fz*fz>1e-6&&dx*fx+dy*fy+dz*fz<=0)return false;
+   }
+  }
+  const yaw=foe.actor.rotation?.y??0,fx=Math.sin(yaw),fz=Math.cos(yaw);
+  const head=foe.nodes?.head??foe.nodes?.jaw??foe.nodes?.['mixamorig:Head']??foe.nodes?.Head??(foe.weaponTipNode&&!foe.weaponTipNode.isDisposed?.()?foe.weaponTipNode:null);
+  const abs=head?.getAbsolutePosition?.();
+  if(abs&&Number.isFinite(abs.x)&&Number.isFinite(abs.y)&&Number.isFinite(abs.z)){
+   return flashPoint(danger?'glintDanger':'glint',abs.x+fx*.18,abs.y+.10,abs.z+fz*.18);
+  }
+  const lift=Math.min(1.8,Math.max(.75,(foe.radius??.6)*1.15));
+  return flashPoint(danger?'glintDanger':'glint',pos.x+fx*.45,pos.y+lift,pos.z+fz*.45);
+ }
 
  // The nodes a foe can hit with (made once per attack, not per frame); the trail follows the one that has
  // moved most since the trail began.
@@ -196,9 +223,15 @@ export function createAttackCues({scene,encounters=()=>null,sound=()=>{},camera=
    if(list)for(let i=0;i<list.length;i++){
     const foe=list[i];if(!foe?.active||!foe.brain||!foe.tellState)continue;
     const s=foe.tellState;
-    let note=tracked.get(foe);if(!note){note={serial:-1,sounded:-1,trail:-1};tracked.set(foe,note);}
+    let note=tracked.get(foe);if(!note){note={serial:-1,sounded:-1,trail:-1,glinted:-1};tracked.set(foe,note);}
     if(s.windup){
-     if(note.sounded!==s.serial){note.sounded=s.serial;const cue=ALERTS[kindOf(foe)];if(cue)sound(cue,{position:foe.actor.position,volume:s.charge?.7:.45,rate:s.charge?.95:1.1});}
+     // Tutorial held wolf owns its own curated cue sounds & glints (story-coach-drill.js) to prevent triple boss_warning spam.
+     if(!foe.storyHold&&note.sounded!==s.serial){note.sounded=s.serial;const cue=ALERTS[kindOf(foe)];if(cue)sound(cue,{position:foe.actor.position,volume:s.charge?.7:.45,rate:s.charge?.95:1.1});}
+     if(!foe.storyHold&&flashPoint&&note.glinted!==s.serial){
+      const chargeMid=s.charge&&s.total>0&&s.remaining<=s.total*.62;
+      const slowCue=!s.charge&&!(s.hold>0)&&s.remaining>0&&s.remaining<=.44;
+      if(s.held||chargeMid||slowCue){note.glinted=s.serial;fireGlint(foe,isDangerGlint(foe,s));}
+     }
      if(!s.charge&&note.trail!==s.serial&&s.remaining<=TRAIL.lead&&attackTrailsOn()){note.trail=s.serial;open(foe);}
     }
    }

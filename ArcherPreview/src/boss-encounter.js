@@ -606,8 +606,9 @@ export class BossEncounter {
         // heavy strike without changing its damage, hit feedback or input.
         const shieldPush=hit.id==='shield-push';
         // 0.3 Ember Parry: the first sword strike after a just guard lands as a guaranteed critical riposte.
+        let parryRiposte=false;
         if(!shieldPush&&!hit.critical&&this.combat.isParryRiposte?.()){
-          hit.critical=true;hit.damage=Math.round(hit.damage*1.3);
+          hit.critical=true;hit.damage=Math.round(hit.damage*1.3);parryRiposte=true;
         }
         const breakGuard=judgmentBreak&&hit.id==='jump-cut'&&this.brain.defense==='block';
         if(breakGuard)hit.ignoreDefense=true;
@@ -624,8 +625,8 @@ export class BossEncounter {
         if(flinch&&this.brain.hp>0&&this.brain.mode!=='down'&&!this.brain.unflinching){const away=this.actor.position.subtract(player.position);away.y=0;if(away.lengthSquared()>1e-8)this.knockVelocity.copyFrom(away.normalize().scale(light.push));}
         if(this.brain.hp>0)this.animator?.reactToHit?.();
         hitStop=Math.max(hitStop,contacts.hitStop);this.hitCount++;
-        this._flashTint=null;
-        applyHitFlash(this.asset?.meshes,this.brain.flash,this.brain.flashDuration);
+        this._flashTint=parryRiposte&&this.world?.gameplayV03?PARRY_FLASH_TINT:null;
+        applyHitFlash(this.asset?.meshes,this.brain.flash,this.brain.flashDuration,this._flashTint);
         const mourningPoise=this.kind==='elena'&&this.phase===2&&this.brain.chapterMagic&&!this.brain.stagger&&this.brain.mode!=='down';
         if((hit.heavy||shieldPush)&&!mourningPoise){
           this.heavyCount++;const away=this.actor.position.subtract(player.position);away.y=0;

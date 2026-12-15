@@ -315,7 +315,7 @@ export default {
    move:{text:'Di chuyển',keys:'W A S D',touch:'Cần trái'},
    camera:{text:'Xoay góc nhìn',keys:'Kéo chuột phải',touch:'Kéo màn hình'},
    dodge:{text:'Né cú lao tới',keys:'Shift',touch:'Nút giày'},
-   guard:{text:'Đỡ cú cắn',keys:'Giữ F',touch:'Giữ nút khiên'},
+   guard:{text:'Đỡ cú cắn',keys:'Giữ F · Chặn đúng lúc để phản',touch:'Giữ khiên · Chặn đúng lúc để phản'},
    attack:{text:'Đánh liên tiếp',keys:'J · chuột trái ×2',touch:'Nút kiếm ×2'},
    push:{text:'Đẩy khiên',keys:'Nhấn nhanh F',touch:'Nhấn nhanh nút khiên'},
    heavy:{text:'Đòn mạnh',keys:'Giữ J · chuột trái',touch:'Giữ nút kiếm'},

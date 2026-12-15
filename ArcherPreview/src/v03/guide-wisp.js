@@ -12,7 +12,7 @@ function drawGlow(texture){
  const size=64,ctx=texture.getContext();
  if(!ctx)return;
  const gradient=ctx.createRadialGradient(size/2,size/2,0,size/2,size/2,size/2);
- gradient.addColorStop(0,'rgba(255,252,240,.92)');gradient.addColorStop(.18,'rgba(205,235,255,.68)');gradient.addColorStop(.48,'rgba(130,192,255,.20)');gradient.addColorStop(1,'rgba(110,175,255,0)');
+ gradient.addColorStop(0,'rgba(255,253,242,1)');gradient.addColorStop(.24,'rgba(255,238,186,.92)');gradient.addColorStop(.54,'rgba(255,214,128,.44)');gradient.addColorStop(1,'rgba(255,196,95,0)');
  ctx.clearRect(0,0,size,size);ctx.fillStyle=gradient;ctx.fillRect(0,0,size,size);texture.update(false);
 }
 function glowTexture(scene){
@@ -24,7 +24,7 @@ export function createGuideWisp(scene){
  const engine=scene.getEngine?.();
  const restoreObserver=engine?.onContextRestoredObservable?.add(()=>{drawGlow(texture);})??null;
  const material=new StandardMaterial('v03-guide-core',scene);
- material.disableLighting=true;material.emissiveTexture=texture;material.opacityTexture=texture;material.emissiveColor=new Color3(.82,.93,1);material.diffuseColor=Color3.Black();material.specularColor=Color3.Black();
+ material.disableLighting=true;material.emissiveTexture=texture;material.opacityTexture=texture;material.emissiveColor=new Color3(1.55,1.38,.96);material.diffuseColor=Color3.Black();material.specularColor=Color3.Black();
  material.alphaMode=Constants.ALPHA_ADD;material.backFaceCulling=false;material.fogEnabled=false;material.disableDepthWrite=true;
  const core=MeshBuilder.CreatePlane('v03-guide-core',{size:1},scene);
  // Cave fog tests the moving core's world bounds even when it bypasses frustum culling.
@@ -33,8 +33,8 @@ export function createGuideWisp(scene){
  const dust=new ParticleSystem('v03-guide-dust',180,scene);
  dust.particleTexture=texture;dust.emitter=emitter;dust.blendMode=ParticleSystem.BLENDMODE_ADD;
  dust.minEmitBox=new Vector3(-.07,-.07,-.07);dust.maxEmitBox=new Vector3(.07,.07,.07);
- dust.color1=new Color4(.86,.95,1,1);dust.color2=new Color4(.62,.82,1,.9);dust.colorDead=new Color4(.45,.68,1,0);
- dust.minSize=.045;dust.maxSize=.16;dust.minLifeTime=.6;dust.maxLifeTime=1.7;
+ dust.color1=new Color4(1,.97,.84,1);dust.color2=new Color4(1,.86,.56,.95);dust.colorDead=new Color4(.96,.74,.36,0);
+ dust.minSize=.065;dust.maxSize=.22;dust.minLifeTime=.6;dust.maxLifeTime=1.7;
  dust.direction1=new Vector3(-.4,.45,-.4);dust.direction2=new Vector3(.4,.1,.4);dust.minEmitPower=.12;dust.maxEmitPower=.55;
  dust.gravity=new Vector3(0,-.5,0);dust.minAngularSpeed=-2;dust.maxAngularSpeed=2;dust.emitRate=0;dust.updateSpeed=.016;
  let shown=false,dustRunning=false,stopTimer=null;
@@ -50,10 +50,11 @@ export function createGuideWisp(scene){
     const t=Math.max(0,Math.min(1,(dist-0.9)/2.7));
     nearFade=0.34+0.66*(t*t*(3-2*t));
    }
-   const pulse=(moving?.32+Math.sin(time*7.2)*.045:.27+Math.sin(time*3.8)*.025)*nearFade;
+   const nightBoost=1+Math.max(0,Math.min(1,scene.metadata?.v03Remaster?.skyNight??0))*.16;
+   const pulse=(moving?.56+Math.sin(time*7.2)*.065:.48+Math.sin(time*3.8)*.04)*nearFade*nightBoost;
    core.scaling.setAll(pulse);
    core.visibility=nearFade;
-   const rate=Math.round((moving?64:32)*nearFade);if(dust.emitRate!==rate)dust.emitRate=rate;
+   const rate=Math.round((moving?78:42)*nearFade);if(dust.emitRate!==rate)dust.emitRate=rate;
    if(stopTimer){clearTimeout(stopTimer);stopTimer=null;}
    if(!dustRunning){dustRunning=true;dust.start();}
    if(!shown){shown=true;core.setEnabled(true);}

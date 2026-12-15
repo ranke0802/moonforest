@@ -116,6 +116,7 @@ test('contact flashes take their size from the hit kind and share one pooled mes
   assert.equal(Math.fround(spec.size),m[0],kind);assert.deepEqual([m[12],m[13],m[14]],[1,2,3]);
   if(kind==='rockChip')assert.equal(spec.seconds,.44);
   else if(kind==='fracture')assert.equal(spec.seconds,.42);
+  else if(kind==='glint'||kind==='glintDanger'||kind==='parry'||kind==='signatureKill')assert.ok(spec.seconds>=.24&&spec.seconds<=.50,kind+' has a bounded signature cue lifetime');
   else assert.ok(spec.seconds>=.08&&spec.seconds<=.30,kind+' has a brief bounded lifetime');
  }
  assert.ok(FLASH_KINDS.light.size<FLASH_KINDS.heavy.size&&FLASH_KINDS.heavy.size<FLASH_KINDS.kill.size&&FLASH_KINDS.kill.size<FLASH_KINDS.starfall.size);

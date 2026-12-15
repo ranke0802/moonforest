@@ -129,3 +129,25 @@ test('the three women do not fidget with the arm-raising clip; a fidget is made 
  const firstIdle=after.indexOf('Idle_Stand');
  assert.ok(firstIdle>0&&after.slice(firstIdle).every(s=>s==='Idle_Stand'));
 });
+
+test('nearby and talking NPCs step-turn with Casual_Walk instead of sliding feet in Idle_Stand, and keep feet planted for small angles',async()=>{
+ const h=harness(),v=h.visuals(h.scene,'youth',{id:'youth'});
+ v.place(0,0,0,0);await settle();await settle(); // facing +Z (yaw=0)
+ // Player stands slightly off-center (~14 deg): feet stay planted in Idle_Stand, yaw does not slide
+ const player={x:0.5,y:0,z:2};
+ v.roam({radius:2,free:()=>false,heightAt:()=>0,player:()=>player});
+ h.step(1.5);
+ const record=[...h.records.values()][0];
+ const yawOf=()=>2*Math.atan2(record.encounter.actor.rotationQuaternion.y,record.encounter.actor.rotationQuaternion.w);
+ assert.ok(Math.abs(yawOf())<1e-4,'small angle uses head gaze without sliding boots');
+ assert.equal(h.samples.at(-1),'Idle_Stand');
+
+ // Player moves behind/beside (+X, -Z, ~135 deg): NPC steps around with Casual_Walk until aligned, then returns to Idle_Stand
+ const startIdx=h.samples.length;
+ player.x=1.5;player.z=-1.5;
+ h.step(2.5);
+ const duringTurn=h.samples.slice(startIdx);
+ assert.ok(duringTurn.some(s=>s.includes('Casual_Walk')),'wide proximity turn plays Casual_Walk step animation');
+ assert.equal(duringTurn.at(-1),'Idle_Stand','settles back to Idle_Stand once facing player');
+ assert.ok(Math.abs(yawOf()-Math.atan2(1.5,-1.5))<.12,'faces the player after stepping around');
+});

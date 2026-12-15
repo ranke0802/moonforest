@@ -306,7 +306,7 @@ export default {
    move:{text:'移动',keys:'W A S D',touch:'左摇杆'},
    camera:{text:'转动视角',keys:'右键拖动',touch:'拖动画面'},
    dodge:{text:'闪避冲撞',keys:'Shift',touch:'靴子按钮'},
-   guard:{text:'防御撕咬',keys:'长按 F',touch:'长按盾牌按钮'},
+   guard:{text:'防御撕咬',keys:'长按 F · 闪光瞬间格挡反击',touch:'长按盾牌 · 闪光瞬间弹反'},
    attack:{text:'连续攻击',keys:'J · 左键 2次',touch:'剑按钮 2次'},
    push:{text:'盾牌推击',keys:'短按 F',touch:'短按盾牌按钮'},
    heavy:{text:'重击',keys:'长按 J · 左键',touch:'长按剑按钮'},

@@ -307,7 +307,7 @@ export default {
    move:{text:'移動',keys:'W A S D',touch:'左スティック'},
    camera:{text:'視点を回す',keys:'右ドラッグ',touch:'画面をドラッグ'},
    dodge:{text:'突進を回避',keys:'Shift',touch:'ブーツボタン'},
-   guard:{text:'噛みつきを防御',keys:'F 長押し',touch:'盾ボタン長押し'},
+   guard:{text:'噛みつきを防御',keys:'F 長押し · 直前でパリィ',touch:'盾長押し · 直前でパリィ'},
    attack:{text:'連続攻撃',keys:'J・左クリック 2回',touch:'剣ボタン 2回'},
    push:{text:'盾で押し返す',keys:'F 短押し',touch:'盾ボタン短押し'},
    heavy:{text:'強攻撃',keys:'J・左クリック 長押し',touch:'剣ボタン長押し'},

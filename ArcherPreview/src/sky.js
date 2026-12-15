@@ -32,6 +32,7 @@ uniform float weatherCloud;
 uniform vec4 skyNight;
 uniform vec3 skyGlow;
 uniform vec3 moonDirection;
+uniform vec3 sunDirection;
 void main() {
   vec3 direction = normalize(skyDirection);
   // A flat cloud layer above the viewer; no longitude seam or polar pinching.
@@ -99,6 +100,17 @@ void main() {
     color += vec3(.98, .95, .84) * smoothstep(.9982, .9990, moon) * skyNight.x * (1.0 - weatherCloud * .8);
     color += vec3(.30, .36, .52) * smoothstep(.93, 1.0, moon) * skyNight.x * .5;
   }
+  // 0.3 subtle warm atmospheric halo around daytime sun only (moon stays serene with its
+  // soft lunar halo above; descending ground shafts live in 3D world space in nature-weather.js).
+  if (skyNight.z > 0.01 && direction.y > 0.0) {
+    float daySunW = (1.0 - skyNight.x) * smoothstep(0.02, 0.16, sunDirection.y);
+    float cosS = dot(direction, sunDirection);
+    if (daySunW > 0.01 && cosS > 0.55) {
+      float halo = smoothstep(0.55, 0.995, cosS);
+      float weatherMod = smoothstep(0.95, 0.35, weatherCloud);
+      color += vec3(1.0, 0.94, 0.78) * (halo * halo * 0.14 * daySunW * weatherMod * skyNight.z);
+    }
+  }
   // Match the scene's gamma-space exposure/contrast without per-pixel pow().
   color = clamp(color * imageProcessing.x, 0.0, 1.0);
   color = mix(color, color * color * (3.0 - 2.0 * color), imageProcessing.y);
@@ -117,7 +129,7 @@ export class MovingSky {
     // corpses/effects. Alpha is always 1; the sky never overwrites scene depth.
     this.mesh.alphaIndex = -1000000;
     this.material = new ShaderMaterial('painted-sky-material', scene, { vertexSource, fragmentSource }, {
-      attributes: ['position'], uniforms: ['worldViewProjection', 'uYawOffset', 'drift', 'horizon', 'imageProcessing', 'weatherCloud', 'skyNight', 'skyGlow', 'moonDirection'],
+      attributes: ['position'], uniforms: ['worldViewProjection', 'uYawOffset', 'drift', 'horizon', 'imageProcessing', 'weatherCloud', 'skyNight', 'skyGlow', 'moonDirection', 'sunDirection'],
       samplers: ['cloudMap'], needAlphaBlending: true,
     });
     this.material.disableDepthWrite = true;
@@ -125,7 +137,7 @@ export class MovingSky {
     this.material.setFloat('uYawOffset', 0);
     this.material.setColor3('horizon', SKY_HORIZON);
     this.material.setFloat('weatherCloud',0);
-    this.material.setVector4('skyNight',new Vector4(0,0,0,0));this.material.setVector3('skyGlow',Vector3.Zero());this.material.setVector3('moonDirection',new Vector3(0,-1,0));
+    this.material.setVector4('skyNight',new Vector4(0,0,0,0));this.material.setVector3('skyGlow',Vector3.Zero());this.material.setVector3('moonDirection',new Vector3(0,-1,0));this.material.setVector3('sunDirection',new Vector3(0,-1,0));
     this.drift = new Vector2();
     this.imageProcessing = new Vector2();
     this.mesh.material = this.material;

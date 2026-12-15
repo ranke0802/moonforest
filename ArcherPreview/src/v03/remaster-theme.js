@@ -61,6 +61,21 @@ export function moonDirectionForHour(hour,out){
   return [x,y,z];
 }
 
+export function sunDirectionForHour(hour,out){
+  const h=wrapHour(hour);
+  const u=(h-5.8)/12.6; // 05:48 sunrise (east) -> 12:06 high -> 18:24 sunset (west)
+  if(u<0||u>1){
+    if(out){out[0]=0;out[1]=-1;out[2]=0;return out;}
+    return [0,-1,0];
+  }
+  const angle=Math.PI*u;
+  const x=Math.cos(angle)*0.86;
+  const y=Math.sin(angle)*0.54+0.12;
+  const z=-0.52;
+  if(out){out[0]=x;out[1]=y;out[2]=z;return out;}
+  return [x,y,z];
+}
+
 // Random Markov weather roll (game hours). Rain occurs naturally and often clears through cloud.
 export function rollV03Weather(previous='clear',hour=12,random=Math.random){
   const h=wrapHour(hour);
@@ -297,15 +312,27 @@ export const TIME_REMASTER_OVERRIDES=Object.freeze({
 });
 
 // Continuous 24-hour outdoor keyframes for natural time progression.
-const NIGHT_KEY=Object.freeze({
+// Early evening (~20:30) keeps atmospheric dusk-night readability, while deep night
+// (22:20-03:00) darkens ~45% and pairs with the 0-DC 7.5m firefly radiance around the player.
+const EARLY_NIGHT_KEY=Object.freeze({
   sunTint:[0.56,0.68,0.96],shadowTint:[0.28,0.40,0.70],
   groundTint:[0.54,0.66,0.92],groundShadowTint:[0.26,0.37,0.62],
   satBoost:1.05,topLift:0.03,exposure:1.06,contrast:1.10,
   horizon:[0.14,0.21,0.36],fogColor:[0.12,0.19,0.33],
   mountainTint:[0.40,0.52,0.78],mountainHaze:[0.02,0.04,0.09],
-  skyNight:0.92,skyGlow:[0.02,0.05,0.14],
+  skyNight:0.86,skyGlow:[0.02,0.05,0.14],
   riverShallow:[0.09,0.32,0.46],riverDeep:[0.03,0.13,0.26],riverSky:[0.20,0.34,0.58],
   grassTipTint:[0.70,0.98,1.10],
+});
+const DEEP_NIGHT_KEY=Object.freeze({
+  sunTint:[0.32,0.41,0.64],shadowTint:[0.15,0.22,0.43],
+  groundTint:[0.30,0.39,0.59],groundShadowTint:[0.14,0.20,0.39],
+  satBoost:1.03,topLift:0.02,exposure:1.04,contrast:1.11,
+  horizon:[0.065,0.105,0.20],fogColor:[0.055,0.090,0.175],
+  mountainTint:[0.22,0.30,0.50],mountainHaze:[0.01,0.02,0.05],
+  skyNight:1.0,skyGlow:[0.01,0.03,0.09],
+  riverShallow:[0.05,0.18,0.28],riverDeep:[0.02,0.08,0.17],riverSky:[0.11,0.20,0.38],
+  grassTipTint:[0.46,0.68,0.80],
 });
 const DAWN_KEY=Object.freeze({
   sunTint:[1.08,0.96,0.92],shadowTint:[0.56,0.66,0.90],
@@ -359,16 +386,18 @@ const TWILIGHT_KEY=Object.freeze({
 });
 
 const DAY_KEYFRAMES=Object.freeze([
-  Object.freeze({hour:0.0,...NIGHT_KEY}),
-  Object.freeze({hour:4.5,...NIGHT_KEY}),
+  Object.freeze({hour:0.0,...DEEP_NIGHT_KEY}),
+  Object.freeze({hour:3.0,...DEEP_NIGHT_KEY}),
+  Object.freeze({hour:4.5,...EARLY_NIGHT_KEY}),
   Object.freeze({hour:5.9,...DAWN_KEY}),
   Object.freeze({hour:7.5,...MORNING_KEY}),
   Object.freeze({hour:14.5,...MORNING_KEY}),
   Object.freeze({hour:16.2,...AFTERNOON_KEY}),
   Object.freeze({hour:17.9,...SUNSET_KEY}),
   Object.freeze({hour:19.3,...TWILIGHT_KEY}),
-  Object.freeze({hour:20.6,...NIGHT_KEY}),
-  Object.freeze({hour:24.0,...NIGHT_KEY}),
+  Object.freeze({hour:20.5,...EARLY_NIGHT_KEY}),
+  Object.freeze({hour:22.3,...DEEP_NIGHT_KEY}),
+  Object.freeze({hour:24.0,...DEEP_NIGHT_KEY}),
 ]);
 
 function lerp(a,b,k){return a+(b-a)*k;}
@@ -497,6 +526,9 @@ function ensureRemasterState(scene){
       grassTipTint:[1.14,1.20,0.88],
       particleMode:'none',
       skyNight:0,
+      fireflyLight:[0,0,0,0],
+      sunDir:[0,-1,0],
+      moonDir:[0,-1,0],
     };
   }
   return scene.metadata.v03Remaster;
@@ -520,6 +552,8 @@ export function createV03Remaster({
   const skyGlowVec=new Vector3(0,0,0);
   const moonDirVec=new Vector3(0,-1,0);
   const liveMoonBuf=[0,-1,0];
+  const sunDirVec=new Vector3(0,-1,0);
+  const liveSunBuf=[0,-1,0];
   const horizonColor=new Color3();
   const baseFogColor=new Color3(0.55,0.73,0.83);
   const mountainColor=new Color3(1,1,1);
@@ -794,8 +828,15 @@ export function createV03Remaster({
       copyTriple(state.riverDeep,preset.riverDeep);
       copyTriple(state.riverSky,preset.riverSky);
       copyTriple(state.grassTipTint,preset.grassTipTint);
-      state.particleMode=cave?'none':clock.rain>=0.95?'rain':preset.particleMode;
+      state.particleMode=cave?'none':(clock.rain>=0.95&&preset.particleMode!=='firefly')?'rain':preset.particleMode;
       state.skyNight=cave?0:preset.skyNight;
+      if(cave){
+        state.fireflyLight[3]=0;
+      }else{
+        const ffNight=smoothstep01((state.skyNight-0.35)/0.65);
+        const ffRain=Math.max(0.42,1-clock.rain*0.58);
+        state.fireflyLight[3]=ffNight*ffRain;
+      }
     }else{
       copyTriple(baseSun,ONE_TRIPLE);
       copyTriple(baseShadow,CLASSIC_SHADOW_TRIPLE);
@@ -805,6 +846,7 @@ export function createV03Remaster({
       state.topLift=0;
       state.particleMode='none';
       state.skyNight=0;
+      state.fireflyLight[3]=0;
     }
     syncTonePulse(state);
 
@@ -828,6 +870,11 @@ export function createV03Remaster({
         const [mx,my,mz]=preset.moonDir;
         moonDirVec.set(mx,my,mz).normalize();
         world.sky.material.setVector3('moonDirection',moonDirVec);
+        if(state.moonDir){state.moonDir[0]=moonDirVec.x;state.moonDir[1]=moonDirVec.y;state.moonDir[2]=moonDirVec.z;}
+        sunDirectionForHour(h,liveSunBuf);
+        sunDirVec.set(liveSunBuf[0],liveSunBuf[1],liveSunBuf[2]).normalize();
+        world.sky.material.setVector3('sunDirection',sunDirVec);
+        if(state.sunDir){state.sunDir[0]=sunDirVec.x;state.sunDir[1]=sunDirVec.y;state.sunDir[2]=sunDirVec.z;}
         skyNightVec4.set(preset.skyNight,skyNightVec.y,1,0);
         world.sky.material.setVector4('skyNight',skyNightVec4);
         // Keep imageProcessing exposure/contrast constant across continuous 24h auto-clock
@@ -854,9 +901,9 @@ export function createV03Remaster({
             const gTint=preset.groundTint??ONE_TRIPLE;
             // Midground forest ring shifts smoothly with time-of-day (dawn/day/sunset/night) and weather (rain/fog/cloud)
             // while carrying ~45% of the distant peaks' aerial haze for crisp 3-layer depth separation.
-            const midR=Math.min(1.18,sunTint[0]*(0.94-night*0.56)*(1-rainMix*0.18)+0.04);
-            const midG=Math.min(1.18,sunTint[1]*(0.95-night*0.50)*(1-rainMix*0.14)+0.05);
-            const midB=Math.min(1.22,sunTint[2]*(0.92-night*0.26)*(1-rainMix*0.06)+0.09);
+            const midR=Math.min(1.18,sunTint[0]*(0.94-night*0.56)*(1-rainMix*0.18)+0.04*(1-night*0.55));
+            const midG=Math.min(1.18,sunTint[1]*(0.95-night*0.50)*(1-rainMix*0.14)+0.05*(1-night*0.55));
+            const midB=Math.min(1.22,sunTint[2]*(0.92-night*0.26)*(1-rainMix*0.06)+0.09*(1-night*0.55));
             const midHaze=Math.min(0.62,0.11+rainMix*0.28+fogVal*0.34+night*0.08);
             const pKey=`p:${Math.round(ptR*100)},${Math.round(ptG*100)},${Math.round(ptB*100)},${Math.round(midR*100)},${Math.round(midG*100)},${Math.round(midB*100)},${Math.round(baseFogColor.r*100)},${Math.round(baseFogColor.g*100)},${Math.round(baseFogColor.b*100)},${Math.round(fogStr*100)},${Math.round(midHaze*100)},${Math.round(fixedExp*100)},${Math.round(fixedCon*100)}`;
             if(pKey!==lastMountainKey){
@@ -1046,14 +1093,41 @@ export function createV03Remaster({
     }
     updateVillageNorthVista(playerPos,state);
     updateForestCaveApproach(playerPos,state);
-    if(state.active&&!world.cave&&state.skyNight>0&&world.sky?.material){
-      skyNightVec.y=(seconds*1.6)%(Math.PI*200);
-      skyNightVec4.set(state.skyNight,skyNightVec.y,1,0);
-      world.sky.material.setVector4('skyNight',skyNightVec4);
+    if(state.active&&!world.cave&&world.sky?.material){
+      if(state.skyNight>0){
+        skyNightVec.y=(seconds*1.6)%(Math.PI*200);
+        skyNightVec4.set(state.skyNight,skyNightVec.y,1,0);
+        world.sky.material.setVector4('skyNight',skyNightVec4);
+      }
       if(prefs.time==='auto'){
-        moonDirectionForHour(clock.hour,liveMoonBuf);
-        moonDirVec.set(liveMoonBuf[0],liveMoonBuf[1],liveMoonBuf[2]).normalize();
-        world.sky.material.setVector3('moonDirection',moonDirVec);
+        if(state.skyNight>0){
+          moonDirectionForHour(clock.hour,liveMoonBuf);
+          moonDirVec.set(liveMoonBuf[0],liveMoonBuf[1],liveMoonBuf[2]).normalize();
+          world.sky.material.setVector3('moonDirection',moonDirVec);
+          if(state.moonDir){state.moonDir[0]=moonDirVec.x;state.moonDir[1]=moonDirVec.y;state.moonDir[2]=moonDirVec.z;}
+        }
+        sunDirectionForHour(clock.hour,liveSunBuf);
+        sunDirVec.set(liveSunBuf[0],liveSunBuf[1],liveSunBuf[2]).normalize();
+        world.sky.material.setVector3('sunDirection',sunDirVec);
+        if(state.sunDir){state.sunDir[0]=sunDirVec.x;state.sunDir[1]=sunDirVec.y;state.sunDir[2]=sunDirVec.z;}
+      }
+    }
+    if(state.fireflyLight){
+      if(state.active&&!world.cave&&state.skyNight>0.35&&playerPos){
+        const px=Number.isFinite(playerPos.x)?playerPos.x:0;
+        const py=Number.isFinite(playerPos.y)?playerPos.y:0;
+        const pz=Number.isFinite(playerPos.z)?playerPos.z:0;
+        const ffNight=smoothstep01((state.skyNight-0.35)/0.65);
+        const ffRain=Math.max(0.42,1-(state.rainIntensity??0)*0.58);
+        const ffBreath=0.90+0.10*Math.sin(seconds*1.4);
+        // Inside Montheim Village center/houses (r <= 38m) fireflies do not spawn; glow fades in near outer trees.
+        const ffTown=world.mapId==='village'?smoothstep01((Math.hypot(px,pz)-38)/8):1;
+        state.fireflyLight[0]=px;
+        state.fireflyLight[1]=py+1.15;
+        state.fireflyLight[2]=pz;
+        state.fireflyLight[3]=ffNight*ffRain*ffBreath*ffTown;
+      }else if(!state.active||world.cave||state.skyNight<=0.35){
+        state.fireflyLight[3]=0;
       }
     }
     if(world.plainsDecor?.river?.setPlayer&&playerPos){

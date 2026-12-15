@@ -30,6 +30,7 @@ import {createCaveDungeon} from './cave-dungeon.js';
 import {createWagonModel,WAGON_SEAT} from './wagon-model.js';
 import {createSitPose} from './sit-pose.js';
 import {createCoachDrillController} from './story-coach-drill.js';
+import {SIGNATURE_SFX} from './combat-feel.js';
 import {createWagonCoverController} from './story-wagon-cover.js';
 import {createDriverLiftController,LIFT_PUSHES} from './story-driver-lift.js';
 import {SLOW_FX_DEFAULT} from './slow-fx.js';
@@ -41,6 +42,9 @@ import {createElenaFight,ELENA_FIGHT} from './elena-fight.js';
 import {createSceneryItems} from './scenery-items.js';
 
 const TALK_RANGE=2.7,TALK_RANGE_SQ=TALK_RANGE*TALK_RANGE;
+// Village north palisade gate (watchtowers at x=±5.4, z=55.7; Jeffrey at x=-2.6, z=55):
+// when M01/jeffrey is active, walking past Jeffrey through the gate triggers his greeting automatically.
+const JEFFREY_GATE=Object.freeze({passZ:53.8,sideZ:55.2,minZ:44,halfX:6.2});
 // Per-frame helpers read these instead of building them (allocation audit 2026-12-02).
 const NO_ROWS=Object.freeze([]),NO_FIELDS=Object.freeze({});
 // The shops in key order (townHost): STOCK and RECIPES gain no shop at run time.
@@ -122,7 +126,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  let log=createQuestLog({quests:content.QUESTS,storage:save.journey}),replaying=false,onChapterEnd=null;
  // Optional errands (errands.js) and who has been greeted once (NPCS greet), per slot.
  let errands=createErrandLog({errands:content.ERRANDS??[],storage:save.journey});
- const GREET_KEY='v03-greeted-v1',greeted=new Set(),errandMarks=new Map(),quietMarks=new Map();let greetKey=GREET_KEY,errandPoll=0;// quietMarks: errandMarks without the palisade (NPCS waves:false)
+ const GREET_KEY='v03-greeted-v1',greeted=new Set(),errandMarks=new Map(),quietMarks=new Map();let greetKey=GREET_KEY,errandPoll=0,gateGreeted=false;// quietMarks: errandMarks without the palisade (NPCS waves:false)
  // The quest panel's page (quest-pages.js): an errand id, or null for the main quest. Saved per record.
  // A quest's reward pick (QUESTS choice, 2026-11-27): {questId: optionId}, per record.
  const PICK_KEY='v03-reward-pick-v1';let pickKey=PICK_KEY;
@@ -447,7 +451,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  const walkable=(x,z)=>{const nav=api.world.navigation;if(!nav?.free)return true;walkPoint.x=x;walkPoint.z=z;try{return nav.free(walkPoint,.22);}catch{return true;}};
  // Straight hop from the player to a point, used only for the short orbit.
  const clearLine=(from,x,z)=>{for(let i=1;i<=3;i++){const k=i/3;if(!walkable(from.x+(x-from.x)*k,from.z+(z-from.z)*k))return false;}return true;};
- const guide={visual:null,track:createGuideTrack(),key:null,originX:0,originZ:0,age:0,time:0,failed:false,shown:false,x:0,y:0,z:0,sway:0,lift:1.25,lead:GUIDE_LEAD.far},guidePoint={x:0,z:0};
+ const guide={visual:null,track:createGuideTrack(),key:null,originX:0,originZ:0,age:0,time:0,failed:false,shown:false,x:0,y:0,z:0,ox:0,oy:0,oz:0,sway:0,lift:1.25,lead:GUIDE_LEAD.far,waitSpin:0},guidePoint={x:0,z:0};
  // The way handed to guide.track.setPath (it copies the points) and the track's per-frame input:
  // rewritten in place. guideCells keeps the {x,z} cells; guideWay is cut to the way's length.
  const guideWay=[],guideCells=[],trackInput={stopShort:0,mounted:undefined,lead:0};
@@ -711,6 +715,8 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    try{
     if(step.intro&&residentPhase!==2&&!staged.introduced.has(key)&&content.DIALOGUES[step.intro]){
      staged.introduced.add(key);talking=true;api.input.setSuspended(true);
+     const introSpeaker=step.intro==='raid-start'?cast.find(member=>member.npc.id==='youth'):null;
+     if(introSpeaker?.visual?.position)api.viewPartner?.(introSpeaker.visual.position,introSpeaker.visual.height);
      try{
       const lines=dialogue.play(content.DIALOGUES[step.intro]);
       // This wave is now due. Start only its shared source while the warning
@@ -720,7 +726,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
        void api.battle.goblinModels?.load({preloadSignal:warning.signal}).catch(()=>{});
       }
       if(!await lines||warning?.signal.aborted){staged.introduced.delete(key);return;}
-     }finally{if(raidWarning===warning)raidWarning=null;talking=false;if(started&&!disposed)api.input.setSuspended(false);}
+     }finally{if(introSpeaker)api.viewPartner?.(null);if(raidWarning===warning)raidWarning=null;talking=false;if(started&&!disposed)api.input.setSuspended(false);}
     }
     if(!started||disposed||(api.world.mapId??mapId)!==step.map||log.step()!==step)return;
     let ok;
@@ -756,7 +762,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   // driver's talk), and not while a fight is on: it would only add glare and
   // overdraw around the player where the combat effects already are.
   const opening=log.quest()?.id==='M00'&&log.step()?.id==='fight';
-  if(!createGuide||guide.failed||talking||dialogue.open||!player||!(log.step()||questPage||afterLine())||opening||combatLocksTravel()){guide.visual?.hide();guide.key=null;guide.shown=false;return;}
+  if(!createGuide||guide.failed||talking||dialogue.open||!player||!(log.step()||questPage||afterLine())||opening||combatLocksTravel()){guide.visual?.hide();guide.key=null;guide.shown=false;guide.ox=0;guide.oy=0;guide.oz=0;guide.waitSpin=0;return;}
   try{guide.visual??=createGuide(api.world.scene);}catch(error){guide.failed=true;console.warn('[MoonForest 0.3] guide light unavailable',error);return;}
   // Its explanation card comes with the light's first appearance (once per record).
   trigger('guide-shown');
@@ -768,11 +774,12 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    const angle=time*GUIDE_DRIFT.orbitRate;let wantX=player.x+Math.cos(angle)*GUIDE_DRIFT.orbit,wantZ=player.z+Math.sin(angle)*GUIDE_DRIFT.orbit;
    if(!walkable(wantX,wantZ)||!clearLine(player,wantX,wantZ)){wantX=player.x+.35;wantZ=player.z+.35;}
    const wantY=(api.world.terrain?.heightAt?.(wantX,wantZ)??0)+guide.lift+Math.sin(time*1.3)*GUIDE_DRIFT.bob;
-   chase(dt,wantX,wantY,wantZ);showGuide(time,false);return;
+   chase(dt,wantX,wantY,wantZ);showGuide(dt,time,false);return;
   }
   guide.age+=dt;
-  const moved=Math.hypot(player.x-guide.originX,player.z-guide.originZ);
-  if(target.key!==guide.key||guide.age>1.2&&(target.chase||moved>5)||guide.age>GUIDE_LEAD.every&&guide.track.offRoute>GUIDE_LEAD.stray){
+  // Rebuild when the goal changes, a chasing foe moves, or after 5 m / stray (REJOIN=12 in
+  // guide-track.js keeps the light anchored on the new path without snapping behind the player).
+  if(target.key!==guide.key||(target.chase&&guide.age>1.2)||(guide.age>GUIDE_LEAD.every&&(Math.hypot(player.x-guide.originX,player.z-guide.originZ)>5||guide.track.offRoute>GUIDE_LEAD.stray))){
    let n=wayAt(0,player.x,player.z);
    // Walkable route at the player's own width, so the light only goes where the player can.
    // Along the roads where the map has them (guide-roads.js, 2026-12-08), else the shortest way.
@@ -789,34 +796,49 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   const arrived=guide.track.update(dt,player,trackInput),moving=guide.track.distance-before>dt*1.5;
   const p=guide.track.position;
   // Every wobble blends in and out; nothing switches in one frame.
-  guide.sway+=((moving?GUIDE_DRIFT.moving:GUIDE_DRIFT.waiting)-guide.sway)*blend;guide.lift+=((arrived?1.7:1.3)-guide.lift)*blend;
-  // Drift: two incommensurate sines per axis, so the path never looks mechanical, kept within a
-  // hand's breadth of the route (GUIDE_DRIFT; it used to swing up to 0.7 m each way, user 2026-11-30).
-  const sx=(Math.sin(time*.83)+Math.sin(time*.51+1.3)*.6)*guide.sway/1.6,sz=(Math.cos(time*.71+.4)+Math.sin(time*.43+2.1)*.6)*guide.sway/1.6;
-  const sy=(Math.sin(time*1.3)+Math.sin(time*.67+.7)*.5)*GUIDE_DRIFT.bob/1.5;
+  guide.sway+=((moving?GUIDE_DRIFT.moving:GUIDE_DRIFT.waiting)-guide.sway)*blend;guide.lift+=((arrived?1.7:1.35)-guide.lift)*blend;
+  guide.waitSpin+=((moving?0:1)-guide.waitSpin)*(1-Math.exp(-dt*(moving?4.5:2.2)));
+  // Gentle figure-like circling around the waiting spot when the player stands still (never hovering dead-still).
+  const waitR=Math.min(.75,Math.max(.38,trackInput.lead*.14))*guide.waitSpin;
+  const orbitX=Math.cos(time*1.45)*waitR,orbitZ=Math.sin(time*1.45)*waitR*.76;
+  const orbitY=Math.sin(time*2.1)*.16*guide.waitSpin;
+  // Drift: two incommensurate sines per axis, so the path never looks mechanical.
+  const sx=(Math.sin(time*.83)+Math.sin(time*.51+1.3)*.6)*guide.sway/1.6+orbitX,sz=(Math.cos(time*.71+.4)+Math.sin(time*.43+2.1)*.6)*guide.sway/1.6+orbitZ;
+  const sy=(Math.sin(time*1.3)+Math.sin(time*.67+.7)*.5)*GUIDE_DRIFT.bob/1.5+orbitY;
   let wantX=p.x+sx,wantZ=p.z+sz;
-  // The drift never pushes the light into scenery: near walls it stays on the route.
-  if(!walkable(wantX,wantZ)){wantX=p.x;wantZ=p.z;}
+  // The drift never pushes the light into scenery: near walls step halfway before falling back to the route.
+  if(!walkable(wantX,wantZ)){
+   if(walkable(p.x+sx*.5,p.z+sz*.5)){wantX=p.x+sx*.5;wantZ=p.z+sz*.5;}
+   else{wantX=p.x;wantZ=p.z;}
+  }
   // Stay on screen: when the player has wandered off, the route is rebuilt from
   // where they stand (the light comes back along it) instead of cutting across.
-  if(Math.hypot(p.x-player.x,p.z-player.z)>GUIDE_MAX_GAP&&guide.age>.5)guide.key=null;
+  if(Math.hypot(p.x-player.x,p.z-player.z)>GUIDE_MAX_GAP+2.5&&guide.age>.9)guide.key=null;
   const wantY=(api.world.terrain?.heightAt?.(wantX,wantZ)??0)+guide.lift+sy;
-  chase(dt,wantX,wantY,wantZ);showGuide(time,moving);
+  chase(dt,wantX,wantY,wantZ);showGuide(dt,time,moving);
  }
  // Drawn where the player can see it: off screen it waits at the nearest edge (U10).
  // ...and out from behind the HUD that is actually up (Astra 0012): measured when it changes.
  const guideShown={x:0,y:0,z:0,moved:false};let hudSpace=null;
- function showGuide(time,moving){
+ function showGuide(dt,time,moving){
   hudSpace??=createHudOccupancy({doc,canvas:api.world?.scene?.getEngine?.()?.getRenderingCanvas?.()??null});
   const p=keepOnScreen(api.world?.camera,guide.x,guide.y,guide.z,guideShown,hudSpace,heightAt);
-  guide.visual.show(p.x,p.y,p.z,time,moving);
+  // Smooth only the keepOnScreen / HUD-avoid offset so screen-edge clamps glide seamlessly
+  // without adding extra lag behind a sprinting or galloping player when already in view.
+  const dx=p.x-guide.x,dy=p.y-guide.y,dz=p.z-guide.z;
+  const sf=1-Math.exp(-dt*14);
+  guide.ox+=(dx-guide.ox)*sf;guide.oy+=(dy-guide.oy)*sf;guide.oz+=(dz-guide.oz)*sf;
+  if(Math.abs(guide.ox)<1e-4&&dx===0)guide.ox=0;
+  if(Math.abs(guide.oy)<1e-4&&dy===0)guide.oy=0;
+  if(Math.abs(guide.oz)<1e-4&&dz===0)guide.oz=0;
+  guide.visual.show(guide.x+guide.ox,guide.y+guide.oy,guide.z+guide.oz,time,moving);
  }
  // The visible light chases its goal with a smooth lag: path rebuilds,
  // corners and mode changes become curves instead of jumps.
  function chase(dt,x,y,z){
   if(!guide.shown){guide.x=x;guide.y=y;guide.z=z;guide.shown=true;return;}
-  // At a gallop the walking lag alone would leave the sprite over four metres behind its route point.
-  const follow=1-Math.exp(-dt*(api.world.riding?.active?8:3.2));guide.x+=(x-guide.x)*follow;guide.y+=(y-guide.y)*follow;guide.z+=(z-guide.z)*follow;
+  // Keep pace cleanly with sprinting and galloping so the light never lags behind the camera near plane.
+  const follow=1-Math.exp(-dt*(api.world.riding?.active?10:6.5));guide.x+=(x-guide.x)*follow;guide.y+=(y-guide.y)*follow;guide.z+=(z-guide.z)*follow;
  }
  // ----- quest markers: ? = quest waiting, ! = report back -----
  let markers=null,markerMap=null,markCount=0,marksChanged=false;
@@ -1145,7 +1167,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    return played;
   }
   talking=true;setPrompt(null);api.input.setSuspended(true);
-  member.visual.talk?.(true,()=>api.getPlayer?.()?.position??null);api.viewPartner?.(member.visual.position??null);
+  member.visual.talk?.(true,()=>api.getPlayer?.()?.position??null);api.viewPartner?.(member.visual.position??null,member.visual.height);
   try{
    if(!services)await converse();
    else{
@@ -1340,7 +1362,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    const run=foe.brain?.gait,loop=want===(clips.run??'Wolf_Run_R5')&&run?.runSourceDuration>0;
    // A strike, crouch brace or flinch plays once and holds its end.
    const at=stand?WOLF_STAND:gait==='lunge'||gait==='snap'||gait==='flinch'||gait==='brace'?Math.min(clock,length-.02):loop?Math.min(length,run.runSourceStart+clock%run.runSourceDuration):clock%length;
-   animator.transition(want,{clipTime:at,actionId:'story-'+key,blendDuration:.18});animator.update(dt);
+   animator.transition(want,{clipTime:at,actionId:'story-'+key,blendDuration:gait==='flinch'?.08:.18});animator.update(dt);
    // The same cancel as WolfEncounter.alignPose, without the fight's procedural layers (they read the
    // brain's state, which a held wolf does not advance).
    const root=animator.root,q=root?.rotationQuaternion,carrier=foe.carrier;
@@ -1857,7 +1879,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
  function justGuard(foe){
   combatState.justCount++;if(slowSetting().on)slow.left=Math.max(slow.left,JUST_SLOW);
   const controller=api.getController?.();if(controller&&Number.isFinite(controller.stamina))controller.stamina=Math.min(controller.maxStamina??100,controller.stamina+JUST_REFUND);
-  hud.flash(t('combat.justGuard'),{now:true,seconds:1.3});api.playSound?.('parry',{volume:.75});api.playSound?.('charge_ready',{volume:.45,rate:1.25});
+  hud.flash(t('combat.justGuard'),{now:true,seconds:1.3});api.playSound?.(SIGNATURE_SFX.emberParry,{volume:.75});if(SIGNATURE_SFX.emberParryAccent)api.playSound?.(SIGNATURE_SFX.emberParryAccent,{volume:.45,rate:1.25});
   try{onJustGuard?.(foe);}catch(error){console.warn('[MoonForest 0.3] just guard reward',error);}
  }
  // ----- first-fight tutorial (story-coach-drill.js, R5) -----
@@ -1865,6 +1887,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   api,doc,hud,getLog:()=>log,scene,tips,coachState,hintSeconds:HINT_SECONDS,touch,
   getStarted:()=>started,getContent:()=>content,heightAt,wolfRunSpeed,wolfGait,holdWolf,releaseWolf,feedWolf,t,
   flashPoint,onEncounterBeat:spec=>combatFeel?.encounterBeat?.(spec),
+  isCameraControlled:()=>!!(api.input?.cameraPointers?.size>0||api.input?.mousePointer!=null),
  });
  const {strike,lessonWolf,allows,showLocks,directWolf,coach}=coachDrill;
  // 'step:quest/step' for the tips, built when the step changes.
@@ -1933,6 +1956,14 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   get caveDungeon(){return caveDungeon;},
   configureCombat,
   tickSlow(dt){slow.left=Math.max(0,slow.left-dt);updateSlowZoom();},
+  syncFov(){updateSlowZoom();},
+  // Conservative rollout (2026-12-15): enable signatureKill for M00/fight tutorial wolf first;
+  // future sessions (bear, alpha wolf, Elena 2P) opt in here cleanly.
+  isSignatureFoe(foe){
+   if(!started||disposed||scene.active||!foe)return false;
+   const quest=log.quest(),step=log.step();
+   return quest?.id==='M00'&&step?.id==='fight';
+  },
   resetSlow(){slow.left=0;},
   canVisitSanctuary(){return !content.QUESTS.some(quest=>quest.id===ELENA_FIGHT.quest)||log.isDone(ELENA_FIGHT.quest);},
   allows,
@@ -2012,7 +2043,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    // (move step, wolf tearing at the fallen horse) without replaying the wagon ride.
    const resumingTutorial=!fresh&&log.quest()?.id==='M00'&&log.step()?.id==='fight';
    scene.pending=fresh===true&&log.quest()?.id==='M00';scene.pendingFor=0;
-   endLift();resetDriver();stopRoute();thanks.done=false;coachDrill.resetStrike();
+   endLift();resetDriver();stopRoute();thanks.done=false;gateGreeted=false;coachDrill.resetStrike();
    started=true;mapId=null;warmStoryVisuals();warmLoot();Object.assign(coachState,{index:0,moved:0,lastX:null,lastZ:null,alpha:null,shown:0,held:0,nudge:0,nudgeFrom:null,evaded:false,blocked:false});
    cueCombat(resumingTutorial);
    rewardNotices.length=0;tips.queue.length=0;tips.showing=null;tips.step=null;hud.setTip(null);hud.setHint(null);hud.setRing(null);loadTips();if(fresh&&!replay){tips.seen.clear();try{save.journey.removeItem(TIP_KEY);}catch{/* optional */}}
@@ -2032,9 +2063,9 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    scene.pending=false;scene.pendingFor=0;
    try{dialogue.cancel();}catch{/* nothing open */}talking=false;
    elenaFight.reset();heldDefeat=null;
-   clearCast();caveGate.release();caveDungeon.release();mapId=null;started=false;
+   clearCast();caveGate.release();caveDungeon.release();mapId=null;started=false;gateGreeted=false;
    api.onTownEvent?.(null);hud.setQuestPages(null);errandMarks.clear();waves.stop();
-   guide.visual?.hide();guide.key=null;guide.shown=false;
+   guide.visual?.hide();guide.key=null;guide.shown=false;guide.ox=0;guide.oy=0;guide.oz=0;guide.waitSpin=0;
    try{api.setMapMarkers?.([]);}catch{/* optional */}
    rewardNotices.length=0;tips.queue.length=0;tips.showing=null;tips.step=null;
    hud.setTip(null);hud.setCaption(null);setPrompt(null);hud.setHint(null);hud.setRing(null);hud.setFocus(false);
@@ -2052,14 +2083,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   defeat(event){
    if(!started||!event)return;
    caveDungeon.noteDefeat({...event,map:mapId});
-   const quest=log.quest(),step=log.step(),row={type:'defeat',kind:event.family&&step?.kind===event.family?event.family:event.kind,family:event.family??null,source:event.kind,actor:event.actorDefinitionId??null,map:mapId};
-   if(quest?.id==='M00'&&step?.id==='fight'){
-    const fallenFoe=(api.battle.encounters??[]).find(f=>f.active&&f.brain?.hp<=0)??(event.position?{actor:{position:event.position},radius:.65}:null);
-    combatFeel?.signatureKill?.(fallenFoe,{slowSeconds:.35,focusSeconds:.45});
-    const at=fallenFoe?.actor?.position??event.position??null;
-    api.playSound?.('critical',{position:at,volume:.85});
-    api.playSound?.('land',{position:at,volume:.55,rate:.65});
-   }
+   const step=log.step(),row={type:'defeat',kind:event.family&&step?.kind===event.family?event.family:event.kind,family:event.family??null,source:event.kind,actor:event.actorDefinitionId??null,map:mapId};
    if(event.kind&&!event.wave)visitKills.add(event.kind);
    if(event.kind==='elena'&&event.phase===2&&elenaFight.holdsDefeat(step)){heldDefeat=row;return;}
    if(!step?.phase||event.phase===step.phase)emit(row);else errandEvent(row);
@@ -2076,7 +2100,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    let pendingPlaceName=null;
    if(s.mapId!==mapId){
     // arrive() may have built this place's cast behind the loading picture already.
-    mapId=s.mapId;hudSpace?.rescan();visitKills.clear();if(castMap!==mapId)buildCast(mapId);if(!log.step()?.reading)emit({type:'reach',map:mapId});
+    mapId=s.mapId;gateGreeted=false;hudSpace?.rescan();visitKills.clear();if(castMap!==mapId)buildCast(mapId);if(!log.step()?.reading)emit({type:'reach',map:mapId});
     // The place's name in the middle of the screen on arrival (2026-11-20,
     // user). Not over the opening scene; if an arrival monologue plays immediately, wait until it closes.
     if(!scene.pending&&!scene.active){
@@ -2145,7 +2169,13 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
     // browser playtest: the cave trace looked dead while a shaman behind the hobgoblin was alive).
     const blocked=near&&api.battle.combatCount>0?near:null;
     if(blocked)near=null;
-    if(blocked&&(blocked.npc.clue===true||log.isTarget(blocked.npc.id)||errandMarks.has(blocked.npc.id)))showTalkPrompt(blocked,'blocked');
+    if(!gateGreeted&&mapId==='village'&&log.quest()?.id==='M01'&&log.step()?.id==='jeffrey'&&
+      Math.abs(player.x)<=JEFFREY_GATE.halfX&&player.z>=JEFFREY_GATE.minZ&&(player.z<=JEFFREY_GATE.passZ||(!near&&player.z<=JEFFREY_GATE.sideZ))&&api.battle.combatCount===0){
+     const jeffrey=cast.find(member=>member.npc.id==='youth');
+     if(jeffrey){gateGreeted=true;near=jeffrey;void interact();}
+    }
+    if(talking||dialogue.open){}
+    else if(blocked&&(blocked.npc.clue===true||log.isTarget(blocked.npc.id)||errandMarks.has(blocked.npc.id)))showTalkPrompt(blocked,'blocked');
     else if(near){
      const quest=log.isTarget(near.npc.id)||(near.npc.waves===false?quietMarks:errandMarks).has(near.npc.id),clue=near.npc.clue===true;
      showTalkPrompt(near,clue?'inspect':quest?'quest':'idle');

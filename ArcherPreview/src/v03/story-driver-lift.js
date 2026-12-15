@@ -18,10 +18,9 @@ const PUSH_RANGE = 2.5;
 const PUSH_RANGE_SQ = PUSH_RANGE * PUSH_RANGE;
 const LIFT_REACH = Object.freeze([[0, 2.05, 1.3], [1 / 3, 2.75, 1.45], [2 / 3, 4.05, 1.9], [1, 4.95, 1]]);
 const LIFT_ALONG = Object.freeze({player: -.7, helper: .9});
+const HELPER_OUT_CLEARANCE = .18;
 const COUNT_KEYS = Object.freeze(['lift.one', 'lift.two', 'lift.three']);
 const CHEER_SECONDS = 1.6;
-const PUSH_CLIP = 'Push_Wagon';
-const PUSH_AT = Object.freeze({grip: .35, lean: 1.9});
 
 export function createDriverLiftController({
  api, hud, log, getLog, scene, wagonRig, wagonFall, driverDown, ease,
@@ -308,7 +307,7 @@ export function createDriverLiftController({
   const out = liftReach(1).out, A = LIFT_ALONG;
   return {
    player: freeNear({x: prop.x + r.x * wagonFall * out + f.x * A.player, z: prop.z + r.z * wagonFall * out + f.z * A.player}),
-   helper: freeNear({x: prop.x + r.x * wagonFall * out + f.x * A.helper, z: prop.z + r.z * wagonFall * out + f.z * A.helper}),
+   helper: freeNear({x: prop.x + r.x * wagonFall * (out + HELPER_OUT_CLEARANCE) + f.x * A.helper, z: prop.z + r.z * wagonFall * (out + HELPER_OUT_CLEARANCE) + f.z * A.helper}),
    face: {x: prop.x, z: prop.z},
   };
  }
@@ -335,14 +334,12 @@ export function createDriverLiftController({
   lift.observer = null; lift.scene = null; lift.root = null; lift.pose = null; lift.weight = 0;
  }
 
- function pushClipTime() {
-  const heave = lift.time < HEAVE_SECONDS ? ease(lift.time / HEAVE_SECONDS) : 1;
-  return PUSH_AT.grip + (PUSH_AT.lean - PUSH_AT.grip) * Math.max(0, Math.min(1, (lift.count - 1 + heave) / LIFT_PUSHES));
- }
-
+ // Use the same procedural two-hand push + alternating foot-stepping pose as the warrior
+ // (coachman.glb has no right-hand apron constraint; scrubbing the static Push_Wagon clip froze
+ // his feet while sliding his root inward and buried his leaning head into the wagon side).
  function helperOverlay(root, asset) {
   if (!lift.helperPose) {
-   lift.helperPose = createPushPose(root, {nodes: asset.transformNodes, leftOnly: true});
+   lift.helperPose = createPushPose(root, {nodes: asset.transformNodes, leftOnly: false});
    lift.helperRest = lift.helperPose.feetAbove();
   }
   if (!(lift.helperWeight > 0)) return;
@@ -386,8 +383,8 @@ export function createDriverLiftController({
   if (!lift.active || lift.time < HEAVE_SECONDS || lift.count >= LIFT_PUSHES || !driverPlaced() || lift.called !== lift.count) return false;
   if (!lift.holding) {
    lift.holding = true; api.input.setSuspended(true); startPushPose();
-   lift.clip = !!lift.member?.visual.has?.(PUSH_CLIP);
-   if (!lift.clip) lift.member?.visual.overlay?.(helperOverlay);
+   lift.clip = false;
+   lift.member?.visual.overlay?.(helperOverlay);
   }
   lift.count++; lift.from = lift.to; lift.to = 1 - lift.count / LIFT_PUSHES; lift.time = 0; lift.callIn = .35; lift.caption = .5;
   api.playSound?.(lift.count < LIFT_PUSHES ? 'shield_up' : 'land', {volume: .75});
@@ -405,7 +402,7 @@ export function createDriverLiftController({
     }
    }
    if (lift.helperWeight > 0 || lift.letGo) {
-    lift.helperWeight = Math.max(0, lift.helperWeight - dt * 5);
+    lift.helperWeight = Math.max(0, lift.helperWeight - dt * 7);
     if (lift.helperWeight === 0) { try { lift.letGo?.overlay?.(null); } catch {} lift.letGo = null; lift.helperPose = null; }
    }
    return {active: false, finished: false, placed: false};
@@ -444,13 +441,14 @@ export function createDriverLiftController({
     at.x += (prop.x + rx * R.out + fx * LIFT_ALONG.player - at.x) * k;
     at.z += (prop.z + rz * R.out + fz * LIFT_ALONG.player - at.z) * k;
     if (root.rotation) root.rotation.y = face;
-    const hx = prop.x + rx * R.out + fx * LIFT_ALONG.helper, hz = prop.z + rz * R.out + fz * LIFT_ALONG.helper, stands = lift.member?.visual.position;
-    if (stands && (Math.abs(stands.x - hx) > .004 || Math.abs(stands.z - hz) > .004 || !lift.faced)) {
+    const helperOut = R.out + HELPER_OUT_CLEARANCE;
+    const tx = prop.x + rx * helperOut + fx * LIFT_ALONG.helper, tz = prop.z + rz * helperOut + fz * LIFT_ALONG.helper, stands = lift.member?.visual.position;
+    if (stands && (Math.abs(stands.x - tx) > .004 || Math.abs(stands.z - tz) > .004 || !lift.faced)) {
+     const hx = stands.x + (tx - stands.x) * k, hz = stands.z + (tz - stands.z) * k;
      lift.faced = true; lift.member.visual.place(hx, heightAt(hx, hz), hz, face);
     }
     lift.high = Math.max(0, Math.min(1, (R.hands - 1) / .9));
    }
-   if (lift.clip) lift.member?.visual.hold?.(PUSH_CLIP, pushClipTime());
    const blend = Math.min(1, dt * 8);
    lift.weight += (1 - lift.weight) * blend;
    lift.helperWeight += (1 - lift.helperWeight) * blend;

@@ -165,9 +165,8 @@ test('boot.js wires Ember Parry trail latching and golden Just Guard ring with 0
  battle.combat.onJustGuard(foe);
  assert.equal(shell.parryCounterOpen,true,'just guard opens Ember Parry counter window');
  assert.equal(flashMesh.isEnabled(false),true,'pre-warmed pooled flash ring activates');
- assert.equal(flashMesh.thinInstanceCount,2,'starfall + heavy golden ring instances');
- assert.equal(burstCalls.length,1,'warmed effectWorld pooled burst also triggers at shield');
- assert.ok(burstCalls[0].z>player.position.z,'ring spawns in front of the shield toward foe');
+ assert.equal(flashMesh.thinInstanceCount,1,'single high-contrast hollow parry ring instance (no double-star occlusion)');
+ assert.equal(burstCalls.length,0,'no extra effectWorld burst overdraw stacked on top of the parry ring');
  assert.equal(shaderCalls.mock.callCount(),0,'0 new shader compilations on just guard');
  assert.equal(scene.materials.length,materialsBefore,'0 new materials on just guard');
  assert.equal(scene.meshes.length,meshesBefore,'0 new meshes on just guard');
