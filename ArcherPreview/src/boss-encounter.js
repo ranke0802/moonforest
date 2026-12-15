@@ -2,6 +2,8 @@ import {trackFirstPersonFoe} from './first-person-surface.js';
 import {tellBrainDt} from './v03/attack-tells.js';
 import {SHAPE_RECT,pointInTelegraph,syncFoeTelegraphZone} from './v03/attack-telegraph-fx.js';
 import {initializeVillageKtx2} from './village-ktx2.js';
+import {loadTrackedContainer} from './map-container.js';
+import {readMapManifest} from './map-manifests.js';
 import { Color3, Matrix, SceneLoader, StandardMaterial, TransformNode, Vector3, VertexBuffer } from '@babylonjs/core';
 import { CharacterAnimator } from './animation.js';
 import { attachCharacterOutlines, attachCharacterOutlinesAsync, isRuntimeOutline } from './character-outlines.js';
@@ -121,10 +123,10 @@ export class BossEncounter {
           if(Number.isFinite(step.ms)&&step.ms>=0)preparation.stats.steps.push({name:String(step.name).slice(0,100),ms:step.ms});
       }
       else{
-        const url=new URL(`${import.meta.env.BASE_URL}assets/guardian-bear.json`,location.href),response=await fetch(url,{cache:'no-cache'});if(!response.ok)throw new Error('보스 설정을 불러오지 못했습니다.');
-        this.config=await response.json();const model=new URL(this.config.model,url);
+        const url=new URL(`${import.meta.env.BASE_URL}assets/guardian-bear.json`,location.href);
+        this.config=await readMapManifest(url);const model=new URL(this.config.model,url);
         await initializeVillageKtx2();// the bear takes a KTX2 colour texture: our own decoder, never Babylon's external default
-        this.asset=await SceneLoader.LoadAssetContainerAsync(new URL('.',model).href,model.pathname.split('/').pop(),this.world.scene,null,'.gltf');this.asset.addAllToScene();
+        this.asset=await loadTrackedContainer(this.world.scene,()=>SceneLoader.LoadAssetContainerAsync(new URL('.',model).href,model.pathname.split('/').pop(),this.world.scene,null,'.gltf'));this.asset.addAllToScene();
       }
       // Adopt/disable in the same microtask, even if a completed model load
       // belongs to a map that was just cancelled. It never gets a first draw.

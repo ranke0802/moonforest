@@ -24,14 +24,16 @@ export class VillageToonShade extends MaterialPluginBase {
     // Retained/frozen LOD materials bind the CURRENT region, never the map in
     // which they were first loaded. CavePaint/FoW own all cave attenuation.
     buffer.updateFloat4('villageFarTone',start,end,p.farFactor,paint&&!paint.disposed?0:1);
-    buffer.updateFloat2('villageFarClip',scene.fogStart,Math.max(scene.fogStart+1,scene.fogEnd));
+    const clipStart=rm?.active&&Number.isFinite(rm.farClipStart)?rm.farClipStart:scene.fogStart;
+    const clipEnd=rm?.active&&Number.isFinite(rm.farClipEnd)?rm.farClipEnd:scene.fogEnd;
+    buffer.updateFloat2('villageFarClip',clipStart,Math.max(clipStart+1,clipEnd));
     if(rm?.active){
       const sun=this._ground?rm.groundTint:rm.sunTint,sh=this._ground?rm.groundShadowTint:rm.shadowTint;
       buffer.updateFloat4('villageRemasterSun',sun[0],sun[1],sun[2],rm.satBoost??1);
       buffer.updateFloat4('villageRemasterShadow',sh[0],sh[1],sh[2],rm.topLift??0);
       const fc=scene.fogColor;
       const fr=fc?Math.max(0,fc.r)**2.2:.28,fg=fc?Math.max(0,fc.g)**2.2:.48,fb=fc?Math.max(0,fc.b)**2.2:.68;
-      buffer.updateFloat4('villageRemasterFog',fr,fg,fb,0.34);
+      buffer.updateFloat4('villageRemasterFog',fr,fg,fb,Math.min(.78,0.34+(rm.fogIntensity??0)*0.42));
       const isForest=rm.mapId==='monster-forest';
       const rockCool=isForest?Math.min(1,0.72+(rm.caveApproach??0)*0.28):0;
       const isOutdoorRock=!this._ground&&this._material.metadata?.outdoorRockTone===true?1:0;

@@ -72,7 +72,13 @@ function makeSoleSampler(body,vertices){
 }
 
 class ChapterEncounter extends BossEncounter {
-  createBrain(durations){return new ChapterEnemyBrain(this.profile,durations,this.kind);}
+  createBrain(durations){
+    const brain=new ChapterEnemyBrain(this.profile,durations,this.kind);
+    let hash=0;for(let i=0;i<(this.id?.length??0);i++)hash=(hash*31+this.id.charCodeAt(i))|0;
+    brain.flankDir=(hash&1)?-1:1;
+    brain.flankTimer=1.8+(Math.abs(hash)%14)*.15;
+    return brain;
+  }
   createAnimator(){return new CharacterAnimator(this.asset.animationGroups,this.config.animations,{bindingCacheSize:CHAPTER_BINDING_CACHE?Object.keys(this.config.animations).length:0});}
   alignPose(){
     // Fitted clips already include floor compensation at the hip. Re-apply watch neck/head
@@ -93,6 +99,21 @@ class ChapterEncounter extends BossEncounter {
       plan.target=target;plan.stopDistance=0;plan.direct=true;return plan;
     }
     if(this.brain.returning){plan.target=this.spawn;plan.stopDistance=.10;plan.direct=undefined;return plan;}
+    if(result?.retreat){
+      const away=this.retreatTarget??=new Vector3(),p=this.actor.position;
+      let dx=p.x-player.position.x,dz=p.z-player.position.z,len=Math.hypot(dx,dz);
+      if(len<1e-4){dx=-Math.sin(this.actor.rotation.y);dz=-Math.cos(this.actor.rotation.y);len=1;}
+      away.set(p.x+dx/len*4.2,p.y,p.z+dz/len*4.2);
+      plan.target=away;plan.stopDistance=.15;plan.direct=undefined;return plan;
+    }
+    if(result?.strafe){
+      const flank=this.flankTarget??=new Vector3(),p=this.actor.position;
+      const dx=player.position.x-p.x,dz=player.position.z-p.z,len=Math.hypot(dx,dz)||1;
+      const rx=dx/len,rz=dz/len,tx=-rz*result.strafe,tz=rx*result.strafe;
+      const radial=Math.max(-1,Math.min(1,len-(this.profile.reach+1.65)));
+      flank.set(p.x+tx*2.2+rx*radial*.8,p.y,p.z+tz*2.2+rz*radial*.8);
+      plan.target=flank;plan.stopDistance=.05;plan.direct=undefined;return plan;
+    }
     plan.target=player.position;plan.stopDistance=this.brain.hasSight?this.profile.reach*.86:.15;plan.direct=undefined;return plan;
   }
   skillHurtCapsule(){return null;}
@@ -119,6 +140,7 @@ class ChapterEncounter extends BossEncounter {
     if(!this.weapon&&this.kind!=='zombie'){
       this.weapon=this.mountWeapon(this.world.scene,this.asset,this.kind);
       if(!await job.wait(this.weapon.ready,'chapter-weapon'))throw new Error('몬스터 무기를 손에 부착하지 못했습니다. '+this.kind);
+      this.weaponTipNode=this.weapon.tip??null;
       const held=this.asset.transformNodes.flatMap(node=>node.name==='Hand.R'||node.name==='Hand.L'?node.getChildMeshes(false):[]).filter(mesh=>mesh.name===this.kind+'-held-weapon');
       if(held.length){
         this.world.lighting?.registerMeshes(held);
@@ -133,11 +155,11 @@ class ChapterEncounter extends BossEncounter {
     }
     if(!this.profile.missile||this.bolt)return;
     const arrow=this.profile.missile==='arrow',scene=this.world.scene;
-    this.bolt=arrow?MeshBuilder.CreateCylinder('goblin-arrow',{height:.53,diameterTop:.005,diameterBottom:.052,tessellation:4},scene):
-      MeshBuilder.CreateSphere('shaman-ember',{diameter:.23,segments:5},scene);
+    this.bolt=arrow?MeshBuilder.CreateCylinder('goblin-arrow',{height:.78,diameterTop:.008,diameterBottom:.028,tessellation:6},scene):
+      MeshBuilder.CreateSphere('shaman-ember',{diameter:.28,segments:8},scene);
     this.bolt.isPickable=false;this.bolt.isVisible=false;this.bolt.material=this.ring.material;
     // The shaman's spell is poison now (2026-12-08): a green-violet glob that leaves a pool (poison-pool.js).
-    this.bolt.material.emissiveColor=arrow?new Color3(1,.69,.29):new Color3(.5,.95,.3);
+    this.bolt.material.emissiveColor=arrow?new Color3(1,.76,.34):new Color3(.45,.98,.28);
     // The battle's post-separation reconciliation updates every warning ring
     // at the actor's feet. Ranged attacks indicate the locked destination.
     const update=this.warningRing.update;
@@ -334,7 +356,12 @@ class ChapterEncounter extends BossEncounter {
     this.shotTime+=dt;const t=Math.min(1,this.shotTime/this.flightSeconds);
     Vector3.LerpToRef(this.origin,this.endpoint,t,this.bolt.position);
     const pos=this.bolt.position,arrow=this.profile.missile==='arrow';
-    if(!arrow)pos.y+=2.8*t*(1-t);
+    if(arrow)pos.y+=.32*t*(1-t);
+    else{
+      pos.y+=2.8*t*(1-t);
+      const pulse=.88+.22*Math.sin(this.shotTime*18);
+      this.bolt.scaling.setAll(pulse);
+    }
     if(!sight(this.world,old,pos)){this.cancelShot();return;}
     this.shotAim.copyFrom(player.position);this.shotAim.y+=playerDimensions(player).bodyAimHeight;
     if(arrow){

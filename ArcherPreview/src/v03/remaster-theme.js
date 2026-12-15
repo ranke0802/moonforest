@@ -663,6 +663,9 @@ export function createV03Remaster({
     const baseRange=plainsRenderRange(world);
     const baseStart=baseRange.fogStart;
     const baseEnd=baseRange.fogEnd;
+    // Keep Bayer geometry-cull bounds at clear-weather range so fog weather softly blends
+    // trees into atmospheric mist instead of dissolving them into 38m checkerboard dots.
+    if(state){state.farClipStart=baseStart;state.farClipEnd=baseEnd;}
     let targetStart=baseStart;
     let targetEnd=baseEnd;
     if(clock.fog>0.005){
@@ -785,7 +788,7 @@ export function createV03Remaster({
           if(world.mountains.metadata?.paintedPanorama&&mMat.setColor3){
             const night=preset.skyNight??0;
             const fogVal=state.fogIntensity??0;
-            const fogStr=Math.min(0.72,0.12+rainMix*0.34+fogVal*0.38+night*0.12);
+            const fogStr=Math.min(0.76,0.24+rainMix*0.30+fogVal*0.36+night*0.12);
             const ptR=Math.min(1.22,mr*(0.88-night*0.46)+0.05);
             const ptG=Math.min(1.22,mg*(0.86-night*0.40)+0.07);
             const ptB=Math.min(1.28,mb*(0.84-night*0.20)+0.13);

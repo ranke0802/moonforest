@@ -159,7 +159,7 @@ export function createThermalGuard({
     const pressureWarm = lastPressure === 'fair';
 
     if (stage === 0) {
-      const isWarm = avgWork >= 10.5 || adaptiveLevel >= 2 || pressureWarm || pressureHot;
+      const isWarm = avgWork >= 10.5 || (adaptiveLevel >= 2 && avgWork >= 8.5) || pressureWarm || pressureHot;
       if (isWarm) {
         warmMs += pressureHot ? dtMs * 2 : dtMs;
         if (warmMs >= WARM_HOLD_MS) {
@@ -173,7 +173,9 @@ export function createThermalGuard({
     }
 
     if (stage === 1) {
-      const isHot = avgWork >= 14.5 || adaptiveLevel >= 4 || pressureHot;
+      // Never lock a cool phone into 30 FPS purely because adaptiveLevel reached 4 during
+      // transient shader compiles while real per-frame work stays comfortably below 10.5 ms.
+      const isHot = avgWork >= 14.5 || (adaptiveLevel >= 4 && avgWork >= 10.5) || pressureHot;
       const isCool = avgWork > 0 && avgWork < 8.8 && adaptiveLevel <= 1 && !pressureWarm && !pressureHot;
       if (isHot) {
         coolMs = 0;
@@ -196,8 +198,9 @@ export function createThermalGuard({
       return null;
     }
 
-    // stage === 2 (hot 30 FPS cool-down): stay cool until work drops comfortably below 10.5 ms
-    const canRecover = avgWork > 0 && avgWork < 10.5 && adaptiveLevel <= 2 && !pressureHot;
+    // stage === 2 (hot 30 FPS cool-down): recover cleanly once work drops comfortably below threshold,
+    // including breaking the adaptiveLevel 4 <-> Stage 2 deadlock when real frame work is < 9.2 ms.
+    const canRecover = avgWork > 0 && ((avgWork < 10.5 && adaptiveLevel <= 2) || (avgWork < 9.2 && adaptiveLevel <= 4)) && !pressureHot;
     if (canRecover) {
       coolMs += dtMs;
       if (coolMs >= COOLDOWN_MS) {

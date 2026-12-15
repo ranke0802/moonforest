@@ -326,7 +326,7 @@ test('wolf-v02-clip-names stays in exact lockstep with wolf-v02-authored-clips a
   const {MAP_SHADER_CACHE_LIMIT} = await import('../src/map-shader-cache.js');
   const {ACTOR_SOURCE_CACHE_BUDGETS} = await import('../src/actor-source-cache.js');
   assert.deepEqual([...WOLF_V02_ACTIVE_CLIP_NAMES], WOLF_V02_ACTIVE_CLIPS.map(c => c.name));
-  assert.equal(MAP_SHADER_CACHE_LIMIT, 64);
+  assert.equal(MAP_SHADER_CACHE_LIMIT, 128);
   assert.equal(ACTOR_SOURCE_CACHE_BUDGETS.touch, 64);
 });
 
@@ -422,4 +422,65 @@ test('0.3 telegraph hit geometry matches cone/rect/circle, suppresses legacy rin
   ramLayer.e = mockWolf;
   assert.equal(ramLayer.updateWarning(), true);
   assert.equal(ring.isVisible, false, 'WolfV02RunRamLayer must keep legacy ring hidden in 0.3');
+
+  // 6) Tighter canine melee telegraph cone: fox/regular wolf use narrow 0.68 rad cone matching jaw reach
+  const foxBite = {
+    active: true, kind: 'wolf', regularWolfId: 'fox', radius: 0.45,
+    actor: {position: new Vector3(0, 0, 0), rotation: {y: 0}},
+    brain: {hp: 180, mode: 'attack', stagger: 0, serial: 20, time: 0.1, action: {id: 'quick-bite', clipStart: 0}},
+  };
+  const alphaBite = {
+    active: true, kind: 'wolf', radius: 1.0,
+    actor: {position: new Vector3(0, 0, 0), rotation: {y: 0}},
+    brain: {hp: 500, mode: 'attack', stagger: 0, serial: 21, time: 0.1, action: {id: 'quick-bite', clipStart: 0}},
+  };
+  const foxZone = {}, alphaZone = {};
+  assert.equal(classifyFoeTelegraph(foxBite, foxZone), true);
+  assert.equal(classifyFoeTelegraph(alphaBite, alphaZone), true);
+  assert.equal(foxZone.shape, SHAPE_CONE);
+  assert.ok(foxZone.halfAngle <= 0.70, `regular canine bite cone stays tight (got ${foxZone.halfAngle})`);
+  assert.ok(foxZone.radius < alphaZone.radius, `fox bite reach (${foxZone.radius}) stays tighter than alpha wolf (${alphaZone.radius})`);
+});
+
+test('0.3 differentiates fox & regular wolf combat personality while keeping 0.2 and pack encirclement intact', async () => {
+  const {RegularWolfEncounter} = await import('../src/regular-wolf-encounter.js');
+  const {regularWolfBalance, regularWolfSize} = await import('../src/regular-wolf-spec.js');
+  const {WolfV02Brain, WOLF_V02_ACTIONS, WOLF_V02_GAIT, WOLF_V02_TACTICS} = await import('../src/wolf-v02-spec.js');
+  const durations = {idle: 1, walk: 1, run: 1, hit: 0.5, death: 1.5, 'quick-bite': 0.8, lunge: 1.2, 'swipe-r': 0.9, 'swipe-l': 0.9, 'circle-watch': 1.2};
+
+  const makeProfile = id => ({
+    ...regularWolfSize(id),
+    actions: Object.fromEntries(WOLF_V02_ACTIONS.map(a => [a.id, a])),
+    gait: WOLF_V02_GAIT,
+    tactics: WOLF_V02_TACTICS,
+    ramReach: 2.6,
+  });
+  const makeBrain = (regularWolfId, gameplayV03) => {
+    const stub = Object.create(RegularWolfEncounter.prototype);
+    stub.regularWolfId = regularWolfId;
+    stub.balance = regularWolfBalance(regularWolfId);
+    stub.runtimeProfile = makeProfile(regularWolfId);
+    stub.world = {gameplayV03, edition: gameplayV03 ? 'moonforest-0.3' : 'moonforest-0.2'};
+    return stub.createBrain(durations);
+  };
+
+  // 0.3 fox: nimble 180 HP, quick flank window; 0.2 fox keeps original 300 HP untouched
+  const fox03 = makeBrain('fox', true);
+  const fox02 = makeBrain('fox', false);
+  const gray03 = makeBrain('gray-wolf', true);
+  assert.equal(fox03.hp, 180);
+  assert.equal(fox03.maxHp, 180);
+  assert.equal(fox03.v03NimbleCanine, true);
+  assert.deepEqual(fox03.v03FlankWindow, [0.85, 0.45]);
+  assert.equal(fox02.hp, 300, '0.2 fox HP remains untouched');
+  assert.equal(fox02.v03FlankWindow, undefined, '0.2 fox flank timing remains untouched');
+  assert.deepEqual(gray03.v03FlankWindow, [1.25, 0.55], '0.3 regular wolf uses crisper flank timing');
+
+  // Pack wolf without attack permit maintains outer encirclement orbit instead of freezing
+  const packWolf = new WolfV02Brain(durations, regularWolfBalance('gray-wolf'), () => 0.5, makeProfile('gray-wolf'));
+  packWolf.attackPermit = false;
+  packWolf.lastDistance = 4.2;
+  packWolf.beginStalk();
+  assert.equal(packWolf.behavior, 'flank', 'waiting pack wolf enters outer encirclement flank');
+  assert.ok(packWolf.orbitTargetRadius >= 3.6 * packWolf.spatialScale, `waiting pack wolf circles outside combat ring (got ${packWolf.orbitTargetRadius})`);
 });

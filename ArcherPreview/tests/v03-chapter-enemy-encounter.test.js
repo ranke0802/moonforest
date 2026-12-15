@@ -426,3 +426,29 @@ test('all chapter goblin bodies, footprints and base combat values grow together
   assert.equal(enc.radius,enc.model.height*.205);assert.equal(enc.brain.maxHp,hp);assert.equal(enc.attackDamage(),damage);handle.dispose();
  }
 });
+
+test('goblins actively circle while waiting for attack turn, ranged goblins retreat on close cooldown, and weaponTipNode mounts & disposes cleanly',async t=>{
+  // 1) Melee goblin waiting on permit === false circles/flanks instead of freezing in idle
+  const melee=new ChapterEnemyBrain(CHAPTER_COMBAT['goblin-warrior'],clips,'goblin-warrior');
+  melee.engaged=melee.hasSight=true;melee.permit=false;melee.wait=0;
+  const holdStep=melee.update(.1,2.6,true);
+  assert.equal(melee.mode,'move','waiting melee goblin walks in flanking circle');
+  assert.ok(holdStep.speed>0&&holdStep.strafe!==0,'waiting melee goblin strafes sideways');
+
+  // 2) Ranged goblin retreats tactically during post-shot cooldown when player closes in
+  const archer=new ChapterEnemyBrain(CHAPTER_COMBAT['goblin-archer'],clips,'goblin-archer');
+  archer.engaged=archer.hasSight=true;archer.wait=.8;
+  const kiteStep=archer.update(.1,2.5,true);
+  assert.equal(archer.mode,'move','close-range archer steps back during cooldown');
+  assert.equal(kiteStep.retreat,true,'archer emits tactical retreat flag');
+  assert.ok(kiteStep.speed>0);
+
+  // 3) Mounted weapon exposes weaponTipNode for accurate blade-tip swing trails and disposes cleanly
+  const f=fixture();t.after(()=>f.dispose());
+  const handle=await f.factory.create(f.params('goblin-warrior','tip-test'));
+  const enc=handle.encounter;
+  assert.ok(enc.weaponTipNode&&enc.weaponTipNode.name==='goblin-warrior-weapon-tip','weaponTipNode mounted for trail tracking');
+  const tip=enc.weaponTipNode;
+  handle.dispose();
+  assert.equal(tip.isDisposed(),true,'weaponTipNode disposed cleanly with enemy');
+});

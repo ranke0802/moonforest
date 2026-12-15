@@ -125,3 +125,18 @@ export async function loadMapContainer(model,scene,{signal,lifetime,timeoutMs,ti
     return await readMapContainer(scene,json,new URL('.',model).href,{fileName:model.pathname.split('/').pop(),lifetime,wait});
   }finally{scene.onDisposeObservable.remove(observer);if(ownLifetime)lifetime.close();}
 }
+// Wraps direct SceneLoader.LoadAssetContainerAsync callers so Babylon 9.31's leaked
+// scene.onDisposeObservable hook and retained CPU texture buffers are cleaned up on dispose().
+export async function loadTrackedContainer(scene,loadFn){
+  const before=new WeakSet(scene?.onDisposeObservable?.observers??[]);
+  const container=await loadFn();
+  if(!container||!scene||scene.isDisposed)return container;
+  for(const texture of container.textures??[]){if(!releaseRetainedUrlTextureBuffer(texture))compactRetainedTextureBuffer(texture);}
+  const added=scene.onDisposeObservable?.observers?.filter(o=>!before.has(o)&&!o.unregisterOnNextCall)??[];
+  if(added.length===1&&typeof container.dispose==='function'){
+    const obs=added[0],origDispose=container.dispose.bind(container);
+    let detached=false;
+    container.dispose=()=>{if(!detached){detached=true;scene.onDisposeObservable?.remove(obs);}origDispose();};
+  }
+  return container;
+}

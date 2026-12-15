@@ -97,6 +97,20 @@ test('VillageToonShade and VillageGroundShade keep 0.2 behavior unchanged and ap
   assert.ok(bound.get('villageRemasterShadow')[2]>bound.get('villageRemasterShadow')[0],'cool teal shadow tint active');
   groundPlugin.hardBindForSubMesh(buffer);
   assert.ok(bound.get('villageRemasterShadow')[2]>bound.get('villageRemasterShadow')[0],'cool ground shadow tint active');
+
+  // Under fog weather: scene fog draws closer for atmospheric mist, while Bayer geometry clip stays at clear-weather range
+  const {world:fogWorld}=makeWorld(tCtx,{mapId:'village'});
+  const tree=MeshBuilder.CreateBox('fog-tree',{},fogWorld.scene),treeMat=new PBRMaterial('fog-tree-pbr',fogWorld.scene);tree.material=treeMat;
+  applyVillageToon([tree],fogWorld.lighting);
+  const treeToon=treeMat.pluginManager.getPlugin('MoonforestVillageToon');
+  const fogRemaster=createV03Remaster({world:fogWorld,getWeather:()=>'fog'});
+  tCtx.after(()=>fogRemaster.dispose());
+  fogRemaster.apply();
+  const fogBound=new Map();
+  treeToon.hardBindForSubMesh({updateFloat4:(name,...vals)=>fogBound.set(name,vals),updateFloat2:(name,...vals)=>fogBound.set(name,vals)});
+  assert.ok(fogWorld.scene.fogStart<55,'fog weather pulls atmospheric fogStart closer');
+  assert.ok(fogBound.get('villageFarClip')[0]>=85,`Bayer clip stays at clear-weather distance to avoid checkerboard trees (got ${fogBound.get('villageFarClip')[0]})`);
+  assert.ok(fogBound.get('villageRemasterFog')[3]>0.55,'atmospheric mist veil increases smoothly in fog weather');
 });
 
 test('0.3 skips monochrome scenery ink by default for cool mobile GPU and preserves graded loot ink',tCtx=>{
@@ -352,4 +366,54 @@ test('0.3 hotfix guards: mountain material unfreezes at most once (no 0.25s scen
   const mInfo=meadow.inspect();
   assert.ok(mInfo.cachedChunks>=100,'LRU eviction preserves hot chunks instead of wiping entire chunkCache');
   assert.ok(mInfo.grassCount>0,'meadow keeps active grass instances while moving');
+});
+
+test('0.3 far backdrop (mountains + sky) damps camera orbit yaw so distant horizon moves slower than nearby trees while keeping 0.2 untouched', async tCtx => {
+  const {ArcRotateCamera} = await import('@babylonjs/core');
+  const {createMountainBackdrop, FAR_BACKDROP_YAW_DAMP} = await import('../src/mountain-backdrop.js');
+  const {MovingSky} = await import('../src/sky.js');
+  const engine = new NullEngine(), scene = new Scene(engine);
+  scene.useRightHandedSystem = true;
+  tCtx.after(() => { scene.dispose(); engine.dispose(); });
+  const cam = new ArcRotateCamera('cam', 1.0, 1.25, 14, new Vector3(0, 1, 0), scene);
+  scene.activeCamera = cam;
+  const mt = createMountainBackdrop(scene, {natural: true, touchDevice: true});
+  const sky = new MovingSky(scene);
+
+  // Verify shader uniforms exist and repeatU is an even 6 for seamless 360-degree damping
+  const uvs = mt.getVerticesData('uv');
+  const maxU = Math.max(...uvs.filter((_, i) => i % 2 === 0));
+  assert.equal(Math.round(maxU), 6, 'distant mountain panorama uses calm even repeatU=6');
+  assert.match(mt.material._shaderPath.vertexSource, /uYawOffset/, 'mountain VS supports damped yaw rotation');
+  assert.match(sky.material._shaderPath.vertexSource, /uYawOffset/, 'sky VS supports synced damped yaw rotation');
+
+  // Verify exact RHS projection math: damped distant peak moves strictly slower than a 15m foreground tree in the SAME direction
+  cam.getViewMatrix(true);
+  const fwd = cam.target.subtract(cam.globalPosition).normalize();
+  const localFar = fwd.scale(140);
+  const treeWorld = cam.target.add(fwd.scale(15));
+  const projWorld = p => {
+    cam.getViewMatrix(true);
+    return Vector3.TransformCoordinates(p, cam.getViewMatrix().multiply(cam.getProjectionMatrix(true))).x;
+  };
+  const projFar = yawOff => {
+    const c = Math.cos(yawOff), s = Math.sin(yawOff);
+    const rx = localFar.x * c - localFar.z * s, rz = localFar.x * s + localFar.z * c;
+    return projWorld(new Vector3(cam.globalPosition.x + rx, cam.globalPosition.y + localFar.y, cam.globalPosition.z + rz));
+  };
+  const treeX0 = projWorld(treeWorld), farX0 = projFar(0);
+  const dAlpha = 0.1;
+  cam.alpha = 1.0 + dAlpha;
+  const treeShift = projWorld(treeWorld) - treeX0;
+  const undampedShift = projFar(0) - farX0;
+  const dampedShift = projFar(dAlpha * FAR_BACKDROP_YAW_DAMP) - farX0;
+  assert.equal(Math.sign(dampedShift), Math.sign(treeShift), 'damped mountain moves in the exact same screen direction as 3D scenery');
+  assert.ok(Math.abs(undampedShift) > Math.abs(treeShift) * 1.5, 'without damping, infinite horizon moves >1.5x faster than nearby tree');
+  assert.ok(Math.abs(dampedShift) < Math.abs(treeShift), `damped horizon (${Math.abs(dampedShift).toFixed(4)}) moves slower than 15m tree (${Math.abs(treeShift).toFixed(4)})`);
+
+  // 0.2 tick(time) without yawOffset binds 0
+  sky.tick(1.0);
+  assert.equal(sky.material._floats.uYawOffset, 0);
+  sky.tick(1.0, cam.alpha * FAR_BACKDROP_YAW_DAMP);
+  assert.ok(Math.abs(sky.material._floats.uYawOffset - cam.alpha * FAR_BACKDROP_YAW_DAMP) < 1e-6);
 });

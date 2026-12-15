@@ -65,6 +65,40 @@ test('actual instanced shader stays reusable after map disposal and cached progr
  first.dispose(false,true);await new Promise(r=>setImmediate(r));e.onEndFrameObservable.notifyObservers(e);
  const next=make();await prepareMapMaterials([next]);assert.equal(next.subMeshes[0]._getDrawWrapper(pass).effect,effect);assert.equal(mapShaderCacheSize(e),1);assert.equal(next.getTotalVertices(),24);next.dispose(false,true);
  const fakeEngine={onDisposeObservable:new Observable()};let disposed=0;
- for(let i=0;i<100;i++)retainMapEffect({_refCount:1,isReady:()=>true,getEngine:()=>fakeEngine,dispose(){this._refCount--;disposed++;}});
- assert.equal(mapShaderCacheSize(fakeEngine),MAP_SHADER_CACHE_LIMIT);assert.equal(disposed,100-MAP_SHADER_CACHE_LIMIT);fakeEngine.onDisposeObservable.notifyObservers(fakeEngine);assert.equal(disposed,100);
+ const total=MAP_SHADER_CACHE_LIMIT+36;
+ for(let i=0;i<total;i++)retainMapEffect({_refCount:1,isReady:()=>true,getEngine:()=>fakeEngine,dispose(){this._refCount--;disposed++;}});
+ assert.equal(mapShaderCacheSize(fakeEngine),MAP_SHADER_CACHE_LIMIT);assert.equal(disposed,total-MAP_SHADER_CACHE_LIMIT);fakeEngine.onDisposeObservable.notifyObservers(fakeEngine);assert.equal(disposed,total);
+});
+
+test('mobile/iOS decode cache trims low-hit texture pool and loadTrackedContainer cleans up leaked AssetContainer observers',async t=>{
+ const {AssetContainer}=await import('@babylonjs/core');
+ const {loadTrackedContainer}=await import('../src/map-container.js');
+ const origNav=Object.getOwnPropertyDescriptor(globalThis,'navigator');
+ const setNav=val=>Object.defineProperty(globalThis,'navigator',{configurable:true,value:val});
+ t.after(()=>{if(origNav)Object.defineProperty(globalThis,'navigator',origNav);else delete globalThis.navigator;});
+
+ // iOS Safari: textures decode cache disabled (0 MiB) to protect WebKit Jetsam memory & skip SHA-256
+ setNav({userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)',platform:'iPhone',maxTouchPoints:5});
+ const iosEng={onDisposeObservable:new Observable(),getCaps:()=>({astc:true})};
+ const iosPool=mapDecodePools(iosEng);
+ assert.equal(iosPool.textures.limit,0,'iOS disables low-hit CPU texture decode cache');
+ assert.equal(iosPool.geometry.limit,6*1048576,'iOS bounds geometry decode cache to 6 MiB');
+ iosEng.onDisposeObservable.notifyObservers(iosEng);
+
+ // Android touch: 4 MiB texture cap, 16 MiB geometry cap
+ setNav({userAgent:'Mozilla/5.0 (Linux; Android 14; SM-S911N) Mobile Safari/537.36',platform:'Linux',maxTouchPoints:5});
+ const andEng={onDisposeObservable:new Observable(),getCaps:()=>({astc:true})};
+ const andPool=mapDecodePools(andEng);
+ assert.equal(andPool.textures.limit,4*1048576,'Android caps low-hit texture decode cache to 4 MiB');
+ assert.equal(andPool.geometry.limit,16*1048576,'Android caps geometry decode cache to 16 MiB');
+ andEng.onDisposeObservable.notifyObservers(andEng);
+
+ // loadTrackedContainer removes Babylon 9.31 AssetContainer leaked scene.onDisposeObservable hook
+ const e=new NullEngine(),scene=new Scene(e);t.after(()=>e.dispose());
+ const liveObs=()=>scene.onDisposeObservable.observers.filter(o=>!o._willBeUnregistered).length;
+ const beforeObs=liveObs();
+ const c=await loadTrackedContainer(scene,async()=>new AssetContainer(scene));
+ assert.equal(liveObs(),beforeObs+1);
+ c.dispose();
+ assert.equal(liveObs(),beforeObs,'disposing tracked container leaves zero leaked scene dispose observers');
 });

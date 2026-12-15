@@ -11,7 +11,8 @@ import {preparationCovered} from './boss-preparation.js';
 import {runtimeTimers} from './runtime-timers.js';
 import {VillageTextureDemandCache} from './village-texture-demand-cache.js';
 
-export const shouldReleaseHighTexture=(lastWanted,now,touch,gameplayV03=false)=>now-lastWanted>(gameplayV03&&touch?30000:touch?12000:20000);
+const isIosBrowser=()=>{const nav=globalThis.navigator;return !!nav&&(/iPad|iPhone|iPod/.test(nav.userAgent??'')||(nav.platform==='MacIntel'&&nav.maxTouchPoints>1));};
+export const shouldReleaseHighTexture=(lastWanted,now,touch,gameplayV03=false)=>now-lastWanted>(gameplayV03&&touch?(isIosBrowser()?10000:15000):touch?12000:20000);
 export const VILLAGE_TEXTURE_PACING=Object.freeze({checkMs:250,motionHoldMs:600,visibleGapMs:750,fillDwellMs:250,replacementDwellMs:3000,minResidenceMs:6000,mobileMovingMs:2000,mobileIdleMs:750,desktopMovingMs:750,desktopIdleMs:350,visibleReplacementRatio:1.5});
 // gammaSpace's getter is false for glTF textures already decoded by the GPU.
 // Copying that value to a plain RGBA texture skips sRGB decoding and washes out
@@ -34,11 +35,14 @@ export class VillageTextureStreaming {
     this.compressedSupported=!!(caps.astc||caps.etc2||caps.s3tc||caps.bptc||caps.etc1||caps.pvrtc);
     const profiles=[...assets].map(([id])=>this.profile(id)).filter(Boolean);
     if(world.touchDevice&&this.compressedSupported&&profiles.every(p=>this.profileBytes(p)<highTextureBytes(p,false)))this.budget=VILLAGE_TEXTURE_BUDGET.mobileCompressed;
-    // iOS Safari (6GB devices like iPhone 13 Pro Max): cap resident streamed high-res textures to 48 MiB
-    // so cumulative GPU texture growth never pushes WebKit GPU Process into Jetsam/freeze during long play.
-    const nav=globalThis.navigator;
-    if(world.touchDevice&&nav&&(/iPad|iPhone|iPod/.test(nav.userAgent??'')||(nav.platform==='MacIntel'&&nav.maxTouchPoints>1))){
-      this.budget=Math.min(this.budget,48*1024*1024);
+    // 0.3 mobile memory guard (S23 192 MiB peak / iOS Safari Jetsam protection):
+    // Keep nearby 2K promotions crisp while bounding total extra streamed GPU residency
+    // to 64 MiB on Android touch and 32 MiB on iOS Safari.
+    if(world.touchDevice&&world.gameplayV03){
+      this.budget=Math.min(this.budget,64*1024*1024);
+    }
+    if(world.touchDevice&&isIosBrowser()){
+      this.budget=Math.min(this.budget,32*1024*1024);
     }
     this.lastView=new Float32Array(16);this.hasView=false;this.lastFov=null;this.motionUntil=0;this.lastFinished=-Infinity;
     this.seenSince=new Map();this.replacementSince=new Map();this.clock=()=>performance.now();

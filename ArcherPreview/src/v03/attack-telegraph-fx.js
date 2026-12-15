@@ -411,7 +411,9 @@ export function classifyFoeTelegraph(foe, out) {
     if (b.impacted && (!v02 || v02.stage !== 'active')) return false;
 
     const isMaul = v02?.phase === 'maul';
-    let reach = Math.max(1.9, (a.range ?? foe.balance?.attackRange ?? 2.2) * 0.92);
+    const minCanineReach = foe.regularWolfId === 'fox' ? 1.25 : foe.regularWolfId ? 1.55 : 1.9;
+    const defaultCanineReach = foe.regularWolfId === 'fox' ? 1.45 : foe.regularWolfId ? 1.85 : 2.3;
+    let reach = Math.max(minCanineReach, (a.range ?? foe.balance?.biteRange ?? defaultCanineReach) * 0.88);
     let maulX = actorPos.x, maulZ = actorPos.z, maulR = 1.2;
     if (v02 && v02.samples > 0) {
       let maxReach = 0;
@@ -460,7 +462,7 @@ export function classifyFoeTelegraph(foe, out) {
     out.width = reach * 2;
     out.length = reach;
     out.startOffset = 0;
-    out.halfAngle = foe.kind === 'wolf' && !foe.regularWolfId ? 1.08 : 0.98;
+    out.halfAngle = foe.kind === 'wolf' && !foe.regularWolfId ? 0.88 : 0.68;
     out.progress = prog;
     out.danger = foe.kind === 'wolf' && !foe.regularWolfId ? 1 : 0;
     out.serial = b.serial ?? 0;

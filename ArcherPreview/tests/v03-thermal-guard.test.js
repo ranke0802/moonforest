@@ -213,3 +213,32 @@ test('mountThermalSettings renders options, updates guard mode, and cleans up on
   assert.equal(ui.row.removed, true);
   assert.equal(ui.note.removed, true);
 });
+
+test('thermal guard never deadlocks a cool phone at 30 FPS when adaptiveLevel sits at 4 with light workMs', () => {
+  let clock = 0;
+  const guard = createThermalGuard({ touchDevice: true, storage: memoryStorage(), now: () => clock });
+  const advance = (seconds, opts) => {
+    for (let i = 0; i < Math.ceil(seconds / 0.02); i++) {
+      clock += 20;
+      guard.sample(20, opts);
+    }
+  };
+  // Enter warm stage under moderate load
+  advance(12, { active: true, workMs: 11.5, adaptiveLevel: 2 });
+  assert.equal(guard.stage, 1);
+
+  // S23 regression: adaptiveLevel reached 4 from shader spikes, but real per-frame work is only 8.3 ms -> must stay at 60 FPS (Stage 1)
+  advance(20, { active: true, workMs: 8.3, adaptiveLevel: 4 });
+  assert.equal(guard.stage, 1, 'cool 8.3 ms frames must not enter 30 FPS Stage 2 purely from adaptiveLevel 4');
+  assert.equal(guard.profile.activeFpsCap, 60);
+
+  // Genuine heavy load (15 ms, Lv 4) still enters Stage 2
+  advance(14, { active: true, workMs: 15.0, adaptiveLevel: 4 });
+  assert.equal(guard.stage, 2);
+  assert.equal(guard.profile.activeFpsCap, 30);
+
+  // Once work cools below 9.2 ms, Stage 2 recovers back to 60 FPS Stage 1 even if adaptiveLevel is still 4
+  advance(28, { active: true, workMs: 8.4, adaptiveLevel: 4 });
+  assert.equal(guard.stage, 1, 'recovers out of 30 FPS Stage 2 when real work cools below 9.2 ms despite adaptiveLevel 4');
+  assert.equal(guard.profile.activeFpsCap, 60);
+});

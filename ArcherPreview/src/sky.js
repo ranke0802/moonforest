@@ -1,6 +1,7 @@
 import { Color3, Mesh, MeshBuilder, RawTexture, ShaderMaterial, Texture, Vector2, Vector3, Vector4 } from '@babylonjs/core';
 import {MapLoadLifetime,mapLoadAbortError} from './map-load-lifetime.js';
 import {releaseMapTexture} from './map-texture-lifetime.js';
+import {readMapManifest} from './map-manifests.js';
 
 export const SKY_HORIZON = new Color3(.61, .71, .77);
 export const SKY_LOAD_TIMEOUT_MS=8000;
@@ -9,10 +10,14 @@ const vertexSource = `
 precision highp float;
 attribute vec3 position;
 uniform mat4 worldViewProjection;
+uniform float uYawOffset;
 varying vec3 skyDirection;
 void main() {
   skyDirection = position;
-  gl_Position = worldViewProjection * vec4(position, 1.0);
+  float cy = cos(uYawOffset);
+  float sy = sin(uYawOffset);
+  vec3 pos = vec3(position.x * cy - position.z * sy, position.y, position.x * sy + position.z * cy);
+  gl_Position = worldViewProjection * vec4(pos, 1.0);
   gl_Position.z = gl_Position.w * .999999;
 }`;
 const fragmentSource = `
@@ -112,11 +117,12 @@ export class MovingSky {
     // corpses/effects. Alpha is always 1; the sky never overwrites scene depth.
     this.mesh.alphaIndex = -1000000;
     this.material = new ShaderMaterial('painted-sky-material', scene, { vertexSource, fragmentSource }, {
-      attributes: ['position'], uniforms: ['worldViewProjection', 'drift', 'horizon', 'imageProcessing', 'weatherCloud', 'skyNight', 'skyGlow', 'moonDirection'],
+      attributes: ['position'], uniforms: ['worldViewProjection', 'uYawOffset', 'drift', 'horizon', 'imageProcessing', 'weatherCloud', 'skyNight', 'skyGlow', 'moonDirection'],
       samplers: ['cloudMap'], needAlphaBlending: true,
     });
     this.material.disableDepthWrite = true;
     this.material.backFaceCulling = true;
+    this.material.setFloat('uYawOffset', 0);
     this.material.setColor3('horizon', SKY_HORIZON);
     this.material.setFloat('weatherCloud',0);
     this.material.setVector4('skyNight',new Vector4(0,0,0,0));this.material.setVector3('skyGlow',Vector3.Zero());this.material.setVector3('moonDirection',new Vector3(0,-1,0));
@@ -129,7 +135,7 @@ export class MovingSky {
     this.tick(0);
   }
 
-  load(manifestUrl,{signal,timeoutMs=SKY_LOAD_TIMEOUT_MS,timers,fetcher=globalThis.fetch,createTexture=(scene,callbacks)=>new Texture(null,scene,{noMipmap:false,invertY:false,samplingMode:Texture.TRILINEAR_SAMPLINGMODE,...callbacks})}={}) {
+  load(manifestUrl,{signal,timeoutMs=SKY_LOAD_TIMEOUT_MS,timers,fetcher=null,createTexture=(scene,callbacks)=>new Texture(null,scene,{noMipmap:false,invertY:false,samplingMode:Texture.TRILINEAR_SAMPLINGMODE,...callbacks})}={}) {
     if (this.loadPromise) return this.loadPromise;
     const scene=this.scene,lifetime=new MapLoadLifetime({signal,timeoutMs,timers,stage:'sky'}),revision=this.loadRevision=(this.loadRevision??0)+1;
     let candidate,installed=false,released=false;
@@ -138,9 +144,15 @@ export class MovingSky {
     const observer=scene.onDisposeObservable.addOnce(()=>lifetime.abort(mapLoadAbortError())),abort=()=>release();lifetime.signal.addEventListener('abort',abort,{once:true});
     this.lastLoad={status:'loading',timeoutMs};
     const pending = (async () => {
-      check();const response = await lifetime.run(()=>fetcher(manifestUrl, { cache: 'no-cache',signal:lifetime.signal }));check();
-      if (!response.ok) throw new Error(`Sky manifest: ${response.status}`);
-      const manifest = await lifetime.run(()=>response.json());check();
+      check();
+      let manifest;
+      if (fetcher) {
+        const response = await lifetime.run(()=>fetcher(manifestUrl, { cache: 'no-cache',signal:lifetime.signal }));check();
+        if (!response.ok) throw new Error(`Sky manifest: ${response.status}`);
+        manifest = await lifetime.run(()=>response.json());check();
+      } else {
+        manifest = await lifetime.run(()=>readMapManifest(manifestUrl, { signal: lifetime.signal, timeoutMs, timers }));check();
+      }
       const texture = await lifetime.run(()=>new Promise((resolve,reject)=>{
         let settled=false;const finish=error=>{if(settled)return;settled=true;lifetime.signal.removeEventListener('abort',cancel);if(error)reject(error);else resolve(candidate);},cancel=()=>finish(lifetime.signal.reason??mapLoadAbortError());
         lifetime.signal.addEventListener('abort',cancel,{once:true});
@@ -164,10 +176,11 @@ export class MovingSky {
     this.loadPromise=pending;return pending;
   }
 
-  tick(time) {
+  tick(time, yawOffset = 0) {
     // Existing game clock only: no second animation loop, texture uploads, or RT.
     this.drift.set((time * .0012) % 2, (time * .0004) % 2);
     this.material.setVector2('drift', this.drift);
+    this.material.setFloat('uYawOffset', Number.isFinite(yawOffset) ? yawOffset : 0);
     const config = this.scene.imageProcessingConfiguration;
     this.imageProcessing.set(config.exposure ** (1 / 2.2), config.contrast - 1);
     this.material.setVector2('imageProcessing', this.imageProcessing);

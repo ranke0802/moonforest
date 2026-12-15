@@ -57,6 +57,7 @@ import {worldSpawn,mapForCharacter,isWorldCharacter,travelUrl} from './map-route
 import {createMapPortal,consumeTravel,villageTravelLimit,clampVillageExit,safeRoadArrival,VILLAGE_EXIT_LIMIT} from './map-travel.js';
 import { createWorld,replaceWorldMap } from './world.js';
 import {prepareFixedLayouts,fixedLayoutsForCharacter,fixedLayoutStats} from './fixed-layouts.js';
+import {loadTrackedContainer} from './map-container.js';
 import {recentResourceDownloadStats} from './resource-downloads.js';import {manifestReadStats} from './map-manifests.js';
 import { PlaygroundInput } from './input.js';
 import { CharacterController, STATE_LABELS, normalizeAttackSpeed } from './controller.js';
@@ -1139,8 +1140,7 @@ async function loadCharacter() {
     boss?.combat?.v02Impact?.reset();
     if (actor) actor.dispose();
     loadMark('load:player-file');loadingView.stage('player',.4,.45,loadingGeneration);
-    container = await SceneLoader.LoadAssetContainerAsync(rootUrl, modelUrl.pathname.split('/').pop() + modelUrl.search, world.scene, null, modelUrl.pathname.endsWith('.gltf') ? '.gltf' : '.glb');
-    for (const texture of container.textures ?? []) releaseRetainedUrlTextureBuffer(texture);
+    container = await loadTrackedContainer(world.scene, () => SceneLoader.LoadAssetContainerAsync(rootUrl, modelUrl.pathname.split('/').pop() + modelUrl.search, world.scene, null, modelUrl.pathname.endsWith('.gltf') ? '.gltf' : '.glb'));
     container.addAllToScene();loadMark('load:player-ready');
     if(modelBytes)modelReady(config.resources);
     // 0.3: join rigid shield parts and same-material baked outlines (35 → ~19 player draws). ?mergeplayer=0 turns it off.

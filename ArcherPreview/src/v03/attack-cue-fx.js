@@ -24,7 +24,7 @@ export const TRAIL=Object.freeze({lead:.16,tail:.18,fade:.3});
 const JUMP=3;
 export const SLOTS=4,SAMPLES=12;
 const VERTS=SLOTS*SAMPLES*2;
-const WIDTH={quadruped:.36,humanoid:.3,bear:.56};
+const WIDTH={quadruped:.36,humanoid:.34,bear:.56};
 // Approved audio.json alert cues (species-specific R1 cues were withdrawn on 2026-11-17).
 const ALERTS={wolf:'boss_warning','gray-wolf':'boss_warning','stylized-wolf':'boss_warning','wolf-3':'boss_warning',fox:'boss_warning',boar:'boss_warning',bear:'bear_attack',goblin:'goblin_attack','goblin-warrior':'goblin_attack','goblin-archer':'goblin_attack','goblin-shaman':'goblin_attack','hobgoblin-boss':'boss_warning','ghoul-warrior':'boss_warning',zombie:'goblin_attack'};
 const LIMB_MAX=4;
@@ -115,6 +115,7 @@ export function createAttackCues({scene,encounters=()=>null,sound=()=>{},camera=
     nodes.push(node);offsets.push(foe.contactShape?.(part.name)?.offset??null);
    }
   }
+  if(!nodes.length&&foe.weaponTipNode&&!foe.weaponTipNode.isDisposed?.()){nodes.push(foe.weaponTipNode);offsets.push(null);}
   if(!nodes.length&&foe.nodes?.['Hand.R']){nodes.push(foe.nodes['Hand.R']);offsets.push(null);}
   if(!nodes.length&&foe.nodes)for(const name of LIMBS){const node=foe.nodes[name];if(node){nodes.push(node);offsets.push(null);}}
   if(nodes.length>LIMB_MAX){nodes.length=LIMB_MAX;offsets.length=LIMB_MAX;}

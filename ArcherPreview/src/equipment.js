@@ -1,6 +1,8 @@
 import { MaterialPluginBase, SceneLoader, VertexData } from '@babylonjs/core';
 import { equipmentStyle } from './equipment-stats.js';
 import { simplifySharedShell } from './mesh-simplify.js';
+import { loadTrackedContainer } from './map-container.js';
+import { compactRetainedTextureBuffer, releaseRetainedUrlTextureBuffer } from './texture-memory.js';
 export { EQUIPMENT_STYLES, equipmentStyles } from './equipment-stats.js';
 // Swords with their own shape (equipment-stats.js SWORD_MODELS), fitted to the standard sword's local frame.
 const SWORD_MODEL_URLS = { 'soldier-sword': new URL('./v03/models/soldier-sword.glb', import.meta.url) };
@@ -109,7 +111,7 @@ function trophyBladeGeometry(base,profile){
 
 export class WarriorEquipment {
   // loadModel(url, scene) resolves an asset container holding one mesh (tests pass their own).
-  constructor(container, choices = {}, { loadModel = (url, scene) => SceneLoader.LoadAssetContainerAsync(url.href ?? String(url), '', scene, undefined, '.glb'),
+  constructor(container, choices = {}, { loadModel = (url, scene) => loadTrackedContainer(scene, () => SceneLoader.LoadAssetContainerAsync(url.href ?? String(url), '', scene, undefined, '.glb')),
     loadTrophy = (scene,id)=>import('./v03/foe-weapons.js').then(({acquireFoeWeapon})=>acquireFoeWeapon(scene,id)) } = {}) {
     this.slots = {}; this.loadModel = loadModel; this.loadTrophy=loadTrophy; this.shapes = new Map(); this.blades = new Map(); this.shapeTicket = 0; this.disposed = false;
     for (const [slot, name] of Object.entries(MESH_NAMES)) {
@@ -155,7 +157,7 @@ export class WarriorEquipment {
         : Promise.resolve(this.loadModel(url,entry.mesh.getScene()));
       this.shapes.set(model,pending);
     }
-    pending.then(container => { if (this.disposed) { container.dispose(); return; } if (ticket === this.shapeTicket){this.wear(container);this.releaseTrophies(model);} })
+    pending.then(container => { if (this.disposed) { container.dispose(); return; } for (const tex of container.textures ?? []) { if (!releaseRetainedUrlTextureBuffer(tex)) compactRetainedTextureBuffer(tex); } if (ticket === this.shapeTicket){this.wear(container);this.releaseTrophies(model);} })
       .catch(error => { this.shapes.delete(model); console.warn('[Equipment] sword model unavailable', model, error); });
   }
   releaseTrophies(equipped){

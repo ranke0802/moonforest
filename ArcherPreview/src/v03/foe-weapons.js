@@ -54,7 +54,7 @@ export async function acquireFoeWeapon(scene,id,load=loadOwnedModel){
 // authored grip and one draw as the version the player can take from the drop.
 export function mountEnemyWeapon(scene,owner,kind,acquire=acquireFoeWeapon){
   const slot=FOE_WEAPONS[kind],hand=slot&&owner.transformNodes.find(n=>n.name==='Hand.'+slot.side);
-  let disposed=false,lease,mount;
+  let disposed=false,lease,mount,tip;
   const ready=hand?Promise.resolve().then(()=>acquire(scene,slot.model)).then(asset=>{
     if(disposed||hand.isDisposed?.()){asset.dispose();return false;}
     lease=asset;
@@ -65,7 +65,8 @@ export function mountEnemyWeapon(scene,owner,kind,acquire=acquireFoeWeapon){
     mesh.position.y=-.72;source.geometry.applyToMesh(mesh);
     mesh.sideOrientation=source.sideOrientation;
     mesh.material=source.material;mesh.isPickable=false;mesh.receiveShadows=true;
+    tip=new TransformNode(kind+'-weapon-tip',scene);tip.parent=mount;tip.position.set(0,-1.28,0);
     return true;
   }).catch(error=>{if(!disposed)console.warn('[MoonForest] enemy weapon unavailable',kind,error);return false;}):Promise.resolve(false);
-  return {ready,dispose(){if(disposed)return;disposed=true;mount?.dispose();lease?.dispose();}};
+  return {ready,get tip(){return tip;},dispose(){if(disposed)return;disposed=true;mount?.dispose();tip=null;lease?.dispose();}};
 }

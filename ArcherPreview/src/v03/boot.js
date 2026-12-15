@@ -391,7 +391,7 @@ export function setupV03(api){
  }
  // The title is revealed only once its scene is fully drawn: the attract
  // battle is in place and scenery streaming has been quiet for a moment.
- const REVEAL_QUIET=.2,REVEAL_LIMIT=2.0;
+ const REVEAL_QUIET=.15,REVEAL_LIMIT=1.0;
  // Progress shown on the black title while it is drawn (drawing-veil.js).
  const drawing=createDrawingProgress({quiet:REVEAL_QUIET,limit:REVEAL_LIMIT,expectedStart:expectedPhaseMs('title:start',4000)/1000,expectedPending:expectedPhaseMs('title:pending',5000)/1000,glide:.35});
  const state={screen:'boot',revealed:false,prepareTime:0,worldReadyAt:0,quietTime:0,attract:false,attractFade:1,sceneShown:false,summoning:false,busy:false,disposed:false,playSeconds:save.meta().playSeconds??0,sinceSave:0,ambush:false,worldStarted:false,failed:false,langReady:false};

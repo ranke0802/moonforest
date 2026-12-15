@@ -18,7 +18,13 @@ export function mapDecodePools(engine){
   // Geometry views are tiny (tens of bytes to a few KiB): a 256-entry cap evicted
   // within one plains visit and re-queued tens of thousands of worker decodes.
   const nav=globalThis.navigator,ua=String(nav?.userAgent??''),ios=/iPad|iPhone|iPod/.test(ua)||(ua.includes('Macintosh')&&(nav?.maxTouchPoints??0)>1);
-  pool={geometry:new DecodeCache((ios?8:24)*1048576,ios?4096:8192),textures:new DecodeCache((ios?8:24)*1048576,ios?48:96),disposed:false};pools.set(engine,pool);
+  const mobileTouch=!ios&&(nav?.maxTouchPoints??0)>0&&/Android|Mobile/i.test(ua);
+  // S23 10-min field trace showed texture decode cache had a 3.3% hit rate (12 hits / 347 misses /
+  // 314 evictions) while pinning 24.3 MiB of JS RAM. Keep geometry cache (48% hit rate) warm while
+  // capping mobile texture decode cache (Android 4 MiB, iOS 0 MiB to protect WebKit Jetsam headroom).
+  const geomMiB=ios?6:mobileTouch?16:24,geomMax=ios?3072:8192;
+  const texMiB=ios?0:mobileTouch?4:24,texMax=ios?0:mobileTouch?16:96;
+  pool={geometry:new DecodeCache(geomMiB*1048576,geomMax),textures:new DecodeCache(texMiB*1048576,texMax),disposed:false};pools.set(engine,pool);
   engine.onDisposeObservable.addOnce(()=>{pool.disposed=true;pool.geometry.clear();pool.textures.clear();pools.delete(engine);});return pool;
 }
 export function inspectMapDecodeCache(engine){const p=engine&&pools.get(engine);return p?{geometry:p.geometry.inspect(),textures:p.textures.inspect()}:null;}
@@ -71,10 +77,12 @@ const resultKeys=new Set(['transcodedFormat','isInGammaSpace','hasAlpha','transc
 export async function decodeCachedKtx(container,data,options,decode,defaults){
   // Large 4K background and 8K player maps never enter the extra CPU pool.
   if(!cacheableKtx(data)||!globalThis.crypto?.subtle)return decode(data,options);
+  const pool=mapDecodePools(container._engine);
+  if(!(pool.textures.limit>0))return decode(data,options);
   const caps=container._engine.getCaps(),format=['astc','bptc','s3tc','pvrtc','etc2','etc1'].map(k=>!!caps[k]);
   const inputs=options?Object.fromEntries(Object.entries(options).filter(([key])=>!resultKeys.has(key))):null;
   const digest=await crypto.subtle.digest('SHA-256',data),hash=Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('');
-  const key=hash+JSON.stringify([format,inputs,defaults]),pool=mapDecodePools(container._engine),cached=pool.textures.get(key);
+  const key=hash+JSON.stringify([format,inputs,defaults]),cached=pool.textures.get(key);
   if(cached)return copyDecoded(cached);
   const result=await decode(data,options);
   // Cache only valid GPU-compressed blocks. RGBA fallback remains transient.

@@ -151,9 +151,9 @@ function villageDemandDirect(world,records){
 // unit cap and a time cap. Per-record tests, insertion order and the final sort
 // are those of villageDemand(), so a finished job equals villageDemand() for
 // the frozen camera. Non-candidate records are skipped by a flag read only.
-export const DEMAND_SLICE_UNITS=256;
-export const DEMAND_SLICE_MS=1.5;
-const DEMAND_CLOCK_STRIDE=32;
+export const DEMAND_SLICE_UNITS=128;
+export const DEMAND_SLICE_MS=1.2;
+const DEMAND_CLOCK_STRIDE=16;
 export class VillageDemandJob {
   constructor(world,records,index,flags){
     const camera=world.camera;camera.getViewMatrix();camera.getProjectionMatrix();
@@ -223,7 +223,7 @@ export class VillageDemandJob {
 // against the current loaded tiers, without rescanning all 698 placements.
 export class VillageDemandCache {
   constructor(world,records,stats={}){
-    Object.assign(this,{world,records,stats});this.previous=new Float64Array(30);this.previous.fill(NaN);this.plan=null;
+    Object.assign(this,{world,records,stats});this.previous=new Float64Array(30);this.previous.fill(NaN);this.scratchValues=new Float64Array(14);this.jobKey=new Float64Array(30);this.plan=null;
     this.index=null;this.indexLength=-1;this.job=null;this.jobFlags=null;
     stats.demandEvaluations=0;stats.demandCacheHits=0;stats.demandSlices=0;stats.demandSliceMaxUnits=0;stats.demandJobSlicesMax=0;
   }
@@ -240,7 +240,12 @@ export class VillageDemandCache {
     }
     camera.getViewMatrix();camera.getProjectionMatrix();
     const matrix=camera.getTransformationMatrix().m,position=camera.globalPosition,target=camera.target??camera.getTarget();
-    const values=[position.x,position.y,position.z,target.x,target.y,target.z,camera.screenArea,camera.minZ,camera.mode,Number(!!world.touchDevice),Number(!!world.villageOverview),records.length,plainsRenderRange(world).cellCull,cinematicSceneryScale(world)];
+    const values=this.scratchValues;
+    values[0]=position.x;values[1]=position.y;values[2]=position.z;
+    values[3]=target.x;values[4]=target.y;values[5]=target.z;
+    values[6]=camera.screenArea;values[7]=camera.minZ;values[8]=camera.mode;
+    values[9]=Number(!!world.touchDevice);values[10]=Number(!!world.villageOverview);
+    values[11]=records.length;values[12]=plainsRenderRange(world).cellCull;values[13]=cinematicSceneryScale(world);
     const fogRevision=world.caveFog?.fog.revision??0;
     let changed=!this.plan||this.camera!==camera||this.fogRevision!==fogRevision;this.fogRevision=fogRevision;
     for(let i=0;i<16;i++)if(this.previous[i]!==matrix[i])changed=true;
@@ -253,7 +258,8 @@ export class VillageDemandCache {
       // meanwhile is seen as a change on the next call and starts a new job.
       if(this.index&&this.jobFlags?.length!==records.length)this.jobFlags=new Uint8Array(records.length);
       const job=this.job=new VillageDemandJob(world,records,this.index,this.jobFlags);
-      job.key=new Float64Array(30);job.key.fill(NaN);job.key.set(matrix);job.key.set(values,16);
+      this.jobKey.fill(NaN);this.jobKey.set(matrix);this.jobKey.set(values,16);
+      job.key=this.jobKey;
       job.fogRevision=fogRevision;job.fogReady=!!world.caveFog?.fog.ready;job.overview=!!world.villageOverview;
       if(this.stats){this.stats.demandRecordsTotal=records.length;}
       return this.advance(budget);

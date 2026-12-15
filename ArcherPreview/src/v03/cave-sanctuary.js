@@ -32,7 +32,7 @@ import { applyVillageToon } from '../village-toon.js';
 import { loadOwnedModel } from './owned-model.js';
 import { createBossPreparation } from '../boss-preparation.js';
 import { prepareModelShaders } from '../boss-shader-warmup.js';
-import { CAVE_PILOT_LANTERNS } from './cave-platforms.js';
+import { CAVE_PILOT_LANTERNS, CAVE_PLATFORM_SPECS } from './cave-platforms.js';
 import { CAVE_CLUE_LANTERNS } from './cave-dungeon.js';
 
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -227,9 +227,10 @@ ${FXLAB_NOISE_GLSL}
 void main(){
   vec3 V=normalize(cameraPos-vPos);
   float edge=pow(abs(dot(normalize(vN),V)),2.15);
-  float along=smoothstep(0.,.24,vUv.y)*smoothstep(1.,.24,vUv.y);
-  float dust=.72+.28*vnoise(vec2(vUv.x*6.,vUv.y*2.6-uTime*.18));
-  float a=edge*along*dust*uIntensity;
+  float along=smoothstep(0.,.26,vUv.y)*smoothstep(1.,.22,vUv.y);
+  float dust=.70+.30*vnoise(vec2(vUv.x*6.,vUv.y*2.6-uTime*.18));
+  float shafts=.82+.18*sin(vUv.x*18.85+vnoise(vec2(vUv.x*4.,vUv.y*1.5))*2.4);
+  float a=edge*along*dust*shafts*uIntensity;
   gl_FragColor=vec4(uColor*a,a);
 }
 `;
@@ -270,7 +271,9 @@ void main(){
 }
 `;
 
-// 1-draw discard-free horizontal drifting mist sheets hovering softly above the central mirror lake
+// 1-draw discard-free horizontal lake atmosphere:
+//   - mistSeed.w > 0: soft drifting silver-turquoise mist sheets hovering over the lake
+//   - mistSeed.w < 0: subtle organic waterline ripple & moonlight shimmer lapping rock island shores
 const LAKE_MIST_VS = /* glsl */`
 precision highp float;
 attribute vec3 position;attribute vec2 uv;attribute vec4 mistSeed;
@@ -281,8 +284,9 @@ void main(){
   #include<instancesVertex>
   vec3 base=finalWorld[3].xyz;
   float sz=mistSeed.z;
-  float driftX=sin(uTime*.14+mistSeed.x*6.283)*1.6;
-  float driftZ=cos(uTime*.11+mistSeed.y*6.283)*1.4;
+  float drift=mistSeed.w>0.?1.:0.;
+  float driftX=sin(uTime*.14+mistSeed.x*6.283)*1.6*drift;
+  float driftZ=cos(uTime*.11+mistSeed.y*6.283)*1.4*drift;
   vec3 wp=base+vec3(position.x*sz+driftX,0.,position.z*sz+driftZ);
   vUv=uv;vSeed=mistSeed;
   gl_Position=viewProjection*vec4(wp,1.);
@@ -296,6 +300,17 @@ uniform float uTime;uniform float uIntensity;
 ${FXLAB_NOISE_GLSL}
 void main(){
   vec2 p=vUv*2.-1.;float r2=dot(p,p);
+  if(vSeed.w<0.){
+    float r=sqrt(max(0.,r2));
+    float ringBand=smoothstep(.42,.60,r)*smoothstep(1.0,.72,r);
+    float n=vnoise(p*3.4+vec2(uTime*.12+vSeed.x*4.,-uTime*.10+vSeed.y*4.));
+    float wave=.5+.5*sin(r*17.0-uTime*1.35+n*3.2+vSeed.x*6.283);
+    float shimmer=smoothstep(.48,.92,wave)*(.55+.45*n);
+    float a=ringBand*shimmer*(-vSeed.w)*uIntensity;
+    vec3 col=mix(vec3(.38,.66,.80),vec3(.74,.90,.96),shimmer);
+    gl_FragColor=vec4(col*a,a);
+    return;
+  }
   float radial=pow(max(0.,1.-r2),2.1);
   float n=vnoise(vUv*3.1+vec2(uTime*.055+vSeed.x*5.,-uTime*.04+vSeed.y*5.));
   float wisps=.52+.48*smoothstep(.22,.82,n);
@@ -326,14 +341,24 @@ const ARCH_PLACEMENTS = Object.freeze([
   Object.freeze({ x: -18.5, y: 0.05, z: 35.2, rotY: 1.24, rotX: 0.0, rotZ: 0.0, scale: 1.38 }),
   // 6) Chamber 2 -> Chamber 3 Alchemy Wing bridge gateway arch
   Object.freeze({ x: -24.0, y: 1.65, z: -7.6, rotY: 1.26, rotX: 0.0, rotZ: 0.0, scale: 1.32 }),
+  // 7) First-3-seconds Entrance Threshold Arch framing the arrival sightline from (-42, 43) east toward the lake
+  Object.freeze({ x: -34.2, y: -0.35, z: 39.8, rotY: 1.92, rotX: 0.0, rotZ: 0.0, scale: 1.32 }),
+  // 8) South Corridor -> Boss Cathedral Processional Arch framing Elena's moonlit sanctuary entry
+  Object.freeze({ x: 11.5, y: 4.70, z: -27.6, rotY: 1.48, rotX: 0.0, rotZ: 0.0, scale: 1.48 }),
 ]);
 
 // 8 towering Cathedral Great Columns ringing the Boss Sanctuary perimeter (r=15.8 > CAVE_BOSS.r=14)
-// avoiding west/east approach roads, plus 2 background sunken lake spires strictly clear of the pilot lane.
+// avoiding west/east approach roads, plus 2 background sunken lake spires and entrance/boss flanking columns.
 const BOSS_COLUMN_ANGLES = Object.freeze([-2.62, -2.10, -1.04, -0.52, 0.16, 1.28, 1.88, 2.46]);
 const LAKE_SPIRE_PLACEMENTS = Object.freeze([
   Object.freeze({ x: -4.5, y: -4.2, z: 13.8, rotY: 1.1, scale: 1.05 }),
   Object.freeze({ x: -4.5, y: -4.0, z: -1.8, rotY: 2.6, scale: 0.95 }),
+  // Flanking cathedral ruins at cave entrance shoulders (clear of CAVE_ENTRY r=8 clearing & walkways)
+  Object.freeze({ x: -46.8, y: -1.4, z: 35.2, rotY: 0.5, scale: 0.88 }),
+  Object.freeze({ x: -35.8, y: -1.1, z: 47.2, rotY: 2.1, scale: 0.92 }),
+  // Flanking monumental columns announcing the Boss Sanctuary threshold (clear of corridor [-4,-27]->[29,-23])
+  Object.freeze({ x: 15.8, y: 3.6, z: -20.8, rotY: 1.4, scale: 1.02 }),
+  Object.freeze({ x: 14.4, y: 3.5, z: -33.6, rotY: 3.2, scale: 1.06 }),
 ]);
 
 // Hanging mid-air oculus canopy boulders were removed in 0.3 (they floated ~15m below
@@ -578,6 +603,17 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
       [-14, -2.42, 14, 9.5, 0.72], [-4, -2.45, -1, 10.5, 0.75], [-21, -2.35, -1, 8.5, 0.92],
       [2, -0.55, -16, 11.5, 0.70], [12, -0.55, -18, 9.5, 0.65], [-10, -2.50, 44, 11.0, 0.68],
       [28, -3.75, 36, 9.0, 0.85],
+      // Negative opacity encodes subtle organic waterline ripples & moonlight shimmer around
+      // every rock island and sunken lake spire inside the exact same 1-draw batch (0 extra draws).
+      ...CAVE_PLATFORM_SPECS.map(spec => [
+        spec.x,
+        -2.66,
+        spec.z,
+        Math.max(spec.width, spec.depth) * 0.88,
+        -0.34,
+      ]),
+      [-4.5, -2.66, 13.8, 3.8, -0.28],
+      [-4.5, -2.66, -1.8, 3.5, -0.28],
     ];
     const mMats = new Float32Array(mistSpots.length * 16);
     const mSeeds = new Float32Array(mistSpots.length * 4);

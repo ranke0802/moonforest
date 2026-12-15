@@ -25,9 +25,10 @@ export class ChapterEnemyBrain {
     this.wait=.35;this.hasSight=false;this.engaged=false;this.returning=false;
     this.moves=CHAPTER_BOSS_ATTACKS[kind];
     this.nextMove=0;this.guardFacing=true;
+    this.flankDir=1;this.flankTimer=2.4;this.retreatRemaining=0;this.retreatCooldown=0;
     // One events list and one result per brain, refilled by every update(): the encounter consumes them in the
     // same frame (pendingEvents aliases the list until poseAndContacts replaces it) and keeps neither.
-    this.events=[];this.result={events:this.events,speed:0};
+    this.events=[];this.result={events:this.events,speed:0,strafe:0,retreat:false};
     this.change('idle','idle');
   }
   change(state,mode) {
@@ -86,20 +87,24 @@ export class ChapterEnemyBrain {
     return true;
   }
   parry(){if(!this.hp)return false;this.change('hit','hit');this.stagger=.92;return true;}
-  out(events,speed){const result=this.result;result.events=events;result.speed=speed;return result;}
+  out(events,speed,strafe=0,retreat=false){const result=this.result;result.events=events;result.speed=speed;result.strafe=strafe;result.retreat=retreat;return result;}
   update(dt,distance,available=true) {
     this.flash=Math.max(0,this.flash-dt);this.wait=Math.max(0,this.wait-dt);
+    this.retreatCooldown=Math.max(0,this.retreatCooldown-dt);
+    this.flankTimer-=dt;if(this.flankTimer<=0){this.flankTimer=2.4;this.flankDir=-this.flankDir;}
     const events=this.events, p=this.profile;if(events.length)events.length=0;
     if(this.mode==='dead'){
       this.time=Math.min(this.durations.death,this.time+dt);return this.out(events,0);
     }
     if(this.stagger>0){
+      this.retreatRemaining=0;
       this.time=Math.min(this.durations.hit,this.time+dt);this.stagger=Math.max(0,this.stagger-dt);
       if(this.stagger<=0)this.change('idle','idle');
       return this.out(events,0);
     }
     if(this.mode==='attack'&&(!this.engaged||!available))this.change('idle','idle');
     if(this.mode==='attack'){
+      this.retreatRemaining=0;
       if(this.move)return this.advanceMove(dt,events);
       this.elapsed+=dt;
       // For the drawn bow/cast and the melee contact the authored strike is
@@ -114,9 +119,26 @@ export class ChapterEnemyBrain {
       return this.out(events,0);
     }
     const pursue=this.engaged&&available;
+    // Ranged foes (goblin archer / shaman): back away during cooldown if the warrior rushes close.
+    if(pursue&&!this.returning&&p.missile&&this.hasSight){
+      if(this.retreatRemaining>0){
+        this.retreatRemaining=Math.max(0,this.retreatRemaining-dt);
+        if(distance<5.2){
+          if(this.mode!=='move')this.change('walk','move');
+          this.time=(this.time+dt*(this.durations.walk/1.1))%Math.max(.1,this.durations.walk);
+          return this.out(events,p.speed*1.15,0,true);
+        }
+        this.retreatRemaining=0;
+      }else if(this.wait>0&&distance<3.8&&this.retreatCooldown<=0){
+        this.retreatRemaining=.85;this.retreatCooldown=3.4;
+        if(this.mode!=='move')this.change('walk','move');
+        this.time=(this.time+dt*(this.durations.walk/1.1))%Math.max(.1,this.durations.walk);
+        return this.out(events,p.speed*1.15,0,true);
+      }
+    }else this.retreatRemaining=0;
     const move=this.moves?.[this.nextMove],startReach=p.reach*(move?.startReach??1);
-    // permit (boss-encounter.js, 0.3): false while another foe's attack is under way. Then it holds a
-    // step outside its reach (HOVER) instead of crowding in, and strikes when its turn comes.
+    // permit (boss-encounter.js, 0.3): false while another foe's attack is under way. Then it circles
+    // outside its reach (HOVER) to flank instead of freezing in place, and strikes when its turn comes.
     if(pursue&&this.hasSight&&distance<=startReach&&this.wait<=0&&this.permit!==false){
       this.change('attack','attack');
       if(move){
@@ -127,6 +149,12 @@ export class ChapterEnemyBrain {
       return this.out(events,0);
     }
     const keep=this.permit===false?p.reach+HOVER:p.reach;
+    const flanking=pursue&&!this.returning&&!p.missile&&this.hasSight&&this.permit===false&&distance<=keep+1.4&&distance>=p.reach+.35;
+    if(flanking){
+      if(this.mode!=='move')this.change('walk','move');
+      this.time=(this.time+dt*(this.durations.walk/1.25))%Math.max(.1,this.durations.walk);
+      return this.out(events,p.speed*.56,this.flankDir,false);
+    }
     const moving=this.returning||(pursue&&(distance>keep||!this.hasSight));
     const state=moving?'walk':'idle',mode=moving?'move':'idle';
     if(this.mode!==mode)this.change(state,mode);

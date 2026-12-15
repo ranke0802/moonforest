@@ -203,6 +203,10 @@ export class WolfV02Brain extends WolfBrain{
    // A custom order may request a long attack at point-blank range. Keep the
    // saved order intact, but substitute a reachable attack for this turn.
   }
+  if(this.v03NimbleCanine){
+   if(distance>=5.2*this.spatialScale||distance>=3.8*this.spatialScale&&this.planIndex%4===0)return 'lunge';
+   const deck=this.phase===2?deck2:deck1;return deck[this.planIndex%deck.length];
+  }
   if(distance>=6*this.spatialScale||distance>=2.85*this.spatialScale&&this.planIndex%3===0)return 'lunge';
   if(distance+1e-5>=this.actions.pin.minDistance&&this.previousAction!=='pin')return 'pin';
   const deck=this.phase===2?deck2:deck1;return deck[this.planIndex%deck.length];
@@ -222,9 +226,13 @@ export class WolfV02Brain extends WolfBrain{
   if(!preserveBudget){this.ramApproachVariant=this.stalkPlannedId==='lunge'?(this.planIndex%2?'run-evade-ram':'run-ram'):null;this.ramEvaded=false;}
   this.followupId=null;this.followChain=false;this.boutStrikes=0;this.plannedId=null;this.flankSide*=-1;this.suppressStalkStep=false;this.stalkBlocked=false;this.flankReversed=false;
   this.start(this.flankSide>0?WOLF_V02_ORBIT.right:WOLF_V02_ORBIT.left,'idle');this.behavior='flank';
-  if(!preserveBudget||this.circleElapsed>=this.circleTarget){const sample=Number(this.random());this.circleTarget=2+clamp(Number.isFinite(sample)?sample:.5,0,1);this.circleElapsed=0;}
+  if(!preserveBudget||this.circleElapsed>=this.circleTarget){
+   const sample=Number(this.random()),win=this.v03FlankWindow;
+   this.circleTarget=win?win[0]+clamp(Number.isFinite(sample)?sample:.5,0,1)*win[1]:2+clamp(Number.isFinite(sample)?sample:.5,0,1);
+   this.circleElapsed=0;
+  }
   this.flankRemaining=Math.max(0,this.circleTarget-this.circleElapsed);this.flankBlockedObserve=false;this.flankRetry=0;
-  this.orbitTargetRadius=this.stalkPlannedId==='lunge'&&this.lastDistance>=2.85*this.spatialScale&&this.lastDistance<4*this.spatialScale?Math.min(4*this.spatialScale,this.lastDistance+this.spatialScale):null;
+  this.orbitTargetRadius=this.attackPermit===false?Math.max(3.6*this.spatialScale,this.lastDistance):this.stalkPlannedId==='lunge'&&this.lastDistance>=2.85*this.spatialScale&&this.lastDistance<4*this.spatialScale?Math.min(4*this.spatialScale,this.lastDistance+this.spatialScale):null;
   const cycles=this.phase===2?4:3;this.flankPlaybackRate=cycles*.90/Math.max(.01,this.circleTarget);
  }
  beginRetreat(){

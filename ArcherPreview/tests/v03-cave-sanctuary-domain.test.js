@@ -54,6 +54,15 @@ test('0.3 witch-cave enables open-vista moonlit sanctuary without breaking 0.2 d
       assert.ok(m, `expected restrained sanctuary material ${matName}`);
       assert.doesNotMatch(m.shaderPath.fragmentSource, /\bdiscard\s*;/, `${matName} must stay discard-free for mobile Early-Z`);
     }
+    const lakeMist = world03.scene.getMeshByName('v03-cave-lake-mist');
+    const seeds = lakeMist?._userThinInstanceBuffersStorage?.data?.mistSeed;
+    assert.ok(seeds && seeds.length >= 4 * 19, 'lake mist batch merges drifting sheets + island shoreline ripples into 1 draw');
+    let positiveSeeds = 0, negativeSeeds = 0;
+    for (let i = 3; i < seeds.length; i += 4) {
+      if (seeds[i] > 0) positiveSeeds++;
+      else if (seeds[i] < 0) negativeSeeds++;
+    }
+    assert.ok(positiveSeeds >= 10 && negativeSeeds >= 9, `expected mist sheets (${positiveSeeds}) and island/spire waterline ripples (${negativeSeeds})`);
     sanctuary.update(1.5);
 
     // Leaving cave cleanly releases sanctuary meshes

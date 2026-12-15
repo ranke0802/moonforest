@@ -1,6 +1,7 @@
 import { AudioBeds } from './audio-beds.js';
 import {bossMusicContext,availableBossMusic} from './boss-music.js';
 import {MapLoadLifetime,mapLoadAbortError} from './map-load-lifetime.js';
+import {readMapManifest} from './map-manifests.js';
 const DEFAULTS={volume:.55,priority:2,cooldown:.055};
 const AUDIO_BUSES=Object.freeze(['music','ambience','sfx']);
 const SETTINGS={
@@ -18,8 +19,9 @@ const SETTINGS={
 // how often a beat is written to the audio clock at most.
 export const GUARD_HOLD=3,GUARD_FADE=.4,GUARD_BEAT=.5;
 export class GameAudio {
-  constructor({contextFactory=()=>new (globalThis.AudioContext||globalThis.webkitAudioContext)({latencyHint:'interactive',sampleRate:32000}),fetcher=(...args)=>fetch(...args),maxVoices=12,manifestUrl,audioSession=globalThis.navigator?.audioSession,now=()=>Date.now(),loadTimeoutMs=20000,retryDelayMs=5000,timers}={}){
-    this.contextFactory=contextFactory;this.fetcher=fetcher;this.maxVoices=maxVoices;
+  constructor({contextFactory=()=>new (globalThis.AudioContext||globalThis.webkitAudioContext)({latencyHint:'interactive',sampleRate:32000}),fetcher=null,maxVoices=12,manifestUrl,audioSession=globalThis.navigator?.audioSession,now=()=>Date.now(),loadTimeoutMs=20000,retryDelayMs=5000,timers}={}){
+    this.customFetcher=typeof fetcher==='function';
+    this.contextFactory=contextFactory;this.fetcher=this.customFetcher?fetcher:(...args)=>fetch(...args);this.maxVoices=maxVoices;
     this.buffers=new Map();this.variants=new Map();this.variantIndex=new Map();this.voices=new Set();this.lastPlayed=new Map();this.listener={x:0,z:0};this.seed=27183;
     this.musicWanted=false;this.beds=new AudioBeds(this);this.environment=null;this.combatMode=null;this.combatHeld=false;this.bossTheme=null;
     // An edition's own score (0.3, 2026-12-02): place is the map as the score map names it ('plains' shares the
@@ -115,8 +117,14 @@ export class GameAudio {
     try{
       const manifestUrl=this.manifestUrl||new URL(`${import.meta.env?.BASE_URL??'/'}assets/audio.json`,globalThis.location.href);
       // Start I/O in the trusted gesture, even when WebKit resume never settles.
-      const response=await lifetime.wait(this.fetcher(manifestUrl,{cache:'no-cache',signal:lifetime.signal}));if(!response.ok)throw new Error('audio manifest');
-      const manifest=await lifetime.wait(response.json());this.checkAudioLoad(generation,context,lifetime);this.closeLoadLifetime(lifetime);
+      let manifest;
+      if(this.customFetcher){
+        const response=await lifetime.wait(this.fetcher(manifestUrl,{cache:'no-cache',signal:lifetime.signal}));if(!response.ok)throw new Error('audio manifest');
+        manifest=await lifetime.wait(response.json());
+      }else{
+        manifest=await lifetime.wait(readMapManifest(manifestUrl,{signal:lifetime.signal,timeoutMs:this.loadTimeoutMs,timers:this.timers}));
+      }
+      this.checkAudioLoad(generation,context,lifetime);this.closeLoadLifetime(lifetime);
       const {sounds}=manifest;this.cueSettings=manifest.cueSettings;this.beds.configure(manifest,manifestUrl);this.resolvedManifestUrl=manifestUrl;
       if(this.pendingScore){const pending=this.pendingScore;this.pendingScore=null;this.setScore(pending.key,pending.fade);}
       this.selectBed();
