@@ -50,6 +50,8 @@ html[data-mf-motion] :is(#app,[data-v03-layer],dialog) *{transition-duration:.01
 
 /* ----- Diagnostic: no backdrop blur behind the action buttons and joystick (0.3 only). */
 html[data-edition="moonforest-0.3"][data-mf-hud-blur="off"] #app :is(.action-controls .action-button,.joystick-rim,.joystick-ghost){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+/* Mobile/touch (2026-12-17, user): action button & joystick backdrop blur is permanently off in 0.3. */
+html[data-edition="moonforest-0.3"] #app[data-hud-input=touch] :is(.action-controls .action-button,.top-actions button,.joystick-rim,.joystick-ghost){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 
 /* ----- Settings rows of the accessibility group (look of the other groups). */
 .mf-a11y-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-height:44px}

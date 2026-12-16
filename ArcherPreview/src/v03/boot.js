@@ -104,7 +104,7 @@ export function setupV03(api){
  // 0.3's own map and battle music, and the setting that brings the earlier music back (bgm.js). Registered before the
  // first map so the first bed asked for is already the chosen one; files are fetched only when played.
  const bgm=setupBgm({store:prefs,api,onChange:()=>{try{api.setScore?.(scoreOf(state.screen));}catch{/* music is optional */}}});
- const hudBlur=createHudBlurDiagnostic({doc,view,storage:prefs});
+ const hudBlur=createHudBlurDiagnostic({doc,view,storage:prefs,touchDevice:!!api.world?.touchDevice});
  // A run of frames each under 40 ms, or the deadline (a hidden page draws nothing: it waits out the time).
  async function smoothFrames(until,run=12,slowMs=40){
   const raf=view?.requestAnimationFrame?.bind(view);if(!raf||doc.hidden)return;

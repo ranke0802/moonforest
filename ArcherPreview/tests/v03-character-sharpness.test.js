@@ -20,6 +20,12 @@ import { attachCharacterOutlines } from '../src/character-outlines.js';
 import { exteriorInkPixels } from '../src/character-style.js';
 import { CHARACTER_STYLE_DEFAULTS } from '../src/character-style-settings.js';
 import { THERMAL_PROFILES } from '../src/v03/thermal-guard.js';
+import { CAPE_TUNING } from '../src/v03/cape-spring.js';
+import { createHudBlurDiagnostic, HUD_BLUR_KEY } from '../src/v03/hud-blur-diagnostic.js';
+import { createRidingControls } from '../src/v03/riding-controls.js';
+import { createChainHud } from '../src/v03/chain-hud.js';
+import { readFileSync } from 'node:fs';
+import { parseHTML } from 'linkedom';
 
 for (const [webgl, ubo] of [[1, false], [2, false], [2, true]]) {
   test(`WebGL ${webgl} / UBO ${ubo}: 0.3 protagonist 0-FBO CAS sharpening compiles cleanly while 0.2 stays untouched`, async () => {
@@ -190,4 +196,59 @@ test('mobile thermal guard defends >=1.30 DPR resolution floor across all stages
   assert.ok(THERMAL_PROFILES.auto0.detailCullCap <= 44);
   assert.ok(THERMAL_PROFILES.auto1.detailCullCap <= 32 && THERMAL_PROFILES.auto1.actorShadowRange <= 18);
   assert.ok(THERMAL_PROFILES.auto2.detailCullCap <= 24 && THERMAL_PROFILES.auto2.actorShadowRange <= 12);
+});
+
+test('approved soft-cloth cape tuning is active in 0.3 cape-spring.js', () => {
+  assert.equal(CAPE_TUNING.springTop, 460);
+  assert.equal(CAPE_TUNING.springHem, 110);
+  assert.equal(CAPE_TUNING.damping, 0.44);
+  assert.equal(CAPE_TUNING.air, 4.2);
+  assert.equal(CAPE_TUNING.gust, 3.2);
+  assert.equal(CAPE_TUNING.leashTop, 0.025);
+  assert.equal(CAPE_TUNING.leashStep, 0.042);
+  assert.equal(CAPE_TUNING.stretch, 1.03);
+});
+
+test('mobile HUD blur is permanently off on touch devices and cooldown/charge rings align to the drawn 9.5% button rim', () => {
+  const { document } = parseHTML('<html><body><div id="app"><div class="top-actions"></div><button id="attack-button"></button><button id="guard-button"><span>방패</span></button><button id="dodge-button"></button><div id="frame-diagnostics-options"><label></label></div></div></body></html>');
+  const map = new Map([[HUD_BLUR_KEY, '0']]);
+  const store = { getItem: k => map.get(k) ?? null, setItem: (k, v) => map.set(k, String(v)) };
+  const blur = createHudBlurDiagnostic({ doc: document, view: { location: { search: '' } }, storage: store, touchDevice: true });
+  assert.equal(blur.off, true, 'mobile forces HUD blur off even if storage had 0');
+  assert.equal(document.documentElement.dataset.mfHudBlur, 'off');
+  assert.deepEqual(blur.metadata(), { hudBlur: 'off' });
+  blur.mount({ host: document.getElementById('frame-diagnostics-options'), t: k => k });
+  const box = document.getElementById('v03-hud-blur-toggle');
+  assert.equal(box.checked, true);
+  assert.equal(box.disabled, true, 'mobile blur toggle stays locked off');
+  assert.equal(blur.set(false), true, 'set(false) cannot re-enable blur on mobile');
+
+  // Riding charge & Light Chain cooldown expose CSS vars & attributes for touch rim rings
+  const root = document.getElementById('app');
+  const attack = document.getElementById('attack-button');
+  const guard = document.getElementById('guard-button');
+  const riding = createRidingControls(root, () => {});
+  riding.setCooldown(0.45);
+  assert.equal(attack.dataset.v03RideCool, '1');
+  assert.equal(attack.querySelector('.v03-ride-cool').style.getPropertyValue('--cool-progress'), '0.45');
+  riding.setCooldown(0);
+  assert.equal(attack.dataset.v03RideCool, undefined);
+  riding.dispose();
+
+  const chain = createChainHud(root);
+  chain.update(true, 0.5, 0.016);
+  assert.equal(guard.dataset.v03ChainCool, '1');
+  assert.equal(guard.style.getPropertyValue('--chain-cool'), '0.5000');
+  chain.update(true, 0, 0.016);
+  assert.equal(guard.dataset.v03ChainCool, undefined);
+  chain.dispose();
+
+  // Verify touch CSS rules permanently disable backdrop-filter and align charging/cooldown rings to inset 9.5%
+  const a11yCss = readFileSync(new URL('../src/v03/accessibility.css', import.meta.url), 'utf8');
+  const v03Css = readFileSync(new URL('../src/v03/v03.css', import.meta.url), 'utf8');
+  const rideCss = readFileSync(new URL('../src/v03/riding-horse.css', import.meta.url), 'utf8');
+  assert.match(a11yCss, /#app\[data-hud-input=touch\][^{]*\{[^}]*backdrop-filter:none!important/);
+  assert.match(v03Css, /#app\[data-raster-hud\]\[data-hud-input=touch\] #attack-button\.is-charging::after\{[^}]*inset:calc\(9\.5% - 3px\)/);
+  assert.match(v03Css, /#app\[data-raster-hud\]\[data-hud-input=touch\] #guard-button\[data-v03-chain-cool\]::after\{[^}]*inset:calc\(9\.5% - 2\.5px\)/);
+  assert.match(rideCss, /#app\[data-raster-hud\]\[data-hud-input=touch\] #attack-button > \.v03-ride-cool \{[^}]*inset: calc\(9\.5% - 2\.5px\)/);
 });

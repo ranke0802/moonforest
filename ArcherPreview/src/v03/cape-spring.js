@@ -27,12 +27,12 @@ export const CAPE_ROWS=9,CAPE_COLS=5;
 // Per row (1..8): spring (1/s²), relative damping (1/s). Air drag and the rest
 // are shared. Lengths in metres (world).
 export const CAPE_TUNING=Object.freeze({
- springTop:620,springHem:150,   // stiffer near the shoulders
- damping:.5,                    // share of critical damping, against the baked motion
- air:3.2,                       // drag against the still air: the cape streams back when running
- gust:2.4,                      // idle wind, m/s² at the hem
- leashTop:.02,leashStep:.03,    // how far a point may stray: 2 cm + 3 cm per row
- stretch:1.02,                  // longest a link may be, against the clip's own length
+ springTop:460,springHem:110,   // softer shoulders & flowing hem (approved "soft cloth" tuning)
+ damping:.44,                   // fluid settle against the baked motion
+ air:4.2,                       // fuller wind stream while running
+ gust:3.2,                      // lively breeze at idle
+ leashTop:.025,leashStep:.042,  // wider natural billow toward the hem
+ stretch:1.03,                  // longest a link may be, against the clip's own length
  jump:1.5,                      // the shoulders moved this far in one frame: start over (a teleport)
  maxStep:1/45,                  // longer frames are simulated in two steps
 });
@@ -80,7 +80,7 @@ export function createCapeSim({rows=CAPE_ROWS,cols=CAPE_COLS,tuning=CAPE_TUNING}
     down[col]=Math.sqrt(dx*dx+dy*dy+dz*dz)*tuning.stretch;
     if(col<cols-1){dx=rest[i+3]-rest[i];dy=rest[i+4]-rest[i+1];dz=rest[i+5]-rest[i+2];across[col]=Math.sqrt(dx*dx+dy*dy+dz*dz)*tuning.stretch;}
    }
-   for(let pass=0;pass<2;pass++){
+   for(let pass=0;pass<3;pass++){
     for(let sweep=0;sweep<2;sweep++)for(let n=0;n<cols-1;n++){
      const col=sweep?cols-2-n:n,a=col*3,b=a+3,limit=across[col];
      const dx=row[b]-row[a],dy=row[b+1]-row[a+1],dz=row[b+2]-row[a+2],dd=dx*dx+dy*dy+dz*dz;
@@ -166,8 +166,13 @@ export function createCapeSpring({scene,root,getScale=()=>1,tuning=CAPE_TUNING})
    if(row.toward){const to=row.toward.computeWorldMatrix(true).m;x=(x+to[12])/2;y=(y+to[13])/2;z=(z+to[14])/2;}
    colliders[o]=x;colliders[o+1]=y;colliders[o+2]=z;colliders[o+3]=row.radius;
   }
-  // 3. The cloth.
+  // 3. The cloth (+ gentle ground floor clamp so the softer hem never clips below the ground).
   sim.step(dt,colliders,spheres.length);
+  const floorY=root.position?.y;
+  if(Number.isFinite(floorY)){
+   const minY=floorY+.035;
+   for(let i=CAPE_COLS;i<count;i++){const o=i*3+1;if(sim.pos[o]<minY)sim.pos[o]=minY;}
+  }
   // 4. Back onto the bones: position, and the turn of each link against the clip's.
   world.invertToRef(inverse);const w=inverse.m;
   for(let i=0;i<count;i++){const o=i*3,x=sim.pos[o],y=sim.pos[o+1],z=sim.pos[o+2];

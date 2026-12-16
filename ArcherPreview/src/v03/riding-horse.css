@@ -95,6 +95,21 @@
   z-index: 2;
 }
 #attack-button > .v03-ride-cool[hidden] { display: none; }
+/* Mobile touch (blur off): align horse charge cooldown ring flush to the drawn golden button rim
+   (combat-press-ride-2x4.png inset 9.5%) instead of the old outer 100% blur disc. */
+#app[data-raster-hud][data-hud-input=touch] #attack-button[data-v03-ride-cool] > .hud-v1-sprite {
+  opacity: .38;
+}
+#app[data-raster-hud][data-hud-input=touch] #attack-button > .v03-ride-cool {
+  inset: calc(9.5% - 2.5px);
+  border-radius: 50%;
+  transform: none !important;
+  background-color: transparent;
+  background-image: conic-gradient(from 0deg, #f3da96 calc((1 - var(--cool-progress, 0)) * 1turn), rgba(14, 20, 17, .72) 0);
+  -webkit-mask-image: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 0);
+  mask-image: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 0);
+  filter: drop-shadow(0 0 3px #f0d07e66);
+}
 /* Charge speed lines (riding-charge-fx.js, 2026-11-27): one layer at the screen
    edges, placed right after the game canvas so every HUD layer stays above it.
    The script writes only its opacity, and hides it at rest. */

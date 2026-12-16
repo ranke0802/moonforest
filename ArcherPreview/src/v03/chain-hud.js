@@ -60,7 +60,7 @@ export function createChainHud(root){
    prior={span:label()?.textContent??null,title:button.title,aria:button.getAttribute('aria-label')};
    expected=null;root.dataset.v03Offhand='chain';badge.hidden=false;apply();
   }else{
-   delete root.dataset.v03Offhand;badge.hidden=true;veil.hidden=true;shownStep=-1;showAim(false);
+   delete root.dataset.v03Offhand;delete button.dataset.v03ChainCool;button.style.removeProperty('--chain-cool');badge.hidden=true;veil.hidden=true;shownStep=-1;showAim(false);
    if(prior&&!riding()){
     const span=label();if(span&&prior.span!==null)span.textContent=prior.span;
     button.title=prior.title;if(prior.aria===null)button.removeAttribute('aria-label');else button.setAttribute('aria-label',prior.aria);
@@ -78,8 +78,8 @@ export function createChainHud(root){
    const step=ratio>0?Math.max(1,Math.ceil(Math.min(1,ratio)*STEPS)):0;
    if(step!==shownStep){
     shownStep=step;
-    if(step){veil.hidden=false;veil.style.transform=`scaleY(${(step/STEPS).toFixed(4)})`;}
-    else veil.hidden=true;
+    if(step){const frac=(step/STEPS).toFixed(4);veil.hidden=false;veil.style.transform=`scaleY(${frac})`;button.dataset.v03ChainCool='1';button.style.setProperty('--chain-cool',frac);}
+    else{veil.hidden=true;delete button.dataset.v03ChainCool;button.style.removeProperty('--chain-cool');}
    }
    if((clock+=dt)>=.5){clock=0;apply();}
   },

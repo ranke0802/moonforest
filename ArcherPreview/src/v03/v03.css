@@ -778,6 +778,10 @@ html[data-v03-veil] #app>#loading:not(.error)>*,html[data-v03-veil] #app>#loadin
 /* PC: the strong-attack gauge rings the sword icon only (2026-11-20, user: it ran round the icon and the J key together; the button there is 72x40 with the icon in its left 40 px). */
 html[data-edition="moonforest-0.3"] #app[data-raster-hud][data-hud-input=pc] #attack-button.is-charging{box-shadow:none}
 html[data-edition="moonforest-0.3"] #app[data-raster-hud][data-hud-input=pc] #attack-button.is-charging::after{inset:auto;left:-1px;top:-1px;width:42px;height:42px}
+/* Touch (2026-12-17, user: HUD blur permanently off on mobile): align charging arc flush to the drawn
+   golden rim of combat-press-4x4.png (inset 9.5%, ~81% diameter) instead of the old outer 100% blur disc. */
+html[data-edition="moonforest-0.3"] #app[data-raster-hud][data-hud-input=touch] #attack-button.is-charging{box-shadow:none}
+html[data-edition="moonforest-0.3"] #app[data-raster-hud][data-hud-input=touch] #attack-button.is-charging::after{inset:calc(9.5% - 3px);background:conic-gradient(#ffe6a8 calc(var(--charge-progress,0)*1turn),#c8a66044 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3.5px),#000 0);mask:radial-gradient(farthest-side,transparent calc(100% - 3.5px),#000 0);filter:drop-shadow(0 0 4px #f5cf7a99)}
 
 /* Combat effects in the settings (slow-fx.js) */
 .v03-slowfx-note{margin:0;font-size:13px;opacity:.8}
@@ -1049,6 +1053,10 @@ html[data-v03-combat] .v03-quest-held{display:-webkit-box;-webkit-box-orient:ver
 #guard-button>.v03-chain-badge>.v03-chain-cool{position:absolute;inset:0;display:block;background:#090a14c4;transform-origin:50% 100%}
 #guard-button>.v03-chain-badge>.v03-chain-cool[hidden]{display:none}
 #app[data-raster-hud][data-hud-input=pc] #guard-button>.v03-chain-badge{left:20px;width:28px;height:28px}
+/* Touch (blur off): fit chain badge to the drawn golden rim (inset 9.5%) and sweep cooldown along the rim. */
+#app[data-raster-hud][data-hud-input=touch] #guard-button>.v03-chain-badge{width:76%;height:76%}
+#app[data-raster-hud][data-hud-input=touch] #guard-button[data-v03-chain-cool]>.v03-chain-badge>.v03-chain-cool{opacity:.38}
+#app[data-raster-hud][data-hud-input=touch] #guard-button[data-v03-chain-cool]::after{content:"";position:absolute;inset:calc(9.5% - 2.5px);border-radius:50%;pointer-events:none;z-index:2;background:conic-gradient(from 0deg,#ffe6a8 calc((1 - var(--chain-cool,0))*1turn),rgba(14,16,28,.72) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3.5px),#000 0);mask:radial-gradient(farthest-side,transparent calc(100% - 3.5px),#000 0);filter:drop-shadow(0 0 3px #f0d07e66)}
 /* Chain of Light aim (chain-hud.js): a 34px crosshair at the screen centre, only while a press is held. */
 #app>.v03-chain-aim{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;display:block;pointer-events:none;z-index:3}
 #app>.v03-chain-aim[hidden]{display:none}
@@ -1118,6 +1126,8 @@ html[data-edition="moonforest-0.3"][lang=ko] .story-game-exit :is(h1,p){word-bre
 html[data-edition="moonforest-0.3"] #minimap-travel-dialog small,html[data-edition="moonforest-0.3"] #minimap-travel-dialog .minimap-travel-status{font-size:max(12px,.82rem)}
 @media (pointer:coarse){html[data-edition="moonforest-0.3"] #minimap-travel-dialog small,html[data-edition="moonforest-0.3"] #minimap-travel-dialog .minimap-travel-status{font-size:max(13px,.86rem)}}
 html[data-v03-parry-counter] #app #attack-button{box-shadow:0 0 0 2px #ffd87a,0 0 14px #ff9a4a99;border-radius:50%}
+html[data-v03-parry-counter] #app[data-raster-hud][data-hud-input=touch] #attack-button:not(.is-charging):not(.v03-interact)::after{content:"";position:absolute;inset:calc(9.5% - 2.5px);border-radius:50%;pointer-events:none;z-index:2;border:2px solid #ffd87a;box-shadow:0 0 12px #ff9a4a99}
+html[data-edition="moonforest-0.3"] #app[data-raster-hud][data-hud-input=touch] #potion-button.healing::after{content:"";position:absolute;inset:calc(9.5% - 2px);border-radius:50%;pointer-events:none;z-index:2;border:2px solid #a6f7c2;box-shadow:0 0 10px #6cdb9688}
 
 /* 0.3 minimap time & weather HUD chip (sits cleanly to the left of the circular minimap so it never collides with the potion button below on phones) */
 html[data-edition="moonforest-0.3"] #dot-minimap:has(.v03-sky-chip){contain:none;overflow:visible}

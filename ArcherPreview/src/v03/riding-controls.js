@@ -20,12 +20,20 @@ export function createRidingControls(root, toggle) {
     const clamped = Number.isFinite(ratio) ? Math.max(0, Math.min(1, ratio)) : 0;
     const active = clamped > 0.005;
     if (!active) {
-      if (coolShown) { coolShown = false; coolRatio = 0; cool.hidden = true; }
+      if (coolShown) {
+        coolShown = false; coolRatio = 0; cool.hidden = true;
+        cool.style.removeProperty('--cool-progress');
+        delete attack?.dataset?.v03RideCool;
+      }
       return;
     }
     const rounded = Math.round(clamped * 100) / 100;
-    if (!coolShown) { coolShown = true; cool.hidden = false; }
-    if (rounded !== coolRatio) { coolRatio = rounded; cool.style.transform = `scaleY(${rounded})`; }
+    if (!coolShown) { coolShown = true; cool.hidden = false; if (attack) attack.dataset.v03RideCool = '1'; }
+    if (rounded !== coolRatio) {
+      coolRatio = rounded;
+      cool.style.transform = `scaleY(${rounded})`;
+      cool.style.setProperty('--cool-progress', String(rounded));
+    }
   }
   button.type = 'button';
   button.className = 'v03-ride-toggle';
@@ -101,6 +109,7 @@ export function createRidingControls(root, toggle) {
     delete root.dataset.v03Riding;
     button.onclick = null;
     releaseFocus();
+    delete attack?.dataset?.v03RideCool;
     cool?.remove();
     button.remove();
   } };
