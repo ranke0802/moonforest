@@ -21,7 +21,7 @@ import {applyVillageGround} from './village-ground.js';
 import {prepareVillageInstancing} from './village-instancing.js';
 import {VillageActiveCandidates,candidateGuardFromLocation} from './village-active-candidates.js';
 import {VillageWorkBudget} from './village-work-budget.js';
-import {createMapMaterialPreparation,prepareMapMaterials,retainMapEffect,INITIAL_PREPARATION_MS,INITIAL_PREPARATION_TIMEOUT_MS} from './map-shader-cache.js';
+import {createMapMaterialPreparation,prepareMapMaterials,primeMapMaterials,retainMapEffect,INITIAL_PREPARATION_MS,INITIAL_PREPARATION_TIMEOUT_MS} from './map-shader-cache.js';
 import {laboratoryLegacySource} from './cave-laboratory-geometry.js';
 import {MapLoadLifetime,mapLoadAbortError,MAP_MODEL_TIMEOUT_MS,mapLoadSnapshot,checkMapLoadSnapshot,stacklessError} from './map-load-lifetime.js';
 import {runtimeTimers} from './runtime-timers.js';
@@ -215,13 +215,9 @@ export function loadStreamedVillage(world,{
     world.villageVisibility=visibility;stats.visibility=visibility.stats;world.treeOcclusion=new TreeOcclusion([],{crownCoverage:world.gameplayV03===true?0:undefined});
     let textures,disposed=false,initializing=true;const pendingLoads=new Set();
     const retryTimeouts=world.gameplayV03&&(world.mapId==='village'||world.mapId==='great-plains');
-    // 0.3: one preparation for the whole first load of a map. That load runs behind the
-    // loading screen with no frame being drawn, yet each model's material check and each
-    // outline check started its own preparation: a 16 ms wait before the first check, then
-    // 1.5 ms of work per 16 ms (the rule for work done during play). With the models already
-    // read that was 85-92 % of the scenery phase, 2.5-4.8 s (Astra, Chrome and WebKit,
-    // 2026-11-28). Here the checks share slices of INITIAL_PREPARATION_MS and yield a task,
-    // not a frame, between them. Streaming during play keeps the frame rule.
+    // 0.3: one preparation for the whole first load of a map. Behind the loading screen up to
+    // 3 distinct initial assets pipeline concurrently (CacheStorage I/O, Meshopt/KTX2 workers,
+    // and KHR_parallel_shader_compile) while sharing long 8 ms task slices.
     const initialPreparation=world.gameplayV03?createMapMaterialPreparation(world.scene,{cancelled:()=>disposed,budgetMs:INITIAL_PREPARATION_MS,timeoutMs:INITIAL_PREPARATION_TIMEOUT_MS,wait:()=>new Promise(resolve=>setTimeout(resolve,0))}):null;
     const has=r=>hasVillageGeometry(assets.get(r.id),r.level);
     // Main-thread time of each synchronous stretch of a streamed load once the map is up
@@ -276,6 +272,7 @@ export function loadStreamedVillage(world,{
         // The surface and its outlines belong to the same LOD: installation time
         // between them counts against the remaining preparation slice.
         if(initializing&&initialPreparation)materialOptions.preparation=initialPreparation;
+        if(initializing&&world.gameplayV03)primeMapMaterials(meshes);
         step('materials');await lifetime.run(()=>prepareMapMaterials(meshes,materialOptions));lifetime.check();
         step('install');since=performance.now();beforeInstall=null;
         installVillageGeometry(asset,container,level,world);stageTime('install',since,id,level);
@@ -368,7 +365,7 @@ export function loadStreamedVillage(world,{
     const disposeObserver=world.scene.onDisposeObservable.addOnce(dispose);
     world.releaseEnvironment=async()=>{stop();await Promise.allSettled([...pendingLoads,streaming.pending,textures?.pendingTask].filter(Boolean));cleanup();};
     try{
-      await streaming.initial(plan);
+      await streaming.initial(plan,{concurrency:world.gameplayV03?3:1,onError:error=>controller.abort(error)});
       initializing=false;onInitialModelReady=null;
       if(disposed)throw stacklessError(()=>Object.assign(new Error('Map load was released'),{name:'AbortError'}));
       textures=world.duelArena?null:new VillageTextureStreaming(world,assets,records,url,stats,{cacheCandidates:true});

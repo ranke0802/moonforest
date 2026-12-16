@@ -45,7 +45,7 @@ test('eight-second idle grace reuses one worker at the two-second moving-texture
   timers.advance(idleMs-1);assert.equal(workers.at(-1).terminated,0);timers.advance(1);
   assert.equal(workers.at(-1).terminated,1);assert.equal(pool.lease,null);assert.equal(timers.size,0);assert.ok(workers.every(worker=>worker.listenerCount===0));
  }
- assert.deepEqual(counts,[{idleMs:1000,created:6,completed:6},{idleMs:8000,created:1,completed:6}]);
+ assert.deepEqual(counts,[{idleMs:1000,created:6,completed:6},{idleMs:KTX_WORKER_IDLE_MS,created:1,completed:6}]);
  results.push({case:'eight-second-idle-two-second-cadence',passed:true,counts,exactFinalIdleExpiry:true});
 });
 
@@ -54,7 +54,7 @@ test('a cancelled stale idle callback cannot retire the worker before the newest
  const stale=timers.pending[0].fn;timers.advance(2000);
  const second=pool.decode(new Uint8Array(4),{},{});await tick();workers[0].decoded();await second;
  stale();assert.equal(workers[0].terminated,0);assert.equal(timers.size,1);
- timers.advance(7999);assert.equal(workers[0].terminated,0);timers.advance(1);assert.equal(workers[0].terminated,1);assert.equal(timers.size,0);
+ timers.advance(KTX_WORKER_IDLE_MS-1);assert.equal(workers[0].terminated,0);timers.advance(1);assert.equal(workers[0].terminated,1);assert.equal(timers.size,0);
  results.push({case:'stale-idle-callback-new-deadline-isolation',passed:true});
 });
 

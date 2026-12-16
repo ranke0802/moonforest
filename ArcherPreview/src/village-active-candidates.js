@@ -1,4 +1,5 @@
 import {Camera,InstancedMesh,Mesh,Node} from '@babylonjs/core';
+import {selectShadowLod} from './shadow-lod.js';
 
 const LOD_HOLD_FRAMES=8;
 const ORTHOGRAPHIC_CAMERA=Camera.ORTHOGRAPHIC_CAMERA;
@@ -140,8 +141,10 @@ export class VillageActiveCandidates {
   // one temporary vector each). A static prop keeps its choice for a few
   // frames instead; the refresh is staggered by id so no frame pays for all.
   // Measured on the plains hill: selection −7 %. Any other selector wins.
-  if(holdLod&&!scene.customLODSelector){
+  if(holdLod&&(!scene.customLODSelector||scene.customLODSelector._moonforestShadowLodFallback)){
+   this.previousLodSelector=scene.customLODSelector;
    this.lodSelector=(mesh,camera)=>{
+    if(camera?.isShadowLodCamera)return selectShadowLod(mesh);
     if(mesh._villageLodOwned===true&&mesh.isWorldMatrixFrozen){
      const frame=scene.getFrameId(),lod=mesh._villageLod;
      if(lod&&frame<mesh._villageLodUntil&&!lod.isDisposed()){mesh._currentLOD=lod;return lod;}
@@ -233,7 +236,7 @@ export class VillageActiveCandidates {
   this.scene.onNewMeshAddedObservable.remove(this.meshAdded);this.scene.onMeshRemovedObservable.remove(this.meshRemoved);
   for(const record of this.records)this.unregister(record);
   if(this.scene.getActiveMeshCandidates===this.provider)this.scene.getActiveMeshCandidates=this.previous;
-  if(this.lodSelector&&this.scene.customLODSelector===this.lodSelector)this.scene.customLODSelector=undefined;
+  if(this.lodSelector&&this.scene.customLODSelector===this.lodSelector)this.scene.customLODSelector=this.previousLodSelector;
   this.result.data.length=0;this.result.length=0;this.tracked=new WeakMap();this.meshes=null;
  }
 }

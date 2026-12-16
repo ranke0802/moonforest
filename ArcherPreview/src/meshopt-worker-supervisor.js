@@ -31,9 +31,10 @@ export function meshoptWorkerMain(){
 // No engine/scene/texture references or caller AbortSignals are retained. A map
 // may stop awaiting its result, but cannot cancel another map's shared healthy
 // decode. Only this worker's own fault/deadline, idle or explicit dispose ends it.
-// Streaming scenery decodes in bursts seconds apart; a 1 s release recreated
-// the worker (and its WASM) dozens of times per visit.
-export const MESHOPT_WORKER_IDLE_MS=8000;
+// Keep one initialized Meshopt WASM decoder warm across exploration, monster
+// streaming and map transitions (35 s stays below the 45 s job timeout), while
+// still releasing on idle, hidden tab or explicit dispose.
+export const MESHOPT_WORKER_IDLE_MS=35000;
 // One message may carry many small jobs. A monster model asks for about 1,200 buffer views
 // of a few hundred bytes (its animation channels); sent one at a time the plains' seven
 // species queued 6,356 jobs whose decoding took 21 ms in all while each waited 0.5-0.8 s for
@@ -42,10 +43,13 @@ export const MESHOPT_WORKER_IDLE_MS=8000;
 // worker that does not announce `batch` gets one job a message as before.
 export const MESHOPT_BATCH_JOBS=128,MESHOPT_BATCH_ITEM_BYTES=32*1024,MESHOPT_BATCH_BYTES=512*1024;
 export class MeshoptWorkerSupervisor{
- constructor({createWorker,decoderUrl,timeoutMs=45000,queueTimeoutMs=45000,initTimeoutMs=45000,decodeTimeoutMs=45000,idleMs=MESHOPT_WORKER_IDLE_MS,batchJobs=MESHOPT_BATCH_JOBS,timers={}}){
+ constructor({createWorker,decoderUrl,timeoutMs=45000,queueTimeoutMs=45000,initTimeoutMs=45000,decodeTimeoutMs=45000,idleMs=MESHOPT_WORKER_IDLE_MS,batchJobs=MESHOPT_BATCH_JOBS,timers={},doc=globalThis.document}={}){
   Object.assign(this,{createWorker,decoderUrl,timeoutMs,queueTimeoutMs,initTimeoutMs,decodeTimeoutMs,idleMs,batchJobs});const clock=runtimeTimers(timers);this.now=clock.now;this.schedule=clock.setTimeout;this.unschedule=clock.clearTimeout;
   this.queue=[];this.active=null;this.riders=[];this.lease=null;this.failed=null;this.disposed=false;this.sequence=0;
   this.counts={created:0,terminated:0,completed:0,failed:0,recoveries:0,workerFaults:0,messages:0,batched:0};
+  this._doc=typeof doc?.addEventListener==='function'?doc:null;
+  this._onVisibility=()=>{if(this._doc?.hidden&&this.lease&&!this.active&&!this.queue.length)this.retire();};
+  this._doc?.addEventListener('visibilitychange',this._onVisibility);
  }
  times(job){const now=this.now();return {queueMs:Math.max(0,(job.startedAt??now)-job.queuedAt),initMs:job.initAt==null?0:Math.max(0,(job.decodeAt??job.endedAt??now)-job.initAt),decodeMs:job.decodeAt==null?0:Math.max(0,(job.endedAt??now)-job.decodeAt),totalMs:Math.max(0,(job.endedAt??now)-job.queuedAt)};}
  decodeGltfBufferAsync(source,count,stride,mode,filter){
@@ -132,7 +136,7 @@ export class MeshoptWorkerSupervisor{
  }
  recover(){if(this.disposed||!this.failed)return false;this.failed=null;this.counts.recoveries++;return true;}
  inspect(){return {status:this.disposed?'disposed':this.failed?'failed':this.active?.stage??(this.lease?'idle':'ready'),maxWorkers:1,totalAwaitTimeoutMs:this.timeoutMs,queueTimeoutMs:this.queueTimeoutMs,initTimeoutMs:this.initTimeoutMs,decodeTimeoutMs:this.decodeTimeoutMs,idleReleaseMs:this.idleMs,queued:this.queue.length,active:this.active?{id:this.active.id,stage:this.active.stage,bytes:this.active.bytes,...this.times(this.active)}:null,counts:{...this.counts},lastFailure:this.lastFailure?{...this.lastFailure}:null,lastCompleted:this.lastCompleted?{...this.lastCompleted}:null};}
- dispose(){if(this.disposed)return;this.disposed=true;this.retire();const error=failure('모델 디코더가 종료되었습니다.','MESHOPT_DISPOSED','dispose');if(this.active)this.finish(this.active,error);for(const job of [...this.riders,...this.queue])this.finish(job,error);this.releaseFactory?.();}
+ dispose(){if(this.disposed)return;this.disposed=true;this._doc?.removeEventListener('visibilitychange',this._onVisibility);this._doc=null;this.retire();const error=failure('모델 디코더가 종료되었습니다.','MESHOPT_DISPOSED','dispose');if(this.active)this.finish(this.active,error);for(const job of [...this.riders,...this.queue])this.finish(job,error);this.releaseFactory?.();}
 }
 
 export function installMeshoptWorkerSupervisor(Meshopt,{decoderUrl,WorkerClass=globalThis.Worker,createWorker,timers,timeoutMs,queueTimeoutMs,initTimeoutMs,decodeTimeoutMs,idleMs}={}){

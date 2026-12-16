@@ -7,17 +7,21 @@ const ownerKey=Symbol('map KTX owner'),installations=new WeakMap();let diagnosti
 const resultKeys=['transcodedFormat','isInGammaSpace','hasAlpha','transcoderName'];
 const errorFor=(message,code,stage,extra={})=>Object.assign(new Error(message),{code,ktxStage:stage,...extra});
 const copyError=error=>Object.assign(new Error(error.message),{name:error.name,code:error.code,ktxStage:error.ktxStage,timeoutMs:error.timeoutMs});
-// Moving scenery jobs are paced two seconds apart. Keep one initialized decoder
-// across that cadence, then release its WASM high-water memory after idle time.
-export const KTX_WORKER_IDLE_MS=8000;
+// Keep one initialized KTX2 WASM decoder warm across exploration, LOD streaming
+// and region transitions instead of respawning WASM every 8 seconds (35 s stays
+// below the 45 s per-job timeout); release immediately on engine disposal or hidden tab.
+export const KTX_WORKER_IDLE_MS=35000;
 
 // One worker, with explicit job ownership. SDK worker code, transcoders,
 // messages, caps, options and decoded blocks are used without conversion.
 export class KtxWorkerSupervisor {
-  constructor({createWorker,initialize=initializeWebWorker,urls,timeoutMs=45000,idleMs=KTX_WORKER_IDLE_MS,timers={}}){
+  constructor({createWorker,initialize=initializeWebWorker,urls,timeoutMs=45000,idleMs=KTX_WORKER_IDLE_MS,timers={},doc=globalThis.document}={}){
     Object.assign(this,{createWorker,initialize,urls,timeoutMs,idleMs});const clock=runtimeTimers(timers);this.now=clock.now;this.schedule=clock.setTimeout;this.unschedule=clock.clearTimeout;
     this.queue=[];this.active=null;this.lease=null;this.sequence=0;this.epoch=0;this.failed=null;this.disposed=false;
     this.counts={created:0,terminated:0,completed:0,failed:0,cancelled:0,recoveries:0,workerFaults:0};this.lastFailure=null;this.lastCompleted=null;
+    this._doc=typeof doc?.addEventListener==='function'?doc:null;
+    this._onVisibility=()=>{if(this._doc?.hidden&&this.lease&&!this.active&&!this.queue.length)this.retire();};
+    this._doc?.addEventListener('visibilitychange',this._onVisibility);
   }
   times(job){const now=this.now();return {queuedMs:Math.max(0,(job.startedAt??now)-job.queuedAt),initMs:job.initAt==null?0:Math.max(0,(job.decodeAt??now)-job.initAt),activeDecodeMs:job.decodeAt==null?0:Math.max(0,now-job.decodeAt),totalMs:Math.max(0,now-job.queuedAt)};}
   decode(data,caps,options,defaults,{owner,engine,transfer=false}={}){
@@ -109,7 +113,7 @@ export class KtxWorkerSupervisor {
   }
   recover(){if(this.disposed||!this.failed)return false;this.failed=null;this.counts.recoveries++;if(this.lastFailure)this.lastFailure={...this.lastFailure,recovered:true,recoveredAtMs:this.now()};return true;}
   inspect(){return {status:this.disposed?'disposed':this.failed?'failed':this.active?.stage??(this.lease?'idle':'ready'),maxWorkers:1,totalAwaitTimeoutMs:this.timeoutMs,idleReleaseMs:this.idleMs,queued:this.queue.length,active:this.active?{id:this.active.id,stage:this.active.stage,bytes:this.active.bytes,...this.times(this.active)}:null,counts:{...this.counts},lastFailure:this.lastFailure?{...this.lastFailure}:null,lastCompleted:this.lastCompleted?{...this.lastCompleted}:null};}
-  dispose(){if(this.disposed)return;this.disposed=true;this.retire();if(this.active)this.finish(this.active,mapLoadAbortError());for(const job of [...this.queue])this.finish(job,mapLoadAbortError());this.releaseFactory?.();}
+  dispose(){if(this.disposed)return;this.disposed=true;this._doc?.removeEventListener('visibilitychange',this._onVisibility);this._doc=null;this.retire();if(this.active)this.finish(this.active,mapLoadAbortError());for(const job of [...this.queue])this.finish(job,mapLoadAbortError());this.releaseFactory?.();}
 }
 
 export function installKtxWorkerSupervisor(Ktx,{urls,WorkerClass=globalThis.Worker,createWorker,timers,timeoutMs,idleMs}={}){

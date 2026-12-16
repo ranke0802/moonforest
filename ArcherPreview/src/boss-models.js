@@ -34,28 +34,84 @@ export function instantiateBossModel(container, timings) {
 }
 
 // Sliced clone variant for background monster preparation: yields between source prep,
-// scene instantiation and node collection so 2-4 ms clone spikes stay within frame budgets.
+// scene instantiation, morph texture upload, animation group cloning (2 clips/slice) and
+// node collection so 128 ms boss clones stay within cooperative frame budgets.
+const ANIM_CLONE_BATCH=2;
 export async function instantiateBossModelAsync(container, preparation, timings) {
   if (!preparation?.incremental) return instantiateBossModel(container, timings);
   await preparation.step('clone-source-prep', () => prepareBossCloneSource(container));
-  const managers=[...new Set(container.meshes.map(mesh=>mesh.morphTargetManager).filter(Boolean))],originals=new Map();let instance;
-  const sources=container.meshes.filter(mesh=>mesh.getTotalVertices?.()>0&&!Object.hasOwn(mesh,'clone')&&canPosedClone(mesh));
+  const containerMeshes=container.meshes??[],containerTransforms=container.transformNodes??[],sourceGroups=container.animationGroups??[];
+  const managers=[...new Set(containerMeshes.map(mesh=>mesh.morphTargetManager).filter(Boolean))];
+  const deferAnims=sourceGroups.length>0;
+  const deferMorphs=managers.length>0;
+  const originals=new Map(),targetMap=new Map(),pendingMorphs=[];
+  const posedSources=new Set(containerMeshes.filter(mesh=>mesh.getTotalVertices?.()>0&&!Object.hasOwn(mesh,'clone')&&canPosedClone(mesh)));
+  let instance;
   let started=timings?performance.now():0;
   const hiddenRoots=[];
+  const saveAndWrap=(obj,fn)=>{originals.set(obj,Object.getOwnPropertyDescriptor(obj,'clone'));obj.clone=fn;};
+  const restoreWrapped=()=>{for(const [obj,descriptor]of originals){if(descriptor)Object.defineProperty(obj,'clone',descriptor);else delete obj.clone;}originals.clear();};
   try{
     await preparation.step('independent-actor-clone',()=>{
       started=timings?performance.now():0;
-      for(const mesh of sources)mesh.clone=(name='',parent=null,doNotCloneChildren)=>parent&&parent._addToSceneRootNodes===undefined?Mesh.prototype.clone.call(mesh,name,parent,doNotCloneChildren):posedClone(mesh,name,parent,doNotCloneChildren);
-      for(const manager of managers){originals.set(manager,Object.getOwnPropertyDescriptor(manager,'clone'));manager.clone=()=>cloneBossMorphManager(manager,container.scene);}
-      instance = container.instantiateModelsToScene(name => name, false, { doNotInstantiate: true });
-      // Keep raw un-tooned lit-PBR clones disabled across the frame yield before node collection
+      for(const mesh of containerMeshes){
+        const usePosed=posedSources.has(mesh);
+        if(!usePosed&&!deferAnims)continue;
+        const origClone=mesh.clone;
+        saveAndWrap(mesh,function(name='',parent=null,doNotCloneChildren){
+          const cloned=usePosed
+            ?(parent&&parent._addToSceneRootNodes===undefined?Mesh.prototype.clone.call(this,name,parent,doNotCloneChildren):posedClone(this,name,parent,doNotCloneChildren))
+            :origClone.call(this,name,parent,doNotCloneChildren);
+          if(deferAnims&&cloned)targetMap.set(this,cloned);
+          return cloned;
+        });
+      }
+      if(deferAnims){
+        for(const node of containerTransforms){
+          if(originals.has(node)||typeof node.clone!=='function')continue;
+          const origClone=node.clone;
+          saveAndWrap(node,function(name,parent,doNotCloneChildren){
+            const cloned=origClone.call(this,name,parent,doNotCloneChildren);
+            if(cloned)targetMap.set(this,cloned);
+            return cloned;
+          });
+        }
+      }
+      for(const manager of managers){
+        saveAndWrap(manager,()=>{
+          const copy=cloneBossMorphManager(manager,container.scene,{deferThaw:deferMorphs});
+          if(deferAnims)for(let i=0;i<manager.numTargets;i++)targetMap.set(manager.getTarget(i),copy.getTarget(i));
+          if(deferMorphs)pendingMorphs.push(copy);
+          return copy;
+        });
+      }
+      const options=deferAnims?{doNotInstantiate:true,predicate:entity=>entity?.getClassName?.()!=='AnimationGroup'}:{doNotInstantiate:true};
+      instance = container.instantiateModelsToScene(name => name, false, options);
+      // Keep raw un-tooned lit-PBR clones disabled across frame yields before node collection
       // so the main render loop never draws them at (0,0,0) or triggers 60-188 ms throwaway PBR compiles.
       for(const root of instance.rootNodes)if(root.isEnabled(false)){root.setEnabled(false);hiddenRoots.push(root);}
     });
-  }finally{for(const mesh of sources)delete mesh.clone;for(const [manager,descriptor]of originals){if(descriptor)Object.defineProperty(manager,'clone',descriptor);else delete manager.clone;}}
+  }finally{restoreWrapped();}
   if(timings){timings.push({name:'model-clone',ms:Math.max(0,performance.now()-started)});}
   let asset;
   try{
+    for(const morph of pendingMorphs){
+      await preparation.step('clone-morph-upload',()=>{if(!container.scene?.isDisposed)morph.areUpdatesFrozen=false;});
+    }
+    if(deferAnims){
+      const remap=oldTarget=>targetMap.get(oldTarget)??oldTarget;
+      for(let i=0;i<sourceGroups.length;i+=ANIM_CLONE_BATCH){
+        const end=Math.min(sourceGroups.length,i+ANIM_CLONE_BATCH);
+        await preparation.step('clone-anim-groups',()=>{
+          for(let k=i;k<end;k++){
+            const group=sourceGroups[k];
+            const cloned=group.clone(group.name,remap);
+            cloned.stop();
+            instance.animationGroups.push(cloned);
+          }
+        });
+      }
+    }
     await preparation.step('clone-node-collection',()=>{
       const t0=timings?performance.now():0;
       const nodes = [...new Set(instance.rootNodes.flatMap(root => [root, ...root.getDescendants(false)]))];
@@ -70,6 +126,7 @@ export async function instantiateBossModelAsync(container, preparation, timings)
     });
   }catch(error){
     // Release hidden clone if preparation was cancelled between clone and node collection.
+    for(const morph of pendingMorphs)try{morph.dispose();}catch{}
     for(const group of instance?.animationGroups??[])try{group.stop();group.dispose();}catch{}
     for(const sk of instance?.skeletons??[])try{sk.dispose();}catch{}
     for(const root of instance?.rootNodes??[])try{if(!root.isDisposed?.())root.dispose(false,false);}catch{}
@@ -159,8 +216,9 @@ export class BossModelLibrary {
     // model-clone). An incremental caller always clones in a task of its own,
     // charged to the shared frame budget under the name 'model-clone'.
     await preparation.nextFrame();
+    live();
     let asset;
-    try{await preparation.step('model-clone',()=>{live();asset=instantiateBossModel(this.container,steps);});}
+    try{asset=await instantiateBossModelAsync(this.container,preparation,steps);}
     // Cancelled after the clone: hand it over like a finished load; the
     // encounter adopts it and its own release path disposes it.
     catch(error){if(!asset)throw error;}

@@ -1,6 +1,7 @@
 import { MaterialPluginBase, ShadowGenerator, Vector3 } from '@babylonjs/core';
 import {installVillageShadowFade,prepareShadowFade,shadowFadeAttribute} from './village-shadow-fade.js';
 import {installStaticShadowCache,releaseCachedRenderLists,staticShadowCasters} from './static-shadow-cache.js';
+import {SHADOW_LOD_CAMERA,selectShadowLod} from './shadow-lod.js';
 
 // Painted character maps are emissive to retain their authored colors. Reuse the
 // existing PBR normals and shadow result instead of adding another render pass.
@@ -148,6 +149,25 @@ export class SceneLighting {
     if(village)installVillageShadowFade(shadows);
     this.staticShadows=installStaticShadowCache(this,{decorate:village?installVillageShadowFade:null});
     if(this.staticShadows)this.scene.metadata={...this.scene.metadata,staticShadows:this.staticShadows};
+    this.shadowLodEnabled=false;
+    if(village&&gameplayV03){
+      const prevSelector=scene.customLODSelector;
+      const fallback=(mesh,camera)=>camera?.isShadowLodCamera?selectShadowLod(mesh):(prevSelector?prevSelector(mesh,camera):mesh.getLOD(camera));
+      fallback._moonforestShadowLodFallback=true;
+      scene.customLODSelector=fallback;
+      scene.onDisposeObservable.addOnce(()=>{if(scene.customLODSelector===fallback)scene.customLODSelector=prevSelector;});
+      if(touchDevice||lowShadow)this.setShadowLodEnabled(true);
+    }
+  }
+  setShadowLodEnabled(enabled){
+    const next=Boolean(enabled)&&this.village===true&&this.gameplayV03===true;
+    if(this.shadowLodEnabled===next)return;
+    this.shadowLodEnabled=next;
+    const cam=next?SHADOW_LOD_CAMERA:undefined;
+    const mainMap=this.shadows?.getShadowMap?.();
+    if(mainMap?._objectRenderer)mainMap._objectRenderer.cameraForLOD=cam;
+    this.staticShadows?.setShadowLodCamera?.(cam);
+    this.invalidateStaticShadows();
   }
   setWorldYaw(yaw){
     if(this.worldYaw===yaw)return;this.worldYaw=yaw;

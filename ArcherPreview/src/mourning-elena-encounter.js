@@ -1,7 +1,8 @@
 import {ElenaEncounter} from './elena-encounter.js';
 import {ElenaBrain,MOURNING_SIZE,MOURNING_SIZE_SCALE} from './elena-spec.js';
 import {Vector3} from '@babylonjs/core';
-import {MourningElenaAnimator} from './mourning-elena-animation.js';
+import {MourningElenaAnimator,createMourningElenaAnimatorAsync} from './mourning-elena-animation.js';
+import {installMourningHairGuides} from './mourning-hair-guides.js';
 import {orderPoseNodes} from './pose-matrices.js';
 import {MourningHurtVolumes} from './mourning-elena-hurt.js';
 import {ENEMY_ARENA_RADIUS} from './world-limits.js';
@@ -83,6 +84,21 @@ export class MourningElenaEncounter extends ElenaEncounter {
       return this.animator.reset();
     }
     return new MourningElenaAnimator(this.asset,this.config,this.actor);
+  }
+  async prepareAnimatorAsync(preparation){
+    await preparation.step('animator:rig-aliases',()=>{
+      this.actor.scaling.setAll(this.config.scale*MOURNING_SIZE_SCALE);
+      this.poseNodes=orderPoseNodes([...this.asset.transformNodes,...this.asset.meshes]);
+      this.nodes['mixamorig:Head']=this.nodes.DEF_Head;
+      this.nodes['mixamorig:Hips']=this.nodes.DEF_Abdomen;
+      this.nodes['mixamorig:RightHand']=this.nodes['DEF_FrontHand.L_Palm'];
+    });
+    if(this.animator instanceof MourningElenaAnimator){
+      return preparation.step('animator:reset',()=>this.animator.reset());
+    }
+    const animator=await createMourningElenaAnimatorAsync(this.asset,this.config,this.actor,preparation);
+    await preparation.step('animator:hair-guides',()=>installMourningHairGuides(animator));
+    return animator;
   }
   async summon(player,options={}){
     if(this.loading||this.summonPlacementPending)return;

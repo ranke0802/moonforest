@@ -295,7 +295,40 @@ export class VillageGeometryStreaming {
       try{this.update(this.now());}finally{world.frameDiagnostics?.measure('sceneryGeometryMs',start??null);}
     });
   }
-  async initial(plan){for(const request of plan)if(!this.has(request))await this.load(request);}
+  async initial(plan,{concurrency=1,onError=null}={}){
+    const limit=Math.max(1,Math.floor(concurrency)||1);
+    if(limit<=1){for(const request of plan)if(!this.has(request))await this.load(request);return;}
+    const queue=plan.slice(),inFlightAssets=new Set(),active=new Set();let firstError=null;
+    const launchNext=()=>{
+      while(!firstError&&active.size<limit&&queue.length){
+        let picked=-1;
+        for(let i=0;i<queue.length;i++){
+          const req=queue[i];
+          if(inFlightAssets.has(req.id))continue;
+          if(this.has(req)){queue.splice(i,1);i--;continue;}
+          picked=i;break;
+        }
+        if(picked<0)break;
+        const request=queue.splice(picked,1)[0];
+        inFlightAssets.add(request.id);
+        let task;
+        task=Promise.resolve().then(()=>this.load(request)).catch(error=>{
+          if(!firstError){firstError=error;try{onError?.(error);}catch{/* best-effort sibling abort */}}
+        }).finally(()=>{
+          inFlightAssets.delete(request.id);
+          active.delete(task);
+        });
+        active.add(task);
+      }
+    };
+    while(!firstError&&(queue.length||active.size)){
+      launchNext();
+      if(!active.size)break;
+      await Promise.race(active);
+    }
+    if(active.size)await Promise.allSettled([...active]);
+    if(firstError)throw firstError;
+  }
   invalidateRecords(){
     if(this.recordsByAsset){const grouped=groupVillageRecords(this.records);this.recordsByAsset.clear();for(const [id,records]of grouped)this.recordsByAsset.set(id,records);}
     this.indexedRecords=this.records;this.indexedLength=this.records.length;this.settledAssets.clear();this.demand.invalidate();this.demand.index=null;this.demand.indexLength=-1;

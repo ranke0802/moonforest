@@ -16,7 +16,14 @@ export function renderPixelRatio(deviceRatio, quality, touchDevice, renderPercen
       : tier === 'integrated-mid'
         ? { high: 1.5, balanced: 1.25, battery: 1 }
         : { high: 3, balanced: 2, battery: 1 };
-  const base=Math.max(1, Math.min(Number(deviceRatio) || 1, caps[quality] ?? caps.high));
+  let cap = caps[quality] ?? caps.high;
+  // Runtime low-FPS PC guard: even when WebGL masks the GPU string as 'unknown',
+  // cap HiDPI desktop DPR (1.25 at Lv 2-3, 1.0 at Lv 4+) so unaccelerated or weak
+  // PCs stop burning 2.25x-4x fill rate while keeping crisp 1:1 CSS pixels.
+  if (!touchDevice && Number.isInteger(options?.adaptiveLevel) && options.adaptiveLevel >= 2) {
+    cap = Math.min(cap, options.adaptiveLevel >= 4 ? 1 : 1.25);
+  }
+  const base=Math.max(1, Math.min(Number(deviceRatio) || 1, cap));
   return base*normalizeRenderScale(renderPercent)/100;
 }
 

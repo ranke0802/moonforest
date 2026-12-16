@@ -1,6 +1,6 @@
 import {t} from './v03/i18n.js';
 
-const softwareRenderer = /\b(?:swiftshader|llvmpipe|softpipe|lavapipe|software rasterizer|microsoft basic render driver|microsoft warp(?: renderer)?|gdi generic)\b/i;
+const softwareRenderer = /\b(?:swiftshader|llvmpipe|softpipe|lavapipe|software rasterizer|microsoft basic render driver|microsoft warp(?: renderer)?|gdi generic|vmware|svga3d|virtualbox|parallels|apple software)\b/i;
 const hardwareRenderer = /\b(?:adreno|mali|immortalis|powervr|geforce|radeon|quadro|tegra|apple [am]\d+|intel(?:\(r\))?\s+(?:hd|uhd|iris|arc))\b/i;
 const discreteGpuPattern = /\b(?:geforce|rtx|gtx|quadro|radeon\s+rx|radeon\s+pro|radeon\s+r9|radeon\s+vii|arc\s+[ab]\d{3}|apple\s+m\d+\s+(?:pro|max|ultra)|immortalis|adreno(?:\s*\(tm\))?\s*7\d\d|apple\s+a1[6-9]|apple\s+a2\d)\b/i;
 const integratedMidGpuPattern = /\b(?:intel(?:\(r\))?\s+iris|intel(?:\(r\))?\s+arc|radeon(?:\s*\(tm\))?\s*(?:680m|760m|780m|880m|890m)|apple\s+m\d+\b|adreno(?:\s*\(tm\))?\s*6[5-9]\d)\b/i;

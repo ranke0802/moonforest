@@ -167,18 +167,38 @@ export class BossEncounter {
       await prepareActorCameraCullingAsync(this.asset,preparation);
       this.assetPreparationStep=3;
     }
-    if(this.assetPreparationStep<4){await preparation.step('pose-and-warning-resources',()=>{
-      enableEnemyFade(this.asset);
-      this.deathVisibility=this.asset.meshes.map(mesh=>[mesh,mesh.visibility]);this.nodes=Object.fromEntries(this.asset.transformNodes.map(node=>[node.name,node]));this.poseNodes=orderPoseNodes(this.asset.transformNodes);
-      this.warningRing=createTerrainRing(this.world.scene,this.warningTerrain?.()??this.world.terrain);this.ring=this.warningRing.mesh;this.ring.isVisible=false;this.ring.setEnabled(false);
-      this.ring.material=new StandardMaterial('boss-warning-gold',this.world.scene);this.ring.material.emissiveColor=new Color3(.9,.32,.05);this.ring.material.disableLighting=true;this.ring.isPickable=false;
-      if(this.kind!=='elena')this.ring.metadata={...this.ring.metadata,moonforestWarmMaterial:true};
-      if(this.kind==='bear'&&this.bearSize)this.bearCombatContact??=new BearCombatContact(this);
-      if(this.kind==='bear'&&this.bearSize)this.bearLocomotion??=new BearLocomotion(this);
-    });this.assetPreparationStep=4;}
+    if(this.assetPreparationStep<4){
+      await preparation.step('pose-fade-setup',()=>{
+        enableEnemyFade(this.asset);
+        this.deathVisibility=this.asset.meshes.map(mesh=>[mesh,mesh.visibility]);this.nodes=Object.fromEntries(this.asset.transformNodes.map(node=>[node.name,node]));this.poseNodes=orderPoseNodes(this.asset.transformNodes);
+      });
+      await preparation.step('warning-ring-setup',()=>{
+        if(!this.warningRing){
+          this.warningRing=createTerrainRing(this.world.scene,this.warningTerrain?.()??this.world.terrain);this.ring=this.warningRing.mesh;this.ring.isVisible=false;this.ring.setEnabled(false);
+          this.ring.material=new StandardMaterial('boss-warning-gold',this.world.scene);this.ring.material.emissiveColor=new Color3(.9,.32,.05);this.ring.material.disableLighting=true;this.ring.isPickable=false;
+          if(this.kind!=='elena')this.ring.metadata={...this.ring.metadata,moonforestWarmMaterial:true};
+        }
+      });
+      if(this.kind==='bear'&&this.bearSize){
+        await preparation.step('bear-contact-setup',()=>{
+          this.bearCombatContact??=new BearCombatContact(this);
+          this.bearLocomotion??=new BearLocomotion(this);
+        });
+      }
+      this.assetPreparationStep=4;
+    }
     // The stable morph-slot contract is configured above. Initialize the real
     // idle pose before compiling; do not warm an artificial all-zero morph rig.
-    if(this.assetPreparationStep<5){await preparation.step('animator',()=>{this.animator?.dispose();this.animator=this.prepareAnimator();});this.assetPreparationStep=5;}
+    if(this.assetPreparationStep<5){
+      if(preparation.incremental&&typeof this.prepareAnimatorAsync==='function'){
+        const next=await this.prepareAnimatorAsync(preparation);
+        if(this.animator&&this.animator!==next)this.animator.dispose();
+        this.animator=next;
+      }else{
+        await preparation.step('animator',()=>{this.animator?.dispose();this.animator=this.prepareAnimator();});
+      }
+      this.assetPreparationStep=5;
+    }
     if(this.assetPreparationStep<6){
       this.preparationPhase('screen');await prepareBossShaders(this.asset,{preparation,shadows:this.world.shadows,keepPrograms:this.keepPreparedPrograms,instanceProgramOwner:this.instanceProgramOwner});
       if(this.kind!=='elena')await prepareBossShaders({meshes:[this.ring]},{preparation,keepPrograms:this.keepPreparedPrograms});

@@ -1,4 +1,5 @@
 import { EffectRenderer, EffectWrapper, ShadowGenerator, Vector3 } from '@babylonjs/core';
+import {selectShadowLodMesh} from './shadow-lod.js';
 
 // Static shadow cache (2026-11-18).
 // Trees, rocks and buildings were redrawn into the shadow map every frame and
@@ -23,7 +24,7 @@ const ALWAYS=519;
 // opt-in. ?shadowcache=1 / ?shadowcache=0 force it either way; the GPU
 // requirements below apply in every case.
 export const STATIC_SHADOW_CACHE_OPT_IN=true;
-export const staticShadowCacheDefault=({touch=false,v03=false}={})=>touch===true&&v03===true;
+export const staticShadowCacheDefault=({touch=false,v03=false,lowShadow=false}={})=>v03===true&&(touch===true||lowShadow===true);
 
 export function staticShadowCacheAllowed(engine,device={}){
   const forced=new URLSearchParams(globalThis.location?.search??'').get('shadowcache');
@@ -95,7 +96,7 @@ export function releaseCachedRenderLists(target){
 export function installStaticShadowCache(lighting,{decorate}={}){
   const scene=lighting.scene,engine=scene.getEngine(),main=lighting.shadows,mainMap=main.getShadowMap();
   const nav=globalThis.navigator,ios=!!nav&&(/iPad|iPhone|iPod/.test(nav.userAgent??'')||(nav.platform==='MacIntel'&&nav.maxTouchPoints>1));
-  if(!staticShadowCacheAllowed(engine,{touch:lighting.touchDevice===true,v03:lighting.gameplayV03===true,ios})||main.filter!==ShadowGenerator.FILTER_PCF)return null;
+  if(!staticShadowCacheAllowed(engine,{touch:lighting.touchDevice===true,v03:lighting.gameplayV03===true,lowShadow:lighting.lowShadow===true,ios})||main.filter!==ShadowGenerator.FILTER_PCF)return null;
   const light=lighting.key,size=mainMap.getSize().width,key={};
   // A camera key keeps the light's own (null) slot pointing at the live map;
   // dropping the entry afterwards keeps Babylon from rendering it by itself.
@@ -118,12 +119,20 @@ export function installStaticShadowCache(lighting,{decorate}={}){
   // shadow vanished for as long as its cache shader compiled (phones: a
   // visible on/off flicker while walking, 2026-11-19), then reappeared.
   const readySet=new WeakSet();
+  let shadowLodActive=false;
+  state.setShadowLodCamera=cam=>{
+    shadowLodActive=!!cam;
+    if(map?._objectRenderer)map._objectRenderer.cameraForLOD=cam;
+    state.dirty=true;
+  };
   state.readyFor=mesh=>{
-    if(readySet.has(mesh))return true;
-    const source=mesh.sourceMesh??mesh,instances=!!mesh.sourceMesh||!!source.hasInstances||!!source.hasThinInstances,subMeshes=source.subMeshes??[];
+    const source=mesh.sourceMesh??mesh;
+    const renderMesh=shadowLodActive&&mesh.isAnInstance&&mesh.sourceMesh?selectShadowLodMesh(source):source;
+    if(readySet.has(renderMesh))return true;
+    const instances=!!mesh.sourceMesh||!!renderMesh.hasInstances||!!renderMesh.hasThinInstances,subMeshes=renderMesh.subMeshes??[];
     if(!subMeshes.length)return false;
     for(const subMesh of subMeshes)if(!isReady(subMesh,instances,false))return false;
-    readySet.add(mesh);return true;
+    readySet.add(renderMesh);return true;
   };
 
   const renderer=new EffectRenderer(engine);

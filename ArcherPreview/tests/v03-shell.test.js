@@ -621,7 +621,7 @@ test('0.3 entry and runtime hooks are wired',()=>{
  assert.match(html,/<div id="v03-splash" aria-hidden="true"><span>HYProduct<\/span><\/div>/);assert.match(html,/<title>MoonForest 0\.3<\/title>/);
  assert.match(html,/moonforest-0\.3:intent:v1/);assert.match(html,/src="\/src\/main\.js"/);
  assert.ok(html.indexOf('moonforest-v03-splash"')<html.indexOf('moonforest-startup-guard'));
- for(const hook of ['world.v03?.defeat(event)','!versionRoute.edition&&!elenaReviewMode','world.v03?.update(dt);','world.v03?.pilotMovement??input.value()','!world.v03?.blocksGame','world.v03?.blocksProgress',"await import('./v03/index.js')",'v03Save.journey'])assert.ok(main.includes(hook),hook);
+ for(const hook of ['world.v03?.defeat(event)','!versionRoute.edition&&!elenaReviewMode','world.v03?.update(dt);','world.v03?.pilotMovement??input.value()','!world.v03?.blocksGame','world.v03?.blocksProgress',"import('./v03/index.js')",'v03Save.journey'])assert.ok(main.includes(hook),hook);
  assert.equal(main.includes('chapterQuests?.action('),false);
 });
 

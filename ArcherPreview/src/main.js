@@ -158,7 +158,7 @@ import { GoldLoot, CHAPTER_ONE_COIN_DROPS } from './gold-loot.js';
 import { createGoldLootView } from './gold-loot-view.js';
 import { createActorContactShadows } from './actor-contact-shadows.js';
 import { attachCharacterOutlines,setFarOutlinesEnabled } from './character-outlines.js';
-import {setupQualityRestoreSettings,QUALITY_RESTORE_V03} from './quality-restore-settings.js';
+import {setupQualityRestoreSettings,qualityRestoreConfigFor,QUALITY_RESTORE_V03_MOBILE_DEFAULTS} from './quality-restore-settings.js';
 import {createThermalGuard} from './v03/thermal-guard.js';
 import {runBeforePageReload} from './page-reload-hooks.js';
 import {DodgeSprintGesture} from './dodge-sprint-input.js';
@@ -360,6 +360,13 @@ async function warmAdaptiveShadowsBehindCover(){
  finally{clearTimeout(timer);release();}
 }
 function effectivePlainsView(value){const cap=adaptivePerformance.settings.viewCap;return cap?Math.min(value,cap):value;}
+function desktopFrameGuardActive(){
+  return !touchDevice&&!!versionRoute.edition&&(isConstrainedDesktopGpu(gpuTier,touchDevice)||adaptivePerformance.level>=1);
+}
+function effectiveQualityRestore(){
+  if(desktopFrameGuardActive()&&!qualityRestore.hasSaved)return QUALITY_RESTORE_V03_MOBILE_DEFAULTS;
+  return qualityRestore.value;
+}
 function applyAdaptiveShadows(){
   if(!world)return;
   const guard=adaptivePerformance.settings,lighting=world.lighting;
@@ -367,18 +374,21 @@ function applyAdaptiveShadows(){
   world.thermalProfile=thermal;
   const guardDetail=guard.detailRange??0,thermalDetail=thermal?.detailCullCap??0;
   world.detailCullRange=guardDetail>0&&thermalDetail>0?Math.min(guardDetail,thermalDetail):(thermalDetail>0?thermalDetail:guardDetail);
+  const restore=effectiveQualityRestore();
+  setFarOutlinesEnabled(restore.farOutlines);
   if(!lighting)return;
-  const restore=qualityRestore.value;
   const baseActorRange=restore.farActorShadows&&!guard.forceActorShadowRange?Infinity:guard.actorShadowRange??32;
   lighting.actorShadowRange=thermal?.actorShadowRange>0?Math.min(baseActorRange,thermal.actorShadowRange):baseActorRange;
   lighting.setAdaptiveShadowFrustum?.(guard.shadowFrustum);
+  const tightShadowGuard=world.touchDevice||lighting.lowShadow||adaptivePerformance.level>=1;
+  lighting.setShadowLodEnabled?.(world.gameplayV03&&tightShadowGuard);
   if(world.gameplayV03&&world.villageVisibility?.setShadowBudget){
     const frustum=lighting.key?.shadowFrustumSize??lighting.baseShadowFrustum??56;
     // 0.3 shadow budgets: cave walls already carry baked moonlit shading, so cap cave casters
-    // tightly around the hero & nearby arches; outdoor mobile caps Lv 0 at 24 crisp local casters
-    // (22 m radius) instead of 34 to trim shadow draw calls & triangles without reducing refreshRate.
-    const baseRange=world.cave?(world.touchDevice?18:24):(world.touchDevice?22:32);
-    const baseLimit=world.cave?(world.touchDevice?12:24):(world.touchDevice?24:56);
+    // tightly around the hero & nearby arches; mobile and low-FPS/constrained PCs cap Lv 0+ at
+    // 24 crisp local casters (22 m radius) while healthy discrete PCs (Lv 0) keep 56 / 32 m.
+    const baseRange=world.cave?(tightShadowGuard?18:24):(tightShadowGuard?22:32);
+    const baseLimit=world.cave?(tightShadowGuard?12:24):(tightShadowGuard?24:56);
     const range=guard.shadowFrustum?Math.min(baseRange,Math.max(16,Math.round(frustum*.46))):baseRange;
     const limit=guard.shadowLimit?Math.min(baseLimit,guard.shadowLimit):baseLimit;
     world.villageVisibility.setShadowBudget({range,limit,majorOnly:guard.shadowMajorOnly===true});
@@ -423,7 +433,7 @@ if(import.meta.hot)import.meta.hot.dispose(()=>buildingTextures?.dispose());
 const movementSpeedSettings=setupMovementSpeedSettings({host:$('#common-speed-settings .settings-section-body'),storage:equipmentStorage,onChange:value=>controller?.setMovementSpeed?.(value)});
 const swordTrailSettings=setupSwordTrailSettings({host:$('.settings-display-options'),storage:equipmentStorage,onChange:value=>{swordTrail?.setEnabled(value);renderActivity.wake();frameLoop?.invalidate();}});
 const interiorInkSettings=setupInteriorInkSettings({...(versionRoute.edition?{key:'moonforest-interior-ink-v3'}:null),host:$('.settings-display-options'),storage:equipmentStorage,onToggle:setInteriorLinesEnabled,onChange:()=>{renderActivity.wake();frameLoop?.invalidate();}});
-const qualityRestore=setupQualityRestoreSettings({...(versionRoute.edition?QUALITY_RESTORE_V03:null),host:$('.settings-display-options'),storage:equipmentStorage,onChange:value=>{setFarOutlinesEnabled(value.farOutlines);applyAdaptiveShadows();renderActivity.wake();frameLoop?.invalidate();}});setFarOutlinesEnabled(qualityRestore.value.farOutlines);
+const qualityRestore=setupQualityRestoreSettings({...qualityRestoreConfigFor({edition:versionRoute.edition,touchDevice}),host:$('.settings-display-options'),storage:equipmentStorage,onChange:value=>{setFarOutlinesEnabled(value.farOutlines);applyAdaptiveShadows();renderActivity.wake();frameLoop?.invalidate();}});setFarOutlinesEnabled(effectiveQualityRestore().farOutlines);
 if(import.meta.hot)import.meta.hot.dispose(()=>swordTrailSettings.dispose());
 const weatherSettings=setupWeatherSettings({host:$('.settings-display-options'),storage:equipmentStorage,getWorld:()=>world,allowRain:!!versionRoute.edition&&!versionRoute.worldRevision,onChange:()=>{renderActivity.wake();frameLoop?.invalidate();}});
 const frameRateControl=setupFrameRateControl({select:$('#frame-rate-select'),storage:equipmentStorage,activity:renderActivity,onChange:fps=>{if(engine)engine.maxFPS=fps;}});
@@ -608,7 +618,7 @@ const frameDiagnostics=createFrameDiagnostics({autoRecord:!!versionRoute.edition
   renderMetrics:()=>sceneDiagnostics.sample(),
   zoom:()=>cameraZoom?.snapshot()??null,
   memory:()=>readDiagnosticMemory(performance,{textureSample:compactMeterEnabled?sampleTextureMemory(engine):null,highTextureBytes:world?.environment?.highTextureBytes,highTextureBudget:world?.environment?.highTextureBudget,textures:world?.scene.textures.length,meshes:world?.scene.meshes.length,geometries:world?.scene.geometries.length}),
-  metadata:()=>({...mapWorkDiagnostics(),gpuTier,adaptive:adaptivePerformance.inspect(),thermal:thermalGuard?.inspect?.()??null,nextMapPrefetch:world?.nextMapPrefetch?.inspect()??null,actorSourceCache:world?.scene?inspectActorSourceCache(world.scene):null,fixedLayouts:structuredClone(fixedLayoutStats),resourceDownloadVisits:recentResourceDownloadStats(),manifestReads:{...manifestReadStats},speeds:{...movementSpeedSettings.value,attack:attackSpeed},splitUpload:splitTextureUploadStats(world?.scene?.getEngine?.()),animationCompaction:{...animationCompaction,ms:Math.round(animationCompaction.ms)},previousRun:world?.v03?.previousRun??null,...world?.v03?.recordMetadata?.(),...(combatTrail?{previousCombat:combatTrail.previous,currentCombat:combatTrail.current}:{}),meleeMisses:meleeMissWatch.snapshot(),textureMemory:estimateTextureMemory(world?.scene?.getEngine?.()),...(versionRoute.edition?{renderTarget:inspectSceneRenderTarget(world?.scene?.getEngine?.(),world?.scene?.activeCamera),villageInk:inspectVillageInk(world)}:{}),gcCanary:gcCanarySnapshot(world?.scene?.getEngine?.()),sceneResources:world?.scene?{meshes:world.scene.meshes?.length??null,skeletons:world.scene.skeletons?.length??null,animationGroups:world.scene.animationGroups?.length??null,sdkActiveAnimatablesIncludingPaused:world.scene._activeAnimatables?.length??null,materials:world.scene.materials?.length??null,textures:world.scene.textures?.length??null,geometries:world.scene.geometries?.length??null,transformNodes:world.scene.transformNodes?.length??null,disposeObserverKinds:observerKinds(world.scene.onDisposeObservable),sceneObservers:{beforeRender:world.scene.onBeforeRenderObservable?.observers?.length??null,afterRender:world.scene.onAfterRenderObservable?.observers?.length??null,dispose:world.scene.onDisposeObservable?.observers?.length??null}}:null,summonPreparation:boss?.lastSummon??null,animationBindings:{player:animator?.inspectBindingCache?.()??null,enemies:(boss?.encounters??[]).map(enemy=>({kind:enemy.kind,active:enemy.active,state:enemy.brain?.state??null,bindings:enemy.animator?.inspectBindingCache?.()??null}))},playerResources:{hp:boss?.playerHp??null,maxHp:boss?.playerMaxHp??null,stamina:controller?.stamina??null,maxStamina:controller?.maxStamina??null},plainsViewDistance:world?{selected:plainsViewDistanceControl.value,applied:world.mapId==='great-plains',range:plainsRenderRange(world)}:null,questProps:chapterQuests?.propDiagnostics?.()??null,playerSize:actor?playerDimensions(actor):null,mapTransition:mapTransition?.inspect?.()??null,viewportResize:world?.viewportResize?.snapshot?.()??null,goldLootPreparation:goldLootView?.inspect?.()??null,lastFrameError:frameFailure,playback:{ready,loading:loadingAsset,running:frameLoop?.running,failed:!!(frameLoop?.failed||frameLoop?.loadingFailed),frames:frameLoop?.frames},character,quality:qualityMode,touchDevice,userAgent:navigator.userAgent,bundle:document.querySelector('script[type="module"][src]')?.getAttribute('src'),build:buildChunks(),renderSize:engine?[engine.getRenderWidth(),engine.getRenderHeight()]:null,mapDecodeCache:inspectMapDecodeCache(engine),ktxWorker:inspectKtxWorkerPool(),meshoptWorker:inspectMeshoptWorkerPool(),skyLoad:world?.sky?.lastLoad??null,screenReady:world?.scene?.metadata?.screenReady??null,mapTerrainCache:inspectMapTerrainCache(engine),mapNavigationCache:inspectMapNavigationCache(engine),caveMaterials:world?.caveAtmosphere?.inspect()??null,cameraGuard:world?.caveCamera?.inspect()??null,resourceDownloads:world?.resourceDownloadStats??null,textureStreaming:world?.environment?Object.fromEntries(Object.entries(world.environment).filter(([key])=>key.startsWith('highTexture'))):null}),
+  metadata:()=>({...mapWorkDiagnostics(),gpuTier,desktopFrameGuardActive:desktopFrameGuardActive(),shadowLodActive:world?.lighting?.shadowLodEnabled===true,adaptive:adaptivePerformance.inspect(),thermal:thermalGuard?.inspect?.()??null,nextMapPrefetch:world?.nextMapPrefetch?.inspect()??null,actorSourceCache:world?.scene?inspectActorSourceCache(world.scene):null,fixedLayouts:structuredClone(fixedLayoutStats),resourceDownloadVisits:recentResourceDownloadStats(),manifestReads:{...manifestReadStats},speeds:{...movementSpeedSettings.value,attack:attackSpeed},splitUpload:splitTextureUploadStats(world?.scene?.getEngine?.()),animationCompaction:{...animationCompaction,ms:Math.round(animationCompaction.ms)},previousRun:world?.v03?.previousRun??null,...world?.v03?.recordMetadata?.(),...(combatTrail?{previousCombat:combatTrail.previous,currentCombat:combatTrail.current}:{}),meleeMisses:meleeMissWatch.snapshot(),textureMemory:estimateTextureMemory(world?.scene?.getEngine?.()),...(versionRoute.edition?{renderTarget:inspectSceneRenderTarget(world?.scene?.getEngine?.(),world?.scene?.activeCamera),villageInk:inspectVillageInk(world)}:{}),gcCanary:gcCanarySnapshot(world?.scene?.getEngine?.()),sceneResources:world?.scene?{meshes:world.scene.meshes?.length??null,skeletons:world.scene.skeletons?.length??null,animationGroups:world.scene.animationGroups?.length??null,sdkActiveAnimatablesIncludingPaused:world.scene._activeAnimatables?.length??null,materials:world.scene.materials?.length??null,textures:world.scene.textures?.length??null,geometries:world.scene.geometries?.length??null,transformNodes:world.scene.transformNodes?.length??null,disposeObserverKinds:observerKinds(world.scene.onDisposeObservable),sceneObservers:{beforeRender:world.scene.onBeforeRenderObservable?.observers?.length??null,afterRender:world.scene.onAfterRenderObservable?.observers?.length??null,dispose:world.scene.onDisposeObservable?.observers?.length??null}}:null,summonPreparation:boss?.lastSummon??null,animationBindings:{player:animator?.inspectBindingCache?.()??null,enemies:(boss?.encounters??[]).map(enemy=>({kind:enemy.kind,active:enemy.active,state:enemy.brain?.state??null,bindings:enemy.animator?.inspectBindingCache?.()??null}))},playerResources:{hp:boss?.playerHp??null,maxHp:boss?.playerMaxHp??null,stamina:controller?.stamina??null,maxStamina:controller?.maxStamina??null},plainsViewDistance:world?{selected:plainsViewDistanceControl.value,applied:world.mapId==='great-plains',range:plainsRenderRange(world)}:null,questProps:chapterQuests?.propDiagnostics?.()??null,playerSize:actor?playerDimensions(actor):null,mapTransition:mapTransition?.inspect?.()??null,viewportResize:world?.viewportResize?.snapshot?.()??null,goldLootPreparation:goldLootView?.inspect?.()??null,lastFrameError:frameFailure,playback:{ready,loading:loadingAsset,running:frameLoop?.running,failed:!!(frameLoop?.failed||frameLoop?.loadingFailed),frames:frameLoop?.frames},character,quality:qualityMode,touchDevice,userAgent:navigator.userAgent,bundle:document.querySelector('script[type="module"][src]')?.getAttribute('src'),build:buildChunks(),renderSize:engine?[engine.getRenderWidth(),engine.getRenderHeight()]:null,mapDecodeCache:inspectMapDecodeCache(engine),ktxWorker:inspectKtxWorkerPool(),meshoptWorker:inspectMeshoptWorkerPool(),skyLoad:world?.sky?.lastLoad??null,screenReady:world?.scene?.metadata?.screenReady??null,mapTerrainCache:inspectMapTerrainCache(engine),mapNavigationCache:inspectMapNavigationCache(engine),caveMaterials:world?.caveAtmosphere?.inspect()??null,cameraGuard:world?.caveCamera?.inspect()??null,resourceDownloads:world?.resourceDownloadStats??null,textureStreaming:world?.environment?Object.fromEntries(Object.entries(world.environment).filter(([key])=>key.startsWith('highTexture'))):null}),
   context:()=>({...mapWorkDiagnostics(),activity:[combatResult?.moving?'이동':null,input?.cameraPointers.size?'회전/시점 조작':null,world?.environment?.geometryPending?'모델 준비':null,world?.environment?.highTexturePending?'텍스처 준비':null].filter(Boolean).join(' · ')||'플레이',
     ...viewpointSample(),
     cameraZoom:cameraZoom?.snapshot()??null,
@@ -670,7 +680,7 @@ function syncPhoneSharpen(){
 }
 function applyRenderQuality() {
   if (!engine) return;
-  let ratio = renderPixelRatio(window.devicePixelRatio, qualityMode, touchDevice,renderScaleControl.value,versionRoute.edition?{gpuTier}:null)*adaptivePerformance.settings.scale;
+  let ratio = renderPixelRatio(window.devicePixelRatio, qualityMode, touchDevice,renderScaleControl.value,versionRoute.edition?{gpuTier,adaptiveLevel:adaptivePerformance.level}:null)*adaptivePerformance.settings.scale;
   const thermal=thermalGuard?.profile??null;
   if(touchDevice&&thermal){
     ratio=Math.max(.75,Math.min(thermal.maxTouchPixelRatio,ratio*thermal.renderScaleMul));
@@ -1123,6 +1133,10 @@ async function loadCharacter() {
     };
     if(modelBytes)loadingView.modelBytes(modelBytes,loadingGeneration);
     const skyReady=world.cave?Promise.resolve():world.sky.load(new URL(`${import.meta.env.BASE_URL}assets/sky.json`, location.href));
+    if(isCave()&&world.v03?.elenaResidentWanted?.()!==false){
+      const bootCavePhase=world.v03?.elenaRetryPhase?.()??1;
+      void (bootCavePhase===2?boss.mourningModels:boss.elenaModels).load().catch(()=>{});
+    }
     if(isVillage()){
       world.preloadAuthoredMap?.();
       await loadVillage(world,modelBytes?{onInitialModelReady:modelReady}:undefined);loadMark('load:map-ready');loadingView.stage('world',.2,.4,loadingGeneration);
@@ -1822,8 +1836,8 @@ try {
         if($('#frame-rate-select'))$('#frame-rate-select').value=String(fps);
       }
     }
-    if(versionRoute.edition&&isConstrainedDesktopGpu(gpuTier,touchDevice)&&adaptivePerformance.level<2){
-      adaptivePerformance.level=2;
+    if(versionRoute.edition&&isConstrainedDesktopGpu(gpuTier,touchDevice)){
+      adaptivePerformance.setMinLevel(2);
     }
     frameDiagnostics.setGraphicsDevice(info);
     if(info.mode==='software'&&!cinematicAuthoringPreview){
@@ -2098,6 +2112,8 @@ try {
     },
     release:async()=>{await boss.trimDormantModels();await world.releaseEnvironment?.();world.releaseResourceDownloads?.();},
     load:async (href,context)=>{
+      const releaseTravelCover=typeof loadFast!=='undefined'&&loadFast&&typeof coverPreparation==='function'?coverPreparation():null;
+      try{
       const url=new URL(href),destination=url.searchParams.get('character'),sourceCharacter=character,waypoint=travelWaypoint(url),loadingGeneration=mapLoadingGeneration;
       url.searchParams.delete('elenaReview');
       url.searchParams.delete('waypoint');
@@ -2118,7 +2134,11 @@ try {
       const skyReady=world.cave?Promise.resolve():world.sky.load(new URL(`${import.meta.env.BASE_URL}assets/sky.json`,location.href));
       loadDiagnostics.phase('download');
       await prepareMapResources(world,new URL(`${import.meta.env.BASE_URL}assets/`,location.href),s=>{loadingView.download(s,loadingGeneration);loadDiagnostics.download(s);},s=>loadingView.stream(s));
-      loadDiagnostics.phase('model');loadingView.preparing(undefined,loadingGeneration);world.preloadAuthoredMap?.();await loadVillage(world);applyAdaptiveShadows();
+      loadDiagnostics.phase('model');loadingView.preparing(undefined,loadingGeneration);
+      const caveElenaWanted=isCave()&&world.v03?.elenaResidentWanted?.()!==false;
+      const caveElenaPhase=caveElenaWanted?(world.v03?.elenaRetryPhase?.()??1):1;
+      if(caveElenaWanted)void (caveElenaPhase===2?boss?.mourningModels:boss?.elenaModels)?.load?.()?.catch?.(()=>{});
+      world.preloadAuthoredMap?.();await loadVillage(world);applyAdaptiveShadows();
       await world.loadAuthoredMap?.();
       world.destruction?.enter();
       if(handoff){const safe=safeRoadArrival(world,actor.position,playerDimensions(actor).moveRadius,movementLimit);actor.position.x=safe.x;actor.position.z=safe.z;world.terrain.place(actor.position);syncCameraFocus(0,{snap:true});}
@@ -2127,10 +2147,11 @@ try {
       $('#character-name').textContent=isCave()?'Violet Vanguard v5':isPlains()?'Violet Vanguard · 대평원':isForest()?'Violet Vanguard v4':'Violet Vanguard v3';
       $('#character-subtitle').textContent=isCave()?'마녀의 동굴':isPlains()?'대평원':isForest()?'마물의 숲':'숲의 경계 마을';
       $('#character-select').value=releaseSelectionValue(releaseEnabled,character,uiTestEnabled,world?.release);bindMapPortal(handoff?.from??null,context?.playerTravelFrom);
-      if(isCave()&&world.v03?.elenaResidentWanted?.()!==false){const phase=world.v03?.elenaRetryPhase?.()??1;await boss.activateResident(actor,{reset:true,phase});}
+      if(caveElenaWanted){await boss.activateResident(actor,{reset:true,phase:caveElenaPhase});}
       await prepareElenaReview();world.authoredPlacements?.update(0,actor);
       await Promise.all([skyReady,navWarm]);
       assertFrameHealthy();loadDiagnostics.phase('screen');syncCaveFog(true);world.scene.render();await Promise.all([chapterQuests?.prepareEffects?.(),world.goldLootView?.prepare?.(),world.actorContactShadows?.prepare?.(),townServices?.prepareDrops?.(),preloadMapMonsters()]);await waitForSceneReady(world.scene,{onProgress:progress=>{assertFrameHealthy();loadingView.preparing(progress,loadingGeneration);}});assertFrameHealthy();world.scene.render();
+      }finally{releaseTravelCover?.();}
     },
     finish:async()=>{
       assertFrameHealthy();
@@ -2596,19 +2617,34 @@ try {
     }
   }
   if(versionRoute.edition){
-    const {setupV03,setupHudTooltips}=await import('./v03/index.js');
-    if(!versionRoute.worldRevision){
-      const [{createDestruction},{heavyImpacts}]=await Promise.all([import('./v03/destruction.js'),import('./v03/heavy-impact.js')]);
+    const needFullEdition=!versionRoute.worldRevision,needGameplayV03=Boolean(world.gameplayV03);
+    const [
+      {setupV03,setupHudTooltips},
+      destructionMod,
+      heavyImpactMod,
+      fallingContactMod,
+      townServicesMod,
+      chapterResidentsMod,
+      ridingHorseMod,
+    ]=await Promise.all([
+      import('./v03/index.js'),
+      needFullEdition?import('./v03/destruction.js'):null,
+      needFullEdition?import('./v03/heavy-impact.js'):null,
+      needFullEdition?import('./v03/falling-scenery-hit.js'):null,
+      needFullEdition?import('./v03/town-services.js'):null,
+      needGameplayV03?import('./v03/chapter-resident-visits.js'):null,
+      needGameplayV03?import('./v03/riding-horse.js'):null,
+    ]);
+    if(needFullEdition){
+      const {createDestruction}=destructionMod,{heavyImpacts}=heavyImpactMod,{createFallingContact}=fallingContactMod,{setupTownServices}=townServicesMod;
       world.heavyImpacts=heavyImpacts;
       world.onHeavyBodyContact=(position,speed)=>{
         world.v03?.surfaceImpact?.(position,true);
         audio.play('v03_ride_ram_impact',{position,volume:Math.min(.8,speed/16)});
       };
-      const {createFallingContact}=await import('./v03/falling-scenery-hit.js');
       world.destruction=createDestruction(world,{storage:journeyStorage,preferences:equipmentStorage,enabledByDefault:false,onNavigationChanged:()=>minimap.invalidate(world),
         onFallingContact:createFallingContact(()=>actor,()=>boss,()=>!!world.v03?.playing&&!world.v03.story?.sceneActive&&!world.v03.story?.dialogueOpen&&!loadingAsset&&!mapTransition?.busy)});
       world.scene.onDisposeObservable.addOnce(()=>world.destruction.dispose());
-      const {setupTownServices}=await import('./v03/town-services.js');
       townServices=setupTownServices({world,root:$('#app'),getWarriorMeshes:()=>container?.meshes??[],wallet:goldLoot,player:()=>actor?.position,battle:()=>boss,controls:()=>controller,appearance:()=>equipment,
         usePotion:actions.potion,canOpenPotionPicker:()=>actions.potionSlotsEnabled()&&ready&&!input.suspended&&!document.hidden&&!document.querySelector('dialog[open]')&&allowed('potion')&&!controller.dead&&!controller.captured&&!controller.groggy,onPotionLayout:()=>hudLayout?.refresh(),
         legacy:()=>v03Save.meta().used?{...equipmentChoices,armor:journeyStorage.getItem(V03_ARMOR_KEY)}:{},
@@ -2616,14 +2652,13 @@ try {
         onPause:()=>reconcilePlayback(),notify:message=>toast(message),sound:(cue,options)=>options?.loop?audio.loop(cue,options):options?.stopLoop?audio.stopLoop(cue):audio.play(cue,options),onLevelUp:event=>world.v03?.celebrateLevel?.(event)===true});
       world.scene.onDisposeObservable.addOnce(()=>{townServices?.dispose();townServices=null;});
     }
-    if(world.gameplayV03){
-      const {createChapterResidentVisits}=await import('./v03/chapter-resident-visits.js');
+    if(needGameplayV03){
+      const {createChapterResidentVisits}=chapterResidentsMod,{createRidingHorse}=ridingHorseMod;
       world.chapterResidents=createChapterResidentVisits({world,battle:boss,getPlayer:()=>actor,onDefeat:event=>{
         townServices?.defeat(event);world.v03?.defeat(event);
         goldLoot.drop(event.kind,event.position,{canLand:(_from,to)=>world.navigation.free(to,.09),heightAt:(x,z)=>world.terrain.heightAt(x,z)});
       }});
       world.scene.onDisposeObservable.addOnce(()=>world.chapterResidents.dispose());
-      const {createRidingHorse}=await import('./v03/riding-horse.js');
       world.riding=createRidingHorse({world,audio,root:$('#app'),storage:v03Save.journey,player:()=>actor,diagnostics:frameDiagnostics,
         battle:()=>boss,canRam:()=>!!(world.v03?.playing&&!world.v03.story?.sceneActive&&boss.playerAlive&&!mapTransition?.busy),
         forwardYaw:()=>config?.forwardYaw??0,tell:text=>{if(world.v03?.playing&&world.v03.story?.flash)world.v03.story.flash(text);else toast(text);},

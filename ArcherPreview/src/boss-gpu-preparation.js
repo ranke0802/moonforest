@@ -35,7 +35,7 @@ export function prepareBossCloneSource(container){
   }
   preparedCloneSources.add(container);
 }
-export function cloneBossMorphManager(source,scene){
+export function cloneBossMorphManager(source,scene,{deferThaw=false}={}){
   const copy=new MorphTargetManager(scene,source.meshName);copy.areUpdatesFrozen=true;
   try{
     copy.useTextureToStoreTargets=source.useTextureToStoreTargets;
@@ -43,7 +43,8 @@ export function cloneBossMorphManager(source,scene){
     copy.numMaxInfluencers=source.numMaxInfluencers;
     for(let i=0;i<source.numTargets;i++)copy.addTarget(source.getTarget(i).clone());
     copy.metadata=source.metadata;
-    copy.areUpdatesFrozen=false;return copy;
+    if(!deferThaw)copy.areUpdatesFrozen=false;
+    return copy;
   }catch(error){copy.dispose();throw error;}
 }
 

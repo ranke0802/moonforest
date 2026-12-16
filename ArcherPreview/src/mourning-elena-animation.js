@@ -91,26 +91,51 @@ function applyChannelList(list,times,weights,hair=false){
 }
 
 /** r9 playback: independent living actions and a real-time, once-only death. */
+const MOURNING_MAP_CLIPS=Object.freeze([['cast','Chimera_Arcane_Cast_3s'],['idle','Chimera_Prayer_Idle_6s'],['hit','Chimera_Hit_Reaction_1p3s']]);
+const MOURNING_VARIANT_CLIPS=Object.freeze([['cast_slam','Chimera_Advance_Slam_3s'],['cast_alternate','Chimera_Alternating_Cast_3s']]);
+export async function createMourningElenaAnimatorAsync(asset,config,actor,preparation){
+  if(!preparation?.incremental)return new MourningElenaAnimator(asset,config,actor);
+  const group=n=>{const g=asset.animationGroups.find(g=>g.name===n);if(!g)throw new Error('마녀 동작 누락: '+n);return g;};
+  let walk,dead,halo;
+  const maps={},variants={};
+  await preparation.step('animator:walk',()=>{for(const g of asset.animationGroups)g.stop();walk=channels(group('Chimera_Organic_Walk_2p4s'));});
+  for(const [name,clip]of MOURNING_MAP_CLIPS){
+    await preparation.step('animator:'+name,()=>{maps[name]=new Map(channels(group(clip)).map(c=>[key(c),c.track]));});
+  }
+  variants.cast=maps.cast;
+  for(const [name,clip]of MOURNING_VARIANT_CLIPS){
+    const found=asset.animationGroups.find(g=>g.name===clip);
+    if(!found&&config.animations?.[name])throw new Error('마녀 동작 누락: '+clip);
+    if(found)await preparation.step('animator:'+name,()=>{variants[name]=new Map(channels(found).map(c=>[key(c),c.track]));});
+    else variants[name]=maps.cast;
+  }
+  await preparation.step('animator:dead',()=>{dead=channels(group('Chimera_Death_Lament_5p2s'));});
+  await preparation.step('animator:halo',()=>{halo=channels(group('Halo_Slow_Orbit_48s'));});
+  return preparation.step('animator:assemble',()=>new MourningElenaAnimator(asset,config,actor,{walk,maps,variants,dead,halo}));
+}
 export class MourningElenaAnimator {
-  constructor(asset,config,actor){
+  constructor(asset,config,actor,prebuilt=null){
     this.asset=asset;this.config=config;this.actor=actor;this.current='idle';this.castTime=0;this.walkTime=0;this.hairTime=0;this.idleTime=0;this.hitTime=0;this.breathClock=0;this.haloTime=0;this.haloSpeed=1;this.gaitBlend=0;this.gaitRate=MOURNING_WALK_RATE;this.accumulator=0;this.sampleInterval=0;this.samples=0;
     this.deathDuration=MOURNING_DEATH_SECONDS;this.durations={idle:6,walk:2.4,cast:3,cast_slam:3,cast_alternate:3,hit:1.3,dead:this.deathDuration};this.gaitSeconds=config.gaitSeconds??2.4;
     for(const group of asset.animationGroups)group.stop();
     const group=n=>{const g=asset.animationGroups.find(g=>g.name===n);if(!g)throw new Error('마녀 동작 누락: '+n);return g;};
-    const walk=channels(group('Chimera_Organic_Walk_2p4s'));
-    const maps=Object.fromEntries([['cast','Chimera_Arcane_Cast_3s'],['idle','Chimera_Prayer_Idle_6s'],['hit','Chimera_Hit_Reaction_1p3s']].map(([name,clip])=>[name,new Map(channels(group(clip)).map(c=>[key(c),c.track]))]));
-    const variants={cast:maps.cast};
-    for(const [name,clip]of [['cast_slam','Chimera_Advance_Slam_3s'],['cast_alternate','Chimera_Alternating_Cast_3s']]){
-      const found=asset.animationGroups.find(g=>g.name===clip);
-      if(!found&&config.animations?.[name])throw new Error('마녀 동작 누락: '+clip);
-      variants[name]=found?new Map(channels(found).map(c=>[key(c),c.track])):maps.cast;
+    const walk=prebuilt?.walk??channels(group('Chimera_Organic_Walk_2p4s'));
+    const maps=prebuilt?.maps??Object.fromEntries(MOURNING_MAP_CLIPS.map(([name,clip])=>[name,new Map(channels(group(clip)).map(c=>[key(c),c.track]))]));
+    let variants=prebuilt?.variants;
+    if(!variants){
+      variants={cast:maps.cast};
+      for(const [name,clip]of MOURNING_VARIANT_CLIPS){
+        const found=asset.animationGroups.find(g=>g.name===clip);
+        if(!found&&config.animations?.[name])throw new Error('마녀 동작 누락: '+clip);
+        variants[name]=found?new Map(channels(found).map(c=>[key(c),c.track])):maps.cast;
+      }
     }
     const combined=walk.map(c=>({...c,isQuat:c.property==='rotationQuaternion',walk:c.track,cast:maps.cast.get(key(c))??c.track,idle:maps.idle.get(key(c))??c.track,hit:maps.hit.get(key(c))??c.track}));
     for(const c of combined){
       c.castVariants=Object.fromEntries(Object.entries(variants).map(([name,tracks])=>[name,tracks.get(key(c))??c.cast]));
       c.castTrack=c.castVariants.cast??c.cast;c.castSlamTrack=c.castVariants.cast_slam??c.cast;c.castAltTrack=c.castVariants.cast_alternate??c.cast;
     }
-    const dead=channels(group('Chimera_Death_Lament_5p2s'));
+    const dead=prebuilt?.dead??channels(group('Chimera_Death_Lament_5p2s'));
     this.deathChannels=dead.map(c=>({...c,isQuat:c.property==='rotationQuaternion',settledAtFull:false,from:c.target[c.property].clone()}));
     applyMourningDeathKneeTracks(this.deathChannels,makeTrack);
     // A short, reversible upper-body delta from the opening of the authored
@@ -131,7 +156,7 @@ export class MourningElenaAnimator {
       inverse:c.hit.keys[0].value.clone().conjugate(),delta:Quaternion.Identity(),weighted:Quaternion.Identity(),
     }));
     this.hitIdentity=Quaternion.Identity();
-    this.halo=channels(group('Halo_Slow_Orbit_48s'));
+    this.halo=prebuilt?.halo??channels(group('Halo_Slow_Orbit_48s'));
     this.poseNodes=orderPoseNodes([...asset.transformNodes,...asset.meshes]);
     const poseSet=new Set(this.poseNodes);this.poseParents=[...new Set(this.poseNodes.map(n=>n.parent).filter(p=>p&&!poseSet.has(p)))];
     this.poseRoots=[this.actor,...this.poseParents];this.poseRootLocals=new Float64Array(this.poseRoots.length*15);this.poseRootScratch=new Float64Array(this.poseRoots.length*15);this.poseRootsReady=false;this.refreshPose();
