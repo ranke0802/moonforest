@@ -1210,7 +1210,7 @@ async function loadCharacter() {
       if(!leanPlayerShadows||castsPlayerShadow(mesh))world.shadows.addShadowCaster(mesh, false);
     }
     world.lighting.registerMeshes(container.meshes);
-    applyPlayerDetail(container,world.camera);
+    applyPlayerDetail(container,world.camera,{v03Sharpen:!!world.gameplayV03});
     applyCharacterSurfaceStyle(container,'player');
     if (isWarrior()) attachCharacterOutlines(container, 'warrior');
     if (config.expectedMaxBoneInfluences && maxInfluences < config.expectedMaxBoneInfluences) throw new Error('모델의 스키닝 가중치가 설정과 일치하지 않습니다. 내보낸 파일을 확인해야 합니다.');

@@ -58,12 +58,18 @@ test('equipment silhouettes follow mounted transforms without copying buffers or
   assert.equal(shells.length, 2); assert.equal(scene.geometries.length, geometries);
   assert.deepEqual(attachCharacterOutlines(asset, 'warrior'), [], 'repeated setup must not stack outlines');
   const swordShell = shells.find(s => s.parent.name === 'Golden_Oathblade');
+  const shieldShell = shells.find(s => s.parent.name === 'Bunnyguard_Shield');
   assert.equal(swordShell?.metadata?.weaponOutline, true, 'equipped sword uses screen-pixel weapon outline');
-  assert.ok((swordShell?.metadata?.outlinePixels ?? 0) >= 0.4 && (swordShell?.metadata?.outlinePixels ?? 9) <= 0.65, 'equipped sword keeps fine, non-bulky pixel ink thickness');
+  assert.equal(shieldShell?.metadata?.weaponOutline, true, 'equipped shield uses screen-pixel weapon outline');
+  assert.ok((swordShell?.metadata?.outlinePixels ?? 0) > 0 && (swordShell?.metadata?.outlinePixels ?? 9) <= 0.12, 'equipped sword base pixel ink matches hero baked hairline');
   const swordBound = {};
   swordShell.material.getEffect = () => ({ isReady:()=>true, setTexture(){}, setFloat:(k,v)=>{ swordBound[k]=v; }, setFloat2(){}, setColor3(){} });
   swordShell.material.onBindObservable.notifyObservers(swordShell);
-  assert.ok(swordBound.outlinePixels >= 0.45 && swordBound.outlinePixels <= 0.85 && swordBound.outlineWidth === 0, 'sword binds fine screen-pixel outline distinct from heavy loot drop outlines');
+  assert.ok(swordBound.outlinePixels >= 0.15 && swordBound.outlinePixels <= 0.25 && swordBound.outlineWidth === 0, 'sword binds protagonist-matched fine screen-pixel outline');
+  const shieldBound = {};
+  shieldShell.material.getEffect = () => ({ isReady:()=>true, setTexture(){}, setFloat:(k,v)=>{ shieldBound[k]=v; }, setFloat2(){}, setColor3(){} });
+  shieldShell.material.onBindObservable.notifyObservers(shieldShell);
+  assert.equal(shieldBound.outlinePixels, swordBound.outlinePixels, 'shield outline matches sword and protagonist body outline thickness');
   for (const shell of shells) {
     const source = shell.parent;
     assert.equal(shell.geometry, source.geometry);

@@ -182,6 +182,7 @@ export function createWorld(engine, {village=false,forest=false,cave=false,plain
     setMotesVisible(visible){if(motesVisible===visible)return;motesVisible=visible;for(const mote of motes)mote.mesh.setEnabled(visible);},
     tick(time){if(!this.cave){const camAlpha=Number.isFinite(camera?.alpha)?camera.alpha:0;const skyYawOffset=this.gameplayV03?camAlpha*SKY_YAW_DAMP:0;const mountainYawOffset=FAR_BACKDROP_YAW_DAMP&&this.gameplayV03?camAlpha*FAR_BACKDROP_YAW_DAMP:0;sky.tick(time,skyYawOffset);if(mountains?.metadata?.paintedPanorama&&mountains.material?.setFloat)mountains.material.setFloat('uYawOffset',mountainYawOffset);if(motesVisible)for(const mote of motes)mote.mesh.position.y=mote.y+Math.sin(time*.3+mote.phase)*.12;}this.caveAtmosphere?.tick(time);this.plainsDecor?.tick(time);}};
   world.gameplayV03=gameplayV03;
+  scene.metadata={...scene.metadata,gameplayV03:!!gameplayV03};
   installSettlementLayout(world);
   world.navigation=mapNavigation(world);
   const characterName=plains?'warrior-plains':cave?'warrior-v5':forest?'warrior-v4':village?'warrior-v3':'archer';

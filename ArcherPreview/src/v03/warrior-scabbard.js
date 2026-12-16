@@ -13,6 +13,7 @@
 import { SceneLoader } from '@babylonjs/core/Loading/sceneLoader.js';
 import { loadTrackedContainer } from '../map-container.js';
 import { applyCharacterSurfaceStyle } from '../character-style.js';
+import { applyPlayerDetail } from '../player-detail.js';
 import { compactRetainedTextureBuffer, releaseRetainedUrlTextureBuffer } from '../texture-memory.js';
 import { createScabbardStance, DEFAULT_SCABBARD_CONFIG, STANCE_TIMING } from './scabbard-stance.js';
 
@@ -89,6 +90,7 @@ export function createWarriorScabbard({
         if (!releaseRetainedUrlTextureBuffer(tex)) compactRetainedTextureBuffer(tex);
       }
       try { lighting?.registerMeshes?.(container.meshes ?? []); } catch { /* optional */ }
+      try { if (scene?.activeCamera) applyPlayerDetail(container, scene.activeCamera, { v03Sharpen: true }); } catch { /* optional */ }
       try { applyCharacterSurfaceStyle(container, 'player'); } catch { /* optional */ }
       stance.attachScabbardMeshes(roots);
       scabbardLoaded = true;

@@ -15,32 +15,32 @@ export const THERMAL_MODES = Object.freeze(['auto', 'cool', 'max']);
 
 export const THERMAL_PROFILES = Object.freeze({
   // Stage 0 (auto cool): crisp 60 FPS active play, 30 FPS rest during dialogue/menus/idle,
-  // 1.45 DPR cap trims wasted HiDPI overdraw (~47% less GPU fill vs 2.0 DPR on S23) while
-  // keeping 100% lush Saturday meadow grass (2 Early-Z opaque draw calls are NOT the heat bottleneck).
+  // 1.52 DPR cap keeps hero & boss edges crisp (~46% fewer pixels than 2.0 DPR on S23) while
+  // tightening distant small-prop culling (44m) to stay cool with 100% lush meadow grass.
   auto0: Object.freeze({
     stage: 0, label: 'cool', activeFpsCap: 60, idleFpsCap: 30, idleRest: true,
-    renderScaleMul: 1.0, maxTouchPixelRatio: 1.45,
-    meadowScale: 1.0, detailCullCap: 48, shadowRefresh: null, actorShadowRange: null, skipPollen: false,
+    renderScaleMul: 1.0, maxTouchPixelRatio: 1.52,
+    meadowScale: 1.0, detailCullCap: 44, shadowRefresh: null, actorShadowRange: null, skipPollen: false,
   }),
-  // Stage 1 (auto warm): proactive GPU wattage trim BEFORE chassis heats up; keeps full 60 FPS
-  // and keeps >=90% lush grass across all patches!
+  // Stage 1 (auto warm): proactive GPU wattage trim BEFORE chassis heats up; keeps full 60 FPS,
+  // protects character sharpness (1.40 DPR floor) by offsetting with tighter background prop & shadow range.
   auto1: Object.freeze({
     stage: 1, label: 'warm', activeFpsCap: 60, idleFpsCap: 30, idleRest: true,
-    renderScaleMul: 0.88, maxTouchPixelRatio: 1.32,
-    meadowScale: 0.90, detailCullCap: 36, shadowRefresh: 2, actorShadowRange: 20, skipPollen: true,
+    renderScaleMul: 0.94, maxTouchPixelRatio: 1.40,
+    meadowScale: 0.90, detailCullCap: 32, shadowRefresh: 2, actorShadowRange: 18, skipPollen: true,
   }),
-  // Stage 2 (auto hot): breaks sustained thermal throttling with clean 2:1 VSync 30 FPS + -65% pixels
-  // while retaining >=82% meadow density so the plains never look barren.
+  // Stage 2 (auto hot): breaks sustained thermal throttling with clean 2:1 VSync 30 FPS while
+  // defending a 1.30 DPR floor (preventing sub-450p blurry character soup) via tighter 24m prop / 12m shadow trim.
   auto2: Object.freeze({
     stage: 2, label: 'hot', activeFpsCap: 30, idleFpsCap: 24, idleRest: true,
-    renderScaleMul: 0.80, maxTouchPixelRatio: 1.18,
-    meadowScale: 0.82, detailCullCap: 28, shadowRefresh: 2, actorShadowRange: 14, skipPollen: true,
+    renderScaleMul: 0.90, maxTouchPixelRatio: 1.30,
+    meadowScale: 0.82, detailCullCap: 24, shadowRefresh: 2, actorShadowRange: 12, skipPollen: true,
   }),
-  // Explicit low-heat marathon mode: cuts SoC wattage by >55% from second 0 while keeping rich grass.
+  // Explicit low-heat marathon mode: cuts SoC wattage via locked 30 FPS while keeping crisp character readability.
   cool: Object.freeze({
     stage: 2, label: 'cool-lock', activeFpsCap: 30, idleFpsCap: 24, idleRest: true,
-    renderScaleMul: 0.80, maxTouchPixelRatio: 1.24,
-    meadowScale: 0.85, detailCullCap: 34, shadowRefresh: 2, actorShadowRange: 16, skipPollen: true,
+    renderScaleMul: 0.88, maxTouchPixelRatio: 1.32,
+    meadowScale: 0.85, detailCullCap: 28, shadowRefresh: 2, actorShadowRange: 14, skipPollen: true,
   }),
   // Uncapped max-performance mode (desktop default / user opt-out on mobile).
   max: Object.freeze({

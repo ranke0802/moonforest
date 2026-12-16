@@ -1,4 +1,4 @@
-import {Color3,Matrix,ShaderMaterial,VertexBuffer} from '@babylonjs/core';
+import {Color3,Matrix,ShaderMaterial,Texture,VertexBuffer} from '@babylonjs/core';
 import {BindBonesParameters,BindFogParameters} from '@babylonjs/core/Materials/materialHelper.functions.js';
 import {canInlineHitFlash} from './hit-feedback.js';
 import {characterStyleFor} from './character-style.js';
@@ -52,20 +52,53 @@ varying vec3 paintNormal;varying vec2 paintUV;varying vec3 paintPosition;
 varying vec4 paintColor;
 #endif
 uniform sampler2D paintSampler;uniform vec3 paintBase;
-uniform float paintHasMap,paintHardwareSRGB,paintExposure,paintOpacity,paintHitFlash;
+uniform float paintHasMap,paintHardwareSRGB,paintExposure,paintOpacity,paintHitFlash,paintCrisp;
 #include<fogFragmentDeclaration>
 ${CAVE_FOG_GLSL}
 vec3 paintToLinear(vec3 x){return mix(x/12.92,pow((x+.055)/1.055,vec3(2.4)),step(vec3(.04045),x));}
 vec3 paintToSRGB(vec3 x){return mix(x*12.92,1.055*pow(max(x,vec3(0.)),vec3(1./2.4))-.055,step(vec3(.0031308),x));}
+vec3 paintCas(sampler2D s,vec2 uv,vec3 c,float bias,float amount){
+ #if __VERSION__ >= 300 || defined(GL_OES_standard_derivatives)
+ if(amount<=.001)return c;
+ vec2 dx=clamp(dFdx(uv),vec2(-.0075),vec2(.0075))*.75;
+ vec2 dy=clamp(dFdy(uv),vec2(-.0075),vec2(.0075))*.75;
+ float step2=dot(dx,dx)+dot(dy,dy);
+ if(step2<1e-11)return c;
+ float seamGuard=1.-smoothstep(.00025,.0012,step2);
+ if(seamGuard<=.001)return c;
+ vec3 n=texture2D(s,uv-dy,bias).rgb;
+ vec3 u=texture2D(s,uv+dy,bias).rgb;
+ vec3 l=texture2D(s,uv-dx,bias).rgb;
+ vec3 r=texture2D(s,uv+dx,bias).rgb;
+ vec3 mn=min(c,min(min(n,u),min(l,r)));
+ vec3 mx=max(c,max(max(n,u),max(l,r)));
+ vec3 amp=sqrt(clamp(min(mn,1.-mx)/max(mx,vec3(.0001)),0.,1.));
+ vec3 w=-amp*(amount*seamGuard);
+ vec3 outRgb=(c+(n+u+l+r)*w)/max(vec3(.0001),1.+4.*w);
+ return clamp(outRgb,mn*.92,min(vec3(1.),mx*1.08));
+ #else
+ return c;
+ #endif
+}
 void main(){
- vec4 texel=vec4(1.);if(paintHasMap>.5)texel=texture2D(paintSampler,paintUV);
+ vec4 texel=vec4(1.);
+ float mipBias=-.65*paintCrisp;
+ if(paintHasMap>.5){
+  texel=texture2D(paintSampler,paintUV,mipBias);
+  if(paintCrisp>.01)texel.rgb=paintCas(paintSampler,paintUV,texel.rgb,mipBias,.175*paintCrisp);
+ }
  vec3 base=paintHasMap>.5&&paintHardwareSRGB<.5?paintToLinear(texel.rgb):texel.rgb;
  base*=paintBase;float alpha=texel.a*paintOpacity;
  #ifdef VERTEXCOLOR
  base*=paintColor.rgb;alpha*=paintColor.a;
  #endif
  // Approved unbanded painted albedo: exposure in linear colour, then exact sRGB.
- vec4 color=vec4(paintToSRGB(clamp(base*paintExposure,0.,1.)),alpha);
+ // On 0.3 (paintCrisp=1), add soft highlight shoulder + gentle form shading so white hair/gown keep fine creases.
+ vec3 rawLit=clamp(base*paintExposure,0.,1.);
+ vec3 softLit=max(base*paintExposure,vec3(0.))*(.93+.10*clamp(normalize(paintNormal).y*.65+.35,0.,1.));
+ vec3 over=max(softLit-vec3(.62),vec3(0.));
+ vec3 toned=clamp(min(softLit,vec3(.62))+.38*(over/(over+vec3(.38))),0.,1.);
+ vec4 color=vec4(paintToSRGB(mix(rawLit,toned,paintCrisp)),alpha);
  #include<fogFragment>
  color.rgb=mix(color.rgb,vec3(1.),paintHitFlash);
  color.rgb=caveFogShadeSurface(color.rgb,paintPosition,0.);
@@ -79,10 +112,15 @@ function paintMaterial(source,scene){
   let cache=paints.get(scene);if(!cache){cache=new Map();paints.set(scene,cache);scene.onDisposeObservable.addOnce(()=>paints.delete(scene));}
   if(cache.has(source))return cache.get(source);
   const texture=source.albedoTexture??source.diffuseTexture??null;
-  const material=new ShaderMaterial('mourning-reference-'+source.name,scene,{vertexSource,fragmentSource},{attributes:texture?['position','normal','uv']:['position','normal'],defines:texture?['#define NORMAL','#define HASPAINTMAP']:['#define NORMAL'],uniforms:['world','view','viewProjection','paintMatrix','paintBase','paintHasMap','paintHardwareSRGB','paintExposure','paintOpacity','paintHitFlash','vFogInfos','vFogColor','caveFogRect','caveFogActive','caveFogOrigin'],samplers:['paintSampler','caveFogMap']});
+  if(texture){
+    texture.updateSamplingMode?.(Texture.TRILINEAR_SAMPLINGMODE);
+    texture.anisotropicFilteringLevel=Math.min(8,scene.getEngine?.()?.getCaps?.()?.maxAnisotropy??8);
+  }
+  const material=new ShaderMaterial('mourning-reference-'+source.name,scene,{vertexSource,fragmentSource},{attributes:texture?['position','normal','uv']:['position','normal'],defines:texture?['#define NORMAL','#define HASPAINTMAP']:['#define NORMAL'],uniforms:['world','view','viewProjection','paintMatrix','paintBase','paintHasMap','paintHardwareSRGB','paintExposure','paintOpacity','paintHitFlash','paintCrisp','vFogInfos','vFogColor','caveFogRect','caveFogActive','caveFogOrigin'],samplers:['paintSampler','caveFogMap']});
   material.backFaceCulling=false;material.disableDepthWrite=false;material.alpha=source.alpha??1;
   material.setColor3('paintBase',(source.albedoColor??source.diffuseColor??Color3.White()).clone());
-  material.setFloat('paintHasMap',texture?1:0);material.setFloat('paintOpacity',material.alpha);material.setFloat('paintExposure',MOURNING_REFERENCE_LOOK.brightness);material.setFloat('paintHitFlash',0);
+  const isV03=()=>scene.metadata?.gameplayV03===true||scene.metadata?.caveFogRuntime?.world?.edition==='moonforest-0.3';
+  material.setFloat('paintHasMap',texture?1:0);material.setFloat('paintOpacity',material.alpha);material.setFloat('paintExposure',MOURNING_REFERENCE_LOOK.brightness);material.setFloat('paintHitFlash',0);material.setFloat('paintCrisp',isV03()?1:0);
   material.setMatrix('paintMatrix',texture?.getTextureMatrix?.()??Matrix.Identity());material.setTexture('paintSampler',texture??caveFogFallback(scene));
   material.metadata={moonforestMonsterToon:true,mourningReferenceLook:true,pbr:false,originalTexture:texture?.name??null};
   configureCharacterExteriorStencil(material);bindCaveFogMaterial(scene,material);
@@ -92,6 +130,7 @@ function paintMaterial(source,scene){
     effect.setFloat('paintExposure',characterStyleFor(mesh).brightness);
     effect.setFloat('paintOpacity',material.alpha*mesh.visibility);
     effect.setFloat('paintHitFlash',canInlineHitFlash(mesh)?mesh.overlayAlpha??0:0);
+    effect.setFloat('paintCrisp',isV03()?1:0);
     effect.setFloat('paintHardwareSRGB',texture?.getInternalTexture?.()?._useSRGBBuffer?1:0);
     if(texture){effect.setTexture('paintSampler',texture);effect.setMatrix('paintMatrix',texture.getTextureMatrix());}
   });

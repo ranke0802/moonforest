@@ -209,7 +209,7 @@ export class BossEncounter {
   }
   preparePaint(){
     if(this.kind==='elena'&&this.phase===2){applyMourningElenaLook(this.asset,this.actor,this.config);return;}
-    applyMonsterToon(this.asset);if(this.kind==='elena')applyElenaStyle(this.asset);
+    applyMonsterToon(this.asset);if(this.kind==='elena')applyElenaStyle(this.asset,{v03Sharpen:!!this.world?.gameplayV03});
   }
   prepareAnimator(){const animator=this.createAnimator();if(this.kind==='elena'&&this.phase===2)installMourningHairGuides(animator);return animator;}
   async summon(player,{position,rotationY,preparation,reuseAnimator=false,activate=true}={}){

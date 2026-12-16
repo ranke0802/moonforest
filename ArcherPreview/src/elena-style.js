@@ -1,16 +1,28 @@
-import {MaterialPluginBase,MeshBuilder,ShaderMaterial} from '@babylonjs/core';
+import {MaterialPluginBase,MeshBuilder,ShaderMaterial,Texture} from '@babylonjs/core';
 import {canInlineHitFlash} from './hit-feedback.js';
 import {characterStyleFor,interiorLinesEnabled} from './character-style.js';
+import {CHARACTER_CAS_GLSL} from './player-detail.js';
 export const ELENA_STYLE=Object.freeze({outlinePixels:.3,internalLineStrength:.26,brightness:1.4,contactGround:true,pbr:false});
 export class ElenaPaint extends MaterialPluginBase{
-  constructor(material){super(material,'ElenaPaint',330,{MOONFOREST_ELENA_PAINT:true},true,false);this.doNotSerialize=true;this.registerForExtraEvents=true;this._enable(true);}
+  get _useCas(){return false;}
+  constructor(material,defines={MOONFOREST_ELENA_PAINT:true}){
+    super(material,'ElenaPaint',330,defines,true,false);
+    this.doNotSerialize=true;this.registerForExtraEvents=true;this._enable(true);
+  }
   getClassName(){return 'MoonforestElenaPaint';}
   getUniforms(){return {ubo:[{name:'elenaHitFlash',size:1,type:'float'},{name:'elenaPaintStyle',size:2,type:'vec2'}],fragment:'uniform float elenaHitFlash;\nuniform vec2 elenaPaintStyle;'};}
   hardBindForSubMesh(buffer,_scene,_engine,subMesh){
     const mesh=subMesh.getRenderingMesh();buffer.updateFloat('elenaHitFlash',canInlineHitFlash(mesh)?mesh.overlayAlpha??0:0);
     const style=characterStyleFor(mesh);buffer.updateFloat2('elenaPaintStyle',style.brightness,interiorLinesEnabled()&&style.internal?style.internalStrength:0);
   }
-  getCustomCode(type){if(type!=='fragment')return null;return {CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION:`
+  getCustomCode(type){
+    if(type!=='fragment')return null;
+    return {
+      ...(this._useCas?{
+        CUSTOM_FRAGMENT_DEFINITIONS:CHARACTER_CAS_GLSL,
+        '!vec4 albedoTexture=TEXRD\\(albedoSampler,([^)]*)\\);':'vec4 albedoTexture=texture2D(albedoSampler,$1,-0.6);albedoTexture.rgb=mfCharacterCas(albedoSampler,$1,albedoTexture.rgb,-0.6,0.155);',
+      }:{}),
+      CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION:`
     // Approved unbanded painted albedo (no cel quantization or metallic/roughness reflection).
     float elenaPaintFactor = elenaPaintStyle.x;
     if (elenaPaintStyle.y > 0.0) {
@@ -19,16 +31,30 @@ export class ElenaPaint extends MaterialPluginBase{
       elenaPaintFactor *= 1.0 - elenaPaintStyle.y*max(elenaCrease,elenaPaintEdge);
     }
     finalDiffuse *= elenaPaintFactor;
-  `,CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR:`
+  `,
+      CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR:`
     // The legacy white overlay blends after fog and image processing. Opaque
     // Elena meshes produce the same final RGB in their existing body pass.
     if (elenaHitFlash > 0.0) finalColor.rgb = mix(finalColor.rgb, vec3(1.0), elenaHitFlash);
-  `};}
+  `,
+    };
+  }
 }
-export function applyElenaStyle(asset){
+export class ElenaPaintCas extends ElenaPaint{
+  get _useCas(){return true;}
+  constructor(material){super(material,{MOONFOREST_ELENA_PAINT:true,MOONFOREST_ELENA_CAS:true});}
+}
+export function applyElenaStyle(asset,{v03Sharpen=false}={}){
   for(const material of new Set(asset.meshes.map(m=>m.material))){
     if(material?.getClassName()!=='PBRMaterial'||material.metadata?.elenaStyle)continue;
-    new ElenaPaint(material);material.metadata={...material.metadata,elenaStyle:ELENA_STYLE};
+    const maxAniso=material.getScene?.()?.getEngine?.()?.getCaps?.()?.maxAnisotropy??8;
+    for(const tex of [material.albedoTexture,material.emissiveTexture]){
+      if(!tex)continue;
+      tex.updateSamplingMode?.(Texture.TRILINEAR_SAMPLINGMODE);
+      tex.anisotropicFilteringLevel=Math.min(8,maxAniso);
+    }
+    if(v03Sharpen)new ElenaPaintCas(material);else new ElenaPaint(material);
+    material.metadata={...material.metadata,elenaStyle:ELENA_STYLE,elenaStyleCas:!!v03Sharpen};
   }
   for(const mesh of asset.meshes)if(mesh.getTotalVertices()&&mesh.material?.metadata?.elenaStyle)mesh.metadata={...mesh.metadata,elenaInlineFlash:true,characterStyleGroup:'boss'};
 }
