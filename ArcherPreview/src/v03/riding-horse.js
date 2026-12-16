@@ -110,12 +110,12 @@ for(const [strand,spread] of [['L',.12],['C',0],['R',-.12]]){
 }
 
 export function createRidingHorse({ world, root, storage, player, ridingAllowed, riderAlive=()=>true, tell, guide=tell, forwardYaw, diagnostics, audio, makeHorse = createWagonHorse, pose = createBonePose,
-  battle=()=>null, canRam=()=>true, random=Math.random, makeChargeFx=createRidingChargeFx, now:clock=clockSeconds,
+  battle=()=>null, canRam=()=>true, random=Math.random, makeChargeFx=createRidingChargeFx, now:clock=clockSeconds, scabbard=()=>world?.warriorScabbard??null,
   enabled = new URLSearchParams(globalThis.location?.search).get('riding') !== '0' }) {
   // A URL-only comparison: no horse load, listeners or reads/writes to the player's save.
   if(!enabled){
     const noop=()=>{};
-    return {owned:false,root:null,offer:()=>false,reload:noop,leave:noop,beginTravel:noop,finishTravel:noop,updateAvailability:noop,afterMove:noop,active:false,
+    return {owned:false,root:null,offer:()=>false,reload:noop,leave:noop,beginTravel:noop,finishTravel:noop,updateAvailability:noop,afterMove:noop,active:false,phase:'on-foot',
       inspect:()=>({state:'disabled',mounts:0,gait:null}),dispose:noop};
   }
   const doc = root.ownerDocument;
@@ -154,7 +154,7 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
   let seatedBones=[],updateReins=null;
   let checkedMap=null, nextOfferCheck=0, mounts=0;
   let travellingTo=null, parked=false;
-  let phase='on-foot', travel=null, standing=null, transfer=null, transferTime=0;
+  let phase='on-foot', travel=null, standing=null, transfer=null, transferTime=0, preMountSheathing=false, callSoundPlayed=false;
   let whistleRig=null, whistleTime=0, route=null, departRoute=null, savedPrograms=false, turning=null;
   const transferring=()=>phase==='mounting'||phase==='dismounting';
   const locksRider=()=>phase==='approaching'||transferring();
@@ -221,7 +221,7 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
     if(poseObserver)world.scene.onBeforeRenderObservable.remove(poseObserver);
     poseObserver=null;
     transfer?.reset();
-    phase='on-foot';transfer=null;transferTime=0;whistleRig=null;travel=null;route=null;departRoute=null;standing=null;savedPrograms=false;turning=null;
+    phase='on-foot';transfer=null;transferTime=0;preMountSheathing=false;callSoundPlayed=false;scabbard()?.clearPreMount?.();whistleRig=null;travel=null;route=null;departRoute=null;standing=null;savedPrograms=false;turning=null;
     if (lift && !lift.isDisposed()) {lift.position.set(0,0,0);lift.rotation.z=0;}
     for (const mesh of hiddenArms) if (!mesh.isDisposed()) mesh.setEnabled(true);
     hiddenArms = []; seatedBones=[]; rig = lift = rider = riderContact = null;updateReins=null;
@@ -338,7 +338,10 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
         if(!call){leave();guide(labels.space);return;}
         route=call.route;turning=call.turn?{actor,from:actor.rotation.y,by:call.turn}:null;
         standing={x:actor.position.x,y:actor.position.y??world.terrain.heightAt(actor.position.x,actor.position.z),z:actor.position.z};
-        sounds?.call();
+        const scab=scabbard();
+        preMountSheathing=!!(scab&&!scab.swordInScabbard&&scab.beginPreMountSheathe?.());
+        callSoundPlayed=!preMountSheathing;
+        if(!preMountSheathing)sounds?.call();
         whistleTime=0;
         if(actor.getDescendants)whistleRig=pose(actor,WHISTLE_ARM,{reuseHierarchy:true});
         hideEquipment(actor);
@@ -408,8 +411,14 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
     finally{if(timer!==undefined)clearTimeout(timer);}
   }
   function hideEquipment(actor){
+    // When 0.3 warrior scabbard is active, keep Golden_Oathblade visible so the player watches it
+    // sheathe into the left-hip scabbard before mounting and ride with it sheathed on the hip.
+    const keepSheathedSword=!!scabbard();
+    const pattern=keepSheathedSword
+      ?/^(Bunnyguard_Shield|Shield_(Forearm_Strap|MountPad|Rivet|Rear_Leather_Pad))/
+      :/^(Golden_Oathblade|Bunnyguard_Shield|Shield_(Forearm_Strap|MountPad|Rivet|Rear_Leather_Pad))/;
     for(const mesh of actor.getChildMeshes(false)){
-      if(/^(Golden_Oathblade|Bunnyguard_Shield|Shield_(Forearm_Strap|MountPad|Rivet|Rear_Leather_Pad))/.test(mesh.name)&&mesh.isEnabled(false)){
+      if(pattern.test(mesh.name)&&mesh.isEnabled(false)){
         mesh.setEnabled(false);hiddenArms.push(mesh);
       }
     }
@@ -444,7 +453,14 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
     const state=result.state??'idle';
     if(state!=='idle'&&state!=='walk'&&state!=='run'){leave();return;}
     if(phase==='loading'||phase==='approaching'){
-      whistleTime+=delta;
+      if(preMountSheathing){
+        const scab=scabbard();
+        if(!scab||!scab.isPreMountSheathing?.()){
+          preMountSheathing=false;
+          if(!callSoundPlayed){callSoundPlayed=true;sounds?.call();}
+        }
+      }
+      if(!preMountSheathing)whistleTime+=delta;
       if(turning){
         const k=Math.min(1,whistleTime/.28);
         if(!turning.actor.isDisposed?.())turning.actor.rotation.y=turning.from+turning.by*k*k*(3-2*k);
@@ -457,7 +473,7 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
       if(phase==='approaching'){
         const arrived=travel.update(delta);
         sounds?.run(travel.speed,.15+.85*travel.progress);
-        if(!arrived)return;
+        if(!arrived||preMountSheathing)return;
         sounds?.arrive();
         phase='mounting';transferTime=0;travel=null;clip='Horse_Idle';horse.speed(1);display();
       }
@@ -614,7 +630,7 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
       return;
     }
     if(saddle)placeSaddle();
-    if(whistleRig&&whistleTime<.85)
+    if(!preMountSheathing&&whistleRig&&whistleTime<.85)
       whistleRig.apply(Math.max(0,Math.min(1,whistleTime/.12,(.85-whistleTime)/.18)));
   }
   function drawMountedPose() {
@@ -637,6 +653,7 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
     get blocksFirstPerson(){return phase!=='on-foot'&&phase!=='departing'&&phase!=='falling'&&phase!=='downed'&&phase!=='rising';},
     // In the saddle now: a hit throws the rider (boss-encounter.js hitPlayer knocks them down).
     get mounted(){return phase==='mounted'&&active&&!travellingTo;},
+    get phase(){return preMountSheathing?'sheathing':(travellingTo?'travelling':phase);},
     get chargeWait(){return Math.max(0,chargeUntil-clock());},
     inspect:()=>({state:travellingTo?'travelling':phase,mounts,gait:clip||null,...(gallopRemaining>0?{galloping:true}:{}),...(runHeld?{running:true}:{}),...(rams?{rams}:{})}),
     dispose(){disposed=true;if(spriteRestoreObserver)spriteEngine?.onContextRestoredObservable?.remove(spriteRestoreObserver);spriteFallbackStyle?.remove();spriteFallbackStyle=null;for(const u of spriteBlobs.values())URL.revokeObjectURL(u);spriteBlobs.clear();leave(false);sounds?.dispose();doc.removeEventListener('keydown',hotkey);controls.dispose();}

@@ -1,0 +1,321 @@
+// MoonForest 0.3 Warrior Scabbard & Combat/Non-Combat Stance Controller.
+//
+// Manages:
+//   - Left-hip stationary scabbard mesh (warrior-scabbard.glb, 730 tris) attached to mixamorig:Hips
+//   - Combat vs Non-Combat sword draw/sheathe transitions:
+//       * In combat (engaged enemies or title attract battle): smooth coaxial draw -> drawn idle & combat run
+//       * Combat actions (attack/guard/judgment/plunge/chain): 0-delay instant draw so combat timing is untouched
+//       * Post-combat (after calm delay): smooth coaxial sheathe -> relaxed idle & athletic non-combat run
+//       * NPC dialogue / town services: immediate smooth sheathe
+//       * Pre-mount horse ride: brisk coaxial sheathe BEFORE whistling & climbing onto the horse, keeping sword
+//         cleanly seated inside the left-hip scabbard while riding (reins & saddle pose stay untouched)
+//   - 0.2 stays 100% untouched (instantiated only when world.gameplayV03 && isV2()).
+import { SceneLoader } from '@babylonjs/core/Loading/sceneLoader.js';
+import { loadTrackedContainer } from '../map-container.js';
+import { applyCharacterSurfaceStyle } from '../character-style.js';
+import { compactRetainedTextureBuffer, releaseRetainedUrlTextureBuffer } from '../texture-memory.js';
+import { createScabbardStance, DEFAULT_SCABBARD_CONFIG, STANCE_TIMING } from './scabbard-stance.js';
+
+const SCABBARD_GLB_URL = new URL('./models/props/warrior-scabbard.glb', import.meta.url);
+const NON_SCABBARD_TROPHIES = new Set(['trophy:goblin-archer-bow', 'trophy:goblin-shaman-staff', 'trophy:hobgoblin-club']);
+
+export const WARRIOR_SCABBARD_POLICY = Object.freeze({
+  postCombatSheatheDelay: 2.6,
+  preMountSheatheSeconds: 0.72,
+  preMountSafetyTimeout: 1.05,
+});
+
+const COMBAT_ACTIVE_STATES = new Set([
+  'slash', 'attack', 'judgment', 'shieldPush', 'guard', 'plunge', 'chainThrow', 'flourish',
+]);
+
+export function createWarriorScabbard({
+  scene,
+  actor,
+  nodes = null,
+  sword = null,
+  shield = null,
+  lighting = null,
+  shadows = null,
+  loadModel = null,
+  initialMode = 'noncombat',
+} = {}) {
+  const stance = createScabbardStance({
+    scene,
+    actor,
+    nodes,
+    sword,
+    shield,
+    scabbardConfig: DEFAULT_SCABBARD_CONFIG,
+  });
+  // Keep shield naturally lowered on left arm in non-combat so it never clips her cape.
+  stance.setShieldNonCombat('arm-low');
+  stance.setMode(initialMode === 'combat' ? 'combat' : 'noncombat', { instant: true });
+
+  let disposed = false;
+  let scabbardContainer = null;
+  let scabbardLoaded = false;
+  let calmTimer = initialMode === 'combat' ? WARRIOR_SCABBARD_POLICY.postCombatSheatheDelay : 0;
+  let preMountActive = false;
+  let preMountElapsed = 0;
+  let lastDesiredReason = initialMode === 'combat' ? 'combat' : 'peaceful';
+  const loadGlb = loadModel ?? ((url, targetScene) =>
+    loadTrackedContainer(targetScene, () => SceneLoader.LoadAssetContainerAsync(url.href ?? String(url), '', targetScene, undefined, '.glb')));
+
+  // Load the 730-triangle stationary scabbard GLB asynchronously (safe no-op on NullEngine/test mocks).
+  const hasRealWebGL = !!(scene && !scene.isDisposed && scene.getEngine?.()?._gl);
+  const ready = (loadModel || hasRealWebGL)
+    ? Promise.resolve().then(() => loadGlb(SCABBARD_GLB_URL, scene)).then(container => {
+      if (disposed || !container || scene?.isDisposed) {
+        container?.dispose?.();
+        return false;
+      }
+      scabbardContainer = container;
+      const roots = [];
+      for (const node of [...(container.transformNodes ?? []), ...(container.meshes ?? [])]) {
+        if (!node.parent) roots.push(node);
+      }
+      for (const mesh of container.meshes ?? []) {
+        if (!mesh.getTotalVertices?.()) continue;
+        mesh.isPickable = false;
+        mesh.checkCollisions = false;
+        mesh.receiveShadows = false;
+        mesh.alwaysSelectAsActiveMesh = true;
+        if (shadows && typeof shadows.addShadowCaster === 'function') {
+          try { shadows.addShadowCaster(mesh, false); } catch { /* optional */ }
+        }
+      }
+      for (const tex of container.textures ?? []) {
+        if (!releaseRetainedUrlTextureBuffer(tex)) compactRetainedTextureBuffer(tex);
+      }
+      try { lighting?.registerMeshes?.(container.meshes ?? []); } catch { /* optional */ }
+      try { applyCharacterSurfaceStyle(container, 'player'); } catch { /* optional */ }
+      stance.attachScabbardMeshes(roots);
+      scabbardLoaded = true;
+      return true;
+    }).catch(error => {
+      if (!disposed) console.warn('[MoonForest 0.3] warrior scabbard unavailable', error);
+      return false;
+    })
+    : Promise.resolve(false);
+
+  function beginPreMountSheathe() {
+    if (disposed) return false;
+    preMountActive = true;
+    preMountElapsed = 0;
+    calmTimer = 0;
+    lastDesiredReason = 'pre-mount';
+    if (stance.swordInScabbard && !stance.transitioning) return false;
+    stance.setMode('noncombat', { duration: WARRIOR_SCABBARD_POLICY.preMountSheatheSeconds });
+    return true;
+  }
+
+  function clearPreMount() {
+    preMountActive = false;
+    preMountElapsed = 0;
+  }
+
+  function isPreMountSheathing() {
+    if (!preMountActive) return false;
+    if (stance.swordInScabbard && !stance.transitioning) {
+      preMountActive = false;
+      return false;
+    }
+    if (preMountElapsed >= WARRIOR_SCABBARD_POLICY.preMountSafetyTimeout) {
+      stance.setMode('noncombat', { instant: true });
+      preMountActive = false;
+      return false;
+    }
+    return true;
+  }
+
+  function restore() {
+    stance.restore();
+  }
+
+  function resetPeaceful({ combat = false } = {}) {
+    clearPreMount();
+    stance.restore();
+    if (combat) {
+      calmTimer = WARRIOR_SCABBARD_POLICY.postCombatSheatheDelay;
+      lastDesiredReason = 'combat';
+      stance.setMode('combat', { instant: true });
+    } else {
+      calmTimer = 0;
+      lastDesiredReason = 'peaceful';
+      stance.setMode('noncombat', { instant: true });
+    }
+  }
+
+  // Called once per frame in onAfterAnimationsObservable BEFORE playerGaze.
+  function update({
+    dt = 0,
+    state = 'idle',
+    moving = false,
+    sprinting = false,
+    inCombat = false,
+    charging = false,
+    guarding = false,
+    dialogueOpen = false,
+    ridingPhase = 'on-foot',
+    sceneActive = false,
+    holdsPlayer = false,
+    firstPerson = false,
+    dead = false,
+    captured = false,
+    staggered = false,
+    groggy = false,
+    airborne = false,
+    isTitleAttract = false,
+    weaponProfile = '',
+  } = {}) {
+    if (disposed) return false;
+    const step = Number.isFinite(dt) ? Math.max(0, Math.min(0.1, dt)) : 0;
+    if (preMountActive) preMountElapsed += step;
+
+    // 1. Non-sword trophy shapes (bow / staff / club): keep in hand and hide scabbard.
+    const incompatibleWeapon = NON_SCABBARD_TROPHIES.has(weaponProfile);
+    if (incompatibleWeapon || firstPerson) {
+      clearPreMount();
+      stance.setScabbardVisible(false);
+      return stance.apply({ dt: step, enabled: false, state, moving, sprinting });
+    }
+
+    // 2. Story cutscenes that hide player arms (e.g., sleeping in opening wagon): hide scabbard too.
+    const swordHiddenByCutscene = !!(sceneActive && sword && !sword.isEnabled?.(false));
+    if (swordHiddenByCutscene || holdsPlayer) {
+      clearPreMount();
+      stance.setScabbardVisible(false);
+      stance.restore();
+      return false;
+    }
+    stance.setScabbardVisible(true);
+
+    // 3. Riding phases:
+    //    - 'sheathing': play brisk coaxial sheathe BEFORE whistling & climbing on!
+    //    - 'loading' / 'approaching' / 'mounting' / 'mounted' / 'dismounting':
+    //      once seated in scabbard, keep sword seated cleanly in left-hip scabbard and yield all
+    //      upper-body bones to riding-horse.js (whistle, transfer, reins)!
+    const isHorseRidePhase = ridingPhase === 'loading' || ridingPhase === 'approaching' ||
+      ridingPhase === 'mounting' || ridingPhase === 'mounted' || ridingPhase === 'dismounting';
+    if (ridingPhase === 'sheathing' || preMountActive) {
+      lastDesiredReason = 'pre-mount';
+      calmTimer = 0;
+      if (!stance.swordInScabbard && !stance.transitioning) {
+        stance.setMode('noncombat', { duration: WARRIOR_SCABBARD_POLICY.preMountSheatheSeconds });
+      }
+      const applied = stance.apply({ dt: step, enabled: true, state: moving ? 'run' : 'idle', moving, sprinting });
+      if (stance.swordInScabbard && !stance.transitioning) {
+        preMountActive = false;
+      }
+      return applied;
+    }
+    if (isHorseRidePhase) {
+      lastDesiredReason = 'mounted';
+      calmTimer = 0;
+      if (!stance.swordInScabbard || stance.transitioning) {
+        stance.setMode('noncombat', { instant: true });
+      }
+      // Keep sword socketed in scabbard, zero arm/spine IK overrides so riding whistle/reins own the pose.
+      stance.restore();
+      return false;
+    }
+
+    // 4. Combat actions / combat states / airborne / knockdown:
+    const combatAction = COMBAT_ACTIVE_STATES.has(state) || charging || guarding;
+    const combatEngaged = !!inCombat || !!isTitleAttract;
+    if (combatAction || dead || captured || staggered || groggy || airborne) {
+      clearPreMount();
+      if (combatAction || combatEngaged) {
+        calmTimer = WARRIOR_SCABBARD_POLICY.postCombatSheatheDelay;
+        lastDesiredReason = 'combat-action';
+        if (stance.mode !== 'combat' || stance.transitioning || stance.swordInScabbard) {
+          stance.setMode('combat', { instant: true });
+        }
+      }
+      // Yield all upper-body bones to combat clips, meleeAim, jumpPose, knockdowns & reactions.
+      stance.restore();
+      return false;
+    }
+
+    // 5. Dialogue / Town Shop open -> smoothly sheathe sword immediately!
+    if (dialogueOpen && !combatEngaged) {
+      calmTimer = 0;
+      lastDesiredReason = 'dialogue';
+      if (stance.mode !== 'noncombat') {
+        stance.setMode('noncombat');
+      }
+      return stance.apply({ dt: step, enabled: true, state: moving ? 'run' : 'idle', moving, sprinting });
+    }
+
+    // 6. Active combat (engaged enemies or attract battle):
+    //    - If sheathed -> smooth coaxial Draw!
+    //    - While running in combat -> sword drawn, native combat run (no non-combat arm override!)
+    //    - While idle in combat -> Centered Knight's Combat-Idle Guard!
+    if (combatEngaged) {
+      calmTimer = WARRIOR_SCABBARD_POLICY.postCombatSheatheDelay;
+      lastDesiredReason = 'combat';
+      if (stance.mode !== 'combat') {
+        stance.setMode('combat');
+      }
+      return stance.apply({ dt: step, enabled: true, state: moving ? 'run' : 'idle', moving, sprinting });
+    }
+
+    // 7. Post-combat / peaceful exploration:
+    //    - After calm delay -> smoothly sheathe back into scabbard!
+    //    - Non-combat idle -> relaxed idle with sword in scabbard
+    //    - Non-combat run -> athletic non-combat run with sword in scabbard
+    if (calmTimer > 0) {
+      calmTimer = Math.max(0, calmTimer - step);
+    }
+    if (calmTimer <= 0 && stance.mode !== 'noncombat') {
+      lastDesiredReason = 'post-combat-sheathe';
+      stance.setMode('noncombat');
+    } else if (stance.mode === 'noncombat' && !stance.transitioning) {
+      lastDesiredReason = moving ? 'noncombat-run' : 'noncombat-idle';
+    } else if (stance.mode === 'combat' && !stance.transitioning) {
+      lastDesiredReason = moving ? 'combat-linger-run' : 'combat-linger-idle';
+    }
+    return stance.apply({ dt: step, enabled: true, state: moving ? 'run' : 'idle', moving, sprinting });
+  }
+
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    stance.dispose();
+    try { scabbardContainer?.dispose?.(); } catch { /* ignore */ }
+    scabbardContainer = null;
+    scabbardLoaded = false;
+  }
+
+  return {
+    ready,
+    get mode() { return stance.mode; },
+    get transitioning() { return stance.transitioning; },
+    get transitionKind() { return stance.transitionKind; },
+    get swordInScabbard() { return stance.swordInScabbard; },
+    get scabbardLoaded() { return scabbardLoaded; },
+    get calmTimer() { return calmTimer; },
+    get reason() { return lastDesiredReason; },
+    get timing() { return STANCE_TIMING; },
+    beginPreMountSheathe,
+    clearPreMount,
+    isPreMountSheathing,
+    resetPeaceful,
+    restore,
+    update,
+    dispose,
+    inspect() {
+      return {
+        mode: stance.mode,
+        transitioning: stance.transitioning,
+        transitionKind: stance.transitionKind,
+        swordInScabbard: stance.swordInScabbard,
+        scabbardLoaded,
+        calmTimer: +calmTimer.toFixed(2),
+        preMountActive,
+        reason: lastDesiredReason,
+      };
+    },
+  };
+}

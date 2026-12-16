@@ -29,7 +29,10 @@ export function exteriorInkPixels(mesh,cssPixels){
   }
   if(mesh.metadata?.saintOutline===true&&cssPixels>0){
     const scale=mesh.getScene()?.getEngine?.()?.getHardwareScalingLevel?.()||1;
-    return Math.max(cssPixels*2.8,0.95,1.35*scale);
+    // Keep Fallen Saint Elena's silhouette fine and consistent with the protagonist
+    // (2026-12-16 S23 review: previous 2.8x/1.35*scale floor made her outline overly thick).
+    const base=Math.max(cssPixels*1.25,0.42*scale);
+    return cssPixels<=0.45?Math.min(base,0.68*scale):base;
   }
   if(mesh.metadata?.characterStyleGroup!=='mourning'||cssPixels<.5)return cssPixels;
   const scene=mesh.getScene();

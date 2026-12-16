@@ -36,7 +36,7 @@ export function constrainDodge(position, from, navigation, encounters = [], limi
       const hx=rx+mx*t,hz=rz+mz*t,n=Math.hypot(hx,hz);
       time=t;hit={time,nx:hx/n,nz:hz/n,enemy:c.enemy};
     }
-    if(Math.hypot(x+mx,z+mz)>limit){
+    if(!navigation?.activeDomainArena&&Math.hypot(x+mx,z+mz)>limit){
       const b=x*mx+z*mz,gap=x*x+z*z-limit*limit;
       const t=Math.max(0,(-b+Math.sqrt(Math.max(0,b*b-a*gap)))/a);
       if(t<=time){const hx=x+mx*t,hz=z+mz*t,n=Math.hypot(hx,hz);hit={time:t,nx:-hx/n,nz:-hz/n,enemy:false};}

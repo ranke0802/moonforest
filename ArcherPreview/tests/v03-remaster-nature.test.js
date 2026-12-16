@@ -476,7 +476,7 @@ test('0.3 outdoor rocks/trees/bushes match terrain color space, bind base ground
   const actualDir = weatherFx.godrayMesh.material._vectors3.uRayDir;
   assert.ok(Vector3.Dot(actualDir, expDir) > 0.999, '3D moonbeam shaft aligns with rotated world-space moon direction');
   skyDummy.dispose(); world.sky.mesh = null;
-  assert.ok(weatherFx.glowMesh.thinInstanceCount >= 24 && weatherFx.glowMesh.thinInstanceCount <= 40, `firefly count stays balanced (got ${weatherFx.glowMesh.thinInstanceCount})`);
+  assert.ok(weatherFx.glowMesh.thinInstanceCount >= 24 && weatherFx.glowMesh.thinInstanceCount <= 48, `firefly count stays balanced (got ${weatherFx.glowMesh.thinInstanceCount})`);
   remaster.setAutoWeather('rain', 2.0, {instant: true});
   remaster.tick(2.5, 0.016, {x: 12, y: 1.5, z: -8}, {playing: true});
   assert.equal(weatherFx.rainMesh.isEnabled(), true, 'rain streaks active in night rain');
@@ -484,15 +484,15 @@ test('0.3 outdoor rocks/trees/bushes match terrain color space, bind base ground
   assert.equal(weatherFx.godrayMesh.isEnabled(), false, 'heavy rain suppresses 3D sun/moon shafts');
   assert.ok(bindOf(groundPlugin).get('villageFireflyLight')[3] > 0.35, 'firefly ground glow stays readable during night rain');
 
-  // Inside Montheim Village plaza/houses fireflies are excluded; they fade in near outer trees (r > 41m)
+  // Inside Montheim Village at night fireflies remain softly visible (2026-12-16 S23 review).
   world.mapId = 'village'; world.plains = false; world.cave = false;
   remaster.onMapChanged();
   remaster.setAutoWeather('clear', 2.0, {instant: true});
   remaster.tick(3.0, 0.016, {x: 4, y: 0, z: 6}, {playing: true});
-  assert.equal(weatherFx.glowMesh.material._vectors4.uExclude.w, 41, 'village binds 41m town-center exclusion for fireflies');
-  assert.equal(bindOf(groundPlugin).get('villageFireflyLight')[3], 0, 'no firefly ground glow inside village plaza');
+  assert.equal(weatherFx.glowMesh.material._vectors4.uExclude.w, 0, 'village allows night fireflies without 41m town exclusion');
+  assert.ok(bindOf(groundPlugin).get('villageFireflyLight')[3] > 0.5, 'soft firefly ground glow visible inside village at night');
   remaster.tick(3.1, 0.016, {x: 0, y: 0, z: 50}, {playing: true});
-  assert.ok(bindOf(groundPlugin).get('villageFireflyLight')[3] > 0.6, 'firefly ground glow returns outside village walls near outer trees');
+  assert.ok(bindOf(groundPlugin).get('villageFireflyLight')[3] > 0.5, 'firefly ground glow remains visible near outer trees');
 
   // Witch Cave keeps existing lighting curve & zero outdoor contact AO / firefly glow
   world.mapId = 'witch-cave'; world.cave = true; world.plains = false;

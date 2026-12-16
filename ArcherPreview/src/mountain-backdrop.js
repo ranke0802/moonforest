@@ -1,6 +1,7 @@
 import { Color3, Constants, Mesh, PBRMaterial, RawTexture, ShaderMaterial, Texture, Vector2, VertexData } from '@babylonjs/core';
 const HORIZON_MOUNTAINS_URL = new URL('./v03/art/horizon-mountains.webp', import.meta.url).href;
 const MIDGROUND_FOREST_URL = new URL('./v03/art/midground-forest-ring.webp', import.meta.url).href;
+const VILLAGE_PLAINS_VISTA_URL = new URL('./v03/art/village-plains-vista.webp', import.meta.url).href;
 
 const TAU = Math.PI * 2;
 const clamp = value => Math.max(0, Math.min(1, value));
@@ -147,6 +148,59 @@ void main() {
   gl_FragColor = vec4(col, alpha);
 }
 `;
+
+const VILLAGE_VISTA_FS = /* glsl */`
+precision highp float;
+varying vec2 vUv;
+varying float vFade;
+uniform sampler2D uTex;
+uniform vec3 uTint;
+uniform vec3 uHaze;
+uniform float uHazeStrength;
+uniform vec3 uSunGlow;
+uniform vec3 uGroundBlend;
+uniform vec2 uImageProc;
+void main() {
+  // Discard-free alpha blend for Village -> Great Plains WebP vista (1 draw call, soft edges & ground melt).
+  vec4 tex = texture2D(uTex, vUv);
+  float sideFade = smoothstep(0.0, 0.09, vUv.x) * smoothstep(1.0, 0.91, vUv.x);
+  float bottomFade = smoothstep(0.01, 0.13, vUv.y);
+  float alpha = smoothstep(0.03, 0.12, tex.a) * sideFade * bottomFade * vFade;
+  float crownMask = smoothstep(0.45, 0.92, vUv.y);
+  float footBlend = smoothstep(0.18, 0.02, vUv.y);
+  vec3 col = tex.rgb * uTint + uSunGlow * crownMask * 0.22;
+  col = mix(col, uGroundBlend, footBlend * 0.38);
+  col = mix(col, uHaze, clamp(uHazeStrength * 0.65, 0.0, 0.72));
+  col = clamp(col * uImageProc.x, 0.0, 1.0);
+  col = mix(col, col * col * (3.0 - 2.0 * col), clamp(uImageProc.y, 0.0, 1.0));
+  gl_FragColor = vec4(col, alpha);
+}
+`;
+
+export function buildVillagePlainsVistaGeometry() {
+  // Concave arc just beyond Montheim Village north signpost/cart (z=84..86) and in front of the
+  // bare outskirts hill (z=122..152): shows Great Plains hilltop oak, wagon, horse, coachman & rail fences.
+  // In RHS looking +Z, +X is screen-left (u=0) and -X is screen-right (u=1).
+  const segments = 16;
+  const cx = 0.35, cz = 46.0, radius = 54.0, halfArc = 0.50;
+  const yBottom = -4.2, yTop = 23.8; // 54m arc width x 28m height (~16:9 matching 1024x576 WebP)
+  const positions = [], uvs = [], uvs2 = [], indices = [];
+  for (let i = 0; i <= segments; i++) {
+    const u = i / segments;
+    // u=0 -> angle PI/2 - halfArc (+X, screen-left); u=1 -> angle PI/2 + halfArc (-X, screen-right)
+    const angle = Math.PI * 0.5 - halfArc + u * (halfArc * 2);
+    const x = cx + Math.cos(angle) * radius;
+    const z = cz + Math.sin(angle) * radius;
+    positions.push(x, yBottom, z, x, yTop, z);
+    uvs.push(u, 0, u, 1);
+    uvs2.push(1, 0, 1, 0);
+  }
+  for (let i = 0; i < segments; i++) {
+    const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
+    indices.push(a, b, c, b, d, c);
+  }
+  return { positions, uvs, uvs2, indices };
+}
 
 function createFallbackTex(scene, name, fallbackRgba) {
   const tex = new RawTexture(new Uint8Array(fallbackRgba), 1, 1, Constants.TEXTUREFORMAT_RGBA, scene, false, false, Texture.BILINEAR_SAMPLINGMODE, Constants.TEXTURETYPE_UNSIGNED_BYTE);
@@ -336,17 +390,83 @@ function createPaintedHorizonBackdrop(scene, { touchDevice = false, cave = false
   midMesh.freezeWorldMatrix();
   midMesh.metadata = { background: true, midgroundForestRing: true, mode: 'village', triangles: midGeom.indices.length / 3 };
 
-  // Keep midground ring lifecycle & visibility synced with world.mountains (e.g., cave hides both automatically)
+  // Montheim Village -> Great Plains north-gate painted WebP vista (1 draw call, Village-only).
+  const vistaMesh = new Mesh('village-plains-vista', scene);
+  const vistaGeom = buildVillagePlainsVistaGeometry();
+  const vistaData = new VertexData();
+  vistaData.positions = vistaGeom.positions;
+  vistaData.uvs = vistaGeom.uvs;
+  vistaData.uvs2 = vistaGeom.uvs2;
+  vistaData.indices = vistaGeom.indices;
+  vistaData.applyToMesh(vistaMesh, false);
+
+  const vistaMat = new ShaderMaterial('village-plains-vista-mat', scene,
+    { vertexSource: MIDGROUND_VS, fragmentSource: VILLAGE_VISTA_FS },
+    {
+      attributes: ['position', 'uv', 'uv2'],
+      uniforms: ['world', 'viewProjection', 'uTint', 'uHaze', 'uHazeStrength', 'uSunGlow', 'uGroundBlend', 'uImageProc'],
+      samplers: ['uTex'],
+      needAlphaBlending: true,
+    });
+  vistaMat.backFaceCulling = false;
+  vistaMat.disableDepthWrite = true;
+  vistaMat.setColor3('uTint', new Color3(0.98, 1.0, 0.94));
+  vistaMat.setColor3('uHaze', new Color3(0.54, 0.70, 0.80));
+  vistaMat.setFloat('uHazeStrength', 0.10);
+  vistaMat.setColor3('uSunGlow', new Color3(0.06, 0.05, 0.02));
+  vistaMat.setColor3('uGroundBlend', new Color3(0.35, 0.42, 0.25));
+  vistaMat.setVector2('uImageProc', new Vector2(1.0, 0.0));
+
+  let vistaLoaded = false;
+  let vistaTex = createFallbackTex(scene, 'village-plains-vista-fallback', [0, 0, 0, 0]);
+  vistaTex.wrapU = Texture.CLAMP_ADDRESSMODE;
+  vistaMat.setTexture('uTex', vistaTex);
+  const setVillageVistaMode = (wantVillage) => {
+    const show = !!wantVillage && !suspended && !mesh.isDisposed?.() && !vistaMesh.isDisposed?.();
+    if (!vistaMesh.isDisposed?.()) vistaMesh.setEnabled(show && mesh.isEnabled());
+    if (show && !vistaLoaded && !scene.isDisposed) {
+      const old = vistaTex;
+      vistaTex = loadWebpOrFallback(scene, VILLAGE_PLAINS_VISTA_URL, 'village-plains-vista-webp', [86, 108, 62, 0], { noMipmap: touchDevice, deferred: false });
+      vistaTex.wrapU = Texture.CLAMP_ADDRESSMODE;
+      vistaTex.wrapV = Texture.CLAMP_ADDRESSMODE;
+      vistaMat.setTexture('uTex', vistaTex);
+      vistaLoaded = true;
+      try { old?.dispose?.(); } catch { /* ignore */ }
+    } else if (!show && vistaLoaded && touchDevice && !scene.isDisposed) {
+      const old = vistaTex;
+      vistaTex = createFallbackTex(scene, 'village-plains-vista-fallback', [0, 0, 0, 0]);
+      vistaTex.wrapU = Texture.CLAMP_ADDRESSMODE;
+      vistaMat.setTexture('uTex', vistaTex);
+      vistaLoaded = false;
+      try { old?.dispose?.(); } catch { /* ignore */ }
+    }
+  };
+
+  vistaMesh.material = vistaMat;
+  vistaMesh.alwaysSelectAsActiveMesh = true;
+  vistaMesh.alphaIndex = -460;
+  vistaMesh.applyFog = false;
+  vistaMesh.isPickable = false;
+  vistaMesh.checkCollisions = false;
+  vistaMesh.receiveShadows = false;
+  vistaMesh.freezeWorldMatrix();
+  vistaMesh.setEnabled(false);
+  vistaMesh.metadata = { background: true, villagePlainsVista: true, triangles: vistaGeom.indices.length / 3 };
+
+  // Keep midground ring & village vista lifecycle synced with world.mountains (e.g., cave hides all automatically)
   const origSetEnabled = mesh.setEnabled.bind(mesh);
+  let villageVistaWanted = false;
   mesh.setEnabled = (value) => {
     origSetEnabled(value);
     if (!midMesh.isDisposed?.()) midMesh.setEnabled(value);
+    if (!vistaMesh.isDisposed?.()) vistaMesh.setEnabled(!!value && villageVistaWanted && !suspended);
   };
   mesh.onDisposeObservable.addOnce(() => {
     if (!midMesh.isDisposed?.()) midMesh.dispose(false, true);
+    if (!vistaMesh.isDisposed?.()) vistaMesh.dispose(false, true);
   });
 
-  // On mobile/iOS inside indoor witch-cave, release the two uncompressed outdoor panorama
+  // On mobile/iOS inside indoor witch-cave, release the uncompressed outdoor panorama
   // textures (~10 MiB VRAM) and rebind them from HTTP cache when returning outdoors.
   const setCaveSuspended = (want) => {
     const next = !!want;
@@ -359,6 +479,7 @@ function createPaintedHorizonBackdrop(scene, { touchDevice = false, cave = false
     midMat.setTexture('uTex', midTex);
     try { oldTex?.dispose?.(); } catch { /* ignore */ }
     try { oldMid?.dispose?.(); } catch { /* ignore */ }
+    setVillageVistaMode(villageVistaWanted);
   };
 
   mesh.metadata = {
@@ -367,6 +488,12 @@ function createPaintedHorizonBackdrop(scene, { touchDevice = false, cave = false
     triangles: indices.length / 3,
     midgroundRing: midMesh,
     midgroundMaterial: midMat,
+    villagePlainsVista: vistaMesh,
+    villagePlainsVistaMaterial: vistaMat,
+    setVillageVista(active) {
+      villageVistaWanted = !!active;
+      setVillageVistaMode(villageVistaWanted);
+    },
     setCaveSuspended,
     get caveSuspended() { return suspended; },
   };

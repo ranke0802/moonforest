@@ -754,9 +754,12 @@ html[data-v03-early-dream] #loading:not(.error){opacity:0;pointer-events:none}
 .v03-cine-bar.is-top{top:0;transform:translateY(-101%)}
 .v03-cine-bar.is-bottom{bottom:0;transform:translateY(101%)}
 .v03-cine.is-bars .v03-cine-bar{transform:none}
-.v03-cine-title{position:absolute;left:0;right:0;top:58%;display:flex;flex-direction:column;align-items:center;gap:.2em;font-family:var(--v03-font);color:#f3e2b5;text-align:center;-webkit-text-stroke:.8px #10160e;paint-order:stroke fill;text-shadow:0 2px 8px #000c;opacity:0}
-.v03-cine-title small{font-size:clamp(14px,2.6vmin,22px);letter-spacing:.32em;color:#d9b8b8}
-.v03-cine-title strong{font-size:clamp(30px,7vmin,64px);letter-spacing:.12em}
+.v03-cine-title{position:absolute;left:0;right:0;top:67%;display:flex;flex-direction:column;align-items:center;gap:.24em;padding:clamp(9px,1.9vmin,16px) clamp(24px,8vw,84px);font-family:var(--v03-font);color:#fff4cc;text-align:center;background:linear-gradient(90deg,transparent 0%,rgba(12,5,20,.66) 22%,rgba(18,7,28,.86) 50%,rgba(12,5,20,.66) 78%,transparent 100%);-webkit-text-stroke:1.8px #14061a;paint-order:stroke fill;text-shadow:0 3px 12px rgba(0,0,0,.98),0 0 24px rgba(40,8,52,.9);opacity:0}
+.v03-cine-title::before,.v03-cine-title::after{content:"";display:block;width:min(360px,64vw);height:1px;background:linear-gradient(90deg,transparent 0%,rgba(232,196,132,.78) 50%,transparent 100%)}
+.v03-cine-title::before{margin-bottom:.15em}
+.v03-cine-title::after{margin-top:.15em}
+.v03-cine-title small{font-size:clamp(14px,2.6vmin,22px);font-weight:700;letter-spacing:.34em;color:#f7dca4;-webkit-text-stroke:1.3px #120518;paint-order:stroke fill;text-shadow:0 2px 8px rgba(0,0,0,.98),0 0 16px rgba(24,5,36,.95)}
+.v03-cine-title strong{font-size:clamp(30px,7vmin,64px);letter-spacing:.14em;color:#fff5d2;-webkit-text-stroke:2.2px #14061a;paint-order:stroke fill;text-shadow:0 4px 16px rgba(0,0,0,.98),0 0 28px rgba(52,10,60,.92)}
 .v03-cine-title.is-shown{animation:v03-cine-title 3.4s ease forwards}
 @keyframes v03-cine-title{0%{opacity:0;transform:translateY(10px) scale(.96)}14%{opacity:1;transform:none}82%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-6px)}}
 .v03-cine-flash{position:absolute;inset:0;background:var(--v03-flash,#fff);opacity:0}

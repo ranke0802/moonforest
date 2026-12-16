@@ -6,7 +6,7 @@ import { TerrainHeightField } from './terrain.js';
 import {installEffectSourceRelease} from './effect-source-release.js';
 import { createTerrainGround } from './terrain-mesh.js';
 import { ENEMY_ARENA_RADIUS, SCENERY_VIEW_DISTANCE, SKYLINE_VIEW_DISTANCE, FOG_START, FOG_END,setWorldCharacter,enemyWarmLimits } from './world-limits.js';
-import { MovingSky, SKY_HORIZON } from './sky.js';
+import { MovingSky, SKY_HORIZON, SKY_YAW_DAMP } from './sky.js';
 import { createMountainBackdrop, FAR_BACKDROP_YAW_DAMP } from './mountain-backdrop.js';
 import {configureOutdoorVista} from './outdoor-vista.js';
 import { createVillageTerrain } from './village-terrain.js';
@@ -180,7 +180,7 @@ export function createWorld(engine, {village=false,forest=false,cave=false,plain
   const mapId=plains?'great-plains':cave?'witch-cave':forest?'monster-forest':village?'village':'training';
   const world={ground,forest,cave,plains,mapId,sceneInputMode:'manual-game',environmentManifest:mapId==='training'?'village':mapId,groundManifest:(mapId==='training'?'village':mapId)+'-ground',placements:plains?plainsPlacements():cave?CAVE_PLACEMENTS:forest?FOREST_PLACEMENTS:village?villageWithOutskirts():undefined,trainingSpawn:plains?{x:-55,z:37}:cave?caveTrainingSpawn:null,scene,camera,shadows,lighting,terrain,sky,mountains,village,villagePolicy,touchDevice,floorMaterial:material,
     setMotesVisible(visible){if(motesVisible===visible)return;motesVisible=visible;for(const mote of motes)mote.mesh.setEnabled(visible);},
-    tick(time){if(!this.cave){const yawOffset=FAR_BACKDROP_YAW_DAMP&&this.gameplayV03&&Number.isFinite(camera?.alpha)?camera.alpha*FAR_BACKDROP_YAW_DAMP:0;sky.tick(time,yawOffset);if(mountains?.metadata?.paintedPanorama&&mountains.material?.setFloat)mountains.material.setFloat('uYawOffset',yawOffset);if(motesVisible)for(const mote of motes)mote.mesh.position.y=mote.y+Math.sin(time*.3+mote.phase)*.12;}this.caveAtmosphere?.tick(time);this.plainsDecor?.tick(time);}};
+    tick(time){if(!this.cave){const camAlpha=Number.isFinite(camera?.alpha)?camera.alpha:0;const skyYawOffset=this.gameplayV03?camAlpha*SKY_YAW_DAMP:0;const mountainYawOffset=FAR_BACKDROP_YAW_DAMP&&this.gameplayV03?camAlpha*FAR_BACKDROP_YAW_DAMP:0;sky.tick(time,skyYawOffset);if(mountains?.metadata?.paintedPanorama&&mountains.material?.setFloat)mountains.material.setFloat('uYawOffset',mountainYawOffset);if(motesVisible)for(const mote of motes)mote.mesh.position.y=mote.y+Math.sin(time*.3+mote.phase)*.12;}this.caveAtmosphere?.tick(time);this.plainsDecor?.tick(time);}};
   world.gameplayV03=gameplayV03;
   installSettlementLayout(world);
   world.navigation=mapNavigation(world);

@@ -5,6 +5,9 @@ import {readMapManifest} from './map-manifests.js';
 
 export const SKY_HORIZON = new Color3(.61, .71, .77);
 export const SKY_LOAD_TIMEOUT_MS=8000;
+// 0.3 sky yaw damping: follows camera yaw by 82% so orbiting turns the sky/clouds gently (18% speed)
+// instead of whipping rapidly across the top of the screen. 0.2 stays exact (uYawOffset = 0).
+export const SKY_YAW_DAMP = 0.82;
 
 const vertexSource = `
 precision highp float;

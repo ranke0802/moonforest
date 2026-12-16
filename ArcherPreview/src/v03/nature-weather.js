@@ -284,7 +284,7 @@ export function createV03NatureWeather(world,{ios=false}={}){
   const scene=world.scene;
   const touch=!!world.touchDevice;
   const moteCount=ios?56:touch?72:96;
-  const fireflyCount=ios?24:touch?30:38;
+  const fireflyCount=ios?28:touch?36:44;
   const rainCount=ios?110:touch?140:200;
   const rippleCount=ios?24:touch?30:40;
   const rayCount=1;
@@ -410,7 +410,7 @@ export function createV03NatureWeather(world,{ios=false}={}){
   godrayMat.setFloat('uIntensity',0);
 
   const pollenBox=new Vector3(26,5.5,26);
-  const fireflyBox=new Vector3(22,4.0,22);
+  const fireflyBox=new Vector3(17,3.4,17);
   const rainBox=new Vector3(24,14,24);
   const excludeZone=new Vector4(0,0,0,0);
   const colorA=new Color3(1.0,0.95,0.72),colorB=new Color3(0.84,1.0,0.76);
@@ -424,7 +424,7 @@ export function createV03NatureWeather(world,{ios=false}={}){
     if(disposed)return;
     const outdoor=enabled&&!world.cave;
     const raining=outdoor&&(mode==='rain'||rainAmount>0.02);
-    const showGlow=outdoor&&!skipPollen&&((mode==='firefly')||(mode==='pollen'&&rainAmount<0.95));
+    const showGlow=outdoor&&((mode==='firefly')||(!skipPollen&&mode==='pollen'&&rainAmount<0.95));
     const showCaveVeil=outdoor&&world.mapId==='monster-forest';
     const showGodrays=outdoor&&!skipPollen&&rainAmount<0.85;
     if(glowMesh.isEnabled()!==showGlow)glowMesh.setEnabled(showGlow);
@@ -485,19 +485,20 @@ export function createV03NatureWeather(world,{ios=false}={}){
     if(glowMesh.isEnabled()){
       const isFirefly=mode==='firefly';
       const eye=world.camera?.globalPosition??world.camera?.position??center;
-      const fade=isFirefly?Math.max(0.38,1-rainAmount*0.62):Math.max(0,1-rainAmount);
+      const fade=isFirefly?Math.max(0.45,1-rainAmount*0.55):Math.max(0,1-rainAmount);
       center.set(px,py+(isFirefly?1.35:2.1),pz);
       glowMat.setFloat('uTime',seconds);
       glowMat.setVector3('uCenter',center);
       glowMat.setVector3('uEyePos',eye);
-      const glowIntensity=(isFirefly?1.65:0.56)*fade;
+      const glowIntensity=(isFirefly?2.25:0.56)*fade;
       if(glowStyleDirty){
         glowStyleDirty=false;
         glowMesh.thinInstanceCount=isFirefly?fireflyCount:moteCount;
         glowMat.setVector3('uBoxSize',isFirefly?fireflyBox:pollenBox);
-        excludeZone.set(0,0,0,isFirefly&&world.mapId==='village'?41.0:0.0);
+        // Allow gentle night fireflies across Montheim Village too (2026-12-16 S23 review).
+        excludeZone.set(0,0,0,0.0);
         glowMat.setVector4('uExclude',excludeZone);
-        glowMat.setFloat('uScale',isFirefly?0.145:0.058);
+        glowMat.setFloat('uScale',isFirefly?0.21:0.058);
         glowMat.setFloat('uSpeed',isFirefly?0.72:0.55);
         glowMat.setColor3('uColorA',colorA);
         glowMat.setColor3('uColorB',colorB);

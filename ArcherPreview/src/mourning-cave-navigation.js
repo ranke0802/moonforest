@@ -30,8 +30,12 @@ export function inspectMourningSpawnSearch(){return {candidates:spawnCandidates(
 // The bake covers rotation, walking, casting, hit reactions and the halo orbit;
 // no render geometry, skinning or morph processing runs in collision queries.
 export class MourningCaveNavigation extends CaveNavigation {
-  clearanceAt(x,z,radius=0){return Math.min(super.clearanceAt(x,z,radius),mourningCaveClearance(x,z)+radius);}
+  clearanceAt(x,z,radius=0){
+    if(this.activeDomainArena)return super.clearanceAt(x,z,radius);
+    return Math.min(super.clearanceAt(x,z,radius),mourningCaveClearance(x,z)+radius);
+  }
   segmentClear(a,b,radius=0,combat=false){
+    if(this.activeDomainArena)return super.segmentClear(a,b,radius,combat);
     if(!super.segmentClear(a,b,radius,combat))return false;
     const dx=b.x-a.x,dz=b.z-a.z,length=Math.hypot(dx,dz);
     if(length<1e-7)return true;
@@ -48,6 +52,10 @@ export class MourningCaveNavigation extends CaveNavigation {
     return false;
   }
   *findFreeWork(p,radius,limit,occupied){
+    if(this.activeDomainArena){
+      const clamped=super.findFree(p,radius,limit,occupied);
+      return clamped;
+    }
     const available=q=>this.free(q,radius,limit)&&occupied.every(o=>Math.hypot(q.x-o.x,q.z-o.z)>=radius+(o.radius??radius)+.12);
     if(available(p))return {x:p.x,z:p.z};
     if(!Number.isFinite(p.x)||!Number.isFinite(p.z))throw new Error('비탄의 마녀가 안전하게 등장할 거처 공간이 없습니다.');

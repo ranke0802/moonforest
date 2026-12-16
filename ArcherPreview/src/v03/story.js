@@ -627,7 +627,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   let out=null;const quest=log.quest();
   if(step.type==='defeat'&&step.drops&&kindOf(step)&&(!step.map||step.map===mapId)){
    const next=log.snapshot().count+1;
-   for(const drop of step.drops)if(drop.at===next&&!(api.itemCount?.(drop.item)>0)){(out??={})[drop.item]=1;clueDropped.add(drop.item);}
+   for(const drop of step.drops)if(drop.at===next&&!(api.itemCount?.(drop.item)>0)&&!clueDropped.has(drop.item)){(out??={})[drop.item]=1;clueDropped.add(drop.item);}
   }
   // A one-foe step ahead that counts a kill made early (QUESTS early: the hobgoblin may fall during the camp
   // fight): that foe drops its find now, as it would in its own step — only on that step's map (2026-12-04:
@@ -639,7 +639,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   // A reading step still missing an item: the next foe of the kind that drops it brings it (only on its map).
   const items=readingItems(step);
   if(items&&quest)for(const npc of step.targets){
-   const item=items[npc];if(!item||api.itemCount?.(item)>0||log.snapshot().done.includes(npc))continue;
+   const item=items[npc];if(!item||api.itemCount?.(item)>0||clueDropped.has(item)||log.snapshot().done.includes(npc))continue;
    const from=quest.steps.find(row=>row.drops?.some(drop=>drop.item===item));
    if(from&&kindOf(from)&&(!from.map||from.map===mapId)){(out??={})[item]=1;clueDropped.add(item);}
   }

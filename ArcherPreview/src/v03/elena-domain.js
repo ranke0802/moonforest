@@ -188,6 +188,8 @@ export function domainTodForHpRatio(hpRatio) {
   return (0.725 + s * 0.305) % 1;
 }
 
+export const DOMAIN_ARENA_RADIUS = 24;
+
 export function createElenaDomain(world, { ios = false, touch = false, doc = globalThis.document } = {}) {
   const scene = world.scene;
   const mobile = ios || touch;
@@ -230,6 +232,10 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
   let savedFogColor = null;
   let savedKeyDiffuse = null;
   let savedKeyIntensity = null;
+  let savedSurfaceHeight = null;
+  let surfaceHookInstalled = false;
+  let lastPlayerRef = null;
+  let lastBossRef = null;
   let skyFade = 0;
   let shatterDom = null;
   let renderListTimer = 0;
@@ -277,7 +283,7 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
     saltMat.setVector3('uDomainOrigin', arenaCenter);
     saltMat.setFloat('uDomainRadius', 0);
     saltMat.setFloat('uDomainFull', 0);
-    saltMat.setFloat('uArenaRadius', CAVE_BOSS.r);
+    saltMat.setFloat('uArenaRadius', DOMAIN_ARENA_RADIUS);
     saltMat.setVector3('shockOrigin', arenaCenter);
     saltMat.setFloat('shockAge', 99);
     saltMat.setFloat('mirrorOn', 0);
@@ -402,6 +408,22 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
     world.elenaDomainActive = hide;
 
     if (hide) {
+      if (world.terrain && !surfaceHookInstalled) {
+        savedSurfaceHeight = world.terrain.surfaceHeight ?? null;
+        world.terrain.surfaceHeight = () => arenaY;
+        surfaceHookInstalled = true;
+      }
+      if (world.navigation) {
+        world.navigation.domainArena = {
+          x: arenaCenter.x,
+          z: arenaCenter.z,
+          radius: DOMAIN_ARENA_RADIUS,
+          lastBlockedAt: -Infinity,
+        };
+      }
+      if (lastPlayerRef?.position && !lastPlayerRef.isDisposed?.()) lastPlayerRef.position.y = arenaY;
+      if (lastBossRef?.actor?.position && !lastBossRef.actor.isDisposed?.()) lastBossRef.actor.position.y = arenaY;
+
       savedGroundEnabled = world.ground ? world.ground.isEnabled() : true;
       if (world.ground && !world.ground.isDisposed?.()) world.ground.setEnabled(false);
       world.caveAtmosphere?.setDomainHidden?.(true);
@@ -446,6 +468,34 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
       scene.fogEnd = 900;
       if (world.lighting?.key) world.lighting.key.intensity = Math.max(world.lighting.key.intensity ?? 1, 1.15);
     } else {
+      if (world.terrain && surfaceHookInstalled) {
+        world.terrain.surfaceHeight = savedSurfaceHeight;
+        savedSurfaceHeight = null;
+        surfaceHookInstalled = false;
+      }
+      if (world.navigation?.domainArena) {
+        world.navigation.domainArena = null;
+      }
+      const restoreSafeActor = (node, r) => {
+        if (!node?.position || node.isDisposed?.()) return;
+        const nav = world.navigation;
+        if (nav?.free && !nav.free(node.position, r, 80)) {
+          try {
+            const safe = nav.findFree?.(node.position, r, 80);
+            if (safe && Number.isFinite(safe.x) && Number.isFinite(safe.z)) {
+              node.position.x = safe.x;
+              node.position.z = safe.z;
+            }
+          } catch {
+            node.position.x = arenaCenter.x;
+            node.position.z = arenaCenter.z;
+          }
+        }
+        world.terrain?.place?.(node.position);
+      };
+      restoreSafeActor(lastPlayerRef, 0.34);
+      restoreSafeActor(lastBossRef?.actor, lastBossRef?.radius ?? 1.8);
+
       if (world.ground && !world.ground.isDisposed?.()) world.ground.setEnabled(savedGroundEnabled);
       world.caveAtmosphere?.setDomainHidden?.(false);
       world.caveSanctuary?.setDomainHidden?.(false);
@@ -582,6 +632,8 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
   }
 
   function update(dt, { player = null, boss = null } = {}) {
+    if (player) lastPlayerRef = player;
+    if (boss) lastBossRef = boss;
     if (disposed || mode === 'idle' || !built) return;
     const step = Math.min(0.05, Math.max(0, dt || 0));
     clock += step;

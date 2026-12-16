@@ -468,7 +468,7 @@ export function sampleDayPalette(hour,mapId='great-plains',out=makeSampleBuffer(
     out.skyNight=Math.max(out.skyNight,0.22);
   }
 
-  out.particleMode=(out.skyNight>=0.38||mapId==='monster-forest')?'firefly':'pollen';
+  out.particleMode=(out.skyNight>=0.28||mapId==='monster-forest')?'firefly':'pollen';
   return out;
 }
 
@@ -918,19 +918,23 @@ export function createV03Remaster({
               mMat.setColor3('uSunGlow',mountainGlow);
               if(mMat.setVector2)mMat.setVector2('uImageProc',mountainImageProc);
               const midMat=world.mountains.metadata.midgroundMaterial;
-              if(midMat?.setColor3){
+              const vistaMat=world.mountains.metadata.villagePlainsVistaMaterial;
+              if(midMat?.setColor3||vistaMat?.setColor3){
                 midTintColor.set(midR,midG,midB);
                 midGroundColor.set(
                   Math.max(0.06,0.34*gTint[0]*(1-night*0.62)*(1-rainMix*0.18)),
                   Math.max(0.08,0.41*gTint[1]*(1-night*0.54)*(1-rainMix*0.14)),
                   Math.max(0.06,0.24*gTint[2]*(1-night*0.32)*(1-rainMix*0.06))
                 );
-                midMat.setColor3('uTint',midTintColor);
-                midMat.setColor3('uHaze',mountainHaze);
-                midMat.setFloat('uHazeStrength',midHaze);
-                midMat.setColor3('uSunGlow',mountainGlow);
-                midMat.setColor3('uGroundBlend',midGroundColor);
-                if(midMat.setVector2)midMat.setVector2('uImageProc',mountainImageProc);
+                for(const bm of [midMat,vistaMat]){
+                  if(!bm?.setColor3)continue;
+                  bm.setColor3('uTint',midTintColor);
+                  bm.setColor3('uHaze',mountainHaze);
+                  bm.setFloat('uHazeStrength',midHaze);
+                  bm.setColor3('uSunGlow',mountainGlow);
+                  bm.setColor3('uGroundBlend',midGroundColor);
+                  if(bm.setVector2)bm.setVector2('uImageProc',mountainImageProc);
+                }
               }
             }
           }else{
@@ -969,14 +973,16 @@ export function createV03Remaster({
             mMat.setColor3('uSunGlow',BLACK);
             if(mMat.setVector2)mMat.setVector2('uImageProc',mountainImageProc);
             const midMat=world.mountains.metadata.midgroundMaterial;
-            if(midMat?.setColor3){
-              midMat.setColor3('uTint',WHITE);
-              midMat.setColor3('uHaze',SKY_HORIZON);
-              midMat.setFloat('uHazeStrength',0.08);
-              midMat.setColor3('uSunGlow',BLACK);
+            const vistaMat=world.mountains.metadata.villagePlainsVistaMaterial;
+            for(const bm of [midMat,vistaMat]){
+              if(!bm?.setColor3)continue;
+              bm.setColor3('uTint',WHITE);
+              bm.setColor3('uHaze',SKY_HORIZON);
+              bm.setFloat('uHazeStrength',0.08);
+              bm.setColor3('uSunGlow',BLACK);
               midGroundColor.set(0.35,0.42,0.25);
-              midMat.setColor3('uGroundBlend',midGroundColor);
-              if(midMat.setVector2)midMat.setVector2('uImageProc',mountainImageProc);
+              bm.setColor3('uGroundBlend',midGroundColor);
+              if(bm.setVector2)bm.setVector2('uImageProc',mountainImageProc);
             }
           }else if(mMat?.albedoColor){
             if(mMat.isFrozen)mMat.unfreeze();
@@ -1120,8 +1126,8 @@ export function createV03Remaster({
         const ffNight=smoothstep01((state.skyNight-0.35)/0.65);
         const ffRain=Math.max(0.42,1-(state.rainIntensity??0)*0.58);
         const ffBreath=0.90+0.10*Math.sin(seconds*1.4);
-        // Inside Montheim Village center/houses (r <= 38m) fireflies do not spawn; glow fades in near outer trees.
-        const ffTown=world.mapId==='village'?smoothstep01((Math.hypot(px,pz)-38)/8):1;
+        // Allow gentle warm firefly radiance inside Montheim Village at night too (2026-12-16 S23 review).
+        const ffTown=world.mapId==='village'?0.68:1;
         state.fireflyLight[0]=px;
         state.fireflyLight[1]=py+1.15;
         state.fireflyLight[2]=pz;

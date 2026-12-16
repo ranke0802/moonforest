@@ -76,6 +76,7 @@ export function configureOutdoorVista(world,{village=true,plains=false,villageNo
    mid.rotation.y=0;
    mid.freezeWorldMatrix();
   }
+  mesh.metadata.setVillageVista?.(mode==='village');
  }else{
   let state=states.get(mesh);
   if(!state){state={base:Float32Array.from(mesh.getVerticesData('position')),plains:null,village:null,mode:'base'};states.set(mesh,state);}

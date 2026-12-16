@@ -366,7 +366,7 @@ test('0.3 cave & 2P domain preview routes parse safely, spawn Mourning Elena + D
   }
 });
 
-test('Fallen Saint Elena outline guarantees crisp visible pixel ink on mobile without altering boss/monster defaults', async () => {
+test('Fallen Saint Elena outline stays crisp and fine like the protagonist without altering non-saint boss defaults', async () => {
   const { exteriorInkPixels } = await import('../src/character-style.js');
   const { CHARACTER_STYLE_DEFAULTS } = await import('../src/character-style-settings.js');
   const mockScene = { getEngine: () => ({ getHardwareScalingLevel: () => 1.4 }), metadata: {} };
@@ -374,7 +374,7 @@ test('Fallen Saint Elena outline guarantees crisp visible pixel ink on mobile wi
   const bearMesh = { metadata: { characterStyleGroup: 'boss' }, getScene: () => mockScene };
   const saintPx = exteriorInkPixels(saintMesh, CHARACTER_STYLE_DEFAULTS.boss.outlineWidth);
   const bearPx = exteriorInkPixels(bearMesh, CHARACTER_STYLE_DEFAULTS.boss.outlineWidth);
-  assert.ok(saintPx >= 1.8, `Fallen Saint outline stays clearly visible on mobile (got ${saintPx} CSS px)`);
+  assert.ok(saintPx >= 0.45 && saintPx <= 0.96, `Fallen Saint outline stays crisp and fine on mobile (got ${saintPx} CSS px)`);
   assert.equal(bearPx, CHARACTER_STYLE_DEFAULTS.boss.outlineWidth, `Non-saint boss outline preserves approved default (${bearPx})`);
 });
 

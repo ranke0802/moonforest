@@ -28,7 +28,11 @@ export class MourningElenaEncounter extends ElenaEncounter {
   get movementNavigation(){
     const navigation=this.world.navigation;
     if(!this.world.cave||!(navigation instanceof CaveNavigation))return navigation;
-    if(this.clearanceSource!==navigation){this.clearanceSource=navigation;this.clearanceNavigation=new MourningCaveNavigation(navigation.obstacles);}
+    if(this.clearanceSource!==navigation){
+      this.clearanceSource=navigation;
+      this.clearanceNavigation=new MourningCaveNavigation(navigation.obstacles);
+      this.clearanceNavigation.domainSource=navigation;
+    }
     return this.clearanceNavigation;
   }
   // The environment still needs the full1.9m root envelope. Inside that broad

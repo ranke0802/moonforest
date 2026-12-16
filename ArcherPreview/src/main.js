@@ -95,6 +95,7 @@ import {createSceneryStrikes} from './scenery-strikes.js';
 import { PlayerStrikeSampler, PLAYER_STRIKE_AIM_YAW, PLAYER_STRIKES, setPlayerGuardLift } from './player-strikes.js';
 import {createJumpPose} from './v03/jump-pose.js';
 import {createPlayerGaze} from './v03/player-gaze.js';
+import {createWarriorScabbard} from './v03/warrior-scabbard.js';
 import {createFootDust} from './v03/foot-dust.js';
 import {JumpSurfaces} from './v03/jump-surfaces.js';
 import {createSwordTrail,setupSwordTrailSettings} from './sword-trail.js';
@@ -405,7 +406,7 @@ function applyAdaptivePerformance(){try{globalThis.localStorage?.setItem(ADAPTIV
 let rollDirection={x:0,z:1},breakfallSeen=0;
 const strikeSampler=new PlayerStrikeSampler();
 // 0.3 jump (v03/jump-pose.js): the lift node's pose layer for the loaded player, and a scratch anchor.
-let jumpPose=null,jumpSurfaces=null,footDust=null,playerGaze=null;const jumpBefore=new Vector3();
+let jumpPose=null,jumpSurfaces=null,footDust=null,playerGaze=null,warriorScabbard=null;const jumpBefore=new Vector3();
 // render() scratch: positions before a move (read by the constraint calls only) and the run step.
 const recoilBefore=new Vector3(),rollBefore=new Vector3(),moveBefore=new Vector3(),moveForward=new Vector3(),moveRight=new Vector3(),moveDirection=new Vector3(),moveStep=new Vector3();
 const frameMovement={x:0,y:0,run:false,alive:true,worldX:0,worldZ:0};const NO_DIRECTION=Object.freeze({x:0,z:0});
@@ -1150,7 +1151,7 @@ async function loadCharacter() {
     await migrateCachedGlb(config, manifestUrl);loadMark('load:cache-migrated');
     const modelUrl = new URL(config.model, manifestUrl);
     const rootUrl = new URL('.', modelUrl).href;
-    meleeAim?.reset();meleeAim=null;jumpPose?.dispose();jumpPose=null;playerGaze?.reset();playerGaze=null;jumpSurfaces?.reset();jumpSurfaces=world.playerJumpSurfaces=null;footDust?.dispose();footDust=null;setPlayerGuardLift(0);swordTrail?.clear();if (animator) animator.dispose();
+    meleeAim?.reset();meleeAim=null;jumpPose?.dispose();jumpPose=null;playerGaze?.reset();playerGaze=null;warriorScabbard?.dispose();warriorScabbard=world.warriorScabbard=null;jumpSurfaces?.reset();jumpSurfaces=world.playerJumpSurfaces=null;footDust?.dispose();footDust=null;setPlayerGuardLift(0);swordTrail?.clear();if (animator) animator.dispose();
     equipment?.dispose(); equipment = null;
     if (container) { for (const mesh of container.meshes) world.shadows.removeShadowCaster(mesh, false); container.dispose(); }
     boss?.combat?.v02Impact?.reset();
@@ -1232,7 +1233,14 @@ async function loadCharacter() {
     boss.playerNodes=Object.fromEntries(container.transformNodes.map(node=>[node.name,node]));
     if(isV2())meleeAim=new PlayerMeleeAim(container);
     // 0.3: the controller jumps; the pose layer lives as long as this player (released above on reload).
-    if(isV2()&&world.gameplayV03)playerGaze=createPlayerGaze({actor,nodes:container.transformNodes,forwardYaw:()=>config?.forwardYaw??0});
+    if(isV2()&&world.gameplayV03){
+      playerGaze=createPlayerGaze({actor,nodes:container.transformNodes,forwardYaw:()=>config?.forwardYaw??0});
+      warriorScabbard=world.warriorScabbard=createWarriorScabbard({
+        scene:world.scene,actor,nodes:container.transformNodes,sword:swordNode,shield:shieldNode,
+        lighting:world.lighting,shadows:world.shadows,
+        initialMode:world.v03?.playing&&!(boss?.combatCount>0)?'noncombat':'combat',
+      });
+    }
     if(isV2()&&world.gameplayV03&&actor.metadata?.jumpLift){
       controller.enableJump();
       jumpSurfaces=world.playerJumpSurfaces=new JumpSurfaces();
@@ -1332,13 +1340,24 @@ async function retryLoading(){
   else await loadCharacter();
 }
 
+let domainBarrierToastAt=-Infinity;
+function notifyDomainBarrierIfBlocked(prevBlockedAt){
+  const arena=world?.navigation?.domainArena;
+  if(!world?.elenaDomainActive||!arena||arena.lastBlockedAt===prevBlockedAt)return;
+  const now=performance.now();
+  if(now-domainBarrierToastAt<2600)return;
+  domainBarrierToastAt=now;
+  toast(t('toast.domainBarrier'));
+}
 function constrainPlayerPosition(previous){
   const radius=playerDimensions(actor).moveRadius;
   const limit=movementLimit(previous);
+  const prevBlockedAt=world.navigation?.domainArena?.lastBlockedAt;
   // 0.3: people and living monsters are bodies (src/v03/body-block.js); the map's solids are solved after them.
   if(world.gameplayV03)world.v03?.blockBodies?.(actor.position,previous,world.riding?.active?Math.max(.64,radius):radius);
   if(world.riding?.active||!jumpSurfaces?.constrain(world,actor.position,previous,controller?.jump,radius,limit))
     world.navigation.constrain(actor.position,previous,world.riding?.active?Math.max(.64,radius):radius,limit);
+  notifyDomainBarrierIfBlocked(prevBlockedAt);
   if(world.mapId==='village')clampVillageExit(actor.position,previous);
 }
 
@@ -1558,7 +1577,9 @@ function render(dt) {
       const beforeRoll=rollBefore.copyFrom(actor.position);
       const distance=(dodgeDistanceAt(result.rollTo,config.dodge)-dodgeDistanceAt(result.rollFrom,config.dodge))*playerDimensions(actor).ratio;
       actor.position.x+=rollDirection.x*distance;actor.position.z+=rollDirection.z*distance;
+      const prevBlockedAt=world.navigation?.domainArena?.lastBlockedAt;
       constrainDodge(actor.position,beforeRoll,world.navigation,boss.encounters,movementLimit(beforeRoll),playerDimensions(actor));
+      notifyDomainBarrierIfBlocked(prevBlockedAt);
       // 0.3: a roll does not pass through people either (monsters keep constrainDodge's own clearance); solids once more after it.
       if(world.gameplayV03&&world.v03?.blockBodies?.(actor.position,beforeRoll,playerDimensions(actor).rollRadius,false)>0)world.navigation.constrain(actor.position,beforeRoll,playerDimensions(actor).moveRadius,movementLimit(beforeRoll));
       if(world.mapId==='village')clampVillageExit(actor.position,beforeRoll);
@@ -1588,7 +1609,7 @@ function render(dt) {
     const nextRest=!!thermal?.idleRest&&!busy&&frameLimit<=(thermal.idleFpsCap??30);
     if(nextRest!==thermalResting){thermalResting=nextRest;applyAdaptiveShadows();}
     const playerAnimationStart=frameDiagnostics.mark();
-    jumpPose?.restore();meleeAim?.restore();playerGaze?.restore();meleeAimDt=dt;
+    jumpPose?.restore();meleeAim?.restore();warriorScabbard?.restore();playerGaze?.restore();meleeAimDt=dt;
     // 0.3 jump: a Blender jump clip (or the plunge's fallback clip) when one covers this frame.
     const jumpShown=jumpPose?.animation(result)??null;
     if(!jumpShown&&result.state==='chainThrow'&&result.moving){
@@ -2010,6 +2031,31 @@ try {
     if(combatResult.moving&&combatResult.state==='chainThrow')world.v03?.runningThrowPose?.(combatResult,animator);
     // 0.3 sword wave: the light combo's whip and elbow limit, before the blade is sampled.
     world.v03?.strikePose?.(combatResult,actor,animator,meleeAimDt);
+    if(warriorScabbard){
+      const inCombat=(boss?.combatCount??0)>0;
+      const isTitleAttract=!!(world.v03&&!world.v03.playing&&inCombat);
+      warriorScabbard.update({
+        dt:meleeAimDt,
+        state:combatResult.state,
+        moving:!!combatResult.moving,
+        sprinting:!!controller?.sprinting,
+        inCombat,
+        charging:(combatResult.chargeProgress??0)>0,
+        guarding:!!combatResult.guarding,
+        dialogueOpen:!!(world.v03?.story?.dialogueOpen||townServices?.isOpen?.()),
+        ridingPhase:world.riding?.phase??'on-foot',
+        sceneActive:!!world.v03?.story?.sceneActive,
+        holdsPlayer:!!world.v03?.holdsPlayer,
+        firstPerson:!!world.firstPerson?.active,
+        dead:!!controller?.dead,
+        captured:!!combatResult.captured,
+        staggered:!!combatResult.staggered,
+        groggy:!!combatResult.groggy,
+        airborne:!!combatResult.airborne,
+        isTitleAttract,
+        weaponProfile:equipment?.slots?.sword?.profile??'',
+      });
+    }
     if(playerGaze){
       const canGaze=!!(world.gameplayV03&&world.v03?.playing&&!world.firstPerson?.active&&!world.riding?.active&&!world.v03.story?.sceneActive&&!world.v03.holdsPlayer&&!combatResult.airborne&&!combatResult.captured&&!combatResult.staggered&&!combatResult.groggy&&!combatResult.guarding&&!ATTACK_STATES.has(combatResult.state)&&!controller?.dead);
       playerGaze.apply(meleeAimDt,canGaze);
@@ -2106,7 +2152,7 @@ try {
       frameLoop?.setPaused(true);frameDiagnostics.suspend();if(!quiet){audio.stopAll();audio.play('portal_depart');}actionAudio.reset();
       boss.hide();releaseNpcInteriorInkResources(world.scene);applyPlayerFlash(container?.meshes,boss?.playerReaction,staminaFeedback);for(const enemy of boss.allPooled)enemy.routeState={};
       goldLoot.clearDrops();goldLootView.clear();projectiles.clear();training.setSelected(null);
-      combatResult=null;meleeAim?.reset();playerGaze?.reset();lungeState.id=null;lungeState.foe=null;strikeSampler.reset();swordTrail?.clear();mapPortal?.dispose();mapPortal=null;
+      combatResult=null;meleeAim?.reset();world?.warriorScabbard?.resetPeaceful({combat:!!(world.v03&&!world.v03.playing)});playerGaze?.reset();lungeState.id=null;lungeState.foe=null;strikeSampler.reset();swordTrail?.clear();mapPortal?.dispose();mapPortal=null;
       world.nextMapPrefetch?.travel(new URL(href,location.href).searchParams.get('character'));world.cancelResourceDownloads?.();
       prepareFixedLayouts(fixedLayoutsForCharacter(new URL(href,location.href).searchParams.get('character'))).catch(()=>{});
     },
