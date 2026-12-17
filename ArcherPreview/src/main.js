@@ -867,7 +867,7 @@ const actions = {
     }else audio.play('ui_error');
     updateButtons();
   },
-  attack() { if(consumeGrabPress())return; if (world?.riding?.active) {world.riding.startGallop();return;} if (ready && allowed('attack') && (!boss?.active || boss.playerAlive)) {if(elenaReview)elenaReview.requestReviewCast();else controller.attack();} },
+  attack() { if(consumeGrabPress())return; if (world?.riding?.active) {world.riding.startGallop();return;} if (ready && allowed('attack') && (!boss?.active || boss.playerAlive)) {if(elenaReview)elenaReview.requestReviewCast();else if(world?.gameplayV03&&world.warriorScabbard?.needsAttackDraw?.({airborne:!!controller?.airborne})&&world.warriorScabbard.beginAttackDraw({held:false}))return;else controller.attack();} },
   setAttackHeld(held, source = 'keyboard') { setAttackHeld(source, held); },
   cancelAttackInput(source) { cancelAttackInput(source); },
   isHudAttackHeld(pointerType) { return isHudAttackHeld(pointerType); },
@@ -884,6 +884,7 @@ const actions = {
 function startDefense(kind){
   const directionInput=world.v03?.pilotMovement??input.value();
   if(kind==='dodge'&&controller.captured){if(world.gameplayV03||!boss.escapeGrab())return;audio.play('grab_escape');}
+  world?.warriorScabbard?.cancelAttackDraw?.();
   if(!controller[kind]())return;
   questLive()?.action(kind);
   if(!controller.held){attackSources.clear();attackPointerTypes.clear();}strikeSampler.reset();boss?.playerReaction.cancelRecoil();
@@ -967,11 +968,26 @@ function setAttackHeld(source, held, pointerType) {
   if(held&&consumeGrabPress())return;
   if(held&&world?.riding?.active){world.riding.startGallop();return;}
   if(elenaReview){if(held&&ready)elenaReview.requestReviewCast();return;}
+  const scabbard=world?.warriorScabbard;
   if (held) {
-    if (!ready || !allowed('attack') || controller.dead || (boss?.active && !boss.playerAlive) || controller.setAttackHeld(true) === false) return;
+    if (!ready || !allowed('attack') || controller.dead || (boss?.active && !boss.playerAlive)) return;
+    if (world?.gameplayV03 && scabbard?.needsAttackDraw?.({ airborne: !!controller?.airborne })) {
+      if (scabbard.beginAttackDraw({ held: true })) {
+        attackSources.add(source);
+        if (source.startsWith('button:')) attackPointerTypes.set(source, pointerType ?? 'unknown');
+        return;
+      }
+    }
+    if (controller.setAttackHeld(true) === false) return;
     attackSources.add(source);
     if(source.startsWith('button:'))attackPointerTypes.set(source,pointerType??'unknown');
-  } else {attackPointerTypes.delete(source);if(attackSources.delete(source))controller?.setAttackHeld(attackSources.size > 0);}
+  } else {
+    attackPointerTypes.delete(source);
+    if(attackSources.delete(source)){
+      if(scabbard?.isAttackDrawing?.())scabbard.setAttackDrawHeld(attackSources.size > 0);
+      else controller?.setAttackHeld(attackSources.size > 0);
+    }
+  }
 }
 
 function isHudAttackHeld(pointerType) {
@@ -997,6 +1013,7 @@ function cancelAttackInput(source,{preserveCompletedCharge=false}={}) {
   if(!source)world?.riding?.stopGallop?.();
   if(source){attackPointerTypes.delete(source);if(!attackSources.delete(source)||attackSources.size)return;}
   else {attackSources.clear();attackPointerTypes.clear();}
+  world?.warriorScabbard?.cancelAttackDraw?.();
   // A lost HUD capture used to retain a completed, buffered ordinary heavy.
   // Starfall needs an actual release, including when queued behind another action.
   if(source&&preserveCompletedCharge&&!controller?.greatAttackLevel){
@@ -2055,6 +2072,11 @@ try {
         isTitleAttract,
         weaponProfile:equipment?.slots?.sword?.profile??'',
       });
+      const pendingAttack=warriorScabbard.consumeReadyAttackDraw?.();
+      if(pendingAttack&&ready&&allowed('attack')&&!controller?.dead&&(!boss?.active||boss.playerAlive)&&!controller?.captured&&!controller?.staggered&&!controller?.groggy&&!world.riding?.active&&!world.v03?.story?.dialogueOpen&&!townServices?.isOpen?.()){
+        if(pendingAttack==='hold'&&attackSources.size>0)controller.setAttackHeld(true);
+        else controller.attack();
+      }
     }
     if(playerGaze){
       const canGaze=!!(world.gameplayV03&&world.v03?.playing&&!world.firstPerson?.active&&!world.riding?.active&&!world.v03.story?.sceneActive&&!world.v03.holdsPlayer&&!combatResult.airborne&&!combatResult.captured&&!combatResult.staggered&&!combatResult.groggy&&!combatResult.guarding&&!ATTACK_STATES.has(combatResult.state)&&!controller?.dead);

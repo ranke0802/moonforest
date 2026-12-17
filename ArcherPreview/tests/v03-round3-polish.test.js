@@ -6,7 +6,13 @@ import { parseHTML } from 'linkedom';
 import { NullEngine, Scene, TransformNode, Vector3, Quaternion, Matrix, Mesh } from '@babylonjs/core';
 import { createWorld, replaceWorldMap } from '../src/world.js';
 import { SKY_YAW_DAMP } from '../src/sky.js';
-import { FAR_BACKDROP_YAW_DAMP, buildVillagePlainsVistaGeometry } from '../src/mountain-backdrop.js';
+import { FAR_BACKDROP_YAW_DAMP } from '../src/mountain-backdrop.js';
+import { settlementPlacements, villagePlainsVistaProps } from '../src/v03/settlement-scenery.js';
+import { villagePlacements } from '../src/fixed-layouts.js';
+import { VILLAGE_PLAINS_OUTSKIRTS_PLACEMENTS } from '../src/village-plains-outskirts.js';
+import { createScabbardStance, STANCE_TIMING } from '../src/v03/scabbard-stance.js';
+import { readRuntimeGltf } from './helpers/read-runtime-gltf.js';
+import { readAccessor } from '../scripts/web-geometry.js';
 import { createElenaDomain, DOMAIN_ARENA_RADIUS } from '../src/v03/elena-domain.js';
 import { CAVE_BOSS } from '../src/witch-cave-layout.js';
 import { MourningCaveNavigation } from '../src/mourning-cave-navigation.js';
@@ -173,40 +179,211 @@ test('Night fireflies stay visible even under thermal skipPollen and inside Mont
     weather.update(1.0, 0.016, pos, dayState);
     assert.equal(weather.glowMesh.isEnabled(), false, 'daytime pollen still disabled by thermal skipPollen');
 
-    // Night fireflies STAY VISIBLE even when thermal skipPollen is true AND inside Montheim Village!
+    // Night fireflies STAY VISIBLE even when thermal skipPollen is true AND inside Montheim Village,
+    // with sparse count (9-16) and delicate scale so night stays atmospheric without swarming.
     const nightState = { nature: true, particleMode: 'firefly', rainIntensity: 0, skipPollen: true, weatherMode: 'clear', timeMode: 'night' };
     weather.syncState(nightState);
     weather.update(2.0, 0.016, pos, nightState);
     assert.equal(weather.glowMesh.isEnabled(), true, 'night fireflies remain visible under thermal skipPollen');
     assert.equal(weather.glowMesh.material._vectors4.uExclude.w, 0, 'village night fireflies are not culled by 41m exclusion');
+    assert.ok(weather.glowMesh.thinInstanceCount >= 8 && weather.glowMesh.thinInstanceCount <= 16, `sparse mobile firefly count (got ${weather.glowMesh.thinInstanceCount})`);
+    assert.ok(weather.glowMesh.material._floats.uScale <= 0.15, `delicate firefly size (got ${weather.glowMesh.material._floats.uScale})`);
     weather.dispose();
   } finally {
     engine.dispose();
   }
 });
 
-test('Village -> Great Plains painted WebP vista asset exists, faces village (+X left u=0 to -X right u=1), and activates only in village', () => {
-  const webpPath = resolve(import.meta.dirname, '../src/v03/art/village-plains-vista.webp');
-  assert.ok(existsSync(webpPath), 'village-plains-vista.webp exists');
-  const bytes = statSync(webpPath).size;
-  assert.ok(bytes > 20_000 && bytes < 200_000, `lightweight WebP size (${bytes} B)`);
-
-  const g = buildVillagePlainsVistaGeometry();
-  // First vertex (u=0) is screen-left (+X) in RHS looking +Z; last vertex (u=1) is screen-right (-X)
-  assert.ok(g.positions[0] > 15, 'u=0 sits on +X (screen-left)');
-  assert.ok(g.positions[g.positions.length - 6] < -15, 'u=1 sits on -X (screen-right)');
-
+test('Village -> Great Plains north-gate vista uses real 3D outskirts wagon & rail fences instead of mismatched 2D WebP billboard', () => {
   const engine = new NullEngine();
   try {
     const world = withEditionDoc(() => createWorld(engine, { village: true, gameplayV03: true, touchDevice: false }));
-    const vista = world.mountains.metadata.villagePlainsVista;
-    assert.ok(vista, 'villagePlainsVista mesh created');
-    assert.equal(vista.isEnabled(), true, 'enabled in Montheim Village');
-    replaceWorldMap(world, 'warrior-plains');
-    assert.equal(vista.isEnabled(), false, 'disabled in Great Plains');
-    replaceWorldMap(world, 'warrior-v3');
-    assert.equal(vista.isEnabled(), true, 're-enabled returning to Montheim Village');
+    assert.equal(world.mountains.metadata.villagePlainsVista, undefined, 'no flat 2D WebP billboard card cutting through real 3D outskirts');
+    assert.equal(world.scene.getMeshByName('village-plains-vista'), null, 'village-plains-vista mesh removed');
   } finally {
+    engine.dispose();
+  }
+
+  const town03 = settlementPlacements('village', [...villagePlacements(), ...VILLAGE_PLAINS_OUTSKIRTS_PLACEMENTS]);
+  const villageManifest = JSON.parse(readFileSync(resolve(import.meta.dirname, '../public/assets/village.json'), 'utf8'));
+  const wagon = town03.find(p => p.id === 'v03-vista-opening-wagon');
+  assert.ok(wagon && wagon.asset === 'covered-wagon', 'real 3D covered wagon placed on north Great Plains road');
+  assert.ok(Math.abs(wagon.x - 0.79) < 0.05 && Math.abs(wagon.z - 100.3) < 0.1, 'wagon matches exact plainsToVillage coordinates');
+  assert.equal(wagon.colliderRadius, 0, 'outskirts vista wagon adds zero village collision');
+  const fences = villagePlainsVistaProps.filter(p => p.asset === 'rail-fence');
+  assert.ok(fences.length >= 8, 'real 3D Great Plains rail fences mirror road shoulder & meadow');
+  for (const prop of villagePlainsVistaProps) {
+    assert.ok(town03.includes(prop), `${prop.id} included in 0.3 village overlay`);
+    assert.ok(villageManifest.assets[prop.asset], `${prop.asset} reuses existing village.json KTX2 asset (0 extra models/textures)`);
+  }
+});
+
+test('Attack input while sheathed plays brisk draw first, then chains into tap-slash or held-charge, with 0 delay when already drawn', () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  try {
+    const rig = makeMockWarriorRig(scene);
+    const scab = createWarriorScabbard({
+      scene, actor: rig.actor, nodes: rig.nodes, sword: rig.sword, shield: rig.shield, initialMode: 'noncombat',
+    });
+    assert.equal(scab.needsAttackDraw(), true, 'sheathed sword requires draw-first on attack');
+    assert.equal(scab.needsAttackDraw({ airborne: true }), false, 'mid-air plunge attacks stay immediate');
+    assert.equal(scab.needsAttackDraw({ weaponProfile: 'trophy:goblin-archer-bow' }), false, 'non-sword trophies stay immediate');
+
+    // 1. Tap attack while sheathed -> begins brisk coaxial draw -> releasing mid-draw queues a single tap slash
+    assert.equal(scab.beginAttackDraw({ held: true }), true);
+    assert.equal(scab.isAttackDrawing(), true);
+    assert.equal(scab.transitionKind, 'draw');
+    scab.setAttackDrawHeld(false);
+    let readyKind = null;
+    for (let i = 0; i < 30 && !readyKind; i++) {
+      scab.restore();
+      scab.update({ dt: 0.03, state: 'idle', moving: false, inCombat: false });
+      readyKind = scab.consumeReadyAttackDraw();
+    }
+    assert.equal(readyKind, 'tap', 'tap-attack while sheathed finishes draw and emits tap attack');
+    assert.equal(scab.swordInScabbard, false, 'sword is drawn in hand when slash fires');
+    assert.equal(scab.needsAttackDraw(), false, 'subsequent attacks while drawn have 0 draw delay');
+
+    // 2. Hold attack while sheathed -> keeping button held emits held charge once draw finishes
+    scab.resetPeaceful({ combat: false });
+    assert.equal(scab.beginAttackDraw({ held: true }), true);
+    readyKind = null;
+    for (let i = 0; i < 30 && !readyKind; i++) {
+      scab.restore();
+      scab.update({ dt: 0.03, state: 'idle', moving: false, inCombat: false });
+      readyKind = scab.consumeReadyAttackDraw();
+    }
+    assert.equal(readyKind, 'hold', 'held-attack while sheathed chains directly into held charge');
+
+    // 3. Dodge / dialogue / cancel interrupts pending attack draw without phantom strike
+    scab.resetPeaceful({ combat: false });
+    assert.equal(scab.beginAttackDraw({ held: false }), true);
+    scab.cancelAttackDraw();
+    assert.equal(scab.isAttackDrawing(), false);
+    assert.equal(scab.consumeReadyAttackDraw(), null);
+
+    scab.dispose();
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
+});
+
+test('Real warrior-v3 rig: combat guard keeps wrist straight (<15 deg) with cutting edge facing forward, and draw/sheathe stay kink-free with <0.5mm handoff', async () => {
+  const base = new URL('../public/assets/', import.meta.url);
+  const config = JSON.parse(readFileSync(new URL('warrior-v3-mobile2k.json', base), 'utf8'));
+  const { gltf, files } = await readRuntimeGltf(new URL(config.model, base));
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  scene.useRightHandedSystem = true;
+  try {
+    const root = new TransformNode('warrior-root', scene);
+    root.scaling.setAll(config.scale ?? 1.8146);
+    const nodes = gltf.nodes.map(n => {
+      const nd = new TransformNode(n.name, scene);
+      nd.position.copyFromFloats(...(n.translation ?? [0, 0, 0]));
+      nd.rotationQuaternion = Quaternion.FromArray(n.rotation ?? [0, 0, 0, 1]);
+      nd.scaling.copyFromFloats(...(n.scale ?? [1, 1, 1]));
+      return nd;
+    });
+    gltf.nodes.forEach((n, i) => (n.children ?? []).forEach(c => { nodes[c].parent = nodes[i]; }));
+    for (const idx of gltf.scenes[gltf.scene ?? 0].nodes) nodes[idx].parent = root;
+
+    const read = i => {
+      const a = gltf.accessors[i], w = { SCALAR: 1, VEC3: 3, VEC4: 4 }[a.type];
+      const v = readAccessor(gltf, files, i);
+      return Array.from({ length: a.count }, (_, k) => Array.from(v.subarray(k * w, (k + 1) * w)));
+    };
+    const sampleClip = (clipName, t = 0) => {
+      const clip = gltf.animations.find(a => a.name === clipName);
+      for (const ch of clip.channels) {
+        const smp = clip.samplers[ch.sampler];
+        const times = read(smp.input).flat();
+        const vals = read(smp.output);
+        let idx = 0;
+        while (idx + 1 < times.length && times[idx + 1] <= t) idx++;
+        const v = vals[idx], nd = nodes[ch.target.node];
+        if (ch.target.path === 'rotation') nd.rotationQuaternion.copyFromFloats(v[0], v[1], v[2], v[3]);
+        else if (ch.target.path === 'translation') nd.position.copyFromFloats(v[0], v[1], v[2]);
+        else if (ch.target.path === 'scale') nd.scaling.copyFromFloats(v[0], v[1], v[2]);
+      }
+      root.computeWorldMatrix(true);
+      for (const n of nodes) n.computeWorldMatrix(true);
+    };
+
+    const by = name => nodes.find(x => x.name === name);
+    const rFore = by('mixamorig:RightForeArm'), rHand = by('mixamorig:RightHand'), rMid = by('mixamorig:RightHandMiddle1');
+    const sword = by('Golden_Oathblade');
+
+    const measureWristAndBlade = () => {
+      root.computeWorldMatrix(true);
+      for (const n of [rFore, rHand, rMid, sword]) n.computeWorldMatrix(true);
+      const fd = rHand.getAbsolutePosition().subtract(rFore.getAbsolutePosition()).normalize();
+      const hd = rMid.getAbsolutePosition().subtract(rHand.getAbsolutePosition()).normalize();
+      const bendDeg = Math.acos(Math.max(-1, Math.min(1, Vector3.Dot(fd, hd)))) * 180 / Math.PI;
+      const qL = rHand.rotationQuaternion.clone().normalize();
+      const qT = new Quaternion(0, qL.y, 0, qL.w);
+      const tl = Math.hypot(qT.y, qT.w);
+      if (tl > 1e-6) { qT.y /= tl; qT.w /= tl; } else qT.set(0, 0, 0, 1);
+      const qS = qL.multiply(qT.clone().conjugate());
+      const swingDeg = 2 * Math.acos(Math.min(1, Math.abs(qS.w))) * 180 / Math.PI;
+      const twistDeg = 2 * Math.acos(Math.min(1, Math.abs(qT.w))) * 180 / Math.PI;
+      const sm = sword.getWorldMatrix();
+      const edge = Vector3.TransformNormal(Vector3.RightReadOnly, sm).normalize();
+      const flat = Vector3.TransformNormal(new Vector3(0, 0, 1), sm).normalize();
+      const guardW = Vector3.TransformCoordinates(new Vector3(0, 0.50, 0), sm);
+      return { bendDeg, swingDeg, twistDeg, edge, flat, guardW };
+    };
+
+    sampleClip(config.animations.idle, 0);
+    const stance = createScabbardStance({ scene, actor: root, nodes, sword });
+
+    // 1. Combat Idle Guard: straight wrist (<15 deg) & cutting edge (+X) facing forward (+Z), flat (+Z) sideways!
+    stance.setMode('combat', { instant: true });
+    stance.apply({ dt: 0, state: 'idle', moving: false });
+    const guard = measureWristAndBlade();
+    assert.ok(guard.bendDeg < 15, `combat idle wrist bend must stay straight (<15 deg, got ${guard.bendDeg.toFixed(1)})`);
+    assert.ok(guard.swingDeg < 15, `combat idle wrist swing must stay straight (<15 deg, got ${guard.swingDeg.toFixed(1)})`);
+    assert.ok(guard.twistDeg < 18, `combat idle wrist twist transferred to forearm (<18 deg, got ${guard.twistDeg.toFixed(1)})`);
+    assert.ok(guard.edge.z > 0.70, `sword cutting edge (+X) must face forward (+Z > 0.70, got ${guard.edge.z.toFixed(3)})`);
+    assert.ok(Math.abs(guard.flat.z) < 0.22, `sword flat face (+Z) must face sideways (|z| < 0.22, got ${guard.flat.z.toFixed(3)})`);
+    stance.restore();
+
+    // 2. Non-combat Idle & Run: empty right hand relaxed (<18 deg)
+    stance.setMode('noncombat', { instant: true });
+    stance.apply({ dt: 0, state: 'idle', moving: false });
+    const ncIdle = measureWristAndBlade();
+    assert.ok(ncIdle.bendDeg < 18 && ncIdle.twistDeg < 18, `noncombat idle hand relaxed (bend=${ncIdle.bendDeg.toFixed(1)}, twist=${ncIdle.twistDeg.toFixed(1)})`);
+    stance.restore();
+
+    sampleClip(config.animations.run, 0.2);
+    stance.apply({ dt: 0, state: 'run', moving: true });
+    const ncRun = measureWristAndBlade();
+    assert.ok(ncRun.bendDeg < 18 && ncRun.twistDeg < 18, `noncombat run hand relaxed (bend=${ncRun.bendDeg.toFixed(1)}, twist=${ncRun.twistDeg.toFixed(1)})`);
+    stance.restore();
+
+    // 3. Draw & Sheathe: <0.5mm handoff continuity & zero extreme wrist kinks (<60 deg across entire motion)
+    for (const [kind, dur, split] of [['draw', STANCE_TIMING.drawSeconds, STANCE_TIMING.drawClearAt], ['sheathe', STANCE_TIMING.sheatheSeconds, STANCE_TIMING.sheatheTipAt]]) {
+      stance.setMode(kind === 'draw' ? 'noncombat' : 'combat', { instant: true });
+      stance.setMode(kind === 'draw' ? 'combat' : 'noncombat', { instant: false });
+      let beforeSplit = null, afterSplit = null;
+      for (const p of [0.10, 0.22, split - 0.001, split + 0.001, 0.55, 0.75, 0.90, 0.99]) {
+        sampleClip(config.animations.idle, 0);
+        stance.apply({ dt: 0, state: 'idle', moving: false, transitionTime: p * dur });
+        const m = measureWristAndBlade();
+        assert.ok(m.bendDeg < 60, `${kind} p=${p.toFixed(3)} wrist bend must stay natural (<60 deg, got ${m.bendDeg.toFixed(1)})`);
+        if (Math.abs(p - (split - 0.001)) < 1e-6) beforeSplit = m;
+        if (Math.abs(p - (split + 0.001)) < 1e-6) afterSplit = m;
+        stance.restore();
+      }
+      assert.ok(Vector3.Distance(beforeSplit.guardW, afterSplit.guardW) < 0.0005, `${kind} handoff guard jump < 0.5mm`);
+      assert.ok(Vector3.Dot(beforeSplit.edge, afterSplit.edge) > 0.999, `${kind} handoff edge alignment seamless`);
+    }
+
+    stance.dispose();
+  } finally {
+    scene.dispose();
     engine.dispose();
   }
 });

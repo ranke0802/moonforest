@@ -918,23 +918,19 @@ export function createV03Remaster({
               mMat.setColor3('uSunGlow',mountainGlow);
               if(mMat.setVector2)mMat.setVector2('uImageProc',mountainImageProc);
               const midMat=world.mountains.metadata.midgroundMaterial;
-              const vistaMat=world.mountains.metadata.villagePlainsVistaMaterial;
-              if(midMat?.setColor3||vistaMat?.setColor3){
+              if(midMat?.setColor3){
                 midTintColor.set(midR,midG,midB);
                 midGroundColor.set(
                   Math.max(0.06,0.34*gTint[0]*(1-night*0.62)*(1-rainMix*0.18)),
                   Math.max(0.08,0.41*gTint[1]*(1-night*0.54)*(1-rainMix*0.14)),
                   Math.max(0.06,0.24*gTint[2]*(1-night*0.32)*(1-rainMix*0.06))
                 );
-                for(const bm of [midMat,vistaMat]){
-                  if(!bm?.setColor3)continue;
-                  bm.setColor3('uTint',midTintColor);
-                  bm.setColor3('uHaze',mountainHaze);
-                  bm.setFloat('uHazeStrength',midHaze);
-                  bm.setColor3('uSunGlow',mountainGlow);
-                  bm.setColor3('uGroundBlend',midGroundColor);
-                  if(bm.setVector2)bm.setVector2('uImageProc',mountainImageProc);
-                }
+                midMat.setColor3('uTint',midTintColor);
+                midMat.setColor3('uHaze',mountainHaze);
+                midMat.setFloat('uHazeStrength',midHaze);
+                midMat.setColor3('uSunGlow',mountainGlow);
+                midMat.setColor3('uGroundBlend',midGroundColor);
+                if(midMat.setVector2)midMat.setVector2('uImageProc',mountainImageProc);
               }
             }
           }else{
@@ -973,16 +969,14 @@ export function createV03Remaster({
             mMat.setColor3('uSunGlow',BLACK);
             if(mMat.setVector2)mMat.setVector2('uImageProc',mountainImageProc);
             const midMat=world.mountains.metadata.midgroundMaterial;
-            const vistaMat=world.mountains.metadata.villagePlainsVistaMaterial;
-            for(const bm of [midMat,vistaMat]){
-              if(!bm?.setColor3)continue;
-              bm.setColor3('uTint',WHITE);
-              bm.setColor3('uHaze',SKY_HORIZON);
-              bm.setFloat('uHazeStrength',0.08);
-              bm.setColor3('uSunGlow',BLACK);
+            if(midMat?.setColor3){
+              midMat.setColor3('uTint',WHITE);
+              midMat.setColor3('uHaze',SKY_HORIZON);
+              midMat.setFloat('uHazeStrength',0.08);
+              midMat.setColor3('uSunGlow',BLACK);
               midGroundColor.set(0.35,0.42,0.25);
-              bm.setColor3('uGroundBlend',midGroundColor);
-              if(bm.setVector2)bm.setVector2('uImageProc',mountainImageProc);
+              midMat.setColor3('uGroundBlend',midGroundColor);
+              if(midMat.setVector2)midMat.setVector2('uImageProc',mountainImageProc);
             }
           }else if(mMat?.albedoColor){
             if(mMat.isFrozen)mMat.unfreeze();

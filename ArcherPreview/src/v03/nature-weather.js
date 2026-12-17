@@ -38,7 +38,7 @@ void main(void){
   float edgeFade=smoothstep(0.0,0.24,min(edgeDist.x,min(edgeDist.y,edgeDist.z)));
   float nearCamFade=smoothstep(1.6,3.8,length(centerW-uEyePos));
   float blink=0.5+0.5*sin(uTime*1.85+moteSeed.w*17.0);
-  float pulse=0.48+0.52*blink;
+  float pulse=0.30+0.70*blink;
   // Camera-facing billboard quad
   vec3 camRight=vec3(view[0][0],view[1][0],view[2][0]);
   vec3 camUp=vec3(view[0][1],view[1][1],view[2][1]);
@@ -284,7 +284,7 @@ export function createV03NatureWeather(world,{ios=false}={}){
   const scene=world.scene;
   const touch=!!world.touchDevice;
   const moteCount=ios?56:touch?72:96;
-  const fireflyCount=ios?28:touch?36:44;
+  const fireflyCount=ios?9:touch?12:16;
   const rainCount=ios?110:touch?140:200;
   const rippleCount=ios?24:touch?30:40;
   const rayCount=1;
@@ -410,7 +410,7 @@ export function createV03NatureWeather(world,{ios=false}={}){
   godrayMat.setFloat('uIntensity',0);
 
   const pollenBox=new Vector3(26,5.5,26);
-  const fireflyBox=new Vector3(17,3.4,17);
+  const fireflyBox=new Vector3(26,4.4,26);
   const rainBox=new Vector3(24,14,24);
   const excludeZone=new Vector4(0,0,0,0);
   const colorA=new Color3(1.0,0.95,0.72),colorB=new Color3(0.84,1.0,0.76);
@@ -490,15 +490,15 @@ export function createV03NatureWeather(world,{ios=false}={}){
       glowMat.setFloat('uTime',seconds);
       glowMat.setVector3('uCenter',center);
       glowMat.setVector3('uEyePos',eye);
-      const glowIntensity=(isFirefly?2.25:0.56)*fade;
+      const glowIntensity=(isFirefly?1.55:0.56)*fade;
       if(glowStyleDirty){
         glowStyleDirty=false;
         glowMesh.thinInstanceCount=isFirefly?fireflyCount:moteCount;
         glowMat.setVector3('uBoxSize',isFirefly?fireflyBox:pollenBox);
-        // Allow gentle night fireflies across Montheim Village too (2026-12-16 S23 review).
+        // Allow gentle sparse night fireflies across Montheim Village too.
         excludeZone.set(0,0,0,0.0);
         glowMat.setVector4('uExclude',excludeZone);
-        glowMat.setFloat('uScale',isFirefly?0.21:0.058);
+        glowMat.setFloat('uScale',isFirefly?0.135:0.058);
         glowMat.setFloat('uSpeed',isFirefly?0.72:0.55);
         glowMat.setColor3('uColorA',colorA);
         glowMat.setColor3('uColorB',colorB);

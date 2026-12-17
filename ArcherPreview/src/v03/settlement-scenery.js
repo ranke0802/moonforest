@@ -63,6 +63,21 @@ export const villagePolish = Object.freeze([
   structure('v03-herbalist-crates','crate-barrel-cluster',-5.4,-7.4,.4,'prop',.62),
 ]);
 
+// 0.3 Montheim Village -> Great Plains north-gate true 3D continuity: reuse existing
+// village.json KTX2 assets (covered-wagon + rail-fence, 0 extra textures/models) at exact
+// plainsToVillage coordinates matching Great Plains entrance landmarks (wagon + road fences).
+export const villagePlainsVistaProps = Object.freeze([
+  {id:'v03-vista-opening-wagon',asset:'covered-wagon',x:0.79,z:100.30,yaw:-3.244,scale:1,elevation:0.213,kind:'prop',decorative:true,background:true,colliderRadius:0,villagePlainsOutskirts:true},
+  {id:'v03-vista-rail-25',asset:'rail-fence',x:5.60,z:85.72,yaw:-1.466,scale:0.85,elevation:0.120,kind:'fence',decorative:true,background:true,colliderRadius:0,villagePlainsOutskirts:true},
+  {id:'v03-vista-rail-26',asset:'rail-fence',x:7.05,z:91.63,yaw:-1.466,scale:0.85,elevation:0.137,kind:'fence',decorative:true,background:true,colliderRadius:0,villagePlainsOutskirts:true},
+  {id:'v03-vista-rail-27',asset:'rail-fence',x:6.65,z:98.32,yaw:-1.566,scale:0.85,elevation:0.117,kind:'fence',decorative:true,background:true,colliderRadius:0,villagePlainsOutskirts:true},
+  {id:'v03-vista-rail-9',asset:'rail-fence',x:-21.05,z:127.60,yaw:-1.666,scale:0.85,elevation:0.618,kind:'fence',decorative:true,background:true,colliderRadius:0,villagePlainsOutskirts:true},
+  {id:'v03-vista-rail-10',asset:'rail-fence',x:-22.37,z:134.69,yaw:-1.666,scale:0.85,elevation:0.201,kind:'fence',decorative:true,background:true,colliderRadius:0,villagePlainsOutskirts:true},
+  {id:'v03-vista-rail-11',asset:'rail-fence',x:-13.44,z:150.45,yaw:-1.716,scale:0.85,elevation:-0.039,kind:'fence',decorative:true,background:true,colliderRadius:0,villagePlainsOutskirts:true},
+  {id:'v03-vista-rail-12',asset:'rail-fence',x:-14.75,z:157.54,yaw:-1.766,scale:0.85,elevation:-0.126,kind:'fence',decorative:true,background:true,colliderRadius:0,villagePlainsOutskirts:true},
+  {id:'v03-vista-rail-13',asset:'rail-fence',x:-16.98,z:165.03,yaw:-1.816,scale:0.85,elevation:0.050,kind:'fence',decorative:true,background:true,colliderRadius:0,villagePlainsOutskirts:true},
+]);
+
 // 0.3 Great Plains shallow river fords (flat stepping stones + bank markers that
 // invite players to wade across and trigger the plains-river ripple shader).
 export const plainsFords = Object.freeze([
@@ -230,7 +245,7 @@ export function settlementPlacements(mapId,base) {
   }else if(mapId==='monster-forest'){
     placements=[...base.map(clampForestOuterTree),...forestGoblinCamp,...forestCaveApproach];
   }else if(mapId==='village'){
-    placements=[...base.filter(p=>!excludedVillagePlacements.has(p.id)),inn,...villageGate,...villagePolish];
+    placements=[...base.filter(p=>!excludedVillagePlacements.has(p.id)),inn,...villageGate,...villagePolish,...villagePlainsVistaProps];
   }else{
     placements=[...base.filter(p=>!summitRocks.has(p.id)),...farGate,...plainsFords,...plainsRuins];
   }

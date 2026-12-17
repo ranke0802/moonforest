@@ -476,7 +476,7 @@ test('0.3 outdoor rocks/trees/bushes match terrain color space, bind base ground
   const actualDir = weatherFx.godrayMesh.material._vectors3.uRayDir;
   assert.ok(Vector3.Dot(actualDir, expDir) > 0.999, '3D moonbeam shaft aligns with rotated world-space moon direction');
   skyDummy.dispose(); world.sky.mesh = null;
-  assert.ok(weatherFx.glowMesh.thinInstanceCount >= 24 && weatherFx.glowMesh.thinInstanceCount <= 48, `firefly count stays balanced (got ${weatherFx.glowMesh.thinInstanceCount})`);
+  assert.ok(weatherFx.glowMesh.thinInstanceCount >= 8 && weatherFx.glowMesh.thinInstanceCount <= 18, `firefly count stays sparse & atmospheric (got ${weatherFx.glowMesh.thinInstanceCount})`);
   remaster.setAutoWeather('rain', 2.0, {instant: true});
   remaster.tick(2.5, 0.016, {x: 12, y: 1.5, z: -8}, {playing: true});
   assert.equal(weatherFx.rainMesh.isEnabled(), true, 'rain streaks active in night rain');

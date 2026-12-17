@@ -24,6 +24,9 @@ export const WARRIOR_SCABBARD_POLICY = Object.freeze({
   postCombatSheatheDelay: 2.6,
   preMountSheatheSeconds: 0.72,
   preMountSafetyTimeout: 1.05,
+  attackDrawSeconds: 0.42,
+  attackDrawReleaseAt: 0.86,
+  attackDrawSafetyTimeout: 0.65,
 });
 
 const COMBAT_ACTIVE_STATES = new Set([
@@ -59,6 +62,10 @@ export function createWarriorScabbard({
   let calmTimer = initialMode === 'combat' ? WARRIOR_SCABBARD_POLICY.postCombatSheatheDelay : 0;
   let preMountActive = false;
   let preMountElapsed = 0;
+  let attackDrawActive = false;
+  let attackDrawHeld = false;
+  let attackDrawReady = null;
+  let attackDrawElapsed = 0;
   let lastDesiredReason = initialMode === 'combat' ? 'combat' : 'peaceful';
   const loadGlb = loadModel ?? ((url, targetScene) =>
     loadTrackedContainer(targetScene, () => SceneLoader.LoadAssetContainerAsync(url.href ?? String(url), '', targetScene, undefined, '.glb')));
@@ -117,6 +124,53 @@ export function createWarriorScabbard({
     preMountElapsed = 0;
   }
 
+  function cancelAttackDraw() {
+    attackDrawActive = false;
+    attackDrawHeld = false;
+    attackDrawReady = null;
+    attackDrawElapsed = 0;
+  }
+
+  function needsAttackDraw({ airborne = false, weaponProfile = '' } = {}) {
+    if (disposed || airborne || !stance.scabbardVisible || NON_SCABBARD_TROPHIES.has(weaponProfile)) return false;
+    return attackDrawActive || stance.swordInScabbard;
+  }
+
+  function beginAttackDraw({ held = false } = {}) {
+    if (disposed || !stance.scabbardVisible) return false;
+    clearPreMount();
+    calmTimer = WARRIOR_SCABBARD_POLICY.postCombatSheatheDelay;
+    lastDesiredReason = 'attack-draw';
+    if (attackDrawActive) {
+      if (held) attackDrawHeld = true;
+      return true;
+    }
+    if (!stance.swordInScabbard) return false;
+    attackDrawActive = true;
+    attackDrawHeld = !!held;
+    attackDrawReady = null;
+    attackDrawElapsed = 0;
+    if (stance.transitionKind !== 'draw') {
+      stance.setMode('combat', { duration: WARRIOR_SCABBARD_POLICY.attackDrawSeconds });
+    }
+    return true;
+  }
+
+  function setAttackDrawHeld(held) {
+    if (!attackDrawActive) return;
+    attackDrawHeld = !!held;
+  }
+
+  function isAttackDrawing() {
+    return attackDrawActive;
+  }
+
+  function consumeReadyAttackDraw() {
+    const ready = attackDrawReady;
+    attackDrawReady = null;
+    return ready;
+  }
+
   function isPreMountSheathing() {
     if (!preMountActive) return false;
     if (stance.swordInScabbard && !stance.transitioning) {
@@ -137,6 +191,7 @@ export function createWarriorScabbard({
 
   function resetPeaceful({ combat = false } = {}) {
     clearPreMount();
+    cancelAttackDraw();
     stance.restore();
     if (combat) {
       calmTimer = WARRIOR_SCABBARD_POLICY.postCombatSheatheDelay;
@@ -179,6 +234,7 @@ export function createWarriorScabbard({
     const incompatibleWeapon = NON_SCABBARD_TROPHIES.has(weaponProfile);
     if (incompatibleWeapon || firstPerson) {
       clearPreMount();
+      cancelAttackDraw();
       stance.setScabbardVisible(false);
       return stance.apply({ dt: step, enabled: false, state, moving, sprinting });
     }
@@ -187,6 +243,7 @@ export function createWarriorScabbard({
     const swordHiddenByCutscene = !!(sceneActive && sword && !sword.isEnabled?.(false));
     if (swordHiddenByCutscene || holdsPlayer) {
       clearPreMount();
+      cancelAttackDraw();
       stance.setScabbardVisible(false);
       stance.restore();
       return false;
@@ -201,6 +258,7 @@ export function createWarriorScabbard({
     const isHorseRidePhase = ridingPhase === 'loading' || ridingPhase === 'approaching' ||
       ridingPhase === 'mounting' || ridingPhase === 'mounted' || ridingPhase === 'dismounting';
     if (ridingPhase === 'sheathing' || preMountActive) {
+      cancelAttackDraw();
       lastDesiredReason = 'pre-mount';
       calmTimer = 0;
       if (!stance.swordInScabbard && !stance.transitioning) {
@@ -213,6 +271,7 @@ export function createWarriorScabbard({
       return applied;
     }
     if (isHorseRidePhase) {
+      cancelAttackDraw();
       lastDesiredReason = 'mounted';
       calmTimer = 0;
       if (!stance.swordInScabbard || stance.transitioning) {
@@ -228,6 +287,7 @@ export function createWarriorScabbard({
     const combatEngaged = !!inCombat || !!isTitleAttract;
     if (combatAction || dead || captured || staggered || groggy || airborne) {
       clearPreMount();
+      cancelAttackDraw();
       if (combatAction || combatEngaged) {
         calmTimer = WARRIOR_SCABBARD_POLICY.postCombatSheatheDelay;
         lastDesiredReason = 'combat-action';
@@ -238,6 +298,30 @@ export function createWarriorScabbard({
       // Yield all upper-body bones to combat clips, meleeAim, jumpPose, knockdowns & reactions.
       stance.restore();
       return false;
+    }
+
+    // 4b. Attack-button triggered brisk coaxial draw (sheathed -> draw -> chain seamlessly into attack/charge).
+    if (attackDrawActive) {
+      if (dialogueOpen) {
+        cancelAttackDraw();
+      } else {
+        calmTimer = WARRIOR_SCABBARD_POLICY.postCombatSheatheDelay;
+        lastDesiredReason = 'attack-draw';
+        attackDrawElapsed += step;
+        if (stance.mode !== 'combat') {
+          stance.setMode('combat', { duration: WARRIOR_SCABBARD_POLICY.attackDrawSeconds });
+        }
+        const applied = stance.apply({ dt: step, enabled: true, state: moving ? 'run' : 'idle', moving, sprinting });
+        const bladeReady = !stance.swordInScabbard && (!stance.transitioning || stance.transitionProgress >= WARRIOR_SCABBARD_POLICY.attackDrawReleaseAt);
+        if (bladeReady || attackDrawElapsed >= WARRIOR_SCABBARD_POLICY.attackDrawSafetyTimeout) {
+          stance.setMode('combat', { instant: true });
+          attackDrawReady = attackDrawHeld ? 'hold' : 'tap';
+          attackDrawActive = false;
+          attackDrawHeld = false;
+          attackDrawElapsed = 0;
+        }
+        return applied;
+      }
     }
 
     // 5. Dialogue / Town Shop open -> smoothly sheathe sword immediately!
@@ -303,6 +387,12 @@ export function createWarriorScabbard({
     beginPreMountSheathe,
     clearPreMount,
     isPreMountSheathing,
+    needsAttackDraw,
+    beginAttackDraw,
+    setAttackDrawHeld,
+    cancelAttackDraw,
+    isAttackDrawing,
+    consumeReadyAttackDraw,
     resetPeaceful,
     restore,
     update,
@@ -316,6 +406,7 @@ export function createWarriorScabbard({
         scabbardLoaded,
         calmTimer: +calmTimer.toFixed(2),
         preMountActive,
+        attackDrawActive,
         reason: lastDesiredReason,
       };
     },
