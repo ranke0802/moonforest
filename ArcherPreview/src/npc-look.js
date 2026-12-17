@@ -2,22 +2,44 @@ import {applyCharacterSurfaceStyle,registerCharacterInk} from './character-style
 import {isRuntimeOutline} from './character-outlines.js';
 import {MaterialPluginBase} from '@babylonjs/core/Materials/materialPluginBase.js';
 import {Color3} from '@babylonjs/core/Maths/math.color.js';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {registerNpcInteriorInk} from './npc-interior-ink.js';
 
 const bounded=(value,min,max,fallback)=>Number.isFinite(value)?Math.max(min,Math.min(max,value)):fallback;
 const plugins=new WeakMap();
 const npcOutline=new Color3(.028,.022,.030);
+const DEFAULT_NPC_LIGHT=new Vector3(-.35,.65,.75).normalize();
 export function npcLookProfile(value={}){return {toon:true,pbr:false,outline:value.outline!==false,outlinePixels:bounded(value.outlinePixels,0,4,.6),interior:value.interior!==false,interiorStrength:bounded(value.interiorStrength,0,1,.25),brightness:bounded(value.brightness,.1,3,1.2)};}
 export class NpcToonBands extends MaterialPluginBase{
  constructor(material){super(material,'MoonforestNpcToonBands',336,{MOONFOREST_NPC_TOON:true},true,false);this.doNotSerialize=true;this.registerForExtraEvents=true;this._enable(true);}
  getClassName(){return 'MoonforestNpcToonBands';}
- getUniforms(){return {ubo:[{name:'npcPaint',size:2,type:'vec2'}],fragment:'uniform vec2 npcPaint;'};}
- hardBindForSubMesh(buffer,_scene,_engine,subMesh){const look=subMesh.getRenderingMesh().metadata?.npcLook;buffer.updateFloat2('npcPaint',look?1:0,look?.brightness??1);}
+ getUniforms(){return {ubo:[{name:'npcPaint',size:2,type:'vec2'},{name:'npcLightDir',size:4,type:'vec4'}],fragment:'uniform vec2 npcPaint; uniform vec4 npcLightDir;'};}
+ hardBindForSubMesh(buffer,_scene,_engine,subMesh){
+  const meta=subMesh.getRenderingMesh().metadata,look=meta?.npcLook,forge=meta?.forgeToon===true;
+  if(forge){
+   const dir=meta.forgeLightDir??DEFAULT_NPC_LIGHT;
+   buffer.updateFloat2('npcPaint',2,look?.brightness??1.12);
+   buffer.updateFloat4('npcLightDir',dir.x,dir.y,dir.z,meta.forgeHearthGlow??.35);
+  }else{
+   buffer.updateFloat2('npcPaint',look?1:0,look?.brightness??1);
+   buffer.updateFloat4('npcLightDir',DEFAULT_NPC_LIGHT.x,DEFAULT_NPC_LIGHT.y,DEFAULT_NPC_LIGHT.z,0);
+  }
+ }
  getCustomCode(type){return type==='fragment'?{CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION:`
   if(npcPaint.x>.5){
-   float facing=dot(normalize(normalW),normalize(vec3(-.35,.65,.75)));
-   float npcBand=.78+.14*smoothstep(-.10,-.02,facing)+.12*smoothstep(.48,.56,facing);
-   finalDiffuse=surfaceAlbedo*npcBand*npcPaint.y;
+   float facing=dot(normalize(normalW),normalize(npcLightDir.xyz));
+   if(npcPaint.x>1.5){
+    // First-person smithy cel-shading: camera-locked hearth key light, crisp anime bands & warm ember bounce.
+    float midStep=smoothstep(-.12,.02,facing);
+    float hiStep=smoothstep(.42,.54,facing);
+    float rim=smoothstep(.58,.90,facing);
+    vec3 cel=mix(vec3(.76,.73,.78),vec3(.97,.95,.92),midStep);
+    cel=mix(cel,vec3(1.11,1.06,.98),hiStep);
+    finalDiffuse=surfaceAlbedo*cel*npcPaint.y+surfaceAlbedo*vec3(.14,.068,.020)*(rim*(.65+.75*npcLightDir.w));
+   }else{
+    float npcBand=.78+.14*smoothstep(-.10,-.02,facing)+.12*smoothstep(.48,.56,facing);
+    finalDiffuse=surfaceAlbedo*npcBand*npcPaint.y;
+   }
    finalAmbient=vec3(0.0);finalEmissive=vec3(0.0);
   }
  `}:null;}

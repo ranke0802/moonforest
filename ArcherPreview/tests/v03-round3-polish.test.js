@@ -3,14 +3,19 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseHTML } from 'linkedom';
-import { NullEngine, Scene, TransformNode, Vector3, Quaternion, Matrix, Mesh } from '@babylonjs/core';
+import { NullEngine, Scene, TransformNode, Vector3, Quaternion, Matrix, Mesh, ArcRotateCamera, MeshBuilder, StandardMaterial, PBRMaterial } from '@babylonjs/core';
 import { createWorld, replaceWorldMap } from '../src/world.js';
 import { SKY_YAW_DAMP } from '../src/sky.js';
 import { FAR_BACKDROP_YAW_DAMP } from '../src/mountain-backdrop.js';
 import { settlementPlacements, villagePlainsVistaProps } from '../src/v03/settlement-scenery.js';
 import { villagePlacements } from '../src/fixed-layouts.js';
 import { VILLAGE_PLAINS_OUTSKIRTS_PLACEMENTS } from '../src/village-plains-outskirts.js';
-import { createScabbardStance, STANCE_TIMING } from '../src/v03/scabbard-stance.js';
+import { createScabbardStance, STANCE_TIMING, measureSwordBladeFit, DEFAULT_SCABBARD_CONFIG } from '../src/v03/scabbard-stance.js';
+import { createForgeBench, FORGE_VIEW } from '../src/v03/forge-bench.js';
+import { applyNpcLook } from '../src/npc-look.js';
+import { createTownShop } from '../src/v03/town-shop.js';
+import { createTownEconomy } from '../src/v03/town-economy.js';
+import { GoldLoot } from '../src/gold-loot.js';
 import { readRuntimeGltf } from './helpers/read-runtime-gltf.js';
 import { readAccessor } from '../scripts/web-geometry.js';
 import { createElenaDomain, DOMAIN_ARENA_RADIUS } from '../src/v03/elena-domain.js';
@@ -146,16 +151,22 @@ test('Domain Expansion flattens terrain, opens circular magic arena bypassing ca
   }
 });
 
-test('0.3 sky rotates slowly like clouds when orbiting camera while mountains stay world-locked and 0.2 stays exact', () => {
-  assert.ok(SKY_YAW_DAMP >= 0.75 && SKY_YAW_DAMP <= 0.9, `SKY_YAW_DAMP slows sky turn (got ${SKY_YAW_DAMP})`);
+test('0.3 sky stays world-locked on camera orbit while clouds drift slowly and independently, and mountains stay fixed', () => {
+  assert.equal(SKY_YAW_DAMP, 0, 'sky does not follow camera rotation');
   assert.equal(FAR_BACKDROP_YAW_DAMP, 0, 'mountains remain world-locked');
   const engine = new NullEngine();
   try {
     const worldV03 = withEditionDoc(() => createWorld(engine, { village: true, gameplayV03: true, touchDevice: false }));
     worldV03.camera.alpha = 1.5;
     worldV03.tick(1.0);
-    assert.ok(Math.abs(worldV03.sky.material._floats.uYawOffset - 1.5 * SKY_YAW_DAMP) < 1e-5, '0.3 sky follows camera by SKY_YAW_DAMP');
+    const drift1 = worldV03.sky.drift.x;
+    assert.equal(worldV03.sky.material._floats.uYawOffset, 0, '0.3 sky stays world-locked when orbiting camera');
     assert.equal(worldV03.mountains.material._floats.uYawOffset, 0, '0.3 mountains stay world-locked');
+    worldV03.camera.alpha = -2.1;
+    worldV03.tick(2.0);
+    const drift2 = worldV03.sky.drift.x;
+    assert.equal(worldV03.sky.material._floats.uYawOffset, 0, 'sky remains fixed across arbitrary camera turns');
+    assert.ok(drift2 > drift1 && (drift2 - drift1) < 0.01, `clouds drift slowly and independently (delta=${(drift2 - drift1).toFixed(5)})`);
 
     const worldV02 = createWorld(engine, { village: true, gameplayV03: false, touchDevice: false });
     worldV02.camera.alpha = 1.5;
@@ -490,5 +501,118 @@ test('Warrior scabbard handles combat draw, combat run, post-combat sheathe, non
   } finally {
     scene.dispose();
     engine.dispose();
+  }
+});
+
+test('Scabbard mounts snugly on left waist with leather belt-frog harness and dynamically resizes for short daggers and giant swords', () => {
+  // Confirm snug hip placement (moved back from legacy posZ=-0.06 floating in front of groin to belt line posZ=-0.134)
+  assert.ok(DEFAULT_SCABBARD_CONFIG.posZ <= -0.12 && DEFAULT_SCABBARD_CONFIG.posX <= 0.03,
+    `scabbard hugs left waist belt (posX=${DEFAULT_SCABBARD_CONFIG.posX}, posZ=${DEFAULT_SCABBARD_CONFIG.posZ})`);
+
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  try {
+    const rig = makeMockWarriorRig(scene);
+    const makeBlade = (name, len, width, thick) => {
+      const m = MeshBuilder.CreateBox(name, { width, height: len, depth: thick }, scene);
+      // Shift so guard sits near y=0.38 and blade tip goes downward to y=0.38 - len
+      const pos = m.getVerticesData('position');
+      for (let i = 1; i < pos.length; i += 3) pos[i] += 0.38 - len * 0.5;
+      m.setVerticesData('position', pos);
+      m.refreshBoundingInfo();
+      return m;
+    };
+    const standard = makeBlade('std-blade', 1.45, 0.12, 0.05);
+    const dagger = makeBlade('goblin-dagger', 1.03, 0.22, 0.08);
+    const alphaFang = makeBlade('alpha-fang', 2.18, 0.21, 0.074);
+
+    const fitStd = measureSwordBladeFit(standard, 0.29444);
+    const fitDag = measureSwordBladeFit(dagger, 0.29444);
+    const fitBig = measureSwordBladeFit(alphaFang, 0.29444);
+    assert.ok(fitDag.scaleY < fitStd.scaleY * 0.85, `dagger scabbard shrinks shorter along Y (${fitDag.scaleY.toFixed(3)} < ${fitStd.scaleY.toFixed(3)})`);
+    assert.ok(fitBig.scaleY > fitStd.scaleY * 1.25, `alpha-fang scabbard grows longer along Y (${fitBig.scaleY.toFixed(3)} > ${fitStd.scaleY.toFixed(3)})`);
+    assert.ok(fitBig.scaleX > fitStd.scaleX * 1.15, `alpha-fang scabbard grows wider along X (${fitBig.scaleX.toFixed(3)} > ${fitStd.scaleX.toFixed(3)})`);
+
+    // Belt harness builds a single leather strap mesh sharing the scabbard material and disposes cleanly
+    const stance = createScabbardStance({ scene, actor: rig.actor, nodes: rig.nodes, sword: standard });
+    const sharedMat = new PBRMaterial('scabbard-leather', scene);
+    sharedMat.unlit = true;
+    const harness = stance.attachBeltHarness(sharedMat);
+    assert.ok(harness && harness.getTotalVertices() > 40, 'leather belt-frog harness geometry built');
+    assert.equal(harness.material, sharedMat, 'harness shares scabbard leather material (0 extra textures)');
+    assert.equal(harness.metadata?.warriorScabbard, true, 'harness gets player-matched thin outline tag');
+    stance.dispose();
+    assert.equal(harness.isDisposed(), true, 'harness disposes cleanly with stance');
+    sharedMat.dispose();
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
+});
+
+test('3D forge bench uses painterly smithy backdrop, camera-locked toon shading, thin crisp ink, leather-wrap grip and natural shoulder width', () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  scene.useRightHandedSystem = true;
+  try {
+    const camera = new ArcRotateCamera('forge-cam', 0.6, 1.1, 11, new Vector3(2, 1, 5), scene);
+    const canvas = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 1280, height: 720 }) };
+    const anvilTpl = MeshBuilder.CreateBox('tpl-anvil', { width: 0.8, height: 0.63, depth: 0.4 }, scene);
+    anvilTpl.material = new PBRMaterial('tpl-anvil-mat', scene);
+    applyNpcLook({ meshes: [anvilTpl] }, { outlinePixels: 0, interior: false, brightness: 1.2 });
+    const hammerTpl = MeshBuilder.CreateBox('tpl-hammer', { width: 0.5, height: 0.25, depth: 0.08 }, scene);
+    hammerTpl.material = anvilTpl.material;
+
+    const bench = createForgeBench({
+      scene, camera, canvas, slot: 'sword',
+      models: { anvil: anvilTpl, hammer: hammerTpl, armor: {} },
+    });
+    try {
+      const bg = scene.getMeshByName('v03-forge-smithy-bg');
+      const anvil = scene.getMeshByName('v03-forge-anvil');
+      const hammer = scene.getMeshByName('v03-forge-hammer');
+      const anvilInk = scene.getMeshByName('v03-forge-anvil-ink');
+      assert.ok(bg, 'painterly smithy backdrop quad mounted');
+      assert.equal(bg.material?.disableDepthWrite, true, 'smithy backdrop never clips foreground tools');
+      assert.equal(anvil.metadata?.forgeToon, true, 'anvil uses camera-locked smithy toon shader');
+      assert.equal(hammer.metadata?.forgeToon, true, 'hammer uses camera-locked smithy toon shader');
+      assert.ok(anvilInk.metadata.outlinePixels <= 0.46, `anvil outline is fine & crisp (got ${anvilInk.metadata.outlinePixels})`);
+      assert.ok(FORGE_VIEW.elbow[0] <= 0.48, `right elbow narrowed to natural knight shoulder width (got ${FORGE_VIEW.elbow[0]})`);
+      bench.layout({ x: 640, y: 360 }, canvas.getBoundingClientRect());
+      try { bench.draw(200, 0.5); } catch { /* NullEngine */ }
+      assert.ok(anvil.metadata.forgeLightDir.length() > 0.99, 'camera-locked smithy key light direction stays normalized');
+    } finally {
+      bench.dispose();
+    }
+    assert.equal(scene.getMeshByName('v03-forge-smithy-bg'), null, 'smithy backdrop disposed cleanly');
+    assert.equal(scene.materials.some(m => m.name === 'v03-forge-smithy-bg-mat'), false, 'smithy backdrop material disposed cleanly');
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
+});
+
+test('Blacksmith crafting tab (장비 제련) tags dialog dataset.tab=make and keeps clean single-column mobile card styling', () => {
+  const { document, window } = parseHTML('<html lang="ko"><body><main id="app"></main></body></html>');
+  window.requestAnimationFrame = () => 1;
+  window.cancelAnimationFrame = () => {};
+  const slot = new Map();
+  const storage = { getItem: k => slot.get(k) ?? null, setItem: (k, v) => slot.set(k, v) };
+  const gold = new GoldLoot({ storage });
+  gold.creditCumulative('craft-ui', 2000);
+  const economy = createTownEconomy(gold);
+  const shop = createTownShop({ root: document.getElementById('app'), economy, onChange() {}, onPause() {} });
+  const dialog = document.querySelector('dialog');
+  dialog.showModal = () => { dialog.open = true; };
+  dialog.close = () => { dialog.open = false; dialog.dispatchEvent(new window.Event('close')); };
+  try {
+    void shop.show('smith', 'make');
+    assert.equal(dialog.dataset.mode, 'shop');
+    assert.equal(dialog.dataset.tab, 'make', 'crafting tab sets data-tab=make for clean mobile card styling');
+    const css = readFileSync(resolve(import.meta.dirname, '../src/v03/town-shop.css'), 'utf8');
+    assert.match(css, /\.mf-town-shop\[data-mode=shop\]\[data-tab=make\]\[open\]>\.mf-shop-scroll\{[^}]*display:block/, 'mobile landscape craft tab uses single-column desktop-like list');
+    assert.match(css, /@media \(max-width:600px\)\{[^}]*\.mf-town-shop\[data-mode=shop\]\[data-tab=make\]/, 'mobile portrait craft tab keeps clean card spacing');
+  } finally {
+    shop.dispose();
   }
 });

@@ -13,14 +13,22 @@ import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode.js';
 import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial.js';
+import {Texture} from '@babylonjs/core/Materials/Textures/texture.js';
+import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import {ObjectRenderer} from '@babylonjs/core/Rendering/objectRenderer.js';
 import {SolidParticleSystem} from '@babylonjs/core/Particles/solidParticleSystem.js';
 import {CreateBox} from '@babylonjs/core/Meshes/Builders/boxBuilder.js';
 import {CreateDisc} from '@babylonjs/core/Meshes/Builders/discBuilder.js';
+import {CreatePlane} from '@babylonjs/core/Meshes/Builders/planeBuilder.js';
 import {forgeModel} from './forge-tools.js';
 import {benchArm} from './forge-arm.js';
 import {outlineMaterial} from '../character-outlines.js';
 import {createPropVisual} from './placeholder-actor.js';
+
+const SMITHY_BG_URL=new URL('./art/forge-smithy-bg.jpg',import.meta.url).href;
+const SMITHY_BG_ASPECT=16/9;
+const FORGE_INK_TINT=new Color3(.032,.024,.026);
+const FORGE_LIGHT_LOCAL=new Vector3(-.44,.72,.54).normalize();
 
 // Not in any camera's default mask: the main render never draws these.
 export const FORGE_LAYER=0x10000000;
@@ -28,14 +36,15 @@ export const FORGE_LAYER=0x10000000;
 // arm: elbow to grip (m); length: a piece's long side. In the game's own proportions (2026-12-02, user: the
 // hands were too big for the sword; measured on the warrior: elbow to grip 0.31, field sword 0.74, shield 0.70,
 // where the bench had 0.38, 0.64 and 0.42). The anvil and hammer models are in the same units.
-export const FORGE_VIEW=Object.freeze({look:48,halfX:.68,halfY:.43,distance:6,arm:.31,
+export const FORGE_VIEW=Object.freeze({look:48,halfX:.56,halfY:.36,distance:6,arm:.31,
  length:Object.freeze({sword:.74,shield:.7,armor:.46}),
- // A blade lies toward the grip so the hammer lands mid-blade and the tip stays in view (browser check, 0.74 m sword).
- shift:Object.freeze({sword:-.05}),
+ // A blade lies slightly centred so the left hand holds the grip cleanly inside natural shoulder width
+ // while the hammer lands mid-blade and the tip rests over the anvil horn.
+ shift:Object.freeze({sword:-.01}),
  // Hammer: elbow direction from the strike point, raised and struck angles (radians). The rig's +z
- // points toward the eye (the game scene is right-handed): the elbow is on the player's side of the
- // anvil (2026-11-30, user: the hammer came from the smith's side, across the anvil).
- elbow:Object.freeze([.74,.2,.5]),rest:.4,strikeMs:85,holdMs:70,liftMs:380});
+ // points toward the eye (the game scene is right-handed): the elbow sits in front of the player's
+ // right shoulder (2026-12-17: narrowed from [0.74,0.2,0.5] to match the 160 cm knight's real shoulders).
+ elbow:Object.freeze([.40,.16,.74]),rest:.4,strikeMs:85,holdMs:70,liftMs:380});
 // Per grade: sparks, flash strength, shake (px), colour of the flash and the heat.
 export const FORGE_FX=Object.freeze({
  Perfect:Object.freeze({sparks:72,flash:1.15,shake:9,color:'#ffd54a',spark:'#ffe066'}),
@@ -88,32 +97,58 @@ export function createForgeBench(options){
  // A bench that fails halfway leaves nothing behind (2026-12-02: each failed open left its anvil,
  // piece and heat copies in the scene). The build is synchronous, so what is new in the scene's lists
  // is the bench's; shared materials (outline, prop paint) are caches and stay.
- const before={meshes:new Set(scene.meshes),nodes:new Set(scene.transformNodes),materials:new Set(scene.materials)};
+ const before={meshes:new Set(scene.meshes),nodes:new Set(scene.transformNodes),materials:new Set(scene.materials),textures:new Set(scene.textures)};
  try{return buildForgeBench(options);}
  catch(error){
   for(const mesh of scene.meshes.slice())if(!before.meshes.has(mesh)&&!mesh.isDisposed())mesh.dispose(false,false);
   for(const node of scene.transformNodes.slice())if(!before.nodes.has(node))node.dispose();
   for(const material of scene.materials.slice())if(!before.materials.has(material)&&material.name.startsWith('v03-forge-'))material.dispose();
+  for(const texture of scene.textures.slice())if(!before.textures.has(texture)&&texture.name.startsWith('v03-forge-'))texture.dispose();
   throw error;
  }
 }
 function buildForgeBench({scene,camera,canvas,piece=null,itemId=null,warriorMeshes=[],slot='sword',reduced=()=>false,random=Math.random,models=null}){
  const engine=scene.getEngine(),meshes=[],nodes=[],owned=[];
  const root=new TransformNode('v03-forge-bench',scene);root.rotationQuaternion=new Quaternion();nodes.push(root);
+ const backdropRoot=new TransformNode('v03-forge-smithy-bg-root',scene);backdropRoot.rotationQuaternion=new Quaternion();nodes.push(backdropRoot);
  const keep=mesh=>{mesh.layerMask=FORGE_LAYER;mesh.isPickable=false;mesh.alwaysSelectAsActiveMesh=true;mesh.receiveShadows=false;meshes.push(mesh);return mesh;};
  const own=visual=>{owned.push(visual);return keep(visual.mesh);};
- function outlined(body){
+ // Warm hand-painted village smithy backdrop (1-draw, no depth write, cover-fit to any aspect ratio).
+ const hasImage=typeof Image==='function';
+ const backdropTex=hasImage
+  ? new Texture(SMITHY_BG_URL,scene,true,true,Texture.BILINEAR_SAMPLINGMODE)
+  : RawTexture.CreateRGBATexture(new Uint8Array([46,32,24,255]),1,1,scene,false,false,Texture.BILINEAR_SAMPLINGMODE);
+ if(!hasImage&&backdropTex.getInternalTexture?.())backdropTex.getInternalTexture().isReady=true;
+ backdropTex.name='v03-forge-smithy-bg-tex';
+ backdropTex.wrapU=Texture.CLAMP_ADDRESSMODE;backdropTex.wrapV=Texture.CLAMP_ADDRESSMODE;
+ const backdropMat=new StandardMaterial('v03-forge-smithy-bg-mat',scene);
+ backdropMat.disableLighting=true;backdropMat.diffuseColor=Color3.Black();backdropMat.specularColor=Color3.Black();
+ backdropMat.emissiveTexture=backdropTex.isReady()?backdropTex:null;
+ if(!backdropMat.emissiveTexture)backdropTex.onLoadObservable.addOnce(()=>{if(!disposed&&!backdropMat.isDisposed?.())backdropMat.emissiveTexture=backdropTex;});
+ backdropMat.emissiveColor=new Color3(.94,.90,.85);
+ backdropMat.disableDepthWrite=true;backdropMat.backFaceCulling=false;backdropMat.fogEnabled=false;
+ const backdrop=keep(CreatePlane('v03-forge-smithy-bg',{size:1},scene));
+ backdrop.material=backdropMat;backdrop.parent=backdropRoot;
+ // Shared camera-locked smithy key light direction updated in place() for NpcToonBands (forgeToon).
+ const forgeLightDir=FORGE_LIGHT_LOCAL.clone(),forgeToonMeshes=[];
+ const tagForgeToon=(mesh,brightness=1.12)=>{
+  mesh.metadata={...mesh.metadata,forgeToon:true,forgeLightDir,forgeHearthGlow:.35,npcLook:{...(mesh.metadata?.npcLook??{}),brightness}};
+  forgeToonMeshes.push(mesh);
+  return mesh;
+ };
+ function outlined(body,pixels=.40){
   const shell=keep(new Mesh(body.name+'-ink',scene));body.geometry.applyToMesh(shell);
-  shell.metadata={moonforestOutline:true,outlinePixels:0.85,forgeOutline:true};shell.material=outlineMaterial(scene);
+  shell.metadata={moonforestOutline:true,outlinePixels:pixels,outlineTint:FORGE_INK_TINT,forgeOutline:true};shell.material=outlineMaterial(scene);
   shell.sideOrientation=body.sideOrientation;shell.parent=body;
   return shell;
  }
  // A copy of a loaded template (the shop session keeps the template and its geometry and material).
- function copyOf(template,name){
+ function copyOf(template,name,brightness=1.12){
   const mesh=new Mesh(name,scene);template.geometry.applyToMesh(mesh);mesh.material=template.material;
-  mesh.sideOrientation=template.sideOrientation;mesh.metadata={...template.metadata};return mesh;
+  mesh.sideOrientation=template.sideOrientation;mesh.metadata={...template.metadata};
+  return tagForgeToon(mesh,brightness);
  }
- const anvil=keep(models?.anvil?copyOf(models.anvil,'v03-forge-anvil'):forgeModel(scene,'anvil'));anvil.parent=root;outlined(anvil);
+ const anvil=keep(models?.anvil?copyOf(models.anvil,'v03-forge-anvil',1.10):forgeModel(scene,'anvil'));anvil.parent=root;outlined(anvil,.44);
  // The anvil model stands on its foot (y 0 to 0.63) where the block has its face at y 0: the face goes
  // to the strike plane, or the stump fills the view and hides the piece (2026-12-02, browser check).
  if(models?.anvil){anvil.refreshBoundingInfo?.();anvil.position.y=-anvil.getBoundingInfo().boundingBox.maximum.y;}
@@ -126,16 +161,16 @@ function buildForgeBench({scene,camera,canvas,piece=null,itemId=null,warriorMesh
   // a copy without it threw there and dropped the bench to 2D (2026-11-27 browser playtest).
   source.geometry.applyToMesh(surface);surface.material=source.material;surface.sideOrientation=source.sideOrientation;surface.metadata={...source.metadata};
   const inkSource=source.getChildMeshes?.(true).find(m=>m.metadata?.moonforestOutline&&m.geometry);
-  if(inkSource){ink=keep(new Mesh('v03-forge-piece-ink',scene));inkSource.geometry.applyToMesh(ink);ink.material=inkSource.material;ink.sideOrientation=inkSource.sideOrientation;ink.metadata={...inkSource.metadata,moonforestOutline:true,outlinePixels:0.85,forgeOutline:true};ink.parent=surface;}
+  if(inkSource){ink=keep(new Mesh('v03-forge-piece-ink',scene));inkSource.geometry.applyToMesh(ink);ink.material=inkSource.material;ink.sideOrientation=inkSource.sideOrientation;ink.metadata={...inkSource.metadata,moonforestOutline:true,outlinePixels:.36,outlineTint:FORGE_INK_TINT,forgeOutline:true};ink.parent=surface;}
  }else if(piece?.geometry&&piece.material){
   // A piece that is not worn (2026-11-30, user: no block for a real sword): equipment.js forgePiece, owned
   // by this bench (geometry and material go with it); its ink shell borrows the worn outline's material.
   surface=keep(new Mesh('v03-forge-piece-surface',scene));piece.geometry.applyToMesh(surface);surface.material=piece.material;
   if(piece.sideOrientation!=null)surface.sideOrientation=piece.sideOrientation;surface.metadata={...piece.metadata};
-  if(piece.ink){ink=keep(new Mesh('v03-forge-piece-ink',scene));piece.geometry.applyToMesh(ink);ink.material=piece.ink.material;ink.sideOrientation=piece.ink.sideOrientation;ink.metadata={...piece.ink.metadata,moonforestOutline:true,outlinePixels:0.85,forgeOutline:true};ink.parent=surface;}
- }else if(slot==='armor'){const armour=models?.armor?.[itemId??'leather-coat'];surface=keep(armour?copyOf(armour,'v03-forge-armor'):forgeModel(scene,itemId??'leather-coat'));}
+  if(piece.ink){ink=keep(new Mesh('v03-forge-piece-ink',scene));piece.geometry.applyToMesh(ink);ink.material=piece.ink.material;ink.sideOrientation=piece.ink.sideOrientation;ink.metadata={...piece.ink.metadata,moonforestOutline:true,outlinePixels:.36,outlineTint:FORGE_INK_TINT,forgeOutline:true};ink.parent=surface;}
+ }else if(slot==='armor'){const armour=models?.armor?.[itemId??'leather-coat'];surface=keep(armour?copyOf(armour,'v03-forge-armor',1.12):forgeModel(scene,itemId??'leather-coat'));}
  else surface=own(createPropVisual(scene,slot==='shield'?'forge-shield':slot==='armor'?'forge-armor':'forge-blade'));
- surface.parent=holder;if(!ink)ink=outlined(surface);
+ surface.parent=holder;if(!ink)ink=outlined(surface,slot==='armor'?.40:.36);
  // Lay it flat: length along +x (grip to the left hand), thickness up, centred on the face.
  surface.refreshBoundingInfo?.();
  const box=surface.getBoundingInfo().boundingBox,axes=pieceAxes(box.minimum,box.maximum,surface.getVerticesData('position'));
@@ -154,9 +189,9 @@ function buildForgeBench({scene,camera,canvas,piece=null,itemId=null,warriorMesh
  // Heat glow: the same surface again, additive, tinted (warm, then the grade's colour).
  const heatMaterial=additive(scene,'v03-forge-heat'),heat=keep(new Mesh('v03-forge-heat',scene));
  surface.geometry.applyToMesh(heat);heat.useVertexColors=false;heat.material=heatMaterial;heat.parent=surface;heat.visibility=.04;
- const grip=new Vector3(shift-axes.extent[axes.length]*scale/2+.075,top+.012,.005);
- for(const mesh of benchArm(warriorMeshes,'Left',root,grip,new Vector3(-.65,-.25,1),Vector3.Right(),FORGE_VIEW.arm))outlined(keep(mesh));
- // Hammer arm: elbow off the lower right, swung about the elbow in a vertical plane.
+ const grip=new Vector3(shift-axes.extent[axes.length]*scale/2+(slot==='sword'?.115:.09),top+.01,.008);
+ for(const mesh of benchArm(warriorMeshes,'Left',root,grip,new Vector3(-.18,-.42,1),Vector3.Right(),FORGE_VIEW.arm))outlined(keep(mesh),.34);
+ // Hammer arm: elbow in front of the player's right shoulder, swung about the elbow in a vertical plane.
  const strike=new Vector3(.03,top,0),elbow=new Vector3(...FORGE_VIEW.elbow).normalize().scaleInPlace(ARM_REACH).addInPlace(strike);
  const aim=new TransformNode('v03-forge-arm',scene),swing=new TransformNode('v03-forge-swing',scene);
  aim.parent=root;swing.parent=aim;nodes.push(aim,swing);aim.position.copyFrom(elbow);
@@ -165,9 +200,11 @@ function buildForgeBench({scene,camera,canvas,piece=null,itemId=null,warriorMesh
   const w=strike.subtract(elbow).normalize(),zw=Vector3.Cross(w,Vector3.Up()).normalize(),vw=Vector3.Cross(zw,w);
   aim.rotationQuaternion=Quaternion.RotationQuaternionFromAxis(w,vw,zw).multiply(Quaternion.RotationQuaternionFromAxis(u,v,z).conjugate());
  }
- const hammer=keep(models?.hammer?copyOf(models.hammer,'v03-forge-hammer'):forgeModel(scene,'hammer'));hammer.parent=swing;outlined(hammer);
- // The right hand holds the handle's end, a forearm from the elbow (the swing's pivot).
- for(const mesh of benchArm(warriorMeshes,'Right',swing,new Vector3(-(FORGE_VIEW.arm+.03),0,0),Vector3.Right(),Vector3.Up(),FORGE_VIEW.arm))outlined(keep(mesh));
+ const hammer=keep(models?.hammer?copyOf(models.hammer,'v03-forge-hammer',1.12):forgeModel(scene,'hammer'));hammer.parent=swing;outlined(hammer,.40);
+ // Right hand grips the middle of the leather wrap (x = -0.465 on forge-hammer.glb, leaving ~13.5 cm of
+ // handle butt behind the palm). Because `aim` flips swing +Y to world -Y, across = (0,-1,0) aligns the
+ // thumb upward along the shaft with the palm wrapped inward around the grip.
+ for(const mesh of benchArm(warriorMeshes,'Right',swing,new Vector3(-.465,-.012,.008),new Vector3(.95,.10,.22),new Vector3(0,-1,0),FORGE_VIEW.arm))outlined(keep(mesh),.34);
  // Which way of the swing raises the head (checked, not assumed).
  swing.rotation.z=.2;root.computeWorldMatrix(true);aim.computeWorldMatrix(true);swing.computeWorldMatrix(true);
  const probe=Vector3.TransformCoordinates(new Vector3(-.765,0,0),swing.getWorldMatrix()).y;
@@ -197,12 +234,13 @@ function buildForgeBench({scene,camera,canvas,piece=null,itemId=null,warriorMesh
  const renderer=new ObjectRenderer('v03-forge-bench',scene);
  renderer.renderParticles=false;renderer.renderSprites=false;renderer.renderList=meshes;renderer.activeCamera=camera;
  // View placement (set by layout): the rig's frame in the camera's view space.
- const inverse=new Matrix(),local=new Matrix(),placed=new Matrix(),tilt=new Quaternion(),offset=new Vector3(),spread=new Vector3();
+ const inverse=new Matrix(),local=new Matrix(),placed=new Matrix(),bgLocal=new Matrix(),bgPlaced=new Matrix(),tilt=new Quaternion(),bgRot=Quaternion.Identity(),offset=new Vector3(),spread=new Vector3(),bgOffset=new Vector3(),bgScale=new Vector3(),lightView=new Vector3();
  // The game scene is right-handed, so camera-forward is negative view Z.
  const forward=scene.useRightHandedSystem?-1:1;
+ lightView.set(FORGE_LIGHT_LOCAL.x,FORGE_LIGHT_LOCAL.y,-forward*FORGE_LIGHT_LOCAL.z).normalize();
  {const look=FORGE_VIEW.look*Math.PI/180,c=Math.cos(look),s=forward*Math.sin(look);
   Quaternion.RotationQuaternionFromAxisToRef(new Vector3(1,0,0),new Vector3(0,c,-s),new Vector3(0,s,c),tilt);}
- let fit=1,focusX=0,focusY=0,pixelHeight=1,laid=false,disposed=false;
+ let fit=1,focusX=0,focusY=0,pixelHeight=1,viewAspect=SMITHY_BG_ASPECT,laid=false,disposed=false;
  const heatColor=Color3.FromHexString(HEAT),gradeColor=new Color3(),glow=new Color3();
  let strikeAt=-1e9,grade=null,fx=null,impacted=false,strikeFrom=FORGE_VIEW.rest,livePulse=1,strikeFinal=true;
  const pulseAngle=e=>FORGE_VIEW.rest*(.14+1.01*clamp(e,0,1));
@@ -211,6 +249,14 @@ function buildForgeBench({scene,camera,canvas,piece=null,itemId=null,warriorMesh
  function layout(focus,rect){
   if(disposed||!rect?.width||!rect?.height)return 0;
   const tan=Math.tan((camera.fov??.8)/2),aspect=rect.width/rect.height;
+  viewAspect=aspect;
+  if(aspect>=SMITHY_BG_ASPECT){
+   backdropTex.uScale=1;backdropTex.uOffset=0;
+   backdropTex.vScale=SMITHY_BG_ASPECT/aspect;backdropTex.vOffset=(1-backdropTex.vScale)*.5;
+  }else{
+   backdropTex.vScale=1;backdropTex.vOffset=0;
+   backdropTex.uScale=aspect/SMITHY_BG_ASPECT;backdropTex.uOffset=(1-backdropTex.uScale)*.5;
+  }
   const natural=Math.max(FORGE_VIEW.halfX/(tan*aspect),FORGE_VIEW.halfY/tan);
   fit=FORGE_VIEW.distance/natural;
   focusX=focus.x-rect.left-rect.width/2;focusY=rect.top+rect.height/2-focus.y;pixelHeight=rect.height;laid=true;
@@ -218,11 +264,19 @@ function buildForgeBench({scene,camera,canvas,piece=null,itemId=null,warriorMesh
   return rect.height/(2*natural*tan);
  }
  function place(shakeX,shakeY){
-  const metres=2*FORGE_VIEW.distance*Math.tan((camera.fov??.8)/2)/pixelHeight;
+  const tan=Math.tan((camera.fov??.8)/2),metres=2*FORGE_VIEW.distance*tan/pixelHeight;
   offset.set((focusX+shakeX)*metres,(focusY+shakeY)*metres,forward*FORGE_VIEW.distance);spread.setAll(fit);
   Matrix.ComposeToRef(spread,tilt,offset,local);
   camera.getViewMatrix().invertToRef(inverse);local.multiplyToRef(inverse,placed);
   placed.decompose(root.scaling,root.rotationQuaternion,root.position);
+  // Cover-fit smithy backdrop sitting behind the anvil in camera view space (subtle parallax shake).
+  const bgDist=FORGE_VIEW.distance+2.5,bgH=2*bgDist*tan*1.12,bgW=bgH*viewAspect,bgMetres=2*bgDist*tan/pixelHeight;
+  bgOffset.set(shakeX*bgMetres*.35,shakeY*bgMetres*.35,forward*bgDist);bgScale.set(bgW,bgH,1);
+  Matrix.ComposeToRef(bgScale,bgRot,bgOffset,bgLocal);bgLocal.multiplyToRef(inverse,bgPlaced);
+  bgPlaced.decompose(backdropRoot.scaling,backdropRoot.rotationQuaternion,backdropRoot.position);
+  // Update camera-locked smithy hearth key light in world space for NpcToonBands.
+  Vector3.TransformNormalToRef(lightView,inverse,forgeLightDir);
+  if(forgeLightDir.lengthSquared()>1e-6)forgeLightDir.normalize();
   for(const node of nodes)node.computeWorldMatrix(true);
   for(const mesh of meshes)mesh.computeWorldMatrix(true);
  }
@@ -259,6 +313,16 @@ function buildForgeBench({scene,camera,canvas,piece=null,itemId=null,warriorMesh
   Color3.LerpToRef(heatColor,gradeColor,fx?Math.min(1,settle*1.6+(grade?.5:0)):0,glow);heatMaterial.emissiveColor.copyFrom(glow);
   heat.visibility=clamp((reduced()?.04:.04+.015*Math.sin(t/330))+.32*settle*(fx?.flash??0),0,1);
   flashMaterial.emissiveColor.copyFrom(gradeColor);
+  // Subtle warm smithy hearth flicker + strike bounce on backdrop and toon props.
+  const flicker=reduced()?0:.035*Math.sin(t/290)+.02*Math.sin(t/173);
+  const bgFlash=flashK*(fx?.flash??0)*(reduced()?.06:.14);
+  if(backdropMat.emissiveTexture){
+   backdropMat.emissiveColor.set(clamp(.93+flicker+bgFlash*1.2,0,1.2),clamp(.89+flicker*.75+bgFlash*.75,0,1.15),clamp(.84+flicker*.4+bgFlash*.3,0,1.1));
+  }else{
+   backdropMat.emissiveColor.set(clamp(.16+flicker*.2+bgFlash*.25,0,1),clamp(.10+flicker*.14+bgFlash*.16,0,1),clamp(.07+flicker*.08+bgFlash*.08,0,1));
+  }
+  const hearthGlow=clamp(.35+flicker*2+bgFlash*2.8,0,1.3);
+  for(const m of forgeToonMeshes)if(m.metadata)m.metadata.forgeHearthGlow=hearthGlow;
   let sx=0,sy=0;
   if(fx&&hit&&!reduced()){const s=(since-FORGE_VIEW.strikeMs)/180;if(s<1){const a=fx.shake*(1-s);sx=Math.sin(since*.09)*a;sy=Math.cos(since*.13)*a*.6;}}
   place(sx,sy);
@@ -297,10 +361,10 @@ function buildForgeBench({scene,camera,canvas,piece=null,itemId=null,warriorMesh
    renderer.dispose();sps.dispose();
    for(const mesh of meshes)if(!mesh.isDisposed()&&!owned.some(v=>v.mesh===mesh))mesh.dispose(false,false);
    for(const visual of owned)visual.dispose();
-   heatMaterial.dispose();flashMaterial.dispose();
+   heatMaterial.dispose();flashMaterial.dispose();backdropMat.dispose(true,true);if(!backdropTex.isDisposed?.())backdropTex.dispose();
    for(const node of nodes)node.dispose();
    if(piece?.dispose&&!piece.mesh)piece.dispose();
-   meshes.length=0;
+   forgeToonMeshes.length=0;meshes.length=0;
   },
  };
  return api;

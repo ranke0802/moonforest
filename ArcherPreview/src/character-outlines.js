@@ -193,7 +193,9 @@ export function attachCharacterOutlines(asset, kind, {skipBoneProof=false,deferC
     if (/Lament_Mouth_Interior/.test(source.name)) continue;
     let profile = kind;
     if (kind === 'warrior') {
-      profile = { Golden_Oathblade: 'sword', Bunnyguard_Shield: 'shield' }[source.name];
+      profile = source.metadata?.warriorScabbard === true
+        ? 'sword'
+        : { Golden_Oathblade: 'sword', Bunnyguard_Shield: 'shield' }[source.name];
       if (!profile) continue;
     }
     if (!widths[profile] || !source.isVerticesDataPresent(VertexBuffer.NormalKind)) continue;

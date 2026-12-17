@@ -204,7 +204,7 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
  function render(){
   closeOpenPicker=null;
   alchemyView?.dispose();alchemyView=null;
-  const leaving=!!forging;stop();endForge();if(leaving)onPause();rows=[];dialog.classList.remove('is-forging');dialog.replaceChildren();dialog.setAttribute('aria-label',t('shop.aria'));dialog.dataset.mode=mode;
+  const leaving=!!forging;stop();endForge();if(leaving)onPause();rows=[];dialog.classList.remove('is-forging');dialog.replaceChildren();dialog.setAttribute('aria-label',t('shop.aria'));dialog.dataset.mode=mode;dialog.dataset.tab=tab;
   const state=economy.state;
   if(mode==='forge'){renderBench(state);return;}
   if(mode==='repair'){renderRepair(state);return;}

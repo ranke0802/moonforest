@@ -69,6 +69,25 @@ html[lang=ko] .mf-town-shop{word-break:keep-all}
  .mf-town-shop[data-mode=shop]>.mf-shop-bar{grid-column:1/-1;grid-row:4;margin-top:.3rem;padding-top:.35rem}
  .mf-town-shop:is([data-mode=forge],[data-mode=repair]){width:min(44rem,calc(100vw / var(--v03-ui,1) - env(safe-area-inset-left) - env(safe-area-inset-right) - 24px));max-height:calc(100dvh / var(--v03-ui,1) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 12px);padding:.5rem .75rem .6rem}
  .mf-town-shop:is([data-mode=forge],[data-mode=repair]) .mf-bench-picker-menu{max-height:calc(52dvh / var(--v03-ui,1))}
+ /* 2026-12-17 (mobile review): Equipment crafting (장비 제련 / data-tab=make) keeps the clean
+    single-column desktop card feel on mobile so long recipe material lists stay spacious and readable. */
+ .mf-town-shop[data-mode=shop][data-tab=make]{width:min(36rem,calc(96vw / var(--v03-ui,1) - env(safe-area-inset-left) - env(safe-area-inset-right)));padding:.55rem .8rem .65rem}
+ .mf-town-shop[data-mode=shop][data-tab=make][open]{display:flex;flex-direction:column;overflow:hidden;align-items:stretch}
+ .mf-town-shop[data-mode=shop][data-tab=make]>header{display:flex;align-items:center;justify-content:space-between;gap:.6rem;border-bottom:1px solid var(--mf-line-soft);padding-bottom:.4rem}
+ .mf-town-shop[data-mode=shop][data-tab=make]>.mf-shop-tabs{display:flex;gap:.4rem;padding:.4rem 0 .2rem}
+ .mf-town-shop[data-mode=shop][data-tab=make]>.mf-shop-tabs button{padding:.3rem .5rem}
+ .mf-town-shop[data-mode=shop][data-tab=make][open]>.mf-shop-scroll{display:block;flex:1 1 auto;min-height:0;margin-top:.2rem;padding:0;border-top:0}
+ .mf-town-shop[data-mode=shop][data-tab=make] .mf-shop-row{display:flex;align-items:center;gap:.6rem;padding:.46rem .3rem;min-height:3.5rem}
+ .mf-town-shop[data-mode=shop][data-tab=make] .mf-shop-row>.mf-town-item-icon{--mf-item-icon-size:34px}
+ .mf-town-shop[data-mode=shop][data-tab=make] .mf-shop-price{min-width:3rem}
+ .mf-town-shop[data-mode=shop][data-tab=make] .mf-shop-step{gap:.25rem}
+ .mf-town-shop[data-mode=shop][data-tab=make] .mf-shop-step output{min-width:1.75rem}
+ .mf-town-shop[data-mode=shop][data-tab=make]>.mf-shop-bar{margin-top:.35rem;padding-top:.45rem}
+}
+@media (max-width:600px){
+ .mf-town-shop[data-mode=shop][data-tab=make]{width:calc(96vw / var(--v03-ui,1) - env(safe-area-inset-left) - env(safe-area-inset-right));padding:.75rem .7rem}
+ .mf-town-shop[data-mode=shop][data-tab=make] .mf-shop-row{gap:.45rem;padding:.45rem .15rem}
+ .mf-town-shop[data-mode=shop][data-tab=make] .mf-shop-price{min-width:2.6rem}
 }
 @media (max-height:500px) and (orientation:landscape) and (pointer:coarse){.mf-shop-row strong,.mf-shop-row small,.mf-town-shop[data-mode=shop]>.mf-shop-receipt{font-size:13px}}
 

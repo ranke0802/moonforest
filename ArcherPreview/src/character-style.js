@@ -24,7 +24,8 @@ export function exteriorInkPixels(mesh,cssPixels){
   }
   if(mesh.metadata?.forgeOutline===true&&cssPixels>0){
     const scale=mesh.getScene()?.getEngine?.()?.getHardwareScalingLevel?.()||1;
-    return Math.max(cssPixels,0.85*scale);
+    // Match MoonForest's crisp character/prop ink thickness instead of bloated 0.85+ px forge borders.
+    return Math.max(cssPixels,0.34*scale);
   }
   if(mesh.metadata?.saintOutline===true&&cssPixels>0){
     const scale=mesh.getScene()?.getEngine?.()?.getHardwareScalingLevel?.()||1;

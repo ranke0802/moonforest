@@ -5,9 +5,9 @@ import {readMapManifest} from './map-manifests.js';
 
 export const SKY_HORIZON = new Color3(.61, .71, .77);
 export const SKY_LOAD_TIMEOUT_MS=8000;
-// 0.3 sky yaw damping: follows camera yaw by 82% so orbiting turns the sky/clouds gently (18% speed)
-// instead of whipping rapidly across the top of the screen. 0.2 stays exact (uYawOffset = 0).
-export const SKY_YAW_DAMP = 0.82;
+// World-locked sky dome (0% camera yaw follow) so orbiting the camera never drags the sky;
+// painted cloud layers drift slowly and independently over time via `this.drift` in tick().
+export const SKY_YAW_DAMP = 0;
 
 const vertexSource = `
 precision highp float;
@@ -195,7 +195,7 @@ export class MovingSky {
     // Existing game clock only: no second animation loop, texture uploads, or RT.
     this.drift.set((time * .0012) % 2, (time * .0004) % 2);
     this.material.setVector2('drift', this.drift);
-    this.material.setFloat('uYawOffset', Number.isFinite(yawOffset) ? yawOffset : 0);
+    this.material.setFloat('uYawOffset', (Number.isFinite(yawOffset) ? yawOffset : 0) || 0);
     const config = this.scene.imageProcessingConfiguration;
     this.imageProcessing.set(config.exposure ** (1 / 2.2), config.contrast - 1);
     this.material.setVector2('imageProcessing', this.imageProcessing);

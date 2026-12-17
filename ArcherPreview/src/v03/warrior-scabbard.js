@@ -13,6 +13,7 @@
 import { SceneLoader } from '@babylonjs/core/Loading/sceneLoader.js';
 import { loadTrackedContainer } from '../map-container.js';
 import { applyCharacterSurfaceStyle } from '../character-style.js';
+import { attachCharacterOutlines } from '../character-outlines.js';
 import { applyPlayerDetail } from '../player-detail.js';
 import { compactRetainedTextureBuffer, releaseRetainedUrlTextureBuffer } from '../texture-memory.js';
 import { createScabbardStance, DEFAULT_SCABBARD_CONFIG, STANCE_TIMING } from './scabbard-stance.js';
@@ -79,18 +80,39 @@ export function createWarriorScabbard({
         return false;
       }
       scabbardContainer = container;
+      // Critical: LoadAssetContainerAsync keeps meshes detached until added to the scene!
+      if (typeof container.addAllToScene === 'function') {
+        container.addAllToScene();
+      }
       const roots = [];
       for (const node of [...(container.transformNodes ?? []), ...(container.meshes ?? [])]) {
         if (!node.parent) roots.push(node);
       }
+      let scabbardMaterial = null;
       for (const mesh of container.meshes ?? []) {
         if (!mesh.getTotalVertices?.()) continue;
         mesh.isPickable = false;
         mesh.checkCollisions = false;
         mesh.receiveShadows = false;
         mesh.alwaysSelectAsActiveMesh = true;
+        mesh.metadata = { ...mesh.metadata, warriorScabbard: true, characterStyleGroup: 'player' };
+        if (mesh.material) {
+          // Match warrior-v3's painted anime unlit body/belt material (Warrior_Body_Mesh uses unlit=true + albedoTexture)
+          // so the scabbard and leather belt straps blend seamlessly with her brown waist belt under every lighting/weather state.
+          if ('unlit' in mesh.material) mesh.material.unlit = true;
+          if ('backFaceCulling' in mesh.material) mesh.material.backFaceCulling = false;
+          if (!scabbardMaterial) scabbardMaterial = mesh.material;
+        }
         if (shadows && typeof shadows.addShadowCaster === 'function') {
           try { shadows.addShadowCaster(mesh, false); } catch { /* optional */ }
+        }
+      }
+      // Build the fitted dual-strap leather belt-frog harness sharing the scabbard's exact texture & material (0 extra textures!).
+      const harness = stance.attachBeltHarness(scabbardMaterial);
+      if (harness) {
+        if (!container.meshes.includes(harness)) container.meshes.push(harness);
+        if (shadows && typeof shadows.addShadowCaster === 'function') {
+          try { shadows.addShadowCaster(harness, false); } catch { /* optional */ }
         }
       }
       for (const tex of container.textures ?? []) {
@@ -99,7 +121,9 @@ export function createWarriorScabbard({
       try { lighting?.registerMeshes?.(container.meshes ?? []); } catch { /* optional */ }
       try { if (scene?.activeCamera) applyPlayerDetail(container, scene.activeCamera, { v03Sharpen: true }); } catch { /* optional */ }
       try { applyCharacterSurfaceStyle(container, 'player'); } catch { /* optional */ }
+      try { attachCharacterOutlines(container, 'warrior'); } catch { /* optional */ }
       stance.attachScabbardMeshes(roots);
+      stance.syncSwordFit(true);
       scabbardLoaded = true;
       return true;
     }).catch(error => {
@@ -381,6 +405,8 @@ export function createWarriorScabbard({
     get transitionKind() { return stance.transitionKind; },
     get swordInScabbard() { return stance.swordInScabbard; },
     get scabbardLoaded() { return scabbardLoaded; },
+    get swordFit() { return stance.swordFit; },
+    get beltHarnessMesh() { return stance.beltHarnessMesh; },
     get calmTimer() { return calmTimer; },
     get reason() { return lastDesiredReason; },
     get timing() { return STANCE_TIMING; },
