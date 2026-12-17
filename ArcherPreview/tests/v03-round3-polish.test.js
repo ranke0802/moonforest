@@ -504,45 +504,83 @@ test('Warrior scabbard handles combat draw, combat run, post-combat sheathe, non
   }
 });
 
-test('Scabbard mounts snugly on left waist with leather belt-frog harness and dynamically resizes for short daggers and giant swords', () => {
-  // Confirm snug hip placement (moved back from legacy posZ=-0.06 floating in front of groin to belt line posZ=-0.134)
+test('Scabbard aligns coaxially with 0 blade poke and shrinks oversized swords (like alpha-fang) to standard size while sheathed, restoring full size on draw', async () => {
+  // Confirm snug hip placement (moved back from legacy posZ=-0.06 floating in front of groin to belt line posZ=-0.132)
   assert.ok(DEFAULT_SCABBARD_CONFIG.posZ <= -0.12 && DEFAULT_SCABBARD_CONFIG.posX <= 0.03,
     `scabbard hugs left waist belt (posX=${DEFAULT_SCABBARD_CONFIG.posX}, posZ=${DEFAULT_SCABBARD_CONFIG.posZ})`);
 
   const engine = new NullEngine();
   const scene = new Scene(engine);
+  scene.useRightHandedSystem = true;
   try {
     const rig = makeMockWarriorRig(scene);
-    const makeBlade = (name, len, width, thick) => {
+    const makeBlade = (name, len, width, thick, shiftX = 0) => {
       const m = MeshBuilder.CreateBox(name, { width, height: len, depth: thick }, scene);
-      // Shift so guard sits near y=0.38 and blade tip goes downward to y=0.38 - len
       const pos = m.getVerticesData('position');
-      for (let i = 1; i < pos.length; i += 3) pos[i] += 0.38 - len * 0.5;
+      for (let i = 0; i < pos.length; i += 3) {
+        pos[i] += shiftX;
+        pos[i + 1] += 0.50 - len * 0.5;
+      }
       m.setVerticesData('position', pos);
       m.refreshBoundingInfo();
       return m;
     };
-    const standard = makeBlade('std-blade', 1.45, 0.12, 0.05);
+    const standard = makeBlade('std-blade', 1.45, 0.117, 0.049);
     const dagger = makeBlade('goblin-dagger', 1.03, 0.22, 0.08);
-    const alphaFang = makeBlade('alpha-fang', 2.18, 0.21, 0.074);
+    const alphaFang = makeBlade('alpha-fang', 2.18, 0.214, 0.074, 0.04);
 
     const fitStd = measureSwordBladeFit(standard, 0.29444);
     const fitDag = measureSwordBladeFit(dagger, 0.29444);
     const fitBig = measureSwordBladeFit(alphaFang, 0.29444);
-    assert.ok(fitDag.scaleY < fitStd.scaleY * 0.85, `dagger scabbard shrinks shorter along Y (${fitDag.scaleY.toFixed(3)} < ${fitStd.scaleY.toFixed(3)})`);
-    assert.ok(fitBig.scaleY > fitStd.scaleY * 1.25, `alpha-fang scabbard grows longer along Y (${fitBig.scaleY.toFixed(3)} > ${fitStd.scaleY.toFixed(3)})`);
-    assert.ok(fitBig.scaleX > fitStd.scaleX * 1.15, `alpha-fang scabbard grows wider along X (${fitBig.scaleX.toFixed(3)} > ${fitStd.scaleX.toFixed(3)})`);
+    assert.equal(fitStd.oversized, false, 'standard oathblade needs no sheathe shrink');
+    assert.equal(fitStd.sheathMulY, 1, 'standard sword stays 1.0x when sheathed');
+    assert.ok(fitDag.scaleY < fitStd.scaleY * 0.85, `short dagger shortens scabbard (${fitDag.scaleY.toFixed(3)} < ${fitStd.scaleY.toFixed(3)})`);
+    assert.equal(fitBig.oversized, true, 'alpha-fang detected as oversized');
+    assert.ok(Math.abs(fitBig.scaleY - fitStd.scaleY) < 0.02, `scabbard stays sleek standard size for alpha-fang (${fitBig.scaleY.toFixed(3)} ≈ ${fitStd.scaleY.toFixed(3)})`);
+    assert.ok(fitBig.sheathMulY < 0.72 && fitBig.sheathMulX < 0.72, `alpha-fang shrinks to standard sword dimensions when sheathed (mulX=${fitBig.sheathMulX.toFixed(3)}, mulY=${fitBig.sheathMulY.toFixed(3)})`);
 
-    // Belt harness builds a single leather strap mesh sharing the scabbard material and disposes cleanly
-    const stance = createScabbardStance({ scene, actor: rig.actor, nodes: rig.nodes, sword: standard });
+    // Verify dynamic sheathed shrink -> draw expand -> combat full size -> sheathe shrink cycle on oversized alpha-fang!
+    alphaFang.parent = rig.rHand;
+    alphaFang.rotationQuaternion = Quaternion.Identity();
+    alphaFang.scaling.setAll(0.29444);
+    const stance = createScabbardStance({ scene, actor: rig.actor, nodes: rig.nodes, sword: alphaFang });
     const sharedMat = new PBRMaterial('scabbard-leather', scene);
     sharedMat.unlit = true;
     const harness = stance.attachBeltHarness(sharedMat);
-    assert.ok(harness && harness.getTotalVertices() > 40, 'leather belt-frog harness geometry built');
-    assert.equal(harness.material, sharedMat, 'harness shares scabbard leather material (0 extra textures)');
-    assert.equal(harness.metadata?.warriorScabbard, true, 'harness gets player-matched thin outline tag');
+    assert.ok(harness && harness.getTotalVertices() > 40, 'slim leather waist-belt straps built');
+    assert.equal(harness.material, sharedMat, 'straps share scabbard leather material (0 extra textures)');
+    assert.equal(harness.metadata?.warriorScabbard, true, 'straps get player-matched thin outline tag');
+
+    // 1. Sheathed (noncombat): alpha-fang shrinks to standard sword scale
+    stance.setMode('noncombat', { instant: true });
+    stance.apply({ dt: 0, state: 'idle', moving: false });
+    assert.ok(alphaFang.scaling.y < 0.29444 * 0.72, `sheathed alpha-fang matches standard sword size (${alphaFang.scaling.y.toFixed(4)})`);
+    stance.restore();
+
+    // 2. Draw transition: stays standard size inside tube, then expands smoothly back to full size once drawn!
+    stance.setMode('combat', { instant: false });
+    stance.apply({ dt: 0, state: 'idle', moving: false, transitionTime: 0.35 * STANCE_TIMING.drawSeconds });
+    const inTubeScaleY = alphaFang.scaling.y;
+    stance.restore();
+    stance.apply({ dt: 0, state: 'idle', moving: false, transitionTime: 0.78 * STANCE_TIMING.drawSeconds });
+    const midDrawScaleY = alphaFang.scaling.y;
+    stance.restore();
+    stance.apply({ dt: 0, state: 'idle', moving: false, transitionTime: 0.98 * STANCE_TIMING.drawSeconds });
+    const endDrawScaleY = alphaFang.scaling.y;
+    stance.restore();
+    assert.ok(inTubeScaleY < 0.29444 * 0.72, 'stays standard-sized while sliding inside scabbard');
+    assert.ok(midDrawScaleY > inTubeScaleY + 0.02 && midDrawScaleY < 0.29444, 'smoothly grows back to giant size after clearing throat');
+    assert.ok(Math.abs(endDrawScaleY - 0.29444) < 1e-4, 'reaches 100% full combat size when drawn');
+
+    // 3. Sheathe transition: shrinks smoothly to standard size before entering scabbard throat!
+    stance.setMode('combat', { instant: true });
+    stance.setMode('noncombat', { instant: false });
+    stance.apply({ dt: 0, state: 'idle', moving: false, transitionTime: 0.40 * STANCE_TIMING.sheatheSeconds });
+    assert.ok(alphaFang.scaling.y < 0.29444 * 0.72, 'shrinks to standard size before sliding into scabbard');
+    stance.restore();
+
     stance.dispose();
-    assert.equal(harness.isDisposed(), true, 'harness disposes cleanly with stance');
+    assert.equal(harness.isDisposed(), true, 'straps dispose cleanly with stance');
     sharedMat.dispose();
   } finally {
     scene.dispose();

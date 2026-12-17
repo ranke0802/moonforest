@@ -26,31 +26,31 @@ import {
 } from './arm-ik.js';
 
 export const SCABBARD_NORMALIZE=Object.freeze({
- // Exact measured post-rotation bounds of warrior-scabbard.glb along normalized axis (+Y = mouth):
- //   Y in [-0.0621 .. +0.9772] (length = 1.0393), sheath tube center X=0.116, Z=0.141,
- //   sheath body width W=0.094, thickness T=0.082.
- rotCenter:Object.freeze([0.116,0.9772,0.141]),
- tubeLength:1.0393,
- bodyWidth:0.094,
- bodyThick:0.082,
- quaternion:Object.freeze([0.046366,-0.604989,-0.163021,0.777986]),
+ // Exact pure-sheath-tube alignment of warrior-scabbard.glb (fitted strictly to raw Y in [0.05..0.56]
+ // below the sculpted upper frog/collar so the sheath centerline sits 0.000mm on (0, Y, 0) from mouth to tip):
+ //   Mouth at Y=0, tip at Y=-1.03957, straight body width W=0.0891 (along X), thickness T=0.0602 (along Z).
+ rotCenter:Object.freeze([0.03461,0.97454,0.18802]),
+ tubeLength:1.03957,
+ bodyWidth:0.0891,
+ bodyThick:0.0602,
+ quaternion:Object.freeze([0.092079,-0.768438,-0.151155,0.614961]),
 });
 
 // Snug left-hip waist-belt mount (100% STATIONARY on her left hip belt, ZERO floating!):
 // In mixamorig:Hips local space (+X=Front, +Y=Up, -Z=Left):
 //   - Left waist belt surface sits at Y=+0.01..+0.04, Z=-0.085..-0.095.
 //   - Left hip/fauld outer surface sits at Y=-0.02..-0.18, Z=-0.104..-0.138.
-//   - Scabbard mouth sits snugly right under her left waist belt (posX=+0.014, posY=-0.014, posZ=-0.134),
-//     suspended by dual fitted leather belt-frog straps from her waist belt, sweeping cleanly down-back
+//   - Scabbard mouth sits snugly right under her left waist belt (posX=+0.014, posY=-0.014, posZ=-0.132),
+//     suspended by dual slim leather belt straps from her waist belt, sweeping cleanly down-back
 //     alongside her left thigh (rotZ=-0.44, rotX=+0.12) with zero armor/thigh/cape clipping.
 export const DEFAULT_SCABBARD_CONFIG=Object.freeze({
  posX:0.014,
  posY:-0.014,
- posZ:-0.134,
+ posZ:-0.132,
  rotX:0.12,
  rotY:0.00,
  rotZ:-0.44,
- scale:0.45,
+ scale:0.455,
  swordDepth:0.0,
  swordSpin:0.0,
 });
@@ -80,6 +80,12 @@ const BLADE_BODY_CUTOFF_Y=0.38; // strictly below crossguard wings
 const DEFAULT_BLADE_LEN_LOCAL=1.451;
 const DEFAULT_BLADE_W_LOCAL=0.117;
 const DEFAULT_BLADE_T_LOCAL=0.049;
+const STD_SHEATH_MAX_LEN=1.46;
+const STD_SHEATH_MAX_HALF_W=0.068;
+const STD_SHEATH_MAX_HALF_T=0.030;
+const STD_SCABBARD_SCALE_X=0.58;
+const STD_SCABBARD_SCALE_Y=0.455;
+const STD_SCABBARD_SCALE_Z=0.48;
 const DEFAULT_CLEAR_SLIDE=0.72; // fallback world extraction slide (dynamically adapted per equipped sword!)
 
 // Symmetric mid-V UV patches in warrior-scabbard.glb texture (invariant to invertY):
@@ -88,8 +94,11 @@ const DEFAULT_CLEAR_SLIDE=0.72; // fallback world extraction slide (dynamically 
 const HARNESS_LEATHER_UV=Object.freeze([0.78,0.44,0.85,0.56]);
 const HARNESS_BRASS_UV=Object.freeze([0.45,0.45,0.53,0.51]);
 
-// Measure pure blade extents below the crossguard (y < 0.38) in Golden_Oathblade local space so
-// every sword (dagger, oathblade, soldier-sword, war-blade, cleaver, alpha-fang) gets a custom-fitted scabbard.
+// Measure pure blade extents below the crossguard (y < 0.38) in Golden_Oathblade local space.
+// Standard swords fit natively inside the sleek standard scabbard; shorter daggers shorten the
+// scabbard smoothly, while oversized/curved swords (e.g. alpha-fang, great, ritual, cleaver,
+// ghoul-cleaver) smoothly shrink to standard sword proportions ONLY while sheathed (and grow
+// back to full combat size on draw!) so zero blade ever pokes outside the scabbard wall.
 export function measureSwordBladeFit(swordNode,swordScale){
  const sx=Math.abs(swordScale?.x||0.29444),sy=Math.abs(swordScale?.y||0.29444),sz=Math.abs(swordScale?.z||0.29444);
  let minY=1e9,minX=1e9,maxX=-1e9,minZ=1e9,maxZ=-1e9,found=false;
@@ -117,23 +126,38 @@ export function measureSwordBladeFit(swordNode,swordScale){
   }
  }
  const rawLen=found?Math.max(0.55,BLADE_GUARD_LOCAL_Y-minY):DEFAULT_BLADE_LEN_LOCAL;
- const rawW=found?Math.max(0.08,maxX-minX):DEFAULT_BLADE_W_LOCAL;
- const rawT=found?Math.max(0.032,maxZ-minZ):DEFAULT_BLADE_T_LOCAL;
+ const rawW=found?Math.max(0.06,maxX-minX):DEFAULT_BLADE_W_LOCAL;
+ const rawT=found?Math.max(0.02,maxZ-minZ):DEFAULT_BLADE_T_LOCAL;
+ const rawHalfW=0.5*rawW,rawHalfT=0.5*rawT;
  const rawMidX=found?0.5*(minX+maxX):0;
- const lenLocal=rawLen*sy;
- const widthLocal=rawW*sx;
- const thickLocal=rawT*sz;
- const midXLocal=rawMidX*sx;
- // Fit scabbard tube length (+8% tip room), width (+52% leather wall clearance), thickness (+68% clearance).
- const scaleY=clamp((lenLocal*1.08)/SCABBARD_NORMALIZE.tubeLength,0.30,0.86);
- const scaleX=clamp(Math.max(scaleY*0.86,(widthLocal*1.52)/SCABBARD_NORMALIZE.bodyWidth),0.34,0.92);
- const scaleZ=clamp(Math.max(scaleY*0.86,(thickLocal*1.68)/SCABBARD_NORMALIZE.bodyThick),0.34,0.88);
+ const rawMidZ=found?0.5*(minZ+maxZ):0;
+
+ // Oversized sword sheathe-only scale multipliers (1.0 for standard swords; <1.0 for oversized/wide blades).
+ const sheathMulY=rawLen>STD_SHEATH_MAX_LEN?clamp(DEFAULT_BLADE_LEN_LOCAL/rawLen,0.38,1):1;
+ const sheathMulX=Math.min(sheathMulY,rawHalfW>STD_SHEATH_MAX_HALF_W?clamp(STD_SHEATH_MAX_HALF_W/rawHalfW,0.22,1):1);
+ const sheathMulZ=Math.min(sheathMulY,rawHalfT>STD_SHEATH_MAX_HALF_T?clamp(STD_SHEATH_MAX_HALF_T/rawHalfT,0.20,1):1);
+ const oversized=sheathMulX<0.995||sheathMulY<0.995||sheathMulZ<0.995;
+
+ // Effective blade extents inside the scabbard (after oversized-sword normalization).
+ const effLenLocal=rawLen*sy*sheathMulY;
+ const effWidthLocal=rawW*sx*sheathMulX;
+ const effThickLocal=rawT*sz*sheathMulZ;
+ const midXLocal=rawMidX*sx*sheathMulX;
+ const midZLocal=rawMidZ*sz*sheathMulZ;
+
+ // Sleek standard scabbard proportions (shortens only for compact daggers; never bloats oversized).
+ const scaleY=clamp((effLenLocal*1.11)/SCABBARD_NORMALIZE.tubeLength,0.34,STD_SCABBARD_SCALE_Y);
+ const scaleX=STD_SCABBARD_SCALE_X;
+ const scaleZ=STD_SCABBARD_SCALE_Z;
  const tubeLen=scaleY*SCABBARD_NORMALIZE.tubeLength;
  const halfW=0.5*scaleX*SCABBARD_NORMALIZE.bodyWidth;
  const halfT=0.5*scaleZ*SCABBARD_NORMALIZE.bodyThick;
- // Slight outward nudge only for extra-thick trophy blades (e.g. alpha-fang / ghoul-cleaver) so scabbard never clips armor.
- const extraOutZ=Math.max(0,(halfT-0.019)*0.85);
- return {rawLen,rawW,rawT,lenLocal,widthLocal,thickLocal,midXLocal,scaleX,scaleY,scaleZ,tubeLen,halfW,halfT,extraOutZ};
+ return {
+  rawLen,rawW,rawT,rawMidX,rawMidZ,
+  sheathMulX,sheathMulY,sheathMulZ,oversized,
+  lenLocal:effLenLocal,widthLocal:effWidthLocal,thickLocal:effThickLocal,midXLocal,midZLocal,
+  scaleX,scaleY,scaleZ,tubeLen,halfW,halfT,extraOutZ:0,
+ };
 }
 
 // Build a single merged, lightweight (~220 tris) leather belt-frog suspension harness in mixamorig:Hips
@@ -216,47 +240,39 @@ export function buildScabbardBeltHarnessData({anchorPos,anchorQuat,fit}){
   pushRingTube([r0,r1],false,HARNESS_BRASS_UV);
  }
 
- const rx=Math.max(0.022,fit.halfW+0.0045);
- const rz=Math.max(0.019,fit.halfT+0.0045);
- const yUpper=-0.044;
- const yMid=-Math.min(0.175,Math.max(0.125,fit.tubeLen*0.38));
+ const rz=Math.max(0.014,fit.halfT);
+ const yUpper=-0.036;
+ const yMid=-Math.min(0.145,Math.max(0.110,fit.tubeLen*0.30));
 
- // 1. Fitted leather collar bands hugging the scabbard at the upper locket & mid suspension band.
- addCollarBand(yUpper,0.011,rx,rz,HARNESS_LEATHER_UV,10);
- addCollarBand(yMid,0.010,rx*0.95,rz*0.95,HARNESS_LEATHER_UV,10);
-
- // 2. Front-left waist-belt frog strap: anchors cleanly on her brown waist belt (Y=+0.032, Z=-0.088)
- //    and curves smoothly over her upper hip down to the scabbard upper locket band!
- const frontEnd=toHips(0,yUpper,rz*0.65);
- const frontBeltTop=new Vector3(0.022,0.036,-0.086);
- const frontBeltBot=new Vector3(0.022,0.012,-0.095);
- const frontMid=new Vector3(lerp(frontBeltBot.x,frontEnd.x,0.52),lerp(frontBeltBot.y,frontEnd.y,0.48),Math.min(frontBeltBot.z,frontEnd.z)-0.004);
- addStrapRibbon([frontBeltTop,frontBeltBot,frontMid,frontEnd],0.0095,0.0026,HARNESS_LEATHER_UV);
- // Belt keeper loop wrapping the front-left waist belt cleanly
+ // warrior-scabbard.glb already includes sculpted upper frog bands on its top 40%:
+ // connect its inner face cleanly UP into her brown waist belt with two slim leather hanger straps
+ // (no bulky extra horizontal collar rings sticking out to the side).
+ const frontEnd=toHips(0,yUpper,rz*0.55);
+ const frontBeltTop=new Vector3(0.020,0.036,-0.086);
+ const frontBeltBot=new Vector3(0.020,0.012,-0.095);
+ const frontMid=new Vector3(lerp(frontBeltBot.x,frontEnd.x,0.52),lerp(frontBeltBot.y,frontEnd.y,0.48),Math.min(frontBeltBot.z,frontEnd.z)-0.002);
+ addStrapRibbon([frontBeltTop,frontBeltBot,frontMid,frontEnd],0.008,0.0022,HARNESS_LEATHER_UV);
  addStrapRibbon([
-  new Vector3(0.022,0.044,-0.082),
-  new Vector3(0.022,0.030,-0.094),
-  new Vector3(0.022,0.014,-0.097),
-  new Vector3(0.022,0.004,-0.091),
- ],0.011,0.0028,HARNESS_LEATHER_UV);
- addBrassClasp(toHips(0,yUpper+0.012,rz*0.75),0.0075,0.007,0.0045);
+  new Vector3(0.020,0.043,-0.082),
+  new Vector3(0.020,0.030,-0.094),
+  new Vector3(0.020,0.014,-0.096),
+  new Vector3(0.020,0.004,-0.090),
+ ],0.0095,0.0024,HARNESS_LEATHER_UV);
+ addBrassClasp(toHips(0,yUpper+0.006,rz*0.62),0.0055,0.0055,0.0035);
 
- // 3. Rear-left angled suspension strap: anchors on her rear-left waist belt (Y=+0.030, Z=-0.078)
- //    and runs down-outward to the scabbard mid-suspension collar band (classic medieval 2-point hanger)!
- const rearEnd=toHips(0,yMid,rz*0.65);
- const rearBeltTop=new Vector3(-0.046,0.034,-0.077);
- const rearBeltBot=new Vector3(-0.046,0.010,-0.087);
- const rearMid1=new Vector3(lerp(rearBeltBot.x,rearEnd.x,0.38),lerp(rearBeltBot.y,rearEnd.y,0.34),-0.118);
- const rearMid2=new Vector3(lerp(rearBeltBot.x,rearEnd.x,0.74),lerp(rearBeltBot.y,rearEnd.y,0.72),lerp(-0.118,rearEnd.z,0.78)-0.003);
- addStrapRibbon([rearBeltTop,rearBeltBot,rearMid1,rearMid2,rearEnd],0.0085,0.0024,HARNESS_LEATHER_UV);
- // Rear belt keeper loop
+ const rearEnd=toHips(0,yMid,rz*0.55);
+ const rearBeltTop=new Vector3(-0.044,0.034,-0.077);
+ const rearBeltBot=new Vector3(-0.044,0.010,-0.087);
+ const rearMid1=new Vector3(lerp(rearBeltBot.x,rearEnd.x,0.38),lerp(rearBeltBot.y,rearEnd.y,0.34),-0.114);
+ const rearMid2=new Vector3(lerp(rearBeltBot.x,rearEnd.x,0.74),lerp(rearBeltBot.y,rearEnd.y,0.72),lerp(-0.114,rearEnd.z,0.78)-0.002);
+ addStrapRibbon([rearBeltTop,rearBeltBot,rearMid1,rearMid2,rearEnd],0.0075,0.0020,HARNESS_LEATHER_UV);
  addStrapRibbon([
-  new Vector3(-0.046,0.042,-0.073),
-  new Vector3(-0.046,0.028,-0.084),
-  new Vector3(-0.046,0.012,-0.089),
-  new Vector3(-0.046,0.002,-0.083),
- ],0.010,0.0026,HARNESS_LEATHER_UV);
- addBrassClasp(toHips(0,yMid+0.011,rz*0.72),0.007,0.0065,0.0042);
+  new Vector3(-0.044,0.041,-0.073),
+  new Vector3(-0.044,0.028,-0.084),
+  new Vector3(-0.044,0.012,-0.088),
+  new Vector3(-0.044,0.002,-0.082),
+ ],0.009,0.0022,HARNESS_LEATHER_UV);
+ addBrassClasp(toHips(0,yMid+0.006,rz*0.60),0.0052,0.0052,0.0032);
 
  const normals=new Float32Array(positions.length);
  VertexData.ComputeNormals(positions,indices,normals);
@@ -394,8 +410,18 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
 
  const scabbardAnchor=hips&&scene?new TransformNode('v03-scabbard-anchor',scene):null;
  if(scabbardAnchor){scabbardAnchor.parent=hips;scabbardAnchor.rotationQuaternion=new Quaternion();}
- const scabbardMount=scabbardAnchor&&scene?new TransformNode('v03-scabbard-mount',scene):null;
- if(scabbardMount){scabbardMount.parent=scabbardAnchor;scabbardMount.rotationQuaternion=Quaternion.FromArray(SCABBARD_NORMALIZE.quaternion);}
+ // Separate axis-aligned scaling (scabbardFit) from raw-GLB normalization (scabbardMount)
+ // so non-uniform (scaleX, scaleY, scaleZ) NEVER shears the tilted GLB tube axis off (0, Y, 0)!
+ const scabbardFit=scabbardAnchor&&scene?new TransformNode('v03-scabbard-fit',scene):null;
+ if(scabbardFit){scabbardFit.parent=scabbardAnchor;scabbardFit.rotationQuaternion=Quaternion.Identity();}
+ const scabbardMount=scabbardFit&&scene?new TransformNode('v03-scabbard-mount',scene):null;
+ if(scabbardMount){
+  scabbardMount.parent=scabbardFit;
+  scabbardMount.rotationQuaternion=Quaternion.FromArray(SCABBARD_NORMALIZE.quaternion);
+  scabbardMount.scaling.set(1,1,1);
+  const [rx,topY,rz]=SCABBARD_NORMALIZE.rotCenter;
+  scabbardMount.position.set(-rx,-topY,-rz);
+ }
  const swordSocket=scabbardAnchor&&scene?new TransformNode('v03-scabbard-sword-socket',scene):null;
  if(swordSocket){swordSocket.parent=scabbardAnchor;swordSocket.rotationQuaternion=new Quaternion();}
  const backShieldSocket=spine2&&scene?new TransformNode('v03-back-shield-socket',scene):null;
@@ -406,10 +432,30 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
  let scabbardVisible=true;
  // Dynamic Sayabiki offsets + coaxial in-tube blade slide (in scabbardAnchor local units!).
  let dynScabRotX=0,dynScabRotZ=0,dynScabSlide=0,dynScabOutZ=0,dynBladeSlideLocal=0;
+ let curSheathShrink=0; // 0 = full combat sword size, 1 = normalized standard sword size inside scabbard
  let lastSwordGeomId=-1;
  let swordFit=measureSwordBladeFit(swordNode,swordHome?.scale);
  let harnessMesh=null;
  const vHarnessPos=new Vector3();
+
+ function updateGuardHandOffset(shrink){
+  if(!swordHome)return;
+  const sy=swordHome.scale.y*lerp(1,swordFit.sheathMulY,shrink);
+  guardOffsetScaled.set(0,BLADE_GUARD_LOCAL_Y*sy,0);
+  guardOffsetScaled.rotateByQuaternionToRef(swordHome.rot,guardInHandLocal);
+  guardInHandLocal.addInPlace(swordHome.pos);
+ }
+
+ function applySwordSheatheScale(shrink){
+  curSheathShrink=clamp01(shrink);
+  if(!swordNode||!swordHome)return;
+  const mx=lerp(1,swordFit.sheathMulX,curSheathShrink);
+  const my=lerp(1,swordFit.sheathMulY,curSheathShrink);
+  const mz=lerp(1,swordFit.sheathMulZ,curSheathShrink);
+  swordNode.scaling.set(swordHome.scale.x*mx,swordHome.scale.y*my,swordHome.scale.z*mz);
+  swordNode.markAsDirty();
+  updateGuardHandOffset(curSheathShrink);
+ }
 
  function rebuildHarnessGeometry(){
   if(!harnessMesh||harnessMesh.isDisposed?.()||!scabbardAnchor)return;
@@ -432,21 +478,26 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
    scabbardAnchor.position.set(cfg.posX+vScale.x,cfg.posY+vScale.y,cfg.posZ-swordFit.extraOutZ+vScale.z+dynScabOutZ);
    scabbardAnchor.setEnabled(scabbardVisible);
   }
-  if(scabbardMount){
-   // Independent per-sword (scaleX, scaleY, scaleZ) derived from the equipped blade's live bounding box!
+  if(scabbardFit){
    const scaleMul=clamp(cfg.scale/DEFAULT_SCABBARD_CONFIG.scale,0.5,1.8);
    const sx=clamp(swordFit.scaleX*scaleMul,0.28,1.05);
    const sy=clamp(swordFit.scaleY*scaleMul,0.28,1.05);
    const sz=clamp(swordFit.scaleZ*scaleMul,0.28,1.05);
-   scabbardMount.scaling.set(sx,sy,sz);
-   // Center scabbard tube coaxially around the blade (+ slight X compensation for curved blades like alpha-fang/cleaver).
-   const [rx,topY,rz]=SCABBARD_NORMALIZE.rotCenter;
-   scabbardMount.position.set(-rx*sx+swordFit.midXLocal*0.65,-topY*sy,-rz*sz);
+   scabbardFit.scaling.set(sx,sy,sz);
+   scabbardFit.position.set(0,0,0);
   }
   if(swordSocket&&swordHome){
-   const swScale=swordHome.scale.y||0.29444;
-   // dynBladeSlideLocal slides the sword STRICTLY coaxial along scabbard +Y (0.000mm off-axis!)
-   swordSocket.position.set(0,-BLADE_GUARD_LOCAL_Y*swScale+cfg.swordDepth+dynBladeSlideLocal,0);
+   const my=lerp(1,swordFit.sheathMulY,curSheathShrink);
+   const mx=lerp(1,swordFit.sheathMulX,curSheathShrink);
+   const mz=lerp(1,swordFit.sheathMulZ,curSheathShrink);
+   const swScaleY=(swordHome.scale.y||0.29444)*my;
+   // Center any curved/asymmetric blade (alpha-fang, fang, cleaver) strictly on scabbard centerline (0, Y, 0)
+   // and seat crossguard flush on the brass mouth regardless of sheathe scale!
+   swordSocket.position.set(
+    -swordFit.rawMidX*(swordHome.scale.x||0.29444)*mx,
+    -BLADE_GUARD_LOCAL_Y*swScaleY+cfg.swordDepth+dynBladeSlideLocal,
+    -swordFit.rawMidZ*(swordHome.scale.z||0.29444)*mz
+   );
    Quaternion.RotationAxisToRef(Vector3.UpReadOnly,cfg.swordSpin,swordSocket.rotationQuaternion);
   }
   if(backShieldSocket){
@@ -463,6 +514,7 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
   if(!force&&gid===lastSwordGeomId)return false;
   lastSwordGeomId=gid;
   swordFit=measureSwordBladeFit(swordNode,swordHome?.scale);
+  applySwordSheatheScale(curSheathShrink);
   syncSockets();
   rebuildHarnessGeometry();
   return true;
@@ -529,12 +581,13 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
    swordNode.parent=swordSocket;
    swordNode.position.set(0,0,0);
    ensureQuat(swordNode).copyFrom(qId);
-   swordNode.scaling.copyFrom(swordHome.scale);
+   applySwordSheatheScale(1);
+   syncSockets();
   }else{
    swordNode.parent=swordHome.parent;
    swordNode.position.copyFrom(swordHome.pos);
    ensureQuat(swordNode).copyFrom(swordHome.rot);
-   swordNode.scaling.copyFrom(swordHome.scale);
+   applySwordSheatheScale(transition?curSheathShrink:0);
   }
   swordNode.computeWorldMatrix(true);
  }
@@ -566,6 +619,7 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
   if(instant){
    mode=want;transition=null;
    dynScabRotX=0;dynScabRotZ=0;dynScabSlide=0;dynScabOutZ=0;dynBladeSlideLocal=0;
+   applySwordSheatheScale(want==='noncombat'?1:0);
    syncSockets();
    attachSword(want==='noncombat');
    attachShield(want==='noncombat'&&shieldNonCombat==='back');
@@ -610,6 +664,9 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
    swordNode.position.copyFrom(swordHome.pos);
    ensureQuat(swordNode).copyFrom(swordHome.rot);
    swordNode.markAsDirty();
+  }
+  if(!swordInScabbard&&curSheathShrink>0&&swordNode&&swordHome){
+   applySwordSheatheScale(0);
   }
   if(!applied)return;
   applied=false;
@@ -759,7 +816,8 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
   scabbardAnchor.computeWorldMatrix(true);
   swordSocket?.computeWorldMatrix(true);
   const m=scabbardAnchor.getWorldMatrix();
-  vMouth.copyFrom(scabbardAnchor.getAbsolutePosition());
+  vTmp.set(swordSocket?.position.x??0,cfg.swordDepth,swordSocket?.position.z??0);
+  Vector3.TransformCoordinatesToRef(vTmp,m,vMouth);
   Vector3.TransformNormalToRef(Vector3.UpReadOnly,m,vScabAxis);
   vScabAxis.normalize();
   // Read crossguard +X axis from swordSocket so swordSpin (natural inner-wrist grip!) matches 100%.
@@ -837,16 +895,24 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
    const p=clamp01(transition.time/transition.duration);
    if(transition.kind==='draw'){
     const inTube=p<STANCE_TIMING.drawClearAt;
+    // Stay normalized to standard sword size while sliding through the scabbard (0.000mm wall poke),
+    // then smoothly expand oversized swords back to full combat size right after clearing the mouth!
+    const drawShrink=inTube?1:1-smooth((p-STANCE_TIMING.drawClearAt)/(0.94-STANCE_TIMING.drawClearAt));
+    applySwordSheatheScale(drawShrink);
     attachSword(inTube);
     attachShield(inTube&&shieldNonCombat==='back');
-    if(p>=1&&!Number.isFinite(context.transitionTime)){transition=null;attachSword(false);attachShield(false);}
+    if(p>=1&&!Number.isFinite(context.transitionTime)){transition=null;applySwordSheatheScale(0);attachSword(false);attachShield(false);}
    }else{
     const inTube=p>=STANCE_TIMING.sheatheTipAt;
+    // Smoothly shrink oversized swords to standard sword size BEFORE the tip enters the scabbard throat!
+    const sheatheShrink=inTube?1:smooth((p-0.06)/(STANCE_TIMING.sheatheTipAt-0.06));
+    applySwordSheatheScale(sheatheShrink);
     attachSword(inTube);
     attachShield(p>=0.14&&shieldNonCombat==='back');
-    if(p>=1&&!Number.isFinite(context.transitionTime)){transition=null;attachSword(true);attachShield(shieldNonCombat==='back');}
+    if(p>=1&&!Number.isFinite(context.transitionTime)){transition=null;applySwordSheatheScale(1);attachSword(true);attachShield(shieldNonCombat==='back');}
    }
   }else{
+   applySwordSheatheScale(mode==='noncombat'?1:0);
    attachSword(mode==='noncombat');
    attachShield(mode==='noncombat'&&shieldNonCombat==='back');
   }
@@ -1253,7 +1319,7 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
  function dispose(){
   restore();attachSword(false);attachShield(false);
   harnessMesh?.dispose();harnessMesh=null;
-  swordSocket?.dispose();scabbardMount?.dispose();scabbardAnchor?.dispose();backShieldSocket?.dispose();
+  swordSocket?.dispose();scabbardMount?.dispose();scabbardFit?.dispose();scabbardAnchor?.dispose();backShieldSocket?.dispose();
  }
 
  return {
@@ -1264,10 +1330,12 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
   get swordInScabbard(){return swordInScabbard;},
   get scabbardVisible(){return scabbardVisible;},
   get swordFit(){return {...swordFit};},
+  get sheathShrink(){return curSheathShrink;},
   get beltHarnessMesh(){return harnessMesh;},
   get shieldOnBack(){return shieldOnBack;},
   get shieldNonCombat(){return shieldNonCombat;},
   get scabbardAnchor(){return scabbardAnchor;},
+  get scabbardFit(){return scabbardFit;},
   get scabbardMount(){return scabbardMount;},
   get backShieldSocket(){return backShieldSocket;},
   get config(){return {...cfg};},
