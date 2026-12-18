@@ -2869,7 +2869,9 @@ try {
           const [{createCharacterMenu}]=await loadMenu();
           if(!canOpen()||!launch.isConnected||startingMap!==world.mapId||actor!==startingActor||startingGeneration!==world.toolGeneration)return;
           characterMenu??=createCharacterMenu({root,mount:()=>world.riding?.wardrobe,onPause:()=>{input.reset();cancelAttackInput();reconcilePlayback();},
-            subject:()=>actor&&({camera:world.camera,scene,actor,meshes:container?.meshes,height:playerDimensions(actor).height,
+            subject:()=>actor&&({camera:world.camera,scene,actor,
+              meshes:world.royalCape?.portraitMeshes?[...(container?.meshes??[]),...world.royalCape.portraitMeshes]:container?.meshes,
+              royalCape:world.royalCape??null,height:playerDimensions(actor).height,
               standingIdle:world.riding?.riderEquipment?animator?.clips.idle:null,ridingEquipment:world.riding?.riderEquipment,canvasRect:canvas.getBoundingClientRect()}),
             read:()=>{
               const stats=equipmentStats(equipmentChoices),defense=playerDefense();

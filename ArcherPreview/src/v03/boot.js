@@ -322,19 +322,23 @@ export function setupV03(api){
    actions?.cancelShieldInput?.();lightChain.equip(true);
   }catch(error){chainFailedScene=scene;dropChain();console.warn('[MoonForest 0.3] light chain unavailable',error);}
  }
- const capeWanted=(()=>{try{return !!import.meta.env?.DEV||new URLSearchParams(view?.location?.search??'').get('cape')==='1';}catch{return false;}})();
+ const capeWanted=(()=>{try{return new URLSearchParams(view?.location?.search??'').get('cape')!=='0';}catch{return true;}})();
  let capeLoader=null;
+ function clearCape(){
+  if(cape&&api.world?.royalCape===cape)api.world.royalCape=null;
+  cape?.dispose();cape=null;
+ }
  function bindCape(){
   if(!capeWanted)return;
   const root=api.getPlayer?.()??null,scene=api.world?.scene??null;
   if(cape&&cape.root===root&&cape.scene===scene)return;
-  cape?.dispose();cape=null;if(!root||!scene)return;
+  clearCape();if(!root||!scene)return;
   cape={root,scene,dispose(){},inspect:()=>null,takeCost:()=>0,setEnabled(){}};
-  capeLoader??=import('./cape-spring.js').catch(error=>{capeLoader=null;console.warn('[MoonForest 0.3] cape spring unavailable',error);return null;});
+  capeLoader??=import('./royal-cape-mesh.js').catch(error=>{capeLoader=null;console.warn('[MoonForest 0.3] royal cape unavailable',error);return null;});
   void capeLoader.then(mod=>{
    if(!mod||state.disposed||api.getPlayer?.()!==root||api.world?.scene!==scene)return;
-   let made=null;try{made=scene.onAfterAnimationsObservable&&root.getDescendants?mod.createCapeSpring({scene,root,getScale:()=>state.screen==='play'?story.timeScale:1}):null;}catch(error){console.warn('[MoonForest 0.3] cape spring skipped',error);}
-   if(made){cape?.dispose();cape=made;}
+   let made=null;try{made=(scene.onBeforeRenderTargetsRenderObservable||scene.onAfterAnimationsObservable)&&root.getDescendants?mod.createLiveRoyalCape({scene,root,getScale:()=>state.screen==='play'?story.timeScale:1,getWorld:()=>api.world,getController:()=>api.getController?.()??null,isFirstPerson:()=>!!api.world?.firstPerson?.active,shadows:api.world?.shadows??null,lighting:api.world?.lighting??null}):null;}catch(error){console.warn('[MoonForest 0.3] royal cape skipped',error);}
+   if(made){clearCape();cape=made;if(api.world)api.world.royalCape=made;}
   });
  }
  // Game cursors start after the splash (and its language picker) is done.
@@ -1377,6 +1381,6 @@ export function setupV03(api){
    foes:()=>(battle.encounters??[]).map(foe=>({kind:foe.summonKind??foe.kind,active:!!foe.active,hp:Math.round(foe.brain?.hp??0),x:+(foe.actor?.position.x??0).toFixed(1),z:+(foe.actor?.position.z??0).toFixed(1)})),
   },
   inspect:()=>({story:story.inspect(),combat:combatTarget.inspect(),feel:combatFeel.inspect(),chain:lightChain?.inspect()??null,duel:duel?.inspect()??null,funnel:funnel.inspect(),screen:state.screen,attract:state.attract,slot:save.slot,intent:save.intent,playSeconds:Math.floor(state.playSeconds),worldStarted:state.worldStarted}),
-  dispose(){if(state.disposed)return;state.disposed=true;unwatchStorageError?.();delete html.dataset.v03ParryCounter;uncoverTitle();if(battle?.combat){battle.combat.isParryRiposte=null;if(battle.combat.onJustGuard===handleJustGuard)battle.combat.onJustGuard=null;}duel?.dispose();duel=null;cavePreview?.dispose();cavePreview=null;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();loadTrace.dispose();disposeAccessibility();audioMix.dispose();staleBuild.dispose();bgm.dispose();greatAttackFx?.dispose();greatAttackFx=null;attackCues?.dispose();attackCues=null;attackTelegraph?.dispose();attackTelegraph=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();cape?.dispose();cape=null;liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
+  dispose(){if(state.disposed)return;state.disposed=true;unwatchStorageError?.();delete html.dataset.v03ParryCounter;uncoverTitle();if(battle?.combat){battle.combat.isParryRiposte=null;if(battle.combat.onJustGuard===handleJustGuard)battle.combat.onJustGuard=null;}duel?.dispose();duel=null;cavePreview?.dispose();cavePreview=null;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();loadTrace.dispose();disposeAccessibility();audioMix.dispose();staleBuild.dispose();bgm.dispose();greatAttackFx?.dispose();greatAttackFx=null;attackCues?.dispose();attackCues=null;attackTelegraph?.dispose();attackTelegraph=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();clearCape();liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
  };
 }

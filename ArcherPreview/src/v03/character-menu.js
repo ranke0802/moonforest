@@ -68,7 +68,7 @@ export function createCharacterMenu({root,read,equip,equipItem,registerItem,unre
       const model=page==='Mount'?mountModel:live;
       if(!model)return;
       let drawn;
-      try{drawn=portrait.draw({camera:live.camera,canvasRect:live.canvasRect,actor:model.actor,meshes:model.meshes,height:model.height,width:model.width,standingIdle:model.standingIdle,ridingEquipment:model.ridingEquipment,
+      try{drawn=portrait.draw({camera:live.camera,canvasRect:live.canvasRect,actor:model.actor,meshes:model.meshes,royalCape:model.royalCape??null,height:model.height,width:model.width,standingIdle:model.standingIdle,ridingEquipment:model.ridingEquipment,
         frameRect:poseFrame.getBoundingClientRect(),turn:orbit.alpha,pitch:orbit.beta,zoom:orbit.zoom});}
       catch(error){if(page!=='Mount')throw error;mountPage?.fail();return;}
       if(drawn){root.dataset.characterPortrait='';mountPage?.drawn();}

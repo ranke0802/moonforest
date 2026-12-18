@@ -407,6 +407,8 @@ export function createWarriorScabbard({
     get scabbardLoaded() { return scabbardLoaded; },
     get swordFit() { return stance.swordFit; },
     get beltHarnessMesh() { return stance.beltHarnessMesh; },
+    get scabbardAnchor() { return stance.scabbardAnchor; },
+    get shieldOnBack() { return stance.shieldOnBack; },
     get calmTimer() { return calmTimer; },
     get reason() { return lastDesiredReason; },
     get timing() { return STANCE_TIMING; },

@@ -19,21 +19,25 @@ function standingPose(idle,meshes){
     for(const mesh of meshes)if(mesh.getTotalVertices?.())mesh.computeWorldMatrix(true);
     for(const skeleton of skeletons)skeleton.prepare(true);
   }
-  return {idle,draw(saddle,gear,render){
+  return {idle,draw(saddle,gear,royalCape,render){
     const offset=saddle.position.clone(),tilt=saddle.rotation.z;
     const hidden=(gear??[]).filter(mesh=>!mesh.isDisposed()&&!mesh.isEnabled(false));
     for(const {target,key,saved} of tracks)saved.copyFrom(target[key]);
+    let restoreCape=null;
     try{
       saddle.position.setAll(0);saddle.rotation.z=0;saddle.markAsDirty();
       for(const {target,key,standing} of tracks){
         target[key].copyFrom(standing);target.markAsDirty();
       }
       for(const mesh of hidden)mesh.setEnabled(true);
-      sync();return render();
+      sync();
+      restoreCape=royalCape?.snapToCurrentPose?.()??null;
+      return render();
     }finally{
       for(const mesh of hidden)mesh.setEnabled(false);
       for(const {target,key,saved} of tracks){target[key].copyFrom(saved);target.markAsDirty();}
       saddle.position.copyFrom(offset);saddle.rotation.z=tilt;saddle.markAsDirty();sync();
+      restoreCape?.();
     }
   }};
 }
@@ -54,7 +58,7 @@ export function createCharacterPortrait(scene){
     const {standingIdle,actor,meshes}=options,saddle=actor?.metadata?.saddleOffset;
     if(!standingIdle||!saddle)return drawModel(options);
     if(standing?.idle!==standingIdle)standing=standingPose(standingIdle,meshes);
-    return standing.draw(saddle,options.ridingEquipment,()=>drawModel(options));
+    return standing.draw(saddle,options.ridingEquipment,options.royalCape,()=>drawModel(options));
   }
   function drawModel({camera,actor,meshes,height,width:breadth=0,canvasRect,frameRect,turn=0,pitch=PORTRAIT_PITCH,zoom=1}){
     if(disposed||scene.isDisposed||!camera||!actor||!frameRect.height||!frameRect.width||!canvasRect.width||!canvasRect.height)return false;
