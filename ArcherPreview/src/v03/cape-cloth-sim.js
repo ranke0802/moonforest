@@ -325,9 +325,9 @@ export function createClothSim({
      const backLimit=inTorso?torsoBackZ:legBackZ;
      const absLat=Math.abs(lat);
      if(absLat<halfW&&fwd>backLimit){
-      // Smooth curved shield wall: full back clearance at spine center, curving gently at shoulders/hips
+      // Smooth curved shield wall: full back clearance across spine & flared hip tassets/skirt
       const edgeT=absLat/halfW;
-      const curvedLimit=backLimit+edgeT*edgeT*0.055;
+      const curvedLimit=backLimit+edgeT*edgeT*(inTorso?0.048:0.036);
       if(fwd>curvedLimit){
        const push=curvedLimit-fwd;
        x+=gfx*push;y+=gfy*push;z+=gfz*push;
@@ -604,8 +604,8 @@ export function createClothSim({
    if(capsuleCount>0||floorY!==null||bodyGuard)projectCapsules(capsules,capsuleCount,floorY,bodyGuard);
   }
 
-  // Final inextensible tether + body collider convergence passes (zero rubber-band stretch AND zero body penetration!)
-  for(let k=0;k<2;k++){
+  // Final inextensible tether + body collider convergence passes (zero rubber-band stretch AND zero armor poke!)
+  for(let k=0;k<3;k++){
    enforceTethers(scale,1.025,1.02,(k&1)===1,true);
    if(capsuleCount>0||floorY!==null||bodyGuard)projectCapsules(capsules,capsuleCount,floorY,bodyGuard);
   }

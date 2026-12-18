@@ -36,20 +36,19 @@ export const SCABBARD_NORMALIZE=Object.freeze({
  quaternion:Object.freeze([0.092079,-0.768438,-0.151155,0.614961]),
 });
 
-// Snug left-hip waist-belt mount (100% STATIONARY on her left hip belt, ZERO floating!):
+// Authentic waist-belt scabbard mount (100% STATIONARY on her left brown waist belt, ZERO thigh sag!):
 // In mixamorig:Hips local space (+X=Front, +Y=Up, -Z=Left):
-//   - Left waist belt surface sits at Y=+0.01..+0.04, Z=-0.085..-0.095.
-//   - Left hip/fauld outer surface sits at Y=-0.02..-0.18, Z=-0.104..-0.138.
-//   - Scabbard mouth sits snugly right under her left waist belt (posX=+0.014, posY=-0.014, posZ=-0.132),
-//     suspended by dual slim leather belt straps from her waist belt, sweeping cleanly down-back
-//     alongside her left thigh (rotZ=-0.44, rotX=+0.12) with zero armor/thigh/cape clipping.
+//   - Left waist belt surface sits at Y=+0.005..+0.038, Z=-0.095..-0.105.
+//   - Scabbard brass throat sits cleanly RIGHT AT HER LEFT WAIST BELT (posX=+0.022, posY=+0.018, posZ=-0.118),
+//     suspended snugly by dual short leather belt-frog straps from her waist belt, sweeping cleanly backward
+//     at ~30 deg along her left hip/thigh (rotZ=-0.52, rotX=+0.11) with hilt easily reachable at waist height.
 export const DEFAULT_SCABBARD_CONFIG=Object.freeze({
- posX:0.014,
- posY:-0.014,
- posZ:-0.132,
- rotX:0.12,
+ posX:0.020,
+ posY:0.014,
+ posZ:-0.124,
+ rotX:0.11,
  rotY:0.00,
- rotZ:-0.44,
+ rotZ:-0.48,
  scale:0.455,
  swordDepth:0.0,
  swordSpin:0.0,
@@ -83,9 +82,9 @@ const DEFAULT_BLADE_T_LOCAL=0.049;
 const STD_SHEATH_MAX_LEN=1.46;
 const STD_SHEATH_MAX_HALF_W=0.068;
 const STD_SHEATH_MAX_HALF_T=0.030;
-const STD_SCABBARD_SCALE_X=0.58;
+const STD_SCABBARD_SCALE_X=0.65;
 const STD_SCABBARD_SCALE_Y=0.455;
-const STD_SCABBARD_SCALE_Z=0.48;
+const STD_SCABBARD_SCALE_Z=0.54;
 const DEFAULT_CLEAR_SLIDE=0.72; // fallback world extraction slide (dynamically adapted per equipped sword!)
 
 // Symmetric mid-V UV patches in warrior-scabbard.glb texture (invariant to invertY):
@@ -240,39 +239,79 @@ export function buildScabbardBeltHarnessData({anchorPos,anchorQuat,fit}){
   pushRingTube([r0,r1],false,HARNESS_BRASS_UV);
  }
 
- const rz=Math.max(0.014,fit.halfT);
- const yUpper=-0.036;
- const yMid=-Math.min(0.145,Math.max(0.110,fit.tubeLen*0.30));
+ const rz=Math.max(0.015,fit.halfT);
+ const yUpper=-0.026;
+ const yMid=-Math.min(0.132,Math.max(0.098,fit.tubeLen*0.28));
+
+ // Seal warrior-scabbard.glb's open front (-X) hollow channel with a sleek tapered stitched-leather
+ // inner sheath liner (same exact leather material & UV, 0 extra draw calls, 0 extra textures!).
+ // Sized strictly outside the blade (+4mm clearance) and inside the sculpted outer scabbard cheeks so
+ // ZERO silver blade can EVER show through the front or side from any camera angle!
+ {
+  const linerSides=12;
+  const linerRings=[];
+  const linerProfile=[
+   // [yFrac, halfW, halfT]
+   [0.02, Math.max(0.0225,fit.halfW*0.82), Math.max(0.0115,fit.halfT*0.72)],
+   [0.18, Math.max(0.0215,fit.halfW*0.79), Math.max(0.0110,fit.halfT*0.70)],
+   [0.45, Math.max(0.0190,fit.halfW*0.72), Math.max(0.0098,fit.halfT*0.65)],
+   [0.74, Math.max(0.0160,fit.halfW*0.62), Math.max(0.0082,fit.halfT*0.58)],
+   [0.94, Math.max(0.0110,fit.halfW*0.44), Math.max(0.0060,fit.halfT*0.45)],
+  ];
+  for(const [yf,hw,ht] of linerProfile){
+   const ly=-fit.tubeLen*yf;
+   const ring=[];
+   for(let i=0;i<linerSides;i++){
+    const a=(i/linerSides)*Math.PI*2;
+    ring.push(toHips(Math.cos(a)*hw,ly,Math.sin(a)*ht));
+   }
+   linerRings.push(ring);
+  }
+  pushRingTube(linerRings,false,HARNESS_LEATHER_UV);
+  // Close bottom tip cap
+  const botRing=linerRings[linerRings.length-1];
+  const tipCenter=toHips(0,-fit.tubeLen*0.97,0);
+  const tipBase=positions.length/3;
+  positions.push(tipCenter.x,tipCenter.y,tipCenter.z);
+  uvs.push((HARNESS_LEATHER_UV[0]+HARNESS_LEATHER_UV[2])*0.5,(HARNESS_LEATHER_UV[1]+HARNESS_LEATHER_UV[3])*0.5);
+  for(let i=0;i<linerSides;i++){
+   positions.push(botRing[i].x,botRing[i].y,botRing[i].z);
+   uvs.push(HARNESS_LEATHER_UV[0],HARNESS_LEATHER_UV[1]);
+  }
+  for(let i=0;i<linerSides;i++){
+   indices.push(tipBase,tipBase+1+i,tipBase+1+((i+1)%linerSides));
+  }
+ }
 
  // warrior-scabbard.glb already includes sculpted upper frog bands on its top 40%:
- // connect its inner face cleanly UP into her brown waist belt with two slim leather hanger straps
- // (no bulky extra horizontal collar rings sticking out to the side).
- const frontEnd=toHips(0,yUpper,rz*0.55);
- const frontBeltTop=new Vector3(0.020,0.036,-0.086);
- const frontBeltBot=new Vector3(0.020,0.012,-0.095);
+ // connect its inner face snugly UP into her brown waist belt with two compact leather hanger straps
+ // matching the raised waist-belt mount (no sagging thigh straps, no floating gap).
+ const frontEnd=toHips(0,yUpper,rz*0.52);
+ const frontBeltTop=new Vector3(0.026,0.038,-0.084);
+ const frontBeltBot=new Vector3(0.026,0.014,-0.095);
  const frontMid=new Vector3(lerp(frontBeltBot.x,frontEnd.x,0.52),lerp(frontBeltBot.y,frontEnd.y,0.48),Math.min(frontBeltBot.z,frontEnd.z)-0.002);
  addStrapRibbon([frontBeltTop,frontBeltBot,frontMid,frontEnd],0.008,0.0022,HARNESS_LEATHER_UV);
  addStrapRibbon([
-  new Vector3(0.020,0.043,-0.082),
-  new Vector3(0.020,0.030,-0.094),
-  new Vector3(0.020,0.014,-0.096),
-  new Vector3(0.020,0.004,-0.090),
+  new Vector3(0.026,0.044,-0.080),
+  new Vector3(0.026,0.032,-0.093),
+  new Vector3(0.026,0.016,-0.096),
+  new Vector3(0.026,0.006,-0.089),
  ],0.0095,0.0024,HARNESS_LEATHER_UV);
- addBrassClasp(toHips(0,yUpper+0.006,rz*0.62),0.0055,0.0055,0.0035);
+ addBrassClasp(toHips(0,yUpper+0.005,rz*0.58),0.0055,0.0055,0.0035);
 
- const rearEnd=toHips(0,yMid,rz*0.55);
- const rearBeltTop=new Vector3(-0.044,0.034,-0.077);
- const rearBeltBot=new Vector3(-0.044,0.010,-0.087);
- const rearMid1=new Vector3(lerp(rearBeltBot.x,rearEnd.x,0.38),lerp(rearBeltBot.y,rearEnd.y,0.34),-0.114);
- const rearMid2=new Vector3(lerp(rearBeltBot.x,rearEnd.x,0.74),lerp(rearBeltBot.y,rearEnd.y,0.72),lerp(-0.114,rearEnd.z,0.78)-0.002);
+ const rearEnd=toHips(0,yMid,rz*0.52);
+ const rearBeltTop=new Vector3(-0.040,0.036,-0.076);
+ const rearBeltBot=new Vector3(-0.040,0.012,-0.088);
+ const rearMid1=new Vector3(lerp(rearBeltBot.x,rearEnd.x,0.38),lerp(rearBeltBot.y,rearEnd.y,0.34),-0.106);
+ const rearMid2=new Vector3(lerp(rearBeltBot.x,rearEnd.x,0.74),lerp(rearBeltBot.y,rearEnd.y,0.72),lerp(-0.106,rearEnd.z,0.78)-0.002);
  addStrapRibbon([rearBeltTop,rearBeltBot,rearMid1,rearMid2,rearEnd],0.0075,0.0020,HARNESS_LEATHER_UV);
  addStrapRibbon([
-  new Vector3(-0.044,0.041,-0.073),
-  new Vector3(-0.044,0.028,-0.084),
-  new Vector3(-0.044,0.012,-0.088),
-  new Vector3(-0.044,0.002,-0.082),
+  new Vector3(-0.040,0.042,-0.072),
+  new Vector3(-0.040,0.030,-0.084),
+  new Vector3(-0.040,0.014,-0.089),
+  new Vector3(-0.040,0.004,-0.082),
  ],0.009,0.0022,HARNESS_LEATHER_UV);
- addBrassClasp(toHips(0,yMid+0.006,rz*0.60),0.0052,0.0052,0.0032);
+ addBrassClasp(toHips(0,yMid+0.005,rz*0.56),0.0052,0.0052,0.0032);
 
  const normals=new Float32Array(positions.length);
  VertexData.ComputeNormals(positions,indices,normals);
@@ -1285,9 +1324,9 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
    }
   }else{
    rArm.computeWorldMatrix(true);vShR.copyFrom(rArm.getAbsolutePosition());
-   setBodyOffset(vTargetR,vShR,-0.39,0.06,0.085);
+   setBodyOffset(vTargetR,vShR,-0.38,0.06,0.125);
    setBodyDir(vPoleR,-0.22,-0.82,0.52);
-   solveArmIK(rightChain,vTargetR,vPoleR,{weight:w,clearance,handMargin:0.05,elbowMargin:0.045,clavicleShare:0.12,twistRad:-0.14});
+   solveArmIK(rightChain,vTargetR,vPoleR,{weight:w,clearance,handMargin:0.05,elbowMargin:0.045,clavicleShare:0.04,twistRad:-0.14});
    // Relax empty right wrist from Idle_02's 70-deg sword-grip twist so hand hangs naturally at her side.
    const rHandQ=ensureQuat(rHand);
    Quaternion.SlerpToRef(rHandQ,qId,w*0.86,rHandQ);

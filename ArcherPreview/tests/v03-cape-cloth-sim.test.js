@@ -485,7 +485,7 @@ test('Live 0.3 royal cape adapter: environment wind, first-person/cutscene visib
     // Render 3 frames (normal -> rain -> mounted gallop -> first-person -> cutscene hidden)
     sc.render();
     assert.equal(live.inspect().preset, 'plains-clear');
-    assert.ok(live.inspect().triangles > 900 && live.inspect().triangles < 1050, `compact triangle count (${live.inspect().triangles})`);
+    assert.ok(live.inspect().triangles > 900 && live.inspect().triangles < 1350, `compact triangle count (${live.inspect().triangles})`);
 
     sc.metadata.v03Remaster.weatherMode = 'rain';
     sc.metadata.v03Remaster.rainIntensity = 0.9;
