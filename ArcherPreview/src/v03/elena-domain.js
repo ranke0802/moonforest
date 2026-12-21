@@ -310,6 +310,8 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
   // Cave culling state (exact restoration on shatter / reset)
   let caveHidden = false;
   const hiddenRoots = [];
+  const hiddenSeen = new Set();
+  let lastDomainNodeCount = -1;
   let savedGroundEnabled = true;
   let savedClearColor = null;
   let savedFogStart = null;
@@ -492,6 +494,62 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
     }
   }
 
+  // Strict 2P Mirror of Sorrow allowlist: keep ONLY player, Mourning Elena, domain meshes, and combat FX.
+  const DOMAIN_ALLOWED_ROOT_RE = /^(?:v03-domain-|v03-sword-marks|v03-contact-flash|v03-attack-telegraph|v03-sword-wave|v03-starfall|v03-light-chain|v03-elena-|elena-|player-|warrior-|v03-royal-cape-|actor-contact-shadow-batch)/;
+  const topRoot = (node) => {
+    let cur = node;
+    while (cur && cur.parent) cur = cur.parent;
+    return cur;
+  };
+  const hideNode = (node) => {
+    if (!node || hiddenSeen.has(node) || node.isDisposed?.() || !node.isEnabled?.()) return;
+    node.setEnabled(false);
+    hiddenSeen.add(node);
+    hiddenRoots.push(node);
+  };
+  const hideList = (records) => {
+    if (!records) return;
+    const iter = typeof records.values === 'function' ? records.values() : records;
+    for (const rec of iter) hideNode(rec?.root ?? rec?.visual);
+  };
+  function sweepNonDomainRoots() {
+    const allowed = new Set();
+    const allow = (node) => {
+      const top = topRoot(node);
+      if (top) allowed.add(top);
+      if (node) allowed.add(node);
+    };
+    allow(skyDome);
+    allow(ground);
+    allow(shell);
+    allow(lastPlayerRef);
+    allow(lastBossRef?.actor);
+    if (lastBossRef?.asset?.meshes) {
+      for (let i = 0; i < lastBossRef.asset.meshes.length; i++) allow(lastBossRef.asset.meshes[i]);
+    }
+    const isAllowed = (node) => {
+      if (!node || allowed.has(node)) return true;
+      if (node.metadata?.elenaDomainKeep === true) return true;
+      const name = node.name ?? '';
+      if (DOMAIN_ALLOWED_ROOT_RE.test(name)) return true;
+      if (!lastBossRef && name === 'guardian-bear-world') return true;
+      return false;
+    };
+    const tNodes = scene.transformNodes ?? [];
+    for (let i = 0; i < tNodes.length; i++) {
+      const n = tNodes[i];
+      if (!n || n.parent || !n.isEnabled?.() || isAllowed(n)) continue;
+      hideNode(n);
+    }
+    const meshes = scene.meshes ?? [];
+    for (let i = 0; i < meshes.length; i++) {
+      const m = meshes[i];
+      if (!m || m.parent || !m.isEnabled?.() || isAllowed(m)) continue;
+      hideNode(m);
+    }
+    lastDomainNodeCount = tNodes.length + meshes.length;
+  }
+
   function setCaveHidden(hide) {
     if (hide === caveHidden) return;
     caveHidden = hide;
@@ -521,29 +579,13 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
       world.cavePlatforms?.setDomainHidden?.(true);
 
       hiddenRoots.length = 0;
-      const hiddenSeen = new Set();
-      const hideNode = (node) => {
-        if (!node || hiddenSeen.has(node) || node.isDisposed?.() || !node.isEnabled?.()) return;
-        node.setEnabled(false);
-        hiddenSeen.add(node);
-        hiddenRoots.push(node);
-      };
-      const hideList = (records) => {
-        if (!records) return;
-        const iter = typeof records.values === 'function' ? records.values() : records;
-        for (const rec of iter) hideNode(rec?.root ?? rec?.visual);
-      };
+      hiddenSeen.clear();
       hideList(world.villagePrepared?.records ?? world.villageRenderRecords);
       hideList(world.authoredPlacements?.records);
       hideList(world.authoredPlacements?.renderRecords);
       hideList(world.questDestructionRecords);
-      // Also hide cave quest chests, cave gate, dungeon seals/clues, lantern wall brackets & loot drops floating above the floor
-      for (const n of scene.transformNodes ?? []) {
-        if (/^(quest-prop-|v03-cave-gate|v03-cave-dungeon|v03-cave-platforms|cave-lantern-|v03-item-drop-|v03-fractured-)/.test(n.name)) hideNode(n);
-      }
-      for (const name of ['v03-cave-gate', 'v03-cave-dungeon', 'v03-cave-platforms', 'cave-lantern-wall-fittings', 'cave-lantern-supports', 'v03-fractured-crosscut-wall']) {
-        hideNode(scene.getTransformNodeByName?.(name) ?? scene.getMeshByName?.(name));
-      }
+      // Strict allowlist sweep: hide every remaining cave rock, chest, altar, desk, lantern, prop, outline batch, or drop.
+      sweepNonDomainRoots();
 
       // Never mutate scene.fogMode (changing FOGMODE invalidates #define FOG on every material
       // in the scene and triggers 1.4-1.8 s synchronous shader recompiles on S23). Pushing
@@ -595,6 +637,8 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
         if (r && !r.isDisposed?.()) r.setEnabled(true);
       }
       hiddenRoots.length = 0;
+      hiddenSeen.clear();
+      lastDomainNodeCount = -1;
       if (world.villageVisibility) world.villageVisibility.timer = 0;
       if (savedClearColor && scene.clearColor) scene.clearColor.copyFrom(savedClearColor);
       if (savedFogStart !== null) scene.fogStart = savedFogStart;
@@ -711,9 +755,11 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
   }
 
   // Used when resuming/retrying directly at Phase 2 Mourning Elena
-  function activateImmediate(at = null, hpRatio = 1) {
+  function activateImmediate(at = null, hpRatio = 1, { player = null, boss = null } = {}) {
     if (disposed || !world.cave || mode === 'active') return false;
     if (!ensureBuilt()) return false;
+    if (player) lastPlayerRef = player;
+    if (boss) lastBossRef = boss;
     origin.set(at?.x ?? arenaCenter.x, arenaCenter.y, at?.z ?? arenaCenter.z);
     mode = 'active';
     phaseT = DOMAIN_EXPAND_SECONDS;
@@ -880,6 +926,11 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
     if (renderListTimer <= 0) {
       renderListTimer = 0.25;
       refreshMirrorRenderList(player, boss);
+    }
+    // O(1) guard: if an async chest/prop/scenery chunk mounts mid-domain, hide it immediately.
+    if (caveHidden) {
+      const nodeCount = (scene.transformNodes?.length ?? 0) + (scene.meshes?.length ?? 0);
+      if (nodeCount !== lastDomainNodeCount) sweepNonDomainRoots();
     }
 
     const eng = scene.getEngine?.();

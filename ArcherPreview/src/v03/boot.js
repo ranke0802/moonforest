@@ -1238,6 +1238,7 @@ export function setupV03(api){
    if(state.screen==='play'){
     story.syncFov?.();
     combatFeel.beforeRender();
+    api.world?.caveSanctuary?.updateSightlineOcclusion?.(api.getPlayer?.()?.position??null);
     if(attackTelegraph){
      if(story.sceneActive){if(attackTelegraph.live)attackTelegraph.reset();}
      else attackTelegraph.update();

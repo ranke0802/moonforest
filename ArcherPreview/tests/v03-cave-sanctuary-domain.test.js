@@ -9,7 +9,7 @@ import { cameraRenderPass } from '../src/render-variant-state.js';
 import { applyVillageToon } from '../src/village-toon.js';
 import { prepareTreeOcclusion } from '../src/tree-occlusion.js';
 import { prepareVillageInstancing } from '../src/village-instancing.js';
-import { createV03CaveSanctuary } from '../src/v03/cave-sanctuary.js';
+import { createV03CaveSanctuary, segmentHitsAabb } from '../src/v03/cave-sanctuary.js';
 import { createElenaDomain, domainTodForHpRatio } from '../src/v03/elena-domain.js';
 import { parseCavePreview, createCavePreviewController } from '../src/v03/cave-preview.js';
 import { CAVE_BOSS } from '../src/witch-cave-layout.js';
@@ -466,4 +466,88 @@ test('0.3 boot skips splash language-picker wait on direct ?preview=elena2p / ?m
   const bootSrc = readFileSync(new URL('../src/v03/boot.js', import.meta.url), 'utf8');
   assert.match(bootSrc, /const skipSplashLang\s*=\s*!!\s*\(\s*duel\s*\|\|\s*cavePreview\s*\)/, 'direct duel/preview routes bypass splash.picked wait');
   assert.match(bootSrc, /skipSplashLang\s*\?\s*useLanguage\(/, 'direct duel/preview routes load language immediately without blocking on a removed splash picker');
+});
+
+test('0.3 Elena 2P domain enforces strict allowlist isolation (hides chests, rocks, late props; keeps player, boss, FX) and restores cleanly', () => {
+  const engine = new NullEngine();
+  const world = createWorld(engine, { cave: true, gameplayV03: true, touchDevice: false });
+  try {
+    const playerRoot = new TransformNode('player-world-transform', world.scene);
+    const bossActor = new TransformNode('guardian-bear-world', world.scene);
+    const fxMesh = MeshBuilder.CreateBox('v03-contact-flash', { size: 0.2 }, world.scene);
+    const strayChest = new TransformNode('quest-prop-cave-chest-1', world.scene);
+    const strayDesk = new TransformNode('cave-alchemist-desk', world.scene);
+    const strayRock = MeshBuilder.CreateBox('cave-rock-stray', { size: 1 }, world.scene);
+    const boss = { actor: bossActor, brain: { hp: 1800, maxHp: 1800 } };
+
+    const dom = createElenaDomain(world, { touch: false });
+    dom.activateImmediate(new Vector3(CAVE_BOSS.x, CAVE_BOSS.height, CAVE_BOSS.z), 1, { player: playerRoot, boss });
+    assert.equal(world.elenaDomainActive, true);
+    assert.equal(playerRoot.isEnabled(), true, 'player stays visible in 2P domain');
+    assert.equal(bossActor.isEnabled(), true, 'Mourning Elena stays visible in 2P domain');
+    assert.equal(fxMesh.isEnabled(), true, 'combat FX stays visible in 2P domain');
+    assert.equal(strayChest.isEnabled(), false, 'field treasure chest is hidden during 2P domain');
+    assert.equal(strayDesk.isEnabled(), false, 'cave desk prop is hidden during 2P domain');
+    assert.equal(strayRock.isEnabled(), false, 'stray cave rock is hidden during 2P domain');
+
+    // Late-arriving async chest/prop spawned mid-domain is caught on the very next update tick
+    const lateChest = new TransformNode('quest-prop-late-chest', world.scene);
+    dom.update(0.016, { player: playerRoot, boss });
+    assert.equal(lateChest.isEnabled(), false, 'late-loaded chest is immediately hidden while domain is active');
+
+    // Shatter restores every hidden cave prop back to its prior enabled state
+    dom.shatter({ immediate: true });
+    assert.equal(world.elenaDomainActive, false);
+    assert.equal(strayChest.isEnabled(), true, 'chest restores after domain shatter');
+    assert.equal(strayDesk.isEnabled(), true, 'cave desk restores after domain shatter');
+    assert.equal(strayRock.isEnabled(), true, 'cave rock restores after domain shatter');
+    assert.equal(lateChest.isEnabled(), true, 'late chest restores after domain shatter');
+    dom.dispose();
+  } finally {
+    engine.dispose();
+  }
+});
+
+test('0.3 cave sightline occlusion hides only camera-blocking rock/wall records without hiding background walls or altars', () => {
+  assert.equal(segmentHitsAabb(0, 2, 10, 0, 0, -10, -1, 0, 4, 1, 6, 6, 0.5), true, 'wall between camera (z=10) and focus (z=0) hits');
+  assert.equal(segmentHitsAabb(0, 2, 10, 0, 0, -10, -1, 0, -6, 1, 6, -4, 0.5), false, 'wall behind focus (z=-5) is never culled');
+
+  const engine = new NullEngine();
+  const world = createWorld(engine, { cave: true, gameplayV03: true, touchDevice: false });
+  try {
+    const sanc = createV03CaveSanctuary(world, { ios: false });
+    const blockingRoot = new TransformNode('cave-wall-front', world.scene);
+    const behindRoot = new TransformNode('cave-wall-back', world.scene);
+    const altarRoot = new TransformNode('cave-altar', world.scene);
+    world.villagePrepared = {
+      records: [
+        { root: blockingRoot, placement: { asset: 'cave-01-eroded-wall' }, min: new Vector3(28, 4, -25), max: new Vector3(30, 12, -23) },
+        { root: behindRoot, placement: { asset: 'cave-01-eroded-wall' }, min: new Vector3(28, 4, -37), max: new Vector3(30, 12, -35) },
+        { root: altarRoot, placement: { asset: 'cave-15-resurrection-altar' }, min: new Vector3(28, 4, -25), max: new Vector3(30, 8, -23) },
+      ],
+    };
+    world.camera.setTarget(new Vector3(29, 7, -30));
+    world.camera.alpha = Math.PI / 2;
+    world.camera.beta = Math.PI / 2;
+    world.camera.radius = 10;
+    world.camera.computeWorldMatrix();
+    world.camera.getViewMatrix(true);
+
+    const hidden = sanc.updateSightlineOcclusion(new Vector3(29, 6, -30));
+    assert.equal(hidden, 1, 'only the single blocking rock wall is culled');
+    assert.equal(blockingRoot.isEnabled(), false, 'blocking rock wall between camera and boss is hidden');
+    assert.equal(behindRoot.isEnabled(), true, 'background wall behind boss remains visible');
+    assert.equal(altarRoot.isEnabled(), true, 'non-wall sanctuary altar is never sightline-culled');
+
+    // Moving camera to a clear angle immediately restores the wall
+    world.camera.alpha = 0;
+    world.camera.computeWorldMatrix();
+    world.camera.getViewMatrix(true);
+    const hiddenAfter = sanc.updateSightlineOcclusion(new Vector3(29, 6, -30));
+    assert.equal(hiddenAfter, 0);
+    assert.equal(blockingRoot.isEnabled(), true, 'blocking wall restores as soon as sightline clears');
+    sanc.dispose();
+  } finally {
+    engine.dispose();
+  }
 });

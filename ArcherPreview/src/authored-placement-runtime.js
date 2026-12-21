@@ -392,7 +392,7 @@ export class AuthoredPlacementRuntime {
   if(terrainChanged)try{publishEditedTerrain(this.world,terrain);this.terrainEdited=!!next.terrainPatches?.length;}catch(error){preparedOutlines?.dispose();for(const record of created)this._disposeRecord(record);throw error;}
   this.outlines?.dispose();this.outlines=null;this.visibility?.dispose();this.visibility=null;
   for(const instance of next.instances){const record=staged.get(instance.instanceId);this._setTransform(record,instance);
-   record.authoredSuppressed=!!(record.chestOpening&&this.lootedChests.has(instance.instanceId));record.root.setEnabled(!record.authoredSuppressed);}
+   record.authoredSuppressed=!!(record.chestOpening&&this.lootedChests.has(instance.instanceId));record.root.setEnabled(!record.authoredSuppressed&&!this.world.elenaDomainActive);}
   for(const [id,record]of this.records)if(staged.get(id)!==record)this._disposeRecord(record);
   this._disposeRecord(this.previewRecord);this.previewRecord=null;this.previewRequest=(this.previewRequest??0)+1;
   this.records=staged;this.document=next;this.applied=true;this._refreshRecords();
@@ -409,6 +409,7 @@ export class AuthoredPlacementRuntime {
  }
  update(dt=0,player){
   if(!this._current())return;this.lastPlayer=player??this.lastPlayer;
+  if(this.world.elenaDomainActive)return;
   for(const opening of this.openingChests)if(!opening.advance(dt))this.openingChests.delete(opening);
   const position=this.world.toolLease?.active?this.world.camera.getTarget():this.lastPlayer?.position??this.world.camera.target??this.world.camera.getTarget();
   this.visibility?.update(this.world.camera.globalPosition,position,Math.max(0,Number.isFinite(dt)?dt:0));

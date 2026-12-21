@@ -4,6 +4,7 @@
 // (1P->2P transformation -> Mirror of Sorrow Domain Expansion -> 2P fight -> 3s shatter finish).
 import {CAVE_BOSS} from '../witch-cave-layout.js';
 import {CAVE_SPAWN} from '../map-route.js';
+import {caveSafeCameraRadius} from '../witch-cave-camera.js';
 import {ELENA_SIZE,MOURNING_SIZE} from '../elena-spec.js';
 import {createElenaDomain,DOMAIN_CRACK_SECONDS} from './elena-domain.js';
 import {createCaveDungeon} from './cave-dungeon.js';
@@ -110,6 +111,12 @@ export function createCavePreviewController({doc,view,root,battle,combatFeel=nul
   camera.alpha=Math.atan2(-dz,-dx);
   camera.beta=1.22;
   camera.radius=mode==='elena2p'?10.5:9.5;
+ }
+
+ function safePreviewRadius(alpha,beta,requested){
+  const w=api.world,terrain=w?.terrain;
+  if(!w?.cave||w.elenaDomainActive||typeof terrain?.heightAt!=='function')return requested;
+  return caveSafeCameraRadius(terrain,focus,alpha,beta,requested,{upward:false});
  }
 
  function beginCut(){
@@ -246,7 +253,7 @@ export function createCavePreviewController({doc,view,root,battle,combatFeel=nul
   const boss=activeElena(2);
   if(boss?.actor?.rotation)boss.actor.rotation.y=Math.atan2(px-bx,pz-bz);
   domain?.reset?.();
-  domain?.activateImmediate?.(boss?.actor?.position??{x:bx,y:CAVE_BOSS.height,z:bz},1);
+  domain?.activateImmediate?.(boss?.actor?.position??{x:bx,y:CAVE_BOSS.height,z:bz},1,{player:api.getPlayer?.(),boss});
   expanded=true;shattered=false;stage='fight';stageT=0;
   placeCameraBehind(px,pz,bx,bz);
  }
@@ -483,11 +490,12 @@ export function createCavePreviewController({doc,view,root,battle,combatFeel=nul
     height:2.4+eg*2.2+surge*1.6,radius:1.0+eg*.75+surge*.4,glow:1.15+.75*surge,time:stageT,crimson:true,seal:true,
    });
    if(camera){
-    const targetRad=stageT<1.0?(5.6-1.4*ease(stageT)):(4.2+1.8*eg+.7*surge);
+    const rawRad=stageT<1.0?(5.6-1.4*ease(stageT)):(4.2+1.8*eg+.7*surge);
     const targetBeta=1.42-.14*eg-.04*surge;
     const k=1-Math.exp(-2.4*step);
     if(Number.isFinite(camera.alpha))camera.alpha+=.24*step;
     if(Number.isFinite(camera.beta))camera.beta+=(targetBeta-camera.beta)*k;
+    const targetRad=safePreviewRadius(camera.alpha,camera.beta,rawRad);
     if(Number.isFinite(camera.radius))camera.radius+=(targetRad-camera.radius)*k;
    }
    setFocus(step,p.x,(p.y??CAVE_BOSS.height)+1.15+.3*eg,p.z,false,5);
@@ -557,10 +565,11 @@ export function createCavePreviewController({doc,view,root,battle,combatFeel=nul
     const e=ease(stageT/T.revealHold);
     const goalAlpha=Math.PI/2-yaw;
     const goalBeta=1.54-.14*e;
-    const goalRad=7.8+2.4*e;
+    const rawRad=7.8+2.4*e;
     const k=1-Math.exp(-3.6*step);
     if(Number.isFinite(camera.alpha))camera.alpha+=wrap(goalAlpha-camera.alpha)*k;
     if(Number.isFinite(camera.beta))camera.beta+=(goalBeta-camera.beta)*k;
+    const goalRad=safePreviewRadius(camera.alpha,camera.beta,rawRad);
     if(Number.isFinite(camera.radius))camera.radius+=(goalRad-camera.radius)*k;
     // Brief breath-in FOV compression right before domain burst, then open slightly as the sky reveals.
     if(savedFov!==null&&Number.isFinite(camera.fov)&&!reducedMotion()){
@@ -587,9 +596,12 @@ export function createCavePreviewController({doc,view,root,battle,combatFeel=nul
    setFocus(step,p.x,(p.y??CAVE_BOSS.height)+1.75*(1-.28*e),p.z,false,4);
    if(camera){
     const sweep=gentle?.18:.55;
-    if(Number.isFinite(camera.alpha))camera.alpha=finishFromAlpha+sweep*e;
-    if(Number.isFinite(camera.beta))camera.beta=finishBaseBeta+(1.46-finishBaseBeta)*e;
-    if(Number.isFinite(camera.radius))camera.radius=finishBaseRadius+(9.2-finishBaseRadius)*e;
+    const nextAlpha=finishFromAlpha+sweep*e;
+    const nextBeta=finishBaseBeta+(1.46-finishBaseBeta)*e;
+    const nextRad=safePreviewRadius(nextAlpha,nextBeta,finishBaseRadius+(9.2-finishBaseRadius)*e);
+    if(Number.isFinite(camera.alpha))camera.alpha=nextAlpha;
+    if(Number.isFinite(camera.beta))camera.beta=nextBeta;
+    if(Number.isFinite(camera.radius))camera.radius=nextRad;
     if(savedFov!==null&&Number.isFinite(camera.fov)&&!gentle){
      // Subtle inhale zoom right before the 1.4 s shatter peak, then wide release into the cold moonlit cave.
      const inhale=stageT<DOMAIN_CRACK_SECONDS?1-.045*ease(stageT/DOMAIN_CRACK_SECONDS):1-.045*(1-ease((stageT-DOMAIN_CRACK_SECONDS)/.45));

@@ -21,7 +21,7 @@ export const PICKUP_RADIUS=1.3;
 export const MAGNET_RADIUS=3.8;
 const MAGNET_COLLECT_RADIUS=.72,MAGNET_RELEASE_RADIUS=6.5,MAGNET_START_SPEED=4.2,MAGNET_ACCEL=26,MAGNET_MAX_SPEED=16,MAGNET_LIFT=.65,MAGNET_TIMEOUT=1.8;
 export function createTownTreasure({root,world,economy,canInteract,player,sound,equip=null,props=createQuestProps(world,{vanishOpenedAfter:CHEST_VANISH_SECONDS}),makeDrops=createItemDropView,gear=null,fieldChestsEnabled=new URLSearchParams(globalThis.location?.search).get('fieldChests')!=='0'}){
- let drops=null,map=null,points=[],nearest=null,nearDrops=[],stamp=-1,clock=0,nextScan=0,loaded=false,hadVisibleDrops=false;
+ let drops=null,map=null,points=[],nearest=null,nearDrops=[],stamp=-1,clock=0,nextScan=0,loaded=false,hadVisibleDrops=false,domainSuppressed=false;
  // The scan (every .22 s) refills these two lists in place: written by index, then cut to length,
  // so a steady count keeps its storage. nearList holds save rows (plain data, emptied by clear());
  // take holds drop ids. vanishStep is the per-frame chest fade, made once.
@@ -201,11 +201,14 @@ export function createTownTreasure({root,world,economy,canInteract,player,sound,
   tick(dt){
    if(!world.v03?.playing){if(map)clear();return;}
    const me=player();if(!me)return;if(map!==world.mapId)enter();
-   // Rewards are already in the save. Present them when the altar is playable again.
-   if(world.v03.story?.endingActive){
+   // Rewards are already in the save. Present them when the altar is playable again;
+   // during Elena 2P Domain Expansion keep every field chest, marker, drop, and open prompt hidden.
+   if(world.v03.story?.endingActive||world.elenaDomainActive){
     if(hadVisibleDrops){drops?.sync([],0);hadVisibleDrops=false;}
+    if(world.elenaDomainActive&&loaded&&!domainSuppressed){domainSuppressed=true;props.update(points,me,EVERY_POINT);}
     nearest=null;hidePrompt();nextScan=0;return;
    }
+   if(domainSuppressed){domainSuppressed=false;nextScan=0;}
    clock+=dt;
    if(vanishingAuthored.size){
     vanishExpired=false;vanishingAuthored.forEach(vanishStep);
