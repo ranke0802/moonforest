@@ -60,39 +60,39 @@ export const ZONE_LABELS = Object.freeze({
 //   - ONLY Ochs (Left 12~9, Right 12~3) and Pflug (Left 9~6, Right 3~6) can defend cuts & thrusts!
 //   - Vom Tag (12), Alber (6), Left/Right Zwerch (9/3) and Hub are ATTACK-ONLY stances (`defends: []`)!
 export const GUARDS = Object.freeze({
-  // Central Front Zwerch / Langort Guard: upright athletic torso, hands centered at chest-front,
-  // point locked dead-center on opponent's throat/chin, angled crossguard ready to beat thrusts!
+  // Central Front Guard: Longpoint (Langort) — arms extended cleanly forward on centerline,
+  // horizontal-forward blade threatening straight at opponent's throat/face with 1.5x wide athletic stance!
   zwerch_hub: Object.freeze({
     ...HUB_META,
     isHub: true,
     defends: Object.freeze([]),
-    defendsLabel: '찌르기 방어 (옥스↔옥스·강타 불가)',
-    guard:  [0.30, 0.36,  0.03],
-    blade:  [0.18, 0.98, -0.02],
-    edge:   [0.55, -0.09, -0.83],
-    poleR:  [-0.22, 0.42,  0.88],
-    poleL:  [-0.34, 0.46, -0.82],
-    hips:   { drop: 0.08, fwd: 0.02, right: 0.00, yaw: -0.22, pitch: 0.04, roll: 0.00 },
-    spine:  { yaw: -0.08, pitch: 0.04, roll: 0.00 },
-    stance: { lFwd: 0.25, lRight: -0.12, rFwd: -0.22, rRight: 0.13 },
+    defendsLabel: '롱포인트 · 찌르기 방어 (옥스↔옥스·강타 불가)',
+    guard:  [0.30, 0.54,  0.00],
+    blade:  [0.06, 0.998, 0.00],
+    edge:   [0.998, -0.06, 0.00],
+    poleR:  [-0.46, 0.36,  0.81],
+    poleL:  [-0.46, 0.36, -0.81],
+    hips:   { drop: 0.16, fwd: 0.04, right: 0.00, yaw: -0.14, pitch: 0.05, roll: 0.00 },
+    spine:  { yaw: -0.06, pitch: 0.06, roll: 0.00 },
+    stance: { lFwd: 0.42, lRight: -0.14, rFwd: -0.31, rRight: 0.15 },
   }),
 
-  // 12 o'clock: Vom Tag (vom rechten Tag — authentic Liechtenauer / Meyer primary Roof Guard!)
-  // Left foot forward, hands held high beside/above right temple & shoulder so the face/sightline
-  // stays 100% open while the blade angles proudly ~44 deg upward & behind the head for an explosive cleave!
+  // 12 o'clock: Vom Tag (Deep Behind-Back Winding Roof Guard — Meyer style!)
+  // Left foot forward, torso coiled deeply right, hands raised high beside right temple/shoulder while
+  // the blade winds ALL THE WAY behind the back ready to unleash a sweeping Circle Feint into Pflug or Alber!
   vom_tag: Object.freeze({
     ...GUARD_SECTORS[0],
     isHub: false,
     defends: Object.freeze([]),
-    defendsLabel: '공격 전용 (내려찍기·검 튕겨냄)',
-    guard:  [0.58, 0.16,  0.22],
-    blade:  [0.72, -0.69, 0.04],
-    edge:   [0.69,  0.72, 0.00],
-    poleR:  [-0.26, 0.56,  0.78],
-    poleL:  [-0.34, 0.66, -0.67],
-    hips:   { drop: 0.06, fwd: 0.01, right: 0.02, yaw: -0.32, pitch: -0.04, roll: 0.00 },
-    spine:  { yaw: -0.14, pitch: -0.06, roll: 0.00 },
-    stance: { lFwd: 0.26, lRight: -0.11, rFwd: -0.22, rRight: 0.13 },
+    defendsLabel: '공격 전용 (등 뒤 와인딩 · 서클 페인트)',
+    guard:  [0.56, 0.02,  0.28],
+    blade:  [-0.22, -0.96, 0.16],
+    edge:   [0.95, -0.22,  0.22],
+    poleR:  [-0.62, 0.72,  0.32],
+    poleL:  [-0.38, 0.72, -0.58],
+    hips:   { drop: 0.16, fwd: 0.02, right: 0.02, yaw: -0.45, pitch: -0.05, roll: 0.00 },
+    spine:  { yaw: -0.24, pitch: -0.06, roll: 0.00 },
+    stance: { lFwd: 0.42, lRight: -0.14, rFwd: -0.31, rRight: 0.15 },
   }),
 
   // 1~2 o'clock: Right Ochs — DEFENDS 12~3 o'clock cuts & thrusts!
@@ -109,25 +109,26 @@ export const GUARDS = Object.freeze({
     edge:   [0.77,  0.12,  0.62],
     poleR:  [ 0.14, 0.42,  0.90],
     poleL:  [-0.86, 0.38, -0.34],
-    hips:   { drop: 0.08, fwd: 0.03, right: 0.03, yaw: -0.42, pitch: 0.04, roll: -0.03 },
+    hips:   { drop: 0.16, fwd: 0.03, right: 0.03, yaw: -0.42, pitch: 0.04, roll: -0.03 },
     spine:  { yaw: -0.22, pitch: 0.04, roll: -0.03 },
-    stance: { lFwd: 0.27, lRight: -0.12, rFwd: -0.22, rRight: 0.14 },
+    stance: { lFwd: 0.42, lRight: -0.14, rFwd: -0.31, rRight: 0.16 },
   }),
 
-  // 3 o'clock: Right Zwerch — high brow-level horizontal chamber (authentic Daumengriff thumb-grip alignment!)
+  // 3 o'clock: Right Zwerch — post-swing threatening finish: hands extended to right flank,
+  // blade point aimed squarely back toward the opponent's throat/face!
   zwerch_right: Object.freeze({
     ...GUARD_SECTORS[2],
     isHub: false,
     defends: Object.freeze([]),
     defendsLabel: '공격 전용 (방어 불가)',
-    guard:  [0.42, 0.33,  0.20],
-    blade:  [0.06, 0.58,  0.81],
-    edge:   [0.70, 0.58, -0.42],
-    poleR:  [-0.14, 0.54,  0.83],
-    poleL:  [-0.28, 0.64, -0.71],
-    hips:   { drop: 0.09, fwd: 0.04, right: 0.04, yaw: -0.40, pitch: 0.05, roll: -0.04 },
-    spine:  { yaw: -0.22, pitch: 0.05, roll: -0.04 },
-    stance: { lFwd: -0.21, lRight: -0.12, rFwd: 0.27, rRight: 0.15 },
+    guard:  [0.30, 0.42,  0.23],
+    blade:  [0.06, 0.955, -0.29],
+    edge:   [0.48, 0.24,  0.84],
+    poleR:  [-0.36, 0.36,  0.86],
+    poleL:  [-0.42, 0.56, -0.71],
+    hips:   { drop: 0.16, fwd: 0.05, right: 0.04, yaw: -0.32, pitch: 0.05, roll: -0.03 },
+    spine:  { yaw: -0.18, pitch: 0.05, roll: -0.03 },
+    stance: { lFwd: -0.31, lRight: -0.14, rFwd: 0.42, rRight: 0.16 },
   }),
 
   // 4~5 o'clock: Right Pflug — DEFENDS 3~6 o'clock cuts & thrusts!
@@ -143,9 +144,9 @@ export const GUARDS = Object.freeze({
     edge:   [-0.82, 0.28,  0.50],
     poleR:  [-0.76, 0.26,  0.59],
     poleL:  [-0.50, 0.56, -0.66],
-    hips:   { drop: 0.09, fwd: 0.04, right: 0.03, yaw: -0.34, pitch: 0.06, roll: -0.03 },
+    hips:   { drop: 0.16, fwd: 0.04, right: 0.03, yaw: -0.34, pitch: 0.06, roll: -0.03 },
     spine:  { yaw: -0.18, pitch: 0.06, roll: -0.03 },
-    stance: { lFwd: 0.27, lRight: -0.13, rFwd: -0.22, rRight: 0.14 },
+    stance: { lFwd: 0.42, lRight: -0.15, rFwd: -0.31, rRight: 0.16 },
   }),
 
   // 6 o'clock: Alber (Fool's Guard) — upright inviting stance, hands lowered cleanly to hip/thigh level
@@ -160,9 +161,9 @@ export const GUARDS = Object.freeze({
     edge:   [-0.28, -0.25, -0.93],
     poleR:  [-0.80, 0.18,  0.57],
     poleL:  [-0.80, 0.18, -0.57],
-    hips:   { drop: 0.08, fwd: 0.04, right: 0.00, yaw: 0.10, pitch: 0.06, roll: 0.00 },
+    hips:   { drop: 0.15, fwd: 0.04, right: 0.00, yaw: 0.10, pitch: 0.06, roll: 0.00 },
     spine:  { yaw: 0.05, pitch: 0.07, roll: 0.00 },
-    stance: { lFwd: -0.22, lRight: -0.12, rFwd: 0.28, rRight: 0.12 },
+    stance: { lFwd: -0.31, lRight: -0.14, rFwd: 0.42, rRight: 0.14 },
   }),
 
   // 7~8 o'clock: Left Pflug — DEFENDS 9~6 o'clock cuts & thrusts!
@@ -178,25 +179,26 @@ export const GUARDS = Object.freeze({
     edge:   [-0.82, 0.28, -0.50],
     poleR:  [-0.50, 0.56,  0.66],
     poleL:  [-0.88, 0.16, -0.45],
-    hips:   { drop: 0.09, fwd: 0.04, right: -0.03, yaw: 0.34, pitch: 0.06, roll: 0.03 },
+    hips:   { drop: 0.16, fwd: 0.04, right: -0.03, yaw: 0.34, pitch: 0.06, roll: 0.03 },
     spine:  { yaw: 0.18, pitch: 0.06, roll: 0.03 },
-    stance: { lFwd: -0.22, lRight: -0.14, rFwd: 0.27, rRight: 0.13 },
+    stance: { lFwd: -0.31, lRight: -0.16, rFwd: 0.42, rRight: 0.15 },
   }),
 
-  // 9 o'clock: Left Zwerch — high brow-level horizontal chamber (authentic thumb-grip alignment!)
+  // 9 o'clock: Left Zwerch — post-swing threatening finish: hands extended to left flank,
+  // blade point aimed squarely back toward the opponent's throat/face!
   zwerch_left: Object.freeze({
     ...GUARD_SECTORS[6],
     isHub: false,
     defends: Object.freeze([]),
     defendsLabel: '공격 전용 (방어 불가)',
-    guard:  [0.43, 0.34, -0.14],
-    blade:  [0.10, 0.36, -0.93],
-    edge:   [0.64, 0.72,  0.27],
-    poleR:  [-0.20, 0.66,  0.72],
-    poleL:  [-0.26, 0.54, -0.80],
-    hips:   { drop: 0.09, fwd: 0.04, right: -0.04, yaw: 0.38, pitch: 0.05, roll: 0.04 },
-    spine:  { yaw: 0.20, pitch: 0.05, roll: 0.04 },
-    stance: { lFwd: 0.27, lRight: -0.15, rFwd: -0.21, rRight: 0.12 },
+    guard:  [0.30, 0.42, -0.21],
+    blade:  [0.06, 0.955,  0.29],
+    edge:   [0.48, 0.24, -0.84],
+    poleR:  [-0.42, 0.56,  0.71],
+    poleL:  [-0.72, 0.24, -0.65],
+    hips:   { drop: 0.16, fwd: 0.05, right: -0.04, yaw: 0.32, pitch: 0.05, roll: 0.03 },
+    spine:  { yaw: 0.18, pitch: 0.05, roll: 0.03 },
+    stance: { lFwd: 0.42, lRight: -0.16, rFwd: -0.31, rRight: 0.14 },
   }),
 
   // 10~11 o'clock: Left Ochs — DEFENDS 12~9 o'clock cuts & thrusts!
@@ -212,9 +214,9 @@ export const GUARDS = Object.freeze({
     edge:   [0.78,  0.10, -0.62],
     poleR:  [-0.25, 0.62,  0.74],
     poleL:  [-0.38, 0.48, -0.79],
-    hips:   { drop: 0.08, fwd: 0.03, right: -0.03, yaw: 0.34, pitch: 0.04, roll: 0.03 },
+    hips:   { drop: 0.16, fwd: 0.03, right: -0.03, yaw: 0.34, pitch: 0.04, roll: 0.03 },
     spine:  { yaw: 0.16, pitch: 0.04, roll: 0.03 },
-    stance: { lFwd: -0.22, lRight: -0.14, rFwd: 0.27, rRight: 0.12 },
+    stance: { lFwd: -0.31, lRight: -0.16, rFwd: 0.42, rRight: 0.14 },
   }),
 });
 
@@ -436,7 +438,7 @@ export function classifyTransition(fromId, toId, { inBind = false } = {}) {
     };
   }
 
-  // 1. Center Hub <-> Outer Guard = Guard Shift (non-attack)
+  // 1. Center Hub <-> Outer Guard = Guard Shift (non-attack, planted feet — zero awkward in-place foot-swap!)
   if (from.isHub || to.isHub) {
     return {
       kind: 'guard_shift',
@@ -444,6 +446,7 @@ export function classifyTransition(fromId, toId, { inBind = false } = {}) {
       label: to.isHub ? '즈버크하우 태세 복귀' : `${to.label} 방어자세`,
       isStrike: false,
       breaksBind: false,
+      keepFeet: true,
       attackZone: null,
       edgeSign: 1,
       duration: 0.24,
@@ -451,7 +454,7 @@ export function classifyTransition(fromId, toId, { inBind = false } = {}) {
       arcBoostFwd: 0.05,
       arcBoostUp: 0.02,
       weightShiftRight: 0,
-      step: { fwd: 0.0, right: 0.0, leadFoot: to.x >= 0 ? 'right' : 'left', lift: 0.04 },
+      step: { fwd: 0.0, right: 0.0, leadFoot: 'keep', lift: 0.0 },
       damage: 0,
       counters: [],
     };
@@ -462,7 +465,8 @@ export function classifyTransition(fromId, toId, { inBind = false } = {}) {
   const dy = to.y - from.y;
 
   // 2. IMMEDIATELY ADJACENT 1-STEP GUARD CHANGE (e.g. Ochs -> Vom Tag, Ochs <-> Zwerch, Pflug <-> Alber):
-  //    DEFENSIVE GUARD / PARRY SHIFT (NOT an attack!). While bound, this performs Winding (dragging the enemy blade!).
+  //    DEFENSIVE GUARD / PARRY SHIFT (NOT an attack!). Planted feet (`keepFeet: true`) so shifting
+  //    between adjacent stances NEVER awkwardly shuffles/swaps feet in place!
   //    Exception: while BOUND in Vom Tag (12 o'clock), shifting into Left/Right Ochs breaks the bind into Umschlagen!
   const isBoundVomTagToOchs = inBind && fromId === 'vom_tag' && isTargetOchs;
   if (stepDist <= 1 && !isBoundVomTagToOchs) {
@@ -474,16 +478,66 @@ export function classifyTransition(fromId, toId, { inBind = false } = {}) {
         : `방어 전환 (${from.short}→${to.short})`,
       isStrike: false,
       breaksBind: false, // Keeps sharp blades locked so opponent's blade gets dragged!
+      keepFeet: true,
       attackZone: null,
       edgeSign: 1,
       duration: inBind ? 0.28 : 0.23,
       activeWindow: [0, 0],
       arcBoostFwd: 0.04,
       arcBoostUp: 0.02,
-      weightShiftRight: dx * 0.06,
-      step: { fwd: 0.04, right: dx * 0.14, leadFoot: dx >= 0 ? 'right' : 'left', lift: 0.05 },
+      weightShiftRight: dx * 0.04,
+      step: inBind
+        ? { fwd: 0.04, right: dx * 0.10, leadFoot: 'keep', lift: 0.0 }
+        : { fwd: 0.0, right: 0.0, leadFoot: 'keep', lift: 0.0 },
       damage: 0,
       counters: [],
+    };
+  }
+
+  // 2b. OCHS -> OPPOSITE ZWERCH OR OPPOSITE PFLUG (11->3, 11->5, 1->9, 1->7):
+  //     Signature Behind-the-Head Overhead Rotation + 45-deg Offline Diagonal-Side Step Beheading Cleave!
+  //     Swings the sword cleanly OVER/BEHIND the head with zero joint crunch, steps diagonally OFF-LINE
+  //     to the flank-front (측·정면), and cleaves powerfully across the opponent's neck!
+  const isOchsCrossBehead =
+    (fromId === 'ochs_left' && (toId === 'zwerch_right' || toId === 'pflug_right')) ||
+    (fromId === 'ochs_right' && (toId === 'zwerch_left' || toId === 'pflug_left'));
+  if (isOchsCrossBehead) {
+    const goingRight = fromId === 'ochs_left';
+    const isNeckZwerch = toId === 'zwerch_right' || toId === 'zwerch_left';
+    const bTier = isNeckZwerch ? 2 : 3;
+    return {
+      kind: goingRight ? 'zorn_right' : 'zorn_left',
+      arcStyle: 'behind_head_behead',
+      beheadLevel: isNeckZwerch ? 'neck' : 'cleave',
+      whipDir: goingRight ? 1 : -1,
+      stepDist,
+      powerTier: bTier,
+      lungeScale: isNeckZwerch ? 0.88 : 0.96,
+      arcScale: isNeckZwerch ? 1.48 : 1.62,
+      label: isNeckZwerch
+        ? (goingRight ? '머리뒤 회전 참수 (좌옥스→우즈버크 · 측정면 강베기)' : '머리뒤 회전 참수 (우옥스→좌즈버크 · 측정면 강베기)')
+        : (goingRight ? '머리뒤 회전 대참수 (좌옥스→우플루크 · 측정면 강내려치기)' : '머리뒤 회전 대참수 (우옥스→좌플루크 · 측정면 강내려치기)'),
+      isStrike: true,
+      breaksBind: true,
+      attackZone: goingRight ? 'high_left' : 'high_right',
+      edgeSign: goingRight ? -1 : 1,
+      duration: 0.34,
+      activeWindow: [0.32, 0.78],
+      cooldownSec: 0.20,
+      poiseDamage: isNeckZwerch ? 34 : 38,
+      interruptible: false,
+      arcBoostFwd: 0.44,
+      arcBoostUp: 0.16,
+      weightShiftRight: goingRight ? 0.12 : -0.12,
+      // 45-deg offline flank-front (측·정면) step clearing enemy centerline while decapitating across neck!
+      step: {
+        fwd: isNeckZwerch ? 0.60 : 0.64,
+        right: goingRight ? (isNeckZwerch ? 0.64 : 0.60) : (isNeckZwerch ? -0.64 : -0.60),
+        leadFoot: goingRight ? 'right' : 'left',
+        lift: 0.16,
+      },
+      damage: 40,
+      counters: [goingRight ? 'high_right' : 'high_left'],
     };
   }
 
@@ -540,22 +594,27 @@ export function classifyTransition(fromId, toId, { inBind = false } = {}) {
   const lungeScale = powerTier === 3 ? 1.00 : (isCrossPflug ? 0.90 : (powerTier === 2 ? 0.84 : 0.48));
   const arcScale = powerTier === 3 ? 1.65 : (isCrossPflug ? 1.48 : (powerTier === 2 ? 1.38 : 1.12));
 
-  // 4. Vertical descending cut (12 Vom Tag -> 6 Alber): GRAND SCHEITELHAU (180 deg Tier-3 Overhead Lunge Cleave!)
+  // 4. Vertical descending cut (12 Vom Tag -> 6 Alber): CIRCLE-FEINT GRAND SCHEITELHAU!
+  // Unwinds from behind-back Vom Tag -> feints forward/flank -> whips a sweeping Meyer Circle Feint -> explosive cleave!
   if (dy <= -1.15 && Math.abs(dx) <= 0.65) {
+    const isCircleFeint = fromId === 'vom_tag' && toId === 'alber';
     return {
       kind: 'scheitel',
-      arcStyle: 'langort',
+      arcStyle: isCircleFeint ? 'circle_feint' : 'langort',
+      feintDir: 1,
       stepDist,
       powerTier: 3,
       lungeScale: 1.00,
       arcScale: 1.68,
-      label: '대 샤이텔하우 (12→6시 도약 정수리 강타 · 브레이커)',
+      label: isCircleFeint
+        ? '서클 페인트 대 샤이텔하우 (등 뒤 와인딩→원형 페인트 정수리 강타)'
+        : '대 샤이텔하우 (12→6시 도약 정수리 강타 · 브레이커)',
       isStrike: true,
       breaksBind: false,
       attackZone: 'high_center',
       edgeSign: 1,
-      duration: 0.31,             // Blistering full-body overhead lunge cleave (whip core ~105ms, stays interruptible!)
-      activeWindow: [0.28, 0.78],
+      duration: isCircleFeint ? 0.44 : 0.31,
+      activeWindow: isCircleFeint ? [0.52, 0.88] : [0.28, 0.78],
       cooldownSec: 0.20,
       poiseDamage: 55,
       interruptible: true,
@@ -568,30 +627,34 @@ export function classifyTransition(fromId, toId, { inBind = false } = {}) {
     };
   }
 
-  // 5. Diagonal descending cut (11->5, 1->7 [Tier 3] | 12->4/8, 11/1->6, 11->3, 1->9 [Tier 2] | 90 deg [Tier 1]): ZORNHAU!
+  // 5. Diagonal descending cut (11->5, 1->7 [Tier 3] | 12->4/8 [Circle Feint!], 11/1->6, 11->3, 1->9 [Tier 2] | 90 deg [Tier 1]): ZORNHAU!
   if (dy <= -0.55 && Math.abs(dx) >= 0.45) {
     const rightGoing = dx > 0;
     const fromVomTag = fromId === 'vom_tag';
+    const isCircleFeint = fromVomTag && (toId === 'pflug_left' || toId === 'pflug_right');
     const isGrand = powerTier === 3;
     const isFar = powerTier >= 2;
     return {
       kind: rightGoing ? 'zorn_right' : 'zorn_left',
-      arcStyle: 'langort',
+      arcStyle: isCircleFeint ? 'circle_feint' : 'langort',
+      feintDir: toId === 'pflug_right' ? -1 : 1, // Feints toward opposite side first, circles around, then cleaves into target Pflug!
       stepDist,
       powerTier,
       lungeScale,
       arcScale,
-      label: isGrand
-        ? (rightGoing ? '대 존하우 (11→5시 도약 사선 대참격)' : '대 존하우 (1→7시 도약 사선 대참격)')
-        : (isFar
-          ? (rightGoing ? '장거리 존하우 (우 사선 도약 강베기)' : '장거리 존하우 (좌 사선 도약 강베기)')
-          : (rightGoing ? '존하우 (사선 강베기)' : '존하우 (사선 강베기)')),
+      label: isCircleFeint
+        ? (rightGoing ? '서클 페인트 우 플루크 (등 뒤 와인딩→좌 페인트→원형 우측 참격)' : '서클 페인트 좌 플루크 (등 뒤 와인딩→우 페인트→원형 좌측 참격)')
+        : (isGrand
+          ? (rightGoing ? '대 존하우 (11→5시 도약 사선 대참격)' : '대 존하우 (1→7시 도약 사선 대참격)')
+          : (isFar
+            ? (rightGoing ? '장거리 존하우 (우 사선 도약 강베기)' : '장거리 존하우 (좌 사선 도약 강베기)')
+            : (rightGoing ? '존하우 (사선 강베기)' : '존하우 (사선 강베기)'))),
       isStrike: true,
       breaksBind: false,
       attackZone: rightGoing ? 'high_left' : 'high_right',
       edgeSign: (rightGoing && !fromVomTag) ? -1 : 1,
-      duration: isGrand ? 0.30 : (isFar ? 0.29 : 0.30),
-      activeWindow: [0.22, 0.74],
+      duration: isCircleFeint ? 0.44 : (isGrand ? 0.30 : (isFar ? 0.29 : 0.30)),
+      activeWindow: isCircleFeint ? [0.52, 0.88] : [0.22, 0.74],
       cooldownSec: 0.20,
       poiseDamage: fromVomTag ? 42 : (isGrand ? 34 : (isFar ? 30 : 28)),
       interruptible: fromVomTag,

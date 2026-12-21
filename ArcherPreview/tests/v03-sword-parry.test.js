@@ -13,6 +13,7 @@ import { readMapContainer } from '../src/map-container.js';
 import { configurePlayerSize } from '../src/player-dimensions.js';
 import { CharacterAnimator } from '../src/animation.js';
 import { createLongswordBiomechanics } from '../src/longsword-review/longsword-biomechanics.js';
+import { classifyTransition, GUARD_IDS } from '../src/longsword-review/meisterhau-data.js';
 
 import {
   SWORD_PARRY_CONFIG,
@@ -221,9 +222,9 @@ test('Village Doppelganger uses 5x HP (500 vs 500) with 50% execution scaling an
   pCtrl.step(0.05); // guardChangeAge = 0.05 <= 0.24s!
   // Force rival mid-strike facing player
   rival.ctrl.triggerGuard('vom_tag', { keepHolding: true });
-  rival.ctrl.step(0.2);
+  for (let i = 0; i < 6; i++) rival.ctrl.step(0.04);
   rival.ctrl.triggerGuard('alber', { keepHolding: true });
-  for (let i = 0; i < 6; i++) rival.ctrl.step(0.04); // inside activeCut
+  for (let i = 0; i < 8; i++) rival.ctrl.step(0.04); // inside activeCut
   const pMetrics = {
     guardWorld: new Vector3(0, 1.2, 0.5), tipWorld: new Vector3(0, 1.3, 1.4),
     prevGuardWorld: new Vector3(0, 1.2, 0.5), prevTipWorld: new Vector3(0, 1.3, 1.4),
@@ -339,7 +340,7 @@ test('Swordsmanship forward/backward walk and sideways shuffle keep planted foot
   animator.transition('idle', { clipTime: 0, loop: true, blendDuration: 0 });
   animator.update(0);
 
-  const biomech = createLongswordBiomechanics({ actor, nodes: asset.transformNodes, scene, swordScale: 1.15 });
+  const biomech = createLongswordBiomechanics({ actor, scene, swordScale: 1.15 });
   const find = name => asset.transformNodes.find(n => n.name === name);
   const lFoot = find('mixamorig:LeftFoot');
   const rFoot = find('mixamorig:RightFoot');
@@ -417,9 +418,9 @@ test('Parry blows rival sword backward with knockback & flinch, and bout complet
   pCtrl.triggerGuard('ochs_left', { keepHolding: true });
   pCtrl.step(0.05);
   rival.ctrl.triggerGuard('vom_tag', { keepHolding: true });
-  rival.ctrl.step(0.2);
-  rival.ctrl.triggerGuard('alber', { keepHolding: true });
   for (let i = 0; i < 6; i++) rival.ctrl.step(0.04);
+  rival.ctrl.triggerGuard('alber', { keepHolding: true });
+  for (let i = 0; i < 8; i++) rival.ctrl.step(0.04);
 
   const pMetrics = {
     guardWorld: new Vector3(0, 1.2, 0.5), tipWorld: new Vector3(0, 1.3, 1.4),
@@ -549,4 +550,194 @@ test('Swordsmanship air-swings play approved normal slash/slash_heavy SFX cues (
   assert.ok(played.length >= 2, `air swings trigger audio cues, got ${played.length}`);
   assert.ok(played.every(c => c === 'slash' || c === 'slash_heavy'), `expected approved slash/slash_heavy cues, got: ${played.join(',')}`);
   rt.dispose();
+});
+
+test('1.5x wide stance, planted feet on adjacent shifts, upright Zwerch Hub, foe-aimed side Zwerch, and behind-head offline beheading cleave', async t => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  t.after(() => { scene.dispose(); engine.dispose(); });
+  scene.useRightHandedSystem = true;
+  engine.getCaps().maxVertexUniformVectors = 1024;
+
+  const base = new URL('../public/assets/', import.meta.url);
+  const cfg = JSON.parse(readFileSync(new URL('warrior-v3-mobile4k.json', base)));
+  const { gltf, files } = await readRuntimeGltf(new URL(cfg.model, base));
+  for (const buffer of gltf.buffers) {
+    if (buffer.uri) buffer.uri = 'data:application/octet-stream;base64,' + files.get(buffer.uri).data.toString('base64');
+  }
+  delete gltf.extensionsRequired;
+  delete gltf.extensionsUsed;
+
+  const asset = await readMapContainer(scene, gltf, '', { skipMaterials: true });
+  asset.addAllToScene();
+  const actor = new TransformNode('player-world-transform', scene);
+  for (const node of [...asset.meshes, ...asset.transformNodes]) {
+    if (!node.parent) node.parent = actor;
+  }
+  configurePlayerSize(actor, cfg, { warrior: true });
+  for (const group of asset.animationGroups) group.stop();
+  const animator = new CharacterAnimator(asset.animationGroups, cfg.animations);
+  animator.transition('idle', { clipTime: 0, loop: true, blendDuration: 0 });
+  animator.update(0);
+
+  const biomech = createLongswordBiomechanics({ actor, scene, swordScale: 1.15 });
+  const find = name => asset.transformNodes.find(n => n.name === name);
+  const lFoot = find('mixamorig:LeftFoot');
+  const rFoot = find('mixamorig:RightFoot');
+
+  // 1. All 9 guards: 1.5x stride (>=70cm), 0mm ground error, clean wrists, zero clipping, Zwerch geometry
+  let seq = 1;
+  for (const id of GUARD_IDS) {
+    biomech.restore();
+    biomech.apply({
+      leverState: {
+        active: true, weight: 1, mode: 'lever_hold',
+        fromGuard: id, toGuard: id, currentGuard: id,
+        phase: 1, stepProgress: 1, holdClock: 0, leverNx: 0, leverNy: 0,
+        pivotSeq: seq++, activeCut: false, transition: null,
+      },
+      floorY: 0, deterministic: true,
+    });
+    lFoot.computeWorldMatrix(true); rFoot.computeWorldMatrix(true);
+    const stride = Math.abs(lFoot.getAbsolutePosition().z - rFoot.getAbsolutePosition().z);
+    const m = biomech.metrics;
+    const bDir = m.tipWorld.subtract(m.guardWorld).normalize();
+    assert.ok(stride >= 0.70, `${id} stride ${(stride * 100).toFixed(1)}cm must be >= 70cm (1.5x)`);
+    assert.ok(m.leftFootGroundErrMm < 5 && m.rightFootGroundErrMm < 5, `${id} feet planted on floor`);
+    assert.ok(m.rightGripErrMm < 2 && m.leftGripErrMm < 2, `${id} exact two-handed grip`);
+    assert.ok(m.rightWristDeg < 48 && m.leftWristDeg < 45, `${id} clean wrists (${m.rightWristDeg.toFixed(1)}/${m.leftWristDeg.toFixed(1)})`);
+    assert.ok(m.minBodyClearanceMm >= 30, `${id} zero body clipping (${m.minBodyClearanceMm.toFixed(1)}mm)`);
+    if (id === 'zwerch_hub') {
+      // Longpoint (Langort) guard: arms extended far forward (+Z >= 0.42m), horizontal-forward straight point!
+      assert.ok(m.guardWorld.z >= 0.42 && Math.abs(bDir.x) < 0.04 && bDir.z > 0.98 && Math.abs(bDir.y) < 0.15, `zwerch_hub Longpoint guard (gZ=${m.guardWorld.z.toFixed(2)}, dir=${bDir.x.toFixed(2)},${bDir.y.toFixed(2)},${bDir.z.toFixed(2)})`);
+    } else if (id === 'vom_tag') {
+      // Deep behind-back winding Vom Tag: blade wound completely behind back (bDir.z < -0.90, tip.z < -0.55m)!
+      assert.ok(bDir.z < -0.90 && m.tipWorld.z < -0.55, `vom_tag deep behind-back winding (tipZ=${m.tipWorld.z.toFixed(2)}, bDirZ=${bDir.z.toFixed(2)})`);
+    } else if (id === 'zwerch_right') {
+      assert.ok(bDir.z > 0.90 && bDir.x > 0.15, `zwerch_right points toward opponent (${bDir.x.toFixed(2)}, ${bDir.z.toFixed(2)})`);
+    } else if (id === 'zwerch_left') {
+      assert.ok(bDir.z > 0.90 && bDir.x < -0.15, `zwerch_left points toward opponent (${bDir.x.toFixed(2)}, ${bDir.z.toFixed(2)})`);
+    }
+  }
+
+  // 2. Adjacent guard shifts: keepFeet === true & planted feet stay in place (< 3.5cm micro-shift, no foot swap!)
+  for (const [a, b] of [['zwerch_hub', 'ochs_left'], ['ochs_left', 'vom_tag'], ['ochs_right', 'zwerch_right'], ['pflug_right', 'alber'], ['alber', 'pflug_left']]) {
+    const tr = classifyTransition(a, b);
+    assert.equal(tr.keepFeet, true, `${a}->${b} keeps feet planted`);
+    assert.equal(tr.step.fwd, 0, `${a}->${b} zero world fwd step`);
+    assert.equal(tr.step.right, 0, `${a}->${b} zero world lateral step`);
+    biomech.restore();
+    biomech.apply({
+      leverState: { active: true, weight: 1, mode: 'lever_hold', fromGuard: a, toGuard: a, currentGuard: a, phase: 1, stepProgress: 1, holdClock: 0, leverNx: 0, leverNy: 0, pivotSeq: seq, activeCut: false, transition: null },
+      floorY: 0, deterministic: true,
+    });
+    lFoot.computeWorldMatrix(true); rFoot.computeWorldMatrix(true);
+    const lf0 = lFoot.getAbsolutePosition().clone(), rf0 = rFoot.getAbsolutePosition().clone();
+    seq++;
+    let maxMove = 0;
+    for (let i = 0; i <= 10; i++) {
+      const p = i / 10;
+      biomech.restore();
+      biomech.apply({
+        leverState: { active: true, weight: 1, mode: 'lever_move', fromGuard: a, toGuard: b, currentGuard: b, phase: p, stepProgress: p, holdClock: 0, leverNx: 0, leverNy: 0, pivotSeq: seq, activeCut: false, transition: tr },
+        floorY: 0, deterministic: true,
+      });
+      lFoot.computeWorldMatrix(true); rFoot.computeWorldMatrix(true);
+      maxMove = Math.max(maxMove, Vector3.Distance(lf0, lFoot.getAbsolutePosition()), Vector3.Distance(rf0, rFoot.getAbsolutePosition()));
+    }
+    assert.ok(maxMove < 0.035, `${a}->${b} must not swap feet in place (moved ${(maxMove * 100).toFixed(1)}cm)`);
+  }
+
+  // 3. Ochs -> opposite Zwerch/Pflug: behind-head rotation + 45-deg offline flank-front step + clean joints
+  for (const [a, b, expRightSign] of [
+    ['ochs_left', 'zwerch_right', 1],
+    ['ochs_left', 'pflug_right', 1],
+    ['ochs_right', 'zwerch_left', -1],
+    ['ochs_right', 'pflug_left', -1],
+  ]) {
+    const tr = classifyTransition(a, b);
+    assert.equal(tr.arcStyle, 'behind_head_behead', `${a}->${b} uses behind_head_behead`);
+    assert.equal(tr.breaksBind, true, `${a}->${b} breaks bind`);
+    assert.ok(tr.step.fwd >= 0.55 && Math.sign(tr.step.right) === expRightSign && Math.abs(tr.step.right) >= 0.55, `${a}->${b} steps 45-deg offline flank-front`);
+    seq++;
+    let minBZ = 1, maxBZ = -1, peakLat = 0, maxRW = 0, maxLW = 0, minClr = 999, maxFootErr = 0;
+    for (let i = 0; i <= 24; i++) {
+      const p = i / 24;
+      biomech.restore();
+      biomech.apply({
+        leverState: { active: true, weight: 1, mode: 'lever_move', fromGuard: a, toGuard: b, currentGuard: b, phase: p, stepProgress: p, holdClock: 0, leverNx: 0, leverNy: 0, pivotSeq: seq, activeCut: p >= tr.activeWindow[0] && p <= tr.activeWindow[1], transition: tr },
+        floorY: 0, deterministic: true,
+      });
+      const m = biomech.metrics;
+      const bDir = m.tipWorld.subtract(m.guardWorld).normalize();
+      minBZ = Math.min(minBZ, bDir.z);
+      maxBZ = Math.max(maxBZ, bDir.z);
+      lFoot.computeWorldMatrix(true); rFoot.computeWorldMatrix(true);
+      peakLat = Math.max(peakLat, Math.abs(lFoot.getAbsolutePosition().x), Math.abs(rFoot.getAbsolutePosition().x));
+      maxRW = Math.max(maxRW, m.rightWristDeg);
+      maxLW = Math.max(maxLW, m.leftWristDeg);
+      minClr = Math.min(minClr, m.minBodyClearanceMm);
+      maxFootErr = Math.max(maxFootErr, m.leftFootGroundErrMm, m.rightFootGroundErrMm);
+      assert.ok(m.rightGripErrMm < 2 && m.leftGripErrMm < 2, `${a}->${b} p=${p.toFixed(2)} exact two-handed grip`);
+    }
+    assert.ok(minBZ < -0.55, `${a}->${b} blade rotates behind head (minBZ=${minBZ.toFixed(2)})`);
+    assert.ok(maxBZ > 0.94, `${a}->${b} blade drives forward through neck (maxBZ=${maxBZ.toFixed(2)})`);
+    assert.ok(peakLat >= 0.28, `${a}->${b} foot steps offline laterally (peakLat=${(peakLat * 100).toFixed(1)}cm)`);
+    assert.ok(maxRW < 65 && maxLW < 68, `${a}->${b} clean wrists (R=${maxRW.toFixed(1)}°, L=${maxLW.toFixed(1)}°)`);
+    assert.ok(minClr >= 25, `${a}->${b} zero body/head clipping (minClr=${minClr.toFixed(1)}mm)`);
+    assert.ok(maxFootErr < 10, `${a}->${b} feet planted (maxFootErr=${maxFootErr.toFixed(1)}mm)`);
+  }
+
+  // 4. Vom Tag -> Alber / Pflug_L / Pflug_R: Meyer's Circle Feint (wide 3D circular tip loop, zero clip, planted feet)
+  for (const dst of ['alber', 'pflug_left', 'pflug_right']) {
+    const tr = classifyTransition('vom_tag', dst);
+    assert.equal(tr.arcStyle, 'circle_feint', `vom_tag->${dst} uses circle_feint`);
+    seq++;
+    let minX = 9, maxX = -9, minY = 9, maxY = -9, minZ = 9, maxZ = -9, maxRW = 0, maxLW = 0, minClr = 999, maxFootErr = 0;
+    for (let i = 0; i <= 28; i++) {
+      const p = i / 28;
+      biomech.restore();
+      biomech.apply({
+        leverState: { active: true, weight: 1, mode: 'lever_move', fromGuard: 'vom_tag', toGuard: dst, currentGuard: dst, phase: p, stepProgress: p, holdClock: 0, leverNx: 0, leverNy: 0, pivotSeq: seq, activeCut: p >= tr.activeWindow[0] && p <= tr.activeWindow[1], transition: tr },
+        floorY: 0, deterministic: true,
+      });
+      const m = biomech.metrics;
+      minX = Math.min(minX, m.tipWorld.x); maxX = Math.max(maxX, m.tipWorld.x);
+      minY = Math.min(minY, m.tipWorld.y); maxY = Math.max(maxY, m.tipWorld.y);
+      minZ = Math.min(minZ, m.tipWorld.z); maxZ = Math.max(maxZ, m.tipWorld.z);
+      maxRW = Math.max(maxRW, m.rightWristDeg); maxLW = Math.max(maxLW, m.leftWristDeg);
+      minClr = Math.min(minClr, m.minBodyClearanceMm);
+      maxFootErr = Math.max(maxFootErr, m.leftFootGroundErrMm, m.rightFootGroundErrMm);
+      assert.ok(m.rightGripErrMm < 2 && m.leftGripErrMm < 2, `vom_tag->${dst} p=${p.toFixed(2)} exact grip`);
+    }
+    assert.ok((maxX - minX) >= 1.10 && (maxY - minY) >= 1.10, `vom_tag->${dst} sweeps wide 3D Circle Feint loop (${(maxX - minX).toFixed(2)}x${(maxY - minY).toFixed(2)}m)`);
+    assert.ok(minZ < -0.55 && maxZ > 1.20, `vom_tag->${dst} unwinds from behind back to full forward cleave`);
+    assert.ok(maxRW < 66 && maxLW < 68, `vom_tag->${dst} clean wrists (R=${maxRW.toFixed(1)}°, L=${maxLW.toFixed(1)}°)`);
+    assert.ok(minClr >= 25, `vom_tag->${dst} zero body/head clipping (minClr=${minClr.toFixed(1)}mm)`);
+    assert.ok(maxFootErr < 10, `vom_tag->${dst} feet planted (maxFootErr=${maxFootErr.toFixed(1)}mm)`);
+  }
+
+  // 5. Sweeping lever from Ochs_L or Vom Tag through brief center Hub graze upgrades seamlessly
+  const ctrl = createLeverController();
+  ctrl.triggerGuard('ochs_left', { keepHolding: true });
+  for (let i = 0; i < 15; i++) ctrl.step(0.03);
+  assert.equal(ctrl.state.currentGuard, 'ochs_left');
+  ctrl.triggerGuard('zwerch_hub', { keepHolding: true });
+  ctrl.step(0.05);
+  ctrl.triggerGuard('zwerch_right', { keepHolding: true });
+  assert.equal(ctrl.state.transition?.arcStyle, 'behind_head_behead', 'hub graze upgrades seamlessly into behind_head_behead');
+  assert.equal(ctrl.state.fromGuard, 'ochs_left');
+  assert.equal(ctrl.state.toGuard, 'zwerch_right');
+
+  const ctrl2 = createLeverController();
+  ctrl2.triggerGuard('vom_tag', { keepHolding: true });
+  for (let i = 0; i < 15; i++) ctrl2.step(0.03);
+  ctrl2.triggerGuard('zwerch_hub', { keepHolding: true });
+  ctrl2.step(0.05);
+  ctrl2.triggerGuard('pflug_left', { keepHolding: true });
+  assert.equal(ctrl2.state.transition?.arcStyle, 'circle_feint', 'vom_tag->hub graze->pflug_left upgrades seamlessly into circle_feint');
+  assert.equal(ctrl2.state.fromGuard, 'vom_tag');
+  assert.equal(ctrl2.state.toGuard, 'pflug_left');
+
+  biomech.dispose();
 });

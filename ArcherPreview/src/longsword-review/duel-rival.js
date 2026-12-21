@@ -672,7 +672,8 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
           lastReactedStrikeId = playerState.strikeId;
           const isBreaker = !!playerState.transition?.interruptible;
           const isPlayerThrust = playerState.transition?.arcStyle === 'thrust';
-          const isPlayerUmschlag = playerState.transition?.arcStyle === 'behind_head';
+          const isPlayerUmschlag = playerState.transition?.arcStyle === 'behind_head' ||
+            playerState.transition?.arcStyle === 'behind_head_behead';
           const moveKind = playerState.transition?.kind ?? '';
           const isPflugRising = (playerState.fromGuard === 'pflug_left' || playerState.fromGuard === 'pflug_right') &&
             (playerState.toGuard === 'ochs_left' || playerState.toGuard === 'ochs_right' || playerState.toGuard === 'vom_tag');
@@ -1090,7 +1091,10 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
 
     // 1. Player strike vs Rival (using full martial matchup matrix!)
     if (pAttackActive) {
-      const isUmschlag = !playerState.tapAttack && playerState.transition?.arcStyle === 'behind_head';
+      const isUmschlag = !playerState.tapAttack && (
+        playerState.transition?.arcStyle === 'behind_head' ||
+        playerState.transition?.arcStyle === 'behind_head_behead'
+      );
       const rivalGuardMeta = GUARDS[rState.currentGuard];
       const hitZone = checkBladeHitsActor(
         playerMetrics.prevGuardWorld, playerMetrics.prevTipWorld,

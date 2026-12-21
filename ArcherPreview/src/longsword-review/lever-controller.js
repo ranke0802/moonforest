@@ -204,13 +204,17 @@ export function createLeverController({ clipDurations = { slash: 1.08, attack: 1
 
   function beginGuardTransition(nextGuardId, moveRight = 0, moveFwd = 0, inBind = false, defensiveOnly = false) {
     if (!GUARDS[nextGuardId]) return false;
-    // If we JUST started a brief 12-o'clock Vom Tag graze (< 0.22s) while sweeping Ochs_L -> Ochs_R,
-    // upgrade seamlessly from the original Ochs into behind-head Umschlagen instead of getting trapped in Winden!
+    // If we JUST started a brief center/12-o'clock graze (< 0.22s) while sweeping:
+    //   - Ochs -> opposite Ochs / Zwerch / Pflug (behind-head Umschlagen / Offline Behead)
+    //   - Vom Tag -> Alber / Pflug_L / Pflug_R across brief Hub graze (Circle Feint!)
     let departId = currentGuard;
+    const isOchsFrom = fromGuard === 'ochs_left' || fromGuard === 'ochs_right';
+    const isOppFromLeft = fromGuard === 'ochs_left' && (nextGuardId === 'ochs_right' || nextGuardId === 'zwerch_right' || nextGuardId === 'pflug_right');
+    const isOppFromRight = fromGuard === 'ochs_right' && (nextGuardId === 'ochs_left' || nextGuardId === 'zwerch_left' || nextGuardId === 'pflug_left');
+    const isVomTagCircle = fromGuard === 'vom_tag' && currentGuard === 'zwerch_hub' &&
+      (nextGuardId === 'alber' || nextGuardId === 'pflug_left' || nextGuardId === 'pflug_right');
     if (!defensiveOnly && mode === 'lever_move' && !activeTransition.isStrike && modeTime < 0.22 &&
-      currentGuard === 'vom_tag' &&
-      ((fromGuard === 'ochs_left' && nextGuardId === 'ochs_right') ||
-       (fromGuard === 'ochs_right' && nextGuardId === 'ochs_left'))) {
+      ((isOchsFrom && (currentGuard === 'vom_tag' || currentGuard === 'zwerch_hub') && (isOppFromLeft || isOppFromRight)) || isVomTagCircle)) {
       departId = fromGuard;
     }
     const candidate = defensiveOnly
@@ -219,6 +223,7 @@ export function createLeverController({ clipDurations = { slash: 1.08, attack: 1
           arcStyle: 'direct',
           label: `방어 전환 (${GUARDS[departId]?.short ?? ''}→${GUARDS[nextGuardId]?.short ?? ''})`,
           isStrike: false,
+          keepFeet: true,
           breaksBind: false,
           attackZone: null,
           edgeSign: 1,
@@ -227,7 +232,7 @@ export function createLeverController({ clipDurations = { slash: 1.08, attack: 1
           arcBoostFwd: 0.04,
           arcBoostUp: 0.02,
           weightShiftRight: 0,
-          step: { fwd: 0, right: 0, leadFoot: (GUARDS[nextGuardId]?.x ?? 0) >= 0 ? 'right' : 'left', lift: 0.04 },
+          step: { fwd: 0, right: 0, leadFoot: 'keep', lift: 0 },
           damage: 0,
           counters: [],
         }
@@ -705,6 +710,14 @@ export function createLeverController({ clipDurations = { slash: 1.08, attack: 1
       if (defensiveOnly && !activeTransition.isStrike) {
         return beginGuardTransition(guardId, moveRight, moveFwd, inBind, true);
       }
+      const isQuickUpgrade = !activeTransition.isStrike && (currentGuard === 'vom_tag' || currentGuard === 'zwerch_hub') && (
+        (fromGuard === 'ochs_left' && (guardId === 'ochs_right' || guardId === 'zwerch_right' || guardId === 'pflug_right')) ||
+        (fromGuard === 'ochs_right' && (guardId === 'ochs_left' || guardId === 'zwerch_left' || guardId === 'pflug_left')) ||
+        (fromGuard === 'vom_tag' && currentGuard === 'zwerch_hub' && (guardId === 'alber' || guardId === 'pflug_left' || guardId === 'pflug_right'))
+      );
+      if (isQuickUpgrade) {
+        return beginGuardTransition(guardId, moveRight, moveFwd, inBind, defensiveOnly);
+      }
       const dur = Math.max(0.08, activeTransition.duration);
       const p = modeTime / dur;
       if (p < LEVER_CONFIG.chainPivotFrom) {
@@ -995,12 +1008,16 @@ export function createLeverController({ clipDurations = { slash: 1.08, attack: 1
       enterWeight = Math.min(1, enterWeight + h / LEVER_CONFIG.enterBlendSec);
       const p = clamp(modeTime / dur, 0, 1);
 
-      // Explosive whip-synced lunge timing for deep Thrust & distance-scaled Power Cuts!
+      // Explosive whip-synced lunge timing for deep Thrust, Behind-Head Offline Behead, Circle Feint & Power Cuts!
       stepProgress = activeTransition.arcStyle === 'thrust'
         ? smooth((p - 0.12) / 0.38)
-        : ((activeTransition.powerTier ?? 1) >= 2
-          ? smooth((p - 0.10) / 0.42)
-          : smooth((p - 0.14) / 0.50));
+        : (activeTransition.arcStyle === 'behind_head_behead'
+          ? smooth((p - 0.22) / 0.36)
+          : (activeTransition.arcStyle === 'circle_feint'
+            ? smooth((p - 0.44) / 0.38)
+            : ((activeTransition.powerTier ?? 1) >= 2
+              ? smooth((p - 0.10) / 0.42)
+              : smooth((p - 0.14) / 0.50))));
       const dProg = Math.max(0, stepProgress - stepPrevProgress);
       stepPrevProgress = stepProgress;
       stepDeltaFwd = stepTotalFwd * dProg;
@@ -1012,10 +1029,13 @@ export function createLeverController({ clipDurations = { slash: 1.08, attack: 1
         queuedGuard = null;
       }
 
-      // Guard shifts pivot quickly (and Ochs->VomTag graze upgrades IMMEDIATELY into opposite Ochs Umschlagen!)
+      // Guard shifts pivot quickly (and Ochs->VomTag/Hub or VomTag->Hub graze upgrades IMMEDIATELY into Umschlagen/Behead/Circle Feint!)
+      const isOppTarget = (fromGuard === 'ochs_left' && (queuedGuard === 'ochs_right' || queuedGuard === 'zwerch_right' || queuedGuard === 'pflug_right')) ||
+        (fromGuard === 'ochs_right' && (queuedGuard === 'ochs_left' || queuedGuard === 'zwerch_left' || queuedGuard === 'pflug_left')) ||
+        (fromGuard === 'vom_tag' && currentGuard === 'zwerch_hub' && (queuedGuard === 'alber' || queuedGuard === 'pflug_left' || queuedGuard === 'pflug_right'));
       const quickOchsUpgrade = !activeTransition.isStrike && queuedGuard &&
-        (queuedGuard === 'ochs_left' || queuedGuard === 'ochs_right') &&
-        (inBind || (currentGuard === 'vom_tag' && (fromGuard === 'ochs_left' || fromGuard === 'ochs_right')));
+        ((inBind && (queuedGuard === 'ochs_left' || queuedGuard === 'ochs_right')) ||
+         ((currentGuard === 'vom_tag' || currentGuard === 'zwerch_hub') && isOppTarget));
       if (!activeTransition.isStrike && queuedGuard && queuedGuard !== currentGuard && (p >= 0.45 || quickOchsUpgrade)) {
         beginGuardTransition(queuedGuard, moveRight, moveFwd, inBind);
       } else if (p >= 1) {
