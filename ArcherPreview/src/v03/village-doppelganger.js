@@ -655,7 +655,7 @@ export function createVillageDoppelganger({
         emitSparks(vNeckWorld, 16, 0.95);
         getWorld?.()?.v03?.wrestleBurst?.(rival.pos);
         flashPoint?.('heavy', vNeckWorld, 0.84);
-        playSound?.('shield_push', { position: rival.pos, volume: 0.7 });
+        playSound?.('shield_up', { position: rival.pos, volume: 0.7 });
         if (!rival.inflictWrestleThrow(player.position, bindPhysics, lsRT.lever, { hadBind: !!finisherState.hadBindOnStart })) {
           finisherState.kind = null; finisherState.triggered = false; finisherState.hadBindOnStart = false;
         }
@@ -685,7 +685,7 @@ export function createVillageDoppelganger({
           rival.completeNeckExecution(bindPhysics);
           emitSparks(vNeckWorld, 20, 1.15);
           flashPoint?.('kill', vNeckWorld, 0.95);
-          playSound?.('sword_heavy', { position: vNeckWorld, volume: 0.8 });
+          playSound?.('slash_heavy', { position: vNeckWorld, volume: 0.8 });
           showDamageNumber?.(vNeckWorld, Math.round(rival.maxHp * 0.5), true, 'enemy');
           hitstopRemain = Math.max(hitstopRemain, 0.12);
         }
@@ -833,7 +833,7 @@ export function createVillageDoppelganger({
         if (ex.perfectParry && ex.sparkPos) {
           emitSparks(ex.sparkPos, 18, 1.25, { parry: true, clash: ex.parryKind === 'clash' });
           flashPoint?.('parry', ex.sparkPos, 0.96);
-          playSound?.('shield_block', { position: ex.sparkPos, volume: 0.85, rate: ex.parryKind === 'clash' ? 1.28 : 1.18 });
+          playSound?.('parry', { position: ex.sparkPos, volume: 0.85, rate: ex.parryKind === 'clash' ? 1.15 : 1.05 });
           const ctrlNow = getController?.();
           if (ctrlNow && Number.isFinite(ctrlNow.stamina)) {
             ctrlNow.stamina = Math.min(ctrlNow.maxStamina ?? 100, ctrlNow.stamina + 14);
@@ -843,11 +843,11 @@ export function createVillageDoppelganger({
         } else if (ex.deflected && ex.sparkPos) {
           emitSparks(ex.sparkPos, ex.wideDeflect ? 16 : 12, ex.wideDeflect ? 1.2 : 1.0, { parry: !!ex.wideDeflect, gold: !!ex.wideDeflect });
           flashPoint?.(ex.wideDeflect ? 'parry' : 'guard', ex.sparkPos, ex.wideDeflect ? 0.86 : 0.74);
-          playSound?.('shield_block', { position: ex.sparkPos, volume: 0.72 });
+          playSound?.('block', { position: ex.sparkPos, volume: 0.72 });
         } else if (ex.hitZone === 'armor' && ex.sparkPos) {
           emitSparks(ex.sparkPos, 9, 0.78, { gold: false });
           flashPoint?.('guard', ex.sparkPos, 0.68);
-          playSound?.('sword_hit', { position: ex.sparkPos, volume: 0.55 });
+          playSound?.('boss_hit', { position: ex.sparkPos, volume: 0.55 });
         }
         if (rival.rivalHp < prevRHp) {
           const dmg = prevRHp - rival.rivalHp;
@@ -855,7 +855,7 @@ export function createVillageDoppelganger({
           emitSparks(vHitPos, dmg >= 25 ? 14 : 9, dmg >= 25 ? 1.05 : 0.82, { gold: dmg >= 25 });
           flashPoint?.(dmg >= 25 ? 'heavy' : 'light', vHitPos, dmg >= 25 ? 0.92 : 0.78);
           showDamageNumber?.(vHitPos, dmg, dmg >= 25, 'enemy');
-          playSound?.('sword_hit', { position: vHitPos, volume: 0.75 });
+          playSound?.('boss_hit', { position: vHitPos, volume: 0.75 });
         }
         if (rival.playerHp < prevPHp) {
           const dmg = prevPHp - rival.playerHp;
@@ -897,7 +897,7 @@ export function createVillageDoppelganger({
         if (ex.clashed || bindPhysics.state.justBound) {
           emitSparks(bindPhysics.state.contactWorld, ex.clashed ? 16 : 10, ex.clashed ? 1.10 : 0.80, { parry: !!ex.clashed, clash: !!ex.clashed, gold: !!ex.clashed });
           flashPoint?.(ex.clashed ? 'parry' : 'guard', bindPhysics.state.contactWorld, ex.clashed ? 0.88 : 0.72);
-          playSound?.('shield_block', { position: bindPhysics.state.contactWorld, volume: 0.65 });
+          playSound?.('block', { position: bindPhysics.state.contactWorld, volume: 0.65 });
         }
       } else {
         // Case B: Standard 0.3 combat (Swordsmanship OFF or Shield equipped) -> still fully playable against Doppelganger!
@@ -918,7 +918,7 @@ export function createVillageDoppelganger({
             emitSparks(vHitPos, 12, 0.90, { gold: dmg >= 25 });
             flashPoint?.(dmg >= 25 ? 'heavy' : 'light', vHitPos, dmg >= 25 ? 0.90 : 0.76);
             showDamageNumber?.(vHitPos, dmg, dmg >= 25, 'enemy');
-            playSound?.('sword_hit', { position: vHitPos, volume: 0.75 });
+            playSound?.('boss_hit', { position: vHitPos, volume: 0.75 });
             if (rival.rivalHp <= 0) {
               rival.rivalLife.state = 'falling';
               rival.rivalLife.elapsed = 0;
@@ -937,7 +937,7 @@ export function createVillageDoppelganger({
               vHitPos.set(player.position.x, player.position.y + 1.1, player.position.z);
               emitSparks(vHitPos, 12, 0.92, { gold: false });
               flashPoint?.('guard', vHitPos, 0.76);
-              playSound?.('shield_block', { position: vHitPos, volume: 0.75 });
+              playSound?.('block', { position: vHitPos, volume: 0.75 });
               rival.stats.lastBanner = '🛡 방패로 도플갱어 검격 방어!';
               rival.stats.bannerTone = 'counter';
             } else {

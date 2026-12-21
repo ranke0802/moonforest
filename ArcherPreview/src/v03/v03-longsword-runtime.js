@@ -53,8 +53,8 @@ body.v03-ls-cursor-hidden,body.v03-ls-cursor-hidden *{cursor:none!important}
 .v03-ls-pad.is-touch-ring .ls-hub-center-guide,
 .v03-ls-pad.is-touch-ring .ls-lever-line,
 .v03-ls-pad.is-touch-ring .ls-lever-knob{display:none}
-/* Unified Grapple (Wrestle) button — same warm bronze disc + line icon + PC keycap as MoonForest 0.3 HUD */
-.v03-ls-wrestle-btn{position:fixed;right:max(146px,calc(env(safe-area-inset-right) + 146px));bottom:calc(env(safe-area-inset-bottom) + 74px);width:44px;height:44px;padding:0;border-radius:50%;z-index:27;display:grid;place-items:center;background:var(--mf-disc-face,#524937);border:1.8px solid var(--mf-disc-rim,#dfb481);color:var(--mf-disc-ink,#ebd1aa);opacity:var(--mf-touch-art,.58);cursor:pointer;touch-action:none;transition:opacity .12s ease,transform .08s ease,border-color .12s ease}
+/* Unified Grapple (Wrestle) button — aligned pixel-for-pixel with #guard-button on both PC & touch */
+.v03-ls-wrestle-btn{position:fixed;right:144px;bottom:calc(env(safe-area-inset-bottom) + 18px);width:40px;height:40px;padding:0;border-radius:50%;z-index:27;display:grid;place-items:center;background:var(--mf-disc-face,#524937);border:1.8px solid var(--mf-disc-rim,#dfb481);color:var(--mf-disc-ink,#ebd1aa);opacity:var(--mf-touch-art,.58);cursor:pointer;touch-action:none;transition:opacity .12s ease,transform .08s ease,border-color .12s ease}
 .v03-ls-wrestle-btn[hidden]{display:none!important}
 .v03-ls-wrestle-btn:active{transform:scale(var(--mf-press-scale,.94));opacity:var(--mf-touch-art-press,.84)}
 .v03-ls-wrestle-btn svg{width:54%;height:54%;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
@@ -297,45 +297,54 @@ export function createV03LongswordRuntime({
   padHost.append(svg);
   root.appendChild(padHost);
 
-  // Close-quarters Grapple (Wrestle / Execute) button — unified icon-only disc + PC F keycap (no Korean text, no duplicate dodge button!)
-  const wrestleBtn = doc.createElement('button');
-  wrestleBtn.id = 'v03-ls-wrestle';
-  wrestleBtn.type = 'button';
-  wrestleBtn.className = 'v03-ls-wrestle-btn';
-  wrestleBtn.dataset.ui = '';
-  wrestleBtn.hidden = true;
-  wrestleBtn.setAttribute('aria-label', '레슬링 (F)');
-  wrestleBtn.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 21c0-4 2.5-6.5 7-6.5s7 2.5 7 6.5M12 11a4 4 0 1 1 8 0M6 16l4-2m16 2-4-2M10 25l4-5m8 5-4-5"/></svg><kbd>F</kbd>`;
-  root.appendChild(wrestleBtn);
+  // Close-quarters Grapple (Wrestle / Execute) button — reuse pre-mounted 0.3 button if present so HUD editor always binds it.
+  const existingWrestle = doc.getElementById('v03-ls-wrestle');
+  const ownsWrestleBtn = !existingWrestle;
+  const wrestleBtn = existingWrestle ?? doc.createElement('button');
+  if (ownsWrestleBtn) {
+    wrestleBtn.id = 'v03-ls-wrestle';
+    wrestleBtn.type = 'button';
+    wrestleBtn.className = 'v03-ls-wrestle-btn';
+    wrestleBtn.dataset.ui = '';
+    wrestleBtn.hidden = true;
+    wrestleBtn.setAttribute('aria-label', '레슬링 (F)');
+    wrestleBtn.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 21c0-4 2.5-6.5 7-6.5s7 2.5 7 6.5M12 11a4 4 0 1 1 8 0M6 16l4-2m16 2-4-2M10 25l4-5m8 5-4-5"/></svg><kbd>F</kbd>`;
+    root.appendChild(wrestleBtn);
+  }
 
-  function syncTouchRingAnchor() {
+  let anchorDirty = true;
+  let lastRingLeft = '', lastRingTop = '', lastRingSize = '';
+  let lastKx = NaN, lastKy = NaN;
+  const invalidateAnchor = () => { anchorDirty = true; };
+
+  function syncTouchRingAnchor(force = false) {
     const touchMode = isTouchHud();
     padHost.classList.toggle('is-touch-ring', touchMode);
     if (!touchMode) {
-      if (padHost.style.left) {
+      anchorDirty = true;
+      if (lastRingLeft) {
         padHost.style.left = '';
         padHost.style.top = '';
         padHost.style.width = '';
         padHost.style.height = '';
+        lastRingLeft = lastRingTop = lastRingSize = '';
       }
       return;
     }
+    if (!force && !anchorDirty) return;
     const attackBtn = doc.getElementById('attack-button');
     if (!attackBtn) return;
     const rect = attackBtn.getBoundingClientRect();
     if (rect.width > 12 && rect.height > 12) {
       const btnDiam = Math.min(rect.width, rect.height);
-      const padSize = Math.round(btnDiam * 1.92);
-      const ax = rect.left + rect.width * 0.5;
-      const ay = rect.top + rect.height * 0.5;
-      padHost.style.left = `${ax.toFixed(1)}px`;
-      padHost.style.top = `${ay.toFixed(1)}px`;
-      padHost.style.width = `${padSize}px`;
-      padHost.style.height = `${padSize}px`;
+      const padSize = `${Math.round(btnDiam * 1.92)}px`;
+      const ax = `${(rect.left + rect.width * 0.5).toFixed(1)}px`;
+      const ay = `${(rect.top + rect.height * 0.5).toFixed(1)}px`;
+      if (ax !== lastRingLeft) { padHost.style.left = ax; lastRingLeft = ax; }
+      if (ay !== lastRingTop) { padHost.style.top = ay; lastRingTop = ay; }
+      if (padSize !== lastRingSize) { padHost.style.width = padSize; padHost.style.height = padSize; lastRingSize = padSize; }
+      anchorDirty = false;
     }
-    const guardBtn = doc.getElementById('guard-button');
-    const guardVisible = Boolean(guardBtn && !guardBtn.hidden && guardBtn.getBoundingClientRect().width > 8);
-    wrestleBtn.style.top = guardVisible ? 'calc(49% - env(safe-area-inset-bottom) * .4)' : '';
   }
 
   // ---------------- Pointer & Pointer-Lock Lever Input (Canvas Right-Click untouched!) ----------------
@@ -810,6 +819,7 @@ export function createV03LongswordRuntime({
     }
   }, sig);
 
+  win?.addEventListener('resize', invalidateAnchor, sig);
   win?.addEventListener('blur', () => {
     cancelPointer();
     lever.releaseToIdle();
@@ -864,18 +874,18 @@ export function createV03LongswordRuntime({
     if (eligible !== wasEligible) {
       wasEligible = eligible;
       padHost.hidden = !eligible;
-      if (eligible) syncTouchRingAnchor();
+      if (eligible) syncTouchRingAnchor(true);
       if (!eligible) {
         cancelPointer();
         lever.releaseToIdle();
-        wrestleBtn.hidden = true;
+        if (!root?.hasAttribute?.('data-hud-editing')) wrestleBtn.hidden = true;
       }
     }
     if (!eligible) return;
 
     const touchMode = isTouchHud();
     if (touchMode !== padHost.classList.contains('is-touch-ring')) {
-      syncTouchRingAnchor();
+      syncTouchRingAnchor(true);
       lever.setInputProfile(touchMode
         ? { maxRadiusPx: 54, outerEnterR: 0.44, hubReturnR: 0.34 }
         : { maxRadiusPx: 30, outerEnterR: 0.58, hubReturnR: 0.45 });
@@ -892,21 +902,27 @@ export function createV03LongswordRuntime({
     const openWheel = !touchMode
       ? (active || inLockGrace)
       : ((leverPointerId !== null && (active || engagedThisPress || heldLongEnough)) || inLockGrace);
-    if (touchMode && openWheel) syncTouchRingAnchor();
+    if (touchMode && openWheel && anchorDirty) syncTouchRingAnchor(false);
     padHost.classList.toggle('is-lever-open', openWheel);
     padHost.classList.toggle('is-stance-grace', isStanceGrace);
     const parryReady = Boolean(parryFlashRemain > 0 || getWorld?.()?.v03?.parryCounterOpen);
     padHost.classList.toggle('is-parry-ready', parryReady);
 
-    const nx = (inLockGrace && leverPointerId === null) ? graceNx : (ls?.leverNx ?? 0);
-    const ny = (inLockGrace && leverPointerId === null) ? graceNy : (ls?.leverNy ?? 0);
-    const kx = cx + nx * rVis;
-    const ky = cy - ny * rVis;
-    knob.setAttribute('cx', kx.toFixed(1));
-    knob.setAttribute('cy', ky.toFixed(1));
-    line.setAttribute('x2', kx.toFixed(1));
-    line.setAttribute('y2', ky.toFixed(1));
-    vCursor.setAttribute('transform', `translate(${kx.toFixed(1)}, ${ky.toFixed(1)})`);
+    if (!touchMode) {
+      const nx = (inLockGrace && leverPointerId === null) ? graceNx : (ls?.leverNx ?? 0);
+      const ny = (inLockGrace && leverPointerId === null) ? graceNy : (ls?.leverNy ?? 0);
+      const kx = Math.round((cx + nx * rVis) * 10) * 0.1;
+      const ky = Math.round((cy - ny * rVis) * 10) * 0.1;
+      if (kx !== lastKx || ky !== lastKy) {
+        lastKx = kx; lastKy = ky;
+        const sx = kx.toFixed(1), sy = ky.toFixed(1);
+        knob.setAttribute('cx', sx);
+        knob.setAttribute('cy', sy);
+        line.setAttribute('x2', sx);
+        line.setAttribute('y2', sy);
+        vCursor.setAttribute('transform', `translate(${sx}, ${sy})`);
+      }
+    }
 
     const hlGuard = active ? ls.currentGuard : '';
     if (hlGuard !== lastGuardHl) {
@@ -921,7 +937,7 @@ export function createV03LongswordRuntime({
     const closeFoe = !dop?.active ? findCloseFieldEnemy(actor) : null;
     const battleActive = (getBattle?.()?.combatCount ?? 0) > 0;
     const showWrestle = !!(dop?.active || closeFoe || battleActive);
-    wrestleBtn.hidden = !showWrestle;
+    if (!root?.hasAttribute?.('data-hud-editing')) wrestleBtn.hidden = !showWrestle;
     if (showWrestle) {
       if (dop?.active) {
         const canExec = !!dop.canExecute?.();
@@ -1023,7 +1039,7 @@ export function createV03LongswordRuntime({
           if (td > 1e-4) actor.rotation.y = Math.atan2(tx, tz);
           if (!fieldWrestle.triggered && ls.phase >= 0.36) {
             fieldWrestle.triggered = true;
-            playSound?.('shield_push', { position: tgt.actor.position, volume: 0.78 });
+            playSound?.('land', { position: tgt.actor.position, volume: 0.78 });
             vWrestlePos.copyFrom(tgt.actor.position); vWrestlePos.y += 0.95;
             getWorld?.()?.v03?.surfaceImpact?.(vWrestlePos, true, false, 'heavy', false, 0.86);
             getWorld?.()?.v03?.wrestleBurst?.(tgt.actor.position);
@@ -1052,10 +1068,11 @@ export function createV03LongswordRuntime({
       ctrl.staminaSpent = true;
     }
 
-    // Play existing approved swing SFX when a fresh guard-to-guard strike initiates
+    // Play the same approved normal sword swing SFX ('slash' / 'slash_heavy') when a fresh guard-to-guard strike initiates (including air swings!)
     if (ls.mode === 'lever_move' && ls.transition?.isStrike && ls.strikeId !== lastStrikeSoundId) {
       lastStrikeSoundId = ls.strikeId;
-      playSound?.(ls.transition.powerTier >= 3 ? 'sword_heavy' : 'sword_swing', { position: actor.position, volume: 0.55 });
+      const heavyCut = ls.transition.powerTier >= 3 || ls.transition.arcStyle === 'execute_neck';
+      playSound?.(heavyCut ? 'slash_heavy' : 'slash', { position: actor.position });
     }
 
     syncHud(ls, true, false);
@@ -1318,10 +1335,12 @@ export function createV03LongswordRuntime({
     biomech?.dispose?.();
     biomech = null;
     padHost.remove();
-    wrestleBtn.remove();
+    if (ownsWrestleBtn) wrestleBtn.remove();
+    else { wrestleBtn.hidden = true; wrestleBtn.classList.remove('is-ready'); }
   }
 
   return {
+    invalidateAnchor,
     get active() { return Boolean(lever.state.active && isEligible()); },
     get eligible() { return Boolean(isEligible()); },
     get sprintingInStance() { return Boolean(lever.state.active && walkState.useClipRun); },

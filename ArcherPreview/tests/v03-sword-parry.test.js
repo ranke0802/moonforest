@@ -522,3 +522,31 @@ test('Unified swordsmanship HUD keeps native #attack-button, removes duplicate d
   assert.equal(pad.style.top, '302.0px', 'touch ring centers exactly on native #attack-button Y');
   rt.dispose();
 });
+
+test('Swordsmanship air-swings play approved normal slash/slash_heavy SFX cues (never silent non-existent keys)', () => {
+  const { document, window } = parseHTML('<!doctype html><html><body><div id="app" data-hud-input="pc"><button id="attack-button"></button><button id="guard-button"></button></div><canvas id="c"></canvas></body></html>');
+  const root = document.getElementById('app');
+  const canvas = document.getElementById('c');
+  const actor = { position: { x: 0, y: 0, z: 0 }, rotation: { y: 0 }, getDescendants: () => [] };
+  const played = [];
+  const rt = createV03LongswordRuntime({
+    doc: document, root, canvas,
+    getWorld: () => null, getPlayer: () => actor, getAnimator: () => null,
+    getController: () => ({ state: 'idle', action: { state: 'idle' }, spendStamina: () => true }),
+    getCamera: () => ({ alpha: -Math.PI / 2 }), getBattle: () => ({ combatCount: 0, encounters: [] }),
+    getScabbard: () => null, getMoveInput: () => ({ x: 0, y: 0 }), isEligible: () => true,
+    getDoppelganger: () => null,
+    playSound: (cue) => played.push(cue),
+  });
+  // Trigger a fresh guard-to-guard strike (12->6 Oberhau) + thrust in thin air (no targets)
+  rt.lever.triggerGuard('vom_tag');
+  for (let i = 0; i < 20; i++) rt.stepBeforeAnim(0.02, { x: 0, y: 0 });
+  rt.lever.triggerGuard('alber');
+  rt.stepBeforeAnim(0.02, { x: 0, y: 0 });
+  for (let i = 0; i < 40; i++) rt.stepBeforeAnim(0.02, { x: 0, y: 0 });
+  rt.lever.triggerThrust();
+  rt.stepBeforeAnim(0.02, { x: 0, y: 0 });
+  assert.ok(played.length >= 2, `air swings trigger audio cues, got ${played.length}`);
+  assert.ok(played.every(c => c === 'slash' || c === 'slash_heavy'), `expected approved slash/slash_heavy cues, got: ${played.join(',')}`);
+  rt.dispose();
+});

@@ -138,3 +138,19 @@ test('0.3 Mourning Witch keeps boss super-armor against heavy strikes and sword 
   assert.equal(saint.hit({damage:64,heavy:true}),true);
   assert.equal(saint.mode,'down');
 });
+test('Elena 1P and 2P telegraphs unify all patterns into crimson cast-time ShaderMaterials with advancing progress',t=>{
+  const {spell,b,hero}=arena(t);
+  for(const spec of b.spells){
+    spell.aim(++b.serial,spec.pattern,Vector3.Zero(),hero.position,{range:spec.range,bossRadius:.9,targetRadius:spec.area,halfWidth:spec.halfWidth,magic:spec.magic});
+    // Unified crimson color regardless of ray/poison/hands/summon
+    assert.ok(spell.material.emissiveColor.r>.75&&spell.material.emissiveColor.g<.3&&spell.material.emissiveColor.b<.25,`${spec.magic} uses crimson fill`);
+    assert.ok(spell.rimMaterial.emissiveColor.r>.5&&spell.rimMaterial.emissiveColor.g<.2&&spell.rimMaterial.emissiveColor.b<.15,`${spec.magic} uses crimson rim`);
+    spell.show(0.4,1.0,{flash:false});
+    assert.equal(spell.mesh.isEnabled(),true);assert.equal(spell.rim.isEnabled(),true);
+    assert.ok(Math.abs(spell._fillState.x-0.4)<1e-6,'cast-time progress drives advancing wave');
+    assert.equal(spell._fillState.y,0,'no impact flash before impact');
+    spell.show(1.0,1.0,{flash:true});
+    assert.equal(spell._fillState.x,1,'progress reaches 1 at impact');
+    assert.equal(spell._fillState.y,1,'impact flash lights up at impact');
+  }
+});

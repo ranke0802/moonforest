@@ -2613,7 +2613,7 @@ try {
       world.scene.onDisposeObservable.addOnce(()=>world.hudRaster?.dispose());
       if(import.meta.hot)import.meta.hot.dispose(()=>world.hudRaster?.dispose());
     }
-    hudLayout=setupHudLayout({root:$('#app'),storage:equipmentStorage,getReady:()=>ready&&!loadingAsset&&!mapTransition?.busy&&!frameLoop?.failed&&!controller?.dead,resetInput:()=>{input?.reset();cancelAttackInput();},onPauseChange:()=>reconcilePlayback(),onClose:message=>toast(message),
+    hudLayout=setupHudLayout({root:$('#app'),storage:equipmentStorage,getReady:()=>ready&&!loadingAsset&&!mapTransition?.busy&&!frameLoop?.failed&&!controller?.dead,resetInput:()=>{input?.reset();cancelAttackInput();},onPauseChange:()=>reconcilePlayback(),onClose:message=>{world.v03Longsword?.invalidateAnchor?.();toast(message);},
       // 0.3: its own quest panel, and a reviewed landscape layout (portrait keeps the authored default).
       ...(versionRoute.edition?{selectors:{quest:'.v03-quest',potion:POTION_SLOTS_HUD_SELECTOR},orientationDefaults:{landscape:hudLandscapeV03}}:{})});
     if(import.meta.hot)import.meta.hot.dispose(()=>{hudLayout?.dispose();commercialUi?.dispose();});
@@ -2861,7 +2861,7 @@ try {
       if(world.v03Longsword||!world.gameplayV03||world.scene.isDisposed)return world.v03Longsword??null;
       longswordTask??=import('./v03/v03-longsword-runtime.js').then(({createV03LongswordRuntime})=>{
         if(world.scene.isDisposed)return null;
-        return world.v03Longsword=createV03LongswordRuntime({
+        world.v03Longsword=createV03LongswordRuntime({
           doc:document,root:$('#app'),canvas,
           getWorld:()=>world,getPlayer:()=>actor,getAnimator:()=>animator,getController:()=>controller,
           getCamera:()=>world.camera,getBattle:()=>boss,getScabbard:()=>warriorScabbard,
@@ -2874,6 +2874,8 @@ try {
           showDamageNumber:(pos,dmg,heavy,kind)=>{try{damageNumbers?.show?.(pos,dmg,heavy,kind);}catch{}},
           toast,
         });
+        hudLayout?.rebind?.();
+        return world.v03Longsword;
       }).catch(err=>{longswordTask=null;console.warn('[Swordsmanship]',err);return null;});
       return longswordTask;
     };
@@ -3089,6 +3091,15 @@ try {
       const [{createDayCycle}]=await Promise.all([import('./v04/day-cycle.js'),import('./v04/v04.css')]);
       world.dayCycle=createDayCycle({doc:document,canvas,getWorld:()=>world,storage:journeyStorage,chipHost:()=>$('#dot-minimap')});
       world.dayCycle.mapChanged();world.scene.onDisposeObservable.addOnce(()=>{world.dayCycle?.dispose();world.dayCycle=null;});
+    }
+    // Pre-mount hidden 0.3 wrestle button so HUD editor can always list, position, and save it at Shield's slot.
+    if(!document.getElementById('v03-ls-wrestle')){
+      const wrestleStub=document.createElement('button');
+      wrestleStub.id='v03-ls-wrestle';wrestleStub.type='button';wrestleStub.className='v03-ls-wrestle-btn';
+      wrestleStub.dataset.ui='';wrestleStub.hidden=true;wrestleStub.setAttribute('aria-label','레슬링 (F)');
+      wrestleStub.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 21c0-4 2.5-6.5 7-6.5s7 2.5 7 6.5M12 11a4 4 0 1 1 8 0M6 16l4-2m16 2-4-2M10 25l4-5m8 5-4-5"/></svg><kbd>F</kbd>';
+      $('#app')?.appendChild(wrestleStub);
+      world.scene.onDisposeObservable.addOnce(()=>{wrestleStub.remove();});
     }
     hudLayout?.rebind?.();
     // 0.3 layered (recoverable) health on monster bars.

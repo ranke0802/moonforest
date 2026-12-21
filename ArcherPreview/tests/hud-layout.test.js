@@ -149,3 +149,36 @@ test('a CSS-zoomed panel keeps the editor in step: offsets divided by its zoom, 
  assert.equal(hud.style.translate.split(' ')[0],'128px','10% of 1920px on screen is 128px inside a 1.5x zoom');assert.equal(Number(hud.style.scale),1.2);
  assert.equal(f.ui.inspect().items.health.x,.1);f.ui.dispose();
 });
+test('wrestle inherits shield coordinates when missing, is editable in-place, and re-editing after save never clones combat buttons to top-left',()=>{
+ const legacy={version:1,items:defaultHudLayout()};
+ delete legacy.items.wrestle;
+ legacy.items.shield={x:-.15,y:-.13,scale:1.5};
+ const parsed=parseHudLayout(legacy);
+ assert.deepEqual(parsed.wrestle,{x:-.15,y:-.13,scale:1.5},'missing wrestle inherits shield placement');
+ const storage=store();
+ storage.setItem(HUD_LAYOUT_KEY,JSON.stringify(legacy));
+ const f=fixture(storage);
+ const wrestle=f.root.ownerDocument.createElement('button');
+ wrestle.id='v03-ls-wrestle';wrestle.hidden=true;
+ wrestle.getBoundingClientRect=()=>wrestle.hasAttribute('data-hud-edit-reveal')?{left:720,top:340,right:800,bottom:420,width:80,height:80}:{left:0,top:0,right:0,bottom:0,width:0,height:0};
+ f.root.append(wrestle);f.ui.rebind();
+ // First edit session: check componentChoice (simulating user editing diagnostics sub-items), move attack, save.
+ f.ui.open();
+ f.dialog.querySelector('[data-hud-components]').checked=true;
+ f.choose('attack');
+ assert.equal(f.dialog.querySelector('#hud-layout-preview').children.length,0,'combat button never cloned into top-left preview');
+ f.set('x',-12);f.set('y',-18);f.command('save');
+ assert.equal(f.dialog.querySelector('[data-hud-components]').checked,false,'component checkbox resets after save');
+ assert.equal(f.ui.inspect().items.attack.x,-.12);
+ // Second edit session: re-open, select shield & wrestle, drag/edit & save cleanly with zero preview ghost clones.
+ f.ui.open();
+ assert.equal(f.dialog.querySelector('#hud-layout-preview').children.length,0,'re-open starts with empty preview');
+ f.choose('shield');
+ assert.equal(f.dialog.querySelector('#hud-layout-preview').children.length,0,'shield never cloned into preview on re-edit');
+ f.choose('wrestle');
+ assert.equal(wrestle.hasAttribute('data-hud-edit-reveal'),true,'hidden wrestle button reveals in-place for editing');
+ f.set('x',-20);f.set('scale',140);f.command('save');
+ assert.equal(wrestle.hasAttribute('data-hud-edit-reveal'),false,'in-place reveal clears on save');
+ assert.equal(f.ui.inspect().items.wrestle.x,-.2);assert.equal(f.ui.inspect().items.wrestle.scale,1.4);
+ f.ui.dispose();
+});

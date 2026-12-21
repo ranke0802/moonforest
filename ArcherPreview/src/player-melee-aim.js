@@ -33,11 +33,14 @@ function neighbors(center,step,low,high){
  const a=clamp(center-step,low,high),b=clamp(center,low,high),c=clamp(center+step,low,high);
  return a===b?b===c?[b]:[b,c]:b===c?[a,b]:[a,b,c];
 }
+function rotateCS(point,pivot,axis,c,s,out){
+ const x=point[0]-pivot.x,y=point[1]-pivot.y,z=point[2]-pivot.z,d=axis.x*x+axis.y*y+axis.z*z,omc=1-c;
+ out[0]=pivot.x+x*c+(axis.y*z-axis.z*y)*s+axis.x*d*omc;
+ out[1]=pivot.y+y*c+(axis.z*x-axis.x*z)*s+axis.y*d*omc;
+ out[2]=pivot.z+z*c+(axis.x*y-axis.y*x)*s+axis.z*d*omc;
+}
 function rotate(point,pivot,axis,angle,out){
- const x=point[0]-pivot.x,y=point[1]-pivot.y,z=point[2]-pivot.z,c=Math.cos(angle),s=Math.sin(angle),d=axis.x*x+axis.y*y+axis.z*z;
- out[0]=pivot.x+x*c+(axis.y*z-axis.z*y)*s+axis.x*d*(1-c);
- out[1]=pivot.y+y*c+(axis.z*x-axis.x*z)*s+axis.y*d*(1-c);
- out[2]=pivot.z+z*c+(axis.x*y-axis.y*x)*s+axis.z*d*(1-c);
+ rotateCS(point,pivot,axis,Math.cos(angle),Math.sin(angle),out);
 }
 
 // Adapt the real weapon pose to the selected animal or short biped. Only arm rotations are
@@ -127,27 +130,50 @@ export class PlayerMeleeAim{
   const margin=side==='Left'?playerDimensions(player).shieldStrikeRadius:playerDimensions(player).bladeRadius;
   let best=0,bestYaw=0,bestExtension=0,bestScore=Infinity,bestError=Infinity,bestNeckError=Infinity;
   while(this.fitExtended.length<lines.length){this.fitExtended.push([[0,0,0],[0,0,0]]);this.fitYawed.push([[0,0,0],[0,0,0]]);}
-  // The same elbow/yaw span is evaluated at many shoulder pitches. Prepare it
-  // once per candidate pair, preserving the original candidate/tie-break order.
-  const search=(pitches,yaws,elbows)=>{for(const extension of elbows){
-   for(let row=0;row<lines.length;row++)for(let end=0;end<2;end++){
-    if(extension)rotate(lines[row][end],this.elbowPivot,this.elbowAxis,extension,this.fitExtended[row][end]);
-    else for(let axis=0;axis<3;axis++)this.fitExtended[row][end][axis]=lines[row][end][axis];
+  // The same elbow/yaw span is evaluated at many shoulder pitches. Precompute trig
+  // tables once per candidate set (cuts ~1944 trig calls/search to ~21 on mobile)
+  // while preserving the exact candidate & tie-break order.
+  const pitchCos=this._pitchCos??(this._pitchCos=new Float64Array(16));
+  const pitchSin=this._pitchSin??(this._pitchSin=new Float64Array(16));
+  const capsuleReach=this._capsuleReach??(this._capsuleReach=new Float64Array(32));
+  const capsuleReachSq=this._capsuleReachSq??(this._capsuleReachSq=new Float64Array(32));
+  const capCount=this.bodyCapsules.length;
+  for(let part=0;part<capCount;part++){const r=this.bodyCapsules[part].radius+margin;capsuleReach[part]=r;capsuleReachSq[part]=r*r;}
+  const search=(pitches,yaws,elbows)=>{
+   const pLen=pitches.length;
+   for(let pi=0;pi<pLen;pi++){pitchCos[pi]=Math.cos(pitches[pi]);pitchSin[pi]=Math.sin(pitches[pi]);}
+   for(const extension of elbows){
+    const extC=extension?Math.cos(extension):1,extS=extension?Math.sin(extension):0;
+    for(let row=0;row<lines.length;row++)for(let end=0;end<2;end++){
+     if(extension)rotateCS(lines[row][end],this.elbowPivot,this.elbowAxis,extC,extS,this.fitExtended[row][end]);
+     else{const src=lines[row][end],dst=this.fitExtended[row][end];dst[0]=src[0];dst[1]=src[1];dst[2]=src[2];}
+    }
+    const extSq=extension*extension;
+    for(const yaw of yaws){
+     const yawC=Math.cos(yaw),yawS=Math.sin(yaw);
+     for(let row=0;row<lines.length;row++)for(let end=0;end<2;end++)rotateCS(this.fitExtended[row][end],this.pivot,this.up,yawC,yawS,this.fitYawed[row][end]);
+     const yawExtSq=yaw*yaw+extSq;
+     for(let pi=0;pi<pLen;pi++){
+      const angle=pitches[pi],pC=pitchCos[pi],pS=pitchSin[pi];
+      let error=Infinity,neckError=Infinity;
+      for(let row=0;row<lines.length;row++){
+       const span=this.fitYawed[row];rotateCS(span[0],this.pivot,this.axis,pC,pS,this.rotated[0]);rotateCS(span[1],this.pivot,this.axis,pC,pS,this.rotated[1]);
+       for(let part=0;part<capCount;part++){
+        const capsule=this.bodyCapsules[part],d2=segmentDistanceSquared(this.rotated[0],this.rotated[1],capsule.points[0],capsule.points[1]);
+        const gap=d2<=capsuleReachSq[part]?0:Math.sqrt(d2)-capsuleReach[part];
+        if(gap<error)error=gap;
+        if(this.neckFlags[part]&&gap<neckError)neckError=gap;
+       }
+       if(neckError===0)break;
+      }
+      // Real contact takes priority. Among reachable poses prefer the neck; if it
+      // is physically out of reach retain a genuine torso hit, never stretch.
+      const score=(error>.003?1+error*error*40:0)+Math.min(.5,neckError*neckError)*.25+(angle*angle+yawExtSq)*.00025;
+      if(score<bestScore){bestScore=score;best=angle;bestYaw=yaw;bestExtension=extension;bestError=error;bestNeckError=neckError;if(score===0)return;}
+     }
+    }
    }
-   for(const yaw of yaws){
-    for(let row=0;row<lines.length;row++)for(let end=0;end<2;end++)rotate(this.fitExtended[row][end],this.pivot,this.up,yaw,this.fitYawed[row][end]);
-    for(const angle of pitches){
-   let error=Infinity,neckError=Infinity;
-   for(let row=0;row<lines.length;row++){
-    const span=this.fitYawed[row];rotate(span[0],this.pivot,this.axis,angle,this.rotated[0]);rotate(span[1],this.pivot,this.axis,angle,this.rotated[1]);
-    for(let part=0;part<this.bodyCapsules.length;part++){const capsule=this.bodyCapsules[part],gap=Math.max(0,Math.sqrt(segmentDistanceSquared(this.rotated[0],this.rotated[1],capsule.points[0],capsule.points[1]))-capsule.radius-margin);error=Math.min(error,gap);if(this.neckFlags[part])neckError=Math.min(neckError,gap);}
-    if(neckError===0)break;
-   }
-   // Real contact takes priority. Among reachable poses prefer the neck; if it
-   // is physically out of reach retain a genuine torso hit, never stretch.
-   const score=(error>.003?1+error*error*40:0)+Math.min(.5,neckError*neckError)*.25+(angle*angle+yaw*yaw+extension*extension)*.00025;
-   if(score<bestScore){bestScore=score;best=angle;bestYaw=yaw;bestExtension=extension;bestError=error;bestNeckError=neckError;}
-  }}}};
+  };
   if(this.fitReady){
    // Follow the prior fit with at most 3x3x3 nearby candidates. The complete
    // bounded grid is a warm-up/recovery operation, not per-frame work.

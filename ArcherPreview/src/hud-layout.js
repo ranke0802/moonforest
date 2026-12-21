@@ -49,6 +49,7 @@ export const HUD_GROUPS=Object.freeze([
   ['streamLoading','#stream-loading','추가 로딩 표시',false,.6,2],
   // 0.3 only (moonforest-0.3.html): absent elsewhere, so nothing is placed there.
   ['jump','#jump-button','점프',false,.85,1.25],
+  ['wrestle','#v03-ls-wrestle','레슬링',false,.85,1.25],
 ].map(([id,selector,label,locked,min])=>Object.freeze({id,selector,label,locked,min,max:5})));
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 // 0.3 enlarges HUD panels with CSS zoom on large PC windows (v03/ui-scale.js).
@@ -56,10 +57,10 @@ const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 // its own translate lengths, so written offsets are divided by its zoom, and
 // the responsive scale is taken on the window as the zoomed panels see it.
 const cssZoom=node=>{const zoom=node?.currentCSSZoom;return zoom>0&&Number.isFinite(zoom)?zoom:1;};
-const combatControls=new Set(['shield','potion','dodge','attack','jump']);
+const combatControls=new Set(['shield','potion','dodge','attack','jump','wrestle']);
 // Nested elements inherit their parent's responsive scale. The saved scale is
 // still an independent multiplier so an edited HUD follows later resizes.
-const responsiveGroups=new Set(['health','gold','quest','tools','map','diagnostics','shield','potion','dodge','attack','boss','brand','jump']);
+const responsiveGroups=new Set(['health','gold','quest','tools','map','diagnostics','shield','potion','dodge','attack','boss','brand','jump','wrestle']);
 export function responsiveHudScale(viewport){
   if(!viewport?.width||!viewport?.height)return 1;
   return clamp(Math.min(viewport.width/1280,viewport.height/720),.8,1.2);
@@ -74,7 +75,7 @@ export function parseHudLayout(raw){
   if(value?.version!==1||!value.items||Array.isArray(value.items)||Object.keys(value.items).length>256||Object.keys(value.items).some(id=>!HUD_GROUPS.some(g=>g.id===id)&&(!componentParts(id)||!HUD_GROUPS.some(g=>g.id===componentParts(id).group))))throw Error('올바른 HUD 배치 파일이 아닙니다.');
   const result={};
   for(const [index,g] of HUD_GROUPS.entries()){
-    const v=value.items[g.id]??(index>=10?{x:0,y:0,scale:1}:null);
+    const v=value.items[g.id]??(g.id==='wrestle'&&result.shield?{...result.shield}:index>=10?{x:0,y:0,scale:1}:null);
     if(!v||Object.keys(v).length!==3||!['x','y','scale'].every(k=>typeof v[k]==='number'&&Number.isFinite(v[k]))||Math.abs(v.x)>1||Math.abs(v.y)>1||v.scale<g.min||v.scale>g.max)throw Error('HUD 위치 또는 크기 범위를 확인해 주세요.');
     result[g.id]={x:g.locked?0:v.x,y:g.locked?0:v.y,scale:v.scale};
   }
@@ -134,12 +135,51 @@ export function setupHudLayout({root,storage,getReady=()=>true,resetInput=()=>{}
   const cleanups=[];
   const group=()=>groups.find(g=>g.id===selected);
   const displayNode=g=>editing&&g.id===selected&&previewNode?previewNode:g.node;
+  const componentInput=componentChoice.querySelector('input');
+  const clearReveal=()=>{for(const g of groups)g.node.removeAttribute('data-hud-edit-reveal');};
   function updatePreview(){
-    preview.replaceChildren();previewNode=null;dialog.removeAttribute('data-preview');
+    preview.replaceChildren();previewNode=null;dialog.removeAttribute('data-preview');clearReveal();
     const g=group();if(!editing||!g)return;
-    const rect=g.node.getBoundingClientRect();if(rect.width&&rect.height&&!componentChoice.querySelector('input').checked)return;
+    const isCombat=combatControls.has(g.id);
+    if(isCombat&&componentInput.checked)componentInput.checked=false;
+    componentInput.disabled=isCombat;
+    const isDialog=g.node.tagName==='DIALOG';
+    // Reveal hidden wrestle button in-place when shield is unequipped/hidden (or wrestle is selected),
+    // and reveal any selected hidden combat button in-place inside its real container so it keeps its
+    // exact authored CSS position & size instead of warping to top-left (0,0) in #hud-layout-preview.
+    const wrestleGroup=groups.find(row=>row.id==='wrestle');
+    const shieldGroup=groups.find(row=>row.id==='shield');
+    if(wrestleGroup&&wrestleGroup.node.hidden){
+      const shieldHidden=!shieldGroup||shieldGroup.node.hidden||shieldGroup.node.getBoundingClientRect().width===0;
+      if(g.id==='wrestle'||shieldHidden)wrestleGroup.node.setAttribute('data-hud-edit-reveal','');
+    }
+    if(isCombat){
+      const rect=g.node.getBoundingClientRect();
+      if(!rect.width||!rect.height)g.node.setAttribute('data-hud-edit-reveal','');
+      return;
+    }
+    const rect=g.node.getBoundingClientRect();
+    if(!isDialog&&!rect.width&&!rect.height){g.node.setAttribute('data-hud-edit-reveal','');return;}
+    if(!isDialog&&!componentInput.checked)return;
+    if(isDialog&&rect.width&&rect.height&&!componentInput.checked)return;
+    // Only clone <dialog> popups (or explicit non-combat containers when editing inner components).
+    // For visible non-dialog containers, anchor the clone at its exact un-transformed screen rect so
+    // it never jumps to top-left (0,0) and never breaks resolveHudBox clamping.
+    if(!isDialog){
+      restore(g);
+      const baseRect=g.node.getBoundingClientRect();
+      if(!baseRect.width||!baseRect.height)return;
+      const clone=g.node.cloneNode(true);clone.removeAttribute('hidden');clone.setAttribute('inert','');
+      clone.style.pointerEvents='none';clone.style.visibility='visible';clone.style.position='fixed';
+      clone.style.left=`${baseRect.left}px`;clone.style.top=`${baseRect.top}px`;
+      clone.style.width=`${baseRect.width}px`;clone.style.height=`${baseRect.height}px`;
+      clone.style.right='auto';clone.style.bottom='auto';clone.style.margin='0';
+      clone.style.translate='';clone.style.scale='';
+      preview.append(clone);previewNode=clone;dialog.setAttribute('data-preview','');
+      return;
+    }
     const clone=g.node.cloneNode(true);clone.removeAttribute('hidden');clone.setAttribute('inert','');
-    if(clone.tagName==='DIALOG')clone.setAttribute('open','');
+    clone.setAttribute('open','');
     clone.style.pointerEvents='none';clone.style.visibility='visible';clone.style.display='block';clone.style.translate='';clone.style.scale='';
     preview.append(clone);previewNode=clone;dialog.setAttribute('data-preview','');
   }
@@ -206,7 +246,10 @@ export function setupHudLayout({root,storage,getReady=()=>true,resetInput=()=>{}
   function finish(save){
     if(!editing)return;
     clearDrag();if(save)persist();editSession++;fileRequest++;
-    editing=false;draft=null;selectedComponent=null;preview.replaceChildren();previewNode=null;dialog.removeAttribute('data-preview');root.removeAttribute('data-hud-editing');dialog.close();resetInput();draw();onPauseChange();
+    editing=false;draft=null;selectedComponent=null;componentInput.checked=false;componentInput.disabled=false;
+    clearReveal();preview.replaceChildren();previewNode=null;dialog.removeAttribute('data-preview');root.removeAttribute('data-hud-editing');
+    for(const g of groups)g.node.removeAttribute('data-hud-selected');
+    dialog.close();resetInput();draw();onPauseChange();
     (root.querySelector('#motion-speed-toggle')??root.querySelector('#viewport'))?.focus({preventScroll:true});
     onClose(save&&storageError?'배치를 적용했습니다. 저장 공간을 사용할 수 없어 이번 접속에서만 유지됩니다.':save?'HUD 배치를 저장했습니다.':'HUD 편집을 취소했습니다.');
   }
@@ -216,7 +259,10 @@ export function setupHudLayout({root,storage,getReady=()=>true,resetInput=()=>{}
   function open(){
     if(groupsChanged())rebind();
     if(editing||disposed||!getReady())return false;
-    resetInput();editing=true;editSession++;fileRequest++;draft=JSON.parse(JSON.stringify(committed));root.setAttribute('data-hud-editing','');
+    if(scheduled!==null){win.cancelAnimationFrame(scheduled);scheduled=null;}
+    resetInput();clearDrag();editing=true;editSession++;fileRequest++;
+    selectedComponent=null;componentInput.checked=false;
+    draft=JSON.parse(JSON.stringify(committed));root.setAttribute('data-hud-editing','');
     root.querySelector('#motion-speed-dialog')?.close();dialog.showModal();status.textContent=storageError?'저장 배치를 읽지 못했거나 저장 공간을 사용할 수 없습니다.':'';updatePreview();draw();onPauseChange();dialog.querySelector('[data-hud-command="save"]').focus();return true;
   }
   listen(select,'change',()=>{selected=select.value;selectedComponent=null;status.textContent='';updatePreview();draw();});
@@ -227,7 +273,7 @@ export function setupHudLayout({root,storage,getReady=()=>true,resetInput=()=>{}
     const command=event.target.closest('[data-hud-command]')?.dataset.hudCommand;if(!command||!editing)return;
     try{
       if(command==='cancel'||command==='save'){finish(command==='save');return;}
-      if(command==='reset')draft[selected]=defaultHudLayout()[selected];
+      if(command==='reset')draft[selected]=orientedDefault()[selected];
       if(command==='reset-all'){draft=orientedDefault();status.textContent='기본 배치로 초기화했습니다. 저장하면 적용됩니다.';}
       if(command==='export'){showJson(jsonText());status.textContent='현재 배치 JSON입니다. 파일로 받으려면 저장 · JSON 내보내기를 누르세요.';}
       if(command==='download'){downloadJson();return;}
@@ -261,7 +307,14 @@ export function setupHudLayout({root,storage,getReady=()=>true,resetInput=()=>{}
     if(!hit)return;event.preventDefault();if(selected!==hit.id){selected=hit.id;selectedComponent=null;updatePreview();}
     let target=displayNode(hit);selectedComponent=null;if(previewNode&&target===previewNode&&componentChoice.querySelector('input').checked){const nodes=[...previewNode.querySelectorAll('*')].filter(node=>!['svg','path','option','script','style'].includes(node.tagName.toLowerCase()));const child=nodes.reverse().find(contains);if(child){const id=componentId(hit,previewNode,child);if(id){selectedComponent=id;draft[id]??={x:0,y:0,scale:1};target=child;}}}
     draw();const rect=target.getBoundingClientRect(),nearX=Math.min(Math.abs(point.x-rect.left),Math.abs(point.x-rect.right))<=12,nearY=Math.min(Math.abs(point.y-rect.top),Math.abs(point.y-rect.bottom))<=12;
-    pointers.set(event.pointerId,point);const cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;drag={mode:event.pointerType!=='touch'&&(nearX||nearY)?'resize':'move',id:event.pointerId,x:point.x,y:point.y,cx,cy,distance:Math.max(1,Math.hypot(point.x-cx,point.y-cy)),start:{...draft[selectedComponent??hit.id]}};dialog.setPointerCapture?.(event.pointerId);
+    pointers.set(event.pointerId,point);const cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;
+    const rawStart={...draft[selectedComponent??hit.id]};
+    if(!selectedComponent&&!hit.locked&&boxes[hit.id]?.width&&boxes[hit.id]?.height){
+      const zoom=cssZoom(hit.node);
+      const eff=resolveHudBox(hit,rawStart,boxes[hit.id],view,responsiveGroups.has(hit.id)?responsiveHudScale({width:view.width/zoom,height:view.height/zoom}):1);
+      rawStart.x=eff.x;rawStart.y=eff.y;
+    }
+    drag={mode:event.pointerType!=='touch'&&(nearX||nearY)?'resize':'move',id:event.pointerId,x:point.x,y:point.y,cx,cy,distance:Math.max(1,Math.hypot(point.x-cx,point.y-cy)),start:rawStart};dialog.setPointerCapture?.(event.pointerId);
   });
   listen(dialog,'pointermove',event=>{
     if(!drag||!pointers.has(event.pointerId)){
@@ -289,5 +342,6 @@ export function setupHudLayout({root,storage,getReady=()=>true,resetInput=()=>{}
     groups=next;if(!groups.some(g=>g.id===selected))selected=groups[0]?.id;
     select.replaceChildren(...groups.map(g=>{const option=doc.createElement('option');option.value=g.id;option.textContent=g.label;return option;}));select.value=selected;schedule();
   }
-  return {open,rebind,isOpen:()=>editing,close:()=>finish(false),refresh:schedule,inspect:()=>({version:1,items:JSON.parse(JSON.stringify(committed)),editing,storageAvailable:!storageError}),dispose(){if(disposed)return;finish(false);releaseDownload();disposed=true;if(scheduled!==null)win.cancelAnimationFrame(scheduled);observer?.disconnect();mutations?.disconnect();for(const stop of cleanups)stop();restoreComponents();for(const g of groups){restore(g);g.node.removeAttribute('data-hud-selected');}dialog.remove();entry.remove();}};
+  function dispose(){if(disposed)return;finish(false);releaseDownload();disposed=true;if(scheduled!==null)win.cancelAnimationFrame(scheduled);observer?.disconnect();mutations?.disconnect();for(const stop of cleanups)stop();clearReveal();restoreComponents();for(const g of groups){restore(g);g.node.removeAttribute('data-hud-selected');}dialog.remove();entry.remove();}
+  return {open,rebind,isOpen:()=>editing,close:()=>finish(false),refresh:schedule,inspect:()=>({version:1,items:JSON.parse(JSON.stringify(committed)),editing,storageAvailable:!storageError}),dispose};
 }

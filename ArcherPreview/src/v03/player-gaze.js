@@ -53,6 +53,7 @@ export function createPlayerGaze({actor,nodes=null,forwardYaw=()=>0}={}){
  const neck=findNode(list,'mixamorig:Neck');
  const head=findNode(list,'mixamorig:Head');
  const joints=[spine,neck,head].filter(Boolean);
+ const jointChildren=new Map(joints.map(node=>[node,node.getDescendants(false)]));
  const saved=joints.map(()=>new Quaternion());
  let applied=false;
 
@@ -82,7 +83,8 @@ export function createPlayerGaze({actor,nodes=null,forwardYaw=()=>0}={}){
   q.normalize();
   node.markAsDirty();
   node.computeWorldMatrix(true);
-  for(const child of node.getDescendants(false))child.computeWorldMatrix?.(true);
+  const children=jointChildren.get(node);
+  if(children)for(let i=0;i<children.length;i++)children[i].computeWorldMatrix?.(true);
  }
 
  function restore(){

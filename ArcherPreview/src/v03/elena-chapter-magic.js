@@ -1,23 +1,159 @@
-import {Vector3} from '@babylonjs/core';
-import {GroundSpellTelegraph,spellContains} from '../elena-ground-magic.js';
+import {Color3,Vector3,Vector4} from '@babylonjs/core';
+import {ELENA_GROUND_FLASH_TIME,GroundSpellTelegraph,spellContains} from '../elena-ground-magic.js';
 import {prepareBossShaders} from '../boss-shader-warmup.js';
+import {CAVE_FOG_GLSL} from '../cave-fog-cover.js';
 import {playerDimensions} from '../player-dimensions.js';
 import {hitScale} from '../hit-scale.js';
 import {shieldIntercepts} from '../player-strikes.js';
+import {hitMarkMaterial} from './hit-marks.js';
+import {acquireVfxAtlas,releaseVfxAtlas} from './vfx-atlas.js';
 import {createMagicView} from './elena-magic-view.js';
 import {playElenaSfx} from './elena-sfx.js';
 
 const SINK=.64;
 // spellContains destructures its options: the player probe is rewritten per test, the ray probe never changes.
 const PLAYER_REACH={radius:0},ON_AXIS=Object.freeze({radius:0});
+const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+
+// Unified 0.3 Style A Crimson-Red Cast-Time Telegraph Shader (matches attack-telegraph-fx.js wolf/bear concept):
+// crisp crimson perimeter + subtle organic brush fill + real-time advancing cast-time wave + warm ivory-gold lock-on.
+const ELENA_TELEGRAPH_VERTEX=`
+ precision highp float;
+ attribute vec3 position;
+ uniform mat4 viewProjection;
+ varying vec3 vWorld;
+ void main(){
+  vWorld = position;
+  gl_Position = viewProjection * vec4(position, 1.0);
+ }`;
+
+const ELENA_TELEGRAPH_FRAGMENT=`
+ precision highp float;
+ uniform sampler2D uAtlas;
+ uniform vec4 uState;  // x: prog [0..1], y: impactFlash [0..1], z: domainBoost [0..1], w: isRim [0|1]
+ uniform vec4 uShape;  // x: kind (0 circle, 1 rect, 2 ring, 3 cluster), y: originX, z: originZ, w: span
+ uniform vec4 uExtra;  // rect:(dirX,dirZ,halfW,0) | ring:(innerR,0,0,0) | cluster:(c1x,c1z,c2x,c2z)
+ varying vec3 vWorld;
+ ${CAVE_FOG_GLSL}
+
+ void main(){
+  if(caveFogHidesInk(vWorld)) discard;
+  float prog = clamp(uState.x, 0.0, 1.0);
+  float impactFlash = clamp(uState.y, 0.0, 1.0);
+  float domainBoost = uState.z;
+  float isRim = uState.w;
+
+  // 0Hz monotonic warm ivory-gold snap-lock at 84%..100% + impact flash (same timing as wolf/bear telegraph)
+  float lock = smoothstep(0.84, 0.94, prog);
+  float hot = max(lock, impactFlash);
+
+  vec3 midC = vec3(0.84, 0.22, 0.16);
+  vec3 rimC = vec3(0.58, 0.11, 0.09);
+  vec3 lockC = vec3(1.0, 0.92, 0.72);
+
+  if(isRim > 0.5){
+   vec3 edgeCol = mix(rimC, lockC, hot * 0.68);
+   float rimA = clamp((mix(0.62, 0.88, prog) + hot * 0.12) * (1.0 + domainBoost * 0.14), 0.0, 0.94);
+   gl_FragColor = vec4(edgeCol * rimA, rimA);
+   return;
+  }
+
+  float kind = uShape.x;
+  vec2 origin = uShape.yz;
+  float span = max(0.05, uShape.w);
+  float fillCoord = 0.0;
+  float edgeDist = 1.0;
+
+  if(kind < 0.5){
+   // CIRCLE (Poison / Infernal Hands / Summon): expands radially outward from center to crimson outer border
+   float d = length(vWorld.xz - origin);
+   fillCoord = clamp(d / span, 0.0, 1.0);
+   edgeDist = max(0.0, 1.0 - fillCoord);
+  } else if(kind < 1.5){
+   // CORRIDOR RECT (Death Ray / Mourning Charge): sweeps forward along corridor from Elena toward far end
+   vec2 rel = vWorld.xz - origin;
+   vec2 dir = uExtra.xy;
+   float halfW = max(0.15, uExtra.z);
+   float along = dot(rel, dir);
+   float across = abs(rel.x * dir.y - rel.y * dir.x);
+   fillCoord = clamp(along / span, 0.0, 1.0);
+   float dSide = clamp((halfW - across) / halfW, 0.0, 1.0);
+   float dEnd = min(fillCoord, 1.0 - fillCoord) * 2.0;
+   edgeDist = min(dSide, dEnd);
+  } else if(kind < 2.5){
+   // RING (Ring of Loss): expands outward from inner safe rim to outer crimson border
+   float innerR = uExtra.x;
+   float d = length(vWorld.xz - origin);
+   fillCoord = clamp((d - innerR) / max(0.05, span - innerR), 0.0, 1.0);
+   edgeDist = min(fillCoord, 1.0 - fillCoord) * 2.0;
+  } else {
+   // CLUSTER / FALLBACK (up to 3 radial zones)
+   float d = length(vWorld.xz - origin);
+   d = min(d, length(vWorld.xz - uExtra.xy));
+   d = min(d, length(vWorld.xz - uExtra.zw));
+   fillCoord = clamp(d / span, 0.0, 1.0);
+   edgeDist = max(0.0, 1.0 - fillCoord);
+  }
+
+  vec4 tex = texture2D(uAtlas, vWorld.xz * 0.22 - vec2(0.0, fillCoord * 0.14));
+  float fillEdge = max(0.02, prog);
+  float filled = 1.0 - smoothstep(fillEdge - 0.045, fillEdge + 0.018, fillCoord + (tex.r - 0.5) * 0.032);
+  float wave = exp(-pow((fillCoord - fillEdge) / 0.036, 2.0)) * smoothstep(0.04, 0.14, prog);
+  float softInner = (1.0 - smoothstep(0.0, 0.10, edgeDist + (tex.g - 0.5) * 0.02)) * 0.16;
+
+  float baseA = mix(0.11, 0.15, domainBoost);
+  float fillA = filled * (0.21 + 0.07 * prog) * (0.76 + 0.24 * tex.a) * (1.0 + domainBoost * 0.12);
+  float waveA = wave * (0.34 + domainBoost * 0.08);
+
+  vec3 fillCol = mix(midC, vec3(0.92, 0.44, 0.20), prog * 0.35);
+  vec3 edgeCol = mix(rimC, lockC, hot * 0.65);
+  vec3 waveCol = mix(vec3(0.96, 0.68, 0.34), lockC, 0.45 + 0.55 * hot);
+
+  vec3 premul = fillCol * (baseA + fillA)
+              + edgeCol * softInner
+              + waveCol * waveA
+              + lockC * impactFlash * 0.36;
+  float outA = clamp(baseA + fillA + softInner * 0.85 + waveA * 0.65 + impactFlash * 0.28, 0.0, 0.72);
+  gl_FragColor = vec4(premul, outA);
+ }`;
+
+function makeCrimsonTelegraphMaterial(scene,name,atlas,emissive){
+  const mat=hitMarkMaterial(scene,name,ELENA_TELEGRAPH_VERTEX,ELENA_TELEGRAPH_FRAGMENT,['position'],['uState','uShape','uExtra'],['uAtlas']);
+  mat.setTexture('uAtlas',atlas);
+  mat.emissiveColor=emissive;
+  return mat;
+}
+
 export class ChapterElenaMagic extends GroundSpellTelegraph {
   constructor(world,witch){
     super(world);
+    const oldFill=this.material,oldRim=this.rimMaterial;
+    this._atlas=acquireVfxAtlas(world.scene);
+    this.material=makeCrimsonTelegraphMaterial(world.scene,'elena-crimson-telegraph-fill',this._atlas,new Color3(.84,.22,.16));
+    this.rimMaterial=makeCrimsonTelegraphMaterial(world.scene,'elena-crimson-telegraph-rim',this._atlas,new Color3(.58,.11,.09));
+    this.mesh.material=this.material;
+    this.rim.material=this.rimMaterial;
+    oldFill.dispose();oldRim.dispose();
+    this._fillState=new Vector4(0,0,0,0);
+    this._rimState=new Vector4(0,0,0,1);
+    this._shapeVec=new Vector4(0,0,0,1);
+    this._extraVec=new Vector4(0,1,1,0);
+    this._syncUniforms(0,0,0);
     this.view=createMagicView(world.scene,witch);
     this.handles=[];this.visit=0;
     this.source=new Vector3();this.guard=new Vector3();this.probe=new Vector3();
     this.gripAt=new Vector3();this.below=0;
     this.handsActive=false;this.handsAge=0;this._castVfxSerial=-1;
+  }
+  _syncUniforms(prog,flash,domainBoost){
+    this._fillState.set(prog,flash,domainBoost,0);
+    this._rimState.set(prog,flash,domainBoost,1);
+    this.material.setVector4('uState',this._fillState);
+    this.material.setVector4('uShape',this._shapeVec);
+    this.material.setVector4('uExtra',this._extraVec);
+    this.rimMaterial.setVector4('uState',this._rimState);
+    this.rimMaterial.setVector4('uShape',this._shapeVec);
+    this.rimMaterial.setVector4('uExtra',this._extraVec);
   }
   async prepare(job){
     await super.prepare(job);
@@ -28,14 +164,44 @@ export class ChapterElenaMagic extends GroundSpellTelegraph {
   aim(serial,pattern,origin,target,options){
     const fresh=this.serial!==serial;
     const plan=super.aim(serial,pattern,origin,target,options);
-    if(fresh){
+    if(fresh&&plan?.shapes?.length){
       this.rayLength=null;
-      const poison=options.magic==='poison',hands=options.magic==='hands';
-      const onMirror=this.world?.elenaDomainActive===true;
-      this.material.emissiveColor.set(poison?.26:hands?.62:onMirror?.74:.61,poison?.65:onMirror?.12:.04,poison?.08:hands?.28:onMirror?.96:.82);
-      this.rimMaterial.emissiveColor.set(poison?.65:1,poison?.98:onMirror?.44:.24,poison?.2:hands?.58:1);
+      // Unified crimson-red cast-time telegraph for ALL 1P Fallen Saint & 2P Mourning Witch patterns.
+      this.material.emissiveColor.set(.84,.22,.16);
+      this.rimMaterial.emissiveColor.set(.58,.11,.09);
+      const s=plan.shapes[0];
+      if(plan.shapes.length>1&&s.kind==='circle'){
+        const s1=plan.shapes[1]??s,s2=plan.shapes[2]??s1;
+        this._shapeVec.set(3,s.center.x,s.center.z,Math.max(.05,s.radius));
+        this._extraVec.set(s1.center.x,s1.center.z,s2.center.x,s2.center.z);
+      }else if(s.kind==='rect'){
+        const ox=s.center.x-s.direction.x*s.halfLength,oz=s.center.z-s.direction.z*s.halfLength;
+        this._shapeVec.set(1,ox,oz,Math.max(.1,s.halfLength*2));
+        this._extraVec.set(s.direction.x,s.direction.z,Math.max(.15,s.halfWidth),0);
+      }else if(s.kind==='ring'){
+        this._shapeVec.set(2,s.center.x,s.center.z,Math.max(.1,s.outerRadius));
+        this._extraVec.set(Math.max(0,s.innerRadius),0,0,0);
+      }else if(s.kind==='circle'){
+        this._shapeVec.set(0,s.center.x,s.center.z,Math.max(.05,s.radius));
+        this._extraVec.set(0,0,0,0);
+      }else{
+        this._shapeVec.set(0,s.center.x,s.center.z,Math.max(.1,s.outerRadius??s.halfLength??2.5));
+        this._extraVec.set(0,0,0,0);
+      }
+      this._syncUniforms(0,0,this.world?.elenaDomainActive===true?1:0);
     }
     return plan;
+  }
+  show(elapsed,impactTime,{flash=false}={}){
+    if(this.disposed)return;
+    const visible=!!this.plan&&this.plan.ground.fill.indices.length>0&&Number.isFinite(elapsed)&&Number.isFinite(impactTime)&&elapsed>=0&&(flash||elapsed<=impactTime+ELENA_GROUND_FLASH_TIME);
+    this.mesh.setEnabled(visible);this.rim.setEnabled(visible);
+    if(!visible)return;
+    const prog=clamp(elapsed/Math.max(.001,impactTime),0,1);
+    const active=flash||elapsed>=impactTime;
+    const impactFlash=active?1:0;
+    const domainBoost=this.world?.elenaDomainActive===true?1:0;
+    this._syncUniforms(prog,impactFlash,domainBoost);
   }
   area(mesh,shape,ground){
     mesh.position.set(shape.center.x,ground,shape.center.z);
@@ -210,5 +376,5 @@ export class ChapterElenaMagic extends GroundSpellTelegraph {
     for(const handle of this.handles)handle.dispose();
     this.handles.length=0;
   }
-  dispose(){if(this.disposed)return;this.endFight();this.view.dispose();super.dispose();}
+  dispose(){if(this.disposed)return;this.endFight();this.view.dispose();if(this._atlas){releaseVfxAtlas(this.world.scene);this._atlas=null;}super.dispose();}
 }

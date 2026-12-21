@@ -1068,6 +1068,15 @@ export function createRoyalCapeMesh({
   (-0.0024*SPINE2_BIND_Z[2])/SPINE2_BIND_SCALE
  );
 
+ const bbMin=new Vector3(),bbMax=new Vector3();
+ const uniqueCapNodes=[];
+ {
+  const seen=new Set();
+  for(let n=0;n<bodyCaps.length;n++){
+   if(!seen.has(bodyCaps[n].a)){seen.add(bodyCaps[n].a);uniqueCapNodes.push(bodyCaps[n].a);}
+   if(!seen.has(bodyCaps[n].b)){seen.add(bodyCaps[n].b);uniqueCapNodes.push(bodyCaps[n].b);}
+  }
+ }
  function syncGeometry(m){
   const halfT=0.0024;
   let r0ox=0,r0oy=0,r0oz=-halfT,r0nx=0,r0ny=0,r0nz=-1;
@@ -1078,6 +1087,7 @@ export function createRoyalCapeMesh({
    const rLen=Math.hypot(r0ox,r0oy,r0oz)||1;
    r0nx=r0ox/rLen;r0ny=r0oy/rLen;r0nz=r0oz/rLen;
   }
+  let minX=Infinity,minY=Infinity,minZ=Infinity,maxX=-Infinity,maxY=-Infinity,maxZ=-Infinity;
   for(let r=0;r<R;r++){
    const rf=r/(R-1);
    // Soft cowl-lip shadow at Row 0..1 + radial gathering pleat AO strongest at upper shoulders -> softens toward hem!
@@ -1089,6 +1099,9 @@ export function createRoyalCapeMesh({
    for(let c=0;c<C;c++){
     const i=r*C+c,o=i*3;
     const x=sim.pos[o],y=sim.pos[o+1],z=sim.pos[o+2];
+    if(x<minX)minX=x;if(x>maxX)maxX=x;
+    if(y<minY)minY=y;if(y>maxY)maxY=y;
+    if(z<minZ)minZ=z;if(z>maxZ)maxZ=z;
     const isRow0=r===0;
     const ox=isRow0?r0ox:sim.normals[o]*halfT;
     const oy=isRow0?r0oy:sim.normals[o+1]*halfT;
@@ -1115,7 +1128,11 @@ export function createRoyalCapeMesh({
   cloakMesh.updateVerticesData('position',meshPos,false,false);
   cloakMesh.updateVerticesData('normal',meshNorm,false,false);
   cloakMesh.updateVerticesData('color',meshCol,false,false);
-  cloakMesh.refreshBoundingInfo(true);
+  if(Number.isFinite(minX)){
+   const pad=halfT+0.02;
+   bbMin.set(minX-pad,minY-pad,minZ-pad);bbMax.set(maxX+pad,maxY+pad,maxZ+pad);
+   cloakMesh.getBoundingInfo().reConstruct(bbMin,bbMax,cloakMesh.getWorldMatrix());
+  }
  }
 
  function reset(){
@@ -1137,11 +1154,12 @@ export function createRoyalCapeMesh({
   readRow0Pins(m);
   const {fx,fz}=fillBodyGuard(m,relScale);
 
+  for(let u=0;u<uniqueCapNodes.length;u++)uniqueCapNodes[u].computeWorldMatrix(true);
   let nCap=0;
   for(let n=0;n<bodyCaps.length;n++){
    const item=bodyCaps[n];
-   const mA=item.a.computeWorldMatrix(true).m;
-   const mB=item.b.computeWorldMatrix(true).m;
+   const mA=item.a.getWorldMatrix().m;
+   const mB=item.b.getWorldMatrix().m;
    const o=nCap*CAPSULE_STRIDE;
    capsules[o]=mA[12];capsules[o+1]=mA[13];capsules[o+2]=mA[14];
    capsules[o+3]=mB[12];capsules[o+4]=mB[13];capsules[o+5]=mB[14];
