@@ -287,7 +287,10 @@ export class VillageOutlines {
     }
   }
   update(now){
-    if(this.suspended)return;
+    if(this.suspended||this.world.elenaDomainActive){
+      if(this.world.elenaDomainActive&&this.selected.size){this.clearMonochrome();this.stats.outlineTriangles=0;}
+      return;
+    }
     const skipMono=this.isMonochromeSkipped();
     if(skipMono&&!this.tintedMaterial&&this.rubbleMeshes.size===0){
       if(this.selected.size){this.clearMonochrome();this.stats.outlineTriangles=0;}

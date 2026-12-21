@@ -496,13 +496,19 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
 
   // Strict 2P Mirror of Sorrow allowlist: keep ONLY player, Mourning Elena, domain meshes, and combat FX.
   const DOMAIN_ALLOWED_ROOT_RE = /^(?:v03-domain-|v03-sword-marks|v03-contact-flash|v03-attack-telegraph|v03-sword-wave|v03-starfall|v03-light-chain|v03-elena-|elena-|player-|warrior-|v03-royal-cape-|actor-contact-shadow-batch)/;
+  const allowedScratch = new Set();
   const topRoot = (node) => {
     let cur = node;
     while (cur && cur.parent) cur = cur.parent;
     return cur;
   };
   const hideNode = (node) => {
-    if (!node || hiddenSeen.has(node) || node.isDisposed?.() || !node.isEnabled?.()) return;
+    if (!node || node.isDisposed?.()) return;
+    if (hiddenSeen.has(node)) {
+      if (node.isEnabled?.()) node.setEnabled(false);
+      return;
+    }
+    if (!node.isEnabled?.()) return;
     node.setEnabled(false);
     hiddenSeen.add(node);
     hiddenRoots.push(node);
@@ -513,11 +519,11 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
     for (const rec of iter) hideNode(rec?.root ?? rec?.visual);
   };
   function sweepNonDomainRoots() {
-    const allowed = new Set();
+    allowedScratch.clear();
     const allow = (node) => {
       const top = topRoot(node);
-      if (top) allowed.add(top);
-      if (node) allowed.add(node);
+      if (top) allowedScratch.add(top);
+      if (node) allowedScratch.add(node);
     };
     allow(skyDome);
     allow(ground);
@@ -528,7 +534,7 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
       for (let i = 0; i < lastBossRef.asset.meshes.length; i++) allow(lastBossRef.asset.meshes[i]);
     }
     const isAllowed = (node) => {
-      if (!node || allowed.has(node)) return true;
+      if (!node || allowedScratch.has(node)) return true;
       if (node.metadata?.elenaDomainKeep === true) return true;
       const name = node.name ?? '';
       if (DOMAIN_ALLOWED_ROOT_RE.test(name)) return true;
@@ -639,6 +645,7 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
       hiddenRoots.length = 0;
       hiddenSeen.clear();
       lastDomainNodeCount = -1;
+      world.caveFog?.updateRecords?.();
       if (world.villageVisibility) world.villageVisibility.timer = 0;
       if (savedClearColor && scene.clearColor) scene.clearColor.copyFrom(savedClearColor);
       if (savedFogStart !== null) scene.fogStart = savedFogStart;
@@ -927,10 +934,14 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
       renderListTimer = 0.25;
       refreshMirrorRenderList(player, boss);
     }
-    // O(1) guard: if an async chest/prop/scenery chunk mounts mid-domain, hide it immediately.
+    // 0-alloc per-frame isolation guard: prevent any streamed cave prop, rock, chest, workbench,
+    // lantern, or outline from re-enabling itself during 2P Mirror of Sorrow.
     if (caveHidden) {
-      const nodeCount = (scene.transformNodes?.length ?? 0) + (scene.meshes?.length ?? 0);
-      if (nodeCount !== lastDomainNodeCount) sweepNonDomainRoots();
+      for (let i = 0; i < hiddenRoots.length; i++) {
+        const r = hiddenRoots[i];
+        if (r && !r.isDisposed?.() && r.isEnabled?.()) r.setEnabled(false);
+      }
+      sweepNonDomainRoots();
     }
 
     const eng = scene.getEngine?.();

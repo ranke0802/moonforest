@@ -120,7 +120,8 @@ export class CaveFogRuntime {
   }
   updateRecords(records=this.world.villagePrepared?.records??this.world.villageRenderRecords??[]){
     let hidden=0;
-    for(const record of records){record.fogVisible=caveFogAllowsRecord(this.fog,record);record.fogOwner=this;record.fogRevision=this.fog.revision;if(!record.fogVisible)hidden++;record.root.setEnabled(caveFogRootEnabled(record));for(const mesh of record.meshes)this.recordMeshes.add(mesh);}
+    const domainActive=this.world.elenaDomainActive===true;
+    for(const record of records){record.fogVisible=caveFogAllowsRecord(this.fog,record);record.fogOwner=this;record.fogRevision=this.fog.revision;if(!record.fogVisible)hidden++;record.root.setEnabled(!domainActive&&caveFogRootEnabled(record));for(const mesh of record.meshes)this.recordMeshes.add(mesh);}
     this.stats.hiddenRecords=hidden;
   }
   updateBossView(){

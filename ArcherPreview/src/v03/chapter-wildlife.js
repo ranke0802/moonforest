@@ -85,7 +85,7 @@ export function createChapterWildlife({world,battle,getPlayer,makeEnemies,makeBe
       }
     },
     update(dt){
-      if(!current())return;
+      if(!current()||world.elenaDomainActive)return;
       age+=dt;if(age<next)return;next=age+.25;
       const player=getPlayer();if(!player)return;
       const pos=player.position;

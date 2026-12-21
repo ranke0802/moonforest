@@ -492,6 +492,10 @@ test('0.3 Elena 2P domain enforces strict allowlist isolation (hides chests, roc
 
     // Late-arriving async chest/prop spawned mid-domain is caught on the very next update tick
     const lateChest = new TransformNode('quest-prop-late-chest', world.scene);
+    // Simulating VillageGeometryStreaming -> caveFog.updateRecords() trying to re-enable a workbench mid-domain
+    strayDesk.setEnabled(true);
+    world.caveFog?.updateRecords?.([{ root: strayDesk, meshes: [], min: new Vector3(20, 5, -25), max: new Vector3(22, 7, -23) }]);
+    assert.equal(strayDesk.isEnabled(), false, 'caveFog.updateRecords never re-enables streamed cave props during 2P domain');
     dom.update(0.016, { player: playerRoot, boss });
     assert.equal(lateChest.isEnabled(), false, 'late-loaded chest is immediately hidden while domain is active');
 

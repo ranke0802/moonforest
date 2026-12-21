@@ -302,6 +302,7 @@ export function loadStreamedVillage(world,{
         record.facing.freezeWorldMatrix();record.root.freezeWorldMatrix();stats.instances++;stageTime('instance',since,id,level);
       }
       world.caveFog?.updateRecords(instances);
+      if(world.elenaDomainActive)for(const record of instances)if(!record.root.isDisposed?.())record.root.setEnabled(false);
       const activeSources=[...new Set([...asset.baseMeshes,...[...asset.tiers.values()].flatMap(t=>t.meshes),...(asset.detailLods??[])])];
       world.lighting.registerMeshes(activeSources);
       if(!outskirtsGround){
@@ -312,6 +313,7 @@ export function loadStreamedVillage(world,{
       if(level===2&&instances.some(r=>r.essentialStructural)){
         for(const record of instances)if(record.essentialStructural)record.structuralReady=true;
         world.caveFog?.updateRecords(instances);
+      if(world.elenaDomainActive)for(const record of instances)if(!record.root.isDisposed?.())record.root.setEnabled(false);
         world.caveAtmosphere?.activateLaboratoryGeometry?.();
       }
       // Cave rock walls use a narrow eye-to-player cutaway; never fade an

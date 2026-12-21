@@ -94,7 +94,10 @@ export class ChapterElenaMagic extends GroundSpellTelegraph {
     const token=this.visit;
     const valid=()=>this.visit===token&&!this.disposed&&owner.active&&owner.brain.hp>0&&owner.playerAlive;
     owner.brain.summoned=true;
-    Promise.resolve(residents.summonWitchDead(shape.center,shape.radius,valid,h=>this.handles.push(h))).then(()=>{
+    Promise.resolve(residents.summonWitchDead(shape.center,shape.radius,valid,h=>{
+      if(h?.encounter?.actor){h.encounter.actor.metadata={...h.encounter.actor.metadata,elenaDomainKeep:true};}
+      this.handles.push(h);
+    })).then(()=>{
       if(valid()&&!this.handles.length)owner.brain.summoned=false;
     }).catch(error=>{
       if(valid()){owner.brain.summoned=this.handles.length>0;console.warn('[MoonForest] Elena summon',error);}

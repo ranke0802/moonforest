@@ -25,5 +25,5 @@ export function createPortalMist(world,portal){
   const veil=MeshBuilder.CreateGround('portal-mist-ground',{width:4.2,height:4.2},world.scene);veil.position.set(portal.x,y+.07,portal.z);veil.freezeWorldMatrix();
   const meshes=[plume,veil];for(const mesh of meshes){mesh.material=material;mesh.isPickable=false;mesh.receiveShadows=false;mesh.metadata={portalMist:true};}
   let time=0,disposed=false;
-  return {meshes,material,texture,update(dt){if(disposed)return;time+=Math.min(Math.max(dt,0),.1);const visible=Vector3.DistanceSquared(world.camera.globalPosition,plume.position)<55*55;for(const mesh of meshes)mesh.setEnabled(visible);if(visible)material.setFloat('time',time);},dispose(){if(disposed)return;disposed=true;for(const mesh of meshes)mesh.dispose();material.dispose();texture.dispose();}};
+  return {meshes,material,texture,update(dt){if(disposed)return;time+=Math.min(Math.max(dt,0),.1);const visible=!world.elenaDomainActive&&Vector3.DistanceSquared(world.camera.globalPosition,plume.position)<55*55;for(const mesh of meshes)mesh.setEnabled(visible);if(visible)material.setFloat('time',time);},dispose(){if(disposed)return;disposed=true;for(const mesh of meshes)mesh.dispose();material.dispose();texture.dispose();}};
 }
