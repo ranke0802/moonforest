@@ -718,6 +718,8 @@ export function createRoyalCapeMesh({
  const hips=nodes.get('mixamorig:Hips');
  const spine1=nodes.get('mixamorig:Spine1');
  const neck=nodes.get('mixamorig:Neck');
+ const head=nodes.get('mixamorig:Head')??null;
+ const headTop=nodes.get('mixamorig:HeadTop_End')??null;
  const shieldMesh=nodes.get('Bunnyguard_Shield')??null;
  if(!spine2||!scene)return null;
 
@@ -984,8 +986,8 @@ export function createRoyalCapeMesh({
  const lLeg=nodes.get('mixamorig:LeftLeg')??null;
  const rUpLeg=nodes.get('mixamorig:RightUpLeg')??null;
  const rLeg=nodes.get('mixamorig:RightLeg')??null;
- // Extra slots: 3 hip-skirt/tasset capsules + scabbard + shield + horse-rump + spare
- const capsules=new Float32Array((bodyCaps.length+7)*CAPSULE_STRIDE);
+ // Extra slots: 2 head/bob-hair capsules + 3 hip-skirt/tasset capsules + scabbard + shield + horse-rump + spare
+ const capsules=new Float32Array((bodyCaps.length+9)*CAPSULE_STRIDE);
  const bodyGuard=new Float32Array(GUARD_STRIDE);
  const stepOpts={capsules,capsuleCount:0,floorY:null,bodyGuard,virtualVelX:0,virtualVelY:0,virtualVelZ:0,backX:0,backY:0,backZ:-1,scale:1};
 
@@ -1145,6 +1147,48 @@ export function createRoyalCapeMesh({
    capsules[o+3]=mB[12];capsules[o+4]=mB[13];capsules[o+5]=mB[14];
    capsules[o+6]=item.rad*relScale;
    nCap++;
+  }
+  // Full 3D cranium + wide rear bob-hair colliders anchored to mixamorig:Head (strictly above Row 0/1 in idle,
+  // protecting Warrior_Hair_Mesh's 42cm bob flare from every angle during jumps, plunges, and 360-deg flips!).
+  if(head){
+   const hm=head.computeWorldMatrix(true).m;
+   const hx=hm[12],hy=hm[13],hz=hm[14];
+   let ux=0,uy=1,uz=0;
+   if(headTop){
+    const tm=headTop.computeWorldMatrix(true).m;
+    ux=tm[12]-hx;uy=tm[13]-hy;uz=tm[14]-hz;
+   }else if(neck){
+    const nm=neck.computeWorldMatrix(true).m;
+    ux=hx-nm[12];uy=hy-nm[13];uz=hz-nm[14];
+   }
+   const uLen=Math.hypot(ux,uy,uz);
+   if(uLen>1e-5){ux/=uLen;uy/=uLen;uz/=uLen;}else{ux=0;uy=1;uz=0;}
+   let r3x=sim.pin[(C-1)*3]-sim.pin[0],r3y=sim.pin[(C-1)*3+1]-sim.pin[1],r3z=sim.pin[(C-1)*3+2]-sim.pin[2];
+   const r3Len=Math.hypot(r3x,r3y,r3z);
+   if(r3Len>1e-5){r3x/=r3Len;r3y/=r3Len;r3z/=r3Len;}else{r3x=bodyGuard[6];r3y=0;r3z=bodyGuard[8];}
+   let hbx=uy*r3z-uz*r3y,hby=uz*r3x-ux*r3z,hbz=ux*r3y-uy*r3x;
+   const hbLen=Math.hypot(hbx,hby,hbz);
+   if(hbLen>1e-5){hbx/=hbLen;hby/=hbLen;hbz/=hbLen;}else{hbx=-fx;hby=0;hbz=-fz;}
+   {
+    const o=nCap*CAPSULE_STRIDE;
+    const uA=0.070*relScale,bA=0.036*relScale;
+    const uB=0.135*relScale,bB=0.032*relScale;
+    capsules[o]=hx+ux*uA+hbx*bA;capsules[o+1]=hy+uy*uA+hby*bA;capsules[o+2]=hz+uz*uA+hbz*bA;
+    capsules[o+3]=hx+ux*uB+hbx*bB;capsules[o+4]=hy+uy*uB+hby*bB;capsules[o+5]=hz+uz*uB+hbz*bB;
+    capsules[o+6]=0.200*relScale;
+    nCap++;
+   }
+   {
+    const o=nCap*CAPSULE_STRIDE;
+    const cx=hx+ux*(0.042*relScale)+hbx*(0.048*relScale);
+    const cy=hy+uy*(0.042*relScale)+hby*(0.048*relScale);
+    const cz=hz+uz*(0.042*relScale)+hbz*(0.048*relScale);
+    const span=0.092*relScale;
+    capsules[o]=cx-r3x*span;capsules[o+1]=cy-r3y*span;capsules[o+2]=cz-r3z*span;
+    capsules[o+3]=cx+r3x*span;capsules[o+4]=cy+r3y*span;capsules[o+5]=cz+r3z*span;
+    capsules[o+6]=0.172*relScale;
+    nCap++;
+   }
   }
   // Snug flared steel hip-tasset & brown leather rear skirt/fauld colliders (clears Warrior_Body's
   // -0.160m rear leather skirt cleanly without pushing the cape out into a mid-air floating tent!).

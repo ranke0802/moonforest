@@ -172,6 +172,7 @@ export function createClothSim({
  let phase1=0;
  let phase2=0;
  let lastScale=1;
+ let smoothShVy=0;
 
  // Clean symmetrical hanging drape from the current Row 0 pins along backDir (-Z of Spine2) & down (-Y).
  function reset(backX=0,backY=0,backZ=-1,scale=1){
@@ -218,6 +219,7 @@ export function createClothSim({
    }
   }
   vel.fill(0);
+  smoothShVy=0;
   started=true;
  }
 
@@ -295,7 +297,7 @@ export function createClothSim({
   }
  }
 
- function projectCapsules(capsules,capsuleCount,floorY,bodyGuard){
+ function projectCapsules(capsules,capsuleCount,floorY,bodyGuard,scale=1){
   const hasGuard=!!bodyGuard;
   const gox=hasGuard?bodyGuard[0]:0,goy=hasGuard?bodyGuard[1]:0,goz=hasGuard?bodyGuard[2]:0;
   const gfx=hasGuard?bodyGuard[3]:0,gfy=hasGuard?bodyGuard[4]:0,gfz=hasGuard?bodyGuard[5]:1;
@@ -306,28 +308,45 @@ export function createClothSim({
   const hasTop=hasGuard&&bodyGuard.length>=18;
   const topX=hasTop?bodyGuard[15]:gox,topY=hasTop?bodyGuard[16]:goy+0.25,topZ=hasTop?bodyGuard[17]:goz;
   const invSpanY=1/Math.max(0.06,topY-goy);
+  const upright=!hasTop||(topY-goy)>0.08*scale;
+  const shY=pin[(cols>>1)*3+1];
+  const headTopY=neckY+0.65*scale;
+  const headHalfW=Math.max(torsoHalfW,0.255*scale);
+  const headRampStart=neckY-0.02*scale;
+  const headRampInv=1/Math.max(0.02,0.08*scale);
 
   for(let r=1;r<rows;r++){
    for(let c=0;c<cols;c++){
     const o=(r*cols+c)*3;
     let x=pos[o],y=pos[o+1],z=pos[o+2];
 
-    // 1. One-sided tilted-spine anti-tunneling barrier: follows Hips -> Spine2 forward lean so
-    //    fast braking or rear headwind can NEVER push cloth through chest, stomach, or thighs!
-    if(hasGuard&&y<=neckY+0.08){
+    // 1. One-sided tilted-spine & rear-hair anti-tunneling barrier: follows Hips -> Spine2 forward lean
+    //    and extends upward past the head/bob-hair volume so jump descents, braking, or rear headwind
+    //    can NEVER push cloth through chest, torso, thighs, or hair!
+    if(hasGuard&&y<=(upright?headTopY:neckY+0.08)){
      const tSpine=hasTop?clamp((y-goy)*invSpanY,0,1):0;
      const ox=gox+(topX-gox)*tSpine,oy=goy+(topY-goy)*tSpine,oz=goz+(topZ-goz)*tSpine;
      const rx=x-ox,ry=y-oy,rz=z-oz;
      const lat=rx*grx+ry*gry+rz*grz;
      const fwd=rx*gfx+ry*gfy+rz*gfz;
+     const inHead=upright&&y>headRampStart;
      const inTorso=y>=hipsY-0.14;
-     const halfW=inTorso?torsoHalfW:legHalfW;
-     const backLimit=inTorso?torsoBackZ:legBackZ;
+     let halfW,backLimit,curveAmt;
+     if(inHead){
+      const headT=clamp((y-headRampStart)*headRampInv,0,1);
+      halfW=torsoHalfW+(headHalfW-torsoHalfW)*headT;
+      backLimit=torsoBackZ-(0.092*scale)*headT;
+      curveAmt=(0.048-0.024*headT)*scale;
+     }else{
+      halfW=inTorso?torsoHalfW:legHalfW;
+      backLimit=inTorso?torsoBackZ:legBackZ;
+      curveAmt=inTorso?0.048:0.036;
+     }
      const absLat=Math.abs(lat);
      if(absLat<halfW&&fwd>backLimit){
-      // Smooth curved shield wall: full back clearance across spine & flared hip tassets/skirt
+      // Smooth curved shield wall: full back clearance across spine, rear bob-hair, & hip tassets/skirt
       const edgeT=absLat/halfW;
-      const curvedLimit=backLimit+edgeT*edgeT*(inTorso?0.048:0.036);
+      const curvedLimit=backLimit+edgeT*edgeT*curveAmt;
       if(fwd>curvedLimit){
        const push=curvedLimit-fwd;
        x+=gfx*push;y+=gfy*push;z+=gfz*push;
@@ -335,7 +354,7 @@ export function createClothSim({
      }
     }
 
-    // 2. Full-body segment-capsule projection (torso, pauldrons, arms, legs, scabbard, shield)
+    // 2. Full-body segment-capsule projection (head/hair, torso, pauldrons, arms, legs, scabbard, shield)
     for(let n=0;n<capsuleCount;n++){
      const b=n*CAPSULE_STRIDE;
      const ax=capsules[b],ay=capsules[b+1],az=capsules[b+2];
@@ -361,16 +380,41 @@ export function createClothSim({
      }
     }
 
-    // 3. Re-enforce tilted-spine torso anti-tunneling after capsules so no capsule ever ejects a particle out the front chest!
-    if(hasGuard&&y>=hipsY-0.14&&y<=neckY+0.05){
+    // 3. Re-enforce tilted-spine torso & head-hair rear wall after capsules so no capsule ever ejects cloth forward!
+    if(hasGuard&&y>=hipsY-0.14&&y<=(upright?headTopY:neckY+0.05)){
      const tSpine=hasTop?clamp((y-goy)*invSpanY,0,1):0;
      const ox=gox+(topX-gox)*tSpine,oy=goy+(topY-goy)*tSpine,oz=goz+(topZ-goz)*tSpine;
      const rx=x-ox,ry=y-oy,rz=z-oz;
      const lat=rx*grx+ry*gry+rz*grz;
      const fwd=rx*gfx+ry*gfy+rz*gfz;
-     if(Math.abs(lat)<torsoHalfW*0.92&&fwd>torsoBackZ+0.04){
+     if(upright&&y>headRampStart){
+      const headT=clamp((y-headRampStart)*headRampInv,0,1);
+      const halfW=(torsoHalfW+(headHalfW-torsoHalfW)*headT)*0.96;
+      const limit=torsoBackZ+0.04*(1-headT)-(0.080*scale)*headT;
+      if(Math.abs(lat)<halfW&&fwd>limit){
+       const push=limit-fwd;
+       x+=gfx*push;y+=gfy*push;z+=gfz*push;
+      }
+     }else if(Math.abs(lat)<torsoHalfW*0.92&&fwd>torsoBackZ+0.04){
       const push=(torsoBackZ+0.04)-fwd;
       x+=gfx*push;y+=gfy*push;z+=gfz*push;
+     }
+    }
+
+    // 4. Smooth anti-overhead-flip arc ceiling: lets the cape billow heroically BEHIND the hero
+    //    during fast jump descents & plunges while preventing an inverted flip over her head/hair!
+    if(hasGuard&&upright){
+     const rearDist=-((x-topX)*gfx+(z-topZ)*gfz);
+     const baseRise=(r===1?-0.008:0.012)*scale;
+     const clearBack=0.26*scale;
+     const arcLift=rearDist>clearBack?Math.min(0.24*scale,(rearDist-clearBack)*0.40):0;
+     const maxY=shY+baseRise+arcLift;
+     if(y>maxY){
+      const excess=y-maxY;
+      y=maxY;
+      const backPush=Math.min(0.14*scale,excess*0.42);
+      x-=gfx*backPush;
+      z-=gfz*backPush;
      }
     }
 
@@ -433,6 +477,8 @@ export function createClothSim({
   const shVx=(pin[midPinOff]-prevPin[midPinOff])*invH;
   const shVy=(pin[midPinOff+1]-prevPin[midPinOff+1])*invH;
   const shVz=(pin[midPinOff+2]-prevPin[midPinOff+2])*invH;
+  const shVyK=1-Math.exp(-h*22);
+  smoothShVy+=(shVy-smoothShVy)*shVyK;
   const relFlowSpeed=Math.hypot(wDirX*wBase-virtualVelX-shVx,wDirZ*wBase-virtualVelZ-shVz);
 
   // Advance DOWNWARD traveling wave phases monotonically (strictly Shoulder -> Hem: phase - k_r * r!).
@@ -462,6 +508,13 @@ export function createClothSim({
   const shY=pin[midPinOff+1]; // center shoulder height for gentle anti-overhead-flip ceiling
   const halfCols=(cols-1)*0.5;
   const rowStepScale=8/Math.max(1,rows-1);
+  // Stylized jump-descent airflow coupling (0 during grounded idle/walk/run/gallop where sustained smoothShVy>=-1.45 m/s):
+  // MoonForest 0.3 jump gravity (~19.9 m/s^2) and plunges (-16 m/s) outrun silky cloth gravity (8.8 m/s^2);
+  // deflecting fall updraft cleanly rearward along bnx/bnz keeps the cape streaming heroically BEHIND her back!
+  const fallSpeed=Math.max(0,-smoothShVy-1.45);
+  const fallBlend=clamp(fallSpeed/2.0,0,1);
+  const fallExtraGrav=Math.min(14.5,fallSpeed*2.3);
+  const fallBackAccel=Math.min(28.0,fallSpeed*4.2);
 
   for(let r=1;r<rows;r++){
    const rowFrac=r/(rows-1);
@@ -474,8 +527,9 @@ export function createClothSim({
    const gustMod=1+env.gustiness*(0.52*Math.sin(tRow*1.25)+0.30*Math.sin(tRow*2.55+0.9)+0.16*Math.cos(tRow*0.58));
    const wMag=wBase*gustMod;
    const airX=wDirX*wMag-virtualVelX;
-   const airY=-virtualVelY;
+   const airY=-virtualVelY+smoothShVy*0.52*fallBlend;
    const airZ=wDirZ*wMag-virtualVelZ;
+   const rowFallBack=fallBackAccel*(0.45+0.55*rowFrac);
 
    for(let c=0;c<cols;c++){
     const idx=r*cols+c,o=idx*3;
@@ -494,17 +548,28 @@ export function createClothSim({
     const normalPush=vn*dragN*(0.36+0.64*(absVn/(2.8+absVn)));
     let ax=nx*normalPush+rvx*dragT;
     let aeroY=ny*normalPush+rvy*dragT+liftK*rw*grav*0.25;
-    // Softly prevent upward aerodynamic force or violent dodge-roll pitch whips from flipping the cape over her head
-    if(aeroY>0&&y>shY-0.14){
-     const cap=clamp((shY+0.02-y)/0.16,0,1);
+    // Softly prevent upward aerodynamic force or jump/dodge whips from flipping the cape over her head
+    // (preserves exact grounded Run_03/idle drape while engaging tighter overhead protection during falls)
+    const aeroStart=fallSpeed>0?shY-0.18*scale:shY-0.14*scale;
+    const aeroEnd=fallSpeed>0?shY-0.01*scale:shY+0.02*scale;
+    if(aeroY>0&&y>aeroStart){
+     const cap=clamp((aeroEnd-y)/Math.max(0.02,aeroEnd-aeroStart),0,1);
      aeroY*=cap;
     }
     let vyCapped=vy;
-    if(y>shY+0.05&&vyCapped>shVy+2.2){
+    if(fallSpeed>0&&y>shY-0.12*scale&&vyCapped>shVy+0.9){
+     const upBlend=clamp((y-(shY-0.12*scale))/(0.16*scale),0,1);
+     const targetVy=shVy+0.9;
+     vyCapped=vyCapped+(targetVy-vyCapped)*(0.55*upBlend);
+    }else if(y>shY+0.05*scale&&vyCapped>shVy+2.2){
      vyCapped=shVy+2.2+(vyCapped-(shVy+2.2))*0.25;
     }
-    let ay=-grav+aeroY;
+    let ay=-(grav+fallExtraGrav)+aeroY;
     let az=nz*normalPush+rvz*dragT;
+    if(rowFallBack>0){
+     ax+=bnx*rowFallBack;
+     az+=bnz*rowFallBack;
+    }
 
     // Silky downward traveling S-wave (NEGATIVE -rNorm phase = wave flows strictly Shoulder -> Hem!)
     const colOff=(c-halfCols)*(2/Math.max(1,halfCols)); // -2 .. +2 normalized across any col count!
@@ -600,14 +665,14 @@ export function createClothSim({
      }
     }
    }
-   // 2e. Body + scabbard capsules, anti-tunneling wall & floor inside solver so cloth wraps cleanly around limbs
-   if(capsuleCount>0||floorY!==null||bodyGuard)projectCapsules(capsules,capsuleCount,floorY,bodyGuard);
+   // 2e. Body + head/hair + scabbard capsules, anti-tunneling wall & floor inside solver so cloth wraps cleanly around limbs
+   if(capsuleCount>0||floorY!==null||bodyGuard)projectCapsules(capsules,capsuleCount,floorY,bodyGuard,scale);
   }
 
-  // Final inextensible tether + body collider convergence passes (zero rubber-band stretch AND zero armor poke!)
+  // Final inextensible tether + body collider convergence passes (zero rubber-band stretch AND zero armor/hair poke!)
   for(let k=0;k<3;k++){
    enforceTethers(scale,1.025,1.02,(k&1)===1,true);
-   if(capsuleCount>0||floorY!==null||bodyGuard)projectCapsules(capsules,capsuleCount,floorY,bodyGuard);
+   if(capsuleCount>0||floorY!==null||bodyGuard)projectCapsules(capsules,capsuleCount,floorY,bodyGuard,scale);
   }
   enforceTethers(scale,1.035,1.025,false,false);
 

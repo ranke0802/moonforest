@@ -21,6 +21,7 @@ import {
   ROYAL_CAPE_COLS,
   ROYAL_CAPE_ROWS,
 } from '../src/v03/royal-cape-mesh.js';
+import { WarriorJump } from '../src/v03/warrior-jump.js';
 
 function setRow0Pins(sim, cx = 0, cy = 1.27, cz = -0.07) {
   const xs = [-0.167, -0.083, 0, 0.083, 0.167];
@@ -538,6 +539,175 @@ test('Live 0.3 royal cape adapter: environment wind, first-person/cutscene visib
     assert.equal(legacyCape.isEnabled(false), true, 'legacy Warrior_Cape restored on dispose');
     assert.equal(sharedTexDisposed, false, 'shared Warrior_Body tripo_mat texture stays alive after cape dispose');
     assert.equal(sc.textures.includes(sharedTex), true, 'shared tripo_mat texture remains registered in scene');
+  } finally {
+    sc.dispose();
+    eng.dispose();
+  }
+});
+
+test('Real warrior-v3 jumps (standing, running, plunge -16 m/s, 360-deg double-jump flip, rear wind): 0 hair penetration & 0 overhead flip', async () => {
+  const base = new URL('../public/assets/', import.meta.url);
+  const cfg = JSON.parse(readFileSync(new URL('warrior-v3-mobile2k.json', base), 'utf8'));
+  const { gltf, files } = await readRuntimeGltf(new URL(cfg.model, base));
+  const eng = new NullEngine();
+  const sc = new Scene(eng);
+  sc.useRightHandedSystem = true;
+  new ArcRotateCamera('cam', 1, 1, 5, Vector3.Zero(), sc);
+  try {
+    const root = new TransformNode('root', sc);
+    root.scaling.setAll(cfg.scale ?? 1.8146);
+    const lift = new TransformNode('jump-lift', sc);
+    lift.parent = root;
+    const nodes = gltf.nodes.map(n => {
+      const nd = new TransformNode(n.name, sc);
+      nd.position.copyFromFloats(...(n.translation ?? [0, 0, 0]));
+      nd.rotationQuaternion = Quaternion.FromArray(n.rotation ?? [0, 0, 0, 1]);
+      nd.scaling.copyFromFloats(...(n.scale ?? [1, 1, 1]));
+      return nd;
+    });
+    gltf.nodes.forEach((n, i) => (n.children ?? []).forEach(c => { nodes[c].parent = nodes[i]; }));
+    for (const idx of gltf.scenes[gltf.scene ?? 0].nodes) nodes[idx].parent = lift;
+    root.computeWorldMatrix(true);
+    lift.computeWorldMatrix(true);
+    for (const n of nodes) n.computeWorldMatrix(true);
+
+    // Sample actual Warrior_Hair_Mesh 3D surface vertices in Head-local space (3D invariant under somersaults!)
+    const headNode = nodes.find(n => n.name === 'mixamorig:Head');
+    const headBindInv = headNode.getWorldMatrix().clone().invert();
+    const hairMesh = gltf.meshes.find(m => m.name === 'Warrior_Hair_Mesh');
+    const hairNodeIdx = gltf.nodes.findIndex(n => n.mesh === gltf.meshes.indexOf(hairMesh));
+    const hairBindWm = hairNodeIdx >= 0 ? nodes[hairNodeIdx].getWorldMatrix() : root.getWorldMatrix();
+    const hairPts = [];
+    for (const p of hairMesh.primitives) {
+      const pos = readAccessor(gltf, files, p.attributes.POSITION);
+      for (let i = 0; i < pos.length; i += 24) {
+        const w = Vector3.TransformCoordinates(new Vector3(pos[i], pos[i + 1], pos[i + 2]), hairBindWm);
+        const hl = Vector3.TransformCoordinates(w, headBindInv);
+        hairPts.push(hl.x, hl.y, hl.z);
+      }
+    }
+
+    const royal = createRoyalCapeMesh({ scene: sc, root, environment: CAPE_WIND_PRESETS.cave });
+    assert.ok(royal, 'royal cape created for jump verification');
+
+    const dt = 1 / 60;
+    const scale = root.scaling.y;
+    const pivot = 0.85;
+    const tmpPos = new Vector3();
+    const tmpLocal = new Vector3();
+
+    const syncRig = (x, z, height, flipAngle) => {
+      root.position.set(x, 0, z);
+      lift.position.set(0, (height + pivot * (1 - Math.cos(flipAngle))) / scale, -pivot * Math.sin(flipAngle) / scale);
+      lift.rotation.x = flipAngle;
+      root.computeWorldMatrix(true);
+      lift.computeWorldMatrix(true);
+      for (const n of nodes) n.computeWorldMatrix(true);
+    };
+
+    const runScenario = (label, { env, forwardSpeed = 0, doubleJump = false, plunge = false, rearWind = false }) => {
+      royal.setEnvironment(env);
+      syncRig(0, 0, 0, 0);
+      royal.reset();
+      // Settle 20 grounded frames first
+      for (let f = 0; f < 20; f++) royal.step(dt, { floorY: 0 });
+
+      const jump = new WarriorJump();
+      jump.readInput(forwardSpeed > 0 ? { worldX: 0, worldZ: 1 } : { worldX: 0, worldZ: 0 });
+      jump.takeoff(forwardSpeed);
+      let posZ = 0;
+      let minHairClearance = Infinity;
+      let maxOverhead = -Infinity;
+      let minDescentHemRelZ = Infinity;
+      let maxDirectStretch = 0;
+      let doubled = false, plunged = false;
+
+      for (let f = 0; f < 130; f++) {
+        if (jump.phase === 'air') {
+          if (doubleJump && !doubled && jump.airTime >= 0.24) {
+            doubled = true;
+            jump.startDouble(0, 1, Math.max(4.5, forwardSpeed));
+          }
+          if (plunge && !plunged && jump.airTime >= 0.22) {
+            plunged = true;
+            jump.startPlunge();
+          }
+          jump.advanceFlip(dt, false);
+          if (jump.fly(dt)) jump.land();
+          const v = jump.publish(dt);
+          posZ += v.dz;
+          syncRig(0, posZ, v.height, v.flipAngle);
+        } else {
+          syncRig(0, posZ, 0, 0);
+        }
+        royal.step(dt, { floorY: 0 });
+
+        const headInv = headNode.getWorldMatrix().clone().invert();
+        const shY = royal.sim.pin[((ROYAL_CAPE_COLS >> 1) * 3) + 1];
+        const upright = jump.flipAngle() < 0.35 || jump.flipAngle() > Math.PI * 2 - 0.35;
+
+        for (let r = 1; r < ROYAL_CAPE_ROWS; r++) {
+          for (let c = 0; c < ROYAL_CAPE_COLS; c++) {
+            const o = (r * ROYAL_CAPE_COLS + c) * 3;
+            const x = royal.sim.pos[o], y = royal.sim.pos[o + 1], z = royal.sim.pos[o + 2];
+            assert.ok(Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z), `${label}: finite pos`);
+            if (upright) {
+              const relY = y - shY;
+              if (relY > maxOverhead) maxOverhead = relY;
+            }
+            // Exact 3D minimum distance to real Warrior_Hair_Mesh vertices (works even upside-down mid-somersault!)
+            tmpPos.set(x, y, z);
+            Vector3.TransformCoordinatesToRef(tmpPos, headInv, tmpLocal);
+            const lx = tmpLocal.x, ly = tmpLocal.y, lz = tmpLocal.z;
+            let dMinSq = Infinity;
+            for (let k = 0; k < hairPts.length; k += 3) {
+              const dx = lx - hairPts[k], dy = ly - hairPts[k + 1], dz = lz - hairPts[k + 2];
+              const dSq = dx * dx + dy * dy + dz * dz;
+              if (dSq < dMinSq) dMinSq = dSq;
+            }
+            const dWorld = Math.sqrt(dMinSq) * scale;
+            if (dWorld < minHairClearance) minHairClearance = dWorld;
+          }
+        }
+        if (jump.phase === 'air' && jump.vy < -2.0 && upright) {
+          const hemO = ((ROYAL_CAPE_ROWS - 1) * ROYAL_CAPE_COLS + (ROYAL_CAPE_COLS >> 1)) * 3;
+          const relZ = royal.sim.pos[hemO + 2] - posZ;
+          if (relZ < minDescentHemRelZ) minDescentHemRelZ = relZ;
+        }
+        for (let c = 0; c < ROYAL_CAPE_COLS; c++) {
+          const p0 = c * 3;
+          const pEnd = ((ROYAL_CAPE_ROWS - 1) * ROYAL_CAPE_COLS + c) * 3;
+          const d = Math.hypot(
+            royal.sim.pos[pEnd] - royal.sim.pos[p0],
+            royal.sim.pos[pEnd + 1] - royal.sim.pos[p0 + 1],
+            royal.sim.pos[pEnd + 2] - royal.sim.pos[p0 + 2]
+          );
+          if (d > maxDirectStretch) maxDirectStretch = d;
+        }
+      }
+
+      const minClearReq = doubleJump ? 0.015 : 0.06;
+      assert.ok(minHairClearance >= minClearReq, `${label}: cloth stays strictly outside Warrior_Hair_Mesh (minClear=${(minHairClearance * 100).toFixed(2)}cm >= ${(minClearReq * 100).toFixed(1)}cm)`);
+      assert.ok(maxOverhead <= 0.28, `${label}: cape never flips vertically overhead above head (maxRelY=${maxOverhead.toFixed(3)}m <= 0.28m)`);
+      assert.ok(maxDirectStretch <= 0.96, `${label}: zero cloth stretching during jump/flip/plunge (maxDirect=${maxDirectStretch.toFixed(3)}m <= 0.96m)`);
+      if (minDescentHemRelZ < Infinity) {
+        const reqZ = rearWind ? -0.06 : -0.35;
+        assert.ok(minDescentHemRelZ < reqZ, `${label}: cape billows cleanly behind back on descent (hemRelZ=${minDescentHemRelZ.toFixed(3)}m < ${reqZ}m)`);
+      }
+      return { minHairClearance, maxOverhead, minDescentHemRelZ, maxDirectStretch };
+    };
+
+    runScenario('standing-jump-cave', { env: CAPE_WIND_PRESETS.cave, forwardSpeed: 0 });
+    runScenario('running-jump-plains', { env: CAPE_WIND_PRESETS['plains-clear'], forwardSpeed: 5.5 });
+    runScenario('plunge-dive-16ms', { env: CAPE_WIND_PRESETS.cave, forwardSpeed: 1.5, plunge: true });
+    runScenario('double-jump-360-flip', { env: CAPE_WIND_PRESETS['plains-clear'], forwardSpeed: 4.5, doubleJump: true });
+    runScenario('standing-jump-rear-headwind', {
+      env: { windX: 0, windZ: 1, windSpeed: 5.0, gustiness: 0.4, flutterBoost: 1.4 },
+      forwardSpeed: 0,
+      rearWind: true,
+    });
+
+    royal.dispose();
   } finally {
     sc.dispose();
     eng.dispose();
