@@ -1836,6 +1836,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
  function cancelGreatAttackFocus(){if(zoom.skillWeight>0){restoreSlowZoom();hud.setFocus(false);}}
  function updateSlowZoom(){
   const camera=api.world?.camera;if(!camera||!Number.isFinite(camera.fov))return;
+  if(api.world?.v03?.previewCutActive===true){if(zoom.base!==null)restoreSlowZoom();return;}
   const now=performance.now(),dt=zoom.last?Math.min(.1,(now-zoom.last)/1000):0;zoom.last=now;
   if(zoom.camera!==camera){restoreSlowZoom();zoom.camera=camera;}
   const skill=chargingGreatAttack(),legacyTarget=slow.left>0||skill?1:0;
@@ -1957,13 +1958,14 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   configureCombat,
   tickSlow(dt){slow.left=Math.max(0,slow.left-dt);updateSlowZoom();},
   syncFov(){updateSlowZoom();},
-  // Conservative rollout (2026-12-15): enable signatureKill for M00/fight tutorial wolf first;
-  // future sessions (bear, alpha wolf, Elena 2P) opt in here cleanly.
+  // Signature kill beats: tutorial first wolf (M00/fight) & Mourning Elena Phase 2 climax.
   isSignatureFoe(foe){
    if(!started||disposed||scene.active||!foe)return false;
+   if(foe.kind==='elena')return foe.phase===2;
    const quest=log.quest(),step=log.step();
    return quest?.id==='M00'&&step?.id==='fight';
   },
+  triggerElenaDomainShockwave(pos=null,options=undefined){elenaFight.triggerDomainShockwave?.(pos,options);},
   resetSlow(){slow.left=0;},
   canVisitSanctuary(){return !content.QUESTS.some(quest=>quest.id===ELENA_FIGHT.quest)||log.isDone(ELENA_FIGHT.quest);},
   allows,

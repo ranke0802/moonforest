@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { MeshBuilder, NullEngine, PBRMaterial, TransformNode, Vector3 } from '@babylonjs/core';
 import { WebGL2ShaderProcessor } from '@babylonjs/core/Engines/WebGL/webGL2ShaderProcessors.js';
 import { createWorld, replaceWorldMap } from '../src/world.js';
@@ -76,9 +77,10 @@ test('0.3 witch-cave enables open-vista moonlit sanctuary without breaking 0.2 d
   }
 });
 
-test('Mourning Elena 2P Domain Expansion (Mirror of Sorrow) expands, hides cave, shifts HP sky, frees camera, and shatters cleanly', () => {
+test('Mourning Elena 2P Domain Expansion (Mirror of Sorrow) expands, hides cave, shifts HP sky continuously, cracks for 1.4s, and shatters cleanly', () => {
   assert.equal(domainTodForHpRatio(1.0), 0.725, 'HP 100% starts at crimson sunset 17.4h');
-  assert.equal(domainTodForHpRatio(0.55), 0.725, 'HP 55% stays crimson sunset');
+  const midTod = domainTodForHpRatio(0.55);
+  assert.ok(midTod > 0.75 && midTod < 0.80, `HP 55% smoothly deepens into amethyst twilight (got ${midTod})`);
   const lowTod = domainTodForHpRatio(0.15);
   assert.ok(lowTod < 0.08, `HP <=20% shifts to starry Milky Way night (got ${lowTod})`);
 
@@ -87,7 +89,8 @@ test('Mourning Elena 2P Domain Expansion (Mirror of Sorrow) expands, hides cave,
   const sanctuary = createV03CaveSanctuary(world, { assetsBaseUrl: null });
   world.caveSanctuary = sanctuary;
   const guard = new CaveCameraGuard(world);
-  const domain = createElenaDomain(world, { ios: false, touch: false, doc: null });
+  const domainEvents = [];
+  const domain = createElenaDomain(world, { ios: false, touch: false, doc: null, onEvent: kind => domainEvents.push(kind) });
   try {
     assert.equal(domain.mode, 'idle');
     assert.equal(world.ground.isEnabled(), true);
@@ -146,8 +149,16 @@ test('Mourning Elena 2P Domain Expansion (Mirror of Sorrow) expands, hides cave,
     for (let i = 0; i < 80; i++) domain.update(0.05, { player: mockPlayer, boss: mockBoss });
     assert.ok(domain.tod < 0.12 || domain.tod > 0.92, `HP 20% shifts sky toward starry night (tod=${domain.tod})`);
 
-    // Defeat -> shatter restores all cave meshes, fog range, and returns cleanly to 'idle'
+    // Defeat -> 2-stage glass crack (1.4s mirror world retained while uCrack spreads 0->1) -> single cave restoration on shatter peak -> idle
     assert.equal(domain.shatter(), true);
+    assert.equal(domain.mode, 'cracking');
+    assert.equal(domain.caveHidden, true, 'mirror world stays up during 1.4s glass crack propagation');
+    assert.ok(domain.crack > 0 && domain.crack < 0.3, `initial crack starts immediately (got ${domain.crack})`);
+    for (let i = 0; i < 14; i++) domain.update(0.05, { player: mockPlayer, boss: mockBoss });
+    assert.equal(domain.mode, 'cracking');
+    assert.ok(domain.crack > 0.35 && domain.crack < 0.99, `mid-crack progresses smoothly (got ${domain.crack})`);
+    assert.equal(domain.caveHidden, true, 'cave still hidden until shatter peak');
+    for (let i = 0; i < 16; i++) domain.update(0.05, { player: mockPlayer, boss: mockBoss });
     assert.equal(domain.mode, 'shattering');
     assert.equal(domain.caveHidden, false);
     assert.equal(world.elenaDomainActive, false);
@@ -157,13 +168,21 @@ test('Mourning Elena 2P Domain Expansion (Mirror of Sorrow) expands, hides cave,
     assert.equal(caveRockRoot.isEnabled(), true, 'cave rocks restored on shatter');
     assert.equal(authoredPropRoot.isEnabled(), true, 'Map-backed authoredPlacements restored on shatter');
     assert.equal(questChestRoot.isEnabled(), true, 'quest-prop treasure chests restored on shatter');
+    assert.deepEqual(domainEvents, ['cave-hidden', 'crack-start', 'shatter-peak']);
     visibility.dispose();
     assert.equal(world.ground.isEnabled(), true, 'cave ground restored on shatter');
     assert.equal(world.caveAtmosphere.inspect().domainHidden, false);
     assert.equal(sanctuary.domainHidden, false);
 
-    for (let i = 0; i < 50; i++) domain.update(0.05, { player: mockPlayer, boss: mockBoss });
+    for (let i = 0; i < 40; i++) domain.update(0.05, { player: mockPlayer, boss: mockBoss });
     assert.equal(domain.mode, 'idle');
+
+    // Immediate shatter fallback restores cave in one step when requested
+    assert.equal(domain.activateImmediate({ x: CAVE_BOSS.x, z: CAVE_BOSS.z }, 1), true);
+    assert.equal(domain.shatter({ immediate: true }), true);
+    assert.equal(domain.mode, 'shattering');
+    assert.equal(domain.caveHidden, false);
+    domain.reset();
 
     // Immediate activation (Phase 2 retry) works & dispose cleans up
     assert.equal(domain.activateImmediate({ x: CAVE_BOSS.x, z: CAVE_BOSS.z }, 1), true);
@@ -335,7 +354,7 @@ test('all assembled WebGL2 GLSL shaders for 0.2 and 0.3 witch-cave and Elena dom
   }
 });
 
-test('0.3 cave & 2P domain preview routes parse safely, spawn Mourning Elena + Domain Expansion, and clean up on dispose', async () => {
+test('0.3 cave & 2P domain preview routes parse safely, auto-play 1P->2P turn + Domain Expansion + 3s shatter finish, and clean up on dispose', async () => {
   assert.equal(parseCavePreview('').enabled, false);
   assert.equal(parseCavePreview('?preview=unknown').enabled, false);
   assert.deepEqual(parseCavePreview('?preview=cave').mode, 'cave');
@@ -344,21 +363,61 @@ test('0.3 cave & 2P domain preview routes parse safely, spawn Mourning Elena + D
   const engine = new NullEngine();
   const world = createWorld(engine, { cave: true, gameplayV03: true, touchDevice: true });
   try {
-    const boss = { kind: 'elena', phase: 2, active: true, actor: { position: new Vector3(CAVE_BOSS.x, CAVE_BOSS.height, CAVE_BOSS.z) }, brain: { hp: 1800, maxHp: 1800, actionId: 'idle' } };
+    const saint = { kind: 'elena', phase: 1, active: true, actor: { position: new Vector3(CAVE_BOSS.x, CAVE_BOSS.height, CAVE_BOSS.z), rotation: { y: 0 } }, brain: { hp: 1200, maxHp: 1200, idle: 'Elena_Idle', serial: 1 } };
+    const witch = { kind: 'elena', phase: 2, active: true, actor: { position: new Vector3(CAVE_BOSS.x, CAVE_BOSS.height, CAVE_BOSS.z), rotation: { y: 0 } }, brain: { hp: 1800, maxHp: 1800, idle: 'idle', serial: 2 } };
     const player = { position: new Vector3(CAVE_BOSS.x, CAVE_BOSS.height, CAVE_BOSS.z + 7) };
     const activated = [];
-    const battle = { encounters: [boss], potions: { setRemaining() {} }, async activateResident(_p, opts) { activated.push(opts); } };
-    const api = { world, resetStage() {}, getPlayer: () => player };
+    const sounds = [];
+    const battle = {
+      encounters: [],
+      combat: { invulnerable: 0 },
+      potions: { setRemaining() {} },
+      preloadMourning: () => Promise.resolve(true),
+      async activateResident(_p, opts) {
+        activated.push(opts);
+        const foe = opts.phase === 2 ? witch : saint;
+        battle.encounters.splice(0, battle.encounters.length, foe);
+        return true;
+      },
+    };
+    const api = {
+      world,
+      resetStage() {},
+      getPlayer: () => player,
+      playSound: (key, opts) => sounds.push({ key, opts }),
+      input: { setSuspended() {} },
+    };
     const ctrl = createCavePreviewController({ doc: null, view: null, root: null, battle, api, mode: 'elena2p' });
     assert.equal(await ctrl.start(), true);
     assert.equal(activated.length, 1);
-    assert.equal(activated[0].phase, 2);
-    for (let i = 0; i < 65; i++) ctrl.update(0.05);
+    assert.equal(activated[0].phase, 1, 'elena2p preview opens on Phase 1 Saint for the 1P->2P transformation');
+    assert.equal(ctrl.cutActive, true);
+    assert.ok(ctrl.cameraFocus, 'cutscene exposes scripted cameraFocus');
+    // Advance through lead (0.35s) + gather/blackout/flash (3.46s) -> auto-swaps to Phase 2 Witch
+    for (let i = 0; i < 82; i++) {
+      ctrl.update(0.05);
+      await Promise.resolve();
+    }
+    assert.equal(activated.at(-1).phase, 2, 'preview automatically transforms into Mourning Elena Phase 2');
+    // Advance through 0.55s silhouette beat + 2.2s Domain Expansion + reveal hold -> enters free fight
+    for (let i = 0; i < 72; i++) ctrl.update(0.05);
+    assert.equal(ctrl.inspect().stage, 'fight');
+    assert.equal(ctrl.cutActive, false, 'control returns automatically when Domain Expansion completes');
     assert.equal(ctrl.inspect().expanded, true);
     assert.equal(world.elenaDomainActive, true, '2P preview auto-expands Mirror of Sorrow domain');
-    boss.brain.hp = 0;
+    assert.ok(sounds.some(s => s.key === 'boss_appear') && sounds.some(s => s.key === 'portal_arrive'), 'approved open-license SFX cues fire during turn & domain open');
+    // Defeat -> 3.0s auto finish (1.4s glass crack -> shatter peak cave restoration -> 1.6s cave orbit)
+    witch.brain.hp = 0;
     ctrl.update(0.05);
     assert.equal(ctrl.inspect().shattered, true);
+    assert.equal(ctrl.inspect().stage, 'finish');
+    assert.equal(ctrl.cutActive, true);
+    assert.equal(world.elenaDomainActive, true, 'mirror domain stays up while glass cracks spread');
+    for (let i = 0; i < 32; i++) ctrl.update(0.05);
+    assert.equal(world.elenaDomainActive, false, 'cave restores at 1.4s shatter peak');
+    for (let i = 0; i < 36; i++) ctrl.update(0.05);
+    assert.equal(ctrl.inspect().stage, 'done');
+    assert.equal(ctrl.cutActive, false, 'controls return after 3.0s finish orbit');
     ctrl.dispose();
     assert.equal(world.elenaDomainActive, false, 'disposing preview restores cave state cleanly');
   } finally {
@@ -401,4 +460,10 @@ test('0.3 touch witch-cave suspends outdoor panorama textures while indoors and 
     if (prevDoc === undefined) delete globalThis.document;
     else globalThis.document = prevDoc;
   }
+});
+
+test('0.3 boot skips splash language-picker wait on direct ?preview=elena2p / ?mode=duel routes', () => {
+  const bootSrc = readFileSync(new URL('../src/v03/boot.js', import.meta.url), 'utf8');
+  assert.match(bootSrc, /const skipSplashLang\s*=\s*!!\s*\(\s*duel\s*\|\|\s*cavePreview\s*\)/, 'direct duel/preview routes bypass splash.picked wait');
+  assert.match(bootSrc, /skipSplashLang\s*\?\s*useLanguage\(/, 'direct duel/preview routes load language immediately without blocking on a removed splash picker');
 });

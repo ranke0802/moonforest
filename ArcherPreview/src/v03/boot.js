@@ -55,6 +55,7 @@ import {setupGameSelection} from '../game-selection.js';
 import {createGuideWisp} from './guide-wisp.js';
 import {parseDuelOptions,createDuelController,DUEL_STAGE} from './duel-mode.js';
 import {parseCavePreview,createCavePreviewController} from './cave-preview.js';
+import {playElenaSfx} from './elena-sfx.js';
 import {createFunnelTelemetry} from './funnel-telemetry.js';
 import {runBeforePageReload} from '../page-reload-hooks.js';
 import * as chapter1 from './data/chapter1.js';
@@ -153,7 +154,7 @@ export function setupV03(api){
   onTip:when=>story.tip(when),onFlash:text=>story.flash(text,{now:true}),onImpact:(kind,foe)=>impactFlash(kind,foe),
   onTonePulse:spec=>api.world?.v03Remaster?.pulseTone?.(spec),sound:(cue,options)=>api.playSound?.(cue,options),text:key=>t(key),
   lessonsOpen:()=>story.started&&story.log?.quest?.()?.id!=='M00',
-  isSignatureFoe:foe=>(!!duel&&foe?.kind===duel.boss)||story.isSignatureFoe?.(foe)===true});
+  isSignatureFoe:foe=>(!!duel&&foe?.kind===duel.boss)||(!!cavePreview&&foe?.kind==='elena'&&foe?.phase===2)||story.isSignatureFoe?.(foe)===true});
  const combatLocksTravel=()=>api.world?.gameplayV03 ? playerCombatLock.active(api.world.mapId,battle) : battle.combatCount>0;
  let returnQuestion=null;
  // The cape's spring (cape-spring.js): bound to the warrior of the current scene, rebuilt when either changes.
@@ -376,13 +377,27 @@ export function setupV03(api){
  const funnel=createFunnelTelemetry({view,doc,mode:duelOpts.enabled?'duel':previewOpts.enabled?'preview':'story',lang:language()});
  funnel.mark('page_open');funnel.mark('js_ready');
  let duel=null,cavePreview=null;
+ const handleBossPostureBreak=(foe,{fromJustGuard=false,towardFoe=true}={})=>{
+  if(state.disposed||!foe)return;
+  combatFeel.postureBreak(foe,{towardFoe:fromJustGuard?false:towardFoe});
+  if(!fromJustGuard)justGuardRing(foe);
+  const pos=foe.actor?.position??null;
+  playElenaSfx(api.playSound,'postureBreak',{position:pos});
+  cavePreview?.triggerDomainShockwave?.(pos,{strength:1.85,gold:true});
+  story.triggerElenaDomainShockwave?.(pos,{strength:1.85,gold:true});
+ };
  const handleJustGuard=foe=>{
   const ctrl=api.getController?.();
   if(ctrl?.action?.state==='shieldPush')ctrl.action.justGuarded=true;
   const healed=vitality.claimPlayerRecoverable(1);
   if(healed>0)api.showHealNumber?.(healed);
-  combatFeel.justGuard(foe);
-  justGuardRing(foe);
+  if(foe?.kind==='elena'&&foe?.phase===2){
+   justGuardRing(foe);
+   handleBossPostureBreak(foe,{fromJustGuard:true});
+  }else{
+   combatFeel.justGuard(foe);
+   justGuardRing(foe);
+  }
   duel?.noteCombat?.();
   funnel.mark('first_parry');
  };
@@ -395,7 +410,7 @@ export function setupV03(api){
   duel=createDuelController({doc,view,root,battle,combatFeel,api,boss:duelOpts.boss,storage:prefs});
   if(battle?.combat)battle.combat.onJustGuard=handleJustGuard;
  }else if(previewOpts.enabled){
-  cavePreview=createCavePreviewController({doc,view,root,battle,api,mode:previewOpts.mode});
+  cavePreview=createCavePreviewController({doc,view,root,battle,combatFeel,api,mode:previewOpts.mode});
   if(battle?.combat)battle.combat.onJustGuard=handleJustGuard;
  }
  // The title is revealed only once its scene is fully drawn: the attract
@@ -444,8 +459,10 @@ export function setupV03(api){
  // player who lost their storage looks for the restore there).
  const canLoad=()=>!!transfer||save.index().some(meta=>meta.used);
  // The first-launch picker lives in the splash, so the choice is read after it.
+ // Direct duel/preview routes skip and remove the splash immediately, so they must not block on splash.picked on a fresh profile.
  let liveText=null;
- const langReady=(api.languageStorage?Promise.resolve(view?.__moonforestSplash?.picked??view?.__moonforestSplash?.done).then(()=>useLanguage(readLanguage(languageStore)??'ko',{doc})).finally(()=>{try{view?.__moonforestSplash?.packReady?.();}catch{/* the splash is gone */}}):startLanguage(view)).then(()=>{
+ const skipSplashLang=!!(duel||cavePreview);
+ const langReady=(skipSplashLang?useLanguage(readLanguage(languageStore)??'ko',{doc}).finally(()=>{try{view?.__moonforestSplash?.packReady?.();}catch{/* the splash is gone */}}):api.languageStorage?Promise.resolve(view?.__moonforestSplash?.picked??view?.__moonforestSplash?.done).then(()=>useLanguage(readLanguage(languageStore)??'ko',{doc})).finally(()=>{try{view?.__moonforestSplash?.packReady?.();}catch{/* the splash is gone */}}):startLanguage(view)).then(()=>{
   if(state.disposed)return;localizeChapter(content,source);title.relabel();transfer?.mount();mountLanguageSetting();gate.enable();translateTree(doc.getElementById('app'));translateTree(doc.getElementById('loading'));translateLabels(doc.getElementById('app'));liveText=watchTranslations(doc,{selectors:['#motion-speed-dialog','#minimap-travel-dialog','#hud-layout-dialog','#diagnostic-detail-dialog']});mountControlsGuide();loadingLore??=createLoadingLore({doc,t});state.langReady=true;
  }).catch(error=>{console.warn('[MoonForest 0.3] language setup failed',error);state.langReady=true;});
  const splash=view?.__moonforestSplash;
@@ -1209,8 +1226,11 @@ export function setupV03(api){
    return !!duel||!!cavePreview||state.screen!=='play'||story.allows(kind);
   },
   // Cutscene camera target and short slow motion (read by main.js each frame).
-  get cameraFocus(){return state.screen==='play'?story.cameraFocus:null;},
-  get cameraFocusOffset(){return state.screen==='play'&&!story.sceneActive&&!story.cutActive?combatFeel.focusOffset:null;},
+  playSound(cue,options){api.playSound?.(cue,options);},
+  onBossPostureBreak:handleBossPostureBreak,
+  get previewCutActive(){return state.screen==='play'&&cavePreview?.cutActive===true;},
+  get cameraFocus(){return state.screen==='play'?(cavePreview?.cameraFocus??story.cameraFocus):null;},
+  get cameraFocusOffset(){return state.screen==='play'&&!story.sceneActive&&!story.cutActive&&!cavePreview?.cutActive?combatFeel.focusOffset:null;},
   cancelCameraFocusOffset(){combatFeel.cancelFocus();},
   get holdsPlayer(){return state.screen==='play'&&story.holdsPlayer===true;},
   beforeRender(){

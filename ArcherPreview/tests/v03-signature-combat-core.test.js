@@ -574,3 +574,104 @@ test('0.2 isolation & 5-locale guard parry hints stay intact', async () => {
   assert.ok(pack.story.hints.guard.touch.includes('·'), lang + ' guard touch carries parry sub-hint');
  }
 });
+
+test('Elena 2P signature combat: postureBreak, armored tremor contrast, danger glint cues, and story.isSignatureFoe', t => {
+ const engine = new NullEngine();
+ const scene = new Scene(engine);
+ const cam = new ArcRotateCamera('cam', -Math.PI / 2, 1.2, 8, new Vector3(0, 1.5, 4), scene);
+ cam.getViewMatrix(true);
+ caveFogFallback(scene).getInternalTexture().isReady = true;
+ t.after(() => { feel.dispose(); cues.dispose(); scene.dispose(); engine.dispose(); });
+
+ const carrier = {position: {x: 0, y: 0, z: 0}, computeWorldMatrix() {}};
+ const witch = {
+  kind: 'elena',
+  phase: 2,
+  radius: 1.5,
+  active: true,
+  storyHold: null,
+  actor: {position: new Vector3(0, 0, 5), rotation: {y: Math.PI}},
+  carrier,
+  nodes: {'mixamorig:Head': {getAbsolutePosition: () => new Vector3(0, 4.1, 5)}},
+  brain: {
+   hp: 1800, maxHp: 1800, chapterMagic: true, stagger: 0,
+   mode: 'attack', serial: 7, impacted: false,
+   spell: {magic: 'ray'}, castWarningDuration: 1.6, castWarningElapsed: 1.3,
+   repositioning: false, moveKind: null, time: 0.4,
+  },
+ };
+ const feel = createCombatFeel({
+  camera: () => cam,
+  controller: () => ({state: 'judgment', action: {id: 1, time: 0.8}}),
+  battle: () => ({combatCount: 1, encounters: [witch]}),
+  player: () => ({position: new Vector3(0, 0, 0)}),
+  reduced: () => false,
+  vibrate: () => false,
+ });
+
+ // 1) Heavy hit against super-armor keeps subdued tremor (40% contrast)
+ feel.note('enemy', witch, 64, true);
+ let armoredPeak = 0;
+ for (let i = 0; i < 6; i++) {
+  feel.update(1 / 120);
+  feel.beforeRender();
+  armoredPeak = Math.max(armoredPeak, Math.hypot(carrier.position.x, carrier.position.z));
+  feel.afterRender();
+ }
+ assert.ok(armoredPeak > 0 && armoredPeak < 0.06, 'super-armor heavy strike suppresses boss tremor: ' + armoredPeak);
+
+ // 2) Posture break (parry or shield push stun) triggers explosive hit-stop, slow tail, FOV punch, riposte window & amplified tremor
+ feel.postureBreak(witch);
+ assert.equal(feel.timeScale, FREEZE_SCALE);
+ assert.equal(feel.parryCounterOpen, true);
+ assert.equal(TONE_PULSE.postureBreak.dim, 0);
+ assert.ok(feel.fovScale <= 1 - FOV_PUNCH.postureBreak.drop + 0.01);
+ let breakPeak = 0;
+ for (let i = 0; i < 6; i++) {
+  feel.update(1 / 120);
+  feel.beforeRender();
+  breakPeak = Math.max(breakPeak, Math.hypot(carrier.position.x, carrier.position.z));
+  feel.afterRender();
+ }
+ assert.ok(breakPeak > armoredPeak * 2, `postureBreak tremor (${breakPeak}) clearly dwarfs armored hit (${armoredPeak})`);
+ assert.equal(feel.inspect().postureBreaks, 1);
+
+ // 3) Curated 2P Death Ray & charge danger glints reuse pooled flashPoint with 0 new meshes/shaders
+ const glints = [], sounds = [];
+ const cues = createAttackCues({
+  scene,
+  encounters: () => [witch],
+  sound: (cue, opts) => sounds.push({cue, opts}),
+  flashPoint: (kind, x, y, z) => { glints.push({kind, x, y, z}); return true; },
+  camera: () => cam,
+ });
+ cues.update();
+ cues.update(); // same serial: must fire only once
+ assert.equal(glints.length, 1);
+ assert.equal(glints[0].kind, 'glintDanger');
+ assert.ok(sounds.some(s => s.cue === 'boss_warning'));
+
+ // Switch to charge windup with new serial -> fires a fresh danger glint
+ witch.brain.serial = 8;
+ witch.brain.mode = 'move';
+ witch.brain.repositioning = true;
+ witch.brain.moveKind = 'charge';
+ witch.brain.time = 0.4;
+ cues.update();
+ assert.equal(glints.length, 2);
+ assert.equal(glints[1].kind, 'glintDanger');
+
+ // 4) story.isSignatureFoe enables signatureKill for Mourning Elena 2P (not 1P Saint)
+ const {document} = parseHTML('<html><body></body></html>');
+ const story = createStory({
+  api: {world: {scene, camera: cam, mapId: 'witch-cave'}, battle: {encounters: [], combat: {}}, getPlayer: () => null, getController: () => null, input: {setSuspended() {}}},
+  doc: document,
+  save: {slot: 1, load: () => ({}), save() {}, meta: () => ({}), touch() {}},
+  content: chapter1,
+  combatLocksTravel: () => false,
+ });
+ story.start();
+ assert.equal(story.isSignatureFoe({kind: 'elena', phase: 2}), true, 'Mourning Elena 2P is a signature foe');
+ assert.equal(story.isSignatureFoe({kind: 'elena', phase: 1}), false, 'Phase 1 Saint is not a signature kill');
+ story.dispose();
+});

@@ -28,7 +28,6 @@ import { createBossPreparation } from '../boss-preparation.js';
 import { prepareModelShaders } from '../boss-shader-warmup.js';
 import {
   FXLAB_NOISE_GLSL,
-  FXLAB_SKY_FS,
   FXLAB_SKY_GLSL,
   FXLAB_SKY_UNIFORMS,
   FXLAB_SKY_VS,
@@ -39,6 +38,58 @@ import {
 
 const clamp = (n, a = 0, b = 1) => Math.max(a, Math.min(b, n));
 const lerp = (a, b, t) => a + (b - a) * t;
+const smoothstep01 = (t) => { const c = clamp(t, 0, 1); return c * c * (3 - 2 * c); };
+
+// Procedural glass-shatter crack helper (invoked strictly inside uCrack > 0.001 so
+// normal 60 FPS combat pays 0% extra ALU cost and 0 extra draw calls).
+const DOMAIN_CRACK_GLSL = /* glsl */`
+vec2 domainCrack(vec2 p){
+  vec2 g=floor(p),f=fract(p);
+  float d1=8.,d2=8.,id=0.;
+  for(int y=-1;y<=1;y++){
+    for(int x=-1;x<=1;x++){
+      vec2 o=vec2(float(x),float(y));
+      vec2 cell=g+o;
+      vec2 h=vec2(hash12(cell),hash12(cell+37.3));
+      vec2 r=o+(.18+.64*h)-f;
+      float d=dot(r,r);
+      if(d<d1){d2=d1;d1=d;id=h.x;}
+      else if(d<d2){d2=d;}
+    }
+  }
+  return vec2(sqrt(d2)-sqrt(d1),id);
+}
+`;
+
+const DOMAIN_SKY_FS = /* glsl */`
+precision highp float;
+varying vec3 vDir;
+uniform float uSkyAlpha;
+uniform float uCrack;
+uniform float uInvertPulse;
+${FXLAB_NOISE_GLSL}${FXLAB_SKY_GLSL}${DOMAIN_CRACK_GLSL}
+void main(){
+  vec3 d=normalize(vDir);
+  d.y=max(d.y,0.);
+  vec3 col=fxSky(normalize(d+vec3(0.,.001,0.)));
+  if(uInvertPulse>.001){
+    float halo=pow(1.-clamp(d.y,0.,1.),1.8);
+    col=mix(col,vec3(.92,.78,1.),uInvertPulse*(.32+.46*halo));
+  }
+  if(uCrack>.001){
+    float az=atan(d.z,d.x+1e-6);
+    float reach=clamp(uCrack*1.38-(1.-smoothstep(.04,.82,d.y))*.34,0.,1.);
+    vec2 ck=domainCrack(vec2(az*1.35,d.y*3.2));
+    float w=mix(.014,.095,reach);
+    float line=(1.-smoothstep(0.,w,ck.x))*smoothstep(0.,.18,reach);
+    float darkShard=step(ck.y,max(0.,uCrack-.32)*.95)*smoothstep(.32,1.,uCrack);
+    col=mix(col,col*.24+vec3(.02,.03,.08),darkShard*.68);
+    vec3 glow=mix(vec3(.84,.58,1.),vec3(1.,.96,1.),smoothstep(.25,.9,uCrack));
+    col=mix(col,glow*1.55,clamp(line*(.75+.65*uCrack),0.,1.));
+  }
+  gl_FragColor=vec4(col,uSkyAlpha);
+}
+`;
 
 const DOMAIN_SALT_VS = /* glsl */`
 precision highp float;
@@ -57,6 +108,8 @@ uniform vec3 bossPos;
 uniform float moving;
 uniform vec3 shockOrigin;
 uniform float shockAge;
+uniform float uShockStrength;
+uniform vec3 uShockTint;
 uniform sampler2D mirrorTex;
 uniform vec2 screenSize;
 uniform float mirrorOn;
@@ -67,7 +120,8 @@ uniform float uDomainRadius;
 uniform float uDomainFull;
 uniform float uArenaRadius;
 uniform float uSkyAmbient;
-${FXLAB_NOISE_GLSL}${FXLAB_SKY_GLSL}
+uniform float uCrack;
+${FXLAB_NOISE_GLSL}${FXLAB_SKY_GLSL}${DOMAIN_CRACK_GLSL}
 float fbm2(vec2 p){return vnoise(p)*.66+vnoise(p*2.03+17.1)*.34;}
 float hexDist(vec2 p){p=abs(p);return max(dot(p,normalize(vec2(1.,1.732))),p.x);}
 float hexEdge(vec2 uv){const vec2 r=vec2(1.,1.732);vec2 hh=r*.5;vec2 a=mod(uv,r)-hh;vec2 b=mod(uv-hh,r)-hh;
@@ -93,10 +147,10 @@ void main(){
   float shockGlow=0.;
   if(shockAge>0. && shockAge<3.2){
     float sd=length(p-shockOrigin.xz);
-    float front=shockAge*11.5;
-    float wave=exp(-pow((sd-front)*1.3,2.))*(1.-shockAge/3.2);
-    nOff+=(p-shockOrigin.xz)/(sd+1e-3)*wave*.15;
-    shockGlow=wave*1.15;
+    float front=shockAge*12.5;
+    float wave=exp(-pow((sd-front)*1.25,2.))*(1.-shockAge/3.2);
+    nOff+=(p-shockOrigin.xz)/(sd+1e-3)*wave*.15*uShockStrength;
+    shockGlow=wave*1.15*uShockStrength;
   }
 
   vec3 n=normalize(vec3(nOff.x,1.,nOff.y));
@@ -131,7 +185,19 @@ void main(){
   // Subtle violet-silver arena perimeter rune ring matching real CAVE_BOSS.r (14 m)
   float arenaRing=exp(-pow((domD-uArenaRadius)*2.2,2.))*(.36+.24*sin(skyTime*2.6+atan(vPos.z-uDomainOrigin.z,vPos.x-uDomainOrigin.x+1e-6)*8.));
   col+=vec3(.78,.56,1.0)*arenaRing*.58;
-  col+=vec3(.92,.62,1.0)*shockGlow*.72;
+  col+=uShockTint*shockGlow*.76;
+
+  if(uCrack>.001){
+    float spread=mix(2.5,32.,uCrack);
+    float radial=smoothstep(spread,spread*.15,bd);
+    vec2 ck=domainCrack((p-bossPos.xz)*.46);
+    float w=mix(.018,.11,uCrack);
+    float line=(1.-smoothstep(0.,w,ck.x))*radial;
+    float darkShard=step(ck.y,max(0.,uCrack-.35)*1.05)*radial*uCrack;
+    col=mix(col,col*.26+vec3(.02,.03,.08),darkShard*.62);
+    vec3 crackCol=mix(vec3(.88,.60,1.),vec3(1.,.96,1.),uCrack);
+    col=mix(col,crackCol*1.5,clamp(line*(.85+.5*uCrack),0.,1.));
+  }
 
   if(uDomainFull<0.5){
     float rim=smoothstep(1.8,0.0,abs(domD-uDomainRadius));
@@ -179,18 +245,28 @@ void main(){
 }
 `;
 
-// Recommended Option A: HP 100..55% Crimson Sunset (17.4h), smoothly shifting to Starry Milky Way (0.7h) at HP <= 20%
+// Dynamic Option A+ sky progression:
+// HP 100% Crimson Sunset (0.725) -> HP 55% Amethyst Twilight (0.775) -> HP <= 20% Starry Milky Way (0.030).
 export function domainTodForHpRatio(hpRatio) {
   const hp = clamp(Number.isFinite(hpRatio) ? hpRatio : 1, 0, 1);
-  if (hp >= 0.55) return 0.725;
+  if (hp >= 0.55) {
+    const p = clamp((1 - hp) / 0.45, 0, 1);
+    const s = p * p * (3 - 2 * p);
+    return 0.725 + s * 0.050;
+  }
   const p = clamp((0.55 - hp) / 0.35, 0, 1);
   const s = p * p * (3 - 2 * p);
-  return (0.725 + s * 0.305) % 1;
+  return (0.775 + s * 0.255) % 1;
 }
 
 export const DOMAIN_ARENA_RADIUS = 24;
+export const DOMAIN_EXPAND_SECONDS = 2.2;
+export const DOMAIN_CRACK_SECONDS = 1.4;
+export const DOMAIN_SHATTER_SECONDS = 1.6;
+const SHOCK_TINT_AMETHYST = new Color3(0.92, 0.62, 1.0);
+const SHOCK_TINT_GOLD = new Color3(1.0, 0.86, 0.42);
 
-export function createElenaDomain(world, { ios = false, touch = false, doc = globalThis.document } = {}) {
+export function createElenaDomain(world, { ios = false, touch = false, doc = globalThis.document, onEvent = null } = {}) {
   const scene = world.scene;
   const mobile = ios || touch;
   const mirrorRatio = ios ? 0.22 : touch ? 0.25 : 0.50;
@@ -214,13 +290,22 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
   let built = false;
   let disposed = false;
 
-  let mode = 'idle'; // 'idle' | 'expanding' | 'active' | 'shattering'
+  let mode = 'idle'; // 'idle' | 'expanding' | 'active' | 'cracking' | 'shattering'
   let phaseT = 0;
+  let crackDur = DOMAIN_CRACK_SECONDS;
+  let crackAmount = 0;
+  let invertPulse = 0;
   let radius = 0;
   let tod = 0.725;
   let clock = 0;
   let shockAge = 99;
+  let shockStrength = 1;
+  let shockGold = false;
   let lastBossActionId = null;
+  let lastBossSerial = null;
+  let lastBossRaysFired = 0;
+  let lastBossCharging = false;
+  let eventHook = typeof onEvent === 'function' ? onEvent : null;
 
   // Cave culling state (exact restoration on shatter / reset)
   let caveHidden = false;
@@ -244,15 +329,17 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
     if (built || disposed || !scene || scene.isDisposed) return built;
     built = true;
 
-    skyMat = new ShaderMaterial('v03-domain-sky-mat', scene, { vertexSource: FXLAB_SKY_VS, fragmentSource: FXLAB_SKY_FS }, {
+    skyMat = new ShaderMaterial('v03-domain-sky-mat', scene, { vertexSource: FXLAB_SKY_VS, fragmentSource: DOMAIN_SKY_FS }, {
       attributes: ['position'],
       defines: mobile ? ['#define MOBILE_DOMAIN'] : [],
-      uniforms: ['world', 'viewProjection', 'uSkyAlpha', ...FXLAB_SKY_UNIFORMS],
+      uniforms: ['world', 'viewProjection', 'uSkyAlpha', 'uCrack', 'uInvertPulse', ...FXLAB_SKY_UNIFORMS],
       needAlphaBlending: true,
     });
     skyMat.backFaceCulling = true;
     skyMat.disableDepthWrite = true;
     skyMat.setFloat('uSkyAlpha', 1);
+    skyMat.setFloat('uCrack', 0);
+    skyMat.setFloat('uInvertPulse', 0);
 
     // Unit-scale BACKSIDE sphere pinned at far Z in FXLAB_SKY_VS so cave camera.maxZ never clips the sunset/Milky Way!
     skyDome = MeshBuilder.CreateSphere('v03-domain-sky', { diameter: 4, segments: 24, sideOrientation: Mesh.BACKSIDE }, scene);
@@ -271,9 +358,9 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
       defines: mobile ? ['#define MOBILE_DOMAIN'] : [],
       uniforms: [
         'world', 'viewProjection', ...FXLAB_SKY_UNIFORMS,
-        'cameraPos', 'playerPos', 'bossPos', 'moving', 'shockOrigin', 'shockAge',
+        'cameraPos', 'playerPos', 'bossPos', 'moving', 'shockOrigin', 'shockAge', 'uShockStrength', 'uShockTint',
         'screenSize', 'mirrorOn', 'horizonFog', 'mirrorTexel',
-        'uDomainOrigin', 'uDomainRadius', 'uDomainFull', 'uArenaRadius', 'uSkyAmbient',
+        'uDomainOrigin', 'uDomainRadius', 'uDomainFull', 'uArenaRadius', 'uSkyAmbient', 'uCrack',
       ],
       samplers: ['mirrorTex'],
       needAlphaBlending: false,
@@ -286,6 +373,9 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
     saltMat.setFloat('uArenaRadius', DOMAIN_ARENA_RADIUS);
     saltMat.setVector3('shockOrigin', arenaCenter);
     saltMat.setFloat('shockAge', 99);
+    saltMat.setFloat('uShockStrength', 1);
+    saltMat.setColor3('uShockTint', SHOCK_TINT_AMETHYST);
+    saltMat.setFloat('uCrack', 0);
     saltMat.setFloat('mirrorOn', 0);
 
     ground = MeshBuilder.CreateGround('v03-domain-salt-ground', { width: 1200, height: 1200, subdivisions: 1 }, scene);
@@ -530,15 +620,44 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
         'radial-gradient(circle at 50% 50%,rgba(255,248,255,.88),rgba(240,120,175,.42) 52%,rgba(34,16,52,.35) 84%);';
       doc.body.append(shatterDom);
     }
-    // Instant glass-shatter peak masks the cave restoration seamlessly, then eases out over 420ms.
+    // Peak glass-shatter flash masks the single cave restoration without forcing a synchronous layout reflow.
     shatterDom.style.transition = 'none';
-    shatterDom.style.opacity = '0.96';
-    void shatterDom.offsetWidth;
-    setTimeout(() => {
-      if (!shatterDom) return;
-      shatterDom.style.transition = 'opacity .42s ease-out';
-      shatterDom.style.opacity = '0';
-    }, 140);
+    shatterDom.style.opacity = '0.94';
+    const scheduleOut = () => {
+      setTimeout(() => {
+        if (!shatterDom || disposed) return;
+        shatterDom.style.transition = 'opacity .48s ease-out';
+        shatterDom.style.opacity = '0';
+      }, 110);
+    };
+    if (typeof globalThis.requestAnimationFrame === 'function') globalThis.requestAnimationFrame(scheduleOut);
+    else scheduleOut();
+  }
+
+  function emitEvent(kind) {
+    if (!eventHook) return;
+    try { eventHook(kind); } catch { /* event hook is optional */ }
+  }
+
+  function syncCrackUniforms(val) {
+    crackAmount = val;
+    skyMat?.setFloat('uCrack', val);
+    saltMat?.setFloat('uCrack', val);
+  }
+
+  function enterShattering() {
+    mode = 'shattering';
+    phaseT = 0;
+    syncCrackUniforms(1);
+    setCaveHidden(false);
+    if (skyDome) skyDome.setEnabled(false);
+    if (shell) {
+      shell.position.copyFrom(arenaCenter);
+      shell.setEnabled(true);
+    }
+    if (saltMat) saltMat.setFloat('uDomainFull', 0);
+    flashShatterDom();
+    emitEvent('shatter-peak');
   }
 
   function prepare() {
@@ -565,15 +684,22 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
     phaseT = 0;
     radius = 0.5;
     tod = 0.725;
+    invertPulse = 0;
+    syncCrackUniforms(0);
     shockAge = 0.01;
+    shockStrength = 1.45;
+    shockGold = false;
     shockOrigin.copyFrom(origin);
 
     applySky(tod);
+    skyMat.setFloat('uInvertPulse', 0);
     saltMat.setVector3('uDomainOrigin', arenaCenter);
     saltMat.setFloat('uDomainRadius', radius);
     saltMat.setFloat('uDomainFull', 0);
     saltMat.setVector3('shockOrigin', shockOrigin);
     saltMat.setFloat('shockAge', shockAge);
+    saltMat.setFloat('uShockStrength', shockStrength);
+    saltMat.setColor3('uShockTint', SHOCK_TINT_AMETHYST);
 
     ground.setEnabled(true);
     shell.position.copyFrom(origin);
@@ -590,11 +716,14 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
     if (!ensureBuilt()) return false;
     origin.set(at?.x ?? arenaCenter.x, arenaCenter.y, at?.z ?? arenaCenter.z);
     mode = 'active';
-    phaseT = 2.4;
+    phaseT = DOMAIN_EXPAND_SECONDS;
     radius = 58;
     tod = domainTodForHpRatio(hpRatio);
+    invertPulse = 0;
+    syncCrackUniforms(0);
 
     applySky(tod);
+    skyMat.setFloat('uInvertPulse', 0);
     saltMat.setVector3('uDomainOrigin', arenaCenter);
     saltMat.setFloat('uDomainRadius', radius);
     saltMat.setFloat('uDomainFull', 1);
@@ -609,26 +738,34 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
     return true;
   }
 
-  function shatter() {
+  function shatter({ crackDuration = DOMAIN_CRACK_SECONDS, immediate = false } = {}) {
     if (mode !== 'active' && mode !== 'expanding') return false;
-    mode = 'shattering';
+    if (immediate || !(crackDuration > 0) || !caveHidden) {
+      enterShattering();
+      return true;
+    }
+    mode = 'cracking';
     phaseT = 0;
-    setCaveHidden(false);
-    if (skyDome) skyDome.setEnabled(false);
+    crackDur = crackDuration;
+    syncCrackUniforms(0.06);
     if (shell) {
-      shell.position.copyFrom(arenaCenter);
+      shell.position.copyFrom(bossPos);
+      shell.scaling.setAll(46);
       shell.setEnabled(true);
     }
-    if (saltMat) saltMat.setFloat('uDomainFull', 0);
-    flashShatterDom();
+    emitEvent('crack-start');
     return true;
   }
 
-  function triggerShockwave(pos = null) {
-    if (mode !== 'active' && mode !== 'expanding') return;
+  function triggerShockwave(pos = null, { strength = 1, gold = false } = {}) {
+    if (mode !== 'active' && mode !== 'expanding' && mode !== 'cracking') return;
     shockAge = 0.01;
+    shockStrength = clamp(Number.isFinite(strength) ? strength : 1, 0.3, 2.2);
+    shockGold = !!gold;
     shockOrigin.set(pos?.x ?? bossPos.x, arenaCenter.y, pos?.z ?? bossPos.z);
     saltMat?.setVector3('shockOrigin', shockOrigin);
+    saltMat?.setFloat('uShockStrength', shockStrength);
+    saltMat?.setColor3('uShockTint', shockGold ? SHOCK_TINT_GOLD : SHOCK_TINT_AMETHYST);
   }
 
   function update(dt, { player = null, boss = null } = {}) {
@@ -639,7 +776,7 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
     clock += step;
     if (shockAge < 4.0) shockAge += step;
 
-    // Track boss HP -> dynamic Recommended Option A Crimson Sunset -> Starry Milky Way transition!
+    // Track boss HP -> continuous Crimson Sunset -> Amethyst Twilight -> Starry Milky Way transition!
     if (boss?.brain && Number.isFinite(boss.brain.hp) && boss.brain.maxHp > 0) {
       const targetTod = domainTodForHpRatio(boss.brain.hp / boss.brain.maxHp);
       const diff = targetTod - tod;
@@ -648,11 +785,24 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
         tod = (tod + wrappedDiff * Math.min(1, step * 1.6) + 1) % 1;
         applySky(tod);
       }
-      // Fire water shockwave automatically whenever Mourning Elena launches a new attack/spell!
-      const actionId = boss.brain.actionId ?? boss.brain.state ?? null;
-      if (actionId && actionId !== lastBossActionId && /cast|slam|ring|burst|wave|attack/i.test(String(actionId))) {
-        triggerShockwave(boss.actor?.position);
+      // Fire water shockwave on every Death Ray shot, charge launch, spell start, or mock actionId!
+      const b = boss.brain;
+      const raysFired = Number.isFinite(b.raysFired) ? b.raysFired : 0;
+      const serial = b.serial ?? null;
+      const charging = b.repositioning === true && b.moveKind === 'charge' && (b.time ?? 0) >= 0.9;
+      const actionId = b.actionId ?? b.state ?? null;
+      if (raysFired > lastBossRaysFired) {
+        triggerShockwave(boss.actor?.position, { strength: 0.95 });
+      } else if (charging && !lastBossCharging) {
+        triggerShockwave(boss.actor?.position, { strength: 1.25 });
+      } else if (serial !== null && serial !== lastBossSerial && b.mode === 'attack') {
+        triggerShockwave(boss.actor?.position, { strength: 0.78 });
+      } else if (actionId && actionId !== lastBossActionId && /cast|slam|ring|burst|wave|attack/i.test(String(actionId))) {
+        triggerShockwave(boss.actor?.position, { strength: 1.0 });
       }
+      lastBossRaysFired = raysFired;
+      lastBossSerial = serial;
+      lastBossCharging = charging;
       lastBossActionId = actionId;
     }
 
@@ -662,26 +812,32 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
       bossPos.copyFrom(arenaCenter);
     }
 
-    // Domain Expansion / Shatter state machine
+    if (invertPulse > 0) {
+      invertPulse = Math.max(0, invertPulse - step * 2.6);
+      skyMat.setFloat('uInvertPulse', invertPulse);
+    }
+
+    // Domain Expansion / Crack / Shatter state machine
     if (mode === 'expanding') {
       phaseT += step;
-      const p = clamp(phaseT / 2.4, 0, 1);
-      // Smooth S-curve prevents abrupt 0.39s cave pop-out while fading the sunset sky smoothly in.
-      const ease = p * p * (3 - 2 * p);
+      const p = clamp(phaseT / DOMAIN_EXPAND_SECONDS, 0, 1);
+      // Brief gather (0..22%) followed by explosive outward surge so the dome sweeps cleanly across the arena.
+      const ease = p < 0.22 ? (p / 0.22) * (p / 0.22) * 0.10 : 0.10 + 0.90 * smoothstep01((p - 0.22) / 0.78);
       radius = lerp(0.5, 58, ease);
       shell.scaling.setAll(radius);
-      shellMat.setFloat('uOpacity', Math.sin(p * Math.PI) * 1.15);
+      // Shell flares brightest right across the r=24m swap threshold to mask cave disappearance seamlessly.
+      const swapPeak = Math.exp(-Math.pow((radius - 25) / 11, 2));
+      shellMat.setFloat('uOpacity', Math.sin(p * Math.PI) * 1.1 + swapPeak * 0.65);
       saltMat.setFloat('uDomainRadius', radius);
       if (radius > 24 && !caveHidden) {
         setCaveHidden(true);
-        skyFade = 0.05;
-        skyMat.setFloat('uSkyAlpha', skyFade);
+        skyFade = 1;
+        invertPulse = 1;
+        skyMat.setFloat('uSkyAlpha', 1);
+        skyMat.setFloat('uInvertPulse', 1);
         skyDome.setEnabled(true);
         applySky(tod);
-      }
-      if (caveHidden && skyFade < 1) {
-        skyFade = Math.min(1, skyFade + step * 2.4);
-        skyMat.setFloat('uSkyAlpha', skyFade);
+        emitEvent('cave-hidden');
       }
       if (p >= 1) {
         mode = 'active';
@@ -691,13 +847,27 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
         saltMat.setFloat('uDomainFull', 1);
         applySky(tod);
       }
+    } else if (mode === 'cracking') {
+      phaseT += step;
+      const p = clamp(phaseT / Math.max(0.1, crackDur), 0, 1);
+      // Initial hairline spiderweb spreads rapidly across sky & mirror before explosive shatter at p=1.
+      const ck = clamp(0.06 + 0.94 * (p * p * (1.8 - 0.8 * p)), 0, 1);
+      syncCrackUniforms(ck);
+      if (shell) {
+        shell.position.copyFrom(bossPos);
+        shell.scaling.setAll(lerp(46, 14, p * p));
+        shellMat.setFloat('uOpacity', 0.28 + 0.95 * p);
+      }
+      if (p >= 1) {
+        enterShattering();
+      }
     } else if (mode === 'shattering') {
       phaseT += step;
-      const p = clamp(phaseT / 1.9, 0, 1);
+      const p = clamp(phaseT / DOMAIN_SHATTER_SECONDS, 0, 1);
       const ease = p * p;
-      radius = lerp(52, 0.2, ease);
+      radius = lerp(44, 0.2, ease);
       shell.scaling.setAll(Math.max(0.5, radius));
-      shellMat.setFloat('uOpacity', (1 - p) * 1.1);
+      shellMat.setFloat('uOpacity', (1 - p) * 1.15);
       saltMat.setFloat('uDomainRadius', radius);
       if (p >= 1) {
         reset();
@@ -744,8 +914,16 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
     mode = 'idle';
     phaseT = 0;
     radius = 0;
+    invertPulse = 0;
+    syncCrackUniforms(0);
+    skyMat?.setFloat('uInvertPulse', 0);
     shockAge = 99;
+    shockStrength = 1;
+    shockGold = false;
     lastBossActionId = null;
+    lastBossSerial = null;
+    lastBossRaysFired = 0;
+    lastBossCharging = false;
     lastPlayerPos.set(NaN, NaN, NaN);
     setCaveHidden(false);
     syncMirrorAttachment(false);
@@ -781,9 +959,11 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
 
   return {
     get mode() { return mode; },
-    get active() { return mode === 'expanding' || mode === 'active' || mode === 'shattering'; },
+    get active() { return mode !== 'idle'; },
     get caveHidden() { return caveHidden; },
     get tod() { return tod; },
+    get crack() { return crackAmount; },
+    setOnEvent(fn) { eventHook = typeof fn === 'function' ? fn : null; },
     prepare,
     expand,
     activateImmediate,
@@ -798,6 +978,7 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
         caveHidden,
         radius: +radius.toFixed(2),
         tod: +tod.toFixed(3),
+        crack: +crackAmount.toFixed(3),
         mirrorRatio,
         mirrorSupported,
         mirrorAttached,

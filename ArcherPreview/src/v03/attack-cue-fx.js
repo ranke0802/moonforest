@@ -3,6 +3,7 @@ import {prepareModelShaders} from '../boss-shader-warmup.js';
 import {CAVE_FOG_GLSL} from '../cave-fog-cover.js';
 import {hitMarkMaterial} from './hit-marks.js';
 import {tellState} from './attack-tells.js';
+import {playElenaSfx} from './elena-sfx.js';
 
 // Monster attack cues (2026-12-03, user): the strike shows as a swing trail, the way the warrior's own
 // sword leaves one, and what the trail passes through is what the attack hits.
@@ -221,7 +222,24 @@ export function createAttackCues({scene,encounters=()=>null,sound=()=>{},flashPo
    if(disposed)return;
    const list=encounters(),clock=seconds();
    if(list)for(let i=0;i<list.length;i++){
-    const foe=list[i];if(!foe?.active||!foe.brain||!foe.tellState)continue;
+    const foe=list[i];if(!foe?.active||!foe.brain)continue;
+    // 0.3 Mourning Elena 2P curated danger glint & warning cue for charge and Death Ray / Infernal Hands
+    // (reuses the pooled 1-DC hit-marks glintDanger sprite: 0 new meshes, 0 new shaders).
+    if(foe.kind==='elena'&&foe.phase===2&&foe.brain.chapterMagic&&foe.brain.hp>0&&!foe.storyHold&&!(foe.brain.stagger>0)){
+     const b=foe.brain;
+     let note=tracked.get(foe);if(!note){note={serial:-1,sounded:-1,trail:-1,glinted:-1};tracked.set(foe,note);}
+     const chargeCue=b.repositioning===true&&b.moveKind==='charge'&&b.time>=.25&&b.time<.85;
+     const magic=b.mode==='attack'&&!b.impacted?b.spell?.magic:null;
+     const spellRem=magic?Math.max(0,(b.castWarningDuration??1)-(b.castWarningElapsed??0)):-1;
+     const spellCue=(magic==='ray'||magic==='hands')&&spellRem>.02&&spellRem<=.52;
+     if((chargeCue||spellCue)&&note.glinted!==b.serial){
+      note.glinted=b.serial;
+      fireGlint(foe,true);
+      playElenaSfx(sound,'rayWarn',{position:foe.actor?.position??null});
+     }
+     continue;
+    }
+    if(!foe.tellState)continue;
     const s=foe.tellState;
     let note=tracked.get(foe);if(!note){note={serial:-1,sounded:-1,trail:-1,glinted:-1};tracked.set(foe,note);}
     if(s.windup){

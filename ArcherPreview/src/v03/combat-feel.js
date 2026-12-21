@@ -17,12 +17,13 @@ import {reducedMotion,vibrate as buzz} from './accessibility.js';
 //   a heavy attack that fells a foe says so and earns FINISH_XP of its kill experience more.
 // Nothing here allocates per frame. Idle (no hit, no kick, no counter, no fight) update() returns at once.
 export const FREEZE_SCALE=.06;
-export const HIT_STOP=Object.freeze({light:.042,lightFinish:.075,heavy:.115,parryRiposte:.130,counter:.085,justGuard:.125,kill:.140,heavyKill:.195,signatureKill:.200,chain:.065,wave:.065,waveKill:.110});
+export const HIT_STOP=Object.freeze({light:.042,lightFinish:.075,heavy:.115,parryRiposte:.130,counter:.085,justGuard:.125,postureBreak:.150,kill:.140,heavyKill:.195,signatureKill:.200,chain:.065,wave:.065,waveKill:.110});
 // rollHeavy / rollKill: view roll in radians at the peak of the kick (single directional punch + 1 damped return).
-export const KICK=Object.freeze({light:.072,lightFinish:.130,wave:.105,heavy:.195,kill:.215,signatureKill:.255,chain:.090,justGuard:.205,playerHit:.145,block:.075,seconds:.20,rollHeavy:.022,rollKill:.032,rollJustGuard:.026,rollPlayerHit:.020});
+export const KICK=Object.freeze({light:.072,lightFinish:.130,wave:.105,heavy:.195,kill:.215,signatureKill:.255,chain:.090,justGuard:.205,postureBreak:.235,playerHit:.145,block:.075,seconds:.20,rollHeavy:.022,rollKill:.032,rollJustGuard:.026,rollPostureBreak:.030,rollPlayerHit:.020});
 // Lightweight 0-cost slow-motion tails (decoupled from legacy focus-lines slow-fx setting).
 export const SLOW_TAIL=Object.freeze({
  justGuard:Object.freeze({scale:.24,seconds:.24}),
+ postureBreak:Object.freeze({scale:.22,seconds:.28}),
  parryRiposte:Object.freeze({scale:.30,seconds:.22}),
  evade:Object.freeze({scale:.38,seconds:.20}),
  kill:Object.freeze({scale:.22,seconds:.32}),
@@ -44,6 +45,7 @@ export const FOV_PUNCH=Object.freeze({
  heavy:Object.freeze({drop:.065,hold:.06,fade:.18}),
  parryRiposte:Object.freeze({drop:.075,hold:.07,fade:.20}),
  justGuard:Object.freeze({drop:.085,hold:.09,fade:.22}),
+ postureBreak:Object.freeze({drop:.095,hold:.10,fade:.24}),
  kill:Object.freeze({drop:.085,hold:.09,fade:.26}),
  signatureKill:Object.freeze({drop:.115,hold:.15,fade:.38}),
 });
@@ -53,6 +55,7 @@ export const TONE_PULSE=Object.freeze({
  heavy:Object.freeze({dim:0,cool:0,sat:1,hold:0,fade:0}),
  parryRiposte:Object.freeze({dim:0,cool:0,sat:1,hold:0,fade:0}),
  justGuard:Object.freeze({dim:0,cool:0,sat:1,hold:0,fade:0}),
+ postureBreak:Object.freeze({dim:0,cool:0,sat:1,hold:0,fade:0}),
  kill:Object.freeze({dim:0,cool:0,sat:1,hold:0,fade:0}),
  signatureKill:Object.freeze({dim:0,cool:0,sat:1,hold:0,fade:0}),
 });
@@ -85,7 +88,7 @@ export function createCombatFeel({camera=()=>null,controller=()=>null,battle=()=
  // and undone right after render(), so physics, collision and pose sampling stay untouched.
  let tremorFoe=null,tremorAge=-1,tremorDur=0,tremorAmp=0,tremorDirX=1,tremorDirZ=0,tremorAppliedX=0,tremorAppliedZ=0,tremorNode=null;
  let finishKind=null,finishAt=-1,stopAction=null,disposed=false;
- const stats={hits:0,heavy:0,kills:0,heavyKills:0,counters:0,counterHits:0,justGuards:0,parryRipostes:0,playerHits:0,blocks:0,stops:0,waves:0,signatureKills:0,encounterBeats:0};
+ const stats={hits:0,heavy:0,kills:0,heavyKills:0,counters:0,counterHits:0,justGuards:0,postureBreaks:0,parryRipostes:0,playerHits:0,blocks:0,stops:0,waves:0,signatureKills:0,encounterBeats:0};
  // The warning cue's options: audio.play reads them during the call; the foe's position is let go after it.
  const warning={position:null,volume:.4};
  const killAudioOpt={position:null,volume:.85};
@@ -219,9 +222,9 @@ export function createCombatFeel({camera=()=>null,controller=()=>null,battle=()=
   const scale=clamp(radius/.72,.78,1.75);
   return strong?clamp(.095*scale,.080,.135):clamp(.062*scale,.052,.088);
  }
- function startTremor(foe,strong=false,durOverride=0){
+ function startTremor(foe,strong=false,durOverride=0,ampScale=1){
   if(reduced()||!foe?.carrier?.position)return;
-  const amp=tremorAmpFor(foe,strong),dur=durOverride>0?durOverride:(strong?.17:.12);
+  const amp=tremorAmpFor(foe,strong)*(Number.isFinite(ampScale)&&ampScale>0?ampScale:1),dur=durOverride>0?durOverride:(strong?.17:.12);
   if(!(amp>0)||!(dur>0))return;
   afterRender();
   tremorFoe=foe;tremorAge=0;tremorDur=dur;tremorAmp=amp;
@@ -308,7 +311,8 @@ export function createCombatFeel({camera=()=>null,controller=()=>null,battle=()=
    const id=action?.id??null,first=id===null||id!==stopAction;stopAction=id;
    // Distinguish the 2nd combo's follow-cut finisher (clip time >= 1.05s) from lighter opener hits.
    const lightFinish=!heavy&&!isShieldPush&&state==='attack'&&Number.isFinite(action?.time)&&action.time>=1.05;
-   startTremor(foe,heavy||parryRiposte||killed||lightFinish);
+   const mourningPoise=foe.kind==='elena'&&foe.phase===2&&foe.brain.chapterMagic&&!(foe.brain.stagger>0)&&(foe.brain.mode==='attack'||(foe.brain.repositioning&&foe.brain.moveKind==='charge'));
+   startTremor(foe,(heavy||parryRiposte||killed||lightFinish)&&!mourningPoise,0,mourningPoise?.4:1);
    if(killed){
     stats.kills++;
     const signature=!skill&&foe.risesAgain!==true&&isSignatureFoe(foe)===true;
@@ -346,6 +350,18 @@ export function createCombatFeel({camera=()=>null,controller=()=>null,battle=()=
    kickFrom(foe,false,KICK.justGuard,0,-1,KICK.rollJustGuard);
    startFov(FOV_PUNCH.justGuard);startTone(TONE_PULSE.justGuard);vibrate(28);
    startTremor(foe,true);
+  },
+  // Boss super-armor posture break (0.3 Mourning Elena shield-push stun or parry interrupt):
+  // explosive hit-stop, slow tail, FOV punch, directional roll kick, heightened tremor & riposte window.
+  postureBreak(foe,{towardFoe=true}={}){
+   if(disposed)return;
+   stats.postureBreaks++;
+   parryCounterLeft=PARRY_COUNTER.seconds;parryCounterHits=0;
+   freeze(HIT_STOP.postureBreak);startSlow(SLOW_TAIL.postureBreak);
+   kickFrom(foe,towardFoe,KICK.postureBreak,0,-1,KICK.rollPostureBreak);
+   startFov(FOV_PUNCH.postureBreak);startTone(TONE_PULSE.postureBreak);vibrate(32);
+   startTremor(foe,true,.24,1.35);
+   startFocus(foe,.45,.30);
   },
   // Shared signature finish beat (tutorial first wolf & upcoming 2/3/4 boss kills).
   signatureKill(foe,options={}){

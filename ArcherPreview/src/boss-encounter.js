@@ -635,18 +635,25 @@ export class BossEncounter {
         // Optional light-combo reaction (an edition sets combat.lightHit): normal
         // hits make smaller foes flinch and slide back a little.
         const light=this.combat.lightHit,flinch=!!light&&!hit.heavy&&!shieldPush&&!light.skip?.includes(this.kind);
+        const wasMourningArmored=this.kind==='elena'&&this.phase===2&&this.brain.chapterMagic&&!(this.brain.stagger>0)&&(this.brain.mode==='attack'||(this.brain.repositioning&&this.brain.moveKind==='charge'));
         if(!this.brain.hit(shieldPush?{...hit,heavy:true,ignoreDefense:true}:flinch?{...hit,interruptsBoss:true}:hit))continue;
-        if(breakGuard){
+        const postureBroken=wasMourningArmored&&this.brain.hp>0&&this.brain.stagger>=1;
+        if(breakGuard||postureBroken){
           const head=this.nodes['mixamorig:Head']??this.nodes.Head;
           const at=head?.getAbsolutePosition()??this.damageNumberPosition();
-          this.onDamage(at.add(new Vector3(0,.3,0)),'BREAK',false,'guard-break');
+          this.onDamage(at.add(new Vector3(0,postureBroken?.35:.3,0)),'BREAK',postureBroken,'guard-break');
         }
         if(!shieldPush)this.combat.onBladeContact?.(sample.actionId);
         if(flinch&&this.brain.hp>0&&this.brain.mode!=='down'&&!this.brain.unflinching){const away=this.actor.position.subtract(player.position);away.y=0;if(away.lengthSquared()>1e-8)this.knockVelocity.copyFrom(away.normalize().scale(light.push));}
         if(this.brain.hp>0)this.animator?.reactToHit?.();
         hitStop=Math.max(hitStop,contacts.hitStop);this.hitCount++;
-        this._flashTint=parryRiposte&&this.world?.gameplayV03?PARRY_FLASH_TINT:null;
-        applyHitFlash(this.asset?.meshes,this.brain.flash,this.brain.flashDuration,this._flashTint);
+        if(postureBroken){
+          this.triggerFlash(.55,{parry:true});
+          try{this.world?.v03?.onBossPostureBreak?.(this,{fromJustGuard:false});}catch(error){console.warn('[posture break]',error);}
+        }else{
+          this._flashTint=parryRiposte&&this.world?.gameplayV03?PARRY_FLASH_TINT:null;
+          applyHitFlash(this.asset?.meshes,this.brain.flash,this.brain.flashDuration,this._flashTint);
+        }
         const mourningPoise=this.kind==='elena'&&this.phase===2&&this.brain.chapterMagic&&!this.brain.stagger&&this.brain.mode!=='down';
         if((hit.heavy||shieldPush)&&!mourningPoise){
           this.heavyCount++;const away=this.actor.position.subtract(player.position);away.y=0;
@@ -665,7 +672,7 @@ export class BossEncounter {
         }else if(hit.heavy||shieldPush){
           this.heavyCount++;
         }
-        this.lastHit=grounded?'다운·기상 중 추가 타격':mourningPoise?'강공격 명중 · 보스 기술 유지':hit.heavy?'강공격 명중 · 넉백':shieldPush?'방패 명중 · 넉백':this.brain.stagger?'검 명중 · 경직':'검 명중 · 보스 기술 유지';
+        this.lastHit=grounded?'다운·기상 중 추가 타격':postureBroken?'방패 강타 · 마녀 자세 붕괴!':mourningPoise?'강공격 명중 · 보스 기술 유지':hit.heavy?'강공격 명중 · 넉백':shieldPush?'방패 명중 · 넉백':this.brain.stagger?'검 명중 · 경직':'검 명중 · 보스 기술 유지';
         this.onDamage(this.damageNumberPosition(),hit.damage,hit.heavy,'enemy',hit.burstIndex,hit.critical,this);this.onChange(this);
       }
     }else this.gate.previous=null;
@@ -756,6 +763,7 @@ export class BossEncounter {
     // The shield may cross a body hit while the sword is drawn back. A
     // charging warrior takes that hit, including a knockdown, through armor.
     if((shieldContact&&!(action?.greatAttack?.charging&&bodyContact))||casting){
+      const wasMourningArmored=this.kind==='elena'&&this.phase===2&&this.brain.chapterMagic&&!(this.brain.stagger>0)&&(this.brain.mode==='attack'||(this.brain.repositioning&&this.brain.moveKind==='charge'));
       this.brain.parry();this.lastHit='블록 · 보스 1초 경직';
       // Optional just guard (an edition sets combat.justGuard): a shield raised
       // just before contact staggers the attacker longer and is reported once.
@@ -764,9 +772,11 @@ export class BossEncounter {
       if(isJust){
         if(Number.isFinite(this.brain.stagger))this.brain.stagger=Math.max(this.brain.stagger,just.stagger??0);
         this.lastHit='저스트 가드';try{this.combat.onJustGuard?.(this);}catch(error){console.warn('[just guard]',error);}
+      }else if(wasMourningArmored&&this.brain.hp>0){
+        try{this.world?.v03?.onBossPostureBreak?.(this,{fromJustGuard:false,towardFoe:false});}catch(error){console.warn('[posture break]',error);}
       }
       if(this.actor)this.bossReaction.start(this.actor.position.subtract(this.player.position),{flashDuration:.45,recoil:false});
-      this._flashTint=isJust&&this.world?.gameplayV03?PARRY_FLASH_TINT:null;
+      this._flashTint=(isJust||wasMourningArmored)&&this.world?.gameplayV03?PARRY_FLASH_TINT:null;
       applyHitFlash(this.asset?.meshes,this.brain.flash,this.brain.flashDuration,this._flashTint);
       this.onDamage(this.player.position.add(new Vector3(0,playerDimensions(this.player).feedbackHeight,0)),'BLOCK',false,'block',0,false,null,this);this.onChange(this);
     }else this.hitPlayer(damage,source,{superArmor:action?.state==='judgment'&&action.actionId!=null,knockdown:heavy,push});

@@ -195,7 +195,9 @@ export class GroundSpellTelegraph {
     const visible=!!this.plan&&this.plan.ground.fill.indices.length>0&&Number.isFinite(elapsed)&&Number.isFinite(impactTime)&&elapsed>=0&&(flash||elapsed<=impactTime+ELENA_GROUND_FLASH_TIME);
     this.mesh.setEnabled(visible);this.rim.setEnabled(visible);if(!visible)return;
     const active=flash||elapsed>=impactTime,progress=clamp(elapsed/Math.max(.001,impactTime),0,1);
-    this.material.alpha=active?.48:.11+.15*progress;this.rimMaterial.alpha=active?1:.65+.3*progress;
+    const domainBoost=this.world?.elenaDomainActive===true;
+    this.material.alpha=active?(domainBoost?.62:.48):(domainBoost?.20+.24*progress:.11+.15*progress);
+    this.rimMaterial.alpha=active?1:(domainBoost?.82+.18*progress:.65+.3*progress);
   }
   reset(){this.serial=null;this.plan=null;this.fired=false;if(!this.disposed){this.mesh.setEnabled(false);this.rim.setEnabled(false);}}
   dispose(){if(this.disposed)return;this.reset();this.mesh.dispose();this.rim.dispose();for(const entry of this.topologies){entry.fill.dispose();entry.rim.dispose();}this.topologies=[];this.material.dispose();this.rimMaterial.dispose();this.disposed=true;}

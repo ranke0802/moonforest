@@ -5,6 +5,7 @@ import {playerDimensions} from '../player-dimensions.js';
 import {hitScale} from '../hit-scale.js';
 import {shieldIntercepts} from '../player-strikes.js';
 import {createMagicView} from './elena-magic-view.js';
+import {playElenaSfx} from './elena-sfx.js';
 
 const SINK=.64;
 // spellContains destructures its options: the player probe is rewritten per test, the ray probe never changes.
@@ -29,8 +30,9 @@ export class ChapterElenaMagic extends GroundSpellTelegraph {
     if(fresh){
       this.rayLength=null;
       const poison=options.magic==='poison',hands=options.magic==='hands';
-      this.material.emissiveColor.set(poison?.26:hands?.56:.61,poison?.65:.04,poison?.08:hands?.22:.82);
-      this.rimMaterial.emissiveColor.set(poison?.65:1,poison?.98:.24,poison?.2:hands?.52:1);
+      const onMirror=this.world?.elenaDomainActive===true;
+      this.material.emissiveColor.set(poison?.26:hands?.62:onMirror?.74:.61,poison?.65:onMirror?.12:.04,poison?.08:hands?.28:onMirror?.96:.82);
+      this.rimMaterial.emissiveColor.set(poison?.65:1,poison?.98:onMirror?.44:.24,poison?.2:hands?.58:1);
     }
     return plan;
   }
@@ -63,6 +65,7 @@ export class ChapterElenaMagic extends GroundSpellTelegraph {
       beam.position.set(origin.x,origin.y+(owner.phase===2?1.2:.93),origin.z);
       beam.rotation.y=Math.atan2(direction.x,direction.z);
       beam.scaling.set(shape.halfWidth*2.8,1,length);beam.age=0;beam.opacity=1;beam.setEnabled(true);
+      if(!safe&&owner.phase===2)playElenaSfx(this.world?.v03?.playSound,'rayFire',{position:beam.position});
       if(!safe&&this.intersects(plan,player)){
         this.source.copyFrom(beam.position);
         this.guard.copyFrom(player.position);this.guard.y+=playerDimensions(player).guardHeight;
@@ -77,6 +80,7 @@ export class ChapterElenaMagic extends GroundSpellTelegraph {
     }
     if(spec.magic==='hands'){
       this.area(this.view.hands,shape,ground);this.view.hands.scaling.y=.05;
+      if(!safe)playElenaSfx(this.world?.v03?.playSound,'handsCast',{position:this.view.hands.position});
       if(!safe&&!owner.externalHold&&!owner.combat.grabOwner&&action?.state!=='dodge'&&this.intersects(plan,player)){
         this.caught=player;this.owner=owner;this.gripAt.copyFrom(player.position);this.below=0;
         owner.combat.grabOwner=owner;owner.onPlayerHit(0,{captured:true});

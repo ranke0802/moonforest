@@ -46,7 +46,8 @@ import {createVivianVisual} from './vivian-visual.js';
 import {createCinemaFrame,createRift} from './elena-cinema.js';
 import {createTurnArms} from './elena-limbs.js';
 import {createSaintFallPose} from './elena-fall-pose.js';
-import {createElenaDomain} from './elena-domain.js';
+import {createElenaDomain,DOMAIN_CRACK_SECONDS} from './elena-domain.js';
+import {playElenaSfx} from './elena-sfx.js';
 import {reducedMotion} from './accessibility.js';
 
 export const ELENA_FIGHT=Object.freeze({
@@ -56,10 +57,10 @@ export const ELENA_FIGHT=Object.freeze({
  // Speaker stands center-right facing the foreground listener on the far right, keeping the speaker's face
  // clear of both the left 2D portrait and the listener.
  intro:Object.freeze({burst:3,last:5,body:.78,heroEye:1.22,face:4.8,close:3.9,hero:4.7,side:.52,beta:1.38,shift:.82,stand:3.7,blend:.28}),
- // The turn, seconds from her fall (~9.4 s total): her limbs erupt over 3.2 s and writhe for ~1.1 s
- // before the white flash asks for the swap (transformDelay); the black veil only if the witch is late;
- // after the witch stands: the limbs draw back, the camera frames her full height, her line, her title.
- turn:Object.freeze({grow:Object.freeze([.3,3.5]),pulse:1.15,pulse2:2.55,pulse3:3.75,flash:4.6,veilAt:5.5,veilCap:12.5,retract:2.4,crane:3.6,frontBeta:1.5,near:.92,back:.1,line:.85,title:2,hold:4.8,cap:16}),
+ // The turn, seconds from her fall (~7.7 s total): her limbs erupt over 2.7 s in a crimson-violet
+ // vortex -> 0.28 s abyssal blackout + moonlight silhouette burst swaps cleanly into full 1:1 4.5 m
+ // Mourning Witch (zero balloon scaling) -> 0.55 s still beat -> Mirror of Sorrow Domain Expansion.
+ turn:Object.freeze({grow:Object.freeze([.3,3.0]),pulse:1.0,pulse2:2.1,blackout:3.18,flash:3.46,veilAt:4.5,veilCap:12.5,domainDelay:.55,retract:1.9,crane:3.2,frontBeta:1.54,near:.92,back:.12,line:.75,title:1.85,hold:4.6,cap:16}),
  // Her fall: the witch's collapse before the veil is `ending` below (it was collapse: 2.2 s); the longest
  // wait for the saint, the pauses before the rift and the shroud, the vanishing.
  // The swap is asked for only once the veil is dark (its fade is .35 s: Astra 0024 saw opacity 0).
@@ -136,7 +137,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
  const cut={active:false,done:false,kind:null,time:0,revealAt:null,radius:null,limit:null,lower:null,beta:null,betaLimit:null,alpha:null,veil:null,veilOn:false,held:null,lineSaid:false,introShot:-1,
   focus:{x:0,y:0,z:0,snap:false},view:{x:0,y:0,z:0,snap:false},shot:{alpha:null,beta:null,radius:null,rate:1.5},shake:0,applied:0,at:{x:0,y:0,z:0},
   camera:null,fov:null,target:{x:0,y:0,z:0},aimed:false,
-  pulsed:false,pulsed2:false,pulsed3:false,flashed:false,titled:false,introLine:-1,introWho:null,introDone:false};
+  pulsed:false,pulsed2:false,blackedOut:false,flashed:false,domainFired:false,titled:false,introLine:-1,introWho:null,introDone:false};
  // end: the opening turn about the falling witch (planEnding, updateEnding); halo holds her nodes only while the cut plays.
  const fall={revision:0,line:0,lineAt:0,shot:null,phase:null,done:false,at:{x:0,z:0},away:{x:0,z:1},summoned:null,talking:false,blocks:[],rift:{x:0,y:0,z:0},vivian:null,shroud:null,from:{x:0,z:0},to:{x:0,z:0},flashed:false,step2:false,
   staged:false,pose:null,posed:null,poseScene:null,reach:0,plea:0,altar:{x:0,z:-1},warmed:false,saint:{foe:null,x:0,y:0,z:0,sx:1,sy:1,sz:1},
@@ -187,7 +188,16 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   }
   disposeEffects();fxScene=scene;
   const ios=doc?.documentElement?.dataset?.v03Ios==='1';
-  fx={arms:createTurnArms(scene),rift:createRift(scene),domain:createElenaDomain(api.world,{ios,touch:!!api.world?.touchDevice,doc})};
+  const domain=createElenaDomain(api.world,{ios,touch:!!api.world?.touchDevice,doc,onEvent:kind=>{
+   if(kind==='cave-hidden'&&cut.active&&cut.kind==='turn'){
+    cut.shake=Math.max(cut.shake,.18);
+    frame().flash('#7a26b8',.46,360);
+   }else if(kind==='shatter-peak'){
+    if(cut.active)cut.shake=Math.max(cut.shake,.24);
+    playElenaSfx(api.playSound,'domainShatter',{position:fall.at});
+   }
+  }});
+  fx={arms:createTurnArms(scene),rift:createRift(scene),domain};
   return fx;
  }
  function disposeEffects(){if(fxReady)dropped=true;fx?.domain?.dispose();fx?.vivian?.dispose();fx?.shroud?.dispose();fx?.arms.dispose();fx?.rift.dispose();fx=null;fxScene=null;fxReady=null;}
@@ -218,7 +228,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
  }
  function start(kind,x,y,z){
   const camera=api.world?.camera;
-  cut.active=true;cut.kind=kind;cut.time=0;cut.revealAt=null;cut.lineSaid=false;cut.pulsed=false;cut.pulsed2=false;cut.pulsed3=false;cut.flashed=false;cut.titled=false;cut.shake=0;
+  cut.active=true;cut.kind=kind;cut.time=0;cut.revealAt=null;cut.lineSaid=false;cut.pulsed=false;cut.pulsed2=false;cut.blackedOut=false;cut.flashed=false;cut.domainFired=false;cut.titled=false;cut.shake=0;
   if(kind==='turn')savePhase(2);
   cut.radius=camera?.radius??null;cut.limit=camera?.upperRadiusLimit??null;cut.lower=camera?.lowerRadiusLimit??null;cut.beta=camera?.beta??null;cut.betaLimit=camera?.upperBetaLimit??null;cut.alpha=camera?.alpha??null;
   cut.camera=camera??null;cut.fov=Number.isFinite(camera?.fov)?camera.fov:null;
@@ -314,7 +324,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
    camera.inertialAlphaOffset=0;camera.inertialBetaOffset=0;camera.inertialRadiusOffset=0;
   }
  }
- // ── the turn (one-take anatomical limb eruption + body expansion into the 4.5 m Witch) ─────
+ // ── the turn (abyssal blackout -> moonlight silhouette reveal -> full 1:1 4.5 m Witch + Domain) ─
  function updateTurn(dt,first,second){
   common(dt);const T=F.turn,now=cut.time,made=effects(),arms=made?.arms,rift=made?.rift;
   if(second?.brain?.hp>0)hold(second,'pray');
@@ -323,29 +333,29 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
    const sp=first?.actor?.position;
    if(sp){cut.at.x=sp.x;cut.at.y=fall.turnScale.foe===first?fall.turnScale.baseY:(sp.y??0);cut.at.z=sp.z;}
    const yaw=first?.actor?.rotation?.y??0;
-   // Dramatic staged metamorphosis: arcane sorrow seal blooms -> saint levitates in a crimson-violet
-   // silk cocoon while giant limbs erupt -> peak energy surge seamlessly bridges into the 4.5 m Witch.
-   const gather=ease(clamp01(now/.95));
+   // Staged metamorphosis without cartoon balloon scaling: sorrow seal gathers, her own limbs erupt
+   // in 1:1 anatomical scale, then a sharp 0.28 s blackout + moonlight flash reveals the full 4.5 m Witch.
+   const gather=ease(clamp01(now/.85));
    const grow=clamp01((now-T.grow[0])/(T.grow[1]-T.grow[0])),eg=ease(grow);
-   const surge=ease(clamp01((now-T.grow[1])/Math.max(.2,T.flash-T.grow[1])));
-   const climax=now>T.grow[1]?.07*Math.sin((now-T.grow[1])*11):0;
-   const lift=.88*ease(clamp01((now-.45)/2.9))+.14*surge;
-   if(first)applyTurnScale(first,1+.28*eg+.10*surge+(climax>0?climax*.2:0),lift);
-   arms?.update(cut.at.x,cut.at.y+lift*.55,cut.at.z,.95+.62*eg+climax,grow,now,yaw);
-   rift?.setPillar?.(cut.at.x,cut.at.y,cut.at.z,Math.min(1,gather*.55+eg*.45+surge*.25),{
-    height:2.4+eg*2.4+surge*1.6,radius:1.05+eg*.85+surge*.45,glow:1.15+.65*surge,time:now,crimson:true,seal:true,
+   const surge=ease(clamp01((now-T.grow[1])/Math.max(.18,T.flash-T.grow[1])));
+   const climax=now>T.grow[1]?.05*Math.sin((now-T.grow[1])*12):0;
+   const lift=.22*ease(clamp01((now-.45)/2.4))+.06*surge;
+   if(first)applyTurnScale(first,1,lift);
+   arms?.update(cut.at.x,cut.at.y+lift*.45,cut.at.z,.95+.55*eg+climax,grow,now,yaw);
+   rift?.setPillar?.(cut.at.x,cut.at.y,cut.at.z,Math.min(1,gather*.55+eg*.45+surge*.3),{
+    height:2.4+eg*2.2+surge*1.6,radius:1.0+eg*.75+surge*.4,glow:1.15+.75*surge,time:now,crimson:true,seal:true,
    });
-   const camRad=now<1.2?(4.6-1.35*gather):(3.25+2.05*eg+.85*surge);
-   const camBeta=1.44-.18*eg-.06*surge;
-   look(dt,cut.at.x,cut.at.y+1.05+lift*.85+.25*eg,cut.at.z,4.8);
-   aim((cut.alpha??0)+.28*now,camBeta,camRad,1.9);
-   cut.shake=Math.max(cut.shake,.022+.10*ease(clamp01(now/T.flash))+(now>=T.grow[1]?.065:0));
-   if(!cut.pulsed&&now>=T.pulse){cut.pulsed=true;frame().flash('#6a0716',.36,700);api.playSound?.('boss_cast',{position:cut.at,volume:.62});}
-   if(!cut.pulsed2&&now>=T.pulse2){cut.pulsed2=true;frame().flash('#8f0a28',.48,760);cut.shake=Math.max(cut.shake,.13);}
-   if(!cut.pulsed3&&now>=T.pulse3){cut.pulsed3=true;frame().flash('#5a0b38',.56,680);cut.shake=Math.max(cut.shake,.18);}
-   // Bright amethyst-white metamorphosis burst bridges the 1P->2P swap without an abrupt pop.
-   if(!cut.flashed&&now>=T.flash){cut.flashed=true;frame().flash('#ffffff',.78,560);cut.shake=.26;}
-   // The witch late: dark until she stands (the flash has faded by then).
+   const camRad=now<1.0?(4.5-1.15*gather):(3.35+1.85*eg+.65*surge);
+   const camBeta=1.44-.14*eg-.04*surge;
+   look(dt,cut.at.x,cut.at.y+1.05+lift*.75+.2*eg,cut.at.z,4.8);
+   aim((cut.alpha??0)+.26*now,camBeta,camRad,1.9);
+   cut.shake=Math.max(cut.shake,.022+.095*ease(clamp01(now/T.flash))+(now>=T.grow[1]?.065:0));
+   if(!cut.pulsed&&now>=T.pulse){cut.pulsed=true;frame().flash('#6a0716',.36,640);playElenaSfx(api.playSound,'turnGather',{position:cut.at});}
+   if(!cut.pulsed2&&now>=T.pulse2){cut.pulsed2=true;frame().flash('#8f0a28',.46,660);cut.shake=Math.max(cut.shake,.13);playElenaSfx(api.playSound,'turnPulse',{position:cut.at});}
+   // Crisp 0.28 s abyssal blackout right before the moonlight swap hides the 1P->2P silhouette cut.
+   if(!cut.blackedOut&&now>=T.blackout){cut.blackedOut=true;frame().flash('#07020e',.95,340);cut.shake=Math.max(cut.shake,.17);}
+   if(!cut.flashed&&now>=T.flash){cut.flashed=true;frame().flash('#ffffff',.88,520);cut.shake=.26;playElenaSfx(api.playSound,'turnReveal',{position:cut.at});}
+   // The witch late: dark veil only if asset preparation is still pending past the flash.
    if(now>=T.veilAt)veil(true);
    if(now>=T.veilCap){end(true);setStage(2);}
   }else{
@@ -353,22 +363,23 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
    if(reveal){
     restoreTurnScale();
     cut.revealAt=now;veil(false);cut.shake=Math.max(cut.shake,.16);
-    if(!cut.flashed){cut.flashed=true;frame().flash('#ffffff',.78,560);}
-    made?.domain?.expand?.(witch.actor?.position);
+    if(!cut.flashed){cut.flashed=true;frame().flash('#ffffff',.88,520);playElenaSfx(api.playSound,'turnReveal',{position:witch.actor?.position??cut.at});}
    }
    const k=now-cut.revealAt,p=witch.actor.position,e=ease(k/T.crane),yaw=witch.actor.rotation?.y??0;
-   // Continuous descent & expansion: the witch emerges from the luminous cocoon (0.52x -> 1.0x) as her
-   // feet settle onto the altar stone and her sorrow veil sweeps outward into the Domain Expansion.
-   const expand=ease(k/1.75);
-   const descend=.58*(1-expand);
-   if(expand<.999)applyTurnScale(witch,.52+.48*expand,descend);else restoreTurnScale();
-   const baseY=fall.turnScale.foe===witch?fall.turnScale.baseY:(p.y??0);
-   // Her limbs absorb naturally into the expanding witch while the crimson-amethyst seal fades.
-   arms?.update(p.x,baseY,p.z,1.35+.6*expand,clamp01(1-k/T.retract),now,yaw);
-   rift?.setPillar?.(p.x,baseY,p.z,clamp01(1-k/1.85)*.92,{
-    height:4.4+expand*1.8,radius:1.85+expand*1.15,glow:1.45,time:now,crimson:true,seal:true,
+   // Full 1:1 4.5 m silhouette immediately on reveal (zero 0.52->1.0 balloon scaling).
+   const baseY=Number.isFinite(p?.y)?p.y:ground(p.x,p.z);
+   // 0.55 s still beat lets the towering silhouette register before Mirror of Sorrow explodes outward.
+   if(!cut.domainFired&&k>=T.domainDelay){
+    cut.domainFired=true;
+    made?.domain?.expand?.(p);
+    playElenaSfx(api.playSound,'domainOpen',{position:p});
+    cut.shake=Math.max(cut.shake,.14);
+   }
+   arms?.update(p.x,baseY,p.z,1.45,clamp01(1-k/T.retract),now,yaw);
+   rift?.setPillar?.(p.x,baseY,p.z,clamp01(1-k/1.45)*.88,{
+    height:5.2,radius:2.1+ease(clamp01(k/1.2))*.9,glow:1.4,time:now,crimson:true,seal:true,
    });
-   if(reveal){fall.end.floor=Number.isFinite(baseY)?baseY:ground(p.x,p.z);haloOf(witch);}
+   if(reveal){fall.end.floor=baseY;haloOf(witch);}
    wholeBody(dt,witch,Math.PI/2-(witch.actor.rotation?.y??0),T.frontBeta,reveal,T.near+T.back*e);
    aim(null,null,null);
    if(!cut.lineSaid&&k>=T.line){cut.lineSaid=true;say(over(witch,MOURNING_SIZE.bodyHeight),line('elena-turn',0),3);}
@@ -376,12 +387,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
    if(k>=T.hold){end(true);setStage(2);return;}
   }
   if(cut.active){
-   const wasHidden=made?.domain?.caveHidden===true;
    made?.domain?.update?.(dt,{player,boss:second??first});
-   if(!wasHidden&&made?.domain?.caveHidden===true){
-    cut.shake=Math.max(cut.shake,.18);
-    frame().flash('#6e1a8f',.56,420);
-   }
    steer(dt);if(now>=T.cap){end(true);setStage(2);}
   }
  }
@@ -845,9 +851,11 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
     }
    }
    if(stage===2&&second&&second.brain.hp<=0&&!fall.phase){
-    effects()?.domain?.shatter?.();
     const p=second.actor.position,from=player?.position;
     fall.at.x=p.x;fall.at.z=p.z;
+    if(effects()?.domain?.shatter?.({crackDuration:DOMAIN_CRACK_SECONDS})){
+     playElenaSfx(api.playSound,'domainCrack',{position:p});
+    }
     // "Away" is from the hero through her (2026-12-02: it was away from the camera, which put the hero
     // anywhere): he is stood before her under the veil, all that comes after her stands beyond her.
     // Without him, or on top of her: away from the camera (it looks along -cos/-sin of alpha).
@@ -870,6 +878,8 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   },
   // story.js and main.js: once she is taken (M08 done), her resident does not come back.
   residentWanted(done){return !done&&!fall.done;},
+  // Trigger a mirror-floor shockwave (e.g., on parry / shield-push posture break) when domain is live.
+  triggerDomainShockwave(pos=null,options=undefined){fx?.domain?.triggerShockwave?.(pos,options);},
   // Map left or the run stopped: nothing held, the camera back, blocks, frame and effects gone.
   resetCombat(){halfSaid=false;fx?.domain?.reset?.();},
   reset(){end(false);cut.done=false;cut.introDone=false;fall.phase=null;fall.done=false;fall.talking=false;fall.warmed=false;stage=0;halfSaid=false;anchor.foe=null;disposeEffects();frameDom?.dispose();frameDom=null;},
