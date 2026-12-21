@@ -427,7 +427,7 @@ export class WolfV02Encounter extends WolfEncounter{
     const capture=options.event?.capture===true&&this.brain.action?.capture===true;
     const event={...options.event,capture};
     const action=ignoresGuard&&options.action?.state==='shieldPush'?{...options.action,state:'idle'}:options.action;
-    const resolved=super.receiveBossHit({...options,event,grab:false,action,shieldContact:ignoresGuard?false:options.shieldContact});
+    const resolved=super.receiveBossHit({...options,event,grab:false,ignoresGuard,action,shieldContact:ignoresGuard?false:options.shieldContact});
     const captured=!wasCaptured&&this.grab.active;
     const blocked=resolved&&!captured&&!ignoresGuard&&(options.shieldContact||options.action?.state==='shieldPush');
     if(phase&&(options.bodyContact||options.shieldContact))this.v02Ram.resolve(phase,{before,after:this.playerHp,blocked:!!blocked,acceptedKnockdown:phase.config.kind==='ram'&&this.v02RamAcceptedKnockdown,sourceTime});

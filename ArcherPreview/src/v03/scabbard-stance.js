@@ -472,6 +472,7 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
  // Dynamic Sayabiki offsets + coaxial in-tube blade slide (in scabbardAnchor local units!).
  let dynScabRotX=0,dynScabRotZ=0,dynScabSlide=0,dynScabOutZ=0,dynBladeSlideLocal=0;
  let curSheathShrink=0; // 0 = full combat sword size, 1 = normalized standard sword size inside scabbard
+ let combatScale=1.0; // combat blade scale multiplier (1.15 for standard swords in 0.3, 1.0 for alpha-fang & non-swords)
  let lastSwordGeomId=-1;
  let swordFit=measureSwordBladeFit(swordNode,swordHome?.scale);
  let harnessMesh=null;
@@ -479,7 +480,7 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
 
  function updateGuardHandOffset(shrink){
   if(!swordHome)return;
-  const sy=swordHome.scale.y*lerp(1,swordFit.sheathMulY,shrink);
+  const sy=swordHome.scale.y*lerp(combatScale,swordFit.sheathMulY,shrink);
   guardOffsetScaled.set(0,BLADE_GUARD_LOCAL_Y*sy,0);
   guardOffsetScaled.rotateByQuaternionToRef(swordHome.rot,guardInHandLocal);
   guardInHandLocal.addInPlace(swordHome.pos);
@@ -488,12 +489,20 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
  function applySwordSheatheScale(shrink){
   curSheathShrink=clamp01(shrink);
   if(!swordNode||!swordHome)return;
-  const mx=lerp(1,swordFit.sheathMulX,curSheathShrink);
-  const my=lerp(1,swordFit.sheathMulY,curSheathShrink);
-  const mz=lerp(1,swordFit.sheathMulZ,curSheathShrink);
+  const mx=lerp(combatScale,swordFit.sheathMulX,curSheathShrink);
+  const my=lerp(combatScale,swordFit.sheathMulY,curSheathShrink);
+  const mz=lerp(combatScale,swordFit.sheathMulZ,curSheathShrink);
   swordNode.scaling.set(swordHome.scale.x*mx,swordHome.scale.y*my,swordHome.scale.z*mz);
   swordNode.markAsDirty();
   updateGuardHandOffset(curSheathShrink);
+ }
+
+ function setCombatScale(mul){
+  const next=Number.isFinite(mul)?clamp(mul,0.85,1.35):1.0;
+  if(Math.abs(next-combatScale)<1e-4)return;
+  combatScale=next;
+  applySwordSheatheScale(curSheathShrink);
+  syncSockets();
  }
 
  function rebuildHarnessGeometry(){
@@ -526,9 +535,9 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
    scabbardFit.position.set(0,0,0);
   }
   if(swordSocket&&swordHome){
-   const my=lerp(1,swordFit.sheathMulY,curSheathShrink);
-   const mx=lerp(1,swordFit.sheathMulX,curSheathShrink);
-   const mz=lerp(1,swordFit.sheathMulZ,curSheathShrink);
+   const my=lerp(combatScale,swordFit.sheathMulY,curSheathShrink);
+   const mx=lerp(combatScale,swordFit.sheathMulX,curSheathShrink);
+   const mz=lerp(combatScale,swordFit.sheathMulZ,curSheathShrink);
    const swScaleY=(swordHome.scale.y||0.29444)*my;
    // Center any curved/asymmetric blade (alpha-fang, fang, cleaver) strictly on scabbard centerline (0, Y, 0)
    // and seat crossguard flush on the brass mouth regardless of sheathe scale!
@@ -648,7 +657,8 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
    shieldNode.position.copyFrom(shieldHome.pos);
    ensureQuat(shieldNode).copyFrom(shieldHome.rot);
    shieldNode.scaling.copyFrom(shieldHome.scale);
-   for(const part of shieldParts)part.setEnabled(true);
+   const shieldVisible=shieldNode.isEnabled?.(false)!==false;
+   for(const part of shieldParts)part.setEnabled(shieldVisible);
   }
   shieldNode.computeWorldMatrix(true);
  }
@@ -1369,7 +1379,11 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
   get swordInScabbard(){return swordInScabbard;},
   get scabbardVisible(){return scabbardVisible;},
   get swordFit(){return {...swordFit};},
+  get swordBaseScale(){return swordHome?.scale??null;},
+  get swordHomeInfo(){return swordHome;},
   get sheathShrink(){return curSheathShrink;},
+  get combatScale(){return combatScale;},
+  setCombatScale,
   get beltHarnessMesh(){return harnessMesh;},
   get shieldOnBack(){return shieldOnBack;},
   get shieldNonCombat(){return shieldNonCombat;},

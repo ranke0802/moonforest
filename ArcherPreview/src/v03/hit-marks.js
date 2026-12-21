@@ -3,6 +3,8 @@ import {prepareModelShaders} from '../boss-shader-warmup.js';
 import {CAVE_FOG_GLSL} from '../cave-fog-cover.js';
 import {bindCaveFogMaterial} from '../cave-fog-binding.js';
 import {GREAT_ATTACK_IMPACT} from './great-attack.js';
+import {VFX_GLSL_HUE_RAMP} from './vfx-palette.js';
+import {acquireVfxAtlas,releaseVfxAtlas} from './vfx-atlas.js';
 
 // Hit feel, step 1 (2026-11-30): sword marks on the ground and a contact flash.
 //
@@ -123,51 +125,50 @@ const markVertex=`
    gl_Position=viewProjection*vec4(p,1.0);
  }`;
 const markFragment=`
- precision mediump float;
+ precision highp float;
+ uniform sampler2D uAtlas;
  varying vec3 markPoint;
  varying vec4 markLook;
  varying vec2 markCut;
  ${CAVE_FOG_GLSL}
- vec3 heat(float t){
-   vec3 c=mix(vec3(1.,0.97,0.82),vec3(1.,0.84,0.42),smoothstep(0.,0.14,t));
-   c=mix(c,vec3(1.,0.50,0.14),smoothstep(0.12,0.40,t));
-   c=mix(c,vec3(0.78,0.16,0.05),smoothstep(0.35,0.80,t));
-   return mix(c,vec3(0.34,0.04,0.02),smoothstep(0.75,1.20,t));
- }
+ ${VFX_GLSL_HUE_RAMP}
  void main(){
    if(caveFogHidesInk(markPoint))discard;
    if(markLook.w<0.){
-     // Spark: bright head, fading tail.
-     float k=markLook.y,side=abs(markLook.x);
-     float glow=(1.-k)*(1.-side*side)*markLook.z*1.5;
-     gl_FragColor=vec4(mix(vec3(1.,0.95,0.70),vec3(1.,0.50,0.12),k)*glow,0.);
+     // Style A velocity-stretched ember spark ribbon: soft glowing teardrop head + flickering tail
+     float k=markLook.y,side=abs(markLook.x),along=markLook.z;
+     float wEnv=smoothstep(0.,0.75,along)*(1.-smoothstep(0.84,1.,along));
+     float dNorm=side/max(0.08,wEnv);
+     float core=exp(-dNorm*dNorm*3.8);
+     float fade=1.-smoothstep(0.35,1.,k);
+     vec3 col=vfxHueRamp(clamp(core*along*(1.-k*0.4),0.,1.),vec3(0.68,0.16,0.04),vec3(1.,0.72,0.22),vec3(1.,0.98,0.90));
+     float a=clamp(core*fade*0.86,0.,0.94);
+     gl_FragColor=vec4(col*core*fade*1.85,a);
      return;
    }
    float along=markLook.y,power=markLook.w,opening=max(markCut.y,0.001);
-   // The cut races from the warrior's end to the far end (0.07 s; a sword wave's scar at the wave's speed).
    float reveal=clamp(markLook.z/opening,0.,1.);
    if(along>min(reveal*1.04+0.001,markCut.x+0.001))discard;
-   // A slowly opened scar cools from where it was cut, not from when it began.
    float age=opening>0.1?max(0.,markLook.z-along*opening):markLook.z;
-   // Blunt start, long thin tail (ending where the scar was cut short).
+   vec4 tex=texture2D(uAtlas,vec2(along*2.4,markLook.x*0.5+0.5));
    float taper=mix(0.35,1.,smoothstep(0.,0.12,along))*mix(0.2,1.,smoothstep(1.,0.55,along/max(markCut.x,0.05)));
    float a=abs(markLook.x)/max(taper,0.05);
    if(a>1.)discard;
-   // g: across the cut itself (0 centre, 1 its rim); outside it only heat and soot.
    float g=a/${MARK_CUT.toFixed(2)};
-   float level=(1.-smoothstep(1.0,1.5,age))*(0.55+0.45*power);
-   float coreWidth=mix(0.62,0.30,smoothstep(0.,0.7,age));
-   float core=exp(-g*g/(coreWidth*coreWidth)*2.2);
-   float flare=(1.-smoothstep(0.,0.12,age))*exp(-g*g*1.5)*0.6;
+   float erode=smoothstep(0.25,1.45,age);
+   float level=(1.-smoothstep(0.95,1.5,age))*(0.58+0.42*power);
+   float coreWidth=mix(0.62,0.26,smoothstep(0.,0.75,age));
+   float core=exp(-g*g/(coreWidth*coreWidth)*2.4)*(0.72+0.28*tex.r);
+   float flare=(1.-smoothstep(0.,0.12,age))*exp(-g*g*1.6)*0.58;
    float front=reveal<1.?exp(-(reveal-along)*(reveal-along)*144.)*core:0.;
-   float bright=mix(1.15,0.8,smoothstep(0.3,1.,age));
-   // Heat on the ground around a fresh cut, gone by half a second.
-   float halo=exp(-a*a*4.)*(1.-a)*(1.-smoothstep(0.,0.5,age))*0.45;
-   vec3 glow=heat(age)*(core*bright+flare+front+halo)*level;
-   // The scorched cut darkens the ground under the glow, then fades with it (premultiplied alpha).
-   float fade=(1.-smoothstep(1.0,1.5,age))*(0.6+0.4*power);
-   float dark=(0.5*(1.-smoothstep(0.75,1.,g))+0.18*(1.-smoothstep(1.,1.8,g)))*fade;
-   gl_FragColor=vec4(vec3(0.05,0.035,0.03)*dark+glow,dark);
+   float cool=smoothstep(0.08,1.10,age);
+   vec3 seamCol=vfxHueRamp(clamp((1.-cool)*0.95,0.,1.),vec3(0.56,0.10,0.05),vec3(1.,0.64,0.18),vec3(1.,0.98,0.86));
+   vec3 glow=seamCol*(core*1.25+flare+front)*level;
+   // Calligraphic sumi-charcoal scorched ink border cooling organically via uAtlas erosion
+   float fade=(1.-smoothstep(0.95,1.5,age))*(0.62+0.38*power);
+   float brushRim=smoothstep(erode*0.75,erode*0.75+0.18,(1.-smoothstep(0.62,1.18,g))*(0.68+0.42*tex.g));
+   float dark=clamp((0.54*(1.-smoothstep(0.72,1.04,g))+0.26*brushRim)*fade,0.,0.86);
+   gl_FragColor=vec4(vec3(0.07,0.05,0.06)*dark+glow,clamp(dark+core*level*0.42,0.,0.94));
  }`;
 
 const flashVertex=`
@@ -198,9 +199,11 @@ const flashVertex=`
    flashTint=tint<0.5?vec3(1.,0.93,0.70):tint<1.5?vec3(1.,0.86,0.48):tint<2.5?vec3(0.80,0.92,1.):tint<3.5?vec3(1.,0.72,0.36):tint<4.5?vec3(1.,0.90,0.62):tint<8.5?vec3(0.80,0.90,1.):tint<9.5?vec3(1.,0.40,0.22):tint<10.5?vec3(0.70,0.88,1.):tint<11.5?vec3(1.,0.84,0.24):tint<12.5?vec3(1.,0.16,0.10):vec3(1.,0.88,0.40);
    vec3 right=vec3(view[0][0],view[1][0],view[2][0]);
    vec3 up=vec3(view[0][1],view[1][1],view[2][1]);
-   vec3 forward=vec3(view[0][2],view[1][2],view[2][2]);
-   // Stand in front of the struck surface so the body does not swallow the star.
-   center-=forward*size*0.55;
+   // Handedness-independent surgical pull toward camera: clears character surface under LEQUAL
+   // while STILL properly occluding behind walls, rocks and terrain!
+   vec3 eye=-(view[3].xyz*mat3(view));
+   vec3 toEye=normalize(eye-center+vec3(0.0001));
+   center+=toEye*min(0.38,size*0.30);
    vec2 q;
    float part=position.z;
    if(tint>12.5){
@@ -289,54 +292,65 @@ const flashVertex=`
    gl_Position=age<0.||age>life?vec4(2.,2.,2.,1.):viewProjection*vec4(p,1.0);
  }`;
 const flashFragment=`
- precision mediump float;
+ precision highp float;
+ uniform sampler2D uAtlas;
  varying vec3 flashPoint;
  varying vec4 flashLook;
  varying vec3 flashTint;
  ${CAVE_FOG_GLSL}
+ ${VFX_GLSL_HUE_RAMP}
  void main(){
    if(caveFogHidesInk(flashPoint))discard;
-   // Holds its strength for most of its short life, then drops.
-   float k=flashLook.z,fade=1.-k*k*(0.4+0.6*k),glow;
-   vec3 c;
+   float k=flashLook.z,fade=1.-k*k*(0.4+0.6*k);
+   vec3 warmCore=vec3(1.,0.98,0.91);
+   vec3 deepInk=flashTint.b>flashTint.r*1.1?vec3(0.14,0.24,0.58):vec3(0.46,0.10,0.07);
+
    if(flashLook.w>=7.){
+     // Style A Parry: hollow calligraphic dry-brush double shockwave ring (open center -> hero/foe stay readable!)
      float r=length(flashLook.xy);
      if(r>1.)discard;
-     float easeOut=1.-(1.-k)*(1.-k);
-     float ringAt=0.28+0.64*easeOut;
-     float thick=0.105*(1.-0.45*k)+0.028;
-     float dist=abs(r-ringAt);
-     float line=(1.-smoothstep(0.,thick,dist))*(1.-k*k)*(1.-smoothstep(0.90,1.,r));
-     float innerAt=max(0.18,ringAt-0.20);
+     float ang=atan(flashLook.y,flashLook.x)/6.2831853+0.5;
+     vec4 tex=texture2D(uAtlas,vec2(ang*2.0,r-k*0.55));
+     float easeOut=1.-pow(1.-k,2.8);
+     float ringAt=0.30+0.62*easeOut;
+     float thick=0.092*(1.-0.42*k)+0.024;
+     float dist=abs(r-ringAt+(tex.g-0.5)*0.032);
+     float cut=mix(0.14,0.92,k*0.90);
+     float band=(1.-smoothstep(0.,thick,dist))*(1.-smoothstep(0.90,1.,r));
+     float brushRing=smoothstep(cut,cut+0.14,band*(0.74*tex.r+0.38*tex.g+0.25))*(1.-k*k);
+     float innerAt=max(0.18,ringAt-0.22);
      float innerDist=abs(r-innerAt);
-     float innerLine=(1.-smoothstep(0.,thick*0.65,innerDist))*(1.-k)*(1.-smoothstep(0.85,1.,r))*0.70;
-     float dark=((1.-smoothstep(thick*0.8,thick*2.1,dist))+(1.-smoothstep(thick*0.5,thick*1.4,innerDist))*0.55)*(1.-k*k)*0.62;
-     float hot=exp(-(dist*dist)/(thick*thick*0.28))*(1.-k);
-     vec3 col=mix(flashTint,vec3(1.,0.99,0.92),clamp(hot*0.9,0.,1.))*(line*2.0+innerLine*1.35);
-     gl_FragColor=vec4(col,min(1.,line*0.92+innerLine*0.6+dark));
+     float innerLine=(1.-smoothstep(0.,thick*0.58,innerDist))*(1.-k)*(1.-smoothstep(0.84,1.,r))*0.68*(0.68+0.32*tex.r);
+     float hot=exp(-(dist*dist)/(thick*thick*0.24))*(1.-k*0.8);
+     vec3 col=vfxHueRamp(clamp(hot*0.95+brushRing*0.42,0.,1.),deepInk,flashTint,warmCore);
+     float inkRim=clamp((brushRing*0.52+innerLine*0.36),0.,0.84);
+     gl_FragColor=vec4(col*inkRim+col*(brushRing*1.25+innerLine*0.95),clamp(inkRim+hot*0.38,0.,0.92));
      return;
    }
    if(flashLook.w>=6.){
+     // Style A crisp tapered calligraphic cut-rays (parry / eye-glint horizontal gleam)
      float side=abs(flashLook.x),along=flashLook.y;
-     float env=smoothstep(0.,0.12,k)*(1.-smoothstep(0.55,1.,k));
-     float coreBeam=pow(max(0.,1.-side*1.35),1.7)*pow(max(0.,1.-along),1.15)*env*2.35;
-     float darkEdge=smoothstep(1.,0.15,side)*pow(max(0.,1.-along),0.85)*env*0.72;
-     c=mix(vec3(1.),flashTint,smoothstep(0.06,0.52,along));
-     gl_FragColor=vec4(c*coreBeam,min(1.,coreBeam*0.88+darkEdge));
+     vec4 tex=texture2D(uAtlas,vec2(along*1.6,side*0.5+0.5));
+     float env=smoothstep(0.,0.12,k)*(1.-smoothstep(0.50,1.,k));
+     float cut=mix(0.10,0.92,smoothstep(0.35,1.,k));
+     float beam=smoothstep(cut,cut+0.14,pow(max(0.,1.-side*1.25),1.5)*pow(max(0.,1.-along),1.05)*(0.72+0.38*tex.r))*env;
+     float spine=exp(-side*side*9.)*pow(max(0.,1.-along),1.15)*env;
+     vec3 col=vfxHueRamp(clamp(spine*0.95+beam*0.42,0.,1.),deepInk,flashTint,warmCore);
+     float inkA=clamp(beam*0.58,0.,0.82);
+     gl_FragColor=vec4(mix(col,deepInk,0.22)*inkA+col*(beam*0.75+spine*1.75),clamp(inkA+spine*0.46,0.,0.92));
      return;
    }
    if(flashLook.w>=5.){
+     // Style A Enemy Eye Glint: tight predator diamond + collapsing lock-on iris (NO fuzzy round blob!)
      float r=length(flashLook.xy);
      if(r>1.)discard;
-     float env=smoothstep(0.,0.12,k)*(1.-smoothstep(0.55,1.,k));
-     float core=exp(-r*r*11.)*2.4*env;
-     float halo=exp(-r*r*3.6)*0.95*env;
-     // Expanding eye-pulse ring + dark contrast underlay so glints punch cleanly over sunlit grass/sky.
-     float eyeRingAt=0.22+0.68*(1.-(1.-k)*(1.-k));
-     float eyeRing=(1.-smoothstep(0.,0.11,abs(r-eyeRingAt)))*(1.-k)*env*1.15;
-     float rim=exp(-r*r*2.4)*0.78*env;
-     vec3 lit=mix(flashTint,vec3(1.),clamp(core*0.75,0.,1.))*(core+halo)+flashTint*eyeRing;
-     gl_FragColor=vec4(lit,min(1.,(core+halo)*0.82+eyeRing*0.70+rim));
+     float env=smoothstep(0.,0.12,k)*(1.-smoothstep(0.58,1.,k));
+     float eyeRingAt=mix(0.76,0.14,1.-pow(1.-k,2.2));
+     float iris=(1.-smoothstep(0.,0.042,abs(r-eyeRingAt)))*(1.-smoothstep(0.76,1.,k))*1.15;
+     float pupil=(1.-smoothstep(0.03,0.22,abs(flashLook.x)+abs(flashLook.y)))*env;
+     vec3 col=vfxHueRamp(clamp(pupil*0.95+iris*0.55,0.,1.),deepInk,flashTint,warmCore);
+     float backing=(iris*0.42+pupil*0.55)*env;
+     gl_FragColor=vec4(deepInk*0.35*backing+col*(pupil*1.85+iris*1.25),clamp(backing+pupil*0.45,0.,0.92));
      return;
    }
    if(flashLook.w>=4.){
@@ -352,8 +366,8 @@ const flashFragment=`
      vec2 q=flashLook.xy;
      float r=length(q);
      float a=atan(q.y,q.x+0.0001)*3.+r*2.8+abs(r-.43)*4.;
-     float crack=abs(sin(a)) * r;
-     float branch=abs(sin(a-3.1*(r-.4))) * r;
+     float crack=abs(sin(a))*r;
+     float branch=abs(sin(a-3.1*(r-.4)))*r;
      if(r>.4&&r<.74)crack=min(crack,branch);
      float line=(1.-smoothstep(.018,.065,crack))*(1.-smoothstep(.66,1.,r))*fade;
      vec3 seam=flashLook.w>2.1?vec3(.32,.30,.34):vec3(.97,.58,.20);
@@ -361,34 +375,41 @@ const flashFragment=`
      return;
    }
    if(flashLook.w<0.5){
+     // Style A Contact Core: asymmetric calligraphic blade-cut flash + dry-brush hollow shock ripple (NO blurry dot!)
      float r=length(flashLook.xy);
      if(r>1.)discard;
-     // The quad is 2.2x the old one: the core keeps its size (r/0.45), the ring runs from it to the edge.
-     float rc=r/0.45,r2=rc*rc;
-     float core=exp(-r2*5.);
-     float at=0.42+0.5*k,thick=0.11*(1.-0.7*k);
-     float ring=(1.-smoothstep(0.,thick,abs(r-at)))*(1.-k)*(1.-smoothstep(0.9,1.,r));
-     glow=(core*1.7+exp(-r2*2.)*max(0.,1.-r2*0.5)*0.6)*fade;
-     c=mix(flashTint,vec3(1.),core);
-     // Dark behind the light (premultiplied alpha): the star keeps an edge on a bright field.
-     float rim=exp(-r2*1.1)*0.55*fade;
-     vec3 lit=c*glow+flashTint*ring*0.95;
-     gl_FragColor=vec4(lit,min(1.,glow*0.6+rim+ring*0.5));
+     float ang=atan(flashLook.y,flashLook.x)/6.2831853+0.5;
+     vec4 tex=texture2D(uAtlas,vec2(ang*2.0,r-k*0.45));
+     vec2 diag=vec2(flashLook.x*0.82-flashLook.y*0.57,flashLook.x*0.57+flashLook.y*0.82);
+     float flashEnv=smoothstep(0.,0.10,k)*(1.-smoothstep(0.38,0.88,k));
+     float slashCut=exp(-abs(diag.y)/(0.052*(0.4+0.6*flashEnv)))*smoothstep(0.86,0.,abs(diag.x))*flashEnv;
+     float at=0.38+0.54*(1.-pow(1.-k,2.4)),thick=0.095*(1.-0.55*k)+0.022;
+     float ringBand=(1.-smoothstep(0.,thick,abs(r-at+(tex.g-0.5)*0.03)))*(1.-smoothstep(0.88,1.,r));
+     float cut=mix(0.14,0.92,k*0.88);
+     float brushRing=smoothstep(cut,cut+0.14,ringBand*(0.72*tex.r+0.38*tex.g+0.20))*(1.-k*0.85);
+     vec3 col=vfxHueRamp(clamp(slashCut*0.95+brushRing*0.48,0.,1.),deepInk,flashTint,warmCore);
+     float pigA=clamp(brushRing*0.54+slashCut*0.42,0.,0.86);
+     gl_FragColor=vec4(col*pigA+col*(slashCut*1.65+brushRing*0.95),clamp(pigA+slashCut*0.36,0.,0.92));
      return;
    }else{
+     // Style A tapered dry-brush impact sparks/ink rays radiating from blade contact
      float side=abs(flashLook.x),along=flashLook.y;
-     glow=(1.-side*side)*(1.-along)*(0.4+0.6*(1.-along))*fade*1.4;
-     c=mix(vec3(1.),flashTint,along);
+     vec4 tex=texture2D(uAtlas,vec2(along*1.5,side*0.5+0.5));
+     float cut=mix(0.10,0.92,k*0.88);
+     float streak=smoothstep(cut,cut+0.16,(1.-side*side)*(1.-along)*(0.70+0.42*tex.r))*fade;
+     vec3 col=vfxHueRamp(clamp((1.-along)*0.85,0.,1.),deepInk,flashTint,warmCore);
+     float inkA=clamp(streak*0.56,0.,0.84);
+     gl_FragColor=vec4(col*inkA+col*streak*1.15,clamp(inkA+streak*0.24,0.,0.90));
    }
-   gl_FragColor=vec4(c*glow,min(1.,glow*0.6));
  }`;
 
 const CAVE_UNIFORMS=['caveFogRect','caveFogActive','caveFogOrigin'];
-export function hitMarkMaterial(scene,name,vertexSource,fragmentSource,attributes,uniforms){
+export function hitMarkMaterial(scene,name,vertexSource,fragmentSource,attributes,uniforms,extraSamplers=[]){
  const result=new ShaderMaterial(name,scene,{vertexSource,fragmentSource},{
-  attributes,uniforms:['viewProjection','view',...uniforms,...CAVE_UNIFORMS],samplers:['caveFogMap'],needAlphaBlending:true,
+  attributes,uniforms:['viewProjection','view',...uniforms,...CAVE_UNIFORMS],samplers:['caveFogMap',...extraSamplers],needAlphaBlending:true,
  });
  result.backFaceCulling=false;result.disableDepthWrite=true;result.alphaMode=Constants.ALPHA_PREMULTIPLIED;
+ result.depthFunction=Constants.LEQUAL;
  bindCaveFogMaterial(scene,result);
  result.onBindObservable.add(()=>bindCaveFogMaterial(scene,result,result._activeEffect));
  return result;
@@ -495,6 +516,7 @@ export function contactPoint(foe,blade,from,out){
 
 export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>performance.now()}){
  const engine=scene.getEngine();
+ const atlas=acquireVfxAtlas(scene);
  // ---- sword marks: one batched mesh, a ring of MARK_CAPACITY slots ----
  const marks=new Mesh('v03-sword-marks',scene);
  markGeometry().applyToMesh(marks,true);
@@ -503,7 +525,8 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
  const dynamic=[['position',positions,3],['markInfo',markInfo,4],['markMotion',markMotion,4]];
  for(const [kind,array,stride] of dynamic)marks.setVerticesData(kind,array,true,stride);
  const markBuffers=dynamic.map(([kind])=>marks.getVertexBuffer(kind));
- marks.material=hitMarkMaterial(scene,'v03-sword-marks',markVertex,markFragment,['position','uv','markInfo','markMotion'],['elapsed']);
+ marks.material=hitMarkMaterial(scene,'v03-sword-marks',markVertex,markFragment,['position','uv','markInfo','markMotion'],['elapsed'],['uAtlas']);
+ if(atlas)marks.material.setTexture('uAtlas',atlas);
  // Lifted 2.5 cm and pulled forward in depth so the groove never sinks into the terrain between stations.
  marks.material.zOffset=-2;
  marks.isPickable=false;marks.alwaysSelectAsActiveMesh=true;marks.receiveShadows=false;marks.setEnabled(false);
@@ -523,9 +546,10 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
  flash.thinInstanceSetBuffer('flashInfo',flashInfo,4,false);
  // Keep at least one instance so the instanced program is the one prepared and drawn.
  flash.thinInstanceCount=1;
- flash.material=hitMarkMaterial(scene,'v03-contact-flash',flashVertex,flashFragment,['position','flashInfo'],['clock','world']);
- // A hit spark the struck body would hide is no spark: drawn over everything (the cave mask still applies).
- flash.material.depthFunction=Constants.ALWAYS;
+ flash.material=hitMarkMaterial(scene,'v03-contact-flash',flashVertex,flashFragment,['position','flashInfo'],['clock','world'],['uAtlas']);
+ if(atlas)flash.material.setTexture('uAtlas',atlas);
+ // Normal LEQUAL depth testing + surgical camera-forward bias: clears struck surfaces without piercing walls!
+ flash.material.depthFunction=Constants.LEQUAL;
  flash.isPickable=false;flash.alwaysSelectAsActiveMesh=true;flash.receiveShadows=false;flash.setEnabled(false);
  const flashBounds=flash.getBoundingInfo();
  let live=0,flashEpoch=0,flashSimClock=0,useFlashSim=false;
@@ -682,9 +706,10 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
   return false;
  }
 
- function flashAt(kind,x,y,z){
+ function flashAt(kind,x,y,z,scale=1){
   if(disposed||!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(z))return false;
   const spec=FLASH_KINDS[kind]??FLASH_KINDS.light;
+  const mul=Number.isFinite(scale)&&scale>0?scale:1;
   expireFlashes();
   const stamp=now();
   if(!live){flashEpoch=stamp;if(useFlashSim)flashSimClock=0;}
@@ -696,7 +721,7 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
   }else live++;
   const m=slot*16;
   matrices.fill(0,m,m+16);
-  matrices[m]=matrices[m+5]=matrices[m+10]=spec.size;
+  matrices[m]=matrices[m+5]=matrices[m+10]=spec.size*mul;
   matrices[m+12]=x;matrices[m+13]=y;matrices[m+14]=z;matrices[m+15]=1;
   const i=slot*4;
   flashInfo[i]=clock;flashInfo[i+1]=spec.seconds;flashInfo[i+2]=spec.tint;flashInfo[i+3]=noise(stats.flashesMade*3.7+x*1.3+z*.7);
@@ -711,6 +736,7 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
   if(disposed)return;disposed=true;
   scene.onDisposeObservable.remove(observer);
   for(const mesh of [marks,flash]){const owned=mesh.material;mesh.dispose();owned?.dispose();}
+  releaseVfxAtlas(scene);
  }
  const observer=scene.onDisposeObservable.addOnce(dispose);
  return {

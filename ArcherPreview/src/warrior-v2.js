@@ -3,6 +3,7 @@ import {GreatAttackCast,GREAT_ATTACK_CHARGE_SECONDS,STARFALL_FROM,starfallGather
 import { JUDGMENT_CONTACT_END } from './player-strike-timings.js';
 import {CHAIN_RULES} from './v03/data/light-chain.js';
 import {JUMP,PLUNGE_FALLBACK,WarriorJump} from './v03/warrior-jump.js';
+import {backpedalSpeed} from './v03/backpedal-pose.js';
 export const V2_ATTACKS = ['slash', 'attack', 'judgment'];
 export const V2_COMBO = ['slash', 'attack'];
 export const V2_ATTACK_BASE_RATE = 1.8;
@@ -11,6 +12,7 @@ export const V2_SHIELD_HOLD_SECONDS = .2;
 // The authored raised, forward-facing shield pose before the pullback and push.
 export const V2_SHIELD_GUARD_CLIP_TIME = .5;
 export const V2_SHIELD_GUARD_COST = 5;
+export const V2_SHIELD_GUARD_REGEN_SCALE = .35;
 export const V2_COMBO_GRACE = .8;
 export const V2_STAMINA_MAX=100;
 export const V2_STAMINA_REGEN=15;
@@ -27,13 +29,14 @@ export const V2_LABELS = {idle:'대기',run:'달리기',attack:'베고 찌르기
 export const V2_MOTION_DEFAULTS = {idle:1,run:1,attack:1.6,slash:1,judgment:1,shieldPush:1,dodge:1.7,knockdown:1,getUp:1};
 
 export class WarriorV2Controller {
-  constructor({durations,speeds={},holdNow=null,staminaEnabled=true}) {
+  constructor({durations,speeds={},holdNow=null,staminaEnabled=true,shieldGuardRegenScale=0}) {
     this.durations=durations;this.runSpeed=speeds.run||4.4371;
     this.attackSpeed=V2_ATTACK_BASE_RATE;this.state='idle';this.time=0;this.action=null;this.serial=0;
     this.held=false;this.holdTime=0;this.holdTriggered=false;this.holdNow=holdNow;this.holdStartedAt=null;this.lastAttack=null;this.attackIndex=0;this.comboRemaining=0;this.dead=false;
     this.staggerRemaining=0;this.staggerLocked=false;this.hitPose=null;this.queuedAttack=null;this.queuedChargeProgress=0;
     this.shieldHeld=false;this.shieldHoldTime=0;this.shieldStartedAt=null;this.shieldExhausted=false;
     this.staminaEnabled=staminaEnabled;this.maxStamina=V2_STAMINA_MAX;this.stamina=this.maxStamina;this.staminaRejectSerial=0;
+    this.shieldGuardRegenScale=shieldGuardRegenScale;
     this.sprintHeld=false;this.sprinting=false;this.sprintExhausted=false;this.sprintInitialSeconds=null;this.pendingSprint=null;this.staminaSpent=false;
     this.sprintRecord={sprintSeconds:0,idleSeconds:0,allowRestore:false};
     this.motionSpeeds={...V2_MOTION_DEFAULTS};
@@ -240,8 +243,12 @@ export class WarriorV2Controller {
     if(this.shieldHoldTime>=V2_SHIELD_HOLD_SECONDS-1e-8)this.action.shieldMode='guard';
     const seconds=Math.max(0,this.shieldHoldTime-V2_SHIELD_HOLD_SECONDS)-Math.max(0,before-V2_SHIELD_HOLD_SECONDS);
     if(this.staminaEnabled&&seconds>0){
-      this.staminaSpent=true;this.stamina=Math.max(0,this.stamina-V2_SHIELD_GUARD_COST*seconds);
-      if(this.stamina<=1e-8){this.stamina=0;this.shieldExhausted=true;this.staminaRejectSerial++;this.action=null;}
+      if(this.shieldGuardRegenScale>0){
+        this.restoreStamina(seconds*this.shieldGuardRegenScale);
+      }else{
+        this.staminaSpent=true;this.stamina=Math.max(0,this.stamina-V2_SHIELD_GUARD_COST*seconds);
+        if(this.stamina<=1e-8){this.stamina=0;this.shieldExhausted=true;this.staminaRejectSerial++;this.action=null;}
+      }
     }
   }
   cancelShieldInput(){
@@ -253,7 +260,7 @@ export class WarriorV2Controller {
       if(this.shieldHeld)return !this.shieldExhausted;
       if(this.dead||this.captured||this.knockedDown||this.groggy||this.action?.state==='shieldPush'||this.action?.state==='plunge')return false;
       // Own the physical press even when empty, so the input owner delivers its release.
-      if(this.staminaEnabled&&this.stamina<=1e-8){this.shieldHeld=true;this.shieldExhausted=true;this.staminaRejectSerial++;return true;}
+      if(!(this.shieldGuardRegenScale>0)&&this.staminaEnabled&&this.stamina<=1e-8){this.shieldHeld=true;this.shieldExhausted=true;this.staminaRejectSerial++;return true;}
       const intent=this.heavyIntent();this.cancelAttack();Object.assign(this,intent);
       this.shieldHeld=true;this.shieldStartedAt=this.holdNow?.()??null;this.staggerRemaining=0;this.hitPose=null;
       this.action={id:++this.serial,state:'shieldPush',time:0,elapsed:0,hitStop:0,shieldMode:'pending'};
@@ -492,12 +499,15 @@ export class WarriorV2Controller {
       }
     }
     if(!this.action){this.comboRemaining=Math.max(0,this.comboRemaining-idleDt);if(!this.comboRemaining)this.attackIndex=0;}
-    this.state=this.action?.state||(this.held&&!this.holdTriggered?'idle':magnitude>.08&&!this.jump?.airborne?'run':'idle');if(this.state!==previous&&!(previous==='chainThrow'&&this.state==='run'))this.time=0;
+    const backpedalReq=!!(input.backpedal&&!this.sprintHeld&&alive&&!this.action&&!(this.held&&!this.holdTriggered)&&magnitude>.08&&!this.jump?.airborne);
+    this.state=this.action?.state||(this.held&&!this.holdTriggered?'idle':magnitude>.08&&!this.jump?.airborne?(backpedalReq?'idle':'run'):'idle');if(this.state!==previous&&!(previous==='chainThrow'&&this.state==='run'))this.time=0;
     const runRate=this.state==='run'?this.groundRunRate(idleDt,sprintInitial,alive,!spentAtStart&&!this.staminaSpent):0;
     if(alive&&!this.action&&!this.pendingSprint&&!spentAtStart&&!this.staminaSpent)this.restoreStamina(Math.max(0,idleDt-recoveredBeforeAttack));
     const playbackRate=this.state==='run'?runRate:this.playbackRate(this.state);
     if(!this.action)this.time=(this.time+idleDt*playbackRate*(this.state==='run'?magnitude:1))%this.durations[this.state];
-    return {state:this.state,clipTime:this.action?.time??this.time,timeScale:playbackRate,moving:this.state==='run',speed:this.state==='run'?this.runSpeed*magnitude*playbackRate:0,
+    const moving=this.state==='run'||backpedalReq;
+    const speed=this.state==='run'?this.runSpeed*magnitude*playbackRate:backpedalReq?backpedalSpeed(this.runSpeed,this.walkSpeedFactor,magnitude,{peaceful:!!input.backpedalPeaceful}):0;
+    return {state:this.state,clipTime:this.action?.time??this.time,timeScale:playbackRate,moving,backpedaling:backpedalReq,speed,
       loop:!this.action,greatAttack:this.action?.greatAttack,actionId:this.action?.id??null,actionElapsed:this.action?.elapsed??0,hitStopped,chargeProgress:this.chargeProgress,
       guarding:this.guarding,shieldPending:this.shieldPending,
       rollFrom,rollTo,movementDt:idleDt,blendDuration:this.state==='dodge'?.06:this.state==='idle'?.24:.16,events:[]};

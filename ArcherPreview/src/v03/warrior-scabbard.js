@@ -21,6 +21,14 @@ import { createScabbardStance, DEFAULT_SCABBARD_CONFIG, STANCE_TIMING } from './
 const SCABBARD_GLB_URL = new URL('./models/props/warrior-scabbard.glb', import.meta.url);
 const NON_SCABBARD_TROPHIES = new Set(['trophy:goblin-archer-bow', 'trophy:goblin-shaman-staff', 'trophy:hobgoblin-club']);
 
+// 0.3 sword length standard: all swords are 1.15x longer in combat EXCEPT Alpha Fangblade (already 1.5x) & non-sword trophies.
+export const SWORD_COMBAT_LENGTH_SCALE = 1.15;
+export function combatSwordScaleFor(weaponProfile = '', weaponId = '') {
+  if (weaponId === 'alpha-fang-blade' || weaponProfile === 'alpha-fang') return 1.0;
+  if (NON_SCABBARD_TROPHIES.has(weaponProfile)) return 1.0;
+  return SWORD_COMBAT_LENGTH_SCALE;
+}
+
 export const WARRIOR_SCABBARD_POLICY = Object.freeze({
   postCombatSheatheDelay: 2.6,
   preMountSheatheSeconds: 0.72,
@@ -44,6 +52,7 @@ export function createWarriorScabbard({
   shadows = null,
   loadModel = null,
   initialMode = 'noncombat',
+  combatSwordScale = SWORD_COMBAT_LENGTH_SCALE,
 } = {}) {
   const stance = createScabbardStance({
     scene,
@@ -53,6 +62,8 @@ export function createWarriorScabbard({
     shield,
     scabbardConfig: DEFAULT_SCABBARD_CONFIG,
   });
+  let combatScaleOverride = null;
+  stance.setCombatScale(combatSwordScale);
   // Keep shield naturally lowered on left arm in non-combat so it never clips her cape.
   stance.setShieldNonCombat('arm-low');
   stance.setMode(initialMode === 'combat' ? 'combat' : 'noncombat', { instant: true });
@@ -249,10 +260,15 @@ export function createWarriorScabbard({
     airborne = false,
     isTitleAttract = false,
     weaponProfile = '',
+    weaponId = '',
   } = {}) {
     if (disposed) return false;
     const step = Number.isFinite(dt) ? Math.max(0, Math.min(0.1, dt)) : 0;
     if (preMountActive) preMountElapsed += step;
+
+    // Keep all swords (except Alpha Fangblade & non-sword trophies) at 1.15x combat length while drawn,
+    // and smoothly normalized to 1.0x inside the scabbard (0.000mm wall poke).
+    stance.setCombatScale(combatScaleOverride ?? combatSwordScaleFor(weaponProfile, weaponId));
 
     // 1. Non-sword trophy shapes (bow / staff / club): keep in hand and hide scabbard.
     const incompatibleWeapon = NON_SCABBARD_TROPHIES.has(weaponProfile);
@@ -406,6 +422,13 @@ export function createWarriorScabbard({
     get swordInScabbard() { return stance.swordInScabbard; },
     get scabbardLoaded() { return scabbardLoaded; },
     get swordFit() { return stance.swordFit; },
+    get swordBaseScale() { return stance.swordBaseScale; },
+    get swordHomeInfo() { return stance.swordHomeInfo; },
+    get combatSwordScale() { return stance.combatScale; },
+    setCombatScale(mul) {
+      combatScaleOverride = Number.isFinite(mul) ? mul : null;
+      if (combatScaleOverride !== null) stance.setCombatScale(combatScaleOverride);
+    },
     get beltHarnessMesh() { return stance.beltHarnessMesh; },
     get scabbardAnchor() { return stance.scabbardAnchor; },
     get shieldOnBack() { return stance.shieldOnBack; },

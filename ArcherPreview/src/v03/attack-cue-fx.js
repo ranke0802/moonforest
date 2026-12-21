@@ -4,6 +4,8 @@ import {CAVE_FOG_GLSL} from '../cave-fog-cover.js';
 import {hitMarkMaterial} from './hit-marks.js';
 import {tellState} from './attack-tells.js';
 import {playElenaSfx} from './elena-sfx.js';
+import {VFX_GLSL_HUE_RAMP} from './vfx-palette.js';
+import {acquireVfxAtlas,releaseVfxAtlas} from './vfx-atlas.js';
 
 // Monster attack cues (2026-12-03, user): the strike shows as a swing trail, the way the warrior's own
 // sword leaves one, and what the trail passes through is what the attack hits.
@@ -63,19 +65,27 @@ const vertex=`
  varying vec3 cuePoint;
  void main(){cueLook=cue;cuePoint=position;gl_Position=viewProjection*vec4(position,1.);}`;
 const fragment=`
- precision mediump float;
+ precision highp float;
+ uniform sampler2D uAtlas;
  varying vec4 cueLook;
  varying vec3 cuePoint;
  ${CAVE_FOG_GLSL}
+ ${VFX_GLSL_HUE_RAMP}
  void main(){
   if(caveFogHidesInk(cuePoint)||cueLook.x<=0.003)discard;
-  // x: strength (age along the trail), y: across (-1..1), z: heat (1 at contact).
-  float edge=1.-abs(cueLook.y),core=smoothstep(.45,.8,edge);
-  // A toon swing: a pale solid core inside an orange-red body, so it reads on bright grass as on cave rock.
-  vec3 body=mix(vec3(.95,.24,.08),vec3(1.,.62,.2),cueLook.z);
-  vec3 hot=mix(body,vec3(1.,.96,.82),core);
-  float a=min(1.,cueLook.x*1.25)*smoothstep(0.,.22,edge);
-  gl_FragColor=vec4(hot*a,a);
+  // x: strength (0 tail .. 1 fresh head), y: across (-1..1), z: heat (1 at contact), w: world arc-length u
+  float strength=clamp(cueLook.x,0.,1.),edge=1.-abs(cueLook.y);
+  vec4 tex=texture2D(uAtlas,vec2(cueLook.w*0.72,cueLook.y*0.5+0.5));
+  float dead=1.-strength;
+  float cut=mix(0.12,0.92,pow(dead,0.85));
+  float body=smoothstep(cut,cut+0.12,edge*(0.72*tex.r+0.38*tex.g))*smoothstep(0.,0.16,strength);
+  float spine=exp(-pow((1.-edge)/0.24,2.0))*body;
+  vec3 coreC=vec3(1.0,0.96,0.84);
+  vec3 midC=mix(vec3(0.96,0.22,0.14),vec3(0.98,0.52,0.16),cueLook.z);
+  vec3 deepC=vec3(0.42,0.05,0.06);
+  vec3 col=vfxHueRamp(clamp(spine*0.92+body*0.45,0.,1.),deepC,midC,coreC);
+  float pigA=clamp(body*0.64,0.,0.86);
+  gl_FragColor=vec4(col*pigA+col*(body*0.55+spine*1.45),clamp(pigA+spine*0.38,0.,0.92));
  }`;
 
 function geometry(){
@@ -92,7 +102,9 @@ export function createAttackCues({scene,encounters=()=>null,sound=()=>{},flashPo
  geometry().applyToMesh(mesh,true);
  const positions=new Float32Array(VERTS*3),cues=new Float32Array(VERTS*4);
  mesh.setVerticesData('position',positions,true,3);mesh.setVerticesData('cue',cues,true,4);
- mesh.material=hitMarkMaterial(scene,'v03-attack-cues',vertex,fragment,['position','cue'],[]);
+ const atlas=acquireVfxAtlas(scene);
+ mesh.material=hitMarkMaterial(scene,'v03-attack-cues',vertex,fragment,['position','cue'],[],['uAtlas']);
+ if(atlas)mesh.material.setTexture('uAtlas',atlas);
  mesh.isPickable=false;mesh.alwaysSelectAsActiveMesh=true;mesh.receiveShadows=false;mesh.doNotSyncBoundingInfo=true;
  mesh.setBoundingInfo(new BoundingInfo(new Vector3(-1e4,-1e4,-1e4),new Vector3(1e4,1e4,1e4)));mesh.setEnabled(false);
  // Per slot: the foe, its candidate limbs (at most LIMB_MAX) and a ring of SAMPLES stations (x, y, z, time).
@@ -208,7 +220,7 @@ export function createAttackCues({scene,encounters=()=>null,sound=()=>{},flashPo
     for(let e=0;e<2;e++){
      const sign=e?1:-1,p=(v+e)*3,c=(v+e)*4;
      positions[p]=point.x+side.x*sign;positions[p+1]=point.y+side.y*sign;positions[p+2]=point.z+side.z*sign;
-     cues[c]=strength;cues[c+1]=sign;cues[c+2]=Math.max(0,1-age/TRAIL.tail);
+     cues[c]=strength;cues[c+1]=sign;cues[c+2]=Math.max(0,1-age/TRAIL.tail);cues[c+3]=u*1.8;
     }
    }
   }
@@ -267,7 +279,7 @@ export function createAttackCues({scene,encounters=()=>null,sound=()=>{},flashPo
    if(ready&&!mesh.isEnabled(false))mesh.setEnabled(true);
   },
   reset(){for(let slot=0;slot<SLOTS;slot++)if(owner[slot])close(slot);live=0;mesh.setEnabled(false);},
-  dispose(){if(disposed)return;disposed=true;this.reset();mesh.material?.dispose();mesh.dispose();},
+  dispose(){if(disposed)return;disposed=true;this.reset();mesh.material?.dispose();mesh.dispose();releaseVfxAtlas(scene);},
   inspect(){return {live,ready,enabled:mesh.isEnabled(false),slots:owner.map(foe=>foe?kindOf(foe):null)};},
  };
 }

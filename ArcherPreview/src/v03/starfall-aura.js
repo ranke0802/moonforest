@@ -9,6 +9,8 @@ import '@babylonjs/core/Shaders/ShadersInclude/morphTargetsVertexGlobalDeclarati
 import '@babylonjs/core/Shaders/ShadersInclude/morphTargetsVertexDeclaration.js';
 import '@babylonjs/core/Shaders/ShadersInclude/morphTargetsVertexGlobal.js';
 import '@babylonjs/core/Shaders/ShadersInclude/morphTargetsVertex.js';
+import {VFX_GLSL_HUE_RAMP} from './vfx-palette.js';
+import {acquireVfxAtlas,releaseVfxAtlas} from './vfx-atlas.js';
 
 // Starfall charge: the whole warrior glows the way the sword does.
 // 1. One additive shell per visible part shares the part's GPU geometry and skeleton
@@ -67,26 +69,25 @@ void main(void){
 // auraGlow: x strength, y whiteness, z clock, w fill.
 const fragmentSource=cave=>`
 precision highp float;
+uniform sampler2D uAtlas;
 uniform vec4 auraGlow;
 varying highp vec3 auraPoint;
 varying highp vec3 auraNormal;
 varying highp vec3 auraToEye;
 ${cave?CAVE_FOG_GLSL:''}
+${VFX_GLSL_HUE_RAMP}
 void main(void){
   ${cave?'if(caveFogHidesInk(auraPoint))discard;':''}
   float facing=abs(dot(normalize(auraNormal),normalize(auraToEye)));
   float edge=1.0-facing;
   float rim=edge*edge;
-  // Energy gathering: bands climb the body, a fine shimmer runs through them.
-  float climb=auraPoint.y*4.2-auraGlow.z*1.9+sin(auraPoint.x*7.0+auraPoint.z*5.0)*0.8;
-  float band=pow(0.5+0.5*sin(climb*3.14159),3.0);
-  float fine=0.5+0.5*sin(auraPoint.y*27.0-auraGlow.z*6.5+auraPoint.x*13.0-auraPoint.z*11.0);
-  float flow=0.6+0.8*band*(0.7+0.3*fine);
-  // A lit surface: gold fill everywhere, a wide soft rim on top, capped so that the
-  // character's own colours stay recognisable even at the release peak.
-  float alpha=min(auraGlow.w*flow+0.42*auraGlow.x*rim*(0.75+0.5*band),0.44);
+  // Style A Calligraphic rising ember-brush energy over armor (zero GLSL ES 3.00 reserved words)
+  vec4 brushTex=texture2D(uAtlas,vec2(auraPoint.x*1.05+auraPoint.z*1.05,auraPoint.y*0.85-auraGlow.z*1.35));
+  float climb=smoothstep(0.24,0.82,brushTex.g*0.65+brushTex.r*0.45);
+  float flow=0.62+0.78*climb;
+  float alpha=min(auraGlow.w*flow+0.44*auraGlow.x*rim*(0.75+0.55*climb),0.46);
   if(alpha<0.004)discard;
-  vec3 tone=mix(${GOLD},${IVORY},auraGlow.y);
+  vec3 tone=vfxHueRamp(clamp(rim*0.72+auraGlow.y*0.65+climb*0.25,0.0,1.0),vec3(0.68,0.20,0.05),${GOLD},${IVORY});
   gl_FragColor=vec4(tone,alpha);
 }`;
 const haloVertexSource=`
@@ -113,24 +114,25 @@ void main(void){
 // haloGlow: x strength, y whiteness, z clock, w feet height.
 const haloFragmentSource=cave=>`
 precision highp float;
+uniform sampler2D uAtlas;
 uniform vec4 haloGlow;
 varying highp vec2 haloUv;
 varying highp vec3 haloPoint;
 ${cave?CAVE_FOG_GLSL:''}
+${VFX_GLSL_HUE_RAMP}
 void main(void){
   ${cave?'if(caveFogHidesInk(haloPoint))discard;':''}
   float r=length(haloUv);
   if(r>=1.0)discard;
-  float fall=(1.0-r)*(1.0-r)*0.55+(1.0-r)*0.45;
-  // Upward-flowing streaks, bent slowly so they read as rising energy.
-  float lane=pow(0.5+0.5*sin(haloUv.x*11.0+1.7*sin(haloUv.x*4.0+haloGlow.z*0.7)),4.0);
-  float rise=0.5+0.5*sin(haloUv.y*6.0-haloGlow.z*3.2+haloUv.x*5.0);
-  float glow=fall*(0.55+0.9*lane*rise);
-  // Soft at the feet, never below the ground.
+  // Style A Calligraphic rising brush-flame veil behind the warrior (replaces blurry plain sine oval!)
+  vec4 brushTex=texture2D(uAtlas,vec2(haloUv.x*0.9+0.5,haloUv.y*0.85-haloGlow.z*1.15));
+  float fall=(1.0-r)*(1.0-r)*0.60+(1.0-r)*0.40;
+  float wisps=smoothstep(0.20,0.82,brushTex.r*0.62+brushTex.g*0.48);
+  float glow=fall*(0.42+0.92*wisps);
   glow*=smoothstep(haloGlow.w-0.02,haloGlow.w+0.35,haloPoint.y);
-  float alpha=haloGlow.x*glow;
+  float alpha=haloGlow.x*glow*0.85;
   if(alpha<0.004)discard;
-  vec3 tone=mix(${GOLD},${IVORY},clamp(haloGlow.y*fall*1.6,0.0,1.0));
+  vec3 tone=vfxHueRamp(clamp(haloGlow.y*fall*1.4+wisps*0.35,0.0,1.0),vec3(0.68,0.18,0.05),${GOLD},${IVORY});
   gl_FragColor=vec4(tone,min(alpha,1.0));
 }`;
 export const STARFALL_AURA_SHADERS={vertexSource,fragmentSource,haloVertexSource,haloFragmentSource};
@@ -162,12 +164,14 @@ function spineOf(root){
 }
 
 export function createStarfallAura({scene,cave=!!scene.metadata?.caveFogRuntime,now=()=>performance.now(),reward=false}){
+  const atlas=acquireVfxAtlas(scene);
   const fog=cave?['caveFogRect','caveFogActive','caveFogOrigin']:[],fogSamplers=cave?['caveFogMap']:[];
   const material=new ShaderMaterial('v03-starfall-aura'+(cave?'-cave':''),scene,{vertexSource,fragmentSource:fragmentSource(cave)},{
     attributes:['position','normal'],defines:['#define NORMAL'],
-    uniforms:['world','view','viewProjection','auraShape','auraGlow',...fog],samplers:fogSamplers,needAlphaBlending:true,
+    uniforms:['world','view','viewProjection','auraShape','auraGlow',...fog],samplers:['uAtlas',...fogSamplers],needAlphaBlending:true,
   });
   material.alphaMode=Constants.ALPHA_ADD;material.disableDepthWrite=true;material.backFaceCulling=true;
+  if(atlas)material.setTexture('uAtlas',atlas);
   const glow=new Vector4(0,0,0,0),shape=new Vector4(.004,0,0,0);
   material.setVector4('auraGlow',glow).setVector4('auraShape',shape);
   if(cave)bindCaveFogMaterial(scene,material);
@@ -183,9 +187,10 @@ export function createStarfallAura({scene,cave=!!scene.metadata?.caveFogRuntime,
   halo.isPickable=false;halo.checkCollisions=false;halo.receiveShadows=false;halo.renderOutline=false;
   halo.alwaysSelectAsActiveMesh=true;halo.metadata={moonforestStarfallAura:true,moonforestRewardFx:reward};halo.setEnabled(false);
   const haloMaterial=new ShaderMaterial(AURA_HALO_NAME+(cave?'-cave':''),scene,{vertexSource:haloVertexSource,fragmentSource:haloFragmentSource(cave)},{
-    attributes:['position'],uniforms:['view','viewProjection','haloCenter','haloSize','haloGlow',...fog],samplers:fogSamplers,needAlphaBlending:true,
+    attributes:['position'],uniforms:['view','viewProjection','haloCenter','haloSize','haloGlow',...fog],samplers:['uAtlas',...fogSamplers],needAlphaBlending:true,
   });
   haloMaterial.alphaMode=Constants.ALPHA_ADD;haloMaterial.disableDepthWrite=true;haloMaterial.backFaceCulling=false;
+  if(atlas)haloMaterial.setTexture('uAtlas',atlas);
   const haloCenter=new Vector4(0,0,0,0),haloSize=new Vector4(HALO_WIDTH,HALO_HEIGHT,HALO_SETBACK,0),haloGlow=new Vector4(0,0,0,0);
   haloMaterial.setVector4('haloCenter',haloCenter).setVector4('haloSize',haloSize).setVector4('haloGlow',haloGlow);
   if(cave){bindCaveFogMaterial(scene,haloMaterial);haloMaterial.onBindObservable.add(()=>bindCaveFogMaterial(scene,haloMaterial,readyShaderEffect(haloMaterial._activeEffect)));}
@@ -317,6 +322,7 @@ export function createStarfallAura({scene,cave=!!scene.metadata?.caveFogRuntime,
     unbind();disposed=true;
     scene.onDisposeObservable.remove(sceneObserver);
     halo.dispose(true,false);haloMaterial.dispose(true,false);material.dispose(true,false);
+    releaseVfxAtlas(scene);
   }
   const sceneObserver=scene.onDisposeObservable.addOnce(dispose);
   function inspect(){

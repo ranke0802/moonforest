@@ -5,11 +5,15 @@ const HOLD_MS=460;
 
 // The slot columns scroll independently. Keep the picker in the portrait column so it cannot
 // be clipped by a column's overflow. Only measure on an input, resize or slot scroll.
-export function statusEquipment({doc,win,dialog,stats,model,left,right,items,make,button,equip}){
+export function statusEquipment({doc,win,dialog,stats,model,left,right,items,make,button,equip,unequip=null}){
  const layer=make('div','mf-gear-layer'),choices=make('div','mf-gear-choices'),card=make('section','mf-gear-spec');
  const info=make('div','mf-gear-spec-body'),wear=button(t('char.equip'),()=>{
    if(candidate)equip(candidate);
  });
+ const unwear=button(t('char.unequip'),()=>{
+   if(unequip&&current&&(current.slot==='shield'||current.slot==='armor')&&current.worn)unequip(current.slot);
+ });
+ unwear.className='mf-gear-swap';unwear.hidden=true;
  const swap=button(t('char.swap'),()=>{
    if(current&&!pinned&&current.alternatives.length)expand(current,false);
  });
@@ -20,7 +24,7 @@ export function statusEquipment({doc,win,dialog,stats,model,left,right,items,mak
  stats.replaceWith(statWrap);statWrap.append(stats);
  layer.append(choices,card);model.append(layer);
  card.setAttribute('role','dialog');card.setAttribute('aria-label',t('char.worn'));
- card.append(info,wear,swap);choices.setAttribute('role','group');
+ card.append(info,wear,swap,unwear);choices.setAttribute('role','group');
  let current=null,candidate=null,pinned=false,hold=0;
  card.hidden=choices.hidden=true;
  function cancelHold(){if(hold)win.clearTimeout(hold);hold=0;}
@@ -47,6 +51,7 @@ export function statusEquipment({doc,win,dialog,stats,model,left,right,items,mak
  function describe(row,selectable=false){
    candidate=selectable?row:null;info.replaceChildren();wear.hidden=!candidate;
    swap.hidden=!!candidate||pinned||!(current?.alternatives?.length>0);
+   unwear.hidden=!!candidate||!unequip||!current?.worn||(current.slot!=='shield'&&current.slot!=='armor');
    info.append(make('strong','',row?.name??current.label));
    if(!row)info.append(make('p','',t('char.empty')));
    if(row?.stat){
@@ -89,7 +94,7 @@ export function statusEquipment({doc,win,dialog,stats,model,left,right,items,mak
  function bind(entry,slot,worn,label,side){
    const alternatives=items.filter(row=>row.slot===slot&&!row.worn&&(row.tradeId||row.style)&&row.quantity!==0)
      .sort((a,b)=>b.value-a.value||(b.level??0)-(a.level??0)).slice(0,3);
-   const item={button:entry,worn,label,side,alternatives};
+   const item={button:entry,slot,worn,label,side,alternatives};
    entry.setAttribute('aria-expanded','false');entry.setAttribute('aria-haspopup','dialog');
    entry.setAttribute('aria-label',label+' · '+(worn?.name??t('char.empty')));
    let contact=null,originX=0,originY=0,ignoreClick=false,touch=false;

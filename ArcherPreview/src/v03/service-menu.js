@@ -19,3 +19,18 @@ export function serviceMenu(npc,pending=false){
 export function smithingMenu(){
  return [{id:'repair',label:t('shop.repairGear')},{id:'make',label:t('shop.makeGear')},{id:'forge',label:t('shop.enhanceGear')},{id:'leave',label:t('talk.menu.leave')}];
 }
+
+// Sword Instructor Baltan (foster-father): talk + Village Doppelganger Swordsmanship Sparring menu.
+export function baltanMenu(pending=false){
+ return [{id:'talk',label:t('talk.menu.talk'),mark:!!pending},{id:'duel-doppelganger',label:t('talk.menu.duel-doppelganger')},{id:'leave',label:t('talk.menu.leave')}];
+}
+
+export function doppelgangerDifficultyMenu(){
+ return [
+  {id:'novice',label:t('talk.doppelganger.novice')},
+  {id:'beginner',label:t('talk.doppelganger.beginner')},
+  {id:'intermediate',label:t('talk.doppelganger.intermediate')},
+  {id:'advanced',label:t('talk.doppelganger.advanced')},
+  {id:'leave',label:t('talk.menu.leave')},
+ ];
+}

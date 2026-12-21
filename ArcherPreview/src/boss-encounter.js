@@ -741,7 +741,7 @@ export class BossEncounter {
     this.onPlayerHit(duration,{force:true,reason:'blocked'});
     this.lastHit=`전사 공격 BLOCK · ${duration}초 그로기`;
   }
-  receiveBossHit({event,damage,grab=false,heavy=false,bodyContact=false,shieldContact=false,action,source=this.actor?.position,push=event?.push}){
+  receiveBossHit({event,damage,grab=false,heavy=false,bodyContact=false,shieldContact=false,ignoresGuard=false,action,source=this.actor?.position,push=event?.push}){
     // A held foe (holdExternally) or an open 0.3 dialogue deals no damage: a blow or a missile already on its way lands on nothing.
     if(this.externalHold>0||this.dialoguePaused)return false;
     if(this.grab.active||(this.combat.grabOwner&&this.combat.grabOwner!==this)||!this.playerAlive||(!bodyContact&&!shieldContact))return false;
@@ -779,7 +779,39 @@ export class BossEncounter {
       this._flashTint=(isJust||wasMourningArmored)&&this.world?.gameplayV03?PARRY_FLASH_TINT:null;
       applyHitFlash(this.asset?.meshes,this.brain.flash,this.brain.flashDuration,this._flashTint);
       this.onDamage(this.player.position.add(new Vector3(0,playerDimensions(this.player).feedbackHeight,0)),'BLOCK',false,'block',0,false,null,this);this.onChange(this);
-    }else this.hitPlayer(damage,source,{superArmor:action?.state==='judgment'&&action.actionId!=null,knockdown:heavy,push});
+    }else{
+      const swordParry=this.combat.trySwordParry?.(this,{source,grab,ignoresGuard,damage,heavy,push});
+      if(swordParry&&(swordParry.outcome==='timing_parry'||swordParry.outcome==='clash_parry')){
+        this.brain.parry();
+        let posture=null;
+        try{posture=this.combat.onSwordParry?.(this,swordParry)??null;}catch(error){console.warn('[sword parry]',error);}
+        const isClash=swordParry.outcome==='clash_parry';
+        this.lastHit=posture?.broken?'패링 · 자세 붕괴!':(isClash?'맞베기 패링!':'검 패링!');
+        if(this.actor){
+          const away=this.actor.position.subtract(this.player.position);away.y=0;
+          this.bossReaction.start(away,{flashDuration:.48,recoil:true,distance:posture?.broken?.85:.58});
+          if(away.lengthSquared()>1e-8)this.knockVelocity.copyFrom(away.normalize().scale(posture?.broken?7.2:5.2));
+        }
+        this._flashTint=this.world?.gameplayV03?PARRY_FLASH_TINT:null;
+        applyHitFlash(this.asset?.meshes,this.brain.flash,this.brain.flashDuration,this._flashTint);
+        const label=posture?.broken?'BREAK!':(isClash?'CLASH!':'PARRY');
+        this.onDamage(this.player.position.add(new Vector3(0,playerDimensions(this.player).feedbackHeight+.18,0)),label,true,'block',0,false,null,this);
+        this.onChange(this);
+      }else if(swordParry&&swordParry.outcome==='blade_block'){
+        try{this.combat.onSwordBlock?.(this,swordParry);}catch(error){console.warn('[sword block]',error);}
+        const mitigated=Math.max(1,Math.round(damage*(swordParry.damageScale??.25)));
+        this.hitPlayer(mitigated,source,{superArmor:true,knockdown:false,push:Math.min(push||0,.24)});
+        this.lastHit=`검 방어 · −${mitigated}`;
+        this.onDamage(this.player.position.add(new Vector3(0,playerDimensions(this.player).feedbackHeight+.16,0)),'GUARD',false,'block',0,false,null,this);
+        this.onChange(this);
+      }else{
+        if(swordParry&&swordParry.outcome==='guard_break'){
+          try{this.combat.onSwordBlock?.(this,swordParry);}catch(error){console.warn('[sword guard break]',error);}
+          this.onDamage(this.player.position.add(new Vector3(0,playerDimensions(this.player).feedbackHeight+.28,0)),'BREAK',true,'guard-break');
+        }
+        this.hitPlayer(damage,source,{superArmor:action?.state==='judgment'&&action.actionId!=null,knockdown:heavy,push});
+      }
+    }
     return true;
   }
   hitPlayer(damage,source,{superArmor=false,critical:fixedCritical,grabImpact=false,knockdown=false,landed=false,push=0}={}){

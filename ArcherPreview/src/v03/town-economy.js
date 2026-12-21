@@ -32,7 +32,12 @@ export function normalizeTown(raw,legacy={}){
  }
  for(const [id,count] of Object.entries(raw.bag??{}))if(TOWN_ITEMS[id]&&qty(count))bag[id]=qty(count);
  const equipped={...defaultGear},condition={};
- for(const slot of slots){const id=raw.equipped?.[slot];if(bag[id]&&TOWN_ITEMS[id]?.slot===slot)equipped[slot]=id;}
+ for(const slot of slots){
+  const hasExplicit=!!(raw.equipped&&Object.hasOwn(raw.equipped,slot));
+  const id=raw.equipped?.[slot];
+  if(hasExplicit&&id===null&&(slot==='shield'||slot==='armor'))equipped[slot]=null;
+  else if(bag[id]&&TOWN_ITEMS[id]?.slot===slot)equipped[slot]=id;
+ }
  for(const id of Object.keys(bag)){
   if(!TOWN_ITEMS[id].slot)continue;
   const source=raw.condition?.[id]??raw.weapons?.[id],level=Math.min(FORGE_RULES.maxLevel,qty(source?.level));
@@ -299,6 +304,7 @@ export function createTownEconomy(wallet,legacy={},{random=Math.random}={}){
   spend(id,count=1){const item=TOWN_ITEMS[id];return !!item&&qty(count)>0&&(state.bag[id]??0)>=count&&
    !(defaultGear[item.slot]===id&&count===state.bag[id])&&transact(0,s=>take(s,id,count));},
   equip(id){const item=TOWN_ITEMS[id];return Boolean(item?.slot&&own(state,id))&&transact(0,s=>{s.equipped[item.slot]=id;});},
+  unequip(slot){if((slot!=='shield'&&slot!=='armor')||!state.equipped[slot])return false;return transact(0,s=>{s.equipped[slot]=null;});},
   register(id,slot=state.selectedQuickSlot){
    if(!validPotionSlot(slot)||typeof id!=='string'||!TOWN_ITEMS[id]?.quick)return false;
    const previous=state.quickSlots.indexOf(id);

@@ -19,7 +19,7 @@ import {guideRoadWeight} from './guide-roads.js';
 import {PLAINS_MONSTER_GROUPS} from '../plains-monster-spawns.js';
 import {portraitFor} from './portraits.js';
 import {t,speaker,language} from './i18n.js';
-import {SERVICE_MENUS,STORY_SERVICES,serviceMenu,smithingMenu} from './service-menu.js';
+import {SERVICE_MENUS,STORY_SERVICES,serviceMenu,smithingMenu,baltanMenu,doppelgangerDifficultyMenu} from './service-menu.js';
 import {clearAlpha} from './title-camera.js';
 import {createAuthoredPlacementNavigation} from '../authored-placement-navigation.js';
 import {createWagonHorse} from './wagon-horse.js';
@@ -1120,13 +1120,14 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  }
  // The smith, the herbalist and the innkeeper ask what the visit is for (service-menu.js).
  async function interact(){
-  if(!started||talking||dialogue.open||api.battle.combatCount>0)return false;
+  if(!started||talking||dialogue.open||api.battle.combatCount>0||api.world?.villageDoppelganger?.active)return false;
   // While the wagon waits, E means push (at the roof side next to the driver).
   if(lift.active)return nearLift(api.getPlayer?.()?.position)?push():false;
   if(!near)return caveDungeon.inspectNear()||caveGate.turn()||api.world?.treasureInteract?.open?.()===true;
   const member=near,npc=member.npc.id,menu=SERVICE_MENUS[npc];
-  const services=!!(dialogue.choose&&menu&&(api.openTownShop||menu.every(id=>STORY_SERVICES.includes(id))));
-  const restInMenu=services&&menu.includes('rest');
+  const isBaltanSparring=npc==='foster-father'&&typeof api.startDoppelgangerDuel==='function'&&api.world?.mapId==='village';
+  const services=!!(dialogue.choose&&(isBaltanSparring||(menu&&(api.openTownShop||menu.every(id=>STORY_SERVICES.includes(id))))));
+  const restInMenu=services&&!!menu?.includes('rest');
   const script=()=>{
    const questLine=log.dialogueFor(npc),errand=questLine?null:errandTalk(npc,{withWaves:member.npc.waves!==false});
    // The first meeting in a save is a reunion (NPCS greet, 2026-11-27): it comes once,
@@ -1183,7 +1184,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
     const hello=content.DIALOGUES[member.npc.menu]?.[0];
     // Back from a talk, the next entry is highlighted, not the talk again: pressing E through the
     // lines no longer replays the same chat (checklist U22, 2026-11-29).
-    const options=serviceMenu(npc,waiting.questLine||waiting.errand),at=after?options.findIndex(option=>option.id===after):-1;
+    const options=isBaltanSparring?baltanMenu(waiting.questLine||waiting.errand):serviceMenu(npc,waiting.questLine||waiting.errand),at=after?options.findIndex(option=>option.id===after):-1;
     const choice=await dialogue.choose(options,{who:hello?.who??member.npc.name,line:hello?.text??null,selected:at>=0?at+1:0});
     if(disposed||!choice||choice==='leave')break;
     after=choice;
@@ -1200,6 +1201,13 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
      if(!played||waiting.questLine||waiting.errand)break;
     }
     else if(choice==='rest'){restAtInn();break;}
+    else if(choice==='duel-doppelganger'){
+     const diff=await dialogue.choose(doppelgangerDifficultyMenu(),{who:hello?.who??member.npc.name,line:t('talk.doppelgangerPrompt'),selected:2});
+     if(!disposed&&diff&&diff!=='leave'){
+      void api.startDoppelgangerDuel?.({difficulty:diff,origin:member.visual.position??{x:member.npc.x,z:member.npc.z}});
+     }
+     break;
+    }
     // Closing a shop or the forge ends the visit; no second "end the talk" (U23).
     else{
      let next=choice==='forge'?'smithing':await api.openTownShop(npc,choice);
@@ -2177,6 +2185,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
      if(jeffrey){gateGreeted=true;near=jeffrey;void interact();}
     }
     if(talking||dialogue.open){}
+    else if(api.world?.villageDoppelganger?.active)setPrompt(null);
     else if(blocked&&(blocked.npc.clue===true||log.isTarget(blocked.npc.id)||errandMarks.has(blocked.npc.id)))showTalkPrompt(blocked,'blocked');
     else if(near){
      const quest=log.isTarget(near.npc.id)||(near.npc.waves===false?quietMarks:errandMarks).has(near.npc.id),clue=near.npc.clue===true;

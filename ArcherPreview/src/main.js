@@ -5,6 +5,7 @@ import {DUEL_ARENA_RADIUS,DUEL_STAGE,parseDuelOptions} from './v03/duel-mode.js'
 import {parseCavePreview} from './v03/cave-preview.js';
 import {strikeLungeStep,applyStrikeTravel,strikeAimRange,STARFALL_REACH_SCALE} from './v03/strike-approach.js';
 import {createFoeLift} from './v03/camera-foe-lift.js';
+import {createLowerFraming} from './camera-framing.js';
 import {PlayerMeleeAim,meleeNeckPoint,meleeApproachPoint} from './player-melee-aim.js';
 import './styles.css';
 import './dot-minimap.css';
@@ -36,7 +37,7 @@ import './gltf-loader-minimal.js';
 import './serial-player-textures.js';
 import {selectPlayerTextureProfile,playerTextureCapabilities} from './player-texture-profile.js';
 import {selectV03PlayerTextures} from './v03/player-texture-choice.js';
-import {followTurn} from './v03/camera-turn.js';
+import {followTurn,cameraTurn} from './v03/camera-turn.js';
 import {setupPlayerTextureSettings} from './player-texture-settings.js';
 import {setupBuildingTextureSettings} from './building-texture-settings.js';
 import {setFrameWorkContext,frameWorkSnapshot} from './frame-work-coordinator.js';
@@ -63,10 +64,10 @@ import {recentResourceDownloadStats} from './resource-downloads.js';import {mani
 import { PlaygroundInput } from './input.js';
 import { CharacterController, STATE_LABELS, normalizeAttackSpeed } from './controller.js';
 import { CharacterAnimator } from './animation.js';
-import { WarriorV2Controller, V2_LABELS } from './warrior-v2.js';
+import { WarriorV2Controller, V2_LABELS, V2_SHIELD_GUARD_REGEN_SCALE } from './warrior-v2.js';
 import {CameraFollow,setupCameraFollowControls} from './camera-follow.js';
 import {CameraZoom,setupCameraZoomControls} from './camera-zoom.js';
-import {CameraPitch,setupCameraPitchControls} from './camera-pitch.js';
+import {CameraPitch,setupCameraPitchControls,upwardFocusLift} from './camera-pitch.js';
 import { ARENA_RADIUS, VILLAGE_MAP, setEnemyTravelRule } from './world-limits.js';
 import { fullscreenOwnerDocument,setupFullscreen } from './fullscreen.js';
 import { observePageZoom, observeViewportSize } from './viewport-resize.js';
@@ -96,9 +97,12 @@ import { PlayerStrikeSampler, PLAYER_STRIKE_AIM_YAW, PLAYER_STRIKES, setPlayerGu
 import {createJumpPose} from './v03/jump-pose.js';
 import {createPlayerGaze} from './v03/player-gaze.js';
 import {createWarriorScabbard} from './v03/warrior-scabbard.js';
+import {createBackpedalPose,isBackpedalInput} from './v03/backpedal-pose.js';
+import {swordsmanshipMode,onSwordsmanshipModeChange} from './v03/swordsmanship-mode.js';
 import {createFootDust} from './v03/foot-dust.js';
 import {JumpSurfaces} from './v03/jump-surfaces.js';
 import {createSwordTrail,setupSwordTrailSettings} from './sword-trail.js';
+import {createSwordTrailV03} from './v03/sword-trail-v03.js';
 import {configurePlayerSize,playerDimensions,WARRIOR_DIMENSIONS} from './player-dimensions.js';
 import { createDamageNumbers } from './damage-numbers.js';
 import { BossHealthBars } from './boss-health-bar.js';
@@ -309,6 +313,22 @@ let boss, combatResult, swordNode, shieldNode, damageNumbers, frameLoop, swordTr
 const meleeTargetPoint=new Vector3();
 // 0.3: a foe between the camera and the hero lifts the camera a little (U06, v03/camera-foe-lift.js).
 const foeLift=createFoeLift(),foeLiftFocus=new Vector3();
+// 0.3: keep the warrior framed in the lower half of the screen across zoom levels (camera-framing.js).
+const lowerFraming=createLowerFraming(),lowerFramingOptions={active:false,snap:false,focusHeight:1.35,headHeight:1.60,bodyScale:1,scene:null};
+function syncLowerFraming(dt,snap=false){
+  const cam=world?.camera;if(!cam)return;
+  const active=!!(world.gameplayV03&&world.v03?.playing&&!world.v03.blocksGame&&!world.v03.cameraFocus&&!world.v03.story?.sceneActive&&!world.v03.story?.cutActive&&!world.firstPerson?.active&&!elenaReview&&!(isVillage()&&villageOverview)&&!world.toolLease?.active&&actor&&!actor.isDisposed());
+  const opts=lowerFramingOptions;
+  opts.active=active;opts.snap=snap;opts.scene=world.scene;
+  if(active){
+    const dims=playerDimensions(actor),mounted=!!world.riding?.active;
+    const lift=cameraPitch?upwardFocusLift(cam,cameraPitch.warrior,dims.ratio):0;
+    opts.focusHeight=mounted?Math.max(dims.stableFocusHeight,Math.min(2.6*dims.ratio,cam.target.y-actor.position.y)):dims.stableFocusHeight+lift;
+    opts.headHeight=mounted?2.45*dims.ratio:dims.height;
+    opts.bodyScale=dims.ratio;
+  }
+  lowerFraming.update(cam,opts,dt);
+}
 const staminaFeedback=new StaminaFailureFeedback();
 const staminaNoticeAnchor=new StaminaNoticeAnchor($('#toast'));
 const wolfMaulNotice=setupWolfMaulNotice($('#app'));
@@ -406,10 +426,11 @@ function applyAdaptivePerformance(){try{globalThis.localStorage?.setItem(ADAPTIV
 let rollDirection={x:0,z:1},breakfallSeen=0;
 const strikeSampler=new PlayerStrikeSampler();
 // 0.3 jump (v03/jump-pose.js): the lift node's pose layer for the loaded player, and a scratch anchor.
-let jumpPose=null,jumpSurfaces=null,footDust=null,playerGaze=null,warriorScabbard=null;const jumpBefore=new Vector3();
+let jumpPose=null,jumpSurfaces=null,footDust=null,playerGaze=null,warriorScabbard=null,backpedalPose=null,lastMoveDistance=0,wasDodgeRoll=false,postRollFaceTime=0;const jumpBefore=new Vector3();
 // render() scratch: positions before a move (read by the constraint calls only) and the run step.
 const recoilBefore=new Vector3(),rollBefore=new Vector3(),moveBefore=new Vector3(),moveForward=new Vector3(),moveRight=new Vector3(),moveDirection=new Vector3(),moveStep=new Vector3();
-const frameMovement={x:0,y:0,run:false,alive:true,worldX:0,worldZ:0};const NO_DIRECTION=Object.freeze({x:0,z:0});
+const frameMovement={x:0,y:0,run:false,alive:true,backpedal:false,worldX:0,worldZ:0};const NO_DIRECTION=Object.freeze({x:0,z:0});
+const backpedalPoseContext={dt:0,active:false,movedDist:0,floorY:0,bodyScale:1};
 const actorShadowState={player:null,playerVisible:true,horse:null,encounters:null,forEachNpc:null,sceneryRecords:null,lighting:null,terrain:null};
 // Existing action sounds (no new audio): the push, the roll, the landing; the plunge drop swings.
 const jumpEffects={
@@ -772,9 +793,12 @@ function updateButtons() {
   current[15]=!!liveTown;
   current[16]=boss?.potions.pulsesLeft;
   current[17]=rejected;
+  current[18]=!!townServices?.shieldSlotEmpty;
+  current[19]=!!world?.v03?.chainEquipped;
+  current[20]=!!world?.riding?.active;
   let i=0;
   while(i<current.length&&current[i]===buttonSnapshot[i])i++;
-  if(i===current.length)return;
+  if(i===current.length&&current.length===buttonSnapshot.length)return;
   nextButtonSnapshot=buttonSnapshot;buttonSnapshot=current;
   $('#run-button').setAttribute('aria-pressed', String(controller?.runToggled || false));
   if($('#death-button')){
@@ -783,6 +807,10 @@ function updateButtons() {
   $('#death-button').classList.toggle('dead', dead);
   }
   if(!world?.riding?.active)$('#guard-button').setAttribute('aria-pressed',String(isV2()?!!controller?.guarding:!!controller?.guardToggled));
+  if(world?.gameplayV03&&isV2()){
+    const noOffhand=!!townServices?.shieldSlotEmpty&&!world.v03?.chainEquipped&&!world.riding?.active;
+    $('#guard-button').hidden=noOffhand;
+  }
   for (const button of buttons) button.disabled = !ready || controller?.captured || controller?.groggy || (dead && button.id !== 'death-button') || (boss?.active && !boss.playerAlive);
   if(ready&&isV2()&&!dead&&boss?.canEscapeGrab){
     if(world?.gameplayV03){$('#attack-button').disabled=false;$('#jump-button').disabled=false;}
@@ -812,6 +840,7 @@ const actions = {
     if(world?.riding?.active){world.riding.dismount();return;}
     // 0.3 Chain of Light worn in the shield slot: the button throws it (no guard, no push).
     if(world?.v03?.chainEquipped){world.v03.castChain();updateButtons();return;}
+    if(world?.gameplayV03&&townServices?.shieldSlotEmpty)return;
     if(isV2())startDefense('shieldPush');else controller.toggleGuard?.();
     updateButtons();
   },
@@ -822,6 +851,10 @@ const actions = {
     // The Chain of Light: the press is held (a tap throws on release, a hold aims with a crosshair);
     // a guard already held when it went on still gets its release.
     if(world?.v03?.chainEquipped&&!shieldInput.sources.size)return held?world.v03.chainPress(source)===true:(world.v03.chainRelease(source),false);
+    if(held&&world?.gameplayV03&&townServices?.shieldSlotEmpty){
+      if(source==='keyboard'&&world?.v03Longsword?.eligible){world.v03Longsword.triggerWrestle?.();return true;}
+      return false;
+    }
     return shieldInput.setHeld(source,held,pointerType);
   },
   cancelShieldInput(source){world?.v03?.chainCancel?.(source);return shieldInput.cancel(source);},
@@ -838,6 +871,11 @@ const actions = {
     if(!ready||!isV2()||!allowed('dodge')||controller.dead||boss.playerHp<=0||controller.groggy)return false;
     if(controller.captured){if(!world.gameplayV03)actions.dodge();return false;}
     if(world?.riding?.active){world.riding.setRunHeld(true);return true;}
+    // In 0.3 Swordsmanship Mode during a blade Bind/Clash, pressing Shift escapes IMMEDIATELY (0ms) with a Dodge Roll!
+    if(world?.v03Longsword?.eligible&&world.v03Longsword.isInClashOrBind){
+      actions.dodge();
+      return false;
+    }
     return input?.dodgeSprintGesture?.begin(source,{pointerType});
   },
   cancelDodgeInput(source){world?.riding?.setRunHeld?.(false);return input?.dodgeSprintGesture?.cancel(source);},
@@ -883,13 +921,26 @@ const actions = {
 
 function startDefense(kind){
   const directionInput=world.v03?.pilotMovement??input.value();
-  if(kind==='dodge'&&controller.captured){if(world.gameplayV03||!boss.escapeGrab())return;audio.play('grab_escape');}
+  const wasInBind=kind==='dodge'&&!!(world?.villageDoppelganger?.inBind||world?.v03Longsword?.isInClashOrBind);
+  if(kind==='dodge'){
+    world?.v03Longsword?.cancelForDodge?.();
+    if(controller.captured){if(world.gameplayV03||!boss.escapeGrab())return;audio.play('grab_escape');}
+  }
   world?.warriorScabbard?.cancelAttackDraw?.();
   if(!controller[kind]())return;
+  if(kind==='dodge')world?.villageDoppelganger?.onPlayerDodge?.();
   questLive()?.action(kind);
   if(!controller.held){attackSources.clear();attackPointerTypes.clear();}strikeSampler.reset();boss?.playerReaction.cancelRecoil();
   if(kind==='dodge'){
-    rollDirection=dodgeDirection(directionInput,world.camera.alpha,actor.rotation.y);
+    const moveMag=Math.hypot(directionInput?.x||0,directionInput?.y||0);
+    const dopPos=world?.villageDoppelganger?.active?world.villageDoppelganger.position:null;
+    if(moveMag<=0.08&&dopPos&&(wasInBind||Vector3.Distance(actor.position,dopPos)<1.65)){
+      // Escaping close quarters / blade bind with no stick input rolls cleanly BACKWARD away from the rival!
+      const ax=actor.position.x-dopPos.x,az=actor.position.z-dopPos.z,ad=Math.hypot(ax,az);
+      rollDirection=ad>1e-4?{x:ax/ad,z:az/ad}:{x:-Math.sin(actor.rotation.y),z:-Math.cos(actor.rotation.y)};
+    }else{
+      rollDirection=dodgeDirection(directionInput,world.camera.alpha,actor.rotation.y);
+    }
     actor.rotation.y=Math.atan2(rollDirection.x,rollDirection.z);
   }
 }
@@ -965,6 +1016,9 @@ function consumeGrabPress(){
 }
 
 function setAttackHeld(source, held, pointerType) {
+  // When 0.3 Swordsmanship Mode is active (ON + shield unequipped), mouse left-click is driven by the Dynamic Lever!
+  if(source.startsWith('mouse:')&&world?.v03Longsword?.eligible)return;
+  if(held&&world?.v03Longsword?.eligible&&world?.villageDoppelganger?.active&&world.villageDoppelganger.tryExecute?.())return;
   if(held&&consumeGrabPress())return;
   if(held&&world?.riding?.active){world.riding.startGallop();return;}
   if(elenaReview){if(held&&ready)elenaReview.requestReviewCast();return;}
@@ -1024,10 +1078,10 @@ function cancelAttackInput(source,{preserveCompletedCharge=false}={}) {
   else controller?.setAttackHeld(false);
 }
 
-function faceHeading(heading, dt) {
+function faceHeading(heading, dt, rate = 18) {
   posedYaw=NaN;
   const delta = Math.atan2(Math.sin(heading - actor.rotation.y), Math.cos(heading - actor.rotation.y));
-  actor.rotation.y += delta * (1 - Math.exp(-18 * dt));
+  actor.rotation.y += delta * (1 - Math.exp(-rate * dt));
 }
 
 let posedYaw=NaN,poseOffset=0;
@@ -1168,7 +1222,7 @@ async function loadCharacter() {
     await migrateCachedGlb(config, manifestUrl);loadMark('load:cache-migrated');
     const modelUrl = new URL(config.model, manifestUrl);
     const rootUrl = new URL('.', modelUrl).href;
-    meleeAim?.reset();meleeAim=null;jumpPose?.dispose();jumpPose=null;playerGaze?.reset();playerGaze=null;warriorScabbard?.dispose();warriorScabbard=world.warriorScabbard=null;jumpSurfaces?.reset();jumpSurfaces=world.playerJumpSurfaces=null;footDust?.dispose();footDust=null;setPlayerGuardLift(0);swordTrail?.clear();if (animator) animator.dispose();
+    meleeAim?.reset();meleeAim=null;jumpPose?.dispose();jumpPose=null;playerGaze?.reset();playerGaze=null;warriorScabbard?.dispose();warriorScabbard=world.warriorScabbard=null;backpedalPose?.dispose();backpedalPose=null;jumpSurfaces?.reset();jumpSurfaces=world.playerJumpSurfaces=null;footDust?.dispose();footDust=null;setPlayerGuardLift(0);swordTrail?.clear();if (animator) animator.dispose();
     equipment?.dispose(); equipment = null;
     if (container) { for (const mesh of container.meshes) world.shadows.removeShadowCaster(mesh, false); container.dispose(); }
     boss?.combat?.v02Impact?.reset();
@@ -1235,7 +1289,7 @@ async function loadCharacter() {
     animator = new CharacterAnimator(container.animationGroups, config.animations,{bindingCacheSize:isV2()?(versionRoute.edition?Object.keys(config.animations).length:4):0,prewarmBindings:isV2()&&!!versionRoute.edition});
     const speeds=isV2()?Object.fromEntries(Object.entries(config.speeds??{}).map(([key,value])=>[key,value*dimensions.ratio])):config.speeds;
     const ControllerClass = isV2() ? WarriorV2Controller : isWarrior() ? (await import('./native-warrior.js')).NativeWarriorController : CharacterController;
-    controller = new ControllerClass({ durations: animator.durations, speeds, ...(isV2()?{holdNow:()=>performance.now()}:{}) });
+    controller = new ControllerClass({ durations: animator.durations, speeds, ...(isV2()?{holdNow:()=>performance.now(),shieldGuardRegenScale:world.gameplayV03?V2_SHIELD_GUARD_REGEN_SCALE:0}:{}) });
     townServices?.economy.resetWeaponAction();
     movementSpeedSettings.apply(controller);
     applyAttackSpeed(readAttackSpeed());
@@ -1252,6 +1306,7 @@ async function loadCharacter() {
     // 0.3: the controller jumps; the pose layer lives as long as this player (released above on reload).
     if(isV2()&&world.gameplayV03){
       playerGaze=createPlayerGaze({actor,nodes:container.transformNodes,forwardYaw:()=>config?.forwardYaw??0});
+      backpedalPose=createBackpedalPose({actor,nodes:container.transformNodes});
       warriorScabbard=world.warriorScabbard=createWarriorScabbard({
         scene:world.scene,actor,nodes:container.transformNodes,sword:swordNode,shield:shieldNode,
         lighting:world.lighting,shadows:world.shadows,
@@ -1504,6 +1559,7 @@ function render(dt) {
     world.authoringReadyGeneration=world.toolGeneration??0;world.developmentEditor?.notifyReady?.();world.developmentCinema?.notifyReady();world.authoringNavigation?.notifyReady();void world.restoreNpcActors?.();
   }
   if(world.toolLease?.active){
+    world.lowerFraming?.reset?.(world.camera,world.scene);
     world.plainsDecor?.updateLeaves(0,null,false);world.sceneryStrikes?.clear();
     simulateFrame=false;boss?.combat?.passiveRecovery?.reset();world.toolLease.update(dt);
     if(!world.toolLease?.active)return;
@@ -1513,6 +1569,7 @@ function render(dt) {
     world.lighting.follow(toolFocus);world.scene.render(false);return;
   }
   if(cinematicAuthoringPreview){
+    world.lowerFraming?.reset?.(world.camera,world.scene);
     world.plainsDecor?.updateLeaves(0,null,false);world.sceneryStrikes?.clear();
     simulateFrame=false;boss?.combat?.passiveRecovery?.reset();const focus=world.camera.getTarget();
     world.villageVisibility?.update(world.camera.globalPosition,focus,dt);world.treeOcclusion?.update(world.camera.globalPosition,focus,dt,playerDimensions(actor));world.lighting.follow(focus);world.scene.render(false);return;
@@ -1522,7 +1579,7 @@ function render(dt) {
   if(!simulateFrame||!ready||loadingAsset||mapTransition?.busy)boss?.combat?.passiveRecovery?.reset();
   if(!simulateFrame&&world.v03?.stageHidden&&(coveredFrames=(coveredFrames+1)%12)!==0)return;
   if(world.coveredDraw&&loadingAsset&&!ready){world.coveredDraw.held=(world.coveredDraw.held|0)+1;return;}
-  if(!simulateFrame){syncCameraFocus(0);world.caveCamera?.beginFrame();world.outdoorCamera?.beginFrame();syncCaveFog();world.scene.render(!(world.caveCamera?.applied||world.outdoorCamera?.applied));screenProjection.beginFrame();updateStaminaNotice();updateHealthBars();goldLootView.project(screenProjection);world.outdoorCamera?.endFrame();world.caveCamera?.endFrame();return;}
+  if(!simulateFrame){syncCameraFocus(0);world.caveCamera?.beginFrame();world.outdoorCamera?.beginFrame();if(typeof syncLowerFraming==='function')syncLowerFraming(0,true);syncCaveFog();world.scene.render(!(world.caveCamera?.applied||world.outdoorCamera?.applied));screenProjection.beginFrame();updateStaminaNotice();updateHealthBars();goldLootView.project(screenProjection);world.outdoorCamera?.endFrame();world.caveCamera?.endFrame();return;}
   const framePreludeStart=frameDiagnostics.mark();
   elapsed += dt;
   world.tick(elapsed);
@@ -1577,12 +1634,16 @@ function render(dt) {
     if(boss?.active&&!boss.playerAlive)cancelAttackInput();
     input.dodgeSprintGesture?.advance(dt);
     movement.alive=!controller.dead&&boss.playerHp>0;
+    movement.backpedal=!!(world.gameplayV03&&isV2()&&!world.riding?.active&&!world.v03?.pilotMovement&&!elenaReview&&!controller.sprintHeld&&isBackpedalInput(movement.x,movement.y));
+    movement.backpedalPeaceful=!(boss?.combatCount>0||world.villageDoppelganger?.active);
     // 0.3 jump: the stick in world axes (the same mapping as the run below), for air steering.
     if(controller.jump){const a=world.camera.alpha,mx=movement.x||0,my=movement.y||0;movement.worldX=-Math.cos(a)*my+Math.sin(a)*mx;movement.worldZ=-Math.sin(a)*my-Math.cos(a)*mx;}
     // 0.3 Chain of Light: before the warrior's own step, so a chain flight's height shows this frame.
     world.v03?.chainFrame?.(dt);
+    // 0.3 Medieval Swordsmanship Mode (when ON + shield unequipped) + Village Doppelganger Duel:
+    const lsActive=world.v03Longsword?.stepBeforeAnim?.(dt,movement)===true;
     const playerControllerStart=frameDiagnostics.mark();
-    const result = controller.update(dt, movement);
+    const result = controller.update(dt, lsActive ? NO_MOVEMENT : movement);
     if(world.v03&&shownGreatAttack&&result.greatAttack!==shownGreatAttack)clearGreatAttack();
     frameDiagnostics.measure('playerControllerMs',playerControllerStart);
     // 0.3: a chain flight's high fall lands in a roll in its travel direction (warrior-v2.js startBreakfall).
@@ -1626,13 +1687,17 @@ function render(dt) {
     const nextRest=!!thermal?.idleRest&&!busy&&frameLimit<=(thermal.idleFpsCap??30);
     if(nextRest!==thermalResting){thermalResting=nextRest;applyAdaptiveShadows();}
     const playerAnimationStart=frameDiagnostics.mark();
-    jumpPose?.restore();meleeAim?.restore();warriorScabbard?.restore();playerGaze?.restore();meleeAimDt=dt;
+    world.v03Longsword?.restore?.();jumpPose?.restore();meleeAim?.restore();backpedalPose?.restore();warriorScabbard?.restore();playerGaze?.restore();meleeAimDt=dt;
     // 0.3 jump: a Blender jump clip (or the plunge's fallback clip) when one covers this frame.
     const jumpShown=jumpPose?.animation(result)??null;
-    if(!jumpShown&&result.state==='chainThrow'&&result.moving){
+    if(lsActive){
+      const lsSprintClip=world.v03Longsword.useLowerWalkClip;
+      animator.transition(lsSprintClip?'run':'idle',{loop:true,timeScale:lsSprintClip?world.v03Longsword.lowerWalkTimeScale:0.7,blendDuration:0.12});
+    }else if(!jumpShown&&result.state==='chainThrow'&&result.moving){
       chainRunTransition.clipTime=result.runClipTime;animator.transition('run',chainRunTransition);
     }else animator.transition(jumpShown?jumpShown.state:result.state==='chainThrow'?'shieldPush':result.state, jumpShown??result);
     animator.update(result.captured||result.staggered||result.hitStopped?0:dt);
+    world.villageDoppelganger?.updateBeforeAnim?.(dt);
     frameDiagnostics.measure('playerAnimationMs',playerAnimationStart);
     const attacking = !result.captured&&!result.staggered&&ATTACK_STATES.has(result.state);
     if (attacking && !result.greatAttack?.charging && result.actionId !== shotActionId) {
@@ -1644,7 +1709,7 @@ function render(dt) {
       const waveTarget=world.v03?.waveAttackTarget?.(result,actor.position);
       const nearest=waveTarget??(isV2()?boss.nearestTarget(actor.position):null);
       const target=waveTarget??(nearest&&world.v03?.aimTarget?world.v03.aimTarget(actor.position,nearest,true,reachScale):nearest);
-      strikeByInput=isV2()&&Math.hypot(movement.x||0,movement.y||0)>.08;
+      strikeByInput=isV2()&&!movement.backpedal&&Math.hypot(movement.x||0,movement.y||0)>.08;
       if(waveTarget){
         const p=waveTarget.actor.position;
         faceStrike(Math.atan2(p.x-actor.position.x,p.z-actor.position.z)+(config.forwardYaw||0),result.state);
@@ -1690,19 +1755,37 @@ function render(dt) {
       controller.jump.commitTravel(Math.hypot(result.jump.dx,result.jump.dz),Math.hypot(actor.position.x-jumpBefore.x,actor.position.z-jumpBefore.z));
     }
     if (result.moving) {
+      // 0.3 camera turn 'follow' (settings): turn the view first so movement & actor heading stay aligned to screen forward in the same frame.
+      if(world.gameplayV03&&!input.cameraPointers?.size&&input.mousePointer==null&&!world.v03?.cameraFocus)followTurn(world.camera,movement.x,movement.y,result.movementDt??dt);
       // Module scratch vectors, the same arithmetic as clone/new/scale/add (moveStep holds one term at a time).
       const beforeMove=moveBefore.copyFrom(actor.position);
       const alpha = world.camera.alpha;
       const forward = moveForward.set(-Math.cos(alpha), 0, -Math.sin(alpha));
       const right = moveRight.set(-forward.z, 0, forward.x);
-      const direction = forward.scaleToRef(movement.y,moveDirection).addInPlace(right.scaleToRef(movement.x,moveStep)).normalize();
+      const followAlign=world.gameplayV03&&cameraTurn()==='follow'&&!world.riding?.active&&!world.firstPerson?.active&&!world.v03?.pilotMovement&&!input.cameraPointers?.size&&input.mousePointer==null&&!world.v03?.cameraFocus;
+      const direction = followAlign
+        ? ((result.backpedaling || movement.y < -0.25) ? forward.scaleToRef(-1, moveDirection) : moveDirection.copyFrom(forward))
+        : forward.scaleToRef(movement.y,moveDirection).addInPlace(right.scaleToRef(movement.x,moveStep)).normalize();
       const travelSpeed=world.riding?.active?world.riding.travelSpeed(result.speed):result.speed;
       actor.position.addInPlace(direction.scaleToRef(travelSpeed * (result.movementDt??dt),moveStep));
       constrainPlayerPosition(beforeMove);
       sprintRequested=travelSpeed*(result.movementDt??dt);sprintActual=Math.hypot(actor.position.x-beforeMove.x,actor.position.z-beforeMove.z);
-      if ((!attacking || !shotTarget)&&!world.v03?.chainAiming&&result.state!=='chainThrow') faceHeading(Math.atan2(direction.x, direction.z) + (config.forwardYaw || 0), dt);
-      // 0.3 camera turn 'follow' (settings): the view swings with a sideways run; not while the player turns it by hand.
-      if(world.gameplayV03&&!input.cameraPointers?.size&&input.mousePointer==null&&!world.v03?.cameraFocus)followTurn(world.camera,movement.x,movement.y,result.movementDt??dt);
+      const faceX=result.backpedaling?-direction.x:direction.x,faceZ=result.backpedaling?-direction.z:direction.z;
+      if ((!attacking || !shotTarget)&&!world.v03?.chainAiming&&result.state!=='chainThrow') faceHeading(Math.atan2(faceX, faceZ) + (config.forwardYaw || 0), dt, followAlign ? 28 : 18);
+      if(!result.backpedaling&&!followAlign)postRollFaceTime=0;
+    }
+    if(result.state==='dodge'){wasDodgeRoll=true;postRollFaceTime=0;}
+    else if(wasDodgeRoll){
+      wasDodgeRoll=false;
+      if(world.gameplayV03&&!controller.dead&&!result.captured&&!result.staggered&&!result.knockedDown&&!world.riding?.active&&!world.v03?.cameraFocus)postRollFaceTime=.28;
+    }
+    if(postRollFaceTime>0){
+      postRollFaceTime=Math.max(0,postRollFaceTime-dt);
+      if(lsActive||attacking||controller.dead||result.captured||result.staggered||result.knockedDown||world.riding?.active||world.v03?.cameraFocus||world.firstPerson?.active)postRollFaceTime=0;
+      else if(!result.moving){
+        const camA=world.camera.alpha;
+        faceHeading(Math.atan2(-Math.cos(camA),-Math.sin(camA))+(config.forwardYaw||0),dt,24);
+      }
     }
     controller.commitSprintMovement?.(sprintRequested,sprintActual);
     // Authored jump/roll poses remain local to the actor. Only its ground anchor
@@ -1725,6 +1808,7 @@ function render(dt) {
       jumpPose.update(result,dt,jumpEffects);setPlayerGuardLift(jumpPose.strikeLift());
     }
     const moveSpeed=dt>0?sprintActual/dt:0;
+    lastMoveDistance=sprintActual;
     world.riding?.afterMove(result,moveSpeed,dt);
     if(footDust){
       const grounded=isWarrior()&&!world.riding?.active&&!result.airborne&&!controller.airborne&&!result.captured&&!controller.dead&&!world.v03?.holdsPlayer;
@@ -1767,6 +1851,7 @@ function render(dt) {
      foeLift.update(world.camera,foeLiftFocus,boss?.encounters,dt,lift);}
     world.caveCamera?.beginFrame();
     world.outdoorCamera?.beginFrame();
+    syncLowerFraming(realDt,false);
     if(isVillage()){world.camera.getViewMatrix();world.camera.getProjectionMatrix();}
     updatePlainsBoundaryAtmosphere(world,actor.position);world.lighting.follow(actor.position);
     frameDiagnostics.measure('worldCameraMs',worldUpdateStart);
@@ -1908,7 +1993,7 @@ try {
   await startupLayouts;
   world = createWorld(engine,{village:isVillage(),forest:isForest(),cave:isCave(),plains:isPlains(),warrior:isWarrior(),touchDevice,lowShadow:!!versionRoute.edition&&isConstrainedDesktopGpu(gpuTier,touchDevice),gameplayV03:!!versionRoute.edition&&!versionRoute.worldRevision,deferNavigationWarm:!!versionRoute.edition&&isVillage()});
   if(versionRoute.edition&&isVillage())world.pendingNavigationWarm=world.warmNavigation?.().catch(()=>null);
-  world.release=versionRoute.release;world.edition=versionRoute.edition??null;
+  world.release=versionRoute.release;world.edition=versionRoute.edition??null;world.lowerFraming=lowerFraming;
   world.duelArena=world.gameplayV03&&parseDuelOptions(location.search).enabled?{x:DUEL_STAGE.x,z:DUEL_STAGE.z,radius:DUEL_ARENA_RADIUS}:null;
   world.buildingTextureSettings=buildingTextures;
   setFrameWorkContext(world.scene,{active:false,frameId:engine.frameId,generation:world.toolGeneration??0});
@@ -2035,21 +2120,31 @@ try {
   },{onDefeat:event=>{const defeatStart=frameDiagnostics.mark();try{townServices?.defeat(event);world.v03?.defeat(event);}catch(error){console.error('[MoonForest 0.3]',error);}frameDiagnostics.measure('defeatMs',defeatStart);try{sceneDiagnostics.requestDrawCpuCapture('enemy-defeat');frameDiagnostics.captureEvent('enemy-defeat');}catch{/* Diagnostics must not alter rewards or combat. */}if(chapterQuests)chapterQuests.defeat(event);else goldLoot.drop(event.kind,event.position,{canLand:(from,to)=>!world.navigation||world.navigation.free(to,.08)&&world.navigation.segmentClear(from,to,.05),heightAt:(x,z)=>world.terrain.heightAt(x,z)});world.developmentStoryboardLive?.defeat(event);},onDiagnosticEvent:event=>frameDiagnostics.bossEvent(event)});
   sceneDiagnostics.setEnabled(frameDiagnostics.enabled,world.scene);
   boss.setAttackSettings(bossPatternPanel.settings.value);
-  if(world.gameplayV03)boss.combat.onBladeContact=actionId=>{if(world.v03?.playing)townServices?.weaponHit(actionId);};
+  if(world.gameplayV03){
+    boss.combat.onBladeContact=actionId=>{if(world.v03?.playing)townServices?.weaponHit(actionId);};
+    boss.combat.trySwordParry=(foe,opts)=>world.v03Longsword?.evaluateIncomingHit?.({foe,...opts})??null;
+  }
   boss.combat.defense=playerDefense();
-  try{swordTrail=createSwordTrail(world.scene,{enabled:swordTrailSettings.enabled,onError:error=>console.warn('[검격 잔상]',error)});}catch(error){console.warn('[검격 잔상]',error);}
+  try{swordTrail=(world.gameplayV03?createSwordTrailV03:createSwordTrail)(world.scene,{enabled:swordTrailSettings.enabled,onError:error=>console.warn('[검격 잔상]',error)});}catch(error){console.warn('[검격 잔상]',error);}
   world.scene.onAfterAnimationsObservable.add(()=>{
     if(!simulateFrame)return;
     if(!ready||!isWarrior()||!combatResult){swordTrail?.clear();return;}
     const meleeAimStart=frameDiagnostics.mark();
-    // In the air the blade is judged at foot height (jump-pose strikeLift): no low-target arm fit.
-    if(combatResult.airborne)meleeAim?.restore();else meleeAim?.apply(combatResult,actor,meleeAimDt);
-    jumpPose?.apply(combatResult);
+    const lsNowActive=!!world.v03Longsword?.active;
+    // In the air or during 0.3 Swordsmanship stance, yield meleeAim & jumpPose cleanly.
+    if(combatResult.airborne||lsNowActive)meleeAim?.restore();else meleeAim?.apply(combatResult,actor,meleeAimDt);
+    if(!lsNowActive)jumpPose?.apply(combatResult);
     if(combatResult.moving&&combatResult.state==='chainThrow')world.v03?.runningThrowPose?.(combatResult,animator);
     // 0.3 sword wave: the light combo's whip and elbow limit, before the blade is sampled.
-    world.v03?.strikePose?.(combatResult,actor,animator,meleeAimDt);
+    if(!lsNowActive)world.v03?.strikePose?.(combatResult,actor,animator,meleeAimDt);
+    if(backpedalPose){
+      const bpActive=!!(combatResult.backpedaling&&combatResult.moving&&!lsNowActive&&!combatResult.airborne&&!world.riding?.active&&!world.firstPerson?.active&&!combatResult.captured&&!combatResult.staggered&&!combatResult.knockedDown&&!controller?.dead);
+      const bpCtx=backpedalPoseContext;
+      bpCtx.dt=meleeAimDt;bpCtx.active=bpActive;bpCtx.movedDist=lastMoveDistance;bpCtx.floorY=actor.position.y;bpCtx.bodyScale=playerDimensions(actor).ratio;
+      backpedalPose.apply(bpCtx);
+    }
     if(warriorScabbard){
-      const inCombat=(boss?.combatCount??0)>0;
+      const inCombat=(boss?.combatCount??0)>0||!!world.villageDoppelganger?.active;
       const isTitleAttract=!!(world.v03&&!world.v03.playing&&inCombat);
       warriorScabbard.update({
         dt:meleeAimDt,
@@ -2058,7 +2153,7 @@ try {
         sprinting:!!controller?.sprinting,
         inCombat,
         charging:(combatResult.chargeProgress??0)>0,
-        guarding:!!combatResult.guarding,
+        guarding:!!combatResult.guarding||lsNowActive,
         dialogueOpen:!!(world.v03?.story?.dialogueOpen||townServices?.isOpen?.()),
         ridingPhase:world.riding?.phase??'on-foot',
         sceneActive:!!world.v03?.story?.sceneActive,
@@ -2071,22 +2166,34 @@ try {
         airborne:!!combatResult.airborne,
         isTitleAttract,
         weaponProfile:equipment?.slots?.sword?.profile??'',
+        weaponId:townServices?.equippedSwordId??'',
       });
       const pendingAttack=warriorScabbard.consumeReadyAttackDraw?.();
       if(pendingAttack&&ready&&allowed('attack')&&!controller?.dead&&(!boss?.active||boss.playerAlive)&&!controller?.captured&&!controller?.staggered&&!controller?.groggy&&!world.riding?.active&&!world.v03?.story?.dialogueOpen&&!townServices?.isOpen?.()){
-        if(pendingAttack==='hold'&&attackSources.size>0)controller.setAttackHeld(true);
-        else controller.attack();
+        if(!world.v03Longsword?.consumeAttackDraw?.(pendingAttack)){
+          if(pendingAttack==='hold'&&attackSources.size>0)controller.setAttackHeld(true);
+          else controller.attack();
+        }
       }
     }
     if(playerGaze){
-      const canGaze=!!(world.gameplayV03&&world.v03?.playing&&!world.firstPerson?.active&&!world.riding?.active&&!world.v03.story?.sceneActive&&!world.v03.holdsPlayer&&!combatResult.airborne&&!combatResult.captured&&!combatResult.staggered&&!combatResult.groggy&&!combatResult.guarding&&!ATTACK_STATES.has(combatResult.state)&&!controller?.dead);
+      const canGaze=!!(world.gameplayV03&&world.v03?.playing&&!lsNowActive&&!world.firstPerson?.active&&!world.riding?.active&&!world.v03.story?.sceneActive&&!world.v03.holdsPlayer&&!combatResult.airborne&&!combatResult.captured&&!combatResult.staggered&&!combatResult.groggy&&!combatResult.guarding&&!ATTACK_STATES.has(combatResult.state)&&!controller?.dead);
       playerGaze.apply(meleeAimDt,canGaze);
     }
     frameDiagnostics.measure('playerMeleeAimMs',meleeAimStart);
     const attackBonus=(world.v03?.playing&&townServices)?townServices.attackPower+(world.v03.strikeBonus??0):equippedSwordBonus();
     const strikeLift=jumpPose?.strikeLift()??0;
+    const lsSample=world.v03Longsword?.applyAfterAnim?.(attackBonus,playerDimensions(actor))??null;
+    const lsTrail=world.v03Longsword?.visualTrailSample??null;
     let sample=strikeSampler.sample(combatResult,swordNode,shieldNode,isV2(),actor.rotation.y,attackBonus,playerDimensions(actor),strikeLift);
-    try{swordTrail?.update(sample,combatResult.state,elapsed,equipmentChoices.sword,strikeLift,world.v03?.swordTrailTier?.(combatResult)??null);}catch(error){swordTrail?.setEnabled(false);console.warn('[검격 잔상]',error);}
+    if(lsSample)sample=lsSample;
+    world.villageDoppelganger?.resolveAfterAnim?.(meleeAimDt,combatResult,sample);
+    if(lsTrail){
+      const lsTier=world.v03?.swordTrailTier?.(combatResult,true)==='ember'?'ember':(lsTrail.powerTier>=3?'judgment':lsTrail.powerTier===2?'attack':'slash');
+      try{swordTrail?.update(lsTrail,'longsword',elapsed,equipmentChoices.sword,strikeLift,lsTier);}catch(error){swordTrail?.setEnabled(false);console.warn('[검격 잔상]',error);}
+    }else{
+      try{swordTrail?.update(sample,combatResult.state,elapsed,equipmentChoices.sword,strikeLift,world.v03?.swordTrailTier?.(combatResult)??null);}catch(error){swordTrail?.setEnabled(false);console.warn('[검격 잔상]',error);}
+    }
     const contactsStart=frameDiagnostics.mark();
     if(sample?.contacts.length && !combatResult.greatAttack && world.sceneryStrikes && world.v03?.playing && !world.v03.story?.sceneActive &&
        !loadingAsset && !mapTransition?.busy && boss.playerAlive && !controller.captured && !controller.staggerRemaining){
@@ -2113,6 +2220,7 @@ try {
     }
     // 0.3 hit feel: the plain heavy's landing leaves a sword mark; the blade is kept for contact flashes.
     world.v03?.strikeFrame?.(combatResult,sample?.blade??null,actor.position,strikeHeading(combatResult.state),attackBonus,strikeLift,waveFacing());
+    world.v03?.longswordWaveFrame?.(lsSample?.wave??null,lsSample?.blade??null,actor.position,actor.rotation.y,strikeLift);
     if(frameDiagnostics.enabled&&isV2())meleeMissWatch.observe(world.mapId,actor,combatResult,sample,boss.encounters,world.navigation,meleeAim,strikeByInput);
     const bossStop=isV2()?boss.poseAndContacts(actor,combatResult,sample,world.v03?.chainEquipped?null:shieldNode):0;
     frameDiagnostics.measure('contactsMs',contactsStart);
@@ -2145,7 +2253,7 @@ try {
   window.addEventListener('pagehide',leaveFullscreenPage);
   world.scene.onDisposeObservable.addOnce(releaseFullscreen);
   mapDeparture=createMapDeparture({
-    prepare:href=>{world.v03?.resetGreatAttackFx?.();world.v03?.leaveChainMap?.();townServices?.clear();characterMenu?.close();world.firstPerson?.exit();world.storyboardEvents?.leaveMap();world.toolRecovery=null;world.toolGeneration=(world.toolGeneration??0)+1;world.toolLease?.cancel('map-departure',{restore:false});world.developmentEditor?.leaveMap();world.developmentCinema?.leaveMap();world.developmentActorEditor?.leaveMap();world.npcWorld?.leaveMap();ready=false;loadingView.begin(new URL(href,location.href).searchParams.get('character'));input.reset();cancelAttackInput();frameLoop?.setPaused(true);frameDiagnostics.suspend();audio.stopAll();world.nextMapPrefetch?.cancel();world.cancelResourceDownloads?.();},
+    prepare:href=>{world.villageDoppelganger?.stop?.({silent:true});world.v03Longsword?.reset?.();world.v03?.resetGreatAttackFx?.();world.v03?.leaveChainMap?.();townServices?.clear();characterMenu?.close();world.firstPerson?.exit();world.storyboardEvents?.leaveMap();world.toolRecovery=null;world.toolGeneration=(world.toolGeneration??0)+1;world.toolLease?.cancel('map-departure',{restore:false});world.developmentEditor?.leaveMap();world.developmentCinema?.leaveMap();world.developmentActorEditor?.leaveMap();world.npcWorld?.leaveMap();ready=false;loadingView.begin(new URL(href,location.href).searchParams.get('character'));input.reset();cancelAttackInput();frameLoop?.setPaused(true);frameDiagnostics.suspend();audio.stopAll();world.nextMapPrefetch?.cancel();world.cancelResourceDownloads?.();},
     release:()=>{staminaNoticeAnchor.dispose();input.dispose();audio.dispose();engine.dispose();},
     navigate:url=>{void runBeforePageReload().finally(()=>location.replace(url));},
     onError:error=>{console.error('[Map departure]',error);loading.classList.add('error');$('#loading-title').textContent='맵 이동을 완료하지 못했습니다';$('#loading-text').textContent='연결을 확인한 후 새로고침해 주세요.';},
@@ -2158,6 +2266,7 @@ try {
       // loading screen on only if the change runs long (v03/next-map-prefetch.js quietFor).
       const quiet=world.nextMapPrefetch?.quietFor?.(new URL(href,location.href).searchParams.get('character'),context)??0;
       world.v03?.story?.cancelRaidWarning?.();
+      world.villageDoppelganger?.stop?.({silent:true});world.v03Longsword?.reset?.();
       world.v03?.resetGreatAttackFx?.();world.v03?.leaveChainMap?.();townServices?.clear();world.firstPerson?.exit();world.storyboardEvents?.leaveMap();world.toolRecovery=null;world.toolGeneration=(world.toolGeneration??0)+1;world.toolLease?.cancel('map-change',{restore:false});world.developmentEditor?.leaveMap();world.developmentCinema?.leaveMap();world.authoredDataLifetime?.abort();world.authoredPlacements?.leaveMap();
       world.chapterResidents?.leave();
       if(context?.playerTravelFrom&&world.v03?.playing&&!world.v03.story?.sceneActive){
@@ -2737,10 +2846,74 @@ try {
       world.hudRaster?.refresh();
       world.scene.onDisposeObservable.addOnce(()=>world.riding.dispose());
     }
+    const NON_SWORDSMANSHIP_TROPHIES=new Set(['trophy:goblin-archer-bow','trophy:goblin-shaman-staff','trophy:hobgoblin-club']);
+    const isSwordsmanshipEligible=()=>{
+      if(!world.gameplayV03||!world.v03?.playing||!swordsmanshipMode())return false;
+      if(!townServices?.shieldSlotEmpty)return false;
+      if(NON_SWORDSMANSHIP_TROPHIES.has(equipment?.slots?.sword?.profile??''))return false;
+      if(!ready||loadingAsset||mapTransition?.busy||world.riding?.active||world.v03.story?.sceneActive||world.v03.story?.dialogueOpen)return false;
+      if(townServices?.open||characterMenu?.open||document.querySelector('dialog[open]'))return false;
+      if(!controller||controller.dead||controller.airborne||controller.captured||controller.groggy||(boss?.active&&!boss.playerAlive))return false;
+      return true;
+    };
+    let longswordTask=null,doppelgangerTask=null;
+    const ensureV03Longsword=async()=>{
+      if(world.v03Longsword||!world.gameplayV03||world.scene.isDisposed)return world.v03Longsword??null;
+      longswordTask??=import('./v03/v03-longsword-runtime.js').then(({createV03LongswordRuntime})=>{
+        if(world.scene.isDisposed)return null;
+        return world.v03Longsword=createV03LongswordRuntime({
+          doc:document,root:$('#app'),canvas,
+          getWorld:()=>world,getPlayer:()=>actor,getAnimator:()=>animator,getController:()=>controller,
+          getCamera:()=>world.camera,getBattle:()=>boss,getScabbard:()=>warriorScabbard,
+          getMoveInput:()=>input?.value?.(),getBaseRunSpeed:()=>controller?.speeds?.run??4.4371,
+          isEligible:isSwordsmanshipEligible,getDoppelganger:()=>world.villageDoppelganger,
+          getSprintHeld:()=>!!(input?.dodgeSprintGesture?.sprinting||controller?.sprintHeld),
+          onTapAttack:()=>actions.attack(),onDodgeRoll:()=>actions.dodge(),
+          constrainPlayer:prev=>constrainPlayerPosition(prev),
+          playSound:(cue,opts)=>{try{audio.play(cue,opts);}catch{}},
+          showDamageNumber:(pos,dmg,heavy,kind)=>{try{damageNumbers?.show?.(pos,dmg,heavy,kind);}catch{}},
+          toast,
+        });
+      }).catch(err=>{longswordTask=null;console.warn('[Swordsmanship]',err);return null;});
+      return longswordTask;
+    };
+    const ensureVillageDoppelganger=async()=>{
+      if(world.villageDoppelganger||!world.gameplayV03||world.scene.isDisposed)return world.villageDoppelganger??null;
+      doppelgangerTask??=import('./v03/village-doppelganger.js').then(({createVillageDoppelganger})=>{
+        if(world.scene.isDisposed)return null;
+        return world.villageDoppelganger=createVillageDoppelganger({
+          doc:document,root:$('#app'),
+          getWorld:()=>world,getPlayer:()=>actor,getController:()=>controller,getBattle:()=>boss,
+          getLongsword:()=>world.v03Longsword,constrainPlayer:prev=>constrainPlayerPosition(prev),
+          playSound:(cue,opts)=>{try{audio.play(cue,opts);}catch{}},
+          showDamageNumber:(pos,dmg,heavy,kind)=>{try{damageNumbers?.show?.(pos,dmg,heavy,kind);}catch{}},
+          flashPoint:(kind,pos,scale=1)=>{try{if(pos)world.v03?.surfaceImpact?.(pos,kind==='heavy',false,kind,true,scale);}catch{}},
+          toast,
+        });
+      }).catch(err=>{doppelgangerTask=null;console.warn('[Doppelganger]',err);return null;});
+      return doppelgangerTask;
+    };
+    const unsubSwordsmanship=onSwordsmanshipModeChange(enabled=>{
+      if(enabled&&world.gameplayV03)void ensureV03Longsword();
+      else world.v03Longsword?.reset?.();
+      updateButtons();
+    });
+    if(world.gameplayV03&&swordsmanshipMode())void ensureV03Longsword();
+    world.scene.onDisposeObservable.addOnce(()=>{
+      unsubSwordsmanship();
+      world.villageDoppelganger?.dispose?.();world.villageDoppelganger=null;
+      world.v03Longsword?.dispose?.();world.v03Longsword=null;
+    });
     // getState() refills one object (boot.js reads each call at once; its frame state is its own copy).
     const v03State={ready:false,failed:false,character:'',mapId:null,pending:0};
     const v03HealPoint=new Vector3();
     world.v03=setupV03({root:$('#app'),save:v03Save,world,input,actions,battle:boss,toast,thermalGuard,
+      startDoppelgangerDuel:async opts=>{
+        if(swordsmanshipMode())await ensureV03Longsword();
+        const dop=await ensureVillageDoppelganger();
+        return dop?dop.start(opts):false;
+      },
+      stopDoppelgangerDuel:()=>world.villageDoppelganger?.stop?.({silent:true}),
       forwardYaw:()=>config?.forwardYaw??0,
       showHealNumber:amount=>{if(!actor||!(amount>0)||!damageNumbers)return;v03HealPoint.copyFrom(actor.position);v03HealPoint.y+=playerDimensions(actor).feedbackHeight;damageNumbers.show(v03HealPoint,`+${amount}`,false,'heal');},
       projectFeet:point=>screenProjection?.transform?screenProjection.project(point):null,
@@ -2883,7 +3056,9 @@ try {
                 touch:root.dataset.hudInput==='touch',allows:allowed};
             },
             equip:(slot,id)=>{const select=$('#'+slot+'-select');select.value=id;select.dispatchEvent(new Event('change'));},
-            equipItem:id=>townServices?.equip(id),registerItem:(id,slot)=>townServices?.register(id,slot),unregisterItem:slot=>townServices?.unregister(slot),usePotion:actions.potion,
+            equipItem:id=>{const ok=townServices?.equip(id);if(ok){if(swordsmanshipMode()&&townServices?.shieldSlotEmpty)void ensureV03Longsword();updateButtons();}return ok;},
+            unequipItem:slot=>{const ok=townServices?.unequip(slot);if(ok){if(swordsmanshipMode()&&townServices?.shieldSlotEmpty)void ensureV03Longsword();updateButtons();}return ok;},
+            registerItem:(id,slot)=>townServices?.register(id,slot),unregisterItem:slot=>townServices?.unregister(slot),usePotion:actions.potion,
             learnSkill:id=>{
               if(!townServices?.economy.learnSkill(id))return false;
               townServices.apply();return true;

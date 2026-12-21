@@ -5,6 +5,7 @@ import {BOSS_HEAVY_ATTACKS} from '../boss-spec.js';
 import {playerHurtBonus} from '../player-dimensions.js';
 import {hitMarkMaterial} from './hit-marks.js';
 import {tellState} from './attack-tells.js';
+import {acquireVfxAtlas,releaseVfxAtlas} from './vfx-atlas.js';
 
 // RPG / Brawl-style ground attack telegraph renderer for 0.3 (2026-12-07).
 //
@@ -92,7 +93,8 @@ const vertex = `
  }`;
 
 const fragment = `
- precision mediump float;
+ precision highp float;
+ uniform sampler2D uAtlas;
  uniform float uTime;
  varying vec3 vWorld;
  varying vec2 vUV;
@@ -115,21 +117,14 @@ const fragment = `
   float inside = 0.0;
   float edgeDist = 1.0;
   float fillCoord = 0.0;
-  float extraPattern = 0.0;
 
   if(shape < 0.5){
    // CIRCLE AOE / RANGED TARGET
    float r = length(vUV);
    if(r > 1.02) discard;
    inside = 1.0 - smoothstep(0.985, 1.015, r);
-   edgeDist = 1.0 - r;
+   edgeDist = max(0.0, 1.0 - r);
    fillCoord = r;
-   // Subtle target crosshair ticks on outer ring + center dot for readability
-   float ax = abs(vUV.x), ay = abs(vUV.y);
-   float crossLine = (1.0 - smoothstep(0.015, 0.04, min(ax, ay))) * smoothstep(0.72, 0.78, r) * (1.0 - smoothstep(0.93, 0.97, r));
-   float centerDot = (1.0 - smoothstep(0.07, 0.12, r)) * (dangerKind > 1.5 ? 0.95 : 0.45);
-   float innerGuide = (1.0 - smoothstep(0.012, 0.03, abs(r - 0.5))) * 0.22;
-   extraPattern = max(crossLine * 0.7, max(centerDot, innerGuide));
   } else if(shape < 1.5){
    // CONE / ARC CLEAVE (forward is +vUV.y)
    float r = length(vUV);
@@ -137,19 +132,14 @@ const fragment = `
    float halfAngle = max(0.2, param);
    float ang = r > 0.001 ? abs(atan(vUV.x, vUV.y)) : 0.0;
    float angMargin = halfAngle - ang;
-   // Euclidean perpendicular distance to both side rays keeps border thickness uniform from center to tip
    float sideDist = r * sin(clamp(angMargin, -1.57, 1.57));
    float arcDist = 1.0 - r;
    if(sideDist < -0.025 || r < 0.02) discard;
    inside = (1.0 - smoothstep(0.985, 1.015, r)) * smoothstep(-0.02, 0.015, sideDist);
-   edgeDist = min(arcDist, max(0.0, sideDist));
+   edgeDist = max(0.0, min(arcDist, max(0.0, sideDist)));
    fillCoord = r;
-   // Faint radial rib along centerline + mid arc
-   float centerRay = (1.0 - smoothstep(0.012, 0.032, abs(vUV.x))) * smoothstep(0.18, 0.28, r) * (1.0 - smoothstep(0.88, 0.95, r)) * 0.25;
-   float midArc = (1.0 - smoothstep(0.012, 0.028, abs(r - 0.55))) * 0.2;
-   extraPattern = max(centerRay, midArc);
   } else {
-   // RECTANGULAR CHARGE LANE (vUV.x in [-1,1], vUV.y in [0,1] forward)
+   // RECTANGULAR CHARGE LANE (vUV.x in [-1,1], vUV.y in [0,1] forward) — ZERO >>> chevrons, ZERO stripes!
    float ax = abs(vUV.x);
    float ay = vUV.y;
    if(ax > 1.03 || ay < -0.03 || ay > 1.03) discard;
@@ -158,60 +148,48 @@ const fragment = `
    float dyFront = (1.0 - ay) * aspect * 2.0;
    float dyBack = ay * aspect * 2.0;
    inside = (1.0 - smoothstep(0.97, 1.02, ax)) * smoothstep(-0.02, 0.015, ay) * (1.0 - smoothstep(0.985, 1.02, ay));
-   edgeDist = min(dx, min(dyFront, dyBack));
+   edgeDist = max(0.0, min(dx, min(dyFront, dyBack)));
    fillCoord = ay;
-   // Animated forward-flowing Brawl-style chevrons (>>>) inside the lane
-   float chevCount = clamp(aspect * 1.15, 2.0, 6.0);
-   float chevWave = fract(ay * chevCount - uTime * 2.1 - ax * 0.45);
-   float chevBand = smoothstep(0.08, 0.22, chevWave) * (1.0 - smoothstep(0.28, 0.42, chevWave));
-   float chevMask = smoothstep(0.08, 0.2, dx) * smoothstep(0.04, 0.14, ay) * (1.0 - smoothstep(0.86, 0.96, ay));
-   // Bold tip arrow at front of the lane
-   float tipArrow = (1.0 - smoothstep(0.0, 0.09, abs((1.0 - ay) * aspect * 1.5 - ax * 0.55 - 0.12))) * smoothstep(0.74, 0.84, ay) * smoothstep(0.12, 0.22, dx);
-   extraPattern = max(chevBand * chevMask * 0.58, tipArrow * 0.72);
   }
 
   if(inside <= 0.002) discard;
 
-  // Crisp outer border + dark outer rim for high contrast on both sunlit grass and dark cave stone
-  float borderW = shape > 1.5 ? 0.11 : 0.068;
-  float outerBorder = 1.0 - smoothstep(borderW * 0.55, borderW, edgeDist);
-  float darkRim = (1.0 - smoothstep(0.0, borderW * 0.42, edgeDist)) * 0.55;
+  // Approved Style A Calligraphic Telegraph: soft organic brush perimeter matching fill hue (slightly deeper/richer, NO glaring tape!)
+  vec4 tex = texture2D(uAtlas, vUV * 0.55 + vec2(0.5, 0.5 - fillCoord * 0.14));
+  float eD = max(0.0, edgeDist + (tex.g - 0.5) * 0.022);
+  float bw = shape > 1.5 ? 0.048 : 0.034;
 
-  // Subtle diagonal hazard stripes in the uncharged zone
-  float stripeCoord = shape > 1.5 ? (vUV.x * 3.0 + vUV.y * max(2.0, param * 3.0)) : (vUV.x * 4.5 + vUV.y * 4.5);
-  float stripes = (0.5 + 0.5 * sin(stripeCoord * 6.2831)) * 0.085;
+  float rimLine = 1.0 - smoothstep(bw * 0.12, bw, eD);
+  float softInner = (1.0 - smoothstep(0.0, bw * 2.4, eD)) * 0.14;
 
-  // Real-time charging fill wave advancing to the outer rim (touches rim at impact)
+  // Clean advancing ink-brush tension wave synchronized to impact timing
   float fillEdge = max(0.02, prog);
-  float filled = 1.0 - smoothstep(fillEdge - 0.045, fillEdge + 0.015, fillCoord);
-  float waveDist = (fillCoord - fillEdge) / 0.048;
-  float leadingWave = exp(-waveDist * waveDist) * smoothstep(0.02, 0.12, prog) * (1.0 - smoothstep(0.97, 1.0, prog) * 0.3);
+  float filled = 1.0 - smoothstep(fillEdge - 0.042, fillEdge + 0.018, fillCoord + (tex.r - 0.5) * 0.032);
+  float wave = exp(-pow((fillCoord - fillEdge) / 0.034, 2.0)) * smoothstep(0.04, 0.14, prog);
 
-  // Parry / imminent-impact gold-white flash when progress >= 84%
-  float imminent = smoothstep(0.82, 0.98, prog);
-  float pulse = 0.5 + 0.5 * sin(uTime * 28.0);
-  float hotFlash = max(imminent * (0.45 + 0.55 * pulse), impactFlash);
+  // 0Hz single monotonic warm ivory-gold snap-lock at 84%..100% (ZERO 28Hz strobe!)
+  float lock = smoothstep(0.84, 0.94, prog);
+  float hot = max(lock, impactFlash);
 
-  vec3 rimColor = mix(baseColor * 1.35, vec3(1.0, 0.93, 0.68), hotFlash * 0.72);
-  vec3 fillColor = mix(baseColor * 0.85, vec3(1.0, 0.52, 0.16), prog * 0.55 + (dangerKind > 0.5 && dangerKind < 1.5 ? 0.25 : 0.0));
-  vec3 waveColor = mix(vec3(1.0, 0.86, 0.42), vec3(1.0, 0.98, 0.88), hotFlash);
+  vec3 midC = dangerKind > 1.5 ? vec3(0.76, 0.24, 0.56) : mix(vec3(0.82, 0.28, 0.18), baseColor, 0.30);
+  vec3 rimC = mix(midC * 0.78, vec3(0.54, 0.12, 0.09), 0.35);
+  vec3 lockC = vec3(1.0, 0.92, 0.72);
 
-  float baseAlpha = (0.14 + stripes) * (1.0 - filled * 0.35);
-  float fillAlpha = filled * (0.24 + 0.16 * prog);
-  float borderAlpha = outerBorder * (0.82 + 0.16 * hotFlash);
-  float patternAlpha = extraPattern * (0.34 + 0.28 * filled);
-  float waveAlpha = leadingWave * 0.68;
+  float baseA = 0.11;
+  float fillA = filled * (0.20 + 0.06 * prog) * (0.76 + 0.24 * tex.a);
+  float rimA = rimLine * 0.28 + softInner * 0.55;
+  float waveA = wave * 0.32;
 
-  vec3 col = baseColor * baseAlpha
-           + fillColor * fillAlpha
-           + rimColor * borderAlpha
-           + waveColor * (waveAlpha + patternAlpha * 0.65)
-           + vec3(1.0, 0.95, 0.82) * impactFlash * 0.55;
+  vec3 fillCol = mix(midC, vec3(0.92, 0.44, 0.20), prog * 0.35);
+  vec3 edgeCol = mix(rimC, lockC, hot * 0.65);
+  vec3 waveCol = mix(vec3(0.96, 0.68, 0.34), lockC, 0.45 + 0.55 * hot);
 
-  // Premultiplied alpha: darken underneath rim slightly so bright grass never washes out the warning
-  float outAlpha = clamp((baseAlpha + fillAlpha + borderAlpha * 0.9 + patternAlpha * 0.55 + waveAlpha * 0.6 + darkRim + impactFlash * 0.35) * inside * masterAlpha, 0.0, 0.95);
-  vec3 premul = (col * inside + vec3(0.06, 0.01, 0.01) * darkRim * inside) * masterAlpha;
-  gl_FragColor = vec4(premul, outAlpha);
+  vec3 premul = fillCol * (baseA + fillA)
+              + edgeCol * rimA
+              + waveCol * waveA
+              + lockC * impactFlash * 0.36;
+  float outA = clamp((baseA + fillA + rimA * 0.88 + waveA * 0.65 + impactFlash * 0.28) * inside * masterAlpha, 0.0, 0.68);
+  gl_FragColor = vec4(premul * inside * masterAlpha, outA);
  }`;
 
 function buildGeometry() {
@@ -627,6 +605,7 @@ export function createAttackTelegraph({scene, encounters = () => null, ground = 
   mesh.setVerticesData('teleA', teleA, true, 4);
   mesh.setVerticesData('teleB', teleB, true, 4);
 
+  const atlas = acquireVfxAtlas(scene);
   const material = hitMarkMaterial(
     scene,
     'v03-attack-telegraph',
@@ -634,7 +613,9 @@ export function createAttackTelegraph({scene, encounters = () => null, ground = 
     fragment,
     ['position', 'localUV', 'teleA', 'teleB'],
     ['uTime'],
+    ['uAtlas'],
   );
+  if (atlas) material.setTexture('uAtlas', atlas);
   material.setFloat('uTime', 0);
   mesh.material = material;
   mesh.isPickable = false;
@@ -886,6 +867,7 @@ export function createAttackTelegraph({scene, encounters = () => null, ground = 
       reset();
       material.dispose(true, false);
       mesh.dispose(false, false);
+      releaseVfxAtlas(scene);
     },
   };
 }

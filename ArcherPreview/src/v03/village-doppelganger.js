@@ -1,0 +1,1161 @@
+// MoonForest 0.3 Village Doppelganger Swordsmanship Sparring Duel.
+// Started by talking to Sword Instructor Baltan (foster-father) in the Village.
+// Reuses the identical warrior-v3 model (crimson-tinted mirror rival) + left-hip scabbard +
+// royal cape collision + full Liechtenauer 8-guard duel AI & sharp-on-sharp Blade Binding!
+
+import { Color3 } from '@babylonjs/core/Maths/math.color.js';
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
+import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder.js';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer.js';
+import { SceneLoader } from '@babylonjs/core/Loading/sceneLoader.js';
+import { CharacterAnimator } from '../animation.js';
+import { configurePlayerSize } from '../player-dimensions.js';
+import { applyCharacterSurfaceStyle } from '../character-style.js';
+import { attachCharacterOutlines } from '../character-outlines.js';
+import { createCapeTuner } from '../motion-review/cape-tuner.js';
+import { createCombatReactionPose, REACTION_DURATIONS, warpGetUpTime, warpKnockdownTime } from '../motion-review/combat-reaction-pose.js';
+import { createWarriorScabbard, SWORD_COMBAT_LENGTH_SCALE } from './warrior-scabbard.js';
+import { createSwordTrailV03 } from './sword-trail-v03.js';
+import { createLongswordBiomechanics } from '../longsword-review/longsword-biomechanics.js';
+import { createBladeBindPhysics } from '../longsword-review/blade-bind-physics.js';
+import { createDuelRival, RIVAL_DIFFICULTIES, RIVAL_DIFFICULTY_ORDER } from '../longsword-review/duel-rival.js';
+import { GUARDS, HUB_META } from '../longsword-review/meisterhau-data.js';
+import { loadTrackedContainer } from '../map-container.js';
+
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const wrapAngle = a => Math.atan2(Math.sin(a), Math.cos(a));
+
+const STYLE_ID = 'v03-doppelganger-style';
+const STYLE_CSS = `
+.v03-dop-hud{position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:28;display:flex;flex-direction:column;align-items:center;gap:5px;pointer-events:none;width:min(520px,calc(100vw - 24px))}
+.v03-dop-hud[hidden]{display:none!important}
+.v03-dop-bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;width:100%;padding:6px 12px;border-radius:12px;background:rgba(12,16,22,.82);border:1px solid rgba(235,212,150,.32);box-shadow:0 6px 20px rgba(0,0,0,.45);color:#f3ebd6;font:600 11.5px/1.2 system-ui,'Malgun Gothic',sans-serif;pointer-events:auto}
+.v03-dop-side{display:flex;flex-direction:column;gap:3px;min-width:0}
+.v03-dop-lbl{display:flex;justify-content:space-between;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v03-dop-track{height:7px;border-radius:4px;background:rgba(255,255,255,.14);overflow:hidden}
+.v03-dop-fill-p{height:100%;background:linear-gradient(90deg,#6fd38a,#a8e890);transition:width .08s}
+.v03-dop-fill-r{height:100%;background:linear-gradient(90deg,#e06753,#f29e74);margin-left:auto;transition:width .08s}
+.v03-dop-stam-row{display:flex;align-items:center;gap:5px}
+.v03-dop-stam-row.is-right{flex-direction:row-reverse}
+.v03-dop-stam{flex:1;height:5px;border-radius:3px;background:rgba(255,255,255,.14);overflow:hidden}
+.v03-dop-stam>i{display:block;height:100%;background:linear-gradient(90deg,#e8b948,#ffe07a);transition:width .07s}
+.v03-dop-stam.is-right>i{margin-left:auto;background:linear-gradient(90deg,#ffe07a,#e8b948)}
+.v03-dop-stam.is-low>i{background:linear-gradient(90deg,#e05a47,#ff9676)}
+.v03-dop-stam.is-recovering>i{background:linear-gradient(90deg,#68d8c8,#b6f4e4)}
+.v03-dop-stam-val{font:700 10px/1 system-ui,'Malgun Gothic',sans-serif;color:#ffe69a;min-width:34px;text-align:right;white-space:nowrap}
+.v03-dop-stam-row.is-right .v03-dop-stam-val{text-align:left}
+.v03-dop-poise{height:2.5px;border-radius:2px;background:rgba(255,255,255,.08);overflow:hidden}
+.v03-dop-poise>i{display:block;height:100%;background:#96b8dc;transition:width .08s}
+.v03-dop-poise.is-right>i{margin-left:auto}
+.v03-dop-mid{display:flex;flex-direction:column;align-items:center;gap:4px}
+.v03-dop-pill{padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.1);font-size:11px;white-space:nowrap}
+.v03-dop-pill.is-bound{background:rgba(242,208,114,.28);color:#fff2be;border:1px solid rgba(255,230,140,.6)}
+.v03-dop-actions{display:flex;gap:5px}
+.v03-dop-btn{padding:3px 9px;border-radius:6px;border:1px solid rgba(235,212,150,.4);background:rgba(30,36,44,.9);color:#f5ebd0;font:600 11px/1.2 system-ui,'Malgun Gothic',sans-serif;cursor:pointer}
+.v03-dop-btn:hover{background:rgba(56,64,76,.95)}
+.v03-dop-btn.is-exit{border-color:rgba(235,118,104,.55);color:#ffd4ce}
+.v03-dop-banner{padding:4px 12px;border-radius:999px;background:rgba(14,18,24,.78);border:1px solid rgba(235,212,150,.28);color:#f5ebd0;font:600 12px/1.3 system-ui,'Malgun Gothic',sans-serif;text-align:center;max-width:100%}
+.v03-dop-banner.is-bind{border-color:#f2d072;color:#fff3bf}
+.v03-dop-banner.is-counter{border-color:#7be0a2;color:#d6ffdf}
+.v03-dop-banner.is-warn{border-color:#f07864;color:#ffd8d0}
+`;
+
+const SPARK_POOL_N = 24;
+export const DOPPELGANGER_MAX_HP = 500; // 5x sparring HP (500 vs 500) for extended medieval fencing bouts!
+
+export function createVillageDoppelganger({
+  doc,
+  root,
+  getWorld,
+  getPlayer,
+  getController,
+  getBattle,
+  getLongsword,
+  constrainPlayer,
+  playSound,
+  showDamageNumber,
+  flashPoint,
+  toast,
+}) {
+  if (!doc.getElementById(STYLE_ID)) {
+    const st = doc.createElement('style');
+    st.id = STYLE_ID;
+    st.textContent = STYLE_CSS;
+    doc.head.appendChild(st);
+  }
+
+  const bindPhysics = createBladeBindPhysics();
+  const rival = createDuelRival({ maxHp: DOPPELGANGER_MAX_HP });
+
+  const playerBindPull = {
+    get active() { return bindPhysics.state.active; },
+    guardPull: bindPhysics.state.playerGuardPull,
+    tipPull: bindPhysics.state.playerTipPull,
+    contactTarget: bindPhysics.state.playerContactTarget,
+  };
+  const rivalBindPull = {
+    get active() { return bindPhysics.state.active; },
+    guardPull: bindPhysics.state.rivalGuardPull,
+    tipPull: bindPhysics.state.rivalTipPull,
+    contactTarget: bindPhysics.state.rivalContactTarget,
+  };
+
+  // ---------------- Build Duel HUD ----------------
+  const hud = doc.createElement('div');
+  hud.id = 'v03-doppelganger-hud';
+  hud.className = 'v03-dop-hud';
+  hud.dataset.ui = '';
+  hud.hidden = true;
+  hud.innerHTML = `
+    <div class="v03-dop-bar">
+      <div class="v03-dop-side">
+        <div class="v03-dop-lbl"><span data-dop-p-guard>나 · 대련</span><span data-dop-p-hp>500</span></div>
+        <div class="v03-dop-track"><div class="v03-dop-fill-p" data-dop-p-bar style="width:100%"></div></div>
+        <div class="v03-dop-stam-row"><div class="v03-dop-stam" data-dop-p-stam-wrap><i data-dop-p-stam style="width:100%"></i></div><span class="v03-dop-stam-val" data-dop-p-stam-val>ST 100</span></div>
+        <div class="v03-dop-poise"><i data-dop-p-poise style="width:100%"></i></div>
+      </div>
+      <div class="v03-dop-mid">
+        <span class="v03-dop-pill" data-dop-pill>거리 2.0m</span>
+        <div class="v03-dop-actions">
+          <button type="button" class="v03-dop-btn" data-dop-diff>난이도: 중급</button>
+          <button type="button" class="v03-dop-btn" data-dop-reset>↺ 리셋</button>
+          <button type="button" class="v03-dop-btn is-exit" data-dop-exit>✕ 대련 종료</button>
+        </div>
+      </div>
+      <div class="v03-dop-side">
+        <div class="v03-dop-lbl"><span data-dop-r-hp>500</span><span data-dop-r-guard>도플갱어</span></div>
+        <div class="v03-dop-track"><div class="v03-dop-fill-r" data-dop-r-bar style="width:100%"></div></div>
+        <div class="v03-dop-stam-row is-right"><div class="v03-dop-stam is-right" data-dop-r-stam-wrap><i data-dop-r-stam style="width:100%"></i></div><span class="v03-dop-stam-val" data-dop-r-stam-val>ST 100</span></div>
+        <div class="v03-dop-poise is-right"><i data-dop-r-poise style="width:100%"></i></div>
+      </div>
+    </div>
+    <div class="v03-dop-banner" data-dop-banner>⚔ 마을 도플갱어 검술 대련</div>
+  `;
+  root.appendChild(hud);
+
+  const elPGuard = hud.querySelector('[data-dop-p-guard]');
+  const elPHp = hud.querySelector('[data-dop-p-hp]');
+  const elPBar = hud.querySelector('[data-dop-p-bar]');
+  const elPStamWrap = hud.querySelector('[data-dop-p-stam-wrap]');
+  const elPStam = hud.querySelector('[data-dop-p-stam]');
+  const elPStamVal = hud.querySelector('[data-dop-p-stam-val]');
+  const elPPoise = hud.querySelector('[data-dop-p-poise]');
+  const elRGuard = hud.querySelector('[data-dop-r-guard]');
+  const elRHp = hud.querySelector('[data-dop-r-hp]');
+  const elRBar = hud.querySelector('[data-dop-r-bar]');
+  const elRStamWrap = hud.querySelector('[data-dop-r-stam-wrap]');
+  const elRStam = hud.querySelector('[data-dop-r-stam]');
+  const elRStamVal = hud.querySelector('[data-dop-r-stam-val]');
+  const elRPoise = hud.querySelector('[data-dop-r-poise]');
+  const elPill = hud.querySelector('[data-dop-pill]');
+  const elBanner = hud.querySelector('[data-dop-banner]');
+  const btnDiff = hud.querySelector('[data-dop-diff]');
+  const btnReset = hud.querySelector('[data-dop-reset]');
+  const btnExit = hud.querySelector('[data-dop-exit]');
+
+  let active = false;
+  let starting = false;
+  let disposed = false;
+  let ownerScene = null;
+  let rivalContainer = null;
+  let rivalRoot = null;
+  let rivalAnimator = null;
+  let rivalBiomech = null;
+  let rivalScabbard = null;
+  let rivalCape = null;
+  let rivalReaction = null;
+  let rivalNeckNode = null;
+  let rivalSpineNode = null;
+  let savedSpineQuat = null;
+  const flinchAxis = new Vector3(1, 0, 0);
+  const flinchQuat = new Quaternion();
+  let playerKnockX = 0;
+  let playerKnockZ = 0;
+  let lastRoundResetSeq = 0;
+  let floorRing = null;
+  let sparkMat = null;
+  let sparkPool = [];
+  let sparkCursor = 0;
+  let rivalTrail = null;
+  let trailClock = 0;
+  const rTrailBlade = [[0, 0, 0], [0, 0, 0]];
+  const rTrailPrev = [[0, 0, 0], [0, 0, 0]];
+  const rTrailSample = { contacts: [{ blade: rTrailBlade, previous: rTrailPrev }] };
+  let savedPlayerHp = null;
+  let lastClassicHitActionId = -1;
+  let hitstopRemain = 0;
+  let playerRecoverTimer = 0;
+  let arenaCenterX = 3.5;
+  let arenaCenterZ = -1.2;
+  const finisherState = { kind: null, triggered: false, targetX: 0, targetZ: 0 };
+  const vNeckWorld = new Vector3();
+  const vSparkLook = new Vector3();
+  const vBeforeRival = new Vector3();
+  const vHitPos = new Vector3();
+  const hudCache = { pHp: -1, rHp: -1, pStam: -1, rStam: -1, rRec: false, pPoise: -1, rPoise: -1, pGuard: '', rGuard: '', pill: '', banner: '', bannerCls: '' };
+
+  function initSparks(scene) {
+    disposeSparks();
+    sparkMat = new StandardMaterial('v03-dop-spark-mat', scene);
+    sparkMat.diffuseColor = new Color3(1, 1, 1);
+    sparkMat.emissiveColor = new Color3(1, 1, 1);
+    sparkMat.disableLighting = true;
+    sparkPool = Array.from({ length: SPARK_POOL_N }, (_, i) => {
+      const m = MeshBuilder.CreateBox(`v03-dop-spark-${i}`, { width: 0.011, height: 0.011, depth: 0.12 }, scene);
+      m.material = sparkMat;
+      m.isPickable = false;
+      m.setEnabled(false);
+      return { mesh: m, active: false, age: 0, life: 0.2, px: 0, py: 0, pz: 0, vx: 0, vy: 0, vz: 0 };
+    });
+    sparkCursor = 0;
+  }
+
+  function emitSparks(origin, count = 18, speedMul = 1.0) {
+    if (!origin || !sparkPool.length) return;
+    for (let i = 0; i < count; i++) {
+      const sp = sparkPool[sparkCursor];
+      sparkCursor = (sparkCursor + 1) % sparkPool.length;
+      sp.active = true; sp.age = 0; sp.life = 0.15 + Math.random() * 0.2;
+      sp.px = origin.x; sp.py = origin.y; sp.pz = origin.z;
+      const th = Math.random() * Math.PI * 2;
+      const el = (Math.random() - 0.22) * Math.PI * 0.7;
+      const spd = (2.6 + Math.random() * 4.5) * speedMul;
+      const ce = Math.cos(el);
+      sp.vx = Math.cos(th) * ce * spd;
+      sp.vy = Math.sin(el) * spd + 1.1 * speedMul;
+      sp.vz = Math.sin(th) * ce * spd;
+      sp.mesh.position.set(sp.px, sp.py, sp.pz);
+      sp.mesh.setEnabled(true);
+    }
+  }
+
+  function updateSparks(dt) {
+    for (let i = 0; i < sparkPool.length; i++) {
+      const sp = sparkPool[i];
+      if (!sp.active) continue;
+      sp.age += dt;
+      if (sp.age >= sp.life) { sp.active = false; sp.mesh.setEnabled(false); continue; }
+      sp.vy -= 14.5 * dt;
+      sp.vx *= Math.exp(-2.8 * dt); sp.vz *= Math.exp(-2.8 * dt);
+      sp.px += sp.vx * dt; sp.py += sp.vy * dt; sp.pz += sp.vz * dt;
+      sp.mesh.position.set(sp.px, sp.py, sp.pz);
+      vSparkLook.set(sp.px + sp.vx, sp.py + sp.vy, sp.pz + sp.vz);
+      sp.mesh.lookAt(vSparkLook);
+      const r = 1 - sp.age / sp.life;
+      sp.mesh.scaling.set(r, r, 0.35 + r);
+    }
+  }
+
+  function clearSparks() {
+    for (let i = 0; i < sparkPool.length; i++) {
+      sparkPool[i].active = false;
+      sparkPool[i].mesh?.setEnabled?.(false);
+    }
+  }
+
+  function disposeSparks() {
+    for (const sp of sparkPool) { try { sp.mesh?.dispose?.(); } catch {} }
+    sparkPool = [];
+    try { sparkMat?.dispose?.(); } catch {}
+    sparkMat = null;
+  }
+
+  // Pick a clear open spot near Baltan (6.3, -1.2) / Player with comfortable sparring distance (~3.7m) so duels NEVER start mid-swing!
+  function findSafeSparringSpots(world, playerPos, origin) {
+    const nav = world?.navigation;
+    const base = origin ?? playerPos ?? { x: 4.0, z: -1.2 };
+    const candidates = [
+      [base.x - 0.8, base.z, base.x - 4.5, base.z],
+      [base.x - 0.6, base.z - 1.2, base.x - 4.3, base.z - 1.2],
+      [base.x - 0.6, base.z + 1.4, base.x - 4.3, base.z + 1.4],
+      [playerPos.x, playerPos.z, playerPos.x - 3.7, playerPos.z],
+      [playerPos.x, playerPos.z, playerPos.x, playerPos.z + 3.7],
+      [playerPos.x, playerPos.z, playerPos.x, playerPos.z - 3.7],
+      [playerPos.x, playerPos.z, playerPos.x + 3.7, playerPos.z],
+      [playerPos.x, playerPos.z, playerPos.x - 2.9, playerPos.z],
+      [playerPos.x, playerPos.z, playerPos.x, playerPos.z + 2.9],
+    ];
+    for (const [px, pz, rx, rz] of candidates) {
+      const p = { x: px, z: pz }, r = { x: rx, z: rz };
+      if (!nav?.free || (nav.free(p, 0.52) && nav.free(r, 0.52) && nav.segmentClear?.(p, r, 0.35) !== false)) {
+        return { p, r };
+      }
+    }
+    const yaw = getPlayer?.()?.rotation?.y ?? 0;
+    return {
+      p: { x: playerPos.x, z: playerPos.z },
+      r: { x: playerPos.x + Math.sin(yaw) * 3.6, z: playerPos.z + Math.cos(yaw) * 3.6 },
+    };
+  }
+
+  function placeDuelists(world) {
+    const player = getPlayer?.();
+    if (!player || !rivalRoot) return;
+    const spots = findSafeSparringSpots(world, player.position, { x: arenaCenterX, z: arenaCenterZ });
+    player.position.x = spots.p.x;
+    player.position.z = spots.p.z;
+    world?.terrain?.place?.(player.position);
+
+    rival.reset();
+    lastRoundResetSeq = rival.roundResetSeq;
+    const ctrl = getController?.();
+    if (ctrl && Number.isFinite(ctrl.maxStamina)) ctrl.stamina = ctrl.maxStamina;
+    rival.pos.set(spots.r.x, 0, spots.r.z);
+    world?.terrain?.place?.(rival.pos);
+    rival.yaw = Math.atan2(player.position.x - rival.pos.x, player.position.z - rival.pos.z);
+    player.rotation.y = Math.atan2(rival.pos.x - player.position.x, rival.pos.z - player.position.z);
+
+    rivalRoot.position.copyFrom(rival.pos);
+    rivalRoot.rotation.y = rival.yaw;
+    if (floorRing) {
+      floorRing.position.set(rival.pos.x, rival.pos.y + 0.02, rival.pos.z);
+    }
+    bindPhysics.reset();
+    clearSparks();
+    rivalTrail?.clear?.();
+    rivalCape?.reset();
+    rivalScabbard?.resetPeaceful({ combat: true });
+    finisherState.kind = null;
+    finisherState.triggered = false;
+    playerRecoverTimer = 0;
+    hitstopRemain = 0;
+    playerKnockX = 0;
+    playerKnockZ = 0;
+  }
+
+  function readRivalNeckWorld(out) {
+    if (rivalNeckNode && !rivalNeckNode.isDisposed?.()) {
+      rivalNeckNode.computeWorldMatrix(true);
+      out.copyFrom(rivalNeckNode.getAbsolutePosition());
+      return out;
+    }
+    out.set(rival.pos.x, rival.pos.y + 0.24, rival.pos.z);
+    return out;
+  }
+
+  async function spawnRivalActor(world) {
+    const scene = world.scene;
+    const base = new URL(`${import.meta.env.BASE_URL}assets/`, doc.defaultView?.location?.href ?? globalThis.location?.href);
+    const config = await fetch(new URL('warrior-v3-mobile2k.json', base)).then(r => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.json();
+    });
+    const modelUrl = new URL(config.model, base);
+    const rootUrl = modelUrl.href.slice(0, modelUrl.href.lastIndexOf('/') + 1);
+    const fileName = modelUrl.pathname.split('/').pop();
+
+    const container = await loadTrackedContainer(scene, () =>
+      SceneLoader.LoadAssetContainerAsync(rootUrl, fileName, scene, null, fileName.endsWith('.gltf') ? '.gltf' : '.glb')
+    );
+    if (disposed || scene.isDisposed) { container.dispose(); return false; }
+    container.addAllToScene();
+    for (const g of container.animationGroups) g.stop();
+
+    const rootNode = new TransformNode('v03-doppelganger-root', scene);
+    for (const n of new Set([...container.meshes, ...container.transformNodes])) {
+      if (!n.parent) n.parent = rootNode;
+    }
+    configurePlayerSize(rootNode, config, { warrior: true });
+
+    for (const mesh of container.meshes) {
+      if (!mesh.getTotalVertices?.()) continue;
+      mesh.isPickable = false;
+      if (mesh.skeleton) {
+        if (mesh.isVerticesDataPresent(VertexBuffer.MatricesWeightsExtraKind)) mesh.numBoneInfluencers = 8;
+        mesh.skeleton.useTextureToStoreBoneMatrices = true;
+        mesh.computeBonesUsingShaders = true;
+        mesh.alwaysSelectAsActiveMesh = true;
+      }
+      try { world.shadows?.addShadowCaster?.(mesh, false); } catch {}
+    }
+    world.lighting?.registerMeshes?.(container.meshes);
+    applyCharacterSurfaceStyle(container, 'player');
+    attachCharacterOutlines(container, 'warrior');
+
+    // Distinct crimson-steel doppelganger tint so mirror swordsmen read cleanly
+    for (const mat of container.materials) {
+      if (mat.albedoColor) {
+        mat.albedoColor = new Color3(
+          Math.min(1, mat.albedoColor.r * 1.18 + 0.12),
+          mat.albedoColor.g * 0.76,
+          mat.albedoColor.b * 0.72
+        );
+      }
+      if (mat.diffuseColor) {
+        mat.diffuseColor = new Color3(
+          Math.min(1, mat.diffuseColor.r * 1.18 + 0.12),
+          mat.diffuseColor.g * 0.76,
+          mat.diffuseColor.b * 0.72
+        );
+      }
+      if (mat.emissiveColor) mat.emissiveColor.addInPlaceFromFloats(0.05, 0.01, 0.01);
+    }
+
+    const anim = new CharacterAnimator(container.animationGroups, config.animations, {
+      bindingCacheSize: Object.keys(config.animations).length,
+      prewarmBindings: true,
+    });
+    anim.transition('idle', { clipTime: 0, loop: true });
+    anim.update(0);
+
+    const allNodes = [...container.transformNodes, ...container.meshes];
+    const swordNode = allNodes.find(n => n?.name === 'Golden_Oathblade' || n?.name?.endsWith(' Golden_Oathblade')) ?? null;
+
+    const scab = createWarriorScabbard({
+      scene,
+      actor: rootNode,
+      nodes: allNodes,
+      sword: swordNode,
+      shield: null,
+      lighting: world.lighting,
+      shadows: world.shadows,
+      initialMode: 'combat',
+      combatSwordScale: SWORD_COMBAT_LENGTH_SCALE,
+    });
+    const bio = createLongswordBiomechanics({
+      scene,
+      actor: rootNode,
+      nodes: allNodes,
+      swordHomeOverride: scab.swordHomeInfo,
+      manageShield: true,
+      applyInitialScale: false,
+    });
+    bio.setSwordScale(SWORD_COMBAT_LENGTH_SCALE);
+    const cp = createCapeTuner({ scene, root: rootNode, scabbardAnchor: scab.scabbardAnchor, shadows: world.shadows });
+    const react = createCombatReactionPose({ actor: rootNode, nodes: allNodes });
+    await scab.ready;
+    bio.setSwordScale(SWORD_COMBAT_LENGTH_SCALE);
+
+    const ring = MeshBuilder.CreateTorus('v03-dop-ring', { diameter: 0.92, thickness: 0.025, tessellation: 24 }, scene);
+    const rMat = new StandardMaterial('v03-dop-ring-mat', scene);
+    rMat.diffuseColor = new Color3(0.92, 0.34, 0.28);
+    rMat.emissiveColor = new Color3(0.62, 0.18, 0.14);
+    rMat.alpha = 0.65;
+    ring.material = rMat;
+    ring.isPickable = false;
+
+    ownerScene = scene;
+    rivalContainer = container;
+    rivalRoot = rootNode;
+    rivalAnimator = anim;
+    rivalBiomech = bio;
+    rivalScabbard = scab;
+    rivalCape = cp;
+    rivalReaction = react;
+    rivalNeckNode = allNodes.find(n => n?.name === 'mixamorig:Neck' || n?.name?.endsWith(' mixamorig:Neck')) ?? null;
+    rivalSpineNode = allNodes.find(n => n?.name === 'mixamorig:Spine2' || n?.name?.endsWith(' mixamorig:Spine2')) ?? null;
+    savedSpineQuat = null;
+    floorRing = ring;
+    rival.ctrl.setClipDurations({ slash: anim.durations.slash, attack: anim.durations.attack });
+    initSparks(scene);
+    try { rivalTrail = createSwordTrailV03(scene, { enabled: true }); } catch { rivalTrail = null; }
+    return true;
+  }
+
+  function releaseRivalActor() {
+    clearSparks();
+    disposeSparks();
+    try { rivalTrail?.dispose?.(); } catch {}
+    rivalTrail = null;
+    try { floorRing?.material?.dispose?.(); floorRing?.dispose?.(); } catch {}
+    floorRing = null;
+    try { rivalCape?.dispose?.(); } catch {}
+    rivalCape = null;
+    try { rivalScabbard?.dispose?.(); } catch {}
+    rivalScabbard = null;
+    try { rivalBiomech?.dispose?.(); } catch {}
+    rivalBiomech = null;
+    try { rivalRoot?.dispose?.(); } catch {}
+    rivalRoot = null;
+    try { rivalContainer?.dispose?.(); } catch {}
+    rivalContainer = null;
+    rivalAnimator = null;
+    rivalReaction = null;
+    rivalNeckNode = null;
+    rivalSpineNode = null;
+    savedSpineQuat = null;
+    ownerScene = null;
+  }
+
+  async function start({ difficulty = 'intermediate', origin = null } = {}) {
+    if (starting || disposed) return false;
+    const world = getWorld?.();
+    const player = getPlayer?.();
+    if (!world?.scene || world.scene.isDisposed || !player) return false;
+    if (world.mapId !== 'village') {
+      toast?.('마을에서 발탄과 대화해야 도플갱어 대련을 시작할 수 있습니다.');
+      return false;
+    }
+    starting = true;
+    try {
+      rival.setDifficulty(RIVAL_DIFFICULTIES[difficulty] ? difficulty : 'intermediate');
+      rival.setAiMode('duel');
+      if (origin && Number.isFinite(origin.x) && Number.isFinite(origin.z)) {
+        arenaCenterX = origin.x;
+        arenaCenterZ = origin.z;
+      } else {
+        arenaCenterX = player.position.x;
+        arenaCenterZ = player.position.z;
+      }
+      if (!rivalRoot || ownerScene !== world.scene) {
+        releaseRivalActor();
+        toast?.('도플갱어를 불러오는 중…');
+        const ok = await spawnRivalActor(world);
+        if (!ok || disposed || getWorld?.()?.mapId !== 'village') return false;
+      }
+      const battle = getBattle?.();
+      if (battle?.combat && savedPlayerHp === null) {
+        savedPlayerHp = battle.combat.hp;
+      }
+      active = true;
+      placeDuelists(world);
+      const diffLabel = RIVAL_DIFFICULTIES[rival.difficulty]?.label ?? '중급';
+      btnDiff.textContent = `난이도: ${diffLabel}`;
+      hud.hidden = false;
+      const ls = getLongsword?.();
+      if (!ls?.eligible) {
+        toast?.('도플갱어 대련 시작! (팁: 설정→중세 검술 모드 ON + 방패 해제 시 다이나믹 레버 검술 발동)');
+      } else {
+        toast?.(`⚔ 도플갱어 검술 대련 시작 [${diffLabel}]!`);
+      }
+      return true;
+    } catch (err) {
+      console.warn('[VillageDoppelganger] start failed', err);
+      toast?.('도플갱어 대련을 준비하지 못했습니다.');
+      stop();
+      return false;
+    } finally {
+      starting = false;
+    }
+  }
+
+  function stop({ silent = false } = {}) {
+    const wasActive = active;
+    active = false;
+    hud.hidden = true;
+    bindPhysics.reset();
+    finisherState.kind = null;
+    finisherState.triggered = false;
+    getLongsword?.()?.reset?.();
+    const battle = getBattle?.();
+    if (battle?.combat && savedPlayerHp !== null) {
+      battle.combat.hp = Math.max(1, Math.min(battle.combat.maxHp, savedPlayerHp));
+      savedPlayerHp = null;
+    }
+    releaseRivalActor();
+    if (wasActive && !silent) toast?.('도플갱어 검술 대련을 종료했습니다.');
+  }
+
+  btnExit.addEventListener('click', () => stop());
+  btnReset.addEventListener('click', () => {
+    if (!active) return;
+    placeDuelists(getWorld?.());
+    toast?.('대련 위치와 체력을 초기화했습니다.');
+  });
+  btnDiff.addEventListener('click', () => {
+    if (!active) return;
+    const idx = RIVAL_DIFFICULTY_ORDER.indexOf(rival.difficulty);
+    const next = RIVAL_DIFFICULTY_ORDER[(idx + 1) % RIVAL_DIFFICULTY_ORDER.length];
+    rival.setDifficulty(next);
+    const meta = RIVAL_DIFFICULTIES[next];
+    btnDiff.textContent = `난이도: ${meta.label}`;
+    placeDuelists(getWorld?.());
+    toast?.(`도플갱어 난이도 [${meta.label}] · ${meta.desc}`);
+  });
+
+  function canWrestle() {
+    const player = getPlayer?.();
+    if (!active || !player || finisherState.kind) return false;
+    if (rival.playerLife.state !== 'alive' || rival.rivalLife.state !== 'alive') return false;
+    if (rival.wrestleCooldown > 1e-4) return false;
+    // Authentic body-to-body clinch reach (<= 0.96m) — works both in active stance/bind and right after releasing lever!
+    return Vector3.Distance(player.position, rival.pos) <= 0.96;
+  }
+
+  function canExecute() {
+    const player = getPlayer?.();
+    if (!active || !player) return false;
+    return rival.canExecuteRival(player.position);
+  }
+
+  function onPlayerDodge() {
+    if (!active) return false;
+    finisherState.kind = null;
+    finisherState.triggered = false;
+    hitstopRemain = 0;
+    const wasBound = bindPhysics.state.active || getLongsword?.()?.state?.mode === 'lever_clash';
+    bindPhysics.releaseBind(0.75);
+    clearSparks();
+    if (wasBound) {
+      rival.stats.lastBanner = '💨 회피 구르기로 검 경합 이탈!';
+      rival.stats.bannerTone = 'normal';
+    }
+    return true;
+  }
+
+  function tryWrestle() {
+    const player = getPlayer?.();
+    const lsRT = getLongsword?.();
+    if (!active || !player || !lsRT?.eligible || finisherState.kind) return false;
+    if (rival.playerLife.state !== 'alive' || rival.rivalLife.state !== 'alive') return false;
+    const d = Vector3.Distance(player.position, rival.pos);
+    if (rival.wrestleCooldown > 0.05) {
+      toast?.(`레슬링 재사용 대기 (${rival.wrestleCooldown.toFixed(1)}초)`);
+      return false;
+    }
+    if (d > 0.96) {
+      toast?.(`몸이 맞닿을 만큼 더 밀착하세요! (${d.toFixed(2)}m / 0.96m 이내)`);
+      return false;
+    }
+    const ctrl = getController?.();
+    if (ctrl && !ctrl.spendStamina?.('slash', 10)) {
+      toast?.('스태미나가 부족합니다!');
+      return false;
+    }
+    // Capture bind state BEFORE releasing bind so bind-to-wrestle is ALWAYS honored!
+    const hadBindOnStart = Boolean(bindPhysics.state.active || lsRT.state.mode === 'lever_clash' || rival.state?.mode === 'lever_clash');
+    // Detach active mouse drag/pointer-lock cleanly so mouse jitter never cancels the grapple, then face rival!
+    lsRT.prepareForFinisher?.();
+    const dx = rival.pos.x - player.position.x, dz = rival.pos.z - player.position.z;
+    if (dx * dx + dz * dz > 1e-4) player.rotation.y = Math.atan2(dx, dz);
+    hitstopRemain = 0;
+    bindPhysics.releaseBind(0.85);
+    lsRT.lever.beginWrestleThrow();
+    finisherState.kind = 'wrestle';
+    finisherState.triggered = false;
+    finisherState.hadBindOnStart = hadBindOnStart;
+    return true;
+  }
+
+  function tryExecute() {
+    const player = getPlayer?.();
+    const lsRT = getLongsword?.();
+    if (!active || !player || !lsRT?.eligible || finisherState.kind) return false;
+    if (!rival.canExecuteRival(player.position)) return false;
+    lsRT.prepareForFinisher?.();
+    hitstopRemain = 0;
+    bindPhysics.reset();
+    readRivalNeckWorld(vNeckWorld);
+    finisherState.kind = 'execute';
+    finisherState.triggered = false;
+    finisherState.targetX = vNeckWorld.x;
+    finisherState.targetZ = vNeckWorld.z;
+    lsRT.lever.beginNeckExecution();
+    return true;
+  }
+
+  function sampleLifeClip(anim, react, life, floorY) {
+    if (life.state === 'falling' || life.state === 'down' || life.state === 'thrown_falling' || life.state === 'thrown_down') {
+      const kdDur = anim.durations.knockdown ?? 2.267;
+      const isFalling = life.state === 'falling' || life.state === 'thrown_falling';
+      const t = isFalling ? life.elapsed : REACTION_DURATIONS.knockdownImproved;
+      anim.transition('knockdown', { clipTime: warpKnockdownTime(t, kdDur), loop: false, blendDuration: 0.08 });
+      anim.update(1 / 60);
+      react?.apply({ kind: 'knockdown', elapsed: t, progress: clamp(t / REACTION_DURATIONS.knockdownImproved, 0, 1), floorY });
+    } else if (life.state === 'getting_up') {
+      const guDur = anim.durations.getUp ?? 0.967;
+      const t = life.elapsed;
+      anim.transition('getUp', { clipTime: warpGetUpTime(t, guDur), loop: false, blendDuration: 0.08 });
+      anim.update(1 / 60);
+      react?.apply({ kind: 'getUp', elapsed: t, progress: clamp(t / REACTION_DURATIONS.getUpImproved, 0, 1), floorY });
+    }
+  }
+
+  // Called each frame in main.js render(dt) BEFORE onAfterAnimationsObservable
+  function updateBeforeAnim(dt) {
+    if (!active || !rivalRoot || !rivalAnimator) return;
+    const world = getWorld?.();
+    if (!world || world.mapId !== 'village') { stop({ silent: true }); return; }
+    const player = getPlayer?.();
+    const ctrl = getController?.();
+    if (!player) return;
+
+    if (savedSpineQuat && rivalSpineNode && !rivalSpineNode.isDisposed?.()) {
+      rivalSpineNode.rotationQuaternion?.copyFrom?.(savedSpineQuat);
+      savedSpineQuat = null;
+    }
+    rivalBiomech?.restore();
+    rivalScabbard?.restore();
+    rivalReaction?.restore();
+
+    let simDt = dt;
+    if (hitstopRemain > 0) {
+      hitstopRemain = Math.max(0, hitstopRemain - dt);
+      simDt *= 0.08;
+    }
+
+    const lsRT = getLongsword?.();
+    let ls = lsRT?.state ?? { active: false, mode: 'idle', currentGuard: 'zwerch_hub', phase: 1 };
+    const playerRolling = ctrl?.state === 'dodge' || ctrl?.action?.state === 'dodge';
+
+    // Any lever strike initiated near a thrown-down Rival automatically converts into Neck Execution (-50% HP)!
+    if (!finisherState.kind && !playerRolling && rival.playerLife.state === 'alive' && lsRT?.eligible &&
+        ls.mode === 'lever_move' && ls.transition?.isStrike &&
+        ls.transition?.arcStyle !== 'execute_neck' && rival.canExecuteRival(player.position)) {
+      tryExecute();
+      ls = lsRT.state;
+    }
+
+    // Auto-recover downed player after 2.2s in sparring so village sparring never causes Game Over!
+    if (rival.playerLife.state !== 'alive') {
+      playerRecoverTimer += dt;
+      if (playerRecoverTimer >= 2.4) {
+        placeDuelists(world);
+        toast?.('대련 체력 회복 — 다시 시작합니다!');
+        return;
+      }
+    } else {
+      playerRecoverTimer = 0;
+    }
+
+    // Drive active Wrestle Throw / Neck Execution milestones
+    if (finisherState.kind === 'wrestle' && lsRT) {
+      if (ls.mode !== 'lever_move' || ls.transition?.arcStyle !== 'wrestle_throw') {
+        finisherState.kind = null; finisherState.triggered = false;
+      } else if (!finisherState.triggered && ls.phase >= 0.36) {
+        finisherState.triggered = true;
+        vNeckWorld.set(rival.pos.x, rival.pos.y + 0.88, rival.pos.z);
+        emitSparks(vNeckWorld, 16, 0.95);
+        playSound?.('shield_push', { position: rival.pos, volume: 0.7 });
+        if (!rival.inflictWrestleThrow(player.position, bindPhysics, lsRT.lever, { hadBind: !!finisherState.hadBindOnStart })) {
+          finisherState.kind = null; finisherState.triggered = false; finisherState.hadBindOnStart = false;
+        }
+        hitstopRemain = Math.max(hitstopRemain, 0.065);
+      }
+    } else if (finisherState.kind === 'execute' && lsRT) {
+      if (ls.mode !== 'lever_move' || ls.transition?.arcStyle !== 'execute_neck') {
+        finisherState.kind = null; finisherState.triggered = false;
+      } else {
+        readRivalNeckWorld(vNeckWorld);
+        const nx = vNeckWorld.x - player.position.x, nz = vNeckWorld.z - player.position.z;
+        const nd = Math.hypot(nx, nz);
+        if (nd > 1e-4) {
+          const wantYaw = Math.atan2(nx, nz);
+          player.rotation.y = wrapAngle(player.rotation.y + wrapAngle(wantYaw - player.rotation.y) * (1 - Math.exp(-18 * simDt)));
+          if (ls.phase < 0.45 && nd > 0.64) {
+            const stepIn = Math.min(nd - 0.62, 4.8 * simDt);
+            vBeforeRival.copyFrom(player.position);
+            player.position.x += (nx / nd) * stepIn;
+            player.position.z += (nz / nd) * stepIn;
+            constrainPlayer?.(vBeforeRival);
+            world.terrain?.place?.(player.position);
+          }
+        }
+        if (!finisherState.triggered && ls.phase >= 0.46) {
+          finisherState.triggered = true;
+          rival.completeNeckExecution(bindPhysics);
+          emitSparks(vNeckWorld, 18, 1.1);
+          flashPoint?.('kill', vNeckWorld, 0.42);
+          playSound?.('sword_heavy', { position: vNeckWorld, volume: 0.8 });
+          showDamageNumber?.(vNeckWorld, Math.round(rival.maxHp * 0.5), true, 'enemy');
+          hitstopRemain = Math.max(hitstopRemain, 0.12);
+        }
+      }
+    }
+
+    // Step Rival AI & constrain safely onto village navigation & terrain!
+    vBeforeRival.copyFrom(rival.pos);
+    const rState = rival.step(simDt, { playerPos: player.position, playerState: ls, bindState: bindPhysics.state });
+    if (rival.roundResetSeq !== lastRoundResetSeq) {
+      lastRoundResetSeq = rival.roundResetSeq;
+      placeDuelists(world);
+      toast?.('승부 종료 — 양측 HP·스태미나를 초기화해 새 라운드를 시작합니다!');
+      return;
+    }
+    world.navigation?.constrain?.(rival.pos, vBeforeRival, 0.45);
+    world.terrain?.place?.(rival.pos);
+
+    // Smooth player impact knockback recoil from clashes / hits!
+    if (!playerRolling && Math.hypot(playerKnockX, playerKnockZ) > 0.02) {
+      vBeforeRival.copyFrom(player.position);
+      player.position.x += playerKnockX * simDt;
+      player.position.z += playerKnockZ * simDt;
+      constrainPlayer?.(vBeforeRival);
+      world.terrain?.place?.(player.position);
+      const decay = Math.exp(-10.5 * simDt);
+      playerKnockX *= decay;
+      playerKnockZ *= decay;
+    } else if (playerRolling) {
+      playerKnockX = 0;
+      playerKnockZ = 0;
+    }
+
+    rivalRoot.position.copyFrom(rival.pos);
+    rivalRoot.rotation.y = rival.yaw;
+    if (floorRing) floorRing.position.set(rival.pos.x, rival.pos.y + 0.02, rival.pos.z);
+
+    if (rival.rivalLife.state !== 'alive') {
+      sampleLifeClip(rivalAnimator, rivalReaction, rival.rivalLife, rival.pos.y);
+    } else if (rState?.tapAttack) {
+      rivalAnimator.transition(rState.tapState, {
+        clipTime: Math.min(rivalAnimator.durations[rState.tapState] ?? 1, rState.tapClipTime),
+        loop: false, blendDuration: 0.06,
+      });
+      rivalAnimator.update(Math.max(simDt, 1 / 60));
+    } else if (!rState?.active && rival.walkState.blend > 0.15) {
+      rivalAnimator.transition('run', { loop: true, timeScale: 0.95, blendDuration: 0.14 });
+      rivalAnimator.update(simDt);
+    } else {
+      rivalAnimator.transition('idle', { loop: true, timeScale: 0.7, blendDuration: 0.12 });
+      rivalAnimator.update(simDt);
+    }
+
+    if (rivalScabbard) {
+      const rMoving = rival.walkState.blend > 0.15;
+      rivalScabbard.update({
+        dt: simDt,
+        state: rState?.tapAttack ? rState.tapState : (rMoving ? 'run' : 'idle'),
+        moving: rMoving,
+        inCombat: rival.rivalLife.state === 'alive',
+        guarding: !!rState?.active,
+        dead: rival.rivalLife.state !== 'alive',
+      });
+    }
+
+    // If player rolls in main game, immediately break blade bind and keep clean personal-space glide!
+    if (playerRolling) {
+      if (bindPhysics.state.active) {
+        bindPhysics.releaseBind(0.75);
+        clearSparks();
+      }
+      const pdx = player.position.x - rival.pos.x, pdz = player.position.z - rival.pos.z;
+      const pd = Math.hypot(pdx, pdz);
+      if (pd < 0.86 && pd > 1e-4) {
+        vBeforeRival.copyFrom(player.position);
+        player.position.x = rival.pos.x + (pdx / pd) * 0.86;
+        player.position.z = rival.pos.z + (pdz / pd) * 0.86;
+        constrainPlayer?.(vBeforeRival);
+        world.terrain?.place?.(player.position);
+      }
+    } else if (finisherState.kind === 'wrestle' && ls.phase < 0.45) {
+      // Tighten chest-to-belly tackle drive during shoulder ram!
+      const pdx = rival.pos.x - player.position.x, pdz = rival.pos.z - player.position.z;
+      const pd = Math.hypot(pdx, pdz);
+      if (pd > 0.56 && pd < 1.35) {
+        vBeforeRival.copyFrom(player.position);
+        const stepIn = Math.min(pd - 0.54, 3.8 * simDt);
+        player.position.x += (pdx / pd) * stepIn;
+        player.position.z += (pdz / pd) * stepIn;
+        constrainPlayer?.(vBeforeRival);
+        world.terrain?.place?.(player.position);
+      }
+    }
+
+    updateSparks(dt);
+  }
+
+  // Called inside main.js onAfterAnimationsObservable AFTER player biomechanics & strike sampling!
+  function resolveAfterAnim(dt, combatResult, classicSample) {
+    if (!active || !rivalRoot || !rivalBiomech) return;
+    const player = getPlayer?.();
+    const ctrl = getController?.();
+    const lsRT = getLongsword?.();
+    if (!player) return;
+
+    const rState = rival.state;
+    const ls = lsRT?.state ?? { active: false, mode: 'idle', currentGuard: 'zwerch_hub', phase: 1 };
+    const bothAlive = rival.playerLife.state === 'alive' && rival.rivalLife.state === 'alive';
+    const playerInvuln = ctrl?.state === 'dodge';
+
+    // Immediately detach bind on frame 1 of behind-head Umschlagen
+    const pBreaking = ls.mode === 'lever_move' && !!ls.transition?.breaksBind && ls.phase >= 0.01;
+    const rBreaking = rState?.mode === 'lever_move' && !!rState?.transition?.breaksBind && rState.phase >= 0.01;
+    if (bothAlive && bindPhysics.state.active && (pBreaking || rBreaking)) {
+      bindPhysics.releaseBind(0.52);
+    }
+    const hadBind = bothAlive && !playerInvuln && bindPhysics.state.active && !pBreaking && !rBreaking;
+
+    rivalBiomech.apply({
+      leverState: rival.rivalLife.state !== 'alive' ? null : rState,
+      floorY: rival.pos.y,
+      targetWorldPos: player.position,
+      walk: rival.walkState,
+      bindPull: hadBind ? rivalBindPull : null,
+    });
+
+    if (bothAlive) {
+      // Case A: Player is in Medieval Swordsmanship Mode -> full sharp-on-sharp 1:1 duel exchange!
+      if (lsRT?.eligible && lsRT.biomech) {
+        const prevPHp = rival.playerHp;
+        const prevRHp = rival.rivalHp;
+        const ex = rival.resolveExchange({
+          playerCtrl: lsRT.lever,
+          playerState: ls,
+          playerMetrics: lsRT.biomech.metrics,
+          playerPos: player.position,
+          rivalMetrics: rivalBiomech.metrics,
+          bindPhysics,
+          playerInvuln,
+        });
+        if (ex.playerPushBack > 0 && !playerInvuln) {
+          const px = player.position.x - rival.pos.x, pz = player.position.z - rival.pos.z;
+          const pd = Math.hypot(px, pz) || 1;
+          const spd = ex.playerPushBack * 11.5;
+          playerKnockX = (px / pd) * spd;
+          playerKnockZ = (pz / pd) * spd;
+        }
+        if (ex.perfectParry && ex.sparkPos) {
+          emitSparks(ex.sparkPos, 18, 1.25);
+          flashPoint?.('parry', ex.sparkPos, 0.44);
+          playSound?.('shield_block', { position: ex.sparkPos, volume: 0.85, rate: ex.parryKind === 'clash' ? 1.28 : 1.18 });
+          const ctrlNow = getController?.();
+          if (ctrlNow && Number.isFinite(ctrlNow.stamina)) {
+            ctrlNow.stamina = Math.min(ctrlNow.maxStamina ?? 100, ctrlNow.stamina + 14);
+          }
+          vHitPos.set(player.position.x, player.position.y + 1.55, player.position.z);
+          showDamageNumber?.(vHitPos, ex.parryKind === 'clash' ? 'CLASH!' : 'PARRY', true, 'block');
+        } else if (ex.deflected && ex.sparkPos) {
+          emitSparks(ex.sparkPos, ex.wideDeflect ? 16 : 12, ex.wideDeflect ? 1.2 : 1.0);
+          flashPoint?.(ex.wideDeflect ? 'parry' : 'block', ex.sparkPos, ex.wideDeflect ? 0.40 : 0.30);
+          playSound?.('shield_block', { position: ex.sparkPos, volume: 0.72 });
+        } else if (ex.hitZone === 'armor' && ex.sparkPos) {
+          emitSparks(ex.sparkPos, 7, 0.7);
+          flashPoint?.('block', ex.sparkPos, 0.24);
+          playSound?.('sword_hit', { position: ex.sparkPos, volume: 0.55 });
+        }
+        if (rival.rivalHp < prevRHp) {
+          const dmg = prevRHp - rival.rivalHp;
+          vHitPos.set(rival.pos.x, rival.pos.y + 1.25, rival.pos.z);
+          flashPoint?.(dmg >= 25 ? 'heavy' : 'light', vHitPos, dmg >= 25 ? 0.36 : 0.26);
+          showDamageNumber?.(vHitPos, dmg, dmg >= 25, 'enemy');
+          playSound?.('sword_hit', { position: vHitPos, volume: 0.75 });
+        }
+        if (rival.playerHp < prevPHp) {
+          const dmg = prevPHp - rival.playerHp;
+          vHitPos.set(player.position.x, player.position.y + 1.2, player.position.z);
+          flashPoint?.('hurt', vHitPos, 0.26);
+          showDamageNumber?.(vHitPos, dmg, dmg >= 25, 'player');
+          playSound?.('player_hit', { position: vHitPos, volume: 0.65 });
+        }
+        if (ex.hitstopSec > 0) hitstopRemain = Math.max(hitstopRemain, ex.hitstopSec);
+
+        const lsNow = lsRT.lever.state;
+        const rNow = rival.state;
+        const pB = lsNow.mode === 'lever_move' && !!lsNow.transition?.breaksBind && lsNow.phase >= 0.01;
+        const rB = rNow?.mode === 'lever_move' && !!rNow?.transition?.breaksBind && rNow.phase >= 0.01;
+        bindPhysics.update(dt, {
+          pGuard: lsRT.biomech.metrics.guardWorld, pTip: lsRT.biomech.metrics.tipWorld,
+          rGuard: rivalBiomech.metrics.guardWorld, rTip: rivalBiomech.metrics.tipWorld,
+          playerActive: lsNow.active, rivalActive: rNow.active,
+          playerBreaking: pB, rivalBreaking: rB,
+          playerPushing: lsNow.mode === 'lever_move' && lsNow.transition?.kind === 'winden_drag',
+          rivalPushing: rNow.mode === 'lever_move' && rNow.transition?.kind === 'winden_drag',
+          actorDist: Vector3.Distance(player.position, rival.pos),
+        });
+
+        if (!playerInvuln && (ex.clashed || bindPhysics.state.active)) {
+          lsRT.biomech.restore();
+          rivalBiomech.restore();
+          lsRT.biomech.apply({
+            leverState: lsNow, floorY: player.position.y, targetWorldPos: rival.pos,
+            walk: lsRT.walkState, bindPull: bindPhysics.state.active ? playerBindPull : null,
+            deterministic: true, preservePrevBlade: true,
+          });
+          rivalBiomech.apply({
+            leverState: rNow, floorY: rival.pos.y, targetWorldPos: player.position,
+            walk: rival.walkState, bindPull: bindPhysics.state.active ? rivalBindPull : null,
+            deterministic: true, preservePrevBlade: true,
+          });
+        }
+        if (ex.clashed || bindPhysics.state.justBound) {
+          emitSparks(bindPhysics.state.contactWorld, ex.clashed ? 14 : 9, ex.clashed ? 1.05 : 0.75);
+          flashPoint?.(ex.clashed ? 'parry' : 'block', bindPhysics.state.contactWorld, ex.clashed ? 0.34 : 0.24);
+          playSound?.('shield_block', { position: bindPhysics.state.contactWorld, volume: 0.65 });
+        }
+      } else {
+        // Case B: Standard 0.3 combat (Swordsmanship OFF or Shield equipped) -> still fully playable against Doppelganger!
+        if (classicSample?.contacts?.length && classicSample.actionId !== lastClassicHitActionId) {
+          const dist = Vector3.Distance(player.position, rival.pos);
+          if (dist < 2.25) {
+            lastClassicHitActionId = classicSample.actionId;
+            const dmg = Math.min(35, Math.max(10, Math.round((classicSample.window?.damage ?? 20) * 0.65)));
+            rival.rivalHp = Math.max(0, rival.rivalHp - dmg);
+            const kx = rival.pos.x - player.position.x, kz = rival.pos.z - player.position.z;
+            const kd = Math.hypot(kx, kz) || 1;
+            vBeforeRival.copyFrom(rival.pos);
+            rival.pos.x += (kx / kd) * 0.28;
+            rival.pos.z += (kz / kd) * 0.28;
+            getWorld?.()?.navigation?.constrain?.(rival.pos, vBeforeRival, 0.45);
+            getWorld?.()?.terrain?.place?.(rival.pos);
+            vHitPos.set(rival.pos.x, rival.pos.y + 1.25, rival.pos.z);
+            emitSparks(vHitPos, 11, 0.85);
+            flashPoint?.(dmg >= 25 ? 'heavy' : 'light', vHitPos, dmg >= 25 ? 0.36 : 0.26);
+            showDamageNumber?.(vHitPos, dmg, dmg >= 25, 'enemy');
+            playSound?.('sword_hit', { position: vHitPos, volume: 0.75 });
+            if (rival.rivalHp <= 0) {
+              rival.rivalLife.state = 'falling';
+              rival.rivalLife.elapsed = 0;
+              rival.stats.lastBanner = '🏆 도플갱어 격파! 잠시 후 양측 체력을 초기화해 재대결합니다';
+              rival.stats.bannerTone = 'counter';
+            }
+          }
+        }
+        // Rival strikes against standard-mode player (shield guard blocks!)
+        if ((rState.activeCut || rState.tapActiveHit) && !playerInvuln && rival.stats._classicHitId !== rState.strikeId) {
+          const dTip = Vector3.Distance(rivalBiomech.metrics.tipWorld, player.position);
+          const dAct = Vector3.Distance(rival.pos, player.position);
+          if (dAct < 2.15 && dTip < 1.65) {
+            rival.stats._classicHitId = rState.strikeId;
+            if (combatResult?.guarding) {
+              vHitPos.set(player.position.x, player.position.y + 1.1, player.position.z);
+              emitSparks(vHitPos, 12, 0.9);
+              flashPoint?.('block', vHitPos, 0.28);
+              playSound?.('shield_block', { position: vHitPos, volume: 0.75 });
+              rival.stats.lastBanner = '🛡 방패로 도플갱어 검격 방어!';
+              rival.stats.bannerTone = 'counter';
+            } else {
+              const dmg = rState.tapAttack ? 12 : 16;
+              rival.playerHp = Math.max(0, rival.playerHp - dmg);
+              const px = player.position.x - rival.pos.x, pz = player.position.z - rival.pos.z;
+              const pd = Math.hypot(px, pz) || 1;
+              playerKnockX = (px / pd) * 2.6;
+              playerKnockZ = (pz / pd) * 2.6;
+              vHitPos.set(player.position.x, player.position.y + 1.15, player.position.z);
+              flashPoint?.('hurt', vHitPos, 0.26);
+              showDamageNumber?.(vHitPos, dmg, false, 'player');
+              playSound?.('player_hit', { position: vHitPos, volume: 0.7 });
+              if (rival.playerHp <= 0) {
+                rival.playerLife.state = 'falling';
+                rival.playerLife.elapsed = 0;
+                rival.stats.lastBanner = '💀 대련 패배! 잠시 후 양측 체력을 초기화해 재대결합니다';
+                rival.stats.bannerTone = 'warn';
+              }
+            }
+          }
+        }
+      }
+    } else if (bindPhysics.state.active) {
+      bindPhysics.reset();
+    }
+
+    // Visual hit-flinch torso jolt on Rival (restored cleanly next frame before animator!)
+    if (rival.rivalLife.state === 'alive' && rival.rivalFlinch > 0.005 && rivalSpineNode?.rotationQuaternion && !rivalSpineNode.isDisposed?.()) {
+      savedSpineQuat = rivalSpineNode.rotationQuaternion.clone();
+      const flinchRatio = clamp(rival.rivalFlinch / 0.34, 0, 1);
+      Quaternion.RotationAxisToRef(flinchAxis, -0.34 * Math.sin(flinchRatio * Math.PI * 0.5), flinchQuat);
+      rivalSpineNode.rotationQuaternion.multiplyInPlace(flinchQuat);
+    }
+
+    // Style A calligraphic sword trail for Doppelganger rival (ember crimson-gold contrast, 0-alloc)
+    trailClock += Math.max(0, Number.isFinite(dt) ? dt : 0);
+    if (rivalTrail) {
+      const rNowTrail = rival.state;
+      const rTr = rNowTrail?.transition;
+      const rShowTrail = rival.rivalLife.state === 'alive' && (
+        (rNowTrail?.mode === 'lever_move' && (rTr?.isStrike || rNowTrail?.activeCut) && rTr?.arcStyle !== 'wrestle_throw') ||
+        !!rNowTrail?.tapAttack
+      );
+      if (rShowTrail && rivalBiomech?.metrics) {
+        const rm = rivalBiomech.metrics;
+        rTrailBlade[0][0] = rm.guardWorld.x; rTrailBlade[0][1] = rm.guardWorld.y; rTrailBlade[0][2] = rm.guardWorld.z;
+        rTrailBlade[1][0] = rm.tipWorld.x; rTrailBlade[1][1] = rm.tipWorld.y; rTrailBlade[1][2] = rm.tipWorld.z;
+        rTrailPrev[0][0] = rm.prevGuardWorld.x; rTrailPrev[0][1] = rm.prevGuardWorld.y; rTrailPrev[0][2] = rm.prevGuardWorld.z;
+        rTrailPrev[1][0] = rm.prevTipWorld.x; rTrailPrev[1][1] = rm.prevTipWorld.y; rTrailPrev[1][2] = rm.prevTipWorld.z;
+        rivalTrail.update(rTrailSample, 'longsword', trailClock, 'original', 0, 'ember');
+      } else {
+        rivalTrail.update(null, 'idle', trailClock);
+      }
+    }
+
+    // Step rival royal cloth cape with scabbard collision
+    rivalCape?.step(dt, rival.pos.y);
+
+    // Change-guarded HUD update
+    if (hudCache.pHp !== rival.playerHp) {
+      hudCache.pHp = rival.playerHp;
+      elPHp.textContent = String(rival.playerHp);
+      elPBar.style.width = `${clamp((rival.playerHp / rival.maxHp) * 100, 0, 100).toFixed(1)}%`;
+    }
+    if (hudCache.rHp !== rival.rivalHp) {
+      hudCache.rHp = rival.rivalHp;
+      elRHp.textContent = String(rival.rivalHp);
+      elRBar.style.width = `${clamp((rival.rivalHp / rival.maxHp) * 100, 0, 100).toFixed(1)}%`;
+    }
+    const pStamMax = Math.max(1, ctrl?.maxStamina ?? 100);
+    const pStamCur = Math.round(clamp(Number.isFinite(ctrl?.stamina) ? ctrl.stamina : pStamMax, 0, pStamMax));
+    if (hudCache.pStam !== pStamCur) {
+      hudCache.pStam = pStamCur;
+      const pct = clamp((pStamCur / pStamMax) * 100, 0, 100);
+      elPStam.style.width = `${pct.toFixed(1)}%`;
+      elPStamVal.textContent = `ST ${pStamCur}`;
+      elPStamWrap.classList.toggle('is-low', pStamCur < 18);
+    }
+    const rStamMax = Math.max(1, rival.rivalMaxStamina ?? 100);
+    const rStamCur = Math.round(clamp(rival.rivalStamina ?? rStamMax, 0, rStamMax));
+    const rRec = Boolean(rival.rivalRecoveringStamina);
+    if (hudCache.rStam !== rStamCur || hudCache.rRec !== rRec) {
+      hudCache.rStam = rStamCur;
+      hudCache.rRec = rRec;
+      const pct = clamp((rStamCur / rStamMax) * 100, 0, 100);
+      elRStam.style.width = `${pct.toFixed(1)}%`;
+      elRStamVal.textContent = rRec ? `회복 ${rStamCur}` : `ST ${rStamCur}`;
+      elRStamWrap.classList.toggle('is-recovering', rRec);
+      elRStamWrap.classList.toggle('is-low', !rRec && rStamCur < 18);
+    }
+    const pp = Math.round(rival.playerPoise);
+    if (hudCache.pPoise !== pp) { hudCache.pPoise = pp; elPPoise.style.width = `${pp}%`; }
+    const rp = Math.round(rival.rivalPoise);
+    if (hudCache.rPoise !== rp) { hudCache.rPoise = rp; elRPoise.style.width = `${rp}%`; }
+
+    const pMeta = GUARDS[ls.currentGuard] ?? HUB_META;
+    const nextPG = (ctrl?.state === 'dodge' || ctrl?.action?.state === 'dodge')
+      ? '나 · 회피 구르기'
+      : (ls.active ? `나 · ${pMeta.short}` : '나 · 대련');
+    if (hudCache.pGuard !== nextPG) { hudCache.pGuard = nextPG; elPGuard.textContent = nextPG; }
+    const rMeta = GUARDS[rState.currentGuard] ?? HUB_META;
+    const diffLbl = rival.difficultyMeta?.label ?? '중급';
+    const rRole = rRec ? '호흡회복' : (rState.active ? rMeta.short : (rState.tapAttack ? '일반타' : '대기'));
+    const nextRG = `${rRole} · 도플갱어(${diffLbl})`;
+    if (hudCache.rGuard !== nextRG) { hudCache.rGuard = nextRG; elRGuard.textContent = nextRG; }
+
+    const nextPill = bindPhysics.state.active
+      ? `⚔ 바인드 ${Math.round(bindPhysics.state.leveragePlayer * 100)}%`
+      : `거리 ${Vector3.Distance(player.position, rival.pos).toFixed(2)}m`;
+    if (hudCache.pill !== nextPill) {
+      hudCache.pill = nextPill;
+      elPill.textContent = nextPill;
+      elPill.classList.toggle('is-bound', bindPhysics.state.active);
+    }
+
+    const nextBCls = rival.stats.bannerTone === 'bind' ? 'v03-dop-banner is-bind'
+      : rival.stats.bannerTone === 'counter' ? 'v03-dop-banner is-counter'
+      : rival.stats.bannerTone === 'warn' ? 'v03-dop-banner is-warn' : 'v03-dop-banner';
+    if (hudCache.banner !== rival.stats.lastBanner || hudCache.bannerCls !== nextBCls) {
+      hudCache.banner = rival.stats.lastBanner;
+      hudCache.bannerCls = nextBCls;
+      elBanner.textContent = hudCache.banner;
+      elBanner.className = nextBCls;
+    }
+  }
+
+  function dispose() {
+    disposed = true;
+    stop({ silent: true });
+    hud.remove();
+  }
+
+  return {
+    get active() { return active; },
+    get inBind() { return active && bindPhysics.state.active; },
+    get position() { return active ? rival.pos : null; },
+    get playerBindPull() { return playerBindPull; },
+    get difficulty() { return rival.difficulty; },
+    get maxHp() { return rival.maxHp; },
+    get playerHp() { return rival.playerHp; },
+    get rivalHp() { return rival.rivalHp; },
+    get rivalStamina() { return rival.rivalStamina; },
+    get rivalRecoveringStamina() { return rival.rivalRecoveringStamina; },
+    start,
+    stop,
+    canWrestle,
+    canExecute,
+    tryWrestle,
+    tryExecute,
+    onPlayerDodge,
+    updateBeforeAnim,
+    resolveAfterAnim,
+    dispose,
+  };
+}

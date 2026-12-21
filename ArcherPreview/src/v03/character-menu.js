@@ -25,7 +25,7 @@ const BRANCH_ART=Object.freeze({
   footwork:['M9 4h5v9l5 3v4H9z','M9 16h10']
 });
 
-export function createCharacterMenu({root,read,equip,equipItem,registerItem,unregisterItem,usePotion,subject,mount,onPause,learnSkill,refundSkills}){
+export function createCharacterMenu({root,read,equip,equipItem,unequipItem,registerItem,unregisterItem,usePotion,subject,mount,onPause,learnSkill,refundSkills}){
   const doc=root.ownerDocument,win=doc.defaultView;
   const make=(tag,cls='',text='')=>{
     const node=doc.createElement(tag);
@@ -132,7 +132,10 @@ export function createCharacterMenu({root,read,equip,equipItem,registerItem,unre
     slotPicker=statusEquipment({doc,win,dialog,stats,model,left,right,items,make,button,equip(row){
       const result=row.tradeId?equipItem?.(row.tradeId):equip(row.slot,row.style);
       if(result!==false){show('Status');body.querySelector('[data-gear-slot="'+row.slot+'"]')?.focus();}
-    }});
+    },unequip:unequipItem?(slot=>{
+      const result=unequipItem(slot);
+      if(result!==false){show('Status');body.querySelector('[data-gear-slot="'+slot+'"]')?.focus();}
+    }):null});
     for(const [index,slot] of SLOTS.entries()){
       const label=t('char.slot.'+slot);
       const worn=items.find(row=>row.slot===slot&&row.worn);
@@ -182,7 +185,13 @@ export function createCharacterMenu({root,read,equip,equipItem,registerItem,unre
       }
       if(row.note)detail.append(make('p','',row.note));
       if(row.forgeGrades!==undefined)detail.append(forgeHistory(root.ownerDocument,row.level,row.forgeGrades));
-      if(row.worn){detail.append(make('span','mf-menu-equipped',t('char.equipped')));return;}
+      if(row.worn){
+        detail.append(make('span','mf-menu-equipped',t('char.equipped')));
+        if(unequipItem&&(row.slot==='shield'||row.slot==='armor')){
+          detail.append(button(t('char.unequip'),()=>{restoreBagFocus=true;unequipItem(row.slot);show('Inventory');}));
+        }
+        return;
+      }
       if(row.tradeId&&row.slot){detail.append(button(t('char.equip'),()=>{restoreBagFocus=true;equipItem?.(row.tradeId);show('Inventory');}));return;}
       if(row.quick){
         const targets=make('div','mf-menu-potion-slots');

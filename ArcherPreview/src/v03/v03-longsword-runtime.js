@@ -1,0 +1,1364 @@
+// MoonForest 0.3 Main-Game Medieval Swordsmanship (Dynamic Lever) Runtime.
+// Activates ONLY when:
+//   1. Settings -> Swordsmanship Mode is ON (default OFF), AND
+//   2. Shield slot is unequipped (empty), AND
+//   3. Equipped weapon is a sword (not bow / staff / club), AND
+//   4. Player is in live 0.3 play (not riding, cutscene, dialogue, dead, captured, or airborne).
+//
+// Zero per-frame heap allocations on the hot loop; cleanly yields every bone & HUD element
+// back to the main game the instant Swordsmanship Mode is turned OFF or a shield is equipped.
+
+import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { boostSwordStrike } from '../equipment-stats.js';
+import { hitScale } from '../hit-scale.js';
+import { createLeverController } from '../longsword-review/lever-controller.js';
+import { createLongswordBiomechanics } from '../longsword-review/longsword-biomechanics.js';
+import { GUARD_SECTORS, GUARDS, HUB_META } from '../longsword-review/meisterhau-data.js';
+import { V2_STAMINA_COST } from '../warrior-v2.js';
+import { evaluateSwordParry, SWORD_PARRY_CONFIG } from './sword-parry.js';
+import { POINTER_LOCK_GRACE_MS } from '../longsword-review/lever-pad-ui.js';
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const wrapAngle = a => Math.atan2(Math.sin(a), Math.cos(a));
+
+const STYLE_ID = 'v03-longsword-style';
+const STYLE_CSS = `
+/* Unified MoonForest 0.3 Swordsmanship HUD — matches --mf-disc-* opacity/palette with zero Korean labels. */
+.v03-ls-pad{position:fixed;right:max(22px,env(safe-area-inset-right));bottom:calc(env(safe-area-inset-bottom) + 66px);width:116px;height:116px;z-index:26;user-select:none;-webkit-user-select:none;touch-action:none;pointer-events:auto;opacity:var(--mf-touch-art,.58);transition:opacity .12s ease,transform .14s cubic-bezier(.2,.9,.3,1)}
+.v03-ls-pad[hidden]{display:none!important}
+.v03-ls-pad.is-lever-open{opacity:.92}
+.v03-ls-pad .ls-lever-svg{width:100%;height:100%;display:block;overflow:visible}
+.v03-ls-pad .ls-wedge{fill:rgba(44,39,29,.42);stroke:rgba(223,180,129,.44);stroke-width:1.15;transition:fill .07s ease,stroke .07s ease,opacity .07s ease}
+.v03-ls-pad .ls-wedge.is-active{fill:rgba(244,209,122,.82);stroke:#fff4cc;stroke-width:1.8;filter:drop-shadow(0 0 6px rgba(255,224,132,.78))}
+.v03-ls-pad .ls-hub-ring{fill:rgba(30,26,20,.38);stroke:rgba(223,180,129,.46);stroke-width:1.4;transition:fill .07s ease,stroke .07s ease}
+.v03-ls-pad .ls-hub-ring.is-active{fill:rgba(235,198,112,.30);stroke:#fff3c8;stroke-width:2.1;filter:drop-shadow(0 0 5px rgba(255,224,132,.65))}
+.v03-ls-pad .ls-hub-center-guide{fill:none;stroke:rgba(235,209,170,.24);stroke-dasharray:2.2 2.4;stroke-width:1}
+.v03-ls-pad .ls-lever-line{stroke:#f7e2a4;stroke-width:1.6;stroke-linecap:round;opacity:.62;pointer-events:none}
+.v03-ls-pad .ls-lever-knob{fill:#f7e2a4;stroke:#241e14;stroke-width:1.5;opacity:.88;pointer-events:none}
+.v03-ls-pad.is-parry-ready .ls-hub-ring{stroke:#ffe57a;stroke-width:2.4;filter:drop-shadow(0 0 7px rgba(255,214,92,.88))}
+body.v03-ls-cursor-hidden,body.v03-ls-cursor-hidden *{cursor:none!important}
+/* Touch / Mobile: keep native #attack-button visible and pop ONLY the 8-direction ring around its outer rim on hold/drag! */
+#app[data-hud-input=touch] .v03-ls-pad,
+.v03-ls-pad.is-touch-ring{right:auto;bottom:auto;left:calc(89% - env(safe-area-inset-right) * .5);top:calc(79% - env(safe-area-inset-bottom) * .4);transform:translate(-50%,-50%) scale(.76);opacity:0;pointer-events:none!important;z-index:24}
+#app[data-hud-input=touch] .v03-ls-pad.is-lever-open,
+.v03-ls-pad.is-touch-ring.is-lever-open{transform:translate(-50%,-50%) scale(1);opacity:.94}
+#app[data-hud-input=touch] .v03-ls-pad .ls-hub-ring,
+.v03-ls-pad.is-touch-ring .ls-hub-ring{fill:transparent;stroke:rgba(223,180,129,.35);stroke-width:1.4}
+#app[data-hud-input=touch] .v03-ls-pad .ls-hub-ring.is-active,
+.v03-ls-pad.is-touch-ring .ls-hub-ring.is-active{fill:rgba(244,209,122,.16);stroke:#fff3c8;stroke-width:2.4}
+#app[data-hud-input=touch] .v03-ls-pad .ls-hub-center-guide,
+#app[data-hud-input=touch] .v03-ls-pad .ls-lever-line,
+#app[data-hud-input=touch] .v03-ls-pad .ls-lever-knob,
+.v03-ls-pad.is-touch-ring .ls-hub-center-guide,
+.v03-ls-pad.is-touch-ring .ls-lever-line,
+.v03-ls-pad.is-touch-ring .ls-lever-knob{display:none}
+/* Unified Grapple (Wrestle) button — same warm bronze disc + line icon + PC keycap as MoonForest 0.3 HUD */
+.v03-ls-wrestle-btn{position:fixed;right:max(146px,calc(env(safe-area-inset-right) + 146px));bottom:calc(env(safe-area-inset-bottom) + 74px);width:44px;height:44px;padding:0;border-radius:50%;z-index:27;display:grid;place-items:center;background:var(--mf-disc-face,#524937);border:1.8px solid var(--mf-disc-rim,#dfb481);color:var(--mf-disc-ink,#ebd1aa);opacity:var(--mf-touch-art,.58);cursor:pointer;touch-action:none;transition:opacity .12s ease,transform .08s ease,border-color .12s ease}
+.v03-ls-wrestle-btn[hidden]{display:none!important}
+.v03-ls-wrestle-btn:active{transform:scale(var(--mf-press-scale,.94));opacity:var(--mf-touch-art-press,.84)}
+.v03-ls-wrestle-btn svg{width:54%;height:54%;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.v03-ls-wrestle-btn>kbd{position:absolute;left:calc(100% + 5px);top:50%;transform:translateY(-50%);display:grid;place-items:center;min-width:var(--mf-kbd-size,20px);height:var(--mf-kbd-size,20px);padding:0 4px;font:11px/1 var(--v03-font,MoonforestUI,sans-serif);color:var(--mf-kbd-ink,#eadfbd);background:var(--mf-kbd-bg,#1d241ccc);border:1px solid var(--mf-kbd-line,#a39369);border-radius:var(--mf-radius,4px);box-shadow:inset 0 -2px 0 #0b080c;pointer-events:none}
+.v03-ls-wrestle-btn.is-ready{opacity:.92;border-color:#ffe7a6;color:#fff6d6;box-shadow:0 0 10px rgba(255,216,122,.65)}
+#app[data-hud-input=touch] .v03-ls-wrestle-btn{right:auto;bottom:auto;left:calc(80% - env(safe-area-inset-right) * .5);top:calc(64% - env(safe-area-inset-bottom) * .4);width:var(--hud-v1-small,60px);height:var(--hud-v1-small,60px);transform:translate(-50%,-50%)}
+#app[data-hud-input=touch] .v03-ls-wrestle-btn:active{transform:translate(-50%,-50%) scale(var(--mf-press-scale,.94))}
+#app[data-hud-input=touch] .v03-ls-wrestle-btn>kbd{display:none}
+`;
+
+function polarToSvg(cx, cy, r, degFromTop) {
+  const rad = (degFromTop - 90) * (Math.PI / 180);
+  return [cx + Math.cos(rad) * r, cy + Math.sin(rad) * r];
+}
+
+function makeWedgePath(cx, cy, rIn, rOut, degStart, degEnd) {
+  const [x1, y1] = polarToSvg(cx, cy, rOut, degStart);
+  const [x2, y2] = polarToSvg(cx, cy, rOut, degEnd);
+  const [x3, y3] = polarToSvg(cx, cy, rIn, degEnd);
+  const [x4, y4] = polarToSvg(cx, cy, rIn, degStart);
+  const span = ((degEnd - degStart) % 360 + 360) % 360;
+  const large = span > 180 ? 1 : 0;
+  return `M ${x1.toFixed(1)} ${y1.toFixed(1)} A ${rOut} ${rOut} 0 ${large} 1 ${x2.toFixed(1)} ${y2.toFixed(1)} L ${x3.toFixed(1)} ${y3.toFixed(1)} A ${rIn} ${rIn} 0 ${large} 0 ${x4.toFixed(1)} ${y4.toFixed(1)} Z`;
+}
+
+// Guard-to-guard strike base damage scaled cleanly for 0.3 RPG combat (light 1st hit = 20).
+function strikeBaseDamage(tr) {
+  if (!tr) return 20;
+  if (tr.arcStyle === 'thrust') return 25;
+  if (tr.arcStyle === 'behind_head') return 28;
+  const tier = tr.powerTier ?? 1;
+  if (tier >= 3) return 34;
+  if (tier === 2) return 26;
+  return 20;
+}
+
+// Compute crescent sword-wave roll angle (radians from warrior's left toward up) matching the
+// intentional guard-to-guard swing plane (e.g. 11->5 = +45°, 1->7 = -45°, 9->3 = 0°, 12->6 = ±90°),
+// falling back to the 3D blade tip delta only when from/to guard coordinates are identical or absent.
+export function computeLongswordWaveRoll(tipWorld, prevTipWorld, heading, fromGuardId, toGuardId, isThrust = false) {
+  if (isThrust) return Math.PI * 0.5;
+  let sweepLeft = 0, sweepUp = 0;
+  const fromG = GUARDS[fromGuardId];
+  const toG = GUARDS[toGuardId];
+  if (fromG && toG) {
+    sweepLeft = -(toG.x - fromG.x);
+    sweepUp = toG.y - fromG.y;
+  }
+  if (Math.hypot(sweepLeft, sweepUp) < 1e-4 && tipWorld && prevTipWorld) {
+    const sx = tipWorld.x - prevTipWorld.x;
+    const sy = tipWorld.y - prevTipWorld.y;
+    const sz = tipWorld.z - prevTipWorld.z;
+    const leftX = Math.cos(heading), leftZ = -Math.sin(heading);
+    sweepLeft = sx * leftX + sz * leftZ;
+    sweepUp = sy;
+  }
+  if (Math.hypot(sweepLeft, sweepUp) < 1e-4) return 0;
+  if (sweepLeft < 0) { sweepLeft = -sweepLeft; sweepUp = -sweepUp; }
+  return Math.atan2(sweepUp, sweepLeft);
+}
+
+export function createV03LongswordRuntime({
+  doc,
+  root,
+  canvas,
+  getWorld,
+  getPlayer,
+  getAnimator,
+  getController,
+  getCamera,
+  getBattle,
+  getScabbard,
+  getMoveInput,
+  getBaseRunSpeed,
+  isEligible,
+  getDoppelganger,
+  getSprintHeld,
+  onTapAttack,
+  onDodgeRoll,
+  constrainPlayer,
+  playSound,
+  showDamageNumber,
+  toast,
+}) {
+  const win = doc.defaultView;
+  if (!doc.getElementById(STYLE_ID)) {
+    const st = doc.createElement('style');
+    st.id = STYLE_ID;
+    st.textContent = STYLE_CSS;
+    doc.head.appendChild(st);
+  }
+
+  const lever = createLeverController({
+    onConsumeStrikeStamina: () => {
+      const ctrl = getController?.();
+      return ctrl ? ctrl.spendStamina('slash', V2_STAMINA_COST.slash) : true;
+    },
+  });
+  const walkState = { blend: 0, sprintBlend: 0, useClipRun: false, mode: 'walk_fb', stride: 0.34, clipTimeScale: 1.5, phase: 0, localFwd: 0, localRight: 0 };
+
+  let boundActor = null;
+  let boundScene = null;
+  let biomech = null;
+  let disposed = false;
+  let wasEligible = false;
+  let lastStrikeSoundId = -1;
+  let lastWaveStrikeId = -1;
+  let pendingDrawAction = null; // null | { kind: 'thrust' } | { kind: 'tap' }
+  const fieldWrestle = { active: false, triggered: false, target: null, cooldown: 0 };
+  const vWrestlePos = new Vector3();
+  let wasRolling = false;
+  let postRollFaceTimer = 0;
+  let savedGuardForDodge = null;
+  let savedDodgeNx = 0, savedDodgeNy = 0;
+  let parryTapRemain = 0;
+  let clashCooldown = 0;
+  let parryFlashRemain = 0;
+  let rightTapDownAt = 0, rightTapX = 0, rightTapY = 0, rightTapMoved = false;
+  const parryOutScratch = { outcome: 'none', reason: 'none', damageScale: 1, staminaDelta: 0 };
+  const bladeMidScratch = { x: 0, y: 0, z: 0 };
+
+  // Reusable scratch buffers (0-alloc per frame!)
+  const vBefore = new Vector3();
+  const vTarget = new Vector3();
+  const strikeBlade = [[0, 0, 0], [0, 0, 0]];
+  const strikePrev = [[0, 0, 0], [0, 0, 0]];
+  const strikeAxis = [1, 0, 0];
+  const strikeLateral = { axis: strikeAxis, halfWidth: 0.34 };
+  const strikeWindow = { id: 'longsword', damage: 20, interruptsBoss: false, halfWidth: 0.34 };
+  const strikeContact = { window: strikeWindow, blade: strikeBlade, previous: strikePrev, lateral: strikeLateral };
+  const strikeContacts = [strikeContact];
+  const strikeSample = {
+    actionId: 0,
+    elapsed: 0,
+    blade: strikeBlade,
+    previous: strikePrev,
+    window: strikeWindow,
+    contacts: strikeContacts,
+    bladeRadius: 0.14,
+    powerTier: 1,
+    wave: null,
+  };
+  const waveSpec = {
+    actionId: 0,
+    windowId: 'longsword',
+    fire: false,
+    damage: 20,
+    heavy: false,
+    roll: 0,
+    thrust: false,
+  };
+  // Visual-only trail scratch sample for smooth Style A sword trails across every guard-to-guard sweep
+  // (never returned to combat collision — keeps hit windows & damage 100% untouched!)
+  const trailBlade = [[0, 0, 0], [0, 0, 0]];
+  const trailPrev = [[0, 0, 0], [0, 0, 0]];
+  const trailContact = { window: strikeWindow, blade: trailBlade, previous: trailPrev, lateral: strikeLateral };
+  const trailSample = { actionId: 0, elapsed: 0, blade: trailBlade, previous: trailPrev, contacts: [trailContact], powerTier: 1, activeCut: false };
+  let trailValid = false;
+
+  // ---------------- Build Unified Label-Free 8-Direction Dynamic Lever Ring ----------------
+  const isTouchHud = () => {
+    const mode = root?.dataset?.hudInput;
+    if (mode === 'touch') return true;
+    if (mode === 'pc') return false;
+    return !Boolean(win?.matchMedia?.('(pointer: fine) and (min-width: 861px)')?.matches);
+  };
+  const size = 200;
+  const cx = size / 2, cy = size / 2;
+  // Inner radius matches ~51% of outer ring so on mobile the 8 wedges sprout cleanly around the native #attack-button rim!
+  const rInner = 52;
+  const rOuter = 94;
+  const rVis = 73;
+  const knobR = 9;
+  const guideR = 19;
+
+  if (!isTouchHud()) {
+    lever.setInputProfile({ maxRadiusPx: 30, outerEnterR: 0.58, hubReturnR: 0.45 });
+  }
+
+  const padHost = doc.createElement('div');
+  padHost.id = 'v03-ls-pad';
+  padHost.className = 'v03-ls-pad';
+  padHost.dataset.ui = '';
+  padHost.hidden = true;
+  padHost.setAttribute('aria-label', 'Swordsmanship 8-direction ring');
+
+  const svg = doc.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${size} ${size}`);
+  svg.setAttribute('class', 'ls-lever-svg');
+
+  const wedgeEls = new Map();
+  const wedgeAngles = {
+    vom_tag: [-22.5, 22.5],
+    ochs_right: [22.5, 67.5],
+    zwerch_right: [67.5, 112.5],
+    pflug_right: [112.5, 157.5],
+    alber: [157.5, 202.5],
+    pflug_left: [202.5, 247.5],
+    zwerch_left: [247.5, 292.5],
+    ochs_left: [292.5, 337.5],
+  };
+  for (const s of GUARD_SECTORS) {
+    const [a0, a1] = wedgeAngles[s.id];
+    const path = doc.createElementNS(SVG_NS, 'path');
+    path.setAttribute('d', makeWedgePath(cx, cy, rInner + 3.5, rOuter, a0 + 2.2, a1 - 2.2));
+    path.setAttribute('class', 'ls-wedge');
+    svg.appendChild(path);
+    wedgeEls.set(s.id, path);
+  }
+
+  const hubCircle = doc.createElementNS(SVG_NS, 'circle');
+  hubCircle.setAttribute('cx', cx); hubCircle.setAttribute('cy', cy); hubCircle.setAttribute('r', rInner - 1.5);
+  hubCircle.setAttribute('class', 'ls-hub-ring');
+  svg.appendChild(hubCircle);
+
+  const centerDot = doc.createElementNS(SVG_NS, 'circle');
+  centerDot.setAttribute('cx', cx); centerDot.setAttribute('cy', cy); centerDot.setAttribute('r', guideR);
+  centerDot.setAttribute('class', 'ls-hub-center-guide');
+  svg.appendChild(centerDot);
+
+  const line = doc.createElementNS(SVG_NS, 'line');
+  line.setAttribute('x1', cx); line.setAttribute('y1', cy);
+  line.setAttribute('x2', cx); line.setAttribute('y2', cy);
+  line.setAttribute('class', 'ls-lever-line');
+  svg.appendChild(line);
+
+  const knob = doc.createElementNS(SVG_NS, 'circle');
+  knob.setAttribute('cx', cx); knob.setAttribute('cy', cy); knob.setAttribute('r', knobR);
+  knob.setAttribute('class', 'ls-lever-knob');
+  svg.appendChild(knob);
+
+  const vCursor = doc.createElementNS(SVG_NS, 'path');
+  vCursor.setAttribute('d', 'M 0 0 L 0 13 L 3.8 9.8 L 7 15.5 L 9.2 14.3 L 6 8.6 L 10.6 8.6 Z');
+  vCursor.setAttribute('fill', '#ffffff');
+  vCursor.setAttribute('stroke', '#15181e');
+  vCursor.setAttribute('stroke-width', '1.4');
+  vCursor.setAttribute('style', 'pointer-events:none;display:none');
+  svg.appendChild(vCursor);
+
+  padHost.append(svg);
+  root.appendChild(padHost);
+
+  // Close-quarters Grapple (Wrestle / Execute) button — unified icon-only disc + PC F keycap (no Korean text, no duplicate dodge button!)
+  const wrestleBtn = doc.createElement('button');
+  wrestleBtn.id = 'v03-ls-wrestle';
+  wrestleBtn.type = 'button';
+  wrestleBtn.className = 'v03-ls-wrestle-btn';
+  wrestleBtn.dataset.ui = '';
+  wrestleBtn.hidden = true;
+  wrestleBtn.setAttribute('aria-label', '레슬링 (F)');
+  wrestleBtn.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 21c0-4 2.5-6.5 7-6.5s7 2.5 7 6.5M12 11a4 4 0 1 1 8 0M6 16l4-2m16 2-4-2M10 25l4-5m8 5-4-5"/></svg><kbd>F</kbd>`;
+  root.appendChild(wrestleBtn);
+
+  function syncTouchRingAnchor() {
+    const touchMode = isTouchHud();
+    padHost.classList.toggle('is-touch-ring', touchMode);
+    if (!touchMode) {
+      if (padHost.style.left) {
+        padHost.style.left = '';
+        padHost.style.top = '';
+        padHost.style.width = '';
+        padHost.style.height = '';
+      }
+      return;
+    }
+    const attackBtn = doc.getElementById('attack-button');
+    if (!attackBtn) return;
+    const rect = attackBtn.getBoundingClientRect();
+    if (rect.width > 12 && rect.height > 12) {
+      const btnDiam = Math.min(rect.width, rect.height);
+      const padSize = Math.round(btnDiam * 1.92);
+      const ax = rect.left + rect.width * 0.5;
+      const ay = rect.top + rect.height * 0.5;
+      padHost.style.left = `${ax.toFixed(1)}px`;
+      padHost.style.top = `${ay.toFixed(1)}px`;
+      padHost.style.width = `${padSize}px`;
+      padHost.style.height = `${padSize}px`;
+    }
+    const guardBtn = doc.getElementById('guard-button');
+    const guardVisible = Boolean(guardBtn && !guardBtn.hidden && guardBtn.getBoundingClientRect().width > 8);
+    wrestleBtn.style.top = guardVisible ? 'calc(49% - env(safe-area-inset-bottom) * .4)' : '';
+  }
+
+  // ---------------- Pointer & Pointer-Lock Lever Input (Canvas Right-Click untouched!) ----------------
+  let leverPointerId = null;
+  let leverSource = null; // 'pad' | 'canvas'
+  let lastPointerType = 'mouse';
+  let lockRequested = false;
+  let lockGraceTimer = null;
+  let inLockGrace = false;
+  let graceNx = 0, graceNy = 0;
+  let engagedThisPress = false;
+  let deferredForDraw = false;
+  let deferredInfo = null;
+  let pressStartMs = 0;
+  let lastGuardHl = '';
+
+  const isPointerLocked = () => {
+    const el = doc.pointerLockElement;
+    return !!(el && (el === padHost || el === canvas));
+  };
+  const acquirePointerLock = targetEl => {
+    if (!targetEl?.requestPointerLock || isPointerLocked() || lockRequested) return;
+    lockRequested = true;
+    try {
+      const p = targetEl.requestPointerLock();
+      if (p && typeof p.catch === 'function') p.catch(() => { lockRequested = false; });
+    } catch { lockRequested = false; }
+  };
+  const releasePointerLock = () => {
+    lockRequested = false;
+    if (isPointerLocked() && doc.exitPointerLock) {
+      try { doc.exitPointerLock(); } catch {}
+    }
+  };
+  const setCursorLocked = locked => {
+    doc.body.classList.toggle('v03-ls-cursor-hidden', !!locked);
+    vCursor.style.display = locked ? '' : 'none';
+  };
+  const cancelLockGrace = () => {
+    if (lockGraceTimer !== null) { win.clearTimeout(lockGraceTimer); lockGraceTimer = null; }
+    inLockGrace = false;
+  };
+  const finishLockGrace = () => {
+    cancelLockGrace();
+    if (leverPointerId === null) { setCursorLocked(false); releasePointerLock(); }
+  };
+  const startLockGrace = (nx = 0, ny = 0) => {
+    cancelLockGrace();
+    inLockGrace = true;
+    graceNx = clamp(nx, -1, 1);
+    graceNy = clamp(ny, -1, 1);
+    const m = Math.hypot(graceNx, graceNy);
+    if (m > 1) { graceNx /= m; graceNy /= m; }
+    setCursorLocked(true);
+    lockGraceTimer = win.setTimeout(finishLockGrace, POINTER_LOCK_GRACE_MS);
+  };
+  const stepGraceDelta = (dx, dy) => {
+    const scale = 1 / Math.max(18, lever.config?.maxRadiusPx ?? 30);
+    let nx = graceNx + (Number.isFinite(dx) ? dx : 0) * scale;
+    let ny = graceNy - (Number.isFinite(dy) ? dy : 0) * scale;
+    const m = Math.hypot(nx, ny);
+    if (m > 1) { nx /= m; ny /= m; }
+    graceNx = nx; graceNy = ny;
+  };
+
+  function getInBind() {
+    return !!getDoppelganger?.()?.inBind;
+  }
+
+  function isFinisherActive() {
+    const ls = lever.state;
+    return ls.mode === 'lever_move' && (ls.transition?.arcStyle === 'wrestle_throw' || ls.transition?.arcStyle === 'execute_neck');
+  }
+
+  function findCloseFieldEnemy(actor) {
+    const battle = getBattle?.();
+    if (!actor || !battle?.encounters?.length) return null;
+    let best = null, bestD = Infinity;
+    for (const foe of battle.encounters) {
+      if (!foe?.active || foe.corpseGone || !(foe.brain?.hp > 0) || !foe.actor?.position) continue;
+      const d = Vector3.Distance(actor.position, foe.actor.position);
+      const reach = Math.max(1.15, (foe.bodyRadius ?? foe.radius ?? 0.45) + 0.78);
+      if (d <= reach && d < bestD) { best = foe; bestD = d; }
+    }
+    return best;
+  }
+
+  function prepareForFinisher() {
+    cancelPointer();
+    getScabbard?.()?.cancelAttackDraw?.();
+  }
+
+  function triggerWrestle() {
+    if (!isEligible() || isFinisherActive()) return false;
+    const ctrl = getController?.();
+    if (ctrl?.state === 'dodge' || ctrl?.action?.state === 'dodge') return false;
+    const dop = getDoppelganger?.();
+    if (dop?.active) {
+      if (dop.tryExecute?.()) return true;
+      return !!dop.tryWrestle?.();
+    }
+    // Main-game field combat: allow authentic shoulder-to-belly Ringen grapple against close living enemies!
+    const actor = getPlayer?.();
+    if (!actor) return false;
+    if (fieldWrestle.cooldown > 0.05) {
+      toast?.(`레슬링 재사용 대기 (${fieldWrestle.cooldown.toFixed(1)}초)`);
+      return false;
+    }
+    const target = findCloseFieldEnemy(actor);
+    if (!target) {
+      const battle = getBattle?.();
+      const near = battle?.nearestTarget?.(actor.position);
+      if (near?.actor?.position) {
+        const d = Vector3.Distance(actor.position, near.actor.position);
+        toast?.(`몸이 맞닿을 만큼 더 밀착하세요! (${d.toFixed(2)}m)`);
+      } else {
+        toast?.('가까운 상대가 있을 때 [F]로 레슬링할 수 있습니다.');
+      }
+      return false;
+    }
+    prepareForFinisher();
+    const dx = target.actor.position.x - actor.position.x;
+    const dz = target.actor.position.z - actor.position.z;
+    if (dx * dx + dz * dz > 1e-4) actor.rotation.y = Math.atan2(dx, dz);
+    lever.beginWrestleThrow();
+    fieldWrestle.active = true;
+    fieldWrestle.triggered = false;
+    fieldWrestle.target = target;
+    fieldWrestle.cooldown = 3.0;
+    return true;
+  }
+
+  function currentMoveLocal() {
+    const mv = getMoveInput?.();
+    return { x: mv?.x ?? 0, y: mv?.y ?? 0 };
+  }
+
+  function startLever(e, source, useRectCenter) {
+    if (leverPointerId !== null || !isEligible() || isFinisherActive()) return false;
+    // Clicking / attacking while Village Doppelganger is thrown down immediately launches Neck Execution (-50% HP)!
+    const dopNow = getDoppelganger?.();
+    if (dopNow?.active && dopNow.canExecute?.()) {
+      return !!dopNow.tryExecute?.();
+    }
+    const ptrType = e.pointerType || 'mouse';
+    const attackBtnEl = source === 'attack-btn' ? doc.getElementById('attack-button') : null;
+    if (source === 'attack-btn') syncTouchRingAnchor();
+    const scab = getScabbard?.();
+    if (scab?.needsAttackDraw?.({ airborne: !!getController?.()?.airborne })) {
+      if (scab.beginAttackDraw({ held: true })) {
+        cancelLockGrace();
+        leverPointerId = e.pointerId;
+        leverSource = source;
+        lastPointerType = ptrType;
+        pressStartMs = performance.now();
+        engagedThisPress = false;
+        deferredForDraw = true;
+        pendingDrawAction = null;
+        try {
+          if (source === 'pad' && !isPointerLocked()) padHost.setPointerCapture?.(e.pointerId);
+          else if (attackBtnEl) attackBtnEl.setPointerCapture?.(e.pointerId);
+        } catch {}
+        deferredInfo = {
+          source, useRectCenter, clientX: e.clientX, clientY: e.clientY, pointerType: ptrType,
+          isTouchMorphBtn: source === 'attack-btn' || (ptrType !== 'mouse' && source === 'pad' && !padHost.classList.contains('is-lever-open')),
+        };
+        return true;
+      }
+    }
+    const wasLockedOrGrace = isPointerLocked() || inLockGrace;
+    const savedNx = graceNx, savedNy = graceNy;
+    cancelLockGrace();
+    leverPointerId = e.pointerId;
+    leverSource = source;
+    lastPointerType = ptrType;
+    pressStartMs = performance.now();
+    engagedThisPress = wasLockedOrGrace || source === 'pad';
+    try {
+      if (source === 'pad' && !isPointerLocked()) padHost.setPointerCapture?.(e.pointerId);
+      else if (attackBtnEl) attackBtnEl.setPointerCapture?.(e.pointerId);
+    } catch {}
+    let ox = e.clientX, oy = e.clientY, immediate = false;
+    const isTouchMorphBtn = source === 'attack-btn' || (ptrType !== 'mouse' && source === 'pad' && !padHost.classList.contains('is-lever-open'));
+    if (source === 'attack-btn' && attackBtnEl) {
+      const rect = attackBtnEl.getBoundingClientRect();
+      if (rect.width > 12 && rect.height > 12) {
+        ox = rect.left + rect.width * 0.5;
+        oy = rect.top + rect.height * 0.5;
+      }
+    } else if (useRectCenter && !wasLockedOrGrace && !isTouchMorphBtn) {
+      const rect = padHost.getBoundingClientRect();
+      ox = rect.left + rect.width * 0.5;
+      oy = rect.top + rect.height * 0.5;
+      immediate = Math.hypot(e.clientX - ox, e.clientY - oy) >= rect.width * (rInner / size) * 0.92;
+    }
+    const mv = currentMoveLocal();
+    const res = lever.pressStart(ox, oy, { immediate, moveRight: mv.x, moveFwd: mv.y, inBind: getInBind() });
+    if (res === 'thrust') {
+      engagedThisPress = true;
+    } else if (useRectCenter && !wasLockedOrGrace && !isTouchMorphBtn) {
+      lever.pressMove(e.clientX, e.clientY, { moveRight: mv.x, moveFwd: mv.y, absolute: true });
+    } else if (wasLockedOrGrace && (Math.abs(savedNx) > 1e-3 || Math.abs(savedNy) > 1e-3)) {
+      const maxR = lever.config?.maxRadiusPx ?? 30;
+      lever.pressMoveDelta(savedNx * maxR, -savedNy * maxR, { moveRight: mv.x, moveFwd: mv.y });
+    }
+    if (ptrType === 'mouse' && (source === 'pad' || res === 'thrust' || wasLockedOrGrace)) {
+      acquirePointerLock(source === 'pad' ? padHost : canvas);
+    }
+    setCursorLocked(ptrType === 'mouse');
+    return true;
+  }
+
+  function moveLever(e) {
+    if (e.pointerId !== leverPointerId) return;
+    if (isFinisherActive()) return;
+    if (wasRolling) {
+      // Keep tracking lever direction silently while rolling if player holds mouse/touch through the roll!
+      const maxR = Math.max(18, lever.config?.maxRadiusPx ?? 30);
+      if (isPointerLocked()) {
+        savedDodgeNx = clamp(savedDodgeNx + (e.movementX ?? 0) / maxR, -1, 1);
+        savedDodgeNy = clamp(savedDodgeNy - (e.movementY ?? 0) / maxR, -1, 1);
+      }
+      return;
+    }
+    if (deferredForDraw) {
+      if (deferredInfo) { deferredInfo.clientX = e.clientX; deferredInfo.clientY = e.clientY; }
+      return;
+    }
+    if (e.pointerType === 'mouse' && (lever.state.leverActive || lever.state.active)) {
+      engagedThisPress = true;
+      if (!isPointerLocked()) acquirePointerLock(leverSource === 'pad' ? padHost : canvas);
+    }
+    const mv = currentMoveLocal();
+    if (isPointerLocked()) {
+      lever.pressMoveDelta(e.movementX ?? 0, e.movementY ?? 0, { moveRight: mv.x, moveFwd: mv.y });
+    } else {
+      lever.pressMove(e.clientX, e.clientY, { moveRight: mv.x, moveFwd: mv.y });
+    }
+  }
+
+  function endLever(e) {
+    if (e.pointerId !== leverPointerId) return;
+    if (wasRolling) {
+      leverPointerId = null; leverSource = null; engagedThisPress = false;
+      cancelLockGrace(); setCursorLocked(false); releasePointerLock();
+      return;
+    }
+    if (isFinisherActive()) {
+      leverPointerId = null; leverSource = null; engagedThisPress = false;
+      cancelLockGrace(); setCursorLocked(false); releasePointerLock();
+      return;
+    }
+    if (deferredForDraw) {
+      deferredForDraw = false; deferredInfo = null;
+      leverPointerId = null; leverSource = null; engagedThisPress = false;
+      getScabbard?.()?.setAttackDrawHeld?.(false);
+      return;
+    }
+    const lsBefore = lever.state;
+    const shouldKeepGrace = e.pointerType === 'mouse' &&
+      (engagedThisPress || isPointerLocked() || lsBefore.leverActive || lsBefore.active);
+    const keepNx = lsBefore.leverNx ?? 0, keepNy = lsBefore.leverNy ?? 0;
+    leverPointerId = null; leverSource = null; engagedThisPress = false;
+    const outcome = lever.pressEnd();
+    if (shouldKeepGrace && (outcome !== 'tap' || isPointerLocked())) {
+      startLockGrace(keepNx, keepNy);
+    } else {
+      cancelLockGrace(); setCursorLocked(false); releasePointerLock();
+    }
+    if (outcome === 'tap') {
+      const dop = getDoppelganger?.();
+      if (dop?.active && dop.tryExecute?.()) return;
+      // Forward short tap straight to the main game's native 1-2 attack combo!
+      lever.releaseToIdle();
+      onTapAttack?.();
+    }
+  }
+
+  function resumeDeferredPress() {
+    if (!deferredForDraw || leverPointerId === null || !deferredInfo) return false;
+    const info = deferredInfo;
+    deferredForDraw = false; deferredInfo = null;
+    engagedThisPress = true;
+    let ox = info.clientX, oy = info.clientY;
+    if (info.source === 'attack-btn') {
+      const ab = doc.getElementById('attack-button');
+      const rect = ab?.getBoundingClientRect?.();
+      if (rect && rect.width > 12 && rect.height > 12) {
+        ox = rect.left + rect.width * 0.5;
+        oy = rect.top + rect.height * 0.5;
+      }
+    } else if (info.useRectCenter && !info.isTouchMorphBtn) {
+      const rect = padHost.getBoundingClientRect();
+      ox = rect.left + rect.width * 0.5;
+      oy = rect.top + rect.height * 0.5;
+    }
+    const mv = currentMoveLocal();
+    lever.pressStart(ox, oy, { immediate: true, moveRight: mv.x, moveFwd: mv.y, inBind: getInBind() });
+    if (info.useRectCenter && !info.isTouchMorphBtn) {
+      lever.pressMove(info.clientX, info.clientY, { moveRight: mv.x, moveFwd: mv.y, absolute: true });
+    }
+    if (info.pointerType === 'mouse') {
+      acquirePointerLock(info.source === 'pad' ? padHost : canvas);
+      setCursorLocked(true);
+    }
+    return true;
+  }
+
+  function cancelPointer() {
+    cancelLockGrace();
+    deferredForDraw = false; deferredInfo = null; pendingDrawAction = null;
+    leverPointerId = null; leverSource = null; engagedThisPress = false;
+    setCursorLocked(false); releasePointerLock();
+    doc.getElementById('attack-button')?.removeAttribute('data-hud-sprite-state');
+    padHost.classList.remove('is-lever-open', 'is-stance-grace');
+  }
+
+  // Event listeners with AbortController for clean disposal
+  const abort = new AbortController();
+  const sig = { signal: abort.signal };
+
+  doc.addEventListener('pointerlockchange', () => {
+    if (!isPointerLocked()) {
+      lockRequested = false;
+      if (inLockGrace) { cancelLockGrace(); if (leverPointerId === null) setCursorLocked(false); }
+    }
+  }, sig);
+
+  padHost.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' && e.button !== 0) {
+      if (inLockGrace && leverPointerId === null) finishLockGrace();
+      return;
+    }
+    e.preventDefault(); e.stopPropagation();
+    startLever(e, 'pad', true);
+  }, sig);
+  padHost.addEventListener('pointermove', e => {
+    if (e.pointerId === leverPointerId) { e.preventDefault(); moveLever(e); }
+    else if (e.pointerType === 'mouse' && inLockGrace && leverPointerId === null && isPointerLocked()) {
+      e.preventDefault(); stepGraceDelta(e.movementX ?? 0, e.movementY ?? 0);
+    }
+  }, sig);
+  padHost.addEventListener('pointerup', endLever, sig);
+  padHost.addEventListener('pointercancel', endLever, sig);
+
+  wrestleBtn.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.preventDefault(); e.stopPropagation();
+    triggerWrestle();
+  }, sig);
+
+  // Hook in capture phase onto native #attack-button so main.js's original listeners stay untouched
+  // while Swordsmanship Mode cleanly owns taps & hold-drags (except when showing .v03-interact)!
+  const nativeAttackBtn = doc.getElementById('attack-button');
+  if (nativeAttackBtn) {
+    const capSig = { capture: true, signal: abort.signal };
+    const ownsAttackBtn = () => Boolean(isEligible() && !nativeAttackBtn.classList.contains('v03-interact'));
+    nativeAttackBtn.addEventListener('pointerdown', e => {
+      if (!ownsAttackBtn()) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      nativeAttackBtn.setAttribute('data-hud-sprite-state', 'held');
+      startLever(e, 'attack-btn', false);
+    }, capSig);
+    nativeAttackBtn.addEventListener('pointermove', e => {
+      if (leverSource === 'attack-btn' && e.pointerId === leverPointerId) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        if (deferredForDraw && deferredInfo) {
+          const dist = Math.hypot(e.clientX - deferredInfo.clientX, e.clientY - deferredInfo.clientY);
+          if (dist >= 10) engagedThisPress = true;
+        }
+        moveLever(e);
+      }
+    }, capSig);
+    const onNativeAttackEnd = e => {
+      if (leverSource === 'attack-btn' && e.pointerId === leverPointerId) {
+        e.stopImmediatePropagation();
+        nativeAttackBtn.removeAttribute('data-hud-sprite-state');
+        endLever(e);
+      }
+    };
+    nativeAttackBtn.addEventListener('pointerup', onNativeAttackEnd, capSig);
+    nativeAttackBtn.addEventListener('pointercancel', onNativeAttackEnd, capSig);
+    nativeAttackBtn.addEventListener('lostpointercapture', e => {
+      if (leverSource === 'attack-btn' && e.pointerId === leverPointerId) e.stopImmediatePropagation();
+    }, capSig);
+    nativeAttackBtn.addEventListener('click', e => {
+      if (ownsAttackBtn()) e.stopImmediatePropagation();
+    }, capSig);
+  }
+  win?.addEventListener('resize', syncTouchRingAnchor, sig);
+
+  // Canvas left-mouse lever hook (leaves right-mouse orbit, wheel zoom & touch camera 100% to PlaygroundInput!)
+  // Quick right-click tap (< 0.22s, < 10px drag) triggers a crisp blade-parry guard snap without disturbing orbit drags!
+  function triggerParryTap() {
+    if (!isEligible() || isFinisherActive()) return false;
+    const ctrl = getController?.();
+    if (ctrl?.dead || ctrl?.captured || ctrl?.knockedDown || ctrl?.groggy) return false;
+    const scab = getScabbard?.();
+    if (scab?.swordInScabbard) scab.beginAttackDraw?.({ held: true });
+    parryTapRemain = SWORD_PARRY_CONFIG.timingWindowSec;
+    if (!lever.state.active) {
+      lever.triggerGuard('zwerch_hub', { keepHolding: false, defensiveOnly: true });
+    } else if (lever.state.mode === 'lever_hold') {
+      lever.triggerGuard(lever.state.currentGuard, { keepHolding: lever.pressed, defensiveOnly: true });
+    }
+    return true;
+  }
+
+  if (canvas) {
+    canvas.addEventListener('pointerdown', e => {
+      if (e.pointerType !== 'mouse' || !isEligible()) return;
+      if (doc.querySelector('dialog[open]')) return;
+      if (e.button === 2) {
+        rightTapDownAt = performance.now();
+        rightTapX = e.clientX; rightTapY = e.clientY;
+        rightTapMoved = false;
+        return;
+      }
+      if (e.button !== 0) return;
+      startLever(e, 'canvas', false);
+    }, sig);
+    canvas.addEventListener('pointermove', e => {
+      if (e.pointerType !== 'mouse') return;
+      if (rightTapDownAt > 0 && !rightTapMoved) {
+        if (Math.hypot(e.clientX - rightTapX, e.clientY - rightTapY) > 10) rightTapMoved = true;
+      }
+      if (leverSource === 'canvas' && e.pointerId === leverPointerId) {
+        if ((e.buttons & 1) === 0) endLever(e);
+        else moveLever(e);
+      } else if (inLockGrace && leverPointerId === null && isPointerLocked()) {
+        stepGraceDelta(e.movementX ?? 0, e.movementY ?? 0);
+      }
+    }, sig);
+    const onCanvasUp = e => {
+      if (e.pointerType === 'mouse' && e.button === 2 && rightTapDownAt > 0) {
+        const dtMs = performance.now() - rightTapDownAt;
+        rightTapDownAt = 0;
+        if (!rightTapMoved && dtMs <= 220 && isEligible()) triggerParryTap();
+      }
+      if (e.pointerType === 'mouse' && leverSource === 'canvas' && e.pointerId === leverPointerId) endLever(e);
+    };
+    canvas.addEventListener('pointerup', onCanvasUp, sig);
+    canvas.addEventListener('pointercancel', onCanvasUp, sig);
+  }
+
+  win?.addEventListener('keydown', e => {
+    if (e.repeat || !isEligible()) return;
+    if (doc.querySelector('dialog[open]') || /INPUT|TEXTAREA|SELECT/.test(e.target?.tagName ?? '')) return;
+    if (e.code === 'KeyQ') {
+      if (triggerParryTap()) e.preventDefault();
+    } else if (e.code === 'KeyF') {
+      // Handled directly via main.js actions.setShieldHeld -> triggerWrestle(); fallback here if not consumed.
+      if (!e.defaultPrevented && triggerWrestle()) e.preventDefault();
+    } else if (e.code === 'KeyE') {
+      // Only trigger Thrust if no NPC/story interaction prompt is waiting!
+      const promptShown = doc.querySelector('.v03-prompt:not([hidden])');
+      if (promptShown) return;
+      const dop = getDoppelganger?.();
+      if (dop?.active && dop.tryExecute?.()) { e.preventDefault(); return; }
+      const scab = getScabbard?.();
+      if (scab?.needsAttackDraw?.({ airborne: !!getController?.()?.airborne })) {
+        pendingDrawAction = { kind: 'thrust' };
+        scab.beginAttackDraw({ held: true });
+        e.preventDefault();
+        return;
+      }
+      if (lever.triggerThrust({ inBind: getInBind() })) e.preventDefault();
+      else toast?.('폼 탁(12시)에서는 찌르기 불가!');
+    } else if (e.code === 'Escape' && lever.state.active) {
+      lever.releaseToIdle();
+    }
+  }, sig);
+
+  win?.addEventListener('blur', () => {
+    cancelPointer();
+    lever.releaseToIdle();
+  }, sig);
+
+  // ---------------- Biomechanics Binding (rebinds cleanly on character/map load) ----------------
+  function ensureBiomech() {
+    const actor = getPlayer?.();
+    const world = getWorld?.();
+    const scene = world?.scene ?? null;
+    if (!actor || !scene || scene.isDisposed) return null;
+    if (biomech && boundActor === actor && boundScene === scene) return biomech;
+    biomech?.dispose?.();
+    biomech = null;
+    boundActor = actor;
+    boundScene = scene;
+    const scab = getScabbard?.();
+    const nodes = actor.getDescendants?.(false) ?? [];
+    biomech = createLongswordBiomechanics({
+      scene,
+      actor,
+      nodes,
+      swordHomeOverride: scab?.swordHomeInfo ?? null,
+      manageShield: false,
+      applyInitialScale: false,
+    });
+    const anim = getAnimator?.();
+    if (anim?.durations) {
+      lever.setClipDurations({ slash: anim.durations.slash, attack: anim.durations.attack });
+    }
+    return biomech;
+  }
+
+  function findCombatTargetWorld(actor) {
+    const dop = getDoppelganger?.();
+    if (dop?.active && dop.position) {
+      vTarget.copyFrom(dop.position);
+      return vTarget;
+    }
+    const battle = getBattle?.();
+    const nearest = battle?.nearestTarget?.(actor.position);
+    if (nearest?.actor?.position && Vector3.Distance(actor.position, nearest.actor.position) < 9.0) {
+      vTarget.copyFrom(nearest.actor.position);
+      return vTarget;
+    }
+    const yaw = actor.rotation.y;
+    vTarget.set(actor.position.x + Math.sin(yaw) * 2.0, actor.position.y, actor.position.z + Math.cos(yaw) * 2.0);
+    return vTarget;
+  }
+
+  function syncHud(ls, eligible, isRolling = false) {
+    if (eligible !== wasEligible) {
+      wasEligible = eligible;
+      padHost.hidden = !eligible;
+      if (eligible) syncTouchRingAnchor();
+      if (!eligible) {
+        cancelPointer();
+        lever.releaseToIdle();
+        wrestleBtn.hidden = true;
+      }
+    }
+    if (!eligible) return;
+
+    const touchMode = isTouchHud();
+    if (touchMode !== padHost.classList.contains('is-touch-ring')) {
+      syncTouchRingAnchor();
+      lever.setInputProfile(touchMode
+        ? { maxRadiusPx: 54, outerEnterR: 0.44, hubReturnR: 0.34 }
+        : { maxRadiusPx: 30, outerEnterR: 0.58, hubReturnR: 0.45 });
+    }
+    const active = !!(ls && (ls.active || ls.leverActive));
+    const graceRemain = ls?.stanceGraceRemain ?? 0;
+    const isStanceGrace = touchMode && leverPointerId === null && active && graceRemain > 0.01;
+    if (leverPointerId !== null && lastPointerType === 'mouse' && active) {
+      engagedThisPress = true;
+      if (!isPointerLocked()) acquirePointerLock(leverSource === 'pad' ? padHost : canvas);
+      setCursorLocked(true);
+    }
+    const heldLongEnough = leverPointerId !== null && (performance.now() - pressStartMs) >= 140;
+    const openWheel = !touchMode
+      ? (active || inLockGrace)
+      : ((leverPointerId !== null && (active || engagedThisPress || heldLongEnough)) || inLockGrace);
+    if (touchMode && openWheel) syncTouchRingAnchor();
+    padHost.classList.toggle('is-lever-open', openWheel);
+    padHost.classList.toggle('is-stance-grace', isStanceGrace);
+    const parryReady = Boolean(parryFlashRemain > 0 || getWorld?.()?.v03?.parryCounterOpen);
+    padHost.classList.toggle('is-parry-ready', parryReady);
+
+    const nx = (inLockGrace && leverPointerId === null) ? graceNx : (ls?.leverNx ?? 0);
+    const ny = (inLockGrace && leverPointerId === null) ? graceNy : (ls?.leverNy ?? 0);
+    const kx = cx + nx * rVis;
+    const ky = cy - ny * rVis;
+    knob.setAttribute('cx', kx.toFixed(1));
+    knob.setAttribute('cy', ky.toFixed(1));
+    line.setAttribute('x2', kx.toFixed(1));
+    line.setAttribute('y2', ky.toFixed(1));
+    vCursor.setAttribute('transform', `translate(${kx.toFixed(1)}, ${ky.toFixed(1)})`);
+
+    const hlGuard = active ? ls.currentGuard : '';
+    if (hlGuard !== lastGuardHl) {
+      lastGuardHl = hlGuard;
+      hubCircle.classList.toggle('is-active', hlGuard === 'zwerch_hub');
+      for (const [id, el] of wedgeEls) el.classList.toggle('is-active', id === hlGuard);
+    }
+
+    // Wrestle / Execute button: unified icon-only disc (no Korean labels), shown during Doppelganger duel or close combat
+    const dop = getDoppelganger?.();
+    const actor = getPlayer?.();
+    const closeFoe = !dop?.active ? findCloseFieldEnemy(actor) : null;
+    const battleActive = (getBattle?.()?.combatCount ?? 0) > 0;
+    const showWrestle = !!(dop?.active || closeFoe || battleActive);
+    wrestleBtn.hidden = !showWrestle;
+    if (showWrestle) {
+      if (dop?.active) {
+        const canExec = !!dop.canExecute?.();
+        const canWres = !!dop.canWrestle?.(ls);
+        wrestleBtn.classList.toggle('is-ready', canExec || canWres);
+      } else {
+        const readyField = !!closeFoe && fieldWrestle.cooldown <= 0.05;
+        wrestleBtn.classList.toggle('is-ready', readyField);
+      }
+    }
+  }
+
+  // Called in main.js render(dt) BEFORE controller.update & animator.update!
+  function stepBeforeAnim(dt, movement) {
+    if (fieldWrestle.cooldown > 0) fieldWrestle.cooldown = Math.max(0, fieldWrestle.cooldown - dt);
+    if (parryTapRemain > 0) parryTapRemain = Math.max(0, parryTapRemain - dt);
+    if (clashCooldown > 0) clashCooldown = Math.max(0, clashCooldown - dt);
+    if (parryFlashRemain > 0) parryFlashRemain = Math.max(0, parryFlashRemain - dt);
+    const eligible = Boolean(isEligible());
+    if (!eligible) {
+      fieldWrestle.active = false; fieldWrestle.target = null;
+      syncHud(lever.state, false, false);
+      walkState.blend = 0; walkState.sprintBlend = 0; walkState.useClipRun = false;
+      return false;
+    }
+    const actor = getPlayer?.();
+    const camera = getCamera?.();
+    const ctrl = getController?.();
+    if (!actor || !camera || !ctrl) {
+      syncHud(lever.state, true, false);
+      return false;
+    }
+    ensureBiomech();
+
+    // Check BOTH ctrl.state AND ctrl.action?.state so frame 0 of a dodge roll is NEVER swallowed!
+    const isRolling = ctrl.state === 'dodge' || ctrl.action?.state === 'dodge';
+    if (isRolling) {
+      if (!wasRolling) {
+        if (lever.state.active && !savedGuardForDodge) {
+          savedGuardForDodge = lever.state.currentGuard;
+          savedDodgeNx = lever.state.leverNx ?? 0;
+          savedDodgeNy = lever.state.leverNy ?? 0;
+        }
+        wasRolling = true;
+      }
+      fieldWrestle.active = false; fieldWrestle.target = null;
+      if (lever.state.active) lever.cancelForDodge();
+      syncHud(lever.state, true, true);
+      return false;
+    }
+    if (ctrl.airborne || ctrl.dead || ctrl.captured || ctrl.staggered || ctrl.groggy) {
+      wasRolling = false;
+      savedGuardForDodge = null;
+      fieldWrestle.active = false; fieldWrestle.target = null;
+      if (lever.state.active) lever.cancelForDodge();
+      syncHud(lever.state, true, false);
+      return false;
+    }
+    if (wasRolling) {
+      wasRolling = false;
+      postRollFaceTimer = 0.28;
+      const resumeGuard = savedGuardForDodge;
+      savedGuardForDodge = null;
+      if (resumeGuard && !lever.state.active) {
+        lever.restoreGuardAfterDodge(resumeGuard, {
+          keepPressed: leverPointerId !== null,
+          nx: savedDodgeNx,
+          ny: savedDodgeNy,
+        });
+      }
+    }
+
+    const mx = movement?.x ?? 0, my = movement?.y ?? 0;
+    const camAlpha = camera.alpha;
+    const cFwdX = -Math.cos(camAlpha), cFwdZ = -Math.sin(camAlpha);
+    const cRightX = -cFwdZ, cRightZ = cFwdX;
+    const wDirX = cFwdX * my + cRightX * mx;
+    const wDirZ = cFwdZ * my + cRightZ * mx;
+    const wMag = Math.hypot(wDirX, wDirZ);
+    const uDirX = wMag > 1e-4 ? wDirX / wMag : 0;
+    const uDirZ = wMag > 1e-4 ? wDirZ / wMag : 0;
+
+    const aFwdX = Math.sin(actor.rotation.y), aFwdZ = Math.cos(actor.rotation.y);
+    const aRightX = -aFwdZ, aRightZ = aFwdX;
+    const localFwd = wDirX * aFwdX + wDirZ * aFwdZ;
+    const localRight = wDirX * aRightX + wDirZ * aRightZ;
+
+    const ls = lever.step(dt, { moveRight: localRight, moveFwd: localFwd, inBind: getInBind() });
+
+    // Field enemy Ringen wrestle throw impact milestone (phase >= 0.36): shoulder-to-belly stagger & shove!
+    if (fieldWrestle.active) {
+      if (ls.mode !== 'lever_move' || ls.transition?.arcStyle !== 'wrestle_throw') {
+        fieldWrestle.active = false; fieldWrestle.triggered = false; fieldWrestle.target = null;
+      } else {
+        const tgt = fieldWrestle.target;
+        if (tgt?.actor?.position && tgt.brain?.hp > 0) {
+          const tx = tgt.actor.position.x - actor.position.x, tz = tgt.actor.position.z - actor.position.z;
+          const td = Math.hypot(tx, tz);
+          if (td > 1e-4) actor.rotation.y = Math.atan2(tx, tz);
+          if (!fieldWrestle.triggered && ls.phase >= 0.36) {
+            fieldWrestle.triggered = true;
+            playSound?.('shield_push', { position: tgt.actor.position, volume: 0.78 });
+            const battle = getBattle?.();
+            const pushed = battle?.applyShieldPush?.(actor.position, actor.rotation.y, 18) ?? false;
+            if (!pushed && typeof tgt.brain?.takeDamage === 'function') {
+              tgt.brain.takeDamage(18, { stagger: true, heavy: true });
+              vWrestlePos.copyFrom(tgt.actor.position); vWrestlePos.y += 1.1;
+              showDamageNumber?.(vWrestlePos, 18, true, 'enemy');
+            }
+            if (td > 1e-4 && tgt.actor.position) {
+              const prevT = vWrestlePos.copyFrom(tgt.actor.position);
+              tgt.actor.position.x += (tx / td) * 0.72;
+              tgt.actor.position.z += (tz / td) * 0.72;
+              getWorld?.()?.navigation?.constrain?.(tgt.actor.position, prevT, tgt.bodyRadius ?? 0.45);
+              getWorld?.()?.terrain?.place?.(tgt.actor.position);
+            }
+            toast?.('🤼 어깨 배 들이받기 레슬링!');
+          }
+        }
+      }
+    }
+
+    // Hold stamina regeneration ONLY during an active strike swing (while holding swordsmanship stance, stamina recovers normally!)
+    if (ls.mode === 'lever_move' && ls.transition?.isStrike && ctrl) {
+      ctrl.staminaSpent = true;
+    }
+
+    // Play existing approved swing SFX when a fresh guard-to-guard strike initiates
+    if (ls.mode === 'lever_move' && ls.transition?.isStrike && ls.strikeId !== lastStrikeSoundId) {
+      lastStrikeSoundId = ls.strikeId;
+      playSound?.(ls.transition.powerTier >= 3 ? 'sword_heavy' : 'sword_swing', { position: actor.position, volume: 0.55 });
+    }
+
+    syncHud(ls, true, false);
+    if (!ls.active) {
+      walkState.blend = 0; walkState.sprintBlend = 0; walkState.useClipRun = false;
+      return false;
+    }
+
+    // In-stance step lunge + free walking + native Run_03 two-leg SPRINT (Shift held)!
+    vBefore.copyFrom(actor.position);
+    const isStrikingNow = ls.mode === 'lever_move' && !!ls.transition?.isStrike;
+    const isFinisher = isFinisherActive();
+    const walkMag = Math.min(1, wMag);
+    const sprinting = !!(ctrl.sprinting || ctrl.sprintHeld || getSprintHeld?.() || movement?.run) && walkMag > 0.05 && !isStrikingNow && !isFinisher;
+    const runSpd = getBaseRunSpeed?.() ?? 4.4371;
+    const isBackpedalStance = !sprinting && localFwd < -0.25 && -localFwd >= Math.abs(localRight) * 0.55;
+    const isStrafeStance = !sprinting && Math.abs(localRight) > Math.abs(localFwd) * 1.15 && Math.abs(localRight) > 0.2;
+    const isPeacefulNow = !((getBattle?.()?.combatCount ?? 0) > 0 || getDoppelganger?.()?.active);
+    const backpedalStanceSpd = isPeacefulNow ? 1.85 * 1.4 : 1.85;
+    const stanceWalkSpeed = isFinisher
+      ? 0.5
+      : (isStrikingNow ? 1.45 : (sprinting ? runSpd * 1.52 : (isBackpedalStance ? backpedalStanceSpd : (isStrafeStance ? 2.05 : 2.85))));
+
+    let dx = aFwdX * ls.stepDeltaFwd + aRightX * ls.stepDeltaRight;
+    let dz = aFwdZ * ls.stepDeltaFwd + aRightZ * ls.stepDeltaRight;
+    if (walkMag > 0.05) {
+      dx += uDirX * stanceWalkSpeed * walkMag * dt;
+      dz += uDirZ * stanceWalkSpeed * walkMag * dt;
+    }
+    actor.position.x += dx;
+    actor.position.z += dz;
+    constrainPlayer?.(vBefore);
+    getWorld?.()?.terrain?.place?.(actor.position);
+
+    // Face opponent (Doppelganger or nearest engaged enemy) unless sprinting away
+    if (sprinting) {
+      const wantYaw = Math.atan2(uDirX, uDirZ);
+      actor.rotation.y = wrapAngle(actor.rotation.y + wrapAngle(wantYaw - actor.rotation.y) * (1 - Math.exp(-12 * dt)));
+    } else {
+      const tgt = findCombatTargetWorld(actor);
+      const dop = getDoppelganger?.();
+      const battle = getBattle?.();
+      const hasLockTarget = !!(dop?.active || (battle?.combatCount > 0));
+      if (hasLockTarget) {
+        postRollFaceTimer = 0;
+        const tx = tgt.x - actor.position.x, tz = tgt.z - actor.position.z;
+        if (tx * tx + tz * tz > 0.16) {
+          const wantYaw = Math.atan2(tx, tz);
+          actor.rotation.y = wrapAngle(actor.rotation.y + wrapAngle(wantYaw - actor.rotation.y) * (1 - Math.exp(-9.5 * dt)));
+        }
+      } else if (postRollFaceTimer > 0) {
+        postRollFaceTimer = Math.max(0, postRollFaceTimer - dt);
+        const camFwdYaw = Math.atan2(cFwdX, cFwdZ);
+        actor.rotation.y = wrapAngle(actor.rotation.y + wrapAngle(camFwdYaw - actor.rotation.y) * (1 - Math.exp(-22 * dt)));
+      }
+    }
+
+    const movedX = actor.position.x - vBefore.x, movedZ = actor.position.z - vBefore.z;
+    const movedDist = Math.hypot(movedX, movedZ);
+    const isWalkingInGuard = walkMag > 0.05 && !isStrikingNow && !isFinisher;
+    // Lower-body locomotion split:
+    //   - Sprint (Shift): native Run_03 two-leg sprint synced to actual ground speed
+    //   - Forward / Backward walk: ground-locked zero-slip natural stride IK (0.34m)
+    //   - Sideways strafe (A / D): broad relaxed medieval side step IK (0.22m, zero crossing/slip)
+    walkState.useClipRun = sprinting;
+    walkState.mode = isStrafeStance ? 'strafe' : 'walk_fb';
+    walkState.stride = isStrafeStance ? 0.22 : 0.34;
+    const actualSpeed = dt > 1e-4 ? movedDist / dt : 0;
+    walkState.clipTimeScale = sprinting ? clamp(actualSpeed / Math.max(0.5, runSpd), 0.75, 1.75) : 1.0;
+    walkState.blend += (((isWalkingInGuard && !sprinting) ? walkMag : 0) - walkState.blend) * (1 - Math.exp(-14 * dt));
+    walkState.sprintBlend += ((sprinting ? 1 : 0) - walkState.sprintBlend) * (1 - Math.exp(-10 * dt));
+    if (!sprinting && walkState.blend > 0.01 && movedDist > 1e-5) {
+      const bodyScale = Math.max(0.5, biomech?.bodyScale ?? 1);
+      const cycleDist = 4 * walkState.stride * bodyScale;
+      walkState.phase = (walkState.phase + movedDist / Math.max(0.15, cycleDist)) % 1;
+      walkState.localFwd = (movedX * aFwdX + movedZ * aFwdZ) / movedDist;
+      walkState.localRight = (movedX * aRightX + movedZ * aRightZ) / movedDist;
+    }
+    return true;
+  }
+
+  // Called in main.js right BEFORE animator.update() to restore bone overlays!
+  function restore() {
+    biomech?.restore();
+  }
+
+  // Called when warriorScabbard finishes an attack-button draw! Returns true if consumed.
+  function consumeAttackDraw(readyDraw) {
+    if (!isEligible()) return false;
+    const act = pendingDrawAction;
+    pendingDrawAction = null;
+    if (act?.kind === 'thrust') {
+      lever.triggerThrust({ inBind: getInBind() });
+      return true;
+    }
+    if (readyDraw === 'hold') {
+      if (resumeDeferredPress()) return true;
+      lever.triggerGuard('zwerch_hub', { keepHolding: false });
+      return true;
+    }
+    cancelPointer();
+    const dop = getDoppelganger?.();
+    if (dop?.active && dop.tryExecute?.()) return true;
+    onTapAttack?.();
+    return true;
+  }
+
+  // Called inside onAfterAnimationsObservable AFTER warriorScabbard.update()!
+  function applyAfterAnim(attackBonus, dimensions) {
+    const actor = getPlayer?.();
+    const ls = lever.state;
+    const bio = ensureBiomech();
+    if (!bio || !actor) return null;
+    const scab = getScabbard?.();
+    if (!scab?.swordInScabbard) {
+      const wantScale = scab?.combatSwordScale ?? 1.15;
+      if (Math.abs(bio.swordScale - wantScale) > 1e-4) bio.setSwordScale(wantScale);
+    }
+    if (!ls.active || !isEligible()) {
+      trailValid = false;
+      bio.apply({ leverState: null, floorY: actor.position.y, walk: walkState });
+      return null;
+    }
+    const dop = getDoppelganger?.();
+    const tgt = findCombatTargetWorld(actor);
+    bio.apply({
+      leverState: ls,
+      floorY: actor.position.y,
+      targetWorldPos: tgt,
+      walk: walkState,
+      bindPull: dop?.active ? dop.playerBindPull : null,
+    });
+
+    const m = bio.metrics;
+    const tr = ls.transition;
+    const pTier = tr?.powerTier ?? 1;
+    // Update purely visual Style A sword trail sample during active cuts/thrusts/executions (exclude wrestle grapple)
+    const showSweep = (ls.mode === 'lever_move' && (tr?.isStrike || ls.activeCut) && tr?.arcStyle !== 'wrestle_throw') || ls.activeCut;
+    if (showSweep) {
+      trailBlade[0][0] = m.guardWorld.x; trailBlade[0][1] = m.guardWorld.y; trailBlade[0][2] = m.guardWorld.z;
+      trailBlade[1][0] = m.tipWorld.x; trailBlade[1][1] = m.tipWorld.y; trailBlade[1][2] = m.tipWorld.z;
+      trailPrev[0][0] = m.prevGuardWorld.x; trailPrev[0][1] = m.prevGuardWorld.y; trailPrev[0][2] = m.prevGuardWorld.z;
+      trailPrev[1][0] = m.prevTipWorld.x; trailPrev[1][1] = m.prevTipWorld.y; trailPrev[1][2] = m.prevTipWorld.z;
+      trailSample.actionId = 900000 + ls.strikeId;
+      trailSample.elapsed = ls.phase;
+      trailSample.powerTier = (tr?.arcStyle === 'thrust' || tr?.arcStyle === 'execute_neck') ? Math.max(pTier, 3) : pTier;
+      trailSample.activeCut = !!ls.activeCut;
+      trailValid = true;
+    } else {
+      trailValid = false;
+    }
+
+    // Build main-game compatible strike sample whenever cutting/thrusting so ALL monsters & scenery react!
+    if (!ls.activeCut) return null;
+    const baseDmg = strikeBaseDamage(tr);
+    const boosted = boostSwordStrike({ id: tr?.kind ?? 'longsword', damage: baseDmg, interruptsBoss: pTier >= 3 }, attackBonus);
+    strikeWindow.id = boosted.id;
+    strikeWindow.damage = boosted.damage;
+    strikeWindow.interruptsBoss = !!boosted.interruptsBoss;
+    strikeBlade[0][0] = m.guardWorld.x; strikeBlade[0][1] = m.guardWorld.y; strikeBlade[0][2] = m.guardWorld.z;
+    strikeBlade[1][0] = m.tipWorld.x; strikeBlade[1][1] = m.tipWorld.y; strikeBlade[1][2] = m.tipWorld.z;
+    strikePrev[0][0] = m.prevGuardWorld.x; strikePrev[0][1] = m.prevGuardWorld.y; strikePrev[0][2] = m.prevGuardWorld.z;
+    strikePrev[1][0] = m.prevTipWorld.x; strikePrev[1][1] = m.prevTipWorld.y; strikePrev[1][2] = m.prevTipWorld.z;
+    const heading = actor.rotation.y;
+    const reach = hitScale.playerStrike ?? 1;
+    strikeAxis[0] = Math.cos(heading); strikeAxis[1] = 0; strikeAxis[2] = -Math.sin(heading);
+    strikeLateral.halfWidth = 0.32 * (dimensions?.ratio ?? 1) * reach;
+    strikeSample.actionId = 900000 + ls.strikeId;
+    strikeSample.elapsed = ls.phase;
+    strikeSample.bladeRadius = (dimensions?.bladeRadius ?? 0.12) * reach;
+    strikeSample.powerTier = pTier;
+
+    // Directional Sword Wave trigger (when player has learned the Sword Wave passive):
+    // fires ONCE per strike right as the blade sweeps through the strike core, tilted to match the swing plane!
+    if (tr?.isStrike && tr.arcStyle !== 'wrestle_throw') {
+      const winStart = tr.activeWindow?.[0] ?? 0.22;
+      const winEnd = tr.activeWindow?.[1] ?? 0.74;
+      const releasePhase = winStart + (winEnd - winStart) * 0.28;
+      const isThrust = tr.arcStyle === 'thrust' || tr.arcStyle === 'execute_neck';
+      const shouldFire = ls.strikeId !== lastWaveStrikeId && ls.phase >= releasePhase;
+      if (shouldFire) lastWaveStrikeId = ls.strikeId;
+      waveSpec.actionId = strikeSample.actionId;
+      waveSpec.windowId = strikeWindow.id;
+      waveSpec.fire = shouldFire;
+      waveSpec.damage = strikeWindow.damage;
+      waveSpec.heavy = pTier >= 3 || isThrust;
+      waveSpec.thrust = isThrust;
+      waveSpec.roll = shouldFire
+        ? computeLongswordWaveRoll(m.tipWorld, m.prevTipWorld, heading, ls.fromGuard, ls.toGuard, isThrust)
+        : 0;
+      strikeSample.wave = waveSpec;
+    } else {
+      strikeSample.wave = null;
+    }
+    return strikeSample;
+  }
+
+  function evaluateIncomingHit({ foe = null, source = null, grab = false, ignoresGuard = false } = {}) {
+    const actor = getPlayer?.();
+    const ctrl = getController?.();
+    const res = evaluateSwordParry({
+      eligible: Boolean(isEligible()),
+      lsState: lever.state,
+      guardChangeAge: lever.state.guardChangeAge ?? 99,
+      clashCooldown,
+      parryTapRemain,
+      playerPos: actor?.position ?? null,
+      playerYaw: actor?.rotation?.y ?? 0,
+      sourcePos: source ?? foe?.actor?.position ?? null,
+      grab: !!grab,
+      ignoresGuard: !!ignoresGuard,
+      stamina: Number.isFinite(ctrl?.stamina) ? ctrl.stamina : 100,
+    }, parryOutScratch);
+    if (res.outcome === 'timing_parry' || res.outcome === 'clash_parry') {
+      parryTapRemain = 0;
+      if (res.outcome === 'clash_parry') clashCooldown = SWORD_PARRY_CONFIG.clashCooldownSec;
+      parryFlashRemain = 0.45;
+      lever.clearStrikeCooldown();
+    } else if (res.outcome === 'guard_break') {
+      parryTapRemain = 0;
+      lever.applyDeflect('alber', { staggerSec: 0.35, label: '💥 검 가드 파쇄!', wide: true, blowDown: true });
+    }
+    const m = biomech?.metrics;
+    let point = null;
+    if (m?.guardWorld && m?.tipWorld && Number.isFinite(m.guardWorld.x) && Number.isFinite(m.tipWorld.x)) {
+      bladeMidScratch.x = (m.guardWorld.x + m.tipWorld.x) * 0.5;
+      bladeMidScratch.y = (m.guardWorld.y + m.tipWorld.y) * 0.5;
+      bladeMidScratch.z = (m.guardWorld.z + m.tipWorld.z) * 0.5;
+      point = bladeMidScratch;
+    }
+    return {
+      outcome: res.outcome,
+      reason: res.reason,
+      damageScale: res.damageScale,
+      staminaDelta: res.staminaDelta,
+      point,
+    };
+  }
+
+  function reset() {
+    wasRolling = false;
+    lastWaveStrikeId = -1;
+    savedGuardForDodge = null;
+    parryTapRemain = 0;
+    clashCooldown = 0;
+    parryFlashRemain = 0;
+    rightTapDownAt = 0;
+    cancelPointer();
+    lever.reset();
+    trailValid = false;
+    biomech?.restore();
+    walkState.blend = 0; walkState.sprintBlend = 0; walkState.useClipRun = false;
+  }
+
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    abort.abort();
+    cancelPointer();
+    biomech?.dispose?.();
+    biomech = null;
+    padHost.remove();
+    wrestleBtn.remove();
+  }
+
+  return {
+    get active() { return Boolean(lever.state.active && isEligible()); },
+    get eligible() { return Boolean(isEligible()); },
+    get sprintingInStance() { return Boolean(lever.state.active && walkState.useClipRun); },
+    get useLowerWalkClip() { return Boolean(lever.state.active && walkState.useClipRun); },
+    get lowerWalkTimeScale() { return walkState.clipTimeScale; },
+    get walkMode() { return walkState.mode; },
+    get lever() { return lever; },
+    get biomech() { return biomech; },
+    get state() { return lever.state; },
+    get walkState() { return walkState; },
+    get visualTrailSample() { return trailValid ? trailSample : null; },
+    get isInClashOrBind() { return Boolean(getInBind() || lever.state.mode === 'lever_clash'); },
+    get isGuardingBlade() {
+      if (!lever.state.active || !isEligible()) return false;
+      const g = GUARDS[lever.state.currentGuard];
+      return Boolean(g?.defends || lever.state.currentGuard === 'zwerch_hub');
+    },
+    isFinisherActive,
+    prepareForFinisher,
+    triggerWrestle,
+    triggerParryTap,
+    evaluateIncomingHit,
+    cancelForDodge() {
+      // Remember the active medieval guard so it resumes smoothly the instant the roll finishes!
+      if (lever.state.active) {
+        savedGuardForDodge = lever.state.currentGuard;
+        savedDodgeNx = lever.state.leverNx ?? 0;
+        savedDodgeNy = lever.state.leverNy ?? 0;
+      }
+      wasRolling = true;
+      fieldWrestle.active = false; fieldWrestle.target = null;
+      // Preserve active mouse/touch hold if the player tapped Shift while holding left-click!
+      if (leverPointerId === null) cancelPointer();
+      lever.cancelForDodge();
+    },
+    stepBeforeAnim,
+    restore,
+    consumeAttackDraw,
+    applyAfterAnim,
+    reset,
+    dispose,
+  };
+}

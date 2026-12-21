@@ -5,6 +5,8 @@ import {bindCaveFogMaterial} from '../cave-fog-binding.js';
 import {createStarfallGlow} from './starfall-glow.js';
 import {CRACK_LIP,CRACK_STATIONS,buildCrackField,crackReach,station} from './starfall-cracks.js';
 import {vibrate} from './accessibility.js';
+import {VFX_GLSL_HUE_RAMP} from './vfx-palette.js';
+import {acquireVfxAtlas,releaseVfxAtlas} from './vfx-atlas.js';
 
 // Twelve marks cover five seconds even at the .45 s held-input threshold.
 // All three batches are built once. Only occupied impact slots are drawn.
@@ -191,60 +193,61 @@ const impactVertexSource = cave=>`
  }`;
 
 // Physical fissures and rocks write depth; their geometry closes or shrinks.
-const impactFragmentSource = cave=>`precision mediump float; varying vec4 tint;
+const impactFragmentSource = cave=>`precision highp float; varying vec4 tint;
  varying highp vec4 rubbleSurface;
  varying mediump vec4 crackLook;
  uniform mediump vec3 groundTone;
+ uniform sampler2D uAtlas;
  ${fogFragment(cave)}
+ ${VFX_GLSL_HUE_RAMP}
  void main(){
    ${hideInFog(cave)}
    vec3 lit=tint.rgb;
    if(rubbleSurface.w<0.){
-     // V-shaped trench: dark floor toward the centre line, the wall that faces the
-     // camera lit, a raised lip on the rims. Tones derive from the ground colour.
+     // Style A Calligraphic tectonic fracture: sumi-charcoal trench rim + molten gold-vermilion veins via uAtlas!
      float across=rubbleSurface.x,arc=rubbleSurface.y,facing=rubbleSurface.z,hot=-1.-rubbleSurface.w;
      float fade=crackLook.x,mode=crackLook.y,dist=crackLook.z;
      float side=abs(across);
+     vec4 tex=texture2D(uAtlas,vec2(arc*0.42,across*0.35+0.5));
      float chip=abs(fract(arc*5.3)-.5)+.6*abs(fract(arc*13.1+.37)-.5);
      float rim=0.93-0.16*chip;
      vec3 g=groundTone;
      if(side<rim){
        float t=side/rim,far=step(0.,across*facing);
-       lit=g*mix(0.22,0.40,t*t);
-       float wall=smoothstep(0.66,0.80,t);
-       lit=mix(lit,g*mix(0.30,0.62,far),wall*(0.55+0.45*far));
-       // Starlight in the fissure, in the flash and ring palette: cream-white to
-       // 0.22 s after the fault opens, pale gold to 0.45 s, a dim amber line to 1.1 s.
-       // Only a narrow core of the floor glows; both walls stay dark.
+       vec3 sumiPit=mix(vec3(0.06,0.045,0.055),g*0.26,0.35);
+       lit=mix(sumiPit,g*0.38,t*t);
+       float wall=smoothstep(0.64,0.80,t);
+       lit=mix(lit,g*mix(0.28,0.62,far),wall*(0.55+0.45*far));
        float a=crackLook.w;
-       vec3 star=mix(vec3(1.,0.94,0.74),vec3(1.,0.84,0.56),smoothstep(0.16,0.30,a));
-       star=mix(star,vec3(1.,0.68,0.32),smoothstep(0.38,0.58,a));
-       float life=step(0.,a)*(1.-0.40*smoothstep(0.18,0.32,a))*(1.-0.45*smoothstep(0.40,0.62,a))*(1.-smoothstep(0.70,1.10,a));
-       float core=mix(0.35,0.16,smoothstep(0.20,0.60,a));
-       lit=mix(lit,star,clamp(hot*life*1.3,0.,1.)*(1.-smoothstep(core*0.6,core,t)));
+       float cool=smoothstep(0.12,1.20,a);
+       vec3 star=vfxHueRamp(clamp((1.-cool)*0.96,0.,1.),vec3(0.62,0.12,0.04),vec3(1.0,0.64,0.18),vec3(1.0,0.98,0.86));
+       float life=step(0.,a)*(1.-0.38*smoothstep(0.18,0.34,a))*(1.-0.42*smoothstep(0.42,0.68,a))*(1.-smoothstep(0.75,1.20,a));
+       float core=mix(0.38,0.16,smoothstep(0.20,0.62,a));
+       float veinMask=1.-smoothstep(core*0.52,core,t+(tex.g-0.5)*0.14);
+       lit=mix(lit,star,clamp(hot*life*1.38*(0.78+0.22*tex.b),0.,1.)*veinMask);
      }else{
        float u=(side-rim)/(${CRACK_LIP.toFixed(2)}-rim);
        float strength=(1.-0.55*dist)*(1.-fade);
-       // Alternate plates: the lifted rim catches light, the dropped rim has no lip.
        float up=mode<0.5?0.6:(((mode<1.5)==(across>0.))?1.:0.);
        float broken=step(0.22,fract(arc*1.7+0.31*chip));
        if(u>up*strength*broken*(0.55+0.6*chip))discard;
-       lit=g*(1.+0.18*strength*up);
+       // Crisp sumi-tinted lip edge separating fractured plates against sunlit grass
+       lit=mix(g*(1.+0.20*strength*up),vec3(0.14,0.11,0.10),0.26*(1.-u));
      }
    }else if(rubbleSurface.w>0.){
-     // A crooked mineral seam follows the stone as it turns; no texture samples.
+     // Style A cel-shaded fractured rock chunk with warm ember vein
      vec2 q=rubbleSurface.xy;float seed=rubbleSurface.z;
+     vec4 rtex=texture2D(uAtlas,q*0.85+vec2(seed,seed*1.7));
      float chip=abs(fract(q.x*6.3+seed*4.1)-0.5);
      float seam=abs(q.y+0.24*q.x+0.078*chip-0.23*seed);
-     float grain=fract(q.x*17.7+q.y*23.1+chip*1.6);
-     lit*=0.93+0.10*grain;
-     lit=mix(lit,vec3(0.96,0.81,0.56),rubbleSurface.w*0.58*(1.-smoothstep(0.002,0.014,seam)));
+     lit*=0.88+0.18*rtex.g;
+     lit=mix(lit,vec3(1.0,0.78,0.36),rubbleSurface.w*0.64*(1.-smoothstep(0.002,0.016,seam)));
    }
    gl_FragColor=vec4(lit,1.0);
  }`;
-const fragmentSource = cave=>`precision mediump float; varying vec4 tint;
+const fragmentSource = cave=>`precision highp float; varying vec4 tint;
  ${fogFragment(cave)}
- void main(){if(tint.a<0.01)discard;${hideInFog(cave)}gl_FragColor=tint;}`;
+ void main(){if(tint.a<0.01)discard;${hideInFog(cave)}gl_FragColor=vec4(tint.rgb*(0.92+0.28*tint.a),tint.a);}`;
 
 const gold=[1,.66,.22], ivory=[1,.98,.84], frost=[.53,.84,1];
 const stone=[.42,.33,.28];
@@ -373,15 +376,17 @@ function impactGeometry(){
   return {repeated,template,vertices,indicesPerImpact:indices.length};
 }
 
-function batch(scene,name,data,shader,uniforms,cave,impact=false){
+function batch(scene,name,data,shader,uniforms,cave,impact=false,atlas=null){
   const mesh=new Mesh(name,scene);
   data.applyToMesh(mesh);mesh.isPickable=false;mesh.alwaysSelectAsActiveMesh=true;mesh.setEnabled(false);
+  const samplers=[...(impact&&atlas?['uAtlas']:[]),...(cave?['caveFogMap']:[])];
   const material=new ShaderMaterial(name+'-light',scene,{vertexSource:shader(cave),fragmentSource:(impact?impactFragmentSource:fragmentSource)(cave)},{
     attributes:impact?['position','uv','uv2','sampleY','color']:['position','uv','color'],
     uniforms:['worldViewProjection','view',...uniforms,...(cave?['caveFogRect','caveFogActive','caveFogOrigin']:[])],
-    samplers:cave?['caveFogMap']:[],
+    samplers,
     needAlphaBlending:!impact,needAlphaTesting:impact,
   });
+  if(impact&&atlas)material.setTexture('uAtlas',atlas);
   mesh.material=material;material.disableDepthWrite=!impact;material.backFaceCulling=false;
   if(cave){
     bindCaveFogMaterial(scene,material);
@@ -391,9 +396,10 @@ function batch(scene,name,data,shader,uniforms,cave,impact=false){
 }
 
 export function createGreatAttackFx({scene,root,project,ground,now=()=>performance.now(),cave=!!scene.metadata?.caveFogRuntime,groundTone=cave?CAVE_GROUND:PLAINS_GROUND}){
+  const atlas=acquireVfxAtlas(scene);
   const light=batch(scene,'v03-starfall',chargeGeometry(),vertexSource,['grip','tip','charge','clock','swing'],cave);
   const {repeated:shape,template,vertices,indicesPerImpact}=impactGeometry();
-  const scars=batch(scene,'v03-starfall-ground',shape,impactVertexSource,['anchors','groundFrame','born','impactCharge','clearRadius','elapsed','groundTone'],cave,true);
+  const scars=batch(scene,'v03-starfall-ground',shape,impactVertexSource,['anchors','groundFrame','born','impactCharge','clearRadius','elapsed','groundTone'],cave,true,atlas);
   const draw=scars.subMeshes[0];
   const engine=scene.getEngine();
   // A landing owns its physical slot until expiry.
@@ -420,7 +426,7 @@ export function createGreatAttackFx({scene,root,project,ground,now=()=>performan
   }
   scars.material.setArray4('anchors',anchors).setArray4('groundFrame',groundFrame).setFloats('born',born).setFloats('impactCharge',impactCharge).setFloats('clearRadius',clearRadius);
   scars.material.setColor3('groundTone',Color3.FromArray(groundTone));
-  const glow=createStarfallGlow(scene,{cave,anchors,groundFrame,born,impactCharge,clearRadius,faults:[],branchCharge:()=>0});
+  const glow=createStarfallGlow(scene,{cave,atlas,anchors,groundFrame,born,impactCharge,clearRadius,faults:[],branchCharge:()=>0});
   let disposed=false;
   void prepareModelShaders({meshes:[light,scars,glow.mesh]},{includeInstanceVariants:false,keepPrograms:false})
     .catch(error=>{if(!disposed&&!scene.isDisposed)console.warn('[MoonForest] starfall preparation',error);});
@@ -582,6 +588,7 @@ export function createGreatAttackFx({scene,root,project,ground,now=()=>performan
     scene.onDisposeObservable.remove(observer);gauge.remove();
     // The cave mask belongs to the map and is shared by other materials.
     for(const mesh of [light,scars,glow.mesh]){const material=mesh.material;mesh.dispose();material.dispose();}
+    releaseVfxAtlas(scene);
   }
   const observer=scene.onDisposeObservable.addOnce(dispose);
   return {scene,cave,get active(){return count>0||action!==null;},update,tick,reset,dispose};

@@ -6,6 +6,8 @@ import {applyHitFlash} from '../hit-feedback.js';
 import {boostSwordStrike} from '../equipment-stats.js';
 import {PLAYER_STRIKES} from '../player-strikes.js';
 import {SWORD_WAVE_CAPACITY,WAVE_FLIGHT,WAVE_SWINGS,swordWaveStats,waveDamage} from './sword-wave-data.js';
+import {VFX_GLSL_HUE_RAMP} from './vfx-palette.js';
+import {acquireVfxAtlas,releaseVfxAtlas} from './vfx-atlas.js';
 
 // The slash, thrust, follow-cut and each ordinary Judgment hit send a crescent along
 // the nearest live foe at release, or straight ahead. Its roll follows the blade's sweep.
@@ -34,7 +36,7 @@ export const ARC_SEGMENTS=24;
 export const WAVE_VERTICES=(ARC_SEGMENTS+1)*4,WAVE_INDICES=ARC_SEGMENTS*12;
 // Local shape for a half span of 1: the arc's opening, the horns trail this far behind the front.
 const ARC_HALF=60*Math.PI/180,ARC_RADIUS=1/Math.sin(ARC_HALF),ARC_DEPTH=ARC_RADIUS*(1-Math.cos(ARC_HALF));
-const SHEET_WIDTH=.32,SHEET_FRONT=.35,THICK=.09;
+const SHEET_WIDTH=.52,SHEET_FRONT=.35,THICK=.085;
 // Ground stations under a path (m) and the step between two of them that ends a wave (a ledge).
 const STATION=.5,STATIONS=Math.ceil((WAVE_FLIGHT.startMax+12)/STATION)+2,LEDGE=1;
 // A cut wave reaches this little across when it lies upright; the hit band above and below it.
@@ -74,49 +76,40 @@ const waveVertex=`
    gl_Position=waveInfo.x<=0.001?vec4(2.,2.,2.,1.):viewProjection*p;
  }`;
 const waveFragment=`
- precision mediump float;
+ precision highp float;
+ uniform sampler2D uAtlas;
  varying vec3 wavePoint;
  varying vec4 waveLook;
  varying vec3 waveSeed;
  ${CAVE_FOG_GLSL}
+ ${VFX_GLSL_HUE_RAMP}
  void main(){
    if(caveFogHidesInk(wavePoint))discard;
-   float u=abs(waveLook.x),v=waveLook.y,alpha=waveLook.w;
-   // Thins out toward the horns.
-   float horns=1.-smoothstep(0.5,1.,u);
-   float glow;
-   vec3 c;
-   if(waveLook.z<0.5){
-     // The blade sheet: v=+1 its leading edge, v=-1 the end of the trail behind it.
-     float edge=1.-smoothstep(0.74,1.,v);
-     float core=exp(-(v-0.52)*(v-0.52)*20.);
-     float trail=smoothstep(-1.,0.55,v);
-     glow=(core*1.3+trail*trail*0.5)*edge*horns;
-     c=mix(vec3(0.55,0.74,1.),vec3(1.,0.93,0.74),smoothstep(-0.2,0.6,v));
-     c=mix(c,vec3(1.),core*0.55);
-   }else{
-     // The upright sheet: thickness, brightest on the arc.
-     glow=exp(-v*v*5.)*0.7*horns;
-     c=vec3(1.,0.95,0.84);
+   float u=abs(waveLook.x),vRaw=waveLook.y,alpha=waveLook.w;
+   float v=vRaw*0.5+0.5; // 0 wake tail .. 1 leading razor edge
+   float horns=1.-smoothstep(0.54,1.,u);
+   float rankMix=smoothstep(2.0,5.0,waveSeed.z)*0.72;
+   vec3 coreC=vec3(1.00,0.98,0.90);
+   vec3 midC=mix(vec3(0.38,0.76,1.00),vec3(1.00,0.72,0.24),rankMix);
+   vec3 deepC=mix(vec3(0.12,0.24,0.56),vec3(0.62,0.18,0.06),rankMix);
+   if(waveLook.z>=0.5){
+     // Thin upright leading-edge highlight rib (keeps edge-on angles crisp!)
+     float rib=exp(-vRaw*vRaw*5.5)*0.85*horns;
+     vec3 ribC=mix(midC,coreC,0.72);
+     gl_FragColor=vec4(ribC*rib*1.45*alpha,clamp(rib*0.52*alpha,0.,0.85));
+     return;
    }
-   glow*=0.88+0.12*sin(waveLook.x*9.+waveSeed.y*40.+waveSeed.x*6.2831853);
-   vec3 light=c*glow;
-   if(waveLook.z<.5 && waveSeed.z>=2.){
-     float x=waveLook.x,phase=waveSeed.x+waveSeed.y*1.7;
-     float zig=abs(fract(x*6.+phase)*2.-1.)*.37+abs(fract(x*13.-phase)*2.-1.)*.13;
-     float spine=-.47+zig;
-     float filament=1.-smoothstep(.022,.15,abs(v-spine));
-     vec3 current=filament*vec3(.34,.81,1.);
-     if(waveSeed.z>=3.)current+=(1.-smoothstep(.015,.12,abs(v-(.22-zig*.76))))*vec3(.51,.61,1.);
-     if(waveSeed.z>=4.){
-       float fork=fract(x*4.+phase*.5);
-       current+=(1.-smoothstep(.02,.12,abs(v-spine+fork*.82)))*(1.-smoothstep(.55,.96,fork))*vec3(.73,.41,1.);
-     }
-     if(waveSeed.z>=5.)current+=(1.-smoothstep(.02,.12,abs(v+.82-zig*.34)))*vec3(.61,.92,1.)
-       +filament*filament*vec3(.5,.37,.22);
-     light+=current*horns;
-   }
-   gl_FragColor=vec4(light*alpha,0.);
+   // Style A Calligraphic Dry-Brush Crescent Wave (zero neon violet electrical zig-zags!)
+   vec4 tex=texture2D(uAtlas,vec2(waveLook.x*0.75+0.5+waveSeed.x,v*1.15-waveSeed.y*2.2));
+   float leadSpine=exp(-pow((v-0.90)/0.088,2.0))*horns;
+   float cut=mix(0.12,0.92,(1.-alpha)*0.62+(1.-v)*0.62);
+   float body=smoothstep(cut,cut+0.11,(tex.r*0.78+tex.g*0.34)*horns)*smoothstep(0.,0.28,v);
+   // Higher ranks add a clean gilded calligraphic secondary crescent arc instead of neon zig-zags
+   float rankArc=waveSeed.z>=3.0?exp(-pow((v-0.54)/0.075,2.0))*horns*(0.65+0.35*tex.r)*(waveSeed.z>=4.5?0.92:0.58):0.0;
+   vec3 col=vfxHueRamp(clamp(leadSpine*0.95+body*0.45+rankArc*0.52,0.,1.),deepC,midC,coreC);
+   float pigA=clamp(body*0.56,0.,0.84);
+   vec3 rgb=(col*pigA+col*(body*0.55+leadSpine*1.72+rankArc*1.12))*alpha;
+   gl_FragColor=vec4(rgb,clamp((pigA+leadSpine*0.46+rankArc*0.26)*alpha,0.,0.92));
  }`;
 
 const CAVE_UNIFORMS=['caveFogRect','caveFogActive','caveFogOrigin'];
@@ -200,10 +193,13 @@ export function createSwordWave({scene,navigation=null,ground=()=>NaN,clear=()=>
  mesh.thinInstanceSetBuffer('waveInfo',info,4,false);
  // Keep one instance so the instanced program is the one prepared and drawn.
  mesh.thinInstanceCount=1;
+ const atlas=acquireVfxAtlas(scene);
  const material=new ShaderMaterial('v03-sword-wave',scene,{vertexSource:waveVertex,fragmentSource:waveFragment},{
-  attributes:['position','waveShape','waveInfo'],uniforms:['viewProjection','world',...CAVE_UNIFORMS],samplers:['caveFogMap'],needAlphaBlending:true,
+  attributes:['position','waveShape','waveInfo'],uniforms:['viewProjection','world',...CAVE_UNIFORMS],samplers:['uAtlas','caveFogMap'],needAlphaBlending:true,
  });
  material.backFaceCulling=false;material.disableDepthWrite=true;material.alphaMode=Constants.ALPHA_PREMULTIPLIED;
+ material.depthFunction=Constants.LEQUAL;
+ if(atlas)material.setTexture('uAtlas',atlas);
  bindCaveFogMaterial(scene,material);
  material.onBindObservable.add(()=>bindCaveFogMaterial(scene,material,material._activeEffect));
  mesh.material=material;
@@ -222,7 +218,7 @@ export function createSwordWave({scene,navigation=null,ground=()=>NaN,clear=()=>
  const melee=new Array(8).fill(null);let meleeCount=0,meleeWindow=null;
  const from={x:0,y:0,z:0},to={x:0,y:0,z:0},burstAt={x:0,y:0,z:0};
  const surfaceProbe={id:null,distance:0};
- let feetX=0,feetY=0,feetZ=0,watch=null,facing=0,lastClip=Infinity,serial=0,live=0,drawn=0,disposed=false,striking=false,firstStrike=false;
+ let feetX=0,feetY=0,feetZ=0,watch=null,customWatch=false,facing=0,lastClip=Infinity,serial=0,live=0,drawn=0,disposed=false,striking=false,firstStrike=false;
  const stats={fired:0,hits:0,blocked:0,bursts:0,kills:0};
 
  let ready=false;
@@ -297,15 +293,13 @@ export function createSwordWave({scene,navigation=null,ground=()=>NaN,clear=()=>
   }
   return offset+low;
  }
- function fire(swing,state,actionId,blade,feet,level,attackBonus,strikeLift){
+ function fireSpec({actionId,windowId,blow,heavy,roll,thrust,delay=0},blade,feet,level,strikeLift){
   const stats_=swordWaveStats(level);if(!stats_)return false;
-  const window=strikeWindow(state,swing.window);
-  const blow=swing.burstIndex!=null?window.burst[swing.burstIndex]+attackBonus:boostSwordStrike(window,attackBonus).damage;
-  const damage=waveDamage(blow,level);
+  const damage=waveDamage(blow,level);if(!(damage>0))return false;
   const w=take(),tip=blade?.[1];serial++;
-  w.heavy=state==='judgment';w.range=stats_.range;w.tipX=tip?tip[0]-feet.x:0;w.tipZ=tip?tip[2]-feet.z:0;
+  w.heavy=!!heavy;w.range=stats_.range;w.tipX=tip?tip[0]-feet.x:0;w.tipZ=tip?tip[2]-feet.z:0;
   w.live=true;w.fading=false;w.curved=false;w.blocked=false;w.actionId=actionId;w.serial=serial;
-  w.window=swing.window;
+  w.window=windowId;
   if(meleeWindow===w.window){
    for(let i=0;i<meleeCount;i++)w.melee[i]=melee[i];
    w.meleeCount=meleeCount;
@@ -314,13 +308,18 @@ export function createSwordWave({scene,navigation=null,ground=()=>NaN,clear=()=>
   let base=ground(feet.x,feet.z);if(!Number.isFinite(base))base=feet.y;
   w.base=base;w.air=Math.max(0,feet.y-base)+Math.max(0,strikeLift);
   w.goal=w.air+WAVE_FLIGHT.cruise;w.lift=w.air+(tip?Math.max(.4,Math.min(2.6,tip[1]-feet.y)):WAVE_FLIGHT.cruise);
-  w.cos=Math.cos(swing.roll);w.sin=Math.sin(swing.roll);w.thrust=!!swing.thrust;
+  w.cos=Math.cos(roll);w.sin=Math.sin(roll);w.thrust=!!thrust;
   w.span=w.thrust?WAVE_FLIGHT.thrustSpan:WAVE_FLIGHT.span;w.depth=ARC_DEPTH*(w.thrust?1.6:1);
   w.rank=Math.min(5,Math.trunc(level));w.width=stats_.width;w.reach=w.width*Math.max(NARROW,w.span*Math.abs(w.cos));w.band=BAND+w.span*Math.abs(w.sin);
   w.damage=damage;w.hit.damage=damage;w.hit.stun=w.heavy ? .16 : .11;w.hitsLeft=stats_.hits;w.hits=0;w.age=0;w.fadeAge=0;w.seed=(serial*.618034)%1;
-  w.scar=0;w.scarLength=0;w.delay=swing.delay??0;
+  w.scar=0;w.scarLength=0;w.delay=delay;
   if(!w.delay)launch(w,true);
   return w;
+ }
+ function fire(swing,state,actionId,blade,feet,level,attackBonus,strikeLift){
+  const window=strikeWindow(state,swing.window);
+  const blow=swing.burstIndex!=null?window.burst[swing.burstIndex]+attackBonus:boostSwordStrike(window,attackBonus).damage;
+  return fireSpec({actionId,windowId:swing.window,blow,heavy:state==='judgment',roll:swing.roll,thrust:!!swing.thrust,delay:swing.delay??0},blade,feet,level,strikeLift);
  }
  function launch(w,scar){
   stats.fired++;
@@ -515,6 +514,7 @@ export function createSwordWave({scene,navigation=null,ground=()=>NaN,clear=()=>
   for(const w of waves)release(w);
   for(let i=0;i<melee.length;i++)melee[i]=null;
   mesh.dispose();material.dispose();
+  releaseVfxAtlas(scene);
  }
  const observer=scene.onDisposeObservable.addOnce(dispose);
  return {
@@ -534,9 +534,13 @@ export function createSwordWave({scene,navigation=null,ground=()=>NaN,clear=()=>
    if(Number.isFinite(heading))facing=heading;
    const swings=result&&WAVE_SWINGS[result.state];
    if(disposed||!swings||result.greatAttack||result.actionId==null||result.staggered||result.captured||!(level>0)||!feet){
-    if(meleeCount){melee.fill(null,0,meleeCount);meleeCount=0;}
-    watch=null;meleeWindow=null;return 0;
+    if(!customWatch){
+     if(meleeCount){melee.fill(null,0,meleeCount);meleeCount=0;}
+     watch=null;meleeWindow=null;
+    }
+    return 0;
    }
+   customWatch=false;
    if(watch!==result.actionId){
     watch=result.actionId;lastClip=-Infinity;meleeWindow=null;
    }
@@ -556,6 +560,29 @@ export function createSwordWave({scene,navigation=null,ground=()=>NaN,clear=()=>
    // Shown in this very frame (strikeFrame runs after the animations, before the meshes are drawn).
    if(fired){live=0;for(const w of waves)if(w.live)live++;write();}
    return fired;
+  },
+  // Custom directional wave (0.3 Medieval Swordsmanship Mode): preserves the exact melee exclusion
+  // list across the swing and fires one crescent tilted along the actual blade sweep angle `spec.roll`.
+  strikeCustom(spec,blade,feet,heading,level,strikeLift=0){
+   if(feet){feetX=feet.x;feetY=feet.y;feetZ=feet.z;}
+   if(Number.isFinite(heading))facing=heading;
+   if(disposed||!spec||spec.actionId==null||!(level>0)||!feet){
+    if(customWatch){
+     if(meleeCount){melee.fill(null,0,meleeCount);meleeCount=0;}
+     watch=null;meleeWindow=null;customWatch=false;
+    }
+    return 0;
+   }
+   customWatch=true;
+   if(watch!==spec.actionId||meleeWindow!==spec.windowId){
+    watch=spec.actionId;meleeWindow=spec.windowId??'longsword';
+    if(meleeCount){melee.fill(null,0,meleeCount);meleeCount=0;}
+   }
+   if(!spec.fire)return 0;
+   const w=fireSpec({actionId:spec.actionId,windowId:meleeWindow,blow:spec.damage,heavy:!!spec.heavy,roll:spec.roll,thrust:!!spec.thrust,delay:0},blade,feet,level,strikeLift);
+   if(!w)return 0;
+   live=0;for(const slot of waves)if(slot.live)live++;write();
+   return 1;
   },
   // A melee blow of the current swing landed on this foe.
   noteMelee(foe){
@@ -596,7 +623,7 @@ export function createSwordWave({scene,navigation=null,ground=()=>NaN,clear=()=>
    write();
   },
   reset(){
-   watch=null;lastClip=Infinity;
+   watch=null;customWatch=false;lastClip=Infinity;
    for(let i=0;i<meleeCount;i++)melee[i]=null;
    meleeCount=0;meleeWindow=null;
    for(const w of waves)release(w);

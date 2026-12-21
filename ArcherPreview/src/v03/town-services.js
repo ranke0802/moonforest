@@ -38,14 +38,28 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
    }
   }
  }
- function apply(){
-  const e=appearance(),s=items(),sword=TOWN_ITEMS[s.equipped.sword],shield=TOWN_ITEMS[s.equipped.shield];
-  if(e&&(lastGear!==s.equipped.sword+'/'+s.equipped.shield||appliedTo!==e)){
-   e.selectTrophy(sword.finish,sword.profile);e.select('shield',shield.finish);
-   lastGear=s.equipped.sword+'/'+s.equipped.shield;appliedTo=e;
+ function syncShieldMeshVisibility(e,equipped){
+  const shieldMesh=e?.slots?.shield?.mesh;
+  if(!shieldMesh||shieldMesh.isDisposed?.())return;
+  const visible=Boolean(equipped);
+  shieldMesh.setEnabled(visible);
+  for(const child of shieldMesh.getChildMeshes?.(true)??[])child.setEnabled(visible);
+  const root=shieldMesh.parent?.parent??shieldMesh.parent;
+  for(const node of root?.getDescendants?.(false)??[]){
+   if(node!==shieldMesh&&!node.isDisposed?.()&&/^Shield_/.test(node.name??''))node.setEnabled(visible);
   }
-  // The shield slot may hold the Chain of Light (boot.js, light-chain.js); the armour sets the warrior's weight.
-  world.v03?.setOffhand?.(s.equipped.shield);
+ }
+ function apply(){
+  const e=appearance(),s=items(),sword=TOWN_ITEMS[s.equipped.sword],shield=s.equipped.shield?TOWN_ITEMS[s.equipped.shield]:null;
+  const gearKey=`${s.equipped.sword}/${s.equipped.shield??'none'}`;
+  if(e&&(lastGear!==gearKey||appliedTo!==e)){
+   e.selectTrophy(sword.finish,sword.profile);
+   if(shield)e.select('shield',shield.finish);
+   syncShieldMeshVisibility(e,!!shield&&!shield.chain);
+   lastGear=gearKey;appliedTo=e;
+  }
+  // The shield slot may hold the Chain of Light (boot.js, light-chain.js) or be unequipped (null -> enables Swordsmanship mode).
+  world.v03?.setOffhand?.(s.equipped.shield??null);
   const progress=economy.progression;syncExperience(progress);levelBonus=levelAttack(progress.level);
   const b=battle();if(b){b.combat.defense=economy.defense;fitHealth(b.combat,progress.level);}
   const c=controls();
@@ -117,6 +131,7 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
  const gearPiece=id=>{const item=TOWN_ITEMS[id],gear=appearance();return item&&gear?.piece?gear.piece(item.slot,item.finish,item.profile):null;};
  function getTreasure(){return treasure??=createTownTreasure({root,world,economy,player,canInteract,sound,gear:gearPiece,equip:id=>equipGear(id)});}
  function equipGear(id){if(!economy.equip(id))return false;apply();sound('equip');return true;}
+ function unequipGear(slot){if(!economy.unequip(slot))return false;apply();sound('equip');return true;}
  // The 3D smith's bench: the game's scene and camera, and the piece: the worn mesh when it is
  // the one worn; other swords and shields borrow the same source used for equipment drops.
  function forgeStage(){
@@ -145,7 +160,9 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
   // The whole shop keeps the game's sound (Astra 0018, 2026-11-29: a purchase's chime and the forge's fire
   // were lost while the open shop paused the audio).
   get shopAudible(){return !!shop?.open;},get armorDefense(){return economy.gear(items().equipped.armor)?.defense??0;},
-  get equippedFinishes(){const e=items().equipped;return {sword:TOWN_ITEMS[e.sword].finish,shield:TOWN_ITEMS[e.shield].finish};},
+  get equippedFinishes(){const e=items().equipped;return {sword:TOWN_ITEMS[e.sword].finish,shield:e.shield&&TOWN_ITEMS[e.shield]?TOWN_ITEMS[e.shield].finish:null};},
+  get shieldSlotEmpty(){return !items().equipped.shield;},
+  get equippedSwordId(){return items().equipped.sword;},
   drink(slot=items().selectedQuickSlot){
    if(!canDrink(slot))return false;
    const b=battle(),id=items().quickSlots[slot],boost=BOOSTS[id];if(!economy.drink(slot))return false;
@@ -156,6 +173,7 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
    return true;
   },
   equip(id){return equipGear(id);},
+  unequip(slot){return unequipGear(slot);},
   // Only completed durability points need feedback. Repeated contacts of the
   // same swing and the fractional wear between points stay in the economy.
   weaponHit(actionId){

@@ -7,8 +7,8 @@
 // with it. Nothing is kept per frame (followTurn writes camera.alpha only).
 export const CAMERA_TURN_KEY='moonforest:camera-turn:v1';
 export const CAMERA_TURNS=Object.freeze(['fixed','follow']);
-// Radians per second at a full sideways stick; backing up turns it a third as fast.
-export const FOLLOW_TURN=Object.freeze({rate:1.35,back:.35,dead:.12});
+// Radians per second at a full sideways stick; backing up turns slower for controlled stepping.
+export const FOLLOW_TURN=Object.freeze({rate:2.65,back:.45,dead:.12});
 let value=null,storage=null;
 function read(){
  if(value)return value;

@@ -1,6 +1,7 @@
 import {Constants, Mesh, ShaderMaterial, VertexData} from '@babylonjs/core';
 import {CAVE_FOG_GLSL} from '../cave-fog-cover.js';
 import {bindCaveFogMaterial} from '../cave-fog-binding.js';
+import {VFX_GLSL_HUE_RAMP} from './vfx-palette.js';
 
 // The flash, hot edges, stars and low dust share a single additive draw.
 const LIFETIME=1.5;
@@ -50,20 +51,26 @@ const vertexSource=cave=>`
  }`;
 const fragmentSource=cave=>`
  precision highp float;
+ uniform sampler2D uAtlas;
  varying highp vec4 layer;
  varying highp vec2 shape;
  ${cave?'varying highp vec3 fogPoint;\n'+CAVE_FOG_GLSL:''}
+ ${VFX_GLSL_HUE_RAMP}
  void main(){
    ${cave?'if(caveFogHidesInk(fogPoint))discard;':''}
    float age=layer.y,power=layer.z,seed=layer.w,alpha;
    vec3 tone;
    if(layer.x<.5){
+     // Style A calligraphic dry-brush ground shockwave ring (erosion tear, NO stiff solid disc!)
      float r=length(shape);
-     float core=(1.-smoothstep(.04,.58,r))*(1.-smoothstep(0.,.12,age));
-     float wave=smoothstep(0.,1.,age/.22);
-     float ring=(1.-smoothstep(.012,.10,abs(r-(.11+.96*wave))))*(1.-wave);
-     alpha=(.50*core+.92*ring)*(.37+.63*power);
-     tone=mix(vec3(1.,.68,.32),vec3(1.,.94,.74),core);
+     float ang=atan(shape.y,shape.x)/6.2831853+0.5;
+     vec4 tex=texture2D(uAtlas,vec2(ang*2.5,r-age*2.2));
+     float core=(1.-smoothstep(.04,.46,r))*(1.-smoothstep(0.,.11,age));
+     float wave=smoothstep(0.,1.,age/.24);
+     float band=(1.-smoothstep(.010,.11,abs(r-(.11+.96*wave)+(tex.g-0.5)*.045)))*(1.-wave);
+     float ring=smoothstep(wave*.7,wave*.7+.16,band*(.72*tex.r+.38*tex.g+.18));
+     alpha=(.48*core+.94*ring)*(.37+.63*power);
+     tone=vfxHueRamp(clamp(core+ring*.75,0.,1.),vec3(.62,.14,.05),vec3(1.,.66,.22),vec3(1.,.98,.86));
    }else if(layer.x<1.5){
      float front=age-shape.y*.105;
      float opened=smoothstep(0.,.048,front)*(seed<.01?1.:smoothstep(seed-.08,seed+.08,power));
@@ -71,18 +78,21 @@ const fragmentSource=cave=>`
      float seam=(1.-smoothstep(.05,.40,abs(across-.37)))*(.42+.58*smoothstep(.0,.14,across));
      float heat=1.-smoothstep(.06,1.24,front);
      alpha=seam*opened*heat*(.30+.70*power);
-     tone=mix(vec3(.92,.37,.16),vec3(1.,.90,.62),heat*heat);
+     tone=vfxHueRamp(heat*heat,vec3(.62,.14,.05),vec3(.98,.56,.16),vec3(1.,.96,.80));
    }else{
      float t=age-.055-.13*seed;
-     vec2 axes=abs(shape);
      if(layer.x<2.5){
-       float star=exp(-13.*axes.x)*pow(max(0.,1.-axes.y),2.)+exp(-13.*axes.y)*pow(max(0.,1.-axes.x),2.);
-       alpha=min(1.,star)*smoothstep(0.,.075,t)*(1.-smoothstep(.30,.91+.18*seed,t))*smoothstep(seed*.85-.14,seed*.85+.13,power);
-       tone=mix(vec3(1.,.66,.37),vec3(.94,.94,1.),seed);
+       // Asymmetric tilted calligraphic ember-spark gleam (replaces rigid + cross!)
+       vec2 diag=vec2(shape.x*.84-shape.y*.54,shape.x*.54+shape.y*.84);
+       float slash=exp(-15.*abs(diag.y))*pow(max(0.,1.-abs(diag.x)),1.8)+exp(-18.*abs(diag.x))*pow(max(0.,1.-abs(diag.y)),2.4)*.45;
+       alpha=min(1.,slash)*smoothstep(0.,.065,t)*(1.-smoothstep(.28,.88+.18*seed,t))*smoothstep(seed*.85-.14,seed*.85+.13,power);
+       tone=vfxHueRamp(clamp(slash,0.,1.),vec3(.68,.16,.05),vec3(1.,.66,.22),vec3(1.,.98,.90));
      }else{
-       float soft=1.-smoothstep(.05,1.,dot(shape,shape));
-       alpha=.22*soft*smoothstep(.05,.25,t)*(1.-smoothstep(.27,1.05,t))*(.4+.6*power);
-       tone=vec3(.62,.54,.39);
+       // Organic multi-lobe ink-ember dust plume via uAtlas.a (replaces round Gaussian dot!)
+       vec4 dtex=texture2D(uAtlas,shape*.42+vec2(seed*3.1,seed*5.7-t*.4));
+       float soft=(1.-smoothstep(.08,.96,dot(shape,shape)))*smoothstep(.16,.68,dtex.a+.22);
+       alpha=.24*soft*smoothstep(.05,.24,t)*(1.-smoothstep(.27,1.05,t))*(.4+.6*power);
+       tone=mix(vec3(.56,.46,.34),vec3(.88,.62,.36),1.-smoothstep(0.,.45,t));
      }
    }
    if(alpha<.003)discard;
@@ -130,7 +140,7 @@ function buildTemplate(faults,branchCharge){
   return {positions,kinds,coords,indices};
 }
 
-export function createStarfallGlow(scene,{cave,anchors,groundFrame,born,impactCharge,clearRadius,faults,branchCharge}){
+export function createStarfallGlow(scene,{cave,atlas=null,anchors,groundFrame,born,impactCharge,clearRadius,faults,branchCharge}){
   const capacity=born.length,template=buildTemplate(faults,branchCharge),vertices=template.kinds.length;
   const stride=template.indices.length,data=new VertexData();
   data.positions=new Float32Array(capacity*vertices*3);data.uvs=new Float32Array(capacity*vertices*2);
@@ -148,8 +158,9 @@ export function createStarfallGlow(scene,{cave,anchors,groundFrame,born,impactCh
   const material=new ShaderMaterial(mesh.name,scene,{vertexSource:vertexSource(cave),fragmentSource:fragmentSource(cave)},{
     attributes:['position','uv','uv2','sampleY'],
     uniforms:['worldViewProjection','view','anchors','groundFrame','born','impactCharge','clearRadius','elapsed',...(cave?['caveFogRect','caveFogActive','caveFogOrigin']:[])],
-    samplers:cave?['caveFogMap']:[],needAlphaBlending:true
+    samplers:[...(atlas?['uAtlas']:[]),...(cave?['caveFogMap']:[])],needAlphaBlending:true
   });
+  if(atlas)material.setTexture('uAtlas',atlas);
   mesh.material=material;mesh.alphaIndex=-10000;
   material.alphaMode=Constants.ALPHA_ADD;material.disableDepthWrite=true;material.backFaceCulling=false;
   material.setArray4('anchors',anchors).setArray4('groundFrame',groundFrame).setFloats('born',born).setFloats('impactCharge',impactCharge).setFloats('clearRadius',clearRadius);

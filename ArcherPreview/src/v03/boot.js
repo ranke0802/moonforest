@@ -21,6 +21,7 @@ import {createCombatFeel} from './combat-feel.js';
 import {createHitMarks} from './hit-marks.js';
 import {createSwordWave,nearestWaveTargetIndex} from './sword-wave.js';
 import {swordWaveStats,WAVE_SWINGS} from './sword-wave-data.js';
+import {createPostureTracker,SWORD_PARRY_CONFIG} from './sword-parry.js';
 import {createStrikeWhip} from './strike-whip.js';
 import {SWORD_WAVE_LUNGE} from './strike-approach.js';
 import {createSlowFx,mountSlowFxSettings} from './slow-fx.js';
@@ -35,6 +36,7 @@ import {setupBgm,mountBgmSettings,screenScore} from './bgm.js';
 import {createPrologueVoice} from './prologue-voice.js';
 import {setupSpeechMode,mountSpeechSettings} from './speech-mode.js';
 import {setupCameraTurn,mountCameraTurnSettings} from './camera-turn.js';
+import {setupSwordsmanshipMode,mountSwordsmanshipSettings} from './swordsmanship-mode.js';
 import {createAttackCues,mountAttackTrailSettings} from './attack-cue-fx.js';
 import {createAttackTelegraph} from './attack-telegraph-fx.js';
 import {setupAccessibility,disposeAccessibility,mountAccessibilitySettings} from './accessibility.js';
@@ -127,7 +129,7 @@ export function setupV03(api){
  loadTrace.mark('v03:boot');
  const gallery=createGallery(save);
  // The dream's narration in the languages that have a recording (prologue-voice.js); the opening asks for each line.
- setupSpeechMode({store:prefs});setupCameraTurn({store:prefs});
+ setupSpeechMode({store:prefs});setupCameraTurn({store:prefs});setupSwordsmanshipMode({store:prefs});
  const prologueVoice=createPrologueVoice({api});
  const opening=createOpening({doc,wait,flat:appleTouch,voice:prologueVoice,onCut:cut=>{
   trail.mark('opening:'+cut);
@@ -155,7 +157,7 @@ export function setupV03(api){
   onTonePulse:spec=>api.world?.v03Remaster?.pulseTone?.(spec),sound:(cue,options)=>api.playSound?.(cue,options),text:key=>t(key),
   lessonsOpen:()=>story.started&&story.log?.quest?.()?.id!=='M00',
   isSignatureFoe:foe=>(!!duel&&foe?.kind===duel.boss)||(!!cavePreview&&foe?.kind==='elena'&&foe?.phase===2)||story.isSignatureFoe?.(foe)===true});
- const combatLocksTravel=()=>api.world?.gameplayV03 ? playerCombatLock.active(api.world.mapId,battle) : battle.combatCount>0;
+ const combatLocksTravel=()=>!!api.world?.villageDoppelganger?.active||(api.world?.gameplayV03 ? playerCombatLock.active(api.world.mapId,battle) : battle.combatCount>0);
  let returnQuestion=null;
  // The cape's spring (cape-spring.js): bound to the warrior of the current scene, rebuilt when either changes.
  // A model without the cloth grid, or a world without a scene (tests), leaves a stub so it is not tried every frame.
@@ -237,21 +239,28 @@ export function setupV03(api){
    if(hitMarks.flash(kind,p.x+dx*.32,p.y+1.08,p.z+dz*.32))hitMap=api.world?.mapId??null;
   }catch(error){console.warn('[MoonForest 0.3] body flash',error);}
  }
- // Just guard visual ring in front of the shield: reuses already-prepared pooled meshes/effects only (0 new shaders).
+ // Just guard / sword parry visual ring: places at blade midpoint when sword-parrying or shield when blocking (0 new shaders).
  const shieldPoint={x:0,y:0,z:0};
- function justGuardRing(foe){
+ function justGuardRing(foe,pointOverride=null){
   if(state.screen!=='play')return false;
   try{
-   const player=api.getPlayer?.(),p=player?.position,f=foe?.actor?.position;
-   const shield=battle?.playerNodes?.Bunnyguard_Shield??battle?.playerNodes?.['mixamorig:LeftHand']??null;
-   const abs=shield?.getAbsolutePosition?.();
-   let dx=f&&p?f.x-p.x:0,dz=f&&p?f.z-p.z:0;const d=Math.hypot(dx,dz);
-   if(d>1e-4){dx/=d;dz/=d;}else{const yaw=player?.rotation?.y??0;dx=Math.sin(yaw);dz=Math.cos(yaw);}
-   if(abs&&Number.isFinite(abs.x)&&Number.isFinite(abs.y)&&Number.isFinite(abs.z)){
-    shieldPoint.x=abs.x+dx*.18;shieldPoint.y=abs.y;shieldPoint.z=abs.z+dz*.18;
-   }else if(p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&Number.isFinite(p.z)){
-    shieldPoint.x=p.x+dx*.45;shieldPoint.y=p.y+1.12;shieldPoint.z=p.z+dz*.45;
-   }else return false;
+   if(pointOverride&&Number.isFinite(pointOverride.x)&&Number.isFinite(pointOverride.y)&&Number.isFinite(pointOverride.z)){
+    shieldPoint.x=pointOverride.x;shieldPoint.y=pointOverride.y;shieldPoint.z=pointOverride.z;
+   }else{
+    const player=api.getPlayer?.(),p=player?.position,f=foe?.actor?.position;
+    const shieldOff=offhand==null;
+    const anchor=shieldOff
+      ?(battle?.playerNodes?.Golden_Oathblade??battle?.playerNodes?.['mixamorig:RightHand']??null)
+      :(battle?.playerNodes?.Bunnyguard_Shield??battle?.playerNodes?.['mixamorig:LeftHand']??null);
+    const abs=anchor?.getAbsolutePosition?.();
+    let dx=f&&p?f.x-p.x:0,dz=f&&p?f.z-p.z:0;const d=Math.hypot(dx,dz);
+    if(d>1e-4){dx/=d;dz/=d;}else{const yaw=player?.rotation?.y??0;dx=Math.sin(yaw);dz=Math.cos(yaw);}
+    if(abs&&Number.isFinite(abs.x)&&Number.isFinite(abs.y)&&Number.isFinite(abs.z)){
+     shieldPoint.x=abs.x+dx*.18;shieldPoint.y=abs.y;shieldPoint.z=abs.z+dz*.18;
+    }else if(p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&Number.isFinite(p.z)){
+     shieldPoint.x=p.x+dx*.45;shieldPoint.y=p.y+1.12;shieldPoint.z=p.z+dz*.45;
+    }else return false;
+   }
    if(hitMarks&&hitMarks.flash('parry',shieldPoint.x,shieldPoint.y,shieldPoint.z)){
     hitMap=api.world?.mapId??null;
     return true;
@@ -259,7 +268,11 @@ export function setupV03(api){
    return false;
   }catch(error){console.warn('[MoonForest 0.3] just guard ring',error);return false;}
  }
- function swordTrailTier(result){
+ function swordTrailTier(result,isLongsword=false){
+  if(isLongsword){
+   if(state.screen!=='play')return null;
+   return combatFeel.parryCounterOpen?'ember':null;
+  }
   const st=result?.state;
   const sword=st==='slash'||st==='attack'||st==='judgment';
   if(!sword){parryTrailAction=null;return null;}
@@ -386,6 +399,46 @@ export function setupV03(api){
   cavePreview?.triggerDomainShockwave?.(pos,{strength:1.85,gold:true});
   story.triggerElenaDomainShockwave?.(pos,{strength:1.85,gold:true});
  };
+ const swordPosture=createPostureTracker();
+ const handleSwordParry=(foe,parry)=>{
+  const ctrl=api.getController?.();
+  if(ctrl&&Number.isFinite(ctrl.stamina)&&parry?.staminaDelta>0){
+   ctrl.stamina=Math.min(ctrl.maxStamina??100,ctrl.stamina+parry.staminaDelta);
+  }
+  const healed=vitality.claimPlayerRecoverable(1);
+  if(healed>0)api.showHealNumber?.(healed);
+  const posture=swordPosture.recordParry(foe,state.playSeconds);
+  const isElenaP2=foe?.kind==='elena'&&foe?.phase===2;
+  const broken=Boolean(posture.broken||isElenaP2);
+  if(foe?.brain&&Number.isFinite(foe.brain.stagger)){
+   const minStag=broken?SWORD_PARRY_CONFIG.bossBreakStaggerSec:(posture.isBoss?SWORD_PARRY_CONFIG.bossStaggerSec:SWORD_PARRY_CONFIG.normalStaggerSec);
+   foe.brain.stagger=Math.max(foe.brain.stagger,minStag);
+  }
+  if(broken){
+   justGuardRing(foe,parry?.point??null);
+   handleBossPostureBreak(foe,{fromJustGuard:true});
+  }else{
+   combatFeel.justGuard(foe);
+   justGuardRing(foe,parry?.point??null);
+  }
+  try{api.playSound?.('shield_block',{position:parry?.point??foe?.actor?.position,volume:.82,rate:parry?.outcome==='clash_parry'?1.28:1.18});}catch{/* optional sfx */}
+  duel?.noteCombat?.();
+  funnel.mark('first_parry');
+  return {...posture,broken};
+ };
+ const handleSwordBlock=(foe,block)=>{
+  const ctrl=api.getController?.();
+  if(ctrl&&Number.isFinite(ctrl.stamina)&&block?.staminaDelta<0){
+   ctrl.stamina=Math.max(0,ctrl.stamina+block.staminaDelta);
+   ctrl.staminaSpent=true;
+  }
+  if(block?.point)flashPoint(block.outcome==='guard_break'?'hurt':'guard',block.point.x,block.point.y,block.point.z);
+  try{api.playSound?.('shield_block',{position:block?.point??foe?.actor?.position,volume:.62,rate:block?.outcome==='guard_break'?.78:.95});}catch{/* optional sfx */}
+ };
+ if(battle?.combat){
+  battle.combat.onSwordParry=handleSwordParry;
+  battle.combat.onSwordBlock=handleSwordBlock;
+ }
  const handleJustGuard=foe=>{
   const ctrl=api.getController?.();
   if(ctrl?.action?.state==='shieldPush')ctrl.action.justGuarded=true;
@@ -821,6 +874,7 @@ export function setupV03(api){
   if(api.world?.v03Remaster)mountRemasterSettings({doc,host,remaster:api.world.v03Remaster,t});
   if(api.thermalGuard)mountThermalSettings({doc,host,guard:api.thermalGuard,t});
   mountCameraTurnSettings({doc,host,t});mountAttackTrailSettings({doc,host,t});
+  mountSwordsmanshipSettings({doc,host,t});
   hudBlur.mount({host:dialog.querySelector('#frame-diagnostics-options'),t});
   loadTrace.mount({host:dialog.querySelector('#frame-diagnostics-options'),t,context:()=>api.loadTraceContext?.()??null,onRunBench:()=>{dialog.close?.();api.wake?.();return startBench('orbit');}});
   const credits=dialog.querySelector('#v03-audio-credits');
@@ -891,6 +945,7 @@ export function setupV03(api){
  async function returnToTitle(){
   if(state.busy||state.screen!=='play'||state.disposed)return false;
   if(typeof story.stop!=='function'||typeof api.stopWorld!=='function'||typeof api.resetStage!=='function')return false;
+  api.stopDoppelgangerDuel?.();
   resetGreatAttackFx();
   state.busy=true;
   try{
@@ -1124,7 +1179,8 @@ export function setupV03(api){
   prepareGreatAttack,greatAttackFrame,resetGreatAttackFx,prepareHitMarks,
   surfaceImpact(point,heavy,cracked,kind=cracked?'fracture':heavy?'heavy':'light',allowScene=false){
    if(state.screen!=='play'||(!allowScene&&story.sceneActive)||!point)return;
-   if(hitMarks?.flash(kind,point.x,point.y,point.z))hitMap=api.world?.mapId??null;
+   const scale=arguments.length>5&&Number.isFinite(arguments[5])?arguments[5]:1;
+   if(hitMarks?.flash(kind,point.x,point.y,point.z,scale))hitMap=api.world?.mapId??null;
   },
   // main.js, each warrior frame after the strike sample: the plain heavy's landing leaves a sword mark.
   strikeFrame(result,blade,feet,heading,attackBonus=0,strikeLift=0,facing=heading){
@@ -1134,6 +1190,13 @@ export function setupV03(api){
    const level=waveLevel();
    if(level>0&&(!swordWave||swordWave.scene!==api.world?.scene))prepareSwordWave(level);
    if(swordWave?.strike(result,blade,feet,facing,level,attackBonus,strikeLift))waveMap=api.world?.mapId??null;
+  },
+  // 0.3 Medieval Swordsmanship Mode: fires a directional sword wave tilted along the blade's sweep plane.
+  longswordWaveFrame(spec,blade,feet,facing,strikeLift=0){
+   if(state.screen!=='play'||story.sceneActive)return;
+   const level=waveLevel();
+   if(level>0&&(!swordWave||swordWave.scene!==api.world?.scene))prepareSwordWave(level);
+   if(swordWave?.strikeCustom(spec,blade,feet,facing,level,strikeLift))waveMap=api.world?.mapId??null;
   },
   // The shield slot (town-services apply): the Chain of Light takes the shield button.
   setOffhand(id){offhand=id??null;syncChain();},
@@ -1181,7 +1244,7 @@ export function setupV03(api){
   // Items the quest makes this foe drop (town-treasure.js defeat, before defeat() counts it).
   questDrops(event){return state.screen==='play'&&!duel&&!cavePreview?story.questDrops(event):null;},
   // main.js, before the death screen and on its Restart button (Jeffrey's defense errand / duel mode / preview).
-  interceptDeath(){return state.screen==='play'&&(duel?duel.interceptDeath():cavePreview?cavePreview.interceptDeath():story.interceptDeath?.()===true);},
+  interceptDeath(){return state.screen==='play'&&(api.world?.villageDoppelganger?.active?true:duel?duel.interceptDeath():cavePreview?cavePreview.interceptDeath():story.interceptDeath?.()===true);},
   restartAfterDeath(){return state.screen==='play'&&(duel?(void duel.start(),true):cavePreview?cavePreview.restartAfterDeath():story.restartAfterDeath?.()===true);},
   elenaRetryPhase(){return state.screen==='play'?story.elenaRetryPhase?.()??1:1;},
   elenaResidentWanted(){return story.elenaResidentWanted?.()??true;},
@@ -1402,6 +1465,6 @@ export function setupV03(api){
    foes:()=>(battle.encounters??[]).map(foe=>({kind:foe.summonKind??foe.kind,active:!!foe.active,hp:Math.round(foe.brain?.hp??0),x:+(foe.actor?.position.x??0).toFixed(1),z:+(foe.actor?.position.z??0).toFixed(1)})),
   },
   inspect:()=>({story:story.inspect(),combat:combatTarget.inspect(),feel:combatFeel.inspect(),chain:lightChain?.inspect()??null,duel:duel?.inspect()??null,funnel:funnel.inspect(),screen:state.screen,attract:state.attract,slot:save.slot,intent:save.intent,playSeconds:Math.floor(state.playSeconds),worldStarted:state.worldStarted}),
-  dispose(){if(state.disposed)return;state.disposed=true;unwatchStorageError?.();delete html.dataset.v03ParryCounter;uncoverTitle();if(battle?.combat){battle.combat.isParryRiposte=null;if(battle.combat.onJustGuard===handleJustGuard)battle.combat.onJustGuard=null;}duel?.dispose();duel=null;cavePreview?.dispose();cavePreview=null;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();loadTrace.dispose();disposeAccessibility();audioMix.dispose();staleBuild.dispose();bgm.dispose();greatAttackFx?.dispose();greatAttackFx=null;attackCues?.dispose();attackCues=null;attackTelegraph?.dispose();attackTelegraph=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();clearCape();liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
+  dispose(){if(state.disposed)return;state.disposed=true;unwatchStorageError?.();delete html.dataset.v03ParryCounter;uncoverTitle();if(battle?.combat){battle.combat.isParryRiposte=null;if(battle.combat.onJustGuard===handleJustGuard)battle.combat.onJustGuard=null;if(battle.combat.onSwordParry===handleSwordParry)battle.combat.onSwordParry=null;if(battle.combat.onSwordBlock===handleSwordBlock)battle.combat.onSwordBlock=null;}duel?.dispose();duel=null;cavePreview?.dispose();cavePreview=null;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();loadTrace.dispose();disposeAccessibility();audioMix.dispose();staleBuild.dispose();bgm.dispose();greatAttackFx?.dispose();greatAttackFx=null;attackCues?.dispose();attackCues=null;attackTelegraph?.dispose();attackTelegraph=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();clearCape();liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
  };
 }

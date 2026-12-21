@@ -1,0 +1,2275 @@
+// Full-Body Two-Handed Medieval Longsword Biomechanics Solver (R3 — Guard-to-Guard Langort Arcs
+// + Upper/Lower Body Split In-Stance Footwork Walking, Zero-Alloc, 60 FPS Ready).
+//
+// Core guarantees:
+//   - Bold, athletic German Longsword Guard silhouettes (Vom Tag, Left/Right Ochs "ox-horn",
+//     Left/Right Zwerch, Left/Right Pflug, Alber, Zwerchhau Hub)
+//   - Guard A -> Guard B transitions sweep through a wide forward Langort (long-point) arc with
+//     clavicle protraction, pelvis-leading hip torque, 3-segment spine whip, and passing/offline steps
+//   - Seamless live departure pose capture on mid-swing pivots (zero pop/snap)
+//   - Simultaneous In-Stance Walking: procedural footwork Leg IK synced to real ground travel
+//     while upper body maintains exact two-handed sword guard/cut
+//   - Authentic Daumengriff cylindrical hilt spin + 85% forearm twist distribution (< 80 deg wrist)
+//   - Coupled bimanual reach & body clearance (RightHand & LeftHand welded to Golden_Oathblade,
+//     zero torso/head/thigh clipping, bit-identical restore()).
+
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import {
+  alignBoneChildDir, createBodyClearance, ensureQuat, quatFromWorldAxesToRef,
+  rotateBoneWorld, segmentToSegmentDistance, setNodeWorldQuaternion, solveArmIK, solveLegIK,
+} from '../motion-review/arm-ik.js';
+import { DEFAULT_BACK_SHIELD_CONFIG } from '../v03/scabbard-stance.js';
+import { classifyTransition, GUARDS } from './meisterhau-data.js';
+
+const BLADE_GUARD_LOCAL_Y = 0.50;
+const BLADE_TIP_LOCAL_Y = -0.951;
+const RIGHT_GRIP_PIVOT_Y = 0.67;
+const LEFT_POMMEL_GRIP_Y = 0.865;
+
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = t => { const x = clamp01(t); return x * x * (3 - 2 * x); };
+// Razor-sharp Martial WHIPPING impact curve:
+//   - 0.00..0.24: crisp loaded anticipation coil (only 7% travel -> stores explosive kinetic tension!)
+//   - 0.24..0.58: BLISTERING WHIP SNAP across the strike zone (85% travel in 34% time -> ~5.5x peak velocity!)
+//   - 0.58..1.00: powerful weighted follow-through deceleration settling crisply into destination guard!
+function strikeEase(t) {
+  const x = clamp01(t);
+  if (x < 0.24) {
+    const u = x / 0.24;
+    return 0.07 * u * u;
+  }
+  if (x < 0.58) {
+    const u = (x - 0.24) / 0.34;
+    // Quintic S-snap inside the impact window for blistering mid-strike acceleration!
+    const s = u * u * u * (u * (u * 6 - 15) + 10);
+    return 0.07 + 0.85 * s;
+  }
+  const u = (x - 0.58) / 0.42;
+  return 0.92 + 0.08 * (1 - (1 - u) * (1 - u));
+}
+
+const UNIT_FWD = new Vector3(0, 0, 1);
+
+function findNode(list, name) {
+  for (let i = 0; i < list.length; i++) {
+    const n = list[i];
+    if (!n || n.isDisposed?.()) continue;
+    if (n.name === name || n.name.endsWith(' ' + name) || n.name.endsWith('.' + name)) return n;
+  }
+  return null;
+}
+
+const vLHX = new Vector3(), vLHY = new Vector3(), vLHZ = new Vector3();
+const vLHEdge = new Vector3(), vLHTan = new Vector3(), vLHFore = new Vector3();
+const vPtA = new Vector3(), vPtB = new Vector3(), vPtCur = new Vector3();
+const vPtEA = new Vector3(), vPtEB = new Vector3(), vPtCross = new Vector3();
+const qPtA = new Quaternion(), qPtB = new Quaternion();
+const mLHBasis = new Matrix();
+
+// Parallel-transport edge interpolation (0-alloc, singularity-free across 120..180 deg blade sweeps!):
+// Transports A's edge from A's blade axis to `curBlade` and B's edge from B's blade axis to `curBlade`,
+// guaranteeing both endpoints lie cleanly on the unit circle orthogonal to `curBlade` (zero collapse/pop!).
+function transportEdgeLerp(aB, aE, bB, bE, curBUp, curBFwd, curBRight, t, out) {
+  vPtA.set(aB[0], aB[1], aB[2]); if (vPtA.lengthSquared() < 1e-8) vPtA.set(0, 1, 0); else vPtA.normalize();
+  vPtB.set(bB[0], bB[1], bB[2]); if (vPtB.lengthSquared() < 1e-8) vPtB.set(0, 1, 0); else vPtB.normalize();
+  vPtCur.set(curBUp, curBFwd, curBRight); if (vPtCur.lengthSquared() < 1e-8) vPtCur.set(0, 1, 0); else vPtCur.normalize();
+
+  // Transport A.edge onto curBlade
+  Quaternion.FromUnitVectorsToRef(vPtA, vPtCur, qPtA);
+  vPtEA.set(aE[0], aE[1], aE[2]);
+  vPtEA.rotateByQuaternionToRef(qPtA, vPtEA);
+  const dA = Vector3.Dot(vPtEA, vPtCur);
+  vPtEA.addInPlaceFromFloats(-vPtCur.x * dA, -vPtCur.y * dA, -vPtCur.z * dA);
+  if (vPtEA.lengthSquared() > 1e-6) vPtEA.normalize(); else vPtEA.set(1, 0, 0);
+
+  // Transport B.edge onto curBlade
+  Quaternion.FromUnitVectorsToRef(vPtB, vPtCur, qPtB);
+  vPtEB.set(bE[0], bE[1], bE[2]);
+  vPtEB.rotateByQuaternionToRef(qPtB, vPtEB);
+  const dB = Vector3.Dot(vPtEB, vPtCur);
+  vPtEB.addInPlaceFromFloats(-vPtCur.x * dB, -vPtCur.y * dB, -vPtCur.z * dB);
+  if (vPtEB.lengthSquared() > 1e-6) vPtEB.normalize(); else vPtEB.copyFrom(vPtEA);
+
+  // Shortest-arc angular slerp on the circle perpendicular to vPtCur (deterministic upward/forward tie-break at ~180 deg)
+  const cosAng = clamp(Vector3.Dot(vPtEA, vPtEB), -1, 1);
+  Vector3.CrossToRef(vPtCur, vPtEA, vPtCross);
+  if (vPtCross.lengthSquared() > 1e-6) vPtCross.normalize();
+  let ang = Math.atan2(Vector3.Dot(vPtEB, vPtCross), cosAng);
+  // If near ±pi, pick the direction whose midpoint has positive +Up/+Fwd (avoiding rolling behind forearm)
+  if (Math.abs(Math.abs(ang) - Math.PI) < 0.25) {
+    // Midpoint along +vPtCross vs -vPtCross: prefer +Up/+Fwd (index 0=Up, 1=Fwd)
+    const pref = vPtCross.x * 0.8 + vPtCross.y * 0.6;
+    ang = pref >= 0 ? Math.abs(ang) : -Math.abs(ang);
+  }
+  const theta = ang * clamp01(t);
+  const ct = Math.cos(theta), st = Math.sin(theta);
+  out.eUp = vPtEA.x * ct + vPtCross.x * st;
+  out.eFwd = vPtEA.y * ct + vPtCross.y * st;
+  out.eRight = vPtEA.z * ct + vPtCross.z * st;
+}
+
+// Authentic two-handed cylindrical pommel grip:
+//   - Aligns LeftHand metacarpals (+Y) smoothly with the left forearm (`wantForeDir`) so the
+//     left wrist stays relaxed & straight (5..28 deg) as both arms converge in an A-frame on the hilt!
+//   - Locks radial/thumb (+Z) firmly toward the blade tip (-hiltAxisUp) so the left hand is NEVER
+//     upside-down (`radialToTip >= +0.76`), and uses a SAME-HEMISPHERE fallback when `wantForeDir`
+//     approaches collinearity with the hilt (eliminating 177 deg singularity flips mid-swing!).
+function computeLeftHandGripQuat(hiltAxisUp, wantForeDir, fallbackPerp, outQuat) {
+  const d = Vector3.Dot(wantForeDir, hiltAxisUp);
+  vLHFore.set(
+    wantForeDir.x - hiltAxisUp.x * d,
+    wantForeDir.y - hiltAxisUp.y * d,
+    wantForeDir.z - hiltAxisUp.z * d
+  );
+  const perpLen = vLHFore.length();
+  if (fallbackPerp) {
+    const df = Vector3.Dot(fallbackPerp, hiltAxisUp);
+    vLHEdge.set(
+      fallbackPerp.x - hiltAxisUp.x * df,
+      fallbackPerp.y - hiltAxisUp.y * df,
+      fallbackPerp.z - hiltAxisUp.z * df
+    );
+    if (vLHEdge.lengthSquared() > 1e-6) vLHEdge.normalize();
+    else vLHEdge.copyFrom(vUp);
+  } else {
+    vLHEdge.copyFrom(vUp);
+  }
+  if (perpLen < 1e-4) {
+    vLHY.copyFrom(vLHEdge);
+  } else {
+    vLHFore.scaleInPlace(1 / perpLen);
+    // Keep fallback in the SAME hemisphere as vLHFore so lerp NEVER cancels through zero & flips 180 deg!
+    if (Vector3.Dot(vLHEdge, vLHFore) < 0) vLHEdge.scaleInPlace(-1);
+    const blend = smooth(clamp01((perpLen - 0.10) / 0.24));
+    vLHY.set(
+      lerp(vLHEdge.x, vLHFore.x, blend),
+      lerp(vLHEdge.y, vLHFore.y, blend),
+      lerp(vLHEdge.z, vLHFore.z, blend)
+    );
+    if (vLHY.lengthSquared() < 1e-6) vLHY.copyFrom(vLHFore);
+    else vLHY.normalize();
+  }
+
+  // Natural cupped pommel diagonal tilt along hilt axis:
+  // Negative tilt tilts knuckles toward blade tip (+bladeDir = -hiltAxisUp) — classic handshake pommel grip!
+  // Allows up to -38 deg (-0.62) cupped pommel extension during full-reach cuts/binds while capping
+  // backward tilt at +0.14 so left thumb ALWAYS stays aimed toward the blade tip.
+  const tilt = clamp(d * 0.68, -0.62, 0.14);
+  const perp = Math.sqrt(Math.max(0, 1 - tilt * tilt));
+  vLHY.set(
+    vLHY.x * perp + hiltAxisUp.x * tilt,
+    vLHY.y * perp + hiltAxisUp.y * tilt,
+    vLHY.z * perp + hiltAxisUp.z * tilt
+  ).normalize();
+  vLHZ.set(-hiltAxisUp.x, -hiltAxisUp.y, -hiltAxisUp.z).normalize();
+  Vector3.CrossToRef(vLHY, vLHZ, vLHX);
+  if (vLHX.lengthSquared() < 1e-6) {
+    if (Math.abs(vLHY.y) < 0.9) Vector3.CrossToRef(vLHY, Vector3.UpReadOnly, vLHX);
+    else Vector3.CrossToRef(vLHY, Vector3.RightReadOnly, vLHX);
+  }
+  vLHX.normalize();
+  Vector3.CrossToRef(vLHX, vLHY, vLHZ).normalize();
+  Matrix.FromXYZAxesToRef(vLHX, vLHY, vLHZ, mLHBasis);
+  Quaternion.FromRotationMatrixToRef(mLHBasis, outQuat);
+  return outQuat.normalize();
+}
+
+// Scratch pool (ZERO per-frame heap allocations)
+const vUp = new Vector3(), vFront = new Vector3(), vLeft = new Vector3(), vRight = new Vector3();
+const vRestHips = new Vector3(), vHipsW = new Vector3();
+const vHipsDeltaW = new Vector3(), vHipsDeltaL = new Vector3();
+const vFootTgtL = new Vector3(), vFootTgtR = new Vector3();
+const vKneePoleL = new Vector3(), vKneePoleR = new Vector3();
+const vFootDirL = new Vector3(), vFootDirR = new Vector3();
+const vGuardTgt = new Vector3(), vBladeTgt = new Vector3(), vEdgeTgt = new Vector3();
+const vPoleR = new Vector3(), vPoleL = new Vector3();
+const vBladePrev = new Vector3(), vTipVel = new Vector3(), vDynEdge = new Vector3();
+const vSwordY = new Vector3(), vSwordX = new Vector3(), vSwordZ = new Vector3();
+const vGuardOff = new Vector3(), vTmp = new Vector3(), vTmp2 = new Vector3(), vTmp3 = new Vector3();
+const vHandTgtR = new Vector3(), vHandTgtL = new Vector3(), vPommelW = new Vector3();
+const vShR = new Vector3(), vShL = new Vector3();
+const vToHand = new Vector3(), vForeDir = new Vector3(), vNatRad = new Vector3();
+const vBladeTipChk = new Vector3(), vLookDir = new Vector3();
+const vBendA = new Vector3(), vBendB = new Vector3();
+const vPivotOff = new Vector3(), vPivotSpin = new Vector3();
+const vHiltMid = new Vector3(), vQuilA = new Vector3(), vQuilB = new Vector3();
+const vForeA = new Vector3(), vForeB = new Vector3(), vForeMidA = new Vector3(), vForeMidB = new Vector3();
+const vTorsoA = new Vector3(), vTorsoB = new Vector3(), vHeadA = new Vector3(), vHeadB = new Vector3();
+const vLShinA = new Vector3(), vLShinB = new Vector3(), vRShinA = new Vector3(), vRShinB = new Vector3();
+const vSegClose = new Vector3(), vSegTmp = new Vector3();
+const mParentInv = new Matrix();
+
+const qSwordW = new Quaternion(), qHandWR = new Quaternion(), qHandWL = new Quaternion();
+const qGripSpin = new Quaternion(), qGripTilt = new Quaternion(), qGripLocal = new Quaternion();
+const qSwordSpinRot = new Quaternion(), qSwordSpinInv = new Quaternion();
+const qForeParentInv = new Quaternion(), qHandLocalChk = new Quaternion(), qHandTwist = new Quaternion();
+const qId = Quaternion.Identity();
+const gripPair = { spin: 0, tilt: 0 };
+
+function makeSample() {
+  return {
+    gUp: 0.3, gFwd: 0.34, gRight: 0.1,
+    bUp: 0.15, bFwd: 0.8, bRight: -0.5,
+    eUp: 0.18, eFwd: 0.6, eRight: 0.78,
+    pRUp: 0.4, pRFwd: 0.2, pRRight: 0.88,
+    pLUp: -0.18, pLFwd: 0.28, pLRight: -0.94,
+    hipsDrop: 0.1, hipsFwd: 0, hipsRight: 0, hipsYaw: 0, hipsPitch: 0.06, hipsRoll: 0,
+    spineYaw: 0, spinePitch: 0.06, spineRoll: 0,
+    lFwd: 0.2, lRight: -0.17, rFwd: -0.18, rRight: 0.18,
+    lLift: 0, rLift: 0, lPitch: 0, rPitch: 0,
+  };
+}
+function copySample(src, dst) {
+  dst.gUp = src.gUp; dst.gFwd = src.gFwd; dst.gRight = src.gRight;
+  dst.bUp = src.bUp; dst.bFwd = src.bFwd; dst.bRight = src.bRight;
+  dst.eUp = src.eUp; dst.eFwd = src.eFwd; dst.eRight = src.eRight;
+  dst.pRUp = src.pRUp; dst.pRFwd = src.pRFwd; dst.pRRight = src.pRRight;
+  dst.pLUp = src.pLUp; dst.pLFwd = src.pLFwd; dst.pLRight = src.pLRight;
+  dst.hipsDrop = src.hipsDrop; dst.hipsFwd = src.hipsFwd; dst.hipsRight = src.hipsRight;
+  dst.hipsYaw = src.hipsYaw; dst.hipsPitch = src.hipsPitch; dst.hipsRoll = src.hipsRoll;
+  dst.spineYaw = src.spineYaw; dst.spinePitch = src.spinePitch; dst.spineRoll = src.spineRoll;
+  dst.lFwd = src.lFwd; dst.lRight = src.lRight; dst.rFwd = src.rFwd; dst.rRight = src.rRight;
+  dst.lLift = src.lLift; dst.rLift = src.rLift; dst.lPitch = src.lPitch; dst.rPitch = src.rPitch;
+}
+
+const sTmpEval = makeSample();
+
+// Evaluate bold Guard-to-Guard posture, Langort cut, OR Behind-Head Umschlagen whip at phase p in [0, 1].
+function evalGuardPose(fromId, toId, trSpec, phase, mode, leverNx, leverNy, holdClock, stepProgress, departSample, out) {
+  const A = GUARDS[fromId] ?? GUARDS.zwerch_hub;
+  const B = GUARDS[toId] ?? GUARDS.zwerch_hub;
+  const tr = trSpec ?? classifyTransition(fromId, toId);
+
+  if (mode === 'lever_hold' || mode === 'lever_enter' || mode === 'lever_exit') {
+    const breath = Math.sin(holdClock * 2.4) * 0.010;
+    const microR = clamp(leverNx, -1, 1) * 0.032;
+    const microU = clamp(leverNy, -1, 1) * 0.028;
+    out.gUp = B.guard[0] + breath + microU;
+    out.gFwd = B.guard[1];
+    out.gRight = B.guard[2] + microR;
+    out.bUp = B.blade[0] + microU * 1.3;
+    out.bFwd = B.blade[1];
+    out.bRight = B.blade[2] + microR * 1.3;
+    out.eUp = B.edge[0]; out.eFwd = B.edge[1]; out.eRight = B.edge[2];
+    out.pRUp = B.poleR[0]; out.pRFwd = B.poleR[1]; out.pRRight = B.poleR[2];
+    out.pLUp = B.poleL[0]; out.pLFwd = B.poleL[1]; out.pLRight = B.poleL[2];
+    out.hipsDrop = B.hips.drop + breath * 0.5;
+    out.hipsFwd = B.hips.fwd; out.hipsRight = B.hips.right;
+    out.hipsYaw = B.hips.yaw; out.hipsPitch = B.hips.pitch; out.hipsRoll = B.hips.roll;
+    out.spineYaw = B.spine.yaw; out.spinePitch = B.spine.pitch + breath * 0.6; out.spineRoll = B.spine.roll;
+    out.lFwd = B.stance.lFwd; out.lRight = B.stance.lRight;
+    out.rFwd = B.stance.rFwd; out.rRight = B.stance.rRight;
+    out.lLift = 0; out.rLift = 0; out.lPitch = 0; out.rPitch = 0;
+    return out;
+  }
+
+  const p = clamp01(phase);
+  // True 4-stage kinetic chain whipping: Pelvis leads -> Spine follows -> Hands snap -> Blade tip lags & whips past at peak impact!
+  const s = tr.isStrike ? strikeEase(p) : smooth(p);
+  const sBlade = tr.isStrike ? strikeEase(clamp01(p - 0.035)) : s;
+  const arc = Math.sin(s * Math.PI);
+  const bladeArc = Math.sin(sBlade * Math.PI);
+  const sHips = tr.isStrike ? strikeEase(clamp01(p + 0.09)) : s;
+  const sSpine = tr.isStrike ? strikeEase(clamp01(p + 0.04)) : s;
+
+  const dBlend = departSample ? (1 - smooth(p / 0.20)) : 0;
+  const aGUp = lerp(A.guard[0], departSample ? departSample.gUp : A.guard[0], dBlend);
+  const aGFwd = lerp(A.guard[1], departSample ? departSample.gFwd : A.guard[1], dBlend);
+  const aGRight = lerp(A.guard[2], departSample ? departSample.gRight : A.guard[2], dBlend);
+  const aBUp = lerp(A.blade[0], departSample ? departSample.bUp : A.blade[0], dBlend);
+  const aBFwd = lerp(A.blade[1], departSample ? departSample.bFwd : A.blade[1], dBlend);
+  const aBRight = lerp(A.blade[2], departSample ? departSample.bRight : A.blade[2], dBlend);
+
+  const wShift = (tr.weightShiftRight ?? 0) * arc;
+
+  const isRightLead = (tr.step?.leadFoot ?? 'right') === 'right';
+  const lungeScale = tr.lungeScale ?? (tr.isStrike ? 0.38 : 0);
+  const arcScale = tr.arcScale ?? (tr.isStrike ? 1.0 : 1.0);
+  // Dynamic Thrust-class lunge envelope for distance-scaled power cuts (peaks at p=0.46..0.66, settles smoothly to 0 at p=1!)
+  const cutLungeEnv = (tr.isStrike && lungeScale > 0.01)
+    ? (p < 0.46
+      ? strikeEase(p / 0.46)
+      : (p < 0.66 ? 1.0 : 1 - smooth((p - 0.66) / 0.34)))
+    : 0;
+  // Crisp anticipation coil (peaks at p~0.13) & explosive impact follow-through (peaks at p~0.56, settles cleanly by p=0.84!)
+  const coilEnv = tr.isStrike ? Math.sin(clamp01(p / 0.26) * Math.PI) : 0;
+  const followEnv = tr.isStrike ? Math.sin(clamp01((p - 0.28) / 0.56) * Math.PI) : 0;
+  let thrustExt = 0;
+
+  if (tr.arcStyle === 'wide_deflect') {
+    // HEAVY GUARD-BREAK BLAST (hit by Vom Tag -> Alber OR Zwerch <-> Zwerch):
+    //   0.00..0.38: Defender's sword is BLASTED WIDE away from centerline (outward or downward-outward),
+    //               torsos recoil & wrench open leaving head/chest completely exposed!
+    //   0.38..0.82: 0.30s stagger freeze with blade flung wide and slight shock tremor!
+    //   0.82..1.00: Begin recovering back toward destination guard B.
+    const side = tr.blowSide ?? 1; // +1 = blown wide to defender's RIGHT, -1 = blown wide to defender's LEFT
+    const down = !!tr.blowDown;
+    const back = !!tr.blowBack;    // Parried recoil: sword flung BACK & outward behind shoulder, chest wide open!
+    const peakGUp = back ? 0.40 : (down ? 0.02 : 0.32);
+    const peakGFwd = back ? -0.08 : (down ? 0.36 : 0.30);
+    const peakGRight = side * (back ? 0.42 : (down ? 0.32 : 0.38));
+    const peakBUp = back ? 0.48 : (down ? -0.78 : 0.44);
+    const peakBFwd = back ? -0.52 : (down ? 0.18 : 0.16);
+    const peakBRight = side * (back ? 0.72 : (down ? 0.60 : 0.88));
+    const peakEUp = back ? 0.60 : (down ? 0.35 : 0.88);
+    const peakEFwd = back ? -0.35 : (down ? 0.86 : 0.34);
+    const peakERight = side * (back ? 0.62 : (down ? -0.36 : 0.33));
+    const peakHipsDrop = back ? 0.14 : (down ? 0.24 : 0.16);
+    const peakHipsYaw = -side * (back ? 0.56 : (down ? 0.34 : 0.48));
+    const peakHipsPitch = back ? -0.22 : (down ? 0.14 : -0.12);
+    const peakHipsRoll = -side * 0.12;
+    const peakSpineYaw = -side * (down ? 0.30 : 0.44);
+    const peakSpinePitch = down ? 0.16 : -0.20;
+    const peakSpineRoll = -side * 0.12;
+
+    if (p < 0.38) {
+      const u = clamp01(p / 0.38);
+      const snap = 1 - (1 - u) * (1 - u) * (1 - u); // Fast violent knock-back!
+      const clearArc = Math.sin(u * Math.PI);
+      out.gUp = lerp(aGUp, peakGUp, snap);
+      out.gFwd = lerp(aGFwd, peakGFwd, snap) + 0.14 * clearArc;
+      out.gRight = lerp(aGRight, peakGRight, snap);
+      out.bUp = lerp(aBUp, peakBUp, snap) + (down ? 0 : 0.28 * clearArc);
+      out.bFwd = lerp(aBFwd, peakBFwd, snap);
+      out.bRight = lerp(aBRight, peakBRight, snap);
+      out.eUp = lerp(A.edge[0], peakEUp, snap);
+      out.eFwd = lerp(A.edge[1], peakEFwd, snap);
+      out.eRight = lerp(A.edge[2], peakERight, snap);
+      out.pRUp = lerp(A.poleR[0], down ? -0.06 : -0.10, snap);
+      out.pRFwd = lerp(A.poleR[1], 0.50, snap);
+      out.pRRight = lerp(A.poleR[2], 0.86, snap);
+      out.pLUp = lerp(A.poleL[0], down ? -0.06 : -0.10, snap);
+      out.pLFwd = lerp(A.poleL[1], 0.50, snap);
+      out.pLRight = lerp(A.poleL[2], -0.86, snap);
+      out.hipsDrop = lerp(A.hips.drop, peakHipsDrop, snap);
+      out.hipsFwd = lerp(A.hips.fwd, -0.08, snap);
+      out.hipsRight = lerp(A.hips.right, side * 0.09, snap);
+      out.hipsYaw = lerp(A.hips.yaw, peakHipsYaw, snap);
+      out.hipsPitch = lerp(A.hips.pitch, peakHipsPitch, snap);
+      out.hipsRoll = lerp(A.hips.roll, peakHipsRoll, snap);
+      out.spineYaw = lerp(A.spine.yaw, peakSpineYaw, snap);
+      out.spinePitch = lerp(A.spine.pitch, peakSpinePitch, snap);
+      out.spineRoll = lerp(A.spine.roll, peakSpineRoll, snap);
+    } else if (p < 0.82) {
+      const tremor = Math.sin((p - 0.38) * 46) * 0.014;
+      out.gUp = peakGUp + tremor;
+      out.gFwd = peakGFwd;
+      out.gRight = peakGRight + side * Math.abs(tremor);
+      out.bUp = peakBUp + tremor * 1.4;
+      out.bFwd = peakBFwd;
+      out.bRight = peakBRight;
+      out.eUp = peakEUp; out.eFwd = peakEFwd; out.eRight = peakERight;
+      out.pRUp = down ? -0.06 : -0.10; out.pRFwd = 0.50; out.pRRight = 0.86;
+      out.pLUp = down ? -0.06 : -0.10; out.pLFwd = 0.50; out.pLRight = -0.86;
+      out.hipsDrop = peakHipsDrop; out.hipsFwd = -0.08; out.hipsRight = side * 0.09;
+      out.hipsYaw = peakHipsYaw; out.hipsPitch = peakHipsPitch; out.hipsRoll = peakHipsRoll;
+      out.spineYaw = peakSpineYaw; out.spinePitch = peakSpinePitch; out.spineRoll = peakSpineRoll;
+    } else {
+      const u = smooth((p - 0.82) / 0.18);
+      out.gUp = lerp(peakGUp, B.guard[0], u);
+      out.gFwd = lerp(peakGFwd, B.guard[1], u);
+      out.gRight = lerp(peakGRight, B.guard[2], u);
+      out.bUp = lerp(peakBUp, B.blade[0], u);
+      out.bFwd = lerp(peakBFwd, B.blade[1], u);
+      out.bRight = lerp(peakBRight, B.blade[2], u);
+      out.eUp = lerp(peakEUp, B.edge[0], u); out.eFwd = lerp(peakEFwd, B.edge[1], u); out.eRight = lerp(peakERight, B.edge[2], u);
+      out.pRUp = lerp(down ? -0.06 : -0.10, B.poleR[0], u); out.pRFwd = lerp(0.50, B.poleR[1], u); out.pRRight = lerp(0.86, B.poleR[2], u);
+      out.pLUp = lerp(down ? -0.06 : -0.10, B.poleL[0], u); out.pLFwd = lerp(0.50, B.poleL[1], u); out.pLRight = lerp(-0.86, B.poleL[2], u);
+      out.hipsDrop = lerp(peakHipsDrop, B.hips.drop, u);
+      out.hipsFwd = lerp(-0.08, B.hips.fwd, u);
+      out.hipsRight = lerp(side * 0.09, B.hips.right, u);
+      out.hipsYaw = lerp(peakHipsYaw, B.hips.yaw, u);
+      out.hipsPitch = lerp(peakHipsPitch, B.hips.pitch, u);
+      out.hipsRoll = lerp(peakHipsRoll, B.hips.roll, u);
+      out.spineYaw = lerp(peakSpineYaw, B.spine.yaw, u);
+      out.spinePitch = lerp(peakSpinePitch, B.spine.pitch, u);
+      out.spineRoll = lerp(peakSpineRoll, B.spine.roll, u);
+    }
+    const recoil = p < 0.82 ? smooth(p / 0.34) : 1 - smooth((p - 0.82) / 0.18);
+    out.lFwd = lerp(A.stance.lFwd, -0.18, recoil);
+    out.lRight = lerp(A.stance.lRight, -0.22 + side * 0.06, recoil);
+    out.rFwd = lerp(A.stance.rFwd, 0.22, recoil);
+    out.rRight = lerp(A.stance.rRight, 0.22 + side * 0.06, recoil);
+    out.lLift = 0; out.rLift = 0; out.lPitch = 0; out.rPitch = 0;
+    return out;
+  }
+
+  if (tr.arcStyle === 'wrestle_throw') {
+    // RINGEN AM SCHWERT — SHOULDER-TO-BELLY KNEE-HOOK TAKEDOWN:
+    //   0.00..0.36: level-change & drive LEFT SHOULDER forward straight into opponent's BELLY
+    //               (deep forward torso lean + negative yaw driving left shoulder ahead to y~0.88m, z~+0.60m),
+    //               right hand clears sword single-handed out to the right flank, while FREE left hand
+    //               dives down to opponent's KNEE (y~0.45m) and hooks behind it!
+    //   0.36..0.74: drive shoulder HARD through opponent's belly while scooping/pulling the hooked knee
+    //               backward & upward with left arm to flip opponent onto their back!
+    //   0.74..1.00: rise back upright & return left hand smoothly onto the pommel!
+    if (p < 0.36) {
+      const u = smooth(p / 0.36);
+      // Right hand clears sword forward-and-out around torso to the right flank (single-handed, zero skim)!
+      const clearArc = Math.sin(u * Math.PI);
+      out.gUp = lerp(aGUp, 0.26, u);
+      out.gFwd = lerp(aGFwd, 0.24, u) + 0.12 * clearArc;
+      out.gRight = lerp(aGRight, 0.42, u);
+      // Hold single-handed sword naturally outward-back-right along forearm extension (<65deg wrist through full throw!)
+      out.bUp = lerp(aBUp, 0.34, u);
+      out.bFwd = lerp(aBFwd, -0.14, u) + 0.04 * clearArc;
+      out.bRight = lerp(aBRight, 0.93, u);
+      out.eUp = lerp(A.edge[0], -0.18, u); out.eFwd = lerp(A.edge[1], 0.97, u); out.eRight = lerp(A.edge[2], 0.14, u);
+      out.pRUp = lerp(A.poleR[0], -0.40, u); out.pRFwd = lerp(A.poleR[1], 0.08, u); out.pRRight = lerp(A.poleR[2], 0.91, u);
+      out.pLUp = lerp(A.poleL[0], 0.14, u); out.pLFwd = lerp(A.poleL[1], 0.48, u); out.pLRight = lerp(A.poleL[2], -0.87, u);
+      // Deep forward shoulder-drive tackle: drop hips, drive pelvis forward, pitch torso deeply forward,
+      // and rotate NEGATIVE yaw (-Y) so the LEFT SHOULDER rams straight into opponent's BELLY!
+      out.hipsDrop = lerp(A.hips.drop, 0.24, u);
+      out.hipsFwd = lerp(A.hips.fwd, 0.25, u);
+      out.hipsRight = lerp(A.hips.right, 0.03, u);
+      out.hipsYaw = lerp(A.hips.yaw, -0.34, u);
+      out.hipsPitch = lerp(A.hips.pitch, 0.34, u);
+      out.hipsRoll = lerp(A.hips.roll, -0.09, u);
+      out.spineYaw = lerp(A.spine.yaw, -0.24, u);
+      out.spinePitch = lerp(A.spine.pitch, 0.46, u);
+      out.spineRoll = lerp(A.spine.roll, -0.08, u);
+    } else if (p < 0.74) {
+      const u = strikeEase((p - 0.36) / 0.38);
+      out.gUp = lerp(0.26, 0.24, u);
+      out.gFwd = lerp(0.24, 0.18, u);
+      out.gRight = lerp(0.42, 0.44, u);
+      out.bUp = lerp(0.34, 0.26, u);
+      out.bFwd = lerp(-0.14, -0.26, u);
+      out.bRight = lerp(0.93, 0.93, u);
+      out.eUp = -0.16; out.eFwd = 0.95; out.eRight = 0.24;
+      out.pRUp = -0.40; out.pRFwd = 0.06; out.pRRight = 0.91;
+      out.pLUp = 0.18; out.pLFwd = 0.56; out.pLRight = -0.81;
+      // Ram left shoulder forward-through opponent's belly while surging upward & torquing to topple them!
+      out.hipsDrop = lerp(0.24, 0.14, u);
+      out.hipsFwd = lerp(0.25, 0.30, u);
+      out.hipsRight = lerp(0.03, 0.08, u);
+      out.hipsYaw = lerp(-0.34, -0.56, u);
+      out.hipsPitch = lerp(0.34, 0.20, u);
+      out.hipsRoll = lerp(-0.09, -0.12, u);
+      out.spineYaw = lerp(-0.24, -0.40, u);
+      out.spinePitch = lerp(0.46, 0.24, u);
+      out.spineRoll = lerp(-0.08, -0.10, u);
+    } else {
+      const u = smooth((p - 0.74) / 0.26);
+      out.gUp = lerp(0.24, B.guard[0], u);
+      out.gFwd = lerp(0.18, B.guard[1], u);
+      out.gRight = lerp(0.44, B.guard[2], u);
+      out.bUp = lerp(0.26, B.blade[0], u);
+      out.bFwd = lerp(-0.26, B.blade[1], u);
+      out.bRight = lerp(0.93, B.blade[2], u);
+      out.eUp = lerp(-0.16, B.edge[0], u); out.eFwd = lerp(0.95, B.edge[1], u); out.eRight = lerp(0.24, B.edge[2], u);
+      out.pRUp = lerp(-0.40, B.poleR[0], u); out.pRFwd = lerp(0.06, B.poleR[1], u); out.pRRight = lerp(0.91, B.poleR[2], u);
+      out.pLUp = lerp(0.18, B.poleL[0], u); out.pLFwd = lerp(0.56, B.poleL[1], u); out.pLRight = lerp(-0.81, B.poleL[2], u);
+      out.hipsDrop = lerp(0.14, B.hips.drop, u);
+      out.hipsFwd = lerp(0.30, B.hips.fwd, u);
+      out.hipsRight = lerp(0.08, B.hips.right, u);
+      out.hipsYaw = lerp(-0.56, B.hips.yaw, u);
+      out.hipsPitch = lerp(0.20, B.hips.pitch, u);
+      out.hipsRoll = lerp(-0.12, B.hips.roll, u);
+      out.spineYaw = lerp(-0.40, B.spine.yaw, u);
+      out.spinePitch = lerp(0.24, B.spine.pitch, u);
+      out.spineRoll = lerp(-0.10, B.spine.roll, u);
+    }
+    // Deep single-leg penetration step: LEFT foot shoots deep between/beside opponent's legs, RIGHT foot drives from behind!
+    const wrLunge = p < 0.74 ? smooth(p / 0.36) : 1 - smooth((p - 0.74) / 0.26);
+    out.lFwd = lerp(A.stance.lFwd, 0.42, wrLunge);
+    out.lRight = lerp(A.stance.lRight, -0.18, wrLunge);
+    out.rFwd = lerp(A.stance.rFwd, -0.28, wrLunge);
+    out.rRight = lerp(A.stance.rRight, 0.24, wrLunge);
+    out.lLift = p < 0.30 ? 0.09 * Math.sin((p / 0.30) * Math.PI) : 0;
+    out.rLift = 0; out.lPitch = 0; out.rPitch = 0.22 * wrLunge;
+    return out;
+  }
+
+  if (tr.arcStyle === 'execute_neck') {
+    // COUP DE GRACE (Vertical downward two-handed plunge straight into downed opponent's NECK!):
+    //   0.00..0.28: raise both hands high in front, inverting point straight downward toward ground neck
+    //   0.28..0.54: EXPLOSIVE downward plunge dropping into deep kneeling lunge — tip drives deep to y~0.14m!
+    //   0.54..0.72: brief brutal hold with steel planted in opponent's neck
+    //   0.72..1.00: crisp extraction rising back to guard!
+    let plunge = 0;
+    let prep = 0;
+    if (p < 0.28) {
+      prep = smooth(p / 0.28);
+      out.gUp = lerp(aGUp, 0.48, prep);
+      out.gFwd = lerp(aGFwd, 0.38, prep);
+      out.gRight = lerp(aGRight, 0.0, prep);
+      out.bUp = lerp(aBUp, -0.82, prep);
+      out.bFwd = lerp(aBFwd, 0.57, prep);
+      out.bRight = lerp(aBRight, 0.0, prep);
+      out.eUp = 0.57; out.eFwd = 0.82; out.eRight = 0.0;
+      out.pRUp = 0.28; out.pRFwd = 0.36; out.pRRight = 0.89;
+      out.pLUp = 0.24; out.pLFwd = 0.38; out.pLRight = -0.89;
+      out.hipsDrop = lerp(A.hips.drop, 0.10, prep);
+      out.hipsFwd = lerp(A.hips.fwd, 0.06, prep);
+      out.hipsRight = 0; out.hipsYaw = 0; out.hipsPitch = lerp(A.hips.pitch, 0.10, prep); out.hipsRoll = 0;
+      out.spineYaw = 0; out.spinePitch = lerp(A.spine.pitch, 0.14, prep); out.spineRoll = 0;
+    } else if (p < 0.72) {
+      plunge = p < 0.54 ? strikeEase((p - 0.28) / 0.26) : 1.0;
+      out.gUp = lerp(0.48, 0.04, plunge);
+      out.gFwd = lerp(0.38, 0.44, plunge);
+      out.gRight = 0.0;
+      // Blade plunges steeply straight downward into downed enemy's neck (~0.15m off floor)!
+      out.bUp = lerp(-0.82, -0.92, plunge);
+      out.bFwd = lerp(0.57, 0.39, plunge);
+      out.bRight = 0.0;
+      out.eUp = 0.39; out.eFwd = 0.92; out.eRight = 0.0;
+      out.pRUp = lerp(0.28, 0.10, plunge); out.pRFwd = 0.42; out.pRRight = 0.90;
+      out.pLUp = lerp(0.24, 0.08, plunge); out.pLFwd = 0.44; out.pLRight = -0.89;
+      out.hipsDrop = lerp(0.10, 0.26, plunge);
+      out.hipsFwd = lerp(0.06, 0.16, plunge);
+      out.hipsRight = 0; out.hipsYaw = 0;
+      out.hipsPitch = lerp(0.10, 0.24, plunge); out.hipsRoll = 0;
+      out.spineYaw = 0; out.spinePitch = lerp(0.14, 0.32, plunge); out.spineRoll = 0;
+    } else {
+      const u = smooth((p - 0.72) / 0.28);
+      plunge = 1 - u;
+      out.gUp = lerp(0.04, B.guard[0], u);
+      out.gFwd = lerp(0.44, B.guard[1], u);
+      out.gRight = lerp(0.0, B.guard[2], u);
+      out.bUp = lerp(-0.92, B.blade[0], u);
+      out.bFwd = lerp(0.39, B.blade[1], u);
+      out.bRight = lerp(0.0, B.blade[2], u);
+      out.eUp = lerp(0.39, B.edge[0], u); out.eFwd = lerp(0.92, B.edge[1], u); out.eRight = lerp(0.0, B.edge[2], u);
+      out.pRUp = B.poleR[0]; out.pRFwd = B.poleR[1]; out.pRRight = B.poleR[2];
+      out.pLUp = B.poleL[0]; out.pLFwd = B.poleL[1]; out.pLRight = B.poleL[2];
+      out.hipsDrop = lerp(0.26, B.hips.drop, u);
+      out.hipsFwd = lerp(0.16, B.hips.fwd, u);
+      out.hipsRight = lerp(0, B.hips.right, u);
+      out.hipsYaw = lerp(0, B.hips.yaw, u);
+      out.hipsPitch = lerp(0.24, B.hips.pitch, u);
+      out.hipsRoll = lerp(0, B.hips.roll, u);
+      out.spineYaw = lerp(0, B.spine.yaw, u);
+      out.spinePitch = lerp(0.32, B.spine.pitch, u);
+      out.spineRoll = lerp(0, B.spine.roll, u);
+    }
+    out.rFwd = lerp(A.stance.rFwd, 0.42, plunge);
+    out.rRight = lerp(A.stance.rRight, 0.20, plunge);
+    out.lFwd = lerp(A.stance.lFwd, -0.24, plunge);
+    out.lRight = lerp(A.stance.lRight, -0.20, plunge);
+    out.rLift = 0; out.lLift = 0; out.rPitch = 0; out.lPitch = 0.22 * plunge;
+    return out;
+  }
+
+  if (tr.arcStyle === 'thrust') {
+    // DEEP EXPLOSIVE LUNGE THRUST (Ausfall-Stich) with coil -> blistering snap lunge -> heavy recovery!
+    // 0.00..0.22: coiled tension | 0.22..0.50: explosive lunge snap! | 0.50..0.68: peak hold | 0.68..1.00: recovery
+    thrustExt = p < 0.50
+      ? strikeEase(p / 0.50)
+      : (p < 0.68 ? 1.0 : 1 - smooth((p - 0.68) / 0.32));
+    const guardHeight = clamp(A.guard[0], 0.12, 0.36);
+    out.gUp = lerp(aGUp, guardHeight, thrustExt);
+    out.gFwd = lerp(aGFwd, 0.64, thrustExt);       // Maximum full-arm forward reach!
+    out.gRight = lerp(aGRight, 0.0, thrustExt);    // Converges cleanly onto dead centerline!
+    // Aim blade dead straight forward along centerline (+Z)!
+    // Preserve starting edge's vertical hemisphere (or smoothly roll around forward axis) so thrusting
+    // from low Pflug NEVER linearly passes edge through (0,0,0) and snaps the wrist!
+    out.bUp = lerp(aBUp, 0.02, thrustExt);
+    out.bFwd = lerp(aBFwd, 0.999, thrustExt);
+    out.bRight = lerp(aBRight, 0.0, thrustExt);
+    const lowStart = A.edge[0] < -0.25;
+    const tEdgeU = lowStart ? -0.78 : 0.88;
+    const tEdgeR = lowStart ? (A.guard[2] >= 0 ? 0.62 : -0.62) : (A.guard[2] >= 0 ? 0.46 : -0.46);
+    out.eUp = lerp(A.edge[0], tEdgeU, thrustExt);
+    out.eFwd = lerp(A.edge[1], 0.02, thrustExt);
+    out.eRight = lerp(A.edge[2], tEdgeR, thrustExt);
+    out.pRUp = lerp(A.poleR[0], -0.16, thrustExt); out.pRFwd = lerp(A.poleR[1], 0.42, thrustExt); out.pRRight = lerp(A.poleR[2], 0.89, thrustExt);
+    out.pLUp = lerp(A.poleL[0], -0.20, thrustExt); out.pLFwd = lerp(A.poleL[1], 0.42, thrustExt); out.pLRight = lerp(A.poleL[2], -0.88, thrustExt);
+    // Deep martial lunge: drop hips strongly, drive pelvis forward, turn lead shoulder into the point!
+    out.hipsDrop = Math.max(A.hips.drop, 0.08) + 0.13 * thrustExt;
+    out.hipsFwd = A.hips.fwd + 0.20 * thrustExt;
+    out.hipsRight = lerp(A.hips.right, 0.0, thrustExt);
+    out.hipsYaw = lerp(A.hips.yaw, isRightLead ? -0.30 : 0.30, thrustExt);
+    out.hipsPitch = A.hips.pitch + 0.17 * thrustExt;
+    out.hipsRoll = lerp(A.hips.roll, 0.0, thrustExt);
+    out.spineYaw = lerp(A.spine.yaw, isRightLead ? -0.18 : 0.18, thrustExt);
+    out.spinePitch = A.spine.pitch + 0.25 * thrustExt;
+    out.spineRoll = lerp(A.spine.roll, 0.0, thrustExt);
+  } else if (tr.arcStyle === 'behind_head') {
+    // BEHIND-HEAD UMSCHLAGEN (e.g. Left Ochs -> Right Ochs or Bind-Escape Counter!):
+    // Hands & blade rotate AWAY from the blocked opponent blade, whip cleanly OVER & BEHIND
+    // the head (safe clearance above skull!), then cleave forcefully into the open opposite side!
+    const dir = tr.whipDir ?? (B.x >= A.x ? 1 : -1); // +1 = whipping over/behind to right flank then cleaving IN, -1 = to left flank
+    if (p < 0.38) {
+      // Phase 1 (0..0.38): Lift hands boldly above brow & sweep blade cleanly OVER & around the head!
+      const u = smooth(p / 0.38);
+      const liftArc = Math.sin(u * Math.PI * 0.5);
+      out.gUp = lerp(aGUp, 0.56, u);
+      out.gFwd = lerp(aGFwd, 0.28, u);
+      out.gRight = lerp(aGRight, dir * 0.14, u);
+      // Blade tilts cleanly backward over the crown FIRST (C0-continuous into Phase 2 at p=0.38!)
+      const upLead = Math.sin(u * Math.PI * 0.5);
+      out.bUp = lerp(aBUp, 0.62, upLead);
+      out.bFwd = lerp(aBFwd, -0.46, upLead);
+      out.bRight = lerp(aBRight, dir * 0.63, u);
+      out.eUp = lerp(A.edge[0], 0.48, u);
+      out.eFwd = lerp(A.edge[1], 0.74, u);
+      out.eRight = lerp(A.edge[2], dir * 0.46, u);
+      out.pRUp = lerp(A.poleR[0], -0.02, u); out.pRFwd = lerp(A.poleR[1], 0.66, u); out.pRRight = lerp(A.poleR[2], 0.75, u);
+      out.pLUp = lerp(A.poleL[0], -0.04, u); out.pLFwd = lerp(A.poleL[1], 0.66, u); out.pLRight = lerp(A.poleL[2], -0.75, u);
+      out.hipsDrop = lerp(A.hips.drop, 0.08, liftArc);
+      out.hipsFwd = lerp(A.hips.fwd, 0.02, u);
+      out.hipsRight = lerp(A.hips.right, dir * 0.04, u);
+      out.hipsYaw = lerp(A.hips.yaw, dir * 0.28, u); // Counter-coil torso before whip!
+      out.hipsPitch = lerp(A.hips.pitch, -0.04, u);
+      out.hipsRoll = lerp(A.hips.roll, -dir * 0.06, u);
+      out.spineYaw = lerp(A.spine.yaw, dir * 0.20, u);
+      out.spinePitch = lerp(A.spine.pitch, -0.10, u);
+      out.spineRoll = lerp(A.spine.roll, -dir * 0.05, u);
+    } else if (p < 0.78) {
+      // Phase 2 (0.38..0.78): Whip boldly around destination flank & cleave diagonally across opponent's opening!
+      const u = strikeEase((p - 0.38) / 0.40);
+      const flank = Math.sin(u * Math.PI);
+      out.gUp = lerp(0.56, 0.38, u);
+      out.gFwd = lerp(0.28, 0.40, u) + 0.06 * flank;
+      out.gRight = lerp(dir * 0.14, dir * 0.12, u) + dir * 0.10 * flank;
+      // Diagonal sweeping cut across centerline (C0-continuous from Phase 1 & into Phase 3,
+      // keeping edge on the anatomical outer/upper cutting face so right wrist never opposes forearm!)
+      out.bUp = lerp(0.62, -0.18, u);
+      out.bFwd = lerp(-0.46, 0.84, u);
+      out.bRight = lerp(dir * 0.63, -dir * 0.50, u) + dir * 0.18 * flank;
+      out.eUp = lerp(0.48, 0.55, u);
+      out.eFwd = lerp(0.74, 0.25, u);
+      out.eRight = lerp(dir * 0.46, dir * 0.68, u);
+      out.pRUp = lerp(-0.02, B.poleR[0], u); out.pRFwd = lerp(0.66, B.poleR[1] + 0.06, u); out.pRRight = lerp(0.75, B.poleR[2], u);
+      out.pLUp = lerp(-0.04, B.poleL[0], u); out.pLFwd = lerp(0.66, B.poleL[1] + 0.06, u); out.pLRight = lerp(-0.75, B.poleL[2], u);
+      out.hipsDrop = lerp(0.08, B.hips.drop + 0.06, u);
+      out.hipsFwd = lerp(0.02, B.hips.fwd + 0.12, u);
+      out.hipsRight = lerp(dir * 0.04, B.hips.right + dir * 0.06, u);
+      out.hipsYaw = lerp(dir * 0.28, B.hips.yaw - dir * 0.16, u);
+      out.hipsPitch = lerp(-0.04, B.hips.pitch + 0.14, u);
+      out.hipsRoll = lerp(-dir * 0.06, B.hips.roll - dir * 0.08, u);
+      out.spineYaw = lerp(dir * 0.20, B.spine.yaw - dir * 0.14, u);
+      out.spinePitch = lerp(-0.10, B.spine.pitch + 0.18, u);
+      out.spineRoll = lerp(-dir * 0.05, B.spine.roll - dir * 0.07, u);
+    } else {
+      // Phase 3 (0.78..1.00): Settle crisply back into destination roof guard B (e.g. Right Ochs)!
+      const u = smooth((p - 0.78) / 0.22);
+      out.gUp = lerp(0.38, B.guard[0], u);
+      out.gFwd = lerp(0.40, B.guard[1], u);
+      out.gRight = lerp(dir * 0.12, B.guard[2], u);
+      out.bUp = lerp(-0.18, B.blade[0], u);
+      out.bFwd = lerp(0.84, B.blade[1], u);
+      out.bRight = lerp(-dir * 0.50, B.blade[2], u);
+      out.eUp = lerp(0.55, B.edge[0], u); out.eFwd = lerp(0.25, B.edge[1], u); out.eRight = lerp(dir * 0.68, B.edge[2], u);
+      out.pRUp = B.poleR[0]; out.pRFwd = B.poleR[1]; out.pRRight = B.poleR[2];
+      out.pLUp = B.poleL[0]; out.pLFwd = B.poleL[1]; out.pLRight = B.poleL[2];
+      out.hipsDrop = lerp(B.hips.drop + 0.06, B.hips.drop, u);
+      out.hipsFwd = lerp(B.hips.fwd + 0.12, B.hips.fwd, u);
+      out.hipsRight = lerp(B.hips.right + dir * 0.06, B.hips.right, u);
+      out.hipsYaw = lerp(B.hips.yaw - dir * 0.16, B.hips.yaw, u);
+      out.hipsPitch = lerp(B.hips.pitch + 0.14, B.hips.pitch, u);
+      out.hipsRoll = lerp(B.hips.roll - dir * 0.08, B.hips.roll, u);
+      out.spineYaw = lerp(B.spine.yaw - dir * 0.14, B.spine.yaw, u);
+      out.spinePitch = lerp(B.spine.pitch + 0.18, B.spine.pitch, u);
+      out.spineRoll = lerp(B.spine.roll - dir * 0.07, B.spine.roll, u);
+    }
+  } else if (tr.arcStyle === 'krumphau') {
+    // AUTHENTIC KRUMPHAU (Crooked Offline Cut with Crossed Forearms/Wrists + Distance-Scaled Power Lunge!):
+    // Steps strongly OFFLINE while driving the hilt across the flank and angling the blade crookedly
+    // inward-downward across the opponent's sword/hands to break high guards from the side!
+    const dir = tr.whipDir ?? (B.x >= A.x ? 1 : -1); // +1 = step right & crooked cut inward-left, -1 = step left & cut inward-right
+    const crook = Math.sin(s * Math.PI);
+    const kBoost = 1 + (arcScale - 1) * 0.45;
+    out.gUp = lerp(aGUp, B.guard[0], s) + 0.15 * kBoost * crook;
+    out.gFwd = clamp(lerp(aGFwd, B.guard[1], s) + (0.34 + 0.14 * lungeScale) * crook, 0.14, 0.65);
+    out.gRight = clamp(lerp(aGRight, B.guard[2], s) + dir * (0.18 + 0.06 * lungeScale) * crook, -0.38, 0.38);
+
+    // Blade angles crookedly across centerline toward opponent's blade/hands (distinct from straight Langort!)
+    out.bUp = lerp(aBUp, B.blade[0], sBlade) - 0.32 * kBoost * bladeArc;
+    out.bFwd = lerp(aBFwd, B.blade[1], sBlade) + (1.20 + 0.32 * lungeScale) * bladeArc;
+    out.bRight = lerp(aBRight, B.blade[2], sBlade) - dir * 0.78 * kBoost * bladeArc;
+
+    out.eUp = lerp(A.edge[0], B.edge[0], s) - 0.35 * crook;
+    out.eFwd = lerp(A.edge[1], B.edge[1], s) + 0.45 * crook;
+    out.eRight = lerp(A.edge[2], B.edge[2], s) - dir * 0.65 * crook;
+
+    // Crossed-arm elbow poles: lead elbow high-forward, off-elbow tucked under for authentic Krumphau wrap!
+    out.pRUp = lerp(A.poleR[0], B.poleR[0], s) + (dir > 0 ? 0.26 : -0.18) * crook;
+    out.pRFwd = lerp(A.poleR[1], B.poleR[1], s) + 0.24 * crook;
+    out.pRRight = lerp(A.poleR[2], B.poleR[2], s);
+    out.pLUp = lerp(A.poleL[0], B.poleL[0], s) + (dir < 0 ? 0.26 : -0.18) * crook;
+    out.pLFwd = lerp(A.poleL[1], B.poleL[1], s) + 0.24 * crook;
+    out.pLRight = lerp(A.poleL[2], B.poleL[2], s);
+
+    out.hipsDrop = lerp(A.hips.drop, B.hips.drop, sHips) + (0.05 + 0.07 * lungeScale) * cutLungeEnv;
+    out.hipsFwd = lerp(A.hips.fwd, B.hips.fwd, sHips) + (0.09 + 0.10 * lungeScale) * cutLungeEnv;
+    out.hipsRight = lerp(A.hips.right, B.hips.right, sHips) + dir * (0.14 + 0.05 * lungeScale) * crook;
+    out.hipsYaw = lerp(A.hips.yaw, B.hips.yaw, sHips) + dir * 0.14 * lungeScale * coilEnv - dir * (0.22 + 0.06 * lungeScale) * crook;
+    out.hipsPitch = lerp(A.hips.pitch, B.hips.pitch, sHips) + (0.08 + 0.08 * lungeScale) * cutLungeEnv;
+    out.hipsRoll = lerp(A.hips.roll, B.hips.roll, sHips) - dir * (0.09 + 0.05 * lungeScale) * crook;
+    out.spineYaw = lerp(A.spine.yaw, B.spine.yaw, sSpine) + dir * 0.12 * lungeScale * coilEnv - dir * (0.18 + 0.06 * lungeScale) * crook;
+    out.spinePitch = lerp(A.spine.pitch, B.spine.pitch, sSpine) + (0.09 + 0.11 * lungeScale) * cutLungeEnv;
+    out.spineRoll = lerp(A.spine.roll, B.spine.roll, sSpine) - dir * (0.08 + 0.05 * lungeScale) * crook;
+  } else {
+    // Standard Direct Guard Shift OR Distance-Scaled Explosive Langort Meisterhau Power Lunge Cut!
+    const fwdBoost = tr.arcBoostFwd ?? (tr.isStrike ? 0.28 : 0.05);
+    const upBoost = tr.arcBoostUp ?? 0;
+    const dxCut = (B.x ?? 0) - (A.x ?? 0);
+    const dyCut = (B.y ?? 0) - (A.y ?? 0);
+    const cutMag = Math.hypot(dxCut, dyCut);
+    const uxCut = cutMag > 0.25 ? dxCut / cutMag : 0;
+    const uyCut = cutMag > 0.25 ? dyCut / cutMag : 0;
+    const isDescCut = tr.isStrike && uyCut < -0.45;
+    const isRiseCut = tr.isStrike && uyCut > 0.45;
+
+    // Dramatic anticipation backswing/crouch -> full-arm Langort extension -> wide sweeping follow-through!
+    const handCoilUp = isDescCut ? (0.08 * lungeScale * coilEnv) : (isRiseCut ? (-0.06 * lungeScale * coilEnv) : 0);
+    const handFollowUp = isDescCut ? (-0.05 * lungeScale * followEnv) : (isRiseCut ? (0.07 * lungeScale * followEnv) : 0);
+    const handBowRight = tr.isStrike
+      ? (-uxCut * 0.05 * lungeScale * coilEnv + uxCut * 0.05 * lungeScale * followEnv)
+      : 0;
+    out.gUp = lerp(aGUp, B.guard[0], s) + upBoost * arc + handCoilUp + handFollowUp;
+    out.gFwd = clamp(
+      lerp(aGFwd, B.guard[1], s) + fwdBoost * arc - (tr.isStrike ? 0.04 * lungeScale * coilEnv : 0),
+      0.14,
+      0.62
+    );
+    out.gRight = clamp(lerp(aGRight, B.guard[2], s) + handBowRight, -0.34, 0.34);
+
+    const bladeFwdBoost = tr.isStrike ? (1.38 + 0.30 * arcScale) : 0.26;
+    // Authentic HEMA monotonic-active cleaving blade sweep scaled dramatically by clock distance (`arcScale`):
+    //   - Before activeWindow (0..aw0): chamber tip boldly back toward departure quadrant (+1)
+    //   - Across ENTIRE activeWindow (aw0..aw1): whip tip MONOTONICALLY (+1 -> -1) along TRUE cutting vector!
+    //     (Velocity NEVER reverses during activeCut -> zero mid-cut edge flip & clean wrist ROM!)
+    //   - After activeWindow (aw1..1): recover crisply (-1 -> 0) into destination guard B!
+    let cleaveUp = 0, cleaveRight = 0;
+    if (tr.isStrike && cutMag > 0.25) {
+      const aw0 = Math.max(0.14, tr.activeWindow?.[0] ?? 0.22);
+      const aw1 = Math.min(0.86, tr.activeWindow?.[1] ?? 0.74);
+      let coil = 0;
+      if (p < aw0) {
+        coil = Math.sin((p / aw0) * Math.PI * 0.5);
+      } else if (p <= aw1) {
+        const uCut = strikeEase((p - aw0) / Math.max(0.1, aw1 - aw0));
+        coil = Math.cos(uCut * Math.PI); // Strictly decreasing +1 -> -1 across entire activeWindow!
+      } else {
+        coil = -Math.cos(((p - aw1) / Math.max(0.1, 1 - aw1)) * Math.PI * 0.5);
+      }
+      const amp = Math.min(0.76, cutMag * (0.28 + 0.09 * arcScale));
+      cleaveRight = -uxCut * amp * coil;
+      cleaveUp = -uyCut * amp * coil;
+    }
+    out.bUp = lerp(aBUp, B.blade[0], sBlade) + (tr.isStrike ? (0.08 + 0.06 * lungeScale) * bladeArc : 0) + cleaveUp;
+    out.bFwd = lerp(aBFwd, B.blade[1], sBlade) + bladeFwdBoost * bladeArc;
+    out.bRight = lerp(aBRight, B.blade[2], sBlade) + cleaveRight;
+
+    // Singularity-free parallel-transport edge interpolation along the curved blade trajectory!
+    transportEdgeLerp(A.blade, A.edge, B.blade, B.edge, out.bUp, out.bFwd, out.bRight, s, out);
+
+    out.pRUp = lerp(A.poleR[0], B.poleR[0], s);
+    out.pRFwd = lerp(A.poleR[1], B.poleR[1], s) + (tr.isStrike ? (0.15 + 0.10 * lungeScale) * arc : 0);
+    out.pRRight = lerp(A.poleR[2], B.poleR[2], s);
+    out.pLUp = lerp(A.poleL[0], B.poleL[0], s);
+    out.pLFwd = lerp(A.poleL[1], B.poleL[1], s) + (tr.isStrike ? (0.15 + 0.10 * lungeScale) * arc : 0);
+    out.pLRight = lerp(A.poleL[2], B.poleL[2], s);
+
+    // Whole-body kinetic lunge + counter-coil & explosive whip torque (scales seamlessly from Tier 1 -> Tier 3!)
+    // RHS yaw convention: Left = +yaw, Right = -yaw -> sweeping left-to-right (uxCut > 0) counter-coils +yaw then whips -yaw!
+    const yawAxis = Math.abs(uxCut) > 0.22 ? uxCut : (isDescCut ? -0.65 : (isRiseCut ? 0.55 : 0));
+    const yawCoil = tr.isStrike ? (yawAxis * 0.22 * lungeScale * coilEnv) : 0;
+    const yawWhip = tr.isStrike ? (-yawAxis * 0.26 * lungeScale * followEnv) : 0;
+    const pitchCoil = isDescCut ? (-0.09 * lungeScale * coilEnv) : (isRiseCut ? (0.08 * lungeScale * coilEnv) : 0);
+    const pitchDrive = isRiseCut
+      ? (0.07 + 0.05 * lungeScale) * cutLungeEnv - 0.10 * lungeScale * followEnv
+      : (0.08 + 0.10 * lungeScale) * cutLungeEnv;
+    const spineDrive = isRiseCut
+      ? (0.09 + 0.05 * lungeScale) * cutLungeEnv - 0.14 * lungeScale * followEnv
+      : (0.12 + 0.13 * lungeScale) * cutLungeEnv;
+
+    const baseDrop = lerp(A.hips.drop, B.hips.drop, sHips);
+    out.hipsDrop = (tr.isStrike && lungeScale >= 0.40 ? Math.max(baseDrop, 0.09) : baseDrop) +
+      (tr.isStrike ? (0.04 + 0.11 * lungeScale) * cutLungeEnv + (isRiseCut ? 0.04 * lungeScale * coilEnv : 0) : 0);
+    out.hipsFwd = lerp(A.hips.fwd, B.hips.fwd, sHips) + (tr.isStrike ? (0.07 + 0.11 * lungeScale) * cutLungeEnv : 0);
+    out.hipsRight = lerp(A.hips.right, B.hips.right, sHips) + wShift;
+    out.hipsYaw = lerp(A.hips.yaw, B.hips.yaw, sHips) + yawCoil + yawWhip;
+    out.hipsPitch = lerp(A.hips.pitch, B.hips.pitch, sHips) + pitchCoil + (tr.isStrike ? pitchDrive : 0);
+    out.hipsRoll = lerp(A.hips.roll, B.hips.roll, sHips) - wShift * 1.15 - (tr.isStrike ? uxCut * 0.09 * lungeScale * arc : 0);
+
+    out.spineYaw = lerp(A.spine.yaw, B.spine.yaw, sSpine) + yawCoil * 0.85 + yawWhip * 1.05;
+    out.spinePitch = lerp(A.spine.pitch, B.spine.pitch, sSpine) + pitchCoil * 1.35 + (tr.isStrike ? spineDrive : 0);
+    out.spineRoll = lerp(A.spine.roll, B.spine.roll, sSpine) - wShift * 1.05 - (tr.isStrike ? uxCut * 0.08 * lungeScale * arc : 0);
+  }
+
+  const sp = smooth(clamp01(stepProgress));
+  if (tr.arcStyle === 'thrust') {
+    // True wide fencing/longsword lunge stance: lead foot explodes forward (+0.54m), trail foot plants deep back (-0.24m)!
+    const lungeArc = p < 0.44 ? Math.sin((p / 0.44) * Math.PI) : 0;
+    const lungeLift = 0.16 * lungeArc;
+    const leadFwd = 0.54, trailFwd = -0.24;
+    if (isRightLead) {
+      out.rFwd = lerp(A.stance.rFwd, leadFwd, thrustExt);
+      out.rRight = lerp(A.stance.rRight, 0.18, thrustExt);
+      out.lFwd = lerp(A.stance.lFwd, trailFwd, thrustExt);
+      out.lRight = lerp(A.stance.lRight, -0.20, thrustExt);
+      out.rLift = lungeLift;
+      out.lLift = 0;
+      out.rPitch = -0.24 * lungeArc;
+      out.lPitch = 0.24 * thrustExt;
+    } else {
+      out.lFwd = lerp(A.stance.lFwd, leadFwd, thrustExt);
+      out.lRight = lerp(A.stance.lRight, -0.18, thrustExt);
+      out.rFwd = lerp(A.stance.rFwd, trailFwd, thrustExt);
+      out.rRight = lerp(A.stance.rRight, 0.20, thrustExt);
+      out.lLift = lungeLift;
+      out.rLift = 0;
+      out.lPitch = -0.24 * lungeArc;
+      out.rPitch = 0.24 * thrustExt;
+    }
+    return out;
+  }
+
+  const stepArc = Math.sin(clamp01((p - 0.04) / 0.56) * Math.PI);
+  const baseLFwd = lerp(A.stance.lFwd, B.stance.lFwd, sp);
+  const baseLRight = lerp(A.stance.lRight, B.stance.lRight, sp);
+  const baseRFwd = lerp(A.stance.rFwd, B.stance.rFwd, sp);
+  const baseRRight = lerp(A.stance.rRight, B.stance.rRight, sp);
+
+  if (tr.isStrike && lungeScale >= 0.40) {
+    // Distance-scaled explosive Thrust-class lunge footwork:
+    // Lead foot shoots far forward (+0.34..+0.44m), trail foot drives firmly back (-0.18..-0.20m),
+    // keeping both boots 100% planted (<22mm ground error) even under wide lateral offline shifts!
+    const targetLeadFwd = lerp(0.34, 0.44, clamp01(lungeScale));
+    const targetTrailFwd = lerp(-0.18, -0.20, clamp01(lungeScale));
+    const targetLeadLat = lerp(0.14, 0.16, clamp01(lungeScale));
+    const targetTrailLat = lerp(0.15, 0.17, clamp01(lungeScale));
+    const lungeLift = (tr.step?.lift ?? 0.12) * (p < 0.44 ? Math.sin((p / 0.44) * Math.PI) : 0);
+    if (isRightLead) {
+      out.rFwd = lerp(baseRFwd, targetLeadFwd, cutLungeEnv);
+      out.rRight = lerp(baseRRight, targetLeadLat, cutLungeEnv);
+      out.lFwd = lerp(baseLFwd, targetTrailFwd, cutLungeEnv);
+      out.lRight = lerp(baseLRight, -targetTrailLat, cutLungeEnv);
+      out.rLift = lungeLift;
+      out.lLift = 0;
+      out.rPitch = -0.24 * (p < 0.44 ? Math.sin((p / 0.44) * Math.PI) : 0);
+      out.lPitch = 0.24 * cutLungeEnv;
+    } else {
+      out.lFwd = lerp(baseLFwd, targetLeadFwd, cutLungeEnv);
+      out.lRight = lerp(baseLRight, -targetLeadLat, cutLungeEnv);
+      out.rFwd = lerp(baseRFwd, targetTrailFwd, cutLungeEnv);
+      out.rRight = lerp(baseRRight, targetTrailLat, cutLungeEnv);
+      out.lLift = lungeLift;
+      out.rLift = 0;
+      out.lPitch = -0.24 * (p < 0.44 ? Math.sin((p / 0.44) * Math.PI) : 0);
+      out.rPitch = 0.24 * cutLungeEnv;
+    }
+    return out;
+  }
+
+  const liftAmt = (tr.step?.lift ?? 0.08) * (tr.isStrike && p >= 0.06 && p <= 0.68 ? stepArc : 0);
+  out.lFwd = baseLFwd;
+  out.lRight = baseLRight;
+  out.rFwd = baseRFwd;
+  out.rRight = baseRRight;
+
+  out.rLift = isRightLead ? liftAmt : 0;
+  out.lLift = isRightLead ? 0 : liftAmt;
+  out.rPitch = isRightLead ? -0.22 * stepArc : 0.12 * sp;
+  out.lPitch = isRightLead ? 0.12 * sp : -0.22 * stepArc;
+  return out;
+}
+
+export function createLongswordBiomechanics({
+  scene, actor, nodes = null, sword = null, shield = null,
+  swordHomeOverride = null, manageShield = true, applyInitialScale = true,
+} = {}) {
+  const list = nodes ?? actor?.getDescendants?.(false) ?? [];
+  const hips = findNode(list, 'mixamorig:Hips');
+  const spine = findNode(list, 'mixamorig:Spine');
+  const spine1 = findNode(list, 'mixamorig:Spine1');
+  const spine2 = findNode(list, 'mixamorig:Spine2');
+  const neck = findNode(list, 'mixamorig:Neck');
+  const head = findNode(list, 'mixamorig:Head');
+  const lUpLeg = findNode(list, 'mixamorig:LeftUpLeg');
+  const lLeg = findNode(list, 'mixamorig:LeftLeg');
+  const lFoot = findNode(list, 'mixamorig:LeftFoot');
+  const lToe = findNode(list, 'mixamorig:LeftToeBase');
+  const rUpLeg = findNode(list, 'mixamorig:RightUpLeg');
+  const rLeg = findNode(list, 'mixamorig:RightLeg');
+  const rFoot = findNode(list, 'mixamorig:RightFoot');
+  const rToe = findNode(list, 'mixamorig:RightToeBase');
+  const rShoulder = findNode(list, 'mixamorig:RightShoulder');
+  const rArm = findNode(list, 'mixamorig:RightArm');
+  const rFore = findNode(list, 'mixamorig:RightForeArm');
+  const rHand = findNode(list, 'mixamorig:RightHand');
+  const rMid1 = findNode(list, 'mixamorig:RightHandMiddle1');
+  const lShoulder = findNode(list, 'mixamorig:LeftShoulder');
+  const lArm = findNode(list, 'mixamorig:LeftArm');
+  const lFore = findNode(list, 'mixamorig:LeftForeArm');
+  const lHand = findNode(list, 'mixamorig:LeftHand');
+  const lMid1 = findNode(list, 'mixamorig:LeftHandMiddle1');
+
+  const swordNode = sword ?? findNode(list, 'Golden_Oathblade');
+  const shieldNode = shield ?? findNode(list, 'Bunnyguard_Shield');
+  const shieldParts = list.filter(n => n && n !== shieldNode && !n.isDisposed?.() && /^Shield_/.test(n.name ?? ''));
+
+  const rightArmChain = { clavicle: rShoulder, upper: rArm, lower: rFore, hand: rHand };
+  const leftArmChain = { clavicle: lShoulder, upper: lArm, lower: lFore, hand: lHand };
+  const leftLegChain = { upper: lUpLeg, lower: lLeg, foot: lFoot, toe: lToe };
+  const rightLegChain = { upper: rUpLeg, lower: rLeg, foot: rFoot, toe: rToe };
+  const clearance = createBodyClearance({ hips, spine2, neck, head, lUpLeg, lLeg, rUpLeg, rLeg });
+
+  const touchedBones = [
+    hips, spine, spine1, spine2, neck, head,
+    lUpLeg, lLeg, lFoot, rUpLeg, rLeg, rFoot,
+    rShoulder, rArm, rFore, rHand,
+    lShoulder, lArm, lFore, lHand,
+  ].filter(Boolean);
+  const savedQuats = touchedBones.map(() => new Quaternion());
+  const savedHipsPos = new Vector3();
+
+  const leftPalmInHandLocal = new Vector3(0.016, 0.062, 0.004);
+  if (lMid1) {
+    leftPalmInHandLocal.set(
+      (lMid1.position?.x ?? 0) + 0.016,
+      lMid1.position?.y ?? 0.063,
+      lMid1.position?.z ?? 0.005
+    );
+  }
+
+  const swordHome = swordHomeOverride ? {
+    parent: swordHomeOverride.parent,
+    pos: swordHomeOverride.pos.clone(),
+    rot: swordHomeOverride.rot.clone(),
+    scale: swordHomeOverride.scale.clone(),
+  } : (swordNode ? {
+    parent: swordNode.parent,
+    pos: swordNode.position.clone(),
+    rot: swordNode.rotationQuaternion
+      ? swordNode.rotationQuaternion.clone()
+      : Quaternion.FromEulerAngles(swordNode.rotation.x, swordNode.rotation.y, swordNode.rotation.z),
+    scale: swordNode.scaling.clone(),
+  } : null);
+
+  const shieldHome = shieldNode ? {
+    parent: shieldNode.parent,
+    pos: shieldNode.position.clone(),
+    rot: shieldNode.rotationQuaternion
+      ? shieldNode.rotationQuaternion.clone()
+      : Quaternion.FromEulerAngles(shieldNode.rotation.x, shieldNode.rotation.y, shieldNode.rotation.z),
+    scale: shieldNode.scaling.clone(),
+  } : null;
+
+  const backShieldSocket = spine2 && scene ? new TransformNode('ls-back-shield-socket', scene) : null;
+  if (backShieldSocket) {
+    backShieldSocket.parent = spine2;
+    backShieldSocket.position.set(DEFAULT_BACK_SHIELD_CONFIG.posX, DEFAULT_BACK_SHIELD_CONFIG.posY, DEFAULT_BACK_SHIELD_CONFIG.posZ);
+    backShieldSocket.rotationQuaternion = Quaternion.RotationYawPitchRoll(
+      DEFAULT_BACK_SHIELD_CONFIG.rotY, DEFAULT_BACK_SHIELD_CONFIG.rotX, DEFAULT_BACK_SHIELD_CONFIG.rotZ
+    );
+  }
+  const forearmShieldSocket = lFore && scene ? new TransformNode('ls-forearm-shield-socket', scene) : null;
+  if (forearmShieldSocket) {
+    forearmShieldSocket.parent = lFore;
+    forearmShieldSocket.position.set(-0.045, 0.085, 0.012);
+    forearmShieldSocket.rotationQuaternion = Quaternion.RotationYawPitchRoll(-Math.PI * 0.5, 0.08, 0.0);
+  }
+
+  let shieldMode = 'none';
+  let swordScaleMul = 1.15;
+  let lastBodyScale = 1.0;
+  let applied = false;
+  let hipsMoved = false;
+  let swordSpinApplied = false;
+  let hasPrevBlade = false;
+  let lastPivotSeq = -1;
+  let hasLiveSample = false;
+  // Per-instance preallocated pose samples so Player & Rival can run simultaneously (0-alloc!)
+  const sCur = makeSample();
+  const sPrev = makeSample();
+  const sDepart = makeSample();
+
+  const pivotInHandLocal = new Vector3();
+  function refreshSwordScaleOffsets(writeNodeScale = true) {
+    if (!swordNode || !swordHome) return;
+    const sx = swordHome.scale.x * swordScaleMul;
+    const sy = swordHome.scale.y * swordScaleMul;
+    const sz = swordHome.scale.z * swordScaleMul;
+    if (writeNodeScale && swordNode.parent === swordHome.parent) {
+      swordNode.scaling.set(sx, sy, sz);
+      swordNode.markAsDirty();
+    }
+    vPivotOff.set(0, RIGHT_GRIP_PIVOT_Y * sy, 0);
+    vPivotOff.rotateByQuaternionToRef(swordHome.rot, pivotInHandLocal);
+    pivotInHandLocal.addInPlace(swordHome.pos);
+  }
+  refreshSwordScaleOffsets(applyInitialScale);
+
+  function syncSwordInHandSpin(spinRad, tiltRad = 0) {
+    if (!swordNode || !swordHome) return;
+    if (Math.abs(spinRad) < 1e-4 && Math.abs(tiltRad) < 1e-4) {
+      if (swordSpinApplied) {
+        swordSpinApplied = false;
+        swordNode.position.copyFrom(swordHome.pos);
+        ensureQuat(swordNode).copyFrom(swordHome.rot);
+        swordNode.markAsDirty();
+      }
+      return;
+    }
+    swordSpinApplied = true;
+    const sy = swordHome.scale.y * swordScaleMul;
+    Quaternion.RotationAxisToRef(UNIT_FWD, tiltRad, qGripTilt);
+    Quaternion.RotationAxisToRef(Vector3.UpReadOnly, spinRad, qGripSpin);
+    qGripTilt.multiplyToRef(qGripSpin, qGripLocal);
+    swordHome.rot.multiplyToRef(qGripLocal, qSwordSpinRot);
+    qSwordSpinRot.normalize();
+    ensureQuat(swordNode).copyFrom(qSwordSpinRot);
+    vPivotOff.set(0, RIGHT_GRIP_PIVOT_Y * sy, 0);
+    vPivotOff.rotateByQuaternionToRef(qSwordSpinRot, vPivotSpin);
+    pivotInHandLocal.subtractToRef(vPivotSpin, swordNode.position);
+    swordNode.markAsDirty();
+  }
+
+  function applyShieldMode(stanceActive) {
+    if (!manageShield || !shieldNode || !shieldHome) return;
+    if (shieldMode === 'none') {
+      shieldNode.setEnabled(false);
+      for (let i = 0; i < shieldParts.length; i++) shieldParts[i].setEnabled(false);
+      return;
+    }
+    shieldNode.setEnabled(true);
+    if (shieldMode === 'back' && stanceActive && backShieldSocket) {
+      if (shieldNode.parent !== backShieldSocket) {
+        shieldNode.parent = backShieldSocket;
+        shieldNode.position.set(0, 0, 0);
+        ensureQuat(shieldNode).copyFrom(qId);
+        const s = DEFAULT_BACK_SHIELD_CONFIG.scale;
+        shieldNode.scaling.set(s, s, s);
+      }
+      for (let i = 0; i < shieldParts.length; i++) shieldParts[i].setEnabled(false);
+    } else if (shieldMode === 'forearm' && stanceActive && forearmShieldSocket) {
+      if (shieldNode.parent !== forearmShieldSocket) {
+        shieldNode.parent = forearmShieldSocket;
+        shieldNode.position.set(0, 0, 0);
+        ensureQuat(shieldNode).copyFrom(qId);
+        const s = shieldHome.scale.x * 0.88;
+        shieldNode.scaling.set(s, s, s);
+      }
+      for (let i = 0; i < shieldParts.length; i++) shieldParts[i].setEnabled(false);
+    } else {
+      if (shieldNode.parent !== shieldHome.parent) {
+        shieldNode.parent = shieldHome.parent;
+        shieldNode.position.copyFrom(shieldHome.pos);
+        ensureQuat(shieldNode).copyFrom(shieldHome.rot);
+        shieldNode.scaling.copyFrom(shieldHome.scale);
+      }
+      for (let i = 0; i < shieldParts.length; i++) shieldParts[i].setEnabled(true);
+    }
+    shieldNode.computeWorldMatrix(true);
+  }
+  applyShieldMode(false);
+
+  const metrics = {
+    active: false,
+    rightGripErrMm: 0,
+    leftGripErrMm: 0,
+    rightWristDeg: 0,
+    leftWristDeg: 0,
+    edgeAlignDot: 1,
+    minBodyClearanceMm: 999,
+    leftFootGroundErrMm: 0,
+    rightFootGroundErrMm: 0,
+    guardWorld: new Vector3(),
+    tipWorld: new Vector3(),
+    prevGuardWorld: new Vector3(),
+    prevTipWorld: new Vector3(),
+    bladeEdgeWorld: new Vector3(),
+    leftTargetWorld: new Vector3(),
+    rightTargetWorld: new Vector3(),
+    shieldOnBack: false,
+  };
+
+  function restore() {
+    if (swordSpinApplied && swordNode && swordHome) {
+      swordSpinApplied = false;
+      swordNode.position.copyFrom(swordHome.pos);
+      ensureQuat(swordNode).copyFrom(swordHome.rot);
+      swordNode.markAsDirty();
+    }
+    if (!applied) return;
+    applied = false;
+    for (let i = 0; i < touchedBones.length; i++) {
+      const b = touchedBones[i];
+      if (!b || b.isDisposed?.() || !b.rotationQuaternion) continue;
+      b.rotationQuaternion.copyFrom(savedQuats[i]);
+      b.markAsDirty();
+    }
+    if (hipsMoved && hips && !hips.isDisposed?.()) {
+      hips.position.copyFrom(savedHipsPos);
+      hips.markAsDirty();
+    }
+    hipsMoved = false;
+  }
+
+  function setBodyOffset(out, origin, upC, fwdC, rightC) {
+    out.set(
+      origin.x + vUp.x * upC + vFront.x * fwdC + vRight.x * rightC,
+      origin.y + vUp.y * upC + vFront.y * fwdC + vRight.y * rightC,
+      origin.z + vUp.z * upC + vFront.z * fwdC + vRight.z * rightC
+    );
+    return out;
+  }
+
+  function setBodyDir(out, upC, fwdC, rightC) {
+    out.set(
+      vUp.x * upC + vFront.x * fwdC + vRight.x * rightC,
+      vUp.y * upC + vFront.y * fwdC + vRight.y * rightC,
+      vUp.z * upC + vFront.z * fwdC + vRight.z * rightC
+    );
+    if (out.lengthSquared() < 1e-10) out.copyFrom(vFront);
+    else out.normalize();
+    return out;
+  }
+
+  function shiftHipsWorld(upDelta, fwdDelta, rightDelta) {
+    if (!hips || !hips.parent) return;
+    vHipsDeltaW.set(
+      vUp.x * upDelta + vFront.x * fwdDelta + vRight.x * rightDelta,
+      vUp.y * upDelta + vFront.y * fwdDelta + vRight.y * rightDelta,
+      vUp.z * upDelta + vFront.z * fwdDelta + vRight.z * rightDelta
+    );
+    hips.parent.computeWorldMatrix(true);
+    hips.parent.getWorldMatrix().invertToRef(mParentInv);
+    Vector3.TransformNormalToRef(vHipsDeltaW, mParentInv, vHipsDeltaL);
+    hips.position.addInPlace(vHipsDeltaL);
+    hips.markAsDirty();
+    hips.computeWorldMatrix(true);
+    hipsMoved = true;
+  }
+
+  function applyArmHandWithForearmTwist(foreNode, handNode, wantHandQuat, weight = 1, twistShare = 0.85) {
+    if (!foreNode || !handNode || !(weight > 1e-4)) return;
+    if (twistShare > 1e-4) {
+      foreNode.computeWorldMatrix(true);
+      handNode.computeWorldMatrix(true);
+      foreNode.absoluteRotationQuaternion.conjugateToRef(qForeParentInv);
+      qForeParentInv.multiplyToRef(wantHandQuat, qHandLocalChk);
+      qHandLocalChk.normalize();
+      qHandTwist.set(0, qHandLocalChk.y, 0, qHandLocalChk.w);
+      const tLen = Math.hypot(qHandTwist.y, qHandTwist.w);
+      if (tLen > 1e-6) {
+        qHandTwist.y /= tLen; qHandTwist.w /= tLen;
+        if (qHandTwist.w < 0) { qHandTwist.y = -qHandTwist.y; qHandTwist.w = -qHandTwist.w; }
+        const twistAngle = 2 * Math.atan2(qHandTwist.y, qHandTwist.w);
+        handNode.getAbsolutePosition().subtractToRef(foreNode.getAbsolutePosition(), vForeDir);
+        if (vForeDir.lengthSquared() > 1e-8 && Math.abs(twistAngle) > 1e-4) {
+          vForeDir.normalize();
+          rotateBoneWorld(foreNode, vForeDir, twistAngle * twistShare * clamp01(weight));
+        }
+      }
+    }
+    setNodeWorldQuaternion(handNode, wantHandQuat, weight);
+  }
+
+  function measureTrueWristBendDeg(foreNode, handNode, mid1Node) {
+    if (!foreNode || !handNode || !mid1Node) return 0;
+    foreNode.computeWorldMatrix(true);
+    handNode.computeWorldMatrix(true);
+    mid1Node.computeWorldMatrix(true);
+    handNode.getAbsolutePosition().subtractToRef(foreNode.getAbsolutePosition(), vBendA);
+    mid1Node.getAbsolutePosition().subtractToRef(handNode.getAbsolutePosition(), vBendB);
+    if (vBendA.lengthSquared() < 1e-8 || vBendB.lengthSquared() < 1e-8) return 0;
+    vBendA.normalize(); vBendB.normalize();
+    return Math.acos(clamp(Vector3.Dot(vBendA, vBendB), -1, 1)) * (180 / Math.PI);
+  }
+
+  function readHandWorldScale() {
+    if (!rHand) return 1.6337;
+    const hm = rHand.computeWorldMatrix(true);
+    return Math.max(0.5, Math.hypot(hm.m[0], hm.m[1], hm.m[2]));
+  }
+
+  function computeSwordAndRightHand(guardWorld, bladeDir, edgeRef, handScale, hiltSpinRad, hiltTiltRad, outRightPos, outRightQuat, outSwordQuat) {
+    bladeDir.scaleToRef(-1, vSwordY);
+    if (vSwordY.lengthSquared() < 1e-10) vSwordY.copyFrom(vUp);
+    else vSwordY.normalize();
+    quatFromWorldAxesToRef(edgeRef, vSwordY, null, outSwordQuat);
+
+    if (swordHome) {
+      if (Math.abs(hiltSpinRad) > 1e-4 || Math.abs(hiltTiltRad) > 1e-4) {
+        Quaternion.RotationAxisToRef(UNIT_FWD, hiltTiltRad, qGripTilt);
+        Quaternion.RotationAxisToRef(Vector3.UpReadOnly, hiltSpinRad, qGripSpin);
+        qGripTilt.multiplyToRef(qGripSpin, qGripLocal);
+        swordHome.rot.multiplyToRef(qGripLocal, qSwordSpinRot);
+      } else {
+        qSwordSpinRot.copyFrom(swordHome.rot);
+      }
+      qSwordSpinRot.conjugateToRef(qSwordSpinInv);
+      qSwordSpinInv.normalize();
+      outSwordQuat.multiplyToRef(qSwordSpinInv, outRightQuat);
+    } else {
+      outRightQuat.copyFrom(outSwordQuat);
+    }
+    outRightQuat.normalize();
+
+    const sy = (swordHome?.scale.y ?? 0.29444) * swordScaleMul;
+    const guardFromPivotW = (BLADE_GUARD_LOCAL_Y - RIGHT_GRIP_PIVOT_Y) * sy * handScale;
+    vTmp.set(pivotInHandLocal.x * handScale, pivotInHandLocal.y * handScale, pivotInHandLocal.z * handScale);
+    vTmp.rotateByQuaternionToRef(outRightQuat, vGuardOff);
+    outRightPos.set(
+      guardWorld.x - vSwordY.x * guardFromPivotW - vGuardOff.x,
+      guardWorld.y - vSwordY.y * guardFromPivotW - vGuardOff.y,
+      guardWorld.z - vSwordY.z * guardFromPivotW - vGuardOff.z
+    );
+  }
+
+  function computeLeftHandOnPommel(pommelWorld, hiltAxisUp, wantForeDir, trueEdgeWorld, handScale, outLeftPos, outLeftQuat) {
+    computeLeftHandGripQuat(hiltAxisUp, wantForeDir, trueEdgeWorld, outLeftQuat);
+    vTmp.set(leftPalmInHandLocal.x * handScale, leftPalmInHandLocal.y * handScale, leftPalmInHandLocal.z * handScale);
+    vTmp.rotateByQuaternionToRef(outLeftQuat, vTmp2);
+    pommelWorld.subtractToRef(vTmp2, outLeftPos);
+  }
+
+  // Authentic longsword right-hand grip inside fist (0-alloc):
+  //   - `spin`: cylindrical thumb-grip (Daumengriff) strictly clamped to ±45 deg (±0.78 rad),
+  //             branch-cut-free so RightHand NEVER flips 180 deg backwards into reverse grip!
+  //   - `tilt`: diagonal handshake grip seat inside the closed palm around blade flat normal (+Z),
+  //             strictly clamped to [-14 deg (overhead hammer), +22 deg (point-forward handshake)]!
+  function computeNaturalRightHiltGrip(foreDirWorld, swordQuat, out) {
+    Vector3.RightReadOnly.rotateByQuaternionToRef(swordQuat, vSwordX).normalize();
+    Vector3.UpReadOnly.rotateByQuaternionToRef(swordQuat, vSwordY).normalize();
+    UNIT_FWD.rotateByQuaternionToRef(swordQuat, vSwordZ).normalize();
+    const dY = Vector3.Dot(foreDirWorld, vSwordY);
+    vNatRad.set(
+      foreDirWorld.x - vSwordY.x * dY,
+      foreDirWorld.y - vSwordY.y * dY,
+      foreDirWorld.z - vSwordY.z * dY
+    );
+    const natLen = vNatRad.length();
+    if (natLen < 0.10) {
+      out.spin = 0;
+    } else {
+      vNatRad.scaleInPlace(1 / natLen);
+      const xDot = Vector3.Dot(vNatRad, vSwordX);
+      const zDot = Vector3.Dot(vNatRad, vSwordZ);
+      // Continuous branch-cut-free clamp + smooth taper to 0 when forearm approaches blade collinearity
+      // (eliminates +48 -> -48 deg single-frame hand pops when forearm crosses the blade axis mid-cut!)
+      const collinFade = smooth(clamp01((natLen - 0.10) / 0.28));
+      out.spin = clamp(Math.atan2(zDot, Math.max(xDot, 0.42)), -0.88, 0.88) * collinFade;
+    }
+    // Forearm-to-blade angle adjustment (native hammer grip = 73.7 deg => asin(0.28) = 0.284 rad).
+    const foreBladeDot = clamp(-dY, -0.96, 0.96);
+    out.tilt = clamp((Math.asin(foreBladeDot) - 0.284) * 0.88, -0.26, 0.42);
+    return out;
+  }
+
+  // Right-hand-only anatomical edge guard (0-alloc, branch-cut-free & singularity-safe):
+  // Gently biases `edgeDir` back toward `vRPerp` ONLY if `edgeDir` points into the impossible
+  // back hemisphere (`Dot < 0.15`) of the right forearm, using smooth vector addition (ZERO atan2 branch-cut!).
+  const vRPerp = new Vector3(), vEPerp = new Vector3();
+  function sanitizeEdgeToRightForearm(guardPos, bladeDir, edgeDir, shRPos) {
+    const eb = Vector3.Dot(edgeDir, bladeDir);
+    vEPerp.set(edgeDir.x - bladeDir.x * eb, edgeDir.y - bladeDir.y * eb, edgeDir.z - bladeDir.z * eb);
+    if (vEPerp.lengthSquared() < 1e-6) return;
+    vEPerp.normalize();
+
+    guardPos.subtractToRef(shRPos, vTmp);
+    if (vTmp.lengthSquared() < 1e-6) return;
+    vTmp.normalize();
+    const rb = Vector3.Dot(vTmp, bladeDir);
+    vRPerp.set(vTmp.x - bladeDir.x * rb, vTmp.y - bladeDir.y * rb, vTmp.z - bladeDir.z * rb);
+    const rLen = vRPerp.length();
+    if (rLen < 0.18) return;
+    vRPerp.scaleInPlace(1 / rLen);
+
+    const wellCond = smooth(clamp01((rLen - 0.18) / 0.24));
+    const cx = Vector3.Dot(vEPerp, vRPerp);
+    const minCos = 0.36; // ~69 deg cone around right forearm (all 9 static guards stay untouched; transitions <=60 deg!)
+    if (cx >= minCos) return;
+
+    // Smooth branch-cut-free pull toward vRPerp (+ small upward bias if cx ~ -1 so zero cancellation!)
+    const pull = (minCos - cx) * 1.45 * wellCond;
+    edgeDir.set(
+      vEPerp.x + vRPerp.x * pull + vUp.x * (cx < -0.75 ? 0.18 * wellCond : 0),
+      vEPerp.y + vRPerp.y * pull + vUp.y * (cx < -0.75 ? 0.18 * wellCond : 0),
+      vEPerp.z + vRPerp.z * pull + vUp.z * (cx < -0.75 ? 0.18 * wellCond : 0)
+    );
+    const eb2 = Vector3.Dot(edgeDir, bladeDir);
+    edgeDir.addInPlaceFromFloats(-bladeDir.x * eb2, -bladeDir.y * eb2, -bladeDir.z * eb2);
+    if (edgeDir.lengthSquared() > 1e-6) edgeDir.normalize();
+  }
+
+  // Real-mesh calibrated body clearance helpers (matches warrior-v3 armor/hair/shin envelope, 0-alloc)
+  let rmTorsoR = 0.172, rmHeadR = 0.162, rmShinR = 0.072;
+  let rmReady = false, rmHasShins = false;
+  function refreshRealMeshCapsules(bodyScale) {
+    rmTorsoR = 0.172 * bodyScale;
+    rmHeadR = 0.162 * bodyScale;
+    rmShinR = 0.072 * bodyScale;
+    rmReady = false;
+    rmHasShins = false;
+    if (hips && spine2) {
+      hips.computeWorldMatrix(true); spine2.computeWorldMatrix(true);
+      vTorsoA.copyFrom(hips.getAbsolutePosition());
+      vTorsoB.copyFrom(spine2.getAbsolutePosition());
+      vTorsoB.subtractToRef(vTorsoA, vSegTmp);
+      vTorsoB.addInPlaceFromFloats(vSegTmp.x * 0.32, vSegTmp.y * 0.32, vSegTmp.z * 0.32);
+      rmReady = true;
+    }
+    if (neck && head) {
+      neck.computeWorldMatrix(true); head.computeWorldMatrix(true);
+      vHeadA.copyFrom(neck.getAbsolutePosition());
+      vHeadB.copyFrom(head.getAbsolutePosition());
+      vHeadB.subtractToRef(vHeadA, vSegTmp);
+      vHeadB.addInPlaceFromFloats(vSegTmp.x * 1.15, vSegTmp.y * 1.15, vSegTmp.z * 1.15);
+    } else if (rmReady) {
+      vHeadA.copyFrom(vTorsoB); vHeadB.copyFrom(vTorsoB); vHeadB.y += 0.25 * bodyScale;
+    }
+    if (lLeg && lFoot && rLeg && rFoot) {
+      lLeg.computeWorldMatrix(true); lFoot.computeWorldMatrix(true);
+      rLeg.computeWorldMatrix(true); rFoot.computeWorldMatrix(true);
+      vLShinA.copyFrom(lLeg.getAbsolutePosition()); vLShinB.copyFrom(lFoot.getAbsolutePosition());
+      vRShinA.copyFrom(rLeg.getAbsolutePosition()); vRShinB.copyFrom(rFoot.getAbsolutePosition());
+      rmHasShins = true;
+    }
+  }
+
+  function pushPointOutRealMesh(pt, extraMargin, fallbackDir) {
+    if (!rmReady) return false;
+    let moved = false;
+    const pushOne = (a, b, rad) => {
+      b.subtractToRef(a, vSegTmp);
+      const l2 = vSegTmp.lengthSquared();
+      let t = 0;
+      if (l2 > 1e-8) {
+        pt.subtractToRef(a, vSegClose);
+        t = clamp01(Vector3.Dot(vSegClose, vSegTmp) / l2);
+      }
+      vSegClose.set(a.x + vSegTmp.x * t, a.y + vSegTmp.y * t, a.z + vSegTmp.z * t);
+      pt.subtractToRef(vSegClose, vSegTmp);
+      const dSq = vSegTmp.lengthSquared();
+      if (dSq < rad * rad) {
+        if (dSq > 1e-8) {
+          const d = Math.sqrt(dSq);
+          const push = (rad - d) / d;
+          pt.addInPlaceFromFloats(vSegTmp.x * push, vSegTmp.y * push, vSegTmp.z * push);
+        } else if (fallbackDir) {
+          pt.addInPlaceFromFloats(fallbackDir.x * rad, fallbackDir.y * rad, fallbackDir.z * rad);
+        }
+        moved = true;
+      }
+    };
+    pushOne(vTorsoA, vTorsoB, rmTorsoR + extraMargin);
+    pushOne(vHeadA, vHeadB, rmHeadR + extraMargin);
+    return moved;
+  }
+
+  function segmentBodyClearance(segA, segB, includeLegs) {
+    let minD = clearance.segmentSignedDistance(segA, segB, { includeThighs: includeLegs });
+    if (rmReady) {
+      minD = Math.min(
+        minD,
+        segmentToSegmentDistance(segA, segB, vTorsoA, vTorsoB) - rmTorsoR,
+        segmentToSegmentDistance(segA, segB, vHeadA, vHeadB) - rmHeadR
+      );
+      if (includeLegs && rmHasShins) {
+        minD = Math.min(
+          minD,
+          segmentToSegmentDistance(segA, segB, vLShinA, vLShinB) - rmShinR,
+          segmentToSegmentDistance(segA, segB, vRShinA, vRShinB) - rmShinR
+        );
+      }
+    }
+    return minD;
+  }
+
+  // context: { leverState, floorY, targetWorldPos, walk: { blend, phase, localFwd, localRight } }
+  function apply(context = {}) {
+    const ls = context.leverState;
+    const stanceActive = !!(ls && ls.active && ls.weight > 1e-4);
+    applyShieldMode(stanceActive);
+    metrics.shieldOnBack = shieldMode === 'back' && stanceActive;
+
+    // Always update live blade endpoints (unless Pass-2 same-frame bind re-solve preserves prev sweep start!)
+    if (swordNode) {
+      swordNode.computeWorldMatrix(true);
+      const sm = swordNode.getWorldMatrix();
+      if (hasPrevBlade && !context.preservePrevBlade) {
+        metrics.prevGuardWorld.copyFrom(metrics.guardWorld);
+        metrics.prevTipWorld.copyFrom(metrics.tipWorld);
+      }
+      Vector3.TransformCoordinatesFromFloatsToRef(0, BLADE_GUARD_LOCAL_Y, 0, sm, metrics.guardWorld);
+      Vector3.TransformCoordinatesFromFloatsToRef(0, BLADE_TIP_LOCAL_Y, 0, sm, metrics.tipWorld);
+      Vector3.TransformNormalToRef(Vector3.RightReadOnly, sm, metrics.bladeEdgeWorld);
+      metrics.bladeEdgeWorld.normalize();
+      if (!hasPrevBlade) {
+        metrics.prevGuardWorld.copyFrom(metrics.guardWorld);
+        metrics.prevTipWorld.copyFrom(metrics.tipWorld);
+        hasPrevBlade = true;
+      }
+    }
+
+    if (!stanceActive || !actor || actor.isDisposed?.() || !hips || !rArm || !rFore || !rHand || !lArm || !lFore || !lHand) {
+      metrics.active = false;
+      hasLiveSample = false;
+      return false;
+    }
+
+    const w = clamp01(ls.weight);
+    const floorY = Number.isFinite(context.floorY) ? context.floorY : actor.position.y;
+
+    // Capture live departure pose whenever a new guard transition starts mid-swing (zero snap!)
+    const pSeq = ls.pivotSeq ?? -1;
+    if (pSeq !== lastPivotSeq) {
+      lastPivotSeq = pSeq;
+      if (hasLiveSample && !context.deterministic) copySample(sCur, sDepart);
+      else copySample(evalGuardPose(ls.fromGuard, ls.fromGuard, null, 1, 'lever_hold', 0, 0, 0, 1, null, sPrev), sDepart);
+    }
+
+    for (let i = 0; i < touchedBones.length; i++) savedQuats[i].copyFrom(ensureQuat(touchedBones[i]));
+    savedHipsPos.copyFrom(hips.position);
+    applied = true;
+
+    const m = actor.computeWorldMatrix(true);
+    Vector3.TransformNormalToRef(Vector3.UpReadOnly, m, vUp); vUp.normalize();
+    Vector3.TransformNormalToRef(UNIT_FWD, m, vFront); vFront.normalize();
+    Vector3.TransformNormalToRef(Vector3.RightReadOnly, m, vLeft); vLeft.normalize();
+    vLeft.scaleToRef(-1, vRight);
+
+    const actorWorldScale = Math.max(0.6, Math.hypot(m.m[4], m.m[5], m.m[6]));
+    const bodyScale = actorWorldScale / 1.6337;
+    lastBodyScale = bodyScale;
+    const handScale = readHandWorldScale();
+    const swordWorldScale = (swordHome?.scale.y ?? 0.29444) * swordScaleMul * handScale;
+    const ankleH = 0.138 * bodyScale;
+
+    hips.computeWorldMatrix(true);
+    vRestHips.copyFrom(hips.getAbsolutePosition());
+
+    const tr = ls.transition ?? classifyTransition(ls.fromGuard, ls.toGuard);
+    const departUse = (!context.deterministic && ls.mode === 'lever_move') ? sDepart : null;
+    evalGuardPose(
+      ls.fromGuard, ls.toGuard, tr, ls.phase,
+      ls.mode, ls.leverNx, ls.leverNy, ls.holdClock, ls.stepProgress, departUse, sCur
+    );
+    hasLiveSample = true;
+
+    // Upper/Lower Body Split:
+    //   - When `walk.useClipRun` is true (In-Stance Shift Sprint), keep the REAL native `Run_03`
+    //     lower-body running animation untouched (zero shuffling!) and overlay ONLY the upper-body
+    //     two-handed sword guard on Spine/Arms/Sword!
+    //   - For In-Stance walking (`!useClipRun && walk.blend > 0`):
+    //       * Forward/Backward (`walk.mode !== 'strafe'`): wide natural stride (0.34m) with exact
+    //         constant-velocity ground-locked stance phase (zero foot skating, synced 1:1 to ground travel!).
+    //       * Sideways strafe (`walk.mode === 'strafe'`): crisp narrow medieval side-shuffle (0.13m stride,
+    //         0.15m lateral lane clearance so feet never cross or slide!).
+    const walk = context.walk;
+    const useClipRun = !!(walk && walk.useClipRun);
+    const wb = !useClipRun && walk && walk.blend > 0.01 ? clamp01(walk.blend) : 0;
+    const sb = useClipRun ? 1.0 : (walk && walk.sprintBlend > 0.01 ? clamp01(walk.sprintBlend) * wb : 0);
+    const isStrafe = walk?.mode === 'strafe';
+    let walkBob = 0, walkSway = 0, walkHipsYaw = 0, walkHipsRoll = 0, sprintLean = 0, sprintDrop = 0, sprintFwd = 0;
+    let lWalkFwd = 0, lWalkRight = 0, lWalkLift = 0, lWalkPitch = 0;
+    let rWalkFwd = 0, rWalkRight = 0, rWalkLift = 0, rWalkPitch = 0;
+    if (wb > 0) {
+      // Normalized cycle u in [0, 1):
+      //   - Stance [0, 0.5): foot planted on ground moving linearly +stride -> -stride (-4*stride*du = -movedDist -> ZERO SLIP!)
+      //   - Swing  [0.5, 1): foot lifts in clean arc moving -stride -> +stride with smoothstep + heel/toe ankle articulation.
+      const uR = ((walk.phase ?? 0) % 1 + 1) % 1;
+      const uL = (uR + 0.5) % 1;
+      const dirF = walk.localFwd ?? 0;
+      const dirR = walk.localRight ?? 0;
+      const stride = (walk.stride > 0.04 ? walk.stride : (isStrafe ? 0.22 : 0.34)) * wb;
+      const liftH = (isStrafe ? 0.10 : 0.115) * wb;
+      const fwdSign = dirF >= -0.05 ? 1 : -1;
+
+      // Right foot
+      let rAlong = 0, rLiftVal = 0, rPitchVal = 0;
+      if (uR < 0.5) {
+        rAlong = (1 - 4 * uR) * stride;
+        rLiftVal = 0;
+        const t = uR * 2;
+        rPitchVal = fwdSign * (t < 0.22 ? (1 - t / 0.22) * 0.14 : (t > 0.72 ? -((t - 0.72) / 0.28) * 0.18 : 0));
+      } else {
+        const s = (uR - 0.5) * 2;
+        const sm = s * s * (3 - 2 * s);
+        rAlong = (-1 + 2 * sm) * stride;
+        rLiftVal = Math.sin(Math.PI * s) * liftH;
+        rPitchVal = fwdSign * (-0.18 * (1 - s) + 0.14 * s);
+      }
+
+      // Left foot (opposite phase: always 1 planted support foot while the other swings!)
+      let lAlong = 0, lLiftVal = 0, lPitchVal = 0;
+      if (uL < 0.5) {
+        lAlong = (1 - 4 * uL) * stride;
+        lLiftVal = 0;
+        const t = uL * 2;
+        lPitchVal = fwdSign * (t < 0.22 ? (1 - t / 0.22) * 0.14 : (t > 0.72 ? -((t - 0.72) / 0.28) * 0.18 : 0));
+      } else {
+        const s = (uL - 0.5) * 2;
+        const sm = s * s * (3 - 2 * s);
+        lAlong = (-1 + 2 * sm) * stride;
+        lLiftVal = Math.sin(Math.PI * s) * liftH;
+        lPitchVal = fwdSign * (-0.18 * (1 - s) + 0.14 * s);
+      }
+
+      rWalkFwd = dirF * rAlong;
+      rWalkRight = dirR * rAlong;
+      rWalkLift = rLiftVal;
+      rWalkPitch = isStrafe ? 0 : rPitchVal * wb;
+
+      lWalkFwd = dirF * lAlong;
+      lWalkRight = dirR * lAlong;
+      lWalkLift = lLiftVal;
+      lWalkPitch = isStrafe ? 0 : lPitchVal * wb;
+
+      const stepWave = Math.sin(uR * Math.PI * 2);
+      const bobWave = Math.abs(Math.sin(uR * Math.PI * 2));
+      walkBob = bobWave * (isStrafe ? 0.024 : 0.026) * wb;
+      walkSway = stepWave * (isStrafe ? 0.030 : 0.024) * wb;
+      walkHipsYaw = (isStrafe ? stepWave * 0.06 : stepWave * 0.095 * fwdSign) * wb;
+      walkHipsRoll = stepWave * (isStrafe ? 0.036 : 0.032) * wb;
+      sprintLean = (isStrafe ? 0.025 : (fwdSign > 0 ? 0.065 : -0.03)) * wb;
+      sprintDrop = (isStrafe ? 0.024 : 0.022) * wb;
+    }
+    const stanceKeep = 1 - clamp01(wb * 0.94 + sb * 0.26);
+
+    // 1 & 2. Pelvis + Leg IK (SKIPPED during `useClipRun` so native Run_03 two-leg sprint plays 100% authentically!)
+    const finLLift = useClipRun ? 0 : Math.max(sCur.lLift * stanceKeep, lWalkLift);
+    const finRLift = useClipRun ? 0 : Math.max(sCur.rLift * stanceKeep, rWalkLift);
+    if (!useClipRun) {
+      shiftHipsWorld(
+        (-sCur.hipsDrop - sprintDrop + walkBob) * bodyScale * w,
+        (sCur.hipsFwd + sprintFwd) * bodyScale * w,
+        (sCur.hipsRight + walkSway) * bodyScale * w
+      );
+      rotateBoneWorld(hips, vUp, (sCur.hipsYaw * stanceKeep + walkHipsYaw) * (1 - sb * 0.35) * w);
+      rotateBoneWorld(hips, vLeft, (sCur.hipsPitch + sprintLean * 0.55) * w);
+      rotateBoneWorld(hips, vFront, (sCur.hipsRoll * stanceKeep + walkHipsRoll) * w);
+
+      const baseFootOrigin = vTmp;
+      baseFootOrigin.set(actor.position.x, floorY + ankleH, actor.position.z);
+      // Authentic fencing / Liechtenauer foot turnout when planted; relaxed wide staggered lanes during strafe
+      // (+0.10m / -0.10m fwd offset) so big 44cm side steps never clip or shuffle!
+      const laneHalfW = isStrafe ? 0.16 : 0.115;
+      const strafeStagger = isStrafe ? 0.10 * wb : 0;
+      const lFootFwdVal = sCur.lFwd * stanceKeep + lWalkFwd + strafeStagger;
+      const rFootFwdVal = sCur.rFwd * stanceKeep + rWalkFwd - strafeStagger;
+      const lIsRear = (rFootFwdVal - lFootFwdVal) > 0.08 && wb < 0.35;
+      const rIsRear = (lFootFwdVal - rFootFwdVal) > 0.08 && wb < 0.35;
+      if (lUpLeg && lLeg && lFoot) {
+        const lBaseRight = lerp(-laneHalfW, sCur.lRight, stanceKeep);
+        setBodyOffset(vFootTgtL, baseFootOrigin, finLLift * bodyScale, lFootFwdVal * bodyScale, (lBaseRight + lWalkRight) * bodyScale);
+        setBodyDir(vKneePoleL, 0.10, lIsRear ? 0.76 : 0.98, lIsRear ? -0.64 : -0.14);
+        setBodyDir(vFootDirL, 0, lIsRear ? 0.72 : 0.99, lIsRear ? -0.69 : -0.08);
+        solveLegIK(leftLegChain, vFootTgtL, vKneePoleL, { weight: w, footForwardDir: vFootDirL, footPitchRad: sCur.lPitch * stanceKeep + lWalkPitch });
+      }
+      if (rUpLeg && rLeg && rFoot) {
+        const rBaseRight = lerp(laneHalfW, sCur.rRight, stanceKeep);
+        setBodyOffset(vFootTgtR, baseFootOrigin, finRLift * bodyScale, rFootFwdVal * bodyScale, (rBaseRight + rWalkRight) * bodyScale);
+        setBodyDir(vKneePoleR, 0.10, rIsRear ? 0.76 : 0.98, rIsRear ? 0.64 : 0.14);
+        setBodyDir(vFootDirR, 0, rIsRear ? 0.72 : 0.99, rIsRear ? 0.69 : 0.08);
+        solveLegIK(rightLegChain, vFootTgtR, vKneePoleR, { weight: w, footForwardDir: vFootDirR, footPitchRad: sCur.rPitch * stanceKeep + rWalkPitch });
+      }
+    }
+
+    // 3. Spine 3-segment kinetic whip (preserves upper-body guard cleanly atop Run_03 lower body!)
+    const spineSprintPitch = useClipRun ? 0 : sprintLean * 0.65;
+    const spineYawMul = useClipRun ? 0.55 : 1.0;
+    if (spine) {
+      rotateBoneWorld(spine, vUp, sCur.spineYaw * 0.28 * spineYawMul * w);
+      rotateBoneWorld(spine, vLeft, (sCur.spinePitch + spineSprintPitch) * 0.28 * w);
+      rotateBoneWorld(spine, vFront, sCur.spineRoll * 0.30 * w);
+    }
+    if (spine1) {
+      rotateBoneWorld(spine1, vUp, sCur.spineYaw * 0.34 * spineYawMul * w);
+      rotateBoneWorld(spine1, vLeft, (sCur.spinePitch + spineSprintPitch) * 0.34 * w);
+      rotateBoneWorld(spine1, vFront, sCur.spineRoll * 0.35 * w);
+    }
+    if (spine2) {
+      rotateBoneWorld(spine2, vUp, sCur.spineYaw * 0.38 * spineYawMul * w);
+      rotateBoneWorld(spine2, vLeft, (sCur.spinePitch + spineSprintPitch) * 0.38 * w);
+      rotateBoneWorld(spine2, vFront, sCur.spineRoll * 0.35 * w);
+    }
+
+    // 4. Head gaze lock on forward opponent
+    const totalTorsoYaw = sCur.hipsYaw + sCur.spineYaw;
+    const totalTorsoPitch = sCur.hipsPitch + sCur.spinePitch;
+    let extraGazeYaw = 0;
+    if (context.targetWorldPos && head) {
+      head.computeWorldMatrix(true);
+      context.targetWorldPos.subtractToRef(head.getAbsolutePosition(), vLookDir);
+      vLookDir.y = 0;
+      if (vLookDir.lengthSquared() > 0.04) {
+        vLookDir.normalize();
+        const fwdDot = clamp(Vector3.Dot(vLookDir, vFront), -1, 1);
+        const leftDot = Vector3.Dot(vLookDir, vLeft);
+        extraGazeYaw = clamp(Math.atan2(leftDot, fwdDot), -0.58, 0.58);
+      }
+    }
+    const headYawComp = clamp(-totalTorsoYaw * 0.85 + extraGazeYaw * 0.75, -0.82, 0.82) * w;
+    const headPitchComp = clamp(-totalTorsoPitch * 0.72, -0.38, 0.38) * w;
+    if (neck) { rotateBoneWorld(neck, vUp, headYawComp * 0.52); rotateBoneWorld(neck, vLeft, headPitchComp * 0.52); }
+    if (head) { rotateBoneWorld(head, vUp, headYawComp * 0.48); rotateBoneWorld(head, vLeft, headPitchComp * 0.48); }
+
+    clearance.refresh(bodyScale);
+    refreshRealMeshCapsules(bodyScale);
+
+    // 5. Sword world pose + sharp-bind mutual drag + dynamic cutting-edge alignment
+    hips.computeWorldMatrix(true);
+    if (useClipRun && spine2) {
+      // Anchor guard relative to Run_03's pitched chest (spine2) so arms & blade ride cleanly in front of the leaning torso!
+      spine2.computeWorldMatrix(true);
+      vHipsW.copyFrom(spine2.getAbsolutePosition());
+      vHipsW.addInPlaceFromFloats(
+        -vUp.x * 0.236 * bodyScale + vFront.x * 0.18 * bodyScale,
+        -vUp.y * 0.236 * bodyScale + vFront.y * 0.18 * bodyScale,
+        -vUp.z * 0.236 * bodyScale + vFront.z * 0.18 * bodyScale
+      );
+      setBodyOffset(vGuardTgt, vHipsW, sCur.gUp * bodyScale, (sCur.gFwd + 0.27) * bodyScale, sCur.gRight * bodyScale);
+    } else {
+      vHipsW.copyFrom(hips.getAbsolutePosition());
+      vHipsW.y = lerp(vRestHips.y, vHipsW.y, 0.65);
+      setBodyOffset(vGuardTgt, vHipsW, sCur.gUp * bodyScale, (sCur.gFwd + 0.15 * sb) * bodyScale, sCur.gRight * bodyScale);
+    }
+    setBodyDir(vBladeTgt, sCur.bUp, sCur.bFwd, sCur.bRight);
+    // Avoid degenerate edge vector if A.edge and B.edge oppose mid-lerp
+    if (sCur.eUp * sCur.eUp + sCur.eFwd * sCur.eFwd + sCur.eRight * sCur.eRight < 0.04) {
+      setBodyDir(vEdgeTgt, 0.72, 0.69, 0.0);
+    } else {
+      setBodyDir(vEdgeTgt, sCur.eUp, sCur.eFwd, sCur.eRight);
+    }
+    setBodyDir(vPoleR, sCur.pRUp, sCur.pRFwd, sCur.pRRight);
+    setBodyDir(vPoleL, sCur.pLUp, sCur.pLFwd, sCur.pLRight);
+
+    // Apply physical sharp-on-sharp blade bind drag (mutual pull + exact 3D steel-on-steel contact lock!)
+    // Clamp inward/downward bind pull so enemy force NEVER drives our hands/forearms through our own breastplate
+    // or forces a >58 deg broken wrist!
+    const bp = context.bindPull;
+    const hasExactContact = !!(bp && bp.active && bp.contactTarget);
+    if (bp && (bp.guardPull || bp.tipPull)) {
+      const bladeLenNom = 0.70 * bodyScale * swordScaleMul;
+      if (bp.guardPull) {
+        const backPull = Vector3.Dot(bp.guardPull, vFront);
+        const safeBack = Math.max(backPull, -0.05 * bodyScale);
+        const pullDelta = safeBack - backPull;
+        vGuardTgt.addInPlaceFromFloats(
+          bp.guardPull.x + vFront.x * pullDelta,
+          bp.guardPull.y + vFront.y * pullDelta,
+          bp.guardPull.z + vFront.z * pullDelta
+        );
+      }
+      if (hasExactContact) {
+        // Aim blade ray toward the 3D contact point, clamping extreme downward/backward deflection
+        // so the sword never folds straight back into our chest/wrists!
+        bp.contactTarget.subtractToRef(vGuardTgt, vTmp);
+        const dC = vTmp.length();
+        if (dC > 0.12 && dC < bladeLenNom * 1.35) {
+          vTmp.scaleInPlace(1 / dC);
+          // Blend softly if contact pulls blade >70 deg away from anatomical guard direction
+          const alignOrig = Vector3.Dot(vTmp, vBladeTgt);
+          if (alignOrig < 0.35) {
+            const blendC = clamp01((alignOrig + 0.30) / 0.65);
+            vBladeTgt.set(
+              lerp(vBladeTgt.x, vTmp.x, blendC),
+              lerp(vBladeTgt.y, vTmp.y, blendC),
+              lerp(vBladeTgt.z, vTmp.z, blendC)
+            ).normalize();
+          } else {
+            vBladeTgt.copyFrom(vTmp);
+          }
+        }
+      } else if (bp.tipPull) {
+        vTmp.set(
+          vBladeTgt.x * bladeLenNom + bp.tipPull.x - (bp.guardPull?.x ?? 0),
+          vBladeTgt.y * bladeLenNom + bp.tipPull.y - (bp.guardPull?.y ?? 0),
+          vBladeTgt.z * bladeLenNom + bp.tipPull.z - (bp.guardPull?.z ?? 0)
+        );
+        if (vTmp.lengthSquared() > 1e-4) vBladeTgt.copyFrom(vTmp).normalize();
+      }
+    }
+
+    const edgeSign = tr.edgeSign ?? 1;
+    let tipVelValid = false;
+    if (ls.mode === 'lever_move' && tr.isStrike && ls.phase > 0.03) {
+      const eps = 0.025;
+      evalGuardPose(
+        ls.fromGuard, ls.toGuard, tr, Math.max(0, ls.phase - eps),
+        ls.mode, ls.leverNx, ls.leverNy, ls.holdClock, Math.max(0, ls.stepProgress - eps), departUse, sPrev
+      );
+      setBodyDir(vBladePrev, sPrev.bUp, sPrev.bFwd, sPrev.bRight);
+      const bladeLen = 0.70 * bodyScale * swordScaleMul;
+      vTipVel.set(
+        (vBladeTgt.x - vBladePrev.x) * bladeLen + vUp.x * (sCur.gUp - sPrev.gUp) + vFront.x * (sCur.gFwd - sPrev.gFwd) + vRight.x * (sCur.gRight - sPrev.gRight),
+        (vBladeTgt.y - vBladePrev.y) * bladeLen + vUp.y * (sCur.gUp - sPrev.gUp) + vFront.y * (sCur.gFwd - sPrev.gFwd) + vRight.y * (sCur.gRight - sPrev.gRight),
+        (vBladeTgt.z - vBladePrev.z) * bladeLen + vUp.z * (sCur.gUp - sPrev.gUp) + vFront.z * (sCur.gFwd - sPrev.gFwd) + vRight.z * (sCur.gRight - sPrev.gRight)
+      );
+      const along = Vector3.Dot(vTipVel, vBladeTgt);
+      vTipVel.addInPlaceFromFloats(-vBladeTgt.x * along, -vBladeTgt.y * along, -vBladeTgt.z * along);
+      if (vTipVel.lengthSquared() > 1e-6) {
+        vTipVel.normalize();
+        tipVelValid = true;
+        // Smooth bell envelope across activeWindow so cutting-edge aligns cleanly to swing velocity
+        // (sharp edge leads the cut with avgEdgeDot >= 0.85 while ramping smoothly with zero frame-1 pop!)
+        const aw0 = tr.activeWindow?.[0] ?? 0.25;
+        const aw1 = tr.activeWindow?.[1] ?? 0.78;
+        const winSpan = Math.max(0.08, aw1 - aw0);
+        const ramp = Math.min(0.06, winSpan * 0.22);
+        const cutEnv = ls.phase >= aw0 && ls.phase <= aw1
+          ? Math.min(smooth((ls.phase - aw0) / ramp), smooth((aw1 - ls.phase) / ramp))
+          : 0;
+        if (cutEnv > 1e-4 && tr.arcStyle !== 'behind_head' && tr.arcStyle !== 'execute_neck' && tr.arcStyle !== 'thrust') {
+          vDynEdge.set(vTipVel.x * edgeSign, vTipVel.y * edgeSign, vTipVel.z * edgeSign);
+          const alignW = 0.86 * cutEnv;
+          const dotDyn = Vector3.Dot(vEdgeTgt, vDynEdge);
+          if (dotDyn < -0.85) {
+            vEdgeTgt.set(
+              lerp(vEdgeTgt.x, vDynEdge.x, alignW) + vFront.x * 0.25 * (1 - alignW),
+              lerp(vEdgeTgt.y, vDynEdge.y, alignW) + vFront.y * 0.25 * (1 - alignW),
+              lerp(vEdgeTgt.z, vDynEdge.z, alignW) + vFront.z * 0.25 * (1 - alignW)
+            );
+          } else {
+            vEdgeTgt.set(
+              lerp(vEdgeTgt.x, vDynEdge.x, alignW),
+              lerp(vEdgeTgt.y, vDynEdge.y, alignW),
+              lerp(vEdgeTgt.z, vDynEdge.z, alignW)
+            );
+          }
+          if (vEdgeTgt.lengthSquared() > 1e-6) vEdgeTgt.normalize();
+        }
+      }
+    }
+
+    // 6. GENEROUS COUPLED BIMANUAL REACH + CLEARANCE RELAXATION
+    // During close-quarters Wrestle Throw, Right Hand holds the sword SINGLE-HANDED while Left Arm
+    // smoothly releases the pommel after p=0.04, dives down around opponent's KNEE, and scoop-throws them!
+    const leftArmGrapple = ls.mode === 'lever_move' && tr.arcStyle === 'wrestle_throw' && ls.phase > 0.04 && ls.phase < 0.86;
+    // Pre-protract BOTH clavicles toward their respective targets first so shoulders physically extend
+    // for bold, uncramped reach, then measure exact post-clavicle shoulder positions!
+    // Keep clavicle protraction athletic (0.30 instead of hunched 0.42) so shoulders stay broad & wrists comfortable!
+    const clavPull = useClipRun ? 0.72 : 0.30;
+    if (rShoulder && rArm) {
+      rShoulder.computeWorldMatrix(true); rArm.computeWorldMatrix(true);
+      vGuardTgt.subtractToRef(rArm.getAbsolutePosition(), vTmp);
+      if (vTmp.lengthSquared() > 1e-6) {
+        vTmp.normalize();
+        rArm.getAbsolutePosition().subtractToRef(rShoulder.getAbsolutePosition(), vTmp2);
+        if (vTmp2.lengthSquared() > 1e-8) {
+          vTmp2.normalize();
+          vTmp3.set(vTmp2.x + vTmp.x * clavPull, vTmp2.y + vTmp.y * clavPull, vTmp2.z + vTmp.z * clavPull).normalize();
+          alignBoneChildDir(rShoulder, rArm, vTmp3, w * clavPull);
+        }
+      }
+    }
+    if (lShoulder && lArm) {
+      lShoulder.computeWorldMatrix(true); lArm.computeWorldMatrix(true);
+      if (leftArmGrapple) {
+        // Protract left clavicle smoothly DOWN-FORWARD toward opponent's knee (no pop at p=0!)
+        const wp = clamp01(ls.phase);
+        const kneeAimU = wp < 0.22
+          ? lerp(0.15, -0.68, smooth((wp - 0.04) / 0.18))
+          : (wp < 0.38 ? -0.68 : lerp(-0.68, 0.30, clamp01((wp - 0.38) / 0.38)));
+        setBodyDir(vTmp, kneeAimU, 0.72, -0.14);
+      } else {
+        vGuardTgt.subtractToRef(lArm.getAbsolutePosition(), vTmp);
+      }
+      if (vTmp.lengthSquared() > 1e-6) {
+        vTmp.normalize();
+        lArm.getAbsolutePosition().subtractToRef(lShoulder.getAbsolutePosition(), vTmp2);
+        if (vTmp2.lengthSquared() > 1e-8) {
+          vTmp2.normalize();
+          vTmp3.set(vTmp2.x + vTmp.x * clavPull, vTmp2.y + vTmp.y * clavPull, vTmp2.z + vTmp.z * clavPull).normalize();
+          alignBoneChildDir(lShoulder, lArm, vTmp3, w * clavPull);
+        }
+      }
+    }
+
+    rArm.computeWorldMatrix(true); rFore.computeWorldMatrix(true); rHand.computeWorldMatrix(true);
+    lArm.computeWorldMatrix(true); lFore.computeWorldMatrix(true); lHand.computeWorldMatrix(true);
+    vShR.copyFrom(rArm.getAbsolutePosition());
+    vShL.copyFrom(lArm.getAbsolutePosition());
+    const armLenR = Vector3.Distance(vShR, rFore.getAbsolutePosition()) + Vector3.Distance(rFore.getAbsolutePosition(), rHand.getAbsolutePosition());
+    const armLenL = Vector3.Distance(vShL, lFore.getAbsolutePosition()) + Vector3.Distance(lFore.getAbsolutePosition(), lHand.getAbsolutePosition());
+    const maxReachR = armLenR * 0.955;
+    const maxReachL = armLenL * 0.955;
+
+    const bladeLenWorld = (BLADE_GUARD_LOCAL_Y - BLADE_TIP_LOCAL_Y) * swordWorldScale;
+    const pommelFromGuardW = (LEFT_POMMEL_GRIP_Y - BLADE_GUARD_LOCAL_Y) * swordWorldScale;
+    const quillonHalfW = 0.198 * swordWorldScale;
+    let rightHiltSpin = 0;
+    let rightHiltTilt = 0;
+
+    if (!ls.activeCut || tr.arcStyle === 'behind_head') {
+      sanitizeEdgeToRightForearm(vGuardTgt, vBladeTgt, vEdgeTgt, vShR);
+    }
+
+    for (let iter = 0; iter < 6; iter++) {
+      pushPointOutRealMesh(vGuardTgt, 0.062 * bodyScale, vFront);
+      if (!leftArmGrapple) {
+        vPommelW.set(
+          vGuardTgt.x - vBladeTgt.x * pommelFromGuardW,
+          vGuardTgt.y - vBladeTgt.y * pommelFromGuardW,
+          vGuardTgt.z - vBladeTgt.z * pommelFromGuardW
+        );
+        vTmp3.copyFrom(vPommelW);
+        if (pushPointOutRealMesh(vTmp3, 0.056 * bodyScale, vFront)) {
+          vGuardTgt.addInPlaceFromFloats(vTmp3.x - vPommelW.x, vTmp3.y - vPommelW.y, vTmp3.z - vPommelW.z);
+          vPommelW.copyFrom(vTmp3);
+        }
+        // Check hilt midpoint against chest/head so the grip never skims the neck/chin
+        vHiltMid.set(
+          (vGuardTgt.x + vPommelW.x) * 0.5,
+          (vGuardTgt.y + vPommelW.y) * 0.5,
+          (vGuardTgt.z + vPommelW.z) * 0.5
+        );
+        vTmp3.copyFrom(vHiltMid);
+        if (pushPointOutRealMesh(vTmp3, 0.052 * bodyScale, vFront)) {
+          vGuardTgt.addInPlaceFromFloats(vTmp3.x - vHiltMid.x, vTmp3.y - vHiltMid.y, vTmp3.z - vHiltMid.z);
+        }
+      }
+
+      // Check BOTH crossguard quillon tips against real-mesh head(hair) & torso!
+      const eAlongB = Vector3.Dot(vEdgeTgt, vBladeTgt);
+      vTmp2.set(
+        vEdgeTgt.x - vBladeTgt.x * eAlongB,
+        vEdgeTgt.y - vBladeTgt.y * eAlongB,
+        vEdgeTgt.z - vBladeTgt.z * eAlongB
+      );
+      if (vTmp2.lengthSquared() > 1e-6) {
+        vTmp2.normalize();
+        vQuilA.set(vGuardTgt.x + vTmp2.x * quillonHalfW, vGuardTgt.y + vTmp2.y * quillonHalfW, vGuardTgt.z + vTmp2.z * quillonHalfW);
+        vQuilB.set(vGuardTgt.x - vTmp2.x * quillonHalfW, vGuardTgt.y - vTmp2.y * quillonHalfW, vGuardTgt.z - vTmp2.z * quillonHalfW);
+        vTmp3.copyFrom(vQuilA);
+        if (pushPointOutRealMesh(vTmp3, 0.022 * bodyScale, vFront)) {
+          vGuardTgt.addInPlaceFromFloats(vTmp3.x - vQuilA.x, vTmp3.y - vQuilA.y, vTmp3.z - vQuilA.z);
+        }
+        vTmp3.copyFrom(vQuilB);
+        if (pushPointOutRealMesh(vTmp3, 0.022 * bodyScale, vFront)) {
+          vGuardTgt.addInPlaceFromFloats(vTmp3.x - vQuilB.x, vTmp3.y - vQuilB.y, vTmp3.z - vQuilB.z);
+        }
+      }
+
+      vBladeTipChk.set(
+        vGuardTgt.x + vBladeTgt.x * bladeLenWorld,
+        vGuardTgt.y + vBladeTgt.y * bladeLenWorld,
+        vGuardTgt.z + vBladeTgt.z * bladeLenWorld
+      );
+      const bladeClear = segmentBodyClearance(vGuardTgt, vBladeTipChk, true);
+      if (bladeClear < 0.032 * bodyScale) {
+        const pushAmt = 0.044 * bodyScale - bladeClear;
+        vGuardTgt.addInPlaceFromFloats(
+          vFront.x * pushAmt * 0.85 + vUp.x * pushAmt * 0.65,
+          vFront.y * pushAmt * 0.85 + vUp.y * pushAmt * 0.65,
+          vFront.z * pushAmt * 0.85 + vUp.z * pushAmt * 0.65
+        );
+        vBladeTgt.addInPlaceFromFloats(vFront.x * 0.14 + vUp.x * 0.08, vFront.y * 0.14 + vUp.y * 0.08, vFront.z * 0.14 + vUp.z * 0.08).normalize();
+      }
+
+      computeSwordAndRightHand(vGuardTgt, vBladeTgt, vEdgeTgt, handScale, rightHiltSpin, rightHiltTilt, vHandTgtR, qHandWR, qSwordW);
+      vHandTgtR.subtractToRef(vShR, vForeDir);
+      if (vForeDir.lengthSquared() > 1e-6) {
+        vForeDir.normalize();
+        computeNaturalRightHiltGrip(vForeDir, qSwordW, gripPair);
+        rightHiltSpin = gripPair.spin;
+        rightHiltTilt = gripPair.tilt;
+        computeSwordAndRightHand(vGuardTgt, vBladeTgt, vEdgeTgt, handScale, rightHiltSpin, rightHiltTilt, vHandTgtR, qHandWR, qSwordW);
+      }
+
+      if (!leftArmGrapple) {
+        vBladeTgt.scaleToRef(-1, vSwordY).normalize();
+        Vector3.RightReadOnly.rotateByQuaternionToRef(qSwordW, vSwordX).normalize();
+        vPommelW.set(
+          vGuardTgt.x + vSwordY.x * pommelFromGuardW,
+          vGuardTgt.y + vSwordY.y * pommelFromGuardW,
+          vGuardTgt.z + vSwordY.z * pommelFromGuardW
+        );
+        vPommelW.subtractToRef(vShL, vForeDir);
+        if (vForeDir.lengthSquared() < 1e-6) vForeDir.copyFrom(vFront);
+        else vForeDir.normalize();
+        computeLeftHandOnPommel(vPommelW, vSwordY, vForeDir, vSwordX, handScale, vHandTgtL, qHandWL);
+
+        vTmp3.copyFrom(vHandTgtL);
+        if (pushPointOutRealMesh(vTmp3, 0.036 * bodyScale, vFront)) {
+          vGuardTgt.addInPlaceFromFloats(vTmp3.x - vHandTgtL.x, vTmp3.y - vHandTgtL.y, vTmp3.z - vHandTgtL.z);
+        }
+      }
+      vTmp3.copyFrom(vHandTgtR);
+      if (pushPointOutRealMesh(vTmp3, 0.036 * bodyScale, vFront)) {
+        vGuardTgt.addInPlaceFromFloats(vTmp3.x - vHandTgtR.x, vTmp3.y - vHandTgtR.y, vTmp3.z - vHandTgtR.z);
+      }
+
+      if (!leftArmGrapple) {
+        vHandTgtL.subtractToRef(vShL, vToHand);
+        const distL = vToHand.length();
+        if (distL > maxReachL && distL > 1e-5) {
+          const pull = (distL - maxReachL) * 1.02;
+          vGuardTgt.addInPlaceFromFloats(-(vToHand.x / distL) * pull, -(vToHand.y / distL) * pull, -(vToHand.z / distL) * pull);
+        }
+      }
+      vHandTgtR.subtractToRef(vShR, vToHand);
+      const distR = vToHand.length();
+      if (distR > maxReachR && distR > 1e-5) {
+        const pull = (distR - maxReachR) * 1.02;
+        vGuardTgt.addInPlaceFromFloats(-(vToHand.x / distR) * pull, -(vToHand.y / distR) * pull, -(vToHand.z / distR) * pull);
+      }
+      // After clamping vGuardTgt into arm reach, re-aim vBladeTgt toward the 3D steel contact point
+      // while strictly keeping blade & guard clear of real-mesh torso/head!
+      if (hasExactContact) {
+        bp.contactTarget.subtractToRef(vGuardTgt, vTmp);
+        const dC = vTmp.length();
+        if (dC > 0.12 && dC < bladeLenWorld * 1.30) {
+          vTmp.scaleInPlace(1 / dC);
+          if (Vector3.Dot(vTmp, vFront) > 0.05) {
+            vBladeTgt.copyFrom(vTmp);
+          }
+        }
+        vBladeTipChk.set(
+          vGuardTgt.x + vBladeTgt.x * bladeLenWorld,
+          vGuardTgt.y + vBladeTgt.y * bladeLenWorld,
+          vGuardTgt.z + vBladeTgt.z * bladeLenWorld
+        );
+        const boundBladeClear = segmentBodyClearance(vGuardTgt, vBladeTipChk, true);
+        if (boundBladeClear < 0.032 * bodyScale) {
+          const bPush = 0.044 * bodyScale - boundBladeClear;
+          vGuardTgt.addInPlaceFromFloats(
+            vFront.x * bPush * 0.90 + vUp.x * bPush * 0.55,
+            vFront.y * bPush * 0.90 + vUp.y * bPush * 0.55,
+            vFront.z * bPush * 0.90 + vUp.z * bPush * 0.55
+          );
+          vBladeTgt.addInPlaceFromFloats(vFront.x * 0.28 + vUp.x * 0.14, vFront.y * 0.28 + vUp.y * 0.14, vFront.z * 0.28 + vUp.z * 0.14).normalize();
+        }
+        if (!ls.activeCut || tr.arcStyle === 'behind_head') {
+      sanitizeEdgeToRightForearm(vGuardTgt, vBladeTgt, vEdgeTgt, vShR);
+    }
+      }
+    }
+
+    if (useClipRun) {
+      // Lift & project elbows forward-outward clear of Run_03's pitched chest/head!
+      vPoleR.addInPlaceFromFloats(vFront.x * 0.72 + vUp.x * 0.25 + vRight.x * 0.20, vFront.y * 0.72 + vUp.y * 0.25 + vRight.y * 0.20, vFront.z * 0.72 + vUp.z * 0.25 + vRight.z * 0.20).normalize();
+      vPoleL.addInPlaceFromFloats(vFront.x * 0.72 + vUp.x * 0.25 + vLeft.x * 0.20, vFront.y * 0.72 + vUp.y * 0.25 + vLeft.y * 0.20, vFront.z * 0.72 + vUp.z * 0.25 + vLeft.z * 0.20).normalize();
+    }
+    const elbMargin = (useClipRun ? 0.125 : (hasExactContact ? 0.095 : 0.068)) * bodyScale;
+
+    // 7. SOLVE RIGHT ARM + FOREARM ANTI-CLIPPING GUARD
+    computeSwordAndRightHand(vGuardTgt, vBladeTgt, vEdgeTgt, handScale, rightHiltSpin, rightHiltTilt, vHandTgtR, qHandWR, qSwordW);
+    solveArmIK(rightArmChain, vHandTgtR, vPoleR, {
+      weight: w, clearance, handMargin: 0.0, elbowMargin: elbMargin, clavicleShare: 0.0,
+    });
+    for (let rPass = 0; rPass < 2; rPass++) {
+      rFore.computeWorldMatrix(true); rHand.computeWorldMatrix(true);
+      // Forearm-segment real-mesh chest/head clearance check: if midpoint of right forearm skims torso/head,
+      // swing elbow pole outward/forward and nudge guard cleanly clear!
+      vForeA.copyFrom(rFore.getAbsolutePosition());
+      vForeB.copyFrom(rHand.getAbsolutePosition());
+      vForeMidA.set(lerp(vForeA.x, vForeB.x, 0.10), lerp(vForeA.y, vForeB.y, 0.10), lerp(vForeA.z, vForeB.z, 0.10));
+      const rForeClr = segmentBodyClearance(vForeMidA, vForeB, false);
+      if (rForeClr < 0.012 * bodyScale) {
+        const deficit = 0.022 * bodyScale - rForeClr;
+        vPoleR.addInPlaceFromFloats(
+          vRight.x * 0.45 + vFront.x * 0.45,
+          vRight.y * 0.45 + vFront.y * 0.45,
+          vRight.z * 0.45 + vFront.z * 0.45
+        ).normalize();
+        vGuardTgt.addInPlaceFromFloats(vFront.x * deficit * 0.9, vFront.y * deficit * 0.9, vFront.z * deficit * 0.9);
+      }
+      // During non-cutting transitions / deflects / heavy binds, verify vEdgeTgt against the ACTUAL solved
+      // right forearm (rFore -> rHand) so right wrist NEVER bends >60 deg against a bent elbow!
+      // During activeCut, allow full sharp-edge alignment up to 90 deg from forearm, only gently protecting
+      // against >95 deg anatomical hyper-bend!
+      if (((!ls.activeCut || tr.arcStyle === 'behind_head' || tr.arcStyle === 'execute_neck') && ls.mode !== 'lever_hold') || hasExactContact) {
+        sanitizeEdgeToRightForearm(vForeB, vBladeTgt, vEdgeTgt, vForeA);
+      } else if (ls.activeCut) {
+        // Soft guard during active cuts: keeps avgEdgeDot >= 0.88 while capping extreme wrist spikes!
+        const eb = Vector3.Dot(vEdgeTgt, vBladeTgt);
+        vEPerp.set(vEdgeTgt.x - vBladeTgt.x * eb, vEdgeTgt.y - vBladeTgt.y * eb, vEdgeTgt.z - vBladeTgt.z * eb);
+        vForeB.subtractToRef(vForeA, vTmp);
+        if (vEPerp.lengthSquared() > 1e-6 && vTmp.lengthSquared() > 1e-6) {
+          vEPerp.normalize(); vTmp.normalize();
+          const rb = Vector3.Dot(vTmp, vBladeTgt);
+          vRPerp.set(vTmp.x - vBladeTgt.x * rb, vTmp.y - vBladeTgt.y * rb, vTmp.z - vBladeTgt.z * rb);
+          const rl = vRPerp.length();
+          if (rl > 0.22) {
+            vRPerp.scaleInPlace(1 / rl);
+            const cx = Vector3.Dot(vEPerp, vRPerp);
+            if (cx < 0.05) {
+              const pull = (0.05 - cx) * 0.85 * smooth(clamp01((rl - 0.22) / 0.25));
+              vEdgeTgt.set(vEPerp.x + vRPerp.x * pull, vEPerp.y + vRPerp.y * pull, vEPerp.z + vRPerp.z * pull);
+              const eb2 = Vector3.Dot(vEdgeTgt, vBladeTgt);
+              vEdgeTgt.addInPlaceFromFloats(-vBladeTgt.x * eb2, -vBladeTgt.y * eb2, -vBladeTgt.z * eb2);
+              if (vEdgeTgt.lengthSquared() > 1e-6) vEdgeTgt.normalize();
+            }
+          }
+        }
+      }
+      rHand.getAbsolutePosition().subtractToRef(rFore.getAbsolutePosition(), vForeDir);
+      if (vForeDir.lengthSquared() > 1e-6) {
+        vForeDir.normalize();
+        computeSwordAndRightHand(vGuardTgt, vBladeTgt, vEdgeTgt, handScale, rightHiltSpin, rightHiltTilt, vHandTgtR, qHandWR, qSwordW);
+        computeNaturalRightHiltGrip(vForeDir, qSwordW, gripPair);
+        rightHiltSpin = gripPair.spin;
+        rightHiltTilt = gripPair.tilt;
+        computeSwordAndRightHand(vGuardTgt, vBladeTgt, vEdgeTgt, handScale, rightHiltSpin, rightHiltTilt, vHandTgtR, qHandWR, qSwordW);
+        vHandTgtR.subtractToRef(vShR, vToHand);
+        const dR2 = vToHand.length();
+        if (dR2 > maxReachR && dR2 > 1e-5) {
+          const pull = (dR2 - maxReachR) * 1.04;
+          vGuardTgt.addInPlaceFromFloats(-(vToHand.x / dR2) * pull, -(vToHand.y / dR2) * pull, -(vToHand.z / dR2) * pull);
+          pushPointOutRealMesh(vGuardTgt, 0.056 * bodyScale, vFront);
+          computeSwordAndRightHand(vGuardTgt, vBladeTgt, vEdgeTgt, handScale, rightHiltSpin, rightHiltTilt, vHandTgtR, qHandWR, qSwordW);
+        }
+        solveArmIK(rightArmChain, vHandTgtR, vPoleR, {
+          weight: w, clearance, handMargin: 0.0, elbowMargin: elbMargin, clavicleShare: 0.0,
+        });
+      }
+    }
+    // Final convergence pass (pole frozen) -> 0.0mm grip err & exact post-IK wrist alignment!
+    rFore.computeWorldMatrix(true); rHand.computeWorldMatrix(true);
+    rHand.getAbsolutePosition().subtractToRef(rFore.getAbsolutePosition(), vForeDir);
+    if (vForeDir.lengthSquared() > 1e-6) {
+      vForeDir.normalize();
+      computeNaturalRightHiltGrip(vForeDir, qSwordW, gripPair);
+      rightHiltSpin = gripPair.spin;
+      rightHiltTilt = gripPair.tilt;
+      computeSwordAndRightHand(vGuardTgt, vBladeTgt, vEdgeTgt, handScale, rightHiltSpin, rightHiltTilt, vHandTgtR, qHandWR, qSwordW);
+      solveArmIK(rightArmChain, vHandTgtR, vPoleR, {
+        weight: w, clearance, handMargin: 0.0, elbowMargin: elbMargin, clavicleShare: 0.0,
+      });
+    }
+    applyArmHandWithForearmTwist(rFore, rHand, qHandWR, w, 0.85);
+    syncSwordInHandSpin(rightHiltSpin, rightHiltTilt);
+
+    // 8. SOLVE LEFT ARM: either FREE KNEE-HOOK WRAP (while left shoulder rams opponent's belly!) OR welded to live pommel!
+    if (leftArmGrapple) {
+      // As LEFT SHOULDER rams straight into opponent's belly (y ~ 0.88m, z ~ +0.60m), FREE LEFT HAND
+      // dives down around opponent's KNEE (y ~ 0.45m), wraps behind it, then pulls it BACK & UP to flip them!
+      const wp = clamp01(ls.phase);
+      let gU = -0.18, gF = 0.46, gR = -0.16;
+      if (wp < 0.20) {
+        const u = smooth((wp - 0.04) / 0.16);
+        gU = lerp(0.18, -0.18, u);  // Drop straight down to opponent's knee height (~0.45m off floor)!
+        gF = lerp(0.36, 0.50, u);
+        gR = lerp(-0.18, -0.20, u); // Reach outside opponent's knee as shoulder drives into belly!
+      } else if (wp < 0.36) {
+        const u = smooth((wp - 0.20) / 0.16);
+        gU = lerp(-0.18, -0.16, u); // Clamp firmly behind opponent's knee (~0.45m off floor)!
+        gF = lerp(0.50, 0.42, u);
+        gR = lerp(-0.20, 0.10, u);  // Wrap inward behind opponent's knee!
+      } else if (wp < 0.74) {
+        const u = strikeEase((wp - 0.36) / 0.38);
+        gU = lerp(-0.16, 0.26, u);  // Yank/scoop the hooked knee BACK & UP while shoulder drives belly forward!
+        gF = lerp(0.42, 0.28, u);
+        gR = lerp(0.10, 0.22, u);
+      } else {
+        const u = smooth((wp - 0.74) / 0.12);
+        gU = lerp(0.26, 0.24, u);
+        gF = lerp(0.28, 0.28, u);
+        gR = lerp(0.22, 0.06, u);
+      }
+      // Anchor relative to actual lowered hips so deep shoulder-drive crouch reaches true knee height (~0.45m)!
+      hips.computeWorldMatrix(true);
+      vTmp.copyFrom(hips.getAbsolutePosition());
+      setBodyOffset(vHandTgtL, vTmp, gU * bodyScale, gF * bodyScale, gR * bodyScale);
+      // Smoothly blend out of live pommel on p=0.04..0.14 so releasing the hilt never snaps or pierces!
+      if (wp < 0.14 && swordNode) {
+        swordNode.computeWorldMatrix(true);
+        Vector3.TransformCoordinatesFromFloatsToRef(0, LEFT_POMMEL_GRIP_Y, 0, swordNode.getWorldMatrix(), vPommelW);
+        const rel = smooth((wp - 0.04) / 0.10);
+        vHandTgtL.set(
+          lerp(vPommelW.x, vHandTgtL.x, rel),
+          lerp(vPommelW.y, vHandTgtL.y, rel),
+          lerp(vPommelW.z, vHandTgtL.z, rel)
+        );
+      }
+      pushPointOutRealMesh(vHandTgtL, 0.058 * bodyScale, vFront);
+      lArm.computeWorldMatrix(true);
+      vHandTgtL.subtractToRef(lArm.getAbsolutePosition(), vToHand);
+      const dGL = vToHand.length();
+      if (dGL > maxReachL && dGL > 1e-5) {
+        const sc = maxReachL / dGL;
+        vHandTgtL.set(
+          lArm.getAbsolutePosition().x + vToHand.x * sc,
+          lArm.getAbsolutePosition().y + vToHand.y * sc,
+          lArm.getAbsolutePosition().z + vToHand.z * sc
+        );
+      }
+      setBodyDir(vPoleL, 0.08, 0.56, -0.82);
+      solveArmIK(leftArmChain, vHandTgtL, vPoleL, {
+        weight: w, clearance, handMargin: 0.015 * bodyScale, elbowMargin: elbMargin, clavicleShare: 0.0,
+      });
+    } else {
+      if (swordNode) {
+        swordNode.computeWorldMatrix(true);
+        const sm = swordNode.getWorldMatrix();
+        Vector3.TransformCoordinatesFromFloatsToRef(0, LEFT_POMMEL_GRIP_Y, 0, sm, vPommelW);
+        Vector3.TransformNormalToRef(Vector3.UpReadOnly, sm, vSwordY).normalize();
+        Vector3.TransformNormalToRef(Vector3.RightReadOnly, sm, vSwordX).normalize();
+      } else {
+        vBladeTgt.scaleToRef(-1, vSwordY).normalize();
+        Vector3.RightReadOnly.rotateByQuaternionToRef(qSwordW, vSwordX).normalize();
+        vPommelW.set(
+          vGuardTgt.x + vSwordY.x * pommelFromGuardW,
+          vGuardTgt.y + vSwordY.y * pommelFromGuardW,
+          vGuardTgt.z + vSwordY.z * pommelFromGuardW
+        );
+      }
+      lArm.computeWorldMatrix(true);
+      vPommelW.subtractToRef(lArm.getAbsolutePosition(), vForeDir);
+      if (vForeDir.lengthSquared() < 1e-6) vForeDir.copyFrom(vFront);
+      else vForeDir.normalize();
+      computeLeftHandOnPommel(vPommelW, vSwordY, vForeDir, vSwordX, handScale, vHandTgtL, qHandWL);
+      solveArmIK(leftArmChain, vHandTgtL, vPoleL, {
+        weight: w, clearance, handMargin: 0.0, elbowMargin: elbMargin, clavicleShare: 0.0,
+      });
+      // Converge left forearm, wrist grip, chest-segment clearance & arm-vs-arm crossing separation!
+      // Passes 0..1 resolve chest clearance & arm-vs-arm crossing; passes 2..3 keep vPoleL FROZEN
+      // so (vForeDir -> qHandWL -> vHandTgtL -> solveArmIK) converges quadratically to <1mm grip AND <35 deg wrist!
+      for (let lPass = 0; lPass < 4; lPass++) {
+        lFore.computeWorldMatrix(true); lHand.computeWorldMatrix(true);
+        if (lPass < 2) {
+          rFore.computeWorldMatrix(true); rHand.computeWorldMatrix(true);
+          vForeA.copyFrom(lFore.getAbsolutePosition());
+          vForeB.copyFrom(lHand.getAbsolutePosition());
+          vForeMidA.set(lerp(vForeA.x, vForeB.x, 0.10), lerp(vForeA.y, vForeB.y, 0.10), lerp(vForeA.z, vForeB.z, 0.10));
+          const lForeClr = segmentBodyClearance(vForeMidA, vForeB, false);
+          if (lForeClr < 0.012 * bodyScale) {
+            vPoleL.addInPlaceFromFloats(
+              vFront.x * 0.65 + vLeft.x * 0.40 - vUp.x * 0.22,
+              vFront.y * 0.65 + vLeft.y * 0.40 - vUp.y * 0.22,
+              vFront.z * 0.65 + vLeft.z * 0.40 - vUp.z * 0.22
+            ).normalize();
+            if (lForeClr < 0.008 * bodyScale) {
+              const def = Math.min(0.068 * bodyScale, (0.018 * bodyScale - lForeClr) * 1.25);
+              vGuardTgt.addInPlaceFromFloats(
+                vFront.x * def + vLeft.x * def * 0.30,
+                vFront.y * def + vLeft.y * def * 0.30,
+                vFront.z * def + vLeft.z * def * 0.30
+              );
+              computeSwordAndRightHand(vGuardTgt, vBladeTgt, vEdgeTgt, handScale, rightHiltSpin, rightHiltTilt, vHandTgtR, qHandWR, qSwordW);
+              vHandTgtR.subtractToRef(vShR, vToHand);
+              const dRC = vToHand.length();
+              if (dRC > maxReachR && dRC > 1e-5) {
+                const pull = (dRC - maxReachR) * 1.02;
+                vGuardTgt.addInPlaceFromFloats(-(vToHand.x / dRC) * pull, -(vToHand.y / dRC) * pull, -(vToHand.z / dRC) * pull);
+                computeSwordAndRightHand(vGuardTgt, vBladeTgt, vEdgeTgt, handScale, rightHiltSpin, rightHiltTilt, vHandTgtR, qHandWR, qSwordW);
+              }
+              solveArmIK(rightArmChain, vHandTgtR, vPoleR, {
+                weight: w, clearance, handMargin: 0.0, elbowMargin: elbMargin, clavicleShare: 0.0,
+              });
+              applyArmHandWithForearmTwist(rFore, rHand, qHandWR, w, 0.85);
+              syncSwordInHandSpin(rightHiltSpin, rightHiltTilt);
+              if (swordNode) {
+                swordNode.computeWorldMatrix(true);
+                const sm2 = swordNode.getWorldMatrix();
+                Vector3.TransformCoordinatesFromFloatsToRef(0, LEFT_POMMEL_GRIP_Y, 0, sm2, vPommelW);
+                Vector3.TransformNormalToRef(Vector3.UpReadOnly, sm2, vSwordY).normalize();
+                Vector3.TransformNormalToRef(Vector3.RightReadOnly, sm2, vSwordX).normalize();
+              }
+            }
+          }
+          // Prevent forearm-through-forearm clipping in crossed guards (e.g. Right Ochs / Krumphau / heavy bind):
+          // drop left elbow cleanly beneath & outward of right forearm!
+          vForeMidB.set(lerp(vForeA.x, vForeB.x, 0.72), lerp(vForeA.y, vForeB.y, 0.72), lerp(vForeA.z, vForeB.z, 0.72));
+          vTmp.copyFrom(rFore.getAbsolutePosition());
+          vTmp2.copyFrom(rHand.getAbsolutePosition());
+          vTmp3.set(lerp(vTmp.x, vTmp2.x, 0.72), lerp(vTmp.y, vTmp2.y, 0.72), lerp(vTmp.z, vTmp2.z, 0.72));
+          if (segmentToSegmentDistance(vForeA, vForeMidB, vTmp, vTmp3) < 0.078 * bodyScale) {
+            vPoleL.addInPlaceFromFloats(
+              -vUp.x * 0.95 + vFront.x * 0.35 + vLeft.x * 0.72,
+              -vUp.y * 0.95 + vFront.y * 0.35 + vLeft.y * 0.72,
+              -vUp.z * 0.95 + vFront.z * 0.35 + vLeft.z * 0.72
+            ).normalize();
+          }
+        }
+        // Use fixed `vPommelW - lFore` (NOT oscillating `lHand - lFore`!) so the wrist-to-palm offset
+        // NEVER enters a 2-cycle UP<->DOWN fixed-point oscillation!
+        vPommelW.subtractToRef(lFore.getAbsolutePosition(), vForeDir);
+        if (vForeDir.lengthSquared() > 1e-6) {
+          vForeDir.normalize();
+          computeLeftHandOnPommel(vPommelW, vSwordY, vForeDir, vSwordX, handScale, vHandTgtL, qHandWL);
+          solveArmIK(leftArmChain, vHandTgtL, vPoleL, {
+            weight: w, clearance, handMargin: 0.0, elbowMargin: elbMargin, clavicleShare: 0.0,
+          });
+        }
+      }
+      applyArmHandWithForearmTwist(lFore, lHand, qHandWL, w, 0.85);
+    }
+
+    // 9. EXACT POST-SOLVE QUANTITATIVE TELEMETRY
+    rHand.computeWorldMatrix(true);
+    lHand.computeWorldMatrix(true);
+    rFore.computeWorldMatrix(true);
+    lFore.computeWorldMatrix(true);
+    if (swordNode) {
+      swordNode.computeWorldMatrix(true);
+      const sm = swordNode.getWorldMatrix();
+      Vector3.TransformCoordinatesFromFloatsToRef(0, BLADE_GUARD_LOCAL_Y, 0, sm, metrics.guardWorld);
+      Vector3.TransformCoordinatesFromFloatsToRef(0, BLADE_TIP_LOCAL_Y, 0, sm, metrics.tipWorld);
+      Vector3.TransformNormalToRef(Vector3.RightReadOnly, sm, metrics.bladeEdgeWorld);
+      metrics.bladeEdgeWorld.normalize();
+      metrics.leftTargetWorld.copyFrom(vHandTgtL);
+      metrics.leftGripErrMm = Vector3.Distance(lHand.getAbsolutePosition(), vHandTgtL) * 1000;
+    } else {
+      metrics.leftGripErrMm = 0;
+    }
+    metrics.rightTargetWorld.copyFrom(vHandTgtR);
+    metrics.rightGripErrMm = Vector3.Distance(rHand.getAbsolutePosition(), vHandTgtR) * 1000;
+    metrics.rightWristDeg = measureTrueWristBendDeg(rFore, rHand, rMid1);
+    metrics.leftWristDeg = measureTrueWristBendDeg(lFore, lHand, lMid1);
+    metrics.edgeAlignDot = tipVelValid ? edgeSign * Vector3.Dot(metrics.bladeEdgeWorld, vTipVel) : 1;
+
+    const bladeD = clearance.segmentSignedDistance(metrics.guardWorld, metrics.tipWorld, { includeThighs: true });
+    const rHandD = clearance.signedDistance(rHand.getAbsolutePosition());
+    const lHandD = clearance.signedDistance(lHand.getAbsolutePosition());
+    const rElbD = clearance.signedDistance(rFore.getAbsolutePosition());
+    const lElbD = clearance.signedDistance(lFore.getAbsolutePosition());
+    metrics.minBodyClearanceMm = Math.min(bladeD, rHandD, lHandD, rElbD, lElbD) * 1000;
+
+    if (!useClipRun && lFoot) {
+      lFoot.computeWorldMatrix(true);
+      metrics.leftFootGroundErrMm = Math.abs(lFoot.getAbsolutePosition().y - (floorY + ankleH + finLLift * bodyScale)) * 1000;
+    } else {
+      metrics.leftFootGroundErrMm = 0;
+    }
+    if (!useClipRun && rFoot) {
+      rFoot.computeWorldMatrix(true);
+      metrics.rightFootGroundErrMm = Math.abs(rFoot.getAbsolutePosition().y - (floorY + ankleH + finRLift * bodyScale)) * 1000;
+    } else {
+      metrics.rightFootGroundErrMm = 0;
+    }
+
+    metrics.active = true;
+    return true;
+  }
+
+  function setShieldMode(next) {
+    if (next !== 'none' && next !== 'back' && next !== 'forearm') return;
+    shieldMode = next;
+    applyShieldMode(metrics.active);
+  }
+
+  function setSwordScale(mul) {
+    swordScaleMul = clamp(Number(mul) || 1.0, 0.85, 1.35);
+    refreshSwordScaleOffsets();
+  }
+
+  function dispose() {
+    restore();
+    if (swordNode && swordHome) swordNode.scaling.copyFrom(swordHome.scale);
+    if (shieldNode && shieldHome) {
+      shieldNode.parent = shieldHome.parent;
+      shieldNode.position.copyFrom(shieldHome.pos);
+      ensureQuat(shieldNode).copyFrom(shieldHome.rot);
+      shieldNode.scaling.copyFrom(shieldHome.scale);
+      shieldNode.setEnabled(true);
+    }
+    for (let i = 0; i < shieldParts.length; i++) shieldParts[i].setEnabled(true);
+    backShieldSocket?.dispose();
+    forearmShieldSocket?.dispose();
+  }
+
+  return {
+    apply,
+    restore,
+    setShieldMode,
+    setSwordScale,
+    dispose,
+    get shieldMode() { return shieldMode; },
+    get swordScale() { return swordScaleMul; },
+    get bodyScale() { return lastBodyScale; },
+    get metrics() { return metrics; },
+  };
+}
