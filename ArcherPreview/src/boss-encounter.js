@@ -679,6 +679,13 @@ export class BossEncounter {
     for(const event of this.pendingEvents){
       if(this.grab.active||this.brain.stagger||this.brain.hp<=0||['down','recover'].includes(this.brain.mode))continue;
       if(event.disabled)continue;
+      if(this.world?.gameplayV03===true&&this.world.v03?.onEnemySkillImpact){
+        const vfxKey=`${this.brain.serial}:${event.pass??event.phaseId??event.kind??0}`;
+        if(this._v03SkillVfxKey!==vfxKey){
+          this._v03SkillVfxKey=vfxKey;
+          this.world.v03.onEnemySkillImpact(this,event);
+        }
+      }
       // 0.3: ground telegraph (cone/rect/circle) is the single source of truth for melee/charge hit detection.
       // Standing inside the shown cone/circle/lane hits reliably (with normal guard/dodge); outside never hits.
       const v03Zone=this.world.gameplayV03&&this.kind!=='elena'&&event.kind!=='grab'&&!event.capture&&this.v02RamPhase?.config.kind!=='maul'&&this.v03TelegraphZone?.active?this.v03TelegraphZone:null;

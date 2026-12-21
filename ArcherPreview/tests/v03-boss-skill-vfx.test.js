@@ -1,0 +1,225 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { MeshBuilder, NullEngine, Vector3 } from '@babylonjs/core';
+import { WebGL2ShaderProcessor } from '@babylonjs/core/Engines/WebGL/webGL2ShaderProcessors.js';
+import { createWorld } from '../src/world.js';
+import { prepareMapMaterials } from '../src/map-shader-cache.js';
+import { cameraRenderPass } from '../src/render-variant-state.js';
+import { caveFogFallback } from '../src/cave-fog-binding.js';
+import { createBossSkillVfx } from '../src/v03/boss-skill-vfx.js';
+import { createElenaDomain } from '../src/v03/elena-domain.js';
+import { ChapterElenaMagic } from '../src/v03/elena-chapter-magic.js';
+import { POISON, poisonPools } from '../src/v03/poison-pool.js';
+import { CAVE_BOSS } from '../src/witch-cave-layout.js';
+
+function assertValidWebGL2Glsl(label, vert, frag) {
+  assert.ok(vert && frag, `${label}: missing shader source`);
+  for (const [kind, src] of [['VS', vert], ['FS', frag]]) {
+    assert.ok(!/#include\b/.test(src), `${label} ${kind}: unresolved #include`);
+    assert.ok(!/\bNaN\b|\bundefined\b/.test(src), `${label} ${kind}: NaN/undefined token`);
+  }
+  const defaultPrec = s => (s.match(/precision\s+(lowp|mediump|highp)\s+float\s*;/) || [])[1] || 'highp';
+  const extractUniformPrec = (s, defP) => {
+    const map = new Map();
+    const re = /\buniform\s+(?:(lowp|mediump|highp)\s+)?(?:float|vec[234]|mat[234])\s+([a-zA-Z_][a-zA-Z0-9_]*)\b/g;
+    let m;
+    while ((m = re.exec(s))) map.set(m[2], m[1] || defP);
+    return map;
+  };
+  const vsU = extractUniformPrec(vert, defaultPrec(vert));
+  const fsU = extractUniformPrec(frag, defaultPrec(frag));
+  for (const [name, vp] of vsU) {
+    if (fsU.has(name)) {
+      assert.equal(fsU.get(name), vp, `${label}: uniform '${name}' precision mismatch (VS=${vp}, FS=${fsU.get(name)})`);
+    }
+  }
+}
+
+test('boss-skill-vfx: WebGL2 ES300 shader assembly, cave floor terrain alignment, lifecycle & 0 DC idle', async () => {
+  const src = readFileSync(new URL('../src/v03/boss-skill-vfx.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /vfx-review/, 'production runtime module must never import from src/vfx-review/');
+
+  const engine = new NullEngine();
+  engine._webGLVersion = 2;
+  engine._getShaderProcessor = () => new WebGL2ShaderProcessor();
+  engine.getCaps().instancedArrays = true;
+  engine.createCanvas = (w, h) => ({ width: w, height: h, getContext: () => ({ fillRect() {}, strokeRect() {}, fillText() {}, clearRect() {}, save() {}, restore() {}, createRadialGradient: () => ({ addColorStop() {} }), beginPath() {}, arc() {}, fill() {} }) });
+  const world = createWorld(engine, { cave: true, gameplayV03: true, touchDevice: true });
+  // NullEngine leaves RawTexture._texture.isReady=false unless marked ready (real WebGL uploads synchronously)
+  if (world.caveFog?.texture?._texture) world.caveFog.texture._texture.isReady = true;
+  const fogFallback = caveFogFallback(world.scene);
+  if (fogFallback?._texture) fogFallback._texture.isReady = true;
+  try {
+    const floorH = CAVE_BOSS.height; // 6.0m cave boss floor
+    const vfx = createBossSkillVfx({ scene: world.scene, ground: () => floorH, prepare: false });
+    assert.equal(vfx.ready, true);
+    assert.equal(vfx.active, false);
+    assert.equal(vfx.inspect().activeDC, 0, 'idle bossSkillVfx uses 0 draw calls');
+
+    // Assemble & validate all 6 unique WebGL2 shaders through Babylon's shader processor
+    const pass = cameraRenderPass(world.scene);
+    assert.equal(vfx.warmupMeshes.length, 6, '6 unique shader programs (arc, beam, seal, column, particles, ribbons)');
+    for (const m of vfx.warmupMeshes) {
+      await prepareMapMaterials([m], { instances: false });
+      const eff = m.subMeshes[0]._getDrawWrapper(pass, false)?.effect ?? m.material.getEffect();
+      assertValidWebGL2Glsl(`v03-bs:${m.name}`, eff?.vertexSourceCode, eff?.fragmentSourceCode);
+      assert.match(eff.fragmentSourceCode, /caveFogHidesInk/, `${m.name} carries cave fog clipping`);
+    }
+
+    // Exercise every boss/monster skill trigger + steel sparks at elevated cave floor (y = 6.0)
+    const origin = new Vector3(CAVE_BOSS.x, floorH, CAVE_BOSS.z);
+    const muzzle = new Vector3(CAVE_BOSS.x, floorH + 1.65, CAVE_BOSS.z);
+    vfx.elenaDeathRay(muzzle, 0, true, { casterPos: origin, length: 9.2 });
+    const groundSeal = world.scene.getMeshByName('v03-bs-seal-1');
+    assert.ok(groundSeal && groundSeal.isEnabled(false), 'ground rune seal enabled on Death Ray');
+    assert.ok(Math.abs(groundSeal.position.y - (floorH + 0.055)) < 1e-3, `ground rune seal sits on elevated floor (${groundSeal.position.y} vs ${floorH + 0.055})`);
+
+    vfx.witchInfernalHands(origin, 2.5);
+    vfx.witchSummonRift(origin);
+    vfx.witchDomainMirror(origin, 0.2);
+    vfx.bearGroundSlam(origin);
+    vfx.bearSpinCyclone(origin, 0.4);
+    vfx.bearFistShock(origin, 0.4);
+    vfx.wolfClawLunge(origin, 0.5, 1.0);
+    vfx.wolfFangBite(origin, 0.5, 1.0);
+    vfx.wolfHowlWave(origin, muzzle, 1.0);
+    vfx.boarChargeImpact(origin, 0.5);
+    vfx.hobgoblinClubSlam(origin, 0.5);
+    vfx.hobgoblinSweep(origin, 0.5);
+    vfx.ghoulCleaverCurse(origin, 0.5);
+    vfx.goblinSlash(origin, 0.5);
+    vfx.shamanPoisonLaunch(muzzle, origin);
+    vfx.poisonMireSkill(origin, 1.8, 'shaman', { dur: 1.5 });
+    vfx.swordParrySparks(muzzle, { clash: true, broken: true });
+    vfx.emitSteelSparks(muzzle, { count: 14, speedMul: 1.1, gold: false });
+    vfx.wrestleBurst(origin);
+
+    vfx.update(0.05);
+    assert.ok(vfx.inspect().activeDC > 0, 'active skills render while alive');
+    assert.ok(vfx.inspect().activeParticles > 0, 'particles active after burst');
+
+    // Advance past longest duration -> returns to 0 active draw calls cleanly
+    for (let i = 0; i < 40; i++) vfx.update(0.1);
+    assert.equal(vfx.active, false);
+    assert.equal(vfx.inspect().activeDC, 0, 'all slots disable back to 0 DC after expiry');
+
+    // Reset immediately clears mid-effect
+    vfx.bearGroundSlam(origin);
+    vfx.update(0.05);
+    assert.ok(vfx.inspect().activeDC > 0);
+    vfx.reset();
+    assert.equal(vfx.active, false);
+    assert.equal(vfx.inspect().activeDC, 0);
+
+    const meshCountBeforeDispose = world.scene.meshes.length;
+    vfx.dispose();
+    assert.ok(world.scene.meshes.length < meshCountBeforeDispose, 'dispose releases owned meshes');
+  } finally {
+    engine.dispose();
+  }
+});
+
+test('Elena 2P domain allowlist preserves v03-attack-cues and v03-bs-* skill VFX while hiding cave props', () => {
+  const engine = new NullEngine();
+  const world = createWorld(engine, { cave: true, gameplayV03: true, touchDevice: false });
+  const domain = createElenaDomain(world, { ios: false, touch: false, doc: null });
+  const vfx = createBossSkillVfx({ scene: world.scene, ground: () => CAVE_BOSS.height, prepare: false });
+  try {
+    const attackCueMesh = MeshBuilder.CreateBox('v03-attack-cues', { size: 1 }, world.scene);
+    const caveClutter = MeshBuilder.CreateBox('cave-workbench-prop', { size: 1 }, world.scene);
+    const origin = new Vector3(CAVE_BOSS.x, CAVE_BOSS.height, CAVE_BOSS.z);
+    vfx.witchDomainMirror(origin, 0);
+    vfx.update(0.05);
+
+    domain.expand(origin);
+    const player = { position: new Vector3(CAVE_BOSS.x, CAVE_BOSS.height, CAVE_BOSS.z + 6) };
+    const boss = { actor: { position: origin }, brain: { hp: 1000, maxHp: 1000 } };
+    for (let i = 0; i < 25; i++) domain.update(0.1, { player, boss });
+
+    assert.equal(world.elenaDomainActive, true);
+    assert.equal(attackCueMesh.isEnabled(), true, 'v03-attack-cues stays visible in Elena 2P domain');
+    assert.equal(world.scene.getMeshByName('v03-bs-seal-0')?.isEnabled(), true, 'v03-bs-* skill VFX stays visible in Elena 2P domain');
+    assert.equal(caveClutter.isEnabled(), false, 'unrelated cave clutter stays hidden in Elena 2P domain');
+    domain.dispose();
+    vfx.dispose();
+  } finally {
+    engine.dispose();
+  }
+});
+
+test('ChapterElenaMagic delegates to Style A bossSkillVfx while preserving poison DoT & hands capture timing', () => {
+  const engine = new NullEngine();
+  const world = createWorld(engine, { cave: true, gameplayV03: true, touchDevice: false });
+  const vfx = createBossSkillVfx({ scene: world.scene, ground: () => CAVE_BOSS.height, prepare: false });
+  world.v03 = { bossSkillVfx: vfx };
+  const magic = new ChapterElenaMagic(world, true);
+  try {
+    const origin = new Vector3(CAVE_BOSS.x, CAVE_BOSS.height, CAVE_BOSS.z);
+    const target = new Vector3(CAVE_BOSS.x, CAVE_BOSS.height, CAVE_BOSS.z + 4);
+    const player = { position: target.clone() };
+    const hits = [];
+    const owner = {
+      active: true, phase: 2, reviewMode: false, playerAlive: true, playerHp: 120, storyHold: null,
+      externalHold: 0, actor: { position: origin, rotation: { y: 0 } },
+      brain: { hp: 1000, mode: 'attack', impacted: false, serial: 7, castWarningDuration: 1.0, castWarningElapsed: 0.2 },
+      combat: { grabOwner: null, defense: 0 },
+      receiveBossHit(h) { hits.push(h); },
+      onPlayerHit(d, o) { hits.push({ d, ...o }); },
+      hitPlayer(d, s, o) { hits.push({ d, ...o }); },
+    };
+
+    // Cast aura delegates to pro VFX (legacy tube aura disabled)
+    magic.advance(0.1, owner, player);
+    assert.equal(magic.view.castAura.isEnabled(), false, 'legacy castAura stays disabled when pro VFX is ready');
+    assert.ok(vfx.active, 'pro cast aura spawned');
+
+    // Poison cloud delegates visuals while preserving exact DoT tick timing
+    magic.aim(1, 'ring', origin, target, { magic: 'poison', targetRadius: 2.5, seconds: 3 });
+    magic.pulse(owner, player, null, null, { magic: 'poison', damage: 15, seconds: 3 });
+    assert.equal(magic.view.poison.isEnabled(), false, 'legacy 28-layer poison haze stays disabled');
+    magic.advance(1.05, owner, player);
+    assert.equal(magic.poisonDue, true, 'poison DoT tick still triggers on schedule');
+
+    // Infernal hands delegates visuals while preserving grab sink timer
+    magic.aim(2, 'ring', origin, target, { magic: 'hands', targetRadius: 2.6 });
+    magic.pulse(owner, player, null, null, { magic: 'hands', damage: 40 });
+    assert.equal(magic.view.hands.isEnabled(), false, 'legacy 17-cylinder hands stay disabled');
+    assert.equal(magic.handsActive, true);
+    assert.equal(magic.caught, player);
+    magic.advance(0.7, owner, player);
+    assert.equal(magic.caught, null, 'grab resolves & releases cleanly after sink duration');
+
+    magic.dispose();
+    vfx.dispose();
+  } finally {
+    engine.dispose();
+  }
+});
+
+test('poisonPools supports hideVisual mode (0 legacy draw calls) while keeping DoT damage active', () => {
+  const engine = new NullEngine();
+  const world = createWorld(engine, { cave: true, gameplayV03: true, touchDevice: false });
+  const pools = poisonPools(world.scene).retain();
+  try {
+    const ticks = [];
+    const owner = { active: true, corpseGone: false, brain: { hp: 100 }, poisonPlayer: dmg => ticks.push(dmg) };
+    const slot = pools.spawn(owner, 2, 0, 2, { hideVisual: true });
+    assert.equal(slot.disc.isVisible, false, 'legacy flat disc hidden when Style A mire renders');
+    assert.equal(slot.running, false, 'legacy 70-particle vapour stopped when Style A mire renders');
+    const player = { position: new Vector3(2.2, 0, 2.1) };
+    pools.update(POISON.tick, player);
+    assert.deepEqual(ticks, [POISON.damage], 'DoT damage still ticks identically');
+    pools.unuse();
+  } finally {
+    engine.dispose();
+  }
+});
+
+test('village-doppelganger uses Style A calligraphic sparks and valid guard flashes (0 CreateBox cubes)', () => {
+  const dopSrc = readFileSync(new URL('../src/v03/village-doppelganger.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(dopSrc, /v03-dop-spark-/, 'removed legacy 24-box spark pool');
+  assert.doesNotMatch(dopSrc, /flashPoint\?\.\(\s*['"]block['"]/, 'no invalid block flash kind passed to hit-marks');
+  assert.match(dopSrc, /emitSteelSparks/, 'routes steel sparks through unified 1-DC Style A particle pool');
+  assert.match(dopSrc, /swordParrySparks/, 'routes parry/clash bursts through unified Style A parry sparks');
+});

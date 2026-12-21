@@ -14,7 +14,7 @@ import {initializeVillageKtx2} from '../village-ktx2.js';
 import {CHAPTER_MONSTER_MODELS} from './chapter-monster-models.js';
 import {ChapterEnemyBrain,CHAPTER_COMBAT} from './chapter-enemy-brain.js';
 import {mountEnemyWeapon} from './foe-weapons.js';
-import {poisonPools} from './poison-pool.js';
+import {POISON,poisonPools} from './poison-pool.js';
 import {xzDistance,angleDelta,computeFacingDot,sampleBoneCapsules,hasLineOfSight,createSightProbe,stepWatchConfirm} from '../combat-runtime-core.js';
 
 const distance=xzDistance,sight=hasLineOfSight;
@@ -349,6 +349,8 @@ class ChapterEncounter extends BossEncounter {
     if(this.profile.missile==='arrow'){
       this.bolt.lookAt(this.endpoint);
       this.bolt.rotate(ARROW_TILT_AXIS,Math.PI/2);
+    }else{
+      this.world?.v03?.onShamanLaunch?.(this.origin,this.endpoint);
     }
   }
   advanceShot(dt,player){
@@ -370,7 +372,8 @@ class ChapterEncounter extends BossEncounter {
       this.shotHit=Math.hypot(old.x+dx*k-this.shotAim.x,old.z+dz*k-this.shotAim.z)<.37&&Math.abs(old.y+dy*k-this.shotAim.y)<.57;
     }else if(t===1){
       this.shotHit=distance(pos,player.position)<=1.05&&Math.abs(pos.y-player.position.y)<1.15;
-      this.poison?.spawn(this,this.aim.x,this.aim.y,this.aim.z);
+      const slot=this.poison?.spawn(this,this.aim.x,this.aim.y,this.aim.z);
+      if(slot&&this.world?.v03?.onShamanPoisonLand?.(this.aim,POISON.radius*1.2,POISON.seconds)===true)this.poison?.hideSlotVisual?.(slot);
     }
     if(t===1||this.shotHit){this.bolt.isVisible=false;this.flying=false;}
   }

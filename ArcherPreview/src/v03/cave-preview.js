@@ -178,6 +178,8 @@ export function createCavePreviewController({doc,view,root,battle,combatFeel=nul
     if(kind==='cave-hidden'){
      shake=Math.max(shake,.20);
      cinema?.flash?.('#7a26b8',.46,360);
+     const eb=activeElena(2);
+     api.world?.v03?.onElenaDomainBurst?.(eb?.actor?.position??{x:CAVE_BOSS.x,y:CAVE_BOSS.height,z:CAVE_BOSS.z},eb?.actor?.rotation?.y??0);
     }else if(kind==='shatter-peak'){
      shake=Math.max(shake,.24);
      const bp=activeElena(2)?.actor?.position??{x:CAVE_BOSS.x,y:CAVE_BOSS.height,z:CAVE_BOSS.z};

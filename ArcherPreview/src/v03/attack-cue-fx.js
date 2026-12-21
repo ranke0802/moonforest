@@ -97,7 +97,7 @@ function geometry(){
  data.positions=new Float32Array(VERTS*3);data.indices=indices;return data;
 }
 
-export function createAttackCues({scene,encounters=()=>null,sound=()=>{},flashPoint=null,camera=()=>scene.activeCamera,now=()=>performance.now()}){
+export function createAttackCues({scene,encounters=()=>null,sound=()=>{},flashPoint=null,onHowl=null,camera=()=>scene.activeCamera,now=()=>performance.now()}){
  const mesh=new Mesh('v03-attack-cues',scene);
  geometry().applyToMesh(mesh,true);
  const positions=new Float32Array(VERTS*3),cues=new Float32Array(VERTS*4);
@@ -250,6 +250,10 @@ export function createAttackCues({scene,encounters=()=>null,sound=()=>{},flashPo
       playElenaSfx(sound,'rayWarn',{position:foe.actor?.position??null});
      }
      continue;
+    }
+    if(onHowl&&foe.kind==='wolf'&&!foe.regularWolfId&&foe.brain.hp>0&&!foe.storyHold&&foe.brain.state==='Rise_From_Lie_R5'){
+     let note=tracked.get(foe);if(!note){note={serial:-1,sounded:-1,trail:-1,glinted:-1,howled:-1};tracked.set(foe,note);}
+     if(note.howled!==foe.brain.serial){note.howled=foe.brain.serial;onHowl(foe);}
     }
     if(!foe.tellState)continue;
     const s=foe.tellState;

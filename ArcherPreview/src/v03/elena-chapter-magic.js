@@ -17,6 +17,7 @@ export class ChapterElenaMagic extends GroundSpellTelegraph {
     this.handles=[];this.visit=0;
     this.source=new Vector3();this.guard=new Vector3();this.probe=new Vector3();
     this.gripAt=new Vector3();this.below=0;
+    this.handsActive=false;this.handsAge=0;this._castVfxSerial=-1;
   }
   async prepare(job){
     await super.prepare(job);
@@ -62,9 +63,19 @@ export class ChapterElenaMagic extends GroundSpellTelegraph {
       }
       const length=this.rayLength;
       if(!length)return;
-      beam.position.set(origin.x,origin.y+(owner.phase===2?1.2:.93),origin.z);
-      beam.rotation.y=Math.atan2(direction.x,direction.z);
-      beam.scaling.set(shape.halfWidth*2.8,1,length);beam.age=0;beam.opacity=1;beam.setEnabled(true);
+      const yaw=Math.atan2(direction.x,direction.z);
+      beam.position.set(origin.x,origin.y+(owner.phase===2?1.65:.98),origin.z);
+      beam.rotation.y=yaw;
+      const proVfx=this.world?.v03?.bossSkillVfx;
+      if(proVfx?.ready){
+        beam.setEnabled(false);
+        proVfx.elenaDeathRay(beam.position,yaw,owner.phase===2,{
+          casterPos:origin,spawnGround:true,length,
+          radius:Math.max(owner.phase===2?.44:.30,shape.halfWidth*.92),
+        });
+      }else{
+        beam.scaling.set(shape.halfWidth*2.8,1,length);beam.age=0;beam.opacity=1;beam.setEnabled(true);
+      }
       if(!safe&&owner.phase===2)playElenaSfx(this.world?.v03?.playSound,'rayFire',{position:beam.position});
       if(!safe&&this.intersects(plan,player)){
         this.source.copyFrom(beam.position);
@@ -74,12 +85,25 @@ export class ChapterElenaMagic extends GroundSpellTelegraph {
       return;
     }
     const ground=this.world.terrain?.heightAt(shape.center.x,shape.center.z)??shape.center.y;
+    const proVfx=this.world?.v03?.bossSkillVfx;
     if(spec.magic==='poison'){
-      this.area(this.view.poison,shape,ground);
+      if(proVfx?.ready){
+        this.view.poison.age=0;this.view.poison.setEnabled(false);
+        proVfx.poisonMireSkill(shape.center,Math.max(2.0,shape.radius*1.08),'elena',{dur:spec.seconds});
+      }else{
+        this.area(this.view.poison,shape,ground);
+      }
       this.cloud=plan;this.cloudSpec=spec;this.nextTick=1;return;
     }
     if(spec.magic==='hands'){
-      this.area(this.view.hands,shape,ground);this.view.hands.scaling.y=.05;
+      this.handsActive=true;this.handsAge=0;
+      if(proVfx?.ready){
+        this.view.hands.position.set(shape.center.x,ground,shape.center.z);
+        this.view.hands.setEnabled(false);
+        proVfx.witchInfernalHands(shape.center,Math.max(2.2,shape.radius*1.05));
+      }else{
+        this.area(this.view.hands,shape,ground);this.view.hands.scaling.y=.05;
+      }
       if(!safe)playElenaSfx(this.world?.v03?.playSound,'handsCast',{position:this.view.hands.position});
       if(!safe&&!owner.externalHold&&!owner.combat.grabOwner&&action?.state!=='dodge'&&this.intersects(plan,player)){
         this.caught=player;this.owner=owner;this.gripAt.copyFrom(player.position);this.below=0;
@@ -87,7 +111,12 @@ export class ChapterElenaMagic extends GroundSpellTelegraph {
       }
       return;
     }
-    this.area(this.view.summon,shape,ground);
+    if(proVfx?.ready){
+      this.view.summon?.setEnabled(false);
+      proVfx.witchSummonRift(shape.center);
+    }else{
+      this.area(this.view.summon,shape,ground);
+    }
     if(safe||owner.brain.summoned)return;
     const residents=this.world.chapterResidents;
     if(!residents?.summonWitchDead)return;
@@ -115,14 +144,23 @@ export class ChapterElenaMagic extends GroundSpellTelegraph {
     this.poisonDue=false;
     if(v.castAura){
       const brain=owner?.brain,casting=brain?.mode==='attack'&&!brain.impacted&&owner.active&&brain.hp>0&&!owner.storyHold;
+      const proVfx=this.world?.v03?.bossSkillVfx;
       if(casting&&owner.actor?.position){
         const p=owner.actor.position,dur=Math.max(.2,brain.castWarningDuration||1),prog=Math.max(0,Math.min(1,(brain.castWarningElapsed||0)/dur));
-        const scale=owner.phase===2?1.85:1.05;
-        v.castAura.position.set(p.x,p.y??0,p.z);
-        v.castAura.rotation.y=(v.castAura.rotation.y||0)+dt*(1.8+2.6*prog);
-        v.castAura.scaling.set(scale*(.85+.3*prog),scale*(.9+.2*prog),scale*(.85+.3*prog));
-        v.castAura.age+=dt;v.castAura.opacity=Math.min(1,.28+.72*prog);
-        if(!v.castAura.isEnabled())v.castAura.setEnabled(true);
+        if(proVfx?.ready){
+          if(v.castAura.isEnabled())v.castAura.setEnabled(false);
+          if(this._castVfxSerial!==brain.serial){
+            this._castVfxSerial=brain.serial;
+            proVfx.elenaCastAura(p,owner.phase===2,owner.actor.rotation?.y??0,{dur:Math.max(.9,dur+.25)});
+          }
+        }else{
+          const scale=owner.phase===2?1.85:1.05;
+          v.castAura.position.set(p.x,p.y??0,p.z);
+          v.castAura.rotation.y=(v.castAura.rotation.y||0)+dt*(1.8+2.6*prog);
+          v.castAura.scaling.set(scale*(.85+.3*prog),scale*(.9+.2*prog),scale*(.85+.3*prog));
+          v.castAura.age+=dt;v.castAura.opacity=Math.min(1,.28+.72*prog);
+          if(!v.castAura.isEnabled())v.castAura.setEnabled(true);
+        }
       }else if(v.castAura.isEnabled()){
         v.castAura.opacity=Math.max(0,v.castAura.opacity-dt*4.5);
         v.castAura.age+=dt;
@@ -142,9 +180,9 @@ export class ChapterElenaMagic extends GroundSpellTelegraph {
       v.poison.opacity=Math.min(1,Math.max(.12,(end-v.poison.age)*2));
       if(v.poison.age+.000001>=end){this.cloud=null;v.poison.setEnabled(false);}
     }
-    if(v.hands?.isEnabled()){
-      const t=v.hands.age+=dt;
-      v.hands.scaling.y=Math.min(1,.05+t*7)*Math.min(1,Math.max(.01,(1.1-t)*3));
+    if(this.handsActive||v.hands?.isEnabled()){
+      const t=this.handsActive?(this.handsAge+=dt):(v.hands.age+=dt);
+      if(v.hands?.isEnabled())v.hands.scaling.y=Math.min(1,.05+t*7)*Math.min(1,Math.max(.01,(1.1-t)*3));
       if(this.caught){
         const p=this.caught.position;this.below=Math.min(1,t/SINK);
         p.y=this.gripAt.y-1.15*this.below*this.below;
@@ -153,7 +191,7 @@ export class ChapterElenaMagic extends GroundSpellTelegraph {
           owner.hitPlayer(owner.playerHp+Math.max(0,owner.combat.defense??0),null,{critical:false,grabImpact:true,knockdown:true,landed:true});
         }
       }
-      if(t>=1.1)v.hands.setEnabled(false);
+      if(t>=1.1){this.handsActive=false;v.hands?.setEnabled(false);}
     }
     if(v.summon?.isEnabled()){
       v.summon.age+=dt;v.summon.rotation.y+=dt;v.summon.opacity=Math.min(1,Math.max(0,2.1-v.summon.age));
@@ -167,6 +205,7 @@ export class ChapterElenaMagic extends GroundSpellTelegraph {
   }
   endFight(){
     this.visit++;this.releaseGrip();this.cloud=null;this.cloudSpec=null;this.poisonDue=false;
+    this.handsActive=false;this.handsAge=0;this._castVfxSerial=-1;
     for(const mesh of this.view.meshes)mesh.setEnabled(false);
     for(const handle of this.handles)handle.dispose();
     this.handles.length=0;

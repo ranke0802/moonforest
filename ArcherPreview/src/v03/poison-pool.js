@@ -61,14 +61,25 @@ function createSet(scene){
   // The last shaman gone: everything is freed (the next one builds a fresh set).
   unuse(){if(--set.users<=0)set.dispose();},
   // A pool where a spell landed; the oldest pool gives way when all three are out.
-  spawn(owner,x,y,z){
+  spawn(owner,x,y,z,{hideVisual=false}={}){
    let slot=slots[0];
    for(const s of slots){if(!s.owner){slot=s;break;}if(s.left<slot.left)slot=s;}
    slot.owner=owner;slot.left=POISON.seconds;slot.tick=POISON.tick*.5;slot.x=x;slot.y=y;slot.z=z;slot.fade=0;
-   slot.disc.position.set(x,y+.04,z);slot.disc.scaling.setAll(.2);slot.disc.isVisible=true;
-   slot.emitter.set(x,y+.05,z);slot.vapour.emitRate=46;
-   if(!slot.running){slot.running=true;slot.vapour.start();}
+   if(hideVisual){
+    slot.disc.isVisible=false;
+    slot.vapour.emitRate=0;
+   }else{
+    slot.disc.position.set(x,y+.04,z);slot.disc.scaling.setAll(.2);slot.disc.isVisible=true;
+    slot.emitter.set(x,y+.05,z);slot.vapour.emitRate=46;
+    if(!slot.running){slot.running=true;slot.vapour.start();}
+   }
    return slot;
+  },
+  hideSlotVisual(slot){
+   if(!slot)return;
+   slot.disc.isVisible=false;
+   slot.vapour.emitRate=0;
+   if(slot.running){slot.running=false;slot.vapour.stop();}
   },
   // owner.poisonPlayer(damage) is called for each tick the warrior stands in that owner's pool.
   // Once per frame, whichever shaman calls first (every living shaman calls it).

@@ -1024,6 +1024,9 @@ export function createV03LongswordRuntime({
           if (!fieldWrestle.triggered && ls.phase >= 0.36) {
             fieldWrestle.triggered = true;
             playSound?.('shield_push', { position: tgt.actor.position, volume: 0.78 });
+            vWrestlePos.copyFrom(tgt.actor.position); vWrestlePos.y += 0.95;
+            getWorld?.()?.v03?.surfaceImpact?.(vWrestlePos, true, false, 'heavy', false, 0.86);
+            getWorld?.()?.v03?.wrestleBurst?.(tgt.actor.position);
             const battle = getBattle?.();
             const pushed = battle?.applyShieldPush?.(actor.position, actor.rotation.y, 18) ?? false;
             if (!pushed && typeof tgt.brain?.takeDamage === 'function') {

@@ -62,7 +62,6 @@ const STYLE_CSS = `
 .v03-dop-banner.is-warn{border-color:#f07864;color:#ffd8d0}
 `;
 
-const SPARK_POOL_N = 24;
 export const DOPPELGANGER_MAX_HP = 500; // 5x sparring HP (500 vs 500) for extended medieval fencing bouts!
 
 export function createVillageDoppelganger({
@@ -175,9 +174,6 @@ export function createVillageDoppelganger({
   let playerKnockZ = 0;
   let lastRoundResetSeq = 0;
   let floorRing = null;
-  let sparkMat = null;
-  let sparkPool = [];
-  let sparkCursor = 0;
   let rivalTrail = null;
   let trailClock = 0;
   const rTrailBlade = [[0, 0, 0], [0, 0, 0]];
@@ -191,75 +187,19 @@ export function createVillageDoppelganger({
   let arenaCenterZ = -1.2;
   const finisherState = { kind: null, triggered: false, targetX: 0, targetZ: 0 };
   const vNeckWorld = new Vector3();
-  const vSparkLook = new Vector3();
   const vBeforeRival = new Vector3();
   const vHitPos = new Vector3();
   const hudCache = { pHp: -1, rHp: -1, pStam: -1, rStam: -1, rRec: false, pPoise: -1, rPoise: -1, pGuard: '', rGuard: '', pill: '', banner: '', bannerCls: '' };
 
-  function initSparks(scene) {
-    disposeSparks();
-    sparkMat = new StandardMaterial('v03-dop-spark-mat', scene);
-    sparkMat.diffuseColor = new Color3(1, 1, 1);
-    sparkMat.emissiveColor = new Color3(1, 1, 1);
-    sparkMat.disableLighting = true;
-    sparkPool = Array.from({ length: SPARK_POOL_N }, (_, i) => {
-      const m = MeshBuilder.CreateBox(`v03-dop-spark-${i}`, { width: 0.011, height: 0.011, depth: 0.12 }, scene);
-      m.material = sparkMat;
-      m.isPickable = false;
-      m.setEnabled(false);
-      return { mesh: m, active: false, age: 0, life: 0.2, px: 0, py: 0, pz: 0, vx: 0, vy: 0, vz: 0 };
-    });
-    sparkCursor = 0;
-  }
-
-  function emitSparks(origin, count = 18, speedMul = 1.0) {
-    if (!origin || !sparkPool.length) return;
-    for (let i = 0; i < count; i++) {
-      const sp = sparkPool[sparkCursor];
-      sparkCursor = (sparkCursor + 1) % sparkPool.length;
-      sp.active = true; sp.age = 0; sp.life = 0.15 + Math.random() * 0.2;
-      sp.px = origin.x; sp.py = origin.y; sp.pz = origin.z;
-      const th = Math.random() * Math.PI * 2;
-      const el = (Math.random() - 0.22) * Math.PI * 0.7;
-      const spd = (2.6 + Math.random() * 4.5) * speedMul;
-      const ce = Math.cos(el);
-      sp.vx = Math.cos(th) * ce * spd;
-      sp.vy = Math.sin(el) * spd + 1.1 * speedMul;
-      sp.vz = Math.sin(th) * ce * spd;
-      sp.mesh.position.set(sp.px, sp.py, sp.pz);
-      sp.mesh.setEnabled(true);
+  // Unified Style A calligraphic steel sparks via shared 1-DC pooled particle system (replaces 24 legacy CreateBox meshes).
+  function emitSparks(origin, count = 16, speedMul = 1.0, { gold = true, parry = false, clash = false } = {}) {
+    if (!origin) return;
+    const v03 = getWorld?.()?.v03;
+    if (parry && v03?.swordParrySparks) {
+      v03.swordParrySparks(origin, { clash });
+    } else {
+      v03?.emitSteelSparks?.(origin, { count, speedMul, gold });
     }
-  }
-
-  function updateSparks(dt) {
-    for (let i = 0; i < sparkPool.length; i++) {
-      const sp = sparkPool[i];
-      if (!sp.active) continue;
-      sp.age += dt;
-      if (sp.age >= sp.life) { sp.active = false; sp.mesh.setEnabled(false); continue; }
-      sp.vy -= 14.5 * dt;
-      sp.vx *= Math.exp(-2.8 * dt); sp.vz *= Math.exp(-2.8 * dt);
-      sp.px += sp.vx * dt; sp.py += sp.vy * dt; sp.pz += sp.vz * dt;
-      sp.mesh.position.set(sp.px, sp.py, sp.pz);
-      vSparkLook.set(sp.px + sp.vx, sp.py + sp.vy, sp.pz + sp.vz);
-      sp.mesh.lookAt(vSparkLook);
-      const r = 1 - sp.age / sp.life;
-      sp.mesh.scaling.set(r, r, 0.35 + r);
-    }
-  }
-
-  function clearSparks() {
-    for (let i = 0; i < sparkPool.length; i++) {
-      sparkPool[i].active = false;
-      sparkPool[i].mesh?.setEnabled?.(false);
-    }
-  }
-
-  function disposeSparks() {
-    for (const sp of sparkPool) { try { sp.mesh?.dispose?.(); } catch {} }
-    sparkPool = [];
-    try { sparkMat?.dispose?.(); } catch {}
-    sparkMat = null;
   }
 
   // Pick a clear open spot near Baltan (6.3, -1.2) / Player with comfortable sparring distance (~3.7m) so duels NEVER start mid-swing!
@@ -313,7 +253,6 @@ export function createVillageDoppelganger({
       floorRing.position.set(rival.pos.x, rival.pos.y + 0.02, rival.pos.z);
     }
     bindPhysics.reset();
-    clearSparks();
     rivalTrail?.clear?.();
     rivalCape?.reset();
     rivalScabbard?.resetPeaceful({ combat: true });
@@ -449,14 +388,11 @@ export function createVillageDoppelganger({
     savedSpineQuat = null;
     floorRing = ring;
     rival.ctrl.setClipDurations({ slash: anim.durations.slash, attack: anim.durations.attack });
-    initSparks(scene);
     try { rivalTrail = createSwordTrailV03(scene, { enabled: true }); } catch { rivalTrail = null; }
     return true;
   }
 
   function releaseRivalActor() {
-    clearSparks();
-    disposeSparks();
     try { rivalTrail?.dispose?.(); } catch {}
     rivalTrail = null;
     try { floorRing?.material?.dispose?.(); floorRing?.dispose?.(); } catch {}
@@ -587,7 +523,6 @@ export function createVillageDoppelganger({
     hitstopRemain = 0;
     const wasBound = bindPhysics.state.active || getLongsword?.()?.state?.mode === 'lever_clash';
     bindPhysics.releaseBind(0.75);
-    clearSparks();
     if (wasBound) {
       rival.stats.lastBanner = '💨 회피 구르기로 검 경합 이탈!';
       rival.stats.bannerTone = 'normal';
@@ -718,6 +653,8 @@ export function createVillageDoppelganger({
         finisherState.triggered = true;
         vNeckWorld.set(rival.pos.x, rival.pos.y + 0.88, rival.pos.z);
         emitSparks(vNeckWorld, 16, 0.95);
+        getWorld?.()?.v03?.wrestleBurst?.(rival.pos);
+        flashPoint?.('heavy', vNeckWorld, 0.84);
         playSound?.('shield_push', { position: rival.pos, volume: 0.7 });
         if (!rival.inflictWrestleThrow(player.position, bindPhysics, lsRT.lever, { hadBind: !!finisherState.hadBindOnStart })) {
           finisherState.kind = null; finisherState.triggered = false; finisherState.hadBindOnStart = false;
@@ -746,8 +683,8 @@ export function createVillageDoppelganger({
         if (!finisherState.triggered && ls.phase >= 0.46) {
           finisherState.triggered = true;
           rival.completeNeckExecution(bindPhysics);
-          emitSparks(vNeckWorld, 18, 1.1);
-          flashPoint?.('kill', vNeckWorld, 0.42);
+          emitSparks(vNeckWorld, 20, 1.15);
+          flashPoint?.('kill', vNeckWorld, 0.95);
           playSound?.('sword_heavy', { position: vNeckWorld, volume: 0.8 });
           showDamageNumber?.(vNeckWorld, Math.round(rival.maxHp * 0.5), true, 'enemy');
           hitstopRemain = Math.max(hitstopRemain, 0.12);
@@ -818,7 +755,6 @@ export function createVillageDoppelganger({
     if (playerRolling) {
       if (bindPhysics.state.active) {
         bindPhysics.releaseBind(0.75);
-        clearSparks();
       }
       const pdx = player.position.x - rival.pos.x, pdz = player.position.z - rival.pos.z;
       const pd = Math.hypot(pdx, pdz);
@@ -842,8 +778,6 @@ export function createVillageDoppelganger({
         world.terrain?.place?.(player.position);
       }
     }
-
-    updateSparks(dt);
   }
 
   // Called inside main.js onAfterAnimationsObservable AFTER player biomechanics & strike sampling!
@@ -897,8 +831,8 @@ export function createVillageDoppelganger({
           playerKnockZ = (pz / pd) * spd;
         }
         if (ex.perfectParry && ex.sparkPos) {
-          emitSparks(ex.sparkPos, 18, 1.25);
-          flashPoint?.('parry', ex.sparkPos, 0.44);
+          emitSparks(ex.sparkPos, 18, 1.25, { parry: true, clash: ex.parryKind === 'clash' });
+          flashPoint?.('parry', ex.sparkPos, 0.96);
           playSound?.('shield_block', { position: ex.sparkPos, volume: 0.85, rate: ex.parryKind === 'clash' ? 1.28 : 1.18 });
           const ctrlNow = getController?.();
           if (ctrlNow && Number.isFinite(ctrlNow.stamina)) {
@@ -907,25 +841,26 @@ export function createVillageDoppelganger({
           vHitPos.set(player.position.x, player.position.y + 1.55, player.position.z);
           showDamageNumber?.(vHitPos, ex.parryKind === 'clash' ? 'CLASH!' : 'PARRY', true, 'block');
         } else if (ex.deflected && ex.sparkPos) {
-          emitSparks(ex.sparkPos, ex.wideDeflect ? 16 : 12, ex.wideDeflect ? 1.2 : 1.0);
-          flashPoint?.(ex.wideDeflect ? 'parry' : 'block', ex.sparkPos, ex.wideDeflect ? 0.40 : 0.30);
+          emitSparks(ex.sparkPos, ex.wideDeflect ? 16 : 12, ex.wideDeflect ? 1.2 : 1.0, { parry: !!ex.wideDeflect, gold: !!ex.wideDeflect });
+          flashPoint?.(ex.wideDeflect ? 'parry' : 'guard', ex.sparkPos, ex.wideDeflect ? 0.86 : 0.74);
           playSound?.('shield_block', { position: ex.sparkPos, volume: 0.72 });
         } else if (ex.hitZone === 'armor' && ex.sparkPos) {
-          emitSparks(ex.sparkPos, 7, 0.7);
-          flashPoint?.('block', ex.sparkPos, 0.24);
+          emitSparks(ex.sparkPos, 9, 0.78, { gold: false });
+          flashPoint?.('guard', ex.sparkPos, 0.68);
           playSound?.('sword_hit', { position: ex.sparkPos, volume: 0.55 });
         }
         if (rival.rivalHp < prevRHp) {
           const dmg = prevRHp - rival.rivalHp;
           vHitPos.set(rival.pos.x, rival.pos.y + 1.25, rival.pos.z);
-          flashPoint?.(dmg >= 25 ? 'heavy' : 'light', vHitPos, dmg >= 25 ? 0.36 : 0.26);
+          emitSparks(vHitPos, dmg >= 25 ? 14 : 9, dmg >= 25 ? 1.05 : 0.82, { gold: dmg >= 25 });
+          flashPoint?.(dmg >= 25 ? 'heavy' : 'light', vHitPos, dmg >= 25 ? 0.92 : 0.78);
           showDamageNumber?.(vHitPos, dmg, dmg >= 25, 'enemy');
           playSound?.('sword_hit', { position: vHitPos, volume: 0.75 });
         }
         if (rival.playerHp < prevPHp) {
           const dmg = prevPHp - rival.playerHp;
           vHitPos.set(player.position.x, player.position.y + 1.2, player.position.z);
-          flashPoint?.('hurt', vHitPos, 0.26);
+          flashPoint?.('hurt', vHitPos, 0.76);
           showDamageNumber?.(vHitPos, dmg, dmg >= 25, 'player');
           playSound?.('player_hit', { position: vHitPos, volume: 0.65 });
         }
@@ -960,8 +895,8 @@ export function createVillageDoppelganger({
           });
         }
         if (ex.clashed || bindPhysics.state.justBound) {
-          emitSparks(bindPhysics.state.contactWorld, ex.clashed ? 14 : 9, ex.clashed ? 1.05 : 0.75);
-          flashPoint?.(ex.clashed ? 'parry' : 'block', bindPhysics.state.contactWorld, ex.clashed ? 0.34 : 0.24);
+          emitSparks(bindPhysics.state.contactWorld, ex.clashed ? 16 : 10, ex.clashed ? 1.10 : 0.80, { parry: !!ex.clashed, clash: !!ex.clashed, gold: !!ex.clashed });
+          flashPoint?.(ex.clashed ? 'parry' : 'guard', bindPhysics.state.contactWorld, ex.clashed ? 0.88 : 0.72);
           playSound?.('shield_block', { position: bindPhysics.state.contactWorld, volume: 0.65 });
         }
       } else {
@@ -980,8 +915,8 @@ export function createVillageDoppelganger({
             getWorld?.()?.navigation?.constrain?.(rival.pos, vBeforeRival, 0.45);
             getWorld?.()?.terrain?.place?.(rival.pos);
             vHitPos.set(rival.pos.x, rival.pos.y + 1.25, rival.pos.z);
-            emitSparks(vHitPos, 11, 0.85);
-            flashPoint?.(dmg >= 25 ? 'heavy' : 'light', vHitPos, dmg >= 25 ? 0.36 : 0.26);
+            emitSparks(vHitPos, 12, 0.90, { gold: dmg >= 25 });
+            flashPoint?.(dmg >= 25 ? 'heavy' : 'light', vHitPos, dmg >= 25 ? 0.90 : 0.76);
             showDamageNumber?.(vHitPos, dmg, dmg >= 25, 'enemy');
             playSound?.('sword_hit', { position: vHitPos, volume: 0.75 });
             if (rival.rivalHp <= 0) {
@@ -1000,8 +935,8 @@ export function createVillageDoppelganger({
             rival.stats._classicHitId = rState.strikeId;
             if (combatResult?.guarding) {
               vHitPos.set(player.position.x, player.position.y + 1.1, player.position.z);
-              emitSparks(vHitPos, 12, 0.9);
-              flashPoint?.('block', vHitPos, 0.28);
+              emitSparks(vHitPos, 12, 0.92, { gold: false });
+              flashPoint?.('guard', vHitPos, 0.76);
               playSound?.('shield_block', { position: vHitPos, volume: 0.75 });
               rival.stats.lastBanner = '🛡 방패로 도플갱어 검격 방어!';
               rival.stats.bannerTone = 'counter';
@@ -1013,7 +948,7 @@ export function createVillageDoppelganger({
               playerKnockX = (px / pd) * 2.6;
               playerKnockZ = (pz / pd) * 2.6;
               vHitPos.set(player.position.x, player.position.y + 1.15, player.position.z);
-              flashPoint?.('hurt', vHitPos, 0.26);
+              flashPoint?.('hurt', vHitPos, 0.76);
               showDamageNumber?.(vHitPos, dmg, false, 'player');
               playSound?.('player_hit', { position: vHitPos, volume: 0.7 });
               if (rival.playerHp <= 0) {

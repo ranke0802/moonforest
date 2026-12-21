@@ -192,6 +192,8 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
    if(kind==='cave-hidden'&&cut.active&&cut.kind==='turn'){
     cut.shake=Math.max(cut.shake,.18);
     frame().flash('#7a26b8',.46,360);
+    const bp=cut.held?.actor?.position??null;
+    api.world?.v03?.onElenaDomainBurst?.(bp,cut.held?.actor?.rotation?.y??0);
    }else if(kind==='shatter-peak'){
     if(cut.active)cut.shake=Math.max(cut.shake,.24);
     playElenaSfx(api.playSound,'domainShatter',{position:fall.at});
