@@ -580,7 +580,8 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
     if(!log.isTarget(id))continue;
     const member=castMember(id,false);
     if(member){const sq=(member.x-player.x)**2+(member.z-player.z)**2;if(sq<bestSq){best=member;bestSq=sq;}}
-    else away??=npcHome(id);
+    // A find left lying (QUESTS items): the light leads back to the map whose foes drop it.
+    else away??=npcHome(id)??(step.items?.[id]?log.quest()?.steps.find(row=>row.drops?.some(drop=>drop.item===step.items[id])):null)??null;
    }
    if(best){guidePoint.x=best.x;guidePoint.z=best.z;return setGoal(keyFor(npcKey,'npc:',best.npc.id),false,1.4);}
    const exit=away&&content.ROUTES?.[mapId]?.[away.map];if(!exit)return null;
