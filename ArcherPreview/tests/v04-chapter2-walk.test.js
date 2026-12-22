@@ -1,0 +1,59 @@
+// Chapter 2 walked from the wagon to the hand, by the real story, party, stage and raids on stand-in bodies
+// (helpers/chapter2-fixture.js): every step has a way forward, from its own save too, and every picture has everybody in it.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createChapter2,play,useFrameClock} from './helpers/chapter2-fixture.js';
+import {elenaJournal} from '../src/v03/data/chapter2.js';
+import {STAGE_SETS} from '../src/v03/data/chapter2/stage.js';
+import {rowAt} from '../src/v03/party/chapter-stage.js';
+
+// The models the story asks of the page itself (the wagon, a sign, a bell) are not there: nobody needs to hear of each.
+const quiet=t=>{const real=console.warn;console.warn=(...a)=>{if(!/unavailable|skipped/.test(String(a[0])))real(...a);};t.after(()=>{console.warn=real;});};
+const ROLE={e:'elena',j:'joachim',h:'halian',c:'chief',r:'rika'};
+// The picture behind a line: the set its scene has asked for so far, everybody of that set on stage, in the right body.
+function pictures(g){
+ let id=null,want=null;
+ return (line,index,name)=>{
+  if(!line){id=name;want=g.step.beat.cue?.set??want;}
+  else{const lines=g.content.DIALOGUES[name];if(name!==id){id=name;want=null;}for(let i=0;i<=index;i++)want=lines[i].cue?.set??(lines[i].cue?.black?null:want);}
+  const at=g.key()+' '+(line?.text??name),now=g.director.inspect();
+  if(!want){assert.ok(!line?.cue?.black||g.director.night,at+' is told in the dark');return;}
+  assert.equal(now.active,true,at+': the picture is up');assert.equal(now.set,want,at);assert.deepEqual(now.late,[],at);
+  assert.deepEqual(now.people.map(one=>one.role).sort(),Object.keys(STAGE_SETS[want].people).sort(),at+': everybody the set names, nobody else');
+  const row=rowAt(g.content.PARTY,g.quests,g.quest,g.step);
+  for(const role of Object.keys(STAGE_SETS[want].people)){
+   const one=g.director.person(role);
+   if(one.body){assert.equal(one.body.ready,true,at+' '+role);assert.equal(one.body,g.party.body(ROLE[role]),at+': the body the party has now');assert.equal(one.body.id,role==='j'?'joachim':row.dark?'fallen-elena':'apprentice-elena',at+': in the form of that hour');assert.equal(one.body.shown,true,at+' '+role+' is seen');}
+   else assert.notEqual(one.npc.visual.disposed,true,at+' '+role);
+  }
+ };
+}
+test('from the first step to the last: every step ends by what it asks for, and nobody is missing from a picture',async t=>{
+ quiet(t);const restore=useFrameClock(),g=createChapter2();t.after(()=>{g.dispose();restore();});
+ const walked=[],onLine=pictures(g);
+ for(let i=0;i<200&&g.step;i++){const key=g.key();assert.ok(await play(g,g.step,{onLine}),key+' has no way forward');walked.push(key);}
+ assert.deepEqual(walked,g.quests.flatMap(quest=>quest.steps.map(step=>quest.id+'/'+step.id)));
+ assert.equal(g.story.log.finished,true);assert.deepEqual(g.errors,[]);
+ // The spring stays open: both of them, as they were.
+ await g.frames(60);assert.equal(g.director.active,false);assert.equal(g.party.ready,true);assert.deepEqual([...g.party.members],['elena','joachim']);assert.equal(g.party.body('elena').id,'apprentice-elena');assert.equal(g.api.input.suspended,false,'the player can walk');
+ assert.ok(g.bodies.made.filter(body=>!body.disposed).length===2,'no body of an earlier build is left over');
+});
+test('a save at any step goes on from there',async t=>{
+ quiet(t);const restore=useFrameClock();t.after(restore);
+ for(const quest of elenaJournal('ko').QUESTS)for(const step of quest.steps){
+  const key=quest.id+'/'+step.id,g=createChapter2({at:key});
+  try{assert.equal(g.key(),key);assert.ok(await play(g,g.step,{onLine:pictures(g)}),key+' cannot be finished from its own save');}finally{g.dispose();}
+ }
+});
+test('foes whose models do not come at first are sent for again: the count can always be reached',async t=>{
+ quiet(t);const restore=useFrameClock(),g=createChapter2({at:'E22/gate'});t.after(()=>{g.dispose();restore();});g.foes.fail=4;
+ assert.ok(await play(g));assert.equal(g.foes.fail,0);assert.equal(g.key(),'E22/wound');
+});
+test('the light of the day does not jump before the player’s eyes',async t=>{
+ quiet(t);const restore=useFrameClock(),g=createChapter2();t.after(()=>{g.dispose();restore();});
+ let hour=null,step=null,arrived=0;const jumps=[];
+ const set=g.sky.setHour;g.sky.setHour=h=>{const gap=hour===null?0:Math.abs(h-hour);if(gap>=.4&&!g.director.covered&&!g.director.night&&!arrived)jumps.push(`${g.key()} ${hour} → ${h}`);hour=h;set(h);};
+ const go=g.go;g.go=map=>{arrived=1;go(map);};
+ while(g.step){step=g.step;arrived=0;if(!await play(g,step))break;}
+ assert.equal(g.story.log.finished,true);assert.deepEqual(jumps,[]);
+});

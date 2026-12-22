@@ -1,14 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync} from 'node:fs';
-import {elenaJournal} from '../src/v03/data/chapter2.js';
+import {LINES,elenaJournal} from '../src/v03/data/chapter2.js';
 import {JOURNAL_QUEST_IDS} from '../src/v03/chapter-progress.js';
 import {PORTRAITS,portraitFor} from '../src/v03/portraits.js';
 import {placeIndex,raidPlan,rowAt} from '../src/v03/party/chapter-stage.js';
 import {createQuestLog} from '../src/v03/quests.js';
 import {STAGE_SETS} from '../src/v03/data/chapter2/stage.js';
 import {POSES} from '../src/v03/party/party-poses.js';
+import {OBJECTIVES,TIP_TEXT,TITLES,WORDS} from '../src/v03/data/chapter2/text.js';
 
+// Every step with its place in the story: who is in the party, who lives in the streets just then, the cues of its scene.
+const ROLES={e:'elena',j:'joachim',h:'halian',c:'chief',r:'rika'};
+function* steps(){
+ const story=elenaJournal('ko');for(const quest of story.QUESTS)for(const step of quest.steps){
+  const key=quest.id+'/'+step.id,row=rowAt(story.PARTY,story.QUESTS,quest,step),here=story.NPCS.filter(npc=>npc.map===step.map&&(!npc.during||npc.during.includes(key))&&!npc.absent?.includes(key));
+  yield {story,quest,step,key,row,here,lines:linesOf(step).flatMap(id=>story.DIALOGUES[id]),cues:[...(step.beat?.cue?[step.beat.cue]:[]),...(story.DIALOGUES[step.scene]??[]).map(line=>line.cue)].filter(Boolean)};
+ }
+}
 const LANGS=['ko','en','ja','zh','vi'];
 const linesOf=step=>[step.scene,step.chat,step.beat?.say,...Object.values(step.dialogues??{})].filter(Boolean);
 test('chapter 2: fourteen quests in order, the same steps, lines and paintings in five languages',()=>{
@@ -78,4 +87,62 @@ test('no line of the chapter shows or tells the assault, and she is told it was 
 test('the last key of the chapter is the first one she was taught',()=>{
  const {QUESTS}=elenaJournal('ko'),first=QUESTS.find(q=>q.id==='E24').steps.find(s=>s.type==='swap'),last=QUESTS.at(-1).steps.at(-2);
  assert.equal(first.id,'swap');assert.equal(last.type,'swap');assert.ok(last.beat.codes.includes('Tab'));assert.equal(last.beat.vain,undefined);
+});
+test('everybody a set names is in the story at that step: in the party (or the one who fell), or living in that street',()=>{
+ let sets=0;
+ for(const {step,quest,key,row,here,cues} of steps())for(const cue of cues)if(cue.set){
+  sets++;
+  for(const role of Object.keys(STAGE_SETS[cue.set].people)){
+   const id=ROLES[role];
+   if(role==='e'||role==='j')assert.ok(row.members.includes(id)||row.ghost===id,`${key} ${cue.set}: ${id} has a body`);
+   else if(role==='r')assert.ok(quest.steps.some(one=>one.type==='duel'&&one.map===step.map),`${key}: Rika comes with the bout of that quest`);
+   else assert.ok(here.some(npc=>npc.id===id),`${key} ${cue.set}: ${id} is in the village then`);
+  }
+ }
+ assert.ok(sets>20,'sets '+sets);
+});
+test('who speaks: in the picture or a voice from beside it, never the one who has fallen, and the saint’s face only until the cave',()=>{
+ // Said from outside the picture: Jeffrey from the tower, Jena from her door, the driver, Vivian.
+ const AWAY=new Set(['제프리','약초사','비비앙']),STAGED={엘레나:'e',요아힘:'j',할리안:'h',촌장:'c',리카:'r'};let fallen=false;
+ for(const {key,step,row,lines,story} of steps()){
+  let set=null;for(const line of story.DIALOGUES[step.scene]??[]){
+   if(line.cue?.black)set=null;set=line.cue?.set??set;if(!line.who||!set||line.illustration)continue;
+   const role=STAGED[line.who];assert.ok(role?STAGE_SETS[set].people[role]:AWAY.has(line.who),`${key}: ${line.who} speaks in ${set}`);
+  }
+  for(const line of lines){
+   assert.ok(!(fallen&&line.who==='요아힘'),`${key}: ${line.text}`);
+   if(line.face)assert.ok(!row.dark,`${key}: ${line.text} shows the saint`);if(line.who==='엘레나'&&!line.illustration)assert.equal(!!line.face,!row.dark,`${key}: ${line.text}`);
+   assert.ok(!line.who||portraitFor(line.who),line.who+' has a portrait');
+  }
+  if(key==='E30/farewell')fallen=true;
+ }
+ assert.ok(fallen);
+});
+test('nobody stands in the street with a summer day’s talk while he lies at the gate, or after it',()=>{
+ const story=elenaJournal('ko'),after=placeIndex(story.QUESTS,'E30/stand');
+ for(const {key} of steps())if(placeIndex(story.QUESTS,key)>=after){
+  const street=story.NPCS.filter(npc=>npc.map==='village'&&(!npc.during||npc.during.includes(key))&&!npc.absent?.includes(key));
+  assert.deepEqual(street.filter(npc=>npc.id!=='halian').map(npc=>npc.id),[],key);assert.ok(street.length<=1,key);
+ }
+ // Whoever a talk step names is there to be spoken to.
+ for(const {step,key} of steps())if(step.type==='talk')for(const target of step.targets){const npc=story.NPCS.find(row=>row.id===target&&(!row.during||row.during.includes(key))&&!row.absent?.includes(key));assert.ok(npc,`${key}: ${target}`);if(step.map)assert.equal(npc.map,step.map,key);}
+});
+test('no step can end without a way on: kills that can be counted, a place to reach, a key to press, something said',()=>{
+ for(const {step,key,story,row} of steps()){
+  if(step.type==='scene')assert.ok(step.map&&story.DIALOGUES[step.scene]?.length,key);
+  if(step.type==='defeat'){assert.ok(step.raid&&step.at&&step.raid.maxAlive>0,key);if(step.kind)assert.equal(step.kind,'goblin',key+': the raids’ foes count as the goblin family');}
+  if(step.type==='talk')assert.ok((step.need??step.targets.length)<=step.targets.length,key);
+  if(step.type==='tend'&&!step.beat)assert.ok(step.at&&row.members.includes('elena'),key);
+  if(step.type==='swap'&&!step.beat)assert.ok(row.members.length===2&&row.swap!==false,key);
+  if(step.beat){assert.ok(step.beat.codes.length>1&&story.WORDS[step.beat.word],key);assert.ok(STAGE_SETS[step.beat.cue.set],key);}
+  if(step.chat)assert.ok(story.DIALOGUES[step.chat],key);
+  assert.ok(['scene','defeat','talk','tend','swap','use','numb','duel','reach'].includes(step.type),key);
+ }
+});
+test('five languages in every row: none empty, none in another’s letters',()=>{
+ const HANGUL=/[가-힣]/,KANA=/[\u3040-\u30ff]/,HAN=/[\u4e00-\u9fff]/;
+ const check=(id,texts)=>{assert.equal(texts.length,5,id);for(const text of texts)assert.ok(typeof text==='string'&&text.trim(),id);const [ko,en,ja,zh,vi]=texts;assert.doesNotMatch(en+ja+zh+vi,HANGUL,id);assert.doesNotMatch(ko+en+zh+vi,KANA,id);assert.doesNotMatch(ko+en+vi,HAN,id);assert.doesNotMatch(texts.join(''),/\ufffd/,id);};
+ for(const [id,rows] of Object.entries(LINES))for(const row of rows)if(Array.isArray(row))check(id,row.slice(2));
+ for(const table of [TITLES,OBJECTIVES,WORDS])for(const [id,texts] of Object.entries(table))check(id,texts);
+ for(const [id,rows] of Object.entries(TIP_TEXT))for(const texts of rows)check(id,texts);
 });

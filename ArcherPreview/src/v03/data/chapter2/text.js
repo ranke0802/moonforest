@@ -135,6 +135,7 @@ export const IDLE=Object.freeze({
  'c2-idle-halian~2':[L("할리안","…바쁘시죠. 별일 아닙니다. 가 보세요.","…You must be busy. It’s nothing. Please, go on.","…お忙しいでしょう。何でもありません。どうぞ行ってください。","……您忙吧。没什么事，请便。","…Người bận mà. Không có gì đâu. Người cứ đi đi.")],
  'c2-idle-halian@joachim':[L("할리안","어. 왔냐.","Oh. You.","ああ。来たか。","哦，来了。","Ờ. Đến à.")],
  'c2-idle-halian@joachim~2':[L("할리안","…대장님이 여긴 웬일이야.","…What brings the captain here?","…隊長様が何の用だ。","……队长大人来这儿干什么。","…Ngài đội trưởng đến đây làm gì.")],
+ 'c2-idle-halian-watch':[L("할리안","…앞이나 봐. 뒤는… 내가 볼 테니까.","…Eyes front. The back… I’ve got the back.","…前だけ見てろ。後ろは…俺が見るから。","……看前面。后面……有我看着。","…Lo nhìn phía trước đi. Phía sau… để tôi.")],
  'c2-idle-joachim':[L("요아힘","끈은 아직 안 풀렸습니다. …아직은요.","The ribbon hasn’t come loose yet. …Not yet.","紐はまだほどけてません。…まだ、です。","带子还没松。……暂时还没。","Dải lụa chưa tuột ạ. …Chưa thôi.")],
  'smith-menu':[L("대장장이","무엇이든 말씀하십시오. 손질할 것이 있습니까.","Tell me what you need. Something to mend?","何なりと。直すものはありますか。","您尽管说。有什么要修的吗？","Cần gì xin cứ nói. Có gì cần sửa không ạ?")],
  'smith-menu@joachim':[L("대장장이","또 뭐가 부러졌냐.","What did you break this time?","今度は何を壊した。","这回又弄坏什么了？","Lần này gãy cái gì nữa đây?")],
