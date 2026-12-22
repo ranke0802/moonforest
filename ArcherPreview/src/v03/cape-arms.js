@@ -12,7 +12,7 @@ const HUNG=Object.freeze({swing:-.014,out:.267});
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const RIGHT=new Vector3(1,0,0),AHEAD=new Vector3(0,0,1);   // the characters face +z, their left is +x
 
-const frame=new Quaternion(),inverse=new Quaternion(),swing=new Quaternion(),out=new Quaternion(),mix=new Quaternion(),direction=new Vector3();
+const frame=new Quaternion(),inverse=new Quaternion(),swing=new Quaternion(),out=new Quaternion(),mix=new Quaternion(),direction=new Vector3(),goal=[0,0,0];
 
 export function createCapeArms(nodes,{ways=CAPE_ARMS}={}){
  const named=new Map(nodes.map(node=>[node.name.replace('mixamorig:',''),node])),chest=named.get('Spine2'),upright=named.get('cloth_cape'),arms=[];
@@ -32,20 +32,22 @@ export function createCapeArms(nodes,{ways=CAPE_ARMS}={}){
   // out about the way she faces, then the swing about her side
   Quaternion.RotationAxisToRef(RIGHT,-forward,swing);Quaternion.RotationAxisToRef(AHEAD,side,out);
   Quaternion.InverseToRef(node.parent.absoluteRotationQuaternion,inverse);inverse.multiplyToRef(frame,mix);mix.multiplyToRef(out,mix);mix.multiplyToRef(swing,node.rotationQuaternion);node.rotationQuaternion.normalize();
-  node.computeWorldMatrix(true);
+  node.markAsDirty();node.computeWorldMatrix();
  }
  return {
   arms,
   rest(){for(const a of arms){a.front.rotationQuaternion.copyFrom(a.rests[0]);a.back.rotationQuaternion.copyFrom(a.rests[1]);a.now=null;}},
   update(seconds){
-   for(const node of line)node.computeWorldMatrix(true);chest.absoluteRotationQuaternion.multiplyToRef(stand,frame);
+   // The root is worked with all above it, the rest once each in order: a forced call would go up to the root every time.
+   line[0].computeWorldMatrix(true);for(let i=1;i<line.length;i++){line[i].markAsDirty();line[i].computeWorldMatrix();}
+   chest.absoluteRotationQuaternion.multiplyToRef(stand,frame);
    for(const a of arms){
     direction.copyFrom(a.elbow.getAbsolutePosition()).subtractInPlace(a.arm.getAbsolutePosition());const long=direction.length();if(!(long>1e-6))continue;
     direction.scaleInPlace(1/long);Quaternion.InverseToRef(frame,inverse);direction.rotateByQuaternionToRef(inverse,direction);
     // an arm above the shoulder counts as one held level
     const way=Math.atan2(direction.z,Math.max(.22,-direction.y))-HUNG.swing,side=Math.asin(clamp(direction.x*a.sign,-1,1))-HUNG.out;
-    const goal=[clamp(way,0,ways.mostForward)*ways.forward,clamp(way,-ways.mostBack,0)*ways.back,clamp(side,0,ways.mostOut)*ways.out];
-    if(a.now){const k=1-Math.exp(-Math.max(0,seconds)*ways.quick);for(let i=0;i<3;i++)a.now[i]+=(goal[i]-a.now[i])*k;}else a.now=goal;
+    goal[0]=clamp(way,0,ways.mostForward)*ways.forward;goal[1]=clamp(way,-ways.mostBack,0)*ways.back;goal[2]=clamp(side,0,ways.mostOut)*ways.out;
+    if(a.now){const k=1-Math.exp(-Math.max(0,seconds)*ways.quick);for(let i=0;i<3;i++)a.now[i]+=(goal[i]-a.now[i])*k;}else a.now=[...goal];
     turn(a.front,a.now[0],a.sign*a.now[2]);turn(a.back,a.now[1],a.sign*a.now[2]);
    }
   },

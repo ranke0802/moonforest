@@ -88,7 +88,8 @@ export function createChapter2({lang='ko',at=null,load,member=null,warn=false,to
  const createGuide=()=>({visible:false,show(){this.visible=true;},hide(){this.visible=false;},dispose(){}});
  const story=createStory({api,doc:document,save:api.save,content,createVisual,createGuide,createMarkers:()=>({set(){},update(){},clear(){},dispose(){}})});
  let stage=null;const chat=createPartyChat({doc:document,host:root});
- const party=createParty({api,doc:document,root,bodies:bodies.makeBody,magic:magicStub,strokes:async()=>null,sword:()=>null,fencer:async()=>null,onEvent:event=>stage?.heard(event)});
+ let last=null;const played={get:()=>last,set:id=>{last=id;}};
+ const party=createParty({api,doc:document,root,bodies:bodies.makeBody,magic:magicStub,strokes:async()=>null,sword:()=>null,fencer:async()=>null,played,onEvent:event=>stage?.heard(event)});
  director=createStageDirector({doc:document,api,party,member:id=>id==='rika'?stage?.rival?.member??null:story.member(id),rehome:one=>story.rehome(one),others:()=>story.people,sound:name=>sounds.push('stage:'+name),sky:cue=>stage?.cueSky(cue)});
  stage=createChapterStage({api,story,party,director,chat,content,sound:name=>sounds.push(name),makeRival:()=>createPartyRival({api,doc:document,host:root,makeFencer:fencer,random:()=>.5})});
  story.attach({stage:director,party,use:npc=>stage.use(npc),part:event=>stage.part(event),rested:()=>stage.rested(),get busy(){return stage.busy;}});

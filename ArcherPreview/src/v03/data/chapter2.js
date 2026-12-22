@@ -53,6 +53,8 @@ const HALIAN_AWAY=['E22/alarm','E22/gate','E22/wound','E22/tend','E22/meet','E22
 // From the last alarm on the village is behind its doors (he sends the wounded to the inn), and it knows nothing yet of
 // that evening: nobody stands in the street with a summer day's talk while he lies at the gate, nor when she comes by later.
 const INDOORS=Object.freeze([...SPRING_SUMMER_ONLY.filter(key=>key!=='E30/bell'),...DARK]);
+// The first evening, past ten: only the sickroom is still up.
+const ABED=Object.freeze([...INDOORS,'E22/bell']);
 // Where Joachim is while he is not beside her: at his palisade. She goes there to him (PARTY place): he waits until she comes.
 const JOACHIM_AT_POST=['E22/bell','E23/valtan','E27/soup'],POST=Object.freeze({map:'village',x:1.4,z:54.4,yaw:.1});
 // Where he fell, as the stage has him (data/chapter2/stage.js fallen).
@@ -60,16 +62,16 @@ const STAY=['E22/gate','E22/wound','E22/tend','E22/meet','E22/cover'];
 const FALLEN_LIE=Object.freeze({map:'village',x:.6,z:59.7,yaw:Math.PI/2});
 const TENDER='v03_elena_saint';
 const NPCS=Object.freeze([
- {id:'youth',name:'제프리',visual:'youth',map:'village',x:-2.6,z:52,yaw:.5,roam:false,idle:'c2-idle-youth',absent:[...INDOORS,...STAY]},
+ {id:'youth',name:'제프리',visual:'youth',map:'village',x:-2.6,z:52,yaw:.5,roam:false,idle:'c2-idle-youth',absent:[...ABED,...STAY]},
  // "여기 있어요. 알았죠?": he stays where she told him to (c2-alarm), not at the gate he ran from.
  {id:'youth',name:'제프리',visual:'youth',map:'village',x:-1.4,z:12,yaw:.1,roam:false,idle:'c2-idle-youth-stay',during:STAY},
- {id:'innkeeper',name:'여관 주인',visual:'innkeeper',map:'village',x:-3.4,z:10.6,yaw:1.2,idle:'c2-idle-inn',absent:INDOORS},
- {id:'foster-father',name:'발탄',visual:'sword-instructor',map:'village',x:6.3,z:-1.2,yaw:-1.38,roam:false,idle:'c2-idle-valtan',absent:INDOORS},
- {id:'chief',name:'촌장',visual:'chief',map:'village',x:7.2,z:9.4,yaw:-2.2,idle:'c2-idle-chief',absent:INDOORS},
+ {id:'innkeeper',name:'여관 주인',visual:'innkeeper',map:'village',x:-3.4,z:10.6,yaw:1.2,idle:'c2-idle-inn',absent:ABED},
+ {id:'foster-father',name:'발탄',visual:'sword-instructor',map:'village',x:6.3,z:-1.2,yaw:-1.38,roam:false,idle:'c2-idle-valtan',absent:ABED},
+ {id:'chief',name:'촌장',visual:'chief',map:'village',x:7.2,z:9.4,yaw:-2.2,idle:'c2-idle-chief',absent:ABED},
  {id:'halian',name:'할리안',visual:'chief-son',map:'village',x:9.1,z:10.6,yaw:-2.0,roam:false,idle:'c2-idle-halian',absent:HALIAN_AWAY},
- {id:'smith',name:'대장장이',visual:'smith',map:'village',x:7.4,z:3.5,yaw:-1.4,idle:'c2-idle-smith',absent:INDOORS,menu:'smith-menu'},
+ {id:'smith',name:'대장장이',visual:'smith',map:'village',x:7.4,z:3.5,yaw:-1.4,idle:'c2-idle-smith',absent:ABED,menu:'smith-menu'},
  {id:'herbalist',name:'약초사',visual:'herbalist',map:'village',x:PLACES.ward.x,z:PLACES.ward.z,yaw:.9,idle:'c2-idle-herbalist',absent:INDOORS,menu:'herbalist-menu'},
- {id:'elder',name:'할머니',visual:'elder',map:'village',x:4.2,z:-2.6,yaw:-1.9,roam:1.4,idle:'c2-idle-elder',absent:INDOORS},
+ {id:'elder',name:'할머니',visual:'elder',map:'village',x:4.2,z:-2.6,yaw:-1.9,roam:1.4,idle:'c2-idle-elder',absent:ABED},
  {id:'driver',name:'마부',visual:'driver',map:'great-plains',x:-79.6,z:-26.9,yaw:-2.4,roam:false,during:['E21/wagon','E21/horse','E21/thanks','E21/village']},
  {id:'joachim',name:'요아힘',visual:'joachim',...POST,roam:false,idle:'c2-idle-joachim',during:JOACHIM_AT_POST},
  {id:'halian',name:'할리안',visual:'chief-son',map:'monster-forest',x:3.4,z:4.6,yaw:-2.4,roam:false,walkIn:true,idle:'c2-idle-halian',during:['E28/vial']},

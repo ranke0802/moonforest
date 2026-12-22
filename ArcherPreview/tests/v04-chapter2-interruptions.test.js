@@ -65,7 +65,10 @@ test('Jeffrey stays where she told him to while the gate is fought for, and says
  const g=begin(t,{at:'E22/alarm'});await play(g);await g.frames(30);assert.equal(g.key(),'E22/gate');
  const boy=g.story.member('youth');assert.ok(boy.visual.position.z<20);assert.equal(g.story.people.filter(row=>row.npc.id==='youth').length,1);
  for(const lang of ['ko','en','ja','zh','vi'])assert.ok(elenaJournal(lang).DIALOGUES[boy.npc.idle][0].text);
- const later=createChapter2({at:'E22/bell'});t.after(()=>later.dispose());await later.frames(5);assert.ok(later.story.member('youth').visual.position.z>50,'back at his gate that night');
+ const night=createChapter2({at:'E22/bell'});t.after(()=>night.dispose());await night.frames(5);
+ for(const id of ['youth','innkeeper','foster-father','chief','smith','elder'])assert.equal(night.story.member(id),null,id+' is abed past ten');
+ assert.ok(night.story.member('herbalist'),'the sickroom is up');
+ const later=createChapter2({at:'E23/excuse'});t.after(()=>later.dispose());await later.frames(5);assert.ok(later.story.member('youth').visual.position.z>50,'back at his gate the next day');
 });
 test('whoever has fallen lies in the village, not on every map',async t=>{
  const g=begin(t,{at:'E30/run'});await g.frames(10);assert.equal(g.party.body('joachim').shown,true);
@@ -151,4 +154,10 @@ test('at the gate the screen says what she sees there: Joachim alone; not again 
  stand(g,0,50);await g.until(()=>g.stage.raiding,300);assert.deepEqual(said,[g.content.WORDS.gate]);
  await g.until(()=>g.battle.encounters.length===3,100);const one=g.foes.made[0];one.encounter.brain.hp=0;one.encounter.active=false;g.story.defeat({kind:one.kind,family:'goblin'});one.encounter.corpseGone=true;
  g.title();g.resume();stand(g,0,50);await g.until(()=>g.stage.raiding,300);assert.equal(said.length,1);assert.ok(await play(g));
+});
+test('whoever was played is played again after the title; where the chapter asks for her, she is',async t=>{
+ const g=begin(t,{at:'E26/raid'});await g.until(()=>!g.story.dialogueOpen&&!g.director.active&&g.party.ready,40);await g.frames(20);
+ assert.equal(g.party.active,'elena');for(let i=0;i<40&&g.party.active==='elena';i++){g.press('Tab');await g.frames(15);}
+ assert.equal(g.party.active,'joachim');g.title();g.resume();await g.frames(6);assert.equal(g.party.active,'joachim','the same hands after the title');
+ g.title();const h=begin(t,{at:'E22/bell'});await h.frames(6);assert.equal(h.party.active,'elena');
 });

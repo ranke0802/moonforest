@@ -557,7 +557,9 @@ export function setupV03(api){
  }
  // Chapter 2 (0.4): the two companions, and what the chapter's steps ask of the stage (scenes, raids, the hour of the day).
  let stage2=null;
- const party=createParty({api,doc,root,sound:(cue,options)=>api.playSound?.(cue,options),onEvent:event=>stage2?.heard(event)});
+ // Who was played last, kept with the record: an own small key, so older and newer saves read each other.
+ const PLAYED='v04-played-v1',played={get(){try{return save?.journey?.getItem(PLAYED)??null;}catch{return null;}},set(id){try{save?.journey?.setItem(PLAYED,id);}catch{/* storage is full: Elena is played after the next reload */}}};
+ const party=createParty({api,doc,root,played,sound:(cue,options)=>api.playSound?.(cue,options),onEvent:event=>stage2?.heard(event)});
  // The scenes' own sounds by name (data/chapter2/act*.js cues).
  const STAGE_SOUNDS={bell:['v03_watch_bell',{volume:1}],bellsoft:['v03_watch_bell',{volume:.45,rate:.97}],alarm:['v03_alarm_bell',{volume:.9}],dart:['bow_release',{volume:.32,rate:2.3}],heart:['low_health',{volume:1.2,rate:.72}],herb:['gold_pickup',{volume:.35,rate:1.35}]};
  const stageSound=(cue,options)=>{if(cue==='silence'){api.setQuiet?.(true,.8);return;}const row=STAGE_SOUNDS[cue];if(row)api.playSound?.(row[0],row[1]);else api.playSound?.(cue,options);};

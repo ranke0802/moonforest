@@ -67,7 +67,7 @@ export function createClothTrail(scene,nodes,root,{specs=CLOTH,random=Math.rando
    Quaternion.FromUnitVectorsToRef(from,to,turn);
    parentTurn.copyFrom(node.parent.absoluteRotationQuaternion);Quaternion.InverseToRef(parentTurn,inverse);
    inverse.multiplyToRef(turn,mix);mix.multiplyToRef(parentTurn,mix);mix.multiplyToRef(j.rest,node.rotationQuaternion);node.rotationQuaternion.normalize();
-   node.computeWorldMatrix(true);
+   node.markAsDirty();node.computeWorldMatrix();
   }
   arms?.update(seconds);
  }

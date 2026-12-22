@@ -51,7 +51,7 @@ const BORROWED=/^(dodge|jump|air|land|plunge|fall|hit|stagger|knock|down|dead|de
 const SWAP_WAIT=.7,SHADE=.56,KEEP=/oathblade|longsword|scabbard|sword/i;
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 
-export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},bodies:makeBody=createPartyBody,magic:makeMagic=createPartyMagic,strokes:getStrokes=loadStrokes,sword:makeSword=createPartySword,fencer:makeFencer=createPartyFencer,onEvent=()=>{}}){
+export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},bodies:makeBody=createPartyBody,magic:makeMagic=createPartyMagic,strokes:getStrokes=loadStrokes,sword:makeSword=createPartySword,fencer:makeFencer=createPartyFencer,onEvent=()=>{},played=null}){
  const world=()=>api.world,battle=()=>api.battle,hero=()=>api.getPlayer?.()??null,controller=()=>api.getController?.()??null;
  let wanted=null,members=[],active=null,dark=false,owner=null,scene=null,job=null,turn=0,built=0,visit=0,again=0,disposed=false,shownHero=true,fresh=null;
  let magic=null,hud=null,strokes=null,sword=null,ally=null,allyId=null,swapWait=0,collectIn=0,playing=false,striking=false;
@@ -310,7 +310,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   active=next;allyId=previous;ally=makeAlly(previous);ally.set(old.x,old.z,old.yaw);
   swapWait=SWAP_WAIT;settle();collect();hideHero();applyMode();lastX=actor.position.x;lastZ=actor.position.z;
   magic?.ring({radius:1.25,seconds:.7,dark:dark?1:0,follow:()=>actor.position});sound('charge_ready',{volume:.34,rate:1.25});
-  b?.onChange?.(b);api.onPartySwap?.(active);onEvent({type:'swap',to:active});return true;
+  played?.set(active);b?.onChange?.(b);api.onPartySwap?.(active);onEvent({type:'swap',to:active});return true;
  }
  function applyMode(){if(root)root.dataset.party=on()?PARTY[active].style:'';if(root&&!on())delete root.dataset.party;wear();}
  // Her scabbard sits on his hip while he is played, and is hers again before anyone copies it (party-sword.js).
@@ -382,7 +382,9 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
    const turned=dark!==!!roster.dark&&!!owner;dark=!!roster.dark;
    if(same&&!turned){if(owner&&lacking())void grow();else if(ghost!==had&&owner&&built===turn)settle();return;}
    members=[...list];if(joined)fresh=joined;
-   if(!active||!members.includes(active)){const next=roster.active&&members.includes(roster.active)?roster.active:members[0];if(active&&battle()?.combat){health.set(active,battle().combat.hp/(battle().playerMaxHp||1));}active=next;}
+   if(!active||!members.includes(active)){const last=mayswap?played?.get():null,next=roster.active&&members.includes(roster.active)?roster.active:last&&members.includes(last)?last:members[0];if(active&&battle()?.combat){health.set(active,battle().combat.hp/(battle().playerMaxHp||1));}active=next;}
+   // Whoever is played is played again after a reload (played: boot.js keeps it with the record).
+   if(played&&members.length>1&&mayswap&&played.get()!==active)played.set(active);
    for(const id of members)if(!health.has(id))health.set(id,1);
    endCast();allyStroke=null;applyMode();
    if(owner&&turned){release();void prepare();}else if(owner&&lacking())void grow();else if(owner&&built===turn)settle();
