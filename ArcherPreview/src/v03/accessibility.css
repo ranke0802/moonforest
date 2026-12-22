@@ -11,7 +11,7 @@
    Nested text is not zoomed again (the :not(… *) part), and zoom multiplies with
    the PC window zoom of the panel around it. Fixed-size cells (bag grid, icons,
    portraits, gauges) are left out. */
-html[data-mf-text] :is(.v03-menu,.v03-panel-box,.v03-hud,.v03-dialogue-box,.v03-confirm,.mf-character-menu,.mf-town-shop,#motion-speed-dialog,#help-dialog,#minimap-travel-dialog,.mf-pickup-notice,.v03-duel-hud,.v03-duel-result) :is(p,span,small,strong,b,em,label,summary,button,h1,h2,h3,h4,li,dt,dd,output,select,legend,th,td,a,cite):not(:is(p,span,small,strong,b,em,label,summary,button,h1,h2,h3,h4,li,dt,dd,output,select,legend,th,td,a,cite) *):not(.mf-a11y-fixed,.mf-a11y-fixed *,[aria-hidden="true"],svg *){zoom:var(--mf-text-scale,1)}
+html[data-mf-text] :is(.v03-menu,.v03-panel-box,.v03-hud,.v03-dialogue-box,.v03-confirm,.mf-character-menu,.mf-town-shop,#motion-speed-dialog,#help-dialog,#minimap-travel-dialog,.mf-pickup-notice,.v03-duel-hud,.v03-duel-result,.v03-dop-hud) :is(p,span,small,strong,b,em,label,summary,button,h1,h2,h3,h4,li,dt,dd,output,select,legend,th,td,a,cite):not(:is(p,span,small,strong,b,em,label,summary,button,h1,h2,h3,h4,li,dt,dd,output,select,legend,th,td,a,cite) *):not(.mf-a11y-fixed,.mf-a11y-fixed *,[aria-hidden="true"],svg *){zoom:var(--mf-text-scale,1)}
 /* The panels whose root is itself the text (menu entries are the root's children),
    and the dialogue line, which is aria-hidden (its words are read from a twin). */
 html[data-mf-text] :is(.v03-title-kicker,.v03-title-sub,.v03-veil-note,.v03-veil-memory,.v03-dialogue-text,#app>#toast,#app>.chapter-toast){zoom:var(--mf-text-scale,1)}

@@ -111,7 +111,8 @@ export function resolveHudBox(group,value,box,viewport,responsiveScale=1){
 // orientation (stored under HUD_LAYOUT_KEY+':landscape' / ':portrait'), with
 // that default for landscape and the authored default for portrait.
 export const POTION_SLOTS_HUD_SELECTOR='#app[data-potion-slots][data-hud-input=pc] .mf-potion-bar, #app:not([data-potion-slots]) #potion-button, #app:not([data-hud-input=pc]) #potion-button';
-export function setupHudLayout({root,storage,getReady=()=>true,resetInput=()=>{},onPauseChange=()=>{},onClose=()=>{},selectors={},orientationDefaults=null}){
+// readableText (0.4): a group drawn smaller than authored gets --hud-text = 1/scale, which its words are multiplied by.
+export function setupHudLayout({root,storage,getReady=()=>true,resetInput=()=>{},onPauseChange=()=>{},onClose=()=>{},selectors={},orientationDefaults=null,readableText=false}){
   const doc=root.ownerDocument,win=doc.defaultView;
   const resolveGroups=()=>HUD_GROUPS.map(g=>({...g,selector:selectors[g.id]??g.selector})).map(g=>({...g,node:root.querySelector(g.selector)??doc.querySelector(g.selector)})).filter(g=>g.node);
   let groups=resolveGroups();
@@ -193,6 +194,7 @@ export function setupHudLayout({root,storage,getReady=()=>true,resetInput=()=>{}
     clone.style.pointerEvents='none';clone.style.visibility='visible';clone.style.display='block';clone.style.translate='';clone.style.scale='';
     preview.append(clone);previewNode=clone;dialog.setAttribute('data-preview','');
   }
+  function textScale(node,scale){const value=scale<.995?(1/scale).toFixed(3):'';if((node.style.getPropertyValue('--hud-text')||'')===value)return;if(value)node.style.setProperty('--hud-text',value);else node.style.removeProperty('--hud-text');}
   function restore(g){const o=original.get(g.id);g.node.style.translate=o.translate;g.node.style.scale=o.scale;g.node.style.transformOrigin=o.origin;}
   function restoreComponents(){for(const [node,style] of componentOriginal){node.style.translate=style.translate;node.style.scale=style.scale;node.style.transformOrigin=style.origin;}componentOriginal.clear();}
   function applyComponent(node,value){if(!node)return;if(!componentOriginal.has(node))componentOriginal.set(node,{translate:node.style.translate||'',scale:node.style.scale||'',origin:node.style.transformOrigin||''});const zoom=cssZoom(node);node.style.translate=`${value.x*view.width/zoom}px ${value.y*view.height/zoom}px`;node.style.scale=String(value.scale);node.style.transformOrigin='50% 50%';}
@@ -207,9 +209,11 @@ export function setupHudLayout({root,storage,getReady=()=>true,resetInput=()=>{}
     restoreComponents();for(const g of groups)restore(g);
     boxes={};
     if(previewNode){previewNode.style.translate='';previewNode.style.scale='';}
+    const items=draft??committed,fit=g=>{if(!responsiveGroups.has(g.id))return 1;const zoom=cssZoom(g.node);return responsiveHudScale({width:view.width/zoom,height:view.height/zoom});};
+    // Before measuring: larger words can make the group's box larger.
+    if(readableText)for(const g of groups){textScale(g.node,clamp(items[g.id].scale,g.min,g.max)*fit(g));if(displayNode(g)!==g.node)textScale(displayNode(g),clamp(items[g.id].scale,g.min,g.max)*fit(g));}
     for(const g of groups){const r=displayNode(g).getBoundingClientRect();boxes[g.id]={x:r.left-view.left,y:r.top-view.top,width:r.width,height:r.height};}
-    const items=draft??committed;
-    for(const g of groups){const zoom=cssZoom(g.node),value=resolveHudBox(g,items[g.id],boxes[g.id],view,responsiveGroups.has(g.id)?responsiveHudScale({width:view.width/zoom,height:view.height/zoom}):1);for(const node of new Set([g.node,displayNode(g)])){if(value.x||value.y||value.scale!==1){const own=cssZoom(node);node.style.translate=`${value.x*view.width/own}px ${value.y*view.height/own}px`;node.style.scale=String(value.scale);node.style.transformOrigin='50% 50%';}node.toggleAttribute('data-hud-selected',editing&&g.id===selected);}}
+    for(const g of groups){const value=resolveHudBox(g,items[g.id],boxes[g.id],view,fit(g));for(const node of new Set([g.node,displayNode(g)])){if(value.x||value.y||value.scale!==1){const own=cssZoom(node);node.style.translate=`${value.x*view.width/own}px ${value.y*view.height/own}px`;node.style.scale=String(value.scale);node.style.transformOrigin='50% 50%';}node.toggleAttribute('data-hud-selected',editing&&g.id===selected);}}
     previewNode?.querySelectorAll('[data-hud-component-selected]').forEach(node=>node.removeAttribute('data-hud-component-selected'));
     for(const [key,value] of Object.entries(items)){const parts=componentParts(key);if(!parts)continue;const owner=groups.find(g=>g.id===parts.group);if(!owner)continue;applyComponent(componentNode(owner.node,parts),value);if(previewNode&&owner.id===selected){const node=componentNode(previewNode,parts);applyComponent(node,value);if(editing&&key===selectedComponent)node?.setAttribute('data-hud-component-selected','');}}
     if(editing)controls();
@@ -352,6 +356,6 @@ export function setupHudLayout({root,storage,getReady=()=>true,resetInput=()=>{}
     groups=next;if(!groups.some(g=>g.id===selected))selected=groups[0]?.id;
     select.replaceChildren(...groups.map(g=>{const option=doc.createElement('option');option.value=g.id;option.textContent=g.label;return option;}));select.value=selected;schedule();
   }
-  function dispose(){if(disposed)return;finish(false);releaseDownload();disposed=true;if(scheduled!==null)win.cancelAnimationFrame(scheduled);observer?.disconnect();mutations?.disconnect();for(const stop of cleanups)stop();clearReveal();restoreComponents();for(const g of groups){restore(g);g.node.removeAttribute('data-hud-selected');}dialog.remove();entry.remove();}
+  function dispose(){if(disposed)return;finish(false);releaseDownload();disposed=true;if(scheduled!==null)win.cancelAnimationFrame(scheduled);observer?.disconnect();mutations?.disconnect();for(const stop of cleanups)stop();clearReveal();restoreComponents();for(const g of groups){restore(g);textScale(g.node,1);g.node.removeAttribute('data-hud-selected');}dialog.remove();entry.remove();}
   return {open,rebind,isOpen:()=>editing,close:()=>finish(false),refresh:schedule,inspect:()=>({version:1,items:JSON.parse(JSON.stringify(committed)),editing,storageAvailable:!storageError}),dispose};
 }

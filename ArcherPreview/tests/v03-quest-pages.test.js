@@ -124,7 +124,7 @@ test('a new errand only lights the count; CSS: transform transition, reduced mot
  assert.match(css,/\.v03-quest-track\{[^}]*transition:transform [^}]*\}/);
  assert.match(css,/html\[data-mf-motion="reduce"\] \.v03-quest-track\{transition:none\}/);
  assert.match(css,/\.v03-quest-turn\{[^}]*width:24px;height:24px/);assert.match(css,/\.v03-quest-turn::before\{content:'';position:absolute;inset:-10px\}/,'24 + 2×10 = 44 px to press');
- assert.match(css,/\.v03-quest-pager\{[^}]*font-size:13px/);assert.match(css,/@media \(pointer:coarse\)\{\.v03-quest-pager\{font-size:13px\}\}/);
+ assert.match(css,/\.v03-quest-pager\{[^}]*font-size:calc\(13px \* var\(--hud-text,1\)\)/);
  assert.match(css,/\.v03-quest-pager\[hidden\]\{display:none\}/);
  // The strip's own rules animate only transform/opacity.
  for(const [,body] of css.matchAll(/@keyframes v03-count-new[^{]*\{((?:[^{}]*\{[^}]*\})*)\}/g))assert.doesNotMatch(body,/(?:^|[;{])\s*(?!transform|opacity)[a-z-]+\s*:/,'count pulse: transform/opacity only');

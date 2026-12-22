@@ -21,9 +21,9 @@ function rules(text){
  }
  return out;
 }
-// The smallest size a font declaration can reach: px, rem (16 px root) or the clamp()/max() floor.
+// The smallest size a font declaration can reach: px, rem (16 px root) or the clamp()/max()/calc() floor.
 function floorPx(value){
- const clamp=/(?:clamp|max)\(\s*([\d.]+)(px|rem)/.exec(value);if(clamp)return +clamp[1]*(clamp[2]==='rem'?16:1);
+ const clamp=/(?:clamp|max|calc)\(\s*([\d.]+)(px|rem)/.exec(value);if(clamp)return +clamp[1]*(clamp[2]==='rem'?16:1);
  const size=/(?:^|\s)([\d.]+)(px|rem)\b/.exec(value);return size?+size[1]*(size[2]==='rem'?16:1):null;
 }
 function fonts(text){
