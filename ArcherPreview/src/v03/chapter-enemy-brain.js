@@ -9,7 +9,8 @@ export const CHAPTER_COMBAT = {
   // The club telegraphs each heavy contact for 0.3 s.
   'hobgoblin-boss': {name:'홉 · 고블린', boss:true, hp:1000, damage:94, speed:1.95, reach:2.64, windup:.88, recover:.85, cooldown:.9, heavy:true, telegraph:.3},
   'ghoul-warrior': {name:'전사 · 구울', boss:true, hp:720, damage:42, speed:2.55, reach:2.18, windup:.48, recover:.62, cooldown:.72},
-  zombie: {name:'좀비', hp:138, damage:19, speed:1.04, reach:1.36, windup:.82, recover:.78, cooldown:.85},
+  // strike: where in its Attack clip the claw is out (the middle for the drawn bow and the raised staff); line: attack-lines.js.
+  zombie: {name:'좀비', hp:138, damage:19, speed:1.04, reach:1.36, windup:.82, recover:.78, cooldown:.85, strike:.28, line:'high_left'},
 };
 
 export const GOBLIN_FAMILY = new Set(['goblin-warrior', 'goblin-archer', 'goblin-shaman', 'hobgoblin-boss']);
@@ -157,9 +158,9 @@ export class ChapterEnemyBrain {
       this.retreatRemaining=0;
       if(this.move)return this.advanceMove(dt,events);
       this.elapsed+=dt;
-      // For the drawn bow/cast and the melee contact the authored strike is
-      // at roughly the middle of the clip. Keep its timing legible on all rigs.
-      const ratio=this.elapsed<p.windup?.5*this.elapsed/p.windup:.5+.5*(this.elapsed-p.windup)/p.recover;
+      // For the drawn bow and the cast the authored release is at the middle of the
+      // clip; a claw's is where profile.strike says. Keep its timing legible on all rigs.
+      const strike=p.strike??.5,ratio=this.elapsed<p.windup?strike*this.elapsed/p.windup:strike+(1-strike)*(this.elapsed-p.windup)/p.recover;
       this.time=this.durations.attack*Math.min(1,ratio);
       if(!this.impacted&&this.elapsed>=p.windup){
         this.impacted=true;

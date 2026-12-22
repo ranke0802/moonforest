@@ -35,9 +35,11 @@ export function impactIn(foe){
  if(charge)return Math.max(0,(b.chargeWindup?.seconds??.9)-charge.elapsed);
  if(b.mode!=='attack')return -1;
  if(b.profile&&'elapsed' in b){
-  const tele=b.profile.telegraph>0?b.profile.telegraph:0;
+  const hit=b.move?b.move.hits[b.nextHit]:null;
+  // Only a heavy blow holds before it lands (chapter-enemy-brain.js advanceMove).
+  const tele=(b.move?hit?.heavy:true)&&b.profile.telegraph>0?b.profile.telegraph:0;
   const holdRem=tele>0&&b.heldHit!==b.nextHit?Math.max(0,tele-(b.hold||0)):0;
-  if(b.move){const hit=b.move.hits[b.nextHit];return hit?Math.max(0,hit.at-b.elapsed)+holdRem:-1;}
+  if(b.move)return hit?Math.max(0,hit.at-b.elapsed)+holdRem:-1;
   return b.impacted?-1:Math.max(0,b.profile.windup-b.elapsed)+holdRem;
  }
  if(b.action){
@@ -52,7 +54,7 @@ export function impactIn(foe){
 
 export function tellMinimum(foe){return BIG.has(foe.kind)||foe.brain?.profile?.boss?TELL.heavyMin:TELL.min;}
 
-function freshState(){return {serial:-1,pass:0,charge:false,windup:false,total:0,hold:0,held:false,factor:1,remaining:-1,since:0,impactSerial:-1};}
+function freshState(){return {serial:-1,pass:0,charge:false,windup:false,total:0,hold:0,creep:0,held:false,factor:1,remaining:-1,since:0,impactSerial:-1};}
 export function tellState(foe){return foe.tellState??=freshState();}
 
 // boss-encounter.js, before brain.update: the dt the foe's own clock gets this frame.
@@ -71,13 +73,15 @@ export function tellBrainDt(foe,dt){
  const charge=!!(b.chargeWindup?.pending||b.boarPreparation),pass=b.move?b.nextHit:0;
  if(!s.windup||s.serial!==b.serial||s.charge!==charge||s.pass!==pass){
   s.serial=b.serial;s.pass=pass;s.charge=charge;s.windup=true;s.total=left;s.held=false;
-  // A charge's pause is already long enough; anything else gets the floor.
-  s.hold=charge?0:Math.max(0,(pass?TELL.followMin:tellMinimum(foe))-left)/(1-HOLD.creep);
+  // A charge's pause is already long enough; anything else gets the floor. The clock creeps through at most half of what
+  // is left at the held pose: the bear's leg grab (0.12 s of wind-up) crept to its contact 0.35 s before the hold was over.
+  const missing=charge?0:Math.max(0,(pass?TELL.followMin:tellMinimum(foe))-left),spare=left*(1-HOLD.at)*.5;
+  s.hold=Math.min(missing/(1-HOLD.creep),missing+spare);s.creep=s.hold>0?Math.min(HOLD.creep,spare/s.hold):0;
  }
  let factor=1;
- if(s.hold>0&&left<=s.total*(1-HOLD.at)+1e-6){s.held=true;const use=Math.min(dt,s.hold);s.hold-=use;factor=(use*HOLD.creep+(dt-use))/dt;}
+ if(s.hold>0&&left<=s.total*(1-HOLD.at)+1e-6){s.held=true;const use=Math.min(dt,s.hold);s.hold-=use;factor=(use*s.creep+(dt-use))/dt;}
  s.factor=factor;
- s.remaining=left+s.hold;
+ s.remaining=left+s.hold*(1-s.creep);
  return dt*factor;
 }
 
