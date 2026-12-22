@@ -2,6 +2,7 @@ import {Constants,MaterialPluginBase,RawTexture,Texture,Vector4} from '@babylonj
 import {getCavePaintLight,caveRockPaintReceiver,CAVE_PAINT_LIGHT_CONFIG as CONFIG} from './cave-painted-light.js';
 import {caveFogFallback,readyShaderEffect} from './cave-fog-binding.js';
 import {CAVE_PLAYER_FILL,CAVE_PLAYER_FILL_GLSL} from './cave-player-fill.js';
+import {arenaLight} from './v03/cave-arena-light.js';
 
 const INACTIVE_PAINT_PLAYER=new Vector4(0,0,0,0);
 
@@ -49,8 +50,8 @@ vec3 cavePaintFactor(vec3 p){
 const functions=CAVE_PAINT_LIGHT_GLSL.replace('uniform vec4 cavePaintRect;','').replace('uniform float cavePaintActive;','').replace('uniform vec4 cavePaintPlayer;uniform vec4 cavePaintForward;','');
 const openVistaFunctions=functions.replace('#ifdef MOONFOREST_CAVE_OPEN_VISTA\nfloat caveFogLanternVisibility(vec3 p){return 1.;}\n#else\nfloat caveFogLanternVisibility(vec3 p);\n#endif','float caveFogLanternVisibility(vec3 p){return 1.;}');
 
-function buildV03SanctuaryLightBytes(map){
-  const src=map.data,out=new Uint8Array(src.length),w=map.width,h=map.height,[rx,rz,rw,rh]=map.rect;
+export function buildV03SanctuaryLightBytes(map,{arena=true}={}){
+  const src=map.data,out=new Uint8Array(src.length),rgb=[0,0,0],w=map.width,h=map.height,[rx,rz,rw,rh]=map.rect;
   const clamp01=v=>v<0?0:v>1?1:v;
   const smooth=(a,b,x)=>{const t=clamp01((x-a)/(b-a));return t*t*(3-2*t);};
   for(let row=0;row<h;row++)for(let col=0;col<w;col++){
@@ -80,6 +81,8 @@ function buildV03SanctuaryLightBytes(map){
     // 6) Sacred golden-amethyst glow radiating from the Resurrection Altar (29, -39.5)
     const altarGlow=1-smooth(0,11.5,Math.hypot(x-29,z+39.5));
     if(altarGlow>0){r=Math.max(r,.48*altarGlow);g=Math.max(g,.34*altarGlow);b=Math.max(b,.52*altarGlow);}
+    // 7) The boss ring's own shape: moonlit circle, dark band, warm mouths, cold altar (v03/cave-arena-light.js)
+    if(arena){rgb[0]=r;rgb[1]=g;rgb[2]=b;arenaLight(x,z,rgb);r=rgb[0];g=rgb[1];b=rgb[2];}
     out[i]=Math.round(clamp01(r)*255);out[i+1]=Math.round(clamp01(g)*255);out[i+2]=Math.round(clamp01(b)*255);out[i+3]=src[i+3];
   }
   return out;
