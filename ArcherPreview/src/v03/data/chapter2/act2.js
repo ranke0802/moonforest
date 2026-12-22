@@ -168,7 +168,7 @@ export const ACT2=Object.freeze({
   {cam:"j",j:{look:"down"}},
   ["요아힘",0,"종은… 제가 쳐야…","But the bell… I have to…","鐘は…俺が鳴らさないと…","可是钟……得我来敲……","Còn chuông… tôi phải…"],
   ["엘레나",1,"교대.","Relief.","交代。","换岗。","Đổi ca."],
-  {fade:1,cam:"back2",e:{pose:"sitLean",look:"out",at:[.25,.1,-10]},j:{pose:"sleep",at:[-.34,-.11,0]}},
+  {fade:1,cam:"back2",e:{pose:"sitLean",look:"out",at:[.27,.12,-6]},j:{pose:"sleep",at:[-.34,-.11,0]}},
   ["",0,"그는 한참을 버티다가, 내 어깨에 머리를 기댔다. 숨소리가 천천히 길어졌다.","He held out for a long while. Then his head came to rest on my shoulder. Slowly, his breathing grew long.","彼はしばらく耐えて、それから私の肩に頭を預けた。寝息が、ゆっくり長くなっていった。","他撑了很久，才把头靠在我肩上。呼吸声慢慢变长了。","Anh gắng gượng hồi lâu, rồi tựa đầu lên vai tôi. Hơi thở chầm chậm dài ra."],
   ["","palisade-moon","나는 움직이지 않았다. 달이 목책을 다 넘어갈 때까지.","I did not move. Not until the moon had crossed the whole palisade.","私は動かなかった。月が柵を越えきるまで。","我一动也没动，直到月亮越过整道木栅。","Tôi không nhúc nhích. Cho đến khi trăng đi hết hàng rào."],
  ],

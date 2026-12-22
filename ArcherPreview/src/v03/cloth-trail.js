@@ -6,17 +6,19 @@
 // body further than `front`, and a jump of the body (a cut, a teleport) starts
 // it at rest.
 import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {createCapeArms} from './cape-arms.js';
 
 // length: joint to end. front/back/side: how far the end may leave its place,
 // in metres, seen from the body. pull: spring; air: share of the body's speed
-// that the end loses; sway: idle breath of wind.
+// that the end loses; sway: idle breath of wind; held: how far the end is
+// pressed to the back while somebody sits behind (hold).
 export const CLOTH=Object.freeze({
  cloth_cape:  Object.freeze({length:.24,front:.012,back:.17,side:.05,pull:95, air:.030,damp:9, sway:.006}),
  cloth_braid: Object.freeze({length:.26,front:.020,back:.02,side:.05,pull:110,air:.016,damp:9, sway:.005}),
  cloth_skirtL:Object.freeze({length:.24,front:.030,back:.05,side:.03,pull:130,air:.012,damp:11,sway:.004}),
  cloth_skirtR:Object.freeze({length:.24,front:.030,back:.05,side:.03,pull:130,air:.012,damp:11,sway:.004}),
- cloth_scarf1:Object.freeze({length:.20,front:.010,back:.15,side:.07,pull:80, air:.034,damp:8, sway:.007}),
- cloth_scarf2:Object.freeze({length:.26,front:.030,back:.19,side:.09,pull:58, air:.040,damp:6, sway:.010}),
+ cloth_scarf1:Object.freeze({length:.20,front:.010,back:.15,side:.07,pull:80, air:.034,damp:8, sway:.007,held:.06}),
+ cloth_scarf2:Object.freeze({length:.26,front:.030,back:.19,side:.09,pull:58, air:.040,damp:6, sway:.010,held:.11}),
 });
 const AHEAD=new Vector3(0,0,1);   // the characters face +z
 const STEP=1/60,MAX_STEPS=4,JUMP=1.2,FAR=45;
@@ -26,20 +28,20 @@ const turn=new Quaternion(),parentTurn=new Quaternion(),inverse=new Quaternion()
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 
 export function createClothTrail(scene,nodes,root,{specs=CLOTH,random=Math.random}={}){
- const joints=[];
+ const joints=[],arms=createCapeArms(nodes);
  for(const node of nodes){const spec=specs[node.name];if(!spec||!node.parent)continue;
   node.rotationQuaternion=node.rotationQuaternion??node.rotation.toQuaternion();
   joints.push({node,spec,rest:node.rotationQuaternion.clone(),end:new Vector3(),speed:new Vector3(),last:new Vector3(),live:false,phase:random()*6.28});}
- if(!joints.length)return null;
+ if(!joints.length&&!arms)return null;
  // a chain is worked from the body outward
  const depth=n=>{let d=0;for(let p=n.parent;p;p=p.parent)d++;return d;};joints.sort((a,b)=>depth(a.node)-depth(b.node));
- let clock=0;
- function rest(){for(const j of joints){j.node.rotationQuaternion.copyFrom(j.rest);j.live=false;}}
+ let clock=0,idle=true,held=0,wanted=0;
+ function rest(){for(const j of joints){j.node.rotationQuaternion.copyFrom(j.rest);j.live=false;}arms?.rest();idle=true;}
  function update(seconds){
   if(!(seconds>0)||!root.isEnabled())return;
   const eye=scene.activeCamera?.globalPosition;
-  if(eye&&Vector3.DistanceSquared(eye,root.getAbsolutePosition())>FAR*FAR){if(joints[0].live)rest();return;}
-  clock+=seconds;const steps=clamp(Math.round(seconds/STEP),1,MAX_STEPS),dt=Math.min(seconds,STEP*MAX_STEPS)/steps;
+  if(eye&&Vector3.DistanceSquared(eye,root.getAbsolutePosition())>FAR*FAR){if(!idle)rest();return;}
+  idle=false;clock+=seconds;held+=(wanted-held)*(1-Math.exp(-seconds*6));const steps=clamp(Math.round(seconds/STEP),1,MAX_STEPS),dt=Math.min(seconds,STEP*MAX_STEPS)/steps;
   root.computeWorldMatrix(true);root.getDirectionToRef(AHEAD,forward);forward.normalize();Vector3.CrossToRef(Vector3.UpReadOnly,forward,right);right.normalize();
   const size=Math.abs(root.absoluteScaling.y)||1;
   for(const j of joints){
@@ -47,7 +49,7 @@ export function createClothTrail(scene,nodes,root,{specs=CLOTH,random=Math.rando
    pivot.copyFrom(node.getAbsolutePosition());
    // the joints were made upright, so the cloth's end at rest is straight down from them
    Vector3.DownReadOnly.rotateByQuaternionToRef(node.absoluteRotationQuaternion,down);
-   const length=spec.length*size;home.copyFrom(pivot).addInPlaceFromFloats(down.x*length,down.y*length,down.z*length);
+   const length=spec.length*size,press=(spec.held??0)*held*size;home.copyFrom(pivot).addInPlaceFromFloats(down.x*length+forward.x*press,down.y*length,down.z*length+forward.z*press);
    if(!j.live||Vector3.DistanceSquared(home,j.last)>JUMP*JUMP){j.end.copyFrom(home);j.speed.setAll(0);j.live=true;j.last.copyFrom(home);}
    const vx=(home.x-j.last.x)/seconds,vy=(home.y-j.last.y)/seconds,vz=(home.z-j.last.z)/seconds;
    const sx=Math.sin(clock*1.7+j.phase)*spec.sway*size,sz=Math.sin(clock*1.1+j.phase*2)*spec.sway*size;
@@ -59,15 +61,16 @@ export function createClothTrail(scene,nodes,root,{specs=CLOTH,random=Math.rando
    j.last.copyFrom(home);
    // within its room, measured from the body
    off.copyFrom(j.end).subtractInPlace(home);
-   const f=clamp(Vector3.Dot(off,forward),-spec.back*size,spec.front*size),r=clamp(Vector3.Dot(off,right),-spec.side*size,spec.side*size),u=clamp(off.y,-.02*size,.08*size);
+   const free=1-(spec.held?held*.85:0),f=clamp(Vector3.Dot(off,forward),-spec.back*free*size,spec.front*size),r=clamp(Vector3.Dot(off,right),-spec.side*free*size,spec.side*free*size),u=clamp(off.y,-.02*size,.08*size);
    off.set(forward.x*f+right.x*r,u,forward.z*f+right.z*r);j.end.copyFrom(home).addInPlace(off);
-   from.copyFrom(home).subtractInPlace(pivot).normalize();to.copyFrom(j.end).subtractInPlace(pivot).normalize();
+   from.copyFrom(down).normalize();to.copyFrom(j.end).subtractInPlace(pivot).normalize();
    Quaternion.FromUnitVectorsToRef(from,to,turn);
    parentTurn.copyFrom(node.parent.absoluteRotationQuaternion);Quaternion.InverseToRef(parentTurn,inverse);
    inverse.multiplyToRef(turn,mix);mix.multiplyToRef(parentTurn,mix);mix.multiplyToRef(j.rest,node.rotationQuaternion);node.rotationQuaternion.normalize();
    node.computeWorldMatrix(true);
   }
+  arms?.update(seconds);
  }
  const observer=scene.onBeforeRenderObservable?.add(()=>update((scene.getEngine?.().getDeltaTime?.()??16)/1000));
- return {joints,update,rest,dispose(){if(observer)scene.onBeforeRenderObservable.remove(observer);}};
+ return {joints,arms,update,rest,hold(on){wanted=on?1:0;},dispose(){if(observer)scene.onBeforeRenderObservable.remove(observer);}};
 }

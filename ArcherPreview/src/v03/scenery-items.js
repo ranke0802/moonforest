@@ -13,6 +13,8 @@ export const SCENERY_ITEMS=Object.freeze([
  // The bell of the east watchtower (settlement-scenery.js v03-gate-east-tower): under its roof, over the rail on the
  // inner side; the boards are 4.68 m up, the roof's beam 6.7.
  Object.freeze({id:'watch-bell',model:'watch-bell',map:'village',x:5.35,z:54.86,yaw:0,lift:6.86,groundAt:Object.freeze([5.4,55.7])}),
+ // The blanket the watch sits on, in the same tower: wool over boards whose paint has run blue at the edges.
+ Object.freeze({id:'watch-blanket',model:'watch-blanket',map:'village',x:5.35,z:55.68,yaw:0,lift:4.69,groundAt:Object.freeze([5.4,55.7])}),
 ]);
 
 export function createSceneryItems(scene,mapId,{heightAt=()=>0,load,items=SCENERY_ITEMS}={}){

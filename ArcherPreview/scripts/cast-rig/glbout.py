@@ -8,6 +8,12 @@ for a in j['animations']:a['channels']=[c for c in a['channels'] if c['target'][
 keep=set()
 for a in j['animations']:
     for s in a['samplers']:keep|={s['input'],s['output']}
+if who=='e':
+    # the cape's four shoulder joints
+    import capew
+    S['body']['W']=capew.weights(S['body']['rest'],S['body']['part'],S['body']['W'],D['name']);S['head']['W']=np.c_[S['head']['W'],np.zeros((len(S['head']['W']),4))];BB_=list(D['BB']);up_=BB_[D['name'].index('cloth_cape')]
+    for n_,pa_,at_ in capew.JOINTS:M_=up_.copy();M_[:3,3]=BB_[D['name'].index(at_)][:3,3];BB_.append(M_);D['CL']=list(D['CL'])+[(n_,pa_,None)]
+    D['BB']=np.array(BB_);D['name']=list(D['name'])+[j_[0] for j_ in capew.JOINTS]
 bin=bytearray();bv=[];ac=[];mp={}
 def raw(b):
     while len(bin)%4:bin.append(0)

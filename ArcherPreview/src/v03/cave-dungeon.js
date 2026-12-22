@@ -647,7 +647,7 @@ export function createCaveDungeon({
     inspectNear,
     closeModal,
     enhanceElenaStartLines,
-    update(dt, { mapId, player = null, free = true } = {}) {
+    update(dt, { mapId, player = null, free = true, relics = true } = {}) {
       const w = world();
       if (mapId !== 'witch-cave' || !w?.scene) {
         if (visit || hudChip?.hidden === false) release();
@@ -670,11 +670,11 @@ export function createCaveDungeon({
         }
       }
       if (visit.root && !visit.root.isDisposed?.()) {
-        const show = !w.elenaDomainActive;
+        const show = relics && !w.elenaDomainActive;
         if (visit.root.isEnabled() !== show) visit.root.setEnabled(show);
       }
 
-      updateHudChip(true);
+      updateHudChip(relics);
 
       if (w.cavePlatforms) {
         w.cavePlatforms.setStage?.(3);
@@ -684,7 +684,7 @@ export function createCaveDungeon({
       // Detect nearest inspectable clue shrine or Oculus Isle blessing slab
       let closest = null, closestDist = Infinity;
       for (const c of visit.clues) {
-        if (player && free && !modalOpen && !w.elenaDomainActive) {
+        if (player && free && relics && !modalOpen && !w.elenaDomainActive) {
           const d = Math.hypot(player.x - c.spec.x, player.z - c.spec.z);
           const dy = Math.abs((player.y ?? c.altarY) - c.altarY);
           if (d <= c.spec.reach && dy <= 1.7 && d < closestDist) {
@@ -693,7 +693,7 @@ export function createCaveDungeon({
           }
         }
       }
-      if (!closest && player && free && !modalOpen && !w.elenaDomainActive && w.cavePlatforms?.active) {
+      if (!closest && player && free && relics && !modalOpen && !w.elenaDomainActive && w.cavePlatforms?.active) {
         const ds = Math.hypot(player.x - CAVE_OCULUS_SHRINE.x, player.z - CAVE_OCULUS_SHRINE.z);
         const dys = Math.abs((player.y ?? CAVE_OCULUS_SHRINE.topY) - CAVE_OCULUS_SHRINE.topY);
         if (ds <= CAVE_OCULUS_SHRINE.reach && dys <= 1.7) {

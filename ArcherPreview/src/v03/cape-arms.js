@@ -1,0 +1,53 @@
+// A short cape over the shoulders and the arms under it. The model has two joints at each shoulder, one for the cloth
+// before the arm and one for the cloth behind it (scripts/cast-rig/capew.py). An arm swung forward carries the front cloth
+// and leaves the back hanging; swung back, the other way round; raised to the side, both. The twist of the arm about its
+// own length moves no cloth. So no sleeve comes through, and no shoulder puffs up when she runs.
+import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+
+// How much of the arm's way the cloth goes, how far at most (radians), and how soon it is there (1/s).
+export const CAPE_ARMS=Object.freeze({forward:.95,back:.95,out:.9,mostForward:1.2,mostBack:1.25,mostOut:1.1,quick:60});
+const SIDES=Object.freeze([['Left','L',1],['Right','R',-1]]);
+// The upper arms as the model was bound: hanging, a little out from the body.
+const HUNG=Object.freeze({swing:-.014,out:.267});
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const RIGHT=new Vector3(1,0,0),AHEAD=new Vector3(0,0,1);   // the characters face +z, their left is +x
+
+const frame=new Quaternion(),inverse=new Quaternion(),swing=new Quaternion(),out=new Quaternion(),mix=new Quaternion(),direction=new Vector3();
+
+export function createCapeArms(nodes,{ways=CAPE_ARMS}={}){
+ const named=new Map(nodes.map(node=>[node.name.replace('mixamorig:',''),node])),chest=named.get('Spine2'),upright=named.get('cloth_cape'),arms=[];
+ if(!chest||!upright)return null;
+ for(const [side,letter,sign] of SIDES){
+  const front=named.get('cloth_cape'+letter+'F'),back=named.get('cloth_cape'+letter+'B'),arm=named.get(side+'Arm'),elbow=named.get(side+'ForeArm');
+  if(!front?.parent||!back?.parent||!arm||!elbow)continue;
+  for(const node of [front,back])node.rotationQuaternion=node.rotationQuaternion??node.rotation.toQuaternion();
+  arms.push({front,back,arm,elbow,sign,rests:[front.rotationQuaternion.clone(),back.rotationQuaternion.clone()],now:null});
+ }
+ if(!arms.length)return null;
+ // From the hips out to the elbows: worked again in this order, for the pose is newer than what the last frame left there.
+ const line=[];for(const end of [chest,...arms.map(a=>a.elbow)]){const own=[];for(let n=end;n?.computeWorldMatrix;n=n.parent)own.unshift(n);for(const n of own)if(!line.includes(n))line.push(n);}
+ // The body's own upright frame: what a joint of the chest that was bound upright is turned to now.
+ const stand=(upright.rotationQuaternion??upright.rotation.toQuaternion()).clone();
+ function turn(node,forward,side){
+  // out about the way she faces, then the swing about her side
+  Quaternion.RotationAxisToRef(RIGHT,-forward,swing);Quaternion.RotationAxisToRef(AHEAD,side,out);
+  Quaternion.InverseToRef(node.parent.absoluteRotationQuaternion,inverse);inverse.multiplyToRef(frame,mix);mix.multiplyToRef(out,mix);mix.multiplyToRef(swing,node.rotationQuaternion);node.rotationQuaternion.normalize();
+  node.computeWorldMatrix(true);
+ }
+ return {
+  arms,
+  rest(){for(const a of arms){a.front.rotationQuaternion.copyFrom(a.rests[0]);a.back.rotationQuaternion.copyFrom(a.rests[1]);a.now=null;}},
+  update(seconds){
+   for(const node of line)node.computeWorldMatrix(true);chest.absoluteRotationQuaternion.multiplyToRef(stand,frame);
+   for(const a of arms){
+    direction.copyFrom(a.elbow.getAbsolutePosition()).subtractInPlace(a.arm.getAbsolutePosition());const long=direction.length();if(!(long>1e-6))continue;
+    direction.scaleInPlace(1/long);Quaternion.InverseToRef(frame,inverse);direction.rotateByQuaternionToRef(inverse,direction);
+    // an arm above the shoulder counts as one held level
+    const way=Math.atan2(direction.z,Math.max(.22,-direction.y))-HUNG.swing,side=Math.asin(clamp(direction.x*a.sign,-1,1))-HUNG.out;
+    const goal=[clamp(way,0,ways.mostForward)*ways.forward,clamp(way,-ways.mostBack,0)*ways.back,clamp(side,0,ways.mostOut)*ways.out];
+    if(a.now){const k=1-Math.exp(-Math.max(0,seconds)*ways.quick);for(let i=0;i<3;i++)a.now[i]+=(goal[i]-a.now[i])*k;}else a.now=goal;
+    turn(a.front,a.now[0],a.sign*a.now[2]);turn(a.back,a.now[1],a.sign*a.now[2]);
+   }
+  },
+ };
+}

@@ -48,7 +48,7 @@ def sdf(poly,u,v):
     m=np.zeros((200*8,260*8),'u1');cv2.fillPoly(m,[np.rint(np.array(poly)*8*8).astype(np.int32)],1,shift=3);d=(cv2.distanceTransform(1-m,cv2.DIST_L2,5)-cv2.distanceTransform(m,cv2.DIST_L2,5))/8/539.;return cv2.remap(d,(np.asarray(u)*8).astype('f4'),(np.asarray(v)*8).astype('f4'),cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)
 sF=sdf(OF,C0+X*S0,Y0-Yg*S0);sS=sdf(OS,C9-Z*S9,Y9-Yg*S9);w=ss(24,58,T);S=np.where(T>0,(1-w)*sF+w*sS,np.where(T>-92,sF,.05))
 S=np.where((T<=-88)&(T>=-180),np.minimum(.05,np.maximum(.0,(-88-T)/20*.05)+np.maximum(sF,-.0)*(T>-108)+.004),S)
-tri=lambda c_,h_:np.maximum(0,1-np.abs(T-c_)/h_);S=np.where(T>0,S+(.0050*np.exp(-((T-50)/19)**2)+.0125*tri(41,9)+.0105*tri(58,8)+.0085*tri(80,11))*ss(80,92,Y0-Yg*S0),S)
+tri=lambda c_,h_:np.maximum(0,1-np.abs(T-c_)/h_);S=np.where(T>0,S+(.0010*np.exp(-((T-50)/19)**2)+.0030*tri(58,9)+.0060*tri(80,12))*ss(80,92,Y0-Yg*S0),S)
 # ---- mesh, cut along S=0
 nr=len(ry);V=np.c_[X.ravel(),Yg.ravel(),Z.ravel()];Sv=S.ravel().copy();Sv[np.abs(Sv)<2e-4]=2e-4;ix=lambda i,k:i*NT+k%NT;Tr=[]
 for i in range(nr-1):
@@ -91,15 +91,21 @@ ST=['54 119 128 3;59 109 133 8.5;66 98.5 138 7.6;73 90 141 5.8;80 82.5 142 4.4;8
  '88 192 165 2;93 201 170 5;99 209 176 7;104 214.8 181 7;111 221.5 189 5.4;118 227.6 194 4.2;126 231 195 3.4;134 231 194 2.8;141 228 191 2;146.5 221.5 188 .8',
  '110 212 194 .8;118 218.6 197 2.6;128 220.8 199 2.8;138 221.2 199 2.6;147 219.8 197 2.4;154 216.4 194 2;159 210.5 189 1.8;162 202 182 .8',
  '113 214 200 .8;119 213 203 1.6;126 212 205 1.6;133 209 205 .8']
-SD=['95 182 133 2;101 188.5 135 6.5;107 191.5 139 7.4;113 192 141.5 7.2;121 191.4 142 6;129 190.6 141.5 5;137 189.6 139.5 4;145 188 136.5 2.8;151 186.5 133.8 .8',
+SD=['91 181 131 2;97 187 133.4 5.4;103 191.4 137 6.4;110 192.6 140.4 6.2;118 192 142.4 5.6;126 190.8 143 4.8;134 190 142 3.8;142 189 139.6 2.6;150 187.4 136 .8',
+ '97 187 137 1.4;103 191.4 142 2.6;110 193 146.4 2.8;117 192.6 149 2.4;125 191.4 150 1.8;133 190.6 149.4 .8',
  '113 182 160 .8;119 186 157.4 2.6;130 185.6 157 3;138 185 154 2.6;146 184.4 151.6 2.2;151 184 151.5 .8',
  '80 165 202 2;86 172 207 5.5;92 181 213.5 5;99 187 219 4.4;107 191 222.6 3.8;115 191 223 3.4;123 188 220.6 2.8;131 183 212 .8']
 VT=[];FT=[];NS=8;ph=np.linspace(0,2*np.pi,NS+1)[:-1]
-for kind,LS in(('f',ST),('s',SD)):
+# locks that lie on the form along the painted edge of her fringe, from the brow back over the ear: v(side), z px(side), width px
+SH=['80 103 1;88 109 3.6;94 115 5;99.5 123 5.6;102.5 133 5.4;105.5 144 4.6;108 155 3;110 165 .8','96 118 1;101.5 126 3;105.5 136 3.6;109 147 3;113 157 2;117.5 166 .8']
+def onform(v_,u_):
+    y=float(ys(v_));i=int(np.abs(ry-y).argmin());z=-(u_-C9)/S9;hf=th>=0;zz=(Z0[i]+Rr[i]*c[i])[hf];xx=(X0[i]+Rr[i]*s[i])[hf];o=np.argsort(zz);return float(np.interp(z,zz[o],xx[o]))+.0012
+SH=[';'.join('%g %g %g %g'%(q_[0],C0+onform(q_[0],q_[1])*S0,q_[1],q_[2]) for q_ in P(sx)) for sx in SH]
+for kind,LS in(('f',ST),('s',SD),('h',SH)):
     for sx in LS:
         q=P(sx);y=yf(q[:,0]) if kind=='f' else ys(q[:,0]);c3=np.c_[(q[:,1]-C0)/S0,y,-(q[:,2]-C9)/S9];d=np.r_[0,np.cumsum(np.linalg.norm(np.diff(c3,axis=0),axis=1))];from scipy.interpolate import CubicSpline as CS;m=max(10,int(d[-1]/.0075));tt=np.linspace(0,d[-1],m);cc=np.c_[[CS(d,c3[:,k])(tt) for k in range(3)]].T;wd=np.maximum(PC(d,q[:,3])(tt),.5)/S0/2
         tg=np.gradient(cc,axis=0);tg/=np.linalg.norm(tg,axis=1,keepdims=True);ot=cc-np.array([0,1.47,0]);ot[:,1]=0;ot/=np.linalg.norm(ot,axis=1,keepdims=True)
-        if kind=='s' and q[0,2]<190:ot=np.tile([1.,0,0],(m,1))
+        if kind in'sh' and q[0,2]<190:ot=np.tile([1.,0,0],(m,1))
         bi=np.cross(tg,ot);bi/=np.linalg.norm(bi,axis=1,keepdims=True);nm=np.cross(bi,tg);o=sum(map(len,VT));VT.append(np.vstack([cc[i]+np.outer(np.cos(ph),bi[i])*wd[i]+np.outer(np.sin(ph),nm[i])*np.minimum(wd[i]*.75,.0036) for i in range(m)]));f=[]
         for i in range(m-1):
             for k in range(NS):a_,b_,c_,d_=i*NS+k,i*NS+(k+1)%NS,(i+1)*NS+k,(i+1)*NS+(k+1)%NS;f+=[[a_,c_,b_],[b_,c_,d_]]
@@ -111,9 +117,13 @@ def add(key,v,f_,col,part):
     y=v[:,1];hb=np.where((v[:,0]<-.03)&(v[:,2]>-.01),ss(1.345,1.43,y),1.);w_=np.zeros((len(v),W.shape[1]));w_[:,J('Head')]=hb;w_[:,J('Spine2')]=1-hb;o=len(D['Q']);D['Q']=np.vstack([D['Q'],v]);D['rest']=np.vstack([D['rest'],v]);D['W']=np.vstack([D['W'],w_]);D['COL']=np.vstack([D['COL'],np.tile(np.array(col,float),(len(v),1))]);D['part']=np.r_[D['part'],np.full(len(v),part,D['part'].dtype)];D['clean']=np.r_[D['clean'],np.zeros(len(v))]
     for k_ in('floor','sat','braid'):D[k_]=np.r_[D[k_],np.zeros(len(v),bool)]
     F[key]=f_+o
+R1=D['rest'];lm1=D['COL']@np.array([.299,.587,.114]);rb1=D['COL'][:,0]-D['COL'][:,2];zz1=(D['part']==1)&(R1[:,1]>1.10)&(R1[:,1]<1.33);th1=np.degrees(np.arctan2(R1[:,0],R1[:,2]+.01));rr1=np.hypot(R1[:,0],R1[:,2]+.01);vi1=zz1&(rb1<22)&(lm1<185);from scipy.spatial import cKDTree as KT;kt1=KT(np.c_[th1[vi1]/9,R1[vi1,1]/.02]);cr1=zz1&~vi1&(rr1>.05);dq,iq=kt1.query(np.c_[th1[cr1]/9,R1[cr1,1]/.02],k=6,distance_upper_bound=1.6);okq=np.isfinite(dq);rv=np.r_[rr1[vi1],0.];Rc=np.where(okq,rv[np.minimum(iq,len(rv)-1)],0).max(1);gap=ss(.05,-.02,R1[cr1,2])*.026+.012;tar=np.where((Rc>0)&(rr1[cr1]<Rc-.003),np.minimum(rr1[cr1],Rc-gap),rr1[cr1]);tp=ss(1.105,1.145,R1[cr1,1])*ss(1.33,1.29,R1[cr1,1]);kk=1+(tar/np.maximum(rr1[cr1],1e-6)-1)*tp;ii=np.flatnonzero(cr1)
+for A_ in('rest','Q'):
+    P_=D[A_];P_[ii,0]*=kk;P_[ii,2]=(P_[ii,2]+.01)*kk-.01
+print('under the cape drawn in',int((kk<.98).sum()),'of',len(ii),'mean mm',(1000*(rr1[cr1]*(1-kk))[kk<.98].mean()).round(1))
 FS_=np.asarray(F['sleeve']);ks=(D['rest'][FS_][:,:,1]<1.215).any(1);F['sleeve']=FS_[ks];print('sleeve top off',(~ks).sum());q_=D['rest'];r_=np.hypot(q_[:,0],q_[:,2]);lm_=D['COL']@np.array([.299,.587,.114]);rb_=D['COL'][:,0]-D['COL'][:,2];cp=(D['part']==1)&(q_[:,1]>1.075)&(q_[:,1]<1.335)&(r_>.085)&(np.abs(q_[:,0])>.03)&(q_[:,1]>1.075+.0*r_)
 wc=D['W'][:,J('cloth_cape')];isc=cp&((wc>.12)|(rb_<22)|(q_[:,1]>1.20))
 for sd_,nm_ in((1,'LeftArm'),(-1,'RightArm')):
-    m_=isc&(q_[:,0]*sd_>.03);x_=q_[m_,0]*sd_;ang=np.degrees(np.arctan2(x_,np.abs(q_[m_,2]+.01)));yy_=q_[m_,1];fa=ss(24,52,ang)*(.55*ss(1.315,1.25,yy_)+.40*ss(1.255,1.16,yy_));w0=D['W'][m_].copy();w0[:,J(nm_)]=0;w0/=np.maximum(w0.sum(1,keepdims=True),1e-6);w0*=(1-fa)[:,None];w0[:,J(nm_)]=fa;D['W'][m_]=w0;print('cape with',nm_,m_.sum(),fa.mean().round(2))
+    m_=isc&(q_[:,0]*sd_>.03);x_=q_[m_,0]*sd_;ang=np.degrees(np.arctan2(x_,np.abs(q_[m_,2]+.01)));yy_=q_[m_,1];bk_=ss(.02,-.03,q_[m_,2]);fa=(ss(24,52,ang)*(1-bk_)+ss(28,56,ang)*bk_)*(.55*ss(1.315,1.25,yy_)+.40*ss(1.255,1.16,yy_));w0=D['W'][m_].copy();w0[:,J(nm_)]=0;w0/=np.maximum(w0.sum(1,keepdims=True),1e-6);w0*=(1-fa)[:,None];w0[:,J(nm_)]=fa;D['W'][m_]=w0;print('cape with',nm_,m_.sum(),fa.mean().round(2))
 F['hair']=F['hair'][:0];add('shell',v2,f2,[214,202,206],13);add('strand',VT,FT,[231,219,221],11);pickle.dump(D,open('e-rig.pkl','wb'))
 pickle.dump(dict(Rr=Rr,th=th,ry=ry,L=L,R=R,B=B,x0=(np.array([yf(40),yf(28),yf(20),ytop]),np.array([0,-.004,-.006,-.0150])),z0=(np.array([ys(30),ys(22),ys(16.6)]),np.array([.012,.006,.0]))),open('e-shell.pkl','wb'))

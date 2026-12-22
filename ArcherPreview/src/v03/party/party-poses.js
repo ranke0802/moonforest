@@ -31,7 +31,7 @@ export const POSES=Object.freeze({
  // One knee down, both hands busy in front of her.
  kneel:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,.1,0],[1,.17,0],[1,.2,0],[1,.32,0]),limb('Left','leg',[-.12,1,.2],[-1,-.02,.02]),limb('Right','leg',[-1,.16,-.14],[-.16,-1,0]),[foot('Left',[-.22,1,.08]),foot('Right',[-.95,-.35,0])],arms([-.82,.6,.16],[-.12,1,-.3])),reach:'arm'}),
  // Both knees down beside someone who lies there.
- kneelLow:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,.2,0],[1,.32,0],[1,.36,0],[1,.5,0]),legs([-.14,1,.16],[-.12,-1,-.02]),feet([-.32,-1,0]),arms([-.82,.62,.12],[-.5,1,-.22])),reach:'chest'}),
+ kneelLow:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,.34,0],[1,.52,0],[1,.6,0],[1,.6,0]),legs([-.14,1,.16],[-.12,-1,-.02]),feet([-.32,-1,0]),arms([-.82,.62,.12],[-.5,1,-.22])),reach:'chest'}),
  // On the ground, back against something, one arm given.
  sitGround:Object.freeze({sits:true,clip:'Idle_Stand',rest:'all',chains:L(back([1,-.12,0],[1,-.04,0],[1,.1,0],[1,.16,0]),seated(.72,.2),feet([-.18,1,.08]),limb('Left','arm',[-.5,.84,.34],[-.02,1,.02]),limb('Right','arm',[-.8,.55,-.28],[-.16,1,.14]))}),
  // Side by side on the ground, arms round the knees.
@@ -62,11 +62,12 @@ export const POSES=Object.freeze({
  hold:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(arms([-.8,.56,.14],[.02,1,-.56]))}),
  // The dart: a hand to the neck, the back giving way.
  hit:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(back([1,.2,.04],[1,.3,.06],[1,.32,.06],[.9,.5,.16]),limb('Right','arm',[-.06,.55,-.95],[.8,-.1,.75]),limb('Left','arm',[-1,.24,.3],[-.6,.9,.1]))}),
- // On her stomach in the leaves, one hand out.
- prone:Object.freeze({clip:'Prone_Reach_Help',at:.4,rest:null,chains:null}),
  // On his back where he fell, and on the stone bed (the whole body laid down: `lay`; story-poses.js LIE_CHAINS' frame).
  lying:Object.freeze({clip:'Idle_Stand',at:.2,lay:true,rest:'all',asleep:true,chains:L([[m('Spine'),m('Spine1'),[1,.02,.02]],[m('Spine1'),m('Spine2'),[1,.03,.03]],[m('Spine2'),m('Neck'),[1,.05,.04]],[m('Neck'),m('Head'),[1,.1,.16]]],
   limb('Left','arm',[-.72,-.24,.78],[-.5,-.02,.7]),limb('Right','arm',[-.9,-.26,-.5],[-.2,.42,1]),limb('Left','leg',[-1,-.03,.24],[-1,-.05,.05]),limb('Right','leg',[-1,.2,-.2],[-1,-.22,.02]),[foot('Left',[-.5,.9,.4]),foot('Right',[-.5,.9,-.4])])}),
+ // Awake on her back in the leaves, unable to move: legs together, one hand on her breast.
+ lyingWake:Object.freeze({clip:'Idle_Stand',at:.2,lay:true,rest:'all',asleep:true,chains:L([[m('Spine'),m('Spine1'),[1,.02,.01]],[m('Spine1'),m('Spine2'),[1,.03,.01]],[m('Spine2'),m('Neck'),[1,.05,.02]],[m('Neck'),m('Head'),[1,.1,.2]]],
+  limb('Left','arm',[-.86,-.22,.46],[-.7,.02,.42]),limb('Right','arm',[-.88,-.1,-.42],[.12,.62,.86]),limb('Left','leg',[-1,.02,.05],[-1,-.04,.02]),limb('Right','leg',[-1,.1,-.04],[-1,-.14,.04]),[foot('Left',[-.5,.9,.2]),foot('Right',[-.5,.9,-.16])])}),
  // Down, one hand toward somebody.
  lyingReach:Object.freeze({clip:'Idle_Stand',at:.2,lay:true,rest:'all',asleep:true,chains:L([[m('Spine'),m('Spine1'),[1,.02,-.04]],[m('Spine1'),m('Spine2'),[1,.03,-.06]],[m('Spine2'),m('Neck'),[1,.05,-.08]],[m('Neck'),m('Head'),[1,.08,-.3]]],
   limb('Left','arm',[-.8,-.2,.6],[-.3,.3,-.6]),limb('Right','arm',[.35,.02,-1],[.55,.06,-1]),limb('Left','leg',[-1,.24,.2],[-1,-.26,.02]),limb('Right','leg',[-1,-.02,-.2],[-1,-.04,-.05]),[foot('Left',[-.5,.9,.4]),foot('Right',[-.5,.9,-.4])])}),

@@ -49,6 +49,14 @@ test('E33: her dark body is long on its way; the altar stays dark until she is t
  assert.equal(came,true);assert.equal(alone,0);assert.equal(roles(g),'er');assert.equal(g.director.person('e').body.id,'fallen-elena');await g.frames(1);assert.equal(g.director.person('e').body.shown,true);
  assert.ok(await play(g));
 });
+test('her fall before the altar: the picture waits for the stone he lies on, and whoever is played is taken near it',async t=>{
+ quiet(t);const restore=useFrameClock(),g=createChapter2({at:'E33/fall'});t.after(()=>{g.dispose();restore();});
+ const slab={placement:{asset:STAGE_SETS.altarFall.needs},meshes:[]};g.api.world.villageRenderRecords=[slab];
+ assert.ok(STAGE_SETS.room.needs);
+ let early=0;for(let i=0;i<90;i++){await g.frames(1);if(g.director.active)early++;}
+ assert.equal(early,0);const p=g.api.getPlayer().position,at=STAGE_SETS.altarFall.at;assert.ok(Math.hypot(p.x-at.x,p.z-at.z)<1);
+ slab.meshes.push({});assert.ok(await g.until(()=>g.director.active,200));assert.equal(g.director.inspect().set,'altarFall');
+});
 test('a model that does not come at first is asked for again, by the scene and in play',async t=>{
  quiet(t);const restore=useFrameClock();t.after(restore);
  for(const at of ['E33/rika','E32/dark']){

@@ -9,7 +9,7 @@ export const ACT4=Object.freeze({
   ["","broken-emblem","내 잘못이 아니다. 이 한 줄을 적는 데 아주 오래 걸렸다.","It was not my fault. That one line took me a very long time.","私のせいではない。この一行を書くのに、とても長くかかった。","那不是我的错。写下这一行，我用了很久很久。","Đó không phải lỗi của tôi. Tôi mất rất lâu mới viết được dòng này."],
  ],
  'c2-woods':[
-  {set:"woods",cam:"high",e:{pose:"prone"}},
+  {set:"woods",cam:"high",e:{pose:"lyingWake"}},
   ["",0,"눈을 뜨니 마물의 숲이었다. 누가 두고 갔는지는 안다. 몸이 움직이지 않았다.","When I opened my eyes I was in the Forest of Fiends. I know who left me there. My body would not move.","目を開けると魔物の森だった。誰が置いていったのかは、わかっている。体が動かなかった。","睁开眼，是魔物之森。是谁把我丢在这里，我知道。身体动弹不得。","Khi mở mắt, tôi đang ở Rừng Ma Vật. Tôi biết ai đã bỏ tôi lại đó. Cơ thể không cử động được."],
   ["",0,"종이 울릴 시간이었다. 나는 기다렸다.","It was time for the bell. I waited.","鐘の鳴る時間だった。私は待った。","到了该敲钟的时候。我等着。","Đã đến giờ chuông vang. Tôi chờ."],
   {cam:"high2",silence:1},
@@ -51,7 +51,7 @@ export const ACT4=Object.freeze({
  'c2-rika':[
   {set:"altar",cam:"wide",e:{look:"r"}},
   ["",0,"검을 든 사람이 성소까지 들어왔다. 교회가 보낸 사람이었다.","Someone with a sword came as far as the sanctuary. The church had sent her.","剣を持った人が、聖所まで入ってきた。教会が寄こした人だった。","一个带剑的人闯进了圣所。是教会派来的。","Một người cầm kiếm vào tận thánh sở. Người do giáo hội cử đến."],
-  {cam:"r"},
+  {cam:"stance"},
   ["",0,"앞발을 여는 자세. 발탄의 검이었다. 요아힘과 같은.","The lead foot turned out. It was Valtan’s sword. The same as Joachim’s.","前足を開く構え。ヴァルタンの剣だった。ヨアヒムと、同じ。","前脚外展的架势。那是瓦尔坦的剑。和约阿希姆一样。","Thế đứng mở chân trước. Đó là kiếm của Valtan. Giống hệt Joachim."],
   {cam:"e"},
   ["엘레나",0,"그 자세로… 나한테 오지 마.","Don’t come at me… standing like that.","その構えで…私に近づかないで。","别用那个架势……靠近我。","Đừng đến gần tôi… bằng thế đứng đó."],

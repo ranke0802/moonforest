@@ -19,7 +19,7 @@ window.__studio=async(o)=>{
  const old=cam.getViewMatrix.bind(cam);cam.getViewMatrix=()=>view;cam._computedViewMatrix=view;cam._globalPosition?.copyFrom(eye);const gp=Object.getOwnPropertyDescriptor(cam,'globalPosition');
  cam.freezeProjectionMatrix?.(M.PerspectiveFovRH(cam.fov,e.getAspectRatio(cam),cam.minZ,cam.maxZ,e.isNDCHalfZRange));
  const obs=[sc.onBeforeRenderObservable,sc.onAfterRenderObservable,sc.onBeforeCameraRenderObservable,sc.onBeforeAnimationsObservable].map(x=>[x,x._observers]);for(const [x] of obs)x._observers=[];const comp=[];if(!o.pp){sc.postProcessesEnabled=false;}
- for(let i=0;i<(o.frames??2);i++)sc.render(false,true);
+ for(let i=0;i<(o.frames??2);i++){sc.render(false,true);b.record.cloth?.arms?.update(9);}
  const c=e.getRenderingCanvas();const url=await new Promise(r=>{sc.render(false,true);r(c.toDataURL('image/jpeg',.93));});
  window.__dbg={en:root.isEnabled(),p:root.getAbsolutePosition().asArray(),act:sc.getActiveMeshes().length,names:sc.getActiveMeshes().data.slice(0,sc.getActiveMeshes().length).map(m=>m.name).slice(0,12),head:root.getChildMeshes().find(m=>m.getTotalVertices())?.getBoundingInfo().boundingBox.centerWorld.asArray(),view:cam.getViewMatrix().asArray().map(v=>+v.toFixed(2)),used:sc.getViewMatrix().asArray().map(v=>+v.toFixed(2)),proj:sc.getProjectionMatrix().asArray().map(v=>+v.toFixed(3))};
  for(const [x,l] of obs)x._observers=l;cam.unfreezeProjectionMatrix?.();delete cam.getViewMatrix;cam.fov=cs.fov;cam.minZ=cs.minZ;cam.maxZ=cs.maxZ;sc.postProcessesEnabled=pp;sc.fogMode=fog;sc.clearColor.copyFrom(cc);

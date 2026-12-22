@@ -54,10 +54,11 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
   get strokeTime(){return mode==='stroke'?clipTime:0;},
   // Once per rendered frame, after the warrior's own pose is complete.
   // carrier: the node the warrior's model hangs from (jump height, saddle), read when the body follows her.
+  // shared: somebody sits close behind, so what hangs down this back lies flat on it.
   // saddle: {behind, raise} sits this body where her own hips are in the saddle (metres back and up from there for a
   // second rider), whatever its proportions; lean: the upper body bent forward by this angle; hold: where both hands go instead (party-rig.js apply).
-  pose(dt,{carrier=null,forwardYaw=0,hands=true,saddle=null,hold=null,lean=0}={}){
-   if(!record||!shown)return;
+  pose(dt,{carrier=null,forwardYaw=0,hands=true,saddle=null,hold=null,lean=0,shared=false}={}){
+   if(!record||!shown)return;record.cloth?.hold?.(shared);
    const node=root();
    if(mode==='hero'&&carrier){
     carrier.computeWorldMatrix(true);carrier.getWorldMatrix().decompose(scaling,rootQ,position);

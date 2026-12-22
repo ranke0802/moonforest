@@ -2273,9 +2273,10 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    const playerActor=api.getPlayer?.()??null,player=playerActor?.position;
    if(wagonDown())poseWagonForStory();horseMotion(dt);wagonCollision(scene.active?null:wagonDown()||lift.active?'down':'up');
    driverMotion();
-   const caveCleared=!content.QUESTS.some(quest=>quest.id===ELENA_FIGHT.quest)||log.isDone(ELENA_FIGHT.quest);
+   // The relics of the lost saint belong to the search for her: in chapter two she stands there herself.
+   const search=content.QUESTS.some(quest=>quest.id===ELENA_FIGHT.quest),caveCleared=!search||log.isDone(ELENA_FIGHT.quest);
    caveGate.update(dt,{mapId,player:player??null,cleared:caveCleared,free:!talking&&!dialogue.open&&!lift.active&&!caveDungeon.modalOpen});
-   caveDungeon.update(dt,{mapId,player:player??null,cleared:caveCleared,free:!talking&&!dialogue.open&&!lift.active});
+   caveDungeon.update(dt,{mapId,player:player??null,cleared:caveCleared,relics:search,free:!talking&&!dialogue.open&&!lift.active});
    const lifted=updateLift(dt,player);shaftMotion();if(lifted)return;
    if(told?.stage?.active&&near){near=null;setPrompt(null);}
    if(player&&!talking&&!dialogue.open&&!lift.active&&told?.stage?.active!==true){

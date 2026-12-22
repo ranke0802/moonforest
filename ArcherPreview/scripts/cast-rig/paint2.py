@@ -87,7 +87,7 @@ for sh in('head','body'):
     res[sh+'T']=T
     HF=np.ones(len(x['part'])) if who=='e' else ((x['part']==9)|(x['part']==7)|(x['part']==4)|(x['part']==5)|((x['part']==2)&(who=='e'))).astype(float);hf_=np.isin(x['part'],(9,11,13));hnd=x['part']==10;pt=np.where(hf_,0,np.where(hnd,2,x['part']));lumi=lambda c:c@np.array([.114,.587,.299])
     if sh=='head':
-        Hm=M(who+'h.glb');sk_=np.load(who+('h-skin2.npy' if who=='e' else 'h-skin.npy'));kt=cKDTree(D['rest'][D['off'][0]:D['off'][0]+Hm.m]);d_,i_=kt.query(p,k=4);w_=1/(d_+1e-4)**2;skin=(sk_[i_]*w_).sum(1)/w_.sum(1);isk=(skin>.5)|((who=='e')&(raw[:,2]-raw[:,0]>64)&(raw[:,2]>185)&(np.abs(p[:,0])<.075)&(p[:,2]>.03));isk=((isk|(pt==0)|(pt==7))&~hf_) if hf_.any() else isk;qh=Hm.Q[i_[:,0]];eyb=isk&(np.abs(qh[:,0])<.30)&(qh[:,1]>(.165 if who=='e' else .13))&(qh[:,1]<(.43 if who=='e' else .36))&(qh[:,2]>.05)
+        Hm=M(who+'h.glb');sk_=np.load(who+('h-skin2.npy' if who=='e' else 'h-skin.npy'));kt=cKDTree(D['rest'][D['off'][0]:D['off'][0]+Hm.m]);d_,i_=kt.query(p,k=4);w_=1/(d_+1e-4)**2;skin=(sk_[i_]*w_).sum(1)/w_.sum(1);isk=(skin>.5)|((who=='e')&(raw[:,2]-raw[:,0]>64)&(raw[:,2]>185)&(np.abs(p[:,0])<.075)&(p[:,2]>.03));isk=((isk|(pt==0)|(pt==7))&~hf_) if hf_.any() else isk;isk=isk&(pt!=14)|((who=='j')&(pt==0)&(p[:,0]>.0475)&(p[:,0]<.066)&(p[:,1]>1.505)&(p[:,1]<1.5385)&(p[:,2]>.035))|((who=='j')&(pt==0)&(p[:,0]<-.0465)&(p[:,0]>-.068)&(p[:,1]>1.488)&(p[:,1]<1.513)&(p[:,2]>.03));qh=Hm.Q[i_[:,0]];eyb=isk&(np.abs(qh[:,0])<.30)&(qh[:,1]>(.165 if who=='e' else .13))&(qh[:,1]<(.43 if who=='e' else .36))&(qh[:,2]>.05)
         if who=='j':
             lr_=cv2.GaussianBlur(cv2.imread('j-raw-head.png').astype('f4'),(0,0),1.5)[on];isk=((lumi(lr_)>122)&(lr_[:,2]-lr_[:,0]>28)&(raw[:,2]-raw[:,1]>10))|eyb|(pt==7)
         # hair and skin keep to the sheet's own scale of tones, whatever the generator had made of the unseen sides
@@ -126,6 +126,10 @@ for sh in('head','body'):
         q=p[cc_].copy();q[:,2]=np.where(q[:,2]<.0,-.016-q[:,2],q[:,2]);q2=q*[-1,1,1]+[.006,0,0];d1,i1=kt.query(q,k=3);d2,i2=kt.query(q2,k=3);c1=np.median(gb[i1],1);c2=np.median(gb[i2],1);base[cc_]=np.where((d1[:,0]<d2[:,0])[:,None],c1,c2);print('collar',cc_.sum(),np.median(np.minimum(d1[:,0],d2[:,0])).round(4))
     if who=='e' and sh=='body':
         ld=np.array([.35,.55,.75]);ld/=np.linalg.norm(ld);lt=ss(-.05,.25,n@ld)[:,None];hc_=np.array([176,190,222.])*(1-lt)+np.array([198,212,243.])*lt;base[hnd]=hc_[hnd];mm=mm|hnd
+    HCR=None
+    if who=='e' and sh=='body':
+        # fingers: a soft warm line where the surface folds in between them
+        ih=np.flatnonzero(hnd);sb=ih[np.random.RandomState(6).rand(len(ih))<.25];tr_=cKDTree(p[sb]);dd4,i4=tr_.query(p[ih],k=90,distance_upper_bound=.0062,workers=2);ok4=np.isfinite(dd4);q4=np.where(ok4[...,None],p[sb][np.minimum(i4,len(sb)-1)]-p[ih][:,None],0.);cc4=(q4*n[ih][:,None]).sum(2).sum(1)/np.maximum(ok4.sum(1),1)/.0031;a4=(.85*ss(.10,.42,cc4))[:,None];base[ih]=base[ih]*(1-a4)+np.array([112,124,186.])*a4;HCR=cc4;print('hand folds',int((a4>.4).sum()),'of',len(ih),np.quantile(cc4,[.5,.9,.97,.99]).round(2))
     if who=='e' and sh=='body':            # the skirt's inside: the cream in shade
         q=S[sh];fl=interp(FLV[:,None],q['i'],x['id'],x['bc'])[on][:,0];r_=np.array([146,156,184.]);k_=(np.clip(fl*1.5,0,1)*ss(-.05,-.45,n[:,1]))[:,None];lum=(base.mean(1)/200).clip(.86,1.06)[:,None];base=base*(1-k_)+r_*lum*k_;mm=mm|(fl>.2)
     if sh=='head' and who=='e':gb_=hf_&(p[:,1]>1.1885)&(p[:,1]<1.2075)&(p[:,0]<-.055);base[gb_]=[72,132,190.]
@@ -202,10 +206,24 @@ for sh in('head','body'):
             for vi_ in(2,0):
                 v=V[vi_];mr=(pu[:,0]<0)&(vi_==2);x_,y_,z_,_=place(v,np.where(mr[:,None],pu*[-1,1,1],pu));zz=sample(v['z'],x_*2,y_*2,cv2.INTER_NEAREST)[:,0];cc=sample(IMHR[v['deg']],x_*4,y_*4);q_=(1-ss(.010,.018,zz-z_))[:,None]*(z_>.0)[:,None];fc=fc*(1-q_)+cc*q_
         fc=fc;a_=(1-ss(.03,.08,d_[:,0]))[:,None];b_=fc*a_+base[un]*(1-a_);k1=k[un];col[un]=col[un]*k1+b_*(1-k1);print('hair filled',un.mean().round(2),'far',(a_<.5).mean().round(2))
+    if who=='e' and sh=='head':
+        # the side of her face, seen by no view of the painting without hair over it: the cheek's own skin carried back to the ear, a soft shade under the jaw
+        face=(pt==7)&(p[:,1]>1.385);lc_=lumi(col);rc_=col[:,2]-col[:,0];ax_=np.abs(p[:,0]);ear_=(ax_>.056)&(p[:,2]>-.018)&(p[:,2]<.018)&(p[:,1]>1.436)&(p[:,1]<1.496)
+        gd_=np.flatnonzero(face&(p[:,2]>.045)&(p[:,1]>1.415)&(p[:,1]<1.455)&(ax_>.03)&(lc_>190));tone=np.median(col[gd_],0);print('cheek',tone.round(0))
+        shd=tone*np.array([.87,.895,.94]);dn_=ss(-.55,-.82,n[:,1])*ss(1.432,1.412,p[:,1])+ss(.012,-.016,p[:,2])*ss(1.452,1.436,p[:,1])*.8;dn_=np.clip(dn_,0,1)[:,None];sk_c=(tone*(1-dn_)+shd*dn_)*(1+.012*(1-dn_))
+        side=ss(.060,.046,p[:,2]);w_=side*face*ss(.024,.034,ax_);ink=ear_&(lc_<150);w_=np.where(ink,.12,w_)
+        # beside the eye's outer corner only the lash stays
+        box=face&(ax_>.0545)&(p[:,1]>1.452)&(p[:,1]<1.4835)&(lc_>112)&(p[:,2]<.068);w_=np.maximum(w_,box*ss(.0545,.0585,ax_))
+        # under the chin, and the forehead's stains round the brows
+        w_=np.maximum(w_,face*ss(-.30,-.5,n[:,1])*ss(1.416,1.408,p[:,1])*ss(.012,.030,ax_+(p[:,1]<1.4)*.03));fh=face&(p[:,1]>1.4935)&(p[:,1]<1.53)&~((ax_>.007)&(ax_<.046)&(p[:,1]>1.4955)&(p[:,1]<1.511))&(lc_>150)&((rc_<30)|(rc_>62)|(lc_<198));w_=np.where(fh,np.maximum(w_,.85),w_)[:,None];col=col*(1-w_)+sk_c*w_;print('face side',(w_>.5).sum(),'ear ink',ink.sum(),'corner',box.sum())
     if who=='j' and sh=='head':
-        lc_=lumi(col);rc_=col[:,2]-col[:,0];earz=(np.abs(p[:,0])>.062)&(p[:,2]<.035)&(p[:,1]>1.462)&(p[:,1]<1.548);okz=dkz&~ear_;face=isk&(p[:,1]>1.40)
+        lc_=lumi(col);rc_=col[:,2]-col[:,0];earz=(np.abs(p[:,0])>.062)&(p[:,2]<.035)&(p[:,1]>1.462)&(p[:,1]<1.558);okz=dkz&~ear_;face=isk&(p[:,1]>1.40)
         bad_=face&~okz&~earz&((lc_<148)|(rc_>84))|(face&earz&(lc_<96))|(face&okz&(p[:,1]>1.506)&(np.abs(p[:,0])>.048)&(lc_<120)&(p[:,1]<1.516));gd_=np.flatnonzero(face&(lc_>158)&(rc_>26)&(rc_<78));gd_=gd_[np.random.RandomState(3).rand(len(gd_))<.12];_,ii_=cKDTree(p[gd_]).query(p[bad_],k=40,workers=2);col[bad_]=np.median(col[gd_][ii_],1)
         hb_=~isk&(pt==0)&(p[:,1]>1.452)&(rc_>20)&(lc_>112);gh=np.flatnonzero(~isk&(pt==0)&(p[:,1]>1.452)&(lc_<98)&(lc_>58));gh=gh[np.random.RandomState(4).rand(len(gh))<.08];_,ii_=cKDTree(p[gh]).query(p[hb_],k=40,workers=2);col[hb_]=np.median(col[gh][ii_],1)
+        # temple and cheek toward the ear: the cheek's own skin; the lash ends where the eye does; the tips before the ear in the hair's tone
+        gd3=np.flatnonzero(face&(p[:,2]>.075)&(p[:,1]>1.485)&(p[:,1]<1.512)&(np.abs(p[:,0])>.03)&(lumi(col)>150));tone=np.median(col[gd3],0);ax_=np.abs(p[:,0]);w_=face*ss(.094,.080,p[:,2])*ss(.030,.040,ax_)*ss(.024,.034,p[:,2])*(p[:,1]>1.488)
+        w_=np.maximum(w_,face*(ax_>.0482)*(p[:,1]>1.500)*(p[:,2]>.034));w_=np.maximum(w_,(face*(p[:,1]>1.5455)*ss(.034,.042,ax_)*(p[:,2]>.034)))[:,None];col=col*(1-w_)+tone*w_
+        mb_=face&(p[:,1]>1.4712)&(p[:,1]<1.4765)&(ax_<.034)&(p[:,2]>.075)&(lumi(col)>140);col[mb_]=col[mb_]*.25+tone*.75;hs_=(pt==0)&~isk&(p[:,2]>-.02)&(p[:,0]>.03)&(k[:,0]>.8);lt_=np.median(col[hs_],0);tp_=pt==14;ld=np.array([.5,.5,.7]);ld/=np.linalg.norm(ld);l_=ss(-.4,.3,n[tp_]@ld)[:,None];col[tp_]=lt_*(.80+.22*l_);k[tp_]=1;print('cheek',tone.round(0),'hair',lt_.round(0),'side',(w_>.5).sum())
         og=face&okz&(rc_>92)&(lc_>105);col[og]=col[og]*.45+np.array([134,164,208.])*.55;print('flecks',bad_.sum(),'chips',hb_.sum(),'lid',og.sum())
     if who=='e' and sh=='body':
         # what no view of the painting shows: one consistent cloth, no stains
@@ -248,7 +266,7 @@ for sh in('head','body'):
         mL=ss(106,124,TH_)[:,None];cs_=np.where((TH_>0)[:,None],smp(IMHR[90],uL,vs_)*(1-mL)+cR*mL,cR);wf=np.where(TH_>0,1-ss(34,42,TH_),1-ss(50,61,-TH_))[:,None];co=cf*wf+cs_*(1-wf);fc_=np.maximum(m_[:,2]*wf[:,0],np.abs(m_[:,0])*(1-wf[:,0])*(TH_>0));tw=((1-ss(.20,.46,fc_))*ss(1.50,1.545,q[:,1])*(TH_>-61))[:,None];co=co*(1-tw)+cR*tw
         inn_=(1-ss(-.25,.05,outw))[:,None];
         a4=np.radians(40);u4,v4=V[1]['cx']+(q[:,0]*np.cos(a4)-q[:,2]*np.sin(a4))*540,V[1]['cy']-q[:,1]*540;c45=smp(IMHR[45],u4,v4);far=(TH_<-8)&(TH_>-120)|(TH_>144)|(TH_<-150);sd9=smp(IMHR[90],us0,vs_);wa=(1-ss(94,100,us0))*(1-ss(110,118,vs_));ci=np.where(far[:,None],(sd9*wa[:,None]+c45*(1-wa[:,None]))*.95,cf*.97);lo_l=lumi(ci);ci=np.where((lo_l<105)[:,None],ci*0+np.array([140,142,158.]),ci);co=co*(1-inn_)+ci*inn_;col[sel]=co
-        st_=x['part']==11;ld=np.array([.3,.6,.7]);ld/=np.linalg.norm(ld);l_=ss(-.35,.15,n[st_]@ld)[:,None];col[st_]=np.array([190,187,205.])*(1-l_)+np.array([213,211,229.])*l_;k[sel|st_]=1
+        st_=x['part']==11;ld=np.array([.3,.6,.7]);ld/=np.linalg.norm(ld);l_=ss(-.35,.15,n[st_]@ld)[:,None];hq_=(x['part']==13)&(p[:,2]>.0)&(k[:,0]>.9);lq_=lumi(col[hq_]);lt_=np.median(col[hq_][lq_>np.percentile(lq_,60)],0);print('strand tone',lt_.round(0));col[st_]=lt_*np.array([.885,.875,.905])*(1-l_)+lt_*l_;rd_=(p-np.array([0,0,-.01]))*[1,0,1];rd_/=np.maximum(np.linalg.norm(rd_,axis=1,keepdims=True),1e-6);inn=(x['part']==13)*ss(-.05,-.40,(n*rd_).sum(1));cx_c=lumi(col);inn=(inn*(1-.35*ss(.0,.10,-p[:,2])))[:,None];col=col*(1-inn)+lt_*np.array([.80,.785,.83])*(.93+.07*np.sin(np.degrees(np.arctan2(p[:,0],p[:,2]+.01))*.9))[:,None]*inn;print('inside of the hair',(inn>.5).sum());k[sel|st_]=1
     if who=='e' and sh=='body':
         k2=np.clip(cl*1.2,0,1)[:,None]*(pt<3)[:,None]*(1-k);k2=np.where(MI_[:,None],1,k2);col=col*(1-k2)+base*k2
     if who=='e' and sh=='body':

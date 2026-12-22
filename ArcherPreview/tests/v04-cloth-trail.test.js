@@ -41,3 +41,45 @@ test('a cut to another place starts the cloth at rest, and a long frame does not
  b.root.position.set(40,0,-12);b.trail.update(1/60);let e=end(b.cape,.264),p=b.cape.getAbsolutePosition();assert.ok(Math.hypot(e.x-p.x,e.z-p.z)<.04);
  b.root.position.x+=.6;b.trail.update(.5);for(const k of ['x','y','z','w'])assert.ok(Number.isFinite(b.cape.rotationQuaternion[k]));b.engine.dispose();
 });
+
+test('with somebody close behind, the scarf lies flat on the back, at a gallop too; alone it flies again',()=>{
+ const engine=new NullEngine(),scene=new Scene(engine);scene.useRightHandedSystem=true;const root=new TransformNode('joachim',scene),spine=new TransformNode('mixamorig:Spine2',scene),one=new TransformNode('cloth_scarf1',scene),two=new TransformNode('cloth_scarf2',scene);
+ spine.parent=root;spine.position.set(0,1.26,0);one.parent=spine;one.position.set(0,.04,-.10);two.parent=one;two.position.set(0,-.17,-.05);
+ const trail=createClothTrail(scene,[spine,one,two],root,{random:()=>0}),run=n=>{for(let i=0;i<n;i++){root.position.z+=6/60;trail.update(1/60);}const e=end(two,CLOTH.cloth_scarf2.length);return root.position.z-e.z;};
+ const loose=run(120);trail.hold(true);const held=run(120);assert.ok(loose>.25&&held<.12,loose+' '+held);trail.hold(false);assert.ok(run(180)>.25);engine.dispose();
+});
+
+// ----- the cape over the arms (cape-arms.js) -----
+function shoulders(){
+ const engine=new NullEngine(),scene=new Scene(engine);scene.useRightHandedSystem=true;
+ const add=(name,parent,x,y,z,q)=>{const n=new TransformNode(name,scene);n.parent=parent;n.position.set(x,y,z);n.rotationQuaternion=q??new Quaternion();return n;};
+ const root=add('elena',null,0,0,0),spine=add('mixamorig:Spine2',root,0,1.26,-.02),nodes=[spine,add('cloth_cape',spine,0,.04,0)],by={};
+ for(const [side,letter,s] of [['Left','L',1],['Right','R',-1]]){
+  // bones lie as bones do: turned, so that nothing rests on their being upright
+  const bone=Quaternion.RotationYawPitchRoll(.7*s,.4,1.1*s),un=bone.clone().invert(),shoulder=add('mixamorig:'+side+'Shoulder',spine,s*.036,.045,.008,bone),arm=add('mixamorig:'+side+'Arm',shoulder,0,0,0,un.clone());
+  arm.position=new Vector3(s*.062,-.011,0).rotateByQuaternionToRef(un,new Vector3());const elbow=add('mixamorig:'+side+'ForeArm',arm,s*.058,-.212,-.003);
+  for(const k of ['F','B']){const c=add('cloth_cape'+letter+k,shoulder,0,0,0,un.clone());c.position=arm.position.clone();by[letter+k]=c;nodes.push(c);}
+  nodes.push(shoulder,arm,elbow);by[side]={arm,un};
+ }
+ const trail=createClothTrail(scene,nodes,root,{random:()=>0});
+ // the arm as the skeleton turns it: about its shoulder, in the body's frame
+ const pose=(side,q)=>{by[side].arm.rotationQuaternion=by[side].un.multiply(q);for(let i=0;i<60;i++)trail.update(1/60);};
+ const hang=name=>{by[name].computeWorldMatrix(true);const v=Vector3.Down().rotateByQuaternionToRef(by[name].absoluteRotationQuaternion,new Vector3());return {ahead:Math.atan2(v.z,-v.y),out:Math.asin(v.x)};};
+ return {engine,root,trail,pose,hang};
+}
+const near=(a,b,by=.05)=>assert.ok(Math.abs(a-b)<by,a+' ~ '+b),swung=a=>Quaternion.RotationAxis(new Vector3(1,0,0),-a);
+test('hanging arms leave the cape as it was made',()=>{const b=shoulders();b.pose('Left',new Quaternion());for(const n of ['LF','LB','RF','RB']){near(b.hang(n).ahead,0,.02);near(b.hang(n).out,0,.02);}b.engine.dispose();});
+test('an arm swung forward takes the cloth before it, one swung back the cloth behind it, the other half hangs',()=>{
+ const b=shoulders();b.pose('Left',swung(.8));near(b.hang('LF').ahead,.76,.08);near(b.hang('LB').ahead,0);near(b.hang('RF').ahead,0);
+ b.pose('Left',swung(-.8));near(b.hang('LF').ahead,0);near(b.hang('LB').ahead,-.76,.08);
+ b.pose('Right',swung(-.8));near(b.hang('RB').ahead,-.76,.08);near(b.hang('RF').ahead,0);b.engine.dispose();
+});
+test('the arm’s twist about its own length moves no cloth; raised to the side it takes both halves out',()=>{
+ const b=shoulders(),along=new Vector3(.058,-.212,-.003).normalize();b.pose('Left',Quaternion.RotationAxis(along,1.2));for(const n of ['LF','LB']){near(b.hang(n).ahead,0,.02);near(b.hang(n).out,0,.02);}
+ b.pose('Left',Quaternion.RotationAxis(new Vector3(0,0,1),.6));for(const n of ['LF','LB'])near(b.hang(n).out,.54,.08);
+ b.pose('Right',Quaternion.RotationAxis(new Vector3(0,0,1),-.6));for(const n of ['RF','RB'])near(b.hang(n).out,-.54,.08);b.engine.dispose();
+});
+test('wherever she faces and however she leans, the cape keeps to her body',()=>{
+ const b=shoulders();b.pose('Left',swung(.8));b.root.rotationQuaternion=Quaternion.RotationYawPitchRoll(2.2,0,0);for(let i=0;i<60;i++)b.trail.update(1/60);
+ const f=b.root.getDirection(new Vector3(0,0,1)),c=b.root.getScene().transformNodes.find(n=>n.name==='cloth_capeLF');c.computeWorldMatrix(true);const v=Vector3.Down().rotateByQuaternionToRef(c.absoluteRotationQuaternion,new Vector3());near(Math.atan2(v.x*f.x+v.z*f.z,-v.y),.76,.08);b.engine.dispose();
+});

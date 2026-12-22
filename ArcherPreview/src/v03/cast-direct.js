@@ -88,7 +88,7 @@ export function createDirectCastWorld(world,spec,{load=loadOwnedModel,initialize
    root.setEnabled(true);
    cloth=createClothTrail(scene,model.transformNodes??model.meshes.flatMap(m=>m.getChildTransformNodes?.()??[]),root);
    for(const mesh of model.meshes)if(mesh.getTotalVertices()&&!isRuntimeOutline(mesh)&&world.shadows){world.shadows.addShadowCaster(mesh,false);casters.push(mesh);}
-   record={ready:true,clipId,clock:0,loop:true,entry:{assetId:spec.id,geometry:{clipDurations}},encounter,sampler};
+   record={ready:true,clipId,clock:0,loop:true,entry:{assetId:spec.id,geometry:{clipDurations}},encounter,sampler,cloth};
    return record;
   },
   get(){return record;},

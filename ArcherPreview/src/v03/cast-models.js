@@ -56,6 +56,9 @@ export const CAST_PROFILES=Object.freeze({
  // The coachman's rig has no Listening_Gesture: with the shared pool he raised his right hand on every
  // line (2026-12-08, user). He alternates the open-handed talk with his own calmer chat.
  driver:Object.freeze({animRate:.97,walkRate:.97,fidgetChance:.35,roamChance:.45,fidgets:FIDGETS,talk:Object.freeze(['Stand_and_Chat','Talk_with_Hands_Open','Stand_and_Chat','Listening_Gesture'])}),
+ // Halian's Stand_and_Chat is a long stretch with both hands over his head (measured 2026-12-23: 1.87 m, his head at 1.52):
+ // he had it while Elena accused him. He stands still, whether he is spoken to or not.
+ 'chief-son':Object.freeze({animRate:.96,walkRate:1,fidgetChance:0,roamChance:.4,fidgets:Object.freeze(['Idle_Stand']),talk:Object.freeze(['Idle_Stand'])}),
 });
 const DEFAULT_PROFILE=Object.freeze({animRate:1,walkRate:1,fidgetChance:.4,roamChance:.55,fidgets:FIDGETS,talk:TALK_CLIPS});
 const RETRY_LIMIT=3,RETRY_MS=2500;

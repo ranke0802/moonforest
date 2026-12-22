@@ -135,7 +135,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
    if(set.sword)return Object.assign(bed,spot(set.sword),{y:(set.y??0)+.03+(set.y===undefined?height(one.x,one.z):0)});
    const s=Math.sin(one.yaw),c=Math.cos(one.yaw);bed.x=one.x+c*.44+s*.12;bed.z=one.z-s*.44+c*.12;bed.y=(set.y??height(bed.x,bed.z))+.03;bed.yaw=one.yaw;return bed;},
   holds:id=>{for(const one of people.values())if(one.id===id&&one.body)return true;return false;},
-  lying:id=>{for(const one of people.values())if(one.id===id)return one.pose==='lying'||one.pose==='prone';return false;},
+  lying:id=>{for(const one of people.values())if(one.id===id)return one.pose==='lying'||one.pose==='lyingWake';return false;},
   // Once a frame, after every other layer. bodies: Map id → body.
   draw(dt,bodies){
    for(const one of people.values())if(one.body)embody(one);
@@ -217,8 +217,12 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
  // Everybody a set names, on stage only when their bodies have come: the two of the party in the form the story has them
  // in now (party.js builds them anew when Elena turns dark), the villagers and Rika as their models settle.
  const bodied=id=>{const who=sets[id]?.people??{};for(const role in who)if(ours(role)&&!party.body?.(ROLE[role])?.ready)return false;return true;};
+ // What a set stands on (`needs`: an asset of the map) is streamed in by nearness, so whoever is played is taken there first,
+ // in the dark. Without it he would lie on air.
+ const standing=id=>{const need=sets[id]?.needs;if(!need)return true;const all=(api.world?.villageRenderRecords??[]).filter(record=>record.placement?.asset===need);return !all.length||all.some(record=>record.meshes?.length>0);};
  async function gathered(id,ms){
   const roles=Object.keys(sets[id]?.people??{});let over=false;const limit=later(ms).then(()=>{over=true;});
+  if(!standing(id)){const actor=api.getPlayer?.(),at=sets[id].at,free=openSpot(api,{x:at.x,z:at.z});if(actor){actor.position.x=free.x;actor.position.z=free.z;api.world.terrain?.place?.(actor.position);}while(!standing(id)&&!over&&!disposed)await later(80);}
   // Asked again when the build it waited for was given up for a newer one, or failed.
   for(let tries=0;tries<4&&!over&&!disposed;tries++){
    await Promise.race([Promise.allSettled([bodied(id)?null:party.prepare?.(),...roles.map(role=>ours(role)?null:member(ROLE[role])?.visual?.settled)]),limit]);

@@ -27,8 +27,9 @@ export const PROP_MODELS=Object.freeze({
  'mana-suppressor':Object.freeze({url:new URL('./models/props/mana-suppressor.glb',import.meta.url),outline:'scarecrow',pixels:.45}),
  'holy-emblem':Object.freeze({url:new URL('./models/props/holy-emblem.glb',import.meta.url),outline:'scarecrow',pixels:.4}),
  'inn-sign':Object.freeze({url:new URL('./models/props/inn-sign.glb',import.meta.url),outline:'scarecrow',pixels:.45}),
- // Drawn in code (scripts note in Docs/0.4/CHANGELOG.md): the watchtower's bell, a clump of moonwort.
+ // Drawn in code (scripts note in Docs/0.4/CHANGELOG.md): the watchtower's bell and blanket, a clump of moonwort.
  'watch-bell':Object.freeze({url:new URL('./models/props/watch-bell.glb',import.meta.url),outline:'scarecrow',pixels:.45}),
+ 'watch-blanket':Object.freeze({url:new URL('./models/props/watch-blanket.glb',import.meta.url),outline:null}),
  moonwort:Object.freeze({url:new URL('./models/props/moonwort.glb',import.meta.url),outline:null}),
  'forge-anvil':Object.freeze({url:new URL('./models/props/forge-anvil.glb',import.meta.url),outline:null}),
  'forge-hammer':Object.freeze({url:new URL('./models/props/forge-hammer.glb',import.meta.url),outline:null}),

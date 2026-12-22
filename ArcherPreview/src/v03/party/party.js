@@ -315,7 +315,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
     // One horse, two riders: her riding pose on both, he where she sits, she behind him.
     const first=bodies.get('joachim'),second=bodies.get('elena'),model=api.playerModel(),yaw=api.forwardYaw?.()??0;
     for(const one of [first,second]){one.show(enabled);one.follow(model);}
-    first.pose(dt,{carrier:carrier(),forwardYaw:yaw,saddle:FRONT});second.pose(dt,{carrier:carrier(),forwardYaw:yaw,saddle:PILLION,lean:PILLION.lean,hold:PILLION.hold});fencer?.rest();return;
+    first.pose(dt,{carrier:carrier(),forwardYaw:yaw,saddle:FRONT,shared:true});second.pose(dt,{carrier:carrier(),forwardYaw:yaw,saddle:PILLION,lean:PILLION.lean,hold:PILLION.hold});fencer?.rest();return;
    }
    body.show(enabled);
    const state=controller()?.state??'idle',c=controller();
