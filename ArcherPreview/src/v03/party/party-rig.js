@@ -82,9 +82,16 @@ export function createRetarget(source,target,{fit:startFit=1}={}){
   if(!parent){joint.p.copyFrom(joint.node.position);return;}
   joint.offset.scaleToRef(joint.above,V).rotateByQuaternionToRef(parent.q,joint.p);joint.p.addInPlace(parent.p);
  };
- function solve(arm,grip){
+ // Which way this body faces and which side its left is, in its own space (rigs differ).
+ const toe=target.joint('LeftToeBase'),foot=target.joint('LeftFoot'),ahead=Math.sign((toe?.restP?.z??1)-(foot?.restP?.z??0))||1,leftward=Math.sign((arms[1].shoulder?.restP?.x??1)-(arms[0].shoulder?.restP?.x??-1))||1,chest=target.joint('Spine2');
+ // Everything the waist carries turns with a lean.
+ const spine=target.joint('Spine'),carried=new Set();for(const joint of target.joints){for(let up=joint;up;up=up.parent<0?null:target.joints[up.parent])if(up===spine){carried.add(joint);break;}}
+ const tilt=new Quaternion(),SIDE=new Vector3(1,0,0);
+ // hold: {out, up, fwd} from the chest: both hands go there (a second rider's arms round the first).
+ function solve(arm,hold){
   const {shoulder,elbow,hand}=arm;if(!shoulder||!elbow||!hand||!arm.from)return;
-  want.copyFrom(arm.from.p).scaleInPlace(1/fit);if(grip)want.addInPlace(grip);
+  if(hold&&chest)want.copyFromFloats(chest.p.x+hold.out*leftward*(arm===arms[1]?1:-1),chest.p.y+hold.up,chest.p.z+hold.fwd*ahead);
+  else want.copyFrom(arm.from.p).scaleInPlace(1/fit);
   elbow.p.subtractToRef(shoulder.p,upper);hand.p.subtractToRef(elbow.p,lower);want.subtractToRef(shoulder.p,reach);
   const a=upper.length(),b=lower.length(),d=Math.min(reach.length(),(a+b)*.999);if(!(a>1e-5&&b>1e-5&&d>1e-5))return;
   reach.normalize();
@@ -105,18 +112,19 @@ export function createRetarget(source,target,{fit:startFit=1}={}){
   source,target,get fit(){return fit;},set fit(value){if(value>0)fit=value;},
   // The source's pose (readPose) written over the target's nodes; weight 0..1 over whatever they hold now.
   // hands: 0..1, how firmly both hands are brought to hers.
-  apply(weight=1,{hands=true}={}){
-   if(!(weight>0))return;
+  apply(weight=1,{hands=true,hold=null,lean=0}={}){
+   if(!(weight>0))return;if(lean)Quaternion.RotationAxisToRef(SIDE,lean*ahead,tilt);
    for(const joint of target.joints){
     const parent=joint.parent<0?null:target.joints[joint.parent];
     if(joint.pair>=0)source.joints[joint.pair].q.multiplyToRef(joint.carry,joint.q);
     else if(parent)parent.q.multiplyToRef(joint.node.rotationQuaternion,joint.q);
     else joint.q.copyFrom(joint.node.rotationQuaternion);
+    if(lean&&joint.pair>=0&&carried.has(joint)){tilt.multiplyToRef(joint.q,Q);joint.q.copyFrom(Q);}
     if(joint===hips){
      fromHips.p.subtractToRef(fromHips.restP,want);want.scaleInPlace(grow);joint.p.copyFrom(joint.restP).addInPlace(want);
     }else place(joint);
    }
-   if(hands)for(const arm of arms)solve(arm,null);
+   if(hands||hold)for(const arm of arms)solve(arm,hold);
    for(const joint of target.joints){
     const parent=joint.parent<0?null:target.joints[joint.parent],node=joint.node;
     if(parent){inverse.copyFrom(parent.q).conjugateInPlace();inverse.multiplyToRef(joint.q,joint.out);}else joint.out.copyFrom(joint.q);

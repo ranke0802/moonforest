@@ -49,13 +49,13 @@ test('legacy checkpoints, optional hunts and named kills restore only directly e
  put(questKey(2,true),{v:2,id:'E22',quest:1,step:0,done:[],count:0});
  put(questKey(1)+':errands',{active:{S05:{step:0,count:1}},finished:[]});
  put(CHAPTER_SAVE,{version:1,facts:{'kill:zombie':2,'kill:fox':0,'kill:unknown':1,'kill:boar':'2','inspect:corrupted-bear':1}});
- put(GOLD_LEDGER_KEY,{version:1,balance:0,town:{progression:{quests:['E24']}}});
+ put(GOLD_LEDGER_KEY,{version:1,balance:0,town:{progression:{quests:['E22']}}});
  const [scenes,bestiary]=f.sections();
- // The spring road (E21, played in the replay) and the night under the moon (E24, its reward paid).
- assert.deepEqual(scenes.entries.map(row=>row.label),['봄의 지원자','달 아래의 약속']);assert.ok(scenes.entries.every(row=>row.image));
+ // The spring road (E21, played in the replay) and the night at the sickbeds (E22, its reward paid).
+ assert.deepEqual(scenes.entries.map(row=>row.label),['봄의 지원자','불이 켜진 창']);assert.ok(scenes.entries.every(row=>row.image));
  assert.deepEqual(new Set(bestiary.entries.map(row=>row.label)),new Set(['우두머리 · 늑대','그리즐리 베어','궁수 · 고블린','좀비']));
  put(questKey(1),{quest:chapter.QUESTS.length,step:9,done:[]});put(questKey(2,true),{});
- s.setItem(CHAPTER_SAVE,'syntax error');put(GOLD_LEDGER_KEY,{version:2,balance:0,town:{progression:{quests:['E24']}}});
+ s.setItem(CHAPTER_SAVE,'syntax error');put(GOLD_LEDGER_KEY,{version:2,balance:0,town:{progression:{quests:['E22']}}});
  assert.deepEqual(f.sections()[1].entries.map(row=>row.label),['궁수 · 고블린']);
  assert.equal(f.sections()[0].entries.length,0);
 });

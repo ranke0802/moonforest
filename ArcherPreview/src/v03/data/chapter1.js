@@ -55,6 +55,7 @@ export const NPCS=Object.freeze([
 ]);
 
 // who: speaker label. '나' lines are the warrior's own short thoughts.
+const LETTER=new URL('../chapter1/letter.webp',import.meta.url).href;
 export const DIALOGUES=Object.freeze({
  // After the fight: the driver asks for a hand with the wagon (the effect lifts it),
  // then thanks the warrior and gives what he has (M00 reward).
@@ -154,6 +155,32 @@ export const DIALOGUES=Object.freeze({
  // After M08 (2026-11-30, user; rewritten 2026-12-04 from the user's brief above chief-request): the chief hears what
  // Elena said of Halian and stops pretending. The note in Halian's armour (M07, "목책 지휘는 요아힘에게 맡긴다") is his own.
  // The truth of that day stays for Elena's journal (chapter 2).
+ // The way home after the cave (0.4, user 2026-12-22: "리카가 마을로 돌아와서 마을 사람들과 해우하고, 편지쓰는 원화로 1장이 마무리"):
+ // the village waits at its gate, then her father in his chair. The chief and Milona follow as before (M09).
+ 'home-again':[
+  {who:'제프리',text:'누나! 진짜 돌아왔다! 밤새 목책에서 숲만 보고 있었단 말이에요!'},
+  {who:'약초사',text:'잠깐만요, 움직이지 마세요. 팔부터 볼게요. …깊지는 않네요. 정말 다행이에요.'},
+  {who:'대장장이',text:'날이 다 나갔구나. …됐다. 검이야 다시 벼리면 된다. 사람이 왔으면 됐지.'},
+  {who:'할머니',text:'아이고, 손이 이렇게 차서야. 국 데워 놨다. 어서 들어가자.'},
+  {who:'제프리',text:'그런데 성녀님은요? …같이 오신 거 아니었어요?'},
+  {who:'나',text:'(…아직은 말할 수 없다.)'},
+  {who:'할머니',text:'얘야, 숨 좀 돌리게 둬라. 리카, 네 아버지부터 뵈렴. 어제부터 한숨도 안 주무셨단다.'},
+ ],
+ 'home-father':[
+  {who:'양아버지',text:'…왔느냐.'},
+  {who:'나',text:'네. 다녀왔습니다, 아버지.'},
+  {who:'양아버지',text:'오른발을 더 끄는구나. 앉아라. 얘기는 천천히 해도 된다.'},
+  {who:'나',text:'…촌장님께 먼저 가 봐야 해요. 할리안 얘기를 들었어요.'},
+  {who:'양아버지',text:'그래. 그 사람도 오래 기다렸다. 다녀오너라. 나는 여기 있으마.'},
+ ],
+ // That night, in the room Milona kept as it was. It answers her first words: "편지 한 장 없이 오 년". The last line opens chapter 2.
+ 'home-letter':[
+  {who:'여관 주인',text:'…네가 편지를 쓰는 날도 다 오네.',illustration:LETTER},
+  {who:'나',text:'교회에 전합니다. 성녀 엘레나를 찾았습니다.',illustration:LETTER},
+  {who:'나',text:'모시고 돌아가지는 못했습니다. 그분을 데려간 사람이 있고, 그분을 그렇게 만든 날이 있습니다.',illustration:LETTER},
+  {who:'나',text:'그날을 알기 전에는 이 마을을 떠나지 않겠습니다. 몬트하임에서, 리카.',illustration:LETTER},
+  {who:'',text:'편지를 접고 낡은 일지를 폈다. 첫 장의 날짜는 봄이었다.',illustration:LETTER},
+ ],
  'chief-ghoul':[
   {who:'촌장',text:'…돌아왔군. 성녀님은 찾았나.'},
   {who:'나',text:'찾았어요. 하지만 비비앙이라는 여자가 데려갔어요. 그리고… 할리안 얘기를 들었어요.'},
@@ -599,10 +626,20 @@ export const QUESTS=Object.freeze([
   // talk starts inside 11 m, before she turns on the hero at 8 m.
   {id:'saint',text:'성소의 성녀 만나기',fight:['타락한 성녀 저지','비탄의 마녀 처치'],type:'defeat',kind:'elena',count:1,map:'witch-cave',at:{x:29,z:-25.5,radius:11},intro:'elena-start'},
  ]},
+ // Home: told at the gate (gather: who stands there waiting, story.js), then at her father's chair.
+ {id:'M14',reward:{},title:'다녀왔습니다',steps:[
+  {id:'home',text:'몬트하임으로 돌아가기',type:'scene',map:'village',scene:'home-again',at:{x:.3,z:59.5,radius:3.6},wait:.25,
+   gather:[{id:'youth',x:-.9,z:56.4,near:1.5,pace:3.2},{id:'herbalist',x:1.9,z:55.6,near:1.45,pace:1.9},{id:'elder',x:.7,z:54.4,near:2.1,pace:1.1},{id:'smith',x:3.3,z:54.2,near:2.7,pace:1.4}]},
+  {id:'father',text:'발탄에게 돌아왔다고 알리기',type:'talk',targets:['foster-father'],dialogues:{'foster-father':'home-father'}},
+ ]},
  {id:'M09',reward:{gold:100},title:'남겨진 방',steps:[
   // 2026-11-30 (user): Elena let slip that Halian was made a ghoul warrior; the chief hears it first.
   {id:'chief',text:'촌장에게 소식 전하기',type:'talk',targets:['chief'],dialogues:{chief:'chief-ghoul'}},
   {id:'report',text:'밀로나에게 돌아가기',type:'talk',targets:['innkeeper'],turnIn:true,dialogues:{innkeeper:'inn-ending'}},
+ ]},
+ // The last page: a full painting, then the title with the chapters (boot.js chapterOver).
+ {id:'M13',reward:{},title:'오 년 만의 편지',steps:[
+  {id:'letter',text:'엘레나의 방에서 편지 쓰기',type:'scene',map:'village',scene:'home-letter',wait:1.2},
  ]},
 ]);
 // Optional errands (선택 의뢰) between main quests, 2026-11-24. Each teaches one

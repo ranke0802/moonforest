@@ -164,8 +164,9 @@ test('load previews the selected slot, can cancel, and opens the actual second-c
   assert.equal(h.save.slot,2);assert.equal(h.save.meta().chapter,2);
   assert.equal(h.shell.story.log.quest().id,'E22');
   assert.equal(h.state.mapId,'witch-cave');assert.deepEqual(h.calls,[['reload',2]]);
-  assert.equal(h.save.journey.getItem(GOLD_LEDGER_KEY),oldWallet(2));assert.equal(h.wallet.balance,600);
-  assert.equal(h.wallet.town.equipped.sword,'bronze-blade');
+  // Chapter 2's people have a bag of their own (0.4, user 2026-12-22); what chapter 1 left in this record stays there.
+  assert.equal(h.save.journey.getItem(GOLD_LEDGER_KEY),null);assert.equal(h.wallet.balance,0);
+  assert.equal(Object.entries(local.snapshot()).find(([key])=>key.endsWith('slot2:'+GOLD_LEDGER_KEY))?.[1],oldWallet(2));
   assert.equal(h.save.inspectSlot(1).getItem(GOLD_LEDGER_KEY),oldWallet(1));
 });
 

@@ -7,42 +7,60 @@ const INDEX_KEY='slots:v1',INTENT_KEY='intent:v1',LAST_KEY='last-slot:v1';
 // Display/input preferences a returning 0.2 player keeps. Progress, authored
 // drafts and combat sequences are intentionally not inherited.
 export const INHERITED_PREFERENCES=Object.freeze(['archer-render-quality','moonforest-frame-rate-v2','moonforest-render-scale-v1','moonforest-plains-view-distance-v2','moonforest-weather-v1','moonforest-sword-trail-v1','moonforest-camera-motion-follow-v1','moonforest-camera-upward-limit-v1','moonforest-player-texture-pc-v1','moonforest-movement-speed-v1','moonforest-character-style-v1']);
+// What belongs to the people of one chapter and not to the record (0.4, user 2026-12-22: chapter 1 and chapter 2 keep
+// their gear apart): the ledger (bag, gear, gold, growth, opened chests), where they stand, their horse, what they have
+// broken. Chapter 1 keeps the plain keys every older save has; a later chapter's stand beside them as 'ch2:<key>'.
+const CHAPTERS_KEY='v03-chapters-v1';
+const CHAPTER_OWN=new Set(['moonforest-gold-ledger-v1','moonforest-gold-v1','moonforest-v03-armor-v1','moonforest-map-position-v1','v03:stable:horse','v03:stable:coat']);
+const CHAPTER_WORLD=/^v03-(?:fragments|destroyed|cleared)-v1:/;
+export const chapterOwns=key=>CHAPTER_OWN.has(key)||CHAPTER_WORLD.test(key);
+// A key as its loader knows it, without the chapter in front.
+export const plainKey=key=>key.replace(/^ch\d+:/,'');
 const usable=raw=>!!raw&&typeof raw.getItem==='function'&&typeof raw.setItem==='function';
 const isQuota=error=>error?.name==='QuotaExceededError'||error?.name==='NS_ERROR_DOM_QUOTA_REACHED'||error?.code===22||error?.code===1014;
-function prefixed(raw,prefix,fallback=null,inherited=[],onError=null){
+function prefixed(raw,prefix,fallback=null,inherited=[],onError=null,byChapter=false){
  const inherit=new Set(inherited);
- let bindingRevision=0;
+ let bindingRevision=0,chapterText=null,chapter=1;
+ // The chapter the record is on, from the record itself: whoever writes it, every reader follows at the next access.
+ function lane(){
+  let text=null;try{text=raw?.getItem(prefix+CHAPTERS_KEY)??null;}catch{text=null;}
+  if(text!==chapterText){chapterText=text;let id=1;try{id=JSON.parse(text)?.id;}catch{id=1;}id=Number.isInteger(id)&&id>1&&id<10?id:1;if(id!==chapter){chapter=id;bindingRevision++;}}
+  return chapter;
+ }
+ const place=key=>byChapter&&chapterOwns(key)&&lane()>1?prefix+'ch'+chapter+':':prefix;
  return {
   // Points the same object at another namespace (a new game in another slot
   // without a page reload: every holder of this storage follows).
-  rebind(next){prefix=next;bindingRevision++;},
+  rebind(next){prefix=next;bindingRevision++;if(byChapter)lane();},
+  // Which chapter's things are read and written here (1 for a record without chapters).
+  get chapter(){return byChapter?lane():1;},
   get bindingRevision(){return bindingRevision;},
   get available(){return usable(raw);},
   getItem(key){
-   let value=null;try{value=raw?.getItem(prefix+key)??null;}catch{value=null;}
+   let value=null;try{value=raw?.getItem(place(key)+key)??null;}catch{value=null;}
    if(value!==null||!fallback||!inherit.has(key))return value;
    try{return fallback.getItem(key)??null;}catch{return null;}
   },
   setItem(key,value){
    if(!usable(raw))throw new Error('브라우저 저장소를 사용할 수 없습니다.');
-   try{raw.setItem(prefix+key,String(value));}
+   try{raw.setItem(place(key)+key,String(value));}
    catch(error){if(isQuota(error))onError?.('quota',error);throw error;}
   },
   keysStartingWith(start){
-   const keys=[];
+   const keys=[],at=place(start);
    for(let i=0;i<(raw?.length??0);i++){
     const key=raw.key(i);
-    if(key?.startsWith(prefix+start))keys.push(key.slice(prefix.length));
+    if(key?.startsWith(at+start))keys.push(key.slice(at.length));
    }
    return keys;
   },
-  removeItem(key){if(!usable(raw))throw new Error('브라우저 저장소를 사용할 수 없습니다.');raw.removeItem?.(prefix+key);},
+  removeItem(key){if(!usable(raw))throw new Error('브라우저 저장소를 사용할 수 없습니다.');raw.removeItem?.(place(key)+key);},
  };
 }
 export const editionPrefix=edition=>edition+':';
 export const slotPrefix=(edition,slot)=>edition+':slot'+slot+':';
 export function editionStorage(raw,fallback,edition){return prefixed(raw,editionPrefix(edition)+'pref:',fallback,INHERITED_PREFERENCES);}
-export function slotStorage(raw,edition,slot,onError=null){return prefixed(raw,slotPrefix(edition,slot),null,[],onError);}
+export function slotStorage(raw,edition,slot,onError=null){return prefixed(raw,slotPrefix(edition,slot),null,[],onError,true);}
 const validSlot=value=>Number.isInteger(value)&&value>=1&&value<=SLOT_COUNT;
 const emptyMeta=slot=>({slot,used:false});
 function cleanMeta(slot,value){

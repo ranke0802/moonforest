@@ -17,6 +17,7 @@ import {releaseRoute,releaseSelectionUrl,releaseSelectionValue,isMoonforestRelea
 import {releaseStorage} from './release-storage.js';
 import {editionStorage,createSaveSession} from './v03/save-slots.js';
 import {openChapterTrial} from './v03/chapter-trial.js';
+import {CHAPTER_KITS} from './v03/data/chapter-kits.js';
 import {loadAuthoredMap,preloadAuthoredMap} from './authored-map-loader.js';
 import {authoringCharacter,setupAuthoringNavigation} from './authoring-navigation.js';
 import {setupAuthoredInteractions} from './authored-interactions.js';
@@ -848,7 +849,7 @@ const actions = {
     updateButtons();
   },
   setShieldHeld(held,source='keyboard',pointerType){
-    if(world?.v03?.party?.casting&&!world.riding?.active){if(held)world.v03.party.heal();return held;}
+    if(world?.v03?.party?.casting&&!world.riding?.active){world.v03.party.skillHeld(held);return held;}
     if(!isV2()){if(held)actions.guard();return false;}
     if(held&&(!ready||!allowed('guard')||controller.dead||controller.captured||controller.groggy||boss?.playerHp<=0))return false;
     if(held&&world?.riding?.active){world.riding.dismount();return true;}
@@ -2863,7 +2864,7 @@ try {
       world.scene.onDisposeObservable.addOnce(()=>world.destruction.dispose());
       townServices=setupTownServices({world,root:$('#app'),getWarriorMeshes:()=>container?.meshes??[],wallet:goldLoot,player:()=>actor?.position,battle:()=>boss,controls:()=>controller,appearance:()=>equipment,
         usePotion:actions.potion,canOpenPotionPicker:()=>actions.potionSlotsEnabled()&&ready&&!input.suspended&&!document.hidden&&!document.querySelector('dialog[open]')&&allowed('potion')&&!controller.dead&&!controller.captured&&!controller.groggy,onPotionLayout:()=>hudLayout?.refresh(),
-        legacy:()=>v03Save.meta().used?{...equipmentChoices,armor:journeyStorage.getItem(V03_ARMOR_KEY)}:{},
+        legacy:()=>v03Save.meta().used&&journeyStorage.chapter===1?{...equipmentChoices,armor:journeyStorage.getItem(V03_ARMOR_KEY)}:{},
         canInteract:()=>!!world.v03?.playing&&!world.v03.blocksGame&&!world.v03.story?.sceneActive&&!world.v03.story?.dialogueOpen&&!loadingAsset&&!mapTransition?.busy&&boss.playerAlive&&!boss.combatCount&&!controller?.captured&&!controller?.groggy&&!document.querySelector('dialog[open]'),
         onPause:()=>reconcilePlayback(),notify:message=>toast(message),sound:(cue,options)=>options?.loop?audio.loop(cue,options):options?.stopLoop?audio.stopLoop(cue):audio.play(cue,options),onLevelUp:event=>world.v03?.celebrateLevel?.(event)===true});
       world.scene.onDisposeObservable.addOnce(()=>{townServices?.dispose();townServices=null;});
@@ -2950,7 +2951,7 @@ try {
     // getState() refills one object (boot.js reads each call at once; its frame state is its own copy).
     const v03State={ready:false,failed:false,character:'',mapId:null,pending:0};
     const v03HealPoint=new Vector3();
-    world.v03=setupV03({root:$('#app'),save:v03Save,world,input,actions,battle:boss,toast,thermalGuard,
+    world.v03=setupV03({root:$('#app'),save:v03Save,trialChapter:v03Trial?.chapter??null,world,input,actions,battle:boss,toast,thermalGuard,
       // How the warrior fights now: the longsword's guards, sword and shield, or plain swings (guards turned off).
       combatStyle:()=>world.v03?.party?.style??(townServices?.shieldSlotEmpty?(swordsmanshipMode()?'longsword':'plain'):'shield'),
       shieldWorn:()=>!world.v03?.party?.on&&!!townServices?.shieldWorn,
@@ -3039,6 +3040,8 @@ try {
       setMapMarkers:list=>minimap.setMarkers(list),
       playerLevel:()=>townServices?.economy.progression.level??1,
       ...(townServices?{settleQuest:(quest,step)=>townServices.settleQuest(quest,step),hasSettledQuest:id=>townServices.economy.hasSettledQuest(id)}:{}),
+      // The bag, gold, growth and horse the people of this chapter set out with, once (v03/data/chapter-kits.js).
+      beginChapter:id=>{const kit=CHAPTER_KITS[id];if(!kit)return;townServices?.begin(kit);if(kit.horse)world.riding?.grant?.();},
       creditQuestExperience:(ids,quiet,chapter)=>townServices?.creditQuestExperience(ids,quiet,chapter)??0,
       creditGold:(source,amount)=>goldLoot.creditCumulative(source,amount),
       addPotions:count=>{if(townServices)return townServices.addPotions(count);if(!boss)return 0;const before=boss.potions.remaining;boss.potions.remaining=Math.min(POTION.uses,before+count);updateButtons();return boss.potions.remaining-before;},

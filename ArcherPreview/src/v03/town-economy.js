@@ -1,7 +1,7 @@
 import {TOWN_ITEMS,STOCK,RECIPES,BOOSTS,FORGE_RULES,FORGE_MATERIALS,QUALITY_KEYS,qualityOf,betterQuality,gradeStrike,forgeGradeWear,forgeMax,forgeResult,forgeGain,forgeWear,legacyForgeBonus} from './town-items.js';
 import {ALCHEMY_RECIPE_BY_ID,countIngredients,normalizeDiscoveredAlchemy} from './alchemy-brew.js';
 import {validateItemDrop} from '../item-drop-data.js';
-import {MAX_TOTAL_XP,PASSIVE_LIMITS,SKILL_REFUND_GOLD,normalizeProgression,progressionStatus,questExperience,weaponWearInterval} from './character-progression.js';
+import {MAX_TOTAL_XP,PASSIVE_LIMITS,SKILL_REFUND_GOLD,levelExperience,normalizeProgression,progressionStatus,questExperience,weaponWearInterval} from './character-progression.js';
 export const MAX_GROUND_DROPS=128;
 export const POTION_SLOT_COUNT=4;
 const validPotionSlot=i=>Number.isInteger(i)&&i>=0&&i<POTION_SLOT_COUNT;
@@ -132,6 +132,12 @@ export function createTownEconomy(wallet,legacy={},{random=Math.random}={}){
   get defense(){let total=state.progression.skills.guardTraining,id=state.equipped.shield,w=state.condition[id];if(w?.hp)total+=withQuality(TOWN_ITEMS[id].defense+w.bonus,qualityOf(w.quality)?.defense);id=state.equipped.armor;w=state.condition[id];if(w?.hp)total+=withQuality(TOWN_ITEMS[id].defense+w.bonus,qualityOf(w.quality)?.defense);return total;},
   get regen(){return (state.boost>0?state.boostRate:1)*(1+.02*state.progression.skills.endurance);},gear,flush,
   get progression(){return progressionStatus(state.progression);},
+  // A chapter's people set out with their own things (data/chapter-kits.js). A ledger that is already theirs stays.
+  begin(kit){
+   if(!kit||wallet.town)return false;
+   const own=normalizeTown({stance:'longsword',bag:kit.bag,equipped:kit.equipped,quickSlots:[...kit.quickSlots??[]],progression:{curveVersion:2,totalXp:levelExperience(kit.level??1)}});
+   return transact(kit.gold??0,s=>{Object.assign(s,own);},kit.gold?{[kit.source]:kit.gold}:null);
+  },
   gainExperience(amount){
    if(!Number.isSafeInteger(amount)||amount<=0)return 0;
    const gain=Math.min(amount,MAX_TOTAL_XP-state.progression.totalXp);

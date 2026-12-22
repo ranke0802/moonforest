@@ -69,6 +69,7 @@ import * as chapter1 from './data/chapter1.js';
 import {recordedQuestIds} from './character-progression.js';
 import {LEGACY_TITLE_IDS} from './quest-migration.js';
 import {CHAPTERS,chapterProgress,questKey} from './chapter-progress.js';
+import {blankRecord,tellEarlierChapters} from './chapter-trial.js';
 import {createParty} from './party/party.js';
 import {createChapterStage} from './party/chapter-stage.js';
 import {chapterWords} from './chapter-select.js';
@@ -683,9 +684,19 @@ export function setupV03(api){
   if(words&&!chapter.available(words.next))rewards.unlock({...words,picture:PORTRAITS.saint});
  }
  const openEnd=()=>{endCard??=createChapterEnd({doc,host:()=>doc.getElementById('app')??doc.body,go:goToChapter,walk:id=>{if(id===2&&gameState().mapId!=='village')void Promise.resolve(api.travel?.('warrior-v3')).catch(error=>console.warn('[MoonForest 0.4] village after the chapter',error));},toTitle:()=>{save.touch(metaPatch());saveStore?.captureSlotBackup(save.slot);void runBeforePageReload().finally(()=>view.location.reload());}});endCard.open(over.id);};
- function chapterOver(id){
-  over.id=id;over.wait=CHAPTER_END_DELAY;over.told=id===null;
+ // The story's last word has been said (now), or a record is read whose chapter is told already.
+ // Chapter 1 closes on a painting: from there straight to the title with the chapters, the new one lit (user
+ // 2026-12-22: "편지쓰는 원화로 1장이 마무리 되면서 타이틀 -> 2장 챕터 선택 창으로 넘어가게"). The last chapter there
+ // is ends with a card. A told chapter that is walked in again only keeps the button in the quest panel.
+ function chapterOver(id,now=false){
+  over.id=id;over.wait=CHAPTER_END_DELAY;over.told=!now||id===null;
   if(id===null)story.setOnward(null);else story.setOnward(chapterEndWords(id).label,openEnd);
+  if(now&&chapterEndWords(id).next){over.told=true;void toChapters();}
+ }
+ async function toChapters(){
+  const slot=save.slot;save.touch(metaPatch());saveStore?.captureSlotBackup(slot);
+  if(!await returnToTitle()){openEnd();return;}
+  if(!state.disposed&&state.screen==='title')await handle('load',slot);
  }
  function chapterEndFrame(dt){
   if(over.told||over.id===null)return;
@@ -700,8 +711,10 @@ export function setupV03(api){
    catch(error){if(!state.disposed){screen('title');title.show();title.setEnabled('load',true);state.sceneShown=false;await opening.release();}throw error;}
   }
   setStoryChapter(chapter.id);
-  if(!chapter.replay)api.creditQuestExperience?.(recordedQuestIds(save.journey,questSets),true,source);
-  screen('play');input.setSuspended(false);api.wake?.();story.start({fresh:!resume,key:questKey(chapter.id,chapter.replay),replay:chapter.replay,onComplete:()=>{chapter.markComplete();chapterOver(chapter.id);}});
+  // Each chapter's people grow by their own story: only its quests count, on its own ledger (save-slots.js).
+  api.beginChapter?.(chapter.id);
+  if(!chapter.replay)api.creditQuestExperience?.(recordedQuestIds(save.journey,{[chapter.id]:questSets[chapter.id]}),true,chapter.id===1?source:chapterContent.get(chapter.id));
+  screen('play');input.setSuspended(false);api.wake?.();story.start({fresh:!resume,key:questKey(chapter.id,chapter.replay),replay:chapter.replay,onComplete:()=>{chapter.markComplete();chapterOver(chapter.id,true);}});
   // A record whose chapter is already told to its end: the way on is offered again.
   chapterOver(story.log.finished?chapter.id:null);
   maybeStartWorld();
@@ -858,7 +871,8 @@ export function setupV03(api){
    {const nextSlot=continueSlot();title.setContinue(nextSlot?save.index()[nextSlot-1]:null);}
   }
  }
- async function handle(action){
+ // given: 불러오기 of a slot already chosen (the title after a chapter's end).
+ async function handle(action,given=null){
   if(state.busy||state.screen!=='title'||!state.revealed)return;
   const ready=gameState().ready;
   // 2026-11-24 21:07 (user): 새로하기 → slot (overwrite confirmed) → chapter → a new game;
@@ -872,7 +886,8 @@ export function setupV03(api){
    }
    // A new record has cleared nothing: the chapters open as it plays. Nothing is
    // wiped until a chapter is chosen, so backing out keeps the old record.
-   const choice=await title.chooseChapter({progress:chaptersFor(FRESH_RECORD),used:false});
+   // In the space of ?chapter=2 (chapter-trial.js) the chapters before it count as told for a new game too.
+   const door=api.trialChapter??null,choice=await title.chooseChapter({progress:chaptersFor(door?blankRecord(door):FRESH_RECORD),used:false});
    if(!choice)return;
    if(!gameState().ready){api.toast?.(t('toast.preparing'));return;}
    // In place (2026-11-19, user): wipe and bind the slot on this page so the
@@ -883,13 +898,19 @@ export function setupV03(api){
     saveStore?.clearSlotBackup(slot);
     api.restartProgress();
    }
+   if(door&&choice.id===door){
+    const entry=CHAPTERS.find(row=>row.id===door);tellEarlierChapters(save.journey,door);api.reloadProgress?.();
+    state.playSeconds=0;state.sinceSave=0;state.returnPose=null;state.ambush=false;if(state.worldStarted){api.stopWorld?.();state.worldStarted=false;}
+    save.commit(metaPatch({chapter:door,title:chapterWords().chapters[door-1],titleKey:'',character:entry.entry,place:PLACE_NAMES[entry.entry],placeKey:entry.entry}));transfer?.saved();
+    await continueHere();return;
+   }
    await beginNewGame();
   }else if(action==='load'||action==='continue'){
    // 이어하기 = 불러오기 of that record with its current chapter, without the two pickers.
-   const slot=action==='continue'?continueSlot():await pickSlot('load');if(slot===null)return;
+   const slot=action==='continue'?continueSlot():given??await pickSlot('load');if(slot===null)return;
    const meta=save.index()[slot-1];if(!meta?.used)return;
    const preview=chaptersFor(save.inspectSlot?.(slot)??save.journey);
-   const choice=action==='continue'?{id:preview.id,replay:preview.replay}:await title.chooseChapter({progress:preview,used:true,reset:false});
+   const choice=action==='continue'?{id:preview.id,replay:preview.replay}:await title.chooseChapter({progress:preview,used:true,reset:false,picture:id=>id===2?PORTRAITS.saint:null});
    if(!choice)return;
    if(!ready){api.toast?.(t('toast.preparing'));return;}
    // The chapter the record is on (unless replay or exitReplay was requested) continues where it was.
@@ -914,6 +935,8 @@ export function setupV03(api){
     if(!destination){api.toast?.(t('toast.noStorage'));return;}
     state.returnPose=null;
     save.touch({chapter:choice.id,character:destination.character,place:destination.place??PLACE_NAMES[destination.character],placeKey:destination.character,titleKey:destination.titleKey??'',title:destination.title??chapterWords().chapters[choice.id-1]});
+    // Another chapter's people carry their own things: read the bag, gold and growth again.
+    if(choice.id!==preview.id)api.reloadProgress?.();
    }
    if(changed&&!api.reloadProgress){reloadInto(slot,'load',save.meta().character);return;}
    if(choice.replay&&choice.id===1){await beginNewGame({replay:true});return;}

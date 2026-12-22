@@ -9,7 +9,7 @@
 // into a slot that is empty at the moment of writing, all or nothing.
 import {t} from './i18n.js';
 import {validDestructionRecord} from './destruction-progress.js';
-import {SLOT_COUNT,readSlotIndex,slotPrefix,editionPrefix} from './save-slots.js';
+import {SLOT_COUNT,readSlotIndex,slotPrefix,editionPrefix,plainKey} from './save-slots.js';
 import {slotSummary} from './title-screen.js';
 
 export const SAVE_FORMAT='moonforest-save';
@@ -22,7 +22,8 @@ const MAX_DEPTH=6,MAX_KEYS=4096,MAX_KEY_LENGTH=256,MAX_META_KEYS=32,MAX_META_TEX
 const INDEX_KEY='slots:v1',MARKER_KEY='had-saves:v1',PERSIST_KEY='persist:v1';
 // Versioned records inside a slot whose loaders refuse an unknown version
 // (gold-loot.js: version!==1 is treated as damaged; map-resume.js likewise).
-const KNOWN_VERSIONS=Object.freeze({'moonforest-gold-ledger-v1':1,'moonforest-map-position-v1':1});
+// Each chapter past the first has its own (save-slots.js 'ch2:').
+const KNOWN_VERSIONS=Object.freeze({'moonforest-gold-ledger-v1':1,'moonforest-map-position-v1':1,'ch2:moonforest-gold-ledger-v1':1,'ch2:moonforest-map-position-v1':1});
 const TOP_KEYS=['format','formatVersion','game','createdAt','payload','integrity'];
 const FORBIDDEN=new Set(['__proto__','constructor','prototype']);
 export const TRANSFER_ERRORS=Object.freeze(['not-save','damaged','newer','older','other-edition','too-large','slot-filled','storage','no-storage','invalid-slot']);
@@ -69,7 +70,7 @@ export function readSlotPayload(raw,edition,slot){
  keys.sort();const data={};
  for(const key of keys){
   const name=key.slice(prefix.length),value=raw.getItem(key);
-  if(typeof value==='string'&&validDestructionRecord(name,value))data[name]=value;
+  if(typeof value==='string'&&validDestructionRecord(plainKey(name),value))data[name]=value;
  }
  return {meta,data};
 }
@@ -110,7 +111,7 @@ function cleanData(data){
  for(const key of keys){
   if(!key||key.length>MAX_KEY_LENGTH||FORBIDDEN.has(key)||typeof data[key]!=='string')return null;
   // Control characters never occur in the game's own key names.
-  if(/[\u0000-\u001f]/.test(key)||!validDestructionRecord(key,data[key]))return null;
+  if(/[\u0000-\u001f]/.test(key)||!validDestructionRecord(plainKey(key),data[key]))return null;
  }
  return data;
 }

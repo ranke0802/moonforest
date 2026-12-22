@@ -12,7 +12,6 @@ const LANG={ko:0,en:1,ja:2,zh:3,vi:4};
 const PAINTINGS=Object.freeze({
  'spring-wagon':new URL('../chapter2/spring-wagon.webp',import.meta.url).href,
  'treatment-night':new URL('../chapter2/treatment-night.webp',import.meta.url).href,
- 'moon-vow':new URL('../chapter2/moon-vow.webp',import.meta.url).href,
  dart:new URL('../chapter2/dart.webp',import.meta.url).href,
  farewell:new URL('../chapter2/farewell.webp',import.meta.url).href,
  'broken-emblem':new URL('../chapter2/broken-emblem.webp',import.meta.url).href,
@@ -65,7 +64,7 @@ export function elenaJournal(lang){
    talk('captain','chief','c2-captain'),
    scene('envy','village','c2-envy',{wait:.8}),
   ]),
-  quest('E24',60,[scene('moon','village','c2-moon',{at:{x:1.2,z:3.2,radius:3.2},wait:.4})]),
+  quest('E24',60,[scene('moon','village','c2-moon',{at:{x:2.6,z:52.4,radius:3},wait:.4})]),
   quest('E25',160,[
    step('forest',{type:'reach',map:'monster-forest'}),
    step('camp',{type:'defeat',map:'monster-forest',kind:'goblin',count:5,at:{x:0,z:1,radius:12}}),

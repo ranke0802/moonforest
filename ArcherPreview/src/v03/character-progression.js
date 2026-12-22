@@ -16,7 +16,7 @@ const QUEST_XP=Object.freeze({
   // 2026-12-04 (user): Lv2 at father talk (M10), Lv3 on chief's beast hunt (M03), Lv4 on bear defeat (M04/bear).
   M00:45,M01:35,M02:70,M03:105,M04:120,M05:180,M06:220,M07:240,M08:300,M09:180,
   // 2026-11-27 homecoming line: M02 and M05 left it (kept for saves that earned them); M06 is the driver's errand.
-  M10:45,M11:120,M12:60,
+  M10:45,M11:120,M12:60,M14:40,M13:60,
   S01:55,S02:50,S03:65,S04:50,S05:95,S06:100,S07:75,S08:90,E01:80,E02:180,
   // 0.4, chapter 2 (Elena's spring): its raids pay their foes on top.
   E21:90,E22:60,E23:160,E24:80,E25:160,E26:180,E27:60,E28:180,E29:60,E30:120,
@@ -37,6 +37,8 @@ export const questExperience=id=>Object.hasOwn(QUEST_XP,id)?QUEST_XP[id]:0;
 const threshold=level=>(level-1)*(120+15*(level-2));
 export const MAX_TOTAL_XP=threshold(CHAPTER_LEVEL_CAP);
 const integer=(n,max)=>Number.isSafeInteger(n)?Math.max(0,Math.min(n,max)):0;
+// The experience a level begins at: a chapter whose people are trained already starts there (data/chapter-kits.js).
+export const levelExperience=level=>threshold(Math.max(1,Math.min(CHAPTER_LEVEL_CAP,level|0)));
 function levelAt(xp){
   let level=1;
   while(level<CHAPTER_LEVEL_CAP&&xp>=threshold(level+1))level++;
@@ -76,7 +78,8 @@ export function recordedQuestIds(storage,questSets){
     const errands=read(key+':errands');
     if(Array.isArray(errands?.finished))ids.push(...errands.finished.filter(id=>questExperience(id)));
   }
-  const legacy=read('v03-errands-v1');
+  // Only chapter 1 has them.
+  const legacy=questSets[1]?read('v03-errands-v1'):null;
   if(Array.isArray(legacy?.finished))ids.push(...legacy.finished.filter(id=>questExperience(id)));
   return [...new Set(ids)];
 }

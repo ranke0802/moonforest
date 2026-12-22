@@ -21,7 +21,10 @@ html[data-v03-talk] .v03-party,html[data-v03-talk] .v03-party-heal,html[data-loa
 .v03-party .life i.is-low{background:#e2673f}
 .v03-party kbd{position:absolute;right:calc(100% + 6px);top:50%;transform:translateY(-50%);min-width:20px;height:20px;padding:0 5px;display:grid;place-items:center;font:11px/1 var(--v03-font,inherit);color:var(--mf-disc-ink,#ebd1aa);background:#241e14cc;border:1px solid #dfb48166;border-radius:4px}
 .v03-party button.is-active kbd{display:none}
-#app[data-hud-input=touch] .v03-party kbd,#app[data-hud-input=touch] .v03-party-heal kbd{display:none}
+#app[data-hud-input=touch] .v03-party kbd,#app[data-hud-input=touch] .v03-party-heal .bless{position:absolute;inset:-5px;border-radius:50%;background:conic-gradient(#ffe28a calc(var(--bless,0)*1turn),#0000 0);-webkit-mask:radial-gradient(closest-side,#0000 calc(100% - 4px),#000 calc(100% - 3px));mask:radial-gradient(closest-side,#0000 calc(100% - 4px),#000 calc(100% - 3px));pointer-events:none}
+.v03-party-heal.is-blessed{box-shadow:0 0 14px #ffd77acc}
+.v03-party-heal.is-held{transform:scale(.92)}
+.v03-party-heal kbd{display:none}
 .v03-party button.is-new{animation:v03-party-new .9s ease-out 2}
 @keyframes v03-party-new{50%{box-shadow:0 0 0 7px #ffe7a655}}
 .v03-party-heal{all:unset;box-sizing:border-box;position:fixed;right:144px;bottom:calc(env(safe-area-inset-bottom) + 18px);width:44px;height:44px;border-radius:50%;z-index:27;display:grid;place-items:center;cursor:pointer;color:var(--mf-disc-ink,#ebd1aa);background:var(--mf-disc-face,#524937);border:2px solid var(--mf-disc-rim,#dfb481);touch-action:manipulation;-webkit-tap-highlight-color:transparent}
@@ -37,15 +40,19 @@ html:has(.v03-party:not([hidden])) .v03-tip{right:max(118px,env(safe-area-inset-
 `;
 const LEAF='M12 2c2.6 2.7 2.6 5.5 0 8.2C9.4 7.500 9.400 4.700 12 2Zm0 20c-2.600-2.700-2.600-5.500 0-8.200 2.600 2.700 2.600 5.500 0 8.200ZM2 12c2.700-2.600 5.500-2.600 8.200 0C7.500 14.600 4.700 14.600 2 12Zm20 0c-2.700 2.600-5.500 2.600-8.200 0 2.700-2.600 5.500-2.600 8.200 0Z';
 
-export function createPartyHud({doc,host,onPick=()=>{},onHeal=()=>{}}){
+// onSkill(held): the light's button goes down and up (a tap heals, a hold blesses).
+export function createPartyHud({doc,host,onPick=()=>{},onSkill=()=>{}}){
  if(!doc.getElementById(STYLE_ID)){const style=doc.createElement('style');style.id=STYLE_ID;style.textContent=CSS;doc.head.append(style);}
  const root=doc.createElement('div');root.className='v03-party';root.hidden=true;
  const heal=doc.createElement('button');heal.type='button';heal.className='v03-party-heal';heal.hidden=true;
- heal.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${LEAF}"/></svg><span class="cool"></span><kbd>F</kbd>`;
- const press=event=>{event.preventDefault();event.stopPropagation();onHeal();};heal.addEventListener('pointerdown',press);
- heal.addEventListener('click',event=>{event.stopPropagation();if(event.detail===0)onHeal();});
+ heal.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${LEAF}"/></svg><span class="cool"></span><span class="bless"></span><kbd>F</kbd>`;
+ const press=event=>{event.preventDefault();event.stopPropagation();try{heal.setPointerCapture?.(event.pointerId);}catch{/* a finger already gone */}heal.classList.add('is-held');onSkill(true);};heal.addEventListener('pointerdown',press);
+ const let_go=event=>{if(!heal.classList.contains('is-held'))return;event.preventDefault();event.stopPropagation();heal.classList.remove('is-held');onSkill(false);};
+ for(const kind of ['pointerup','pointercancel','lostpointercapture'])heal.addEventListener(kind,let_go);
+ heal.addEventListener('contextmenu',event=>event.preventDefault());
+ heal.addEventListener('click',event=>{event.stopPropagation();if(event.detail===0){onSkill(true);onSkill(false);}});
  host.append(root,heal);
- const rows=new Map();let active=null,left=-1,names='';
+ const rows=new Map();let active=null,left=-1,names='',blessed=0;
  function row(id){
   const button=doc.createElement('button');button.type='button';button.dataset.member=id;
   const face=doc.createElement('span'),img=doc.createElement('img'),life=doc.createElement('span'),fill=doc.createElement('i'),key=doc.createElement('kbd');
@@ -68,6 +75,8 @@ export function createPartyHud({doc,host,onPick=()=>{},onHeal=()=>{}}){
   },
   life(id,ratio){const item=rows.get(id);if(!item)return;const v=Math.round(Math.max(0,Math.min(1,ratio))*200)/200;if(v===item.hp)return;item.hp=v;item.fill.style.transform=`scaleX(${v})`;item.fill.classList.toggle('is-low',v<.35);item.button.classList.toggle('is-down',v<=0);},
   cooldown(ratio){const v=Math.round(ratio*50)/50;if(v===left)return;left=v;heal.style.setProperty('--left',String(v));},
+  // The blessing's time left, 0..1: a gold ring round the button.
+  blessing(ratio){const v=Math.round(ratio*60)/60;if(v===blessed)return;blessed=v;heal.style.setProperty('--bless',String(v));heal.classList.toggle('is-blessed',v>0);},
   dispose(){root.remove();heal.remove();rows.clear();},
  };
 }

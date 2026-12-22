@@ -39,9 +39,10 @@ const POSITION={version:1,maps:{'witch-cave':{x:3.5,y:0.25,z:-12.25,yaw:1.2,came
 function rich(local,slot){
  writeSlotMeta(local,edition,slot,{chapter:2,title:'잠들지 않는 밤',titleKey:'E28',place:'마녀의 동굴',placeKey:'warrior-v5',character:'warrior-v5',level:7,playSeconds:5432,savedAt:1764000000000,createdAt:1763000000000});
  const s=slotStorage(local,edition,slot);
- s.setItem(GOLD_LEDGER_KEY,JSON.stringify(LEDGER));s.setItem(GOLD_STORAGE_KEY,'1234');
- s.setItem(questKey(1),JSON.stringify({quest:QUESTS.length,step:0,count:0,done:['M00','M01','M02']}));
+ // The chapter first: the bag, gold and place below are that chapter's own (save-slots.js 'ch2:').
  s.setItem('v03-chapters-v1',JSON.stringify({id:2,done:[1]}));
+ s.setItem(GOLD_LEDGER_KEY,JSON.stringify(LEDGER));s.setItem(GOLD_STORAGE_KEY,'1234');
+ s.setItem(questKey(1),JSON.stringify({v:2,id:'#end',quest:QUESTS.length,step:0,count:0,done:['M00','M01','M02']}));
  s.setItem(questKey(2),JSON.stringify({v:2,id:'E28',quest:7,step:1,count:1,done:['zombie']}));
  s.setItem(MAP_RESUME_KEY,JSON.stringify(POSITION));
  s.setItem('v03:stable:coat','dapple');s.setItem('v03-riding-v1',JSON.stringify({owned:true,saddle:'leather'}));
@@ -291,7 +292,7 @@ test('restore from a picked file: errors stay on the file step, the summary is t
  h.click('.is-confirm .v03-panel-accept');
  assert.deepEqual(await run,{restored:3});
  assert.deepEqual(h.transfer.notice(),{tone:'info',text:t('transfer.restored',{slot:3})});
- assert.equal(readSlotIndex(local,edition)[2].used,true);assert.equal(readSlotPayload(local,edition,3).data[GOLD_LEDGER_KEY],JSON.stringify(LEDGER));
+ assert.equal(readSlotIndex(local,edition)[2].used,true);assert.equal(readSlotPayload(local,edition,3).data['ch2:'+GOLD_LEDGER_KEY],JSON.stringify(LEDGER));
  for(let i=0;i<5;i++)await turn();
  assert.equal(asked,1);assert.equal(persistenceRecord(local,edition).result,'denied');
  // The slot is filled now: restore is refused without opening anything.

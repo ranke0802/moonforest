@@ -25,6 +25,8 @@ const JSON_AUDIT_KEYS=Object.freeze([
  'v03-greeted-v1',
  'v03-riding-v1',
  'moonforest-map-position-v1',
+ 'ch2:moonforest-gold-ledger-v1',
+ 'ch2:moonforest-map-position-v1',
 ]);
 
 const usable=raw=>!!raw&&typeof raw.getItem==='function'&&typeof raw.setItem==='function'&&typeof raw.removeItem==='function';

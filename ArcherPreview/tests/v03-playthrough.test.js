@@ -389,7 +389,7 @@ async function playChapterOne(h,p,{errands=true,start='new',chapter=1}={}){
   if(h.shell.story.sceneActive)p.note('막힘','오프닝 장면이 끝나지 않음');
  }else{
   // 불러오기 → the slot → a chapter (a record seeded by the caller, or the one just played).
-  if(start==='title'){if(!await h.shell.returnToTitle())p.note('막힘','타이틀로 돌아가기 실패');await settle();}else{h.finishSplash();await h.reveal();}
+  if(start==='title'){await settle(60);if(h.shell.screen!=='title'&&!await h.shell.returnToTitle())p.note('막힘','타이틀로 돌아가기 실패');await settle();h.document.querySelector('.v03-panel:not([hidden]) .v03-panel-back:last-child')?.dispatchEvent(new h.window.Event('click',{bubbles:true}));await settle();}else{h.finishSplash();await h.reveal();}
   p.chapter=chapter;
   h.click('[data-action="load"]');await settle();h.click(`.v03-slot[data-slot="${start==='load'?1:h.save.slot}"]`);await settle();
   if(h.document.querySelector(`[data-chapter="${chapter}"]`)?.disabled)p.note('막힘',`${chapter}장 버튼이 잠겨 있음`);

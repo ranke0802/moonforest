@@ -20,7 +20,7 @@ for(const id of others)test(`locale ${id} is complete`,async()=>{
  for(const errand of chapter1.ERRANDS){const out=pack.story.errands?.[errand.id];if(!out?.title)missing.push('errand:'+errand.id);for(const step of errand.steps)if(!out?.steps?.[step.id])missing.push(`errand step:${errand.id}/${step.id}`);}
  for(const hint of chapter1.COMBAT_HINTS)for(const key of ['text','keys','touch'])if(!pack.story.hints[hint.id]?.[key])missing.push(`hint:${hint.id}.${key}`);
  for(const tip of chapter1.TIPS)for(const key of ['title','keys','touch','text'])if(!pack.story.tips[tip.id]?.[key])missing.push(`tip:${tip.id}.${key}`);
- const speakers=new Set(Object.values(chapter1.DIALOGUES).flat().map(line=>line.who));
+ const speakers=new Set(Object.values(chapter1.DIALOGUES).flat().map(line=>line.who).filter(Boolean));
  for(const name of speakers)if(!pack.story.speakers[name])missing.push('speaker:'+name);
  if(!pack.story.endNote)missing.push('endNote');
  assert.deepEqual(missing,[]);

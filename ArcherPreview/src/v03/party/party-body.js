@@ -10,13 +10,16 @@ const FADE=.16,wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 
 export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld}){
  const spec=DIRECT_CAST[id];if(!spec)throw new Error('party body: '+id);
- const direct=makeWorld(world,spec),rootQ=new Quaternion(),scaling=new Vector3(),position=new Vector3(),turned=new Quaternion();
- let record=null,rig=null,memory=null,retarget=null,heroRig=null,disposed=false,shown=false,job=null;
+ const direct=makeWorld(world,spec),rootQ=new Quaternion(),scaling=new Vector3(),position=new Vector3(),turned=new Quaternion(),back=new Vector3();
+ let record=null,rig=null,memory=null,followed=null,disposed=false,shown=false,job=null;const binds=new WeakMap();
  let clip=null,clipTime=0,clipRate=1,clipLoop=true,mode=null,fade=0,yaw=0,scale=1;
+ // A joint in the world right now: its parents first, this frame's pose is not drawn yet.
+ const jointAt=joint=>{const up=n=>{if(n.parent)up(n.parent);n.computeWorldMatrix(true);};up(joint);return joint.absolutePosition;};
  const place={x:0,y:0,z:0},one=[{clipId:'',time:0,weight:1}];
  const root=()=>record?.encounter.actor??null;
  const length=name=>record?.entry.geometry.clipDurations[name]??0;
- function bind(heroAsset){if(!retarget||heroRig?.skeleton!==heroAsset.skeletons?.[0]){heroRig=readRig(heroAsset);retarget=createRetarget(heroRig,rig,{fit:1});}}
+ // Whose pose this body can take: the warrior's own, and the fencer's (party-fencer.js), each read once.
+ function bind(asset){const key=asset.skeletons?.[0];let row=binds.get(key);if(!row){const from=readRig(asset);row={from,retarget:createRetarget(from,rig,{fit:1})};binds.set(key,row);}return row;}
  function fadeFrom(){if(memory&&shown){memory.store();fade=FADE;}}
  return {
   id,spec,get ready(){return !!record&&!disposed;},get record(){return record;},get root(){return root();},get rig(){return rig;},
@@ -41,15 +44,17 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
   },
   get done(){return mode==='clip'&&!clipLoop&&clipTime>=length(clip)-1e-3;},
   // The warrior's pose from now on. heroAsset: {skeletons} of the player's model.
-  follow(heroAsset){if(mode==='hero')return;bind(heroAsset);fadeFrom();mode='hero';},
+  follow(asset){const row=bind(asset);if(mode==='hero'&&followed===row)return;fadeFrom();followed=row;mode='hero';},
   // Where a joint of hers sits on this body: turn and size of a holder for things made for her joint (a blade, a scabbard).
-  seat(name,heroAsset,heroScale=1){bind(heroAsset);const own=rig.joint(name),hers=heroRig.joint(name);return {node:own.node,turn:own.carry.clone().conjugateInPlace(),size:hers.scale*heroScale/(own.scale*scale)};},
+  seat(name,heroAsset,heroScale=1){const own=rig.joint(name),hers=bind(heroAsset).from.joint(name);return {node:own.node,turn:own.carry.clone().conjugateInPlace(),size:hers.scale*heroScale/(own.scale*scale)};},
   // A baked stroke (party-strokes.js): write(rig,time) sets the joints.
   stroke(write,{restart=false}={}){if(mode==='stroke'&&clip===write&&!restart)return;fadeFrom();mode='stroke';clip=write;clipTime=0;},
   get strokeTime(){return mode==='stroke'?clipTime:0;},
   // Once per rendered frame, after the warrior's own pose is complete.
   // carrier: the node the warrior's model hangs from (jump height, saddle), read when the body follows her.
-  pose(dt,{carrier=null,forwardYaw=0,hands=true}={}){
+  // saddle: {behind, raise} sits this body where her own hips are in the saddle (metres back and up from there for a
+  // second rider), whatever its proportions; lean: the upper body bent forward by this angle; hold: where both hands go instead (party-rig.js apply).
+  pose(dt,{carrier=null,forwardYaw=0,hands=true,saddle=null,hold=null,lean=0}={}){
    if(!record||!shown)return;
    const node=root();
    if(mode==='hero'&&carrier){
@@ -58,7 +63,11 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
     // Her model stands `scaling` high per unit; this one is sized so that both have the height asked for.
     const own=scale;retargetFit(own/scaling.x);
     node.position.copyFrom(position);node.scaling.setAll(own);
-    readPose(heroRig);retarget.apply(1,{hands});
+    readPose(followed.from);followed.retarget.apply(1,{hands,hold,lean});
+    if(saddle){
+     back.copyFromFloats(0,saddle.raise??0,-(saddle.behind??0)).rotateByQuaternionToRef(node.rotationQuaternion,back);
+     back.addInPlace(jointAt(followed.from.joint('Hips').node)).subtractInPlace(jointAt(rig.joint('Hips').node));node.position.addInPlace(back);position.addInPlace(back);
+    }
     place.x=position.x;place.y=position.y;place.z=position.z;
    }else{
     node.position.copyFromFloats(place.x,place.y,place.z);Quaternion.RotationAxisToRef(Vector3.UpReadOnly,yaw,node.rotationQuaternion);node.scaling.setAll(scale);
@@ -72,7 +81,7 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
    node.computeWorldMatrix(true);
   },
   turnToward(target,rate,dt){const step=wrap(target-yaw);yaw+=Math.max(-rate*dt,Math.min(rate*dt,step));return Math.abs(step);},
-  dispose(){if(disposed)return;disposed=true;record=null;rig=memory=retarget=heroRig=null;direct.remove();},
+  dispose(){if(disposed)return;disposed=true;record=null;rig=memory=followed=null;direct.remove();},
  };
- function retargetFit(value){if(Math.abs(retarget.fit-value)>1e-4)retarget.fit=value;}
+ function retargetFit(value){const r=followed.retarget;if(Math.abs(r.fit-value)>1e-4)r.fit=value;}
 }

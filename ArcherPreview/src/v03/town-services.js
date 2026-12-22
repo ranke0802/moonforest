@@ -225,6 +225,8 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
    if(disposed||generation!==token||!world.v03?.playing||world.mapId!=='village')return;
    shop??=createTownShop({root,economy,onPause,onChange:apply,sound,stage:forgeStage});return shop.show(id,view);
   },
+  // The chapter's own start (data/chapter-kits.js); true when it was given now.
+  begin(kit){if(!economy.begin(kit))return false;lastGear=null;apply();const b=battle();if(b?.combat)b.combat.hp=b.combat.maxHp;potionHud?.refresh?.();return true;},
   creditQuestExperience(ids,quiet=false,chapter=null){
    const previous=economy.progression.level,gain=economy.creditQuests(ids,quiet,chapter);
    if(gain){if(quiet)apply();else announceLevel(previous);}

@@ -207,7 +207,7 @@ test('chapters: a returning warrior finishes the original slot, is shown the way
  const {questKey,chapterProgress}=await import('../src/v03/chapter-progress.js');
  const {elenaJournal}=await import('../src/v03/data/chapter2.js');
  seed.commit({chapter:1,character:'warrior-v3',title:'남겨진 방',playSeconds:37});
- seed.journey.setItem(questKey(1),JSON.stringify({quest:QUESTS.length-1,step:0,count:0,done:[]}));
+ seed.journey.setItem(questKey(1),JSON.stringify({v:2,id:'M09',quest:QUESTS.findIndex(q=>q.id==='M09'),step:1,count:0,done:[]}));
  // A returning warrior who has met everyone (the reunions were heard on the way, 2026-11-27).
  seed.journey.setItem(questKey(1)+':greeted',JSON.stringify(NPCS.map(npc=>npc.id)));
  const h=harness({local,session,stopWorld:true,reloadProgress:true,travel:async(character,state)=>{
@@ -231,16 +231,22 @@ test('chapters: a returning warrior finishes the original slot, is shown the way
  try{
   h.finishSplash();await h.reveal();await panel();assert.equal(h.document.querySelector('[data-chapter="2"]').disabled,true);
   h.click('[data-chapter="1"]');await settle(40);tick();assert.equal(h.shell.story.log.quest().id,'M09');
-  await talk('innkeeper');await finishDialogue();assert.equal(h.shell.story.log.finished,true);
+  await talk('innkeeper');await finishDialogue();assert.equal(h.shell.story.log.quest().id,'M13');
   assert.equal(h.log.filter(e=>e.startsWith('gold:v03-quest-M09')).length,1);
-  // 0.4: the end of the chapter says so and offers the next one, and the quest panel keeps the way on.
-  assert.match(h.document.querySelector('.v03-quest-onward').textContent,/2장/);
-  for(let i=0;i<260&&!h.document.querySelector('.v03-chapter-end');i++)tick();
-  assert.match(h.document.querySelector('.v03-chapter-end-title').textContent,/엘레나의 봄/);
-  assert.equal(h.document.querySelectorAll('.v03-chapter-end-actions button').length,2);
+  // 0.4 (user 2026-12-22): chapter 1 closes on the letter she writes that night, then the title stands with its chapters,
+  // the new one lit; chapter 1 can be walked into again.
+  for(let i=0;i<400&&!h.shell.story.dialogueOpen;i++)tick();
+  assert.match(h.document.querySelector('.v03-dialogue-portrait').getAttribute('src'),/chapter1\/letter\.webp/);await finishDialogue();await settle(60);
+  assert.equal(h.shell.screen,'title');assert.match(h.document.querySelector('.v03-chapter-news').textContent,/2장 엘레나 해금/);
+  assert.ok(h.document.querySelector('[data-chapter="2"]').classList.contains('is-new'));assert.match(h.document.querySelector('.v03-slot-face img').getAttribute('src'),/elena-saint/);
+  assert.equal(h.document.querySelector('[data-chapter="1"]').disabled,false);assert.ok(h.document.querySelector('[data-replay="1"]'));
+  // Back into chapter 1: nothing pops up, the quest panel keeps the way on, and the news still waits at the title.
+  h.click('[data-chapter="1"]');await settle(40);for(let i=0;i<260;i++)tick();
+  assert.equal(h.shell.screen,'play');assert.equal(h.document.querySelector('.v03-chapter-end'),null);assert.match(h.document.querySelector('.v03-quest-onward').textContent,/2장/);
+  h.click('.v03-quest-onward');assert.match(h.document.querySelector('.v03-chapter-end-title').textContent,/엘레나의 봄/);
   h.document.querySelectorAll('.v03-chapter-end-actions button')[1].dispatchEvent(new h.document.defaultView.Event('click',{bubbles:true}));
   assert.equal(h.document.querySelector('.v03-chapter-end'),null);assert.equal(h.document.querySelector('.v03-quest-onward').hidden,false);
-  await back();await panel();
+  await back();await panel();assert.ok(h.document.querySelector('.v03-chapter-news'));
   assert.equal(h.document.querySelector('[data-chapter="2"]').disabled,false);
   assert.equal(h.document.querySelector('[data-chapter="3"]'),null,'chapters that cannot be played are not listed');
   h.click('[data-chapter="2"]');await settle(40);tick();assert.equal(h.save.meta().chapter,2);
@@ -324,7 +330,7 @@ test('chapters: all five localized journals have matching objectives, controls a
  assert.equal(langNames.size,5);
  storage.setItem(questKey(1),JSON.stringify({quest:10,step:1,done:[]}));
  assert.equal(chapterProgress(storage,sets).available(2),false);
- storage.setItem(questKey(1),JSON.stringify({quest:QUESTS.length,step:0,done:[],count:0}));
+ storage.setItem(questKey(1),JSON.stringify({v:2,id:'#end',quest:QUESTS.length,step:0,done:[],count:0}));
  const progress=chapterProgress(storage,sets);assert.equal(progress.available(2),true);assert.equal(progress.select(3),null);
 });
 test('iPhone starts the dream without priming the roaming population or decoding extra scores',async()=>{
@@ -676,8 +682,11 @@ test('quest log: defeat counts, multi-target talks in any order, reach, persiste
  assert.equal(log.notify({type:'talk',npc:'clue-cave'}).stepDone,false);assert.equal(log.notify({type:'talk',npc:'clue-armor'}).stepDone,true);assert.equal(log.notify({type:'talk',npc:'youth'}).questDone,'M07');
  assert.equal(log.quest().title,'마녀의 동굴로');assert.equal(log.notify({type:'reach',map:'witch-cave'}).questDone,'M12');
  assert.equal(log.notify({type:'defeat',kind:'elena',map:'witch-cave'}).questDone,'M08');
+ // 0.4: the village meets her at the gate, then her father in his chair.
+ assert.equal(log.quest().id,'M14');assert.equal(log.notify({type:'talk',npc:'chief'}).changed,false);assert.equal(log.notify({type:'scene',id:'home'}).stepDone,true);assert.equal(log.notify({type:'talk',npc:'foster-father'}).questDone,'M14');
  // 2026-11-30: the chief hears about Halian before the innkeeper closes the chapter.
- assert.equal(log.step().id,'chief');assert.equal(log.notify({type:'talk',npc:'innkeeper'}).stepDone??false,false,'the inn waits for the chief');assert.equal(log.notify({type:'talk',npc:'chief'}).stepDone,true);assert.equal(log.notify({type:'talk',npc:'innkeeper'}).questDone,'M09');assert.equal(log.finished,true);assert.equal(log.objective(),'');
+ assert.equal(log.step().id,'chief');assert.equal(log.notify({type:'talk',npc:'innkeeper'}).stepDone??false,false,'the inn waits for the chief');assert.equal(log.notify({type:'talk',npc:'chief'}).stepDone,true);assert.equal(log.notify({type:'talk',npc:'innkeeper'}).questDone,'M09');
+ assert.equal(log.finished,false,'the letter closes the chapter');assert.equal(log.notify({type:'scene',id:'letter'}).questDone,'M13');assert.equal(log.finished,true);assert.equal(log.objective(),'');
  // Data integrity: every referenced dialogue and NPC exists.
  const ids=new Set(NPCS.map(n=>n.id));
  for(const quest of QUESTS)for(const step of quest.steps)if(step.type==='talk')for(const target of step.targets){
@@ -1021,7 +1030,7 @@ test('title: 새로하기 → slot (overwrite confirmed) → chapter wipes only 
  const {questKey}=await import('../src/v03/chapter-progress.js'),{QUESTS}=await import('../src/v03/data/chapter1.js');
  const local=memory(),session=memory(),seed=createSaveSession({local,session,edition:E,now:()=>10});
  seed.commit({title:'남겨진 방',chapter:1,character:'warrior-v3',place:'몬트하임 마을',playSeconds:90});seed.journey.setItem('moonforest-gold-v1','77');
- seed.journey.setItem(questKey(1),JSON.stringify({quest:QUESTS.length,step:0,count:0,done:[]}));// chapter one cleared: chapter two is open
+ seed.journey.setItem(questKey(1),JSON.stringify({v:2,id:'#end',quest:QUESTS.length,step:0,count:0,done:[]}));// chapter one cleared: chapter two is open
  const h=harness({local,session,inPlace:true,reloadProgress:true,stopWorld:true});
  const q=selector=>h.document.querySelector(selector),all=selector=>[...h.document.querySelectorAll(selector)];
  const press=button=>button.dispatchEvent(new h.window.Event('click',{bubbles:true})),back=()=>press(all('.v03-panel-back').at(-1));

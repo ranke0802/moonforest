@@ -27,7 +27,7 @@ const EXPECT={
 };
 // A quota hunt (1127-chapter) is fed its parts' first kinds.
 const eventsFor=step=>step.type==='defeat'&&step.quota?step.quota.flatMap(part=>Array.from({length:part.count},()=>({type:'defeat',kind:part.kinds[0],map:step.map}))):step.type==='defeat'?Array.from({length:step.count},()=>({type:'defeat',kind:step.kind??'boar',map:step.map})):
- step.type==='talk'?step.targets.map(npc=>({type:'talk',npc})):[{type:'reach',map:step.map}];
+ step.type==='talk'?step.targets.map(npc=>({type:'talk',npc})):step.type==='scene'?[{type:'scene',id:step.id}]:[{type:'reach',map:step.map}];
 
 test('every old checkpoint lands on the nearest step of the new line',()=>{
  for(const [id,steps] of Object.entries(OLD_STEPS))for(let step=0;step<steps;step++){

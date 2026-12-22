@@ -1598,6 +1598,26 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
       return spawnSeal({ x: at.x, y: at.y, z: at.z, radius, dur, kind: 0, sides: isWitch ? 4 : 3, rotSpeed: spin, deep: th.deep, mid: th.mid, core: th.core, accent: acc });
     },
 
+    // The same circle before the fall (0.4 chapter 2, user 2026-12-22: "비탄의 마녀 엘레나에서 가져와서 마법진 적용해주고"): gold and
+    // dawn instead of violet. kind 'heal': it opens, light climbs a turning column out of it and goes; 'bless': a wide slow
+    // one that stays under her. Returns the circles, so the caller can keep them at her feet (blessingAt).
+    blessing(at, { kind = 'heal', dur = 1.5 } = {}) {
+      const deep = [0.52, 0.26, 0.06], mid = [1.0, 0.76, 0.32], core = [1.0, 0.98, 0.88], accent = kind === 'bless' ? [0.78, 0.70, 1.0] : [1.0, 0.90, 0.62];
+      const made = [], own = slot => { if (slot) made.push(slot); return slot; }, fy = floorAt(at.x, at.z, at.y ?? 0);
+      if (kind === 'heal') {
+        own(spawnSeal({ x: at.x, y: fy, z: at.z, radius: 1.75, dur, kind: 0, sides: 6, rotSpeed: 0.9, deep, mid, core, accent }));
+        own(spawnColumn({ x: at.x, y: fy, z: at.z, radius: 0.92, height: 2.5, dur: dur * 0.82, kind: 0, rotSpeed: 1.1, additive: true, deep, mid, core, accent }));
+        for (let i = 0; i < 16; i++) {
+          const a = (i / 16) * TAU, r = 0.5 + (i % 4) * 0.28;
+          spawnParticle({ x: at.x + Math.cos(a) * r, y: fy + 0.1, z: at.z + Math.sin(a) * r, vx: 0, vy: 1.1 + (i % 5) * 0.22, vz: 0, mode: 0, grav: -0.25, swirl: 1.6, cx: at.x, cz: at.z, size: 0.10, dur: 1.15, color: i % 3 === 0 ? core : mid, floorY: fy });
+        }
+      } else {
+        own(spawnSeal({ x: at.x, y: fy, z: at.z, radius: 2.1, dur, kind: 0, sides: 4, rotSpeed: 0.55, deep, mid, core, accent }));
+        own(spawnSeal({ x: at.x, y: fy + 0.02, z: at.z, radius: 1.12, dur, kind: 0, sides: 3, rotSpeed: -0.85, deep, mid: accent, core, accent: mid }));
+      }
+      return made;
+    },
+
     // A pillar of blood-red light: a hot spear up through the circle, a wall of runes turning around it, the floor split.
     ritePillar(at, radius, height, isWitch = false) {
       const th = isWitch ? BOSS_SKILL_THEMES.elenaWitch : RITE_BLOOD, fy = floorAt(at.x, at.z, at.y);

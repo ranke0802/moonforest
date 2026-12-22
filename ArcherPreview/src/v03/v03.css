@@ -1192,3 +1192,16 @@ body:has(.v03-preview-bar) .v03-dungeon-hud{top:max(48px,calc(env(safe-area-inse
 /* ----- One blink (story.js, the omen on the first road) ----- */
 .v03-blink{position:fixed;inset:0;z-index:20004;pointer-events:none;background:#040306;animation:v03-blink .3s linear both}
 @keyframes v03-blink{0%{opacity:0}34%,58%{opacity:1}100%{opacity:0}}
+
+/* A chapter that has just opened (0.4, chapter-select.js): moonlight on its row, a face in it, the news above the list. */
+.v03-chapter-news{margin:0 0 10px;padding:9px 14px;text-align:center;font-size:20px;font-weight:700;letter-spacing:.02em;color:#f4f7ff;background:linear-gradient(90deg,transparent,#33428f99 22%,#4458b8b3 50%,#33428f99 78%,transparent);
+ border-block:1px solid #b9c8ff66;text-shadow:0 0 14px #9fb8ff,0 1px 3px #000a;animation:v03-news-in .9s ease-out both}
+@keyframes v03-news-in{0%{opacity:0;transform:translateY(-8px)}100%{opacity:1;transform:none}}
+.v03-slot.is-new{position:relative;overflow:hidden;min-height:92px;padding-right:112px!important;border-color:#b9c8ff!important;background:linear-gradient(100deg,#1a2350cc,#3a4aa066 60%,#8fa6ff40)!important;box-shadow:0 0 20px #8fa8ff66,inset 0 0 0 1px #dfe7ff33}
+.v03-slot.is-new .v03-slot-title{font-size:19px;color:#fff}
+.v03-slot.is-new .v03-slot-detail{opacity:1;color:#dbe4ff;white-space:normal}
+.v03-slot.is-new .v03-slot-number{border-color:#cfdcff;color:#eef2ff;background:#26337a}
+.v03-slot-face{position:absolute;right:10px;top:0;bottom:0;width:96px;pointer-events:none}
+.v03-slot-face img{position:absolute;left:50%;top:5px;width:150px;max-width:none;transform:translateX(-49%)}
+@media (max-height:500px){.v03-chapter-news{font-size:17px;padding:6px 10px;margin-bottom:6px}.v03-slot.is-new{min-height:74px}.v03-slot-face img{width:128px}}
+html[data-mf-motion="reduce"] .v03-chapter-news{animation:none}

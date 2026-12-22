@@ -1,28 +1,35 @@
 // The companion who is not being played (0.4, chapter 2): keeps near the one who is, and fights beside them.
 // Pure decisions over an injected navigation: no scene, no DOM. The party moves the body and lands the blows.
 //
-// - blade: closes with the foe nearest the leader, strikes, steps off and circles before the next cut.
+// - blade: runs at the foe the leader strikes (or the nearest), then fences it (party-duelist.js).
 // - light: keeps its distance, looses a bolt, heals the leader when hurt.
 // Foes keep their attention on the player; a companion never draws or takes a blow in play (only the story does that).
 export const ALLY=Object.freeze({
  follow:Object.freeze({start:3.1,stop:2.0,run:4.4,lost:20,walkSpeed:1.75,runSpeed:4.9}),
  blade:Object.freeze({seek:10.5,reach:1.25,wait:[.55,1.15],circle:1.05}),
  light:Object.freeze({seek:13,near:4.2,far:9.5,wait:[1.7,2.6],heal:.5,healWait:18}),
+ assist:Object.freeze({seconds:8,reach:26,run:6.6}),
  radius:.34,repath:.6,stuck:2.6,
 });
+import {DUEL,foeBody} from './party-duelist.js';
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 
-export function createAlly({style='blade',random=Math.random}={}){
+// duelist (party-duelist.js): how a blade fights once near; without one he makes single cuts.
+export function createAlly({style='blade',random=Math.random,duelist=null}={}){
  const self={x:0,z:0,yaw:0},before={x:0,z:0},goal={x:0,z:0};
  const out={gait:'idle',act:null,target:null,speed:0,face:null,placed:false};
- let speed=0,wait=.6,healWait=4,path=null,pathAt=0,clock=0,stuck=0,moving=false,busy=0,side=1,sideFor=0,target=null,post=false;
+ let focus=null,focusFor=0,speed=0,wait=.6,healWait=4,path=null,pathAt=0,clock=0,stuck=0,moving=false,busy=0,side=1,sideFor=0,target=null,post=false;
  const between=([a,b])=>a+random()*(b-a);
- function choose(foes,leader,seek){
-  let best=null,score=Infinity;
+ const alive=foe=>!!foe?.active&&foe.brain?.hp>0&&foe.renderVisible!==false;
+ // Whom to go for: the one the leader has just struck (from anywhere in sight), then whoever is at the leader's throat,
+ // then the nearest. alert: a fight is on; without one only the leader's own target counts.
+ function choose(foes,leader,seek,alert){
+  let best=null,score=Infinity;if(focusFor<=0||!alive(focus))focus=null;
   if(foes)for(const foe of foes){
-   if(!foe?.active||!(foe.brain?.hp>0)||foe.renderVisible===false)continue;
-   const p=foe.actor.position,toLeader=flat(p,leader);if(toLeader>seek)continue;
-   const value=toLeader*.6+flat(p,self)*.5+(foe===target?-1.6:0);
+   if(!alive(foe))continue;
+   const p=foe.actor.position,toLeader=flat(p,leader),mine=foe===focus;if(!mine&&(!alert||toLeader>seek)||mine&&toLeader>ALLY.assist.reach)continue;
+   const biting=foe.brain.mode==='attack'&&toLeader<2.9;
+   const value=toLeader*.6+flat(p,self)*.5+(foe===target?-1.6:0)+(mine?-9:0)+(biting?-3.2:0);
    if(value<score){score=value;best=foe;}
   }
   return target=best;
@@ -47,29 +54,41 @@ export function createAlly({style='blade',random=Math.random}={}){
   self,get target(){return target;},get busy(){return busy>0;},get style(){return style;},
   // At a post of their own until the leader comes near (a companion met on the way).
   stand(){post=true;},get posted(){return post;},
-  set(x,z,yaw){post=false;self.x=x;self.z=z;self.yaw=yaw;speed=0;path=null;stuck=0;moving=false;busy=0;target=null;wait=.5;},
+  set(x,z,yaw){duelist?.reset();post=false;self.x=x;self.z=z;self.yaw=yaw;speed=0;path=null;stuck=0;moving=false;busy=0;target=null;wait=.5;},
+  // The leader has struck this foe: go for it, wherever it is, and do not wait for a next breath.
+  assist(foe){if(!alive(foe))return;if(focus!==foe)wait=Math.min(wait,.12);focus=foe;focusFor=ALLY.assist.seconds;post=false;},
+  get focus(){return focus;},get duelist(){return duelist;},
   // The body is doing something for this long (a stroke, a cast, a fall).
   hold(seconds){busy=seconds;},
   rest(seconds){wait=Math.max(wait,seconds);},
   // Pushed along by a lunge (metres along its heading), kept out of walls.
   lunge(distance,navigation,limit){before.x=self.x;before.z=self.z;self.x+=Math.sin(self.yaw)*distance;self.z+=Math.cos(self.yaw)*distance;navigation?.constrain?.(self,before,ALLY.radius,limit?.(before));},
   // leader: {x,z,yaw,hurt 0..1}; foes: encounters or null outside a fight.
-  update(dt,{leader,foes=null,navigation=null,limit=null,calm=false}){
-   clock+=dt;busy=Math.max(0,busy-dt);wait=Math.max(0,wait-dt);healWait=Math.max(0,healWait-dt);sideFor-=dt;
+  update(dt,{leader,foes=null,navigation=null,limit=null,calm=false,alert=true}){
+   clock+=dt;focusFor=Math.max(0,focusFor-dt);busy=Math.max(0,busy-dt);wait=Math.max(0,wait-dt);healWait=Math.max(0,healWait-dt);sideFor-=dt;
    out.act=null;out.face=null;out.placed=false;out.speed=0;out.gait='idle';
    const F=ALLY.follow,gap=flat(self,leader);
    if(post){if(gap<9)post=false;else{out.target=null;return out;}}
-   if(gap>F.lost||stuck>ALLY.stuck){
+   if(gap>(focus?ALLY.assist.reach+4:F.lost)||stuck>ALLY.stuck){
     // Lost behind a wall or far off: back beside the leader, on the side away from their view.
     const spot={x:leader.x-Math.sin(leader.yaw)*1.7+Math.cos(leader.yaw)*.8,z:leader.z-Math.cos(leader.yaw)*1.7-Math.sin(leader.yaw)*.8},free=navigation?.findFree?navigation.findFree(spot,ALLY.radius,limit?.(spot)):spot;
     self.x=free.x;self.z=free.z;self.yaw=leader.yaw;stuck=0;path=null;speed=0;out.placed=true;
    }
    if(busy>0){out.target=target;return out;}
-   const rule=ALLY[style],foe=calm?(target=null):choose(foes,leader,rule.seek);out.target=foe;
+   const rule=ALLY[style],foe=calm?(target=null):choose(foes,leader,rule.seek,alert);out.target=foe;if(!foe)duelist?.leave();
    if(style==='light'&&!calm&&foes&&leader.hurt>=rule.heal&&healWait<=0&&gap<12){healWait=rule.healWait;wait=Math.max(wait,.8);out.act='heal';return out;}
    if(foe){
     const p=foe.actor.position,d=flat(self,p),toward=Math.atan2(p.x-self.x,p.z-self.z),body=Math.max(.3,foe.bodyRadius??foe.radius??.45);out.face=toward;
-    if(style==='blade'){
+    if(style==='blade'&&duelist){
+     // Run in; from a few metres on the duelist has him.
+     if(d>(duelist.engaged?DUEL.leap[1]+1.1:DUEL.leap[1]-.35)){duelist.leave();out.speed=walk(p,d>6?ALLY.assist.run:F.runSpeed+.7,dt,navigation,limit);out.gait='run';}
+     else{
+      let crowd=0,threat=null;for(const other of foes){if(!alive(other))continue;const q=other.actor.position,near=flat(self,q);if(near<DUEL.sweep+foeBody(other))crowd++;
+       if(!threat&&near<DUEL.void.reach&&other.brain.mode==='attack'&&Math.abs(wrap(Math.atan2(self.x-q.x,self.z-q.z)-(other.actor.rotation?.y??0)))<1)threat=other;}
+      const step=duelist.update(dt,{self,foe,d,crowd,threat});before.x=self.x;before.z=self.z;self.x+=step.dx;self.z+=step.dz;navigation?.constrain?.(self,before,ALLY.radius,limit?.(before));
+      out.gait='duel';out.face=step.yaw;stuck=0;path=null;speed=0;
+     }
+    }else if(style==='blade'){
      const reach=rule.reach+body;
      if(d<=reach+.12&&wait<=0){self.yaw=toward;wait=between(rule.wait);out.act='strike';return out;}
      if(d>reach+(wait>0?1.1:0)){out.speed=walk(p,d>3.2?F.runSpeed:2.6,dt,navigation,limit);out.gait=out.speed>2.4?'run':out.speed>.2?'walk':'guard';if(d<3)out.face=toward;}
@@ -89,7 +108,7 @@ export function createAlly({style='blade',random=Math.random}={}){
     if(moving){out.speed=walk(leader,gap>F.run?F.runSpeed*(gap>8?1.25:1):F.walkSpeed,dt,navigation,limit);out.gait=out.speed>2.6?'run':out.speed>.25?'walk':'idle';}
     else{speed=0;stuck=0;}
    }
-   if(out.face!==null){const turn=wrap(out.face-self.yaw),rate=(foe?9:7)*dt;self.yaw=wrap(self.yaw+Math.max(-rate,Math.min(rate,turn)));}
+   if(out.face!==null){const turn=wrap(out.face-self.yaw),rate=(out.gait==='duel'?(duelist.cutting?6:13):foe?9:7)*dt;self.yaw=wrap(self.yaw+Math.max(-rate,Math.min(rate,turn)));}
    return out;
   },
  };

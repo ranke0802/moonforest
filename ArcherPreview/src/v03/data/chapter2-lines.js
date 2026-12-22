@@ -69,14 +69,14 @@ export const LINES=Object.freeze({
   ["할리안", 0, "(처음 봤을 때 가슴이 뛴 건 나였는데.)", "(I was the one whose heart leapt when I first saw her.)", "（初めて見て胸が高鳴ったのは、俺だったのに。）", "（第一眼就心动的人，明明是我。）", "(Người rung động ngay lần đầu là ta cơ mà.)"],
  ],
  'c2-moon':[
-  ["요아힘", "moon-vow", "손목은 괜찮아요. 늘 이 정도는 다칩니다.", "My wrist is fine. I’m always this banged up.", "手首なら平気です。いつもこのくらいの怪我はします。", "手腕没事，这点伤是常事。", "Cổ tay tôi không sao. Tôi vẫn hay bị thế này."],
-  ["엘레나", "moon-vow", "제가 안 괜찮아요. 가만히 있어요.", "I’m not fine with it. Hold still.", "私が平気じゃないんです。じっとして。", "我有事。别动。", "Nhưng tôi thì có sao. Ngồi yên nào."],
-  ["", "moon-vow", "나는 옷깃의 끈을 풀어 그의 손목에 묶었다.", "I untied the ribbon at my collar and bound his wrist.", "私は襟の紐をほどいて、彼の手首に結んだ。", "我解下衣领上的带子，系在他的手腕上。", "Tôi tháo dải lụa nơi cổ áo, buộc vào cổ tay anh."],
-  ["엘레나", "moon-vow", "요아힘. 저는 여신님께 약속을 드린 사람이에요. 그래서… 더 가까이는 못 가요.", "Joachim. I have given the goddess my vow. So… I can come no closer than this.", "ヨアヒム。私は女神様に誓いを立てた身です。だから…これ以上は近づけません。", "约阿希姆，我向女神立过誓。所以……不能再靠近了。", "Joachim. Tôi đã thề nguyện với nữ thần. Nên… tôi không thể đến gần hơn."],
-  ["요아힘", "moon-vow", "압니다. 그 약속까지 포함해서 당신이니까요.", "I know. That vow is part of who you are.", "知っています。その誓いも含めて、あなたですから。", "我知道。那份誓言也是你的一部分。", "Tôi biết. Lời thề ấy cũng là một phần của em."],
-  ["요아힘", "moon-vow", "기다리는 건 잘합니다. 목책에서 매일 하는 일이거든요.", "I’m good at waiting. I do it every day at the palisade.", "待つのは得意です。柵で毎日やっていますから。", "等待我很擅长，在木栅边天天都在等。", "Tôi giỏi chờ đợi lắm. Ngày nào ở hàng rào cũng chờ mà."],
-  ["엘레나", "moon-vow", "…언제까지요?", "…Until when?", "…いつまで？", "……等到什么时候？", "…Đến bao giờ?"],
-  ["요아힘", "moon-vow", "당신이 먼저 문을 열 때까지요. 열리지 않아도, 문 앞은 지키겠습니다.", "Until you open the door yourself. And if it never opens, I’ll still keep watch before it.", "あなたが自分で扉を開けるまで。開かなくても、扉の前は守ります。", "等到你自己打开那扇门。就算不开，我也会守在门前。", "Đến khi em tự mở cánh cửa. Dù nó không mở, tôi vẫn sẽ canh trước cửa."],
+  ["요아힘", 0, "손목은 괜찮아요. 늘 이 정도는 다칩니다.", "My wrist is fine. I’m always this banged up.", "手首なら平気です。いつもこのくらいの怪我はします。", "手腕没事，这点伤是常事。", "Cổ tay tôi không sao. Tôi vẫn hay bị thế này."],
+  ["엘레나", 1, "제가 안 괜찮아요. 가만히 있어요.", "I’m not fine with it. Hold still.", "私が平気じゃないんです。じっとして。", "我有事。别动。", "Nhưng tôi thì có sao. Ngồi yên nào."],
+  ["", 0, "나는 옷깃의 끈을 풀어 그의 손목에 묶었다.", "I untied the ribbon at my collar and bound his wrist.", "私は襟の紐をほどいて、彼の手首に結んだ。", "我解下衣领上的带子，系在他的手腕上。", "Tôi tháo dải lụa nơi cổ áo, buộc vào cổ tay anh."],
+  ["엘레나", 1, "요아힘. 저는 여신님께 약속을 드린 사람이에요. 그래서… 더 가까이는 못 가요.", "Joachim. I have given the goddess my vow. So… I can come no closer than this.", "ヨアヒム。私は女神様に誓いを立てた身です。だから…これ以上は近づけません。", "约阿希姆，我向女神立过誓。所以……不能再靠近了。", "Joachim. Tôi đã thề nguyện với nữ thần. Nên… tôi không thể đến gần hơn."],
+  ["요아힘", 0, "압니다. 그 약속까지 포함해서 당신이니까요.", "I know. That vow is part of who you are.", "知っています。その誓いも含めて、あなたですから。", "我知道。那份誓言也是你的一部分。", "Tôi biết. Lời thề ấy cũng là một phần của em."],
+  ["요아힘", 0, "기다리는 건 잘합니다. 목책에서 매일 하는 일이거든요.", "I’m good at waiting. I do it every day at the palisade.", "待つのは得意です。柵で毎日やっていますから。", "等待我很擅长，在木栅边天天都在等。", "Tôi giỏi chờ đợi lắm. Ngày nào ở hàng rào cũng chờ mà."],
+  ["엘레나", 1, "…언제까지요?", "…Until when?", "…いつまで？", "……等到什么时候？", "…Đến bao giờ?"],
+  ["요아힘", 0, "당신이 먼저 문을 열 때까지요. 열리지 않아도, 문 앞은 지키겠습니다.", "Until you open the door yourself. And if it never opens, I’ll still keep watch before it.", "あなたが自分で扉を開けるまで。開かなくても、扉の前は守ります。", "等到你自己打开那扇门。就算不开，我也会守在门前。", "Đến khi em tự mở cánh cửa. Dù nó không mở, tôi vẫn sẽ canh trước cửa."],
  ],
  'c2-vial':[
   ["엘레나", 1, "저 항아리는 만지지 마세요. 주술사가 쓰던 마비독이에요. 한 방울이면 숨만 겨우 쉬게 돼요.", "Don’t touch that jar. It’s the shaman’s paralysing poison. One drop leaves you only your breath.", "その壺に触らないで。呪術師の麻痺毒です。一滴で、息をするのがやっとになります。", "别碰那个罐子，是萨满的麻痹毒。一滴就只剩呼吸的力气。", "Đừng chạm vào cái hũ đó. Độc tê liệt của pháp sư. Một giọt là chỉ còn thở được thôi."],
@@ -202,7 +202,7 @@ export const OBJECTIVES=Object.freeze({"arrive": ["몬트하임에 도착하기"
  "hold": ["목책 지키기", "Hold the palisade", "柵を守り抜く", "守住木栅", "Giữ hàng rào"],
  "captain": ["촌장에게 돌아가기", "Return to the chief", "村長のもとへ戻る", "回到村长处", "Quay lại trưởng làng"],
  "envy": ["할리안의 시선", "Halian’s eyes", "ハリアンの視線", "哈利安的目光", "Ánh mắt Halian"],
- "moon": ["광장에서 만나기", "Meet in the square", "広場で会う", "在广场相见", "Gặp ở quảng trường"],
+ "moon": ["목책에서 만나기", "Meet at the palisade", "柵のそばで会う", "在木栅边相见", "Gặp nhau ở hàng rào"],
  "forest": ["마물의 숲으로 가기", "Go to the forest", "魔物の森へ行く", "前往魔物之森", "Đến Rừng Ma Vật"],
  "camp": ["고블린 야영지 토벌", "Clear the goblin camp", "ゴブリンの野営地討伐", "讨伐哥布林营地", "Dẹp trại yêu tinh"],
  "vial": ["야영지 살피기", "Search the camp", "野営地を調べる", "搜查营地", "Lục soát trại"],
@@ -219,6 +219,6 @@ export const OBJECTIVES=Object.freeze({"arrive": ["몬트하임에 도착하기"
  "rika": ["성소 지키기", "Guard the sanctuary", "聖所を守る", "守住圣所", "Giữ thánh điện"],
  "table": ["마계의 식탁에 앉기", "Sit at the demon table", "魔界の食卓に着く", "坐上魔界餐桌", "Ngồi vào bàn ma giới"],
  "hand": ["안쪽 방으로", "To the inner room", "奥の部屋へ", "走向内室", "Vào phòng trong"]});
-export const TIP_TEXT=Object.freeze({"c2-light": [["빛 마법", "Holy light", "光の魔法", "光之魔法", "Phép ánh sáng"], ["J·클릭으로 빛, 길게 눌러 빛의 창을 씁니다.", "J or click: light. Hold: a lance.", "J・クリックで光、長押しで光の槍。", "J或点击：光。长按：光之枪。", "J hoặc nhấp: ánh sáng. Giữ: thương."], ["공격은 빛, 길게 누르면 빛의 창입니다.", "Attack: light. Hold: a lance.", "攻撃で光、長押しで光の槍。", "攻击：光。长按：光之枪。", "Tấn công: ánh sáng. Giữ: thương."], ["F의 치유는 두 사람을 함께 낫게 합니다.", "F heals you both and wards you.", "Fの癒やしは二人とも治します。", "F的治愈会同时治疗两人。", "F chữa lành cho cả hai người."]], "c2-party": [["둘이서", "Side by side", "二人で", "并肩", "Sát cánh"], ["Tab으로 엘레나와 요아힘을 바꿉니다.", "Tab: switch Elena and Joachim.", "Tabでエレナとヨアヒムを交代。", "Tab：切换艾莲娜与约阿希姆。", "Tab: đổi Elena và Joachim."], ["오른쪽 얼굴을 눌러 바꿉니다.", "Tap the portrait to switch.", "右の顔を押して交代。", "点击右侧头像切换。", "Chạm chân dung để đổi."], ["요아힘은 발탄에게 배운 장검을 씁니다.", "Joachim fights with the longsword.", "ヨアヒムは長剣で戦います。", "约阿希姆使用长剑作战。", "Joachim chiến đấu bằng trường kiếm."]]});
+export const TIP_TEXT=Object.freeze({"c2-light": [["빛 마법", "Holy light", "光の魔法", "光之魔法", "Phép ánh sáng"], ["J·클릭으로 빛, 길게 눌러 빛의 창을 씁니다.", "J or click: light. Hold: a lance.", "J・クリックで光、長押しで光の槍。", "J或点击：光。长按：光之枪。", "J hoặc nhấp: ánh sáng. Giữ: thương."], ["공격은 빛, 길게 누르면 빛의 창입니다.", "Attack: light. Hold: a lance.", "攻撃で光、長押しで光の槍。", "攻击：光。长按：光之枪。", "Tấn công: ánh sáng. Giữ: thương."], ["F는 짧게 누르면 치유, 길게 누르면 15초 동안 스태미나가 두 배로 찹니다.", "Tap F to heal you both. Hold it and stamina returns twice as fast for 15 s.", "Fは短く押すと癒やし、長押しで15秒間スタミナ回復が2倍。", "短按F治疗两人，长按15秒内体力恢复翻倍。", "Nhấn F để hồi máu cả hai. Giữ F: thể lực hồi gấp đôi trong 15 giây."]], "c2-party": [["둘이서", "Side by side", "二人で", "并肩", "Sát cánh"], ["Tab으로 엘레나와 요아힘을 바꿉니다.", "Tab: switch Elena and Joachim.", "Tabでエレナとヨアヒムを交代。", "Tab：切换艾莲娜与约阿希姆。", "Tab: đổi Elena và Joachim."], ["오른쪽 얼굴을 눌러 바꿉니다.", "Tap the portrait to switch.", "右の顔を押して交代。", "点击右侧头像切换。", "Chạm chân dung để đổi."], ["요아힘은 발탄에게 배운 장검을 씁니다.", "Joachim fights with the longsword.", "ヨアヒムは長剣で戦います。", "约阿希姆使用长剑作战。", "Joachim chiến đấu bằng trường kiếm."]]});
 export const ARRIVAL_TEXT=Object.freeze({"gate": ["고블린이 목책을 넘으려 한다", "Goblins are at the palisade", "ゴブリンが柵を越えようとしている", "哥布林正要翻过木栅", "Yêu tinh đang vượt hàng rào"]});
 export const END_TEXT=Object.freeze(["2장 끝 · 다음 이야기 · 비탄의 마녀", "Chapter 2 complete · Next: The Witch of Grief", "第2章 完 · 次の物語 · 悲嘆の魔女", "第二章 完 · 下一篇 · 悲叹魔女", "Hết chương 2 · Tiếp theo: Phù thủy Bi Thương"]);

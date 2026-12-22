@@ -1,6 +1,7 @@
 // Story runtime for 0.3: places the cast for the current map, runs
 // conversations, feeds quest events and coaches the first fight. It is driven
 // by boot.js from the game frame; it owns no timer or frame loop.
+import {createGather} from './story-gather.js';
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {STRIKE_LUNGE} from './strike-approach.js';
 import {WOLF_V02_BRACE,WOLF_V02_SNAP} from '../wolf-v02-spec.js';
@@ -185,6 +186,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  const caveDungeon=createCaveDungeon({api,hud,t,storage:()=>save.journey,touch,doc,onModalChange:open=>api.input?.setSuspended?.(open)});
  const waves=createWaveErrand({api,storage:()=>save.journey,hud,content,results:rows=>errandResults(rows),announce:(parts,summary)=>announceReward(parts,summary),refresh:()=>refreshErrands(),focus:id=>selectPage(id)});
  const cast=[];let mapId=null,near=null,started=false,talking=false,disposed=false;
+ const gather=createGather({api,cast,log:{step:()=>log.step()}});
  // The cast of castMap, settled when every member's model is on stage (cast-models.js).
  let castMap=null,castSettled=null,scenery=null;
  // The cast's models and the map's story scenery (scenery-items.js) settle together behind the arrival cover.
@@ -962,7 +964,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  function blink(){
   if(typeof document==='undefined')return;const veil=document.createElement('div');veil.className='v03-blink';veil.setAttribute('aria-hidden','true');veil.addEventListener('animationend',()=>veil.remove());document.body.append(veil);setTimeout(()=>veil.remove(),700);
  }
- function clearCast(keepWagon=false){if(!keepWagon)dropOmen();clearCover();if(!keepWagon)clearWagon();endLift();resetDriver();stopRoute();clearBubble();thanks.done=false;driverMember=null;for(const member of cast)member.visual.dispose();cast.length=0;scenery?.dispose();scenery=null;castMap=null;castSettled=null;near=null;setPrompt(null);markers?.clear();markerMap=null;}
+ function clearCast(keepWagon=false){gather.clear();if(!keepWagon)dropOmen();clearCover();if(!keepWagon)clearWagon();endLift();resetDriver();stopRoute();clearBubble();thanks.done=false;driverMember=null;for(const member of cast)member.visual.dispose();cast.length=0;scenery?.dispose();scenery=null;castMap=null;castSettled=null;near=null;setPrompt(null);markers?.clear();markerMap=null;}
  function placeProps(id,signal){
   const props=(content.PROPS??[]).filter(prop=>prop.map===id);
   // The wolf's hiding place: a bush clump on open ground with a clear run to
@@ -1007,10 +1009,11 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   return first;
  }
  function addMember(npc,world,scene,openingSignal){
-  const visual=createVisual(scene,npc.visual,{id:npc.id,requireModel:!!openingSignal&&npc.id==='driver'}),spot=findFreeSpot(world.navigation,npc);
-  visual.place(spot.x,world.terrain?.heightAt?.(spot.x,spot.z)??0,spot.z,npc.yaw??0);
+  // Waiting for a told scene (QUESTS gather) he stands at his post there, not at his own place.
+  const stand=gather.place(npc),visual=createVisual(scene,npc.visual,{id:npc.id,requireModel:!!openingSignal&&npc.id==='driver'}),spot=findFreeSpot(world.navigation,stand);
+  visual.place(spot.x,world.terrain?.heightAt?.(spot.x,spot.z)??0,spot.z,stand.yaw??0);
   // Village folk stroll around their spot and return near home when they drift; the driver stays by his wagon.
-  if(!npc.clue&&npc.roam!==false&&npc.id!=='driver')visual.roam?.({radius:npc.roam??3.2,free:(x,z)=>{for(const other of cast){if(other.npc.id===npc.id||other.npc.clue===true)continue;const ox=other.x-x,oz=other.z-z;if(ox*ox+oz*oz<4)return false;}try{return world.navigation?.free?.({x,z},.4)??true;}catch{return true;}},heightAt:(x,z)=>world.terrain?.heightAt?.(x,z)??0,player:()=>api.getPlayer?.()?.position??null});
+  if(!npc.clue&&npc.roam!==false&&stand===npc&&npc.id!=='driver')visual.roam?.({radius:npc.roam??3.2,free:(x,z)=>{for(const other of cast){if(other.npc.id===npc.id||other.npc.clue===true)continue;const ox=other.x-x,oz=other.z-z;if(ox*ox+oz*oz<4)return false;}try{return world.navigation?.free?.({x,z},.4)??true;}catch{return true;}},heightAt:(x,z)=>world.terrain?.heightAt?.(x,z)??0,player:()=>api.getPlayer?.()?.position??null});
   const member={npc,visual,x:spot.x,z:spot.z};cast.push(member);return member;
  }
  function walkIn(member,world){
@@ -2186,11 +2189,12 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    if((told||reading?.reading&&reading.type==='reach'&&reading.map===mapId&&onSpot)&&!talking&&!dialogue.open&&api.battle.combatCount===0){
     talking=true;api.input.setSuspended(true);
     const placeAfter=pendingPlaceName;pendingPlaceName=null;
+    if(told)gather.begin(reading);
     const line=told?reading.scene:reading.reading,playing=dialogue.play(content.DIALOGUES[line]);
     if(dialogue.open)onScene?.(line);
-    void playing.then(played=>{if(played&&started&&log.step()===reading)emit(told?{type:'scene',id:reading.id}:{type:'reach',map:mapId,at:reading.at?reading.id:undefined});}).finally(()=>{talking=false;if(started&&!disposed){api.input.setSuspended(false);if(placeAfter&&mapId===s.mapId)hud.showPlace(placeAfter);}});
+    void playing.then(played=>{if(played&&started&&log.step()===reading)emit(told?{type:'scene',id:reading.id}:{type:'reach',map:mapId,at:reading.at?reading.id:undefined});}).finally(()=>{gather.end();talking=false;if(started&&!disposed){api.input.setSuspended(false);if(placeAfter&&mapId===s.mapId)hud.showPlace(placeAfter);}});
    }else if(pendingPlaceName){hud.showPlace(pendingPlaceName);}
-   clueItems(dt);
+   clueItems(dt);gather.update(dt);
    waves.update(dt,mapId,talking||dialogue.open);
    hidePlacedWagon();updateCover(dt);
    if(scene.active){try{updateScene(dt);}catch(error){console.warn('[MoonForest 0.4] ambush scene stopped',error);try{endScene();}catch{scene.active=false;showPlayer(true);api.input.setSuspended(false);}}cinema(scene.active);coach(0);updateGuide(dt,null);updateBubble(dt);return;}

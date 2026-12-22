@@ -25,7 +25,12 @@ export function createPartySword({scene,actor,scabbard,body,heroAsset,heroScale=
    if(where==='hand'||!anchor||!rested){blade.parent=hand;blade.position.copyFrom(home.pos);blade.rotationQuaternion.copyFrom(home.rot);blade.scaling.copyFrom(home.scale).scaleInPlace(size);}
    else{blade.parent=anchor;blade.position.copyFromFloats(...rested.position);Quaternion.RotationAxisToRef(Vector3.UpReadOnly,rested.spin,blade.rotationQuaternion);blade.scaling.copyFromFloats(...rested.scaling);}
   },
-  show(on){hand.setEnabled(on);hip.setEnabled(on);},
+  // Where another blade stands right now (the fencer's, party-fencer.js), in the world.
+  follow(node){
+   if(gone||!node)return;if(place!=='free'){place='free';blade.parent=null;}
+   node.computeWorldMatrix(true);node.getWorldMatrix().decompose(blade.scaling,blade.rotationQuaternion,blade.position);
+  },
+  show(on){hand.setEnabled(on);hip.setEnabled(on);if(place==='free')blade.setEnabled(on);},
   // The originals go with the player model: copies never take shared geometry or materials with them.
   dispose(){if(gone)return;gone=true;blade.parent=hand;hand.dispose(false,false);hip.dispose(false,false);},
  };

@@ -139,9 +139,10 @@ export function createTitleScreen({doc,mount=doc.body,wait=ms=>new Promise(resol
   closePanel(null);
   return new Promise(resolve=>{
    panelClose=resolve;lastFocus=doc.activeElement;panel.replaceChildren();
-   const box=el(doc,'div','v03-panel-box');build(box,closePanel);panel.append(box);panel.hidden=false;layer.classList.add('has-panel');
+   const box=el(doc,'div','v03-panel-box'),marked=build(box,closePanel);panel.append(box);panel.hidden=false;layer.classList.add('has-panel');
    const btns=[...box.querySelectorAll('button:not([disabled])')];
-   (focusLast?btns.at(-1):btns[0])?.focus?.({preventScroll:true});
+   // build may name the entry to start on (a chapter that has just opened).
+   (btns.includes(marked)?marked:focusLast?btns.at(-1):btns[0])?.focus?.({preventScroll:true});
   });
  }
  menu.addEventListener('click',event=>{
