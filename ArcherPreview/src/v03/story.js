@@ -318,9 +318,11 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   try{if(reward.armor&&api.grantArmor?.(reward.armor)){parts.push(t('reward.armor.'+reward.armor));summary.armor=reward.armor;}}catch(error){console.warn('[MoonForest 0.4] armor reward',error);}
   announceReward(parts,summary);
  }
+ // An objective names its key, "(F)": on a touch screen the button that does the same (content.WORDS touchF, touchTab).
+ const byTouch=text=>touch&&content.WORDS?text.replace(/([(（])(F|Tab)([)）])/,(all,open,key,close)=>content.WORDS['touch'+key]?open+content.WORDS['touch'+key]+close:all):text;
  function refresh(){
   const quest=log.quest();
-  if(quest)hud.setQuest(quest.title,log.objective(elenaFight.stepText(log.step())));else hud.setQuest(t('hud.chapterNext'),content.CHAPTER_END_NOTE);
+  if(quest)hud.setQuest(quest.title,byTouch(log.objective(elenaFight.stepText(log.step()))));else hud.setQuest(t('hud.chapterNext'),content.CHAPTER_END_NOTE);
   syncOpenKinds();refreshErrands();syncClues();
  }
  // ----- optional errands (선택 의뢰, errands.js) -----
@@ -586,16 +588,14 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    const exit=away&&content.ROUTES?.[mapId]?.[away.map];if(!exit)return null;
    guidePoint.x=exit.x;guidePoint.z=exit.z;return setGoal(keyFor(exitKey,'exit:',away.map),false,0);
   }
-  // A place on this map to walk to (0.4: reach/scene steps with their own spot).
-  if(step.at&&step.map===mapId&&(step.type==='reach'||step.type==='scene'||step.type==='tend')){
-   if((step.at.x-player.x)**2+(step.at.z-player.z)**2<9)return null;
-   guidePoint.x=step.at.x;guidePoint.z=step.at.z;return setGoal(keyFor(spotKey,'spot:',step.id),false,1);
-  }
-  if(step.type==='reach'||step.type==='scene'){
+  // Everything else a step may ask (0.4: a place to reach, a told scene, her light, hands changed, a bell, a bout):
+  // the way out to its own map, and on that map its spot when it has one.
+  if(step.map&&step.map!==mapId){
    const exit=content.ROUTES?.[mapId]?.[step.map];if(!exit)return null;
    guidePoint.x=exit.x;guidePoint.z=exit.z;return setGoal(keyFor(exitKey,'exit:',step.map),false,0);
   }
-  return null;
+  if(!step.at||(step.at.x-player.x)**2+(step.at.z-player.z)**2<9)return null;
+  guidePoint.x=step.at.x;guidePoint.z=step.at.z;return setGoal(keyFor(spotKey,'spot:',step.id),false,1);
  }
  // A foe counts until its defeat has been reported (the event fires one frame
  // after the killing blow): otherwise the last kill of a wave summons one more.
@@ -917,13 +917,15 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
     }
    }
   }else if(trackedStep){
-   if(trackedStep.type==='reach'||trackedStep.type==='defeat')away=trackedStep.map;
-   else if(trackedStep.type==='talk')for(const id of trackedStep.targets){
+   if(trackedStep.type==='talk')for(const id of trackedStep.targets){
     if(!log.isTarget(id))continue;
     let present=false;for(const member of cast)if(member.npc.id===id){present=true;break;}
     if(!present&&(away=npcHome(id)?.map))break;
    }
-   if(trackedStep.type==='defeat'&&(!trackedStep.map||trackedStep.map===mapId)&&trackedStep.id!=='fight'){
+   // Whatever else it asks for: the way out to its map, or its spot on this one (as the guide light, guideTarget).
+   else if(trackedStep.map&&trackedStep.map!==mapId)away=trackedStep.map;
+   else if(trackedStep.type!=='defeat')spotGoal=trackedStep.at??null;
+   else if(trackedStep.id!=='fight'){
     const den=!trackedStep.at&&!trackedStep.kind&&mapId==='great-plains'&&player?nearestDen(player,trackedStep.quota?openKinds:null):null;
     spotGoal=trackedStep.at??den;
    }

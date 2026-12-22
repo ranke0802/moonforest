@@ -54,7 +54,7 @@ export const OBJECTIVES=Object.freeze({
  "E28/camp":["주술사의 야영지 치우기","Clear the shaman’s camp","呪術師の野営地を片づける","清除萨满的营地","Dẹp trại của pháp sư"],
  "E28/vial":["남은 독 살피기","See to the poison","残った毒を調べる","查看剩下的毒","Xem chỗ độc còn lại"],
  "E28/home":["마을로 돌아가기","Return to the village","村に戻る","回村","Về làng"],
- "E29/walk":["요아힘과 마을 걷기","Walk the village with Joachim","ヨアヒムと村を歩く","和约阿希姆在村里走走","Đi dạo trong làng với Joachim"],
+ "E29/walk":["요아힘과 마을 사람들 만나기","Visit the villagers with Joachim","ヨアヒムと村の人に会いに行く","和约阿希姆去见村里的人","Cùng Joachim đi gặp dân làng"],
  "E29/ask":["촌장에게 부탁하기","Ask the chief a favour","村長に頼みごと","拜托村长","Nhờ trưởng làng một việc"],
  "E29/promise":["목책 앞에서 해 지는 것 보기","Watch the sunset by the gate","柵の前で夕日を見る","在木栅前看日落","Ngắm hoàng hôn trước hàng rào"],
  "E30/water":["치료소에서 물 데우기","Warm the water at the sickroom","治療所でお湯を沸かす","在治疗所烧水","Đun nước ở phòng chữa bệnh"],
@@ -72,7 +72,7 @@ export const OBJECTIVES=Object.freeze({
  "E30/rage":["횃불 너머의 할리안","Halian beyond the torches","松明の向こうのハリアン","火把那头的哈利安","Halian sau ánh đuốc"],
  "E31/door":["그날 밤","That night","その夜","那天夜里","Đêm ấy"],
  "E31/woods":["종소리 기다리기","Wait for the bell","鐘の音を待つ","等待钟声","Chờ tiếng chuông"],
- "E31/cave":["비비앙을 따라가기","Follow Vivian","ヴィヴィアンについて行く","跟着薇薇安","Đi theo Vivian"],
+ "E31/cave":["비비앙을 따라 동굴로","Follow Vivian to the cave","ヴィヴィアンについて洞窟へ","跟着薇薇安去洞窟","Theo Vivian đến hang"],
  "E32/lab":["비비앙과 이야기하기","Speak with Vivian","ヴィヴィアンと話す","和薇薇安说话","Nói chuyện với Vivian"],
  "E32/dark":["일어난 것들 잠재우기","Put the risen to rest","起き上がったものを眠らせる","让起来的东西安息","Cho những kẻ sống dậy yên nghỉ"],
  "E32/halian":["할리안을 일으키기","Raise Halian","ハリアンを起こす","唤起哈利安","Dựng Halian dậy"],
@@ -97,6 +97,9 @@ export const WORDS=Object.freeze({
  dig:["캐기","Gather","摘む","采摘","Hái"],
  bell:["망루의 종","The watch bell","見張り台の鐘","望楼的钟","Chuông chòi canh"],
  ring:["한 번 치기","Ring once","一度鳴らす","敲一下","Đánh một tiếng"],
+ // What a key of an objective is on a touch screen (story.js refresh): "(F)" → "(치유 버튼)".
+ touchF:["치유 버튼","healing button","癒やしボタン","治愈按钮","nút hồi máu"],
+ touchTab:["동료 얼굴","companion’s portrait","仲間の顔","同伴头像","chân dung đồng đội"],
  end:["2장 끝 · 엘레나의 봄","Chapter 2 complete · Elena’s Spring","第2章 完 · エレナの春","第二章 完 · 艾莲娜的春天","Hết chương 2 · Mùa xuân của Elena"],
 });
 // How the village speaks (user 2026-12-22: careful with the Saint at first; another answer when Joachim asks).
