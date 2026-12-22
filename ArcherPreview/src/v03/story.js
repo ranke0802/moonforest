@@ -1509,7 +1509,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   foe.actor.position.x=far.x;foe.actor.position.z=far.z;foe.actor.position.y=heightAt(far.x,far.z);
   if(foe.actor.rotation)foe.actor.rotation.y=Math.atan2(out.x-far.x,out.z-far.z);
   scene.driver=member;scene.wolf=foe;scene.points={S,H,D,far,out,charge,guard,emerge,feed,bite,f,r,yaw,start:{x:player.x,z:player.z}};
-  scene.omen=getOmen();scene.omenAt=omenSpot(S,f,r);scene.crowed=scene.stood=scene.blinked=scene.tainted=false;
+  scene.omen=getOmen();scene.omenAt=omenSpot(S,f,r);scene.crowed=scene.stood=scene.seen=scene.blinked=scene.tainted=false;
   scene.wolfAt={x:far.x,z:far.z};scene.wolfYaw=null;scene.wolfSpeed=0;scene.wolfGait='stand';scene.wolfRate=1;scene.wolfOut=false;
   holdWolf(foe);
   // The shots need a longer arm than play allows; restored at the end.
@@ -1680,8 +1680,9 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   if(scene.omen&&O){
    const sign=scene.omen;
    if(!scene.crowed&&now>=SCENE.tense-.5){scene.crowed=true;sign.crows({x:O.x,z:O.z,height:4.4,spread:6.5,toward:W0,quiet:SCENE.attack-now-.1});}
-   if(!scene.stood&&now>=SCENE.wolfShot){scene.stood=true;sign.stand({x:O.x,z:O.z,seconds:1.24,mist:.26});}
-   if(!scene.blinked&&now>=SCENE.wolfShot+1.12){scene.blinked=true;if(!reducedMotion())blink();}
+   if(!scene.stood&&now>=SCENE.wolfShot){scene.stood=true;scene.seen=sign.stand({x:O.x,z:O.z,seconds:1.24,mist:.26});}
+   // Nobody was seen there: the crows break out over him, and there is nothing to blink away.
+   if(!scene.blinked&&now>=SCENE.wolfShot+1.12){scene.blinked=true;if(scene.seen&&!reducedMotion())blink();}
    if(!scene.tainted&&now>=SCENE.attack+.05){scene.tainted=true;const head=(wolf.asset?.transformNodes??NO_ROWS).find(node=>/head$/i.test(node.name));if(head)sign.taint(head,WOLF_EYES,{seconds:SCENE.crash-SCENE.attack+1,size:.15});}
    sign.update(dt);
   }
