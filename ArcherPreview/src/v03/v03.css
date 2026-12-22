@@ -626,6 +626,14 @@ html[data-edition="moonforest-0.4"] #motion-speed-dialog :is(#motion-speed-descr
  html[data-edition="moonforest-0.4"] #motion-speed-dialog :is(#close-motion-speed,select){min-width:44px;min-height:44px}
 }
 
+/* ----- The dark band along the bottom (2026-12-22): it is .vignette, the 0.1 page's shade over the picture (styles.css:
+   80 % black at the last third, 15 % in the cave). In play it lay over the ground, the stick and the buttons all the
+   time. The band is for scenes: a cutscene (data-v03-cinema) and a staged scene of chapter 2 (data-v04-stage) keep the
+   whole shade, a talk draws its own band behind its words (.v03-dialogue), and the title keeps its look. Only the light
+   shade behind the HUD at the top and the left stays in play. ----- */
+html[data-edition="moonforest-0.4"][data-v03-screen=play]:not([data-v03-cinema],[data-v04-stage]) #app>.vignette{background:linear-gradient(180deg,rgba(6,10,20,.6),transparent 25%),linear-gradient(90deg,rgba(6,10,20,.2),transparent 34%)}
+html[data-edition="moonforest-0.4"][data-v03-screen=play]:not([data-v03-cinema],[data-v04-stage]) #app.cave-map>.vignette{background:linear-gradient(180deg,rgba(6,10,20,.24),transparent 18%),linear-gradient(90deg,rgba(6,10,20,.08),transparent 22%)}
+
 /* ----- Settings dialog in the 0.3 family (2026-11-26): green ink, gold lines,
    the 0.3 font, 3/6 px radii and the one focus ring, the same at the title (no
    commercial frame yet) and in play. Generic selectors, so a group added later

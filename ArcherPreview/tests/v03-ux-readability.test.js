@@ -181,3 +181,15 @@ test('touch tip card clears the left quest card top edge',()=>{
  const touchTip=rules(V03).filter(r=>r.media.includes('pointer:coarse')&&r.selector==='.v03-tip');
  assert.ok(touchTip.some(r=>/top:calc\(max\(6px,env\(safe-area-inset-top\)\) \+ 14px\)/.test(r.body)),'touch .v03-tip sits at +14px above quest card');
 });
+
+// 2026-12-22 (user): the dark band along the bottom belongs to scenes and talk, not to play.
+test('in play nothing darkens the bottom of the picture; scenes and talk keep their band',()=>{
+ const play=rules(V03).filter(r=>/#app(\.cave-map)?>\.vignette$/.test(r.selector));
+ assert.equal(play.length,2,'outdoors and the cave (its shared rule is stronger)');
+ for(const r of play){
+  assert.match(r.selector,/^html\[data-edition="moonforest-0\.4"\]\[data-v03-screen=play\]:not\(\[data-v03-cinema\],\[data-v04-stage\]\) #app/);
+  const down=/linear-gradient\(180deg,([^)]*\)[^)]*)\)/.exec(r.body)[1];assert.match(down,/transparent \d+%$/,'the vertical shade ends clear: '+down);
+ }
+ assert.match(read('styles.css'),/\.vignette\{[^}]*rgba\(6,10,20,\.8\)/,'the shared shade is unchanged for the other pages');
+ assert.ok(rules(V03).some(r=>r.selector==='.v03-dialogue'&&/linear-gradient\(0deg,#0{6}/.test(r.body)),'a talk has its own band');
+});
