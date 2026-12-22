@@ -26,8 +26,12 @@ function fixture(t,{packed=false}={}){
  world.authoredPlacements={records:new Map([['v03-opening-wagon',{meshes:[placed]}]])};
  const jobs={wagon:[],horse:[],driver:[]},calls={wagon:0,horse:0,driver:0},records=new Map();
  const queue=kind=>{calls[kind]++;return new Promise((resolve,reject)=>jobs[kind].push({resolve,reject}));};
+ // The blossom road of the plains (0.4, cherry-trees.js) is asked for with the cast. Its model never arrives here: the
+ // opening must not be held by a decoration.
+ const trees={asked:0},blossom=url=>url.pathname.endsWith('/cherry.glb')&&(trees.asked++,true),never=()=>new Promise(()=>{});
  if(packed){
   t.mock.method(globalThis,'fetch',async url=>{
+   if(blossom(url))return never();
    await queue(url.pathname.includes('wagon-horse')?'horse':'wagon');return new Response(await readFile(url));
   });
   // Native image decoding is outside NullEngine; the GLB meshes, skeleton,
@@ -37,7 +41,7 @@ function fixture(t,{packed=false}={}){
    image.getInternalTexture().isReady=true;image.name=texture.name;assign(image);return Promise.resolve(image);
   });
  }else{
-  t.mock.method(globalThis,'fetch',async url=>new Response(Uint8Array.of(url.pathname.includes('wagon-horse')?1:0)));
+  t.mock.method(globalThis,'fetch',async url=>blossom(url)?never():new Response(Uint8Array.of(url.pathname.includes('wagon-horse')?1:0)));
   t.mock.method(SceneLoader,'ImportMeshAsync',async (_filter,_base,bytes)=>{
    const kind=bytes[0]?'horse':'wagon';await queue(kind);
    return {meshes:[MeshBuilder.CreateBox('imported '+kind,{},scene)],animationGroups:[],transformNodes:[],skeletons:[]};
@@ -74,7 +78,7 @@ function fixture(t,{packed=false}={}){
  const api={world,battle:{encounters:[],combatCount:0},getController:()=>null,getPlayer:()=>null,input:{setSuspended(){}}};
  const story=createStory({api,doc:document,content,save:{journey,touch(){}},createVisual:visuals});
  t.after(()=>{story.dispose();scene.dispose();engine.dispose();});
- return {story,placed,scene,calls,finish(kind,fail=false){
+ return {story,placed,scene,calls,trees,finish(kind,fail=false){
   const job=jobs[kind].shift();assert.ok(job,'pending '+kind);
   if(fail)job.reject(new Error('fixture '+kind));else job.resolve();
  }};
@@ -93,7 +97,7 @@ test('opening joins pending models, holds for the actual driver, and adopts the 
  h.story.start({fresh:true});controller.abort();
  h.story.update(0,{ready:true,mapId:map,character:'warrior-plains'});
  assert.equal(h.story.castVisual('driver'),driver);assert.ok(wagon);assert.equal(wagon.isDisposed(),false);
- assert.deepEqual(h.calls,{wagon:1,horse:1,driver:2});
+ assert.deepEqual(h.calls,{wagon:1,horse:1,driver:2});assert.equal(h.trees.asked,1);
  h.story.stop();assert.equal(h.placed.isVisible,true);
 });
 
