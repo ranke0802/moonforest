@@ -1020,7 +1020,10 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  }
  // Back to his own place and his stroll (a told scene had him elsewhere: party/stage-director.js).
  function rehome(member){
-  const world=api.world;if(!cast.includes(member)||!world)return;const {npc,visual}=member,spot=findFreeSpot(world.navigation,npc);
+  const world=api.world;if(!cast.includes(member)||!world)return;const {npc,visual}=member;
+  // The story has gone on to a step he is not here for.
+  if(!npcHere(npc)){dropMember(member);return;}
+  const spot=findFreeSpot(world.navigation,npc);
   visual.talk?.(false);visual.place(spot.x,world.terrain?.heightAt?.(spot.x,spot.z)??0,spot.z,npc.yaw??0);member.x=spot.x;member.z=spot.z;stroll(npc,visual,world);
  }
  function addMember(npc,world,scene,openingSignal){
@@ -1069,6 +1072,10 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   scenery?.dispose();scenery=null;try{scenery=createSceneryItems(scene,id,{heightAt:(x,z)=>world.terrain?.heightAt?.(x,z)??0});}catch(error){if(typeof scene?.getUniqueId==='function')console.warn('[MoonForest 0.4] map scenery skipped',error);}
   castMap=id;castSettled=settleCast();
  }
+ function dropMember(member){
+  const index=cast.indexOf(member);if(index<0)return;cast.splice(index,1);if(near===member){near=null;setPrompt(null);}
+  if(member.showingQuestMark)markers?.set(member.npc.id,null);member.visual.dispose();
+ }
  // Forest clues (NPCS clue, M07): one appears when its step starts waiting on it and goes
  // once it has been looked at. Map-scoped like the rest of the cast (clearCast disposes them).
  function syncClues(){
@@ -1080,8 +1087,8 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
     try{const member=addMember(npc,world,scene);if(npc.walkIn)walkIn(member,world);}
     catch(error){console.warn('[MoonForest 0.4] clue unavailable',npc.id,error);}
    }else if(!want&&index>=0){
-    const [member]=cast.splice(index,1);if(near===member){near=null;setPrompt(null);}
-    if(member.showingQuestMark)markers?.set(npc.id,null);member.visual.dispose();
+    // Somebody who is gone from the next step stays in the picture until it is down (rehome).
+    if(!told?.stage?.keeps?.(cast[index]))dropMember(cast[index]);
    }
   }
  }
@@ -1185,7 +1192,8 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  async function useSpot(member){
   talking=true;setPrompt(null);
   try{await told?.use?.(member.npc,member);}finally{talking=false;}
-  if(started&&!disposed&&log.isTarget(member.npc.id))emit({type:'talk',npc:member.npc.id});return true;
+  if(started&&!disposed&&log.isTarget(member.npc.id)){const event={type:'talk',npc:member.npc.id},light=await (told?.part?.(event)??null);if(started&&!disposed&&log.isTarget(member.npc.id))emit(event);light?.();}
+  return true;
  }
  // The smith, the herbalist and the innkeeper ask what the visit is for (service-menu.js).
  async function interact(){
@@ -1228,7 +1236,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
     const ending=questLine&&!replaying&&log.quest()?.choice&&log.step()===log.quest().steps.at(-1)?log.quest():null;
     if(ending)await pickReward(ending);
     if(disposed)return;
-    if(heave&&startLift(member)){}else if(questLine)emit({type:'talk',npc:member.npc.id});
+    if(heave&&startLift(member)){}else if(questLine){const event={type:'talk',npc:member.npc.id},light=await (told?.part?.(event)??null);if(disposed)return;emit(event);light?.();}
     if(!member.npc.clue)markGreeted(npc);afterErrandTalk(errand,npc);
     // The horse (2026-11-30, user): the foster father kept the foal she left behind and hands it over at
     // the first visit (M10); after that, a talk with him gives it to a record that has none yet.
@@ -1501,7 +1509,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   foe.actor.position.x=far.x;foe.actor.position.z=far.z;foe.actor.position.y=heightAt(far.x,far.z);
   if(foe.actor.rotation)foe.actor.rotation.y=Math.atan2(out.x-far.x,out.z-far.z);
   scene.driver=member;scene.wolf=foe;scene.points={S,H,D,far,out,charge,guard,emerge,feed,bite,f,r,yaw,start:{x:player.x,z:player.z}};
-  scene.omen=getOmen();scene.omenAt=omenSpot(S,f,r);scene.crowed=scene.stood=scene.blinked=scene.tainted=false;
+  scene.omen=getOmen();scene.omenAt=omenSpot(S,f,r);scene.crowed=scene.stood=scene.seen=scene.blinked=scene.tainted=false;
   scene.wolfAt={x:far.x,z:far.z};scene.wolfYaw=null;scene.wolfSpeed=0;scene.wolfGait='stand';scene.wolfRate=1;scene.wolfOut=false;
   holdWolf(foe);
   // The shots need a longer arm than play allows; restored at the end.
@@ -1672,8 +1680,9 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   if(scene.omen&&O){
    const sign=scene.omen;
    if(!scene.crowed&&now>=SCENE.tense-.5){scene.crowed=true;sign.crows({x:O.x,z:O.z,height:4.4,spread:6.5,toward:W0,quiet:SCENE.attack-now-.1});}
-   if(!scene.stood&&now>=SCENE.wolfShot){scene.stood=true;sign.stand({x:O.x,z:O.z,seconds:1.24,mist:.26});}
-   if(!scene.blinked&&now>=SCENE.wolfShot+1.12){scene.blinked=true;if(!reducedMotion())blink();}
+   if(!scene.stood&&now>=SCENE.wolfShot){scene.stood=true;scene.seen=sign.stand({x:O.x,z:O.z,seconds:1.24,mist:.26});}
+   // Nobody was seen there: the crows break out over him, and there is nothing to blink away.
+   if(!scene.blinked&&now>=SCENE.wolfShot+1.12){scene.blinked=true;if(scene.seen&&!reducedMotion())blink();}
    if(!scene.tainted&&now>=SCENE.attack+.05){scene.tainted=true;const head=(wolf.asset?.transformNodes??NO_ROWS).find(node=>/head$/i.test(node.name));if(head)sign.taint(head,WOLF_EYES,{seconds:SCENE.crash-SCENE.attack+1,size:.15});}
    sign.update(dt);
   }
@@ -2231,7 +2240,9 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
     const staged=!!stage&&(!!lead?.set||!!lead?.black||stage.active);if(isTold&&!lead?.set)gather.begin(reading);if(told)told.opened=!!lead?.set;
     const say=()=>{const run=dialogue.play(lines);if(dialogue.open)onScene?.(line);return run;};
     const playing=staged?stage.open(lead).then(up=>{if(told)told.opened=up;return disposed||!started||mine!==life?null:say();}):say();
-    void playing.then(played=>{if(played&&started&&mine===life&&log.step()===reading)emit(isTold?{type:'scene',id:reading.id}:{type:'reach',map:mapId,at:reading.at?reading.id:undefined});}).finally(()=>{if(mine!==life)return;gather.end();stage?.close();talking=false;if(started&&!disposed){api.input.setSuspended(false);if(placeAfter&&mapId===s.mapId)hud.showPlace(placeAfter);}});
+    // The picture may have to go dark before the story steps on (party/chapter-stage.js part).
+    const event=isTold?{type:'scene',id:reading.id}:{type:'reach',map:mapId,at:reading.at?reading.id:undefined},over=()=>{if(started&&!disposed&&mine===life&&log.step()===reading)emit(event);};
+    void playing.then(async played=>{if(!played||!started||mine!==life||log.step()!==reading)return;const light=await (told?.part?.(event)??null);over();light?.();}).finally(()=>{if(mine!==life)return;gather.end();stage?.close();talking=false;if(started&&!disposed){api.input.setSuspended(false);if(placeAfter&&mapId===s.mapId)hud.showPlace(placeAfter);}});
    }else if(pendingPlaceName){hud.showPlace(pendingPlaceName);}
    clueItems(dt);gather.update(dt);
    waves.update(dt,mapId,talking||dialogue.open);

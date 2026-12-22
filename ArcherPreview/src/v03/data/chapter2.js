@@ -50,24 +50,29 @@ const HERBS=Object.freeze([{x:-29.2,z:-15.4},{x:-22.6,z:-18.2},{x:-25.4,z:-23.6}
 const SPRING_SUMMER_ONLY=['E30/bell','E30/stand','E30/dart','E30/numb','E30/run','E30/reach','E30/close1','E30/close2','E30/close3','E30/farewell','E30/silence','E30/rage'];
 const DARK=['E31/door','E31/woods','E31/cave','E32/lab','E32/dark','E32/halian','E32/sleepless','E33/rika','E33/duel','E33/fall','E34/table','E34/room','E34/relief','E34/hand'];
 const HALIAN_AWAY=['E22/alarm','E22/gate','E22/wound','E22/tend','E22/meet','E22/cover','E28/forest','E28/camp','E28/vial',...SPRING_SUMMER_ONLY,...DARK];
+// From the last alarm on the village is behind its doors (he sends the wounded to the inn), and it knows nothing yet of
+// that evening: nobody stands in the street with a summer day's talk while he lies at the gate, nor when she comes by later.
+const INDOORS=Object.freeze([...SPRING_SUMMER_ONLY.filter(key=>key!=='E30/bell'),...DARK]);
 // Where Joachim is while he is not beside her: at his palisade.
 const JOACHIM_AT_POST=['E22/bell','E23/valtan'];
 // Where he fell, as the stage has him (data/chapter2/stage.js fallen).
 const FALLEN_LIE=Object.freeze({x:.6,z:59.7,yaw:Math.PI/2});
 const TENDER='v03_elena_saint';
 const NPCS=Object.freeze([
- {id:'youth',name:'제프리',visual:'youth',map:'village',x:-2.6,z:52,yaw:.5,roam:false,idle:'c2-idle-youth'},
- {id:'innkeeper',name:'여관 주인',visual:'innkeeper',map:'village',x:-3.4,z:10.6,yaw:1.2,idle:'c2-idle-inn'},
- {id:'foster-father',name:'발탄',visual:'sword-instructor',map:'village',x:6.3,z:-1.2,yaw:-1.38,roam:false,idle:'c2-idle-valtan'},
- {id:'chief',name:'촌장',visual:'chief',map:'village',x:7.2,z:9.4,yaw:-2.2,idle:'c2-idle-chief'},
+ {id:'youth',name:'제프리',visual:'youth',map:'village',x:-2.6,z:52,yaw:.5,roam:false,idle:'c2-idle-youth',absent:INDOORS},
+ {id:'innkeeper',name:'여관 주인',visual:'innkeeper',map:'village',x:-3.4,z:10.6,yaw:1.2,idle:'c2-idle-inn',absent:INDOORS},
+ {id:'foster-father',name:'발탄',visual:'sword-instructor',map:'village',x:6.3,z:-1.2,yaw:-1.38,roam:false,idle:'c2-idle-valtan',absent:INDOORS},
+ {id:'chief',name:'촌장',visual:'chief',map:'village',x:7.2,z:9.4,yaw:-2.2,idle:'c2-idle-chief',absent:INDOORS},
  {id:'halian',name:'할리안',visual:'chief-son',map:'village',x:9.1,z:10.6,yaw:-2.0,roam:false,idle:'c2-idle-halian',absent:HALIAN_AWAY},
- {id:'smith',name:'대장장이',visual:'smith',map:'village',x:7.4,z:3.5,yaw:-1.4,idle:'c2-idle-smith',menu:'smith-menu'},
- {id:'herbalist',name:'약초사',visual:'herbalist',map:'village',x:PLACES.ward.x,z:PLACES.ward.z,yaw:.9,idle:'c2-idle-herbalist',menu:'herbalist-menu'},
- {id:'elder',name:'할머니',visual:'elder',map:'village',x:4.2,z:-2.6,yaw:-1.9,roam:1.4,idle:'c2-idle-elder'},
+ {id:'smith',name:'대장장이',visual:'smith',map:'village',x:7.4,z:3.5,yaw:-1.4,idle:'c2-idle-smith',absent:INDOORS,menu:'smith-menu'},
+ {id:'herbalist',name:'약초사',visual:'herbalist',map:'village',x:PLACES.ward.x,z:PLACES.ward.z,yaw:.9,idle:'c2-idle-herbalist',absent:INDOORS,menu:'herbalist-menu'},
+ {id:'elder',name:'할머니',visual:'elder',map:'village',x:4.2,z:-2.6,yaw:-1.9,roam:1.4,idle:'c2-idle-elder',absent:INDOORS},
  {id:'driver',name:'마부',visual:'driver',map:'great-plains',x:-79.6,z:-26.9,yaw:-2.4,roam:false,during:['E21/wagon','E21/horse','E21/thanks','E21/village']},
  {id:'joachim',name:'요아힘',visual:'joachim',map:'village',x:1.4,z:54.4,yaw:.1,roam:false,idle:'c2-idle-joachim',during:JOACHIM_AT_POST},
  {id:'halian',name:'할리안',visual:'chief-son',map:'monster-forest',x:3.4,z:4.6,yaw:-2.4,roam:false,walkIn:true,idle:'c2-idle-halian',during:['E28/vial']},
  {id:'halian',name:'할리안',visual:'chief-son',map:'village',x:4.6,z:50.6,yaw:-.4,roam:false,idle:'c2-idle-halian',during:['E22/cover','E30/silence','E30/rage']},
+ // The back Joachim gave him to watch: he is there from the last fight's beginning until the dart.
+ {id:'halian',name:'할리안',visual:'chief-son',map:'village',x:4.6,z:50.6,yaw:-.4,roam:false,idle:'c2-idle-halian-watch',during:['E30/stand','E30/dart']},
  ...HERBS.map((spot,i)=>({id:'herb-'+(i+1),name:'달맞이풀',visual:'clue-herb',map:'great-plains',...spot,yaw:i,roam:false,clue:true,word:'herb',act:'dig'})),
 ]);
 export function elenaJournal(lang){

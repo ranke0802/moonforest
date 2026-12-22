@@ -261,7 +261,10 @@ test('chapters: a returning warrior finishes the original slot, is shown the way
   // The rest is told elsewhere (v04-chapter2.test.js); this record is taken to the last step.
   await back();h.save.journey.setItem(questKey(2),JSON.stringify({v:2,id:'E34',quest:13,step:3,count:0,done:[]}));
   await loadGame(h,1,2);await settle(40);await h.api.travel('warrior-v5');tick();
-  for(let i=0;i<400&&!h.shell.story.dialogueOpen;i++)tick();await finishDialogue();assert.equal(h.shell.story.log.finished,true);
+  for(let i=0;i<400&&!h.shell.story.dialogueOpen;i++)tick();await finishDialogue();
+  // Her last picture goes dark before the chapter is over (party/chapter-stage.js part).
+  for(let i=0;i<60&&!h.shell.story.log.finished;i++){await new Promise(resolve=>setTimeout(resolve,20));tick();}
+  assert.equal(h.shell.story.log.finished,true);
   const completed=h.save.journey.getItem(questKey(2));
   const status=()=>chapterProgress(h.save.journey,{1:QUESTS,2:elenaJournal('ko').QUESTS});
   assert.deepEqual([...status().done].sort(),[1,2]);assert.equal(status().available(3),false);

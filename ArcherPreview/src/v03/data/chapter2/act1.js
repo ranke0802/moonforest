@@ -112,7 +112,7 @@ export const ACT1=Object.freeze({
  ],
  'c2-valtan':[
   ["발탄",0,"성녀님. 이 늙은이는 다친 데가 없습니다. 다른 사람부터 보십시오.","Saint. This old man has no wounds. Please, see to the others first.","聖女様。この年寄りに怪我はありません。ほかの者から診てやってください。","圣女大人，我这老头子没有伤。您先看别人吧。","Thưa Thánh nữ, lão già này không bị thương. Xin xem cho người khác trước."],
-  ["엘레나",1,"요아힘 씨 검을 보러 왔어요. 선생님께 배우셨다고 해서요.","I came about Joachim’s sword. They say he learned from you.","ヨアヒムさんの剣を見に来ました。先生に習ったと聞いて。","我是来看约阿希姆先生的剑的。听说是跟您学的。","Tôi đến để xem kiếm của anh Joachim. Nghe nói anh ấy học từ thầy."],
+  ["엘레나",1,"요아힘 씨 일로 왔어요. 선생님께 검을 배우셨다고 해서요.","It’s about Joachim. They say he learned the sword from you.","ヨアヒムさんのことで来ました。先生に剣を習ったと聞いて。","我是为约阿希姆先生的事来的。听说他的剑是跟您学的。","Tôi đến vì chuyện anh Joachim. Nghe nói anh ấy học kiếm từ thầy."],
   ["발탄",0,"딸이 집을 나간 해 겨울이었지요. 온몸에 그을음을 묻힌 녀석이 문 앞에 서 있더군요.","It was the winter of the year my daughter left. A boy stood at my door, black with soot from head to foot.","娘が家を出た年の冬でした。全身煤だらけの若造が、戸口に立っておりまして。","那是我女儿离家那年的冬天。一个浑身烟灰的小子站在我门口。","Đó là mùa đông năm con gái tôi rời nhà. Một thằng nhóc đen nhẻm bồ hóng đứng trước cửa."],
   ["발탄",0,"목검이 하나 남아 있었습니다. 쥐여 줬더니, 지금껏 내려놓질 않습니다.","There was one wooden sword left in the house. I put it in his hand. He hasn’t set it down since.","木剣が一本、余っておりました。握らせたら、今日まで置こうとしません。","家里正好剩一把木剑。我塞给他，他到现在都没放下。","Trong nhà còn thừa một thanh kiếm gỗ. Tôi dúi vào tay nó, đến giờ nó vẫn chưa buông."],
   ["엘레나",1,"그을음이요?","Soot?","煤、ですか？","烟灰？","Bồ hóng ạ?"],

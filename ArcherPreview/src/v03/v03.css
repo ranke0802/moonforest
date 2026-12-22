@@ -319,7 +319,7 @@ html[lang=ko] .v03-confirm p{word-break:keep-all}
 }
 
 .v03-dialogue-portrait{position:absolute;left:max(2vw,env(safe-area-inset-left));bottom:0;-webkit-mask-image:linear-gradient(to top,transparent 0,#000 12%);mask-image:linear-gradient(to top,transparent 0,#000 12%);height:86vh;width:auto;max-width:60vw;object-fit:contain;object-position:bottom left;pointer-events:none;filter:drop-shadow(0 6px 22px #000c);opacity:0;transform:translateX(-18px)}
-.v03-dialogue-portrait.is-journal{inset:0;width:100%;height:100%;max-width:100%;object-fit:cover;object-position:center;mask-image:none;-webkit-mask-image:none;filter:brightness(.8)}
+.v03-dialogue-portrait.is-journal{inset:0;width:100%;height:100%;max-width:100%;object-fit:cover;object-position:center;mask-image:none;-webkit-mask-image:none;filter:none}
 .v03-dialogue-portrait.is-in{opacity:1;transform:none;transition:opacity .35s ease,transform .35s ease}
 .v03-dialogue-box{z-index:1}
 /* The speaker stands behind the dialogue box: about 90% of the screen height
@@ -1209,7 +1209,20 @@ body:has(.v03-preview-bar) .v03-dungeon-hud{top:max(48px,calc(env(safe-area-inse
 html[data-mf-motion="reduce"] .v03-chapter-news{animation:none}
 
 /* A line said over a painting (chapter 2, the letter of chapter 1): no box over the picture, words on a soft dark foot. */
-.v03-dialogue:has(.v03-dialogue-portrait.is-journal:not([hidden])){background:linear-gradient(0deg,#050408e6 0%,#0504089c 17%,#0000 40%)}
+.v03-dialogue:has(.v03-dialogue-portrait.is-journal:not([hidden])){background:linear-gradient(0deg,#050408e6 0%,#0504089c 17%,#0000 40%) #050408;overflow:hidden}
+/* The painting lives: a very slow pan and zoom, there and back, for as long as it is up (hidden takes it off the page and
+   ends it). Only the transform moves. It is dimmed by lying over black, not by a filter: a filter on a picture of the
+   screen's size that moves is drawn again every frame. Every shift stays inside what the zoom reaches past the edges.
+   data-drift: one of four ways, by the picture (dialogue.js). */
+.v03-dialogue-portrait.is-journal.is-in{opacity:.8;animation:v03-paint-in 34s cubic-bezier(.36,.12,.64,.88) infinite alternate both}
+.v03-dialogue-portrait.is-journal.is-in[data-drift="1"]{animation-name:v03-paint-out}
+.v03-dialogue-portrait.is-journal.is-in[data-drift="2"]{animation-name:v03-paint-right}
+.v03-dialogue-portrait.is-journal.is-in[data-drift="3"]{animation-name:v03-paint-left}
+@keyframes v03-paint-in{from{transform:translate(0,0) scale(1.012)}to{transform:translate(1%,-1%) scale(1.075)}}
+@keyframes v03-paint-out{from{transform:translate(-1.2%,.8%) scale(1.075)}to{transform:translate(0,0) scale(1.012)}}
+@keyframes v03-paint-right{from{transform:translate(1.7%,0) scale(1.045)}to{transform:translate(-1.7%,-.4%) scale(1.055)}}
+@keyframes v03-paint-left{from{transform:translate(-1.7%,.3%) scale(1.05)}to{transform:translate(1.7%,-.3%) scale(1.045)}}
+@media (prefers-reduced-motion:reduce){.v03-dialogue-portrait.is-journal.is-in{animation:none!important}}
 .v03-dialogue:has(.v03-dialogue-portrait.is-journal:not([hidden])) .v03-dialogue-box{min-height:0;background:none;border-color:transparent;box-shadow:none;max-width:min(880px,92vw);padding-bottom:4px}
 .v03-dialogue:has(.v03-dialogue-portrait.is-journal:not([hidden])) .v03-dialogue-box::before,.v03-dialogue:has(.v03-dialogue-portrait.is-journal:not([hidden])) .v03-dialogue-box::after{display:none}
 .v03-dialogue:has(.v03-dialogue-portrait.is-journal:not([hidden])) .v03-dialogue-head{justify-content:center}

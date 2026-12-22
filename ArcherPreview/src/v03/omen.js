@@ -17,9 +17,13 @@ import '@babylonjs/core/Meshes/thinInstanceMesh.js';
 import '@babylonjs/core/Shaders/ShadersInclude/instancesDeclaration.js';
 import '@babylonjs/core/Shaders/ShadersInclude/instancesVertex.js';
 
-const FIGURE_URL=new URL('./omen/grief.webp',import.meta.url).href;
+// Her picture, when it is there (src/v03/omen/grief.webp; the bundler looks, so a missing file is never asked for by the
+// page). Without it the signs are the crows and the hush alone: stand() says no, and nothing is drawn in her place.
+let FIGURE_URL=null;try{FIGURE_URL=import.meta.glob('./omen/grief.webp',{eager:true,query:'?url',import:'default'})['./omen/grief.webp']??null;}catch{/* no bundler here (tests) */}
 export const OMEN=Object.freeze({crows:26,seconds:4.2,figure:Object.freeze({height:4.4,ratio:.8,in:.28,out:.05})});
 const TAU=Math.PI*2;
+// How long the loading cover waits for her picture (the opening is held by prepare()).
+const PICTURE_MS=6000;
 const crowVertex=`precision highp float;
 attribute vec3 position;attribute vec3 normal;
 uniform mat4 viewProjection;uniform float uTime;
@@ -40,13 +44,19 @@ const cardVertex=`precision highp float;
 attribute vec3 position;attribute vec2 uv;uniform mat4 worldViewProjection;varying vec2 vUv;
 void main(){vUv=uv;gl_Position=worldViewProjection*vec4(position,1.);}`;
 const cardFragment=`precision highp float;
-varying vec2 vUv;uniform sampler2D uPaint;uniform vec3 uAir;uniform float uFade;uniform float uMist;uniform float uKind;
+varying vec2 vUv;uniform float uFade;
+#ifdef FIGURE
+uniform sampler2D uPaint;uniform vec3 uAir;uniform float uMist;
+#endif
 void main(){
- if(uKind>.5){float d=length(vUv*2.-1.),core=1.-smoothstep(.10,.30,d),halo=pow(max(0.,1.-d),2.6);float a=(core+halo*.7)*uFade;gl_FragColor=vec4(mix(vec3(.62,.22,.95),vec3(1.,.86,1.),core)*a,a*.35);return;}
+#ifndef FIGURE
+ float d=length(vUv*2.-1.),core=1.-smoothstep(.10,.30,d),halo=pow(max(0.,1.-d),2.6);float a=(core+halo*.7)*uFade;gl_FragColor=vec4(mix(vec3(.62,.22,.95),vec3(1.,.86,1.),core)*a,a*.35);
+#else
  vec4 paint=texture2D(uPaint,vUv);float a=paint.a*uFade;if(a<.01)discard;
  // Seen through the air between: the feet lost in it first.
  float mist=clamp(uMist+(1.-smoothstep(0.,.30,vUv.y))*.55,0.,1.);
  gl_FragColor=vec4(mix(paint.rgb,uAir,mist)*a,a);
+#endif
 }`;
 
 function crowData(){
@@ -62,13 +72,15 @@ function crowData(){
 function cardData(){const data=new VertexData();data.positions=[-.5,0,0,.5,0,0,.5,1,0,-.5,1,0];data.uvs=[0,0,1,0,1,1,0,1];data.indices=[0,1,2,0,2,3];return data;}
 
 // ground(x,z): floor height; hush(seconds): the sound falls away; say(name,options): a sound of the game.
-export function createOmen({scene,ground=()=>0,hush=()=>{},say=()=>{},random=Math.random}){
+export function createOmen({scene,ground=()=>0,hush=()=>{},say=()=>{},random=Math.random,figureUrl=FIGURE_URL}){
  const mesh=(name,data,material)=>{const m=new Mesh(name,scene);data.applyToMesh(m);m.material=material;m.isPickable=false;m.receiveShadows=false;m.alwaysSelectAsActiveMesh=true;m.setEnabled(false);return m;};
  const feathers=new ShaderMaterial('omen-crows',scene,{vertexSource:crowVertex,fragmentSource:crowFragment},{attributes:['position','normal'],uniforms:['world','viewProjection','uTime','uInk','uFade'],needAlphaBlending:true});
  feathers.backFaceCulling=false;feathers.setFloat('uTime',0);feathers.setFloat('uFade',1);feathers.setVector3('uInk',new Vector3(.055,.05,.085));
- const paint=new Texture(FIGURE_URL,scene,{noMipmap:false,invertY:true,samplingMode:Texture.TRILINEAR_SAMPLINGMODE});paint.wrapU=paint.wrapV=Texture.CLAMP_ADDRESSMODE;
- const card=kind=>{const m=new ShaderMaterial('omen-card-'+kind,scene,{vertexSource:cardVertex,fragmentSource:cardFragment},{attributes:['position','uv'],uniforms:['worldViewProjection','uAir','uFade','uMist','uKind'],samplers:['uPaint'],needAlphaBlending:true});m.backFaceCulling=false;m.disableDepthWrite=true;m.alphaMode=Constants.ALPHA_PREMULTIPLIED;m.setTexture('uPaint',paint);m.setFloat('uKind',kind);m.setFloat('uMist',.3);m.setFloat('uFade',0);m.setVector3('uAir',new Vector3(.62,.66,.74));return m;};
- const figurePaint=card(0),eyePaint=card(1),flock=mesh('omen-crows',crowData(),feathers),figure=mesh('omen-figure',cardData(),figurePaint),eyes=[mesh('omen-eye-0',cardData(),eyePaint),mesh('omen-eye-1',cardData(),eyePaint)];
+ // Her card needs her picture (a lost download leaves her out: the engine would put its checkerboard there); the eyes and
+ // the crows need nothing.
+ let lost=false;const paint=figureUrl?new Texture(figureUrl,scene,{noMipmap:false,invertY:true,samplingMode:Texture.TRILINEAR_SAMPLINGMODE,onError:()=>{lost=true;}}):null;if(paint)paint.wrapU=paint.wrapV=Texture.CLAMP_ADDRESSMODE;
+ const card=(name,picture)=>{const m=new ShaderMaterial(name,scene,{vertexSource:cardVertex,fragmentSource:cardFragment},{attributes:['position','uv'],uniforms:['worldViewProjection','uFade',...(picture?['uAir','uMist']:[])],samplers:picture?['uPaint']:[],defines:picture?['#define FIGURE']:[],needAlphaBlending:true});m.backFaceCulling=false;m.disableDepthWrite=true;m.alphaMode=Constants.ALPHA_PREMULTIPLIED;m.setFloat('uFade',0);if(picture){m.setTexture('uPaint',picture);m.setFloat('uMist',.3);m.setVector3('uAir',new Vector3(.62,.66,.74));}return m;};
+ const figurePaint=paint?card('omen-card-figure',paint):null,eyePaint=card('omen-card-eye',null),flock=mesh('omen-crows',crowData(),feathers),figure=paint?mesh('omen-figure',cardData(),figurePaint):null,eyes=[mesh('omen-eye-0',cardData(),eyePaint),mesh('omen-eye-1',cardData(),eyePaint)],nodes=[flock,figure,...eyes].filter(Boolean);
  for(const eye of eyes)eye.setPivotPoint?.(new Vector3(0,.5,0));
  const matrices=new Float32Array(16*OMEN.crows);flock.thinInstanceSetBuffer('matrix',matrices,16,false);
  const birds=Array.from({length:OMEN.crows},()=>({x:0,y:0,z:0,vx:0,vy:0,vz:0,wait:0,size:1,roll:0,turn:0}));
@@ -77,8 +89,8 @@ export function createOmen({scene,ground=()=>0,hush=()=>{},say=()=>{},random=Mat
  const camera=()=>scene.activeCamera?.globalPosition??scene.activeCamera?.position??null;
  function face(node){const eye=camera();if(eye)node.rotation.y=Math.atan2(node.position.x-eye.x,node.position.z-eye.z);}
  return {
-  meshes:[flock,figure,...eyes],get active(){return flying>0||!gone||!!beast;},get figureShown(){return !gone;},
-  async prepare(){await feathers.forceCompilationAsync(flock,{useInstances:true});await figurePaint.forceCompilationAsync(figure);await eyePaint.forceCompilationAsync(eyes[0]);},
+  meshes:nodes,get active(){return flying>0||!gone||!!beast;},get figureShown(){return !gone;},
+  async prepare(){await feathers.forceCompilationAsync(flock,{useInstances:true});if(figure)await Promise.race([figurePaint.forceCompilationAsync(figure),new Promise(resolve=>setTimeout(resolve,PICTURE_MS))]);await eyePaint.forceCompilationAsync(eyes[0]);},
   // Crows out of the trees around (x,z), away over `toward` (a point), all at once and a few late.
   crows({x,z,height=3.2,spread=5,toward,quiet=2.6}){
    if(disposed)return;const dx=toward.x-x,dz=toward.z-z,d=Math.hypot(dx,dz)||1;flying=OMEN.seconds;
@@ -88,12 +100,13 @@ export function createOmen({scene,ground=()=>0,hush=()=>{},say=()=>{},random=Mat
    });
    hush(quiet);flock.setEnabled(true);
   },
-  // She stands at (x,z) for `seconds`, then is not there. mist: 0..1, how much of the air lies between.
+  // She stands at (x,z) for `seconds`, then is not there. mist: 0..1, how much of the air lies between. False when she
+  // cannot be seen (no picture, or not loaded yet).
   stand({x,z,height=OMEN.figure.height,seconds=1.1,mist=.34,air=null}){
-   if(disposed||!paint.isReady())return false;figure.position.set(x,ground(x,z)-.12,z);figure.scaling.set(height*OMEN.figure.ratio,height,1);face(figure);
+   if(disposed||!figure||lost||!paint.isReady())return false;figure.position.set(x,ground(x,z)-.12,z);figure.scaling.set(height*OMEN.figure.ratio,height,1);face(figure);
    figurePaint.setFloat('uMist',mist);if(air)figurePaint.setVector3('uAir',air);seen=0;seenFor=seconds;gone=false;figure.setEnabled(true);return true;
   },
-  vanish(){if(!gone){gone=true;figure.setEnabled(false);}},
+  vanish(){if(!gone){gone=true;figure?.setEnabled(false);}},
   // Violet eyes in a beast's head: two points kept on `node` (its head joint), offsets in that joint's own space.
   taint(node,offsets,{seconds=4,size:reach=.16}={}){if(disposed||!node)return;beast={node,offsets,reach};beastFor=seconds;for(const eye of eyes)eye.setEnabled(true);},
   update(dt){
@@ -118,7 +131,7 @@ export function createOmen({scene,ground=()=>0,hush=()=>{},say=()=>{},random=Mat
     if(dead)beast=null;
    }
   },
-  clear(){flying=0;gone=true;beast=null;for(const node of [flock,figure,...eyes])node.setEnabled(false);},
-  dispose(){if(disposed)return;disposed=true;for(const node of [flock,figure,...eyes])node.dispose(false,false);feathers.dispose(false,false);figurePaint.dispose(false,false);eyePaint.dispose(false,false);paint.dispose();},
+  clear(){flying=0;gone=true;beast=null;for(const node of nodes)node.setEnabled(false);},
+  dispose(){if(disposed)return;disposed=true;for(const node of nodes)node.dispose(false,false);feathers.dispose(false,false);figurePaint?.dispose(false,false);eyePaint.dispose(false,false);paint?.dispose();},
  };
 }

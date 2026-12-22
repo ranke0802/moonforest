@@ -27,6 +27,7 @@ html[data-mf-motion] .v03-opening-plane.is-in,
 html[data-mf-motion] .v03-opening-plane.is-in:is([data-drift="reveal"],[data-drift="fork"]),
 html[data-mf-motion] .v03-opening-plane.is-in img{animation:none!important;opacity:1}
 html[data-mf-motion] .v03-opening-motes{display:none}
+html[data-mf-motion] .v03-dialogue-portrait.is-journal.is-in{animation:none!important}
 html[data-mf-motion] .v03-opening[data-tone] .v03-opening-haze{animation:none}
 html[data-mf-motion][data-edition="moonforest-0.4"] :is(#loading-art,#loading::after){animation:none}
 /* The wake flash becomes a soft fade; the blinking eyes-opening veil one slow fade. */

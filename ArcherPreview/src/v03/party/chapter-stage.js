@@ -38,15 +38,30 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
  let quest=null,step=null,row=null,raid=null,down=false,mapId=null,rest=0,held=0,lost=0,carried=null,beating=null,said=null,numb=null,moving=0,lastX=0,lastZ=0,answered=0,disposed=false;
  const place={quest:null,step:null},later=ms=>new Promise(resolve=>setTimeout(resolve,ms)),lines=id=>content.DIALOGUES[id]??null;
  const heroAt=()=>api.getPlayer?.()?.position??null,within=at=>{const p=heroAt();return !!p&&(!at||(p.x-at.x)**2+(p.z-at.z)**2<=(at.radius??4)**2);};
+ // The hour or the company of the next step is another one.
+ const jumps=(a,b)=>!!a&&!!b&&a!==b&&(Math.abs((a.hour??0)-(b.hour??0))>=.4||(a.weather??'clear')!==(b.weather??'clear')||a.members.length!==b.members.length||a.members.some(id=>!b.members.includes(id)));
+ const endRow=()=>content.PARTY.find(item=>item.at==='#end')??content.PARTY.at(-1);
+ // The step is about to be over (a talk, a told scene): where the story then jumps, the picture goes dark first, so
+ // nobody sees the light change or somebody gone. Returns null, or a promise of what lets the light back in.
+ function part(event){
+  const log=story.log,q=log?.quest?.(),s=log?.step?.();if(!content.PARTY||!row||!director?.curtain||director.night||!s)return null;
+  if(s.type==='talk'&&log.snapshot().done.length+1<(s.need??s.targets.length)||event&&event.type!==s.type)return null;
+  const i=q.steps.indexOf(s),then=content.QUESTS[content.QUESTS.indexOf(q)+1],next=q.steps[i+1]?rowAt(content.PARTY,content.QUESTS,q,q.steps[i+1]):then?rowAt(content.PARTY,content.QUESTS,then,then.steps[0]):endRow();
+  return jumps(row,next)?director.curtain():null;
+ }
  function syncRow(){
   const next=content.PARTY?rowAt(content.PARTY,content.QUESTS,quest,step):null;
   // Past the last step the chapter has a row of its own ('#end'): the spring stays open to walk about in.
-  const now=next??(content.PARTY&&story.started&&!quest?content.PARTY.find(item=>item.at==='#end')??content.PARTY.at(-1):null);
+  const now=next??(content.PARTY&&story.started&&!quest?endRow():null);
   if(now===row&&now)return;row=now;
   party.set(now?.members?.length?{members:now.members,active:now.active,dark:now.dark,place:now.place,swap:now.swap,ghost:now.ghost,ghostAt:now.ghostAt,call:now.call,soon:joining(content.PARTY,now)}:null);
   if(now?.from&&now.at===(quest?.id+'/'+step?.id))put(now.from);
   score(now?.music??null);
   paintSky();
+ }
+ function turnRow(s){
+  const next=quest&&step?rowAt(content.PARTY,content.QUESTS,quest,step):null;if(!director?.through||director.covered||s?.type!=='scene'||!jumps(row,next)){syncRow();return;}
+  void later(Math.max(0,(s.wait??.6)*1000-380)).then(()=>{if(disposed)return;if(director.covered)syncRow();else return director.through(syncRow);});
  }
  // A row's own music: a track, 'none' for silence, or the place's again.
  let playing=null;
@@ -71,7 +86,7 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
  // ---- a key inside the picture ----
  const ACTS={
   // Her light into a wound: it closes, or it comes and does not hold.
-  async heal(b){const at=director.person('j')??director.person('e');const chest=at?.rig?.find?.('mixamorig:Spine2')?.absolutePosition;party.glow(at,{vain:b.vain===true,fade:Number(/(\d)$/.exec(b.say??'')?.[1]??1),chest,close:true});director.cue({e:{pose:b.pose??'kneel',look:'arm'}});await later(b.vain?1250:1700);},
+  async heal(b){const at=director.person('j')??director.person('e')??heroAt();const chest=at?.rig?.find?.('mixamorig:Spine2')?.absolutePosition;if(at)party.glow(at,{vain:b.vain===true,fade:Number(/(\d)$/.exec(b.say??'')?.[1]??1),chest,close:true});director.cue({e:{pose:b.pose??'kneel',look:'arm'}});await later(b.vain?1250:1700);},
   async bell(){sound('v03_watch_bell',{volume:.6});await later(2400);},
   async swap(b){if(b.vain)await later(900);else sound('charge_ready',{volume:.3,rate:1.1});},
  };
@@ -111,10 +126,19 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   const wanted=!!q&&q.steps.some(row=>row.type==='duel')&&makeRival;
   if(!wanted){if(rival){party.rival=null;rival.dispose();rival=null;}return;}
   if(rival||api.world?.mapId!==q.steps.find(row=>row.type==='duel').map)return;
-  rival=makeRival();const at=content.RIVAL_AT;rival.place(at.x,at.z,at.yaw);rivalReady=false;const mine=rival;void Promise.race([rival.load(),later(25000)]).then(()=>{if(rival===mine)rivalReady=true;});
+  rival=makeRival();const at=content.RIVAL_AT;rival.place(at.x,at.z,at.yaw);rivalReady=false;const mine=rival;
+  const bring=async()=>{for(let i=0;i<3&&rival===mine;i++){if(await mine.load())return;await later(1500);}};
+  void Promise.race([bring(),later(25000)]).then(()=>{if(rival===mine)rivalReady=true;});
  }
+ let wanting=0;
  function stepDuel(dt,s,state){
-  if(!rival?.ready||director?.active)return;
+  if(director?.active)return;
+  if(!rival?.ready){
+   // Her model did not come: asked for again, and after a while the story goes on without the bout rather than stop here.
+   if(!rival)needRival(quest);else if(rivalReady){if(wanting%6+dt>=6)void rival.load();if((wanting+=dt)>24){wanting=0;done(s);}}
+   return;
+  }
+  wanting=0;
   if(!bout){bout={over:false};party.rival=rival;rival.begin();api.holdCombatMusic?.(true);if(s.chat&&chat)chat.play(s.chat,lines(s.chat));return;}
   if(bout.over)return;const end=rival.update(dt,state.ready&&!story.dialogueOpen);if(!end)return;
   bout.over=true;void (async()=>{sound('heart',{});await later(700);director?.black(true);await later(900);if(disposed)return;rival?.end();party.rival=null;api.holdCombatMusic?.(false);bout=null;done(s);await later(500);director?.black(false);})();
@@ -137,7 +161,7 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   said=s;chat.play(s.chat,lines(s.chat));
  }
  return {
-  heard,cueSky,
+  heard,cueSky,part,
   get row(){return row;},get raiding(){return !!raid;},get busy(){return !!beating||!rivalReady;},get rival(){return rival;},
   // A herb out of the ground, in play.
   async use(npc){if(npc.word==='herb'){const time=party.perform('Pull_Radish',{seconds:2.1,rate:1.5});sound('herb',{});await later(Math.max(500,time*900));}},
@@ -151,7 +175,10 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
    if(!story.started||!content.PARTY){if(row||party.on){row=null;party.set(null);score(null);}if(raid)stopRaid();if(director?.active)director.leave();director?.day?.();chat?.stop();return;}
    const log=story.log,q=log.quest(),s=log.step(),p=heroAt();answered=Math.max(0,answered-dt);
    if(p&&dt>0){const went=Math.hypot(p.x-lastX,p.z-lastZ);lastX=p.x;lastZ=p.z;if(went<4)moving=went/dt>1.2?moving+dt:Math.max(0,moving-dt*.5);}
-   if(q!==place.quest||s!==place.step){place.quest=quest=q;place.step=step=s;needRival(q);cueHour=cueWeather=null;numb=null;party.numb=0;if(raid&&!s?.raid){raid.end?.();raid=null;}if(director?.night&&s?.type!=='scene')director.day();rest=s?.raid?.after??1.2;syncRow();if(s?.type==='tend'||s?.beat)party.freshen?.();}
+   if(q!==place.quest||s!==place.step){const led=place.step?.type;place.quest=quest=q;place.step=step=s;needRival(q);cueHour=cueWeather=null;numb=null;party.numb=0;if(raid&&!s?.raid){raid.end?.();raid=null;}if(director?.night&&s?.type!=='scene')director.day();rest=s?.raid?.after??1.2;
+    // A fight or a key of the player's led here: the hour turns behind the fade the next scene opens with. A map trip has hidden it already.
+    if(led==='defeat'||led==='tend')turnRow(s);else syncRow();
+    if(s?.type==='tend'||s?.beat)party.freshen?.();}
    if(state.mapId!==mapId){mapId=state.mapId;if(rival){party.rival=null;rival.dispose();rival=null;rivalReady=true;bout=null;}needRival(q);raid=null;moving=0;director?.leave();paintSky();}
    // Where the chapter wants no beasts (content.PEACE): they are out of sight, and it is nobody's fight.
    const calm=content.PEACE;if(calm&&calm.map===state.mapId)for(const foe of api.battle?.encounters??[]){const at=foe.active&&!foe.storyHold?foe.actor?.position:null;if(at&&Math.hypot(at.x-calm.x,at.z-calm.z)<calm.radius)foe.storyHold=()=>{foe.actor.setEnabled?.(false);foe.actor.position.y=-40;};}
@@ -170,7 +197,9 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
    if(down){down=false;stopRaid();rest=1.6;return;}
    if(raid?.disposed)raid=null;
    // Its foes were taken off the field by something else (a reset of the battle): it starts again rather than waiting for ever.
-   if(raid&&raid.alive>0&&!raid.pending&&!(b?.encounters??[]).some(foe=>foe.active)){if((lost+=dt)>3){lost=0;stopRaid();rest=.8;}return;}lost=0;
+   if(raid&&raid.alive>0&&!raid.pending&&!(b?.encounters??[]).some(foe=>foe.active)){if((lost+=dt)>3){lost=0;stopRaid();rest=.8;}return;}
+   // Whoever came has fallen and the count is still short (a foe whose model did not arrive): the rest are sent for again.
+   if(raid&&s.type==='defeat'&&raid.done){if((lost+=dt)>3){lost=0;stopRaid();rest=.8;}return;}lost=0;
    if(raid||story.dialogueOpen||story.sceneActive||director?.active)return;
    if(!p||(p.x-s.at.x)**2+(p.z-s.at.z)**2>(s.at.radius??10)**2)return;
    if((rest-=dt)<=0){rest=2;startRaid();}

@@ -11,6 +11,8 @@ export const CHOICE_ARM_MS=250;
 // A person's press also waits DIALOGUE_MIN_HOLD (dialogue-hold.js) after a line or the
 // choices appear before it moves on or picks (2026-11-28, user). Completing a typing line
 // is still allowed inside the hold.
+// Which way a painting drifts (v03.css v03-paint-*): the same picture always the same way.
+export const driftOf=art=>{let n=0;for(let i=0;i<art.length;i++)n=(n*31+art.charCodeAt(i))%9973;return n%4;};
 // later(fn): runs fn once before the next paint and returns a cancel function (the window's
 // close waits for it, see close()). Default: requestAnimationFrame, else the next macrotask.
 function nextFrame(view){
@@ -101,7 +103,7 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
  function commitArt(art,hero,journal,token=artToken){
   clearArtFallback();
   shownArt=art;shownHero=hero;shownJournal=journal;
-  portrait.src=art;
+  portrait.src=art;if(journal)portrait.dataset.drift=String(driftOf(art));
   if(portrait.complete===false){
    portrait.hidden=true;portrait.classList.remove('is-in');
    const ready=()=>{if(!disposed&&token===artToken)revealArt(hero,journal);};
