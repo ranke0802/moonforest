@@ -28,9 +28,14 @@ import {createWaveRaid} from '../src/v03/defense-waves.js';
 import {CHAPTER_COMBAT} from '../src/v03/chapter-enemy-brain.js';
 import {questKey} from '../src/v03/chapter-progress.js';
 import {questExperience} from '../src/v03/character-progression.js';
+import {PARTY_STEPS} from '../src/v03/quests.js';
+import {elenaJournal} from '../src/v03/data/chapter2.js';
 import {LEGACY_ORDER} from '../src/v03/quest-migration.js';
 
 setTypewriterEnabled(false);
+// The bodies of chapter 2 are models: there is no page to load them from.
+globalThis.fetch=async()=>{throw new Error('no network in the playthrough');};
+const SPRING=elenaJournal('ko');
 const E='moonforest-0.4';
 // Where the player stands on arriving at each map (map-route.js).
 const ARRIVAL=Object.freeze({village:MAP_PORTALS['great-plains'].arrival,'great-plains':MAP_PORTALS.village.arrival,'monster-forest':FOREST_SPAWN,'witch-cave':CAVE_SPAWN});
@@ -110,8 +115,8 @@ function harness({lang='ko',local=memory(),session=memory(),random=()=>.5}={}){
  const reloadTown=()=>{wallet.reload();economy.reset({});economy.onEvent=townListener;return true;};
  let townListener=null;
  // Jeffrey's palisade raid: the real raid on a stand-in foe factory, made once per village visit.
- const raidFoes=fakeEnemies();let raid=null;
- world.chapterResidents={raid:()=>world.mapId==='village'?raid??=createWaveRaid({world,battle,getPlayer:()=>player,onDefeat:event=>shell.defeat({...event,position:{x:0,z:0}}),loadEnemies:async()=>raidFoes.module,onError:()=>{}}):null};
+ const raidFoes=fakeEnemies();let raid=null,raidMap=null; // one per map visit, as chapter-resident-visits.js makes it
+ world.chapterResidents={raid:()=>{if(raidMap!==world.mapId){raid?.dispose?.();raid=null;raidMap=world.mapId;}return raid??=createWaveRaid({world,battle,getPlayer:()=>player,onDefeat:event=>shell.defeat({...event,position:{x:0,z:0}}),loadEnemies:async()=>raidFoes.module,onError:()=>{}});}};
  const api={root,save,world,battle,languageStorage,wait:()=>Promise.resolve(),random:()=>.5,createVisual,createGuide:()=>guide,createMarkers:null,setMapMarkers(){},placeProps:async()=>true,
   input:{setSuspended(){}},actions:{attack(){},dodge(){},guard(){},move(){}},toast:m=>toasts.push(String(m)),getPlayer:()=>player,getController:()=>controller,getState:()=>state,
   // main.js v03ResetStage: the battle is cleared (boss.resetBattle) and the player put on the spot.
@@ -148,7 +153,7 @@ function harness({lang='ko',local=memory(),session=memory(),random=()=>.5}={}){
   for(const text of toasts)if(!seen.has(text))seen.set(text,where()+' (toast)');
   const label=document.querySelector('.v03-prompt')?.getAttribute('aria-label');if(label&&!seen.has(label))seen.set(label,where());
  }
- function update(dt=.016){clock+=dt*1000;shell.update(dt);raid?.update(dt);if(world.mapId!=='village'&&raid){raid.dispose();raid=null;}}
+ function update(dt=.016){clock+=dt*1000;shell.update(dt);raid?.update(dt);if(raid&&raidMap!==world.mapId){raid.dispose();raid=null;}}
  return {api,document,window,shell,state,battle,camera,save,local,session,click,key,player,controller,guide,summons,toasts,shops,raidFoes,seen,look,update,world,
   get economy(){return economy;},wallet,finishSplash:()=>resolveSplash(),advance:ms=>{clock+=ms;},
   reveal:async()=>{await settle();update();await settle();for(let i=0;i<90;i++)update();await settle();}};
@@ -221,7 +226,7 @@ function createPlayer(h,{lang='ko',notes}){
   if(item){for(let i=0;i<120&&log().isTarget(id);i++){frames(2);await settle();if(story().dialogueOpen)await finish();}if(log().isTarget(id))note('막힘',`${id}(${item})를 읽지 못함`);return !log().isTarget(id);}
   // NPCS during/absent (1127-chapter): Jeffrey waits at the cave mouth for the M07 report.
   const key=`${log().quest()?.id}/${log().step()?.id}`,here=row=>(!row.during||row.during.includes(key))&&!row.absent?.includes(key);
-  const npc=NPCS.find(row=>row.id===id&&here(row))??NPCS.find(row=>row.id===id);
+  const people=player.chapter===2?SPRING.NPCS:NPCS,npc=people.find(row=>row.id===id&&here(row))??people.find(row=>row.id===id);
   if(!await goTo(npc.map))return false;
   frames(2);
   if(!castIds().includes(id)){note('막힘',`${id}가 ${npc.map} 출연진에 없음 (${castIds().join(',')})`);return false;}
@@ -230,6 +235,8 @@ function createPlayer(h,{lang='ko',notes}){
   const at=h.shell.story.castVisual(id).position;Object.assign(h.player.position,{x:at.x,z:at.z});frames(2);
   if(h.shell.inspect().story.near!==id){note('막힘',`${id} 옆에서 말 걸기 버튼이 뜨지 않음 (near=${h.shell.inspect().story.near})`);return false;}
   h.click('.v03-prompt');await settle(2);
+  // A herb is dug out of the ground (0.4): no conversation, a moment's work.
+  if(npc.word==='herb'){for(let i=0;i<60&&log().isTarget(id);i++){await new Promise(resolve=>setTimeout(resolve,50));frames(2);await settle(2);}if(log().isTarget(id))note('막힘',`${id}가 캐지지 않음`);return !log().isTarget(id);}
   if(!story().dialogueOpen){note('막힘',`${id}에게 말을 걸어도 대화가 열리지 않음`);return false;}
   await finish({choose});return true;
  }
@@ -404,12 +411,13 @@ async function playChapterOne(h,p,{errands=true,start='new',chapter=1}={}){
   if(id==='M03'){await runner.accept('S03');await runner.run('S03');}
   if(id==='M04'){
    // Jeffrey offers both of his errands; his footprints first, then the palisade (stage 1 starts with the offer).
-   await runner.accept('S01');await runner.accept('W01');did.add('W01:'+JSON.stringify(await defendPalisade(h,p)));
+   await runner.accept('S01');
    await runner.accept('S04');await runner.run('S04');
    await runner.accept('M06');await runner.run('M06');
   }
   // S01 stays open into M07: Jeffrey is then main target and errand giver at once.
-  if(id==='M11'){await runner.accept('S05');}
+  // The palisade (W01) is asked for after M11 (data/chapter1.js, after:'M11').
+  if(id==='M11'){await runner.accept('S05');await runner.accept('W01');did.add('W01:'+JSON.stringify(await defendPalisade(h,p)));}
   if(id==='M07'){await runner.run('S01');await runner.run('S05');await runner.accept('S06');}
   if(id==='M12'){await runner.run('S06',{until:'link'});const rows=residents('witch-cave','ghoul-warrior');if(rows.length)await p.fight({map:'witch-cave',kind:'ghoul-warrior',count:1},{count:1,source:rows});h.economy.grant('ghoul-mail',1);}
   if(id==='M08'){await runner.run('S06');}
@@ -443,11 +451,18 @@ async function playChapterOne(h,p,{errands=true,start='new',chapter=1}={}){
    await p.fight(step,{count:step.count-p.log().snapshot().count});
   }else if(step.type==='scene'){
    // 0.4: a told scene opens by itself at its place, after a breath; a step may carry the player to its map.
-   if(h.state.mapId!==step.map){if(step.carry){for(let i=0;i<40&&h.state.mapId!==step.map;i++){p.frames(10);await settle();}}else await p.goTo(step.map);}
+   if(h.state.mapId!==step.map){if(step.carry){for(let i=0;i<160&&h.state.mapId!==step.map;i++){p.frames(10);await settle();if(i>=40)await new Promise(resolve=>setTimeout(resolve,25));}}else await p.goTo(step.map);}
    if(step.at)Object.assign(h.player.position,{x:step.at.x,z:step.at.z});
    for(let i=0;i<60&&!h.shell.story.dialogueOpen;i++){p.frames(10);await settle(2);}
+   // A picture that goes dark first (party/stage-director.js) fades in real time.
+   for(let i=0;i<120&&!h.shell.story.dialogueOpen;i++){await new Promise(resolve=>setTimeout(resolve,25));p.frames(2);await settle(2);}
    if(!h.shell.story.dialogueOpen)p.note('막힘',`${quest.id}/${step.id} 장면이 열리지 않음 (맵 ${h.state.mapId}, 제 맵 ${step.map})`);else await p.finish();
    p.frames(3);
+  }else if(PARTY_STEPS.has(step.type)){
+   // What only the two bodies can do (party.js: her light, changing hands, the duel, his last stand) has no engine here:
+   // the player stands where it happens and the step is reported as party/chapter-stage.js reports it.
+   if(step.map&&h.state.mapId!==step.map)await p.goTo(step.map);if(step.at)Object.assign(h.player.position,{x:step.at.x,z:step.at.z});p.frames(3);
+   h.shell.story.chapterEvent({type:step.type,id:step.id});p.frames(3);await settle();if(h.shell.story.dialogueOpen)await p.finish();
   }else if(step.type==='reach'){
    if(h.state.mapId===step.map){const out=mapPath(step.map,'great-plains')?.[0]??'village';await p.goTo(out);}
    if(p.log().step()===step)await p.goTo(step.map);
