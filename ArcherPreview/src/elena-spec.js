@@ -94,7 +94,9 @@ export class ElenaBrain {
       const index=this.v03Phases===true&&!this.mourning&&this.nextSpell>=this.spells.length?this.drawSpell():this.nextSpell%this.spells.length;
       this.spell=(id&&this.spells.find(s=>(this.mourning?s.pattern:s.name)===id))||this.spells[index];this.lastSpell=index;this.nextSpell++;
     }
-    if(this.chapterMagic&&this.mourning&&!this.summoned&&this.hp<=this.maxHp*.5)this.spell=witchSummon;
+    // summonFailed (v03/elena-chapter-magic.js): nobody could rise. She tries once more, then goes on with her own spells
+    // (without it every cast after half health was the empty call).
+    if(this.chapterMagic&&this.mourning&&!this.summoned&&!(this.summonFailed>=2)&&this.hp<=this.maxHp*.5)this.spell=witchSummon;
     this.raysFired=0;
     this.afterCharge=false;
     // Snapshot on cast entry: changing the slider mid-telegraph cannot jump
@@ -114,10 +116,11 @@ export class ElenaBrain {
     this.start(clip,'attack');return this.spell;
   }
   // 0.4: the next spell of the chapter's Elena. The first round in its order, then a shuffled bag; never the same one
-  // twice in a row, no second poison while the first still stands, and only what reaches the player from here.
+  // twice in a row, no second poison while the first still stands, two other spells between two death rays, and only what
+  // reaches the player from here.
   nextRite(){
     const spells=this.spells,n=spells.length,distance=this.distance??6,random=this.random??Math.random;
-    const ready=i=>i!==this.lastSpell&&!(spells[i].magic==='poison'&&this.poisonWait>0),fits=i=>ready(i)&&(!spells[i].reach||distance>=spells[i].reach[0]&&distance<=spells[i].reach[1]);
+    const ready=i=>i!==this.lastSpell&&!(spells[i].magic==='poison'&&this.poisonWait>0)&&!(spells[i].magic==='ray'&&this.sinceRay<2),fits=i=>ready(i)&&(!spells[i].reach||distance>=spells[i].reach[0]&&distance<=spells[i].reach[1]);
     const queue=this.riteQueue??=spells.map((_,i)=>i);
     let at=queue.findIndex(fits);
     if(at<0){
@@ -126,7 +129,7 @@ export class ElenaBrain {
       for(let i=round.length-1;i>0;i--){const j=Math.floor(random()*(i+1)),k=round[i];round[i]=round[j];round[j]=k;}
       queue.push(...round);at=queue.findIndex(fits);if(at<0)at=queue.findIndex(ready);if(at<0)at=0;
     }
-    const index=queue.splice(at,1)[0];this.lastSpell=index;return spells[index];
+    const index=queue.splice(at,1)[0];this.lastSpell=index;this.sinceRay=spells[index].magic==='ray'?0:(this.sinceRay??2)+1;return spells[index];
   }
   drawSpell(){
     const bag=this.bag??=[],n=this.spells.length,random=this.random??Math.random;
