@@ -18,6 +18,12 @@ export function rowAt(rows,quests,quest,step){
  for(const row of rows){const at=placeIndex(quests,row.at);if(at>=0&&at<=now&&at>=best){found=row;best=at;}}
  return found;
 }
+// Who joins later in the act this row belongs to: built ahead, behind the arrival cover, instead of in the middle of a raid.
+export function joining(rows,row){
+ const act=row.at.split('/')[0]+'/',out=[];
+ for(let i=rows.indexOf(row)+1;i<rows.length&&rows[i].at.startsWith(act)&&!!rows[i].dark===!!row.dark;i++)for(const id of rows[i].members??[])if(!row.members.includes(id)&&!out.includes(id))out.push(id);
+ return out;
+}
 export function raidPlan(step,done){
  const r=step.raid;return {stage:1,queue:r.queue.slice(Math.min(done,r.queue.length)),hp:r.hp??1,damage:r.damage??1,elite:{hp:.6,damage:.75,...r.elite},eliteKind:'hobgoblin-boss',at:step.at,from:r.from,maxAlive:r.maxAlive??4};
 }
@@ -31,7 +37,7 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   // Past the last step the chapter has a row of its own ('#end'): the spring stays open to walk about in.
   const now=next??(content.PARTY&&story.started&&!quest?content.PARTY.find(item=>item.at==='#end')??content.PARTY.at(-1):null);
   if(now===row&&now)return;row=now;
-  party.set(now?.members?.length?{members:now.members,active:now.active,dark:now.dark,place:now.place,swap:now.swap,ghost:now.ghost,ghostAt:now.ghostAt,call:now.call}:null);
+  party.set(now?.members?.length?{members:now.members,active:now.active,dark:now.dark,place:now.place,swap:now.swap,ghost:now.ghost,ghostAt:now.ghostAt,call:now.call,soon:joining(content.PARTY,now)}:null);
   if(now?.from&&now.at===(quest?.id+'/'+step?.id))put(now.from);
   score(now?.music??null);
   paintSky();
