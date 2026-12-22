@@ -15,3 +15,24 @@ export function refreshPoseBranch(node,anchor){
   for(let current=node;current&&current!==anchor;current=current.parent)branch.push(current);
   for(let i=branch.length-1;i>=0;i--){branch[i].markAsDirty();branch[i].computeWorldMatrix();}
 }
+
+// A line of joints for a solver that reads and turns them many times in one frame (2026-12-23). A forced
+// computeWorldMatrix() builds the joint and every ancestor again on each call; a two-handed sword guard built 2,586
+// matrices a pose that way, a told scene 1,300. freshen() brings `top` and the joints up to date once, parents first.
+// From then on a plain computeWorldMatrix() is right as long as every turn is followed by markAsDirty() on its joint: only
+// what hangs from it is built again, when it is read. whole: every joint does hang from `top` (else keep the forced walk).
+export function createJointLine(top,joints){
+  const line=[],known=new Set([top]);let whole=!!top;
+  for(const joint of joints){
+    const way=[];let node=joint;while(node&&!known.has(node)){way.unshift(node);node=node.parent;}
+    if(joint&&!node)whole=false;else for(const one of way){known.add(one);line.push(one);}
+  }
+  // Marked and built one by one, from the top: a joint somebody else had marked keeps no clean child below it.
+  function branch(node){if(!node?.computeWorldMatrix||known.has(node))return;branch(node.parent);node.markAsDirty();node.computeWorldMatrix();}
+  return {
+    whole,joints:line,
+    freshen(){top.computeWorldMatrix(true);top.markAsDirty();top.computeWorldMatrix();for(let i=0;i<line.length;i++){const joint=line[i];joint.markAsDirty();joint.computeWorldMatrix();}},
+    // Something carried by one of them whose parent changes (a sword in the hand or in its sheath).
+    branch,
+  };
+}

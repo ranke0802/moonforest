@@ -23,6 +23,13 @@ const mBasis=new Matrix();
 const qTurn=new Quaternion(),qWorld=new Quaternion(),qParentInv=new Quaternion(),qTargetLocal=new Quaternion();
 const qId=Quaternion.Identity();
 
+// computeWorldMatrix(true) builds a joint's matrix and every ancestor's again, each time it is asked: a two-handed guard
+// built 2,586 matrices a frame for 28 joints (counted 2026-12-23). A caller that has brought the whole skeleton up to date
+// itself may say so (keepWalking(false)) for the length of its solve: from then on only what a turned joint carries is
+// built again, once, when it is read. Every turn in this file marks its joint, so the matrices are the same ones.
+let walkUp=true;
+export function keepWalking(on){walkUp=on!==false;}
+
 export function ensureQuat(node){
  if(!node.rotationQuaternion){
   node.rotationQuaternion=Quaternion.FromEulerAngles(node.rotation?.x??0,node.rotation?.y??0,node.rotation?.z??0);
@@ -34,22 +41,22 @@ export function ensureQuat(node){
 export function rotateBoneWorld(node,axis,radians){
  if(!node||!node.parent||Math.abs(radians)<1e-5)return;
  const q=ensureQuat(node);
- node.computeWorldMatrix(true);
+ node.computeWorldMatrix(walkUp);
  Quaternion.RotationAxisToRef(axis,radians,qTurn);
  qTurn.multiplyToRef(node.absoluteRotationQuaternion,qWorld);
- node.parent.computeWorldMatrix(true);
+ node.parent.computeWorldMatrix(walkUp);
  node.parent.absoluteRotationQuaternion.conjugateToRef(qParentInv);
  qParentInv.multiplyToRef(qWorld,q);
  q.normalize();
  node.markAsDirty();
- node.computeWorldMatrix(true);
+ node.computeWorldMatrix(walkUp);
 }
 
 // Slerp a bone toward a desired WORLD rotation quaternion (0-alloc).
 export function setNodeWorldQuaternion(node,wantWorldQuat,weight=1){
  if(!node||!node.parent||!(weight>1e-4))return;
  const q=ensureQuat(node);
- node.parent.computeWorldMatrix(true);
+ node.parent.computeWorldMatrix(walkUp);
  node.parent.absoluteRotationQuaternion.conjugateToRef(qParentInv);
  qParentInv.multiplyToRef(wantWorldQuat,qTargetLocal);
  qTargetLocal.normalize();
@@ -58,7 +65,7 @@ export function setNodeWorldQuaternion(node,wantWorldQuat,weight=1){
  else Quaternion.SlerpToRef(q,qTargetLocal,w,q);
  q.normalize();
  node.markAsDirty();
- node.computeWorldMatrix(true);
+ node.computeWorldMatrix(walkUp);
 }
 
 // Build a right-handed quaternion from orthonormal world basis (+X, +Y, +Z) -> outQuat.
@@ -86,7 +93,7 @@ export function quatFromWorldAxesToRef(axisX,axisY,axisZ,outQuat){
 // Align the bone's current vector `bone -> child` to `wantDir` in world space, blended by `weight`.
 export function alignBoneChildDir(bone,child,wantDir,weight=1){
  if(!bone||!child||!bone.parent||!(weight>1e-4))return;
- bone.computeWorldMatrix(true);child.computeWorldMatrix(true);
+ bone.computeWorldMatrix(walkUp);child.computeWorldMatrix(walkUp);
  child.absolutePosition.subtractToRef(bone.absolutePosition,vCur);
  if(vCur.lengthSquared()<1e-10)return;
  vCur.normalize();
@@ -95,14 +102,14 @@ export function alignBoneChildDir(bone,child,wantDir,weight=1){
  vWant.normalize();
  Quaternion.FromUnitVectorsToRef(vCur,vWant,qTurn);
  Quaternion.SlerpToRef(qId,qTurn,clamp01(weight),qTurn);
- bone.parent.computeWorldMatrix(true);
+ bone.parent.computeWorldMatrix(walkUp);
  bone.parent.absoluteRotationQuaternion.conjugateToRef(qParentInv);
  qTurn.multiplyToRef(bone.absoluteRotationQuaternion,qWorld);
  qParentInv.multiplyToRef(qWorld,ensureQuat(bone));
  bone.rotationQuaternion.normalize();
  bone.markAsDirty();
- bone.computeWorldMatrix(true);
- child.computeWorldMatrix(true);
+ bone.computeWorldMatrix(walkUp);
+ child.computeWorldMatrix(walkUp);
 }
 
 // Align any world vector fixed to `node` (e.g. a blade direction) to `wantDir` cleanly.
@@ -113,14 +120,14 @@ export function alignNodeWorldVector(node,currentWorldDir,wantWorldDir,weight=1)
  vCur.normalize();vWant.normalize();
  Quaternion.FromUnitVectorsToRef(vCur,vWant,qTurn);
  Quaternion.SlerpToRef(qId,qTurn,clamp01(weight),qTurn);
- node.computeWorldMatrix(true);
- node.parent.computeWorldMatrix(true);
+ node.computeWorldMatrix(walkUp);
+ node.parent.computeWorldMatrix(walkUp);
  node.parent.absoluteRotationQuaternion.conjugateToRef(qParentInv);
  qTurn.multiplyToRef(node.absoluteRotationQuaternion,qWorld);
  qParentInv.multiplyToRef(qWorld,ensureQuat(node));
  node.rotationQuaternion.normalize();
  node.markAsDirty();
- node.computeWorldMatrix(true);
+ node.computeWorldMatrix(walkUp);
 }
 
 // Exact minimum distance between line segment (p1..q1) and line segment (p2..q2) (0-alloc).
@@ -155,7 +162,7 @@ export function createBodyClearance({hips,spine2,neck,head,lUpLeg=null,lLeg=null
   headR=0.145*bodyScale;
   thighR=0.095*bodyScale;
   if(hips&&spine2){
-   hips.computeWorldMatrix(true);spine2.computeWorldMatrix(true);
+   hips.computeWorldMatrix(walkUp);spine2.computeWorldMatrix(walkUp);
    torsoA.copyFrom(hips.getAbsolutePosition());
    torsoB.copyFrom(spine2.getAbsolutePosition());
    torsoB.subtractToRef(torsoA,vTmp);
@@ -163,7 +170,7 @@ export function createBodyClearance({hips,spine2,neck,head,lUpLeg=null,lLeg=null
    ready=true;
   }
   if(neck&&head){
-   neck.computeWorldMatrix(true);head.computeWorldMatrix(true);
+   neck.computeWorldMatrix(walkUp);head.computeWorldMatrix(walkUp);
    headA.copyFrom(neck.getAbsolutePosition());
    headB.copyFrom(head.getAbsolutePosition());
    headB.subtractToRef(headA,vTmp);
@@ -172,8 +179,8 @@ export function createBodyClearance({hips,spine2,neck,head,lUpLeg=null,lLeg=null
    headA.copyFrom(torsoB);headB.copyFrom(torsoB);headB.y+=0.25*bodyScale;
   }
   if(lUpLeg&&lLeg&&rUpLeg&&rLeg){
-   lUpLeg.computeWorldMatrix(true);lLeg.computeWorldMatrix(true);
-   rUpLeg.computeWorldMatrix(true);rLeg.computeWorldMatrix(true);
+   lUpLeg.computeWorldMatrix(walkUp);lLeg.computeWorldMatrix(walkUp);
+   rUpLeg.computeWorldMatrix(walkUp);rLeg.computeWorldMatrix(walkUp);
    lThighA.copyFrom(lUpLeg.getAbsolutePosition());lThighB.copyFrom(lLeg.getAbsolutePosition());
    rThighA.copyFrom(rUpLeg.getAbsolutePosition());rThighB.copyFrom(rLeg.getAbsolutePosition());
    hasThighs=true;
@@ -256,7 +263,7 @@ export function solveArmIK(chain,targetWorld,poleWorldDir,{weight=1,clearance=nu
  if(clearance)clearance.pushOut(vD,handMargin,poleWorldDir);
 
  if(clavicle&&clavicle.parent&&clavicleShare>0){
-  clavicle.computeWorldMatrix(true);upper.computeWorldMatrix(true);
+  clavicle.computeWorldMatrix(walkUp);upper.computeWorldMatrix(walkUp);
   vA.copyFrom(clavicle.getAbsolutePosition());
   vB.copyFrom(upper.getAbsolutePosition());
   vD.subtractToRef(vB,vTmp);
@@ -271,7 +278,7 @@ export function solveArmIK(chain,targetWorld,poleWorldDir,{weight=1,clearance=nu
   }
  }
 
- upper.computeWorldMatrix(true);lower.computeWorldMatrix(true);hand.computeWorldMatrix(true);
+ upper.computeWorldMatrix(walkUp);lower.computeWorldMatrix(walkUp);hand.computeWorldMatrix(walkUp);
  vA.copyFrom(upper.getAbsolutePosition());
  vB.copyFrom(lower.getAbsolutePosition());
  vC.copyFrom(hand.getAbsolutePosition());
@@ -323,19 +330,19 @@ export function solveArmIK(chain,targetWorld,poleWorldDir,{weight=1,clearance=nu
  vElbow.subtractToRef(vA,vSE);
  alignBoneChildDir(upper,lower,vSE,w);
 
- lower.computeWorldMatrix(true);
+ lower.computeWorldMatrix(walkUp);
  vB.copyFrom(lower.getAbsolutePosition());
  vTmp2.set(vA.x+vST.x*d,vA.y+vST.y*d,vA.z+vST.z*d);
  vTmp2.subtractToRef(vB,vTmp);
  alignBoneChildDir(lower,hand,vTmp,w);
 
  if(Math.abs(twistRad)>1e-4){
-  lower.computeWorldMatrix(true);hand.computeWorldMatrix(true);
+  lower.computeWorldMatrix(walkUp);hand.computeWorldMatrix(walkUp);
   hand.absolutePosition.subtractToRef(lower.absolutePosition,vTmp);
   if(vTmp.lengthSquared()>1e-8){
    vTmp.normalize();
    rotateBoneWorld(lower,vTmp,twistRad*w);
-   hand.computeWorldMatrix(true);
+   hand.computeWorldMatrix(walkUp);
   }
  }
  return true;
@@ -348,7 +355,7 @@ export function solveLegIK(chain,footTargetWorld,kneePoleDir,{weight=1,footForwa
  if(!upper||!lower||!foot||!(weight>1e-4))return false;
  const w=clamp01(weight);
 
- upper.computeWorldMatrix(true);lower.computeWorldMatrix(true);foot.computeWorldMatrix(true);
+ upper.computeWorldMatrix(walkUp);lower.computeWorldMatrix(walkUp);foot.computeWorldMatrix(walkUp);
  vA.copyFrom(upper.getAbsolutePosition()); // Hip socket
  vB.copyFrom(lower.getAbsolutePosition()); // Knee
  vC.copyFrom(foot.getAbsolutePosition());  // Ankle
@@ -386,7 +393,7 @@ export function solveLegIK(chain,footTargetWorld,kneePoleDir,{weight=1,footForwa
  vElbow.subtractToRef(vA,vSE);
  alignBoneChildDir(upper,lower,vSE,w);
 
- lower.computeWorldMatrix(true);
+ lower.computeWorldMatrix(walkUp);
  vB.copyFrom(lower.getAbsolutePosition());
  vTmp2.set(vA.x+vST.x*d,vA.y+vST.y*d,vA.z+vST.z*d);
  vTmp2.subtractToRef(vB,vTmp);
