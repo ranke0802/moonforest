@@ -34,12 +34,12 @@ import { bearEncounterSize,bearApproachDistances } from './bear-size.js';
 import { sampleBoneCapsules } from './combat-runtime-core.js';
 import {BearCombatContact} from './bear-combat-contact.js';
 import {BearLocomotion} from './bear-locomotion.js';
+import {V03_MONSTER_HP_MULTIPLIER} from './v03/monster-hp.js';
 const EMPTY_CONTACTS=Object.freeze({hits:Object.freeze([]),hitStop:0});
 // 0.3 first-boss bear balance: grab spin-throw (Skill_02) = 50 and no bear blow exceeds 59
 // (including rear crits) so early players learn dodge/block/parry instead of getting one-shot.
 // 0.2 keeps BOSS_DAMAGE untouched.
-// 0.3 combat HP scaling: +200% (3x) across all 0.3 monsters & bosses while keeping 0.2, NPCs & Doppelganger untouched.
-export const V03_MONSTER_HP_MULTIPLIER=3;
+export {V03_MONSTER_HP_MULTIPLIER};
 // Identifies a boss currently committing a telegraphed red heavy/signature pattern:
 // heavy strikes still shove the boss back 2.2-3.2m for tactile impact, without cancelling the signature pattern.
 export function isBossSuperArmorHeavy(encounter){

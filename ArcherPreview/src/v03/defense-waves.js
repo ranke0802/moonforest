@@ -12,6 +12,7 @@
 import {t,speaker} from './i18n.js';
 import {ENEMY_ARENA_RADIUS,enemyLimitAt} from '../world-limits.js';
 import {stacklessError} from '../map-load-lifetime.js';
+import {V03_MONSTER_HP_MULTIPLIER} from './monster-hp.js';
 
 const STORE_KEY='v03-waves-v1';
 export const WAVE_KINDS=Object.freeze({goblin:'goblin-warrior',archer:'goblin-archer',elite:'hobgoblin-boss'});
@@ -64,7 +65,7 @@ export function tuneWaveFoe(enc,kind,plan){
   const profile={...base,damage:Math.round(base.damage*damageScale)};enc.profile=profile;
   // Melee and boss moves carry the brain's (unscaled) damage; shots read enc.profile.
   enc.attackDamage=event=>event?.damage!=null?Math.round(event.damage*damageScale):profile.damage;
-  const v03Mul=enc.world?.gameplayV03===true?3:1;
+  const v03Mul=enc.world?.gameplayV03===true?V03_MONSTER_HP_MULTIPLIER:1;
   if(enc.brain){enc.brain.maxHp=enc.brain.hp=Math.max(1,Math.round(base.hp*hpScale*v03Mul));}
  }
  enc.waveElite=elite;enc.v03Tuned=true;

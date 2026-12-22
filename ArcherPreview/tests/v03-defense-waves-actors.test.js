@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {FreeCamera,NullEngine,Scene,TransformNode,Vector3} from '@babylonjs/core';
 import '@babylonjs/loaders/glTF/index.js';
+import {V03_MONSTER_HP_MULTIPLIER} from '../src/v03/monster-hp.js';
 import {PlayerCombat} from '../src/player-combat.js';
 import {caveFogFallback} from '../src/cave-fog-binding.js';
 import {readBinaryMapContainer} from '../src/map-container.js';
@@ -97,7 +98,7 @@ test('a stage brings real foes in, marches them on the palisade, tunes their hit
   await until(()=>raid.alive===6&&!raid.pending,'the next one');
   assert.ok(battle.encounters.some(foe=>foe.kind==='hobgoblin-boss'));
   const elite=battle.encounters.find(foe=>foe.kind==='hobgoblin-boss');
-  assert.equal(elite.brain.maxHp,Math.round(CHAPTER_COMBAT['hobgoblin-boss'].hp*1.2*.6*3));assert.ok(elite.waveElite);
+  assert.equal(elite.brain.maxHp,Math.round(CHAPTER_COMBAT['hobgoblin-boss'].hp*1.2*.6*V03_MONSTER_HP_MULTIPLIER));assert.ok(elite.waveElite);
   assert.equal(raid.left,6);
  }finally{
   setEnemyTravelRule(null);raid.dispose();

@@ -1231,8 +1231,8 @@ test('0.3 Heavy Knockback shoves ALL bosses 2.2-3.2m (keeping red signature patt
   assert.equal(hob.mode, 'down', `Hobgoblin knocks down on ${HOBGOBLIN_DOWN_POISE_HITS}th heavy hit!`);
   assert.equal(hob.heavyPoiseHits, 0);
 
-  // 4. 0.3 HP multiplier constant = 3 (+200%)
-  assert.equal(V03_MONSTER_HP_MULTIPLIER, 3);
+  // 4. 0.3 HP multiplier constant = 2 (2026-12-22, was 3)
+  assert.equal(V03_MONSTER_HP_MULTIPLIER, 2);
 });
 
 test('Master difficulty uses full swordsmanship mastery (mid-range Vom Tag dash, thrust interrupt, fast bind reversal) while obeying stamina rules', () => {

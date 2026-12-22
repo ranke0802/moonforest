@@ -1,5 +1,9 @@
 # 0.3 변경 기록
 
+## 2026-12-22 · 몬스터 체력 배율 3배 → 2배 (사용자 지시)
+- 0.3의 모든 몬스터·보스 체력 배율을 3에서 2로 낮췄다(3배는 같은 날 12:12 커밋 2a05bdc0에서 들어감). 첫 늑대 900 → 600, 이야기 곰(M04) 1,740 → 1,160, 엘레나 1·2페이즈 3,600/5,400 → 2,400/3,600. 0.2·NPC·도플갱어는 그대로다.
+- `boss-encounter.js`·`story.js`·`defense-waves.js`에 따로 적혀 있던 3을 `src/v03/monster-hp.js`의 `V03_MONSTER_HP_MULTIPLIER` 하나로 모았다. 되돌리려면 이 값만 바꾼다.
+
 ## 2026-12-11 20시 50분 · S23 20분 실측 핫픽스 2건 (원경 산 `unfreeze()` 0.25초 전수 스캔 제거 + 풀숲 청크 LRU/2.2ms 시간 분할) (Neon)
 - **노을/새벽 45~162ms 규칙적 프리징 제거(`src/v03/remaster-theme.js`)**: 매 0.25초 시계 갱신마다 원경 산 단일 재질을 `unfreeze()/freeze()`해 Babylon.js가 씬 전체 1,000~3,164메시를 전수 스캔하던 버그를 수정(최초 1회만 `unfreeze()` 유지)하고, `world.sceneryInk.clearMonochrome()`도 `bgOutlines` 설정 변경 시에만 호출하도록 `lastBgOutlines` 가드 추가.
 - **이동 중 풀숲 200~1,070ms 히치 제거(`src/v03/nature-meadow.js`)**: `chunkCache.size > 220` 시 캐시 전량 `clear()`하던 스탬피드 버그를 360상한/64청크 LRU 부분 축출로 교체하고, 이동 시 신규 청크 빌드를 2.2ms(데스크톱 3.5ms) 프레임 시간 예산으로 점진 분할(가까운 청크 우선), `villageRoadDistance` 선분 AABB 1차 조기 기각·제곱거리 비교 적용.
