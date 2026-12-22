@@ -1,6 +1,7 @@
 // Draws the blossom road (cherry-layout.js) for one visit of the plains (story.js buildCast, disposed with the cast).
 // One model in two weights (4,494 and 1,830 triangles, the plains' own oak cut slimmer with a blossom's paint), each a
-// single thin-instanced mesh; which tree is drawn by which is sorted eight times a second (a crown in front of the player is seen through). Fallen petals are a third mesh that
+// single thin-instanced mesh; which tree is drawn by which is sorted eight times a second (a crown in front of the player is seen through,
+// a tree behind the eye and too far off for its shadow to reach the picture is not drawn). Fallen petals are a third mesh that
 // never moves; drifting petals a fourth, only near the trees and never more than PETALS.
 // season: 'bloom' in spring (and in chapter 1), 'green' after it.
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
@@ -16,7 +17,9 @@ import {createBossPreparation} from '../boss-preparation.js';
 import {loadOwnedModel} from './owned-model.js';
 
 export const CHERRY_URL=new URL('./models/cherry.glb',import.meta.url);
-export const CHERRY_VIEW=Object.freeze({near:30,back:34,sort:.12,petals:44,range:17,fallen:24,brightness:1.5,crown:3.1,ghost:.22});
+export const CHERRY_VIEW=Object.freeze({near:30,back:34,sort:.12,petals:44,range:17,fallen:24,brightness:1.5,crown:3.1,ghost:.22,shade:40,turn:.25});
+// m: the camera's view-projection; its last row gives the distance ahead of the eye. The whole tree has to be behind it.
+export function behindEye(m,row){return !!m&&row.x*m[3]+(row.y+4)*m[7]+row.z*m[11]+m[15]<-5*row.scale;}
 const S=new Vector3(),P=new Vector3(),Q=new Quaternion(),M=new Matrix();
 function petalMesh(name,scene,color){
  const mesh=new Mesh(name,scene),data=new VertexData();
@@ -27,7 +30,7 @@ function petalMesh(name,scene,color){
 }
 export function createCherryRoad({world,scene,places,season='bloom',random=Math.random,load=loadOwnedModel,day=()=>1}){
  const controller=new AbortController(),ground=(x,z)=>world.terrain?.heightAt?.(x,z)??0,casters=[];
- let asset=null,near=null,far=null,ghost=null,ghostAlpha=1,tries=0,petals=null,fallen=null,disposed=false,clock=0,drift=[],observer=null,last=0,shade=-1;
+ let asset=null,near=null,far=null,ghost=null,ghostAlpha=1,tries=0,petals=null,fallen=null,disposed=false,clock=0,drift=[],observer=null,last=0,shade=-1,aheadX=0,aheadZ=0;
  const rows=places.map(p=>({...p,y:ground(p.x,p.z)-.05,how:-1})),buffers={near:new Float32Array(rows.length*16),far:new Float32Array(rows.length*16),ghost:new Float32Array(rows.length*16)};
  for(const row of rows){row.matrix=new Float32Array(16);Quaternion.RotationAxisToRef(Vector3.UpReadOnly,row.yaw,Q);Matrix.ComposeToRef(S.setAll(row.scale),Q,P.copyFromFloats(row.x,row.y,row.z),M);M.copyToArray(row.matrix);}
  const settled=plant();
@@ -57,9 +60,9 @@ export function createCherryRoad({world,scene,places,season='bloom',random=Math.
   if(Math.hypot(eye.x+dx*k-row.x,eye.z+dz*k-row.z)>R)return false;const y=eye.y+(at.y-eye.y)*k;return y>low-.4&&y<high;
  }
  function sort(force=false){
-  const camera=scene.activeCamera,eye=camera?.globalPosition;if(!eye||!near)return;const at=camera.target??eye;let a=0,b=0,c=0,changed=force;
-  for(const row of rows){const d=Math.hypot(row.x-eye.x,row.z-eye.z),how=d<26&&hides(row,eye,at)?2:(row.how===1?d<CHERRY_VIEW.back:d<CHERRY_VIEW.near)?1:0;if(how!==row.how){row.how=how;changed=true;}}
-  if(!changed)return;for(const row of rows){if(row.how===2)buffers.ghost.set(row.matrix,16*c++);else if(row.how===1)buffers.near.set(row.matrix,16*a++);else buffers.far.set(row.matrix,16*b++);}
+  const camera=scene.activeCamera,eye=camera?.globalPosition;if(!eye||!near)return;const at=camera.target??eye,m=scene.getTransformMatrix?.()?.m??null;let a=0,b=0,c=0,changed=force;if(m){aheadX=m[3];aheadZ=m[11];}
+  for(const row of rows){const d=Math.hypot(row.x-eye.x,row.z-eye.z),how=d>CHERRY_VIEW.shade&&behindEye(m,row)?3:d<26&&hides(row,eye,at)?2:(row.how===1?d<CHERRY_VIEW.back:d<CHERRY_VIEW.near)?1:0;if(how!==row.how){row.how=how;changed=true;}}
+  if(!changed)return;for(const row of rows){if(row.how===2)buffers.ghost.set(row.matrix,16*c++);else if(row.how===1)buffers.near.set(row.matrix,16*a++);else if(row.how===0)buffers.far.set(row.matrix,16*b++);}
   if(c&&!ghost.thinInstanceCount)ghostAlpha=.9;
   for(const [mesh,n] of [[near,a],[far,b],[ghost,c]]){mesh.thinInstanceCount=n;if(n)mesh.thinInstanceBufferUpdated('matrix');mesh.setEnabled(n>0);}
  }
@@ -87,6 +90,8 @@ export function createCherryRoad({world,scene,places,season='bloom',random=Math.
   petals.thinInstanceCount=live;if(live)petals.thinInstanceBufferUpdated('matrix');if(petals.isEnabled(false)!==live>0)petals.setEnabled(live>0);
  }
  function update(dt){
+  // A cut or a quick turn does not wait for the next sort.
+  const m=scene.getTransformMatrix?.()?.m;if(m&&Math.abs(m[3]-aheadX)+Math.abs(m[11]-aheadZ)>CHERRY_VIEW.turn)clock=0;
   if((clock-=dt)<=0){clock=CHERRY_VIEW.sort;sort();
    // Unlit petals follow the hour.
    const light=Math.max(.16,Math.min(1,day()));if(petals&&Math.abs(light-shade)>.03){shade=light;petals.material.emissiveColor.set(.98*light,.80*light,.85*light);fallen.material.emissiveColor.set(.93*light,.72*light,.78*light);}}
@@ -94,7 +99,7 @@ export function createCherryRoad({world,scene,places,season='bloom',random=Math.
   blow(dt);
  }
  return {
-  settled,season,get count(){return rows.length;},
+  settled,season,get count(){return rows.length;},update,drawn:id=>rows.some(row=>row.id===id&&row.how!==3),
   inspect:()=>({trees:rows.length,near:near?.thinInstanceCount??0,far:far?.thinInstanceCount??0,petals:petals?.thinInstanceCount??0}),
   dispose(){
    if(disposed)return;disposed=true;controller.abort();if(observer)scene.onBeforeRenderObservable.remove(observer);
