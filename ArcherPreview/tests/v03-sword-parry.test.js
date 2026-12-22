@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseHTML } from 'linkedom';
 import { createV03LongswordRuntime } from '../src/v03/v03-longsword-runtime.js';
+import { PlaygroundInput } from '../src/input.js';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine.js';
 import { Scene } from '@babylonjs/core/scene.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
@@ -920,4 +921,58 @@ test('0.3 shield guard supports 360-degree swordsmanship-style movement (forward
     assert.ok(minSep > 0.10, `${c.label}: feet never collide/cross (min sep ${(minSep * 100).toFixed(1)}cm)`);
   }
   pose.dispose();
+});
+
+test('PlaygroundInput survives Pointer Lock without InvalidStateError and swordsmanship re-engages enemy auto-facing in combat', () => {
+  const { document, window } = parseHTML('<!doctype html><html><body><div id="app" data-hud-input="pc"><div id="joystick" hidden><div id="joystick-knob"></div></div><div id="joystick-hint"></div><button id="attack-button"></button><button id="guard-button"></button></div><canvas id="c"></canvas></body></html>');
+  const prevDoc = globalThis.document, prevWin = globalThis.window;
+  globalThis.document = document; globalThis.window = window;
+  try {
+    const canvas = document.getElementById('c');
+    canvas.focus = () => {};
+    canvas.hasPointerCapture = () => false;
+    canvas.releasePointerCapture = () => {};
+    let captureCalls = 0;
+    canvas.setPointerCapture = () => { captureCalls++; throw new DOMException('InvalidStateError', 'InvalidStateError'); };
+    // Simulate active Pointer Lock on canvas
+    Object.defineProperty(document, 'pointerLockElement', { configurable: true, value: canvas });
+
+    let attackHeld = false;
+    const cam = { alpha: -Math.PI / 2, beta: 1.2, radius: 4.8 };
+    const input = new PlaygroundInput(canvas, cam, {
+      setAttackHeld: held => { attackHeld = held; },
+      canMove: () => true,
+    });
+    assert.doesNotThrow(() => {
+      input.pointerDown({ pointerType: 'mouse', pointerId: 1, button: 0, buttons: 1, clientX: 200, clientY: 200, preventDefault() {} });
+    }, 'pointerDown during pointer lock must not throw InvalidStateError');
+    assert.equal(captureCalls, 0, 'skips setPointerCapture while pointerLockElement is active');
+    assert.equal(attackHeld, true, 'mouse button update still runs after skipping capture');
+
+    // Even without pointerLockElement, a throwing setPointerCapture is safely caught
+    Object.defineProperty(document, 'pointerLockElement', { configurable: true, value: null });
+    assert.doesNotThrow(() => {
+      input.pointerDown({ pointerType: 'mouse', pointerId: 2, button: 0, buttons: 1, clientX: 200, clientY: 200, preventDefault() {} });
+    }, 'setPointerCapture throwing InvalidStateError is caught cleanly');
+    input.dispose();
+
+    // Swordsmanship auto-facing turns actor toward active enemy/doppelganger during combat
+    const actor = { position: new Vector3(0, 0, 0), rotation: { y: 0 }, getDescendants: () => [] };
+    const dop = { active: true, position: new Vector3(2.0, 0, 0.0) }; // Target at +X (wantYaw = +PI/2)
+    const rt = createV03LongswordRuntime({
+      doc: document, root: document.getElementById('app'), canvas,
+      getWorld: () => null, getPlayer: () => actor, getAnimator: () => null,
+      getController: () => ({ state: 'idle', action: { state: 'idle' }, spendStamina: () => true }),
+      getCamera: () => ({ alpha: -Math.PI / 2 }),
+      getBattle: () => ({ combatCount: 1, encounters: [] }),
+      getScabbard: () => null, getMoveInput: () => ({ x: 0, y: 0 }),
+      isEligible: () => true, getDoppelganger: () => dop,
+    });
+    rt.lever.triggerGuard('zwerch_hub', { keepHolding: true });
+    for (let i = 0; i < 30; i++) rt.stepBeforeAnim(0.03, { x: 0, y: 0 });
+    assert.ok(Math.abs(actor.rotation.y - Math.PI / 2) < 0.08, `actor auto-faces active opponent (+PI/2), got ${actor.rotation.y.toFixed(3)}`);
+    rt.dispose();
+  } finally {
+    globalThis.document = prevDoc; globalThis.window = prevWin;
+  }
 });

@@ -170,7 +170,7 @@ export function createLeverPadUI({
       if (leftPointerId !== null) return;
       e.preventDefault(); e.stopPropagation();
       leftPointerId = e.pointerId;
-      leftHost.setPointerCapture?.(e.pointerId);
+      if (!document.pointerLockElement) try { leftHost.setPointerCapture?.(e.pointerId); } catch {}
       const rect = leftHost.getBoundingClientRect();
       leftOriginX = rect.left + rect.width * 0.5;
       leftOriginY = rect.top + rect.height * 0.5;
@@ -293,7 +293,7 @@ export function createLeverPadUI({
       lastLeverPointerType = ptrType;
       engagedLeverThisPress = false;
       deferredForDraw = true;
-      if (source === 'pad' && !isPointerLocked()) rightHost.setPointerCapture?.(e.pointerId);
+      if (source === 'pad' && !document.pointerLockElement) try { rightHost.setPointerCapture?.(e.pointerId); } catch {}
       deferredPressInfo = {
         source,
         useRectCenter,
@@ -313,7 +313,7 @@ export function createLeverPadUI({
     leverSource = source;
     lastLeverPointerType = e.pointerType || 'mouse';
     engagedLeverThisPress = wasLockedOrGrace || source === 'pad';
-    if (source === 'pad' && !isPointerLocked()) rightHost.setPointerCapture?.(e.pointerId);
+    if (source === 'pad' && !document.pointerLockElement) try { rightHost.setPointerCapture?.(e.pointerId); } catch {}
     let ox = e.clientX, oy = e.clientY;
     let immediate = false;
     const isTouchMorphBtn = e.pointerType !== 'mouse' && source === 'pad' && !rightHost.classList.contains('is-lever-open');
@@ -446,7 +446,7 @@ export function createLeverPadUI({
     canvas.addEventListener('pointerdown', e => {
       e.preventDefault();
       canvas.focus?.({ preventScroll: true });
-      if (!isPointerLocked()) canvas.setPointerCapture?.(e.pointerId);
+      if (!document.pointerLockElement) try { canvas.setPointerCapture?.(e.pointerId); } catch {}
 
       if (e.pointerType === 'mouse') {
         mousePointerId = e.pointerId;

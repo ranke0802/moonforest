@@ -107,7 +107,9 @@ export class PlaygroundInput {
     if (document.querySelector('dialog[open]')) return;
     e.preventDefault();
     this.canvas.focus({ preventScroll: true });
-    this.canvas.setPointerCapture(e.pointerId);
+    if (!document.pointerLockElement) {
+      try { this.canvas.setPointerCapture(e.pointerId); } catch { /* Pointer lock or synthetic/ended pointer. */ }
+    }
     if (e.pointerType === 'mouse') { this.mousePointer = e.pointerId; this.updateMouseButtons(e); return; }
     const box = this.canvas.getBoundingClientRect();
     const inMoveZone = e.clientX - box.left < box.width * .42 && e.clientY - box.top > box.height * .55;
@@ -127,7 +129,7 @@ export class PlaygroundInput {
   pointerMove(e) {
     if(this.suspended)return;
     if (e.pointerType === 'mouse') {
-      if (this.mousePointer === e.pointerId && this.canvas.hasPointerCapture(e.pointerId)) this.updateMouseButtons(e);
+      if (this.mousePointer === e.pointerId && (this.canvas.hasPointerCapture(e.pointerId) || document.pointerLockElement === this.canvas)) this.updateMouseButtons(e);
       return;
     }
     if (e.pointerId === this.joystickPointer) { this.moveStick(e); return; }
@@ -192,7 +194,9 @@ export class PlaygroundInput {
     // Continue the remaining button, but still cancel on blur or pointercancel.
     if (e.type === 'lostpointercapture' && this.mousePointer === e.pointerId && this.mouseChordReleased && e.buttons === this.mouseButtons) {
       this.mouseChordReleased = false;
-      this.canvas.setPointerCapture(e.pointerId);
+      if (!document.pointerLockElement) {
+        try { this.canvas.setPointerCapture(e.pointerId); } catch { /* Pointer lock or released pointer. */ }
+      }
       return;
     }
     // A cancelled mouse pointer may own attack and camera buttons together;

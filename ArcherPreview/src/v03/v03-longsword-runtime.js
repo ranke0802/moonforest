@@ -1107,16 +1107,29 @@ export function createV03LongswordRuntime({
     constrainPlayer?.(vBefore);
     getWorld?.()?.terrain?.place?.(actor.position);
 
-    // NO enemy auto-targeting rotation (2026-12-22 user feedback: auto-locking enemy spins the camera/heading confusingly!).
-    // During sprint, face movement direction; during swordsmanship guard/walk/cut, stay cleanly aligned to screen forward!
+    // Face opponent (Doppelganger or nearest engaged enemy) unless sprinting away;
+    // outside combat, stay cleanly aligned to screen forward.
     if (sprinting) {
       const wantYaw = Math.atan2(uDirX, uDirZ);
       actor.rotation.y = wrapAngle(actor.rotation.y + wrapAngle(wantYaw - actor.rotation.y) * (1 - Math.exp(-12 * dt)));
     } else {
-      const camFwdYaw = Math.atan2(cFwdX, cFwdZ);
-      const rate = postRollFaceTimer > 0 ? 22 : 12;
-      if (postRollFaceTimer > 0) postRollFaceTimer = Math.max(0, postRollFaceTimer - dt);
-      actor.rotation.y = wrapAngle(actor.rotation.y + wrapAngle(camFwdYaw - actor.rotation.y) * (1 - Math.exp(-rate * dt)));
+      const dop = getDoppelganger?.();
+      const battle = getBattle?.();
+      const hasLockTarget = !!(dop?.active || (battle?.combatCount > 0));
+      if (hasLockTarget) {
+        postRollFaceTimer = 0;
+        const tgt = findCombatTargetWorld(actor);
+        const tx = tgt.x - actor.position.x, tz = tgt.z - actor.position.z;
+        if (tx * tx + tz * tz > 0.16) {
+          const wantYaw = Math.atan2(tx, tz);
+          actor.rotation.y = wrapAngle(actor.rotation.y + wrapAngle(wantYaw - actor.rotation.y) * (1 - Math.exp(-9.5 * dt)));
+        }
+      } else {
+        const camFwdYaw = Math.atan2(cFwdX, cFwdZ);
+        const rate = postRollFaceTimer > 0 ? 22 : 12;
+        if (postRollFaceTimer > 0) postRollFaceTimer = Math.max(0, postRollFaceTimer - dt);
+        actor.rotation.y = wrapAngle(actor.rotation.y + wrapAngle(camFwdYaw - actor.rotation.y) * (1 - Math.exp(-rate * dt)));
+      }
     }
 
     const movedX = actor.position.x - vBefore.x, movedZ = actor.position.z - vBefore.z;
@@ -1186,10 +1199,12 @@ export function createV03LongswordRuntime({
       return null;
     }
     const dop = getDoppelganger?.();
+    const battle = getBattle?.();
+    const tgt = (dop?.active || (battle?.combatCount > 0)) ? findCombatTargetWorld(actor) : null;
     bio.apply({
       leverState: ls,
       floorY: actor.position.y,
-      targetWorldPos: null, // No auto-target head twist; keep clean forward view!
+      targetWorldPos: tgt,
       walk: walkState,
       bindPull: dop?.active ? dop.playerBindPull : null,
     });

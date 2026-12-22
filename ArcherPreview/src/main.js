@@ -2576,7 +2576,8 @@ try {
   attackButton.addEventListener('pointerdown', event => {
     if (event.button !== 0 || !ready) return;
     event.preventDefault(); lastPointerAttack = performance.now();
-    attackButton.setPointerCapture(event.pointerId); setAttackHeld(`button:${event.pointerId}`, true,event.pointerType);
+    if (!document.pointerLockElement) try { attackButton.setPointerCapture(event.pointerId); } catch {}
+    setAttackHeld(`button:${event.pointerId}`, true,event.pointerType);
   });
   attackButton.addEventListener('pointerup', event => setAttackHeld(`button:${event.pointerId}`, false));
   attackButton.addEventListener('pointercancel', event => cancelAttackInput(`button:${event.pointerId}`));
