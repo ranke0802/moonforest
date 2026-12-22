@@ -88,6 +88,7 @@ import {inspectContentRuntimeBudget} from './content-runtime-budget.js';
 import './map-resource-inspector.css';
 import { BossBattle } from './boss-battle.js';
 import {releaseNpcInteriorInkResources,setupInteriorInkSettings} from './character-interior-ink.js';
+import {setInkScreenFade} from './character-ink-shaders.js';
 import { BossSelection, bossSelectionHelp, summonSelectedBoss } from './boss-selection.js';
 import {MonsterSelection,MONSTER_NAMES,monsterSelectionHelp,summonSelectedMonster} from './monster-selection.js';
 import { loadVillage } from './village-environment.js';
@@ -456,6 +457,7 @@ const buildingTextures=versionRoute.edition
 if(import.meta.hot)import.meta.hot.dispose(()=>buildingTextures?.dispose());
 const movementSpeedSettings=setupMovementSpeedSettings({host:$('#common-speed-settings .settings-section-body'),storage:equipmentStorage,onChange:value=>controller?.setMovementSpeed?.(value)});
 const swordTrailSettings=setupSwordTrailSettings({host:$('.settings-display-options'),storage:equipmentStorage,onChange:value=>{swordTrail?.setEnabled(value);renderActivity.wake();frameLoop?.invalidate();}});
+setInkScreenFade(!!versionRoute.edition);
 const interiorInkSettings=setupInteriorInkSettings({...(versionRoute.edition?{key:'moonforest-interior-ink-v3'}:null),host:$('.settings-display-options'),storage:equipmentStorage,onToggle:setInteriorLinesEnabled,onChange:()=>{renderActivity.wake();frameLoop?.invalidate();}});
 const qualityRestore=setupQualityRestoreSettings({...qualityRestoreConfigFor({edition:versionRoute.edition,touchDevice}),host:$('.settings-display-options'),storage:equipmentStorage,onChange:value=>{setFarOutlinesEnabled(value.farOutlines);applyAdaptiveShadows();renderActivity.wake();frameLoop?.invalidate();}});setFarOutlinesEnabled(effectiveQualityRestore().farOutlines);
 if(import.meta.hot)import.meta.hot.dispose(()=>swordTrailSettings.dispose());

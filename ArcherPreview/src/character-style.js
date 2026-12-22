@@ -1,6 +1,7 @@
-import {MaterialPluginBase,VertexBuffer} from '@babylonjs/core';
+import {Material,MaterialPluginBase,VertexBuffer} from '@babylonjs/core';
 import {firstPersonCut,firstPersonCoverage,firstPersonFlashes} from './first-person-surface.js';
 import {CHARACTER_STYLE_DEFAULTS} from './character-style-settings.js';
+import {INK_FADE,inkScreenFade,inkScreenFadeEnabled} from './character-ink-shaders.js';
 
 const scenes=new WeakMap(),surfacePlugins=new WeakMap(),inkPlugins=new WeakMap();
 // Master switch for every drawn interior line (material ink on the hero,
@@ -57,11 +58,21 @@ export function registerCharacterInk(mesh,group){
   entries.add(mesh);mesh.onDisposeObservable.addOnce(()=>entries.delete(mesh));applyInkEnabled(mesh);
 }
 
+// CSS pixels one metre covers at this mesh. The crease ink below reads the change from one pixel to the next: on a small,
+// far character every pixel is a crease, so its strength follows the size on the screen (character-ink-shaders.js).
+const CREASE_HEIGHT=1.8;
+function creaseFade(mesh,engine){
+  const camera=mesh.getScene()?.activeCamera,center=mesh.getBoundingInfo?.().boundingSphere?.centerWorld,eye=camera?.globalPosition;
+  if(!inkScreenFadeEnabled()||!center||!eye||!(camera.fov>0))return 1;
+  const distance=Math.hypot(center.x-eye.x,center.y-eye.y,center.z-eye.z);
+  return inkScreenFade(CREASE_HEIGHT*(engine?.getRenderingCanvas?.()?.clientHeight||engine?.getRenderHeight?.()||720)/(2*Math.tan(camera.fov/2)*Math.max(.1,distance)));
+}
+
 export class CharacterSurfaceStyle extends MaterialPluginBase{
   constructor(material){super(material,'MoonforestCharacterStyle',335,{MOONFOREST_CHARACTER_STYLE:true},true,false);this.doNotSerialize=true;this.registerForExtraEvents=true;this._enable(true);}
   getClassName(){return 'MoonforestCharacterSurfaceStyle';}
   getUniforms(){return {ubo:[{name:'characterPaint',size:2,type:'vec2'},{name:'firstPersonNear',size:1,type:'float'},{name:'firstPersonFlash',size:1,type:'float'}],fragment:'uniform vec2 characterPaint; uniform float firstPersonNear; uniform float firstPersonFlash;'};}
-  hardBindForSubMesh(buffer,_scene,_engine,subMesh){
+  hardBindForSubMesh(buffer,_scene,engine,subMesh){
     const mesh=subMesh.getRenderingMesh(),style=mesh.metadata?.elenaInlineFlash?neutral:characterStyleFor(mesh);
     const boss=mesh.metadata?.characterStyleGroup==='boss'&&!mesh.metadata?.elenaInlineFlash;
     // Other monsters predate Elena's painted bands. The common default must be
@@ -70,7 +81,7 @@ export class CharacterSurfaceStyle extends MaterialPluginBase{
     const near=firstPersonCoverage(mesh);
     buffer.updateFloat('firstPersonNear',near);
     buffer.updateFloat('firstPersonFlash',near&&!mesh.metadata?.elenaInlineFlash?(firstPersonFlashes.get(mesh)??0):0);
-    buffer.updateFloat2('characterPaint',style.brightness/(boss?1.4:1),drawInterior?Math.max(0,style.internalStrength-(boss ? .26 : 0)):0);
+    buffer.updateFloat2('characterPaint',style.brightness/(boss?1.4:1),drawInterior?Math.max(0,style.internalStrength-(boss ? .26 : 0))*creaseFade(mesh,engine):0);
   }
   getCustomCode(type){if(type!=='fragment')return null;return {CUSTOM_FRAGMENT_MAIN_BEGIN:firstPersonCut,CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR:'finalColor.rgb = mix(finalColor.rgb, vec3(1.0), firstPersonFlash);',CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION:`
     float characterPaintFactor = characterPaint.x;
@@ -86,25 +97,42 @@ export class CharacterSurfaceStyle extends MaterialPluginBase{
 
 // The approved warrior already contains inverted-hull geometry. Keep it and
 // add a signed pixel correction after skinning; zero exactly preserves its pose.
+// 0.4 (inkHull): that hull is .6 to .9 mm thick plus .15 px, about .3 px at 6 m on a 1080 screen, and less than the
+// step between two antialiasing samples: 13 % of a line's length had no ink at 6 m and 24 % at 11 m (4x; 41 % and 53 %
+// with 2x), other places every frame. The hull is now held at INK_FADE.hullFloor device pixels and blended with
+// the share of ink its own width would have given: as dark as before on average, whole and still.
 export class AuthoredCharacterInk extends MaterialPluginBase{
   constructor(material){super(material,'MoonforestAuthoredInk',340,{MOONFOREST_AUTHORED_INK:true},true,false);this.doNotSerialize=true;this.registerForExtraEvents=true;this._enable(true);}
   getClassName(){return 'MoonforestAuthoredCharacterInk';}
-  getUniforms(){return {ubo:[{name:'characterInk',size:4,type:'vec4'},{name:'firstPersonNear',size:1,type:'float'}],vertex:'uniform vec4 characterInk;',fragment:'uniform vec4 characterInk; uniform float firstPersonNear;'};}
+  getUniforms(){return {ubo:[{name:'characterInk',size:4,type:'vec4'},{name:'inkHull',size:4,type:'vec4'},{name:'firstPersonNear',size:1,type:'float'}],vertex:'uniform vec4 characterInk; uniform vec4 inkHull;',fragment:'uniform vec4 characterInk; uniform vec4 inkHull; uniform float firstPersonNear;'};}
   hardBindForSubMesh(buffer,_scene,engine,subMesh){
     const mesh=subMesh.getRenderingMesh(),style=characterStyleFor(mesh),canvas=engine.getRenderingCanvas();
     buffer.updateFloat('firstPersonNear',firstPersonCoverage(mesh));
+    // x: baked thickness in metres, y: least width in CSS px (0: opaque, its own width), z: which way the normals point.
+    buffer.updateFloat4('inkHull',INK_FADE.hullMetres,this.fades?INK_FADE.hullFloor*(engine.getHardwareScalingLevel?.()||1):0,mesh.metadata.characterInkNormalSign??-1,0);
     buffer.updateFloat4('characterInk',style.outlineWidth*(mesh.metadata.characterInkNormalSign??-1),style.outline?1:0,canvas?.clientWidth||engine.getRenderWidth(),canvas?.clientHeight||engine.getRenderHeight());
   }
-  getCustomCode(type){if(type==='vertex')return {CUSTOM_VERTEX_MAIN_END:`
+  // Blended, but it still writes depth like the opaque hull it replaces, so nothing behind it is drawn over the line.
+  fade(){this.fades=true;const m=this._material;m.transparencyMode=Material.MATERIAL_ALPHABLEND;m.forceDepthWrite=true;}
+  getCustomCode(type){if(type==='vertex')return {CUSTOM_VERTEX_DEFINITIONS:'varying float vInkThin;',CUSTOM_VERTEX_MAIN_END:`
+    vInkThin = 1.0;
     #ifdef NORMAL
-    if (characterInk.x != 0.0) {
+    float inkPush = characterInk.x;
+    if (inkHull.y > 0.0) {
+      float inkPerMetre = length(vec3(viewProjection[0][1],viewProjection[1][1],viewProjection[2][1]))*characterInk.w*0.5/max(gl_Position.w,0.001);
+      float inkWidth = max(0.0,characterInk.x*inkHull.z+inkHull.x*inkPerMetre);
+      float inkHeld = max(inkWidth,inkHull.y);
+      inkPush += inkHull.z*(inkHeld-inkWidth);
+      vInkThin = inkWidth/inkHeld;
+    }
+    if (inkPush != 0.0) {
       vec3 inkNormal = normalize(mat3(finalWorld)*normalUpdated);
       vec4 inkDisplaced = viewProjection*(worldPos+vec4(inkNormal,0.0));
       vec2 inkDelta = (inkDisplaced.xy/inkDisplaced.w-gl_Position.xy/gl_Position.w)*characterInk.zw;
-      if (dot(inkDelta,inkDelta) > .000001) gl_Position.xy += normalize(inkDelta)*characterInk.x*2.0/characterInk.zw*gl_Position.w;
+      if (dot(inkDelta,inkDelta) > .000001) gl_Position.xy += normalize(inkDelta)*inkPush*2.0/characterInk.zw*gl_Position.w;
     }
     #endif
-  `};if(type==='fragment')return {CUSTOM_FRAGMENT_MAIN_BEGIN:firstPersonCut+'\nif (characterInk.y < .5) discard;'};return null;}
+  `};if(type==='fragment')return {CUSTOM_FRAGMENT_DEFINITIONS:'varying float vInkThin;',CUSTOM_FRAGMENT_MAIN_BEGIN:firstPersonCut+'\nif (characterInk.y < .5) discard;',CUSTOM_FRAGMENT_UPDATE_ALPHA:'alpha *= vInkThin;'};return null;}
 }
 export function applyCharacterSurfaceStyle(asset,group){
   for(const mesh of asset.meshes){
@@ -113,6 +141,7 @@ export function applyCharacterSurfaceStyle(asset,group){
     const material=mesh.material;if(material?.getClassName()!=='PBRMaterial')continue;
     if(/outline/i.test(mesh.name)||/outline/i.test(material.name)){
       if(!inkPlugins.has(material)){inkPlugins.set(material,new AuthoredCharacterInk(material));}
+      if(group==='player'&&inkScreenFadeEnabled()&&INK_FADE.hullFloor>0)inkPlugins.get(material).fade();
       if(mesh.metadata.characterInkNormalSign===undefined){
         const p=mesh.getVerticesData(VertexBuffer.PositionKind),n=mesh.getVerticesData(VertexBuffer.NormalKind),center=mesh.getBoundingInfo().boundingBox.center;
         let direction=0;for(let i=0;p&&n&&i<p.length;i+=3)direction+=(p[i]-center.x)*n[i]+(p[i+1]-center.y)*n[i+1]+(p[i+2]-center.z)*n[i+2];

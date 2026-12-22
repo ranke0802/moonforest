@@ -3,12 +3,30 @@
 export const NPC_INK_DEPTH_EPSILON=1e-6;
 export const NPC_INK_OFFSETS=Object.freeze([[1,0],[-1,0],[0,1],[0,-1],[.707,.707],[-.707,.707],[.707,-.707],[-.707,-.707]].map(Object.freeze));
 
+// Drawn lines and the picture's size (0.4, red-team report 2026-12-22: hair and inner lines sparkled and broke up past
+// about 6 m). A line thinner than the picture can hold has to grow paler, not end or flicker:
+// - inner lines (this pass, and the crease ink of character-style.js) fade with the character's height on the screen;
+// - the hero's outline hull never gets thinner than `hullFloor` device pixels, and its ink is thinned by what was added.
+// Off until the edition turns it on (main.js), so 0.2 keeps its picture.
+export const INK_FADE=Object.freeze({
+ full:300,gone:120,   // character height in CSS px: all ink above, none below (PC 1080: about 10 m and 25 m)
+ hullFloor:.9,        // device px; 0 switches the hull back to an opaque line of its own width
+ hullMetres:.0008,    // thickness baked into the hero's hull (hair .62, face .80, body .91 mm)
+});
+let screenFade=false;
+export function setInkScreenFade(value){screenFade=!!value;}
+export const inkScreenFadeEnabled=()=>screenFade;
+export function inkScreenFade(heightPx){
+ if(!screenFade)return 1;
+ const t=Math.max(0,Math.min(1,(heightPx-INK_FADE.gone)/(INK_FADE.full-INK_FADE.gone)));return t*t*(3-2*t);
+}
+
 export function buildNpcInkFragment({maxProfiles=64}={}){
   if(!Number.isInteger(maxProfiles)||maxProfiles<2||maxProfiles>64)throw new RangeError('NPC ink needs2..64 profiles, with index0 reserved.');
   return `precision highp float;
 varying vec2 vUV;
 uniform sampler2D textureSampler,tNormal,tDepth,tSceneDepth;
-uniform vec2 texel,nearFar;
+uniform vec2 texel,nearFar,inkFade;
 uniform float pixelWorldFactor,reverseDepth;
 uniform vec3 ink;
 uniform vec2 npcProfiles[${maxProfiles}];
@@ -46,6 +64,8 @@ void main(){
   e=max(e,edgeAt(vec2(.707,.707),n,z,profile.x));e=max(e,edgeAt(vec2(-.707,.707),n,z,profile.x));e=max(e,edgeAt(vec2(.707,-.707),n,z,profile.x));e=max(e,edgeAt(vec2(-.707,-.707),n,z,profile.x));
   if(e<.035){gl_FragColor=base;return;}
   float alpha=clamp(e*profile.y,0.,.9);
+  // inkFade: the character height in CSS px (x full, y gone) between which the lines grow paler. 0: no fade.
+  if(inkFade.x>0.)alpha*=smoothstep(inkFade.y,inkFade.x,profile.x/max(z*pixelWorldFactor,.000001));
   gl_FragColor=vec4(mix(base.rgb,ink,alpha),base.a);
 }
 `;
@@ -74,7 +94,7 @@ export function npcInkEdgeAt({offset,normal:n,neighborNormal:nn,z,neighborZ,pixe
   return Math.max(depthLine,normalLine*.78);
 }
 
-export function evaluateNpcInk({base,center,neighbors,nearFar,pixelWorldFactor,profiles=[],ink=[.052,.040,.054],reverseDepth=false}){
+export function evaluateNpcInk({base,center,neighbors,nearFar,pixelWorldFactor,profiles=[],ink=[.052,.040,.054],reverseDepth=false,fade=null}){
   const profileIndex=Math.floor((center.alpha-.5)*128+.5),unchanged=()=>({color:[...base],alpha:0,edge:0,profileIndex});
   if(center.alpha<.5||npcInkDepthOccluded(center.depth,center.sceneDepth,reverseDepth))return unchanged();
   const profile=profiles[profileIndex]??[1.85,.25],n=normal(center.rgb),z=npcInkViewDistance(center.depth,nearFar,reverseDepth);let edge=0;
@@ -83,6 +103,6 @@ export function evaluateNpcInk({base,center,neighbors,nearFar,pixelWorldFactor,p
     edge=Math.max(edge,npcInkEdgeAt({offset:NPC_INK_OFFSETS[i],normal:n,neighborNormal:normal(other.rgb),z,neighborZ:npcInkViewDistance(other.depth,nearFar,reverseDepth),pixelWorldFactor,scale:profile[0]}));
   }
   if(edge<.035)return {...unchanged(),edge};
-  const alpha=clamp(edge*profile[1],0,.9),color=base.map((channel,index)=>index<3?channel*(1-alpha)+ink[index]*alpha:channel);
+  const alpha=clamp(edge*profile[1],0,.9)*(fade?smoothstep(fade[1],fade[0],profile[0]/(z*pixelWorldFactor)):1),color=base.map((channel,index)=>index<3?channel*(1-alpha)+ink[index]*alpha:channel);
   return {color,alpha,edge,profileIndex};
 }

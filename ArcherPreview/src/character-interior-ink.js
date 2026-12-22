@@ -1,6 +1,6 @@
 import {Color3,Color4,Constants,Effect,Matrix,PostProcess,RenderTargetTexture,ShaderMaterial,ThinTexture} from '@babylonjs/core';
 import {BindBonesParameters} from '@babylonjs/core/Materials/materialHelper.functions.js';
-import {buildNpcInkFragment} from './character-ink-shaders.js';
+import {buildNpcInkFragment,INK_FADE,inkScreenFadeEnabled} from './character-ink-shaders.js';
 import {bindCaveFogMaterial,readyShaderEffect} from './cave-fog-binding.js';
 import {CAVE_FOG_GLSL} from './cave-fog-cover.js';
 import {actorIntersectsCamera} from './mourning-camera-culling.js';
@@ -91,7 +91,7 @@ function makeManager(scene,onDisposed=null){
   target.createDepthStencilTexture(0,false,false,1,Constants.TEXTUREFORMAT_DEPTH32_FLOAT,'npc-interior-own-depth');
   const shaderName='moonforestNpcInterior'+maximumProfiles;
   Effect.ShadersStore[shaderName+'PixelShader']??=buildNpcInkFragment({maxProfiles:maximumProfiles});
-  post=new PostProcess('npc-interior-ink',shaderName,['texel','nearFar','pixelWorldFactor','ink','npcProfiles','reverseDepth'],['tNormal','tDepth','tSceneDepth'],1,null,Constants.TEXTURE_NEAREST_SAMPLINGMODE,engine);
+  post=new PostProcess('npc-interior-ink',shaderName,['texel','nearFar','pixelWorldFactor','ink','npcProfiles','reverseDepth','inkFade'],['tNormal','tDepth','tSceneDepth'],1,null,Constants.TEXTURE_NEAREST_SAMPLINGMODE,engine);
   // Become the first pass, so its own input stores the main world's existing
   // depth. No second world render, shared-depth mutation, or hidden wall ink.
   post.samples=samplesFor(camera);
@@ -116,6 +116,7 @@ function makeManager(scene,onDisposed=null){
    effect.setFloat2('nearFar',camera.minZ,camera.maxZ);
    effect.setFloat('pixelWorldFactor',2*Math.tan(camera.fov/2)/cssHeight);
    effect.setFloat('reverseDepth',engine.useReverseDepthBuffer?1:0);
+   if(inkScreenFadeEnabled())effect.setFloat2('inkFade',INK_FADE.full,INK_FADE.gone);else effect.setFloat2('inkFade',0,0);
    // Match the color already in the first pass input. The game's normal PBR
    // path encodes before this pass; deferred image processing remains linear.
    effect.setColor3('ink',scene.imageProcessingConfiguration.applyByPostProcess?linearInk:displayInk);effect.setArray2('npcProfiles',profiles.subarray(0,maximumProfiles*2));

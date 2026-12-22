@@ -40,7 +40,8 @@ export function createGuideWisp(scene){
  dust.gravity=new Vector3(0,-.5,0);dust.minAngularSpeed=-2;dust.maxAngularSpeed=2;dust.emitRate=0;dust.updateSpeed=.016;
  let shown=false,dustRunning=false,stopTimer=null;
  return {
-  show(x,y,z,time=0,moving=false){
+  // strength (0..1): the light coming or going (guide-light-mode.js).
+  show(x,y,z,time=0,moving=false,strength=1){
    emitter.set(x,y,z);core.position.set(x,y,z);
    // Soften and shrink near the camera (especially in 1st-person view) so the additive
    // guide light never blows out into a screen-filling white glare orb.
@@ -53,9 +54,9 @@ export function createGuideWisp(scene){
    }
    const nightBoost=1+Math.max(0,Math.min(1,scene.metadata?.v03Remaster?.skyNight??0))*.16;
    const pulse=(moving?.56+Math.sin(time*7.2)*.065:.48+Math.sin(time*3.8)*.04)*nearFade*nightBoost;
-   core.scaling.setAll(pulse);
-   core.visibility=nearFade;
-   const rate=Math.round((moving?78:42)*nearFade);if(dust.emitRate!==rate)dust.emitRate=rate;
+   core.scaling.setAll(pulse*(.55+.45*strength));
+   core.visibility=nearFade*strength;
+   const rate=Math.round((moving?78:42)*nearFade*strength);if(dust.emitRate!==rate)dust.emitRate=rate;
    if(stopTimer){clearTimeout(stopTimer);stopTimer=null;}
    if(!dustRunning){dustRunning=true;dust.start();}
    if(!shown){shown=true;core.setEnabled(true);}

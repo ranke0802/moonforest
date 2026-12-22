@@ -4,16 +4,21 @@
 // the outline does not shrink) with all of its attributes; triangles that
 // collapse or repeat are dropped. Thin parts (grass blades) fall away, the
 // mass and colour stay — which is all a 20-pixel tuft shows.
+// A tree also stands on something: with 7 cells over 9 m the round oak's trunk fell into one cell at its foot and was
+// drawn as a needle (1.6 m wide became 0 to .4 m in the lowest 1.3 m), so far crowns hung in the air like floating
+// bushes. `stem` {below, finer}: under that share of the height the cells are `finer` times smaller sideways.
 
-export function clusterDecimate({positions,indices,attributes={}},cells){
+export function clusterDecimate({positions,indices,attributes={}},cells,{stem=null}={}){
  const count=positions.length/3,n=Math.max(1,Math.floor(cells));
  let minX=Infinity,minY=Infinity,minZ=Infinity,maxX=-Infinity,maxY=-Infinity,maxZ=-Infinity;
  for(let i=0;i<count;i++){const x=positions[i*3],y=positions[i*3+1],z=positions[i*3+2];if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;if(z<minZ)minZ=z;if(z>maxZ)maxZ=z;}
  const size=Math.max(maxX-minX,maxY-minY,maxZ-minZ,1e-6)/n,cx=(minX+maxX)/2,cy=(minY+maxY)/2,cz=(minZ+maxZ)/2;
  const cellOf=new Int32Array(count),best=new Map();
+ const finer=stem?Math.max(1,Math.floor(stem.finer)):1,stemTop=stem?minY+(maxY-minY)*stem.below:-Infinity,thin=size/finer,across=n*finer;
  for(let i=0;i<count;i++){
   const x=positions[i*3],y=positions[i*3+1],z=positions[i*3+2];
-  const key=Math.min(n-1,Math.floor((x-minX)/size))+1024*(Math.min(n-1,Math.floor((y-minY)/size))+1024*Math.min(n-1,Math.floor((z-minZ)/size)));
+  const low=y<stemTop,row=Math.min(n-1,Math.floor((y-minY)/size)),wide=low?thin:size,last=low?across-1:n-1;
+  const key=Math.min(last,Math.floor((x-minX)/wide))+1024*(row+(low?512:0)+1024*Math.min(last,Math.floor((z-minZ)/wide)));
   cellOf[i]=key;const reach=(x-cx)**2+(y-cy)**2+(z-cz)**2,old=best.get(key);
   if(!old||reach>old.reach)best.set(key,{vertex:i,reach,slot:-1});
  }
@@ -40,10 +45,10 @@ export function clusterDecimate({positions,indices,attributes={}},cells){
 }
 
 // The finest grid (2…maxCells per axis) whose result stays within the budget.
-export function decimateToBudget(geometry,maxTriangles,{maxCells=14}={}){
+export function decimateToBudget(geometry,maxTriangles,{maxCells=14,stem=null}={}){
  let chosen=null;
  for(let cells=2;cells<=maxCells;cells++){
-  const result=clusterDecimate(geometry,cells);
+  const result=clusterDecimate(geometry,cells,{stem});
   if(result.triangles>maxTriangles)break;
   if(result.triangles>0)chosen={...result,cells};
  }

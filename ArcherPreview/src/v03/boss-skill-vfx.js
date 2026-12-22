@@ -1257,6 +1257,8 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
     releaseVfxAtlas(scene);
   }
   const disposeObserver = scene.onDisposeObservable?.addOnce(dispose) ?? null;
+  // One request for every puff of shadowWisp(): spawnParticle copies it.
+  const wisp = { mode: 1, grav: 0.30, drag: 1.3, size: 0.2, dur: 0.8, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, color: VFX_PALETTE.sumiInk, alpha: 0.42, floorY: 0 };
 
   const api = {
     scene,
@@ -1315,6 +1317,17 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
         intensity: broken ? 1.65 : 1.45, additive: true,
         deep: th.deep, mid: th.mid, core: th.core,
       });
+    },
+
+    // A puff of thin ink off the edge of a shadow figure (ink-shadow-look.js), called many times a second:
+    // the dust's own pool and draw, and no object per call.
+    shadowWisp(x, y, z, vx = 0, vz = 0) {
+      if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return;
+      wisp.x = x; wisp.y = y; wisp.z = z; wisp.vx = vx; wisp.vz = vz;
+      wisp.vy = 0.16 + Math.random() * 0.22;
+      wisp.size = 0.15 + Math.random() * 0.12; wisp.dur = 0.60 + Math.random() * 0.40;
+      wisp.floorY = y - 3;
+      spawnParticle(wisp);
     },
 
     wrestleBurst(origin) {

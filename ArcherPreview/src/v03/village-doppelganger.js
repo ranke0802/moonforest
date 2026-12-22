@@ -1,6 +1,6 @@
 // MoonForest 0.4 Village Doppelganger Swordsmanship Sparring Duel.
 // Started by talking to Sword Instructor Baltan (foster-father) in the Village.
-// Reuses the identical warrior-v3 model (crimson-tinted mirror rival) + left-hip scabbard +
+// Reuses the identical warrior-v3 model, drawn as an ink shadow (ink-shadow-look.js) + left-hip scabbard +
 // royal cape collision + full Liechtenauer 8-guard duel AI & sharp-on-sharp Blade Binding!
 
 import { Color3 } from '@babylonjs/core/Maths/math.color.js';
@@ -25,6 +25,7 @@ import { loadTrackedContainer } from '../map-container.js';
 import { blockBodies } from './body-block.js';
 import { RING, ringBeside } from './sparring-ring.js';
 import { t } from './i18n.js';
+import { createInkShadowLook } from './ink-shadow-look.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const wrapAngle = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -175,6 +176,8 @@ export function createVillageDoppelganger({
   let rivalScabbard = null;
   let rivalCape = null;
   let rivalReaction = null;
+  let rivalInk = null;
+  const rivalInkFrame = { striking: false, vfx: null };
   let rivalNeckNode = null;
   let rivalSpineNode = null;
   let savedSpineQuat = null;
@@ -377,6 +380,9 @@ export function createVillageDoppelganger({
     for (const g of container.animationGroups) g.stop();
 
     const rootNode = new TransformNode('v03-doppelganger-root', scene);
+    // Hidden until it is an ink shadow and in its place: while the scabbard loads it stood at the map's origin as a
+    // second Rika.
+    rootNode.setEnabled(false);
     for (const n of new Set([...container.meshes, ...container.transformNodes])) {
       if (!n.parent) n.parent = rootNode;
     }
@@ -396,25 +402,6 @@ export function createVillageDoppelganger({
     world.lighting?.registerMeshes?.(container.meshes);
     applyCharacterSurfaceStyle(container, 'player');
     attachCharacterOutlines(container, 'warrior');
-
-    // Distinct crimson-steel doppelganger tint so mirror swordsmen read cleanly
-    for (const mat of container.materials) {
-      if (mat.albedoColor) {
-        mat.albedoColor = new Color3(
-          Math.min(1, mat.albedoColor.r * 1.18 + 0.12),
-          mat.albedoColor.g * 0.76,
-          mat.albedoColor.b * 0.72
-        );
-      }
-      if (mat.diffuseColor) {
-        mat.diffuseColor = new Color3(
-          Math.min(1, mat.diffuseColor.r * 1.18 + 0.12),
-          mat.diffuseColor.g * 0.76,
-          mat.diffuseColor.b * 0.72
-        );
-      }
-      if (mat.emissiveColor) mat.emissiveColor.addInPlaceFromFloats(0.05, 0.01, 0.01);
-    }
 
     const anim = new CharacterAnimator(container.animationGroups, config.animations, {
       bindingCacheSize: Object.keys(config.animations).length,
@@ -450,11 +437,13 @@ export function createVillageDoppelganger({
     const react = createCombatReactionPose({ actor: rootNode, nodes: allNodes });
     await scab.ready;
     bio.setSwordScale(SWORD_COMBAT_LENGTH_SCALE);
+    const ink = createInkShadowLook({ root: rootNode, nodes: allNodes });
+    await ink.prepare({ shadows: world.shadows });
 
     const ring = MeshBuilder.CreateTorus('v03-dop-ring', { diameter: 0.92, thickness: 0.025, tessellation: 24 }, scene);
     const rMat = new StandardMaterial('v03-dop-ring-mat', scene);
-    rMat.diffuseColor = new Color3(0.92, 0.34, 0.28);
-    rMat.emissiveColor = new Color3(0.62, 0.18, 0.14);
+    rMat.diffuseColor = new Color3(0.16, 0.24, 0.40);
+    rMat.emissiveColor = new Color3(0.14, 0.24, 0.46);
     rMat.alpha = 0.65;
     ring.material = rMat;
     ring.isPickable = false;
@@ -467,6 +456,7 @@ export function createVillageDoppelganger({
     rivalScabbard = scab;
     rivalCape = cp;
     rivalReaction = react;
+    rivalInk = ink;
     rivalNeckNode = allNodes.find(n => n?.name === 'mixamorig:Neck' || n?.name?.endsWith(' mixamorig:Neck')) ?? null;
     rivalSpineNode = allNodes.find(n => n?.name === 'mixamorig:Spine2' || n?.name?.endsWith(' mixamorig:Spine2')) ?? null;
     savedSpineQuat = null;
@@ -481,6 +471,8 @@ export function createVillageDoppelganger({
     rivalTrail = null;
     try { floorRing?.material?.dispose?.(); floorRing?.dispose?.(); } catch {}
     floorRing = null;
+    rivalInk?.dispose();
+    rivalInk = null;
     try { rivalCape?.dispose?.(); } catch {}
     rivalCape = null;
     try { rivalScabbard?.dispose?.(); } catch {}
@@ -534,6 +526,7 @@ export function createVillageDoppelganger({
       }
       active = true;
       placeDuelists(world);
+      rivalRoot.setEnabled(true);
       labelHud();
       showHud(true);
       watcher?.watch?.(betweenThem);
@@ -1080,15 +1073,18 @@ export function createVillageDoppelganger({
       rivalSpineNode.rotationQuaternion.multiplyInPlace(flinchQuat);
     }
 
-    // Style A calligraphic sword trail for Doppelganger rival (ember crimson-gold contrast, 0-alloc)
+    // Style A calligraphic sword trail for Doppelganger rival (monochrome ink, 0-alloc)
     trailClock += Math.max(0, Number.isFinite(dt) ? dt : 0);
+    const rNowTrail = rival.state;
+    const rTr = rNowTrail?.transition;
+    const rShowTrail = rival.rivalLife.state === 'alive' && (
+      (rNowTrail?.mode === 'lever_move' && (rTr?.isStrike || rNowTrail?.activeCut) && rTr?.arcStyle !== 'wrestle_throw') ||
+      !!rNowTrail?.tapAttack
+    );
+    rivalInkFrame.striking = rShowTrail;
+    rivalInkFrame.vfx = getWorld?.()?.v03?.bossSkillVfx ?? null;
+    rivalInk?.update(dt, rivalInkFrame);
     if (rivalTrail) {
-      const rNowTrail = rival.state;
-      const rTr = rNowTrail?.transition;
-      const rShowTrail = rival.rivalLife.state === 'alive' && (
-        (rNowTrail?.mode === 'lever_move' && (rTr?.isStrike || rNowTrail?.activeCut) && rTr?.arcStyle !== 'wrestle_throw') ||
-        !!rNowTrail?.tapAttack
-      );
       if (rShowTrail && rivalBiomech?.metrics) {
         const rm = rivalBiomech.metrics;
         rTrailBlade[0][0] = rm.guardWorld.x; rTrailBlade[0][1] = rm.guardWorld.y; rTrailBlade[0][2] = rm.guardWorld.z;

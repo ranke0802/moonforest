@@ -20,6 +20,7 @@ import {keepOnScreen} from './guide-on-screen.js';
 import {createHudOccupancy} from './hud-occupancy.js';
 import {createGuideTrack} from './guide-track.js';
 import {guideRoadWeight} from './guide-roads.js';
+import {createGuideCue,guideLight} from './guide-light-mode.js';
 import {PLAINS_MONSTER_GROUPS} from '../plains-monster-spawns.js';
 import {PORTRAITS,portraitFor} from './portraits.js';
 import {t,speaker,language} from './i18n.js';
@@ -461,7 +462,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  const walkable=(x,z)=>{const nav=api.world.navigation;if(!nav?.free)return true;walkPoint.x=x;walkPoint.z=z;try{return nav.free(walkPoint,.22);}catch{return true;}};
  // Straight hop from the player to a point, used only for the short orbit.
  const clearLine=(from,x,z)=>{for(let i=1;i<=3;i++){const k=i/3;if(!walkable(from.x+(x-from.x)*k,from.z+(z-from.z)*k))return false;}return true;};
- const guide={visual:null,track:createGuideTrack(),key:null,originX:0,originZ:0,age:0,time:0,failed:false,shown:false,x:0,y:0,z:0,ox:0,oy:0,oz:0,sway:0,lift:1.25,lead:GUIDE_LEAD.far,waitSpin:0},guidePoint={x:0,z:0};
+ const guide={visual:null,track:createGuideTrack(),key:null,originX:0,originZ:0,age:0,time:0,failed:false,shown:false,x:0,y:0,z:0,ox:0,oy:0,oz:0,sway:0,lift:1.25,lead:GUIDE_LEAD.far,waitSpin:0},guidePoint={x:0,z:0},guideCue=createGuideCue();
  // The way handed to guide.track.setPath (it copies the points) and the track's per-frame input:
  // rewritten in place. guideCells keeps the {x,z} cells; guideWay is cut to the way's length.
  const guideWay=[],guideCells=[],trackInput={stopShort:0,mounted:undefined,lead:0};
@@ -771,6 +772,13 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    foe.v03Tuned=true;
   }
  }
+ function restGuide(){guide.visual?.hide();guide.key=null;guide.shown=false;guide.ox=0;guide.oy=0;guide.oz=0;guide.waitSpin=0;}
+ // Cosine between the camera's direction and the goal: 1 straight ahead, -1 behind.
+ function guideFacing(player){
+  const camera=api.world?.camera,eye=camera?.globalPosition??camera?.position,aim=camera?.getTarget?.();if(!eye||!aim)return 1;
+  const fx=aim.x-eye.x,fz=aim.z-eye.z,dx=guidePoint.x-player.x,dz=guidePoint.z-player.z,size=Math.hypot(fx,fz)*Math.hypot(dx,dz);
+  return size>1e-6?(fx*dx+fz*dz)/size:1;
+ }
  function updateGuide(dt,player){
   guide.time+=dt;
   // While a quest is open the light never leaves: with a goal it leads the
@@ -779,11 +787,15 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   // driver's talk), and not while a fight is on: it would only add glare and
   // overdraw around the player where the combat effects already are.
   const opening=log.quest()?.id==='M00'&&log.step()?.id==='fight';
-  if(!createGuide||guide.failed||talking||dialogue.open||!player||!(log.step()||questPage||afterLine())||opening||combatLocksTravel()){guide.visual?.hide();guide.key=null;guide.shown=false;guide.ox=0;guide.oy=0;guide.oz=0;guide.waitSpin=0;return;}
+  // A sparring with the ink shadow is a fight too, though no monster is counted.
+  if(!createGuide||guide.failed||talking||dialogue.open||!player||!(log.step()||questPage||afterLine())||opening||combatLocksTravel()||api.world?.villageDoppelganger?.active){restGuide();guideCue.block();return;}
+  // The player's choice (guide-light-mode.js). While the light is away no way is looked for.
+  const mode=guideLight(),target=mode==='off'?null:guideTarget(player);
+  if(!guideCue.update(dt,mode,player,mapId,target?.key??null,target?Math.hypot(guidePoint.x-player.x,guidePoint.z-player.z):0,mode==='brief'&&target?guideFacing(player):1)){restGuide();return;}
   try{guide.visual??=createGuide(api.world.scene);}catch(error){guide.failed=true;console.warn('[MoonForest 0.4] guide light unavailable',error);return;}
   // Its explanation card comes with the light's first appearance (once per record).
   trigger('guide-shown');
-  const target=guideTarget(player),time=guide.time,blend=1-Math.exp(-dt*1.6);
+  const time=guide.time,blend=1-Math.exp(-dt*1.6);
   if(!target){
    guide.key=null;guide.sway+=(GUIDE_DRIFT.waiting-guide.sway)*blend;guide.lift+=(1.9-guide.lift)*blend;
    // Circle the player slowly and close, but never inside a wall, tree or prop: fall back to
@@ -848,7 +860,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   if(Math.abs(guide.ox)<1e-4&&dx===0)guide.ox=0;
   if(Math.abs(guide.oy)<1e-4&&dy===0)guide.oy=0;
   if(Math.abs(guide.oz)<1e-4&&dz===0)guide.oz=0;
-  guide.visual.show(guide.x+guide.ox,guide.y+guide.oy,guide.z+guide.oz,time,moving);
+  guide.visual.show(guide.x+guide.ox,guide.y+guide.oy,guide.z+guide.oz,time,moving,guideCue.level);
  }
  // The visible light chases its goal with a smooth lag: path rebuilds,
  // corners and mode changes become curves instead of jumps.

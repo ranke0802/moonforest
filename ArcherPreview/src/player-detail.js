@@ -4,6 +4,12 @@ const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3
 // or force 8K sampling in the distance. No extra draw or texture sample is added
 // on 0.2; 0.3 adds a 0-FBO 4-tap adaptive CAS pass on character pixels only.
 export const playerDetailBias=distance=>-.45*smooth(2.5,5,distance)*(1-smooth(28,45,distance))||0;
+// 0.4: the sharpened picture asked for a finer mip still (x1.55, -.70) at every distance past 5 m. Up close that keeps the
+// painted strokes; farther away several strokes share a pixel and a mip that fine makes them sparkle as she moves
+// (sampled from the 2K body picture, 1080 lines: 34 % more change between frames than without a bias at 8 m, 28 % at
+// 11 m). Between these camera distances it goes down to the share that is left, so the strokes melt together instead.
+export const FAR_STROKES=Object.freeze({from:6,to:11,keep:.45});
+export const playerSharpBias=distance=>playerDetailBias(distance)*1.55*(1-(1-FAR_STROKES.keep)*smooth(FAR_STROKES.from,FAR_STROKES.to,distance));
 export const CHARACTER_CAS_GLSL=`
 vec3 mfCharacterCas(sampler2D s, vec2 uv, vec3 c, float bias, float amount) {
   #if __VERSION__ >= 300 || defined(GL_OES_standard_derivatives)
@@ -37,8 +43,8 @@ export class PlayerDetail extends MaterialPluginBase{
   getClassName(){return 'MoonforestPlayerDetail';}
   getUniforms(){return {ubo:[{name:'playerDetailBias',size:1,type:'float'}],fragment:'uniform float playerDetailBias;'};}
   bindForSubMesh(buffer){
-    const base=playerDetailBias(this.camera?.radius??17);
-    buffer.updateFloat('playerDetailBias',this._useCas?base*1.55:base);
+    const distance=this.camera?.radius??17;
+    buffer.updateFloat('playerDetailBias',this._useCas?playerSharpBias(distance):playerDetailBias(distance));
   }
   getCustomCode(type){
     if(type!=='fragment')return null;

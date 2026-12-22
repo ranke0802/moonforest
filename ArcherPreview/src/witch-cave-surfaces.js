@@ -5,6 +5,7 @@ import {CAVE_ROCK_UV_DETAIL} from './cave-rock-palette.js';
 import {CavePaintLightShade} from './cave-painted-light-runtime.js';
 import {groundTriangleKey,retiredLaboratoryGround,laboratoryEnabled,activeLaboratoryClip,CAVE_LABORATORY_CLIP_GLSL} from './cave-laboratory-geometry.js';
 import {restoreLaboratoryFloorNormals} from './cave-laboratory-terrain.js';
+import {ARENA_FLOOR_GLSL} from './v03/cave-arena-light.js';
 
 // One material and vertex buffer; bounded terrain patches only change index
 // submission. The sampled walking surface and its original triangles stay exact.
@@ -75,6 +76,7 @@ if(caveCliff>.001){
  float flagB = sin(vPositionW.x * 3.1 - vPositionW.z * 2.7) * 0.5 + 0.5;
  float damp = smoothstep(-0.2, 0.85, flagA * 0.65 + flagB * 0.35);
  color.rgb *= mix(vec3(0.84, 0.88, 0.98), vec3(1.02, 1.04, 1.10), damp);
+ ${ARENA_FLOOR_GLSL}
 }
 #endif
 `;

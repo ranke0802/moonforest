@@ -25,7 +25,9 @@ export const DETAIL_LOD_KINDS=new Set(['ground-detail','rock','shrub','fence','g
 // LOD0 and mid LOD1 stay 100% untouched while distant silhouettes drop 65-80%
 // in triangles to unlock open-horizon vistas without thermal throttling.
 const tiers=(mid,far)=>Object.freeze([Object.freeze({id:'mid',...mid}),Object.freeze({id:'far',...far})]);
-const TREE_TIERS=tiers({coverage:.025,share:.34,floor:520,cap:900},{coverage:.008,share:.16,floor:280,cap:420});
+// The far tree keeps its trunk (cluster-decimate.js `stem`): without it the round oak, about 70 m away at the size of the
+// village's garden oaks and 115 m at the gate grove's, stood on a needle and its crown floated (2026-12-22).
+const TREE_TIERS=tiers({coverage:.025,share:.34,floor:520,cap:900},{coverage:.008,share:.16,floor:280,cap:420,stem:Object.freeze({below:.2,finer:2})});
 const WALL_TIERS=tiers({coverage:.008,share:.30,floor:140,cap:480},{coverage:.0025,share:.10,floor:56,cap:180});
 const SMALL_TIERS=tiers({coverage:.004,share:.22,floor:110,cap:420},{coverage:.0012,share:.08,floor:44,cap:160});
 export const DETAIL_LOD_KIND_TIERS=Object.freeze({tree:TREE_TIERS,wall:WALL_TIERS,prop:WALL_TIERS,fence:WALL_TIERS,garden:WALL_TIERS,shrub:SMALL_TIERS,rock:SMALL_TIERS,'ground-detail':SMALL_TIERS});
@@ -56,9 +58,9 @@ function read(mesh){
 }
 // One decimated copy of `base` (same material and flags, its own geometry)
 // with at most `maxTriangles`, or null when the mesh cannot be reduced.
-export function deriveDetailMesh(base,maxTriangles,name,source=read(base)){
+export function deriveDetailMesh(base,maxTriangles,name,source=read(base),{stem=null}={}){
  if(!source||base.subMeshes?.length!==1||base.skeleton||base.morphTargetManager)return null;
- const result=decimateToBudget(source,maxTriangles);if(!result)return null;
+ const result=decimateToBudget(source,maxTriangles,{stem});if(!result)return null;
  const scene=base.getScene(),copy=base.clone(name,null,true);copy.parent=null;
  for(const level of copy.getLODLevels().slice())copy.removeLODLevel(level.mesh);
  const data=new VertexData();data.positions=result.positions;data.indices=result.indices;
@@ -77,7 +79,7 @@ export function installDetailLods(base,{prepare=()=>{},tiers=DETAIL_LOD.tiers}={
  for(const tier of tiers){
   const rawBudget=Math.max(tier.floor,Math.floor(triangles*tier.share));
   const target=Number.isFinite(tier.cap)?Math.min(tier.cap,rawBudget):rawBudget;
-  const copy=deriveDetailMesh(base,target,base.name+'-detail-'+tier.id,source);
+  const copy=deriveDetailMesh(base,target,base.name+'-detail-'+tier.id,source,{stem:tier.stem??null});
   if(!copy)continue;
   if(copy.metadata.detailTriangles>previous*.7){copy.dispose();continue;}
   copy.metadata.detailLod=tier.id;

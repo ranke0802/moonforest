@@ -36,6 +36,7 @@ import {setupBgm,screenScore as scoreOf} from './bgm.js';
 import {createPrologueVoice} from './prologue-voice.js';
 import {setupSpeechMode,mountSpeechSettings} from './speech-mode.js';
 import {setupCameraTurn,mountCameraTurnSettings} from './camera-turn.js';
+import {setupGuideLight,mountGuideLightSettings} from './guide-light-mode.js';
 import {setupSwordsmanshipMode,mountSwordsmanshipSettings} from './swordsmanship-mode.js';
 import {createAttackCues,mountAttackTrailSettings} from './attack-cue-fx.js';
 import {createAttackLines} from './attack-lines.js';
@@ -141,7 +142,7 @@ export function setupV03(api){
  loadTrace.mark('v03:boot');
  const gallery=createGallery(save);
  // The dream's narration in the languages that have a recording (prologue-voice.js); the opening asks for each line.
- setupSpeechMode({store:prefs});setupCameraTurn({store:prefs});setupSwordsmanshipMode({store:prefs});
+ setupSpeechMode({store:prefs});setupCameraTurn({store:prefs});setupGuideLight({store:prefs});setupSwordsmanshipMode({store:prefs});
  const prologueVoice=createPrologueVoice({api});
  const opening=createOpening({doc,wait,flat:appleTouch,voice:prologueVoice,onCut:cut=>{
   trail.mark('opening:'+cut);
@@ -1019,7 +1020,7 @@ export function setupV03(api){
   mountPlayerTextureSettings({doc,host,t,storage:prefs});
   if(api.world?.v03Remaster)mountRemasterSettings({doc,host,remaster:api.world.v03Remaster,t});
   if(api.thermalGuard)mountThermalSettings({doc,host,guard:api.thermalGuard,t});
-  mountCameraTurnSettings({doc,host,t});mountAttackTrailSettings({doc,host,t});
+  mountCameraTurnSettings({doc,host,t});mountGuideLightSettings({doc,host,t});mountAttackTrailSettings({doc,host,t});
   mountSwordsmanshipSettings({doc,host,t});
   hudBlur.mount({host:dialog.querySelector('#frame-diagnostics-options'),t});
   loadTrace.mount({host:dialog.querySelector('#frame-diagnostics-options'),t,context:()=>api.loadTraceContext?.()??null,onRunBench:()=>{dialog.close?.();api.wake?.();return startBench('orbit');}});
