@@ -13,8 +13,8 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
  const direct=makeWorld(world,spec),rootQ=new Quaternion(),scaling=new Vector3(),position=new Vector3(),turned=new Quaternion(),back=new Vector3();
  let record=null,rig=null,memory=null,followed=null,disposed=false,shown=false,job=null;const binds=new WeakMap();
  let clip=null,clipTime=0,clipRate=1,clipLoop=true,mode=null,fade=0,yaw=0,scale=1;
- // A joint in the world right now: its parents first, this frame's pose is not drawn yet.
- const jointAt=joint=>{const up=n=>{if(n.parent)up(n.parent);n.computeWorldMatrix(true);};up(joint);return joint.absolutePosition;};
+ // A joint in the world right now: this frame's pose is not drawn yet (a forced matrix makes every parent's first).
+ const jointAt=joint=>{joint.computeWorldMatrix(true);return joint.absolutePosition;};
  const place={x:0,y:0,z:0},one=[{clipId:'',time:0,weight:1}];
  const root=()=>record?.encounter.actor??null;
  // A clip this model does not have, by one that stands in for it (cast-direct.js stands).

@@ -98,7 +98,7 @@ export function createPartyMagic({scene,camera=()=>scene.activeCamera,encounters
  mesh.isPickable=false;mesh.alwaysSelectAsActiveMesh=true;mesh.receiveShadows=false;mesh.doNotSyncBoundingInfo=true;
  mesh.setBoundingInfo(new BoundingInfo(new Vector3(-1e4,-1e4,-1e4),new Vector3(1e4,1e4,1e4)));mesh.setEnabled(false);
  let ready=false,disposed=false,live=0,serial=0;
- const preparation=Promise.resolve(prepare({meshes:[mesh]},{includeInstanceVariants:false,keepPrograms:false})).then(()=>{ready=!disposed;}).catch(error=>{if(!disposed&&!scene.isDisposed)console.warn('[MoonForest 0.4] party magic preparation',error);});
+ const preparation=Promise.resolve(prepare({meshes:[mesh]},{includeInstanceVariants:false,keepPrograms:true})).then(()=>{ready=!disposed;}).catch(error=>{if(!disposed&&!scene.isDisposed)console.warn('[MoonForest 0.4] party magic preparation',error);});
  const slots=Array.from({length:N},()=>({on:false,kind:0,dark:0,age:0,seconds:1,seed:0,size:1,strength:1,x:0,y:0,z:0,vx:0,vy:0,vz:0,target:null,damage:0,heavy:false,pierce:0,last:null,rule:null,follow:null,turn:0}));
  const from={x:0,y:0,z:0},to={x:0,y:0,z:0},aim={x:0,y:0,z:0},eye=new Vector3(),right=new Vector3(),up=new Vector3(),dir=new Vector3(),c=new Vector3();
  const stats={cast:0,hits:0,kills:0};

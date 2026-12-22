@@ -14,15 +14,17 @@ function decode(text){
 export function readStrokes(data){
  const n=data.joints.length,still=Object.entries(data.still??{}).map(([name,q])=>[name,new Quaternion(...q)]);
  function clip(id,row){
-  const q=decode(row.q),seconds=(row.frames-1)/data.fps;let rig=null,nodes=null,hips=null,rest=null;
-  function bind(next){rig=next;nodes=data.joints.map(name=>next.joint(name)?.node??null);hips=next.joint('Hips');rest=still.map(([name,q])=>[next.joint(name)?.node??null,q]);}
+  const q=decode(row.q),seconds=(row.frames-1)/data.fps,travel=row.hips??null;
+  // The joints of the body it is played on, for as long as that body is there (the strokes stay for the whole session).
+  const bound=new WeakMap();
+  function bind(rig){const row={nodes:data.joints.map(name=>rig.joint(name)?.node??null),hips:rig.joint('Hips')?.node??null,rest:still.map(([name])=>rig.joint(name)?.node??null)};bound.set(rig,row);return row;}
   function read(frame,k,out){const at=(frame*n+k)*4;return out.copyFromFloats(q[at]/32767,q[at+1]/32767,q[at+2]/32767,q[at+3]/32767);}
   function write(target,time){
-   if(rig!==target)bind(target);
+   const {nodes,hips,rest}=bound.get(target)??bind(target);
    const at=row.loop?(time%seconds)*data.fps:Math.min(time*data.fps,row.frames-1),i=Math.min(row.frames-1,Math.floor(at)),j=Math.min(row.frames-1,i+1),f=at-i;
    for(let k=0;k<n;k++){const node=nodes[k];if(!node)continue;read(i,k,A);read(j,k,B);Quaternion.SlerpToRef(A,B,f,node.rotationQuaternion);node.markAsDirty?.();}
-   for(const [node,q] of rest)node?.rotationQuaternion.copyFrom(q);
-   if(row.hips&&hips)hips.node.position.copyFromFloats(...[0,1,2].map(c=>row.hips[i*3+c]+(row.hips[j*3+c]-row.hips[i*3+c])*f));
+   for(let k=0;k<rest.length;k++)rest[k]?.rotationQuaternion.copyFrom(still[k][1]);
+   if(travel&&hips){const a=i*3,b=j*3;hips.position.copyFromFloats(travel[a]+(travel[b]-travel[a])*f,travel[a+1]+(travel[b+1]-travel[a+1])*f,travel[a+2]+(travel[b+2]-travel[a+2])*f);}
   }
   return {id,seconds,hit:row.hit??seconds*.45,power:row.power??1,write};
  }
