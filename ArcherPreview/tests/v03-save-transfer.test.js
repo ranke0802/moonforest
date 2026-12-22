@@ -37,12 +37,12 @@ const LEDGER={version:1,balance:1234,credits:{'quest:M01':50,'quest:M03':120},
 const POSITION={version:1,maps:{'witch-cave':{x:3.5,y:0.25,z:-12.25,yaw:1.2,camera:{alpha:1.1,beta:1.2,radius:9}}}};
 // A rich record: quests in two chapters, bag, upgrades, gold, skills, mount, position.
 function rich(local,slot){
- writeSlotMeta(local,edition,slot,{chapter:2,title:'젖은 발자국',titleKey:'E02',place:'마녀의 동굴',placeKey:'warrior-v5',character:'warrior-v5',level:7,playSeconds:5432,savedAt:1764000000000,createdAt:1763000000000});
+ writeSlotMeta(local,edition,slot,{chapter:2,title:'잠들지 않는 밤',titleKey:'E28',place:'마녀의 동굴',placeKey:'warrior-v5',character:'warrior-v5',level:7,playSeconds:5432,savedAt:1764000000000,createdAt:1763000000000});
  const s=slotStorage(local,edition,slot);
  s.setItem(GOLD_LEDGER_KEY,JSON.stringify(LEDGER));s.setItem(GOLD_STORAGE_KEY,'1234');
  s.setItem(questKey(1),JSON.stringify({quest:QUESTS.length,step:0,count:0,done:['M00','M01','M02']}));
  s.setItem('v03-chapters-v1',JSON.stringify({id:2,done:[1]}));
- s.setItem(questKey(2),JSON.stringify({quest:1,step:2,count:1,done:['E01']}));
+ s.setItem(questKey(2),JSON.stringify({v:2,id:'E28',quest:7,step:1,count:1,done:['zombie']}));
  s.setItem(MAP_RESUME_KEY,JSON.stringify(POSITION));
  s.setItem('v03:stable:coat','dapple');s.setItem('v03-riding-v1',JSON.stringify({owned:true,saddle:'leather'}));
  s.setItem('v03-tips-v1',JSON.stringify(['move','attack']));s.setItem('v03-greeted-v1',JSON.stringify(['innkeeper']));
@@ -71,7 +71,7 @@ test('export → restore into an empty slot gives the same quests, bag, upgrades
  assert.match(made.name,/^moonforest-save-warrior-v5-\d{8}-\d{4}\.mfsave$/);
  const inspected=await inspectFile(made.text,{edition});
  assert.equal(inspected.ok,true);assert.equal(inspected.check,'sha256');
- assert.deepEqual(inspected.summary,{chapter:2,placeKey:'warrior-v5',titleKey:'E02',level:7,playSeconds:5432,savedAt:1764000000000,build:'MoonForest 0.4',createdAt:'2026-11-26T03:04:00.000Z'});
+ assert.deepEqual(inspected.summary,{chapter:2,placeKey:'warrior-v5',titleKey:'E28',level:7,playSeconds:5432,savedAt:1764000000000,build:'MoonForest 0.4',createdAt:'2026-11-26T03:04:00.000Z'});
  assert.deepEqual(restoreInto({raw:local,edition,slot:3,inspected}),{ok:true,slot:3});
  const a=readSlotPayload(local,edition,1),b=readSlotPayload(local,edition,3);
  assert.deepEqual(b.data,a.data,'every stored key comes back byte for byte');
@@ -82,7 +82,7 @@ test('export → restore into an empty slot gives the same quests, bag, upgrades
  const s=slotStorage(local,edition,3);
  assert.deepEqual(JSON.parse(s.getItem(MAP_RESUME_KEY)),POSITION);
  assert.equal(s.getItem('v03:stable:coat'),'dapple');
- assert.deepEqual(JSON.parse(s.getItem(questKey(2))).done,['E01']);
+ assert.deepEqual(JSON.parse(s.getItem(questKey(2))).done,['zombie']);
 });
 
 test('a restore leaves the other slots, the preferences and every other key byte-identical',async()=>{
@@ -187,7 +187,7 @@ test('the file holds keys and stored values only, and restores under another lan
  const words=Object.values(en).filter(value=>typeof value==='string'&&value.length>=8&&!value.includes('{'));
  for(const word of words)assert.equal(made.text.includes(word),false,'no UI sentence in the file: '+word);
  assert.equal(made.text.includes(slotSummary(readSlotIndex(local,edition)[0]).title),false);
- assert.equal(file.payload.meta.titleKey,'E02');assert.equal(file.payload.meta.placeKey,'warrior-v5');
+ assert.equal(file.payload.meta.titleKey,'E28');assert.equal(file.payload.meta.placeKey,'warrior-v5');
  await useLanguage('ja');
  const inspected=await inspectFile(made.text,{edition});
  assert.equal(restoreInto({raw:local,edition,slot:3,inspected}).ok,true);
@@ -411,7 +411,7 @@ test('a new device: restore the exported file into the empty boot slot from the 
  assert.equal(h.shell.screen,'play');
  assert.deepEqual(h.calls,[['reload',1]],'the restored record is read again, not the empty one this page booted with');
  assert.equal(h.wallet.balance,1234);assert.deepEqual(h.wallet.town,LEDGER.town);
- assert.equal(h.state.mapId,'witch-cave');assert.equal(h.shell.story.log.quest().id,'E02');
+ assert.equal(h.state.mapId,'witch-cave');assert.equal(h.shell.story.log.quest().id,'E28');
 });
 
 test('the load panel drops "pick a record" when there is nothing to continue, and keeps it when a slot is filled',()=>{

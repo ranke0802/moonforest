@@ -568,7 +568,8 @@ test('main.js and boot.js wire the wave, the whip and the glide at their connect
  const boot=readFileSync(new URL('../src/v03/boot.js',import.meta.url),'utf8');
  assert.match(boot,/function resetGreatAttackFx\(\)\{[^}]*swordWave\?\.reset\(\)/,'map leave empties the waves');
  assert.match(boot,/swordWave\?\.dispose\(\);swordWave=null;strikeWhip\?\.dispose\(\);strikeWhip=null;/,'released with boot');
- assert.match(boot,/if\(kind==='enemy'&&swordWave\?\.striking\)combatFeel\.wave\(foe,swordWave\.firstStrike\);/);
+ // 0.4: a cast or an ally's cut of the party counts like the wave: no hit stop, never the first strike.
+ assert.match(boot,/if\(kind==='enemy'&&\(swordWave\?\.striking\|\|party\.striking\)\)combatFeel\.wave\(foe,!party\.striking&&swordWave\.firstStrike\);/);
  assert.match(boot,/swordWave\.update\(dt\*story\.timeScale\*combatFeel\.timeScale\)/,'game time');
  assert.match(boot,/lunge&&waveLevel\(\)>0\?SWORD_WAVE_LUNGE:lunge/);
  const services=readFileSync(new URL('../src/v03/town-services.js',import.meta.url),'utf8');
