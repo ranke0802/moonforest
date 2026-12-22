@@ -228,7 +228,7 @@ export function attachCharacterOutlines(asset, kind, {skipBoneProof=false,deferC
     if(kind!=='warrior'){farOutlineShells.add(shell);shell.onDisposeObservable.addOnce(()=>farOutlineShells.delete(shell));if(!farOutlines)shell.addLODLevel(OUTLINE_FAR_DISTANCE,null);}
     // 0.3: the hull keeps half its triangles over the body's own vertex buffers.
     // Keep full silhouette fidelity on Fallen Saint Elena so hood/hair ink never breaks.
-    if(simplifierAvailable()&&!saintOutline)simplifySharedShell(shell,{ratio:.5,error:.01});
+    if(simplifierAvailable()&&!saintOutline&&source.metadata?.fullInk!==true)simplifySharedShell(shell,{ratio:.5,error:.01});
     if(kind==='warrior')registerCharacterInk(shell,'player');
     else if(kind==='bear'||kind==='goblin'||kind==='chapter-foe'||kind==='elena'||kind==='wolf')registerCharacterInk(shell,mourning?'mourning':'boss');
     added.push(shell);

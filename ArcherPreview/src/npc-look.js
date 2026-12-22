@@ -9,7 +9,7 @@ const bounded=(value,min,max,fallback)=>Number.isFinite(value)?Math.max(min,Math
 const plugins=new WeakMap();
 const npcOutline=new Color3(.028,.022,.030);
 const DEFAULT_NPC_LIGHT=new Vector3(-.35,.65,.75).normalize();
-export function npcLookProfile(value={}){return {toon:true,pbr:false,outline:value.outline!==false,outlinePixels:bounded(value.outlinePixels,0,4,.6),interior:value.interior!==false,interiorStrength:bounded(value.interiorStrength,0,1,.25),brightness:bounded(value.brightness,.1,3,1.2)};}
+export function npcLookProfile(value={}){return {toon:true,pbr:false,outline:value.outline!==false,outlinePixels:bounded(value.outlinePixels,0,4,.6),interior:value.interior!==false,interiorStrength:bounded(value.interiorStrength,0,1,.25),brightness:bounded(value.brightness,.1,3,1.2),...(value.painted===true?{painted:true}:{}),...(Array.isArray(value.ink)?{ink:Object.freeze(value.ink.slice(0,3).map(v=>bounded(v,0,1,0)))}:{})};}
 export class NpcToonBands extends MaterialPluginBase{
  constructor(material){super(material,'MoonforestNpcToonBands',336,{MOONFOREST_NPC_TOON:true},true,false);this.doNotSerialize=true;this.registerForExtraEvents=true;this._enable(true);}
  getClassName(){return 'MoonforestNpcToonBands';}
@@ -21,7 +21,7 @@ export class NpcToonBands extends MaterialPluginBase{
    buffer.updateFloat2('npcPaint',2,look?.brightness??1.12);
    buffer.updateFloat4('npcLightDir',dir.x,dir.y,dir.z,meta.forgeHearthGlow??.35);
   }else{
-   buffer.updateFloat2('npcPaint',look?1:0,look?.brightness??1);
+   buffer.updateFloat2('npcPaint',look?look.painted?.75:1:0,look?.brightness??1);
    buffer.updateFloat4('npcLightDir',DEFAULT_NPC_LIGHT.x,DEFAULT_NPC_LIGHT.y,DEFAULT_NPC_LIGHT.z,0);
   }
  }
@@ -36,6 +36,9 @@ export class NpcToonBands extends MaterialPluginBase{
     vec3 cel=mix(vec3(.76,.73,.78),vec3(.97,.95,.92),midStep);
     cel=mix(cel,vec3(1.11,1.06,.98),hiStep);
     finalDiffuse=surfaceAlbedo*cel*npcPaint.y+surfaceAlbedo*vec3(.14,.068,.020)*(rim*(.65+.75*npcLightDir.w));
+   }else if(npcPaint.x<.9){
+    // A painted model carries its own light and shade: only the side turned well away is one step darker.
+    finalDiffuse=surfaceAlbedo*mix(vec3(.90,.875,.89),vec3(1.0),smoothstep(-.52,-.30,facing))*npcPaint.y;
    }else{
     float npcBand=.78+.14*smoothstep(-.10,-.02,facing)+.12*smoothstep(.48,.56,facing);
     finalDiffuse=surfaceAlbedo*npcBand*npcPaint.y;
@@ -58,7 +61,7 @@ export function applyNpcLook(asset,value={}, {root,referenceHeight=1.85,baseScal
   mesh.metadata={...mesh.metadata,characterStyleGroup:'npc',npcCharacterStyle:{...style},npcLook:{...look}};
   if(isRuntimeOutline(mesh)){
    mesh.metadata.outlinePixels=look.outlinePixels;
-   mesh.metadata.outlineTint=npcOutline;
+   mesh.metadata.outlineTint=look.ink?new Color3(...look.ink):npcOutline;
    registerCharacterInk(mesh,'npc');mesh.setEnabled(style.outline);
   }else if(mesh.getTotalVertices?.()>0){
    if(mesh.material?.getClassName()==='PBRMaterial'&&!plugins.has(mesh.material))plugins.set(mesh.material,new NpcToonBands(mesh.material));

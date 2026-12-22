@@ -9,6 +9,7 @@ import {TransformNode} from '@babylonjs/core/Meshes/transformNode.js';
 import {VertexBuffer} from '@babylonjs/core/Buffers/buffer.js';
 import {applyMonsterToon} from '../monster-toon.js';
 import {applyNpcLook} from '../npc-look.js';
+import {createClothTrail} from './cloth-trail.js';
 import {attachCharacterOutlinesAsync,isRuntimeOutline} from '../character-outlines.js';
 import {prepareModelShaders} from '../boss-shader-warmup.js';
 import {prepareNpcInteriorInk} from '../character-interior-ink.js';
@@ -22,7 +23,7 @@ import {loadOwnedModel} from './owned-model.js';
 // The residents' painted look (cast-catalog.js, blacksmith npc.look).
 const RESIDENT_LOOK=Object.freeze({toon:true,pbr:false,outline:true,outlinePixels:.4,interior:true,interiorStrength:.25,brightness:1.2});
 // Elena and Joachim of chapter 2 wear their own paintings (2026-12-22): the colours and ink lines are in the paint already.
-const PAINTED_LOOK=Object.freeze({...RESIDENT_LOOK,brightness:1.0,interiorStrength:.1});
+const PAINTED_LOOK=Object.freeze({toon:true,pbr:false,outline:true,outlinePixels:.6,interior:false,interiorStrength:0,brightness:1.0,painted:true,ink:Object.freeze([.27,.165,.155])});
 // Clips are renamed to the cast's words when the model is built (Idle_Stand, Casual_Walk, Stand_and_Chat,
 // Talk_with_Hands_Open; Sit_Ride is the coachman's seated pose on the wagon bench); Halian's and young
 // Elena's other clips keep their own names. Docs/0.3/ASSETS.md lists the sources.
@@ -48,10 +49,10 @@ const initialize=()=>Promise.all([initializeVillageMeshopt(),initializeVillageKt
 async function assetUrl(file){const base=new URL((import.meta.env?.BASE_URL??'./')+'assets/',globalThis.location?.href??'http://localhost/'),response=await fetch(new URL(file,base));if(!response.ok)throw new Error('cast '+file+' '+response.status);return new URL((await response.json()).model,base);}
 export function createDirectCastWorld(world,spec,{load=loadOwnedModel,initializeDecoders=initialize}={}){
  const scene=world.scene;
- let record=null,asset=null,root=null,job=null,removed=false;const casters=[];
+ let record=null,asset=null,root=null,job=null,removed=false,cloth=null;const casters=[];
  function release(){
   for(const mesh of casters.splice(0))try{world.shadows?.removeShadowCaster(mesh,false);}catch{}
-  asset?.dispose();asset=null;root?.dispose();root=null;record=null;
+  cloth?.dispose();cloth=null;asset?.dispose();asset=null;root?.dispose();root=null;record=null;
  }
  return {
   async add(instanceId,{position=[0,0,0],rotation=[0,0,0,1],scale=spec.size??1,clipId=IDLE}={}){
@@ -67,6 +68,7 @@ export function createDirectCastWorld(world,spec,{load=loadOwnedModel,initialize
    await job.step('coachman-look',()=>{
     for(const mesh of model.meshes){
      mesh.isPickable=false;mesh.alwaysSelectAsActiveMesh=true;
+     if(spec.look.painted&&mesh.getTotalVertices())mesh.metadata={...mesh.metadata,fullInk:true};   // fine strands: the ink keeps every triangle
      if(mesh.skeleton){mesh.skeleton.useTextureToStoreBoneMatrices=true;if(mesh.isVerticesDataPresent(VertexBuffer.MatricesWeightsExtraKind))mesh.numBoneInfluencers=8;}
     }
     applyMonsterToon(model);for(const mesh of model.meshes)if(mesh.material)model.own(mesh.material);
@@ -84,6 +86,7 @@ export function createDirectCastWorld(world,spec,{load=loadOwnedModel,initialize
    await prepareNpcInteriorInk(model,job);job.check();
    if(removed){release();throw mapLoadAbortError();}
    root.setEnabled(true);
+   cloth=createClothTrail(scene,model.transformNodes??model.meshes.flatMap(m=>m.getChildTransformNodes?.()??[]),root);
    for(const mesh of model.meshes)if(mesh.getTotalVertices()&&!isRuntimeOutline(mesh)&&world.shadows){world.shadows.addShadowCaster(mesh,false);casters.push(mesh);}
    record={ready:true,clipId,clock:0,loop:true,entry:{assetId:spec.id,geometry:{clipDurations}},encounter,sampler};
    return record;
