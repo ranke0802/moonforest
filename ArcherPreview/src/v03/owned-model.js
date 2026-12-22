@@ -14,9 +14,11 @@ export async function loadOwnedModel(scene,url,{signal}={}){
  let source=file,extension;
  if(signal){
   const response=await fetch(url,{signal});if(!response.ok)throw Error('Model fetch failed: '+response.status);
-  source=new Uint8Array(await response.arrayBuffer());
+  // A .gltf is text with its buffers beside it (the Fallen Saint, public/assets/elena.json): read as the binary form
+  // it only says "Unexpected magic", and whoever wears that body is never there (chapter 2 from E32, 2026-12-22).
+  if(/\.gltf$/i.test(url.pathname)){source='data:'+await response.text();extension='.gltf';}
+  else{source=new Uint8Array(await response.arrayBuffer());extension='.glb';}
   if(signal.aborted)throw new DOMException('Model load cancelled','AbortError');
-  extension='.glb';
  }
  const result=await SceneLoader.ImportMeshAsync(null,base,source,scene,null,extension);
  const meshes=result.meshes.slice(),transformNodes=result.transformNodes.slice(),skeletons=result.skeletons.slice(),animationGroups=result.animationGroups.slice();

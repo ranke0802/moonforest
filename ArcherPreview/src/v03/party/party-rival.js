@@ -38,12 +38,12 @@ export function createPartyRival({api,doc,host,name='리카',sound=()=>{},makeFe
  }
  return {
   foe,get active(){return active;},get ready(){return !!fencer;},get over(){return over;},self,
-  // Her body, behind whatever covers the screen.
+  // Her body, behind whatever covers the screen. Asked again after a failure, it tries again.
   load(){
    const world=api.world;scene=world?.scene;if(!scene||disposed)return Promise.resolve(false);
    return job??=Promise.resolve(makeFencer({scene,world,visible:true,base:new URL((()=>{try{return import.meta.env.BASE_URL??'./';}catch{return './';}})()+'assets/',doc.defaultView?.location?.href??'http://localhost/'),isCurrent:()=>!disposed&&api.world?.scene===scene}))
     .then(made=>{if(!made||disposed){made?.dispose();return false;}fencer=made;observer=scene.onBeforeRenderObservable?.add(draw)??null;duelist.ctrl.triggerGuard('vom_tag',{keepHolding:true});return true;})
-    .catch(error=>{if(error?.name!=='AbortError')console.warn('[MoonForest 0.4] rival unavailable',error);return false;});
+    .catch(error=>{job=null;if(error?.name!=='AbortError')console.warn('[MoonForest 0.4] rival unavailable',error);return false;});
   },
   place(x,z,yaw=0){self.x=x;self.z=z;self.yaw=yaw;at();},
   begin(){active=foe.active=true;over=null;clock=0;brain.hp=RIVAL.hp;bar.style.setProperty('--hp','1');bar.classList.add('is-in');duelist.reset();},
@@ -77,7 +77,7 @@ export function createPartyRival({api,doc,host,name='리카',sound=()=>{},makeFe
    return over;
   },
   // For the told scenes (stage-director.js): somebody with a place and a face.
-  member:{npc:{id:'rika'},visual:{height:1.7,roam(){},talk(){},get position(){return self;},place(x,y,z,yaw){self.x=x;self.z=z;self.yaw=yaw;at();}}},
+  member:{npc:{id:'rika'},visual:{height:1.7,get settled(){return job;},roam(){},talk(){},get position(){return self;},place(x,y,z,yaw){self.x=x;self.z=z;self.yaw=yaw;at();}}},
   inspect:()=>({active,ready:!!fencer,over,hp:brain.hp,clock,x:self.x,z:self.z}),
   dispose(){if(disposed)return;disposed=true;active=foe.active=false;if(observer)scene?.onBeforeRenderObservable?.remove(observer);observer=null;fencer?.dispose();fencer=null;bar.remove();},
  };
