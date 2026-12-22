@@ -1014,7 +1014,7 @@ export function createLeverController({ clipDurations = { slash: 1.08, attack: 1
         : (activeTransition.arcStyle === 'behind_head_behead'
           ? smooth((p - 0.22) / 0.36)
           : (activeTransition.arcStyle === 'circle_feint'
-            ? smooth((p - 0.44) / 0.38)
+            ? smooth((p - 0.24) / 0.48)
             : ((activeTransition.powerTier ?? 1) >= 2
               ? smooth((p - 0.10) / 0.42)
               : smooth((p - 0.14) / 0.50))));

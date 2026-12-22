@@ -595,15 +595,15 @@ function evalGuardPose(fromId, toId, trSpec, phase, mode, leverNx, leverNy, hold
     out.eRight = lerp(A.edge[2], tEdgeR, thrustExt);
     out.pRUp = lerp(A.poleR[0], -0.16, thrustExt); out.pRFwd = lerp(A.poleR[1], 0.42, thrustExt); out.pRRight = lerp(A.poleR[2], 0.89, thrustExt);
     out.pLUp = lerp(A.poleL[0], -0.20, thrustExt); out.pLFwd = lerp(A.poleL[1], 0.42, thrustExt); out.pLRight = lerp(A.poleL[2], -0.88, thrustExt);
-    // Deep martial lunge: drop hips strongly, drive pelvis forward, turn lead shoulder into the point!
-    out.hipsDrop = Math.max(A.hips.drop, 0.13) + 0.10 * thrustExt;
-    out.hipsFwd = A.hips.fwd + 0.20 * thrustExt;
+    // Deep martial lunge: straight extended rear leg pushing forward, athletic front knee bend!
+    out.hipsDrop = 0.078 + 0.048 * thrustExt;
+    out.hipsFwd = A.hips.fwd + 0.14 * thrustExt;
     out.hipsRight = lerp(A.hips.right, 0.0, thrustExt);
     out.hipsYaw = lerp(A.hips.yaw, isRightLead ? -0.30 : 0.30, thrustExt);
-    out.hipsPitch = A.hips.pitch + 0.17 * thrustExt;
+    out.hipsPitch = A.hips.pitch + 0.15 * thrustExt;
     out.hipsRoll = lerp(A.hips.roll, 0.0, thrustExt);
     out.spineYaw = lerp(A.spine.yaw, isRightLead ? -0.18 : 0.18, thrustExt);
-    out.spinePitch = A.spine.pitch + 0.25 * thrustExt;
+    out.spinePitch = A.spine.pitch + 0.22 * thrustExt;
     out.spineRoll = lerp(A.spine.roll, 0.0, thrustExt);
   } else if (tr.arcStyle === 'behind_head') {
     // BEHIND-HEAD UMSCHLAGEN (e.g. Left Ochs -> Right Ochs or Bind-Escape Counter!):
@@ -701,7 +701,7 @@ function evalGuardPose(fromId, toId, trSpec, phase, mode, leverNx, leverNy, hold
     const wEUp = 0.62, wEFwd = 0.72, wERight = dir * 0.30;
     // End-of-cleave pose at p = 0.76 (driven through opponent's neck across to destination flank!)
     const fGUp = isNeck ? 0.32 : 0.16;
-    const fGFwd = isNeck ? 0.48 : 0.42;
+    const fGFwd = isNeck ? 0.48 : 0.45;
     const fGRight = dir * (isNeck ? 0.24 : 0.19);
     const fBUp = isNeck ? 0.05 : 0.02;
     const fBFwd = isNeck ? 0.95 : 0.96;
@@ -726,7 +726,7 @@ function evalGuardPose(fromId, toId, trSpec, phase, mode, leverNx, leverNy, hold
       out.pRUp = lerp(A.poleR[0], 0.06, u); out.pRFwd = lerp(A.poleR[1], 0.66, u); out.pRRight = lerp(A.poleR[2], 0.75, u);
       out.pLUp = lerp(A.poleL[0], 0.04, u); out.pLFwd = lerp(A.poleL[1], 0.66, u); out.pLRight = lerp(A.poleL[2], -0.75, u);
       // Counter-coil pelvis & spine into departure side (+dir*yaw in RHS = coil left when dir=+1)
-      out.hipsDrop = lerp(A.hips.drop, 0.16, u);
+      out.hipsDrop = lerp(A.hips.drop, 0.095, u);
       out.hipsFwd = lerp(A.hips.fwd, 0.04, u);
       out.hipsRight = lerp(A.hips.right, -dir * 0.02, u);
       out.hipsYaw = lerp(A.hips.yaw, dir * 0.32, u);
@@ -753,9 +753,9 @@ function evalGuardPose(fromId, toId, trSpec, phase, mode, leverNx, leverNy, hold
       out.eRight = lerp(wERight, fERight, u) + dir * 0.34 * sweepBell;
       out.pRUp = lerp(0.06, B.poleR[0], u); out.pRFwd = lerp(0.66, B.poleR[1] + 0.10 * sweepBell, u); out.pRRight = lerp(0.75, B.poleR[2], u);
       out.pLUp = lerp(0.04, B.poleL[0], u); out.pLFwd = lerp(0.66, B.poleL[1] + 0.10 * sweepBell, u); out.pLRight = lerp(-0.75, B.poleL[2], u);
-      // Explosive offline flank-front lunge & rotational beheading torque (-dir*yaw whips strongly across!)
-      out.hipsDrop = lerp(0.16, 0.23, whipLead);
-      out.hipsFwd = lerp(0.04, 0.14, whipLead);
+      // Explosive offline flank-front lunge (straight driving rear leg + rotational beheading torque!)
+      out.hipsDrop = lerp(0.085, 0.135, u);
+      out.hipsFwd = lerp(0.04, 0.12, whipLead);
       out.hipsRight = lerp(-dir * 0.02, dir * 0.11, u);
       out.hipsYaw = lerp(dir * 0.32, -dir * 0.42, u);
       out.hipsPitch = lerp(-0.04, 0.14, whipLead);
@@ -776,8 +776,8 @@ function evalGuardPose(fromId, toId, trSpec, phase, mode, leverNx, leverNy, hold
       out.eRight = lerp(fERight, B.edge[2], u);
       out.pRUp = B.poleR[0]; out.pRFwd = B.poleR[1]; out.pRRight = B.poleR[2];
       out.pLUp = B.poleL[0]; out.pLFwd = B.poleL[1]; out.pLRight = B.poleL[2];
-      out.hipsDrop = lerp(0.23, B.hips.drop, u);
-      out.hipsFwd = lerp(0.14, B.hips.fwd, u);
+      out.hipsDrop = lerp(0.135, B.hips.drop, u);
+      out.hipsFwd = lerp(0.12, B.hips.fwd, u);
       out.hipsRight = lerp(dir * 0.11, B.hips.right, u);
       out.hipsYaw = lerp(-dir * 0.42, B.hips.yaw, u);
       out.hipsPitch = lerp(0.14, B.hips.pitch, u);
@@ -825,8 +825,8 @@ function evalGuardPose(fromId, toId, trSpec, phase, mode, leverNx, leverNy, hold
       out.eRight = lerp(A.edge[2], k1ERight, u);
       out.pRUp = lerp(A.poleR[0], -0.22, u); out.pRFwd = lerp(A.poleR[1], 0.48, u); out.pRRight = lerp(A.poleR[2], 0.85, u);
       out.pLUp = lerp(A.poleL[0], -0.24, u); out.pLFwd = lerp(A.poleL[1], 0.48, u); out.pLRight = lerp(A.poleL[2], -0.84, u);
-      out.hipsDrop = lerp(A.hips.drop, 0.18, u);
-      out.hipsFwd = lerp(A.hips.fwd, 0.08, u);
+      out.hipsDrop = lerp(A.hips.drop, 0.095, u);
+      out.hipsFwd = lerp(A.hips.fwd, 0.05, u);
       out.hipsRight = lerp(A.hips.right, fDir * 0.04, u);
       out.hipsYaw = lerp(A.hips.yaw, -fDir * 0.24, u);
       out.hipsPitch = lerp(A.hips.pitch, 0.07, u);
@@ -849,8 +849,8 @@ function evalGuardPose(fromId, toId, trSpec, phase, mode, leverNx, leverNy, hold
       out.eRight = lerp(k1ERight, k2ERight, u) - fDir * 0.32 * loopSin;
       out.pRUp = lerp(-0.22, -0.04, u); out.pRFwd = lerp(0.48, 0.62, u); out.pRRight = lerp(0.85, 0.78, u);
       out.pLUp = lerp(-0.24, -0.06, u); out.pLFwd = lerp(0.48, 0.62, u); out.pLRight = lerp(-0.84, -0.78, u);
-      out.hipsDrop = lerp(0.18, 0.15, u) + 0.03 * loopSin;
-      out.hipsFwd = lerp(0.08, 0.05, u);
+      out.hipsDrop = lerp(0.095, 0.090, u) + 0.02 * loopSin;
+      out.hipsFwd = lerp(0.05, 0.08, u);
       out.hipsRight = lerp(fDir * 0.04, -fDir * 0.04, u);
       out.hipsYaw = lerp(-fDir * 0.24, fDir * 0.32, u);
       out.hipsPitch = lerp(0.07, -0.03, u);
@@ -859,7 +859,7 @@ function evalGuardPose(fromId, toId, trSpec, phase, mode, leverNx, leverNy, hold
       out.spinePitch = lerp(0.08, -0.06, u);
       out.spineRoll = lerp(-fDir * 0.04, fDir * 0.05, u);
     } else if (p < 0.84) {
-      // Explosive descending cleave straight out of the circle peak!
+      // Explosive descending cleave straight out of the circle peak with straight driving rear leg!
       const u = strikeEase((p - 0.56) / 0.28);
       const bell = Math.sin(u * Math.PI);
       out.gUp = lerp(k2GUp, k3GUp, u) + 0.06 * bell;
@@ -873,8 +873,8 @@ function evalGuardPose(fromId, toId, trSpec, phase, mode, leverNx, leverNy, hold
       out.eRight = lerp(k2ERight, B.edge[2], u);
       out.pRUp = lerp(-0.04, B.poleR[0], u); out.pRFwd = lerp(0.62, B.poleR[1] + 0.10 * bell, u); out.pRRight = lerp(0.78, B.poleR[2], u);
       out.pLUp = lerp(-0.06, B.poleL[0], u); out.pLFwd = lerp(0.62, B.poleL[1] + 0.10 * bell, u); out.pLRight = lerp(-0.78, B.poleL[2], u);
-      out.hipsDrop = lerp(0.15, 0.23, u);
-      out.hipsFwd = lerp(0.05, 0.15, u);
+      out.hipsDrop = lerp(0.090, 0.118, u);
+      out.hipsFwd = lerp(0.06, 0.135, u);
       out.hipsRight = lerp(-fDir * 0.04, B.hips.right, u);
       out.hipsYaw = lerp(fDir * 0.32, B.hips.yaw, u);
       out.hipsPitch = lerp(-0.03, B.hips.pitch + 0.12, u);
@@ -893,8 +893,8 @@ function evalGuardPose(fromId, toId, trSpec, phase, mode, leverNx, leverNy, hold
       out.eUp = B.edge[0]; out.eFwd = B.edge[1]; out.eRight = B.edge[2];
       out.pRUp = B.poleR[0]; out.pRFwd = B.poleR[1]; out.pRRight = B.poleR[2];
       out.pLUp = B.poleL[0]; out.pLFwd = B.poleL[1]; out.pLRight = B.poleL[2];
-      out.hipsDrop = lerp(0.23, B.hips.drop, u);
-      out.hipsFwd = lerp(0.15, B.hips.fwd, u);
+      out.hipsDrop = lerp(0.118, B.hips.drop, u);
+      out.hipsFwd = lerp(0.135, B.hips.fwd, u);
       out.hipsRight = B.hips.right;
       out.hipsYaw = B.hips.yaw;
       out.hipsPitch = lerp(B.hips.pitch + 0.12, B.hips.pitch, u);
@@ -1017,9 +1017,9 @@ function evalGuardPose(fromId, toId, trSpec, phase, mode, leverNx, leverNy, hold
       : (0.12 + 0.13 * lungeScale) * cutLungeEnv;
 
     const baseDrop = lerp(A.hips.drop, B.hips.drop, sHips);
-    out.hipsDrop = (tr.isStrike && lungeScale >= 0.40 ? Math.max(baseDrop, 0.14) : baseDrop) +
-      (tr.isStrike ? (0.04 + 0.08 * lungeScale) * cutLungeEnv + (isRiseCut ? 0.03 * lungeScale * coilEnv : 0) : 0);
-    out.hipsFwd = lerp(A.hips.fwd, B.hips.fwd, sHips) + (tr.isStrike ? (0.07 + 0.11 * lungeScale) * cutLungeEnv : 0);
+    out.hipsDrop = baseDrop +
+      (tr.isStrike ? (0.025 + 0.040 * lungeScale) * cutLungeEnv + (isRiseCut ? 0.02 * lungeScale * coilEnv : 0) : 0);
+    out.hipsFwd = lerp(A.hips.fwd, B.hips.fwd, sHips) + (tr.isStrike ? (0.09 + 0.09 * lungeScale) * cutLungeEnv : 0);
     out.hipsRight = lerp(A.hips.right, B.hips.right, sHips) + wShift;
     out.hipsYaw = lerp(A.hips.yaw, B.hips.yaw, sHips) + yawCoil + yawWhip;
     out.hipsPitch = lerp(A.hips.pitch, B.hips.pitch, sHips) + pitchCoil + (tr.isStrike ? pitchDrive : 0);
@@ -1032,33 +1032,33 @@ function evalGuardPose(fromId, toId, trSpec, phase, mode, leverNx, leverNy, hold
 
   const sp = smooth(clamp01(stepProgress));
   if (tr.arcStyle === 'thrust') {
-    // True 1.5x wide fencing/longsword lunge stance: lead foot explodes forward (+0.58m), trail foot plants deep back (-0.34m)!
+    // Explosive fencing lunge: front foot plants flat ahead (+0.40m), rear leg STRAIGHTENED fully back (-0.31m on toe)!
     const lungeArc = p < 0.44 ? Math.sin((p / 0.44) * Math.PI) : 0;
-    const lungeLift = 0.16 * lungeArc;
-    const leadFwd = 0.58, trailFwd = -0.34;
+    const lungeLift = 0.15 * lungeArc;
+    const leadFwd = 0.40, trailFwd = -0.30;
     if (isRightLead) {
       out.rFwd = lerp(stA.rFwd, leadFwd, thrustExt);
-      out.rRight = lerp(stA.rRight, 0.18, thrustExt);
+      out.rRight = lerp(stA.rRight, 0.16, thrustExt);
       out.lFwd = lerp(stA.lFwd, trailFwd, thrustExt);
-      out.lRight = lerp(stA.lRight, -0.20, thrustExt);
+      out.lRight = lerp(stA.lRight, -0.18, thrustExt);
       out.rLift = lungeLift;
       out.lLift = 0;
-      out.rPitch = -0.24 * lungeArc;
-      out.lPitch = 0.24 * thrustExt;
+      out.rPitch = -0.18 * lungeArc;
+      out.lPitch = 0;
     } else {
       out.lFwd = lerp(stA.lFwd, leadFwd, thrustExt);
-      out.lRight = lerp(stA.lRight, -0.18, thrustExt);
+      out.lRight = lerp(stA.lRight, -0.16, thrustExt);
       out.rFwd = lerp(stA.rFwd, trailFwd, thrustExt);
-      out.rRight = lerp(stA.rRight, 0.20, thrustExt);
+      out.rRight = lerp(stA.rRight, 0.18, thrustExt);
       out.lLift = lungeLift;
       out.rLift = 0;
-      out.lPitch = -0.24 * lungeArc;
-      out.rPitch = 0.24 * thrustExt;
+      out.lPitch = -0.18 * lungeArc;
+      out.rPitch = 0;
     }
     return out;
   }
 
-  // Dedicated 45-deg offline flank-front (측·정면) footwork for behind-head beheading cleave!
+  // Dedicated 45-deg offline flank-front (측·정면) footwork for behind-head beheading cleave (straight rear leg!)
   if (tr.arcStyle === 'behind_head_behead') {
     const dir = tr.whipDir ?? 1; // +1 = step right-front with right lead, -1 = step left-front with left lead
     const env = p < 0.22
@@ -1070,57 +1070,58 @@ function evalGuardPose(fromId, toId, trSpec, phase, mode, leverNx, leverNy, hold
     const baseRF = lerp(stA.rFwd, stB.rFwd, sp);
     const baseRR = lerp(stA.rRight, stB.rRight, sp);
     if (dir > 0) {
-      // Right lead steps wide to flank-front (+fwd 0.46, +right 0.32); left trail anchors solidly (-0.24, -0.10) -> 0.82m diagonal lunge & 0mm lift!
-      out.rFwd = lerp(baseRF, 0.46, env);
-      out.rRight = lerp(baseRR, 0.32, env);
-      out.lFwd = lerp(baseLF, -0.24, env);
-      out.lRight = lerp(baseLR, -0.10, env);
-      out.rLift = 0.15 * liftArc;
+      // Right lead steps wide to flank-front (+0.40, +0.29); left rear leg extends STRAIGHT back (-0.27, -0.11)
+      out.rFwd = lerp(baseRF, 0.40, env);
+      out.rRight = lerp(baseRR, 0.29, env);
+      out.lFwd = lerp(baseLF, -0.27, env);
+      out.lRight = lerp(baseLR, -0.11, env);
+      out.rLift = 0.14 * liftArc;
       out.lLift = 0;
-      out.rPitch = -0.22 * liftArc;
-      out.lPitch = 0.18 * env;
+      out.rPitch = -0.16 * liftArc;
+      out.lPitch = 0;
     } else {
-      // Left lead steps wide to flank-front (+fwd 0.46, -right 0.32); right trail anchors solidly (-0.24, +0.10) -> 0.82m diagonal lunge & 0mm lift!
-      out.lFwd = lerp(baseLF, 0.46, env);
-      out.lRight = lerp(baseLR, -0.32, env);
-      out.rFwd = lerp(baseRF, -0.24, env);
-      out.rRight = lerp(baseRR, 0.10, env);
-      out.lLift = 0.15 * liftArc;
+      out.lFwd = lerp(baseLF, 0.40, env);
+      out.lRight = lerp(baseLR, -0.29, env);
+      out.rFwd = lerp(baseRF, -0.27, env);
+      out.rRight = lerp(baseRR, 0.11, env);
+      out.lLift = 0.14 * liftArc;
       out.rLift = 0;
-      out.lPitch = -0.22 * liftArc;
-      out.rPitch = 0.18 * env;
+      out.lPitch = -0.16 * liftArc;
+      out.rPitch = 0;
     }
     return out;
   }
 
-  // Dedicated synced footwork for Meyer's Circle Feint: stay coiled on feint/circle, then explode into 1.5x lunge on true cleave!
+  // Dedicated PASSING STEP footwork for Meyer's Circle Feint (Vom Tag -> Alber / Pflug):
+  // Rear foot ALWAYS swings boldly forward past the lead foot (-0.26 -> +0.44m) while the old lead leg
+  // pushes STRAIGHT back (-0.42m on toe) for a powerful advancing cleave!
   if (tr.arcStyle === 'circle_feint') {
-    const env = p < 0.44
-      ? 0
-      : (p < 0.78 ? smooth((p - 0.44) / 0.34) : 1 - smooth((p - 0.78) / 0.22));
-    const liftArc = (p >= 0.42 && p <= 0.74) ? Math.sin(((p - 0.42) / 0.32) * Math.PI) : 0;
-    const baseLF = lerp(stA.lFwd, stB.lFwd, sp);
-    const baseLR = lerp(stA.lRight, stB.lRight, sp);
-    const baseRF = lerp(stA.rFwd, stB.rFwd, sp);
-    const baseRR = lerp(stA.rRight, stB.rRight, sp);
-    if (isRightLead) {
-      out.rFwd = lerp(baseRF, 0.52, env);
-      out.rRight = lerp(baseRR, 0.18, env);
-      out.lFwd = lerp(baseLF, -0.26, env);
-      out.lRight = lerp(baseLR, -0.16, env);
-      out.rLift = 0.15 * liftArc;
+    const passRight = toLeadSide === 'right';
+    const passU = smooth(clamp01((p - 0.24) / 0.46));
+    const lungeHold = p < 0.72 ? smooth(clamp01((p - 0.46) / 0.26)) : 1 - smooth((p - 0.72) / 0.28);
+    const liftArc = (p >= 0.22 && p <= 0.68) ? Math.sin(((p - 0.22) / 0.46) * Math.PI) : 0;
+    const baseLF = lerp(stA.lFwd, stB.lFwd, passU);
+    const baseLR = lerp(stA.lRight, stB.lRight, passU);
+    const baseRF = lerp(stA.rFwd, stB.rFwd, passU);
+    const baseRR = lerp(stA.rRight, stB.rRight, passU);
+    if (passRight) {
+      out.rFwd = lerp(baseRF, 0.40, lungeHold);
+      out.rRight = lerp(baseRR, 0.15, lungeHold);
+      out.lFwd = lerp(baseLF, -0.30, lungeHold);
+      out.lRight = lerp(baseLR, -0.14, lungeHold);
+      out.rLift = 0.16 * liftArc;
       out.lLift = 0;
-      out.rPitch = -0.22 * liftArc;
-      out.lPitch = 0.18 * env;
+      out.rPitch = -0.16 * liftArc;
+      out.lPitch = 0;
     } else {
-      out.lFwd = lerp(baseLF, 0.52, env);
-      out.lRight = lerp(baseLR, -0.18, env);
-      out.rFwd = lerp(baseRF, -0.26, env);
-      out.rRight = lerp(baseRR, 0.16, env);
-      out.lLift = 0.15 * liftArc;
+      out.lFwd = lerp(baseLF, 0.40, lungeHold);
+      out.lRight = lerp(baseLR, -0.15, lungeHold);
+      out.rFwd = lerp(baseRF, -0.30, lungeHold);
+      out.rRight = lerp(baseRR, 0.14, lungeHold);
+      out.lLift = 0.16 * liftArc;
       out.rLift = 0;
-      out.lPitch = -0.22 * liftArc;
-      out.rPitch = 0.18 * env;
+      out.lPitch = -0.16 * liftArc;
+      out.rPitch = 0;
     }
     return out;
   }
@@ -1132,12 +1133,11 @@ function evalGuardPose(fromId, toId, trSpec, phase, mode, leverNx, leverNy, hold
   const baseRRight = lerp(stA.rRight, stB.rRight, sp);
 
   if (tr.isStrike && lungeScale >= 0.40) {
-    // Distance-scaled 1.5x explosive Thrust-class lunge footwork:
-    // Lead foot shoots far forward (+0.46..+0.56m), trail foot drives firmly back (-0.32..-0.36m)!
-    const targetLeadFwd = lerp(0.46, 0.56, clamp01(lungeScale));
-    const targetTrailFwd = lerp(-0.32, -0.36, clamp01(lungeScale));
-    const targetLeadLat = lerp(0.15, 0.18, clamp01(lungeScale));
-    const targetTrailLat = lerp(0.16, 0.18, clamp01(lungeScale));
+    // Distance-scaled advancing strike lunge: front foot planted flat ahead, rear knee STRAIGHTENED back on toe!
+    const targetLeadFwd = lerp(0.38, 0.42, clamp01(lungeScale));
+    const targetTrailFwd = lerp(-0.30, -0.32, clamp01(lungeScale));
+    const targetLeadLat = lerp(0.14, 0.17, clamp01(lungeScale));
+    const targetTrailLat = lerp(0.15, 0.17, clamp01(lungeScale));
     const lungeLift = (tr.step?.lift ?? 0.12) * (p < 0.44 ? Math.sin((p / 0.44) * Math.PI) : 0);
     if (isRightLead) {
       out.rFwd = lerp(baseRFwd, targetLeadFwd, cutLungeEnv);
@@ -1146,8 +1146,8 @@ function evalGuardPose(fromId, toId, trSpec, phase, mode, leverNx, leverNy, hold
       out.lRight = lerp(baseLRight, -targetTrailLat, cutLungeEnv);
       out.rLift = lungeLift;
       out.lLift = 0;
-      out.rPitch = -0.24 * (p < 0.44 ? Math.sin((p / 0.44) * Math.PI) : 0);
-      out.lPitch = 0.24 * cutLungeEnv;
+      out.rPitch = -0.18 * (p < 0.44 ? Math.sin((p / 0.44) * Math.PI) : 0);
+      out.lPitch = 0;
     } else {
       out.lFwd = lerp(baseLFwd, targetLeadFwd, cutLungeEnv);
       out.lRight = lerp(baseLRight, -targetLeadLat, cutLungeEnv);
@@ -1155,8 +1155,8 @@ function evalGuardPose(fromId, toId, trSpec, phase, mode, leverNx, leverNy, hold
       out.rRight = lerp(baseRRight, targetTrailLat, cutLungeEnv);
       out.lLift = lungeLift;
       out.rLift = 0;
-      out.lPitch = -0.24 * (p < 0.44 ? Math.sin((p / 0.44) * Math.PI) : 0);
-      out.rPitch = 0.24 * cutLungeEnv;
+      out.lPitch = -0.18 * (p < 0.44 ? Math.sin((p / 0.44) * Math.PI) : 0);
+      out.rPitch = 0;
     }
     return out;
   }
@@ -1715,6 +1715,7 @@ export function createLongswordBiomechanics({
     if (!stanceActive || !actor || actor.isDisposed?.() || !hips || !rArm || !rFore || !rHand || !lArm || !lFore || !lHand) {
       metrics.active = false;
       hasLiveSample = false;
+      lastPivotSeq = -1;
       activeLeadSide = 'left';
       moveFromLeadSide = 'left';
       moveToLeadSide = 'left';
@@ -1732,7 +1733,9 @@ export function createLongswordBiomechanics({
       if (hasLiveSample && !context.deterministic) copySample(sCur, sDepart);
       else copySample(evalGuardPose(ls.fromGuard, ls.fromGuard, null, 1, 'lever_hold', 0, 0, 0, 1, null, sPrev, activeLeadSide, activeLeadSide), sDepart);
       const isSteppingMove = Boolean(tr.isStrike || tr.arcStyle === 'wrestle_throw' || tr.arcStyle === 'execute_neck');
-      const nextStepLead = (tr.step?.leadFoot === 'left' || tr.step?.leadFoot === 'right') ? tr.step.leadFoot : activeLeadSide;
+      const nextStepLead = tr.step?.leadFoot === 'pass'
+        ? (activeLeadSide === 'left' ? 'right' : 'left')
+        : ((tr.step?.leadFoot === 'left' || tr.step?.leadFoot === 'right') ? tr.step.leadFoot : activeLeadSide);
       moveFromLeadSide = activeLeadSide;
       moveToLeadSide = (isSteppingMove && !tr.keepFeet) ? nextStepLead : activeLeadSide;
       activeLeadSide = moveToLeadSide;
@@ -1753,7 +1756,13 @@ export function createLongswordBiomechanics({
     lastBodyScale = bodyScale;
     const handScale = readHandWorldScale();
     const swordWorldScale = (swordHome?.scale.y ?? 0.29444) * swordScaleMul * handScale;
-    const ankleH = 0.138 * bodyScale;
+    // Exact warrior sole-contact ankle heights (measured from Idle_02 Foot->ToeBase -15.5 deg pitch & mesh minY = 0):
+    //   - Front / planted flat foot: ankle at 0.128m + footPitch -0.43 rad -> entire boot sole (heel & toe!) planted 100% flat on y=0!
+    //   - Rear pushing foot: ankle lifted to 0.164m + footPitch -0.70 rad -> natural ball-of-foot (족두) drive with straight rear knee!
+    const ankleH = 0.128 * bodyScale;
+    const rearAnkleLift = 0.036 * bodyScale;
+    const FLAT_FOOT_PITCH = -0.43;
+    const REAR_TOE_PITCH = -0.70;
 
     hips.computeWorldMatrix(true);
     vRestHips.copyFrom(hips.getAbsolutePosition());
@@ -1850,6 +1859,8 @@ export function createLongswordBiomechanics({
     // 1 & 2. Pelvis + Leg IK (SKIPPED during `useClipRun` so native Run_03 two-leg sprint plays 100% authentically!)
     const finLLift = useClipRun ? 0 : Math.max(sCur.lLift * stanceKeep, lWalkLift);
     const finRLift = useClipRun ? 0 : Math.max(sCur.rLift * stanceKeep, rWalkLift);
+    let lTargetAnkleY = floorY + ankleH + finLLift * bodyScale;
+    let rTargetAnkleY = floorY + ankleH + finRLift * bodyScale;
     if (!useClipRun) {
       shiftHipsWorld(
         (-sCur.hipsDrop - sprintDrop + walkBob) * bodyScale * w,
@@ -1868,21 +1879,56 @@ export function createLongswordBiomechanics({
       const strafeStagger = isStrafe ? 0.10 * wb : 0;
       const lFootFwdVal = sCur.lFwd * stanceKeep + lWalkFwd + strafeStagger;
       const rFootFwdVal = sCur.rFwd * stanceKeep + rWalkFwd - strafeStagger;
+      const isVomTagStance = ls.currentGuard === 'vom_tag' && ls.mode !== 'lever_move';
       const lIsRear = (rFootFwdVal - lFootFwdVal) > 0.08 && wb < 0.35;
       const rIsRear = (lFootFwdVal - rFootFwdVal) > 0.08 && wb < 0.35;
+      // Rear foot rises onto the ball-of-foot (족두) EXCEPT Vom Tag where rear leg bends flat under back-shifted weight!
+      const lRearToe = lIsRear && !isVomTagStance && finLLift < 0.01;
+      const rRearToe = rIsRear && !isVomTagStance && finRLift < 0.01;
+      const lExtraY = lRearToe ? rearAnkleLift : 0;
+      const rExtraY = rRearToe ? rearAnkleLift : 0;
+      lTargetAnkleY = floorY + ankleH + finLLift * bodyScale + lExtraY;
+      rTargetAnkleY = floorY + ankleH + finRLift * bodyScale + rExtraY;
+      const lBaseRight = lerp(-laneHalfW, sCur.lRight, stanceKeep);
+      const rBaseRight = lerp(laneHalfW, sCur.rRight, stanceKeep);
+      setBodyOffset(vFootTgtL, baseFootOrigin, finLLift * bodyScale + lExtraY, lFootFwdVal * bodyScale, (lBaseRight + lWalkRight) * bodyScale);
+      setBodyOffset(vFootTgtR, baseFootOrigin, finRLift * bodyScale + rExtraY, rFootFwdVal * bodyScale, (rBaseRight + rWalkRight) * bodyScale);
+      // Physical pelvis-ground coupling: if either planted foot target exceeds full leg reach (L1 + L2),
+      // lower the pelvis by the exact vertical deficit so planted boots NEVER float off the floor
+      // while the stretched leg locks cleanly straight (~5-8 deg)!
+      if (lUpLeg && lLeg && lFoot && rUpLeg && rLeg && rFoot) {
+        let dropNeed = 0;
+        const checkLegReach = (uNode, lNode, fNode, tgt, lifted) => {
+          if (lifted) return;
+          uNode.computeWorldMatrix(true); lNode.computeWorldMatrix(true); fNode.computeWorldMatrix(true);
+          const uPos = uNode.getAbsolutePosition();
+          const maxR = (Vector3.Distance(uPos, lNode.getAbsolutePosition()) + Vector3.Distance(lNode.getAbsolutePosition(), fNode.getAbsolutePosition())) * 0.9985;
+          const hx = tgt.x - uPos.x, hz = tgt.z - uPos.z;
+          const h2 = hx * hx + hz * hz;
+          const dy = uPos.y - tgt.y;
+          if (dy > 0 && h2 + dy * dy > maxR * maxR) {
+            const needDy = h2 < maxR * maxR ? Math.sqrt(maxR * maxR - h2) : 0;
+            const deficit = dy - needDy;
+            if (deficit > dropNeed) dropNeed = deficit;
+          }
+        };
+        checkLegReach(lUpLeg, lLeg, lFoot, vFootTgtL, finLLift > 0.005);
+        checkLegReach(rUpLeg, rLeg, rFoot, vFootTgtR, finRLift > 0.005);
+        if (dropNeed > 1e-4) {
+          shiftHipsWorld(-Math.min(dropNeed, 0.14 * bodyScale) * w, 0, 0);
+        }
+      }
       if (lUpLeg && lLeg && lFoot) {
-        const lBaseRight = lerp(-laneHalfW, sCur.lRight, stanceKeep);
-        setBodyOffset(vFootTgtL, baseFootOrigin, finLLift * bodyScale, lFootFwdVal * bodyScale, (lBaseRight + lWalkRight) * bodyScale);
-        setBodyDir(vKneePoleL, 0.10, lIsRear ? 0.76 : 0.98, lIsRear ? -0.64 : -0.14);
-        setBodyDir(vFootDirL, 0, lIsRear ? 0.72 : 0.99, lIsRear ? -0.69 : -0.08);
-        solveLegIK(leftLegChain, vFootTgtL, vKneePoleL, { weight: w, footForwardDir: vFootDirL, footPitchRad: sCur.lPitch * stanceKeep + lWalkPitch });
+        setBodyDir(vKneePoleL, 0.10, lIsRear ? 0.78 : 0.98, lIsRear ? -0.60 : -0.12);
+        setBodyDir(vFootDirL, 0, lIsRear ? 0.74 : 0.99, lIsRear ? -0.67 : -0.06);
+        const lPitch = (lRearToe ? REAR_TOE_PITCH : FLAT_FOOT_PITCH) + sCur.lPitch * stanceKeep + lWalkPitch;
+        solveLegIK(leftLegChain, vFootTgtL, vKneePoleL, { weight: w, footForwardDir: vFootDirL, footPitchRad: lPitch, maxStretch: 0.9992, footWeight: 1.0 });
       }
       if (rUpLeg && rLeg && rFoot) {
-        const rBaseRight = lerp(laneHalfW, sCur.rRight, stanceKeep);
-        setBodyOffset(vFootTgtR, baseFootOrigin, finRLift * bodyScale, rFootFwdVal * bodyScale, (rBaseRight + rWalkRight) * bodyScale);
-        setBodyDir(vKneePoleR, 0.10, rIsRear ? 0.76 : 0.98, rIsRear ? 0.64 : 0.14);
-        setBodyDir(vFootDirR, 0, rIsRear ? 0.72 : 0.99, rIsRear ? 0.69 : 0.08);
-        solveLegIK(rightLegChain, vFootTgtR, vKneePoleR, { weight: w, footForwardDir: vFootDirR, footPitchRad: sCur.rPitch * stanceKeep + rWalkPitch });
+        setBodyDir(vKneePoleR, 0.10, rIsRear ? 0.78 : 0.98, rIsRear ? 0.60 : 0.12);
+        setBodyDir(vFootDirR, 0, rIsRear ? 0.74 : 0.99, rIsRear ? 0.67 : 0.06);
+        const rPitch = (rRearToe ? REAR_TOE_PITCH : FLAT_FOOT_PITCH) + sCur.rPitch * stanceKeep + rWalkPitch;
+        solveLegIK(rightLegChain, vFootTgtR, vKneePoleR, { weight: w, footForwardDir: vFootDirR, footPitchRad: rPitch, maxStretch: 0.9992, footWeight: 1.0 });
       }
     }
 
@@ -2168,14 +2214,22 @@ export function createLongswordBiomechanics({
         vGuardTgt.z + vBladeTgt.z * bladeLenWorld
       );
       const bladeClear = segmentBodyClearance(vGuardTgt, vBladeTipChk, true);
-      if (bladeClear < 0.032 * bodyScale) {
-        const pushAmt = 0.044 * bodyScale - bladeClear;
-        vGuardTgt.addInPlaceFromFloats(
-          vFront.x * pushAmt * 0.85 + vUp.x * pushAmt * 0.65,
-          vFront.y * pushAmt * 0.85 + vUp.y * pushAmt * 0.65,
-          vFront.z * pushAmt * 0.85 + vUp.z * pushAmt * 0.65
-        );
-        vBladeTgt.addInPlaceFromFloats(vFront.x * 0.14 + vUp.x * 0.08, vFront.y * 0.14 + vUp.y * 0.08, vFront.z * 0.14 + vUp.z * 0.08).normalize();
+      const isDeepBackVomTag = (ls.currentGuard === 'vom_tag' && ls.mode !== 'lever_move') ||
+        (ls.fromGuard === 'vom_tag' && ls.mode === 'lever_move' && ls.phase < 0.12);
+      const bladeClrMin = (isDeepBackVomTag ? 0.014 : 0.032) * bodyScale;
+      if (bladeClear < bladeClrMin) {
+        const pushAmt = (bladeClrMin + 0.012 * bodyScale) - bladeClear;
+        if (isDeepBackVomTag) {
+          vGuardTgt.addInPlaceFromFloats(vRight.x * pushAmt * 0.8 + vUp.x * pushAmt * 0.4, vRight.y * pushAmt * 0.8 + vUp.y * pushAmt * 0.4, vRight.z * pushAmt * 0.8 + vUp.z * pushAmt * 0.4);
+          vBladeTgt.addInPlaceFromFloats(vRight.x * 0.12 - vFront.x * 0.06, vRight.y * 0.12 - vFront.y * 0.06, vRight.z * 0.12 - vFront.z * 0.06).normalize();
+        } else {
+          vGuardTgt.addInPlaceFromFloats(
+            vFront.x * pushAmt * 0.85 + vUp.x * pushAmt * 0.65,
+            vFront.y * pushAmt * 0.85 + vUp.y * pushAmt * 0.65,
+            vFront.z * pushAmt * 0.85 + vUp.z * pushAmt * 0.65
+          );
+          vBladeTgt.addInPlaceFromFloats(vFront.x * 0.14 + vUp.x * 0.08, vFront.y * 0.14 + vUp.y * 0.08, vFront.z * 0.14 + vUp.z * 0.08).normalize();
+        }
       }
 
       computeSwordAndRightHand(vGuardTgt, vBladeTgt, vEdgeTgt, handScale, rightHiltSpin, rightHiltTilt, vHandTgtR, qHandWR, qSwordW);
@@ -2540,13 +2594,13 @@ export function createLongswordBiomechanics({
 
     if (!useClipRun && lFoot) {
       lFoot.computeWorldMatrix(true);
-      metrics.leftFootGroundErrMm = Math.abs(lFoot.getAbsolutePosition().y - (floorY + ankleH + finLLift * bodyScale)) * 1000;
+      metrics.leftFootGroundErrMm = Math.abs(lFoot.getAbsolutePosition().y - lTargetAnkleY) * 1000;
     } else {
       metrics.leftFootGroundErrMm = 0;
     }
     if (!useClipRun && rFoot) {
       rFoot.computeWorldMatrix(true);
-      metrics.rightFootGroundErrMm = Math.abs(rFoot.getAbsolutePosition().y - (floorY + ankleH + finRLift * bodyScale)) * 1000;
+      metrics.rightFootGroundErrMm = Math.abs(rFoot.getAbsolutePosition().y - rTargetAnkleY) * 1000;
     } else {
       metrics.rightFootGroundErrMm = 0;
     }

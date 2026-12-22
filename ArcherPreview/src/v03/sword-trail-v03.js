@@ -192,7 +192,7 @@ export function createSwordTrailV03(scene, { enabled = true, prepare = true, onE
     s.gx = gx; s.gy = gy; s.gz = gz;
     s.tx = tx; s.ty = ty; s.tz = tz;
     s.born = time;
-    s.life = Math.max(0.18, spec.life + 0.03);
+    s.life = Math.max(0.22, spec.life + 0.055);
     s.arcLen = cumArc;
     s.tierNum = tierNum;
 
@@ -235,7 +235,9 @@ export function createSwordTrailV03(scene, { enabled = true, prepare = true, onE
     }
 
     if (count >= 2) {
-      const tipExt = 0.08;
+      // Extend calligraphic slash ribbon boldly beyond blade tip (+28%) and slightly inward (-6%) for larger dramatic arcs!
+      const tipExt = 0.28;
+      const guardPull = -0.06;
       for (let i = 0; i <= TRAIL_SEGS; i++) {
         const k = i / TRAIL_SEGS;
         const fIdx = (1 - k) * (count - 1);
@@ -247,15 +249,19 @@ export function createSwordTrailV03(scene, { enabled = true, prepare = true, onE
         const s2 = ring[(head + i2) % SAMPLE_CAP];
         const s3 = ring[(head + i3) % SAMPLE_CAP];
 
-        const gx = catmull(s0.gx, s1.gx, s2.gx, s3.gx, frac);
-        const gy = catmull(s0.gy, s1.gy, s2.gy, s3.gy, frac);
-        const gz = catmull(s0.gz, s1.gz, s2.gz, s3.gz, frac);
+        const gx0 = catmull(s0.gx, s1.gx, s2.gx, s3.gx, frac);
+        const gy0 = catmull(s0.gy, s1.gy, s2.gy, s3.gy, frac);
+        const gz0 = catmull(s0.gz, s1.gz, s2.gz, s3.gz, frac);
         const tx0 = catmull(s0.tx, s1.tx, s2.tx, s3.tx, frac);
         const ty0 = catmull(s0.ty, s1.ty, s2.ty, s3.ty, frac);
         const tz0 = catmull(s0.tz, s1.tz, s2.tz, s3.tz, frac);
-        const tx = tx0 + (tx0 - gx) * tipExt;
-        const ty = ty0 + (ty0 - gy) * tipExt;
-        const tz = tz0 + (tz0 - gz) * tipExt;
+        const bx = tx0 - gx0, by = ty0 - gy0, bz = tz0 - gz0;
+        const gx = gx0 + bx * guardPull;
+        const gy = gy0 + by * guardPull;
+        const gz = gz0 + bz * guardPull;
+        const tx = tx0 + bx * tipExt;
+        const ty = ty0 + by * tipExt;
+        const tz = tz0 + bz * tipExt;
 
         const born = s1.born + (s2.born - s1.born) * frac;
         const life = s1.life + (s2.life - s1.life) * frac;

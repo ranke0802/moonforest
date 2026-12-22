@@ -343,7 +343,7 @@ export function solveArmIK(chain,targetWorld,poleWorldDir,{weight=1,clearance=nu
 
 // Analytical 2-Bone Leg IK for planted feet, deep lunges, weight shifts, and pivoting footwork.
 // chain: { upper: UpLeg, lower: Leg, foot: Foot, toe?: ToeBase }
-export function solveLegIK(chain,footTargetWorld,kneePoleDir,{weight=1,footForwardDir=null,footPitchRad=0}={}){
+export function solveLegIK(chain,footTargetWorld,kneePoleDir,{weight=1,footForwardDir=null,footPitchRad=0,maxStretch=0.992,footWeight=0.85}={}){
  const {upper,lower,foot,toe}=chain;
  if(!upper||!lower||!foot||!(weight>1e-4))return false;
  const w=clamp01(weight);
@@ -360,7 +360,7 @@ export function solveLegIK(chain,footTargetWorld,kneePoleDir,{weight=1,footForwa
  vD.subtractToRef(vA,vST);
  let dist=vST.length();
  const minD=Math.abs(L1-L2)+0.06;
- const maxD=(L1+L2)*0.992;
+ const maxD=(L1+L2)*maxStretch;
  if(dist<1e-6){vST.set(0,-1,0);dist=minD;}
  else vST.scaleInPlace(1/dist);
  const d=clamp(dist,minD,maxD);
@@ -394,11 +394,12 @@ export function solveLegIK(chain,footTargetWorld,kneePoleDir,{weight=1,footForwa
 
  // Keep foot sole planted flat (or slightly pitched during a step) by aligning Foot -> ToeBase.
  if(toe&&footForwardDir){
-  vWant.copyFrom(footForwardDir);
-  vWant.y=Math.sin(footPitchRad);
+  const cP=Math.cos(footPitchRad);
+  const sP=Math.sin(footPitchRad);
+  vWant.set(footForwardDir.x*cP,sP,footForwardDir.z*cP);
   if(vWant.lengthSquared()>1e-8){
    vWant.normalize();
-   alignBoneChildDir(foot,toe,vWant,w*0.85);
+   alignBoneChildDir(foot,toe,vWant,w*footWeight);
   }
  }
  return true;

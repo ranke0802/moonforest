@@ -29,14 +29,15 @@ export const V2_LABELS = {idle:'대기',run:'달리기',attack:'베고 찌르기
 export const V2_MOTION_DEFAULTS = {idle:1,run:1,attack:1.6,slash:1,judgment:1,shieldPush:1,dodge:1.7,knockdown:1,getUp:1};
 
 export class WarriorV2Controller {
-  constructor({durations,speeds={},holdNow=null,staminaEnabled=true,shieldGuardRegenScale=0}) {
+  constructor({durations,speeds={},holdNow=null,staminaEnabled=true,shieldGuardRegenScale=0,shieldGuardMoveEnabled=false}) {
     this.durations=durations;this.runSpeed=speeds.run||4.4371;
     this.attackSpeed=V2_ATTACK_BASE_RATE;this.state='idle';this.time=0;this.action=null;this.serial=0;
-    this.held=false;this.holdTime=0;this.holdTriggered=false;this.holdNow=holdNow;this.holdStartedAt=null;this.lastAttack=null;this.attackIndex=0;this.comboRemaining=0;this.dead=false;
+    this.held=false;this.holdTime=0;this.holdTriggered=false;this.holdStartedAt=null;this.holdNow=holdNow;this.lastAttack=null;this.attackIndex=0;this.comboRemaining=0;this.dead=false;
     this.staggerRemaining=0;this.staggerLocked=false;this.hitPose=null;this.queuedAttack=null;this.queuedChargeProgress=0;
     this.shieldHeld=false;this.shieldHoldTime=0;this.shieldStartedAt=null;this.shieldExhausted=false;
     this.staminaEnabled=staminaEnabled;this.maxStamina=V2_STAMINA_MAX;this.stamina=this.maxStamina;this.staminaRejectSerial=0;
     this.shieldGuardRegenScale=shieldGuardRegenScale;
+    this.shieldGuardMoveEnabled=!!shieldGuardMoveEnabled;
     this.sprintHeld=false;this.sprinting=false;this.sprintExhausted=false;this.sprintInitialSeconds=null;this.pendingSprint=null;this.staminaSpent=false;
     this.sprintRecord={sprintSeconds:0,idleSeconds:0,allowRestore:false};
     this.motionSpeeds={...V2_MOTION_DEFAULTS};
@@ -244,7 +245,8 @@ export class WarriorV2Controller {
     const seconds=Math.max(0,this.shieldHoldTime-V2_SHIELD_HOLD_SECONDS)-Math.max(0,before-V2_SHIELD_HOLD_SECONDS);
     if(this.staminaEnabled&&seconds>0){
       if(this.shieldGuardRegenScale>0){
-        this.restoreStamina(seconds*this.shieldGuardRegenScale);
+        const guardSprinting=this.shieldGuardMoveEnabled&&this.sprintHeld&&!this.sprintExhausted&&this.stamina>1e-8;
+        if(!guardSprinting)this.restoreStamina(seconds*this.shieldGuardRegenScale);
       }else{
         this.staminaSpent=true;this.stamina=Math.max(0,this.stamina-V2_SHIELD_GUARD_COST*seconds);
         if(this.stamina<=1e-8){this.stamina=0;this.shieldExhausted=true;this.staminaRejectSerial++;this.action=null;}
@@ -425,8 +427,26 @@ export class WarriorV2Controller {
       const action=this.action,rate=this.playbackRate('shieldPush');
       action.elapsed+=dt;action.time=Math.min(V2_SHIELD_GUARD_CLIP_TIME,action.time+dt*rate);
       this.state='shieldPush';
+      if(this.shieldGuardMoveEnabled&&alive&&magnitude>.08&&!this.jump?.airborne){
+        const lFwd=Number.isFinite(input.guardLocalFwd)?input.guardLocalFwd:(input.y||0);
+        const lRight=Number.isFinite(input.guardLocalRight)?input.guardLocalRight:(input.x||0);
+        const canSprint=this.sprintHeld&&!this.sprintExhausted&&(!this.staminaEnabled||this.stamina>1e-8);
+        let guardSprint=false;
+        if(canSprint&&dt>0){
+          this.groundRunRate(dt,sprintInitial,true,false);
+          guardSprint=this.sprinting;
+        }
+        const isBack=!guardSprint&&lFwd<-0.25&&-lFwd>=Math.abs(lRight)*0.55;
+        const isStrafe=!guardSprint&&!isBack&&Math.abs(lRight)>Math.abs(lFwd)*1.15&&Math.abs(lRight)>0.2;
+        const backSpd=input.backpedalPeaceful?1.85*1.4:1.85;
+        const guardSpeed=(guardSprint?this.runSpeed*1.52:(isBack?backSpd:(isStrafe?2.05:2.85)))*magnitude;
+        return {state:this.state,clipTime:action.time,timeScale:rate,moving:true,speed:guardSpeed,loop:false,actionId:action.id,actionElapsed:action.elapsed,
+          guarding:this.guarding,shieldPending:this.shieldPending,guardMove:true,guardSprint,guardStrafe:isStrafe,guardBackpedal:isBack,
+          freezeOnExit:true,chargeProgress:this.chargeProgress,movementDt:dt,blendDuration:.16,events:[]};
+      }
       return {state:this.state,clipTime:action.time,timeScale:rate,moving:false,speed:0,loop:false,actionId:action.id,actionElapsed:action.elapsed,
-        guarding:this.guarding,shieldPending:this.shieldPending,freezeOnExit:true,chargeProgress:this.chargeProgress,movementDt:0,blendDuration:.16,events:[]};
+        guarding:this.guarding,shieldPending:this.shieldPending,guardMove:false,guardSprint:false,guardStrafe:false,guardBackpedal:false,
+        freezeOnExit:true,chargeProgress:this.chargeProgress,movementDt:0,blendDuration:.16,events:[]};
     }
     // An exhausted guard ends immediately, without recovering stamina in its final frame.
     if(shieldActive)dt=0;

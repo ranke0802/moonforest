@@ -53,29 +53,28 @@ export const FLASH_CAPACITY=8;
 // pale light added onto bright grass. Now about 1.5x the size and 1.6x the time, rays 1.7x as wide, a solid
 // core with a dark rim behind it and a ring that runs outward, so a hit reads against any ground.
 export const FLASH_KINDS=Object.freeze({
- light:Object.freeze({size:.64,seconds:.19,tint:0}),
+ light:Object.freeze({size:.44,seconds:.18,tint:0}),
  // Wall hits leave a short seam and eight tumbling chips in the existing flash mesh.
- rockChip:Object.freeze({size:.54,seconds:.44,tint:8}),
- fracture:Object.freeze({size:.80,seconds:.42,tint:6}),
- echo:Object.freeze({size:.38,seconds:.12,tint:0}),
- heavy:Object.freeze({size:1.12,seconds:.25,tint:1}),
- counter:Object.freeze({size:1.05,seconds:.24,tint:2}),
- kill:Object.freeze({size:1.18,seconds:.30,tint:3}),
- signatureKill:Object.freeze({size:1.60,seconds:.42,tint:3}),
- starfall:Object.freeze({size:1.2,seconds:.26,tint:4}),
+ rockChip:Object.freeze({size:.44,seconds:.44,tint:8}),
+ fracture:Object.freeze({size:.66,seconds:.42,tint:6}),
+ echo:Object.freeze({size:.28,seconds:.12,tint:0}),
+ heavy:Object.freeze({size:.76,seconds:.23,tint:1}),
+ counter:Object.freeze({size:.72,seconds:.22,tint:2}),
+ kill:Object.freeze({size:.84,seconds:.28,tint:3}),
+ signatureKill:Object.freeze({size:1.18,seconds:.40,tint:3}),
+ starfall:Object.freeze({size:.96,seconds:.26,tint:4}),
  // Sword wave (sword-wave.js): a foe it cuts, and the small burst where a wall or rock stops it.
- wave:Object.freeze({size:.9,seconds:.22,tint:7}),
- waveKill:Object.freeze({size:1.25,seconds:.30,tint:7}),
- waveBurst:Object.freeze({size:.6,seconds:.16,tint:5}),
- // Blows the warrior takes (2026-12-03): a red-orange cut where the foe's strike met him, and a cold
- // white-blue star where his guard caught it. Same program, other tint rows: no new shader.
- hurt:Object.freeze({size:1,seconds:.26,tint:9}),
- guard:Object.freeze({size:.9,seconds:.22,tint:10}),
+ wave:Object.freeze({size:.72,seconds:.21,tint:7}),
+ waveKill:Object.freeze({size:.94,seconds:.28,tint:7}),
+ waveBurst:Object.freeze({size:.48,seconds:.16,tint:5}),
+ // Blows the warrior takes: compact red-orange hurt flash and crisp cold white-blue guard star (never obscures duel view).
+ hurt:Object.freeze({size:.64,seconds:.23,tint:9}),
+ guard:Object.freeze({size:.58,seconds:.20,tint:10}),
  // Crisp daylight-readable 4-ray anamorphic eye glints with dark contrast rim (1-DC pooled mesh, 0 new shaders).
- glint:Object.freeze({size:.92,seconds:.42,tint:11}),
- glintDanger:Object.freeze({size:1.18,seconds:.48,tint:12}),
- // High-contrast hollow gold-white double parry ring + 4-ray cross spark (preserves center silhouette, 1 thin-instance).
- parry:Object.freeze({size:1.28,seconds:.32,tint:13}),
+ glint:Object.freeze({size:.84,seconds:.42,tint:11}),
+ glintDanger:Object.freeze({size:1.06,seconds:.48,tint:12}),
+ // Compact high-contrast hollow gold-white double parry ring + 4-ray cross spark.
+ parry:Object.freeze({size:.86,seconds:.30,tint:13}),
 });
 // A copied blade older than this is not used for a contact point (the foe's body is used instead).
 const BLADE_FRESH=.3;

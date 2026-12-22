@@ -1107,27 +1107,16 @@ export function createV03LongswordRuntime({
     constrainPlayer?.(vBefore);
     getWorld?.()?.terrain?.place?.(actor.position);
 
-    // Face opponent (Doppelganger or nearest engaged enemy) unless sprinting away
+    // NO enemy auto-targeting rotation (2026-12-22 user feedback: auto-locking enemy spins the camera/heading confusingly!).
+    // During sprint, face movement direction; during swordsmanship guard/walk/cut, stay cleanly aligned to screen forward!
     if (sprinting) {
       const wantYaw = Math.atan2(uDirX, uDirZ);
       actor.rotation.y = wrapAngle(actor.rotation.y + wrapAngle(wantYaw - actor.rotation.y) * (1 - Math.exp(-12 * dt)));
     } else {
-      const tgt = findCombatTargetWorld(actor);
-      const dop = getDoppelganger?.();
-      const battle = getBattle?.();
-      const hasLockTarget = !!(dop?.active || (battle?.combatCount > 0));
-      if (hasLockTarget) {
-        postRollFaceTimer = 0;
-        const tx = tgt.x - actor.position.x, tz = tgt.z - actor.position.z;
-        if (tx * tx + tz * tz > 0.16) {
-          const wantYaw = Math.atan2(tx, tz);
-          actor.rotation.y = wrapAngle(actor.rotation.y + wrapAngle(wantYaw - actor.rotation.y) * (1 - Math.exp(-9.5 * dt)));
-        }
-      } else if (postRollFaceTimer > 0) {
-        postRollFaceTimer = Math.max(0, postRollFaceTimer - dt);
-        const camFwdYaw = Math.atan2(cFwdX, cFwdZ);
-        actor.rotation.y = wrapAngle(actor.rotation.y + wrapAngle(camFwdYaw - actor.rotation.y) * (1 - Math.exp(-22 * dt)));
-      }
+      const camFwdYaw = Math.atan2(cFwdX, cFwdZ);
+      const rate = postRollFaceTimer > 0 ? 22 : 12;
+      if (postRollFaceTimer > 0) postRollFaceTimer = Math.max(0, postRollFaceTimer - dt);
+      actor.rotation.y = wrapAngle(actor.rotation.y + wrapAngle(camFwdYaw - actor.rotation.y) * (1 - Math.exp(-rate * dt)));
     }
 
     const movedX = actor.position.x - vBefore.x, movedZ = actor.position.z - vBefore.z;
@@ -1197,11 +1186,10 @@ export function createV03LongswordRuntime({
       return null;
     }
     const dop = getDoppelganger?.();
-    const tgt = findCombatTargetWorld(actor);
     bio.apply({
       leverState: ls,
       floorY: actor.position.y,
-      targetWorldPos: tgt,
+      targetWorldPos: null, // No auto-target head twist; keep clean forward view!
       walk: walkState,
       bindPull: dop?.active ? dop.playerBindPull : null,
     });

@@ -831,9 +831,11 @@ export function createVillageDoppelganger({
           playerKnockZ = (pz / pd) * spd;
         }
         if (ex.perfectParry && ex.sparkPos) {
-          emitSparks(ex.sparkPos, 18, 1.25, { parry: true, clash: ex.parryKind === 'clash' });
-          flashPoint?.('parry', ex.sparkPos, 0.96);
-          playSound?.('parry', { position: ex.sparkPos, volume: 0.85, rate: ex.parryKind === 'clash' ? 1.15 : 1.05 });
+          emitSparks(ex.sparkPos, 15, 1.15, { parry: true, clash: ex.parryKind === 'clash' });
+          flashPoint?.('parry', ex.sparkPos, 0.78);
+          // Crisp high-pitched ringing steel-on-steel clash sound!
+          playSound?.('parry', { position: ex.sparkPos, volume: 0.90, rate: ex.parryKind === 'clash' ? 1.56 : 1.44 });
+          playSound?.('charge_ready', { position: ex.sparkPos, volume: 0.24, rate: 1.82 });
           const ctrlNow = getController?.();
           if (ctrlNow && Number.isFinite(ctrlNow.stamina)) {
             ctrlNow.stamina = Math.min(ctrlNow.maxStamina ?? 100, ctrlNow.stamina + 14);
@@ -841,26 +843,26 @@ export function createVillageDoppelganger({
           vHitPos.set(player.position.x, player.position.y + 1.55, player.position.z);
           showDamageNumber?.(vHitPos, ex.parryKind === 'clash' ? 'CLASH!' : 'PARRY', true, 'block');
         } else if (ex.deflected && ex.sparkPos) {
-          emitSparks(ex.sparkPos, ex.wideDeflect ? 16 : 12, ex.wideDeflect ? 1.2 : 1.0, { parry: !!ex.wideDeflect, gold: !!ex.wideDeflect });
-          flashPoint?.(ex.wideDeflect ? 'parry' : 'guard', ex.sparkPos, ex.wideDeflect ? 0.86 : 0.74);
-          playSound?.('block', { position: ex.sparkPos, volume: 0.72 });
+          emitSparks(ex.sparkPos, ex.wideDeflect ? 13 : 9, ex.wideDeflect ? 1.1 : 0.95, { parry: !!ex.wideDeflect, gold: !!ex.wideDeflect });
+          flashPoint?.(ex.wideDeflect ? 'parry' : 'guard', ex.sparkPos, ex.wideDeflect ? 0.72 : 0.62);
+          playSound?.('parry', { position: ex.sparkPos, volume: 0.76, rate: ex.wideDeflect ? 1.50 : 1.38 });
         } else if (ex.hitZone === 'armor' && ex.sparkPos) {
-          emitSparks(ex.sparkPos, 9, 0.78, { gold: false });
-          flashPoint?.('guard', ex.sparkPos, 0.68);
+          emitSparks(ex.sparkPos, 7, 0.72, { gold: false });
+          flashPoint?.('guard', ex.sparkPos, 0.56);
           playSound?.('boss_hit', { position: ex.sparkPos, volume: 0.55 });
         }
         if (rival.rivalHp < prevRHp) {
           const dmg = prevRHp - rival.rivalHp;
           vHitPos.set(rival.pos.x, rival.pos.y + 1.25, rival.pos.z);
-          emitSparks(vHitPos, dmg >= 25 ? 14 : 9, dmg >= 25 ? 1.05 : 0.82, { gold: dmg >= 25 });
-          flashPoint?.(dmg >= 25 ? 'heavy' : 'light', vHitPos, dmg >= 25 ? 0.92 : 0.78);
+          emitSparks(vHitPos, dmg >= 25 ? 11 : 7, dmg >= 25 ? 0.92 : 0.74, { gold: dmg >= 25 });
+          flashPoint?.(dmg >= 25 ? 'heavy' : 'light', vHitPos, dmg >= 25 ? 0.72 : 0.62);
           showDamageNumber?.(vHitPos, dmg, dmg >= 25, 'enemy');
           playSound?.('boss_hit', { position: vHitPos, volume: 0.75 });
         }
         if (rival.playerHp < prevPHp) {
           const dmg = prevPHp - rival.playerHp;
           vHitPos.set(player.position.x, player.position.y + 1.2, player.position.z);
-          flashPoint?.('hurt', vHitPos, 0.76);
+          flashPoint?.('hurt', vHitPos, 0.60);
           showDamageNumber?.(vHitPos, dmg, dmg >= 25, 'player');
           playSound?.('player_hit', { position: vHitPos, volume: 0.65 });
         }
@@ -895,9 +897,11 @@ export function createVillageDoppelganger({
           });
         }
         if (ex.clashed || bindPhysics.state.justBound) {
-          emitSparks(bindPhysics.state.contactWorld, ex.clashed ? 16 : 10, ex.clashed ? 1.10 : 0.80, { parry: !!ex.clashed, clash: !!ex.clashed, gold: !!ex.clashed });
-          flashPoint?.(ex.clashed ? 'parry' : 'guard', bindPhysics.state.contactWorld, ex.clashed ? 0.88 : 0.72);
-          playSound?.('block', { position: bindPhysics.state.contactWorld, volume: 0.65 });
+          emitSparks(bindPhysics.state.contactWorld, ex.clashed ? 13 : 8, ex.clashed ? 1.0 : 0.76, { parry: !!ex.clashed, clash: !!ex.clashed, gold: !!ex.clashed });
+          flashPoint?.(ex.clashed ? 'parry' : 'guard', bindPhysics.state.contactWorld, ex.clashed ? 0.72 : 0.58);
+          // Sharp ringing steel-on-steel clash / bind contact sound!
+          playSound?.('parry', { position: bindPhysics.state.contactWorld, volume: ex.clashed ? 0.84 : 0.66, rate: ex.clashed ? 1.60 : 1.44 });
+          if (ex.clashed) playSound?.('charge_ready', { position: bindPhysics.state.contactWorld, volume: 0.22, rate: 1.85 });
         }
       } else {
         // Case B: Standard 0.3 combat (Swordsmanship OFF or Shield equipped) -> still fully playable against Doppelganger!
@@ -915,8 +919,8 @@ export function createVillageDoppelganger({
             getWorld?.()?.navigation?.constrain?.(rival.pos, vBeforeRival, 0.45);
             getWorld?.()?.terrain?.place?.(rival.pos);
             vHitPos.set(rival.pos.x, rival.pos.y + 1.25, rival.pos.z);
-            emitSparks(vHitPos, 12, 0.90, { gold: dmg >= 25 });
-            flashPoint?.(dmg >= 25 ? 'heavy' : 'light', vHitPos, dmg >= 25 ? 0.90 : 0.76);
+            emitSparks(vHitPos, 9, 0.80, { gold: dmg >= 25 });
+            flashPoint?.(dmg >= 25 ? 'heavy' : 'light', vHitPos, dmg >= 25 ? 0.72 : 0.60);
             showDamageNumber?.(vHitPos, dmg, dmg >= 25, 'enemy');
             playSound?.('boss_hit', { position: vHitPos, volume: 0.75 });
             if (rival.rivalHp <= 0) {
@@ -948,7 +952,7 @@ export function createVillageDoppelganger({
               playerKnockX = (px / pd) * 2.6;
               playerKnockZ = (pz / pd) * 2.6;
               vHitPos.set(player.position.x, player.position.y + 1.15, player.position.z);
-              flashPoint?.('hurt', vHitPos, 0.76);
+              flashPoint?.('hurt', vHitPos, 0.60);
               showDamageNumber?.(vHitPos, dmg, false, 'player');
               playSound?.('player_hit', { position: vHitPos, volume: 0.7 });
               if (rival.playerHp <= 0) {

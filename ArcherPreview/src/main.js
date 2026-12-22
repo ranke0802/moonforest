@@ -426,11 +426,11 @@ function applyAdaptivePerformance(){try{globalThis.localStorage?.setItem(ADAPTIV
 let rollDirection={x:0,z:1},breakfallSeen=0;
 const strikeSampler=new PlayerStrikeSampler();
 // 0.3 jump (v03/jump-pose.js): the lift node's pose layer for the loaded player, and a scratch anchor.
-let jumpPose=null,jumpSurfaces=null,footDust=null,playerGaze=null,warriorScabbard=null,backpedalPose=null,lastMoveDistance=0,wasDodgeRoll=false,postRollFaceTime=0;const jumpBefore=new Vector3();
+let jumpPose=null,jumpSurfaces=null,footDust=null,playerGaze=null,warriorScabbard=null,backpedalPose=null,lastMoveDistance=0,lastMoveLocalFwd=0,lastMoveLocalRight=0,wasDodgeRoll=false,postRollFaceTime=0;const jumpBefore=new Vector3();
 // render() scratch: positions before a move (read by the constraint calls only) and the run step.
 const recoilBefore=new Vector3(),rollBefore=new Vector3(),moveBefore=new Vector3(),moveForward=new Vector3(),moveRight=new Vector3(),moveDirection=new Vector3(),moveStep=new Vector3();
 const frameMovement={x:0,y:0,run:false,alive:true,backpedal:false,worldX:0,worldZ:0};const NO_DIRECTION=Object.freeze({x:0,z:0});
-const backpedalPoseContext={dt:0,active:false,movedDist:0,floorY:0,bodyScale:1};
+const backpedalPoseContext={dt:0,active:false,movedDist:0,floorY:0,bodyScale:1,mode:'backpedal',localFwd:0,localRight:0};
 const actorShadowState={player:null,playerVisible:true,horse:null,encounters:null,forEachNpc:null,sceneryRecords:null,lighting:null,terrain:null};
 // Existing action sounds (no new audio): the push, the roll, the landing; the plunge drop swings.
 const jumpEffects={
@@ -1289,7 +1289,7 @@ async function loadCharacter() {
     animator = new CharacterAnimator(container.animationGroups, config.animations,{bindingCacheSize:isV2()?(versionRoute.edition?Object.keys(config.animations).length:4):0,prewarmBindings:isV2()&&!!versionRoute.edition});
     const speeds=isV2()?Object.fromEntries(Object.entries(config.speeds??{}).map(([key,value])=>[key,value*dimensions.ratio])):config.speeds;
     const ControllerClass = isV2() ? WarriorV2Controller : isWarrior() ? (await import('./native-warrior.js')).NativeWarriorController : CharacterController;
-    controller = new ControllerClass({ durations: animator.durations, speeds, ...(isV2()?{holdNow:()=>performance.now(),shieldGuardRegenScale:world.gameplayV03?V2_SHIELD_GUARD_REGEN_SCALE:0}:{}) });
+    controller = new ControllerClass({ durations: animator.durations, speeds, ...(isV2()?{holdNow:()=>performance.now(),shieldGuardRegenScale:world.gameplayV03?V2_SHIELD_GUARD_REGEN_SCALE:0,shieldGuardMoveEnabled:!!world.gameplayV03}:{}) });
     townServices?.economy.resetWeaponAction();
     movementSpeedSettings.apply(controller);
     applyAttackSpeed(readAttackSpeed());
@@ -1501,7 +1501,7 @@ function syncCameraFocus(dt,options){
   else if(scripted)target.set(scripted.x,scripted.y,scripted.z);
   else if(elenaReview){target.copyFrom(elenaReview.actor.position);target.y+=elenaReview.reviewFocusHeight??1.45;}
   else{
-    const enemy=cameraFollow.settings.followMotion?boss?.nearestTarget(actor.position):null;
+    const enemy=(!world.v03Longsword?.active&&cameraFollow.settings.followMotion)?boss?.nearestTarget(actor.position):null;
     target.copyFrom(cameraFollow.focus(actor,playerHead,enemy?.actor.position,world.camera.radius,world.riding?.active));
     // 0.3 cave lake jumping: keep camera horizon steady when feet cross deep water gaps
     // (actor.position.y drops to lakebed while jump.height holds the true world foot altitude).
@@ -1638,6 +1638,16 @@ function render(dt) {
     movement.backpedalPeaceful=!(boss?.combatCount>0||world.villageDoppelganger?.active);
     // 0.3 jump: the stick in world axes (the same mapping as the run below), for air steering.
     if(controller.jump){const a=world.camera.alpha,mx=movement.x||0,my=movement.y||0;movement.worldX=-Math.cos(a)*my+Math.sin(a)*mx;movement.worldZ=-Math.sin(a)*my-Math.cos(a)*mx;}
+    // 0.3 shield guard locomotion: project camera-relative input onto actor forward/right just like swordsmanship stance.
+    if(world.gameplayV03&&isV2()&&(controller.guarding||controller.shieldPending)){
+      const a=world.camera.alpha,mx=movement.x||0,my=movement.y||0;
+      const cfX=-Math.cos(a),cfZ=-Math.sin(a),crX=-cfZ,crZ=cfX;
+      const wdX=cfX*my+crX*mx,wdZ=cfZ*my+crZ*mx;
+      const yaw=actor.rotation.y-(config.forwardYaw||0);
+      const afX=Math.sin(yaw),afZ=Math.cos(yaw),arX=-afZ,arZ=afX;
+      movement.guardLocalFwd=wdX*afX+wdZ*afZ;
+      movement.guardLocalRight=wdX*arX+wdZ*arZ;
+    }else{movement.guardLocalFwd=undefined;movement.guardLocalRight=undefined;}
     // 0.3 Chain of Light: before the warrior's own step, so a chain flight's height shows this frame.
     world.v03?.chainFrame?.(dt);
     // 0.3 Medieval Swordsmanship Mode (when ON + shield unequipped) + Village Doppelganger Duel:
@@ -1755,24 +1765,39 @@ function render(dt) {
       controller.jump.commitTravel(Math.hypot(result.jump.dx,result.jump.dz),Math.hypot(actor.position.x-jumpBefore.x,actor.position.z-jumpBefore.z));
     }
     if (result.moving) {
+      const isGuardLocomotion=!!result.guardMove;
       // 0.3 camera turn 'follow' (settings): turn the view first so movement & actor heading stay aligned to screen forward in the same frame.
-      if(world.gameplayV03&&!input.cameraPointers?.size&&input.mousePointer==null&&!world.v03?.cameraFocus)followTurn(world.camera,movement.x,movement.y,result.movementDt??dt);
+      // During shield-guard footwork (non-sprint), keep camera stable like swordsmanship stance so A/D strafes cleanly without spinning the camera.
+      if(world.gameplayV03&&(!isGuardLocomotion||result.guardSprint)&&!input.cameraPointers?.size&&input.mousePointer==null&&!world.v03?.cameraFocus)followTurn(world.camera,movement.x,movement.y,result.movementDt??dt);
       // Module scratch vectors, the same arithmetic as clone/new/scale/add (moveStep holds one term at a time).
       const beforeMove=moveBefore.copyFrom(actor.position);
       const alpha = world.camera.alpha;
       const forward = moveForward.set(-Math.cos(alpha), 0, -Math.sin(alpha));
       const right = moveRight.set(-forward.z, 0, forward.x);
-      const followAlign=world.gameplayV03&&cameraTurn()==='follow'&&!world.riding?.active&&!world.firstPerson?.active&&!world.v03?.pilotMovement&&!input.cameraPointers?.size&&input.mousePointer==null&&!world.v03?.cameraFocus;
+      const followAlign=!isGuardLocomotion&&world.gameplayV03&&cameraTurn()==='follow'&&!world.riding?.active&&!world.firstPerson?.active&&!world.v03?.pilotMovement&&!input.cameraPointers?.size&&input.mousePointer==null&&!world.v03?.cameraFocus;
       const direction = followAlign
         ? ((result.backpedaling || movement.y < -0.25) ? forward.scaleToRef(-1, moveDirection) : moveDirection.copyFrom(forward))
         : forward.scaleToRef(movement.y,moveDirection).addInPlace(right.scaleToRef(movement.x,moveStep)).normalize();
       const travelSpeed=world.riding?.active?world.riding.travelSpeed(result.speed):result.speed;
       actor.position.addInPlace(direction.scaleToRef(travelSpeed * (result.movementDt??dt),moveStep));
       constrainPlayerPosition(beforeMove);
-      sprintRequested=travelSpeed*(result.movementDt??dt);sprintActual=Math.hypot(actor.position.x-beforeMove.x,actor.position.z-beforeMove.z);
-      const faceX=result.backpedaling?-direction.x:direction.x,faceZ=result.backpedaling?-direction.z:direction.z;
-      if ((!attacking || !shotTarget)&&!world.v03?.chainAiming&&result.state!=='chainThrow') faceHeading(Math.atan2(faceX, faceZ) + (config.forwardYaw || 0), dt, followAlign ? 28 : 18);
-      if(!result.backpedaling&&!followAlign)postRollFaceTime=0;
+      const movedX=actor.position.x-beforeMove.x,movedZ=actor.position.z-beforeMove.z;
+      sprintRequested=travelSpeed*(result.movementDt??dt);sprintActual=Math.hypot(movedX,movedZ);
+      if(isGuardLocomotion){
+        if(result.guardSprint){
+          faceHeading(Math.atan2(direction.x,direction.z)+(config.forwardYaw||0),dt,12);
+        }
+        if(sprintActual>1e-5){
+          const yaw=actor.rotation.y-(config.forwardYaw||0);
+          const afX=Math.sin(yaw),afZ=Math.cos(yaw),arX=-afZ,arZ=afX;
+          lastMoveLocalFwd=(movedX*afX+movedZ*afZ)/sprintActual;
+          lastMoveLocalRight=(movedX*arX+movedZ*arZ)/sprintActual;
+        }
+      }else{
+        const faceX=result.backpedaling?-direction.x:direction.x,faceZ=result.backpedaling?-direction.z:direction.z;
+        if ((!attacking || !shotTarget)&&!world.v03?.chainAiming&&result.state!=='chainThrow') faceHeading(Math.atan2(faceX, faceZ) + (config.forwardYaw || 0), dt, followAlign ? 28 : 18);
+        if(!result.backpedaling&&!followAlign)postRollFaceTime=0;
+      }
     }
     if(result.state==='dodge'){wasDodgeRoll=true;postRollFaceTime=0;}
     else if(wasDodgeRoll){
@@ -2138,9 +2163,14 @@ try {
     // 0.3 sword wave: the light combo's whip and elbow limit, before the blade is sampled.
     if(!lsNowActive)world.v03?.strikePose?.(combatResult,actor,animator,meleeAimDt);
     if(backpedalPose){
-      const bpActive=!!(combatResult.backpedaling&&combatResult.moving&&!lsNowActive&&!combatResult.airborne&&!world.riding?.active&&!world.firstPerson?.active&&!combatResult.captured&&!combatResult.staggered&&!combatResult.knockedDown&&!controller?.dead);
+      const canProceduralFeet=!lsNowActive&&!combatResult.airborne&&!world.riding?.active&&!world.firstPerson?.active&&!combatResult.captured&&!combatResult.staggered&&!combatResult.knockedDown&&!controller?.dead;
+      const guardWalkActive=!!(combatResult.guardMove&&combatResult.moving&&canProceduralFeet);
+      const bpActive=guardWalkActive||!!(combatResult.backpedaling&&combatResult.moving&&canProceduralFeet);
       const bpCtx=backpedalPoseContext;
       bpCtx.dt=meleeAimDt;bpCtx.active=bpActive;bpCtx.movedDist=lastMoveDistance;bpCtx.floorY=actor.position.y;bpCtx.bodyScale=playerDimensions(actor).ratio;
+      bpCtx.mode=guardWalkActive?(combatResult.guardSprint?'guard_sprint':(combatResult.guardStrafe?'guard_strafe':'guard_walk')):'backpedal';
+      bpCtx.localFwd=guardWalkActive?lastMoveLocalFwd:0;
+      bpCtx.localRight=guardWalkActive?lastMoveLocalRight:0;
       backpedalPose.apply(bpCtx);
     }
     if(warriorScabbard){

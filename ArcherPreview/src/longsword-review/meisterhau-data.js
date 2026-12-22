@@ -61,7 +61,7 @@ export const ZONE_LABELS = Object.freeze({
 //   - Vom Tag (12), Alber (6), Left/Right Zwerch (9/3) and Hub are ATTACK-ONLY stances (`defends: []`)!
 export const GUARDS = Object.freeze({
   // Central Front Guard: Longpoint (Langort) — arms extended cleanly forward on centerline,
-  // horizontal-forward blade threatening straight at opponent's throat/face with 1.5x wide athletic stance!
+  // horizontal-forward blade with TRUE EDGE DOWN (-Up) so curved wolf/alpha fang blades face cleanly downward!
   zwerch_hub: Object.freeze({
     ...HUB_META,
     isHub: true,
@@ -69,30 +69,30 @@ export const GUARDS = Object.freeze({
     defendsLabel: '롱포인트 · 찌르기 방어 (옥스↔옥스·강타 불가)',
     guard:  [0.30, 0.54,  0.00],
     blade:  [0.06, 0.998, 0.00],
-    edge:   [0.998, -0.06, 0.00],
-    poleR:  [-0.46, 0.36,  0.81],
-    poleL:  [-0.46, 0.36, -0.81],
-    hips:   { drop: 0.16, fwd: 0.04, right: 0.00, yaw: -0.14, pitch: 0.05, roll: 0.00 },
+    edge:   [-0.998, 0.06, 0.00],
+    poleR:  [-0.50, 0.34,  0.80],
+    poleL:  [-0.50, 0.34, -0.80],
+    hips:   { drop: 0.078, fwd: 0.03, right: 0.00, yaw: -0.14, pitch: 0.05, roll: 0.00 },
     spine:  { yaw: -0.06, pitch: 0.06, roll: 0.00 },
-    stance: { lFwd: 0.42, lRight: -0.14, rFwd: -0.31, rRight: 0.15 },
+    stance: { lFwd: 0.32, lRight: -0.14, rFwd: -0.29, rRight: 0.15 },
   }),
 
   // 12 o'clock: Vom Tag (Deep Behind-Back Winding Roof Guard — Meyer style!)
-  // Left foot forward, torso coiled deeply right, hands raised high beside right temple/shoulder while
-  // the blade winds ALL THE WAY behind the back ready to unleash a sweeping Circle Feint into Pflug or Alber!
+  // Rear leg bent supporting coiled back-shifted weight while lead leg extends LONG & STRAIGHT forward,
+  // and blade tilts deeply downward-behind the back resting close along the spine ready for Circle Feint!
   vom_tag: Object.freeze({
     ...GUARD_SECTORS[0],
     isHub: false,
     defends: Object.freeze([]),
-    defendsLabel: '공격 전용 (등 뒤 와인딩 · 서클 페인트)',
-    guard:  [0.56, 0.02,  0.28],
-    blade:  [-0.22, -0.96, 0.16],
-    edge:   [0.95, -0.22,  0.22],
-    poleR:  [-0.62, 0.72,  0.32],
-    poleL:  [-0.38, 0.72, -0.58],
-    hips:   { drop: 0.16, fwd: 0.02, right: 0.02, yaw: -0.45, pitch: -0.05, roll: 0.00 },
-    spine:  { yaw: -0.24, pitch: -0.06, roll: 0.00 },
-    stance: { lFwd: 0.42, lRight: -0.14, rFwd: -0.31, rRight: 0.15 },
+    defendsLabel: '공격 전용 (등 뒤 밀착 와인딩 · 서클 페인트)',
+    guard:  [0.54, -0.02,  0.26],
+    blade:  [-0.60, -0.80, 0.04],
+    edge:   [0.80, -0.60,  0.14],
+    poleR:  [-0.74, 0.64,  0.20],
+    poleL:  [-0.42, 0.70, -0.57],
+    hips:   { drop: 0.108, fwd: -0.06, right: 0.02, yaw: -0.40, pitch: -0.06, roll: 0.00 },
+    spine:  { yaw: -0.24, pitch: -0.07, roll: 0.00 },
+    stance: { lFwd: 0.36, lRight: -0.13, rFwd: -0.26, rRight: 0.16 },
   }),
 
   // 1~2 o'clock: Right Ochs — DEFENDS 12~3 o'clock cuts & thrusts!
@@ -109,9 +109,9 @@ export const GUARDS = Object.freeze({
     edge:   [0.77,  0.12,  0.62],
     poleR:  [ 0.14, 0.42,  0.90],
     poleL:  [-0.86, 0.38, -0.34],
-    hips:   { drop: 0.16, fwd: 0.03, right: 0.03, yaw: -0.42, pitch: 0.04, roll: -0.03 },
+    hips:   { drop: 0.086, fwd: 0.025, right: 0.03, yaw: -0.36, pitch: 0.04, roll: -0.03 },
     spine:  { yaw: -0.22, pitch: 0.04, roll: -0.03 },
-    stance: { lFwd: 0.42, lRight: -0.14, rFwd: -0.31, rRight: 0.16 },
+    stance: { lFwd: 0.32, lRight: -0.14, rFwd: -0.29, rRight: 0.16 },
   }),
 
   // 3 o'clock: Right Zwerch — post-swing threatening finish: hands extended to right flank,
@@ -126,9 +126,9 @@ export const GUARDS = Object.freeze({
     edge:   [0.48, 0.24,  0.84],
     poleR:  [-0.36, 0.36,  0.86],
     poleL:  [-0.42, 0.56, -0.71],
-    hips:   { drop: 0.16, fwd: 0.05, right: 0.04, yaw: -0.32, pitch: 0.05, roll: -0.03 },
+    hips:   { drop: 0.086, fwd: 0.03, right: 0.04, yaw: -0.28, pitch: 0.05, roll: -0.03 },
     spine:  { yaw: -0.18, pitch: 0.05, roll: -0.03 },
-    stance: { lFwd: -0.31, lRight: -0.14, rFwd: 0.42, rRight: 0.16 },
+    stance: { lFwd: -0.29, lRight: -0.14, rFwd: 0.32, rRight: 0.16 },
   }),
 
   // 4~5 o'clock: Right Pflug — DEFENDS 3~6 o'clock cuts & thrusts!
@@ -144,9 +144,9 @@ export const GUARDS = Object.freeze({
     edge:   [-0.82, 0.28,  0.50],
     poleR:  [-0.76, 0.26,  0.59],
     poleL:  [-0.50, 0.56, -0.66],
-    hips:   { drop: 0.16, fwd: 0.04, right: 0.03, yaw: -0.34, pitch: 0.06, roll: -0.03 },
+    hips:   { drop: 0.086, fwd: 0.03, right: 0.03, yaw: -0.30, pitch: 0.06, roll: -0.03 },
     spine:  { yaw: -0.18, pitch: 0.06, roll: -0.03 },
-    stance: { lFwd: 0.42, lRight: -0.15, rFwd: -0.31, rRight: 0.16 },
+    stance: { lFwd: 0.32, lRight: -0.15, rFwd: -0.29, rRight: 0.16 },
   }),
 
   // 6 o'clock: Alber (Fool's Guard) — upright inviting stance, hands lowered cleanly to hip/thigh level
@@ -161,9 +161,9 @@ export const GUARDS = Object.freeze({
     edge:   [-0.28, -0.25, -0.93],
     poleR:  [-0.80, 0.18,  0.57],
     poleL:  [-0.80, 0.18, -0.57],
-    hips:   { drop: 0.15, fwd: 0.04, right: 0.00, yaw: 0.10, pitch: 0.06, roll: 0.00 },
+    hips:   { drop: 0.078, fwd: 0.03, right: 0.00, yaw: 0.10, pitch: 0.06, roll: 0.00 },
     spine:  { yaw: 0.05, pitch: 0.07, roll: 0.00 },
-    stance: { lFwd: -0.31, lRight: -0.14, rFwd: 0.42, rRight: 0.14 },
+    stance: { lFwd: -0.29, lRight: -0.14, rFwd: 0.32, rRight: 0.14 },
   }),
 
   // 7~8 o'clock: Left Pflug — DEFENDS 9~6 o'clock cuts & thrusts!
@@ -179,9 +179,9 @@ export const GUARDS = Object.freeze({
     edge:   [-0.82, 0.28, -0.50],
     poleR:  [-0.50, 0.56,  0.66],
     poleL:  [-0.88, 0.16, -0.45],
-    hips:   { drop: 0.16, fwd: 0.04, right: -0.03, yaw: 0.34, pitch: 0.06, roll: 0.03 },
+    hips:   { drop: 0.086, fwd: 0.03, right: -0.03, yaw: 0.30, pitch: 0.06, roll: 0.03 },
     spine:  { yaw: 0.18, pitch: 0.06, roll: 0.03 },
-    stance: { lFwd: -0.31, lRight: -0.16, rFwd: 0.42, rRight: 0.15 },
+    stance: { lFwd: -0.29, lRight: -0.16, rFwd: 0.32, rRight: 0.15 },
   }),
 
   // 9 o'clock: Left Zwerch — post-swing threatening finish: hands extended to left flank,
@@ -196,9 +196,9 @@ export const GUARDS = Object.freeze({
     edge:   [0.48, 0.24, -0.84],
     poleR:  [-0.42, 0.56,  0.71],
     poleL:  [-0.72, 0.24, -0.65],
-    hips:   { drop: 0.16, fwd: 0.05, right: -0.04, yaw: 0.32, pitch: 0.05, roll: 0.03 },
+    hips:   { drop: 0.086, fwd: 0.03, right: -0.04, yaw: 0.28, pitch: 0.05, roll: 0.03 },
     spine:  { yaw: 0.18, pitch: 0.05, roll: 0.03 },
-    stance: { lFwd: 0.42, lRight: -0.16, rFwd: -0.31, rRight: 0.14 },
+    stance: { lFwd: 0.32, lRight: -0.16, rFwd: -0.29, rRight: 0.14 },
   }),
 
   // 10~11 o'clock: Left Ochs — DEFENDS 12~9 o'clock cuts & thrusts!
@@ -214,9 +214,9 @@ export const GUARDS = Object.freeze({
     edge:   [0.78,  0.10, -0.62],
     poleR:  [-0.25, 0.62,  0.74],
     poleL:  [-0.38, 0.48, -0.79],
-    hips:   { drop: 0.16, fwd: 0.03, right: -0.03, yaw: 0.34, pitch: 0.04, roll: 0.03 },
+    hips:   { drop: 0.086, fwd: 0.025, right: -0.03, yaw: 0.30, pitch: 0.04, roll: 0.03 },
     spine:  { yaw: 0.16, pitch: 0.04, roll: 0.03 },
-    stance: { lFwd: -0.31, lRight: -0.16, rFwd: 0.42, rRight: 0.14 },
+    stance: { lFwd: -0.29, lRight: -0.16, rFwd: 0.32, rRight: 0.14 },
   }),
 });
 
@@ -621,7 +621,7 @@ export function classifyTransition(fromId, toId, { inBind = false } = {}) {
       arcBoostFwd: 0.52,
       arcBoostUp: 0.22,
       weightShiftRight: 0.04,
-      step: { fwd: 1.02, right: 0.05, leadFoot: 'right', lift: 0.16 },
+      step: { fwd: 1.02, right: 0.05, leadFoot: isCircleFeint ? 'pass' : 'right', lift: 0.16 },
       damage: 36,
       counters: ['low_left', 'low_right'],
     };
@@ -661,11 +661,11 @@ export function classifyTransition(fromId, toId, { inBind = false } = {}) {
       arcBoostFwd: isGrand ? 0.50 : (isFar ? 0.46 : 0.38),
       arcBoostUp: isGrand ? 0.20 : (isFar ? 0.18 : 0.13),
       weightShiftRight: rightGoing ? (isFar ? 0.10 : 0.07) : (isFar ? -0.10 : -0.07),
-      // Distance-scaled explosive forward + offline diagonal lunge!
+      // Distance-scaled explosive forward + offline diagonal lunge (Passing Step from Vom Tag Circle Feint!)
       step: {
         fwd: isGrand ? 0.98 : (isFar ? 0.90 : 0.70),
         right: rightGoing ? (isGrand ? 0.24 : (isFar ? 0.22 : 0.18)) : (isGrand ? -0.24 : (isFar ? -0.22 : -0.18)),
-        leadFoot: rightGoing ? 'right' : 'left',
+        leadFoot: isCircleFeint ? 'pass' : (rightGoing ? 'right' : 'left'),
         lift: isGrand ? 0.16 : (isFar ? 0.15 : 0.12),
       },
       damage: 40,
