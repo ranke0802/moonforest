@@ -56,6 +56,8 @@ export const HUD_GROUPS=Object.freeze([
   ['sceneKey','.v04-beat','장면 행동 버튼',false,.6,2],
   ['partyChat','.v04-chat','이동 중 대사',false,.6,2],
   ['rival','.v04-rival','상대 체력 (2장 대결)',false,.6,2],
+  // Built at the first bout with Baltan's double (village-doppelganger.js); it joins the list then.
+  ['sparring','#v03-doppelganger-hud','도플갱어 대련 정보',false,.6,2],
 ].map(([id,selector,label,locked,min])=>Object.freeze({id,selector,label,locked,min,max:5})));
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 // 0.3 enlarges HUD panels with CSS zoom on large PC windows (v03/ui-scale.js).

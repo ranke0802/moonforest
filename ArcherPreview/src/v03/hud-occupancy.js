@@ -7,7 +7,7 @@ export const HUD_SELECTORS=Object.freeze([
  '#player-hud','#gold-balance','.chapter-stack','.uit-track','.top-actions','#dot-minimap','#boss-hud',
  '#attack-button','#guard-button','#dodge-button','#potion-button','#run-button','.mf-potion-bar','#joystick',
  '#map-travel','.chapter-story','.chapter-context','.keyboard-hint','.camera-hint','#joystick-hint',
- '.v03-quest','.v03-tip','.v03-hint','.v03-prompt','.v03-caption','.mf-pickup-notice',
+ '.v03-quest','.v03-tip','.v03-hint','.v03-prompt','.v03-caption','.mf-pickup-notice','#v03-doppelganger-hud',
 ]);
 const STEPS=12;
 export function createHudOccupancy({doc,canvas,selectors=HUD_SELECTORS,margin=14,Observer=doc?.defaultView?.ResizeObserver}={}){

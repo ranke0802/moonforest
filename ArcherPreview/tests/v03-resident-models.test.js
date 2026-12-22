@@ -131,6 +131,10 @@ test('the seated instructor has two native clips, five joints, two draws, a shar
   assert.ok(first*head.rotationQuaternion.toEulerAngles().y<-.25,'head follows either shoulder: '+[first,head.rotationQuaternion.toEulerAngles().y,head.parent.absolutePosition,asset.rootNodes.length]);
   assert.deepEqual(Array.from(chair.computeWorldMatrix(true).m),fixed);
   visual.talk(false);update();assert.ok(groups[0].isPlaying);assert.ok(Math.abs(head.rotationQuaternion.toEulerAngles().y)<.03);
+  // Baltan's sparring: his eyes follow the bout without the teaching gesture, also after a talk ends; then he lets go.
+  visual.watch(ref);update();assert.ok(groups[0].isPlaying);assert.ok(Math.abs(head.rotationQuaternion.toEulerAngles().y)>.5);
+  visual.talk(true,ref);visual.talk(false);update();assert.ok(Math.abs(head.rotationQuaternion.toEulerAngles().y)>.5);
+  visual.watch(null);update();assert.ok(Math.abs(head.rotationQuaternion.toEulerAngles().y)<.03);
   visual.dispose();assert.equal(scene.animationGroups.length,0);
  }finally{scene.dispose();engine.dispose();}
 });

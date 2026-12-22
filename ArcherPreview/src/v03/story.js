@@ -189,7 +189,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  const waves=createWaveErrand({api,storage:()=>save.journey,hud,content,results:rows=>errandResults(rows),announce:(parts,summary)=>announceReward(parts,summary),refresh:()=>refreshErrands(),focus:id=>selectPage(id)});
  // The told chapter's own hands (0.4, party/): stage (stage-director.js), party (who is played), set by boot.js.
  let told=null;
- const cast=[];let mapId=null,near=null,started=false,talking=false,disposed=false;
+ const cast=[];let mapId=null,near=null,started=false,talking=false,disposed=false,sparringTold=false;
  const gather=createGather({api,cast,log:{step:()=>log.step()}});
  // The cast of castMap, settled when every member's model is on stage (cast-models.js).
  let castMap=null,castSettled=null,scenery=null,cherries=null;
@@ -1272,9 +1272,12 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
     }
     else if(choice==='rest'){restAtInn();break;}
     else if(choice==='duel-doppelganger'){
+     // Once a visit to the page: what he asks of whoever takes up his longsword.
+     if(!sparringTold){sparringTold=true;if(!await dialogue.play([{who:hello?.who??member.npc.name,text:t('talk.doppelgangerSchool')}])||disposed)break;}
      const diff=await dialogue.choose(doppelgangerDifficultyMenu(),{who:hello?.who??member.npc.name,line:t('talk.doppelgangerPrompt'),selected:2});
      if(!disposed&&diff&&diff!=='leave'){
-      void api.startDoppelgangerDuel?.({difficulty:diff,origin:member.visual.position??{x:member.npc.x,z:member.npc.z}});
+      const seat=member.visual.position??member.npc;
+      void api.startDoppelgangerDuel?.({difficulty:diff,origin:seat,watcher:{x:seat.x,z:seat.z,yaw:member.npc.yaw??0,watch:at=>member.visual.watch?.(at)}});
      }
      break;
     }

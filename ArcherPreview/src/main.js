@@ -2935,7 +2935,7 @@ try {
           playSound:(cue,opts)=>{try{audio.play(cue,opts);}catch{}},
           showDamageNumber:(pos,dmg,heavy,kind)=>{try{damageNumbers?.show?.(pos,dmg,heavy,kind);}catch{}},
           flashPoint:(kind,pos,scale=1)=>{try{if(pos)world.v03?.surfaceImpact?.(pos,kind==='heavy',false,kind,true,scale);}catch{}},
-          toast,
+          toast,onHudChange:()=>hudLayout?.refresh?.(),
         });
       }).catch(err=>{doppelgangerTask=null;console.warn('[Doppelganger]',err);return null;});
       return doppelgangerTask;

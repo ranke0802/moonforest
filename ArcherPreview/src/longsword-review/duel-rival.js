@@ -19,6 +19,17 @@ import {
 } from './meisterhau-data.js';
 import { createLeverController } from './lever-controller.js';
 import { detectSweptBladeClash } from './blade-bind-physics.js';
+import { t } from '../v03/i18n.js';
+
+// Every word the duel shows is in the locale files under `spar.` (2026-12-22); a level's name is shared with Baltan's menu.
+export const rivalLevelName = id => t('talk.doppelganger.' + id);
+export const rivalLevelNote = id => t('spar.desc.' + id);
+export const guardName = (id, fallback = 'side') => t('spar.guard.' + (GUARDS[id] ? id : fallback));
+const cutName = state => state.tapAttack ? t(state.tapState === 'slash' ? 'spar.cut.first' : 'spar.cut.second')
+  : state.transition?.arcStyle === 'thrust' ? t('spar.cut.thrust')
+    : t('spar.cut.line', { from: guardName(state.fromGuard, 'blade'), to: guardName(state.toGuard) });
+// The two blows that break a guard: Zwerch to Zwerch, and Vom Tag to Alber.
+const breakerName = matchup => t(matchup.reason === 'zwerch_cross_blows_blade' ? 'spar.cut.zwerch' : 'spar.cut.fall');
 
 export const RIVAL_REVIVE_DELAY_SEC = 2.0;
 export const THROWN_DOWN_WINDOW_SEC = COMBAT_BALANCE.thrownDownWindowSec;
@@ -26,8 +37,7 @@ export const THROWN_DOWN_WINDOW_SEC = COMBAT_BALANCE.thrownDownWindowSec;
 export const RIVAL_DIFFICULTY_ORDER = Object.freeze(['novice', 'beginner', 'intermediate', 'advanced', 'master']);
 export const RIVAL_DIFFICULTIES = Object.freeze({
   novice: Object.freeze({
-    id: 'novice', label: '초보', short: '초보(1·2타)',
-    desc: '검술 미사용 · 일반공격 1·2타 반복',
+    id: 'novice',
     usesLongsword: false,
     idealDist: 1.56,
     actIntervalSec: 2.45,
@@ -35,8 +45,7 @@ export const RIVAL_DIFFICULTIES = Object.freeze({
     backpedalClinch: false,
   }),
   beginner: Object.freeze({
-    id: 'beginner', label: '초급', short: '초급',
-    desc: '검술을 쓰지만 어설프고 느린 대응',
+    id: 'beginner',
     usesLongsword: true,
     idealDist: 1.78,
     defendEveryN: 4,           // 25% clumsy defense reaction
@@ -52,8 +61,7 @@ export const RIVAL_DIFFICULTIES = Object.freeze({
     backpedalClinch: false,
   }),
   intermediate: Object.freeze({
-    id: 'intermediate', label: '중급', short: '중급',
-    desc: '검술을 이해하고 균형 있게 공방 대응',
+    id: 'intermediate',
     usesLongsword: true,
     idealDist: 1.76,
     defendEveryN: 2,           // 50% balanced guard defense
@@ -69,8 +77,7 @@ export const RIVAL_DIFFICULTIES = Object.freeze({
     backpedalClinch: true,
   }),
   advanced: Object.freeze({
-    id: 'advanced', label: '고급', short: '고급',
-    desc: '검술 완전 이해 · 상황별 맞춤 방어·파훼·반격',
+    id: 'advanced',
     usesLongsword: true,
     idealDist: 1.66,
     defendRate: 0.88,          // Crisp situational defense even from chamber!
@@ -86,8 +93,7 @@ export const RIVAL_DIFFICULTIES = Object.freeze({
     backpedalClinch: true,
   }),
   master: Object.freeze({
-    id: 'master', label: '마스터', short: '마스터(검성)',
-    desc: '모든 검술 운용 마스터 · 선제 간파·맞베기·폼탁 4배 돌진·360° 회전참·빈덴·움슐라겐 완벽 구사',
+    id: 'master',
     usesLongsword: true,
     idealDist: 1.60,
     defendRate: 0.96,          // Near-perfect 4-guard reads & clash counters from frame 1!
@@ -178,6 +184,7 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
   let pendingStrikeTo = null;
   let pendingStrikeWait = 0;
   let bindHoldTimer = 0;
+  let saidRest = -1;           // the % last put in the rest line
   let staggerTimer = 0;
   let rivalKnockX = 0;
   let rivalKnockZ = 0;
@@ -234,7 +241,7 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
       pendingStrikeTo = null; pendingStrikeWait = 0; bindHoldTimer = 0;
       ctrl.releaseToIdle();
       bindPhysics?.reset();
-      stats.lastBanner = '🏆 라이벌 HP 소진! 쓰러졌습니다 — 2초 뒤 양측 체력을 초기화해 재대결합니다!';
+      stats.lastBanner = t('spar.rivalDown');
       stats.bannerTone = 'counter';
     } else {
       if (playerLife.state !== 'alive') return;
@@ -243,7 +250,7 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
       playerLife.elapsed = 0;
       pendingStrikeTo = null; pendingStrikeWait = 0; bindHoldTimer = 0;
       bindPhysics?.reset();
-      stats.lastBanner = '💀 HP 모두 소진! 쓰러졌습니다 — 잠시 후 양측 체력을 초기화해 재대결합니다!';
+      stats.lastBanner = t('spar.meDown');
       stats.bannerTone = 'warn';
     }
   }
@@ -258,7 +265,7 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
     umschlagenHits: 0,
     wrestleThrows: 0,
     executions: 0,
-    lastBanner: '⚔ 1:1 동일 검사 대전 · 몸 밀착 [F] 레슬링 메치기 → 넘어진 적 공격 시 검 꽂기(-50% HP)!',
+    lastBanner: t('spar.intro'),
     bannerTone: 'normal', // 'normal' | 'bind' | 'counter' | 'warn' | 'hit'
   };
 
@@ -291,7 +298,7 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
       playerPos.x = clamp(playerPos.x + (dx / d) * 0.65, -15, 15);
       playerPos.z = clamp(playerPos.z + (dz / d) * 0.65, -15, 15);
       playerCtrl?.applyDeflect?.('alber', { staggerSec: 0.30, label: '⚡ 레슬링 역카운터 피격!', wide: false });
-      stats.lastBanner = `🩸 상대가 칼을 휘두르는 도중 레슬링 돌진 → 역카운터! (-${COMBAT_BALANCE.wrestleCounterDmg} HP)`;
+      stats.lastBanner = t('spar.grappleCountered', { n: COMBAT_BALANCE.wrestleCounterDmg });
       stats.bannerTone = 'warn';
       if (playerHp <= 0) { playerCtrl?.releaseToIdle?.(); triggerKnockdown('player', bindPhysics); }
       return false;
@@ -309,7 +316,7 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
     pos.x = clamp(pos.x + (dx / d) * 0.58, -14, 14);
     pos.z = clamp(pos.z + (dz / d) * 0.58, -14, 14);
     stats.wrestleThrows++;
-    stats.lastBanner = '🤼 어깨 배 들이받기 + 무릎 감아 메치기!! 지금 넘어진 상대를 공격해 검을 꽂으세요(-50% HP)!';
+    stats.lastBanner = t('spar.thrown');
     stats.bannerTone = 'counter';
     return true;
   }
@@ -334,12 +341,12 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
       rivalRevivingFromKO = true;
       rivalLife.state = 'down'; // Dead on ground -> revives via GetUp motion after 2.0s!
       rivalLife.elapsed = 0;
-      stats.lastBanner = '⚔ 급소 검 꽂기 (-50% HP) → 라이벌 쓰러짐! (2초 뒤 양측 체력 초기화)';
+      stats.lastBanner = t('spar.finished');
     } else {
       // Survived with remaining HP -> recovers via GetUp right as the blade extracts (~0.55s)!
       rivalLife.state = 'thrown_down';
       rivalLife.elapsed = Math.max(0, THROWN_DOWN_WINDOW_SEC - 0.55);
-      stats.lastBanner = `⚔ 급소 검 꽂기! -50% HP (라이벌 남은 HP ${rivalHp} · 곧 기상)`;
+      stats.lastBanner = t('spar.pierced', { hp: rivalHp });
     }
     stats.bannerTone = 'counter';
     return true;
@@ -355,7 +362,7 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
     if (aiMode === 'duel') {
       if (!d.usesLongsword) ctrl.releaseToIdle();
       else ctrl.triggerGuard('ochs_right', { keepHolding: true });
-      stats.lastBanner = `⚔ 라이벌 난이도 [${d.label}] · ${d.desc}`;
+      stats.lastBanner = t('spar.level', { level: rivalLevelName(next), desc: rivalLevelNote(next) });
       stats.bannerTone = 'normal';
     }
   }
@@ -373,12 +380,12 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
     }
     stats.bannerTone = 'normal';
     if (next === 'bind_drill') {
-      stats.lastBanner = '🧲 바인드·머리뒤 회전 연습 · 상대 검을 맞대고 인접 이동(끌기) 또는 좌옥스→우옥스(머리뒤 회전)를 해보세요!';
+      stats.lastBanner = t('spar.drillBind');
     } else if (next === 'overhead_drill') {
-      stats.lastBanner = '⬇ 폼탁 내려찍기 반복 · 11시/1시 옥스(머리 뒤 검)로 막아 바인드를 만들고 반격해 보세요!';
+      stats.lastBanner = t('spar.drillFall');
     } else {
       const d = RIVAL_DIFFICULTIES[difficulty];
-      stats.lastBanner = `⚔ 1:1 자유 대전 [${d.label}] · ${d.desc}`;
+      stats.lastBanner = t('spar.free', { level: rivalLevelName(difficulty), desc: rivalLevelNote(difficulty) });
     }
   }
 
@@ -519,7 +526,7 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
       if (rivalLife.elapsed >= THROWN_DOWN_WINDOW_SEC) {
         rivalLife.state = 'getting_up';
         rivalLife.elapsed = 0;
-        stats.lastBanner = '⚡ 넘어진 라이벌이 일어나고 있습니다!';
+        stats.lastBanner = t('spar.rising');
         stats.bannerTone = 'normal';
       }
       return ctrl.step(h, { inBind: false });
@@ -547,7 +554,7 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
       if (rivalLife.elapsed >= RIVAL_REVIVE_DELAY_SEC) {
         rivalLife.state = 'getting_up';
         rivalLife.elapsed = 0;
-        stats.lastBanner = '⚡ 라이벌이 일어나며 부활 중…';
+        stats.lastBanner = t('spar.returning');
         stats.bannerTone = 'normal';
       }
       return ctrl.step(h, { inBind: false });
@@ -579,8 +586,8 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
           ctrl.triggerGuard(aiMode === 'overhead_drill' ? 'vom_tag' : 'ochs_right', { keepHolding: true });
         }
         stats.lastBanner = finishedBout
-          ? '🔄 승부 종료 — 양측 HP·스태미나 초기화! 새 라운드 시작!'
-          : '🔄 라이벌 기상 완료! 다시 1:1 대전 시작!';
+          ? t('spar.newRound')
+          : t('spar.rivalUp');
         stats.bannerTone = 'normal';
       }
       return ctrl.step(h, { inBind: false });
@@ -642,7 +649,7 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
               ctrl.triggerGuard('vom_tag', { keepHolding: true, inBind: false });
               pendingStrikeTo = 'alber';
               pendingStrikeWait = 0.82; // Clear overhead telegraph!
-              stats.lastBanner = '⚠ 라이벌 폼 탁(12시) 내려찍기 예고! → 좌/우 옥스(11시/1시)로 머리 위 방어!';
+              stats.lastBanner = t('spar.warnFall');
               stats.bannerTone = 'warn';
             } else {
               ctrl.triggerGuard('alber', { keepHolding: true, inBind: false });
@@ -667,11 +674,11 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
             noviceSecondQueued = false;
             ctrl.triggerTapAttack(); // Launch 1st hit (slash)!
             nextActAt = aiTimer + diff.actIntervalSec;
-            stats.lastBanner = '⚔ [초보] 라이벌이 일반공격 1·2타 연격을 시도합니다! (옥스로 막아보세요)';
+            stats.lastBanner = t('spar.noviceCombo', { tier: rivalLevelName(difficulty) });
             stats.bannerTone = 'normal';
           }
         } else if (rivalRecoveringStamina) {
-          stats.lastBanner = '💨 [초보] 라이벌 스태미나 고갈 — 잠시 숨 고르며 회복 중!';
+          stats.lastBanner = t('spar.noviceTired', { tier: rivalLevelName(difficulty) });
           stats.bannerTone = 'counter';
         }
       } else {
@@ -681,7 +688,6 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
         const isAdv = difficulty === 'advanced';
         const isHighTier = isAdv || isMaster;
         const isBeg = difficulty === 'beginner';
-        const tierTag = isMaster ? '[마스터]' : '[고급]';
         const playerAttacking = playerState?.mode === 'lever_move' && playerState?.transition?.isStrike &&
           playerState.phase >= diff.reactMinPhase && playerState.phase < (isMaster ? 0.72 : 0.62);
         const spamAdaptActive = !isBeg && diff.adaptSpam && (playerThrustStreak >= 2 || playerCutStreak >= 2);
@@ -718,8 +724,8 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
             pendingStrikeTo = null;
             ctrl.triggerThrust({ inBind: false });
             stats.lastBanner = isHighTier
-              ? `⚡ ${tierTag} 라이벌이 강타 준비를 간파하고 즉각 선제 찌르기 인터럽트!`
-              : '⚡ 라이벌이 느린 강타 준비를 읽고 선제 찌르기 인터럽트 시도!';
+              ? t('spar.readTier', { tier: rivalLevelName(difficulty) })
+              : t('spar.read');
             stats.bannerTone = 'warn';
           } else if (isPlayerThrust) {
             const shouldBlock = isMaster
@@ -769,7 +775,7 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
                   : (curState.currentGuard === 'ochs_right' ? 'pflug_left' : '__thrust__');
                 if (clashTarget === '__thrust__') ctrl.triggerThrust({ inBind: false });
                 else ctrl.triggerGuard(clashTarget, { keepHolding: true, inBind: false });
-                stats.lastBanner = '⚡ [마스터] 검선을 읽어 즉각 맞베기 카운터!';
+                stats.lastBanner = t('spar.counterCut', { tier: rivalLevelName(difficulty) });
                 stats.bannerTone = 'warn';
               } else {
                 // Beginner clumsily picks wrong/delayed guard sometimes; Intermediate/Advanced/Master pick exact defensive guard!
@@ -809,7 +815,7 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
               rivalPoise = COMBAT_BALANCE.maxPoise;
               ctrl.applyDeflect('alber', { staggerSec: 0.34, label: '💥 빈덴 지렛대 제압! 가드 개방!', wide: true, blowSide: 1, blowDown: true });
               staggerTimer = Math.max(staggerTimer, 0.34);
-              stats.lastBanner = '⚡ 빈덴(검 끌기) 지렛대 압도!! 라이벌 검을 제치고 가드를 열었습니다!';
+              stats.lastBanner = t('spar.windenWon');
               stats.bannerTone = 'counter';
             }
           } else if (rWinding && (bindState?.leverageRival ?? 0.5) >= 0.62) {
@@ -831,40 +837,43 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
               const windTarget = g === 'ochs_left' ? 'zwerch_left'
                 : (g === 'ochs_right' ? 'zwerch_right' : (leftSide ? 'ochs_left' : 'ochs_right'));
               ctrl.triggerGuard(windTarget, { keepHolding: true, inBind: true });
-              stats.lastBanner = '⚠ [마스터] 빈덴 지렛대 압박! 체간이 깎이기 전에 반대 옥스 회전이나 회피로 이탈하세요!';
+              stats.lastBanner = t('spar.windenPressed', { tier: rivalLevelName(difficulty) });
               stats.bannerTone = 'warn';
             } else if (isMaster && (g === 'ochs_left' || g === 'ochs_right') && (aiStep++ % 2 === 1)) {
               const beheadTarget = g === 'ochs_left' ? 'zwerch_right' : 'zwerch_left';
               ctrl.triggerGuard(beheadTarget, { keepHolding: true, inBind: true });
-              stats.lastBanner = '⚠ [마스터] 바인드 이탈 머리 뒤 측정면 참수 반격!';
+              stats.lastBanner = t('spar.bindBehead', { tier: rivalLevelName(difficulty) });
               stats.bannerTone = 'warn';
             } else if (leftSide) {
               ctrl.triggerGuard('ochs_right', { keepHolding: true, inBind: true });
               stats.lastBanner = isMaster
-                ? '⚠ [마스터] 바인드 즉각 머리 뒤 회전 반격(움슐라겐)!'
-                : '⚠ 라이벌이 바인드에서 머리 뒤 회전 반격 시도! (반대쪽 옥스 방어 또는 회피!)';
+                ? t('spar.bindTurnTier', { tier: rivalLevelName(difficulty) })
+                : t('spar.bindTurn');
               stats.bannerTone = 'warn';
             } else if (rightSide) {
               ctrl.triggerGuard('ochs_left', { keepHolding: true, inBind: true });
               stats.lastBanner = isMaster
-                ? '⚠ [마스터] 바인드 즉각 머리 뒤 회전 반격(움슐라겐)!'
-                : '⚠ 라이벌이 바인드에서 머리 뒤 회전 반격 시도! (반대쪽 옥스 방어 또는 회피!)';
+                ? t('spar.bindTurnTier', { tier: rivalLevelName(difficulty) })
+                : t('spar.bindTurn');
               stats.bannerTone = 'warn';
             } else {
               ctrl.triggerGuard('ochs_right', { keepHolding: true, inBind: true });
-              stats.lastBanner = '⚠ 라이벌이 바인드에서 머리 뒤 회전 반격 시도! (반대쪽 옥스 방어 또는 회피!)';
+              stats.lastBanner = t('spar.bindTurn');
               stats.bannerTone = 'warn';
             }
           }
         } else {
           bindHoldTimer = 0;
+          if (!rivalRecoveringStamina) saidRest = -1;
           if (rivalRecoveringStamina) {
             // Stamina recovery phase: cancel queued offense, hold a defensive guard & catch breath until >= 52%!
             pendingStrikeTo = null;
             if (curState.mode === 'lever_hold' && !isDefensiveGuardId(curState.currentGuard)) {
               ctrl.triggerGuard('ochs_right', { keepHolding: true, inBind: false, defensiveOnly: true });
             }
-            stats.lastBanner = `💨 도플갱어 스태미나 회복 중 (${Math.round(rivalStamina)}%) · 방어 자세로 거리 조절 (압박 기회!)`;
+            // Said again only when the shown number changes: this branch runs every frame of the rest.
+            const restPct = Math.round(rivalStamina);
+            if (restPct !== saidRest) { saidRest = restPct; stats.lastBanner = t('spar.resting', { n: restPct }); }
             stats.bannerTone = 'counter';
           } else if (pendingStrikeTo) {
             pendingStrikeWait -= h;
@@ -881,43 +890,43 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
             if (isMaster && dist >= 2.25) {
               // Master exploits mid-to-long measure with explosive Vom Tag 4x binding-circle dash strikes!
               const dashPool = [
-                { chamber: 'vom_tag', strike: 'alber',        wait: 0.22, msg: '⚡ [마스터] 중거리 간파! 폼탁 4배 폭발 돌진-서클 샤이텔하우!' },
-                { chamber: 'vom_tag', strike: 'pflug_right',  wait: 0.22, msg: '⚡ [마스터] 폼탁 와인딩 4배 돌진 사선 강타!' },
-                { chamber: 'vom_tag', strike: 'pflug_left',   wait: 0.22, msg: '⚡ [마스터] 폼탁 와인딩 4배 돌진 반대 사선 강타!' },
-                { chamber: 'vom_tag', strike: 'zwerch_right', wait: 0.22, msg: '⚡ [마스터] 폼탁 와인딩 4배 돌진 횡강타!' },
+                { chamber: 'vom_tag', strike: 'alber',        wait: 0.22, msg: 'rushCircle' },
+                { chamber: 'vom_tag', strike: 'pflug_right',  wait: 0.22, msg: 'rushRight' },
+                { chamber: 'vom_tag', strike: 'pflug_left',   wait: 0.22, msg: 'rushLeft' },
+                { chamber: 'vom_tag', strike: 'zwerch_right', wait: 0.22, msg: 'rushCross' },
               ];
               pick = dashPool[aiStep++ % dashPool.length];
             } else if (diff.punishStagger && playerState?.mode === 'lever_deflect') {
               pick = isMaster
                 ? ((aiStep++ % 2 === 0)
-                  ? { chamber: 'vom_tag', strike: 'alber', wait: 0.02, msg: '⚡ [마스터] 경직 포착! 폼탁 폭발 강타 추격!' }
-                  : { chamber: 'ochs_left', strike: 'zwerch_right', wait: 0.02, msg: '⚡ [마스터] 경직 포착! 머리 뒤 측정면 참수 추격!' })
-                : { chamber: 'ochs_left', strike: 'pflug_right', wait: isAdv ? 0.04 : 0.08, msg: '⚠ 경직 틈 추격타!' };
+                  ? { chamber: 'vom_tag', strike: 'alber', wait: 0.02, msg: 'chaseFall' }
+                  : { chamber: 'ochs_left', strike: 'zwerch_right', wait: 0.02, msg: 'chaseNeck' })
+                : { chamber: 'ochs_left', strike: 'pflug_right', wait: isAdv ? 0.04 : 0.08, msg: 'chase' };
             } else if (diff.punishCamp && playerGuardCampSec >= diff.campThresholdSec) {
               // Situational counter against specific camped guard (takes priority over generic clinch logic!)
               if (isHighTier && pGuard === 'zwerch_hub') {
                 const mod = aiStep++ % (isMaster ? 3 : 2);
                 pick = mod === 0
-                  ? { chamber: 'alber', strike: 'vom_tag', wait: isMaster ? 0.22 : 0.34, msg: `⚡ ${tierTag} 롱포인트 파훼! 알버→폼탁 올려치기!` }
+                  ? { chamber: 'alber', strike: 'vom_tag', wait: isMaster ? 0.22 : 0.34, msg: 'breakPointRise' }
                   : (mod === 1
-                    ? { chamber: 'vom_tag', strike: 'alber', wait: isMaster ? 0.24 : 0.36, msg: `⚡ ${tierTag} 롱포인트 파쇄! 폼탁→알버 4배 돌진 강타!` }
-                    : { chamber: 'zwerch_left', strike: 'zwerch_right', wait: 0.22, msg: '⚡ [마스터] 롱포인트 파쇄! 360° 즈버크 회전참!' });
+                    ? { chamber: 'vom_tag', strike: 'alber', wait: isMaster ? 0.24 : 0.36, msg: 'breakPointRush' }
+                    : { chamber: 'zwerch_left', strike: 'zwerch_right', wait: 0.22, msg: 'breakPointSpin' });
               } else if (isHighTier && (pGuard === 'ochs_left' || pGuard === 'ochs_right')) {
                 const mod = aiStep++ % (isMaster ? 3 : 2);
                 pick = mod === 0
-                  ? { chamber: 'pflug_right', strike: 'ochs_left', wait: isMaster ? 0.20 : 0.32, msg: `⚡ ${tierTag} 옥스 파훼! 플루크→옥스 올려치기!` }
+                  ? { chamber: 'pflug_right', strike: 'ochs_left', wait: isMaster ? 0.20 : 0.32, msg: 'breakOchsRise' }
                   : (mod === 1
-                    ? { chamber: 'zwerch_left', strike: 'zwerch_right', wait: isMaster ? 0.22 : 0.34, msg: `⚡ ${tierTag} 옥스 파쇄! 360° 즈버크 회전참 브레이커!` }
-                    : { chamber: pGuard === 'ochs_left' ? 'ochs_left' : 'ochs_right', strike: pGuard === 'ochs_left' ? 'zwerch_right' : 'zwerch_left', wait: 0.20, msg: '⚡ [마스터] 옥스 사각 공략! 머리 뒤 측정면 목 참수!' });
+                    ? { chamber: 'zwerch_left', strike: 'zwerch_right', wait: isMaster ? 0.22 : 0.34, msg: 'breakOchsSpin' }
+                    : { chamber: pGuard === 'ochs_left' ? 'ochs_left' : 'ochs_right', strike: pGuard === 'ochs_left' ? 'zwerch_right' : 'zwerch_left', wait: 0.20, msg: 'breakOchsNeck' });
               } else if (isHighTier && (pGuard === 'pflug_left' || pGuard === 'pflug_right')) {
                 pick = (isMaster && aiStep++ % 2 === 1)
-                  ? { chamber: 'vom_tag', strike: 'pflug_right', wait: 0.22, msg: '⚡ [마스터] 플루크 상단 파쇄! 폼탁 돌진 강타!' }
-                  : { chamber: 'ochs_left', strike: 'pflug_right', wait: isMaster ? 0.20 : 0.32, msg: `⚡ ${tierTag} 플루크 상단 허점 공략 존하우!` };
+                  ? { chamber: 'vom_tag', strike: 'pflug_right', wait: 0.22, msg: 'breakPflugRush' }
+                  : { chamber: 'ochs_left', strike: 'pflug_right', wait: isMaster ? 0.20 : 0.32, msg: 'breakPflugOver' };
               } else {
                 const antiCamp = [
-                  { chamber: 'vom_tag',      strike: 'alber',        wait: 0.48 * diff.waitScale, msg: '⚠ 방어 캠핑 파훼! 폼탁→알버 강타 예고 (빠른 찌르기 인터럽트 또는 회피!)' },
-                  { chamber: 'zwerch_left',  strike: 'zwerch_right', wait: 0.46 * diff.waitScale, msg: '⚠ 방어 캠핑 파훼! 좌→우 즈버크 횡참 예고 (찌르기 인터럽트 또는 회피!)' },
-                  { chamber: 'pflug_right',  strike: 'ochs_left',    wait: 0.44 * diff.waitScale, msg: '⚠ 옥스 파훼! 플루크→옥스 올려치기 예고 (좌 플루크로 방어!)' },
+                  { chamber: 'vom_tag',      strike: 'alber',        wait: 0.48 * diff.waitScale, msg: 'campFall' },
+                  { chamber: 'zwerch_left',  strike: 'zwerch_right', wait: 0.46 * diff.waitScale, msg: 'campCross' },
+                  { chamber: 'pflug_right',  strike: 'ochs_left',    wait: 0.44 * diff.waitScale, msg: 'campRise' },
                 ];
                 pick = antiCamp[aiStep++ % antiCamp.length];
               }
@@ -925,27 +934,27 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
               // Avoid thrusting straight into Front Zwerch Hub!
               const closeMod = aiStep++ % (isMaster ? 3 : 2);
               pick = (closeMod === 0 && pGuard !== 'zwerch_hub')
-                ? { chamber: 'pflug_right', strike: '__thrust__', wait: 0.24 * diff.waitScale, msg: '⚠ 초근접 저지 찌르기 예고! (중앙 즈바크·플루크 방어 또는 회피!)' }
+                ? { chamber: 'pflug_right', strike: '__thrust__', wait: 0.24 * diff.waitScale, msg: 'closeThrust' }
                 : (closeMod === 2
-                  ? { chamber: 'zwerch_right', strike: 'zwerch_left', wait: 0.20, msg: '⚡ [마스터] 초근접 360° 즈버크 회전참 이탈!' }
-                  : { chamber: 'zwerch_left', strike: 'zwerch_right', wait: 0.36 * diff.waitScale, msg: '⚠ 근접 이탈 360° 즈버크 회전참 예고! (빠른 찌르기로 인터럽트 가능!)' });
+                  ? { chamber: 'zwerch_right', strike: 'zwerch_left', wait: 0.20, msg: 'closeSpin' }
+                  : { chamber: 'zwerch_left', strike: 'zwerch_right', wait: 0.36 * diff.waitScale, msg: 'closeSpinWarn' });
             } else if (isHighTier && pExposed && dist < 2.25 && (isMaster || aiStep % 2 === 0)) {
               // High-tier immediately exploits exposed attack-only stances or idle posture!
               const expMod = aiStep++ % (isMaster ? 4 : 2);
               pick = expMod === 0
-                ? { chamber: 'ochs_left', strike: 'pflug_right', wait: isMaster ? 0.16 : 0.26, msg: `⚡ ${tierTag} 빈틈 포착! 고속 존하우 직격!` }
+                ? { chamber: 'ochs_left', strike: 'pflug_right', wait: isMaster ? 0.16 : 0.26, msg: 'gapCut' }
                 : (expMod === 1
-                  ? { chamber: 'pflug_right', strike: '__thrust__', wait: isMaster ? 0.14 : 0.22, msg: `⚡ ${tierTag} 무방비 빈틈 즉각 찌르기!` }
+                  ? { chamber: 'pflug_right', strike: '__thrust__', wait: isMaster ? 0.14 : 0.22, msg: 'gapThrust' }
                   : (expMod === 2
-                    ? { chamber: 'zwerch_left', strike: 'zwerch_right', wait: 0.18, msg: '⚡ [마스터] 빈틈 포착! 360° 즈버크 회전참!' }
-                    : { chamber: 'ochs_right', strike: 'zwerch_left', wait: 0.18, msg: '⚡ [마스터] 빈틈 포착! 머리 뒤 측정면 목 참수!' }));
+                    ? { chamber: 'zwerch_left', strike: 'zwerch_right', wait: 0.18, msg: 'gapSpin' }
+                    : { chamber: 'ochs_right', strike: 'zwerch_left', wait: 0.18, msg: 'gapNeck' }));
             } else if (isBeg) {
               // Beginner: simple, readable, telegraphed basic cuts & thrusts
               const begScript = [
-                { chamber: 'ochs_left',   strike: 'pflug_right', wait: 0.78, msg: '⚔ [초급] 라이벌 우상단 사선 베기 예고 → 우 옥스로 막아보세요!' },
-                { chamber: 'vom_tag',     strike: 'alber',       wait: 0.88, msg: '⚔ [초급] 라이벌 폼탁 내려찍기 예고 → 찌르기나 회피로 대응!' },
-                { chamber: 'ochs_right',  strike: 'pflug_left',  wait: 0.78, msg: '⚔ [초급] 라이벌 좌상단 사선 베기 예고 → 좌 옥스로 막아보세요!' },
-                { chamber: 'pflug_right', strike: '__thrust__',  wait: 0.74, msg: '⚔ [초급] 라이벌 정면 찌르기 예고 → 중앙 즈바크·좌 플루크 방어!' },
+                { chamber: 'ochs_left',   strike: 'pflug_right', wait: 0.78, msg: 'slowRight' },
+                { chamber: 'vom_tag',     strike: 'alber',       wait: 0.88, msg: 'slowFall' },
+                { chamber: 'ochs_right',  strike: 'pflug_left',  wait: 0.78, msg: 'slowLeft' },
+                { chamber: 'pflug_right', strike: '__thrust__',  wait: 0.74, msg: 'slowThrust' },
               ];
               pick = begScript[aiStep++ % begScript.length];
             } else if (isMaster) {
@@ -953,32 +962,32 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
               if (pGuard === 'zwerch_hub') {
                 const m = aiStep++ % 3;
                 pick = m === 0
-                  ? { chamber: 'alber', strike: 'vom_tag', wait: 0.20, msg: '⚡ [마스터] 롱포인트 간파 → 알버→폼탁 올려치기!' }
+                  ? { chamber: 'alber', strike: 'vom_tag', wait: 0.20, msg: 'breakPointRise' }
                   : (m === 1
-                    ? { chamber: 'vom_tag', strike: 'alber', wait: 0.22, msg: '⚡ [마스터] 롱포인트 간파 → 폼탁 4배 돌진 강타!' }
-                    : { chamber: 'zwerch_left', strike: 'zwerch_right', wait: 0.20, msg: '⚡ [마스터] 롱포인트 파쇄 → 360° 즈버크 회전참!' });
+                    ? { chamber: 'vom_tag', strike: 'alber', wait: 0.22, msg: 'breakPointRush' }
+                    : { chamber: 'zwerch_left', strike: 'zwerch_right', wait: 0.20, msg: 'breakPointSpin' });
               } else if (pGuard === 'ochs_left' || pGuard === 'ochs_right') {
                 const m = aiStep++ % 3;
                 pick = m === 0
-                  ? { chamber: 'pflug_right', strike: 'ochs_left', wait: 0.18, msg: '⚡ [마스터] 옥스 간파 → 플루크→옥스 하단 올려치기!' }
+                  ? { chamber: 'pflug_right', strike: 'ochs_left', wait: 0.18, msg: 'breakOchsRise' }
                   : (m === 1
-                    ? { chamber: 'ochs_left', strike: 'zwerch_right', wait: 0.18, msg: '⚡ [마스터] 옥스 사각 돌파 → 머리 뒤 측정면 목 참수!' }
-                    : { chamber: 'zwerch_right', strike: 'zwerch_left', wait: 0.20, msg: '⚡ [마스터] 옥스 파쇄 → 360° 역회전 즈버크참!' });
+                    ? { chamber: 'ochs_left', strike: 'zwerch_right', wait: 0.18, msg: 'breakOchsNeck' }
+                    : { chamber: 'zwerch_right', strike: 'zwerch_left', wait: 0.20, msg: 'breakOchsSpin' });
               } else if (pGuard === 'pflug_left' || pGuard === 'pflug_right') {
                 const m = aiStep++ % 3;
                 pick = m === 0
-                  ? { chamber: 'ochs_left', strike: 'pflug_right', wait: 0.18, msg: '⚡ [마스터] 플루크 상단 빈틈 고속 존하우!' }
+                  ? { chamber: 'ochs_left', strike: 'pflug_right', wait: 0.18, msg: 'breakPflugOver' }
                   : (m === 1
-                    ? { chamber: 'ochs_right', strike: 'zwerch_left', wait: 0.18, msg: '⚡ [마스터] 플루크 상단 압박 → 측정면 목 참수!' }
-                    : { chamber: 'vom_tag', strike: 'pflug_left', wait: 0.20, msg: '⚡ [마스터] 플루크 돌파 → 폼탁 돌진 사선 강타!' });
+                    ? { chamber: 'ochs_right', strike: 'zwerch_left', wait: 0.18, msg: 'breakPflugNeck' }
+                    : { chamber: 'vom_tag', strike: 'pflug_left', wait: 0.20, msg: 'breakPflugRush' });
               } else {
                 const masterScript = [
-                  { chamber: 'ochs_left',    strike: 'pflug_right',  wait: 0.18, msg: '⚡ [마스터] 방어 겸비 고속 존하우!' },
-                  { chamber: 'zwerch_left',  strike: 'zwerch_right', wait: 0.20, msg: '⚡ [마스터] 360° 즈버크 회전참!' },
-                  { chamber: 'pflug_right',  strike: '__thrust__',   wait: 0.16, msg: '⚡ [마스터] 플루크 고속 정중앙 찌르기!' },
-                  { chamber: 'ochs_right',   strike: 'zwerch_left',  wait: 0.18, msg: '⚡ [마스터] 머리 뒤 측정면 목 참수!' },
-                  { chamber: 'vom_tag',      strike: 'alber',        wait: 0.20, msg: '⚡ [마스터] 폼탁 바인딩 4배 돌진-서클 강타!' },
-                  { chamber: 'pflug_left',   strike: 'ochs_right',   wait: 0.18, msg: '⚡ [마스터] 플루크→옥스 기습 올려치기!' },
+                  { chamber: 'ochs_left',    strike: 'pflug_right',  wait: 0.18, msg: 'fastCut' },
+                  { chamber: 'zwerch_left',  strike: 'zwerch_right', wait: 0.20, msg: 'spin' },
+                  { chamber: 'pflug_right',  strike: '__thrust__',   wait: 0.16, msg: 'fastThrust' },
+                  { chamber: 'ochs_right',   strike: 'zwerch_left',  wait: 0.18, msg: 'neck' },
+                  { chamber: 'vom_tag',      strike: 'alber',        wait: 0.20, msg: 'rushCircle' },
+                  { chamber: 'pflug_left',   strike: 'ochs_right',   wait: 0.18, msg: 'riseSneak' },
                 ];
                 pick = masterScript[aiStep++ % masterScript.length];
               }
@@ -986,33 +995,33 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
               // Advanced always reads the opponent's live guard and picks the exact Liechtenauer counter-line!
               if (pGuard === 'zwerch_hub') {
                 pick = (aiStep++ % 2 === 0)
-                  ? { chamber: 'alber', strike: 'vom_tag', wait: 0.30, msg: '⚡ [고급] 정면 즈바크 포착 → 알버→폼탁 올려치기!' }
-                  : { chamber: 'vom_tag', strike: 'alber', wait: 0.32, msg: '⚡ [고급] 정면 즈바크 포착 → 폼탁→알버 가드 브레이크!' };
+                  ? { chamber: 'alber', strike: 'vom_tag', wait: 0.30, msg: 'readHubRise' }
+                  : { chamber: 'vom_tag', strike: 'alber', wait: 0.32, msg: 'readHubFall' };
               } else if (pGuard === 'ochs_left' || pGuard === 'ochs_right') {
                 pick = (aiStep++ % 2 === 0)
-                  ? { chamber: 'pflug_right', strike: 'ochs_left', wait: 0.28, msg: '⚡ [고급] 옥스 상단 방어 포착 → 플루크→옥스 하단 올려치기!' }
-                  : { chamber: 'ochs_right', strike: 'pflug_left', wait: 0.28, msg: '⚡ [고급] 반대편 사선 압박 존하우!' };
+                  ? { chamber: 'pflug_right', strike: 'ochs_left', wait: 0.28, msg: 'breakOchsRise' }
+                  : { chamber: 'ochs_right', strike: 'pflug_left', wait: 0.28, msg: 'otherSide' };
               } else if (pGuard === 'pflug_left' || pGuard === 'pflug_right') {
                 pick = (aiStep++ % 2 === 0)
-                  ? { chamber: 'ochs_left', strike: 'pflug_right', wait: 0.28, msg: '⚡ [고급] 플루크 하단 방어 포착 → 상단 사선 존하우!' }
-                  : { chamber: 'ochs_right', strike: 'pflug_left', wait: 0.28, msg: '⚡ [고급] 플루크 상단 빈틈 존하우 직격!' };
+                  ? { chamber: 'ochs_left', strike: 'pflug_right', wait: 0.28, msg: 'breakPflugOver' }
+                  : { chamber: 'ochs_right', strike: 'pflug_left', wait: 0.28, msg: 'breakPflugOver' };
               } else {
                 const advScript = [
-                  { chamber: 'ochs_left',   strike: 'pflug_right', wait: 0.28, msg: '⚡ [고급] 방어 겸비 상단 존하우!' },
-                  { chamber: 'pflug_right', strike: '__thrust__',  wait: 0.24, msg: '⚡ [고급] 플루크 고속 정중앙 찌르기!' },
-                  { chamber: 'ochs_right',  strike: 'pflug_left',  wait: 0.28, msg: '⚡ [고급] 방어 겸비 반대 사선 존하우!' },
-                  { chamber: 'pflug_right', strike: 'ochs_left',   wait: 0.28, msg: '⚡ [고급] 플루크→옥스 기습 올려치기!' },
+                  { chamber: 'ochs_left',   strike: 'pflug_right', wait: 0.28, msg: 'fastCut' },
+                  { chamber: 'pflug_right', strike: '__thrust__',  wait: 0.24, msg: 'fastThrust' },
+                  { chamber: 'ochs_right',  strike: 'pflug_left',  wait: 0.28, msg: 'fastCutLeft' },
+                  { chamber: 'pflug_right', strike: 'ochs_left',   wait: 0.28, msg: 'riseSneak' },
                 ];
                 pick = advScript[aiStep++ % advScript.length];
               }
             } else {
               const script = [
-                { chamber: 'ochs_left',    strike: 'pflug_right',  wait: 0.50 * diff.waitScale, msg: '⚠ 라이벌 우상단 사선 존하우 예고! → 우 옥스 방어 또는 찌르기!' },
-                { chamber: 'vom_tag',      strike: 'alber',        wait: 0.56 * diff.waitScale, msg: '⚠ 라이벌 폼탁→알버 강타 예고! (방어 시 검 날아감 → 빠른 찌르기·회피!)' },
-                { chamber: 'pflug_right',  strike: 'ochs_left',    wait: 0.50 * diff.waitScale, msg: '⚠ 라이벌 플루크→옥스 올려치기 예고! (옥스 불가 → 좌 플루크 방어!)' },
-                { chamber: 'zwerch_left',  strike: 'zwerch_right', wait: 0.52 * diff.waitScale, msg: '⚠ 라이벌 좌→우 즈버크 횡참 예고! (찌르기 인터럽트·회피로 반격!)' },
-                { chamber: 'alber',        strike: 'vom_tag',      wait: 0.48 * diff.waitScale, msg: '⚠ 라이벌 알버→폼탁 올려치기 예고! (중앙 즈바크 주의 → 플루크 방어!)' },
-                { chamber: 'pflug_right',  strike: '__thrust__',   wait: 0.46 * diff.waitScale, msg: '⚠ 라이벌 찌르기 예고! → 중앙 즈바크 또는 좌 플루크로 방어!' },
+                { chamber: 'ochs_left',    strike: 'pflug_right',  wait: 0.50 * diff.waitScale, msg: 'warnRight' },
+                { chamber: 'vom_tag',      strike: 'alber',        wait: 0.56 * diff.waitScale, msg: 'warnFall' },
+                { chamber: 'pflug_right',  strike: 'ochs_left',    wait: 0.50 * diff.waitScale, msg: 'warnRise' },
+                { chamber: 'zwerch_left',  strike: 'zwerch_right', wait: 0.52 * diff.waitScale, msg: 'warnCross' },
+                { chamber: 'alber',        strike: 'vom_tag',      wait: 0.48 * diff.waitScale, msg: 'warnUp' },
+                { chamber: 'pflug_right',  strike: '__thrust__',   wait: 0.46 * diff.waitScale, msg: 'warnThrust' },
               ];
               pick = script[aiStep++ % script.length];
             }
@@ -1021,7 +1030,7 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
             pendingStrikeWait = pick.wait;
             const fastFollow = diff.punishCamp && (playerGuardCampSec >= diff.campThresholdSec || dist < 1.18);
             nextActAt = aiTimer + (fastFollow ? diff.actIntervalSec * 0.78 : diff.actIntervalSec);
-            stats.lastBanner = pick.msg;
+            stats.lastBanner = t('spar.move.' + pick.msg, { tier: rivalLevelName(difficulty) });
             stats.bannerTone = isBeg ? 'normal' : 'warn';
           }
         }
@@ -1208,7 +1217,7 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
         exchangeOut.playerPushBack = 0.16;
         pushRivalAway(playerPos, 2.4);
         rivalFlinch = Math.max(rivalFlinch, 0.22);
-        stats.lastBanner = '⚔ 쨍!! 일반공격과 검격이 공중 충돌해 서로 튕겨났습니다!';
+        stats.lastBanner = t('spar.tapClash');
         stats.bannerTone = 'bind';
         return exchangeOut;
       }
@@ -1223,7 +1232,7 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
       exchangeOut.clashed = true;
       exchangeOut.playerPushBack = 0.14;
       pushRivalAway(playerPos, 2.0);
-      stats.lastBanner = '⚔ 쨍!! 동시 공격 강철 충돌 → 진검 바인드! (인접 끌기 또는 머리 뒤 회전 반격!)';
+      stats.lastBanner = t('spar.doubleCut');
       stats.bannerTone = 'bind';
       return exchangeOut;
     }
@@ -1272,7 +1281,7 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
           exchangeOut.hitstopSec = 0.085;
           exchangeOut.sparkPos = sparkPt;
           exchangeOut.hitZone = 'head';
-          stats.lastBanner = `🎯 머리 직격!! ${playerState.transition?.label ?? '검격'} · ${fullHeadDmg} DMG (라이벌 HP ${rivalHp})`;
+          stats.lastBanner = t('spar.headHit', { cut: cutName(playerState), dmg: fullHeadDmg, hp: rivalHp });
           stats.bannerTone = 'hit';
           if (rivalHp <= 0) triggerKnockdown('rival', bindPhysics);
         }
@@ -1298,8 +1307,7 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
         exchangeOut.sparkPos = swept.contactPoint;
         exchangeOut.deflected = true;
         exchangeOut.wideDeflect = true;
-        const atkName = matchup.reason === 'zwerch_cross_blows_blade' ? '즈버크 횡참' : '폼탁→알버 강타';
-        stats.lastBanner = `💥 ${atkName} 가드 브레이크!! 라이벌 검이 크게 날아가며 0.3초 경직! (열린 틈 추격타!)`;
+        stats.lastBanner = t('spar.guardBreak', { cut: breakerName(matchup) });
         stats.bannerTone = 'counter';
       } else if (matchup.outcome === 'deflect_up_vom_tag' && bladesEngage) {
         // Alber -> Vom Tag rising strike lifts Rival's Front Zwerch blade UP into Vom Tag + stagger!
@@ -1314,7 +1322,7 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
         exchangeOut.hitstopSec = 0.085;
         exchangeOut.sparkPos = swept.contactPoint;
         exchangeOut.deflected = true;
-        stats.lastBanner = '⚡ 올려치기 튕겨냄!! 라이벌 정면 즈바크 검을 위로 튕겨 폼탁 경직 상태로 열었습니다!';
+        stats.lastBanner = t('spar.liftedUp');
         stats.bannerTone = 'counter';
       } else if (matchup.outcome === 'deflect_heavy' && bladesEngage) {
         // Vom Tag -> Alber/Pflug heavy cleave knocks Rival's blade aside in the impact direction + stagger!
@@ -1329,7 +1337,7 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
         exchangeOut.hitstopSec = 0.085;
         exchangeOut.sparkPos = swept.contactPoint;
         exchangeOut.deflected = true;
-        stats.lastBanner = `💥 폼탁 강타 검 튕겨냄!! 라이벌 검이 ${GUARDS[matchup.deflectToGuard]?.short ?? '측면'} 방향으로 튕기며 경직!`;
+        stats.lastBanner = t('spar.knockedAside', { guard: guardName(matchup.deflectToGuard) });
         stats.bannerTone = 'counter';
       } else if (matchup.outcome === 'defend' && bladesEngage) {
         // Clean steel defense -> costs defender Guard Poise! If Poise breaks -> Guard Collapse (wide deflect)!
@@ -1358,7 +1366,7 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
           exchangeOut.sparkPos = swept.contactPoint;
           exchangeOut.deflected = true;
           exchangeOut.wideDeflect = true;
-          stats.lastBanner = '💥 라이벌 가드 안정도(체간) 붕괴!! 검이 크게 날아가며 0.35초 경직!';
+          stats.lastBanner = t('spar.poiseBroken');
           stats.bannerTone = 'counter';
         } else {
           playerCtrl?.arrestIntoClash(0.05, isPlayerThrust ? 0.44 : 0);
@@ -1371,8 +1379,8 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
           exchangeOut.isBindSpark = true;
           exchangeOut.clashed = true;
           stats.lastBanner = isPlayerThrust
-            ? `🧲 쨍! 라이벌 ${rivalGuardMeta?.short} 찌르기 방어! (내 체간 -${COMBAT_BALANCE.thrustBlockedPoisePenalty}% · 반격 주의!)`
-            : `🧲 쨍! 라이벌 ${rivalGuardMeta?.short} 방어 (체간 ${Math.round(rivalPoise)}%) → 강철 바인드!`;
+            ? t('spar.thrustStopped', { guard: guardName(rivalGuardMeta?.id), n: COMBAT_BALANCE.thrustBlockedPoisePenalty })
+            : t('spar.stopped', { guard: guardName(rivalGuardMeta?.id), n: Math.round(rivalPoise) });
           stats.bannerTone = 'bind';
         }
       } else if (hitZone) {
@@ -1400,15 +1408,12 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
         exchangeOut.sparkPos = sparkPt;
         exchangeOut.isBindSpark = false;
         exchangeOut.hitZone = hitZone;
-        const label = playerState.tapAttack
-          ? (playerState.tapState === 'slash' ? '일반 1타' : '일반 2타')
-          : (playerState.transition?.label ?? '검격');
-        const crampedTag = (!isThrust && actorDist < COMBAT_BALANCE.optimalMeasureMinM) ? ' [초근접 위력↓]' : '';
+        const cut = cutName(playerState) + (!isThrust && actorDist < COMBAT_BALANCE.optimalMeasureMinM ? t('spar.cramped') : '');
         stats.lastBanner = isCounterInt
-          ? `⚡ 선제 카운터 인터럽트!! 강타 준비를 끊음 · ${dmg} DMG (라이벌 HP ${rivalHp})`
+          ? t('spar.interrupted', { dmg, hp: rivalHp })
           : (hitZone === 'head'
-            ? `🎯 머리 직격!! ${label}${crampedTag} · ${dmg} DMG (라이벌 HP ${rivalHp})`
-            : `🛡 갑옷 스침 (${dmg} DMG${crampedTag}) · ${label}`);
+            ? t('spar.headHit', { cut, dmg, hp: rivalHp })
+            : t('spar.armorHit', { cut, dmg }));
         stats.bannerTone = (hitZone === 'head' || isCounterInt) ? ((isUmschlag || isCounterInt) ? 'counter' : 'hit') : 'normal';
         if (rivalHp <= 0) {
           triggerKnockdown('rival', bindPhysics);
@@ -1471,7 +1476,7 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
           exchangeOut.hitstopSec = 0.075;
           exchangeOut.sparkPos = sparkPt;
           exchangeOut.hitZone = 'head';
-          stats.lastBanner = `🩸 머리 직격 피격! (-${fullHeadDmg} HP)`;
+          stats.lastBanner = t('spar.headTaken', { dmg: fullHeadDmg });
           stats.bannerTone = 'warn';
           if (playerHp <= 0) { playerCtrl?.releaseToIdle?.(); triggerKnockdown('player', bindPhysics); }
         }
@@ -1508,8 +1513,8 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
         exchangeOut.perfectParry = true;
         exchangeOut.parryKind = pIsClashStrike ? 'clash' : 'timing';
         stats.lastBanner = pIsClashStrike
-          ? '⚡ 맞베기 패링!! 라이벌 검 튕겨냄 + 넉백 대경직 — 지금 반격 시 위력 +50%!'
-          : `✨ 타이밍 패링!! (${playerGuardMeta?.short ?? '검'}) 검 뒤로 튕겨냄 + 넉백 — 반격 위력 +50%!`;
+          ? t('spar.clashParry')
+          : t('spar.timedParry', { guard: guardName(playerGuardMeta?.id, 'blade') });
         stats.bannerTone = 'counter';
       } else if (matchup.outcome === 'deflect_wide' && bladesEngage) {
         // Rival's Vom Tag -> Alber OR Zwerch <-> Zwerch blasts Player's blade WIDE away + 0.30s stagger!
@@ -1529,8 +1534,7 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
         exchangeOut.deflected = true;
         exchangeOut.wideDeflect = true;
         exchangeOut.playerPushBack = 0.30;
-        const atkName = matchup.reason === 'zwerch_cross_blows_blade' ? '즈버크 횡참' : '폼탁→알버 강타';
-        stats.lastBanner = `💥 라이벌 ${atkName}!! 내 검이 크게 날아가며 0.3초 경직! (Shift 구르기 회피 가능)`;
+        stats.lastBanner = t('spar.guardBroken', { cut: breakerName(matchup) });
         stats.bannerTone = 'warn';
       } else if (matchup.outcome === 'deflect_up_vom_tag' && bladesEngage) {
         lastRivalStrikeResolved = rState.strikeId;
@@ -1543,7 +1547,7 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
         exchangeOut.sparkPos = swept.contactPoint;
         exchangeOut.deflected = true;
         exchangeOut.playerPushBack = 0.24;
-        stats.lastBanner = '⚡ 라이벌 알버→폼탁 올려치기! 내 정면 즈바크 검이 위로 튕겨 폼탁 경직!';
+        stats.lastBanner = t('spar.liftedMe');
         stats.bannerTone = 'warn';
       } else if (matchup.outcome === 'deflect_heavy' && bladesEngage) {
         lastRivalStrikeResolved = rState.strikeId;
@@ -1556,7 +1560,7 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
         exchangeOut.sparkPos = swept.contactPoint;
         exchangeOut.deflected = true;
         exchangeOut.playerPushBack = 0.26;
-        stats.lastBanner = `⚡ 라이벌 폼탁 강타! 내 검이 ${GUARDS[matchup.deflectToGuard]?.short ?? '측면'}으로 튕기며 경직! (Shift 구르기 탈출 가능)`;
+        stats.lastBanner = t('spar.knockedMe', { guard: guardName(matchup.deflectToGuard) });
         stats.bannerTone = 'warn';
       } else if (matchup.outcome === 'defend' && bladesEngage) {
         lastRivalStrikeResolved = rState.strikeId;
@@ -1578,7 +1582,7 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
           exchangeOut.deflected = true;
           exchangeOut.wideDeflect = true;
           exchangeOut.playerPushBack = 0.34;
-          stats.lastBanner = '💥 내 가드 안정도(체간) 붕괴!! 검이 크게 날아가며 0.35초 경직! (Shift 구르기 탈출 가능)';
+          stats.lastBanner = t('spar.poiseLost');
           stats.bannerTone = 'warn';
         } else if (rState.tapAttack) {
           // Novice 1-2 tap attack blocked cleanly by player's guard -> Novice recoils into idle (stays non-longsword!)
@@ -1591,7 +1595,7 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
           exchangeOut.sparkPos = swept.contactPoint;
           exchangeOut.clashed = true;
           exchangeOut.playerPushBack = 0.12;
-          stats.lastBanner = `🛡 쨍! ${playerGuardMeta?.short}으로 [초보] 일반공격 완벽 방어! (지금 반격하세요!)`;
+          stats.lastBanner = t('spar.plainHeld', { guard: guardName(playerGuardMeta?.id, 'blade') });
           stats.bannerTone = 'counter';
         } else {
           ctrl.arrestIntoClash(0.05, isRivalThrust ? 0.44 : 0);
@@ -1603,7 +1607,7 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
           exchangeOut.isBindSpark = true;
           exchangeOut.clashed = true;
           exchangeOut.playerPushBack = 0.14;
-          stats.lastBanner = `🛡 쨍! ${playerGuardMeta?.short} 방어 성공 (내 체간 ${Math.round(playerPoise)}%) → 강철 바인드!`;
+          stats.lastBanner = t('spar.held', { guard: guardName(playerGuardMeta?.id, 'blade'), n: Math.round(playerPoise) });
           stats.bannerTone = 'bind';
         }
       } else if (hitZone) {
@@ -1625,15 +1629,15 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
         exchangeOut.hitZone = hitZone;
         exchangeOut.playerPushBack = hitZone === 'head' ? 0.34 : 0.20;
         const reason = !playerState.active
-          ? '무방비'
-          : (isCounterInt ? '느린 강타 준비 중 선제 인터럽트'
-            : matchup.reason === 'ochs_vulnerable_to_pflug_rise' ? '옥스는 플루크 올려치기 방어 불가'
-            : matchup.reason === 'hub_vulnerable' ? '정면 즈바크 방어 불가 공격'
-            : (playerGuardMeta?.defends?.length === 0 ? `${playerGuardMeta.short}=공격전용` : `${playerGuardMeta?.short} 담당 밖`));
-        const rAtkTag = rState.tapAttack ? (rState.tapState === 'slash' ? '일반 1타 · ' : '일반 2타 · ') : '';
+          ? t('spar.why.open')
+          : (isCounterInt ? t('spar.why.windUp')
+            : matchup.reason === 'ochs_vulnerable_to_pflug_rise' ? t('spar.why.ochs')
+            : matchup.reason === 'hub_vulnerable' ? t('spar.why.hub')
+            : (playerGuardMeta?.defends?.length === 0 ? t('spar.why.attack', { guard: guardName(playerGuardMeta.id) }) : t('spar.why.outside', { guard: guardName(playerGuardMeta?.id, 'blade') })));
+        const why = rState.tapAttack ? cutName(rState) + ' · ' + reason : reason;
         stats.lastBanner = hitZone === 'head'
-          ? `🩸 머리 직격 피격! (${rAtkTag}${reason} · -${dmg} HP)`
-          : `🛡 갑옷 피격 (경미 -${dmg} HP · ${rAtkTag}${reason})`;
+          ? t('spar.headTakenWhy', { why, dmg })
+          : t('spar.armorTaken', { why, dmg });
         stats.bannerTone = (hitZone === 'head' || isCounterInt) ? 'warn' : 'normal';
         if (playerHp <= 0) {
           playerCtrl?.releaseToIdle?.(); triggerKnockdown('player', bindPhysics);
@@ -1672,8 +1676,8 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
           exchangeOut.sparkPos = sparkPt;
           exchangeOut.hitZone = contactZone;
           stats.lastBanner = contactZone === 'head'
-            ? `🔪 머리 진검 접촉! · ${dmg} DMG (라이벌 HP ${rivalHp})`
-            : `🛡 갑옷 진검 접촉 (${dmg} DMG · 라이벌 HP ${rivalHp})`;
+            ? t('spar.touchHead', { dmg, hp: rivalHp })
+            : t('spar.touchArmor', { dmg, hp: rivalHp });
           stats.bannerTone = 'normal';
           if (rivalHp <= 0) triggerKnockdown('rival', bindPhysics);
         }
@@ -1693,8 +1697,8 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
           exchangeOut.sparkPos = sparkPt;
           exchangeOut.hitZone = contactZone;
           stats.lastBanner = contactZone === 'head'
-            ? `🩸 머리 진검 접촉 피격! · -${dmg} HP`
-            : `🛡 갑옷 진검 접촉 (경미 -${dmg} HP)`;
+            ? t('spar.touchedHead', { dmg })
+            : t('spar.touchedArmor', { dmg });
           stats.bannerTone = 'normal';
           if (playerHp <= 0) { playerCtrl?.releaseToIdle?.(); triggerKnockdown('player', bindPhysics); }
         }
