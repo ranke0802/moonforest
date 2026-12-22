@@ -81,8 +81,9 @@ test('the one behind recovers little by little, wholly after a fall and a night 
  await g.frames(60);g.battle.combat.hp=100;assert.equal(g.party.swap('elena'),true);await g.frames(60);assert.equal(g.party.swap('joachim'),true);
  // The inn: its morning is not the story's.
  const hour=g.stage.row.hour;g.api.rest=()=>g.sky.setHour(7);const inn=g.story.castVisual('innkeeper').position;stand(g,inn.x,inn.z);await g.frames(3);g.click('.v03-prompt');
- // (The choices take a press only after a moment.)
- const slept=()=>g.sky.hours.some(row=>row.hour===7);assert.ok(await g.until(()=>{g.document.querySelectorAll('.v03-dialogue-choice')[1]?.dispatchEvent(new g.window.Event('click',{bubbles:true}));return slept();},3000));assert.equal(g.sky.hour,hour);
+ // (The choices take a press only after a moment, on the real clock.)
+ const slept=()=>g.sky.hours.some(row=>row.hour===7),until=performance.now()+5000;while(!slept()&&performance.now()<until){g.document.querySelectorAll('.v03-dialogue-choice')[1]?.dispatchEvent(new g.window.Event('click',{bubbles:true}));await g.frames(1);}
+ assert.ok(slept());assert.equal(g.sky.hour,hour);
 });
 test('a window over a picture that waits for a key keeps its keys; the picture still waits after it',async t=>{
  const g=begin(t,{at:'E27/ring'});await g.until(()=>g.director.waiting);
@@ -125,4 +126,22 @@ test('Baltan spars with whoever carries a sword: he has nothing to ask of the sa
  const g=begin(t,{at:'E26/plan'});g.go('village');g.api.startDoppelgangerDuel=async()=>true;await g.until(()=>g.party.ready);await g.frames(30);
  const at=g.story.castVisual('foster-father').position,open=async()=>{stand(g,at.x,at.z);await g.frames(3);g.click('.v03-prompt');await g.frames(2);const menu=g.document.querySelector('.v03-dialogue-choices')?.hidden===false;if(!menu)while(g.story.dialogueOpen){g.click('.v03-dialogue-next');await g.frames(1);}await g.frames(4);return menu;};
  assert.equal(await open(),false);assert.equal(g.party.swap('joachim'),true);await g.frames(5);assert.equal(await open(),true);
+});
+test('what is said on the way is said there: finished before the next scene on a walk, over with a run or a fight',async t=>{
+ quiet(t);const restore=useFrameClock();t.after(restore);
+ for(const at of ['E25/herbs','E30/run','E33/duel']){
+  const g=createChapter2({at});
+  try{
+   const box=g.document.querySelector('.v04-chat'),own=g.step.chat,lines=g.content.DIALOGUES[own].map(line=>line.text),heard=[];
+   const frame=g.frame.bind(g);g.frame=dt=>{frame(dt);if(!box.classList.contains('is-in')||g.story.dialogueOpen)return;const text=box.querySelector('span').textContent;if(lines.includes(text)&&heard.at(-1)?.text!==text)heard.push({text,key:g.key(),stage:g.director.active});};
+   if(at==='E25/herbs')for(let i=0;i<90;i++){g.hero.position.x+=.1;await g.frames(1);}
+   if(at==='E33/duel'){stand(g,29,-26);await g.until(()=>g.stage.rival?.inspect().active,300);await g.frames(20);g.battle.combat.hp=50;}
+   // As long as the run to him takes: her second word is still being said when she gets there.
+   if(at==='E30/run')await g.frames(100);
+   for(let i=0;i<5;i++)await play(g);await g.frames(400);
+   assert.ok(heard.length>0,at);assert.ok(heard.every(row=>!row.stage),at+': not over a later picture '+JSON.stringify(heard));
+   if(at==='E25/herbs'){assert.deepEqual(heard.map(row=>row.text),lines,'every line');assert.ok(heard.every(row=>row.key==='E25/herbs'||row.key==='E25/rain'),JSON.stringify(heard));}
+   else assert.ok(heard.every(row=>row.key===at),JSON.stringify(heard));
+  }finally{g.dispose();}
+ }
 });

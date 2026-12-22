@@ -156,6 +156,10 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   if(s.beat||event.type!==s.type||!within(s.at))return;
   if(s.type==='swap'||s.type==='tend')void later(s.type==='tend'?1500:900).then(()=>done(s));
  }
+ // What was said on the way belongs to its own step. Said on a walk, it is finished first (the next scene waits: busy);
+ // called out in a run or a fight, it is over with it, and never comes up again over a later picture.
+ const lingers=()=>!!said&&said!==step&&chat?.active===true&&chat.id===said.chat;
+ function endChat(next){if(lingers()&&((said.chatWhen??'now')==='now'||next?.map!==said.map))chat.stop();}
  // Lines over the play: when the step starts, while they ride, or once they are on their way.
  function stepChat(dt,s,state){
   if(!s?.chat||s.type==='numb'||!chat||said===s||chat.active||!lines(s.chat))return;
@@ -165,7 +169,7 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
  }
  return {
   heard,cueSky,part,
-  get row(){return row;},get raiding(){return !!raid;},get busy(){return !!beating||!rivalReady;},get rival(){return rival;},
+  get row(){return row;},get raiding(){return !!raid;},get busy(){return !!beating||!rivalReady||lingers();},get rival(){return rival;},
   // A herb out of the ground, in play.
   async use(npc){if(npc.word==='herb'){const time=party.perform('Pull_Radish',{seconds:2.1,rate:1.5});sound('herb',{});await later(Math.max(500,time*900));}},
   // map: where a trip is arriving, its cover still up. Who is wanted there is built with the rest.
@@ -180,7 +184,7 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
    if(!story.started||!content.PARTY){if(row||party.on){row=null;party.set(null);score(null);}if(raid)stopRaid();if(director?.active)director.leave();director?.day?.();chat?.stop();return;}
    const log=story.log,q=log.quest(),s=log.step(),p=heroAt();answered=Math.max(0,answered-dt);
    if(p&&dt>0){const went=Math.hypot(p.x-lastX,p.z-lastZ);lastX=p.x;lastZ=p.z;if(went<4)moving=went/dt>1.2?moving+dt:Math.max(0,moving-dt*.5);}
-   if(q!==place.quest||s!==place.step){const led=place.step?.type;place.quest=quest=q;place.step=step=s;needRival(q);cueHour=cueWeather=null;numb=null;party.numb=0;if(raid&&!s?.raid){raid.end?.();raid=null;}if(director?.night&&s?.type!=='scene')director.day();rest=s?.raid?.after??1.2;
+   if(q!==place.quest||s!==place.step){const led=place.step?.type;place.quest=quest=q;place.step=step=s;endChat(s);needRival(q);cueHour=cueWeather=null;numb=null;party.numb=0;if(raid&&!s?.raid){raid.end?.();raid=null;}if(director?.night&&s?.type!=='scene')director.day();rest=s?.raid?.after??1.2;
     // A fight or a key of the player's led here: the hour turns behind the fade the next scene opens with. A map trip has hidden it already.
     if(led==='defeat'||led==='tend')turnRow(s);else syncRow();
     if(s?.type==='tend'||s?.beat)party.freshen?.();}
