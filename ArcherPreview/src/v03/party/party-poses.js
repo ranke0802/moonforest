@@ -7,6 +7,7 @@
 // is sampled. No allocation in apply(); one per actor and map visit, nothing to dispose.
 import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {createBonePose,createGroundContact} from '../bone-pose.js';
+import {createJointLine} from '../../pose-matrices.js';
 
 const m=name=>'mixamorig:'+name;
 const limb=(side,kind,first,second)=>kind==='arm'?[[m(side+'Arm'),m(side+'ForeArm'),first],[m(side+'ForeArm'),m(side+'Hand'),second]]:[[m(side+'UpLeg'),m(side+'Leg'),first],[m(side+'Leg'),m(side+'Foot'),second]];
@@ -74,32 +75,45 @@ export const POSES=Object.freeze({
  fall:Object.freeze({clip:'falling_down',once:true,rest:null,chains:null}),
  walk:Object.freeze({clip:'Casual_Walk',rest:null,chains:null}),
 });
+// The joints the poses name, once each.
+const CHAIN_JOINTS=[...new Set(Object.values(POSES).flatMap(pose=>(pose.chains??[]).flatMap(row=>[row[0],row[1]])))];
 const HEAD=Object.freeze({yaw:1.15,up:.55,down:.42,neck:.42});
 const CONTACT=[['mixamorig:Hips',.105],['mixamorig:LeftLeg',.055],['mixamorig:RightLeg',.055],['mixamorig:LeftFoot',-1],['mixamorig:RightFoot',-1],['mixamorig:LeftToeBase',.02],['mixamorig:RightToeBase',.02],['mixamorig:LeftHand',.03],['mixamorig:RightHand',.03]];
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 
-export function createActorPose(root,{nodes=null,height=1.7,sole=.095}={}){
- const list=nodes??root.getDescendants(false),find=name=>list.find(node=>node.name===name||node.name.endsWith(' '+name)||node.name.endsWith('.'+name))??null;
- const neck=find('mixamorig:Neck'),head=find('mixamorig:Head'),built=new Map(),contact=createGroundContact(root,CONTACT,{nodes:list});
+// kept: the rig is brought up to date once per apply() and rebuilt only below the joints that turn (the same pose to the
+// bit; false: the full walk up the skeleton for every joint, for comparison).
+export function createActorPose(root,{nodes=null,height=1.7,sole=.095,kept=true}={}){
+ const list=nodes??root.getDescendants(false),known=new Map();
+ // Asked for every frame by the scenes (stage-director.js): each name is looked up once.
+ const find=name=>{let node=known.get(name);if(node===undefined)known.set(name,node=list.find(one=>one.name===name||one.name.endsWith(' '+name)||one.name.endsWith('.'+name))??null);return node;};
+ if(kept&&!createJointLine(root,list).whole)kept=false;
+ const neck=find('mixamorig:Neck'),head=find('mixamorig:Head'),built=new Map(),contact=createGroundContact(root,CONTACT,{nodes:list,kept});
  const turn=new Quaternion(),world=new Quaternion(),up=new Quaternion(),side=new Vector3(),axis=new Vector3(0,1,0);
  // Which side of the root the body's left is on.
  const shoulders=[find('mixamorig:LeftArm'),find('mixamorig:RightArm')];let left=1;
  if(shoulders[0]&&shoulders[1]){const m4=root.computeWorldMatrix(true).m;for(const node of shoulders){let up=node;const line=[];while(up&&up!==root){line.unshift(up);up=up.parent;}for(const one of line)one.computeWorldMatrix(true);}const a=shoulders[0].absolutePosition,b=shoulders[1].absolutePosition;left=(a.x-b.x)*m4[0]+(a.y-b.y)*m4[1]+(a.z-b.z)*m4[2]<0?-1:1;}
- let now=null,was=null,blend=1,yaw=0,pitch=0,lift=0;
- const chainsOf=pose=>{if(!pose?.chains)return null;let made=built.get(pose);if(!made)built.set(pose,made=createBonePose(root,pose.chains,{nodes:list,left}));return made;};
- const rotate=(node,q)=>{if(!node?.parent||!node.rotationQuaternion)return;node.computeWorldMatrix(true);q.multiplyToRef(node.absoluteRotationQuaternion,world);node.parent.absoluteRotationQuaternion.conjugateToRef(up);up.multiplyToRef(world,node.rotationQuaternion);node.computeWorldMatrix(true);};
+ let now=null,was=null,blend=1,yaw=0,pitch=0,lift=0,facingNow=0;
+ const chainsOf=pose=>{if(!pose?.chains)return null;let made=built.get(pose);if(!made)built.set(pose,made=createBonePose(root,pose.chains,{nodes:list,left,kept}));return made;};
+ const rotate=(node,q)=>{if(!node?.parent||!node.rotationQuaternion)return;node.computeWorldMatrix(!kept);q.multiplyToRef(node.absoluteRotationQuaternion,world);node.parent.absoluteRotationQuaternion.conjugateToRef(up);up.multiplyToRef(world,node.rotationQuaternion);if(kept)node.markAsDirty();node.computeWorldMatrix(!kept);};
  // Both hands brought to where they belong (a forearm, a cheek): the arm's two joints, the elbow keeping its side.
  const arms=['Left','Right'].map(side=>({shoulder:find(m(side+'Arm')),elbow:find(m(side+'ForeArm')),hand:find(m(side+'Hand'))}));
  const upper=new Vector3(),lower=new Vector3(),want=new Vector3(),pole=new Vector3(),aim=new Vector3(),spot=new Vector3(),V=new Vector3();
  function bend({shoulder,elbow,hand},target,weight){
-  if(!shoulder||!elbow||!hand)return;for(const node of [shoulder,elbow,hand])node.computeWorldMatrix(true);
+  if(!shoulder||!elbow||!hand)return;shoulder.computeWorldMatrix(!kept);elbow.computeWorldMatrix(!kept);hand.computeWorldMatrix(!kept);
   const S=shoulder.absolutePosition,E=elbow.absolutePosition,H=hand.absolutePosition;Vector3.LerpToRef(H,target,weight,spot);
   E.subtractToRef(S,upper);H.subtractToRef(E,lower);spot.subtractToRef(S,want);const a=upper.length(),b=lower.length(),d=Math.min(want.length(),(a+b)*.995);if(!(a>1e-4&&b>1e-4&&d>1e-4))return;want.normalize();
   const along=Vector3.Dot(upper,want);upper.subtractToRef(want.scaleToRef(along,V),pole);if(pole.lengthSquared()<1e-6)pole.set(0,-1,0);pole.normalize();
   const cos=clamp((a*a+d*d-b*b)/(2*a*d),-1,1),sin=Math.sqrt(1-cos*cos);want.scaleToRef(cos,aim);aim.addInPlace(pole.scaleToRef(sin,V));aim.normalize();upper.normalize();
-  Quaternion.FromUnitVectorsToRef(upper,aim,turn);rotate(shoulder,turn);elbow.computeWorldMatrix(true);hand.computeWorldMatrix(true);
+  Quaternion.FromUnitVectorsToRef(upper,aim,turn);rotate(shoulder,turn);elbow.computeWorldMatrix(!kept);hand.computeWorldMatrix(!kept);
   elbow.absolutePosition.subtractToRef(hand.absolutePosition,lower);lower.scaleInPlace(-1);lower.normalize();S.addToRef(want.scaleToRef(d,V),spot);spot.subtractToRef(elbow.absolutePosition,aim);aim.normalize();
-  Quaternion.FromUnitVectorsToRef(lower,aim,turn);rotate(elbow,turn);hand.computeWorldMatrix(true);
+  Quaternion.FromUnitVectorsToRef(lower,aim,turn);rotate(elbow,turn);hand.computeWorldMatrix(!kept);
+ }
+ // Every joint any pose, the head's turn, the hands or the ground ask for.
+ const line=kept?createJointLine(root,[neck,head,...arms.flatMap(arm=>[arm.shoulder,arm.elbow,arm.hand]),...contact.joints(),...CHAIN_JOINTS.map(find)]):null;
+ function turnHead(node,share){
+  Quaternion.RotationAxisToRef(axis,yaw*share,turn);rotate(node,turn);
+  const heading=facingNow+yaw;side.set(Math.cos(heading),0,-Math.sin(heading));Quaternion.RotationAxisToRef(side,pitch*share,turn);rotate(node,turn);
  }
  return {
   get head(){return head;},get neck(){return neck;},find,
@@ -109,19 +123,16 @@ export function createActorPose(root,{nodes=null,height=1.7,sole=.095}={}){
   // look: a point in the world, or null (ahead). facing: the body's yaw. Returns how far the root must be raised above the
   // ground for the pose to rest on it (0 for a standing clip).
   apply(dt,{look=null,down=0,facing=0,seconds=.45,reach=null}={}){
-   blend=Math.min(1,blend+dt/Math.max(.01,seconds));const k=blend*blend*(3-2*blend);
+   blend=Math.min(1,blend+dt/Math.max(.01,seconds));const k=blend*blend*(3-2*blend);facingNow=facing;line?.freshen();
    if(was&&blend<1)chainsOf(was)?.apply(1);else was=null;
    if(now)chainsOf(now)?.apply(k);
    // The head: what the pose leaves it at, turned toward someone.
    let wantYaw=0,wantPitch=down;
-   if(look&&head){head.computeWorldMatrix(true);const p=head.absolutePosition,dx=look.x-p.x,dz=look.z-p.z;wantYaw=clamp(wrap(Math.atan2(dx,dz)-facing),-HEAD.yaw,HEAD.yaw);wantPitch=clamp(-Math.atan2(look.y-(p.y+.05),Math.max(.15,Math.hypot(dx,dz))),-HEAD.up,HEAD.down);}
+   if(look&&head){head.computeWorldMatrix(!kept);const p=head.absolutePosition,dx=look.x-p.x,dz=look.z-p.z;wantYaw=clamp(wrap(Math.atan2(dx,dz)-facing),-HEAD.yaw,HEAD.yaw);wantPitch=clamp(-Math.atan2(look.y-(p.y+.05),Math.max(.15,Math.hypot(dx,dz))),-HEAD.up,HEAD.down);}
    if(now?.asleep){wantYaw=0;wantPitch=0;}
    const rate=1-Math.exp(-dt*5.2);yaw+=(wantYaw-yaw)*rate;pitch+=(wantPitch-pitch)*rate;
-   if(Math.abs(yaw)>.002||Math.abs(pitch)>.002)for(const [node,share] of [[neck,HEAD.neck],[head,1-HEAD.neck]]){
-    Quaternion.RotationAxisToRef(axis,yaw*share,turn);rotate(node,turn);
-    const heading=facing+yaw;side.set(Math.cos(heading),0,-Math.sin(heading));Quaternion.RotationAxisToRef(side,pitch*share,turn);rotate(node,turn);
-   }
-   if(reach)for(const arm of arms){const at=arm===arms[0]?reach.left:reach.right;if(at)bend(arm,at,k);}
+   if(Math.abs(yaw)>.002||Math.abs(pitch)>.002){turnHead(neck,HEAD.neck);turnHead(head,1-HEAD.neck);}
+   if(reach){if(reach.left)bend(arms[0],reach.left,k);if(reach.right)bend(arms[1],reach.right,k);}
    const need=now?.rest?contact.lift(sole*height/1.7):0;
    if(!Number.isFinite(lift))lift=need;else lift+=(need-lift)*(was||blend<1?1-Math.exp(-dt*9):1);
    return lift;
