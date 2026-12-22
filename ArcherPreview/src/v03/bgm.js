@@ -1,11 +1,10 @@
-// 0.3's own map and battle music (2026-12-02, user: "지금 올린 버전으로 변경 … 디폴트는 변경본, 설정에서 이전 BGM선택하면
-// 이전 BGM으로 … 엘레나 이외는 보스들도 일반 전투곡 사용"). Seven tracks the user made with ElevenLabs Music (paid plan) replace
-// the manifest's music for the maps, combat and the two Elena phases; the setting "이전 음악" plays the manifest's again.
-// The prologue has its own track too (user, 16:56: "프롤로그 곡도 반영 … 설정에서 기존 BGM 체크하면 기존걸로"): a screen score,
-// chosen by screenScore(). The title, its download screen and the resume screen play Prayer of the Fallen Saint (the
-// saint's theme, as before: the track the title shared with Elena's first phase) since 2026-12-02 21:53 (user: the
-// earlier title track can no longer be used; "타이틀 쪽 1순위걸로 교체"). The earlier one stays under "이전 음악" until the
-// user retires that option.
+// 0.4's own map and battle music. Eight tracks the user made with ElevenLabs Music (paid plan) replace the manifest's
+// music for the maps, combat and the two Elena phases; bosses other than Elena use the combat track. The prologue, the
+// title, its download screen and the resume screen have a screen score (screenScore()): the prologue its own track, the
+// others Prayer of the Fallen Saint (the saint's theme).
+// 2026-12-22: the choice between this set and the earlier one ("이전 음악") is gone from 0.4. A choice saved before is
+// not read any more, so everyone hears this set; its key (moonforest:bgm-set:v1) is left as it is, because the 0.3 page
+// on the same address still offers the option and reads it.
 //
 // Files (src/v03/audio/bgm, 32 kHz stereo mp3, LAME V1 about 190 kbps; the game's AudioContext runs at 32 kHz): each is one
 // loop cut on the track's own beat grid from the 30 s source, tail cross-faded into head, with 0.25 s of the same material
@@ -16,10 +15,7 @@
 // assets/audio.json (shared with 0.1/0.2) is untouched. Volumes match the old tracks' loudness in the game.
 //
 // Lifetime: the definitions are frozen module constants; decoded buffers live in AudioBeds' cache (two per channel,
-// 48 MiB), the same as the manifest's music. The settings row is made with the settings dialog and goes with it; it
-// keeps no listener in this module.
-export const BGM_SET_KEY='moonforest:bgm-set:v1';
-export const BGM_SETS=Object.freeze(['new','classic']);
+// 48 MiB), the same as the manifest's music.
 export const V03_MUSIC=Object.freeze({
  v03_plains:Object.freeze({url:new URL('./audio/bgm/plains.mp3',import.meta.url).href,volume:0.184,loop:Object.freeze([0.25,27.678563]),decodedBytes:7160832,sampleRate:32000,channels:2}), // Dusk on the Plain (2026-12-02 18:07, replaces Fields Beyond the Ridge), four 6.86 s phrases = 27.43 s loop, 640008 bytes
  v03_village:Object.freeze({url:new URL('./audio/bgm/village.mp3',import.meta.url).href,volume:0.184,loop:Object.freeze([0.25,30.25]),decodedBytes:7824384,sampleRate:32000,channels:2}), // Lanterns Beyond the Gate, 30.00 s loop, 725976 bytes
@@ -32,39 +28,10 @@ export const V03_MUSIC=Object.freeze({
 });
 // The game's music key (or place) → the track that plays instead. Bosses other than Elena use the combat track.
 export const V03_SCORE_MAP=Object.freeze({plains:'v03_plains',village:'v03_village',forest:'v03_forest',cave:'v03_cave',combat:'v03_combat',boss:'v03_combat',elena_saint:'v03_elena_saint',elena_mourning:'v03_elena_mourning'});
-// Screen scores that have a track of their own in the new set (boot.js SCREEN_SCORE names the earlier one).
+// Screens with a score of their own; every other screen plays the map's music.
 export const V03_SCREEN_SCORE=Object.freeze({boot:'v03_elena_saint',title:'v03_elena_saint',resume:'v03_elena_saint',opening:'v03_prologue'});
-let value=null,storage=null,target=null,changed=null;
-function read(){
- if(value)return value;
- try{storage??=globalThis.localStorage??null;const raw=storage?.getItem(BGM_SET_KEY);value=BGM_SETS.includes(raw)?raw:'new';}catch{value='new';}
- return value;
-}
-const send=()=>{try{target?.setScoreMap?.(read()==='classic'?null:V03_SCORE_MAP);}catch{/* music is optional */}};
-// The score of a screen: the new set's own track if it has one, otherwise the earlier one (fallback).
-export function screenScore(screen,fallback=null){return read()==='classic'?fallback:V03_SCREEN_SCORE[screen]??fallback;}
-// store: where the choice is kept; api: the game's audio (addMusic, setScoreMap); onChange(set): after the player changes
-// the set (boot.js asks for the current screen's score again). Registers the tracks and applies the choice.
-export function setupBgm({store=null,api=null,onChange=null}={}){
- if(store)storage=store;value=null;target=api;changed=onChange;
- try{api?.addMusic?.(V03_MUSIC);}catch{/* music is optional */}
- send();
- return {get value(){return read();},dispose(){if(target===api){target=null;changed=null;}}};
-}
-export function bgmSet(){return read();}
-export function setBgmSet(id){
- value=BGM_SETS.includes(id)?id:'new';
- try{storage?.setItem(BGM_SET_KEY,value);}catch{/* kept for this visit */}
- send();try{changed?.(value);}catch{/* music is optional */}return value;
-}
-// One row in the settings group "소리" (audio-mix.js mountAudioSettings makes the group; mount after it).
-export function mountBgmSettings({doc,host,t}){
- const body=host?.querySelector('#v03-audio-settings .settings-section-body');
- if(!body||body.querySelector('[data-bgm-set]'))return null;
- const make=(tag,className,text)=>{const node=doc.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
- const row=make('label','mf-a11y-row mf-bgm-row'),select=make('select','quality-select');select.setAttribute('data-bgm-set','');
- for(const [id,key] of [['new','settings.bgmNew'],['classic','settings.bgmClassic']]){const option=make('option','',t(key));option.value=id;if(id===read())option.selected=true;select.append(option);}
- select.addEventListener('change',()=>{setBgmSet(select.value);});
- row.append(make('span','',t('settings.bgm')),select);body.append(row);
- return {element:row,dispose(){row.remove();}};
+export const screenScore=screen=>V03_SCREEN_SCORE[screen]??null;
+// api: the game's audio (addMusic, setScoreMap). Registers the tracks and puts them in the manifest music's place.
+export function setupBgm(api){
+ try{api?.addMusic?.(V03_MUSIC);api?.setScoreMap?.(V03_SCORE_MAP);}catch{/* music is optional */}
 }
