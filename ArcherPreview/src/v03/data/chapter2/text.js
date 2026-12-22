@@ -54,7 +54,7 @@ export const OBJECTIVES=Object.freeze({
  "E28/camp":["주술사의 야영지 치우기","Clear the shaman’s camp","呪術師の野営地を片づける","清除萨满的营地","Dẹp trại của pháp sư"],
  "E28/vial":["남은 독 살피기","See to the poison","残った毒を調べる","查看剩下的毒","Xem chỗ độc còn lại"],
  "E28/home":["마을로 돌아가기","Return to the village","村に戻る","回村","Về làng"],
- "E29/walk":["요아힘과 마을 걷기","Walk the village with Joachim","ヨアヒムと村を歩く","和约阿希姆在村里走走","Đi dạo trong làng với Joachim"],
+ "E29/walk":["요아힘과 마을 사람들 만나기","Visit the villagers with Joachim","ヨアヒムと村の人に会いに行く","和约阿希姆去见村里的人","Cùng Joachim đi gặp dân làng"],
  "E29/ask":["촌장에게 부탁하기","Ask the chief a favour","村長に頼みごと","拜托村长","Nhờ trưởng làng một việc"],
  "E29/promise":["목책 앞에서 해 지는 것 보기","Watch the sunset by the gate","柵の前で夕日を見る","在木栅前看日落","Ngắm hoàng hôn trước hàng rào"],
  "E30/water":["치료소에서 물 데우기","Warm the water at the sickroom","治療所でお湯を沸かす","在治疗所烧水","Đun nước ở phòng chữa bệnh"],
@@ -72,7 +72,7 @@ export const OBJECTIVES=Object.freeze({
  "E30/rage":["횃불 너머의 할리안","Halian beyond the torches","松明の向こうのハリアン","火把那头的哈利安","Halian sau ánh đuốc"],
  "E31/door":["그날 밤","That night","その夜","那天夜里","Đêm ấy"],
  "E31/woods":["종소리 기다리기","Wait for the bell","鐘の音を待つ","等待钟声","Chờ tiếng chuông"],
- "E31/cave":["비비앙을 따라가기","Follow Vivian","ヴィヴィアンについて行く","跟着薇薇安","Đi theo Vivian"],
+ "E31/cave":["비비앙을 따라 동굴로","Follow Vivian to the cave","ヴィヴィアンについて洞窟へ","跟着薇薇安去洞窟","Theo Vivian đến hang"],
  "E32/lab":["비비앙과 이야기하기","Speak with Vivian","ヴィヴィアンと話す","和薇薇安说话","Nói chuyện với Vivian"],
  "E32/dark":["일어난 것들 잠재우기","Put the risen to rest","起き上がったものを眠らせる","让起来的东西安息","Cho những kẻ sống dậy yên nghỉ"],
  "E32/halian":["할리안을 일으키기","Raise Halian","ハリアンを起こす","唤起哈利安","Dựng Halian dậy"],
@@ -97,6 +97,9 @@ export const WORDS=Object.freeze({
  dig:["캐기","Gather","摘む","采摘","Hái"],
  bell:["망루의 종","The watch bell","見張り台の鐘","望楼的钟","Chuông chòi canh"],
  ring:["한 번 치기","Ring once","一度鳴らす","敲一下","Đánh một tiếng"],
+ // What a key of an objective is on a touch screen (story.js refresh): "(F)" → "(치유 버튼)".
+ touchF:["치유 버튼","healing button","癒やしボタン","治愈按钮","nút hồi máu"],
+ touchTab:["동료 얼굴","companion’s portrait","仲間の顔","同伴头像","chân dung đồng đội"],
  end:["2장 끝 · 엘레나의 봄","Chapter 2 complete · Elena’s Spring","第2章 完 · エレナの春","第二章 完 · 艾莲娜的春天","Hết chương 2 · Mùa xuân của Elena"],
 });
 // How the village speaks (user 2026-12-22: careful with the Saint at first; another answer when Joachim asks).
@@ -110,7 +113,8 @@ export const IDLE=Object.freeze({
  'c2-idle-inn':[L("여관 주인","성녀님, 방은 이쪽이에요. 물이 차면 꼭 말씀해 주세요. 꼭이요.","Saint, your room is this way. If the water’s cold, please tell me. Please do.","聖女様、お部屋はこちらです。お湯がぬるかったら必ず言ってくださいね。必ずですよ。","圣女大人，您的房间在这边。水要是凉了请一定告诉我。一定哦。","Thánh nữ ơi, phòng ở lối này ạ. Nước có nguội thì nhớ bảo tôi nhé. Nhớ đấy ạ.")],
  'c2-idle-inn~2':[L("여관 주인","성녀님, 오늘은 두 분 몫으로 담았어요. …아뇨, 아무 뜻 없어요.","Saint, I packed for two today. …No, I don’t mean anything by it.","聖女様、今日は二人分詰めておきました。…いえ、深い意味はありません。","圣女大人，今天给您装了两人份。……没有，我没别的意思。","Thánh nữ, hôm nay tôi gói phần hai người. …Không, tôi có ý gì đâu ạ.")],
  'c2-idle-inn@joachim':[L("여관 주인","또 저녁을 목책으로 싸 가게? 식는다니까.","Taking your supper to the palisade again? It’ll go cold, I tell you.","また夕飯を柵に持ってくの？冷めるってば。","又要把晚饭带去木栅？都说会凉了。","Lại mang cơm tối ra hàng rào à? Nguội hết cho xem.")],
- 'c2-idle-inn@joachim~2':[L("여관 주인","또 왔어? 성녀님은 뒷마당에 계셔. 아직 아무것도 안 물어봤다고? 그러네.","Back again? The Saint’s in the yard. You haven’t asked me anything? So you haven’t.","また来たの？聖女様なら裏庭よ。まだ何も訊いてない？そうだったわね。","又来啦？圣女大人在后院。你还什么都没问？也是。","Lại đến à? Thánh nữ ở sân sau. Đã hỏi gì đâu á? Ừ nhỉ.")],
+ // (She is beside him whenever he is the one who is played.)
+ 'c2-idle-inn@joachim~2':[L("여관 주인","또 왔어? 성녀님 몫은 벌써 싸 놨어. 아직 아무것도 안 물어봤다고? 그러네.","Back again? The Saint’s share is packed already. You haven’t asked me anything? So you haven’t.","また来たの？聖女様の分なら、もう包んであるわよ。まだ何も訊いてない？そうだったわね。","又来啦？圣女大人的那份早就包好了。你还什么都没问？也是。","Lại đến à? Phần của Thánh nữ gói sẵn rồi. Đã hỏi gì đâu á? Ừ nhỉ.")],
  'c2-idle-valtan':[L("발탄","성녀님. 볼일이 있으시면 사람을 보내시지, 어찌 여기까지 걸음을 하셨습니까.","Saint. You should have sent someone for me. You need not have walked all this way.","聖女様。ご用なら人をお寄こしくだされば。わざわざお越しいただかずとも。","圣女大人，有事差个人来便是，何必亲自走这一趟。","Thánh nữ, có việc gì xin cứ sai người đến. Sao phải đích thân đi xa thế này.")],
  'c2-idle-valtan~2':[L("발탄","…무릎이 조금 아픕니다, 성녀님. 저 녀석한테는 말하지 마십시오.","…My knee troubles me a little, Saint. Do not tell the boy.","…膝が少し痛みます、聖女様。あいつには内緒に願います。","……我膝盖有点疼，圣女大人。别告诉那小子。","…Đầu gối tôi hơi đau, thưa Thánh nữ. Đừng nói với thằng bé nhé.")],
  'c2-idle-valtan@joachim':[L("발탄","발이 늦다. 다시.","Your feet are slow. Again.","足が遅い。もう一度だ。","脚慢了。再来。","Chân chậm quá. Lại lần nữa.")],
@@ -128,6 +132,8 @@ export const IDLE=Object.freeze({
  'c2-idle-herbalist@joachim':[L("약초사","요아힘 씨, 거기 앉아요. 다친 거 다 보여요. 성녀님께 가실 거면 지금 가시고요.","Joachim, sit down. I can see you’re hurt. Unless you’re on your way to the Saint, then go.","ヨアヒムさん、そこに座って。怪我、見えてますから。聖女様の所へ行くなら今どうぞ。","约阿希姆先生，坐那儿。伤我都看见了。要去找圣女大人的话，现在就去。","Anh Joachim ngồi xuống đó. Bị thương tôi thấy hết rồi. Còn nếu định đến chỗ Thánh nữ thì đi luôn đi.")],
  'c2-idle-herbalist@joachim~2':[L("약초사","오늘은 안 다쳤죠? 알아요. 안 다쳤다고 보여 드리러 가는 거죠. 다녀오세요.","Not hurt today, are you? I know. You’re going to show her that you’re not. Off you go.","今日は怪我してないでしょう？わかってます。してないのを見せに行くんですよね。行ってらっしゃい。","今天没受伤吧？我知道，是去给她看你没受伤嘛。去吧。","Hôm nay không bị thương chứ gì? Biết rồi. Đến để cho người ta thấy là không bị thương chứ gì. Đi đi.")],
  'c2-idle-youth':[L("제프리","서, 성녀님! 안녕하십니까! 목책은 이상 없습니다!","S-Saint! Good day! The palisade is all clear!","せ、聖女様！こんにちは！柵は異常ありません！","圣、圣女大人！您好！木栅一切正常！","Th-Thánh nữ! Chào người ạ! Hàng rào không có gì bất thường!")],
+ // Where Elena told him to stay, while Joachim holds the gate (E22).
+ 'c2-idle-youth-stay':[L("제프리","여기 꼼짝 않고 있을게요, 성녀님! 요아힘 형 좀 도와주세요!","I’ll stay right here, Saint! Please, help Joachim!","ここでじっとしてます、聖女様！ヨアヒム兄さんを助けてください！","我就待在这儿不动，圣女大人！请帮帮约阿希姆哥！","Em ở yên đây ạ, thưa Thánh nữ! Thánh nữ giúp anh Joachim với!")],
  'c2-idle-youth~2':[L("제프리","성녀님, 요아힘 형 또 다쳤대요. 손톱 밑에요.","Saint, Joachim says he’s hurt again. Under his fingernail.","聖女様、ヨアヒム兄さんがまた怪我したそうです。爪の下だって。","圣女大人，约阿希姆哥说他又受伤了。在指甲底下。","Thánh nữ ơi, anh Joachim bảo lại bị thương rồi. Ở dưới móng tay ạ.")],
  'c2-idle-youth@joachim':[L("제프리","형, 저도 목책에 세워 주면 안 돼요? 하룻밤만요!","Can’t I stand watch too? Just one night!","兄さん、ぼくも柵に立たせてもらえませんか？一晩だけ！","哥，也让我站一晚木栅好不好？就一晚！","Anh ơi, cho em gác hàng rào với được không? Một đêm thôi!")],
  'c2-idle-youth@joachim~2':[L("제프리","형, 이번에는 어디 다친 척할 거예요?","So where are you going to pretend you’re hurt this time?","兄さん、今度はどこを怪我したふりするんですか？","哥，这次打算假装哪儿受伤？","Anh ơi, lần này anh định giả vờ bị thương ở đâu?")],

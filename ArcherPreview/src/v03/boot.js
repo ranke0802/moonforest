@@ -566,7 +566,7 @@ export function setupV03(api){
  const director=createStageDirector({doc,api,party,member:id=>id==='rika'?stage2?.rival?.member??null:story.member(id),rehome:member=>story.rehome(member),others:()=>story.people,sound:stageSound,sky:cue=>stage2?.cueSky(cue)});
  const partyChat=createPartyChat({doc,host:root});
  stage2=createChapterStage({api,story,party,director,chat:partyChat,content:sharedStory,sound:stageSound,makeRival:()=>createPartyRival({api,doc,host:root,name:speaker('리카'),sound:(cue,options)=>api.playSound?.(cue,options)})});
- story.attach({stage:director,party,use:npc=>stage2.use(npc),part:event=>stage2.part(event),get busy(){return stage2.busy;}});
+ story.attach({stage:director,party,use:npc=>stage2.use(npc),part:event=>stage2.part(event),rested:()=>stage2.rested(),get busy(){return stage2.busy;}});
  // The title is revealed only once its scene is fully drawn: the attract
  // battle is in place and scenery streaming has been quiet for a moment.
  const REVEAL_QUIET=.15,REVEAL_LIMIT=1.0;

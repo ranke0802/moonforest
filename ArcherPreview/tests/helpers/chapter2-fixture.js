@@ -66,9 +66,10 @@ function createFoes(battle){
   fell(){let n=0;for(const row of made)if(!row.disposed&&row.encounter.brain.hp>0){row.encounter.brain.hp=0;row.encounter.active=false;report({id:row.id,kind:row.kind,position:row.encounter.actor.position});row.encounter.corpseGone=true;n++;}return n;}};
 }
 
-export function createChapter2({lang='ko',at=null,load,member=null,warn=false,fencer=async()=>({pose(){},trail(){},cloth(){},dispose(){}})}={}){
+export function createChapter2({lang='ko',at=null,load,member=null,warn=false,touch=false,fencer=async()=>({pose(){},trail(){},cloth(){},dispose(){}})}={}){
  setTypewriterEnabled(false);
  const {document,window}=parseHTML('<html><body><main id="app"></main></body></html>'),root=document.getElementById('app'),engine=new NullEngine(),scene=new Scene(engine);
+ window.matchMedia=query=>({matches:touch&&query.includes('coarse'),addEventListener(){},removeEventListener(){}});
  const content=elenaJournal(lang),bodies=createBodies(scene,{load}),journey=memory(),sky={hours:[],hour:null,setHour(h){sky.hour=h;sky.hours.push({hour:h,covered:director?.covered===true,active:director?.active===true});},setAutoWeather(){}};
  const hero=new TransformNode('hero',scene);hero.position=new Vector3(0,0,0);
  const camera={alpha:1,beta:1,radius:12,lowerRadiusLimit:4,upperRadiusLimit:30,minZ:.2};
@@ -76,27 +77,36 @@ export function createChapter2({lang='ko',at=null,load,member=null,warn=false,fe
  const controller={state:'idle',dead:false,captured:false,groggy:false,airborne:false,staggerRemaining:0,stamina:100,maxStamina:100,spendStamina:()=>true};
  const state={ready:true,failed:false,mapId:'great-plains',character:'warrior-plains'};
  const world={camera,scene,mapId:state.mapId,cave:false,terrain:{heightAt:()=>0,place(){}},navigation:{obstacles:[],grids:new Map(),free:()=>true,findFree:p=>({x:p.x,z:p.z}),constrain(){},path:(from,to)=>[{x:to.x,z:to.z}]},v03Remaster:sky,chapterResidents:null};
- const foes=battle.foes=createFoes(battle);let raid=null,shell=null,director=null;const errors=[],sounds=[];
+ const foes=battle.foes=createFoes(battle);let raid=null,shell=null,director=null;const errors=[],sounds=[],marks=[];
  world.chapterResidents={raid:()=>raid??=createWaveRaid({world,battle,getPlayer:()=>hero,onDefeat:event=>story.defeat(event),loadEnemies:async()=>foes.module,onError:(...a)=>errors.push(a)})};
- const api={root,save:{journey,touch(){}},world,battle,input:{suspended:false,setSuspended(on){this.suspended=on;}},actions:{},toast(){},setMapMarkers(){},placeProps:async()=>true,getPlayer:()=>hero,getController:()=>controller,getState:()=>state,playerModel:()=>({}),forwardYaw:()=>0,attackPower:()=>10,playerRadius:()=>.35,
+ const api={root,save:{journey,touch(){}},world,battle,input:{suspended:false,setSuspended(on){this.suspended=on;}},actions:{},toast(){},setMapMarkers(rows){marks.splice(0,marks.length,...rows);},placeProps:async()=>true,getPlayer:()=>hero,getController:()=>controller,getState:()=>state,playerModel:()=>({}),forwardYaw:()=>0,attackPower:()=>10,playerRadius:()=>.35,
   playSound(name){sounds.push(name);},settleQuest:()=>true,hasSettledQuest:()=>false,creditGold:()=>0,setScore(){},setQuiet(){},holdCombatMusic(){},cancelAttack(){},showHealNumber(){},
   travel:async character=>{go(MAPS[character]);return true;}};
  // Villagers: a place, and a model that settles (member: their own stand-in).
  const createVisual=(_scene,key,{id})=>{const v={id,key,position:null,disposed:false,height:1.75,settled:Promise.resolve(),place(x,y,z,yaw){v.position={x,y,z,yaw};},roam(){},talk(){},dispose(){v.disposed=true;},...member?.(id)};return v;};
- const story=createStory({api,doc:document,save:api.save,content,createVisual,createMarkers:()=>({set(){},update(){},clear(){},dispose(){}})});
+ // The guide light: what it leads to is read off story.inspect().guide.
+ const createGuide=()=>({visible:false,show(){this.visible=true;},hide(){this.visible=false;},dispose(){}});
+ const story=createStory({api,doc:document,save:api.save,content,createVisual,createGuide,createMarkers:()=>({set(){},update(){},clear(){},dispose(){}})});
  let stage=null;const chat=createPartyChat({doc:document,host:root});
  const party=createParty({api,doc:document,root,bodies:bodies.makeBody,magic:magicStub,strokes:async()=>null,sword:()=>null,fencer:async()=>null,onEvent:event=>stage?.heard(event)});
  director=createStageDirector({doc:document,api,party,member:id=>id==='rika'?stage?.rival?.member??null:story.member(id),rehome:one=>story.rehome(one),others:()=>story.people,sound:name=>sounds.push('stage:'+name),sky:cue=>stage?.cueSky(cue)});
  stage=createChapterStage({api,story,party,director,chat,content,sound:name=>sounds.push(name),makeRival:()=>createPartyRival({api,doc:document,host:root,makeFencer:fencer,random:()=>.5})});
- story.attach({stage:director,party,use:npc=>stage.use(npc),part:event=>stage.part(event),get busy(){return stage.busy;}});
+ story.attach({stage:director,party,use:npc=>stage.use(npc),part:event=>stage.part(event),rested:()=>stage.rested(),get busy(){return stage.busy;}});
  function go(map){state.mapId=world.mapId=map;state.character=CHARACTER[map];world.cave=map==='witch-cave';if(raid){raid.dispose();raid=null;}battle.encounters.length=0;}
  const quests=content.QUESTS;
- shell={document,window,scene,engine,content,story,party,director,stage,chat,battle,controller,hero,state,world,api,foes,bodies,sky,sounds,errors,go,quests,
+ shell={document,window,scene,engine,content,story,party,director,stage,chat,battle,controller,hero,state,world,api,foes,bodies,sky,sounds,errors,marks,go,quests,
   get step(){return story.log.step();},get quest(){return story.log.quest();},key(){return this.quest?this.quest.id+'/'+this.step.id:'#end';},
   // One frame of the game, as boot.js runs it (story, chapter stage, party), and whatever was waiting.
   frame(dt=1/30){passTime(dt*1000);story.update(dt,state);stage.update(dt,state);party.update(dt,{playing:!story.sceneActive,blocked:story.dialogueOpen||api.input.suspended===true,ready:state.ready});raid?.update(dt);scene.onBeforeRenderObservable.notifyObservers(scene);},
   async frames(n,dt){for(let i=0;i<n;i++){this.frame(dt);await tick();}},
   async until(done,most=1500){for(let i=0;i<most;i++){if(done())return true;this.frame();await tick();}return !!done();},
+  // A trip as the game makes it: the party and the stage leave with the model, the place's people come up behind the cover.
+  trip(map){stage.leave();party.leave();go(map);stage.sync(map);void party.prepare();void story.arrive(map);},
+  // Back to the title on this page and on with the record, as boot.js does it (no frame of the play in between).
+  title(){stage.leave();party.set(null);story.stop();},
+  resume(){story.start({fresh:false,key:questKey(2)});stage.sync();void party.prepare();},
+  // Where the one who is not played stands, and how far from the one who is.
+  ally(){const at=party.inspect().ally;return at&&{...at,gap:Math.hypot(at.x-hero.position.x,at.z-hero.position.z)};},
   click(selector){document.querySelector(selector)?.dispatchEvent(new window.Event('click',{bubbles:true,cancelable:true}));},
   press(code){document.dispatchEvent(Object.assign(new window.Event('keydown',{bubbles:true,cancelable:true}),{code}));},
   dispose(){try{stage.dispose();party.dispose();story.dispose();}finally{scene.dispose();engine.dispose();}}};
@@ -133,7 +143,7 @@ export async function play(g,step=g.step,{onLine=null}={}){
  // Nothing is pressed: his body calls by itself.
  else if(step.type==='numb'){stand({x:step.at.x,z:step.at.z-2});await g.until(over,1800);}
  // Nor is the bout fought: it ends in its own time.
- else if(step.type==='duel')await g.until(over,3600);
+ else if(step.type==='duel'){if(step.at)stand(step.at);await g.until(over,3600);}
  else if(step.beat){await g.until(()=>g.director.waiting||over());onLine?.(null,-1,step.id);g.click('.v04-beat');await g.until(over,400);}
  else if(step.type==='tend'){if(step.at)stand(step.at);for(let i=0;i<60&&!over();i++){await g.frames(15);g.party.heal();}}
  else if(step.type==='swap')for(let i=0;i<60&&!over();i++){await g.frames(15);g.press('Tab');}

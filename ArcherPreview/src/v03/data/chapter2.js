@@ -53,13 +53,16 @@ const HALIAN_AWAY=['E22/alarm','E22/gate','E22/wound','E22/tend','E22/meet','E22
 // From the last alarm on the village is behind its doors (he sends the wounded to the inn), and it knows nothing yet of
 // that evening: nobody stands in the street with a summer day's talk while he lies at the gate, nor when she comes by later.
 const INDOORS=Object.freeze([...SPRING_SUMMER_ONLY.filter(key=>key!=='E30/bell'),...DARK]);
-// Where Joachim is while he is not beside her: at his palisade.
-const JOACHIM_AT_POST=['E22/bell','E23/valtan'];
+// Where Joachim is while he is not beside her: at his palisade. She goes there to him (PARTY place): he waits until she comes.
+const JOACHIM_AT_POST=['E22/bell','E23/valtan','E27/soup'],POST=Object.freeze({map:'village',x:1.4,z:54.4,yaw:.1});
 // Where he fell, as the stage has him (data/chapter2/stage.js fallen).
-const FALLEN_LIE=Object.freeze({x:.6,z:59.7,yaw:Math.PI/2});
+const STAY=['E22/gate','E22/wound','E22/tend','E22/meet','E22/cover'];
+const FALLEN_LIE=Object.freeze({map:'village',x:.6,z:59.7,yaw:Math.PI/2});
 const TENDER='v03_elena_saint';
 const NPCS=Object.freeze([
- {id:'youth',name:'제프리',visual:'youth',map:'village',x:-2.6,z:52,yaw:.5,roam:false,idle:'c2-idle-youth',absent:INDOORS},
+ {id:'youth',name:'제프리',visual:'youth',map:'village',x:-2.6,z:52,yaw:.5,roam:false,idle:'c2-idle-youth',absent:[...INDOORS,...STAY]},
+ // "여기 있어요. 알았죠?": he stays where she told him to (c2-alarm), not at the gate he ran from.
+ {id:'youth',name:'제프리',visual:'youth',map:'village',x:-1.4,z:12,yaw:.1,roam:false,idle:'c2-idle-youth-stay',during:STAY},
  {id:'innkeeper',name:'여관 주인',visual:'innkeeper',map:'village',x:-3.4,z:10.6,yaw:1.2,idle:'c2-idle-inn',absent:INDOORS},
  {id:'foster-father',name:'발탄',visual:'sword-instructor',map:'village',x:6.3,z:-1.2,yaw:-1.38,roam:false,idle:'c2-idle-valtan',absent:INDOORS},
  {id:'chief',name:'촌장',visual:'chief',map:'village',x:7.2,z:9.4,yaw:-2.2,idle:'c2-idle-chief',absent:INDOORS},
@@ -68,7 +71,7 @@ const NPCS=Object.freeze([
  {id:'herbalist',name:'약초사',visual:'herbalist',map:'village',x:PLACES.ward.x,z:PLACES.ward.z,yaw:.9,idle:'c2-idle-herbalist',absent:INDOORS,menu:'herbalist-menu'},
  {id:'elder',name:'할머니',visual:'elder',map:'village',x:4.2,z:-2.6,yaw:-1.9,roam:1.4,idle:'c2-idle-elder',absent:INDOORS},
  {id:'driver',name:'마부',visual:'driver',map:'great-plains',x:-79.6,z:-26.9,yaw:-2.4,roam:false,during:['E21/wagon','E21/horse','E21/thanks','E21/village']},
- {id:'joachim',name:'요아힘',visual:'joachim',map:'village',x:1.4,z:54.4,yaw:.1,roam:false,idle:'c2-idle-joachim',during:JOACHIM_AT_POST},
+ {id:'joachim',name:'요아힘',visual:'joachim',...POST,roam:false,idle:'c2-idle-joachim',during:JOACHIM_AT_POST},
  {id:'halian',name:'할리안',visual:'chief-son',map:'monster-forest',x:3.4,z:4.6,yaw:-2.4,roam:false,walkIn:true,idle:'c2-idle-halian',during:['E28/vial']},
  {id:'halian',name:'할리안',visual:'chief-son',map:'village',x:4.6,z:50.6,yaw:-.4,roam:false,idle:'c2-idle-halian',during:['E22/cover','E30/silence','E30/rage']},
  // The back Joachim gave him to watch: he is there from the last fight's beginning until the dart.
@@ -184,7 +187,7 @@ export function elenaJournal(lang){
   ]),
   quest('E33',0,[
    ['rika',scene('witch-cave','c2-rika',{wait:1.6})],
-   ['duel',{type:'duel',map:'witch-cave',chat:'c2-duel'}],
+   ['duel',{type:'duel',map:'witch-cave',at:near(PLACES.rival,14),chat:'c2-duel'}],
    ['fall',scene('witch-cave','c2-fall',{wait:.2})],
   ]),
   quest('E34',0,[
@@ -211,21 +214,21 @@ export function elenaJournal(lang){
    {at:'E21/wagon',members:['elena'],hour:9.5,from:{x:-85.2,z:-32.2,yaw:1.35}},
    {at:'E22/arrive',members:['elena'],hour:11},
    {at:'E22/alarm',members:['elena'],hour:16.4},
-   {at:'E22/gate',members:both,swap:false,hour:17.2,place:{x:.6,z:58.5}},
+   {at:'E22/gate',members:both,swap:false,hour:17.2,place:{map:'village',x:.6,z:58.5}},
    {at:'E22/meet',members:both,swap:false,hour:18.2},
    {at:'E22/bell',members:['elena'],hour:22.2},
-   {at:'E23/excuse',members:both,swap:false,hour:10.5},
+   {at:'E23/excuse',members:both,swap:false,hour:10.5,place:{map:'village',x:-2.4,z:-.4,yaw:-2.4}},
    {at:'E23/valtan',members:['elena'],hour:11.5},
-   {at:'E24/night',members:both,swap:false,hour:21.6},
+   {at:'E24/night',members:both,swap:false,hour:21.6,place:POST},
    {at:'E24/swap',members:both,hour:21.8},
    {at:'E25/fever',members:both,hour:8.5},
    {at:'E25/rain',members:both,hour:15.5,weather:'rain',music:TENDER},
-   {at:'E25/wake',members:both,hour:5.6,weather:'clear'},
+   {at:'E25/wake',members:both,hour:19.4,weather:'clear'},
    {at:'E26/plan',members:both,hour:14.5},
    {at:'E26/raid',members:both,hour:17.6},
    {at:'E26/captain',members:both,hour:18.8},
-   {at:'E27/soup',members:both,hour:20.6},
-   {at:'E27/moon',members:both,hour:21.2,music:TENDER},
+   {at:'E27/soup',members:['elena'],hour:20.6},
+   {at:'E27/moon',members:both,hour:21.2,music:TENDER,place:POST},
    {at:'E28/forest',members:both,hour:11,weather:'cloudy'},
    {at:'E28/vial',members:both,hour:15.5,weather:'rain'},
    {at:'E29/walk',members:both,hour:13,weather:'clear'},

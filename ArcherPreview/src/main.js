@@ -3082,7 +3082,7 @@ try {
       statusLaunch.setAttribute('aria-haspopup','dialog');statusLaunch.title=t('hud.tip.status');
       root.querySelector('.top-actions').append(statusLaunch,launch);commercialUi?.refresh();world.hudRaster?.refresh();
       const hudTooltips=setupHudTooltips(root);
-      const canOpen=()=>!scene.isDisposed&&ready&&world.v03?.playing&&!world.v03.blocksGame&&!world.v03.story?.sceneActive&&!world.v03.story?.scenePending&&!world.v03.story?.dialogueOpen&&
+      const canOpen=()=>!scene.isDisposed&&ready&&world.v03?.playing&&!world.v03.blocksGame&&!world.v03.story?.sceneActive&&!world.v03.story?.cutActive&&!world.v03.story?.scenePending&&!world.v03.story?.dialogueOpen&&
         !loadingAsset&&!mapTransition?.busy&&!frameLoop.failed&&!world.gameExited&&!contextRecovery?.blocked&&!world.toolLease?.active&&!controller?.dead&&!controller?.captured&&!document.hidden&&!document.querySelector('dialog[open]');
       let menuModules;
       const loadMenu=()=>menuModules??=Promise.all([import('./v03/character-menu.js'),import('./v03/character-menu.css')]).catch(error=>{

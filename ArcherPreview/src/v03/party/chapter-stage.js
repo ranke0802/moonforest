@@ -53,7 +53,8 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   const next=content.PARTY?rowAt(content.PARTY,content.QUESTS,quest,step):null;
   // Past the last step the chapter has a row of its own ('#end'): the spring stays open to walk about in.
   const now=next??(content.PARTY&&story.started&&!quest?endRow():null);
-  if(now===row&&now)return;row=now;
+  // The same row, unless the party was put away meanwhile (back to the title on this page, then on with the record).
+  if(now===row&&now&&!!party.on===!!now.members?.length)return;row=now;
   party.set(now?.members?.length?{members:now.members,active:now.active,dark:now.dark,place:now.place,swap:now.swap,ghost:now.ghost,ghostAt:now.ghostAt,call:now.call,soon:joining(content.PARTY,now)}:null);
   if(now?.from&&now.at===(quest?.id+'/'+step?.id))put(now.from);
   score(now?.music??null);
@@ -79,7 +80,9 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
  function startRaid(){
   const visit=api.world?.chapterResidents?.raid?.();if(!visit)return false;
   const plan=raidPlan(step,story.log.snapshot().count);if(!plan.queue.length)return false;
-  if(!visit.begin(plan))return false;visit.go();raid=visit;sound('boss_warning',{volume:.45,rate:.95});return true;
+  if(!visit.begin(plan))return false;visit.go();raid=visit;sound('boss_warning',{volume:.45,rate:.95});
+  // What she sees as she gets there (QUESTS arrival), as the story's other fights say it.
+  if(step.arrival&&!story.log.snapshot().count)story.flash?.(step.arrival);return true;
  }
  const done=s=>{if(!disposed&&story.log?.step?.()===s)story.chapterEvent?.({type:s.type,id:s.id});};
 
@@ -139,6 +142,8 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
    return;
   }
   wanting=0;
+  // She comes in at the altar: whoever has been away walks back there first.
+  if(!bout&&!within(s.at))return;
   if(!bout){bout={over:false};party.rival=rival;rival.begin();api.holdCombatMusic?.(true);if(s.chat&&chat)chat.play(s.chat,lines(s.chat));return;}
   if(bout.over)return;const end=rival.update(dt,state.ready&&!story.dialogueOpen);if(!end)return;
   bout.over=true;void (async()=>{sound('heart',{});await later(700);director?.black(true);await later(900);if(disposed)return;rival?.end();party.rival=null;api.holdCombatMusic?.(false);bout=null;done(s);await later(500);director?.black(false);})();
@@ -153,6 +158,10 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   if(s.beat||event.type!==s.type||!within(s.at))return;
   if(s.type==='swap'||s.type==='tend')void later(s.type==='tend'?1500:900).then(()=>done(s));
  }
+ // What was said on the way belongs to its own step. Said on a walk, it is finished first (the next scene waits: busy);
+ // called out in a run or a fight, it is over with it, and never comes up again over a later picture.
+ const lingers=()=>!!said&&said!==step&&chat?.active===true&&chat.id===said.chat;
+ function endChat(next){if(lingers()&&((said.chatWhen??'now')==='now'||next?.map!==said.map))chat.stop();}
  // Lines over the play: when the step starts, while they ride, or once they are on their way.
  function stepChat(dt,s,state){
   if(!s?.chat||s.type==='numb'||!chat||said===s||chat.active||!lines(s.chat))return;
@@ -162,11 +171,13 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
  }
  return {
   heard,cueSky,part,
-  get row(){return row;},get raiding(){return !!raid;},get busy(){return !!beating||!rivalReady;},get rival(){return rival;},
+  get row(){return row;},get raiding(){return !!raid;},get busy(){return !!beating||!rivalReady||lingers();},get rival(){return rival;},
   // A herb out of the ground, in play.
   async use(npc){if(npc.word==='herb'){const time=party.perform('Pull_Radish',{seconds:2.1,rate:1.5});sound('herb',{});await later(Math.max(500,time*900));}},
   // map: where a trip is arriving, its cover still up. Who is wanted there is built with the rest.
   sync(map=null){
+   // The trip to the title comes through here too: nobody is wanted there, and the record starts anew.
+   if(!story.started){row=null;return;}
    const log=story.log;quest=log?.quest?.()??null;step=log?.step?.()??null;syncRow();
    const next=map&&content.PARTY?rowOnArrival(content.PARTY,content.QUESTS,quest,step,map):null;
    if(next?.members?.length&&!!next.dark===!!row?.dark)party.expect?.([...next.members,...joining(content.PARTY,next)]);
@@ -175,7 +186,7 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
    if(!story.started||!content.PARTY){if(row||party.on){row=null;party.set(null);score(null);}if(raid)stopRaid();if(director?.active)director.leave();director?.day?.();chat?.stop();return;}
    const log=story.log,q=log.quest(),s=log.step(),p=heroAt();answered=Math.max(0,answered-dt);
    if(p&&dt>0){const went=Math.hypot(p.x-lastX,p.z-lastZ);lastX=p.x;lastZ=p.z;if(went<4)moving=went/dt>1.2?moving+dt:Math.max(0,moving-dt*.5);}
-   if(q!==place.quest||s!==place.step){const led=place.step?.type;place.quest=quest=q;place.step=step=s;needRival(q);cueHour=cueWeather=null;numb=null;party.numb=0;if(raid&&!s?.raid){raid.end?.();raid=null;}if(director?.night&&s?.type!=='scene')director.day();rest=s?.raid?.after??1.2;
+   if(q!==place.quest||s!==place.step){const led=place.step?.type;place.quest=quest=q;place.step=step=s;endChat(s);needRival(q);cueHour=cueWeather=null;numb=null;party.numb=0;if(raid&&!s?.raid){raid.end?.();raid=null;}if(director?.night&&s?.type!=='scene')director.day();rest=s?.raid?.after??1.2;
     // A fight or a key of the player's led here: the hour turns behind the fade the next scene opens with. A map trip has hidden it already.
     if(led==='defeat'||led==='tend')turnRow(s);else syncRow();
     if(s?.type==='tend'||s?.beat)party.freshen?.();}
@@ -186,7 +197,10 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
    // The clock runs on by itself (a game hour a minute): the story's hour is put back now and then.
    if(row?.hour!=null&&(held+=dt)>20)paintSky();
    // A step may carry her to where it happens (she does not walk there herself).
-   if(s?.carry&&s.map!==state.mapId&&state.ready&&!story.dialogueOpen&&carried!==s&&(rest-=dt)<=0){carried=s;void Promise.resolve(api.travel?.(s.carry)).catch(error=>{carried=null;console.warn('[MoonForest 0.4] chapter travel',error);});}
+   if(s?.carry&&s.map!==state.mapId&&state.ready&&!story.dialogueOpen&&carried!==s&&(rest-=dt)<=0){
+    // A trip that did not begin (another was under way) is asked for again.
+    carried=s;const again=()=>{if(carried===s)carried=null;rest=2;};
+    void Promise.resolve(api.travel?.(s.carry)).then(went=>{if(went===false)again();},error=>{again();console.warn('[MoonForest 0.4] chapter travel',error);});}
    if(s?.beat&&director&&!beating&&state.ready&&s.map===state.mapId&&party.ready&&!story.dialogueOpen&&(api.battle?.combatCount??0)===0&&within(s.at)){void runBeat(s);return;}
    if(s?.type==='duel'&&s.map===state.mapId&&state.ready){stepDuel(dt,s,state);return;}
    if(rival)rival.update(dt,false);
@@ -204,9 +218,11 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
    if(!p||(p.x-s.at.x)**2+(p.z-s.at.z)**2>(s.at.radius??10)**2)return;
    if((rest-=dt)<=0){rest=2;startRaid();}
   },
+  // A night at the inn (story.js): everybody is rested, and the story's hour stays what it is.
+  rested(){if(!row)return;party.revive?.();paintSky();},
   // Up to where a raid's foes may come from (tests, and a guard for data).
   limit:ENEMY_ARENA_RADIUS,
-  leave(){director?.day?.();score(null);if(rival){party.rival=null;rival.dispose();rival=null;rivalReady=true;bout=null;api.holdCombatMusic?.(false);}stopRaid();director?.leave();chat?.stop();numb=null;},
+  leave(){director?.day?.();score(null);cueHour=cueWeather=null;carried=null;if(rival){party.rival=null;rival.dispose();rival=null;rivalReady=true;bout=null;api.holdCombatMusic?.(false);}stopRaid();director?.leave();chat?.stop();numb=null;},
   dispose(){disposed=true;rival?.dispose();stopRaid();director?.dispose();chat?.dispose();row=null;},
   inspect:()=>({row:row?.at??null,raid:raid?{left:raid.left,alive:raid.alive}:null,numb:numb?{...numb}:null,beat:beating?.id??null,chat:chat?.id??null,rival:rival?.inspect()??null,stage:director?.inspect()??null}),
  };
