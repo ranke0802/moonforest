@@ -473,8 +473,8 @@ async function playChapterOne(h,p,{errands=true,start='new',chapter=1}={}){
    if(h.state.mapId!==step.map){if(step.carry){for(let i=0;i<160&&h.state.mapId!==step.map;i++){p.frames(10);await settle();if(i>=40)await new Promise(resolve=>setTimeout(resolve,25));}}else await p.goTo(step.map);}
    if(step.at)Object.assign(h.player.position,{x:step.at.x,z:step.at.z});
    for(let i=0;i<60&&!h.shell.story.dialogueOpen;i++){p.frames(10);await settle(2);}
-   // A picture that goes dark first (party/stage-director.js) fades in real time.
-   for(let i=0;i<120&&!h.shell.story.dialogueOpen;i++){await new Promise(resolve=>setTimeout(resolve,25));p.frames(2);await settle(2);}
+   // A picture that goes dark first (party/stage-director.js) fades in real time; Rika's model is asked for three times.
+   for(let i=0;i<400&&!h.shell.story.dialogueOpen;i++){await new Promise(resolve=>setTimeout(resolve,25));p.frames(2);await settle(2);}
    if(!h.shell.story.dialogueOpen)p.note('막힘',`${quest.id}/${step.id} 장면이 열리지 않음 (맵 ${h.state.mapId}, 제 맵 ${step.map})`);else await p.finish();
    p.frames(3);
   }else if(PARTY_STEPS.has(step.type)){
@@ -486,6 +486,8 @@ async function playChapterOne(h,p,{errands=true,start='new',chapter=1}={}){
    if(h.state.mapId===step.map){const out=mapPath(step.map,'great-plains')?.[0]??'village';await p.goTo(out);}
    if(p.log().step()===step)await p.goTo(step.map);
   }
+  // The picture may go dark before the story steps on (party/chapter-stage.js part), in real time.
+  for(let i=0;chapter===2&&i<120&&p.log().step()===step&&JSON.stringify(p.log().snapshot())===before;i++){await new Promise(resolve=>setTimeout(resolve,25));p.frames(2);await settle(2);}
   const advanced=JSON.stringify(p.log().snapshot())!==before||p.log().quest()!==quest;
   steps.push({quest:quest.id,step:step.id,type:step.type,map:h.state.mapId,title:panel.title,objective:panel.objective,ok:advanced});
   if(!advanced){p.note('막힘',`${quest.id}/${step.id} 진행 안 됨`);break;}
