@@ -15,7 +15,7 @@ import {MapResumeStore,readMapResume} from './map-resume.js';
 import {uiTestRoute,uiTestSelectionUrl,uiTestStorage} from './ui-test-route.js';
 import {releaseRoute,releaseSelectionUrl,releaseSelectionValue,isMoonforestRelease} from './release-route.js';
 import {releaseStorage} from './release-storage.js';
-import {editionStorage,createSaveSession} from './v03/save-slots.js';
+import {editionStorage,createSaveSession,memoryStorage} from './v03/save-slots.js';
 import {openChapterTrial} from './v03/chapter-trial.js';
 import {CHAPTER_KITS} from './v03/data/chapter-kits.js';
 import {loadAuthoredMap,preloadAuthoredMap} from './authored-map-loader.js';
@@ -101,6 +101,7 @@ import {createPlayerGaze} from './v03/player-gaze.js';
 import {createWarriorScabbard} from './v03/warrior-scabbard.js';
 import {createBackpedalPose,isBackpedalInput} from './v03/backpedal-pose.js';
 import {swordsmanshipMode,onSwordsmanshipModeChange,SWORD_GUARD_ICON} from './v03/swordsmanship-mode.js';
+import {blowsOf} from './v03/strike-power.js';
 import {createFootDust} from './v03/foot-dust.js';
 import {JumpSurfaces} from './v03/jump-surfaces.js';
 import {createSwordTrail,setupSwordTrailSettings} from './sword-trail.js';
@@ -474,8 +475,10 @@ function gameplayTrail() {
   return world?.v03?.playing && !world.toolLease?.active ? combatTrail : null;
 }
 // ?chapter=2 opens that chapter in a save space of its own (v03/chapter-trial.js).
-const v03Trial=versionRoute.edition?openChapterTrial({raw:v03RawStorage,edition:versionRoute.edition,search:location.search}):null;
-const v03Save=versionRoute.edition?createSaveSession({local:v03RawStorage,session:travelStorage,edition:v03Trial?.edition??versionRoute.edition}):null;
+const v03Trial=versionRoute.edition&&!cavePreviewOpts.enabled?openChapterTrial({raw:v03RawStorage,edition:versionRoute.edition,search:location.search}):null;
+// ?preview=… keeps its record in memory: it used to boot into the first empty slot and leave gold and gear there (2026-12-22).
+const v03Save=!versionRoute.edition?null:cavePreviewOpts.enabled?createSaveSession({local:memoryStorage(),session:memoryStorage(),edition:versionRoute.edition+'-preview'})
+  :createSaveSession({local:v03RawStorage,session:travelStorage,edition:v03Trial?.edition??versionRoute.edition});
 travelStorage=releaseStorage(travelStorage,versionRoute.release,{inherit:false});
 let equipmentChoices = readEquipmentChoices(equipmentStorage);
 const journeyStorage=uiTestEnabled?uiTestStorage(equipmentStorage):v03Save?v03Save.journey:equipmentStorage;
@@ -2655,7 +2658,7 @@ try {
     }
     hudLayout=setupHudLayout({root:$('#app'),storage:equipmentStorage,getReady:()=>ready&&!loadingAsset&&!mapTransition?.busy&&!frameLoop?.failed&&!controller?.dead,resetInput:()=>{input?.reset();cancelAttackInput();},onPauseChange:()=>reconcilePlayback(),onClose:message=>{world.v03Longsword?.invalidateAnchor?.();toast(message);},
       // 0.3: its own quest panel, and a reviewed landscape layout (portrait keeps the authored default).
-      ...(versionRoute.edition?{selectors:{quest:'.v03-quest',potion:POTION_SLOTS_HUD_SELECTOR},orientationDefaults:{landscape:hudLandscapeV03}}:{})});
+      ...(versionRoute.edition?{selectors:{quest:'.v03-quest',potion:POTION_SLOTS_HUD_SELECTOR},orientationDefaults:{landscape:hudLandscapeV03},readableText:true}:{})});
     if(import.meta.hot)import.meta.hot.dispose(()=>{hudLayout?.dispose();commercialUi?.dispose();});
   }
   if(releaseEnabled&&new URLSearchParams(location.search).get('actorLab')==='1'){
@@ -2897,6 +2900,8 @@ try {
       if(!controller||controller.dead||controller.airborne||controller.captured||controller.groggy||(boss?.active&&!boss.playerAlive))return false;
       return true;
     };
+    // How the played character strikes with what is worn now (the status window's damage rows; isSwordsmanshipEligible without its moment-to-moment part).
+    const strikeStyle=()=>world.v03?.party?.casting?'light':!swordsmanshipMode()||world.v03?.chainEquipped||NON_SWORDSMANSHIP_TROPHIES.has(equipment?.slots?.sword?.profile??'')?'plain':townServices?.shieldSlotEmpty?'longsword':'shield';
     let longswordTask=null,doppelgangerTask=null;
     const ensureV03Longsword=async()=>{
       if(world.v03Longsword||!world.gameplayV03||world.scene.isDisposed)return world.v03Longsword??null;
@@ -2932,7 +2937,7 @@ try {
           playSound:(cue,opts)=>{try{audio.play(cue,opts);}catch{}},
           showDamageNumber:(pos,dmg,heavy,kind)=>{try{damageNumbers?.show?.(pos,dmg,heavy,kind);}catch{}},
           flashPoint:(kind,pos,scale=1)=>{try{if(pos)world.v03?.surfaceImpact?.(pos,kind==='heavy',false,kind,true,scale);}catch{}},
-          toast,
+          toast,onHudChange:()=>hudLayout?.refresh?.(),
         });
       }).catch(err=>{doppelgangerTask=null;console.warn('[Doppelganger]',err);return null;});
       return doppelgangerTask;
@@ -3105,7 +3110,7 @@ try {
               standingIdle:world.riding?.riderEquipment?animator?.clips.idle:null,ridingEquipment:world.riding?.riderEquipment,canvasRect:canvas.getBoundingClientRect()});},
             read:()=>{
               const stats=equipmentStats(equipmentChoices),defense=playerDefense();
-              return {name:world.v03?.playing?({elena:'엘레나',joachim:'요아힘'})[world.v03.party?.active]??'리카':null,equipment:townServices?.equippedFinishes??{...equipmentChoices},tradeBag:townServices?.bag(),attackBonus:townServices?.attackPower??stats.attackBonus,defense,armorDefense:townServices?.armorDefense??defense-stats.defense,
+              return {name:world.v03?.playing?({elena:'엘레나',joachim:'요아힘'})[world.v03.party?.active]??'리카':null,equipment:townServices?.equippedFinishes??{...equipmentChoices},tradeBag:townServices?.bag(),attackBonus:townServices?.attackPower??stats.attackBonus,blows:townServices?blowsOf({style:strikeStyle(),attack:townServices.attackPower}):null,rearCritical:!world.v03?.party?.casting,defense,armorDefense:townServices?.armorDefense??defense-stats.defense,
                 progression:townServices?.economy.progression,quickSlots:townServices?.economy.state.quickSlots,
                 canUseSlot:slot=>allowed('potion')&&!controller.captured&&!controller.groggy&&townServices?.canDrink(slot),
                 hp:boss.playerHp,maxHp:boss.playerMaxHp,stamina:controller.stamina,maxStamina:controller.maxStamina,

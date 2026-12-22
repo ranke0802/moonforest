@@ -19,7 +19,7 @@ html[data-v03-talk] .v03-party,html[data-v03-talk] .v03-party-heal,html[data-loa
 .v03-party .life{position:absolute;left:8%;right:8%;bottom:-7px;height:6px;border-radius:4px;background:#1d1912;border:1px solid #0008;overflow:hidden}
 .v03-party .life i{display:block;height:100%;width:100%;background:#8fd06a;transform-origin:left;transition:transform .2s ease}
 .v03-party .life i.is-low{background:#e2673f}
-.v03-party kbd{position:absolute;right:calc(100% + 6px);top:50%;transform:translateY(-50%);min-width:20px;height:20px;padding:0 5px;display:grid;place-items:center;font:11px/1 var(--v03-font,inherit);color:var(--mf-disc-ink,#ebd1aa);background:#241e14cc;border:1px solid #dfb48166;border-radius:4px}
+.v03-party kbd{position:absolute;right:calc(100% + 6px);top:50%;transform:translateY(-50%);min-width:20px;height:20px;padding:0 5px;display:grid;place-items:center;font:calc(13px * var(--hud-text,1))/1 var(--v03-font,inherit);color:var(--mf-disc-ink,#ebd1aa);background:#241e14cc;border:1px solid #dfb48166;border-radius:4px}
 .v03-party button.is-active kbd{display:none}
 #app[data-hud-input=touch] .v03-party kbd{display:none}
 .v03-party-heal .bless{position:absolute;inset:-5px;border-radius:50%;background:conic-gradient(#ffe28a calc(var(--bless,0)*1turn),#0000 0);-webkit-mask:radial-gradient(closest-side,#0000 calc(100% - 4px),#000 calc(100% - 3px));mask:radial-gradient(closest-side,#0000 calc(100% - 4px),#000 calc(100% - 3px));pointer-events:none}
@@ -40,7 +40,7 @@ html[data-v03-talk] .v03-party,html[data-v03-talk] .v03-party-heal,html[data-loa
 .v03-party-heal{all:unset;box-sizing:border-box;position:fixed;right:144px;bottom:calc(env(safe-area-inset-bottom) + 18px);width:40px;height:40px;border-radius:50%;z-index:27;display:grid;place-items:center;cursor:pointer;color:var(--mf-disc-ink,#ebd1aa);background:var(--mf-disc-face,#524937);border:2px solid var(--mf-disc-rim,#dfb481);touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .v03-party-heal svg{width:58%;height:58%;fill:currentColor;pointer-events:none}
 .v03-party-heal .cool{position:absolute;inset:0;border-radius:50%;background:conic-gradient(#0009 calc(var(--left,0)*1turn),#0000 0);pointer-events:none}
-.v03-party-heal kbd{position:absolute;left:calc(100% + 5px);top:50%;transform:translateY(-50%);min-width:20px;height:20px;display:grid;place-items:center;padding:0 4px;font:11px/1 var(--v03-font,inherit);background:#241e14cc;border:1px solid #dfb48166;border-radius:4px}
+.v03-party-heal kbd{position:absolute;left:calc(100% + 5px);top:50%;transform:translateY(-50%);min-width:20px;height:20px;display:grid;place-items:center;padding:0 4px;font:calc(13px * var(--hud-text,1))/1 var(--v03-font,inherit);background:#241e14cc;border:1px solid #dfb48166;border-radius:4px}
 #app[data-hud-input=touch] .v03-party-heal{right:auto;bottom:auto;left:calc(80% - env(safe-area-inset-right)*.5);top:calc(64% - env(safe-area-inset-bottom)*.4);width:var(--hud-v1-small,60px);height:var(--hud-v1-small,60px);transform:translate(-50%,-50%)}
 /* On a phone: beside the minimap, side by side, clear of the potion and the map (user's screen, 2026-12-22). */
 #app[data-hud-input=touch] .v03-party{display:flex;gap:16px;right:calc(env(safe-area-inset-right) + 126px);top:calc(env(safe-area-inset-top) + 88px)}

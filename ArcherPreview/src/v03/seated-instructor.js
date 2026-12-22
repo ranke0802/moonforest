@@ -15,7 +15,7 @@ export function createSeatedInstructor(scene,load=loadOwnedModel,base=globalThis
  let owned=null,disposed=false,observer=null,current=null,talking=false;
  let lastCheck=0,visible=true;
  const groups=new Map();
- let target=null,head=null,sampled=null,yaw=0,pitch=0;
+ let target=null,onlooker=null,head=null,sampled=null,yaw=0,pitch=0;
  const inverse=Matrix.Identity(),local=new Vector3(),turn=new Quaternion();
  // position: one object, rewritten on each read (story.js reads it at once).
  const where={x:0,z:0};
@@ -97,7 +97,9 @@ export function createSeatedInstructor(scene,load=loadOwnedModel,base=globalThis
   id:'foster-father',height:1.46,settled,
   place(x,y,z,yaw=0){root.position.set(x,y,z);root.rotation.y=yaw;head?.parent.computeWorldMatrix(true);},
   get position(){where.x=root.position.x;where.z=root.position.z;return where;},
-  talk(on,playerPosition){talking=Boolean(on);target=talking?playerPosition:null;if(talking)visible=true;play();},
-  dispose(){disposed=true;if(observer)scene.onBeforeRenderObservable.remove(observer);target=null;owned?.dispose();sampled?.dispose();groups.clear();root.dispose();}
+  talk(on,playerPosition){talking=Boolean(on);target=talking?playerPosition:onlooker;if(talking)visible=true;play();},
+  // Follows something with his eyes without a word (the sparring in front of him); at() → {x,z}, null lets go.
+  watch(at){onlooker=at??null;if(!talking)target=onlooker;},
+  dispose(){disposed=true;if(observer)scene.onBeforeRenderObservable.remove(observer);target=onlooker=null;owned?.dispose();sampled?.dispose();groups.clear();root.dispose();}
  };
 }

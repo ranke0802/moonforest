@@ -92,6 +92,17 @@ test('a popup component is editable in the preview and never applied to a differ
 test('neutral layout scales with the viewport without scheduling continuous frame work',()=>{
  const f=fixture();assert.equal(Number(f.root.querySelector('#player-hud').style.scale),.8);assert.equal(f.stats().frameCalls,0);f.resize();f.resize();assert.equal(f.stats().frameCalls,1);f.flush();assert.equal(f.stats().frameCalls,1);f.ui.dispose();
 });
+// 0.4 (2026-12-22): on phones and small windows the groups are drawn at 0.8 and their 13 px words came out at 9-10 px.
+test('a group drawn smaller tells its words by how much, only when asked, and forgets it at full size',()=>{
+ const text=(f,id='#player-hud')=>f.root.querySelector(id).style.getPropertyValue('--hud-text')||'';
+ const plain=fixture();assert.equal(Number(plain.root.querySelector('#player-hud').style.scale),.8);assert.equal(text(plain),'','0.2 is left alone');plain.ui.dispose();
+ const f=fixture(store(),{readableText:true}),scale=()=>Number(f.root.querySelector('#player-hud').style.scale||1);
+ assert.equal(scale(),.8);assert.equal(text(f),'1.250');assert.ok(Math.abs(13*Number(text(f))*scale()-13)<.02,'13 px on the screen');
+ assert.equal(text(f,'#motion-speed-dialog'),'','a window that is not scaled keeps its size');
+ f.ui.open();f.choose('health');f.set('scale',90);f.command('save');assert.ok(Math.abs(13*Number(text(f))*scale()-13)<.02,'also with the player\'s own size');
+ f.frame.width=1600;f.frame.height=900;f.resize();f.flush();assert.ok(scale()>1);assert.equal(text(f),'','a larger group needs no help');
+ f.frame.width=1000;f.frame.height=600;f.resize();f.flush();assert.notEqual(text(f),'');f.ui.dispose();assert.equal(text(f),'');
+});
 test('edited scale remains proportional across fullscreen viewport changes and reset restores the default',()=>{
  const f=fixture();f.frame.width=1280;f.frame.height=720;f.resize();f.flush();f.ui.open();f.choose('health');f.set('scale',120);f.command('save');
  const node=f.root.querySelector('#player-hud');assert.equal(Number(node.style.scale),1.2);

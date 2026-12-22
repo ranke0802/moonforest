@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {releaseRoute} from '../src/release-route.js';
-import {SLOT_COUNT,editionStorage,slotStorage,readSlotIndex,writeSlotMeta,wipeSlot,chooseBootSlot,createSaveSession,writeIntent} from '../src/v03/save-slots.js';
+import {SLOT_COUNT,editionStorage,slotStorage,readSlotIndex,writeSlotMeta,wipeSlot,chooseBootSlot,createSaveSession,writeIntent,memoryStorage} from '../src/v03/save-slots.js';
+import {readFileSync} from 'node:fs';
+import {parseCavePreview} from '../src/v03/cave-preview.js';
 
 const E='moonforest-0.4';
 function memory(seed={}){
@@ -75,4 +77,25 @@ test('damaged slots:v1 recovers occupied slots from prefixed keys and surfaces Q
  session.onStorageError(kind=>{if(kind==='quota')quotaEvents++;});
  assert.throws(()=>session.journey.setItem('k','v'));
  assert.equal(quotaEvents,1);
+});
+
+// 2026-12-22: ?preview=elena2p booted into the first empty slot (slot 1 for a new player) and wrote its gold and gear there.
+test('a review address plays on a record of its own: no slot, index or intent of the player changes',()=>{
+ for(const search of ['?preview=elena2p','?preview=cave'])assert.equal(parseCavePreview(search).enabled,true);
+ for(const used of [[],[1],[1,2,3]]){
+  const local=memory(),session=memory();
+  for(const slot of used){writeSlotMeta(local,E,slot,{title:'기록 '+slot,savedAt:slot});slotStorage(local,E,slot).setItem('moonforest-gold-ledger-v1','{"gold":'+slot+'}');}
+  writeIntent(session,E,{slot:2,mode:'load'});const before=JSON.stringify([local.dump(),session.dump()]);
+  // As main.js opens it for a preview.
+  const save=createSaveSession({local:memoryStorage(),session:memoryStorage(),edition:E+'-preview'});
+  assert.equal(save.intent,null);assert.equal(save.available,true);assert.equal(save.meta().used,false,'a blank record');
+  save.journey.setItem('moonforest-gold-ledger-v1','{"gold":999}');save.journey.setItem('v03-story-v1','{}');save.commit({title:'검수'});save.touch({level:9});
+  assert.equal(save.journey.getItem('moonforest-gold-ledger-v1'),'{"gold":999}','it still works as a record while the page is open');assert.equal(save.meta().level,9);
+  assert.deepEqual(save.journey.keysStartingWith('v03-'),['v03-story-v1']);assert.equal(save.restartIn(1),true);assert.equal(save.journey.getItem('v03-story-v1'),null);
+  assert.equal(JSON.stringify([local.dump(),session.dump()]),before);
+ }
+ const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+ assert.match(main,/cavePreviewOpts\.enabled\?createSaveSession\(\{local:memoryStorage\(\),session:memoryStorage\(\),edition:versionRoute\.edition\+'-preview'\}\)/);
+ assert.match(main,/v03Trial=versionRoute\.edition&&!cavePreviewOpts\.enabled\?openChapterTrial/);
+ assert.match(main,/const journeyStorage=uiTestEnabled\?uiTestStorage\(equipmentStorage\):v03Save\?v03Save\.journey:/);
 });

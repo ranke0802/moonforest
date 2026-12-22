@@ -1,6 +1,6 @@
 // Readability and touch targets on 0.3 (2026-11-26, audit "화면·조작", DESIGN.md:
-// text 13 px and targets 44 px on phones, nothing under 12 px). CSS-text checks:
-// the 0.3 stylesheets keep every font at 12 px or more, the touch block keeps the
+// text 13 px and targets 44 px on phones; since 2026-12-22 nothing under 13 px). CSS-text checks:
+// the 0.3 stylesheets keep every font at 13 px or more, the touch block keeps the
 // 13 px / 44 px minimums, the shared sheets are overridden only under the 0.3
 // edition, and the settings dialog uses the 0.3 tokens.
 import test from 'node:test';
@@ -21,9 +21,9 @@ function rules(text){
  }
  return out;
 }
-// The smallest size a font declaration can reach: px, rem (16 px root) or the clamp() floor.
+// The smallest size a font declaration can reach: px, rem (16 px root) or the clamp()/max()/calc() floor.
 function floorPx(value){
- const clamp=/clamp\(\s*([\d.]+)(px|rem)/.exec(value);if(clamp)return +clamp[1]*(clamp[2]==='rem'?16:1);
+ const clamp=/(?:clamp|max|calc)\(\s*([\d.]+)(px|rem)/.exec(value);if(clamp)return +clamp[1]*(clamp[2]==='rem'?16:1);
  const size=/(?:^|\s)([\d.]+)(px|rem)\b/.exec(value);return size?+size[1]*(size[2]==='rem'?16:1):null;
 }
 function fonts(text){
@@ -32,11 +32,62 @@ function fonts(text){
  return out;
 }
 
-test('no 0.3 stylesheet sets a font under 12 px',()=>{
+const OWN=['v03','character-menu','town-shop','equipment-card','forge-bench','alchemy-bench','save-transfer','reward-fx','accessibility','riding-horse'];
+test('no 0.4 stylesheet sets a font under 13 px',()=>{
  const small=[];
- for(const [name,text] of [['v03.css',V03],['character-menu.css',MENU],['town-shop.css',SHOP],['equipment-card.css',CARD]])
-  for(const f of fonts(text))if(f.px<12)small.push(`${name}: ${f.selector.slice(0,70)} → ${f.prop}:${f.value}`);
+ // font-size:0 hides a button's own words behind its picture.
+ for(const name of OWN)for(const f of fonts(read(`v03/${name}.css`)))if(f.px<13&&f.px!==0)small.push(`${name}.css: ${f.selector.slice(0,70)} → ${f.prop}:${f.value}`);
  assert.deepEqual(small,[]);
+ // A <small> with no size of its own would be 5/6 of its parent; the floor must not outrank a rule that sizes one.
+ assert.match(V03,/:where\(html\[data-edition="moonforest-0\.4"\]\) :where\(small\)\{font-size:max\(13px,/);
+});
+
+test('styles written by the 0.4 page and its scripts keep the same floor',()=>{
+ const dir=new URL('../src/v03/',import.meta.url),small=[];
+ // Measuring tools, not the player's screen: the bench table and the ?preview= bar.
+ const TOOLS=/(^|\/)(bench|cave-preview)\.js$/;
+ const files=fs.readdirSync(dir,{recursive:true}).map(String).filter(name=>name.endsWith('.js')&&!TOOLS.test(name)).map(name=>[name,fs.readFileSync(new URL(name.replaceAll('\\','/'),dir),'utf8')]);
+ files.push(['moonforest-0.4.html',fs.readFileSync(new URL('../moonforest-0.4.html',import.meta.url),'utf8')]);
+ for(const [name,text] of files)for(const [all,px] of text.matchAll(/(?<![\w-])font(?:-size|Size)?['"]?\s*[:=]\s*['"]?(?:(?:normal|bold|\d{3})\s+)*(?:(?:clamp|max)\()?([\d.]+)px/g))if(+px<13&&+px!==0)small.push(`${name}: ${all}`);
+ assert.deepEqual(small,[]);
+});
+
+// The shared sheets still carry 0.1/0.2 sizes of 6–12 px. Each such text is either raised under the edition in
+// v03.css or never on a 0.4 screen; a new small rule there has to be put in one of the two lists.
+test('every small text of the shared stylesheets is raised or absent on 0.4',()=>{
+ const RAISED=['.boss-hud','.player-hud','#player-hud','#player-health','.gold-drop-label','#stream-loading','.map-travel','#map-travel','#cave-inspect','#potion-count','#potion-status','#dot-minimap>strong','.minimap-travel-dialog','.minimap-region-grid small','.minimap-travel-status',
+  '.hud-layout-panel','.v03-ls-wrestle-btn>kbd','#death-hint','.boss-acquisition-item','.keyboard-hint','.gold-balance','#gold-balance','[data-hud-sprite]>kbd'];
+ const ABSENT=[
+  [/\.(brand|commercial-top|tool-switch|run-button|joystick-hint)\b/,'hidden by the raster HUD'],
+  [/^\.dot-minimap (small|strong)$|minimap-travel-launch span/,'the small line is hidden and the strong one is #dot-minimap>strong'],
+  [/\.(action-button|small-action|attack-button|shield-action|dodge-action|potion-action)\b|#attack-button span|action-controls\[data-character=/,'the raster HUD draws a picture over the words'],
+  [/#chapter-dialog|\.chapter-|\.uit-|#ui-test/,'the 0.2 journal, bag and quest strip (chapter-quest.js is not loaded)'],
+  [/boss-spawn-row|summon|goblin|boss-kind|boss-count|boss-catalog|boss-selection-help/,'the summon panel, a developer tool'],
+  [/diagnostic|live-fps|commercial-fps/,'the performance meter, a developer tool'],
+  [/help-dialog|help-note/,'replaced by the 0.3 guide'],
+  [/equipment-(panel|options)/,'hidden on 0.4'],
+  [/loading-card|text-button/,'the loading card has its own sizes in the page'],
+  [/^\.toast$|#app>\.toast$/,'#toast is drawn at 17 px and more (hud-layout.css)'],
+  [/\.(game-settings|motion-speed-dialog|motion-speed-toggle|build-tag|eyebrow|status-pill|character-info|character-caption|character-select|quality-select|target-status|scene-footer|camera-hint|camera-zoom-options|style-control|attack-speed-control|attack-speed-slider|player-combat-status)\b|#camera-zoom-status|#speed-label|^kbd$/,'inside the settings dialog, raised as one (next test)'],
+ ];
+ const own=rules(V03).filter(r=>r.selector.includes(EDITION)||r.selector.includes('html[data-v03-vital]')||r.selector.includes('html[data-edition]'));
+ for(const name of RAISED){
+  const id=name.replace(/^\.(map-travel|gold-balance|player-hud)$/,'#$1').replace('.minimap-region-grid small','#minimap-travel-dialog small').replace(/^\.minimap-travel-dialog$/,'#minimap-travel-dialog').replace('.keyboard-hint','.keyboard-hint kbd');
+  assert.ok(own.some(r=>r.selector.includes(id)&&fonts(`${r.selector}{${r.body}}`).some(f=>f.px>=13)),`${name} is raised to 13 px on 0.4`);
+ }
+ const loose=[];
+ for(const sheet of ['styles','dot-minimap','mobile-ui','mobile-viewport','commercial-ui','hud-raster-v1','hud-layout','cave-story','chapter-quest'])
+  for(const f of fonts(read(`${sheet}.css`)))if(f.px<13&&f.px!==0)for(const one of f.selector.split(/,(?![^()]*\))/)){
+   const sel=one.trim();if(RAISED.some(name=>sel.includes(name))||ABSENT.some(([re])=>re.test(sel)))continue;loose.push(`${sheet}.css: ${sel} → ${f.value}`);
+  }
+ assert.deepEqual(loose,[]);
+});
+
+test('every kind of text in the settings dialog is 13 px',()=>{
+ const S=`${EDITION} #motion-speed-dialog.game-settings`,own=rules(V03).filter(r=>r.selector.startsWith(S)&&r.media==='');
+ assert.ok(own.some(r=>r.selector===S&&/font-size:13px/.test(r.body)),'the dialog itself');
+ for(const name of ['small','p','label','summary','a','.status-pill span','button:not(.icon-button)','.build-tag','.eyebrow','kbd','select','output','input','.scene-footer','.camera-hint','.target-status','#camera-zoom-status','#fullscreen-button','.player-combat-status'])
+  assert.ok(own.some(r=>r.selector.includes(name)&&/font-size:13px/.test(r.body)),name);
 });
 
 test('phones read 13 px in the play HUD, menus and settings',()=>{
@@ -87,7 +138,7 @@ test('shared stylesheets are overridden only under the 0.3 edition',()=>{
   .flatMap(r=>r.selector.split(/,(?![^()]*\))/)).filter(sel=>shared.some(name=>sel.includes(name))&&!sel.trim().startsWith(EDITION));
  assert.deepEqual(loose,[]);
  for(const name of ['#dot-minimap>strong','#potion-count','.keyboard-hint strong'])
-  assert.ok(fonts(V03).some(f=>f.selector.startsWith(EDITION)&&f.selector.includes(name)&&f.px>=12),name);
+  assert.ok(fonts(V03).some(f=>f.selector.startsWith(EDITION)&&f.selector.includes(name)&&f.px>=13),name);
 });
 
 test('the settings dialog is drawn with the 0.3 tokens',()=>{
@@ -129,4 +180,16 @@ test('title screen prevents vertical scroll and keeps all 6 entries in 1 fluid c
 test('touch tip card clears the left quest card top edge',()=>{
  const touchTip=rules(V03).filter(r=>r.media.includes('pointer:coarse')&&r.selector==='.v03-tip');
  assert.ok(touchTip.some(r=>/top:calc\(max\(6px,env\(safe-area-inset-top\)\) \+ 14px\)/.test(r.body)),'touch .v03-tip sits at +14px above quest card');
+});
+
+// 2026-12-22 (user): the dark band along the bottom belongs to scenes and talk, not to play.
+test('in play nothing darkens the bottom of the picture; scenes and talk keep their band',()=>{
+ const play=rules(V03).filter(r=>/#app(\.cave-map)?>\.vignette$/.test(r.selector));
+ assert.equal(play.length,2,'outdoors and the cave (its shared rule is stronger)');
+ for(const r of play){
+  assert.match(r.selector,/^html\[data-edition="moonforest-0\.4"\]\[data-v03-screen=play\]:not\(\[data-v03-cinema\],\[data-v04-stage\]\) #app/);
+  const down=/linear-gradient\(180deg,([^)]*\)[^)]*)\)/.exec(r.body)[1];assert.match(down,/transparent \d+%$/,'the vertical shade ends clear: '+down);
+ }
+ assert.match(read('styles.css'),/\.vignette\{[^}]*rgba\(6,10,20,\.8\)/,'the shared shade is unchanged for the other pages');
+ assert.ok(rules(V03).some(r=>r.selector==='.v03-dialogue'&&/linear-gradient\(0deg,#0{6}/.test(r.body)),'a talk has its own band');
 });

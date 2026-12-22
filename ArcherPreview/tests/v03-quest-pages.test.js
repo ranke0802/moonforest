@@ -119,12 +119,12 @@ test('touch: a sideways swipe slides to the next page, a short or upright one do
  f.p.dispose();
 });
 
-test('a new errand only lights the count; CSS: transform transition, reduced motion at once, 44 px arrows, 12/13 px text',()=>{
+test('a new errand only lights the count; CSS: transform transition, reduced motion at once, 44 px arrows, 13 px text',()=>{
  const f=pager();f.p.set(THREE,null);f.p.pulse();assert.ok(f.$('.v03-quest-count').classList.contains('is-new'));assert.equal(f.p.page,null);f.p.dispose();
  assert.match(css,/\.v03-quest-track\{[^}]*transition:transform [^}]*\}/);
  assert.match(css,/html\[data-mf-motion="reduce"\] \.v03-quest-track\{transition:none\}/);
  assert.match(css,/\.v03-quest-turn\{[^}]*width:24px;height:24px/);assert.match(css,/\.v03-quest-turn::before\{content:'';position:absolute;inset:-10px\}/,'24 + 2×10 = 44 px to press');
- assert.match(css,/\.v03-quest-pager\{[^}]*font-size:12px/);assert.match(css,/@media \(pointer:coarse\)\{\.v03-quest-pager\{font-size:13px\}\}/);
+ assert.match(css,/\.v03-quest-pager\{[^}]*font-size:calc\(13px \* var\(--hud-text,1\)\)/);
  assert.match(css,/\.v03-quest-pager\[hidden\]\{display:none\}/);
  // The strip's own rules animate only transform/opacity.
  for(const [,body] of css.matchAll(/@keyframes v03-count-new[^{]*\{((?:[^{}]*\{[^}]*\})*)\}/g))assert.doesNotMatch(body,/(?:^|[;{])\s*(?!transform|opacity)[a-z-]+\s*:/,'count pulse: transform/opacity only');

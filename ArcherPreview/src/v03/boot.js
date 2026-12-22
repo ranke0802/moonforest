@@ -32,7 +32,7 @@ import {createOrientationGate,isIos} from './orientation-gate.js';
 import {setupUiScale} from './ui-scale.js';
 import {setupAudioMix,mountAudioSettings} from './audio-mix.js';
 import {watchStaleBuild,newBuildOut,checkNewBuild,buildUpdateUrl,runningMainModule} from './stale-build.js';
-import {setupBgm,mountBgmSettings,screenScore} from './bgm.js';
+import {setupBgm,screenScore as scoreOf} from './bgm.js';
 import {createPrologueVoice} from './prologue-voice.js';
 import {setupSpeechMode,mountSpeechSettings} from './speech-mode.js';
 import {setupCameraTurn,mountCameraTurnSettings} from './camera-turn.js';
@@ -116,9 +116,9 @@ export function setupV03(api){
  setupAccessibility({doc,view,storage:prefs});
  // Sound on and off by kind (settings 'sound'): applied to the game's audio now and on every change.
  const audioMix=setupAudioMix({store:prefs,apply:mix=>api.setAudioMix?.(mix)});
- // 0.3's own map and battle music, and the setting that brings the earlier music back (bgm.js). Registered before the
- // first map so the first bed asked for is already the chosen one; files are fetched only when played.
- const bgm=setupBgm({store:prefs,api,onChange:()=>{try{api.setScore?.(scoreOf(state.screen));}catch{/* music is optional */}}});
+ // The game's own map and battle music (bgm.js). Registered before the first map so the first bed asked for is already
+ // one of them; files are fetched only when played.
+ setupBgm(api);
  const hudBlur=createHudBlurDiagnostic({doc,view,storage:prefs,touchDevice:!!api.world?.touchDevice});
  // A run of frames each under 40 ms, or the deadline (a hidden page draws nothing: it waits out the time).
  async function smoothFrames(until,run=12,slowMs=40){
@@ -576,10 +576,7 @@ export function setupV03(api){
  let lastUpdateCheck=0,updateChecking=false,pendingUpdateMain=null;
  // Each screen has its score: the title (and 'drawing the world') the saint's
  // theme with its demo fight silent, the prologue the quiet forest theme
- // (swapped 2026-11-19, user choice); play returns to the map's own music.
- const SCREEN_SCORE=Object.freeze({boot:'elena_saint',title:'elena_saint',resume:'elena_saint',opening:'forest'});
- // The new music set has its own tracks for these screens (bgm.js V03_SCREEN_SCORE); the names here are the earlier set's.
- const scoreOf=value=>screenScore(value,SCREEN_SCORE[value]??null);
+ // (swapped 2026-11-19, user choice; its own track since 2026-12-02); play returns to the map's own music (bgm.js).
  // The black title covers the world until it is revealed: preparation behind it does not wait for frames
  // (boss-preparation.js coverPreparation; ?loadfast=0 keeps the frame pace). Let go at the reveal, on any
  // other screen, on failure and on dispose.
@@ -1018,7 +1015,7 @@ export function setupV03(api){
   simplifyPlainsDistance(dialog.querySelector('#plains-view-distance-select'),t);
   mountSlowFxSettings({doc,host,fx:slowFx,t});
   mountAccessibilitySettings({doc,host,t});
-  mountAudioSettings({doc,host,t});mountBgmSettings({doc,host,t});mountSpeechSettings({doc,host,t});
+  mountAudioSettings({doc,host,t});mountSpeechSettings({doc,host,t});
   mountPlayerTextureSettings({doc,host,t,storage:prefs});
   if(api.world?.v03Remaster)mountRemasterSettings({doc,host,remaster:api.world.v03Remaster,t});
   if(api.thermalGuard)mountThermalSettings({doc,host,guard:api.thermalGuard,t});
@@ -1643,6 +1640,6 @@ export function setupV03(api){
    foes:()=>(battle.encounters??[]).map(foe=>({kind:foe.summonKind??foe.kind,active:!!foe.active,hp:Math.round(foe.brain?.hp??0),x:+(foe.actor?.position.x??0).toFixed(1),z:+(foe.actor?.position.z??0).toFixed(1)})),
   },
   inspect:()=>({story:story.inspect(),combat:combatTarget.inspect(),feel:combatFeel.inspect(),chain:lightChain?.inspect()??null,duel:duel?.inspect()??null,funnel:funnel.inspect(),screen:state.screen,attract:state.attract,slot:save.slot,intent:save.intent,playSeconds:Math.floor(state.playSeconds),worldStarted:state.worldStarted}),
-  dispose(){if(state.disposed)return;state.disposed=true;unwatchStorageError?.();stage2.dispose();party.dispose();delete html.dataset.v03ParryCounter;uncoverTitle();lineMarks?.dispose();lineMarks=null;threatEdge?.dispose();threatEdge=null;if(battle?.combat){battle.combat.isParryRiposte=null;if(battle.combat.onJustGuard===handleJustGuard)battle.combat.onJustGuard=null;if(battle.combat.onSwordParry===handleSwordParry)battle.combat.onSwordParry=null;if(battle.combat.onSwordBlock===handleSwordBlock)battle.combat.onSwordBlock=null;}duel?.dispose();duel=null;cavePreview?.dispose();cavePreview=null;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();loadTrace.dispose();disposeAccessibility();audioMix.dispose();staleBuild.dispose();bgm.dispose();greatAttackFx?.dispose();greatAttackFx=null;attackCues?.dispose();attackCues=null;attackTelegraph?.dispose();attackTelegraph=null;bossSkillVfx?.dispose();bossSkillVfx=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();clearCape();liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
+  dispose(){if(state.disposed)return;state.disposed=true;unwatchStorageError?.();stage2.dispose();party.dispose();delete html.dataset.v03ParryCounter;uncoverTitle();lineMarks?.dispose();lineMarks=null;threatEdge?.dispose();threatEdge=null;if(battle?.combat){battle.combat.isParryRiposte=null;if(battle.combat.onJustGuard===handleJustGuard)battle.combat.onJustGuard=null;if(battle.combat.onSwordParry===handleSwordParry)battle.combat.onSwordParry=null;if(battle.combat.onSwordBlock===handleSwordBlock)battle.combat.onSwordBlock=null;}duel?.dispose();duel=null;cavePreview?.dispose();cavePreview=null;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();loadTrace.dispose();disposeAccessibility();audioMix.dispose();staleBuild.dispose();greatAttackFx?.dispose();greatAttackFx=null;attackCues?.dispose();attackCues=null;attackTelegraph?.dispose();attackTelegraph=null;bossSkillVfx?.dispose();bossSkillVfx=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();clearCape();liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
  };
 }

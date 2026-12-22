@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {GameAudio} from '../src/game-audio.js';
-import {setupBgm,setBgmSet} from '../src/v03/bgm.js';
+import {setupBgm} from '../src/v03/bgm.js';
 
 // 2026-12-02 (user): "튜토리얼에서 늑대 습격부터 일반 전투 음악". The story holds the battle music from the wolf's alert;
 // the fight's own combat state takes it over, and the map music comes back after it.
@@ -11,7 +11,6 @@ const fakeContext=()=>({state:'running',currentTime:0,destination:{name:'out'},s
  createGain(){const g=gainNode();this.gains.push(g);return g;},
  createBufferSource(){const s={playbackRate:{value:1},to:null,started:null,connect(t){this.to=t;},disconnect(){},start(...a){this.started=a;},stop(){}};this.sources.push(s);return s;},
  async decodeAudioData(){return {duration:70,length:70*32000,sampleRate:32000,numberOfChannels:2};},async resume(){this.state='running';},async suspend(){},async close(){this.state='closed';}});
-const store=()=>{const map=new Map();return {getItem:k=>map.has(k)?map.get(k):null,setItem:(k,v)=>map.set(k,String(v)),removeItem:k=>map.delete(k)};};
 const MANIFEST={sounds:{},music:Object.fromEntries(['boss','village','forest','cave','combat','elena_saint','elena_mourning'].map(k=>[k,{url:k+'.mp3',volume:.3}])),ambience:{}};
 async function game({fail=()=>false}={}){
  const ctx=fakeContext(),asked=[];
@@ -24,8 +23,8 @@ async function game({fail=()=>false}={}){
 }
 const settle=async(audio,key)=>{for(let i=0;i<80&&audio.music?.key!==key;i++)await new Promise(r=>setTimeout(r,5));return audio.music?.key;};
 
-test('a held combat plays the combat track of the chosen set and hands over to the fight',async()=>{
- const {audio,api}=await game();setupBgm({store:store(),api});
+test('a held combat plays the game\'s combat track and hands over to the fight',async()=>{
+ const {audio,api}=await game();setupBgm(api);
  await audio.unlock();await audio.loading;audio.setEnvironment('warrior-plains');assert.equal(await settle(audio,'v03_plains'),'v03_plains');
  audio.holdCombat(true);assert.equal(await settle(audio,'v03_combat'),'v03_combat');
  const voice=audio.music;audio.setCombat({active:true});assert.equal(audio.combatHeld,false,'the fight takes over');
@@ -33,8 +32,7 @@ test('a held combat plays the combat track of the chosen set and hands over to t
  audio.setCombat({});assert.equal(await settle(audio,'v03_plains'),'v03_plains','the map music after the fight');
  audio.holdCombat(true);await settle(audio,'v03_combat');audio.holdCombat(false);assert.equal(await settle(audio,'v03_plains'),'v03_plains','released without a fight');
  audio.holdCombat(true);audio.setEnvironment('warrior-v3');assert.equal(audio.combatHeld,false,'a new map drops the hold');assert.equal(await settle(audio,'v03_village'),'v03_village');
- setBgmSet('classic');audio.setEnvironment('warrior-plains');audio.holdCombat(true);assert.equal(await settle(audio,'combat'),'combat','the earlier set plays its own combat music');
- setBgmSet('new');audio.dispose?.();
+ audio.dispose?.();
 });
 
 test('the story holds the music from the alert and lets go when no foe is left alive or the story ends',()=>{

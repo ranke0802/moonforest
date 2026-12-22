@@ -44,7 +44,7 @@ html:has(#app[data-forge-bench]) .v03-hud{visibility:hidden}
 .mf-bench-legend i{grid-row:span 3;align-self:center;width:1.1rem;height:1.1rem;box-sizing:border-box;border-radius:50%;border:3px solid var(--bench-black);box-shadow:0 0 0 1px #fff2c870}
 .mf-bench-legend li[data-zone=perfect] i{border-color:var(--bench-yellow)}.mf-bench-legend li[data-zone=success] i{border-color:var(--bench-green)}
 .mf-bench-legend li[data-zone=near] i{border-color:var(--bench-grey)}
-.mf-bench-legend b{color:#f6e9d0;font-weight:400}.mf-bench-legend span{color:#f0d9a6}.mf-bench-legend small{color:var(--mf-text-3);font-size:.8rem}
+.mf-bench-legend b{color:#f6e9d0;font-weight:400}.mf-bench-legend span{color:#f0d9a6}.mf-bench-legend small{color:var(--mf-text-3);font-size:.82rem}
 .mf-bench-focus{grid-area:focus;position:relative;min-width:0;min-height:0}
 .mf-bench-flat{position:absolute;inset:0;display:none}
 .mf-bench.is-flat .mf-bench-flat{display:block}
@@ -136,9 +136,9 @@ html[data-mf-motion] .mf-bench-result,html[data-mf-motion] .mf-bench .mf-forge-r
   .mf-bench .mf-forge-item{padding:.42rem .55rem}.mf-bench .mf-forge-icon{width:2.6rem}
   .mf-bench .mf-forge-item dl{font-size:.82rem}.mf-bench:not(.is-craft) .mf-forge-item>div>small{display:none}
   .mf-bench.is-craft .mf-forge-item{align-self:stretch;overflow-y:auto}
-  .mf-bench.is-craft .mf-craft-materials{font-size:12.5px}
+  .mf-bench.is-craft .mf-craft-materials{font-size:13px}
   .mf-bench-legend{align-self:stretch;overflow:auto;padding:.3rem .45rem;gap:.15rem}
-  .mf-bench-legend li{grid-template-columns:.9rem auto minmax(0,1fr);column-gap:.35rem;font-size:.8rem}
+  .mf-bench-legend li{grid-template-columns:.9rem auto minmax(0,1fr);column-gap:.35rem;font-size:.82rem}
   .mf-bench-legend i{grid-row:span 2;width:.9rem;height:.9rem;border-width:2px}
   .mf-bench-legend small{grid-column:2/4}
   /* After the strike the result takes the left column, so the bench stays in view. */
@@ -154,7 +154,7 @@ html[data-mf-motion] .mf-bench-result,html[data-mf-motion] .mf-bench .mf-forge-r
 }
 @media (pointer:coarse){
   .mf-bench-legend li,.mf-bench .mf-forge-item dl,.mf-bench-change{font-size:max(13px,.82rem)}
-  .mf-bench-legend small,.mf-bench-saved,.mf-bench .mf-forge-item small{font-size:max(13px,.8rem)}
+  .mf-bench-legend small,.mf-bench-saved,.mf-bench .mf-forge-item small{font-size:13px}
 }
 /* 2026-11-27 audit: the bench takes keyboard focus (tabIndex 0, focused on open); it keeps the
    focus ring the old gauge view had (.mf-forge:focus-visible, v03-ui-tone). */

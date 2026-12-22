@@ -20,20 +20,29 @@ import { createWarriorScabbard, SWORD_COMBAT_LENGTH_SCALE } from './warrior-scab
 import { createSwordTrailV03 } from './sword-trail-v03.js';
 import { createLongswordBiomechanics } from '../longsword-review/longsword-biomechanics.js';
 import { createBladeBindPhysics } from '../longsword-review/blade-bind-physics.js';
-import { createDuelRival, RIVAL_DIFFICULTIES, RIVAL_DIFFICULTY_ORDER } from '../longsword-review/duel-rival.js';
-import { GUARDS, HUB_META } from '../longsword-review/meisterhau-data.js';
+import { createDuelRival, guardName, rivalLevelName, rivalLevelNote, RIVAL_DIFFICULTIES, RIVAL_DIFFICULTY_ORDER } from '../longsword-review/duel-rival.js';
 import { loadTrackedContainer } from '../map-container.js';
+import { blockBodies } from './body-block.js';
+import { RING, ringBeside } from './sparring-ring.js';
+import { t } from './i18n.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const wrapAngle = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 const STYLE_ID = 'v03-doppelganger-style';
+// The bout has its own health, stamina and words: they take the top-left corner, and the everyday vitals, gold, quest
+// panel and tips step aside while it runs (html[data-v03-sparring]), so nothing is shown twice or drawn under it. The
+// width stops short of the tools and the minimap at the right. HUD editor: hud-layout.js 'sparring'.
 const STYLE_CSS = `
-.v03-dop-hud{position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:28;display:flex;flex-direction:column;align-items:center;gap:5px;pointer-events:none;width:min(520px,calc(100vw - 24px))}
+html[data-v03-sparring]:not(:has(#app[data-hud-editing])) :is(#player-hud,#gold-balance,.v03-quest,.v03-tip,.v03-hint,.v03-banner){visibility:hidden!important}
+.v03-dop-hud{position:fixed;top:max(10px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));z-index:28;display:flex;flex-direction:column;align-items:flex-start;gap:5px;pointer-events:none;width:min(600px,calc(100vw / var(--v03-ui,1) - env(safe-area-inset-left) - env(safe-area-inset-right) - 312px))}
+html[data-v03-zoom] .v03-dop-hud{zoom:var(--v03-ui,1)}
 .v03-dop-hud[hidden]{display:none!important}
-.v03-dop-bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;width:100%;padding:6px 12px;border-radius:12px;background:rgba(12,16,22,.82);border:1px solid rgba(235,212,150,.32);box-shadow:0 6px 20px rgba(0,0,0,.45);color:#f3ebd6;font:600 11.5px/1.2 system-ui,'Malgun Gothic',sans-serif;pointer-events:auto}
+.v03-dop-bar{box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px;width:100%;padding:6px 12px;border-radius:var(--mf-radius-lg,6px);background:var(--mf-panel,rgba(12,16,22,.86));border:1px solid var(--mf-line-mid,rgba(235,212,150,.32));box-shadow:0 4px 14px rgba(0,0,0,.4);color:#f3ebd6;font:600 13px/1.2 var(--v03-font,system-ui,sans-serif)}
 .v03-dop-side{display:flex;flex-direction:column;gap:3px;min-width:0}
-.v03-dop-lbl{display:flex;justify-content:space-between;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v03-dop-lbl{display:flex;justify-content:space-between;gap:6px;white-space:nowrap}
+.v03-dop-lbl>span{flex:none}
+.v03-dop-lbl>[data-dop-name]{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .v03-dop-track{height:7px;border-radius:4px;background:rgba(255,255,255,.14);overflow:hidden}
 .v03-dop-fill-p{height:100%;background:linear-gradient(90deg,#6fd38a,#a8e890);transition:width .08s}
 .v03-dop-fill-r{height:100%;background:linear-gradient(90deg,#e06753,#f29e74);margin-left:auto;transition:width .08s}
@@ -44,22 +53,24 @@ const STYLE_CSS = `
 .v03-dop-stam.is-right>i{margin-left:auto;background:linear-gradient(90deg,#ffe07a,#e8b948)}
 .v03-dop-stam.is-low>i{background:linear-gradient(90deg,#e05a47,#ff9676)}
 .v03-dop-stam.is-recovering>i{background:linear-gradient(90deg,#68d8c8,#b6f4e4)}
-.v03-dop-stam-val{font:700 10px/1 system-ui,'Malgun Gothic',sans-serif;color:#ffe69a;min-width:34px;text-align:right;white-space:nowrap}
+.v03-dop-stam-val{font:inherit;line-height:1;color:#ffe69a;min-width:46px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .v03-dop-stam-row.is-right .v03-dop-stam-val{text-align:left}
 .v03-dop-poise{height:2.5px;border-radius:2px;background:rgba(255,255,255,.08);overflow:hidden}
 .v03-dop-poise>i{display:block;height:100%;background:#96b8dc;transition:width .08s}
 .v03-dop-poise.is-right>i{margin-left:auto}
-.v03-dop-mid{display:flex;flex-direction:column;align-items:center;gap:4px}
-.v03-dop-pill{padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.1);font-size:11px;white-space:nowrap}
-.v03-dop-pill.is-bound{background:rgba(242,208,114,.28);color:#fff2be;border:1px solid rgba(255,230,140,.6)}
-.v03-dop-actions{display:flex;gap:5px}
-.v03-dop-btn{padding:3px 9px;border-radius:6px;border:1px solid rgba(235,212,150,.4);background:rgba(30,36,44,.9);color:#f5ebd0;font:600 11px/1.2 system-ui,'Malgun Gothic',sans-serif;cursor:pointer}
-.v03-dop-btn:hover{background:rgba(56,64,76,.95)}
+.v03-dop-pill{padding:3px 9px;border-radius:999px;border:1px solid transparent;background:rgba(255,255,255,.1);font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.v03-dop-pill.is-bound{background:rgba(242,208,114,.28);color:#fff2be;border-color:rgba(255,230,140,.6)}
+.v03-dop-actions{display:flex;flex-wrap:wrap;gap:5px}
+.v03-dop-btn{pointer-events:auto;min-height:28px;padding:3px 10px;border-radius:var(--mf-radius,4px);border:1px solid var(--mf-line-mid,rgba(235,212,150,.4));background:var(--mf-panel-raised,rgba(30,36,44,.9));color:#f5ebd0;font:600 13px/1.2 var(--v03-font,system-ui,sans-serif);cursor:pointer;touch-action:manipulation}
+.v03-dop-btn:hover{border-color:#f2dc9c}
 .v03-dop-btn.is-exit{border-color:rgba(235,118,104,.55);color:#ffd4ce}
-.v03-dop-banner{padding:4px 12px;border-radius:999px;background:rgba(14,18,24,.78);border:1px solid rgba(235,212,150,.28);color:#f5ebd0;font:600 12px/1.3 system-ui,'Malgun Gothic',sans-serif;text-align:center;max-width:100%}
+.v03-dop-banner{box-sizing:border-box;padding:5px 12px;border-radius:var(--mf-radius-lg,6px);background:rgba(14,18,24,.78);border:1px solid rgba(235,212,150,.28);color:#f5ebd0;font:600 13px/1.35 var(--v03-font,system-ui,sans-serif);text-align:left;max-width:100%;overflow-wrap:anywhere}
 .v03-dop-banner.is-bind{border-color:#f2d072;color:#fff3bf}
 .v03-dop-banner.is-counter{border-color:#7be0a2;color:#d6ffdf}
 .v03-dop-banner.is-warn{border-color:#f07864;color:#ffd8d0}
+@media (pointer:coarse){.v03-dop-btn{min-height:44px;padding:3px 12px}}
+/* A narrow upright window has no room beside the tools: the bout's bars go under them. */
+@media (max-width:600px){.v03-dop-hud{top:calc(max(10px,env(safe-area-inset-top)) + 54px);width:calc(100vw / var(--v03-ui,1) - env(safe-area-inset-left) - env(safe-area-inset-right) - 24px)}}
 `;
 
 export const DOPPELGANGER_MAX_HP = 500; // 5x sparring HP (500 vs 500) for extended medieval fencing bouts!
@@ -77,6 +88,7 @@ export function createVillageDoppelganger({
   showDamageNumber,
   flashPoint,
   toast,
+  onHudChange = () => {},
 }) {
   if (!doc.getElementById(STYLE_ID)) {
     const st = doc.createElement('style');
@@ -110,27 +122,25 @@ export function createVillageDoppelganger({
   hud.innerHTML = `
     <div class="v03-dop-bar">
       <div class="v03-dop-side">
-        <div class="v03-dop-lbl"><span data-dop-p-guard>나 · 대련</span><span data-dop-p-hp>500</span></div>
+        <div class="v03-dop-lbl"><span data-dop-name data-dop-p-guard></span><span data-dop-p-hp>500</span></div>
         <div class="v03-dop-track"><div class="v03-dop-fill-p" data-dop-p-bar style="width:100%"></div></div>
-        <div class="v03-dop-stam-row"><div class="v03-dop-stam" data-dop-p-stam-wrap><i data-dop-p-stam style="width:100%"></i></div><span class="v03-dop-stam-val" data-dop-p-stam-val>ST 100</span></div>
+        <div class="v03-dop-stam-row"><div class="v03-dop-stam" data-dop-p-stam-wrap><i data-dop-p-stam style="width:100%"></i></div><span class="v03-dop-stam-val" data-dop-p-stam-val></span></div>
         <div class="v03-dop-poise"><i data-dop-p-poise style="width:100%"></i></div>
       </div>
-      <div class="v03-dop-mid">
-        <span class="v03-dop-pill" data-dop-pill>거리 2.0m</span>
-        <div class="v03-dop-actions">
-          <button type="button" class="v03-dop-btn" data-dop-diff>난이도: 중급</button>
-          <button type="button" class="v03-dop-btn" data-dop-reset>↺ 리셋</button>
-          <button type="button" class="v03-dop-btn is-exit" data-dop-exit>✕ 대련 종료</button>
-        </div>
-      </div>
+      <span class="v03-dop-pill" data-dop-pill></span>
       <div class="v03-dop-side">
-        <div class="v03-dop-lbl"><span data-dop-r-hp>500</span><span data-dop-r-guard>도플갱어</span></div>
+        <div class="v03-dop-lbl"><span data-dop-r-hp>500</span><span data-dop-name data-dop-r-guard></span></div>
         <div class="v03-dop-track"><div class="v03-dop-fill-r" data-dop-r-bar style="width:100%"></div></div>
-        <div class="v03-dop-stam-row is-right"><div class="v03-dop-stam is-right" data-dop-r-stam-wrap><i data-dop-r-stam style="width:100%"></i></div><span class="v03-dop-stam-val" data-dop-r-stam-val>ST 100</span></div>
+        <div class="v03-dop-stam-row is-right"><div class="v03-dop-stam is-right" data-dop-r-stam-wrap><i data-dop-r-stam style="width:100%"></i></div><span class="v03-dop-stam-val" data-dop-r-stam-val></span></div>
         <div class="v03-dop-poise is-right"><i data-dop-r-poise style="width:100%"></i></div>
       </div>
     </div>
-    <div class="v03-dop-banner" data-dop-banner>⚔ 마을 도플갱어 검술 대련</div>
+    <div class="v03-dop-actions">
+      <button type="button" class="v03-dop-btn" data-dop-diff></button>
+      <button type="button" class="v03-dop-btn" data-dop-reset></button>
+      <button type="button" class="v03-dop-btn is-exit" data-dop-exit></button>
+    </div>
+    <div class="v03-dop-banner" data-dop-banner></div>
   `;
   root.appendChild(hud);
 
@@ -187,11 +197,39 @@ export function createVillageDoppelganger({
   let playerKnockdownStarted = false;
   let arenaCenterX = 3.5;
   let arenaCenterZ = -1.2;
+  // Baltan in his chair: {x,z,yaw,watch(at)} from story.js, let go when the bout ends (he belongs to the map).
+  let watcher = null;
+  const seatBody = [0, 0, RING.seat];
+  const middle = { x: 0, z: 0 };
+  const betweenThem = () => {
+    const player = getPlayer?.();
+    middle.x = player ? (player.position.x + rival.pos.x) / 2 : rival.pos.x;
+    middle.z = player ? (player.position.z + rival.pos.z) / 2 : rival.pos.z;
+    return middle;
+  };
   const finisherState = { kind: null, triggered: false, targetX: 0, targetZ: 0 };
   const vNeckWorld = new Vector3();
   const vBeforeRival = new Vector3();
   const vHitPos = new Vector3();
-  const hudCache = { pHp: -1, rHp: -1, pStam: -1, rStam: -1, rRec: false, pPoise: -1, rPoise: -1, pGuard: '', rGuard: '', pill: '', banner: '', bannerCls: '' };
+  // What the HUD shows now, as the values behind the words: t() runs only when one of them changes.
+  const hudCache = {};
+  const forgetHud = () => Object.assign(hudCache, { pHp: -1, rHp: -1, pStam: -1, rStam: -1, rRec: false, pPoise: -1, rPoise: -1, pGuard: '', rGuard: '', bound: null, pill: -1, banner: '', bannerCls: '' });
+  function labelHud() {
+    forgetHud();
+    btnDiff.textContent = t('spar.levelButton', { level: rivalLevelName(rival.difficulty) });
+    btnReset.textContent = t('spar.reset');
+    btnExit.textContent = t('spar.exit');
+    elPGuard.textContent = t('spar.meDuel');
+    elRGuard.textContent = t('spar.double');
+    elPill.textContent = '';
+    elBanner.textContent = t('spar.title');
+  }
+  function showHud(on) {
+    if (hud.hidden === !on) return;
+    hud.hidden = !on;
+    if (on) doc.documentElement.dataset.v03Sparring = ''; else delete doc.documentElement.dataset.v03Sparring;
+    try { onHudChange(); } catch { /* the saved place is taken at the next layout pass */ }
+  }
 
   // Unified Style A calligraphic steel sparks via shared 1-DC pooled particle system (replaces 24 legacy CreateBox meshes).
   function emitSparks(origin, count = 16, speedMul = 1.0, { gold = true, parry = false, clash = false } = {}) {
@@ -204,7 +242,7 @@ export function createVillageDoppelganger({
     }
   }
 
-  // Pick a clear open spot near Baltan (6.3, -1.2) / Player with comfortable sparring distance (~3.7m) so duels NEVER start mid-swing!
+  // Without a ring in front of Baltan (sparring-ring.js): a clear open spot near the origin / the player with comfortable sparring distance (~3.7m), so duels NEVER start mid-swing!
   function findSafeSparringSpots(world, playerPos, origin) {
     const nav = world?.navigation;
     const base = origin ?? playerPos ?? { x: 4.0, z: -1.2 };
@@ -239,7 +277,7 @@ export function createVillageDoppelganger({
     const prevRivalZ = rival.pos.z;
     let spots = null;
     if (!keepPlayerPos) {
-      spots = findSafeSparringSpots(world, player.position, { x: arenaCenterX, z: arenaCenterZ });
+      spots = ringBeside(watcher, world?.navigation, player.position) ?? findSafeSparringSpots(world, player.position, { x: arenaCenterX, z: arenaCenterZ });
       player.position.x = spots.p.x;
       player.position.z = spots.p.z;
       world?.terrain?.place?.(player.position);
@@ -306,7 +344,7 @@ export function createVillageDoppelganger({
     playerKnockdownStarted = Boolean(ctrl?.knockdown?.());
     const player = getPlayer?.();
     if (player) playSound?.('player_hit', { position: player.position, volume: 0.85 });
-    rival.stats.lastBanner = '💀 대련 패배! 쓰러졌다가 일어나면 양측 체력을 초기화해 재대결합니다';
+    rival.stats.lastBanner = t('spar.lost');
     rival.stats.bannerTone = 'warn';
   }
 
@@ -461,13 +499,13 @@ export function createVillageDoppelganger({
     ownerScene = null;
   }
 
-  async function start({ difficulty = 'intermediate', origin = null } = {}) {
+  async function start({ difficulty = 'intermediate', origin = null, watcher: onlooker = null } = {}) {
     if (starting || disposed) return false;
     const world = getWorld?.();
     const player = getPlayer?.();
     if (!world?.scene || world.scene.isDisposed || !player) return false;
     if (world.mapId !== 'village') {
-      toast?.('마을에서 발탄과 대화해야 도플갱어 대련을 시작할 수 있습니다.');
+      toast?.(t('spar.toast.village'));
       return false;
     }
     starting = true;
@@ -481,9 +519,12 @@ export function createVillageDoppelganger({
         arenaCenterX = player.position.x;
         arenaCenterZ = player.position.z;
       }
+      watcher?.watch?.(null);
+      watcher = onlooker;
+      if (watcher) { seatBody[0] = watcher.x; seatBody[1] = watcher.z; }
       if (!rivalRoot || ownerScene !== world.scene) {
         releaseRivalActor();
-        toast?.('도플갱어를 불러오는 중…');
+        toast?.(t('spar.toast.loading'));
         const ok = await spawnRivalActor(world);
         if (!ok || disposed || getWorld?.()?.mapId !== 'village') return false;
       }
@@ -493,19 +534,14 @@ export function createVillageDoppelganger({
       }
       active = true;
       placeDuelists(world);
-      const diffLabel = RIVAL_DIFFICULTIES[rival.difficulty]?.label ?? '중급';
-      btnDiff.textContent = `난이도: ${diffLabel}`;
-      hud.hidden = false;
-      const ls = getLongsword?.();
-      if (!ls?.eligible) {
-        toast?.('도플갱어 대련 시작! (팁: 설정→중세 검술 모드 ON + 방패 해제 시 다이나믹 레버 검술 발동)');
-      } else {
-        toast?.(`⚔ 도플갱어 검술 대련 시작 [${diffLabel}]!`);
-      }
+      labelHud();
+      showHud(true);
+      watcher?.watch?.(betweenThem);
+      toast?.(getLongsword?.()?.eligible ? t('spar.toast.start', { level: rivalLevelName(rival.difficulty) }) : t('spar.toast.plainStart'));
       return true;
     } catch (err) {
       console.warn('[VillageDoppelganger] start failed', err);
-      toast?.('도플갱어 대련을 준비하지 못했습니다.');
+      toast?.(t('spar.toast.failed'));
       stop();
       return false;
     } finally {
@@ -516,7 +552,9 @@ export function createVillageDoppelganger({
   function stop({ silent = false } = {}) {
     const wasActive = active;
     active = false;
-    hud.hidden = true;
+    showHud(false);
+    watcher?.watch?.(null);
+    watcher = null;
     bindPhysics.reset();
     finisherState.kind = null;
     finisherState.triggered = false;
@@ -535,24 +573,24 @@ export function createVillageDoppelganger({
       savedPlayerHp = null;
     }
     releaseRivalActor();
-    if (wasActive && !silent) toast?.('도플갱어 검술 대련을 종료했습니다.');
+    if (wasActive && !silent) toast?.(t('spar.toast.ended'));
   }
 
   btnExit.addEventListener('click', () => stop());
   btnReset.addEventListener('click', () => {
     if (!active) return;
     placeDuelists(getWorld?.());
-    toast?.('대련 위치와 체력을 초기화했습니다.');
+    toast?.(t('spar.toast.reset'));
   });
   btnDiff.addEventListener('click', () => {
     if (!active) return;
     const idx = RIVAL_DIFFICULTY_ORDER.indexOf(rival.difficulty);
     const next = RIVAL_DIFFICULTY_ORDER[(idx + 1) % RIVAL_DIFFICULTY_ORDER.length];
     rival.setDifficulty(next);
-    const meta = RIVAL_DIFFICULTIES[next];
-    btnDiff.textContent = `난이도: ${meta.label}`;
+    const level = rivalLevelName(next);
+    btnDiff.textContent = t('spar.levelButton', { level });
     placeDuelists(getWorld?.());
-    toast?.(`도플갱어 난이도 [${meta.label}] · ${meta.desc}`);
+    toast?.(t('spar.toast.level', { level, desc: rivalLevelNote(next) }));
   });
 
   function canWrestle() {
@@ -578,7 +616,7 @@ export function createVillageDoppelganger({
     const wasBound = bindPhysics.state.active || getLongsword?.()?.state?.mode === 'lever_clash';
     bindPhysics.releaseBind(0.75);
     if (wasBound) {
-      rival.stats.lastBanner = '💨 회피 구르기로 검 경합 이탈!';
+      rival.stats.lastBanner = t('spar.rolledOut');
       rival.stats.bannerTone = 'normal';
     }
     return true;
@@ -591,16 +629,16 @@ export function createVillageDoppelganger({
     if (rival.playerLife.state !== 'alive' || rival.rivalLife.state !== 'alive') return false;
     const d = Vector3.Distance(player.position, rival.pos);
     if (rival.wrestleCooldown > 0.05) {
-      toast?.(`레슬링 재사용 대기 (${rival.wrestleCooldown.toFixed(1)}초)`);
+      toast?.(t('spar.toast.grappleWait', { s: rival.wrestleCooldown.toFixed(1) }));
       return false;
     }
     if (d > 0.96) {
-      toast?.(`몸이 맞닿을 만큼 더 밀착하세요! (${d.toFixed(2)}m / 0.96m 이내)`);
+      toast?.(t('spar.toast.grappleNear', { m: d.toFixed(2) }));
       return false;
     }
     const ctrl = getController?.();
     if (ctrl && !ctrl.spendStamina?.('slash', 10)) {
-      toast?.('스태미나가 부족합니다!');
+      toast?.(t('spar.toast.noStamina'));
       return false;
     }
     // Capture bind state BEFORE releasing bind so bind-to-wrestle is ALWAYS honored!
@@ -698,7 +736,7 @@ export function createVillageDoppelganger({
         : (playerRecoverTimer >= 2.4);
       if (readyToReset) {
         placeDuelists(world, { keepPlayerPos: true });
-        toast?.('대련 체력 초기화 — 다시 시작합니다!');
+        toast?.(t('spar.toast.again'));
         return;
       }
     } else {
@@ -760,10 +798,11 @@ export function createVillageDoppelganger({
     if (rival.roundResetSeq !== lastRoundResetSeq) {
       lastRoundResetSeq = rival.roundResetSeq;
       placeDuelists(world, { keepPlayerPos: true });
-      toast?.('승부 종료 — 양측 HP·스태미나를 초기화해 새 라운드를 시작합니다!');
+      toast?.(t('spar.toast.round'));
       return;
     }
     world.navigation?.constrain?.(rival.pos, vBeforeRival, 0.45);
+    if (watcher) blockBodies(rival.pos, vBeforeRival, seatBody, 1);   // not through Baltan in his chair
     world.terrain?.place?.(rival.pos);
 
     // Smooth player impact knockback recoil from clashes / hits!
@@ -991,7 +1030,7 @@ export function createVillageDoppelganger({
             if (rival.rivalHp <= 0) {
               rival.rivalLife.state = 'falling';
               rival.rivalLife.elapsed = 0;
-              rival.stats.lastBanner = '🏆 도플갱어 격파! 잠시 후 양측 체력을 초기화해 재대결합니다';
+              rival.stats.lastBanner = t('spar.won');
               rival.stats.bannerTone = 'counter';
             }
           }
@@ -1007,7 +1046,7 @@ export function createVillageDoppelganger({
               emitSparks(vHitPos, 12, 0.92, { gold: false });
               flashPoint?.('guard', vHitPos, 0.76);
               playSound?.('block', { position: vHitPos, volume: 0.75 });
-              rival.stats.lastBanner = '🛡 방패로 도플갱어 검격 방어!';
+              rival.stats.lastBanner = t('spar.shieldHeld');
               rival.stats.bannerTone = 'counter';
             } else {
               const dmg = rState.tapAttack ? 12 : 16;
@@ -1083,7 +1122,7 @@ export function createVillageDoppelganger({
       hudCache.pStam = pStamCur;
       const pct = clamp((pStamCur / pStamMax) * 100, 0, 100);
       elPStam.style.width = `${pct.toFixed(1)}%`;
-      elPStamVal.textContent = `ST ${pStamCur}`;
+      elPStamVal.textContent = t('spar.stamina', { n: pStamCur });
       elPStamWrap.classList.toggle('is-low', pStamCur < 18);
     }
     const rStamMax = Math.max(1, rival.rivalMaxStamina ?? 100);
@@ -1094,7 +1133,7 @@ export function createVillageDoppelganger({
       hudCache.rRec = rRec;
       const pct = clamp((rStamCur / rStamMax) * 100, 0, 100);
       elRStam.style.width = `${pct.toFixed(1)}%`;
-      elRStamVal.textContent = rRec ? `회복 ${rStamCur}` : `ST ${rStamCur}`;
+      elRStamVal.textContent = t(rRec ? 'spar.staminaBack' : 'spar.stamina', { n: rStamCur });
       elRStamWrap.classList.toggle('is-recovering', rRec);
       elRStamWrap.classList.toggle('is-low', !rRec && rStamCur < 18);
     }
@@ -1103,24 +1142,25 @@ export function createVillageDoppelganger({
     const rp = Math.round(rival.rivalPoise);
     if (hudCache.rPoise !== rp) { hudCache.rPoise = rp; elRPoise.style.width = `${rp}%`; }
 
-    const pMeta = GUARDS[ls.currentGuard] ?? HUB_META;
-    const nextPG = (ctrl?.state === 'dodge' || ctrl?.action?.state === 'dodge')
-      ? '나 · 회피 구르기'
-      : (ls.active ? `나 · ${pMeta.short}` : '나 · 대련');
-    if (hudCache.pGuard !== nextPG) { hudCache.pGuard = nextPG; elPGuard.textContent = nextPG; }
-    const rMeta = GUARDS[rState.currentGuard] ?? HUB_META;
-    const diffLbl = rival.difficultyMeta?.label ?? '중급';
-    const rRole = rRec ? '호흡회복' : (rState.active ? rMeta.short : (rState.tapAttack ? '일반타' : '대기'));
-    const nextRG = `${rRole} · 도플갱어(${diffLbl})`;
-    if (hudCache.rGuard !== nextRG) { hudCache.rGuard = nextRG; elRGuard.textContent = nextRG; }
-
-    const nextPill = bindPhysics.state.active
-      ? `⚔ 바인드 ${Math.round(bindPhysics.state.leveragePlayer * 100)}%`
-      : `거리 ${Vector3.Distance(player.position, rival.pos).toFixed(2)}m`;
-    if (hudCache.pill !== nextPill) {
+    const rolling = ctrl?.state === 'dodge' || ctrl?.action?.state === 'dodge';
+    const nextPG = rolling ? 'roll' : ls.active ? ls.currentGuard : 'duel';
+    if (hudCache.pGuard !== nextPG) {
+      hudCache.pGuard = nextPG;
+      elPGuard.textContent = rolling ? t('spar.meRoll') : ls.active ? t('spar.meGuard', { guard: guardName(nextPG, 'zwerch_hub') }) : t('spar.meDuel');
+    }
+    const nextRG = rRec ? 'rest' : rState.active ? rState.currentGuard : rState.tapAttack ? 'tap' : 'wait';
+    if (hudCache.rGuard !== nextRG) {
+      hudCache.rGuard = nextRG;
+      elRGuard.textContent = t('spar.doubleLine', { role: !rRec && rState.active ? guardName(nextRG, 'zwerch_hub') : t('spar.role.' + nextRG) });
+    }
+    // Percent while the blades are bound, tenths of a metre otherwise.
+    const bound = bindPhysics.state.active;
+    const nextPill = Math.round(bound ? bindPhysics.state.leveragePlayer * 100 : Vector3.Distance(player.position, rival.pos) * 10);
+    if (hudCache.pill !== nextPill || hudCache.bound !== bound) {
       hudCache.pill = nextPill;
-      elPill.textContent = nextPill;
-      elPill.classList.toggle('is-bound', bindPhysics.state.active);
+      hudCache.bound = bound;
+      elPill.textContent = bound ? t('spar.bind', { n: nextPill }) : t('spar.range', { m: (nextPill / 10).toFixed(1) });
+      elPill.classList.toggle('is-bound', bound);
     }
 
     const nextBCls = rival.stats.bannerTone === 'bind' ? 'v03-dop-banner is-bind'

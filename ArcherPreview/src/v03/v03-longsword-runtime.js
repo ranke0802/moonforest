@@ -20,6 +20,7 @@ import { evaluateSwordParry, SWORD_PARRY_CONFIG } from './sword-parry.js';
 import { guardMeetsLine, LINE_GUARD } from './attack-lines.js';
 import { POINTER_LOCK_GRACE_MS } from '../longsword-review/lever-pad-ui.js';
 import { t } from './i18n.js';
+import { guardCutDamage } from './strike-power.js';
 import { SWORD_GUARD_ICON } from './swordsmanship-mode.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -73,7 +74,7 @@ body.v03-ls-cursor-hidden,body.v03-ls-cursor-hidden *{cursor:none!important}
 .v03-ls-wrestle-btn svg{width:54%;height:54%;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .v03-ls-wrestle-btn>svg.is-grapple,.v03-ls-wrestle-btn.is-ready>svg.is-blade{display:none}
 .v03-ls-wrestle-btn.is-ready>svg.is-grapple{display:block}
-.v03-ls-wrestle-btn>kbd{position:absolute;left:calc(100% + 5px);top:50%;transform:translateY(-50%);display:grid;place-items:center;min-width:var(--mf-kbd-size,20px);height:var(--mf-kbd-size,20px);padding:0 4px;font:11px/1 var(--v03-font,MoonforestUI,sans-serif);color:var(--mf-kbd-ink,#eadfbd);background:var(--mf-kbd-bg,#1d241ccc);border:1px solid var(--mf-kbd-line,#a39369);border-radius:var(--mf-radius,4px);box-shadow:inset 0 -2px 0 #0b080c;pointer-events:none}
+.v03-ls-wrestle-btn>kbd{position:absolute;left:calc(100% + 5px);top:50%;transform:translateY(-50%);display:grid;place-items:center;min-width:var(--mf-kbd-size,20px);height:var(--mf-kbd-size,20px);padding:0 4px;font:13px/1 var(--v03-font,MoonforestUI,sans-serif);color:var(--mf-kbd-ink,#eadfbd);background:var(--mf-kbd-bg,#1d241ccc);border:1px solid var(--mf-kbd-line,#a39369);border-radius:var(--mf-radius,4px);box-shadow:inset 0 -2px 0 #0b080c;pointer-events:none}
 .v03-ls-wrestle-btn.is-ready{opacity:.92;border-color:#ffe7a6;color:#fff6d6;box-shadow:0 0 10px rgba(255,216,122,.65)}
 #app[data-hud-input=touch] .v03-ls-wrestle-btn{right:auto;bottom:auto;left:calc(80% - env(safe-area-inset-right) * .5);top:calc(64% - env(safe-area-inset-bottom) * .4);width:var(--hud-v1-small,60px);height:var(--hud-v1-small,60px);transform:translate(-50%,-50%)}
 #app[data-hud-input=touch] .v03-ls-wrestle-btn:active{transform:translate(-50%,-50%) scale(var(--mf-press-scale,.94))}
@@ -93,18 +94,6 @@ function makeWedgePath(cx, cy, rIn, rOut, degStart, degEnd) {
   const span = ((degEnd - degStart) % 360 + 360) % 360;
   const large = span > 180 ? 1 : 0;
   return `M ${x1.toFixed(1)} ${y1.toFixed(1)} A ${rOut} ${rOut} 0 ${large} 1 ${x2.toFixed(1)} ${y2.toFixed(1)} L ${x3.toFixed(1)} ${y3.toFixed(1)} A ${rIn} ${rIn} 0 ${large} 0 ${x4.toFixed(1)} ${y4.toFixed(1)} Z`;
-}
-
-// Guard-to-guard strike base damage scaled cleanly for 0.3 RPG combat (light 1st hit = 20).
-function strikeBaseDamage(tr) {
-  if (!tr) return 20;
-  if (tr.arcStyle === 'thrust') return 25;
-  if (tr.arcStyle === 'behind_head') return 28;
-  if (tr.arcStyle === 'spin_cleave') return 36;
-  const tier = tr.powerTier ?? 1;
-  if (tier >= 3) return 36;
-  if (tier === 2) return 26;
-  return 20;
 }
 
 // Compute crescent sword-wave roll angle (radians from warrior's left toward up) matching the
@@ -1390,7 +1379,7 @@ export function createV03LongswordRuntime({
 
     // Build main-game compatible strike sample whenever cutting/thrusting so ALL monsters & scenery react!
     if (!ls.activeCut) return null;
-    const baseDmg = strikeBaseDamage(tr);
+    const baseDmg = guardCutDamage(tr);
     const isFromVomTag = ls.fromGuard === 'vom_tag';
     const isHeavyStrike = Boolean(pTier >= 3 || tr?.heavy || tr?.arcStyle === 'thrust' || tr?.arcStyle === 'execute_neck' || tr?.arcStyle === 'spin_cleave');
     const boosted = boostSwordStrike({ id: tr?.kind ?? 'longsword', damage: baseDmg, heavy: isHeavyStrike, interruptsBoss: isHeavyStrike }, attackBonus);

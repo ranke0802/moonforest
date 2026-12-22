@@ -22,6 +22,7 @@ import {createPartyMagic,strikeFoe} from './party-magic.js';
 import {loadStrokes} from './party-strokes.js';
 import {openSpot} from './party-ground.js';
 import {createPartySword} from './party-sword.js';
+import {allyBolt,allyCut,allySwing,lightBolt,lightLance} from '../strike-power.js';
 import {POSES,createActorPose,layBody} from './party-poses.js';
 
 export const PARTY=Object.freeze({
@@ -185,7 +186,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   if(c.kind==='heal'){healAll();return;}
   if(c.kind==='bless'){bless();return;}
   const lance=c.kind==='lance';if(c.target&&!(c.target.active&&c.target.brain?.hp>0))c.target=nearestFoe(hero().position,CAST.reach,c.yaw);
-  magic.cast({from:handOf(body,c.yaw,lance?.62:.5,1.18),yaw:c.yaw,target:c.target,damage:lance?74+attack()*2.6:24+attack()*.95,heavy:lance,dark:dark?1:0,pierce:lance?1:0});
+  magic.cast({from:handOf(body,c.yaw,lance?.62:.5,1.18),yaw:c.yaw,target:c.target,damage:lance?lightLance(attack()):lightBolt(attack()),heavy:lance,dark:dark?1:0,pierce:lance?1:0});
   sound(lance?'slash_heavy':'bow_release',{volume:lance?.42:.3,rate:lance?1.55:1.9});
  }
  function healAll(){
@@ -247,7 +248,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   if(fencing){
    allyStroke=null;const now=duelist.state,moving=duelist.cutting;
    if(moving&&now.strikeId!==cutId){cutId=now.strikeId;const heavy=(now.transition?.powerTier??1)>=3;sound(heavy?'slash_heavy':'slash',{volume:heavy?.34:.3,rate:(heavy?1:.98)+Math.random()*.14,position:body.place});}
-   duelist.blows(b?.encounters,ally.self,struck,(foe,{power,heavy,sweep})=>{const p=foe.actor.position,dx=p.x-ally.self.x,dz=p.z-ally.self.z,d=Math.hypot(dx,dz)||1,result=blowOf(foe,{damage:(26+attack()*.95)*power,heavy,stun:heavy?.32:.17,force:sweep?4.4:heavy?4.2:2.6,x:dx/d,z:dz/d});if(result==='hit')sound('sword_hit_flesh',{volume:.34,rate:.95+Math.random()*.12,position:p});});
+   duelist.blows(b?.encounters,ally.self,struck,(foe,{power,heavy,sweep})=>{const p=foe.actor.position,dx=p.x-ally.self.x,dz=p.z-ally.self.z,d=Math.hypot(dx,dz)||1,result=blowOf(foe,{damage:allyCut(attack(),power),heavy,stun:heavy?.32:.17,force:sweep?4.4:heavy?4.2:2.6,x:dx/d,z:dz/d});if(result==='hit')sound('sword_hit_flesh',{volume:.34,rate:.95+Math.random()*.12,position:p});});
   }else if(out.act==='strike'&&strokes){
    const cut=strokes.cuts[Math.floor(Math.random()*strokes.cuts.length)];allyStroke={cut,target:out.target,hit:false};strokeAt=0;ally.hold(cut.seconds*.92);body.stroke(cut.write,{restart:true});placeSword(true);sound('slash',{volume:.3,rate:.94+Math.random()*.12,position:actor.position});
   }else if(out.act==='cast'){
@@ -259,12 +260,12 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
    strokeAt+=dt;const s=allyStroke;
    if(s.cut){
     const u=strokeAt/s.cut.seconds;if(u>.18&&u<.55&&s.target?.active){const p=s.target.actor.position,gap=Math.hypot(p.x-ally.self.x,p.z-ally.self.z)-(s.target.radius??.5);if(gap>.95)ally.lunge(Math.min(gap-.95,dt*2.6),nav,limit);}
-    if(!s.hit&&strokeAt>=s.cut.hit){s.hit=true;const foe=s.target;if(foe?.active&&foe.brain?.hp>0){const p=foe.actor.position,dx=p.x-ally.self.x,dz=p.z-ally.self.z,d=Math.hypot(dx,dz)||1;if(d<2.1+(foe.radius??.5)){const result=blowOf(foe,{damage:(30+attack()*1.05)*s.cut.power,heavy:false,stun:.16,x:dx/d,z:dz/d});if(result==='hit')sound('boss_hit',{volume:.26,rate:1.06,position:p});}}}
+    if(!s.hit&&strokeAt>=s.cut.hit){s.hit=true;const foe=s.target;if(foe?.active&&foe.brain?.hp>0){const p=foe.actor.position,dx=p.x-ally.self.x,dz=p.z-ally.self.z,d=Math.hypot(dx,dz)||1;if(d<2.1+(foe.radius??.5)){const result=blowOf(foe,{damage:allySwing(attack(),s.cut.power),heavy:false,stun:.16,x:dx/d,z:dz/d});if(result==='hit')sound('boss_hit',{volume:.26,rate:1.06,position:p});}}}
     if(strokeAt>=s.cut.seconds)allyStroke=null;
    }else{
     const lead=(s.cast.at-s.cast.from)/s.cast.rate;
     if(!s.hit&&strokeAt>=lead){s.hit=true;const yaw=ally.self.yaw;if(s.heal){const max=b.playerMaxHp??1,before=b.combat.hp;if(before>0){b.combat.hp=Math.min(max,before+Math.round(max*.18));const got=Math.round(b.combat.hp-before);if(got>0)api.showHealNumber?.(got);b.onChange?.(b);}magic.ring({radius:1.7,seconds:1.4,dark:dark?1:0,follow:()=>actor.position});sound('heal_start',{volume:.4,rate:1.1});}
-     else if(s.target?.active){magic.cast({from:handOf(body,yaw,.5,1.18),yaw,target:s.target,damage:22+attack()*.85,dark:dark?1:0});sound('bow_release',{volume:.2,rate:1.9,position:actor.position});}}
+     else if(s.target?.active){magic.cast({from:handOf(body,yaw,.5,1.18),yaw,target:s.target,damage:allyBolt(attack()),dark:dark?1:0});sound('bow_release',{volume:.2,rate:1.9,position:actor.position});}}
     if(strokeAt>=(s.cast.end-s.cast.from)/s.cast.rate)allyStroke=null;
    }
   }
