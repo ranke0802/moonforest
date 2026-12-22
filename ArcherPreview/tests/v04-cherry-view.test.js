@@ -10,12 +10,12 @@ import {CHERRY_VIEW,behindEye,createCherryRoad} from '../src/v03/cherry-trees.js
 
 // A road that runs along z: a tree by the player, one close behind the eye, one far ahead, one far behind.
 const PLACES=[{x:3,z:6,yaw:0,scale:1},{x:-3,z:-20,yaw:1,scale:1},{x:3,z:80,yaw:2,scale:1},{x:-3,z:-80,yaw:3,scale:1}].map((p,i)=>({...p,id:'t'+i}));
-async function road(){
+async function road({world={},places=PLACES,season='green'}={}){
  const engine=new NullEngine({renderWidth:800,renderHeight:400}),scene=new Scene(engine);scene.useRightHandedSystem=true;
  // Behind the player, looking up the road (+z).
  const camera=new ArcRotateCamera('c',-Math.PI/2,1.3,8,new Vector3(0,1.4,0),scene);
  const load=async()=>{const meshes=['cherry-near','cherry-far','cherry-swatch'].map(name=>{const mesh=CreateBox(name,{size:1},scene);mesh.material=new StandardMaterial(name,scene);return mesh;});return {meshes,materials:[],transformNodes:[],own(){},dispose(){for(const mesh of meshes)mesh.dispose();}};};
- const cherries=createCherryRoad({world:{terrain:{heightAt:()=>0}},scene,places:PLACES,season:'green',random:()=>.5,load});await cherries.settled;
+ const cherries=createCherryRoad({world:{terrain:{heightAt:()=>0},...world},scene,places,season,random:()=>.5,load});await cherries.settled;
  return {engine,scene,camera,cherries};
 }
 test('a tree behind the eye is told from one ahead, whichever way the scene is handed',()=>{
@@ -34,4 +34,21 @@ test('only a far tree behind the eye is left out, and a cut to the other side br
  camera.alpha=Math.PI/2;scene.render();cherries.update(.001);seen=cherries.inspect();
  assert.deepEqual(PLACES.map(p=>cherries.drawn(p.id)),[true,true,false,true]);assert.equal(seen.far,1);
  cherries.dispose();engine.dispose();
+});
+test('the view distance the player chose reaches the trees: one that is nothing but fog is not drawn',async()=>{
+ const {plainsRenderRange}=await import('../src/plains-view-distance.js'),at=z=>({id:'z'+z,x:0,z,yaw:0,scale:1}),plains=plainsViewDistance=>({mapId:'great-plains',gameplayV03:true,touchDevice:true,plainsViewDistance});
+ for(const [chosen,seen] of [[2.4,[true,true,true]],[1,[true,true,false]]]){
+  const world=plains(chosen),end=plainsRenderRange(world).fogEnd,{engine,scene,cherries}=await road({world,places:[at(10),at(110),at(140)]});
+  scene.fogEnd=end;cherries.update(1);scene.render();cherries.update(1);
+  assert.deepEqual(['z10','z110','z140'].map(id=>cherries.drawn(id)),seen,`view distance ${chosen}, fog ends at ${end.toFixed(0)} m`);
+  // Weather that thickens the fog, or a scene that opens it, is never taken for the end of what can be seen.
+  if(chosen===1){scene.fogEnd=60;cherries.update(1);assert.equal(cherries.drawn('z110'),true);scene.fogEnd=500;cherries.update(1);assert.equal(cherries.drawn('z140'),true);}
+  cherries.dispose();engine.dispose();
+ }
+});
+test('the fallen petals go with the last tree that is drawn, and come back with the first',async()=>{
+ const {engine,scene,camera,cherries}=await road({season:'bloom',places:[{id:'a',x:0,z:70,yaw:0,scale:1},{id:'b',x:2,z:76,yaw:0,scale:1}]}),fallen=scene.getMeshByName('v04-cherry-fallen');
+ scene.render();cherries.update(1);assert.equal(fallen.isEnabled(false),true);
+ camera.alpha=Math.PI/2;scene.render();cherries.update(1);assert.equal(cherries.drawn('a'),false);assert.equal(fallen.isEnabled(false),false);
+ camera.alpha=-Math.PI/2;scene.render();cherries.update(1);assert.equal(fallen.isEnabled(false),true);cherries.dispose();engine.dispose();
 });

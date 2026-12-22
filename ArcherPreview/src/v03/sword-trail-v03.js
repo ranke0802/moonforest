@@ -188,7 +188,8 @@ const splashFragmentSource = `
   }
 `;
 
-export function createSwordTrailV03(scene, { enabled = true, prepare = true, onError = () => {}, compile = (material, mesh) => material.forceCompilationAsync(mesh) } = {}) {
+// shown(): the player's own setting, for the blades of others: asked each frame, so turning it off reaches them at once.
+export function createSwordTrailV03(scene, { shown = null, enabled = shown?.() ?? true, prepare = true, onError = () => {}, compile = (material, mesh) => material.forceCompilationAsync(mesh) } = {}) {
   const atlas = acquireVfxAtlas(scene);
   const vertCount = (TRAIL_SEGS + 1) * 2;
   const positions = new Float32Array(vertCount * 3);
@@ -476,8 +477,16 @@ export function createSwordTrailV03(scene, { enabled = true, prepare = true, onE
     }
   }
 
+  function setEnabled(value) {
+    enabled = !!value;
+    if (!enabled) clear();
+    else { if (failed) failed = false; warm(); }
+  }
+
   function update(sample, state, time, style = 'original', lift = 0, tier = null) {
-    if (disposed || !enabled || !prepared) return;
+    if (disposed) return;
+    if (shown && !!shown() !== enabled) setEnabled(!enabled);
+    if (!enabled || !prepared) return;
     if (!Number.isFinite(time)) return;
     const swordState = state === 'slash' || state === 'attack' || state === 'judgment' || state === 'longsword';
     if (!count && !liveSplashes && (!swordState || !sample?.contacts?.length)) { lastTime = null; return; }
@@ -592,11 +601,7 @@ export function createSwordTrailV03(scene, { enabled = true, prepare = true, onE
   return {
     update,
     clear,
-    setEnabled(value) {
-      enabled = !!value;
-      if (!enabled) clear();
-      else { if (failed) failed = false; warm(); }
-    },
+    setEnabled,
     inspect: () => ({
       enabled, prepared, failed, activeSegments: count, capacity: SAMPLE_CAP,
       liveSplashes, splashCapacity: SPLASH_CAP,

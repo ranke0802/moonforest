@@ -90,6 +90,7 @@ export function createVillageDoppelganger({
   flashPoint,
   toast,
   onHudChange = () => {},
+  swordTrails = () => true, // the player's setting for the trail of a blade
 }) {
   if (!doc.getElementById(STYLE_ID)) {
     const st = doc.createElement('style');
@@ -462,7 +463,7 @@ export function createVillageDoppelganger({
     savedSpineQuat = null;
     floorRing = ring;
     rival.ctrl.setClipDurations({ slash: anim.durations.slash, attack: anim.durations.attack });
-    try { rivalTrail = createSwordTrailV03(scene, { enabled: true }); } catch { rivalTrail = null; }
+    try { rivalTrail = createSwordTrailV03(scene, { shown: swordTrails }); } catch { rivalTrail = null; }
     return true;
   }
 

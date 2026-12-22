@@ -41,7 +41,7 @@ export function createPartyRival({api,doc,host,name='리카',sound=()=>{},makeFe
   // Her body, behind whatever covers the screen. Asked again after a failure, it tries again.
   load(){
    const world=api.world;scene=world?.scene;if(!scene||disposed)return Promise.resolve(false);
-   return job??=Promise.resolve(makeFencer({scene,world,visible:true,base:new URL((()=>{try{return import.meta.env.BASE_URL??'./';}catch{return './';}})()+'assets/',doc.defaultView?.location?.href??'http://localhost/'),isCurrent:()=>!disposed&&api.world?.scene===scene}))
+   return job??=Promise.resolve(makeFencer({scene,world,visible:true,trails:()=>api.swordTrails?.()!==false,base:new URL((()=>{try{return import.meta.env.BASE_URL??'./';}catch{return './';}})()+'assets/',doc.defaultView?.location?.href??'http://localhost/'),isCurrent:()=>!disposed&&api.world?.scene===scene}))
     .then(made=>{if(!made||disposed){made?.dispose();return false;}fencer=made;observer=scene.onBeforeRenderObservable?.add(draw)??null;duelist.ctrl.triggerGuard('vom_tag',{keepHolding:true});return true;})
     .catch(error=>{job=null;if(error?.name!=='AbortError')console.warn('[MoonForest 0.4] rival unavailable',error);return false;});
   },

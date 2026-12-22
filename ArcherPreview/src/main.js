@@ -433,6 +433,8 @@ let jumpPose=null,jumpSurfaces=null,footDust=null,playerGaze=null,warriorScabbar
 // render() scratch: positions before a move (read by the constraint calls only) and the run step.
 const recoilBefore=new Vector3(),rollBefore=new Vector3(),moveBefore=new Vector3(),moveForward=new Vector3(),moveRight=new Vector3(),moveDirection=new Vector3(),moveStep=new Vector3();
 const frameMovement={x:0,y:0,run:false,alive:true,backpedal:false,worldX:0,worldZ:0};const NO_DIRECTION=Object.freeze({x:0,z:0});
+// The shadows on the ground of the lowest quality: the story's cast, the companions of chapter 2 and the double in the ring.
+function forEachStandingShadow(fn){world?.v03?.story?.forEachCastShadow?.(fn);world?.v03?.party?.forEachShadow?.(fn);const double=world?.villageDoppelganger?.position;if(double)fn(double.x,double.y,double.z,.56,.56,0);}
 const backpedalPoseContext={dt:0,active:false,movedDist:0,floorY:0,bodyScale:1,mode:'backpedal',localFwd:0,localRight:0};
 const actorShadowState={player:null,playerVisible:true,horse:null,encounters:null,forEachNpc:null,sceneryRecords:null,lighting:null,terrain:null};
 // Existing action sounds (no new audio): the push, the roll, the landing; the plunge drop swings.
@@ -1930,7 +1932,7 @@ function render(dt) {
     world.plainsDecor.updateLeaves(dt,actor?.position,exploring);
   }
   if(world.actorContactShadows){
-    actorShadowState.player=actor;actorShadowState.playerVisible=actor?.isEnabled?.()!==false;actorShadowState.horse=world.riding;actorShadowState.encounters=boss?.encounters;actorShadowState.forEachNpc=world.v03?.story?.forEachCastShadow;actorShadowState.sceneryRecords=world.villageVisibility?.records??null;actorShadowState.lighting=world.lighting;actorShadowState.terrain=world.terrain;
+    actorShadowState.player=actor;actorShadowState.playerVisible=actor?.isEnabled?.()!==false;actorShadowState.horse=world.riding;actorShadowState.encounters=boss?.encounters;actorShadowState.forEachNpc=forEachStandingShadow;actorShadowState.sceneryRecords=world.villageVisibility?.records??null;actorShadowState.lighting=world.lighting;actorShadowState.terrain=world.terrain;
     world.actorContactShadows.update(actorShadowState);
   }
   try{world.v03?.beforeRender?.();world.scene.render(!(world.caveCamera?.applied||world.outdoorCamera?.applied));}finally{world.v03?.afterRender?.();}
@@ -2939,7 +2941,7 @@ try {
           playSound:(cue,opts)=>{try{audio.play(cue,opts);}catch{}},
           showDamageNumber:(pos,dmg,heavy,kind)=>{try{damageNumbers?.show?.(pos,dmg,heavy,kind);}catch{}},
           flashPoint:(kind,pos,scale=1)=>{try{if(pos)world.v03?.surfaceImpact?.(pos,kind==='heavy',false,kind,true,scale);}catch{}},
-          toast,onHudChange:()=>hudLayout?.refresh?.(),
+          toast,onHudChange:()=>hudLayout?.refresh?.(),swordTrails:()=>swordTrailSettings.enabled,
         });
       }).catch(err=>{doppelgangerTask=null;console.warn('[Doppelganger]',err);return null;});
       return doppelgangerTask;
@@ -2965,6 +2967,7 @@ try {
       // Chapter 2 (v03/party): the player's model to hide and to copy, what a blow is worth, how far one may go.
       playerModel:()=>container,attackPower:()=>townServices?.attackPower??0,movementLimit,cancelAttack:()=>{cancelAttackInput();world.v03Longsword?.reset?.();},
       viewProjection:()=>world.scene?.getTransformMatrix?.()?.m??null,
+      swordTrails:()=>swordTrailSettings.enabled,
       startDoppelgangerDuel:async opts=>{
         if(swordsmanshipMode())await ensureV03Longsword();
         const dop=await ensureVillageDoppelganger();

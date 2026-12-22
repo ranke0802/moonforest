@@ -3,7 +3,7 @@
 export const MAX_ARROWS=3;
 const STYLE_ID='v03-threat-edge-style',CSS=`
 .v03-threat-edge{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:23}
-.v03-threat-edge>i{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;opacity:0;will-change:transform,opacity;transition:opacity .1s linear}
+.v03-threat-edge>i{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;opacity:0;transition:opacity .1s linear}
 .v03-threat-edge>i>svg{width:100%;height:100%;display:block;fill:#ffb35a;stroke:#3a1408;stroke-width:1.4;filter:drop-shadow(0 0 5px #ff7a2ab0)}
 .v03-threat-edge>i.is-near>svg{fill:#ff5a3c}
 `;
@@ -18,7 +18,8 @@ export function createThreatEdge({doc,host}){
  const arrows=Array.from({length:MAX_ARROWS},()=>{const node=doc.createElement('i');node.innerHTML='<svg viewBox="0 0 24 24"><path d="M3 5l18 7-18 7 5-7z"/></svg>';layer.append(node);return {node,shown:false,near:false,x:NaN,y:NaN};});
  host.append(layer);
  const side={x:0,y:0,behind:false,seen:false};let any=false;
- const put=(arrow,shown)=>{if(arrow.shown!==shown){arrow.shown=shown;arrow.node.style.opacity=shown?'1':'0';}};
+ // A layer of its own only while it points at somebody.
+ const put=(arrow,shown)=>{if(arrow.shown!==shown){arrow.shown=shown;arrow.node.style.opacity=shown?'1':'0';arrow.node.style.willChange=shown?'transform,opacity':'';}};
  return {
   element:layer,
   // box: the element the arrows run along; its size is read only for a foe that needs an arrow (reading it asks for layout).

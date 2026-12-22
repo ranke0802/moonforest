@@ -18,13 +18,17 @@ const toFrame=(out,v)=>{out.set(0,0,0);up.scaleToRef(v[0],scratch);out.addInPlac
 // nodes: the rig's transform nodes when they are not all under root by name
 // (the NPC runtime prefixes some); names match exactly or by their last part.
 // left: which way along the root's own X the body's left lies (rigs differ; measured by the caller).
-export function createBonePose(root,chains,{nodes=null,reuseHierarchy=false,left=1}={}){
+// kept: the caller brings the rig up to date itself before every apply (pose-matrices.js createJointLine).
+export function createBonePose(root,chains,{nodes=null,reuseHierarchy=false,kept=false,left=1}={}){
  const list=nodes??root.getDescendants(false),byName=new Map();
  for(const node of list){byName.set(node.name,node);const cut=Math.max(node.name.lastIndexOf(' '),node.name.lastIndexOf('.'));if(cut>=0){const tail=node.name.slice(cut+1);if(!byName.has(tail))byName.set(tail,node);}}
  const links=chains.map(row=>Array.isArray(row)?{bone:byName.get(row[0]),child:byName.get(row[1]),first:row[2],second:row[3]??null}:{bone:byName.get(row.twist),a:byName.get(row.a),child:byName.get(row.b),twist:true,face:row.face===true}).filter(link=>link.bone&&link.child&&link.bone.parent&&(!link.twist||link.a));
+ if(kept)reuseHierarchy=true;
  const hips=byName.get('mixamorig:Hips')??null,leftFoot=byName.get('mixamorig:LeftFoot')??null,rightFoot=byName.get('mixamorig:RightFoot')??null;
  return {
   get ready(){return links.length>0;},
+  // The joints it reads and turns.
+  joints(){const all=[];for(const link of links)all.push(link.bone,link.child,link.a);return all.filter(Boolean);},
   get hips(){return hips;},
   // Height of the hips joint above the root after the pose.
   hipsAbove(){if(!hips)return 0;root.computeWorldMatrix(true);hips.computeWorldMatrix(true);return hips.absolutePosition.y-root.absolutePosition.y;},
@@ -37,8 +41,8 @@ export function createBonePose(root,chains,{nodes=null,reuseHierarchy=false,left
    // The rider's joints all descend from this actor. After the animation blend,
    // invalidate them once, then invalidate only branches touched by the solve.
    // Story poses can supply a separate node hierarchy and keep the forced walk.
-   if(reuseHierarchy)root.markAsDirty();
-   const m=root.computeWorldMatrix(true);
+   if(reuseHierarchy&&!kept)root.markAsDirty();
+   const m=root.computeWorldMatrix(!kept);
    Vector3.TransformNormalToRef(Vector3.UpReadOnly,m,up);up.normalize();
    Vector3.TransformNormalToRef(Vector3.RightReadOnly,m,side);side.normalize();if(left<0)side.scaleInPlace(-1);
    Vector3.TransformNormalToRef(FORWARD,m,front);front.normalize();
@@ -73,19 +77,19 @@ export function createBonePose(root,chains,{nodes=null,reuseHierarchy=false,left
 // 0 marks a foot: its heel lying down, and standing the ankle's height over the root (`sole`, measured
 // on his feet). lift(sole): how far the root must be above the ground for the lowest joint to rest on
 // it, read after the pose is set. Nothing is allocated per call.
-export function createGroundContact(root,rows,{nodes=null,heel=.07}={}){
+export function createGroundContact(root,rows,{nodes=null,heel=.07,kept=false}={}){
  const list=nodes??root.getDescendants(false),byName=new Map();
  for(const node of list){byName.set(node.name,node);const cut=Math.max(node.name.lastIndexOf(' '),node.name.lastIndexOf('.'));if(cut>=0){const tail=node.name.slice(cut+1);if(!byName.has(tail))byName.set(tail,node);}}
  const joints=[],radii=[];
  for(const row of rows){const node=byName.get(row[0]);if(node){joints.push(node);radii.push(row[1]);}}
  return {
-  get ready(){return joints.length>0;},
+  get ready(){return joints.length>0;},joints:()=>joints.slice(),
   lift(sole=0){
    if(!joints.length)return 0;
-   const m=root.computeWorldMatrix(true).m,scale=Math.hypot(m[4],m[5],m[6])||1,upright=Math.max(0,Math.min(1,m[5]/scale)),base=root.absolutePosition.y,foot=heel*scale+(sole-heel*scale)*upright;
+   const m=root.computeWorldMatrix(!kept).m,scale=Math.hypot(m[4],m[5],m[6])||1,upright=Math.max(0,Math.min(1,m[5]/scale)),base=root.absolutePosition.y,foot=heel*scale+(sole-heel*scale)*upright;
    let need=-Infinity;
    for(let i=0;i<joints.length;i++){
-    const joint=joints[i];joint.computeWorldMatrix(true);
+    const joint=joints[i];joint.computeWorldMatrix(!kept);
     const radius=radii[i]<0?foot:radii[i]*scale,gap=radius-(joint.absolutePosition.y-base);
     if(gap>need)need=gap;
    }
