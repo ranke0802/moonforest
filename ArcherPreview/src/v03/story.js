@@ -18,7 +18,7 @@ import {createHudOccupancy} from './hud-occupancy.js';
 import {createGuideTrack} from './guide-track.js';
 import {guideRoadWeight} from './guide-roads.js';
 import {PLAINS_MONSTER_GROUPS} from '../plains-monster-spawns.js';
-import {portraitFor} from './portraits.js';
+import {PORTRAITS,portraitFor} from './portraits.js';
 import {t,speaker,language} from './i18n.js';
 import {SERVICE_MENUS,STORY_SERVICES,serviceMenu,smithingMenu,baltanMenu,doppelgangerDifficultyMenu} from './service-menu.js';
 import {clearAlpha} from './title-camera.js';
@@ -40,6 +40,7 @@ import {GREAT_ATTACK_SLOW,starfallGather} from './great-attack.js';
 import {pinScreenArea,unpinScreenArea} from './zoom-lod-pin.js';
 import {MapLoadLifetime,mapLoadAbortError} from '../map-load-lifetime.js';
 import {createElenaFight,ELENA_FIGHT} from './elena-fight.js';
+import {createOmen} from './omen.js';
 import {createSceneryItems} from './scenery-items.js';
 
 const TALK_RANGE=2.7,TALK_RANGE_SQ=TALK_RANGE*TALK_RANGE;
@@ -142,7 +143,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   try{if(next===2)save.journey.setItem(elenaPhaseKey,'2');else save.journey.removeItem(elenaPhaseKey);}catch{/* kept in memory */}
  }
  // onLine: the entrance cut of Elena's fight takes a shot per line (elena-fight.js line).
- const dialogue=createDialogue({doc,portraitFor,onLine:(index,said)=>elenaFight?.line(index,said),onOpenMeasure:ms=>api.world?.frameDiagnostics?.set?.('dialogueOpenMs',ms)});
+ const dialogue=createDialogue({doc,portraitFor,faceFor:key=>PORTRAITS[key]??null,onLine:(index,said)=>elenaFight?.line(index,said),onOpenMeasure:ms=>api.world?.frameDiagnostics?.set?.('dialogueOpenMs',ms)});
  // Warm the art cache through dialogue.warm() so decodedArts stays populated before the first line.
  void dialogue.warm?.([portraitFor('나'),...(content.NPCS??[]).map(npc=>portraitFor(npc.name))]);
  const hud=createPlayHud({doc,onInteract:()=>interact(),onQuestPage:id=>selectPage(id)});
@@ -576,7 +577,12 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    const exit=away&&content.ROUTES?.[mapId]?.[away.map];if(!exit)return null;
    guidePoint.x=exit.x;guidePoint.z=exit.z;return setGoal(keyFor(exitKey,'exit:',away.map),false,0);
   }
-  if(step.type==='reach'){
+  // A place on this map to walk to (0.4: reach/scene steps with their own spot).
+  if(step.at&&step.map===mapId&&(step.type==='reach'||step.type==='scene')){
+   if((step.at.x-player.x)**2+(step.at.z-player.z)**2<9)return null;
+   guidePoint.x=step.at.x;guidePoint.z=step.at.z;return setGoal(keyFor(spotKey,'spot:',step.id),false,1);
+  }
+  if(step.type==='reach'||step.type==='scene'){
    const exit=content.ROUTES?.[mapId]?.[step.map];if(!exit)return null;
    guidePoint.x=exit.x;guidePoint.z=exit.z;return setGoal(keyFor(exitKey,'exit:',step.map),false,0);
   }
@@ -675,6 +681,8 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  }
  // Kinds felled on this map visit (QUESTS defeat early).
  const visitKills=new Set();
+ // The breath before a told scene opens (QUESTS type 'scene').
+ const sceneWait={step:null,left:0};
  let raidWarning=null;
  function cancelRaidWarning(){
   if(!raidWarning)return;
@@ -929,7 +937,32 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   wagonHorse?.dispose();wagonHorse=null;wagonModel?.dispose();wagonModel=null;
   wagonMap=null;wagonScene=null;hiddenWagon=null;wagonRig.dispose();
  }
- function clearCast(keepWagon=false){clearCover();if(!keepWagon)clearWagon();endLift();resetDriver();stopRoute();clearBubble();thanks.done=false;driverMember=null;for(const member of cast)member.visual.dispose();cast.length=0;scenery?.dispose();scenery=null;castMap=null;castSettled=null;near=null;setPrompt(null);markers?.clear();markerMap=null;}
+ // ----- the omen of the Witch of Grief (omen.js): on the first road and at the mouth of her cave -----
+ let omen=null,omenScene=null;
+ function getOmen(){
+  const bscene=api.world?.scene;if(!bscene||bscene.isDisposed||typeof bscene.getUniqueId!=='function')return null;
+  if(omen&&omenScene!==bscene)dropOmen();
+  if(!omen){try{omen=createOmen({scene:bscene,ground:heightAt,hush:seconds=>api.hush?.(seconds)});omenScene=bscene;}catch(error){console.warn('[MoonForest 0.4] omen skipped',error);return null;}}
+  return omen;
+ }
+ function dropOmen(){omen?.dispose();omen=null;omenScene=null;}
+ // Where she stands on the first road: beside a trunk at the edge of the trees, on the side the wolf comes from.
+ function omenSpot(S,f,r){
+  let best=null,score=Infinity;
+  for(const row of api.world?.villageRenderRecords??NO_ROWS){
+   if(!/^tree-/.test(row.placement?.asset??'')||!row.root||row.root.isDisposed?.())continue;
+   const p=row.root.getAbsolutePosition?.()??row.root.position,dx=p.x-S.x,dz=p.z-S.z,d=Math.hypot(dx,dz);if(d<11||d>30)continue;
+   const side=(dx*r.x+dz*r.z)*WOLF_SIDE/d,ahead=(dx*f.x+dz*f.z)/d;if(side<.25)continue;
+   const value=Math.abs(d-17)+(1-side)*6+Math.abs(ahead-.25)*5;if(value<score){score=value;best={x:p.x,z:p.z,ux:dx/d,uz:dz/d};}
+  }
+  if(!best)return {x:S.x+(r.x*WOLF_SIDE*.92+f.x*.38)*18,z:S.z+(r.z*WOLF_SIDE*.92+f.z*.38)*18};
+  return {x:best.x-best.uz*1.7-best.ux*.5,z:best.z+best.ux*1.7-best.uz*.5};
+ }
+ // The eyes shut and open once: what stood there does not stand there any more.
+ function blink(){
+  if(typeof document==='undefined')return;const veil=document.createElement('div');veil.className='v03-blink';veil.setAttribute('aria-hidden','true');veil.addEventListener('animationend',()=>veil.remove());document.body.append(veil);setTimeout(()=>veil.remove(),700);
+ }
+ function clearCast(keepWagon=false){if(!keepWagon)dropOmen();clearCover();if(!keepWagon)clearWagon();endLift();resetDriver();stopRoute();clearBubble();thanks.done=false;driverMember=null;for(const member of cast)member.visual.dispose();cast.length=0;scenery?.dispose();scenery=null;castMap=null;castSettled=null;near=null;setPrompt(null);markers?.clear();markerMap=null;}
  function placeProps(id,signal){
   const props=(content.PROPS??[]).filter(prop=>prop.map===id);
   // The wolf's hiding place: a bush clump on open ground with a clear run to
@@ -1084,6 +1117,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   owner.job=Promise.allSettled([
    retry('wagon',()=>wagonPart('wagon')),retry('horse',()=>wagonPart('horse')),
    retry('driver',()=>driverMember?.visual.ensureModel?.()),
+   Promise.resolve(getOmen()?.prepare()).catch(error=>console.warn('[MoonForest 0.4] omen programs',error)),
   ]).then(rows=>{
    checkVisit();
    const failed=rows.find(row=>row.status==='rejected');if(failed)throw failed.reason;
@@ -1232,7 +1266,8 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  //  0. high over the Great Plains, coming down on the wagon and holding half way
  //  1. through the wagon's back: the warrior nodding off in the bed ("z z Z")
  //  2. the driver from the front, reins in hand; he stiffens ("…응?")
- //  3. close on the wolf waiting in the bushes
+ //  3. what the driver sees at the edge of the trees: the Witch of Grief, for a second (omen.js; until
+ //     2026-12-22 the wolf was shown waiting in the bushes here, and nothing was left to startle)
  //  4. it breaks out, runs at the horse and springs: the horse rears and screams under the bite
  //  5. the warrior jerks awake in the bed
  //  6. wide: the horse goes down, the driver is thrown clear ahead and the wagon goes over
@@ -1267,6 +1302,8 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   const scale=engine.getHardwareScalingLevel(),width=engine.getRenderWidth()*scale,height=engine.getRenderHeight()*scale;
   hud.puff?.(text,(faceScreen.x*.5+.5)*width,(1-(faceScreen.y*.5+.5))*height,{seconds,slow});
  }
+ // Her violet in a tainted wolf's eyes, in its head joint's own space.
+ const WOLF_EYES=Object.freeze([new Vector3(.06,.05,.1),new Vector3(-.06,.05,.1)]);
  // The wagon falls to its left, away from the road side where the driver and
  // the warrior end up; the wolf comes from the right.
  const WAGON_FALL=-1,WOLF_SIDE=1;
@@ -1429,6 +1466,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   foe.actor.position.x=far.x;foe.actor.position.z=far.z;foe.actor.position.y=heightAt(far.x,far.z);
   if(foe.actor.rotation)foe.actor.rotation.y=Math.atan2(out.x-far.x,out.z-far.z);
   scene.driver=member;scene.wolf=foe;scene.points={S,H,D,far,out,charge,guard,emerge,feed,bite,f,r,yaw,start:{x:player.x,z:player.z}};
+  scene.omen=getOmen();scene.omenAt=omenSpot(S,f,r);scene.crowed=scene.stood=scene.blinked=scene.tainted=false;
   scene.wolfAt={x:far.x,z:far.z};scene.wolfYaw=null;scene.wolfSpeed=0;scene.wolfGait='stand';scene.wolfRate=1;scene.wolfOut=false;
   holdWolf(foe);
   // The shots need a longer arm than play allows; restored at the end.
@@ -1583,7 +1621,8 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    const step=Math.min(dist,scene.wolfSpeed*dt);if(dist>1e-6){Wf.x+=dx/dist*step;Wf.z+=dz/dist*step;}
    const v=scene.wolfSpeed;
    if(pouncing){scene.wolfGait='feed';scene.wolfRate=1;}else wolfGait(wolf,v);
-   wolf.actor.position.x=Wf.x;wolf.actor.position.z=Wf.z;wolf.actor.position.y=heightAt(Wf.x,Wf.z);
+   // Out of sight in its bush until it breaks out: nothing of it shows over the leaves.
+   wolf.actor.position.x=Wf.x;wolf.actor.position.z=Wf.z;wolf.actor.position.y=heightAt(Wf.x,Wf.z)-(now<SCENE.attack?1.3:Math.max(0,1.3-(now-SCENE.attack)*7));
    // It faces the way it runs (2026-11-20, user: its body swung from side to
    // side as it came out: it ran one way looking another) and turns smoothly;
    // standing, springing and feeding it faces the horse.
@@ -1594,7 +1633,15 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
     let turn=want-from;turn=Math.atan2(Math.sin(turn),Math.cos(turn));
     scene.wolfYaw=from+Math.max(-7*dt,Math.min(7*dt,turn));wolf.actor.rotation.y=scene.wolfYaw;
    }}
-  const Wf=scene.wolfAt,rx=P.r.x,rz=P.r.z;
+  const Wf=scene.wolfAt,rx=P.r.x,rz=P.r.z,O=scene.omenAt;
+  if(scene.omen&&O){
+   const sign=scene.omen;
+   if(!scene.crowed&&now>=SCENE.tense-.5){scene.crowed=true;sign.crows({x:O.x,z:O.z,height:4.4,spread:6.5,toward:W0,quiet:SCENE.attack-now-.1});}
+   if(!scene.stood&&now>=SCENE.wolfShot){scene.stood=true;sign.stand({x:O.x,z:O.z,seconds:1.24,mist:.26});}
+   if(!scene.blinked&&now>=SCENE.wolfShot+1.12){scene.blinked=true;if(!reducedMotion())blink();}
+   if(!scene.tainted&&now>=SCENE.attack+.05){scene.tainted=true;const head=(wolf.asset?.transformNodes??NO_ROWS).find(node=>/head$/i.test(node.name));if(head)sign.taint(head,WOLF_EYES,{seconds:SCENE.crash-SCENE.attack+1,size:.15});}
+   sign.update(dt);
+  }
   scene.shake=Math.max(0,scene.shake-dt);const jolt=scene.shake>0&&!reducedMotion()?Math.sin(now*61)*.05*scene.shake/.45:0;
   if(shot===0){
    // High over the plains, coming down on the wagon and holding half way (2026-12-03, user: wider, not all
@@ -1612,11 +1659,9 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    const F=WAGON_SEAT.feet,dx0=W0.x+fx*F[2],dz0=W0.z+fz*F[2],k=ease((now-SCENE.tense)/.22),near=1.55-.5*k;
    frameEye(dx0+fx*near*.68+rx*WOLF_SIDE*near*.74,ground+F[1]+1.02+jolt,dz0+fz*near*.68+rz*WOLF_SIDE*near*.74,dx0,ground+F[1]+.92+.06*k,dz0);
   }else if(shot===3){
-   // Close on the wolf in the bushes, low, from in front of it; the camera creeps in.
-   // 2026-12-03 deployed check: at 0.6 m and 2 m only its legs were in the frame; the gray wolf stands about
-   // 1.2 m, so the eye is at its head and further off.
-   const yaw=wolf.actor.rotation?.y??0,wx=Math.sin(yaw),wz=Math.cos(yaw),k=ease((now-SCENE.wolfShot)/(SCENE.attack-SCENE.wolfShot)),near=3.4-.7*k,g=heightAt(Wf.x,Wf.z);
-   frameEye(Wf.x+wx*near-wz*.7,g+1.05,Wf.z+wz*near+wx*.7,Wf.x+wx*.55,g+.85,Wf.z+wz*.55);
+   // Past the driver's shoulder to the edge of the trees. The camera hardly moves: the world stands still with him.
+   const F=WAGON_SEAT.feet,sx=W0.x+fx*F[2],sz=W0.z+fz*F[2],dx=O.x-sx,dz=O.z-sz,d=Math.hypot(dx,dz)||1,ux=dx/d,uz=dz/d,k=ease((now-SCENE.wolfShot)/(SCENE.attack-SCENE.wolfShot)),back=1.75-.35*k;
+   frameEye(sx-ux*back-uz*.62,ground+F[1]+1.16,sz-uz*back+ux*.62,O.x,heightAt(O.x,O.z)+2.35,O.z);
   }else if(shot===4){
    // The run and the spring, side on to the line from the wolf to the horse, on the side ahead of the
    // wagon (it never stands between): closer as the wolf closes in.
@@ -1666,6 +1711,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   // The wolf stays on the horse while the first lessons run (directWolf lets it go).
   if(lessonWolf()==='feed'&&scene.wolf?.storyHold){scene.wolfGait='feed';scene.wolfRate=1;}else releaseWolf(scene.wolf);
   if(fallen.state==='thrown')fallen.time=Math.max(fallen.time,DRIVER_DOWN.throwSeconds);
+  scene.omen?.clear();scene.omen=null;scene.omenAt=null;
   // The scene state outlives the map: drop what it borrowed (CLAUDE.md, memory review 4).
   scene.wolf=null;scene.driver=null;scene.points=null;
   hud.setCaption(null);clearBubble();hud.clearPuffs?.();api.input.setSuspended(false);coach();coachState.alpha=camera?.alpha??coachState.alpha;
@@ -1975,6 +2021,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    const quest=log.quest(),step=log.step();
    return quest?.id==='M00'&&step?.id==='fight';
   },
+  get elenaLimbs(){return elenaFight.limbs;},
   triggerElenaDomainShockwave(pos=null,options=undefined){elenaFight.triggerDomainShockwave?.(pos,options);},
   resetSlow(){slow.left=0;},
   canVisitSanctuary(){return !content.QUESTS.some(quest=>quest.id===ELENA_FIGHT.quest)||log.isDone(ELENA_FIGHT.quest);},
@@ -2019,6 +2066,8 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   get questPage(){return questPage;},
   selectPage,
   get replaying(){return replaying;},
+  // The chapter is told to its end: a button in the quest panel that leads on (boot.js).
+  setOnward(label,act){hud.setOnward?.(label,act);},
   get log(){return log;},
   start({fresh=false,key,replay=false,onComplete=null}={}){
    if(api.world)api.world.ridingBlockers=castBlocks;
@@ -2129,12 +2178,17 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    const reading=log.step();
    // early (QUESTS): the camp's resident of this kind already fell on this visit (it does not come back until the next one).
    if(reading?.early&&reading.type==='defeat'&&reading.map===mapId&&visitKills.has(reading.kind)&&!livingFoe(reading.kind)){visitKills.delete(reading.kind);emit({type:'defeat',kind:reading.kind,map:mapId});}
-   if(reading?.reading&&reading.type==='reach'&&reading.map===mapId&&!talking&&!dialogue.open&&api.battle.combatCount===0){
+   // A place to walk to on this map, and a told scene (0.4, chapter 2): at its spot when it has one, after a breath.
+   const here=api.getPlayer?.()?.position??null,onSpot=!reading?.at||!!here&&(reading.at.x-here.x)**2+(reading.at.z-here.z)**2<=(reading.at.radius??3)**2;
+   if(reading?.type==='reach'&&reading.at&&!reading.reading&&reading.map===mapId&&onSpot&&!talking&&!dialogue.open)emit({type:'reach',map:mapId,at:reading.id});
+   if(reading?.type!=='scene'||reading!==sceneWait.step){sceneWait.step=reading?.type==='scene'?reading:null;sceneWait.left=reading?.wait??.6;}
+   const told=reading?.type==='scene'&&(!reading.map||reading.map===mapId)&&onSpot&&s.ready&&(sceneWait.left-=dt)<=0;
+   if((told||reading?.reading&&reading.type==='reach'&&reading.map===mapId&&onSpot)&&!talking&&!dialogue.open&&api.battle.combatCount===0){
     talking=true;api.input.setSuspended(true);
     const placeAfter=pendingPlaceName;pendingPlaceName=null;
-    const playing=dialogue.play(content.DIALOGUES[reading.reading]);
-    if(dialogue.open)onScene?.(reading.reading);
-    void playing.then(played=>{if(played&&started&&log.step()===reading)emit({type:'reach',map:mapId});}).finally(()=>{talking=false;if(started&&!disposed){api.input.setSuspended(false);if(placeAfter&&mapId===s.mapId)hud.showPlace(placeAfter);}});
+    const line=told?reading.scene:reading.reading,playing=dialogue.play(content.DIALOGUES[line]);
+    if(dialogue.open)onScene?.(line);
+    void playing.then(played=>{if(played&&started&&log.step()===reading)emit(told?{type:'scene',id:reading.id}:{type:'reach',map:mapId,at:reading.at?reading.id:undefined});}).finally(()=>{talking=false;if(started&&!disposed){api.input.setSuspended(false);if(placeAfter&&mapId===s.mapId)hud.showPlace(placeAfter);}});
    }else if(pendingPlaceName){hud.showPlace(pendingPlaceName);}
    clueItems(dt);
    waves.update(dt,mapId,talking||dialogue.open);

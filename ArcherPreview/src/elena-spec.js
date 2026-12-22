@@ -36,15 +36,27 @@ export const MOURNING_SPELLS=Object.freeze([
 // Chapter one uses the packed actors' original animations with different combat footprints.
 const saintRay=Object.freeze({...ELENA_SPELLS[0],label:'데스레이',magic:'ray',damage:120,halfWidth:.68});
 const saintPoison=Object.freeze({...ELENA_SPELLS[1],label:'침식의 독구름',magic:'poison',damage:33,area:2.5,seconds:6});
+// 0.4 rites (v03/elena-rites.js): spells that go on by themselves after the cast. self: her own circle, not the player's
+// place; reach: how near the player must be for it to be worth casting (metres, [from,to]).
+const saintPillars=Object.freeze({...ELENA_SPELLS[4],label:'속죄의 기둥',magic:'pillars',damage:58,area:1.3,range:11,reach:Object.freeze([0,12])});
+const saintShards=Object.freeze({...ELENA_SPELLS[5],label:'깨진 성표',magic:'shards',damage:44,range:10,halfAngle:.72,reach:Object.freeze([2.4,10])});
+const saintDrain=Object.freeze({...ELENA_SPELLS[2],label:'뒤집힌 치유',magic:'drain',damage:62,area:4.1,range:10,self:true,reach:Object.freeze([0,5.2])});
 const witchRay=Object.freeze({...MOURNING_SPELLS[0],label:'팔연 데스레이',magic:'ray',damage:125,halfWidth:.82,shots:8});
 const witchHands=Object.freeze({...MOURNING_SPELLS[2],label:'지옥의 손아귀',magic:'hands',area:2.8});
 const witchPoison=Object.freeze({...MOURNING_SPELLS[1],label:'비탄의 독지대',magic:'poison',area:3.5,damage:38,seconds:10});
 const witchSummon=Object.freeze({...MOURNING_SPELLS[4],label:'망자의 부름',magic:'summon',area:2.4});
-const saintMagic=Object.freeze([saintRay,saintPoison]), witchMagic=Object.freeze([witchRay,witchPoison,witchHands]);
+const witchSwords=Object.freeze({...MOURNING_SPELLS[3],label:'장송의 검진',magic:'swords',damage:72,area:2.2,range:14,reach:Object.freeze([0,14])});
+const witchWail=Object.freeze({...MOURNING_SPELLS[2],label:'통곡의 파문',magic:'wail',motion:'cast_slam',damage:64,area:2.6,range:14,self:true,reach:Object.freeze([0,11])});
+// The order of the first round; after it she draws from a bag without repeating herself (ElenaBrain.nextRite). One death
+// ray among five spells (user 2026-12-22: "너무 데스레이만 남발하지말고").
+const saintMagic=Object.freeze([saintPillars,saintRay,saintShards,saintPoison,saintDrain]), witchMagic=Object.freeze([witchSwords,witchRay,witchWail,witchHands,witchPoison]);
 // Phase 1 cycles across the 6 authored spell-cast clips already bundled in elena.json so she never looks repetitive.
 const SAINT_CAST_CLIPS=Object.freeze({
   ray:Object.freeze(['mage_soell_cast_6','mage_soell_cast_4','mage_soell_cast_7']),
   poison:Object.freeze(['mage_soell_cast_2','mage_soell_cast_3','mage_soell_cast_5']),
+  pillars:Object.freeze(['mage_soell_cast_5','mage_soell_cast_3']),
+  shards:Object.freeze(['mage_soell_cast_7','mage_soell_cast_2']),
+  drain:Object.freeze(['mage_soell_cast_3','mage_soell_cast_5']),
 });
 export const DEATH_RAY_INTERVAL=.48;
 export function spellImpact(spec,duration){return Math.min(Math.max(1,duration*spec.impact),duration-.25);}
@@ -64,7 +76,7 @@ export class ElenaBrain {
     this.hp=this.maxHp=mourning?1800:1200;this.serial=0;this.stagger=0;this.flash=0;this.flashDuration=.18;
     this.wait=1.2;this.nextSpell=0;this.movementTurn=0;this.moveKind=null;this.visited=new Set();this.start(this.idle,'idle');
   }
-  start(state,mode){this.state=state;this.mode=mode;this.time=0;this.serial++;this.impacted=false;this.castLeadInRemaining=mode==='attack'&&this.mourning?MOURNING_CAST_LEAD_IN:0;this.visited.add(state);if(mode!=='move')this.repositioning=false;if(mode==='attack'&&!this.mourning)this.spell=this.spells.find(s=>s.name===state)??this.spell;}
+  start(state,mode){this.state=state;this.mode=mode;this.time=0;this.serial++;this.impacted=false;this.castLeadInRemaining=mode==='attack'&&this.mourning?MOURNING_CAST_LEAD_IN:0;this.visited.add(state);if(mode!=='move')this.repositioning=false;if(mode==='attack'&&!this.mourning&&!this.chapterMagic)this.spell=this.spells.find(s=>s.name===state)??this.spell;}
   configureAttacks(config={}){const old=this.attackSettings;if(old?.custom!==config.custom||old?.sequence?.join('|')!==config.sequence?.join('|'))this.customSpellIndex=0;this.attackSettings=config;}
   // 0.3 story fight (v03/elena-fight.js sets v03Phases; 0.2 never does): phase one shows each
   // spell once in order, then draws them from a shuffled bag (no spell twice in a row); from half
@@ -77,14 +89,12 @@ export class ElenaBrain {
     const id=!forced&&sequence?.length?sequence[(this.customSpellIndex??0)%sequence.length]:null;
     if(id)this.customSpellIndex=(this.customSpellIndex??0)+1;
     if(forced)this.spell=forced;
+    else if(this.chapterMagic&&!id){this.spell=this.nextRite();this.nextSpell++;}
     else{
       const index=this.v03Phases===true&&!this.mourning&&this.nextSpell>=this.spells.length?this.drawSpell():this.nextSpell%this.spells.length;
       this.spell=(id&&this.spells.find(s=>(this.mourning?s.pattern:s.name)===id))||this.spells[index];this.lastSpell=index;this.nextSpell++;
     }
-    if(this.chapterMagic){
-      if(this.mourning&&!this.summoned&&this.hp<=this.maxHp*.5)this.spell=witchSummon;
-      else if(this.spell.magic==='poison'&&this.poisonWait>0)this.spell=this.spells[0];
-    }
+    if(this.chapterMagic&&this.mourning&&!this.summoned&&this.hp<=this.maxHp*.5)this.spell=witchSummon;
     this.raysFired=0;
     this.afterCharge=false;
     // Snapshot on cast entry: changing the slider mid-telegraph cannot jump
@@ -102,6 +112,21 @@ export class ElenaBrain {
       }
     }
     this.start(clip,'attack');return this.spell;
+  }
+  // 0.4: the next spell of the chapter's Elena. The first round in its order, then a shuffled bag; never the same one
+  // twice in a row, no second poison while the first still stands, and only what reaches the player from here.
+  nextRite(){
+    const spells=this.spells,n=spells.length,distance=this.distance??6,random=this.random??Math.random;
+    const ready=i=>i!==this.lastSpell&&!(spells[i].magic==='poison'&&this.poisonWait>0),fits=i=>ready(i)&&(!spells[i].reach||distance>=spells[i].reach[0]&&distance<=spells[i].reach[1]);
+    const queue=this.riteQueue??=spells.map((_,i)=>i);
+    let at=queue.findIndex(fits);
+    if(at<0){
+      // Nothing left in this round reaches the player from here: the next round is shuffled in behind it.
+      const round=[];for(let i=0;i<n;i++)if(!queue.includes(i))round.push(i);
+      for(let i=round.length-1;i>0;i--){const j=Math.floor(random()*(i+1)),k=round[i];round[i]=round[j];round[j]=k;}
+      queue.push(...round);at=queue.findIndex(fits);if(at<0)at=queue.findIndex(ready);if(at<0)at=0;
+    }
+    const index=queue.splice(at,1)[0];this.lastSpell=index;return spells[index];
   }
   drawSpell(){
     const bag=this.bag??=[],n=this.spells.length,random=this.random??Math.random;
@@ -160,6 +185,7 @@ export class ElenaBrain {
   }
   parry(){this.stagger=1;this.impacted=true;if(this.mode==='attack'||(this.mourning&&this.repositioning&&this.moveKind==='charge')){this.start(this.idle,'idle');this.wait=1.2;}}
   update(dt,distance,playerAlive,{manual=false}={}){
+    this.distance=distance;
     this.flash=Math.max(0,this.flash-dt);this.poisonWait=Math.max(0,this.poisonWait-dt);const events=[];
     if(this.stagger>0){this.stagger=Math.max(0,this.stagger-dt);return {events,speed:0};}
     // time stays in authored clip seconds: pose, corrective morphs, telegraph

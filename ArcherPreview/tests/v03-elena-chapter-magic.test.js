@@ -9,18 +9,20 @@ import {levelHp} from '../src/v03/character-progression.js';
 import {createChapterWildlife} from '../src/v03/chapter-wildlife.js';
 
 const clips=Object.fromEntries([...ELENA_SPELLS,...MOURNING_SPELLS].map(s=>[s.name,3]));
+const spellOf=(b,magic)=>b.spells.find(spell=>spell.magic===magic);
 function brain(witch=true){return new ElenaBrain(clips,{mourning:witch,chapterMagic:true});}
 test('two chapter spellbooks, eight spaced releases from one cast, an interrupt and a once-only half-health cast',()=>{
   const saint=brain(false),witch=brain(),serial=witch.serial;
-  assert.deepEqual(saint.spells.map(s=>s.magic),['ray','poison']);
-  assert.deepEqual(witch.spells.map(s=>s.magic),['ray','poison','hands']);
+  // 0.4: five spells each, one of them the death ray (user 2026-12-22: "너무 데스레이만 남발하지말고").
+  assert.deepEqual(saint.spells.map(s=>s.magic),['pillars','ray','shards','poison','drain']);
+  assert.deepEqual(witch.spells.map(s=>s.magic),['swords','ray','wail','hands','poison']);
   assert.equal(new ElenaBrain(clips).spells,ELENA_SPELLS);
-  witch.cast();const times=[];
+  witch.cast('corridor');const times=[];
   for(let i=0;i<420;i++)if(witch.update(1/60,5,true,{manual:true}).events.length)times.push(i/60);
   assert.equal(times.length,8);assert.ok(times.slice(1).every((t,i)=>Math.abs(t-times[i]-.48)<.02));
   assert.equal(witch.serial,serial+2);
   for(const caster of [saint,witch]){
-    const hp=levelHp(10),d=armoredDamage(caster.spells[0].damage,15);
+    const hp=levelHp(10),d=armoredDamage(spellOf(caster,'ray').damage,15);
     assert.ok(d<hp&&2*d>=hp);assert.equal(hp,210);
   }
   witch.cast('corridor');witch.update(1,5,true);witch.parry();
@@ -46,20 +48,20 @@ function arena(t){
 }
 test('ray renders on its locked line, poison stays ten seconds through other casts, ends immediately on hide',t=>{
   const {spell,b,hero,owner,cast}=arena(t);
-  cast(b.spells[0]);assert.equal(spell.view.ray.isEnabled(),true);assert.deepEqual(owner.hits,[125]);
-  hero.position.x=3;spell.pulse(owner,hero,{},null,b.spells[0]);assert.equal(owner.hits.length,1);
-  hero.position.x=0;cast(b.spells[1]);spell.reset();assert.ok(spell.view.poison.isEnabled());
+  cast(spellOf(b,'ray'));assert.equal(spell.view.ray.isEnabled(),true);assert.deepEqual(owner.hits,[125]);
+  hero.position.x=3;spell.pulse(owner,hero,{},null,spellOf(b,'ray'));assert.equal(owner.hits.length,1);
+  hero.position.x=0;cast(spellOf(b,'poison'));spell.reset();assert.ok(spell.view.poison.isEnabled());
   for(let i=0;i<600;i++){hero.position.x=i>=180&&i<300?10:0;spell.advance(1/60,owner,hero);spell.poisonContact(owner,{});}
   assert.equal(owner.damage.length,8);assert.equal(spell.view.poison.isEnabled(),false);
-  cast(b.spells[1]);spell.endFight();assert.equal(spell.view.poison.isEnabled(),false);
+  cast(spellOf(b,'poison'));spell.endFight();assert.equal(spell.view.poison.isEnabled(),false);
 });
 test('hands can be dodged; captured hero descends, release is fatal and cancellation restores control and floor',t=>{
   const {spell,b,hero,owner,cast}=arena(t);
-  cast(b.spells[2],{state:'dodge'});assert.equal(spell.caught,undefined);
-  cast(b.spells[2]);assert.equal(owner.combat.grabOwner,owner);
+  cast(spellOf(b,'hands'),{state:'dodge'});assert.equal(spell.caught,undefined);
+  cast(spellOf(b,'hands'));assert.equal(owner.combat.grabOwner,owner);
   spell.advance(.3,owner,hero);assert.ok(hero.position.y<0);
   spell.endFight();assert.equal(owner.combat.grabOwner,null);assert.equal(hero.position.y,0);assert.equal(owner.damage.length,0);
-  cast(b.spells[2]);spell.advance(.65,owner,hero);assert.equal(owner.damage[0],210);assert.equal(owner.combat.grabOwner,null);
+  cast(spellOf(b,'hands'));spell.advance(.65,owner,hero);assert.equal(owner.damage[0],210);assert.equal(owner.combat.grabOwner,null);
 });
 test('two independently fighting zombie handles, no quest drops, late arrivals are disposed when the witch leaves',async t=>{
   const {spell,b,world,owner,hero,cast}=arena(t);const spawned=[],freed=[];

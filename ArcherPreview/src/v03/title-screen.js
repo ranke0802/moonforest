@@ -78,7 +78,7 @@ export function createTitleScreen({doc,mount=doc.body,wait=ms=>new Promise(resol
  // All visible words come from the language pack; relabel() reapplies them.
  function label(){
   layer.setAttribute('aria-label',t('title.aria'));layer.dataset.drawing=t('title.drawing');veil?.relabel();menu.setAttribute('aria-label',t('title.menu'));
-  kicker.textContent=t('title.kicker');sub.textContent=t('title.sub');
+  kicker.textContent=t('title.kicker');kicker.hidden=!kicker.textContent;sub.textContent=t('title.sub');
   // 새로하기 / 불러오기 (user, 2026-11-24 21:07): both go slot → chapter.
   for(const [id,button] of buttons)button.textContent=t('menu.'+id);
   footCredits.textContent=t('credits.title');

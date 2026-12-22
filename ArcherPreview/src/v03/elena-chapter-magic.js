@@ -8,12 +8,14 @@ import {shieldIntercepts} from '../player-strikes.js';
 import {hitMarkMaterial} from './hit-marks.js';
 import {acquireVfxAtlas,releaseVfxAtlas} from './vfx-atlas.js';
 import {createMagicView} from './elena-magic-view.js';
+import {createElenaRites} from './elena-rites.js';
 import {playElenaSfx} from './elena-sfx.js';
 
 const SINK=.64;
 // spellContains destructures its options: the player probe is rewritten per test, the ray probe never changes.
 const PLAYER_REACH={radius:0},ON_AXIS=Object.freeze({radius:0});
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+const RITE_SPELLS=new Set(['pillars','shards','drain','swords','wail']);
 
 // Unified 0.3 Style A Crimson-Red Cast-Time Telegraph Shader (matches attack-telegraph-fx.js wolf/bear concept):
 // crisp crimson perimeter + subtle organic brush fill + real-time advancing cast-time wave + warm ivory-gold lock-on.
@@ -141,6 +143,10 @@ export class ChapterElenaMagic extends GroundSpellTelegraph {
     this._syncUniforms(0,0,0);
     this.view=createMagicView(world.scene,witch);
     this.handles=[];this.visit=0;
+    // 0.4: the spells that go on after the cast (pillars, shards, drain; swords, wail).
+    this.rites=createElenaRites({scene:world.scene,witch,atlas:this._atlas,ground:(x,z)=>world.terrain?.heightAt?.(x,z)??0,vfx:()=>world.v03?.bossSkillVfx?.ready?world.v03.bossSkillVfx:null,
+      sound:(slot,position)=>{if(!this.quiet)playElenaSfx(world.v03?.playSound,slot,{position});}});
+    this.landBlow=blow=>this.land(blow);this.riteBody={x:0,y:0,z:0,radius:.3,airborne:false};
     this.source=new Vector3();this.guard=new Vector3();this.probe=new Vector3();
     this.gripAt=new Vector3();this.below=0;
     this.handsActive=false;this.handsAge=0;this._castVfxSerial=-1;
@@ -159,7 +165,8 @@ export class ChapterElenaMagic extends GroundSpellTelegraph {
     await super.prepare(job);
     if(this.lightReady)return;
     await prepareBossShaders({meshes:this.view.meshes},{preparation:job});
-    job.check();this.lightReady=true;
+    job.check();
+    await job.wait(this.rites.prepare(),'elena-rites');job.check();this.lightReady=true;
   }
   aim(serial,pattern,origin,target,options){
     const fresh=this.serial!==serial;
@@ -252,6 +259,16 @@ export class ChapterElenaMagic extends GroundSpellTelegraph {
     }
     const ground=this.world.terrain?.heightAt(shape.center.x,shape.center.z)??shape.center.y;
     const proVfx=this.world?.v03?.bossSkillVfx;
+    if(RITE_SPELLS.has(spec.magic)){
+      this.riteSpec=spec;this.quiet=owner.reviewMode;
+      if(spec.magic==='drain'){this.drain(owner,player,spec,safe);return;}
+      if(spec.magic==='wail')owner.combat.shake?.(.35);
+      const yaw=Math.atan2(plan.direction.x,plan.direction.z);
+      this.rites.begin(spec.magic,{origin:plan.origin,aimAt:shape.center,yaw,damage:spec.damage});
+      // The first pillar stands where her cast marked the floor.
+      if(spec.magic==='pillars'&&!safe&&action?.state!=='dodge'&&this.intersects(plan,player))owner.hitPlayer(spec.damage,null,{critical:false});
+      return;
+    }
     if(spec.magic==='poison'){
       if(proVfx?.ready){
         this.view.poison.age=0;this.view.poison.setEnabled(false);
@@ -266,7 +283,9 @@ export class ChapterElenaMagic extends GroundSpellTelegraph {
       if(proVfx?.ready){
         this.view.hands.position.set(shape.center.x,ground,shape.center.z);
         this.view.hands.setEnabled(false);
-        proVfx.witchInfernalHands(shape.center,Math.max(2.2,shape.radius*1.05));
+        // Her own arms once her body has been cut for them; the drawn claws before that.
+        this.limbs=this.world?.v03?.elenaLimbs??null;
+        proVfx.witchInfernalHands(shape.center,Math.max(2.2,shape.radius*1.05),{claws:!this.limbs});
       }else{
         this.area(this.view.hands,shape,ground);this.view.hands.scaling.y=.05;
       }
@@ -298,6 +317,30 @@ export class ChapterElenaMagic extends GroundSpellTelegraph {
       if(valid()){owner.brain.summoned=this.handles.length>0;console.warn('[MoonForest] Elena summon',error);}
     });
   }
+  // 뒤집힌 치유: whoever stands in the circle when it closes gives her what it takes from them.
+  drain(owner,player,spec,safe){
+    const at=this.plan.origin,vfx=this.world?.v03?.bossSkillVfx,inside=this.intersects(this.plan,player);
+    if(vfx?.ready)vfx.riteDrain(at,spec.area,!safe&&inside?player.position:null,owner.phase===2);
+    playElenaSfx(this.world?.v03?.playSound,'drain',{position:at});
+    if(safe||!inside)return;
+    const before=owner.playerHp;owner.hitPlayer(spec.damage,null,{critical:false});
+    if(owner.playerHp<before&&owner.brain.hp>0){const brain=owner.brain,had=brain.hp;brain.hp=Math.min(brain.maxHp,brain.hp+Math.round(brain.maxHp*this.rites.rules.drain.heal));const got=Math.round(brain.hp-had);if(got>0){owner.onDamage?.(owner.healthBarPosition?.()??at,'+'+got,false,'heal');owner.onChange?.(owner);}}
+  }
+  // A rite's blow meets the player's own defence: a roll, a raised shield, the blade's guard and parry.
+  land(blow){
+    const {owner,player,action,shield}=this.riteContact;
+    if(owner.externalHold>0||owner.dialoguePaused||!owner.playerAlive||owner.reviewMode||owner.storyHold||owner.combat.grabOwner)return 'none';
+    if(action?.state==='dodge'&&action.actionId!=null){this.feedback(owner,player,'Dodge',false,'evade',0);return 'evade';}
+    if(blow.guard){
+      this.guard.copyFrom(player.position);this.guard.y+=playerDimensions(player).guardHeight;
+      if(shieldIntercepts(blow.source,this.guard,shield)||action?.state==='shieldPush'&&action.actionId!=null){this.feedback(owner,player,'BLOCK',false,'block',0);return 'block';}
+      const parry=owner.combat.trySwordParry?.(owner,{source:blow.source,grab:false,ignoresGuard:false,damage:blow.damage,heavy:false,push:0,line:null});
+      if(parry?.outcome==='timing_parry'||parry?.outcome==='clash_parry'){this.feedback(owner,player,'PARRY',true,'block',.18);this.world?.v03?.playSound?.('parry',{volume:.7,rate:1.08,position:player.position});return 'parry';}
+      if(parry?.outcome==='blade_block'){const kept=parry.damageScale??.25;try{owner.combat.onSwordBlock?.(owner,parry);}catch{/* feedback only */}if(kept>0)owner.hitPlayer(Math.max(1,Math.round(blow.damage*kept)),blow.source,{superArmor:true,push:.1});this.feedback(owner,player,'GUARD',false,'block',.16);return 'block';}
+    }
+    owner.hitPlayer(blow.damage,blow.kind==='wail'||blow.guard?blow.source:null,{critical:false,push:blow.kind==='wail'?.5:0});return 'hit';
+  }
+  feedback(owner,player,text,strong,kind,up){this.probe.copyFrom(player.position);this.probe.y+=playerDimensions(player).feedbackHeight+up;owner.onDamage?.(this.probe.clone(),text,strong,kind,0,false,null,owner);}
   releaseGrip(){
     if(!this.caught)return;
     const owner=this.owner,p=this.caught.position;
@@ -307,6 +350,9 @@ export class ChapterElenaMagic extends GroundSpellTelegraph {
   }
   advance(dt,owner,player){
     const v=this.view;
+    // Broken out of her cast: what has not struck yet comes to nothing.
+    if(owner.brain.stagger>.4||owner.brain.mode==='down')this.rites.cancel();
+    this.rites.update(dt,player.position);
     this.poisonDue=false;
     if(v.castAura){
       const brain=owner?.brain,casting=brain?.mode==='attack'&&!brain.impacted&&owner.active&&brain.hp>0&&!owner.storyHold;
@@ -339,6 +385,7 @@ export class ChapterElenaMagic extends GroundSpellTelegraph {
     }
     if(this.cloud){
       v.poison.age+=dt;
+      if((this.breath=(this.breath??0)-dt)<=0){this.breath=.26;const c=this.cloud.shapes[0],pro=this.world?.v03?.bossSkillVfx;if(pro?.ready&&v.poison.age<this.cloudSpec.seconds-.8)pro.mireBreath(c.center,c.radius);}
       const end=this.cloudSpec.seconds;
       if(v.poison.age+.000001>=this.nextTick&&this.nextTick<=end){
         this.nextTick++;this.poisonDue=!owner.reviewMode&&this.intersects(this.cloud,player);
@@ -357,24 +404,31 @@ export class ChapterElenaMagic extends GroundSpellTelegraph {
           owner.hitPlayer(owner.playerHp+Math.max(0,owner.combat.defense??0),null,{critical:false,grabImpact:true,knockdown:true,landed:true});
         }
       }
-      if(t>=1.1){this.handsActive=false;v.hands?.setEnabled(false);}
+      if(this.limbs){const hp=v.hands.position,out=t<.86?Math.min(1,t/.24):Math.max(0,1-(t-.86)/.34),grip=Math.max(0,Math.min(1,(t-.22)/.34));this.limbs.grasp(hp.x,hp.y,hp.z,Math.max(1.9,this.plan?.shapes?.[0]?.radius??2.2),out,grip*grip*(3-2*grip),t);}
+      if(t>=(this.limbs?1.22:1.1)){this.handsActive=false;v.hands?.setEnabled(false);this.limbs?.hide();this.limbs=null;}
     }
     if(v.summon?.isEnabled()){
       v.summon.age+=dt;v.summon.rotation.y+=dt;v.summon.opacity=Math.min(1,Math.max(0,2.1-v.summon.age));
       if(v.summon.age>=2.1)v.summon.setEnabled(false);
     }
   }
-  poisonContact(owner,action){
+  poisonContact(owner,action,player=owner.player,shield=null){
+    if(this.rites.active&&player){
+      const contact=this.riteContact??={owner:null,player:null,action:null,shield:null},body=this.riteBody,p=player.position,floor=this.world.terrain?.heightAt?.(p.x,p.z)??p.y;
+      contact.owner=owner;contact.player=player;contact.action=action;contact.shield=shield;
+      body.x=p.x;body.y=p.y;body.z=p.z;body.radius=playerDimensions(player).spellRadius*hitScale.playerHurt;body.airborne=action?.airborne===true||(player.metadata?.jumpHeight??0)>.32||p.y-floor>.45;
+      this.rites.contacts(body,this.landBlow);
+    }
     if(!this.poisonDue)return;
     this.poisonDue=false;
     if(action?.state!=='dodge'&&!owner.combat.grabOwner)owner.hitPlayer(this.cloudSpec.damage,null,{critical:false});
   }
   endFight(){
-    this.visit++;this.releaseGrip();this.cloud=null;this.cloudSpec=null;this.poisonDue=false;
-    this.handsActive=false;this.handsAge=0;this._castVfxSerial=-1;
+    this.visit++;this.releaseGrip();this.rites.clear();this.cloud=null;this.cloudSpec=null;this.poisonDue=false;
+    this.handsActive=false;this.handsAge=0;this._castVfxSerial=-1;this.limbs?.hide();this.limbs=null;
     for(const mesh of this.view.meshes)mesh.setEnabled(false);
     for(const handle of this.handles)handle.dispose();
     this.handles.length=0;
   }
-  dispose(){if(this.disposed)return;this.endFight();this.view.dispose();if(this._atlas){releaseVfxAtlas(this.world.scene);this._atlas=null;}super.dispose();}
+  dispose(){if(this.disposed)return;this.endFight();this.rites.dispose();this.view.dispose();if(this._atlas){releaseVfxAtlas(this.world.scene);this._atlas=null;}super.dispose();}
 }

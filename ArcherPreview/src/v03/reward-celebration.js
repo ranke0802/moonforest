@@ -17,6 +17,8 @@ export const LEVEL_SECONDS=2.8, REWARD_SECONDS=2.6, MERGE_SECONDS=.9;
 // (a clear already settled) shows alone after BOSS_LOOT_WAIT free seconds. A level-up waits for it.
 export const BOSS_SECONDS=5.6, BOSS_LOOT_WAIT=3;
 export const SPECIAL_ACCEPT_SECONDS=3.8, SPECIAL_DONE_SECONDS=4.8;
+// The next chapter opened (0.4, user 2026-12-22): after the boss-clear banner, a breath later. Long enough to read twice.
+export const UNLOCK_SECONDS=7, UNLOCK_BREATH=.7;
 
 const merge=(into,event)=>{
  into.level=Math.max(into.level,event.level);into.points+=event.points??0;
@@ -36,6 +38,7 @@ export function createRewardCelebration({doc,mount,reduced=reducedMotion,playCue
  let pendingReward=null,rewardAge=-1;
  let pendingBoss=null,bossLoot=null,bossAge=-1,lootWait=0;
  let pendingSpecial=null,specialAge=-1,specialDuration=SPECIAL_ACCEPT_SECONDS;
+ let pendingUnlock=null,shownUnlock=null,unlockAge=-1,unlockWait=UNLOCK_BREATH;
  function bindScene(scene,player){
   if(scene!==fxScene||fx&&scene?.isDisposed){
    fx?.dispose();fx=null;fxScene=scene??null;
@@ -66,6 +69,12 @@ export function createRewardCelebration({doc,mount,reduced=reducedMotion,playCue
    if(summary.kind==='done')playCue('boss:clear');
   }
  }
+ // Cut short (a dialogue, a dialog, another map) before it could be read: it comes back once the screen is free.
+ function endUnlock(){const cut=unlockAge<UNLOCK_SECONDS*.45;unlockAge=-1;hud.hideBoss();if(cut)pendingUnlock??=shownUnlock;else shownUnlock?.onRead?.();shownUnlock=null;unlockWait=UNLOCK_BREATH;}
+ function startUnlock(){
+  shownUnlock=pendingUnlock;pendingUnlock=null;
+  if(hud.showUnlock?.({...shownUnlock,seconds:UNLOCK_SECONDS})){unlockAge=0;playCue('chapter:open');}else shownUnlock=null;
+ }
  function startReward(){
   const summary=pendingReward;pendingReward=null;
   if(hud.showReward(summary)){rewardAge=0;playCue('quest:complete');}
@@ -91,6 +100,8 @@ export function createRewardCelebration({doc,mount,reduced=reducedMotion,playCue
    pendingReward=addReward(pendingReward??{gold:0,xp:0,potions:0,armor:null},summary);
    return true;
   },
+  // summary: {kicker, title, name, hint, picture, onRead}; shown after the boss-clear and special banners.
+  unlock(summary){if(disposed||!summary?.title)return false;pendingUnlock=summary;unlockWait=UNLOCK_BREATH;return true;},
   // gains: {itemId: count} the boss's last fall put in the bag. true: the banner will show them (the
   // caller then shows no pickup row).
   bossLoot(gains){
@@ -103,8 +114,8 @@ export function createRewardCelebration({doc,mount,reduced=reducedMotion,playCue
   update(dt,state){
    if(disposed)return;
    bindScene(state.scene,state.player);
-   if(state.mapId!==mapId){mapId=state.mapId;if(current)endLevel();if(rewardAge>=0)endReward();if(bossAge>=0)endBoss();if(specialAge>=0)endSpecial();}
-   if(!current&&!pending&&rewardAge<0&&!pendingReward&&bossAge<0&&!pendingBoss&&!bossLoot&&specialAge<0&&!pendingSpecial)return;
+   if(state.mapId!==mapId){mapId=state.mapId;if(current)endLevel();if(rewardAge>=0)endReward();if(bossAge>=0)endBoss();if(specialAge>=0)endSpecial();if(unlockAge>=0)endUnlock();}
+   if(!current&&!pending&&rewardAge<0&&!pendingReward&&bossAge<0&&!pendingBoss&&!bossLoot&&specialAge<0&&!pendingSpecial&&unlockAge<0&&!pendingUnlock)return;
    const free=state.allowed();
    if(bossAge>=0){
     bossAge+=dt;hud.tick(dt);
@@ -112,10 +123,13 @@ export function createRewardCelebration({doc,mount,reduced=reducedMotion,playCue
    }else if(specialAge>=0){
     specialAge+=dt;hud.tick(dt);
     if(!free||specialAge>=specialDuration)endSpecial();
+   }else if(unlockAge>=0){
+    unlockAge+=dt;if(!free||unlockAge>=UNLOCK_SECONDS)endUnlock();
    }else if(pendingBoss){if(free)startBoss();}
    else if(pendingSpecial){if(free)startSpecial();}
+   else if(pendingUnlock&&!bossLoot){if(!free)unlockWait=UNLOCK_BREATH;else if((unlockWait-=dt)<=0)startUnlock();}
    else if(bossLoot&&free&&(lootWait+=dt)>=BOSS_LOOT_WAIT)pendingBoss={gold:0,xp:0,potions:0,armor:null,boss:'elena',items:null};
-   const bossTurn=bossAge>=0||specialAge>=0||!!pendingBoss||!!pendingSpecial||!!bossLoot;
+   const bossTurn=bossAge>=0||specialAge>=0||unlockAge>=0||!!pendingBoss||!!pendingSpecial||!!bossLoot;
    if(current){
     age+=dt;fx?.tick();
     if(!free||age>=LEVEL_SECONDS)endLevel();
@@ -127,10 +141,10 @@ export function createRewardCelebration({doc,mount,reduced=reducedMotion,playCue
     if(!free||rewardAge>=REWARD_SECONDS)endReward();
    }else if(pendingReward&&free&&!bossTurn)startReward();
   },
-  get active(){return !!current||rewardAge>=0||bossAge>=0||specialAge>=0;},
-  get waiting(){return !!pending||!!pendingReward||!!pendingBoss||!!pendingSpecial||!!bossLoot;},
+  get active(){return !!current||rewardAge>=0||bossAge>=0||specialAge>=0||unlockAge>=0;},
+  get waiting(){return !!pending||!!pendingReward||!!pendingBoss||!!pendingSpecial||!!pendingUnlock||!!bossLoot;},
   inspect(){return {level:current?{...current,age}:null,pending:pending?{...pending}:null,reward:rewardAge>=0,pendingReward:!!pendingReward,boss:bossAge>=0?+bossAge.toFixed(2):null,pendingBoss:!!pendingBoss,special:specialAge>=0?+specialAge.toFixed(2):null,pendingSpecial:!!pendingSpecial,bossLoot:bossLoot?{...bossLoot}:null,fx:fx?.inspect()??null};},
-  clear(){pending=null;pendingReward=null;pendingBoss=null;pendingSpecial=null;bossLoot=null;lootWait=0;if(current)endLevel();if(rewardAge>=0)endReward();if(bossAge>=0)endBoss();if(specialAge>=0)endSpecial();},
+  clear(){pendingUnlock=null;if(unlockAge>=0){unlockAge=-1;shownUnlock=null;hud.hideBoss();}pending=null;pendingReward=null;pendingBoss=null;pendingSpecial=null;bossLoot=null;lootWait=0;if(current)endLevel();if(rewardAge>=0)endReward();if(bossAge>=0)endBoss();if(specialAge>=0)endSpecial();},
   dispose(){if(disposed)return;disposed=true;pending=null;pendingReward=null;pendingBoss=null;pendingSpecial=null;bossLoot=null;fx?.dispose();fx=null;fxScene=null;hud.dispose();},
  };
 }

@@ -31,7 +31,9 @@ test('the title combines discoveries in used slots, separates borrowed rigs and 
  assert.ok(f.save.restartIn(2));f.save.commit({});f.gallery.reset();
  f.gallery.encounter({kind:'elena',phase:1});f.gallery.scene('warm');f.gallery.scene('wagon');
  const before=f.writes,[scenes,bestiary,titles]=f.sections();
- assert.equal(scenes.entries.length,2);assert.equal(scenes.total,11);assert.equal(bestiary.total,18);
+ assert.equal(scenes.entries.length,2);
+ const painted=elenaJournal('ko').QUESTS.flatMap(quest=>quest.steps).filter(step=>elenaJournal('ko').DIALOGUES[step.scene??Object.values(step.dialogues??{})[0]]?.some(line=>line.illustration)).length;
+ assert.ok(painted>=9,'chapter 2 has its paintings');assert.equal(scenes.total,7+painted);assert.equal(bestiary.total,18);
  assert.deepEqual(new Set(bestiary.entries.map(row=>row.label)),new Set(['검은 · 늑대','비탄의 마녀 · 엘레나','타락한 성녀 · 엘레나','궁수 · 고블린']));
  assert.equal(titles.entries,undefined);assert.match(titles.note,/현재 획득할 수 있는 칭호가 없습니다/);
  assert.equal(f.writes,before,'opening the title never rewrites the saves');
@@ -44,15 +46,16 @@ test('legacy checkpoints, optional hunts and named kills restore only directly e
  const f=fixture();f.save.commit({title:'남겨진 방'});const s=f.save.journey;
  const put=(key,value)=>s.setItem(key,JSON.stringify(value));
  put(questKey(1),{quest:7,step:2,done:[],count:0});
- put(questKey(2,true),{quest:1,step:0,done:[],count:0});
+ put(questKey(2,true),{v:2,id:'E22',quest:1,step:0,done:[],count:0});
  put(questKey(1)+':errands',{active:{S05:{step:0,count:1}},finished:[]});
  put(CHAPTER_SAVE,{version:1,facts:{'kill:zombie':2,'kill:fox':0,'kill:unknown':1,'kill:boar':'2','inspect:corrupted-bear':1}});
- put(GOLD_LEDGER_KEY,{version:1,balance:0,town:{progression:{quests:['E02']}}});
+ put(GOLD_LEDGER_KEY,{version:1,balance:0,town:{progression:{quests:['E24']}}});
  const [scenes,bestiary]=f.sections();
- assert.equal(scenes.entries.length,4);assert.ok(scenes.entries.every(row=>/일지|목책|실험/.test(row.label)));
- assert.deepEqual(new Set(bestiary.entries.map(row=>row.label)),new Set(['우두머리 · 늑대','그리즐리 베어','비탄의 마녀 · 엘레나','궁수 · 고블린','좀비']));
+ // The spring road (E21, played in the replay) and the night under the moon (E24, its reward paid).
+ assert.deepEqual(scenes.entries.map(row=>row.label),['봄의 지원자','달 아래의 약속']);assert.ok(scenes.entries.every(row=>row.image));
+ assert.deepEqual(new Set(bestiary.entries.map(row=>row.label)),new Set(['우두머리 · 늑대','그리즐리 베어','궁수 · 고블린','좀비']));
  put(questKey(1),{quest:chapter.QUESTS.length,step:9,done:[]});put(questKey(2,true),{});
- s.setItem(CHAPTER_SAVE,'syntax error');put(GOLD_LEDGER_KEY,{version:2,balance:0,town:{progression:{quests:['E02']}}});
+ s.setItem(CHAPTER_SAVE,'syntax error');put(GOLD_LEDGER_KEY,{version:2,balance:0,town:{progression:{quests:['E24']}}});
  assert.deepEqual(f.sections()[1].entries.map(row=>row.label),['궁수 · 고블린']);
  assert.equal(f.sections()[0].entries.length,0);
 });

@@ -55,6 +55,7 @@ export const ELENA_LIMBS=Object.freeze({
  ring:.35,
 });
 
+const TAU_LIMBS=Math.PI*2;
 const vertexSource=`precision highp float;
 attribute vec3 position;attribute vec3 normal;attribute vec2 uv;
 uniform mat4 view,viewProjection,paintMatrix;
@@ -225,6 +226,29 @@ export function createElenaLimbs(scene,{types=ELENA_LIMBS.types,layout=armLayout
     const reach=a.length*size*type.reach*lengthScale,inside=type.bury+(1-e)*(1-type.bury);
     base.copyFrom(dir).scaleInPlace(-reach*inside).addInPlace(at);
     s.setAll(reach);Matrix.ComposeToRef(s,q,base,m);m.copyToArray(matrix,o*16);cut[o*4]=inside;
+   }
+   for(const mesh of meshes){mesh.thinInstanceBufferUpdated('matrix');mesh.thinInstanceBufferUpdated('color');}
+  },
+  // 지옥의 손아귀 (0.4): her own arms break out of the floor around a point, reach up and close on it. rise 0..1: how far
+  // they are out; grip 0..1: how far they have closed.
+  grasp(x,y,z,radius,rise,grip,t){
+   const visible=rise>.001&&state==='ready';show(visible);if(!visible)return;
+   let n=0;const total=types.reduce((sum,type)=>sum+(type.low?0:type.count),0);
+   for(let k=0;k<types.length;k++){
+    const type=types[k],matrix=matrices[k],cut=cuts[k];
+    for(let o=0;o<type.count;o++){
+     if(type.low){matrix.fill(0,o*16,o*16+16);cut[o*4]=2;continue;}
+     const i=n++,inner=i%3===0,a=i/total*TAU_LIMBS+(inner?.35:0),out=radius*(inner?.42:.86)*(1-.34*grip),late=(i%5)*.07,e=Math.max(0,Math.min(1,(rise-late)/(1-.28))),k2=e*e*(3-2*e);
+     if(k2<=.001){matrix.fill(0,o*16,o*16+16);cut[o*4]=2;continue;}
+     // Out of the floor leaning away, then bent in over the one they want.
+     const lean=(inner?.10:.34)-(inner?.5:1.02)*grip+.07*Math.sin(t*6.1+i*1.7);
+     dir.set(Math.cos(a)*Math.sin(lean),Math.cos(lean),Math.sin(a)*Math.sin(lean));at.set(x+Math.cos(a)*out,y-.05,z+Math.sin(a)*out);
+     Vector3.CrossToRef(up,dir,axis);const sin=axis.length(),cos=Vector3.Dot(up,dir);
+     if(sin<1e-5)q.copyFromFloats(0,0,0,1);else{axis.scaleInPlace(1/sin);Quaternion.RotationAxisToRef(axis,Math.atan2(sin,cos),q);}
+     Quaternion.RotationAxisToRef(dir,-a+(k?1.9:.4)+.25*Math.sin(t*3.3+i),q2);q2.multiplyToRef(q,q);
+     const reach=(inner?2.15:2.55)*(1+.16*Math.sin(i*2.3)),inside=type.bury*.6+(1-k2)*(1-type.bury*.6);
+     base.copyFrom(dir).scaleInPlace(-reach*inside).addInPlace(at);s.setAll(reach);Matrix.ComposeToRef(s,q,base,m);m.copyToArray(matrix,o*16);cut[o*4]=inside;
+    }
    }
    for(const mesh of meshes){mesh.thinInstanceBufferUpdated('matrix');mesh.thinInstanceBufferUpdated('color');}
   },

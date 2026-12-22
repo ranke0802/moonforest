@@ -92,7 +92,7 @@ export class ElenaEncounter extends BossEncounter {
     const stop=super.poseAndContacts(player,result,sample,shield);
     if(this.brain.hp<=0&&!this.magicStopped){this.magicStopped=true;this.spell?.endFight?.();}
     if(this.storyHold)return stop;
-    if(this.active&&!this.corpseGone&&this.brain.hp>0&&this.playerAlive)this.spell?.poisonContact?.(this,result);
+    if(this.active&&!this.corpseGone&&this.brain.hp>0&&this.playerAlive)this.spell?.poisonContact?.(this,result,player,shield);
     if(!this.spell||!this.active||this.corpseGone||this.brain.hp<=0||(!this.playerAlive&&!this.reviewMode)||this.brain.stagger||serial!==this.brain.serial){this.spell?.reset();return stop;}
     if(!this.reviewMode&&this.phase===2&&this.brain.repositioning&&this.brain.moveKind==='charge'&&this.chargeOrigin&&this.repositionTarget){
       const length=Math.hypot(this.repositionTarget.x-this.chargeOrigin.x,this.repositionTarget.z-this.chargeOrigin.z);
@@ -115,7 +115,7 @@ export class ElenaEncounter extends BossEncounter {
       return stop;
     }
     if(this.brain.mode!=='attack'){this.spell.reset();return stop;}
-    const spec=this.brain.spell,origin=this.slamAdvance?.serial===this.brain.serial?this.slamAdvance.target:this.actor.position,aim=this.reviewMode?origin.add(new Vector3(Math.sin(this.actor.rotation.y)*6,0,Math.cos(this.actor.rotation.y)*6)):player.position;
+    const spec=this.brain.spell,origin=this.slamAdvance?.serial===this.brain.serial?this.slamAdvance.target:this.actor.position,aim=spec.self?origin:this.reviewMode?origin.add(new Vector3(Math.sin(this.actor.rotation.y)*6,0,Math.cos(this.actor.rotation.y)*6)):player.position;
     const multiRay=spec.magic==='ray'&&(spec.shots??1)>1;
     if(multiRay&&this.brain.impacted&&!fire){this.spell.reset();return stop;}
     const shotIndex=multiRay?Math.max(0,(this.brain.raysFired??0)-(fire?1:0)):0;
@@ -126,7 +126,7 @@ export class ElenaEncounter extends BossEncounter {
         if(dx*dx+dz*dz>.0025)this.actor.rotation.y=Math.atan2(dx,dz);
       }
       this.spell.aim(aimSerial,spec.pattern,origin,aim,{range:spec.range,bossRadius:spec.magic==='ray'?Math.min(this.radius*.55,.85):this.radius+.3,
-        scale:this.phase===2?MOURNING_SIZE_SCALE:1,halfWidth:spec.halfWidth,targetRadius:spec.area,magic:spec.magic});
+        scale:this.phase===2?MOURNING_SIZE_SCALE:1,halfWidth:spec.halfWidth,halfAngle:spec.halfAngle,targetRadius:spec.area,magic:spec.magic});
     }
     const warnDuration=multiRay&&shotIndex>0?DEATH_RAY_INTERVAL:this.brain.castWarningDuration;
     const warnElapsed=multiRay&&shotIndex>0?Math.max(0,this.brain.castWarningElapsed-(this.brain.castWarningDuration+(shotIndex-1)*DEATH_RAY_INTERVAL)):this.brain.castWarningElapsed;

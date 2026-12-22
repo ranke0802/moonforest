@@ -110,7 +110,9 @@ export function createQuestLog({quests,storage=null,key=STORE_KEY,settle=null}){
     }
    }else if(current.type==='talk'&&event.type==='talk'&&current.targets.includes(event.npc)&&!state.done.includes(event.npc)){
     state.done.push(event.npc);result.changed=true;if(state.done.length>=current.targets.length)result.stepDone=true;else save();
-   }else if(current.type==='reach'&&event.type==='reach'&&event.map===current.map){result.changed=true;result.stepDone=true;}
+   }else if(current.type==='reach'&&event.type==='reach'&&event.map===current.map&&(!current.at||event.at===current.id)){result.changed=true;result.stepDone=true;}
+   // A told scene (0.4, chapter 2): it has been read to its end.
+   else if(current.type==='scene'&&event.type==='scene'&&event.id===current.id){result.changed=true;result.stepDone=true;}
    if(result.stepDone){
     if(settle&&state.step===quest().steps.length-1&&!settle(quest(),current)){
      if(current.type==='defeat'){state.count--;if(current.quota)state.done.pop();}

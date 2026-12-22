@@ -20,6 +20,12 @@ export const PROP_MODELS=Object.freeze({
  'halian-sword':Object.freeze({url:new URL('./models/props/halian-sword.glb',import.meta.url),outline:'sword',pixels:.35}),
  'halian-armor':Object.freeze({url:new URL('./models/props/halian-armor.glb',import.meta.url),outline:'scarecrow',pixels:.45}),
  'joachim-shroud':Object.freeze({url:new URL('./models/props/joachim-shroud.glb',import.meta.url),outline:'scarecrow',pixels:.55,brightness:.72}),
+ // 0.4 (chapter 2 and the plains): the roadside goddess, her village statue with its name plate left empty, the stone that
+ // drinks mana under the forest, and the saint's emblem.
+ 'goddess-fork':Object.freeze({url:new URL('./models/props/goddess-fork.glb',import.meta.url),outline:'scarecrow',pixels:.45}),
+ 'goddess-statue':Object.freeze({url:new URL('./models/props/goddess-statue.glb',import.meta.url),outline:'scarecrow',pixels:.45}),
+ 'mana-suppressor':Object.freeze({url:new URL('./models/props/mana-suppressor.glb',import.meta.url),outline:'scarecrow',pixels:.45}),
+ 'holy-emblem':Object.freeze({url:new URL('./models/props/holy-emblem.glb',import.meta.url),outline:'scarecrow',pixels:.4}),
  'inn-sign':Object.freeze({url:new URL('./models/props/inn-sign.glb',import.meta.url),outline:'scarecrow',pixels:.45}),
  'forge-anvil':Object.freeze({url:new URL('./models/props/forge-anvil.glb',import.meta.url),outline:null}),
  'forge-hammer':Object.freeze({url:new URL('./models/props/forge-hammer.glb',import.meta.url),outline:null}),

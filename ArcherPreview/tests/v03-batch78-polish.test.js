@@ -65,21 +65,17 @@ test('Elena phase-1 chapter magic cycles across all 6 bundled cast clips while p
  };
  const brain=new ElenaBrain(durations,{mourning:false,chapterMagic:true});
  const rayClips=[],poisonClips=[];
- for(let i=0;i<3;i++){
-  brain.poisonWait=99;
-  const spec=brain.cast();
-  assert.equal(spec.magic,'ray');
-  rayClips.push(brain.state);
- }
- assert.deepEqual(rayClips,['mage_soell_cast_6','mage_soell_cast_4','mage_soell_cast_7']);
- for(let i=0;i<3;i++){
-  brain.poisonWait=0;
-  brain.nextSpell=1;
-  const spec=brain.cast();
-  assert.equal(spec.magic,'poison');
-  poisonClips.push(brain.state);
- }
- assert.deepEqual(poisonClips,['mage_soell_cast_2','mage_soell_cast_3','mage_soell_cast_5']);
+ // 0.4: five spells in a bag; each spell keeps turning through clips of its own.
+ const cast=magic=>{for(let i=0;i<30;i++){brain.poisonWait=0;const spec=brain.cast();if(spec.magic===magic)return spec;}assert.fail(magic+' never came');};
+ for(let i=0;i<3;i++){cast('ray');rayClips.push(brain.state);}
+ assert.ok(rayClips.every(clip=>['mage_soell_cast_6','mage_soell_cast_4','mage_soell_cast_7'].includes(clip)),rayClips.join());
+ for(let i=0;i<3;i++){cast('poison');poisonClips.push(brain.state);}
+ assert.ok(poisonClips.every(clip=>['mage_soell_cast_2','mage_soell_cast_3','mage_soell_cast_5'].includes(clip)),poisonClips.join());
+ // Never the same spell twice in a row, and the death ray at most once in a round of five.
+ const seen=[];for(let i=0;i<60;i++){brain.poisonWait=0;seen.push(brain.cast().magic);}
+ assert.ok(seen.every((magic,i)=>i===0||magic!==seen[i-1]),seen.join());// From 6 m her own circle (drain) does not reach, so four spells share the turns; from 4 m all five do.
+ assert.ok(seen.filter(magic=>magic==='ray').length<=16,seen.join());brain.distance=4;
+ const near=[];for(let i=0;i<60;i++){brain.poisonWait=0;near.push(brain.cast().magic);}assert.equal(new Set(near).size,5);assert.ok(near.filter(magic=>magic==='ray').length<=13,near.join());
 });
 
 test('Elena cast aura renders while chanting and clears cleanly on hide and dispose',()=>{
@@ -159,6 +155,6 @@ test('NPC role-prefixed names, updated monster names, and 0.3 death health bar w
  assert.equal(bars.items.get(1).text.textContent,'여우','dead monster bar shows only its name');
  await useLanguage('en');
  assert.equal(tr('그리즐리 베어'),'Grizzly Bear');
- assert.equal(tr('홉 · 고블린'),'Hob · Goblin');
+ assert.equal(tr('홉 · 고블린'),'Hobgoblin');
  await useLanguage('ko');
 });

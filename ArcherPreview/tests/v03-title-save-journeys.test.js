@@ -92,7 +92,7 @@ for(const {id} of LANGUAGES){
     await h.click('.v03-panel-accept');
     const words=chapterWords(id);
     assert.match(h.find('[data-chapter="1"]').textContent,new RegExp(words.chapters[0]));
-    assert.ok(h.find('[data-chapter="3"]').textContent.includes(words.later));
+    assert.equal(h.find('[data-chapter="3"]'),null,'a chapter that cannot be played yet is not offered');
     await h.escape();
     if(h.find('[data-slot="1"]'))await h.escape();
     await h.click('[data-action="load"]');
@@ -158,11 +158,11 @@ test('load previews the selected slot, can cancel, and opens the actual second-c
   if(!h.find('[data-slot="2"]'))await h.click('[data-action="load"]');
   await h.click('[data-slot="2"]');
   assert.equal(h.find('[data-chapter="2"]').disabled,false);
-  for(const row of CHAPTERS.filter(row=>!row.entry))assert.equal(h.find('[data-chapter="'+row.id+'"]').disabled,true);
+  for(const row of CHAPTERS.filter(row=>!row.entry))assert.equal(h.find('[data-chapter="'+row.id+'"]'),null);
   assert.equal(h.save.slot,3);assert.deepEqual(local.snapshot(),before);
   await h.click('[data-chapter="2"]');await h.playing();await turn();
   assert.equal(h.save.slot,2);assert.equal(h.save.meta().chapter,2);
-  assert.equal(h.shell.story.log.quest().id,'E02');
+  assert.equal(h.shell.story.log.quest().id,'E22');
   assert.equal(h.state.mapId,'witch-cave');assert.deepEqual(h.calls,[['reload',2]]);
   assert.equal(h.save.journey.getItem(GOLD_LEDGER_KEY),oldWallet(2));assert.equal(h.wallet.balance,600);
   assert.equal(h.wallet.town.equipped.sword,'bronze-blade');

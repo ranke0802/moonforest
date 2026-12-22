@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {Constants,FreeCamera,MeshBuilder,NullEngine,Scene,Skeleton,Bone,Matrix,StandardMaterial,TransformNode,Vector3,VertexBuffer} from '@babylonjs/core';
 import {parseHTML} from 'linkedom';
 import {createLevelUpFx,levelUpGeometry,LEVELUP_FX_NAME,LEVELUP_FX_SECONDS,LEVELUP_MOTES,PILLAR_SEGMENTS} from '../src/v03/levelup-fx.js';
-import {createRewardCelebration,LEVEL_SECONDS,REWARD_SECONDS,MERGE_SECONDS,BOSS_SECONDS,BOSS_LOOT_WAIT} from '../src/v03/reward-celebration.js';
+import {createRewardCelebration,LEVEL_SECONDS,REWARD_SECONDS,MERGE_SECONDS,BOSS_SECONDS,BOSS_LOOT_WAIT,UNLOCK_SECONDS} from '../src/v03/reward-celebration.js';
 import {createRewardHud,REWARD_CHIP_LIMIT,COUNT_SECONDS} from '../src/v03/reward-hud.js';
 import {REWARD_CUES,playRewardCue} from '../src/v03/reward-cues.js';
 import {setupTownServices} from '../src/v03/town-services.js';
@@ -156,7 +156,7 @@ test('reward chips: gold and experience count up with few writes, items pop in, 
 
 // 2026-11-29: level-up plays the approved candidate B; quest completion waits for its lowered version.
 test('sound places: level-up has its approved cue, quest completion none yet',()=>{
- assert.deepEqual(Object.keys(REWARD_CUES).sort(),['boss:clear','levelup','quest:complete']);
+ assert.deepEqual(Object.keys(REWARD_CUES).sort(),['boss:clear','chapter:open','levelup','quest:complete']);
  // 2026-12-04: the boss-clear banner plays the game's own victory cue; a throwing player is survived.
  const clear=[];assert.equal(playRewardCue('boss:clear',cue=>clear.push(cue)),true);assert.deepEqual(clear,['victory']);
  assert.equal(playRewardCue('boss:clear',()=>{throw new Error('player failed');}),false);
@@ -227,4 +227,19 @@ test('boss clear: the middle banner with the quest reward and her loot as cells;
   const shown=g.c.hud.slots.filter(slot=>!slot.li.hidden);assert.equal(shown.length,1);assert.equal(shown[0].count.textContent,'×2');
   g.frame.mapId='great-plains';g.step(.1);assert.equal(g.c.hud.boss.hidden,true);
  }finally{g.close();}
+});
+
+test('after the boss-clear banner the next story is named, once; cut short it comes back when the screen is free',()=>{
+ const f=celebration(),hud=f.c.hud;let read=0;
+ f.c.unlock({kicker:'다음 이야기',title:'2장 엘레나의 봄',name:'그해 봄',hint:'마을로 돌아가 1장을 마무리하면 열립니다',picture:'/saint.webp',onRead:()=>read++});
+ f.c.reward({xp:300,gold:300,boss:'elena'});
+ f.step(.1);assert.equal(hud.boss.dataset.tone,undefined,'the clear comes first');assert.equal(hud.boss.hidden,false);
+ f.step(.1,Math.ceil(BOSS_SECONDS/.1)+1);assert.equal(hud.boss.hidden,true);
+ f.step(.1,9);assert.equal(hud.boss.dataset.tone,'moon');assert.match(hud.boss.textContent,/2장 엘레나의 봄/);assert.match(hud.boss.textContent,/1장을 마무리하면/);
+ assert.equal(hud.boss.querySelector('.v03-boss-face').hidden,false);assert.equal(hud.boss.querySelector('img').getAttribute('src'),'/saint.webp');
+ f.step(.1,8);f.frame.free=false;f.step(.1);assert.equal(hud.boss.hidden,true);assert.equal(read,0);
+ f.frame.free=true;f.step(.1,9);assert.equal(hud.boss.dataset.tone,'moon','back again');
+ f.step(.1,Math.ceil(UNLOCK_SECONDS/.1)+1);assert.equal(hud.boss.hidden,true);assert.equal(read,1);assert.equal(hud.boss.dataset.tone,undefined);assert.equal(hud.boss.querySelector('.v03-boss-face').hidden,true);
+ f.step(.1,60);assert.equal(hud.boss.hidden,true);assert.equal(f.c.waiting,false);
+ f.close();
 });

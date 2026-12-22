@@ -30,6 +30,8 @@ export const DIRECT_CAST=Object.freeze({
  'chief-son':Object.freeze({id:'moonforest-halian',url:new URL('./models/halian.glb',import.meta.url),height:1.8,look:RESIDENT_LOOK}),
  // Elena as an apprentice saint (2026-12-02, 15 clips): flashbacks and chapter 2 (user: she is the player there).
  'apprentice-elena':Object.freeze({id:'moonforest-apprentice-elena',url:new URL('./models/apprentice-elena.glb',import.meta.url),height:1.65,look:RESIDENT_LOOK}),
+ // Joachim (0.4, 2026-12-22, Tripo + Meshy rig, 13 clips kept): chapter 2, played and as a companion (party/).
+ joachim:Object.freeze({id:'moonforest-joachim',url:new URL('./models/joachim.glb',import.meta.url),height:1.7,look:RESIDENT_LOOK}),
 });
 const IDLE='Idle_Stand';
 const initialize=()=>Promise.all([initializeVillageMeshopt(),initializeVillageKtx2()]);

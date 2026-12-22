@@ -19,7 +19,9 @@ function monsterId(kind,phase){
  const id=kind==='elena'&&phase===2?'mourning-elena':(Object.hasOwn(aliases,kind)?aliases[kind]:kind);
  return Object.hasOwn(monsters,id)?id:null;
 }
-const journalScene=step=>step.reading??(step.dialogues&&Object.values(step.dialogues)[0]);
+const journalScene=step=>step.scene??step.reading??(step.dialogues&&Object.values(step.dialogues)[0]);
+// The painting of a told scene: the first line of it that has one. A talk without one is no gallery page.
+const painting=(journal,id)=>journal.DIALOGUES[id]?.find(line=>line.illustration)?.illustration??null;
 const prefix='v03-gallery-v1:';
 
 // The title combines the three existing slots. A separate, additive fact per
@@ -51,7 +53,7 @@ export function createGallery(save){
    ]);
    for(const quest of journal.QUESTS)for(const step of quest.steps){
     const id=journalScene(step);
-    if(id)sceneRows.set(id,{label:step.text,image:journal.DIALOGUES[id]?.[0]?.illustration});
+    const image=id&&painting(journal,id);if(image)sceneRows.set(id,{label:quest.title,image});
    }
    const found=new Set();
    for(const meta of save.index()){

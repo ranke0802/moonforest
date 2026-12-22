@@ -668,7 +668,7 @@ export const ERRANDS=Object.freeze([
   ]},
  ]},
 ]);
-export const CHAPTER_END_NOTE='1장 끝 · 다음 이야기 · 엘레나의 일지';
+export const CHAPTER_END_NOTE='1장 끝 · 이어지는 이야기: 엘레나의 봄';
 
 // First-fight coaching, in order. Each line stays until the player has done it.
 // done: moved (metres) · camera (radians turned) · states (controller states)

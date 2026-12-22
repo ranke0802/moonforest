@@ -1381,6 +1381,11 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
   get swordFit(){return {...swordFit};},
   get swordBaseScale(){return swordHome?.scale??null;},
   get swordHomeInfo(){return swordHome;},
+  // Where the blade rests inside the scabbard, in the anchor's space (a companion's copy of it, 0.4 chapter 2).
+  get sheathedPose(){
+   if(!swordHome)return null;const s=swordHome.scale,x=s.x*swordFit.sheathMulX,y=s.y*swordFit.sheathMulY,z=s.z*swordFit.sheathMulZ;
+   return {position:[-swordFit.rawMidX*x,-BLADE_GUARD_LOCAL_Y*y+cfg.swordDepth,-swordFit.rawMidZ*z],spin:cfg.swordSpin,scaling:[x,y,z]};
+  },
   get sheathShrink(){return curSheathShrink;},
   get combatScale(){return combatScale;},
   setCombatScale,

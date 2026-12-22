@@ -143,6 +143,14 @@ export class AudioBeds {
     param.cancelScheduledValues(now);param.setValueAtTime(Math.min(param.value,target),now);
     param.linearRampToValueAtTime(target*.48,now+.012);param.linearRampToValueAtTime(target,now+.28);
   }
+  // The world holds its breath (0.4, omen.js): music and ambience fall away for `seconds`, then come back.
+  hush(now,seconds,depth=.03){
+    for(const channel of ['music','ambience']){
+      const voice=this.current[channel],param=voice?.duckGain?.gain;if(!param||voice.ending)continue;
+      param.cancelScheduledValues(now);param.setValueAtTime(param.value,now);param.linearRampToValueAtTime(depth,now+.24);
+      param.setValueAtTime(depth,now+Math.max(.3,seconds));param.linearRampToValueAtTime(1,now+Math.max(.3,seconds)+1.2);
+    }
+  }
   inspect(){return {context:this.current.music?.key??null,ambience:this.current.ambience?.key??null,loopVoices:this.voices.size,decodedBeds:this.cache.size,decodedBedBytes:this.cacheBytes(),decodedBedLimit:AUDIO_BED_LIMITS.decodedBytes};}
   dispose(){this.disposed=true;this.abort?.abort();this.stop();this.cache.clear();}
 }

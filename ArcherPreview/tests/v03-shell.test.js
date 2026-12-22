@@ -201,7 +201,7 @@ function harness({local=memory(),session=memory(),ready=true,inPlace=false,stopW
   reveal:async()=>{await settle();shell.update(.016);await settle();for(let i=0;i<90;i++)shell.update(.016);await settle();}};
 }
 
-test('chapters: a returning warrior finishes the original slot, reads Elena’s journal, faces phase two and keeps both clears',async()=>{
+test('chapters: a returning warrior finishes the original slot, is shown the way into Elena’s spring, plays its first steps and keeps both clears',async()=>{
  const local=memory(),session=memory(),seed=createSaveSession({local,session,edition:E,now:()=>50});
  const {QUESTS}=await import('../src/v03/data/chapter1.js');
  const {questKey,chapterProgress}=await import('../src/v03/chapter-progress.js');
@@ -233,24 +233,34 @@ test('chapters: a returning warrior finishes the original slot, reads Elena’s 
   h.click('[data-chapter="1"]');await settle(40);tick();assert.equal(h.shell.story.log.quest().id,'M09');
   await talk('innkeeper');await finishDialogue();assert.equal(h.shell.story.log.finished,true);
   assert.equal(h.log.filter(e=>e.startsWith('gold:v03-quest-M09')).length,1);
+  // 0.4: the end of the chapter says so and offers the next one, and the quest panel keeps the way on.
+  assert.match(h.document.querySelector('.v03-quest-onward').textContent,/2장/);
+  for(let i=0;i<260&&!h.document.querySelector('.v03-chapter-end');i++)tick();
+  assert.match(h.document.querySelector('.v03-chapter-end-title').textContent,/엘레나의 봄/);
+  assert.equal(h.document.querySelectorAll('.v03-chapter-end-actions button').length,2);
+  h.document.querySelectorAll('.v03-chapter-end-actions button')[1].dispatchEvent(new h.document.defaultView.Event('click',{bubbles:true}));
+  assert.equal(h.document.querySelector('.v03-chapter-end'),null);assert.equal(h.document.querySelector('.v03-quest-onward').hidden,false);
   await back();await panel();
   assert.equal(h.document.querySelector('[data-chapter="2"]').disabled,false);
-  assert.equal(h.document.querySelector('[data-chapter="3"]').disabled,true);
+  assert.equal(h.document.querySelector('[data-chapter="3"]'),null,'chapters that cannot be played are not listed');
   h.click('[data-chapter="2"]');await settle(40);tick();assert.equal(h.save.meta().chapter,2);
-  await talk('innkeeper');assert.match(h.document.querySelector('.v03-dialogue-portrait').getAttribute('src'),/01\.webp/);await finishDialogue();
-  assert.equal(h.save.journey.getItem('v03-gallery-v1:scene:journal-heal'),'1');
-  assert.equal(h.document.querySelector('.v03-dialogue-portrait').hasAttribute('src'),false);
-  await back();await loadGame(h,1,2);await settle(40);tick();
-  assert.equal(h.shell.story.log.step().id,'palisade');await talk('youth');await finishDialogue();
-  await h.api.travel('warrior-v5');tick();assert.equal(h.shell.story.dialogueOpen,true);await finishDialogue();assert.equal(h.shell.story.log.step().id,'sanctuary');
-  h.shell.defeat({kind:'elena',phase:1});assert.equal(h.shell.story.log.step().id,'sanctuary');
-  h.shell.defeat({kind:'elena',phase:2});assert.equal(h.shell.story.log.step().id,'last-page');
-  await h.api.travel('warrior-v3');tick();await talk('innkeeper');await finishDialogue();
+  // The spring opens with a painting over the wagon road, then the chief is to be met.
+  assert.equal(h.shell.story.log.quest().id,'E21');assert.equal(h.document.querySelector('.v03-quest-onward').hidden,true);
+  for(let i=0;i<400&&!h.shell.story.dialogueOpen;i++)tick();
+  assert.match(h.document.querySelector('.v03-dialogue-portrait').getAttribute('src'),/spring-wagon\.webp/);await finishDialogue();
+  assert.equal(h.shell.story.log.step().id,'chief');
+  const spring=elenaJournal('ko'),chief=spring.NPCS.find(row=>row.id==='chief');
+  Object.assign(h.player.position,{x:chief.x,z:chief.z});tick();h.click('.v03-prompt');assert.equal(h.shell.story.dialogueOpen,true);
+  await finishDialogue();assert.equal(h.shell.story.log.step().id,'herbalist');
+  // The rest is told elsewhere (v04-chapter2.test.js); this record is taken to the last step.
+  await back();h.save.journey.setItem(questKey(2),JSON.stringify({v:2,id:'E30',quest:9,step:1,count:0,done:[]}));
+  await loadGame(h,1,2);await settle(40);await h.api.travel('warrior-v5');tick();
+  for(let i=0;i<400&&!h.shell.story.dialogueOpen;i++)tick();await finishDialogue();assert.equal(h.shell.story.log.finished,true);
   const completed=h.save.journey.getItem(questKey(2));
   const status=()=>chapterProgress(h.save.journey,{1:QUESTS,2:elenaJournal('ko').QUESTS});
   assert.deepEqual([...status().done].sort(),[1,2]);assert.equal(status().available(3),false);
-  await back();await panel();h.click('[data-replay="2"]');await settle(40);tick();assert.equal(h.shell.story.log.step().id,'inn');
-  await talk('innkeeper');await finishDialogue();assert.equal(h.save.journey.getItem(questKey(2)),completed);
+  await back();await panel();h.click('[data-replay="2"]');await settle(40);tick();assert.equal(h.shell.story.log.step().id,'arrive');
+  assert.equal(h.save.journey.getItem(questKey(2)),completed);
   await back();await panel();h.click('[data-chapter="1"]');await settle(40);assert.equal(h.shell.story.log.finished,true);
   assert.equal(h.log.filter(e=>e.startsWith('gold:v03-quest-M09')).length,1);assert.equal(h.save.index()[1].used,false);
   // The second chapter has no wagon props. Replaying chapter one in the same

@@ -435,8 +435,19 @@ async function playChapterOne(h,p,{errands=true,start='new',chapter=1}={}){
    }
   }else if(step.type==='talk'){
    for(const id of step.targets){if(p.log().step()!==step)break;if(p.log().snapshot().done.includes(id))continue;await p.talk(id);}
+  }else if(step.type==='defeat'&&step.raid){
+   // A raid of the story (party/chapter-stage.js): it starts by itself once the player stands at the palisade.
+   if(h.state.mapId!==step.map)await p.goTo(step.map);Object.assign(h.player.position,{x:step.at.x,z:step.at.z-2});
+   for(let i=0;i<200&&p.log().step()===step;i++){p.frames(10);await settle(2);for(const handle of h.raidFoes.made)if(!handle.disposed&&handle.encounter.brain.hp>0)h.raidFoes.kill(handle);}
   }else if(step.type==='defeat'){
    await p.fight(step,{count:step.count-p.log().snapshot().count});
+  }else if(step.type==='scene'){
+   // 0.4: a told scene opens by itself at its place, after a breath; a step may carry the player to its map.
+   if(h.state.mapId!==step.map){if(step.carry){for(let i=0;i<40&&h.state.mapId!==step.map;i++){p.frames(10);await settle();}}else await p.goTo(step.map);}
+   if(step.at)Object.assign(h.player.position,{x:step.at.x,z:step.at.z});
+   for(let i=0;i<60&&!h.shell.story.dialogueOpen;i++){p.frames(10);await settle(2);}
+   if(!h.shell.story.dialogueOpen)p.note('막힘',`${quest.id}/${step.id} 장면이 열리지 않음 (맵 ${h.state.mapId}, 제 맵 ${step.map})`);else await p.finish();
+   p.frames(3);
   }else if(step.type==='reach'){
    if(h.state.mapId===step.map){const out=mapPath(step.map,'great-plains')?.[0]??'village';await p.goTo(out);}
    if(p.log().step()===step)await p.goTo(step.map);
@@ -580,6 +591,23 @@ for(const lang of ['ko','en','ja','vi','zh']){
    assert.deepEqual(notes.filter(n=>n.kind==='막힘'),[]);
    assert.equal(p.log().finished,true,'chapter two finished');
    assert.deepEqual(foreign,[]);
+  }finally{h.shell.dispose?.();}
+ });
+}
+
+// 0.4: chapter 2 by itself, from a record that has cleared chapter 1.
+for(const lang of ['ko','en','ja','vi','zh']){
+ test(`${lang}: 2장을 처음부터 끝까지, 보이는 문구가 모두 ${lang}`,{timeout:120000},async()=>{
+  const seeded=seedSlot({cursor:{v:2,id:'#end',quest:QUESTS.length,step:0,count:0,done:[]},map:'village'});
+  seeded.local.setItem(E+':slot1:v03-chapters-v1',JSON.stringify({id:2,done:[1]}));
+  const h=harness({...seeded,lang}),notes=[],p=createPlayer(h,{notes});
+  try{
+   const run=await playChapterOne(h,p,{errands:false,start:'load',chapter:2});
+   for(const line of p.lines){for(const text of [line.who,line.text])if(text&&!h.seen.has(text))h.seen.set(text,line.at);}
+   await report(lang+'-chapter2',{notes,steps:run.steps,foreign:foreignText(h.seen,lang)});
+   assert.deepEqual(notes.filter(n=>n.kind==='막힘'),[]);
+   assert.equal(p.log().finished,true,'chapter two finished');
+   assert.deepEqual(foreignText(h.seen,lang),[]);
   }finally{h.shell.dispose?.();}
  });
 }

@@ -16,6 +16,7 @@ import {uiTestRoute,uiTestSelectionUrl,uiTestStorage} from './ui-test-route.js';
 import {releaseRoute,releaseSelectionUrl,releaseSelectionValue,isMoonforestRelease} from './release-route.js';
 import {releaseStorage} from './release-storage.js';
 import {editionStorage,createSaveSession} from './v03/save-slots.js';
+import {openChapterTrial} from './v03/chapter-trial.js';
 import {loadAuthoredMap,preloadAuthoredMap} from './authored-map-loader.js';
 import {authoringCharacter,setupAuthoringNavigation} from './authoring-navigation.js';
 import {setupAuthoredInteractions} from './authored-interactions.js';
@@ -471,7 +472,9 @@ const combatTrail = versionRoute.edition && !cinematicAuthoringPreview
 function gameplayTrail() {
   return world?.v03?.playing && !world.toolLease?.active ? combatTrail : null;
 }
-const v03Save=versionRoute.edition?createSaveSession({local:v03RawStorage,session:travelStorage,edition:versionRoute.edition}):null;
+// ?chapter=2 opens that chapter in a save space of its own (v03/chapter-trial.js).
+const v03Trial=versionRoute.edition?openChapterTrial({raw:v03RawStorage,edition:versionRoute.edition,search:location.search}):null;
+const v03Save=versionRoute.edition?createSaveSession({local:v03RawStorage,session:travelStorage,edition:v03Trial?.edition??versionRoute.edition}):null;
 travelStorage=releaseStorage(travelStorage,versionRoute.release,{inherit:false});
 let equipmentChoices = readEquipmentChoices(equipmentStorage);
 const journeyStorage=uiTestEnabled?uiTestStorage(equipmentStorage):v03Save?v03Save.journey:equipmentStorage;
@@ -845,6 +848,7 @@ const actions = {
     updateButtons();
   },
   setShieldHeld(held,source='keyboard',pointerType){
+    if(world?.v03?.party?.casting&&!world.riding?.active){if(held)world.v03.party.heal();return held;}
     if(!isV2()){if(held)actions.guard();return false;}
     if(held&&(!ready||!allowed('guard')||controller.dead||controller.captured||controller.groggy||boss?.playerHp<=0))return false;
     if(held&&world?.riding?.active){world.riding.dismount();return true;}
@@ -1017,6 +1021,8 @@ function consumeGrabPress(){
 }
 
 function setAttackHeld(source, held, pointerType) {
+  // 0.4 chapter 2: the saint casts light instead (v03/party/party.js).
+  if(world?.v03?.party?.casting&&!world.riding?.active&&!(held&&boss?.canEscapeGrab)){world.v03.party.attackHeld(source,held);return;}
   // The left click belongs to the ring of guards; the J key takes its stances from the movement keys (v03-longsword-runtime.js).
   if(source.startsWith('mouse:')&&world?.v03Longsword?.eligible)return;
   if(source==='keyboard'&&!elenaReview&&!world?.riding?.active&&!boss?.canEscapeGrab&&(!held||ready&&allowed('attack'))&&world?.v03Longsword?.keyAttack(held))return;
@@ -1153,6 +1159,7 @@ function resetCamera() {
 async function loadCharacter() {
   if (loadingAsset||loadingView.moduleFailure) return;
   world?.firstPerson?.exit();
+  world?.v03?.leaveParty?.();
   world?.v03?.resetGreatAttackFx?.();
   effectReviewGeneration++;world?.effectWorld?.clear();world?.sceneryStrikes?.leave();world?.destruction?.leave();setFrameWorkContext(world?.scene,{active:false,frameId:engine?.frameId,generation:world?.toolGeneration});
   originalTextureRetry.hidden=true;
@@ -1487,7 +1494,7 @@ function archerTargetLabel(target){
 // the camera itself (cutscene, dialogue, riding, menu, map change, death) returns to third person.
 function firstPersonAllowed(){
   const v=world?.v03;
-  return !!(ready&&isV2()&&v?.playing&&!v.blocksGame&&!v.cameraFocus&&!v.story?.sceneActive&&!v.story?.scenePending&&!v.story?.dialogueOpen&&
+  return !!(ready&&isV2()&&v?.playing&&!v.party?.on&&!v.blocksGame&&!v.cameraFocus&&!v.story?.sceneActive&&!v.story?.scenePending&&!v.story?.dialogueOpen&&
     !world.riding?.blocksFirstPerson&&!controller?.dead&&!controller?.captured&&!characterMenu?.open&&!characterMenuOpening&&
     !loadingAsset&&!mapTransition?.busy&&!world.toolLease?.active&&!elenaReview&&!villageOverview&&!boss?.grab?.active);
 }
@@ -1622,7 +1629,7 @@ function render(dt) {
       if(recoiled)constrainPlayerPosition(beforeRecoil);
       boss.combat.v02Impact?.advance(dt,actor,constrainPlayerPosition);
     }
-    const rawMovement=world.v03?.pilotMovement??(allowed('move')?input.value():NO_MOVEMENT);
+    const askedMovement=world.v03?.pilotMovement??(allowed('move')?input.value():NO_MOVEMENT),rawMovement=world.v03?.party?.on?world.v03.party.steer(askedMovement,NO_MOVEMENT):askedMovement;
     if(elenaReview){
       const length=Math.hypot(rawMovement.x,rawMovement.y),direction=length>.08?dodgeDirection(rawMovement,world.camera.alpha,elenaReview.actor.rotation.y):NO_DIRECTION;
       // Written in place: prepareElenaReview gives the review its own object and elena-encounter.js only reads it.
@@ -2882,7 +2889,7 @@ try {
     const isSwordsmanshipEligible=()=>{
       if(!world.gameplayV03||!world.v03?.playing||!swordsmanshipMode())return false;
       // With a shield the held attack still takes a stance (combatStyle 'shield'); the Chain of Light keeps its own rules.
-      if(!townServices||world.v03?.chainEquipped)return false;
+      if(!townServices||world.v03?.chainEquipped||world.v03?.party?.casting)return false;
       if(NON_SWORDSMANSHIP_TROPHIES.has(equipment?.slots?.sword?.profile??''))return false;
       if(!ready||loadingAsset||mapTransition?.busy||world.riding?.active||world.v03.story?.sceneActive||world.v03.story?.dialogueOpen)return false;
       if(townServices?.open||characterMenu?.open||document.querySelector('dialog[open]'))return false;
@@ -2901,7 +2908,7 @@ try {
           getMoveInput:()=>input?.value?.(),getBaseRunSpeed:()=>controller?.speeds?.run??4.4371,
           isEligible:isSwordsmanshipEligible,getDoppelganger:()=>world.villageDoppelganger,
           getSprintHeld:()=>!!(input?.dodgeSprintGesture?.sprinting||controller?.sprintHeld),
-          getThreat:()=>world.v03?.attackThreat??null,getStyle:()=>townServices?.shieldSlotEmpty?'longsword':'shield',
+          getThreat:()=>world.v03?.attackThreat??null,getStyle:()=>world.v03?.party?.on||townServices?.shieldSlotEmpty?'longsword':'shield',
           onTapAttack:()=>actions.attack(),onDodgeRoll:()=>actions.dodge(),
           constrainPlayer:prev=>constrainPlayerPosition(prev),
           playSound:(cue,opts)=>{try{audio.play(cue,opts);}catch{}},
@@ -2945,8 +2952,10 @@ try {
     const v03HealPoint=new Vector3();
     world.v03=setupV03({root:$('#app'),save:v03Save,world,input,actions,battle:boss,toast,thermalGuard,
       // How the warrior fights now: the longsword's guards, sword and shield, or plain swings (guards turned off).
-      combatStyle:()=>townServices?.shieldSlotEmpty?(swordsmanshipMode()?'longsword':'plain'):'shield',
-      shieldWorn:()=>!!townServices?.shieldWorn,
+      combatStyle:()=>world.v03?.party?.style??(townServices?.shieldSlotEmpty?(swordsmanshipMode()?'longsword':'plain'):'shield'),
+      shieldWorn:()=>!world.v03?.party?.on&&!!townServices?.shieldWorn,
+      // Chapter 2 (v03/party): the player's model to hide and to copy, what a blow is worth, how far one may go.
+      playerModel:()=>container,attackPower:()=>townServices?.attackPower??0,movementLimit,cancelAttack:()=>{cancelAttackInput();world.v03Longsword?.reset?.();},
       viewProjection:()=>world.scene?.getTransformMatrix?.()?.m??null,
       startDoppelgangerDuel:async opts=>{
         if(swordsmanshipMode())await ensureV03Longsword();
@@ -3042,6 +3051,7 @@ try {
       onTownEvent:fn=>{if(townServices)townServices.economy.onEvent=fn;},
       grantArmor:id=>{if(townServices)return townServices.grantArmor(id);if(!V03_ARMOR_DEFENSE[id])return false;try{if(journeyStorage?.getItem(V03_ARMOR_KEY)===id)return false;journeyStorage?.setItem(V03_ARMOR_KEY,id);}catch{return false;}if(boss)boss.combat.defense=playerDefense();audio.play('equip');return true;},
       playSound:(cue,options)=>{try{audio.play(cue,options);}catch{/* sound is optional */}},
+      hush:seconds=>{try{audio.hush(seconds);}catch{/* sound is optional */}},
       // 0.3's own effects (v03/sfx-extra.js), added once the loading card has closed (boot.js).
       addSounds:entries=>audio.addSounds(entries),
       // Starts sound without a tap where the browser already allows it (a reloaded new game).

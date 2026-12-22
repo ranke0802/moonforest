@@ -24,6 +24,27 @@ export const ELENA_2P_SFX = Object.freeze({
   handsCast: Object.freeze([
     Object.freeze({ key: 'grab_caught', rate: 0.78, volume: 0.52 }),
   ]),
+  // 0.4 rites (elena-rites.js), on the game's own sounds until the generated set is approved.
+  pillar: Object.freeze([
+    Object.freeze({ key: 'land', rate: 0.62, volume: 0.46 }),
+    Object.freeze({ key: 'slash_heavy', rate: 0.72, volume: 0.24 }),
+  ]),
+  shards: Object.freeze([
+    Object.freeze({ key: 'slash', rate: 1.42, volume: 0.36 }),
+  ]),
+  drain: Object.freeze([
+    Object.freeze({ key: 'portal_depart', rate: 0.62, volume: 0.5 }),
+  ]),
+  swords: Object.freeze([
+    Object.freeze({ key: 'boss_warning', rate: 0.62, volume: 0.5 }),
+  ]),
+  thrust: Object.freeze([
+    Object.freeze({ key: 'slash_heavy', rate: 1.12, volume: 0.42 }),
+  ]),
+  wail: Object.freeze([
+    Object.freeze({ key: 'boss_warning', rate: 0.56, volume: 0.56 }),
+    Object.freeze({ key: 'land', rate: 0.5, volume: 0.36 }),
+  ]),
   postureBreak: Object.freeze([
     Object.freeze({ key: 'parry', rate: 0.90, volume: 0.86 }),
     Object.freeze({ key: 'critical', rate: 0.92, volume: 0.68 }),

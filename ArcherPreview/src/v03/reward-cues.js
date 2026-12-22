@@ -10,6 +10,8 @@ export const REWARD_CUES=Object.freeze({
  // The boss-clear banner (2026-12-02). 2026-12-04 (user: the banner came up without a sound): the game's own
  // victory cue (audio.json "victory", the one a boss's defeat plays in 0.1/0.2) until a sound of its own is approved.
  'boss:clear':'victory',
+ // The story that waits behind this one (0.4): silent until a sound of its own is approved.
+ 'chapter:open':null,
 });
 export function playRewardCue(event,play,cues=REWARD_CUES){
  const cue=Object.hasOwn(cues,event)?cues[event]:null;

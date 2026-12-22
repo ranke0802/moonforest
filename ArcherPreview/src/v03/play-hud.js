@@ -35,6 +35,8 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
  // Why the target ahead does not open (a fight holds it, setPrompt blocked): one line under
  // the objective, where the player looks for what to do next (2026-11-27 player review).
  const held=make('p','v03-quest-held');held.hidden=true;quest.append(held);
+ // A finished chapter: the way on, under the objective (chapter-end.js).
+ const onward=make('button','v03-quest-onward');onward.type='button';onward.dataset.ui='';onward.hidden=true;quest.append(onward);let onOnward=null;onward.addEventListener('click',event=>{event.stopPropagation();onOnward?.();});
  // Two lines at most: what to do, then how (keys or touch control), each on one line.
  const hint=make('div','v03-hint'),hintWhat=make('strong','v03-hint-what'),hintHow=make('span','v03-hint-how');hint.append(hintWhat,hintHow);hint.hidden=true;
  // Interaction plate: key cap · name · action. The whole plate is the touch target.
@@ -192,6 +194,7 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
    if(changedStep){quest.classList.remove('is-updated');void quest.offsetWidth;quest.classList.add('is-updated');}
    if(!questSize)placeUnderQuest();
   },
+  setOnward(label,act=null){onOnward=act;const next=label??'';if(onward.textContent!==next)onward.textContent=next;onward.hidden=!label;if(!questSize)placeUnderQuest();},
   // The errand pages ([{id,title,step,special?}]) in accepted order, null: none) and the page
   // shown (an errand id, null: main). Returns the page actually shown.
   setQuestPages(errands,page=null){const shown=pager.set(errands,page);if(!questSize)placeUnderQuest();return shown;},

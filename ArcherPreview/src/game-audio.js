@@ -287,6 +287,7 @@ export class GameAudio {
   get musicBuffer(){return this.music?.source.buffer??this.beds.cache.get('music:boss')??null;}
   get musicLoading(){return this.beds.pending;}
   duckMusic(now){this.beds.duck(now);}
+  hush(seconds){const now=this.context?.currentTime;if(Number.isFinite(now))this.beds.hush(now,seconds);}
   play(name,{position,volume=1,rate=1,duck=true}={}){
     const variants=this.variants.get(name)||[name],index=this.variantIndex.get(name)||0;
     const context=this.context,buffer=this.buffers.get(variants[index%variants.length])||this.buffers.get(name);

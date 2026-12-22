@@ -69,7 +69,11 @@ import * as chapter1 from './data/chapter1.js';
 import {recordedQuestIds} from './character-progression.js';
 import {LEGACY_TITLE_IDS} from './quest-migration.js';
 import {CHAPTERS,chapterProgress,questKey} from './chapter-progress.js';
+import {createParty} from './party/party.js';
+import {createChapterStage} from './party/chapter-stage.js';
 import {chapterWords} from './chapter-select.js';
+import {CHAPTER_END_DELAY,chapterEndWords,chapterSoonWords,createChapterEnd} from './chapter-end.js';
+import {PORTRAITS} from './portraits.js';
 import {V03_SOUNDS} from './sfx-extra.js';
 import {watchTranslations,translateLabels} from './live-translate.js';
 import {createRunTrail} from './run-trail.js';
@@ -448,6 +452,7 @@ export function setupV03(api){
  // Level-up and quest-reward moments (reward-celebration.js): they wait for dialogue,
  // cutscenes, loading and open dialogs. allowed() is read only while one waits or plays.
  const rewards=createRewardCelebration({doc,playCue:cue=>playRewardCue(cue,api.playSound)});
+ const partyFrame={playing:false,blocked:false,ready:false};
  const rewardFrame={scene:null,player:null,mapId:null,s:null,
   allowed(){const s=this.s;return state.screen==='play'&&!!s?.ready&&!s.failed&&!doc.hidden&&!story.sceneActive&&!story.cutActive&&!story.dialogueOpen&&!gate.active&&!opening.covering&&!doc.querySelector?.('dialog[open]');},
   // A level-up no longer waits for the quest banner or the quest card (2026-12-08, user): they step
@@ -537,7 +542,7 @@ export function setupV03(api){
  };
  const story=createStory({api,doc,save,content:sharedStory,combatLocksTravel,createVisual:api.createVisual??(castPreview()?createCastVisuals({getWorld:()=>api.world}):createActorVisual),createGuide:api.createGuide===undefined?createGuideWisp:api.createGuide,createMarkers:api.createMarkers===undefined?createQuestMarkers:api.createMarkers,slowFx,combatFeel,flashPoint,
   // Quest talk/reward/save stages into the run trail, only while frame diagnostics are on (Astra #211).
-  stageMark:stage=>{if(api.world?.frameDiagnostics?.enabled===true)trail.mark(stage);},onScene:gallery.scene,onReward:summary=>rewards.reward(summary),
+  stageMark:stage=>{if(api.world?.frameDiagnostics?.enabled===true)trail.mark(stage);},onScene:gallery.scene,onReward:summary=>{rewards.reward(summary);if(summary?.boss==='elena')soonAfterBoss();},
   // Ember Parry: recover accumulated ember HP immediately, freeze/kick camera, flash golden counter burst and open riposte.
   onJustGuard:handleJustGuard});
  if(duelOpts.enabled){
@@ -547,6 +552,9 @@ export function setupV03(api){
   cavePreview=createCavePreviewController({doc,view,root,battle,combatFeel,api,mode:previewOpts.mode});
   if(battle?.combat)battle.combat.onJustGuard=handleJustGuard;
  }
+ // Chapter 2 (0.4): the two companions, and what the chapter's steps ask of the stage (scenes, raids, the hour of the day).
+ const party=createParty({api,doc,root,sound:(cue,options)=>api.playSound?.(cue,options)});
+ const stage2=createChapterStage({api,story,party,content:sharedStory,sound:(cue,options)=>api.playSound?.(cue,options)});
  // The title is revealed only once its scene is fully drawn: the attract
  // battle is in place and scenery streaming has been quiet for a moment.
  const REVEAL_QUIET=.15,REVEAL_LIMIT=1.0;
@@ -661,6 +669,29 @@ export function setupV03(api){
    if(!state.disposed&&state.screen==='play')await battle.summon(api.getPlayer(),AMBUSH.count,AMBUSH.kind).catch(error=>console.warn('[MoonForest 0.4] tutorial resume wolf',error));
   }
  }
+ // ----- the end of a chapter: a card with the way on, and a button that stays (chapter-end.js) -----
+ const over={id:null,wait:0,told:false};let endCard=null;
+ function goToChapter(id){
+  const progress=chaptersFor(save.journey);if(!progress.available(id))return;
+  save.touch(metaPatch());const destination=progress.select(id,{current:save.meta()});if(!destination){api.toast?.(t('toast.noStorage'));return;}
+  save.touch({chapter:id,character:destination.character,place:destination.place??PLACE_NAMES[destination.character],placeKey:destination.character,titleKey:destination.titleKey??'',title:destination.title??chapterWords().chapters[id-1]});
+  saveStore?.captureSlotBackup(save.slot);reloadInto(save.slot,'load',destination.character);
+ }
+ // The Witch of Grief has fallen: after the boss-clear banner, the story that waits behind this one. It opens when chapter 1 is told to its end.
+ function soonAfterBoss(){
+  const chapter=chaptersFor(save.journey),words=chapter.id===1?chapterSoonWords(1):null;
+  if(words&&!chapter.available(words.next))rewards.unlock({...words,picture:PORTRAITS.saint});
+ }
+ const openEnd=()=>{endCard??=createChapterEnd({doc,host:()=>doc.getElementById('app')??doc.body,go:goToChapter,walk:id=>{if(id===2&&gameState().mapId!=='village')void Promise.resolve(api.travel?.('warrior-v3')).catch(error=>console.warn('[MoonForest 0.4] village after the chapter',error));},toTitle:()=>{save.touch(metaPatch());saveStore?.captureSlotBackup(save.slot);void runBeforePageReload().finally(()=>view.location.reload());}});endCard.open(over.id);};
+ function chapterOver(id){
+  over.id=id;over.wait=CHAPTER_END_DELAY;over.told=id===null;
+  if(id===null)story.setOnward(null);else story.setOnward(chapterEndWords(id).label,openEnd);
+ }
+ function chapterEndFrame(dt){
+  if(over.told||over.id===null)return;
+  if(state.screen!=='play'||state.arriving||story.sceneActive||story.cutActive||story.dialogueOpen||(battle.combatCount??0)>0||doc.querySelector('dialog[open]')){over.wait=Math.max(over.wait,CHAPTER_END_DELAY);return;}
+  if((over.wait-=dt)<=0){over.told=true;openEnd();}
+ }
  async function enterPlay({resume=false}={}){
   const chapter=chaptersFor(save.journey);
   const entry=CHAPTERS.find(row=>row.id===chapter.id);
@@ -670,8 +701,12 @@ export function setupV03(api){
   }
   setStoryChapter(chapter.id);
   if(!chapter.replay)api.creditQuestExperience?.(recordedQuestIds(save.journey,questSets),true,source);
-  screen('play');input.setSuspended(false);api.wake?.();story.start({fresh:!resume,key:questKey(chapter.id,chapter.replay),replay:chapter.replay,onComplete:()=>chapter.markComplete()});
+  screen('play');input.setSuspended(false);api.wake?.();story.start({fresh:!resume,key:questKey(chapter.id,chapter.replay),replay:chapter.replay,onComplete:()=>{chapter.markComplete();chapterOver(chapter.id);}});
+  // A record whose chapter is already told to its end: the way on is offered again.
+  chapterOver(story.log.finished?chapter.id:null);
   maybeStartWorld();
+  // Chapter 2: the companions stand ready before the cover goes.
+  stage2.sync();if(party.on&&!state.arriving)await Promise.race([party.prepare(),wait(20000)]);
   if(resume&&!state.arriving)await stageTutorialResume();
   // Resuming directly on the cave map: restore Elena at her persisted phase (1 or 2) behind the cover (2026-12-04).
   if(!state.arriving&&gameState().mapId==='witch-cave'&&story.elenaResidentWanted?.()!==false&&typeof battle.activateResident==='function'){
@@ -1025,6 +1060,7 @@ export function setupV03(api){
  // Resolves false when a part is missing or it fails: the caller reloads as before.
  async function returnToTitle(){
   if(state.busy||state.screen!=='play'||state.disposed)return false;
+  stage2.leave();party.set(null);
   if(typeof story.stop!=='function'||typeof api.stopWorld!=='function'||typeof api.resetStage!=='function')return false;
   api.stopDoppelgangerDuel?.();
   resetGreatAttackFx();
@@ -1225,6 +1261,7 @@ export function setupV03(api){
 
  return {
   get screen(){return state.screen;},
+  get party(){return party;},get chapterStage(){return stage2;},
   saveStore,
   // Back to the title on this page; false when it could not be done (the settings button then reloads).
   returnToTitle,
@@ -1244,7 +1281,8 @@ export function setupV03(api){
    // after the trip (2026-11-23: the old wait here could never see the cast, so the
    // cover always stayed the full 4 s and the folk then loaded in play).
    const area=gameState().mapId;
-   const preparations=[story.arrive?.(area),api.world.chapterResidents?.enter(area),area==='great-plains'&&api.world.plainsDecor?.ready].filter(Boolean);
+   stage2.sync();
+   const preparations=[party.on&&party.prepare(),story.arrive?.(area),api.world.chapterResidents?.enter(area),area==='great-plains'&&api.world.plainsDecor?.ready].filter(Boolean);
    const settled=preparations.length?Promise.allSettled(preparations):null;
    let done=!settled;
    if(settled){void settled.then(()=>{done=true;});await Promise.race([settled,wait(maxMs)]);}
@@ -1259,6 +1297,7 @@ export function setupV03(api){
   // prologue's own animation get the frame time.
   prepareGreatAttack,greatAttackFrame,resetGreatAttackFx,prepareHitMarks,
   get bossSkillVfx(){return bossSkillVfx;},
+  get elenaLimbs(){return story?.elenaLimbs??null;},
   emitSteelSparks(origin,opts){if(state.screen==='play')bossSkillVfx?.emitSteelSparks(origin,opts);},
   // The blow to answer next, or an empty line (attack-lines.js).
   get attackThreat(){return attackLines.threat;},
@@ -1308,6 +1347,8 @@ export function setupV03(api){
   resetChainHold,
   runningThrowPose(result,animator){lightChain?.runningThrowPose(result,animator);},
   leaveChainMap(){dropChain();},
+  // The player's model is about to go (a map trip, a reload): the companions bound to it go first.
+  leaveParty(){stage2.leave();party.leave();},
   prepareChain(){syncChain();},
   // main.js, after the melee aim and before the strike sample: the whip and the elbow limit of the
   // light combo, with the sword wave learned (strike-whip.js).
@@ -1348,7 +1389,7 @@ export function setupV03(api){
   combatEvent(kind,foe,damage,heavy=false){if(state.screen==='play'&&!story.sceneActive){
    if(!duel&&foe?.brain&&(kind==='enemy'||kind==='player'||kind==='block'))gallery.encounter(foe);
    // A sword wave's cut gets its own small stop and flash; a melee cut keeps the wave of that swing off the foe.
-   if(kind==='enemy'&&swordWave?.striking)combatFeel.wave(foe,swordWave.firstStrike);
+   if(kind==='enemy'&&(swordWave?.striking||party.striking))combatFeel.wave(foe,!party.striking&&swordWave.firstStrike);
    else{combatFeel.note(kind,foe,damage,heavy);if(kind==='enemy')swordWave?.noteMelee(foe);}
    combatTarget.note(kind,foe);playerCombatLock.note(kind,foe,damage,api.world.mapId);
    if(kind==='player'||kind==='block')bodyFlash(kind==='block'?'guard':'hurt',foe);
@@ -1541,7 +1582,9 @@ export function setupV03(api){
      cursors.set(battle.combatCount>0?'combat':'play');
      return;
     }
-    state.playSeconds+=dt;state.sinceSave+=dt;story.update(dt,s);
+    state.playSeconds+=dt;state.sinceSave+=dt;story.update(dt,s);stage2.update(dt,s);
+    chapterEndFrame(dt);
+    partyFrame.playing=!story.sceneActive&&!story.cutActive;partyFrame.blocked=story.dialogueOpen||input.suspended===true||gate.active===true||!s.ready;partyFrame.ready=s.ready&&!state.arriving;party.update(dt*story.timeScale*combatFeel.timeScale,partyFrame);
     combatTarget.update(dt,api.getController()?.state,api.getPlayer()?.position,s.mapId);
     if(story.sceneActive!==state.trailScene){state.trailScene=story.sceneActive;state.wagonShown=false;trail.mark(state.trailScene?'play:opening-scene':'play');}
     if(story.sceneActive&&!state.wagonShown&&!opening.covering&&!doc.hidden){gallery.scene('wagon');state.wagonShown=true;}
@@ -1558,7 +1601,7 @@ export function setupV03(api){
    cape(on){cape?.setEnabled(on);return cape?.inspect()??null;},capeCost(){return cape?.takeCost()??0;},
    teleport(x,z,yaw=0){return api.resetStage({x,z,yaw});},
    // The boss-clear banner with a sample reward (to look at it without the fight).
-   bossClear(){rewards.bossLoot({'rune-shard':1,'ritual-blade':1});return rewards.reward({xp:300,gold:300,boss:'elena'});},
+   bossClear(){rewards.bossLoot({'rune-shard':1,'ritual-blade':1});rewards.unlock({...chapterSoonWords(1),picture:PORTRAITS.saint});return rewards.reward({xp:300,gold:300,boss:'elena'});},
    // Height/walkability samples for laying out story spots: [[x,z],...] → [{x,z,h,free}]
    probe(points){const w=api.world;return points.map(([x,z])=>({x,z,h:+(w.terrain?.heightAt?.(x,z)??0).toFixed(2),free:w.navigation?.free?.({x,z},.6)??null}));},
    travel:id=>api.travel(id),
@@ -1566,6 +1609,6 @@ export function setupV03(api){
    foes:()=>(battle.encounters??[]).map(foe=>({kind:foe.summonKind??foe.kind,active:!!foe.active,hp:Math.round(foe.brain?.hp??0),x:+(foe.actor?.position.x??0).toFixed(1),z:+(foe.actor?.position.z??0).toFixed(1)})),
   },
   inspect:()=>({story:story.inspect(),combat:combatTarget.inspect(),feel:combatFeel.inspect(),chain:lightChain?.inspect()??null,duel:duel?.inspect()??null,funnel:funnel.inspect(),screen:state.screen,attract:state.attract,slot:save.slot,intent:save.intent,playSeconds:Math.floor(state.playSeconds),worldStarted:state.worldStarted}),
-  dispose(){if(state.disposed)return;state.disposed=true;unwatchStorageError?.();delete html.dataset.v03ParryCounter;uncoverTitle();lineMarks?.dispose();lineMarks=null;threatEdge?.dispose();threatEdge=null;if(battle?.combat){battle.combat.isParryRiposte=null;if(battle.combat.onJustGuard===handleJustGuard)battle.combat.onJustGuard=null;if(battle.combat.onSwordParry===handleSwordParry)battle.combat.onSwordParry=null;if(battle.combat.onSwordBlock===handleSwordBlock)battle.combat.onSwordBlock=null;}duel?.dispose();duel=null;cavePreview?.dispose();cavePreview=null;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();loadTrace.dispose();disposeAccessibility();audioMix.dispose();staleBuild.dispose();bgm.dispose();greatAttackFx?.dispose();greatAttackFx=null;attackCues?.dispose();attackCues=null;attackTelegraph?.dispose();attackTelegraph=null;bossSkillVfx?.dispose();bossSkillVfx=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();clearCape();liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
+  dispose(){if(state.disposed)return;state.disposed=true;unwatchStorageError?.();stage2.dispose();party.dispose();delete html.dataset.v03ParryCounter;uncoverTitle();lineMarks?.dispose();lineMarks=null;threatEdge?.dispose();threatEdge=null;if(battle?.combat){battle.combat.isParryRiposte=null;if(battle.combat.onJustGuard===handleJustGuard)battle.combat.onJustGuard=null;if(battle.combat.onSwordParry===handleSwordParry)battle.combat.onSwordParry=null;if(battle.combat.onSwordBlock===handleSwordBlock)battle.combat.onSwordBlock=null;}duel?.dispose();duel=null;cavePreview?.dispose();cavePreview=null;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();loadTrace.dispose();disposeAccessibility();audioMix.dispose();staleBuild.dispose();bgm.dispose();greatAttackFx?.dispose();greatAttackFx=null;attackCues?.dispose();attackCues=null;attackTelegraph?.dispose();attackTelegraph=null;bossSkillVfx?.dispose();bossSkillVfx=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();clearCape();liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
  };
 }

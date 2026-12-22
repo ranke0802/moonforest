@@ -35,6 +35,8 @@ export function createRewardHud({doc,mount=doc.body,icon=townItemIcon}){
  const bossBand=make('div','v03-boss-band',root);bossBand.hidden=true;bossBand.setAttribute('aria-hidden','true');
  const boss=make('section','v03-boss',root);boss.hidden=true;boss.setAttribute('role','status');boss.setAttribute('aria-live','polite');
  for(const name of ['v03-boss-rays','v03-boss-ring','v03-boss-streak'])make('div',name,boss).setAttribute('aria-hidden','true');
+ // A chapter opened (0.4): the face of the one it is about, in a moon.
+ const bossFace=make('span','v03-boss-face',boss),bossPicture=make('img','',bossFace);bossFace.hidden=true;bossFace.setAttribute('aria-hidden','true');bossPicture.alt='';bossPicture.decoding='async';
  const bossKicker=make('small','v03-boss-kicker',boss),bossTitle=make('strong','v03-boss-title',boss),bossName=make('span','v03-boss-name',boss);
  const bossRewards=make('div','v03-boss-rewards',boss),bossLabel=make('small','v03-boss-label',bossRewards),slotList=make('ul','v03-boss-slots',bossRewards),slots=[];
  for(let i=0;i<BOSS_SLOT_LIMIT;i++){
@@ -152,7 +154,15 @@ export function createRewardHud({doc,mount=doc.body,icon=townItemIcon}){
    }
    bossRewards.hidden=!rows.length;bossCountAge=0;bossCounting=rows.some(row=>row[2]);bossBand.hidden=false;boss.hidden=false;return true;
   },
-  hideBoss(){boss.hidden=true;bossBand.hidden=true;delete boss.dataset.tone;delete bossBand.dataset.tone;slotList.hidden=false;bossCounting=false;},
+  // A chapter opened: {kicker, title, name, hint, picture, seconds}. The boss banner's place, in moonlight, with a face and no slots.
+  showUnlock({kicker='',title:head='',name='',hint:note='',picture=null,seconds=7}={}){
+   if(!head)return false;
+   boss.dataset.tone='moon';bossBand.dataset.tone='moon';boss.style.animationDuration=bossBand.style.animationDuration=seconds+'s';
+   if(picture&&bossPicture.getAttribute('src')!==picture)bossPicture.setAttribute('src',picture);bossFace.hidden=!picture;
+   write(bossKicker,kicker);write(bossTitle,head);write(bossName,name);write(bossLabel,note);
+   slotList.hidden=true;for(const slot of slots)slot.li.hidden=true;bossRewards.hidden=!note;bossCounting=false;bossBand.hidden=false;boss.hidden=false;return true;
+  },
+  hideBoss(){boss.hidden=true;bossBand.hidden=true;bossFace.hidden=true;delete boss.dataset.tone;delete bossBand.dataset.tone;slotList.hidden=false;bossCounting=false;},
   tick(dt){
    if(bossCounting){
     // The numbers start once the cells have popped in (v03-boss-slot's delay).

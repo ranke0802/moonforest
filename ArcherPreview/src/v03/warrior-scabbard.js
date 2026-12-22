@@ -424,6 +424,7 @@ export function createWarriorScabbard({
     get swordFit() { return stance.swordFit; },
     get swordBaseScale() { return stance.swordBaseScale; },
     get swordHomeInfo() { return stance.swordHomeInfo; },
+    get sheathedPose() { return stance.sheathedPose; },
     get combatSwordScale() { return stance.combatScale; },
     setCombatScale(mul) {
       combatScaleOverride = Number.isFinite(mul) ? mul : null;

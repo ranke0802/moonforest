@@ -1,0 +1,78 @@
+// A companion's body (0.4, chapter 2): one of the story cast's own models (cast-direct.js: toon bands, no PBR, the same
+// ink outline as every other character) that either plays its own clips or takes the warrior's pose (party-rig.js).
+//
+// Lifetime: one per companion and map visit. load() builds the model, dispose() releases it with everything it made.
+import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {DIRECT_CAST,createDirectCastWorld} from '../cast-direct.js';
+import {createPoseMemory,createRetarget,readPose,readRig} from './party-rig.js';
+
+const FADE=.16,wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+
+export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld}){
+ const spec=DIRECT_CAST[id];if(!spec)throw new Error('party body: '+id);
+ const direct=makeWorld(world,spec),rootQ=new Quaternion(),scaling=new Vector3(),position=new Vector3(),turned=new Quaternion();
+ let record=null,rig=null,memory=null,retarget=null,heroRig=null,disposed=false,shown=false,job=null;
+ let clip=null,clipTime=0,clipRate=1,clipLoop=true,mode=null,fade=0,yaw=0,scale=1;
+ const place={x:0,y:0,z:0},one=[{clipId:'',time:0,weight:1}];
+ const root=()=>record?.encounter.actor??null;
+ const length=name=>record?.entry.geometry.clipDurations[name]??0;
+ function bind(heroAsset){if(!retarget||heroRig?.skeleton!==heroAsset.skeletons?.[0]){heroRig=readRig(heroAsset);retarget=createRetarget(heroRig,rig,{fit:1});}}
+ function fadeFrom(){if(memory&&shown){memory.store();fade=FADE;}}
+ return {
+  id,spec,get ready(){return !!record&&!disposed;},get record(){return record;},get root(){return root();},get rig(){return rig;},
+  get clip(){return mode==='clip'?clip:null;},get clipTime(){return clipTime;},get mode(){return mode;},place,get yaw(){return yaw;},get height(){return height;},
+  length,
+  load(){
+   return job??=direct.add('party-'+id,{position:[0,-60,0]}).then(made=>{
+    if(disposed){direct.remove();return null;}
+    record=made;rig=readRig(made.encounter.asset);memory=createPoseMemory(rig);root().setEnabled(false);
+    scale=height/spec.height;return made;
+   });
+  },
+  show(on){if(!record)return;if(on!==shown){shown=on;root().setEnabled(on);if(on)fade=0;}},
+  get shown(){return shown;},
+  at(x,y,z,heading=yaw){place.x=x;place.y=y;place.z=z;yaw=heading;},
+  // Its own clip: name, speed, loop or once. The same clip goes on unless it is asked to start again.
+  play(name,{rate=1,loop=true,restart=false,time=0}={}){
+   if(!length(name))return false;
+   clipRate=rate;clipLoop=loop;
+   if(mode==='clip'&&clip===name&&!restart)return true;
+   fadeFrom();mode='clip';clip=name;clipTime=time;return true;
+  },
+  get done(){return mode==='clip'&&!clipLoop&&clipTime>=length(clip)-1e-3;},
+  // The warrior's pose from now on. heroAsset: {skeletons} of the player's model.
+  follow(heroAsset){if(mode==='hero')return;bind(heroAsset);fadeFrom();mode='hero';},
+  // Where a joint of hers sits on this body: turn and size of a holder for things made for her joint (a blade, a scabbard).
+  seat(name,heroAsset,heroScale=1){bind(heroAsset);const own=rig.joint(name),hers=heroRig.joint(name);return {node:own.node,turn:own.carry.clone().conjugateInPlace(),size:hers.scale*heroScale/(own.scale*scale)};},
+  // A baked stroke (party-strokes.js): write(rig,time) sets the joints.
+  stroke(write,{restart=false}={}){if(mode==='stroke'&&clip===write&&!restart)return;fadeFrom();mode='stroke';clip=write;clipTime=0;},
+  get strokeTime(){return mode==='stroke'?clipTime:0;},
+  // Once per rendered frame, after the warrior's own pose is complete.
+  // carrier: the node the warrior's model hangs from (jump height, saddle), read when the body follows her.
+  pose(dt,{carrier=null,forwardYaw=0,hands=true}={}){
+   if(!record||!shown)return;
+   const node=root();
+   if(mode==='hero'&&carrier){
+    carrier.computeWorldMatrix(true);carrier.getWorldMatrix().decompose(scaling,rootQ,position);
+    Quaternion.RotationAxisToRef(Vector3.UpReadOnly,-forwardYaw,turned);rootQ.multiplyToRef(turned,node.rotationQuaternion);
+    // Her model stands `scaling` high per unit; this one is sized so that both have the height asked for.
+    const own=scale;retargetFit(own/scaling.x);
+    node.position.copyFrom(position);node.scaling.setAll(own);
+    readPose(heroRig);retarget.apply(1,{hands});
+    place.x=position.x;place.y=position.y;place.z=position.z;
+   }else{
+    node.position.copyFromFloats(place.x,place.y,place.z);Quaternion.RotationAxisToRef(Vector3.UpReadOnly,yaw,node.rotationQuaternion);node.scaling.setAll(scale);
+    if(mode==='clip'){
+     clipTime+=dt*clipRate;const end=length(clip);
+     if(clipLoop)clipTime%=Math.max(end,1e-3);else clipTime=Math.min(clipTime,end);
+     one[0].clipId=clip;one[0].time=clipTime;record.sampler.sample(one,0);
+    }else if(mode==='stroke'){clipTime+=dt*clipRate;clip(rig,clipTime);}
+   }
+   if(fade>0){memory.blend(fade/FADE);fade=Math.max(0,fade-dt);}
+   node.computeWorldMatrix(true);
+  },
+  turnToward(target,rate,dt){const step=wrap(target-yaw);yaw+=Math.max(-rate*dt,Math.min(rate*dt,step));return Math.abs(step);},
+  dispose(){if(disposed)return;disposed=true;record=null;rig=memory=retarget=heroRig=null;direct.remove();},
+ };
+ function retargetFit(value){if(Math.abs(retarget.fit-value)>1e-4)retarget.fit=value;}
+}

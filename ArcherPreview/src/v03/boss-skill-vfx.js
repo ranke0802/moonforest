@@ -25,11 +25,11 @@ const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 // Right-sized production pools (0 DC when idle)
 const ARC_CAP = 6;
-const BEAM_CAP = 2;
-const SEAL_CAP = 6;
-const COL_CAP = 4; // 0..2 open cylinders, 3 vertical rift card
-const PART_CAP = 96;
-const RIB_SLOTS = 4;
+const BEAM_CAP = 4;
+const SEAL_CAP = 11; // six circles of the sword rite beside her own three
+const COL_CAP = 7; // 0..5 open cylinders, 6 vertical rift card
+const PART_CAP = 176;
+const RIB_SLOTS = 9;
 const RIB_SEG = 18;
 
 const LARGE_MIN = new Vector3(-1e4, -1e4, -1e4);
@@ -185,6 +185,9 @@ export const BOSS_SKILL_THEMES = Object.freeze({
   }),
 });
 
+// The saint's rites burn in blood, not in the violet of her rays.
+const RITE_BLOOD = Object.freeze({ deep: Object.freeze([0.22, 0.02, 0.05]), mid: Object.freeze([0.90, 0.16, 0.14]), accent: Object.freeze([0.98, 0.62, 0.30]), core: Object.freeze([1.0, 0.94, 0.82]) });
+
 // ============================================================================================
 // 1. INK ARC SLASH — Sculpted 3D Curved Calligraphic Ribbon
 // ============================================================================================
@@ -231,7 +234,7 @@ void main() {
   if (caveFogHidesInk(vWorldPos)) discard;
   float across = vUv.y;
   float along = vUv.x;
-  vec2 bUv = vec2(fract(along * max(1.0, uArcLen * 0.45) - uProgress * 0.55), across);
+  vec2 bUv = vec2(along * max(1.0, uArcLen * 0.45) - uProgress * 0.55, across);
   vec4 at = texture2D(uAtlas, bUv);
   float grain = at.r;
   float noise = at.g;
@@ -282,8 +285,10 @@ uniform mat4 worldViewProjection;
 uniform float uProgress;
 uniform float uRadius;
 uniform float uLength;
+uniform vec3 uEye;
 varying vec2 vUv;
 varying float vLayer;
+varying float vFace;
 varying vec3 vWorldPos;
 void main() {
   float layer = floor(uv.y * 0.5);
@@ -303,6 +308,10 @@ void main() {
   vUv = vec2(uv.x, v);
   vLayer = layer;
   vWorldPos = (world * vec4(p, 1.0)).xyz;
+  // How far this side of the tube turns to the eye, whatever the angle the beam is seen under.
+  vec3 along = normalize((world * vec4(0.0, 0.0, 1.0, 0.0)).xyz), eye = normalize(uEye - vWorldPos);
+  vec3 side = normalize((world * vec4(position.xy, 0.0, 0.0)).xyz), flat3 = eye - along * dot(eye, along);
+  vFace = abs(dot(side, flat3)) / max(0.08, length(flat3));
   gl_Position = worldViewProjection * vec4(p, 1.0);
 }`;
 
@@ -316,26 +325,33 @@ uniform float uProgress;
 uniform float uTime;
 varying vec2 vUv;
 varying float vLayer;
+varying float vFace;
 varying vec3 vWorldPos;
 ${CAVE_FOG_GLSL}
 ${VFX_GLSL_HUE_RAMP}
 void main() {
   if (caveFogHidesInk(vWorldPos)) discard;
   float fade = 1.0 - smoothstep(0.48, 1.0, uProgress);
+  float face = clamp(vFace, 0.0, 1.0);
   if (vLayer > 0.5) {
-    vec4 at = texture2D(uAtlas, vec2(fract(vUv.y * 2.5 - uTime * 3.8), vUv.x));
-    float endFade = (1.0 - smoothstep(0.92, 1.0, vUv.y));
-    float a = (0.76 + 0.24 * at.r) * fade * endFade;
-    vec3 col = mix(uMid, uCore, 0.72 + 0.28 * at.r);
-    gl_FragColor = vec4(col * 1.55, a);
+    // The brush channel has a gap where its stroke ends: along a beam only the seamless noise is used, drawn out long.
+    vec4 at = texture2D(uAtlas, vec2(vUv.y * 0.55 - uTime * 1.9, vUv.x * 2.0));
+    vec4 at2 = texture2D(uAtlas, vec2(vUv.y * 1.1 - uTime * 5.2, vUv.x * 0.5 + 0.37));
+    float endFade = 1.0 - smoothstep(0.88, 1.0, vUv.y + (at.g - 0.5) * 0.08);
+    float heat = clamp(pow(face, 1.8) * 0.94 + (at.g - 0.5) * 0.62 + (at2.g - 0.5) * 0.34 - uProgress * 0.12, 0.0, 1.0);
+    float a = smoothstep(0.05, 0.42, face + (at.g - 0.5) * 0.3) * fade * endFade;
+    if (a < 0.015) discard;
+    vec3 col = mix(uDeep * 1.4, uMid * 1.30, smoothstep(0.02, 0.32, heat));
+    col = mix(col, uCore * 1.38, smoothstep(0.44, 0.80, heat));
+    gl_FragColor = vec4(col, a);
     return;
   }
-  float spiralU = fract(vUv.x * 1.5 + vUv.y * 0.85 - uTime * 2.4);
-  float spiralV = fract(vUv.y * 3.2 - uTime * 4.6);
+  float spiralU = vUv.x * 1.5 + vUv.y * 0.85 - uTime * 2.4;
+  float spiralV = vUv.y * 3.2 - uTime * 4.6;
   vec4 at = texture2D(uAtlas, vec2(spiralV, spiralU));
   float erode = smoothstep(0.22 + uProgress * 0.58, 0.86, at.r * 0.68 + at.g * 0.42);
   float tip = smoothstep(0.0, 0.05, vUv.y) * (1.0 - smoothstep(0.90, 1.0, vUv.y));
-  float a = erode * tip * fade * 0.88;
+  float a = erode * tip * fade * (0.98 - 0.42 * face);
   if (a < 0.02) discard;
   vec3 col = vfxHueRamp(at.r * 0.72, uDeep, uMid, uCore);
   gl_FragColor = vec4(col * 1.28, a);
@@ -402,6 +418,13 @@ varying vec3 vWorldPos;
 ${CAVE_FOG_GLSL}
 ${VFX_GLSL_HUE_RAMP}
 
+// One screen pixel in circle units: no line is thinner than that, so a small or distant circle (a phone, a low render
+// scale) stays a drawing instead of turning into dots.
+float gPx = 0.0;
+float inkLine(float d, float a, float b) {
+  float k = max(b, gPx * 1.15);
+  return (1.0 - smoothstep(a * k / b, k, d)) * mix(0.52, 1.0, clamp(b / k, 0.0, 1.0));
+}
 float hash12s(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
   p3 += dot(p3, p3.yzx + 33.33);
@@ -443,11 +466,11 @@ float polyVertices(vec2 p, float rad, float sides, float rot, float dotR) {
   float snapped = floor(a / seg + 0.5) * seg;
   vec2 vtx = vec2(cos(snapped), sin(snapped)) * rad;
   float dist = length(q - vtx);
-  return 1.0 - smoothstep(dotR * 0.35, dotR, dist);
+  return inkLine(dist, dotR * 0.35, dotR);
 }
 
 float crispRing(float r, float rad, float w) {
-  return 1.0 - smoothstep(w * 0.32, w, abs(r - rad));
+  return inkLine(abs(r - rad), w * 0.32, w);
 }
 
 vec3 evalMagicCircle(vec2 p, float r, float t, float prog, float sides) {
@@ -469,12 +492,14 @@ vec3 evalMagicCircle(vec2 p, float r, float t, float prog, float sides) {
   float borderCore = crispRing(sr, 0.195, 0.009);
   float rings = max(max(borderOuter, borderOuter2 * 0.75), max(max(borderMidOut, borderMidIn * 0.7), max(borderInner, borderCore * 0.85)));
 
+  // Runes too small to read melt into a soft written band.
+  float fine = 1.0 - smoothstep(0.009, 0.028, gPx);
   float outerRune = 0.0;
   if (sr >= 0.745 && sr <= 0.900) {
     float rv = (sr - 0.745) / (0.900 - 0.745);
     float ru = fract(normAng + t * 0.065);
     vec4 rTex = texture2D(uRunes, vec2(ru, rv * 0.48 + 0.01));
-    outerRune = rTex.r * 1.15 + rTex.g * 0.38;
+    outerRune = rTex.r * mix(0.42, 1.15, fine) + rTex.g * mix(0.62, 0.38, fine);
   }
 
   float innerRune = 0.0;
@@ -482,14 +507,14 @@ vec3 evalMagicCircle(vec2 p, float r, float t, float prog, float sides) {
     float rv = (sr - 0.485) / (0.645 - 0.485);
     float ru = fract(normAng - t * 0.105);
     vec4 rTex = texture2D(uRunes, vec2(ru, 0.51 + rv * 0.48));
-    innerRune = rTex.r * 1.10 + rTex.g * 0.35;
+    innerRune = rTex.r * mix(0.40, 1.10, fine) + rTex.g * mix(0.58, 0.35, fine);
   }
 
   float rotA = t * 0.42;
   float rotB = -t * 0.54 + 3.14159265 / sides;
-  float polyA = (1.0 - smoothstep(0.004, 0.014, sdRegularPolyOutline(sp, 0.725, sides, rotA))) * step(sr, 0.74);
-  float polyB = (1.0 - smoothstep(0.004, 0.014, sdRegularPolyOutline(sp, 0.725, sides, rotB))) * step(sr, 0.74);
-  float polyC = (1.0 - smoothstep(0.003, 0.012, sdRegularPolyOutline(sp, 0.455, sides, t * 0.85))) * step(sr, 0.465);
+  float polyA = inkLine(sdRegularPolyOutline(sp, 0.725, sides, rotA), 0.004, 0.014) * step(sr, 0.74);
+  float polyB = inkLine(sdRegularPolyOutline(sp, 0.725, sides, rotB), 0.004, 0.014) * step(sr, 0.74);
+  float polyC = inkLine(sdRegularPolyOutline(sp, 0.455, sides, t * 0.85), 0.003, 0.012) * step(sr, 0.465);
 
   float nodesA = polyVertices(sp, 0.725, sides, rotA, 0.038);
   float nodesB = polyVertices(sp, 0.725, sides, rotB, 0.032);
@@ -514,6 +539,7 @@ vec3 evalMagicCircle(vec2 p, float r, float t, float prog, float sides) {
 void main() {
   if (caveFogHidesInk(vWorldPos)) discard;
   float r = length(vLocal);
+  gPx = length(vec2(length(dFdx(vLocal)), length(dFdy(vLocal)))) * 0.72;
   if (r > 1.0) discard;
   float fadeIn = smoothstep(0.0, 0.09, uProgress);
   float fadeOut = 1.0 - smoothstep(0.74, 1.0, uProgress);
@@ -677,7 +703,7 @@ void main() {
 
   if (uKind < 0.5) {
     float fingerWave = pow(0.5 + 0.5 * sin(vUv.x * 6.2831853 * 9.0 + vUv.y * 1.8), 2.2);
-    vec4 at = texture2D(uAtlas, vec2(fract(vUv.x * 4.0), fract(vUv.y * 1.6 - uTime * 1.4)));
+    vec4 at = texture2D(uAtlas, vec2(vUv.x * 4.0, vUv.y * 1.6 - uTime * 1.4));
     float tipTaper = 1.0 - smoothstep(0.62, 1.0, vUv.y);
     float rootBase = smoothstep(0.0, 0.14, vUv.y);
     float claws = smoothstep(0.28, 0.68, fingerWave * (0.65 + 0.55 * at.r)) * tipTaper * rootBase;
@@ -690,7 +716,7 @@ void main() {
   }
 
   if (uKind < 1.5) {
-    vec4 at = texture2D(uAtlas, vec2(fract(vUv.x * 3.0 + uTime * 0.14), fract(vUv.y * 1.4 - uTime * 0.42)));
+    vec4 at = texture2D(uAtlas, vec2(vUv.x * 3.0 + uTime * 0.14, vUv.y * 1.4 - uTime * 0.42));
     float shape = smoothstep(0.02, 0.20, vUv.y) * (1.0 - smoothstep(0.52, 1.0, vUv.y));
     float wisp = smoothstep(0.30 + uProgress * 0.25, 0.80, at.g * 0.65 + at.r * 0.45);
     float a = clamp(shape * wisp * fade * 0.85, 0.0, 1.0);
@@ -702,7 +728,7 @@ void main() {
 
   float strandPhase = fract(vUv.x * 6.0 + vUv.y * 0.85 - uTime * 0.35);
   float strand = smoothstep(0.18, 0.02, abs(strandPhase - 0.5));
-  vec4 br = texture2D(uAtlas, vec2(fract(vUv.y * 2.2 - uTime * 1.5), strandPhase));
+  vec4 br = texture2D(uAtlas, vec2(vUv.y * 2.2 - uTime * 1.5, strandPhase));
   float vertical = smoothstep(0.02, 0.16, vUv.y) * (1.0 - smoothstep(0.62, 0.98, vUv.y));
   float ribbon = strand * (0.45 + 0.65 * br.r) * vertical * 0.72;
 
@@ -781,8 +807,10 @@ void main() {
   if (mode > 1.5) {
     mask = smoothstep(1.0, 0.15, abs(c.y)) * smoothstep(1.0, 0.05, abs(c.x)) * (0.45 + 0.65 * at.r);
   } else if (mode > 0.5) {
-    float edge = r + (at.g - 0.5) * 0.42;
-    mask = (1.0 - smoothstep(0.45, 0.92, edge)) * (0.55 + 0.45 * at.b);
+    // A torn wash of ink that thins as it goes, never a round dot.
+    vec4 tear = texture2D(uAtlas, lu * 0.62 + vCol.rg * 0.7);
+    float edge = r + (tear.g - 0.5) * 0.95 + (at.r - 0.5) * 0.45, worn = 1.0 - vCol.a;
+    mask = (1.0 - smoothstep(0.18, 0.82, edge + worn * 0.35)) * (0.30 + 0.70 * at.b) * (1.0 - smoothstep(0.72, 1.0, r));
   } else {
     float leaf = 1.0 - smoothstep(0.32, 0.92, abs(c.x) * 1.45 + abs(c.y) * 0.95);
     mask = leaf * (0.65 + 0.45 * at.r);
@@ -821,7 +849,7 @@ varying vec3 vWorldPos;
 ${CAVE_FOG_GLSL}
 void main() {
   if (caveFogHidesInk(vWorldPos)) discard;
-  vec4 at = texture2D(uAtlas, vec2(fract(vUv.x * 2.4 - uTime * 2.6), vUv.y));
+  vec4 at = texture2D(uAtlas, vec2(vUv.x * 2.4 - uTime * 2.6, vUv.y));
   float core = 1.0 - abs(vUv.y * 2.0 - 1.0);
   float stroke = pow(max(0.0, core), 0.65) * (0.42 + 0.72 * at.r);
   float a = stroke * vCol.a;
@@ -895,11 +923,12 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
     beamGeo.applyToMesh(mesh);
     const mat = new ShaderMaterial('v03-bs-beam-mat-' + i, scene, { vertexSource: BEAM_VS, fragmentSource: BEAM_FS }, {
       attributes: ['position', 'uv'],
-      uniforms: ['world', 'worldViewProjection', 'uProgress', 'uRadius', 'uLength', 'uDeep', 'uMid', 'uCore', 'uTime', 'caveFogRect', 'caveFogActive', 'caveFogOrigin'],
+      uniforms: ['world', 'worldViewProjection', 'uProgress', 'uRadius', 'uLength', 'uDeep', 'uMid', 'uCore', 'uTime', 'uEye', 'caveFogRect', 'caveFogActive', 'caveFogOrigin'],
       samplers: ['uAtlas', 'caveFogMap'],
       needAlphaBlending: true,
     });
     mat.setTexture('uAtlas', atlas);
+    mat.setVector3('uEye', new Vector3(0, 6, -8));
     mat.backFaceCulling = false;
     mat.disableDepthWrite = true;
     mat.depthFunction = Constants.LEQUAL;
@@ -1038,13 +1067,15 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
   const tmpDir = new Vector3();
   const tmpView = new Vector3();
   const tmpSide = new Vector3();
-  const cTmp = new Color3();
 
   let activeSlots = 0;
+  const eyeAt = new Vector3(0, 6, -8);
 
   function setVec3Color(mat, name, arr) {
-    cTmp.set(arr[0], arr[1], arr[2]);
-    mat.setColor3(name, cTmp);
+    // ShaderMaterial keeps the very object it is given. One shared Color3 here made every layer of every skill take the
+    // colour set last (0.3 until 2026-12-22: rays, circles and slashes in one flat tone); each uniform now owns its colour.
+    const own = mat.v03Tints ??= {};
+    mat.setColor3(name, (own[name] ??= new Color3()).set(arr[0], arr[1], arr[2]));
   }
 
   function pickSlot(pool) {
@@ -1098,6 +1129,7 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
     slot.mat.setFloat('uRadius', radius);
     slot.mat.setFloat('uLength', length);
     slot.mat.setFloat('uTime', simTime);
+    slot.mat.setVector3('uEye', eyeAt);
     setVec3Color(slot.mat, 'uDeep', deep);
     setVec3Color(slot.mat, 'uMid', mid);
     setVec3Color(slot.mat, 'uCore', core);
@@ -1476,6 +1508,13 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
         });
       }
       spawnBeam({ x: mx + fx * 0.06, y: origin.y, z: mz + fz * 0.06, yaw: dirYaw, radius: rad, length: beamLen, dur: isWitch ? 0.68 : 0.56, deep: th.deep, mid: th.mid, core: th.core });
+      const ex = mx + fx * beamLen, ez = mz + fz * beamLen, ey = floorAt(ex, ez, fy);
+      for (let i = 0; i < 2; i++) spawnRibbon({ ax: mx, ay: origin.y, az: mz, bx: ex, by: origin.y + (ey - fy) * 0.5, bz: ez, width: rad * (i ? 0.26 : 0.36), sag: 0, spiral: rad * (i ? -1.7 : 1.45), dur: isWitch ? 0.62 : 0.56, color: i ? acc : th.mid });
+      spawnSeal({ x: ex, y: ey, z: ez, radius: rad * (isWitch ? 4.2 : 4.6), dur: 0.95, kind: 2, deep: th.deep, mid: acc, core: th.core });
+      for (let i = 0; i < 10; i++) {
+        const a = Math.random() * TAU, spd = 2.2 + Math.random() * 3.4;
+        spawnParticle({ x: ex, y: ey + 0.3, z: ez, vx: Math.cos(a) * spd - fx * 1.2, vy: 1.8 + Math.random() * 3, vz: Math.sin(a) * spd - fz * 1.2, mode: i % 3 ? 2 : 1, grav: i % 3 ? -9 : -1, size: i % 3 ? 0.11 : 0.34, dur: 0.6, color: i % 3 ? (i % 2 ? th.core : acc) : th.deep, bounce: true, floorY: ey });
+      }
       for (let i = 0; i < 16; i++) {
         const d = 0.4 + (i / 16) * (beamLen * 0.85), side = (Math.random() - 0.5) * 0.75;
         spawnParticle({
@@ -1504,13 +1543,25 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
       }
     },
 
-    witchInfernalHands(targetPos, radius = 2.6) {
+    // The mire while it stands: bubbles that swell and burst, a wisp now and then.
+    mireBreath(at, radius) {
+      if (!at) return;
+      const th = BOSS_SKILL_THEMES.shaman, a = Math.random() * TAU, r = Math.sqrt(Math.random()) * radius * 0.8, x = at.x + Math.cos(a) * r, z = at.z + Math.sin(a) * r, fy = floorAt(x, z, at.y);
+      spawnParticle({ x, y: fy + 0.1, z, vx: 0, vy: 0.55, vz: 0, mode: 1, grav: 0.25, drag: 0.4, size: 0.36, dur: 1.5, color: th.mid, alpha: 0.62, floorY: fy });
+      for (let i = 0; i < 4; i++) {
+        const b = Math.random() * TAU, spd = 0.7 + Math.random() * 0.9;
+        spawnParticle({ x, y: fy + 0.12, z, vx: Math.cos(b) * spd, vy: 1.5 + Math.random() * 1.1, vz: Math.sin(b) * spd, mode: 0, grav: -5.2, size: 0.075, dur: 0.6, color: i % 2 ? th.core : th.mid, floorY: fy });
+      }
+    },
+
+    witchInfernalHands(targetPos, radius = 2.6, { claws = true } = {}) {
       if (!targetPos) return;
       const th = BOSS_SKILL_THEMES.elenaWitch;
       const fy = floorAt(targetPos.x, targetPos.z, targetPos.y);
       spawnSeal({ x: targetPos.x, y: fy, z: targetPos.z, radius: radius * 1.15, dur: 1.55, kind: 0, sides: 4, deep: th.deep, mid: th.crimson, core: th.core, accent: th.mid });
-      spawnColumn({ x: targetPos.x, y: fy, z: targetPos.z, radius: radius * 0.72, height: 2.5, dur: 1.32, kind: 0, rotSpeed: 0.35, deep: th.deep, mid: th.mid, core: th.core, accent: th.crimson });
-      spawnColumn({ x: targetPos.x, y: fy, z: targetPos.z, radius: radius * 0.42, height: 2.1, dur: 1.24, kind: 0, rotSpeed: -0.48, deep: th.deep, mid: th.crimson, core: th.core, accent: th.mid });
+      if (claws) spawnColumn({ x: targetPos.x, y: fy, z: targetPos.z, radius: radius * 0.72, height: 2.5, dur: 1.32, kind: 0, rotSpeed: 0.35, deep: th.deep, mid: th.mid, core: th.core, accent: th.crimson });
+      if (claws) spawnColumn({ x: targetPos.x, y: fy, z: targetPos.z, radius: radius * 0.42, height: 2.1, dur: 1.24, kind: 0, rotSpeed: -0.48, deep: th.deep, mid: th.crimson, core: th.core, accent: th.mid });
+      spawnSeal({ x: targetPos.x, y: fy, z: targetPos.z, radius: radius * 1.05, dur: 1.25, kind: 2, deep: th.deep, mid: th.crimson, core: th.core });
       for (let i = 0; i < 18; i++) {
         const a = Math.random() * TAU, r = 0.35 + Math.random() * radius * 0.72;
         spawnParticle({
@@ -1536,6 +1587,89 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
           mode: 0, grav: 0.15, swirl: 1.8, cx: targetPos.x, cz: targetPos.z, size: 0.12, dur: 1.5,
           color: i % 3 === 0 ? th.core : th.mid, floorY: fy,
         });
+      }
+    },
+
+    // ========================================================================================
+    // 0.4 RITES (elena-rites.js): circles, pillars, shards, the turned healing, swords, the cry
+    // ========================================================================================
+    riteSeal(at, radius, dur, isWitch = false, { spin = 0.3 } = {}) {
+      const th = isWitch ? BOSS_SKILL_THEMES.elenaWitch : BOSS_SKILL_THEMES.elenaSaint, acc = isWitch ? th.crimson : th.accent;
+      return spawnSeal({ x: at.x, y: at.y, z: at.z, radius, dur, kind: 0, sides: isWitch ? 4 : 3, rotSpeed: spin, deep: th.deep, mid: th.mid, core: th.core, accent: acc });
+    },
+
+    // A pillar of blood-red light: a hot spear up through the circle, a wall of runes turning around it, the floor split.
+    ritePillar(at, radius, height, isWitch = false) {
+      const th = isWitch ? BOSS_SKILL_THEMES.elenaWitch : RITE_BLOOD, fy = floorAt(at.x, at.z, at.y);
+      spawnBeam({ x: at.x, y: fy - 0.1, z: at.z, pitch: -Math.PI * 0.5, radius: radius * 0.52, length: height, dur: 0.62, deep: th.deep, mid: th.mid, core: th.core });
+      spawnColumn({ x: at.x, y: fy, z: at.z, radius: radius * 0.92, height: height * 0.62, dur: 0.78, kind: 2, rotSpeed: 1.5, additive: true, deep: th.deep, mid: th.mid, core: th.core, accent: th.accent });
+      spawnSeal({ x: at.x, y: fy, z: at.z, radius: radius * 1.55, dur: 1.15, kind: 2, deep: th.deep, mid: th.mid, core: th.core });
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * TAU + Math.random() * 0.3, spd = 1.4 + Math.random() * 2.6, up = i % 3 === 0;
+        spawnParticle({
+          x: at.x + Math.cos(a) * radius * 0.5, y: fy + 0.15, z: at.z + Math.sin(a) * radius * 0.5,
+          vx: Math.cos(a) * spd, vy: up ? 5.4 + Math.random() * 2.6 : 2.0 + Math.random() * 2.4, vz: Math.sin(a) * spd,
+          mode: up ? 0 : 2, grav: up ? -1.6 : -9.0, size: up ? 0.13 : 0.11, dur: up ? 1.05 : 0.62, color: i % 4 === 0 ? th.core : th.mid, bounce: !up, floorY: fy,
+        });
+      }
+    },
+
+    // The circle at her hand bursts and lets the shards go.
+    riteShardLaunch(at, dirYaw, isWitch = false) {
+      const th = isWitch ? BOSS_SKILL_THEMES.elenaWitch : BOSS_SKILL_THEMES.elenaSaint, acc = isWitch ? th.crimson : th.accent;
+      const fx = Math.sin(dirYaw), fz = Math.cos(dirYaw);
+      spawnSeal({ x: at.x + fx * 0.8, y: at.y, z: at.z + fz * 0.8, radius: 1.15, dur: 0.6, kind: 0, sides: 3, pitch: Math.PI * 0.5, yaw: dirYaw, deep: th.deep, mid: acc, core: th.core, accent: th.mid });
+      spawnArc({ x: at.x + fx * 0.3, y: at.y, z: at.z + fz * 0.3, yaw: dirYaw, pitch: 0.04, roll: 0, radius: 2.1, width: 0.5, sweep: Math.PI * 0.62, dur: 0.36, intensity: 1.35, deep: th.deep, mid: acc, core: th.core });
+      for (let i = 0; i < 10; i++) {
+        const a = dirYaw + (Math.random() - 0.5) * 1.5, spd = 4.5 + Math.random() * 4.5;
+        spawnParticle({ x: at.x + fx * 0.7, y: at.y, z: at.z + fz * 0.7, vx: Math.sin(a) * spd, vy: (Math.random() - 0.3) * 2.2, vz: Math.cos(a) * spd, mode: 2, grav: -3.5, size: 0.09, dur: 0.42, color: i % 3 ? acc : th.core, floorY: at.y - 1.1 });
+      }
+    },
+
+    riteShardTrail(from, to, isWitch = false) {
+      const th = isWitch ? BOSS_SKILL_THEMES.elenaWitch : RITE_BLOOD;
+      spawnRibbon({ ax: from.x, ay: from.y, az: from.z, bx: to.x, by: to.y, bz: to.z, width: 0.085, sag: 0, spiral: 0.02, dur: 0.72, color: th.accent ?? th.crimson, alpha: 0.7 });
+    },
+
+    riteShatter(at, isWitch = false, scale = 1) {
+      const th = isWitch ? BOSS_SKILL_THEMES.elenaWitch : BOSS_SKILL_THEMES.elenaSaint, acc = isWitch ? th.crimson : th.accent, fy = floorAt(at.x, at.z, at.y - 1);
+      spawnArc({ x: at.x, y: at.y, z: at.z, yaw: Math.random() * TAU, pitch: 0.3, roll: Math.random() - 0.5, radius: 0.72 * scale, width: 0.2 * scale, sweep: TAU * 0.86, dur: 0.24, spinRate: 4, additive: true, deep: th.deep, mid: acc, core: th.core });
+      for (let i = 0; i < 12; i++) {
+        const a = Math.random() * TAU, spd = (2.4 + Math.random() * 3.8) * scale;
+        spawnParticle({ x: at.x, y: at.y, z: at.z, vx: Math.cos(a) * spd, vy: 1.2 + Math.random() * 3.2, vz: Math.sin(a) * spd, mode: 2, grav: -10, size: 0.1 * scale, dur: 0.5, color: i % 3 ? acc : th.core, bounce: true, floorY: fy });
+      }
+    },
+
+    // The healing circle turned inside out: it closes on her, and light is torn out of whoever stood in it.
+    riteDrain(at, radius, from = null, isWitch = false) {
+      const th = isWitch ? BOSS_SKILL_THEMES.elenaWitch : RITE_BLOOD, fy = floorAt(at.x, at.z, at.y);
+      spawnSeal({ x: at.x, y: fy, z: at.z, radius: radius * 1.08, dur: 1.25, kind: 3, sides: 4, deep: th.deep, mid: th.mid, core: th.core, accent: th.accent });
+      spawnColumn({ x: at.x, y: fy, z: at.z, radius: radius * 0.94, height: 1.5, dur: 0.85, kind: 1, rotSpeed: -0.8, deep: th.deep, mid: th.mid, core: th.core, accent: th.accent });
+      for (let i = 0; i < 26; i++) {
+        const a = (i / 26) * TAU, r = radius * (0.82 + Math.random() * 0.2), spd = r / 0.8;
+        spawnParticle({ x: at.x + Math.cos(a) * r, y: fy + 0.25 + Math.random() * 0.5, z: at.z + Math.sin(a) * r, vx: -Math.cos(a) * spd * 1.5, vy: 0.9 + Math.random() * 0.8, vz: -Math.sin(a) * spd * 1.5, mode: i % 2 ? 0 : 2, grav: 0.4, drag: 0.7, swirl: 1.1, cx: at.x, cz: at.z, size: 0.13, dur: 0.95, color: i % 3 ? th.mid : th.core, floorY: fy });
+      }
+      if (from) for (let i = 0; i < 3; i++) spawnRibbon({ ax: from.x, ay: from.y + 0.7 + i * 0.32, az: from.z, bx: at.x, by: fy + 1.25, bz: at.z, width: 0.15 - i * 0.02, sag: -0.5 + i * 0.34, spiral: 0.24, dur: 0.95 + i * 0.12, color: i === 1 ? th.core : th.mid });
+    },
+
+    riteSwordTrail(from, to, isWitch = true) {
+      const th = isWitch ? BOSS_SKILL_THEMES.elenaWitch : BOSS_SKILL_THEMES.elenaSaint, acc = isWitch ? th.crimson : th.accent;
+      spawnRibbon({ ax: from.x, ay: from.y, az: from.z, bx: to.x, by: to.y, bz: to.z, width: 0.26, sag: 0, spiral: 0.03, dur: 0.46, color: acc });
+      const dx = to.x - from.x, dz = to.z - from.z, d = Math.hypot(dx, dz) || 1, fy = floorAt(to.x, to.z, to.y - 1);
+      for (let i = 0; i < 6; i++) {
+        const u = 0.25 + i * 0.13;
+        spawnParticle({ x: from.x + dx * u, y: from.y, z: from.z + dz * u, vx: dx / d * 3 + (Math.random() - 0.5) * 2, vy: 0.4 + Math.random() * 1.4, vz: dz / d * 3 + (Math.random() - 0.5) * 2, mode: 2, grav: -5, size: 0.09, dur: 0.42, color: i % 2 ? acc : th.core, floorY: fy });
+      }
+    },
+
+    // Her cry leaves her: a circle under her, and torn light thrown up around her.
+    riteWail(at, isWitch = true) {
+      const th = isWitch ? BOSS_SKILL_THEMES.elenaWitch : BOSS_SKILL_THEMES.elenaSaint, acc = isWitch ? th.crimson : th.accent, fy = floorAt(at.x, at.z, at.y);
+      spawnColumn({ x: at.x, y: fy, z: at.z, radius: 2.1, height: 3.4, dur: 0.75, kind: 1, rotSpeed: 1.2, deep: th.deep, mid: th.mid, core: th.core, accent: acc });
+      spawnArc({ x: at.x, y: fy + 1.9, z: at.z, yaw: Math.random() * TAU, pitch: 0.05, roll: 0, radius: 2.6, width: 0.7, sweep: TAU * 0.97, dur: 0.5, spinRate: 1.6, intensity: 1.3, deep: th.deep, mid: acc, core: th.core });
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * TAU, spd = 4.2 + Math.random() * 2;
+        spawnParticle({ x: at.x + Math.cos(a) * 1.4, y: fy + 0.4, z: at.z + Math.sin(a) * 1.4, vx: Math.cos(a) * spd, vy: 1.6 + Math.random() * 2, vz: Math.sin(a) * spd, mode: 1, grav: -1.2, size: 0.3, dur: 0.8, color: i % 2 ? th.mid : th.deep, alpha: 0.8, floorY: fy });
       }
     },
 
@@ -1633,6 +1767,8 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
       const step = Math.max(0, Math.min(0.1, Number.isFinite(dt) ? dt : 0));
       simTime = (simTime + step) % 600;
       const cam = scene.activeCamera;
+      const eye = cam?.globalPosition ?? cam?.position;
+      if (eye) eyeAt.copyFrom(eye);
       let liveNonPart = 0;
 
       for (let i = 0; i < arcs.length; i++) {

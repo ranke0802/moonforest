@@ -19,7 +19,7 @@ function nextFrame(view){
  if(typeof globalThis.setImmediate==='function')return fn=>{const id=globalThis.setImmediate(fn);return ()=>globalThis.clearImmediate(id);};
  return fn=>{const id=setTimeout(fn,0);return ()=>clearTimeout(id);};
 }
-export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultView),portraitFor=()=>null,onLine=null,onOpenMeasure=null,blip=createTextBlip({view:doc.defaultView??globalThis}),typewriter=createTypewriter({doc,onChar:(ch,count,who)=>blip?.onChar(ch,count,who)}),
+export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultView),portraitFor=()=>null,faceFor=()=>null,onLine=null,onOpenMeasure=null,blip=createTextBlip({view:doc.defaultView??globalThis}),typewriter=createTypewriter({doc,onChar:(ch,count,who)=>blip?.onChar(ch,count,who)}),
  now=()=>doc.defaultView?.performance?.now?.()??Date.now(),trusted=trustedInput,
  // A touch screen (no keyboard in use): the choices show no highlight until a key is used.
  coarse=()=>{try{return !!doc.defaultView?.matchMedia?.('(pointer:coarse)')?.matches;}catch{return false;}}}){
@@ -152,13 +152,15 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
   if(immediate)hideNow();else close();done?.(value);
  }
  // While someone speaks the play HUD steps back (CSS reads this flag).
+ // A line may ask for another picture of its speaker (chapter 2: the saint before her fall).
+ const faceOf=line=>(line.face?faceFor(line.face):null)??portraitFor(line.who);
  const talking=on=>{const data=doc.documentElement?.dataset;if(!data)return;if(on)data.v03Talk='';else delete data.v03Talk;};
  function show(enter=true){
   const line=lines[index];shownAt=now();who.textContent=line.who?speaker(line.who):'';who.hidden=!line.who;said.textContent=line.text;typewriter.start(text,line.text,{who:line.who??null});
   text.scrollTop=0;
-  box.classList.toggle('is-self',line.who==='나');
+  box.classList.toggle('is-self',line.who==='나'||line.self===true);
   const hero=line.who==='나'&&!line.illustration,journal=!!line.illustration;
-  showArt(line.illustration??portraitFor(line.who),{hero,journal});
+  showArt(line.illustration??faceOf(line),{hero,journal});
   next.textContent=t(index===lines.length-1?'dialogue.close':'dialogue.next');setHint('E '+next.textContent);
   if(enter){box.classList.remove('is-in');void box.offsetWidth;box.classList.add('is-in');}
   // Each line as it shows (story.js: a cut sets its shot by it, elena-fight.js).
@@ -216,7 +218,7 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
    if(lines||choices||!Array.isArray(script)||!script.length)return Promise.resolve(null);
    const openStart=now();
    if(canAsyncDecode){
-    for(const line of script)warmArt(line.illustration??portraitFor(line.who));
+    for(const line of script)warmArt(line.illustration??faceOf(line));
    }
    lines=script;index=0;blip?.prime?.();const kept=reopen();show(!kept);next.focus?.({preventScroll:true});
    recordOpen('play',openStart);

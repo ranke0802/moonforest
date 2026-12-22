@@ -130,3 +130,22 @@ html[data-mf-motion="reduce"] .v03-boss-title,html[data-mf-motion="reduce"] .v03
 @media (max-height:500px){
  .v03-boss[data-tone="crimson"] .v03-boss-title{font-size:clamp(26px,9vmin,44px)}
 }
+
+/* The next story (0.4, reward-hud.js showUnlock): moonlight instead of gold, a face in the moon, words below. */
+.v03-boss-face{position:relative;display:block;width:clamp(84px,25vmin,190px);aspect-ratio:1;margin-bottom:clamp(6px,1.6vmin,14px);border-radius:50%;overflow:hidden;
+ background:radial-gradient(circle at 50% 38%,#f3f6ff 0,#c9d6f6 42%,#7f92c8 78%,#4a5a92 100%);box-shadow:0 0 0 2px #e9efffcc,0 0 0 6px #0b1230b0,0 0 34px #9fb8ffb8;animation:v03-moon-rise 1.1s cubic-bezier(.2,.8,.3,1) both}
+.v03-boss-face[hidden]{display:none}
+.v03-boss-face img{position:absolute;left:50%;top:4%;width:150%;max-width:none;transform:translateX(-49%)}
+@keyframes v03-moon-rise{0%{opacity:0;transform:translateY(18%) scale(.86)}100%{opacity:1;transform:none}}
+.v03-boss-band[data-tone="moon"]{background:linear-gradient(180deg,transparent,#060a1ccc 20%,#0a1030ea 50%,#060a1ccc 80%,transparent)}
+.v03-boss[data-tone="moon"] .v03-boss-rays{top:clamp(42px,12.5vmin,95px);background:radial-gradient(circle,#eaf0ffcc 0,#9db4ff70 18%,#5468c038 40%,transparent 64%)}
+.v03-boss[data-tone="moon"] .v03-boss-ring{top:clamp(42px,12.5vmin,95px);border-color:#cfdcff;box-shadow:0 0 22px #8fa8ffcc}
+.v03-boss[data-tone="moon"] .v03-boss-streak{display:none}
+.v03-boss[data-tone="moon"] .v03-boss-kicker{color:#c6d3ff;letter-spacing:.3em;margin-right:-.3em}
+.v03-boss[data-tone="moon"] .v03-boss-title{font-size:clamp(28px,7.6vmin,64px);white-space:normal;color:#f4f7ff;-webkit-text-stroke:2px #121a3d;text-shadow:0 0 26px #7f9cffd9,0 0 6px #eef3ff,0 3px 0 #27336b,0 7px 14px #000c;animation:v03-reward-fade 1.1s .25s ease-out both}
+.v03-boss[data-tone="moon"] .v03-boss-name{color:#e4eaff;text-shadow:0 0 14px #7f9cffb0,0 2px 3px #000c;animation:v03-reward-fade 1s .7s ease-out both}
+.v03-boss[data-tone="moon"] .v03-boss-label{font-size:clamp(14px,2.7vmin,19px);letter-spacing:.02em;margin-right:0;color:#ffe9b4;animation:v03-reward-fade 1s 1.15s ease-out both}
+@media (max-height:500px){
+ .v03-boss-face{width:clamp(70px,26vmin,112px)}
+ .v03-boss[data-tone="moon"] .v03-boss-title{font-size:clamp(24px,8.4vmin,42px)}
+}
