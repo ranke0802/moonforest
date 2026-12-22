@@ -85,7 +85,7 @@ export function createLineBook(seed=null){
 export function createAttackLines({encounters,player,book=createLineBook()}){
  // The blow to answer next: the one that lands first among those near the warrior.
  const threat={foe:null,line:null,remaining:-1,full:0,progress:0,settled:false,serial:-1};
- function reading(foe){return foe.attackLine??={serial:-1,line:null,settled:false,full:0,key:''};}
+ function reading(foe){return foe.attackLine??={brain:null,serial:-1,line:null,settled:false,full:0,key:''};}
  function clear(){threat.foe=null;threat.line=null;threat.remaining=-1;threat.progress=0;threat.settled=false;threat.serial=-1;}
  return {
   threat,book,
@@ -101,7 +101,7 @@ export function createAttackLines({encounters,player,book=createLineBook()}){
     // s.pass: the blow the wind-up was measured for. The brain's own count is one ahead on the frame of a contact, and the
     // follow-up was then read there and then, from the pose of the blow before it.
     const r=reading(foe),serial=s.serial*16+(s.pass??foe.brain.nextHit??0);
-    if(r.serial!==serial){r.serial=serial;r.full=Math.max(.05,s.remaining);r.key=attackKey(foe);
+    if(r.serial!==serial||r.brain!==foe.brain){r.brain=foe.brain;r.serial=serial;r.full=Math.max(.05,s.remaining);r.key=attackKey(foe);
      // An arrow or a bolt comes straight; so does the bite the first lesson teaches (its pose is held by the story).
      const straight=!!(foe.brain.profile?.missile||foe.storyHold),written=straight?null:writtenLine(foe,s.pass);r.line=straight?'center':written??book.get(r.key);r.settled=straight||!!written;}
     const progress=1-s.remaining/Math.max(r.full,s.remaining);

@@ -14,7 +14,7 @@
 //  bear, goblin (BossBrain, GoblinBrain): clip time, duration*spec.impact, at the spec's play rate
 //  chapter foes (ChapterEnemyBrain): elapsed seconds against profile.windup, or an authored move's hits
 //  Elena casts spells that already mark the ground first: not read here.
-// Lifetime: the state is a plain object on the encounter (foe.tellState), replaced only with the brain.
+// Lifetime: the state is a plain object on the encounter (foe.tellState); a new brain starts it over.
 import {whipElapsedAt} from '../wolf-v02-spec.js';
 import {WOLF_CLIPS} from '../wolf-spec.js';
 
@@ -54,7 +54,7 @@ export function impactIn(foe){
 
 export function tellMinimum(foe){return BIG.has(foe.kind)||foe.brain?.profile?.boss?TELL.heavyMin:TELL.min;}
 
-function freshState(){return {serial:-1,pass:0,charge:false,windup:false,total:0,hold:0,creep:0,held:false,factor:1,remaining:-1,since:0,impactSerial:-1};}
+function freshState(){return {brain:null,serial:-1,pass:0,charge:false,windup:false,total:0,hold:0,creep:0,held:false,factor:1,remaining:-1,since:0,impactSerial:-1};}
 export function tellState(foe){return foe.tellState??=freshState();}
 
 // boss-encounter.js, before brain.update: the dt the foe's own clock gets this frame.
@@ -71,8 +71,9 @@ export function tellBrainDt(foe,dt){
   s.remaining=-1;s.factor=1;s.hold=0;return dt;
  }
  const charge=!!(b.chargeWindup?.pending||b.boarPreparation),pass=b.move?b.nextHit:0;
- if(!s.windup||s.serial!==b.serial||s.charge!==charge||s.pass!==pass){
-  s.serial=b.serial;s.pass=pass;s.charge=charge;s.windup=true;s.total=left;s.held=false;
+ // The brain too: a foe summoned again counts its attacks from the start (its state outlives the brain).
+ if(!s.windup||s.brain!==b||s.serial!==b.serial||s.charge!==charge||s.pass!==pass){
+  s.brain=b;s.serial=b.serial;s.pass=pass;s.charge=charge;s.windup=true;s.total=left;s.held=false;
   // A charge's pause is already long enough; anything else gets the floor. The clock creeps through at most half of what
   // is left at the held pose: the bear's leg grab (0.12 s of wind-up) crept to its contact 0.35 s before the hold was over.
   const missing=charge?0:Math.max(0,(pass?TELL.followMin:tellMinimum(foe))-left),spare=left*(1-HOLD.at)*.5;

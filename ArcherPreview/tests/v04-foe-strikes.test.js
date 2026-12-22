@@ -90,6 +90,15 @@ test('the follow-up of a combination is read from its own wind-up, not from the 
  assert.deepEqual(book.dump(),{'ogre:pair#0':'high_right','ogre:pair#1':'low_right'});
 });
 
+test('a foe summoned again is read afresh, though its attacks are counted from the start',()=>{
+ const node=(x,y,z)=>({getAbsolutePosition:()=>({x,y,z}),isDisposed:()=>false}),brain=id=>({hp:10,mode:'attack',state:id,nextHit:0,action:{id}});
+ const foe={active:true,kind:'wolf',actor:{position:{x:0,y:0,z:2}},nodes:{Head:node(0,1.4,2)},weaponTipNode:node(-.6,1.3,2),brain:brain('snap'),tellState:{serial:3,pass:0,windup:true,remaining:.6,charge:false}};
+ const lines=createAttackLines({encounters:()=>[foe],player:()=>({x:0,y:0,z:0})});
+ lines.update();foe.tellState.remaining=.2;assert.equal(lines.update().line,'high_right');
+ foe.brain=brain('swipe');foe.tellState.remaining=.6;foe.weaponTipNode=node(.6,1.3,2);lines.update();assert.equal(foe.attackLine.line,null);
+ foe.tellState.remaining=.2;assert.equal(lines.update().line,'high_left');
+});
+
 test('the bear reaches for the legs no sooner than its marks say',()=>{
  const durations=Object.fromEntries(Object.keys(BOSS_BY_NAME).map(name=>[name,1.3])),brain=new BossBrain(durations,()=>.5);brain.start('Skill_02','attack');
  const foe={kind:'bear',brain,motionSpec:name=>BOSS_BY_NAME[name]};let seconds=0,told=0;
