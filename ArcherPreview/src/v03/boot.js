@@ -704,7 +704,8 @@ export function setupV03(api){
  async function toChapters(){
   const slot=save.slot;save.touch(metaPatch());saveStore?.captureSlotBackup(slot);
   if(!await returnToTitle()){openEnd();return;}
-  if(!state.disposed&&state.screen==='title')await handle('load',slot);
+  // A page that was opened straight into the game has not shown its title yet: the chapters wait for it (title frame).
+  if(!state.disposed&&state.screen==='title'){if(state.revealed)await handle('load',slot);else state.chaptersDue=slot;}
  }
  function chapterEndFrame(dt){
   if(over.told||over.id===null)return;
@@ -1545,7 +1546,7 @@ export function setupV03(api){
      // reaches REVEAL_LIMIT (avoid stretching 1.2s into 3.3s when clamped dt lags behind KTX/meshopt);
      // the title wolf enters in the background and fades in smoothly.
      state.quietTime=!(s.pending>0)?state.quietTime+dt:0;
-     if(state.quietTime>=REVEAL_QUIET||state.prepareTime>=REVEAL_LIMIT||wallElapsed>=REVEAL_LIMIT){api.titleProbe?.('stop',state.quietTime>=REVEAL_QUIET?'quiet':'limit');state.revealed=true;title.setSceneReady(true);loadTrace.finish(api.loadTraceContext?.()??null);uncoverTitle();void startAttract();primeAfterReveal();const took=drawing.measured;rememberPhaseMs('title:start',took.start*1000);rememberPhaseMs('title:pending',took.pending*1000);}
+     if(state.quietTime>=REVEAL_QUIET||state.prepareTime>=REVEAL_LIMIT||wallElapsed>=REVEAL_LIMIT){api.titleProbe?.('stop',state.quietTime>=REVEAL_QUIET?'quiet':'limit');state.revealed=true;title.setSceneReady(true);loadTrace.finish(api.loadTraceContext?.()??null);uncoverTitle();if(state.chaptersDue){const slot=state.chaptersDue;state.chaptersDue=null;void handle('load',slot);}void startAttract();primeAfterReveal();const took=drawing.measured;rememberPhaseMs('title:start',took.start*1000);rememberPhaseMs('title:pending',took.pending*1000);}
     }
     if(!state.revealed&&!(downloadWatch&&html.dataset.loading)){drawInput.dt=dt;drawInput.ready=state.sceneShown;drawInput.pending=s.pending??0;drawInput.summoning=false;drawInput.quietTime=state.quietTime;drawInput.prepareTime=state.prepareTime;showProgress(drawing.update(drawInput));}
     if(state.attract&&s.ready)try{driveAttract(dt);}catch(error){console.warn('[MoonForest 0.4] title battle stopped',error);stopAttract();}
