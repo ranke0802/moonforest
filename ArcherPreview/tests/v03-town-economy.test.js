@@ -37,13 +37,13 @@ test('craft, wear, repair armor; register and persist stamina consumables',()=>{
  a.buy('herbalist','moon-herb');a.buy('herbalist','moon-herb');assert.ok(a.craft('herbalist','potion'));
  assert.equal(a.state.bag.potion,4);assert.equal(a.state.bag['moon-herb'],undefined);
  a.grant('fox-pelt');a.grant('wolf-pelt',2);assert.ok(a.craft('smith','hunter-coat'));a.equip('hunter-coat');
- a.grant('iron-scrap');assert.equal(a.forge(.5,'hunter-coat'),'Perfect');assert.equal(a.defense,8);
+ a.grant('iron-scrap');assert.equal(a.forge(.5,'hunter-coat'),'Perfect');assert.equal(a.defense,6);// 0.4: no shield is worn from the start
  a.wearDefense(false);assert.equal(a.gear('hunter-coat').hp,115);assert.ok(a.repair('hunter-coat'));
  a.grant('bear-bile');assert.ok(a.register('bear-bile'));assert.ok(a.drink());assert.equal(a.regen,1.75);
  a.tick(15);const again=createTownEconomy(new GoldLoot({storage}));assert.equal(again.state.boost,75);again.tick(75);assert.equal(again.regen,1);
 });
 test('existing saves retain selected gear, new games have a sturdy low-strike sword, and inventories stay independent',()=>{
- const a=createTownEconomy(wallet(store()),{sword:'teal-bronze',armor:'leather'});assert.equal(a.attack,9);assert.equal(a.defense,4);
+ const a=createTownEconomy(wallet(store()),{sword:'teal-bronze',armor:'leather'});assert.equal(a.attack,9);assert.equal(a.defense,2);
  const b=createTownEconomy(wallet(store()));assert.equal(b.attack,3);assert.equal(b.state.bag['bronze-blade'],undefined);
  assert.equal(b.equip('ghoul-blade'),false);assert.equal(b.register('bear-bile'),false);
 });

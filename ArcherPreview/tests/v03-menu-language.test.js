@@ -100,7 +100,7 @@ for(const id of Object.keys(PACKS))test(`village shops and the forge read ${id}`
   const {window,root}=page();root.ownerDocument.documentElement.lang=id;
   const gold=new GoldLoot({storage:store()});gold.creditCumulative('test-grant',500);
   const economy=createTownEconomy(gold,{},{random:()=>.3});for(const item of ['wolf-fang','iron-scrap','wolf-pelt','bear-hide'])economy.grant(item,2);
-  economy.grant('moon-herb',2);economy.grant('iron-scrap',2);economy.grant('leather-coat');
+  economy.grant('moon-herb',2);economy.grant('iron-scrap',2);economy.grant('leather-coat');economy.grant('field-shield');
   const shop=createTownShop({root,economy,onChange(){},onPause(){}}),dialog=root.querySelector('dialog');modal(dialog,window);
   const receipt=()=>dialog.querySelector('.mf-shop-receipt').textContent;
   {
@@ -119,7 +119,7 @@ for(const id of Object.keys(PACKS))test(`village shops and the forge read ${id}`
     assert.equal(dialog.querySelector('.mf-shop-row .mf-forge-saved').textContent,PACKS[id].ui['shop.forgeSaved']);
    }
    const select=dialog.querySelector('select');
-   const target=economy.state.equipped.shield;
+   const target='field-shield';
    [...select.options].find(option=>option.value===target).selected=true;
    select.dispatchEvent(new window.Event('change'));
    assert.equal(dialog.querySelector('select').value,target);

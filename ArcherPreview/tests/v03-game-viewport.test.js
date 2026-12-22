@@ -56,7 +56,7 @@ test('0.3 suppresses native magnification from splash through play, with live cl
   dialogue.dispose();
 });
 
-test('the mobile shell locks its own viewport and opens only the 0.4 page, whatever the address names', () => {
+test('the mobile shell locks its own viewport and opens 0.4, or 0.3 beside it when the address names that page', () => {
   for (const [game, locked] of [['', true], ['moonforest-0.4.html', true], ['moonforest-0.3.html', true], ['https://other.test/x.html', true]]) {
     const {document} = parseHTML(read('../moonforest-shell.html'));
     const location = {search:game ? '?game=' + game : '', origin:'https://moonforest.test'};
@@ -64,7 +64,7 @@ test('the mobile shell locks its own viewport and opens only the 0.4 page, whate
       document, location, URLSearchParams, navigator:{}, window:{addEventListener(){}},
     });
     install(document);
-    assert.equal(document.querySelector('iframe').getAttribute('src'), 'moonforest-0.4.html');
+    assert.equal(document.querySelector('iframe').getAttribute('src'), game === 'moonforest-0.3.html' ? game : 'moonforest-0.4.html');
     assert.equal(document.documentElement.classList.contains('v03-viewport'), locked);
     assert.equal(document.querySelector('meta[name="viewport"]').content.includes('maximum-scale=1'), locked);
     assert.equal(event(document.body, 'gesturestart').defaultPrevented, locked);

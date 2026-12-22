@@ -4,6 +4,8 @@ const url=name=>new URL(`./portraits/${name}.webp`,import.meta.url).href;
 export const PORTRAITS=Object.freeze({
  hero:url('hero'),joachim:url('joachim'),vivian:url('vivian'),elder:url('elder'),herbalist:url('herbalist'),
  youth:url('youth'),innkeeper:url('innkeeper'),driver:url('driver'),coachman:url('coachman'),farmer:url('farmer'),fosterFather:url('foster-father'),elena:url('elena'),
+ // 0.4, chapter 2: Elena before the fall, the chief's son and the one who has lived through every age.
+ saint:url('elena-saint'),halian:url('halian'),drakari:url('drakari'),
 });
 // Speaker label → portrait. Placeholder casting until each role has its own
 // art: driver = blacksmith sheet (the smith's picture), chief = merchant sheet, innkeeper = farmer sheet.
