@@ -55,7 +55,7 @@ export class BossBrain {
     }
     return this.bag.pop();
   }
-  hit({heavy=false,damage=14,stun=0,interruptsBoss=false,ignoreDefense=false}={}){
+  hit({heavy=false,damage=14,stun=0,interruptsBoss=false,ignoreDefense=false,keepPattern=false}={}){
     const defense=this.defense;
     if(this.hp<=0||(defense&&!ignoreDefense))return false;
     this.hp=Math.max(0,this.hp-damage);
@@ -64,6 +64,8 @@ export class BossBrain {
     // Grounded targets still take damage. Further hits must not restart the fall
     // or indefinitely delay getting up, including another judgment burst.
     if(this.mode==='down'||(this.mode==='recover'&&this.hp>0))return true;
+    // Boss signature red heavy patterns stay active while heavy knockback shoves the boss back.
+    if(keepPattern&&this.hp>0)return true;
     // Normal sword cuts damage/flash the boss without staggering any state,
     // including movement and idle. Shield stun and heavy knockdown
     // retain priority, and a lethal hit must still end the attack.

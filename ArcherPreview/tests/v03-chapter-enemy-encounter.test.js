@@ -33,7 +33,9 @@ test('all six chapter rigs telegraph before one contact and can be interrupted',
     assert.deepEqual(brain.update(profile.windup-.02+hold,1).events,[]);
     assert.equal(brain.update(.03,1).events.length,1);
     assert.deepEqual(brain.update(.03,1).events,[]);
-    brain.hit({damage:1,heavy:true});assert.equal(brain.mode,'hit');
+    brain.hit({damage:1,heavy:true});
+    const expectedHeavyMode=['goblin-warrior','goblin-archer','goblin-shaman'].includes(kind)?'down':'hit';
+    assert.equal(brain.mode,expectedHeavyMode);
     brain.hit({damage:1000});assert.equal(brain.mode,'dead');
     assert.equal(brain.hit({damage:1}),false);
   }

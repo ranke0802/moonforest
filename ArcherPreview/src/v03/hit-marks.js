@@ -53,28 +53,28 @@ export const FLASH_CAPACITY=8;
 // pale light added onto bright grass. Now about 1.5x the size and 1.6x the time, rays 1.7x as wide, a solid
 // core with a dark rim behind it and a ring that runs outward, so a hit reads against any ground.
 export const FLASH_KINDS=Object.freeze({
- light:Object.freeze({size:.44,seconds:.18,tint:0}),
+ light:Object.freeze({size:.28,seconds:.16,tint:0}),
  // Wall hits leave a short seam and eight tumbling chips in the existing flash mesh.
- rockChip:Object.freeze({size:.44,seconds:.44,tint:8}),
- fracture:Object.freeze({size:.66,seconds:.42,tint:6}),
- echo:Object.freeze({size:.28,seconds:.12,tint:0}),
- heavy:Object.freeze({size:.76,seconds:.23,tint:1}),
- counter:Object.freeze({size:.72,seconds:.22,tint:2}),
- kill:Object.freeze({size:.84,seconds:.28,tint:3}),
- signatureKill:Object.freeze({size:1.18,seconds:.40,tint:3}),
- starfall:Object.freeze({size:.96,seconds:.26,tint:4}),
+ rockChip:Object.freeze({size:.30,seconds:.44,tint:8}),
+ fracture:Object.freeze({size:.42,seconds:.42,tint:6}),
+ echo:Object.freeze({size:.18,seconds:.11,tint:0}),
+ heavy:Object.freeze({size:.46,seconds:.21,tint:1}),
+ counter:Object.freeze({size:.42,seconds:.20,tint:2}),
+ kill:Object.freeze({size:.52,seconds:.26,tint:3}),
+ signatureKill:Object.freeze({size:.68,seconds:.36,tint:3}),
+ starfall:Object.freeze({size:.58,seconds:.24,tint:4}),
  // Sword wave (sword-wave.js): a foe it cuts, and the small burst where a wall or rock stops it.
- wave:Object.freeze({size:.72,seconds:.21,tint:7}),
- waveKill:Object.freeze({size:.94,seconds:.28,tint:7}),
- waveBurst:Object.freeze({size:.48,seconds:.16,tint:5}),
- // Blows the warrior takes: compact red-orange hurt flash and crisp cold white-blue guard star (never obscures duel view).
- hurt:Object.freeze({size:.64,seconds:.23,tint:9}),
- guard:Object.freeze({size:.58,seconds:.20,tint:10}),
- // Crisp daylight-readable 4-ray anamorphic eye glints with dark contrast rim (1-DC pooled mesh, 0 new shaders).
- glint:Object.freeze({size:.84,seconds:.42,tint:11}),
- glintDanger:Object.freeze({size:1.06,seconds:.48,tint:12}),
- // Compact high-contrast hollow gold-white double parry ring + 4-ray cross spark.
- parry:Object.freeze({size:.86,seconds:.30,tint:13}),
+ wave:Object.freeze({size:.44,seconds:.19,tint:7}),
+ waveKill:Object.freeze({size:.56,seconds:.26,tint:7}),
+ waveBurst:Object.freeze({size:.32,seconds:.15,tint:5}),
+ // Blows the warrior takes: compact subdued ink-crimson hurt flash & cool monochrome guard star (zero glare).
+ hurt:Object.freeze({size:.38,seconds:.21,tint:9}),
+ guard:Object.freeze({size:.34,seconds:.18,tint:10}),
+ // Crisp daylight-readable 4-ray anamorphic eye glints (1-DC pooled mesh, 0 new shaders).
+ glint:Object.freeze({size:.56,seconds:.40,tint:11}),
+ glintDanger:Object.freeze({size:.78,seconds:.46,tint:12}),
+ // Compact high-contrast hollow monochrome sumi-silver double parry ring + 4-ray cross spark.
+ parry:Object.freeze({size:.50,seconds:.28,tint:13}),
 });
 // A copied blade older than this is not used for a contact point (the foe's body is used instead).
 const BLADE_FRESH=.3;
@@ -140,9 +140,9 @@ const markFragment=`
      float dNorm=side/max(0.08,wEnv);
      float core=exp(-dNorm*dNorm*3.8);
      float fade=1.-smoothstep(0.35,1.,k);
-     vec3 col=vfxHueRamp(clamp(core*along*(1.-k*0.4),0.,1.),vec3(0.68,0.16,0.04),vec3(1.,0.72,0.22),vec3(1.,0.98,0.90));
-     float a=clamp(core*fade*0.86,0.,0.94);
-     gl_FragColor=vec4(col*core*fade*1.85,a);
+     vec3 col=vfxHueRamp(clamp(core*along*(1.-k*0.4),0.,1.),vec3(0.12,0.125,0.14),vec3(0.66,0.68,0.70),vec3(0.92,0.93,0.95));
+     float a=clamp(core*fade*0.76,0.,0.86);
+     gl_FragColor=vec4(col*core*fade*0.95,a);
      return;
    }
    float along=markLook.y,power=markLook.w,opening=max(markCut.y,0.001);
@@ -161,8 +161,8 @@ const markFragment=`
    float flare=(1.-smoothstep(0.,0.12,age))*exp(-g*g*1.6)*0.58;
    float front=reveal<1.?exp(-(reveal-along)*(reveal-along)*144.)*core:0.;
    float cool=smoothstep(0.08,1.10,age);
-   vec3 seamCol=vfxHueRamp(clamp((1.-cool)*0.95,0.,1.),vec3(0.56,0.10,0.05),vec3(1.,0.64,0.18),vec3(1.,0.98,0.86));
-   vec3 glow=seamCol*(core*1.25+flare+front)*level;
+   vec3 seamCol=vfxHueRamp(clamp((1.-cool)*0.95,0.,1.),vec3(0.10,0.105,0.12),vec3(0.56,0.58,0.60),vec3(0.90,0.91,0.93));
+   vec3 glow=seamCol*(core*0.72+flare*0.65+front*0.75)*level;
    // Calligraphic sumi-charcoal scorched ink border cooling organically via uAtlas erosion
    float fade=(1.-smoothstep(0.95,1.5,age))*(0.62+0.38*power);
    float brushRim=smoothstep(erode*0.75,erode*0.75+0.18,(1.-smoothstep(0.62,1.18,g))*(0.68+0.42*tex.g));
@@ -195,7 +195,8 @@ const flashVertex=`
    #endif
    float age=clock-flashInfo.x,life=max(flashInfo.y,0.001),seed=flashInfo.w,tint=flashInfo.z;
    float k=clamp(age/life,0.,1.);
-   flashTint=tint<0.5?vec3(1.,0.93,0.70):tint<1.5?vec3(1.,0.86,0.48):tint<2.5?vec3(0.80,0.92,1.):tint<3.5?vec3(1.,0.72,0.36):tint<4.5?vec3(1.,0.90,0.62):tint<8.5?vec3(0.80,0.90,1.):tint<9.5?vec3(1.,0.40,0.22):tint<10.5?vec3(0.70,0.88,1.):tint<11.5?vec3(1.,0.84,0.24):tint<12.5?vec3(1.,0.16,0.10):vec3(1.,0.88,0.40);
+   // Pure achromatic sumi-e monochrome impact palette (eliminates blinding yellow/orange glare; keeps danger glint readable)
+   flashTint=tint<0.5?vec3(0.84,0.85,0.87):tint<1.5?vec3(0.78,0.79,0.82):tint<2.5?vec3(0.88,0.89,0.91):tint<3.5?vec3(0.74,0.75,0.78):tint<4.5?vec3(0.86,0.87,0.89):tint<8.5?vec3(0.82,0.83,0.85):tint<9.5?vec3(0.74,0.34,0.32):tint<10.5?vec3(0.84,0.85,0.88):tint<11.5?vec3(0.86,0.87,0.89):tint<12.5?vec3(0.92,0.20,0.14):vec3(0.90,0.91,0.93);
    vec3 right=vec3(view[0][0],view[1][0],view[2][0]);
    vec3 up=vec3(view[0][1],view[1][1],view[2][1]);
    // Handedness-independent surgical pull toward camera: clears character surface under LEQUAL
@@ -301,55 +302,56 @@ const flashFragment=`
  void main(){
    if(caveFogHidesInk(flashPoint))discard;
    float k=flashLook.z,fade=1.-k*k*(0.4+0.6*k);
-   vec3 warmCore=vec3(1.,0.98,0.91);
-   vec3 deepInk=flashTint.b>flashTint.r*1.1?vec3(0.14,0.24,0.58):vec3(0.46,0.10,0.07);
+   vec3 warmCore=vec3(0.92,0.93,0.95);
+   bool isDanger=flashTint.r>flashTint.g*2.0;
+   vec3 deepInk=isDanger?vec3(0.36,0.06,0.05):vec3(0.05,0.055,0.065);
 
    if(flashLook.w>=7.){
-     // Style A Parry: hollow calligraphic dry-brush double shockwave ring (open center -> hero/foe stay readable!)
+     // Style A Parry: crisp hollow monochrome sumi-silver double shockwave ring (zero glare!)
      float r=length(flashLook.xy);
      if(r>1.)discard;
      float ang=atan(flashLook.y,flashLook.x)/6.2831853+0.5;
      vec4 tex=texture2D(uAtlas,vec2(ang*2.0,r-k*0.55));
      float easeOut=1.-pow(1.-k,2.8);
      float ringAt=0.30+0.62*easeOut;
-     float thick=0.092*(1.-0.42*k)+0.024;
+     float thick=0.084*(1.-0.42*k)+0.020;
      float dist=abs(r-ringAt+(tex.g-0.5)*0.032);
      float cut=mix(0.14,0.92,k*0.90);
      float band=(1.-smoothstep(0.,thick,dist))*(1.-smoothstep(0.90,1.,r));
      float brushRing=smoothstep(cut,cut+0.14,band*(0.74*tex.r+0.38*tex.g+0.25))*(1.-k*k);
      float innerAt=max(0.18,ringAt-0.22);
      float innerDist=abs(r-innerAt);
-     float innerLine=(1.-smoothstep(0.,thick*0.58,innerDist))*(1.-k)*(1.-smoothstep(0.84,1.,r))*0.68*(0.68+0.32*tex.r);
+     float innerLine=(1.-smoothstep(0.,thick*0.56,innerDist))*(1.-k)*(1.-smoothstep(0.84,1.,r))*0.60*(0.68+0.32*tex.r);
      float hot=exp(-(dist*dist)/(thick*thick*0.24))*(1.-k*0.8);
-     vec3 col=vfxHueRamp(clamp(hot*0.95+brushRing*0.42,0.,1.),deepInk,flashTint,warmCore);
-     float inkRim=clamp((brushRing*0.52+innerLine*0.36),0.,0.84);
-     gl_FragColor=vec4(col*inkRim+col*(brushRing*1.25+innerLine*0.95),clamp(inkRim+hot*0.38,0.,0.92));
+     vec3 col=vfxHueRamp(clamp(hot*0.85+brushRing*0.40,0.,1.),deepInk,flashTint,warmCore);
+     float inkRim=clamp((brushRing*0.58+innerLine*0.36),0.,0.82);
+     gl_FragColor=vec4(mix(deepInk,col,0.55)*inkRim+col*(brushRing*0.62+innerLine*0.48),clamp(inkRim+hot*0.24,0.,0.86));
      return;
    }
    if(flashLook.w>=6.){
-     // Style A crisp tapered calligraphic cut-rays (parry / eye-glint horizontal gleam)
+     // Style A crisp tapered calligraphic cut-rays (subdued sumi-white gleam)
      float side=abs(flashLook.x),along=flashLook.y;
      vec4 tex=texture2D(uAtlas,vec2(along*1.6,side*0.5+0.5));
      float env=smoothstep(0.,0.12,k)*(1.-smoothstep(0.50,1.,k));
      float cut=mix(0.10,0.92,smoothstep(0.35,1.,k));
      float beam=smoothstep(cut,cut+0.14,pow(max(0.,1.-side*1.25),1.5)*pow(max(0.,1.-along),1.05)*(0.72+0.38*tex.r))*env;
      float spine=exp(-side*side*9.)*pow(max(0.,1.-along),1.15)*env;
-     vec3 col=vfxHueRamp(clamp(spine*0.95+beam*0.42,0.,1.),deepInk,flashTint,warmCore);
-     float inkA=clamp(beam*0.58,0.,0.82);
-     gl_FragColor=vec4(mix(col,deepInk,0.22)*inkA+col*(beam*0.75+spine*1.75),clamp(inkA+spine*0.46,0.,0.92));
+     vec3 col=vfxHueRamp(clamp(spine*0.88+beam*0.38,0.,1.),deepInk,flashTint,warmCore);
+     float inkA=clamp(beam*0.58,0.,0.78);
+     gl_FragColor=vec4(mix(col,deepInk,0.36)*inkA+col*(beam*0.42+spine*0.88),clamp(inkA+spine*0.30,0.,0.86));
      return;
    }
    if(flashLook.w>=5.){
-     // Style A Enemy Eye Glint: tight predator diamond + collapsing lock-on iris (NO fuzzy round blob!)
+     // Style A Enemy Eye Glint: tight predator diamond + collapsing lock-on iris
      float r=length(flashLook.xy);
      if(r>1.)discard;
      float env=smoothstep(0.,0.12,k)*(1.-smoothstep(0.58,1.,k));
      float eyeRingAt=mix(0.76,0.14,1.-pow(1.-k,2.2));
-     float iris=(1.-smoothstep(0.,0.042,abs(r-eyeRingAt)))*(1.-smoothstep(0.76,1.,k))*1.15;
+     float iris=(1.-smoothstep(0.,0.042,abs(r-eyeRingAt)))*(1.-smoothstep(0.76,1.,k))*0.95;
      float pupil=(1.-smoothstep(0.03,0.22,abs(flashLook.x)+abs(flashLook.y)))*env;
-     vec3 col=vfxHueRamp(clamp(pupil*0.95+iris*0.55,0.,1.),deepInk,flashTint,warmCore);
-     float backing=(iris*0.42+pupil*0.55)*env;
-     gl_FragColor=vec4(deepInk*0.35*backing+col*(pupil*1.85+iris*1.25),clamp(backing+pupil*0.45,0.,0.92));
+     vec3 col=vfxHueRamp(clamp(pupil*0.88+iris*0.50,0.,1.),deepInk,flashTint,warmCore);
+     float backing=(iris*0.42+pupil*0.52)*env;
+     gl_FragColor=vec4(deepInk*0.42*backing+col*(pupil*1.10+iris*0.78),clamp(backing+pupil*0.36,0.,0.88));
      return;
    }
    if(flashLook.w>=4.){
@@ -369,36 +371,36 @@ const flashFragment=`
      float branch=abs(sin(a-3.1*(r-.4)))*r;
      if(r>.4&&r<.74)crack=min(crack,branch);
      float line=(1.-smoothstep(.018,.065,crack))*(1.-smoothstep(.66,1.,r))*fade;
-     vec3 seam=flashLook.w>2.1?vec3(.32,.30,.34):vec3(.97,.58,.20);
+     vec3 seam=flashLook.w>2.1?vec3(.28,.29,.31):vec3(.74,.76,.78);
      gl_FragColor=vec4(seam*line,line);
      return;
    }
    if(flashLook.w<0.5){
-     // Style A Contact Core: asymmetric calligraphic blade-cut flash + dry-brush hollow shock ripple (NO blurry dot!)
+     // Style A Contact Core: compact sumi-ink splash ripple + crisp understated cut line (ZERO blinding glare!)
      float r=length(flashLook.xy);
      if(r>1.)discard;
      float ang=atan(flashLook.y,flashLook.x)/6.2831853+0.5;
      vec4 tex=texture2D(uAtlas,vec2(ang*2.0,r-k*0.45));
      vec2 diag=vec2(flashLook.x*0.82-flashLook.y*0.57,flashLook.x*0.57+flashLook.y*0.82);
-     float flashEnv=smoothstep(0.,0.10,k)*(1.-smoothstep(0.38,0.88,k));
-     float slashCut=exp(-abs(diag.y)/(0.052*(0.4+0.6*flashEnv)))*smoothstep(0.86,0.,abs(diag.x))*flashEnv;
-     float at=0.38+0.54*(1.-pow(1.-k,2.4)),thick=0.095*(1.-0.55*k)+0.022;
+     float flashEnv=smoothstep(0.,0.10,k)*(1.-smoothstep(0.36,0.84,k));
+     float slashCut=exp(-abs(diag.y)/(0.044*(0.4+0.6*flashEnv)))*smoothstep(0.84,0.,abs(diag.x))*flashEnv;
+     float at=0.36+0.52*(1.-pow(1.-k,2.4)),thick=0.088*(1.-0.55*k)+0.020;
      float ringBand=(1.-smoothstep(0.,thick,abs(r-at+(tex.g-0.5)*0.03)))*(1.-smoothstep(0.88,1.,r));
      float cut=mix(0.14,0.92,k*0.88);
      float brushRing=smoothstep(cut,cut+0.14,ringBand*(0.72*tex.r+0.38*tex.g+0.20))*(1.-k*0.85);
-     vec3 col=vfxHueRamp(clamp(slashCut*0.95+brushRing*0.48,0.,1.),deepInk,flashTint,warmCore);
-     float pigA=clamp(brushRing*0.54+slashCut*0.42,0.,0.86);
-     gl_FragColor=vec4(col*pigA+col*(slashCut*1.65+brushRing*0.95),clamp(pigA+slashCut*0.36,0.,0.92));
+     vec3 col=vfxHueRamp(clamp(slashCut*0.88+brushRing*0.38,0.,1.),deepInk,flashTint,warmCore);
+     float pigA=clamp(brushRing*0.62+slashCut*0.36,0.,0.82);
+     gl_FragColor=vec4(mix(deepInk,col,0.45)*pigA+col*(slashCut*0.72+brushRing*0.42),clamp(pigA+slashCut*0.24,0.,0.86));
      return;
    }else{
-     // Style A tapered dry-brush impact sparks/ink rays radiating from blade contact
+     // Style A tapered dry-brush ink splatter rays radiating from blade contact (zero glare)
      float side=abs(flashLook.x),along=flashLook.y;
      vec4 tex=texture2D(uAtlas,vec2(along*1.5,side*0.5+0.5));
      float cut=mix(0.10,0.92,k*0.88);
      float streak=smoothstep(cut,cut+0.16,(1.-side*side)*(1.-along)*(0.70+0.42*tex.r))*fade;
-     vec3 col=vfxHueRamp(clamp((1.-along)*0.85,0.,1.),deepInk,flashTint,warmCore);
-     float inkA=clamp(streak*0.56,0.,0.84);
-     gl_FragColor=vec4(col*inkA+col*streak*1.15,clamp(inkA+streak*0.24,0.,0.90));
+     vec3 col=vfxHueRamp(clamp((1.-along)*0.75,0.,1.),deepInk,flashTint,warmCore);
+     float inkA=clamp(streak*0.62,0.,0.80);
+     gl_FragColor=vec4(mix(deepInk,col,0.48)*inkA+col*streak*0.48,clamp(inkA+streak*0.16,0.,0.84));
    }
  }`;
 

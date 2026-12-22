@@ -786,101 +786,216 @@ function evalGuardPose(fromId, toId, trSpec, phase, mode, leverNx, leverNy, hold
       out.spinePitch = lerp(0.17, B.spine.pitch, u);
       out.spineRoll = lerp(-dir * 0.08, B.spine.roll, u);
     }
+  } else if (tr.arcStyle === 'spin_cleave') {
+    // 360-DEGREE HIGH-SPEED WHIRLWIND CLEAVE (좌 즈버크 <-> 우 즈버크 고속 360° 회전 광역참!):
+    // Paired with full-body `spinYaw` (0 -> -dir * 2*PI) in apply() so pelvis, spine, both arms,
+    // sword and legs rotate together with ZERO joint twisting, ZERO clipping, and HUGE horizontal reach!
+    //   0.00..0.14: crisp compact launch coil into horizontal wide-sweep extension
+    //   0.14..0.82: full-arm extended horizontal whirlwind cleave (blade sweeping 360° flat at chest/neck height!)
+    //   0.82..1.00: weighty settle back into opposite destination Zwerch guard B
+    const dir = tr.spinDir ?? (B.x >= A.x ? 1 : -1); // +1 = L->R clockwise spin, -1 = R->L counter-clockwise spin
+    // Peak extended horizontal whirlwind pose (blade sweeps wide outward-forward along spin tangent!)
+    const sGUp = 0.28, sGFwd = 0.50, sGRight = dir * 0.14;
+    const sBUp = 0.04, sBFwd = 0.88, sBRight = -dir * 0.47;
+    // True cutting edge aims squarely along the rotational tangent (+dir * Right, slightly forward)
+    const sEUp = 0.04, sEFwd = 0.46, sERight = dir * 0.89;
+    const sPRUp = -0.10, sPRFwd = 0.48, sPRRight = 0.87;
+    const sPLUp = -0.12, sPLFwd = 0.48, sPLRight = -0.87;
+    if (p < 0.14) {
+      const u = smooth(p / 0.14);
+      out.gUp = lerp(aGUp, sGUp, u);
+      out.gFwd = lerp(aGFwd, sGFwd, u);
+      out.gRight = lerp(aGRight, sGRight, u);
+      out.bUp = lerp(aBUp, sBUp, u);
+      out.bFwd = lerp(aBFwd, sBFwd, u);
+      out.bRight = lerp(aBRight, sBRight, u);
+      out.eUp = lerp(A.edge[0], sEUp, u);
+      out.eFwd = lerp(A.edge[1], sEFwd, u);
+      out.eRight = lerp(A.edge[2], sERight, u);
+      out.pRUp = lerp(A.poleR[0], sPRUp, u); out.pRFwd = lerp(A.poleR[1], sPRFwd, u); out.pRRight = lerp(A.poleR[2], sPRRight, u);
+      out.pLUp = lerp(A.poleL[0], sPLUp, u); out.pLFwd = lerp(A.poleL[1], sPLFwd, u); out.pLRight = lerp(A.poleL[2], sPLRight, u);
+      out.hipsDrop = lerp(A.hips.drop, 0.115, u);
+      out.hipsFwd = lerp(A.hips.fwd, 0.09, u);
+      out.hipsRight = lerp(A.hips.right, dir * 0.04, u);
+      out.hipsYaw = lerp(A.hips.yaw, -dir * 0.22, u);
+      out.hipsPitch = lerp(A.hips.pitch, 0.11, u);
+      out.hipsRoll = lerp(A.hips.roll, -dir * 0.08, u);
+      out.spineYaw = lerp(A.spine.yaw, -dir * 0.20, u);
+      out.spinePitch = lerp(A.spine.pitch, 0.14, u);
+      out.spineRoll = lerp(A.spine.roll, -dir * 0.07, u);
+    } else if (p < 0.82) {
+      const u = (p - 0.14) / 0.68;
+      const whip = Math.sin(u * Math.PI);
+      out.gUp = sGUp + 0.03 * whip;
+      out.gFwd = sGFwd + 0.06 * whip;
+      out.gRight = sGRight + dir * 0.06 * whip;
+      out.bUp = sBUp;
+      out.bFwd = sBFwd + 0.08 * whip;
+      out.bRight = sBRight + dir * 0.20 * u;
+      out.eUp = sEUp;
+      out.eFwd = sEFwd;
+      out.eRight = sERight;
+      out.pRUp = sPRUp; out.pRFwd = sPRFwd + 0.08 * whip; out.pRRight = sPRRight;
+      out.pLUp = sPLUp; out.pLFwd = sPLFwd + 0.08 * whip; out.pLRight = sPLRight;
+      out.hipsDrop = 0.115 + 0.025 * whip;
+      out.hipsFwd = 0.09 + 0.04 * whip;
+      out.hipsRight = dir * 0.04;
+      out.hipsYaw = -dir * (0.22 + 0.10 * whip);
+      out.hipsPitch = 0.11 + 0.05 * whip;
+      out.hipsRoll = -dir * (0.08 + 0.05 * whip);
+      out.spineYaw = -dir * (0.20 + 0.12 * whip);
+      out.spinePitch = 0.14 + 0.05 * whip;
+      out.spineRoll = -dir * (0.07 + 0.04 * whip);
+    } else {
+      const u = smooth((p - 0.82) / 0.18);
+      out.gUp = lerp(sGUp, B.guard[0], u);
+      out.gFwd = lerp(sGFwd, B.guard[1], u);
+      out.gRight = lerp(sGRight, B.guard[2], u);
+      out.bUp = lerp(sBUp, B.blade[0], u);
+      out.bFwd = lerp(sBFwd, B.blade[1], u);
+      out.bRight = lerp(sBRight + dir * 0.20, B.blade[2], u);
+      out.eUp = lerp(sEUp, B.edge[0], u);
+      out.eFwd = lerp(sEFwd, B.edge[1], u);
+      out.eRight = lerp(sERight, B.edge[2], u);
+      out.pRUp = lerp(sPRUp, B.poleR[0], u); out.pRFwd = lerp(sPRFwd, B.poleR[1], u); out.pRRight = lerp(sPRRight, B.poleR[2], u);
+      out.pLUp = lerp(sPLUp, B.poleL[0], u); out.pLFwd = lerp(sPLFwd, B.poleL[1], u); out.pLRight = lerp(sPLRight, B.poleL[2], u);
+      out.hipsDrop = lerp(0.115, B.hips.drop, u);
+      out.hipsFwd = lerp(0.09, B.hips.fwd, u);
+      out.hipsRight = lerp(dir * 0.04, B.hips.right, u);
+      out.hipsYaw = lerp(-dir * 0.22, B.hips.yaw, u);
+      out.hipsPitch = lerp(0.11, B.hips.pitch, u);
+      out.hipsRoll = lerp(-dir * 0.08, B.hips.roll, u);
+      out.spineYaw = lerp(-dir * 0.20, B.spine.yaw, u);
+      out.spinePitch = lerp(0.14, B.spine.pitch, u);
+      out.spineRoll = lerp(-dir * 0.07, B.spine.roll, u);
+    }
   } else if (tr.arcStyle === 'circle_feint') {
-    // MEYER'S CIRCLE FEINT (폼탁 등 뒤 와인딩 -> 반대편 페인트 -> 원형 서클 회전 -> 폭발적 본타 내려찍기!):
-    //   0.00..0.28: Unwind dramatically from behind-back Vom Tag over the crown into a convincing feint threat (`fDir` side)
-    //   0.28..0.56: Sweep blade seamlessly in a wide visible CIRCLE (`K1` -> low-outer arc -> opposite high crown `K2`)
-    //               bypassing the defender's parrying blade while hands trace a clean smooth loop in front of chest/brow
-    //   0.56..0.84: Drive the full rotational momentum downward into an explosive true cleave toward target Alber/Pflug!
-    //   0.84..1.00: Settle cleanly into destination guard B (`alber`, `pflug_left`, or `pflug_right`).
-    const fDir = tr.feintDir ?? 1; // +1 = feint right -> circle low-left-up -> cleave down/left; -1 = mirror
+    // BOWSTRING-COILED 4x EXPLOSIVE DASH + MID-DASH BINDING-CIRCLE CLEAVE (폼탁 출발 5종: 알버/좌우 플루크/좌우 즈버크):
+    //   0.00..0.18: Taut BOWSTRING BINDING COIL — deep rear crouch, pelvis pulled back, sword coiled tightly behind back!
+    //   0.18..0.36: EXPLOSIVE LAUNCH — as the 4x dash erupts forward, sword unwinds over crown into forward feint threat `K1`!
+    //   0.36..0.56: MID-DASH CIRCLE LOOP — right in the middle of the explosive dash, blade whips in a wide 3D circular loop
+    //               through low-outer flank up to opposite high crown `K2`!
+    //   0.56..0.84: BRAKE & MOMENTUM TRUE CLEAVE — sudden brake right in front of the enemy unleashes full rotational
+    //               momentum into the target finish (`alber` vertical smash, `pflug` diagonal cleave, `zwerch` horizontal behead)!
+    //   0.84..1.00: Crisp weighted settle into destination guard B.
+    const fDir = tr.feintDir ?? 1;
     const isAlber = toId === 'alber';
-    // Keyframe 1 (p=0.28): Convincing forward/flank feint threat
-    const k1GUp = 0.38, k1GFwd = 0.44, k1GRight = fDir * 0.14;
-    const k1BUp = -0.06, k1BFwd = 0.90, k1BRight = fDir * 0.42;
+    const isZwerch = toId === 'zwerch_left' || toId === 'zwerch_right';
+    // Keyframe 0 (p=0.18): Bowstring taut compression coil (deep rear-weighted pelvis/spine spring while preserving exact Vom Tag grip reach!)
+    const k0GUp = A.guard[0];
+    const k0GFwd = A.guard[1];
+    const k0GRight = A.guard[2];
+    const k0BUp = A.blade[0];
+    const k0BFwd = A.blade[1];
+    const k0BRight = A.blade[2];
+    // Keyframe 1 (p=0.36): Forward feint threat mid-dash launch
+    const k1GUp = 0.39, k1GFwd = 0.46, k1GRight = fDir * 0.14;
+    const k1BUp = -0.05, k1BFwd = 0.90, k1BRight = fDir * 0.42;
     const k1EUp = 0.48, k1EFwd = 0.34, k1ERight = fDir * 0.81;
-    // Keyframe 2 (p=0.56): Top of the Meyer Circle (high opposite crown, loaded for the true descending cleave!)
-    const k2GUp = 0.54, k2GFwd = 0.30, k2GRight = -fDir * 0.16;
-    const k2BUp = 0.78, k2BFwd = 0.18, k2BRight = -fDir * 0.59;
+    // Keyframe 2 (p=0.56): Top of the Mid-Dash Circle (opposite high crown loaded for explosive strike!)
+    const k2GUp = 0.55, k2GFwd = 0.32, k2GRight = -fDir * 0.16;
+    const k2BUp = 0.78, k2BFwd = 0.20, k2BRight = -fDir * 0.59;
     const k2EUp = 0.46, k2EFwd = 0.76, k2ERight = -fDir * 0.46;
-    // Keyframe 3 (p=0.84): Explosive true cleave finish right before settling to B
-    const k3GUp = isAlber ? 0.04 : 0.16;
-    const k3GFwd = isAlber ? 0.44 : 0.41;
+    // Keyframe 3 (p=0.84): Explosive true cleave finish (vertical smash / diagonal cleave / horizontal zwerch sweep)
+    const k3GUp = isAlber ? 0.04 : (isZwerch ? 0.30 : 0.16);
+    const k3GFwd = isAlber ? 0.50 : (isZwerch ? 0.50 : 0.46);
     const k3GRight = B.guard[2];
-    const k3BUp = isAlber ? -0.56 : 0.20;
-    const k3BFwd = isAlber ? 0.83 : 0.97;
+    const k3BUp = isAlber ? -0.58 : (isZwerch ? 0.06 : 0.20);
+    const k3BFwd = isAlber ? 0.81 : (isZwerch ? 0.94 : 0.97);
     const k3BRight = B.blade[2];
 
-    if (p < 0.28) {
-      const u = smooth(p / 0.28);
-      const crown = Math.sin(u * Math.PI); // Sweeps cleanly OVER right shoulder/head from behind-back Vom Tag!
-      out.gUp = lerp(aGUp, k1GUp, u) + 0.08 * crown;
-      out.gFwd = lerp(aGFwd, k1GFwd, u) + 0.06 * crown;
-      out.gRight = lerp(aGRight, k1GRight, u) + 0.04 * crown;
-      out.bUp = lerp(aBUp, k1BUp, u) + 1.05 * crown;
-      out.bFwd = lerp(aBFwd, k1BFwd, u);
-      out.bRight = lerp(aBRight, k1BRight, u) + fDir * 0.24 * crown;
+    if (p < 0.18) {
+      // Phase 1 (0.00..0.18): Bowstring binding compression (deep rear-weighted spring keeping bimanual pommel grip exact!)
+      const u = smooth(p / 0.18);
+      out.gUp = lerp(aGUp, k0GUp - 0.02, u);
+      out.gFwd = lerp(aGFwd, k0GFwd + 0.02, u);
+      out.gRight = lerp(aGRight, k0GRight, u);
+      out.bUp = lerp(aBUp, k0BUp, u);
+      out.bFwd = lerp(aBFwd, k0BFwd, u);
+      out.bRight = lerp(aBRight, k0BRight, u);
+      out.eUp = A.edge[0]; out.eFwd = A.edge[1]; out.eRight = A.edge[2];
+      out.pRUp = A.poleR[0]; out.pRFwd = A.poleR[1]; out.pRRight = A.poleR[2];
+      out.pLUp = A.poleL[0]; out.pLFwd = A.poleL[1]; out.pLRight = A.poleL[2];
+      out.hipsDrop = lerp(A.hips.drop, 0.135, u);
+      out.hipsFwd = lerp(A.hips.fwd, -0.08, u);
+      out.hipsRight = lerp(A.hips.right, 0.02, u);
+      out.hipsYaw = lerp(A.hips.yaw, A.hips.yaw - 0.06, u);
+      out.hipsPitch = lerp(A.hips.pitch, -0.02, u);
+      out.hipsRoll = lerp(A.hips.roll, -0.05, u);
+      out.spineYaw = lerp(A.spine.yaw, A.spine.yaw - 0.05, u);
+      out.spinePitch = lerp(A.spine.pitch, -0.04, u);
+      out.spineRoll = lerp(A.spine.roll, -0.04, u);
+    } else if (p < 0.36) {
+      // Phase 2A (0.18..0.36): Explosive dash eruption + crown unwind into forward feint!
+      const u = smooth((p - 0.18) / 0.18);
+      const crown = Math.sin(u * Math.PI);
+      out.gUp = lerp(k0GUp - 0.02, k1GUp, u) + 0.08 * crown;
+      out.gFwd = lerp(k0GFwd + 0.02, k1GFwd, u) + 0.08 * crown;
+      out.gRight = lerp(k0GRight, k1GRight, u) + 0.04 * crown;
+      out.bUp = lerp(k0BUp, k1BUp, u) + 1.05 * crown;
+      out.bFwd = lerp(k0BFwd, k1BFwd, u);
+      out.bRight = lerp(k0BRight, k1BRight, u) + fDir * 0.24 * crown;
       out.eUp = lerp(A.edge[0], k1EUp, u);
       out.eFwd = lerp(A.edge[1], k1EFwd, u) + 0.30 * crown;
       out.eRight = lerp(A.edge[2], k1ERight, u);
       out.pRUp = lerp(A.poleR[0], -0.22, u); out.pRFwd = lerp(A.poleR[1], 0.48, u); out.pRRight = lerp(A.poleR[2], 0.85, u);
       out.pLUp = lerp(A.poleL[0], -0.24, u); out.pLFwd = lerp(A.poleL[1], 0.48, u); out.pLRight = lerp(A.poleL[2], -0.84, u);
-      out.hipsDrop = lerp(A.hips.drop, 0.095, u);
-      out.hipsFwd = lerp(A.hips.fwd, 0.05, u);
-      out.hipsRight = lerp(A.hips.right, fDir * 0.04, u);
-      out.hipsYaw = lerp(A.hips.yaw, -fDir * 0.24, u);
-      out.hipsPitch = lerp(A.hips.pitch, 0.07, u);
-      out.hipsRoll = lerp(A.hips.roll, -fDir * 0.05, u);
-      out.spineYaw = lerp(A.spine.yaw, -fDir * 0.16, u);
-      out.spinePitch = lerp(A.spine.pitch, 0.08, u);
-      out.spineRoll = lerp(A.spine.roll, -fDir * 0.04, u);
+      out.hipsDrop = lerp(0.135, 0.105, u);
+      out.hipsFwd = lerp(-0.08, 0.09, u);
+      out.hipsRight = lerp(0.02, fDir * 0.04, u);
+      out.hipsYaw = lerp(A.hips.yaw - 0.06, -fDir * 0.26, u);
+      out.hipsPitch = lerp(-0.02, 0.10, u);
+      out.hipsRoll = lerp(-0.05, -fDir * 0.05, u);
+      out.spineYaw = lerp(A.spine.yaw - 0.05, -fDir * 0.18, u);
+      out.spinePitch = lerp(-0.04, 0.12, u);
+      out.spineRoll = lerp(-0.04, -fDir * 0.04, u);
     } else if (p < 0.56) {
-      // Wide visible circular sweep: drops under opponent's line & whips up around the opposite side!
-      const u = smooth((p - 0.28) / 0.28);
-      const loopSin = Math.sin(u * Math.PI); // Peaks at u=0.5 (low opposite flank of the circle!)
+      // Phase 2B (0.36..0.56): Wide visible mid-dash circular binding loop!
+      const u = smooth((p - 0.36) / 0.20);
+      const loopSin = Math.sin(u * Math.PI);
       out.gUp = lerp(k1GUp, k2GUp, u) - 0.16 * loopSin;
-      out.gFwd = lerp(k1GFwd, k2GFwd, u) + 0.06 * loopSin;
-      out.gRight = lerp(k1GRight, k2GRight, u) - fDir * 0.10 * loopSin;
+      out.gFwd = lerp(k1GFwd, k2GFwd, u) + 0.08 * loopSin;
+      out.gRight = lerp(k1GRight, k2GRight, u) - fDir * 0.11 * loopSin;
       out.bUp = lerp(k1BUp, k2BUp, u) - 0.88 * loopSin;
-      out.bFwd = lerp(k1BFwd, k2BFwd, u) + 0.28 * loopSin;
-      out.bRight = lerp(k1BRight, k2BRight, u) - fDir * 0.68 * loopSin;
+      out.bFwd = lerp(k1BFwd, k2BFwd, u) + 0.30 * loopSin;
+      out.bRight = lerp(k1BRight, k2BRight, u) - fDir * 0.70 * loopSin;
       out.eUp = lerp(k1EUp, k2EUp, u);
       out.eFwd = lerp(k1EFwd, k2EFwd, u) + 0.20 * loopSin;
       out.eRight = lerp(k1ERight, k2ERight, u) - fDir * 0.32 * loopSin;
       out.pRUp = lerp(-0.22, -0.04, u); out.pRFwd = lerp(0.48, 0.62, u); out.pRRight = lerp(0.85, 0.78, u);
       out.pLUp = lerp(-0.24, -0.06, u); out.pLFwd = lerp(0.48, 0.62, u); out.pLRight = lerp(-0.84, -0.78, u);
-      out.hipsDrop = lerp(0.095, 0.090, u) + 0.02 * loopSin;
-      out.hipsFwd = lerp(0.05, 0.08, u);
-      out.hipsRight = lerp(fDir * 0.04, -fDir * 0.04, u);
-      out.hipsYaw = lerp(-fDir * 0.24, fDir * 0.32, u);
-      out.hipsPitch = lerp(0.07, -0.03, u);
+      out.hipsDrop = lerp(0.105, 0.095, u) + 0.025 * loopSin;
+      out.hipsFwd = lerp(0.09, 0.11, u);
+      out.hipsRight = lerp(fDir * 0.04, -fDir * 0.05, u);
+      out.hipsYaw = lerp(-fDir * 0.26, fDir * 0.34, u);
+      out.hipsPitch = lerp(0.10, 0.02, u);
       out.hipsRoll = lerp(-fDir * 0.05, fDir * 0.06, u);
-      out.spineYaw = lerp(-fDir * 0.16, fDir * 0.22, u);
-      out.spinePitch = lerp(0.08, -0.06, u);
+      out.spineYaw = lerp(-fDir * 0.18, fDir * 0.24, u);
+      out.spinePitch = lerp(0.12, -0.02, u);
       out.spineRoll = lerp(-fDir * 0.04, fDir * 0.05, u);
     } else if (p < 0.84) {
-      // Explosive descending cleave straight out of the circle peak with straight driving rear leg!
+      // Phase 3 (0.56..0.84): Brake & drive full dash-circle momentum into explosive true cleave!
       const u = strikeEase((p - 0.56) / 0.28);
       const bell = Math.sin(u * Math.PI);
-      out.gUp = lerp(k2GUp, k3GUp, u) + 0.06 * bell;
+      out.gUp = lerp(k2GUp, k3GUp, u) + (isZwerch ? 0.04 : 0.06) * bell;
       out.gFwd = lerp(k2GFwd, k3GFwd, u) + 0.18 * bell;
       out.gRight = lerp(k2GRight, k3GRight, u);
-      out.bUp = lerp(k2BUp, k3BUp, u) + 0.12 * bell;
+      out.bUp = lerp(k2BUp, k3BUp, u) + (isZwerch ? 0.06 : 0.12) * bell;
       out.bFwd = lerp(k2BFwd, k3BFwd, u) + 0.68 * bell;
-      out.bRight = lerp(k2BRight, k3BRight, u);
+      out.bRight = lerp(k2BRight, k3BRight, u) + (isZwerch ? -fDir * 0.18 * bell : 0);
       out.eUp = lerp(k2EUp, B.edge[0], u);
       out.eFwd = lerp(k2EFwd, B.edge[1], u) + 0.18 * bell;
       out.eRight = lerp(k2ERight, B.edge[2], u);
       out.pRUp = lerp(-0.04, B.poleR[0], u); out.pRFwd = lerp(0.62, B.poleR[1] + 0.10 * bell, u); out.pRRight = lerp(0.78, B.poleR[2], u);
       out.pLUp = lerp(-0.06, B.poleL[0], u); out.pLFwd = lerp(0.62, B.poleL[1] + 0.10 * bell, u); out.pLRight = lerp(-0.78, B.poleL[2], u);
-      out.hipsDrop = lerp(0.090, 0.118, u);
-      out.hipsFwd = lerp(0.06, 0.135, u);
-      out.hipsRight = lerp(-fDir * 0.04, B.hips.right, u);
-      out.hipsYaw = lerp(fDir * 0.32, B.hips.yaw, u);
-      out.hipsPitch = lerp(-0.03, B.hips.pitch + 0.12, u);
+      out.hipsDrop = lerp(0.095, 0.122, u);
+      out.hipsFwd = lerp(0.11, 0.145, u);
+      out.hipsRight = lerp(-fDir * 0.05, B.hips.right, u);
+      out.hipsYaw = lerp(fDir * 0.34, B.hips.yaw, u);
+      out.hipsPitch = lerp(0.02, B.hips.pitch + 0.14, u);
       out.hipsRoll = lerp(fDir * 0.06, B.hips.roll, u);
-      out.spineYaw = lerp(fDir * 0.22, B.spine.yaw, u);
-      out.spinePitch = lerp(-0.06, B.spine.pitch + 0.16, u);
+      out.spineYaw = lerp(fDir * 0.24, B.spine.yaw, u);
+      out.spinePitch = lerp(-0.02, B.spine.pitch + 0.18, u);
       out.spineRoll = lerp(fDir * 0.05, B.spine.roll, u);
     } else {
       const u = smooth((p - 0.84) / 0.16);
@@ -893,14 +1008,14 @@ function evalGuardPose(fromId, toId, trSpec, phase, mode, leverNx, leverNy, hold
       out.eUp = B.edge[0]; out.eFwd = B.edge[1]; out.eRight = B.edge[2];
       out.pRUp = B.poleR[0]; out.pRFwd = B.poleR[1]; out.pRRight = B.poleR[2];
       out.pLUp = B.poleL[0]; out.pLFwd = B.poleL[1]; out.pLRight = B.poleL[2];
-      out.hipsDrop = lerp(0.118, B.hips.drop, u);
-      out.hipsFwd = lerp(0.135, B.hips.fwd, u);
+      out.hipsDrop = lerp(0.122, B.hips.drop, u);
+      out.hipsFwd = lerp(0.145, B.hips.fwd, u);
       out.hipsRight = B.hips.right;
       out.hipsYaw = B.hips.yaw;
-      out.hipsPitch = lerp(B.hips.pitch + 0.12, B.hips.pitch, u);
+      out.hipsPitch = lerp(B.hips.pitch + 0.14, B.hips.pitch, u);
       out.hipsRoll = B.hips.roll;
       out.spineYaw = B.spine.yaw;
-      out.spinePitch = lerp(B.spine.pitch + 0.16, B.spine.pitch, u);
+      out.spinePitch = lerp(B.spine.pitch + 0.18, B.spine.pitch, u);
       out.spineRoll = B.spine.roll;
     }
   } else if (tr.arcStyle === 'krumphau') {
@@ -1092,35 +1207,68 @@ function evalGuardPose(fromId, toId, trSpec, phase, mode, leverNx, leverNy, hold
     return out;
   }
 
-  // Dedicated PASSING STEP footwork for Meyer's Circle Feint (Vom Tag -> Alber / Pflug):
-  // Rear foot ALWAYS swings boldly forward past the lead foot (-0.26 -> +0.44m) while the old lead leg
-  // pushes STRAIGHT back (-0.42m on toe) for a powerful advancing cleave!
+  // Dedicated 360-degree whirlwind pivot footwork (`spin_cleave`):
+  // Pivot foot anchors the spin while the sweeping foot lifts cleanly in a wide dynamic arc and plants on landing!
+  if (tr.arcStyle === 'spin_cleave') {
+    const dir = tr.spinDir ?? 1;
+    const spinU = smooth(clamp01((p - 0.10) / 0.72));
+    const liftArc = (p >= 0.14 && p <= 0.78) ? Math.sin(((p - 0.14) / 0.64) * Math.PI) : 0;
+    const baseLF = lerp(stA.lFwd, stB.lFwd, spinU);
+    const baseLR = lerp(stA.lRight, stB.lRight, spinU);
+    const baseRF = lerp(stA.rFwd, stB.rFwd, spinU);
+    const baseRR = lerp(stA.rRight, stB.rRight, spinU);
+    if (dir > 0) {
+      out.rFwd = lerp(baseRF, 0.34, liftArc);
+      out.rRight = lerp(baseRR, 0.20, liftArc);
+      out.lFwd = lerp(baseLF, -0.26, liftArc);
+      out.lRight = lerp(baseLR, -0.22, liftArc);
+      out.lLift = 0.16 * liftArc;
+      out.rLift = 0;
+      out.lPitch = -0.18 * liftArc;
+      out.rPitch = 0;
+    } else {
+      out.lFwd = lerp(baseLF, 0.34, liftArc);
+      out.lRight = lerp(baseLR, -0.20, liftArc);
+      out.rFwd = lerp(baseRF, -0.26, liftArc);
+      out.rRight = lerp(baseRR, 0.22, liftArc);
+      out.rLift = 0.16 * liftArc;
+      out.lLift = 0;
+      out.rPitch = -0.18 * liftArc;
+      out.lPitch = 0;
+    }
+    return out;
+  }
+
+  // Dedicated BOWSTRING-COIL -> 4x DASH PASSING STEP footwork for Vom Tag 5-way Circle Feint:
+  //   0.00..0.18: compressed rear-loaded coil (front foot planted straight, rear knee bent)
+  //   0.18..0.64: explosive passing stride during the 4x dash (`lift: 0.20`)
+  //   0.64..0.84: planted brake lunge (front foot 100% flat on ground, rear leg STRAIGHTENED back on toe!)
   if (tr.arcStyle === 'circle_feint') {
     const passRight = toLeadSide === 'right';
-    const passU = smooth(clamp01((p - 0.24) / 0.46));
-    const lungeHold = p < 0.72 ? smooth(clamp01((p - 0.46) / 0.26)) : 1 - smooth((p - 0.72) / 0.28);
-    const liftArc = (p >= 0.22 && p <= 0.68) ? Math.sin(((p - 0.22) / 0.46) * Math.PI) : 0;
+    const passU = smooth(clamp01((p - 0.18) / 0.44));
+    const lungeHold = p < 0.74 ? smooth(clamp01((p - 0.42) / 0.24)) : 1 - smooth((p - 0.74) / 0.26);
+    const liftArc = (p >= 0.18 && p <= 0.62) ? Math.sin(((p - 0.18) / 0.44) * Math.PI) : 0;
     const baseLF = lerp(stA.lFwd, stB.lFwd, passU);
     const baseLR = lerp(stA.lRight, stB.lRight, passU);
     const baseRF = lerp(stA.rFwd, stB.rFwd, passU);
     const baseRR = lerp(stA.rRight, stB.rRight, passU);
     if (passRight) {
-      out.rFwd = lerp(baseRF, 0.40, lungeHold);
-      out.rRight = lerp(baseRR, 0.15, lungeHold);
-      out.lFwd = lerp(baseLF, -0.30, lungeHold);
-      out.lRight = lerp(baseLR, -0.14, lungeHold);
-      out.rLift = 0.16 * liftArc;
+      out.rFwd = lerp(baseRF, 0.42, lungeHold);
+      out.rRight = lerp(baseRR, 0.16, lungeHold);
+      out.lFwd = lerp(baseLF, -0.31, lungeHold);
+      out.lRight = lerp(baseLR, -0.15, lungeHold);
+      out.rLift = 0.20 * liftArc;
       out.lLift = 0;
-      out.rPitch = -0.16 * liftArc;
+      out.rPitch = -0.18 * liftArc;
       out.lPitch = 0;
     } else {
-      out.lFwd = lerp(baseLF, 0.40, lungeHold);
-      out.lRight = lerp(baseLR, -0.15, lungeHold);
-      out.rFwd = lerp(baseRF, -0.30, lungeHold);
-      out.rRight = lerp(baseRR, 0.14, lungeHold);
-      out.lLift = 0.16 * liftArc;
+      out.lFwd = lerp(baseLF, 0.42, lungeHold);
+      out.lRight = lerp(baseLR, -0.16, lungeHold);
+      out.rFwd = lerp(baseRF, -0.31, lungeHold);
+      out.rRight = lerp(baseRR, 0.15, lungeHold);
+      out.lLift = 0.20 * liftArc;
       out.rLift = 0;
-      out.lPitch = -0.16 * liftArc;
+      out.lPitch = -0.18 * liftArc;
       out.rPitch = 0;
     }
     return out;
@@ -1751,6 +1899,25 @@ export function createLongswordBiomechanics({
     Vector3.TransformNormalToRef(Vector3.RightReadOnly, m, vLeft); vLeft.normalize();
     vLeft.scaleToRef(-1, vRight);
 
+    // 360° high-speed whirlwind cleave (`spin_cleave`): rotate the entire body solver basis
+    // (`vFront`/`vLeft`/`vRight`) and pelvis synchronously around `vUp` by `0 -> -spinDir * 2*PI`
+    // so arms, legs, spine, blade and hips spin cleanly together with ZERO twist distortion!
+    let spinYaw = 0;
+    const isSpinCleave = ls.mode === 'lever_move' && tr.arcStyle === 'spin_cleave';
+    if (isSpinCleave) {
+      const spinDir = tr.spinDir ?? 1;
+      const spinU = strikeEase(clamp01((ls.phase - 0.06) / 0.80));
+      spinYaw = -spinDir * Math.PI * 2 * spinU;
+      if (Math.abs(spinYaw) > 1e-6) {
+        const cS = Math.cos(spinYaw), sS = Math.sin(spinYaw);
+        const fx = vFront.x, fy = vFront.y, fz = vFront.z;
+        const lx = vLeft.x, ly = vLeft.y, lz = vLeft.z;
+        vFront.set(fx * cS + lx * sS, fy * cS + ly * sS, fz * cS + lz * sS).normalize();
+        vLeft.set(-fx * sS + lx * cS, -fy * sS + ly * cS, -fz * sS + lz * cS).normalize();
+        vLeft.scaleToRef(-1, vRight);
+      }
+    }
+
     const actorWorldScale = Math.max(0.6, Math.hypot(m.m[4], m.m[5], m.m[6]));
     const bodyScale = actorWorldScale / 1.6337;
     lastBodyScale = bodyScale;
@@ -1867,7 +2034,7 @@ export function createLongswordBiomechanics({
         (sCur.hipsFwd + sprintFwd) * bodyScale * w,
         (sCur.hipsRight + walkSway) * bodyScale * w
       );
-      rotateBoneWorld(hips, vUp, (sCur.hipsYaw * stanceKeep + walkHipsYaw) * (1 - sb * 0.35) * w);
+      rotateBoneWorld(hips, vUp, (spinYaw + sCur.hipsYaw * stanceKeep + walkHipsYaw) * (1 - sb * 0.35) * w);
       rotateBoneWorld(hips, vLeft, (sCur.hipsPitch + sprintLean * 0.55) * w);
       rotateBoneWorld(hips, vFront, (sCur.hipsRoll * stanceKeep + walkHipsRoll) * w);
 
@@ -1955,7 +2122,7 @@ export function createLongswordBiomechanics({
     const totalTorsoYaw = sCur.hipsYaw + sCur.spineYaw;
     const totalTorsoPitch = sCur.hipsPitch + sCur.spinePitch;
     let extraGazeYaw = 0;
-    if (context.targetWorldPos && head) {
+    if (!isSpinCleave && context.targetWorldPos && head) {
       head.computeWorldMatrix(true);
       context.targetWorldPos.subtractToRef(head.getAbsolutePosition(), vLookDir);
       vLookDir.y = 0;
@@ -2057,6 +2224,15 @@ export function createLongswordBiomechanics({
         ls.mode, ls.leverNx, ls.leverNy, ls.holdClock, Math.max(0, ls.stepProgress - eps), departUse, sPrev, holdLead, dstLead
       );
       setBodyDir(vBladePrev, sPrev.bUp, sPrev.bFwd, sPrev.bRight);
+      if (isSpinCleave) {
+        const spinDir = tr.spinDir ?? 1;
+        const prevSpinU = strikeEase(clamp01((Math.max(0, ls.phase - eps) - 0.06) / 0.80));
+        const dSpin = (-spinDir * Math.PI * 2 * prevSpinU) - spinYaw;
+        if (Math.abs(dSpin) > 1e-6) {
+          Quaternion.RotationAxisToRef(vUp, dSpin, qGripSpin);
+          vBladePrev.rotateByQuaternionToRef(qGripSpin, vBladePrev);
+        }
+      }
       const bladeLen = 0.70 * bodyScale * swordScaleMul;
       vTipVel.set(
         (vBladeTgt.x - vBladePrev.x) * bladeLen + vUp.x * (sCur.gUp - sPrev.gUp) + vFront.x * (sCur.gFwd - sPrev.gFwd) + vRight.x * (sCur.gRight - sPrev.gRight),
@@ -2077,7 +2253,7 @@ export function createLongswordBiomechanics({
         const cutEnv = ls.phase >= aw0 && ls.phase <= aw1
           ? Math.min(smooth((ls.phase - aw0) / ramp), smooth((aw1 - ls.phase) / ramp))
           : 0;
-        if (cutEnv > 1e-4 && tr.arcStyle !== 'behind_head' && tr.arcStyle !== 'behind_head_behead' && tr.arcStyle !== 'circle_feint' && tr.arcStyle !== 'execute_neck' && tr.arcStyle !== 'thrust') {
+        if (cutEnv > 1e-4 && tr.arcStyle !== 'behind_head' && tr.arcStyle !== 'behind_head_behead' && tr.arcStyle !== 'circle_feint' && tr.arcStyle !== 'spin_cleave' && tr.arcStyle !== 'execute_neck' && tr.arcStyle !== 'thrust') {
           vDynEdge.set(vTipVel.x * edgeSign, vTipVel.y * edgeSign, vTipVel.z * edgeSign);
           const alignW = 0.86 * cutEnv;
           const dotDyn = Vector3.Dot(vEdgeTgt, vDynEdge);
@@ -2158,7 +2334,7 @@ export function createLongswordBiomechanics({
     let rightHiltSpin = 0;
     let rightHiltTilt = 0;
 
-    if (!ls.activeCut || tr.arcStyle === 'behind_head' || tr.arcStyle === 'behind_head_behead' || tr.arcStyle === 'circle_feint') {
+    if (!ls.activeCut || tr.arcStyle === 'behind_head' || tr.arcStyle === 'behind_head_behead' || tr.arcStyle === 'circle_feint' || tr.arcStyle === 'spin_cleave') {
       sanitizeEdgeToRightForearm(vGuardTgt, vBladeTgt, vEdgeTgt, vShR);
     }
 
@@ -2215,7 +2391,7 @@ export function createLongswordBiomechanics({
       );
       const bladeClear = segmentBodyClearance(vGuardTgt, vBladeTipChk, true);
       const isDeepBackVomTag = (ls.currentGuard === 'vom_tag' && ls.mode !== 'lever_move') ||
-        (ls.fromGuard === 'vom_tag' && ls.mode === 'lever_move' && ls.phase < 0.12);
+        (ls.fromGuard === 'vom_tag' && ls.mode === 'lever_move' && ls.phase < 0.20);
       const bladeClrMin = (isDeepBackVomTag ? 0.014 : 0.032) * bodyScale;
       if (bladeClear < bladeClrMin) {
         const pushAmt = (bladeClrMin + 0.012 * bodyScale) - bladeClear;
@@ -2305,7 +2481,7 @@ export function createLongswordBiomechanics({
           );
           vBladeTgt.addInPlaceFromFloats(vFront.x * 0.28 + vUp.x * 0.14, vFront.y * 0.28 + vUp.y * 0.14, vFront.z * 0.28 + vUp.z * 0.14).normalize();
         }
-        if (!ls.activeCut || tr.arcStyle === 'behind_head' || tr.arcStyle === 'behind_head_behead' || tr.arcStyle === 'circle_feint') {
+        if (!ls.activeCut || tr.arcStyle === 'behind_head' || tr.arcStyle === 'behind_head_behead' || tr.arcStyle === 'circle_feint' || tr.arcStyle === 'spin_cleave') {
       sanitizeEdgeToRightForearm(vGuardTgt, vBladeTgt, vEdgeTgt, vShR);
     }
       }

@@ -10,9 +10,10 @@ const empty=[];
 // are still in use, so it has its own. Only numbers are stored: nothing map-scoped is held.
 const sweepTo={x:0,z:0},sweepDelta={x:0,z:0},opponent={x:0,z:0,radius:0},probeEnd={x:0,z:0},probeBack={x:0,z:0},probeEscape={x:0,z:0};
 
-function protectedBody(e){
-  return !e.active||!(e.brain?.hp>0)||e.death?.started||e.storyHold||e.externalHold>0||e.grab?.active||
-    e.brain.unflinching||e.kind==='elena';
+function protectedBody(e,forceHeavyPush=false){
+  if(!e.active||!(e.brain?.hp>0)||e.death?.started||e.storyHold||e.externalHold>0||e.grab?.active)return true;
+  if(forceHeavyPush)return false;
+  return !!(e.brain.unflinching||e.kind==='elena');
 }
 
 function cancel(e){
@@ -20,15 +21,23 @@ function cancel(e){
   if(e.impactLift?.position.y){e.impactLift.position.y=0;e.impactLift.computeWorldMatrix(true);}
 }
 
-function begin(e,away,actionId,shieldPush=false,wave=null){
-  if(protectedBody(e))return false;
+function begin(e,away,actionId,shieldPush=false,wave=null,opts=null){
+  const forceHeavyPush=!!opts?.forceHeavyPush;
+  if(protectedBody(e,forceHeavyPush))return false;
   if(e.impactFlight&&(!wave||!e.impactFlight.wave||e.impactFlight.native))return false;
   if(!wave&&actionId!=null&&actionId===e.lastLaunchAction)return false;
   const massScale=Math.sqrt(CHAIN_PLAYER_KG/foeWeight(e));
   const multiplier=wave==='storm'?1.85:wave==='cut'?0.78:shieldPush?0.8:1;
-  const speed=Math.max(3,Math.min(15,10*massScale))*multiplier;
+  let speed=Math.max(3,Math.min(15,10*massScale))*multiplier;
+  if(forceHeavyPush&&!wave&&!shieldPush){
+    // Guarantee strong 2.2-3.2m tactile knockback (speed 10.6..14.0 m/s -> travel = speed * 0.225 = 2.38..3.15m)
+    // across EVERY boss weight class (bear, alpha wolf, hobgoblin, ghoul, Elena phase 1 & 2)!
+    speed=Math.max(10.6,Math.min(14.0,Math.max(speed,10.6+Math.min(2.6,2.0*massScale))));
+  }
+  const noLift=!!opts?.noLift||(forceHeavyPush&&e.kind==='elena');
+  const arc=noLift?0:(wave?.12:Math.max(.14,Math.min(.9,.52*massScale)));
   e.impactFlight={brain:e.brain,ground:e.world.ground,map:e.world.mapId,dx:away.x,dz:away.z,
-    elapsed:0,progress:0,speed,wave,arc:wave ? .12 : Math.max(.14,Math.min(.9,.52*massScale)),collided:false,native:false};
+    elapsed:0,progress:0,speed,wave,arc,collided:false,native:false,forceHeavyPush};
   if(!wave)e.lastLaunchAction=actionId;
   e.knockVelocity?.setAll(0);
   return true;
@@ -122,7 +131,7 @@ function sweep(e,flight,dx,dz,distance,startSpeed){
 
 function current(e){
   const f=e.impactFlight;
-  if(f&&(protectedBody(e)||e.brain!==f.brain||e.world.ground!==f.ground||e.world.mapId!==f.map)){cancel(e);return null;}
+  if(f&&(protectedBody(e,!!f.forceHeavyPush)||e.brain!==f.brain||e.world.ground!==f.ground||e.world.mapId!==f.map)){cancel(e);return null;}
   return f;
 }
 

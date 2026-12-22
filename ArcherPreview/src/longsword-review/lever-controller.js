@@ -212,7 +212,7 @@ export function createLeverController({ clipDurations = { slash: 1.08, attack: 1
     const isOppFromLeft = fromGuard === 'ochs_left' && (nextGuardId === 'ochs_right' || nextGuardId === 'zwerch_right' || nextGuardId === 'pflug_right');
     const isOppFromRight = fromGuard === 'ochs_right' && (nextGuardId === 'ochs_left' || nextGuardId === 'zwerch_left' || nextGuardId === 'pflug_left');
     const isVomTagCircle = fromGuard === 'vom_tag' && currentGuard === 'zwerch_hub' &&
-      (nextGuardId === 'alber' || nextGuardId === 'pflug_left' || nextGuardId === 'pflug_right');
+      (nextGuardId === 'alber' || nextGuardId === 'pflug_left' || nextGuardId === 'pflug_right' || nextGuardId === 'zwerch_left' || nextGuardId === 'zwerch_right');
     if (!defensiveOnly && mode === 'lever_move' && !activeTransition.isStrike && modeTime < 0.22 &&
       ((isOchsFrom && (currentGuard === 'vom_tag' || currentGuard === 'zwerch_hub') && (isOppFromLeft || isOppFromRight)) || isVomTagCircle)) {
       departId = fromGuard;
@@ -1008,16 +1008,23 @@ export function createLeverController({ clipDurations = { slash: 1.08, attack: 1
       enterWeight = Math.min(1, enterWeight + h / LEVER_CONFIG.enterBlendSec);
       const p = clamp(modeTime / dur, 0, 1);
 
-      // Explosive whip-synced lunge timing for deep Thrust, Behind-Head Offline Behead, Circle Feint & Power Cuts!
-      stepProgress = activeTransition.arcStyle === 'thrust'
-        ? smooth((p - 0.12) / 0.38)
-        : (activeTransition.arcStyle === 'behind_head_behead'
-          ? smooth((p - 0.22) / 0.36)
-          : (activeTransition.arcStyle === 'circle_feint'
-            ? smooth((p - 0.24) / 0.48)
+      // Explosive whip-synced lunge timing for deep Thrust, Behind-Head Offline Behead,
+      // Vom Tag Bow-Coil 4x Dash-Circle (`circle_feint`), 360-deg Spin Cleave (`spin_cleave`) & Power Cuts!
+      if (activeTransition.arcStyle === 'circle_feint') {
+        // 0..0.18: coiled bow compression (0 forward); 0.18..0.76: explosive bow-snap 4x launch WHILE circling!
+        const u = clamp((p - 0.18) / 0.58, 0, 1);
+        stepProgress = u > 0 ? (1 - Math.pow(1 - u, 2.35)) : 0;
+      } else if (activeTransition.arcStyle === 'spin_cleave') {
+        stepProgress = smooth((p - 0.08) / 0.68);
+      } else {
+        stepProgress = activeTransition.arcStyle === 'thrust'
+          ? smooth((p - 0.12) / 0.38)
+          : (activeTransition.arcStyle === 'behind_head_behead'
+            ? smooth((p - 0.22) / 0.36)
             : ((activeTransition.powerTier ?? 1) >= 2
               ? smooth((p - 0.10) / 0.42)
-              : smooth((p - 0.14) / 0.50))));
+              : smooth((p - 0.14) / 0.50)));
+      }
       const dProg = Math.max(0, stepProgress - stepPrevProgress);
       stepPrevProgress = stepProgress;
       stepDeltaFwd = stepTotalFwd * dProg;

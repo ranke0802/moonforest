@@ -83,7 +83,7 @@ class ChapterEncounter extends BossEncounter {
   alignPose(){
     // Fitted clips already include floor compensation at the hip. Re-apply watch neck/head
     // gaze after Babylon's animation pass so blending/late bindings never overwrite it.
-    if(this.brain&&!this.brain.engaged&&!this.brain.returning&&this.brain.hp>0&&!this.brain.stagger)this.applyWatchGazePose();
+    if(this.brain&&!this.brain.engaged&&!this.brain.returning&&this.brain.hp>0&&!this.brain.stagger&&this.brain.mode!=='down'&&this.brain.mode!=='recover')this.applyWatchGazePose();
   }
   motionSpec(){return this.brain.move;}
   attackRange(spec){return this.profile.reach*(spec?.reach??1);}
@@ -216,7 +216,7 @@ class ChapterEncounter extends BossEncounter {
       this.territoryState.phase=b.engaged?'combat':b.returning?'return':(inWatchZone&&b.hasSight?'watch':'ambient');
     }else this.territoryState.phase='ambient';
     this.engaged=this.territoryState.engaged=b.engaged;
-    if(!b.engaged&&!b.returning&&b.hp>0&&!b.stagger){
+    if(!b.engaged&&!b.returning&&b.hp>0&&!b.stagger&&b.mode!=='down'&&b.mode!=='recover'){
       this.pendingEvents.length=0;this.dt=dt;this.player=player;
       const watching=this.territoryState.phase==='watch';
       if(watching){
@@ -312,7 +312,7 @@ class ChapterEncounter extends BossEncounter {
     const b=this.brain;if(!this.active||this.corpseGone||!b||b.hp<=0)return false;
     this.restoreWatchGaze();
     this.cancelShot();this.ring.isVisible=false;this.pendingEvents.length=0;this.gate.reset();
-    b.hp=b.maxHp;b.engaged=false;b.returning=false;b.stagger=0;b.flash=0;b.change('idle','idle');
+    b.hp=b.maxHp;b.engaged=false;b.returning=false;b.stagger=0;b.flash=0;b.heavyPoiseHits=0;b.downHold=0;b.change('idle','idle');
     this.watchConfirm=0;this.engaged=false;
     this.territoryState.engaged=false;this.territoryState.phase='ambient';
     this.knockVelocity?.setAll?.(0);this.knockTurn=null;this.bossReaction?.reset?.();

@@ -137,10 +137,11 @@ export class ElenaBrain {
   get castWarningDuration(){return (this.mourning?MOURNING_CAST_LEAD_IN:0)+spellImpact(this.spell,this.effectiveCastDuration)/this.attackPlaybackRate;}
   get castWarningElapsed(){return (this.mourning?MOURNING_CAST_LEAD_IN-this.castLeadInRemaining:0)+this.time/this.attackPlaybackRate;}
   get label(){return this.mode==='attack'?this.spell?.label:this.repositioning?(this.mourning?this.moveKind==='charge'?(this.time<MOURNING_MOVEMENT.chargeWarning?'돌진 예고':'비탄의 돌진'):this.moveKind==='skitter'?'급속 횡이동':'끊임없는 배회':'자리 바꾸기'):({idle:'경계',move:'접근',down:'쓰러짐',recover:'일어나기',dead:this.mourning?'비탄의 끝':'광폭화'})[this.mode]??'경계';}
-  hit({damage=14,heavy=false,stun=0,interruptsBoss=false}={}){
+  hit({damage=14,heavy=false,stun=0,interruptsBoss=false,keepPattern=false}={}){
     if(this.hp<=0)return false;
     this.hp=Math.max(0,this.hp-damage);this.flash=this.flashDuration;
     if(!this.hp){this.stagger=0;this.start(this.mourning?'dead':'Knock_Down','dead');}
+    else if(keepPattern)return true;
     else if(heavy&&!this.mourning&&!['down','recover'].includes(this.mode)){this.stagger=0;this.start('Knock_Down','down');}
     else if(this.mourning&&this.chapterMagic){
       // 0.3 Mourning Witch boss super-armor: heavy sword strikes (Judgment/Starfall/Plunge),

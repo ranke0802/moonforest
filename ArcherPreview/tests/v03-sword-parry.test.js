@@ -33,6 +33,13 @@ import {
   V2_SHIELD_GUARD_REGEN_SCALE,
 } from '../src/warrior-v2.js';
 import { BACKPEDAL, backpedalSpeed, createBackpedalPose } from '../src/v03/backpedal-pose.js';
+import { heavyImpacts } from '../src/v03/heavy-impact.js';
+import { BossEncounter, isBossSuperArmorHeavy, V03_MONSTER_HP_MULTIPLIER } from '../src/boss-encounter.js';
+import { BossBrain, BOSS_HEAVY_ATTACKS } from '../src/boss-spec.js';
+import { WolfV02Brain } from '../src/wolf-v02-spec.js';
+import { ElenaBrain } from '../src/elena-spec.js';
+import { CHAPTER_COMBAT, ChapterEnemyBrain, HOBGOBLIN_DOWN_POISE_HITS } from '../src/v03/chapter-enemy-brain.js';
+import { VillageNavigation } from '../src/village-navigation.js';
 
 const DUR = { idle: 1, run: 0.72, slash: 1.08, attack: 1.5, judgment: 2.0, shieldPush: 1.2, dodge: 0.85, knockdown: 1.2, getUp: 1.2 };
 
@@ -975,4 +982,227 @@ test('PlaygroundInput survives Pointer Lock without InvalidStateError and swords
   } finally {
     globalThis.document = prevDoc; globalThis.window = prevWin;
   }
+});
+
+test('Vom Tag 5-way 4x bowstring-dash + mid-dash circle cleave, stop-at-enemy brake, and 360-degree Zwerch spin_cleave biomechanics & radial hit', async t => {
+  // 1. Vom Tag -> 5 non-Ochs targets: 4x dash distances, heavy tier 3, stopAtEnemy, bowstring coil (0 advance for p < 0.18)
+  const expectedDash = { alber: 4.08, pflug_left: 3.60, pflug_right: 3.60, zwerch_left: 2.80, zwerch_right: 2.80 };
+  for (const [dst, wantFwd] of Object.entries(expectedDash)) {
+    const tr = classifyTransition('vom_tag', dst);
+    assert.equal(tr.arcStyle, 'circle_feint', `vom_tag->${dst} uses circle_feint`);
+    assert.equal(tr.powerTier, 3);
+    assert.equal(tr.heavy, true);
+    assert.equal(tr.stopAtEnemy, true);
+    assert.ok(Math.abs(tr.step.fwd - wantFwd) < 1e-6, `vom_tag->${dst} 4x dash=${tr.step.fwd}`);
+
+    const ctrl = createLeverController();
+    ctrl.triggerGuard('vom_tag', { keepHolding: true });
+    for (let i = 0; i < 16; i++) ctrl.step(0.02);
+    ctrl.triggerGuard(dst, { keepHolding: true });
+    let coilMoved = 0, totalMoved = 0, activeCutDuringDash = false;
+    for (let i = 0; i < 60; i++) {
+      const st = ctrl.step(0.015);
+      if (st.mode === 'lever_move') {
+        if (st.phase < 0.17) coilMoved += st.stepDeltaFwd;
+        totalMoved += st.stepDeltaFwd;
+        if (st.activeCut && st.stepDeltaFwd > 0.005) activeCutDuringDash = true;
+      }
+    }
+    assert.ok(coilMoved < 0.01, `vom_tag->${dst} holds bowstring coil before launch (coilMoved=${coilMoved.toFixed(3)})`);
+    assert.ok(Math.abs(totalMoved - wantFwd) < 0.06, `vom_tag->${dst} integrated dash ${totalMoved.toFixed(2)}m ~= ${wantFwd}m`);
+    assert.equal(activeCutDuringDash, true, `vom_tag->${dst} unleashes binding-circle strike DURING the dash`);
+  }
+
+  // 2. Zwerch L <-> R: 360° spin_cleave with 1.40m advance, 2.8m radial sweep, heavy tier 3
+  for (const [src, dst, dir] of [['zwerch_left', 'zwerch_right', 1], ['zwerch_right', 'zwerch_left', -1]]) {
+    const tr = classifyTransition(src, dst);
+    assert.equal(tr.arcStyle, 'spin_cleave');
+    assert.equal(tr.spinDir, dir);
+    assert.equal(tr.radialRadius, 2.8);
+    assert.equal(tr.powerTier, 3);
+    assert.equal(tr.heavy, true);
+    assert.ok(Math.abs(tr.step.fwd - 1.40) < 1e-6);
+  }
+
+  // 3. Real warrior-v3 rig verification of spin_cleave & Vom Tag -> Zwerch 4x circle_feint (zero clip, clean grip/wrist/feet, full 360° sweep!)
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  scene.useRightHandedSystem = true;
+  t.after(() => { scene.dispose(); engine.dispose(); });
+  engine.getCaps().maxVertexUniformVectors = 1024;
+  const base = new URL('../public/assets/', import.meta.url);
+  const config = JSON.parse(readFileSync(new URL('warrior-v3-mobile4k.json', base)));
+  const { gltf, files } = await readRuntimeGltf(new URL(config.model, base));
+  for (const buffer of gltf.buffers) {
+    if (buffer.uri) buffer.uri = 'data:application/octet-stream;base64,' + files.get(buffer.uri).data.toString('base64');
+  }
+  delete gltf.extensionsRequired;
+  delete gltf.extensionsUsed;
+  const container = await readMapContainer(scene, gltf, '', { skipMaterials: true });
+  container.addAllToScene();
+  for (const g of container.animationGroups) g.stop();
+  const actor = new TransformNode('warrior-v3-spin', scene);
+  for (const n of new Set([...container.meshes, ...container.transformNodes])) { if (!n.parent) n.parent = actor; }
+  configurePlayerSize(actor, config, { warrior: true });
+  const animator = new CharacterAnimator(container.animationGroups, config.animations);
+  animator.transition('idle', { clipTime: 0, loop: true });
+  animator.update(0);
+  const allNodes = actor.getDescendants(false);
+  const biomech = createLongswordBiomechanics({ scene, actor, nodes: allNodes, manageShield: false });
+
+  let seq = 500;
+  for (const [src, dst] of [['zwerch_left', 'zwerch_right'], ['zwerch_right', 'zwerch_left'], ['vom_tag', 'zwerch_left'], ['vom_tag', 'zwerch_right']]) {
+    const tr = classifyTransition(src, dst);
+    seq++;
+    let minX = 9, maxX = -9, minZ = 9, maxZ = -9, maxRW = 0, maxLW = 0, minClr = 999, maxFootErr = 0;
+    for (let i = 0; i <= 24; i++) {
+      const p = i / 24;
+      biomech.restore();
+      biomech.apply({
+        leverState: { active: true, weight: 1, mode: 'lever_move', fromGuard: src, toGuard: dst, currentGuard: dst, phase: p, stepProgress: p, holdClock: 0, leverNx: 0, leverNy: 0, pivotSeq: seq, activeCut: p >= tr.activeWindow[0] && p <= tr.activeWindow[1], transition: tr },
+        floorY: 0, deterministic: true,
+      });
+      const m = biomech.metrics;
+      minX = Math.min(minX, m.tipWorld.x); maxX = Math.max(maxX, m.tipWorld.x);
+      minZ = Math.min(minZ, m.tipWorld.z); maxZ = Math.max(maxZ, m.tipWorld.z);
+      maxRW = Math.max(maxRW, m.rightWristDeg); maxLW = Math.max(maxLW, m.leftWristDeg);
+      minClr = Math.min(minClr, m.minBodyClearanceMm);
+      maxFootErr = Math.max(maxFootErr, m.leftFootGroundErrMm, m.rightFootGroundErrMm);
+      assert.ok(m.rightGripErrMm < 2 && m.leftGripErrMm < 2, `${src}->${dst} p=${p.toFixed(2)} exact grip (R=${m.rightGripErrMm.toFixed(1)}, L=${m.leftGripErrMm.toFixed(1)})`);
+    }
+    assert.ok(maxRW < 68 && maxLW < 68, `${src}->${dst} clean wrists (R=${maxRW.toFixed(1)}°, L=${maxLW.toFixed(1)}°)`);
+    assert.ok(minClr >= 25, `${src}->${dst} zero body clip (minClr=${minClr.toFixed(1)}mm)`);
+    assert.ok(maxFootErr < 22, `${src}->${dst} feet planted (maxFootErr=${maxFootErr.toFixed(1)}mm)`);
+    if (tr.arcStyle === 'spin_cleave') {
+      assert.ok((maxX - minX) >= 2.2 && (maxZ - minZ) >= 2.2, `${src}->${dst} sweeps full 360° circle around body (${(maxX - minX).toFixed(2)}x${(maxZ - minZ).toFixed(2)}m)`);
+    }
+  }
+  biomech.dispose();
+
+  // 4. Runtime stopAtEnemy brake + spin_cleave 2.8m radialAttack + heavy=true strike window
+  const { document, window } = parseHTML('<!doctype html><html><body><div id="app" data-hud-input="pc"><button id="attack-button"></button></div><canvas id="c"></canvas></body></html>');
+  const prevDoc = globalThis.document, prevWin = globalThis.window;
+  globalThis.document = document; globalThis.window = window;
+  try {
+    const pActor = actor;
+    pActor.position.set(0, 0, 0); pActor.rotation.y = 0;
+    const foe = { active: true, corpseGone: false, radius: 0.48, brain: { hp: 500 }, actor: { position: new Vector3(0, 0, 2.2) } };
+    const rt = createV03LongswordRuntime({
+      doc: document, root: document.getElementById('app'), canvas: document.getElementById('c'),
+      getWorld: () => ({ scene }), getPlayer: () => pActor, getAnimator: () => animator,
+      getController: () => ({ state: 'idle', action: { state: 'idle' }, spendStamina: () => true }),
+      getCamera: () => ({ alpha: -Math.PI / 2 }),
+      getBattle: () => ({ combatCount: 1, encounters: [foe], nearestTarget: () => foe }),
+      getScabbard: () => null, getMoveInput: () => ({ x: 0, y: 0 }),
+      isEligible: () => true, getDoppelganger: () => null,
+    });
+    // Dash from z=0 toward enemy at z=2.2 with vom_tag->alber (4.08m dash) -> must brake right in front of foe (~z=0.80), NEVER pass through z=2.2!
+    rt.lever.triggerGuard('vom_tag', { keepHolding: true });
+    for (let i = 0; i < 16; i++) rt.stepBeforeAnim(0.02, { x: 0, y: 0 });
+    rt.lever.triggerGuard('alber', { keepHolding: true });
+    let heavySampleSeen = false;
+    for (let i = 0; i < 45; i++) {
+      rt.stepBeforeAnim(0.016, { x: 0, y: 0 });
+      const s = rt.applyAfterAnim(0, { ratio: 1, bladeRadius: 0.12 });
+      if (s?.window?.heavy) heavySampleSeen = true;
+    }
+    assert.ok(pActor.position.z > 0.55 && pActor.position.z < 1.15, `stopAtEnemy brakes cleanly in front of foe at z=2.2 (stopped at z=${pActor.position.z.toFixed(2)})`);
+    assert.equal(heavySampleSeen, true, 'vom_tag->alber strike sample carries heavy=true for boss knockback');
+
+    // Now fire spin_cleave and verify 2.8m 360° radialAttack hits foes behind AND beside the player!
+    rt.lever.clearStrikeCooldown();
+    rt.lever.triggerGuard('zwerch_left', { keepHolding: true });
+    for (let i = 0; i < 16; i++) rt.stepBeforeAnim(0.02, { x: 0, y: 0 });
+    rt.lever.triggerGuard('zwerch_right', { keepHolding: true });
+    let radialSample = null;
+    for (let i = 0; i < 20; i++) {
+      rt.stepBeforeAnim(0.016, { x: 0, y: 0 });
+      const s = rt.applyAfterAnim(0, { ratio: 1, bladeRadius: 0.12 });
+      if (s?.radialAttack) { radialSample = s; break; }
+    }
+    assert.ok(radialSample && radialSample.radialAttack, 'spin_cleave publishes radialAttack for 360° AoE');
+    assert.equal(radialSample.window.heavy, true, 'spin_cleave strike carries heavy=true');
+    const px = pActor.position.x, pz = pActor.position.z;
+    assert.equal(radialSample.radialAttack.contains({ x: px, y: 0, z: pz - 2.4 }, null, 0), true, '360° spin hits enemy 2.4m directly BEHIND player');
+    assert.equal(radialSample.radialAttack.contains({ x: px + 2.5, y: 0, z: pz }, null, 0), true, '360° spin hits enemy 2.5m to the SIDE');
+    assert.equal(radialSample.radialAttack.contains({ x: px, y: 0, z: pz + 3.6 }, null, 0), false, '360° spin respects 2.8m outer radius');
+    rt.dispose();
+  } finally {
+    globalThis.document = prevDoc; globalThis.window = prevWin;
+  }
+});
+
+test('0.3 Heavy Knockback shoves ALL bosses 2.2-3.2m (keeping red signature patterns active), goblins knock down & reverse-recover, and 0.3 monsters get 3x HP', () => {
+  // 1. All bosses get 2.2-3.2m forced heavy pushback even for heavy masses & Elena / unflinching!
+  for (const kind of ['bear', 'wolf', 'hobgoblin-boss', 'ghoul-warrior', 'elena']) {
+    const world = { mapId: 'plains', gameplayV03: true, ground: {}, heavyImpacts, navigation: new VillageNavigation([]) };
+    const foe = {
+      kind, radius: 0.7, active: true, actor: { position: new Vector3(0, 0, 0), rotation: new Vector3() },
+      world, brain: { mode: 'attack', hp: 1000, unflinching: kind === 'wolf' }, knockVelocity: new Vector3(),
+    };
+    const launched = heavyImpacts.begin(foe, { x: 0, z: 1 }, 77, false, null, { forceHeavyPush: true, noLift: true });
+    assert.equal(launched, true, `${kind} launches under v03 forceHeavyPush`);
+    assert.equal(foe.impactFlight.arc, 0, `${kind} stays grounded (noLift) during boss push`);
+    for (let i = 0; i < 30; i++) heavyImpacts.update(foe, 1 / 60);
+    assert.ok(foe.actor.position.z >= 2.2 && foe.actor.position.z <= 3.25, `${kind} shoved ${foe.actor.position.z.toFixed(2)}m (expected 2.2-3.2m)`);
+  }
+
+  // 2. Boss red signature patterns stay active (`keepPattern: true`) when hit by heavy strikes
+  const bearBrain = new BossBrain({ Axe_Spin_Attack: 2.0, Block6: 1.0, Knock_Down_1: 1.5, Stand_Up3: 2.0 });
+  bearBrain.start('Axe_Spin_Attack', 'attack');
+  assert.equal(isBossSuperArmorHeavy({ kind: 'bear', brain: bearBrain }), true);
+  bearBrain.hit({ damage: 36, heavy: true, keepPattern: true });
+  assert.equal(bearBrain.mode, 'attack', 'Bear red heavy attack pattern is NOT cancelled on keepPattern heavy hit');
+  assert.equal(bearBrain.state, 'Axe_Spin_Attack');
+  assert.equal(bearBrain.hp, 900 - 36);
+
+  const wolfBrain = new WolfV02Brain({ Wolf_Run: 1.0, Wolf_Watch: 1.0, Wolf_Staggered_Collapse_V02: 1.2 });
+  wolfBrain.startAction('lunge', { distance: 4.5 });
+  assert.equal(isBossSuperArmorHeavy({ kind: 'wolf', brain: wolfBrain }), true);
+  wolfBrain.hit({ damage: 36, heavy: true, keepPattern: true });
+  assert.equal(wolfBrain.mode, 'attack', 'Alpha Wolf red lunge pattern is NOT cancelled on keepPattern heavy hit');
+
+  const elenaBrain = new ElenaBrain({ cast: 2.0, walk: 1.0, idle: 1.0, dead: 2.0 }, { mourning: true, chapterMagic: true });
+  elenaBrain.cast();
+  assert.equal(isBossSuperArmorHeavy({ kind: 'elena', brain: elenaBrain }), true);
+  elenaBrain.hit({ damage: 36, heavy: true, keepPattern: true });
+  assert.equal(elenaBrain.mode, 'attack', 'Mourning Witch red cast pattern is NOT cancelled on keepPattern heavy hit');
+
+  // 3. 0.3 Goblin family knockdown -> hold -> reverse get-up state machine!
+  const clips = { idle: 1, walk: 1, attack: 1.5, hit: 0.6, death: 1.2 };
+  for (const kind of ['goblin-warrior', 'goblin-archer', 'goblin-shaman']) {
+    const gb = new ChapterEnemyBrain(CHAPTER_COMBAT[kind], clips, kind);
+    gb.hit({ damage: 30, heavy: true });
+    assert.equal(gb.mode, 'down', `${kind} immediately knocks down on heavy hit`);
+    assert.equal(gb.state, 'death');
+    // Advance through fall + 0.55s down hold -> transitions to reverse recover
+    let sawRecover = false;
+    for (let i = 0; i < 120; i++) {
+      gb.update(0.03, 2, true);
+      if (gb.mode === 'recover') { sawRecover = true; break; }
+    }
+    assert.equal(sawRecover, true, `${kind} transitions from down -> reverse recover`);
+    const recStartT = gb.time;
+    gb.update(0.05, 2, true);
+    assert.ok(gb.time < recStartT, `${kind} plays Death clip in REVERSE during recover (${recStartT.toFixed(2)} -> ${gb.time.toFixed(2)})`);
+    for (let i = 0; i < 60 && gb.mode === 'recover'; i++) gb.update(0.03, 2, true);
+    assert.equal(gb.mode, 'idle', `${kind} stands back up cleanly to idle`);
+  }
+
+  // Hobgoblin boss: requires 3 accumulated heavy hits (or parry posture break forceDown) to knock down!
+  const hob = new ChapterEnemyBrain(CHAPTER_COMBAT['hobgoblin-boss'], clips, 'hobgoblin-boss');
+  hob.hit({ damage: 36, heavy: true });
+  assert.equal(hob.mode, 'hit', 'Hobgoblin resists knockdown on 1st heavy hit');
+  assert.equal(hob.heavyPoiseHits, 1);
+  hob.stagger = 0; hob.change('idle', 'idle');
+  hob.hit({ damage: 36, heavy: true });
+  assert.equal(hob.mode, 'hit', 'Hobgoblin resists knockdown on 2nd heavy hit');
+  assert.equal(hob.heavyPoiseHits, 2);
+  hob.stagger = 0; hob.change('idle', 'idle');
+  hob.hit({ damage: 36, heavy: true });
+  assert.equal(hob.mode, 'down', `Hobgoblin knocks down on ${HOBGOBLIN_DOWN_POISE_HITS}th heavy hit!`);
+  assert.equal(hob.heavyPoiseHits, 0);
+
+  // 4. 0.3 HP multiplier constant = 3 (+200%)
+  assert.equal(V03_MONSTER_HP_MULTIPLIER, 3);
 });

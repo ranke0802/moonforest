@@ -38,6 +38,25 @@ const EMPTY_CONTACTS=Object.freeze({hits:Object.freeze([]),hitStop:0});
 // 0.3 first-boss bear balance: grab spin-throw (Skill_02) = 50 and no bear blow exceeds 59
 // (including rear crits) so early players learn dodge/block/parry instead of getting one-shot.
 // 0.2 keeps BOSS_DAMAGE untouched.
+// 0.3 combat HP scaling: +200% (3x) across all 0.3 monsters & bosses while keeping 0.2, NPCs & Doppelganger untouched.
+export const V03_MONSTER_HP_MULTIPLIER=3;
+// Identifies a boss currently committing a telegraphed red heavy/signature pattern:
+// heavy strikes still shove the boss back 2.2-3.2m for tactile impact, without cancelling the signature pattern.
+export function isBossSuperArmorHeavy(encounter){
+  const b=encounter?.brain;
+  if(!b||!(b.hp>0)||b.stagger>0||b.mode==='down'||b.mode==='recover')return false;
+  if(encounter.kind==='bear')return b.mode==='attack'&&BOSS_HEAVY_ATTACKS.has(b.state);
+  if(encounter.kind==='wolf'||encounter.kind==='wolf-v02'||b.actions){
+    return b.mode==='attack'&&(b.actionId==='lunge'||b.actionId==='pin'||b.action?.momentumRam===true);
+  }
+  if(encounter.kind==='elena'){
+    return b.mode==='attack'||(b.repositioning&&b.moveKind==='charge');
+  }
+  if(b.profile?.boss&&b.mode==='attack'){
+    return !!(b.move?.hits?.some(h=>h.heavy)||b.profile.heavy);
+  }
+  return false;
+}
 export const V03_BEAR_MAX_DAMAGE=59;
 export const V03_BEAR_DAMAGE=Object.freeze({
   Right_Jab_from_Guard:26,
@@ -227,7 +246,11 @@ export class BossEncounter {
         reset.call(this.animator);
       }else{this.animator?.dispose();this.animator=this.prepareAnimator();}
       preparation?.stats.steps.push({name:'summon-animator',ms:Math.max(0,performance.now()-animatorStart)});
-      this.brain=this.createBrain(this.animator.durations);this.hitCount=0;this.heavyCount=0;this.gate.reset();
+      this.brain=this.createBrain(this.animator.durations);
+      if(this.world?.gameplayV03===true&&this.category!=='npc'&&this.kind!=='npc'&&Number.isFinite(this.brain?.maxHp)&&this.brain.maxHp>0){
+        this.brain.hp=this.brain.maxHp=Math.round(this.brain.maxHp*V03_MONSTER_HP_MULTIPLIER);
+      }
+      this.hitCount=0;this.heavyCount=0;this.gate.reset();
       this.death.reset({holdPose:this.hasAuthoredLamentDeath,clipSeconds:this.animator.deathDuration??this.animator.durations.dead});
       this.deathShadowsRemoved=false;
         for(const [mesh,visibility] of this.deathVisibility)mesh.visibility=visibility;
@@ -636,7 +659,16 @@ export class BossEncounter {
         // hits make smaller foes flinch and slide back a little.
         const light=this.combat.lightHit,flinch=!!light&&!hit.heavy&&!shieldPush&&!light.skip?.includes(this.kind);
         const wasMourningArmored=this.kind==='elena'&&this.phase===2&&this.brain.chapterMagic&&!(this.brain.stagger>0)&&(this.brain.mode==='attack'||(this.brain.repositioning&&this.brain.moveKind==='charge'));
-        if(!this.brain.hit(shieldPush?{...hit,heavy:true,ignoreDefense:true}:flinch?{...hit,interruptsBoss:true}:hit))continue;
+        const v03Heavy=Boolean(this.world?.gameplayV03===true&&hit.heavy&&!shieldPush);
+        const bossRedPattern=v03Heavy&&isBossSuperArmorHeavy(this);
+        const hitPayload=shieldPush
+          ?{...hit,heavy:true,ignoreDefense:true}
+          :flinch
+            ?{...hit,interruptsBoss:true}
+            :bossRedPattern
+              ?{...hit,keepPattern:true}
+              :hit;
+        if(!this.brain.hit(hitPayload))continue;
         const postureBroken=wasMourningArmored&&this.brain.hp>0&&this.brain.stagger>=1;
         if(breakGuard||postureBroken){
           const head=this.nodes['mixamorig:Head']??this.nodes.Head;
@@ -645,7 +677,7 @@ export class BossEncounter {
         }
         if(!shieldPush)this.combat.onBladeContact?.(sample.actionId);
         if(flinch&&this.brain.hp>0&&this.brain.mode!=='down'&&!this.brain.unflinching){const away=this.actor.position.subtract(player.position);away.y=0;if(away.lengthSquared()>1e-8)this.knockVelocity.copyFrom(away.normalize().scale(light.push));}
-        if(this.brain.hp>0)this.animator?.reactToHit?.();
+        if(this.brain.hp>0&&!bossRedPattern)this.animator?.reactToHit?.();
         hitStop=Math.max(hitStop,contacts.hitStop);this.hitCount++;
         if(postureBroken){
           this.triggerFlash(.55,{parry:true});
@@ -654,25 +686,26 @@ export class BossEncounter {
           this._flashTint=parryRiposte&&this.world?.gameplayV03?PARRY_FLASH_TINT:null;
           applyHitFlash(this.asset?.meshes,this.brain.flash,this.brain.flashDuration,this._flashTint);
         }
-        const mourningPoise=this.kind==='elena'&&this.phase===2&&this.brain.chapterMagic&&!this.brain.stagger&&this.brain.mode!=='down';
+        const mourningPoise=!v03Heavy&&this.kind==='elena'&&this.phase===2&&this.brain.chapterMagic&&!this.brain.stagger&&this.brain.mode!=='down';
         if((hit.heavy||shieldPush)&&!mourningPoise){
           this.heavyCount++;const away=this.actor.position.subtract(player.position);away.y=0;
           if(away.lengthSquared()<1e-8)away.set(Math.sin(player.rotation?.y??0),0,Math.cos(player.rotation?.y??0));
           away.normalize();
           if(this.world.heavyImpacts){
-            if(!grounded)this.world.heavyImpacts.begin(this,away,sample.actionId,shieldPush);
-          }else this.knockVelocity.copyFrom(away.scale(8));
+            const impactOpts=v03Heavy?{forceHeavyPush:true,noLift:bossRedPattern||this.kind==='elena'}:null;
+            if(!grounded)this.world.heavyImpacts.begin(this,away,sample.actionId,shieldPush,null,impactOpts);
+          }else this.knockVelocity.copyFrom(away.scale(v03Heavy?11:8));
           // These authored knockdown clips fall toward local -Z; face the source
           // so the falling body and the already existing outward impulse agree.
-          if(!grounded&&(this.brain.mode==='down'||(this.kind==='elena'&&this.phase===2&&this.brain.hp>0))){
+          if(!grounded&&!bossRedPattern&&(this.brain.mode==='down'||(this.kind==='elena'&&this.phase===2&&this.brain.hp>0))){
             const target=Math.atan2(-away.x,-away.z),start=this.actor.rotation.y;
             this.knockTurn={start,delta:Math.atan2(Math.sin(target-start),Math.cos(target-start)),elapsed:0};
           }
-          if(this.brain.hp>0)this.animator?.reactToKnockback?.();
+          if(this.brain.hp>0&&!bossRedPattern)this.animator?.reactToKnockback?.();
         }else if(hit.heavy||shieldPush){
           this.heavyCount++;
         }
-        this.lastHit=grounded?'다운·기상 중 추가 타격':postureBroken?'방패 강타 · 마녀 자세 붕괴!':mourningPoise?'강공격 명중 · 보스 기술 유지':hit.heavy?'강공격 명중 · 넉백':shieldPush?'방패 명중 · 넉백':this.brain.stagger?'검 명중 · 경직':'검 명중 · 보스 기술 유지';
+        this.lastHit=grounded?'다운·기상 중 추가 타격':postureBroken?'방패 강타 · 마녀 자세 붕괴!':bossRedPattern?'강공격 명중 · 보스 넉백(패턴 유지)':mourningPoise?'강공격 명중 · 보스 기술 유지':hit.heavy?'강공격 명중 · 넉백':shieldPush?'방패 명중 · 넉백':this.brain.stagger?'검 명중 · 경직':'검 명중 · 보스 기술 유지';
         this.onDamage(this.damageNumberPosition(),hit.damage,hit.heavy,'enemy',hit.burstIndex,hit.critical,this);this.onChange(this);
       }
     }else this.gate.previous=null;
@@ -792,6 +825,7 @@ export class BossEncounter {
         this.brain.parry();
         let posture=null;
         try{posture=this.combat.onSwordParry?.(this,swordParry)??null;}catch(error){console.warn('[sword parry]',error);}
+        if(posture?.broken&&typeof this.brain.triggerKnockdown==='function')this.brain.triggerKnockdown();
         const isClash=swordParry.outcome==='clash_parry';
         this.lastHit=posture?.broken?'패링 · 자세 붕괴!':(isClash?'맞베기 패링!':'검 패링!');
         if(this.actor){

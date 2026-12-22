@@ -902,8 +902,15 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
     // 3. Rival footwork scaled by difficulty (Novice closes in for 1-2 tap attacks; Intermediate/Advanced control measure!)
     const diffFoot = RIVAL_DIFFICULTIES[difficulty];
     const prevX = pos.x, prevZ = pos.z;
-    let dx = rFwdX * rState.stepDeltaFwd + rRightX * rState.stepDeltaRight;
-    let dz = rFwdZ * rState.stepDeltaFwd + rRightZ * rState.stepDeltaRight;
+    let rStepFwd = rState.stepDeltaFwd;
+    if (rState.transition?.stopAtEnemy && rStepFwd > 1e-4) {
+      const fwdProj = toPX * rFwdX + toPZ * rFwdZ;
+      if (fwdProj > 0.15) {
+        rStepFwd = Math.min(rStepFwd, Math.max(0, fwdProj - 1.35));
+      }
+    }
+    let dx = rFwdX * rStepFwd + rRightX * rState.stepDeltaRight;
+    let dz = rFwdZ * rStepFwd + rRightZ * rState.stepDeltaRight;
 
     // Close-clinch hold window (0.60s): prevents Rival from moonwalking instantly out of 0.88m wrestling range
     // during the 0.40s mobile 1-thumb transition from lever -> Wrestle button!

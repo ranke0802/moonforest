@@ -134,7 +134,7 @@ export function createActorEncounterFactory({world,battle,getPlayer=()=>battle.c
     encounter.createBrain=durations=>{const brain=createBrain(durations);if(definition.category!=='npc')brain.hp=brain.maxHp=profile.hp;territory?.bindBrain(brain);return brain;};
     function applyCollider(){for(const key of ['radius','stopDistance','separationRadius'])encounter[key]=profile.collider[key]*(definition.encounterType==='bear'?(encounter.bearSize?.sizeScale??1):1);}
     applyCollider();
-    encounter.id=id;encounter.actorDefinitionId=definition.actorDefinitionId;encounter.displayName??=definition.label;encounter.retainAnimatorForPool=true;encounter.developmentActor=true;
+    encounter.id=id;encounter.category=definition.category;encounter.actorDefinitionId=definition.actorDefinitionId;encounter.displayName??=definition.label;encounter.retainAnimatorForPool=true;encounter.developmentActor=true;
     if(definition.category!=='npc'){
       const pool=battle.developmentPool??= [];if(!pool.includes(encounter))pool.push(encounter);
     }

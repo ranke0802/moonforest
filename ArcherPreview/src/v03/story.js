@@ -747,7 +747,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  function tuneFoes(kind,tune){
   for(const foe of api.battle.encounters??[]){
    if(!foe.active||foe.v03Tuned||(foe.summonKind??foe.kind)!==kind||!foe.brain)continue;
-   if(tune.hp){foe.brain.maxHp=tune.hp;foe.brain.hp=Math.min(foe.brain.hp,tune.hp);}
+   if(tune.hp){const scaled=Math.round(tune.hp*3);foe.brain.maxHp=scaled;foe.brain.hp=Math.min(foe.brain.hp,scaled);}
    if(tune.damage)foe.damageScale=tune.damage;
    // rest: seconds between the foe's blows; telegraph: the hold before a heavy blow (boss-spec.js, 1127-combat).
    if(tune.rest!=null)foe.brain.restWait=tune.rest;if(tune.telegraph)foe.brain.telegraph=tune.telegraph;

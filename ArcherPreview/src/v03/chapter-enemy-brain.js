@@ -12,16 +12,19 @@ export const CHAPTER_COMBAT = {
   zombie: {name:'좀비', hp:138, damage:19, speed:1.04, reach:1.36, windup:.82, recover:.78, cooldown:.85},
 };
 
+export const GOBLIN_FAMILY = new Set(['goblin-warrior', 'goblin-archer', 'goblin-shaman', 'hobgoblin-boss']);
+export const HOBGOBLIN_DOWN_POISE_HITS = 3;
 // Telegraph: the hold starts this many seconds before the heavy contact; glow strength (hit flash is .23 s).
 const TELEGRAPH_LEAD=.12,TELEGRAPH_FLASH=.3;
-const labels = {idle:'대기', move:'이동', attack:'공격', dead:'격파', hit:'경직'};
+const labels = {idle:'대기', move:'이동', attack:'공격', dead:'격파', hit:'경직', down:'다운', recover:'기상'};
 // Metres outside its reach a foe waits while another one attacks (boss-encounter.js attack turn).
 const HOVER=1.6;
 export class ChapterEnemyBrain {
   constructor(profile, durations, kind) {
-    this.permit=true;
+    this.permit=true;this.kind=kind;this.isGoblinFamily=GOBLIN_FAMILY.has(kind);
     this.profile=profile;this.durations=durations;this.hp=this.maxHp=profile.hp;
     this.visited=new Set();this.flash=0;this.flashDuration=.23;this.stagger=0;this.serial=0;
+    this.heavyPoiseHits=0;this.downHold=0;this.downEnd=0;
     this.wait=.35;this.hasSight=false;this.engaged=false;this.returning=false;
     this.moves=CHAPTER_BOSS_ATTACKS[kind];
     this.nextMove=0;this.guardFacing=true;
@@ -78,15 +81,40 @@ export class ChapterEnemyBrain {
     if(now>=poses.at(-1)[0]){this.change('idle','idle');this.wait=this.profile.cooldown;}
     return this.out(events,dt>0?travelled/dt:0);
   }
-  hit({damage=18,heavy=false,stun=0}={}) {
+  triggerKnockdown(){
+    if(this.hp<=0||!this.isGoblinFamily||this.mode==='down'||this.mode==='recover')return false;
+    const dDur=Math.max(.4,this.durations?.death??1.0);
+    this.downEnd=dDur*.85;this.downHold=.55;this.heavyPoiseHits=0;this.stagger=0;
+    this.change('death','down');
+    return true;
+  }
+  hit({damage=18,heavy=false,stun=0,knockdown=false,forceDown=false,keepPattern=false}={}) {
     if(this.hp<=0)return false;
     this.hp=Math.max(0,this.hp-damage);this.flash=this.flashDuration=.23;
     if(!this.hp){this.change('death','dead');this.stagger=0;return true;}
     this.engaged=true;this.returning=false;
+    if(this.mode==='down'||this.mode==='recover')return true;
+    if(this.isGoblinFamily){
+      if(!this.profile.boss&&(heavy||knockdown||forceDown)){
+        this.triggerKnockdown();
+        return true;
+      }
+      if(this.profile.boss){
+        if(forceDown){this.triggerKnockdown();return true;}
+        if(heavy||knockdown){
+          this.heavyPoiseHits=(this.heavyPoiseHits??0)+1;
+          if(this.heavyPoiseHits>=HOBGOBLIN_DOWN_POISE_HITS){
+            this.triggerKnockdown();
+            return true;
+          }
+        }
+      }
+    }
+    if(keepPattern)return true;
     this.change('hit','hit');this.stagger=Math.max(heavy?.48:.25,stun);
     return true;
   }
-  parry(){if(!this.hp)return false;this.change('hit','hit');this.stagger=.92;return true;}
+  parry(){if(!this.hp)return false;if(this.mode==='down'||this.mode==='recover')return true;this.change('hit','hit');this.stagger=.92;return true;}
   out(events,speed,strafe=0,retreat=false){const result=this.result;result.events=events;result.speed=speed;result.strafe=strafe;result.retreat=retreat;return result;}
   update(dt,distance,available=true) {
     this.flash=Math.max(0,this.flash-dt);this.wait=Math.max(0,this.wait-dt);
@@ -95,6 +123,28 @@ export class ChapterEnemyBrain {
     const events=this.events, p=this.profile;if(events.length)events.length=0;
     if(this.mode==='dead'){
       this.time=Math.min(this.durations.death,this.time+dt);return this.out(events,0);
+    }
+    if(this.mode==='down'){
+      this.retreatRemaining=0;
+      const end=this.downEnd||Math.max(.4,(this.durations?.death??1)*.85);
+      if(this.time<end){
+        this.time=Math.min(end,this.time+dt*1.35);
+      }else if(this.downHold>0){
+        this.downHold=Math.max(0,this.downHold-dt);
+      }else{
+        this.change('death','recover');
+        this.time=end;
+      }
+      return this.out(events,0);
+    }
+    if(this.mode==='recover'){
+      this.retreatRemaining=0;
+      this.time=Math.max(0,this.time-dt*1.55);
+      if(this.time<=0){
+        this.change('idle','idle');
+        this.wait=Math.min(this.profile.cooldown??.6,.35);
+      }
+      return this.out(events,0);
     }
     if(this.stagger>0){
       this.retreatRemaining=0;

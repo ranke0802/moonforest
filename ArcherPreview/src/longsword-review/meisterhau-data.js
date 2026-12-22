@@ -594,8 +594,9 @@ export function classifyTransition(fromId, toId, { inBind = false } = {}) {
   const lungeScale = powerTier === 3 ? 1.00 : (isCrossPflug ? 0.90 : (powerTier === 2 ? 0.84 : 0.48));
   const arcScale = powerTier === 3 ? 1.65 : (isCrossPflug ? 1.48 : (powerTier === 2 ? 1.38 : 1.12));
 
-  // 4. Vertical descending cut (12 Vom Tag -> 6 Alber): CIRCLE-FEINT GRAND SCHEITELHAU!
-  // Unwinds from behind-back Vom Tag -> feints forward/flank -> whips a sweeping Meyer Circle Feint -> explosive cleave!
+  // 4. Vertical descending cut (12 Vom Tag -> 6 Alber): BOW-COIL 4x EXPLOSIVE LUNGE + MID-DASH BINDING CIRCLE CLEAVE!
+  // Coils tightly behind back like a drawn bow (0..0.18), then launches 4x forward while executing
+  // the binding-circle sweep MID-DASH, braking sharply in front of the foe for a devastating overhead cleave!
   if (dy <= -1.15 && Math.abs(dx) <= 0.65) {
     const isCircleFeint = fromId === 'vom_tag' && toId === 'alber';
     return {
@@ -604,46 +605,57 @@ export function classifyTransition(fromId, toId, { inBind = false } = {}) {
       feintDir: 1,
       stepDist,
       powerTier: 3,
+      heavy: true,
+      stopAtEnemy: isCircleFeint,
       lungeScale: 1.00,
-      arcScale: 1.68,
+      arcScale: isCircleFeint ? 2.00 : 1.68,
       label: isCircleFeint
-        ? '서클 페인트 대 샤이텔하우 (등 뒤 와인딩→원형 페인트 정수리 강타)'
+        ? '활시위 바인딩 4배 돌진 · 서클 대샤이텔하우 (정수리 강타)'
         : '대 샤이텔하우 (12→6시 도약 정수리 강타 · 브레이커)',
       isStrike: true,
       breaksBind: false,
       attackZone: 'high_center',
       edgeSign: 1,
-      duration: isCircleFeint ? 0.44 : 0.31,
-      activeWindow: isCircleFeint ? [0.52, 0.88] : [0.28, 0.78],
+      duration: isCircleFeint ? 0.54 : 0.31,
+      activeWindow: isCircleFeint ? [0.30, 0.84] : [0.28, 0.78],
       cooldownSec: 0.20,
       poiseDamage: 55,
       interruptible: true,
-      arcBoostFwd: 0.52,
-      arcBoostUp: 0.22,
+      arcBoostFwd: 0.56,
+      arcBoostUp: 0.24,
       weightShiftRight: 0.04,
-      step: { fwd: 1.02, right: 0.05, leadFoot: isCircleFeint ? 'pass' : 'right', lift: 0.16 },
-      damage: 36,
+      step: { fwd: isCircleFeint ? 4.08 : 1.02, right: 0.05, leadFoot: isCircleFeint ? 'pass' : 'right', lift: isCircleFeint ? 0.22 : 0.16 },
+      damage: isCircleFeint ? 42 : 36,
       counters: ['low_left', 'low_right'],
     };
   }
 
-  // 5. Diagonal descending cut (11->5, 1->7 [Tier 3] | 12->4/8 [Circle Feint!], 11/1->6, 11->3, 1->9 [Tier 2] | 90 deg [Tier 1]): ZORNHAU!
+  // 5. Diagonal descending cut (11->5, 1->7 [Tier 3] | 12->4/8/3/9 [Vom Tag 4x Bow-Coil Lunge + Mid-Dash Circle!]): ZORNHAU!
   if (dy <= -0.55 && Math.abs(dx) >= 0.45) {
     const rightGoing = dx > 0;
     const fromVomTag = fromId === 'vom_tag';
-    const isCircleFeint = fromVomTag && (toId === 'pflug_left' || toId === 'pflug_right');
-    const isGrand = powerTier === 3;
-    const isFar = powerTier >= 2;
+    const isVomTagSide = fromVomTag && (toId === 'zwerch_left' || toId === 'zwerch_right');
+    const isCircleFeint = fromVomTag && (toId === 'pflug_left' || toId === 'pflug_right' || isVomTagSide);
+    const effTier = isCircleFeint ? 3 : powerTier;
+    const isGrand = effTier === 3;
+    const isFar = effTier >= 2;
+    const fwdStep = isCircleFeint
+      ? (isVomTagSide ? 2.80 : 3.60)
+      : (isGrand ? 0.98 : (isFar ? 0.90 : 0.70));
     return {
       kind: rightGoing ? 'zorn_right' : 'zorn_left',
       arcStyle: isCircleFeint ? 'circle_feint' : 'langort',
-      feintDir: toId === 'pflug_right' ? -1 : 1, // Feints toward opposite side first, circles around, then cleaves into target Pflug!
+      feintDir: (toId === 'pflug_right' || toId === 'zwerch_right') ? -1 : 1, // Feints toward opposite side mid-dash, circles around, then cleaves!
       stepDist,
-      powerTier,
-      lungeScale,
-      arcScale,
+      powerTier: effTier,
+      heavy: isGrand,
+      stopAtEnemy: isCircleFeint,
+      lungeScale: isCircleFeint ? 1.00 : lungeScale,
+      arcScale: isCircleFeint ? 1.95 : arcScale,
       label: isCircleFeint
-        ? (rightGoing ? '서클 페인트 우 플루크 (등 뒤 와인딩→좌 페인트→원형 우측 참격)' : '서클 페인트 좌 플루크 (등 뒤 와인딩→우 페인트→원형 좌측 참격)')
+        ? (isVomTagSide
+          ? (rightGoing ? '활시위 바인딩 4배 돌진 · 서클 우즈버크 강참' : '활시위 바인딩 4배 돌진 · 서클 좌즈버크 강참')
+          : (rightGoing ? '활시위 바인딩 4배 돌진 · 서클 우플루크 대참격' : '활시위 바인딩 4배 돌진 · 서클 좌플루크 대참격'))
         : (isGrand
           ? (rightGoing ? '대 존하우 (11→5시 도약 사선 대참격)' : '대 존하우 (1→7시 도약 사선 대참격)')
           : (isFar
@@ -653,27 +665,29 @@ export function classifyTransition(fromId, toId, { inBind = false } = {}) {
       breaksBind: false,
       attackZone: rightGoing ? 'high_left' : 'high_right',
       edgeSign: (rightGoing && !fromVomTag) ? -1 : 1,
-      duration: isCircleFeint ? 0.44 : (isGrand ? 0.30 : (isFar ? 0.29 : 0.30)),
-      activeWindow: isCircleFeint ? [0.52, 0.88] : [0.22, 0.74],
+      duration: isCircleFeint ? 0.54 : (isGrand ? 0.30 : (isFar ? 0.29 : 0.30)),
+      activeWindow: isCircleFeint ? [0.30, 0.84] : [0.22, 0.74],
       cooldownSec: 0.20,
-      poiseDamage: fromVomTag ? 42 : (isGrand ? 34 : (isFar ? 30 : 28)),
+      poiseDamage: fromVomTag ? 48 : (isGrand ? 34 : (isFar ? 30 : 28)),
       interruptible: fromVomTag,
-      arcBoostFwd: isGrand ? 0.50 : (isFar ? 0.46 : 0.38),
-      arcBoostUp: isGrand ? 0.20 : (isFar ? 0.18 : 0.13),
+      arcBoostFwd: isCircleFeint ? 0.56 : (isGrand ? 0.50 : (isFar ? 0.46 : 0.38)),
+      arcBoostUp: isCircleFeint ? 0.22 : (isGrand ? 0.20 : (isFar ? 0.18 : 0.13)),
       weightShiftRight: rightGoing ? (isFar ? 0.10 : 0.07) : (isFar ? -0.10 : -0.07),
-      // Distance-scaled explosive forward + offline diagonal lunge (Passing Step from Vom Tag Circle Feint!)
+      // 4x Explosive Bow-Coil Forward Lunge for Vom Tag (Passing Step), braking sharply before enemy!
       step: {
-        fwd: isGrand ? 0.98 : (isFar ? 0.90 : 0.70),
-        right: rightGoing ? (isGrand ? 0.24 : (isFar ? 0.22 : 0.18)) : (isGrand ? -0.24 : (isFar ? -0.22 : -0.18)),
+        fwd: fwdStep,
+        right: rightGoing ? (isCircleFeint ? 0.28 : (isGrand ? 0.24 : (isFar ? 0.22 : 0.18))) : (isCircleFeint ? -0.28 : (isGrand ? -0.24 : (isFar ? -0.22 : -0.18))),
         leadFoot: isCircleFeint ? 'pass' : (rightGoing ? 'right' : 'left'),
-        lift: isGrand ? 0.16 : (isFar ? 0.15 : 0.12),
+        lift: isCircleFeint ? 0.22 : (isGrand ? 0.16 : (isFar ? 0.15 : 0.12)),
       },
-      damage: 40,
+      damage: isCircleFeint ? 42 : 40,
       counters: [rightGoing ? 'high_right' : 'high_left'],
     };
   }
 
-  // 6. Horizontal cross-cut (9<->3 [Tier 3 Grand Zwerch] | 7~8<->4~5 [Tier 2+ Explosive Cross-Pflug Lunge Sweep]!):
+  // 6. Horizontal cross-cut:
+  //    - 9<->3 (zwerch_left <-> zwerch_right): 360-DEG HIGH-SPEED SPINNING CLEAVE (`spin_cleave`) sweeping 2.8m around!
+  //    - 7~8<->4~5: Explosive Cross-Pflug Lunge Sweep!
   if (Math.abs(dx) >= 0.95 && Math.abs(dy) <= 0.65) {
     const rightGoing = dx > 0;
     const isLow = (from.y + to.y) < -0.6;
@@ -683,35 +697,40 @@ export function classifyTransition(fromId, toId, { inBind = false } = {}) {
     const isFar = isGrand || isCrossPflug || powerTier >= 2;
     return {
       kind: rightGoing ? 'zwerch_right' : 'zwerch_left',
-      arcStyle: 'langort',
+      arcStyle: isFullZwerch ? 'spin_cleave' : 'langort',
+      spinDir: rightGoing ? 1 : -1,
+      radialRadius: isFullZwerch ? 2.8 : 0,
       stepDist,
       powerTier: isGrand ? 3 : (isFar ? 2 : 1),
+      heavy: isGrand,
       lungeScale: isGrand ? 1.00 : (isCrossPflug ? 0.90 : (isFar ? 0.84 : 0.50)),
-      arcScale: isGrand ? 1.62 : (isCrossPflug ? 1.48 : (isFar ? 1.38 : 1.12)),
-      label: isCrossPflug
-        ? (rightGoing ? '좌→우 플루크 대횡참 (전진 도약 베기)' : '우→좌 플루크 대횡참 (전진 도약 베기)')
-        : (rightGoing ? '대 즈버크하우 (좌→우 도약 수평 횡참 · 브레이커)' : '대 즈버크하우 (우→좌 도약 짧은날 횡참 · 브레이커)'),
+      arcScale: isFullZwerch ? 2.00 : (isGrand ? 1.62 : (isCrossPflug ? 1.48 : (isFar ? 1.38 : 1.12))),
+      label: isFullZwerch
+        ? (rightGoing ? '선풍 대즈버크 (360° 고속 회전 광역참 · 브레이커)' : '역선풍 대즈버크 (360° 고속 회전 광역참 · 브레이커)')
+        : (isCrossPflug
+          ? (rightGoing ? '좌→우 플루크 대횡참 (전진 도약 베기)' : '우→좌 플루크 대횡참 (전진 도약 베기)')
+          : (rightGoing ? '대 즈버크하우 (좌→우 도약 수평 횡참 · 브레이커)' : '대 즈버크하우 (우→좌 도약 짧은날 횡참 · 브레이커)')),
       isStrike: true,
-      breaksBind: false,
+      breaksBind: isFullZwerch,
       attackZone: isLow
         ? (rightGoing ? 'low_left' : 'low_right')
         : (rightGoing ? 'high_left' : 'high_right'),
       edgeSign: rightGoing ? -1 : 1,
-      duration: isCrossPflug ? 0.27 : (isGrand ? 0.28 : 0.29),
-      activeWindow: [0.22, 0.74],
+      duration: isFullZwerch ? 0.44 : (isCrossPflug ? 0.27 : (isGrand ? 0.28 : 0.29)),
+      activeWindow: isFullZwerch ? [0.18, 0.82] : [0.22, 0.74],
       cooldownSec: 0.20,
-      poiseDamage: isFullZwerch ? 55 : (isCrossPflug ? 32 : 26),
+      poiseDamage: isFullZwerch ? 60 : (isCrossPflug ? 32 : 26),
       interruptible: isFullZwerch,
-      arcBoostFwd: isGrand ? 0.50 : (isCrossPflug ? 0.48 : 0.38),
+      arcBoostFwd: isFullZwerch ? 0.58 : (isGrand ? 0.50 : (isCrossPflug ? 0.48 : 0.38)),
       arcBoostUp: isCrossPflug ? 0.16 : (isGrand ? 0.14 : 0.09),
       weightShiftRight: rightGoing ? (isFar ? 0.11 : 0.07) : (isFar ? -0.11 : -0.07),
       step: {
-        fwd: isGrand ? 0.96 : (isCrossPflug ? 0.94 : 0.70),
-        right: rightGoing ? (isFar ? 0.26 : 0.22) : (isFar ? -0.26 : -0.22),
-        leadFoot: rightGoing ? 'right' : 'left',
-        lift: isFar ? 0.15 : 0.11,
+        fwd: isFullZwerch ? 1.40 : (isGrand ? 0.96 : (isCrossPflug ? 0.94 : 0.70)),
+        right: rightGoing ? (isFullZwerch ? 0.22 : (isFar ? 0.26 : 0.22)) : (isFullZwerch ? -0.22 : (isFar ? -0.26 : -0.22)),
+        leadFoot: isFullZwerch ? 'pass' : (rightGoing ? 'right' : 'left'),
+        lift: isFullZwerch ? 0.18 : (isFar ? 0.15 : 0.11),
       },
-      damage: isCrossPflug ? 36 : 32,
+      damage: isFullZwerch ? 40 : (isCrossPflug ? 36 : 32),
       counters: ['high_center'],
     };
   }

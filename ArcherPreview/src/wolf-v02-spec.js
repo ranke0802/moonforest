@@ -167,7 +167,7 @@ export class WolfV02Brain extends WolfBrain{
   const accepted=super.hit({...options,heavy:false,stun:0,interruptsBoss:false});if(!accepted)return false;
   this.recordDamage(before-this.hp);
   if(this.hp<=0){this.stagger=0;const clip=options.heavy&&this.durations[WOLF_V02_AIR_REACTION]?WOLF_V02_AIR_REACTION:WOLF_V02_DEATH;if(this.durations[clip])this.start(clip,'down');this.cancelBout();this.behavior='dead';return true;}
-  if(grounded)return true;
+  if(grounded||options.keepPattern)return true;
   if(options.heavy){
    this.cancelBout();this.stagger=0;this.start(this.durations[WOLF_V02_AIR_REACTION]?WOLF_V02_AIR_REACTION:WOLF_V02_DEATH,'down');this.behavior='down';this.nonlethalDownHold=.30;this.retreatPending=null;this.retreatCooldown=8;
    this.pressure=0;this.retaliatePending=false;this.retaliation=null;return true;

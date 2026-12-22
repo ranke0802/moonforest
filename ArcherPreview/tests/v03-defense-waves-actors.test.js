@@ -97,7 +97,7 @@ test('a stage brings real foes in, marches them on the palisade, tunes their hit
   await until(()=>raid.alive===6&&!raid.pending,'the next one');
   assert.ok(battle.encounters.some(foe=>foe.kind==='hobgoblin-boss'));
   const elite=battle.encounters.find(foe=>foe.kind==='hobgoblin-boss');
-  assert.equal(elite.brain.maxHp,Math.round(CHAPTER_COMBAT['hobgoblin-boss'].hp*1.2*.6));assert.ok(elite.waveElite);
+  assert.equal(elite.brain.maxHp,Math.round(CHAPTER_COMBAT['hobgoblin-boss'].hp*1.2*.6*3));assert.ok(elite.waveElite);
   assert.equal(raid.left,6);
  }finally{
   setEnemyTravelRule(null);raid.dispose();

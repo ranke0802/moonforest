@@ -992,7 +992,8 @@ export function createVillageDoppelganger({
         rTrailBlade[1][0] = rm.tipWorld.x; rTrailBlade[1][1] = rm.tipWorld.y; rTrailBlade[1][2] = rm.tipWorld.z;
         rTrailPrev[0][0] = rm.prevGuardWorld.x; rTrailPrev[0][1] = rm.prevGuardWorld.y; rTrailPrev[0][2] = rm.prevGuardWorld.z;
         rTrailPrev[1][0] = rm.prevTipWorld.x; rTrailPrev[1][1] = rm.prevTipWorld.y; rTrailPrev[1][2] = rm.prevTipWorld.z;
-        rivalTrail.update(rTrailSample, 'longsword', trailClock, 'original', 0, 'ember');
+        const rTier = (rTr?.powerTier ?? 1) >= 3 || rTr?.heavy ? 'ember' : 'slash';
+        rivalTrail.update(rTrailSample, 'longsword', trailClock, 'original', 0, rTier);
       } else {
         rivalTrail.update(null, 'idle', trailClock);
       }

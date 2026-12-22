@@ -85,8 +85,9 @@ function strikeBaseDamage(tr) {
   if (!tr) return 20;
   if (tr.arcStyle === 'thrust') return 25;
   if (tr.arcStyle === 'behind_head') return 28;
+  if (tr.arcStyle === 'spin_cleave') return 36;
   const tier = tr.powerTier ?? 1;
-  if (tier >= 3) return 34;
+  if (tier >= 3) return 36;
   if (tier === 2) return 26;
   return 20;
 }
@@ -183,9 +184,21 @@ export function createV03LongswordRuntime({
   const strikePrev = [[0, 0, 0], [0, 0, 0]];
   const strikeAxis = [1, 0, 0];
   const strikeLateral = { axis: strikeAxis, halfWidth: 0.34 };
-  const strikeWindow = { id: 'longsword', damage: 20, interruptsBoss: false, halfWidth: 0.34 };
+  const strikeWindow = { id: 'longsword', damage: 20, heavy: false, interruptsBoss: false, halfWidth: 0.34 };
   const strikeContact = { window: strikeWindow, blade: strikeBlade, previous: strikePrev, lateral: strikeLateral };
   const strikeContacts = [strikeContact];
+  const radialOrigin = { x: 0, y: 0, z: 0 };
+  let radialRadiusNow = 0;
+  const spinRadialAttack = {
+    contains(pos, nav, extraRadius = 0) {
+      if (!pos || !(radialRadiusNow > 0)) return false;
+      const dx = pos.x - radialOrigin.x, dz = pos.z - radialOrigin.z;
+      const limit = radialRadiusNow + Math.max(0, extraRadius || 0);
+      if (dx * dx + dz * dz > limit * limit) return false;
+      if (Math.abs((pos.y ?? radialOrigin.y) - radialOrigin.y) > 2.2) return false;
+      return !nav?.segmentClear || nav.segmentClear(radialOrigin, pos, 0, true);
+    },
+  };
   const strikeSample = {
     actionId: 0,
     elapsed: 0,
@@ -195,6 +208,7 @@ export function createV03LongswordRuntime({
     contacts: strikeContacts,
     bladeRadius: 0.14,
     powerTier: 1,
+    radialAttack: null,
     wave: null,
   };
   const waveSpec = {
@@ -1045,8 +1059,12 @@ export function createV03LongswordRuntime({
             getWorld?.()?.v03?.wrestleBurst?.(tgt.actor.position);
             const battle = getBattle?.();
             const pushed = battle?.applyShieldPush?.(actor.position, actor.rotation.y, 18) ?? false;
-            if (!pushed && typeof tgt.brain?.takeDamage === 'function') {
-              tgt.brain.takeDamage(18, { stagger: true, heavy: true });
+            if (typeof tgt.brain?.hit === 'function' && !pushed) {
+              tgt.brain.hit({ damage: 18, heavy: true, knockdown: true, stun: 0.55 });
+              vWrestlePos.copyFrom(tgt.actor.position); vWrestlePos.y += 1.1;
+              showDamageNumber?.(vWrestlePos, 18, true, 'enemy');
+            } else if (!pushed && typeof tgt.brain?.takeDamage === 'function') {
+              tgt.brain.takeDamage(18, { stagger: true, heavy: true, knockdown: true });
               vWrestlePos.copyFrom(tgt.actor.position); vWrestlePos.y += 1.1;
               showDamageNumber?.(vWrestlePos, 18, true, 'enemy');
             }
@@ -1096,8 +1114,36 @@ export function createV03LongswordRuntime({
       ? 0.5
       : (isStrikingNow ? 1.45 : (sprinting ? runSpd * 1.52 : (isBackpedalStance ? backpedalStanceSpd : (isStrafeStance ? 2.05 : 2.85))));
 
-    let dx = aFwdX * ls.stepDeltaFwd + aRightX * ls.stepDeltaRight;
-    let dz = aFwdZ * ls.stepDeltaFwd + aRightZ * ls.stepDeltaRight;
+    // Vom Tag 4x explosive dash (`stopAtEnemy`): brake sharply right in front of the nearest enemy
+    // along the dash corridor so the player NEVER passes through the foe and lands the mid-dash circle cleave cleanly!
+    let stepFwd = ls.stepDeltaFwd;
+    if (ls.transition?.stopAtEnemy && stepFwd > 1e-4) {
+      let maxAllowedFwd = stepFwd;
+      const checkDashStop = (ex, ez, foeR) => {
+        const rx = ex - actor.position.x, rz = ez - actor.position.z;
+        const fwdProj = rx * aFwdX + rz * aFwdZ;
+        if (fwdProj <= 0.15 || fwdProj > 6.5) return;
+        const latProj = Math.abs(rx * aRightX + rz * aRightZ);
+        if (latProj > (foeR + 0.95)) return;
+        const stopDist = foeR + 0.92;
+        const room = Math.max(0, fwdProj - stopDist);
+        if (room < maxAllowedFwd) maxAllowedFwd = room;
+      };
+      const dopStop = getDoppelganger?.();
+      if (dopStop?.active && dopStop.position) checkDashStop(dopStop.position.x, dopStop.position.z, 0.45);
+      const battleStop = getBattle?.();
+      if (battleStop?.encounters?.length) {
+        for (let i = 0; i < battleStop.encounters.length; i++) {
+          const foe = battleStop.encounters[i];
+          if (!foe?.active || foe.corpseGone || !(foe.brain?.hp > 0) || !foe.actor?.position) continue;
+          checkDashStop(foe.actor.position.x, foe.actor.position.z, foe.radius ?? foe.bodyRadius ?? 0.48);
+        }
+      }
+      stepFwd = maxAllowedFwd;
+    }
+
+    let dx = aFwdX * stepFwd + aRightX * ls.stepDeltaRight;
+    let dz = aFwdZ * stepFwd + aRightZ * ls.stepDeltaRight;
     if (walkMag > 0.05) {
       dx += uDirX * stanceWalkSpeed * walkMag * dt;
       dz += uDirZ * stanceWalkSpeed * walkMag * dt;
@@ -1231,10 +1277,12 @@ export function createV03LongswordRuntime({
     // Build main-game compatible strike sample whenever cutting/thrusting so ALL monsters & scenery react!
     if (!ls.activeCut) return null;
     const baseDmg = strikeBaseDamage(tr);
-    const boosted = boostSwordStrike({ id: tr?.kind ?? 'longsword', damage: baseDmg, interruptsBoss: pTier >= 3 }, attackBonus);
+    const isHeavyStrike = Boolean(pTier >= 3 || tr?.heavy || tr?.arcStyle === 'thrust' || tr?.arcStyle === 'execute_neck' || tr?.arcStyle === 'spin_cleave');
+    const boosted = boostSwordStrike({ id: tr?.kind ?? 'longsword', damage: baseDmg, heavy: isHeavyStrike, interruptsBoss: isHeavyStrike }, attackBonus);
     strikeWindow.id = boosted.id;
     strikeWindow.damage = boosted.damage;
-    strikeWindow.interruptsBoss = !!boosted.interruptsBoss;
+    strikeWindow.heavy = isHeavyStrike;
+    strikeWindow.interruptsBoss = isHeavyStrike;
     strikeBlade[0][0] = m.guardWorld.x; strikeBlade[0][1] = m.guardWorld.y; strikeBlade[0][2] = m.guardWorld.z;
     strikeBlade[1][0] = m.tipWorld.x; strikeBlade[1][1] = m.tipWorld.y; strikeBlade[1][2] = m.tipWorld.z;
     strikePrev[0][0] = m.prevGuardWorld.x; strikePrev[0][1] = m.prevGuardWorld.y; strikePrev[0][2] = m.prevGuardWorld.z;
@@ -1247,6 +1295,14 @@ export function createV03LongswordRuntime({
     strikeSample.elapsed = ls.phase;
     strikeSample.bladeRadius = (dimensions?.bladeRadius ?? 0.12) * reach;
     strikeSample.powerTier = pTier;
+    if (tr?.radialRadius > 0) {
+      radialOrigin.x = actor.position.x; radialOrigin.y = actor.position.y; radialOrigin.z = actor.position.z;
+      radialRadiusNow = tr.radialRadius * reach;
+      strikeSample.radialAttack = spinRadialAttack;
+    } else {
+      radialRadiusNow = 0;
+      strikeSample.radialAttack = null;
+    }
 
     // Directional Sword Wave trigger (when player has learned the Sword Wave passive):
     // fires ONCE per strike right as the blade sweeps through the strike core, tilted to match the swing plane!

@@ -64,7 +64,8 @@ export function tuneWaveFoe(enc,kind,plan){
   const profile={...base,damage:Math.round(base.damage*damageScale)};enc.profile=profile;
   // Melee and boss moves carry the brain's (unscaled) damage; shots read enc.profile.
   enc.attackDamage=event=>event?.damage!=null?Math.round(event.damage*damageScale):profile.damage;
-  if(enc.brain){enc.brain.maxHp=enc.brain.hp=Math.max(1,Math.round(base.hp*hpScale));}
+  const v03Mul=enc.world?.gameplayV03===true?3:1;
+  if(enc.brain){enc.brain.maxHp=enc.brain.hp=Math.max(1,Math.round(base.hp*hpScale*v03Mul));}
  }
  enc.waveElite=elite;enc.v03Tuned=true;
 }
