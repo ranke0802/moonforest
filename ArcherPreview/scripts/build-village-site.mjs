@@ -31,7 +31,8 @@ function contentReferences(value,result=[]){
 // Both './content/' and sky.json's 'content/' spelling resolve identically.
 // skipManifest/scan/skipContent: the 0.3-only deployment (edition-deployment.mjs) leaves out manifests no 0.3
 // path opens, reads a manifest's references from a pruned copy and drops named content files.
-export async function collectVillageSiteFiles(publicDirectory,{requireCompleteVillage=true,catalog=ASSET_CATALOG,skipManifest=null,scan=null,skipContent=null}={}){
+// onAbsent(path): called for a content file that is not on disk, instead of failing (only for a listing that publishes nothing).
+export async function collectVillageSiteFiles(publicDirectory,{requireCompleteVillage=true,catalog=ASSET_CATALOG,skipManifest=null,scan=null,skipContent=null,onAbsent=null}={}){
   const publicRoot=resolve(publicDirectory),assetsRoot=resolve(publicRoot,'assets'),files=new Map(),pending=[];
   const manifests=(await readdir(assetsRoot,{withFileTypes:true})).filter(e=>e.isFile()&&e.name.endsWith('.json')&&!['village-fixture.json','resource-index.json'].includes(e.name)&&!skipManifest?.(e.name));
   if(requireCompleteVillage){
@@ -65,7 +66,8 @@ export async function collectVillageSiteFiles(publicDirectory,{requireCompleteVi
   }
   while(pending.length){
     const {absolute,local}=pending.pop();if(files.has(local))continue;
-    const bytes=await readFile(absolute),name=local.split('/').at(-1);
+    let bytes;try{bytes=await readFile(absolute);}catch(error){if(error.code!=='ENOENT'||!onAbsent)throw error;onAbsent(local);continue;}
+    const name=local.split('/').at(-1);
     if(hash(bytes)!==name.slice(0,64))throw new Error(`Content hash mismatch: ${local}`);
     files.set(local,{absolute,bytes:bytes.length});
     if(local.endsWith('.gltf')){
