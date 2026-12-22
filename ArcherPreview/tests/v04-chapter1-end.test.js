@@ -105,3 +105,56 @@ test('a new game that begins in chapter 1 still earns chapter 2: locked in its r
   assert.equal(h.shell.screen,'play');await toTitle(h);await panel(h,3);assert.equal(detail(h,2),words.locked);assert.equal(h.document.querySelector('[data-chapter="2"]').disabled,true);
  }finally{h.shell.dispose?.();}
 });
+
+test('the light leads home from every map, and to the gate from inside the village',async()=>{
+ const missing=[];
+ for(const [id,step] of [['M14',0],['M14',1],['M09',0],['M09',1],['M13',0]])for(const map of ['witch-cave','monster-forest','great-plains','village']){
+  const h=harness(reloaded(seedSlot({cursor:at(id,step),map}))),p=createPlayer(h,{notes:[]});
+  try{
+   h.finishSplash();await h.reveal();await settle(40);Object.assign(h.player.position,map==='village'?{x:-20,z:0}:{x:0,z:0});p.frames(30);
+   if(!h.shell.inspect().story.guide&&!h.shell.story.dialogueOpen)missing.push(id+'/'+step+'@'+map);
+  }finally{h.shell.dispose?.();}
+ }
+ assert.deepEqual(missing,[]);
+});
+
+test('to the title in the middle of a scene of the ending: nothing is told by it, the scene waits, the pad is free after it',{timeout:120000},async()=>{
+ for(const [id,step,scene] of [['M14',0,true],['M14',1,false],['M09',1,false],['M13',0,true]]){
+  const name=id+'/'+step,h=harness(seedSlot({cursor:at(id,step),map:'village'})),notes=[],p=createPlayer(h,{notes}),pad=watchControls(h),quest=QUESTS[index(id)].steps[step];
+  try{
+   h.finishSplash();await h.reveal();await panel(h);await press(h,'[data-chapter="1"]',40);p.frames(3);
+   const open=async()=>{
+    if(scene){if(quest.at)Object.assign(h.player.position,{x:quest.at.x,z:quest.at.z});for(let i=0;i<60&&!h.shell.story.dialogueOpen;i++){p.frames(10);await settle(2);}}
+    else{const who=h.shell.story.castVisual(quest.targets[0]).position;Object.assign(h.player.position,{x:who.x,z:who.z});p.frames(2);h.click('.v03-prompt');await settle(2);}
+    assert.equal(h.shell.story.dialogueOpen,true,name+' opens');
+   };
+   const before=h.save.journey.getItem(questKey(1)),purse=h.wallet.balance;
+   for(const lines of [0,2]){
+    await open();for(let i=0;i<lines;i++){h.click('.v03-dialogue-next');await settle(1);}
+    await toTitle(h);assert.equal(h.shell.story.dialogueOpen,false);assert.equal(h.document.querySelector('.v03-chapter-end'),null);
+    assert.equal(h.save.journey.getItem(questKey(1)),before,name+' is not told by leaving');assert.equal(h.wallet.balance,purse);
+    await panel(h);await press(h,'[data-chapter="1"]',40);p.frames(3);assert.equal(h.shell.screen,'play');
+   }
+   await open();await p.finish();if(id==='M13')await settle(40);else p.frames(20);
+   assert.notEqual(h.save.journey.getItem(questKey(1)),before,name+' is told once it is heard');
+   assert.ok(pad.longest<=2,name+': '+pad.longest);assert.deepEqual(stuck(notes),[]);
+  }finally{h.shell.dispose?.();}
+ }
+});
+
+test('the wagon scene cut short by the title at any moment: camera, pad and wolf are as after the whole of it',{timeout:120000},async()=>{
+ const seeded=seedSlot({cursor:told}),h=harness(seeded),notes=[],p=createPlayer(h,{notes}),pad=watchControls(h);
+ try{
+  h.finishSplash();await h.reveal();
+  for(const seconds of [1,7,12,15,17,19,21]){
+   await press(h,'[data-action="new"]');await press(h,'.v03-slot[data-slot="3"]');if(h.document.querySelector('.v03-panel-accept'))await press(h,'.v03-panel-accept');await press(h,'[data-chapter="1"]',40);
+   for(let i=0;i<seconds*60;i++)h.update(1/60);
+   assert.equal(h.shell.story.sceneActive,true,'still riding at '+seconds);assert.equal(h.document.querySelector('.v03-wake-veil'),null);
+   await toTitle(h);assert.equal(h.shell.story.sceneActive,false);assert.deepEqual(pad.limits(),pad.first,'limits at '+seconds);
+   h.summons.length=0;await panel(h,3);await press(h,'[data-chapter="1"]',40);p.frames(60);
+   assert.equal(h.shell.screen,'play');assert.equal(p.log().quest().id,'M00');assert.equal(h.shell.story.sceneActive,false,'the ride is not told twice');
+   assert.ok(h.summons.some(row=>row.startsWith('gray-wolf')),'a wolf to fight at '+seconds);assert.ok(pad.held<=2,'pad at '+seconds+': '+pad.held);
+   await toTitle(h);
+  }
+ }finally{h.shell.dispose?.();}
+});
