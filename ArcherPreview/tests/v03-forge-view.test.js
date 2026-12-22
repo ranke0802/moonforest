@@ -360,8 +360,8 @@ test('reduced motion keeps the ring and drops the 2D sparks; the bench CSS keeps
  assert.equal(value('.mf-town-shop.is-bench button','min-height'),'44px');
  assert.equal(value('.mf-forge-rings circle','vector-effect'),'non-scaling-stroke');
  assert.equal(value('#app[data-forge-bench]>:not(#viewport):not(.mf-town-shop):not(#loading)','visibility'),'hidden');
- // Nothing under 12px (0.75rem) in the bench.
- css.walkDecls('font-size',decl=>{for(const m of decl.value.matchAll(/([\d.]+)(rem|px)/g)){const px=m[2]==='rem'?16*Number(m[1]):Number(m[1]);assert.ok(px>=12,decl.parent.selector+' '+decl.value);}});
+ // Nothing under 13px in the bench.
+ css.walkDecls('font-size',decl=>{for(const m of decl.value.matchAll(/([\d.]+)(rem|px)/g)){const px=m[2]==='rem'?16*Number(m[1]):Number(m[1]);assert.ok(px>=13,decl.parent.selector+' '+decl.value);}});
 });
 test('every attempt counts and is saved at once; it wears the maximum by 3 to 6 (by its grade) and never restores durability',()=>{
  // forgeWear: 3 (20%), 4 (50%), 5 (20%), 6 (10%). Four is the usual loss.

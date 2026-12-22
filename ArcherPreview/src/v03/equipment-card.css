@@ -18,7 +18,7 @@
 :is(.mf-equipment-icon,.mf-town-item-icon)[data-quality=excellent]{border-color:#e0675a;box-shadow:0 0 0 1px #e0675a66,0 0 9px #d9483a70}
 :is(.mf-equipment-icon,.mf-town-item-icon)[data-quality=legendary]{border-color:#f2c84b;box-shadow:0 0 0 1px #f2c84b80,0 0 11px #ffcf4a8c}
 .mf-craft-name[data-quality=sharp]{color:#8fe39a}.mf-craft-name[data-quality=excellent]{color:#ff8f80}.mf-craft-name[data-quality=legendary]{color:#ffd76a}
-.mf-craft-qualities{list-style:none;margin:.35rem 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.1rem .6rem;font-size:.8rem}
+.mf-craft-qualities{list-style:none;margin:.35rem 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.1rem .6rem;font-size:.82rem}
 .mf-craft-qualities li{display:flex;justify-content:space-between;gap:.4rem}
 .mf-craft-qualities li[data-quality=sharp] b{color:#8fe39a}.mf-craft-qualities li[data-quality=excellent] b{color:#ff8f80}.mf-craft-qualities li[data-quality=legendary] b{color:#ffd76a}
 .mf-craft-qualities b{font-weight:400}

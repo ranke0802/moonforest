@@ -29,9 +29,9 @@ const wrapAngle = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 const STYLE_ID = 'v03-doppelganger-style';
 const STYLE_CSS = `
-.v03-dop-hud{position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:28;display:flex;flex-direction:column;align-items:center;gap:5px;pointer-events:none;width:min(520px,calc(100vw - 24px))}
+.v03-dop-hud{position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:28;display:flex;flex-direction:column;align-items:center;gap:5px;pointer-events:none;width:min(640px,calc(100vw - 24px))}
 .v03-dop-hud[hidden]{display:none!important}
-.v03-dop-bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;width:100%;padding:6px 12px;border-radius:12px;background:rgba(12,16,22,.82);border:1px solid rgba(235,212,150,.32);box-shadow:0 6px 20px rgba(0,0,0,.45);color:#f3ebd6;font:600 11.5px/1.2 system-ui,'Malgun Gothic',sans-serif;pointer-events:auto}
+.v03-dop-bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;width:100%;padding:6px 12px;border-radius:12px;background:rgba(12,16,22,.82);border:1px solid rgba(235,212,150,.32);box-shadow:0 6px 20px rgba(0,0,0,.45);color:#f3ebd6;font:600 13px/1.2 system-ui,'Malgun Gothic',sans-serif;pointer-events:auto}
 .v03-dop-side{display:flex;flex-direction:column;gap:3px;min-width:0}
 .v03-dop-lbl{display:flex;justify-content:space-between;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .v03-dop-track{height:7px;border-radius:4px;background:rgba(255,255,255,.14);overflow:hidden}
@@ -44,19 +44,19 @@ const STYLE_CSS = `
 .v03-dop-stam.is-right>i{margin-left:auto;background:linear-gradient(90deg,#ffe07a,#e8b948)}
 .v03-dop-stam.is-low>i{background:linear-gradient(90deg,#e05a47,#ff9676)}
 .v03-dop-stam.is-recovering>i{background:linear-gradient(90deg,#68d8c8,#b6f4e4)}
-.v03-dop-stam-val{font:700 10px/1 system-ui,'Malgun Gothic',sans-serif;color:#ffe69a;min-width:34px;text-align:right;white-space:nowrap}
+.v03-dop-stam-val{font:700 13px/1 system-ui,'Malgun Gothic',sans-serif;color:#ffe69a;min-width:46px;text-align:right;white-space:nowrap}
 .v03-dop-stam-row.is-right .v03-dop-stam-val{text-align:left}
 .v03-dop-poise{height:2.5px;border-radius:2px;background:rgba(255,255,255,.08);overflow:hidden}
 .v03-dop-poise>i{display:block;height:100%;background:#96b8dc;transition:width .08s}
 .v03-dop-poise.is-right>i{margin-left:auto}
 .v03-dop-mid{display:flex;flex-direction:column;align-items:center;gap:4px}
-.v03-dop-pill{padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.1);font-size:11px;white-space:nowrap}
+.v03-dop-pill{padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.1);font-size:13px;white-space:nowrap}
 .v03-dop-pill.is-bound{background:rgba(242,208,114,.28);color:#fff2be;border:1px solid rgba(255,230,140,.6)}
 .v03-dop-actions{display:flex;gap:5px}
-.v03-dop-btn{padding:3px 9px;border-radius:6px;border:1px solid rgba(235,212,150,.4);background:rgba(30,36,44,.9);color:#f5ebd0;font:600 11px/1.2 system-ui,'Malgun Gothic',sans-serif;cursor:pointer}
+.v03-dop-btn{padding:3px 9px;border-radius:6px;border:1px solid rgba(235,212,150,.4);background:rgba(30,36,44,.9);color:#f5ebd0;font:600 13px/1.2 system-ui,'Malgun Gothic',sans-serif;cursor:pointer}
 .v03-dop-btn:hover{background:rgba(56,64,76,.95)}
 .v03-dop-btn.is-exit{border-color:rgba(235,118,104,.55);color:#ffd4ce}
-.v03-dop-banner{padding:4px 12px;border-radius:999px;background:rgba(14,18,24,.78);border:1px solid rgba(235,212,150,.28);color:#f5ebd0;font:600 12px/1.3 system-ui,'Malgun Gothic',sans-serif;text-align:center;max-width:100%}
+.v03-dop-banner{padding:4px 12px;border-radius:999px;background:rgba(14,18,24,.78);border:1px solid rgba(235,212,150,.28);color:#f5ebd0;font:600 13px/1.3 system-ui,'Malgun Gothic',sans-serif;text-align:center;max-width:100%}
 .v03-dop-banner.is-bind{border-color:#f2d072;color:#fff3bf}
 .v03-dop-banner.is-counter{border-color:#7be0a2;color:#d6ffdf}
 .v03-dop-banner.is-warn{border-color:#f07864;color:#ffd8d0}

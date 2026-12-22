@@ -62,7 +62,7 @@ html[lang=ko] .mf-town-shop{word-break:keep-all}
  .mf-town-shop[data-mode=shop] .mf-shop-row{gap:.45rem;padding:.42rem .25rem;min-height:3.4rem;height:auto;align-items:center;align-self:stretch;overflow:hidden;box-sizing:border-box}
  .mf-shop-row>.mf-town-item-icon{--mf-item-icon-size:28px}
  .mf-shop-row strong{font-size:.92rem;line-height:1.25;overflow-wrap:anywhere}
- .mf-shop-row small{font-size:.78rem;line-height:1.28;overflow-wrap:anywhere}
+ .mf-shop-row small{font-size:.82rem;line-height:1.28;overflow-wrap:anywhere}
  .mf-shop-price{min-width:0}
  .mf-shop-step{gap:.15rem}.mf-shop-step output{min-width:1.4rem}
  .mf-town-shop[data-mode=shop]>.mf-shop-receipt{grid-column:1/-1;grid-row:3;margin:.2rem 0 0;font-size:.85rem}
@@ -93,10 +93,10 @@ html[lang=ko] .mf-town-shop{word-break:keep-all}
 
 /* U24 (2026-11-29): why + is greyed out. U25: a trade answers — the balance pops, the change
    floats up from it, the receipt line pops once. transform/opacity only; none with reduced motion. */
-.mf-shop-row .mf-shop-why{color:#f0a070;font-size:.82em}
+.mf-shop-row .mf-shop-why{color:#f0a070;font-size:max(13px,.82em)}
 .mf-shop-purse{position:relative}.mf-shop-purse>strong{display:inline-block}
 .mf-shop-purse>strong.is-changed{animation:mf-shop-gold .5s cubic-bezier(.2,.8,.3,1.4)}
-.mf-shop-delta{position:absolute;right:0;top:-.2em;font-size:.85em;white-space:nowrap;pointer-events:none;opacity:0;animation:mf-shop-delta 1.4s ease-out}
+.mf-shop-delta{position:absolute;right:0;top:-.2em;font-size:max(13px,.85em);white-space:nowrap;pointer-events:none;opacity:0;animation:mf-shop-delta 1.4s ease-out}
 .mf-shop-delta[data-sign=down]{color:#f0a070}.mf-shop-delta[data-sign=up]{color:#8df3b1}
 .mf-shop-receipt.is-done{animation:mf-shop-receipt .45s cubic-bezier(.2,.8,.3,1.4)}
 @keyframes mf-shop-gold{0%{transform:scale(1)}40%{transform:scale(1.25)}100%{transform:scale(1)}}
@@ -122,7 +122,7 @@ html[data-mf-motion=reduce] :is(.mf-shop-purse>strong.is-changed,.mf-shop-receip
 .mf-bench-picker-btn>.mf-town-item-icon,.mf-bench-picker-item>.mf-town-item-icon{--mf-item-icon-size:26px;flex:none}
 .mf-bench-picker-label{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.15rem .5rem}
 .mf-bench-picker-label>strong{font-weight:700;font-size:.95rem;color:#fff3d8;overflow-wrap:anywhere}
-.mf-bench-picker-label>small{color:var(--mf-text-3);font-size:.78rem;white-space:nowrap}
+.mf-bench-picker-label>small{color:var(--mf-text-3);font-size:.82rem;white-space:nowrap}
 .mf-bench-picker-menu{position:absolute;left:0;right:0;top:100%;z-index:20;list-style:none;margin:.25rem 0 0;padding:.25rem;display:grid;gap:.2rem;max-height:13rem;overflow:auto;overscroll-behavior:contain;
  border:1px solid var(--mf-gold-hi);border-radius:.4rem;background:#0f1d16fa;box-shadow:0 12px 28px #000d}
 .mf-bench-picker-menu[hidden]{display:none}
@@ -131,5 +131,5 @@ html[data-mf-motion=reduce] :is(.mf-shop-purse>strong.is-changed,.mf-shop-receip
 .mf-town-shop .mf-bench-picker-item:hover,.mf-town-shop .mf-bench-picker-item:focus-visible{background:#ffffff14;border-color:var(--mf-line-soft)}
 .mf-town-shop .mf-bench-picker-item[aria-selected=true]{background:var(--mf-panel-selected);border-color:var(--mf-gold-hi)}
 .mf-bench-picker-check{flex:none;width:1rem;text-align:center;color:var(--mf-gold-hi);font-weight:700}
-.mf-bench-badge{flex:none;font-style:normal;font-size:12px;line-height:1.2;padding:1px 6px;border-radius:3px;border:1px solid var(--mf-line-soft);background:#1b3326;color:#9df0bc}
+.mf-bench-badge{flex:none;font-style:normal;font-size:13px;line-height:1.2;padding:1px 6px;border-radius:3px;border:1px solid var(--mf-line-soft);background:#1b3326;color:#9df0bc}
 .mf-bench-badge.is-broken{border-color:#d96d5a;background:#3a1914;color:#ffc0a4}

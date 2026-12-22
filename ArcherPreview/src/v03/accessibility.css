@@ -63,7 +63,7 @@ html[data-edition="moonforest-0.4"] #app[data-hud-input=touch] :is(.action-contr
 
 /* ----- Title: "continue" names the record it continues. */
 .v03-menu-item .v03-menu-label{display:block}
-.v03-menu-item .v03-menu-detail{display:block;margin-top:2px;font-size:max(12px,.7em);letter-spacing:.04em;line-height:1.35;opacity:.8;max-width:min(30em,calc(70vw / var(--v03-ui,1)));white-space:normal;overflow-wrap:anywhere}
+.v03-menu-item .v03-menu-detail{display:block;margin-top:2px;font-size:max(13px,.7em);letter-spacing:.04em;line-height:1.35;opacity:.8;max-width:min(30em,calc(70vw / var(--v03-ui,1)));white-space:normal;overflow-wrap:anywhere}
 
 /* ----- Colour is not the only cue: the bound record and the current language
    were told by a gold border alone; they also get a check mark (no new text). */

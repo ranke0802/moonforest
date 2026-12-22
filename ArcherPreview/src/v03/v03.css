@@ -76,10 +76,10 @@ html[data-v03-screen="opening"] #app>:not(#viewport):not(#loading):not(dialog){v
 .v03-veil-bar{position:absolute;left:0;right:0;bottom:0;height:3px;background:#ffffff35}
 .v03-veil-bar>i{position:absolute;inset:0;background:#e9d8af;transform:scaleX(0);transform-origin:0 50%;transition:transform .12s linear}
 .v03-veil-footer{position:absolute;left:max(24px,env(safe-area-inset-left));right:max(18px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));pointer-events:none}
-.v03-veil-note{flex-wrap:wrap;margin:0;display:flex;align-items:baseline;gap:.9em;font-size:12px;letter-spacing:.24em;color:#ece0bc;opacity:.7;pointer-events:none;row-gap:.25em}
+.v03-veil-note{flex-wrap:wrap;margin:0;display:flex;align-items:baseline;gap:.9em;font-size:13px;letter-spacing:.24em;color:#ece0bc;opacity:.7;pointer-events:none;row-gap:.25em}
 .v03-veil-pct{font-weight:400;color:#f6d566;letter-spacing:.08em;min-width:3.2em}
 .v03-veil-left{color:#ebe3cb;letter-spacing:.04em;font-variant-numeric:tabular-nums}
-.v03-veil-memory{margin:0 0 .55em;font-size:12px;letter-spacing:.2em;color:#ece0bc;opacity:0;pointer-events:none;transition:opacity 1.2s ease}
+.v03-veil-memory{margin:0 0 .55em;font-size:13px;letter-spacing:.2em;color:#ece0bc;opacity:0;pointer-events:none;transition:opacity 1.2s ease}
 .v03-veil.is-first .v03-veil-memory{opacity:.5}
 .v03-title.has-panel .v03-title-inner,.v03-title.has-panel .v03-title-update{opacity:.25;pointer-events:none}
 .v03-title:not(.scene-ready) .v03-title-update{opacity:0;pointer-events:none}
@@ -88,11 +88,11 @@ html[data-v03-screen="opening"] #app>:not(#viewport):not(#loading):not(dialog){v
 .v03-title-update:active:not(:disabled){transform:scale(var(--mf-press-scale,.94))}
 .v03-title-update:disabled{opacity:.6;cursor:default}
 .v03-title-update-dot{width:6px;height:6px;border-radius:50%;background:#f6d566;box-shadow:0 0 8px #f6d566aa;flex:none}
-.v03-title-kicker{margin:0 0 clamp(1px,calc(.6dvh / var(--v03-ui,1)),6px);font-size:clamp(12px,calc(1.6vmin / var(--v03-ui,1)),16px);letter-spacing:.42em;line-height:1.2;color:var(--v03-gold);opacity:.88}
+.v03-title-kicker{margin:0 0 clamp(1px,calc(.6dvh / var(--v03-ui,1)),6px);font-size:clamp(13px,calc(1.6vmin / var(--v03-ui,1)),16px);letter-spacing:.42em;line-height:1.2;color:var(--v03-gold);opacity:.88}
 .v03-title-logo{margin:0;font-size:clamp(26px,calc(8.2vmin / var(--v03-ui,1)),84px);font-weight:700;letter-spacing:.14em;line-height:1.02;color:#f4ead0;text-shadow:0 3px 16px #000c,0 1px 0 #0b0e0c}
 .v03-title-crest{display:flex;align-items:center;margin:clamp(6px,calc(1.2dvh / var(--v03-ui,1)),10px) 0 clamp(2px,calc(.5dvh / var(--v03-ui,1)),4px);color:var(--v03-gold);pointer-events:none}
 .v03-title-crest svg{width:clamp(150px,calc(24vw / var(--v03-ui,1)),280px);height:2px;display:block}
-.v03-title-sub{margin:clamp(1px,calc(.7dvh / var(--v03-ui,1)),6px) 0 0;font-size:clamp(12px,calc(1.8vmin / var(--v03-ui,1)),17px);letter-spacing:.22em;line-height:1.2;opacity:.78}
+.v03-title-sub{margin:clamp(1px,calc(.7dvh / var(--v03-ui,1)),6px) 0 0;font-size:clamp(13px,calc(1.8vmin / var(--v03-ui,1)),17px);letter-spacing:.22em;line-height:1.2;opacity:.78}
 .v03-menu{display:flex;flex-direction:column;align-items:flex-start;gap:clamp(1px,calc(.45dvh / var(--v03-ui,1)),6px)}
 .v03-menu-item{position:relative;min-height:clamp(28px,calc(4.8dvh / var(--v03-ui,1)),38px);padding:clamp(2px,calc(.5dvh / var(--v03-ui,1)),5px) 26px clamp(2px,calc(.5dvh / var(--v03-ui,1)),5px) 22px!important;font-size:clamp(15px,calc(2.9vmin / var(--v03-ui,1)),24px)!important;line-height:1.2;letter-spacing:.12em;text-align:left;text-shadow:0 1px 6px #000;opacity:.82;transition:opacity .18s ease,transform .18s ease,color .18s ease}
 .v03-menu-continue{margin-bottom:clamp(2px,calc(.6dvh / var(--v03-ui,1)),6px)}
@@ -103,7 +103,7 @@ html[data-v03-screen="opening"] #app>:not(#viewport):not(#loading):not(dialog){v
 .v03-title:focus,.v03-title:not(.is-keyed) .v03-menu-item:focus:not(:focus-visible){outline:none}
 .v03-title.is-keyed .v03-menu-item:focus,.v03-menu-item:focus-visible{outline:2px solid var(--mf-focus);outline-offset:3px}
 .v03-menu-item:disabled{opacity:.3;cursor:default}
-.v03-title-foot{position:absolute;left:max(clamp(28px,calc(7vw / var(--v03-ui,1)),110px),env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));font-size:12px;letter-spacing:.14em;opacity:.5}
+.v03-title-foot{position:absolute;left:max(clamp(28px,calc(7vw / var(--v03-ui,1)),110px),env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));font-size:13px;letter-spacing:.14em;opacity:.5}
 .v03-title-black{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .65s ease}
 .v03-title.is-leaving .v03-title-black{opacity:1;pointer-events:auto}
 
@@ -205,7 +205,7 @@ html[data-v03-screen="play"] .v03-hud{display:block}
 html[data-loading] .v03-hud{display:none}
 .v03-hud [hidden]{display:none!important}
 .v03-quest{position:absolute;left:max(18px,env(safe-area-inset-left));top:clamp(104px,calc(19vh / var(--v03-ui,1)),150px);width:min(266px,calc(37vw / var(--v03-ui,1)));max-width:min(266px,calc(37vw / var(--v03-ui,1)));box-sizing:border-box;padding:7px 12px 7px 12px;border-left:2px solid var(--v03-gold);background:linear-gradient(90deg,#101a14d9,#101a1480 70%,#101a1400)}
-.v03-quest-kicker{display:block;font-size:12px;letter-spacing:.24em;color:var(--v03-gold);opacity:.85}
+.v03-quest-kicker{display:block;font-size:13px;letter-spacing:.24em;color:var(--v03-gold);opacity:.85}
 .v03-quest-title{display:block;margin-top:1px;font-size:clamp(14px,calc(2.3vmin / var(--v03-ui,1)),17px);color:#f4ead0;text-shadow:0 1px 4px #000}
 .v03-quest-objective{margin:3px 0 0;font-size:clamp(13px,calc(2vmin / var(--v03-ui,1)),15px);line-height:1.45;text-shadow:0 1px 4px #000}
 .v03-quest.is-updated .v03-quest-objective{animation:v03-pulse .9s ease}
@@ -217,8 +217,8 @@ html[data-loading] .v03-hud{display:none}
 .v03-quest-errand.is-special .v03-quest-kicker{color:#ff9c9c}
 .v03-quest-errand.is-special .v03-errand-title{color:#ffe0e0}
 .v03-quest-errand.is-special .v03-errand-step{color:#f6d4d4}
-.v03-errand-title{display:block;font-size:clamp(12px,calc(1.9vmin / var(--v03-ui,1)),14px);color:#ece6ff;text-shadow:0 1px 4px #000}
-.v03-errand-step{margin:2px 0 0;font-size:clamp(12px,calc(1.8vmin / var(--v03-ui,1)),13px);line-height:1.4;text-shadow:0 1px 4px #000}
+.v03-errand-title{display:block;font-size:clamp(13px,calc(1.9vmin / var(--v03-ui,1)),14px);color:#ece6ff;text-shadow:0 1px 4px #000}
+.v03-errand-step{margin:2px 0 0;font-size:13px;line-height:1.4;text-shadow:0 1px 4px #000}
 .v03-quest-errand.is-updated .v03-errand-step{animation:v03-pulse .9s ease}
 @keyframes v03-pulse{0%{color:#fff4b8;transform:translateX(6px)}100%{color:inherit;transform:none}}
 /* Tutorial steps (2026-11-20, user): big gold words like the stamina notice.
@@ -245,7 +245,7 @@ html[data-loading] .v03-hud{display:none}
 .v03-prompt-key{display:grid;place-items:center;flex:none;width:30px;height:30px;font-size:15px;font-weight:700;transition:background .15s ease,color .15s ease}
 .v03-prompt-text{display:flex;flex-direction:column;line-height:1.2}
 .v03-prompt-name{font-size:clamp(14px,calc(2.3vmin / var(--v03-ui,1)),17px);letter-spacing:.06em;color:#f2dc9c;font-weight:700}
-.v03-prompt-action{font-size:clamp(12px,calc(1.9vmin / var(--v03-ui,1)),14px);letter-spacing:.08em;color:#e8dfc8;opacity:.85}
+.v03-prompt-action{font-size:clamp(13px,calc(1.9vmin / var(--v03-ui,1)),14px);letter-spacing:.08em;color:#e8dfc8;opacity:.85}
 .v03-prompt-mark{position:absolute;right:12px;top:50%;margin-top:-9px;width:12px;height:18px;display:grid;place-items:center;font-size:14px;font-weight:700;color:#f2dc9c;text-shadow:1px 0 #0b080c,-1px 0 #0b080c,0 1px #0b080c,0 -1px #0b080c}
 .v03-prompt-mark[data-mark='!']{color:#bff0dc}
 .v03-prompt-mark[data-mark='+']{color:#cfc6ee}
@@ -290,7 +290,7 @@ html[lang=ko] .v03-confirm p{word-break:keep-all}
 .v03-dialogue-choices.is-keyed .v03-dialogue-choice.is-selected{background:#cfb77b26!important;border-color:var(--v03-gold)!important;box-shadow:inset 0 0 0 1px #cfb77b66}
 .v03-dialogue-choice[data-mark]::after{content:'!';margin-left:.35em;font-weight:700;color:#f5d897}
 /* The keys as small text at the top right, on the name's line ("E 다음", "WASD 이동 · E 선택"). */
-.v03-dialogue-hint{flex:none;margin-left:auto;font-size:clamp(12px,calc(1.2vmin / var(--v03-ui,1)),16px);letter-spacing:.06em;white-space:nowrap;color:var(--v03-gold);opacity:.7}
+.v03-dialogue-hint{flex:none;margin-left:auto;font-size:clamp(13px,calc(1.2vmin / var(--v03-ui,1)),16px);letter-spacing:.06em;white-space:nowrap;color:var(--v03-gold);opacity:.7}
 .v03-dialogue-hint:empty{display:none}
 @media (pointer:coarse){.v03-dialogue-hint{display:none}}
 /* Skip (U21): a small text button after the key hint; on touch it is the only thing at the right. */
@@ -304,7 +304,7 @@ html[lang=ko] .v03-confirm p{word-break:keep-all}
    380px PC card and the 320px phone card, so other platforms' fonts still fit. */
 .v03-tip-body{margin:5px 0 0;line-height:1.5}
 .v03-tip-lead{display:block;font-size:clamp(13px,calc(2.1vmin / var(--v03-ui,1)),15px);color:#f4ead0}
-.v03-tip-text{display:block;font-size:clamp(12px,calc(1.9vmin / var(--v03-ui,1)),14px);color:#f4ead0c7}
+.v03-tip-text{display:block;font-size:clamp(13px,calc(1.9vmin / var(--v03-ui,1)),14px);color:#f4ead0c7}
 
 .v03-ring{position:absolute;border:3px solid #fff4b8;border-radius:50%;box-shadow:0 0 18px #ffe9a0,inset 0 0 12px #ffe9a080;animation:v03-ring 1.1s ease-in-out infinite}
 @keyframes v03-ring{0%,100%{transform:scale(1);opacity:.95}50%{transform:scale(1.14);opacity:.45}}
@@ -363,7 +363,7 @@ html[data-v03-lock~=attack] #attack-button,html[data-v03-lock~=dodge] #dodge-but
 .mf-potion-bar button:active:not(:disabled){transform:scale(var(--mf-press-scale))}
 .mf-potion-bar button{position:relative;width:39px;height:42px;padding:0;--mf-item-icon-size:30px}
 .mf-potion-bar button:disabled{opacity:.64}
-.mf-potion-bar kbd,.mf-potion-bar small{position:absolute;z-index:1;font:600 12px/1 var(--v03-font);padding:1px 3px}
+.mf-potion-bar kbd,.mf-potion-bar small{position:absolute;z-index:1;font:600 13px/1 var(--v03-font);padding:1px 3px}
 .mf-potion-bar small{background:var(--mf-badge-bg);color:var(--mf-badge-ink);border-radius:var(--mf-radius)}
 .mf-potion-bar kbd{left:1px;top:1px}.mf-potion-bar small{right:1px;bottom:1px}
 #app #potion-button>.mf-potion-current:not([hidden]){position:absolute;inset:17%;z-index:1;display:grid;place-items:center;background:#1b2c22;border-radius:50%;pointer-events:none;--mf-item-icon-size:100%}
@@ -376,7 +376,7 @@ html[data-v03-lock~=move] #joystick,html[data-v03-lock~=move] #joystick-hint{opa
 /* Language row in the game's settings dialog */
 .v03-language-row{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;align-items:center;margin:4px 0 12px;padding:10px 12px;border:1px solid #ae925955;border-radius:6px;background:#ffffff08}
 .v03-language-row select{min-height:44px;font:inherit;color:inherit;background:#22301f;border:1px solid #819071;border-radius:4px;padding:4px 8px}
-.v03-language-row small{grid-column:1/-1;font-size:12px;opacity:.75}
+.v03-language-row small{grid-column:1/-1;font-size:13px;opacity:.75}
 
 /* Language list in title Settings: highlight follows the pointer, a click shows the choice. */
 .v03-language{transition:transform .16s ease,background .16s ease,border-color .16s ease,box-shadow .16s ease,opacity .3s ease}
@@ -433,9 +433,9 @@ html[data-v03-vital] #app #player-hud:before{content:'';position:absolute;left:0
 html[data-v03-vital] #player-hud .v03-vital-player{height:13px;border-radius:1px;border:1px solid #0b080c;background:linear-gradient(180deg,#0a100c,#111b14);box-shadow:0 0 0 1px #c9b98066,-4px 0 0 -1px #e6c97e,4px 0 0 -1px #e6c97e,0 2px 5px #0009,inset 0 1px 3px #000c}
 /* The player's bar is the green of the +5 healing number (.damage-number.heal, #8df3b1). */
 html[data-v03-vital] #player-hud .v03-vital-fill{background:#8df3b1;box-shadow:inset 0 -2px #4fb97f99,inset 0 1px #dcffe966}
-html[data-v03-vital] #app #player-hud #player-health{font-size:clamp(12px,calc(1.5vmin / var(--v03-ui,1)),13px);letter-spacing:.04em;color:#f1e6c6;font-variant-numeric:tabular-nums;text-shadow:0 1px 2px #000,0 0 6px #000a}
+html[data-v03-vital] #app #player-hud #player-health{font-size:13px;letter-spacing:.04em;color:#f1e6c6;font-variant-numeric:tabular-nums;text-shadow:0 1px 2px #000,0 0 6px #000a}
 html[data-v03-vital] #app #player-hud #player-stamina{grid-column:1;grid-row:2;align-self:center;transform:none;width:100%!important;justify-self:stretch;height:4px!important;margin:1px 0 0!important;border:0!important;border-radius:1px;background:#231f12!important;box-shadow:0 0 0 1px #0b080c,0 1px 3px #0008}
-html[data-v03-vital] #app #gold-balance{top:calc(env(safe-area-inset-top) + var(--hud-v1-top,20px) + 38px);left:calc(env(safe-area-inset-left) + var(--hud-v1-edge,18px) + 15px);font-size:clamp(12px,calc(1.5vmin / var(--v03-ui,1)),13px);letter-spacing:.05em;color:#e6c97e;text-shadow:0 1px 2px #000}
+html[data-v03-vital] #app #gold-balance{top:calc(env(safe-area-inset-top) + var(--hud-v1-top,20px) + 38px);left:calc(env(safe-area-inset-left) + var(--hud-v1-edge,18px) + 15px);font-size:13px;letter-spacing:.05em;color:#e6c97e;text-shadow:0 1px 2px #000}
 html[data-v03-vital] .v03-quest{top:calc(env(safe-area-inset-top) + var(--v03-quest-top,95px))}
 html[data-v03-vital],html[data-v03-vital] #app{--v03-quest-top:calc(clamp(20px,calc(4vh / var(--v03-ui,1)),44px) + 73px)}
 
@@ -455,7 +455,7 @@ html[data-v03-vital],html[data-v03-vital] #app{--v03-quest-top:calc(clamp(20px,c
  .v03-slot{grid-template-columns:30px 1fr;column-gap:10px;min-height:48px;padding:6px 12px!important}
  .v03-slot-number{width:30px;height:30px;font-size:14px}
  .v03-slot-title{font-size:14px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
- .v03-slot-detail{font-size:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .v03-slot-detail{font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  .v03-panel-back,.v03-panel-accept{min-height:40px}
 }
 
@@ -491,7 +491,7 @@ html:not([data-v03-screen=play]) #v03-hud-tooltip{display:none}
 html[data-v03-vital] #app #gold-balance:before{content:'';display:inline-block;width:8px;height:8px;margin-right:5px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fbeab4,#e6c97e 45%,#a8833f);box-shadow:0 0 0 1px #0b080c,0 1px 2px #000a;vertical-align:-1px}
 
 /* Keep the weapon beside the purse line, anchored to movable player vitals. */
-.mf-weapon-condition{position:absolute;right:0;top:calc(100% + 3px);display:inline-flex;align-items:center;gap:3px;pointer-events:none;color:#eee3c6;white-space:nowrap;font:600 12px/1 var(--v03-font,sans-serif);font-variant-numeric:tabular-nums;text-shadow:0 1px 2px #000,0 0 3px #000}
+.mf-weapon-condition{position:absolute;right:0;top:calc(100% + 3px);display:inline-flex;align-items:center;gap:3px;pointer-events:none;color:#eee3c6;white-space:nowrap;font:600 13px/1 var(--v03-font,sans-serif);font-variant-numeric:tabular-nums;text-shadow:0 1px 2px #000,0 0 3px #000}
 .mf-weapon-condition .mf-town-item-icon,.mf-weapon-condition .commercial-icon{width:19px;height:19px}
 .mf-weapon-condition[data-low]{color:#ffd080}
 .mf-weapon-condition[data-broken]{color:#ffc0a2}
@@ -551,11 +551,11 @@ html[data-edition] #help-dialog{scale:none;width:min(680px,calc(100vw / var(--v0
 html[data-edition] #help-dialog::backdrop{background:#0009}
 html[data-edition] #help-dialog #close-help{top:8px;right:10px;width:44px;height:44px;color:#e8dec0;background:none;border:0;font-size:24px}
 .v03-guide-title{display:inline-block;margin:0 14px 10px 0;font-size:clamp(17px,2.8vmin,22px);letter-spacing:.14em;color:#f4ead0}
-.v03-guide-mode{display:inline-block;margin:0;font-size:12px;letter-spacing:.2em;color:var(--v03-gold,#cfb77b);opacity:.85}
+.v03-guide-mode{display:inline-block;margin:0;font-size:13px;letter-spacing:.2em;color:var(--v03-gold,#cfb77b);opacity:.85}
 .v03-guide-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px;margin:0}
 .v03-guide-row{display:grid;grid-template-columns:minmax(64px,30%) 1fr;gap:10px;align-items:baseline;padding:6px 10px;background:#ffffff0a;border:1px solid #ae925930;border-radius:4px}
 html[data-edition] #help-dialog .v03-guide-row dt{margin:0;font-size:13px;line-height:1.45;font-weight:700;color:#f4ead0;overflow-wrap:anywhere}
-.v03-guide-row dd{margin:0;font-size:12.5px;line-height:1.45;opacity:.86;overflow-wrap:anywhere}
+.v03-guide-row dd{margin:0;font-size:13px;line-height:1.45;opacity:.86;overflow-wrap:anywhere}
 .v03-guide .is-touch{display:none}
 @media (pointer:coarse){.v03-guide dd.is-touch{display:block}.v03-guide p.is-touch{display:inline-block}.v03-guide .is-keys{display:none}}
 @media (max-width:560px){.v03-guide-list{grid-template-columns:minmax(0,1fr)}}
@@ -580,16 +580,40 @@ html[lang=ko] .v03-tip,html[lang=ko] .v03-dialogue-text,html[lang=ko] .v03-quest
 }
 
 /* ----- Readability and touch targets (2026-11-26, audit "화면·조작"; DESIGN.md:
-   text 13 px and targets 44 px on phones). Nothing below 12 px on 0.3; key caps,
-   counters and the version line stay at 12. The shared sheets (commercial-ui,
-   hud-raster-v1, styles) are overridden here under the 0.3 edition only. ----- */
-html[data-edition="moonforest-0.4"] #app[data-commercial-ui] #dot-minimap>strong{margin-inline:-16px;font-size:12px;line-height:1.3}
-html[data-edition="moonforest-0.4"] #app .action-controls[data-character] #potion-count{font-size:12px}
-html[data-edition="moonforest-0.4"] #app[data-raster-hud] .keyboard-hint strong{display:none;font-size:12px}
+   text 13 px and targets 44 px on phones). 2026-12-22: nothing below 13 px on any
+   screen, key caps, counters and the version line too. The shared sheets (commercial-ui,
+   hud-raster-v1, styles, dot-minimap, hud-layout) are overridden under the edition only. ----- */
+/* A <small> without a size of its own is 5/6 of its parent in every browser (11.7 px in a 14 px menu).
+   No specificity: any rule that sizes one still wins. */
+:where(html[data-edition="moonforest-0.4"]) :where(small){font-size:max(13px,.83em)}
+/* HUD and floating labels: vitals, foe bars, gold on the ground, the streaming note, the cave's look button. */
+html[data-edition="moonforest-0.4"] #app #player-hud,
+html[data-edition="moonforest-0.4"] #app[data-raster-hud] #player-hud[data-hud=fixed],
+html[data-edition="moonforest-0.4"] #app[data-raster-hud][data-hud-input=touch] #player-hud[data-hud=fixed],
+html[data-edition="moonforest-0.4"] #app .boss-hud,
+html[data-edition="moonforest-0.4"] #app>.boss-hud[data-hud],
+html[data-edition="moonforest-0.4"] #app .gold-drop-label,
+html[data-edition="moonforest-0.4"] #app #stream-loading,
+html[data-edition="moonforest-0.4"] #app #map-travel,
+html[data-edition="moonforest-0.4"] #app #cave-inspect,
+html[data-edition="moonforest-0.4"] #app #cave-inspect kbd,
+html[data-edition="moonforest-0.4"] #app[data-raster-hud][data-hud-input] #potion-status{font-size:13px}
+html[data-edition="moonforest-0.4"] #app #cave-inspect{max-width:min(264px,62vw)}
+html[data-edition="moonforest-0.4"] #death-hint{font-size:clamp(13px,1.2vw,14px)}
+html[data-edition="moonforest-0.4"] .boss-acquisition-item{font-size:max(13px,.75em);max-width:120px}
+html[data-edition="moonforest-0.4"] .v03-ls-wrestle-btn>kbd{font-size:13px}
+/* The region dialog's own text and the HUD editor. */
+@media(orientation:landscape) and (max-height:540px){html[data-edition="moonforest-0.4"] #minimap-travel-dialog{font-size:13px}}
+html[data-edition="moonforest-0.4"] .hud-layout-panel :is(small,p,summary),
+html[data-edition="moonforest-0.4"] .hud-layout-panel header+p,
+html[data-edition="moonforest-0.4"] .hud-layout-panel>p{font-size:13px}
+html[data-edition="moonforest-0.4"] #app[data-commercial-ui] #dot-minimap>strong{margin-inline:-16px;font-size:13px;line-height:1.3}
+html[data-edition="moonforest-0.4"] #app .action-controls[data-character] #potion-count{font-size:13px}
+html[data-edition="moonforest-0.4"] #app[data-raster-hud] .keyboard-hint strong{display:none;font-size:13px}
 html[data-edition="moonforest-0.4"] #app[data-hud-input=pc] .keyboard-hint kbd,
 html[data-edition="moonforest-0.4"] #app[data-hud-input=pc] .action-controls :is(#attack-button,#guard-button,#dodge-button){opacity:.48}
 html[data-edition="moonforest-0.4"] #app[data-hud-input=pc] .action-controls :is(#attack-button,#guard-button,#dodge-button):is(:hover,:focus-visible,[data-hud-sprite-state=press],[data-hud-sprite-state=held]){opacity:.9}
-html[data-edition="moonforest-0.4"] #motion-speed-dialog :is(#motion-speed-description,footer span,#state-label,#speed-label,#character-subtitle){font-size:12px}
+html[data-edition="moonforest-0.4"] #motion-speed-dialog :is(#motion-speed-description,footer span,#state-label,#speed-label,#character-subtitle){font-size:13px}
 @media (pointer:coarse){
  .v03-quest-kicker,.v03-errand-title,.v03-errand-step,.v03-prompt-action,.v03-tip-text{font-size:13px}
  html[data-v03-vital] #app #player-hud #player-health,html[data-v03-vital] #app #gold-balance,.mf-weapon-condition{font-size:13px}
@@ -606,7 +630,7 @@ html[data-edition="moonforest-0.4"] #motion-speed-dialog :is(#motion-speed-descr
    the 0.3 font, 3/6 px radii and the one focus ring, the same at the title (no
    commercial frame yet) and in play. Generic selectors, so a group added later
    (accessibility.css) takes the same look; layout and markup are unchanged. ----- */
-html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings{border:1px solid var(--mf-line-mid);border-radius:var(--mf-radius-lg);background:var(--mf-panel);color:var(--mf-text-2);font-family:var(--v03-font);box-shadow:0 18px 60px #000c;width:min(680px,calc(100vw / var(--v03-ui,1) - env(safe-area-inset-left) - env(safe-area-inset-right) - 24px));max-height:calc(100dvh / var(--v03-ui,1) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 18px)}
+html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings{font-size:13px;border:1px solid var(--mf-line-mid);border-radius:var(--mf-radius-lg);background:var(--mf-panel);color:var(--mf-text-2);font-family:var(--v03-font);box-shadow:0 18px 60px #000c;width:min(680px,calc(100vw / var(--v03-ui,1) - env(safe-area-inset-left) - env(safe-area-inset-right) - 24px));max-height:calc(100dvh / var(--v03-ui,1) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 18px)}
 html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings::backdrop{background:#020a07a6;backdrop-filter:none}
 html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings>header{background:var(--mf-panel);border-bottom:1px solid var(--mf-line-soft);color:var(--mf-text-2)}
 html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings h2{color:var(--mf-gold-hi);font-weight:400}
@@ -632,10 +656,10 @@ html[data-edition="moonforest-0.4"] #equipment-panel{display:none}
 html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings .settings-sections>.v03-settings-leave.is-armed{background:#cfb77b2e;border-color:var(--v03-gold,#cfb77b);color:#fff4d6}
 html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings :is(button,select,input,summary,a):focus-visible{outline:2px solid var(--mf-focus);outline-offset:2px}
 /* Its inner groups (camera, speeds, diagnostics, credits) were drawn at 9-11 px:
-   12 px on PC and 13 px with 44 px controls on touch. Icon buttons and the close
+   13 px everywhere, with 44 px controls on touch. Icon buttons and the close
    cross keep their glyph size. */
-html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings :is(small,p,label,cite,summary,a,.touch-copy,.mouse-copy,.status-pill span,button:not(.icon-button):not(#close-motion-speed)){font-size:12px}
-html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings :is(.build-tag,#hit-button span,#death-label,kbd){font-size:12px}
+html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings :is(small,p,label,cite,summary,a,.touch-copy,.mouse-copy,.status-pill span,button:not(.icon-button):not(#close-motion-speed)){font-size:13px}
+html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings :is(.build-tag,.eyebrow,#fullscreen-button,#help-toggle,#hit-button span,#death-label,kbd,select,output,input,textarea,.scene-footer,.scene-footer span,.camera-zoom-options,.camera-hint,.target-status,#camera-zoom-status,.player-combat-status,.frame-diagnostics-options,.frame-diagnostics-options>span){font-size:13px}
 @media (pointer:coarse){
  html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings :is(small,p,label,cite,summary,a,.touch-copy,.mouse-copy,.status-pill span,button:not(.icon-button):not(#close-motion-speed)){font-size:13px}
  html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings :is(button,select,summary,input[type=number],input[type=text]){min-height:44px}
@@ -839,7 +863,7 @@ html[data-edition="moonforest-0.4"] #loading::before{background:linear-gradient(
 #loading .v03-loadtip{position:fixed;z-index:3;left:max(20px,env(safe-area-inset-left));bottom:clamp(46px,9vh,70px);display:flex;align-items:baseline;gap:12px;max-width:min(780px,calc(100vw - 40px));min-height:44px;margin:0;padding:9px 38px 9px 14px;text-align:left;font-family:var(--v03-font);color:#f4ead0;background:linear-gradient(90deg,#101a14ee,#101a14cc 72%,#101a1400);border:0;border-left:2px solid var(--v03-gold,#cfb77b);border-radius:0;cursor:pointer;opacity:0;transform:translateY(6px);transition:opacity .35s ease,transform .35s ease}
 #loading .v03-loadtip.is-in{opacity:1;transform:none}
 #loading .v03-loadtip[data-kind=story]{border-left-color:#a994e6}
-.v03-loadtip-kind{flex:none;font-size:12px;letter-spacing:.16em;color:var(--v03-gold,#cfb77b)}
+.v03-loadtip-kind{flex:none;font-size:13px;letter-spacing:.16em;color:var(--v03-gold,#cfb77b)}
 .v03-loadtip[data-kind=story] .v03-loadtip-kind{color:#c9b8ff}
 .v03-loadtip-text{font-size:clamp(13px,2.1vmin,16px);line-height:1.55;text-shadow:0 1px 3px #000}
 .v03-loadtip-next{position:absolute;right:14px;top:50%;translate:0 -50%;color:var(--v03-gold,#cfb77b);opacity:.85}
@@ -874,7 +898,7 @@ html[data-v03-lock~=attack] #attack-button.v03-interact{opacity:1!important;filt
 #app #attack-button.v03-interact .v03-interact-face{position:absolute;inset:0;z-index:2;opacity:1;visibility:visible;font-style:normal;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:50%;background:radial-gradient(circle at 50% 38%,#3b3424f2,#15120cf2 72%);border:2px solid #e8c77a;box-shadow:0 0 14px #e8c77a66;color:#f6e7bf;font-family:var(--v03-font);pointer-events:none;animation:v03-interact-in .22s ease-out}
 #app #attack-button.v03-interact[data-v03-interact-wait] .v03-interact-face{opacity:.5}
 #app #attack-button.v03-interact .v03-interact-face svg{width:42%;height:auto;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-#app #attack-button.v03-interact .v03-interact-face b{max-width:84%;font-size:clamp(12px,1.7vmin,13px);font-weight:700;line-height:1.1;text-align:center;overflow-wrap:anywhere}
+#app #attack-button.v03-interact .v03-interact-face b{max-width:84%;font-size:13px;font-weight:700;line-height:1.1;text-align:center;overflow-wrap:anywhere}
 @keyframes v03-interact-in{from{transform:scale(.86);opacity:.4}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){#app #attack-button.v03-interact .v03-interact-face{animation:none}}
 
@@ -886,7 +910,7 @@ html[data-edition="moonforest-0.4"] #app[data-hud-input=touch] #attack-button.v0
 html[data-edition="moonforest-0.4"] #app[data-hud-input=touch] #attack-button.v03-interact:active .v03-interact-face{opacity:var(--mf-touch-art-press);transform:scale(var(--mf-press-scale))}
 html[data-edition="moonforest-0.4"] #app[data-hud-input=touch] #attack-button.v03-interact .v03-interact-face svg{width:52%;stroke-width:1.9}
 html[data-edition="moonforest-0.4"] #app[data-hud-input=touch] #attack-button.v03-interact .v03-interact-face b{display:none}
-html[data-edition="moonforest-0.4"] #app[data-hud-input=touch] #live-fps{font-variant-numeric:tabular-nums;font-size:clamp(12px,1.55vmin,13px);white-space:nowrap}
+html[data-edition="moonforest-0.4"] #app[data-hud-input=touch] #live-fps{font-variant-numeric:tabular-nums;font-size:13px;white-space:nowrap}
 /* Treasure chest prompt shares the unified .v03-prompt ribbon, gold hairlines, and keycap language. */
 .v03-prompt.mf-treasure-prompt{z-index:9;bottom:clamp(124px,calc(24vh / var(--v03-ui,1)),210px);min-height:46px;padding:7px 34px 7px 12px;background:linear-gradient(90deg,#101a1400,#101a14e0 14%,#101a14e0 76%,#101a1400);border:0;border-radius:0;color:#f4ead0;font-family:var(--v03-font);box-shadow:none}
 .v03-prompt.mf-treasure-prompt[hidden]{display:none}
@@ -902,7 +926,7 @@ html[data-edition="moonforest-0.4"] #app[data-hud-input=touch] #live-fps{font-va
 html[data-v03-screen=play]:not([data-loading]):not([data-v03-talk]) .mf-pickup-notice:not(:empty){display:flex}
 .mf-pickup-notice .acquisition-icon{--mf-item-icon-size:100%}
 /* A better piece's "+N 착용" (pickup-notice.js): the one control in the stack. */
-.mf-pickup-notice .mf-pickup-wear{pointer-events:auto;flex:none;margin-left:auto;min-height:30px;padding:2px 10px;border:1px solid #e8c45f;border-radius:4px;background:#3c2f12e6;color:#ffe9b0;font:inherit;font-size:12px;cursor:pointer}
+.mf-pickup-notice .mf-pickup-wear{pointer-events:auto;flex:none;margin-left:auto;min-height:30px;padding:2px 10px;border:1px solid #e8c45f;border-radius:4px;background:#3c2f12e6;color:#ffe9b0;font:inherit;font-size:13px;cursor:pointer}
 .mf-pickup-notice .mf-pickup-wear:disabled{opacity:.7;cursor:default;border-color:#8a7a50}
 @media (pointer:coarse){.mf-pickup-notice .mf-pickup-wear{min-height:44px}}
 #app[data-hud-input=touch] .mf-pickup-notice{bottom:calc(max(10dvh,env(safe-area-inset-bottom)) + clamp(76px,17vmin,108px) + 14px);width:min(340px,56vw)}
@@ -910,7 +934,7 @@ html[data-v03-screen=play]:not([data-loading]):not([data-v03-talk]) .mf-pickup-n
    where the panel ends (play-hud.js, written when it changes); without a panel it starts where the panel would. */
 #app[data-hud-input=pc] .mf-pickup-notice{left:max(18px,env(safe-area-inset-left));top:calc(var(--v03-quest-end,calc(env(safe-area-inset-top) + var(--v03-quest-top,104px))) + 20px);bottom:auto;width:min(340px,30vw)}
 @media(max-height:500px){
- .mf-pickup-notice .acquisition-row{min-height:32px;padding:2px 12px 2px 2px;gap:6px;font-size:12px}
+ .mf-pickup-notice .acquisition-row{min-height:32px;padding:2px 12px 2px 2px;gap:6px;font-size:13px}
  .mf-pickup-notice .acquisition-icon{width:30px;height:30px;padding:1px}
 }
 
@@ -918,9 +942,9 @@ html[data-v03-screen=play]:not([data-loading]):not([data-v03-talk]) .mf-pickup-n
    Every key shown on the play screen (the prompt's E, the PC combat keys, the
    potion slot numbers, the W/A/S/D guide) shares this one style; sizes follow. */
 html[data-edition] .v03-prompt-key,html[data-edition] #app .keyboard-hint kbd,html[data-edition] #app[data-raster-hud][data-hud-input=pc] .action-controls[data-character] [data-hud-sprite]>kbd,html[data-edition] .mf-potion-bar kbd{box-sizing:border-box;font-family:var(--v03-font);color:var(--mf-kbd-ink);background:var(--mf-kbd-bg);border:1px solid var(--mf-kbd-line);border-radius:var(--mf-radius);box-shadow:inset 0 -2px 0 #0b080c}
-html[data-edition] #app[data-raster-hud][data-hud-input=pc] .action-controls[data-character] [data-hud-sprite]>kbd{display:grid;place-items:center;top:11px;min-width:var(--mf-kbd-size);height:var(--mf-kbd-size);padding:0 4px;font-size:12px;line-height:1}
-html[data-edition] .mf-potion-bar kbd{display:grid;place-items:center;min-width:16px;height:16px;padding:0 2px;font-size:12px}
-html[data-edition] #app .keyboard-hint kbd{width:22px;height:22px;font-size:12px}
+html[data-edition] #app[data-raster-hud][data-hud-input=pc] .action-controls[data-character] [data-hud-sprite]>kbd{display:grid;place-items:center;top:11px;min-width:var(--mf-kbd-size);height:var(--mf-kbd-size);padding:0 4px;font-size:13px;line-height:1}
+html[data-edition] .mf-potion-bar kbd{display:grid;place-items:center;min-width:16px;height:16px;padding:0 2px;font-size:13px}
+html[data-edition] #app .keyboard-hint kbd{width:22px;height:22px;font-size:13px}
 html[data-edition] #app .keyboard-hint{color:var(--mf-text-2)}
 html[data-edition] #app .joystick-hint{color:#ece0bcb3}
 /* One focus ring for 0.3. The play HUD (.v03-hud) and the debug bench live on
@@ -951,7 +975,7 @@ html[data-edition="moonforest-0.4"] #app[data-commercial-ui] :is(button,select,i
 html[data-mf-motion="reduce"] .v03-quest-page[aria-hidden="true"]{transition:none}
 .v03-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 /* Compact top-right pager (tracking label + < > turns) overlaid on the kicker row so panel height matches single-quest height. */
-.v03-quest-pager{position:absolute;top:5px;right:8px;z-index:2;display:flex;align-items:center;gap:6px;font-size:12px;line-height:1.2;color:#cfc6ee;text-shadow:0 1px 4px #000}
+.v03-quest-pager{position:absolute;top:5px;right:8px;z-index:2;display:flex;align-items:center;gap:6px;font-size:13px;line-height:1.2;color:#cfc6ee;text-shadow:0 1px 4px #000}
 .v03-quest-pager[hidden]{display:none}
 .v03-quest-turns{display:inline-flex;align-items:center;gap:4px;flex:none}
 .v03-quest-count{display:inline-block;white-space:nowrap;letter-spacing:.06em;transform-origin:left center}
@@ -960,7 +984,7 @@ html[data-mf-motion="reduce"] .v03-quest-page[aria-hidden="true"]{transition:non
 @keyframes v03-count-new{0%,100%{transform:none;opacity:1}18%{transform:scale(1.22);opacity:1}40%{opacity:.55}60%{transform:scale(1.08);opacity:1}}
 html[data-mf-motion="reduce"] .v03-quest-count.is-new,html[data-mf-motion="reduce"] .v03-quest-dots.is-new{animation:v03-count-new-still 1.4s steps(2,jump-none)}
 @keyframes v03-count-new-still{0%,100%{opacity:1}50%{opacity:.5}}
-.v03-quest-tracking{flex:none;white-space:nowrap;font-size:12px;letter-spacing:.02em;color:#f3d98a}
+.v03-quest-tracking{flex:none;white-space:nowrap;font-size:13px;letter-spacing:.02em;color:#f3d98a}
 /* Bottom-right quest color dots: main=gold, errand=lilac, special=crimson; active page dot is slightly larger. */
 .v03-quest-dots{display:flex;align-items:center;justify-content:flex-end;gap:5px;margin-top:4px;min-height:9px;transform-origin:right center}
 .v03-quest-dot{flex:none;width:5px;height:5px;border-radius:50%;box-sizing:border-box;opacity:.48;transition:width .18s ease,height .18s ease,opacity .18s ease,transform .18s ease}
@@ -980,7 +1004,7 @@ html[data-mf-motion="reduce"] .v03-quest-count.is-new,html[data-mf-motion="reduc
 /* ----- 2026-11-27 questui: the character texture row (player-texture-choice.js) takes the
    display group's full width, its note under it. ----- */
 .settings-display-options .v03-texture-row{flex:1 1 100%}
-.v03-texture-note{flex:1 1 100%;font-size:12px}
+.v03-texture-note{flex:1 1 100%;font-size:13px}
 @media (pointer:coarse){.v03-texture-note{font-size:13px}}
 
 /* ----- 2026-11-27 hudui: combat HUD (player review, 844×390: health, stamina, the quest
@@ -994,7 +1018,7 @@ html[data-mf-motion="reduce"] .v03-quest-count.is-new,html[data-mf-motion="reduc
 html[data-v03-combat] .v03-quest{width:clamp(216px,calc(36vw / var(--v03-ui,1)),348px);padding:4px 10px 5px 9px;opacity:.82;background:linear-gradient(90deg,#101a14b3,#101a1466 70%,#101a1400);pointer-events:none}
 html[data-v03-combat] .v03-quest :is(.v03-quest-pager,.v03-quest-kicker,.v03-quest-title,.v03-errand-title){display:none}
 html[data-v03-combat] .v03-quest .v03-quest-dots{display:none}
-html[data-v03-combat] .v03-quest :is(.v03-quest-objective,.v03-errand-step){margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;line-height:1.35}
+html[data-v03-combat] .v03-quest :is(.v03-quest-objective,.v03-errand-step){margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;line-height:1.35}
 html[data-v03-combat] .v03-quest-track{transition:none}
 html:not([data-v03-combat]) .v03-quest:not([hidden]){animation:v03-quest-open .32s ease-out}
 @keyframes v03-quest-open{from{opacity:.4;transform:translateX(-6px)}to{opacity:1;transform:none}}
@@ -1091,7 +1115,7 @@ html[data-v03-combat] .v03-quest-held{display:-webkit-box;-webkit-box-orient:ver
 .mf-potion-choices button{position:relative;display:grid;place-items:center;width:clamp(46px,9vmin,54px);aspect-ratio:1;padding:2px;color:#f4e7c2;background:#1b2b20;border:1px solid #897c56;border-radius:5px;cursor:pointer;--mf-item-icon-size:clamp(26px,calc(6vmin / var(--v03-ui,1)),34px)}
 .mf-potion-choices button[aria-pressed=true]{border-color:#e6c778;background:#354731;box-shadow:inset 0 0 0 1px #e6c778}
 .mf-potion-choices button:disabled,.mf-potion-choices button[data-empty]{opacity:.45;filter:grayscale(.4);cursor:default}
-.mf-potion-choices small{position:absolute;right:3px;bottom:1px;font-size:12px;line-height:1;color:#f4e7c2;text-shadow:0 1px 2px #000}
+.mf-potion-choices small{position:absolute;right:3px;bottom:1px;font-size:13px;line-height:1;color:#f4e7c2;text-shadow:0 1px 2px #000}
 
 /* Shared MoonForest custom picker & inline segmented toggle (replaces native <select> popups) */
 select.mf-native-select{position:absolute!important;width:1px!important;height:1px!important;margin:-1px!important;padding:0!important;border:0!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;clip-path:inset(50%)!important;opacity:0!important;pointer-events:none!important}
@@ -1126,7 +1150,7 @@ html[data-edition="moonforest-0.4"] .story-game-exit button:active{transform:sca
 html[data-edition="moonforest-0.4"][lang=ko] .story-game-exit :is(h1,p){word-break:keep-all}
 @keyframes v03-exit-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){html[data-edition="moonforest-0.4"] .story-game-exit>div{animation:none}}
-html[data-edition="moonforest-0.4"] #minimap-travel-dialog small,html[data-edition="moonforest-0.4"] #minimap-travel-dialog .minimap-travel-status{font-size:max(12px,.82rem)}
+html[data-edition="moonforest-0.4"] #minimap-travel-dialog small,html[data-edition="moonforest-0.4"] #minimap-travel-dialog .minimap-travel-status{font-size:max(13px,.82rem);line-height:1.35}
 @media (pointer:coarse){html[data-edition="moonforest-0.4"] #minimap-travel-dialog small,html[data-edition="moonforest-0.4"] #minimap-travel-dialog .minimap-travel-status{font-size:max(13px,.86rem)}}
 html[data-v03-parry-counter] #app #attack-button{box-shadow:0 0 0 2px #ffd87a,0 0 14px #ff9a4a99;border-radius:50%}
 html[data-v03-parry-counter] #app[data-raster-hud][data-hud-input=touch] #attack-button:not(.is-charging):not(.v03-interact)::after{content:"";position:absolute;inset:calc(9.5% - 2.5px);border-radius:50%;pointer-events:none;z-index:2;border:2px solid #ffd87a;box-shadow:0 0 12px #ff9a4a99}
@@ -1134,7 +1158,7 @@ html[data-edition="moonforest-0.4"] #app[data-raster-hud][data-hud-input=touch] 
 
 /* 0.3 minimap time & weather HUD chip (sits cleanly to the left of the circular minimap so it never collides with the potion button below on phones) */
 html[data-edition="moonforest-0.4"] #dot-minimap:has(.v03-sky-chip){contain:none;overflow:visible}
-.v03-sky-chip{position:absolute;right:calc(100% + 8px);top:22px;display:inline-flex;align-items:center;gap:5px;padding:3px 9px 3px 8px;border-radius:5px 2px 2px 5px;border-right:2px solid #d9bf78aa;background:linear-gradient(90deg,#101d1666,#101d16cc 28%,#101d16d8);color:#f0e5c7;font:12px/1.35 var(--v03-font,MoonforestUI,sans-serif);letter-spacing:.04em;white-space:nowrap;text-shadow:0 1px 2px #000;pointer-events:none;box-shadow:0 2px 6px #0005}
+.v03-sky-chip{position:absolute;right:calc(100% + 8px);top:22px;display:inline-flex;align-items:center;gap:5px;padding:3px 9px 3px 8px;border-radius:5px 2px 2px 5px;border-right:2px solid #d9bf78aa;background:linear-gradient(90deg,#101d1666,#101d16cc 28%,#101d16d8);color:#f0e5c7;font:13px/1.35 var(--v03-font,MoonforestUI,sans-serif);letter-spacing:.04em;white-space:nowrap;text-shadow:0 1px 2px #000;pointer-events:none;box-shadow:0 2px 6px #0005}
 .v03-sky-chip[hidden]{display:none}
 .v03-sky-chip>i{width:14px;height:14px;display:inline-flex;align-items:center;justify-content:center;color:#f3cf78;flex-shrink:0}
 .v03-sky-chip>i>svg{width:100%;height:100%;fill:currentColor}
@@ -1144,17 +1168,17 @@ html[data-edition="moonforest-0.4"] #dot-minimap:has(.v03-sky-chip){contain:none
 .v03-sky-chip[data-weather=rain]>i{color:#86ccf5}
 .v03-sky-chip[data-weather=cave]>i{color:#c9a6f2}
 .v03-sky-chip>b{font-weight:500;font-variant-numeric:tabular-nums;color:#f7eccd}
-.v03-sky-chip>span{font-size:12px;color:#d2c8a8}
+.v03-sky-chip>span{font-size:13px;color:#d2c8a8}
 .v03-sky-chip>span::before{content:'·';margin-right:4px;opacity:.65}
-@media (max-height:540px){.v03-sky-chip{top:18px;right:calc(100% + 6px);padding:2px 7px 2px 6px;gap:4px;font-size:12px}.v03-sky-chip>i{width:12px;height:12px}.v03-sky-chip>span{font-size:12px}}
+@media (max-height:540px){.v03-sky-chip{top:18px;right:calc(100% + 6px);padding:2px 7px 2px 6px;gap:4px}.v03-sky-chip>i{width:12px;height:12px}}
 @media (orientation:portrait) and (max-width:600px){.v03-sky-chip{top:18px;right:calc(100% + 6px);padding:2px 7px}}
 
 /* 0.3 Witch Cave 4-chamber dungeon objective chip & Saint Elena relic discovery modal */
-.v03-dungeon-hud{position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:22;max-width:min(84vw,420px);padding:5px 14px;border-radius:999px;border:1px solid #c9a6f280;background:linear-gradient(180deg,#1a1428dc,#100d1ae6);color:#f3e9ff;font:500 12px/1.35 var(--v03-font,MoonforestUI,sans-serif);letter-spacing:.03em;text-align:center;text-shadow:0 1px 3px #000;box-shadow:0 4px 16px #0007;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v03-dungeon-hud{position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:22;max-width:min(88vw,456px);padding:5px 14px;border-radius:999px;border:1px solid #c9a6f280;background:linear-gradient(180deg,#1a1428dc,#100d1ae6);color:#f3e9ff;font:500 13px/1.35 var(--v03-font,MoonforestUI,sans-serif);letter-spacing:.03em;text-align:center;text-shadow:0 1px 3px #000;box-shadow:0 4px 16px #0007;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .v03-dungeon-hud[hidden]{display:none}
 .v03-dungeon-hud[data-stage="3"]{border-color:#e6c77899;color:#fff2cc}
 body:has(.v03-preview-bar) .v03-dungeon-hud{top:max(48px,calc(env(safe-area-inset-top) + 42px))}
-@media (max-height:540px){.v03-dungeon-hud{top:max(6px,env(safe-area-inset-top));padding:3px 11px;font-size:12px;max-width:min(60vw,360px)}}
+@media (max-height:540px){.v03-dungeon-hud{top:max(6px,env(safe-area-inset-top));padding:3px 11px;max-width:min(65vw,392px)}}
 
 .v03-relic-modal{position:fixed;inset:0;z-index:64;display:flex;align-items:center;justify-content:center;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:radial-gradient(ellipse at 50% 45%,#1c132cd6,#08070eed);backdrop-filter:blur(4px);animation:v03-exit-in .24s ease both}
 .v03-relic-modal[hidden]{display:none}
@@ -1162,16 +1186,16 @@ body:has(.v03-preview-bar) .v03-dungeon-hud{top:max(48px,calc(env(safe-area-inse
 .v03-relic-art-wrap{position:relative;aspect-ratio:1/1;border-radius:8px;overflow:hidden;border:1px solid #d9bf7866;background:#0e1019;box-shadow:0 6px 20px #0009}
 .v03-relic-art{width:100%;height:100%;display:block;object-fit:cover}
 .v03-relic-body{display:flex;flex-direction:column;gap:8px;min-width:0}
-.v03-relic-eyebrow{font-size:12px;color:#c9a6f2;letter-spacing:.06em}
+.v03-relic-eyebrow{font-size:13px;color:#c9a6f2;letter-spacing:.06em}
 .v03-relic-title{margin:0;font-size:clamp(17px,3.2vmin,23px);font-weight:500;color:#f4db96;letter-spacing:.04em;text-shadow:0 2px 8px #000}
-.v03-relic-desc{margin:0;font-size:clamp(12.5px,2.2vmin,14.5px);line-height:1.6;color:#ece3cd;word-break:keep-all}
-.v03-relic-thought{margin:2px 0 0;padding:8px 10px;border-left:2px solid #c9a6f2aa;background:#ffffff08;border-radius:0 4px 4px 0;font-size:clamp(12px,2.1vmin,14px);line-height:1.55;color:#dfd4f5;word-break:keep-all}
+.v03-relic-desc{margin:0;font-size:clamp(13px,2.2vmin,14.5px);line-height:1.6;color:#ece3cd;word-break:keep-all}
+.v03-relic-thought{margin:2px 0 0;padding:8px 10px;border-left:2px solid #c9a6f2aa;background:#ffffff08;border-radius:0 4px 4px 0;font-size:clamp(13px,2.1vmin,14px);line-height:1.55;color:#dfd4f5;word-break:keep-all}
 .v03-relic-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px;padding-top:8px;border-top:1px solid #ffffff1a}
-.v03-relic-count{font-size:12px;color:#d9bf78;letter-spacing:.04em}
+.v03-relic-count{font-size:13px;color:#d9bf78;letter-spacing:.04em}
 .v03-relic-close{min-height:38px;padding:6px 20px;border:1px solid #e2c994bb;border-radius:6px;background:linear-gradient(160deg,#302744,#1e182c);color:#fff6dc;font:inherit;font-size:13.5px;cursor:pointer;touch-action:manipulation}
 .v03-relic-close:active{transform:scale(.95)}
 @media (max-width:560px) and (orientation:portrait){.v03-relic-card{grid-template-columns:1fr;justify-items:center;text-align:center}.v03-relic-art-wrap{width:min(190px,54vw)}.v03-relic-thought{text-align:left}}
-@media (max-height:460px){.v03-relic-card{grid-template-columns:144px minmax(0,1fr);gap:14px;padding:12px 16px}.v03-relic-body{gap:5px}.v03-relic-desc,.v03-relic-thought{font-size:12px;line-height:1.45}.v03-relic-thought{padding:5px 8px}}
+@media (max-height:460px){.v03-relic-card{grid-template-columns:144px minmax(0,1fr);gap:14px;padding:12px 16px}.v03-relic-body{gap:5px}.v03-relic-desc,.v03-relic-thought{font-size:13px;line-height:1.45}.v03-relic-thought{padding:5px 8px}}
 
 
 /* ----- The end of a chapter (chapter-end.js) and the way on in the quest panel ----- */
