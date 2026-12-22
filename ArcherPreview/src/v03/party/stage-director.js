@@ -199,6 +199,8 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   // Never half a picture: without the bodies of the two it names, it does not go up at all.
   if(!bodied(id))return false;
   scene=api.world.scene;closing=null;
+  // Nobody is told of in the saddle: the horse would stand in the middle of the two. It is called again after.
+  const riding=api.world.riding;if(riding&&(riding.phase??'on-foot')!=='on-foot')riding.leave?.();
   if(!saved)saved={radius:camera.radius,beta:camera.beta,alpha:camera.alpha,upper:camera.upperRadiusLimit,lower:camera.lowerRadiusLimit,minZ:camera.minZ};
   camera.lowerRadiusLimit=.3;camera.upperRadiusLimit=Math.max(camera.upperRadiusLimit??0,40);camera.minZ=Math.min(camera.minZ,.08);
   const changed=setId!==id;set=next;setId=id;active=true;mark(true);api.input?.setSuspended?.(true);
@@ -262,6 +264,8 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
  }
  function press(event){
   if(!beat||disposed)return;const code=event?.code;
+  // The keys belong to a window that is open over the picture (the bag, the settings).
+  if(event?.type==='keydown'&&doc.querySelector('dialog[open]'))return;
   if(event&&event.type==='keydown'){if(event.repeat||!beat.codes.includes(code))return;event.preventDefault();event.stopImmediatePropagation();}
   const now=beat;beat=null;button.hidden=true;now.resolve(true);
  }
