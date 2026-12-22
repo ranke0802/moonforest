@@ -95,6 +95,8 @@ function cloneOutlineMesh(source,name){
   return posedClone(source,name,source,true);
 }
 
+/** How far behind (metres) a surface must lie before a painted model's hull inks the edge over it. */
+export const PAINTED_INK_GAP=.012;
 export function outlineMaterial(scene,exterior=false) {
   let cache=materials.get(scene);if(!cache){cache=new Map();materials.set(scene,cache);}
   if(cache.has(exterior))return cache.get(exterior);
@@ -102,8 +104,8 @@ export function outlineMaterial(scene,exterior=false) {
   const material = new ShaderMaterial('moonforest-character-outline'+suffix, scene,
     { vertexSource, fragmentSource }, {
       attributes: ['position', 'normal'],
-      defines: exterior===true?['#define NORMAL','#define MOURNING_HULL']:['#define NORMAL'],
-      uniforms: ['world', 'viewProjection', 'outlineWidth', 'outlinePixels', 'outlineViewport', 'outlineColor', 'outlineOpacity', 'firstPersonNear', 'hitFlash', 'caveFogRect', 'caveFogActive','caveFogOrigin',...(exterior===true?['mourningDepthBias']:[])],
+      defines: exterior===true||exterior==='painted'?['#define NORMAL','#define MOURNING_HULL']:['#define NORMAL'],
+      uniforms: ['world', 'viewProjection', 'outlineWidth', 'outlinePixels', 'outlineViewport', 'outlineColor', 'outlineOpacity', 'firstPersonNear', 'hitFlash', 'caveFogRect', 'caveFogActive','caveFogOrigin',...(exterior===true||exterior==='painted'?['mourningDepthBias']:[])],
       samplers: ['caveFogMap'],
     });
   material.backFaceCulling = true;
@@ -112,11 +114,13 @@ export function outlineMaterial(scene,exterior=false) {
   // The shell sits a hair behind the body in depth (2026-11-20, user: NPCs looked
   // torn). With the thin NPC hull (0.4 px) it won the depth test against its own
   // body along every edge and showed as black dots and slashes over faces and hair.
-  if(!exterior){material.zOffset=2;material.zOffsetUnits=4;}
+  // A painted model has its folds and strands drawn on it. Its hull only draws
+  // where the next surface lies clearly behind, or every small fold gets a second line.
+  if(!exterior||exterior==='painted'){material.zOffset=2;material.zOffsetUnits=4;}
   const srgb=x=>x<=.0031308?x*12.92:1.055*Math.pow(x,1/2.4)-.055;
   const inkColor=exterior===true?new Color3(...[.028,.022,.030].map(srgb)):new Color3(.035,.025,.035);
   material.setColor3('outlineColor', inkColor);
-  if(exterior)configureCharacterExteriorStencil(null,material,exterior==='pet'?PET_STENCIL_BIT:exterior==='enemy'?2:1);
+  if(exterior&&exterior!=='painted')configureCharacterExteriorStencil(null,material,exterior==='pet'?PET_STENCIL_BIT:exterior==='enemy'?2:1);
   material.setFloat('outlineWidth', .004);
   material.setFloat('outlineOpacity', 1);
   material.setFloat('hitFlash', 0);
@@ -161,6 +165,7 @@ export function outlineMaterial(scene,exterior=false) {
       material.stencil.func=material.stencil.backFunc=opaque?Constants.ALWAYS:Constants.NOTEQUAL;
       effect.setFloat2('mourningDepthBias',opaque ? .035 : 0,-projection[14]);
     }
+    if(exterior==='painted'){const projection=scene.getProjectionMatrix().m;effect.setFloat2('mourningDepthBias',projection[15]===0?PAINTED_INK_GAP:0,-projection[14]);}
     effect?.setFloat('hitFlash', !caveWitch&&source&&(source.renderOverlay||source.metadata?.elenaInlineFlash) ? source.overlayAlpha : 0);
   });
   cache.set(exterior, material);
@@ -218,7 +223,7 @@ export function attachCharacterOutlines(asset, kind, {skipBoneProof=false,deferC
     shell.metadata = { moonforestOutline: true, outlineWidth: widths[profile], ...(pixelProfiles.has(profile)?{outlinePixels:weaponOutline?0.04:.5}:{}),...(weaponOutline?{weaponOutline:true}:{}),...(saintOutline?{saintOutline:true}:{}),...(source.metadata?.characterStyleOverrideGroup?{characterStyleOverrideGroup:source.metadata.characterStyleOverrideGroup}:{}) };
     const exteriorOnly = source.metadata?.exteriorInkOnly === true;
     if(exteriorOnly)configureCharacterExteriorStencil(source.material,null,PET_STENCIL_BIT);
-    shell.material = outlineMaterial(source.getScene(),exteriorOnly?'pet':mourning);
+    shell.material = outlineMaterial(source.getScene(),exteriorOnly?'pet':mourning||(source.metadata?.fullInk===true?'painted':false));
     shell.isPickable = false; shell.checkCollisions = false; shell.receiveShadows = false;
     shell.renderOutline = false; shell.renderOverlay = false;
     shell.alwaysSelectAsActiveMesh = source.alwaysSelectAsActiveMesh;
