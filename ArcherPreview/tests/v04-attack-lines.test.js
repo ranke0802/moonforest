@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createAttackLines,createLineBook,lineFor,guardMeetsLine,LINES,LINE_GUARD,LINE_VECTOR} from '../src/v03/attack-lines.js';
 import {evaluateSwordParry,SWORD_PARRY_CONFIG} from '../src/v03/sword-parry.js';
-import {screenSide} from '../src/v03/threat-edge.js';
+import {parseHTML} from 'linkedom';
+import {createThreatEdge,screenSide} from '../src/v03/threat-edge.js';
 import {tellBrainDt,tellState,impactIn,TELL} from '../src/v03/attack-tells.js';
 import {ChapterEnemyBrain,CHAPTER_COMBAT} from '../src/v03/chapter-enemy-brain.js';
 
@@ -58,6 +59,15 @@ test('a point behind the eye is not seen, one in the middle of the picture is',(
  const m=[1,0,0,0, 0,1,0,0, 0,0,1,1, 0,0,0,0],out={};
  assert.equal(screenSide(m,0,0,5,out).seen,true);assert.equal(screenSide(m,9,0,5,out).seen,false);assert.equal(out.behind,false);
  assert.equal(screenSide(m,0,0,-5,out).behind,true);assert.equal(out.seen,false);
+});
+test('an arrow points at a foe out of the picture; without one the page is not asked for its size',()=>{
+ const {document:doc}=parseHTML('<html><head></head><body><div id="app"></div></body></html>'),host=doc.getElementById('app'),edge=createThreatEdge({doc,host});
+ let asked=0;const box={get clientWidth(){asked++;return 800;},get clientHeight(){return 400;}},m=[1,0,0,0, 0,1,0,0, 0,0,1,1, 0,0,0,0];
+ const at=(x,z,windup=true)=>({active:true,brain:{hp:5},attackLine:{line:'center'},tellState:{windup,remaining:.6},actor:{position:{x,y:0,z}}});
+ edge.update([at(0,5),at(9,5,false)],m,box);edge.update([],m,box);edge.update(null,m,box);assert.equal(asked,0);assert.equal(edge.showing,false);
+ edge.update([at(9,5),at(-9,5)],m,box);assert.equal(asked,1);assert.equal(edge.showing,true);
+ const arrows=[...edge.element.children];assert.match(arrows[0].style.transform,/^translate\(366px/);assert.match(arrows[1].style.transform,/^translate\(-366px/);assert.equal(arrows[2].style.opacity||'0','0');
+ edge.reset();assert.equal(edge.showing,false);edge.dispose();
 });
 test('every blow of a combination is told, the follow-up with a floor of its own',()=>{
  const brain=new ChapterEnemyBrain(CHAPTER_COMBAT['goblin-warrior'],{idle:1,walk:1,attack:1,hit:.5,death:1},'goblin-warrior');

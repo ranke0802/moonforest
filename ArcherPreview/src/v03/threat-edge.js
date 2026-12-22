@@ -21,12 +21,14 @@ export function createThreatEdge({doc,host}){
  const put=(arrow,shown)=>{if(arrow.shown!==shown){arrow.shown=shown;arrow.node.style.opacity=shown?'1':'0';}};
  return {
   element:layer,
-  update(encounters,matrix,width,height){
-   let used=0;
-   if(encounters&&matrix&&width>0)for(const foe of encounters){
+  // box: the element the arrows run along; its size is read only for a foe that needs an arrow (reading it asks for layout).
+  update(encounters,matrix,box){
+   let used=0,width=0,height=0;
+   if(encounters&&matrix&&box)for(const foe of encounters){
     if(used>=MAX_ARROWS)break;
     const s=foe?.tellState;if(!foe?.active||!s?.windup||!(foe.brain?.hp>0)||!foe.attackLine?.line)continue;
     const p=foe.actor.position;screenSide(matrix,p.x,p.y+.9,p.z,side);if(side.seen)continue;
+    if(!width){width=box.clientWidth;height=box.clientHeight;if(!(width>0))break;}
     // A point behind the eye projects mirrored through the middle; it is shown toward the bottom edge.
     let x=side.x,y=side.y;if(side.behind)y=-Math.abs(y)-.6;
     const k=1/Math.max(Math.abs(x),Math.abs(y),1e-3),ax=x*k,ay=y*k,arrow=arrows[used++];

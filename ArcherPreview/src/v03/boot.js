@@ -1509,7 +1509,7 @@ export function setupV03(api){
      cueMap=s.mapId??null;attackCues.update();const threat=attackLines.update();
      lineMarks?.update(dt,battle?.encounters??null,api.getPlayer?.()?.position??null,threat);
      threatEdge??=api.viewProjection?createThreatEdge({doc,host:api.root}):null;
-     threatEdge?.update(battle?.encounters??null,api.viewProjection?.(),api.root.clientWidth,api.root.clientHeight);
+     threatEdge?.update(battle?.encounters??null,api.viewProjection?.(),api.root);
     }
    }
    // Expire the preceding frame's hit stop before this frame can register a new wave hit.
