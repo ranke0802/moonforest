@@ -202,6 +202,7 @@ NPC·등장인물
 (2026-11-21 S23 대평원: 프레임당 13.1ms 중 그리기 제출 6.4ms·물체 고르기 4.1ms·그림자 1.1ms, 몬스터·플레이어 로직 약 2.5ms, 교전 중 20.2ms.)
 
 메모리
+- 2026-12-23 · 0.4 동행이 맵을 나간 뒤에도 붙잡던 이전 몸(누워 있던 요아힘)·마지막으로 벤 적·적 목록을 놓는다(`party/party.js` `release()`). 0.4에서 더한 것(빛·예고 표식·징조·의식·스킬 효과·벚꽃길·동행 둘·라이벌)은 네 번 만들고 지워도 메시·재질·텍스처·뼈대·관찰자 수가 그대로다(`tests/v04-resource-balance.test.js`). 새 연출은 이 시험에 한 줄 더한다. Node만, 실기기 미측정.
 - 2026-12-08 · 0.3 동굴 이탈 시 엘레나 1·2페이즈 복제본·원본(4K 2장·16384×5 모프 2벌, 5차 보고서 기준 약 49 MiB) 해제, 재입장 때 캐시에서 재로드(`boss-battle.js` `releaseCaveBossModels`, `boss-models.js` `release()`). 알파 늑대는 타이틀·매복이 빌려 써서 유지. Node 단위 테스트만, 실기기·leak-probe 미측정. 스위치 없음.
 - 2026-12-07 · 대평원 월드 프레임 할당 안전 절감(`village-visibility.js`·`village-shadow-policy.js`·`tree-occlusion.js`·`village-active-candidates.js`·`scene-lighting.js`, 엔진 무접촉). `alloc-probe.mjs` 105.8→94.7 KB/프레임(−10.8 KB/f), CPU 1.34→1.03 ms/프레임(`village-visibility` 12.17→2.98 KB −75%, 나머지 4개 모듈 할당 0 KB). 스위치 없음. 실기기 측정 전.
 - 2026-12-07 · 0.3 배포 잔존 무압축 PNG 34.9 MiB 제외(`edition-deployment.mjs` `editionPrunedPngContent`·`editionScan('environment.json')` + `texture-replacements.js` `setEditionPngReplacements`: `guardian-bear`/`hooded-goblin` 미참조 고아 PNG 3개 21.0 MiB + 교체 원본 PNG 2개 11.1 MiB + 훈련장 ground 2.7 MiB). 잔존 PNG 45.9→8.0 MiB, 곰 프리페치 −19.5 MiB. 스위치 없음.
@@ -251,6 +252,10 @@ NPC·등장인물
 - 몬스터 복제·외곽선 껍질의 경계 상자는 같은 지오메트리·같은 자세면 한 번만 계산(`posed-bounds.js`). 복제당 PC 7~11ms(폰 30~40ms)의 CPU 스키닝 제거. 새 배우 복제 경로도 `posedClone`을 쓴다.
 
 상시 프레임 비용
+- 2026-12-23 · 0.4 장검 자세: 관절을 돌릴 때마다 뿌리까지 전부 다시 만들던 행렬을 한 번만 만든다(`src/pose-matrices.js` `createJointLine`, `motion-review/arm-ik.js`, `longsword-review/longsword-biomechanics.js`). 자세 한 번에 행렬 2,586 → 152개, Node 0.56~0.83 → 0.10~0.13ms, 자세는 비트까지 같다(`tests/v04-sword-pose-cost.test.js`). 리카·요아힘·라이벌·도플갱어에 모두 걸린다. 끄기 `?swordpose=full`. 실기기 미측정. **관절을 여러 번 돌리는 새 자세 코드는 `computeWorldMatrix(true)`를 관절마다 부르지 않고 이것을 쓴다.**
+- 2026-12-23 · 0.4 2장 장면 자세도 같은 방식(`v03/bone-pose.js`, `v03/party/party-poses.js`): 장면 프레임당 행렬 1,707 → 684개, 할당 36 → 28KB(`tests/alloc-party-probe.mjs`, 천 제외). 둘이 말 타기 49 → 21개(`party-body.js`). 스위치 없음. 실기기 미측정.
+- 2026-12-23 · 긴 동작의 키 찾기를 마지막 자리부터 한다(`cinematic-pose-sampler.js`). 키 222개 동작의 끝부분에서 한 번 0.147 → 0.069ms(Node). 스위치 없음.
+- 2026-12-23 · 0.4 동행 HUD: 새 동행 표시가 장면 동안 매 프레임 강제하던 레이아웃을 한 번으로(120프레임에 120회 → 0회, `party/party.js`). 녹화한 칼질의 임시 배열 제거(`party-strokes.js`), 검 막기 단추의 매 프레임 `hidden` 쓰기 제거(`v03-longsword-runtime.js`), 화면 가장자리 화살표는 보일 때만 `will-change`(`threat-edge.js`). 스위치 없음.
 - 2026-12-07 · 0.3 챕터 적 6종(`goblin-warrior/shaman/archer`, `hobgoblin-boss`, `ghoul-warrior`, `zombie`) 애니메이션 바인딩 캐시 활성화(`src/v03/chapter-enemy-encounter.js`, `bindingCacheSize=5`; 엘레나 1페이즈는 273/276채널 불일치로 안전 가드 유지). Node `alloc-foes-probe` 교전 44.8→30.1KB/프레임(−32.8%), 행렬 오차 0. 끄기 `?animcache=0`. 실기기 측정 전.
 - 2026-12-06 공개 · 동작 전환 직접 혼합·일시정지 동기화 생략·타격 판정 할당 제거(Node 측정): 주인공(`tests/alloc-hero-probe.mjs`) 대기 13.6→6.9KB / 달리기 13.4→3.2KB / 전환 섞임 46.8→7.5KB(−84%), 몬스터 6마리 교전(`tests/alloc-foes-probe.mjs`) 68.2→45.2KB(−34%). `animation.js`(채널 재사용 슬롯 직접 혼합 + 일시정지 동기화 쓰기 생략), `melee-collision.js`·`boss-encounter.js`·`wolf-v02-hurt.js`·`targets.js`(펼치기·임시 배열/객체 제거). 4종 실제 리그 Babylon 네이티브와 1e-12 이내 일치, 4회 왕복 누수 0. 혼합 끄기 `?animblend=native`.
 - 2026-12-06 공개 · 프레임 할당 줄이기(Node 측정): 대평원 월드 114.1 → 87.2KB/프레임(`tests/alloc-probe.mjs`), 몬스터 6마리 배회 21.7 → 13.7 / 교전 72.6 → 65.0KB(`tests/alloc-foes-probe.mjs`). `village-visibility.js`(칸 목록·그림자 대상), `tree-occlusion.js`, `village-outlines.js`(배치 재사용), `plains-view-distance.js`(범위 캐시), `scene-lighting.js`, `mourning-camera-culling.js`. 스위치 없음. **프레임 경로에서 `배열.length=0` 뒤 push를 쓰지 않는다**(저장소를 매번 새로 만든다; 인덱스로 쓰고 `length=n`으로 자른다). Set·Map은 for-of 대신 forEach와 모듈 함수로 돈다.
@@ -263,6 +268,7 @@ NPC·등장인물
 - 프레임 경로의 임시 객체·문자열 제거(진행률 전달, 앉은 자세, 튜토리얼 문구).
 
 폰 프레임 가드(`adaptive-performance.js`, 목표를 못 지킬 때만)
+- 2026-12-23 · 0.4에서 더한 것도 설정을 따른다: 벚꽃길은 평원 시야 거리(가드의 상한 포함)를 넘어 안개뿐인 나무를 그리지 않고(폰 100%·동쪽 끝에서 26그루 중 22그루), 낙화는 보이는 나무가 없으면 쉰다(`cherry-trees.js`). "검격 잔상" 끄기가 요아힘·라이벌·도플갱어의 칼에도 닿는다(`sword-trail-v03.js` `shown`). 실시간 그림자가 꺼진 단계에서 동행·라이벌·도플갱어도 바닥 그림자를 갖는다(`party.forEachShadow`).
 - 먼 캐릭터 그림자 → 그림자 격프레임 → 평원 시야 1.8 → 1.6 순. 해상도는 낮추지 않는다(외곽선이 뭉개진다). 폰은 선명화 후처리.
 - 0.3 기본값(2026-11-22, 사용자 지시): "그림자 매 프레임 갱신" 꺼짐 → 프레임이 모자라면 움직이는 그림자를 두 프레임에 한 번 갱신. 내부선 꺼짐. 저장 키를 새로 써서(`moonforest-quality-restore-v2`, `moonforest-interior-ink-v3`) 예전에 저장한 기기에도 적용된다.
 - 먼 몬스터 그림자·먼 캐릭터 외곽선은 기본 켜짐 그대로다(`quality-restore-settings.js`). 0.2는 세 항목 모두 기본 켜짐.
