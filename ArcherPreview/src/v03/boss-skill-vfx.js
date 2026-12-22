@@ -1858,8 +1858,8 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
       let pCount = 0;
       if (activeParticleCount > 0 || partMesh.isEnabled(false)) {
         if (cam?.getDirectionToRef) {
-          cam.getDirectionToRef(Vector3.Right(), tmpRight);
-          cam.getDirectionToRef(Vector3.Up(), tmpUp);
+          cam.getDirectionToRef(Vector3.RightReadOnly, tmpRight);
+          cam.getDirectionToRef(Vector3.UpReadOnly, tmpUp);
         } else {
           tmpRight.set(1, 0, 0); tmpUp.set(0, 1, 0);
         }

@@ -17,8 +17,9 @@ import {SWORD_COMBAT_LENGTH_SCALE,createWarriorScabbard} from '../warrior-scabba
 import {createSwordTrailV03} from '../sword-trail-v03.js';
 
 const short=name=>String(name??'').replace(/^.* /,'');
+// trails(): whether the player wants blades to leave a trail (the setting of the warrior's own).
 // visible: the whole warrior stands there, painted and inked as ever (party-rival.js: Rika at the cave's heart).
-export async function createPartyFencer({scene,world=null,visible=false,home=null,base,isCurrent=()=>true,load=LoadAssetContainerAsync,fetchJson=url=>fetch(url).then(response=>{if(!response.ok)throw new Error('fencer '+response.status);return response.json();})}){
+export async function createPartyFencer({scene,world=null,visible=false,home=null,base,isCurrent=()=>true,trails=()=>true,load=LoadAssetContainerAsync,fetchJson=url=>fetch(url).then(response=>{if(!response.ok)throw new Error('fencer '+response.status);return response.json();})}){
  const config=await fetchJson(new URL('warrior-v3-mobile2k.json',base));
  const container=await load(new URL(config.model,base).href,scene,visible?{}:{pluginOptions:{gltf:{skipMaterials:true}}});
  const drop=()=>{try{container.dispose();}catch{/* gone with the scene */}};
@@ -47,7 +48,7 @@ export async function createPartyFencer({scene,world=null,visible=false,home=nul
   try{cape=createCapeTuner({scene,root,scabbardAnchor:scabbard?.scabbardAnchor,shadows:world?.shadows});}catch(error){console.warn('[MoonForest 0.4] rival cape',error);}
   if(scene.isDisposed||!isCurrent()){drop();root.dispose();return null;}
  }
- let trail=null;try{trail=createSwordTrailV03(scene,{enabled:true});}catch{trail=null;}
+ let trail=null;try{trail=createSwordTrailV03(scene,{shown:trails});}catch{trail=null;}
  const blade=[[0,0,0],[0,0,0]],previous=[[0,0,0],[0,0,0]],sample={contacts:[{blade,previous}]},put=(row,p)=>{row[0]=p.x;row[1]=p.y;row[2]=p.z;};
  const asset={skeletons:container.skeletons,transformNodes:container.transformNodes,meshes:container.meshes};let clock=0,disposed=false,shown=false;
  return {

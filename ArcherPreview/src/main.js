@@ -2939,7 +2939,7 @@ try {
           playSound:(cue,opts)=>{try{audio.play(cue,opts);}catch{}},
           showDamageNumber:(pos,dmg,heavy,kind)=>{try{damageNumbers?.show?.(pos,dmg,heavy,kind);}catch{}},
           flashPoint:(kind,pos,scale=1)=>{try{if(pos)world.v03?.surfaceImpact?.(pos,kind==='heavy',false,kind,true,scale);}catch{}},
-          toast,onHudChange:()=>hudLayout?.refresh?.(),
+          toast,onHudChange:()=>hudLayout?.refresh?.(),swordTrails:()=>swordTrailSettings.enabled,
         });
       }).catch(err=>{doppelgangerTask=null;console.warn('[Doppelganger]',err);return null;});
       return doppelgangerTask;
@@ -2965,6 +2965,7 @@ try {
       // Chapter 2 (v03/party): the player's model to hide and to copy, what a blow is worth, how far one may go.
       playerModel:()=>container,attackPower:()=>townServices?.attackPower??0,movementLimit,cancelAttack:()=>{cancelAttackInput();world.v03Longsword?.reset?.();},
       viewProjection:()=>world.scene?.getTransformMatrix?.()?.m??null,
+      swordTrails:()=>swordTrailSettings.enabled,
       startDoppelgangerDuel:async opts=>{
         if(swordsmanshipMode())await ensureV03Longsword();
         const dop=await ensureVillageDoppelganger();

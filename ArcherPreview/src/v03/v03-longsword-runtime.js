@@ -1050,7 +1050,8 @@ export function createV03LongswordRuntime({
     const closeFoe = !dop?.active ? findCloseFieldEnemy(actor) : null;
     const battleActive = (getBattle?.()?.combatCount ?? 0) > 0;
     const showWrestle = style !== 'shield' && !!(getAlways?.() || dop?.active || closeFoe || battleActive || threatLine || defenceHeld);
-    if (!root?.hasAttribute?.('data-hud-editing')) wrestleBtn.hidden = !showWrestle;
+    // Written only when it changes: a hidden attribute set again is a changed attribute to the browser.
+    if (wrestleBtn.hidden === showWrestle && !root?.hasAttribute?.('data-hud-editing')) wrestleBtn.hidden = !showWrestle;
     if (showWrestle) {
       if (dop?.active) {
         const canExec = !!dop.canExecute?.();
@@ -1330,6 +1331,8 @@ export function createV03LongswordRuntime({
     return true;
   }
 
+  // What the pose is built from, rewritten each frame.
+  const posing = { leverState: null, floorY: 0, targetWorldPos: null, walk: walkState, bindPull: null, oneHanded: false };
   // Called inside onAfterAnimationsObservable AFTER warriorScabbard.update()!
   function applyAfterAnim(attackBonus, dimensions) {
     const actor = getPlayer?.();
@@ -1343,20 +1346,19 @@ export function createV03LongswordRuntime({
     }
     if (!ls.active || !isEligible()) {
       trailValid = false;
-      bio.apply({ leverState: null, floorY: actor.position.y, walk: walkState });
+      posing.leverState = posing.targetWorldPos = posing.bindPull = null; posing.oneHanded = false; posing.floorY = actor.position.y;
+      bio.apply(posing);
       return null;
     }
     const dop = getDoppelganger?.();
     const battle = getBattle?.();
     const tgt = (dop?.active || (battle?.combatCount > 0)) ? findCombatTargetWorld(actor) : null;
-    bio.apply({
-      leverState: ls,
-      floorY: actor.position.y,
-      targetWorldPos: tgt,
-      walk: walkState,
-      bindPull: dop?.active ? dop.playerBindPull : null,
-      oneHanded: style === 'shield',
-    });
+    posing.leverState = ls;
+    posing.floorY = actor.position.y;
+    posing.targetWorldPos = tgt;
+    posing.bindPull = dop?.active ? dop.playerBindPull : null;
+    posing.oneHanded = style === 'shield';
+    bio.apply(posing);
 
     const m = bio.metrics;
     const tr = ls.transition;
