@@ -42,7 +42,7 @@ test('MeleeMissWatch classifies sight-blocked, blade-gap, deflected and retains 
   const nav=new VillageNavigation(forestObstacles());
   const engine=new NullEngine(),scene=new Scene(engine);scene.useRightHandedSystem=true;
   scene.activeCamera=new FreeCamera('camera',new Vector3(0,2,6),scene);
-  const world={scene,mapId:'monster-forest',release:'moonforest-0.3',terrain,navigation:nav,shadows:{addShadowCaster(){},removeShadowCaster(){}},v03:{playing:true}};
+  const world={scene,mapId:'monster-forest',release:'moonforest-0.4',terrain,navigation:nav,shadows:{addShadowCaster(){},removeShadowCaster(){}},v03:{playing:true}};
   const watch=new MeleeMissWatch({now:()=>1234});
   let currentActionId=null;
   const battle=new BossBattle(world,()=>{},(_pos,_dmg,_heavy,kind)=>{if(kind==='enemy')watch.noteHit(currentActionId);});

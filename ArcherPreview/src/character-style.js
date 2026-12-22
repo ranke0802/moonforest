@@ -36,7 +36,7 @@ export function exteriorInkPixels(mesh,cssPixels){
   }
   if(mesh.metadata?.characterStyleGroup!=='mourning'||cssPixels<.5)return cssPixels;
   const scene=mesh.getScene();
-  if(scene.metadata?.caveFogRuntime?.world?.edition!=='moonforest-0.3')return cssPixels;
+  if(scene.metadata?.caveFogRuntime?.world?.edition!=='moonforest-0.4')return cssPixels;
   return Math.max(cssPixels+.5,1.5*scene.getEngine().getHardwareScalingLevel());
 }
 export function setSceneCharacterStyles(scene,value){

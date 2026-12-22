@@ -31,7 +31,7 @@ let active=null;const listeners=new Set();
 export const activePlayerTexture=()=>active;
 export function selectV03PlayerTextures(character,caps,navigator,options={}){
  const choice=readPlayerTextureChoice(options),profile=selectEditionPlayerTextureProfile(character,caps,navigator,{...choice,...(options.ktx2Manifest!==undefined?{ktx2Manifest:options.ktx2Manifest}:null)});
- if(profile.textureDetail){active=profile.textureDetail;for(const fn of listeners){try{fn(active);}catch(error){console.warn('[MoonForest 0.3] texture setting',error);}}}
+ if(profile.textureDetail){active=profile.textureDetail;for(const fn of listeners){try{fn(active);}catch(error){console.warn('[MoonForest 0.4] texture setting',error);}}}
  return profile;
 }
 

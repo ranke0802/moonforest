@@ -35,7 +35,7 @@ test('prologue reveal keyframes never expose top black gap and 0.3 diagnostics s
   const topReserve=(scale*1.04-1)*50,shift=ty*scale;
   assert.ok(topReserve>shift+0.5,`${name}: topReserve ${topReserve.toFixed(2)}% must exceed shift ${shift.toFixed(2)}%`);
  }
- assert.match(css,/html\[data-edition="moonforest-0\.3"\] #app > #frame-diagnostics\{[^}]*bottom:/);
+ assert.match(css,/html\[data-edition="moonforest-0\.4"\] #app > #frame-diagnostics\{[^}]*bottom:/);
 });
 
 test('adaptive Lv 1-4 preserve mid/small object shadows and shadow distance covers 18m',()=>{

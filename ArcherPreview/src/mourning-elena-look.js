@@ -119,7 +119,7 @@ function paintMaterial(source,scene){
   const material=new ShaderMaterial('mourning-reference-'+source.name,scene,{vertexSource,fragmentSource},{attributes:texture?['position','normal','uv']:['position','normal'],defines:texture?['#define NORMAL','#define HASPAINTMAP']:['#define NORMAL'],uniforms:['world','view','viewProjection','paintMatrix','paintBase','paintHasMap','paintHardwareSRGB','paintExposure','paintOpacity','paintHitFlash','paintCrisp','vFogInfos','vFogColor','caveFogRect','caveFogActive','caveFogOrigin'],samplers:['paintSampler','caveFogMap']});
   material.backFaceCulling=false;material.disableDepthWrite=false;material.alpha=source.alpha??1;
   material.setColor3('paintBase',(source.albedoColor??source.diffuseColor??Color3.White()).clone());
-  const isV03=()=>scene.metadata?.gameplayV03===true||scene.metadata?.caveFogRuntime?.world?.edition==='moonforest-0.3';
+  const isV03=()=>scene.metadata?.gameplayV03===true||scene.metadata?.caveFogRuntime?.world?.edition==='moonforest-0.4';
   material.setFloat('paintHasMap',texture?1:0);material.setFloat('paintOpacity',material.alpha);material.setFloat('paintExposure',MOURNING_REFERENCE_LOOK.brightness);material.setFloat('paintHitFlash',0);material.setFloat('paintCrisp',isV03()?1:0);
   material.setMatrix('paintMatrix',texture?.getTextureMatrix?.()??Matrix.Identity());material.setTexture('paintSampler',texture??caveFogFallback(scene));
   material.metadata={moonforestMonsterToon:true,mourningReferenceLook:true,pbr:false,originalTexture:texture?.name??null};

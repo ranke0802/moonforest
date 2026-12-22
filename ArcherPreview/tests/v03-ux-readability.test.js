@@ -10,7 +10,7 @@ import {releaseRoute} from '../src/release-route.js';
 
 const read=path=>fs.readFileSync(new URL(`../src/${path}`,import.meta.url),'utf8').replace(/\/\*[\s\S]*?\*\//g,'');
 const V03=read('v03/v03.css'),MENU=read('v03/character-menu.css'),SHOP=read('v03/town-shop.css'),CARD=read('v03/equipment-card.css'),BENCH=read('v03/forge-bench.css');
-const EDITION='html[data-edition="moonforest-0.3"]';
+const EDITION='html[data-edition="moonforest-0.4"]';
 // Every rule with its selector and the media query it sits in ('' at top level).
 function rules(text){
  const out=[];let depth=0,media=[''],start=0;
@@ -81,7 +81,7 @@ test('shared stylesheets are overridden only under the 0.3 edition',()=>{
  // The edition attribute is written by main.js from releaseRoute(): 0.3 (and its
  // 0.4 world entry) only, never the 0.2 entry.
  assert.equal(releaseRoute('http://127.0.0.1:4173/moonforest-0.2.html').edition,null);
- assert.equal(releaseRoute('http://127.0.0.1:4173/moonforest-0.3.html').edition,'moonforest-0.3');
+ assert.equal(releaseRoute('http://127.0.0.1:4173/moonforest-0.4.html').edition,'moonforest-0.4');
  const shared=['#dot-minimap','#potion-count','.keyboard-hint strong','#motion-speed-dialog'];
  const loose=rules(V03).filter(r=>shared.some(name=>r.selector.includes(name))&&!/html\[data-v03-talk\]|html\[data-v03-zoom\]|html\[data-v03-cinema\]/.test(r.selector))
   .flatMap(r=>r.selector.split(/,(?![^()]*\))/)).filter(sel=>shared.some(name=>sel.includes(name))&&!sel.trim().startsWith(EDITION));

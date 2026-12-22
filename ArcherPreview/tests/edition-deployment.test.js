@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {join,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
-import {RETIRED_MANIFESTS,RETIRED_PAGES,EDITION_TEXTURE_LIMIT,editionScan,editionUnusedContent,sourceContentNames,collectEditionFiles,stageEdition} from '../scripts/edition-deployment.mjs';
+import {RETIRED_MANIFESTS,EDITION_TEXTURE_LIMIT,editionScan,editionUnusedContent,sourceContentNames,collectEditionFiles,stageEdition} from '../scripts/edition-deployment.mjs';
 import {sceneryHighTextureProfile} from '../src/mobile-texture-policy.js';
 import {selectEditionPlayerTextureProfile} from '../src/player-texture-profile.js';
 import {MONSTER_2K_TEXTURES} from '../src/texture-replacements.js';
@@ -39,7 +39,6 @@ test('retired manifests: none is one a 0.3 player, monster, resident or boss is 
   for(const match of readFileSync(new URL(file,import.meta.url),'utf8').matchAll(/([a-z0-9-]+)\.json/g))named.add(match[1]+'.json');
  for(const name of named)assert.equal(retired.has(name),false,name+' is named by the game');
  for(const map of ['village','great-plains','monster-forest','witch-cave'])for(const name of [map+'.json',map+'-ground.json'])assert.equal(retired.has(name),false);
- assert.deepEqual([...RETIRED_PAGES],['moonforest-0.4.html']);
 });
 
 test('no 0.3 scenery promotion asks for a texture the scan leaves out',()=>{
@@ -100,42 +99,40 @@ test('collecting: retired manifests and replaced files are passed to the collect
  }finally{await rm(root,{recursive:true,force:true});}
 });
 
-test('staging: built files from dist, content from public, each checked; one release, a root page that opens 0.3 and no 0.1/0.2 page',async()=>{
+test('staging: built files from dist, content from public, each checked; one release, a root page that opens 0.4 and no 0.1/0.2 page',async()=>{
  const root=await mkdtemp(join(tmpdir(),'mf-stage-'));
  try{
-  const dist=join(root,'ArcherPreview/dist/moonforest-0.3'),publicRoot=join(root,'ArcherPreview/public'),content='e'.repeat(64)+'.bin',other='f'.repeat(64)+'.bin';
+  const dist=join(root,'ArcherPreview/dist/moonforest-0.4'),publicRoot=join(root,'ArcherPreview/public'),content='e'.repeat(64)+'.bin',other='f'.repeat(64)+'.bin';
   const put=async(base,path,body)=>{const target=join(base,path);await mkdir(dirname(target),{recursive:true});await writeFile(target,body);return {path,bytes:Buffer.byteLength(body),sha256:sha(Buffer.from(body))};};
   const index={version:1,revision:'1'.repeat(64),files:{[content]:7},bundles:[]};
-  const files=[await put(dist,'moonforest-0.3.html','<html>0.3</html>'),await put(dist,'moonforest-shell.html','<html>shell</html>'),await put(dist,'resource-cache.js','//sw'),await put(dist,'resource-cache-0.3-r2.js','//sw2'),await put(dist,'resource-cache-0.3-r3.js','//sw3'),
+  const files=[await put(dist,'moonforest-0.4.html','<html>0.4</html>'),await put(dist,'moonforest-0.3.html','<html>forward</html>'),await put(dist,'moonforest-shell.html','<html>shell</html>'),await put(dist,'resource-cache.js','//sw'),await put(dist,'resource-cache-0.4-r1.js','//sw2'),await put(dist,'resource-cache-0.3-r3.js','//sw3'),
    await put(dist,'assets/resource-index.json',JSON.stringify(index)),await put(publicRoot,'assets/content/'+content,'content')];
   await put(publicRoot,'assets/resource-index.json',JSON.stringify(index));await put(publicRoot,'assets/content/'+other,'not listed');
-  const manifest={version:3,release:'moonforest-0.3',standalone:true,resourceRevision:index.revision,bytes:files.reduce((sum,item)=>sum+item.bytes,0),files};
-  const write=()=>writeFile(join(dist,'deployment-files-moonforest-0.3.json'),JSON.stringify(manifest));
+  const manifest={version:3,release:'moonforest-0.4',standalone:true,resourceRevision:index.revision,bytes:files.reduce((sum,item)=>sum+item.bytes,0),files};
+  const write=()=>writeFile(join(dist,'deployment-files-moonforest-0.4.json'),JSON.stringify(manifest));
   await write();
   const out=join(root,'_site'),result=await stageEdition(root,out);
-  assert.equal(result.files,7);assert.equal(result.bytes,manifest.bytes);
+  assert.equal(result.files,8);assert.equal(result.bytes,manifest.bytes);
   assert.equal(await readFile(join(out,'ArcherPreviewSite/assets/content',content),'utf8'),'content');
   await assert.rejects(readFile(join(out,'ArcherPreviewSite/assets/content',other)),{code:'ENOENT'});
   for(const absent of ['ArcherPreviewSite/index.html','ArcherPreviewSite/moonforest-0.2.html','ArcherPreviewSite/deployment-files.json'])await assert.rejects(readFile(join(out,absent)),{code:'ENOENT'});
-  const page=await readFile(join(out,'index.html'),'utf8');assert.ok(page.includes('./ArcherPreviewSite/moonforest-0.3.html'));assert.equal(page.includes('moonforest-0.1'),false);
+  const page=await readFile(join(out,'index.html'),'utf8');assert.ok(page.includes('./ArcherPreviewSite/moonforest-0.4.html'));assert.equal(page.includes('moonforest-0.1'),false);
   assert.equal(await readFile(join(out,'.nojekyll'),'utf8'),'');
-  // A changed file, a retired page, an unlisted indexed file and an inventory of the old kind are refused.
+  // A changed file, an unlisted indexed file and an inventory of the old kind are refused.
   await writeFile(join(publicRoot,'assets/content',content),'changed');await assert.rejects(stageEdition(root,join(root,'_bad1')),/differs from reviewed build/);
   await writeFile(join(publicRoot,'assets/content',content),'content');
-  manifest.files.push(await put(dist,'moonforest-0.4.html','<html>0.4</html>'));manifest.bytes+=manifest.files.at(-1).bytes;await write();
-  await assert.rejects(stageEdition(root,join(root,'_bad2')),/retired page/);
-  manifest.bytes-=manifest.files.pop().bytes;manifest.files=manifest.files.filter(item=>!item.path.startsWith('assets/content/'));manifest.bytes-=7;await write();
+  manifest.files=manifest.files.filter(item=>!item.path.startsWith('assets/content/'));manifest.bytes-=7;await write();
   await assert.rejects(stageEdition(root,join(root,'_bad3')),/Indexed content is not published/);
-  manifest.version=2;await write();await assert.rejects(stageEdition(root,join(root,'_bad4')),/0\.3-only inventory is missing/);
+  manifest.version=2;await write();await assert.rejects(stageEdition(root,join(root,'_bad4')),/0\.4-only inventory is missing/);
  }finally{await rm(root,{recursive:true,force:true});}
 });
 
-test('wired: CI builds and stages the 0.3-only site; the page offers no retired character',()=>{
- const workflow=readFileSync(new URL('../../.github/workflows/pages.yml',import.meta.url),'utf8'),ci=readFileSync(new URL('../scripts/ci-build-releases.mjs',import.meta.url),'utf8'),page=readFileSync(new URL('../moonforest-0.3.html',import.meta.url),'utf8');
+test('wired: CI builds and stages the 0.4-only site; the page offers no retired character',()=>{
+ const workflow=readFileSync(new URL('../../.github/workflows/pages.yml',import.meta.url),'utf8'),ci=readFileSync(new URL('../scripts/ci-build-releases.mjs',import.meta.url),'utf8'),page=readFileSync(new URL('../moonforest-0.4.html',import.meta.url),'utf8');
  assert.ok(workflow.includes('node ArcherPreview/scripts/stage-edition-pages.mjs _site'));assert.equal(workflow.includes('scripts/stage-pages.mjs'),false);
  assert.ok(ci.includes('buildMoonforestEdition'));assert.equal(/buildMoonforestV2|syncMoonforestV2|syncMoonforestV3/.test(ci),false);
  for(const value of ['archer','warrior','warrior-v2','moonforest-0.1','moonforest-0.2'])assert.equal(page.includes('<option value="'+value+'">'),false,value);
  for(const value of ['warrior-v3','warrior-plains','warrior-v4','warrior-v5'])assert.ok(page.includes('<option value="'+value+'">'),value);
  // No link of the page leads to the folder's old index (0.1), which is no longer published.
- assert.equal(/href="\.\/"/.test(page),false);assert.ok(page.includes('<a class="brand" href="./moonforest-0.3.html"'));
+ assert.equal(/href="\.\/"/.test(page),false);assert.ok(page.includes('<a class="brand" href="./moonforest-0.4.html"'));
 });

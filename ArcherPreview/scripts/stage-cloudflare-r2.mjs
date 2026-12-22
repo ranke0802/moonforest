@@ -1,4 +1,4 @@
-// Stages the reviewed MoonForest 0.3 build into split Cloudflare Pages + R2 trees:
+// Stages the reviewed MoonForest 0.4 build into split Cloudflare Pages + R2 trees:
 //   <output>/pages/  — HTML, JS, CSS, manifests, service worker, Cloudflare _headers (<25 MiB per file)
 //   <output>/r2/     — immutable assets/content/* and assets/bundles/* payloads (R2 egress = $0)
 //   <output>/r2-upload-manifest.json — exact sha256/bytes/Cache-Control list for R2 sync
@@ -6,8 +6,7 @@
 import {readFile,writeFile,mkdir,copyFile,lstat} from 'node:fs/promises';
 import {resolve,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {RELEASE_V3,RELEASE_V3_MANIFEST,deploymentPath,assertDescriptor} from './release-deployment.mjs';
-import {RETIRED_PAGES} from './edition-deployment.mjs';
+import {RELEASE_EDITION,RELEASE_EDITION_MANIFEST,deploymentPath,assertDescriptor} from './release-deployment.mjs';
 import {verifySourceProvenance} from './source-provenance.mjs';
 
 export const CLOUDFLARE_PAGES_MAX_FILE_BYTES=25*1024*1024;
@@ -21,7 +20,7 @@ function injectMetaTags(html,{assetBaseUrl=null,funnelUrl=null}={}){
   return html.replace(/<\/head>/i,`${tags.join('\n')}\n</head>`);
 }
 
-const PAGES_HEADERS=`# Cloudflare Pages cache & security headers for MoonForest 0.3
+const PAGES_HEADERS=`# Cloudflare Pages cache & security headers for MoonForest 0.4
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
@@ -43,17 +42,17 @@ const PAGES_HEADERS=`# Cloudflare Pages cache & security headers for MoonForest 
 `;
 
 const ROOT_INDEX=`<!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MoonForest</title><meta http-equiv="refresh" content="0;url=./ArcherPreviewSite/moonforest-0.3.html"><style>body{background:#000;color:#ece0bc;font:18px system-ui;padding:3rem}a{color:#e6cf8f}</style></head><body><p><a href="./ArcherPreviewSite/moonforest-0.3.html">MoonForest</a></p><script>const url=new URL('./ArcherPreviewSite/moonforest-0.3.html',location.href);url.search=location.search;url.hash=location.hash;location.replace(url.href)</script></body></html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MoonForest</title><meta http-equiv="refresh" content="0;url=./ArcherPreviewSite/moonforest-0.4.html"><style>body{background:#000;color:#ece0bc;font:18px system-ui;padding:3rem}a{color:#e6cf8f}</style></head><body><p><a href="./ArcherPreviewSite/moonforest-0.4.html">MoonForest</a></p><script>const url=new URL('./ArcherPreviewSite/moonforest-0.4.html',location.href);url.search=location.search;url.hash=location.hash;location.replace(url.href)</script></body></html>
 `;
 
 export async function stageCloudflareR2(repository,output,{assetBaseUrl=null,funnelUrl=null,verifyProvenance=null}={}){
   const root=resolve(repository),project=resolve(root,'ArcherPreview');
-  const dist=resolve(project,'dist/moonforest-0.3'),publicRoot=resolve(project,'public'),dest=resolve(output);
+  const dist=resolve(project,'dist/moonforest-0.4'),publicRoot=resolve(project,'public'),dest=resolve(output);
   const pagesRoot=resolve(dest,'pages'),r2Root=resolve(dest,'r2');
-  const manifestBytes=await readFile(resolve(dist,RELEASE_V3_MANIFEST));
+  const manifestBytes=await readFile(resolve(dist,RELEASE_EDITION_MANIFEST));
   const manifest=JSON.parse(manifestBytes);
-  if(manifest.version!==3||manifest.release!==RELEASE_V3||manifest.standalone!==true||!Array.isArray(manifest.files)){
-    throw new Error('The 0.3-only inventory is missing: run the release build first');
+  if(manifest.version!==3||manifest.release!==RELEASE_EDITION||manifest.standalone!==true||!Array.isArray(manifest.files)){
+    throw new Error('The 0.4-only inventory is missing: run the release build first');
   }
   if(manifest.sourceProvenance&&verifyProvenance)await verifyProvenance(root,manifest.sourceProvenance);
 
@@ -64,7 +63,6 @@ export async function stageCloudflareR2(repository,output,{assetBaseUrl=null,fun
   for(const item of manifest.files){
     if(seen.has(item.path))throw new Error('Duplicate deployment path: '+item.path);
     seen.add(item.path);
-    if(RETIRED_PAGES.includes(item.path))throw new Error('A retired page is in the deployment: '+item.path);
     let source=deploymentPath(dist,item.path);
     try{if(!(await lstat(source)).isFile())throw new Error('Deployment requires regular files');}
     catch(error){
@@ -87,7 +85,7 @@ export async function stageCloudflareR2(repository,output,{assetBaseUrl=null,fun
       }
       const target=deploymentPath(resolve(pagesRoot,'ArcherPreviewSite'),item.path);
       await mkdir(dirname(target),{recursive:true});
-      if((item.path==='moonforest-0.3.html'||item.path==='moonforest-shell.html')&&(assetBaseUrl||funnelUrl)){
+      if((item.path==='moonforest-0.4.html'||item.path==='moonforest-shell.html')&&(assetBaseUrl||funnelUrl)){
         const patched=injectMetaTags(bytes.toString('utf8'),{assetBaseUrl,funnelUrl});
         await writeFile(target,patched,'utf8');
         pagesBytes+=Buffer.byteLength(patched,'utf8');
@@ -107,7 +105,7 @@ export async function stageCloudflareR2(repository,output,{assetBaseUrl=null,fun
   }
 
   await mkdir(resolve(pagesRoot,'ArcherPreviewSite'),{recursive:true});
-  await writeFile(resolve(pagesRoot,'ArcherPreviewSite',RELEASE_V3_MANIFEST),manifestBytes);
+  await writeFile(resolve(pagesRoot,'ArcherPreviewSite',RELEASE_EDITION_MANIFEST),manifestBytes);
   await writeFile(resolve(pagesRoot,'index.html'),ROOT_INDEX,'utf8');
   await writeFile(resolve(pagesRoot,'_headers'),PAGES_HEADERS,'utf8');
   if(assetBaseUrl){

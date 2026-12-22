@@ -1,4 +1,4 @@
-// Single source of truth for MoonForest 0.3 CI test tiers and local `npm run test:ci` runner (R7, 2026-12-10).
+// Single source of truth for MoonForest 0.4 CI test tiers and local `npm run test:ci` runner (R7, 2026-12-10).
 // Tiers mirror GitHub Actions (.github/workflows/pages.yml):
 //   - core: fast source, release, graph, navigation, save and contract tests
 //   - playable: full 0.3 chapter, combat, riding, UI/UX, audio, and GLSL/GC verification

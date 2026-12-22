@@ -45,7 +45,7 @@ for(const touchDevice of [true,false]){
     const urls=[full,small,original.model,mobile.level.model].map(path=>new URL(path,root).href);
     for(const url of urls)cached.delete(url);
     const requests=[];
-    globalThis.location={href:'https://exterior.test/moonforest-0.3.html'};
+    globalThis.location={href:'https://exterior.test/moonforest-0.4.html'};
     globalThis.caches={open:async()=>({
       keys:async()=>Array.from(cached,url=>({url})),
       match:async url=>cached.has(url)?new Response():undefined,

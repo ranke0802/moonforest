@@ -34,7 +34,7 @@ export async function loadOwnedModel(scene,url,{signal}={}){
   meshes,transformNodes,skeletons,animationGroups,rootNodes,own,
   dispose(){
    if(disposed)return;disposed=true;
-   const attempt=work=>{try{work();}catch(error){console.warn('[MoonForest 0.3] model release',error);}};
+   const attempt=work=>{try{work();}catch(error){console.warn('[MoonForest 0.4] model release',error);}};
    for(const group of animationGroups)attempt(()=>{group.stop();group.dispose();});
    // Meshes added later (outline shells are pushed into `meshes`) go with the rest.
    for(const mesh of meshes.slice())attempt(()=>{if(!mesh.isDisposed())mesh.dispose(false,false);});

@@ -102,7 +102,7 @@ export function createRidingGallopTrail(horseRoot) {
     if (preparation || reduced) return;
     preparation = prepareModelShaders({meshes:[mesh]}, {includeInstanceVariants:false, keepPrograms:true})
       .then(() => { ready = !disposed; })
-      .catch(error => { if (!disposed) console.warn('[MoonForest 0.3] gallop trail unavailable', error); });
+      .catch(error => { if (!disposed) console.warn('[MoonForest 0.4] gallop trail unavailable', error); });
   }
   function motionChanged() {
     reduced = reducedMotion();

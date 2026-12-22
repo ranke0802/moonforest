@@ -21,7 +21,7 @@ import {
 import {GOLD_LEDGER_KEY,GOLD_STORAGE_KEY} from '../src/gold-loot.js';
 import {LANG_KEY} from '../src/v03/i18n.js';
 
-const edition='moonforest-0.3';
+const edition='moonforest-0.4';
 
 function memoryStorage(initial={}){
  const map=new Map(Object.entries(initial).map(([k,v])=>[k,String(v)]));

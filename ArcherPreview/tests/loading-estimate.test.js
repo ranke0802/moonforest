@@ -6,7 +6,7 @@ import {createLoadingView} from '../src/loading-view.js';
 import {phaseShare,expectedPhaseMs,rememberPhaseMs} from '../src/phase-share.js';
 import {createDrawingProgress} from '../src/v03/drawing-veil.js';
 
-const html=readFileSync(new URL('../moonforest-0.3.html',import.meta.url),'utf8');
+const html=readFileSync(new URL('../moonforest-0.4.html',import.meta.url),'utf8');
 const memory=()=>{const map=new Map();return {getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,String(v)),map};};
 function fixture(storage=memory()){
  const {document}=parseHTML(html),view=createLoadingView(document,{clipboard:null});

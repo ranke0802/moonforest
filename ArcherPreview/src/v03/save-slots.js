@@ -1,6 +1,8 @@
 // 0.3 save namespaces. Preferences live at edition level; progress lives in a
 // slot. Pure storage logic: no DOM, no engine, safe to import from main.js.
 export const SLOT_COUNT=3;
+// Keys only a started story writes (quests.js, chapter-progress.js).
+const PROGRESS_KEYS=Object.freeze(['v03-story-v1','v03-chapters-v1']);
 const INDEX_KEY='slots:v1',INTENT_KEY='intent:v1',LAST_KEY='last-slot:v1';
 // Display/input preferences a returning 0.2 player keeps. Progress, authored
 // drafts and combat sequences are intentionally not inherited.
@@ -55,12 +57,11 @@ function recoverSlotsFromKeys(raw,edition){
  if(!raw||typeof raw.key!=='function')return recovered;
  const count=raw.length??0;
  for(let slot=1;slot<=SLOT_COUNT;slot++){
-  const prefix=slotPrefix(edition,slot);
-  let hasAny=false;
-  try{
-   for(let i=0;i<count;i++){const key=raw.key(i);if(typeof key==='string'&&key.startsWith(prefix)){hasAny=true;break;}}
-  }catch{hasAny=false;}
-  if(hasAny)recovered[slot-1]=cleanMeta(slot,{used:true,chapter:1,title:'',level:1,playSeconds:0});
+  // Only story progress makes a record. The page writes placement data and settings into its boot slot
+  // before anyone plays; counting those offered a first visitor a "continue" that did not exist.
+  let played=false;
+  try{for(let i=0;i<count&&!played;i++)played=PROGRESS_KEYS.some(key=>raw.key(i)===slotPrefix(edition,slot)+key);}catch{played=false;}
+  if(played)recovered[slot-1]=cleanMeta(slot,{used:true,chapter:1,title:'',level:1,playSeconds:0});
  }
  return recovered;
 }

@@ -1,4 +1,4 @@
-// MoonForest 0.3 — Cookie-free, zero-PII 7-step funnel telemetry.
+// MoonForest 0.4 — Cookie-free, zero-PII 7-step funnel telemetry.
 // Fires at most once per step per page lifetime (O(1) bitmask guard after fire)
 // and stays completely silent (zero network requests) unless an explicit HTTPS
 // endpoint is configured via window.__MOONFOREST_FUNNEL_URL__ or

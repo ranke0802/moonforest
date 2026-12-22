@@ -124,7 +124,7 @@ test('boot.js wires Ember Parry trail latching and golden Just Guard ring with 0
  t.after(()=>effectWorld.dispose());
 
  const {document,window}=parseHTML('<html><body><main id="app"><canvas id="viewport"></canvas></main></body></html>');
- const local=memory(),session=memory(),save=createSaveSession({local,session,edition:'moonforest-0.3',now:()=>100});
+ const local=memory(),session=memory(),save=createSaveSession({local,session,edition:'moonforest-0.4',now:()=>100});
  const player=new TransformNode('player',scene);player.position.set(2,0,3);
  const shield=new TransformNode('Bunnyguard_Shield',scene);shield.parent=player;shield.position.set(0.35,1.1,0.4);
  shield.computeWorldMatrix(true);
@@ -132,7 +132,7 @@ test('boot.js wires Ember Parry trail latching and golden Just Guard ring with 0
  const battle={encounters:[foe],combat:{hp:80,maxHp:100},combatCount:1,livingCount:1,playerNodes:{Bunnyguard_Shield:shield},summon:async()=>true,resetBattle(){}};
  const state={ready:true,failed:false,character:'warrior-plains',mapId:'great-plains'};
  const world={scene,camera:scene.activeCamera,effectWorld,terrain:{heightAt:()=>0},navigation:{free:()=>true,path:()=>[],segmentClear:()=>true}};
- window.location={href:'https://test.invalid/moonforest-0.3.html?mode=duel',search:'?mode=duel'};
+ window.location={href:'https://test.invalid/moonforest-0.4.html?mode=duel',search:'?mode=duel'};
  const shell=setupV03({
   root:document.getElementById('app'),save,battle,world,languageStorage:memory(),
   getState:()=>state,getPlayer:()=>player,getController:()=>({state:'slash',action:{id:77}}),
@@ -244,12 +244,12 @@ test('credits & license files exist in public/ and are reachable from title foot
  await useLanguage('ko');
 
  // 3) In-game settings dialog (#v03-audio-credits) receives all 5 links via boot.js tidySettings
- const htmlSource=readFileSync(new URL('../moonforest-0.3.html',import.meta.url),'utf8');
+ const htmlSource=readFileSync(new URL('../moonforest-0.4.html',import.meta.url),'utf8');
  const {document:gameDoc,window:gameWin}=parseHTML(htmlSource);
  Object.defineProperty(gameWin.HTMLSelectElement.prototype,'value',{configurable:true,get(){return this.querySelector('option[selected]')?.getAttribute('value')??this.querySelector('option')?.getAttribute('value')??'';},set(value){for(const o of this.querySelectorAll('option'))o.toggleAttribute('selected',o.getAttribute('value')===String(value));}});
  const dlg=gameDoc.getElementById('motion-speed-dialog');
  const sections=gameDoc.createElement('div');sections.className='settings-sections';dlg.append(sections);
- const local=memory(),session=memory(),save=createSaveSession({local,session,edition:'moonforest-0.3',now:()=>100});
+ const local=memory(),session=memory(),save=createSaveSession({local,session,edition:'moonforest-0.4',now:()=>100});
  const shell=setupV03({
   root:gameDoc.getElementById('app'),save,languageStorage:memory(),
   battle:{encounters:[],combat:{hp:100,maxHp:100},combatCount:0,livingCount:0,summon:async()=>true,resetBattle(){}},

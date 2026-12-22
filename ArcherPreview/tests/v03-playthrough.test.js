@@ -31,7 +31,7 @@ import {questExperience} from '../src/v03/character-progression.js';
 import {LEGACY_ORDER} from '../src/v03/quest-migration.js';
 
 setTypewriterEnabled(false);
-const E='moonforest-0.3';
+const E='moonforest-0.4';
 // Where the player stands on arriving at each map (map-route.js).
 const ARRIVAL=Object.freeze({village:MAP_PORTALS['great-plains'].arrival,'great-plains':MAP_PORTALS.village.arrival,'monster-forest':FOREST_SPAWN,'witch-cave':CAVE_SPAWN});
 const CHARACTER=Object.freeze({village:'warrior-v3','great-plains':'warrior-plains','monster-forest':'warrior-v4','witch-cave':'warrior-v5'});

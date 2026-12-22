@@ -253,7 +253,7 @@ export class VillageTextureStreaming {
         onError:(message,error)=>queueMicrotask(()=>finish(error??new Error(message||'High texture load failed')))});
         item.updateURL(url);
         // The current material stays bound while this optional replacement loads.
-        if(this.world.edition==='moonforest-0.3'&&this.world.mapId==='village'&&this.world.touchDevice&&old?.getInternalTexture?.()?.isReady){
+        if(this.world.edition==='moonforest-0.4'&&this.world.mapId==='village'&&this.world.touchDevice&&old?.getInternalTexture?.()?.isReady){
           markSceneryPromotion(item.getInternalTexture());
         }
       }catch(error){finish(error);}

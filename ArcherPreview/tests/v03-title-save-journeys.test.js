@@ -11,7 +11,7 @@ import {QUESTS} from '../src/v03/data/chapter1.js';
 import {setTypewriterEnabled} from '../src/v03/typewriter.js';
 import {GoldLoot,GOLD_LEDGER_KEY} from '../src/gold-loot.js';
 
-const edition='moonforest-0.3';
+const edition='moonforest-0.4';
 const oldWallet=slot=>JSON.stringify({version:1,balance:slot*300,credits:{},town:{bag:{'bronze-blade':1,potion:slot+1},equipped:{sword:'bronze-blade'}}});
 const turn=()=>new Promise(resolve=>setImmediate(resolve));
 const noop=()=>{};

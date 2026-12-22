@@ -108,7 +108,7 @@ export class WolfV02Encounter extends WolfEncounter{
 
   createBrain(durations){const brain=new WolfV02Brain(durations);brain.ramReach=Math.max(...WOLF_V02_RUN_RAM_OVERLAY.contactCenter.phasePoints.map(point=>point[2]*this.config.scale))+.55;
     // 0.3: the gallop ram crouches first (v03/attack-tells.js).
-    if(this.world.edition==='moonforest-0.3')addChargeWindup(brain);
+    if(this.world.edition==='moonforest-0.4')addChargeWindup(brain);
     return brain;}
   createAnimator(){
     const animator=super.createAnimator(),transition=animator.transition.bind(animator);

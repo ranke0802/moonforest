@@ -3,6 +3,7 @@
 import {particle} from '../korean.js';
 export default {
  ui:{
+  'hud.swordGuard':'막기 · 몸싸움 (F)','hud.noThrust':'칼끝이 등 뒤에 있어 찌를 수 없습니다.',
   'hud.tip.status':'상태 · 스킬 · 탈것 (C)',
   'combat.escapeMaul':'점프 또는 공격 버튼을 연타해 탈출하세요',
   'graphicsRecovery.title':'화면을 복구하고 있습니다','graphicsRecovery.waiting':'그래픽 연결이 일시적으로 끊겼습니다. 복구하는 동안 게임을 멈춥니다.','graphicsRecovery.failed':'화면을 복구하지 못했습니다','graphicsRecovery.retryBody':'다시 불러오기를 눌러 주세요. 브라우저에 저장된 진행과 리소스는 지우지 않습니다.','graphicsRecovery.reload':'다시 불러오기',
@@ -118,7 +119,7 @@ export default {
   'char.locked':'이 연습에서는 아직 쓸 수 없습니다','char.skill.combo':'연속 공격','char.skill.heavy':'강공격','char.skill.guard':'방어 태세','char.skill.push':'방패 밀치기','char.skill.justGuard':'저스트 가드',
   'char.skill.dodge':'회피','char.skill.sprint':'질주','char.branch.sword':'검','char.branch.shield':'방패','char.branch.footwork':'몸놀림','char.skill.tree':'스킬 트리','char.skill.ready':'사용 가능','char.skill.lockedShort':'잠김','char.skill.later':'추후 추가','char.skill.basic':'기본기','char.skill.needs':'선행 기술: {name}','char.skill.justGuardKeys':'공격이 닿기 직전에 F','char.skill.justGuardTouch':'공격이 닿기 직전에 방패 버튼','char.skillText.heavy':'힘을 모았다가 떼는 순간 강하게 벱니다.','char.skillText.guard':'방패를 들어 공격을 막습니다. 막는 동안 스태미나를 씁니다.','char.skillText.push':'방패로 적을 밀쳐 냅니다.','char.skillText.dodge':'재빨리 몸을 빼 공격을 피합니다. 스태미나를 씁니다.','char.skillText.sprint':'빠르게 달립니다. 달리는 동안 스태미나를 씁니다.','char.gear.sword.original':'맹세의 검','char.gear.sword.violet-silver':'은빛 맹세의 검','char.gear.sword.teal-bronze':'청동 맹세의 검',
   'char.gear.sword.soldier-sword':'병사의 검','char.gear.shield.original':'토끼 문장 방패','char.gear.shield.violet-silver':'은빛 토끼 문장 방패','char.gear.shield.teal-bronze':'청동 토끼 문장 방패',
-  'char.potionNote':'{seconds}초 동안 매초 체력을 최대 {amount} 회복합니다.','item.field-sword':'야전 장검','item.oathblade':'맹세의 검','item.violet-blade':'은빛 맹세의 검','item.bronze-blade':'청동 맹세의 검',
+  'char.potionNote':'{seconds}초 동안 매초 체력을 최대 {amount} 회복합니다.','item.field-sword':'기본 장검','item.moon-longsword':'달토끼 장검','item.oathblade':'맹세의 검','item.violet-blade':'은빛 맹세의 검','item.bronze-blade':'청동 맹세의 검',
   'item.wolf-blade':'늑대 송곳니 검','item.goblin-cleaver':'고블린 넓적칼','item.hunter-knife':'추적자의 긴 칼','item.ritual-blade':'주술사의 의식검','item.war-blade':'홉고블린 전투검','item.rust-blade':'녹슨 곡도',
   'item.alpha-wolf-fang':'우두머리 늑대의 송곳니','item.alpha-fang-blade':'우두머리 송곳니검',
   'item.light-chain':'빛의 사슬','item.usage.light-chain':'방패 자리에 착용합니다. F 또는 사슬 버튼을 짧게 누르면 30m 안의 적을 포박합니다. 다시 짧게 누를 때마다 서로를 당기며, 무거운 적은 여러 번 당겨야 합니다. 포박 중 길게 누르면 풀립니다. 사슬을 걸기 전에 길게 누르면 조준하고, 떼면 발사합니다. 나무·바위·벽에 걸면 그쪽으로 이동하며, 짧게 누르면 놓고 길게 누르면 다시 조준합니다.','item.note.light-chain':'던져서 묶고 끌어당기는 사슬 · 재사용 {seconds}초','chain.buttonTitle':'빛의 사슬 · F · 짧게 던지기 / 포박 후 당기기 · 길게 조준 / 포박 해제 · 재사용 {seconds}초','chain.keyHint':'J 공격 · 길게 심판 · F 사슬 · 길게 조준 · Space 점프 · Shift 짧게 회피 / 길게 질주','chain.buttonAria':'{name} 던지기',
@@ -153,8 +154,8 @@ export default {
   'talk.doppelganger.intermediate':'중급',
   'talk.doppelganger.advanced':'고급',
   'talk.doppelganger.master':'마스터',
-  'settings.swordsmanship':'중세 검술 모드 (다이나믹 레버)',
-  'settings.swordsmanshipNote':'기본 꺼짐. 켜고 방패를 착용 해제(미착용)하면 공격 버튼 꾹 누르기·드래그가 8방위 중세 검술 다이나믹 레버로 전환됩니다.',
+  'settings.swordsmanship':'장검 자세',
+  'settings.swordsmanshipNote':'기본 켜짐. 방패를 들지 않았을 때 공격 버튼을 누른 채 끌면 여덟 방향으로 자세를 잡습니다. 끄면 버튼은 휘두르기만 합니다.',
   'settings.playerTexture':'캐릭터 텍스처','settings.playerTexture2k':'2K (기본)','settings.playerTexture4k':'4K','settings.playerTexture4kOff':'4K (이 기기 미지원)','settings.playerTextureNote':'4K는 더 선명하고 내려받는 양이 늘어납니다. 바꾸면 다음 접속 때 적용됩니다.','settings.playerTextureNext':'바꾼 값은 다음 접속 때 적용됩니다.','settings.playerTextureNote4kOff':'이 기기는 4K 텍스처를 쓸 수 없어 2K를 씁니다.',
   'settings.playerTexture2kPlain':'2K','settings.playerTexture4kDefault':'4K (기본)',
   'settings.timeOfDay':'시간대','settings.timeAuto':'자동 (시간 흐름)','settings.timeMorning':'맑은 오전','settings.timeSunset':'황금 노을','settings.timeMoonlit':'푸른 달빛',

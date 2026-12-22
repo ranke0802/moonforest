@@ -1,4 +1,4 @@
-// MoonForest 0.3 Calligraphic Sword Trail — 100% Achromatic Suibokuga (Sumi-e Ink & Dry-Brush) + Crisp Ink Droplet/Streak Splatter
+// MoonForest 0.4 Calligraphic Sword Trail — 100% Achromatic Suibokuga (Sumi-e Ink & Dry-Brush) + Crisp Ink Droplet/Streak Splatter
 // Strictly isolated from 0.2 (`src/sword-trail.js` remains 100% untouched for 0.2).
 // Features:
 //   - 64-segment smooth Catmull-Rom blade ribbon with radial chord-inflation (keeps 360° whirlwind arcs perfectly circular!)

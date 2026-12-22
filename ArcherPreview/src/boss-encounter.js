@@ -457,7 +457,7 @@ export class BossEncounter {
     // capsules; the previous 4.5m metre offsets cannot survive a size change.
     const brainDistance=bearReach?distance+(this.brain.mode==='approach'?1.9-bearReach.grabTrigger:2.65-bearReach.normalTrigger):distance;
     // 0.3 attack tells (v03/attack-tells.js): a quick attack's wind-up is stretched to a readable floor.
-    const brainDt=this.world.edition==='moonforest-0.3'?tellBrainDt(this,dt):dt;
+    const brainDt=this.world.edition==='moonforest-0.4'?tellBrainDt(this,dt):dt;
     // 0.3: one attacker at a time (2026-12-08, user: two or more foes struck at once). The turn belongs
     // to the foe whose attack is under way; the others wait. A brain that can hold a step outside its
     // reach (permit, the chapter foes) keeps closing in to that ring; the others stop advancing.
@@ -820,7 +820,7 @@ export class BossEncounter {
       applyHitFlash(this.asset?.meshes,this.brain.flash,this.brain.flashDuration,this._flashTint);
       this.onDamage(this.player.position.add(new Vector3(0,playerDimensions(this.player).feedbackHeight,0)),'BLOCK',false,'block',0,false,null,this);this.onChange(this);
     }else{
-      const swordParry=this.combat.trySwordParry?.(this,{source,grab,ignoresGuard,damage,heavy,push});
+      const swordParry=this.combat.trySwordParry?.(this,{source,grab,ignoresGuard,damage,heavy,push,line:this.attackLine?.line??null});
       if(swordParry&&(swordParry.outcome==='timing_parry'||swordParry.outcome==='clash_parry')){
         this.brain.parry();
         let posture=null;
@@ -839,8 +839,8 @@ export class BossEncounter {
         this.onChange(this);
       }else if(swordParry&&swordParry.outcome==='blade_block'){
         try{this.combat.onSwordBlock?.(this,swordParry);}catch(error){console.warn('[sword block]',error);}
-        const mitigated=Math.max(1,Math.round(damage*(swordParry.damageScale??.25)));
-        this.hitPlayer(mitigated,source,{superArmor:true,knockdown:false,push:Math.min(push||0,.24)});
+        const kept=swordParry.damageScale??.25,mitigated=kept>0?Math.max(1,Math.round(damage*kept)):0;
+        if(mitigated)this.hitPlayer(mitigated,source,{superArmor:true,knockdown:false,push:Math.min(push||0,.24)});
         this.lastHit=`검 방어 · −${mitigated}`;
         this.onDamage(this.player.position.add(new Vector3(0,playerDimensions(this.player).feedbackHeight+.16,0)),'GUARD',false,'block',0,false,null,this);
         this.onChange(this);

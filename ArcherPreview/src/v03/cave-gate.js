@@ -113,7 +113,7 @@ export function createCaveGate({api,hud,t,storage,touch=false}){
    // gate colliders across external wrappers (e.g. destruction-world).
    syncCaveNavLayer(w,'v03-cave-gate',{key:state,obstacles:blocks(state==='open'),removedIds:GATE_COLLIDER_IDS});
    visit.blockState=state;
-  }catch(error){console.warn('[MoonForest 0.3] cave gate collision skipped',error);visit.blockState=state;}
+  }catch(error){console.warn('[MoonForest 0.4] cave gate collision skipped',error);visit.blockState=state;}
  }
 
  // ----- the prompt -----
@@ -137,7 +137,7 @@ export function createCaveGate({api,hud,t,storage,touch=false}){
    if(visit&&visit.ground!==w.ground)release();
    if(!visit){
     if(failedGround===w.ground)return;
-    try{visit=build();}catch(error){visit=null;failedGround=w.ground;console.warn('[MoonForest 0.3] cave gate skipped',error);}
+    try{visit=build();}catch(error){visit=null;failedGround=w.ground;console.warn('[MoonForest 0.4] cave gate skipped',error);}
     if(!visit)return;pose();
    }
    upgrade();

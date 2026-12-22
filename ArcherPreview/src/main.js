@@ -1,4 +1,4 @@
-import {devControlsHidden} from './v03/dev-controls.js';
+import {devControlsHidden,devToolsWanted} from './v03/dev-controls.js';
 import {combatReturnPoint} from './combat-return.js';
 import {createTitleProbe} from './v03/title-probe.js';
 import {DUEL_ARENA_RADIUS,DUEL_STAGE,parseDuelOptions} from './v03/duel-mode.js';
@@ -98,7 +98,7 @@ import {createJumpPose} from './v03/jump-pose.js';
 import {createPlayerGaze} from './v03/player-gaze.js';
 import {createWarriorScabbard} from './v03/warrior-scabbard.js';
 import {createBackpedalPose,isBackpedalInput} from './v03/backpedal-pose.js';
-import {swordsmanshipMode,onSwordsmanshipModeChange} from './v03/swordsmanship-mode.js';
+import {swordsmanshipMode,onSwordsmanshipModeChange,SWORD_GUARD_ICON} from './v03/swordsmanship-mode.js';
 import {createFootDust} from './v03/foot-dust.js';
 import {JumpSurfaces} from './v03/jump-surfaces.js';
 import {createSwordTrail,setupSwordTrailSettings} from './sword-trail.js';
@@ -225,7 +225,6 @@ if(versionRoute.edition)setEnemyTravelRule({
 });
 if(releaseEnabled){document.title=versionRoute.label;document.documentElement.dataset.release=versionRoute.release;}
 if(versionRoute.edition)document.documentElement.dataset.edition=versionRoute.edition;if(simplifyEnabled())void simplifierReady();
-if(versionRoute.worldRevision)document.documentElement.dataset.world=versionRoute.worldRevision;
 {const query=new URLSearchParams(location.search);if(import.meta.env.DEV||query.has('dev')||query.has('qa'))document.documentElement.dataset.dev='';}
 let character = uiRoute.character;
 const cavePreviewOpts=versionRoute.edition?parseCavePreview(location.search):{enabled:false};
@@ -446,10 +445,10 @@ equipmentStorage=releaseStorage(equipmentStorage,versionRoute.release);
 // 0.3 keeps its own preferences; progress lives in a save slot (journeyStorage).
 if(versionRoute.edition)equipmentStorage=editionStorage(v03RawStorage,equipmentStorage,versionRoute.edition);
 let thermalResting=false;
-const thermalGuard=versionRoute.edition&&!versionRoute.worldRevision
+const thermalGuard=versionRoute.edition
   ?createThermalGuard({touchDevice,storage:equipmentStorage,getCpuPressure:()=>deviceCondition.sample().cpuPressure,onChange:()=>applyAdaptivePerformance()})
   :null;
-const buildingTextures=versionRoute.edition&&!versionRoute.worldRevision
+const buildingTextures=versionRoute.edition
   ?setupBuildingTextureSettings({host:$('.settings-display-options'),storage:equipmentStorage,fixed:'standard'}):null;
 if(import.meta.hot)import.meta.hot.dispose(()=>buildingTextures?.dispose());
 const movementSpeedSettings=setupMovementSpeedSettings({host:$('#common-speed-settings .settings-section-body'),storage:equipmentStorage,onChange:value=>controller?.setMovementSpeed?.(value)});
@@ -457,7 +456,7 @@ const swordTrailSettings=setupSwordTrailSettings({host:$('.settings-display-opti
 const interiorInkSettings=setupInteriorInkSettings({...(versionRoute.edition?{key:'moonforest-interior-ink-v3'}:null),host:$('.settings-display-options'),storage:equipmentStorage,onToggle:setInteriorLinesEnabled,onChange:()=>{renderActivity.wake();frameLoop?.invalidate();}});
 const qualityRestore=setupQualityRestoreSettings({...qualityRestoreConfigFor({edition:versionRoute.edition,touchDevice}),host:$('.settings-display-options'),storage:equipmentStorage,onChange:value=>{setFarOutlinesEnabled(value.farOutlines);applyAdaptiveShadows();renderActivity.wake();frameLoop?.invalidate();}});setFarOutlinesEnabled(effectiveQualityRestore().farOutlines);
 if(import.meta.hot)import.meta.hot.dispose(()=>swordTrailSettings.dispose());
-const weatherSettings=setupWeatherSettings({host:$('.settings-display-options'),storage:equipmentStorage,getWorld:()=>world,allowRain:!!versionRoute.edition&&!versionRoute.worldRevision,onChange:()=>{renderActivity.wake();frameLoop?.invalidate();}});
+const weatherSettings=setupWeatherSettings({host:$('.settings-display-options'),storage:equipmentStorage,getWorld:()=>world,allowRain:!!versionRoute.edition,onChange:()=>{renderActivity.wake();frameLoop?.invalidate();}});
 const frameRateControl=setupFrameRateControl({select:$('#frame-rate-select'),storage:equipmentStorage,activity:renderActivity,onChange:fps=>{if(engine)engine.maxFPS=fps;}});
 if(import.meta.hot)import.meta.hot.dispose(()=>frameRateControl.dispose());
 const plainsViewDistanceControl=setupPlainsViewDistanceControl({select:$('#plains-view-distance-select'),storage:equipmentStorage,onChange:value=>{if(world)applyPlainsViewDistance(world,effectivePlainsView(value));renderActivity.wake();frameLoop?.invalidate();}});
@@ -466,7 +465,7 @@ const bossPatternPanel=setupBossPatternPanel({storage:equipmentStorage,release:v
 const characterStylePanel=setupCharacterStylePanel({storage:equipmentStorage,onChange:value=>{if(world)setSceneCharacterStyles(world.scene,value);renderActivity.wake();frameLoop?.invalidate();}});
 let travelStorage;
 try { travelStorage=sessionStorage; } catch { /* Travel also works without state storage. */ }
-const combatTrail = versionRoute.edition && !versionRoute.worldRevision && !cinematicAuthoringPreview
+const combatTrail = versionRoute.edition && !cinematicAuthoringPreview
   ? createCombatTrail({local: v03RawStorage, session: travelStorage,build:buildChunks})
   : null;
 function gameplayTrail() {
@@ -478,8 +477,8 @@ let equipmentChoices = readEquipmentChoices(equipmentStorage);
 const journeyStorage=uiTestEnabled?uiTestStorage(equipmentStorage):v03Save?v03Save.journey:equipmentStorage;
 if(uiTestEnabled)travelStorage=uiTestStorage(travelStorage);
 let goldLootView, townServices;
-const goldLoot=new GoldLoot({storage:journeyStorage,coinDrops:versionRoute.edition&&!versionRoute.worldRevision?CHAPTER_ONE_COIN_DROPS:undefined,onPickup:amount=>townServices?.collectGold(amount),onBalance:value=>text('#gold-balance',`${value.toLocaleString()} G`)});
-const minimap=new DotMinimap($('#dot-minimap'), {translucent:()=>!!versionRoute.edition&&!versionRoute.worldRevision&&$('#app').dataset.hudInput==='touch'});
+const goldLoot=new GoldLoot({storage:journeyStorage,coinDrops:versionRoute.edition?CHAPTER_ONE_COIN_DROPS:undefined,onPickup:amount=>townServices?.collectGold(amount),onBalance:value=>text('#gold-balance',`${value.toLocaleString()} G`)});
+const minimap=new DotMinimap($('#dot-minimap'), {translucent:()=>!!versionRoute.edition&&$('#app').dataset.hudInput==='touch'});
 let minimapTravel;
 const resumeStore=new MapResumeStore(journeyStorage);
 function saveMapPosition(force=false){if(elenaReview||villageReviewEnabled||plainsReviewEnabled||!world||!actor||world.v03?.blocksProgress)return;
@@ -534,7 +533,7 @@ const renderScaleControl=setupRenderScaleControl({host:$('.settings-display-opti
 if(import.meta.hot)import.meta.hot.dispose(()=>renderScaleControl.dispose());
 const renderResolution=()=>renderResolutionSnapshot({engine,canvas,deviceRatio:window.devicePixelRatio,quality:qualityMode,touchDevice,percent:renderScaleControl.value});
 const loadDiagnostics=new LoadDiagnostics();
-if(versionRoute.edition&&!versionRoute.worldRevision){
+if(versionRoute.edition){
   const stopWatching=loadingView.watchModuleFailures(window,()=>!ready||loadingAsset||mapTransition?.busy,()=>loadDiagnostics.snapshot()?.phase??'engine-initialization');
   if(import.meta.hot)import.meta.hot.dispose(stopWatching);
 }
@@ -573,7 +572,7 @@ function viewpointSample(){
   };
 }
 function ridingAndViewSample(){
-  if(!versionRoute.edition||versionRoute.worldRevision)return {};
+  if(!versionRoute.edition)return {};
   return {
     riding:world?.riding?.inspect?.()??null,
     ...world?.pageZoom?.snapshot(),
@@ -607,7 +606,8 @@ const mapWorkDiagnostics=()=>({
   }:null,
 });
 const refreshMeter=createRefreshMeter(window);
-const compactMeterEnabled = !!versionRoute.edition && !versionRoute.worldRevision;
+// The frame and memory meter is a measuring tool: ?fps=1 or ?dev=1, never on a player's screen (2026-12-22).
+const compactMeterEnabled = !!versionRoute.edition&&(devToolsWanted()||new URLSearchParams(location.search).get('fps')==='1');
 const sampleTextureMemory = createTextureMemoryMeter();
 // Once a second while a long recording runs: what the scene holds, a fixed CPU
 // reference, the browser refresh rate and the monster cost of the last frame.
@@ -850,9 +850,10 @@ const actions = {
     if(held&&world?.riding?.active){world.riding.dismount();return true;}
     // The Chain of Light: the press is held (a tap throws on release, a hold aims with a crosshair);
     // a guard already held when it went on still gets its release.
+    if(!held&&source==='keyboard')world?.v03Longsword?.releaseDefence();
     if(world?.v03?.chainEquipped&&!shieldInput.sources.size)return held?world.v03.chainPress(source)===true:(world.v03.chainRelease(source),false);
     if(held&&world?.gameplayV03&&townServices?.shieldSlotEmpty){
-      if(source==='keyboard'&&world?.v03Longsword?.eligible){world.v03Longsword.triggerWrestle?.();return true;}
+      if(source==='keyboard'&&world?.v03Longsword?.eligible){world.v03Longsword.pressDefence();return true;}
       return false;
     }
     return shieldInput.setHeld(source,held,pointerType);
@@ -893,7 +894,7 @@ const actions = {
   potionSlotsEnabled(){return !!world?.v03?.playing&&!!townServices;},
   potion(slot) {
     if(!ready||!isV2()||!allowed('potion')||controller.dead||controller.captured||controller.groggy)return;
-    const carried=versionRoute.edition&&!versionRoute.worldRevision;
+    const carried=versionRoute.edition;
     if(carried&&(!actions.potionSlotsEnabled()||input.suspended||document.hidden||document.querySelector('dialog[open]')))return;
     if(!carried&&slot!==undefined&&slot!==0)return;
     const belt=carried?townServices.economy.state:null;
@@ -1016,8 +1017,9 @@ function consumeGrabPress(){
 }
 
 function setAttackHeld(source, held, pointerType) {
-  // When 0.3 Swordsmanship Mode is active (ON + shield unequipped), mouse left-click is driven by the Dynamic Lever!
+  // The left click belongs to the ring of guards; the J key takes its stances from the movement keys (v03-longsword-runtime.js).
   if(source.startsWith('mouse:')&&world?.v03Longsword?.eligible)return;
+  if(source==='keyboard'&&!elenaReview&&!world?.riding?.active&&!boss?.canEscapeGrab&&(!held||ready&&allowed('attack'))&&world?.v03Longsword?.keyAttack(held))return;
   if(held&&world?.v03Longsword?.eligible&&world?.villageDoppelganger?.active&&world.villageDoppelganger.tryExecute?.())return;
   if(held&&consumeGrabPress())return;
   if(held&&world?.riding?.active){world.riding.startGallop();return;}
@@ -1729,11 +1731,11 @@ function render(dt) {
       }else if(target){
         const reach=strikeAimRange(target,world.v03?.aimReach,reachScale),distance=Vector3.Distance(actor.position,target.actor.position);
         if(result.greatAttack?distance<=reach:distance<reach){
-          const point=result.greatAttack?target.actor.position:versionRoute.edition&&!versionRoute.worldRevision?meleeApproachPoint(target,meleeTargetPoint):meleeNeckPoint(target,meleeTargetPoint)??target.actor.position;
+          const point=result.greatAttack?target.actor.position:versionRoute.edition?meleeApproachPoint(target,meleeTargetPoint):meleeNeckPoint(target,meleeTargetPoint)??target.actor.position;
           faceStrike(Math.atan2(point.x-actor.position.x,point.z-actor.position.z),result.state);
         }
       }
-      meleeAim?.begin(result,actor,target,!!versionRoute.edition&&!versionRoute.worldRevision);
+      meleeAim?.begin(result,actor,target,!!versionRoute.edition);
     }
     // 0.3: the guard raised without a direction turns to that foe too (once, as it goes up).
     if(isV2()&&world.v03?.aimTarget){
@@ -1748,9 +1750,8 @@ function render(dt) {
     // eased over the opening of the clip, stopping short of the locked foe.
     const lunge=world.v03?.lunge?.[result.state];
     if(isV2()&&lunge&&attacking&&result.actionId!=null&&!result.hitStopped&&!result.airborne){
-      const fitted=!versionRoute.worldRevision,nearest=fitted?null:boss.nearestTarget(actor.position);
       const target=world.v03.chainFoe;
-      const step=strikeLungeStep(lungeState,actor,result,lunge,target,nearest,strikeByInput,playerDimensions(actor).ratio,controller.durations?.[result.state]||1,dt,fitted,world.v03.aimReach);
+      const step=strikeLungeStep(lungeState,actor,result,lunge,target,null,strikeByInput,playerDimensions(actor).ratio,controller.durations?.[result.state]||1,dt,true,world.v03.aimReach);
       if(step>1e-4){
         const yaw=strikeHeading(result.state);
         applyStrikeTravel(actor,result,yaw,step,world,boss.encounters,movementLimit(actor.position),playerDimensions(actor),world.mapId==='village'?clampVillageExit:null);
@@ -1909,9 +1910,9 @@ function render(dt) {
     frameDiagnostics.measure('hudUpdateMs',hudUpdateStart);
   }
   statusTime += dt;
-  if (statusTime > .5) { const fps=Math.round(engine.getFps());text('#live-fps',compactMeterEnabled?compactPerformanceText(fps,refreshMeter.hz,sampleTextureMemory(engine)):refreshMeter.hz?`${fps} FPS · ${refreshMeter.hz}Hz`:`${fps} FPS`);$('#render-status').textContent = `${fps} FPS · ${engine.getRenderWidth()}×${engine.getRenderHeight()} · 최대 ${engine.maxFPS} FPS · ${ready ? 'LIVE' : 'LOADING'}`; statusTime = 0; }
+  if (statusTime > .5) { const fps=Math.round(engine.getFps());if(versionRoute.edition&&!compactMeterEnabled)$('#live-fps').hidden=true;else text('#live-fps',compactMeterEnabled?compactPerformanceText(fps,refreshMeter.hz,sampleTextureMemory(engine)):refreshMeter.hz?`${fps} FPS · ${refreshMeter.hz}Hz`:`${fps} FPS`);$('#render-status').textContent = `${fps} FPS · ${engine.getRenderWidth()}×${engine.getRenderHeight()} · 최대 ${engine.maxFPS} FPS · ${ready ? 'LIVE' : 'LOADING'}`; statusTime = 0; }
   const sceneCallStart=frameDiagnostics.mark();
-  if(world.plainsDecor && versionRoute.edition && !versionRoute.worldRevision){
+  if(world.plainsDecor && versionRoute.edition){
     const exploring=simulateFrame&&ready&&!loadingAsset&&!mapTransition?.busy&&world.v03?.playing&&!world.v03.story?.sceneActive&&boss?.playerAlive&&!boss.combatCount;
     world.plainsDecor.updateLeaves(dt,actor?.position,exploring);
   }
@@ -1971,7 +1972,7 @@ try {
   loadMark('engine:created');
   const updateGraphicsDevice=()=>{
     if(versionRoute.edition){
-      const smith=versionRoute.edition==='moonforest-0.3'&&!versionRoute.worldRevision?smithTextureTier(engine.getCaps()):{};
+      const smith=versionRoute.edition==='moonforest-0.4'?smithTextureTier(engine.getCaps()):{};
       setTextureTier({...(useMonster2k?MONSTER_2K_TEXTURES:{}),...smith});
       setEditionPngReplacements(useMonster2k);
     }
@@ -2004,7 +2005,7 @@ try {
   if(!versionRoute.edition)setActorSourceCacheBudget(0);// 0.2 keeps releasing actor sources
   if(versionRoute.edition&&splitUploadOverride===true){
     enableSplitTextureUpload(engine,{bytesPerFrame:()=>loadingAsset?16<<20:touchDevice?1<<20:4<<20});
-  }else if(versionRoute.edition==='moonforest-0.3'&&touchDevice&&splitUploadOverride===null){
+  }else if(versionRoute.edition==='moonforest-0.4'&&touchDevice&&splitUploadOverride===null){
     enableSplitTextureUpload(engine,{
       accept:(data,internal)=>villageArrivalUpload(world?.mapId,document.documentElement.dataset.loading!==undefined,data,internal),
       idleBytes:1<<20
@@ -2016,7 +2017,7 @@ try {
   engine.renderEvenInBackground=cinematicAuthoringPreview||playsHidden();
   applyRenderQuality();
   await startupLayouts;
-  world = createWorld(engine,{village:isVillage(),forest:isForest(),cave:isCave(),plains:isPlains(),warrior:isWarrior(),touchDevice,lowShadow:!!versionRoute.edition&&isConstrainedDesktopGpu(gpuTier,touchDevice),gameplayV03:!!versionRoute.edition&&!versionRoute.worldRevision,deferNavigationWarm:!!versionRoute.edition&&isVillage()});
+  world = createWorld(engine,{village:isVillage(),forest:isForest(),cave:isCave(),plains:isPlains(),warrior:isWarrior(),touchDevice,lowShadow:!!versionRoute.edition&&isConstrainedDesktopGpu(gpuTier,touchDevice),gameplayV03:!!versionRoute.edition,deferNavigationWarm:!!versionRoute.edition&&isVillage()});
   if(versionRoute.edition&&isVillage())world.pendingNavigationWarm=world.warmNavigation?.().catch(()=>null);
   world.release=versionRoute.release;world.edition=versionRoute.edition??null;world.lowerFraming=lowerFraming;
   world.duelArena=world.gameplayV03&&parseDuelOptions(location.search).enabled?{x:DUEL_STAGE.x,z:DUEL_STAGE.z,radius:DUEL_ARENA_RADIUS}:null;
@@ -2119,7 +2120,7 @@ try {
     if(!isWarrior()&&kind==='enemy')audio.play('arrow_hit',{position});
     else actionAudio.damage(position,damage,heavy,kind,burstIndex,critical,owner,source);
   };
-  bossHealthBars=new BossHealthBars($('#boss-hud'),{showNumbers:!versionRoute.edition,underFeet:!!versionRoute.edition&&!versionRoute.worldRevision,yieldToPlayer:!!versionRoute.edition});
+  bossHealthBars=new BossHealthBars($('#boss-hud'),{showNumbers:!versionRoute.edition,underFeet:!!versionRoute.edition,yieldToPlayer:!!versionRoute.edition});
   playerHealthBar=new PlayerHealthBar($('#player-health'));
   boss=new BossBattle(world,encounter=>{
     // The same test as joining the six values with '|' (null/undefined read as ''), without the array and string
@@ -2142,7 +2143,7 @@ try {
     if(reacted!==false){if(shownGreatAttack)clearGreatAttack();if(!controller.held){attackSources.clear();attackPointerTypes.clear();}strikeSampler.reset();}
     applyPlayerFlash(container.meshes,boss.playerReaction,staminaFeedback);
     return reacted;
-  },{onDefeat:event=>{const defeatStart=frameDiagnostics.mark();try{townServices?.defeat(event);world.v03?.defeat(event);}catch(error){console.error('[MoonForest 0.3]',error);}frameDiagnostics.measure('defeatMs',defeatStart);try{sceneDiagnostics.requestDrawCpuCapture('enemy-defeat');frameDiagnostics.captureEvent('enemy-defeat');}catch{/* Diagnostics must not alter rewards or combat. */}if(chapterQuests)chapterQuests.defeat(event);else goldLoot.drop(event.kind,event.position,{canLand:(from,to)=>!world.navigation||world.navigation.free(to,.08)&&world.navigation.segmentClear(from,to,.05),heightAt:(x,z)=>world.terrain.heightAt(x,z)});world.developmentStoryboardLive?.defeat(event);},onDiagnosticEvent:event=>frameDiagnostics.bossEvent(event)});
+  },{onDefeat:event=>{const defeatStart=frameDiagnostics.mark();try{townServices?.defeat(event);world.v03?.defeat(event);}catch(error){console.error('[MoonForest 0.4]',error);}frameDiagnostics.measure('defeatMs',defeatStart);try{sceneDiagnostics.requestDrawCpuCapture('enemy-defeat');frameDiagnostics.captureEvent('enemy-defeat');}catch{/* Diagnostics must not alter rewards or combat. */}if(chapterQuests)chapterQuests.defeat(event);else goldLoot.drop(event.kind,event.position,{canLand:(from,to)=>!world.navigation||world.navigation.free(to,.08)&&world.navigation.segmentClear(from,to,.05),heightAt:(x,z)=>world.terrain.heightAt(x,z)});world.developmentStoryboardLive?.defeat(event);},onDiagnosticEvent:event=>frameDiagnostics.bossEvent(event)});
   sceneDiagnostics.setEnabled(frameDiagnostics.enabled,world.scene);
   boss.setAttackSettings(bossPatternPanel.settings.value);
   if(world.gameplayV03){
@@ -2471,7 +2472,7 @@ try {
     world.scene.onDisposeObservable.addOnce(()=>{contextRecovery.dispose();notice.dispose();});
   }else engine.onContextRestoredObservable.add(()=>{if(world.toolRecovery){world.toolRecovery.recover();world.toolRecovery=null;}if(world?.mapId)minimap.invalidate(world,{all:true}).catch(error=>console.warn('[Minimap]',error));restorePlayback();});
   syncPlayback();
-  if(versionRoute.edition&&!versionRoute.worldRevision){
+  if(versionRoute.edition){
     const pageZoom=world.pageZoom=observePageZoom(window);
     world.scene.onDisposeObservable.addOnce(pageZoom.dispose);
   }
@@ -2497,7 +2498,7 @@ try {
   $('#run-button').addEventListener('click', () => { controller?.toggleRun?.(); updateButtons(); });
   const shieldButtonBinding=bindShieldHoldButton($('#guard-button'),{setHeld:actions.setShieldHeld,cancel:actions.cancelShieldInput,tap:actions.guard,drag:versionRoute.edition?actions.shieldDrag:null});
   world.scene.onDisposeObservable.addOnce(()=>shieldButtonBinding.dispose());
-  if(!versionRoute.edition||versionRoute.worldRevision){
+  if(!versionRoute.edition){
     const button=$('#potion-button'),action=actions.potion;let lastPress=-Infinity;
     button.addEventListener('pointerdown',event=>{
       if(event.button!==0||button.disabled)return;
@@ -2516,7 +2517,7 @@ try {
     for(const name of ['pointercancel','lostpointercapture'])button.addEventListener(name,event=>actions.cancelDodgeInput('button:'+event.pointerId));
     button.addEventListener('click',event=>{if(event.detail===0&&performance.now()-lastPress>350)actions.dodge();});
   }
-  // 0.3 touch jump button (moonforest-0.3.html), beside the dodge button: a press jumps at once.
+  // 0.3 touch jump button (moonforest-0.4.html), beside the dodge button: a press jumps at once.
   if($('#jump-button')){
     const button=$('#jump-button');let lastPress=-Infinity;
     button.addEventListener('pointerdown',event=>{if(event.button!==0||button.disabled)return;event.preventDefault();lastPress=performance.now();actions.jump();});
@@ -2696,7 +2697,7 @@ try {
       if(world.scene.isDisposed)throw new Error('맵을 다시 열어 주세요.');
       // Refilled on every call (before and after the battle each frame); the runtime reads it at once.
       const authoredMonsterState={ready:false,dead:false,paused:false};
-      const runtime=createAuthoredMonsterRuntime({world,battle:boss,active,getPlayer:()=>actor,getFocus:()=>world.v03?.questSpot??null,storage:journeyStorage,defaultDocument:defaults?.PLAINS_MONSTER_SPAWNS,defaultRevision:defaults?.PLAINS_MONSTER_SPAWNS_REVISION,getState:()=>{const s=authoredMonsterState;s.ready=ready&&!loadingAsset&&!mapTransition?.busy;s.dead=controller?.dead||boss.playerHp<=0;s.paused=(document.hidden&&!playsHidden())||!!document.querySelector('dialog[open]')||!!world.toolLease?.active||!!world.storyboardOpening?.blocksGame;return s;},onDefeat:(event,row)=>{if(row.rewardEnabled)townServices?.defeat(event);if(chapterQuests)chapterQuests.defeat(event,{rewardEnabled:row.rewardEnabled,dropAssetId:row.drop.assetId,dropEffectEnabled:row.drop.effectEnabled});else if(row.rewardEnabled)goldLoot.drop(event.kind,event.position);world.developmentStoryboardLive?.defeat(event);try{world.v03?.defeat(event);}catch(error){console.error('[MoonForest 0.3]',error);}},onError:error=>console.error('[몬스터 배치]',error)});
+      const runtime=createAuthoredMonsterRuntime({world,battle:boss,active,getPlayer:()=>actor,getFocus:()=>world.v03?.questSpot??null,storage:journeyStorage,defaultDocument:defaults?.PLAINS_MONSTER_SPAWNS,defaultRevision:defaults?.PLAINS_MONSTER_SPAWNS_REVISION,getState:()=>{const s=authoredMonsterState;s.ready=ready&&!loadingAsset&&!mapTransition?.busy;s.dead=controller?.dead||boss.playerHp<=0;s.paused=(document.hidden&&!playsHidden())||!!document.querySelector('dialog[open]')||!!world.toolLease?.active||!!world.storyboardOpening?.blocksGame;return s;},onDefeat:(event,row)=>{if(row.rewardEnabled)townServices?.defeat(event);if(chapterQuests)chapterQuests.defeat(event,{rewardEnabled:row.rewardEnabled,dropAssetId:row.drop.assetId,dropEffectEnabled:row.drop.effectEnabled});else if(row.rewardEnabled)goldLoot.drop(event.kind,event.position);world.developmentStoryboardLive?.defeat(event);try{world.v03?.defeat(event);}catch(error){console.error('[MoonForest 0.4]',error);}},onError:error=>console.error('[몬스터 배치]',error)});
       world.authoredMonsters=runtime;world.scene.onDisposeObservable.addOnce(()=>runtime.dispose());return runtime;
     }).catch(error=>{authoredMonsterTask=null;throw error;});world.authoredMonstersTask=authoredMonsterTask;return authoredMonsterTask.then(runtime=>{if(active)runtime.activate?.();return runtime;});
   };
@@ -2825,7 +2826,7 @@ try {
     }
   }
   if(versionRoute.edition){
-    const needFullEdition=!versionRoute.worldRevision,needGameplayV03=Boolean(world.gameplayV03);
+    const needGameplayV03=Boolean(world.gameplayV03);
     const [
       {setupV03,setupHudTooltips},
       destructionMod,
@@ -2836,14 +2837,14 @@ try {
       ridingHorseMod,
     ]=await Promise.all([
       import('./v03/index.js'),
-      needFullEdition?import('./v03/destruction.js'):null,
-      needFullEdition?import('./v03/heavy-impact.js'):null,
-      needFullEdition?import('./v03/falling-scenery-hit.js'):null,
-      needFullEdition?import('./v03/town-services.js'):null,
+      import('./v03/destruction.js'),
+      import('./v03/heavy-impact.js'),
+      import('./v03/falling-scenery-hit.js'),
+      import('./v03/town-services.js'),
       needGameplayV03?import('./v03/chapter-resident-visits.js'):null,
       needGameplayV03?import('./v03/riding-horse.js'):null,
     ]);
-    if(needFullEdition){
+    {
       const {createDestruction}=destructionMod,{heavyImpacts}=heavyImpactMod,{createFallingContact}=fallingContactMod,{setupTownServices}=townServicesMod;
       world.heavyImpacts=heavyImpacts;
       world.onHeavyBodyContact=(position,speed)=>{
@@ -2880,7 +2881,8 @@ try {
     const NON_SWORDSMANSHIP_TROPHIES=new Set(['trophy:goblin-archer-bow','trophy:goblin-shaman-staff','trophy:hobgoblin-club']);
     const isSwordsmanshipEligible=()=>{
       if(!world.gameplayV03||!world.v03?.playing||!swordsmanshipMode())return false;
-      if(!townServices?.shieldSlotEmpty)return false;
+      // With a shield the held attack still takes a stance (combatStyle 'shield'); the Chain of Light keeps its own rules.
+      if(!townServices||world.v03?.chainEquipped)return false;
       if(NON_SWORDSMANSHIP_TROPHIES.has(equipment?.slots?.sword?.profile??''))return false;
       if(!ready||loadingAsset||mapTransition?.busy||world.riding?.active||world.v03.story?.sceneActive||world.v03.story?.dialogueOpen)return false;
       if(townServices?.open||characterMenu?.open||document.querySelector('dialog[open]'))return false;
@@ -2899,6 +2901,7 @@ try {
           getMoveInput:()=>input?.value?.(),getBaseRunSpeed:()=>controller?.speeds?.run??4.4371,
           isEligible:isSwordsmanshipEligible,getDoppelganger:()=>world.villageDoppelganger,
           getSprintHeld:()=>!!(input?.dodgeSprintGesture?.sprinting||controller?.sprintHeld),
+          getThreat:()=>world.v03?.attackThreat??null,getStyle:()=>townServices?.shieldSlotEmpty?'longsword':'shield',
           onTapAttack:()=>actions.attack(),onDodgeRoll:()=>actions.dodge(),
           constrainPlayer:prev=>constrainPlayerPosition(prev),
           playSound:(cue,opts)=>{try{audio.play(cue,opts);}catch{}},
@@ -2941,6 +2944,10 @@ try {
     const v03State={ready:false,failed:false,character:'',mapId:null,pending:0};
     const v03HealPoint=new Vector3();
     world.v03=setupV03({root:$('#app'),save:v03Save,world,input,actions,battle:boss,toast,thermalGuard,
+      // How the warrior fights now: the longsword's guards, sword and shield, or plain swings (guards turned off).
+      combatStyle:()=>townServices?.shieldSlotEmpty?(swordsmanshipMode()?'longsword':'plain'):'shield',
+      shieldWorn:()=>!!townServices?.shieldWorn,
+      viewProjection:()=>world.scene?.getTransformMatrix?.()?.m??null,
       startDoppelgangerDuel:async opts=>{
         if(swordsmanshipMode())await ensureV03Longsword();
         const dop=await ensureVillageDoppelganger();
@@ -3045,7 +3052,7 @@ try {
       unlockAudio:()=>{try{return audio.unlock();}catch{return null;}},
       exit:()=>world.showGameExit?.(),wake:()=>wakeRendering()});
     world.scene.onDisposeObservable.addOnce(()=>{interruptGreatAttack();world.v03?.dispose();});
-    if(!versionRoute.worldRevision){
+    {
       const root=$('#app'),scene=world.scene,launch=document.createElement('button');
       launch.type='button';launch.dataset.chapter='bag';launch.id='character-menu-toggle';
       launch.setAttribute('aria-label',tr('가방'));launch.setAttribute('aria-keyshortcuts','I');launch.setAttribute('aria-haspopup','dialog');
@@ -3117,18 +3124,12 @@ try {
       scene.onDisposeObservable.addOnce(dispose);
       if(import.meta.hot)import.meta.hot.dispose(dispose);
     }
-    // 0.4 world: time of day and weather (shares the 0.3 story and saves).
-    if(versionRoute.worldRevision==='0.4'&&!world.dayCycle){
-      const [{createDayCycle}]=await Promise.all([import('./v04/day-cycle.js'),import('./v04/v04.css')]);
-      world.dayCycle=createDayCycle({doc:document,canvas,getWorld:()=>world,storage:journeyStorage,chipHost:()=>$('#dot-minimap')});
-      world.dayCycle.mapChanged();world.scene.onDisposeObservable.addOnce(()=>{world.dayCycle?.dispose();world.dayCycle=null;});
-    }
-    // Pre-mount hidden 0.3 wrestle button so HUD editor can always list, position, and save it at Shield's slot.
+    // The sword's guard button stands where the shield's was; it exists from the start so the HUD editor can place it.
     if(!document.getElementById('v03-ls-wrestle')){
       const wrestleStub=document.createElement('button');
       wrestleStub.id='v03-ls-wrestle';wrestleStub.type='button';wrestleStub.className='v03-ls-wrestle-btn';
-      wrestleStub.dataset.ui='';wrestleStub.hidden=true;wrestleStub.setAttribute('aria-label','레슬링 (F)');
-      wrestleStub.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 21c0-4 2.5-6.5 7-6.5s7 2.5 7 6.5M12 11a4 4 0 1 1 8 0M6 16l4-2m16 2-4-2M10 25l4-5m8 5-4-5"/></svg><kbd>F</kbd>';
+      wrestleStub.dataset.ui='';wrestleStub.hidden=true;wrestleStub.setAttribute('aria-label',t('hud.swordGuard'));
+      wrestleStub.innerHTML=SWORD_GUARD_ICON;
       $('#app')?.appendChild(wrestleStub);
       world.scene.onDisposeObservable.addOnce(()=>{wrestleStub.remove();});
     }

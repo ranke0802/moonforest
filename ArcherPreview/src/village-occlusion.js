@@ -26,7 +26,7 @@ function queryShaderReady(renderer,mesh,engine){
 }
 
 function isSingleCameraVillage({scene,camera,mapId,edition}){
-  return mapId==='village'&&edition==='moonforest-0.3'&&scene.activeCamera===camera&&!scene.frameGraph&&!(scene.activeCameras?.length>1);
+  return mapId==='village'&&edition==='moonforest-0.4'&&scene.activeCamera===camera&&!scene.frameGraph&&!(scene.activeCameras?.length>1);
 }
 
 const indexRecoveryScenes=new WeakSet();

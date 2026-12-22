@@ -16,7 +16,7 @@ function fixture(){
  const values=new Map();let writes=0;
  const storage={get length(){return values.size;},key:i=>[...values.keys()][i],getItem:key=>values.get(key)??null,
   setItem(key,value){writes++;values.set(key,String(value));},removeItem:key=>values.delete(key)};
- const save=createSaveSession({local:storage,edition:'moonforest-0.3'}),gallery=createGallery(save);
+ const save=createSaveSession({local:storage,edition:'moonforest-0.4'}),gallery=createGallery(save);
  const sections=()=>gallery.sections(chapter,elenaJournal('ko'));
  return {save,gallery,sections,get writes(){return writes;}};
 }

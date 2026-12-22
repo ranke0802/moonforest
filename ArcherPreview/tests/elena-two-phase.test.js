@@ -251,7 +251,7 @@ test('phase-two painted body and morph-normal silhouette compile with stable r9 
 });
 
 test('0.3 resident casts light and damage through the loaded boss encounter',async t=>{
-  const f=await fixture(t);f.world.edition='moonforest-0.3';
+  const f=await fixture(t);f.world.edition='moonforest-0.4';
   for(const phase of [1,2]){
     await f.battle.summonResident(f.player,phase);
     const foe=phase===1?f.battle.elenaPool[0]:f.battle.mourningPool[0];

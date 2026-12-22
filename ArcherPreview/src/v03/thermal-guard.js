@@ -1,4 +1,4 @@
-// MoonForest 0.3 — Mobile Thermal Guard & Power Management (모바일 발열 억제 엔진)
+// MoonForest 0.4 — Mobile Thermal Guard & Power Management (모바일 발열 억제 엔진)
 // 0.3-only module: zero impact on 0.2 or desktop defaults.
 // Combines:
 //   1. Minute-0 GPU/CPU efficiency on mobile (1.65 DPR cap in 'auto', idle/dialogue/menu 30 FPS rest,

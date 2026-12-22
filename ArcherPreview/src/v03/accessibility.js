@@ -36,7 +36,7 @@ function paint(){
  else{delete root.dataset.mfText;root.style?.removeProperty?.('--mf-text-scale');}
  if(reduce)root.dataset.mfMotion='reduce';else delete root.dataset.mfMotion;
 }
-function changed(){derive();paint();for(const fn of listeners){try{fn(value);}catch(error){console.warn('[MoonForest 0.3] accessibility listener',error);}}}
+function changed(){derive();paint();for(const fn of listeners){try{fn(value);}catch(error){console.warn('[MoonForest 0.4] accessibility listener',error);}}}
 const onQuery=event=>{deviceReduce=event?.matches===true;changed();};
 
 export const reducedMotion=()=>reduce;

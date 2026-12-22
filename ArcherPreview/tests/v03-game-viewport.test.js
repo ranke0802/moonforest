@@ -22,7 +22,7 @@ function install(doc) {
 }
 
 test('0.3 suppresses native magnification from splash through play, with live clicks and canvas pointer/wheel delivery', () => {
-  const {document} = parseHTML(read('../moonforest-0.3.html'));
+  const {document} = parseHTML(read('../moonforest-0.4.html'));
   install(document);
   const canvas = document.querySelector('#viewport'), attack = document.querySelector('#attack-button');
   const field = document.querySelector('#diagnostic-detail-export');
@@ -56,14 +56,15 @@ test('0.3 suppresses native magnification from splash through play, with live cl
   dialogue.dispose();
 });
 
-test('the mobile shell locks its own viewport for 0.3 only, including the default route', () => {
-  for (const [game, locked] of [['', true], ['moonforest-0.3.html', true], ['moonforest-0.4.html', false]]) {
+test('the mobile shell locks its own viewport and opens only the 0.4 page, whatever the address names', () => {
+  for (const [game, locked] of [['', true], ['moonforest-0.4.html', true], ['moonforest-0.3.html', true], ['https://other.test/x.html', true]]) {
     const {document} = parseHTML(read('../moonforest-shell.html'));
     const location = {search:game ? '?game=' + game : '', origin:'https://moonforest.test'};
     vm.runInNewContext(document.querySelector('#moonforest-shell').textContent, {
       document, location, URLSearchParams, navigator:{}, window:{addEventListener(){}},
     });
     install(document);
+    assert.equal(document.querySelector('iframe').getAttribute('src'), 'moonforest-0.4.html');
     assert.equal(document.documentElement.classList.contains('v03-viewport'), locked);
     assert.equal(document.querySelector('meta[name="viewport"]').content.includes('maximum-scale=1'), locked);
     assert.equal(event(document.body, 'gesturestart').defaultPrevented, locked);
@@ -72,7 +73,7 @@ test('the mobile shell locks its own viewport for 0.3 only, including the defaul
 });
 
 test('viewport CSS confines the document to the visible height and leaves inner scroll containers available', () => {
-  const {document} = parseHTML(read('../moonforest-0.3.html'));
+  const {document} = parseHTML(read('../moonforest-0.4.html'));
   const sheet = postcss.parse(read('../src/v03/game-viewport.css'));
   function properties(node) {
     const style = {};
@@ -125,7 +126,7 @@ function iosHost({ua='Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X)', s
 }
 
 test('an iOS home-screen page that resumes displaced is put back and its hit-test geometry re-read', () => {
-  const {document} = parseHTML(read('../moonforest-0.3.html'));
+  const {document} = parseHTML(read('../moonforest-0.4.html'));
   const ios = iosHost(), meta = document.querySelector('meta[name="viewport"]'), seen = [];
   ios.host.addEventListener('v03:viewport-realign', event => seen.push(event.detail));
   vm.runInNewContext(policy, {document, window:ios.host});
@@ -154,7 +155,7 @@ test('an iOS home-screen page that resumes displaced is put back and its hit-tes
 
 test('browsers, Android and non-installed iOS pages keep the plain viewport policy', () => {
   for (const options of [{standalone:false}, {ua:'Mozilla/5.0 (Linux; Android 14; SM-S911N)'}]) {
-    const {document} = parseHTML(read('../moonforest-0.3.html'));
+    const {document} = parseHTML(read('../moonforest-0.4.html'));
     const ios = iosHost(options), meta = document.querySelector('meta[name="viewport"]');
     vm.runInNewContext(policy, {document, window:ios.host});
     assert.equal(document.documentElement.classList.contains('v03-ios-standalone'), false);
@@ -168,7 +169,7 @@ test('browsers, Android and non-installed iOS pages keep the plain viewport poli
 });
 
 test('cold-launched landscape iOS PWA with a 59pt-clipped height (334px on 393pt) re-probes without locking 334px', () => {
-  const {document} = parseHTML(read('../moonforest-0.3.html'));
+  const {document} = parseHTML(read('../moonforest-0.4.html'));
   const ios = iosHost(), meta = document.querySelector('meta[name="viewport"]'), seen = [];
   ios.visualViewport.offsetTop = 0; ios.visualViewport.pageTop = 0; ios.visualViewport.width = 852; ios.visualViewport.height = 334;
   ios.host.scrollY = 0; ios.host.innerWidth = 852; ios.host.innerHeight = 334;

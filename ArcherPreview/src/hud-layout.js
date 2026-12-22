@@ -47,7 +47,7 @@ export const HUD_GROUPS=Object.freeze([
   ['authoredInteraction','.authored-interaction-button','상호작용',false,.6,2],
   ['authoredDialog','.authored-interaction-dialog','상호작용 창',false,.6,1.4],
   ['streamLoading','#stream-loading','추가 로딩 표시',false,.6,2],
-  // 0.3 only (moonforest-0.3.html): absent elsewhere, so nothing is placed there.
+  // 0.3 only (moonforest-0.4.html): absent elsewhere, so nothing is placed there.
   ['jump','#jump-button','점프',false,.85,1.25],
   ['wrestle','#v03-ls-wrestle','레슬링',false,.85,1.25],
 ].map(([id,selector,label,locked,min])=>Object.freeze({id,selector,label,locked,min,max:5})));

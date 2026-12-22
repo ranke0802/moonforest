@@ -11,7 +11,7 @@ import {watchTranslations,translateLabels} from '../src/v03/live-translate.js';
 
 const LANGS=['en','ja','vi','zh'];
 test('the player settings expose translated music attribution and the complete shipped credit file',async()=>{
- const source=await readFile(new URL('../moonforest-0.3.html',import.meta.url),'utf8');
+ const source=await readFile(new URL('../moonforest-0.4.html',import.meta.url),'utf8');
  const inventory=JSON.parse(await readFile(new URL('../../ArcherPreviewSite/deployment-files.json',import.meta.url),'utf8'));
  for(const [lang,label] of Object.entries({ko:'음악 · 효과음 크레딧',en:'Music and sound credits',ja:'音楽・効果音のクレジット',vi:'Ghi công âm nhạc và hiệu ứng âm thanh',zh:'音乐与音效鸣谢'})){
   const {document}=parseHTML(source);
@@ -23,7 +23,7 @@ test('the player settings expose translated music attribution and the complete s
   const full=credits.querySelector('a[hreflang="en"]');
   if(lang!=='ko')assert.doesNotMatch(credits.textContent,/[가-힣]/);
   assert.equal(full.target,'_blank');assert.equal(full.rel,'noopener');
-  const path=new URL(full.getAttribute('href'),'https://example.test/moonforest/moonforest-0.3.html').pathname;
+  const path=new URL(full.getAttribute('href'),'https://example.test/moonforest/moonforest-0.4.html').pathname;
   assert.equal(path,'/moonforest/AUDIO_CREDITS.txt');
  }
  const filename='AUDIO_CREDITS.txt',credits=(await readFile(new URL('../public/'+filename,import.meta.url),'utf8')).replace(/\r\n/g,'\n');

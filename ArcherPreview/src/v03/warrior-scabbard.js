@@ -1,4 +1,4 @@
-// MoonForest 0.3 Warrior Scabbard & Combat/Non-Combat Stance Controller.
+// MoonForest 0.4 Warrior Scabbard & Combat/Non-Combat Stance Controller.
 //
 // Manages:
 //   - Left-hip stationary scabbard mesh (warrior-scabbard.glb, 730 tris) attached to mixamorig:Hips
@@ -138,7 +138,7 @@ export function createWarriorScabbard({
       scabbardLoaded = true;
       return true;
     }).catch(error => {
-      if (!disposed) console.warn('[MoonForest 0.3] warrior scabbard unavailable', error);
+      if (!disposed) console.warn('[MoonForest 0.4] warrior scabbard unavailable', error);
       return false;
     })
     : Promise.resolve(false);

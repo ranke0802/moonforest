@@ -1,4 +1,4 @@
-/* MoonForest 0.3 accessibility (2026-11-26). The state is on the page root,
+/* MoonForest 0.4 accessibility (2026-11-26). The state is on the page root,
    written by accessibility.js / hud-blur-diagnostic.js only when it changes. */
 
 /* ----- Text size: ONE variable, --mf-text-scale (1, or 1.15 for "large").
@@ -28,7 +28,7 @@ html[data-mf-motion] .v03-opening-plane.is-in:is([data-drift="reveal"],[data-dri
 html[data-mf-motion] .v03-opening-plane.is-in img{animation:none!important;opacity:1}
 html[data-mf-motion] .v03-opening-motes{display:none}
 html[data-mf-motion] .v03-opening[data-tone] .v03-opening-haze{animation:none}
-html[data-mf-motion][data-edition="moonforest-0.3"] :is(#loading-art,#loading::after){animation:none}
+html[data-mf-motion][data-edition="moonforest-0.4"] :is(#loading-art,#loading::after){animation:none}
 /* The wake flash becomes a soft fade; the blinking eyes-opening veil one slow fade. */
 html[data-mf-motion] .v03-opening .v03-opening-flash{transition:opacity 1.2s ease!important}
 html[data-mf-motion] .v03-opening.is-flash .v03-opening-flash{opacity:.3}
@@ -49,9 +49,9 @@ html[data-mf-motion] :is(#loading .v03-lore,#loading .v03-loadtip){transition:no
 html[data-mf-motion] :is(#app,[data-v03-layer],dialog) *{transition-duration:.01s!important;transition-delay:0s!important}
 
 /* ----- Diagnostic: no backdrop blur behind the action buttons and joystick (0.3 only). */
-html[data-edition="moonforest-0.3"][data-mf-hud-blur="off"] #app :is(.action-controls .action-button,.joystick-rim,.joystick-ghost){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html[data-edition="moonforest-0.4"][data-mf-hud-blur="off"] #app :is(.action-controls .action-button,.joystick-rim,.joystick-ghost){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 /* Mobile/touch (2026-12-17, user): action button & joystick backdrop blur is permanently off in 0.3. */
-html[data-edition="moonforest-0.3"] #app[data-hud-input=touch] :is(.action-controls .action-button,.top-actions button,.joystick-rim,.joystick-ghost){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html[data-edition="moonforest-0.4"] #app[data-hud-input=touch] :is(.action-controls .action-button,.top-actions button,.joystick-rim,.joystick-ghost){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 
 /* ----- Settings rows of the accessibility group (look of the other groups). */
 .mf-a11y-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-height:44px}

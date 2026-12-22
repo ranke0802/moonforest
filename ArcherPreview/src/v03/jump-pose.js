@@ -158,7 +158,7 @@ function createGroundDust(scene,rubble=false,geometry=null){
   mesh.material=material;mesh.isPickable=false;mesh.receiveShadows=false;mesh.setEnabled(false);
   let duration=rubble ? .85 : DUST_SECONDS,time=-1,ready=false,disposed=false;
   // Prepared at creation (the player's loading), never on the first landing.
-  prepareModelShaders({meshes:[mesh]},{includeInstanceVariants:false,keepPrograms:false}).then(()=>{ready=!disposed;},error=>{if(!disposed)console.warn('[MoonForest 0.3] jump dust unavailable',error);});
+  prepareModelShaders({meshes:[mesh]},{includeInstanceVariants:false,keepPrograms:false}).then(()=>{ready=!disposed;},error=>{if(!disposed)console.warn('[MoonForest 0.4] jump dust unavailable',error);});
   return {
     mesh,
     puff(x,y,z,strength=1,width=0,height=0){

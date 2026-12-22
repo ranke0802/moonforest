@@ -1,4 +1,4 @@
-// Shared dynamic navigation layer composer for MoonForest 0.3 Witch Cave.
+// Shared dynamic navigation layer composer for MoonForest 0.4 Witch Cave.
 // Prevents cave-gate.js and cave-dungeon.js from overwriting each other's
 // world.navigation wrapper every frame (which previously rebuilt A* route grids
 // 120 times/sec while inside the cave).

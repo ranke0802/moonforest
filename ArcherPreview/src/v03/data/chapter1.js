@@ -683,16 +683,22 @@ export const CHAPTER_END_NOTE='1장 끝 · 다음 이야기 · 엘레나의 일�
 export const COMBAT_HINTS=Object.freeze([
  // 2026-12-08 user: two or three steps are enough (it was 8 m), and the view lesson is turning only.
  // 2026-12-08 (user video): short lines, only what matters; the first line on screen is this "이동".
+ // 0.4 (2026-12-22, user: the sword alone is the base): two light cuts, one cut from guard to guard, one blow met
+ // with the blade. style: the lesson belongs to one way of fighting and is passed over in the others
+ // (story-coach-drill.js); a shield worn in a replayed chapter 1 still gets the shield lessons.
  // wolf: what the wolf does meanwhile (story.js drillWolf): feed (on the horse), charge (a marked gallop to
- // roll through), snap (a marked bite to take on the shield), stand (stays in reach and takes the blows).
- // done.evade / done.block: the wolf's own strike has to be rolled through / blocked with the shield held.
+ // roll through), snap (a marked bite to meet), stand (stays in reach and takes the blows).
+ // done.evade / done.block: the wolf's own strike has to be rolled through / met with the blade or the shield.
+ // done.cuts: cuts from one guard to another.
  {id:'move',text:'이동',keys:'W A S D',touch:'왼쪽 스틱',target:'#joystick',allow:['move'],wolf:'feed',done:{moved:1.8}},
  {id:'camera',text:'시점 돌리기',keys:'우클릭 드래그',touch:'화면 드래그',allow:['camera'],wolf:'feed',done:{camera:.3}},
  {id:'dodge',text:'돌진을 회피',keys:'Shift',touch:'장화 버튼',target:'#dodge-button',allow:['move','camera','dodge'],wolf:'charge',done:{evade:true}},
- {id:'guard',text:'물기를 방어',keys:'F 길게 · 직전 방어 시 패링',touch:'방패 길게 · 직전 방어 시 패링',target:'#guard-button',allow:['move','camera','guard'],wolf:'snap',done:{block:true}},
- {id:'attack',text:'연속 공격',keys:'J · 좌클릭 2번',touch:'검 버튼 2번',target:'#attack-button',allow:['move','camera','attack'],wolf:'stand',done:{states:['attack'],combo:2}},
- {id:'push',text:'방패 밀치기',keys:'F 짧게',touch:'방패 버튼 짧게',target:'#guard-button',allow:['move','camera','guard'],wolf:'stand',done:{states:['shieldPush']}},
- {id:'heavy',text:'강공격',keys:'J · 좌클릭 길게',touch:'검 버튼 길게',target:'#attack-button',allow:['move','camera','attack'],wolf:'stand',done:{states:['judgment'],charged:true}},
+ {id:'attack',text:'가볍게 두 번 베기',keys:'J · 좌클릭 짧게 2번',touch:'검 버튼 짧게 2번',target:'#attack-button',allow:['move','camera','attack'],wolf:'stand',done:{states:['attack'],combo:2}},
+ {id:'cut',style:'longsword',text:'자세를 잡고 내려 베기',keys:'좌클릭을 누른 채 위로, 이어서 아래로',touch:'검 버튼을 누른 채 위로, 이어서 아래로',target:'#attack-button',allow:['move','camera','attack'],wolf:'stand',done:{cuts:1}},
+ {id:'parry',style:'longsword',text:'물기를 받아치기',keys:'빛나는 칸으로 자세 잡기 · 또는 직전에 F',touch:'빛나는 칸으로 자세 잡기',target:'#attack-button',allow:['move','camera','attack','guard'],wolf:'snap',done:{block:true}},
+ {id:'guard',style:'shield',text:'물기를 방어',keys:'F 길게 · 직전 방어 시 패링',touch:'방패 길게 · 직전 방어 시 패링',target:'#guard-button',allow:['move','camera','guard'],wolf:'snap',done:{block:true}},
+ {id:'push',style:'shield',text:'방패 밀치기',keys:'F 짧게',touch:'방패 버튼 짧게',target:'#guard-button',allow:['move','camera','guard'],wolf:'stand',done:{states:['shieldPush']}},
+ {id:'heavy',style:'shield',text:'강공격',keys:'J · 좌클릭 길게',touch:'검 버튼 길게',target:'#attack-button',allow:['move','camera','attack'],wolf:'stand',done:{states:['judgment'],charged:true}},
 ]);
 
 // One-time tips, shown the first time a feature becomes relevant (per save).
@@ -705,13 +711,15 @@ export const TIPS=Object.freeze([
  {id:'quest-pages',when:'quest-pages',title:'퀘스트 넘기기',keys:'퀘스트 창의 ‹ ›나 [ ] 키로 넘깁니다.',touch:'퀘스트 창을 좌우로 밀어 넘깁니다.',text:'빛은 보이는 퀘스트로 안내합니다.'},
  {id:'guide',when:'guide-shown',title:'길잡이 빛',keys:'빛무리가 갈 곳으로 먼저 날아갑니다.',touch:'빛무리가 갈 곳으로 먼저 날아갑니다.',text:'길을 모를 땐 빛을 따라가세요.'},
  {id:'potion',combat:true,when:'low-hp',title:'물약',target:'#potion-button',keys:'숫자 1~4로 해당 슬롯의 물약을 사용합니다.',touch:'짧게 눌러 쓰고, 길게 눌러 종류를 고릅니다.',text:'가방에서 물약을 슬롯에 등록할 수 있습니다.'},
- {id:'boss',combat:true,when:'step:M04/bear',title:'큰 짐승',keys:'Shift 짧게 눌러 회피 · F 길게 눌러 방어',touch:'장화로 피하고 방패를 길게 눌러 막으세요.',text:'크게 젖히면 강공격. 피한 뒤 반격하세요.'},
+ {id:'boss',combat:true,when:'step:M04/bear',title:'큰 짐승',keys:'빛나는 칸으로 자세를 잡거나 Shift로 피하세요.',touch:'빛나는 칸으로 끌거나 장화로 피하세요.',text:'팔을 뺀 쪽에서 공격이 옵니다. 받아치면 크게 휘청입니다.'},
  {id:'talk',when:'near-npc',title:'대화',keys:'가까이에서 E 키로 말을 겁니다.',touch:'가까이 가면 뜨는 버튼으로 말을 겁니다.',text:'전투 중에는 대화할 수 없습니다.'},
  {id:'sprint',when:'step:M00/road',title:'질주',keys:'Shift를 길게 누르면 달립니다.',touch:'회피 버튼을 길게 누르면 달립니다.',text:'스태미나를 씁니다. 목표·지도를 따라가세요.'},
- {id:'stamina',combat:true,when:'low-stamina',title:'스태미나',keys:'노란 막대가 스태미나입니다.',touch:'노란 막대가 스태미나입니다.',text:'공격·회피·방패·질주에 쓰고, 멈추면 찹니다.'},
+ {id:'stamina',combat:true,when:'low-stamina',title:'스태미나',keys:'노란 막대가 스태미나입니다.',touch:'노란 막대가 스태미나입니다.',text:'공격·회피·질주에 쓰고, 멈추면 찹니다.'},
  {id:'rest',when:'effect:rest',title:'휴식과 기록',keys:'밀로나에게 말을 걸면 쉴 수 있습니다.',touch:'밀로나에게 말을 걸면 쉴 수 있습니다.',text:'체력·회복약이 차고 여정이 기록됩니다.'},
  {id:'clues',when:'step:M07/trace',title:'살펴보기',keys:'수상한 물건 가까이에서 E 키로 살펴봅니다.',touch:'가까이 가면 뜨는 버튼으로 살펴봅니다.',text:'찾은 것은 목표에 표시됩니다.'},
  // 1127-combat: the heavy attack again once the hunt has only used plain hits; the dodge counter the first time it opens.
- {id:'heavy-hunt',combat:true,when:'light-streak',title:'강공격',target:'#attack-button',keys:'J · 좌클릭을 길게 눌렀다 떼세요.',touch:'검 버튼을 길게 눌렀다 떼세요.',text:'강공격으로 마무리하면 경험치 +50%.'},
+ {id:'lines',combat:true,when:'step:M03/hunt',title:'공격이 오는 쪽',target:'#attack-button',keys:'빛나는 칸으로 자세를 잡으면 받아칩니다.',touch:'빛나는 칸으로 끌면 받아칩니다.',text:'화면 끝 화살표는 안 보이는 적입니다.'},
+ {id:'grapple',combat:true,when:'grapple',title:'몸싸움',target:'#v03-ls-wrestle',keys:'바짝 붙었을 때 F로 들이받습니다.',touch:'바짝 붙었을 때 막기 버튼을 누르세요.',text:'떨어져 있을 때 누르면 검으로 막습니다.'},
+ {id:'heavy-hunt',combat:true,when:'light-streak',title:'강공격',target:'#attack-button',keys:'위쪽 자세에서 아래로 내려 베세요.',touch:'위쪽 자세에서 아래로 내려 베세요.',text:'강공격으로 마무리하면 경험치 +50%.'},
  {id:'counter',combat:true,when:'dodge-counter',title:'회피 반격',target:'#attack-button',keys:'피한 직후 J로 반격하세요.',touch:'피한 직후 검 버튼으로 반격하세요.',text:'2초 동안 세 번까지 피해가 커집니다.'},
 ]);

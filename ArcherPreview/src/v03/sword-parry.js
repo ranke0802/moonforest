@@ -1,4 +1,4 @@
-// MoonForest 0.3 Medieval Swordsmanship Timing + Clash-Cut Parry System.
+// MoonForest 0.4 Medieval Swordsmanship Timing + Clash-Cut Parry System.
 // Pure, zero-allocation hot-path evaluation used by both field/boss encounters and tests.
 //
 // Two Perfect Parry paths (zero damage, stamina restore, golden ring, hit-stop, riposte window):
@@ -10,10 +10,20 @@
 // Fallback when holding a defensive guard past the timing window:
 //   3. Blade Block (`blade_block`): mitigates 75% damage at the cost of stamina (guard breaks if empty).
 //
+// 0.4: a blow comes along a line (upper/lower left/right, or straight). A guard taken toward that line turns it
+// (`timing_parry`, reason `line_met`) without the timing window; one that has been held for long stops it whole
+// for a little stamina; one held the wrong way lets half through.
+//
 // Unparryable attacks (`grab`, `ignoresGuard`, or rear ambushes) remain dodge-roll territory.
+
+import { guardMeetsLine } from './attack-lines.js';
 
 export const SWORD_PARRY_CONFIG = Object.freeze({
   timingWindowSec: 0.24,
+  // 0.4: a guard held toward the blow turns it (attack-lines.js). Held longer than this it only stops it.
+  lineFreshSec: 1.4,
+  lineHoldStaminaCost: 8,
+  wrongLineDamageScale: 0.5,
   clashPhaseMin: 0.06,
   clashPhaseMax: 0.64,
   tapClashMinSec: 0.05,
@@ -93,6 +103,7 @@ export function evaluateSwordParry({
   grab = false,
   ignoresGuard = false,
   stamina = 100,
+  line = null,
 } = {}, out = OUT_SCRATCH) {
   out.outcome = 'none';
   out.reason = 'none';
@@ -142,6 +153,16 @@ export function evaluateSwordParry({
     return out;
   }
 
+  const meets = !!line && !!lsState?.active && !isStriking && mode !== 'tap_combo' && guardMeetsLine(guardId, line);
+  if (meets) {
+    const fresh = guardChangeAge <= SWORD_PARRY_CONFIG.lineFreshSec;
+    out.outcome = fresh ? 'timing_parry' : 'blade_block';
+    out.reason = fresh ? 'line_met' : 'line_held';
+    out.damageScale = 0;
+    out.staminaDelta = fresh ? SWORD_PARRY_CONFIG.parryStaminaGain : -Math.min(SWORD_PARRY_CONFIG.lineHoldStaminaCost, Math.max(0, stamina));
+    return out;
+  }
+
   // 2. Clash-Cut Parry (Meisterhau counter): blade meets incoming attack mid-swing
   if (clashCooldown <= 1e-4) {
     if (isStriking) {
@@ -170,7 +191,7 @@ export function evaluateSwordParry({
     if (stamina >= SWORD_PARRY_CONFIG.blockStaminaCost) {
       out.outcome = 'blade_block';
       out.reason = 'held_guard';
-      out.damageScale = SWORD_PARRY_CONFIG.blockDamageScale;
+      out.damageScale = line ? SWORD_PARRY_CONFIG.wrongLineDamageScale : SWORD_PARRY_CONFIG.blockDamageScale;
       out.staminaDelta = -SWORD_PARRY_CONFIG.blockStaminaCost;
     } else {
       out.outcome = 'guard_break';

@@ -162,6 +162,7 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
   get shopAudible(){return !!shop?.open;},get armorDefense(){return economy.gear(items().equipped.armor)?.defense??0;},
   get equippedFinishes(){const e=items().equipped;return {sword:TOWN_ITEMS[e.sword].finish,shield:e.shield&&TOWN_ITEMS[e.shield]?TOWN_ITEMS[e.shield].finish:null};},
   get shieldSlotEmpty(){return !items().equipped.shield;},
+  get shieldWorn(){const id=items().equipped.shield;return !!id&&!TOWN_ITEMS[id]?.chain;},
   get equippedSwordId(){return items().equipped.sword;},
   drink(slot=items().selectedQuickSlot){
    if(!canDrink(slot))return false;

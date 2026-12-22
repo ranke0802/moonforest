@@ -56,7 +56,7 @@ export function createModelItemVisual(scene,key,id,spec,fallback,{load}={}){
   asset=model;for(const node of model.rootNodes)node.parent=root;meshes.push(...model.meshes);
  },error=>{
   if(disposed)return;
-  if(error?.name!=='AbortError')console.warn('[MoonForest 0.3] item model unavailable',key,error);
+  if(error?.name!=='AbortError')console.warn('[MoonForest 0.4] item model unavailable',key,error);
   block=fallback();block.root.parent=root;meshes.push(...block.meshes);
  });
  return {
@@ -78,7 +78,7 @@ export function createForgeModels(scene,{load}={}){
   const mesh=asset.meshes.find(m=>m.getTotalVertices?.()>0)??null;
   if(mesh)mesh.setEnabled(false);// the template itself is never drawn
   return mesh;
- },error=>{if(error?.name!=='AbortError')console.warn('[MoonForest 0.3] forge model unavailable',id,error);return null;});
+ },error=>{if(error?.name!=='AbortError')console.warn('[MoonForest 0.4] forge model unavailable',id,error);return null;});
  const get=id=>{let promise=loading.get(id);if(!promise){promise=one(id);loading.set(id,promise);}return promise;};
  // settled/models: read without waiting once the anvil and hammer are in (the bench is built at once then).
  // An armour piece's model loads only when that piece is tempered (2026-12-02: loading all three with the

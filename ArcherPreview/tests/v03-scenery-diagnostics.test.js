@@ -22,7 +22,7 @@ function fixture(t) {
 }
 function locationFor(t, search) {
   const before=Object.getOwnPropertyDescriptor(globalThis,'location');
-  Object.defineProperty(globalThis,'location',{configurable:true,writable:true,value:new URL('https://scenery.test/moonforest-0.3.html'+search)});
+  Object.defineProperty(globalThis,'location',{configurable:true,writable:true,value:new URL('https://scenery.test/moonforest-0.4.html'+search)});
   t.after(()=>{if(before)Object.defineProperty(globalThis,'location',before);else delete globalThis.location;});
 }
 

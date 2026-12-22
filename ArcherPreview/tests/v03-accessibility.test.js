@@ -25,7 +25,7 @@ import {setTypewriterEnabled} from '../src/v03/typewriter.js';
 
 const PACKS={ko,en,ja,vi,zh};
 const KEYS=['menu.continue','menu.continueAria','settings.a11y','settings.a11yText','settings.a11yTextNormal','settings.a11yTextLarge','settings.a11yMotion','settings.a11yMotionSystem','settings.a11yOn','settings.a11yOff','settings.a11yMotionNote','settings.a11yVibration','settings.hudBlurOff','settings.hudBlurNote'];
-const edition='moonforest-0.3',noop=()=>{},turn=()=>new Promise(resolve=>setImmediate(resolve));
+const edition='moonforest-0.4',noop=()=>{},turn=()=>new Promise(resolve=>setImmediate(resolve));
 function memory(){const data=new Map();return {get length(){return data.size;},key:i=>[...data.keys()][i],getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,String(v)),removeItem:k=>data.delete(k),snapshot:()=>Object.fromEntries(data)};}
 // A media query the test can flip.
 function device(reduce=false){const query=new EventTarget();query.matches=reduce;return {query,view:{matchMedia:()=>query,location:{search:''}},flip(matches){query.matches=matches;query.dispatchEvent(Object.assign(new Event('change'),{matches}));}};}
@@ -177,7 +177,7 @@ test('text size: one root variable drives the zoom rule; nested text is not zoom
 });
 
 test('dev-only test buttons: absent from a public 0.3 page, present with ?dev=1; 0.2 keeps its buttons',()=>{
- const markup=read('moonforest-0.3.html');
+ const markup=read('moonforest-0.4.html');
  const make=search=>{const {document,window}=parseHTML(markup);Object.defineProperty(window,'location',{value:{search},configurable:true});return {document,window};};
  const pub=make('');mountDevControls(pub.document,pub.window);
  for(const id of ['hit-button','death-button','death-label','death-key'])assert.equal(pub.document.getElementById(id),null,id);
@@ -193,7 +193,7 @@ test('dev-only test buttons: absent from a public 0.3 page, present with ?dev=1;
  const v02=read('moonforest-0.2.html');assert.match(v02,/id="hit-button"/);assert.doesNotMatch(v02,/data-dev-only/);
  // The shared code tolerates their absence.
  const main=read('src/main.js');
- assert.match(main,/^import \{devControlsHidden\} from '\.\/v03\/dev-controls\.js';/);
+ assert.match(main,/^import \{devControlsHidden,devToolsWanted\} from '\.\/v03\/dev-controls\.js';/);
  assert.match(main,/setupSummonPanel\(\{openButton:!devControlsHidden\(\)\}\)/);
  assert.match(main,/if\(\$\('#open-summon'\)\)\{/);
  assert.match(main,/'#guard-button', '#dodge-button'(?:, '#jump-button')?\]\.map\(\$\)\.filter\(Boolean\)/);
@@ -213,7 +213,7 @@ test('HUD blur A/B: the switch and ?hudblur=0 set the attribute; the record meta
  change(box,window,false);assert.equal(document.documentElement.dataset.mfHudBlur,undefined);
  const url=page();createHudBlurDiagnostic({doc:url.document,view:{location:{search:'?hudblur=0'}},storage:memory()});assert.equal(url.document.documentElement.dataset.mfHudBlur,'off');
  const css=read('src/v03/accessibility.css');
- assert.ok(css.includes('html[data-edition="moonforest-0.3"][data-mf-hud-blur="off"] #app :is(.action-controls .action-button,.joystick-rim,.joystick-ghost){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}'));
+ assert.ok(css.includes('html[data-edition="moonforest-0.4"][data-mf-hud-blur="off"] #app :is(.action-controls .action-button,.joystick-rim,.joystick-ghost){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}'));
  assert.match(read('src/main.js'),/previousRun:world\?\.v03\?\.previousRun\?\?null,\.\.\.world\?\.v03\?\.recordMetadata\?\.\(\),/);
 });
 
@@ -222,7 +222,7 @@ async function game(t0,{local=memory(),prefs=memory(),search=''}={}){
  const {document,window}=parseHTML('<html><body><main id="app"><canvas id="viewport"></canvas><dialog id="motion-speed-dialog"><header></header><div class="settings-sections"><details class="settings-section"><summary>화면</summary><div class="settings-section-body"><div class="settings-display-options"></div></div></details><details class="settings-section"><summary>성능 진단</summary><div class="settings-section-body"><div id="frame-diagnostics-options"><label><input id="frame-diagnostics-toggle" type="checkbox"></label></div></div></details></div></dialog></main></body></html>');
  // linkedom's <select> has no value setter (the language row sets it).
  Object.defineProperty(window.HTMLSelectElement.prototype,'value',{configurable:true,get(){return [...this.options].find(o=>o.selected)?.value??this.options[0]?.value??'';},set(v){for(const o of this.options)if(o.value===v)o.selected=true;}});
- Object.defineProperty(window,'location',{value:{search,href:'http://x/moonforest-0.3.html'+search,replace(){},reload(){}},configurable:true});
+ Object.defineProperty(window,'location',{value:{search,href:'http://x/moonforest-0.4.html'+search,replace(){},reload(){}},configurable:true});
  const session=memory(),languageStore=memory();writeLanguage(languageStore,'ko');
  const save=createSaveSession({edition,local,session,now:()=>120});
  const state={ready:true,character:'warrior-v3',mapId:'village'},player={position:{x:0,z:0}};

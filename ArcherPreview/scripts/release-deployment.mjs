@@ -7,6 +7,10 @@ export const RELEASE_V2='moonforest-0.2';
 export const RELEASE_V2_MANIFEST='deployment-files-moonforest-0.2.json';
 export const RELEASE_V3='moonforest-0.3';
 export const RELEASE_V3_MANIFEST='deployment-files-moonforest-0.3.json';
+// The published edition since 2026-12-22 (build-moonforest-edition.mjs). RELEASE_V3 above only names the
+// preserved 0.3 inventory in ArcherPreviewSite, whose content the CI build restores.
+export const RELEASE_EDITION='moonforest-0.4';
+export const RELEASE_EDITION_MANIFEST='deployment-files-moonforest-0.4.json';
 // Releases after 0.1 that may append content-addressed resources.
 const ADDITIVE_RELEASES=new Set([RELEASE_V2,RELEASE_V3]);
 export const sha256=bytes=>createHash('sha256').update(bytes).digest('hex');

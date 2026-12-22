@@ -1,4 +1,4 @@
-// MoonForest 0.3 background art remaster (Route B: 4-map color temperatures,
+// MoonForest 0.4 background art remaster (Route B: 4-map color temperatures,
 // cool teal/indigo colored shadows, crisp silhouette without dark background
 // ink), continuous day-night cycle, random dynamic weather (clear/cloudy/fog/rain),
 // and minimap clock/weather HUD chip.

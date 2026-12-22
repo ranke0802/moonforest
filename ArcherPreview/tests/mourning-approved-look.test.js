@@ -76,7 +76,7 @@ test('approved paint/ink and pooled actors preserve geometry, texture, independe
 });
 
 test('the cave Witch keeps a sampled exterior edge at reduced resolution with the same three draws',async t=>{
- const f=await fixture(t,{renderWidth:1354,renderHeight:652}),a=f.make(),world={scene:f.scene,camera:f.camera,cave:true,edition:'moonforest-0.3',terrain:{heightAt:()=>0}};
+ const f=await fixture(t,{renderWidth:1354,renderHeight:652}),a=f.make(),world={scene:f.scene,camera:f.camera,cave:true,edition:'moonforest-0.4',terrain:{heightAt:()=>0}};
  const fog=new CaveFogRuntime(world,{isOpaque:()=>false});
  fog.texture.getInternalTexture().isReady=true;
  const encounter=new MourningElenaEncounter(world,()=>{});
@@ -128,7 +128,7 @@ test('the cave Witch keeps a sampled exterior edge at reduced resolution with th
  set({outline:true,outlineWidth:.5});set({outline:false});render(1/.85,0);
  set({outline:true});world.edition='moonforest-0.2';render(1/.85,.5);
  assert.ok(stencils.every(([func])=>func===Constants.NOTEQUAL));assert.ok(inkFlash.includes(.72));
- world.edition='moonforest-0.3';fog.update(new Vector3(50,0,50),2,{force:true,encounters:[encounter]});render(1/.85,0);
+ world.edition='moonforest-0.4';fog.update(new Vector3(50,0,50),2,{force:true,encounters:[encounter]});render(1/.85,0);
  fog.dispose();render(1/.85,.5);
  f.engine.getRenderingCanvas=originalCanvas;
  a.actor.dispose();

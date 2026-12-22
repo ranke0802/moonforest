@@ -3,19 +3,19 @@ import assert from 'node:assert/strict';
 import {releaseRoute} from '../src/release-route.js';
 import {SLOT_COUNT,editionStorage,slotStorage,readSlotIndex,writeSlotMeta,wipeSlot,chooseBootSlot,createSaveSession,writeIntent} from '../src/v03/save-slots.js';
 
-const E='moonforest-0.3';
+const E='moonforest-0.4';
 function memory(seed={}){
  const map=new Map(Object.entries(seed));
  return {get length(){return map.size;},key:i=>[...map.keys()][i]??null,getItem:k=>map.has(k)?map.get(k):null,setItem:(k,v)=>{map.set(k,String(v));},removeItem:k=>{map.delete(k);},dump:()=>Object.fromEntries(map)};
 }
 
-test('0.3 entry is an edition on the 0.2 combat release and opens the plains by default',()=>{
- const route=releaseRoute('https://test.invalid/game/moonforest-0.3.html');
+test('0.4 entry is an edition on the 0.2 combat release and opens the plains by default',()=>{
+ const route=releaseRoute('https://test.invalid/game/moonforest-0.4.html');
  assert.equal(route.edition,E);assert.equal(route.release,'moonforest-0.2');assert.equal(route.enabled,true);
- assert.equal(route.label,'MoonForest 0.3');assert.equal(route.url.searchParams.get('character'),'warrior-plains');
- // 0.4 is the same edition (shared saves) with the reworked world switched on.
- const next=releaseRoute('https://test.invalid/game/moonforest-0.4.html');assert.equal(next.edition,route.edition);assert.equal(next.worldRevision,'0.4');assert.equal(route.worldRevision,null);
- const kept=releaseRoute('https://test.invalid/moonforest-0.3.html?character=warrior-v3&release=moonforest-0.1&uiTest=1');
+ assert.equal(route.label,'MoonForest 0.4');assert.equal(route.url.searchParams.get('character'),'warrior-plains');
+ // The 0.3 address is a forwarding page (public/moonforest-0.3.html): it opens no edition of its own.
+ assert.equal(releaseRoute('https://test.invalid/game/moonforest-0.3.html').edition,null);
+ const kept=releaseRoute('https://test.invalid/moonforest-0.4.html?character=warrior-v3&release=moonforest-0.1&uiTest=1');
  assert.equal(kept.url.searchParams.get('character'),'warrior-v3');assert.equal(kept.release,'moonforest-0.2');assert.equal(kept.url.searchParams.has('uiTest'),false);
 });
 test('0.1 and 0.2 routes do not gain an edition',()=>{
@@ -31,10 +31,10 @@ test('preferences inherit an allowlist only; slot progress is isolated',()=>{
  pref.setItem('archer-render-quality','high');assert.equal(pref.getItem('archer-render-quality'),'high');
  const one=slotStorage(raw,E,1),two=slotStorage(raw,E,2);
  one.setItem('moonforest-gold-v1','15');assert.equal(two.getItem('moonforest-gold-v1'),null);assert.equal(one.getItem('moonforest-gold-v1'),'15');
- assert.deepEqual(Object.keys(raw.dump()).sort(),['moonforest-0.3:pref:archer-render-quality','moonforest-0.3:slot1:moonforest-gold-v1']);
+ assert.deepEqual(Object.keys(raw.dump()).sort(),['moonforest-0.4:pref:archer-render-quality','moonforest-0.4:slot1:moonforest-gold-v1']);
 });
 test('slot index sanitizes damaged data and wipe removes exactly one slot',()=>{
- const raw=memory({'moonforest-0.3:slots:v1':'{broken','unrelated':'keep','moonforest-0.2:storage:x':'keep'});
+ const raw=memory({'moonforest-0.4:slots:v1':'{broken','unrelated':'keep','moonforest-0.2:storage:x':'keep'});
  assert.equal(readSlotIndex(raw,E).length,SLOT_COUNT);assert.ok(readSlotIndex(raw,E).every(m=>!m.used));
  assert.equal(writeSlotMeta(raw,E,2,{title:'늑대와 마차',chapter:1,playSeconds:75.9,level:1e9,savedAt:1000}),true);
  const meta=readSlotIndex(raw,E)[1];assert.equal(meta.used,true);assert.equal(meta.playSeconds,75);assert.equal(meta.level,99);assert.equal(meta.createdAt,1000);
@@ -66,7 +66,7 @@ test('a save session consumes its intent once and commits the bound slot',()=>{
  assert.equal(writeIntent(null,E,{slot:1,mode:'new'}),false);
 });
 test('damaged slots:v1 recovers occupied slots from prefixed keys and surfaces QuotaExceededError',()=>{
- const raw=memory({'moonforest-0.3:slots:v1':'{corrupt','moonforest-0.3:slot2:v03-story-v1':'{"v":2,"id":"M01","quest":1,"step":0,"count":0,"done":[]}'});
+ const raw=memory({'moonforest-0.4:slots:v1':'{corrupt','moonforest-0.4:slot2:v03-story-v1':'{"v":2,"id":"M01","quest":1,"step":0,"count":0,"done":[]}'});
  const recovered=readSlotIndex(raw,E);
  assert.equal(recovered[0].used,false);assert.equal(recovered[1].used,true,'slot 2 recovered from its prefixed keys');assert.equal(recovered[2].used,false);
  let quotaEvents=0;

@@ -108,7 +108,7 @@ test('createDuelController runs duel lifecycle, updates HUD only on changes, per
 
 test('setupV03 with ?mode=duel skips title/opening, keeps saves untouched, summons boss and cleans up on dispose',async()=>{
   const {document:doc,window:view}=parseHTML('<!doctype html><html><head></head><body><div id="app"></div></body></html>');
-  Object.defineProperty(view,'location',{value:new URL('https://example.test/moonforest-0.3.html?mode=duel'),configurable:true});
+  Object.defineProperty(view,'location',{value:new URL('https://example.test/moonforest-0.4.html?mode=duel'),configurable:true});
   const touches=[];
   const save={slot:1,intent:null,meta:()=>({used:false,playSeconds:0}),index:()=>[{used:false},{used:false},{used:false}],touch:m=>touches.push(m),commit:m=>touches.push(m),request:()=>true};
   const summoned=[];

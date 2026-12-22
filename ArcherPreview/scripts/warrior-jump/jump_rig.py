@@ -1,4 +1,4 @@
-# jump_rig.py -- MoonForest 0.3 warrior jump clips, authored on the game rig
+# jump_rig.py -- MoonForest 0.4 warrior jump clips, authored on the game rig
 # (warrior-v2, content 867a6286...). Runs inside Blender 4.5:
 #   ns={}; exec(open(PATH,encoding='utf-8').read(), ns)
 # A pose is a dict of named controls. Every control is measured against

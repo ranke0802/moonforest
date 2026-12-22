@@ -18,7 +18,7 @@ import {CHOICE_ARM_MS} from '../src/v03/dialogue.js';
 // tests/v03-typewriter.test.js.
 setTypewriterEnabled(false);
 
-const E='moonforest-0.3';
+const E='moonforest-0.4';
 const instant=()=>Promise.resolve();
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 async function settle(times=12){for(let i=0;i<times;i++)await tick();}
@@ -506,7 +506,7 @@ test('loading another record on the same page: the slot is bound, the game reads
  const local=memory(),session=memory();
  const seed=createSaveSession({local,session,edition:E,now:()=>10});seed.commit({title:'달빛 여관',chapter:1,character:'warrior-plains',place:'윈드몬 대평원',playSeconds:321});seed.journey.setItem('moonforest-gold-v1','77');
  const h=harness({local,session,reloadProgress:true,stopWorld:true});assert.equal(h.save.slot,2,'boots into the first empty slot');
- let replaced=null;h.window.location={href:'https://test.invalid/moonforest-0.3.html?character=warrior-plains',replace:url=>{replaced=url;}};
+ let replaced=null;h.window.location={href:'https://test.invalid/moonforest-0.4.html?character=warrior-plains',replace:url=>{replaced=url;}};
  h.finishSplash();await h.reveal();
  await loadGame(h,1);await settle(40);
  assert.equal(replaced,null,'no reload');assert.equal(readIntent(session,E),null,'no intent left for a next document');
@@ -531,7 +531,7 @@ test('a record on another map keeps its own place while the page is still on the
  // The trip fails: the record is opened on its own map in a clean document instead.
  const local2=memory(),session2=memory();seedRecord(local2);let replaced=null;
  const g=harness({local:local2,session:session2,reloadProgress:true,travel:async(id,state,log)=>{log.push('travel:'+id);return false;}});
- g.window.location={href:'https://test.invalid/moonforest-0.3.html?character=warrior-plains',replace:url=>{replaced=url;}};
+ g.window.location={href:'https://test.invalid/moonforest-0.4.html?character=warrior-plains',replace:url=>{replaced=url;}};
  g.finishSplash();await g.reveal();await loadGame(g,1);await settle(40);
  assert.ok(replaced&&new URL(replaced).searchParams.get('character')==='warrior-v3','reloads on the record\'s map');
  assert.equal(g.save.meta().character,'warrior-v3');assert.deepEqual(readIntent(session2,E),{slot:1,mode:'load'});
@@ -540,21 +540,21 @@ test('existing saves: load another slot reloads with an intent; overwrite wipes 
  const local=memory(),session=memory();
  const seed=createSaveSession({local,session,edition:E,now:()=>10});seed.commit({title:'달빛 여관',chapter:1,character:'warrior-v3',place:'숲의 경계 마을'});seed.journey.setItem('moonforest-gold-v1','77');
  const h=harness({local,session});assert.equal(h.save.slot,2,'boots into the first empty slot');
- let replaced=null;h.window.location={href:'https://test.invalid/moonforest-0.3.html?release=moonforest-0.2&character=warrior-plains&arrival=portal',replace:url=>{replaced=url;}};
+ let replaced=null;h.window.location={href:'https://test.invalid/moonforest-0.4.html?release=moonforest-0.2&character=warrior-plains&arrival=portal',replace:url=>{replaced=url;}};
  h.finishSplash();await h.reveal();assert.equal(h.document.querySelector('[data-action="load"]').disabled,false);
  await loadGame(h,1);await settle();
  assert.match(replaced,/character=warrior-v3/);assert.doesNotMatch(replaced,/arrival/);
  const next=createSaveSession({local,session,edition:E});assert.deepEqual(next.intent,{slot:1,mode:'load'});assert.equal(next.slot,1);assert.equal(next.journey.getItem('moonforest-gold-v1'),'77');
  replaced=null;h.click('[data-action="new"]');await settle();h.click('.v03-slot[data-slot="1"]');await settle();
  assert.equal(replaced,null,'overwrite asks first');h.click('.v03-panel-accept');await settle();h.click('[data-chapter="1"]');await settle();
- assert.match(replaced,/moonforest-0\.3\.html/);assert.doesNotMatch(replaced,/character=/);
+ assert.match(replaced,/moonforest-0\.4\.html/);assert.doesNotMatch(replaced,/character=/);
  const fresh=createSaveSession({local,session,edition:E});assert.deepEqual(fresh.intent,{slot:1,mode:'new'});assert.equal(fresh.meta().used,false);assert.equal(fresh.journey.getItem('moonforest-gold-v1'),null);
 });
 test('new game over a used slot restarts in place: no reload, the slot is wiped and rebound',async()=>{
  const local=memory(),session=memory();
  const seed=createSaveSession({local,session,edition:E,now:()=>10});seed.commit({title:'달빛 여관',chapter:1,character:'warrior-v3',place:'숲의 경계 마을'});seed.journey.setItem('moonforest-gold-v1','77');
  const h=harness({local,session,inPlace:true});assert.equal(h.save.slot,2);
- let replaced=null;h.window.location={href:'https://test.invalid/moonforest-0.3.html?release=moonforest-0.2&character=warrior-plains',replace:url=>{replaced=url;}};
+ let replaced=null;h.window.location={href:'https://test.invalid/moonforest-0.4.html?release=moonforest-0.2&character=warrior-plains',replace:url=>{replaced=url;}};
  h.finishSplash();await h.reveal();
  h.click('[data-action="new"]');await settle();h.click('.v03-slot[data-slot="1"]');await settle();h.click('.v03-panel-accept');await settle();h.click('[data-chapter="1"]');await settle(20);
  assert.equal(replaced,null,'no page reload: the click that started the game keeps its sound');
@@ -612,14 +612,14 @@ test('a loading failure hands the screen back to the game error card',async()=>{
 test('the loading cover never scrolls; only the error card may',()=>{
  // The drifting light layer is larger than the screen on purpose and scale:1 makes the cover its
  // containing block, so overflow:auto offered it as scroll on PC and phones (2026-11-23, user).
- const html=readFileSync(new URL('../moonforest-0.3.html',import.meta.url),'utf8'),rule=html.match(/#app>#loading\{[^}]*\}/)?.[0]??'';
+ const html=readFileSync(new URL('../moonforest-0.4.html',import.meta.url),'utf8'),rule=html.match(/#app>#loading\{[^}]*\}/)?.[0]??'';
  assert.match(rule,/overflow:hidden;overflow:clip/);assert.doesNotMatch(rule,/overflow:auto/);
  assert.match(html,/#app>#loading\.error\{overflow:auto\}/);assert.match(html,/#app>#loading\.error::after\{content:none\}/);
 });
 test('0.3 entry and runtime hooks are wired',()=>{
- const html=readFileSync(new URL('../moonforest-0.3.html',import.meta.url),'utf8'),main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
- assert.match(html,/<div id="v03-splash" aria-hidden="true"><span>HYProduct<\/span><\/div>/);assert.match(html,/<title>MoonForest 0\.3<\/title>/);
- assert.match(html,/moonforest-0\.3:intent:v1/);assert.match(html,/src="\/src\/main\.js"/);
+ const html=readFileSync(new URL('../moonforest-0.4.html',import.meta.url),'utf8'),main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+ assert.match(html,/<div id="v03-splash" aria-hidden="true"><span>HYProduct<\/span><\/div>/);assert.match(html,/<title>MoonForest 0\.4<\/title>/);
+ assert.match(html,/moonforest-0\.4:intent:v1/);assert.match(html,/src="\/src\/main\.js"/);
  assert.ok(html.indexOf('moonforest-v03-splash"')<html.indexOf('moonforest-startup-guard'));
  for(const hook of ['world.v03?.defeat(event)','!versionRoute.edition&&!elenaReviewMode','world.v03?.update(dt);','world.v03?.pilotMovement??input.value()','!world.v03?.blocksGame','world.v03?.blocksProgress',"import('./v03/index.js')",'v03Save.journey'])assert.ok(main.includes(hook),hook);
  assert.equal(main.includes('chapterQuests?.action('),false);
@@ -716,8 +716,32 @@ test('first fight wolf: it stands while it waits, runs at its own pace and its r
  assert.ok(!plays.some(p=>p.clip==='Wolf_Walk_R5'),'no walk cycle anywhere in the drill');
 });
 
+test('story: the longsword lessons follow the dodge: two light cuts, a cut from guard to guard, a bite turned with the blade',async()=>{
+ const h=harness();h.finishSplash();await h.reveal();await newGame(h);await settle(40);h.battle.combat.hp=500;
+ const hint=()=>h.document.querySelector('.v03-hint').textContent,step=n=>{for(let i=0;i<n;i++)h.shell.update(.016);};
+ const sword={state:{strikeId:4,transition:null},met:'none',asked:[],evaluateIncomingHit(hit){this.asked.push(hit.line);return {outcome:this.met,reason:'',damageScale:0,staminaDelta:0,point:null};}};
+ h.api.world.v03Longsword=sword;step(1500);assert.equal(h.shell.story.sceneActive,false);
+ const at={...h.player.position};h.player.position={...at,x:at.x+2};step(1);assert.match(hint(),/^시점 돌리기/);
+ h.camera.alpha=(h.camera.alpha??0)+.5;step(1);assert.match(hint(),/^돌진을 회피/);
+ let frames=0;while(!h.battle.encounters[0].storyTell&&frames++<300)step(1);
+ h.controller.state='dodge';frames=0;while(/^돌진을 회피/.test(hint())&&frames++<300)step(1);h.controller.state='idle';
+ assert.match(hint(),/^가볍게 두 번 베기/);
+ {const w=h.battle.encounters[0].actor.position;h.player.position={...h.player.position,x:w.x+1.5,z:w.z};}
+ // A cut made before the lesson does not count toward it.
+ sword.state={strikeId:7,transition:{isStrike:true}};step(1);
+ h.controller.state='attack';h.controller.attackIndex=2;step(1);h.controller.state='idle';h.controller.attackIndex=0;
+ assert.match(hint(),/^자세를 잡고 내려 베기/);step(2);assert.match(hint(),/^자세를 잡고 내려 베기/,'the earlier cut is not taken for this one');
+ sword.state={strikeId:8,transition:{isStrike:false}};step(1);assert.match(hint(),/^자세를 잡고/,'changing guard is not a cut');
+ sword.state={strikeId:9,transition:{isStrike:true}};step(1);assert.match(hint(),/^물기를 받아치기/);
+ // The bite is asked about as a straight blow; only a turned or stopped one passes the lesson.
+ frames=0;while(!sword.asked.length&&frames++<500)step(1);assert.deepEqual(sword.asked.slice(0,1),['center']);step(5);assert.match(hint(),/^물기를 받아치기/,'a bite that lands does not pass it');
+ sword.met='timing_parry';frames=0;while(/^물기를 받아치기/.test(hint())&&frames++<700)step(1);assert.ok(frames<700,'a turned bite passes it');
+ assert.match(hint(),/늑대를 처치하세요/,'the shield lessons are passed over');h.shell.dispose();
+});
+
 test('story: first fight coaching, driver talk, village cast, rest effect and save title',async()=>{
  const h=harness();h.finishSplash();await h.reveal();await newGame(h);await settle(40);
+ h.api.combatStyle=()=>'shield'; // a shield worn from the start (a replayed chapter 1): its own lessons
  h.battle.combat.hp=500;
  const hud=sel=>h.document.querySelector(sel),key=code=>h.document.dispatchEvent(Object.assign(new h.window.Event('keydown',{bubbles:true,cancelable:true}),{code}));
  h.shell.update(.016);
@@ -737,7 +761,7 @@ test('story: first fight coaching, driver talk, village cast, rest effect and sa
  for(let i=0;i<500;i++)h.shell.update(.016);assert.equal(h.shell.story.sceneActive,false);assert.equal(hud('.v03-caption').hidden,true);
  assert.equal('v03Cinema' in h.document.documentElement.dataset,false,'and comes back when it ends');
  // Coaching runs in the order the user set (2026-11-20): move → camera →
- // dodge → guard stance (held) → normal attack → shield shove → heavy attack,
+ // dodge → two light cuts → guard stance (held) → shield shove → heavy attack (0.4: the cut comes first),
  // each allowing only its own action.
  assert.equal(h.shell.allows('move'),true);assert.equal(h.shell.allows('attack'),false);assert.equal(h.shell.allows('camera'),false);
  assert.equal(h.document.documentElement.dataset.v03Lock,'camera attack dodge guard potion jump');
@@ -764,17 +788,19 @@ test('story: first fight coaching, driver talk, village cast, rest effect and sa
  const before={...wolfAt()};h.controller.state='dodge';frames=0;
  while(/^돌진을 회피/.test(hud('.v03-hint').textContent)&&frames++<300)h.shell.update(.016);
  assert.ok(told&&frames<300,'rolling through its charge passes the lesson');assert.ok(Math.hypot(wolfAt().x-before.x,wolfAt().z-before.z)>3,'it ran the lane');
- assert.match(hud('.v03-hint').textContent,/^물기를 방어/);assert.equal(h.battle.encounters[0].storyTell,null,'no zone is left on the ground');
+ assert.match(hud('.v03-hint').textContent,/^가볍게 두 번 베기/);assert.equal(h.battle.encounters[0].storyTell,null,'no zone is left on the ground');
+ // It comes into reach, stands and takes the blows: no zone, and it does not walk away.
+ for(let i=0;i<200;i++)h.shell.update(.016);
+ {const spot={...wolfAt()};for(let i=0;i<120;i++)h.shell.update(.016);assert.equal(h.battle.encounters[0].storyTell,null);assert.ok(Math.hypot(wolfAt().x-spot.x,wolfAt().z-spot.z)<.01,'it stands');}
+ // The chain has to reach its third hit: one swing, or the held heavy attack, is not enough.
+ h.controller.state='slash';h.controller.attackIndex=1;h.shell.update(.016);assert.match(hud('.v03-hint').textContent,/^가볍게 두 번 베기/,'one swing does not pass the combo lesson');
+ h.controller.state='judgment';h.controller.attackIndex=0;h.shell.update(.016);assert.match(hud('.v03-hint').textContent,/^가볍게 두 번 베기/,'the held heavy attack does not pass the combo lesson');
+ h.controller.state='attack';h.controller.attackIndex=2;h.shell.update(.016);assert.match(hud('.v03-hint').textContent,/^물기를 방어/,'two hits in a row pass it (the third hit is gone, user 2026-11-21)');
+ assert.match(hud('.v03-hint').textContent,/^물기를 방어/);
  // It closes in and snaps; the lesson passes when a bite lands on the held shield, not by holding alone.
  h.controller.state='idle';h.controller.guarding=true;for(let i=0;i<10;i++)h.shell.update(.016);assert.match(hud('.v03-hint').textContent,/^물기를 방어/);
  frames=0;while(/^물기를 방어/.test(hud('.v03-hint').textContent)&&frames++<400)h.shell.update(.016);
- h.controller.guarding=false;assert.ok(frames<400,'a blocked bite passes it');assert.ok(gap()<2.4,'it came to him: '+gap());assert.match(hud('.v03-hint').textContent,/^연속 공격/);
- // From here it stands in reach and takes the blows: no zone, and it does not walk away.
- {const spot={...wolfAt()};for(let i=0;i<120;i++)h.shell.update(.016);assert.equal(h.battle.encounters[0].storyTell,null);assert.ok(Math.hypot(wolfAt().x-spot.x,wolfAt().z-spot.z)<.01,'it stands');}
- // The chain has to reach its third hit: one swing, or the held heavy attack, is not enough.
- h.controller.state='slash';h.controller.attackIndex=1;h.shell.update(.016);assert.match(hud('.v03-hint').textContent,/^연속 공격/,'one swing does not pass the combo lesson');
- h.controller.state='judgment';h.controller.attackIndex=0;h.shell.update(.016);assert.match(hud('.v03-hint').textContent,/^연속 공격/,'the held heavy attack does not pass the combo lesson');
- h.controller.state='attack';h.controller.attackIndex=2;h.shell.update(.016);assert.match(hud('.v03-hint').textContent,/^방패 밀치기/,'two hits in a row pass it (the third hit is gone, user 2026-11-21)');
+ h.controller.guarding=false;assert.ok(frames<400,'a blocked bite passes it');assert.ok(gap()<2.4,'it came to him: '+gap());assert.match(hud('.v03-hint').textContent,/^방패 밀치기/);
  h.controller.state='shieldPush';h.controller.attackIndex=0;h.shell.update(.016);assert.match(hud('.v03-hint').textContent,/^강공격/);
  // 2026-12-08 (user): a tap in a hold lesson says to keep the button held, for a few seconds.
  h.controller.state='slash';h.controller.attackIndex=1;h.shell.update(.016);assert.match(hud('.v03-hint').textContent,/^꾹 누르고 있기/,'a normal attack does not pass the heavy attack lesson');

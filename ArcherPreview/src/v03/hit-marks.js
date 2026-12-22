@@ -563,7 +563,7 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
  let ready=false;
  const preparation=prepareModelShaders({meshes:[marks,flash]},{includeInstanceVariants:false,keepPrograms:false})
   .then(()=>{ready=!disposed;})
-  .catch(error=>{if(!disposed&&!scene.isDisposed)console.warn('[MoonForest 0.3] hit marks preparation',error);});
+  .catch(error=>{if(!disposed&&!scene.isDisposed)console.warn('[MoonForest 0.4] hit marks preparation',error);});
 
  function seconds(epoch){return (now()-epoch)/1000;}
  // A slot's views of the dynamic arrays, made at its first mark (the arrays are never replaced).

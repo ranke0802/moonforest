@@ -8,6 +8,9 @@ export const EQUIPMENT_STYLES = Object.freeze([
 // model: a file under src/v03/models (equipment.js). The numbers are provisional.
 export const SWORD_MODELS = Object.freeze([
   { id:'soldier-sword', label:'병사의 검', value:0, attackBonus:6, defense:0, model:'soldier-sword' },
+  // Two-handed longswords (0.4), a long grip for both hands: the plain one a new game starts with, and the smith's.
+  { id:'basic-longsword', label:'기본 장검', value:0, attackBonus:6, defense:0, model:'basic-longsword' },
+  { id:'moon-longsword', label:'달토끼 장검', value:0, attackBonus:8, defense:0, model:'moon-longsword' },
 ]);
 const SWORD_CHOICES=Object.freeze([...EQUIPMENT_STYLES,...SWORD_MODELS]);
 // What a slot can wear.

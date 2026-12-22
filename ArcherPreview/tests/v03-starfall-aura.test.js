@@ -199,7 +199,7 @@ test('boot: rank 0 creates nothing; a learned Starfall prepares the aura on the 
  const engine=new NullEngine(),scene=new Scene(engine);new FreeCamera('camera',new Vector3(0,1.5,-4),scene);
  const parts=warrior(scene);
  const memory=()=>{const map=new Map();return {get length(){return map.size;},key:i=>[...map.keys()][i]??null,getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,String(v)),removeItem:k=>map.delete(k)};};
- const api={root:document.getElementById('app'),save:createSaveSession({local:memory(),session:memory(),edition:'moonforest-0.3',now:()=>1000}),world:{scene,mapId:'great-plains',camera:{alpha:1,beta:1,radius:5},terrain:{heightAt:()=>0}},
+ const api={root:document.getElementById('app'),save:createSaveSession({local:memory(),session:memory(),edition:'moonforest-0.4',now:()=>1000}),world:{scene,mapId:'great-plains',camera:{alpha:1,beta:1,radius:5},terrain:{heightAt:()=>0}},
   battle:{encounters:[],combat:{hp:1,maxHp:1}},input:{setSuspended(){}},getPlayer:()=>parts.root,getController:()=>({}),getState:()=>({ready:false}),projectFeet:()=>null,wait:()=>Promise.resolve()};
  let shell;try{shell=setupV03(api);}catch(error){assert.fail('setupV03 fixture: '+error.message);}
  const before=scene.meshes.length,beforeMaterials=scene.materials.length;

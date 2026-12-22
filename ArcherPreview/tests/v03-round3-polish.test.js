@@ -35,7 +35,7 @@ import VI from '../src/v03/locales/vi.js';
 function withEditionDoc(fn) {
   const prevDoc = globalThis.document;
   globalThis.document = {
-    documentElement: { dataset: { edition: 'moonforest-0.3' } },
+    documentElement: { dataset: { edition: 'moonforest-0.4' } },
     addEventListener() {},
     removeEventListener() {},
   };

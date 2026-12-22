@@ -35,7 +35,7 @@ export class RegularWolfEncounter extends WolfV02Encounter{
   const brain=new Brain(durations,this.balance,Math.random,this.runtimeProfile);
   brain.ramReach=this.runtimeProfile.ramReach;
   // 0.3: wolves and the fox crouch before a gallop ram (the boar keeps its own watch); v03/attack-tells.js.
-  if(this.regularWolfId!=='boar'&&this.world.edition==='moonforest-0.3')addChargeWindup(brain);
+  if(this.regularWolfId!=='boar'&&this.world.edition==='moonforest-0.4')addChargeWindup(brain);
   // 0.3 combat personality (0.2 and R6 territory boundaries stay untouched):
   // - Fox: nimble early-game beast (180 HP, quick 0.85-1.3s flanking, bite-and-dart rhythm).
   // - Regular wolves: crisper 1.25-1.8s pack circling instead of slow 2-3s loops.

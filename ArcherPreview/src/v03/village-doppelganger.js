@@ -1,4 +1,4 @@
-// MoonForest 0.3 Village Doppelganger Swordsmanship Sparring Duel.
+// MoonForest 0.4 Village Doppelganger Swordsmanship Sparring Duel.
 // Started by talking to Sword Instructor Baltan (foster-father) in the Village.
 // Reuses the identical warrior-v3 model (crimson-tinted mirror rival) + left-hip scabbard +
 // royal cape collision + full Liechtenauer 8-guard duel AI & sharp-on-sharp Blade Binding!

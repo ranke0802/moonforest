@@ -1,5 +1,5 @@
 // Slow backward walking (backpedal) input classifier & procedural lower-body biomechanics
-// for MoonForest 0.3 (PC WASD/Arrows + Mobile virtual joystick).
+// for MoonForest 0.4 (PC WASD/Arrows + Mobile virtual joystick).
 //
 // Guarantees:
 //   - Rotations on limbs/spine + local Hips height/sway only (zero mesh stretch)

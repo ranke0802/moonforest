@@ -1,4 +1,4 @@
-// MoonForest 0.3 — Broad Adventurer's Pleated Knight Cloak & Shoulder-Draping Cowl
+// MoonForest 0.4 — Broad Adventurer's Pleated Knight Cloak & Shoulder-Draping Cowl
 //
 // Combines ALL user requirements with 100% original model tone-and-manner unity:
 //   1. 100% Unified Art Tone & Texture: Reuses Warrior_Cape's ACTUAL `tripo_mat` material &
@@ -1380,7 +1380,7 @@ export function resolveLiveCapeEnvironment({
  };
 }
 
-// Live MoonForest 0.3 runtime adapter matching boot.js's cape lifecycle contract
+// Live MoonForest 0.4 runtime adapter matching boot.js's cape lifecycle contract
 // ({ root, scene, portraitMeshes, snapToCurrentPose, setEnabled, takeCost, inspect, dispose }).
 export function createLiveRoyalCape({
  scene,

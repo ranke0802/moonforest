@@ -472,7 +472,7 @@ test('the held picture: one still copy over the game canvas, under the HUD, empt
 
 test('the loading screen can be held back: a short load never shows it, a long one shows it from then on, a failure at once',async()=>{
   const {createLoadingView}=await import('../src/loading-view.js');
-  const {document}=parseHTML(readFileSync(new URL('../moonforest-0.3.html',import.meta.url),'utf8')),view=createLoadingView(document,{clipboard:null});
+  const {document}=parseHTML(readFileSync(new URL('../moonforest-0.4.html',import.meta.url),'utf8')),view=createLoadingView(document,{clipboard:null});
   const overlay=document.getElementById('loading'),sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   let generation=view.begin('warrior-plains');
   assert.equal(overlay.hidden,false);assert.equal(view.shown,true,'as before without the option');view.reveal(generation);assert.equal(overlay.hidden,true);
@@ -503,7 +503,7 @@ test('on the shipped maps the prefetch list covers the real start plan from ever
   // The size index is generated with the local asset build; a bare checkout (CI) has none.
   if(!existsSync(new URL('resource-index.json',base))){t.skip('public/assets/resource-index.json is not in this checkout');return;}
   const old={location:globalThis.location,fetch:globalThis.fetch};
-  globalThis.location={href:'https://prefetch.test/game/?character=warrior-plains',pathname:'/game/moonforest-0.3.html',search:''};
+  globalThis.location={href:'https://prefetch.test/game/?character=warrior-plains',pathname:'/game/moonforest-0.4.html',search:''};
   globalThis.fetch=async url=>{const name=new URL(url).pathname.split('/').at(-1);return new Response(readFileSync(new URL(name,base)));};
   t.after(()=>Object.assign(globalThis,old));
   const {createWorld,replaceWorldMap,mapScenePlacements}=await import('../src/world.js');

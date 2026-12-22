@@ -439,7 +439,7 @@ test('Fallen Saint Elena outline stays crisp and fine like the protagonist witho
 
 test('0.3 touch witch-cave suspends outdoor panorama textures while indoors and restores cleanly outdoors', () => {
   const prevDoc = globalThis.document;
-  globalThis.document = { documentElement: { dataset: { edition: 'moonforest-0.3' } }, addEventListener() {}, removeEventListener() {} };
+  globalThis.document = { documentElement: { dataset: { edition: 'moonforest-0.4' } }, addEventListener() {}, removeEventListener() {} };
   const engine = new NullEngine();
   try {
     const world = createWorld(engine, { village: true, cave: true, gameplayV03: true, touchDevice: true });

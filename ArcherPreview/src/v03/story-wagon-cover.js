@@ -125,7 +125,7 @@ export function createWagonCoverController({api, scene, getContent, heightAt, wo
      }
     }
     if (meshes.length && Number.isFinite(min.x)) cover.push({meshes, min, max, coverage: 1, target: 1});
-   } catch (error) { console.warn('[MoonForest 0.3] ambush cover', error); break; }
+   } catch (error) { console.warn('[MoonForest 0.4] ambush cover', error); break; }
   }
  }
 

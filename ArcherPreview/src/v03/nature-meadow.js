@@ -1,4 +1,4 @@
-// MoonForest 0.3 procedural meadow grass & wildflower system.
+// MoonForest 0.4 procedural meadow grass & wildflower system.
 // Renders across outdoor maps (village, great-plains, monster-forest) with:
 //   - 2 ThinInstance draw calls total (lush curved grass tufts + subtle wildflowers)
 //   - 0 MB extra texture memory (binds world.floorMaterial.diffuseTexture directly)

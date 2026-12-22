@@ -72,7 +72,7 @@ export function createTitleAttractController({
     for (const foe of battle.encounters ?? []) setFoeVisibility(foe, .02);
     state.attract = true;
    }
-  } catch (error) { console.warn('[MoonForest 0.3] title battle unavailable', error); }
+  } catch (error) { console.warn('[MoonForest 0.4] title battle unavailable', error); }
   finally { state.summoning = false; }
  }
 

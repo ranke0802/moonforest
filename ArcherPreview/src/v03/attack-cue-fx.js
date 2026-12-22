@@ -115,7 +115,7 @@ export function createAttackCues({scene,encounters=()=>null,sound=()=>{},flashPo
  let ready=false,disposed=false,live=0;
  prepareModelShaders({meshes:[mesh]},{includeInstanceVariants:false,keepPrograms:false})
   .then(()=>{ready=!disposed;})
-  .catch(error=>{if(!disposed&&!scene.isDisposed)console.warn('[MoonForest 0.3] attack cues preparation',error);});
+  .catch(error=>{if(!disposed&&!scene.isDisposed)console.warn('[MoonForest 0.4] attack cues preparation',error);});
  const seconds=()=>now()/1000;
  const GLINT_MAX_DIST_SQ=22*22;
  const HEAVY_GLINT_KINDS=new Set(['bear','hobgoblin-boss','ghoul-warrior']);

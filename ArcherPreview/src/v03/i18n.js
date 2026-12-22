@@ -1,4 +1,4 @@
-// Languages for MoonForest 0.3.
+// Languages for MoonForest 0.4.
 // Korean is the source language. Player-facing text lives in three places:
 //  - ui keys (locales/<lang>.js `ui`), read with t('key',{params})
 //  - story text: Korean in data/chapter*.js, other languages in `story` of
@@ -15,7 +15,7 @@ export const LANGUAGES=Object.freeze([
  {id:'vi',label:'Tiếng Việt',html:'vi'},
  {id:'zh',label:'简体中文',html:'zh-Hans'},
 ]);
-// Shared with the inline splash script in moonforest-0.3.html.
+// Shared with the inline splash script in moonforest-0.4.html.
 export const LANG_KEY='moonforest:lang:v1';
 const LOADERS={en:()=>import('./locales/en.js'),ja:()=>import('./locales/ja.js'),vi:()=>import('./locales/vi.js'),zh:()=>import('./locales/zh.js')};
 const known=id=>LANGUAGES.some(row=>row.id===id);
@@ -27,7 +27,7 @@ export const language=()=>current;
 // Loads a language (Korean is built in). Falls back to Korean on failure.
 export async function useLanguage(id,{doc=null}={}){
  let next=known(id)?id:'ko',loaded=ko;
- if(next!=='ko'){try{loaded=(await LOADERS[next]()).default;}catch(error){console.warn('[MoonForest 0.3] language unavailable',next,error);next='ko';loaded=ko;}}
+ if(next!=='ko'){try{loaded=(await LOADERS[next]()).default;}catch(error){console.warn('[MoonForest 0.4] language unavailable',next,error);next='ko';loaded=ko;}}
  current=next;pack=loaded;
  if(doc){const html=doc.documentElement;html.lang=LANGUAGES.find(row=>row.id===next).html;html.dataset.lang=next;}
  return next;

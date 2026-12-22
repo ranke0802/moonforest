@@ -460,7 +460,7 @@ test('0.3 differentiates fox & regular wolf combat personality while keeping 0.2
     stub.regularWolfId = regularWolfId;
     stub.balance = regularWolfBalance(regularWolfId);
     stub.runtimeProfile = makeProfile(regularWolfId);
-    stub.world = {gameplayV03, edition: gameplayV03 ? 'moonforest-0.3' : 'moonforest-0.2'};
+    stub.world = {gameplayV03, edition: gameplayV03 ? 'moonforest-0.4' : 'moonforest-0.2'};
     return stub.createBrain(durations);
   };
 

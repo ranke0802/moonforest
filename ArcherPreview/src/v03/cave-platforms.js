@@ -1,4 +1,4 @@
-// MoonForest 0.3 — Witch Cave Natural Rock Island Pilot (Central Mirror Lake)
+// MoonForest 0.4 — Witch Cave Natural Rock Island Pilot (Central Mirror Lake)
 // 0.3-only module: zero impact on 0.2 witch-cave layout, collision, navigation, or monster AI.
 //
 // Replaces the previous procedural octagonal stone prisms & blue jump runes with 100% real
@@ -426,7 +426,7 @@ export function createV03CavePlatforms(world, { ios = false, assetsBaseUrl = nul
         removedIds: CAVE_PLATFORM_IDS,
       });
     } catch (error) {
-      console.warn('[MoonForest 0.3] cave platform nav sync skipped', error);
+      console.warn('[MoonForest 0.4] cave platform nav sync skipped', error);
     }
     navApplied = true;
   }
@@ -587,7 +587,7 @@ export function createV03CavePlatforms(world, { ios = false, assetsBaseUrl = nul
       tryInstantiateReady();
       syncEnabled();
     } catch (error) {
-      if (!disposed) console.warn('[MoonForest 0.3] cave platform asset fallback skipped', error);
+      if (!disposed) console.warn('[MoonForest 0.4] cave platform asset fallback skipped', error);
     }
   }
 
@@ -626,7 +626,7 @@ export function createV03CavePlatforms(world, { ios = false, assetsBaseUrl = nul
       }
       syncNavLayer(true);
     } catch (error) {
-      console.warn('[MoonForest 0.3] cave platforms setup skipped', error);
+      console.warn('[MoonForest 0.4] cave platforms setup skipped', error);
       release();
     }
   }

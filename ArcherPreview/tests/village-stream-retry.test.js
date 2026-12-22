@@ -21,14 +21,14 @@ const clock=()=>{
  };
 };
 
-async function fixture(t,stage,{edition='moonforest-0.3',persistent=false,plains=false}={}){
+async function fixture(t,stage,{edition='moonforest-0.4',persistent=false,plains=false}={}){
  const originalLocation=globalThis.location;
- globalThis.location={href:'https://stream-timeout.test/moonforest-0.3.html'};
+ globalThis.location={href:'https://stream-timeout.test/moonforest-0.4.html'};
  t.after(()=>{globalThis.location=originalLocation;});
  t.mock.method(globalThis,'fetch',async url=>new Response(readFileSync(new URL(new URL(url).pathname.split('/').at(-1),base))));
  const engine=new NullEngine({renderWidth:844,renderHeight:390});
  engine.createCanvas=(width,height)=>({width,height,getContext:()=>({fillRect(){},strokeRect(){},fillText(){}})});
- const world=createWorld(engine,{village:true,plains,touchDevice:true,gameplayV03:edition==='moonforest-0.3'});
+ const world=createWorld(engine,{village:true,plains,touchDevice:true,gameplayV03:edition==='moonforest-0.4'});
  world.edition=edition;
  t.after(()=>engine.dispose());
  world.placements=world.placements.filter(p=>p.asset===pine).slice(0,1);

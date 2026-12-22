@@ -1,4 +1,4 @@
-// The 0.3-only deployment (2026-12-04, user: "0.1 0.2 내려", "0.3만 놔두고 문제 없도록. 예전 궁수, 전사 뺄것.
+// The 0.4-only deployment (2026-12-04, user: "0.1 0.2 내려", "0.3만 놔두고 문제 없도록. 예전 궁수, 전사 뺄것.
 // 지금 전사는 남길것"). Until now every push published 0.1, 0.2 and 0.3 on one shared resource graph and the
 // site stood at GitHub Pages' 1 GB limit. This publishes one release: its own resource index and bundles,
 // built from the files a 0.3 page can ask for.
@@ -16,7 +16,7 @@
 import {readFile,writeFile,mkdir,copyFile,readdir,lstat} from 'node:fs/promises';
 import {resolve,dirname,relative,sep} from 'node:path';
 import {buildResourceBundles,verifyResourceBundles} from './resource-bundles.mjs';
-import {RELEASE_V3,RELEASE_V3_MANIFEST,sha256,deploymentPath,assertDescriptor} from './release-deployment.mjs';
+import {RELEASE_EDITION,RELEASE_EDITION_MANIFEST,sha256,deploymentPath,assertDescriptor} from './release-deployment.mjs';
 
 export const EDITION_TEXTURE_LIMIT=2048;
 export const RETIRED_MANIFESTS=Object.freeze([
@@ -29,8 +29,6 @@ export const RETIRED_MANIFESTS=Object.freeze([
  'npc-moonforest-tripo-blacksmith.json','npc-moonforest-tripo-vigilante.json', // unused by 0.3 cast
  'npc-v03-resident-face-rig-r1.json', // replaced by -r2 (the three women's whole heads, 2026-12-09)
 ]);
-// Pages that are built with 0.3 but belong to another version.
-export const RETIRED_PAGES=Object.freeze(['moonforest-0.4.html']);
 const CONTENT=/[a-f0-9]{64}\.(?:gltf|bin|png|jpg|jpeg|webp|ktx2|js|wasm|wav|mp3)/g;
 const RETIRED_EXTERIOR_4K=Object.freeze([
  './content/bc70ff9e9c809de821a746d2d364643ff29043ebbe236a20d5e520c81af94aa6.gltf',
@@ -172,14 +170,14 @@ export async function buildEditionGraph(publicRoot,files){
 }
 
 const rootPage=`<!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MoonForest</title><meta http-equiv="refresh" content="0;url=./ArcherPreviewSite/moonforest-0.3.html"><style>body{background:#000;color:#ece0bc;font:18px system-ui;padding:3rem}a{color:#e6cf8f}</style></head><body><p><a href="./ArcherPreviewSite/moonforest-0.3.html">MoonForest</a></p><script>const url=new URL('./ArcherPreviewSite/moonforest-0.3.html',location.href);url.search=location.search;url.hash=location.hash;location.replace(url.href)</script></body></html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MoonForest</title><meta http-equiv="refresh" content="0;url=./ArcherPreviewSite/moonforest-0.4.html"><style>body{background:#000;color:#ece0bc;font:18px system-ui;padding:3rem}a{color:#e6cf8f}</style></head><body><p><a href="./ArcherPreviewSite/moonforest-0.4.html">MoonForest</a></p><script>const url=new URL('./ArcherPreviewSite/moonforest-0.4.html',location.href);url.search=location.search;url.hash=location.hash;location.replace(url.href)</script></body></html>
 `;
 // Copies the release named by the build's inventory into the Pages folder: built files from dist, content and
 // bundles from public. Every file is checked against its descriptor; nothing else is published.
 export async function stageEdition(repository,output,{verifyProvenance=null}={}){
- const root=resolve(repository),project=resolve(root,'ArcherPreview'),dist=resolve(project,'dist/moonforest-0.3'),publicRoot=resolve(project,'public'),destination=resolve(output);
- const manifestBytes=await readFile(resolve(dist,RELEASE_V3_MANIFEST)),manifest=JSON.parse(manifestBytes);
- if(manifest.version!==3||manifest.release!==RELEASE_V3||manifest.standalone!==true||!Array.isArray(manifest.files))throw new Error('The 0.3-only inventory is missing: run the release build first');
+ const root=resolve(repository),project=resolve(root,'ArcherPreview'),dist=resolve(project,'dist/moonforest-0.4'),publicRoot=resolve(project,'public'),destination=resolve(output);
+ const manifestBytes=await readFile(resolve(dist,RELEASE_EDITION_MANIFEST)),manifest=JSON.parse(manifestBytes);
+ if(manifest.version!==3||manifest.release!==RELEASE_EDITION||manifest.standalone!==true||!Array.isArray(manifest.files))throw new Error('The 0.4-only inventory is missing: run the release build first');
  if(manifest.sourceProvenance&&verifyProvenance)await verifyProvenance(root,manifest.sourceProvenance);
  const seen=new Set();let total=0;
  const index=JSON.parse(await readFile(resolve(publicRoot,'assets/resource-index.json'),'utf8'));
@@ -193,11 +191,10 @@ export async function stageEdition(repository,output,{verifyProvenance=null}={})
   const target=deploymentPath(resolve(destination,'ArcherPreviewSite'),item.path);await mkdir(dirname(target),{recursive:true});await copyFile(source,target);
  }
  if(total!==manifest.bytes||total>=1_000_000_000)throw new Error('Deployment size budget mismatch');
- for(const path of ['moonforest-0.3.html','moonforest-shell.html','assets/resource-index.json','resource-cache.js','resource-cache-0.3-r2.js','resource-cache-0.3-r3.js'])if(!seen.has(path))throw new Error('The deployment lacks '+path);
+ for(const path of ['moonforest-0.4.html','moonforest-shell.html','assets/resource-index.json','resource-cache.js','resource-cache-0.4-r1.js'])if(!seen.has(path))throw new Error('The deployment lacks '+path);
  for(const name of Object.keys(index.files))if(!seen.has('assets/content/'+name))throw new Error('Indexed content is not published: '+name);
  for(const pack of index.bundles)if(!seen.has('assets/'+pack.url))throw new Error('Indexed bundle is not published: '+pack.url);
- for(const path of RETIRED_PAGES)if(seen.has(path))throw new Error('A retired page is in the deployment: '+path);
- await writeFile(resolve(destination,'ArcherPreviewSite',RELEASE_V3_MANIFEST),manifestBytes);
+ await writeFile(resolve(destination,'ArcherPreviewSite',RELEASE_EDITION_MANIFEST),manifestBytes);
  await writeFile(resolve(destination,'index.html'),rootPage);
  await writeFile(resolve(destination,'.nojekyll'),'');
  return {files:manifest.files.length,bytes:total,release:manifest.release,resourceRevision:manifest.resourceRevision};

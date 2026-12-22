@@ -69,7 +69,7 @@ const unknownKinds=new Set(),estimated=new WeakMap();
 function unknownRow(foe){
  if(foe&&typeof foe==='object'){const known=estimated.get(foe);if(known)return known;}
  const kind=chainKind(foe)??'?';
- if(!unknownKinds.has(kind)){unknownKinds.add(kind);try{console.warn('[MoonForest 0.3] light chain: no weight for '+kind+', estimated from its body');}catch{}}
+ if(!unknownKinds.has(kind)){unknownKinds.add(kind);try{console.warn('[MoonForest 0.4] light chain: no weight for '+kind+', estimated from its body');}catch{}}
  const r=Math.max(.2,Math.min(2,Number.isFinite(foe?.radius)?foe.radius:.5));
  const value=Object.freeze({weight:Math.round(40*(r/.34)**3),height:Math.max(.4,Math.min(1.6,r*1.8))});
  if(foe&&typeof foe==='object')estimated.set(foe,value);

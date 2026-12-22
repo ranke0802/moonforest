@@ -80,7 +80,7 @@ export function saveFileName(meta,at=new Date()){
 }
 
 // → {text,name,meta} or null when the slot holds no record.
-export async function exportSlot({raw,edition,slot,now=()=>Date.now(),label='MoonForest 0.3',subtle=defaultSubtle()}){
+export async function exportSlot({raw,edition,slot,now=()=>Date.now(),label='MoonForest 0.4',subtle=defaultSubtle()}){
  const payload=readSlotPayload(raw,edition,slot);if(!payload)return null;
  const at=new Date(now());
  const file={format:SAVE_FORMAT,formatVersion:SAVE_FORMAT_VERSION,game:{edition,slotSchema:SLOT_SCHEMA,label:String(label).slice(0,40)},createdAt:at.toISOString(),payload};

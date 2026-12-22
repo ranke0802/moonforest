@@ -95,7 +95,7 @@ export function createRidingChargeFx({scene,camera=()=>scene?.activeCamera,root=
   let disposed=false,ready=false,preparation=null,reduced=reducedMotion(),fovApplied=0,shownLines=0,cursor=0,launched=0,impacts=0,busy=0;
   preparation=prepareModelShaders({meshes:pulses.map(p=>p.mesh)},{includeInstanceVariants:false,keepPrograms:false})
     .then(()=>{ready=!disposed;})
-    .catch(error=>{if(!disposed)console.warn('[MoonForest 0.3] charge effects unavailable',error);});
+    .catch(error=>{if(!disposed)console.warn('[MoonForest 0.4] charge effects unavailable',error);});
   const stopListening=onAccessibilityChange(()=>{reduced=reducedMotion();});
   function spawn(kind,x,y,z){
     if(!ready||disposed)return null;

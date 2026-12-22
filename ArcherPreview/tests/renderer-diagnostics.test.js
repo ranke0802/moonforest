@@ -56,7 +56,7 @@ test('mobile guidance and once-per-tab fallback work with blocked persistent sto
 });
 
 test('detail, copied snapshot and ten-minute download use the same renderer identity',async t=>{
-  const {document:doc}=parseHTML(readFileSync(new URL('../moonforest-0.3.html',import.meta.url),'utf8'));
+  const {document:doc}=parseHTML(readFileSync(new URL('../moonforest-0.4.html',import.meta.url),'utf8'));
   for(const id of ['long-frame-start','long-frame-stop','long-frame-download']){
     const button=doc.createElement('button');button.id=id;doc.body.append(button);
   }

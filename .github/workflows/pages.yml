@@ -14,14 +14,28 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+      # 0.3 stays on the site beside 0.4 so the two can be compared; its source is the branch release/0.3.
+      - uses: actions/checkout@v6
+        with:
+          ref: release/0.3
+          path: release-0.3
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
       - name: Install locked test dependencies without asset preparation
-        run: npm ci --prefix ArcherPreview --ignore-scripts --no-audit --no-fund
-      # Builds the 0.3-only site from the pushed source (0.1 and 0.2 are no longer
-      # published): its own resource index and bundles, only the files 0.3 can ask for.
-      - name: Build MoonForest 0.3 from source
+        run: |
+          npm ci --prefix ArcherPreview --ignore-scripts --no-audit --no-fund
+          npm ci --prefix release-0.3/ArcherPreview --ignore-scripts --no-audit --no-fund
+      - name: Build the preserved 0.3 from its own branch
+        working-directory: release-0.3
+        run: |
+          node ArcherPreview/scripts/ci-build-releases.mjs
+          node ArcherPreview/scripts/stage-edition-pages.mjs "$RUNNER_TEMP/site-0.3"
+        env:
+          MOONFOREST_RELEASE_CI: '1'
+      # Builds the 0.4-only site from the pushed source (0.1 and 0.2 are no longer
+      # published): its own resource index and bundles, only the files 0.4 can ask for.
+      - name: Build MoonForest from source
         run: node ArcherPreview/scripts/ci-build-releases.mjs
         env:
           MOONFOREST_RELEASE_CI: '1'
@@ -38,8 +52,10 @@ jobs:
           MOONFOREST_GLSL_VALIDATOR: glslangValidator
         run: node ArcherPreview/scripts/ci-test-manifest.mjs --tier=playable --expose-gc --concurrency=2
       - uses: actions/configure-pages@v6
-      - name: Verify and stage the 0.3 site
-        run: node ArcherPreview/scripts/stage-edition-pages.mjs _site
+      - name: Verify and stage the site
+        run: |
+          node ArcherPreview/scripts/stage-edition-pages.mjs _site
+          node ArcherPreview/scripts/stage-edition-beside.mjs "$RUNNER_TEMP/site-0.3" _site
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site

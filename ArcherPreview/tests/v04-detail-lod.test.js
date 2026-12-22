@@ -39,7 +39,7 @@ test('0.3 tiers: size classes by kind; mixed kinds take the largest; 0.4 keeps i
  }
  const oldDoc=globalThis.document,oldLoc=globalThis.location;
  t.after(()=>{globalThis.document=oldDoc;globalThis.location=oldLoc;});
- globalThis.document={documentElement:{dataset:{edition:'moonforest-0.3'}}};
+ globalThis.document={documentElement:{dataset:{edition:'moonforest-0.4'}}};
  globalThis.location={search:''};
  assert.equal(detailLodEnabled(),true,'0.3 enables distant detail-LOD by default');
  globalThis.location={search:'?detaillod=0'};

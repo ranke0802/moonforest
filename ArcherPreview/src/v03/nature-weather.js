@@ -1,4 +1,4 @@
-// MoonForest 0.3 GPU ambient & weather particle effects.
+// MoonForest 0.4 GPU ambient & weather particle effects.
 //   - Soft radial glow pollen / fireflies: 1 ThinInstance draw call, 0 textures (procedural Gaussian glow, ALPHA_ADD)
 //   - Rain streaks + ground splash rings (active only when weather === 'rain'): 2 ThinInstance draw calls, 0 textures
 //   - Pure GPU toroidal wrapping around the player: zero per-frame CPU particle loops or allocations.

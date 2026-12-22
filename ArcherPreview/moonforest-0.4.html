@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko" data-loading="true">
+<html lang="ko" data-loading="true" class="v03-viewport">
   <head>
     <meta charset="UTF-8" />
     <script id="moonforest-shell-redirect">
@@ -12,22 +12,65 @@
         var root=document.documentElement;
         if(!(root.requestFullscreen||root.webkitRequestFullscreen))return;
         if(!(window.matchMedia&&matchMedia('(pointer: coarse)').matches))return;
-        query.set('game',location.pathname.split('/').pop()||'moonforest-0.3.html');
+        query.set('game',location.pathname.split('/').pop()||'moonforest-0.4.html');
+        // Load trace: when this first document started, for the page that comes after the hand-over.
+        try{sessionStorage.setItem('moonforest:entry-at:v1',String(Math.round(performance.timeOrigin)));}catch(error){}
         location.replace('moonforest-shell.html?'+query.toString());
       }catch(error){}})();
     </script>
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <script id="moonforest-save-import">
+      // Records and settings of 0.3 are copied into the 0.4 namespace once. The 0.3 keys stay as they are, so
+      // the 0.3 build still opens its own record. Runs before anything reads the storage.
+      (function(){try{
+        var FROM='moonforest-0.3:',TO='moonforest-0.4:',DONE=TO+'imported:v1',store=localStorage;
+        if(store.getItem(DONE)!==null)return;
+        var keys=[],i,key,copied=0;
+        for(i=0;i<store.length;i++){key=store.key(i);if(key&&key.indexOf(FROM)===0)keys.push(key);}
+        for(i=0;i<keys.length;i++){key=TO+keys[i].slice(FROM.length);if(store.getItem(key)===null){store.setItem(key,store.getItem(keys[i]));copied++;}}
+        store.setItem(DONE,String(copied));
+      }catch(error){/* Storage is optional; a full store starts 0.4 without the old record. */}})();
+    </script>
+    <script id="moonforest-load-marks">
+      // Load trace (src/v03/load-trace.js): how long a player waits from the address to the menu.
+      // Classic and first, so the marks cover the time before the game's module exists.
+      // A mark is [name, ms since this document started, counts?]; nothing here runs per frame.
+      (function(){try{
+        try{performance.setResourceTimingBufferSize(4000);}catch(error){}
+        var marks=window.__moonforestLoadMarks=[],KEY='moonforest:load-trace:v1',started=Math.round(performance.timeOrigin);
+        // The run before this one, read before the first write below replaces it.
+        try{window.__moonforestLoadPrevious=localStorage.getItem(KEY);}catch(error){}
+        // Kept after every mark, so a load that stalls or is given up on can be read on the next visit.
+        var keep=function(){try{localStorage.setItem(KEY,JSON.stringify({format:'moonforest-load-trace',version:1,startedAt:started,page:location.pathname.split('/').pop(),marks:marks}));}catch(error){}};
+        window.__moonforestLoadMark=function(name,data){
+          var sample=data;if(sample===undefined&&window.__moonforestLoadSample)try{sample=window.__moonforestLoadSample();}catch(error){}
+          if(marks.length<160)marks.push(sample===undefined?[name,Math.round(performance.now())]:[name,Math.round(performance.now()),sample]);
+          if(window.__moonforestLoadSaved)window.__moonforestLoadSaved();else keep();
+        };
+        window.__moonforestLoadMark('html:head');
+        // A hidden tab runs timers slowly: the trace says so instead of counting it as waiting.
+        window.__moonforestLoadVisibility=function(){if(window.__moonforestLoadMark)window.__moonforestLoadMark(document.hidden?'page:hidden':'page:visible');};
+        document.addEventListener('visibilitychange',window.__moonforestLoadVisibility);
+        if(document.hidden)window.__moonforestLoadMark('page:hidden');
+      }catch(error){}})();
+    </script>
+    <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, viewport-fit=cover" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'" />
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" /></noscript>
+    <link rel="stylesheet" href="./src/v03/game-viewport.css" />
+    <script type="module" src="./src/v03/game-viewport.js"></script>
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Moonforest" />
-    <link rel="manifest" href="%BASE_URL%moonforest-0.3.webmanifest" />
+    <link rel="manifest" href="%BASE_URL%moonforest-0.4.webmanifest" />
     <meta name="theme-color" content="#0b101c" />
     <meta name="description" content="MoonForest — 사라진 성녀를 찾아 숲의 경계 마을로 향하는 3D 액션 RPG." />
     <title>MoonForest 0.4</title>
     <style>
-      html,body{background:#000;margin:0}html[data-loading] #app>:not(#loading){visibility:hidden!important;pointer-events:none!important}
-      #app>#loading{position:fixed;inset:0;z-index:10000;width:100%;height:100%;box-sizing:border-box;margin:0;padding:0;transform:none;scale:1;border:0;border-radius:0;box-shadow:none;backdrop-filter:none;background:#000;display:block;overflow:auto;overscroll-behavior:contain;isolation:isolate;color:#fff;text-align:left}
+      html,body{background:#000;margin:0;overflow:hidden;overscroll-behavior:none}html[data-loading] #app>:not(#loading){visibility:hidden!important;pointer-events:none!important}
+      #app>#loading{position:fixed;inset:0;z-index:10000;width:100%;height:100%;box-sizing:border-box;margin:0;padding:0;transform:none;scale:1;border:0;border-radius:0;box-shadow:none;backdrop-filter:none;background:#000;display:block;overflow:hidden;overflow:clip;overscroll-behavior:contain;isolation:isolate;color:#fff;text-align:left}#app>#loading.error{overflow:auto}#app>#loading.error::after{content:none}
       #app>#loading[hidden]{display:none!important}#loading-art{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;pointer-events:none;z-index:0}#loading::before{content:"";position:fixed;inset:0;background:linear-gradient(to top,rgba(0,0,0,.65),transparent 32%);pointer-events:none;z-index:1}#loading-info{position:fixed;z-index:2;left:max(20px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));max-width:min(560px,calc(100vw - 40px));text-shadow:0 1px 4px #000}#loading h2{font-size:13px;font-weight:600;margin:0 0 5px}#loading-text,#loading-bytes{font-size:12px;line-height:1.4;margin:2px 0;color:#f1edf3}#loading-text{font-variant-numeric:tabular-nums}#loading-title,#loading-bytes{display:none}#loading .loading-track{position:fixed;z-index:3;left:0;right:0;bottom:0;width:100%;height:3px;background:#ffffff35;border-radius:0;overflow:hidden;margin:0}#loading-progress{display:block;height:100%;width:0;background:#e9d8af;transition:width .12s linear}
       #loading>[hidden],#loading-error[hidden],#loading-diagnostics-export[hidden]{display:none!important}#loading-actions{position:relative;z-index:2;display:flex;flex-wrap:wrap;justify-content:center;gap:10px;flex-shrink:0}#loading-actions button[hidden]{display:none!important}#loading-error{position:relative;z-index:2;width:min(560px,90vw);max-height:34vh;overflow:auto;text-align:left;margin:14px 0 0;padding:12px;box-sizing:border-box;background:#171720;border:1px solid #454052;border-radius:8px;flex-shrink:1}#loading-error pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 monospace;margin:0}#loading-error-message{color:#f2d6d2}#loading-error details{margin-top:8px;font-size:12px;color:#bdb5cf}#loading-error summary{cursor:pointer}#loading-error-stack{margin-top:8px!important}#loading-copy-status{position:relative;z-index:2;max-width:560px;font-size:12px;margin:6px 0}#loading-diagnostics-export{position:relative;z-index:2;width:min(560px,90vw);height:100px;min-height:65px;box-sizing:border-box;flex-shrink:1;user-select:text;-webkit-user-select:text;touch-action:auto;font:11px/1.4 monospace;color:#eee;background:#171720;border:1px solid #665e76}#loading-actions .text-button{margin:12px 0 0}#app>#loading.error{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:max(24px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left))}#loading.error::before{background:rgba(0,0,0,.84)}#loading.error #loading-info{position:relative;left:auto;bottom:auto;max-width:560px}#loading.error h2{display:block;font-size:17px;margin:0 0 8px}#loading.error #loading-text{font-size:13px}#loading.error #loading-bytes{display:none}@media(max-height:450px){#app>#loading.error{padding:12px;justify-content:flex-start}#loading-error{max-height:28vh}}
     </style>
@@ -45,6 +88,12 @@
       #v03-splash,#v03-splash *{cursor:default!important}
       #v03-splash .v03-lang-list button{cursor:pointer!important}
       #v03-splash .v03-lang-pick{transition:opacity .35s ease}
+      #v03-splash .v03-lang-line{position:absolute;left:0;right:0;bottom:0;height:3px;overflow:hidden;background:#ffffff35;opacity:0;transition:opacity .25s ease}
+      #v03-splash .v03-lang-line.is-on{opacity:1}
+      #v03-splash .v03-lang-line i{position:absolute;left:0;top:0;width:100%;height:100%;background:linear-gradient(90deg,#e9d8af00,#e9d8af 50%,#e9d8af00);transform:translateX(-100%)}
+      #v03-splash .v03-lang-line.is-on i{animation:v03-lang-line 1.15s ease-in-out infinite}
+      #v03-splash .v03-lang-line.is-full i{animation:none;transform:none;background:#e9d8af}
+      @keyframes v03-lang-line{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
       #v03-splash .v03-lang-pick.is-leaving{opacity:0}
       #v03-splash .v03-lang-list button{position:relative;min-height:52px;padding:10px 14px;font:inherit;font-size:17px;color:#ece0bc;background:#ffffff0d;border:1px solid #ae925966;border-radius:4px;cursor:pointer;outline:none;transition:transform .16s ease,background .16s ease,border-color .16s ease,box-shadow .16s ease,opacity .3s ease,color .16s ease}
       #v03-splash .v03-lang-list button.is-active{transform:translateY(-3px);color:#fff6d8;background:#cfb77b26;border-color:#e6cf8f;box-shadow:0 0 0 1px #e6cf8f55,0 8px 22px #cfb77b33}
@@ -60,13 +109,13 @@
   <body>
     <div id="v03-splash" aria-hidden="true"><span>HYProduct</span></div>
     <main id="app">
-      <canvas id="viewport" aria-label="궁수 3D 검수 화면. WASD로 이동하고 J로 공격합니다." tabindex="0"></canvas>
+      <canvas id="viewport" aria-label="MoonForest 0.4 전사 3D 게임 화면. WASD로 이동하고 J로 공격합니다." tabindex="0"></canvas>
       <div class="vignette" aria-hidden="true"></div><div id="damage-numbers" aria-hidden="true"></div>
       <div id="loot-labels" aria-hidden="true"></div>
       <button id="map-travel" class="map-travel" type="button" data-ui hidden>이동</button>
       <output id="gold-balance" class="gold-balance" aria-label="보유 골드" hidden>0 G</output>
       <header class="topbar" data-ui>
-        <a class="brand" href="./" aria-label="Moonforest 처음으로"><span class="moon-mark" aria-hidden="true">☾</span><span>MOONFOREST<small>CHARACTER PLAYGROUND</small></span></a>
+        <a class="brand" href="./moonforest-0.4.html" aria-label="Moonforest 처음으로"><span class="moon-mark" aria-hidden="true">☾</span><span>MOONFOREST<small>CHARACTER PLAYGROUND</small></span></a>
         <div class="top-actions"><span class="build-tag" id="build-tag">ARCHER / 01</span><select id="quality-select" class="quality-select" aria-label="화질" title="화질 선택"><option value="high">고화질</option><option value="balanced">균형</option><option value="battery">절전</option></select><button id="fullscreen-button" class="icon-button" aria-label="가로 전체화면" title="가로 전체화면" aria-pressed="false">⛶</button><button id="motion-speed-toggle" class="motion-speed-toggle" type="button" aria-label="모션 속도 설정 열기" title="모션 속도 설정" aria-haspopup="dialog" hidden>설정</button><button id="help-toggle" class="icon-button" aria-label="조작 가이드 열기" title="조작 가이드">?</button></div>
       </header>
       <aside id="dot-minimap" class="dot-minimap" aria-label="현재 맵과 이동 경로" hidden>
@@ -75,7 +124,7 @@
       </aside>
 
       <section class="character-info" aria-label="현재 캐릭터" data-ui>
-        <select id="character-select" class="character-select" aria-label="캐릭터 선택"><option value="archer">궁수 · Azure Elf</option><option value="warrior">전사 · 기존 버전</option><option value="warrior-v2">전사 v2 · 보스 전투</option><option value="warrior-v3">전사 v3 · 숲의 경계 마을</option><option value="warrior-plains">대평원 · 갈림길</option><option value="warrior-v4">전사 v4 · 마물의 숲</option><option value="warrior-v5">전사 v5 · 마녀의 동굴</option><option value="moonforest-0.1">MoonForest 0.1 ver</option><option value="moonforest-0.2">MoonForest 0.2 ver</option><option value="ui-test">UI테스트 · 마을에서 시작</option></select>
+        <select id="character-select" class="character-select" aria-label="캐릭터 선택"><option value="warrior-v3">전사 v3 · 숲의 경계 마을</option><option value="warrior-plains">대평원 · 갈림길</option><option value="warrior-v4">전사 v4 · 마물의 숲</option><option value="warrior-v5">전사 v5 · 마녀의 동굴</option><option value="ui-test">UI테스트 · 마을에서 시작</option></select>
         <details id="equipment-panel" class="equipment-panel" open hidden>
           <summary>장비 <span>개별 선택 · 능력치</span></summary>
           <div class="equipment-options">
@@ -180,10 +229,11 @@
         <span id="diagnostic-load">최근 로딩 기록 없음</span>
         <span id="diagnostic-load-phases">다운로드 — · 모델 — · 화면 —</span>
         <span id="diagnostic-memory">JS 메모리 —</span>
+        <small id="diagnostic-engine-textures">GPU textures (estimated) · Current / Session peak —</small>
         <small id="diagnostic-textures">배경 고해상도 텍스처 추정 —</small>
         </div>
         </div>
-        <footer><button id="diagnostic-detail-copy" type="button">기록 복사</button><button id="diagnostic-detail-done" type="button">닫고 계속하기</button></footer>
+        <footer><button id="diagnostic-detail-copy" type="button">기록 복사</button><button id="diagnostic-detail-download" type="button">진단 JSON 다운로드</button><button id="diagnostic-detail-done" type="button">닫고 계속하기</button></footer>
         <span id="diagnostic-detail-status" role="status"></span>
         <textarea id="diagnostic-detail-export" readonly hidden aria-label="복사할 상세 진단 기록"></textarea>
       </dialog>
@@ -199,9 +249,10 @@
         <button id="run-button" class="action-button run-button" aria-pressed="false" disabled><span class="action-symbol">↗</span><span>달리기<small>SHIFT</small></span><i class="toggle-dot"></i></button>
         <button id="attack-button" class="action-button attack-button" title="길게 누르면 연속 공격" disabled><svg viewBox="0 0 44 44" aria-hidden="true"><path id="attack-icon" d="M12 5c21 7 21 27 0 34M12 5l11 17-11 17M5 22h34m-6-5 6 5-6 5"/></svg><span><span id="attack-label">활 공격</span><small id="attack-hint">길게 눌러 연사 · J</small></span></button>
         <button id="guard-button" class="action-button shield-action" title="짧게 밀치기 · 길게 방어 · 방어 중 스태미나 초당 5 · F" aria-label="방패 밀치기, 길게 누르면 방어 태세" disabled hidden><svg viewBox="0 0 32 36" aria-hidden="true"><path d="M16 3 28 8v10c0 7-6 12-12 15C10 30 4 25 4 18V8Z M16 10v16 M10 18h12"/></svg><span>방패 밀치기</span><kbd>F</kbd></button>
-        <button id="dodge-button" class="action-button dodge-action" title="방향키·조이스틱 방향으로 회피 · 입력이 없으면 정면 · Space" disabled hidden><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M25 15a10 10 0 1 0-2 8M25 6v9h-9"/><circle cx="15" cy="13" r="2"/><path d="m14 17-4 4 7 2 4-5-5-2"/></svg><span>회피</span><kbd>Space</kbd></button>
+        <button id="dodge-button" class="action-button dodge-action" title="방향키·조이스틱 방향으로 회피 · 입력이 없으면 정면 · Space" disabled hidden><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M25 15a10 10 0 1 0-2 8M25 6v9h-9"/><circle cx="15" cy="13" r="2"/><path d="m14 17-4 4 7 2 4-5-5-2"/></svg><span>회피</span><kbd>Shift</kbd></button>
+        <button id="jump-button" class="action-button jump-action" title="점프 · 공중에서 한 번 더 누르면 이단 점프(습득 시) · Space" aria-label="점프" disabled hidden><i class="jump-face" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M16 25V8M9.5 14.5 16 8l6.5 6.5M9 27.5h14"/></svg></i><span>점프</span><kbd>Space</kbd></button>
         <button id="potion-button" class="action-button potion-action" title="물약 · 1초마다 40씩 4회 회복 · 숫자 1 · 보스 재소환 시 3회 충전" disabled hidden><svg viewBox="0 0 28 32" aria-hidden="true"><path d="M10 3h8v5l5 7v11a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V15l5-7Z M9 3h10 M6 18h16 M14 20v6 M11 23h6"/></svg><span>물약 <b id="potion-count">3</b></span><small id="potion-status">1</small></button>
-        <div class="secondary-actions"><button id="hit-button" class="action-button small-action" disabled><span>피격</span><kbd>H</kbd></button><button id="death-button" class="action-button small-action" disabled><span id="death-label">사망</span><kbd id="death-key">K</kbd></button></div>
+        <template data-dev-only id="v03-dev-actions"><div class="secondary-actions"><button id="hit-button" class="action-button small-action" disabled><span>피격</span><kbd>H</kbd></button><button id="death-button" class="action-button small-action" disabled><span id="death-label">사망</span><kbd id="death-key">K</kbd></button></div></template>
       </nav>
 
       <div id="toast" class="toast" role="status" hidden></div>
@@ -227,13 +278,23 @@
         <div id="frame-diagnostics-options" class="frame-diagnostics-options">
           <label><input id="frame-diagnostics-toggle" type="checkbox" /> FPS · 소환 비교 · 화면 배율 · 메모리 표시</label>
           <small>켜고 3초 이상 플레이한 뒤 보스를 소환하면 전후를 비교합니다. 같은 시점·거리에서 확인하고, 등장 후 5초 뒤 기록을 복사해 주세요. 비교를 접으면 기존 로딩·배율 정보가 보입니다.</small>
-          <p>기본 목표는 60 FPS이며 정상 프레임 간격은 약 17 ms입니다. 30 FPS를 선택하면 약 33 ms입니다. 최대 간격과 지연 횟수는 최근 10초 기준입니다. 초기 로딩·설정·앱 전환으로 멈춘 시간은 제외합니다.</p>
+          <p>기본 목표는 PC 120 FPS(프레임 간격 약 8 ms), 터치 기기 60 FPS(약 17 ms)입니다. 30 FPS를 선택하면 약 33 ms입니다. 최대 간격과 지연 횟수는 최근 10초 기준입니다. 초기 로딩·설정·앱 전환으로 멈춘 시간은 제외합니다.</p>
           <p>최근 로딩의 다운로드(캐시 확인 포함)·모델 준비·화면 준비 시간을 표시합니다. 총시간에는 맵 정리도 포함됩니다. JS 메모리는 사용량 / 한도이며 전체 RAM이 아닙니다. 배경 고해상도 텍스처는 추정 사용량 / 예산으로, 플레이어와 기본 LOD 등은 제외됩니다. 메모리는 1초마다 갱신됩니다.</p>
-          <div><button id="copy-frame-diagnostics" type="button">기록 복사</button><button id="reset-frame-diagnostics" type="button">초기화</button></div>
+          <div><button id="copy-frame-diagnostics" type="button">기록 복사</button><button id="download-frame-diagnostics" type="button">진단 JSON 다운로드</button><button id="reset-frame-diagnostics" type="button">초기화</button></div>
           <span id="frame-diagnostics-status" role="status"></span>
           <textarea id="frame-diagnostics-export" readonly hidden aria-label="복사할 프레임 진단 기록"></textarea>
         </div>
         <div id="motion-speed-options"></div>
+        <details id="v03-audio-credits" class="settings-section">
+          <summary>음악 · 효과음 크레딧</summary>
+          <div class="settings-section-body">
+            <p><cite lang="en">The Summoning</cite> — <a href="https://www.scottbuckley.com.au/library/the-summoning/" target="_blank" rel="noopener">Scott Buckley</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC-BY 4.0</a><br><span>전투 루프와 짧은 전환음으로 편집했습니다.</span></p>
+            <p lang="en">Additional Sound FX by Will Leamon · OGA-BY 3.0</p>
+            <p>Ben Jaszczak &amp; Brian Nelson, artisticdude, Iwan ‘qubodup’ Gabovitch · CC0</p>
+            <a href="./AUDIO_CREDITS.txt" target="_blank" rel="noopener" hreflang="en">전체 출처와 라이선스</a>
+            <p lang="en"><a href="./v03/horse-audio-r1/AUDIO_CREDITS.txt" target="_blank" rel="noopener" hreflang="en">Horse audio credits</a> · SpliceSound, felix.blume, bruno.auzet &amp; Max_Headroom · CC0 1.0</p>
+          </div>
+        </details>
         <footer><span>자동 저장 · 설정 중 전투 일시정지</span><button id="reset-motion-speeds" type="button">개별 배율 초기화</button></footer>
       </dialog>
       <dialog id="help-dialog" class="help-dialog" data-ui>
@@ -241,28 +302,34 @@
         <button id="close-help" class="close-help" aria-label="가이드 닫기">×</button><div class="eyebrow">PLAYGROUND CONTROLS</div><h2>숲을 자유롭게 탐험하세요.</h2>
         <div class="help-columns"><section><h3>모바일</h3><p>화면 왼쪽 아래를 터치하면 조이스틱이 생깁니다. 궁수는 이동하면서 가까운 허수아비에 사격합니다.</p><p>전사는 조이스틱 또는 WASD로 달립니다. 공격 버튼이나 J를 누르면 기존 찌르기·베기를 재생하고, 길게 누르면 반복합니다. 전사 v2는 짧게 누르면 일반 공격, 0.45초 길게 누르면 심판의 검을 한 번 사용합니다. 이동을 누른 채 공격하면 공격이 우선합니다. 공격 중에는 이동으로 동작을 취소하지 않습니다. 공격이 끝나면 누르고 있는 방향으로 이동하며, 연타 입력이 있으면 다음 일반공격을 먼저 이어갑니다.</p><p>조이스틱 밖에서 <b>한 손가락</b> 드래그로 회전합니다. <b>이동</b> 모드는 터치 시점을 옮깁니다. <b>두 손가락</b> 간격을 조절해 확대·축소합니다.</p></section><section><h3>키보드와 마우스</h3><dl><dt>W A S D / 방향키</dt><dd>궁수 이동 / 전사 달리기</dd><dt>Shift (궁수)</dt><dd>달리기</dd><dt>J</dt><dd>궁수 연사 / 전사 검 공격 (v2: 짧게 일반, 길게 심판)</dd><dt>F (전사 v2 이상)</dt><dd>짧게 누르고 떼면 방패 밀치기 · 0.2초 이상 누르면 방어 유지</dd><dt>H / K / R (궁수)</dt><dd>피격 / 사망 / 부활</dd><dt>좌클릭</dt><dd>일반 공격 · 전사 v2는 0.45초 길게 누르면 강공격(심판의 검)</dd><dt>우클릭 드래그</dt><dd>카메라 회전</dd><dt>가운데 버튼 드래그</dt><dd>시점 이동</dd><dt>마우스 휠</dt><dd>확대·축소</dd></dl></section></div>
         <p class="help-note">왼쪽 위에서 궁수, 기존 전사, 전사 v2를 선택합니다. v2는 공격이 끝난 뒤 이어서 짧게 누르면 한손 베기(1타) → 베고 찌르기(2타)를 번갈아 사용합니다. 잠시 쉬거나 이동하면 한손 베기부터 다시 시작합니다. 공격 버튼 또는 J를 0.45초 길게 누르면 심판의 검을 한 번 사용하며, 명중 순간 짧게 멈추며 빠른 3연타 후 마지막 타격으로 넉백시킵니다. 다시 사용하려면 손을 떼고 새로 눌러 주세요. 공격 후딜 중에도 다음 길게 누르기를 받아두며 현재 동작이 끝나면 이어집니다. 보스 소환 버튼 옆에서 1~5마리를 선택하여 Guardian Bear를 동시에 소환합니다. 곰마다 체력과 공격·피격 판정이 따로 적용되며, 다시 소환하면 이전 전투를 초기화합니다. 실제 칼날이 닿으면 일반 공격은 짧은 경직, 점프 강공격은 넉백 후 기상을 일으킵니다. 쓰러진 상태와 기상 중인 보스도 공격할 수 있습니다. 회피 중에는 회피 표시, 방어에 막히면 BLOCK 표시가 나타납니다. 보스 공격에 맞으면 전사 체력이 줄어들며, 방패 버튼 또는 F를 짧게 누르고 떼면 블록 후 밀치기로 상대를 넉백시킵니다. 0.2초 이상 누르면 밀치기 전 자세에서 방어를 유지하고, 막은 상대만 경직시킵니다. 방어 중 스태미나는 초당 5씩 소모되며 버튼을 떼거나 스태미나가 소진되면 해제됩니다. 방패 밀치기는 기존처럼 20을 소모합니다. 보스 발밑 막대로 남은 체력을 확인하세요. 보스 공격의 주황색 예고 범위를 벗어나면 피할 수 있습니다. 전사 v2의 공격 속도 1배는 기존 1.8배 기준이며, 우측 상단에서 최대 2배까지 조절합니다. 전사는 ‘장비 외형’에서 검과 방패를 각각 선택하면 즉시 바뀝니다. 선택한 조합은 이 브라우저에 저장됩니다. 한 번 받은 캐릭터 리소스는 브라우저에 저장하여 재사용하고, 업데이트로 바뀐 부분만 받습니다. 브라우저 저장공간을 비우면 다시 받습니다.<br>고화질이 기본입니다. 화면이 끊기면 상단 화질을 균형 또는 절전으로 바꾸세요.<br>⛶ 버튼으로 전체화면을 시작합니다. 자동 가로 전환을 지원하지 않는 브라우저에서는 휴대폰을 가로로 돌려 주세요.</p>
-        <details class="help-note"><summary>음악 · 효과음 크레딧</summary><p>‘The Summoning’ by <a href="https://www.scottbuckley.com.au/library/the-summoning/" target="_blank" rel="noopener">Scott Buckley</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC-BY 4.0</a> (전투 루프와 짧은 전환음으로 편집). Additional Sound FX by Will Leamon · OGA-BY 3.0. 폴리 녹음: Ben Jaszczak &amp; Brian Nelson, artisticdude, Iwan ‘qubodup’ Gabovitch · CC0. <a href="./AUDIO_CREDITS.txt" target="_blank" rel="noopener">전체 출처와 라이선스</a></p></details>
       </dialog>
     </main>
     <script id="moonforest-v03-splash">
       // Classic script: the logo plays while the game module is still loading.
       (()=>{
         const layer=document.getElementById('v03-splash'),text=layer.firstElementChild;
+        const loadMark=name=>window.__moonforestLoadMark?.(name);loadMark('splash:script');
         let finish,removed=false,skipped=false;const done=new Promise(resolve=>{finish=resolve;});
-        const remove=()=>{if(removed)return;removed=true;finish();layer.classList.add('is-gone');setTimeout(()=>layer.remove(),700);};
-        window.__moonforestSplash={done,remove};
+        const remove=()=>{if(removed)return;removed=true;loadMark('splash:removed');finish();layer.classList.add('is-gone');setTimeout(()=>layer.remove(),700);};
+        // picked: resolves with the language once it is known (at once when it was
+        // stored, on the click otherwise). packReady(): called by src/v03/i18n.js
+        // when that language's pack has been loaded.
+        let picked,packLoaded;const pickedLang=new Promise(resolve=>{picked=resolve;}),pack=new Promise(resolve=>{packLoaded=resolve;});
+        window.__moonforestSplash={done,remove,picked:pickedLang,packReady:()=>packLoaded()};
         // Language: chosen once on the very first launch, before the logo.
         // The same key is read by src/v03/i18n.js.
         const LANG_KEY='moonforest:lang:v1',LANGS=[['ko','한국어','ko'],['en','English','en'],['ja','日本語','ja'],['vi','Tiếng Việt','vi'],['zh','简体中文','zh-Hans']];
         const applyLang=id=>{const row=LANGS.find(item=>item[0]===id);if(row){document.documentElement.lang=row[2];document.documentElement.dataset.lang=id;}return !!row;};
         let lang=null;try{lang=localStorage.getItem(LANG_KEY);}catch{}
-        const known=applyLang(lang);
+        const known=applyLang(lang);if(known){picked(lang);loadMark('lang:stored');}
         // The static loading card, before the game script runs.
         const LOADING={en:'Loading',ja:'読み込み中',vi:'Đang tải',zh:'载入中'}[lang];
         if(known&&LOADING)for(const id of ['loading-title','loading-text']){const node=document.getElementById(id);if(node)node.textContent=LOADING;}
         // A record chosen on the previous document (or a language change) skips the logo.
-        let intent=null,skipLogo=null;try{intent=sessionStorage.getItem('moonforest-0.3:intent:v1');skipLogo=sessionStorage.getItem('moonforest-0.3:skip-logo');if(skipLogo)sessionStorage.removeItem('moonforest-0.3:skip-logo');}catch{}
-        if((intent||skipLogo)&&known){removed=true;layer.remove();finish();return;}
+        let intent=null,skipLogo=null;try{intent=sessionStorage.getItem('moonforest-0.4:intent:v1');skipLogo=sessionStorage.getItem('moonforest-0.4:skip-logo');if(skipLogo)sessionStorage.removeItem('moonforest-0.4:skip-logo');}catch{}
+        // ?holdlogo=1 (measurement only): the logo layer stays until the first load has finished.
+        const holdLogo=/[?&]holdlogo=1(?:&|$)/.test(location.search);
+        if((intent||skipLogo)&&known&&!holdLogo){loadMark('splash:skipped');removed=true;layer.remove();finish();return;}
         const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
         const pick=()=>new Promise(resolve=>{
           const box=document.createElement('div');box.className='v03-lang-pick';box.setAttribute('role','dialog');box.setAttribute('aria-label','Language');
@@ -277,12 +344,20 @@
             button.addEventListener('focus',()=>{if(!chosen)for(const other of buttons)other.classList.toggle('is-active',other===button);});
             button.addEventListener('click',async()=>{
               if(chosen)return;chosen=true;mark(button);button.classList.add('is-chosen');box.classList.add('is-done');
-              try{localStorage.setItem(LANG_KEY,id);}catch{}applyLang(id);
-              await sleep(650);box.classList.add('is-leaving');await sleep(380);box.remove();resolve(id);
+              loadMark('lang:picked');try{localStorage.setItem(LANG_KEY,id);}catch{}applyLang(id);
+              // 2026-11-20 (user): the language pack comes down on this screen, a line
+              // along the bottom shows it is on its way, and the logo follows only
+              // once it is here. (The browser reports no byte count for a script
+              // module, so the line moves while it loads and fills when it is done.)
+              picked(id);line.classList.add('is-on');
+              await Promise.all([sleep(650),Promise.race([pack.then(()=>loadMark('lang:pack-ready')),sleep(20000)])]);
+              line.classList.add('is-full');await sleep(300);
+              box.classList.add('is-leaving');await sleep(380);box.remove();loadMark('lang:closed');resolve(id);
             });list.append(button);}
           box.addEventListener('keydown',event=>{if(chosen||!['ArrowRight','ArrowDown','ArrowLeft','ArrowUp'].includes(event.key))return;event.preventDefault();
             const at=buttons.indexOf(document.activeElement),step=event.key==='ArrowRight'||event.key==='ArrowDown'?1:-1;mark(buttons[(Math.max(0,at)+step+buttons.length)%buttons.length]);});
-          box.append(list);layer.append(box);layer.classList.add('is-picking');layer.removeAttribute('aria-hidden');mark(buttons[0]);
+          const line=document.createElement('div');line.className='v03-lang-line';line.setAttribute('aria-hidden','true');line.append(document.createElement('i'));
+          box.append(list,line);layer.append(box);layer.classList.add('is-picking');layer.removeAttribute('aria-hidden');mark(buttons[0]);loadMark('lang:shown');
         });
         const skip=()=>{skipped=true;layer.classList.add('is-skip');};
         const hold=async ms=>{for(let t=0;t<ms&&!skipped&&!removed;t+=50)await sleep(50);};
@@ -290,9 +365,10 @@
           if(!known){await pick();layer.classList.remove('is-picking');layer.setAttribute('aria-hidden','true');}
           addEventListener('keydown',skip,{once:true});layer.addEventListener('pointerdown',skip,{once:true});
           try{await Promise.race([document.fonts.load("700 48px MoonforestUI"),sleep(1500)]);}catch{}
-          await hold(300);text.classList.add('is-in');await hold(2600);
+          await hold(300);text.classList.add('is-in');loadMark('logo:start');await hold(2600);
           text.classList.remove('is-in');await hold(1400);if(skipped)await sleep(320);
-          finish(); // stays black until the title screen takes over
+          if(holdLogo){loadMark('logo:held');for(let t=0;t<120000&&!removed&&!(window.__moonforestLoadMarks||[]).some(mark=>mark[0]==='load:complete');t+=100)await sleep(100);}
+          loadMark(skipped?'logo:skipped':'logo:end');finish(); // stays black until the title screen takes over
         })();
         // If the game cannot start, its error card must be reachable.
         const card=document.getElementById('loading');

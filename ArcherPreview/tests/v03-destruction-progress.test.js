@@ -5,7 +5,7 @@ import {createDestructionProgress,validDestructionRecord} from '../src/v03/destr
 import {createSaveSession,slotPrefix} from '../src/v03/save-slots.js';
 import {canonical,cyrb53,exportSlot,inspectFile,restoreInto} from '../src/v03/save-transfer.js';
 
-const edition='moonforest-0.3';
+const edition='moonforest-0.4';
 const first=DESTRUCTIBLES[0],second=DESTRUCTIBLES[1];
 function memory(){
  const data=new Map();

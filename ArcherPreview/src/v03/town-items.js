@@ -10,7 +10,9 @@ const blade=(attack,max,finish,profile)=>({type:'Gear',slot:'sword',attack,max,f
 const shield=(defense,finish)=>({type:'Gear',slot:'shield',defense,max:145,finish});
 const armor=defense=>({type:'Gear',slot:'armor',defense,max:120});
 export const TOWN_ITEMS=Object.freeze({
- 'field-sword':blade(3,180,'soldier-sword',''),
+ // The starter: a plain two-handed longsword (0.4, 2026-12-22, user: better ones are made or found). The id
+ // stays, so older records keep their levels.
+ 'field-sword':blade(3,180,'basic-longsword',''),
  'oathblade':blade(5,120,'original',''),
  'violet-blade':blade(7,108,'violet-silver',''),
  'bronze-blade':blade(9,96,'teal-bronze',''),
@@ -52,6 +54,8 @@ export const TOWN_ITEMS=Object.freeze({
  'goblin-poison':{type:'Materials',sell:0,quest:true,icon:'potion'},
  'halian-sword':{type:'Materials',sell:0,quest:true,icon:'oathblade'},
  'halian-armor':{type:'Materials',sell:0,quest:true,icon:'leather-coat'},
+ // The moon hare's longsword (0.4): forged at the smith between the wolf fang and the ritual blade.
+ 'moon-longsword':{...blade(11,130,'moon-longsword',''),icon:'violet-blade'},
  // Secret cauldron elixirs (2026-12-10, herbalist alchemy): borrow existing bottle art after light-chain.
  'moon-elixir':{type:'Supplies',quick:true,sell:24,icon:'potion'},
  'crimson-tonic':{type:'Supplies',quick:true,sell:22,icon:'bear-bile'},
@@ -96,11 +100,12 @@ export function treasureRewards(tier,random=Math.random){
  return {...pool[Math.min(pool.length-1,Math.floor(random()*pool.length))]};
 }
 export const STOCK={
- smith:{'oathblade':55,'goblin-cleaver':95,'oak-shield':65,'silver-shield':155,'light-chain':120,'leather-coat':55,'guard-armor':165,'iron-scrap':7},
+ smith:{'oathblade':55,'goblin-cleaver':95,'field-shield':30,'oak-shield':65,'silver-shield':155,'light-chain':120,'leather-coat':55,'guard-armor':165,'iron-scrap':7},
  herbalist:{potion:15,'stamina-tonic':29,'moon-herb':4}
 };
 export const RECIPES={
  smith:{'alpha-fang-blade':{gold:0,inputs:{'alpha-wolf-fang':1,'iron-scrap':2}},
+  'moon-longsword':{gold:30,inputs:{'wolf-fang':2,'rune-shard':2,'iron-stud':1}},
   'wolf-blade':{gold:22,inputs:{'wolf-fang':2,'iron-scrap':2}},'hunter-knife':{gold:12,inputs:{'boar-tusk':1,'iron-scrap':1}},'hunter-coat':{gold:12,inputs:{'wolf-pelt':2,'fox-pelt':1}},
   // About half the shop price in gold and materials (iron 3 × 7 G at the smith, wolf bone, a shaman's rune shard).
   'light-chain':{gold:25,inputs:{'iron-scrap':3,'wolf-bone':2,'rune-shard':1}},

@@ -2298,7 +2298,10 @@ export function createLongswordBiomechanics({
     }
     if (lShoulder && lArm) {
       lShoulder.computeWorldMatrix(true); lArm.computeWorldMatrix(true);
-      if (leftArmGrapple) {
+      if (context.oneHanded) {
+      // Sword and shield: the left arm keeps the pose the clip and the shield give it.
+      vHandTgtL.copyFrom(lHand.getAbsolutePosition());
+    } else if (leftArmGrapple) {
         // Protract left clavicle smoothly DOWN-FORWARD toward opponent's knee (no pop at p=0!)
         const wp = clamp01(ls.phase);
         const kneeAimU = wp < 0.22

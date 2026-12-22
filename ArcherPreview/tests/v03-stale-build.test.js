@@ -26,10 +26,10 @@ test('only a page that names another main module counts as a new release',async(
  const page=main=>`<script type="module" crossorigin src="./assets/${main}"></script>`;
  const calls=[];
  const fetch=html=>async(href,options)=>{calls.push([href,options.cache]);return {ok:true,text:async()=>html};};
- assert.equal(await newBuildOut({fetch:fetch(page('main-NEW00000.js')),href:'https://h/moonforest-0.3.html',main:'main-Kn_oOA68.js'}),true);
- assert.equal(await newBuildOut({fetch:fetch(page('moonforestV3-NEW99999.js')),href:'https://h/moonforest-0.3.html',main:'moonforestV3-OLD11111.js'}),true,'detects new moonforestV3 build');
- assert.equal(await newBuildOut({fetch:fetch(page('moonforestV3-OLD11111.js')),href:'https://h/moonforest-0.3.html',main:'moonforestV3-OLD11111.js'}),false,'same moonforestV3 build');
- assert.deepEqual(calls[0],['https://h/moonforest-0.3.html','reload'],'past the HTTP cache');
+ assert.equal(await newBuildOut({fetch:fetch(page('main-NEW00000.js')),href:'https://h/moonforest-0.4.html',main:'main-Kn_oOA68.js'}),true);
+ assert.equal(await newBuildOut({fetch:fetch(page('moonforestV3-NEW99999.js')),href:'https://h/moonforest-0.4.html',main:'moonforestV3-OLD11111.js'}),true,'detects new moonforestV3 build');
+ assert.equal(await newBuildOut({fetch:fetch(page('moonforestV3-OLD11111.js')),href:'https://h/moonforest-0.4.html',main:'moonforestV3-OLD11111.js'}),false,'same moonforestV3 build');
+ assert.deepEqual(calls[0],['https://h/moonforest-0.4.html','reload'],'past the HTTP cache');
  assert.equal(await newBuildOut({fetch:fetch(page('main-Kn_oOA68.js')),href:'x',main:'main-Kn_oOA68.js'}),false,'same release: a network failure, no reload');
  assert.equal(await newBuildOut({fetch:async()=>{throw new TypeError('Failed to fetch');},href:'x',main:'main-Kn_oOA68.js'}),false,'offline');
  assert.equal(await newBuildOut({fetch:async()=>({ok:false,text:async()=>''}),href:'x',main:'main-Kn_oOA68.js'}),false);
@@ -64,20 +64,20 @@ test('checkNewBuild detects a newer release past cache, ignores same/offline/dev
  const fakeFetch=html=>async(href,options)=>{calls.push([href,options.cache]);return {ok:true,text:async()=>html};};
  const latest=await checkNewBuild({
   fetch:fakeFetch(page('moonforestV3-NEW99999.js')),
-  href:'https://ranke0802.github.io/moonforest/ArcherPreviewSite/moonforest-0.3.html?rev=old123&_v=OLD11111',
+  href:'https://ranke0802.github.io/moonforest/ArcherPreviewSite/moonforest-0.4.html?rev=old123&_v=OLD11111',
   main:'moonforestV3-OLD11111.js',
   now:()=>1700000000000,
  });
  assert.equal(latest,'moonforestV3-NEW99999.js');
- assert.equal(calls[0][0],'https://ranke0802.github.io/moonforest/ArcherPreviewSite/moonforest-0.3.html?_chk=1700000000000');
+ assert.equal(calls[0][0],'https://ranke0802.github.io/moonforest/ArcherPreviewSite/moonforest-0.4.html?_chk=1700000000000');
  assert.equal(calls[0][1],'no-store');
- assert.equal(await checkNewBuild({fetch:fakeFetch(page('moonforestV3-OLD11111.js')),href:'https://h/moonforest-0.3.html',main:'moonforestV3-OLD11111.js'}),null,'same build');
- assert.equal(await checkNewBuild({fetch:async()=>{throw new TypeError('offline');},href:'https://h/moonforest-0.3.html',main:'moonforestV3-OLD11111.js'}),null,'offline ignored');
- assert.equal(await checkNewBuild({fetch:fakeFetch(page('moonforestV3-NEW99999.js')),href:'https://h/moonforest-0.3.html',main:null}),null,'dev mode skipped');
+ assert.equal(await checkNewBuild({fetch:fakeFetch(page('moonforestV3-OLD11111.js')),href:'https://h/moonforest-0.4.html',main:'moonforestV3-OLD11111.js'}),null,'same build');
+ assert.equal(await checkNewBuild({fetch:async()=>{throw new TypeError('offline');},href:'https://h/moonforest-0.4.html',main:'moonforestV3-OLD11111.js'}),null,'offline ignored');
+ assert.equal(await checkNewBuild({fetch:fakeFetch(page('moonforestV3-NEW99999.js')),href:'https://h/moonforest-0.4.html',main:null}),null,'dev mode skipped');
 
  assert.equal(
-  buildUpdateUrl('https://ranke0802.github.io/moonforest/ArcherPreviewSite/moonforest-0.3.html?rev=old&_chk=1&slot=2','moonforestV3-DS4CaGJL.js'),
-  'https://ranke0802.github.io/moonforest/ArcherPreviewSite/moonforest-0.3.html?slot=2&_v=DS4CaGJL',
+  buildUpdateUrl('https://ranke0802.github.io/moonforest/ArcherPreviewSite/moonforest-0.4.html?rev=old&_chk=1&slot=2','moonforestV3-DS4CaGJL.js'),
+  'https://ranke0802.github.io/moonforest/ArcherPreviewSite/moonforest-0.4.html?slot=2&_v=DS4CaGJL',
  );
 });
 

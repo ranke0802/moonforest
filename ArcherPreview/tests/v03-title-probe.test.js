@@ -66,7 +66,7 @@ test('the loading probe: the same rows with the drawn count and the caller\'s ow
  broken.frame(1);f.advance(1200);broken.frame(1);assert.equal(broken.report().rows[0].at(-1),null);
 });
 test('wired: the loading probe runs from load:begin, hands over to the title probe and is in the trace; ?holdlogo=1 keeps the logo up',()=>{
- const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),page=readFileSync(new URL('../moonforest-0.3.html',import.meta.url),'utf8');
+ const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),page=readFileSync(new URL('../moonforest-0.4.html',import.meta.url),'utf8');
  assert.ok(main.includes("loadMark('load:begin');startLoadPhaseProbe();"));
  assert.ok(main.includes("if(action==='start'){loadPhaseProbe?.stop('title');"));
  assert.ok(main.includes("loadPhaseProbe?.stop('left');loadPhaseProbe=null;"));

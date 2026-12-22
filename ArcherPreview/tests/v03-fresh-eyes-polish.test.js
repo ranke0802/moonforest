@@ -79,14 +79,14 @@ test('isRamBoss recognises chapter bosses like ghoul-warrior, and wipeSlot clear
   setItem:(k,v)=>store.set(k,String(v)),
   removeItem:k=>store.delete(k),
  };
- writeSlotMeta(raw,'moonforest-0.3',1,{title:'테스트'});
- raw.setItem('moonforest-0.3:slot1:quest','{}');
- raw.setItem('moonforest-0.3:backup:slot1:v1','{}');
- raw.setItem('moonforest-0.3:preserved:slot1:v1','{}');
- assert.equal(wipeSlot(raw,'moonforest-0.3',1),true);
- assert.equal(raw.getItem('moonforest-0.3:slot1:quest'),null);
- assert.equal(raw.getItem('moonforest-0.3:backup:slot1:v1'),null);
- assert.equal(raw.getItem('moonforest-0.3:preserved:slot1:v1'),null);
+ writeSlotMeta(raw,'moonforest-0.4',1,{title:'테스트'});
+ raw.setItem('moonforest-0.4:slot1:quest','{}');
+ raw.setItem('moonforest-0.4:backup:slot1:v1','{}');
+ raw.setItem('moonforest-0.4:preserved:slot1:v1','{}');
+ assert.equal(wipeSlot(raw,'moonforest-0.4',1),true);
+ assert.equal(raw.getItem('moonforest-0.4:slot1:quest'),null);
+ assert.equal(raw.getItem('moonforest-0.4:backup:slot1:v1'),null);
+ assert.equal(raw.getItem('moonforest-0.4:preserved:slot1:v1'),null);
 });
 
 test('dialogue.choose with escapeCloses:false refuses Escape so reward picks cannot auto-commit gold',async()=>{
@@ -130,7 +130,7 @@ test('audioLiveness.pulse keeps PC hidden sound alive and UI/locale polish invar
 
  const bb=readFileSync(new URL('../src/boss-battle.js',import.meta.url),'utf8');
  assert.match(bb,/if\(this\.mourningWarmJob===job\)this\.mourningWarmJob=null;/,'mourningWarmJob cleared in finally so cave boss release is never permanently blocked');
- const sw=readFileSync(new URL('../public/resource-cache-0.3-r3.js',import.meta.url),'utf8');
+ const sw=readFileSync(new URL('../public/resource-cache-0.4-r1.js',import.meta.url),'utf8');
  assert.match(sw,/wav/,'SW hashed cache covers Vite-emitted .wav audio');
  assert.match(sw,/addEventListener\('activate'[\s\S]*trimModuleCache/,'SW trims module cache on activate');
 });

@@ -7,7 +7,9 @@ export const POTION_SLOT_COUNT=4;
 const validPotionSlot=i=>Number.isInteger(i)&&i>=0&&i<POTION_SLOT_COUNT;
 const slots=['sword','shield','armor'];
 const qty=n=>Number.isSafeInteger(n)&&n>0&&n<=99999?n:0;
-const defaultGear={sword:'field-sword',shield:'field-shield',armor:null};
+// A new game fights with the longsword in both hands: no shield is worn or carried (0.4). Shields are sold
+// and forged at the smith; wearing one is the choice of the one-handed style.
+const defaultGear={sword:'field-sword',shield:null,armor:null};
 const own=(state,id)=>!!state.bag[id];
 const GRADE_ORDER=Object.freeze(['Perfect','Success','Near miss','Failed']);
 // A stat with a crafted quality's change: never below 1 when it had any (the chain's 0 defence stays 0).
@@ -19,7 +21,7 @@ const validQuestId=id=>typeof id==='string'&&/^[A-Za-z0-9:_-]{1,80}$/.test(id);
 // A skill change alters future contacts without rounding away existing wear.
 const WEAR_UNITS=2100;
 export function normalizeTown(raw,legacy={}){
- const bag={'field-sword':1,'field-shield':1};
+ const bag={'field-sword':1};
  if(!raw){
   bag.potion=3;
   const swords={original:'oathblade','teal-bronze':'bronze-blade','violet-silver':'violet-blade','soldier-sword':'field-sword'};
@@ -38,6 +40,9 @@ export function normalizeTown(raw,legacy={}){
   if(hasExplicit&&id===null&&(slot==='shield'||slot==='armor'))equipped[slot]=null;
   else if(bag[id]&&TOWN_ITEMS[id]?.slot===slot)equipped[slot]=id;
  }
+ // A record from before 0.4 wore a shield because there was no other start: it goes into the bag once,
+ // and what the player puts on after that stays (stance marks the record).
+ if(raw.stance!=='longsword'&&!TOWN_ITEMS[equipped.shield]?.chain)equipped.shield=null;
  for(const id of Object.keys(bag)){
   if(!TOWN_ITEMS[id].slot)continue;
   const source=raw.condition?.[id]??raw.weapons?.[id],level=Math.min(FORGE_RULES.maxLevel,qty(source?.level));
@@ -67,7 +72,7 @@ export function normalizeTown(raw,legacy={}){
  const saved=Object.hasOwn(raw,'quickSlots')?(Array.isArray(raw.quickSlots)?raw.quickSlots:[]):[legacySlot,bag.potion?'potion':null];
  for(let i=0;i<quickSlots.length;i++)if(typeof saved[i]==='string'&&TOWN_ITEMS[saved[i]]?.quick&&!quickSlots.includes(saved[i]))quickSlots[i]=saved[i];
  const selectedQuickSlot=validPotionSlot(raw.selectedQuickSlot)&&quickSlots[raw.selectedQuickSlot]?raw.selectedQuickSlot:Math.max(0,quickSlots.findIndex(Boolean));
- return {version:1,bag,equipped,condition,opened,drops,settledQuests,progression:normalizeProgression(raw.progression),quickSlots,selectedQuickSlot,quick:quickSlots[0],
+ return {version:1,stance:'longsword',bag,equipped,condition,opened,drops,settledQuests,progression:normalizeProgression(raw.progression),quickSlots,selectedQuickSlot,quick:quickSlots[0],
    boost:Math.max(0,Math.min(90,Number(raw.boost)||0)),boostRate:raw.boostRate===1.75?1.75:1.5,
    alchemyDiscovered:normalizeDiscoveredAlchemy(raw.alchemyDiscovered)};
 }
@@ -117,7 +122,7 @@ export function createTownEconomy(wallet,legacy={},{random=Math.random}={}){
  // Village service events for the story's errands ({type:'town',action,item}).
  // One listener at a time; the story sets it on start and clears it on stop.
  let listener=null;
- const told=(ok,action,item)=>{if(ok)try{listener?.({type:'town',action,item});}catch(error){console.warn('[MoonForest 0.3] town event',error);}return ok;};
+ const told=(ok,action,item)=>{if(ok)try{listener?.({type:'town',action,item});}catch(error){console.warn('[MoonForest 0.4] town event',error);}return ok;};
  const api={
   set onEvent(fn){listener=typeof fn==='function'?fn:null;},
   get state(){return state;},get gold(){return wallet.balance;},

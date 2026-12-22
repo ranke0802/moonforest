@@ -18,7 +18,9 @@
 import {whipElapsedAt} from '../wolf-v02-spec.js';
 import {WOLF_CLIPS} from '../wolf-spec.js';
 
-export const TELL=Object.freeze({min:.45,heavyMin:.58});
+// 0.4: the direction of the blow has to be read and answered with a guard, not only seen (attack-lines.js), so the
+// floors are longer; a second blow of a combination has its own, shorter one.
+export const TELL=Object.freeze({min:.62,heavyMin:.8,followMin:.4});
 export const CHARGE=Object.freeze({seconds:.55,clip:'Wolf_Backward_Brace_V02'});
 const COOLDOWNS=['retreatCooldown','tacticalCooldown','evadeCooldown'];
 const BIG=new Set(['bear','hobgoblin-boss','ghoul-warrior']);
@@ -35,7 +37,7 @@ export function impactIn(foe){
  if(b.profile&&'elapsed' in b){
   const tele=b.profile.telegraph>0?b.profile.telegraph:0;
   const holdRem=tele>0&&b.heldHit!==b.nextHit?Math.max(0,tele-(b.hold||0)):0;
-  if(b.move){const hit=b.move.hits[b.nextHit];return hit&&b.nextHit===0?Math.max(0,hit.at-b.elapsed)+holdRem:-1;}
+  if(b.move){const hit=b.move.hits[b.nextHit];return hit?Math.max(0,hit.at-b.elapsed)+holdRem:-1;}
   return b.impacted?-1:Math.max(0,b.profile.windup-b.elapsed)+holdRem;
  }
  if(b.action){
@@ -50,7 +52,7 @@ export function impactIn(foe){
 
 export function tellMinimum(foe){return BIG.has(foe.kind)||foe.brain?.profile?.boss?TELL.heavyMin:TELL.min;}
 
-function freshState(){return {serial:-1,charge:false,windup:false,total:0,hold:0,held:false,factor:1,remaining:-1,since:0,impactSerial:-1};}
+function freshState(){return {serial:-1,pass:0,charge:false,windup:false,total:0,hold:0,held:false,factor:1,remaining:-1,since:0,impactSerial:-1};}
 export function tellState(foe){return foe.tellState??=freshState();}
 
 // boss-encounter.js, before brain.update: the dt the foe's own clock gets this frame.
@@ -58,7 +60,7 @@ export function tellState(foe){return foe.tellState??=freshState();}
 // plays at its own speed into its drawn-back pose (HOLD.at of the way to contact, where the jaw or arm is
 // pulled back before the snap), stays there gathering itself (the clock creeps at HOLD.creep), then strikes
 // at full speed. The strike itself keeps its authored snap.
-export const HOLD=Object.freeze({at:.6,creep:.1});
+export const HOLD=Object.freeze({at:.55,creep:.1});
 export function tellBrainDt(foe,dt){
  const s=tellState(foe),left=impactIn(foe),b=foe.brain;
  if(!(left>0)){
@@ -66,11 +68,11 @@ export function tellBrainDt(foe,dt){
   else s.since+=dt;
   s.remaining=-1;s.factor=1;s.hold=0;return dt;
  }
- const charge=!!(b.chargeWindup?.pending||b.boarPreparation);
- if(!s.windup||s.serial!==b.serial||s.charge!==charge){
-  s.serial=b.serial;s.charge=charge;s.windup=true;s.total=left;s.held=false;
+ const charge=!!(b.chargeWindup?.pending||b.boarPreparation),pass=b.move?b.nextHit:0;
+ if(!s.windup||s.serial!==b.serial||s.charge!==charge||s.pass!==pass){
+  s.serial=b.serial;s.pass=pass;s.charge=charge;s.windup=true;s.total=left;s.held=false;
   // A charge's pause is already long enough; anything else gets the floor.
-  s.hold=charge?0:Math.max(0,tellMinimum(foe)-left)/(1-HOLD.creep);
+  s.hold=charge?0:Math.max(0,(pass?TELL.followMin:tellMinimum(foe))-left)/(1-HOLD.creep);
  }
  let factor=1;
  if(s.hold>0&&left<=s.total*(1-HOLD.at)+1e-6){s.held=true;const use=Math.min(dt,s.hold);s.hold-=use;factor=(use*HOLD.creep+(dt-use))/dt;}

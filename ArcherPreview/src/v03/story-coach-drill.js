@@ -33,6 +33,9 @@ export function createCoachDrillController({
  };
  const lessonWolf = () => lessonActive() ? getContent().COMBAT_HINTS[coachState.index]?.wolf ?? null : null;
 
+ // A lesson of another way of fighting (sword and shield against the longsword) is passed over.
+ const fits = hint => !hint?.style || hint.style === (api.combatStyle?.() ?? 'longsword');
+ const longsword = () => api.world?.v03Longsword ?? null;
  let finishLine = null;
  let lockKey = '';
  let lockAllow = null;
@@ -285,6 +288,16 @@ export function createCoachDrillController({
     if (dist <= S.reach && off <= S.cone + .2 && foe.brain?.hp > 0) {
      foe.player ??= player;
      const at = W.clone ? W.clone() : W;
+     // The longsword answers first: the bite comes straight on, so the middle guard (or F just before) turns it.
+     const met = state === 'dodge' ? null : longsword()?.evaluateIncomingHit?.({foe, source: P, line: 'center'}) ?? null;
+     if (met && (met.outcome === 'timing_parry' || met.outcome === 'clash_parry' || met.outcome === 'blade_block')) {
+      try { (met.outcome === 'blade_block' ? api.battle?.combat?.onSwordBlock : api.battle?.combat?.onSwordParry)?.(foe, met); } catch (error) { console.warn('[sword parry]', error); }
+      foe.onDamage?.(at, met.outcome === 'blade_block' ? 'GUARD' : 'PARRY', met.outcome !== 'blade_block', 'block', 0, false, null, foe);
+      foe.triggerFlash?.(.45, {parry: true});
+      strike.phase = 'flinch'; strike.time = 0; strike.slide = met.outcome === 'blade_block' ? .3 : 1.05;
+      coachState.blocked = true;
+      return;
+     }
      if (state === 'dodge') foe.onDamage?.(at, 'Dodge', false, 'evade', 0, false, null, foe);
      else if (state === 'guard' || state === 'shieldPush') {
       const action = controller?.action;
@@ -401,8 +414,15 @@ export function createCoachDrillController({
    coachState.lastX = player.x; coachState.lastZ = player.z;
   }
   if (coachState.alpha === null && camera) coachState.alpha = camera.alpha;
+  const sword = longsword()?.state;
+  if (sword && sword.strikeId !== coachState.strikeId) {
+   // The first reading only marks where the count stands: a cut made before the lesson does not finish it.
+   if (coachState.strikeId !== undefined && sword.transition?.isStrike) coachState.cuts = (coachState.cuts ?? 0) + 1;
+   coachState.strikeId = sword.strikeId;
+  }
   const stateName = controller?.guarding ? 'guard' : controller?.shieldPending ? 'shieldPending' : controller?.state;
   for (; coachState.index < hints.length; coachState.index++) {
+   if (!fits(hints[coachState.index])) continue;
    const done = hints[coachState.index].done;
    const chained = controller?.attackIndex ?? 0;
    const acting = done.states ? done.states.includes(stateName) && (!done.combo || chained >= done.combo) && (!done.charged || chained === 0) : false;
@@ -412,12 +432,13 @@ export function createCoachDrillController({
      : done.camera !== undefined ? Math.abs((camera?.alpha ?? 0) - (coachState.alpha ?? 0)) >= done.camera
       : done.evade ? coachState.evaded
        : done.block ? coachState.blocked
-        : done.hold ? coachState.held >= done.hold
-         : acting
+        : done.cuts ? (coachState.cuts ?? 0) >= done.cuts
+         : done.hold ? coachState.held >= done.hold
+          : acting
    );
    if (!finished) break;
    coachState.shown = 0; coachState.moved = 0; coachState.held = 0; coachState.nudge = 0;
-   coachState.evaded = false; coachState.blocked = false; coachState.alpha = camera?.alpha ?? null;
+   coachState.evaded = false; coachState.blocked = false; coachState.cuts = 0; coachState.alpha = camera?.alpha ?? null;
   }
   showLocks(); directWolf();
   coachState.shown += dt;

@@ -217,8 +217,8 @@ export function createWaveErrand({api,storage=()=>null,hud,content,results=()=>{
   const row=step.stages[stage-1],parts=[],summary={xp:0,gold:0,potions:0,armor:null};
   // Gold ledger is idempotent per sourceId; record the local receipt only after credit succeeds so a storage/credit failure does not drop the reward.
   let goldOk=!row.gold||!api.creditGold;
-  try{if(row.gold&&api.creditGold){const credited=api.creditGold(`v03-errand-${id}-${stage}`,row.gold);goldOk=credited!==false;if(credited){parts.push(t('reward.gold',{n:row.gold}));summary.gold=row.gold;}}}catch(error){goldOk=false;console.warn('[MoonForest 0.3] wave gold',error);}
-  try{if(row.potions){const n=api.addPotions?.(row.potions)??0;if(n>0){parts.push(t('reward.potions',{n}));summary.potions=n;}}}catch(error){console.warn('[MoonForest 0.3] wave potions',error);}
+  try{if(row.gold&&api.creditGold){const credited=api.creditGold(`v03-errand-${id}-${stage}`,row.gold);goldOk=credited!==false;if(credited){parts.push(t('reward.gold',{n:row.gold}));summary.gold=row.gold;}}}catch(error){goldOk=false;console.warn('[MoonForest 0.4] wave gold',error);}
+  try{if(row.potions){const n=api.addPotions?.(row.potions)??0;if(n>0){parts.push(t('reward.potions',{n}));summary.potions=n;}}}catch(error){console.warn('[MoonForest 0.4] wave potions',error);}
   if(goldOk){receipts.add(stage);saveReceipts();}
   // The same reward show as quests and errands (reward-celebration.js via the story).
   announce(parts,summary);
@@ -236,7 +236,7 @@ export function createWaveErrand({api,storage=()=>null,hud,content,results=()=>{
  function restore(){
   const snap=run.snapshot;run.raid.stop();run=null;lost=true;
   if(snap){
-   try{api.resetStage?.({x:snap.x,z:snap.z,map:step.map});}catch(error){console.warn('[MoonForest 0.3] wave restore',error);}
+   try{api.resetStage?.({x:snap.x,z:snap.z,map:step.map});}catch(error){console.warn('[MoonForest 0.4] wave restore',error);}
    const combat=api.battle?.combat;
    if(combat&&Number.isFinite(snap.hp))combat.hp=Math.max(1,Math.min(combat.maxHp??snap.hp,snap.hp));
    const controller=api.getController?.();

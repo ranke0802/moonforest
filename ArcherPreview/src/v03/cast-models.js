@@ -102,7 +102,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
   const [{createNpcWorld},{ASSET_CATALOG}]=await Promise.all([import('../npc-world.js'),import('../asset-catalog.js')]);
   const own=new Set(CAST_ENTRIES.map(entry=>entry.assetId));
   const catalog={...ASSET_CATALOG,entries:[...ASSET_CATALOG.entries.filter(entry=>!own.has(entry.assetId)),...CAST_ENTRIES.map(withResidentFaceRig)]};
-  const npc=createNpcWorld({world,catalog,getCatalog:()=>catalog,hydrate:async()=>[],storage:null,onError:error=>{if(error?.name!=='AbortError')console.warn('[MoonForest 0.3] cast model',error);}});
+  const npc=createNpcWorld({world,catalog,getCatalog:()=>catalog,hydrate:async()=>[],storage:null,onError:error=>{if(error?.name!=='AbortError')console.warn('[MoonForest 0.4] cast model',error);}});
   npc.setPaused(true);// this module samples the clips itself
   return npc;
  });
@@ -144,7 +144,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
   // model (2026-11-19: the driver stayed a block for the rest of the session).
   let attempts=0;
   const swapToBlock=error=>{
-   if(disposed)return;actors.delete(actor);console.warn('[MoonForest 0.3] cast model unavailable',key,error);
+   if(disposed)return;actors.delete(actor);console.warn('[MoonForest 0.4] cast model unavailable',key,error);
    if(requireModel)return; // The opening owns its retry and keeps its cover.
    if(!block){block=fallback(scene,key,{id});if(pose)block.place(...pose.position,pose.yaw);}
    if(++attempts<=RETRY_LIMIT&&!scene.isDisposed)setTimeout(()=>{if(!disposed&&!scene.isDisposed)void spawn();},RETRY_MS*attempts);
@@ -329,7 +329,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
     if(holding){
      apply(record);
      if(!heldSampled||overlay){record.clipId=held.clip;record.clock=clock;record.loop=false;try{record.sampler.sample(heldSample,clock);}catch{return;}heldSampled=true;}
-     if(overlay){try{const every=overlay(record.encounter.actor,record.encounter.asset,dt);overlayEvery=typeof every==='number'?every:0;}catch(error){overlay=null;console.warn('[MoonForest 0.3] cast pose stopped',error);}}
+     if(overlay){try{const every=overlay(record.encounter.actor,record.encounter.asset,dt);overlayEvery=typeof every==='number'?every:0;}catch(error){overlay=null;console.warn('[MoonForest 0.4] cast pose stopped',error);}}
      return;
     }
     const cur=length(record,live.clip)||4,w=live.fade>0?1-live.fade/FADE:1;
@@ -339,7 +339,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
      if(w<1&&live.from){const prev=length(record,live.from)||4,a=twoClips[0],b=twoClips[1];a.clipId=live.from;a.time=live.fromTime%prev;a.weight=1-w;b.clipId=live.clip;b.time=live.clipTime%cur;b.weight=w;record.sampler.sample(twoClips,clock);}
      else{const a=oneClip[0];a.clipId=live.clip;a.time=live.clipTime%cur;a.weight=1;record.sampler.sample(oneClip,clock);}
     }catch{return;}
-    if(overlay){try{const every=overlay(record.encounter.actor,record.encounter.asset,dt);overlayEvery=typeof every==='number'?every:0;}catch(error){overlay=null;console.warn('[MoonForest 0.3] cast pose stopped',error);}return;}
+    if(overlay){try{const every=overlay(record.encounter.actor,record.encounter.asset,dt);overlayEvery=typeof every==='number'?every:0;}catch(error){overlay=null;console.warn('[MoonForest 0.4] cast pose stopped',error);}return;}
     if(releaseAt&&time>=releaseAt){watch=null;releaseAt=0;}
     const at=watch?.()??live.face;
     gazeWeight=at?Math.min(1,gazeWeight+dt/GAZE_IN):Math.max(0,gazeWeight-dt/GAZE_OUT);

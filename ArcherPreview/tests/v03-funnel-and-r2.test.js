@@ -66,7 +66,7 @@ test('asset base URL routes only immutable assets/content and assets/bundles to 
 test('stageCloudflareR2 splits pages (<25 MiB) and r2 immutable objects and injects meta tags',async()=>{
   const root=await mkdtemp(join(tmpdir(),'mf-cf-r2-'));
   try{
-    const dist=join(root,'ArcherPreview/dist/moonforest-0.3');
+    const dist=join(root,'ArcherPreview/dist/moonforest-0.4');
     const pub=join(root,'ArcherPreview/public');
     const put=async(base,rel,body)=>{
       const full=join(base,rel);await mkdir(dirname(full),{recursive:true});await writeFile(full,body);
@@ -74,15 +74,15 @@ test('stageCloudflareR2 splits pages (<25 MiB) and r2 immutable objects and inje
     };
     const ktx='a'.repeat(64)+'.ktx2',bundle='bundles/pack-01.mfp.gz';
     const files=[
-      await put(dist,'moonforest-0.3.html','<!doctype html><html><head><title>0.3</title></head><body></body></html>'),
+      await put(dist,'moonforest-0.4.html','<!doctype html><html><head><title>0.3</title></head><body></body></html>'),
       await put(dist,'moonforest-shell.html','<!doctype html><html><head><title>shell</title></head><body></body></html>'),
       await put(dist,'assets/main.js','console.log(1);'),
       await put(pub,'resource-cache.js',await readFile(new URL('../public/resource-cache.js',import.meta.url))),
       await put(pub,'assets/content/'+ktx,'KTX2DATA'),
       await put(pub,'assets/'+bundle,'BUNDLEBYTES'),
     ];
-    const manifest={version:3,release:'moonforest-0.3',standalone:true,resourceRevision:'1'.repeat(64),bytes:files.reduce((s,f)=>s+f.bytes,0),files};
-    await writeFile(join(dist,'deployment-files-moonforest-0.3.json'),JSON.stringify(manifest));
+    const manifest={version:3,release:'moonforest-0.4',standalone:true,resourceRevision:'1'.repeat(64),bytes:files.reduce((s,f)=>s+f.bytes,0),files};
+    await writeFile(join(dist,'deployment-files-moonforest-0.4.json'),JSON.stringify(manifest));
 
     const out=join(root,'_cf');
     const res=await stageCloudflareR2(root,out,{
@@ -91,7 +91,7 @@ test('stageCloudflareR2 splits pages (<25 MiB) and r2 immutable objects and inje
     });
     assert.equal(res.pagesFiles,4);
     assert.equal(res.r2Files,2);
-    const html=await readFile(join(out,'pages/ArcherPreviewSite/moonforest-0.3.html'),'utf8');
+    const html=await readFile(join(out,'pages/ArcherPreviewSite/moonforest-0.4.html'),'utf8');
     assert.ok(html.includes('name="moonforest-asset-base" content="https://assets.moonforest.example/"'));
     assert.ok(html.includes('name="moonforest-funnel" content="https://funnel.moonforest.example/event"'));
     const sw=await readFile(join(out,'pages/ArcherPreviewSite/resource-cache.js'),'utf8');

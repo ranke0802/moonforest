@@ -1,4 +1,4 @@
-// MoonForest 0.3 — Witch Cave Free-Exploration Relics & Saint Elena Clues
+// MoonForest 0.4 — Witch Cave Free-Exploration Relics & Saint Elena Clues
 // 0.3-only module: zero impact on 0.2 witch-cave layout, navigation, or existing tests.
 //
 // Free-Exploration Design (magic barrier planes & procedural pedestals removed):
@@ -439,7 +439,7 @@ export function createCaveDungeon({
       }
       tryInstantiateReady(v);
     } catch (error) {
-      if (visit === v) console.warn('[MoonForest 0.3] cave clue asset fallback skipped', error);
+      if (visit === v) console.warn('[MoonForest 0.4] cave clue asset fallback skipped', error);
     }
   }
 
@@ -657,7 +657,7 @@ export function createCaveDungeon({
       if (!visit) {
         if (failedGround === w.ground) return;
         try { visit = buildVisuals(); }
-        catch (error) { visit = null; failedGround = w.ground; console.warn('[MoonForest 0.3] cave dungeon skipped', error); }
+        catch (error) { visit = null; failedGround = w.ground; console.warn('[MoonForest 0.4] cave dungeon skipped', error); }
         if (!visit) return;
       }
 

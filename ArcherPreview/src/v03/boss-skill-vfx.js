@@ -1,4 +1,4 @@
-// MoonForest 0.3 — Unified Boss, Monster & Swordsmanship Style A (Calligraphic Ink) Skill VFX Engine
+// MoonForest 0.4 — Unified Boss, Monster & Swordsmanship Style A (Calligraphic Ink) Skill VFX Engine
 // Promoted from the approved Style A design into a zero-thermal, pre-compiled 0.3 runtime module.
 // Strictly isolated from 0.2 (created only inside 0.3 boot behind the map loading cover).
 //
@@ -1030,7 +1030,7 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
   const preparation = prepare
     ? prepareModelShaders({ meshes: warmupMeshes }, { includeInstanceVariants: false, keepPrograms: false })
         .then(() => { ready = !disposed; })
-        .catch(error => { if (!disposed && !scene.isDisposed) console.warn('[MoonForest 0.3] boss skill vfx preparation', error); })
+        .catch(error => { if (!disposed && !scene.isDisposed) console.warn('[MoonForest 0.4] boss skill vfx preparation', error); })
     : Promise.resolve();
 
   const tmpRight = new Vector3();

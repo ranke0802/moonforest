@@ -69,7 +69,7 @@ test('ready native occlusion queries draw once instead of twice with identical q
 test('the 0.3 village skips offscreen proxy draws and resumes querying when the camera turns back',async t=>{
   const clock={now:0};t.mock.method(performance,'now',()=>clock.now);
   const baseline=fixture(t,{clock}),current=fixture(t,{clock});
-  current.world.edition='moonforest-0.3';current.world.mapId='village';
+  current.world.edition='moonforest-0.4';current.world.mapId='village';
   function position(f,x){
     f.camera.position.x=x;f.camera.setTarget(new Vector3(x,1,0));
     f.scene.setTransformMatrix(f.camera.getViewMatrix(true),f.camera.getProjectionMatrix());
@@ -86,7 +86,7 @@ test('the 0.3 village skips offscreen proxy draws and resumes querying when the 
 test('phone sharpen skips 0.3 village queries without scene depth and discards pending results',async t=>{
   const clock={now:0};t.mock.method(performance,'now',()=>clock.now);
   const f=fixture(t,{clock,gameplayV03:true});
-  f.world.edition='moonforest-0.3';f.world.mapId='village';
+  f.world.edition='moonforest-0.4';f.world.mapId='village';
   await f.warm();f.step(0,{available:false});
   const oldQueries=f.queries.slice(),draws=f.draws.length;
   assert.ok(oldQueries.length>0);
@@ -118,7 +118,7 @@ test('unsharpened target and 0.2 keep their existing query path',async t=>{
   const clock={now:0};t.mock.method(performance,'now',()=>clock.now);
   const older=fixture(t,{clock}),current=fixture(t,{clock,gameplayV03:true});
   older.world.edition='moonforest-0.2';older.world.mapId='village';
-  current.world.edition='moonforest-0.3';current.world.mapId='village';
+  current.world.edition='moonforest-0.4';current.world.mapId='village';
   current.scene.postProcessesEnabled=false;
   for(const f of [older,current]){
     new SharpenPostProcess('phone-sharpen',1,f.camera);

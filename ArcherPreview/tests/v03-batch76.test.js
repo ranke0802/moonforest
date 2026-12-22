@@ -143,7 +143,7 @@ test('character-menu shows semantic delta classes, quality border, +level badge,
   menu.dispose();
 });
 
-test('potion-hud disables empty (0 qty) slots in picker and moonforest-0.3.html updates canvas aria-label', ctx => {
+test('potion-hud disables empty (0 qty) slots in picker and moonforest-0.4.html updates canvas aria-label', ctx => {
   ctx.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
   const { document, window } = parseHTML('<main><button id="potion-button"><b id="potion-count"></b></button></main>');
   const root = document.querySelector('main'), btn = document.getElementById('potion-button');
@@ -159,7 +159,7 @@ test('potion-hud disables empty (0 qty) slots in picker and moonforest-0.3.html 
   assert.equal(choices[1].hasAttribute('data-empty'), true);
   hud.dispose();
 
-  const html = readFileSync(new URL('../moonforest-0.3.html', import.meta.url), 'utf8');
-  assert.match(html, /aria-label="MoonForest 0\.3 전사 3D 게임 화면/);
+  const html = readFileSync(new URL('../moonforest-0.4.html', import.meta.url), 'utf8');
+  assert.match(html, /aria-label="MoonForest 0\.4 전사 3D 게임 화면/);
   assert.equal(html.includes('궁수 3D 검수 화면'), false);
 });

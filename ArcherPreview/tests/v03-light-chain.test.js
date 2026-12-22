@@ -707,7 +707,7 @@ test('the item: smith stock and recipe, one picture, no tempering, and old saves
  assert.equal(itemName('light-chain'),'빛의 사슬');assert.equal(itemTier('light-chain'),3);
  assert.equal(STOCK.smith['light-chain'],120);assert.deepEqual(RECIPES.smith['light-chain'],{gold:25,inputs:{'iron-scrap':3,'wolf-bone':2,'rune-shard':1}});
  const old={bag:{'field-sword':1,'field-shield':1,potion:2},equipped:{sword:'field-sword',shield:'field-shield',armor:null}};
- const town=normalizeTown(old);assert.equal(town.equipped.shield,'field-shield');assert.equal(town.bag['light-chain'],undefined);
+ const town=normalizeTown(old);assert.equal(town.equipped.shield,null,'0.4 puts an old shield into the bag');assert.equal(town.bag['field-shield'],1);assert.equal(town.bag['light-chain'],undefined);
  assert.equal(normalizeTown({bag:{...old.bag,'light-chain':1},equipped:{...old.equipped,shield:'light-chain'}}).equipped.shield,'light-chain');
  let saved=null;const wallet={balance:400,town:old,credits:{},tradeTown(delta,next){if(this.balance+delta<0)return false;this.balance+=delta;saved=next;this.town=next;return true;}};
  const economy=createTownEconomy(wallet,{},{random:()=>.9});

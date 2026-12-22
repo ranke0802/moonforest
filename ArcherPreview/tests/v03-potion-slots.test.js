@@ -28,7 +28,7 @@ test('legacy choice stays first and carried healing is registered once, only in 
 });
 
 test('moving, swapping, selecting and clearing survive reload in their own journey',()=>{
- const raw=storage(),one=slotStorage(raw,'moonforest-0.3',1),two=slotStorage(raw,'moonforest-0.3',2);
+ const raw=storage(),one=slotStorage(raw,'moonforest-0.4',1),two=slotStorage(raw,'moonforest-0.4',2);
  one.setItem(GOLD_LEDGER_KEY,JSON.stringify({version:1,balance:10,town:{bag:{potion:2,'bear-bile':1},quick:'bear-bile'}}));
  const open=storage=>createTownEconomy(new GoldLoot({storage}));let town=open(one);
  assert.deepEqual(town.state.quickSlots,['bear-bile','potion',null,null]);assert.equal(town.state.bag.potion,2);

@@ -159,7 +159,7 @@ export function createDestruction(world,{storage,preferences,onNavigationChanged
       if(restored&&ready)publishState(map);
     }).catch(error=>{
       if(current!==map)return;
-      entry.preparing=false;entry.failed=true;placeRubble(map,entry);console.warn('[MoonForest 0.3] destruction preparation',entry.target.id,error);
+      entry.preparing=false;entry.failed=true;placeRubble(map,entry);console.warn('[MoonForest 0.4] destruction preparation',entry.target.id,error);
     });
   }
 

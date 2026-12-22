@@ -26,9 +26,11 @@ const memStore = () => {
   return { getItem: k => map.get(k) ?? null, setItem: (k, v) => map.set(k, v) };
 };
 
-test('swordsmanship mode defaults to OFF, persists toggle, notifies listeners, and mounts in settings', () => {
+test('the longsword guards are on until turned off; the switch persists, notifies and mounts in settings', () => {
+  assert.equal(setupSwordsmanshipMode({ store: memStore() }), true, 'a new player starts with them (0.4)');
   const store = memStore();
-  assert.equal(setupSwordsmanshipMode({ store }), false);
+  store.setItem(SWORDSMANSHIP_MODE_KEY, '0');
+  assert.equal(setupSwordsmanshipMode({ store }), false, 'a player who turned them off keeps them off');
   assert.equal(swordsmanshipMode(), false);
 
   const seen = [];
@@ -52,7 +54,7 @@ test('swordsmanship mode defaults to OFF, persists toggle, notifies listeners, a
 
   off();
   mounted.dispose();
-  assert.equal(setupSwordsmanshipMode({ store: memStore() }), false);
+  assert.equal(setupSwordsmanshipMode({ store: memStore() }), true);
 });
 
 test('all swords are 1.15x combat length EXCEPT Alpha Fangblade and non-sword trophies', () => {
@@ -76,30 +78,25 @@ test('all swords are 1.15x combat length EXCEPT Alpha Fangblade and non-sword tr
   }
 });
 
-test('shield can be unequipped (null) and persisted without breaking default new-game shield', () => {
+test('a new game carries the longsword alone; a shield is a choice that stays, and older records put theirs away once', () => {
   const store = memStore();
-  const gold = new GoldLoot({ storage: store });
-  const town = createTownEconomy(gold);
-  assert.equal(town.state.equipped.shield, 'field-shield');
-  const defWithShield = town.defense;
-  assert.ok(defWithShield >= 2);
-
-  // Unequip shield -> null, defense drops, persists across reload
-  assert.equal(town.unequip('shield'), true);
+  const town = createTownEconomy(new GoldLoot({ storage: store }));
+  assert.equal(town.state.equipped.sword, 'field-sword');
+  assert.equal(TOWN_ITEMS['field-sword'].finish, 'basic-longsword', 'the starter is a plain two-handed longsword');
+  assert.ok(TOWN_ITEMS['moon-longsword'].attack > TOWN_ITEMS['field-sword'].attack, 'better ones are made or found');
   assert.equal(town.state.equipped.shield, null);
-  assert.equal(town.defense, defWithShield - 2);
-  assert.equal(town.unequip('shield'), false);
+  assert.equal(town.state.bag['field-shield'], undefined, 'no shield is carried either');
   assert.equal(town.unequip('sword'), false, 'sword cannot be unequipped');
 
-  const reloaded = createTownEconomy(new GoldLoot({ storage: store }));
-  assert.equal(reloaded.state.equipped.shield, null);
+  // A record from before 0.4: the shield it wore goes into the bag; the chain of light is not a shield.
+  const old = { bag: { 'field-sword': 1, 'field-shield': 1, 'oak-shield': 1 }, equipped: { sword: 'field-sword', shield: 'oak-shield' } };
+  const moved = normalizeTown(old);
+  assert.equal(moved.equipped.shield, null);
+  assert.equal(moved.bag['oak-shield'], 1);
+  assert.equal(normalizeTown({ bag: { 'light-chain': 1 }, equipped: { shield: 'light-chain' } }).equipped.shield, 'light-chain');
 
-  // Legacy saves without explicit null still default to field-shield
-  assert.equal(normalizeTown({ bag: { 'field-sword': 1, 'field-shield': 1 }, equipped: { sword: 'field-sword' } }).equipped.shield, 'field-shield');
-
-  // Re-equipping restores shield cleanly
-  assert.equal(reloaded.equip('field-shield'), true);
-  assert.equal(reloaded.state.equipped.shield, 'field-shield');
+  // Put on after that, it stays across reloads.
+  assert.equal(normalizeTown({ ...moved, equipped: { ...moved.equipped, shield: 'oak-shield' } }).equipped.shield, 'oak-shield');
 });
 
 test('Baltan menu exposes Village Doppelganger sparring with 5 difficulties without altering existing SERVICE_MENUS', () => {

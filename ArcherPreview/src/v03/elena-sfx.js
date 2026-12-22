@@ -1,4 +1,4 @@
-// MoonForest 0.3 — Mourning Elena 2P signature SFX slot map.
+// MoonForest 0.4 — Mourning Elena 2P signature SFX slot map.
 // Uses approved open-license audio.json cues as temporary placeholders until
 // custom ElevenLabs assets are reviewed via HTML comparison and swapped in 1:1.
 export const ELENA_2P_SFX = Object.freeze({

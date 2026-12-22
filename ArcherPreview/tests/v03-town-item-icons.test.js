@@ -36,7 +36,7 @@ test('each town item has its own equally sized cell in one WebP with an alpha ch
 });
 
 test('the shipped 0.3 entry emits the atlas once and has no initial image or stylesheet request for it',async()=>{
- const main='moonforest-0.3.html';
+ const main='moonforest-0.4.html';
  const result=await build({root:project,publicDir:false,logLevel:'error',build:{
   write:false,copyPublicDir:false,manifest:true,rolldownOptions:{input:resolve(project,main)},
  }});

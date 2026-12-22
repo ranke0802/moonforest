@@ -1,5 +1,5 @@
-// CI release build (GitHub Actions, Linux): builds the 0.3-only site from the pushed source.
-// Since 2026-12-04 (user) 0.1 and 0.2 are no longer published; build-moonforest-edition.mjs builds 0.3 on a
+// CI release build (GitHub Actions, Linux): builds the 0.4-only site from the pushed source.
+// Since 2026-12-04 (user) 0.1 and 0.2 are no longer published; build-moonforest-edition.mjs builds one release on a
 // resource index of its own. Reviewed content that is not in git under public/ (it was only ever kept in the
 // published site folder) is restored from ArcherPreviewSite first, hash-checked against the inventories there.
 import {readFile,mkdir,copyFile,access} from 'node:fs/promises';
@@ -25,6 +25,6 @@ async function restoreShippedContent(){
  return {listed:items.length,restored};
 }
 console.log('shipped content',await restoreShippedContent());
-console.log('== build 0.3');
+console.log('== build 0.4');
 const result=await buildMoonforestEdition();
 console.log(JSON.stringify({files:result.files,bytes:result.bytes,leftOutFiles:result.leftOutFiles,leftOutBytes:result.leftOutBytes}));

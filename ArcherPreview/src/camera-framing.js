@@ -1,4 +1,4 @@
-// Third-person lower-half framing with true screen-center zoom for MoonForest 0.3.
+// Third-person lower-half framing with true screen-center zoom for MoonForest 0.4.
 //
 // Applies a view-space vertical offset via ArcRotateCamera.targetScreenOffset.y
 // using delta updates (like v03/combat-feel.js camera kick) so world camera.target,

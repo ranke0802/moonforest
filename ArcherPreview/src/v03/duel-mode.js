@@ -1,4 +1,4 @@
-// MoonForest 0.3 — Instant 1:1 Boss Parry Duel Mode (?mode=duel)
+// MoonForest 0.4 — Instant 1:1 Boss Parry Duel Mode (?mode=duel)
 // Launches straight into an open-field boss duel (default: Alpha Wolf) without
 // title/prologue/save-slot friction, tracks Ember Parry metrics with zero
 // per-frame allocations, computes S+/S/A/B/C rank, and renders a 1200x630

@@ -149,7 +149,7 @@ export function outlineMaterial(scene,exterior=false) {
     const source = mesh.parent;
     // This witch's pale body supplies the damage flash. Whitening its outline
     // at the same time erases the contrast exactly when the attack connects.
-    const caveWitch=group==='mourning'&&scene.metadata?.caveFogRuntime?.world?.edition==='moonforest-0.3';
+    const caveWitch=group==='mourning'&&scene.metadata?.caveFogRuntime?.world?.edition==='moonforest-0.4';
     if(exterior===true){
       // Whole-body stencil would also mask a foreground hand against another
       // limb. Opaque skin already writes depth: reject the hand's own surface

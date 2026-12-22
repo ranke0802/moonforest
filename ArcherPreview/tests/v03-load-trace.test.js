@@ -6,7 +6,7 @@ import {parseHTML} from 'linkedom';
 import {createLoadTrace,summarizeMarks,summarizeResources,LOAD_TRACE_KEY,ENTRY_AT_KEY,SAMPLE_FIELDS} from '../src/v03/load-trace.js';
 
 const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');
-const page=read('../moonforest-0.3.html');
+const page=read('../moonforest-0.4.html');
 // Arrays made inside the page's own script context: compared by content.
 const plain=value=>JSON.parse(JSON.stringify(value));
 const inline=id=>{const m=new RegExp('<script id="'+id+'">([\\s\\S]*?)</script>').exec(page);assert.ok(m,id);return m[1];};
@@ -86,7 +86,7 @@ function runtime({stored=null,entryAt=null,nowMs=1000,hidden=false}={}){
  const performance={timeOrigin:1796360000000,now:()=>clock.ms,bufferSize:null,setResourceTimingBufferSize(n){this.bufferSize=n;},
   getEntriesByType:type=>type==='navigation'?[{type:'navigate',redirectStart:0,redirectEnd:0,domainLookupStart:5,domainLookupEnd:25,connectStart:25,connectEnd:80,responseStart:120,responseEnd:150,domInteractive:400,domContentLoadedEventEnd:900,transferSize:12000}]
    :[{name:'https://x.test/main-AB.js',startTime:100,duration:800,responseEnd:900,transferSize:400300,encodedBodySize:400000,decodedBodySize:900000}]};
- const view={document,performance,localStorage:storage(disk),sessionStorage:storage(session),location:{pathname:'/moonforest/ArcherPreviewSite/moonforest-0.3.html',search:'?rev=abc1234'},
+ const view={document,performance,localStorage:storage(disk),sessionStorage:storage(session),location:{pathname:'/moonforest/ArcherPreviewSite/moonforest-0.4.html',search:'?rev=abc1234'},
   navigator:{userAgent:'TestAgent',hardwareConcurrency:8,deviceMemory:8,connection:{effectiveType:'4g',downlink:10,rtt:50,saveData:false}},innerWidth:1280,innerHeight:720,devicePixelRatio:2,screen:{width:1920,height:1080},
   setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},clearTimeout:id=>{if(timers[id-1])timers[id-1].fn=null;},
   URL:{createObjectURL:blob=>{blobs.push(blob);return 'blob:test/'+blobs.length;},revokeObjectURL(){}},Blob:class{constructor(parts,options){this.text=parts.join('');this.type=options.type;}}};
@@ -105,7 +105,7 @@ test('the page’s first script marks from the start and keeps every mark, befor
  f.clock.ms=180;f.view.__moonforestLoadMark('splash:script');
  f.view.__moonforestLoadSample=()=>[3,1,2,4,5];f.clock.ms=250;f.view.__moonforestLoadMark('engine:created');
  const kept=JSON.parse(f.disk.get(LOAD_TRACE_KEY));
- assert.equal(kept.format,'moonforest-load-trace');assert.equal(kept.startedAt,1796360000000);assert.equal(kept.page,'moonforest-0.3.html');
+ assert.equal(kept.format,'moonforest-load-trace');assert.equal(kept.startedAt,1796360000000);assert.equal(kept.page,'moonforest-0.4.html');
  assert.deepEqual(kept.marks,[['html:head',38],['splash:script',180],['engine:created',250,[3,1,2,4,5]]]);
  assert.equal(typeof f.listeners.get('visibilitychange'),'function');
  f.doc.hidden=true;f.clock.ms=300;f.listeners.get('visibilitychange')();assert.deepEqual(plain(f.view.__moonforestLoadMarks.at(-1)),['page:hidden',300,[3,1,2,4,5]]);
@@ -114,7 +114,7 @@ test('the page’s first script marks from the start and keeps every mark, befor
 });
 
 test('the report: this run to the menu, the run before it, and a file from the settings',()=>{
- const before=JSON.stringify({format:'moonforest-load-trace',version:1,startedAt:1796350000000,page:'moonforest-0.3.html',marks:[['html:head',40],['load:begin',5000],['load:screen',29000],['load:player-shaders',300000]]});
+ const before=JSON.stringify({format:'moonforest-load-trace',version:1,startedAt:1796350000000,page:'moonforest-0.4.html',marks:[['html:head',40],['load:begin',5000],['load:screen',29000],['load:player-shaders',300000]]});
  const f=runtime({stored:before,nowMs:40});
  assert.equal(f.view.__moonforestLoadPrevious,before,'read before this run wrote over it');
  const trace=f.make();

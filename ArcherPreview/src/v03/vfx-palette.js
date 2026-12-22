@@ -1,4 +1,4 @@
-// MoonForest 0.3 Unified Stylized VFX Palette — Approved Style A (Calligraphic Ink & Painterly Action)
+// MoonForest 0.4 Unified Stylized VFX Palette — Approved Style A (Calligraphic Ink & Painterly Action)
 // Shared across Group 1 (sword trail, hit marks, Starfall, sword wave, enemy cues & telegraphs)
 // and prepared as the canonical source of truth for Group 2 (Elena / Boss magic) & Group 3 (movement / rewards).
 // Rules: Hue-Shifted 3-stop luminous ramps (warm ivory core -> world midtone -> rich deep pigment),

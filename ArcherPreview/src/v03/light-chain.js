@@ -139,7 +139,7 @@ export function createChainVisual(scene,{cave=false,links=CHAIN_RULES.links,line
  }
  coil.thinInstanceSetBuffer('matrix',coilData,16,true);coil.setEnabled(false);
  let disposed=false,ready=false,failed=false,hand=null,time=0,shown=0,ringsShown=0,cursor=0,ringCursor=0;
- const preparation=Promise.resolve().then(()=>disposed?null:prepare([chain,coil,wrap])).then(()=>{if(!disposed)ready=true;},error=>{failed=true;if(!disposed&&!scene.isDisposed)console.warn('[MoonForest 0.3] light chain preparation',error);});
+ const preparation=Promise.resolve().then(()=>disposed?null:prepare([chain,coil,wrap])).then(()=>{if(!disposed)ready=true;},error=>{failed=true;if(!disposed&&!scene.isDisposed)console.warn('[MoonForest 0.4] light chain preparation',error);});
  const scratch={m:null};
  function show(mesh,count,was){
   if(count){mesh.thinInstanceCount=count;mesh.thinInstanceBufferUpdated('matrix');if(!was)mesh.setEnabled(true);}

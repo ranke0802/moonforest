@@ -1,4 +1,4 @@
-// Regression test for MoonForest 0.3 Witch Cave Natural Rock Island Pilot (Central Mirror Lake).
+// Regression test for MoonForest 0.4 Witch Cave Natural Rock Island Pilot (Central Mirror Lake).
 // Verifies:
 //   1. Zero impact on 0.2 CaveNavigation when platformClearance is unset (null)
 //   2. Central Mirror Lake 7-island natural rock metrics:

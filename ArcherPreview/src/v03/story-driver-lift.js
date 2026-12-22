@@ -317,7 +317,7 @@ export function createDriverLiftController({
   if (!root || !bscene || lift.observer) return;
   let pose = pushPoses.get(root);
   if (!pose) {
-   try { pose = createPushPose(root); } catch (error) { console.warn('[MoonForest 0.3] push pose skipped', error); return; }
+   try { pose = createPushPose(root); } catch (error) { console.warn('[MoonForest 0.4] push pose skipped', error); return; }
    pushPoses.set(root, pose);
   }
   lift.pose = pose; lift.rest = pose.feetAbove(); lift.root = root; lift.scene = bscene;

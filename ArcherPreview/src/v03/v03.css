@@ -4,7 +4,7 @@
 .mf-starfall-gauge>div{height:100%;transform-origin:left;background:linear-gradient(90deg,#e3a956,#fff2bd)}
 #app[data-character-menu-opening]{background:#000}
 #app[data-character-menu-opening] > :not(#viewport):not(.mf-character-menu){visibility:hidden}
-/* MoonForest 0.3 shell. Layers live on <body> so they stay visible while the
+/* MoonForest 0.4 shell. Layers live on <body> so they stay visible while the
    game's own loading rule hides #app children. Only opacity/transform animate. */
 :root{--v03-gold:#cfb77b;--v03-text:#ece0bc;--v03-ink:#0b0f0d;--v03-font:MoonforestUI,'Malgun Gothic','Apple SD Gothic Neo',sans-serif}
 /* UI tone tokens (2026-11-26). Measured from the 2026-11-13 HUD atlases
@@ -420,7 +420,7 @@ html[data-v03-vital] #player-hud[data-low=true] .v03-vital{box-shadow:0 0 0 1px 
 #app>.boss-hud[data-hud="world"]{transition:opacity .15s ease}
 #app>.boss-hud[data-fading]{opacity:var(--corpse-opacity);transition:none}
 /* A foe's name and "격파" stay on one line over its bar (Astra 0020: "격 / 파" split on a goblin archer; U44: "회색 늑대 …" cut on touch). */
-html[data-edition="moonforest-0.3"] #app>.boss-hud[data-hud="world"]>span:last-child{display:block;width:max-content;margin-left:50%;translate:-50% 0;white-space:nowrap;overflow:visible;text-overflow:clip}
+html[data-edition="moonforest-0.4"] #app>.boss-hud[data-hud="world"]>span:last-child{display:block;width:max-content;margin-left:50%;translate:-50% 0;white-space:nowrap;overflow:visible;text-overflow:clip}
 .boss-hud .v03-vital-foe{height:5px;margin:2px auto 0}
 #app>.boss-hud[data-hud="fixed"] .v03-vital-foe{height:8px}
 
@@ -481,10 +481,10 @@ html[data-edition] .game-settings #motion-speed-title{padding-left:18px}
    the shared crest; the purse gets a coin. ----- */
 html[data-edition] #app[data-commercial-ui] .commercial-top-fullscreen:before{background:var(--mf-line-icon-color);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 16V7h9M28 7h9v9M37 28v9h-9M16 37H7v-9'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 16V7h9M28 7h9v9M37 28v9h-9M16 37H7v-9'/%3E%3C/svg%3E") center/contain no-repeat;inset:6px 13px 16px}
 html[data-edition] #app[data-commercial-ui] .commercial-top-fullscreen[aria-pressed=true]:before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 7v9H7M37 16h-9V7M28 37v-9h9M7 28h9v9'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 7v9H7M37 16h-9V7M28 37v-9h9M7 28h9v9'/%3E%3C/svg%3E")}
-html[data-edition="moonforest-0.3"]:not([data-world]) #app[data-commercial-ui] .top-actions .commercial-top-fullscreen:before{inset:0}
-html[data-edition="moonforest-0.3"]:not([data-world]) #app[data-commercial-ui]>.topbar .top-actions .commercial-top-fullscreen{width:var(--mf-icon-box);height:var(--mf-icon-box);min-width:40px;filter:var(--mf-line-icon-glow)}
-@media(orientation:portrait){html[data-edition="moonforest-0.3"]:not([data-world]) #app[data-hud-input=touch]>.topbar .top-actions .commercial-top-fullscreen{width:38px;height:40px;min-width:36px}}
-html[data-edition="moonforest-0.3"]:not([data-world]) #app[data-commercial-ui] .top-actions :is(.commercial-top-fullscreen,.commercial-top-bag,.commercial-top-journal):after{content:none}
+html[data-edition="moonforest-0.4"] #app[data-commercial-ui] .top-actions .commercial-top-fullscreen:before{inset:0}
+html[data-edition="moonforest-0.4"] #app[data-commercial-ui]>.topbar .top-actions .commercial-top-fullscreen{width:var(--mf-icon-box);height:var(--mf-icon-box);min-width:40px;filter:var(--mf-line-icon-glow)}
+@media(orientation:portrait){html[data-edition="moonforest-0.4"] #app[data-hud-input=touch]>.topbar .top-actions .commercial-top-fullscreen{width:38px;height:40px;min-width:36px}}
+html[data-edition="moonforest-0.4"] #app[data-commercial-ui] .top-actions :is(.commercial-top-fullscreen,.commercial-top-bag,.commercial-top-journal):after{content:none}
 #v03-hud-tooltip{position:fixed;z-index:15;width:max-content;max-width:min(32ch,calc(100vw - 16px));padding:7px 10px;border:1px solid #ad955e;border-radius:3px;background:#17251c;color:#f1e5c5;box-shadow:0 2px 6px #0008;font:13px/1.45 var(--v03-font,sans-serif);text-align:start;overflow-wrap:anywhere}
 html:not([data-v03-screen=play]) #v03-hud-tooltip{display:none}
 html[data-v03-vital] #app #gold-balance:before{content:'';display:inline-block;width:8px;height:8px;margin-right:5px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fbeab4,#e6c97e 45%,#a8833f);box-shadow:0 0 0 1px #0b080c,0 1px 2px #000a;vertical-align:-1px}
@@ -531,7 +531,7 @@ html[data-v03-vital] #app #gold-balance:before{content:'';display:inline-block;w
    speaker, the line and the top-right menu remain. ----- */
 html[data-v03-talk] #app .action-controls,html[data-v03-talk] #app #joystick-hint,html[data-v03-talk] #app #joystick,html[data-v03-talk] .v03-quest,html[data-v03-talk] .v03-tip,html[data-v03-talk] .v03-hint,html[data-v03-talk] .v03-prompt,html[data-v03-talk] #app #dot-minimap,html[data-v03-talk] #app #live-fps,html[data-v03-talk] #app #gold-balance,html[data-v03-talk] #app #player-hud,html[data-v03-talk] #app #frame-diagnostics{opacity:0!important;pointer-events:none!important;transition:opacity .25s ease}
 /* 0.3 play HUD: keep live frame diagnostics clear of the left quest panel (bottom centre, between joystick and action cluster). */
-html[data-edition="moonforest-0.3"] #app > #frame-diagnostics{left:50%;transform:translateX(-50%);top:auto;bottom:max(10px,env(safe-area-inset-bottom))}
+html[data-edition="moonforest-0.4"] #app > #frame-diagnostics{left:50%;transform:translateX(-50%);top:auto;bottom:max(10px,env(safe-area-inset-bottom))}
 /* The 3D opening scene (data-v03-cinema, U26; Astra 0016): only the captions stay. Unlike a talk,
    the top bar (menu, fullscreen, fps) goes too, and nothing hidden can take keyboard focus. */
 html[data-v03-cinema] #app :is(.topbar,#live-fps,.right-tools,.keyboard-hint,.action-controls,#joystick-hint,#joystick,#dot-minimap,#gold-balance,#player-hud,#map-travel,#frame-diagnostics),html[data-v03-cinema] :is(.v03-quest,.v03-tip,.v03-hint,.v03-prompt,.v03-place,.mf-pickup-notice){opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:opacity .25s ease,visibility 0s linear .25s}
@@ -580,88 +580,88 @@ html[lang=ko] .v03-tip,html[lang=ko] .v03-dialogue-text,html[lang=ko] .v03-quest
    text 13 px and targets 44 px on phones). Nothing below 12 px on 0.3; key caps,
    counters and the version line stay at 12. The shared sheets (commercial-ui,
    hud-raster-v1, styles) are overridden here under the 0.3 edition only. ----- */
-html[data-edition="moonforest-0.3"] #app[data-commercial-ui] #dot-minimap>strong{margin-inline:-16px;font-size:12px;line-height:1.3}
-html[data-edition="moonforest-0.3"] #app .action-controls[data-character] #potion-count{font-size:12px}
-html[data-edition="moonforest-0.3"] #app[data-raster-hud] .keyboard-hint strong{display:none;font-size:12px}
-html[data-edition="moonforest-0.3"] #app[data-hud-input=pc] .keyboard-hint kbd,
-html[data-edition="moonforest-0.3"] #app[data-hud-input=pc] .action-controls :is(#attack-button,#guard-button,#dodge-button){opacity:.48}
-html[data-edition="moonforest-0.3"] #app[data-hud-input=pc] .action-controls :is(#attack-button,#guard-button,#dodge-button):is(:hover,:focus-visible,[data-hud-sprite-state=press],[data-hud-sprite-state=held]){opacity:.9}
-html[data-edition="moonforest-0.3"] #motion-speed-dialog :is(#motion-speed-description,footer span,#state-label,#speed-label,#character-subtitle){font-size:12px}
+html[data-edition="moonforest-0.4"] #app[data-commercial-ui] #dot-minimap>strong{margin-inline:-16px;font-size:12px;line-height:1.3}
+html[data-edition="moonforest-0.4"] #app .action-controls[data-character] #potion-count{font-size:12px}
+html[data-edition="moonforest-0.4"] #app[data-raster-hud] .keyboard-hint strong{display:none;font-size:12px}
+html[data-edition="moonforest-0.4"] #app[data-hud-input=pc] .keyboard-hint kbd,
+html[data-edition="moonforest-0.4"] #app[data-hud-input=pc] .action-controls :is(#attack-button,#guard-button,#dodge-button){opacity:.48}
+html[data-edition="moonforest-0.4"] #app[data-hud-input=pc] .action-controls :is(#attack-button,#guard-button,#dodge-button):is(:hover,:focus-visible,[data-hud-sprite-state=press],[data-hud-sprite-state=held]){opacity:.9}
+html[data-edition="moonforest-0.4"] #motion-speed-dialog :is(#motion-speed-description,footer span,#state-label,#speed-label,#character-subtitle){font-size:12px}
 @media (pointer:coarse){
  .v03-quest-kicker,.v03-errand-title,.v03-errand-step,.v03-prompt-action,.v03-tip-text{font-size:13px}
  html[data-v03-vital] #app #player-hud #player-health,html[data-v03-vital] #app #gold-balance,.mf-weapon-condition{font-size:13px}
- html[data-edition="moonforest-0.3"] #app[data-commercial-ui] #dot-minimap>strong{font-size:13px}
+ html[data-edition="moonforest-0.4"] #app[data-commercial-ui] #dot-minimap>strong{font-size:13px}
  .v03-title-kicker{font-size:clamp(13px,1.6vmin,16px)}.v03-title-sub{font-size:clamp(13px,1.8vmin,17px)}
  .v03-slot-detail{font-size:13px}
  .v03-menu-item,.v03-panel-back,.v03-panel-accept{min-height:44px}
- html[data-edition="moonforest-0.3"] #motion-speed-dialog :is(#motion-speed-description,footer span,.v03-language-row>span,.v03-language-row small){font-size:13px}
- html[data-edition="moonforest-0.3"] #motion-speed-dialog .settings-section>summary{box-sizing:border-box;min-height:44px}
- html[data-edition="moonforest-0.3"] #motion-speed-dialog :is(#close-motion-speed,select){min-width:44px;min-height:44px}
+ html[data-edition="moonforest-0.4"] #motion-speed-dialog :is(#motion-speed-description,footer span,.v03-language-row>span,.v03-language-row small){font-size:13px}
+ html[data-edition="moonforest-0.4"] #motion-speed-dialog .settings-section>summary{box-sizing:border-box;min-height:44px}
+ html[data-edition="moonforest-0.4"] #motion-speed-dialog :is(#close-motion-speed,select){min-width:44px;min-height:44px}
 }
 
 /* ----- Settings dialog in the 0.3 family (2026-11-26): green ink, gold lines,
    the 0.3 font, 3/6 px radii and the one focus ring, the same at the title (no
    commercial frame yet) and in play. Generic selectors, so a group added later
    (accessibility.css) takes the same look; layout and markup are unchanged. ----- */
-html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings{border:1px solid var(--mf-line-mid);border-radius:var(--mf-radius-lg);background:var(--mf-panel);color:var(--mf-text-2);font-family:var(--v03-font);box-shadow:0 18px 60px #000c;width:min(680px,calc(100vw / var(--v03-ui,1) - env(safe-area-inset-left) - env(safe-area-inset-right) - 24px));max-height:calc(100dvh / var(--v03-ui,1) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 18px)}
-html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings::backdrop{background:#020a07a6;backdrop-filter:none}
-html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings>header{background:var(--mf-panel);border-bottom:1px solid var(--mf-line-soft);color:var(--mf-text-2)}
-html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings h2{color:var(--mf-gold-hi);font-weight:400}
-html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings .settings-section{border:1px solid var(--mf-line-soft);border-radius:var(--mf-radius);background:#ffffff06}
-html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings .settings-section[open]{overflow:visible}
-html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings summary{color:var(--mf-text-2)}
-html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings .settings-section>summary{background:none;border-bottom:0}
-html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings .settings-section[open]>summary{background:var(--mf-panel-raised);color:var(--mf-gold-hi);border-bottom:1px solid var(--mf-line-soft)}
-html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings .settings-section-body,html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings label{color:var(--mf-text-2)}
-html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings :is(p,small,kbd,footer span,#speed-label,#render-status,.mouse-copy,.build-tag,.gesture-icon,#character-subtitle){color:var(--mf-text-3)}
-html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings :is(output,a,b#character-name){color:var(--mf-gold-hi)}
-html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings :is(footer,.scene-footer){border-color:var(--mf-line-soft)}
-html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings :is(select,button,input:not([type=range]):not([type=checkbox]):not([type=radio])){border:1px solid var(--mf-line-soft);border-radius:var(--mf-radius);background:var(--mf-panel-raised);color:var(--mf-text-2);font-family:inherit;color-scheme:dark}
-html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings :is(select,button):hover:not(:disabled){border-color:var(--mf-line-mid)}
-html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings :is(button.selected,button[aria-pressed=true],button[aria-checked=true]){background:var(--mf-panel-selected);border-color:var(--mf-line-mid);color:var(--mf-gold-hi)}
-html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings :is(select,button,input):disabled{opacity:var(--mf-disabled)}
-html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings :is(input[type=range],input[type=checkbox],input[type=radio]){accent-color:var(--mf-gold-hi);background:transparent}
-html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings :is(.status-pill,.tool-switch,.attack-speed-control,.equipment-panel,.diagnostic-help,.boss-catalog,.v03-language-row){border-color:var(--mf-line-soft);border-radius:var(--mf-radius);background:#ffffff06}
-html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings .status-divider{background:var(--mf-line-soft)}
+html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings{border:1px solid var(--mf-line-mid);border-radius:var(--mf-radius-lg);background:var(--mf-panel);color:var(--mf-text-2);font-family:var(--v03-font);box-shadow:0 18px 60px #000c;width:min(680px,calc(100vw / var(--v03-ui,1) - env(safe-area-inset-left) - env(safe-area-inset-right) - 24px));max-height:calc(100dvh / var(--v03-ui,1) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 18px)}
+html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings::backdrop{background:#020a07a6;backdrop-filter:none}
+html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings>header{background:var(--mf-panel);border-bottom:1px solid var(--mf-line-soft);color:var(--mf-text-2)}
+html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings h2{color:var(--mf-gold-hi);font-weight:400}
+html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings .settings-section{border:1px solid var(--mf-line-soft);border-radius:var(--mf-radius);background:#ffffff06}
+html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings .settings-section[open]{overflow:visible}
+html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings summary{color:var(--mf-text-2)}
+html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings .settings-section>summary{background:none;border-bottom:0}
+html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings .settings-section[open]>summary{background:var(--mf-panel-raised);color:var(--mf-gold-hi);border-bottom:1px solid var(--mf-line-soft)}
+html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings .settings-section-body,html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings label{color:var(--mf-text-2)}
+html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings :is(p,small,kbd,footer span,#speed-label,#render-status,.mouse-copy,.build-tag,.gesture-icon,#character-subtitle){color:var(--mf-text-3)}
+html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings :is(output,a,b#character-name){color:var(--mf-gold-hi)}
+html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings :is(footer,.scene-footer){border-color:var(--mf-line-soft)}
+html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings :is(select,button,input:not([type=range]):not([type=checkbox]):not([type=radio])){border:1px solid var(--mf-line-soft);border-radius:var(--mf-radius);background:var(--mf-panel-raised);color:var(--mf-text-2);font-family:inherit;color-scheme:dark}
+html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings :is(select,button):hover:not(:disabled){border-color:var(--mf-line-mid)}
+html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings :is(button.selected,button[aria-pressed=true],button[aria-checked=true]){background:var(--mf-panel-selected);border-color:var(--mf-line-mid);color:var(--mf-gold-hi)}
+html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings :is(select,button,input):disabled{opacity:var(--mf-disabled)}
+html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings :is(input[type=range],input[type=checkbox],input[type=radio]){accent-color:var(--mf-gold-hi);background:transparent}
+html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings :is(.status-pill,.tool-switch,.attack-speed-control,.equipment-panel,.diagnostic-help,.boss-catalog,.v03-language-row){border-color:var(--mf-line-soft);border-radius:var(--mf-radius);background:#ffffff06}
+html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings .status-divider{background:var(--mf-line-soft)}
 /* U56 (2026-11-29): 0.3 wears what is in the bag (the character menu). The 0.2 look picker in
    settings showed other numbers (its plain sword +5, the bag's field sword +3) and Korean only: not in 0.3. */
-html[data-edition="moonforest-0.3"] #equipment-panel{display:none}
-html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings .settings-sections>.v03-settings-leave.is-armed{background:#cfb77b2e;border-color:var(--v03-gold,#cfb77b);color:#fff4d6}
-html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings :is(button,select,input,summary,a):focus-visible{outline:2px solid var(--mf-focus);outline-offset:2px}
+html[data-edition="moonforest-0.4"] #equipment-panel{display:none}
+html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings .settings-sections>.v03-settings-leave.is-armed{background:#cfb77b2e;border-color:var(--v03-gold,#cfb77b);color:#fff4d6}
+html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings :is(button,select,input,summary,a):focus-visible{outline:2px solid var(--mf-focus);outline-offset:2px}
 /* Its inner groups (camera, speeds, diagnostics, credits) were drawn at 9-11 px:
    12 px on PC and 13 px with 44 px controls on touch. Icon buttons and the close
    cross keep their glyph size. */
-html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings :is(small,p,label,cite,summary,a,.touch-copy,.mouse-copy,.status-pill span,button:not(.icon-button):not(#close-motion-speed)){font-size:12px}
-html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings :is(.build-tag,#hit-button span,#death-label,kbd){font-size:12px}
+html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings :is(small,p,label,cite,summary,a,.touch-copy,.mouse-copy,.status-pill span,button:not(.icon-button):not(#close-motion-speed)){font-size:12px}
+html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings :is(.build-tag,#hit-button span,#death-label,kbd){font-size:12px}
 @media (pointer:coarse){
- html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings :is(small,p,label,cite,summary,a,.touch-copy,.mouse-copy,.status-pill span,button:not(.icon-button):not(#close-motion-speed)){font-size:13px}
- html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings :is(button,select,summary,input[type=number],input[type=text]){min-height:44px}
- html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings button{min-width:44px}
- html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings input[type=range]{height:44px}
- html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings .settings-section-body>a{display:inline-block;padding-block:12px}
- html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings button.icon-button{min-width:44px;min-height:44px}
- html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings #help-toggle{font-size:13px}
- html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings label:has(>input[type=checkbox]){min-height:44px}
- html[data-edition="moonforest-0.3"] #motion-speed-dialog.game-settings input[type=checkbox]{width:20px;height:20px}
+ html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings :is(small,p,label,cite,summary,a,.touch-copy,.mouse-copy,.status-pill span,button:not(.icon-button):not(#close-motion-speed)){font-size:13px}
+ html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings :is(button,select,summary,input[type=number],input[type=text]){min-height:44px}
+ html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings button{min-width:44px}
+ html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings input[type=range]{height:44px}
+ html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings .settings-section-body>a{display:inline-block;padding-block:12px}
+ html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings button.icon-button{min-width:44px;min-height:44px}
+ html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings #help-toggle{font-size:13px}
+ html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings label:has(>input[type=checkbox]){min-height:44px}
+ html[data-edition="moonforest-0.4"] #motion-speed-dialog.game-settings input[type=checkbox]{width:20px;height:20px}
 }
 
 /* PC: the gold line sits clear of the quest panel's first line. */
 html[data-v03-vital]:has(#app[data-hud-input=pc]),html[data-v03-vital] #app[data-hud-input=pc]{--v03-quest-top:calc(clamp(20px,calc(4vh / var(--v03-ui,1)),44px) + 84px)}
 /* In-game text is never selectable or draggable (long-press menus too); only
    text fields are. Open specific areas only when asked. */
-html[data-edition="moonforest-0.3"] body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-html[data-edition="moonforest-0.3"] :is(input,textarea,select,[contenteditable="true"]){-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
-html[data-edition="moonforest-0.3"] img{-webkit-user-drag:none;user-drag:none}
+html[data-edition="moonforest-0.4"] body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html[data-edition="moonforest-0.4"] :is(input,textarea,select,[contenteditable="true"]){-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+html[data-edition="moonforest-0.4"] img{-webkit-user-drag:none;user-drag:none}
 
 /* Loading card: the prologue's haze over the map art. Two soft lights drift,
    dust rests over the art while the art itself breathes slowly. */
-html[data-edition="moonforest-0.3"] #loading-art{animation:v03-loading-drift 26s ease-in-out infinite alternate;filter:brightness(.8) saturate(.92)}
-html[data-edition="moonforest-0.3"] #loading::after{content:"";position:fixed;inset:0;z-index:1;pointer-events:none;
+html[data-edition="moonforest-0.4"] #loading-art{animation:v03-loading-drift 26s ease-in-out infinite alternate;filter:brightness(.8) saturate(.92)}
+html[data-edition="moonforest-0.4"] #loading::after{content:"";position:fixed;inset:0;z-index:1;pointer-events:none;
  background-image:radial-gradient(circle,#ffe8b8 0 1.4px,#0000 2.4px),radial-gradient(circle,#d8ceff 0 1.2px,#0000 2.2px),radial-gradient(circle,#fff3d6 0 1px,#0000 2px);
  background-size:230px 260px,310px 290px,170px 210px;background-position:0 0,90px 140px,40px 60px;
  opacity:.6}
 @keyframes v03-loading-drift{from{transform:scale(1.03) translate(-.8%,.4%)}to{transform:scale(1.1) translate(.8%,-.4%)}}
-@media (prefers-reduced-motion:reduce){html[data-edition="moonforest-0.3"] #loading-art,html[data-edition="moonforest-0.3"] #loading::after{animation:none}}
+@media (prefers-reduced-motion:reduce){html[data-edition="moonforest-0.4"] #loading-art,html[data-edition="moonforest-0.4"] #loading::after{animation:none}}
 
 /* ----- Prologue direction (2026-11-18): dream frame, cosmic entrance, wake ----- */
 .v03-opening-rim{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity 1.6s ease;
@@ -719,7 +719,7 @@ html[data-v03-ios] .v03-opening-plane.is-in:is([data-drift="reveal"],[data-drift
 }
 @keyframes v03-apple-reveal{0%{transform:scale(2.3) translate(23%,-26%)}22%{transform:scale(2.2) translate(22%,-25%)}100%{transform:scale(1.14) translate(0,6%)}}
 @keyframes v03-apple-fork{from{transform:scale(1.15)}to{transform:scale(2.9) translate(3%,-4%)}}
-html[data-v03-ios][data-edition="moonforest-0.3"] #loading::after{inset:0;height:auto;animation:none;will-change:auto}
+html[data-v03-ios][data-edition="moonforest-0.4"] #loading::after{inset:0;height:auto;animation:none;will-change:auto}
 html[data-v03-ios][data-v03-screen="opening"] #loading:not(.error)::after,html[data-v03-ios][data-v03-veil] #loading:not(.error)::after{content:none}
 
 /* Typewriter text (2026-11-19): the untyped rest keeps its place invisibly so wraps never jump. */
@@ -776,12 +776,12 @@ html[data-v03-cinema] #damage-numbers,html[data-v03-cinema] #app>.boss-hud{opaci
 html[data-v03-veil] #app>#loading:not(.error){background:#000!important}
 html[data-v03-veil] #app>#loading:not(.error)>*,html[data-v03-veil] #app>#loading:not(.error)::before,html[data-v03-veil] #app>#loading:not(.error)::after{visibility:hidden!important}
 /* PC: the strong-attack gauge rings the sword icon only (2026-11-20, user: it ran round the icon and the J key together; the button there is 72x40 with the icon in its left 40 px). */
-html[data-edition="moonforest-0.3"] #app[data-raster-hud][data-hud-input=pc] #attack-button.is-charging{box-shadow:none}
-html[data-edition="moonforest-0.3"] #app[data-raster-hud][data-hud-input=pc] #attack-button.is-charging::after{inset:auto;left:-1px;top:-1px;width:42px;height:42px}
+html[data-edition="moonforest-0.4"] #app[data-raster-hud][data-hud-input=pc] #attack-button.is-charging{box-shadow:none}
+html[data-edition="moonforest-0.4"] #app[data-raster-hud][data-hud-input=pc] #attack-button.is-charging::after{inset:auto;left:-1px;top:-1px;width:42px;height:42px}
 /* Touch (2026-12-17, user: HUD blur permanently off on mobile): align charging arc flush to the drawn
    golden rim of combat-press-4x4.png (inset 9.5%, ~81% diameter) instead of the old outer 100% blur disc. */
-html[data-edition="moonforest-0.3"] #app[data-raster-hud][data-hud-input=touch] #attack-button.is-charging{box-shadow:none}
-html[data-edition="moonforest-0.3"] #app[data-raster-hud][data-hud-input=touch] #attack-button.is-charging::after{inset:calc(9.5% - 3px);background:conic-gradient(#ffe6a8 calc(var(--charge-progress,0)*1turn),#c8a66044 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3.5px),#000 0);mask:radial-gradient(farthest-side,transparent calc(100% - 3.5px),#000 0);filter:drop-shadow(0 0 4px #f5cf7a99)}
+html[data-edition="moonforest-0.4"] #app[data-raster-hud][data-hud-input=touch] #attack-button.is-charging{box-shadow:none}
+html[data-edition="moonforest-0.4"] #app[data-raster-hud][data-hud-input=touch] #attack-button.is-charging::after{inset:calc(9.5% - 3px);background:conic-gradient(#ffe6a8 calc(var(--charge-progress,0)*1turn),#c8a66044 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3.5px),#000 0);mask:radial-gradient(farthest-side,transparent calc(100% - 3.5px),#000 0);filter:drop-shadow(0 0 4px #f5cf7a99)}
 
 /* Combat effects in the settings (slow-fx.js) */
 .v03-slowfx-note{margin:0;font-size:13px;opacity:.8}
@@ -793,7 +793,7 @@ html[data-edition="moonforest-0.3"] #app[data-raster-hud][data-hud-input=touch] 
 .v03-slowfx-row:has(input:disabled){opacity:.45}
 
 /* A line over a speaker's head (play-hud.js setBubble/moveBubble): the point is the bubble's bottom centre. */
-html[data-edition="moonforest-0.3"] .map-travel[data-state=far]{display:none!important}
+html[data-edition="moonforest-0.4"] .map-travel[data-state=far]{display:none!important}
 .v03-place{position:absolute;left:50%;top:34%;display:flex;flex-direction:column;align-items:center;gap:clamp(6px,calc(1.4vmin / var(--v03-ui,1)),12px);padding:clamp(12px,calc(2.4vmin / var(--v03-ui,1)),20px) clamp(40px,calc(9vmin / var(--v03-ui,1)),84px);pointer-events:none;text-align:center;opacity:0;transform:translate(-50%,-50%);background:radial-gradient(ellipse at center,#0b0f0dd9 0,#0b0f0d80 46%,#0b0f0d00 72%)}
 .v03-place.is-shown{animation:v03-place 4.2s ease forwards}
 @keyframes v03-place{0%{opacity:0;transform:translate(-50%,-50%) scale(1.1)}15%,76%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-58%) scale(1)}}
@@ -824,10 +824,10 @@ html[lang=ko] .v03-bubble-body{word-break:keep-all}
 @keyframes v03-float-up{from{opacity:0;transform:translate(-6px,6px) scale(.9)}25%{opacity:1}to{opacity:0;transform:translate(10px,-22px) scale(1.08)}}
 
 /* Map loading: the place and a tip over the art (loading-lore.js). Small blocks; only their opacity and transform move. */
-html[data-edition="moonforest-0.3"] #loading-art{transition:opacity .35s ease}
-html[data-edition="moonforest-0.3"] #loading-info,html[data-edition="moonforest-0.3"] #loading .loading-track{transition:opacity .45s ease .25s}
-html[data-edition="moonforest-0.3"] #loading[data-art=pending]:not(.error)>*{opacity:0!important;transition:none!important}
-html[data-edition="moonforest-0.3"] #loading::before{background:linear-gradient(to top,rgba(0,0,0,.84),rgba(0,0,0,.5) 26%,transparent 60%)}
+html[data-edition="moonforest-0.4"] #loading-art{transition:opacity .35s ease}
+html[data-edition="moonforest-0.4"] #loading-info,html[data-edition="moonforest-0.4"] #loading .loading-track{transition:opacity .45s ease .25s}
+html[data-edition="moonforest-0.4"] #loading[data-art=pending]:not(.error)>*{opacity:0!important;transition:none!important}
+html[data-edition="moonforest-0.4"] #loading::before{background:linear-gradient(to top,rgba(0,0,0,.84),rgba(0,0,0,.5) 26%,transparent 60%)}
 #loading .v03-lore{position:fixed;z-index:2;left:max(26px,env(safe-area-inset-left));bottom:clamp(118px,25vh,200px);max-width:min(640px,calc(100vw - 52px));font-family:var(--v03-font);text-shadow:0 2px 8px #000,0 0 2px #000;pointer-events:none;opacity:0;transform:translateY(10px);transition:opacity .9s ease .2s,transform .9s ease .2s}
 #loading .v03-lore.is-in{opacity:1;transform:none}
 .v03-lore-place{margin:0 0 8px!important;font-size:clamp(26px,5.2vmin,46px)!important;font-weight:700!important;letter-spacing:.08em;line-height:1.2;color:#f2dc9c}
@@ -861,7 +861,7 @@ html[data-v03-zoom] :is(.motion-speed-dialog,.help-dialog,.minimap-travel-dialog
 html[data-v03-zoom] :is(.mf-town-shop:not(.is-bench),.mf-character-menu,.mf-mount-palette,.v03-confirm){zoom:var(--v03-ui,1)}
 /* The HUD editor can set inline offsets on the boss template, which is also
    cloned for ordinary enemies. World labels already have canvas coordinates. */
-html[data-edition="moonforest-0.3"]:not([data-world]) #app>.boss-hud[data-hud="world"]{translate:none!important;scale:none!important;transform-origin:50% 0!important}
+html[data-edition="moonforest-0.4"] #app>.boss-hud[data-hud="world"]{translate:none!important;scale:none!important;transform-origin:50% 0!important}
 /* Touch: the attack button as the interaction button while one is on offer (interact-button.js, 2026-11-23). */
 #attack-button .v03-interact-face{display:none}
 #attack-button.v03-interact{position:relative}
@@ -876,14 +876,14 @@ html[data-v03-lock~=attack] #attack-button.v03-interact{opacity:1!important;filt
 @media (prefers-reduced-motion:reduce){#app #attack-button.v03-interact .v03-interact-face{animation:none}}
 
 /* Dim the artwork, leaving hit areas, potion counts and map markers intact. */
-html[data-edition="moonforest-0.3"]:not([data-world]) #app[data-hud-input=touch] .action-controls :is(#attack-button,#guard-button,#dodge-button,#run-button,#potion-button)>.hud-v1-sprite{opacity:.58}
-html[data-edition="moonforest-0.3"]:not([data-world]) #app[data-hud-input=touch] .action-controls :is(#attack-button,#guard-button,#dodge-button,#run-button,#potion-button):is([data-hud-sprite-state=press],[data-hud-sprite-state=held])>.hud-v1-sprite{opacity:.84}
-html[data-edition="moonforest-0.3"]:not([data-world]) #app[data-hud-input=touch] #attack-button.v03-interact .v03-interact-face{inset:10%;border:2px solid var(--mf-disc-rim);background:var(--mf-disc-face);box-shadow:none;color:var(--mf-disc-ink);opacity:var(--mf-touch-art)}
-html[data-edition="moonforest-0.3"]:not([data-world]) #app[data-hud-input=touch] #attack-button.v03-interact[data-v03-interact-wait] .v03-interact-face{opacity:.5}
-html[data-edition="moonforest-0.3"]:not([data-world]) #app[data-hud-input=touch] #attack-button.v03-interact:active .v03-interact-face{opacity:var(--mf-touch-art-press);transform:scale(var(--mf-press-scale))}
-html[data-edition="moonforest-0.3"]:not([data-world]) #app[data-hud-input=touch] #attack-button.v03-interact .v03-interact-face svg{width:52%;stroke-width:1.9}
-html[data-edition="moonforest-0.3"]:not([data-world]) #app[data-hud-input=touch] #attack-button.v03-interact .v03-interact-face b{display:none}
-html[data-edition="moonforest-0.3"]:not([data-world]) #app[data-hud-input=touch] #live-fps{font-variant-numeric:tabular-nums;font-size:clamp(12px,1.55vmin,13px);white-space:nowrap}
+html[data-edition="moonforest-0.4"] #app[data-hud-input=touch] .action-controls :is(#attack-button,#guard-button,#dodge-button,#run-button,#potion-button)>.hud-v1-sprite{opacity:.58}
+html[data-edition="moonforest-0.4"] #app[data-hud-input=touch] .action-controls :is(#attack-button,#guard-button,#dodge-button,#run-button,#potion-button):is([data-hud-sprite-state=press],[data-hud-sprite-state=held])>.hud-v1-sprite{opacity:.84}
+html[data-edition="moonforest-0.4"] #app[data-hud-input=touch] #attack-button.v03-interact .v03-interact-face{inset:10%;border:2px solid var(--mf-disc-rim);background:var(--mf-disc-face);box-shadow:none;color:var(--mf-disc-ink);opacity:var(--mf-touch-art)}
+html[data-edition="moonforest-0.4"] #app[data-hud-input=touch] #attack-button.v03-interact[data-v03-interact-wait] .v03-interact-face{opacity:.5}
+html[data-edition="moonforest-0.4"] #app[data-hud-input=touch] #attack-button.v03-interact:active .v03-interact-face{opacity:var(--mf-touch-art-press);transform:scale(var(--mf-press-scale))}
+html[data-edition="moonforest-0.4"] #app[data-hud-input=touch] #attack-button.v03-interact .v03-interact-face svg{width:52%;stroke-width:1.9}
+html[data-edition="moonforest-0.4"] #app[data-hud-input=touch] #attack-button.v03-interact .v03-interact-face b{display:none}
+html[data-edition="moonforest-0.4"] #app[data-hud-input=touch] #live-fps{font-variant-numeric:tabular-nums;font-size:clamp(12px,1.55vmin,13px);white-space:nowrap}
 /* Treasure chest prompt shares the unified .v03-prompt ribbon, gold hairlines, and keycap language. */
 .v03-prompt.mf-treasure-prompt{z-index:9;bottom:clamp(124px,calc(24vh / var(--v03-ui,1)),210px);min-height:46px;padding:7px 34px 7px 12px;background:linear-gradient(90deg,#101a1400,#101a14e0 14%,#101a14e0 76%,#101a1400);border:0;border-radius:0;color:#f4ead0;font-family:var(--v03-font);box-shadow:none}
 .v03-prompt.mf-treasure-prompt[hidden]{display:none}
@@ -928,7 +928,7 @@ html[data-edition] #app .joystick-hint{color:#ece0bcb3}
 .v03-hud :is(button,[tabindex]):focus-visible,.v03-bench :is(button,[tabindex]):focus-visible{outline:2px solid var(--mf-focus);outline-offset:3px}
 html[data-edition] :where(button,[tabindex],a,select,input,summary,textarea):focus-visible{outline:2px solid var(--mf-focus);outline-offset:3px}
 /* Shared 0.2 controls inside #app: the same focus ring colour in 0.3 (commercial-ui.css:3 keeps #f2d592 for 0.2). */
-html[data-edition="moonforest-0.3"] #app[data-commercial-ui] :is(button,select,input):focus-visible{outline-color:var(--mf-focus)}
+html[data-edition="moonforest-0.4"] #app[data-commercial-ui] :is(button,select,input):focus-visible{outline-color:var(--mf-focus)}
 /* ----- 2026-11-27 questui: the quest panel as pages (quest-pages.js). Page 1 the main
    quest, then every accepted errand; the count line shows only with errands. The strip
    moves by transform alone; reduced motion turns pages at once. The arrows draw 24 px
@@ -1113,24 +1113,24 @@ select.mf-native-select{position:absolute!important;width:1px!important;height:1
 
 /* The screen after "끝내기" (main.js .story-game-exit, 2026-12-02 user: Korean only, another typeface): the game's own
    type and tone. Static once shown; only the small inner block fades in. */
-html[data-edition="moonforest-0.3"] .story-game-exit{box-sizing:border-box;padding:max(24px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));background:radial-gradient(ellipse at 50% 42%,#16261d 0,var(--v03-ink) 78%);color:var(--v03-text);font-family:var(--v03-font)}
-html[data-edition="moonforest-0.3"] .story-game-exit>div{display:grid;justify-items:center;gap:clamp(12px,2.6vmin,22px);max-width:min(34rem,88vw);animation:v03-exit-in .5s ease both}
-html[data-edition="moonforest-0.3"] .story-game-exit h1{margin:0;font-size:clamp(22px,4.6vmin,38px);font-weight:400;line-height:1.35;letter-spacing:.12em;color:var(--v03-gold);text-shadow:0 2px 10px #000}
-html[data-edition="moonforest-0.3"] .story-game-exit h1::after{content:'';display:block;width:min(11rem,48vw);height:1px;margin:clamp(12px,2.4vmin,20px) auto 0;background:linear-gradient(90deg,transparent,var(--mf-line-mid),transparent)}
-html[data-edition="moonforest-0.3"] .story-game-exit p{margin:0;font-size:clamp(14px,2.3vmin,18px);line-height:1.7;opacity:.82}
-html[data-edition="moonforest-0.3"] .story-game-exit button{min-height:48px;min-width:min(13rem,70vw);margin-top:clamp(4px,1.2vmin,10px);padding:10px 28px;border:1px solid var(--mf-line-mid);border-radius:.45rem;background:linear-gradient(160deg,var(--mf-panel-raised),var(--mf-panel));color:var(--v03-text);font:inherit;font-size:clamp(15px,2.5vmin,19px);letter-spacing:.1em;cursor:pointer;transition:transform .12s ease}
-html[data-edition="moonforest-0.3"] .story-game-exit button:active{transform:scale(var(--mf-press-scale,.94))}
-html[data-edition="moonforest-0.3"][lang=ko] .story-game-exit :is(h1,p){word-break:keep-all}
+html[data-edition="moonforest-0.4"] .story-game-exit{box-sizing:border-box;padding:max(24px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));background:radial-gradient(ellipse at 50% 42%,#16261d 0,var(--v03-ink) 78%);color:var(--v03-text);font-family:var(--v03-font)}
+html[data-edition="moonforest-0.4"] .story-game-exit>div{display:grid;justify-items:center;gap:clamp(12px,2.6vmin,22px);max-width:min(34rem,88vw);animation:v03-exit-in .5s ease both}
+html[data-edition="moonforest-0.4"] .story-game-exit h1{margin:0;font-size:clamp(22px,4.6vmin,38px);font-weight:400;line-height:1.35;letter-spacing:.12em;color:var(--v03-gold);text-shadow:0 2px 10px #000}
+html[data-edition="moonforest-0.4"] .story-game-exit h1::after{content:'';display:block;width:min(11rem,48vw);height:1px;margin:clamp(12px,2.4vmin,20px) auto 0;background:linear-gradient(90deg,transparent,var(--mf-line-mid),transparent)}
+html[data-edition="moonforest-0.4"] .story-game-exit p{margin:0;font-size:clamp(14px,2.3vmin,18px);line-height:1.7;opacity:.82}
+html[data-edition="moonforest-0.4"] .story-game-exit button{min-height:48px;min-width:min(13rem,70vw);margin-top:clamp(4px,1.2vmin,10px);padding:10px 28px;border:1px solid var(--mf-line-mid);border-radius:.45rem;background:linear-gradient(160deg,var(--mf-panel-raised),var(--mf-panel));color:var(--v03-text);font:inherit;font-size:clamp(15px,2.5vmin,19px);letter-spacing:.1em;cursor:pointer;transition:transform .12s ease}
+html[data-edition="moonforest-0.4"] .story-game-exit button:active{transform:scale(var(--mf-press-scale,.94))}
+html[data-edition="moonforest-0.4"][lang=ko] .story-game-exit :is(h1,p){word-break:keep-all}
 @keyframes v03-exit-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-@media(prefers-reduced-motion:reduce){html[data-edition="moonforest-0.3"] .story-game-exit>div{animation:none}}
-html[data-edition="moonforest-0.3"] #minimap-travel-dialog small,html[data-edition="moonforest-0.3"] #minimap-travel-dialog .minimap-travel-status{font-size:max(12px,.82rem)}
-@media (pointer:coarse){html[data-edition="moonforest-0.3"] #minimap-travel-dialog small,html[data-edition="moonforest-0.3"] #minimap-travel-dialog .minimap-travel-status{font-size:max(13px,.86rem)}}
+@media(prefers-reduced-motion:reduce){html[data-edition="moonforest-0.4"] .story-game-exit>div{animation:none}}
+html[data-edition="moonforest-0.4"] #minimap-travel-dialog small,html[data-edition="moonforest-0.4"] #minimap-travel-dialog .minimap-travel-status{font-size:max(12px,.82rem)}
+@media (pointer:coarse){html[data-edition="moonforest-0.4"] #minimap-travel-dialog small,html[data-edition="moonforest-0.4"] #minimap-travel-dialog .minimap-travel-status{font-size:max(13px,.86rem)}}
 html[data-v03-parry-counter] #app #attack-button{box-shadow:0 0 0 2px #ffd87a,0 0 14px #ff9a4a99;border-radius:50%}
 html[data-v03-parry-counter] #app[data-raster-hud][data-hud-input=touch] #attack-button:not(.is-charging):not(.v03-interact)::after{content:"";position:absolute;inset:calc(9.5% - 2.5px);border-radius:50%;pointer-events:none;z-index:2;border:2px solid #ffd87a;box-shadow:0 0 12px #ff9a4a99}
-html[data-edition="moonforest-0.3"] #app[data-raster-hud][data-hud-input=touch] #potion-button.healing::after{content:"";position:absolute;inset:calc(9.5% - 2px);border-radius:50%;pointer-events:none;z-index:2;border:2px solid #a6f7c2;box-shadow:0 0 10px #6cdb9688}
+html[data-edition="moonforest-0.4"] #app[data-raster-hud][data-hud-input=touch] #potion-button.healing::after{content:"";position:absolute;inset:calc(9.5% - 2px);border-radius:50%;pointer-events:none;z-index:2;border:2px solid #a6f7c2;box-shadow:0 0 10px #6cdb9688}
 
 /* 0.3 minimap time & weather HUD chip (sits cleanly to the left of the circular minimap so it never collides with the potion button below on phones) */
-html[data-edition="moonforest-0.3"] #dot-minimap:has(.v03-sky-chip){contain:none;overflow:visible}
+html[data-edition="moonforest-0.4"] #dot-minimap:has(.v03-sky-chip){contain:none;overflow:visible}
 .v03-sky-chip{position:absolute;right:calc(100% + 8px);top:22px;display:inline-flex;align-items:center;gap:5px;padding:3px 9px 3px 8px;border-radius:5px 2px 2px 5px;border-right:2px solid #d9bf78aa;background:linear-gradient(90deg,#101d1666,#101d16cc 28%,#101d16d8);color:#f0e5c7;font:12px/1.35 var(--v03-font,MoonforestUI,sans-serif);letter-spacing:.04em;white-space:nowrap;text-shadow:0 1px 2px #000;pointer-events:none;box-shadow:0 2px 6px #0005}
 .v03-sky-chip[hidden]{display:none}
 .v03-sky-chip>i{width:14px;height:14px;display:inline-flex;align-items:center;justify-content:center;color:#f3cf78;flex-shrink:0}

@@ -36,7 +36,7 @@ function primitivesOnly(value,path='modelWait'){
 
 // The plains with only the village-approach placements: the plan is that one asset, level 0.
 function plains(t){
- const saved=globalThis.location;globalThis.location={href:'https://diag.test/game/moonforest-0.3.html?character=warrior-plains',search:'?character=warrior-plains'};t.after(()=>globalThis.location=saved);
+ const saved=globalThis.location;globalThis.location={href:'https://diag.test/game/moonforest-0.4.html?character=warrior-plains',search:'?character=warrior-plains'};t.after(()=>globalThis.location=saved);
  t.mock.method(globalThis,'fetch',async url=>new Response(readFileSync(new URL(new URL(url).pathname.split('/').at(-1),base))));
  const engine=new NullEngine(),world=createWorld(engine,{plains:true,village:true,touchDevice:false});t.after(()=>engine.dispose());
  engine.getCaps().instancedArrays=true; // as leak-probe.mjs: village placements draw as hardware instances

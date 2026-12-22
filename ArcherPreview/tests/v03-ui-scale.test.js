@@ -70,7 +70,7 @@ test('zoomed rules divide their viewport units by the UI scale',()=>{
 });
 
 test('large-screen panel zoom applies to fixed boss HP only, never to world coordinates in 0.3',()=>{
- const {document}=parseHTML('<html data-v03-zoom data-edition="moonforest-0.3"><body><div id="app"><section class="boss-hud"></section></div></body></html>');
+ const {document}=parseHTML('<html data-v03-zoom data-edition="moonforest-0.4"><body><div id="app"><section class="boss-hud"></section></div></body></html>');
  const bar=document.querySelector('section');
  const zoomRule=css.match(/(html\[data-v03-zoom\][^{]+)\{zoom:var\(--v03-ui,1\)\}/)[1];
  bar.dataset.hud='fixed';assert.equal(bar.matches(zoomRule),true);

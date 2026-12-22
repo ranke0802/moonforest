@@ -303,9 +303,9 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   if(!quest||replaying||api.settleQuest)return;
   const reward=rewardOf(quest).reward??{},parts=[],summary={xp:0,gold:0,potions:0,armor:null};
   const xp=api.creditQuestExperience?.([quest.id]);if(xp>0){parts.push(t('reward.xp',{n:xp}));summary.xp=xp;}
-  try{if(reward.gold&&api.creditGold?.('v03-quest-'+quest.id,reward.gold)){parts.push(t('reward.gold',{n:reward.gold}));summary.gold=reward.gold;}}catch(error){console.warn('[MoonForest 0.3] gold reward',error);}
-  try{if(reward.potions){const n=api.addPotions?.(reward.potions)??0;if(n>0){parts.push(t('reward.potions',{n}));summary.potions=n;}}}catch(error){console.warn('[MoonForest 0.3] potion reward',error);}
-  try{if(reward.armor&&api.grantArmor?.(reward.armor)){parts.push(t('reward.armor.'+reward.armor));summary.armor=reward.armor;}}catch(error){console.warn('[MoonForest 0.3] armor reward',error);}
+  try{if(reward.gold&&api.creditGold?.('v03-quest-'+quest.id,reward.gold)){parts.push(t('reward.gold',{n:reward.gold}));summary.gold=reward.gold;}}catch(error){console.warn('[MoonForest 0.4] gold reward',error);}
+  try{if(reward.potions){const n=api.addPotions?.(reward.potions)??0;if(n>0){parts.push(t('reward.potions',{n}));summary.potions=n;}}}catch(error){console.warn('[MoonForest 0.4] potion reward',error);}
+  try{if(reward.armor&&api.grantArmor?.(reward.armor)){parts.push(t('reward.armor.'+reward.armor));summary.armor=reward.armor;}}catch(error){console.warn('[MoonForest 0.4] armor reward',error);}
   announceReward(parts,summary);
  }
  function refresh(){
@@ -353,8 +353,8 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   if(replaying||api.settleQuest)return;
   const reward=errand.reward??{},parts=[],summary={xp:0,gold:0,potions:0,armor:null,special:isSpecial?{kind:'done',title:errand.title}:null};
   const xp=api.creditQuestExperience?.([errand.id]);if(xp>0){parts.push(t('reward.xp',{n:xp}));summary.xp=xp;}
-  try{if(reward.gold&&api.creditGold?.(errand.goldSource??'v03-errand-'+errand.id,reward.gold)){parts.push(t('reward.gold',{n:reward.gold}));summary.gold=reward.gold;}}catch(error){console.warn('[MoonForest 0.3] errand gold',error);}
-  try{if(reward.potions){const n=api.addPotions?.(reward.potions)??0;if(n>0){parts.push(t('reward.potions',{n}));summary.potions=n;}}}catch(error){console.warn('[MoonForest 0.3] errand potions',error);}
+  try{if(reward.gold&&api.creditGold?.(errand.goldSource??'v03-errand-'+errand.id,reward.gold)){parts.push(t('reward.gold',{n:reward.gold}));summary.gold=reward.gold;}}catch(error){console.warn('[MoonForest 0.4] errand gold',error);}
+  try{if(reward.potions){const n=api.addPotions?.(reward.potions)??0;if(n>0){parts.push(t('reward.potions',{n}));summary.potions=n;}}}catch(error){console.warn('[MoonForest 0.4] errand potions',error);}
   if(parts.length)announceReward(parts,summary);
   else if(isSpecial&&onReward)rewardNotices.push({text:'',summary,wait:BOSS_NOTICE_DELAY});
  }
@@ -739,7 +739,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
     }
     if(ok!==false&&tune)tuneFoes(step.summon?.kind??step.kind,tune);
     if(ok!==false&&!disposed&&step.arrival)hud.flash(step.arrival);
-   }catch(error){console.warn('[MoonForest 0.3] story fight unavailable',error);}
+   }catch(error){console.warn('[MoonForest 0.4] story fight unavailable',error);}
    finally{warning?.abort();staged.busy=false;staged.key=key;staged.next=guide.time+4;}
   })();
  }
@@ -764,7 +764,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   // overdraw around the player where the combat effects already are.
   const opening=log.quest()?.id==='M00'&&log.step()?.id==='fight';
   if(!createGuide||guide.failed||talking||dialogue.open||!player||!(log.step()||questPage||afterLine())||opening||combatLocksTravel()){guide.visual?.hide();guide.key=null;guide.shown=false;guide.ox=0;guide.oy=0;guide.oz=0;guide.waitSpin=0;return;}
-  try{guide.visual??=createGuide(api.world.scene);}catch(error){guide.failed=true;console.warn('[MoonForest 0.3] guide light unavailable',error);return;}
+  try{guide.visual??=createGuide(api.world.scene);}catch(error){guide.failed=true;console.warn('[MoonForest 0.4] guide light unavailable',error);return;}
   // Its explanation card comes with the light's first appearance (once per record).
   trigger('guide-shown');
   const target=guideTarget(player),time=guide.time,blend=1-Math.exp(-dt*1.6);
@@ -851,7 +851,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  }
  function markFor(id,npc=null){const step=log.step();return step?.type==='talk'&&log.isTarget(id)?(step.turnIn?'!':'?'):(npc?.waves===false?quietMarks:errandMarks).get(id)??null;}
  function updateMarkers(player){
-  if(createMarkers&&!markers&&cast.length){try{markers=createMarkers(api.world.scene);}catch(error){console.warn('[MoonForest 0.3] quest markers unavailable',error);createMarkers=null;}}
+  if(createMarkers&&!markers&&cast.length){try{markers=createMarkers(api.world.scene);}catch(error){console.warn('[MoonForest 0.4] quest markers unavailable',error);createMarkers=null;}}
   markCount=0;marksChanged=markerMap!==mapId;markerMap=mapId;
   for(const member of cast){
    // No quest mark over a head that has a speech bubble on it.
@@ -913,8 +913,8 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  // once its shaders exist; the dust needs its texture ready, which it is by then).
  function warmStoryVisuals(){
   if(!api.world?.scene)return;
-  try{if(createGuide&&!guide.failed){guide.visual??=createGuide(api.world.scene);guide.visual.warm?.();}}catch(error){console.warn('[MoonForest 0.3] guide warm skipped',error);}
-  try{if(createMarkers){markers??=createMarkers(api.world.scene);markers.warm?.();}}catch(error){console.warn('[MoonForest 0.3] marker warm skipped',error);}
+  try{if(createGuide&&!guide.failed){guide.visual??=createGuide(api.world.scene);guide.visual.warm?.();}}catch(error){console.warn('[MoonForest 0.4] guide warm skipped',error);}
+  try{if(createMarkers){markers??=createMarkers(api.world.scene);markers.warm?.();}}catch(error){console.warn('[MoonForest 0.4] marker warm skipped',error);}
  }
  // The coin material was prepared at page load under the title's lights; the
  // variant used in play differed and was built in the frame of the first kill
@@ -937,7 +937,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   const hide=props.some(prop=>prop.id==='v03-opening-wagon')?ambushHide(id):null;
   // The wagon first; then the wolf's cover: copies of the map's own bushes
   // (the placement runtime cannot load a new asset type: its cache is full).
-  if(props.length)void Promise.resolve(api.placeProps?.(props)).then(()=>{if(!disposed)poseWagonForStory();}).catch(error=>console.warn('[MoonForest 0.3] story scenery unavailable',error));
+  if(props.length)void Promise.resolve(api.placeProps?.(props)).then(()=>{if(!disposed)poseWagonForStory();}).catch(error=>console.warn('[MoonForest 0.4] story scenery unavailable',error));
   if(hide)placeCover(hide);
   // The driver's wagon has its horse in the shafts.
   const wagon=props.find(prop=>prop.asset==='covered-wagon');
@@ -1009,10 +1009,10 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    if(npc.map!==id||npc.clue&&!log.isTarget(npc.id)||!npcHere(npc))continue;
    try{
     const member=addMember(npc,world,scene,openingSignal);if(npc.id==='driver')driverMember=member;
-   }catch(error){console.warn('[MoonForest 0.3] cast member unavailable',npc.id,error);}
+   }catch(error){console.warn('[MoonForest 0.4] cast member unavailable',npc.id,error);}
   }
   // Decoration only: a failure (or a stand-in scene) never stops the cast.
-  scenery?.dispose();scenery=null;try{scenery=createSceneryItems(scene,id,{heightAt:(x,z)=>world.terrain?.heightAt?.(x,z)??0});}catch(error){if(typeof scene?.getUniqueId==='function')console.warn('[MoonForest 0.3] map scenery skipped',error);}
+  scenery?.dispose();scenery=null;try{scenery=createSceneryItems(scene,id,{heightAt:(x,z)=>world.terrain?.heightAt?.(x,z)??0});}catch(error){if(typeof scene?.getUniqueId==='function')console.warn('[MoonForest 0.4] map scenery skipped',error);}
   castMap=id;castSettled=settleCast();
  }
  // Forest clues (NPCS clue, M07): one appears when its step starts waiting on it and goes
@@ -1024,7 +1024,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    const index=cast.findIndex(member=>member.npc===npc),want=npc.clue?log.isTarget(npc.id):npcHere(npc);
    if(want&&index<0){
     try{const member=addMember(npc,world,scene);if(npc.walkIn)walkIn(member,world);}
-    catch(error){console.warn('[MoonForest 0.3] clue unavailable',npc.id,error);}
+    catch(error){console.warn('[MoonForest 0.4] clue unavailable',npc.id,error);}
    }else if(!want&&index>=0){
     const [member]=cast.splice(index,1);if(near===member){near=null;setPrompt(null);}
     if(member.showingQuestMark)markers?.set(npc.id,null);member.visual.dispose();
@@ -1475,11 +1475,12 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
  const ARMS=/^(Golden_Oathblade|Bunnyguard_Shield)( \/|$)/;
  function hideArms(root,hide){
   if(hide){scene.arms=[];for(const mesh of root.getChildMeshes?.(false)??[])if(ARMS.test(mesh.name)&&mesh.isEnabled(false)){mesh.setEnabled(false);scene.arms.push(mesh);}}
-  else{for(const mesh of scene.arms??[])if(!mesh.isDisposed?.())mesh.setEnabled(true);scene.arms=null;}
+  // The gear was put on while he slept: a shield that is not worn stays away (0.4 starts without one).
+  else{const bare=api.shieldWorn?.()===false;for(const mesh of scene.arms??[])if(!mesh.isDisposed?.()&&!(bare&&mesh.name.startsWith('Bunnyguard_Shield')))mesh.setEnabled(true);scene.arms=null;}
  }
  function startSleepPose(){
   const root=api.getPlayer?.(),bscene=api.world?.scene;if(!root||!bscene)return;
-  let pose=sitPoses.get(root);if(!pose){try{pose=createSitPose(root);}catch(error){console.warn('[MoonForest 0.3] sit pose skipped',error);return;}sitPoses.set(root,pose);}
+  let pose=sitPoses.get(root);if(!pose){try{pose=createSitPose(root);}catch(error){console.warn('[MoonForest 0.4] sit pose skipped',error);return;}sitPoses.set(root,pose);}
   hideArms(root,true);
   scene.sleepWeight=1;scene.doze=1;scene.hipsAbove=0;scene.sleepObserver=bscene.onBeforeRenderObservable.add(()=>{if(scene.active&&scene.sleeping){pose.apply(scene.sleepWeight,scene.doze);scene.hipsAbove=pose.hipsAbove();}});scene.sleepScene=bscene;scene.sleepRoot=root;
  }
@@ -1695,7 +1696,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   const blocks=[box('v03-story-wagon-'+state,along,across,halfWidth,halfDepth)];
   if(!up)blocks.push(box('v03-story-horse-down',3.45,.15,.65,1.15));
   try{const next=createAuthoredPlacementNavigation(base,blocks,'v03-wagon-'+(++blockSerial),{removedIds:['v03-story-wagon-up','v03-story-wagon-down','v03-story-horse-down']});world.navigation=next;navOurs=new WeakRef(next);blockState=state;}
-  catch(error){console.warn('[MoonForest 0.3] wagon collision skipped',error);blockState=state;}
+  catch(error){console.warn('[MoonForest 0.4] wagon collision skipped',error);blockState=state;}
  }
  // ----- talking is safe (2026-11-20, user) -----
  // The world keeps moving while a conversation is open (it used to freeze),
@@ -1890,7 +1891,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   combatState.justCount++;if(slowSetting().on)slow.left=Math.max(slow.left,JUST_SLOW);
   const controller=api.getController?.();if(controller&&Number.isFinite(controller.stamina))controller.stamina=Math.min(controller.maxStamina??100,controller.stamina+JUST_REFUND);
   hud.flash(t('combat.justGuard'),{now:true,seconds:1.3});api.playSound?.(SIGNATURE_SFX.emberParry,{volume:.75});if(SIGNATURE_SFX.emberParryAccent)api.playSound?.(SIGNATURE_SFX.emberParryAccent,{volume:.45,rate:1.25});
-  try{onJustGuard?.(foe);}catch(error){console.warn('[MoonForest 0.3] just guard reward',error);}
+  try{onJustGuard?.(foe);}catch(error){console.warn('[MoonForest 0.4] just guard reward',error);}
  }
  // ----- first-fight tutorial (story-coach-drill.js, R5) -----
  const coachDrill=createCoachDrillController({
@@ -2070,7 +2071,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    cancelOpeningCast();
    if(!started)return false;
    cancelRaidWarning();
-   if(scene.active){try{endScene();}catch(error){console.warn('[MoonForest 0.3] scene left open',error);scene.active=false;showPlayer(true);api.input.setSuspended(false);}}
+   if(scene.active){try{endScene();}catch(error){console.warn('[MoonForest 0.4] scene left open',error);scene.active=false;showPlayer(true);api.input.setSuspended(false);}}
    scene.pending=false;scene.pendingFor=0;
    try{dialogue.cancel();}catch{/* nothing open */}talking=false;
    elenaFight.reset();heldDefeat=null;
@@ -2124,7 +2125,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
     }
    }
    // It waits for the wolf and the driver to be there (a few seconds at most): the stage stays covered meanwhile (boot.js).
-   if(scene.pending){scene.pendingFor=(scene.pendingFor??0)+dt;try{if(beginAmbushScene()||scene.pendingFor>4){scene.pending=false;scene.pendingFor=0;}}catch(error){scene.pending=false;scene.pendingFor=0;console.warn('[MoonForest 0.3] ambush scene skipped',error);scene.active=false;releaseWolf(scene.wolf);api.input.setSuspended(false);}}
+   if(scene.pending){scene.pendingFor=(scene.pendingFor??0)+dt;try{if(beginAmbushScene()||scene.pendingFor>4){scene.pending=false;scene.pendingFor=0;}}catch(error){scene.pending=false;scene.pendingFor=0;console.warn('[MoonForest 0.4] ambush scene skipped',error);scene.active=false;releaseWolf(scene.wolf);api.input.setSuspended(false);}}
    const reading=log.step();
    // early (QUESTS): the camp's resident of this kind already fell on this visit (it does not come back until the next one).
    if(reading?.early&&reading.type==='defeat'&&reading.map===mapId&&visitKills.has(reading.kind)&&!livingFoe(reading.kind)){visitKills.delete(reading.kind);emit({type:'defeat',kind:reading.kind,map:mapId});}
@@ -2138,7 +2139,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    clueItems(dt);
    waves.update(dt,mapId,talking||dialogue.open);
    hidePlacedWagon();updateCover(dt);
-   if(scene.active){try{updateScene(dt);}catch(error){console.warn('[MoonForest 0.3] ambush scene stopped',error);try{endScene();}catch{scene.active=false;showPlayer(true);api.input.setSuspended(false);}}cinema(scene.active);coach(0);updateGuide(dt,null);updateBubble(dt);return;}
+   if(scene.active){try{updateScene(dt);}catch(error){console.warn('[MoonForest 0.4] ambush scene stopped',error);try{endScene();}catch{scene.active=false;showPlayer(true);api.input.setSuspended(false);}}cinema(scene.active);coach(0);updateGuide(dt,null);updateBubble(dt);return;}
    // Elena's turn plays as a short cut: captions and lines only, nothing else moves on.
    elenaInput.mapId=mapId;elenaInput.step=log.step();elenaInput.player=api.getPlayer?.()??null;
    elenaFight.update(dt,elenaInput);elenaInput.step=null;elenaInput.player=null;

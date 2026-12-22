@@ -127,16 +127,16 @@ export function createWagonModel({scene,wagon,heightAt=()=>0,shadows=null,signal
   const body=new TransformNode('v03-story-wagon-body',scene);body.parent=root;body.rotation.y=WAGON_MODEL.turn;
   for(const node of container.rootNodes)node.parent=body;
   // Before the toon, outlines and shadows: those go to the cut wheel meshes as to the rest.
-  try{const main=container.meshes.reduce((best,mesh)=>(mesh.getTotalVertices?.()??0)>(best?.getTotalVertices?.()??0)?mesh:best,null);if(main)wheels=cutWheels(container,main);}catch(error){wheels=[];console.warn('[MoonForest 0.3] wagon wheels stay fixed',error);}
+  try{const main=container.meshes.reduce((best,mesh)=>(mesh.getTotalVertices?.()??0)>(best?.getTotalVertices?.()??0)?mesh:best,null);if(main)wheels=cutWheels(container,main);}catch(error){wheels=[];console.warn('[MoonForest 0.4] wagon wheels stay fixed',error);}
   for(const mesh of container.meshes){mesh.isPickable=false;mesh.receiveShadows=true;}
   // Before the outline shells are added: the model's own vertices only.
-  try{contact=outlinePoints(root,container.meshes);}catch(error){console.warn('[MoonForest 0.3] wagon outline points skipped',error);}
+  try{contact=outlinePoints(root,container.meshes);}catch(error){console.warn('[MoonForest 0.4] wagon outline points skipped',error);}
   // The canopy is seen from inside in the opening (the warrior wakes under it).
   for(const mesh of container.meshes)if(mesh.material)mesh.material.backFaceCulling=false;
   // Painted like the other actors (2026-11-19, user: it had no cartoon shading
   // and no shadow): the monsters' unlit toon material and character bands.
-  try{applyMonsterToon(container);for(const mesh of container.meshes){mesh.metadata={...mesh.metadata,characterStyleOverrideGroup:'wolf'};if(mesh.material?.metadata?.moonforestMonsterToon)container.own(mesh.material);}}catch(error){console.warn('[MoonForest 0.3] wagon toon skipped',error);}
-  try{attachCharacterOutlines(container,'wolf',{skipBoneProof:true});}catch(error){console.warn('[MoonForest 0.3] wagon outline skipped',error);}
+  try{applyMonsterToon(container);for(const mesh of container.meshes){mesh.metadata={...mesh.metadata,characterStyleOverrideGroup:'wolf'};if(mesh.material?.metadata?.moonforestMonsterToon)container.own(mesh.material);}}catch(error){console.warn('[MoonForest 0.4] wagon toon skipped',error);}
+  try{attachCharacterOutlines(container,'wolf',{skipBoneProof:true});}catch(error){console.warn('[MoonForest 0.4] wagon outline skipped',error);}
   // Casts on the ground like the wolf (outline hulls excluded); removed on dispose.
   if(shadows)for(const mesh of container.meshes)if(mesh.getTotalVertices?.()>0&&!mesh.metadata?.moonforestOutline&&!/outline/i.test(mesh.name)){shadows.addShadowCaster(mesh,false);casters.push(mesh);}
   // The shafts move on their own node (the outline shell is the mesh's child).
@@ -160,12 +160,12 @@ export function createWagonModel({scene,wagon,heightAt=()=>0,shadows=null,signal
    // Keep the story wagon hidden during async shader warm-up so scene.render() never draws
    // un-warmed meshes on the first frame yield (S23 12-12: 146.1 ms drawSubmissionMs stall).
    root.setEnabled(false);
-   try{await prepareModelShaders(container,{preparation:job,shadows,includeInstanceVariants:false,keepPrograms:true});}catch(error){if(disposed||signal?.aborted)return null;console.warn('[MoonForest 0.3] wagon shader warm skipped',error);}
+   try{await prepareModelShaders(container,{preparation:job,shadows,includeInstanceVariants:false,keepPrograms:true});}catch(error){if(disposed||signal?.aborted)return null;console.warn('[MoonForest 0.4] wagon shader warm skipped',error);}
    finally{if(!disposed&&root&&!root.isDisposed?.())root.setEnabled(true);}
   }
   if(disposed){container.dispose();container=null;root?.dispose();root=null;return null;}
   return root;
- })().catch(error=>{if(!disposed)console.warn('[MoonForest 0.3] story wagon unavailable',error);return null;});
+ })().catch(error=>{if(!disposed)console.warn('[MoonForest 0.4] story wagon unavailable',error);return null;});
  return {
   ready,
   get root(){return root;},

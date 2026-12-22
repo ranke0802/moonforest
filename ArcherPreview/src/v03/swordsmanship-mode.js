@@ -1,6 +1,9 @@
-// MoonForest 0.3 Medieval Swordsmanship Mode setting (default OFF).
-// When enabled AND no shield is equipped, the attack button / left-click hold becomes
-// the 8-direction Liechtenauer Dynamic Lever combat system.
+// The two-handed longsword is how Rika fights (0.4, 2026-12-22, user: "검술이 기본인 형태로").
+// With no shield worn, holding the attack button (or the left click) and dragging takes one of eight
+// guards; going from one guard to another is a cut. A shield in the shield slot brings back the
+// one-handed sword and shield. The switch below turns the guards off for anyone who only wants to tap.
+// One defensive button (F): meets a blow with the blade; against a foe within arm's reach that is not striking it grapples.
+export const SWORD_GUARD_ICON = '<svg class="is-blade" viewBox="0 0 32 32" aria-hidden="true"><path d="M8 26 22.5 9.5 26 6l-1 5L10 27M7 20l6 6M5 28l3-3M20 4c-7 2-13 7-15 14"/></svg><svg class="is-grapple" viewBox="0 0 32 32" aria-hidden="true"><path d="M9 21c0-4 2.5-6.5 7-6.5s7 2.5 7 6.5M12 11a4 4 0 1 1 8 0M6 16l4-2m16 2-4-2M10 25l4-5m8 5-4-5"/></svg><kbd>F</kbd>';
 export const SWORDSMANSHIP_MODE_KEY = 'moonforest:swordsmanship-mode:v1';
 
 let value = null;
@@ -12,9 +15,9 @@ function read() {
   try {
     storage ??= globalThis.localStorage ?? null;
     const raw = storage?.getItem(SWORDSMANSHIP_MODE_KEY);
-    value = raw === '1' || raw === 'true';
+    value = raw === null || raw === undefined ? true : raw === '1' || raw === 'true';
   } catch {
-    value = false;
+    value = true;
   }
   return value;
 }
@@ -50,7 +53,7 @@ export function onSwordsmanshipModeChange(fn) {
   return () => listeners.delete(fn);
 }
 
-// Mounts a clean toggle row inside the Settings dialog (default OFF).
+// The switch in the Settings dialog (on unless the player turned it off).
 export function mountSwordsmanshipSettings({ doc, host, t }) {
   if (!doc || !host || host.querySelector('[data-swordsmanship-mode]')) return null;
   const make = (tag, cls, text) => {
@@ -65,8 +68,8 @@ export function mountSwordsmanshipSettings({ doc, host, t }) {
   toggle.id = 'v03-swordsmanship-mode-toggle';
   toggle.checked = read();
   toggle.setAttribute('data-swordsmanship-mode', '');
-  const title = make('span', '', t ? t('settings.swordsmanship') : '중세 검술 모드 (다이나믹 레버)');
-  const note = make('small', 'mf-a11y-note', t ? t('settings.swordsmanshipNote') : '기본 꺼짐. 켜고 방패를 착용 해제(미착용)하면 공격 버튼 꾹 누르기·드래그가 8방위 중세 검술 다이나믹 레버로 전환됩니다.');
+  const title = make('span', '', t ? t('settings.swordsmanship') : '장검술');
+  const note = make('small', 'mf-a11y-note', t ? t('settings.swordsmanshipNote') : '공격 버튼을 누른 채 끌면 여덟 방향으로 자세를 잡습니다.');
   toggle.addEventListener('change', () => { setSwordsmanshipMode(toggle.checked); });
   const unsub = onSwordsmanshipModeChange(next => { toggle.checked = next; });
   row.append(title, toggle);
@@ -81,7 +84,7 @@ export function mountSwordsmanshipSettings({ doc, host, t }) {
   const section = make('details', 'settings-section');
   section.id = 'v03-swordsmanship-settings';
   section.open = true;
-  const summary = make('summary', '', t ? t('settings.swordsmanship') : '중세 검술 모드');
+  const summary = make('summary', '', t ? t('settings.swordsmanship') : '장검술');
   const body = make('div', 'settings-section-body');
   body.append(row, note);
   section.append(summary, body);

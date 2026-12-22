@@ -1,6 +1,6 @@
 // Load trace (2026-12-04, user): how long a player waits from typing the address to seeing the menu.
 //   address -> (language screen: the player's own time) -> ... -> menu
-// The marks themselves are taken by a small classic script at the top of moonforest-0.3.html
+// The marks themselves are taken by a small classic script at the top of moonforest-0.4.html
 // (window.__moonforestLoadMark), by main.js at the steps of the first load and by boot.js at the
 // title. This module keeps them across a reload, turns them into a report when the menu appears
 // and offers that report as a file from the settings (performance group).

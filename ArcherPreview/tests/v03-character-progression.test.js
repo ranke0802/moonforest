@@ -14,7 +14,7 @@ function store(){
 const open=storage=>createTownEconomy(new GoldLoot({storage}));
 
 test('real monster and quest rewards, levels and the chapter-one cap persist per slot',()=>{
- const local=store(),first=slotStorage(local,'moonforest-0.3',1),second=slotStorage(local,'moonforest-0.3',2);
+ const local=store(),first=slotStorage(local,'moonforest-0.4',1),second=slotStorage(local,'moonforest-0.4',2);
  const character=open(first);
  for(const row of [...QUESTS,...ERRANDS])assert.ok(questExperience(row.id)>0,row.id);
  for(const row of Object.values(CHAPTER_CAMPS).flat())assert.ok(monsterExperience(row.kind)>0,row.kind);

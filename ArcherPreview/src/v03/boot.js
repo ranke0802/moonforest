@@ -1,4 +1,4 @@
-// MoonForest 0.3 shell: logo → title (attract battle) → prologue → play.
+// MoonForest 0.4 shell: logo → title (attract battle) → prologue → play.
 // It owns no engine, scene, frame loop or timer loop: main.js calls update(dt)
 // from the existing game frame, and every stage change goes through `api`.
 import {createTitleScreen,CREDIT_LINKS} from './title-screen.js';
@@ -38,6 +38,9 @@ import {setupSpeechMode,mountSpeechSettings} from './speech-mode.js';
 import {setupCameraTurn,mountCameraTurnSettings} from './camera-turn.js';
 import {setupSwordsmanshipMode,mountSwordsmanshipSettings} from './swordsmanship-mode.js';
 import {createAttackCues,mountAttackTrailSettings} from './attack-cue-fx.js';
+import {createAttackLines} from './attack-lines.js';
+import {createAttackLineMarks} from './attack-line-fx.js';
+import {createThreatEdge} from './threat-edge.js';
 import {createAttackTelegraph} from './attack-telegraph-fx.js';
 import {createBossSkillVfx} from './boss-skill-vfx.js';
 import {setupAccessibility,disposeAccessibility,mountAccessibilitySettings} from './accessibility.js';
@@ -82,7 +85,7 @@ import {LANGUAGES,readLanguage,writeLanguage,useLanguage,startLanguage,language,
 // the key (placeKey) for display in any language.
 export const PLACE_NAMES=Object.freeze({'warrior-v3':'숲의 경계 마을','warrior-plains':'대평원','warrior-v4':'마물의 숲','warrior-v5':'마녀의 동굴'});
 // Session flag: a language change reloads the page straight to the title.
-export const SKIP_LOGO_KEY='moonforest-0.3:skip-logo';
+export const SKIP_LOGO_KEY='moonforest-0.4:skip-logo';
 export const TITLE_FOE=Object.freeze({kind:'wolf',count:1,hpFloor:.45});
 export const TITLE_FOE_FADE_SECONDS=1.35;
 // The first fight is one wolf: enough to learn every basic without pressure.
@@ -165,38 +168,45 @@ export function setupV03(api){
  // Until it has been judged on screen it runs on the development server and with ?cape=1 only (2026-11-20).
  let cape=null, greatAttackFx=null, greatAttackMap=null;
  let starfallAura=null,parryTrailAction=null; // The whole warrior glows while Starfall charges (starfall-aura.js).
- function resetGreatAttackFx(){greatAttackFx?.reset();starfallAura?.reset();greatAttackMap=null;hitMarks?.reset();hitMap=null;attackCues?.reset();attackTelegraph?.reset();bossSkillVfx?.reset();cueMap=null;swordWave?.reset();waveMap=null;parryTrailAction=null;}
+ function resetGreatAttackFx(){greatAttackFx?.reset();starfallAura?.reset();greatAttackMap=null;hitMarks?.reset();hitMap=null;attackCues?.reset();attackTelegraph?.reset();lineMarks?.reset();threatEdge?.reset();attackLines.reset();bossSkillVfx?.reset();cueMap=null;swordWave?.reset();waveMap=null;parryTrailAction=null;}
  // Sword marks and the contact flash (hit-marks.js): scene-scoped, made when a scene first becomes
  // ready and checked again behind every map-loading cover (main.js calls prepareHitMarks next to
  // prepareGreatAttack), so both programs exist before the first blow. Every warrior has a heavy attack,
  // so unlike Starfall this does not wait for a skill. Emptied on map leave (resetGreatAttackFx),
  // released with the scene.
  let hitMarks=null,hitMap=null,attackCues=null,attackTelegraph=null,bossSkillVfx=null,cueMap=null;
+ // Which way the next blow comes (attack-lines.js): the ring, the mark on the foe and the screen edge read one threat.
+ const attackLines=createAttackLines({encounters:()=>battle?.encounters??null,player:()=>api.getPlayer?.()?.position??null});
+ let lineMarks=null,threatEdge=null;
  const hitFrom={x:0,y:0,z:0},hitScenes=new WeakSet(); // one attempt per scene, without keeping it
  function prepareHitMarks(){
   const scene=api.world?.scene;
   if(hitMarks&&(hitMarks.scene!==scene||scene?.isDisposed)){hitMarks.dispose();hitMarks=null;hitMap=null;}
   if(attackCues&&(attackCues.scene!==scene||scene?.isDisposed)){attackCues.dispose();attackCues=null;}
   if(attackTelegraph&&(attackTelegraph.scene!==scene||scene?.isDisposed)){attackTelegraph.dispose();attackTelegraph=null;}
+  if(lineMarks&&(lineMarks.scene!==scene||scene?.isDisposed)){lineMarks.dispose();lineMarks=null;}
   if(bossSkillVfx&&(bossSkillVfx.scene!==scene||scene?.isDisposed)){bossSkillVfx.dispose();bossSkillVfx=null;}
   if(hitMarks||!scene?.getEngine||scene.isDisposed||hitScenes.has(scene))return;
   hitScenes.add(scene);
   try{
    // Monster attack cues (attack-cue-fx.js): made with the hit marks, behind the same cover, same lifetime.
    attackCues??=createAttackCues({scene,encounters:()=>battle?.encounters??null,sound:(cue,options)=>api.playSound?.(cue,options),flashPoint,onHowl:foe=>onEnemyHowl(foe)});
-  }catch(error){console.warn('[MoonForest 0.3] attack cues unavailable',error);}
+  }catch(error){console.warn('[MoonForest 0.4] attack cues unavailable',error);}
   try{
    // RPG ground attack telegraph (attack-telegraph-fx.js): prepared behind the same cover (0 in-play shaders).
    attackTelegraph??=createAttackTelegraph({scene,encounters:()=>battle?.encounters??null,ground:(x,z)=>api.world?.terrain?.heightAt?.(x,z)});
-  }catch(error){console.warn('[MoonForest 0.3] attack telegraph unavailable',error);}
+  }catch(error){console.warn('[MoonForest 0.4] attack telegraph unavailable',error);}
+  try{
+   lineMarks??=createAttackLineMarks({scene,met:line=>api.world?.v03Longsword?.meetsLine?.(line)===true});
+  }catch(error){console.warn('[MoonForest 0.4] attack line marks unavailable',error);}
   try{
    // Style A calligraphic boss/monster skill & steel-parry VFX (boss-skill-vfx.js): 6 programs pre-compiled behind cover.
    bossSkillVfx??=createBossSkillVfx({scene,ground:(x,z)=>api.world?.terrain?.heightAt?.(x,z)});
-  }catch(error){console.warn('[MoonForest 0.3] boss skill vfx unavailable',error);}
+  }catch(error){console.warn('[MoonForest 0.4] boss skill vfx unavailable',error);}
   try{
    hitMarks=createHitMarks({scene,ground:(x,z)=>api.world?.terrain?.heightAt?.(x,z),
     clear:(from,to)=>api.world?.navigation?.segmentClear?.(from,to,0,true)??true});
-  }catch(error){console.warn('[MoonForest 0.3] hit marks unavailable',error);}
+  }catch(error){console.warn('[MoonForest 0.4] hit marks unavailable',error);}
  }
  const SKILL_VFX_MAX_DIST_SQ=34*34;
  function skillVfxVisible(pos){
@@ -272,8 +282,8 @@ export function setupV03(api){
     onBurst:(x,y,z)=>{if(hitMarks?.flash('waveBurst',x,y,z))hitMap=api.world?.mapId??null;},
     onScar:(feet,heading,from,length,reveal)=>{const id=hitMarks?.mark(feet,heading,.45,from,length,reveal,false)??false;if(id)hitMap=api.world?.mapId??null;return id;},
     onScarTrim:(id,cut)=>hitMarks?.trim(id,cut)});
-  }catch(error){console.warn('[MoonForest 0.3] sword wave unavailable',error);}
-  if(!strikeWhip){try{strikeWhip=Object.assign(createStrikeWhip({scene}),{scene});}catch(error){console.warn('[MoonForest 0.3] strike whip unavailable',error);}}
+  }catch(error){console.warn('[MoonForest 0.4] sword wave unavailable',error);}
+  if(!strikeWhip){try{strikeWhip=Object.assign(createStrikeWhip({scene}),{scene});}catch(error){console.warn('[MoonForest 0.4] strike whip unavailable',error);}}
  }
  function impactFlash(kind,foe){
   if(!hitMarks||state.screen!=='play')return;
@@ -282,13 +292,13 @@ export function setupV03(api){
    if(p){hitFrom.x=p.x;hitFrom.y=p.y;hitFrom.z=p.z;}
    const at=swordWave?.contact;
    if(at?hitMarks.flash(kind,at.x,at.y,at.z):hitMarks.flashFoe(kind,foe,p?hitFrom:null))hitMap=api.world?.mapId??null;
-  }catch(error){console.warn('[MoonForest 0.3] contact flash',error);}
+  }catch(error){console.warn('[MoonForest 0.4] contact flash',error);}
  }
  function flashPoint(kind,x,y,z){
   if(!hitMarks||state.screen!=='play')return false;
   try{
    if(hitMarks.flash(kind,x,y,z)){hitMap=api.world?.mapId??null;return true;}
-  }catch(error){console.warn('[MoonForest 0.3] point flash',error);}
+  }catch(error){console.warn('[MoonForest 0.4] point flash',error);}
   return false;
  }
   // A blow on the warrior (hit-marks.js 'hurt'/'guard'): at his chest, a third of a metre toward the foe.
@@ -298,7 +308,7 @@ export function setupV03(api){
    const p=api.getPlayer?.()?.position,f=foe?.actor?.position;if(!p)return;
    let dx=f?f.x-p.x:0,dz=f?f.z-p.z:0;const d=Math.hypot(dx,dz);if(d>1e-4){dx/=d;dz/=d;}else{dx=0;dz=0;}
    if(hitMarks.flash(kind,p.x+dx*.32,p.y+1.08,p.z+dz*.32))hitMap=api.world?.mapId??null;
-  }catch(error){console.warn('[MoonForest 0.3] body flash',error);}
+  }catch(error){console.warn('[MoonForest 0.4] body flash',error);}
  }
  // Just guard / sword parry visual ring: places at blade midpoint when sword-parrying or shield when blocking (0 new shaders).
  const shieldPoint={x:0,y:0,z:0};
@@ -327,7 +337,7 @@ export function setupV03(api){
     return true;
    }
    return false;
-  }catch(error){console.warn('[MoonForest 0.3] just guard ring',error);return false;}
+  }catch(error){console.warn('[MoonForest 0.4] just guard ring',error);return false;}
  }
  function swordTrailTier(result,isLongsword=false){
   if(isLongsword){
@@ -395,7 +405,7 @@ export function setupV03(api){
    chainScene=scene;chainCave=cave;
    // A guard held when the chain went on is let go: the shield is no longer there.
    actions?.cancelShieldInput?.();lightChain.equip(true);
-  }catch(error){chainFailedScene=scene;dropChain();console.warn('[MoonForest 0.3] light chain unavailable',error);}
+  }catch(error){chainFailedScene=scene;dropChain();console.warn('[MoonForest 0.4] light chain unavailable',error);}
  }
  const capeWanted=(()=>{try{return new URLSearchParams(view?.location?.search??'').get('cape')!=='0';}catch{return true;}})();
  let capeLoader=null;
@@ -409,10 +419,10 @@ export function setupV03(api){
   if(cape&&cape.root===root&&cape.scene===scene)return;
   clearCape();if(!root||!scene)return;
   cape={root,scene,dispose(){},inspect:()=>null,takeCost:()=>0,setEnabled(){}};
-  capeLoader??=import('./royal-cape-mesh.js').catch(error=>{capeLoader=null;console.warn('[MoonForest 0.3] royal cape unavailable',error);return null;});
+  capeLoader??=import('./royal-cape-mesh.js').catch(error=>{capeLoader=null;console.warn('[MoonForest 0.4] royal cape unavailable',error);return null;});
   void capeLoader.then(mod=>{
    if(!mod||state.disposed||api.getPlayer?.()!==root||api.world?.scene!==scene)return;
-   let made=null;try{made=(scene.onBeforeRenderTargetsRenderObservable||scene.onAfterAnimationsObservable)&&root.getDescendants?mod.createLiveRoyalCape({scene,root,getScale:()=>state.screen==='play'?story.timeScale:1,getWorld:()=>api.world,getController:()=>api.getController?.()??null,isFirstPerson:()=>!!api.world?.firstPerson?.active,shadows:api.world?.shadows??null,lighting:api.world?.lighting??null}):null;}catch(error){console.warn('[MoonForest 0.3] royal cape skipped',error);}
+   let made=null;try{made=(scene.onBeforeRenderTargetsRenderObservable||scene.onAfterAnimationsObservable)&&root.getDescendants?mod.createLiveRoyalCape({scene,root,getScale:()=>state.screen==='play'?story.timeScale:1,getWorld:()=>api.world,getController:()=>api.getController?.()??null,isFirstPerson:()=>!!api.world?.firstPerson?.active,shadows:api.world?.shadows??null,lighting:api.world?.lighting??null}):null;}catch(error){console.warn('[MoonForest 0.4] royal cape skipped',error);}
    if(made){clearCape();cape=made;if(api.world)api.world.royalCape=made;}
   });
  }
@@ -588,9 +598,9 @@ export function setupV03(api){
  const skipSplashLang=!!(duel||cavePreview);
  const langReady=(skipSplashLang?useLanguage(readLanguage(languageStore)??'ko',{doc}).finally(()=>{try{view?.__moonforestSplash?.packReady?.();}catch{/* the splash is gone */}}):api.languageStorage?Promise.resolve(view?.__moonforestSplash?.picked??view?.__moonforestSplash?.done).then(()=>useLanguage(readLanguage(languageStore)??'ko',{doc})).finally(()=>{try{view?.__moonforestSplash?.packReady?.();}catch{/* the splash is gone */}}):startLanguage(view)).then(()=>{
   if(state.disposed)return;localizeChapter(content,source);title.relabel();transfer?.mount();mountLanguageSetting();gate.enable();translateTree(doc.getElementById('app'));translateTree(doc.getElementById('loading'));translateLabels(doc.getElementById('app'));liveText=watchTranslations(doc,{selectors:['#motion-speed-dialog','#minimap-travel-dialog','#hud-layout-dialog','#diagnostic-detail-dialog']});mountControlsGuide();loadingLore??=createLoadingLore({doc,t});state.langReady=true;
- }).catch(error=>{console.warn('[MoonForest 0.3] language setup failed',error);state.langReady=true;});
+ }).catch(error=>{console.warn('[MoonForest 0.4] language setup failed',error);state.langReady=true;});
  const splash=view?.__moonforestSplash;
- function report(error){console.error('[MoonForest 0.3]',error);api.toast?.(t('toast.failed'));state.busy=false;}
+ function report(error){console.error('[MoonForest 0.4]',error);api.toast?.(t('toast.failed'));state.busy=false;}
  const gameState=()=>api.getState();
  // update() keeps its state for the whole frame and hands it to story.update and rewardFrame (read again
  // by allowed() during rewards.update): it copies the fields here at the frame's start, so a later
@@ -648,7 +658,7 @@ export function setupV03(api){
   const hasWolf=battle.encounters?.some?.(foe=>foe.active&&foe.brain?.hp>0);
   if(!hasWolf&&typeof battle.summon==='function'){
    if(battle.summonPending)await battle.summonPending.catch(()=>{});
-   if(!state.disposed&&state.screen==='play')await battle.summon(api.getPlayer(),AMBUSH.count,AMBUSH.kind).catch(error=>console.warn('[MoonForest 0.3] tutorial resume wolf',error));
+   if(!state.disposed&&state.screen==='play')await battle.summon(api.getPlayer(),AMBUSH.count,AMBUSH.kind).catch(error=>console.warn('[MoonForest 0.4] tutorial resume wolf',error));
   }
  }
  async function enterPlay({resume=false}={}){
@@ -667,7 +677,7 @@ export function setupV03(api){
   if(!state.arriving&&gameState().mapId==='witch-cave'&&story.elenaResidentWanted?.()!==false&&typeof battle.activateResident==='function'){
    const phase=story.elenaRetryPhase?.()??1;
    const living=battle.encounters?.some?.(foe=>foe.kind==='elena'&&foe.active&&foe.phase===phase&&foe.brain?.hp>0);
-   if(!living)await battle.activateResident(api.getPlayer(),{reset:true,phase}).catch(error=>console.warn('[MoonForest 0.3] elena resume',error));
+   if(!living)await battle.activateResident(api.getPlayer(),{reset:true,phase}).catch(error=>console.warn('[MoonForest 0.4] elena resume',error));
   }
   if(!state.bench&&new URLSearchParams(view?.location?.search??'').has('bench')){
    const mode=new URLSearchParams(view?.location?.search??'').get('bench')==='roundtrip'?'roundtrip':'orbit';
@@ -725,7 +735,7 @@ export function setupV03(api){
    while(current()){
     let finished=false;
     const actors=prepareActors().then(()=>true,error=>{
-     if(current()){console.warn('[MoonForest 0.3] opening preparation failed',error);trail.mark('opening:prepare-failed');}
+     if(current()){console.warn('[MoonForest 0.4] opening preparation failed',error);trail.mark('opening:prepare-failed');}
      return false;
     }).finally(()=>{finished=true;});
     await Promise.race([art,cancelled]);
@@ -765,7 +775,7 @@ export function setupV03(api){
   // Before 2026-11-19 the trip ran first behind a plain black screen (~10 s on
   // a phone when the last record was on the plains).
   const travelling=OPENING_STAGE.map&&gameState().mapId!==OPENING_STAGE.map
-   ?Promise.resolve().then(()=>api.travel?.(MAP_CHARACTERS[OPENING_STAGE.map])).then(moved=>moved===true,error=>{console.warn('[MoonForest 0.3] opening travel failed',error);return false;})
+   ?Promise.resolve().then(()=>api.travel?.(MAP_CHARACTERS[OPENING_STAGE.map])).then(moved=>moved===true,error=>{console.warn('[MoonForest 0.4] opening travel failed',error);return false;})
    :null;
   screen('opening');if(!replay)state.playSeconds=0;save.commit(metaPatch({chapter:1,title:'꿈',titleKey:'dream'}));transfer?.saved();
   const dream=opening.play();
@@ -785,7 +795,7 @@ export function setupV03(api){
    await enterPlay({resume:true});
    if(elsewhere){
     // If the trip does not get there, open the record on its own map in a clean document rather than play it on the wrong one.
-    const moved=await Promise.resolve(api.travel(meta.character,{resume:true})).then(value=>value===true,error=>{console.warn('[MoonForest 0.3] could not travel to the record\'s map',error);return false;});
+    const moved=await Promise.resolve(api.travel(meta.character,{resume:true})).then(value=>value===true,error=>{console.warn('[MoonForest 0.4] could not travel to the record\'s map',error);return false;});
     if(!moved||gameState().character!==meta.character){if(reloadInto(save.slot,'load',meta.character))return;}
     await stageTutorialResume();
    }
@@ -1034,7 +1044,7 @@ export function setupV03(api){
    void startAttract();
    await opening.release();
    return true;
-  }catch(error){console.warn('[MoonForest 0.3] could not return to the title on this page',error);return false;}
+  }catch(error){console.warn('[MoonForest 0.4] could not return to the title on this page',error);return false;}
   finally{state.busy=false;}
  }
  // ----- boot -----
@@ -1250,6 +1260,9 @@ export function setupV03(api){
   prepareGreatAttack,greatAttackFrame,resetGreatAttackFx,prepareHitMarks,
   get bossSkillVfx(){return bossSkillVfx;},
   emitSteelSparks(origin,opts){if(state.screen==='play')bossSkillVfx?.emitSteelSparks(origin,opts);},
+  // The blow to answer next, or an empty line (attack-lines.js).
+  get attackThreat(){return attackLines.threat;},
+  get attackLineBook(){return attackLines.book;},
   swordParrySparks(origin,opts){if(state.screen==='play')bossSkillVfx?.swordParrySparks(origin,opts);},
   wrestleBurst(origin){if(state.screen==='play')bossSkillVfx?.wrestleBurst(origin);},
   onEnemySkillImpact,
@@ -1417,8 +1430,13 @@ export function setupV03(api){
    }
    if(s.ready&&(hitMarks?hitMarks.scene!==api.world?.scene:!hitScenes.has(api.world?.scene)))prepareHitMarks();
    if(attackCues){
-    if(!s.ready||state.screen!=='play'||story.sceneActive||(cueMap!==null&&cueMap!==s.mapId)){if(attackCues.live)attackCues.reset();if(attackTelegraph?.live)attackTelegraph.reset();cueMap=s.mapId??null;}
-    else{cueMap=s.mapId??null;attackCues.update();}
+    if(!s.ready||state.screen!=='play'||story.sceneActive||(cueMap!==null&&cueMap!==s.mapId)){if(attackCues.live)attackCues.reset();if(attackTelegraph?.live)attackTelegraph.reset();if(lineMarks?.live)lineMarks.reset();if(threatEdge?.showing)threatEdge.reset();attackLines.reset();cueMap=s.mapId??null;}
+    else{
+     cueMap=s.mapId??null;attackCues.update();const threat=attackLines.update();
+     lineMarks?.update(dt,battle?.encounters??null,api.getPlayer?.()?.position??null,threat);
+     threatEdge??=api.viewProjection?createThreatEdge({doc,host:api.root}):null;
+     threatEdge?.update(battle?.encounters??null,api.viewProjection?.(),api.root.clientWidth,api.root.clientHeight);
+    }
    }
    // Expire the preceding frame's hit stop before this frame can register a new wave hit.
    if(state.screen==='play'&&s.ready)combatFeel.update(dt);
@@ -1445,7 +1463,7 @@ export function setupV03(api){
    if(lightChain?.engaged&&!chainCan())resetChainHold();
    chainHud.update(!!lightChain?.equipped,lightChain?.cooldownRatio??0,dt,!!lightChain?.aiming&&chainCan(),lightChain?.aimHook??'miss',lightChain?.aimScreenY);
    // 0.3's own effects (level-up, forge, horse) are fetched once the loading cover clears (after title reveal, or immediately in opening/resume/play).
-   if(!state.soundsAdded&&s.ready&&!html.dataset.loading&&!(state.screen==='title'&&!state.revealed)){state.soundsAdded=true;try{api.addSounds?.(V03_SOUNDS);}catch(error){console.warn('[MoonForest 0.3] sounds unavailable',error);}}
+   if(!state.soundsAdded&&s.ready&&!html.dataset.loading&&!(state.screen==='title'&&!state.revealed)){state.soundsAdded=true;try{api.addSounds?.(V03_SOUNDS);}catch(error){console.warn('[MoonForest 0.4] sounds unavailable',error);}}
    if(state.screen==='title'){
     if(s.ready&&!state.sceneShown){state.sceneShown=true;state.worldReadyAt=performance.now();input.setSuspended(true);loadTrace.mark('title:world-ready');api.titleProbe?.('start');funnel.mark('map_ready');}
     if(state.sceneShown&&!state.revealed){
@@ -1458,7 +1476,7 @@ export function setupV03(api){
      if(state.quietTime>=REVEAL_QUIET||state.prepareTime>=REVEAL_LIMIT||wallElapsed>=REVEAL_LIMIT){api.titleProbe?.('stop',state.quietTime>=REVEAL_QUIET?'quiet':'limit');state.revealed=true;title.setSceneReady(true);loadTrace.finish(api.loadTraceContext?.()??null);uncoverTitle();void startAttract();primeAfterReveal();const took=drawing.measured;rememberPhaseMs('title:start',took.start*1000);rememberPhaseMs('title:pending',took.pending*1000);}
     }
     if(!state.revealed&&!(downloadWatch&&html.dataset.loading)){drawInput.dt=dt;drawInput.ready=state.sceneShown;drawInput.pending=s.pending??0;drawInput.summoning=false;drawInput.quietTime=state.quietTime;drawInput.prepareTime=state.prepareTime;showProgress(drawing.update(drawInput));}
-    if(state.attract&&s.ready)try{driveAttract(dt);}catch(error){console.warn('[MoonForest 0.3] title battle stopped',error);stopAttract();}
+    if(state.attract&&s.ready)try{driveAttract(dt);}catch(error){console.warn('[MoonForest 0.4] title battle stopped',error);stopAttract();}
     else if(state.revealed&&s.ready){ensureSavedCamera();try{orbitTitleCamera(dt,api.getPlayer());}catch{/* optional */}}
    }else if(state.screen==='opening'&&save.intent?.mode==='new'&&s.ready&&!state.busy&&state.langReady){
     // The opening is on the plains road; a document opened on another map goes there first.
@@ -1548,6 +1566,6 @@ export function setupV03(api){
    foes:()=>(battle.encounters??[]).map(foe=>({kind:foe.summonKind??foe.kind,active:!!foe.active,hp:Math.round(foe.brain?.hp??0),x:+(foe.actor?.position.x??0).toFixed(1),z:+(foe.actor?.position.z??0).toFixed(1)})),
   },
   inspect:()=>({story:story.inspect(),combat:combatTarget.inspect(),feel:combatFeel.inspect(),chain:lightChain?.inspect()??null,duel:duel?.inspect()??null,funnel:funnel.inspect(),screen:state.screen,attract:state.attract,slot:save.slot,intent:save.intent,playSeconds:Math.floor(state.playSeconds),worldStarted:state.worldStarted}),
-  dispose(){if(state.disposed)return;state.disposed=true;unwatchStorageError?.();delete html.dataset.v03ParryCounter;uncoverTitle();if(battle?.combat){battle.combat.isParryRiposte=null;if(battle.combat.onJustGuard===handleJustGuard)battle.combat.onJustGuard=null;if(battle.combat.onSwordParry===handleSwordParry)battle.combat.onSwordParry=null;if(battle.combat.onSwordBlock===handleSwordBlock)battle.combat.onSwordBlock=null;}duel?.dispose();duel=null;cavePreview?.dispose();cavePreview=null;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();loadTrace.dispose();disposeAccessibility();audioMix.dispose();staleBuild.dispose();bgm.dispose();greatAttackFx?.dispose();greatAttackFx=null;attackCues?.dispose();attackCues=null;attackTelegraph?.dispose();attackTelegraph=null;bossSkillVfx?.dispose();bossSkillVfx=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();clearCape();liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
+  dispose(){if(state.disposed)return;state.disposed=true;unwatchStorageError?.();delete html.dataset.v03ParryCounter;uncoverTitle();lineMarks?.dispose();lineMarks=null;threatEdge?.dispose();threatEdge=null;if(battle?.combat){battle.combat.isParryRiposte=null;if(battle.combat.onJustGuard===handleJustGuard)battle.combat.onJustGuard=null;if(battle.combat.onSwordParry===handleSwordParry)battle.combat.onSwordParry=null;if(battle.combat.onSwordBlock===handleSwordBlock)battle.combat.onSwordBlock=null;}duel?.dispose();duel=null;cavePreview?.dispose();cavePreview=null;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();loadTrace.dispose();disposeAccessibility();audioMix.dispose();staleBuild.dispose();bgm.dispose();greatAttackFx?.dispose();greatAttackFx=null;attackCues?.dispose();attackCues=null;attackTelegraph?.dispose();attackTelegraph=null;bossSkillVfx?.dispose();bossSkillVfx=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();clearCape();liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
  };
 }

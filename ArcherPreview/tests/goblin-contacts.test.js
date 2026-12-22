@@ -82,7 +82,7 @@ test('goblin height assistance does not award hits outside the actual horizontal
 });
 
 test('the hooded goblin gains the chapter bonus once per summon in edition 0.3',()=>{
- for(const [edition,hp,damage,scale] of [[null,180,15,1],['moonforest-0.3',480,65,1.15]]){
+ for(const [edition,hp,damage,scale] of [[null,180,15,1],['moonforest-0.4',480,65,1.15]]){
   const enemy=new GoblinEncounter({edition},()=>{});
   for(let summon=0;summon<2;summon++){
    const brain=enemy.createBrain({});assert.equal(brain.hp,hp);assert.equal(brain.maxHp,hp);

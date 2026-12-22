@@ -1,4 +1,4 @@
-// Dynamic-Lever State Machine for MoonForest 0.3 Medieval Longsword (R3).
+// Dynamic-Lever State Machine for MoonForest 0.4 Medieval Longsword (R3).
 //
 // Core Mechanics (User-verified design):
 //   - Short Left-Click / Button Tap (< 0.14s & < 12px): runs the EXACT in-game 1-2 normal combo
@@ -72,6 +72,20 @@ export function classifyLeverSector(nx, ny, currentId = 'zwerch_hub', outerEnter
   return 'alber';
 }
 
+// Sword and shield (0.4, user 2026-12-22): the shield does the guarding, so the held attack has only the striking
+// stances: overhead (12), low (6), either side (9 and 3) and straight ahead (the middle). Each takes a quarter of the ring.
+export const HEAVY_STANCES = Object.freeze(['vom_tag', 'alber', 'zwerch_left', 'zwerch_right', 'zwerch_hub']);
+// What each stance strikes when the button is let go.
+export const HEAVY_STRIKE = Object.freeze({ vom_tag: 'alber', alber: 'vom_tag', zwerch_left: 'zwerch_right', zwerch_right: 'zwerch_left', zwerch_hub: null });
+export function classifyHeavySector(nx, ny, currentId = 'zwerch_hub', outerEnterR = LEVER_CONFIG.outerEnterR, hubReturnR = LEVER_CONFIG.hubReturnR) {
+  const r = Math.hypot(nx, ny);
+  if (currentId === 'zwerch_hub' ? r < outerEnterR : r < hubReturnR) return 'zwerch_hub';
+  // The stance held now keeps a little more than its quarter, so a thumb on the border does not flicker.
+  const bias = currentId === 'vom_tag' || currentId === 'alber' ? 0.86 : currentId === 'zwerch_left' || currentId === 'zwerch_right' ? 1.16 : 1;
+  if (Math.abs(nx) * bias >= Math.abs(ny) / bias) return nx >= 0 ? 'zwerch_right' : 'zwerch_left';
+  return ny >= 0 ? 'vom_tag' : 'alber';
+}
+
 export function computeSteeredStep(stepSpec, moveRight = 0, moveFwd = 0, out = { fwd: 0, right: 0 }) {
   const baseFwd = stepSpec?.fwd ?? 0;
   const baseRight = stepSpec?.right ?? 0;
@@ -90,6 +104,10 @@ export function createLeverController({ clipDurations = { slash: 1.08, attack: 1
   let activeMaxRadiusPx = LEVER_CONFIG.maxRadiusPx;
   let activeOuterEnterR = LEVER_CONFIG.outerEnterR;
   let activeHubReturnR = LEVER_CONFIG.hubReturnR;
+
+  // 'all': the eight guards of the longsword. 'heavy': the five striking stances of sword and shield.
+  let sectorOf = classifyLeverSector;
+  function setGuardSet(set) { sectorOf = set === 'heavy' ? classifyHeavySector : classifyLeverSector; }
 
   function setInputProfile({ maxRadiusPx, outerEnterR, hubReturnR } = {}) {
     if (Number.isFinite(maxRadiusPx) && maxRadiusPx >= 16) activeMaxRadiusPx = maxRadiusPx;
@@ -283,7 +301,7 @@ export function createLeverController({ clipDurations = { slash: 1.08, attack: 1
     comboCount = 0;
     tapQueued = false;
     hubDwellTimer = 0;
-    const target = classifyLeverSector(leverNx, leverNy, 'zwerch_hub', activeOuterEnterR, activeHubReturnR);
+    const target = sectorOf(leverNx, leverNy, 'zwerch_hub', activeOuterEnterR, activeHubReturnR);
     if (mode === 'idle' || mode === 'tap_combo' || mode === 'lever_exit') {
       currentGuard = 'zwerch_hub';
       fromGuard = 'zwerch_hub';
@@ -430,7 +448,7 @@ export function createLeverController({ clipDurations = { slash: 1.08, attack: 1
     if ((mode === 'idle' || mode === 'tap_combo') && (padImmediateMode || maxDragPx >= LEVER_CONFIG.dragEnterPx)) {
       enterLeverMode(moveRight, moveFwd);
     } else if (mode === 'lever_enter') {
-      const hovered = classifyLeverSector(leverNx, leverNy, 'zwerch_hub', activeOuterEnterR, activeHubReturnR);
+      const hovered = sectorOf(leverNx, leverNy, 'zwerch_hub', activeOuterEnterR, activeHubReturnR);
       if (hovered !== 'zwerch_hub') {
         beginGuardTransition(hovered, moveRight, moveFwd);
       }
@@ -872,7 +890,7 @@ export function createLeverController({ clipDurations = { slash: 1.08, attack: 1
       }
     }
 
-    const rawHovered = pressed ? classifyLeverSector(leverNx, leverNy, currentGuard, activeOuterEnterR, activeHubReturnR) : 'zwerch_hub';
+    const rawHovered = pressed ? sectorOf(leverNx, leverNy, currentGuard, activeOuterEnterR, activeHubReturnR) : 'zwerch_hub';
 
     // Smart diagonal pass-through filter:
     //   1) Passing through center on a 5->11 or 12->6 slash is ignored unless dwelling >= hubDwellSec (0.14s).
@@ -1157,6 +1175,7 @@ export function createLeverController({ clipDurations = { slash: 1.08, attack: 1
   return {
     setClipDurations,
     setInputProfile,
+    setGuardSet,
     pressStart,
     pressMove,
     pressMoveDelta,

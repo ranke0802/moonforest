@@ -4,7 +4,7 @@ import {wolfHuntFixture} from './helpers/wolf-hunt-fixture.js';
 
 const parts=['Mouth_Upper_Interior','Mouth_Lower_Interior','Upper_Canine_-1','Upper_Canine_1','Lower_Canine_-1','Lower_Canine_1'];
 
-for(const edition of [null,'moonforest-0.3']){
+for(const edition of [null,'moonforest-0.4']){
   test(`packed alpha wolf mouth fits the muzzle once across two summons (${edition??'0.2'})`,async t=>{
     const {battle,container,player,world}=await wolfHuntFixture(t);
     world.edition=edition;

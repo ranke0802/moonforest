@@ -90,7 +90,7 @@ export function createFootDust(actorRoot) {
     if (preparation || reduced) return;
     preparation = prepareModelShaders({meshes: [mesh]}, {includeInstanceVariants: false, keepPrograms: false})
       .then(() => { ready = !disposed; })
-      .catch(error => { if (!disposed) console.warn('[MoonForest 0.3] foot dust unavailable', error); });
+      .catch(error => { if (!disposed) console.warn('[MoonForest 0.4] foot dust unavailable', error); });
   }
   function motionChanged() {
     reduced = reducedMotion();

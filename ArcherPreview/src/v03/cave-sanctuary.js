@@ -1,4 +1,4 @@
-// MoonForest 0.3 — Witch Cave Redesign: "Restrained Moonlit Cavern" (절제된 월광 대동굴)
+// MoonForest 0.4 — Witch Cave Redesign: "Restrained Moonlit Cavern" (절제된 월광 대동굴)
 // 0.3-only module: zero impact on 0.2, zero changes to collision/navigation/quests.
 // Provides:
 //   - Shared FX Lab 0-texture procedural sky GLSL + palette (reused by 2P Domain Expansion)
@@ -987,7 +987,7 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
       syncEnabled();
     } catch (error) {
       landmarksStarted = false;
-      if (!disposed) console.warn('[MoonForest 0.3] cave sanctuary landmarks skipped', error);
+      if (!disposed) console.warn('[MoonForest 0.4] cave sanctuary landmarks skipped', error);
     }
   }
 
@@ -1011,7 +1011,7 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
         void loadRealLandmarks(myVisit);
       }
     } catch (error) {
-      console.warn('[MoonForest 0.3] cave sanctuary setup skipped', error);
+      console.warn('[MoonForest 0.4] cave sanctuary setup skipped', error);
       release();
     }
   }

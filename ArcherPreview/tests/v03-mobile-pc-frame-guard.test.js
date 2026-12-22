@@ -206,14 +206,14 @@ test('Phase 1D: incremental Mourning Elena clone and animator slice across steps
 
 test('Phase 2A: qualityRestoreConfigFor relaxes 0.3 mobile defaults while keeping PC, 0.2 and explicit saved preferences intact',()=>{
   assert.deepEqual(qualityRestoreConfigFor({edition:null,touchDevice:true}),{key:QUALITY_RESTORE_KEY,defaults:QUALITY_RESTORE_DEFAULTS});
-  assert.deepEqual(qualityRestoreConfigFor({edition:'moonforest-0.3',touchDevice:false}),QUALITY_RESTORE_V03);
-  assert.deepEqual(qualityRestoreConfigFor({edition:'moonforest-0.3',touchDevice:true}),{key:QUALITY_RESTORE_V03.key,defaults:QUALITY_RESTORE_V03_MOBILE_DEFAULTS});
+  assert.deepEqual(qualityRestoreConfigFor({edition:'moonforest-0.4',touchDevice:false}),QUALITY_RESTORE_V03);
+  assert.deepEqual(qualityRestoreConfigFor({edition:'moonforest-0.4',touchDevice:true}),{key:QUALITY_RESTORE_V03.key,defaults:QUALITY_RESTORE_V03_MOBILE_DEFAULTS});
 
   const empty=storageOf(),saved=storageOf({[QUALITY_RESTORE_V03.key]:'{"steadyShadows":true}'});
   assert.equal(hasSavedQualityRestore(empty,{key:QUALITY_RESTORE_V03.key}),false);
   assert.equal(hasSavedQualityRestore(saved,{key:QUALITY_RESTORE_V03.key}),true);
 
-  const host=fakeHost(),ctrl=setupQualityRestoreSettings({host,storage:empty,...qualityRestoreConfigFor({edition:'moonforest-0.3',touchDevice:true})});
+  const host=fakeHost(),ctrl=setupQualityRestoreSettings({host,storage:empty,...qualityRestoreConfigFor({edition:'moonforest-0.4',touchDevice:true})});
   assert.equal(ctrl.hasSaved,false);
   assert.deepEqual(ctrl.value,QUALITY_RESTORE_V03_MOBILE_DEFAULTS);
   const inputs=host.nodes.filter(n=>n.tag==='label').map(l=>l.children[0]);

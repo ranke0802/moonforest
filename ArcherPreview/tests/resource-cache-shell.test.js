@@ -71,7 +71,7 @@ test('fullscreen shell + game: used wolf files stay, an obsolete file is pruned,
  const wolf=JSON.parse(readFileSync(new URL('../public/assets/gray-wolf-r2.json',import.meta.url),'utf8')).resources.map(p=>p.split('/').at(-1));
  assert.equal(wolf.length,27);
  const obsolete=hash(9001),oldOnly=hash(9002),revision='6'.repeat(64),files=[...wolf,hash(1)];
- const w=workerFixture(),game={id:'game',url:scope+'moonforest-0.3.html?character=warrior-plains'},shell={id:'shell',url:scope+'moonforest-shell.html'};
+ const w=workerFixture(),game={id:'game',url:scope+'moonforest-0.4.html?character=warrior-plains'},shell={id:'shell',url:scope+'moonforest-shell.html'};
  await w.seed([...wolf,obsolete]);w.clients=[shell,game];
  await w.message(game,{type:'RESOURCE_GRAPH_USE',revision,files});
  assert.equal(w.stats().cleanupDeferred,true,'before the shell declares, cleanup waits (the old behaviour)');
@@ -84,7 +84,7 @@ test('fullscreen shell + game: used wolf files stay, an obsolete file is pruned,
  for(const name of wolf)assert.equal(await (await w.read(name)).text(),'bytes');
  assert.equal(w.stats().hits,27);assert.equal(w.stats().downloads,0);
  // An older game tab still open keeps the file only it uses.
- const old={id:'old',url:scope+'moonforest-0.3.html?character=warrior-v3'};await w.seed([oldOnly]);w.clients=[shell,game,old];
+ const old={id:'old',url:scope+'moonforest-0.4.html?character=warrior-v3'};await w.seed([oldOnly]);w.clients=[shell,game,old];
  await w.message(old,{type:'RESOURCE_GRAPH_USE',revision:'7'.repeat(64),files:[...wolf,oldOnly]});
  await w.message(shell,s.posted[0]);
  assert.ok(w.names().includes(oldOnly));assert.ok(wolf.every(name=>w.names().includes(name)));
@@ -94,7 +94,7 @@ test('a denied service worker still opens the game in its normal fullscreen fram
  const blocked={get serviceWorker(){throw new DOMException('Blocked','SecurityError');}};
  const s=shellFixture(blocked);
  assert.equal(s.mountedFrame,s.frame);
- assert.equal(s.frame.src,'moonforest-0.3.html?character=warrior-plains');
+ assert.equal(s.frame.src,'moonforest-0.4.html?character=warrior-plains');
  const descriptor=Object.getOwnPropertyDescriptor(navigator,'serviceWorker');
  Object.defineProperty(navigator,'serviceWorker',{...Object.getOwnPropertyDescriptor(blocked,'serviceWorker'),configurable:true});
  t.after(()=>{if(descriptor)Object.defineProperty(navigator,'serviceWorker',descriptor);else delete navigator.serviceWorker;});

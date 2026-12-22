@@ -7,7 +7,7 @@
     <script type="module" src="./src/v03/game-viewport.js"></script>
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#000000" />
-    <link rel="manifest" href="%BASE_URL%moonforest-0.3.webmanifest" />
+    <link rel="manifest" href="%BASE_URL%moonforest-0.4.webmanifest" />
     <title>MoonForest</title>
     <style>
       /* The frame keeps to the safe area: inside an iframe the game's own
@@ -23,11 +23,11 @@
       // loading another record, language change) only the frame is replaced,
       // so the browser no longer drops fullscreen and turns back to portrait.
       (function(){
-        var query=new URLSearchParams(location.search),game=query.get('game')||'moonforest-0.3.html';
-        if(!/^moonforest-0\.[34]\.html$/.test(game))game='moonforest-0.3.html';   // fixed list: never an open redirect
+        // The two published versions, by name (0.3 stays beside 0.4 to be compared): never an open redirect.
+        var query=new URLSearchParams(location.search),game=query.get('game')==='moonforest-0.3.html'?'moonforest-0.3.html':'moonforest-0.4.html';
         query.delete('game');
         var root=document.documentElement,installEvent=null;
-        if(game==='moonforest-0.3.html')root.className='v03-viewport';
+        root.className='v03-viewport';
         function full(){return document.fullscreenElement||document.webkitFullscreenElement||null;}
         window.addEventListener('beforeinstallprompt',function(event){event.preventDefault();installEvent=event;});
         window.__moonforestShell={

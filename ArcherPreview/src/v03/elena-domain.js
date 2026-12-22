@@ -1,4 +1,4 @@
-// MoonForest 0.3 — Mourning Elena Phase 2 Domain Expansion:
+// MoonForest 0.4 — Mourning Elena Phase 2 Domain Expansion:
 //   "Mirror of Sorrow" (영역전개 — 비탄의 거울)
 // Built on MoonForest FX Lab's 0-texture procedural sky & salt-flat mirror reflection:
 //   - Dome expansion (r: 0.5 -> 58 m over 2.4 s) from Mourning Elena at the Phase 2 turn

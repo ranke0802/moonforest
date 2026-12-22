@@ -12,7 +12,8 @@ function drawGlow(texture){
  const size=64,ctx=texture.getContext();
  if(!ctx)return;
  const gradient=ctx.createRadialGradient(size/2,size/2,0,size/2,size/2,size/2);
- gradient.addColorStop(0,'rgba(255,253,242,1)');gradient.addColorStop(.24,'rgba(255,238,186,.92)');gradient.addColorStop(.54,'rgba(255,214,128,.44)');gradient.addColorStop(1,'rgba(255,196,95,0)');
+ // A small bright heart in a wide faint halo (0.4): added over lit grass, a broad bright disc burned out to a white blob.
+ gradient.addColorStop(0,'rgba(255,250,232,1)');gradient.addColorStop(.11,'rgba(255,238,188,.86)');gradient.addColorStop(.26,'rgba(255,210,126,.34)');gradient.addColorStop(.58,'rgba(255,190,98,.10)');gradient.addColorStop(1,'rgba(255,180,84,0)');
  ctx.clearRect(0,0,size,size);ctx.fillStyle=gradient;ctx.fillRect(0,0,size,size);texture.update(false);
 }
 function glowTexture(scene){
@@ -24,7 +25,7 @@ export function createGuideWisp(scene){
  const engine=scene.getEngine?.();
  const restoreObserver=engine?.onContextRestoredObservable?.add(()=>{drawGlow(texture);})??null;
  const material=new StandardMaterial('v03-guide-core',scene);
- material.disableLighting=true;material.emissiveTexture=texture;material.opacityTexture=texture;material.emissiveColor=new Color3(1.55,1.38,.96);material.diffuseColor=Color3.Black();material.specularColor=Color3.Black();
+ material.disableLighting=true;material.emissiveTexture=texture;material.opacityTexture=texture;material.emissiveColor=new Color3(1,.9,.66);material.diffuseColor=Color3.Black();material.specularColor=Color3.Black();
  material.alphaMode=Constants.ALPHA_ADD;material.backFaceCulling=false;material.fogEnabled=false;material.disableDepthWrite=true;
  const core=MeshBuilder.CreatePlane('v03-guide-core',{size:1},scene);
  // Cave fog tests the moving core's world bounds even when it bypasses frustum culling.

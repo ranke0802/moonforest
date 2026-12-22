@@ -18,7 +18,7 @@ export function townItemIcon(doc,id){
  if(typeof document!=='undefined'&&!stylesheet){
   stylesheet=import('./town-item-icons.css').catch(error=>{
    stylesheet=null;
-   console.warn('[MoonForest 0.3] item artwork unavailable',error);
+   console.warn('[MoonForest 0.4] item artwork unavailable',error);
   });
  }
  return el;

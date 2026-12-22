@@ -23,12 +23,12 @@ test('all four translations carry the three sentences',async()=>{
 
 test('0.3 dresses the screen in its own tone: tokens, safe areas, one small fade that reduced motion removes',()=>{
  const css=read('v03/v03.css').replace(/\/\*[\s\S]*?\*\//g,'');
- assert.match(css,/html\[data-edition="moonforest-0\.3"\] \.story-game-exit\{[^}]*env\(safe-area-inset-left\)[^}]*color:var\(--v03-text\);font-family:var\(--v03-font\)\}/);
+ assert.match(css,/html\[data-edition="moonforest-0\.4"\] \.story-game-exit\{[^}]*env\(safe-area-inset-left\)[^}]*color:var\(--v03-text\);font-family:var\(--v03-font\)\}/);
  assert.match(css,/\.story-game-exit h1\{[^}]*color:var\(--v03-gold\)/);
  assert.match(css,/\.story-game-exit button\{[^}]*border:1px solid var\(--mf-line-mid\)[^}]*background:linear-gradient\(160deg,var\(--mf-panel-raised\),var\(--mf-panel\)\)/);
  assert.match(css,/@keyframes v03-exit-in\{from\{opacity:0;transform:translateY\(8px\)\}to\{opacity:1;transform:none\}\}/);
- assert.match(css,/@media\(prefers-reduced-motion:reduce\)\{html\[data-edition="moonforest-0\.3"\] \.story-game-exit>div\{animation:none\}\}/);
+ assert.match(css,/@media\(prefers-reduced-motion:reduce\)\{html\[data-edition="moonforest-0\.4"\] \.story-game-exit>div\{animation:none\}\}/);
  // Nothing on the full-screen element that holds a layer or repaints (CLAUDE.md, DOM overlays).
- const whole=css.match(/html\[data-edition="moonforest-0\.3"\] \.story-game-exit\{[^}]*\}/)[0];
+ const whole=css.match(/html\[data-edition="moonforest-0\.4"\] \.story-game-exit\{[^}]*\}/)[0];
  assert.doesNotMatch(whole,/will-change|filter|mix-blend-mode|mask|animation/);
 });

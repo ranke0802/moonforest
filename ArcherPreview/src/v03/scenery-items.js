@@ -24,7 +24,7 @@ export function createSceneryItems(scene,mapId,{heightAt=()=>0,load,items=SCENER
    if(disposed){asset.dispose();return;}
    assets.push(asset);for(const node of asset.rootNodes)node.parent=root;
    for(const mesh of asset.meshes){mesh.computeWorldMatrix(true);mesh.freezeWorldMatrix();}
-  },error=>{if(!disposed&&error?.name!=='AbortError')console.warn('[MoonForest 0.3] scenery item unavailable',item.id,error);}));
+  },error=>{if(!disposed&&error?.name!=='AbortError')console.warn('[MoonForest 0.4] scenery item unavailable',item.id,error);}));
  }
  return {
   settled:jobs.length?Promise.all(jobs).then(()=>true):null,

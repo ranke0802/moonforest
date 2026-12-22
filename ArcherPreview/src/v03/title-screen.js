@@ -25,7 +25,7 @@ export function slotSummary(meta,describe=null){
  return {title:t('slot.title',{chapter:meta.chapter||1,title:text.title||meta.title||t('slot.journey')}),detail:[text.place??meta.place,`Lv.${meta.level||1}`,formatPlayTime(meta.playSeconds)].filter(Boolean).join(' · ')};
 }
 // continued(): the record "이어하기" continues (slot meta), or null when there is none.
-export function createTitleScreen({doc,mount=doc.body,wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),onAction=()=>{},version='MoonForest 0.3',describe=null,continued=()=>null}){
+export function createTitleScreen({doc,mount=doc.body,wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),onAction=()=>{},version='MoonForest 0.4',describe=null,continued=()=>null}){
  const layer=el(doc,'section','v03-title');layer.hidden=true;layer.dataset.v03Layer='title';
  const shade=el(doc,'div','v03-title-shade'),inner=el(doc,'div','v03-title-inner');
  const head=el(doc,'header','v03-title-head');

@@ -158,7 +158,7 @@ export function createLevelUpFx({scene,now=()=>performance.now()}){
   const aura=createStarfallAura({scene,cave:false,now:()=>now()*BODY_FLASH_CLOCK,reward:true});
   let root=null,startedAt=-1,gain=1,flash=0,disposed=false,serial=0;
   const ready=prepareModelShaders({meshes:[mesh]},{includeInstanceVariants:false,keepPrograms:true})
-    .catch(error=>{if(!disposed&&!scene.isDisposed)console.warn('[MoonForest 0.3] level-up light preparation',error);});
+    .catch(error=>{if(!disposed&&!scene.isDisposed)console.warn('[MoonForest 0.4] level-up light preparation',error);});
   // Called while loading and on each start; the same root costs one comparison.
   function bind(next){if(disposed)return null;root=next??null;return root?aura.bind(root):null;}
   function feet(){

@@ -16,7 +16,7 @@ import {setupV03} from '../src/v03/boot.js';
 import {setTypewriterEnabled} from '../src/v03/typewriter.js';
 import {QUESTS} from '../src/v03/data/chapter1.js';
 
-const edition='moonforest-0.3';
+const edition='moonforest-0.4';
 const turn=()=>new Promise(resolve=>setImmediate(resolve));
 const noop=()=>{};
 function memory(){
@@ -71,7 +71,7 @@ test('export → restore into an empty slot gives the same quests, bag, upgrades
  assert.match(made.name,/^moonforest-save-warrior-v5-\d{8}-\d{4}\.mfsave$/);
  const inspected=await inspectFile(made.text,{edition});
  assert.equal(inspected.ok,true);assert.equal(inspected.check,'sha256');
- assert.deepEqual(inspected.summary,{chapter:2,placeKey:'warrior-v5',titleKey:'E02',level:7,playSeconds:5432,savedAt:1764000000000,build:'MoonForest 0.3',createdAt:'2026-11-26T03:04:00.000Z'});
+ assert.deepEqual(inspected.summary,{chapter:2,placeKey:'warrior-v5',titleKey:'E02',level:7,playSeconds:5432,savedAt:1764000000000,build:'MoonForest 0.4',createdAt:'2026-11-26T03:04:00.000Z'});
  assert.deepEqual(restoreInto({raw:local,edition,slot:3,inspected}),{ok:true,slot:3});
  const a=readSlotPayload(local,edition,1),b=readSlotPayload(local,edition,3);
  assert.deepEqual(b.data,a.data,'every stored key comes back byte for byte');

@@ -1,7 +1,7 @@
 // Integrated In-Game Camera Controls (Right-Click Orbit + Wheel + Touch Pinch) +
 // 8-Direction Defensive Guard Compass Dynamic Lever + Left Virtual Move Stick (R3).
 //
-// Input parity with MoonForest 0.3 main game (src/input.js):
+// Input parity with MoonForest 0.4 main game (src/input.js):
 //   - Right Mouse Button drag on canvas: exact `orbitCamera(camera, dx, dy)` (alpha += dx*0.005,
 //     beta -= dy*0.005), works even simultaneously while holding Left Mouse Button!
 //   - Mouse Wheel: smooth exponential zoom identical to main game.

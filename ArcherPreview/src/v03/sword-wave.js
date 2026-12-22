@@ -224,7 +224,7 @@ export function createSwordWave({scene,navigation=null,ground=()=>NaN,clear=()=>
  let ready=false;
  const preparation=prepareModelShaders({meshes:[mesh]},{includeInstanceVariants:false,keepPrograms:false})
   .then(()=>{ready=!disposed;})
-  .catch(error=>{if(!disposed&&!scene.isDisposed)console.warn('[MoonForest 0.3] sword wave preparation',error);});
+  .catch(error=>{if(!disposed&&!scene.isDisposed)console.warn('[MoonForest 0.4] sword wave preparation',error);});
 
  function heightAt(w,along){
   const at=Math.max(0,along-w.offset)/STATION,i=Math.min(w.stations-1,Math.floor(at)),j=Math.min(w.stations-1,i+1),f=Math.min(1,at-i);

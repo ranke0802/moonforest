@@ -2,10 +2,10 @@ import {audible} from './audio-mix.js';
 // Text blip (2026-11-19): a tiny synthesized retro "dot" per few typed
 // characters. On by default since 2026-11-20 (user approved: "the dot sound
 // should play in dialogue"); ?blip=0 or localStorage
-// 'moonforest-0.3-text-blip-v1' = '0' turns it off. No sound files: one shared AudioContext, created on the first user
+// 'moonforest-0.4-text-blip-v1' = '0' turns it off. No sound files: one shared AudioContext, created on the first user
 // gesture after the blip is enabled, a few oscillators at a time.
 // The game has no user SFX volume setting yet, so the level is a fixed low gain.
-export const TEXT_BLIP_KEY='moonforest-0.3-text-blip-v1';
+export const TEXT_BLIP_KEY='moonforest-0.4-text-blip-v1';
 // .05 was inaudible under the music on a laptop (user, 2026-11-19).
 export const BLIP_GAIN=.16;
 // Duller since 2026-11-19 (user): triangle through a low-pass, an octave

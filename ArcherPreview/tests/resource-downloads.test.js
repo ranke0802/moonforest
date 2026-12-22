@@ -244,7 +244,7 @@ test('adaptive map preparation validates only requested keys on a warm revisit a
 });
 
 test('0.3 shows actual transfer and completed model MB on cold and cached retries',()=>{
- const {document}=parseHTML(readFileSync(new URL('../moonforest-0.3.html',import.meta.url),'utf8'));
+ const {document}=parseHTML(readFileSync(new URL('../moonforest-0.4.html',import.meta.url),'utf8'));
  const view=createLoadingView(document),bytes=document.getElementById('loading-bytes');
  view.enableEstimate({setInterval:()=>1,clearInterval:()=>{}});
  const first=view.begin('warrior-plains');

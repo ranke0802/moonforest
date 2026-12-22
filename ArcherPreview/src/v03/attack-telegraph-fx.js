@@ -655,7 +655,7 @@ export function createAttackTelegraph({scene, encounters = () => null, ground = 
   let ready = false, disposed = false, liveCount = 0, lastClock = now() / 1000;
   const preparation = prepareModelShaders({meshes: [mesh]}, {includeInstanceVariants: false, keepPrograms: false})
     .then(() => { ready = !disposed; })
-    .catch(error => { if (!disposed && !scene.isDisposed) console.warn('[MoonForest 0.3] attack telegraph preparation', error); });
+    .catch(error => { if (!disposed && !scene.isDisposed) console.warn('[MoonForest 0.4] attack telegraph preparation', error); });
 
   function writeSlot(slotIndex, slot) {
     const baseV = slotIndex * VERTS_PER_SLOT;

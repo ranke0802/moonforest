@@ -7,7 +7,7 @@ import {createLoadTrace} from '../src/v03/load-trace.js';
 import {disabledComparisonFeatures} from '../src/performance-comparison.js';
 test('recordings identify opted-out feature comparisons without saving unrelated URL fields',()=>{
  assert.deepEqual(disabledComparisonFeatures(),[]);
- assert.deepEqual(disabledComparisonFeatures('?game=moonforest-0.3.html&pets=0&chapterCamps=1&vista=0&unrelated=0'),['pets','vista']);
+ assert.deepEqual(disabledComparisonFeatures('?game=moonforest-0.4.html&pets=0&chapterCamps=1&vista=0&unrelated=0'),['pets','vista']);
  assert.deepEqual(disabledComparisonFeatures('?itemIcons=0&leaves=0&chapterCamps=0&riding=0'),['riding','chapterCamps','leaves','itemIcons']);
 });
 test('bench summary reports fps, 1% low and stalls',()=>{

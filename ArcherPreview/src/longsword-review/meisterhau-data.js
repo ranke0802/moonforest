@@ -1,4 +1,4 @@
-// MoonForest 0.3 Longsword 1:1 Duel System — Authentic German Longsword Guards (Leger),
+// MoonForest 0.4 Longsword 1:1 Duel System — Authentic German Longsword Guards (Leger),
 // Per-Guard Defense Zone Coverage, Adjacent Parry-Shifts, Behind-Head Umschlagen, & Offline Steps (R4).
 //
 // Key Martial Rules (user-confirmed):

@@ -1,4 +1,4 @@
-// MoonForest 0.3 Shared Procedural VFX Atlas — 1 Texture Per Scene (256x256 RGBA, 256 KB VRAM)
+// MoonForest 0.4 Shared Procedural VFX Atlas — 1 Texture Per Scene (256x256 RGBA, 256 KB VRAM)
 // Reference-counted per scene via WeakMap: zero duplicate uploads in play, zero leaked textures on dispose(),
 // zero extra scene.onDisposeObservable observers.
 //   R: Hand-painted Canvas2D dry-brush calligraphic bristles + carved hair splits (seamless U)

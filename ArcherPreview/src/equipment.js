@@ -5,7 +5,7 @@ import { loadTrackedContainer } from './map-container.js';
 import { compactRetainedTextureBuffer, releaseRetainedUrlTextureBuffer } from './texture-memory.js';
 export { EQUIPMENT_STYLES, equipmentStyles } from './equipment-stats.js';
 // Swords with their own shape (equipment-stats.js SWORD_MODELS), fitted to the standard sword's local frame.
-const SWORD_MODEL_URLS = { 'soldier-sword': new URL('./v03/models/soldier-sword.glb', import.meta.url) };
+const SWORD_MODEL_URLS = { 'soldier-sword': new URL('./v03/models/soldier-sword.glb', import.meta.url), 'basic-longsword': new URL('./v03/models/basic-longsword.glb', import.meta.url), 'moon-longsword': new URL('./v03/models/moon-longsword.glb', import.meta.url) };
 const STORAGE_KEY = 'moonforest-warrior-equipment-v1';
 const MESH_NAMES = { sword: 'Golden_Oathblade', shield: 'Bunnyguard_Shield' };
 

@@ -4,7 +4,7 @@ import { updateVerticalCapsule } from './combat-runtime-core.js';
 export class GoblinEncounter extends BossEncounter {
  constructor(world,onChange,onDamage,onPlayerHit,options){
   super(world,onChange,onDamage,onPlayerHit,options);this.kind='goblin';this.displayName='고블린';
-  const chapter=world.edition==='moonforest-0.3'&&options?.category!=='npc';
+  const chapter=world.edition==='moonforest-0.4'&&options?.category!=='npc';
   this.modelScale=chapter?1.15:1;this.hpBonus=chapter?300:0;this.attackBonus=chapter?50:0;
   this.radius=.34*this.modelScale;this.stopDistance=1.05*this.modelScale;this.separationRadius=.42*this.modelScale;}
  createBrain(durations){const brain=new GoblinBrain(durations);brain.hp=brain.maxHp=brain.maxHp+this.hpBonus;return brain;}

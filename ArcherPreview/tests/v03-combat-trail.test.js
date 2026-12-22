@@ -65,7 +65,7 @@ test('records the before/after defeat boundary and flushes a GPU or frame fault 
 });
 
 test('both 0.3 diagnostic surfaces copy/download the previous fight without a long recording or diagnostics enabled',async t=>{
-  const {document:doc}=parseHTML(readFileSync(new URL('../moonforest-0.3.html',import.meta.url),'utf8'));
+  const {document:doc}=parseHTML(readFileSync(new URL('../moonforest-0.4.html',import.meta.url),'utf8'));
   const local=store(),run=createCombatTrail({local});run.sample(1,map,[bear()],500);
   const previousCombat=createCombatTrail({local}).previous;
   let copied,blob;

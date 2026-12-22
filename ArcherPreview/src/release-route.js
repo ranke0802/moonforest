@@ -2,16 +2,12 @@ export const MOONFOREST_RELEASE='moonforest-0.1';
 export const MOONFOREST_RELEASE_LABEL='MoonForest 0.1 ver';
 export const MOONFOREST_RELEASE_V2='moonforest-0.2';
 export const MOONFOREST_RELEASE_V2_LABEL='MoonForest 0.2 ver';
-// 0.3 is an edition layered on the 0.2 combat ruleset: release stays 0.2,
-// while the edition selects the 0.3 shell, content and save namespace.
-export const MOONFOREST_EDITION_V3='moonforest-0.3';
-export const MOONFOREST_EDITION_V3_LABEL='MoonForest 0.3';
-export const MOONFOREST_EDITION_V3_ENTRY='/moonforest-0.3.html';
-// 0.4 is the same edition (story and saves are shared with 0.3) opened with
-// the reworked world: scenery, time of day and weather. 0.3 stays as it is,
-// so going back is opening the 0.3 address.
-export const MOONFOREST_WORLD_V4_ENTRY='/moonforest-0.4.html';
-export const MOONFOREST_WORLD_V4='0.4';
+// The edition is layered on the 0.2 combat ruleset: release stays 0.2, while the edition selects
+// the shell, content and save namespace. 0.4 (2026-12-22) replaces 0.3; the 0.3 source is kept on
+// the branch release/0.3 and its records are copied into the 0.4 namespace once (save-import.js).
+export const MOONFOREST_EDITION='moonforest-0.4';
+export const MOONFOREST_EDITION_LABEL='MoonForest 0.4';
+export const MOONFOREST_EDITION_ENTRY='/moonforest-0.4.html';
 const releaseLabels=new Map([[MOONFOREST_RELEASE,MOONFOREST_RELEASE_LABEL],[MOONFOREST_RELEASE_V2,MOONFOREST_RELEASE_V2_LABEL]]);
 export const isMoonforestRelease=value=>releaseLabels.has(value);
 
@@ -30,18 +26,17 @@ export function releaseRoute(href){
   url.searchParams.set('release',MOONFOREST_RELEASE_V2);
   if(!url.searchParams.has('character'))url.searchParams.set('character','warrior-v3');
  }
- const worldRevision=url.pathname.endsWith(MOONFOREST_WORLD_V4_ENTRY)?MOONFOREST_WORLD_V4:null;
- const edition=worldRevision||url.pathname.endsWith(MOONFOREST_EDITION_V3_ENTRY)?MOONFOREST_EDITION_V3:null;
+ const edition=url.pathname.endsWith(MOONFOREST_EDITION_ENTRY)?MOONFOREST_EDITION:null;
  if(edition){
-  // The ruleset stays 0.2 inside, but a 0.3 address never names 0.2 (2026-11-30, user: a game
-  // started as 0.3 goes on as 0.3; the old marker read as a jump into 0.2). The entry decides.
+  // The ruleset stays 0.2 inside, but an edition address never names 0.2 (2026-11-30, user: a game
+  // started in one version goes on in it; the old marker read as a jump into 0.2). The entry decides.
   url.searchParams.delete('release');
   // The archer and the warriors before v3 are not published with 0.3 (2026-12-04): such an address opens the plains.
   if(!url.searchParams.has('character')||RETIRED_EDITION_CHARACTERS.includes(url.searchParams.get('character')))url.searchParams.set('character','warrior-plains');
   for(const key of ['uiTest','elenaReview'])url.searchParams.delete(key);
  }
  const release=edition?MOONFOREST_RELEASE_V2:url.searchParams.get('release');
- return {url,enabled:isMoonforestRelease(release),release:isMoonforestRelease(release)?release:null,edition,worldRevision,label:worldRevision?'MoonForest '+worldRevision:edition?MOONFOREST_EDITION_V3_LABEL:releaseLabels.get(release)??null};
+ return {url,enabled:isMoonforestRelease(release),release:isMoonforestRelease(release)?release:null,edition,label:edition?MOONFOREST_EDITION_LABEL:releaseLabels.get(release)??null};
 }
 
 export function releaseSelectionUrl(href,value){

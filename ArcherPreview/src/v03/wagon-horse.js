@@ -103,8 +103,8 @@ export function createWagonHorse({scene,heightAt=()=>0,wagon,shadows=null,mounte
   }
   // Painted like the other actors (2026-11-19, user: it had no cartoon shading
   // and no shadow): the monsters' unlit toon material and character bands.
-  try{applyMonsterToon(container);for(const mesh of container.meshes){mesh.metadata={...mesh.metadata,characterStyleOverrideGroup:'wolf'};if(mesh.material?.metadata?.moonforestMonsterToon)container.own(mesh.material);}}catch(error){console.warn('[MoonForest 0.3] horse toon skipped',error);}
-  try{attachCharacterOutlines(container,'wolf',{skipBoneProof:true});}catch(error){console.warn('[MoonForest 0.3] horse outline skipped',error);}
+  try{applyMonsterToon(container);for(const mesh of container.meshes){mesh.metadata={...mesh.metadata,characterStyleOverrideGroup:'wolf'};if(mesh.material?.metadata?.moonforestMonsterToon)container.own(mesh.material);}}catch(error){console.warn('[MoonForest 0.4] horse toon skipped',error);}
+  try{attachCharacterOutlines(container,'wolf',{skipBoneProof:true});}catch(error){console.warn('[MoonForest 0.4] horse outline skipped',error);}
   if(mounted)for(const mesh of container.meshes){
    if(mesh.name==='harness'||mesh.name.startsWith('harness /')){mesh.setEnabled(false);continue;}
    if(!mesh.getTotalVertices())continue;
@@ -130,7 +130,7 @@ export function createWagonHorse({scene,heightAt=()=>0,wagon,shadows=null,mounte
    const warmSignal=loadController?.signal??signal;
    const job=createBossPreparation({label:mounted?'riding-horse':'opening-horse',scene,signal:warmSignal,isCurrent:()=>!disposed&&!scene.isDisposed&&!warmSignal?.aborted});
    if(mounted)for(const mesh of fadingMeshes)mesh.isVisible=false;
-   try{await prepareModelShaders({meshes:warmMeshes},{preparation:job,shadows,includeInstanceVariants:false,keepPrograms:true});}catch(error){if(disposed||warmSignal?.aborted)return null;console.warn('[MoonForest 0.3] horse shader warm skipped',error);}
+   try{await prepareModelShaders({meshes:warmMeshes},{preparation:job,shadows,includeInstanceVariants:false,keepPrograms:true});}catch(error){if(disposed||warmSignal?.aborted)return null;console.warn('[MoonForest 0.4] horse shader warm skipped',error);}
    finally{if(!disposed&&mounted)for(const mesh of fadingMeshes)mesh.isVisible=opacity>0;}
   }
   if(disposed){container.dispose();container=null;root?.dispose();root=null;return null;}
@@ -150,7 +150,7 @@ export function createWagonHorse({scene,heightAt=()=>0,wagon,shadows=null,mounte
    }else if(breathing){breathing=false;chest?.scaling.setAll(1);}
   });
   return root;
- })().catch(error=>{if(!disposed)console.warn('[MoonForest 0.3] wagon horse unavailable',error);return null;});
+ })().catch(error=>{if(!disposed)console.warn('[MoonForest 0.4] wagon horse unavailable',error);return null;});
  return {
   ready,
   get root(){return root;},

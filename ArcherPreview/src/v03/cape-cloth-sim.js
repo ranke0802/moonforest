@@ -1,4 +1,4 @@
-// MoonForest 0.3 — Genuine 40-Particle Silky Cloth Simulation (XPBD/Verlet)
+// MoonForest 0.4 — Genuine 40-Particle Silky Cloth Simulation (XPBD/Verlet)
 // for the warrior's 9×5 DEF-Cloth.00.00..08.04 cape bone grid.
 //
 // Why this replaces the legacy baked-keyframe rubber-band spring (cape-spring.js):
@@ -509,7 +509,7 @@ export function createClothSim({
   const halfCols=(cols-1)*0.5;
   const rowStepScale=8/Math.max(1,rows-1);
   // Stylized jump-descent airflow coupling (0 during grounded idle/walk/run/gallop where sustained smoothShVy>=-1.45 m/s):
-  // MoonForest 0.3 jump gravity (~19.9 m/s^2) and plunges (-16 m/s) outrun silky cloth gravity (8.8 m/s^2);
+  // MoonForest 0.4 jump gravity (~19.9 m/s^2) and plunges (-16 m/s) outrun silky cloth gravity (8.8 m/s^2);
   // deflecting fall updraft cleanly rearward along bnx/bnz keeps the cape streaming heroically BEHIND her back!
   const fallSpeed=Math.max(0,-smoothShVy-1.45);
   const fallBlend=clamp(fallSpeed/2.0,0,1);

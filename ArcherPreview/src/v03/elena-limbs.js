@@ -182,7 +182,7 @@ export function createElenaLimbs(scene,{types=ELENA_LIMBS.types,layout=armLayout
      limbs:pieces.map((piece,i)=>({group:piece.group,triangles:piece.triangles,instances:types[i].count,rimEdges:piece.rimEdges,rimRadius:+piece.rimRadius.toFixed(3)})),
      triangles:pieces.reduce((sum,piece,i)=>sum+piece.triangles*types[i].count,0)};
     state='ready';onReady(stats);
-   })().catch(error=>{if(disposed)return;state='failed';if(error?.name!=='AbortError')console.warn('[MoonForest 0.3] Elena limbs: stand-in arms instead',error);}).finally(()=>{if(job===prep)job=null;});
+   })().catch(error=>{if(disposed)return;state='failed';if(error?.name!=='AbortError')console.warn('[MoonForest 0.4] Elena limbs: stand-in arms instead',error);}).finally(()=>{if(job===prep)job=null;});
    return true;
   },
   // Anatomical eruption: ground-bracing front feet push out first on left/right sides,

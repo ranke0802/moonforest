@@ -7,7 +7,7 @@ import {createLoadingView} from '../src/loading-view.js';
 
 const source=name=>readFileSync(new URL('../public/'+name,import.meta.url),'utf8');
 const scope='https://example.test/game/';
-function worker(responses,{page='moonforest-0.3.html',onDelay}={}){
+function worker(responses,{page='moonforest-0.4.html',onDelay}={}){
  const calls=[],delays=[],listeners=[];
  const context=vm.createContext({URL,Response,console,
   setTimeout(fn,ms){delays.push(ms);onDelay?.();return setTimeout(fn,0);},clearTimeout,
@@ -21,7 +21,7 @@ function worker(responses,{page='moonforest-0.3.html',onDelay}={}){
   },
  });
  context.importScripts=path=>vm.runInContext(source(path),context);
- vm.runInContext(source('resource-cache-0.3-r2.js'),context);
+ vm.runInContext(source('resource-cache-0.4-r1.js'),context);
  return {calls,delays,load(path,init){
   let found;const event={clientId:'tab',request:new Request(new URL(path,scope),init),respondWith(p){assert.equal(found,undefined);found=p;}};
   for(const fn of listeners)fn(event);
@@ -39,10 +39,10 @@ test('a transient JS module response is retried once, keeping the URL and bypass
  const repeat=worker([503,503]);assert.equal((await repeat.load(shader)).status,503);assert.equal(repeat.calls.length,2);
 });
 test('hashed imports recover in the Galaxy shell and its 0.3 game frame',async()=>{
- for(const page of ['moonforest-shell.html?rev=build','moonforest-shell.html?game=moonforest-0.3.html','moonforest-0.3.html?character=warrior-plains']){
+ for(const page of ['moonforest-shell.html?rev=build','moonforest-shell.html?game=moonforest-0.4.html','moonforest-0.4.html?character=warrior-plains']){
   const sw=worker([503,200],{page});assert.equal((await sw.load(shader)).status,200);assert.equal(sw.calls.length,2);
  }
- for(const page of ['moonforest-shell.html?game=moonforest-0.4.html','moonforest-0.4.html','elsewhere/moonforest-shell.html']){
+ for(const page of ['moonforest-0.3.html','elsewhere/moonforest-shell.html']){
   const sw=worker([503],{page});assert.equal((await sw.load(shader)).status,503);assert.equal(sw.calls.length,1);
  }
 });
@@ -83,7 +83,7 @@ test('a detached lazy import rejection during screen preparation immediately ret
  document.getElementById('copy-loading-diagnostics').dispatchEvent(new window.Event('click'));await Promise.resolve();
  assert.equal(report.failure.phase,'screen');assert.equal(report.failure.message,error.message);
  assert.equal(report.failure.recovery,'reload-page');assert.equal(document.getElementById('retry-load').hidden,false);
- const navigations=[],page={href:scope+'moonforest-0.3.html?character=warrior-plains',replace:url=>navigations.push(url)};
+ const navigations=[],page={href:scope+'moonforest-0.4.html?character=warrior-plains',replace:url=>navigations.push(url)};
  assert.equal(card.retryPageIfRequired(page),true);assert.equal(card.retryPageIfRequired(page),true);assert.equal(navigations.length,1);
  stop();card.begin();reject(error);assert.equal(card.failed,false);
 });
@@ -92,7 +92,7 @@ test('an uncontrolled first visit may auto-refresh once; repeat failures and una
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
  const switches=[],values=new Map();
  const prior=Object.fromEntries(['sessionStorage','location'].map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]));
- const page={href:scope+'moonforest-0.3.html',replace(url){switches.push(url);this.href=url;}};
+ const page={href:scope+'moonforest-0.4.html',replace(url){switches.push(url);this.href=url;}};
  const storage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)};
  Object.defineProperty(globalThis,'sessionStorage',{configurable:true,value:storage});
  Object.defineProperty(globalThis,'location',{configurable:true,value:page});
@@ -108,7 +108,7 @@ test('an uncontrolled first visit may auto-refresh once; repeat failures and una
   t.mock.timers.tick(90000);
   fail();assert.equal(switches.length,1,'an automatic reload marker survives a slow repeat startup');
   Object.defineProperty(globalThis,'sessionStorage',{configurable:true,get(){throw new Error('disabled');}});
-  page.href=scope+'moonforest-0.3.html';
+  page.href=scope+'moonforest-0.4.html';
   const view=fail();assert.equal(switches.length,1);
   assert.equal(view.retryPageIfRequired(page),true);assert.equal(switches.length,2);
  }finally{
@@ -118,7 +118,7 @@ test('an uncontrolled first visit may auto-refresh once; repeat failures and una
  }
 });
 
-test('resource-cache-0.3-r3 serves immutable hashed JS chunks cache-first, preserves retry and never caches failures',async()=>{
+test('resource-cache-0.4-r1 serves immutable hashed JS chunks cache-first, preserves retry and never caches failures',async()=>{
  const stores=new Map();
  const caches={async open(name){
   if(!stores.has(name))stores.set(name,new Map());
@@ -134,7 +134,7 @@ test('resource-cache-0.3-r3 serves immutable hashed JS chunks cache-first, prese
  const responses=[200,503,200];
  const context=vm.createContext({URL,Response,console,caches,Map,Set,
   setTimeout(fn){return setTimeout(fn,0);},clearTimeout,
-  self:{registration:{scope},clients:{get:async()=>({url:scope+'moonforest-0.3.html'})},
+  self:{registration:{scope},clients:{get:async()=>({url:scope+'moonforest-0.4.html'})},
    skipWaiting(){},
    addEventListener(type,fn){if(type==='fetch')listeners.push(fn);}},
   fetch:async(request,options)=>{
@@ -144,7 +144,7 @@ test('resource-cache-0.3-r3 serves immutable hashed JS chunks cache-first, prese
   },
  });
  context.importScripts=path=>vm.runInContext(source(path),context);
- vm.runInContext(source('resource-cache-0.3-r3.js'),context);
+ vm.runInContext(source('resource-cache-0.4-r1.js'),context);
  const load=async(path,init)=>{
   let found;const event={clientId:'tab',request:new Request(new URL(path,scope),init),respondWith(p){found=p;},waitUntil(p){pending.push(p);}};
   for(const fn of listeners)fn(event);
@@ -153,7 +153,7 @@ test('resource-cache-0.3-r3 serves immutable hashed JS chunks cache-first, prese
  // First visit fetches from network and populates the separate module cache.
  const first=await load(shader);
  assert.equal(first.status,200);assert.equal(await first.text(),'chunk-1');assert.equal(calls.length,1);
- assert.ok(stores.has('moonforest-modules-0.3-v1'),'uses dedicated module cache separate from moonforest-resources-v1');
+ assert.ok(stores.has('moonforest-modules-0.4-v1'),'uses dedicated module cache separate from moonforest-resources-v1');
  assert.equal(stores.has('moonforest-resources-v1'),false);
  // Revisit hits cache directly without any network round-trip (no 304).
  const second=await load(shader);
@@ -183,9 +183,9 @@ test('resource-cache-0.3-r3 serves immutable hashed JS chunks cache-first, prese
   for(const fn of listeners)fn(event);
   assert.equal(handled,false,'Range requests are never intercepted by r3');
  }
- // Google Fonts @import is no longer render-blocking in styles.css and loads asynchronously in moonforest-0.3.html.
+ // Google Fonts @import is no longer render-blocking in styles.css and loads asynchronously in moonforest-0.4.html.
  const css=readFileSync(new URL('../src/styles.css',import.meta.url),'utf8');
  assert.equal(css.includes('@import'),false,'styles.css must not contain blocking @import');
- const html=readFileSync(new URL('../moonforest-0.3.html',import.meta.url),'utf8');
+ const html=readFileSync(new URL('../moonforest-0.4.html',import.meta.url),'utf8');
  assert.match(html,/rel="stylesheet"[^>]+fonts\.googleapis\.com[^>]+media="print"[^>]+onload="this\.media='all'"/);
 });
