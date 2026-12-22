@@ -141,7 +141,8 @@ test('main.js routes the held dodge input to the run and only attack inputs to t
   const dodge=main.slice(main.indexOf('  dodge() {'),main.indexOf('  setDodgeHeld('));
   assert.doesNotMatch(dodge,/startGallop/);
   assert.match(main.slice(main.indexOf('  attack() {'),main.indexOf('  hit() {')),/if \(world\?\.riding\?\.active\) \{world\.riding\.startGallop\(\);return;\}/);
-  assert.match(main.slice(main.indexOf('function setAttackHeld('),main.indexOf('function setAttackHeld(')+600),/if\(held&&world\?\.riding\?\.active\)\{world\.riding\.startGallop\(\);return;\}/);
+  const held=main.indexOf('function setAttackHeld(');
+  assert.match(main.slice(held,main.indexOf('\n}',held)),/if\(held&&world\?\.riding\?\.active\)\{world\.riding\.startGallop\(\);return;\}/);
 });
 
 test('mounted controls name the run and the charge apart in every language',async()=>{

@@ -18,7 +18,8 @@ import {createSceneryItems,SCENERY_ITEMS} from '../src/v03/scenery-items.js';
 const glb=id=>{const bytes=readFileSync(PROP_MODELS[id].url);return {bytes,json:JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)))};};
 const BIN_START=bytes=>20+bytes.readUInt32LE(12)+8;
 // Triangle budgets (CLAUDE.md: gear near the soldier's sword, 3,148; bench pieces and story props a few thousand).
-const BUDGET={'halian-sword':3200,'halian-armor':3400,'joachim-shroud':5000,'inn-sign':1000,'watch-bell':1000,moonwort:1000,'forge-anvil':4000,'forge-hammer':1200,'forge-leather-coat':5200,'forge-hunter-coat':5200,'forge-guard-armor':5200};
+const BUDGET={'halian-sword':3200,'halian-armor':3400,'joachim-shroud':5000,'inn-sign':1000,'watch-bell':1000,moonwort:1000,'forge-anvil':4000,'forge-hammer':1200,'forge-leather-coat':5200,'forge-hunter-coat':5200,'forge-guard-armor':5200,
+ 'goddess-fork':4600,'goddess-statue':5000,'mana-suppressor':6200,'holy-emblem':2100};
 
 test('shipped item models: KTX2 colour only, Meshopt geometry, triangle and texture budgets',()=>{
  assert.deepEqual(Object.keys(BUDGET).sort(),Object.keys(PROP_MODELS).sort());

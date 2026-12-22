@@ -21,16 +21,21 @@ const BASE=['Idle_Stand','Casual_Walk','Stand_and_Chat'];
 
 test('shipped direct cast models: KTX2 colour, Meshopt, one skin, the cast clip names',()=>{
  for(const [key,spec] of Object.entries(DIRECT_CAST)){
+  if(spec.file){assert.equal(key,'fallen-elena','the boss\'s own model, checked with public/assets');continue;}
   if(!existsSync(spec.url)){assert.equal(key,'driver','only the coachman may wait for its texture');continue;}
   const doc=json(spec.url);
   assert.deepEqual(new Set(doc.extensionsRequired),new Set(['KHR_texture_basisu','EXT_meshopt_compression']),key);
-  assert.equal(doc.skins.length,1,key);assert.equal(doc.images.length,1,key);
+  assert.equal(doc.skins.length,1,key);
+  // Chapter 2's two wear their own paintings (0.4): a sheet of their own for the face, 2048 at most.
+  assert.equal(doc.images.length,spec.look.painted?2:1,key);
   const clips=new Set(doc.animations.map(a=>a.name));
   for(const clip of BASE)assert.ok(clips.has(clip),`${key}: ${clip}`);
   // Push_Wagon (2026-12-02, user): both hands on the wagon when it is righted.
   if(key==='driver'){assert.ok(clips.has('Sit_Ride'));assert.ok(clips.has('Talk_with_Hands_Open'));assert.ok(clips.has('Push_Wagon'));assert.ok(clips.has('Cheer'));assert.equal(clips.size,7,'only the clips the story plays');}
-  const pos=doc.accessors[doc.meshes[0].primitives[0].attributes.POSITION];
-  assert.ok(Math.abs(pos.max[1]-pos.min[1]-spec.height)<.02,`${key} height`);
+  const parts=doc.meshes.flatMap(mesh=>mesh.primitives).map(part=>doc.accessors[part.attributes.POSITION]),tall=Math.max(...parts.map(p=>p.max[1]))-Math.min(...parts.map(p=>p.min[1]));
+  // Joachim's rig is bound in centimetres under an armature a hundred times its size.
+  const unit=Math.max(...doc.nodes.map(node=>node.scale?.[1]??1));
+  assert.ok(Math.abs(tall*(key==='joachim'?unit:1)-spec.height)<.02,`${key} height ${tall} x ${unit}`);
  }
 });
 

@@ -59,7 +59,8 @@ test('0.3 heavy combo: three numbers 8px apart overlap; main.js passes the step 
 
 test('fight lessons are marked; calm tips wait for the fight; no tip while a boss bar is fixed at the top',()=>{
  const combat=chapter1.TIPS.filter(t=>t.combat===true).map(t=>t.id).sort();
- assert.deepEqual(combat,['boss','counter','heavy-hunt','potion','stamina']);
+ // grapple and lines: the longsword's own lessons (0.4).
+ assert.deepEqual(combat,['boss','counter','grapple','heavy-hunt','lines','potion','stamina']);
  const story=readFileSync(new URL('../src/v03/story.js',import.meta.url),'utf8');
  assert.match(story,/boss=engaged&&\(tips\.showing!==null\|\|tips\.queue\.length>0\)&&hud\.bossBarUp\?\.\(\)===true/);
  assert.match(story,/if\(boss\|\|engaged&&tips\.showing\.combat!==true\)\{tips\.queue\.unshift\(tips\.showing\)/);
