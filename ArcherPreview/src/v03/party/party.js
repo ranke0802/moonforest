@@ -47,7 +47,7 @@ const FRONT=Object.freeze({});
 const BASE=(()=>{try{return import.meta.env.BASE_URL??'./';}catch{return './';}})();
 // What the warrior does that a caster has no clip for.
 const BORROWED=/^(dodge|jump|air|land|plunge|fall|hit|stagger|knock|down|dead|death|groggy|grab|captured)/i;
-const SWAP_WAIT=.7,KEEP=/oathblade|longsword|scabbard|sword/i;
+const SWAP_WAIT=.7,SHADE=.56,KEEP=/oathblade|longsword|scabbard|sword/i;
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 
 export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},bodies:makeBody=createPartyBody,magic:makeMagic=createPartyMagic,strokes:getStrokes=loadStrokes,sword:makeSword=createPartySword,fencer:makeFencer=createPartyFencer,onEvent=()=>{}}){
@@ -242,6 +242,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  }
 
  // ---- the one who is not played ----
+ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.shown&&(id!==active||stageAct&&at&&Math.hypot(body.place.x-at.x,body.place.z-at.z)>.5))fn(body.place.x,body.place.y,body.place.z,SHADE,SHADE,body.yaw);};
  const around={leader,foes:null,alert:false,navigation:null,limit:null}; // what the ally looks at, rewritten each frame
  function fenced(foe,{power,heavy,sweep}){
   const p=foe.actor.position,dx=p.x-ally.self.x,dz=p.z-ally.self.z,d=Math.hypot(dx,dz)||1,result=blowOf(foe,{damage:allyCut(attack(),power),heavy,stun:heavy?.32:.17,force:sweep?4.4:heavy?4.2:2.6,x:dx/d,z:dz/d});
@@ -384,6 +385,12 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   get style(){return on()?(casterNow()?'light':'longsword'):null;},
   get ally(){return ally&&allyId?{id:allyId,x:ally.self.x,z:ally.self.z,yaw:ally.self.yaw}:null;},
   body:id=>bodies.get(id)??null,
+  // The round shadows of the lowest quality (actor-contact-shadows.js): everyone who stands there beside the played one,
+  // whose own is where the player is. On one horse the horse has it.
+  forEachShadow(fn){
+   if(!pillion||stageAct)for(const id of members)shade(id,fn);if(ghost)shade(ghost,fn);
+   if(rival?.active)fn(rival.self.x,heightAt(rival.self.x,rival.self.z),rival.self.z,SHADE,SHADE,rival.self.yaw);
+  },
   // Movement of the played one: a caster stands to cast (a roll breaks it off).
   steer(value,still){
    if(performing)return still;

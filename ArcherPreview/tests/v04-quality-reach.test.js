@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {ShaderMaterial} from '@babylonjs/core';
 import {createSwordTrailV03} from '../src/v03/sword-trail-v03.js';
+import {createActorContactShadows} from '../src/actor-contact-shadows.js';
 import {createPartyRival} from '../src/v03/party/party-rival.js';
 import {bareStage,partyStage} from './helpers/party-stage.js';
 
@@ -32,4 +33,17 @@ for(const wanted of [true,false])test(`the companion and the rival fence ${wante
 test('the game hands its setting to the party and to the double',()=>{
  const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');assert.equal(main.match(/swordTrails:\(\)=>swordTrailSettings\.enabled/g)?.length,2);
  assert.match(readFileSync(new URL('../src/v03/village-doppelganger.js',import.meta.url),'utf8'),/createSwordTrailV03\(scene, \{ shown: swordTrails \}\)/);
+});
+
+test('with the sun\'s shadows off (the last quality step) the companion, the one who lies there and her rival keep one on the ground',async t=>{
+ const {scene,party,frame,hero,api,world}=await partyStage(t),contact=createActorContactShadows(scene),lighting={shadowsActive:false},under=()=>{const rows=[];party.forEachShadow((x,_y,z)=>rows.push([+x.toFixed(2),+z.toFixed(2)]));
+  // The player's own blob is one more in the same draw.
+  assert.equal(contact.update({player:hero.root,encounters:null,forEachNpc:party.forEachShadow,lighting,terrain:world.terrain}),rows.length+1);return rows;};
+ party.set({members:['elena','joachim'],active:'elena'});assert.equal(await party.prepare(),true);api.battle.encounters=[];api.battle.combatCount=0;hero.root.position.set(0,0,0);for(let i=0;i<20;i++)frame();
+ const he=party.ally;assert.deepEqual(under(),[[+he.x.toFixed(2),+he.z.toFixed(2)]],'one for him, and none twice for her');
+ party.set({members:['elena'],active:'elena',ghost:'joachim',ghostAt:{x:4,z:1,yaw:0}});for(let i=0;i<5;i++)frame();assert.deepEqual(under(),[[4,1]]);
+ party.rival={active:true,self:{x:-2,z:5,yaw:0},foe:{active:false}};assert.deepEqual(under(),[[4,1],[-2,5]]);party.rival=null;
+ world.riding={active:true};party.set({members:['elena','joachim'],active:'elena'});for(let i=0;i<20;i++)frame();assert.equal(party.inspect().pillion,true);assert.equal(under().length,0,'on one horse: the horse\'s own');
+ lighting.shadowsActive=true;assert.equal(contact.update({player:hero.root,forEachNpc:party.forEachShadow,lighting,terrain:world.terrain}),0);contact.dispose();
+ assert.match(readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),/actorShadowState\.forEachNpc=forEachStandingShadow/);
 });
