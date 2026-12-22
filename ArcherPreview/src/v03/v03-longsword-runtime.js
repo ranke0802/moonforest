@@ -20,6 +20,7 @@ import { evaluateSwordParry, SWORD_PARRY_CONFIG } from './sword-parry.js';
 import { guardMeetsLine, LINE_GUARD } from './attack-lines.js';
 import { POINTER_LOCK_GRACE_MS } from '../longsword-review/lever-pad-ui.js';
 import { t } from './i18n.js';
+import { guardCutDamage } from './strike-power.js';
 import { SWORD_GUARD_ICON } from './swordsmanship-mode.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -93,18 +94,6 @@ function makeWedgePath(cx, cy, rIn, rOut, degStart, degEnd) {
   const span = ((degEnd - degStart) % 360 + 360) % 360;
   const large = span > 180 ? 1 : 0;
   return `M ${x1.toFixed(1)} ${y1.toFixed(1)} A ${rOut} ${rOut} 0 ${large} 1 ${x2.toFixed(1)} ${y2.toFixed(1)} L ${x3.toFixed(1)} ${y3.toFixed(1)} A ${rIn} ${rIn} 0 ${large} 0 ${x4.toFixed(1)} ${y4.toFixed(1)} Z`;
-}
-
-// Guard-to-guard strike base damage scaled cleanly for 0.3 RPG combat (light 1st hit = 20).
-function strikeBaseDamage(tr) {
-  if (!tr) return 20;
-  if (tr.arcStyle === 'thrust') return 25;
-  if (tr.arcStyle === 'behind_head') return 28;
-  if (tr.arcStyle === 'spin_cleave') return 36;
-  const tier = tr.powerTier ?? 1;
-  if (tier >= 3) return 36;
-  if (tier === 2) return 26;
-  return 20;
 }
 
 // Compute crescent sword-wave roll angle (radians from warrior's left toward up) matching the
@@ -1390,7 +1379,7 @@ export function createV03LongswordRuntime({
 
     // Build main-game compatible strike sample whenever cutting/thrusting so ALL monsters & scenery react!
     if (!ls.activeCut) return null;
-    const baseDmg = strikeBaseDamage(tr);
+    const baseDmg = guardCutDamage(tr);
     const isFromVomTag = ls.fromGuard === 'vom_tag';
     const isHeavyStrike = Boolean(pTier >= 3 || tr?.heavy || tr?.arcStyle === 'thrust' || tr?.arcStyle === 'execute_neck' || tr?.arcStyle === 'spin_cleave');
     const boosted = boostSwordStrike({ id: tr?.kind ?? 'longsword', damage: baseDmg, heavy: isHeavyStrike, interruptsBoss: isHeavyStrike }, attackBonus);

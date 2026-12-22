@@ -111,7 +111,7 @@ export default {
   'prompt.actionInspect':'살펴보기','prompt.inspect':({name})=>name+' 살펴보기',
   // Character menu, village shops and items (2026-11-24).
   'char.aria':'캐릭터 메뉴','char.pages':'캐릭터 화면','char.tab.Status':'상태','char.tab.Inventory':'가방','char.tab.Skills':'스킬','char.warrior':'전사','char.health':'체력','char.stamina':'스태미나',
-  'char.attack':'공격력','char.defense':'방어력','char.critical':'치명타','char.criticalRule':'등 뒤에서 공격','char.view':'전사 모습. 끌어서 돌리고, 두 손가락이나 휠로 확대합니다. 키보드: 방향키와 + 또는 -.','char.worn':'착용 장비',
+  'char.attack':'공격력','char.defense':'방어력','char.critical':'치명타','char.criticalRule':'등 뒤에서 공격 (1.3배)','char.blow.quick':'연속 베기 피해','char.blow.guard':'자세 베기 피해','char.blow.heavy':'강공격 피해','char.blow.bolt':'빛 피해','char.blow.lance':'모은 빛 피해','char.view':'전사 모습. 끌어서 돌리고, 두 손가락이나 휠로 확대합니다. 키보드: 방향키와 + 또는 -.','char.worn':'착용 장비',
   'char.slot.sword':'검','char.slot.shield':'방패','char.slot.helmet':'투구','char.slot.armor':'갑옷','char.slot.gloves':'장갑','char.slot.boots':'장화','char.slot.charm1':'부적 I',
   'char.slot.charm2':'부적 II','char.filter.All':'전체','char.type.Gear':'장비','char.type.Supplies':'소모품','char.type.Materials':'재료','char.sort':'가방 정렬','char.sort.Type':'종류순',
   'char.sort.Name':'이름순','char.noReplacement':'교체할 장비가 없습니다','char.empty':'아이템이 없습니다','char.change':'변화','char.swap':'교체','char.equipped':'착용 중','char.equip':'착용','char.unequip':'착용 해제','char.quickSet':'빠른 사용에 등록됨','char.use':'사용',

@@ -108,7 +108,7 @@ export default {
   "prompt.actionInspect":"Xem xét","prompt.inspect":"Xem xét {name}",
   // Character menu, village shops and items (2026-11-24).
   'char.aria':'Menu nhân vật','char.pages':'Các trang nhân vật','char.tab.Status':'Trạng thái','char.tab.Inventory':'Túi đồ','char.tab.Skills':'Kỹ năng','char.warrior':'Chiến binh',
-  'char.health':'Máu','char.stamina':'Thể lực','char.attack':'Sức tấn công','char.defense':'Phòng thủ','char.critical':'Chí mạng','char.criticalRule':'Đánh từ phía sau',
+  'char.health':'Máu','char.stamina':'Thể lực','char.attack':'Sức tấn công','char.defense':'Phòng thủ','char.critical':'Chí mạng','char.criticalRule':'Đánh từ phía sau (×1,3)','char.blow.quick':'Sát thương chém nhanh','char.blow.guard':'Sát thương chém thế','char.blow.heavy':'Sát thương đòn mạnh','char.blow.bolt':'Sát thương ánh sáng','char.blow.lance':'Sát thương ánh sáng tụ',
   'char.view':'Hình chiến binh. Kéo để xoay, chụm hai ngón hoặc cuộn để phóng to. Bàn phím: phím mũi tên và + hoặc −.','char.worn':'Trang bị đang mặc','char.slot.sword':'Kiếm',
   'char.slot.shield':'Khiên','char.slot.helmet':'Mũ giáp','char.slot.armor':'Giáp','char.slot.gloves':'Găng tay','char.slot.boots':'Giày','char.slot.charm1':'Bùa I',
   'char.slot.charm2':'Bùa II','char.filter.All':'Tất cả','char.type.Gear':'Trang bị','char.type.Supplies':'Đồ tiêu hao','char.type.Materials':'Nguyên liệu',

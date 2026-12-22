@@ -8,6 +8,7 @@ import {createMountPage} from './character-mount-page.js';
 import {mountMenuLabels} from './character-mount-locale.js';
 import {orbitCamera} from '../input.js';
 import {townEquipmentIcon,townItemIcon} from './town-item-art.js';
+import {blowText} from './strike-power.js';
 import {t,speaker,language,cloneChapter,localizeChapter} from './i18n.js';
 import {COMBAT_HINTS,TIPS} from './data/chapter1.js';
 import {upgradeSelect} from './custom-picker.js';
@@ -123,8 +124,11 @@ export function createCharacterMenu({root,read,equip,equipItem,unequipItem,regis
     }
     stat(details,t('char.health'),Math.ceil(state.hp)+' / '+state.maxHp);
     stat(details,t('char.stamina'),Math.ceil(state.stamina)+' / '+state.maxStamina);
-    stat(details,t('char.attack'),'+'+state.attackBonus);stat(details,t('char.defense'),state.defense);
-    stat(details,t('char.critical'),t('char.criticalRule'));
+    // What a blow of the played character takes from a foe (strike-power.js, the numbers the fight uses); the bare bonus only where there is no such table.
+    if(state.blows)for(const row of state.blows)stat(details,t('char.blow.'+row.key),blowText(row));
+    else stat(details,t('char.attack'),'+'+state.attackBonus);
+    stat(details,t('char.defense'),state.defense);
+    if(state.rearCritical!==false)stat(details,t('char.critical'),t('char.criticalRule'));
     poseFrame=portraitFrame(t('char.view'));
     const model=make('section','mf-menu-model'),left=make('div','mf-menu-slots'),right=make('div','mf-menu-slots');
     model.setAttribute('aria-label',t('char.worn'));

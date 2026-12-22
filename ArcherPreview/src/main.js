@@ -101,6 +101,7 @@ import {createPlayerGaze} from './v03/player-gaze.js';
 import {createWarriorScabbard} from './v03/warrior-scabbard.js';
 import {createBackpedalPose,isBackpedalInput} from './v03/backpedal-pose.js';
 import {swordsmanshipMode,onSwordsmanshipModeChange,SWORD_GUARD_ICON} from './v03/swordsmanship-mode.js';
+import {blowsOf} from './v03/strike-power.js';
 import {createFootDust} from './v03/foot-dust.js';
 import {JumpSurfaces} from './v03/jump-surfaces.js';
 import {createSwordTrail,setupSwordTrailSettings} from './sword-trail.js';
@@ -2897,6 +2898,8 @@ try {
       if(!controller||controller.dead||controller.airborne||controller.captured||controller.groggy||(boss?.active&&!boss.playerAlive))return false;
       return true;
     };
+    // How the played character strikes with what is worn now (the status window's damage rows; isSwordsmanshipEligible without its moment-to-moment part).
+    const strikeStyle=()=>world.v03?.party?.casting?'light':!swordsmanshipMode()||world.v03?.chainEquipped||NON_SWORDSMANSHIP_TROPHIES.has(equipment?.slots?.sword?.profile??'')?'plain':townServices?.shieldSlotEmpty?'longsword':'shield';
     let longswordTask=null,doppelgangerTask=null;
     const ensureV03Longsword=async()=>{
       if(world.v03Longsword||!world.gameplayV03||world.scene.isDisposed)return world.v03Longsword??null;
@@ -3105,7 +3108,7 @@ try {
               standingIdle:world.riding?.riderEquipment?animator?.clips.idle:null,ridingEquipment:world.riding?.riderEquipment,canvasRect:canvas.getBoundingClientRect()});},
             read:()=>{
               const stats=equipmentStats(equipmentChoices),defense=playerDefense();
-              return {name:world.v03?.playing?({elena:'엘레나',joachim:'요아힘'})[world.v03.party?.active]??'리카':null,equipment:townServices?.equippedFinishes??{...equipmentChoices},tradeBag:townServices?.bag(),attackBonus:townServices?.attackPower??stats.attackBonus,defense,armorDefense:townServices?.armorDefense??defense-stats.defense,
+              return {name:world.v03?.playing?({elena:'엘레나',joachim:'요아힘'})[world.v03.party?.active]??'리카':null,equipment:townServices?.equippedFinishes??{...equipmentChoices},tradeBag:townServices?.bag(),attackBonus:townServices?.attackPower??stats.attackBonus,blows:townServices?blowsOf({style:strikeStyle(),attack:townServices.attackPower}):null,rearCritical:!world.v03?.party?.casting,defense,armorDefense:townServices?.armorDefense??defense-stats.defense,
                 progression:townServices?.economy.progression,quickSlots:townServices?.economy.state.quickSlots,
                 canUseSlot:slot=>allowed('potion')&&!controller.captured&&!controller.groggy&&townServices?.canDrink(slot),
                 hp:boss.playerHp,maxHp:boss.playerMaxHp,stamina:controller.stamina,maxStamina:controller.maxStamina,

@@ -108,7 +108,7 @@ export default {
   "prompt.actionInspect":"调查","prompt.inspect":"调查{name}",
   // Character menu, village shops and items (2026-11-24).
   'char.aria':'角色菜单','char.pages':'角色页面','char.tab.Status':'状态','char.tab.Inventory':'背包','char.tab.Skills':'技能','char.warrior':'战士','char.health':'生命','char.stamina':'体力',
-  'char.attack':'攻击力','char.defense':'防御力','char.critical':'暴击','char.criticalRule':'从背后攻击','char.view':'战士形象。拖动旋转，双指捏合或滚轮缩放。键盘：方向键和 + 或 −。','char.worn':'已穿戴的装备',
+  'char.attack':'攻击力','char.defense':'防御力','char.critical':'暴击','char.criticalRule':'从背后攻击（1.3倍）','char.blow.quick':'连斩伤害','char.blow.guard':'架势斩伤害','char.blow.heavy':'重击伤害','char.blow.bolt':'光之伤害','char.blow.lance':'蓄光伤害','char.view':'战士形象。拖动旋转，双指捏合或滚轮缩放。键盘：方向键和 + 或 −。','char.worn':'已穿戴的装备',
   'char.slot.sword':'剑','char.slot.shield':'盾','char.slot.helmet':'头盔','char.slot.armor':'铠甲','char.slot.gloves':'护手','char.slot.boots':'靴子','char.slot.charm1':'护符 I',
   'char.slot.charm2':'护符 II','char.filter.All':'全部','char.type.Gear':'装备','char.type.Supplies':'消耗品','char.type.Materials':'材料','char.sort':'背包排序','char.sort.Type':'按类型',
   'char.sort.Name':'按名称','char.noReplacement':'没有可替换的装备','char.empty':'没有物品','char.change':'变化','char.swap':'更换','char.equipped':'装备中','char.equip':'装备','char.unequip':'卸下','char.quickSet':'已放入快捷栏','char.use':'使用','char.quickAssign':'放入快捷栏',
