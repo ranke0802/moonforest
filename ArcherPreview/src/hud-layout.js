@@ -49,7 +49,13 @@ export const HUD_GROUPS=Object.freeze([
   ['streamLoading','#stream-loading','추가 로딩 표시',false,.6,2],
   // 0.3 only (moonforest-0.4.html): absent elsewhere, so nothing is placed there.
   ['jump','#jump-button','점프',false,.85,1.25],
-  ['wrestle','#v03-ls-wrestle','레슬링',false,.85,1.25],
+  ['wrestle','#v03-ls-wrestle','검 막기 · 레슬링',false,.85,1.25],
+  // Chapter 2 (party/). Rule (CLAUDE.md, user 2026-12-22): whatever is put on the play screen gets its row here.
+  ['heal','.v03-party-heal','엘레나의 빛 (힐 · 축복)',false,.85,1.25],
+  ['party','.v03-party','동료 얼굴 (교대)',false,.85,1.4],
+  ['sceneKey','.v04-beat','장면 행동 버튼',false,.6,2],
+  ['partyChat','.v04-chat','이동 중 대사',false,.6,2],
+  ['rival','.v04-rival','상대 체력 (2장 대결)',false,.6,2],
 ].map(([id,selector,label,locked,min])=>Object.freeze({id,selector,label,locked,min,max:5})));
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 // 0.3 enlarges HUD panels with CSS zoom on large PC windows (v03/ui-scale.js).
@@ -57,10 +63,12 @@ const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 // its own translate lengths, so written offsets are divided by its zoom, and
 // the responsive scale is taken on the window as the zoomed panels see it.
 const cssZoom=node=>{const zoom=node?.currentCSSZoom;return zoom>0&&Number.isFinite(zoom)?zoom:1;};
-const combatControls=new Set(['shield','potion','dodge','attack','jump','wrestle']);
+const combatControls=new Set(['shield','potion','dodge','attack','jump','wrestle','heal']);
+// The left-hand skill of whoever is played stands in one place: where the shield's button was put.
+const likeShield=new Set(['wrestle','heal']);
 // Nested elements inherit their parent's responsive scale. The saved scale is
 // still an independent multiplier so an edited HUD follows later resizes.
-const responsiveGroups=new Set(['health','gold','quest','tools','map','diagnostics','shield','potion','dodge','attack','boss','brand','jump','wrestle']);
+const responsiveGroups=new Set(['health','gold','quest','tools','map','diagnostics','shield','potion','dodge','attack','boss','brand','jump','wrestle','heal','party']);
 export function responsiveHudScale(viewport){
   if(!viewport?.width||!viewport?.height)return 1;
   return clamp(Math.min(viewport.width/1280,viewport.height/720),.8,1.2);
@@ -75,7 +83,7 @@ export function parseHudLayout(raw){
   if(value?.version!==1||!value.items||Array.isArray(value.items)||Object.keys(value.items).length>256||Object.keys(value.items).some(id=>!HUD_GROUPS.some(g=>g.id===id)&&(!componentParts(id)||!HUD_GROUPS.some(g=>g.id===componentParts(id).group))))throw Error('올바른 HUD 배치 파일이 아닙니다.');
   const result={};
   for(const [index,g] of HUD_GROUPS.entries()){
-    const v=value.items[g.id]??(g.id==='wrestle'&&result.shield?{...result.shield}:index>=10?{x:0,y:0,scale:1}:null);
+    const v=value.items[g.id]??(likeShield.has(g.id)&&result.shield?{...result.shield}:index>=10?{x:0,y:0,scale:1}:null);
     if(!v||Object.keys(v).length!==3||!['x','y','scale'].every(k=>typeof v[k]==='number'&&Number.isFinite(v[k]))||Math.abs(v.x)>1||Math.abs(v.y)>1||v.scale<g.min||v.scale>g.max)throw Error('HUD 위치 또는 크기 범위를 확인해 주세요.');
     result[g.id]={x:g.locked?0:v.x,y:g.locked?0:v.y,scale:v.scale};
   }

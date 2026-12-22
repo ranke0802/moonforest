@@ -1,11 +1,12 @@
 import {readCursor} from './quests.js';
 // 0.4: chapter 2 is Elena's spring in Mondheim, played (data/chapter2.js); 0.3 had two journal pages here (E01, E02).
-export const JOURNAL_QUEST_IDS=Object.freeze(['E21','E22','E23','E24','E25','E26','E27','E28','E29','E30']);
+export const JOURNAL_QUEST_IDS=Object.freeze(['E21','E22','E23','E24','E25','E26','E27','E28','E29','E30','E31','E32','E33','E34']);
 
 // A chapter becomes eligible only when it has both content and a cleared prerequisite.
 export const CHAPTERS=Object.freeze([
  {id:1,entry:'warrior-plains',requires:null},
- {id:2,entry:'warrior-v3',requires:1,questIds:JOURNAL_QUEST_IDS,load:async lang=>(await import('./data/chapter2.js')).elenaJournal(lang)},
+ // Her chapter opens on the plains road, in the wagon (new synopsis 2026-12-22).
+ {id:2,entry:'warrior-plains',requires:1,questIds:JOURNAL_QUEST_IDS,load:async lang=>(await import('./data/chapter2.js')).elenaJournal(lang)},
  {id:3,entry:null,requires:2},{id:4,entry:null,requires:3},
  {id:5,entry:null,requires:4},{id:6,entry:null,requires:5},{id:7,entry:null,requires:6},
 ]);

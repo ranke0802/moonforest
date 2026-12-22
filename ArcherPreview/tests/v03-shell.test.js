@@ -250,22 +250,22 @@ test('chapters: a returning warrior finishes the original slot, is shown the way
   assert.equal(h.document.querySelector('[data-chapter="2"]').disabled,false);
   assert.equal(h.document.querySelector('[data-chapter="3"]'),null,'chapters that cannot be played are not listed');
   h.click('[data-chapter="2"]');await settle(40);tick();assert.equal(h.save.meta().chapter,2);
-  // The spring opens with a painting over the wagon road, then the chief is to be met.
+  // The spring opens with a painting over the wagon road.
   assert.equal(h.shell.story.log.quest().id,'E21');assert.equal(h.document.querySelector('.v03-quest-onward').hidden,true);
   for(let i=0;i<400&&!h.shell.story.dialogueOpen;i++)tick();
   assert.match(h.document.querySelector('.v03-dialogue-portrait').getAttribute('src'),/spring-wagon\.webp/);await finishDialogue();
-  assert.equal(h.shell.story.log.step().id,'chief');
-  const spring=elenaJournal('ko'),chief=spring.NPCS.find(row=>row.id==='chief');
-  Object.assign(h.player.position,{x:chief.x,z:chief.z});tick();h.click('.v03-prompt');assert.equal(h.shell.story.dialogueOpen,true);
-  await finishDialogue();assert.equal(h.shell.story.log.step().id,'herbalist');
+  // The lame horse waits for her light, wherever else she goes; then the driver speaks.
+  assert.equal(h.shell.story.log.step().id,'horse');h.shell.story.chapterEvent({type:'swap',id:'horse'});assert.equal(h.shell.story.log.step().id,'horse');
+  h.shell.story.chapterEvent({type:'tend',id:'horse'});assert.equal(h.shell.story.log.step().id,'thanks');
+  for(let i=0;i<400&&!h.shell.story.dialogueOpen;i++)tick();await finishDialogue();assert.equal(h.shell.story.log.step().id,'village');
   // The rest is told elsewhere (v04-chapter2.test.js); this record is taken to the last step.
-  await back();h.save.journey.setItem(questKey(2),JSON.stringify({v:2,id:'E30',quest:9,step:1,count:0,done:[]}));
+  await back();h.save.journey.setItem(questKey(2),JSON.stringify({v:2,id:'E34',quest:13,step:3,count:0,done:[]}));
   await loadGame(h,1,2);await settle(40);await h.api.travel('warrior-v5');tick();
   for(let i=0;i<400&&!h.shell.story.dialogueOpen;i++)tick();await finishDialogue();assert.equal(h.shell.story.log.finished,true);
   const completed=h.save.journey.getItem(questKey(2));
   const status=()=>chapterProgress(h.save.journey,{1:QUESTS,2:elenaJournal('ko').QUESTS});
   assert.deepEqual([...status().done].sort(),[1,2]);assert.equal(status().available(3),false);
-  await back();await panel();h.click('[data-replay="2"]');await settle(40);tick();assert.equal(h.shell.story.log.step().id,'arrive');
+  await back();await panel();h.click('[data-replay="2"]');await settle(40);tick();assert.equal(h.shell.story.log.step().id,'wagon');
   assert.equal(h.save.journey.getItem(questKey(2)),completed);
   await back();await panel();h.click('[data-chapter="1"]');await settle(40);assert.equal(h.shell.story.log.finished,true);
   assert.equal(h.log.filter(e=>e.startsWith('gold:v03-quest-M09')).length,1);assert.equal(h.save.index()[1].used,false);

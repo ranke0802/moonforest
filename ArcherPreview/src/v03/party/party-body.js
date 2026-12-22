@@ -17,7 +17,9 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
  const jointAt=joint=>{const up=n=>{if(n.parent)up(n.parent);n.computeWorldMatrix(true);};up(joint);return joint.absolutePosition;};
  const place={x:0,y:0,z:0},one=[{clipId:'',time:0,weight:1}];
  const root=()=>record?.encounter.actor??null;
- const length=name=>record?.entry.geometry.clipDurations[name]??0;
+ // A clip this model does not have, by one that stands in for it (cast-direct.js stands).
+ const real=name=>record&&!record.entry.geometry.clipDurations[name]&&spec.stands?.[name]||name;
+ const length=name=>record?.entry.geometry.clipDurations[real(name)]??0;
  // Whose pose this body can take: the warrior's own, and the fencer's (party-fencer.js), each read once.
  function bind(asset){const key=asset.skeletons?.[0];let row=binds.get(key);if(!row){const from=readRig(asset);row={from,retarget:createRetarget(from,rig,{fit:1})};binds.set(key,row);}return row;}
  function fadeFrom(){if(memory&&shown){memory.store();fade=FADE;}}
@@ -37,7 +39,7 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
   at(x,y,z,heading=yaw){place.x=x;place.y=y;place.z=z;yaw=heading;},
   // Its own clip: name, speed, loop or once. The same clip goes on unless it is asked to start again.
   play(name,{rate=1,loop=true,restart=false,time=0}={}){
-   if(!length(name))return false;
+   if(!length(name))return false;name=real(name);
    clipRate=rate;clipLoop=loop;
    if(mode==='clip'&&clip===name&&!restart)return true;
    fadeFrom();mode='clip';clip=name;clipTime=time;return true;

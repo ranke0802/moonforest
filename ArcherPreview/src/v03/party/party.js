@@ -20,10 +20,13 @@ import {createPartyBody} from './party-body.js';
 import {createPartyHud} from './party-hud.js';
 import {createPartyMagic,strikeFoe} from './party-magic.js';
 import {loadStrokes} from './party-strokes.js';
+import {openSpot} from './party-ground.js';
 import {createPartySword} from './party-sword.js';
+import {POSES,createActorPose,layBody} from './party-poses.js';
 
 export const PARTY=Object.freeze({
- elena:Object.freeze({cast:'apprentice-elena',height:1.60,style:'light'}),
+ // dark: the body she has once Vivian has taken her in (chapter 2 from E32).
+ elena:Object.freeze({cast:'apprentice-elena',dark:'fallen-elena',height:1.60,style:'light'}),
  joachim:Object.freeze({cast:'joachim',height:1.80,style:'blade'}),
 });
 export const CAST=Object.freeze({
@@ -36,8 +39,9 @@ export const CAST=Object.freeze({
  bless:Object.freeze({clip:'mage_soell_cast',from:.20,at:.80,end:1.45,rate:1.05,wait:24,seconds:15,stamina:2}),
  hold:.42,skillHold:.40,reach:15,heal_:.26,
 });
-// Two on one horse (user 2026-12-22): he sits in front with the reins, she behind with her arms round him.
-export const PILLION=Object.freeze({behind:.30,raise:-.13,lean:.16,hold:Object.freeze({out:.06,up:-.17,fwd:.37})});
+// Two on one horse (user 2026-12-22): he sits in front with the reins, she behind with her hands at his waist. Measured
+// with scripts/check-penetration.js: body and head 0, hands and thighs under 1 cm into him. Measure again before changing.
+export const PILLION=Object.freeze({behind:.33,raise:-.11,lean:.08,hold:Object.freeze({out:.245,up:-.20,fwd:.25})});
 const FRONT=Object.freeze({});
 const BASE=(()=>{try{return import.meta.env.BASE_URL??'./';}catch{return './';}})();
 // What the warrior does that a caster has no clip for.
@@ -45,12 +49,16 @@ const BORROWED=/^(dodge|jump|air|land|plunge|fall|hit|stagger|knock|down|dead|de
 const SWAP_WAIT=.7,KEEP=/oathblade|longsword|scabbard|sword/i;
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 
-export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},bodies:makeBody=createPartyBody,magic:makeMagic=createPartyMagic,strokes:getStrokes=loadStrokes,sword:makeSword=createPartySword,fencer:makeFencer=createPartyFencer}){
+export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},bodies:makeBody=createPartyBody,magic:makeMagic=createPartyMagic,strokes:getStrokes=loadStrokes,sword:makeSword=createPartySword,fencer:makeFencer=createPartyFencer,onEvent=()=>{}}){
  const world=()=>api.world,battle=()=>api.battle,hero=()=>api.getPlayer?.()??null,controller=()=>api.getController?.()??null;
  let wanted=null,members=[],active=null,dark=false,owner=null,scene=null,job=null,disposed=false,shownHero=true,fresh=null;
  let magic=null,hud=null,strokes=null,sword=null,ally=null,allyId=null,swapWait=0,collectIn=0,playing=false,striking=false;
  const bodies=new Map(),health=new Map(),hidden=[];
  let casting=null,press=null,gather=null,healWait=0,blessWait=0,blessed=0,skill=null,circles=[],queued=false,lastX=0,lastZ=0,pace=0,allyStroke=null,strokeAt=0,meet=null,observer=null,drawDt=0,fencer=null,duelist=null,fencing=false,pillion=false,cutId=-1;
+ // What the story asks besides who is there: roster.swap false keeps the played one; ghost: a companion who is gone (a
+ // picture without light; ghostAt: where he lies); call: someone who can be called and does not stand here. stageAct:
+ // party/stage-director.js draws both bodies. numb 0..1: his last fight. performing: one clip of its own (a herb pulled).
+ let rival=null,mayswap=true,ghost=null,ghostAt=null,call=null,stageAct=null,numb=0,performing=null;const slowed={x:0,y:0,run:false};
  const struck={id:-1,set:new Set()},aim=new Vector3(),vfx=()=>world()?.v03?.bossSkillVfx??null;
  const leader={x:0,z:0,yaw:0,hurt:0},hand={x:0,y:0,z:0},here={x:0,y:0,z:0};
  const on=()=>members.length>0;
@@ -82,10 +90,10 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  }
  function wants(){return wanted&&!disposed;}
  async function build(actor,sceneNow){
-  const need=[...wanted.members];
-  magic=makeMagic({scene:sceneNow,encounters:()=>battle()?.encounters,navigation:()=>world()?.navigation,ground:heightAt,onHit:(foe,blow)=>{if(casterNow())ally?.assist(foe);return blowOf(foe,blow);},onSound:kind=>sound(kind==='burst-heavy'?'critical':'arrow_hit',{volume:kind==='burst-heavy'?.5:.32,rate:kind==='burst-heavy'?1.2:1.65})});
+  const need=[...new Set([...wanted.members,...(ghost?[ghost]:[])])];
+  magic=makeMagic({scene:sceneNow,encounters:foesNow,navigation:()=>world()?.navigation,ground:heightAt,onHit:(foe,blow)=>{if(casterNow())ally?.assist(foe);return blowOf(foe,blow);},onSound:kind=>sound(kind==='burst-heavy'?'critical':'arrow_hit',{volume:kind==='burst-heavy'?.5:.32,rate:kind==='burst-heavy'?1.2:1.65})});
   await Promise.all(need.map(async id=>{
-   const spec=PARTY[id],body=makeBody({world:world(),id:spec.cast,height:spec.height});bodies.set(id,body);await body.load();
+   const spec=PARTY[id],body=makeBody({world:world(),id:dark&&spec.dark||spec.cast,height:spec.height});bodies.set(id,body);await body.load();
   }).concat(need.includes('joachim')?[getStrokes().then(found=>{strokes=found;}),
    // The longsword he fences with beside the player: the duel's own, on a skeleton nobody sees.
    Promise.resolve(makeFencer({scene:sceneNow,home:world()?.warriorScabbard?.swordHomeInfo??null,base:new URL(BASE+'assets/',doc.defaultView?.location?.href??'http://localhost/'),isCurrent:()=>owner===actor&&!disposed}))
@@ -107,15 +115,15 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   const line=scene?.onBeforeRenderObservable,all=line?.observers;if(!line||observer&&all?.at(-1)===observer)return;
   if(observer)line.remove(observer);observer=line.add(draw)??null;
  }
- const ready=()=>on()&&members.every(id=>bodies.get(id)?.ready);
+ const ready=()=>on()&&members.every(id=>bodies.get(id)?.ready)&&(!ghost||!!bodies.get(ghost)?.ready);
  const makeAlly=id=>createAlly({style:PARTY[id].style,duelist:PARTY[id].style==='blade'?duelist:null});
  // The bodies take the roster's places: the played one with the warrior, the other two steps behind.
  function settle(){
   for(const [id,body] of bodies){if(!members.includes(id)){body.show(false);}}
   const other=members.find(id=>id!==active)??null;
   if(other&&bodies.get(other)?.ready){
-   if(allyId!==other||!ally){allyId=other;ally=makeAlly(other);const actor=hero(),yaw=heading(),spot={x:actor.position.x-Math.sin(yaw)*1.5+Math.cos(yaw)*.9,z:actor.position.z-Math.cos(yaw)*1.5-Math.sin(yaw)*.9},free=world().navigation?.findFree?.(spot,.34)??spot;ally.set(free.x,free.z,yaw);
-    if(meet){const at=world().navigation?.findFree?.(meet,.34)??meet;if(Math.hypot(at.x-actor.position.x,at.z-actor.position.z)>9){ally.set(at.x,at.z,meet.yaw??0);ally.stand();}meet=null;}}
+   if(allyId!==other||!ally){allyId=other;ally=makeAlly(other);const actor=hero(),yaw=heading(),spot={x:actor.position.x-Math.sin(yaw)*1.5+Math.cos(yaw)*.9,z:actor.position.z-Math.cos(yaw)*1.5-Math.sin(yaw)*.9},free=openSpot(api,spot);ally.set(free.x,free.z,yaw);
+    if(meet){const at=openSpot(api,meet);if(Math.hypot(at.x-actor.position.x,at.z-actor.position.z)>9){ally.set(at.x,at.z,meet.yaw??0);ally.stand();}meet=null;}}
   }else{ally=null;allyId=null;}
   attachSword();collectIn=0;
  }
@@ -132,10 +140,13 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
 
  // ---- blows of the companions ----
  const attack=()=>Math.max(0,api.attackPower?.()??0);
- function blowOf(foe,blow){striking=true;try{return strikeFoe(foe,blow);}finally{striking=false;}}
+ // Who can be struck: the field's own foes, and whoever has come for her (party-rival.js).
+ const both=[];
+ function foesNow(){const list=battle()?.encounters;if(!rival?.active)return list;both.length=0;if(list)for(const foe of list)both.push(foe);both.push(rival.foe);return both;}
+ function blowOf(foe,blow){if(foe?.rival)return rival?.take(blow)??'missed';striking=true;try{return strikeFoe(foe,blow);}finally{striking=false;}}
  function nearestFoe(from,reach,yaw=null){
   let best=null,score=Infinity;
-  for(const foe of battle()?.encounters??[]){
+  for(const foe of foesNow()??[]){
    if(!foe?.active||!(foe.brain?.hp>0)||foe.renderVisible===false)continue;
    const p=foe.actor.position,dx=p.x-from.x,dz=p.z-from.z,d=Math.hypot(dx,dz);if(d>reach)continue;
    const value=d+(yaw===null?0:Math.abs(wrap(Math.atan2(dx,dz)-yaw))*3.2);if(value<score){score=value;best=foe;}
@@ -171,7 +182,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   if(b?.combat){const before=b.combat.hp;b.combat.hp=Math.min(max,before+gain);const got=Math.round(b.combat.hp-before);if(got>0)api.showHealNumber?.(got);}
   for(const id of members)if(id!==active)health.set(id,Math.min(1,(health.get(id)??1)+CAST.heal_));
   const actor=hero();if(!vfx()?.blessing?.(actor.position,{kind:'heal'})?.length)magic.ring({radius:1.9,seconds:1.5,dark:dark?1:0,follow:()=>actor.position});if(ally)magic.ring({x:ally.self.x,y:heightAt(ally.self.x,ally.self.z),z:ally.self.z,radius:1.3,seconds:1.3,dark:dark?1:0,turn:1});
-  sound('heal_start',{volume:.5,rate:1.12});b?.onChange?.(b);
+  sound('heal_start',{volume:.5,rate:1.12});b?.onChange?.(b);onEvent({type:'tend',x:actor.position.x,z:actor.position.z});
  }
  // The blessing: stamina comes back twice as fast for as long as the circle turns under whoever is played.
  function bless(){
@@ -246,7 +257,8 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
     if(strokeAt>=(s.cast.end-s.cast.from)/s.cast.rate)allyStroke=null;
    }
   }
-  if(!allyStroke&&!fencing){
+  if(performing?.id===allyId){/* its own clip runs */}
+  else if(!allyStroke&&!fencing){
    const drawn=blade&&(inFight||!!ally.focus);if(blade)placeSword(drawn);
    if(out.gait==='run')body.play('Running',{rate:Math.max(.8,Math.min(1.3,out.speed/4.3))});
    else if(out.gait==='walk')body.play('Casual_Walk',{rate:Math.max(.8,Math.min(1.6,out.speed/1.3))});
@@ -258,18 +270,18 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  }
 
  // ---- change of hands ----
- function canSwap(){const c=controller(),b=battle();return playing&&ready()&&members.length>1&&swapWait<=0&&!ally?.posted&&!!c&&!c.dead&&!c.captured&&!c.groggy&&!c.airborne&&!(c.staggerRemaining>0)&&c.state!=='dodge'&&!(b?.active&&!b.playerAlive)&&!world().riding?.active;}
+ function canSwap(){const c=controller(),b=battle();return playing&&mayswap&&ready()&&members.length>1&&swapWait<=0&&!ally?.posted&&!!c&&!c.dead&&!c.captured&&!c.groggy&&!c.airborne&&!(c.staggerRemaining>0)&&c.state!=='dodge'&&!(b?.active&&!b.playerAlive)&&!world().riding?.active;}
  function swap(to=null){
   if(!canSwap())return false;const next=to??members.find(id=>id!==active);if(!next||next===active||!members.includes(next))return false;
   const actor=hero(),b=battle(),spot={x:ally?.self.x??actor.position.x,z:ally?.self.z??actor.position.z,yaw:ally?.self.yaw??heading()},old={x:actor.position.x,z:actor.position.z,yaw:heading()},previous=active;
   endCast();allyStroke=null;api.cancelAttack?.();
   if(b?.combat){const max=b.playerMaxHp||1;health.set(previous,b.combat.hp/max);b.combat.hp=Math.max(1,Math.round(max*(health.get(next)??1)));}
-  const radius=api.playerRadius?.()??.35,free=world().navigation?.free?.(spot,radius)===false?world().navigation.findFree?.(spot,radius)??spot:spot;
+  const radius=api.playerRadius?.()??.35,free=openSpot(api,spot,radius);
   actor.position.x=free.x;actor.position.z=free.z;world().terrain?.place?.(actor.position);actor.rotation.y=spot.yaw+(api.forwardYaw?.()??0);
   active=next;allyId=previous;ally=makeAlly(previous);ally.set(old.x,old.z,old.yaw);
   swapWait=SWAP_WAIT;settle();collect();hideHero();applyMode();lastX=actor.position.x;lastZ=actor.position.z;
   magic?.ring({radius:1.25,seconds:.7,dark:dark?1:0,follow:()=>actor.position});sound('charge_ready',{volume:.34,rate:1.25});
-  b?.onChange?.(b);api.onPartySwap?.(active);return true;
+  b?.onChange?.(b);api.onPartySwap?.(active);onEvent({type:'swap',to:active});return true;
  }
  function applyMode(){if(root)root.dataset.party=on()?PARTY[active].style:'';if(root&&!on())delete root.dataset.party;}
 
@@ -279,6 +291,9 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
    if((collectIn-=dt)<=0||hidden.length===0){collectIn=.5;collect();}hideHero();
    const actor=hero();if(!actor||!ready())return;
    const body=bodies.get(active),enabled=actor.isEnabled?.()!==false;
+   if(ghost){const gone=bodies.get(ghost);if(gone&&!stageAct?.holds?.(ghost)){gone.show(enabled&&!!ghostAt);if(ghostAt){lie(gone,dt);}}}
+   // A told scene: the director sets them down.
+   if(stageAct){sword?.show(stageAct.holds('joachim')&&!stageAct.lying?.('joachim'));sword?.put('hip');fencer?.rest();stageAct.draw(dt,bodies);return;}
    if(pillion){
     // One horse, two riders: her riding pose on both, he where she sits, she behind him.
     const first=bodies.get('joachim'),second=bodies.get('elena'),model=api.playerModel(),yaw=api.forwardYaw?.()??0;
@@ -293,7 +308,8 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
     if(borrowed)body.follow(api.playerModel());
     else{
      here.x=actor.position.x;here.y=actor.position.y;here.z=actor.position.z;body.at(here.x,here.y,here.z,heading());
-     if(casting||gather){/* the cast's clip runs */if(body.mode!=='clip'){const spec=casting?.spec??CAST.charge;body.play(spec.clip,{rate:casting?spec.rate:0,loop:false,time:casting?.t??spec.hold});}}
+     if(performing?.id===active){/* its own clip runs */}
+     else if(casting||gather){/* the cast's clip runs */if(body.mode!=='clip'){const spec=casting?.spec??CAST.charge;body.play(spec.clip,{rate:casting?spec.rate:0,loop:false,time:casting?.t??spec.hold});}}
      else if(pace>2.3)body.play('Running',{rate:Math.max(.85,Math.min(1.45,pace/4.2))});
      else if(pace>.35)body.play('Casual_Walk',{rate:Math.max(.85,Math.min(1.7,pace/1.25))});
      else body.play('Idle_Stand');
@@ -309,25 +325,35 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
    }
   }
 
+ // Tab, or the other picture: hands change; one who is not here is called; one who is gone does not answer.
+ function ask(){if(!playing)return;if(call)onEvent({type:'call',to:call});else if(ghost&&members.length<2)onEvent({type:'silence',to:ghost});else swap();}
+ // He lies where he fell, as the told scenes have him.
+ let lying=null;
+ function lie(body,dt){
+  if(lying?.body!==body)lying={body,rig:createActorPose(body.root,{nodes:body.rig.joints.map(joint=>joint.node),height:body.height}),raise:0};
+  const one={x:ghostAt.x,z:ghostAt.z,y:heightAt(ghostAt.x,ghostAt.z),yaw:ghostAt.yaw??0,height:body.height,raise:lying.raise};
+  body.at(one.x,one.y,one.z,one.yaw);body.play(POSES.lying.clip,{rate:0,loop:false,time:0});lying.rig.set(POSES.lying,{cut:true});body.pose(dt);layBody(one,body.root);lying.raise=lying.rig.apply(dt,{facing:one.yaw});
+ }
  const onKey=event=>{
-  if(event.code!=='Tab'||event.repeat||event.altKey||event.ctrlKey||event.metaKey||!playing||members.length<2)return;
+  if(event.code!=='Tab'||event.repeat||event.altKey||event.ctrlKey||event.metaKey||!playing||members.length<2&&!ghost&&!call)return;
   if(doc.querySelector('dialog[open]')||/INPUT|TEXTAREA|SELECT/.test(event.target?.tagName??''))return;
-  event.preventDefault();event.stopPropagation();swap();
+  event.preventDefault();event.stopPropagation();ask();
  };
  doc.addEventListener('keydown',onKey,true);
 
  return {
   // roster: {members, active?, dark?} or null. Called whenever the story's place changes.
   set(roster){
-   const list=roster?.members??[];wanted=list.length?{members:list}:null;
+   const list=roster?.members??[];wanted=list.length?{members:list}:null;const had=ghost;mayswap=roster?.swap!==false;ghost=roster?.ghost??null;ghostAt=roster?.ghostAt??null;call=roster?.call??null;numb=0;performing=null;
    if(!wanted){if(on()||owner){members=[];active=null;release();hud?.set({members:[],active:null,shown:false,heals:false});applyMode();}return;}
    const same=list.length===members.length&&list.every((id,i)=>id===members[i]);const joined=same?null:list.find(id=>members.length&&!members.includes(id))??null;
-   dark=!!roster.dark;if(same)return;
+   const changed=dark!==!!roster.dark;dark=!!roster.dark;if(changed&&owner){members=[...list];release();void prepare();applyMode();return;}
+   if(same){if(ghost&&ghost!==had&&owner&&!bodies.has(ghost)){release();void prepare();}else if(ghost!==had&&owner)settle();return;}
    members=[...list];if(joined){fresh=joined;meet=roster.place??null;}
    if(!active||!members.includes(active)){const next=roster.active&&members.includes(roster.active)?roster.active:members[0];if(active&&battle()?.combat){health.set(active,battle().combat.hp/(battle().playerMaxHp||1));}active=next;}
    for(const id of members)if(!health.has(id))health.set(id,1);
    endCast();allyStroke=null;applyMode();
-   if(owner&&members.some(id=>!bodies.has(id))){release();void prepare();}else if(owner)settle();
+   if(owner&&[...members,...(ghost?[ghost]:[])].some(id=>!bodies.has(id))){release();void prepare();}else if(owner)settle();
   },
   prepare,release,swap,heal,skillHeld,attackHeld,
   get active(){return on()?active:null;},get members(){return members;},get on(){return on();},get ready(){return ready();},get casting(){return casterNow();},get striking(){return striking;},get dark(){return dark;},
@@ -335,30 +361,57 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   get ally(){return ally&&allyId?{id:allyId,x:ally.self.x,z:ally.self.z,yaw:ally.self.yaw}:null;},
   body:id=>bodies.get(id)??null,
   // Movement of the played one: a caster stands to cast (a roll breaks it off).
-  steer(value,still){if(!casterNow())return value;return press&&gather||casting&&casting.t<casting.spec.at+.18?still:value;},
+  steer(value,still){
+   if(performing)return still;
+   if(numb>0&&value!==still){slowed.x=value.x*(1-.68*numb);slowed.y=value.y*(1-.68*numb);value=slowed;}
+   if(!casterNow())return value;return press&&gather||casting&&casting.t<casting.spec.at+.18?still:value;},
+  // party/stage-director.js: {holds(id), draw(dt, bodies)} while a told scene stands, null after it; place: where the one
+  // who is not played was left.
+  stage(act,place=null){
+   if(stageAct&&!act){for(const [id,body] of bodies)if(!members.includes(id))body.show(false);if(ally&&place){const at=openSpot(api,place);ally.set(at.x,at.z,place.yaw??0);}collectIn=0;}
+   stageAct=act;endCast();allyStroke=null;fencing=false;
+  },
+  get staged(){return !!stageAct;},
+  // Somebody to fight who is not of the field (party-rival.js), or null.
+  set rival(value){rival=value;},get rival(){return rival;},
+  // One clip of Elena's own, in play (a herb pulled out of the ground).
+  perform(clip,{id='elena',seconds=null,rate=1,from=0}={}){const body=bodies.get(id);if(!members.includes(id)||!body?.length(clip))return 0;endCast();const time=seconds??(body.length(clip)-from)/rate;performing={id,left:time};body.play(clip,{rate,loop:false,restart:true,time:from});if(id===allyId)ally?.hold(time);return time;},
+  // His arms and legs stop answering: 0 as ever, 1 hardly at all.
+  set numb(value){numb=Math.max(0,Math.min(1,value));},get numb(){return numb;},get ghost(){return ghost;},
+  // Her light at a place, outside of play (a beat of a told scene). vain: it comes and does not hold.
+  glow(at,{vain=false,fade=1,chest=null,close=false}={}){if(!magic)return;const y=heightAt(at.x,at.z);
+   // A picture taken near the two (close): the light is under her hands, not a sign over their faces. It has less left each
+   // time it is asked for in vain.
+   if(close){const k=vain?Math.max(.25,1.1-fade*.34):1,s=magic.gather({dark:dark?1:0});s.held=false;s.x=chest?.x??at.x;s.y=(chest?.y??(at.y??y)+.9)+.12;s.z=chest?.z??at.z;s.size=.30+.34*k;s.seconds=vain?.7+.5*k:1.7;s.strength=k;
+    magic.ring({x:s.x,y:at.y??y,z:s.z,radius:vain?.5+.35*k:1.15,seconds:s.seconds+.1,dark:dark?1:0,strength:vain?.45*k:.8});sound('heal_start',{volume:vain?.16+.2*k:.5,rate:vain?.7+.14*k:1.1});return;}
+   magic.ring({x:at.x,y:at.y??y,z:at.z,radius:vain?1.25:1.7,seconds:vain?1.1:1.8,dark:dark?1:0,strength:vain?.8:1});magic.burst(at.x,(at.y??y)+.55,at.z,{size:vain?.9:1.35,dark:dark?1:0,seconds:vain?.7:.9});if(!vain)vfx()?.blessing?.({x:at.x,y:at.y??y,z:at.z},{kind:'heal'});sound('heal_start',{volume:vain?.34:.5,rate:vain?.82:1.1});},
+  // The next heal is there at once (a step that asks for it).
+  freshen(){healWait=0;},
   // Once per game frame. state: {playing, blocked}.
   update(dt,state){
    playing=!!state?.playing&&!state.blocked;drawDt=Math.min(.1,drawDt+Math.max(0,dt));
    if(!on()||disposed)return;
    const actor=hero();if(!actor)return;
    if((owner!==actor||scene!==world()?.scene)&&state?.ready)void prepare();
+   if(performing&&(performing.left-=dt)<=0)performing=null;
+   if(numb>0){const c=controller();if(c&&Number.isFinite(c.stamina))c.stamina=Math.min(c.stamina,(c.maxStamina??100)*Math.max(.06,1-numb*1.05));}
    swapWait=Math.max(0,swapWait-dt);healWait=Math.max(0,healWait-dt);stepBless(dt);
    if(!ready()){hud?.set({members,active,shown:false,heals:false});return;}
    const dx=actor.position.x-lastX,dz=actor.position.z-lastZ,went=Math.hypot(dx,dz);lastX=actor.position.x;lastZ=actor.position.z;if(dt>0&&went<2)pace+=(went/dt-pace)*Math.min(1,dt*14);
    const inFight=(battle()?.combatCount??0)>0;
    const both=ally&&members.includes('elena')&&members.includes('joachim')&&!ally.posted&&!!world().riding?.active;
-   if(both!==pillion){pillion=!!both;fencing=false;duelist?.leave();allyStroke=null;if(pillion)placeSword(false);else if(ally){const yaw=heading(),spot={x:actor.position.x+Math.cos(yaw)*1.15,z:actor.position.z-Math.sin(yaw)*1.15},free=world().navigation?.findFree?.(spot,.34)??spot;ally.set(free.x,free.z,yaw);}}
+   if(both!==pillion){pillion=!!both;fencing=false;duelist?.leave();allyStroke=null;if(pillion)placeSword(false);else if(ally){const yaw=heading(),spot={x:actor.position.x+Math.cos(yaw)*1.15,z:actor.position.z-Math.sin(yaw)*1.15},free=openSpot(api,spot);ally.set(free.x,free.z,yaw);}}
    if(pillion){ally.self.x=actor.position.x;ally.self.z=actor.position.z;ally.self.yaw=heading();}
    if(playing){if(casterNow())stepCast(dt);if(!pillion)stepAlly(dt,inFight);}
    magic?.update(dt);watch();
-   hud??=createPartyHud({doc,host:root,onPick:id=>{if(id!==active)swap(id);},onSkill:held=>skillHeld(held)});
-   const b=battle();hud.set({members,active,shown:playing,heals:casterNow(),fresh});if(playing)fresh=null;
+   hud??=createPartyHud({doc,host:root,onPick:id=>{if(id!==active)ask();},onSkill:held=>skillHeld(held)});
+   const b=battle();hud.set({members,active,shown:playing,heals:casterNow(),fresh,ghost,call,swap:mayswap});if(playing)fresh=null;
    for(const id of members)hud.life(id,id===active?(b?.playerHp??1)/(b?.playerMaxHp||1):health.get(id)??1);hud.cooldown(healWait/CAST.heal.wait);hud.blessing(blessed/CAST.bless.seconds);
   },
   // A map trip or the title: bodies and light go with the player model that is leaving.
-  leave(){endCast();endBless();release();hud?.set({members,active,shown:false,heals:false});},
+  leave(){endCast();endBless();stageAct=null;performing=null;release();hud?.set({members,active,shown:false,heals:false});},
   revive(){for(const id of members)health.set(id,1);endCast();},
-  inspect:()=>({members:[...members],active,ready:ready(),pace,casting:casting?.kind??null,ally:ally?{id:allyId,...ally.self,busy:ally.busy}:null,hidden:hidden.length,magic:magic?.inspect()??null,healWait,blessed,blessWait,pillion,fencing,fencer:!!fencer,target:ally?.target?.id??ally?.target?.kind??null}),
+  inspect:()=>({members:[...members],active,ready:ready(),pace,casting:casting?.kind??null,ally:ally?{id:allyId,...ally.self,busy:ally.busy}:null,hidden:hidden.length,magic:magic?.inspect()??null,healWait,blessed,blessWait,pillion,fencing,ghost,call,numb,staged:!!stageAct,fencer:!!fencer,target:ally?.target?.id??ally?.target?.kind??null}),
   dispose(){if(disposed)return;this.leave();disposed=true;doc.removeEventListener('keydown',onKey,true);hud?.dispose();hud=null;},
  };
 }

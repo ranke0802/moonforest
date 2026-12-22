@@ -18,7 +18,7 @@ import {createSceneryItems,SCENERY_ITEMS} from '../src/v03/scenery-items.js';
 const glb=id=>{const bytes=readFileSync(PROP_MODELS[id].url);return {bytes,json:JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)))};};
 const BIN_START=bytes=>20+bytes.readUInt32LE(12)+8;
 // Triangle budgets (CLAUDE.md: gear near the soldier's sword, 3,148; bench pieces and story props a few thousand).
-const BUDGET={'halian-sword':3200,'halian-armor':3400,'joachim-shroud':5000,'inn-sign':1000,'forge-anvil':4000,'forge-hammer':1200,'forge-leather-coat':5200,'forge-hunter-coat':5200,'forge-guard-armor':5200};
+const BUDGET={'halian-sword':3200,'halian-armor':3400,'joachim-shroud':5000,'inn-sign':1000,'watch-bell':1000,moonwort:1000,'forge-anvil':4000,'forge-hammer':1200,'forge-leather-coat':5200,'forge-hunter-coat':5200,'forge-guard-armor':5200};
 
 test('shipped item models: KTX2 colour only, Meshopt geometry, triangle and texture budgets',()=>{
  assert.deepEqual(Object.keys(BUDGET).sort(),Object.keys(PROP_MODELS).sort());
@@ -144,15 +144,15 @@ test('the forge bench draws copies of the shop session models; the bench and the
 test('the inn sign hangs on the guest wing in the village only and goes with the visit',async t=>{
  const engine=new NullEngine(),scene=new Scene(engine);scene.useRightHandedSystem=true;
  const restore=await decoders(),release=coverPreparation();t.after(()=>{release();restore();scene.dispose();engine.dispose();});
- assert.deepEqual(SCENERY_ITEMS.map(item=>item.id),['inn-sign']);
+ assert.deepEqual(SCENERY_ITEMS.map(item=>item.id),['inn-sign','watch-bell']);
  const plains=createSceneryItems(scene,'great-plains',{load});assert.equal(plains.settled,null);plains.dispose();
  const rounds=[];
  for(let visit=0;visit<4;visit++){
   const village=createSceneryItems(scene,'village',{heightAt:(x,z)=>x===-8.65&&z===11.45?4:0,load});
-  await village.settled;assert.equal(village.count,1);
+  await village.settled;assert.equal(village.count,2);
   const root=scene.getTransformNodeByName('v03-scenery-inn-sign');
   assert.equal(root.position.y,4+SCENERY_ITEMS[0].lift);
-  const drawn=scene.meshes.filter(m=>m.getTotalVertices()>0&&!m.metadata?.moonforestOutline);
+  const drawn=scene.meshes.filter(m=>m.getTotalVertices()>0&&!m.metadata?.moonforestOutline&&m.isDescendantOf(root));
   assert.ok(drawn.length>0&&drawn.every(m=>m.isWorldMatrixFrozen),'static: world matrices frozen');
   // The wall plate (the model's -x end) touches the guest wing's east wall.
   let west=Infinity;for(const m of drawn){m.refreshBoundingInfo();west=Math.min(west,m.getBoundingInfo().boundingBox.minimumWorld.x);}

@@ -10,6 +10,9 @@ import {loadPropModel} from './prop-models.js';
 // It hangs by the south corner (local x 1.45 → z 9.93), 1.95-2.75 m above the house's ground.
 export const SCENERY_ITEMS=Object.freeze([
  Object.freeze({id:'inn-sign',model:'inn-sign',map:'village',x:-6.844+.264,z:9.93,yaw:0,lift:2.35,groundAt:Object.freeze([-8.65,11.45])}),
+ // The bell of the east watchtower (settlement-scenery.js v03-gate-east-tower): under its roof, over the rail on the
+ // inner side; the boards are 4.68 m up, the roof's beam 6.7.
+ Object.freeze({id:'watch-bell',model:'watch-bell',map:'village',x:5.35,z:54.86,yaw:0,lift:6.86,groundAt:Object.freeze([5.4,55.7])}),
 ]);
 
 export function createSceneryItems(scene,mapId,{heightAt=()=>0,load,items=SCENERY_ITEMS}={}){

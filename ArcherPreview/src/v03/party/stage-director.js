@@ -1,0 +1,265 @@
+// Told scenes of chapter 2 played in the world itself (0.4, user 2026-12-22: the player must be drawn into what is
+// between Elena and Joachim). While the dialogue window runs, a line's cue sets the two of them down, gives them a pose
+// and someone to look at, and cuts the camera; a "beat" is the same frame waiting for one key of the player's.
+//
+// Cue (data/chapter2/act*.js): {set, cam, hour, weather, fade, sound, flash, silence, e:{pose, look}, j:{…}, h:{…}, c:{…}}
+//   e Elena, j Joachim, h Halian, c the chief, r Rika. look: 'e'|'j'|'h'|'c' that person's face, 'arm' the other's hands, 'down', 'out'.
+//
+// The warrior's actor waits at the played one's place; the bodies are the party's (party.js hands them over while a stage
+// is up). Camera: story.js cameraFocus → main.js follows it exactly. Cuts, with a slow drift inside a shot.
+// Lifetime: one per game; a stage belongs to one map visit (leave()).
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {openSpot} from './party-ground.js';
+import {POSES,createActorPose,layBody} from './party-poses.js';
+import {STAGE_SETS} from '../data/chapter2/stage.js';
+
+const STYLE='v04-stage-style',CSS=`
+.v04-fade{position:fixed;inset:0;z-index:840;background:#07060a;opacity:0;pointer-events:none;transition:opacity .28s ease}
+.v04-fade.is-on{opacity:1}
+.v04-beat{all:unset;box-sizing:border-box;position:fixed;left:50%;bottom:clamp(64px,17vh,150px);transform:translateX(-50%);z-index:850;display:flex;align-items:center;gap:12px;padding:12px 24px 12px 14px;border-radius:999px;cursor:pointer;color:#fff4d6;font:600 clamp(15px,2.3vmin,19px)/1.3 var(--v03-font,inherit);background:linear-gradient(180deg,#2d2418e8,#17120ce8);border:1px solid #dfb48199;box-shadow:0 8px 26px #000a;touch-action:manipulation;-webkit-tap-highlight-color:transparent;animation:v04-beat-in .5s ease both}
+.v04-beat[hidden]{display:none}
+.v04-beat kbd{min-width:34px;height:34px;padding:0 8px;box-sizing:border-box;display:grid;place-items:center;border-radius:9px;font:700 15px/1 var(--v03-font,inherit);color:#241a0c;background:#f0cf94}
+.v04-beat:active{transform:translateX(-50%) scale(.96)}
+.v04-beat:focus-visible{outline:2px solid #fff2ce;outline-offset:3px}
+html:has(#app[data-hud-input=touch]) .v04-beat kbd{display:none}
+html:has(#app[data-hud-input=touch]) .v04-beat{padding:14px 28px}
+.v04-numb{position:fixed;inset:0;z-index:24;pointer-events:none;opacity:0;background:radial-gradient(ellipse at 50% 48%,#0000 22%,#120a1ab0 62%,#07040bf5 100%)}
+@keyframes v04-beat-in{from{opacity:0}to{opacity:1}}
+html[data-v04-stage] .v03-dialogue-portrait:not(.is-journal){display:none!important}
+html[data-v04-stage] .v03-dialogue{background:linear-gradient(0deg,#050408d9 0%,#05040899 15%,#0000 38%)}
+html[data-v04-stage] .v03-dialogue-box{min-height:0;background:none;border-color:transparent;box-shadow:none;max-width:min(880px,92vw);padding-bottom:4px}
+html[data-v04-stage] .v03-dialogue-box::before,html[data-v04-stage] .v03-dialogue-box::after{display:none}
+html[data-v04-stage] .v03-dialogue-text{min-height:0;text-align:center;font-size:clamp(17px,2.7vmin,23px);text-shadow:0 2px 6px #000,0 0 14px #000}
+html[data-v04-stage] .v03-dialogue-head{justify-content:center}
+html[data-v04-stage] .v03-dialogue-hint{display:none}
+html[data-v04-stage] .v04-chat{bottom:clamp(20px,6vh,60px)}
+@media (prefers-reduced-motion:reduce){.v04-fade{transition:none}.v04-beat{animation:none}}
+`;
+const ROLE=Object.freeze({e:'elena',j:'joachim',h:'halian',c:'chief',r:'rika'});
+const lerp=(a,b,k)=>a+(b-a)*k;
+const FADE_MS=280;
+
+export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{},others=()=>[],sound=()=>{},sky=()=>{},sets=STAGE_SETS}){
+ if(doc.head&&!doc.getElementById(STYLE)){const style=doc.createElement('style');style.id=STYLE;style.textContent=CSS;doc.head.append(style);}
+ const veil=doc.createElement('div');veil.className='v04-fade';veil.setAttribute('aria-hidden','true');doc.body?.append(veil);
+ const dim=doc.createElement('div');dim.className='v04-numb';dim.setAttribute('aria-hidden','true');dim.hidden=true;doc.body?.append(dim);let dimmed=0;
+ const button=doc.createElement('button');button.type='button';button.className='v04-beat';button.hidden=true;const key=doc.createElement('kbd'),label=doc.createElement('span');button.append(key,label);doc.body?.append(button);
+ const people=new Map(),focus={x:0,y:0,z:0,snap:true},eye=new Vector3(),aim=new Vector3(),eye0=new Vector3(),aim0=new Vector3(),a=new Vector3(),b=new Vector3();
+ let set=null,setId=null,cam='two',active=false,shotAge=0,saved=null,beat=null,closing=null,disposed=false,scene=null,covered=false,night=false,drift=0,turnAt=0;
+ const later=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+ const height=(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0;
+ const cover=on=>{covered=on;veil.classList.toggle('is-on',on);};
+ const mark=on=>{const data=doc.documentElement?.dataset;if(!data)return;if(on)data.v04Stage='';else delete data.v04Stage;};
+
+ // ---- people ----
+ // A place in the set's own frame: metres to its right and ahead, a turn from its heading, and metres up from its floor.
+ function spot(row){
+  const s=Math.sin(set.yaw),c=Math.cos(set.yaw),[right,ahead,turn=0,up=0]=row;
+  const x=set.at.x+c*right+s*ahead,z=set.at.z-s*right+c*ahead;return {x,z,y:(set.y??height(x,z))+up,yaw:set.yaw+turn*Math.PI/180};
+ }
+ function person(role){
+  let one=people.get(role);if(one)return one;
+  const id=ROLE[role],body=party.body?.(id);
+  if((role==='e'||role==='j')&&body?.ready){one={role,id,body,rig:createActorPose(body.root,{nodes:body.rig.joints.map(joint=>joint.node),height:body.height}),height:body.height};}
+  else if(role==='h'||role==='c'||role==='r'){const row=member(id);if(!row)return null;one={role,id,npc:row,height:row.visual.height??1.75};}
+  else return null;
+  Object.assign(one,{x:0,y:0,z:0,yaw:0,pose:null,look:null,leave:0,clip:null,head:new Vector3(),raise:0});
+  people.set(role,one);return one;
+ }
+ function stand(role,row){
+  const one=person(role);if(!one)return;const p=spot(row);Object.assign(one,p,{leave:0,raise:0});one.head.set(p.x,p.y+one.height*.9,p.z);
+  if(one.npc){const v=one.npc.visual;v.roam?.(null);v.place(p.x,p.y,p.z,p.yaw);}
+ }
+ function give(role,cue,cut){
+  const one=person(role);if(!one)return;
+  if(cue.pose!==undefined){const name=cue.pose,pose=POSES[name]??POSES.stand;one.pose=name;if(one.body){one.rig.set(pose,{cut});one.clip=null;}}
+  if(cue.at)stand(role,cue.at);
+  if(cue.look!==undefined)one.look=cue.look;
+  if(cue.leave)one.leave=1;
+  if(one.npc)one.npc.visual.talk?.(true,()=>{const at=lookAt(one);return at?{x:at.x,y:at.y-1.5,z:at.z}:null;});
+ }
+ const far=new Vector3();
+ function lookAt(one){
+  const look=one.look;if(!look||look==='down')return null;
+  if(look==='out'){const yaw=set.out??set.yaw;return far.set(one.head.x+Math.sin(yaw)*9,one.head.y-.35,one.head.z+Math.cos(yaw)*9);}
+  if(look==='arm'){const other=people.get(one.role==='e'?'j':'e');if(!other)return null;const own=POSES[one.pose]?.reach;if(own&&one.rig){const l=one.rig.find('mixamorig:LeftHand'),r=one.rig.find('mixamorig:RightHand');if(l&&r)return far.copyFrom(l.absolutePosition).addInPlace(r.absolutePosition).scaleInPlace(.5);}return handsOf(other,far);}
+  return people.get(look)?.head??null;
+ }
+ // Her hands on his forearm: one near the elbow, one at the wrist, laid on from her side.
+ const grip={left:new Vector3(),right:new Vector3()},lay=new Vector3();
+ // upper: at the ribbon on his upper arm instead.
+ function armOf(one,upper=false){
+  const other=people.get(one.role==='e'?'j':'e');if(!other?.rig)return null;const elbow=other.rig.find(upper?'mixamorig:LeftArm':'mixamorig:LeftForeArm'),wrist=other.rig.find(upper?'mixamorig:LeftForeArm':'mixamorig:LeftHand');if(!elbow||!wrist)return null;
+  elbow.computeWorldMatrix(true);wrist.computeWorldMatrix(true);const E=elbow.absolutePosition,W=wrist.absolutePosition;lay.set(one.x-(E.x+W.x)/2,0,one.z-(E.z+W.z)/2).normalize().scaleInPlace(upper?.085:.055);
+  for(const [side,k] of upper?[['left',.72],['right',.42]]:[['left',.86],['right',.34]]){const at=grip[side];Vector3.LerpToRef(E,W,k,at);at.addInPlace(lay);at.y+=upper?.01:.05;}
+  // Her right hand is on whichever end is nearer to it.
+  const rx=Math.cos(one.yaw),rz=-Math.sin(one.yaw);if((grip.right.x-grip.left.x)*rx+(grip.right.z-grip.left.z)*rz<0){lay.copyFrom(grip.left);grip.left.copyFrom(grip.right);grip.right.copyFrom(lay);}
+  return grip;
+ }
+ // The bell's rope (the set's own), in her right hand.
+ const rope={left:null,right:new Vector3()};
+ function ropeOf(){if(!set?.rope)return null;const [r,f,u]=set.rope,s=Math.sin(set.yaw),c=Math.cos(set.yaw);rope.right.set(set.at.x+c*r+s*f,(set.y??0)+u,set.at.z-s*r+c*f);return rope;}
+ // Both hands on his breast, as he lies.
+ function chestOf(one){
+  const other=people.get(one.role==='e'?'j':'e'),spine=other?.rig?.find('mixamorig:Spine2');if(!spine||!POSES[other.pose]?.lay)return null;
+  spine.computeWorldMatrix(true);const p=spine.absolutePosition,rx=Math.cos(one.yaw),rz=-Math.sin(one.yaw),s=one.rig.left;grip.left.set(p.x+rx*.07*s,p.y+.155,p.z+rz*.07*s);grip.right.set(p.x-rx*.05*s,p.y+.175,p.z-rz*.05*s);return grip;
+ }
+ function handsOf(one,out){
+  const left=one.rig?.find('mixamorig:LeftHand'),right=one.rig?.find('mixamorig:RightHand');if(!left||!right)return out.set(one.x,one.y+1,one.z);
+  // The hand that is held out: the one farther from the hips.
+  const l=left.absolutePosition,r=right.absolutePosition,dl=(l.x-one.x)**2+(l.z-one.z)**2,dr=(r.x-one.x)**2+(r.z-one.z)**2;return out.copyFrom(dl>=dr?l:r);
+ }
+
+ // ---- party.js hands its bodies over ----
+ const act={
+  holds:id=>{for(const one of people.values())if(one.id===id&&one.body)return true;return false;},
+  lying:id=>{for(const one of people.values())if(one.id===id)return one.pose==='lying'||one.pose==='prone';return false;},
+  // Once a frame, after every other layer. bodies: Map id → body.
+  draw(dt,bodies){
+   for(const [id,body] of bodies){const one=[...people.values()].find(row=>row.body===body);if(!one||!one.pose&&!set)body.show(false);}
+   for(const one of people.values()){
+    if(!one.body)continue;const body=one.body,pose=POSES[one.pose]??POSES.stand;body.show(true);
+    if(one.leave){one.x+=Math.sin(one.yaw)*dt*1.25;one.z+=Math.cos(one.yaw)*dt*1.25;one.y=set?.y??height(one.x,one.z);body.play('Casual_Walk',{rate:.95});}
+    else if(one.clip!==pose){one.clip=pose;const from=pose.at??0;body.play(pose.clip,{rate:pose.at!==undefined?0:1,loop:!pose.once&&pose.at===undefined,restart:pose.at!==undefined||pose.once===true,time:from>0&&from<=1?from*body.length(pose.clip)*.999:from});}
+    body.at(one.x,one.y+one.raise,one.z,one.yaw);body.pose(dt);
+    if(pose.lay)layBody(one,body.root);
+    const look=one.leave?null:lookAt(one);
+    one.raise=one.rig.apply(dt,{look,down:one.look==='down'?.42:0,facing:one.yaw,reach:pose.reach==='rope'?ropeOf():pose.reach==='chest'?chestOf(one):pose.reach?armOf(one,pose.reach==='ribbon'):null});
+    if(!pose.lay&&Math.abs(body.root.position.y-(one.y+one.raise))>1e-4){body.root.position.y=one.y+one.raise;body.root.computeWorldMatrix(true);}
+    const head=one.rig.head;if(head){head.computeWorldMatrix(true);one.head.copyFrom(head.absolutePosition);one.head.y+=.06;}
+   }
+   for(const one of people.values())if(one.npc){const p=one.npc.visual.position;if(p){one.x=p.x;one.z=p.z;}one.head.set(one.x,one.y+one.height*.93,one.z);}
+  },
+ };
+
+ // ---- the camera ----
+ const dirOf=(from,to,out)=>{out.set(to.x-from.x,0,to.z-from.z);if(out.lengthSquared()<1e-6)out.set(Math.sin(set.yaw),0,Math.cos(set.yaw));return out.normalize();};
+ // The camera stays on one side of the line between them (the set's `side`: 1 = behind it, -1 = ahead).
+ function close(one,other,distance=1.32,open=.6){
+  if(other)dirOf(one.head,other.head,a);else a.set(Math.sin(one.yaw),0,Math.cos(one.yaw));
+  const sx=-Math.sin(set.yaw)*(set.side??1),sz=-Math.cos(set.yaw)*(set.side??1);let best=1,score=-Infinity;
+  for(const sign of [1,-1]){const x=a.x*Math.cos(open)+a.z*Math.sin(open)*sign,z=a.z*Math.cos(open)-a.x*Math.sin(open)*sign,v=x*sx+z*sz;if(v>score){score=v;best=sign;}}
+  const c=Math.cos(open),s=Math.sin(open)*best;eye.set(one.head.x+(a.x*c+a.z*s)*distance,one.head.y+.03,one.head.z+(a.z*c-a.x*s)*distance);aim.copyFrom(one.head);aim.y-=.17;
+ }
+ function middle(out){let n=0;out.set(0,0,0);for(const one of people.values()){if(set.people&&!set.people[one.role])continue;out.addInPlace(one.head);n++;}if(n)out.scaleInPlace(1/n);else out.set(set.at.x,(set.y??0)+1.5,set.at.z);return out;}
+ function shoot(name){
+  const e=people.get('e'),j=people.get('j'),h=people.get('h'),mid=middle(b),fx=Math.sin(set.yaw),fz=Math.cos(set.yaw),side=set.side??1,ox=Math.sin(set.out??set.yaw),oz=Math.cos(set.out??set.yaw);
+  const own=set.cams?.[name];drift=.03;
+  if(own){const put=(row,out)=>{const [r,f,u]=row;out.set(set.at.x+fz*r+fx*f,(set.y??height(set.at.x,set.at.z))+u,set.at.z-fx*r+fz*f);};put(own.eye,eye);put(own.aim,aim);drift=own.drift??.03;}
+  else if(name==='e'&&e)close(e,j??h??people.get('r'));
+  else if(name==='j'&&j)close(j,h&&j.look==='h'?h:e);
+  else if(name==='h'&&h)close(h,h.look==='j'||!e?j??e:e,1.4);
+  else if(name==='r'&&people.get('r'))close(people.get('r'),e,1.6);
+  else if(name==='ej'&&e&&j){dirOf(e.head,j.head,a);eye.set(j.head.x+a.x*.72-fx*side*.5,j.head.y+.08,j.head.z+a.z*.72-fz*side*.5);aim.copyFrom(e.head);aim.y-=.13;}
+  else if(name==='hands'&&e){handsOf(e,aim);const other=j&&POSES[e.pose]?.reach!=='ribbon'?handsOf(j,a):null;if(other)aim.addInPlace(other).scaleInPlace(.5);eye.set(aim.x-fx*side*.82+fz*.22,aim.y+.4,aim.z-fz*side*.82-fx*.22);}
+  else if(name==='jback'&&j){eye.set(j.x-Math.sin(j.yaw)*1.75+Math.cos(j.yaw)*.5,j.head.y+.05,j.z-Math.cos(j.yaw)*1.75-Math.sin(j.yaw)*.5);aim.copyFrom(j.head);aim.y-=.12;}
+  else if(name==='back'||name==='back2'){const far=name==='back'?3.3:2.3;eye.set(mid.x-ox*far+oz*.35,mid.y+.32,mid.z-oz*far-ox*.35);aim.set(mid.x+ox*5,mid.y-.35,mid.z+oz*5);drift=.02;}
+  else if(name==='moonwide'){eye.set(mid.x+ox*6.4+oz*2.6,mid.y-1.5,mid.z+oz*6.4-ox*2.6);aim.set(mid.x,mid.y+.15,mid.z);drift=.02;}
+  else if(name==='high'||name==='high2'){const up=name==='high'?4.4:2.5,low=set.low??0;eye.set(mid.x-fx*(1.1+low),mid.y+up,mid.z-fz*(1.1+low));aim.set(mid.x-fx*low,mid.y-.1,mid.z-fz*low);}
+  else{const away=(name==='wide'?5.2:2.75)*(set.reach??1);eye.set(mid.x-fx*side*away+fz*(name==='wide'?1.3:.25),mid.y+(name==='wide'?.45:.02),mid.z-fz*side*away-fx*(name==='wide'?1.3:.25));aim.set(mid.x,mid.y-(name==='wide'?.55:.46),mid.z);}
+  eye0.copyFrom(eye);aim0.copyFrom(aim);
+ }
+ function frame(dt){
+  const camera=api.world?.camera;if(!camera||!set)return;shotAge+=dt;
+  // The bodies settle into their pose in the first moments of a shot: it follows them until then.
+  if(shotAge<.35)shoot(cam);
+  const k=Math.min(1,shotAge/9)*drift*3;eye.set(lerp(eye0.x,aim0.x,k),lerp(eye0.y,aim0.y,k*.5),lerp(eye0.z,aim0.z,k));
+  const ground=height(eye.x,eye.z)+.22;if(eye.y<ground)eye.y=ground;
+  const dx=eye.x-aim0.x,dy=eye.y-aim0.y,dz=eye.z-aim0.z,radius=Math.max(.3,Math.hypot(dx,dy,dz));
+  focus.x=aim0.x;focus.y=aim0.y;focus.z=aim0.z;camera.alpha=Math.atan2(dz,dx);camera.beta=Math.acos(Math.max(-1,Math.min(1,dy/radius)));camera.radius=radius;
+ }
+ const cut=name=>{cam=name;shotAge=0;if(set)shoot(name);};
+
+ // ---- a set goes up and comes down ----
+ function begin(id){
+  const next=sets[id];if(!next)return false;const camera=api.world?.camera;if(!camera)return false;
+  scene=api.world.scene;closing=null;
+  if(!saved)saved={radius:camera.radius,beta:camera.beta,alpha:camera.alpha,upper:camera.upperRadiusLimit,lower:camera.lowerRadiusLimit,minZ:camera.minZ};
+  camera.lowerRadiusLimit=.3;camera.upperRadiusLimit=Math.max(camera.upperRadiusLimit??0,40);camera.minZ=Math.min(camera.minZ,.08);
+  const changed=setId!==id;set=next;setId=id;active=true;mark(true);api.input?.setSuspended?.(true);
+  if(changed)for(const role of Object.keys(ROLE)){if(next.people[role])stand(role,next.people[role]);else{const old=people.get(role);if(old){letGo(old);people.delete(role);}}}
+  for(const one of people.values()){if(changed||!one.pose){one.pose=next.pose?.[one.role]??'stand';one.rig?.set(POSES[one.pose]??POSES.stand,{cut:true});one.rig?.reset();one.clip=null;one.look=next.look?.[one.role]??(one.role==='e'?'j':'e');}}
+  const lead=people.get(party.active==='joachim'?'j':'e')??people.get('e')??people.get('j'),actor=api.getPlayer?.();
+  if(lead&&actor){const at=set.wait?spot(set.wait):lead,free=openSpot(api,{x:at.x,z:at.z});actor.position.x=free.x;actor.position.z=free.z;api.world.terrain?.place?.(actor.position);actor.rotation.y=lead.yaw+(api.forwardYaw?.()??0);}
+  clear();party.stage?.(act);return true;
+ }
+ // Whoever else happens to stand in the picture steps out of it until the stage comes down.
+ const aside=[];
+ function clear(){for(const other of others()){if([...people.values()].some(one=>one.npc===other)||aside.includes(other)||other.npc.clue)continue;const at=other.visual.position??other;if(Math.hypot(at.x-set.at.x,at.z-set.at.z)>(set.clear??4.2))continue;aside.push(other);other.visual.roam?.(null);other.visual.place(at.x,-60,at.z,other.npc.yaw??0);}}
+ function letBack(){for(const other of aside.splice(0))rehome(other);}
+ const letGo=one=>{if(one.npc)rehome(one.npc);};
+ // The villagers a set needs, on stage only when their bodies have come.
+ const loaded=id=>Promise.allSettled(Object.keys(sets[id]?.people??{}).map(role=>role==='e'||role==='j'?null:member(ROLE[role])?.visual?.settled).filter(Boolean));
+ function end(dark=false){
+  if(!active)return;const camera=api.world?.camera;active=false;closing=null;
+  const lead=party.active==='joachim'?'j':'e',other=people.get(lead==='j'?'e':'j');
+  for(const one of people.values())letGo(one);
+  letBack();
+  party.stage?.(null,other&&set&&!set.y&&!other.leave?{x:other.x,z:other.z,yaw:other.yaw}:null);people.clear();set=null;setId=null;mark(false);cover(dark||night);
+  if(camera&&saved){camera.lowerRadiusLimit=saved.lower;camera.upperRadiusLimit=saved.upper;camera.minZ=saved.minZ;camera.radius=saved.radius;camera.beta=saved.beta;camera.alpha=saved.alpha;}
+  saved=null;api.input?.setSuspended?.(false);
+ }
+ // One cue. cutting: the picture changes under a fade.
+ function apply(cue,cutting){
+  if(cue.hour!=null||cue.weather)sky(cue);
+  if(cue.set&&(cue.set!==setId||!active))begin(cue.set);
+  if(active)for(const role of ['e','j','h','c','r'])if(cue[role])give(role,cue[role],cutting);
+  if(active&&(cue.cam||cue.set))cut(cue.cam??set.cam??'two');
+  if(cue.flash){veil.style.transition='none';veil.style.background='#fff';veil.style.opacity='.75';void veil.offsetWidth;veil.style.transition='';veil.style.opacity='';setTimeout(()=>{veil.style.background='';},320);}
+ }
+ function press(event){
+  if(!beat||disposed)return;const code=event?.code;
+  if(event&&event.type==='keydown'){if(event.repeat||!beat.codes.includes(code))return;event.preventDefault();event.stopImmediatePropagation();}
+  const now=beat;beat=null;button.hidden=true;now.resolve(true);
+ }
+ const click=event=>{event.preventDefault();event.stopPropagation();press();};
+ doc.addEventListener('keydown',press,true);button.addEventListener('click',click);
+ return {
+  get active(){return active;},get covered(){return covered;},get cameraFocus(){return active?focus:null;},get set(){return setId;},get waiting(){return !!beat;},
+  // Before a told scene opens: its stage goes up behind a short fade. Resolves when the first line may be said.
+  async open(cue){
+   closing=null;const mine=++turnAt;
+   // Told in the dark: whatever stood here is taken down behind it, and it stays dark until the next set is up.
+   if(cue?.black){cover(true);night=true;await later(FADE_MS+20);if(mine===turnAt&&!disposed)end(true);return false;}
+   // A scene with no set of its own goes on in the picture that is up (the painting over it, then the same two again).
+   if(!cue?.set){night=false;cover(false);return active;}
+   if(!sets[cue.set]||!party.ready){if(active)end();return false;}
+   if(active&&cue.set===setId){cover(false);apply(cue,false);return true;}
+   cover(true);night=false;await Promise.all([later(FADE_MS+20),Promise.race([loaded(cue.set),later(6000)])]);if(disposed||mine!==turnAt)return false;apply(cue,true);await later(140);if(mine===turnAt)cover(false);return active;
+  },
+  // Each line as it is shown (dialogue.js onLine).
+  line(line,first=false){
+   const cue=line?.cue;if(!cue)return;
+   if(cue.sound)sound(cue.sound);if(cue.silence)sound('silence');
+   if(first||!active&&!cue.set)return;
+   if(cue.fade||cue.set&&cue.set!==setId){const mine=++turnAt;cover(true);void later(FADE_MS+20).then(()=>{if(disposed||mine!==turnAt)return;apply(cue,true);void later(140).then(()=>{if(mine===turnAt)cover(false);});});}
+   else apply(cue,false);
+  },
+  // The scene is over. The stage stays a moment: the next step may go on in the same picture.
+  close(wait=.5){if(active)closing=wait;},
+  end,
+  // One key of the player's inside the picture. codes: KeyboardEvent codes; the button does it on a touch screen.
+  beat({codes,key:shown,label:text,cue=null}){
+   closing=null;turnAt++;cover(false);if(cue)apply(cue,false);key.textContent=shown;key.hidden=!shown;label.textContent=text;button.hidden=false;
+   return new Promise(resolve=>{beat={codes,resolve};});
+  },
+  // Still dark between two told scenes (chapter-stage.js lets go of it when the story goes on by itself).
+  get night(){return night;},day(){if(!night)return;night=false;turnAt++;cover(false);},
+  cue:(cue,cutting=false)=>apply(cue,cutting),
+  // The sight going, 0..1.
+  numb(level){const v=Math.round(level*50)/50;if(v===dimmed)return;dimmed=v;dim.hidden=v<=0;dim.style.opacity=String(v);},
+  // Nothing to be seen (his last fight ends in it).
+  black(on){turnAt++;cover(on);},
+  person:role=>people.get(role)??null,
+  update(dt){
+   if(!active)return;if(api.world?.scene!==scene){this.leave();return;}
+   if(api.input&&api.input.suspended!==true)api.input.setSuspended(true);
+   frame(dt);
+   if(closing!==null&&(closing-=dt)<=0){closing=null;const mine=++turnAt;cover(true);void later(FADE_MS+20).then(()=>{if(mine===turnAt&&!disposed)end();});}
+  },
+  // A map trip, the title: everything as it was, at once.
+  leave(){this.numb(0);if(beat){const now=beat;beat=null;button.hidden=true;now.resolve(false);}turnAt++;end();people.clear();cover(night);},
+  dispose(){if(disposed)return;night=false;this.leave();disposed=true;doc.removeEventListener('keydown',press,true);veil.remove();button.remove();dim.remove();},
+  inspect:()=>({active,set:setId,cam,people:[...people.values()].map(one=>({role:one.role,pose:one.pose,look:one.look,x:+one.x.toFixed(2),y:+(one.y+one.raise).toFixed(2),z:+one.z.toFixed(2)})),beat:!!beat}),
+ };
+}

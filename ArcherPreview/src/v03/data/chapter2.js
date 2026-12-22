@@ -1,114 +1,240 @@
 import {JOURNAL_QUEST_IDS} from '../chapter-progress.js';
-import {ARRIVAL_TEXT,END_TEXT,LINES,OBJECTIVES,TIP_TEXT,TITLES} from './chapter2-lines.js';
+import {ROUTES} from './chapter1.js';
+import {ACT1} from './chapter2/act1.js';
+import {ACT2} from './chapter2/act2.js';
+import {ACT3} from './chapter2/act3.js';
+import {ACT4} from './chapter2/act4.js';
+import {IDLE,OBJECTIVES,TIP_TEXT,TITLES,WORDS} from './chapter2/text.js';
 
-// Chapter 2 (0.4, user's synopsis 2026-12-22): Elena's spring in Mondheim. She is played from the first step; from the
-// fight at the gate Joachim is there too and the player chooses whom to be (party/). It ends with Drakari's clue and a
-// movement of Joachim's hand.
+// Chapter 2 (0.4, new synopsis 2026-12-22): Elena's spring in Mondheim. "The one who rang the bell once every night, and
+// the one who could only sleep once she had heard it." What binds it: "Relief" (교대, the Tab key), one stroke of the
+// bell, showing a wound, the blossom road.
 //
 // Step types beside chapter 1's: scene {scene, at?, wait?} is told in the dialogue window (a line with a painting fills
-// the screen); reach may name a place on the map ({at}). A defeat step with `raid` brings its foes to the palisade
-// (party/chapter-stage.js). PARTY: who stands in the world from that step on, whose light it is, the hour, the weather.
+// the screen; cues before a line set the stage, party/stage-director.js); reach may name a place on the map ({at});
+// tend {at} waits for her healing (F) near a place; swap waits for Tab; numb is his last fight (party/chapter-stage.js).
+// A defeat step with `raid` brings its foes to the palisade. chat: lines said over the play (party/party-chat.js).
+// PARTY: who stands in the world from that step on, whose light it is, the hour, the weather.
 const LANG={ko:0,en:1,ja:2,zh:3,vi:4};
+export const LINES=Object.freeze({...ACT1,...ACT2,...ACT3,...ACT4,...IDLE});
 const PAINTINGS=Object.freeze({
  'spring-wagon':new URL('../chapter2/spring-wagon.webp',import.meta.url).href,
+ 'first-aid':new URL('../chapter2/first-aid.webp',import.meta.url).href,
+ excuse:new URL('../chapter2/excuse.webp',import.meta.url).href,
+ 'rain-tree':new URL('../chapter2/rain-tree.webp',import.meta.url).href,
  'treatment-night':new URL('../chapter2/treatment-night.webp',import.meta.url).href,
+ 'moon-talk':new URL('../chapter2/moon-talk.webp',import.meta.url).href,
+ 'palisade-moon':new URL('../chapter2/palisade-moon.webp',import.meta.url).href,
+ 'one-day':new URL('../chapter2/one-day.webp',import.meta.url).href,
  dart:new URL('../chapter2/dart.webp',import.meta.url).href,
+ unreached:new URL('../chapter2/unreached.webp',import.meta.url).href,
  farewell:new URL('../chapter2/farewell.webp',import.meta.url).href,
+ 'empty-door':new URL('../chapter2/empty-door.webp',import.meta.url).href,
  'broken-emblem':new URL('../chapter2/broken-emblem.webp',import.meta.url).href,
  prayer:new URL('../chapter2/prayer.webp',import.meta.url).href,
  bargain:new URL('../chapter2/bargain.webp',import.meta.url).href,
  laboratory:new URL('../chapter2/laboratory.webp',import.meta.url).href,
- 'demon-table':new URL('../chapter2/demon-table.webp',import.meta.url).href,
+ 'demon-throne':new URL('../chapter2/demon-throne.webp',import.meta.url).href,
  hand:new URL('../chapter2/hand.webp',import.meta.url).href,
 });
-const GOBLIN='goblin-warrior',ARCHER='goblin-archer',HOB='hobgoblin-boss';
+const GOBLIN='goblin-warrior',ARCHER='goblin-archer',HOB='hobgoblin-boss',SHAMAN='goblin-shaman',RISEN='zombie',GHOUL='ghoul-warrior';
 const PALISADE={x:0,z:57,radius:15},FROM={x:0,z:68};
-// Who is where before the raid takes everything (keys: quest/step). Halian's posts follow the story.
-const AFTER=Object.freeze(['E27/emblem','E27/prayer','E27/cave','E28/lab','E28/dark','E28/halian','E29/rika','E30/table','E30/hand']);
+export const PLACES=Object.freeze({
+ wagon:Object.freeze({x:-78.4,z:-29.4,yaw:-2.078}),horse:Object.freeze({x:-81.8,z:-31.4,radius:3.4}),
+ ward:Object.freeze({x:-4.4,z:-2.8}),gate:Object.freeze({x:.4,z:53.2}),tower:Object.freeze({x:3.4,z:53.6}),
+ fallen:Object.freeze({x:.6,z:59.2}),inside:Object.freeze({x:-1.4,z:30,yaw:.05}),
+ hill:Object.freeze({x:-33.3,z:-21.3}),rival:Object.freeze({x:29,z:-21,yaw:Math.PI}),
+});
+// On the lookout hill of the plains (great-plains-layout-base.js PLAINS_LOOKOUT), under and past its old oak.
+const HERBS=Object.freeze([{x:-29.2,z:-15.4},{x:-22.6,z:-18.2},{x:-25.4,z:-23.6}]);
+const SPRING_SUMMER_ONLY=['E30/bell','E30/stand','E30/dart','E30/numb','E30/run','E30/reach','E30/close1','E30/close2','E30/close3','E30/farewell','E30/silence','E30/rage'];
+const DARK=['E31/door','E31/woods','E31/cave','E32/lab','E32/dark','E32/halian','E32/sleepless','E33/rika','E33/duel','E33/fall','E34/table','E34/room','E34/relief','E34/hand'];
+const HALIAN_AWAY=['E22/alarm','E22/gate','E22/wound','E22/tend','E22/meet','E22/cover','E28/forest','E28/camp','E28/vial',...SPRING_SUMMER_ONLY,...DARK];
+// Where Joachim is while he is not beside her: at his palisade.
+const JOACHIM_AT_POST=['E22/bell','E23/valtan'];
+// Where he fell, as the stage has him (data/chapter2/stage.js fallen).
+const FALLEN_LIE=Object.freeze({x:.6,z:59.7,yaw:Math.PI/2});
+const TENDER='v03_elena_saint';
 const NPCS=Object.freeze([
  {id:'youth',name:'제프리',visual:'youth',map:'village',x:-2.6,z:52,yaw:.5,roam:false,idle:'c2-idle-youth'},
  {id:'innkeeper',name:'여관 주인',visual:'innkeeper',map:'village',x:-3.4,z:10.6,yaw:1.2,idle:'c2-idle-inn'},
  {id:'foster-father',name:'발탄',visual:'sword-instructor',map:'village',x:6.3,z:-1.2,yaw:-1.38,roam:false,idle:'c2-idle-valtan'},
  {id:'chief',name:'촌장',visual:'chief',map:'village',x:7.2,z:9.4,yaw:-2.2,idle:'c2-idle-chief'},
- {id:'halian',name:'할리안',visual:'chief-son',map:'village',x:9.1,z:10.6,yaw:-2.0,roam:false,idle:'c2-idle-halian',absent:['E25/camp','E25/vial','E26/bell','E26/raid','E26/dart',...AFTER]},
+ {id:'halian',name:'할리안',visual:'chief-son',map:'village',x:9.1,z:10.6,yaw:-2.0,roam:false,idle:'c2-idle-halian',absent:HALIAN_AWAY},
  {id:'smith',name:'대장장이',visual:'smith',map:'village',x:7.4,z:3.5,yaw:-1.4,idle:'c2-idle-smith',menu:'smith-menu'},
- {id:'herbalist',name:'약초사',visual:'herbalist',map:'village',x:-4.4,z:-2.8,yaw:.9,idle:'c2-idle-herbalist',menu:'herbalist-menu'},
+ {id:'herbalist',name:'약초사',visual:'herbalist',map:'village',x:PLACES.ward.x,z:PLACES.ward.z,yaw:.9,idle:'c2-idle-herbalist',menu:'herbalist-menu'},
  {id:'elder',name:'할머니',visual:'elder',map:'village',x:4.2,z:-2.6,yaw:-1.9,roam:1.4,idle:'c2-idle-elder'},
- {id:'halian',name:'할리안',visual:'chief-son',map:'monster-forest',x:3.4,z:4.6,yaw:-2.4,roam:false,walkIn:true,idle:'c2-idle-halian',during:['E25/vial']},
+ {id:'driver',name:'마부',visual:'driver',map:'great-plains',x:-79.6,z:-26.9,yaw:-2.4,roam:false,during:['E21/wagon','E21/horse','E21/thanks','E21/village']},
+ {id:'joachim',name:'요아힘',visual:'joachim',map:'village',x:1.4,z:54.4,yaw:.1,roam:false,idle:'c2-idle-joachim',during:JOACHIM_AT_POST},
+ {id:'halian',name:'할리안',visual:'chief-son',map:'monster-forest',x:3.4,z:4.6,yaw:-2.4,roam:false,walkIn:true,idle:'c2-idle-halian',during:['E28/vial']},
+ {id:'halian',name:'할리안',visual:'chief-son',map:'village',x:4.6,z:50.6,yaw:-.4,roam:false,idle:'c2-idle-halian',during:['E22/cover','E30/silence','E30/rage']},
+ ...HERBS.map((spot,i)=>({id:'herb-'+(i+1),name:'달맞이풀',visual:'clue-herb',map:'great-plains',...spot,yaw:i,roam:false,clue:true,word:'herb',act:'dig'})),
 ]);
 export function elenaJournal(lang){
- const i=LANG[lang]??1;
- const DIALOGUES=Object.fromEntries(Object.entries(LINES).map(([id,rows])=>[id,rows.map(([who,picture,...texts])=>({
-  who,text:texts[i],...(typeof picture==='string'?{illustration:PAINTINGS[picture]}:picture===1?{face:'saint',self:true}:{})}))]));
- const step=(id,row)=>({id,text:OBJECTIVES[id][i],...row});
- const talk=(id,npc,line,more)=>step(id,{type:'talk',targets:[npc],dialogues:{[npc]:line},...more});
- const scene=(id,map,line,more)=>step(id,{type:'scene',map,scene:line,...more});
- const quest=(id,gold,steps)=>({id,title:TITLES[id][i],reward:{gold},steps});
+ const i=LANG[lang]??1,word=key=>WORDS[key][i];
+ const DIALOGUES=Object.fromEntries(Object.entries(LINES).map(([id,rows])=>{
+  const lines=[];let cue=null;
+  for(const row of rows){
+   if(!Array.isArray(row)){cue={...cue,...row};continue;}
+   const [who,picture,...texts]=row;
+   lines.push({who,text:texts[i],...(typeof picture==='string'?{illustration:PAINTINGS[picture]}:picture===1?{face:'saint',...(texts[0].startsWith('(')?{self:true}:{})}:{}),...(cue?{cue}:{})});cue=null;
+  }
+  return [id,lines];
+ }));
+ const step=(quest,id,row)=>({id,text:OBJECTIVES[quest+'/'+id][i],...row});
+ const quest=(id,gold,rows)=>({id,title:TITLES[id][i],reward:{gold},steps:rows.map(([name,row])=>step(id,name,row))});
+ const talk=(npc,line,more)=>({type:'talk',targets:[npc],dialogues:{[npc]:line},...more});
+ const scene=(map,line,more)=>({type:'scene',map,scene:line,...more});
+ const raid=(queue,more)=>({queue,from:FROM,maxAlive:4,...more});
  const tip=(id,when)=>{const [title,keys,touch,text]=TIP_TEXT[id];return {id,when,title:title[i],keys:keys[i],touch:touch[i],text:text[i]};};
+ // A key inside the picture (party/chapter-stage.js ACTS).
+ const beat=(key,word,act,more)=>({key,codes:[key==='Tab'?'Tab':'Key'+key,'Enter'],word,act,...more});
+ const vain=(cam,say)=>beat('F','close','heal',{vain:true,pose:'kneelLow',say,cue:{set:'fallen',cam,e:{pose:'kneelLow',look:'arm'}}});
+ const near=(p,radius)=>({x:p.x,z:p.z,radius});
  const QUESTS=[
-  quest('E21',60,[
-   scene('arrive','village','c2-arrive',{wait:1}),
-   talk('chief','chief','c2-chief'),
-   talk('herbalist','herbalist','c2-herbalist'),
-   scene('alarm','village','c2-alarm',{wait:1.6}),
-   step('gate',{type:'defeat',map:'village',count:3,at:PALISADE,arrival:ARRIVAL_TEXT.gate[i],raid:{queue:[GOBLIN,GOBLIN,GOBLIN],from:FROM,maxAlive:3,hp:.4,damage:.55}}),
-   scene('meet','village','c2-meet',{wait:1.4}),
+  quest('E21',40,[
+   ['wagon',scene('great-plains','c2-wagon',{wait:1})],
+   ['horse',{type:'tend',map:'great-plains',at:PLACES.horse}],
+   ['thanks',scene('great-plains','c2-horse',{wait:1.3})],
+   ['village',{type:'reach',map:'village'}],
   ]),
   quest('E22',80,[
-   talk('inn','innkeeper','c2-inn'),
-   talk('valtan','foster-father','c2-valtan'),
+   ['arrive',scene('village','c2-arrive',{at:{x:.4,z:46,radius:9},wait:.8,gather:[{id:'chief',x:1.6,z:40,near:1.9,pace:1.5},{id:'halian',x:3.2,z:39,near:2.6,pace:1.5}]})],
+   ['herbalist',talk('herbalist','c2-herbalist')],
+   ['alarm',scene('village','c2-alarm',{wait:1.6,gather:[{id:'youth',x:-1.4,z:12,near:1.6,pace:3.4}]})],
+   ['gate',{type:'defeat',map:'village',count:3,at:PALISADE,arrival:word('gate'),raid:raid([GOBLIN,GOBLIN,GOBLIN],{maxAlive:3,hp:.4,damage:.5})}],
+   ['wound',scene('village','c2-wound',{wait:1.2})],
+   ['tend',{type:'tend',map:'village',beat:beat('F','close','heal',{cue:{set:'gate',cam:'hands',j:{pose:'sitGround',look:'e'},e:{pose:'kneel',look:'arm'}}})}],
+   ['meet',scene('village','c2-meet',{wait:1})],
+   ['cover',scene('village','c2-cover',{wait:.6})],
+   ['bell',scene('village','c2-bell-first',{at:near(PLACES.ward,6),wait:.6})],
   ]),
-  quest('E23',120,[
-   talk('plan','chief','c2-plan'),
-   step('hold',{type:'defeat',map:'village',count:7,at:PALISADE,raid:{queue:[GOBLIN,GOBLIN,ARCHER,GOBLIN,GOBLIN,ARCHER,GOBLIN],from:FROM,maxAlive:4,hp:.5,damage:.65}}),
-   talk('captain','chief','c2-captain'),
-   scene('envy','village','c2-envy',{wait:.8}),
+  quest('E23',60,[
+   ['excuse',scene('village','c2-excuse',{at:near(PLACES.ward,6.5),wait:.8})],
+   ['valtan',talk('foster-father','c2-valtan')],
   ]),
-  quest('E24',60,[scene('moon','village','c2-moon',{at:{x:2.6,z:52.4,radius:3},wait:.4})]),
+  quest('E24',120,[
+   ['night',scene('village','c2-relief',{at:near(PLACES.gate,4.5),wait:.4})],
+   ['swap',{type:'swap',map:'village'}],
+   ['after',scene('village','c2-relief-done',{wait:1})],
+   ['hold',{type:'defeat',map:'village',count:7,at:PALISADE,raid:raid([GOBLIN,GOBLIN,ARCHER,GOBLIN,GOBLIN,ARCHER,GOBLIN],{hp:.5,damage:.6})}],
+   ['count',scene('village','c2-count',{wait:1.3})],
+  ]),
   quest('E25',160,[
-   step('forest',{type:'reach',map:'monster-forest'}),
-   step('camp',{type:'defeat',map:'monster-forest',kind:'goblin',count:5,at:{x:0,z:1,radius:12}}),
-   scene('vial','monster-forest','c2-vial',{wait:1.6}),
-   step('back',{type:'reach',map:'village'}),
+   ['fever',talk('innkeeper','c2-fever')],
+   ['ride',{type:'reach',map:'great-plains',chat:'c2-ride',chatWhen:'riding'}],
+   ['herbs',{type:'talk',map:'great-plains',targets:['herb-1','herb-2','herb-3'],dialogues:{},chat:'c2-ride-plains',chatWhen:'moving'}],
+   ['rain',scene('great-plains','c2-rain',{at:near(PLACES.hill,9),wait:1})],
+   ['back',{type:'reach',map:'village'}],
+   ['wake',scene('village','c2-wake',{at:{x:-3.4,z:10.6,radius:7},wait:.4})],
   ]),
   quest('E26',200,[
-   scene('bell','village','c2-bell',{wait:1}),
-   step('raid',{type:'defeat',map:'village',count:9,at:PALISADE,raid:{queue:[GOBLIN,GOBLIN,ARCHER,GOBLIN,GOBLIN,ARCHER,GOBLIN,GOBLIN,HOB],from:FROM,maxAlive:4,hp:.55,damage:.75}}),
-   scene('dart','village','c2-dart',{wait:1.2}),
+   ['plan',talk('chief','c2-plan')],
+   ['raid',{type:'defeat',map:'village',count:8,at:PALISADE,raid:raid([GOBLIN,GOBLIN,ARCHER,GOBLIN,GOBLIN,ARCHER,GOBLIN,HOB],{hp:.5,damage:.7})}],
+   ['captain',scene('village','c2-captain',{wait:1.4,gather:[{id:'chief',x:1.4,z:47,near:1.9,pace:1.9},{id:'halian',x:3.4,z:46,near:2.7,pace:1.8},{id:'youth',x:-2.6,z:50,near:2.6,pace:2}]})],
+   ['back',scene('village','c2-your-back',{wait:.8,gather:[{id:'halian',x:3.4,z:46,near:1.8,pace:1.4}]})],
   ]),
-  quest('E27',0,[
-   scene('emblem','village','c2-emblem',{wait:.2}),
-   scene('prayer','monster-forest','c2-prayer',{carry:'warrior-v4',wait:.4}),
-   step('cave',{type:'reach',map:'witch-cave'}),
+  quest('E27',60,[
+   ['soup',talk('elder','c2-soup')],
+   ['moon',scene('village','c2-moon',{at:near(PLACES.tower,3.2),wait:.3})],
+   ['ring',{type:'use',map:'village',beat:beat('E','ring','bell',{cue:{set:'tower',cam:'back2',e:{pose:'ring',look:'out',at:[.2,-.34,170]},j:{pose:'sleepWall',at:[-.46,.42,175]}}})}],
+   ['wish',scene('village','c2-ring',{wait:.2})],
   ]),
-  quest('E28',120,[
-   scene('lab','witch-cave','c2-lab',{wait:1}),
-   step('dark',{type:'defeat',map:'witch-cave',count:3}),
-   scene('halian','witch-cave','c2-halian',{wait:1.2}),
+  quest('E28',160,[
+   ['forest',{type:'reach',map:'monster-forest',chat:'c2-autumn',chatWhen:'moving'}],
+   ['camp',{type:'defeat',map:'monster-forest',kind:'goblin',count:5,at:{x:0,z:1,radius:12},raid:raid([SHAMAN,GOBLIN,GOBLIN,ARCHER,GOBLIN],{from:{x:0,z:9},maxAlive:3,hp:.55,damage:.65})}],
+   ['vial',scene('monster-forest','c2-vial',{wait:1.6})],
+   ['home',{type:'reach',map:'village'}],
   ]),
-  quest('E29',0,[scene('rika','witch-cave','c2-rika',{wait:2.4})]),
-  quest('E30',0,[scene('table','witch-cave','c2-drakari',{wait:.6}),scene('hand','witch-cave','c2-hand',{wait:.4})]),
+  quest('E29',80,[
+   ['walk',{type:'talk',targets:['smith','elder','foster-father','youth'],dialogues:{smith:'c2-day-smith',elder:'c2-day-elder','foster-father':'c2-day-valtan',youth:'c2-day-youth'},need:3}],
+   ['ask',talk('chief','c2-ask')],
+   ['promise',scene('village','c2-promise',{at:near(PLACES.gate,5),wait:.4})],
+  ]),
+  quest('E30',0,[
+   ['water',scene('village','c2-water',{at:near(PLACES.ward,6),wait:.4})],
+   ['bell',scene('village','c2-alarm-last',{wait:1.2,gather:[{id:'youth',x:-1.4,z:12,near:1.6,pace:3.6}]})],
+   ['stand',{type:'defeat',map:'village',count:7,at:PALISADE,raid:raid([GOBLIN,GOBLIN,GOBLIN,ARCHER,GOBLIN,GOBLIN,GOBLIN],{maxAlive:5,hp:.45,damage:.6})}],
+   ['dart',scene('village','c2-dart',{wait:.9})],
+   ['numb',{type:'numb',map:'village',at:PALISADE,chat:'c2-numb',raid:raid([GOBLIN,GOBLIN,GOBLIN,HOB],{maxAlive:4,hp:9,damage:.34})}],
+   ['run',{type:'reach',map:'village',at:{x:PLACES.fallen.x,z:PLACES.fallen.z,radius:7},chat:'c2-run',chatWhen:'now'}],
+   ['reach',scene('village','c2-reach',{wait:0})],
+   ['close1',{type:'tend',map:'village',beat:vain('near','c2-close-1')}],
+   ['close2',{type:'tend',map:'village',beat:vain('over','c2-close-2')}],
+   ['close3',{type:'tend',map:'village',beat:vain('near','c2-close-3')}],
+   ['farewell',scene('village','c2-farewell',{wait:0})],
+   ['silence',{type:'swap',map:'village',beat:beat('Tab','call','swap',{vain:true,say:'c2-no-answer',cue:{set:'fallen',cam:'over',e:{pose:'kneelLow',look:'j'}}})}],
+   ['rage',scene('village','c2-rage',{wait:.9})],
+  ]),
+  quest('E31',0,[
+   ['door',scene('village','c2-door',{wait:0})],
+   ['woods',scene('monster-forest','c2-woods',{carry:'warrior-v4',wait:.4})],
+   ['cave',{type:'reach',map:'witch-cave'}],
+  ]),
+  quest('E32',120,[
+   ['lab',scene('witch-cave','c2-lab',{wait:1})],
+   ['dark',{type:'defeat',map:'witch-cave',count:4,at:{x:-35,z:-18,radius:15},raid:raid([RISEN,RISEN,GHOUL,RISEN],{from:{x:-35,z:-6},maxAlive:3,hp:.6,damage:.7})}],
+   ['halian',scene('witch-cave','c2-halian',{wait:1.2})],
+   ['sleepless',scene('witch-cave','c2-sleepless',{wait:.8})],
+  ]),
+  quest('E33',0,[
+   ['rika',scene('witch-cave','c2-rika',{wait:1.6})],
+   ['duel',{type:'duel',map:'witch-cave',chat:'c2-duel'}],
+   ['fall',scene('witch-cave','c2-fall',{wait:.2})],
+  ]),
+  quest('E34',0,[
+   ['table',scene('witch-cave','c2-table',{wait:.6})],
+   ['room',scene('witch-cave','c2-room',{wait:.6})],
+   ['relief',{type:'swap',map:'witch-cave',beat:beat('Tab','call','swap',{cue:{set:'room',cam:'near',e:{pose:'kneelLow',look:'j'}}})}],
+   ['hand',scene('witch-cave','c2-hand',{wait:.8})],
+  ]),
  ];
  const both=['elena','joachim'];
- return {PROPS:[],COMBAT_HINTS:[],REUNIONS:false,ERRANDS:[],NPCS,QUESTS,DIALOGUES,CHAPTER_END_NOTE:END_TEXT[i],
-  TIPS:[tip('c2-light','step:E21/gate'),tip('c2-party','step:E22/inn')],
+ return {PROPS:[{id:'v04-spring-wagon',asset:'covered-wagon',map:'great-plains',...PLACES.wagon,collision:'none',quests:['E21']}],COMBAT_HINTS:[],REUNIONS:false,ERRANDS:[],NPCS,ROUTES,QUESTS,DIALOGUES,CHAPTER_END_NOTE:word('end'),
+  WORDS:Object.fromEntries(Object.keys(WORDS).map(key=>[key,word(key)])),
+  // Idle talk changes once the summer has been spent together (user 2026-12-22: careful at first).
+  // The blossom road of the plains: in flower when she comes and once all is told, green through the summer between.
+  season:log=>!log||log.finished||!log.hasReached('E23')?'bloom':'green',
+  // The hill of the old oak: the bear of chapter 1 has not come to it yet.
+  PEACE:{map:'great-plains',x:-27,z:-19,radius:14},
+  RIVAL_AT:PLACES.rival,
+  FAMILIAR:'E26/captain',
+  // Tab after that evening.
+  SILENCE:'c2-no-answer',
+  TIPS:[tip('c2-light','step:E22/gate'),tip('c2-relief','step:E24/swap')],
   PARTY:[
-   {at:'E21/arrive',members:['elena'],hour:9.5},
-   {at:'E21/gate',members:both,hour:16.2,place:{x:.6,z:56.5}},
-   {at:'E21/meet',members:both,hour:17.2},
-   {at:'E22/inn',members:both,hour:19.2},
-   {at:'E22/valtan',members:both,hour:10.5},
-   {at:'E23/plan',members:both,hour:14.5},
-   {at:'E23/hold',members:both,hour:17.6},
-   {at:'E23/captain',members:both,hour:18.4},
-   {at:'E24/moon',members:both,hour:22.4},
-   {at:'E25/forest',members:both,hour:11,weather:'cloudy'},
-   {at:'E25/vial',members:both,hour:15.5,weather:'rain'},
-   {at:'E26/bell',members:both,hour:20.8,weather:'cloudy'},
-   {at:'E26/dart',members:['elena'],hour:21.6,weather:'cloudy'},
-   {at:'E27/emblem',members:['elena'],hour:23.6,weather:'rain'},
-   {at:'E27/prayer',members:['elena'],hour:.6,weather:'cloudy'},
-   {at:'E28/lab',members:['elena'],dark:true,hour:1},
+   {at:'E21/wagon',members:['elena'],hour:9.5,from:{x:-85.2,z:-32.2,yaw:1.35}},
+   {at:'E22/arrive',members:['elena'],hour:11},
+   {at:'E22/alarm',members:['elena'],hour:16.4},
+   {at:'E22/gate',members:both,swap:false,hour:17.2,place:{x:.6,z:58.5}},
+   {at:'E22/meet',members:both,swap:false,hour:18.2},
+   {at:'E22/bell',members:['elena'],hour:22.2},
+   {at:'E23/excuse',members:both,swap:false,hour:10.5},
+   {at:'E23/valtan',members:['elena'],hour:11.5},
+   {at:'E24/night',members:both,swap:false,hour:21.6},
+   {at:'E24/swap',members:both,hour:21.8},
+   {at:'E25/fever',members:both,hour:8.5},
+   {at:'E25/rain',members:both,hour:15.5,weather:'rain',music:TENDER},
+   {at:'E25/wake',members:both,hour:5.6,weather:'clear'},
+   {at:'E26/plan',members:both,hour:14.5},
+   {at:'E26/raid',members:both,hour:17.6},
+   {at:'E26/captain',members:both,hour:18.8},
+   {at:'E27/soup',members:both,hour:20.6},
+   {at:'E27/moon',members:both,hour:21.2,music:TENDER},
+   {at:'E28/forest',members:both,hour:11,weather:'cloudy'},
+   {at:'E28/vial',members:both,hour:15.5,weather:'rain'},
+   {at:'E29/walk',members:both,hour:13,weather:'clear'},
+   {at:'E29/promise',members:both,hour:18.5,music:TENDER},
+   {at:'E30/water',members:both,hour:19.6,weather:'cloudy'},
+   {at:'E30/stand',members:['joachim'],hour:20.8,weather:'cloudy'},
+   {at:'E30/dart',members:['joachim'],hour:20.9,weather:'cloudy',music:'none'},
+   {at:'E30/numb',members:['joachim'],call:'elena',hour:20.9,weather:'cloudy',music:'none'},
+   {at:'E30/run',members:['elena'],ghost:'joachim',ghostAt:FALLEN_LIE,from:PLACES.inside,hour:21,weather:'cloudy',music:'none'},
+   {at:'E31/door',members:['elena'],ghost:'joachim',hour:23.6,weather:'rain',music:'none'},
+   {at:'E31/woods',members:['elena'],ghost:'joachim',hour:.6,weather:'cloudy',music:'none'},
+   {at:'E32/lab',members:['elena'],ghost:'joachim',dark:true,hour:1},
+   {at:'E34/table',members:['elena'],dark:true,ghost:'joachim',hour:1,music:'none'},
    {at:'#end',members:both,hour:10,weather:'clear'},
   ]};
 }
+void JOURNAL_QUEST_IDS;

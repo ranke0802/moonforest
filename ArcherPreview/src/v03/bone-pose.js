@@ -17,7 +17,8 @@ const toFrame=(out,v)=>{out.set(0,0,0);up.scaleToRef(v[0],scratch);out.addInPlac
 //     joint pair a -> b faces across the body (or, with face, to its front).
 // nodes: the rig's transform nodes when they are not all under root by name
 // (the NPC runtime prefixes some); names match exactly or by their last part.
-export function createBonePose(root,chains,{nodes=null,reuseHierarchy=false}={}){
+// left: which way along the root's own X the body's left lies (rigs differ; measured by the caller).
+export function createBonePose(root,chains,{nodes=null,reuseHierarchy=false,left=1}={}){
  const list=nodes??root.getDescendants(false),byName=new Map();
  for(const node of list){byName.set(node.name,node);const cut=Math.max(node.name.lastIndexOf(' '),node.name.lastIndexOf('.'));if(cut>=0){const tail=node.name.slice(cut+1);if(!byName.has(tail))byName.set(tail,node);}}
  const links=chains.map(row=>Array.isArray(row)?{bone:byName.get(row[0]),child:byName.get(row[1]),first:row[2],second:row[3]??null}:{bone:byName.get(row.twist),a:byName.get(row.a),child:byName.get(row.b),twist:true,face:row.face===true}).filter(link=>link.bone&&link.child&&link.bone.parent&&(!link.twist||link.a));
@@ -39,7 +40,7 @@ export function createBonePose(root,chains,{nodes=null,reuseHierarchy=false}={})
    if(reuseHierarchy)root.markAsDirty();
    const m=root.computeWorldMatrix(true);
    Vector3.TransformNormalToRef(Vector3.UpReadOnly,m,up);up.normalize();
-   Vector3.TransformNormalToRef(Vector3.RightReadOnly,m,side);side.normalize();
+   Vector3.TransformNormalToRef(Vector3.RightReadOnly,m,side);side.normalize();if(left<0)side.scaleInPlace(-1);
    Vector3.TransformNormalToRef(FORWARD,m,front);front.normalize();
    for(const link of links){
     const {bone,child}=link;

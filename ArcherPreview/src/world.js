@@ -19,6 +19,7 @@ import { villageRenderRange } from './village-policy.js';
 import {FOREST_PLACEMENTS,forestObstacles} from './monster-forest-layout.js';
 import {createMonsterForestTerrain} from './monster-forest-terrain.js';
 import {plainsObstacles} from './great-plains-layout-base.js';
+import {cherryObstacles,cherryPlaces} from './v03/cherry-layout.js';
 import {plainsCliffObstacles} from './plains-cliff-collision.js';
 import {VILLAGE_PLAINS_OUTSKIRTS_PLACEMENTS} from './village-plains-outskirts.js';
 import {villageOutskirtsSkirtHeight} from './village-outskirts-skirt.js';
@@ -72,7 +73,7 @@ function outdoorFogColor({village,forest,plains,cave}){
 export function mapNavigation({cave,forest,plains,village,placements,gameplayV03=false}){
   const townBase=village&&!plains&&!forest&&!cave?(gameplayV03&&placements?placements.filter(p=>!p.villagePlainsOutskirts):villagePlacements()):[];
   const boundaryTrees=village&&!plains&&!forest&&!cave?townBase.filter(p=>isVillageBoundaryTree(p)&&Math.hypot(p.x,p.z)>=50&&p.z>=43&&Math.abs(p.x)<26).flatMap(p=>villageObstacles([{...p,x:0,z:0}]).map(o=>({...o,x:o.x+p.x,z:o.z+p.z}))):[];
-  const obstacles=plains?[...plainsObstacles(gameplayV03&&placements?placements:plainsPlacements(),{fords:gameplayV03}),...plainsCliffObstacles()]:cave?caveObstacles():forest?(gameplayV03&&placements?forestSettlementObstacles(placements):forestObstacles()):village?[...villageObstacles(townBase),...boundaryTrees]:FOREST_OBSTACLES;
+  const obstacles=plains?[...plainsObstacles(gameplayV03&&placements?placements:plainsPlacements(),{fords:gameplayV03}),...plainsCliffObstacles(),...(gameplayV03?cherryObstacles(cherryPlaces(placements??[])):[])]:cave?caveObstacles():forest?(gameplayV03&&placements?forestSettlementObstacles(placements):forestObstacles()):village?[...villageObstacles(townBase),...boundaryTrees]:FOREST_OBSTACLES;
   // 0.3 has no practice scarecrow (user, 2026-11-29), so no body to walk around either (Astra 0014).
   const training=gameplayV03?[]:TRAINING_OBSTACLES.map(o=>plains?{...o,x:-55,z:37}:cave?{...o,x:caveTrainingSpawn.x,z:caveTrainingSpawn.z}:o);
   if(gameplayV03&&placements&&!cave)fitOutdoorRockBodies(obstacles,placements);

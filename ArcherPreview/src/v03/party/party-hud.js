@@ -21,22 +21,42 @@ html[data-v03-talk] .v03-party,html[data-v03-talk] .v03-party-heal,html[data-loa
 .v03-party .life i.is-low{background:#e2673f}
 .v03-party kbd{position:absolute;right:calc(100% + 6px);top:50%;transform:translateY(-50%);min-width:20px;height:20px;padding:0 5px;display:grid;place-items:center;font:11px/1 var(--v03-font,inherit);color:var(--mf-disc-ink,#ebd1aa);background:#241e14cc;border:1px solid #dfb48166;border-radius:4px}
 .v03-party button.is-active kbd{display:none}
-#app[data-hud-input=touch] .v03-party kbd,#app[data-hud-input=touch] .v03-party-heal .bless{position:absolute;inset:-5px;border-radius:50%;background:conic-gradient(#ffe28a calc(var(--bless,0)*1turn),#0000 0);-webkit-mask:radial-gradient(closest-side,#0000 calc(100% - 4px),#000 calc(100% - 3px));mask:radial-gradient(closest-side,#0000 calc(100% - 4px),#000 calc(100% - 3px));pointer-events:none}
+#app[data-hud-input=touch] .v03-party kbd{display:none}
+.v03-party-heal .bless{position:absolute;inset:-5px;border-radius:50%;background:conic-gradient(#ffe28a calc(var(--bless,0)*1turn),#0000 0);-webkit-mask:radial-gradient(closest-side,#0000 calc(100% - 4px),#000 calc(100% - 3px));mask:radial-gradient(closest-side,#0000 calc(100% - 4px),#000 calc(100% - 3px));pointer-events:none}
 .v03-party-heal.is-blessed{box-shadow:0 0 14px #ffd77acc}
 .v03-party-heal.is-held{transform:scale(.92)}
-.v03-party-heal kbd{display:none}
+#app[data-hud-input=touch] .v03-party-heal kbd{display:none}
+#app[data-hud-input=touch] .v03-party-heal{opacity:.74}
+#app[data-hud-input=touch] .v03-party-heal:is(.is-held,.is-blessed,:active){opacity:1}
+/* One who is gone: the picture without light. One who can be called: it glows. */
+.v03-party button.is-gone{cursor:default;opacity:.62}
+.v03-party button.is-gone .face img{filter:grayscale(1) brightness(.5)}
+.v03-party button.is-gone .life{visibility:hidden}
+.v03-party button.is-shut kbd{display:none}
+.v03-party button.is-called{opacity:1;border-color:#d9b8ff;animation:v03-party-call 1.1s ease-in-out infinite}
+@keyframes v03-party-call{50%{box-shadow:0 0 22px 6px #c9a0ffcc;transform:scale(1.14)}}
 .v03-party button.is-new{animation:v03-party-new .9s ease-out 2}
 @keyframes v03-party-new{50%{box-shadow:0 0 0 7px #ffe7a655}}
-.v03-party-heal{all:unset;box-sizing:border-box;position:fixed;right:144px;bottom:calc(env(safe-area-inset-bottom) + 18px);width:44px;height:44px;border-radius:50%;z-index:27;display:grid;place-items:center;cursor:pointer;color:var(--mf-disc-ink,#ebd1aa);background:var(--mf-disc-face,#524937);border:2px solid var(--mf-disc-rim,#dfb481);touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.v03-party-heal{all:unset;box-sizing:border-box;position:fixed;right:144px;bottom:calc(env(safe-area-inset-bottom) + 18px);width:40px;height:40px;border-radius:50%;z-index:27;display:grid;place-items:center;cursor:pointer;color:var(--mf-disc-ink,#ebd1aa);background:var(--mf-disc-face,#524937);border:2px solid var(--mf-disc-rim,#dfb481);touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .v03-party-heal svg{width:58%;height:58%;fill:currentColor;pointer-events:none}
 .v03-party-heal .cool{position:absolute;inset:0;border-radius:50%;background:conic-gradient(#0009 calc(var(--left,0)*1turn),#0000 0);pointer-events:none}
 .v03-party-heal kbd{position:absolute;left:calc(100% + 5px);top:50%;transform:translateY(-50%);min-width:20px;height:20px;display:grid;place-items:center;padding:0 4px;font:11px/1 var(--v03-font,inherit);background:#241e14cc;border:1px solid #dfb48166;border-radius:4px}
 #app[data-hud-input=touch] .v03-party-heal{right:auto;bottom:auto;left:calc(80% - env(safe-area-inset-right)*.5);top:calc(64% - env(safe-area-inset-bottom)*.4);width:var(--hud-v1-small,60px);height:var(--hud-v1-small,60px);transform:translate(-50%,-50%)}
-#app[data-hud-input=touch] .v03-party button{width:52px;height:52px}
-@media (max-height:420px){.v03-party{top:calc(50% - 86px);gap:9px}.v03-party button{width:46px;height:46px}#app[data-hud-input=touch] .v03-party button{width:46px;height:46px}}
+/* On a phone: beside the minimap, side by side, clear of the potion and the map (user's screen, 2026-12-22). */
+#app[data-hud-input=touch] .v03-party{display:flex;gap:16px;right:calc(env(safe-area-inset-right) + 126px);top:calc(env(safe-area-inset-top) + 88px)}
+#app[data-hud-input=touch] .v03-party button.is-active{transform:scale(1.1)}
+#app[data-hud-input=touch] .v03-party button{width:48px;height:48px}
+@media (max-height:420px){.v03-party{top:calc(50% - 86px);gap:9px}.v03-party button{width:46px;height:46px}#app[data-hud-input=touch] .v03-party button{width:44px;height:44px}}
+/* Elena throws light: her attack button shows it instead of the sword. */
+#app[data-party=light] #attack-button>.hud-v1-sprite{visibility:hidden}
+#app[data-party=light] #attack-button::before,#app[data-party=light] #attack-button::after{content:""!important;position:absolute;pointer-events:none;box-sizing:border-box;left:0;top:0;width:100%;height:100%}
+#app[data-party=light] #attack-button::before{border-radius:50%;background:var(--mf-disc-face,#524937);border:2px solid var(--mf-disc-rim,#dfb481);opacity:var(--mf-touch-art,.62)}
+#app[data-party=light] #attack-button::after{background:#fff1c4;opacity:.92;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5c.9 6 3.6 8.7 9.6 9.6v1.8c-6 .9-8.7 3.6-9.6 9.6-.9-6-3.6-8.7-9.6-9.6v-1.8c6-.9 8.7-3.6 9.6-9.6Z'/%3E%3Ccircle cx='19.2' cy='4.8' r='1.5'/%3E%3Ccircle cx='4.6' cy='19' r='1.2'/%3E%3C/svg%3E") center/52% no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5c.9 6 3.6 8.7 9.6 9.6v1.8c-6 .9-8.7 3.6-9.6 9.6-.9-6-3.6-8.7-9.6-9.6v-1.8c6-.9 8.7-3.6 9.6-9.6Z'/%3E%3Ccircle cx='19.2' cy='4.8' r='1.5'/%3E%3Ccircle cx='4.6' cy='19' r='1.2'/%3E%3C/svg%3E") center/52% no-repeat}
+#app[data-party=light] #attack-button:is([data-hud-sprite-state=press],[data-hud-sprite-state=held])::before{opacity:.95;border-color:#ffe7a6}
+#app[data-hud-input=pc][data-party=light] #attack-button::before,#app[data-hud-input=pc][data-party=light] #attack-button::after{width:40px;height:40px}
 html:has(.v03-party:not([hidden])) .v03-tip{right:max(118px,env(safe-area-inset-right))}
 @media (pointer:coarse){html:has(.v03-party:not([hidden])) .v03-tip{right:auto}}
-@media (prefers-reduced-motion:reduce){.v03-party button,.v03-party .life i{transition:none}.v03-party button.is-new{animation:none}}
+@media (prefers-reduced-motion:reduce){.v03-party button,.v03-party .life i{transition:none}.v03-party button.is-new,.v03-party button.is-called{animation:none}}
 `;
 const LEAF='M12 2c2.6 2.7 2.6 5.5 0 8.2C9.4 7.500 9.400 4.700 12 2Zm0 20c-2.600-2.700-2.600-5.500 0-8.200 2.600 2.700 2.600 5.500 0 8.200ZM2 12c2.700-2.600 5.500-2.600 8.200 0C7.500 14.600 4.700 14.600 2 12Zm20 0c-2.700 2.600-5.500 2.600-8.200 0 2.700-2.600 5.500-2.600 8.200 0Z';
 
@@ -64,12 +84,14 @@ export function createPartyHud({doc,host,onPick=()=>{},onSkill=()=>{}}){
  }
  return {
   element:root,
-  set({members,active:who,shown,heals,fresh=null}){
-   const list=shown?members:[];const key=list.join();
+  set({members,active:who,shown,heals,fresh=null,ghost=null,call=null,swap=true}){
+   // The pictures stay built while the game waits (the HUD editor shows and moves them then).
+   const list=[...members,...[ghost,call].filter(id=>id&&!members.includes(id))];const key=list.join();
    if(key!==names){names=key;for(const [id,item] of rows)if(!list.includes(id)){item.button.remove();rows.delete(id);}for(const id of list)if(!rows.has(id))rows.set(id,row(id));active=null;}
    // One companion alone needs no pictures to choose from.
-   const hide=list.length<2;if(root.hidden!==hide)root.hidden=hide;
+   const hide=!shown||list.length<2;if(root.hidden!==hide)root.hidden=hide;
    if(who!==active){active=who;for(const [id,item] of rows){item.button.classList.toggle('is-active',id===who);item.button.setAttribute('aria-pressed',String(id===who));item.button.setAttribute('aria-label',t('party.name.'+id)+(id===who?'':' · '+t('party.swap')));item.button.title=item.button.getAttribute('aria-label');}}
+   for(const [id,item] of rows){const mode=id===ghost?'gone':id===call?'called':!swap?'shut':'';if(item.mode!==mode){item.mode=mode;for(const name of ['gone','called','shut'])item.button.classList.toggle('is-'+name,mode===name);if(mode==='gone'||mode==='called')item.button.setAttribute('aria-label',t('party.name.'+id));}}
    if(fresh&&rows.has(fresh)){const button=rows.get(fresh).button;button.classList.remove('is-new');void button.offsetWidth;button.classList.add('is-new');}
    const noHeal=!shown||!heals;if(heal.hidden!==noHeal){heal.hidden=noHeal;heal.title=t('party.heal');heal.setAttribute('aria-label',t('party.heal'));}
   },

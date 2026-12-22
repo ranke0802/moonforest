@@ -532,6 +532,8 @@ html[data-v03-vital] #app #gold-balance:before{content:'';display:inline-block;w
    speaker, the line and the top-right menu remain. ----- */
 html[data-v03-talk] #app .action-controls,html[data-v03-talk] #app #joystick-hint,html[data-v03-talk] #app #joystick,html[data-v03-talk] .v03-quest,html[data-v03-talk] .v03-tip,html[data-v03-talk] .v03-hint,html[data-v03-talk] .v03-prompt,html[data-v03-talk] #app #dot-minimap,html[data-v03-talk] #app #live-fps,html[data-v03-talk] #app #gold-balance,html[data-v03-talk] #app #player-hud,html[data-v03-talk] #app #frame-diagnostics{opacity:0!important;pointer-events:none!important;transition:opacity .25s ease}
 /* 0.3 play HUD: keep live frame diagnostics clear of the left quest panel (bottom centre, between joystick and action cluster). */
+/* Its two lines stay inside the box: a saved layout had moved them out of it and left an empty panel (user's screen, 2026-12-22). */
+html[data-edition="moonforest-0.4"] #app > #frame-diagnostics > :is(strong,span){translate:none!important;scale:none!important}
 html[data-edition="moonforest-0.4"] #app > #frame-diagnostics{left:50%;transform:translateX(-50%);top:auto;bottom:max(10px,env(safe-area-inset-bottom))}
 /* The 3D opening scene (data-v03-cinema, U26; Astra 0016): only the captions stay. Unlike a talk,
    the top bar (menu, fullscreen, fps) goes too, and nothing hidden can take keyboard focus. */
@@ -1205,3 +1207,11 @@ body:has(.v03-preview-bar) .v03-dungeon-hud{top:max(48px,calc(env(safe-area-inse
 .v03-slot-face img{position:absolute;left:50%;top:5px;width:150px;max-width:none;transform:translateX(-49%)}
 @media (max-height:500px){.v03-chapter-news{font-size:17px;padding:6px 10px;margin-bottom:6px}.v03-slot.is-new{min-height:74px}.v03-slot-face img{width:128px}}
 html[data-mf-motion="reduce"] .v03-chapter-news{animation:none}
+
+/* A line said over a painting (chapter 2, the letter of chapter 1): no box over the picture, words on a soft dark foot. */
+.v03-dialogue:has(.v03-dialogue-portrait.is-journal:not([hidden])){background:linear-gradient(0deg,#050408e6 0%,#0504089c 17%,#0000 40%)}
+.v03-dialogue:has(.v03-dialogue-portrait.is-journal:not([hidden])) .v03-dialogue-box{min-height:0;background:none;border-color:transparent;box-shadow:none;max-width:min(880px,92vw);padding-bottom:4px}
+.v03-dialogue:has(.v03-dialogue-portrait.is-journal:not([hidden])) .v03-dialogue-box::before,.v03-dialogue:has(.v03-dialogue-portrait.is-journal:not([hidden])) .v03-dialogue-box::after{display:none}
+.v03-dialogue:has(.v03-dialogue-portrait.is-journal:not([hidden])) .v03-dialogue-head{justify-content:center}
+.v03-dialogue:has(.v03-dialogue-portrait.is-journal:not([hidden])) .v03-dialogue-text{min-height:0;text-align:center;font-size:clamp(17px,2.7vmin,23px);text-shadow:0 2px 6px #000,0 0 14px #000}
+.v03-dialogue:has(.v03-dialogue-portrait.is-journal:not([hidden])) .v03-dialogue-hint{display:none}

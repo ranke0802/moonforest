@@ -9,6 +9,9 @@
 #app[data-hud-editing] [data-hud-edit-reveal]{visibility:visible!important;opacity:.84!important}
 #app[data-hud-editing] .v03-ls-wrestle-btn[data-hud-edit-reveal]{display:grid!important}
 #app[data-hud-editing] .action-button[data-hud-edit-reveal]{display:block!important}
+#app[data-hud-editing] :is(.v03-party-heal,.v03-party)[data-hud-edit-reveal]{display:grid!important}
+html:has(#app[data-hud-editing]) .v04-beat[data-hud-edit-reveal]{display:flex!important}
+html:has(#app[data-hud-editing]) :is(.v04-chat,.v04-rival)[data-hud-edit-reveal]{opacity:1!important}
 /* Shared base layout for 0.3 wrestle button (aligned pixel-for-pixel to #guard-button on both PC & touch) */
 .v03-ls-wrestle-btn{position:fixed;right:144px;bottom:calc(env(safe-area-inset-bottom) + 18px);width:40px;height:40px;padding:0;border-radius:50%;z-index:27;display:grid;place-items:center;background:var(--mf-disc-face,#524937);border:1.8px solid var(--mf-disc-rim,#dfb481);color:var(--mf-disc-ink,#ebd1aa);opacity:var(--mf-touch-art,.58);cursor:pointer;touch-action:none;transition:opacity .12s ease,transform .08s ease,border-color .12s ease}
 .v03-ls-wrestle-btn[hidden]{display:none!important}

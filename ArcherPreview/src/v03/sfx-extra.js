@@ -21,5 +21,8 @@ export const V03_SOUNDS=Object.freeze({
  v03_ride_gallop_start:Object.freeze({url:new URL('./audio/sfx/ride-gallop-start.mp3',import.meta.url).href,volume:.55,priority:2,cooldown:1}),
  // The wagon horse's scream under the wolf's bite in the opening (the riding horse's whinny, approved 2026-11-29).
  v03_horse_whinny:Object.freeze({url:new URL('./audio/horse/whinny.mp3',import.meta.url).href,volume:.8,priority:3,cooldown:1}),
+ // The palisade's bell (0.4, chapter 2): made from sine partials by scripts, no recording and no generator. Once: all is well.
+ v03_watch_bell:Object.freeze({url:new URL('./audio/sfx/watch-bell.mp3',import.meta.url).href,volume:.5,priority:3,cooldown:1}),
+ v03_alarm_bell:Object.freeze({url:new URL('./audio/sfx/alarm-bell.mp3',import.meta.url).href,volume:.6,priority:3,cooldown:2}),
  v03_ride_ram_impact:Object.freeze({url:new URL('./audio/sfx/ride-ram-impact.mp3',import.meta.url).href,volume:.7,priority:3,cooldown:.15}),
 });

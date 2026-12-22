@@ -72,6 +72,9 @@ import {CHAPTERS,chapterProgress,questKey} from './chapter-progress.js';
 import {blankRecord,tellEarlierChapters} from './chapter-trial.js';
 import {createParty} from './party/party.js';
 import {createChapterStage} from './party/chapter-stage.js';
+import {createPartyChat} from './party/party-chat.js';
+import {createPartyRival} from './party/party-rival.js';
+import {createStageDirector} from './party/stage-director.js';
 import {chapterWords} from './chapter-select.js';
 import {CHAPTER_END_DELAY,chapterEndWords,chapterSoonWords,createChapterEnd} from './chapter-end.js';
 import {PORTRAITS} from './portraits.js';
@@ -84,7 +87,7 @@ import {expectedPhaseMs,rememberPhaseMs} from '../phase-share.js';
 import {coverPreparation} from '../boss-preparation.js';
 import {setMonsterCombatLeashScale} from '../monster-territory.js';
 import {setHitScale} from '../hit-scale.js';
-import {LANGUAGES,readLanguage,writeLanguage,useLanguage,startLanguage,language,t,tr,cloneChapter,localizeChapter,translateTree} from './i18n.js';
+import {LANGUAGES,readLanguage,writeLanguage,useLanguage,startLanguage,language,t,tr,cloneChapter,localizeChapter,translateTree,speaker} from './i18n.js';
 
 // Map character → place. Saved records keep the Korean name as a fallback and
 // the key (placeKey) for display in any language.
@@ -554,8 +557,15 @@ export function setupV03(api){
   if(battle?.combat)battle.combat.onJustGuard=handleJustGuard;
  }
  // Chapter 2 (0.4): the two companions, and what the chapter's steps ask of the stage (scenes, raids, the hour of the day).
- const party=createParty({api,doc,root,sound:(cue,options)=>api.playSound?.(cue,options)});
- const stage2=createChapterStage({api,story,party,content:sharedStory,sound:(cue,options)=>api.playSound?.(cue,options)});
+ let stage2=null;
+ const party=createParty({api,doc,root,sound:(cue,options)=>api.playSound?.(cue,options),onEvent:event=>stage2?.heard(event)});
+ // The scenes' own sounds by name (data/chapter2/act*.js cues).
+ const STAGE_SOUNDS={bell:['v03_watch_bell',{volume:1}],bellsoft:['v03_watch_bell',{volume:.45,rate:.97}],alarm:['v03_alarm_bell',{volume:.9}],dart:['bow_release',{volume:.32,rate:2.3}],heart:['low_health',{volume:1.2,rate:.72}],herb:['gold_pickup',{volume:.35,rate:1.35}]};
+ const stageSound=(cue,options)=>{if(cue==='silence'){api.setQuiet?.(true,.8);return;}const row=STAGE_SOUNDS[cue];if(row)api.playSound?.(row[0],row[1]);else api.playSound?.(cue,options);};
+ const director=createStageDirector({doc,api,party,member:id=>id==='rika'?stage2?.rival?.member??null:story.member(id),rehome:member=>story.rehome(member),others:()=>story.people,sound:stageSound,sky:cue=>stage2?.cueSky(cue)});
+ const partyChat=createPartyChat({doc,host:root});
+ stage2=createChapterStage({api,story,party,director,chat:partyChat,content:sharedStory,sound:stageSound,makeRival:()=>createPartyRival({api,doc,host:root,name:speaker('리카'),sound:(cue,options)=>api.playSound?.(cue,options)})});
+ story.attach({stage:director,party,use:npc=>stage2.use(npc),get busy(){return stage2.busy;}});
  // The title is revealed only once its scene is fully drawn: the attract
  // battle is in place and scenery streaming has been quiet for a moment.
  const REVEAL_QUIET=.15,REVEAL_LIMIT=1.0;
@@ -1284,7 +1294,7 @@ export function setupV03(api){
 
  return {
   get screen(){return state.screen;},
-  get party(){return party;},get chapterStage(){return stage2;},
+  get party(){return party;},get chapterStage(){return stage2;},get director(){return director;},get partyChat(){return partyChat;},
   saveStore,
   // Back to the title on this page; false when it could not be done (the settings button then reloads).
   returnToTitle,
@@ -1623,6 +1633,7 @@ export function setupV03(api){
    // The cape's spring on or off (to compare), and its average cost per frame in microseconds.
    cape(on){cape?.setEnabled(on);return cape?.inspect()??null;},capeCost(){return cape?.takeCost()??0;},
    teleport(x,z,yaw=0){return api.resetStage({x,z,yaw});},
+   travel(id){return api.travel(id);},
    // The boss-clear banner with a sample reward (to look at it without the fight).
    bossClear(){rewards.bossLoot({'rune-shard':1,'ritual-blade':1});rewards.unlock({...chapterSoonWords(1),picture:PORTRAITS.saint});return rewards.reward({xp:300,gold:300,boss:'elena'});},
    // Height/walkability samples for laying out story spots: [[x,z],...] → [{x,z,h,free}]

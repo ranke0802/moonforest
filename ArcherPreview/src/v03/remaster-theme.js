@@ -1167,6 +1167,7 @@ export function createV03Remaster({
       prefs.time=next;writeRemasterPrefs(storage,prefs);
       apply();notify();
     },
+    get hour(){return effectiveHour();},
     setHour(hour){
       clock.hour=wrapHour(hour);
       clock.refreshTimer=CLOCK_REFRESH_SECONDS;

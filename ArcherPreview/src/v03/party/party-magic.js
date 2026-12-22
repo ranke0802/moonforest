@@ -145,7 +145,7 @@ export function createPartyMagic({scene,camera=()=>scene.activeCamera,encounters
   else{
    view.subtractToRef(c,eye);const len=eye.length()||1;eye.scaleInPlace(1/len);
    if(s.kind===KIND.bolt){dir.set(s.vx,s.vy,s.vz);right.copyFrom(dir);Vector3.CrossToRef(eye,right,up);const l=up.length();if(l<.12)up.set(0,1,0);else up.scaleInPlace(1/l);w=s.size*1.9;h=s.size;strength*=Math.min(1,s.age/.05);}
-   else{right.set(eye.z,0,-eye.x);const l=right.length()||1;right.scaleInPlace(1/l);Vector3.CrossToRef(right,eye,up);if(up.y<0)up.scaleInPlace(-1);if(s.kind===KIND.burst)strength*=1-u*u;}
+   else{right.set(eye.z,0,-eye.x);const l=right.length()||1;right.scaleInPlace(1/l);Vector3.CrossToRef(right,eye,up);if(up.y<0)up.scaleInPlace(-1);if(s.kind===KIND.burst||s.kind===KIND.charge&&!s.held)strength*=1-u*u;}
   }
   for(let k=0;k<4;k++){
    const q=i*4+k,x=CORNER[k][0]*w,y=CORNER[k][1]*h;

@@ -1,9 +1,12 @@
 // What a told chapter asks of the stage beyond quests and talk (0.4, chapter 2): who is in the party at this point of
 // the story, the hour and the weather, and raids at the palisade as part of a quest step.
-// Data comes with the chapter (data/chapter2.js): PARTY rows {at:'quest/step', members, dark, hour, weather}: the last
-// row reached holds. A defeat step may carry `raid`: {queue:[kind], hp, damage, from, maxAlive}; the foes come through
+// Data comes with the chapter (data/chapter2.js): PARTY rows {at:'quest/step', members, dark, hour, weather, swap, ghost,
+// ghostAt, call, from}: the last row reached holds. Steps of its own (quests.js PARTY_STEPS): tend (her light, near `at`),
+// swap (hands changed), use, numb (his last fight), duel (party-rival.js). One with `beat` waits for its key inside a told scene's picture
+// (stage-director.js). `chat` is said over the play (party-chat.js). A defeat or numb step may carry `raid`: {queue:[kind], hp, damage, from, maxAlive}; the foes come through
 // the village's own raid factory (defense-waves.js) and what already fell stays fallen after a retry.
 import {ENEMY_ARENA_RADIUS} from '../../world-limits.js';
+import {openSpot} from './party-ground.js';
 
 export function placeIndex(quests,at){
  const [quest,step]=at.split('/'),q=quests.findIndex(row=>row.id===quest);if(q<0)return -1;
@@ -19,54 +22,146 @@ export function raidPlan(step,done){
  const r=step.raid;return {stage:1,queue:r.queue.slice(Math.min(done,r.queue.length)),hp:r.hp??1,damage:r.damage??1,elite:{hp:.6,damage:.75,...r.elite},eliteKind:'hobgoblin-boss',at:step.at,from:r.from,maxAlive:r.maxAlive??4};
 }
 
-export function createChapterStage({api,story,party,content,sound=()=>{}}){
- let quest=null,step=null,row=null,raid=null,down=false,mapId=null,rest=0,held=0,lost=0,carried=null;
- const place={quest:null,step:null};
+export function createChapterStage({api,story,party,content,director=null,chat=null,sound=()=>{},makeRival=null}){
+ let quest=null,step=null,row=null,raid=null,down=false,mapId=null,rest=0,held=0,lost=0,carried=null,beating=null,said=null,numb=null,moving=0,lastX=0,lastZ=0,answered=0,disposed=false;
+ const place={quest:null,step:null},later=ms=>new Promise(resolve=>setTimeout(resolve,ms)),lines=id=>content.DIALOGUES[id]??null;
+ const heroAt=()=>api.getPlayer?.()?.position??null,within=at=>{const p=heroAt();return !!p&&(!at||(p.x-at.x)**2+(p.z-at.z)**2<=(at.radius??4)**2);};
  function syncRow(){
   const next=content.PARTY?rowAt(content.PARTY,content.QUESTS,quest,step):null;
   // Past the last step the chapter has a row of its own ('#end'): the spring stays open to walk about in.
   const now=next??(content.PARTY&&story.started&&!quest?content.PARTY.find(item=>item.at==='#end')??content.PARTY.at(-1):null);
   if(now===row&&now)return;row=now;
-  party.set(now?.members?.length?{members:now.members,active:now.active,dark:now.dark,place:now.place}:null);paintSky();
+  party.set(now?.members?.length?{members:now.members,active:now.active,dark:now.dark,place:now.place,swap:now.swap,ghost:now.ghost,ghostAt:now.ghostAt,call:now.call}:null);
+  if(now?.from&&now.at===(quest?.id+'/'+step?.id))put(now.from);
+  score(now?.music??null);
+  paintSky();
  }
+ // A row's own music: a track, 'none' for silence, or the place's again.
+ let playing=null;
+ function score(name){if(name===playing)return;const was=playing;playing=name;if(was==='none'||name==='none')api.setQuiet?.(name==='none',name==='none'?1.6:2);if(name!=='none')api.setScore?.(name,2.2);}
+ function put(at){const actor=api.getPlayer?.();if(!actor)return;const free=openSpot(api,at);actor.position.x=free.x;actor.position.z=free.z;api.world?.terrain?.place?.(actor.position);if(at.yaw!==undefined){actor.rotation.y=at.yaw+(api.forwardYaw?.()??0);const camera=api.world?.camera;if(camera)camera.alpha=Math.atan2(-Math.cos(at.yaw),-Math.sin(at.yaw));}}
  // The hour of a scene: the game's own day and weather (remaster-theme.js), held where the story wants them.
+ let cueHour=null,cueWeather=null;
  function paintSky(instant=true){
   const sky=api.world?.v03Remaster;if(!sky?.setHour||row?.hour==null)return;
-  sky.setHour(row.hour);sky.setAutoWeather?.(row.weather??"clear",4,{instant});held=0;
+  sky.setHour(cueHour??row.hour);sky.setAutoWeather?.(cueWeather??row.weather??"clear",4,{instant});held=0;
  }
+ // A line's own hour (stage-director.js): kept until the step is over.
+ function cueSky(cue){if(cue.hour!=null)cueHour=cue.hour;if(cue.weather)cueWeather=cue.weather;paintSky();}
  function stopRaid(){raid?.stop?.();raid=null;}
  function startRaid(){
   const visit=api.world?.chapterResidents?.raid?.();if(!visit)return false;
   const plan=raidPlan(step,story.log.snapshot().count);if(!plan.queue.length)return false;
   if(!visit.begin(plan))return false;visit.go();raid=visit;sound('boss_warning',{volume:.45,rate:.95});return true;
  }
+ const done=s=>{if(!disposed&&story.log?.step?.()===s)story.chapterEvent?.({type:s.type,id:s.id});};
+
+ // ---- a key inside the picture ----
+ const ACTS={
+  // Her light into a wound: it closes, or it comes and does not hold.
+  async heal(b){const at=director.person('j')??director.person('e');const chest=at?.rig?.find?.('mixamorig:Spine2')?.absolutePosition;party.glow(at,{vain:b.vain===true,fade:Number(/(\d)$/.exec(b.say??'')?.[1]??1),chest,close:true});director.cue({e:{pose:b.pose??'kneel',look:'arm'}});await later(b.vain?1250:1700);},
+  async bell(){sound('v03_watch_bell',{volume:.6});await later(2400);},
+  async swap(b){if(b.vain)await later(900);else sound('charge_ready',{volume:.3,rate:1.1});},
+ };
+ async function runBeat(s){
+  const b=s.beat;beating=s;let ok=false;
+  try{
+   if(b.cue)await director.open(b.cue);
+   if(disposed||story.log?.step?.()!==s)return;
+   ok=await director.beat({codes:b.codes,key:b.key,label:content.WORDS?.[b.word]??''});
+   if(!ok||disposed)return;
+   await ACTS[b.act]?.(b);
+   if(b.say&&chat&&lines(b.say))await new Promise(resolve=>{if(!chat.play(b.say,lines(b.say),{end:resolve}))resolve();});
+  }finally{beating=null;if(ok)done(s);director.close(.7);}
+ }
+
+ // ---- his last fight ----
+ // The dart's poison: legs, then arms, then breath. He is not cut down by a number on a bar; he calls, once.
+ function stepNumb(dt,s){
+  const b=api.battle;numb??={t:0,call:false,over:false};if(numb.over)return;numb.t+=dt;
+  const level=Math.min(1,numb.t/16);party.numb=level;director?.numb(level);
+  const combat=b?.combat;if(combat&&combat.hp>0){const floor=(b.playerMaxHp??combat.maxHp??100)*.14;if(combat.hp<floor)combat.hp=floor;if(combat.hp<=floor*1.02)combat.invulnerable=Math.max(combat.invulnerable??0,.4);}
+  if(chat&&!numb.said&&numb.t>1.6){numb.said=true;chat.play(s.chat,lines(s.chat).slice(0,-1));}
+  // The other picture glows from here: Tab. Unpressed, his body calls by itself.
+  if(numb.t>26)callOver(s);
+ }
+ async function callOver(s){
+  if(numb?.over||story.log?.step?.()!==s)return;numb??={t:0};numb.over=true;chat?.stop();
+  const last=lines(s.chat)?.slice(-1);if(last)chat?.play(s.chat+'-last',[{...last[0],seconds:2.6}]);
+  await later(1500);director?.black(true);sound('heart',{});await later(1700);if(disposed)return;
+  chat?.stop();stopRaid();const b=api.battle;if(b?.combat)b.combat.hp=b.playerMaxHp??b.combat.maxHp;b?.onChange?.(b);party.numb=0;director?.numb(0);numb=null;done(s);
+  await later(900);director?.black(false);
+ }
+
+ // ---- the one who comes in with a sword (E33) ----
+ let rival=null,rivalReady=true,bout=null;
+ function needRival(q){
+  const wanted=!!q&&q.steps.some(row=>row.type==='duel')&&makeRival;
+  if(!wanted){if(rival){party.rival=null;rival.dispose();rival=null;}return;}
+  if(rival||api.world?.mapId!==q.steps.find(row=>row.type==='duel').map)return;
+  rival=makeRival();const at=content.RIVAL_AT;rival.place(at.x,at.z,at.yaw);rivalReady=false;const mine=rival;void Promise.race([rival.load(),later(25000)]).then(()=>{if(rival===mine)rivalReady=true;});
+ }
+ function stepDuel(dt,s,state){
+  if(!rival?.ready||director?.active)return;
+  if(!bout){bout={over:false};party.rival=rival;rival.begin();api.holdCombatMusic?.(true);if(s.chat&&chat)chat.play(s.chat,lines(s.chat));return;}
+  if(bout.over)return;const end=rival.update(dt,state.ready&&!story.dialogueOpen);if(!end)return;
+  bout.over=true;void (async()=>{sound('heart',{});await later(700);director?.black(true);await later(900);if(disposed)return;rival?.end();party.rival=null;api.holdCombatMusic?.(false);bout=null;done(s);await later(500);director?.black(false);})();
+ }
+
+ // ---- what the party tells ----
+ function heard(event){
+  const s=story.log?.step?.();if(!story.started||!s)return;
+  if(event.type==='call'){if(s.type==='numb'&&(numb?.t??0)>5)void callOver(s);return;}
+  // Tab, and nobody there.
+  if(event.type==='silence'){if(answered>0||chat?.active||story.dialogueOpen)return;answered=9;const row=lines(content.SILENCE??'');if(row)chat?.play(content.SILENCE,row);return;}
+  if(s.beat||event.type!==s.type||!within(s.at))return;
+  if(s.type==='swap'||s.type==='tend')void later(s.type==='tend'?1500:900).then(()=>done(s));
+ }
+ // Lines over the play: when the step starts, while they ride, or once they are on their way.
+ function stepChat(dt,s,state){
+  if(!s?.chat||s.type==='numb'||!chat||said===s||chat.active||!lines(s.chat))return;
+  const when=s.chatWhen??'now',riding=!!api.world?.riding?.active;if(story.dialogueOpen||director?.active)return;
+  if(when==='riding'&&!riding)return;if((when==='moving'||when==='riding')&&moving<2.2)return;
+  said=s;chat.play(s.chat,lines(s.chat));
+ }
  return {
-  get row(){return row;},get raiding(){return !!raid;},
+  heard,cueSky,
+  get row(){return row;},get raiding(){return !!raid;},get busy(){return !!beating||!rivalReady;},get rival(){return rival;},
+  // A herb out of the ground, in play.
+  async use(npc){if(npc.word==='herb'){const time=party.perform('Pull_Radish',{seconds:2.1,rate:1.5});sound('herb',{});await later(Math.max(500,time*900));}},
   sync(){const log=story.log;quest=log?.quest?.()??null;step=log?.step?.()??null;syncRow();},
   update(dt,state){
-   if(!story.started||!content.PARTY){if(row||party.on){row=null;party.set(null);}if(raid)stopRaid();return;}
-   const log=story.log,q=log.quest(),s=log.step();
-   if(q!==place.quest||s!==place.step){place.quest=quest=q;place.step=step=s;if(raid&&!s?.raid){raid.end?.();raid=null;}rest=s?.raid?.after??1.2;syncRow();}
-   if(state.mapId!==mapId){mapId=state.mapId;raid=null;paintSky();}
+   if(!story.started||!content.PARTY){if(row||party.on){row=null;party.set(null);score(null);}if(raid)stopRaid();if(director?.active)director.leave();director?.day?.();chat?.stop();return;}
+   const log=story.log,q=log.quest(),s=log.step(),p=heroAt();answered=Math.max(0,answered-dt);
+   if(p&&dt>0){const went=Math.hypot(p.x-lastX,p.z-lastZ);lastX=p.x;lastZ=p.z;if(went<4)moving=went/dt>1.2?moving+dt:Math.max(0,moving-dt*.5);}
+   if(q!==place.quest||s!==place.step){place.quest=quest=q;place.step=step=s;needRival(q);cueHour=cueWeather=null;numb=null;party.numb=0;if(raid&&!s?.raid){raid.end?.();raid=null;}if(director?.night&&s?.type!=='scene')director.day();rest=s?.raid?.after??1.2;syncRow();if(s?.type==='tend'||s?.beat)party.freshen?.();}
+   if(state.mapId!==mapId){mapId=state.mapId;if(rival){party.rival=null;rival.dispose();rival=null;rivalReady=true;bout=null;}needRival(q);raid=null;moving=0;director?.leave();paintSky();}
+   // Where the chapter wants no beasts (content.PEACE): they are out of sight, and it is nobody's fight.
+   const calm=content.PEACE;if(calm&&calm.map===state.mapId)for(const foe of api.battle?.encounters??[]){const at=foe.active&&!foe.storyHold?foe.actor?.position:null;if(at&&Math.hypot(at.x-calm.x,at.z-calm.z)<calm.radius)foe.storyHold=()=>{foe.actor.setEnabled?.(false);foe.actor.position.y=-40;};}
+   director?.update(dt);chat?.update(dt,story.dialogueOpen||!state.ready);stepChat(dt,s,state);
    // The clock runs on by itself (a game hour a minute): the story's hour is put back now and then.
    if(row?.hour!=null&&(held+=dt)>20)paintSky();
    // A step may carry her to where it happens (she does not walk there herself).
    if(s?.carry&&s.map!==state.mapId&&state.ready&&!story.dialogueOpen&&carried!==s&&(rest-=dt)<=0){carried=s;void Promise.resolve(api.travel?.(s.carry)).catch(error=>{carried=null;console.warn('[MoonForest 0.4] chapter travel',error);});}
+   if(s?.beat&&director&&!beating&&state.ready&&s.map===state.mapId&&party.ready&&!story.dialogueOpen&&(api.battle?.combatCount??0)===0&&within(s.at)){void runBeat(s);return;}
+   if(s?.type==='duel'&&s.map===state.mapId&&state.ready){stepDuel(dt,s,state);return;}
+   if(rival)rival.update(dt,false);
    if(!s?.raid||s.map!==state.mapId||!state.ready){return;}
+   if(s.type==='numb'&&raid)stepNumb(dt,s);
    const b=api.battle,alive=b?.playerAlive!==false&&(b?.playerHp??1)>0;
    if(!alive){down=true;return;}
    if(down){down=false;stopRaid();rest=1.6;return;}
    if(raid?.disposed)raid=null;
    // Its foes were taken off the field by something else (a reset of the battle): it starts again rather than waiting for ever.
    if(raid&&raid.alive>0&&!raid.pending&&!(b?.encounters??[]).some(foe=>foe.active)){if((lost+=dt)>3){lost=0;stopRaid();rest=.8;}return;}lost=0;
-   if(raid||story.dialogueOpen||story.sceneActive)return;
-   const p=api.getPlayer?.()?.position;if(!p||(p.x-s.at.x)**2+(p.z-s.at.z)**2>(s.at.radius??10)**2)return;
+   if(raid||story.dialogueOpen||story.sceneActive||director?.active)return;
+   if(!p||(p.x-s.at.x)**2+(p.z-s.at.z)**2>(s.at.radius??10)**2)return;
    if((rest-=dt)<=0){rest=2;startRaid();}
   },
   // Up to where a raid's foes may come from (tests, and a guard for data).
   limit:ENEMY_ARENA_RADIUS,
-  leave(){stopRaid();},
-  dispose(){stopRaid();row=null;},
-  inspect:()=>({row:row?.at??null,raid:raid?{left:raid.left,alive:raid.alive}:null}),
+  leave(){director?.day?.();score(null);if(rival){party.rival=null;rival.dispose();rival=null;rivalReady=true;bout=null;api.holdCombatMusic?.(false);}stopRaid();director?.leave();chat?.stop();numb=null;},
+  dispose(){disposed=true;rival?.dispose();stopRaid();director?.dispose();chat?.dispose();row=null;},
+  inspect:()=>({row:row?.at??null,raid:raid?{left:raid.left,alive:raid.alive}:null,numb:numb?{...numb}:null,beat:beating?.id??null,chat:chat?.id??null,rival:rival?.inspect()??null,stage:director?.inspect()??null}),
  };
 }

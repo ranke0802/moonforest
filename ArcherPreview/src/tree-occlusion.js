@@ -212,7 +212,9 @@ export class TreeOcclusion {
         partner&&(this.obstructs(tree,camera,this.partnerUpper)||this.obstructs(tree,camera,this.partnerLower)) ? VIEW_COVERAGE : 1;
     }
   }
-  update(camera, player, dt,dimensions=LEGACY_PLAYER_DIMENSIONS) {
+  // whole: a staged scene places its own eye (0.4, stage-director.js); nothing is thinned out for the player's sake.
+  update(camera, player, dt,dimensions=LEGACY_PLAYER_DIMENSIONS,whole=false) {
+    if(whole){for(const tree of this.trees)tree.target=1;this.checkIn=0;stepCoverage(this.trees,1);return;}
     this.checkIn -= dt;
     if (this.checkIn <= 0) {
       this.checkIn = .1;

@@ -21,6 +21,8 @@ import {loadOwnedModel} from './owned-model.js';
 
 // The residents' painted look (cast-catalog.js, blacksmith npc.look).
 const RESIDENT_LOOK=Object.freeze({toon:true,pbr:false,outline:true,outlinePixels:.4,interior:true,interiorStrength:.25,brightness:1.2});
+// Elena and Joachim of chapter 2 wear their own paintings (2026-12-22): the colours and ink lines are in the paint already.
+const PAINTED_LOOK=Object.freeze({...RESIDENT_LOOK,brightness:1.0,interiorStrength:.1});
 // Clips are renamed to the cast's words when the model is built (Idle_Stand, Casual_Walk, Stand_and_Chat,
 // Talk_with_Hands_Open; Sit_Ride is the coachman's seated pose on the wagon bench); Halian's and young
 // Elena's other clips keep their own names. Docs/0.3/ASSETS.md lists the sources.
@@ -30,13 +32,20 @@ export const DIRECT_CAST=Object.freeze({
  'chief-son':Object.freeze({id:'moonforest-halian',url:new URL('./models/halian.glb',import.meta.url),height:1.8,look:RESIDENT_LOOK}),
  // Elena as an apprentice saint (2026-12-02, 15 clips): flashbacks and chapter 2 (user: she is the player there).
  // height: the model's own; size: Elena stands 160 cm (user 2026-12-22).
- 'apprentice-elena':Object.freeze({id:'moonforest-apprentice-elena',url:new URL('./models/apprentice-elena.glb',import.meta.url),height:1.65,size:1.60/1.65,look:RESIDENT_LOOK}),
+ 'apprentice-elena':Object.freeze({id:'moonforest-apprentice-elena',url:new URL('./models/apprentice-elena.glb',import.meta.url),height:1.65,size:1.60/1.65,look:PAINTED_LOOK}),
  // Joachim (0.4, 2026-12-22, Tripo + Meshy rig, 13 clips kept): chapter 2, played and as a companion (party/).
- joachim:Object.freeze({id:'moonforest-joachim',url:new URL('./models/joachim.glb',import.meta.url),height:1.7,look:RESIDENT_LOOK}),
+ // The Fallen Saint, as the cave's boss has her (public/assets/elena.json: the same file), for the acts Elena is played
+ // after her fall. clips: her own names for the cast's words.
+ 'fallen-elena':Object.freeze({id:'moonforest-fallen-elena',file:'elena.json',height:1.6,look:RESIDENT_LOOK,clips:Object.freeze({Elena_Idle:'Idle_Stand',Walking:'Casual_Walk'}),
+  stands:Object.freeze({mage_soell_cast:'mage_soell_cast_4',falling_down:'Knock_Down',Prone_Reach_Help:'Knock_Down',Pull_Radish:'mage_soell_cast_5'})}),
+ // clips: his file's Idle_Stand is a long stretch with both hands over his head; he stands as he listens.
+ joachim:Object.freeze({id:'moonforest-joachim',url:new URL('./models/joachim.glb',import.meta.url),height:1.7,look:PAINTED_LOOK,clips:Object.freeze({Listening_Gesture:'Idle_Stand',Idle_Stand:'Stretch'})}),
 });
 const IDLE='Idle_Stand';
 const initialize=()=>Promise.all([initializeVillageMeshopt(),initializeVillageKtx2()]);
 
+// A model of the game's own (public/assets/<file>: {model}).
+async function assetUrl(file){const base=new URL((import.meta.env?.BASE_URL??'./')+'assets/',globalThis.location?.href??'http://localhost/'),response=await fetch(new URL(file,base));if(!response.ok)throw new Error('cast '+file+' '+response.status);return new URL((await response.json()).model,base);}
 export function createDirectCastWorld(world,spec,{load=loadOwnedModel,initializeDecoders=initialize}={}){
  const scene=world.scene;
  let record=null,asset=null,root=null,job=null,removed=false;const casters=[];
@@ -49,7 +58,7 @@ export function createDirectCastWorld(world,spec,{load=loadOwnedModel,initialize
    release();removed=false;
    job=createBossPreparation({label:'cast',scene,isCurrent:()=>!removed&&!scene.isDisposed});
    await initializeDecoders();job.check();
-   const model=await load(scene,spec.url,{signal:job.signal});
+   const model=await load(scene,spec.url??await assetUrl(spec.file),{signal:job.signal});
    if(removed||scene.isDisposed){model.dispose();throw mapLoadAbortError();}
    asset=model;root=new TransformNode(instanceId,scene);root.setEnabled(false);root.position.copyFromFloats(...position);
    root.rotationQuaternion=root.rotationQuaternion??root.rotation.toQuaternion();root.rotationQuaternion.copyFromFloats(...rotation);root.scaling.setAll(scale);
@@ -66,6 +75,7 @@ export function createDirectCastWorld(world,spec,{load=loadOwnedModel,initialize
    await attachCharacterOutlinesAsync(model,'scarecrow',job);
    await job.step('coachman-npc-ink',()=>applyNpcLook(model,spec.look,{root,referenceHeight:spec.height,baseScale:scale}));
    const clipDurations={};
+   for(const group of model.animationGroups){const own=spec.clips?.[group.name];if(own)group.name=own;}
    for(const group of model.animationGroups){const fps=group.targetedAnimations[0]?.animation.framePerSecond||60;clipDurations[group.name]=(group.to-group.from)/fps;}
    const encounter={actor:root,asset:model,config:{animations:{idle:IDLE}}},sampler=createCinematicPoseSampler(encounter);
    const first=clipDurations[clipId]?clipId:clipDurations[IDLE]?IDLE:null;

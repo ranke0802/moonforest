@@ -1894,7 +1894,7 @@ function render(dt) {
     syncCaveFog();
     frameDiagnostics.measure('worldRangeMs',worldRangeStart);
     const worldOcclusionStart=frameDiagnostics.mark();
-    world.treeOcclusion?.update(world.camera.globalPosition, actor.position, dt,playerDimensions(actor));
+    world.treeOcclusion?.update(world.camera.globalPosition, actor.position, dt,playerDimensions(actor),world.v03?.director?.active===true);
     frameDiagnostics.measure('worldOcclusionMs',worldOcclusionStart);
     const worldVisibilityStart=frameDiagnostics.mark();
     world.villageVisibility?.update(world.camera.globalPosition, actor.position, dt);world.meadow?.update(world.camera.globalPosition,dt);
@@ -2909,7 +2909,7 @@ try {
           getMoveInput:()=>input?.value?.(),getBaseRunSpeed:()=>controller?.speeds?.run??4.4371,
           isEligible:isSwordsmanshipEligible,getDoppelganger:()=>world.villageDoppelganger,
           getSprintHeld:()=>!!(input?.dodgeSprintGesture?.sprinting||controller?.sprintHeld),
-          getThreat:()=>world.v03?.attackThreat??null,getStyle:()=>world.v03?.party?.on||townServices?.shieldSlotEmpty?'longsword':'shield',
+          getThreat:()=>world.v03?.attackThreat??null,getStyle:()=>world.v03?.party?.on||townServices?.shieldSlotEmpty?'longsword':'shield',getAlways:()=>world.v03?.party?.on===true,
           onTapAttack:()=>actions.attack(),onDodgeRoll:()=>actions.dodge(),
           constrainPlayer:prev=>constrainPlayerPosition(prev),
           playSound:(cue,opts)=>{try{audio.play(cue,opts);}catch{}},
@@ -3015,7 +3015,7 @@ try {
       startWorld:()=>{void getAuthoredMonsters().catch(error=>console.error('[몬스터 배치]',error));},
       // The reverse: the roaming monsters leave (back to the title on the same page). A runtime still loading is stopped once it arrives.
       stopWorld:()=>{world.firstPerson?.exit();if(world.authoredMonsters)world.authoredMonsters.deactivate?.();else void world.authoredMonstersTask?.then(runtime=>runtime.deactivate?.(),()=>{});},
-      setScore:(key,fade)=>audio?.setScore?.(key,fade),holdCombatMusic:on=>audio?.holdCombat?.(on),
+      setScore:(key,fade)=>audio?.setScore?.(key,fade),setQuiet:(on,fade)=>audio?.setQuiet?.(on,fade),holdCombatMusic:on=>audio?.holdCombat?.(on),
       prefetchScore:key=>audio?.prefetchScore?.(key),
       setSfxMuted:value=>audio?.setSfxMuted?.(value),
       setAudioMix:mix=>audio?.setMix?.(mix),
@@ -3095,13 +3095,17 @@ try {
           const [{createCharacterMenu}]=await loadMenu();
           if(!canOpen()||!launch.isConnected||startingMap!==world.mapId||actor!==startingActor||startingGeneration!==world.toolGeneration)return;
           characterMenu??=createCharacterMenu({root,mount:()=>world.riding?.wardrobe,onPause:()=>{input.reset();cancelAttackInput();reconcilePlayback();},
-            subject:()=>actor&&({camera:world.camera,scene,actor,
+            // Chapter 2: whoever is played stands where the warrior would (party.js); the portrait is of that body.
+            subject:()=>{const party=world.v03?.party,body=party?.on?party.body?.(party.active):null;
+              if(actor&&body?.ready&&body.root)return {camera:world.camera,scene,actor,meshes:body.root.getChildMeshes(false),royalCape:null,height:body.height,
+                standingIdle:null,ridingEquipment:world.riding?.riderEquipment,canvasRect:canvas.getBoundingClientRect()};
+              return actor&&({camera:world.camera,scene,actor,
               meshes:world.royalCape?.portraitMeshes?[...(container?.meshes??[]),...world.royalCape.portraitMeshes]:container?.meshes,
               royalCape:world.royalCape??null,height:playerDimensions(actor).height,
-              standingIdle:world.riding?.riderEquipment?animator?.clips.idle:null,ridingEquipment:world.riding?.riderEquipment,canvasRect:canvas.getBoundingClientRect()}),
+              standingIdle:world.riding?.riderEquipment?animator?.clips.idle:null,ridingEquipment:world.riding?.riderEquipment,canvasRect:canvas.getBoundingClientRect()});},
             read:()=>{
               const stats=equipmentStats(equipmentChoices),defense=playerDefense();
-              return {equipment:townServices?.equippedFinishes??{...equipmentChoices},tradeBag:townServices?.bag(),attackBonus:townServices?.attackPower??stats.attackBonus,defense,armorDefense:townServices?.armorDefense??defense-stats.defense,
+              return {name:world.v03?.playing?({elena:'엘레나',joachim:'요아힘'})[world.v03.party?.active]??'리카':null,equipment:townServices?.equippedFinishes??{...equipmentChoices},tradeBag:townServices?.bag(),attackBonus:townServices?.attackPower??stats.attackBonus,defense,armorDefense:townServices?.armorDefense??defense-stats.defense,
                 progression:townServices?.economy.progression,quickSlots:townServices?.economy.state.quickSlots,
                 canUseSlot:slot=>allowed('potion')&&!controller.captured&&!controller.groggy&&townServices?.canDrink(slot),
                 hp:boss.playerHp,maxHp:boss.playerMaxHp,stamina:controller.stamina,maxStamina:controller.maxStamina,

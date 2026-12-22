@@ -6,25 +6,34 @@
 // Lifetime: with the party of one map visit. Runs only while he fights.
 import {LoadAssetContainerAsync} from '@babylonjs/core/Loading/sceneLoader.js';
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode.js';
+import {VertexBuffer} from '@babylonjs/core/Buffers/buffer.js';
 import {CharacterAnimator} from '../../animation.js';
 import {configurePlayerSize} from '../../player-dimensions.js';
 import {createLongswordBiomechanics} from '../../longsword-review/longsword-biomechanics.js';
-import {SWORD_COMBAT_LENGTH_SCALE} from '../warrior-scabbard.js';
+import {applyCharacterSurfaceStyle} from '../../character-style.js';
+import {attachCharacterOutlines} from '../../character-outlines.js';
+import {createCapeTuner} from '../../motion-review/cape-tuner.js';
+import {SWORD_COMBAT_LENGTH_SCALE,createWarriorScabbard} from '../warrior-scabbard.js';
 import {createSwordTrailV03} from '../sword-trail-v03.js';
 
 const short=name=>String(name??'').replace(/^.* /,'');
-export async function createPartyFencer({scene,home=null,base,isCurrent=()=>true,load=LoadAssetContainerAsync,fetchJson=url=>fetch(url).then(response=>{if(!response.ok)throw new Error('fencer '+response.status);return response.json();})}){
+// visible: the whole warrior stands there, painted and inked as ever (party-rival.js: Rika at the cave's heart).
+export async function createPartyFencer({scene,world=null,visible=false,home=null,base,isCurrent=()=>true,load=LoadAssetContainerAsync,fetchJson=url=>fetch(url).then(response=>{if(!response.ok)throw new Error('fencer '+response.status);return response.json();})}){
  const config=await fetchJson(new URL('warrior-v3-mobile2k.json',base));
- const container=await load(new URL(config.model,base).href,scene,{pluginOptions:{gltf:{skipMaterials:true}}});
+ const container=await load(new URL(config.model,base).href,scene,visible?{}:{pluginOptions:{gltf:{skipMaterials:true}}});
  const drop=()=>{try{container.dispose();}catch{/* gone with the scene */}};
  if(scene.isDisposed||!isCurrent()){drop();return null;}
  container.addAllToScene();for(const group of container.animationGroups)group.stop();
  const root=new TransformNode('v03-party-fencer',scene);
  for(const node of new Set([...container.meshes,...container.transformNodes]))if(!node.parent)node.parent=root;
  configurePlayerSize(root,config,{warrior:true});
+ if(visible){
+  for(const mesh of container.meshes){if(!mesh.getTotalVertices?.())continue;mesh.isPickable=false;if(mesh.skeleton){if(mesh.isVerticesDataPresent(VertexBuffer.MatricesWeightsExtraKind))mesh.numBoneInfluencers=8;mesh.skeleton.useTextureToStoreBoneMatrices=true;mesh.alwaysSelectAsActiveMesh=true;}try{world?.shadows?.addShadowCaster?.(mesh,false);}catch{/* no shadows here */}}
+  world?.lighting?.registerMeshes?.(container.meshes);applyCharacterSurfaceStyle(container,'player');attachCharacterOutlines(container,'warrior');
+ }
  // Only joints are needed: the skin is let go, the sword stays as a place in the hand.
- for(const mesh of [...container.meshes]){mesh.isVisible=false;mesh.isPickable=false;mesh.layerMask=0;mesh.receiveShadows=false;}
- for(const mesh of container.meshes.filter(row=>row.skeleton)){for(const child of [...mesh.getChildren()])child.parent=mesh.parent;mesh.skeleton=null;mesh.geometry?.dispose?.();}
+ else for(const mesh of [...container.meshes]){mesh.isVisible=false;mesh.isPickable=false;mesh.layerMask=0;mesh.receiveShadows=false;}
+ if(!visible)for(const mesh of container.meshes.filter(row=>row.skeleton)){for(const child of [...mesh.getChildren()])child.parent=mesh.parent;mesh.skeleton=null;mesh.geometry?.dispose?.();}
  const names={idle:config.animations.idle};
  const animator=new CharacterAnimator(container.animationGroups,names,{bindingCacheSize:1,prewarmBindings:true});animator.transition('idle',{clipTime:0,loop:true});animator.update(0);
  const nodes=[...container.transformNodes,...container.meshes],find=name=>nodes.find(node=>short(node.name)===name)??null,sword=find('Golden_Oathblade');
@@ -32,6 +41,12 @@ export async function createPartyFencer({scene,home=null,base,isCurrent=()=>true
  const parent=home?find(short(home.parent?.name)):null;
  const bio=createLongswordBiomechanics({scene,actor:root,nodes,manageShield:true,applyInitialScale:false,...(parent?{swordHomeOverride:{parent,pos:home.pos,rot:home.rot,scale:home.scale}}:{})});
  bio.setSwordScale(SWORD_COMBAT_LENGTH_SCALE);
+ let scabbard=null,cape=null;
+ if(visible){
+  try{scabbard=createWarriorScabbard({scene,actor:root,nodes,sword,shield:null,lighting:world?.lighting,shadows:world?.shadows,initialMode:'combat',combatSwordScale:SWORD_COMBAT_LENGTH_SCALE});await scabbard.ready;}catch(error){console.warn('[MoonForest 0.4] rival scabbard',error);}
+  try{cape=createCapeTuner({scene,root,scabbardAnchor:scabbard?.scabbardAnchor,shadows:world?.shadows});}catch(error){console.warn('[MoonForest 0.4] rival cape',error);}
+  if(scene.isDisposed||!isCurrent()){drop();root.dispose();return null;}
+ }
  let trail=null;try{trail=createSwordTrailV03(scene,{enabled:true});}catch{trail=null;}
  const blade=[[0,0,0],[0,0,0]],previous=[[0,0,0],[0,0,0]],sample={contacts:[{blade,previous}]},put=(row,p)=>{row[0]=p.x;row[1]=p.y;row[2]=p.z;};
  const asset={skeletons:container.skeletons,transformNodes:container.transformNodes,meshes:container.meshes};let clock=0,disposed=false,shown=false;
@@ -52,6 +67,8 @@ export async function createPartyFencer({scene,home=null,base,isCurrent=()=>true
    }else trail.update(null,'idle',clock);
   },
   rest(){if(!shown)return;shown=false;bio.restore();trail?.update(null,'idle',clock+=1);},
-  dispose(){if(disposed)return;disposed=true;trail?.dispose?.();animator.dispose?.();bio.dispose?.();drop();root.dispose(false,false);},
+  // The cloth, once the pose is complete (visible only).
+  cloth(dt,y){cape?.step?.(dt,y);},get meshes(){return container.meshes;},
+  dispose(){if(disposed)return;disposed=true;try{cape?.dispose?.();scabbard?.dispose?.();}catch{/* gone with the scene */}trail?.dispose?.();animator.dispose?.();bio.dispose?.();drop();root.dispose(false,false);},
  };
 }

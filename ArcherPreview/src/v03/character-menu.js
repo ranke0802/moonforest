@@ -8,7 +8,7 @@ import {createMountPage} from './character-mount-page.js';
 import {mountMenuLabels} from './character-mount-locale.js';
 import {orbitCamera} from '../input.js';
 import {townEquipmentIcon,townItemIcon} from './town-item-art.js';
-import {t,language,cloneChapter,localizeChapter} from './i18n.js';
+import {t,speaker,language,cloneChapter,localizeChapter} from './i18n.js';
 import {COMBAT_HINTS,TIPS} from './data/chapter1.js';
 import {upgradeSelect} from './custom-picker.js';
 
@@ -115,7 +115,7 @@ export function createCharacterMenu({root,read,equip,equipItem,unequipItem,regis
   }
   function status(state,items){
     const stats=make('section','mf-menu-card mf-menu-stats'),details=make('dl');
-    stats.append(make('h2','',t('char.warrior')),details);
+    stats.append(make('h2','',state.name?speaker(state.name):t('char.warrior')),details);
     const progress=state.progression;
     if(progress){
       stat(details,t('char.progressLevel'),progress.level>=progress.cap?progress.level+' (MAX)':progress.level);

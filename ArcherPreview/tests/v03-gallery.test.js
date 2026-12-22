@@ -51,8 +51,8 @@ test('legacy checkpoints, optional hunts and named kills restore only directly e
  put(CHAPTER_SAVE,{version:1,facts:{'kill:zombie':2,'kill:fox':0,'kill:unknown':1,'kill:boar':'2','inspect:corrupted-bear':1}});
  put(GOLD_LEDGER_KEY,{version:1,balance:0,town:{progression:{quests:['E22']}}});
  const [scenes,bestiary]=f.sections();
- // The spring road (E21, played in the replay) and the night at the sickbeds (E22, its reward paid).
- assert.deepEqual(scenes.entries.map(row=>row.label),['봄의 지원자','불이 켜진 창']);assert.ok(scenes.entries.every(row=>row.image));
+ // The blossom road (E21, played in the replay) and the evening at the palisade (E22, its reward paid).
+ assert.deepEqual(scenes.entries.map(row=>row.label),['벚꽃길','목책의 사람']);assert.ok(scenes.entries.every(row=>row.image));
  assert.deepEqual(new Set(bestiary.entries.map(row=>row.label)),new Set(['우두머리 · 늑대','그리즐리 베어','궁수 · 고블린','좀비']));
  put(questKey(1),{quest:chapter.QUESTS.length,step:9,done:[]});put(questKey(2,true),{});
  s.setItem(CHAPTER_SAVE,'syntax error');put(GOLD_LEDGER_KEY,{version:2,balance:0,town:{progression:{quests:['E22']}}});

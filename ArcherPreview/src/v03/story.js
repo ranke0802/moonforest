@@ -2,6 +2,8 @@
 // conversations, feeds quest events and coaches the first fight. It is driven
 // by boot.js from the game frame; it owns no timer or frame loop.
 import {createGather} from './story-gather.js';
+import {cherryPlaces} from './cherry-layout.js';
+import {createCherryRoad} from './cherry-trees.js';
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {STRIKE_LUNGE} from './strike-approach.js';
 import {WOLF_V02_BRACE,WOLF_V02_SNAP} from '../wolf-v02-spec.js';
@@ -144,7 +146,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   try{if(next===2)save.journey.setItem(elenaPhaseKey,'2');else save.journey.removeItem(elenaPhaseKey);}catch{/* kept in memory */}
  }
  // onLine: the entrance cut of Elena's fight takes a shot per line (elena-fight.js line).
- const dialogue=createDialogue({doc,portraitFor,faceFor:key=>PORTRAITS[key]??null,onLine:(index,said)=>elenaFight?.line(index,said),onOpenMeasure:ms=>api.world?.frameDiagnostics?.set?.('dialogueOpenMs',ms)});
+ const dialogue=createDialogue({doc,portraitFor,faceFor:key=>PORTRAITS[key]??null,onLine:(index,said)=>{elenaFight?.line(index,said);told?.stage?.line(said,index===0&&told.opened);},onOpenMeasure:ms=>api.world?.frameDiagnostics?.set?.('dialogueOpenMs',ms)});
  // Warm the art cache through dialogue.warm() so decodedArts stays populated before the first line.
  void dialogue.warm?.([portraitFor('나'),...(content.NPCS??[]).map(npc=>portraitFor(npc.name))]);
  const hud=createPlayHud({doc,onInteract:()=>interact(),onQuestPage:id=>selectPage(id)});
@@ -161,10 +163,10 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  function showTalkPrompt(member,kind){
   const lang=language();
   if(talkPrompt.value!==null&&talkPrompt.member===member&&talkPrompt.kind===kind&&talkPrompt.lang===lang)return;
-  const name=speaker(member.npc.name);
+  const name=member.npc.word&&content.WORDS?.[member.npc.word]||speaker(member.npc.name),act=member.npc.act&&content.WORDS?.[member.npc.act]||null;
   const value=kind==='blocked'?{key:null,name,action:t('prompt.clearFoes'),mark:null,label:t('prompt.clearFoes'),blocked:true}
    // No ? or ! after the button (2026-11-20, user): the mark over the actor's head says it.
-   :{key:touch?null:'E',name,action:t(kind==='inspect'?'prompt.actionInspect':kind==='quest'?'prompt.actionQuest':'prompt.actionIdle'),mark:null,label:t(kind==='inspect'?'prompt.inspect':kind==='quest'?'prompt.talkQuest':'prompt.talkIdle',{name}),act:'talk'};
+   :{key:touch?null:'E',name,action:act??t(kind==='inspect'?'prompt.actionInspect':kind==='quest'?'prompt.actionQuest':'prompt.actionIdle'),mark:null,label:act?name+' · '+act:t(kind==='inspect'?'prompt.inspect':kind==='quest'?'prompt.talkQuest':'prompt.talkIdle',{name}),act:'talk'};
   setPrompt(value);talkPrompt.value=value;talkPrompt.member=member;talkPrompt.kind=kind;talkPrompt.lang=lang;
  }
  // kind 1: push now; 0: wait for the driver's call; 2: not at the wagon yet.
@@ -185,12 +187,16 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  // 0.3 Witch Cave 4-chamber sealed dungeon & Saint Elena clue relics (cave-dungeon.js).
  const caveDungeon=createCaveDungeon({api,hud,t,storage:()=>save.journey,touch,doc,onModalChange:open=>api.input?.setSuspended?.(open)});
  const waves=createWaveErrand({api,storage:()=>save.journey,hud,content,results:rows=>errandResults(rows),announce:(parts,summary)=>announceReward(parts,summary),refresh:()=>refreshErrands(),focus:id=>selectPage(id)});
+ // The told chapter's own hands (0.4, party/): stage (stage-director.js), party (who is played), set by boot.js.
+ let told=null;
  const cast=[];let mapId=null,near=null,started=false,talking=false,disposed=false;
  const gather=createGather({api,cast,log:{step:()=>log.step()}});
  // The cast of castMap, settled when every member's model is on stage (cast-models.js).
- let castMap=null,castSettled=null,scenery=null;
+ let castMap=null,castSettled=null,scenery=null,cherries=null;
+ // How light it is, 0..1, for things drawn without the scene's lamps.
+ const daylight=world=>{const hour=world?.v03Remaster?.hour;if(!Number.isFinite(hour))return 1;const h=(hour%24+24)%24;return h<5||h>20.5?.3:h<7?.3+(h-5)*.35:h>18?1-(h-18)*.28:1;};
  // The cast's models and the map's story scenery (scenery-items.js) settle together behind the arrival cover.
- const settleCast=()=>Promise.allSettled([...cast.map(member=>member.visual.settled),scenery?.settled].filter(Boolean));
+ const settleCast=()=>Promise.allSettled([...cast.map(member=>member.visual.settled),scenery?.settled,cherries?.settled].filter(Boolean));
  // Tutorial state: sequential fight coaching and one-time tips (saved per slot).
  const TIP_KEY='v03-tips-v1',TIP_SECONDS=7.5;
  const HINT_SECONDS=40,coachState={index:0,moved:0,lastX:null,lastZ:null,alpha:null,shown:0,held:0,nudge:0,nudgeFrom:null,evaded:false,blocked:false},tips={seen:new Set(),queue:[],showing:null,left:0,step:null,engaged:false,yieldFor:0,questDoneWait:0};
@@ -580,7 +586,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    guidePoint.x=exit.x;guidePoint.z=exit.z;return setGoal(keyFor(exitKey,'exit:',away.map),false,0);
   }
   // A place on this map to walk to (0.4: reach/scene steps with their own spot).
-  if(step.at&&step.map===mapId&&(step.type==='reach'||step.type==='scene')){
+  if(step.at&&step.map===mapId&&(step.type==='reach'||step.type==='scene'||step.type==='tend')){
    if((step.at.x-player.x)**2+(step.at.z-player.z)**2<9)return null;
    guidePoint.x=step.at.x;guidePoint.z=step.at.z;return setGoal(keyFor(spotKey,'spot:',step.id),false,1);
   }
@@ -865,7 +871,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   markCount=0;marksChanged=markerMap!==mapId;markerMap=mapId;
   for(const member of cast){
    // No quest mark over a head that has a speech bubble on it.
-   const glyph=dialogue.open||bubble.member===member?null:markFor(member.npc.id,member.npc);
+   const glyph=dialogue.open||told?.stage?.active===true||bubble.member===member?null:markFor(member.npc.id,member.npc);
    if(glyph){
     markers?.set(member.npc.id,glyph,member.x,(api.world.terrain?.heightAt?.(member.x,member.z)??0)+2.55,member.z);
     member.showingQuestMark=true;addMapMark(member.x,member.z,glyph);
@@ -964,9 +970,9 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  function blink(){
   if(typeof document==='undefined')return;const veil=document.createElement('div');veil.className='v03-blink';veil.setAttribute('aria-hidden','true');veil.addEventListener('animationend',()=>veil.remove());document.body.append(veil);setTimeout(()=>veil.remove(),700);
  }
- function clearCast(keepWagon=false){gather.clear();if(!keepWagon)dropOmen();clearCover();if(!keepWagon)clearWagon();endLift();resetDriver();stopRoute();clearBubble();thanks.done=false;driverMember=null;for(const member of cast)member.visual.dispose();cast.length=0;scenery?.dispose();scenery=null;castMap=null;castSettled=null;near=null;setPrompt(null);markers?.clear();markerMap=null;}
+ function clearCast(keepWagon=false){gather.clear();if(!keepWagon)dropOmen();clearCover();if(!keepWagon)clearWagon();endLift();resetDriver();stopRoute();clearBubble();thanks.done=false;driverMember=null;for(const member of cast)member.visual.dispose();cast.length=0;scenery?.dispose();scenery=null;cherries?.dispose();cherries=null;castMap=null;castSettled=null;near=null;setPrompt(null);markers?.clear();markerMap=null;}
  function placeProps(id,signal){
-  const props=(content.PROPS??[]).filter(prop=>prop.map===id);
+  const props=(content.PROPS??[]).filter(prop=>prop.map===id&&(!prop.quests||prop.quests.includes(log.quest()?.id)));
   // The wolf's hiding place: a bush clump on open ground with a clear run to
   // the horse (2026-11-19: it used to start between trees and shake against them).
   const hide=props.some(prop=>prop.id==='v03-opening-wagon')?ambushHide(id):null;
@@ -1008,12 +1014,22 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   for(let i=0;i<list.length;i++){const npc=list[i];if(npc.id!==id)continue;if(npcHere(npc))return npc;first??=npc;}
   return first;
  }
+ function stroll(npc,visual,world){
+  if(npc.clue||npc.roam===false||npc.id==='driver')return;
+  visual.roam?.({radius:npc.roam??3.2,free:(x,z)=>{for(const other of cast){if(other.npc.id===npc.id||other.npc.clue===true)continue;const ox=other.x-x,oz=other.z-z;if(ox*ox+oz*oz<4)return false;}try{return world.navigation?.free?.({x,z},.4)??true;}catch{return true;}},heightAt:(x,z)=>world.terrain?.heightAt?.(x,z)??0,player:()=>api.getPlayer?.()?.position??null});
+ }
+ // Back to his own place and his stroll (a told scene had him elsewhere: party/stage-director.js).
+ function rehome(member){
+  const world=api.world;if(!cast.includes(member)||!world)return;const {npc,visual}=member,spot=findFreeSpot(world.navigation,npc);
+  visual.talk?.(false);visual.place(spot.x,world.terrain?.heightAt?.(spot.x,spot.z)??0,spot.z,npc.yaw??0);member.x=spot.x;member.z=spot.z;stroll(npc,visual,world);
+ }
  function addMember(npc,world,scene,openingSignal){
   // Waiting for a told scene (QUESTS gather) he stands at his post there, not at his own place.
   const stand=gather.place(npc),visual=createVisual(scene,npc.visual,{id:npc.id,requireModel:!!openingSignal&&npc.id==='driver'}),spot=findFreeSpot(world.navigation,stand);
   visual.place(spot.x,world.terrain?.heightAt?.(spot.x,spot.z)??0,spot.z,stand.yaw??0);
   // Village folk stroll around their spot and return near home when they drift; the driver stays by his wagon.
-  if(!npc.clue&&npc.roam!==false&&stand===npc&&npc.id!=='driver')visual.roam?.({radius:npc.roam??3.2,free:(x,z)=>{for(const other of cast){if(other.npc.id===npc.id||other.npc.clue===true)continue;const ox=other.x-x,oz=other.z-z;if(ox*ox+oz*oz<4)return false;}try{return world.navigation?.free?.({x,z},.4)??true;}catch{return true;}},heightAt:(x,z)=>world.terrain?.heightAt?.(x,z)??0,player:()=>api.getPlayer?.()?.position??null});
+  if(stand===npc)stroll(npc,visual,world);
+  if(npc.held)visual.hold?.(npc.held.clip,npc.held.at);
   const member={npc,visual,x:spot.x,z:spot.z};cast.push(member);return member;
  }
  function walkIn(member,world){
@@ -1048,6 +1064,8 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    }catch(error){console.warn('[MoonForest 0.4] cast member unavailable',npc.id,error);}
   }
   // Decoration only: a failure (or a stand-in scene) never stops the cast.
+  // The blossom road of the plains (cherry-trees.js), in the season the chapter is told in.
+  cherries?.dispose();cherries=null;if(id==='great-plains'&&typeof scene?.getUniqueId==='function')try{cherries=createCherryRoad({world,scene,places:cherryPlaces(world.placements??[]),season:content.season?.(log)??'bloom',day:()=>daylight(world)});}catch(error){console.warn('[MoonForest 0.4] cherry trees skipped',error);}
   scenery?.dispose();scenery=null;try{scenery=createSceneryItems(scene,id,{heightAt:(x,z)=>world.terrain?.heightAt?.(x,z)??0});}catch(error){if(typeof scene?.getUniqueId==='function')console.warn('[MoonForest 0.4] map scenery skipped',error);}
   castMap=id;castSettled=settleCast();
  }
@@ -1156,6 +1174,19 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    if(effect.startsWith('give:')){const [,item,count]=effect.split(':'),n=Number(count)||1;if(!replaying&&api.grantItem?.(item,n)){hud.flash(t('errand.received',{items:itemName(item)+' ×'+n}));refreshErrands();}}
   }
  }
+ // A line of a chapter with two people to be: '@joachim' when he is the one who speaks to them, '~2' once the village
+ // knows them (content.FAMILIAR 'quest/step'); the plain line when there is no other.
+ function voiced(id){
+  const lines=content.DIALOGUES;if(!id||!content.FAMILIAR)return lines[id];
+  const [quest,step]=content.FAMILIAR.split('/'),later=log.hasReached(quest,step)?'~2':'',who=told?.party?.active&&told.party.active!=='elena'?'@'+told.party.active:'';
+  return (who&&later&&lines[id+who+later])||(who&&lines[id+who])||(!who&&later&&lines[id+later])||lines[id];
+ }
+ // A thing on the ground that is taken, not talked to (NPCS clue with no line: herbs, a bell).
+ async function useSpot(member){
+  talking=true;setPrompt(null);
+  try{await told?.use?.(member.npc,member);}finally{talking=false;}
+  if(started&&!disposed&&log.isTarget(member.npc.id))emit({type:'talk',npc:member.npc.id});return true;
+ }
  // The smith, the herbalist and the innkeeper ask what the visit is for (service-menu.js).
  async function interact(){
   if(!started||talking||dialogue.open||api.battle.combatCount>0||api.world?.villageDoppelganger?.active)return false;
@@ -1172,9 +1203,9 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    // before the quest or errand line when there is one (service folk hear it before their menu).
    const greeting=content.REUNIONS!==false&&!greeted.has(npc)&&!member.npc.clue&&!services?content.DIALOGUES[member.npc.greet]:null;
    const main=content.DIALOGUES[questLine??errand?.dialogue];
-   return {questLine,errand,lines:main&&greeting?[...greeting,...main]:main??greeting??content.DIALOGUES[member.npc.idle]};
+   return {questLine,errand,lines:main&&greeting?[...greeting,...main]:main??greeting??voiced(member.npc.idle)};
   };
-  if(!services&&!script().lines)return false;
+  if(!services&&!script().lines)return member.npc.clue&&log.isTarget(npc)&&told?.use?useSpot(member):false;
   if(member===driverMember){thanks.done=true;if(route.member===member)stopRoute();}
   let stage=null;
   // before: lines said first in the same window (a service NPC's reunion ahead of a waiting quest line).
@@ -1213,13 +1244,14 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    const reunion=content.REUNIONS!==false&&!greeted.has(npc)?content.DIALOGUES[member.npc.greet]:null;
    // A quest line waiting at the first meeting follows the reunion in the same window, with no
    // menu between (2026-11-30, user: the innkeeper's hello, then 대화하기 again, then the M01 talk).
-   const straight=!!(reunion&&script().questLine);
-   if(straight)await converse(reunion);
+   // Chapter 2: whoever the story sends her to is spoken to at once, without the list of services.
+   const straight=!!((reunion||content.FAMILIAR)&&script().questLine);
+   if(straight)await converse(reunion??null);
    else if(!reunion||await dialogue.play(reunion))for(let after=null;!disposed;){
     markGreeted(npc);
     const waiting=script();
     // The same window as any talk: the speaker's art, one greeting line, the choices below it.
-    const hello=content.DIALOGUES[member.npc.menu]?.[0];
+    const hello=voiced(member.npc.menu)?.[0];
     // Back from a talk, the next entry is highlighted, not the talk again: pressing E through the
     // lines no longer replays the same chat (checklist U22, 2026-11-29).
     const options=isBaltanSparring?baltanMenu(waiting.questLine||waiting.errand):serviceMenu(npc,waiting.questLine||waiting.errand),at=after?options.findIndex(option=>option.id===after):-1;
@@ -2034,14 +2066,19 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   get sceneActive(){return scene.active;},
   // True while a new game's opening scene has not been able to start yet.
   get scenePending(){return scene.pending;},
-  get cameraFocus(){return scene.active?scene.cameraFocus:elenaFight.cameraFocus;},
+  get cameraFocus(){return scene.active?scene.cameraFocus:told?.stage?.cameraFocus??elenaFight.cameraFocus;},
+  // boot.js: {stage, party, use(npc), busy} of a chapter played by two (party/chapter-stage.js); its steps' own events.
+  attach(hands){told=hands;},
+  chapterEvent(event){return started&&!disposed?emit(event):null;},
+  member:id=>cast.find(member=>member.npc.id===id)??null,
+  homeOf:id=>npcHome(id)??null,get people(){return cast;},rehome,
   // main.js death restart: Elena's phase to bring back (2 once she has turned in M08).
   elenaRetryPhase:()=>elenaFight.retryPhase(),
   // main.js cave arrival: Vivian took her at the end of M08; the saint no longer waits at the altar.
   // Not in chapter two either (no M08 there): its replayed fight summons her itself (stageFight).
   elenaResidentWanted:()=>elenaFight.residentWanted(!content.QUESTS.some(quest=>quest.id===ELENA_FIGHT.quest)||log.isDone(ELENA_FIGHT.quest)),
   resetCombatTransient(){slow.left=0;restoreSlowZoom();elenaFight.resetCombat?.();},
-  get cutActive(){return elenaFight.cutActive;},
+  get cutActive(){return elenaFight.cutActive||told?.stage?.active===true;},
   get endingActive(){return elenaFight.endingActive;},
   // The warrior lies in the wagon bed during the opening: main.js keeps him off the ground snap.
   get holdsPlayer(){return scene.active&&scene.sleeping===true;},
@@ -2185,14 +2222,16 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    const here=api.getPlayer?.()?.position??null,onSpot=!reading?.at||!!here&&(reading.at.x-here.x)**2+(reading.at.z-here.z)**2<=(reading.at.radius??3)**2;
    if(reading?.type==='reach'&&reading.at&&!reading.reading&&reading.map===mapId&&onSpot&&!talking&&!dialogue.open)emit({type:'reach',map:mapId,at:reading.id});
    if(reading?.type!=='scene'||reading!==sceneWait.step){sceneWait.step=reading?.type==='scene'?reading:null;sceneWait.left=reading?.wait??.6;}
-   const told=reading?.type==='scene'&&(!reading.map||reading.map===mapId)&&onSpot&&s.ready&&(sceneWait.left-=dt)<=0;
-   if((told||reading?.reading&&reading.type==='reach'&&reading.map===mapId&&onSpot)&&!talking&&!dialogue.open&&api.battle.combatCount===0){
+   const isTold=reading?.type==='scene'&&!told?.busy&&(!reading.map||reading.map===mapId)&&onSpot&&s.ready&&(sceneWait.left-=dt)<=0;
+   if((isTold||reading?.reading&&reading.type==='reach'&&reading.map===mapId&&onSpot)&&!talking&&!dialogue.open&&api.battle.combatCount===0){
     talking=true;api.input.setSuspended(true);
     const placeAfter=pendingPlaceName;pendingPlaceName=null;
-    if(told)gather.begin(reading);
-    const line=told?reading.scene:reading.reading,playing=dialogue.play(content.DIALOGUES[line]);
-    if(dialogue.open)onScene?.(line);
-    void playing.then(played=>{if(played&&started&&log.step()===reading)emit(told?{type:'scene',id:reading.id}:{type:'reach',map:mapId,at:reading.at?reading.id:undefined});}).finally(()=>{gather.end();talking=false;if(started&&!disposed){api.input.setSuspended(false);if(placeAfter&&mapId===s.mapId)hud.showPlace(placeAfter);}});
+    const line=isTold?reading.scene:reading.reading,lines=content.DIALOGUES[line],lead=isTold?lines?.[0]?.cue:null,stage=told?.stage??null;
+    // A scene with a set of its own is played on the stage (its people are put there); else the villagers come up.
+    const staged=!!stage&&(!!lead?.set||!!lead?.black||stage.active);if(isTold&&!lead?.set)gather.begin(reading);if(told)told.opened=!!lead?.set;
+    const say=()=>{const run=dialogue.play(lines);if(dialogue.open)onScene?.(line);return run;};
+    const playing=staged?stage.open(lead).then(up=>{if(told)told.opened=up;return disposed||!started?null:say();}):say();
+    void playing.then(played=>{if(played&&started&&log.step()===reading)emit(isTold?{type:'scene',id:reading.id}:{type:'reach',map:mapId,at:reading.at?reading.id:undefined});}).finally(()=>{gather.end();stage?.close();talking=false;if(started&&!disposed){api.input.setSuspended(false);if(placeAfter&&mapId===s.mapId)hud.showPlace(placeAfter);}});
    }else if(pendingPlaceName){hud.showPlace(pendingPlaceName);}
    clueItems(dt);gather.update(dt);
    waves.update(dt,mapId,talking||dialogue.open);
@@ -2201,7 +2240,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    // Elena's turn plays as a short cut: captions and lines only, nothing else moves on.
    elenaInput.mapId=mapId;elenaInput.step=log.step();elenaInput.player=api.getPlayer?.()??null;
    elenaFight.update(dt,elenaInput);elenaInput.step=null;elenaInput.player=null;
-   cinema(elenaFight.cutActive);
+   cinema(elenaFight.cutActive||told?.stage?.active===true);
    if(elenaFight.cutActive){if(zoom.base!==null)restoreSlowZoom();updateBubble(dt);updateGuide(dt,null);return;}
    // Strolling actors: talk range and markers follow where they stand now.
    for(const member of cast){const at=member.visual.position;if(at){member.x=at.x;member.z=at.z;}if(member.walkingIn)walkingIn(member,dt);}
@@ -2212,7 +2251,8 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    caveGate.update(dt,{mapId,player:player??null,cleared:caveCleared,free:!talking&&!dialogue.open&&!lift.active&&!caveDungeon.modalOpen});
    caveDungeon.update(dt,{mapId,player:player??null,cleared:caveCleared,free:!talking&&!dialogue.open&&!lift.active});
    const lifted=updateLift(dt,player);shaftMotion();if(lifted)return;
-   if(player&&!talking&&!dialogue.open&&!lift.active){
+   if(told?.stage?.active&&near){near=null;setPrompt(null);}
+   if(player&&!talking&&!dialogue.open&&!lift.active&&told?.stage?.active!==true){
     let best=null,bestSq=TALK_RANGE_SQ,inRange=0;
     for(const member of cast){if(member===fallen.member)continue;const dx=member.x-player.x,dz=member.z-player.z,sq=dx*dx+dz*dz;if(sq<TALK_RANGE_SQ){inRange++;if(sq<bestSq){best=member;bestSq=sq;}}}
     // When two NPCs stand inside TALK_RANGE (e.g. Halifa and Valtan, 2.5 m apart), prefer the one
@@ -2253,7 +2293,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
     }else{const alt=caveDungeon.near?caveDungeon.prompt:caveGate.near?caveGate.prompt:api.world?.treasureInteract?.prompt??null;setPrompt(alt&&api.battle.combatCount===0?alt:null);}
    }
    if((errandPoll-=dt)<=0){errandPoll=1;if(deliveryOpen())refreshErrands();}
-   updateBubble(dt);shieldTalk();coach(dt);updateSlow(dt);configureCombat();contextTips();runTips(dt);stageFight(player);updateGuide(dt,player);updateMarkers(player);
+   updateBubble(dt);shieldTalk();coach(dt);updateSlow(dt);configureCombat();contextTips();runTips(dt);stageFight(player);updateGuide(dt,told?.stage?.active===true?null:player);updateMarkers(player);
   },
   // main.js, after the warrior's own step and before the map's solids: people and living monsters are
   // bodies (body-block.js). Not in a scene that places him itself, at the wagon lift, or under a gallop

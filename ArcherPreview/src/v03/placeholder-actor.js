@@ -34,6 +34,8 @@ export const ACTOR_VISUALS=Object.freeze({
  'clue-sword':{label:'할리안의 검',color:'#c9c2b0',box:[1.05,.07,.16],model:'halian-sword'},
  'clue-armor':{label:'할리안의 갑옷',color:'#7a5232',box:[.62,.22,.46],model:'halian-armor'},
  'clue-cave':{label:'동굴로 이어진 흔적',color:'#3b2b4a',box:[1.1,.03,.6]},
+ // Chapter 2: the herb of the hill.
+ 'clue-herb':{label:'달맞이풀',color:'#cfd9a0',box:[.3,.36,.3],model:'moonwort'},
  // Elena's fall (elena-fight.js, 2026-11-29): the rift Vivian steps out of, and Joachim's body wrapped in
  // a clean cloth. Replace with the effect and model listed in Docs/0.3/ASSETS.md when they exist.
  rift:{label:'공간의 틈',color:'#a06bff',box:[.22,2.6,.06]},

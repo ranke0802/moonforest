@@ -150,6 +150,7 @@ export function createV03LongswordRuntime({
   getSprintHeld,
   getThreat,
   getStyle,
+  getAlways,
   onTapAttack,
   onDodgeRoll,
   constrainPlayer,
@@ -1059,7 +1060,7 @@ export function createV03LongswordRuntime({
     const actor = getPlayer?.();
     const closeFoe = !dop?.active ? findCloseFieldEnemy(actor) : null;
     const battleActive = (getBattle?.()?.combatCount ?? 0) > 0;
-    const showWrestle = style !== 'shield' && !!(dop?.active || closeFoe || battleActive || threatLine || defenceHeld);
+    const showWrestle = style !== 'shield' && !!(getAlways?.() || dop?.active || closeFoe || battleActive || threatLine || defenceHeld);
     if (!root?.hasAttribute?.('data-hud-editing')) wrestleBtn.hidden = !showWrestle;
     if (showWrestle) {
       if (dop?.active) {

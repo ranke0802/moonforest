@@ -270,10 +270,13 @@ export class GameAudio {
   setScore(key,fade=1.6){
     if(key&&!this.beds.definitions.music?.[key]&&!this.resolvedManifestUrl){this.pendingScore={key,fade};return;}
     this.pendingScore=null;
-    key=key&&this.beds.definitions.music?.[key]?key:null;if(key===this.score)return;this.score=key;if(key){this.musicWanted=false;this.beds.request('music',key,fade);}else this.selectBed();
+    key=key&&this.beds.definitions.music?.[key]?key:null;if(key===this.score)return;this.score=key;if(key&&!this.quiet){this.musicWanted=false;this.beds.request('music',key,fade);}else this.selectBed();
   }
   setSfxMuted(value){this.sfxMuted=!!value;if(this.sfxMuted)this.stopVoices();}
+  // No music at all (0.4, chapter 2: the evening the bell stops). Maps and fights ask as before; nothing answers until it is lifted.
+  setQuiet(on,fade=1.2){on=!!on;if(on===(this.quiet===true))return;this.quiet=on;if(on){this.musicWanted=false;this.beds.request('music',null,fade);}else this.selectBed();}
   selectBed(){
+    if(this.quiet){this.beds.request('music',null);return;}
     if(this.score){this.beds.request('music',this.score);return;}
     const combat=this.combatMode||(this.combatHeld?'combat':null),mode=this.combatMode==='dead'?null:combat||this.environment;
     let key=mode==='boss'?availableBossMusic(this.bossTheme,this.beds.definitions.music,this.beds.failed):mode;

@@ -6,6 +6,7 @@ const STORE_KEY='v03-story-v1';
 // id ('#end' past the last quest) is what is read back; the index is kept for
 // older readers. Records without v are index-only (shipped before 11/27): the
 // reordered chapter 1 line moves them with quest-migration.js.
+export const PARTY_STEPS=new Set(['tend','swap','use','numb','duel']);
 export const CURSOR_FORMAT=2,END_ID='#end';
 // A stored record -> {quest,step,count,done[,migrated,errand]} on `quests` (quest
 // objects, or bare ids as chapter-progress passes them), or null.
@@ -90,7 +91,7 @@ export function createQuestLog({quests,storage=null,key=STORE_KEY,settle=null}){
    const current=step();if(!current)return '';
    const label=text??current.text;
    if(current.type==='defeat')return `${label} (${Math.min(state.count,current.count)}/${current.count})`;
-   if(current.type==='talk'&&current.targets.length>1)return `${label} (${state.done.length}/${current.targets.length})`;
+   if(current.type==='talk'&&current.targets.length>1)return `${label} (${Math.min(state.done.length,current.need??current.targets.length)}/${current.need??current.targets.length})`;
    return label;
   },
   // Which dialogue an NPC speaks now: its quest line if it is a pending
@@ -109,10 +110,12 @@ export function createQuestLog({quests,storage=null,key=STORE_KEY,settle=null}){
      state.count++;result.changed=true;if(state.count>=current.count)result.stepDone=true;else save();
     }
    }else if(current.type==='talk'&&event.type==='talk'&&current.targets.includes(event.npc)&&!state.done.includes(event.npc)){
-    state.done.push(event.npc);result.changed=true;if(state.done.length>=current.targets.length)result.stepDone=true;else save();
+    state.done.push(event.npc);result.changed=true;if(state.done.length>=(current.need??current.targets.length))result.stepDone=true;else save();
    }else if(current.type==='reach'&&event.type==='reach'&&event.map===current.map&&(!current.at||event.at===current.id)){result.changed=true;result.stepDone=true;}
    // A told scene (0.4, chapter 2): it has been read to its end.
    else if(current.type==='scene'&&event.type==='scene'&&event.id===current.id){result.changed=true;result.stepDone=true;}
+   // What a chapter asks of the party (0.4, party/chapter-stage.js): her light at a wound, hands changed, a bell rung, his last fight.
+   else if(PARTY_STEPS.has(current.type)&&event.type===current.type&&(!event.id||event.id===current.id)){result.changed=true;result.stepDone=true;}
    if(result.stepDone){
     if(settle&&state.step===quest().steps.length-1&&!settle(quest(),current)){
      if(current.type==='defeat'){state.count--;if(current.quota)state.done.pop();}
