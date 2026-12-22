@@ -1,12 +1,14 @@
 // Chapter 2, act 3 · autumn: "Only one day" (하루만). Rows and cues as in act1.js.
 export const ACT3=Object.freeze({
  'c2-autumn':[
-  ["요아힘",0,"벌써 잎이 떨어지네요.","The leaves are falling already.","もう葉が落ちてますね。","叶子已经开始落了。","Lá đã rụng rồi này."],
+  ["요아힘",0,"제프리가 본 연기는 이쪽입니다. 주술사겠죠.","The smoke Jeffrey saw was this way. A shaman’s, I’d say.","ジェフリーが見た煙はこっちです。呪術師でしょう。","杰弗里看到的烟就在这边。应该是萨满。","Khói Jeffrey thấy là ở phía này. Chắc là pháp sư."],
+  ["요아힘",0,"…벌써 잎이 떨어지네요.","…The leaves are falling already.","…もう葉が落ちてますね。","……叶子已经开始落了。","…Lá đã rụng rồi này."],
   ["엘레나",1,"겨울만 지나면 봄이에요.","One winter, and then it’s spring.","冬さえ越せば、春ですよ。","过了冬天就是春天了。","Qua mùa đông là đến xuân thôi."],
   ["요아힘",0,"기다리는 건 잘합니다.","I’m good at waiting.","待つのは得意です。","等待我很擅长。","Tôi giỏi chờ đợi lắm."],
  ],
  'c2-vial':[
   {set:"camp",cam:"wide"},
+  ["할리안",0,"뒤쪽은 다 봤어. 남은 놈은 없어. …이 항아리는 뭐야?","I’ve checked the rear. None left. …What’s in this jar?","後ろは全部見た。残りはいない。…この壺は何だ？","后面都看过了，没剩下的。……这罐子是什么？","Phía sau xem hết rồi, không còn con nào. …Cái hũ này là gì?"],
   ["엘레나",1,"그 항아리, 만지지 마세요. 주술사의 마비독이에요. 한 방울이면 숨만 겨우 쉬어요.","Don’t touch that jar. It’s the shaman’s paralysing poison. One drop leaves you only your breath.","その壺、触らないで。呪術師の麻痺毒です。一滴で、息をするのがやっとになります。","别碰那个罐子，是萨满的麻痹毒。一滴就只剩呼吸的力气。","Đừng chạm vào cái hũ đó. Độc tê liệt của pháp sư. Một giọt là chỉ còn thở được thôi."],
   {cam:"j",j:{look:"h"}},
   ["요아힘",0,"깨뜨려서 묻겠습니다. 할리안, 남은 게 있는지 봐 줘.","I’ll break it and bury it. Halian, see if there’s any more.","割って埋めます。ハリアン、残りがないか見てくれ。","我把它砸碎埋掉。哈利安，看看还有没有剩。","Tôi sẽ đập vỡ rồi chôn. Halian, xem còn sót lại không."],
@@ -20,7 +22,7 @@ export const ACT3=Object.freeze({
   ["대장장이",0,"날을 세워 달라니 세워는 준다만. 어디에 쓸 거냐.","You want an edge on it, you’ll get an edge. What’s it for?","刃を立てろってんなら立ててやるが。何に使うんだ。","要开刃我就给你开。你打算用在哪儿？","Muốn mài thì tao mài cho. Nhưng định dùng làm gì?"],
   ["요아힘",0,"그냥, 쓸 데가 있습니다.","Just… something I need it for.","ちょっと、使うところがあって。","就是……有个用处。","Chỉ là… có việc cần dùng ạ."],
   ["대장장이",0,"싱거운 녀석. …성녀님, 뜨거우니 거기 서 계십시오. 쇳물이 튑니다.","Close-mouthed lad. …Saint, please stay over there. The metal spits.","つれない奴だ。…聖女様、熱いんでそこにいてください。鉄がはねます。","没意思的小子。……圣女大人，这边烫，您站那儿就好。铁水会溅。","Thằng này nhạt thế. …Thánh nữ đứng đằng kia giúp, nóng lắm. Sắt nung bắn đấy ạ."],
-  ["엘레나",1,"(작게) 어디에 쓸 건데요?","(Quietly) What is it for?","（小声で）何に使うんですか？","（小声）到底要用在哪儿？","(Khẽ) Anh dùng làm gì thế?"],
+  ["엘레나",1,"…저한테도 비밀이에요?","…Is it a secret from me, too?","…私にも内緒ですか？","……连我也要瞒着吗？","…Với em cũng phải giấu sao?"],
   ["요아힘",0,"홉고블린 굴을 찾았습니다. 겨울이 오기 전에 끝내려고요. 그러면 봄에는…","I’ve found the hobgoblin’s den. I mean to end it before winter. And then, in spring…","ホブゴブリンの巣を見つけました。冬が来る前に終わらせます。そうしたら、春には…","我找到大哥布林的巢穴了。想在入冬前了结它。那样到了春天……","Tôi tìm ra hang hobgoblin rồi. Tôi muốn dứt điểm trước mùa đông. Thế thì mùa xuân…"],
   ["요아힘",0,"아닙니다. 촌장님께 먼저 여쭤보고요.","No, never mind. I have to ask the chief first.","いえ。先に村長に訊いてからにします。","不，没什么。我先去问过村长。","À không. Để tôi hỏi trưởng làng trước đã."],
  ],
@@ -74,7 +76,7 @@ export const ACT3=Object.freeze({
   ["약초사",0,"이제 물 온도를 한 번에 맞추시네요, 성녀님.","You get the water right the first time now, Saint.","もうお湯加減、一度で合わせられますね、聖女様。","圣女大人，您现在一次就能调好水温了。","Giờ Thánh nữ canh nước một lần là vừa rồi đấy ạ."],
   ["엘레나",1,"손목 안쪽으로요. 저, 오늘은 좀 늦을 거예요. 기다릴 사람이 있어서요.","The inside of the wrist. Um, I’ll be late tonight. There’s someone I’m waiting for.","手首の内側で。あの、今日は少し遅くなります。待つ人がいるので。","用手腕内侧试的。那个，今天我会晚一点。有个人要等。","Bằng mặt trong cổ tay ạ. À, hôm nay tôi về muộn nhé. Tôi phải đợi một người."],
   {cam:"two",j:{look:"e"},e:{look:"j"}},
-  ["요아힘",0,"다녀오겠습니다. 오늘은 한 군데도 안 다치고 올게요.","I’m off. Today I’ll come back without a scratch.","行ってきます。今日はひとつも怪我しないで帰ります。","我走了。今天我一处伤都不带回来。","Tôi đi đây. Hôm nay tôi sẽ về mà không sứt mẻ chỗ nào."],
+  ["요아힘",0,"목책에 다녀오겠습니다. 오늘은 한 군데도 안 다치고 올게요.","I’m off to the palisade. Today I’ll come back without a scratch.","柵に行ってきます。今日はひとつも怪我しないで帰ります。","我去木栅了。今天我一处伤都不带回来。","Tôi ra hàng rào đây. Hôm nay tôi sẽ về mà không sứt mẻ chỗ nào."],
   ["엘레나",1,"그럼 물은 왜 데워 놔요?","Then what am I warming the water for?","じゃあ、お湯は何のために沸かすんですか？","那我还热水做什么？","Vậy em đun nước làm gì?"],
   ["요아힘",0,"안 다쳤다는 걸 보여 드리려고요.","So I can show you I’m not hurt.","怪我してないのを見せるために。","给你看看我没受伤啊。","Để cho em thấy là tôi không bị thương."],
   {cam:"hands",e:{pose:"tieStand",look:"arm",at:[.1,.64,146]},j:{pose:"giveArm",look:"e"}},

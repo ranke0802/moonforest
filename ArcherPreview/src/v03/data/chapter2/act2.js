@@ -2,6 +2,7 @@
 export const ACT2=Object.freeze({
  'c2-relief':[
   {set:"gateNight",cam:"wide"},
+  ["엘레나",1,"잠이 안 와서요. 오늘은 저도 여기 서 볼래요. 뭘 하면 돼요?","I couldn’t sleep. Tonight I’d like to stand here too. What do I do?","眠れなくて。今夜は私もここに立ってみます。何をすればいいですか？","我睡不着。今晚我也想站在这儿。该做些什么？","Tôi không ngủ được. Đêm nay cho tôi đứng đây với. Tôi phải làm gì?"],
   ["요아힘",0,"목책에는 규칙이 하나뿐입니다. 힘들면 “교대”라고 말하기.","The palisade has only one rule. When it gets hard, you say “Relief.”","柵の決まりはひとつだけです。つらくなったら「交代」と言うこと。","木栅上只有一条规矩。撑不住了，就喊“换岗”。","Hàng rào chỉ có một quy tắc. Mệt thì nói “Đổi ca”."],
   ["엘레나",1,"그러면요?","And then?","そうしたら？","然后呢？","Rồi sao nữa?"],
   ["요아힘",0,"옆 사람이 이유를 묻지 않고 바로 앞에 섭니다.","The one beside you steps in front. No questions asked.","隣の人が、理由を訊かずにすぐ前に立ちます。","旁边的人不问理由，立刻站到前面。","Người bên cạnh sẽ bước lên trước ngay, không hỏi lý do."],
@@ -9,7 +10,7 @@ export const ACT2=Object.freeze({
   ["엘레나",1,"요아힘 씨는 그 말을 몇 번이나 해 봤어요?","How many times have you said it?","ヨアヒムさんは、それを何回言ったことがありますか？","约阿希姆先生喊过几次？","Anh đã nói câu đó mấy lần rồi?"],
   {cam:"j",j:{look:"down"}},
   ["요아힘",0,"…","…","…","……","…"],
-  ["엘레나",1,"한 번도 안 했구나.","Not once, then.","一度もないんですね。","一次都没有吧。","Chưa lần nào, đúng không."],
+  ["엘레나",1,"한 번도 없었군요.","Not once, then.","一度もないんですね。","一次都没有吧。","Chưa lần nào, đúng không."],
   ["요아힘",0,"할 사람이 없었습니다. 지금까지는.","There was no one to say it to. Until now.","言う相手がいませんでした。今までは。","没有人可以喊。到现在为止。","Không có ai để nói cả. Cho đến giờ."],
   {cam:"ej",e:{look:"j"}},
   ["엘레나",1,"그럼 연습해요. 자, 교대!","Then let’s practise. Ready? Relief!","じゃあ練習しましょう。はい、交代！","那就练习一下。来，换岗！","Vậy ta tập đi. Nào, đổi ca!"],
@@ -40,7 +41,7 @@ export const ACT2=Object.freeze({
   ["여관 주인",0,"성녀님, 방앗간 집 막내가 사흘째 열이 안 내려요. 아이 엄마가 문밖에서 꼼짝을 안 해요.","Saint, the miller’s youngest has had a fever for three days. His mother won’t move from the door.","聖女様、粉屋の末っ子の熱が三日も下がらないんです。母親が扉の前から動かなくて。","圣女大人，磨坊家的小儿子烧了三天都不退。孩子的妈妈守在门外一步也不肯走。","Thánh nữ ơi, thằng út nhà cối xay sốt ba ngày chưa hạ. Mẹ nó cứ ngồi ngoài cửa không chịu đi."],
   ["엘레나",1,"제 빛은 아픈 걸 덜어 줄 뿐이에요. 열을 내리려면 약이 있어야 해요.","My light only eases the pain. To break the fever we need medicine.","私の光は痛みを和らげるだけです。熱を下げるには薬がないと。","我的光只能减轻痛苦。要退烧，得有药才行。","Ánh sáng của tôi chỉ làm dịu cơn đau. Muốn hạ sốt phải có thuốc."],
   ["여관 주인",0,"제나 말로는 대평원 언덕의 달맞이풀이면 된대요. 걸어서는 하루가 넘게 걸리는데…","Jena says moonwort from the hills on the plains would do. But on foot that’s more than a day…","ジェナが言うには、大平原の丘の月見草があればいいそうです。でも歩けば一日じゃ着かなくて…","婕娜说，大平原山坡上的月见草就行。可走路去得一天多……","Jena bảo cỏ nguyệt kiến trên đồi ở Đại Bình Nguyên là được. Nhưng đi bộ thì hơn một ngày…"],
-  ["요아힘",0,"말이 한 필 있습니다. 둘이 타도 됩니다.","I have a horse. It can carry two.","馬が一頭います。二人で乗れます。","我有一匹马，可以坐两个人。","Tôi có một con ngựa. Cưỡi hai người cũng được."],
+  ["요아힘",0,"말이 한 필 있습니다. 목책은 오늘 하루 스승님께 부탁드렸습니다. …둘이 타도 됩니다.","I have a horse. My master will stand at the palisade for the day. …It can carry two.","馬が一頭います。柵は今日一日、師匠にお願いしました。…二人で乗れます。","我有一匹马。木栅今天拜托师父守一天。……可以坐两个人。","Tôi có một con ngựa. Hàng rào hôm nay tôi đã nhờ thầy đứng giúp. …Cưỡi hai người cũng được."],
   ["엘레나",1,"…둘이요?","…Two?","…二人、ですか？","……两个人？","…Hai người ạ?"],
   ["여관 주인",0,"어머. 그거 좋네요.","Oh my. What a good idea.","あら。それはいいですね。","哎呀，这主意好。","Ôi chao. Ý hay đấy."],
  ],
@@ -57,7 +58,7 @@ export const ACT2=Object.freeze({
  'c2-ride-plains':[
   ["엘레나",1,"제가 올 때는 여기가 전부 꽃길이었어요.","When I came, this was all blossoms.","私が来たときは、ここがずっと花の道でした。","我来的时候，这里一路都是花。","Lúc tôi đến, chỗ này toàn là hoa."],
   ["요아힘",0,"목책에서 보면 연기 같습니다. 멀리서 분홍색이라.","From the palisade it looks like smoke. Pink, far away.","柵から見ると煙みたいです。遠くで桃色なので。","从木栅上看像烟一样，远远的一片粉色。","Từ hàng rào nhìn cứ như khói. Hồng hồng ở phía xa."],
-  ["엘레나",1,"한 번도 안 와 봤어요?","You’ve never been?","一度も来たことないんですか？","你一次都没来过？","Anh chưa đến lần nào sao?"],
+  ["엘레나",1,"꽃 필 때는 한 번도 안 와 봤어요?","You’ve never come while it’s in flower?","花の頃に来たことは、一度もないんですか？","花开的时候，你一次都没来过？","Lúc hoa nở, anh chưa đến lần nào sao?"],
   ["요아힘",0,"열흘이나 비울 수는 없으니까요.","I can’t be gone ten days.","十日も空けるわけにはいかないので。","总不能离开十天。","Tôi đâu thể bỏ đi mười ngày."],
   ["엘레나",1,"하루면 되잖아요.","One day would do.","一日でいいじゃないですか。","一天就够了呀。","Một ngày là đủ mà."],
   ["요아힘",0,"…하루.","…One day.","…一日。","……一天。","…Một ngày."],
@@ -92,7 +93,7 @@ export const ACT2=Object.freeze({
   ["요아힘",0,"그 정도는 바라도 될 겁니다. 제가 여신님이면 그건 봐 드립니다.","That much you’re allowed to want. If I were the goddess, I’d let it pass.","それくらいは望んでいいはずです。俺が女神様なら、見逃します。","这点小事总可以想要吧。我要是女神，就当没看见。","Chừng đó thì cô được phép mong. Nếu tôi là nữ thần, tôi sẽ bỏ qua."],
  ],
  'c2-wake':[
-  ["","treatment-night","열은 새벽에 내렸다. 문밖에서 아이 이름을 부르는 소리가 들렸다.","The fever broke at dawn. Outside the door I heard someone calling the child’s name.","熱は明け方に下がった。扉の外で、子どもの名を呼ぶ声がした。","天快亮时烧退了。门外传来呼唤孩子名字的声音。","Rạng sáng thì cơn sốt lui. Ngoài cửa có tiếng gọi tên đứa trẻ."],
+  ["","treatment-night","약초를 달여 먹이고 밤새 곁을 지켰다. 열은 새벽에 내렸다. 문밖에서 아이 이름을 부르는 소리가 들렸다.","We brewed the herb, gave it to him and sat up all night. The fever broke at dawn. Outside the door I heard someone calling the child’s name.","薬草を煎じて飲ませ、夜通しそばにいた。熱は明け方に下がった。扉の外で、子どもの名を呼ぶ声がした。","熬了草药喂他喝下，守了一整夜。天快亮时烧退了。门外传来呼唤孩子名字的声音。","Chúng tôi sắc thuốc cho nó uống rồi thức canh suốt đêm. Rạng sáng thì cơn sốt lui. Ngoài cửa có tiếng gọi tên đứa trẻ."],
   ["여관 주인","treatment-night","눈을 떴어요, 성녀님! 물을 달래요!","He’s awake, Saint! He’s asking for water!","目を覚ましました、聖女様！お水が欲しいって！","他醒了，圣女大人！说要喝水！","Thằng bé tỉnh rồi, Thánh nữ ơi! Nó đòi uống nước!"],
   ["","treatment-night","의자에서 깨어 보니 내 어깨에 초록색 스카프가 덮여 있었다.","When I woke in the chair, a green scarf lay over my shoulders.","椅子で目を覚ますと、肩に緑のスカーフが掛かっていた。","我在椅子上醒来，肩上盖着一条绿色的围巾。","Tôi tỉnh dậy trên ghế, trên vai phủ một tấm khăn xanh."],
   ["","treatment-night","요아힘은 벽에 기대어 선 채로 자고 있었다. 무릎이 꺾일 때마다 눈을 떴다가, 나를 보고 다시 감았다.","Joachim was asleep on his feet against the wall. Each time his knees gave, he opened his eyes, saw me, and closed them again.","ヨアヒムは壁にもたれ、立ったまま眠っていた。膝が折れるたびに目を開け、私を見て、また閉じた。","约阿希姆靠着墙，站着睡着了。膝盖每软一下他就睁开眼，看见我，又闭上。","Joachim tựa tường ngủ đứng. Mỗi lần khuỵu gối anh lại mở mắt, thấy tôi, rồi nhắm lại."],

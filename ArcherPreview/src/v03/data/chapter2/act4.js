@@ -10,7 +10,7 @@ export const ACT4=Object.freeze({
  ],
  'c2-woods':[
   {set:"woods",cam:"high",e:{pose:"prone"}},
-  ["",0,"눈을 뜨니 마물의 숲이었다. 몸이 움직이지 않았다.","When I opened my eyes I was in the Forest of Fiends. My body would not move.","目を開けると魔物の森だった。体が動かなかった。","睁开眼，是魔物之森。身体动弹不得。","Khi mở mắt, tôi đang ở Rừng Ma Vật. Cơ thể không cử động được."],
+  ["",0,"눈을 뜨니 마물의 숲이었다. 누가 두고 갔는지는 안다. 몸이 움직이지 않았다.","When I opened my eyes I was in the Forest of Fiends. I know who left me there. My body would not move.","目を開けると魔物の森だった。誰が置いていったのかは、わかっている。体が動かなかった。","睁开眼，是魔物之森。是谁把我丢在这里，我知道。身体动弹不得。","Khi mở mắt, tôi đang ở Rừng Ma Vật. Tôi biết ai đã bỏ tôi lại đó. Cơ thể không cử động được."],
   ["",0,"종이 울릴 시간이었다. 나는 기다렸다.","It was time for the bell. I waited.","鐘の鳴る時間だった。私は待った。","到了该敲钟的时候。我等着。","Đã đến giờ chuông vang. Tôi chờ."],
   {cam:"high2",silence:1},
   ["",0,"…울리지 않았다.","…It did not ring.","…鳴らなかった。","……没有响。","…Chuông không vang."],
@@ -24,9 +24,11 @@ export const ACT4=Object.freeze({
   ["비비앙","bargain","그건 바라는 게 아니라 후회야.","That isn’t a wish. That’s regret.","それは望みじゃなくて、後悔ね。","那不是愿望，是后悔。","Đó không phải mong muốn. Là hối hận."],
   ["엘레나","bargain","요아힘을 돌려줘.","Give Joachim back.","ヨアヒムを、返して。","把约阿希姆还给我。","Trả Joachim lại cho tôi."],
   ["비비앙","bargain","장담은 못 해. 길은 알아. 대신 네게 남은 걸 받을게. 잠, 그리고 웃는 얼굴부터.","I promise nothing. But I know a road. In return I’ll take what you have left. Your sleep, and then your smile.","約束はできない。道は知ってる。代わりに、あなたに残ったものをもらうわ。眠りと、笑った顔から。","我不敢保证，但我知道一条路。作为交换，我要你剩下的东西。先是睡眠，然后是笑容。","Ta không hứa chắc. Nhưng ta biết đường. Đổi lại, ta lấy những gì ngươi còn. Trước hết là giấc ngủ, và nụ cười."],
+  ["엘레나","bargain","…가져가.","…Take them.","…持っていって。","……拿去吧。","…Lấy đi."],
+  ["","bargain","내민 손을 잡고서야, 나는 일어섰다.","Only when I took the hand she held out could I stand.","差し出された手を取って、やっと私は立ち上がった。","握住她伸来的手，我才站了起来。","Nắm lấy bàn tay chìa ra, tôi mới đứng dậy được."],
  ],
  'c2-lab':[
-  ["","laboratory","며칠 뒤, 비비앙이 두 사람을 데려왔다. 할리안을 어떻게 데려왔는지는 말하지 않았다.","A few days later Vivian brought them both. How she had come by Halian, she did not say.","数日後、ヴィヴィアンが二人を連れてきた。ハリアンをどうやって連れてきたのかは、言わなかった。","几天后，薇薇安把两个人都带来了。哈利安是怎么来的，她没有说。","Vài ngày sau, Vivian đưa cả hai đến. Bà ta không nói đã bắt Halian bằng cách nào."],
+  ["","laboratory","며칠 뒤, 비비앙이 두 사람을 데려왔다. 요아힘, 그리고 할리안. 할리안을 어떻게 데려왔는지는 말하지 않았다.","A few days later Vivian brought them both. Joachim, and Halian. How she had come by Halian, she did not say.","数日後、ヴィヴィアンが二人を連れてきた。ヨアヒムと、ハリアン。ハリアンをどうやって連れてきたのかは、言わなかった。","几天后，薇薇安把两个人都带来了。约阿希姆，还有哈利安。哈利安是怎么来的，她没有说。","Vài ngày sau, Vivian đưa cả hai đến. Joachim, và Halian. Bà ta không nói đã bắt Halian bằng cách nào."],
   ["비비앙","laboratory","이상하네. 이쪽은 하나도 안 변했어. 벌써 굳었을 때인데.","How odd. This one hasn’t changed at all. He should have stiffened by now.","変ね。こっちは少しも変わってない。とっくに固くなってる頃なのに。","奇怪。这一位一点都没变。按说早该僵硬了。","Lạ thật. Người này chẳng thay đổi chút nào. Đáng lẽ phải cứng lại rồi."],
   ["엘레나","laboratory","자는 거야. 오래 못 잤으니까.","He’s sleeping. He hadn’t slept in so long.","眠ってるの。ずっと、眠れてなかったから。","他在睡觉。他好久没睡了。","Anh ấy đang ngủ. Lâu lắm rồi anh ấy không được ngủ."],
   ["비비앙","laboratory","…일으키는 건 쉬워. 돌아오게 하는 게 어렵지. 마물로 먼저 해 봐.","…Raising them is easy. Bringing them back is hard. Try it on monsters first.","…起こすのは簡単。戻ってこさせるのが難しいの。まずは魔物で試しなさい。","……让他起来很容易，让他回来才难。先拿魔物试试吧。","…Làm cho đứng dậy thì dễ. Làm cho trở về mới khó. Thử với ma vật trước đi."],
