@@ -53,7 +53,8 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   const next=content.PARTY?rowAt(content.PARTY,content.QUESTS,quest,step):null;
   // Past the last step the chapter has a row of its own ('#end'): the spring stays open to walk about in.
   const now=next??(content.PARTY&&story.started&&!quest?endRow():null);
-  if(now===row&&now)return;row=now;
+  // The same row, unless the party was put away meanwhile (back to the title on this page, then on with the record).
+  if(now===row&&now&&!!party.on===!!now.members?.length)return;row=now;
   party.set(now?.members?.length?{members:now.members,active:now.active,dark:now.dark,place:now.place,swap:now.swap,ghost:now.ghost,ghostAt:now.ghostAt,call:now.call,soon:joining(content.PARTY,now)}:null);
   if(now?.from&&now.at===(quest?.id+'/'+step?.id))put(now.from);
   score(now?.music??null);
@@ -167,6 +168,8 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   async use(npc){if(npc.word==='herb'){const time=party.perform('Pull_Radish',{seconds:2.1,rate:1.5});sound('herb',{});await later(Math.max(500,time*900));}},
   // map: where a trip is arriving, its cover still up. Who is wanted there is built with the rest.
   sync(map=null){
+   // The trip to the title comes through here too: nobody is wanted there, and the record starts anew.
+   if(!story.started){row=null;return;}
    const log=story.log;quest=log?.quest?.()??null;step=log?.step?.()??null;syncRow();
    const next=map&&content.PARTY?rowOnArrival(content.PARTY,content.QUESTS,quest,step,map):null;
    if(next?.members?.length&&!!next.dark===!!row?.dark)party.expect?.([...next.members,...joining(content.PARTY,next)]);
@@ -186,7 +189,10 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
    // The clock runs on by itself (a game hour a minute): the story's hour is put back now and then.
    if(row?.hour!=null&&(held+=dt)>20)paintSky();
    // A step may carry her to where it happens (she does not walk there herself).
-   if(s?.carry&&s.map!==state.mapId&&state.ready&&!story.dialogueOpen&&carried!==s&&(rest-=dt)<=0){carried=s;void Promise.resolve(api.travel?.(s.carry)).catch(error=>{carried=null;console.warn('[MoonForest 0.4] chapter travel',error);});}
+   if(s?.carry&&s.map!==state.mapId&&state.ready&&!story.dialogueOpen&&carried!==s&&(rest-=dt)<=0){
+    // A trip that did not begin (another was under way) is asked for again.
+    carried=s;const again=()=>{if(carried===s)carried=null;rest=2;};
+    void Promise.resolve(api.travel?.(s.carry)).then(went=>{if(went===false)again();},error=>{again();console.warn('[MoonForest 0.4] chapter travel',error);});}
    if(s?.beat&&director&&!beating&&state.ready&&s.map===state.mapId&&party.ready&&!story.dialogueOpen&&(api.battle?.combatCount??0)===0&&within(s.at)){void runBeat(s);return;}
    if(s?.type==='duel'&&s.map===state.mapId&&state.ready){stepDuel(dt,s,state);return;}
    if(rival)rival.update(dt,false);
@@ -206,7 +212,7 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   },
   // Up to where a raid's foes may come from (tests, and a guard for data).
   limit:ENEMY_ARENA_RADIUS,
-  leave(){director?.day?.();score(null);if(rival){party.rival=null;rival.dispose();rival=null;rivalReady=true;bout=null;api.holdCombatMusic?.(false);}stopRaid();director?.leave();chat?.stop();numb=null;},
+  leave(){director?.day?.();score(null);cueHour=cueWeather=null;carried=null;if(rival){party.rival=null;rival.dispose();rival=null;rivalReady=true;bout=null;api.holdCombatMusic?.(false);}stopRaid();director?.leave();chat?.stop();numb=null;},
   dispose(){disposed=true;rival?.dispose();stopRaid();director?.dispose();chat?.dispose();row=null;},
   inspect:()=>({row:row?.at??null,raid:raid?{left:raid.left,alive:raid.alive}:null,numb:numb?{...numb}:null,beat:beating?.id??null,chat:chat?.id??null,rival:rival?.inspect()??null,stage:director?.inspect()??null}),
  };
