@@ -17,7 +17,7 @@ export const STAGE_SETS=Object.freeze({
  // Under the old oak on the lookout hill, its trunk at their backs, the plains and the village road below.
  tree:Object.freeze({at:{x:-33.35,z:-21.25},yaw:deg(-38),out:deg(-38),side:-1,people:{e:[.36,0,-10],j:[-.36,0,10]},look:{e:'j',j:'e'}}),
  // Up in the east watchtower: its boards are 4.68 m up, a rail on every side.
- tower:Object.freeze({at:TOWER,y:4.70,rope:[0,-.59,1.5],yaw:deg(0),out:deg(0),side:-1,wait:[-2.2,-2.2,0],people:{e:[.32,-.08,-35],j:[-.32,.04,10]},look:{e:'j',j:'out'},
+ tower:Object.freeze({at:TOWER,y:4.70,rope:[0,-.59,1.5],yaw:deg(0),out:deg(0),side:-1,wait:[-2.2,-2.2,0],sword:[-.12,-.62,96],people:{e:[.32,-.08,-35],j:[-.42,.06,10]},look:{e:'j',j:'out'},
   // From the ground outside, the moon of that hour behind them (remaster-theme.js moonDirectionForHour 21.2).
   // Every other picture up here is taken from inside or over the rails: none of them may cut the two in half.
   cams:{moonwide:{eye:[-4.7,4.6,-3.5],aim:[.1,0,1.5],drift:.01},jface:{eye:[-.02,.92,1.60],aim:[-.32,.04,1.54],drift:.02},two:{eye:[.12,1.95,1.62],aim:[0,0,.72],drift:.02},hands:{eye:[.10,.98,1.12],aim:[-.02,.08,.62],drift:.02},back:{eye:[.5,-1.75,1.85],aim:[.02,1.0,.78],drift:.02},back2:{eye:[-.35,-1.7,1.7],aim:[.05,.9,.8],drift:.02}}}),
@@ -29,7 +29,7 @@ export const STAGE_SETS=Object.freeze({
  road:Object.freeze({at:{x:0,z:57.6},yaw:deg(0),out:deg(0),side:1,people:{e:[.36,0,0],j:[-.36,0,0]},look:{e:'out',j:'out'},cams:{e:{eye:[-.30,1.42,1.52],aim:[.34,0,1.40],drift:.02},j:{eye:[.34,1.46,1.62],aim:[-.34,0,1.56],drift:.02}}}),
  dart:Object.freeze({at:{x:0,z:57.2},yaw:deg(0),out:deg(0),side:1,people:{j:[0,1.4,0],h:[.9,-3.6,-10]},look:{j:'h',h:'j'}}),
  // Where he fell.
- fallen:Object.freeze({at:{x:.6,z:59.2},yaw:deg(0),side:1,people:{j:[0,.5,90],e:[.05,-.22,0]},pose:{e:'kneelLow',j:'lying'},look:{e:'j'},cams:{near:{eye:[-1.75,1.9,1.05],aim:[.12,.12,.22],drift:.03},over:{eye:[1.0,-1.75,1.85],aim:[.05,.35,.15],drift:.02},high:{eye:[0,-.7,3.4],aim:[0,.2,.1],drift:.03}}}),
+ fallen:Object.freeze({at:{x:.6,z:59.2},yaw:deg(0),side:1,people:{j:[0,.5,90],e:[0,-.45,0]},pose:{e:'kneelLow',j:'lying'},look:{e:'j'},cams:{near:{eye:[-1.75,1.9,1.05],aim:[.12,.12,.22],drift:.03},over:{eye:[1.0,-1.75,1.85],aim:[.05,.35,.15],drift:.02},high:{eye:[0,-.7,3.4],aim:[0,.2,.1],drift:.03}}}),
  rage:Object.freeze({at:{x:1.4,z:56.6},yaw:deg(180),side:1,people:{e:[-1.0,-.4,70],h:[1.0,.2,-80]},look:{e:'h',h:'e'},clear:11}),
  woods:Object.freeze({at:{x:2.2,z:5.4},yaw:deg(30),side:1,people:{e:[0,0,0]},pose:{e:'prone'},low:.5}),
  // The heart of the cave: the way in is ahead, the stone bed behind her.

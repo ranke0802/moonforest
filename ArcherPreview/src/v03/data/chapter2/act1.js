@@ -47,11 +47,11 @@ export const ACT1=Object.freeze({
   ["요아힘",0,"뒤에서 빛이 날아오길래, 여신님이 직접 오신 줄 알았습니다.","Light came flying from behind me. I thought the goddess had come in person.","後ろから光が飛んできたので、女神様が直々にいらしたのかと。","身后飞来一道光，我还以为女神亲自来了。","Ánh sáng bay tới từ phía sau, tôi cứ ngỡ nữ thần đích thân đến."],
   ["엘레나",1,"견습이에요. 빗나갈 뻔했어요. …팔에서 피가 나는데요.","Only an apprentice. I nearly missed. …Your arm is bleeding.","見習いです。外すところでした。…腕から血が出てますけど。","我只是见习，差点打偏。……你的手臂在流血。","Tôi mới học việc thôi, suýt nữa bắn trượt. …Tay anh đang chảy máu kìa."],
   ["요아힘",0,"제 피 아닙니다. 고블린… 아. 제 거네요.","That’s not mine. It’s a goblin’s… oh. It is mine.","俺の血じゃありません。ゴブリンの…あ。俺のですね。","这不是我的，是哥布林的……啊，是我的。","Không phải máu tôi. Của yêu tinh… à. Của tôi thật."],
-  {cam:"j",j:{pose:"sitGround",look:"e"},e:{pose:"kneel",look:"arm"}},
+  {cam:"j",j:{pose:"sitOffer",look:"e"},e:{pose:"kneel",look:"arm",at:[.54,.1,-90]}},
   ["엘레나",1,"앉으세요. 명령이에요.","Sit down. That’s an order.","座ってください。命令です。","坐下。这是命令。","Ngồi xuống. Đây là mệnh lệnh."],
  ],
  'c2-meet':[
-  {set:"gate",cam:"two",j:{pose:"sitGround",look:"e"},e:{pose:"kneel",look:"arm"}},
+  {set:"gate",cam:"two",j:{pose:"sitOffer",look:"e"},e:{pose:"kneel",look:"arm",at:[.54,.1,-90]}},
   ["요아힘","first-aid","…안 아픕니다. 신기하네요.","…It doesn’t hurt. How strange.","…痛くない。不思議ですね。","……不疼了。真神奇。","…Hết đau rồi. Lạ thật."],
   ["엘레나","first-aid","아팠으면 아프다고 하셔야죠. 언제 다치셨어요?","If it hurt, you should have said so. When did this happen?","痛かったなら痛いって言わないと。いつ怪我したんですか？","疼就该说疼呀。什么时候受的伤？","Đau thì phải nói là đau chứ. Anh bị từ lúc nào?"],
   ["요아힘","first-aid","해 뜰 때쯤요.","Around sunrise.","日の出の頃です。","太阳出来那会儿。","Khoảng lúc mặt trời mọc."],

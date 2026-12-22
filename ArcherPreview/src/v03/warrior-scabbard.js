@@ -431,6 +431,8 @@ export function createWarriorScabbard({
       if (combatScaleOverride !== null) stance.setCombatScale(combatScaleOverride);
     },
     get beltHarnessMesh() { return stance.beltHarnessMesh; },
+    // Another body wears it (0.4, chapter 2): its seat on the hip, or null for her own.
+    wear(seat) { if (seat) stance.setConfig(seat); else stance.setConfig(DEFAULT_SCABBARD_CONFIG); },
     get scabbardAnchor() { return stance.scabbardAnchor; },
     get shieldOnBack() { return stance.shieldOnBack; },
     get calmTimer() { return calmTimer; },

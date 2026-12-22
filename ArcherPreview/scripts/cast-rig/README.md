@@ -1,4 +1,27 @@
-# 엘레나·요아힘 다시 리깅하고 원화 입히기 (2026-12-22)
+# 엘레나·요아힘 모델 제작 도구 (0.4, 2026-12-23)
+
+원화 3면도(정면·좌측 45도·좌측면)와 생성 모델에서 게임용 모델 두 개를 만드는 스크립트 모음이다.
+결과물은 `src/v03/models/apprentice-elena.glb`, `src/v03/models/joachim.glb`.
+
+빌드나 테스트에서 부르지 않는다. 다시 만들 때만 쓴다. 경로는 작업 컴퓨터의 `/home/claude/work/head` 기준으로 박혀 있으므로 옮기면 바꿔야 한다.
+
+## 준비물 (저장소에 넣지 않음)
+- 생성 모델 원본: `eh/eb/jh/jb.glb` (엘레나·요아힘의 머리와 몸)
+- 3면도 4배 확대본: `tripo/sheet/e4.png`, `j4.png`
+- Python: numpy, scipy, opencv, xatlas, fast_simplification / Node: `pack-cast.mjs`가 쓰는 KTX2 도구
+
+## 순서 (`all.sh e|j` → `round.sh`)
+1. `marks_*.py` 원화에서 읽은 표식(px) → `warp.py`, `applywarp.py` 표식에 맞춰 형태를 휜다.
+2. 엘레나: `hair.py`(얼굴·귀·목), `body_e.py`(치마 옆, 소매), `braid_e.py`(땋은 머리), `hairshell_e.py`(머리카락 겉면, 흩날리는 가닥, 케이프가 팔을 따라가는 비율). 요아힘: `fix_j.py`(앞머리를 원화 윤곽대로 자르고 뒤에 얼굴면을 댄다).
+3. `finish.py` 삼각형 줄이기와 UV → `paint0.py` 밑칠 → `paint1.py` 원화 위치 맞추기 → `paint2.py` 원화를 종류별(피부·머리·천)로 투영하고, 원화에 없는 면은 같은 결로 채운다.
+4. `glbout.py` 뼈대·동작을 붙여 내보낸다(서 있는 자세는 원화 자세로). `pack.sh`가 KTX2로 압축해 게임에 넣는다.
+
+## 확인
+- `studio.js`: 게임 화면 안에서 같은 각도로 찍는 도구. 원화와 나란히 놓고 본다.
+- `../check-penetration.js`: 두 모델이 겹치는 깊이. 규칙은 CLAUDE.md "모델 관통 금지".
+- `paint2.py`는 메모리를 5.5GB까지 쓴다. 브라우저를 닫고 돌린다.
+
+## 그 전 단계: 뼈대와 옷 뼈 (2026-12-22)
 
 모델을 새로 만들지 않고, 게임에 있던 모델의 뼈대와 살 붙임만 다시 하고 원화를 그대로 입힌다. 크레딧이 들지 않는다.
 작업 폴더는 `/home/claude/work/rig`, `/home/claude/work/tripo`였다. 다시 돌리려면 파일 안의 경로를 맞춘다.

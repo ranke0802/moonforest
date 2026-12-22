@@ -79,7 +79,7 @@ export const ACT3=Object.freeze({
   ["요아힘",0,"목책에 다녀오겠습니다. 오늘은 한 군데도 안 다치고 올게요.","I’m off to the palisade. Today I’ll come back without a scratch.","柵に行ってきます。今日はひとつも怪我しないで帰ります。","我去木栅了。今天我一处伤都不带回来。","Tôi ra hàng rào đây. Hôm nay tôi sẽ về mà không sứt mẻ chỗ nào."],
   ["엘레나",1,"그럼 물은 왜 데워 놔요?","Then what am I warming the water for?","じゃあ、お湯は何のために沸かすんですか？","那我还热水做什么？","Vậy em đun nước làm gì?"],
   ["요아힘",0,"안 다쳤다는 걸 보여 드리려고요.","So I can show you I’m not hurt.","怪我してないのを見せるために。","给你看看我没受伤啊。","Để cho em thấy là tôi không bị thương."],
-  {cam:"hands",e:{pose:"tieStand",look:"arm",at:[.1,.64,146]},j:{pose:"giveArm",look:"e"}},
+  {cam:"hands",e:{pose:"tieStand",look:"arm",at:[.15,.76,136]},j:{pose:"giveArm",look:"e"}},
   ["",0,"나는 끈을 한 번 더 돌려, 단단히 묶었다.","I wound the ribbon once more and tied it tight.","私は紐をもうひと巻きして、固く結んだ。","我把带子又绕了一圈，系得紧紧的。","Tôi quấn thêm một vòng, rồi buộc thật chặt."],
   ["요아힘",0,"이건 안 풀리겠는데요.","This one won’t come loose.","これは、ほどけそうにないですね。","这下可解不开了。","Thế này thì không tuột được rồi."],
   {cam:"e",e:{pose:"stand",look:"j",at:[-.5,0,85]},j:{pose:"stand"}},

@@ -32,6 +32,7 @@ html[data-v04-stage] .v03-dialogue-box::before,html[data-v04-stage] .v03-dialogu
 html[data-v04-stage] .v03-dialogue-text{min-height:0;text-align:center;font-size:clamp(17px,2.7vmin,23px);text-shadow:0 2px 6px #000,0 0 14px #000}
 html[data-v04-stage] .v03-dialogue-head{justify-content:center}
 html[data-v04-stage] .v03-dialogue-hint{display:none}
+html[data-v04-stage] #stream-loading{display:none!important}
 html[data-v04-stage] .v04-chat{bottom:clamp(20px,6vh,60px)}
 @media (prefers-reduced-motion:reduce){.v04-fade{transition:none}.v04-beat{animation:none}}
 `;
@@ -101,13 +102,14 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   if(look==='arm'){const other=people.get(one.role==='e'?'j':'e');if(!other)return null;const own=POSES[one.pose]?.reach;if(own&&one.rig){const l=one.rig.find('mixamorig:LeftHand'),r=one.rig.find('mixamorig:RightHand');if(l&&r)return far.copyFrom(l.absolutePosition).addInPlace(r.absolutePosition).scaleInPlace(.5);}return handsOf(other,far);}
   return people.get(look)?.head??null;
  }
+ const bed={x:0,y:0,z:0,yaw:0};
  // Her hands on his forearm: one near the elbow, one at the wrist, laid on from her side.
  const grip={left:new Vector3(),right:new Vector3()},lay=new Vector3();
  // upper: at the ribbon on his upper arm instead.
  function armOf(one,upper=false){
   const other=people.get(one.role==='e'?'j':'e');if(!other?.rig)return null;const elbow=other.rig.find(upper?'mixamorig:LeftArm':'mixamorig:LeftForeArm'),wrist=other.rig.find(upper?'mixamorig:LeftForeArm':'mixamorig:LeftHand');if(!elbow||!wrist)return null;
-  elbow.computeWorldMatrix(true);wrist.computeWorldMatrix(true);const E=elbow.absolutePosition,W=wrist.absolutePosition;lay.set(one.x-(E.x+W.x)/2,0,one.z-(E.z+W.z)/2).normalize().scaleInPlace(upper?.085:.055);
-  for(const [side,k] of upper?[['left',.72],['right',.42]]:[['left',.86],['right',.34]]){const at=grip[side];Vector3.LerpToRef(E,W,k,at);at.addInPlace(lay);at.y+=upper?.01:.05;}
+  elbow.computeWorldMatrix(true);wrist.computeWorldMatrix(true);const E=elbow.absolutePosition,W=wrist.absolutePosition;lay.set(one.x-(E.x+W.x)/2,0,one.z-(E.z+W.z)/2).normalize().scaleInPlace(upper?.135:.072);
+  for(const [side,k] of upper?[['left',.72],['right',.42]]:[['left',.86],['right',.34]]){const at=grip[side];Vector3.LerpToRef(E,W,k,at);at.addInPlace(lay);at.y+=upper?.01:.07;}
   // Her right hand is on whichever end is nearer to it.
   const rx=Math.cos(one.yaw),rz=-Math.sin(one.yaw);if((grip.right.x-grip.left.x)*rx+(grip.right.z-grip.left.z)*rz<0){lay.copyFrom(grip.left);grip.left.copyFrom(grip.right);grip.right.copyFrom(lay);}
   return grip;
@@ -118,7 +120,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
  // Both hands on his breast, as he lies.
  function chestOf(one){
   const other=people.get(one.role==='e'?'j':'e'),spine=other?.rig?.find('mixamorig:Spine2');if(!spine||!POSES[other.pose]?.lay)return null;
-  spine.computeWorldMatrix(true);const p=spine.absolutePosition,rx=Math.cos(one.yaw),rz=-Math.sin(one.yaw),s=one.rig.left;grip.left.set(p.x+rx*.07*s,p.y+.155,p.z+rz*.07*s);grip.right.set(p.x-rx*.05*s,p.y+.175,p.z-rz*.05*s);return grip;
+  spine.computeWorldMatrix(true);const p=spine.absolutePosition,rx=Math.cos(one.yaw),rz=-Math.sin(one.yaw),s=one.rig.left;grip.left.set(p.x+rx*.07*s,p.y+.185,p.z+rz*.07*s);grip.right.set(p.x-rx*.05*s,p.y+.205,p.z-rz*.05*s);return grip;
  }
  function handsOf(one,out){
   const left=one.rig?.find('mixamorig:LeftHand'),right=one.rig?.find('mixamorig:RightHand');if(!left||!right)return out.set(one.x,one.y+1,one.z);
@@ -128,6 +130,10 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
 
  // ---- party.js hands its bodies over ----
  const act={
+  // Whoever sits on the ground has taken the sword off: where it lies (the set's own place, else at the right hand).
+  laid:id=>{const one=people.get('j');if(!set||one?.id!==id||!one.body||!POSES[one.pose]?.sits)return null;
+   if(set.sword)return Object.assign(bed,spot(set.sword),{y:(set.y??0)+.03+(set.y===undefined?height(one.x,one.z):0)});
+   const s=Math.sin(one.yaw),c=Math.cos(one.yaw);bed.x=one.x+c*.44+s*.12;bed.z=one.z-s*.44+c*.12;bed.y=(set.y??height(bed.x,bed.z))+.03;bed.yaw=one.yaw;return bed;},
   holds:id=>{for(const one of people.values())if(one.id===id&&one.body)return true;return false;},
   lying:id=>{for(const one of people.values())if(one.id===id)return one.pose==='lying'||one.pose==='prone';return false;},
   // Once a frame, after every other layer. bodies: Map id → body.

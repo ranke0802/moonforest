@@ -33,21 +33,25 @@ export const POSES=Object.freeze({
  // Both knees down beside someone who lies there.
  kneelLow:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,.2,0],[1,.32,0],[1,.36,0],[1,.5,0]),legs([-.14,1,.16],[-.12,-1,-.02]),feet([-.32,-1,0]),arms([-.82,.62,.12],[-.5,1,-.22])),reach:'chest'}),
  // On the ground, back against something, one arm given.
- sitGround:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,-.12,0],[1,-.04,0],[1,.1,0],[1,.16,0]),seated(.72,.2),feet([-.18,1,.08]),limb('Left','arm',[-.5,.84,.34],[-.02,1,.02]),limb('Right','arm',[-.8,.55,-.28],[-.16,1,.14]))}),
+ sitGround:Object.freeze({sits:true,clip:'Idle_Stand',rest:'all',chains:L(back([1,-.12,0],[1,-.04,0],[1,.1,0],[1,.16,0]),seated(.72,.2),feet([-.18,1,.08]),limb('Left','arm',[-.5,.84,.34],[-.02,1,.02]),limb('Right','arm',[-.8,.55,-.28],[-.16,1,.14]))}),
  // Side by side on the ground, arms round the knees.
  sitKnees:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,.06,0],[1,.14,0],[1,.18,0],[1,.16,0]),seated(1.15,.1),feet([-.18,1,.06]),arms([-.72,.72,.16],[-.2,1,-.62]))}),
- sitGroundB:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,-.06,0],[1,.02,0],[1,.12,0],[1,.16,0]),seated(.8,.26),feet([-.18,1,.1]),limb('Left','arm',[-.62,.8,.26],[-.1,1,-.12]),limb('Right','arm',[-.66,.78,-.26],[-.1,1,.12]))}),
+ sitGroundB:Object.freeze({sits:true,clip:'Idle_Stand',rest:'all',chains:L(back([1,-.06,0],[1,.02,0],[1,.12,0],[1,.16,0]),seated(.8,.26),feet([-.18,1,.1]),limb('Left','arm',[-.62,.8,.26],[-.1,1,-.12]),limb('Right','arm',[-.66,.78,-.26],[-.1,1,.12]))}),
+ // The wounded arm held out to her, who kneels before him.
+ sitOffer:Object.freeze({sits:true,clip:'Idle_Stand',rest:'all',chains:L(back([1,-.08,0],[1,0,0],[1,.1,0],[1,.16,0]),seated(.72,.2),feet([-.18,1,.08]),limb('Left','arm',[-.42,.9,.1],[.14,.98,-.1]),limb('Right','arm',[-.9,.12,-.4],[-.9,.42,.04]))}),
  // The same, a little nearer to her (she sits at his left, where the ribbon is).
- sitClose:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,-.04,.08],[1,.04,.13],[1,.12,.1],[1,.16,.06]),seated(.8,.26),feet([-.18,1,.1]),limb('Left','arm',[-.74,.7,.2],[-.16,1,-.16]),limb('Right','arm',[-.62,.8,-.26],[-.1,1,.12]))}),
+ sitClose:Object.freeze({sits:true,clip:'Idle_Stand',rest:'all',chains:L(back([1,-.04,.08],[1,.04,.13],[1,.12,.1],[1,.16,.06]),seated(.8,.26),feet([-.18,1,.1]),limb('Left','arm',[-.74,.7,.2],[-.16,1,-.16]),limb('Right','arm',[-.62,.8,-.26],[-.1,1,.12]))}),
  // On the tower's boards behind the rail: legs folded in front.
+ // On her heels, the skirt over her knees, both hands in her lap.
+ sitHeels:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,.02,0],[1,.05,0],[1,.08,0],[1,.1,0]),legs([-.12,1,.1],[-.1,-1,-.02]),feet([-.3,-1,0]),arms([-.84,.5,.1],[-.42,1,-.5]))}),
  sit:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,.02,0],[1,.08,0],[1,.12,0],[1,.12,0]),seated(.95,.12),feet([-.18,1,.06]),arms([-.78,.62,.14],[-.24,1,-.5]))}),
- sitB:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,-.08,0],[1,0,0],[1,.1,0],[1,.14,0]),seated(.7,.26),feet([-.18,1,.1]),limb('Left','arm',[-.7,.72,.24],[-.14,1,-.1]),limb('Right','arm',[-.7,.72,-.24],[-.14,1,.1]))}),
- sitGive:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,-.06,0],[1,.02,0],[1,.1,0],[1,.16,0]),seated(.7,.26),feet([-.18,1,.1]),limb('Left','arm',[-.66,.62,.5],[.02,.8,.72]),limb('Right','arm',[-.7,.72,-.24],[-.14,1,.1]))}),
+ sitB:Object.freeze({sits:true,clip:'Idle_Stand',rest:'all',chains:L(back([1,-.08,0],[1,0,0],[1,.1,0],[1,.14,0]),seated(.7,.26),feet([-.18,1,.1]),limb('Left','arm',[-.7,.72,.24],[-.14,1,-.1]),limb('Right','arm',[-.7,.72,-.24],[-.14,1,.1]))}),
+ sitGive:Object.freeze({sits:true,clip:'Idle_Stand',rest:'all',chains:L(back([1,-.06,0],[1,.02,0],[1,.1,0],[1,.16,0]),seated(.7,.26),feet([-.18,1,.1]),limb('Left','arm',[-.66,.62,.5],[.02,.8,.72]),limb('Right','arm',[-.7,.72,-.24],[-.14,1,.1]))}),
  // Asleep against her shoulder (she sits at his left).
- sleep:Object.freeze({clip:'Idle_Stand',rest:'all',asleep:true,chains:L(back([1,.02,.2],[1,.1,.36],[1,.16,.42],[.9,.26,.72]),seated(.6,.28),feet([-.18,1,.14]),limb('Left','arm',[-.9,.44,.12],[-.3,1,-.42]),limb('Right','arm',[-.9,.44,-.16],[-.3,1,.42]))}),
+ sleep:Object.freeze({sits:true,clip:'Idle_Stand',rest:'all',asleep:true,chains:L(back([1,.18,.28],[1,.32,.54],[1,.38,.68],[.85,.4,1]),seated(.6,.28),feet([-.18,1,.14]),limb('Left','arm',[-.9,.44,.12],[-.3,1,-.42]),limb('Right','arm',[-.9,.44,-.16],[-.3,1,.42]))}),
  // Her head tipped toward his, on her right.
- sitLean:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,.02,0],[1,.08,-.02],[1,.1,-.05],[1,.1,-.3]),seated(.95,.12),feet([-.18,1,.06]),arms([-.78,.62,.14],[-.24,1,-.5]))}),
- sleepWall:Object.freeze({clip:'Idle_Stand',rest:'all',asleep:true,chains:L(back([1,-.14,0],[1,-.02,0],[1,.16,0],[.8,.62,.14]),seated(.55,.24),feet([-.18,1,.14]),limb('Left','arm',[-.92,.4,.14],[-.34,1,-.4]),limb('Right','arm',[-.92,.4,-.14],[-.34,1,.4]))}),
+ sitLean:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,.02,-.05],[1,.08,-.1],[1,.1,-.15],[1,.1,-.4]),seated(.95,.12),feet([-.18,1,.06]),arms([-.78,.62,.14],[-.24,1,-.5]))}),
+ sleepWall:Object.freeze({sits:true,clip:'Idle_Stand',rest:'all',asleep:true,chains:L(back([1,-.14,0],[1,-.02,0],[1,.16,0],[.8,.62,.14]),seated(.55,.24),feet([-.18,1,.14]),limb('Left','arm',[-.92,.4,.14],[-.34,1,-.4]),limb('Right','arm',[-.92,.4,-.14],[-.34,1,.4]))}),
  // Showing a finger; giving an arm; tying at an arm; watching over the rail; ringing.
  show:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(limb('Right','arm',[-.62,.78,-.18],[.42,1,.2]))}),
  giveArm:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(limb('Left','arm',[-.62,.78,.2],[.02,1,-.06]))}),

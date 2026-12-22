@@ -109,7 +109,7 @@ export function elenaJournal(lang){
    ['alarm',scene('village','c2-alarm',{wait:1.6,gather:[{id:'youth',x:-1.4,z:12,near:1.6,pace:3.4}]})],
    ['gate',{type:'defeat',map:'village',count:3,at:PALISADE,arrival:word('gate'),raid:raid([GOBLIN,GOBLIN,GOBLIN],{maxAlive:3,hp:.4,damage:.5})}],
    ['wound',scene('village','c2-wound',{wait:1.2})],
-   ['tend',{type:'tend',map:'village',beat:beat('F','close','heal',{cue:{set:'gate',cam:'hands',j:{pose:'sitGround',look:'e'},e:{pose:'kneel',look:'arm'}}})}],
+   ['tend',{type:'tend',map:'village',beat:beat('F','close','heal',{cue:{set:'gate',cam:'hands',j:{pose:'sitOffer',look:'e'},e:{pose:'kneel',look:'arm',at:[.54,.1,-90]}}})}],
    ['meet',scene('village','c2-meet',{wait:1})],
    ['cover',scene('village','c2-cover',{wait:.6})],
    ['bell',scene('village','c2-bell-first',{at:near(PLACES.ward,6),wait:.6})],

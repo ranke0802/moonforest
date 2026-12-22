@@ -21,7 +21,7 @@ import {createPartyHud} from './party-hud.js';
 import {createPartyMagic,strikeFoe} from './party-magic.js';
 import {loadStrokes} from './party-strokes.js';
 import {openSpot} from './party-ground.js';
-import {createPartySword} from './party-sword.js';
+import {SWORD_SADDLE,SWORD_SEAT,createPartySword,wornSeat} from './party-sword.js';
 import {allyBolt,allyCut,allySwing,lightBolt,lightLance} from '../strike-power.js';
 import {POSES,createActorPose,layBody} from './party-poses.js';
 
@@ -42,7 +42,7 @@ export const CAST=Object.freeze({
 });
 // Two on one horse (user 2026-12-22): he sits in front with the reins, she behind with her hands at his waist. Measured
 // with scripts/check-penetration.js: body and head 0, hands and thighs under 1 cm into him. Measure again before changing.
-export const PILLION=Object.freeze({behind:.33,raise:-.11,lean:.08,hold:Object.freeze({out:.245,up:-.20,fwd:.25})});
+export const PILLION=Object.freeze({behind:.37,raise:-.11,lean:.05,hold:Object.freeze({out:.205,up:-.20,fwd:.24})});
 const FRONT=Object.freeze({});
 const BASE=(()=>{try{return import.meta.env.BASE_URL??'./';}catch{return './';}})();
 // What the warrior does that a caster has no clip for.
@@ -71,7 +71,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
 
  // ---- the warrior's own model steps out of sight ----
  function collect(){
-  const actor=hero();if(!actor)return;const keep=active==='joachim';
+  const actor=hero();if(!actor)return;const keep=active==='joachim'&&!stageAct;
   for(const mesh of actor.getChildMeshes?.(false)??[]){
    if(!mesh.getTotalVertices?.()||bodyOwns(mesh))continue;
    let node=mesh,held=false;if(keep)for(;node&&node!==actor;node=node.parent)if(KEEP.test(node.name)&&!/shield/i.test(node.name)){held=true;break;}
@@ -140,13 +140,16 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   attachSword();collectIn=0;
  }
  // ---- the sword of the one who is not played: in his hand in a fight, else at his hip ----
+ // Told scenes show the copy whoever is played: the original waits with the warrior out of the picture.
  function attachSword(){
-  const body=bodies.get('joachim'),show=allyId==='joachim';if(!body?.ready){return;}
+  wear();
+  const body=bodies.get('joachim'),show=allyId==='joachim'||!!stageAct?.holds?.('joachim');if(!body?.ready){return;}
   if(!show){sword?.show(false);return;}
   const actor=hero(),source=world().warriorScabbard;
   if(sword&&sword.source!==source?.swordHomeInfo){sword.dispose();sword=null;}
-  if(!sword){carrier().computeWorldMatrix(true);sword=makeSword({scene,actor,scabbard:source,body,heroAsset:api.playerModel(),heroScale:carrier().absoluteScaling.x});if(sword)sword.source=source.swordHomeInfo;}
-  sword?.show(true);sword?.put('hip');
+  // Copied from her own seat, not from his.
+  if(!sword){if(worn&&wornAt){worn.wear(null);wornAt=null;}carrier().computeWorldMatrix(true);sword=makeSword({scene,actor,scabbard:source,body,heroAsset:api.playerModel(),heroScale:carrier().absoluteScaling.x});if(sword)sword.source=source.swordHomeInfo;wear();}
+  sword?.show(true);sword?.put('hip');sword?.saddle(pillion);
  }
  const placeSword=drawn=>sword?.put(drawn?'hand':'hip');
 
@@ -295,7 +298,9 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   magic?.ring({radius:1.25,seconds:.7,dark:dark?1:0,follow:()=>actor.position});sound('charge_ready',{volume:.34,rate:1.25});
   b?.onChange?.(b);api.onPartySwap?.(active);onEvent({type:'swap',to:active});return true;
  }
- function applyMode(){if(root)root.dataset.party=on()?PARTY[active].style:'';if(root&&!on())delete root.dataset.party;}
+ function applyMode(){if(root)root.dataset.party=on()?PARTY[active].style:'';if(root&&!on())delete root.dataset.party;wear();}
+ // Her scabbard sits on his hip while he is played, and is hers again before anyone copies it (party-sword.js).
+ let worn=null,wornAt=null;function wear(){const scabbard=world()?.warriorScabbard,at=on()&&active==='joachim'?pillion?SWORD_SADDLE:SWORD_SEAT:null;if(!scabbard?.wear||(worn===scabbard?wornAt:null)===at)return;scabbard.wear(at?wornSeat(at):null);worn=scabbard;wornAt=at;}
 
  // Right before the frame is drawn, after every layer of the warrior's own pose.
  function pose(dt){
@@ -305,7 +310,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
    const body=bodies.get(active),enabled=actor.isEnabled?.()!==false;
    if(ghost){const gone=bodies.get(ghost);if(gone&&!stageAct?.holds?.(ghost)){gone.show(enabled&&!!ghostAt);if(ghostAt){lie(gone,dt);}}}
    // A told scene: the director sets them down.
-   if(stageAct){sword?.show(stageAct.holds('joachim')&&!stageAct.lying?.('joachim'));sword?.put('hip');fencer?.rest();stageAct.draw(dt,bodies);return;}
+   if(stageAct){if(!sword&&stageAct.holds('joachim'))attachSword();sword?.show(stageAct.holds('joachim')&&!stageAct.lying?.('joachim'));const laid=stageAct.laid?.('joachim');if(laid)sword?.lay(laid);else sword?.put('hip');fencer?.rest();stageAct.draw(dt,bodies);return;}
    if(pillion){
     // One horse, two riders: her riding pose on both, he where she sits, she behind him.
     const first=bodies.get('joachim'),second=bodies.get('elena'),model=api.playerModel(),yaw=api.forwardYaw?.()??0;
@@ -384,7 +389,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   // who is not played was left.
   stage(act,place=null){
    if(stageAct&&!act){for(const [id,body] of bodies)if(!members.includes(id))body.show(false);if(ally&&place){const at=openSpot(api,place);ally.set(at.x,at.z,place.yaw??0);}collectIn=0;}
-   stageAct=act;endCast();allyStroke=null;fencing=false;
+   stageAct=act;endCast();allyStroke=null;fencing=false;collectIn=0;attachSword();
   },
   get staged(){return !!stageAct;},
   // Somebody to fight who is not of the field (party-rival.js), or null.
@@ -416,7 +421,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
    const dx=actor.position.x-lastX,dz=actor.position.z-lastZ,went=Math.hypot(dx,dz);lastX=actor.position.x;lastZ=actor.position.z;if(dt>0&&went<2)pace+=(went/dt-pace)*Math.min(1,dt*14);
    const inFight=(battle()?.combatCount??0)>0;
    const both=ally&&members.includes('elena')&&members.includes('joachim')&&!ally.posted&&!!world().riding?.active;
-   if(both!==pillion){pillion=!!both;fencing=false;duelist?.leave();allyStroke=null;if(pillion)placeSword(false);else if(ally){const yaw=heading(),spot={x:actor.position.x+Math.cos(yaw)*1.15,z:actor.position.z-Math.sin(yaw)*1.15},free=openSpot(api,spot);ally.set(free.x,free.z,yaw);}}
+   if(both!==pillion){pillion=!!both;sword?.saddle(pillion);wear();fencing=false;duelist?.leave();allyStroke=null;if(pillion)placeSword(false);else if(ally){const yaw=heading(),spot={x:actor.position.x+Math.cos(yaw)*1.15,z:actor.position.z-Math.sin(yaw)*1.15},free=openSpot(api,spot);ally.set(free.x,free.z,yaw);}}
    if(pillion){ally.self.x=actor.position.x;ally.self.z=actor.position.z;ally.self.yaw=heading();}
    if(playing){if(casterNow())stepCast(dt);if(!pillion)stepAlly(dt,inFight);}
    magic?.update(dt);watch();
