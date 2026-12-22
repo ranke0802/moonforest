@@ -12,6 +12,7 @@ import {createElenaRites} from '../src/v03/elena-rites.js';
 import {createOmen} from '../src/v03/omen.js';
 import {createPartyMagic} from '../src/v03/party/party-magic.js';
 import {createPartyRival} from '../src/v03/party/party-rival.js';
+import {createStageDirector} from '../src/v03/party/stage-director.js';
 import {decoders} from './helpers/cast-rig.js';
 import {bareStage,partyStage} from './helpers/party-stage.js';
 
@@ -49,4 +50,15 @@ test('the two of the party, his fencing and the rival: four map visits',async t=
  await rounds(scene,visit,'party');
  await rounds(scene,async()=>{const rival=createPartyRival({api:{...api,world:{...world}},doc:document,host:root,makeFencer:options=>loadFencer({...options,world:null,visible:false})});assert.equal(await rival.load(),true);rival.place(0,3);rival.begin();for(let i=0;i<10;i++){rival.update(1/60,true);scene.onBeforeRenderObservable.notifyObservers(scene);}rival.end();rival.dispose();},'rival');
  assert.equal(document.querySelectorAll('.v04-rival').length,0);party.dispose();assert.equal(document.querySelectorAll('.v03-party,.v03-party-heal').length,0);
+});
+
+test('a told scene of the two: opened and left four times, neither scene nor page grows',async t=>{
+ const {scene,document,api,party,frame}=await partyStage(t);api.input={suspended:false,setSuspended(on){this.suspended=on;}};api.movementLimit=()=>undefined;api.battle.encounters=[];api.battle.combatCount=0;
+ party.set({members:['elena','joachim'],active:'elena'});assert.equal(await party.prepare(),true);frame();const director=createStageDirector({doc:document,api,party}),page=[];
+ await rounds(scene,async()=>{
+  assert.ok(await director.open({set:'ward2',cam:'two',e:{pose:'kneel',look:'arm'},j:{pose:'sitOffer',look:'e'}}));assert.equal(party.staged,true);
+  for(let i=0;i<30;i++){director.update(1/60);frame({playing:false,blocked:false,ready:true});}
+  director.leave();assert.equal(party.staged,false);for(let i=0;i<5;i++)frame();page.push(document.querySelectorAll('*').length);
+ },'told scene');
+ assert.deepEqual(page,page.map(()=>page[0]));director.dispose();party.dispose();
 });
