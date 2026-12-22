@@ -154,8 +154,10 @@ export async function collectEditionFiles(publicRoot,{sourceRoot=resolve(publicR
  const {files,manifestCount}=await collect(publicRoot,{skipManifest:name=>retired.has(name),scan:editionScan,skipContent:skipped});
  // A file the full site would publish, which the source names directly and this release leaves out, is a
  // request that would fail. (The replaced monster files and pruned actor PNGs are named only as swap/filter keys.)
- const everything=(await collect(publicRoot)).files,missing=[],left=[];
- for(const [name,from]of await sourceContentNames(sourceRoot))if(everything.has('assets/content/'+name)&&!files.has('assets/content/'+name)&&!skipped(name))missing.push(name+' ('+from+')');
+ // The files of a retired manifest need not be in the repository at all (the 45 sounds of audio-creatures-r1.json never
+ // were): this second listing only compares, so an absent file is noted, not an error. Published ones failed above.
+ const absent=new Set(),everything=(await collect(publicRoot,{onAbsent:path=>absent.add(path)})).files,missing=[],left=[];
+ for(const [name,from]of await sourceContentNames(sourceRoot))if((everything.has('assets/content/'+name)||absent.has('assets/content/'+name))&&!files.has('assets/content/'+name)&&!skipped(name))missing.push(name+' ('+from+')');
  if(missing.length)throw new Error('Source names content the 0.3 deployment leaves out: '+missing.slice(0,12).join(', ')+(missing.length>12?' and '+(missing.length-12)+' more':''));
  for(const [path,info]of everything)if(!files.has(path))left.push({path,bytes:info.bytes});
  return {files,manifestCount,unused:[...unused],prunedPng:[...prunedPng],retired:[...retired],left};

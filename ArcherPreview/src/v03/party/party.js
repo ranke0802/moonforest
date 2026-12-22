@@ -51,7 +51,7 @@ const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 
 export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},bodies:makeBody=createPartyBody,magic:makeMagic=createPartyMagic,strokes:getStrokes=loadStrokes,sword:makeSword=createPartySword,fencer:makeFencer=createPartyFencer,onEvent=()=>{}}){
  const world=()=>api.world,battle=()=>api.battle,hero=()=>api.getPlayer?.()??null,controller=()=>api.getController?.()??null;
- let wanted=null,members=[],active=null,dark=false,owner=null,scene=null,job=null,disposed=false,shownHero=true,fresh=null;
+ let wanted=null,members=[],active=null,dark=false,owner=null,scene=null,job=null,turn=0,built=0,disposed=false,shownHero=true,fresh=null;
  let magic=null,hud=null,strokes=null,sword=null,ally=null,allyId=null,swapWait=0,collectIn=0,playing=false,striking=false;
  const bodies=new Map(),health=new Map(),hidden=[];
  let casting=null,press=null,gather=null,healWait=0,blessWait=0,blessed=0,skill=null,circles=[],queued=false,lastX=0,lastZ=0,pace=0,allyStroke=null,strokeAt=0,meet=null,observer=null,drawDt=0,fencer=null,duelist=null,fencing=false,pillion=false,cutId=-1;
@@ -59,6 +59,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  // picture without light; ghostAt: where he lies); call: someone who can be called and does not stand here. stageAct:
  // party/stage-director.js draws both bodies. numb 0..1: his last fight. performing: one clip of its own (a herb pulled).
  let rival=null,mayswap=true,ghost=null,ghostAt=null,call=null,stageAct=null,numb=0,performing=null;const slowed={x:0,y:0,run:false};
+ const face={members:null,active:null,shown:false,heals:false,fresh:null,ghost:null,call:null,swap:true}; // the HUD's row, rewritten each frame
  const struck={id:-1,set:new Set()},aim=new Vector3(),vfx=()=>world()?.v03?.bossSkillVfx??null;
  const leader={x:0,z:0,yaw:0,hurt:0},hand={x:0,y:0,z:0},here={x:0,y:0,z:0};
  const on=()=>members.length>0;
@@ -89,11 +90,14 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   if(!shownHero)showHero();
  }
  function wants(){return wanted&&!disposed;}
+ // Everyone this visit needs a body for: who is there, who is gone, and who joins later in the act (roster.soon).
+ const everyone=()=>[...new Set([...wanted.members,...wanted.soon,...(ghost?[ghost]:[])])],lacking=()=>everyone().some(id=>!bodies.has(id));
  async function build(actor,sceneNow){
-  const need=[...new Set([...wanted.members,...(ghost?[ghost]:[])])];
-  magic=makeMagic({scene:sceneNow,encounters:foesNow,navigation:()=>world()?.navigation,ground:heightAt,onHit:(foe,blow)=>{if(casterNow())ally?.assist(foe);return blowOf(foe,blow);},onSound:kind=>sound(kind==='burst-heavy'?'critical':'arrow_hit',{volume:kind==='burst-heavy'?.5:.32,rate:kind==='burst-heavy'?1.2:1.65})});
+  const need=everyone().filter(id=>!bodies.has(id));
+  magic??=makeMagic({scene:sceneNow,encounters:foesNow,navigation:()=>world()?.navigation,ground:heightAt,onHit:(foe,blow)=>{if(casterNow())ally?.assist(foe);return blowOf(foe,blow);},onSound:kind=>sound(kind==='burst-heavy'?'critical':'arrow_hit',{volume:kind==='burst-heavy'?.5:.32,rate:kind==='burst-heavy'?1.2:1.65})});
   await Promise.all(need.map(async id=>{
-   const spec=PARTY[id],body=makeBody({world:world(),id:dark&&spec.dark||spec.cast,height:spec.height});bodies.set(id,body);await body.load();
+   const spec=PARTY[id],body=makeBody({world:world(),id:dark&&spec.dark||spec.cast,height:spec.height});bodies.set(id,body);
+   try{await body.load();}catch(error){if(bodies.get(id)===body){bodies.delete(id);body.dispose();}throw error;}
   }).concat(need.includes('joachim')?[getStrokes().then(found=>{strokes=found;}),
    // The longsword he fences with beside the player: the duel's own, on a skeleton nobody sees.
    Promise.resolve(makeFencer({scene:sceneNow,home:world()?.warriorScabbard?.swordHomeInfo??null,base:new URL(BASE+'assets/',doc.defaultView?.location?.href??'http://localhost/'),isCurrent:()=>owner===actor&&!disposed}))
@@ -104,10 +108,15 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   if(!wants())return Promise.resolve(false);
   const actor=hero(),sceneNow=world()?.scene;if(!actor||!sceneNow||sceneNow.isDisposed)return Promise.resolve(false);
   if(owner===actor&&scene===sceneNow&&job)return job;
-  release();owner=actor;scene=sceneNow;const mine=actor;
+  release();owner=actor;scene=sceneNow;
   // Last of all layers: the frame's own animations and the warrior's pose are complete by now.
-  watch();
-  return job=build(actor,sceneNow).then(()=>{if(owner!==mine||disposed)return false;settle();return true;}).catch(error=>{if(error?.name!=='AbortError')console.warn('[MoonForest 0.4] party unavailable',error);if(owner===mine){job=null;}return false;});
+  watch();return grow();
+ }
+ // Builds who is still missing; whoever stands ready stays (someone joins in the middle of a raid).
+ function grow(){
+  const mine=owner,now=++turn;
+  return job=Promise.all([job,build(mine,scene)]).then(()=>{if(owner!==mine||disposed)return false;if(now===turn){built=now;settle();}return true;})
+   .catch(error=>{if(error?.name!=='AbortError')console.warn('[MoonForest 0.4] party unavailable',error);if(owner===mine&&now===turn){job=null;built=now;}return false;});
  }
  const draw=()=>{const dt=drawDt;drawDt=0;pose(dt);};
  // Always the last of the layers: a horse mounted later adds its rider's seat behind this one.
@@ -342,19 +351,21 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  doc.addEventListener('keydown',onKey,true);
 
  return {
-  // roster: {members, active?, dark?} or null. Called whenever the story's place changes.
+  // roster: {members, active?, dark?, soon?} or null. Called whenever the story's place changes.
   set(roster){
-   const list=roster?.members??[];wanted=list.length?{members:list}:null;const had=ghost;mayswap=roster?.swap!==false;ghost=roster?.ghost??null;ghostAt=roster?.ghostAt??null;call=roster?.call??null;numb=0;performing=null;
+   const list=roster?.members??[];wanted=list.length?{members:list,soon:roster.soon??[]}:null;const had=ghost;mayswap=roster?.swap!==false;ghost=roster?.ghost??null;ghostAt=roster?.ghostAt??null;call=roster?.call??null;numb=0;performing=null;
    if(!wanted){if(on()||owner){members=[];active=null;release();hud?.set({members:[],active:null,shown:false,heals:false});applyMode();}return;}
    const same=list.length===members.length&&list.every((id,i)=>id===members[i]);const joined=same?null:list.find(id=>members.length&&!members.includes(id))??null;
    const changed=dark!==!!roster.dark;dark=!!roster.dark;if(changed&&owner){members=[...list];release();void prepare();applyMode();return;}
-   if(same){if(ghost&&ghost!==had&&owner&&!bodies.has(ghost)){release();void prepare();}else if(ghost!==had&&owner)settle();return;}
+   if(same){if(owner&&lacking())void grow();else if(ghost!==had&&owner&&built===turn)settle();return;}
    members=[...list];if(joined){fresh=joined;meet=roster.place??null;}
    if(!active||!members.includes(active)){const next=roster.active&&members.includes(roster.active)?roster.active:members[0];if(active&&battle()?.combat){health.set(active,battle().combat.hp/(battle().playerMaxHp||1));}active=next;}
    for(const id of members)if(!health.has(id))health.set(id,1);
    endCast();allyStroke=null;applyMode();
-   if(owner&&[...members,...(ghost?[ghost]:[])].some(id=>!bodies.has(id))){release();void prepare();}else if(owner)settle();
+   if(owner&&lacking())void grow();else if(owner&&built===turn)settle();
   },
+  // Who is about to join: the next prepare() builds them too.
+  expect(ids){if(wanted)wanted.soon=[...new Set([...wanted.soon,...ids.filter(id=>!wanted.members.includes(id))])];},
   prepare,release,swap,heal,skillHeld,attackHeld,
   get active(){return on()?active:null;},get members(){return members;},get on(){return on();},get ready(){return ready();},get casting(){return casterNow();},get striking(){return striking;},get dark(){return dark;},
   get style(){return on()?(casterNow()?'light':'longsword'):null;},
@@ -405,7 +416,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
    if(playing){if(casterNow())stepCast(dt);if(!pillion)stepAlly(dt,inFight);}
    magic?.update(dt);watch();
    hud??=createPartyHud({doc,host:root,onPick:id=>{if(id!==active)ask();},onSkill:held=>skillHeld(held)});
-   const b=battle();hud.set({members,active,shown:playing,heals:casterNow(),fresh,ghost,call,swap:mayswap});if(playing)fresh=null;
+   const b=battle();face.members=members;face.active=active;face.shown=playing;face.heals=casterNow();face.fresh=fresh;face.ghost=ghost;face.call=call;face.swap=mayswap;hud.set(face);if(playing)fresh=null;
    for(const id of members)hud.life(id,id===active?(b?.playerHp??1)/(b?.playerMaxHp||1):health.get(id)??1);hud.cooldown(healWait/CAST.heal.wait);hud.blessing(blessed/CAST.bless.seconds);
   },
   // A map trip or the title: bodies and light go with the player model that is leaving.

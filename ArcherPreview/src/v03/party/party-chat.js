@@ -21,7 +21,8 @@ export function createPartyChat({doc,host=doc.body}){
  return {
   element:box,get active(){return lines!==null;},get id(){return id;},get index(){return lines?index:-1;},
   play(name,rows,{end=null,each=null}={}){if(!rows?.length)return false;lines=rows;id=name;index=0;gap=0;onEnd=end;onEach=each;show();return true;},
-  stop(){lines=null;id=null;onEnd=onEach=null;hide();},
+  // Asked every frame while the chapter has no party (chapter-stage.js): silent already, it touches nothing.
+  stop(){if(!lines)return;lines=null;id=null;onEnd=onEach=null;hide();},
   update(dt,held=false){
    if(!lines||held)return;
    if(gap>0){gap-=dt;if(gap<=0)show();return;}

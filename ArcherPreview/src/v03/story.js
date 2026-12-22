@@ -189,7 +189,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  const waves=createWaveErrand({api,storage:()=>save.journey,hud,content,results:rows=>errandResults(rows),announce:(parts,summary)=>announceReward(parts,summary),refresh:()=>refreshErrands(),focus:id=>selectPage(id)});
  // The told chapter's own hands (0.4, party/): stage (stage-director.js), party (who is played), set by boot.js.
  let told=null;
- const cast=[];let mapId=null,near=null,started=false,talking=false,disposed=false;
+ const cast=[];let mapId=null,near=null,started=false,talking=false,disposed=false,life=0; // life: one per start(), so a scene left at the title does not come back into the next
  const gather=createGather({api,cast,log:{step:()=>log.step()}});
  // The cast of castMap, settled when every member's model is on stage (cast-models.js).
  let castMap=null,castSettled=null,scenery=null,cherries=null;
@@ -2162,7 +2162,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    cancelRaidWarning();
    if(scene.active){try{endScene();}catch(error){console.warn('[MoonForest 0.4] scene left open',error);scene.active=false;showPlayer(true);api.input.setSuspended(false);}}
    scene.pending=false;scene.pendingFor=0;
-   try{dialogue.cancel();}catch{/* nothing open */}talking=false;
+   try{dialogue.cancel();}catch{/* nothing open */}talking=false;life++;gather.end();
    elenaFight.reset();heldDefeat=null;
    clearCast();caveGate.release();caveDungeon.release();mapId=null;started=false;gateGreeted=false;
    api.onTownEvent?.(null);hud.setQuestPages(null);errandMarks.clear();waves.stop();
@@ -2224,14 +2224,14 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    if(reading?.type!=='scene'||reading!==sceneWait.step){sceneWait.step=reading?.type==='scene'?reading:null;sceneWait.left=reading?.wait??.6;}
    const isTold=reading?.type==='scene'&&!told?.busy&&(!reading.map||reading.map===mapId)&&onSpot&&s.ready&&(sceneWait.left-=dt)<=0;
    if((isTold||reading?.reading&&reading.type==='reach'&&reading.map===mapId&&onSpot)&&!talking&&!dialogue.open&&api.battle.combatCount===0){
-    talking=true;api.input.setSuspended(true);
+    talking=true;api.input.setSuspended(true);const mine=life;
     const placeAfter=pendingPlaceName;pendingPlaceName=null;
     const line=isTold?reading.scene:reading.reading,lines=content.DIALOGUES[line],lead=isTold?lines?.[0]?.cue:null,stage=told?.stage??null;
     // A scene with a set of its own is played on the stage (its people are put there); else the villagers come up.
     const staged=!!stage&&(!!lead?.set||!!lead?.black||stage.active);if(isTold&&!lead?.set)gather.begin(reading);if(told)told.opened=!!lead?.set;
     const say=()=>{const run=dialogue.play(lines);if(dialogue.open)onScene?.(line);return run;};
-    const playing=staged?stage.open(lead).then(up=>{if(told)told.opened=up;return disposed||!started?null:say();}):say();
-    void playing.then(played=>{if(played&&started&&log.step()===reading)emit(isTold?{type:'scene',id:reading.id}:{type:'reach',map:mapId,at:reading.at?reading.id:undefined});}).finally(()=>{gather.end();stage?.close();talking=false;if(started&&!disposed){api.input.setSuspended(false);if(placeAfter&&mapId===s.mapId)hud.showPlace(placeAfter);}});
+    const playing=staged?stage.open(lead).then(up=>{if(told)told.opened=up;return disposed||!started||mine!==life?null:say();}):say();
+    void playing.then(played=>{if(played&&started&&mine===life&&log.step()===reading)emit(isTold?{type:'scene',id:reading.id}:{type:'reach',map:mapId,at:reading.at?reading.id:undefined});}).finally(()=>{if(mine!==life)return;gather.end();stage?.close();talking=false;if(started&&!disposed){api.input.setSuspended(false);if(placeAfter&&mapId===s.mapId)hud.showPlace(placeAfter);}});
    }else if(pendingPlaceName){hud.showPlace(pendingPlaceName);}
    clueItems(dt);gather.update(dt);
    waves.update(dt,mapId,talking||dialogue.open);

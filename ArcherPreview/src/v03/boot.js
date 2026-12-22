@@ -1314,7 +1314,7 @@ export function setupV03(api){
    // after the trip (2026-11-23: the old wait here could never see the cast, so the
    // cover always stayed the full 4 s and the folk then loaded in play).
    const area=gameState().mapId;
-   stage2.sync();
+   stage2.sync(area);
    const preparations=[party.on&&party.prepare(),story.arrive?.(area),api.world.chapterResidents?.enter(area),area==='great-plains'&&api.world.plainsDecor?.ready].filter(Boolean);
    const settled=preparations.length?Promise.allSettled(preparations):null;
    let done=!settled;
@@ -1509,7 +1509,7 @@ export function setupV03(api){
      cueMap=s.mapId??null;attackCues.update();const threat=attackLines.update();
      lineMarks?.update(dt,battle?.encounters??null,api.getPlayer?.()?.position??null,threat);
      threatEdge??=api.viewProjection?createThreatEdge({doc,host:api.root}):null;
-     threatEdge?.update(battle?.encounters??null,api.viewProjection?.(),api.root.clientWidth,api.root.clientHeight);
+     threatEdge?.update(battle?.encounters??null,api.viewProjection?.(),api.root);
     }
    }
    // Expire the preceding frame's hit stop before this frame can register a new wave hit.

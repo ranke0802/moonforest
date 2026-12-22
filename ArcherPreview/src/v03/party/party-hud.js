@@ -72,7 +72,7 @@ export function createPartyHud({doc,host,onPick=()=>{},onSkill=()=>{}}){
  heal.addEventListener('contextmenu',event=>event.preventDefault());
  heal.addEventListener('click',event=>{event.stopPropagation();if(event.detail===0){onSkill(true);onSkill(false);}});
  host.append(root,heal);
- const rows=new Map();let active=null,left=-1,names='',blessed=0;
+ const rows=new Map();let active=null,left=-1,names='',blessed=0;const last={members:null,who:null,shown:null,heals:null,ghost:null,call:null,swap:null};
  function row(id){
   const button=doc.createElement('button');button.type='button';button.dataset.member=id;
   const face=doc.createElement('span'),img=doc.createElement('img'),life=doc.createElement('span'),fill=doc.createElement('i'),key=doc.createElement('kbd');
@@ -85,6 +85,9 @@ export function createPartyHud({doc,host,onPick=()=>{},onSkill=()=>{}}){
  return {
   element:root,
   set({members,active:who,shown,heals,fresh=null,ghost=null,call=null,swap=true}){
+   // Asked every frame: nothing new, nothing to do (a new roster is a new list).
+   if(!fresh&&members===last.members&&who===last.who&&shown===last.shown&&heals===last.heals&&ghost===last.ghost&&call===last.call&&swap===last.swap)return;
+   last.members=members;last.who=who;last.shown=shown;last.heals=heals;last.ghost=ghost;last.call=call;last.swap=swap;
    // The pictures stay built while the game waits (the HUD editor shows and moves them then).
    const list=[...members,...[ghost,call].filter(id=>id&&!members.includes(id))];const key=list.join();
    if(key!==names){names=key;for(const [id,item] of rows)if(!list.includes(id)){item.button.remove();rows.delete(id);}for(const id of list)if(!rows.has(id))rows.set(id,row(id));active=null;}

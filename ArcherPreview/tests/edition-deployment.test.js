@@ -80,12 +80,12 @@ test('collecting: retired manifests and replaced files are passed to the collect
   await writeFile(join(publicRoot,'assets/texture-replacements.json'),JSON.stringify({tiers:{'monster-2k':{[original]:'./content/'+small}}}));
   await writeFile(join(sourceRoot,'swap.js'),`export const TIER={'${original}':'${small}'};export const MODEL='assets/content/${model}';`);
   await writeFile(join(sourceRoot,'asset-catalog.js'),`export const OLD='${gone}';`);
-  const calls=[];
+  const calls=[];let lost=false;
   const collect=async(_root,options)=>{
-   calls.push(options??null);
+   calls.push(options??null);const all=!options?.skipManifest; // the second listing: every manifest, retired ones too
    const files=new Map([['assets/village.json',{bytes:2}],['assets/content/'+small,{bytes:5}],['assets/content/'+model,{bytes:7}]]);
-   if(!options){files.set('assets/character.json',{bytes:3});files.set('assets/content/'+original,{bytes:11});files.set('assets/content/'+gone,{bytes:13});}
-   return {files,manifestCount:options?1:2};
+   if(all){files.set('assets/character.json',{bytes:3});files.set('assets/content/'+original,{bytes:11});if(lost)options.onAbsent('assets/content/'+gone);else files.set('assets/content/'+gone,{bytes:13});}
+   return {files,manifestCount:all?2:1};
   };
   const result=await collectEditionFiles(publicRoot,{sourceRoot,collect});
   assert.equal(calls[0].skipManifest('character.json'),true);assert.equal(calls[0].skipManifest('warrior-v3-mobile2k.json'),false);
@@ -96,6 +96,9 @@ test('collecting: retired manifests and replaced files are passed to the collect
   await writeFile(join(sourceRoot,'ask.js'),`fetch('assets/content/${gone}')`);
   await assert.rejects(collectEditionFiles(publicRoot,{sourceRoot,collect}),/Source names content the 0\.3 deployment leaves out: d{64}\.bin \(ask\.js\)/);
   assert.equal((await sourceContentNames(sourceRoot)).has(gone),true);
+  // A retired manifest's file that is not even in the repository: no obstacle by itself, still an error once the source asks for it.
+  lost=true;await assert.rejects(collectEditionFiles(publicRoot,{sourceRoot,collect}),/leaves out: d{64}\.bin \(ask\.js\)/);
+  await rm(join(sourceRoot,'ask.js'));assert.equal((await collectEditionFiles(publicRoot,{sourceRoot,collect})).left.some(item=>item.path.includes(gone)),false);
  }finally{await rm(root,{recursive:true,force:true});}
 });
 

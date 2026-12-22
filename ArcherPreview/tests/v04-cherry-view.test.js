@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
+import {Scene} from '@babylonjs/core/scene.js';
+import {ArcRotateCamera} from '@babylonjs/core/Cameras/arcRotateCamera.js';
+import {CreateBox} from '@babylonjs/core/Meshes/Builders/boxBuilder.js';
+import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial.js';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {CHERRY_VIEW,behindEye,createCherryRoad} from '../src/v03/cherry-trees.js';
+
+// A road that runs along z: a tree by the player, one close behind the eye, one far ahead, one far behind.
+const PLACES=[{x:3,z:6,yaw:0,scale:1},{x:-3,z:-20,yaw:1,scale:1},{x:3,z:80,yaw:2,scale:1},{x:-3,z:-80,yaw:3,scale:1}].map((p,i)=>({...p,id:'t'+i}));
+async function road(){
+ const engine=new NullEngine({renderWidth:800,renderHeight:400}),scene=new Scene(engine);scene.useRightHandedSystem=true;
+ // Behind the player, looking up the road (+z).
+ const camera=new ArcRotateCamera('c',-Math.PI/2,1.3,8,new Vector3(0,1.4,0),scene);
+ const load=async()=>{const meshes=['cherry-near','cherry-far','cherry-swatch'].map(name=>{const mesh=CreateBox(name,{size:1},scene);mesh.material=new StandardMaterial(name,scene);return mesh;});return {meshes,materials:[],transformNodes:[],own(){},dispose(){for(const mesh of meshes)mesh.dispose();}};};
+ const cherries=createCherryRoad({world:{terrain:{heightAt:()=>0}},scene,places:PLACES,season:'green',random:()=>.5,load});await cherries.settled;
+ return {engine,scene,camera,cherries};
+}
+test('a tree behind the eye is told from one ahead, whichever way the scene is handed',()=>{
+ for(const right of [true,false]){
+  const engine=new NullEngine({renderWidth:800,renderHeight:400}),scene=new Scene(engine);scene.useRightHandedSystem=right;
+  new ArcRotateCamera('c',-Math.PI/2,1.3,8,new Vector3(0,1.4,0),scene);scene.render();const m=scene.getTransformMatrix().m;
+  assert.equal(behindEye(m,{x:3,y:0,z:80,scale:1}),false);assert.equal(behindEye(m,{x:3,y:0,z:-80,scale:1}),true);
+  assert.equal(behindEye(m,{x:60,y:0,z:20,scale:1}),false,'to the side is not behind');assert.equal(behindEye(null,{x:0,y:0,z:-80,scale:1}),false);engine.dispose();
+ }
+});
+test('only a far tree behind the eye is left out, and a cut to the other side brings it back within two frames',async()=>{
+ const {engine,scene,camera,cherries}=await road();
+ for(let i=0;i<20;i++){cherries.update(.05);scene.render();}
+ let seen=cherries.inspect();assert.equal(CHERRY_VIEW.shade,40);
+ assert.equal(seen.near,2,'both close trees, one of them behind the eye: its shadow may fall into the picture');assert.equal(seen.far,1);
+ camera.alpha=Math.PI/2;scene.render();cherries.update(.001);seen=cherries.inspect();
+ assert.deepEqual(PLACES.map(p=>cherries.drawn(p.id)),[true,true,false,true]);assert.equal(seen.far,1);
+ cherries.dispose();engine.dispose();
+});
