@@ -32,6 +32,7 @@ function warriorDoc(){
  return doc;
 }
 const engine=new NullEngine({renderWidth:1280,renderHeight:720}),scene=new Scene(engine);scene.useRightHandedSystem=true;
+engine.getDeltaTime=()=>1000/60; // a NullEngine has no clock: the cloth (cloth-trail.js) reads it
 const camera=new ArcRotateCamera('camera',-Math.PI/2,1.3,6,new Vector3(0,1.3,0),scene);scene.activeCamera=camera;
 const loadWarrior=()=>readMapContainer(scene,warriorDoc(),new URL('.',modelUrl).href,{fileName:modelUrl.pathname.split('/').pop()});
 const hero=await loadWarrior();hero.addAllToScene();for(const group of hero.animationGroups)group.stop();

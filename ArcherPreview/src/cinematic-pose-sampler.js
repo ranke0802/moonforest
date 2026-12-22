@@ -11,7 +11,8 @@ const EVALUATE=Animation.prototype.evaluate,SLERP=Animation.prototype.quaternion
 function evaluateLinear(animation,frame){
  const quaternion=animation.dataType===Animation.ANIMATIONTYPE_QUATERNION;
  if(animation.evaluate!==EVALUATE||animation._coreAnimation||animation._easingFunction||(quaternion?animation.quaternionInterpolateFunction!==SLERP:animation.dataType!==Animation.ANIMATIONTYPE_VECTOR3||animation.vector3InterpolateFunction!==LERP))return animation.evaluate(frame);
- const keys=animation.getKeys(),last=keys.length-1;let key=0;
+ // Found from where the last sample was, not from the first key (222 keys in the clip Joachim stands with): the same key.
+ const keys=animation.getKeys(),last=keys.length-1;let key=animation._key>0&&animation._key<=last?animation._key:0;
  while(key>=0&&frame<keys[key].frame)--key;
  while(key+1<=last&&frame>=keys[key+1].frame)++key;
  if(key<0||key+1>last){const value=keys[key<0?0:last].value;return typeof value==='function'?value():value;}
