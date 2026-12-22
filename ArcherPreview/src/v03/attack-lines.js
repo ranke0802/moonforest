@@ -6,7 +6,8 @@
 // the blow (sword-parry.js). The line is read from the pose, so it always agrees with what the foe does.
 //
 // The pose needs a moment to form: the line is settled at SETTLE of the wind-up. What was read is kept per attack
-// (LineBook), so from the second time on the same attack is marked as soon as it begins.
+// (LineBook), so from the second time on the same attack is marked as soon as it begins. An attack whose keys are
+// written by hand (chapter-boss-attacks.js hits, chapter-enemy-brain.js profiles) says its line itself.
 // No allocation per frame: one reading object per foe (foe.attackLine), refilled per attack.
 import {tellState} from './attack-tells.js';
 
@@ -46,6 +47,10 @@ function bodyHeight(foe){
  if(!(height>.5))height=Math.max(1,(foe.radius??.55)*2.4);
  foe.attackBodyHeight=height;return height;
 }
+// The line written with the attack, when there is one.
+export function writtenLine(foe,pass=foe.brain?.nextHit??0){
+ const b=foe.brain,line=b?.move?b.move.hits?.[pass]?.line:b?.profile?.line;return LINES.includes(line)?line:null;
+}
 // The limb that will strike: the weapon's tip, the hand that is farthest from the middle, or the jaw.
 const spot={x:0,y:0,z:0};
 function strikingLimb(foe){
@@ -80,7 +85,7 @@ export function createLineBook(seed=null){
 export function createAttackLines({encounters,player,book=createLineBook()}){
  // The blow to answer next: the one that lands first among those near the warrior.
  const threat={foe:null,line:null,remaining:-1,full:0,progress:0,settled:false,serial:-1};
- function reading(foe){return foe.attackLine??={serial:-1,line:null,settled:false,full:0,key:''};}
+ function reading(foe){return foe.attackLine??={brain:null,serial:-1,line:null,settled:false,full:0,key:''};}
  function clear(){threat.foe=null;threat.line=null;threat.remaining=-1;threat.progress=0;threat.settled=false;threat.serial=-1;}
  return {
   threat,book,
@@ -93,10 +98,12 @@ export function createAttackLines({encounters,player,book=createLineBook()}){
     // A charge is not met with the blade: the marked ground says to leave it.
     if(s.charge){if(foe.attackLine)foe.attackLine.line=null;continue;}
     const c=foe.actor.position,dx=c.x-me.x,dz=c.z-me.z;if(dx*dx+dz*dz>READ.range*READ.range)continue;
-    const r=reading(foe),serial=s.serial*16+(foe.brain.nextHit??0);
-    if(r.serial!==serial){r.serial=serial;r.full=Math.max(.05,s.remaining);r.key=attackKey(foe);
+    // s.pass: the blow the wind-up was measured for. The brain's own count is one ahead on the frame of a contact, and the
+    // follow-up was then read there and then, from the pose of the blow before it.
+    const r=reading(foe),serial=s.serial*16+(s.pass??foe.brain.nextHit??0);
+    if(r.serial!==serial||r.brain!==foe.brain){r.brain=foe.brain;r.serial=serial;r.full=Math.max(.05,s.remaining);r.key=attackKey(foe);
      // An arrow or a bolt comes straight; so does the bite the first lesson teaches (its pose is held by the story).
-     const straight=!!(foe.brain.profile?.missile||foe.storyHold);r.line=straight?'center':book.get(r.key);r.settled=straight;}
+     const straight=!!(foe.brain.profile?.missile||foe.storyHold),written=straight?null:writtenLine(foe,s.pass);r.line=straight?'center':written??book.get(r.key);r.settled=straight||!!written;}
     const progress=1-s.remaining/Math.max(r.full,s.remaining);
     if(!r.settled&&(s.held||progress>=READ.settle)){
      const line=readLine(foe,me)??'center';r.line=line;r.settled=true;book.set(r.key,line);

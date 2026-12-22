@@ -69,7 +69,7 @@ import * as chapter1 from './data/chapter1.js';
 
 import {recordedQuestIds} from './character-progression.js';
 import {LEGACY_TITLE_IDS} from './quest-migration.js';
-import {CHAPTERS,chapterProgress,questKey} from './chapter-progress.js';
+import {CHAPTERS,chapterProgress,openNewGame,questKey} from './chapter-progress.js';
 import {blankRecord,tellEarlierChapters} from './chapter-trial.js';
 import {createParty} from './party/party.js';
 import {createChapterStage} from './party/chapter-stage.js';
@@ -447,8 +447,6 @@ export function setupV03(api){
  const questSets=Object.fromEntries(CHAPTERS.map(row=>[row.id,row.id===1?source.QUESTS:row.questIds]));
  const chapterContent=new Map();
  const chaptersFor=storage=>chapterProgress(storage,questSets);
- // A record that has cleared nothing (the chapter choice of a new game).
- const FRESH_RECORD=Object.freeze({getItem:()=>null,setItem(){},removeItem(){}});
  function setStoryChapter(id){
   const chapter=chapterContent.get(id);
   if(chapter)Object.assign(sharedStory,content,chapter,{DIALOGUES:{...content.DIALOGUES,...chapter.DIALOGUES}});
@@ -704,7 +702,8 @@ export function setupV03(api){
  async function toChapters(){
   const slot=save.slot;save.touch(metaPatch());saveStore?.captureSlotBackup(slot);
   if(!await returnToTitle()){openEnd();return;}
-  if(!state.disposed&&state.screen==='title')await handle('load',slot);
+  // A page that was opened straight into the game has not shown its title yet: the chapters wait for it (title frame).
+  if(!state.disposed&&state.screen==='title'){if(state.revealed)await handle('load',slot);else state.chaptersDue=slot;}
  }
  function chapterEndFrame(dt){
   if(over.told||over.id===null)return;
@@ -892,10 +891,10 @@ export function setupV03(api){
    if(meta.used){
     const ok=await title.confirm({title:t('confirm.overwriteTitle'),message:t('confirm.overwrite',{slot}),accept:t('confirm.overwriteAccept')});if(!ok)return;
    }
-   // A new record has cleared nothing: the chapters open as it plays. Nothing is
-   // wiped until a chapter is chosen, so backing out keeps the old record.
+   // A new game may begin in either chapter (0.4). Nothing is wiped until one is
+   // chosen, so backing out keeps the old record.
    // In the space of ?chapter=2 (chapter-trial.js) the chapters before it count as told for a new game too.
-   const door=api.trialChapter??null,choice=await title.chooseChapter({progress:chaptersFor(door?blankRecord(door):FRESH_RECORD),used:false});
+   const door=api.trialChapter??null,choice=await title.chooseChapter({progress:chaptersFor(blankRecord(door)),used:false});
    if(!choice)return;
    if(!gameState().ready){api.toast?.(t('toast.preparing'));return;}
    // In place (2026-11-19, user): wipe and bind the slot on this page so the
@@ -906,10 +905,10 @@ export function setupV03(api){
     saveStore?.clearSlotBackup(slot);
     api.restartProgress();
    }
-   if(door&&choice.id===door){
-    const entry=CHAPTERS.find(row=>row.id===door);tellEarlierChapters(save.journey,door);api.reloadProgress?.();
+   if(choice.id!==1){
+    const next=choice.id,entry=CHAPTERS.find(row=>row.id===next);if(next===door)tellEarlierChapters(save.journey,next);else openNewGame(save.journey,next);api.reloadProgress?.();
     state.playSeconds=0;state.sinceSave=0;state.returnPose=null;state.ambush=false;if(state.worldStarted){api.stopWorld?.();state.worldStarted=false;}
-    save.commit(metaPatch({chapter:door,title:chapterWords().chapters[door-1],titleKey:'',character:entry.entry,place:PLACE_NAMES[entry.entry],placeKey:entry.entry}));transfer?.saved();
+    save.commit(metaPatch({chapter:next,title:chapterWords().chapters[next-1],titleKey:'',character:entry.entry,place:PLACE_NAMES[entry.entry],placeKey:entry.entry}));transfer?.saved();
     await continueHere();return;
    }
    await beginNewGame();
@@ -947,7 +946,8 @@ export function setupV03(api){
     if(choice.id!==preview.id)api.reloadProgress?.();
    }
    if(changed&&!api.reloadProgress){reloadInto(slot,'load',save.meta().character);return;}
-   if(choice.replay&&choice.id===1){await beginNewGame({replay:true});return;}
+   // Chapter 1 from its beginning: again, or for the first time in a record that began in chapter 2 (its play time stays).
+   if(choice.id===1&&(choice.replay||!resume&&!preview.started(1)&&!preview.done.has(1))){await beginNewGame({replay:true});return;}
    await continueHere();
   }else if(action==='gallery'){
    state.busy=true;
@@ -1545,7 +1545,7 @@ export function setupV03(api){
      // reaches REVEAL_LIMIT (avoid stretching 1.2s into 3.3s when clamped dt lags behind KTX/meshopt);
      // the title wolf enters in the background and fades in smoothly.
      state.quietTime=!(s.pending>0)?state.quietTime+dt:0;
-     if(state.quietTime>=REVEAL_QUIET||state.prepareTime>=REVEAL_LIMIT||wallElapsed>=REVEAL_LIMIT){api.titleProbe?.('stop',state.quietTime>=REVEAL_QUIET?'quiet':'limit');state.revealed=true;title.setSceneReady(true);loadTrace.finish(api.loadTraceContext?.()??null);uncoverTitle();void startAttract();primeAfterReveal();const took=drawing.measured;rememberPhaseMs('title:start',took.start*1000);rememberPhaseMs('title:pending',took.pending*1000);}
+     if(state.quietTime>=REVEAL_QUIET||state.prepareTime>=REVEAL_LIMIT||wallElapsed>=REVEAL_LIMIT){api.titleProbe?.('stop',state.quietTime>=REVEAL_QUIET?'quiet':'limit');state.revealed=true;title.setSceneReady(true);loadTrace.finish(api.loadTraceContext?.()??null);uncoverTitle();if(state.chaptersDue){const slot=state.chaptersDue;state.chaptersDue=null;void handle('load',slot);}void startAttract();primeAfterReveal();const took=drawing.measured;rememberPhaseMs('title:start',took.start*1000);rememberPhaseMs('title:pending',took.pending*1000);}
     }
     if(!state.revealed&&!(downloadWatch&&html.dataset.loading)){drawInput.dt=dt;drawInput.ready=state.sceneShown;drawInput.pending=s.pending??0;drawInput.summoning=false;drawInput.quietTime=state.quietTime;drawInput.prepareTime=state.prepareTime;showProgress(drawing.update(drawInput));}
     if(state.attract&&s.ready)try{driveAttract(dt);}catch(error){console.warn('[MoonForest 0.4] title battle stopped',error);stopAttract();}

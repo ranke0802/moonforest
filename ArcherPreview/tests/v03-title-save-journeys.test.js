@@ -108,7 +108,7 @@ test('first visit can start chapter one in empty slot three without creating a r
   assert.ok(h.find('[data-slot="3"]'),'even an entirely empty device must show the slot picker first');
   await h.click('[data-slot="3"]');
   assert.equal(h.find('[data-chapter="1"]').disabled,false);
-  assert.equal(h.find('[data-chapter="2"]').disabled,true);
+  assert.equal(h.find('[data-chapter="2"]').disabled,false,'a new game may begin in either chapter (0.4)');
   assert.ok(h.save.index().every(meta=>!meta.used),'previewing a chapter creates no save');
   await h.click('[data-chapter="1"]');await h.playing();
   assert.equal(h.save.slot,3);

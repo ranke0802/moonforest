@@ -10,7 +10,7 @@
 // at the same point. Rerun after a change to chapter1.js, story.js, errands.js,
 // defense-waves.js, quest-migration.js or the locales:
 //   node --test tests/v03-playthrough.test.js
-import test from 'node:test';
+import nodeTest from 'node:test';
 import assert from 'node:assert/strict';
 import {parseHTML} from 'linkedom';
 import {setupV03} from '../src/v03/boot.js';
@@ -29,9 +29,12 @@ import {CHAPTER_COMBAT} from '../src/v03/chapter-enemy-brain.js';
 import {questKey} from '../src/v03/chapter-progress.js';
 import {questExperience} from '../src/v03/character-progression.js';
 import {PARTY_STEPS} from '../src/v03/quests.js';
+import {RECIPES} from '../src/v03/town-items.js';
 import {elenaJournal} from '../src/v03/data/chapter2.js';
 import {LEGACY_ORDER} from '../src/v03/quest-migration.js';
 
+// Another test may play with this page and this player (v04-chapter1-end.test.js): it takes them without the runs below.
+const test=globalThis.playthroughLibrary?()=>{}:nodeTest;
 setTypewriterEnabled(false);
 // The bodies of chapter 2 are models: there is no page to load them from.
 globalThis.fetch=async()=>{throw new Error('no network in the playthrough');};
@@ -222,7 +225,9 @@ function createPlayer(h,{lang='ko',notes}){
  async function talk(id,{choose='talk'}={}){
   // 2026-12-04: a forest find (QUESTS step items) is read when it comes into the bag, not talked to. Its foe drops it
   // in the game (town-treasure.js questDrops); this harness has no loot, so the step hands a missing find over.
+  // It lies on, or is handed over, where its foes are: away from there the light leads back (0.4).
   const item=log().step()?.items?.[id];
+  if(item&&h.state.mapId!=='monster-forest'){if(!checkGuide('find '+id))note('막힘',id+'를 어디서 찾는지 빛이 알려 주지 않음');await goTo('monster-forest');}
   if(item){for(let i=0;i<120&&log().isTarget(id);i++){frames(2);await settle();if(story().dialogueOpen)await finish();}if(log().isTarget(id))note('막힘',`${id}(${item})를 읽지 못함`);return !log().isTarget(id);}
   // NPCS during/absent (1127-chapter): Jeffrey waits at the cave mouth for the M07 report.
   const key=`${log().quest()?.id}/${log().step()?.id}`,here=row=>(!row.during||row.during.includes(key))&&!row.absent?.includes(key);
@@ -277,9 +282,15 @@ function createPlayer(h,{lang='ko',notes}){
  async function saveAndContinue(){
   const before={quest:log().quest()?.id??null,step:log().step()?.id??null,count:log().snapshot().count,done:log().snapshot().done.join(','),gold:h.wallet.balance,xp:h.economy.progression.totalXp,errands:JSON.stringify(story().inspect?.()?.quest??null)};
   const errandsBefore=h.save.journey.getItem(questKey(player.chapter)+':errands');
-  if(!await h.shell.returnToTitle()){note('막힘','타이틀로 돌아가기 실패');return false;}
+  // The last page of chapter 1 goes to the title by itself and opens this record's chapters (boot.js toChapters).
   await settle();
-  h.click('[data-action="load"]');await settle();h.click(`.v03-slot[data-slot="${h.save.slot}"]`);await settle();h.click(`[data-chapter="${player.chapter}"]`);await settle(40);frames(3);
+  if(log().finished&&h.shell.screen==='title'){if(player.hiddenTitle)await h.reveal();if(!doc.querySelector(`[data-chapter="${player.chapter}"]`)){note('막힘','장이 끝난 뒤 장 선택이 열리지 않음');return false;}}
+  else{
+   if(!await h.shell.returnToTitle()){note('막힘','타이틀로 돌아가기 실패');return false;}
+   await settle();if(player.hiddenTitle)await h.reveal();
+   h.click('[data-action="load"]');await settle();h.click(`.v03-slot[data-slot="${h.save.slot}"]`);await settle();
+  }
+  player.hiddenTitle=false;h.click(`[data-chapter="${player.chapter}"]`);await settle(40);frames(3);
   if(h.shell.screen!=='play'){note('막힘',`이어하기 후 화면이 ${h.shell.screen}`);return false;}
   const after={quest:log().quest()?.id??null,step:log().step()?.id??null,count:log().snapshot().count,done:log().snapshot().done.join(','),gold:h.wallet.balance,xp:h.economy.progression.totalXp,errands:before.errands};
   if(JSON.stringify(before)!==JSON.stringify(after))note('막힘',`이어하기 지점이 다름 ${JSON.stringify(before)} -> ${JSON.stringify(after)}`);
@@ -287,7 +298,8 @@ function createPlayer(h,{lang='ko',notes}){
   if(story().dialogueOpen)await finish();
   return true;
  }
- const player={chapter:1,story,log,where,frames,finish,goTo,talk,fight,checkGuide,checkPanel,saveAndContinue,castIds,lines,note,menuShown};
+ // hiddenTitle: the page was opened straight into the game, so its title still has to be drawn once.
+ const player={chapter:1,hiddenTitle:false,story,log,where,frames,finish,goTo,talk,fight,checkGuide,checkPanel,saveAndContinue,castIds,lines,note,menuShown};
  return player;
 }
 
@@ -326,9 +338,12 @@ function createErrandRunner(h,p){
    else if(s.type==='deliver'){if((h.economy.state.bag[s.item]??0)<s.count)await obtain(s.item);await p.talk(s.targets[0]);}
    else if(s.type==='town'){
     await p.goTo('village');
-    if(s.action==='craft'){if(!h.economy.craft('herbalist',s.item))p.note('막힘',`약초사 조제 실패 (${s.item}, 재료 ${JSON.stringify(h.economy.state.bag)})`);}
+    // The smith's blade: its other materials come from the same hunts (this harness has no loot).
+    if(s.action==='craft'&&RECIPES.smith?.[s.item]){for(const [key,n] of Object.entries(RECIPES.smith[s.item].inputs))h.economy.grant(key,Math.max(0,n-(h.economy.state.bag[key]??0)));h.api.creditGold('test-blade',RECIPES.smith[s.item].gold);if(!h.economy.craft('smith',s.item))p.note('막힘',`대장간 제작 실패 (${s.item})`);}
+    else if(s.action==='craft'){if(!h.economy.craft('herbalist',s.item))p.note('막힘',`약초사 조제 실패 (${s.item}, 재료 ${JSON.stringify(h.economy.state.bag)})`);}
     else if(s.action==='forge'){if(h.economy.forge(0)===null)p.note('막힘',`단련 실패 (금화 ${h.wallet.balance}, 재료 없음?)`);}
-    else if(s.action==='repair'){h.economy.repair();}
+    // The fights on the way have worn the blade; a whole one has nothing to repair.
+    else if(s.action==='repair'){for(let i=0;i<900&&!h.economy.repairCost();i++)h.economy.damageWeapon('hunt'+i);h.economy.repair();}
    }
    p.frames(2);
    if(JSON.stringify(errandState(h))===before){p.note('막힘',`의뢰 ${id}/${s.id} 진행 안 됨`);return false;}
@@ -352,12 +367,16 @@ async function defendPalisade(h,p,{loseAt=3,leaveAt=5,titleAt=7,saveAfter=2}={})
   return false;
  };
  for(let stage=1;stage<=10;stage++){
+  // The talk after a stage thanks her; the next one starts the next stage.
   if(stage>1||h.shell.story.waves.phase!=='fight')await p.talk('youth');
+  if(h.shell.story.waves.phase!=='fight')await p.talk('youth');
   if(h.shell.story.waves.phase!=='fight'||h.shell.story.waves.stage!==stage){p.note('막힘',`방어전 ${stage}단계가 시작되지 않음 (phase ${h.shell.story.waves.phase}, stage ${h.shell.story.waves.stage})`);return false;}
   if(stage===loseAt&&!lost.length){
    const potions=h.economy.state.bag.potion??0,spot={...h.player.position};
    h.economy.spend('potion',Math.min(1,potions));h.player.position.x+=7;
-   assert.equal(h.shell.story.interceptDeath(),true,'a fall during a stage is the errand\'s to handle');
+   // The death screen opens as for any fall (2026-12-04); its restart is the errand's.
+   assert.equal(h.shell.story.interceptDeath(),false);
+   assert.equal(h.shell.story.restartAfterDeath(),true,'a restart after a fall during a stage is the errand\'s to handle');
    p.frames(3);
    lost.push({stage,cleared:cleared(),potions:h.economy.state.bag.potion??0,potionsBefore:potions,at:{...h.player.position},spot});
    if(cleared()!==stage-1)p.note('막힘',`방어전 ${stage}단계 패배 후 깬 단계 수가 ${cleared()}`);
@@ -394,7 +413,7 @@ async function playChapterOne(h,p,{errands=true,start='new',chapter=1}={}){
   if(h.shell.screen!=='play')p.note('막힘','새로하기 후 플레이 화면이 아님: '+h.shell.screen);
   p.frames(1400);
   if(h.shell.story.sceneActive)p.note('막힘','오프닝 장면이 끝나지 않음');
- }else{
+ }else if(start!=='here'){
   // 불러오기 → the slot → a chapter (a record seeded by the caller, or the one just played).
   if(start==='title'){await settle(60);if(h.shell.screen!=='title'&&!await h.shell.returnToTitle())p.note('막힘','타이틀로 돌아가기 실패');await settle();h.document.querySelector('.v03-panel:not([hidden]) .v03-panel-back:last-child')?.dispatchEvent(new h.window.Event('click',{bubbles:true}));await settle();}else{h.finishSplash();await h.reveal();}
   p.chapter=chapter;
@@ -412,8 +431,8 @@ async function playChapterOne(h,p,{errands=true,start='new',chapter=1}={}){
   if(id==='M04'){
    // Jeffrey offers both of his errands; his footprints first, then the palisade (stage 1 starts with the offer).
    await runner.accept('S01');
-   await runner.accept('S04');await runner.run('S04');
-   await runner.accept('M06');await runner.run('M06');
+   await runner.accept('S04');await runner.run('S04');await runner.accept('S07');await runner.run('S07');
+   await runner.accept('M06');await runner.run('M06');await runner.accept('S08');await runner.run('S08');
   }
   // S01 stays open into M07: Jeffrey is then main target and errand giver at once.
   // The palisade (W01) is asked for after M11 (data/chapter1.js, after:'M11').
@@ -454,8 +473,8 @@ async function playChapterOne(h,p,{errands=true,start='new',chapter=1}={}){
    if(h.state.mapId!==step.map){if(step.carry){for(let i=0;i<160&&h.state.mapId!==step.map;i++){p.frames(10);await settle();if(i>=40)await new Promise(resolve=>setTimeout(resolve,25));}}else await p.goTo(step.map);}
    if(step.at)Object.assign(h.player.position,{x:step.at.x,z:step.at.z});
    for(let i=0;i<60&&!h.shell.story.dialogueOpen;i++){p.frames(10);await settle(2);}
-   // A picture that goes dark first (party/stage-director.js) fades in real time; Rika's body (E33) is asked for three times before the story goes on without it.
-   for(let i=0;i<360&&!h.shell.story.dialogueOpen;i++){await new Promise(resolve=>setTimeout(resolve,25));p.frames(2);await settle(2);}
+   // A picture that goes dark first (party/stage-director.js) fades in real time; Rika's model is asked for three times.
+   for(let i=0;i<400&&!h.shell.story.dialogueOpen;i++){await new Promise(resolve=>setTimeout(resolve,25));p.frames(2);await settle(2);}
    if(!h.shell.story.dialogueOpen)p.note('막힘',`${quest.id}/${step.id} 장면이 열리지 않음 (맵 ${h.state.mapId}, 제 맵 ${step.map})`);else await p.finish();
    p.frames(3);
   }else if(PARTY_STEPS.has(step.type)){
@@ -467,8 +486,8 @@ async function playChapterOne(h,p,{errands=true,start='new',chapter=1}={}){
    if(h.state.mapId===step.map){const out=mapPath(step.map,'great-plains')?.[0]??'village';await p.goTo(out);}
    if(p.log().step()===step)await p.goTo(step.map);
   }
-  // Where the hour then jumps, the picture goes dark in real time before the story steps on (party/chapter-stage.js part).
-  for(let i=0;i<120&&p.chapter===2&&JSON.stringify(p.log().snapshot())===before&&p.log().quest()===quest;i++){await new Promise(resolve=>setTimeout(resolve,25));p.frames(2);await settle(2);}
+  // The picture may go dark before the story steps on (party/chapter-stage.js part), in real time.
+  for(let i=0;chapter===2&&i<120&&p.log().step()===step&&JSON.stringify(p.log().snapshot())===before;i++){await new Promise(resolve=>setTimeout(resolve,25));p.frames(2);await settle(2);}
   const advanced=JSON.stringify(p.log().snapshot())!==before||p.log().quest()!==quest;
   steps.push({quest:quest.id,step:step.id,type:step.type,map:h.state.mapId,title:panel.title,objective:panel.objective,ok:advanced});
   if(!advanced){p.note('막힘',`${quest.id}/${step.id} 진행 안 됨`);break;}
@@ -520,7 +539,8 @@ function seedSlot({cursor,map='village',greeted=null,errands=null,credits=null,l
  if(credits){const wallet=new GoldLoot({storage:seed.journey});for(const [source,n] of Object.entries(credits))wallet.creditCumulative(source,n);}
  void legacy;return {local,session};
 }
-const stepMap=(quest,step)=>{const s=quest.steps[step];if(s.map&&s.type!=='reach')return s.map;if(s.type==='talk')return NPCS.find(n=>n.id===s.targets[0]).map;return quest.id==='M00'?'great-plains':'village';};
+// (The forest's finds are read from the bag: nobody stands there for them.)
+const stepMap=(quest,step)=>{const s=quest.steps[step];if(s.map&&s.type!=='reach')return s.map;if(s.items)return 'monster-forest';if(s.type==='talk')return NPCS.find(n=>n.id===s.targets[0]).map;return quest.id==='M00'?'great-plains':'village';};
 
 for(const [phase,hp] of [[1,100],[2,0]]){
  test(`2장 성소: ${phase}페이즈 HP ${hp} 거주 개체가 남아 있어도 비탄의 마녀를 준비한다`,async()=>{
@@ -721,3 +741,4 @@ test('마을 서비스: 여관 선택창과 재회 순서, 대장간 구매·수
   void RECIPES;
  }finally{h.shell.dispose?.();}
 });
+export {harness,createPlayer,playChapterOne,seedSlot,stepMap,settle,errandState,CHARACTER,E};

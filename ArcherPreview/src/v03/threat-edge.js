@@ -27,7 +27,8 @@ export function createThreatEdge({doc,host}){
    let used=0,width=0,height=0;
    if(encounters&&matrix&&box)for(const foe of encounters){
     if(used>=MAX_ARROWS)break;
-    const s=foe?.tellState;if(!foe?.active||!s?.windup||!(foe.brain?.hp>0)||!foe.attackLine?.line)continue;
+    const s=foe?.tellState;// A charge has no line to parry, but it is the one to know about when it starts behind the warrior.
+    if(!foe?.active||!s?.windup||!(foe.brain?.hp>0)||!foe.attackLine?.line&&!s.charge)continue;
     const p=foe.actor.position;screenSide(matrix,p.x,p.y+.9,p.z,side);if(side.seen)continue;
     if(!width){width=box.clientWidth;height=box.clientHeight;if(!(width>0))break;}
     // A point behind the eye projects mirrored through the middle; it is shown toward the bottom edge.

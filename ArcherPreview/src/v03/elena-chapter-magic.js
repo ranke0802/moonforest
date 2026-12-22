@@ -144,7 +144,7 @@ export class ChapterElenaMagic extends GroundSpellTelegraph {
     this.view=createMagicView(world.scene,witch);
     this.handles=[];this.visit=0;
     // 0.4: the spells that go on after the cast (pillars, shards, drain; swords, wail).
-    this.rites=createElenaRites({scene:world.scene,witch,atlas:this._atlas,ground:(x,z)=>world.terrain?.heightAt?.(x,z)??0,vfx:()=>world.v03?.bossSkillVfx?.ready?world.v03.bossSkillVfx:null,
+    this.rites=createElenaRites({scene:world.scene,witch,atlas:this._atlas,ground:(x,z)=>world.terrain?.heightAt?.(x,z)??0,clear:(a,b)=>world.navigation?.segmentClear?.(a,b,0,true)!==false,vfx:()=>world.v03?.bossSkillVfx?.ready?world.v03.bossSkillVfx:null,
       sound:(slot,position)=>{if(!this.quiet)playElenaSfx(world.v03?.playSound,slot,{position});}});
     this.landBlow=blow=>this.land(blow);this.riteBody={x:0,y:0,z:0,radius:.3,airborne:false};
     this.source=new Vector3();this.guard=new Vector3();this.probe=new Vector3();
@@ -243,7 +243,8 @@ export class ChapterElenaMagic extends GroundSpellTelegraph {
       if(proVfx?.ready){
         beam.setEnabled(false);
         proVfx.elenaDeathRay(beam.position,yaw,owner.phase===2,{
-          casterPos:origin,spawnGround:true,length,
+          // The circle under her stays through three shots of the repeated ray (one circle per shot lay four deep).
+          casterPos:origin,spawnGround:!(owner.brain?.raysFired>1)||owner.brain.raysFired%3===1,length,
           radius:Math.max(owner.phase===2?.44:.30,shape.halfWidth*.92),
         });
       }else{
@@ -303,8 +304,8 @@ export class ChapterElenaMagic extends GroundSpellTelegraph {
       this.area(this.view.summon,shape,ground);
     }
     if(safe||owner.brain.summoned)return;
-    const residents=this.world.chapterResidents;
-    if(!residents?.summonWitchDead)return;
+    const residents=this.world.chapterResidents,nobody=()=>{owner.brain.summonFailed=(owner.brain.summonFailed??0)+1;};
+    if(!residents?.summonWitchDead){nobody();return;}
     const token=this.visit;
     const valid=()=>this.visit===token&&!this.disposed&&owner.active&&owner.brain.hp>0&&owner.playerAlive;
     owner.brain.summoned=true;
@@ -312,9 +313,9 @@ export class ChapterElenaMagic extends GroundSpellTelegraph {
       if(h?.encounter?.actor){h.encounter.actor.metadata={...h.encounter.actor.metadata,elenaDomainKeep:true};}
       this.handles.push(h);
     })).then(()=>{
-      if(valid()&&!this.handles.length)owner.brain.summoned=false;
+      if(valid()&&!this.handles.length){owner.brain.summoned=false;nobody();}
     }).catch(error=>{
-      if(valid()){owner.brain.summoned=this.handles.length>0;console.warn('[MoonForest] Elena summon',error);}
+      if(valid()){owner.brain.summoned=this.handles.length>0;if(!this.handles.length)nobody();console.warn('[MoonForest] Elena summon',error);}
     });
   }
   // 뒤집힌 치유: whoever stands in the circle when it closes gives her what it takes from them.
@@ -424,7 +425,8 @@ export class ChapterElenaMagic extends GroundSpellTelegraph {
     if(action?.state!=='dodge'&&!owner.combat.grabOwner)owner.hitPlayer(this.cloudSpec.damage,null,{critical:false});
   }
   endFight(){
-    this.visit++;this.releaseGrip();this.rites.clear();this.cloud=null;this.cloudSpec=null;this.poisonDue=false;
+    // endFight runs before every summon too: her effects settle only when a fight of hers has shown some.
+    this.visit++;this.releaseGrip();this.rites.clear();if(this._castVfxSerial>=0)this.world?.v03?.bossSkillVfx?.settle?.();this.cloud=null;this.cloudSpec=null;this.poisonDue=false;
     this.handsActive=false;this.handsAge=0;this._castVfxSerial=-1;this.limbs?.hide();this.limbs=null;
     for(const mesh of this.view.meshes)mesh.setEnabled(false);
     for(const handle of this.handles)handle.dispose();

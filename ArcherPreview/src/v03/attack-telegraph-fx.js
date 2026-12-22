@@ -467,7 +467,7 @@ export function classifyFoeTelegraph(foe, out) {
     if (b.profile && 'elapsed' in b) {
       const targetAt = hitSpec?.at ?? b.profile.windup ?? 0.5;
       const prevAt = hitIndex > 0 ? (b.move.hits[hitIndex - 1]?.at ?? 0) : 0;
-      const tele = b.profile.telegraph > 0 ? b.profile.telegraph : 0;
+      const tele = (b.move ? hitSpec?.heavy : true) && b.profile.telegraph > 0 ? b.profile.telegraph : 0;
       const holdSpent = tele > 0 ? (b.heldHit === hitIndex ? tele : Math.min(tele, b.hold || 0)) : 0;
       const span = Math.max(0.1, (targetAt - prevAt) + tele);
       prog = Math.max(0.05, Math.min(1, ((b.elapsed - prevAt) + holdSpent) / span));

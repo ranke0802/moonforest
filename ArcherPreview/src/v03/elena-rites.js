@@ -4,12 +4,13 @@
 //
 //  The fallen saint
 //  - pillars  속죄의 기둥: circles open under the player one after another; a blood-red pillar rises from each.
-//  - shards   깨진 성표: her broken emblem's shards fly out of the circle in a fan. A guard turns them aside.
+//  - shards   깨진 성표: her broken emblem's shards fly out of the circle in a fan, then three more along the lines they
+//             show first. A guard turns them aside; rock stops them.
 //  - drain    뒤집힌 치유: the healing circle turned inside out. Whoever stands in it when it closes feeds her.
 //  The witch of grief
 //  - swords   장송의 검진: six circles around the player; Joachim's swords rise from them and drive inward one by one.
 //             Each shows its line first; step off it or turn the blade aside.
-//  - wail     통곡의 파문: her cry runs out over the floor three times. Roll through it or jump over it.
+//  - wail     통곡의 파문: her cry gathers at her feet and runs out over the floor, three times. Roll through it or jump over it.
 //
 // One warning mesh (discs and lanes that follow the floor), one mesh for the running waves, two small instanced models
 // (sword, shard): at most four draw calls beside the circles and pillars of boss-skill-vfx.js, none while nothing runs.
@@ -29,10 +30,13 @@ import {bindCaveFogMaterial} from '../cave-fog-binding.js';
 export const RITES=Object.freeze({
  // gap: seconds between two; fuse: from the open circle to the blow.
  pillars:Object.freeze({count:5,gap:.5,fuse:.95,radius:1.3,lead:.32,height:6.2}),
- shards:Object.freeze({count:7,spread:1.25,speed:12.5,range:11.5,size:.3,gap:.045,second:.55}),
+ // range: from 0.75 m before her to the end of the marked fan (saintShards 10 m). The second handful shows a line for each
+ // of its shards (warn seconds, half wide) before it is let go at `second`.
+ shards:Object.freeze({count:7,spread:1.25,speed:12.5,range:9,size:.3,gap:.045,second:.95,warn:.62,more:3,narrow:.3,half:.34}),
  drain:Object.freeze({radius:4.1,heal:.06}),
  swords:Object.freeze({count:6,ring:4.7,rise:.62,first:1.15,gap:.46,warn:.82,length:9.4,half:.46,flight:.2,scale:1.95}),
- wail:Object.freeze({count:3,gap:.95,speed:6.9,from:1.5,reach:12.5,half:.36}),
+ // gather: seconds each cry stands at her feet before it runs, so that who stands just outside her circle sees it come.
+ wail:Object.freeze({count:3,gap:.95,speed:6.9,from:1.5,reach:12.5,half:.36,gather:.42}),
 });
 const TAU=Math.PI*2,MARKS=12,GRID=7,WAVES=3,SEGMENTS=80,SWORDS=6,SHARDS=12;
 const clamp01=v=>v<0?0:v>1?1:v,ease=v=>{v=clamp01(v);return v*v*(3-2*v);};
@@ -132,7 +136,8 @@ export function shardShape(){
 const LOW=new Vector3(-1e4,-1e4,-1e4),HIGH=new Vector3(1e4,1e4,1e4);
 // ground(x,z): the floor's height; atlas: the shared brush texture; vfx(): boss-skill-vfx.js; strike(blow): lands a blow
 // ({kind,damage,source,guard,heavy}) and says what became of it ('hit','evade','block','parry','none').
-export function createElenaRites({scene,witch=false,atlas,ground=()=>0,vfx=()=>null,sound=()=>{},rules=RITES}){
+// clear(from,to): whether nothing solid stands between two points of the floor.
+export function createElenaRites({scene,witch=false,atlas,ground=()=>0,clear:open=()=>true,vfx=()=>null,sound=()=>{},rules=RITES}){
  const theme={witch};
  function shader(name,vertexSource,fragmentSource,attributes,uniforms){
   const material=new ShaderMaterial(name,scene,{vertexSource,fragmentSource},{attributes,uniforms:['viewProjection',...uniforms,'caveFogRect','caveFogActive','caveFogOrigin'],samplers:['uAtlas','caveFogMap'],needAlphaBlending:name.endsWith('marks')});
@@ -155,14 +160,14 @@ export function createElenaRites({scene,witch=false,atlas,ground=()=>0,vfx=()=>n
  for(let i=0;i<=SEGMENTS;i++){cosine[i]=Math.cos(i/SEGMENTS*TAU);sine[i]=Math.sin(i/SEGMENTS*TAU);}
  for(let w=0;w<WAVES;w++)for(let i=0;i<=SEGMENTS;i++){const v=(w*(SEGMENTS+1)+i)*3;for(let k=0;k<3;k++){waveUv[(v+k)*2]=i/SEGMENTS*9;waveUv[(v+k)*2+1]=k*.5;waveState[(v+k)*4]=2;}if(i<SEGMENTS)for(let k=0;k<2;k++){const a=v+k,b=a+3;waveFaces.push(a,b,a+1,a+1,b,b+1);}}
  const waveMesh=new Mesh('elena-rite-waves',scene),waveData=new VertexData();waveData.positions=wavePlace;waveData.uvs=waveUv;waveData.colors=waveState;waveData.indices=waveFaces;waveData.applyToMesh(waveMesh,true);waveMesh.hasVertexAlpha=true;waveMesh.material=ink;ready(waveMesh);
- const waves=Array.from({length:WAVES},()=>({on:false,x:0,z:0,r:0,struck:false}));
+ const waves=Array.from({length:WAVES},()=>({on:false,x:0,z:0,r:0,wait:0,struck:false}));
  // ---- swords and shards ----
  function instanced(name,data,count){const mesh=new Mesh(name,scene);data.applyToMesh(mesh);mesh.material=body;ready(mesh);const matrix=new Float32Array(16*count),tint=new Float32Array(4*count);mesh.thinInstanceSetBuffer('matrix',matrix,16,false);mesh.thinInstanceSetBuffer('color',tint,4,false);return {mesh,matrix,tint};}
  const swordSet=instanced('elena-rite-swords',swordShape(),SWORDS),shardSet=instanced('elena-rite-shards',shardShape(),SHARDS);
- const swords=Array.from({length:SWORDS},()=>({on:false,x:0,y:0,z:0,floor:0,dx:0,dz:1,age:0,rise:0,at:0,mark:null,fired:false,struck:false,gone:0,broken:false})),shards=Array.from({length:SHARDS},()=>({on:false,x:0,y:0,z:0,dx:0,dz:1,went:0,wait:0,spin:0,gone:0,struck:false}));
+ const swords=Array.from({length:SWORDS},()=>({on:false,x:0,y:0,z:0,floor:0,dx:0,dz:1,age:0,rise:0,at:0,mark:null,fired:false,struck:false,gone:0,broken:false})),shards=Array.from({length:SHARDS},()=>({on:false,x:0,y:0,z:0,dx:0,dz:1,went:0,far:0,wait:0,spin:0,gone:0,struck:false}));
  const rites=Array.from({length:3},()=>({kind:null,t:0,step:0,x:0,z:0,yaw:0,damage:0}));
  const matrix=new Matrix(),turn=new Quaternion(),roll=new Quaternion(),size=new Vector3(),at=new Vector3(),aim=new Vector3(),source=new Vector3(),blow={kind:'',damage:0,source,guard:false,heavy:false};
- const known={x:0,z:0,vx:0,vz:0,fresh:false};
+ const known={x:0,z:0,vx:0,vz:0,fresh:false},from={x:0,y:0,z:0},to={x:0,y:0,z:0};
  let clock=0,random=Math.random,disposed=false,live=0;
 
  function freeMark(){for(const mark of marks)if(!mark.on)return mark;return marks.reduce((a,b)=>a.age/a.fuse>b.age/b.fuse?a:b);}
@@ -175,8 +180,14 @@ export function createElenaRites({scene,witch=false,atlas,ground=()=>0,vfx=()=>n
 
  function take(kind,x,z,yaw,damage){const rite=rites.find(row=>!row.kind)??rites[0];rite.kind=kind;rite.t=0;rite.step=0;rite.x=x;rite.z=z;rite.yaw=yaw;rite.damage=damage;return rite;}
  function pillar(x,z,damage){const v=vfx();v?.ritePillar?.({x,y:ground(x,z),z},rules.pillars.radius,rules.pillars.height,witch);sound('pillar',{x,y:ground(x,z),z});}
+ // How far a shard flies from (x,z): to the end of its range, or to the rock before it.
+ function flight(x,z,dx,dz){
+  const range=rules.shards.range;from.x=x;from.z=z;from.y=to.y=ground(x,z);to.x=x+dx*range;to.z=z+dz*range;if(open(from,to)!==false)return range;
+  let far=0;for(let d=.5;d<range;d+=.5){to.x=x+dx*d;to.z=z+dz*d;if(open(from,to)===false)break;far=d;}return far;
+ }
+ const angle=(i,count,spread)=>(count>1?i/(count-1)-.5:0)*spread;
  function loose(x,y,z,yaw,count,spread,gap){
-  for(let i=0;i<count;i++){const shard=shards.find(row=>!row.on);if(!shard)return;const side=count>1?i/(count-1)-.5:0,a=yaw+side*spread;shard.on=true;shard.dx=Math.sin(a);shard.dz=Math.cos(a);shard.x=x+shard.dx*.75;shard.z=z+shard.dz*.75;shard.y=y;shard.went=0;shard.wait=.01+gap*(i%2?count-i:i);shard.spin=random()*TAU;shard.gone=0;shard.struck=false;}
+  for(let i=0;i<count;i++){const shard=shards.find(row=>!row.on);if(!shard)return;const a=yaw+angle(i,count,spread);shard.on=true;shard.dx=Math.sin(a);shard.dz=Math.cos(a);shard.x=x+shard.dx*.75;shard.z=z+shard.dz*.75;shard.y=y;shard.went=0;shard.far=flight(shard.x,shard.z,shard.dx,shard.dz);shard.wait=.01+gap*(i%2?count-i:i);shard.spin=random()*TAU;shard.gone=0;shard.struck=false;}
  }
  // The cast is over: the rite begins. origin: where she stands; aimAt: the place her circle marked.
  function begin(kind,{origin,aimAt,yaw=0,damage=30}){
@@ -196,12 +207,14 @@ export function createElenaRites({scene,witch=false,atlas,ground=()=>0,vfx=()=>n
    const R=rules.pillars;while(rite.step<R.count-1&&rite.t>=rite.step*R.gap){rite.step++;const ahead=rite.step%2?R.lead:0,x=known.x+known.vx*ahead,z=known.z+known.vz*ahead,mark=disc(x,z,R.radius,R.fuse);mark.done='pillar';mark.damage=rite.damage;vfx()?.riteSeal?.({x,y:ground(x,z),z},R.radius*1.16,R.fuse+.45,witch);}
    if(rite.t>R.count*R.gap+R.fuse)rite.kind=null;
   }else if(rite.kind==='shards'){
-   // A second, narrower handful after the first.
-   if(!rite.step&&rite.t>=rules.shards.second){rite.step=1;const yaw=Math.atan2(known.x-rite.x,known.z-rite.z);loose(rite.x,rite.y,rite.z,yaw,3,.3,.05);vfx()?.riteShardLaunch?.({x:rite.x,y:rite.y,z:rite.z},yaw,witch);sound('shards',rite);}
+   // A second, narrower handful after the first: aimed where the player stands, shown line by line, then let go along them.
+   const R=rules.shards;
+   if(!rite.step&&rite.t>=R.second-R.warn){rite.step=1;rite.yaw=Math.atan2(known.x-rite.x,known.z-rite.z);for(let i=0;i<R.more;i++){const a=rite.yaw+angle(i,R.more,R.narrow),dx=Math.sin(a),dz=Math.cos(a),x=rite.x+dx*.75,z=rite.z+dz*.75;lane(x,z,dx,dz,Math.max(.5,flight(x,z,dx,dz)),R.half,R.warn);}}
+   if(rite.step===1&&rite.t>=R.second){rite.step=2;loose(rite.x,rite.y,rite.z,rite.yaw,R.more,R.narrow,.05);vfx()?.riteShardLaunch?.({x:rite.x,y:rite.y,z:rite.z},rite.yaw,witch);sound('shards',rite);}
    if(rite.t>2.4)rite.kind=null;
   }else if(rite.kind==='wail'){
-   const R=rules.wail;while(rite.step<R.count&&rite.t>=rite.step*R.gap){const wave=waves[rite.step%WAVES];wave.on=true;wave.x=rite.x;wave.z=rite.z;wave.r=R.from;wave.struck=false;wave.damage=rite.damage;rite.step++;vfx()?.riteWail?.({x:rite.x,y:ground(rite.x,rite.z),z:rite.z},witch);sound('wail',{x:rite.x,y:0,z:rite.z});}
-   if(rite.t>R.count*R.gap+R.reach/R.speed)rite.kind=null;
+   const R=rules.wail;while(rite.step<R.count&&rite.t>=rite.step*R.gap){const wave=waves[rite.step%WAVES];wave.on=true;wave.x=rite.x;wave.z=rite.z;wave.r=R.from;wave.wait=R.gather;wave.struck=false;wave.damage=rite.damage;rite.step++;vfx()?.riteWail?.({x:rite.x,y:ground(rite.x,rite.z),z:rite.z},witch);sound('wail',{x:rite.x,y:0,z:rite.z});}
+   if(rite.t>R.count*R.gap+R.gather+R.reach/R.speed)rite.kind=null;
   }else if(rite.kind==='swords'&&rite.t>rules.swords.first+rules.swords.count*rules.swords.gap+1)rite.kind=null;
  }
  const dirQ=(dx,dy,dz)=>{aim.set(dx,dy,dz).normalize();const cos=aim.y;if(cos<-.9999)return turn.copyFromFloats(1,0,0,0);turn.copyFromFloats(aim.z,0,-aim.x,1+cos).normalize();return turn;};
@@ -229,8 +242,8 @@ export function createElenaRites({scene,witch=false,atlas,ground=()=>0,vfx=()=>n
   let any=false;const R=rules.shards;
   for(let i=0;i<SHARDS;i++){
    const s=shards[i];if(!s.on){shardSet.matrix.fill(0,i*16,i*16+16);continue;}any=true;
-   if(s.wait>0){s.wait-=dt;if(s.wait<=0)vfx()?.riteShardTrail?.({x:s.x,y:s.y,z:s.z},{x:s.x+s.dx*R.range*.8,y:s.y-.25,z:s.z+s.dz*R.range*.8},witch);}else if(!s.gone){s.went+=R.speed*dt;s.x+=s.dx*R.speed*dt;s.z+=s.dz*R.speed*dt;}
-   if(s.went>=R.range||s.gone){s.gone=Math.min(1,s.gone+dt*5);if(s.gone>=1){s.on=false;shardSet.matrix.fill(0,i*16,i*16+16);continue;}}
+   if(s.wait>0){s.wait-=dt;if(s.wait<=0)vfx()?.riteShardTrail?.({x:s.x,y:s.y,z:s.z},{x:s.x+s.dx*s.far*.8,y:s.y-.25,z:s.z+s.dz*s.far*.8},witch);}else if(!s.gone){s.went+=R.speed*dt;s.x+=s.dx*R.speed*dt;s.z+=s.dz*R.speed*dt;}
+   if(s.went>=s.far||s.gone){s.gone=Math.min(1,s.gone+dt*5);if(s.gone>=1){s.on=false;shardSet.matrix.fill(0,i*16,i*16+16);continue;}}
    s.spin+=dt*9;at.set(s.x,s.y,s.z);const floor=ground(s.x,s.z)+.95;s.y+=(floor-s.y)*Math.min(1,dt*3.5);
    size.setAll(1.7);dirQ(s.dx,0,s.dz);Quaternion.RotationAxisToRef(aim,s.spin,roll);roll.multiplyToRef(turn,turn);Matrix.ComposeToRef(size,turn,at,matrix);matrix.copyToArray(shardSet.matrix,i*16);shardSet.tint[i*4]=s.gone;
   }
@@ -240,12 +253,12 @@ export function createElenaRites({scene,witch=false,atlas,ground=()=>0,vfx=()=>n
  function moveWaves(dt){
   let any=false;const R=rules.wail;
   for(let w=0;w<WAVES;w++){
-   const wave=waves[w],base=w*(SEGMENTS+1)*3;if(wave.on){wave.r+=R.speed*dt;if(wave.r>=R.reach)wave.on=false;}
+   const wave=waves[w],base=w*(SEGMENTS+1)*3;if(wave.on){if(wave.wait>0)wave.wait-=dt;else{wave.r+=R.speed*dt;if(wave.r>=R.reach)wave.on=false;}}
    if(!wave.on){for(let v=base;v<base+(SEGMENTS+1)*3;v++)waveState[v*4+3]=0;continue;}any=true;
-   const u=wave.r/R.reach,back=Math.max(.2,wave.r-2.1),tall=1.25*(1-.4*u);
+   const u=wave.r/R.reach,rise=1-Math.max(0,wave.wait)/R.gather,back=Math.max(.2,wave.r-2.1),tall=1.25*(1-.4*u)*(.25+.75*rise);
    for(let i=0;i<=SEGMENTS;i++){const v=(base+i*3)*3,fx=wave.x+cosine[i]*wave.r,fz=wave.z+sine[i]*wave.r,y=ground(fx,fz)+.08;
     wavePlace[v]=wave.x+cosine[i]*back;wavePlace[v+1]=y;wavePlace[v+2]=wave.z+sine[i]*back;wavePlace[v+3]=fx;wavePlace[v+4]=y;wavePlace[v+5]=fz;wavePlace[v+6]=fx+cosine[i]*.16;wavePlace[v+7]=y+tall;wavePlace[v+8]=fz+sine[i]*.16;}
-   for(let v=base;v<base+(SEGMENTS+1)*3;v++){waveState[v*4+1]=u;waveState[v*4+3]=1;}
+   for(let v=base;v<base+(SEGMENTS+1)*3;v++){waveState[v*4+1]=u;waveState[v*4+3]=.45+.55*rise;}
   }
   if(any||waveMesh.isEnabled(false)){waveMesh.updateVerticesData('position',wavePlace,false);waveMesh.updateVerticesData('color',waveState,false);}
   if(any!==waveMesh.isEnabled(false))waveMesh.setEnabled(any);return any;
@@ -279,7 +292,7 @@ export function createElenaRites({scene,witch=false,atlas,ground=()=>0,vfx=()=>n
    for(const mark of marks)if(mark.on&&mark.done==='pillar'&&!mark.struck&&mark.age>=mark.fuse){
     mark.struck=true;pillar(mark.x,mark.z,mark.damage);if(Math.hypot(p.x-mark.x,p.z-mark.z)<=mark.r+reach){blow.kind='pillar';blow.damage=mark.damage;blow.guard=false;blow.heavy=false;source.set(mark.x,ground(mark.x,mark.z),mark.z);land(blow);}
    }
-   for(const wave of waves)if(wave.on&&!wave.struck){
+   for(const wave of waves)if(wave.on&&!wave.struck&&!(wave.wait>0)){
     const d=Math.hypot(p.x-wave.x,p.z-wave.z);if(Math.abs(d-wave.r)<=rules.wail.half+reach*.6){
      if(body.airborne){wave.struck=true;continue;}
      wave.struck=true;blow.kind='wail';blow.damage=wave.damage;blow.guard=false;blow.heavy=false;source.set(wave.x,ground(wave.x,wave.z)+.8,wave.z);land(blow);}
@@ -298,7 +311,9 @@ export function createElenaRites({scene,witch=false,atlas,ground=()=>0,vfx=()=>n
   cancel(){for(const rite of rites)rite.kind=null;for(const mark of marks)if(mark.on&&mark.age<mark.fuse){mark.on=false;mark.struck=true;}for(const s of swords)if(s.on&&!s.fired){s.broken=true;s.gone=.05;}for(const s of shards)if(s.on)s.gone=Math.max(s.gone,.05);},
   clear(){for(const rite of rites)rite.kind=null;for(const mark of marks)mark.on=false;for(const wave of waves)wave.on=false;for(const s of swords)s.on=false;for(const s of shards)s.on=false;for(const mesh of [marksMesh,waveMesh,swordSet.mesh,shardSet.mesh])mesh.setEnabled(false);known.fresh=false;known.vx=known.vz=0;live=0;},
   seed(fn){random=fn;},
-  inspect:()=>({active:live>0,rites:rites.filter(row=>row.kind).map(row=>row.kind),marks:marks.filter(row=>row.on).length,waves:waves.filter(row=>row.on).length,swords:swords.filter(row=>row.on).length,shards:shards.filter(row=>row.on).length}),
+  inspect:()=>({active:live>0,rites:rites.filter(row=>row.kind).map(row=>row.kind),marks:marks.filter(row=>row.on).length,waves:waves.filter(row=>row.on).length,swords:swords.filter(row=>row.on).length,shards:shards.filter(row=>row.on).length,
+   // What the floor shows now (tests): the warnings with their age, the cries with the time they still stand.
+   shown:marks.filter(row=>row.on&&row.age<row.fuse).map(({kind,x,z,r,dx,dz,length,half,age,fuse})=>({kind,x,z,r,dx,dz,length,half,age,fuse})),cries:waves.filter(row=>row.on).map(({r,wait})=>({r,wait})),flying:shards.filter(row=>row.on&&!row.gone).map(({x,z,wait})=>({x,z,wait}))}),
   dispose(){if(disposed)return;disposed=true;for(const mesh of [marksMesh,waveMesh,swordSet.mesh,shardSet.mesh])mesh.dispose(false,false);ink.dispose(false,false);body.dispose(false,false);},
  };
 }

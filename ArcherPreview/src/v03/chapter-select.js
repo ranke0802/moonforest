@@ -25,7 +25,7 @@ export function chapterPanel({doc,box,close,progress,used,reset=used,picture=()=
   if(!chapter.entry)continue;
   const id=chapter.id,allowed=progress.available(id);
   const title=words.chapters[id-1],action=node('button','v03-slot','');action.type='button';action.dataset.chapter=String(id);
-  const fresh=id===news,detail=!chapter.entry?words.later:!allowed?words.locked:fresh?words.fresh:progress.done.has(id)?words.complete:used&&id===progress.id?words.resume:words.newSlot;
+  const fresh=id===news,detail=!chapter.entry?words.later:!allowed?words.locked:fresh?words.fresh:progress.done.has(id)?words.complete:used&&(id===progress.id||progress.started?.(id))?words.resume:words.newSlot;
   action.disabled=!allowed;action.append(node('span','v03-slot-number',id===7?'·':String(id)),node('strong','v03-slot-title',title),node('small','v03-slot-detail',detail));
   if(fresh){
    action.classList.add('is-new');first=action;const face=picture(id);

@@ -1096,7 +1096,7 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
     if (disposed || !ready) return null;
     const slot = pickSlot(arcs);
     if (!slot.active) activeSlots++;
-    slot.active = true; slot.age = 0; slot.dur = dur; slot.spinRate = spinRate;
+    slot.active = true; slot.age = 0; slot.dur = dur; slot.rush = 1; slot.spinRate = spinRate;
     slot.mesh.position.set(x, y, z);
     slot.mesh.rotation.set(pitch, yaw, roll);
     slot.mat.alphaMode = additive ? Constants.ALPHA_ADD : Constants.ALPHA_COMBINE;
@@ -1122,7 +1122,7 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
     if (disposed || !ready) return null;
     const slot = pickSlot(beams);
     if (!slot.active) activeSlots++;
-    slot.active = true; slot.age = 0; slot.dur = dur;
+    slot.active = true; slot.age = 0; slot.dur = dur; slot.rush = 1;
     slot.mesh.position.set(x, y, z);
     slot.mesh.rotation.set(pitch, yaw, 0);
     slot.mat.setFloat('uProgress', 0);
@@ -1145,7 +1145,7 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
     if (disposed || !ready) return null;
     const slot = pickSlot(seals);
     if (!slot.active) activeSlots++;
-    slot.active = true; slot.age = 0; slot.dur = dur; slot.rotSpeed = rotSpeed;
+    slot.active = true; slot.age = 0; slot.dur = dur; slot.rush = 1; slot.rotSpeed = rotSpeed;
     const placedY = pitch === 0 ? floorAt(x, z, y) + 0.055 : y;
     slot.mesh.position.set(x, placedY, z);
     slot.mesh.scaling.set(radius, 1, radius);
@@ -1180,7 +1180,7 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
       }
     }
     if (!slot.active) activeSlots++;
-    slot.active = true; slot.age = 0; slot.dur = dur; slot.rotSpeed = rotSpeed;
+    slot.active = true; slot.age = 0; slot.dur = dur; slot.rush = 1; slot.rotSpeed = rotSpeed;
     slot.mesh.position.set(x, floorAt(x, z, y) + (isCard ? 0.14 : 0.03), z);
     slot.mesh.rotation.set(0, 0, 0);
     slot.mat.alphaMode = additive ? Constants.ALPHA_ADD : Constants.ALPHA_COMBINE;
@@ -1222,7 +1222,7 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
     if (disposed || !ready) return null;
     const slot = pickSlot(ribbons);
     if (!slot.active) activeSlots++;
-    slot.active = true; slot.age = 0; slot.dur = cfg.dur ?? 0.85;
+    slot.active = true; slot.age = 0; slot.dur = cfg.dur ?? 0.85; slot.rush = 1;
     slot.ax = cfg.ax ?? 0; slot.ay = cfg.ay ?? 1; slot.az = cfg.az ?? 0;
     slot.bx = cfg.bx ?? 0; slot.by = cfg.by ?? 1; slot.bz = cfg.bz ?? 2;
     slot.width = cfg.width ?? 0.14;
@@ -1246,6 +1246,16 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
     activeSlots = 0;
   }
 
+  // The fight is over: what is still shown runs through the rest of its own fade within `seconds` (a mire laid for ten
+  // seconds lay on through the witch's turn and her fall). Shorter ones and the dust end by themselves.
+  const HELD = [arcs, beams, seals, columns, ribbons];
+  function settle(seconds = 0.45) {
+    for (const pool of HELD) for (let i = 0; i < pool.length; i++) {
+      const slot = pool[i], left = slot.dur - slot.age;
+      if (slot.active && left > seconds) slot.rush = Math.max(slot.rush, left / seconds);
+    }
+  }
+
   function dispose() {
     if (disposed) return;
     disposed = true;
@@ -1267,6 +1277,7 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
     get ready() { return ready && !disposed; },
     get active() { return !disposed && (activeSlots > 0 || activeParticleCount > 0); },
     reset,
+    settle,
 
     // ========================================================================================
     // SWORDSMANSHIP & DOPPELGANGER CALLIGRAPHIC STEEL SPARKS (Replaces 24 legacy CreateBox!)
@@ -1807,7 +1818,7 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
       for (let i = 0; i < arcs.length; i++) {
         const s = arcs[i];
         if (!s.active) continue;
-        s.age += step;
+        s.age += step * s.rush;
         const p = s.age / s.dur;
         if (p >= 1) { s.active = false; s.mesh.setEnabled(false); continue; }
         liveNonPart++;
@@ -1818,7 +1829,7 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
       for (let i = 0; i < beams.length; i++) {
         const s = beams[i];
         if (!s.active) continue;
-        s.age += step;
+        s.age += step * s.rush;
         const p = s.age / s.dur;
         if (p >= 1) { s.active = false; s.mesh.setEnabled(false); continue; }
         liveNonPart++;
@@ -1829,7 +1840,7 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
       for (let i = 0; i < seals.length; i++) {
         const s = seals[i];
         if (!s.active) continue;
-        s.age += step;
+        s.age += step * s.rush;
         const p = s.age / s.dur;
         if (p >= 1) { s.active = false; s.mesh.setEnabled(false); continue; }
         liveNonPart++;
@@ -1841,7 +1852,7 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
       for (let i = 0; i < columns.length; i++) {
         const s = columns[i];
         if (!s.active) continue;
-        s.age += step;
+        s.age += step * s.rush;
         const p = s.age / s.dur;
         if (p >= 1) { s.active = false; s.mesh.setEnabled(false); continue; }
         liveNonPart++;
@@ -1940,7 +1951,7 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
           }
           continue;
         }
-        r.age += step;
+        r.age += step * r.rush;
         const u = r.age / r.dur;
         if (u >= 1) {
           r.active = false;
