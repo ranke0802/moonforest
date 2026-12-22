@@ -187,7 +187,7 @@ export function elenaJournal(lang){
   ]),
   quest('E33',0,[
    ['rika',scene('witch-cave','c2-rika',{wait:1.6})],
-   ['duel',{type:'duel',map:'witch-cave',chat:'c2-duel'}],
+   ['duel',{type:'duel',map:'witch-cave',at:near(PLACES.rival,14),chat:'c2-duel'}],
    ['fall',scene('witch-cave','c2-fall',{wait:.2})],
   ]),
   quest('E34',0,[

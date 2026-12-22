@@ -1185,7 +1185,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   try{guideRoadWeight(id)?.(0,0);}catch{/* built on first use instead */}
  }
  // A night at the inn: health and potions back, the journey written down.
- function restAtInn(){api.rest?.();save.touch({});hud.flash(t('hud.rested'));trigger('effect:rest');}
+ function restAtInn(){api.rest?.();told?.rested?.();save.touch({});hud.flash(t('hud.rested'));trigger('effect:rest');}
  // rest: false where resting is the menu's own choice (the innkeeper, 2026-11-27): his lines then only talk.
  function runEffects(lines,{rest=true}={}){
   for(const line of lines)for(const effect of line.effects??[]){
@@ -1216,7 +1216,8 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   if(lift.active)return nearLift(api.getPlayer?.()?.position)?push():false;
   if(!near)return caveDungeon.inspectNear()||caveGate.turn()||api.world?.treasureInteract?.open?.()===true;
   const member=near,npc=member.npc.id,menu=SERVICE_MENUS[npc];
-  const isBaltanSparring=npc==='foster-father'&&typeof api.startDoppelgangerDuel==='function'&&api.world?.mapId==='village';
+  // With a sword in hand only: the saint of chapter 2 has none to spar with (party/party.js).
+  const isBaltanSparring=npc==='foster-father'&&typeof api.startDoppelgangerDuel==='function'&&api.world?.mapId==='village'&&told?.party?.casting!==true;
   const services=!!(dialogue.choose&&(isBaltanSparring||(menu&&(api.openTownShop||menu.every(id=>STORY_SERVICES.includes(id))))));
   const restInMenu=services&&!!menu?.includes('rest');
   const script=()=>{
@@ -1790,7 +1791,8 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   if(nav!==ours){if(ours||!navBase||navBase.deref()!==nav){navBase=new WeakRef(nav);}navOurs=null;blockState=null;}
   if(state===blockState)return;
   const base=navBase?.deref(),prop=openingWagon();
-  if(!state||!base||!prop||mapId!==prop.map){if(ours&&world.navigation===ours&&base)world.navigation=base;navOurs=null;blockState=state??null;return;}
+  // Nor once the wagon has driven on (PROPS quests): nothing may stand in the way there unseen.
+  if(!state||!base||!prop||mapId!==prop.map||prop.quests&&!prop.quests.includes(log.quest()?.id)){if(ours&&world.navigation===ours&&base)world.navigation=base;navOurs=null;blockState=state??null;return;}
   const yaw=prop.yaw??0,f={x:Math.sin(yaw),z:Math.cos(yaw)},r={x:Math.cos(yaw),z:-Math.sin(yaw)};
   // Wagon frame: standing spans -2.6..4.6 along (bed to horse), +-1.3 across.
   // Lying, the body spans -2.7..1.4 along and the canopy reaches out to 4.35
@@ -2103,7 +2105,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   // main.js cave arrival: Vivian took her at the end of M08; the saint no longer waits at the altar.
   // Not in chapter two either (no M08 there): its replayed fight summons her itself (stageFight).
   elenaResidentWanted:()=>elenaFight.residentWanted(!content.QUESTS.some(quest=>quest.id===ELENA_FIGHT.quest)||log.isDone(ELENA_FIGHT.quest)),
-  resetCombatTransient(){slow.left=0;restoreSlowZoom();elenaFight.resetCombat?.();},
+  resetCombatTransient(){told?.party?.revive?.();slow.left=0;restoreSlowZoom();elenaFight.resetCombat?.();},
   get cutActive(){return elenaFight.cutActive||told?.stage?.active===true;},
   get endingActive(){return elenaFight.endingActive;},
   // The warrior lies in the wagon bed during the opening: main.js keeps him off the ground snap.

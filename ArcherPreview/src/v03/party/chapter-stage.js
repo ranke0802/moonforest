@@ -140,6 +140,8 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
    return;
   }
   wanting=0;
+  // She comes in at the altar: whoever has been away walks back there first.
+  if(!bout&&!within(s.at))return;
   if(!bout){bout={over:false};party.rival=rival;rival.begin();api.holdCombatMusic?.(true);if(s.chat&&chat)chat.play(s.chat,lines(s.chat));return;}
   if(bout.over)return;const end=rival.update(dt,state.ready&&!story.dialogueOpen);if(!end)return;
   bout.over=true;void (async()=>{sound('heart',{});await later(700);director?.black(true);await later(900);if(disposed)return;rival?.end();party.rival=null;api.holdCombatMusic?.(false);bout=null;done(s);await later(500);director?.black(false);})();
@@ -210,6 +212,8 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
    if(!p||(p.x-s.at.x)**2+(p.z-s.at.z)**2>(s.at.radius??10)**2)return;
    if((rest-=dt)<=0){rest=2;startRaid();}
   },
+  // A night at the inn (story.js): everybody is rested, and the story's hour stays what it is.
+  rested(){if(!row)return;party.revive?.();paintSky();},
   // Up to where a raid's foes may come from (tests, and a guard for data).
   limit:ENEMY_ARENA_RADIUS,
   leave(){director?.day?.();score(null);cueHour=cueWeather=null;carried=null;if(rival){party.rival=null;rival.dispose();rival=null;rivalReady=true;bout=null;api.holdCombatMusic?.(false);}stopRaid();director?.leave();chat?.stop();numb=null;},
