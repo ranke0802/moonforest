@@ -364,6 +364,8 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
    endCast();allyStroke=null;applyMode();
    if(owner&&lacking())void grow();else if(owner&&built===turn)settle();
   },
+  // Who is about to join: the next prepare() builds them too.
+  expect(ids){if(wanted)wanted.soon=[...new Set([...wanted.soon,...ids.filter(id=>!wanted.members.includes(id))])];},
   prepare,release,swap,heal,skillHeld,attackHeld,
   get active(){return on()?active:null;},get members(){return members;},get on(){return on();},get ready(){return ready();},get casting(){return casterNow();},get striking(){return striking;},get dark(){return dark;},
   get style(){return on()?(casterNow()?'light':'longsword'):null;},

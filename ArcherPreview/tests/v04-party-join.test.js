@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {parseHTML} from 'linkedom';
 import {createParty} from '../src/v03/party/party.js';
-import {joining} from '../src/v03/party/chapter-stage.js';
+import {joining,rowOnArrival} from '../src/v03/party/chapter-stage.js';
 import {createPartyHud} from '../src/v03/party/party-hud.js';
+import {elenaJournal} from '../src/v03/data/chapter2.js';
 
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 function field(){
@@ -33,6 +34,13 @@ test('a companion who failed to load is asked for again the next time, the other
  try{f.party.set({members:['elena']});await f.party.prepare();f.hold.set('joachim',Promise.reject(new Error('offline')));f.party.set({members:['elena'],soon:['joachim']});await tick();await tick();
   assert.equal(f.party.ready,true);f.hold.delete('joachim');f.party.set({members:['elena','joachim']});await tick();await tick();
   assert.equal(f.party.ready,true);assert.equal(f.made[0].disposed,false);assert.equal(f.party.ally.id,'joachim');}finally{console.warn=warn;f.party.dispose();}
+});
+test('the first trip to the village already knows that Joachim joins there',async()=>{
+ const {PARTY,QUESTS}=elenaJournal('ko'),quest=QUESTS.find(row=>row.id==='E21'),walk=quest.steps.at(-1),row=rowOnArrival(PARTY,QUESTS,quest,walk,'village');
+ assert.equal(row.at,'E22/arrive');assert.deepEqual([...row.members,...joining(PARTY,row)],['elena','joachim']);
+ assert.equal(rowOnArrival(PARTY,QUESTS,quest,walk,'great-plains'),null);assert.equal(rowOnArrival(PARTY,QUESTS,quest,quest.steps[0],'village'),null);assert.equal(rowOnArrival(PARTY,QUESTS,null,null,'village'),null);
+ const f=field();f.party.expect(['joachim']);f.party.set({members:['elena']});f.party.expect(['elena','joachim']);await f.party.prepare();
+ assert.deepEqual(f.ids(),['apprentice-elena','joachim']);f.party.dispose();
 });
 test('only the same act and the same bodies are looked at',()=>{
  const rows=[{at:'E21/a',members:['elena']},{at:'E22/a',members:['elena']},{at:'E22/b',members:['elena','joachim']},{at:'E22/c',members:['elena','rika'],dark:true}];

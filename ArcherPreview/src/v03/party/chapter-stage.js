@@ -24,6 +24,12 @@ export function joining(rows,row){
  for(let i=rows.indexOf(row)+1;i<rows.length&&rows[i].at.startsWith(act)&&!!rows[i].dark===!!row.dark;i++)for(const id of rows[i].members??[])if(!row.members.includes(id)&&!out.includes(id))out.push(id);
  return out;
 }
+// The row that begins once the walk to `map` is over, or null: the trip's cover is still up when it is asked for.
+export function rowOnArrival(rows,quests,quest,step,map){
+ if(!rows||!quest||step?.type!=='reach'||step.map!==map||step.at)return null;
+ const i=quest.steps.indexOf(step)+1,next=i<quest.steps.length?quest:quests[quests.indexOf(quest)+1];
+ return next?rowAt(rows,quests,next,next.steps[next===quest?i:0]):null;
+}
 export function raidPlan(step,done){
  const r=step.raid;return {stage:1,queue:r.queue.slice(Math.min(done,r.queue.length)),hp:r.hp??1,damage:r.damage??1,elite:{hp:.6,damage:.75,...r.elite},eliteKind:'hobgoblin-boss',at:step.at,from:r.from,maxAlive:r.maxAlive??4};
 }
@@ -135,7 +141,12 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   get row(){return row;},get raiding(){return !!raid;},get busy(){return !!beating||!rivalReady;},get rival(){return rival;},
   // A herb out of the ground, in play.
   async use(npc){if(npc.word==='herb'){const time=party.perform('Pull_Radish',{seconds:2.1,rate:1.5});sound('herb',{});await later(Math.max(500,time*900));}},
-  sync(){const log=story.log;quest=log?.quest?.()??null;step=log?.step?.()??null;syncRow();},
+  // map: where a trip is arriving, its cover still up. Who is wanted there is built with the rest.
+  sync(map=null){
+   const log=story.log;quest=log?.quest?.()??null;step=log?.step?.()??null;syncRow();
+   const next=map&&content.PARTY?rowOnArrival(content.PARTY,content.QUESTS,quest,step,map):null;
+   if(next?.members?.length&&!!next.dark===!!row?.dark)party.expect?.([...next.members,...joining(content.PARTY,next)]);
+  },
   update(dt,state){
    if(!story.started||!content.PARTY){if(row||party.on){row=null;party.set(null);score(null);}if(raid)stopRaid();if(director?.active)director.leave();director?.day?.();chat?.stop();return;}
    const log=story.log,q=log.quest(),s=log.step(),p=heroAt();answered=Math.max(0,answered-dt);
