@@ -136,6 +136,13 @@ export function readIntent(session,edition){
 export function writeIntent(session,edition,intent){if(!usable(session))return false;try{session.setItem(editionPrefix(edition)+INTENT_KEY,JSON.stringify(intent));return true;}catch{return false;}}
 export function clearIntent(session,edition){try{session?.removeItem(editionPrefix(edition)+INTENT_KEY);}catch{/* optional */}}
 
+// A storage that lives as long as the page. The review addresses (?preview=cave, ?preview=elena2p) save here: they start
+// from a blank record each time, and what is picked up, spent or broken there never reaches a slot of the player.
+export function memoryStorage(){
+ const rows=new Map();
+ return {get length(){return rows.size;},key:index=>[...rows.keys()][index]??null,getItem:key=>rows.get(String(key))??null,setItem:(key,value)=>{rows.set(String(key),String(value));},removeItem:key=>{rows.delete(String(key));}};
+}
+
 // One object for the page: which slot this document is bound to, and why.
 export function createSaveSession({local,session,edition,now=()=>Date.now(),onStorageError=null}){
  const intent=readIntent(session,edition);clearIntent(session,edition);

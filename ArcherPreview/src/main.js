@@ -15,7 +15,7 @@ import {MapResumeStore,readMapResume} from './map-resume.js';
 import {uiTestRoute,uiTestSelectionUrl,uiTestStorage} from './ui-test-route.js';
 import {releaseRoute,releaseSelectionUrl,releaseSelectionValue,isMoonforestRelease} from './release-route.js';
 import {releaseStorage} from './release-storage.js';
-import {editionStorage,createSaveSession} from './v03/save-slots.js';
+import {editionStorage,createSaveSession,memoryStorage} from './v03/save-slots.js';
 import {openChapterTrial} from './v03/chapter-trial.js';
 import {CHAPTER_KITS} from './v03/data/chapter-kits.js';
 import {loadAuthoredMap,preloadAuthoredMap} from './authored-map-loader.js';
@@ -475,8 +475,10 @@ function gameplayTrail() {
   return world?.v03?.playing && !world.toolLease?.active ? combatTrail : null;
 }
 // ?chapter=2 opens that chapter in a save space of its own (v03/chapter-trial.js).
-const v03Trial=versionRoute.edition?openChapterTrial({raw:v03RawStorage,edition:versionRoute.edition,search:location.search}):null;
-const v03Save=versionRoute.edition?createSaveSession({local:v03RawStorage,session:travelStorage,edition:v03Trial?.edition??versionRoute.edition}):null;
+const v03Trial=versionRoute.edition&&!cavePreviewOpts.enabled?openChapterTrial({raw:v03RawStorage,edition:versionRoute.edition,search:location.search}):null;
+// ?preview=… keeps its record in memory: it used to boot into the first empty slot and leave gold and gear there (2026-12-22).
+const v03Save=!versionRoute.edition?null:cavePreviewOpts.enabled?createSaveSession({local:memoryStorage(),session:memoryStorage(),edition:versionRoute.edition+'-preview'})
+  :createSaveSession({local:v03RawStorage,session:travelStorage,edition:v03Trial?.edition??versionRoute.edition});
 travelStorage=releaseStorage(travelStorage,versionRoute.release,{inherit:false});
 let equipmentChoices = readEquipmentChoices(equipmentStorage);
 const journeyStorage=uiTestEnabled?uiTestStorage(equipmentStorage):v03Save?v03Save.journey:equipmentStorage;

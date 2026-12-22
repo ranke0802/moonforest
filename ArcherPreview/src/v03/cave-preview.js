@@ -1,5 +1,6 @@
 // MoonForest 0.4 — Instant Witch Cave & Mourning Elena 2P Domain Preview (?preview=cave | ?preview=elena2p)
-// Sandbox review route: skips splash/title/prologue, never writes save slots, and lets the
+// Sandbox review route: skips splash/title/prologue, never writes save slots (main.js gives it a
+// record in memory, save-slots.js memoryStorage), and lets the
 // user verify the Moonlit Sanctuary cave redesign or the full 4-stage Elena 2P climax
 // (1P->2P transformation -> Mirror of Sorrow Domain Expansion -> 2P fight -> 3s shatter finish).
 import {CAVE_BOSS} from '../witch-cave-layout.js';
