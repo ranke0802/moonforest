@@ -22,12 +22,12 @@ export class WolfBrain{
   this.attackSettings={custom,sequence,speed:Number.isFinite(speed)?Math.max(.5,Math.min(2,speed)):1};
  }
  plannedAttack(distance){const config=this.attackSettings;return config?.custom?config.sequence[(this.customAttackIndex??0)%config.sequence.length]:distance<=this.balance.pinDistance?WOLF_CLIPS.pin:WOLF_CLIPS.lunge;}
- hit({heavy=false,damage=14,stun=0,interruptsBoss=false,ignoreDefense=false}={}){
+ hit({heavy=false,damage=14,stun=0,interruptsBoss=false,ignoreDefense=false,noKnockdown=false}={}){
   if(this.hp<=0||this.defense&&!ignoreDefense)return false;this.hp=Math.max(0,this.hp-damage);this.flash=this.flashDuration=stun>0?.75:.22;
   if(this.mode==='down'||this.mode==='recover'&&this.hp>0)return true;
-  if(!this.hp||heavy){this.stagger=0;this.start(WOLF_CLIPS.down,'down');}
+  if(!this.hp||(heavy&&!noKnockdown)){this.stagger=0;this.start(WOLF_CLIPS.down,'down');}
   else if(stun>0){this.stagger=Math.max(this.stagger,stun);this.impacted=true;this.interrupted=true;}
-  else if(interruptsBoss){this.start(WOLF_CLIPS.hit,'hit');}
+  else if(interruptsBoss||heavy){this.start(WOLF_CLIPS.hit,'hit');}
   return true;
  }
  parry(){if(this.hp<=0||['down','recover'].includes(this.mode))return false;this.stagger=1;this.impacted=true;this.interrupted=true;this.flash=this.flashDuration=.45;return true;}

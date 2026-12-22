@@ -102,13 +102,13 @@ test('shield can be unequipped (null) and persisted without breaking default new
   assert.equal(reloaded.state.equipped.shield, 'field-shield');
 });
 
-test('Baltan menu exposes Village Doppelganger sparring with 4 difficulties without altering existing SERVICE_MENUS', () => {
+test('Baltan menu exposes Village Doppelganger sparring with 5 difficulties without altering existing SERVICE_MENUS', () => {
   assert.deepEqual(SERVICE_MENUS, { smith: ['shop', 'forge'], herbalist: ['shop', 'brew'], innkeeper: ['rest'] });
   assert.deepEqual([...STORY_SERVICES], ['rest']);
   const menu = baltanMenu(false);
   assert.deepEqual(menu.map(o => o.id), ['talk', 'duel-doppelganger', 'leave']);
   const diffs = doppelgangerDifficultyMenu();
-  assert.deepEqual(diffs.map(o => o.id), ['novice', 'beginner', 'intermediate', 'advanced', 'leave']);
+  assert.deepEqual(diffs.map(o => o.id), ['novice', 'beginner', 'intermediate', 'advanced', 'master', 'leave']);
 });
 
 test('dodge roll preserves and smoothly restores the previous swordsmanship guard without triggering an attack', () => {

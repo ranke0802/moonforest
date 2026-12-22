@@ -23,7 +23,7 @@ import {
   bossPostureThreshold,
 } from '../src/v03/sword-parry.js';
 import { createLeverController, LEVER_CONFIG } from '../src/longsword-review/lever-controller.js';
-import { createDuelRival, RIVAL_STAMINA } from '../src/longsword-review/duel-rival.js';
+import { createDuelRival, RIVAL_STAMINA, RIVAL_DIFFICULTIES, RIVAL_DIFFICULTY_ORDER } from '../src/longsword-review/duel-rival.js';
 import { createBladeBindPhysics } from '../src/longsword-review/blade-bind-physics.js';
 import { DOPPELGANGER_MAX_HP } from '../src/v03/village-doppelganger.js';
 import {
@@ -1100,16 +1100,20 @@ test('Vom Tag 5-way 4x bowstring-dash + mid-dash circle cleave, stop-at-enemy br
     rt.lever.triggerGuard('vom_tag', { keepHolding: true });
     for (let i = 0; i < 16; i++) rt.stepBeforeAnim(0.02, { x: 0, y: 0 });
     rt.lever.triggerGuard('alber', { keepHolding: true });
-    let heavySampleSeen = false;
+    let heavySampleSeen = false, vomTagCanKnockdown = false;
     for (let i = 0; i < 45; i++) {
       rt.stepBeforeAnim(0.016, { x: 0, y: 0 });
       const s = rt.applyAfterAnim(0, { ratio: 1, bladeRadius: 0.12 });
-      if (s?.window?.heavy) heavySampleSeen = true;
+      if (s?.window?.heavy) {
+        heavySampleSeen = true;
+        if (s.window.noKnockdown === false) vomTagCanKnockdown = true;
+      }
     }
     assert.ok(pActor.position.z > 0.55 && pActor.position.z < 1.15, `stopAtEnemy brakes cleanly in front of foe at z=2.2 (stopped at z=${pActor.position.z.toFixed(2)})`);
     assert.equal(heavySampleSeen, true, 'vom_tag->alber strike sample carries heavy=true for boss knockback');
+    assert.equal(vomTagCanKnockdown, true, 'vom_tag->alber strike allows knockdown (noKnockdown=false)');
 
-    // Now fire spin_cleave and verify 2.8m 360° radialAttack hits foes behind AND beside the player!
+    // Now fire spin_cleave and verify 2.8m 360° radialAttack hits foes behind AND beside the player, WITHOUT knockdown!
     rt.lever.clearStrikeCooldown();
     rt.lever.triggerGuard('zwerch_left', { keepHolding: true });
     for (let i = 0; i < 16; i++) rt.stepBeforeAnim(0.02, { x: 0, y: 0 });
@@ -1122,6 +1126,7 @@ test('Vom Tag 5-way 4x bowstring-dash + mid-dash circle cleave, stop-at-enemy br
     }
     assert.ok(radialSample && radialSample.radialAttack, 'spin_cleave publishes radialAttack for 360° AoE');
     assert.equal(radialSample.window.heavy, true, 'spin_cleave strike carries heavy=true');
+    assert.equal(radialSample.window.noKnockdown, true, 'non-Vom-Tag skill (spin_cleave) sets noKnockdown=true so foes NEVER fall down');
     const px = pActor.position.x, pz = pActor.position.z;
     assert.equal(radialSample.radialAttack.contains({ x: px, y: 0, z: pz - 2.4 }, null, 0), true, '360° spin hits enemy 2.4m directly BEHIND player');
     assert.equal(radialSample.radialAttack.contains({ x: px + 2.5, y: 0, z: pz }, null, 0), true, '360° spin hits enemy 2.5m to the SIDE');
@@ -1189,8 +1194,31 @@ test('0.3 Heavy Knockback shoves ALL bosses 2.2-3.2m (keeping red signature patt
     assert.equal(gb.mode, 'idle', `${kind} stands back up cleanly to idle`);
   }
 
-  // Hobgoblin boss: requires 3 accumulated heavy hits (or parry posture break forceDown) to knock down!
+  // Hobgoblin boss: requires 3 accumulated Vom Tag heavy hits (noKnockdown: false) to knock down; non-Vom-Tag hits NEVER knock down!
   const hob = new ChapterEnemyBrain(CHAPTER_COMBAT['hobgoblin-boss'], clips, 'hobgoblin-boss');
+  for (let i = 0; i < 4; i++) {
+    hob.stagger = 0; hob.change('idle', 'idle');
+    hob.hit({ damage: 36, heavy: true, noKnockdown: true });
+    assert.equal(hob.mode, 'hit', 'non-Vom-Tag heavy hits NEVER knock down hobgoblin or accumulate down poise');
+    assert.equal(hob.heavyPoiseHits, 0);
+  }
+  const gwNoDown = new ChapterEnemyBrain(CHAPTER_COMBAT['goblin-warrior'], clips, 'goblin-warrior');
+  gwNoDown.hit({ damage: 36, heavy: true, noKnockdown: true });
+  assert.equal(gwNoDown.mode, 'hit', 'non-Vom-Tag heavy hit NEVER knocks down regular goblin');
+
+  const bearNoDown = new BossBrain({ Block6: 1.0, Knock_Down_1: 1.5, Stand_Up3: 2.0 });
+  bearNoDown.hit({ damage: 36, heavy: true, noKnockdown: true });
+  assert.notEqual(bearNoDown.mode, 'down', 'non-Vom-Tag heavy hit NEVER knocks down bear');
+
+  const wolfNoDown = new WolfV02Brain({ Wolf_Run: 1.0, Wolf_Watch: 1.0, Wolf_Staggered_Collapse_V02: 1.2, Hit_Cower_R5: 0.8 });
+  wolfNoDown.hit({ damage: 36, heavy: true, noKnockdown: true });
+  assert.notEqual(wolfNoDown.mode, 'down', 'non-Vom-Tag heavy hit NEVER knocks down wolf');
+
+  const elena1NoDown = new ElenaBrain({ Elena_Idle: 1.0, Walking: 1.0, Knock_Down: 1.5, Stand_Up9: 1.5 }, { mourning: false, chapterMagic: true });
+  elena1NoDown.hit({ damage: 36, heavy: true, noKnockdown: true });
+  assert.notEqual(elena1NoDown.mode, 'down', 'non-Vom-Tag heavy hit NEVER knocks down Elena phase 1');
+
+  hob.stagger = 0; hob.change('idle', 'idle');
   hob.hit({ damage: 36, heavy: true });
   assert.equal(hob.mode, 'hit', 'Hobgoblin resists knockdown on 1st heavy hit');
   assert.equal(hob.heavyPoiseHits, 1);
@@ -1205,4 +1233,111 @@ test('0.3 Heavy Knockback shoves ALL bosses 2.2-3.2m (keeping red signature patt
 
   // 4. 0.3 HP multiplier constant = 3 (+200%)
   assert.equal(V03_MONSTER_HP_MULTIPLIER, 3);
+});
+
+test('Master difficulty uses full swordsmanship mastery (mid-range Vom Tag dash, thrust interrupt, fast bind reversal) while obeying stamina rules', () => {
+  assert.deepEqual([...RIVAL_DIFFICULTY_ORDER], ['novice', 'beginner', 'intermediate', 'advanced', 'master']);
+  assert.ok(RIVAL_DIFFICULTIES.master.usesLongsword);
+  assert.ok(RIVAL_DIFFICULTIES.master.defendRate > RIVAL_DIFFICULTIES.advanced.defendRate);
+  assert.ok(RIVAL_DIFFICULTIES.master.bindCounterSec < RIVAL_DIFFICULTIES.advanced.bindCounterSec);
+
+  const rival = createDuelRival({ maxHp: DOPPELGANGER_MAX_HP });
+  const bind = createBladeBindPhysics();
+  rival.setDifficulty('master');
+  assert.equal(rival.difficulty, 'master');
+
+  // 1. Mid-range (2.8m) Vom Tag 4x binding-circle dash initiation
+  rival.reset(2.8);
+  const pPos = new Vector3(0, 0, 0);
+  const idlePlayer = { active: true, mode: 'lever_hold', currentGuard: 'ochs_left', phase: 1, stanceGraceRemain: 0 };
+  let sawVomTagChamber = false;
+  let sawVomTagDashStrike = false;
+  for (let i = 0; i < 60; i++) {
+    rival.pos.set(0, 0, 2.8); // hold mid-range spacing while testing decision pick
+    const rs = rival.step(0.05, { playerPos: pPos, playerState: idlePlayer, bindState: bind.state });
+    if (rs.currentGuard === 'vom_tag') sawVomTagChamber = true;
+    if (rs.mode === 'lever_move' && rs.fromGuard === 'vom_tag' && rs.transition?.isStrike) {
+      sawVomTagDashStrike = true;
+      break;
+    }
+  }
+  assert.equal(sawVomTagChamber, true, 'Master chambers Vom Tag from mid-range (2.8m)');
+  assert.equal(sawVomTagDashStrike, true, 'Master executes Vom Tag 4x dash strike from mid-range');
+
+  // 2. Instant fast thrust counter-interrupt when player winds up a slow breaker (Vom Tag -> Alber)
+  rival.reset(2.1);
+  for (let i = 0; i < 10; i++) rival.ctrl.step(0.05);
+  const playerBreaker = {
+    active: true, mode: 'lever_move', fromGuard: 'vom_tag', toGuard: 'alber',
+    currentGuard: 'alber', phase: 0.08, strikeId: 77, stanceGraceRemain: 0,
+    transition: { isStrike: true, interruptible: true, arcStyle: 'vom_tag_circle', attackZone: 'high_center', kind: 'scheitelhau' },
+  };
+  const rsInt = rival.step(0.02, { playerPos: pPos, playerState: playerBreaker, bindState: bind.state });
+  assert.equal(rsInt.mode, 'lever_move', 'Master reacts immediately to slow breaker windup');
+  assert.equal(rsInt.transition?.arcStyle, 'thrust', 'Master interrupts slow breaker with fast thrust');
+
+  // 3. Lightning bind reversal (~0.14s) when blades are bound
+  rival.reset(1.35);
+  for (let i = 0; i < 10; i++) rival.ctrl.step(0.05);
+  let sawBindReversal = false;
+  for (let i = 0; i < 10; i++) {
+    const rsB = rival.step(0.03, {
+      playerPos: pPos,
+      playerState: idlePlayer,
+      bindState: { active: true, leveragePlayer: 0.45, leverageRival: 0.55 },
+    });
+    if (rsB.mode === 'lever_move' && rsB.transition?.isStrike) { sawBindReversal = true; break; }
+  }
+  assert.equal(sawBindReversal, true, 'Master executes fast bind reversal within ~0.3s');
+});
+
+test('Doppelganger player defeat plays knockdown -> getUp animation, keeps player position, and longsword runtime yields while knockedDown', () => {
+  // 1. WarriorV2Controller knockdown progresses through knockdown -> getUp -> idle with knockedDown=true throughout
+  const ctrl = new WarriorV2Controller({ durations: DUR, staminaEnabled: true });
+  assert.equal(ctrl.knockdown(), true);
+  assert.equal(ctrl.knockedDown, true);
+  assert.equal(ctrl.state, 'knockdown');
+  let sawGetUp = false;
+  for (let i = 0; i < 60 && ctrl.knockedDown; i++) {
+    const r = ctrl.update(0.05, { x: 1, y: 1, alive: true });
+    if (r.state === 'getUp') sawGetUp = true;
+    if (r.knockedDown) assert.equal(r.moving, false, 'Player cannot move while knocked down');
+  }
+  assert.equal(sawGetUp, true, 'Knockdown transitions cleanly into getUp animation');
+  assert.equal(ctrl.knockedDown, false, 'Player exits knockedDown after getUp completes');
+  assert.ok(ctrl.state === 'idle' || ctrl.state === 'run', `Player resumes control cleanly (${ctrl.state})`);
+
+  // 2. Longsword runtime immediately yields & cancels active stance while ctrl.knockedDown is true
+  const { document: doc, window: win } = parseHTML('<!doctype html><html><body><div id="app"><canvas id="renderCanvas"></canvas></div></body></html>');
+  const prevWin = globalThis.window;
+  globalThis.window = win;
+  try {
+    const actor = { position: new Vector3(0, 0, 0), rotation: { y: 0 } };
+    const camera = { alpha: -Math.PI * 0.5 };
+    const rt = createV03LongswordRuntime({
+      doc,
+      root: doc.getElementById('app'),
+      canvas: doc.getElementById('renderCanvas'),
+      getWorld: () => ({}),
+      getPlayer: () => actor,
+      getController: () => ctrl,
+      getCamera: () => camera,
+      isEligible: () => true,
+    });
+    rt.lever.triggerGuard('ochs_left', { keepHolding: true });
+    for (let i = 0; i < 6; i++) rt.lever.step(0.05);
+    assert.equal(rt.state.active, true);
+    ctrl.knockdown();
+    assert.equal(rt.stepBeforeAnim(1 / 60, { x: 0, y: 0 }), false, 'Longsword runtime yields to knockdown clip');
+    assert.equal(rt.state.active, false, 'Active swordsmanship guard cancels cleanly on knockdown');
+    rt.dispose();
+  } finally {
+    globalThis.window = prevWin;
+  }
+
+  // 3. Village Doppelganger wiring contract: player defeat calls ctrl.knockdown() & waits for knockdown end, then resets HP with keepPlayerPos: true
+  const dopSrc = readFileSync(new URL('../src/v03/village-doppelganger.js', import.meta.url), 'utf8');
+  assert.match(dopSrc, /function triggerPlayerDefeatKnockdown\(/);
+  assert.match(dopSrc, /ctrl\?\.knockdown\?\.\(\)/);
+  assert.match(dopSrc, /placeDuelists\(world,\s*\{\s*keepPlayerPos:\s*true\s*\}\)/);
 });

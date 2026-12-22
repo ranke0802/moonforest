@@ -31,6 +31,7 @@ export function doppelgangerDifficultyMenu(){
   {id:'beginner',label:t('talk.doppelganger.beginner')},
   {id:'intermediate',label:t('talk.doppelganger.intermediate')},
   {id:'advanced',label:t('talk.doppelganger.advanced')},
+  {id:'master',label:t('talk.doppelganger.master')},
   {id:'leave',label:t('talk.menu.leave')},
  ];
 }

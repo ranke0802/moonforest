@@ -23,7 +23,7 @@ import { detectSweptBladeClash } from './blade-bind-physics.js';
 export const RIVAL_REVIVE_DELAY_SEC = 2.0;
 export const THROWN_DOWN_WINDOW_SEC = COMBAT_BALANCE.thrownDownWindowSec;
 
-export const RIVAL_DIFFICULTY_ORDER = Object.freeze(['novice', 'beginner', 'intermediate', 'advanced']);
+export const RIVAL_DIFFICULTY_ORDER = Object.freeze(['novice', 'beginner', 'intermediate', 'advanced', 'master']);
 export const RIVAL_DIFFICULTIES = Object.freeze({
   novice: Object.freeze({
     id: 'novice', label: '초보', short: '초보(1·2타)',
@@ -69,7 +69,7 @@ export const RIVAL_DIFFICULTIES = Object.freeze({
     backpedalClinch: true,
   }),
   advanced: Object.freeze({
-    id: 'advanced', label: '고급', short: '고급(마스터)',
+    id: 'advanced', label: '고급', short: '고급',
     desc: '검술 완전 이해 · 상황별 맞춤 방어·파훼·반격',
     usesLongsword: true,
     idealDist: 1.66,
@@ -83,6 +83,23 @@ export const RIVAL_DIFFICULTIES = Object.freeze({
     waitScale: 0.68,
     actIntervalSec: 1.35,
     reactMinPhase: 0.04,
+    backpedalClinch: true,
+  }),
+  master: Object.freeze({
+    id: 'master', label: '마스터', short: '마스터(검성)',
+    desc: '모든 검술 운용 마스터 · 선제 간파·맞베기·폼탁 4배 돌진·360° 회전참·빈덴·움슐라겐 완벽 구사',
+    usesLongsword: true,
+    idealDist: 1.60,
+    defendRate: 0.96,          // Near-perfect 4-guard reads & clash counters from frame 1!
+    breakerInterruptRate: 0.94,// Instant thrust counter-interrupt vs slow breakers & Umschlagen!
+    adaptSpam: true,
+    punishCamp: true,
+    punishStagger: true,
+    campThresholdSec: 0.42,    // Punishes static guard camping almost immediately
+    bindCounterSec: 0.14,      // Lightning Winden leverage -> behind-head Umschlagen / behead!
+    waitScale: 0.52,
+    actIntervalSec: 0.95,
+    reactMinPhase: 0.01,
     backpedalClinch: true,
   }),
 });
@@ -153,7 +170,7 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
   const walkState = { blend: 0, phase: 0, mode: 'walk_fb', stride: 0.34, localFwd: 0, localRight: 0 };
 
   let aiMode = 'duel'; // 'duel' | 'bind_drill' | 'overhead_drill'
-  let difficulty = 'intermediate'; // 'novice' | 'beginner' | 'intermediate' | 'advanced'
+  let difficulty = 'intermediate'; // 'novice' | 'beginner' | 'intermediate' | 'advanced' | 'master'
   let noviceSecondQueued = false;
   let aiTimer = 0;
   let aiStep = 0;
@@ -334,7 +351,7 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
     const d = RIVAL_DIFFICULTIES[next];
     aiTimer = 0; aiStep = 0; pendingStrikeTo = null; pendingStrikeWait = 0; bindHoldTimer = 0;
     noviceSecondQueued = false;
-    nextActAt = next === 'advanced' ? 0.65 : (next === 'beginner' ? 1.45 : 1.0);
+    nextActAt = next === 'master' ? 0.48 : (next === 'advanced' ? 0.65 : (next === 'beginner' ? 1.45 : 1.0));
     if (aiMode === 'duel') {
       if (!d.usesLongsword) ctrl.releaseToIdle();
       else ctrl.triggerGuard('ochs_right', { keepHolding: true });
@@ -377,7 +394,7 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
     } else {
       ctrl.triggerGuard(aiMode === 'overhead_drill' ? 'vom_tag' : 'ochs_right', { keepHolding: true });
     }
-    aiTimer = 0; aiStep = 0; nextActAt = difficulty === 'advanced' ? 1.35 : 1.65;
+    aiTimer = 0; aiStep = 0; nextActAt = difficulty === 'master' ? 1.05 : (difficulty === 'advanced' ? 1.35 : 1.65);
     pendingStrikeTo = null; pendingStrikeWait = 0; noviceSecondQueued = false;
     bindHoldTimer = 0; staggerTimer = 0;
     rivalKnockX = 0; rivalKnockZ = 0; rivalFlinch = 0; rivalRevivingFromKO = false;
@@ -554,7 +571,7 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
         rivalStamina = RIVAL_STAMINA.max;
         rivalStaminaDelay = 0;
         rivalRecoveringStamina = false;
-        nextActAt = aiTimer + (finishedBout ? 1.45 : 0.9);
+        nextActAt = aiTimer + (finishedBout ? 1.45 : (difficulty === 'master' ? 0.65 : 0.9));
         ctrl.reset();
         if (aiMode === 'duel' && !RIVAL_DIFFICULTIES[difficulty].usesLongsword) {
           ctrl.releaseToIdle();
@@ -658,17 +675,20 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
           stats.bannerTone = 'counter';
         }
       } else {
-        // Longsword Duel AI scaled across 3 martial tiers: beginner (초급) / intermediate (중급) / advanced (고급)!
+        // Longsword Duel AI scaled across 4 martial tiers: beginner (초급) / intermediate (중급) / advanced (고급) / master (마스터)!
         const diff = RIVAL_DIFFICULTIES[difficulty];
+        const isMaster = difficulty === 'master';
         const isAdv = difficulty === 'advanced';
+        const isHighTier = isAdv || isMaster;
         const isBeg = difficulty === 'beginner';
+        const tierTag = isMaster ? '[마스터]' : '[고급]';
         const playerAttacking = playerState?.mode === 'lever_move' && playerState?.transition?.isStrike &&
-          playerState.phase >= diff.reactMinPhase && playerState.phase < 0.62;
+          playerState.phase >= diff.reactMinPhase && playerState.phase < (isMaster ? 0.72 : 0.62);
         const spamAdaptActive = !isBeg && diff.adaptSpam && (playerThrustStreak >= 2 || playerCutStreak >= 2);
-        // Advanced Master (and Intermediate when reading repeated spam!) can abort non-strike chambers to execute instant parries!
+        // Advanced/Master (and Intermediate when reading repeated spam!) can abort non-strike chambers to execute instant parries!
         const rivalReadyToReact = curState.mode === 'lever_hold' ||
-          ((isAdv || spamAdaptActive) && curState.mode === 'lever_move' && !curState.transition?.isStrike);
-        if (playerAttacking && !inBind && rivalReadyToReact && (!pendingStrikeTo || isAdv || spamAdaptActive) && playerState.strikeId !== lastReactedStrikeId) {
+          ((isHighTier || spamAdaptActive) && curState.mode === 'lever_move' && !curState.transition?.isStrike);
+        if (playerAttacking && !inBind && rivalReadyToReact && (!pendingStrikeTo || isHighTier || spamAdaptActive) && playerState.strikeId !== lastReactedStrikeId) {
           lastReactedStrikeId = playerState.strikeId;
           const isBreaker = !!playerState.transition?.interruptible;
           const isPlayerThrust = playerState.transition?.arcStyle === 'thrust';
@@ -687,68 +707,95 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
 
           const reactRoll = aiReactCounter++;
           const canThrustNow = !rivalRecoveringStamina && rivalStamina >= RIVAL_STAMINA.attackCost && curState.mode === 'lever_hold' && curState.currentGuard !== 'vom_tag' && (curState.strikeCooldown ?? 0) <= 0.01;
-          const wantsInterrupt = isBreaker && dist < 2.35 && canThrustNow && (
-            isAdv ? (reactRoll % 7 !== 6)
-              : (diff.breakerInterruptEveryN > 0 && reactRoll % diff.breakerInterruptEveryN === 0)
+          const interruptReach = isMaster ? 2.95 : 2.35;
+          const wantsInterrupt = isBreaker && dist < interruptReach && canThrustNow && (
+            isMaster ? (reactRoll % 16 !== 15)
+              : (isAdv ? (reactRoll % 7 !== 6)
+                : (diff.breakerInterruptEveryN > 0 && reactRoll % diff.breakerInterruptEveryN === 0))
           );
           if (wantsInterrupt) {
-            // Read slow Guard Breaker / Umschlagen windup -> counter-interrupt with fast Thrust!
+            // Read slow Guard Breaker / Vom Tag dash / 360 Spin / Umschlagen windup -> counter-interrupt with fast Thrust!
             pendingStrikeTo = null;
             ctrl.triggerThrust({ inBind: false });
-            stats.lastBanner = isAdv
-              ? '⚡ [고급] 라이벌이 강타 준비를 간파하고 즉각 찌르기 카운터 인터럽트!'
+            stats.lastBanner = isHighTier
+              ? `⚡ ${tierTag} 라이벌이 강타 준비를 간파하고 즉각 선제 찌르기 인터럽트!`
               : '⚡ 라이벌이 느린 강타 준비를 읽고 선제 찌르기 인터럽트 시도!';
             stats.bannerTone = 'warn';
           } else if (isPlayerThrust) {
-            const shouldBlock = isAdv
-              ? (reactRoll % 6 !== 5) // 83% crisp Hub defense!
-              : (diff.adaptSpam && playerThrustStreak >= 2 ? (reactRoll % 5 !== 4)
-                : (diff.defendEveryN > 0 && reactRoll % diff.defendEveryN === 0));
+            const shouldBlock = isMaster
+              ? (reactRoll % 20 !== 19) // 95% Longpoint Hub defense!
+              : (isAdv
+                ? (reactRoll % 6 !== 5) // 83% crisp Hub defense!
+                : (diff.adaptSpam && playerThrustStreak >= 2 ? (reactRoll % 5 !== 4)
+                  : (diff.defendEveryN > 0 && reactRoll % diff.defendEveryN === 0)));
             if (shouldBlock) {
               pendingStrikeTo = null;
-              const defG = (isAdv || (diff.adaptSpam && playerThrustStreak >= 2))
+              const defG = (isHighTier || (diff.adaptSpam && playerThrustStreak >= 2))
                 ? 'zwerch_hub'
                 : defenseGuardForAttack(playerState.transition.attackZone);
               if (defG !== curState.currentGuard) ctrl.triggerGuard(defG, { keepHolding: true, inBind: false, defensiveOnly: true });
               if (!isBeg) {
                 pendingStrikeTo = defG === 'zwerch_hub'
-                  ? (isAdv ? '__thrust__' : 'pflug_right')
+                  ? (isMaster ? (dist > 2.25 ? 'vom_tag' : '__thrust__') : (isAdv ? '__thrust__' : 'pflug_right'))
                   : (defG === 'ochs_right' ? 'pflug_left' : 'pflug_right');
-                pendingStrikeWait = isAdv ? 0.20 : 0.36;
+                pendingStrikeWait = isMaster ? 0.14 : (isAdv ? 0.20 : 0.36);
               }
             }
-          } else if (isPlayerUmschlag && isAdv && reactRoll % 5 !== 4) {
-            // Master reads behind-head Umschlagen and switches cleanly to the arrival-side Ochs + immediate riposte!
+          } else if (isPlayerUmschlag && isHighTier && (isMaster ? (reactRoll % 16 !== 15) : (reactRoll % 5 !== 4))) {
+            // Advanced/Master reads behind-head Umschlagen/behead and switches cleanly to the arrival-side Ochs + immediate riposte!
             pendingStrikeTo = null;
-            const arriveDef = playerState.toGuard === 'ochs_right' ? 'ochs_left' : 'ochs_right';
+            const arriveDef = (playerState.toGuard === 'ochs_right' || playerState.toGuard === 'zwerch_right') ? 'ochs_left' : 'ochs_right';
             if (arriveDef !== curState.currentGuard) ctrl.triggerGuard(arriveDef, { keepHolding: true, inBind: false, defensiveOnly: true });
-            pendingStrikeTo = arriveDef === 'ochs_left' ? 'pflug_right' : 'pflug_left';
-            pendingStrikeWait = 0.22;
+            pendingStrikeTo = isMaster
+              ? (arriveDef === 'ochs_left' ? 'zwerch_right' : 'zwerch_left')
+              : (arriveDef === 'ochs_left' ? 'pflug_right' : 'pflug_left');
+            pendingStrikeWait = isMaster ? 0.14 : 0.22;
           } else if (!isBreaker) {
-            const shouldBlock = isAdv
-              ? (playerCutStreak >= 2 ? (reactRoll % 8 !== 7) : (reactRoll % 6 !== 5))
-              : (diff.adaptSpam && playerCutStreak >= 2
-                ? (reactRoll % 4 !== 3)
-                : (diff.defendEveryN > 0 && reactRoll % diff.defendEveryN === 0));
+            const shouldBlock = isMaster
+              ? (reactRoll % 20 !== 19) // 95% exact 4-guard read or active clash counter!
+              : (isAdv
+                ? (playerCutStreak >= 2 ? (reactRoll % 8 !== 7) : (reactRoll % 6 !== 5))
+                : (diff.adaptSpam && playerCutStreak >= 2
+                  ? (reactRoll % 4 !== 3)
+                  : (diff.defendEveryN > 0 && reactRoll % diff.defendEveryN === 0)));
             if (shouldBlock) {
               pendingStrikeTo = null;
-              // Beginner clumsily picks wrong/delayed guard sometimes; Intermediate/Advanced pick exact defensive guard (never blocked by strikeCooldown!)
-              let defG = defenseGuardForAttack(playerState.transition.attackZone);
-              if (isPflugRising && !isBeg) {
-                defG = playerState.fromGuard === 'pflug_right' ? 'pflug_left' : 'pflug_right';
-              }
-              if (isBeg && reactRoll % 2 === 1) defG = 'ochs_right';
-              if (defG !== curState.currentGuard) {
-                ctrl.triggerGuard(defG, { keepHolding: true, inBind: false, defensiveOnly: true });
-              }
-              if (isAdv) {
-                // Master follows every clean guard read with an immediate riposte (Zornhau or Thrust)!
-                pendingStrikeTo = defG === 'ochs_left' ? 'pflug_right'
-                  : (defG === 'ochs_right' ? 'pflug_left' : '__thrust__');
-                pendingStrikeWait = playerCutStreak >= 2 ? 0.22 : 0.28;
-              } else if (!isBeg && playerCutStreak >= 2) {
-                pendingStrikeTo = '__thrust__';
-                pendingStrikeWait = 0.30;
+              // Master occasionally answers mid-range diagonal cuts with an active Master-cut counter-clash when stamina is healthy!
+              const masterActiveClash = isMaster && !isPflugRising && dist < 2.25 && !rivalRecoveringStamina &&
+                rivalStamina >= 28 && curState.mode === 'lever_hold' && (curState.strikeCooldown ?? 0) <= 0.01 &&
+                (reactRoll % 4 === 0);
+              if (masterActiveClash) {
+                const clashTarget = curState.currentGuard === 'ochs_left' ? 'pflug_right'
+                  : (curState.currentGuard === 'ochs_right' ? 'pflug_left' : '__thrust__');
+                if (clashTarget === '__thrust__') ctrl.triggerThrust({ inBind: false });
+                else ctrl.triggerGuard(clashTarget, { keepHolding: true, inBind: false });
+                stats.lastBanner = '⚡ [마스터] 검선을 읽어 즉각 맞베기 카운터!';
+                stats.bannerTone = 'warn';
+              } else {
+                // Beginner clumsily picks wrong/delayed guard sometimes; Intermediate/Advanced/Master pick exact defensive guard!
+                let defG = defenseGuardForAttack(playerState.transition.attackZone);
+                if (isPflugRising && !isBeg) {
+                  defG = playerState.fromGuard === 'pflug_right' ? 'pflug_left' : 'pflug_right';
+                }
+                if (isBeg && reactRoll % 2 === 1) defG = 'ochs_right';
+                if (defG !== curState.currentGuard) {
+                  ctrl.triggerGuard(defG, { keepHolding: true, inBind: false, defensiveOnly: true });
+                }
+                if (isMaster) {
+                  // Master follows every clean guard read with an instant varied riposte (Zornhau, Behead cross, Pflug->Ochs, or Thrust)!
+                  pendingStrikeTo = defG === 'ochs_left' ? (reactRoll % 3 === 0 ? 'zwerch_right' : 'pflug_right')
+                    : (defG === 'ochs_right' ? (reactRoll % 3 === 0 ? 'zwerch_left' : 'pflug_left')
+                      : (defG === 'pflug_left' ? 'ochs_right' : (defG === 'pflug_right' ? 'ochs_left' : '__thrust__')));
+                  pendingStrikeWait = 0.14;
+                } else if (isAdv) {
+                  // Advanced follows every clean guard read with an immediate riposte (Zornhau or Thrust)!
+                  pendingStrikeTo = defG === 'ochs_left' ? 'pflug_right'
+                    : (defG === 'ochs_right' ? 'pflug_left' : '__thrust__');
+                  pendingStrikeWait = playerCutStreak >= 2 ? 0.22 : 0.28;
+                } else if (!isBeg && playerCutStreak >= 2) {
+                  pendingStrikeTo = '__thrust__';
+                  pendingStrikeWait = 0.30;
+                }
               }
             }
           }
@@ -771,20 +818,43 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
           bindHoldTimer += h;
           const bindCounterDelay = isBeg
             ? diff.bindCounterSec
-            : ((diff.adaptSpam && (playerThrustStreak >= 2 || dist < 1.05)) ? 0.26
-              : ((diff.adaptSpam && playerCutStreak >= 2) ? 0.40 : diff.bindCounterSec));
+            : (isMaster ? diff.bindCounterSec
+              : ((diff.adaptSpam && (playerThrustStreak >= 2 || dist < 1.05)) ? 0.26
+                : ((diff.adaptSpam && playerCutStreak >= 2) ? 0.40 : diff.bindCounterSec)));
           if (bindHoldTimer >= bindCounterDelay && !rivalRecoveringStamina && rivalStamina >= RIVAL_STAMINA.attackCost && (curState.mode === 'lever_hold' || curState.mode === 'lever_clash')) {
             bindHoldTimer = 0;
             const g = curState.currentGuard;
-            if (g === 'ochs_left' || g === 'zwerch_left' || g === 'pflug_left') {
+            const leftSide = g === 'ochs_left' || g === 'zwerch_left' || g === 'pflug_left';
+            const rightSide = g === 'ochs_right' || g === 'zwerch_right' || g === 'pflug_right';
+            // Master alternates between Winden pressure (when holding strong leverage), opposite-Ochs Umschlagen, and Ochs->Zwerch behead!
+            if (isMaster && (bindState?.leverageRival ?? 0.5) >= 0.58 && (aiStep++ % 3 === 0)) {
+              const windTarget = g === 'ochs_left' ? 'zwerch_left'
+                : (g === 'ochs_right' ? 'zwerch_right' : (leftSide ? 'ochs_left' : 'ochs_right'));
+              ctrl.triggerGuard(windTarget, { keepHolding: true, inBind: true });
+              stats.lastBanner = '⚠ [마스터] 빈덴 지렛대 압박! 체간이 깎이기 전에 반대 옥스 회전이나 회피로 이탈하세요!';
+              stats.bannerTone = 'warn';
+            } else if (isMaster && (g === 'ochs_left' || g === 'ochs_right') && (aiStep++ % 2 === 1)) {
+              const beheadTarget = g === 'ochs_left' ? 'zwerch_right' : 'zwerch_left';
+              ctrl.triggerGuard(beheadTarget, { keepHolding: true, inBind: true });
+              stats.lastBanner = '⚠ [마스터] 바인드 이탈 머리 뒤 측정면 참수 반격!';
+              stats.bannerTone = 'warn';
+            } else if (leftSide) {
               ctrl.triggerGuard('ochs_right', { keepHolding: true, inBind: true });
-            } else if (g === 'ochs_right' || g === 'zwerch_right' || g === 'pflug_right') {
+              stats.lastBanner = isMaster
+                ? '⚠ [마스터] 바인드 즉각 머리 뒤 회전 반격(움슐라겐)!'
+                : '⚠ 라이벌이 바인드에서 머리 뒤 회전 반격 시도! (반대쪽 옥스 방어 또는 회피!)';
+              stats.bannerTone = 'warn';
+            } else if (rightSide) {
               ctrl.triggerGuard('ochs_left', { keepHolding: true, inBind: true });
+              stats.lastBanner = isMaster
+                ? '⚠ [마스터] 바인드 즉각 머리 뒤 회전 반격(움슐라겐)!'
+                : '⚠ 라이벌이 바인드에서 머리 뒤 회전 반격 시도! (반대쪽 옥스 방어 또는 회피!)';
+              stats.bannerTone = 'warn';
             } else {
               ctrl.triggerGuard('ochs_right', { keepHolding: true, inBind: true });
+              stats.lastBanner = '⚠ 라이벌이 바인드에서 머리 뒤 회전 반격 시도! (반대쪽 옥스 방어 또는 회피!)';
+              stats.bannerTone = 'warn';
             }
-            stats.lastBanner = '⚠ 라이벌이 바인드에서 머리 뒤 회전 반격 시도! (반대쪽 옥스 방어 또는 회피!)';
-            stats.bannerTone = 'warn';
           }
         } else {
           bindHoldTimer = 0;
@@ -804,24 +874,45 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
               if (tgt === '__thrust__') ctrl.triggerThrust({ inBind: false });
               else ctrl.triggerGuard(tgt, { keepHolding: true, inBind: false });
             }
-          } else if (curState.mode === 'lever_hold' && aiTimer >= nextActAt && dist < 2.45) {
+          } else if (curState.mode === 'lever_hold' && aiTimer >= nextActAt && dist < (isMaster ? 3.85 : 2.45)) {
             let pick;
             const pGuard = playerState?.currentGuard ?? '';
             const pExposed = !playerState?.active || pGuard === 'vom_tag' || pGuard === 'alber' || pGuard === 'zwerch_left' || pGuard === 'zwerch_right';
-            if (diff.punishStagger && playerState?.mode === 'lever_deflect') {
-              pick = { chamber: 'ochs_left', strike: 'pflug_right', wait: isAdv ? 0.04 : 0.08, msg: '⚠ 경직 틈 추격타!' };
+            if (isMaster && dist >= 2.25) {
+              // Master exploits mid-to-long measure with explosive Vom Tag 4x binding-circle dash strikes!
+              const dashPool = [
+                { chamber: 'vom_tag', strike: 'alber',        wait: 0.22, msg: '⚡ [마스터] 중거리 간파! 폼탁 4배 폭발 돌진-서클 샤이텔하우!' },
+                { chamber: 'vom_tag', strike: 'pflug_right',  wait: 0.22, msg: '⚡ [마스터] 폼탁 와인딩 4배 돌진 사선 강타!' },
+                { chamber: 'vom_tag', strike: 'pflug_left',   wait: 0.22, msg: '⚡ [마스터] 폼탁 와인딩 4배 돌진 반대 사선 강타!' },
+                { chamber: 'vom_tag', strike: 'zwerch_right', wait: 0.22, msg: '⚡ [마스터] 폼탁 와인딩 4배 돌진 횡강타!' },
+              ];
+              pick = dashPool[aiStep++ % dashPool.length];
+            } else if (diff.punishStagger && playerState?.mode === 'lever_deflect') {
+              pick = isMaster
+                ? ((aiStep++ % 2 === 0)
+                  ? { chamber: 'vom_tag', strike: 'alber', wait: 0.02, msg: '⚡ [마스터] 경직 포착! 폼탁 폭발 강타 추격!' }
+                  : { chamber: 'ochs_left', strike: 'zwerch_right', wait: 0.02, msg: '⚡ [마스터] 경직 포착! 머리 뒤 측정면 참수 추격!' })
+                : { chamber: 'ochs_left', strike: 'pflug_right', wait: isAdv ? 0.04 : 0.08, msg: '⚠ 경직 틈 추격타!' };
             } else if (diff.punishCamp && playerGuardCampSec >= diff.campThresholdSec) {
               // Situational counter against specific camped guard (takes priority over generic clinch logic!)
-              if (isAdv && pGuard === 'zwerch_hub') {
-                pick = (aiStep++ % 2 === 0)
-                  ? { chamber: 'alber', strike: 'vom_tag', wait: 0.34, msg: '⚡ [고급] 중앙 즈바크 파훼! 알버→폼탁 올려치기!' }
-                  : { chamber: 'vom_tag', strike: 'alber', wait: 0.36, msg: '⚡ [고급] 중앙 즈바크 파쇄! 폼탁→알버 강타!' };
-              } else if (isAdv && (pGuard === 'ochs_left' || pGuard === 'ochs_right')) {
-                pick = (aiStep++ % 2 === 0)
-                  ? { chamber: 'pflug_right', strike: 'ochs_left', wait: 0.32, msg: '⚡ [고급] 옥스 파훼! 플루크→옥스 올려치기!' }
-                  : { chamber: 'zwerch_left', strike: 'zwerch_right', wait: 0.34, msg: '⚡ [고급] 옥스 파쇄! 즈버크 횡참 브레이커!' };
-              } else if (isAdv && (pGuard === 'pflug_left' || pGuard === 'pflug_right')) {
-                pick = { chamber: 'ochs_left', strike: 'pflug_right', wait: 0.32, msg: '⚡ [고급] 플루크 상단 허점 공략 존하우!' };
+              if (isHighTier && pGuard === 'zwerch_hub') {
+                const mod = aiStep++ % (isMaster ? 3 : 2);
+                pick = mod === 0
+                  ? { chamber: 'alber', strike: 'vom_tag', wait: isMaster ? 0.22 : 0.34, msg: `⚡ ${tierTag} 롱포인트 파훼! 알버→폼탁 올려치기!` }
+                  : (mod === 1
+                    ? { chamber: 'vom_tag', strike: 'alber', wait: isMaster ? 0.24 : 0.36, msg: `⚡ ${tierTag} 롱포인트 파쇄! 폼탁→알버 4배 돌진 강타!` }
+                    : { chamber: 'zwerch_left', strike: 'zwerch_right', wait: 0.22, msg: '⚡ [마스터] 롱포인트 파쇄! 360° 즈버크 회전참!' });
+              } else if (isHighTier && (pGuard === 'ochs_left' || pGuard === 'ochs_right')) {
+                const mod = aiStep++ % (isMaster ? 3 : 2);
+                pick = mod === 0
+                  ? { chamber: 'pflug_right', strike: 'ochs_left', wait: isMaster ? 0.20 : 0.32, msg: `⚡ ${tierTag} 옥스 파훼! 플루크→옥스 올려치기!` }
+                  : (mod === 1
+                    ? { chamber: 'zwerch_left', strike: 'zwerch_right', wait: isMaster ? 0.22 : 0.34, msg: `⚡ ${tierTag} 옥스 파쇄! 360° 즈버크 회전참 브레이커!` }
+                    : { chamber: pGuard === 'ochs_left' ? 'ochs_left' : 'ochs_right', strike: pGuard === 'ochs_left' ? 'zwerch_right' : 'zwerch_left', wait: 0.20, msg: '⚡ [마스터] 옥스 사각 공략! 머리 뒤 측정면 목 참수!' });
+              } else if (isHighTier && (pGuard === 'pflug_left' || pGuard === 'pflug_right')) {
+                pick = (isMaster && aiStep++ % 2 === 1)
+                  ? { chamber: 'vom_tag', strike: 'pflug_right', wait: 0.22, msg: '⚡ [마스터] 플루크 상단 파쇄! 폼탁 돌진 강타!' }
+                  : { chamber: 'ochs_left', strike: 'pflug_right', wait: isMaster ? 0.20 : 0.32, msg: `⚡ ${tierTag} 플루크 상단 허점 공략 존하우!` };
               } else {
                 const antiCamp = [
                   { chamber: 'vom_tag',      strike: 'alber',        wait: 0.48 * diff.waitScale, msg: '⚠ 방어 캠핑 파훼! 폼탁→알버 강타 예고 (빠른 찌르기 인터럽트 또는 회피!)' },
@@ -832,15 +923,22 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
               }
             } else if (!isBeg && dist < 1.18) {
               // Avoid thrusting straight into Front Zwerch Hub!
-              pick = (aiStep++ % 2 === 0 && pGuard !== 'zwerch_hub')
+              const closeMod = aiStep++ % (isMaster ? 3 : 2);
+              pick = (closeMod === 0 && pGuard !== 'zwerch_hub')
                 ? { chamber: 'pflug_right', strike: '__thrust__', wait: 0.24 * diff.waitScale, msg: '⚠ 초근접 저지 찌르기 예고! (중앙 즈바크·플루크 방어 또는 회피!)' }
-                : { chamber: 'zwerch_left', strike: 'zwerch_right', wait: 0.36 * diff.waitScale, msg: '⚠ 근접 이탈 즈버크 횡참 예고! (빠른 찌르기로 인터럽트 가능!)' };
-            } else if (isAdv && pExposed && dist < 2.15 && aiStep % 2 === 0) {
-              // Master immediately exploits exposed attack-only stances or idle posture!
-              aiStep++;
-              pick = (aiStep % 4 === 1)
-                ? { chamber: 'ochs_left', strike: 'pflug_right', wait: 0.26, msg: '⚡ [고급] 빈틈 포착! 빠른 존하우 직격!' }
-                : { chamber: 'pflug_right', strike: '__thrust__', wait: 0.22, msg: '⚡ [고급] 무방비 빈틈 즉각 찌르기!' };
+                : (closeMod === 2
+                  ? { chamber: 'zwerch_right', strike: 'zwerch_left', wait: 0.20, msg: '⚡ [마스터] 초근접 360° 즈버크 회전참 이탈!' }
+                  : { chamber: 'zwerch_left', strike: 'zwerch_right', wait: 0.36 * diff.waitScale, msg: '⚠ 근접 이탈 360° 즈버크 회전참 예고! (빠른 찌르기로 인터럽트 가능!)' });
+            } else if (isHighTier && pExposed && dist < 2.25 && (isMaster || aiStep % 2 === 0)) {
+              // High-tier immediately exploits exposed attack-only stances or idle posture!
+              const expMod = aiStep++ % (isMaster ? 4 : 2);
+              pick = expMod === 0
+                ? { chamber: 'ochs_left', strike: 'pflug_right', wait: isMaster ? 0.16 : 0.26, msg: `⚡ ${tierTag} 빈틈 포착! 고속 존하우 직격!` }
+                : (expMod === 1
+                  ? { chamber: 'pflug_right', strike: '__thrust__', wait: isMaster ? 0.14 : 0.22, msg: `⚡ ${tierTag} 무방비 빈틈 즉각 찌르기!` }
+                  : (expMod === 2
+                    ? { chamber: 'zwerch_left', strike: 'zwerch_right', wait: 0.18, msg: '⚡ [마스터] 빈틈 포착! 360° 즈버크 회전참!' }
+                    : { chamber: 'ochs_right', strike: 'zwerch_left', wait: 0.18, msg: '⚡ [마스터] 빈틈 포착! 머리 뒤 측정면 목 참수!' }));
             } else if (isBeg) {
               // Beginner: simple, readable, telegraphed basic cuts & thrusts
               const begScript = [
@@ -850,8 +948,42 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
                 { chamber: 'pflug_right', strike: '__thrust__',  wait: 0.74, msg: '⚔ [초급] 라이벌 정면 찌르기 예고 → 중앙 즈바크·좌 플루크 방어!' },
               ];
               pick = begScript[aiStep++ % begScript.length];
+            } else if (isMaster) {
+              // Master reads every live stance and seamlessly chains full Liechtenauer + expressive arsenal!
+              if (pGuard === 'zwerch_hub') {
+                const m = aiStep++ % 3;
+                pick = m === 0
+                  ? { chamber: 'alber', strike: 'vom_tag', wait: 0.20, msg: '⚡ [마스터] 롱포인트 간파 → 알버→폼탁 올려치기!' }
+                  : (m === 1
+                    ? { chamber: 'vom_tag', strike: 'alber', wait: 0.22, msg: '⚡ [마스터] 롱포인트 간파 → 폼탁 4배 돌진 강타!' }
+                    : { chamber: 'zwerch_left', strike: 'zwerch_right', wait: 0.20, msg: '⚡ [마스터] 롱포인트 파쇄 → 360° 즈버크 회전참!' });
+              } else if (pGuard === 'ochs_left' || pGuard === 'ochs_right') {
+                const m = aiStep++ % 3;
+                pick = m === 0
+                  ? { chamber: 'pflug_right', strike: 'ochs_left', wait: 0.18, msg: '⚡ [마스터] 옥스 간파 → 플루크→옥스 하단 올려치기!' }
+                  : (m === 1
+                    ? { chamber: 'ochs_left', strike: 'zwerch_right', wait: 0.18, msg: '⚡ [마스터] 옥스 사각 돌파 → 머리 뒤 측정면 목 참수!' }
+                    : { chamber: 'zwerch_right', strike: 'zwerch_left', wait: 0.20, msg: '⚡ [마스터] 옥스 파쇄 → 360° 역회전 즈버크참!' });
+              } else if (pGuard === 'pflug_left' || pGuard === 'pflug_right') {
+                const m = aiStep++ % 3;
+                pick = m === 0
+                  ? { chamber: 'ochs_left', strike: 'pflug_right', wait: 0.18, msg: '⚡ [마스터] 플루크 상단 빈틈 고속 존하우!' }
+                  : (m === 1
+                    ? { chamber: 'ochs_right', strike: 'zwerch_left', wait: 0.18, msg: '⚡ [마스터] 플루크 상단 압박 → 측정면 목 참수!' }
+                    : { chamber: 'vom_tag', strike: 'pflug_left', wait: 0.20, msg: '⚡ [마스터] 플루크 돌파 → 폼탁 돌진 사선 강타!' });
+              } else {
+                const masterScript = [
+                  { chamber: 'ochs_left',    strike: 'pflug_right',  wait: 0.18, msg: '⚡ [마스터] 방어 겸비 고속 존하우!' },
+                  { chamber: 'zwerch_left',  strike: 'zwerch_right', wait: 0.20, msg: '⚡ [마스터] 360° 즈버크 회전참!' },
+                  { chamber: 'pflug_right',  strike: '__thrust__',   wait: 0.16, msg: '⚡ [마스터] 플루크 고속 정중앙 찌르기!' },
+                  { chamber: 'ochs_right',   strike: 'zwerch_left',  wait: 0.18, msg: '⚡ [마스터] 머리 뒤 측정면 목 참수!' },
+                  { chamber: 'vom_tag',      strike: 'alber',        wait: 0.20, msg: '⚡ [마스터] 폼탁 바인딩 4배 돌진-서클 강타!' },
+                  { chamber: 'pflug_left',   strike: 'ochs_right',   wait: 0.18, msg: '⚡ [마스터] 플루크→옥스 기습 올려치기!' },
+                ];
+                pick = masterScript[aiStep++ % masterScript.length];
+              }
             } else if (isAdv) {
-              // Advanced Master always reads the opponent's live guard and picks the exact Liechtenauer counter-line!
+              // Advanced always reads the opponent's live guard and picks the exact Liechtenauer counter-line!
               if (pGuard === 'zwerch_hub') {
                 pick = (aiStep++ % 2 === 0)
                   ? { chamber: 'alber', strike: 'vom_tag', wait: 0.30, msg: '⚡ [고급] 정면 즈바크 포착 → 알버→폼탁 올려치기!' }
@@ -934,7 +1066,7 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
         const clinchUrgency = dist < 1.25 ? 1.55 : 1.25;
         walkFwdCmd = -clamp((idealDist - dist) * clinchUrgency, 0, 0.85);
       }
-      const fwdSpd = inBind ? 2.6 : (difficulty === 'advanced' ? 2.55 : (difficulty === 'novice' ? 2.15 : 2.35));
+      const fwdSpd = inBind ? 2.6 : (difficulty === 'master' ? 2.75 : (difficulty === 'advanced' ? 2.55 : (difficulty === 'novice' ? 2.15 : 2.35)));
       const spd = walkFwdCmd < 0 ? Math.min(fwdSpd, 1.35) : fwdSpd;
       dx += rFwdX * walkFwdCmd * spd * h;
       dz += rFwdZ * walkFwdCmd * spd * h;

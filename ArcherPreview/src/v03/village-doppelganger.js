@@ -183,6 +183,8 @@ export function createVillageDoppelganger({
   let lastClassicHitActionId = -1;
   let hitstopRemain = 0;
   let playerRecoverTimer = 0;
+  let playerDefeatTriggered = false;
+  let playerKnockdownStarted = false;
   let arenaCenterX = 3.5;
   let arenaCenterZ = -1.2;
   const finisherState = { kind: null, triggered: false, targetX: 0, targetZ: 0 };
@@ -230,22 +232,48 @@ export function createVillageDoppelganger({
     };
   }
 
-  function placeDuelists(world) {
+  function placeDuelists(world, { keepPlayerPos = false } = {}) {
     const player = getPlayer?.();
     if (!player || !rivalRoot) return;
-    const spots = findSafeSparringSpots(world, player.position, { x: arenaCenterX, z: arenaCenterZ });
-    player.position.x = spots.p.x;
-    player.position.z = spots.p.z;
-    world?.terrain?.place?.(player.position);
+    const prevRivalX = rival.pos.x;
+    const prevRivalZ = rival.pos.z;
+    let spots = null;
+    if (!keepPlayerPos) {
+      spots = findSafeSparringSpots(world, player.position, { x: arenaCenterX, z: arenaCenterZ });
+      player.position.x = spots.p.x;
+      player.position.z = spots.p.z;
+      world?.terrain?.place?.(player.position);
+    }
 
     rival.reset();
     lastRoundResetSeq = rival.roundResetSeq;
     const ctrl = getController?.();
     if (ctrl && Number.isFinite(ctrl.maxStamina)) ctrl.stamina = ctrl.maxStamina;
-    rival.pos.set(spots.r.x, 0, spots.r.z);
-    world?.terrain?.place?.(rival.pos);
-    rival.yaw = Math.atan2(player.position.x - rival.pos.x, player.position.z - rival.pos.z);
-    player.rotation.y = Math.atan2(rival.pos.x - player.position.x, rival.pos.z - player.position.z);
+    if (ctrl?.knockedDown && playerDefeatTriggered) {
+      ctrl.action = null;
+      ctrl.state = 'idle';
+    }
+    if (keepPlayerPos) {
+      // Keep the player's exact position untouched; only ensure the rival keeps clean sparring spacing if overlapping.
+      rival.pos.set(prevRivalX, player.position.y, prevRivalZ);
+      const rx = rival.pos.x - player.position.x, rz = rival.pos.z - player.position.z;
+      const rd = Math.hypot(rx, rz);
+      if (rd < 1.8) {
+        const dirX = rd > 1e-4 ? rx / rd : Math.sin(player.rotation.y);
+        const dirZ = rd > 1e-4 ? rz / rd : Math.cos(player.rotation.y);
+        vBeforeRival.copyFrom(rival.pos);
+        rival.pos.x = player.position.x + dirX * 2.2;
+        rival.pos.z = player.position.z + dirZ * 2.2;
+        world?.navigation?.constrain?.(rival.pos, vBeforeRival, 0.45);
+      }
+      world?.terrain?.place?.(rival.pos);
+      rival.yaw = Math.atan2(player.position.x - rival.pos.x, player.position.z - rival.pos.z);
+    } else {
+      rival.pos.set(spots.r.x, 0, spots.r.z);
+      world?.terrain?.place?.(rival.pos);
+      rival.yaw = Math.atan2(player.position.x - rival.pos.x, player.position.z - rival.pos.z);
+      player.rotation.y = Math.atan2(rival.pos.x - player.position.x, rival.pos.z - player.position.z);
+    }
 
     rivalRoot.position.copyFrom(rival.pos);
     rivalRoot.rotation.y = rival.yaw;
@@ -259,9 +287,27 @@ export function createVillageDoppelganger({
     finisherState.kind = null;
     finisherState.triggered = false;
     playerRecoverTimer = 0;
+    playerDefeatTriggered = false;
+    playerKnockdownStarted = false;
     hitstopRemain = 0;
     playerKnockX = 0;
     playerKnockZ = 0;
+  }
+
+  function triggerPlayerDefeatKnockdown() {
+    if (playerDefeatTriggered) return;
+    playerDefeatTriggered = true;
+    playerRecoverTimer = 0;
+    finisherState.kind = null;
+    finisherState.triggered = false;
+    bindPhysics.reset();
+    getLongsword?.()?.reset?.();
+    const ctrl = getController?.();
+    playerKnockdownStarted = Boolean(ctrl?.knockdown?.());
+    const player = getPlayer?.();
+    if (player) playSound?.('player_hit', { position: player.position, volume: 0.85 });
+    rival.stats.lastBanner = '💀 대련 패배! 쓰러졌다가 일어나면 양측 체력을 초기화해 재대결합니다';
+    rival.stats.bannerTone = 'warn';
   }
 
   function readRivalNeckWorld(out) {
@@ -474,6 +520,14 @@ export function createVillageDoppelganger({
     bindPhysics.reset();
     finisherState.kind = null;
     finisherState.triggered = false;
+    const ctrlOnStop = getController?.();
+    if (ctrlOnStop?.knockedDown && playerDefeatTriggered) {
+      ctrlOnStop.action = null;
+      ctrlOnStop.state = 'idle';
+    }
+    playerDefeatTriggered = false;
+    playerKnockdownStarted = false;
+    playerRecoverTimer = 0;
     getLongsword?.()?.reset?.();
     const battle = getBattle?.();
     if (battle?.combat && savedPlayerHp !== null) {
@@ -633,16 +687,24 @@ export function createVillageDoppelganger({
       ls = lsRT.state;
     }
 
-    // Auto-recover downed player after 2.2s in sparring so village sparring never causes Game Over!
+    // When the player is defeated in sparring, play the real knockdown (+ getUp) animation first,
+    // then reset HP/stamina only without moving the player's position!
     if (rival.playerLife.state !== 'alive') {
+      if (!playerDefeatTriggered) triggerPlayerDefeatKnockdown();
       playerRecoverTimer += dt;
-      if (playerRecoverTimer >= 2.4) {
-        placeDuelists(world);
-        toast?.('대련 체력 회복 — 다시 시작합니다!');
+      const knockedDownNow = Boolean(ctrl?.knockedDown);
+      const readyToReset = playerKnockdownStarted
+        ? ((playerRecoverTimer >= 0.45 && !knockedDownNow) || playerRecoverTimer >= 4.5)
+        : (playerRecoverTimer >= 2.4);
+      if (readyToReset) {
+        placeDuelists(world, { keepPlayerPos: true });
+        toast?.('대련 체력 초기화 — 다시 시작합니다!');
         return;
       }
     } else {
       playerRecoverTimer = 0;
+      playerDefeatTriggered = false;
+      playerKnockdownStarted = false;
     }
 
     // Drive active Wrestle Throw / Neck Execution milestones
@@ -697,7 +759,7 @@ export function createVillageDoppelganger({
     const rState = rival.step(simDt, { playerPos: player.position, playerState: ls, bindState: bindPhysics.state });
     if (rival.roundResetSeq !== lastRoundResetSeq) {
       lastRoundResetSeq = rival.roundResetSeq;
-      placeDuelists(world);
+      placeDuelists(world, { keepPlayerPos: true });
       toast?.('승부 종료 — 양측 HP·스태미나를 초기화해 새 라운드를 시작합니다!');
       return;
     }
@@ -866,6 +928,9 @@ export function createVillageDoppelganger({
           showDamageNumber?.(vHitPos, dmg, dmg >= 25, 'player');
           playSound?.('player_hit', { position: vHitPos, volume: 0.65 });
         }
+        if (rival.playerLife.state !== 'alive') {
+          triggerPlayerDefeatKnockdown();
+        }
         if (ex.hitstopSec > 0) hitstopRemain = Math.max(hitstopRemain, ex.hitstopSec);
 
         const lsNow = lsRT.lever.state;
@@ -958,8 +1023,7 @@ export function createVillageDoppelganger({
               if (rival.playerHp <= 0) {
                 rival.playerLife.state = 'falling';
                 rival.playerLife.elapsed = 0;
-                rival.stats.lastBanner = '💀 대련 패배! 잠시 후 양측 체력을 초기화해 재대결합니다';
-                rival.stats.bannerTone = 'warn';
+                triggerPlayerDefeatKnockdown();
               }
             }
           }

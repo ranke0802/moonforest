@@ -184,7 +184,7 @@ export function createV03LongswordRuntime({
   const strikePrev = [[0, 0, 0], [0, 0, 0]];
   const strikeAxis = [1, 0, 0];
   const strikeLateral = { axis: strikeAxis, halfWidth: 0.34 };
-  const strikeWindow = { id: 'longsword', damage: 20, heavy: false, interruptsBoss: false, halfWidth: 0.34 };
+  const strikeWindow = { id: 'longsword', damage: 20, heavy: false, noKnockdown: true, interruptsBoss: false, halfWidth: 0.34 };
   const strikeContact = { window: strikeWindow, blade: strikeBlade, previous: strikePrev, lateral: strikeLateral };
   const strikeContacts = [strikeContact];
   const radialOrigin = { x: 0, y: 0, z: 0 };
@@ -497,7 +497,7 @@ export function createV03LongswordRuntime({
   }
 
   function startLever(e, source, useRectCenter) {
-    if (leverPointerId !== null || !isEligible() || isFinisherActive()) return false;
+    if (leverPointerId !== null || !isEligible() || isFinisherActive() || getController?.()?.knockedDown) return false;
     // Clicking / attacking while Village Doppelganger is thrown down immediately launches Neck Execution (-50% HP)!
     const dopNow = getDoppelganger?.();
     if (dopNow?.active && dopNow.canExecute?.()) {
@@ -1002,7 +1002,7 @@ export function createV03LongswordRuntime({
       syncHud(lever.state, true, true);
       return false;
     }
-    if (ctrl.airborne || ctrl.dead || ctrl.captured || ctrl.staggered || ctrl.groggy) {
+    if (ctrl.airborne || ctrl.dead || ctrl.captured || ctrl.staggered || ctrl.groggy || ctrl.knockedDown) {
       wasRolling = false;
       savedGuardForDodge = null;
       fieldWrestle.active = false; fieldWrestle.target = null;
@@ -1060,11 +1060,11 @@ export function createV03LongswordRuntime({
             const battle = getBattle?.();
             const pushed = battle?.applyShieldPush?.(actor.position, actor.rotation.y, 18) ?? false;
             if (typeof tgt.brain?.hit === 'function' && !pushed) {
-              tgt.brain.hit({ damage: 18, heavy: true, knockdown: true, stun: 0.55 });
+              tgt.brain.hit({ damage: 18, heavy: true, noKnockdown: true, stun: 0.55 });
               vWrestlePos.copyFrom(tgt.actor.position); vWrestlePos.y += 1.1;
               showDamageNumber?.(vWrestlePos, 18, true, 'enemy');
             } else if (!pushed && typeof tgt.brain?.takeDamage === 'function') {
-              tgt.brain.takeDamage(18, { stagger: true, heavy: true, knockdown: true });
+              tgt.brain.takeDamage(18, { stagger: true, heavy: true, noKnockdown: true });
               vWrestlePos.copyFrom(tgt.actor.position); vWrestlePos.y += 1.1;
               showDamageNumber?.(vWrestlePos, 18, true, 'enemy');
             }
@@ -1277,11 +1277,14 @@ export function createV03LongswordRuntime({
     // Build main-game compatible strike sample whenever cutting/thrusting so ALL monsters & scenery react!
     if (!ls.activeCut) return null;
     const baseDmg = strikeBaseDamage(tr);
+    const isFromVomTag = ls.fromGuard === 'vom_tag';
     const isHeavyStrike = Boolean(pTier >= 3 || tr?.heavy || tr?.arcStyle === 'thrust' || tr?.arcStyle === 'execute_neck' || tr?.arcStyle === 'spin_cleave');
     const boosted = boostSwordStrike({ id: tr?.kind ?? 'longsword', damage: baseDmg, heavy: isHeavyStrike, interruptsBoss: isHeavyStrike }, attackBonus);
     strikeWindow.id = boosted.id;
     strikeWindow.damage = boosted.damage;
     strikeWindow.heavy = isHeavyStrike;
+    // Only skills originating from Vom Tag (12 o'clock) knock enemies down; other heavy skills still shove back cleanly without knockdown.
+    strikeWindow.noKnockdown = !isFromVomTag;
     strikeWindow.interruptsBoss = isHeavyStrike;
     strikeBlade[0][0] = m.guardWorld.x; strikeBlade[0][1] = m.guardWorld.y; strikeBlade[0][2] = m.guardWorld.z;
     strikeBlade[1][0] = m.tipWorld.x; strikeBlade[1][1] = m.tipWorld.y; strikeBlade[1][2] = m.tipWorld.z;

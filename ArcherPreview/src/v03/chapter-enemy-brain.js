@@ -88,13 +88,13 @@ export class ChapterEnemyBrain {
     this.change('death','down');
     return true;
   }
-  hit({damage=18,heavy=false,stun=0,knockdown=false,forceDown=false,keepPattern=false}={}) {
+  hit({damage=18,heavy=false,stun=0,knockdown=false,forceDown=false,keepPattern=false,noKnockdown=false}={}) {
     if(this.hp<=0)return false;
     this.hp=Math.max(0,this.hp-damage);this.flash=this.flashDuration=.23;
     if(!this.hp){this.change('death','dead');this.stagger=0;return true;}
     this.engaged=true;this.returning=false;
     if(this.mode==='down'||this.mode==='recover')return true;
-    if(this.isGoblinFamily){
+    if(this.isGoblinFamily&&!noKnockdown){
       if(!this.profile.boss&&(heavy||knockdown||forceDown)){
         this.triggerKnockdown();
         return true;

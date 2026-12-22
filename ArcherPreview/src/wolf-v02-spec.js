@@ -168,13 +168,13 @@ export class WolfV02Brain extends WolfBrain{
   this.recordDamage(before-this.hp);
   if(this.hp<=0){this.stagger=0;const clip=options.heavy&&this.durations[WOLF_V02_AIR_REACTION]?WOLF_V02_AIR_REACTION:WOLF_V02_DEATH;if(this.durations[clip])this.start(clip,'down');this.cancelBout();this.behavior='dead';return true;}
   if(grounded||options.keepPattern)return true;
-  if(options.heavy){
+  if(options.heavy&&!options.noKnockdown){
    this.cancelBout();this.stagger=0;this.start(this.durations[WOLF_V02_AIR_REACTION]?WOLF_V02_AIR_REACTION:WOLF_V02_DEATH,'down');this.behavior='down';this.nonlethalDownHold=.30;this.retreatPending=null;this.retreatCooldown=8;
    this.pressure=0;this.retaliatePending=false;this.retaliation=null;return true;
   }
   // A blow that flinches the wolf is answered as soon as the flinch ends (user, 2026-11-22): no retreat
   // and no circling first. Blows that do not flinch it (0.2 ordinary hits) change nothing.
-  const flinch=options.stun>0||options.interruptsBoss,hits=this.tactics.retaliateHits??3;
+  const flinch=options.stun>0||options.interruptsBoss||!!options.heavy,hits=this.tactics.retaliateHits??3;
   if(flinch){
    if(this.combatClock-this.pressureClock>(this.tactics.retaliateSeconds??5))this.pressure=0;
    this.pressure++;this.pressureClock=this.combatClock;

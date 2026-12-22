@@ -692,7 +692,7 @@ export class BossEncounter {
           if(away.lengthSquared()<1e-8)away.set(Math.sin(player.rotation?.y??0),0,Math.cos(player.rotation?.y??0));
           away.normalize();
           if(this.world.heavyImpacts){
-            const impactOpts=v03Heavy?{forceHeavyPush:true,noLift:bossRedPattern||this.kind==='elena'}:null;
+            const impactOpts=v03Heavy?{forceHeavyPush:true,noLift:bossRedPattern||this.kind==='elena'||!!hit.noKnockdown}:null;
             if(!grounded)this.world.heavyImpacts.begin(this,away,sample.actionId,shieldPush,null,impactOpts);
           }else this.knockVelocity.copyFrom(away.scale(v03Heavy?11:8));
           // These authored knockdown clips fall toward local -Z; face the source
@@ -825,7 +825,6 @@ export class BossEncounter {
         this.brain.parry();
         let posture=null;
         try{posture=this.combat.onSwordParry?.(this,swordParry)??null;}catch(error){console.warn('[sword parry]',error);}
-        if(posture?.broken&&typeof this.brain.triggerKnockdown==='function')this.brain.triggerKnockdown();
         const isClash=swordParry.outcome==='clash_parry';
         this.lastHit=posture?.broken?'패링 · 자세 붕괴!':(isClash?'맞베기 패링!':'검 패링!');
         if(this.actor){
