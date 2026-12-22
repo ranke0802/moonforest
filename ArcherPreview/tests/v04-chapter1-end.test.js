@@ -64,3 +64,44 @@ test('a told chapter 1 is walked into again, played again from the wagon and lef
   assert.deepEqual(stuck(notes),[]);assert.ok(pad.longest<=2);
  }finally{h.shell.dispose?.();}
 });
+
+test('a new game may begin in chapter 2 with nothing played: her chapter opens, and chapter 1 can still be begun in the same record',{timeout:120000},async()=>{
+ const seeded={local:seedSlot({cursor:at('M03'),map:'great-plains',credits:{old:900}}).local,session:seedSlot({cursor:told}).session},h=harness(seeded),notes=[],p=createPlayer(h,{notes});
+ try{
+  h.finishSplash();await h.reveal();await press(h,'[data-action="new"]');await press(h,'.v03-slot[data-slot="2"]');
+  assert.deepEqual([detail(h,1),detail(h,2)],[words.newSlot,words.newSlot]);assert.equal(h.document.querySelector('.v03-chapter-news'),null,'a choice, not a reward');assert.equal(h.document.querySelector('[data-replay]'),null);
+  await press(h,'[data-chapter="2"]',40);p.frames(30);
+  assert.equal(h.shell.screen,'play');assert.equal(h.save.slot,2);assert.equal(h.save.meta().chapter,2);assert.equal(h.shell.story.log.quest().id,'E21');
+  assert.equal(h.save.journey.getItem(questKey(1)),null,'chapter 1 is not told by it');assert.equal(h.save.inspectSlot(1).getItem(questKey(1)).includes('M03'),true,'the other record stays');
+  h.shell.story.chapterEvent({type:'noop',id:'-'});for(let i=0;i<60&&!h.shell.story.dialogueOpen;i++){p.frames(10);await settle(2);}await p.finish();
+  const spring=h.save.journey.getItem(questKey(2));assert.equal(JSON.parse(spring).id,'E21');
+  // A reload goes on in it.
+  h.shell.dispose();const again=harness(reloaded(seeded,2)),q=createPlayer(again,{notes}),pad=watchControls(again);
+  try{
+   again.finishSplash();await again.reveal();await settle(40);q.frames(10);assert.equal(again.shell.screen,'play');assert.equal(again.save.journey.getItem(questKey(2)),spring);assert.equal(again.shell.story.log.step().id,'horse');
+   // Chapter 1 for the first time: the dream, the wagon and the wolf, not an empty road.
+   await toTitle(again);await again.reveal();await panel(again,2);assert.deepEqual([detail(again,1),detail(again,2)],[words.newSlot,words.resume]);
+   again.summons.length=0;await press(again,'[data-chapter="1"]',60);q.frames(1400);
+   assert.equal(again.shell.screen,'play');assert.equal(q.log().quest().id,'M00');assert.ok(again.summons.some(row=>row.startsWith('gray-wolf')),'the wolf of the opening: '+again.summons);assert.equal(again.save.meta().chapter,1);
+   assert.equal(JSON.parse(again.save.journey.getItem('v03-chapters-v1')).replay,false,'told for the first time, with its rewards');
+   // Both chapters keep their own place from here.
+   await toTitle(again);await panel(again,2);assert.deepEqual([detail(again,1),detail(again,2)],[words.resume,words.resume]);
+   await press(again,'[data-chapter="2"]',40);q.frames(10);assert.equal(again.shell.story.log.step().id,'horse');
+   await toTitle(again);await panel(again,2);await press(again,'[data-chapter="1"]',40);q.frames(10);assert.equal(q.log().quest().id,'M00');
+   // Told to its end, chapter 1 opens the chapters again and announces nothing that is already begun.
+   await toTitle(again);again.save.journey.setItem(questKey(1),JSON.stringify(at('M13')));await panel(again,2);await press(again,'[data-chapter="1"]',40);
+   await playChapterOne(again,q,{errands:false,start:'here'});
+   assert.equal(q.log().finished,true);assert.ok(pad.longest<=2,String(pad.longest));
+   await toTitle(again);await panel(again,2);assert.equal(again.document.querySelector('.v03-chapter-news'),null);assert.deepEqual([detail(again,1),detail(again,2)],[words.complete,words.resume]);
+  }finally{again.shell.dispose?.();}
+  assert.deepEqual(stuck(notes),[]);
+ }finally{h.shell.dispose?.();}
+});
+
+test('a new game that begins in chapter 1 still earns chapter 2: locked in its record until the letter',async()=>{
+ const seeded=seedSlot({cursor:told}),h=harness(seeded),p=createPlayer(h,{notes:[]});
+ try{
+  h.finishSplash();await h.reveal();await press(h,'[data-action="new"]');await press(h,'.v03-slot[data-slot="3"]');await press(h,'[data-chapter="1"]',40);p.frames(1400);
+  assert.equal(h.shell.screen,'play');await toTitle(h);await panel(h,3);assert.equal(detail(h,2),words.locked);assert.equal(h.document.querySelector('[data-chapter="2"]').disabled,true);
+ }finally{h.shell.dispose?.();}
+});

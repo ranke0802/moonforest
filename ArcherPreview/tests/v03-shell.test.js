@@ -1047,9 +1047,9 @@ test('title: 새로하기 → slot (overwrite confirmed) → chapter wipes only 
  // A used slot asks first; cancelling goes back and keeps the record.
  h.click('.v03-slot[data-slot="1"]');await settle();assert.match(q('.v03-panel-note').textContent,/1번 기록/);
  back();await settle();assert.equal(q('.v03-panel').hidden,true);assert.ok(recordKept());
- // Accepted, the chapter list is a new game's: chapter one only, nothing to continue, replay or reset.
+ // Accepted, the chapter list is a new game's: either chapter from its first step (0.4), nothing to continue, replay or reset.
  h.click('[data-action="new"]');await settle();h.click('.v03-slot[data-slot="1"]');await settle();h.click('.v03-panel-accept');await settle();
- assert.equal(q('[data-chapter="1"]').disabled,false);assert.equal(q('[data-chapter="2"]').disabled,true,'the old record’s clears do not carry over');
+ assert.equal(q('[data-chapter="1"]').disabled,false);assert.equal(q('[data-chapter="2"]').disabled,false);assert.equal(q('[data-chapter="1"] .v03-slot-detail').textContent,'새 모험','the old record’s clears do not carry over');
  assert.equal(q('[data-replay]'),null);assert.equal(q('[data-reset-slot]'),null);
  // Backing out of the chapter list still keeps the record.
  back();await settle();assert.equal(q('.v03-panel').hidden,true);assert.ok(recordKept());assert.equal(h.shell.screen,'title');

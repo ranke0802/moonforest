@@ -12,6 +12,12 @@ export const CHAPTERS=Object.freeze([
 ]);
 const KEY='v03-chapters-v1';
 export const questKey=(id,replay=false)=>(replay?'replay:':'')+(id===1?'v03-story-v1':id===2?'v04-story-chapter-2':'v03-story-chapter-'+id);
+// A new game may begin in any chapter there is to play, nothing told (0.4): the record keeps that chapter in `open`, so
+// the ones before it stay untold and can still be begun. `told`: a chapter chosen that way is no news.
+export function openNewGame(storage,id=1){
+ const open=CHAPTERS.filter(row=>row.entry&&row.requires&&(id===1||row.id===id)).map(row=>row.id);
+ storage.setItem(KEY,JSON.stringify({id,done:[],places:{},open,told:open}));
+}
 function read(storage){try{return JSON.parse(storage.getItem(KEY))??{};}catch{return {};}}
 export function chapterProgress(storage,questSets){
  const record=read(storage);
@@ -29,7 +35,8 @@ export function chapterProgress(storage,questSets){
  // Chapters whose opening has been announced (chapter-select.js); the news is given once.
  const ids=value=>new Set((Array.isArray(value)?value:[]).filter(id=>CHAPTERS.some(row=>row.id===id&&row.entry)));
  const told=ids(record.told);
- const available=id=>{const row=CHAPTERS.find(row=>row.id===id);return !!row?.entry&&!!questSets[id]?.length&&(!row.requires||done.has(row.requires));};
+ const open=ids(record.open);
+ const available=id=>{const row=CHAPTERS.find(row=>row.id===id);return !!row?.entry&&!!questSets[id]?.length&&(!row.requires||done.has(row.requires)||open.has(id));};
  const id=available(record.id)?record.id:1;
  const replay=record.replay===true&&done.has(id);
  const places={...record.places};
@@ -37,9 +44,10 @@ export function chapterProgress(storage,questSets){
  // Another reader of the same record may have announced a chapter since this one was read.
  const persist=value=>{
   const said=[...new Set([...told,...ids(read(storage).told)])];
-  try{storage.setItem(KEY,JSON.stringify({...value,...(said.length?{told:said}:{})}));return true;}catch{return false;}
+  try{storage.setItem(KEY,JSON.stringify({...value,...(open.size?{open:[...open]}:{}),...(said.length?{told:said}:{})}));return true;}catch{return false;}
  };
  return {id,replay,done,available,
+  started(next){try{return !!storage.getItem(questKey(next));}catch{return false;}},
   // A chapter that has just opened: not yet announced, and no record walks in it.
   news(next){if(next===1||!available(next)||told.has(next)||id===next)return false;try{return !storage.getItem(questKey(next));}catch{return false;}},
   tell(next){if(told.has(next))return;told.add(next);persist({id,replay,done:[...done],places});},

@@ -7,7 +7,7 @@
 // Pure storage logic: no DOM, no engine. Reloads keep the address, and with it the space.
 import {CHAPTER_KITS} from './data/chapter-kits.js';
 import {readSlotIndex,slotPrefix,editionPrefix,chapterOwns,plainKey} from './save-slots.js';
-import {CHAPTERS,questKey} from './chapter-progress.js';
+import {CHAPTERS,openNewGame,questKey} from './chapter-progress.js';
 
 const CHAPTERS_KEY='v03-chapters-v1';
 const STORY=/^(v0[34]-story|v03-chapters|v0[34]-.*(errand|greet|pick|page|phase))/;
@@ -21,9 +21,9 @@ export function tellEarlierChapters(storage,chapter){
  for(const row of CHAPTERS)if(row.id<chapter)storage.setItem(questKey(row.id),JSON.stringify({v:2,id:'#end',quest:99,step:0,count:0,done:[]}));
  storage.removeItem(questKey(chapter));
 }
-// What the chapter choice of a new game reads: nothing told, or everything before `chapter`.
+// What the chapter choice of a new game reads: nothing told and every chapter open, or everything before `chapter` told.
 export function blankRecord(chapter=null){
- const rows=new Map();if(chapter)tellEarlierChapters({setItem:(key,value)=>rows.set(key,value),removeItem:key=>rows.delete(key)},chapter);
+ const rows=new Map(),store={setItem:(key,value)=>rows.set(key,value),removeItem:key=>rows.delete(key)};if(chapter)tellEarlierChapters(store,chapter);else openNewGame(store);
  return Object.freeze({getItem:key=>rows.get(key)??null,setItem(){},removeItem(){}});
 }
 // Returns {chapter,edition,fresh} with the space ready, or null when the address asks for nothing (or storage is shut).
