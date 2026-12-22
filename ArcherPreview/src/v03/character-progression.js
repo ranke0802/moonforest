@@ -18,6 +18,8 @@ const QUEST_XP=Object.freeze({
   // 2026-11-27 homecoming line: M02 and M05 left it (kept for saves that earned them); M06 is the driver's errand.
   M10:45,M11:120,M12:60,
   S01:55,S02:50,S03:65,S04:50,S05:95,S06:100,S07:75,S08:90,E01:80,E02:180,
+  // 0.4, chapter 2 (Elena's spring): its raids pay their foes on top.
+  E21:90,E22:60,E23:160,E24:80,E25:160,E26:180,E27:60,E28:180,E29:60,E30:120,
   // Jeffrey's defense errand: its stages already pay kill XP (about 84 foes); this is the report.
   W01:120,
 });

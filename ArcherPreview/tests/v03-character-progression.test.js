@@ -31,13 +31,14 @@ test('real monster and quest rewards, levels and the chapter-one cap persist per
  assert.equal(open(second).progression.totalXp,0);
 });
 test('resume grants historical main and side quest XP once, excluding replay and unknown quests',()=>{
- const slot=store(),quests={1:QUESTS,2:['E01','E02']};
+ const slot=store(),quests={1:QUESTS,2:['E21','E22']};
  slot.setItem('v03-story-v1',JSON.stringify({quest:3,step:1,done:[]}));
  slot.setItem('v03-story-v1:errands',JSON.stringify({finished:['S01','S99']}));
- slot.setItem('v03-story-chapter-2',JSON.stringify({quest:1,step:0,done:[]}));
+ slot.setItem('v03-story-chapter-2',JSON.stringify({quest:2,step:0,done:[]}));// 0.3's journal chapter: another story, it pays nothing here.
+ slot.setItem('v04-story-chapter-2',JSON.stringify({quest:1,step:0,done:[]}));
  slot.setItem('replay:v03-story-v1',JSON.stringify({quest:10,step:0,done:[]}));
  // An index-only chapter 1 record is read in the 11/27 order: old M03 hunt -> new M03 hunt, after M10.
- const ids=recordedQuestIds(slot,quests);assert.deepEqual(ids,['M00','M01','M10','S01','E01']);
+ const ids=recordedQuestIds(slot,quests);assert.deepEqual(ids,['M00','M01','M10','S01','E21']);
  slot.setItem('v03-story-v1',JSON.stringify({v:2,id:'M04',quest:4,step:0,count:0,done:[]}));
  assert.deepEqual(recordedQuestIds(slot,quests).slice(0,4),['M00','M01','M10','M03']);
  slot.setItem('v03-story-v1',JSON.stringify({quest:3,step:1,done:[]}));

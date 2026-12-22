@@ -82,12 +82,16 @@ test('stages, the half line, the turn cut and her fall with Vivian',async()=>{
  assert.equal(r.scene.getMeshByName('v03-elena-arms'),null,'no stand-in arms');assert.equal(r.scene.getMeshByName('v03-elena-hands'),null);assert.ok(r.scene.meshes.some(m=>m.name.startsWith('v03-elena-limbs-')),'her limbs are made for the visit');assert.ok($('.v03-cine-flash').classList.contains('is-shown'),'the red pulse');
  assert.ok(r.camera.radius<6,'close on her');
  for(let i=0;i<Math.ceil((ELENA_FIGHT.turn.flash-1.2)/.1)+1;i++)r.frame();
- assert.equal($('.v03-cine-flash').style.getPropertyValue('--v03-flash'),'#ffffff','the white flash over the swap');
+ assert.equal($('.v03-cine-flash').style.getPropertyValue('--v03-flash'),'#d9cfe6','the pale flash over the swap');
  assert.equal(r.document.querySelector('.v03-turn-veil'),null,'no dark veil while the witch comes in time');
  // The witch stands (BossBattle swapped them): held in her prayer until the cut ends.
  const witch=r.foe(2,1800);r.battle.encounters.splice(0,1,witch);r.battle.residentPhase=2;
  r.frame();assert.equal(typeof witch.storyHold,'function');witch.storyHold(.1);assert.deepEqual(witch.animator.clips,['idle']);
- for(let i=0;i<10;i++)r.frame();assert.deepEqual(r.said.at(-1),['elena-turn:0',4.5]);
+ // 2026-12-22 (user): the eyes open on her hand on the floor and climb to her face; her words, her title and the
+ // whole of her come after it.
+ const climb=ELENA_FIGHT.climb,up=climb.face+climb.look;r.frame();assert.ok(r.camera.radius<=climb.near[0]+1e-6,'close on her hand');const low=r.fight.cameraFocus.y;
+ for(let i=0;i<Math.ceil(climb.face/.1);i++)r.frame();assert.ok(r.fight.cameraFocus.y>low+2,'up to her face');assert.equal(r.said.some(row=>row[0]==='elena-turn:0'),false,'quiet on the way up');
+ for(let i=0;i<Math.ceil((climb.look+ELENA_FIGHT.turn.line)/.1)+1;i++)r.frame();assert.deepEqual(r.said.at(-1),['elena-turn:0',4.5]);
  for(let i=0;i<14;i++)r.frame();
  assert.ok(r.camera.radius>6,'pulled back to her whole height, past the default zoom limit (Astra 0023)');assert.ok(r.camera.upperRadiusLimit>6);
  assert.ok(!$('.v03-cine-title').hidden&&/cine\.witch/.test($('.v03-cine-title').textContent),'her title');
@@ -200,7 +204,8 @@ test('the witch title sees her from her front with room for all of her, independ
    r.battle.encounters.push(saint);r.setIntro(true);r.frame();saint.brain.hp=0;r.frame();
    for(let i=0;i<Math.ceil(ELENA_FIGHT.turn.flash/.1)+2;i++)r.frame();
    const witch=r.foe(2,1800);witch.actor.rotation={y:yaw};r.battle.encounters.splice(0,1,witch);r.battle.residentPhase=2;
-   for(let i=0;i<45;i++){
+   for(let i=0;i<Math.ceil((ELENA_FIGHT.climb.face+ELENA_FIGHT.climb.look)/.1)+2;i++)r.frame();// up her body first (climb)
+   for(let i=0;i<44;i++){
     r.frame();const {alpha,beta,radius}=r.camera,side=Math.atan2(Math.sin(Math.PI/2-yaw-alpha),Math.cos(Math.PI/2-yaw-alpha));
     assert.ok(Math.abs(side)<1e-6,'her front: '+side);assert.equal(beta,ELENA_FIGHT.turn.frontBeta);
     // Her standing size (no hurt capsules in this rig) fits the letterboxed view at this distance.
