@@ -80,7 +80,9 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
  function startRaid(){
   const visit=api.world?.chapterResidents?.raid?.();if(!visit)return false;
   const plan=raidPlan(step,story.log.snapshot().count);if(!plan.queue.length)return false;
-  if(!visit.begin(plan))return false;visit.go();raid=visit;sound('boss_warning',{volume:.45,rate:.95});return true;
+  if(!visit.begin(plan))return false;visit.go();raid=visit;sound('boss_warning',{volume:.45,rate:.95});
+  // What she sees as she gets there (QUESTS arrival), as the story's other fights say it.
+  if(step.arrival&&!story.log.snapshot().count)story.flash?.(step.arrival);return true;
  }
  const done=s=>{if(!disposed&&story.log?.step?.()===s)story.chapterEvent?.({type:s.type,id:s.id});};
 

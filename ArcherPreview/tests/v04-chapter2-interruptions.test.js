@@ -145,3 +145,10 @@ test('what is said on the way is said there: finished before the next scene on a
   }finally{g.dispose();}
  }
 });
+test('at the gate the screen says what she sees there: Joachim alone; not again once some of them are down',async t=>{
+ quiet(t);const restore=useFrameClock();t.after(restore);
+ const g=createChapter2({at:'E22/gate'}),said=[];t.after(()=>g.dispose());g.story.flash=text=>said.push(text);
+ stand(g,0,50);await g.until(()=>g.stage.raiding,300);assert.deepEqual(said,[g.content.WORDS.gate]);
+ await g.until(()=>g.battle.encounters.length===3,100);const one=g.foes.made[0];one.encounter.brain.hp=0;one.encounter.active=false;g.story.defeat({kind:one.kind,family:'goblin'});one.encounter.corpseGone=true;
+ g.title();g.resume();stand(g,0,50);await g.until(()=>g.stage.raiding,300);assert.equal(said.length,1);assert.ok(await play(g));
+});
