@@ -15,7 +15,8 @@ import '@babylonjs/core/Shaders/ShadersInclude/fogFragment.js';
 // The dark she rises out of in her turn (v03/elena-turn-cut.js): x how dark 0..1, y..z the heights in the world between which the
 // light gives way to it. All zero outside that cut: her approved colour comes out bit for bit.
 const night=new Float32Array(4);
-export function setMourningNight(amount=0,from=0,to=1){night[0]=amount;night[1]=from;night[2]=Math.max(from+.01,to);}
+// below: what is left of the dark under that height.
+export function setMourningNight(amount=0,from=0,to=1,below=0){night[0]=amount;night[1]=from;night[2]=Math.max(from+.01,to);night[3]=Math.min(amount,below);}
 export const MOURNING_REFERENCE_LOOK=Object.freeze({...CHARACTER_STYLE_DEFAULTS.mourning,pbr:false});
 const vertexSource=`precision highp float;
 attribute vec3 position;attribute vec3 normal;
@@ -103,7 +104,12 @@ void main(){
  vec3 over=max(softLit-vec3(.62),vec3(0.));
  vec3 toned=clamp(min(softLit,vec3(.62))+.38*(over/(over+vec3(.38))),0.,1.);
  vec4 color=vec4(paintToSRGB(mix(rawLit,toned,paintCrisp)),alpha);
- if(paintNight.x>0.)color.rgb*=mix(vec3(1.),vec3(.115,.085,.20),paintNight.x*smoothstep(paintNight.y,paintNight.z,paintPosition.y));
+ if(paintNight.x>0.){
+  // In the dark only the moon draws her: two painted steps on the sides turned to it, violet dark on the others.
+  float moon=dot(normalize(paintNormal)*(gl_FrontFacing?1.:-1.),vec3(-.3401,.8602,.3801));
+  vec3 shade=mix(mix(vec3(.15,.10,.24),vec3(.42,.38,.60),smoothstep(-.12,-.02,moon)),vec3(.90,.89,1.02),smoothstep(.40,.50,moon));
+  color.rgb*=mix(vec3(1.),shade,mix(paintNight.w,paintNight.x,smoothstep(paintNight.y,paintNight.z,paintPosition.y)));
+ }
  #include<fogFragment>
  color.rgb=mix(color.rgb,vec3(1.),paintHitFlash);
  color.rgb=caveFogShadeSurface(color.rgb,paintPosition,0.);

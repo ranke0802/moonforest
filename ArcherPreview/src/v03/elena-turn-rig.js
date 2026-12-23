@@ -31,7 +31,7 @@ export function createTurnRig(){
   // What came of it (world): the shoulder, the elbow, the wrist, the fingertips, and the idle's own wrist.
   shoulder:new Vector3(),elbow:new Vector3(),wrist:new Vector3(),tip:new Vector3(),home:new Vector3(),homeElbow:new Vector3(),homeQ:new Quaternion(),upperQ:new Quaternion(),foreQ:new Quaternion()}));
  const back=BACK.map(()=>({node:null,q:new Quaternion(),parentQ:new Quaternion()})),hair=[],cloth=[],kept=[];
- const body={scale:1,torso:1,x:0,y:0,z:0,pitch:0,roll:0,turn:0},bow={spine:0,chest:0,neck:0,head:0,side:0,hang:0},arms={open:0,node:[null,null]};
+ const body={scale:1,torso:1,strands:1,x:0,y:0,z:0,pitch:0,roll:0,turn:0},bow={spine:0,chest:0,neck:0,head:0,side:0,hang:0},arms={open:0,node:[null,null]};
  let foe=null,animator=null,abdomen=null,halo=null,haloSize=1,head=null,clasp=null;
  // Work values.
  const m=new Matrix(),inv=new Matrix(),a=new Vector3(),b=new Vector3(),c=new Vector3(),d=new Vector3(),axisX=new Vector3(),axisY=new Vector3(),axisZ=new Vector3(),q=new Quaternion(),q2=new Quaternion(),q3=new Quaternion(),bodyQ=new Quaternion(),headAt=new Vector3(),at=new Vector3(),turnQ=new Quaternion(),up=new Vector3(0,1,0),down=new Vector3(0,-1,0),one=new Vector3(1,1,1);
@@ -47,13 +47,18 @@ export function createTurnRig(){
  function local(node,parentQ,worldQ){parentQ.conjugateToRef(q3);q3.multiplyToRef(worldQ,node.rotationQuaternion);}
  // A strand of three joints: hung toward the floor by `hang`, and turned out along the floor where it would go through it.
  function strand(line,parent,hang,k0,S){
-  const floor=foe.actor.position.y+.07,HS=S*animator.actor.scaling.y;let low=false;
+  const floor=foe.actor.position.y+.07,HS=S*body.strands*animator.actor.scaling.y;let low=false;
+  if(body.strands!==1)line[0].scaling.scaleInPlace(body.strands);
   turnQ.copyFrom(parent.absoluteRotationQuaternion);Vector3.TransformCoordinatesToRef(line[0].position,parent.getWorldMatrix(),at);
   if(hang<=0&&at.y-floor>1.75*HS*(line[1]?.position.y??0)+HS*(line[2]?.position.y??0))return;
   for(let k=0;k<line.length;k++){
    const n=line[k],long=(k+1<line.length?line[k+1].position.y:line[k].position.y)*HS;
    turnQ.multiplyToRef(n.rotationQuaternion,q);a.copyFrom(up).applyRotationQuaternionInPlace(q);c.copyFrom(a);
-   if(k===0&&hang>0){Vector3.LerpToRef(a,down,hang,c);if(c.lengthSquared()<1e-6)c.copyFrom(down);}
+   if(k===0&&hang>0){
+    Vector3.LerpToRef(a,down,hang,c);if(c.lengthSquared()<1e-6)c.copyFrom(down);c.normalize();
+    // Never more than the skin round its root can follow: past that it would be drawn out into shards.
+    const dot=clamp(a.x*c.x+a.y*c.y+a.z*c.z,-1),angle=Math.acos(dot);if(angle>1.05){const w=1.05/angle,s0=Math.sin((1-w)*angle),s1=Math.sin(w*angle);c.copyFromFloats(a.x*s0+c.x*s1,a.y*s0+c.y*s1,a.z*s0+c.z*s1);}
+   }
    c.normalize();const least=(floor-at.y)/Math.max(.05,long);
    if(c.y<least){low=true;const y=Math.max(-.98,Math.min(.6,least)),fx=c.x+axisZ.x*.35+k0*.12*axisX.x,fz=c.z+axisZ.z*.35+k0*.12*axisX.z,flat=Math.hypot(fx,fz)||1,w=Math.sqrt(1-y*y);c.copyFromFloats(fx/flat*w,y,fz/flat*w);}
    if(low||hang>0){swing(a,c,q2);q2.multiplyToRef(q,q);local(n,turnQ,q);}
@@ -164,7 +169,7 @@ export function createTurnRig(){
   },
   // The whole pose back to the idle's own.
   rest(){
-   body.scale=body.torso=1;body.x=body.y=body.z=body.pitch=body.roll=body.turn=0;bow.spine=bow.chest=bow.neck=bow.head=bow.side=bow.hang=0;arms.open=0;haloSize=1;
+   body.scale=body.torso=body.strands=1;body.x=body.y=body.z=body.pitch=body.roll=body.turn=0;bow.spine=bow.chest=bow.neck=bow.head=bow.side=bow.hang=0;arms.open=0;haloSize=1;
    for(let i=0;i<limbs.length;i++){const w=limbs[i].want;w.own=1;w.reach=w.claw=w.bend=0;w.size=1;}
   },
   release(){

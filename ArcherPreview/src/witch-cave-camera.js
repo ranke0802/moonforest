@@ -116,7 +116,7 @@ export class CaveCameraGuard {
  }
  // exact: a scripted 0.3 shot (world.v03.cameraFocus) places its own eye, also below the pivot (a low
  // look up at Mourning Elena's fall): no upward lift, the same rock/terrain/ceiling tests.
- follow(baseFocus,dt=0,{stable=false,exact=false}={}){this.base.copyFrom(baseFocus);this.dt=Math.max(0,Math.min(.1,dt));this.stable=stable;this.exact=exact===true;this.ready=true;}
+ follow(baseFocus,dt=0,{stable=false,exact=false,snap=false}={}){if(snap)this.effectiveRadius=Infinity;/* a cut to another shot: no easing out from the last one's distance */this.base.copyFrom(baseFocus);this.dt=Math.max(0,Math.min(.1,dt));this.stable=stable;this.exact=exact===true;this.ready=true;}
  beginFrame(){
   this.endFrame();const {world}=this,camera=world.camera;
   if(this.disposed||!this.ready||!world.cave||world.elenaDomainActive||camera.metadata?.moonforestFirstPerson){this.effectiveRadius=Infinity;this.pitchCorrection=0;this.framing=null;this.lastKey.fill(NaN);return false;}

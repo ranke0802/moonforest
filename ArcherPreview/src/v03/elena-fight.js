@@ -57,6 +57,8 @@ import {createSaintFallPose} from './elena-fall-pose.js';
 import {createElenaDomain,DOMAIN_CRACK_SECONDS} from './elena-domain.js';
 import {playElenaSfx} from './elena-sfx.js';
 import {reducedMotion} from './accessibility.js';
+import {applyHitFlash} from '../hit-feedback.js';
+import {Color3} from '@babylonjs/core/Maths/math.color.js';
 
 export const ELENA_FIGHT=Object.freeze({
  quest:'M08',step:'saint',map:'witch-cave',
@@ -70,7 +72,7 @@ export const ELENA_FIGHT=Object.freeze({
  // before the altar (kneel: the clip and the moment of it), the hero `hero` metres from her, `aside` radians off her front.
  // wait: seconds the flesh goes on heaving for a witch who is late before the dark veil; cap: the longest wait.
  // domainDelay, line, title, hold: seconds after the prayer.
- turn:Object.freeze({lead:.3,kneel:Object.freeze({clip:'Stand_Up9',time:1.46}),hero:7.2,aside:.86,wait:3,cap:22,domainDelay:.05,near:.92,back:.12,crane:3.2,frontBeta:1.54,line:.75,title:1.85,hold:4.6}),
+ turn:Object.freeze({lead:.3,kneel:Object.freeze({clip:'Stand_Up9',time:1.16}),hero:7.2,aside:.86,wait:3,cap:22,domainDelay:.05,near:.92,back:.12,crane:3.2,frontBeta:1.54,line:.75,title:1.85,hold:4.6}),
  // Her fall: the witch's collapse before the veil is `ending` below (it was collapse: 2.2 s); the longest
  // wait for the saint, the pauses before the rift and the shroud, the vanishing.
  // The swap is asked for only once the veil is dark (its fade is .35 s: Astra 0024 saw opacity 0).
@@ -113,6 +115,7 @@ export const ELENA_FIGHT=Object.freeze({
  ending:Object.freeze({clip:5.2,hold:2.4,orbit:6.2,arc:1.1,near:.6,side:.55,close:.93,eye:.5,lookMax:.5,push:.12,
   bars:.78,margin:1.08,pad:.3,halo:.85,focusFloor:1.6,fov:.8,fovMax:1.08,after:1.8,gentle:Object.freeze({sweep:.3})}),
 });
+const VEIN=new Color3(.42,.12,1);
 const clamp01=v=>v<0?0:v>1?1:v,ease=v=>{v=clamp01(v);return v*v*(3-2*v);};
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const shot=(along,side,y,angle,beta,r,fov)=>Object.freeze({along,side,y,angle,beta,r,fov});
@@ -213,7 +216,11 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   }
   if(pose==='kneel'){
    const K=F.turn.kneel,motion={clipTime:K.time,actionId:'story-kneel',loop:false};
-   foe.storyHold=dt=>{motion.clipTime=K.time;foe.animator?.transition?.(K.clip,motion);foe.animator?.update?.(Math.max(dt,.3));};return;
+   // Huddled where she fell: she breathes, and starts at every heave of what is on her back.
+   foe.storyHold=dt=>{const b=fx?.show?.beat??0,H=TURN_CUT.heaves;let start=0;for(let i=0;i<H.length;i++){const u=b-H[i][0];if(u>0&&u<.8)start=Math.max(start,Math.exp(-u*5)*(.4+.6*H[i][1]));}
+    motion.clipTime=K.time+.035*Math.sin(turn.t*2.4)-.16*start;
+    // The magic shows through her with every beat of the heart.
+    if(foe.asset?.meshes)applyHitFlash(foe.asset.meshes,.42*(fx?.show?.heart(b)??0),1,VEIN);foe.animator?.transition?.(K.clip,motion);foe.animator?.update?.(Math.max(dt,.3));};return;
   }
   let clock=0;
   // The boss loop skips a held foe's own AI (BossBattle storyHold): the witch prays; the fallen
@@ -277,7 +284,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   }
   cut.radius=null;cut.limit=null;cut.lower=null;cut.beta=null;cut.betaLimit=null;cut.alpha=null;cut.shake=0;cut.applied=0;cut.camera=null;cut.fov=null;cut.aimed=false;fall.end.halo.length=0;
   cut.veil?.remove();cut.veil=null;cut.veilOn=false;anchor.foe=null;
-  if(kind==='turn'){if(cut.saint)cut.saint.transformDelay=undefined;cut.saint=null;if(complete)onTurnSeen();frameDom?.ending?.(null,null);frameDom?.shade(0);setMourningNight(0);fx?.show?.reset();fx?.rig?.release();}
+  if(kind==='turn'){if(cut.saint){cut.saint.transformDelay=undefined;if(cut.saint.asset?.meshes)applyHitFlash(cut.saint.asset.meshes,0,1);}cut.saint=null;if(complete)onTurnSeen();frameDom?.ending?.(null,null);frameDom?.shade(0);setMourningNight(0);fx?.show?.reset();fx?.rig?.release();}
   unshrink();unpose();
   for(const block of fall.blocks)block.dispose();fall.blocks.length=0;fall.vivian=null;fall.shroud=null;
   fx?.arms.hide();fx?.rift.hide();if(kind==='fall')fx?.domain?.reset?.();frameDom?.bars(false);
@@ -378,8 +385,10 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
    // The flesh has closed over her: the saint goes and the witch comes inside it (EncounterElena.updateDeath, which a held foe
    // does not run).
    if(!cut.asked&&first&&(b>=C.swap||cut.skipped)){cut.asked=true;first.transformRequested=true;first.onTransform?.(first);}
+   if(!witch&&first){const spine=first.nodes?.['mixamorig:Spine2']?.getAbsolutePosition?.();if(spine&&Number.isFinite(spine.y))show?.root(spine.x,spine.y,spine.z);}
    show?.update(b,turn.t,dt,told);
-   const at=cut.at,level=show?.night(b)??0;setMourningNight(witch&&b<C.end+1?(b<C.crawl?1:.93*level+.0001):0,at.y+(b<12.2?.55:.55+4.6*(1-level)),at.y+(b<12.2?1.75:2.1+4.6*(1-level)));
+   // In the dark until the moon climbs from the floor to her face, which it finds last.
+   const at=cut.at,level=show?.night(b)??0;if(!witch)setMourningNight(0);else if(level>0)setMourningNight(.94,at.y-1.6+7*(1-level),at.y-.2+7*(1-level),show.dusk(b));else setMourningNight(show?.dusk(b)??0,-1e6,-1e6+1,1);
    frame().shade(cut.skipped?1:shadeOf(b));
    if(!cut.wiped&&b>=13.72&&!cut.short&&reduced()!==true){cut.wiped=true;frame().wipe?.();}
    if(witch&&b>=C.end){

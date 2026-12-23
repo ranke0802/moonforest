@@ -58,7 +58,7 @@ vec3 skin(vec3 d){
  float r=reach(d),t=massState.x,size=min(1.,r*1.1);
  // Lumps in the lumps, a slow crawl under the skin, and the heave running over it from the back forward.
  float n=mNoise(d*3.1+vec3(0.,t*.10,0.))-.5,m=mNoise(d*7.3-vec3(t*.16,0.,t*.11))-.5;
- r*=1.+(n*.20+m*.085)*(1.-.55*stretch);
+ r*=1.+(n*.17+m*.034)*(1.-.55*stretch);
  r+=size*massState.z*.10*(.5+.5*sin(d.z*3.2+d.x*1.7+t*6.5));
  vec3 p=massCore.xyz+d*r;
  // It rests on the floor: what would go under it is pressed out sideways; the whole hangs a little.
@@ -71,7 +71,7 @@ void main(){
  vec3 d=normalize(position);
  vec3 a=normalize(abs(d.y)<.9?cross(d,vec3(0.,1.,0.)):cross(d,vec3(1.,0.,0.))),b=cross(d,a);
  vec3 p=skin(d);float cr=crease,st=stretch;
- vec3 u=skin(normalize(d+a*.045))-p,v=skin(normalize(d+b*.045))-p,n=cross(u,v);
+ vec3 u=skin(normalize(d+a*.085))-p,v=skin(normalize(d+b*.085))-p,n=cross(u,v);
  n=dot(n,n)>1e-12?normalize(n):d;if(dot(n,d)<0.)n=-n;
  vWorld=p+n*inkWidth;vNormal=n;vSkin=d;vMark=vec3(cr,st,p.y-massState.y);
  gl_Position=viewProjection*vec4(vWorld,1.);
@@ -91,23 +91,23 @@ void main(){
  // Fine bumps bend the light: pores and folds, never a texture.
  float f1=mNoise(q*5.2),f2=mNoise(q*11.5+7.);
  vec3 bend=vec3(f1-.5,mNoise(q*5.2+19.)-.5,mNoise(q*5.2+41.)-.5);
- n=normalize(n+bend*.55);
+ n=normalize(n+bend*.13+.05*vec3(f2-.5,mNoise(q*11.5+23.)-.5,mNoise(q*11.5+31.)-.5));
  float crease=vMark.x*(1.-.6*vMark.y),stretch=vMark.y;
  vec3 moon=normalize(vec3(-.34,.86,.38));
- float lit=dot(n,moon)*.5+.5;lit-=crease*.26;lit+=(f2-.5)*.10;
+ float lit=dot(n,moon)*.5+.5;lit-=crease*.24;lit+=(f1-.5)*.05;
  // Painted bands: night plum, bruise, flesh, the pale of her own skin where it is thin.
- vec3 night=vec3(.105,.050,.155),bruise=vec3(.335,.150,.300),flesh=vec3(.640,.385,.455),pale=vec3(.880,.720,.760);
+ vec3 night=vec3(.125,.062,.185),bruise=vec3(.360,.195,.375),flesh=vec3(.640,.455,.560),pale=vec3(.880,.785,.835);
  vec3 col=mix(night,bruise,smoothstep(.30,.36,lit));
- col=mix(col,flesh,smoothstep(.52,.585,lit)*(.70+.30*f1));
- col=mix(col,pale,smoothstep(.77,.83,lit)*.85*massLight.y);
+ col=mix(col,flesh,smoothstep(.55,.62,lit)*(.84+.16*f1));
+ col=mix(col,pale,smoothstep(.80,.87,lit)*.85*massLight.y);
  // Old bruises: patches that keep the colour of a day-old blow.
- float patchy=smoothstep(.50,.70,mNoise(q*1.7+3.));col=mix(col,col*vec3(.60,.46,.82),patchy*.75);
+ float patchy=smoothstep(.34,.80,mNoise(q*1.5+3.));col=mix(col,col*vec3(.66,.50,.84),patchy*.62);
  // Drawn tight over what pushes from inside: paler, thin, light behind it.
- col=mix(col,mix(vec3(.60,.42,.66),vec3(.93,.80,.90),smoothstep(.5,.75,lit)),stretch*.62);
+ col=mix(col,mix(vec3(.46,.30,.54),mix(vec3(.68,.50,.68),vec3(.93,.82,.90),smoothstep(.74,.80,lit)),smoothstep(.50,.56,lit)),stretch*.55);
  // Veins: ridges of noise, thick ones branching into hair. The magic runs through them with the heart.
  vec3 w=q+.35*vec3(mNoise(q*2.1),mNoise(q*2.1+5.),mNoise(q*2.1+9.));
  float v1=1.-abs(2.*mNoise(w*2.3)-1.),v2=1.-abs(2.*mNoise(w*5.1+13.)-1.);
- float big=smoothstep(.90,.985,v1),hair=smoothstep(.92,.99,v2)*smoothstep(.55,.9,v1);
+ float big=smoothstep(.925,.99,v1),hair=smoothstep(.935,.995,v2)*smoothstep(.50,.9,v1);
  float run=.35+.65*smoothstep(.2,1.,sin(q.y*2.6+q.x*1.9-t*4.2)*.5+.5),vein=max(big,hair*.7);
  col=mix(col,vec3(.20,.07,.34),vein*.72);
  float hot=vein*run*(.35+.9*massLight.w)*massLight.x;
@@ -116,8 +116,8 @@ void main(){
  col+=vec3(.30,.09,.62)*crease*(.10+.42*massLight.w)*massLight.x;
  col+=vec3(.36,.16,.66)*stretch*(.16+.34*massLight.w)*massLight.x;
  // Wet: a hard moonlit gloss and a cold rim.
- vec3 h=normalize(moon+e);float gloss=pow(max(0.,dot(n,h)),46.);
- col+=vec3(.80,.84,1.)*smoothstep(.34,.52,gloss*(.6+.8*f2))*.62*massLight.y;
+ vec3 h=normalize(moon+e);float gloss=pow(max(0.,dot(n,h)),70.);
+ col+=vec3(.80,.84,1.)*smoothstep(.42,.60,gloss*(.75+.5*f2))*.46*massLight.y;
  float rim=1.-max(0.,dot(normalize(vNormal),e));
  col+=vec3(.26,.24,.52)*smoothstep(.62,.80,rim)*.42*massLight.y;
  col=mix(col,vec3(.045,.022,.075),smoothstep(.83,.96,rim)*.85);
@@ -221,7 +221,8 @@ void main(){
   vKind.g=life;
  }else if(color.a>.25){
   vec3 side=normalize(vec3(view[0][0],0.,view[2][0]));float spread=mix(1.5,.75,uv.y);
-  p=side*(uv.x-.5)*2.*spread+vec3(-.9,0.,-.5)*uv.y+vec3(0.,uv.y*7.5,0.);
+  // Behind her, never a pane before her face.
+  p=side*(uv.x-.5)*2.4*spread+normalize(vec3(view[0][2],0.,view[2][2]))*-1.7+vec3(-.7,0.,0.)*(uv.y-.25)+vec3(0.,uv.y*7.5,0.);
  }
  vP=p;gl_Position=viewProjection*vec4(veilAt.xyz+p,1.);
 }`;
@@ -247,7 +248,7 @@ void main(){
   float n=mNoise(vec3(p*1.5,t*.22)),m=mNoise(vec3(p*4.1-t*.18,t*.3));
   // The pool of moonlight.
   float pool=(1.-smoothstep(.9,2.7,r+(n-.5)*.35))*veilFloor.x;
-  o.rgb+=vec3(.30,.36,.62)*pool*(.62+.38*m);
+  o.rgb+=vec3(.215,.265,.43)*pool*(.55+.45*m);
   // Her shadow, which has too many arms: they grow, bend at an elbow and open their fingers.
   if(veilFloor.y>.002){
    float d=seg(p,vec2(0.,.12),vec2(0.,-.42),.27,.20);d=min(d,length(p-vec2(0.,-.70))-.15);
@@ -256,9 +257,9 @@ void main(){
     float a=-1.5708+(k-4.)*.62+.10*sin(t*1.7+k*2.1),len=(1.15+.75*fract(k*.617))*g;
     vec2 dir=vec2(cos(a),sin(a)),nor=vec2(-dir.y,dir.x)*(mod(k,2.)<.5?1.:-1.);
     vec2 el=dir*len*.52+nor*len*(.20+.05*sin(t*2.3+k)),ha=dir*len+nor*len*.02;
-    d=min(d,seg(p,dir*.10,el,.10,.062));d=min(d,seg(p,el,ha,.062,.040));
+    d=min(d,seg(p,dir*.10,el,.085,.044));d=min(d,seg(p,el,ha,.046,.026));
     vec2 f=normalize(ha-el),fn=vec2(-f.y,f.x);
-    for(int j=0;j<4;j++){float s=(float(j)-1.5)*(.055+.018*sin(t*3.+k));d=min(d,seg(p,ha+fn*s*.6,ha+f*(.20-.04*abs(float(j)-1.5))*g+fn*s*2.3,.022,.010));}
+    for(int j=0;j<4;j++){float s=(float(j)-1.5)*(.055+.018*sin(t*3.+k));d=min(d,seg(p,ha+fn*s*.6,ha+f*(.27-.05*abs(float(j)-1.5))*g+fn*s*2.6,.017,.005));}
    }
    float sh=(1.-smoothstep(-.012,.035,d+(m-.5)*.03))*min(1.,veilFloor.y*4.);
    float glow=smoothstep(.16,.0,abs(d-.02))*veilFloor.y*.16;

@@ -1555,7 +1555,7 @@ function syncCameraFocus(dt,options){
   const pitchFollow=cameraFollow.pitchFollow??={snap:false,exact:false};pitchFollow.snap=options?.snap||scripted?.snap===true;pitchFollow.exact=!!scripted;
   cameraPitch.follow(target,focusDt,pitchFollow);
   const caveCamera=world.caveCamera;
-  if(caveCamera){const caveFollow=cameraFollow.caveFollow??={stable:false,exact:false};caveFollow.stable=!cameraFollow.settings.followMotion;caveFollow.exact=!!scripted;caveCamera.follow(target,focusDt,caveFollow);}
+  if(caveCamera){const caveFollow=cameraFollow.caveFollow??={stable:false,exact:false,snap:false};caveFollow.stable=!cameraFollow.settings.followMotion;caveFollow.exact=!!scripted;caveFollow.snap=scripted?.snap===true;caveCamera.follow(target,focusDt,caveFollow);}
   const outdoorCamera=world.outdoorCamera;
   if(outdoorCamera){const outdoorFollow=cameraFollow.outdoorFollow??={exact:false,bodyScale:1};outdoorFollow.exact=!!scripted;outdoorFollow.bodyScale=playerDimensions(actor).ratio;outdoorCamera.follow(target,focusDt,outdoorFollow);}
 }
