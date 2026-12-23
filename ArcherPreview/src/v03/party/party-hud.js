@@ -1,6 +1,7 @@
 // Who is being played (0.4, chapter 2): the two companions' pictures with their health, and the saint's healing button.
 // A tap on the other picture, or Tab, changes hands. Text and styles are written only when they change.
 import {t} from '../i18n.js';
+import {personTitle} from '../party-gear.js';
 import {PORTRAITS} from '../portraits.js';
 
 const FACE=Object.freeze({elena:'saint',joachim:'joachim',rika:'hero'});
@@ -108,8 +109,10 @@ export function createPartyHud({doc,host,onPick=()=>{},onSkill=()=>{}}){
    if(key!==names){names=key;for(const [id,item] of rows)if(!list.includes(id)){item.button.remove();rows.delete(id);}for(const id of list)if(!rows.has(id))rows.set(id,row(id));active=null;}
    // One companion alone needs no pictures to choose from.
    const hide=!shown||list.length<2;if(root.hidden!==hide)root.hidden=hide;
-   if(who!==active){active=who;for(const [id,item] of rows){item.button.classList.toggle('is-active',id===who);item.button.setAttribute('aria-pressed',String(id===who));item.button.setAttribute('aria-label',t('party.name.'+id)+(id===who?'':' · '+t('party.swap')));item.button.title=item.button.getAttribute('aria-label');}}
-   for(const [id,item] of rows){const mode=id===ghost?'gone':id===call?'called':!swap?'shut':'';if(item.mode!==mode){item.mode=mode;for(const name of ['gone','called','shut'])item.button.classList.toggle('is-'+name,mode===name);if(mode==='gone'||mode==='called')item.button.setAttribute('aria-label',t('party.name.'+id));}}
+   if(who!==active){active=who;for(const [id,item] of rows){item.button.classList.toggle('is-active',id===who);item.button.setAttribute('aria-pressed',String(id===who));}}
+   for(const [id,item] of rows){const mode=id===ghost?'gone':id===call?'called':!swap?'shut':'';if(item.mode!==mode){item.mode=mode;for(const name of ['gone','called','shut'])item.button.classList.toggle('is-'+name,mode===name);}
+    // What they are called goes with the story (i18n.js speaker).
+    const label=(personTitle(id)??id)+(mode||id===who?'':' · '+t('party.swap'));if(item.label!==label){item.label=label;item.button.setAttribute('aria-label',label);item.button.title=label;}}
    if(fresh&&rows.has(fresh)){const button=rows.get(fresh).button;button.classList.remove('is-new');void button.offsetWidth;button.classList.add('is-new');}
    const noHeal=!shown||!heals;if(heal.hidden!==noHeal){heal.hidden=noHeal;heal.title=t('party.heal');heal.setAttribute('aria-label',t('party.heal'));}
   },

@@ -23,7 +23,7 @@ import {guideRoadWeight} from './guide-roads.js';
 import {createGuideCue,guideLight} from './guide-light-mode.js';
 import {PLAINS_MONSTER_GROUPS} from '../plains-monster-spawns.js';
 import {PORTRAITS,portraitFor} from './portraits.js';
-import {t,speaker,language} from './i18n.js';
+import {t,speaker,language,setCalled} from './i18n.js';
 import {SERVICE_MENUS,STORY_SERVICES,serviceMenu,smithingMenu,baltanMenu,doppelgangerDifficultyMenu} from './service-menu.js';
 import {clearAlpha} from './title-camera.js';
 import {createAuthoredPlacementNavigation} from '../authored-placement-navigation.js';
@@ -192,6 +192,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  // 0.3 Witch Cave 4-chamber sealed dungeon & Saint Elena clue relics (cave-dungeon.js).
  const caveDungeon=createCaveDungeon({api,hud,t,storage:()=>save.journey,touch,doc,onModalChange:open=>api.input?.setSuspended?.(open)});
  const waves=createWaveErrand({api,storage:()=>save.journey,hud,content,results:rows=>errandResults(rows),announce:(parts,summary)=>announceReward(parts,summary),refresh:()=>refreshErrands(),focus:id=>selectPage(id)});
+ setCalled(name=>content.CALLED?.(name,log)??null);
  // The told chapter's own hands (0.4, party/): stage (stage-director.js), party (who is played), set by boot.js.
  let told=null;
  const cast=[];let mapId=null,near=null,started=false,talking=false,disposed=false,sparringTold=false,life=0; // life: one per start(), so a scene left at the title does not come back into the next

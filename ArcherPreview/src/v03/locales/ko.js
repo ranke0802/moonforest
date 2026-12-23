@@ -111,7 +111,7 @@ export default {
   'prompt.clearFoes':'주변의 적을 먼저 물리치세요',
   'prompt.actionInspect':'살펴보기','prompt.inspect':({name})=>name+' 살펴보기',
   // Character menu, village shops and items (2026-11-24).
-  'char.aria':'캐릭터 메뉴','char.pages':'캐릭터 화면','char.tab.Status':'상태','char.tab.Inventory':'가방','char.tab.Skills':'스킬','char.warrior':'전사','char.health':'체력','char.stamina':'스태미나',
+  'char.aria':'캐릭터 메뉴','char.pages':'캐릭터 화면','char.tab.Status':'상태','char.tab.Inventory':'가방','char.tab.Skills':'스킬','char.health':'체력','char.stamina':'스태미나',
   'char.attack':'공격력','char.defense':'방어력','char.critical':'치명타','char.criticalRule':'등 뒤에서 공격 (1.3배)','char.blow.quick':'연속 베기 피해','char.blow.guard':'자세 베기 피해','char.blow.heavy':'강공격 피해','char.blow.dark-bolt':'마법 피해','char.blow.dark-lance':'모은 마법 피해','char.blow.bolt':'빛 피해','char.blow.lance':'모은 빛 피해','char.view':'전사 모습. 끌어서 돌리고, 두 손가락이나 휠로 확대합니다. 키보드: 방향키와 + 또는 -.','char.worn':'착용 장비',
   'char.slot.sword':'검','char.slot.shield':'방패','char.slot.helmet':'투구','char.slot.armor':'갑옷','char.slot.gloves':'장갑','char.slot.boots':'장화','char.slot.charm1':'부적 I',
   // A chapter played by two (party-gear.js, 2026-12-23): whose things are whose.
@@ -232,5 +232,5 @@ export default {
   'alchemy.hint.bearBile':'약초에 곰의 활력과 야수의 뼈 기운이 어우러지는 영약.','alchemy.hint.moonElixir':'달빛 약초, 고대 마력 조각, 평원의 활력이 하나 되는 황금 비약.','alchemy.hint.crimsonTonic':'달빛 약초에 어두운 음기의 송곳니와 무덤 흙을 섞은 진홍 강장제.',
  },
  // Display names (2026-12-09, user: Role · Name; omit role when none): speaker keys stay as written in data/chapter1.js (portraits).
- story:{speakers:{"제프리":"정찰병 · 제프리","약초사":"약제사 · 제나","여관 주인":"여관주인 · 밀로나","양아버지":"검술교관 · 발탄","마부":"마부 · 군타","촌장":"촌장 · 오르반","대장장이":"대장장이 · 가릭","할머니":"할리파 할머니","나":"리카"}},
+ story:{speakers:{"제프리":"정찰병 · 제프리","약초사":"약제사 · 제나","여관 주인":"여관주인 · 밀로나","양아버지":"검술교관 · 발탄","마부":"마부 · 군타","촌장":"촌장 · 오르반","대장장이":"대장장이 · 가릭","할머니":"할리파 할머니","나":"중급 용병 · 리카","리카":"중급 용병 · 리카","요아힘":"중급 검사 · 요아힘","할리안":"수비대장 · 할리안","견습성녀 엘레나":"견습성녀 · 엘레나"}},
 };

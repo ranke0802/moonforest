@@ -136,7 +136,7 @@ export function createCharacterMenu({root,read,equip,equipItem,unequipItem,regis
     // Only what goes on this one.
     if(state.fits)items=items.filter(state.fits);
     const stats=make('section','mf-menu-card mf-menu-stats'),details=make('dl'),two=people(state,'Status');
-    if(two)stats.append(two,details);else stats.append(make('h2','',state.name?speaker(state.name):t('char.warrior')),details);
+    if(two)stats.append(two,details);else stats.append(make('h2','',speaker(state.name||'리카')),details);
     const progress=state.progression;
     if(progress){
       stat(details,t('char.progressLevel'),progress.level>=progress.cap?progress.level+' (MAX)':progress.level);

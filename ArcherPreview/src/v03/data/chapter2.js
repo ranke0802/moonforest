@@ -232,6 +232,8 @@ export function elenaJournal(lang){
   PEACE:{map:'great-plains',x:-27,z:-19,radius:14,dens:Object.freeze(['plains-lookout-bear','plains-riverbank-bear'])},
   RIVAL_AT:PLACES.rival,
   FAMILIAR:'E26/captain',
+  // Elena is the apprentice saint until the night she gives herself away (E32), and again once all is told and it is spring.
+  CALLED:(name,log)=>name==='엘레나'&&(!log||log.finished||!log.hasReached('E32'))?'견습성녀 엘레나':null,
   // From here on the ribbon is on Joachim's arm; she ties it in the scene before (act1.js c2-meet, cue ribbon).
   RIBBON:'E22/cover',
   // Tab after that evening.
