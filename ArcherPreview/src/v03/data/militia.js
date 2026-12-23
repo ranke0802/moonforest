@@ -35,8 +35,8 @@ export const CALLS=Object.freeze({
  'E24/hold':Object.freeze({who:['youth','guard-1','guard-2'],ring:'youth',share:.26,spare:true}),
  'E26/raid':Object.freeze({who:['guard-1','guard-2','youth','chief','innkeeper','smith','halian'],ring:'guard-1',share:.30}),
 });
-// Days (in the game's own count) a bad wound keeps somebody out of the fights; her light after a fight takes one of them away.
-export const HEALING=Object.freeze({days:2,light:1,reach:3.6,fightReach:7,fightShare:.34});
+// Days (in the game's own count; told: in a chapter whose days are its quests) a bad wound keeps somebody out of the fights; her light after a fight takes one of them away.
+export const HEALING=Object.freeze({days:1,told:2,light:1,reach:3.6,fightReach:7,fightShare:.34});
 // Where the wounded live until they are well: fighter id -> {x, z, yaw, pose:'stand'|'sit'} on the village map: on the foot of a cot,
 // in the open ward and in the clinic. Not named: at his own place.
 const onCot=i=>{const cot=cots[i];return Object.freeze({x:cot.x+Math.sin(cot.yaw)*.78,z:cot.z+Math.cos(cot.yaw)*.78,yaw:cot.yaw,pose:'sit'});};

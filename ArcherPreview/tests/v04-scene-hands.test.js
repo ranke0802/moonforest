@@ -57,7 +57,7 @@ test('the ribbon’s shot begins with her hands at the ribbon, not on their way 
 });
 // User 2026-12-23: "성녀가 종을 잡고 있지 않음."
 test('both her hands hold the bell’s rope, before the pull, all through it and after',async t=>{
- const s=await scene(t),e=s.bodies.get('elena'),bell=new TransformNode('v03-scenery-watch-bell',root(e).getScene());hung=SCENERY_ITEMS.find(row=>row.id==='watch-bell');bell.position.set(hung.x,hung.lift,hung.z);
+ const s=await scene(t),e=s.bodies.get('elena'),bell=new TransformNode('v03-scenery-watch-bell',root(e).getScene());const hung=SCENERY_ITEMS.find(row=>row.id==='watch-bell');bell.position.set(hung.x,hung.lift,hung.z);
  await Promise.all([s.director.open({set:'tower',cam:'bell',e:{pose:'ring',look:'j',at:[.215,-.275,215]},j:{pose:'sleepWall',at:[-.46,.42,175]}}),wait(0)]);assert.ok(s.director.active);s.frames(60);
  // How far the rope runs from the hollow of each fist: between the palm and the bent fingers.
  const held=()=>{bell.computeWorldMatrix(true);const m=bell.getWorldMatrix(),top=bell.getAbsolutePosition(),way=Vector3.TransformNormal(new Vector3(0,-1,0),m).normalize();return ['L','R'].map(k=>{const joint=name=>{const n=e.rig.joint(name).node;n.computeWorldMatrix(true);return n.getAbsolutePosition();},one=joint('hand_f1'+k),two=joint('hand_f2'+k),wrist=joint(k==='L'?'LeftHand':'RightHand'),hollow=one.add(two).scale(.5).add(wrist.subtract(one).scale(.3)),off=hollow.subtract(top),along=Vector3.Dot(off,way);assert.ok(along>.6&&along<.93,k+' '+along.toFixed(2)+' m down the rope');return off.subtract(way.scale(along)).length();});};
