@@ -9,6 +9,9 @@ import {GoldLoot} from '../src/gold-loot.js';
 import {chapterProgress,questKey} from '../src/v03/chapter-progress.js';
 import {elenaJournal} from '../src/v03/data/chapter2.js';
 import {QUESTS} from '../src/v03/data/chapter1.js';
+import {parseHTML} from 'linkedom';
+import {createChapterEnd} from '../src/v03/chapter-end.js';
+import {LANGUAGES,useLanguage} from '../src/v03/i18n.js';
 
 function memory(rows={}){
  const map=new Map(Object.entries(rows));
@@ -63,4 +66,15 @@ test('a chapter grows by its own story only',()=>{
  const end=JSON.stringify({v:2,id:'#end',quest:99,step:0,count:0,done:[]}),E2=elenaJournal('ko').QUESTS,store=memory({[questKey(1)]:end,[questKey(2)]:JSON.stringify({v:2,id:E2[2].id,quest:2,step:0,count:0,done:[]}),'v03-errands-v1':JSON.stringify({finished:['S01']})});
  assert.deepEqual(recordedQuestIds(store,{2:E2}),[E2[0].id,E2[1].id]);
  const one=recordedQuestIds(store,{1:QUESTS});assert.ok(one.includes('M01')&&one.includes('S01')&&!one.some(id=>id.startsWith('E')));
+});
+
+// The card at the end of a chapter said "level, gear and gold carry over" after the chapters had been given a bag each.
+test('the end card says what the test above shows: each chapter keeps its own things',async()=>{
+ const {document}=parseHTML('<html><body></body></html>'),said={ko:/장마다 따로/,en:/own level, gear and gold/,ja:/章ごとに別々/,vi:/riêng cho từng chương/,zh:/按章节分别/};
+ try{
+  for(const {id} of LANGUAGES)for(const chapter of [1,2]){
+   await useLanguage(id);const card=createChapterEnd({doc:document,go(){},toTitle(){}});card.open(chapter);
+   assert.match(document.querySelector('.v03-chapter-end-note').textContent,said[id],id+' '+chapter);card.close();assert.equal(document.querySelector('.v03-chapter-end'),null);
+  }
+ }finally{await useLanguage('ko');}
 });
