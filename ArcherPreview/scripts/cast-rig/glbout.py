@@ -34,6 +34,9 @@ if who=='j':
 if who=='j' or S['body'].get('arms'):
     import trinketw
     trinketw.rig(S['body'],S['head'],D,who,US)
+    if who=='e':
+        import capelining
+        capelining.follow(S['body'],list(D['name']))
 bin=bytearray();bv=[];ac=[];mp={}
 def raw(b):
     while len(bin)%4:bin.append(0)

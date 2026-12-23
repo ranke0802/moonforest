@@ -42,8 +42,9 @@ export const CAST=Object.freeze({
  hold:.42,skillHold:.40,reach:15,heal_:.26,
 });
 // Two on one horse (user 2026-12-22): he sits in front with the reins, she behind with her hands at his waist. Measured
-// with scripts/check-penetration.js: body and head 0, hands and thighs under 1 cm into him. Measure again before changing.
-export const PILLION=Object.freeze({behind:.37,raise:-.11,lean:.05,hold:Object.freeze({out:.215,up:-.12,fwd:.22})});
+// with scripts/check-penetration.js: body and head 0, hands under 2 cm into him. Measure again before changing. open: her thighs go round the horse's back;
+// wrap, drop, curl: her palms lie against his sides and her fingers close on them (until then her flat hands stood in the air beside him).
+export const PILLION=Object.freeze({behind:.37,raise:-.06,open:.24,limp:.85,lean:.05,hold:Object.freeze({out:.20,up:-.20,fwd:.22,wrap:.5,drop:.2,curl:.42})});
 const FRONT=Object.freeze({});
 const BASE=(()=>{try{return import.meta.env.BASE_URL??'./';}catch{return './';}})();
 // What the warrior does that a caster has no clip for.

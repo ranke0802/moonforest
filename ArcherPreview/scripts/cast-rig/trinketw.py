@@ -30,7 +30,9 @@ def items(B,W,name,who):
         for l,x0,x1,y0 in(('R',-.029,.003,.822),('L',.006,.041,.802)):
             tie=one&(x>x0)&(x<x1)&(y>y0)&(y<.998)&(z>0)&(up_>.0022);out.append(('cloth_tie'+l,'cloth_sk0A',((x0+x1)/2*.6,1.0,float(z[tie].max())),tie*ss(1.0,.955,y)));print('tie',l,tie.sum(),(up_[tie].max()*1000).round(1),'mm high')
         hood=one&(y>1.29)&(y<1.40)&(z<-.02)&(lum>150)&(r-b>14);out.append(('cloth_hood','Spine2',(.003,1.385,-.035),soft(B,hood,2,g)*.7*ss(-.03,-.10,z)*ss(1.395,1.35,y)));print('hood',hood.sum())
-        bl=(one|(pt==12))&(y>1.066)&(y<1.165)&(lum>165)&(r-b>14);out.append(('cloth_waist','Spine1',(.003,1.17,.0),soft(B,bl,1,g)*.85*ss(1.165,1.10,y)*ss(1.062,1.080,y)));print('blouse',bl.sum())
+        # (never the cape: its back hem has the blouse's colour, and held at the waist it let the lining through)
+        cape=sum(W[:,i] for i,n in enumerate(name) if n.startswith('cloth_cape'))
+        bl=(cape<.04)&(one|(pt==12))&(y>1.066)&(y<1.165)&(lum>165)&(r-b>14);out.append(('cloth_waist','Spine1',(.003,1.17,.0),soft(B,bl,1,g)*.85*ss(1.165,1.10,y)*ss(1.062,1.080,y)*(cape<.04)));print('blouse',bl.sum())
     else:
         hand=sum(W[:,i] for i,n in enumerate(name) if any(q in n for q in('Hand','ForeArm','Arm')))>.1;leg=sum(W[:,i] for i,n in enumerate(name) if 'Leg' in n)>.6;free=~hand&~leg
         m=free&(x<-.112)&(y>.880)&(y<1.014);out.append(('cloth_pouch','cloth_ts6A',(-.135,1.018,.045),soft(B,m,1,g)*ss(1.016,.985,y)*~hand));print('pouch',m.sum())
