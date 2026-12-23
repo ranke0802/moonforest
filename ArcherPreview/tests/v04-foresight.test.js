@@ -110,8 +110,11 @@ test('many foes at once stay within one mesh, and its frame makes nothing new',a
  const fore=createForesight({scene,encounters:()=>list,ground:()=>0,now:()=>clock,plain:true});t.after(()=>fore.dispose());await fore.preparation;
  for(let i=0;i<30;i++){clock+=1000*DT;fore.update();}assert.equal(fore.live,FORESIGHT.slots);assert.ok(fore.inspect().strips<=FORESIGHT.strips);assert.ok(fore.mesh.getVerticesData('position').every(Number.isFinite));
  const buffers=()=>['position','cue','look'].map(kind=>fore.mesh.getVertexBuffer(kind));const kept=buffers();
- globalThis.gc?.();const from=process.memoryUsage().heapUsed;for(let i=0;i<600;i++){clock+=1000*DT;fore.update();}
- buffers().forEach((buffer,i)=>assert.equal(buffer,kept[i]));assert.ok(process.memoryUsage().heapUsed-from<12e6,'600 frames of eight blows: '+((process.memoryUsage().heapUsed-from)/1e6).toFixed(1)+' MB');
+ // The engine's own compiling and a collection that falls into the window move one reading by several MB (it failed once in
+ // four on unchanged code): the frames are warmed first, and what every one of three windows makes is what the frame makes.
+ const frames=count=>{for(let i=0;i<count;i++){clock+=1000*DT;fore.update();}},made=[];frames(400);
+ for(let i=0;i<3;i++){globalThis.gc?.();const from=process.memoryUsage().heapUsed;frames(600);made.push(process.memoryUsage().heapUsed-from);}
+ buffers().forEach((buffer,i)=>assert.equal(buffer,kept[i]));const least=Math.min(...made.map(Math.abs));assert.ok(least<12e6,'600 frames of eight blows: '+(least/1e6).toFixed(1)+' MB');
 });
 
 test('without a graphics chip there are only the strokes; the red is the one of the sword ring',()=>{
