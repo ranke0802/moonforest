@@ -157,7 +157,7 @@ export function createTurnShow({mass,veil,rig,cut=TURN_CUT,heightAt=()=>0}){
   // Each limb that finds the floor heaves her up a little; she sags back.
   for(let i=0;i<4;i++){const u=b-L[i].land;if(u>0)lift+=.13*push(u/.5)*(1-.55*ease((u-.5)/.7));}
   const up=.30*ease(span(b,11.05,11.75))+.70*ease(span(b,11.95,13.35)),shudder=.012*Math.sin(t*23)*Math.exp(-Math.max(0,b-11.05)*2.2)*(b>11.05?1:0);
-  B.scale=scale(b);B.torso=torso(b);B.strands=b<9.2?.06:b<10.86?.16:mix(.18,1,ease(span(b,12.25,13.5)));B.y=mix(-1.20+lift*.6,0,up)+shudder;B.z=mix(.02,0,up);B.x=.05*Math.sin(t*1.3)*(1-up);
+  B.scale=scale(b);B.torso=torso(b);B.strands=b<9.2?.06:b<10.86?.14:mix(.13,1,ease(span(b,12.2,13.5)));B.y=mix(-1.20+lift*.6,0,up)+shudder;B.z=mix(.02,0,up);B.x=.05*Math.sin(t*1.3)*(1-up);
   B.pitch=mix(.30,0,ease(span(b,11.6,13.0)));B.roll=(1-up)*(.07*Math.sin(b*2.6)+.05*Math.sin(b*5.3+1));B.turn=0;
   // The back straightens from below: spine, chest, neck; the head stays bowed until the prayer.
   const j=(from,to)=>{const u=span(b,from,to);return 1-(.86*push(u*.9)+.14*ease(u));};

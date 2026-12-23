@@ -105,8 +105,8 @@ void main(){
  // Old bruises: patches that keep the colour of a day-old blow.
  float patchy=smoothstep(.34,.80,mNoise(q*1.5+3.));col=mix(col,col*vec3(.66,.50,.84),patchy*.62);
  // Folds: long dark creases where the skin sags over itself.
- float fold=smoothstep(.88,.985,1.-abs(2.*mNoise(vec3(q.x*1.25,q.y*2.6,q.z*1.25)+31.)-1.));
- col=mix(col,vec3(.20,.085,.25),fold*.58*(1.-stretch));
+ float fold=smoothstep(.80,.99,1.-abs(2.*mNoise(vec3(q.x*1.25,q.y*2.6,q.z*1.25)+bend*.5+31.)-1.))*smoothstep(.30,.62,f1*.6+mNoise(q*1.1+17.)*.6);
+ col=mix(col,col*vec3(.50,.36,.62),fold*.62*(1.-stretch));
  // Drawn tight over what pushes from inside: paler, thin, light behind it.
  col=mix(col,mix(vec3(.46,.30,.54),mix(vec3(.68,.50,.68),vec3(.93,.82,.90),smoothstep(.74,.80,lit)),smoothstep(.50,.56,lit)),stretch*.55);
  // Veins: ridges of noise, thick ones branching into hair. The magic runs through them with the heart.
