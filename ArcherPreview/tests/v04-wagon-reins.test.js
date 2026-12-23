@@ -2,11 +2,14 @@
 // of the horse in everything it does; off his hands they fall over the shafts or to the ground; nothing of them stays behind.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ArcRotateCamera,NullEngine,Scene,TransformNode,Vector3} from '@babylonjs/core';
+import {readFileSync} from 'node:fs';
+import {ArcRotateCamera,NullEngine,RawTexture,Scene,TransformNode,Vector3} from '@babylonjs/core';
+import {GLTFLoader} from '@babylonjs/loaders/glTF/2.0/glTFLoader.js';
 import {createDirectCastWorld} from '../src/v03/cast-direct.js';
 import {createPartyBody} from '../src/v03/party/party-body.js';
 import {WAGON_SEAT} from '../src/v03/wagon-model.js';
 import {createReinsGrip,createReinsman,createWagonReins} from '../src/v03/wagon-reins.js';
+import {createWagonHorse} from '../src/v03/wagon-horse.js';
 import {bareCast} from './helpers/cast-rig.js';
 
 const AHEAD=3.55,FRONT=9,BACK=11,POINTS=25;
@@ -78,4 +81,17 @@ test('the pose is over his seated clip while he drives and gone when he does not
  man.drive(b);assert.equal(a.visual.over,null);assert.equal(typeof b.visual.over,'function');man.leave();assert.equal(b.visual.over,null);assert.equal(held.at(-1),null);
  // Thrown off the bench: the fall lays its own pose over him first.
  man.drive(a);const fall=()=>{};a.visual.overlay(fall);man.letGo();man.leave();assert.equal(a.visual.over,fall);
+});
+
+test('the wagon horse of the game brings them and takes them away with it: three visits, nothing kept; the ridden horse has its own',async t=>{
+ const engine=new NullEngine(),scene=new Scene(engine);scene.useRightHandedSystem=true;new ArcRotateCamera('c',0,1,8,Vector3.Zero(),scene);t.after(()=>{scene.dispose();engine.dispose();});
+ const file=readFileSync(new URL('../src/v03/models/wagon-horse-rig.glb',import.meta.url));t.mock.method(globalThis,'fetch',async()=>new Response(file));
+ t.mock.method(GLTFLoader.prototype,'_loadTextureAsync',function(_context,_texture,assign){const image=RawTexture.CreateRGBATexture(new Uint8Array([70,45,35,255]),1,1,this.babylonScene,false,false);image.getInternalTexture().isReady=true;assign(image);return Promise.resolve(image);});
+ const signal=new AbortController().signal,count=()=>[scene.meshes.length,scene.materials.length,scene.transformNodes.length,scene.onBeforeCameraRenderObservable.observers.filter(one=>!one._willBeUnregistered).length,scene.onBeforeRenderObservable.observers.filter(one=>!one._willBeUnregistered).length],kept=[];
+ for(let visit=0;visit<3;visit++){
+  const horse=createWagonHorse({scene,wagon:{x:3,z:2,yaw:.6},signal});assert.ok(await horse.ready);assert.ok(horse.reins);assert.equal(scene.meshes.filter(mesh=>mesh.name==='v03-wagon-reins').length,1);assert.equal(horse.reins.mesh.parent,horse.root);
+  horse.reins.update();horse.dispose();scene.render();assert.equal(horse.reins,null);assert.equal(scene.getMeshByName('v03-wagon-reins'),null);assert.equal(scene.materials.some(one=>one.name.startsWith('v03-wagon-reins')),false);kept.push(count());
+ }
+ assert.deepEqual(kept[2],kept[0]);
+ const ridden=createWagonHorse({scene,wagon:{x:0,z:0,exact:true},mounted:true});await ridden.ready;assert.equal(ridden.reins,null);ridden.dispose();
 });
