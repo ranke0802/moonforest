@@ -484,6 +484,8 @@ export default {
   'MoonForest 0.4 전사 3D 게임 화면. WASD로 이동하고 J로 공격합니다.':'MoonForest 0.4, màn hình trò chơi 3D. Di chuyển bằng WASD, tấn công bằng J.',
   // Travel (map-travel.js).
   '지역 경계에서 안전한 도착 위치를 찾지 못했습니다.':'Không tìm thấy vị trí đến an toàn ở ranh giới khu vực.',
+  // HUD editor: the tip card, the prompt and the cave's progress line.
+  '조작 팁':'Mẹo điều khiển','말 걸기 안내':'Gợi ý nói chuyện','동굴 진행 표시':'Tiến độ trong hang',
  },
  legacyPatterns:[[/^다시 불러오기를 눌러 주세요\. (.+)$/s,'Hãy bấm Tải lại. $1'],[/^게임 실행 오류: (.+)$/s,'Lỗi khi chạy: $1'],[/^(\d+) FPS · 기본$/,'$1 FPS · Mặc định'],[/^기본 · (\d+)%$/,'Mặc định · $1%'],[/^화면 준비하는 중 \((\d+)\/(\d+)\)$/,'Đang chuẩn bị màn hình ($1/$2)'],[/^불러오는 중 \(([\d.]+)\/([\d.]+)MB\)$/,'Đang tải ($1/$2 MB)'],[/^불러오는 중 (.+)$/,'Đang tải $1'],[/^회복 (\d)\/4$/,'Hồi $1/4'],[/^회복 물약, 남은 횟수 (\d+)회(, 회복 중)?$/,'Thuốc hồi phục, còn $1']],
 };

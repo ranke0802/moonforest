@@ -491,6 +491,8 @@ export default {
   'MoonForest 0.4 전사 3D 게임 화면. WASD로 이동하고 J로 공격합니다.':'MoonForest 0.4, 3D game view. Move with WASD, attack with J.',
   // Travel (map-travel.js).
   '지역 경계에서 안전한 도착 위치를 찾지 못했습니다.':'No safe place to arrive was found at the edge of the area.',
+  // HUD editor: the tip card, the prompt and the cave's progress line.
+  '조작 팁':'Tips','말 걸기 안내':'Talk and look prompt','동굴 진행 표시':'Cave progress',
  },
  legacyPatterns:[[/^다시 불러오기를 눌러 주세요\. (.+)$/s,'Press Reload. $1'],[/^게임 실행 오류: (.+)$/s,'The game stopped: $1'],[/^(\d+) FPS · 기본$/,'$1 FPS · Default'],[/^기본 · (\d+)%$/,'Default · $1%'],[/^화면 준비하는 중 \((\d+)\/(\d+)\)$/,'Preparing the scene ($1/$2)'],[/^불러오는 중 \(([\d.]+)\/([\d.]+)MB\)$/,'Loading ($1/$2 MB)'],[/^불러오는 중 (.+)$/,'Loading $1'],[/^회복 (\d)\/4$/,'Healing $1/4'],[/^회복 물약, 남은 횟수 (\d+)회(, 회복 중)?$/,'Potion, $1 left']],
 };
