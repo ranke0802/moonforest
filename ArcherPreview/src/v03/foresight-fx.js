@@ -28,7 +28,7 @@ import {acquireVfxAtlas,releaseVfxAtlas} from './vfx-atlas.js';
 export const FORESIGHT=Object.freeze({slots:8,strips:12,trail:.34,wider:2.05,heavier:1.12,draw:.26,wipe:.13,fade:.12,bright:.24,lane:.56,flight:.26,shape:1.13});
 // Painted without a graphics chip, or by the weakest: the strokes alone, no red body.
 // So is a phone or a tablet: a body drawn once more is what it can spare least in a fight.
-const touched=()=>{try{return globalThis.matchMedia?.('(pointer: coarse)')?.matches===true;}catch{return false;}};
+const touched=()=>{try{return globalThis.matchMedia?.('(pointer:coarse)')?.matches===true;}catch{return false;}};
 export const plainSight=(engine,touch=touched())=>touch||/^(software|integrated-low)$/.test(classifyGpuTier(readRendererInfo(engine),engine?.getCaps?.()));
 // Whose blows are seen beforehand, until the user has said yes to the look: wolves, goblins, the hobgoblin. Every other foe says where
 // and from which side with a red stroke on the ground, no more.
