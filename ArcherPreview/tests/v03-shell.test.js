@@ -473,7 +473,7 @@ test('first run: logo → title → attract battle → new game without reload �
  assert.equal(h.shell.pilotMovement!==null,true);
  // The showcase cannot end: player topped up, foe floored, camera orbits.
  const alpha=h.camera.alpha;for(let i=0;i<120;i++)h.shell.update(.016);
- assert.equal(h.battle.combat.hp,500);assert.equal(h.battle.encounters[0].brain.hp,900*TITLE_FOE.hpFloor);assert.ok(h.camera.alpha>alpha);assert.ok(h.camera.radius<17);
+ assert.equal(h.battle.combat.hp,500);assert.equal(h.battle.encounters[0].brain.hp,900*TITLE_FOE.hpFloor);assert.notEqual(h.camera.alpha,alpha);assert.ok(h.camera.radius<17);
  assert.equal(h.save.meta().used,false,'title writes nothing');
  await newGame(h);await settle(40);
  assert.equal(h.shell.screen,'play');assert.equal(h.shell.blocksProgress,false);assert.equal(h.shell.blocksGame,false);assert.equal(h.shell.pilotMovement,null);
@@ -1101,7 +1101,7 @@ test('title keeps world population, extra sounds, score prefetch and camera orbi
  assert.ok(h.log.some(row=>row.startsWith('prefetch:')),'opening score prefetches after reveal');
  assert.equal(soundsAdded,1,'extra 0.3 sounds load once revealed');
  const alphaAfter=h.camera.alpha;for(let i=0;i<30;i++)h.shell.update(.016);
- assert.ok(h.camera.alpha>alphaAfter,'camera orbits once revealed');
+ assert.notEqual(h.camera.alpha,alphaAfter,'camera orbits once revealed (either way: it keeps the beast from before her, boot-attract.js)');
 });
 
 test('completed tutorial never replays on reload; mid-tutorial reload restarts at post-ambush move step with feeding wolf',async t=>{

@@ -428,7 +428,7 @@ export default {
   '건물 텍스처':'Building textures','일반 · 2K':'Standard · 2K','고화질 · 4K':'High · 4K',
   "진단 JSON 다운로드를 요청했습니다.":"The diagnostic JSON download was requested.","파일 저장을 열지 못했습니다. 기록 복사를 눌러 주세요.":"Could not open the download. Select Copy record.",'몬트하임 마을':'Mondheim Village','윈드몬 대평원':'Windmourn Plains',
   '이동':'Move','설정':'Settings','마을':'Village','대평원':'Windmourn Plains','마물의 숲':'Forest of Fiends','마녀의 동굴':"Witch's Cave",'숲의 경계 마을':"Mondheim Village",
-  '고화질':'High','균형':'Balanced','절전':'Battery saver','지역 이동':'Travel','검 공격':'Sword','방패 밀치기 · 말에서 내리기':'Shield bash · dismount','검술 링 (자세 8방향)':'Sword ring (8 guards)','방패 밀치기':'Shield bash','회피':'Dodge','물약':'Potion','달리기':'Run','달리기 이동':'Run','피격':'Hit',
+  '고화질':'High','균형':'Balanced','절전':'Battery saver','지역 이동':'Travel','검 공격':'Sword','방패 밀치기 · 말에서 내리기':'Shield bash · dismount','방패 밀치기':'Shield bash','회피':'Dodge','물약':'Potion','달리기':'Run','달리기 이동':'Run','피격':'Hit',
   '사망':'Defeated','화면을 터치하여 다시 시작':'Tap the screen to try again','불러오는 중':'Loading','불러오는 중…':'Loading…','다시 불러오기':'Reload','오류 상세':'Error details','진단 복사':'Copy diagnostics','전체화면':'Fullscreen',
   '짧게 일반 · 길게 심판 · J':'Tap: attack · Hold: Judgment · J','스테미나가 부족합니다.':'Not enough stamina.','다시 움직일 수 있습니다.':'You can move again.','현재는 이동할 수 없습니다.':'You can’t travel right now.',
   '방어 태세':'Guarding','그로기 · 행동 불가':'Staggered','피격 · 경직':'Hit · Stunned','드래그하여 이동':'Drag to move','한 손가락 시점 조작 · 두 손가락 확대/축소':'One finger: camera · Two fingers: zoom',

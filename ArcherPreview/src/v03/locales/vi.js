@@ -423,7 +423,7 @@ export default {
   '건물 텍스처':'Vân bề mặt công trình','일반 · 2K':'Thường · 2K','고화질 · 4K':'Cao · 4K',
   "진단 JSON 다운로드":"Tải JSON chẩn đoán","진단 JSON 다운로드를 요청했습니다.":"Đã yêu cầu tải JSON chẩn đoán.","파일 저장을 열지 못했습니다. 기록 복사를 눌러 주세요.":"Không thể mở tệp tải xuống. Hãy chọn sao chép bản ghi.",'몬트하임 마을':'Làng Mondheim','윈드몬 대평원':'Đại Bình Nguyên Windmourn',
   '이동':'Đi','설정':'Cài đặt','마을':'Làng','대평원':'Đại Bình Nguyên Windmourn','마물의 숲':'Rừng Ma Vật','마녀의 동굴':'Hang Phù Thủy','숲의 경계 마을':'Làng Mondheim',
-  '고화질':'Cao','균형':'Cân bằng','절전':'Tiết kiệm pin','검 공격':'Kiếm','방패 밀치기 · 말에서 내리기':'Đẩy khiên · xuống ngựa','검술 링 (자세 8방향)':'Vòng kiếm thuật (8 thế)','방패 밀치기':'Đẩy khiên','회피':'Né','물약':'Thuốc','달리기':'Chạy','달리기 이동':'Chạy','피격':'Trúng đòn',
+  '고화질':'Cao','균형':'Cân bằng','절전':'Tiết kiệm pin','검 공격':'Kiếm','방패 밀치기 · 말에서 내리기':'Đẩy khiên · xuống ngựa','방패 밀치기':'Đẩy khiên','회피':'Né','물약':'Thuốc','달리기':'Chạy','달리기 이동':'Chạy','피격':'Trúng đòn',
   '사망':'Gục ngã','화면을 터치하여 다시 시작':'Chạm màn hình để chơi lại','불러오는 중':'Đang tải','불러오는 중…':'Đang tải…','다시 불러오기':'Tải lại','오류 상세':'Chi tiết lỗi','진단 복사':'Sao chép chẩn đoán','전체화면':'Toàn màn hình',
   '짧게 일반 · 길게 심판 · J':'Nhấn: đánh · Giữ: Phán Xét · J','스테미나가 부족합니다.':'Không đủ thể lực.','다시 움직일 수 있습니다.':'Có thể di chuyển lại.','현재는 이동할 수 없습니다.':'Hiện chưa thể di chuyển.',
   '방어 태세':'Phòng thủ','그로기 · 행동 불가':'Choáng · Không thể hành động','피격 · 경직':'Trúng đòn · Khựng lại','드래그하여 이동':'Kéo để di chuyển','한 손가락 시점 조작 · 두 손가락 확대/축소':'Một ngón: góc nhìn · Hai ngón: phóng to',
