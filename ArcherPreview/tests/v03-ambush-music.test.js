@@ -37,7 +37,10 @@ test('a held combat plays the game\'s combat track and hands over to the fight',
 
 test('the story holds the music from the alert and lets go when no foe is left alive or the story ends',()=>{
  const story=readFileSync(new URL('../src/v03/story.js',import.meta.url),'utf8'),main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
- assert.match(story,/if\(shot===2\)\{scene\.shake=\.5;[^\n]*'wolf_alert'[^\n]*cueCombat\(true\);\}/);
+ // 2026-12-22: the driver sees the Witch of Grief first (shot 3), and the wolf breaks out in shot 4: the music comes with the wolf,
+ // as before. Whoever skips the scene (scene-skip.js) is in the fight, with its music.
+ assert.match(story,/if\(shot===4\)\{[^\n]*cueCombat\(true\);\}/);assert.doesNotMatch(story,/if\(shot===[0-3]\)[^\n]*cueCombat/);
+ assert.match(story,/function skipScene\(\)\{[^}]*?cueCombat\(true\);/);
  assert.match(story,/if\(foe\.active&&foe\.brain\?\.hp>0\)living=true;\}\s*if\(combatCue&&!living\)cueCombat\(false\);/);
  assert.match(story,/dispose\(\)\{if\(disposed\)return;cueCombat\(false\);/);
  assert.match(main,/holdCombatMusic:on=>audio\?\.holdCombat\?\.\(on\)/);

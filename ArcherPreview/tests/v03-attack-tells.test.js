@@ -78,7 +78,7 @@ test('a gallop ram crouches for the charge wind-up first, then rams from the car
 
 test('the player gets a hurt cut and a guard star from the same flash program',()=>{
  assert.equal(FLASH_KINDS.hurt.tint,9);assert.equal(FLASH_KINDS.guard.tint,10);
- const tints=new Set(Object.values(FLASH_KINDS).map(k=>k.tint));assert.equal(tints.size,11);
+ const tints=new Set(Object.values(FLASH_KINDS).map(k=>k.tint));assert.equal(tints.size,14,'every look has a tint of its own (the glints and the parry came later)');
 });
 
 test('attack trails: one mesh, one draw while live, off when idle, setting turns them off, released on dispose',async()=>{
@@ -114,7 +114,7 @@ test('attack trails: one mesh, one draw while live, off when idle, setting turns
  }
  assert.ok(lit>0,'the trail was drawn');
  assert.ok(farthest<3,`a trail vertex ${farthest.toFixed(1)} m from the limb`);
- assert.ok(opened,'a trail followed the strike');assert.deepEqual(sounds,['wolf_alert']);
+ assert.ok(opened,'a trail followed the strike');assert.deepEqual(sounds,['boss_warning'],'the wolf’s warning (attack-cue-fx.js ALERTS)');
  assert.equal(cues.live,0);assert.equal(cues.inspect().enabled,false);
  setAttackTrails(false);assert.equal(values.get(ATTACK_TRAIL_KEY),'off');
  brain.startAction('quick-bite');

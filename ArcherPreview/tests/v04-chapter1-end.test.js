@@ -73,7 +73,10 @@ test('a new game may begin in chapter 2 with nothing played: her chapter opens, 
   await press(h,'[data-chapter="2"]',40);p.frames(30);
   assert.equal(h.shell.screen,'play');assert.equal(h.save.slot,2);assert.equal(h.save.meta().chapter,2);assert.equal(h.shell.story.log.quest().id,'E21');
   assert.equal(h.save.journey.getItem(questKey(1)),null,'chapter 1 is not told by it');assert.equal(h.save.inspectSlot(1).getItem(questKey(1)).includes('M03'),true,'the other record stays');
-  h.shell.story.chapterEvent({type:'noop',id:'-'});for(let i=0;i<60&&!h.shell.story.dialogueOpen;i++){p.frames(10);await settle(2);}await p.finish();
+  h.shell.story.chapterEvent({type:'noop',id:'-'});
+  // The ride goes up behind a fade of its own (real time here) before the first line is said.
+  for(let i=0;i<200&&!h.shell.story.dialogueOpen;i++){p.frames(3);await new Promise(resolve=>setTimeout(resolve,20));}
+  assert.equal(h.shell.story.dialogueOpen,true,'the first line comes');await p.finish();
   const spring=h.save.journey.getItem(questKey(2));assert.equal(JSON.parse(spring).id,'E21');
   // A reload goes on in it.
   h.shell.dispose();const again=harness(reloaded(seeded,2)),q=createPlayer(again,{notes}),pad=watchControls(again);

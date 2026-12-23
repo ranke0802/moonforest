@@ -18,7 +18,8 @@ test('isV2/isVillage keep the isWorldCharacter answer per character value',()=>{
 });
 
 test('the run step on scratch vectors moves and turns exactly like clone/new/scale/add',()=>{
- const block=between('    if (result.moving) {','    controller.commitSprintMovement'),scratch=between('const recoilBefore=new Vector3()',';\n')+';';
+ // The step ends where the look after a roll begins (postRollFaceTime, 2026-12: its own matter).
+ const block=between('    if (result.moving) {',"    if(result.state==='dodge'){wasDodgeRoll=true;"),scratch=between('const recoilBefore=new Vector3()',';\n')+';let postRollFaceTime=0;';
  // The expression it replaced (2026-12-02), kept here as the reference.
  const reference=`if (result.moving) {const beforeMove=actor.position.clone();const alpha = world.camera.alpha;const forward = new Vector3(-Math.cos(alpha), 0, -Math.sin(alpha));const right = new Vector3(-forward.z, 0, forward.x);
   const direction = forward.scale(movement.y).add(right.scale(movement.x)).normalize();const travelSpeed=world.riding?.active?world.riding.travelSpeed(result.speed):result.speed;

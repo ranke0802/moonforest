@@ -127,6 +127,9 @@ export const CI_TEST_TIERS = Object.freeze({
  ]),
  playable: Object.freeze([
   'ArcherPreview/tests/v03-opening-cast.test.js',
+  'ArcherPreview/tests/v03-ambush-music.test.js',
+  'ArcherPreview/tests/v03-attack-turn.test.js',
+  'ArcherPreview/tests/main-frame-reuse.test.js',
   'ArcherPreview/tests/v03-opening-first-contact.test.js',
   'ArcherPreview/tests/v03-adaptive-shadow-warmup.test.js',
   'ArcherPreview/tests/v03-scene-shadow-transition.test.js',
