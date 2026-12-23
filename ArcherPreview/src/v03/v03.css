@@ -533,7 +533,7 @@ html[data-v03-vital] #app #gold-balance:before{content:'';display:inline-block;w
 
 /* ----- While a conversation is open the play HUD steps back: only the
    speaker, the line and the top-right menu remain. ----- */
-html[data-v03-talk] #app .action-controls,html[data-v03-talk] #app #joystick-hint,html[data-v03-talk] #app #joystick,html[data-v03-talk] .v03-quest,html[data-v03-talk] .v03-tip,html[data-v03-talk] .v03-hint,html[data-v03-talk] .v03-prompt,html[data-v03-talk] #app #dot-minimap,html[data-v03-talk] #app #live-fps,html[data-v03-talk] #app #gold-balance,html[data-v03-talk] #app #player-hud,html[data-v03-talk] #app #frame-diagnostics{opacity:0!important;pointer-events:none!important;transition:opacity .25s ease}
+html[data-v03-talk] #app .action-controls,html[data-v03-talk] #app #joystick-hint,html[data-v03-talk] #app .keyboard-hint,html[data-v03-talk] #app #joystick,html[data-v03-talk] .v03-quest,html[data-v03-talk] .v03-tip,html[data-v03-talk] .v03-hint,html[data-v03-talk] .v03-prompt,html[data-v03-talk] #app #dot-minimap,html[data-v03-talk] #app #live-fps,html[data-v03-talk] #app #gold-balance,html[data-v03-talk] #app #player-hud,html[data-v03-talk] #app #frame-diagnostics{opacity:0!important;pointer-events:none!important;transition:opacity .25s ease}
 /* 0.3 play HUD: keep live frame diagnostics clear of the left quest panel (bottom centre, between joystick and action cluster). */
 /* Its two lines stay inside the box: a saved layout had moved them out of it and left an empty panel (user's screen, 2026-12-22). */
 html[data-edition="moonforest-0.4"] #app > #frame-diagnostics > :is(strong,span){translate:none!important;scale:none!important}
