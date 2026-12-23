@@ -69,7 +69,7 @@ export class MourningCameraBounds{
   constructor(parts,scene){this.parts=parts;this.scene=scene;this.bounds=empty();this.skin=Matrix.Identity();this.combined=Matrix.Identity();this.frame=-1;this.valid=false;this.updates=0;this.queries=0;this.hooks=[];this.disposed=false;this.padding={pixels:0,world:0};this.cameraPlanes=Frustum.GetPlanes(Matrix.Identity());this.cameraMatrix=new Float64Array(16);this.cameraMatrix.fill(NaN);this.query=null;}
   update(force=false){
     if(this.disposed)return false;
-    const frame=this.scene.getRenderId(),sceneFrame=this.scene.getFrameId();let changed=force||this.frame!==frame||this.sceneFrame!==sceneFrame;
+    const frame=this.scene.getRenderId(),sceneFrame=this.scene.getFrameId();let changed=force||this.frame!==frame||this.sceneFrame!==sceneFrame,fresh=null;
     // Indexed loops and plain comparisons below: this runs for every foe every frame, and its mesh hooks once per
     // mesh per frame (alloc-foes-probe 2026-12-05: every/some/Object.assign here were about 8 KB a frame for six foes).
     for(let n=0,parts=this.parts;n<parts.length;n++){
@@ -77,7 +77,10 @@ export class MourningCameraBounds{
       if(part.mesh.isDisposed()){this.valid=false;this.query=null;return false;}
       // Babylon otherwise reuses a matrix within the same render ID before
       // checking dirty local/ancestor transforms (secondary passes can revisit).
-      const world=part.mesh.computeWorldMatrix(!part.mesh.isWorldMatrixFrozen&&!part.mesh.isSynchronized());
+      // The forced call works every ancestor again. The meshes of one actor hang from the same node: the first one has just
+      // done it, the others need only themselves (2026-12-23: 336 of the 950 matrices of a frame on the plains).
+      const stale=!part.mesh.isWorldMatrixFrozen&&!part.mesh.isSynchronized(),beside=stale&&fresh!==null&&part.mesh.parent===fresh;if(beside)part.mesh.markAsDirty();
+      const world=part.mesh.computeWorldMatrix(stale&&!beside);if(stale)fresh=part.mesh.parent;
       // Matrix observers may edit the mesh. Validate after that callback boundary.
       if(!supportsCurrentPose(part)){this.valid=false;this.query=null;return false;}
       // Reuse this exact matrix only inside this synchronous update. The next
