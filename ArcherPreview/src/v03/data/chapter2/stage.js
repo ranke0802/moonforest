@@ -6,7 +6,7 @@
 // eye and aim as [right, ahead, up] in the set's frame), stay (who of the village is not sent out of the picture).
 const deg=v=>v*Math.PI/180;
 const TOWER=Object.freeze({x:8.6,z:50.1});   // village-works.js BELL_TOWER
-export const STAGE_SETS=globalThis.__sets=({
+export const STAGE_SETS=Object.freeze({
  // The first road, in the wagon (user 2026-12-23: chapter 2 begins as chapter 1 does). ride: metres to go when it starts, when a
  // reader has let it come too near its place, and where it is as a shot begins. She sits beside the driver, on his right, as in the
  // painting (user 2026-12-23): the bench is 1.2 m wide, its top at 1.36, the footboard at .92 (wagon-model.js). aside: the room he makes.
