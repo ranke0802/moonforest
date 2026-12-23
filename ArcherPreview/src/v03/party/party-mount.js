@@ -17,6 +17,8 @@ export const MOUNT=Object.freeze({
  aside:Object.freeze([[-.62,.84],[-.95,.62],[-.30,1.10],[.62,.92],[.98,.66],[-1.35,.30],[0,1.45],[1.35,.30]]),
  // Shares of the first climb at which she walks up to the horse, and at which she may put her foot in the iron.
  near:.68,follow:.90,
+ // Seconds with both feet on the ground between the last step and the iron: out of the middle of a step she would climb from the air.
+ plant:.17,
  // On the way down: how far she has walked before he follows.
  clear:.14,
  walk:1.9,run:4.3,accel:7,turn:8,iron:5.5,radius:.32,
@@ -26,7 +28,7 @@ export const MOUNT=Object.freeze({
 });
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),toward=(a,b)=>Math.atan2(b.x-a.x,b.z-a.z);
 const ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
-const makeRider=()=>({id:null,played:false,x:0,z:0,yaw:0,t:0,down:false,gait:'idle',speed:0,walking:false,path:[],face:0,went:0,ready:false});
+const makeRider=()=>({id:null,played:false,x:0,z:0,yaw:0,t:0,down:false,gait:'idle',speed:0,walking:false,path:[],face:0,went:0,still:0,ready:false});
 
 // openSpot(point): somewhere near it they can stand. onStage(name): call, up, near, follow, seated; down, aside, last; off.
 export function createPartyMount({openSpot=p=>p,onStage=()=>{}}={}){
@@ -61,7 +63,7 @@ export function createPartyMount({openSpot=p=>p,onStage=()=>{}}={}){
    if(rest-go<.012){one.walking=false;one.x=one.path.at(-1).x;one.z=one.path.at(-1).z;one.path.length=0;}
   }
   if(!one.walking)one.speed=Math.max(0,one.speed-dt*9);
-  one.gait=one.speed>2.7?'run':one.speed>.22?'walk':'idle';
+  one.gait=one.speed>2.7?'run':one.speed>.22?'walk':'idle';one.still=one.gait==='idle'?one.still+dt:0;
   const turn=wrap(want-one.yaw),most=MOUNT.turn*dt;one.yaw=wrap(one.yaw+Math.max(-most,Math.min(most,turn)));
  }
  // Not within the time given: there now.
@@ -74,7 +76,7 @@ export function createPartyMount({openSpot=p=>p,onStage=()=>{}}={}){
  function begin(w){
   const {members,active,ally=null}=who;world=w;on=true;duo=members.length>1&&!!ally;iron=room=held=late=0;
   const first=duo?'joachim':active;front.id=first;rear.id=duo?members.find(id=>id!==first):null;
-  for(const one of people){one.played=one.id===active;one.t=0;one.down=false;one.speed=0;one.walking=false;one.path.length=0;one.gait='idle';one.went=0;one.ready=false;}
+  for(const one of people){one.played=one.id===active;one.t=0;one.down=false;one.speed=0;one.walking=false;one.path.length=0;one.gait='idle';one.went=0;one.still=MOUNT.plant;one.ready=false;}
   played=front.played?front:rear;
  }
  return {
@@ -130,7 +132,7 @@ export function createPartyMount({openSpot=p=>p,onStage=()=>{}}={}){
   },
   // The horse stands: may the first one get on? True once, and the climb is on.
   arrived(dt){
-   if(duo){late+=dt;const open=!front.walking&&Math.abs(wrap(front.yaw-heading))<.7&&(!rear.walking||flat(rear,foot)>.95);if(!open&&late<MOUNT.patience.arrive)return false;put(front);if(late>=MOUNT.patience.arrive)put(rear);}
+   if(duo){late+=dt;const open=!front.walking&&front.still>=MOUNT.plant&&Math.abs(wrap(front.yaw-heading))<.7&&(!rear.walking||flat(rear,foot)>.95);if(!open&&late<MOUNT.patience.arrive)return false;put(front);if(late>=MOUNT.patience.arrive)put(rear);}
    late=0;front.face=heading;go('up');return true;
   },
   // ---- up: true when everybody sits ----
@@ -140,7 +142,7 @@ export function createPartyMount({openSpot=p=>p,onStage=()=>{}}={}){
    if(rear.t<=0){
     if(stage==='up'&&front.t>=MOUNT.near){const spot=behind(foot,heading);send(rear,spot.x,spot.z,heading+.35);go('near');}
     walk(rear,dt);
-    if(stage==='near'&&front.t>=MOUNT.follow){late+=dt;if(!rear.walking||late>MOUNT.patience.step){put(rear);rear.t=Math.min(1,dt/MOUNT.follows);go('follow');}}
+    if(stage==='near'&&front.t>=MOUNT.follow){late+=dt;if(!rear.walking&&rear.still>=MOUNT.plant||late>MOUNT.patience.step){put(rear);rear.t=Math.min(1,dt/MOUNT.follows);go('follow');}}
    }else rear.t=Math.min(1,rear.t+dt/MOUNT.follows);
    const there=front.t>=1&&(stage==='near'||rear.t>0);iron=toward01(iron,there&&rear.t<.72?1:0,dt*MOUNT.iron);room=toward01(room,there&&rear.t<.90?1:0,dt*MOUNT.iron);
    return rear.t>=1&&front.t>=1&&iron<=0&&room<=0;
