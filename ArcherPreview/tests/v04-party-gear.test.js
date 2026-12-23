@@ -91,3 +91,9 @@ test('every word of it in five languages, and a picture for each of her things',
  for(const lang of ['ko','en','ja','vi','zh']){const {default:pack}=await import(`../src/v03/locales/${lang}.js`);for(const key of keys)assert.ok(pack.ui[key]?.length,lang+' '+key);}
  const css=readFileSync(new URL('../src/v03/character-menu.css',import.meta.url),'utf8');assert.match(css,/saint-gear\.webp/);assert.ok(readFileSync(new URL('../src/v03/art/saint-gear.webp',import.meta.url)).length<40000);void setPack;
 });
+
+test('from E32 on her blows are magic, not light, in every language',async()=>{
+ const base={slots:[],tradeBag:null,maxHp:1,maxStamina:1,hp:1,stamina:1},of=dark=>personState(base,{party:{on:true,active:'elena',members:['elena'],dark,vitals:()=>null},worth:{},blowsFor:light=>blowsOf({style:light?'light':'longsword',attack:10})}).blows.map(row=>row.key);
+ assert.deepEqual(of(true),of(false).map(key=>'dark-'+key));
+ for(const l of ['ko','en','ja','zh','vi']){const pack=Object.values(await import(`../src/v03/locales/${l}.js`)).map(v=>JSON.stringify(v)).join();for(const key of of(true))assert.ok(pack.includes('char.blow.'+key),l+' '+key);}
+});

@@ -57,7 +57,7 @@ export const PILLION=Object.freeze({behind:.37,raise:-.03,sit:Object.freeze({out
 const BACKWARD=1.3;
 // Elena alone in the saddle: her own seat, and the irons hung as much shorter as her legs are (metres up and out).
 export const LADY=Object.freeze({irons:true,sit:Object.freeze({out:58*TURN,down:27*TURN,shinOut:18*TURN,shinBack:12*TURN,toe:.12}),leathers:Object.freeze({up:.083,out:.036})});
-const FRONT=Object.freeze({irons:true}),seatOf=id=>id==='elena'?LADY:FRONT,CUT=Object.freeze({cut:true}),BUSY=Object.freeze({still:false}),STEPS=Object.freeze({rate:.9,share:.42});
+const FRONT=Object.freeze({irons:true}),CUT=Object.freeze({cut:true}),BUSY=Object.freeze({still:false}),STEPS=Object.freeze({rate:.9,share:.42});
 const BASE=(()=>{try{return import.meta.env.BASE_URL??'./';}catch{return './';}})();
 // What the warrior does that a caster has no clip for.
 const BORROWED=/^(dodge|jump|air|land|plunge|fall|hit|stagger|knock|down|dead|death|groggy|grab|captured)/i;
@@ -503,6 +503,8 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  // Two in the saddle, or not any more.
  function ride(two){pillion=two;sword?.saddle(two);wear();fencing=false;duelist?.leave();allyStroke=null;if(two)placeSword(false);}
  // The irons as long as the legs of whoever sits in the saddle alone.
+ // Her own seat goes with her own skirt (ride-cloth.js); what she wears from E32 on is another model.
+ function seatOf(id){return id==='elena'&&!dark?LADY:FRONT;}
  function hangIrons(id,share){const l=id&&seatOf(id).leathers;setLeathers(world()?.riding?.saddle,(l?.up??0)*share,(l?.out??0)*share);}
  function drawRider(one,dt,enabled,riding){
   const body=bodies.get(one.id);if(!body)return;body.show(enabled);const made=climber(one);

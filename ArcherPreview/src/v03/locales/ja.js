@@ -109,7 +109,7 @@ export default {
   "prompt.actionInspect":"調べる","prompt.inspect":"{name}を調べる",
   // Character menu, village shops and items (2026-11-24).
   'char.aria':'キャラクターメニュー','char.pages':'キャラクター画面','char.tab.Status':'ステータス','char.tab.Inventory':'所持品','char.tab.Skills':'スキル','char.warrior':'戦士','char.health':'体力',
-  'char.stamina':'スタミナ','char.attack':'攻撃力','char.defense':'防御力','char.critical':'クリティカル','char.criticalRule':'背後から攻撃（1.3倍）','char.blow.quick':'連続斬りダメージ','char.blow.guard':'構え斬りダメージ','char.blow.heavy':'強攻撃ダメージ','char.blow.bolt':'光のダメージ','char.blow.lance':'溜めた光のダメージ','char.view':'戦士の姿。ドラッグで回転し、ピンチかホイールで拡大します。キーボード：矢印キーと＋または−。',
+  'char.stamina':'スタミナ','char.attack':'攻撃力','char.defense':'防御力','char.critical':'クリティカル','char.criticalRule':'背後から攻撃（1.3倍）','char.blow.quick':'連続斬りダメージ','char.blow.guard':'構え斬りダメージ','char.blow.heavy':'強攻撃ダメージ','char.blow.dark-bolt':'魔法のダメージ','char.blow.dark-lance':'溜めた魔法のダメージ','char.blow.bolt':'光のダメージ','char.blow.lance':'溜めた光のダメージ','char.view':'戦士の姿。ドラッグで回転し、ピンチかホイールで拡大します。キーボード：矢印キーと＋または−。',
   'char.worn':'装備中の品','char.slot.sword':'剣','char.slot.shield':'盾','char.slot.helmet':'兜','char.slot.armor':'鎧','char.slot.gloves':'籠手','char.slot.boots':'ブーツ',
   'char.slot.charm1':'お守り I',
   // A chapter played by two (party-gear.js, 2026-12-23): whose things are whose.

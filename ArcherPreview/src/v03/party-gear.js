@@ -41,5 +41,5 @@ export function personState(base,{party,who=null,worth,blowsFor}){
   slots:row.slots,slotLabels:row.labels,light:row.light,fits:item=>item.person===undefined||item.person===id,
   hp:life?Math.max(1,Math.round(base.maxHp*life.hp)):base.hp,stamina:life?base.maxStamina*life.breath:base.stamina,
   tradeBag:base.tradeBag?personRows(id,base.tradeBag,{...worth,dark:party.dark,together}):base.tradeBag,
-  blows:blowsFor?blowsFor(row.light):base.blows,rearCritical:!row.light,equipFor:his?LEDGER_PERSON:null};
+  blows:blowsFor?blowsFor(row.light).map(one=>row.light&&party.dark?{...one,key:'dark-'+one.key}:one):base.blows,rearCritical:!row.light,equipFor:his?LEDGER_PERSON:null};
 }

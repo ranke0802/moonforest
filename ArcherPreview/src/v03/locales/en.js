@@ -109,7 +109,7 @@ export default {
   "prompt.actionInspect":"Look","prompt.inspect":"Look at {name}",
   // Character menu, village shops and items (2026-11-24).
   'char.aria':'Character menu','char.pages':'Character pages','char.tab.Status':'Status','char.tab.Inventory':'Inventory','char.tab.Skills':'Skills','char.warrior':'Warrior',
-  'char.health':'Health','char.stamina':'Stamina','char.attack':'Strike bonus','char.defense':'Defense','char.critical':'Critical hit','char.criticalRule':'Rear strike (×1.3)','char.blow.quick':'Quick cuts, damage','char.blow.guard':'Guard cuts, damage','char.blow.heavy':'Heavy blow, damage','char.blow.bolt':'Light, damage','char.blow.lance':'Gathered light, damage',
+  'char.health':'Health','char.stamina':'Stamina','char.attack':'Strike bonus','char.defense':'Defense','char.critical':'Critical hit','char.criticalRule':'Rear strike (×1.3)','char.blow.quick':'Quick cuts, damage','char.blow.guard':'Guard cuts, damage','char.blow.heavy':'Heavy blow, damage','char.blow.dark-bolt':'Magic, damage','char.blow.dark-lance':'Gathered magic, damage','char.blow.bolt':'Light, damage','char.blow.lance':'Gathered light, damage',
   'char.view':'Warrior view. Drag to rotate, pinch or scroll to zoom. Keyboard: arrows and plus or minus.','char.worn':'Equipped gear','char.slot.sword':'Sword',
   'char.slot.shield':'Shield','char.slot.helmet':'Helmet','char.slot.armor':'Armor','char.slot.gloves':'Gloves','char.slot.boots':'Boots','char.slot.charm1':'Charm I',
   // A chapter played by two (party-gear.js, 2026-12-23): whose things are whose.
