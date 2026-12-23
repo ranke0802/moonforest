@@ -14,7 +14,7 @@ const REST=new Vector3(),m=name=>'mixamorig:'+name,smooth=(a,b,v)=>{const t=Math
 export const WHISTLE=Object.freeze({
  elena:Object.freeze([[-.62,.62,-.34],[.865,-.11,.49]]),
  // His shoulders are broader and his face is farther ahead of them.
- joachim:Object.freeze([[-.68,.60,-.16],[.76,.10,.70]]),
+ joachim:Object.freeze([[-.50,.74,-.16],[.82,-.06,.58]]),
 });
 
 // pillion: {behind, raise} of the one who sits behind; whistle: the two directions above.
