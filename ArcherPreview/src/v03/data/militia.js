@@ -14,12 +14,12 @@ export const GUARD_MODEL='moonforest-tripo-vigilante';
 // share they do together. post: where he holds the line, [to the right of the gate, ahead of it] in metres from GATE.
 // always: carries it in daily life too. rear: stays behind the line and meets only what comes through.
 export const FIGHTERS=Object.freeze({
- 'guard-1':Object.freeze({weapon:'spear',hp:560,power:1.1,post:[3.3,1.2],cuts:['thrust','thrust','zwerchhau'],guard:.55}),
- 'guard-2':Object.freeze({weapon:'soldier-sword',hp:560,power:1.1,post:[-3.4,1.4],cuts:['oberhau-right','oberhau-left','unterhau','thrust'],guard:.55}),
- youth:Object.freeze({weapon:'longsword',hp:420,power:1,post:[-1.9,2.7],cuts:['oberhau-right','oberhau-left','thrust'],guard:.45,always:true}),
- chief:Object.freeze({weapon:'chief-spear',hp:400,power:.8,post:[1.9,-.6],cuts:['thrust'],guard:.45}),
- innkeeper:Object.freeze({weapon:'fork',hp:380,power:.75,post:[-2.2,-.5],cuts:['thrust','unterhau'],guard:.4}),
- smith:Object.freeze({weapon:'hammer',hp:640,power:1.25,post:[4.7,.1],cuts:['scheitelhau','oberhau-right'],guard:.4}),
+ 'guard-1':Object.freeze({weapon:'spear',hp:560,power:1.1,post:[2.7,2.0],cuts:['thrust','thrust','zwerchhau'],guard:.55}),
+ 'guard-2':Object.freeze({weapon:'soldier-sword',hp:560,power:1.1,post:[-2.9,1.9],cuts:['oberhau-right','oberhau-left','unterhau','thrust'],guard:.55}),
+ youth:Object.freeze({weapon:'longsword',hp:420,power:1,post:[-1.7,3.3],cuts:['oberhau-right','oberhau-left','thrust'],guard:.45,always:true}),
+ chief:Object.freeze({weapon:'chief-spear',hp:400,power:.8,post:[2.3,.1],cuts:['thrust'],guard:.45}),
+ innkeeper:Object.freeze({weapon:'fork',hp:380,power:.75,post:[-2.3,.0],cuts:['thrust','unterhau'],guard:.4}),
+ smith:Object.freeze({weapon:'hammer',hp:640,power:1.25,post:[1.7,3.5],cuts:['scheitelhau','oberhau-right'],guard:.4}),
  halian:Object.freeze({weapon:'halian-sword',hp:460,power:.7,post:[.2,-3.6],cuts:['oberhau-right','thrust'],guard:.5,rear:true}),
 });
 // The middle of the way through the palisade; out: along +z.

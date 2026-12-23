@@ -25,10 +25,12 @@ import {dressProp} from '../prop-models.js';
 // foe; rear: the one behind the line. room: his width. armour: what of a blow he feels. wait: seconds between two blows of his.
 // ease: how much of a blow is left once they have done their share. first: what they may do before the player has done anything.
 export const MILITIA=Object.freeze({run:4.7,stride:1.7,step:2.5,leash:4.6,rear:2.6,room:.34,elbow:.86,armour:.62,wait:Object.freeze([1.0,2.1]),ease:.05,first:140,take:.52,draw:.42,reel:.36,rest:16,share:.25,say:6.5,home:1.35});
+// joint, how wide at most, and where along it (metres).
+const LINEN=Object.freeze([['Head',.2,[.105,.155]],['LeftForeArm',.1,[.09,.165],[.12,.19],[.15,.215]]]);
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 
 export function createMilitia({api,story,content=null,language=()=>'ko',sound=()=>{},storage=()=>null,chapterKey=()=>null,ally=()=>null,random=Math.random,makeArms=createArms,drill:getDrill=loadDrill,makeBody=createMilitiaBody,dress=dressProp,fighters=FIGHTERS,calls=CALLS}={}){
- const wounds=createWounds({storage}),rows=new Map(),line=[],preys=[],bars=[],bodies=[],spot={x:0,z:0},before={x:0,z:0};
+ const wounds=createWounds({storage}),rows=new Map(),line=[],preys=[],bars=[],friends=[],bodies=[],spot={x:0,z:0},before={x:0,z:0};
  let arms=null,armsMap=null,drill=null,drillJob=null,call=null,key=null,mapId=null,bound=null,clock=0,dealAt=0,dayAt=0,sayAt=0,yours=0,ours=0,phase='',restLeft=0,down=false,disposed=false,searched=false,ringing=null,thanked=0;
  const ground=(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0,hero=()=>api.getPlayer?.()?.position??null,foes=()=>api.battle?.encounters??[];
  const between=([a,b])=>a+random()*(b-a),words=list=>wordsOf(list,language()),pick=list=>list[Math.floor(random()*list.length)%list.length];
@@ -52,7 +54,7 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
  function draw(f,root,asset,dt){
   if(!drill||disposed)return false;
   if(!f.body||f.body.root!==root){try{f.body=makeBody({drill,root,asset,height:f.visual.height??1.75});}catch(error){f.body=null;f.visual.layer?.(null);console.warn('[MoonForest 0.4] militia body',f.id,error);return false;}}
-  if(f.seen>.35)f.body.forget();f.seen=0;const own=f.body.draw(f.what,dt),weapon=arms?.get(f.spec.weapon);
+  if(f.seen>.35)f.body.forget();f.seen=0;if(f.what.pose==='down'&&arms)lean(f,root);const own=f.body.draw(f.what,dt),weapon=arms?.get(f.spec.weapon);
   if(weapon){
    if(f.want&&f.want!=='rack'&&f.want!==weapon.where)weapon.put(f.want,f.want==='ground'?groundSeat(f,root):f.body.seats[f.want](weapon.spec),{cut:weapon.where===null});
    if(f.want&&f.want===weapon.where)weapon.step(dt,f.want==='ground'?f.body.raise:0);
@@ -63,14 +65,20 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
  // Beside him on the ground, for his hand to lean on: a shaft on its butt, a blade on its point.
  function groundSeat(f,root){
   const spec=arms.get(f.spec.weapon).spec,size=root.scaling.x||1,left=f.body.left,tip=spec.down?-1:1;
-  return {node:root,...f.body.stand(spec,new Vector3(-left*.40,spec.down?spec.foot-.05:spec.foot,.36),new Vector3(-left*.06,tip,.03),size)};
+  return {node:root,...f.body.stand(spec,new Vector3(-left*.31,spec.down?spec.foot-.05:spec.foot,.36),new Vector3(-left*.06,tip,.03),size)};
+ }
+ // Where his right wrist is then: beside the shaft, or over the pommel.
+ function lean(f,root){
+  const spec=arms.get(f.spec.weapon)?.spec;if(!spec)return;const size=root.scaling.x||1,h=spec.down?spec.foot+(spec.model==='forge-hammer'?.24:.16):.74;
+  f.reach.right.copyFromFloats(-f.body.left*.235/size,(h-f.body.raise)/size,.30/size);Vector3.TransformCoordinatesToRef(f.reach.right,root.computeWorldMatrix(true),f.reach.right);f.what.reach=f.reach;
  }
  // Linen round the head and the left forearm, once per wound.
  function bind(f,root,asset){
   f.bands.push({dispose(){}});const scene=api.world.scene,mine=f.bands;
-  for(const [joint,from,to] of [['Head',.105,.155],['LeftForeArm',.09,.165]]){
+  for(const [joint,most,...slabs] of LINEN){
    const row=f.body.rig.joint(joint);if(!row)continue;const unit=row.scale||1;let band=null;
-   try{band=wrapJoint(scene,asset,row.node,{from,to,unit,name:'v04-bandage-'+f.id+'-'+joint});}catch(error){console.warn('[MoonForest 0.4] bandage',error);}
+   // Where the arm is slimmest: not over a rolled sleeve or the cuff of a glove.
+   try{for(const [from,to] of slabs){const made=wrapJoint(scene,asset,row.node,{from,to,unit,name:'v04-bandage-'+f.id+'-'+joint});if(!made)continue;if(made.wide>most||band&&band.wide<=made.wide)made.dispose();else{band?.dispose();band=made;}}}catch(error){console.warn('[MoonForest 0.4] bandage',error);}
    if(!band)continue;band.mesh.parent=row.node;band.mesh.scaling.setAll(1/unit);mine.push(band);void dress(scene,band,{outline:'sword',pixels:.3}).catch(()=>{});
   }
  }
@@ -196,7 +204,7 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
  function chooseFoe(f){
   const list=foes(),post=postOf(f),leash=f.spec.rear?MILITIA.rear:MILITIA.leash;let best=null,score=Infinity;
   for(let i=0;i<list.length;i++){
-   const foe=list[i];if(!foe.raider||!free(foe)||foe.renderVisible===false)continue;const p=foe.actor.position,d=flat(p,f),mine=foe.prey===f.prey;if(!mine&&Math.hypot(p.x-post.x,p.z-post.z)>leash)continue;
+   const foe=list[i];if(!foe.raider||!free(foe)||foe.renderVisible===false)continue;const p=foe.actor.position,d=flat(p,f),mine=foe.prey===f.prey;if(Math.hypot(p.x-post.x,p.z-post.z)>leash+(mine?2.4:0))continue;
    // Two of them on one is enough; what goes for the player is the player's first.
    let on=0;for(let k=0;k<line.length;k++)if(line[k]!==f&&line[k].foe===foe)on++;if(on>1&&!mine)continue;
    const value=d-(mine?4:0)+on*1.2+(foe.prey?0:1.5)-(foe===f.foe?.8:0);if(value<score){score=value;best=foe;}
@@ -252,7 +260,7 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
    case 'reel':{
     w.pose='reel';f.left-=dt;turn(f,wrap(f.heading+Math.PI),dt,6);slide(f,Math.sin(f.heading),Math.cos(f.heading),.9,dt);f.drive.speed=w.speed=0;if(f.left<=0){w.pose=null;f.mode='fight';f.wait=Math.max(f.wait,.35);}return;}
    case 'down':{
-    sync(f,0);w.pose='down';const rig=f.body,node=weapon?.node;if(rig&&node&&weapon.where==='ground'&&!weapon.moving){f.reach.right.copyFrom(node.position);f.reach.right.y+=weapon.spec.down?.10:.55;w.reach=f.reach;}return;}
+    sync(f,0);w.pose='down';return;}
    case 'rest':{
     w.arms=false;w.stroke=null;w.pose=null;f.want='back';f.prey.open=false;if(yieldWay(f,dt))return;const p=postOf(f),x=p.x,z=p.z;if(Math.hypot(x-f.x,z-f.z)>.8)go(f,x,z,MILITIA.stride,dt);else{turn(f,.05*f.spec.post[0],dt,3);sync(f,0);}return;}
    default:{
@@ -324,10 +332,12 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
   },
   // The bars over the field: the foes', and those of the villagers who are in it (main.js updateHealthBars).
   bars(list=none){
-   if(!call||!line.length||phase==='rest')return list;bars.length=0;for(let i=0;i<list.length;i++)bars.push(list[i]);
-   for(let i=0;i<line.length;i++){const f=line[i];if(f.mode==='bell'||f.mode==='rack'||f.mode==='draw')continue;f.bar.brain.hp=f.hp;f.bar.brain.stagger=f.mode==='reel'?1:0;f.bar.brain.mode=f.mode==='down'?'down':'idle';f.bar.renderVisible=f.seen<.3;bars.push(f.bar);}
+   if(!call||!line.length||phase==='rest')return list;bars.length=friends.length=0;for(let i=0;i<list.length;i++)bars.push(list[i]);
+   for(let i=0;i<line.length;i++){const f=line[i];if(f.mode==='bell'||f.mode==='rack'||f.mode==='draw')continue;f.bar.brain.hp=f.hp;f.bar.brain.stagger=f.mode==='reel'?1:0;f.bar.brain.mode=f.mode==='down'?'down':'idle';f.bar.renderVisible=f.seen<.3;bars.push(f.bar);friends.push(f.bar);}
    return bars;
   },
+  // The villagers' own of them, as they are now, or null (vitality-hud.js).
+  get friends(){return call&&phase!=='rest'?friends:null;},
   // Her light (party.js tend, F): who is near gets up or gets better; after the fight a wound heals a day sooner, once.
   heard(event){
    if(event?.type!=='tend'||!Number.isFinite(event.x))return;
@@ -343,7 +353,7 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
   // A new record in this place: everybody is well.
   fresh(name){bound=name;wounds.bind(name??WOUND_KEY,{fresh:true});for(const f of rows.values())if(!line.includes(f))setHurt(f,false);},
   leave(keepArms=false){
-   for(const f of line){f.visual.drive?.(null);f.prey.open=false;}dropPrey(foes());line.length=preys.length=bars.length=0;call=null;key=null;phase='';ringing=null;tolling=-1;swung=0;mapId=null;
+   for(const f of line){f.visual.drive?.(null);f.prey.open=false;}dropPrey(foes());line.length=preys.length=bars.length=friends.length=0;call=null;key=null;phase='';ringing=null;tolling=-1;swung=0;mapId=null;
    for(const f of rows.values()){f.visual.layer?.(null);for(const band of f.bands)band.dispose();f.bands.length=0;f.body=null;}rows.clear();if(keepArms!==true){arms?.dispose();arms=null;armsMap=null;}
   },
   dispose(){if(disposed)return;self.leave();disposed=true;},

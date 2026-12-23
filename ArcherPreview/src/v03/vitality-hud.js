@@ -30,7 +30,8 @@ export function createVitalityHud({doc,battle}){
    const combat=battle.combat;if(!(combat&&combat.maxHp>0))return;
    player.life.step(0,combat.hp,combat.maxHp,combat.hp>0);player.bar.draw(player.life.view());presented=true;
   },
-  update(dt){
+  // also: bars of others than the foes (the villagers who fight, militia/militia.js); nothing heals them by itself.
+  update(dt,also=null){
    if(!mounted)mount();
    const combat=battle.combat;
    if(combat&&combat.maxHp>0){
@@ -43,6 +44,7 @@ export function createVitalityHud({doc,battle}){
     const row=foeRow(foe),heal=row.life.step(dt,brain.hp,brain.maxHp,brain.hp>0);
     if(heal>0)settle(row,heal,brain,brain.maxHp);
    }
+   if(also)for(let i=0;i<also.length;i++){const brain=also[i].brain;foeRow(also[i]).life.step(dt,brain.hp,brain.maxHp,brain.hp>0);}
   },
   // BossHealthBars hook: put the layered bar in the monster's bar once, then redraw.
   decorate(element,foe){

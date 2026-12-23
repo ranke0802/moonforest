@@ -22,10 +22,10 @@ export const WEAPONS=Object.freeze({
  longsword:Object.freeze({model:'arms-longsword',axis:[0,-1,0],edge:[1,0,0],grip:[0,.66,0],size:.55,reach:.88,down:true,foot:.885}),
  'soldier-sword':Object.freeze({model:'arms-soldier-sword',axis:[0,-1,0],edge:[1,0,0],grip:[0,.66,0],size:.54,reach:.86,down:true,foot:.87}),
  'halian-sword':Object.freeze({model:'halian-sword',axis:[1,0,0],edge:[0,0,1],grip:[-.29,.025,0],size:1.08,reach:.8,down:true,foot:.80}),
- hammer:Object.freeze({model:'forge-hammer',axis:[-1,0,0],edge:[0,1,0],grip:[-.53,0,0],size:1.65,reach:.46,down:true,foot:.50}),
- spear:Object.freeze({shape:'spear',axis:[0,1,0],edge:[1,0,0],grip:[0,0,0],size:1,reach:1.2,foot:.32}),
- 'chief-spear':Object.freeze({shape:'boar-spear',axis:[0,1,0],edge:[1,0,0],grip:[0,0,0],size:1,reach:1.2,foot:.32}),
- fork:Object.freeze({shape:'fork',axis:[0,1,0],edge:[1,0,0],grip:[0,0,0],size:1,reach:1.1,foot:.32}),
+ hammer:Object.freeze({model:'forge-hammer',axis:[-1,0,0],edge:[0,1,0],grip:[-.45,0,0],size:1.65,reach:.58,down:true,foot:.63}),
+ spear:Object.freeze({shape:'spear',axis:[0,1,0],edge:[1,0,0],grip:[0,0,0],size:1,reach:1.2,foot:.22}),
+ 'chief-spear':Object.freeze({shape:'boar-spear',axis:[0,1,0],edge:[1,0,0],grip:[0,0,0],size:1,reach:1.2,foot:.22}),
+ fork:Object.freeze({shape:'fork',axis:[0,1,0],edge:[1,0,0],grip:[0,0,0],size:1,reach:1.1,foot:.22}),
 });
 const GLIDE=.26;
 const WOOD='#7b5a3b',DARK='#5a4230',IRON='#9aa0a6',EDGE='#c9ced2',WRAP='#6e3f35',LINEN='#d9cfb8';
@@ -48,12 +48,12 @@ export function buildShape(scene,name,parts){
 }
 const SHAPES={
  // A leaf blade on an ash shaft, bound where the hands lie.
- spear:()=>[[rod(1.24,.016,.014),WOOD,at(0,.30,0)],[rod(.24,.0195,.0195),WRAP,at(0,-.02,0)],[rod(.05,.02,.018),DARK,at(0,-.31,0)],[rod(.09,.021,.017),IRON,at(0,.93,0)],
+ spear:()=>[[rod(1.12,.016,.014),WOOD,at(0,.35,0)],[rod(.26,.0195,.0195),WRAP,at(0,-.05,0)],[rod(.04,.02,.018),DARK,at(0,-.20,0)],[rod(.09,.021,.017),IRON,at(0,.93,0)],
   [rod(.10,.012,.045,4),EDGE,at(0,1.02,0,0,Math.PI/4,0,1,1,.3)],[rod(.20,.045,.001,4),EDGE,at(0,1.17,0,0,Math.PI/4,0,1,1,.3)]],
  // The old hunter's spear, with its cross bar and a strip of red cloth.
- 'boar-spear':()=>[[rod(1.22,.018,.016),DARK,at(0,.29,0)],[rod(.22,.0215,.0215),'#4c5a46',at(0,-.02,0)],[rod(.10,.023,.019),IRON,at(0,.91,0)],[box(.20,.022,.022),IRON,at(0,.93,0)],
+ 'boar-spear':()=>[[rod(1.11,.018,.016),DARK,at(0,.335,0)],[rod(.25,.0215,.0215),'#4c5a46',at(0,-.05,0)],[rod(.10,.023,.019),IRON,at(0,.91,0)],[box(.20,.022,.022),IRON,at(0,.93,0)],
   [rod(.08,.014,.05,4),EDGE,at(0,1.0,0,0,Math.PI/4,0,1,1,.3)],[rod(.23,.05,.001,4),EDGE,at(0,1.155,0,0,Math.PI/4,0,1,1,.3)],[rod(.07,.021,.024),'#8b2f2a',at(0,.84,0)]],
- fork:()=>[[rod(1.16,.016,.014),WOOD,at(0,.26,0)],[rod(.22,.019,.019),LINEN,at(0,-.02,0)],[rod(.07,.019,.017),IRON,at(0,.85,0)],[box(.17,.022,.02),IRON,at(0,.89,0)],
+ fork:()=>[[rod(1.05,.016,.014),WOOD,at(0,.305,0)],[rod(.25,.019,.019),LINEN,at(0,-.05,0)],[rod(.07,.019,.017),IRON,at(0,.85,0)],[box(.17,.022,.02),IRON,at(0,.89,0)],
   [rod(.25,.009,.004,6),IRON,at(-.08,1.0,0)],[rod(.25,.009,.004,6),IRON,at(0,1.01,0)],[rod(.25,.009,.004,6),IRON,at(.08,1.0,0)]],
  rack:()=>{
   const out=[];for(const x of [-.86,.86])out.push([box(.09,1.12,.09),DARK,at(x,.54,-.10,-.10,0,0)],[box(.08,.09,.52),DARK,at(x,.045,.02)]);
@@ -146,5 +146,5 @@ export function wrapJoint(scene,asset,node,{from,to,name='v04-bandage',turns=22,
  const data=new VertexData(),positions=[],normals=[],indices=[],lines=[[from,0],[from+span*.5,.5],[from+span*.62,.62],[from+span,1],[to-span*.5,1.5],[to-span*.38,1.62],[to,2]];
  lines.forEach(([y,k],n)=>{const a=Math.floor(Math.min(k,1.999)),f=k-a,step=n===2||n===5?.004:0;for(let i=0;i<=turns;i++){const t=i%turns,r=rows[a][t]*(1-f)+rows[a+1][t]*f+step,angle=t/turns*Math.PI*2;positions.push(Math.sin(angle)*r,y+Math.sin(angle*1+n)*.003,Math.cos(angle)*r);normals.push(Math.sin(angle),0,Math.cos(angle));}});
  const wide=turns+1;for(let n=0;n<lines.length-1;n++)for(let i=0;i<turns;i++){const a=n*wide+i,b=a+1,c=a+wide,d=c+1;indices.push(a,c,b,b,c,d);}
- data.positions=positions;data.normals=normals;data.indices=indices;return buildShape(scene,name,[[data,LINEN,null]]);
+ data.positions=positions;data.normals=normals;data.indices=indices;const band=buildShape(scene,name,[[data,LINEN,null]]);band.wide=Math.max(...rows.map(row=>Math.max(...row)));return band;
 }
