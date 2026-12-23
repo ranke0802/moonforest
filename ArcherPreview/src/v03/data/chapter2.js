@@ -125,9 +125,11 @@ export function elenaJournal(lang){
    ['village',{type:'reach',map:'village'}],
   ]),
   quest('E22',80,[
-   ['arrive',scene('village','c2-arrive',{at:{x:.4,z:46,radius:9},wait:.8,gather:[{id:'chief',x:1.6,z:40,near:1.9,pace:1.5},{id:'halian',x:3.2,z:39,near:2.6,pace:1.5}]})],
+   ['arrive',scene('village','c2-arrive',{at:{x:.4,z:46,radius:9},wait:.8,gather:[{id:'chief',x:1.6,z:40,near:1.9,pace:1.5},{id:'halian',x:3.2,z:39,near:2.6,pace:1.5}],
+    // Who speaks is in the picture, and her face when it is she (story-gather.js).
+    shots:[{wide:true},{on:'hero',from:'chief'},{on:'chief'},{on:'halian'},{on:'hero',from:'halian'},{on:'halian'},{two:'chief'},{on:'hero',from:'chief'}]})],
    ['herbalist',talk('herbalist','c2-herbalist')],
-   ['alarm',scene('village','c2-alarm',{wait:1.6,gather:[{id:'youth',x:-1.4,z:12,near:1.6,pace:3.4}]})],
+   ['alarm',scene('village','c2-alarm',{wait:1.6,gather:[{id:'youth',x:-1.4,z:12,near:1.6,pace:3.4}],shots:[{on:'youth',near:.88},{on:'hero',from:'youth'},{on:'youth',near:.88},{on:'hero',from:'youth'}]})],
    ['gate',{type:'defeat',map:'village',count:3,at:PALISADE,arrival:word('gate'),raid:raid([GOBLIN,GOBLIN,GOBLIN],{maxAlive:3,hp:.4,damage:.5})}],
    ['wound',scene('village','c2-wound',{wait:1.2})],
    ['tend',{type:'tend',map:'village',beat:beat('F','close','heal',{cue:{set:'gate',cam:'hands',j:{pose:'sitOffer',look:'e'},e:{pose:'kneel',look:'arm',at:[-.02,.72,170]}}})}],
