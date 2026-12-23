@@ -60,7 +60,7 @@ export default {
   'settings.guideLight':'引路之光','settings.guideLightAlways':'始终显示','settings.guideLightBrief':'仅在需要时','settings.guideLightOff':'关闭','settings.guideLightNote':'仅在需要时：抵达新地区、目标改变或停留一段时间时，会短暂在前方引路。战斗和剧情场景中不会出现。',
   'toast.failed':'无法继续，请重试。','toast.newBuild':'已发布新版本，正在从当前进度重新加载…','toast.noStorage':'无法使用存储，因此无法打开记录。','toast.wipeFailed':'无法清除记录。','toast.preparing':'世界正在准备中，请稍候。','toast.domainBarrier':'被魔力屏障阻挡，无法离开。',
   'meta.dream':'梦',
-  'party.name.elena':'艾莲娜','party.name.joachim':'约阿希姆','party.swap':'切换','party.heal':'治愈之光·长按为活力祝福','place.warrior-v3':'蒙特海姆村','place.warrior-plains':'温德蒙大平原','place.warrior-v4':'魔物之森','place.warrior-v5':'魔女洞窟',
+  'party.name.elena':'艾莲娜','party.name.joachim':'约阿希姆','party.swap':'切换','party.blessed':'体力恢复加倍','party.heal':'治愈之光·长按为活力祝福','place.warrior-v3':'蒙特海姆村','place.warrior-plains':'温德蒙大平原','place.warrior-v4':'魔物之森','place.warrior-v5':'魔女洞窟',
   'dialogue.next':'下一句','dialogue.close':'关闭',
   'opening.skip':'跳过',
   'opening.tapLead':'……那个梦，又来了。',

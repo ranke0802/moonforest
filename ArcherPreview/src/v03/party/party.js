@@ -22,6 +22,7 @@ import {createPartyMagic,strikeFoe} from './party-magic.js';
 import {loadStrokes} from './party-strokes.js';
 import {openSpot} from './party-ground.js';
 import {PASSIVE_HEALTH_REGEN} from '../../passive-health-regen.js';
+import {V2_STAMINA_MAX,V2_STAMINA_REGEN} from '../../warrior-v2.js';
 import {SWORD_SADDLE,SWORD_SEAT,createPartySword,wornSeat} from './party-sword.js';
 import {allyBolt,allyCut,allySwing,lightBolt,lightLance} from '../strike-power.js';
 import {POSES,createActorPose,layBody} from './party-poses.js';
@@ -40,7 +41,7 @@ export const CAST=Object.freeze({
  lance:Object.freeze({clip:'mage_soell_cast_3',from:.72,at:1.03,end:1.62,rate:1.5,stamina:20}),
  heal:Object.freeze({clip:'mage_soell_cast',from:.34,at:.75,end:1.30,rate:1.45,wait:12}),
  // F held (user 2026-12-22): stamina comes back twice as fast for a while.
- bless:Object.freeze({clip:'mage_soell_cast',from:.20,at:.80,end:1.45,rate:1.05,wait:24,seconds:15,stamina:2}),
+ bless:Object.freeze({clip:'mage_soell_cast',from:.20,at:.80,end:1.45,rate:1.05,wait:24,seconds:90,circle:4.5,stamina:2}),
  hold:.42,skillHold:.40,reach:15,heal_:.26,
 });
 // Two on one horse (user 2026-12-22): he sits in front with the reins, she behind with her hands at his waist. Measured
@@ -60,7 +61,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  const world=()=>api.world,battle=()=>api.battle,hero=()=>api.getPlayer?.()??null,controller=()=>api.getController?.()??null;
  let wanted=null,members=[],active=null,dark=false,owner=null,scene=null,job=null,turn=0,built=0,visit=0,again=0,disposed=false,shownHero=true,fresh=null;
  let magic=null,hud=null,strokes=null,sword=null,ally=null,allyId=null,swapWait=0,collectIn=0,playing=false,striking=false;
- const bodies=new Map(),health=new Map(),hidden=[];
+ const bodies=new Map(),health=new Map(),breath=new Map(),hidden=[];
  let casting=null,press=null,gather=false,healWait=0,blessWait=0,blessed=0,skill=null,circles=[],queued=false,holding=0,lastX=0,lastZ=0,pace=0,ahead=1,allyStroke=null,strokeAt=0,post=null,met=true,observer=null,drawDt=0,fencer=null,duelist=null,fencing=false,pillion=false,cutId=-1;
  // What the story asks besides who is there: roster.swap false keeps the played one; ghost: a companion who is gone (a
  // picture without light; ghostAt: where he lies); call: someone who can be called and does not stand here. stageAct:
@@ -97,7 +98,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  function release(){
   for(const one of climbers.values())one.dispose();climbers.clear();
   job=null;owner=null;visit++;if(observer){scene?.onBeforeRenderObservable?.remove(observer);observer=null;}endCast();magic?.reset();magic?.dispose();magic=null;
-  sword?.dispose();sword=null;fencer?.dispose();fencer=null;duelist=null;fencing=false;pillion=false;endBless();for(const body of bodies.values())body.dispose();bodies.clear();ally=null;allyId=null;allyStroke=null;lying=null;struck.id=-1;struck.set.clear();both.length=0;around.foes=null;
+  sword?.dispose();sword=null;fencer?.dispose();fencer=null;duelist=null;fencing=false;pillion=false;dropCircles();for(const body of bodies.values())body.dispose();bodies.clear();ally=null;allyId=null;allyStroke=null;lying=null;struck.id=-1;struck.set.clear();both.length=0;around.foes=null;
   if(!shownHero)showHero();
  }
  function wants(){return wanted&&!disposed;}
@@ -212,18 +213,31 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   const actor=hero();if(!vfx()?.blessing?.(actor.position,{kind:'heal'})?.length)magic.ring({radius:1.9,seconds:1.5,dark:dark?1:0,follow:()=>actor.position});if(ally)magic.ring({x:ally.self.x,y:heightAt(ally.self.x,ally.self.z),z:ally.self.z,radius:1.3,seconds:1.3,dark:dark?1:0,turn:1});
   sound('v04_heal_prayer',{volume:1});b?.onChange?.(b);onEvent({type:'tend',x:actor.position.x,z:actor.position.z});
  }
- // The blessing: stamina comes back twice as fast for as long as the circle turns under whoever is played.
+ // The blessing (user 2026-12-23: ninety seconds, for both of them): stamina comes back twice as fast, to whoever is played and to
+ // whoever stands behind. The circle opens under each of them and goes; a quiet gold light on them says it lasts (character-aura.js).
  function bless(){
   blessWait=CAST.bless.wait;blessed=CAST.bless.seconds;const c=controller();if(c)c.staminaBlessing=CAST.bless.stamina;
-  for(const slot of circles)slot.age=slot.dur;circles=vfx()?.blessing?.(hero().position,{kind:'bless',dur:CAST.bless.seconds+.4})??[];
-  const actor=hero();magic.ring({radius:2.2,seconds:1.1,dark:dark?1:0,follow:()=>actor.position});sound('charge_ready',{volume:.4,rate:.82});sound('heal_start',{volume:.35,rate:.8});
+  dropCircles();for(const id of members){const at=placeOf(id);if(!at)continue;const slots=vfx()?.blessing?.(at,{kind:'bless',dur:CAST.bless.circle})??[];if(slots.length)circles.push({id,slots});
+   magic.ring({x:at.x,y:heightAt(at.x,at.z),z:at.z,radius:id===active?2.2:1.8,seconds:1.1,dark:dark?1:0,follow:()=>placeOf(id)??at});}
+  sound('charge_ready',{volume:.4,rate:.82});sound('v04_heal_prayer',{volume:.6,rate:.92});
  }
- function endBless(){blessed=0;for(const slot of circles)slot.age=Math.max(slot.age,slot.dur-.3);circles=[];const c=controller();if(c&&c.staminaBlessing!==1)c.staminaBlessing=1;}
+ const placeOf=id=>id===active?hero()?.position??null:id===allyId&&ally?ally.self:null;
+ function dropCircles(){for(const {slots} of circles)for(const slot of slots)slot.age=Math.max(slot.age,slot.dur-.3);circles=[];}
+ function endBless(){blessed=0;dropCircles();const c=controller();if(c&&c.staminaBlessing!==1)c.staminaBlessing=1;}
  function stepBless(dt){
-  blessWait=Math.max(0,blessWait-dt);if(blessed<=0)return;blessed-=dt;const c=controller(),actor=hero();if(c)c.staminaBlessing=CAST.bless.stamina;
-  if(blessed<=0||!actor){endBless();return;}
-  for(const slot of circles)if(slot.active)slot.mesh.position.set(actor.position.x,heightAt(actor.position.x,actor.position.z)+.055,actor.position.z);
+  blessWait=Math.max(0,blessWait-dt);if(blessed<=0)return;blessed-=dt;const c=controller();if(c)c.staminaBlessing=CAST.bless.stamina;
+  if(blessed<=0){endBless();return;}
+  if(blessed<CAST.bless.seconds-CAST.bless.circle)circles.length=0; // their slots go back to the pool: somebody else's circle next
+  for(const {id,slots} of circles){const at=placeOf(id);if(at)for(const slot of slots)if(slot.active)slot.mesh.position.set(at.x,heightAt(at.x,at.z)+.055,at.z);}
  }
+ // The light on them: comes and goes softly, breathes slowly, and is not worn in a told scene.
+ function shine(dt){
+  const want=blessed>0&&!stageAct?Math.min(1,blessed/2):0;
+  for(const [id,body] of bodies){const aura=body.aura;if(!aura)continue;const to=members.includes(id)?want:0;aura.strength+=(to-aura.strength)*Math.min(1,dt*2.4);if(aura.strength<.004&&!to)aura.strength=0;aura.phase=(aura.phase+dt*1.5)%(Math.PI*2);}
+ }
+ // Each has a breath of their own: the one who is played has the controller's, the other one's comes back behind.
+ const breathOf=id=>{const c=controller();return id===active&&Number.isFinite(c?.stamina)?c.stamina/(c.maxStamina||100):breath.get(id)??1;};
+ function changeBreath(from,to){const c=controller();if(!Number.isFinite(c?.stamina))return;const max=c.maxStamina||100;if(from)breath.set(from,c.stamina/max);c.stamina=max*(breath.get(to)??1);}
  // F goes down and up: a tap heals, a hold blesses.
  function skillHeld(held){
   if(held){if(!casterNow()||skill)return false;if(canAct())skill={t:0,done:false};return true;}
@@ -308,7 +322,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
 
  // Whoever stands behind gets their breath back as the one in front does (player-combat.js recover), a little at a time:
  // what the hint of the first change of hands says.
- function rest(dt){const max=battle()?.playerMaxHp||1;for(const id of members){if(id===active)continue;const left=health.get(id)??1;if(left<1)health.set(id,Math.min(1,left+dt*PASSIVE_HEALTH_REGEN.amount/PASSIVE_HEALTH_REGEN.interval/max));}}
+ function rest(dt){const max=battle()?.playerMaxHp||1;for(const id of members){if(id===active)continue;const left=health.get(id)??1;if(left<1)health.set(id,Math.min(1,left+dt*PASSIVE_HEALTH_REGEN.amount/PASSIVE_HEALTH_REGEN.interval/max));const air=breath.get(id)??1;if(air<1)breath.set(id,Math.min(1,air+dt*V2_STAMINA_REGEN/V2_STAMINA_MAX*(blessed>0?CAST.bless.stamina:1)));}}
  // ---- change of hands ----
  function canSwap(){const c=controller(),b=battle();return playing&&!mount.on&&mayswap&&ready()&&members.length>1&&swapWait<=0&&!waiting()&&!ally?.posted&&!!c&&!c.dead&&!c.captured&&!c.groggy&&!c.airborne&&!(c.staggerRemaining>0)&&c.state!=='dodge'&&!(b?.active&&!b.playerAlive)&&!world().riding?.active;}
  function swap(to=null){
@@ -316,6 +330,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   const actor=hero(),b=battle(),spot={x:ally?.self.x??actor.position.x,z:ally?.self.z??actor.position.z,yaw:ally?.self.yaw??heading()},old={x:actor.position.x,z:actor.position.z,yaw:heading()},previous=active;
   endCast();allyStroke=null;api.cancelAttack?.();
   if(b?.combat){const max=b.playerMaxHp||1;health.set(previous,b.combat.hp/max);b.combat.hp=Math.max(1,Math.round(max*(health.get(next)??1)));}
+  changeBreath(previous,next);
   const radius=api.playerRadius?.()??.35,free=openSpot(api,spot,radius);
   actor.position.x=free.x;actor.position.z=free.z;world().terrain?.place?.(actor.position);actor.rotation.y=spot.yaw+(api.forwardYaw?.()??0);
   active=next;allyId=previous;ally=makeAlly(previous);ally.set(old.x,old.z,old.yaw);
@@ -450,16 +465,16 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   set(roster){
    const list=roster?.members??[];wanted=list.length?{members:list,soon:roster.soon??[]}:null;const had=ghost;mayswap=roster?.swap!==false;ghost=roster?.ghost??null;ghostAt=roster?.ghostAt??null;call=roster?.call??null;numb=0;performing=null;
    const place=roster?.place??null;if(place!==post){post=place;met=!place;}
-   if(!wanted){if(on()||owner){members=[];active=null;release();hud?.set({members:[],active:null,shown:false,heals:false});applyMode();}return;}
+   if(!wanted){if(blessed>0)endBless();if(on()||owner){members=[];active=null;release();hud?.set({members:[],active:null,shown:false,heals:false});applyMode();}return;}
    const same=list.length===members.length&&list.every((id,i)=>id===members[i]);const joined=same?null:list.find(id=>members.length&&!members.includes(id))??null;
    // Light or dark is another body: everybody is built anew, on the same places.
    const turned=dark!==!!roster.dark&&!!owner;dark=!!roster.dark;
    if(same&&!turned){if(owner&&lacking())void grow();else if(ghost!==had&&owner&&built===turn)settle();return;}
    members=[...list];if(joined)fresh=joined;
-   if(!active||!members.includes(active)){const last=mayswap?played?.get():null,next=roster.active&&members.includes(roster.active)?roster.active:last&&members.includes(last)?last:members[0];if(active&&battle()?.combat){health.set(active,battle().combat.hp/(battle().playerMaxHp||1));}active=next;}
+   if(!active||!members.includes(active)){const last=mayswap?played?.get():null,next=roster.active&&members.includes(roster.active)?roster.active:last&&members.includes(last)?last:members[0];if(active&&battle()?.combat){health.set(active,battle().combat.hp/(battle().playerMaxHp||1));}if(active&&next&&next!==active)changeBreath(active,next);active=next;}
    // Whoever is played is played again after a reload (played: boot.js keeps it with the record).
    if(played&&members.length>1&&mayswap&&played.get()!==active)played.set(active);
-   for(const id of members)if(!health.has(id))health.set(id,1);
+   for(const id of members){if(!health.has(id))health.set(id,1);if(!breath.has(id))breath.set(id,1);}
    endCast();allyStroke=null;applyMode();
    if(owner&&turned){release();void prepare();}else if(owner&&lacking())void grow();else if(owner&&built===turn)settle();
   },
@@ -528,14 +543,14 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
    if(playing){if(casterNow())stepCast(dt);if(!pillion&&!(mount.on&&mount.duo))stepAlly(dt,inFight);}
    if(!met&&ally&&!ally.posted)met=true;
    if(playing)rest(dt);
-   magic?.update(dt);watch();
+   magic?.update(dt);shine(dt);watch();
    hud??=createPartyHud({doc,host:root,onPick:id=>{if(id!==active)ask();},onSkill:held=>skillHeld(held)});
    const b=battle();face.members=members;face.active=active;face.shown=playing;face.heals=casterNow();face.fresh=playing?fresh:null;face.ghost=ghost;face.call=call;face.swap=mayswap;hud.set(face);if(playing)fresh=null;
-   for(const id of members)hud.life(id,id===active?(b?.playerHp??1)/(b?.playerMaxHp||1):health.get(id)??1);hud.cooldown(healWait/CAST.heal.wait);hud.blessing(blessed/CAST.bless.seconds);
+   for(const id of members){hud.life(id,id===active?(b?.playerHp??1)/(b?.playerMaxHp||1):health.get(id)??1);hud.breath(id,breathOf(id));}hud.cooldown(healWait/CAST.heal.wait);hud.blessing(blessed/CAST.bless.seconds);
   },
   // A map trip or the title: bodies and light go with the player model that is leaving.
-  leave(){endCast();endBless();stageAct=null;performing=null;release();hud?.set({members,active,shown:false,heals:false});},
-  revive(){for(const id of members)health.set(id,1);endCast();},
+  leave(){endCast();dropCircles();stageAct=null;performing=null;release();hud?.set({members,active,shown:false,heals:false});},
+  revive(){for(const id of members){health.set(id,1);breath.set(id,1);}endCast();},
   inspect:()=>({members:[...members],active,ready:ready(),pace,casting:casting?.kind??null,ally:ally?{id:allyId,...ally.self,busy:ally.busy}:null,hidden:hidden.length,magic:magic?.inspect()??null,healWait,blessed,blessWait,pillion,mount:mount.on?mount.stage:null,fencing,ghost,call,numb,staged:!!stageAct,fencer:!!fencer,target:ally?.target?.id??ally?.target?.kind??null}),
   dispose(){if(disposed)return;this.leave();disposed=true;doc.removeEventListener('keydown',onKey,true);hud?.dispose();hud=null;},
  };
