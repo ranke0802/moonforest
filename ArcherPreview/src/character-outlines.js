@@ -6,6 +6,7 @@ import { CAVE_FOG_GLSL } from './cave-fog-cover.js';
 import { bindCaveFogMaterial,readyShaderEffect } from './cave-fog-binding.js';
 import {AURA,auraInk,auraPhase,auraStrength} from './character-aura.js';
 import {characterStyleFor,exteriorInkPixels,registerCharacterInk} from './character-style.js';
+import {canvasCss} from './canvas-size.js';
 import {CHARACTER_STYLE_DEFAULTS} from './character-style-settings.js';
 import {INK_FADE} from './character-ink-shaders.js';
 import {configureCharacterExteriorStencil} from './character-ink-stencil.js';
@@ -173,8 +174,8 @@ export function outlineMaterial(scene,exterior=false) {
     // hero: a share of her line (1), not a width of its own.
     effect?.setFloat('outlinePixels',(hero?1:exteriorInkPixels(mesh,cssPixels))*(1+AURA.line*auraStrength(mesh)));
     if(hero)effect.setFloat3('heroLine',scene.metadata?.characterStyleSettings?.player?.outlineWidth??CHARACTER_STYLE_DEFAULTS.player.outlineWidth,INK_FADE.hullMetres,INK_FADE.hullFloor*(scene.getEngine().getHardwareScalingLevel?.()||1));
-    const engine=scene.getEngine(),canvas=engine.getRenderingCanvas();
-    effect?.setFloat2('outlineViewport',canvas?.clientWidth||engine.getRenderWidth(),canvas?.clientHeight||engine.getRenderHeight());
+    const css=canvasCss(scene.getEngine());
+    effect?.setFloat2('outlineViewport',css.width,css.height);
     effect?.setFloat('outlineOpacity', mesh.visibility);
     // The shared hull binds the current mesh's ink, including NPC and ground-loot colours.
     // A blessed one's ink turns to gold (character-aura.js): the same line, no other draw.

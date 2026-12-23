@@ -1,6 +1,7 @@
 import {Material,MaterialPluginBase,VertexBuffer} from '@babylonjs/core';
 import {firstPersonCut,firstPersonCoverage,firstPersonFlashes} from './first-person-surface.js';
 import {CHARACTER_STYLE_DEFAULTS} from './character-style-settings.js';
+import {canvasCss} from './canvas-size.js';
 import {AIR_CODE,characterAir} from './character-air.js';
 import {AURA_CODE,auraPhase,auraStrength} from './character-aura.js';
 import {INK_FADE,inkScreenFade,inkScreenFadeEnabled} from './character-ink-shaders.js';
@@ -67,7 +68,7 @@ function creaseFade(mesh,engine){
   const camera=mesh.getScene()?.activeCamera,center=mesh.getBoundingInfo?.().boundingSphere?.centerWorld,eye=camera?.globalPosition;
   if(!inkScreenFadeEnabled()||!center||!eye||!(camera.fov>0))return 1;
   const distance=Math.hypot(center.x-eye.x,center.y-eye.y,center.z-eye.z);
-  return inkScreenFade(CREASE_HEIGHT*(engine?.getRenderingCanvas?.()?.clientHeight||engine?.getRenderHeight?.()||720)/(2*Math.tan(camera.fov/2)*Math.max(.1,distance)));
+  return inkScreenFade(CREASE_HEIGHT*(engine?canvasCss(engine).height||720:720)/(2*Math.tan(camera.fov/2)*Math.max(.1,distance)));
 }
 
 export class CharacterSurfaceStyle extends MaterialPluginBase{
@@ -111,11 +112,11 @@ export class AuthoredCharacterInk extends MaterialPluginBase{
   getClassName(){return 'MoonforestAuthoredCharacterInk';}
   getUniforms(){return {ubo:[{name:'characterInk',size:4,type:'vec4'},{name:'inkHull',size:4,type:'vec4'},{name:'firstPersonNear',size:1,type:'float'}],vertex:'uniform vec4 characterInk; uniform vec4 inkHull;',fragment:'uniform vec4 characterInk; uniform vec4 inkHull; uniform float firstPersonNear;'};}
   hardBindForSubMesh(buffer,_scene,engine,subMesh){
-    const mesh=subMesh.getRenderingMesh(),style=characterStyleFor(mesh),canvas=engine.getRenderingCanvas();
+    const mesh=subMesh.getRenderingMesh(),style=characterStyleFor(mesh),css=canvasCss(engine);
     buffer.updateFloat('firstPersonNear',firstPersonCoverage(mesh));
     // x: baked thickness in metres, y: least width in CSS px (0: opaque, its own width), z: which way the normals point.
     buffer.updateFloat4('inkHull',INK_FADE.hullMetres,this.fades?INK_FADE.hullFloor*(engine.getHardwareScalingLevel?.()||1):0,mesh.metadata.characterInkNormalSign??-1,0);
-    buffer.updateFloat4('characterInk',style.outlineWidth*(mesh.metadata.characterInkNormalSign??-1),style.outline?1:0,canvas?.clientWidth||engine.getRenderWidth(),canvas?.clientHeight||engine.getRenderHeight());
+    buffer.updateFloat4('characterInk',style.outlineWidth*(mesh.metadata.characterInkNormalSign??-1),style.outline?1:0,css.width,css.height);
   }
   // Blended, but it still writes depth like the opaque hull it replaces, so nothing behind it is drawn over the line.
   fade(){this.fades=true;const m=this._material;m.transparencyMode=Material.MATERIAL_ALPHABLEND;m.forceDepthWrite=true;}

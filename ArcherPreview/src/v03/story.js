@@ -1910,7 +1910,9 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
  // speaker is when the line appears, and stays there (2026-12-02, user: a bubble that followed the
  // driver and the horse around in the ambush, or slid when another line came, was busy on the eyes).
  const bubble={member:null,left:0,placed:false,point:new Vector3(),screen:new Vector3()};
- function sayOver(member,text,seconds=2.4,float=false){bubble.member=member;bubble.left=seconds;bubble.placed=false;hud.setBubble(text,{float});}
+ // The plate carries the name alone; the role before the dot is the dialogue box's.
+ const nameOver=member=>member?.npc?.name?speaker(member.npc.name).split(' · ').at(-1):null;
+ function sayOver(member,text,seconds=2.4,float=false){bubble.member=member;bubble.left=seconds;bubble.placed=false;hud.setBubble(text,{float,who:nameOver(member)});}
  function clearBubble(){if(!bubble.member)return;bubble.member=null;hud.setBubble(null);}
  function updateBubble(dt){
   const member=bubble.member;if(!member)return;

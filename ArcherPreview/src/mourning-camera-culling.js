@@ -1,3 +1,4 @@
+import {canvasCss} from './canvas-size.js';
 import {Frustum,Matrix,VertexBuffer} from '@babylonjs/core';
 import {characterStyleFor,exteriorInkPixels} from './character-style.js';
 import {runPreparationSync} from './boss-preparation.js';
@@ -129,7 +130,7 @@ export class MourningCameraBounds{
     // Near/far stay unchanged. Side planes expand by the exact maximum clip XY
     // displacement of the existing pixel-width ink shader, at any camera zoom.
     for(let i=0;i<2;i++){const p=planes[i];if(outside(box,p.normal.x,p.normal.y,p.normal.z,p.d,padding.world))return false;}
-    const engine=this.scene.getEngine(),canvas=engine.getRenderingCanvas(),width=canvas?.clientWidth||engine.getRenderWidth(),height=canvas?.clientHeight||engine.getRenderHeight();
+    const engine=this.scene.getEngine(),{width,height}=canvasCss(engine);
     if(!(width>0&&height>0))return true;
     const m=transform.m,px=1+2*padding.pixels/width,py=1+2*padding.pixels/height;
     for(let sign=-1;sign<=1;sign+=2){
@@ -142,7 +143,7 @@ export class MourningCameraBounds{
     if(!camera||camera.getScene()!==this.scene||!this.update())return true;
     camera.getViewMatrix();camera.getProjectionMatrix();const transform=camera.getTransformationMatrix(),m=transform.m,padding=this.outlinePadding();
     if(!padding||!affine(camera.getWorldMatrix().m)||!allFinite(m))return true;
-    const engine=this.scene.getEngine(),canvas=engine.getRenderingCanvas(),width=canvas?.clientWidth||engine.getRenderWidth(),height=canvas?.clientHeight||engine.getRenderHeight(),pass=engine.currentRenderPassId;
+    const engine=this.scene.getEngine(),{width,height}=canvasCss(engine),pass=engine.currentRenderPassId;
     let matrixChanged=false;for(let i=0,last=this.cameraMatrix;i<m.length;i++)if(last[i]!==m[i]){matrixChanged=true;break;}
     const q=this.query;
     if(q&&q.camera===camera&&q.frame===this.frame&&q.updates===this.updates&&q.pass===pass&&q.width===width&&q.height===height&&q.pixels===padding.pixels&&q.world===padding.world&&!matrixChanged)return q.visible;
