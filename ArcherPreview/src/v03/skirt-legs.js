@@ -8,7 +8,8 @@ import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 // Lengths in the model's own metres (it stands 1.65), angles in radians. at/knee/hem: how far out a strip is at those heights,
 // ahead first, then round by her left. thigh/shin: how thick the leg is there, with a finger's breadth of air.
 export const SKIRT=Object.freeze({
- name:'cloth_sk',follow:0,level:.85,deep:.34, // how far it hangs plumb when the hips tip; how far below its middle a strip feels the leg
+ // bumps: what hangs on it (a bag): where round the hips (radians to her left), how wide, between which depths below the waist, how thick
+ name:'cloth_sk',bumps:Object.freeze([Object.freeze({at:.64,wide:.52,from:-.04,to:.205,out:.092}),Object.freeze({at:0,wide:9,from:.01,to:.22,out:.014})]),follow:0,level:.85,deep:.34, // how far it hangs plumb when the hips tip; how far below its middle a strip feels the leg
  heights:Object.freeze([.965,.505,.31]),middle:Object.freeze([-.0032,-.0161]),hips:.957,
  at:Object.freeze([.098,.1066,.118,.1066,.098,.1066,.118,.1066]),knee:Object.freeze([.212,.226,.243,.238,.214,.236,.240,.210]),hem:Object.freeze([.214,.242,.274,.270,.246,.262,.276,.236]),
  thigh:Object.freeze([[.35,.082],[.55,.085],[.75,.084],[.9,.080],[1,.076]]),shin:Object.freeze([[.15,.074],[.35,.068],[.6,.056],[.8,.046]]),
@@ -16,7 +17,7 @@ export const SKIRT=Object.freeze({
 });
 // Joachim's leather skirt with its pouches (scripts/cast-rig/tassetw.py): the same, two hands long, heavier, and it keeps its shape.
 export const TASSET=Object.freeze({
- ...SKIRT,name:'cloth_ts',heights:Object.freeze([1.005,.885,.778]),middle:Object.freeze([0,-.029]),hips:.974,
+ ...SKIRT,name:'cloth_ts',bumps:Object.freeze([Object.freeze({at:-1.25,wide:.55,from:-.01,to:.14,out:.030}),Object.freeze({at:.95,wide:.45,from:-.03,to:.12,out:.020})]),heights:Object.freeze([1.005,.885,.778]),middle:Object.freeze([0,-.029]),hips:.974,
  at:Object.freeze([.152, .17, .133, .095, .121, .147, .173, .181]),knee:Object.freeze([.161, .182, .183, .155, .104, .128, .195, .189]),hem:Object.freeze([.164, .19, .212, .171, .117, .17, .201, .194]),
  thigh:Object.freeze([[.12,.090],[.25,.104],[.4,.117],[.52,.123],[.66,.121],[.8,.110]]),shin:Object.freeze([[.0,.09]]),
  taken:.06,least:.05,blow:.008,blowMost:.05,out:34,back:14,hemOut:34,hemBack:12,hemMost:1.75,level:.55,stiff:true,follow:1,
@@ -47,7 +48,7 @@ export function createSkirtLegs(nodes,root,{spec=null}={}){
  const [y0,y1,y2]=spec.heights,L1=[],L2=[],A1=[],A2=[];for(let i=0;i<N;i++){const r=spec.knee[i]-spec.at[i];L1.push(Math.hypot(r,y0-y1));A1.push(Math.atan2(r,y0-y1));A2.push(Math.atan2(spec.hem[i]-spec.knee[i],y1-y2));L2.push(Math.hypot(spec.hem[i]-spec.knee[i],y1-y2));}
  const line=[];for(const end of legs.map(l=>l[2])){const own=[];for(let n=end;n?.computeWorldMatrix;n=n.parent)own.unshift(n);for(const n of own)if(!line.includes(n))line.push(n);}
  const S=[],need1=new Float64Array(N),need2=new Float64Array(N);for(let i=0;i<2*(spec.thigh.length+spec.shin.length);i++)S.push([0,0,0,0]);
- let live=false,vx=0,vz=0;
+ let live=false,vx=0,vz=0,ready=false;const seat=new Vector3(),facing=new Quaternion(),unfacing=new Quaternion();let scale=1;
  function rest(){for(const s of strips){s.a.rotationQuaternion.copyFrom(s.restA);s.b.rotationQuaternion.copyFrom(s.restB);s.x=s.y=0;}live=false;vx=vz=0;}
  function update(seconds){
   if(!(seconds>0))return;
@@ -82,7 +83,7 @@ export function createSkirtLegs(nodes,root,{spec=null}={}){
    for(const q of S){const depth=top-q[1]-dy;if(depth<.0||depth>spec.deep)continue;const out=reach(q,dx,dz,apart)-rx;b=Math.max(b,Math.atan2(out,Math.max(depth,.035)));}
    need2[i]=b;const hang=(spec.stiff?stiffly:A2[i]*(1-.6*smooth(.15,.8,s.x)))+blow*1.4,a2=clamp(Math.max(b,hang),-.35,spec.hemMost),y=a2-A2[i];s.y=live&&!jump?s.y+(y-s.y)*(y>s.y?ka2:kb2):y;if(b>-1)s.y=Math.max(s.y,Math.min(spec.hemMost,b)-A2[i]);
   }
-  live=true;
+  live=ready=true;seat.copyFrom(centre);facing.copyFrom(frame);unfacing.copyFrom(inverse);scale=size;
   for(let i=0;i<N;i++){
    const [dx,dz]=DIR[i],s=strips[i];axis.copyFromFloats(-dz,0,dx);
    Quaternion.InverseToRef(hips.absoluteRotationQuaternion,parent);Quaternion.RotationAxisToRef(axis,s.x,lean);parent.multiplyToRef(frame,mix);mix.multiplyToRef(lean,s.a.rotationQuaternion);s.a.rotationQuaternion.normalize();
@@ -91,5 +92,19 @@ export function createSkirtLegs(nodes,root,{spec=null}={}){
    s.a.markAsDirty();s.b.markAsDirty();
   }
  }
- return {strips,rest,update,get need(){return [Array.from(need1),Array.from(need2)];}};
+ // How deep a point of the world stands in the skirt, as it hung after the last update, and the shortest way out (a unit vector, into `away`).
+ // Less than nothing: so far outside; -1: nowhere near, above the waist or below the hem.
+ const spot=new Vector3();
+ // girth: what is round the point (a sleeve) meets a bag sooner.
+ function inside(at,away,girth=0){
+  if(!ready)return -1;spot.copyFrom(at).subtractInPlace(seat);spot.rotateByQuaternionToRef(unfacing,spot);spot.scaleInPlace(1/scale);const r=Math.hypot(spot.x,spot.z),low=y0-spec.hips-spot.y;if(low<-.03||r<1e-4)return -1;
+  const round=Math.atan2(spot.x,spot.z),q=((round/(2*Math.PI)*N)%N+N)%N,i0=Math.floor(q)%N,t=q-Math.floor(q);let wide=0,turn=0,sum=0;
+  for(const [i,w] of [[i0,1-t],[(i0+1)%N,t]]){const s=strips[i],a=clamp(A1[i]+s.x,-.2,1.45),d=L1[i]*Math.cos(a);let lean,R;
+   if(low<=d||L1[i]*Math.sin(a)+spec.at[i]>r&&low<d+.02){lean=a;R=spec.at[i]+Math.max(0,low)*Math.tan(a);}else{lean=clamp(A2[i]+s.y,-.3,1.45);const e=low-d;if(e>L2[i]*Math.cos(lean)+.01)continue;R=spec.at[i]+L1[i]*Math.sin(a)+e*Math.tan(lean);}
+   wide+=R*w;turn+=lean*w;sum+=w;}
+  if(sum<.35)return -1;wide/=sum;turn/=sum;
+  for(const b of spec.bumps){const off=Math.abs(Math.atan2(Math.sin(round-b.at),Math.cos(round-b.at)));wide+=(b.out+(b.wide<3?girth:0))*(1-smooth(b.wide*.75,b.wide*1.25,off))*smooth(b.from-.02,b.from+.01,low)*(1-smooth(b.to-.01,b.to+.02,low));}
+  const c=Math.cos(turn),deep=(wide-r)*c;if(!(deep>-.2))return -1;away.copyFromFloats(spot.x/r*c,Math.sin(turn),spot.z/r*c).rotateByQuaternionToRef(facing,away);return deep*scale;
+ }
+ return {strips,rest,update,inside,get need(){return [Array.from(need1),Array.from(need2)];}};
 }

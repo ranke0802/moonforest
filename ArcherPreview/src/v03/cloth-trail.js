@@ -11,6 +11,7 @@ import {createSkirtLegs} from './skirt-legs.js';
 import {createBraid} from './braid.js';
 import {createSleeves} from './sleeves.js';
 import {createPlates} from './plates.js';
+import {createArmRoom} from './arm-room.js';
 
 // length: joint to end. front/back/side: how far the end may leave its place,
 // in metres, seen from the body. pull: spring; air: share of the body's speed
@@ -46,7 +47,7 @@ const turn=new Quaternion(),parentTurn=new Quaternion(),inverse=new Quaternion()
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 
 export function createClothTrail(scene,nodes,root,{specs=CLOTH,random=Math.random}={}){
- const joints=[],arms=createCapeArms(nodes),skirt=createSkirtLegs(nodes,root),braid=createBraid(nodes,root,{random}),sleeves=createSleeves(nodes,root),plates=createPlates(nodes);
+ const joints=[],arms=createCapeArms(nodes),skirt=createSkirtLegs(nodes,root),braid=createBraid(nodes,root,{random}),sleeves=createSleeves(nodes,root,{skirt}),plates=createPlates(nodes),room=createArmRoom(nodes,root,skirt);
  for(const node of nodes){const spec=specs[node.name];if(!spec||!node.parent||skirt&&/^cloth_skirt/.test(node.name)||braid&&node.name==='cloth_braid')continue;
   node.rotationQuaternion=node.rotationQuaternion??node.rotation.toQuaternion();
   joints.push({node,spec,late:/^cloth_(sk|ts)/.test(node.parent.name),rest:node.rotationQuaternion.clone(),end:new Vector3(),speed:new Vector3(),last:new Vector3(),live:false,phase:random()*6.28});}
@@ -54,7 +55,7 @@ export function createClothTrail(scene,nodes,root,{specs=CLOTH,random=Math.rando
  // a chain is worked from the body outward
  const depth=n=>{let d=0;for(let p=n.parent;p;p=p.parent)d++;return d;};joints.sort((a,b)=>depth(a.node)-depth(b.node));
  let clock=0,idle=true,held=0,wanted=0;
- function rest(){for(const j of joints){j.node.rotationQuaternion.copyFrom(j.rest);j.live=false;}arms?.rest();skirt?.rest();braid?.rest();sleeves?.rest();plates?.rest();idle=true;}
+ function rest(){for(const j of joints){j.node.rotationQuaternion.copyFrom(j.rest);j.live=false;}arms?.rest();skirt?.rest();braid?.rest();sleeves?.rest();plates?.rest();room?.rest();idle=true;}
  function update(seconds){
   if(!(seconds>0)||!root.isEnabled())return;
   const eye=scene.activeCamera?.globalPosition;
@@ -88,8 +89,9 @@ export function createClothTrail(scene,nodes,root,{specs=CLOTH,random=Math.rando
    inverse.multiplyToRef(turn,mix);mix.multiplyToRef(parentTurn,mix);mix.multiplyToRef(j.rest,node.rotationQuaternion);node.rotationQuaternion.normalize();
    node.markAsDirty();node.computeWorldMatrix();
   }};
-  swing(false);arms?.update(seconds);skirt?.update(seconds);swing(true);braid?.update(seconds);sleeves?.update(seconds);plates?.update();
+  // legs move the skirt, the skirt gives the arms their way, and only then what hangs on the arms
+  skirt?.update(seconds);room?.update(seconds);swing(false);arms?.update(seconds);swing(true);braid?.update(seconds);sleeves?.update(seconds);plates?.update();
  }
  const observer=scene.onBeforeRenderObservable?.add(()=>update((scene.getEngine?.().getDeltaTime?.()??16)/1000));
- return {joints,arms,skirt,braid,sleeves,plates,update,rest,hold(on){wanted=on?1:0;braid?.hold(on);},dispose(){if(observer)scene.onBeforeRenderObservable.remove(observer);}};
+ return {joints,arms,skirt,braid,sleeves,plates,room,update,rest,hold(on){wanted=on?1:0;braid?.hold(on);},dispose(){if(observer)scene.onBeforeRenderObservable.remove(observer);}};
 }

@@ -1,0 +1,3 @@
+// touch.mjs who:clip:pace "arm bones" "thing bones" [steps] : how deep the arm stands in what is worn, at every moment of a clip
+const [a,A,B,steps]=process.argv.slice(2),[w,clip,pace]=a.split(':');const r=JSON.parse(await(await fetch('http://127.0.0.1:9714/',{method:'POST',body:JSON.stringify({js:`studio.touching(${JSON.stringify({who:{e:'elena',j:'joachim'}[w],clip,pace:+pace||0,a:A,b:B,steps:+(steps||28)})})`})})).text());
+if(!r.v)console.log(JSON.stringify(r).slice(0,600));else{for(const o of r.v)if(process.env.ALL||o.cm>0)console.log(o.t,o.cm+'cm','n'+o.n,o.who,(o.spot??[]).join('/'));console.log('worst',Math.max(...r.v.map(o=>o.cm)),'cm at',r.v.filter(o=>o.cm>1).length,'of',r.v.length);}

@@ -11,7 +11,7 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v,smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,
 const qa=new Quaternion(),qf=new Quaternion(),half=new Quaternion(),turnA=new Quaternion(),turnB=new Quaternion(),tilt=new Quaternion(),inverse=new Quaternion(),above=new Quaternion();
 const along=new Vector3(),side=new Vector3(),down=new Vector3(),want=new Vector3(),cuff=new Vector3(),v=new Vector3(),across=new Vector3(),axis=new Vector3();
 
-export function createSleeves(nodes,root,{spec=SLEEVE}={}){
+export function createSleeves(nodes,root,{spec=SLEEVE,skirt=null}={}){
  const named=new Map(nodes.map(node=>[node.name.replace('mixamorig:',''),node])),arms=[];
  for(const [s,l] of [['Left','L'],['Right','R']]){
   const arm=named.get(s+'Arm'),fore=named.get(s+'ForeArm'),hand=named.get(s+'Hand'),el=named.get('cloth_el'+l),a=named.get('cloth_sv'+l+'A'),b=named.get('cloth_sv'+l+'B'),c=named.get('cloth_sv'+l+'C');if(!arm||!fore||!hand||!el||!a||!b||!c)continue;
@@ -45,6 +45,8 @@ export function createSleeves(nodes,root,{spec=SLEEVE}={}){
     e.x+=u.x*dt;e.y+=u.y*dt;e.z+=u.z*dt;}
    o.last.copyFrom(want);
    v.copyFrom(e).subtractInPlace(want);const off=v.length(),most=spec.most*size;if(off>most){v.scaleInPlace(most/off);e.copyFrom(want).addInPlace(v);}
+   // it lies on the skirt and on the bag, not in them: its lowest point, and the middle of its hanging side
+   if(skirt?.inside)for(const [part,air] of [[1,.016],[.55,.020],[1,.016]]){v.copyFrom(e).subtractInPlace(cuff).scaleInPlace(part).addInPlace(cuff);const deep=skirt.inside(v,down)+air*size;if(deep>0){down.scaleInPlace(deep/part);e.addInPlace(down);}}
    // from there the turn about the arm and the lean along it
    v.copyFrom(e).subtractInPlace(cuff);const far=Vector3.Dot(v,along);across.copyFrom(along).scaleInPlace(-far).addInPlace(v);const wide=across.length();
    if(wide>.02*size){across.scaleInPlace(1/wide);Vector3.CrossToRef(side,across,axis);o.turn=clamp(Math.atan2(Vector3.Dot(axis,along),Vector3.Dot(side,across)),-spec.turn,spec.turn);o.tilt=clamp(Math.atan2(far,Math.max(wide,.45*reach)),-spec.up,spec.down+.1);}

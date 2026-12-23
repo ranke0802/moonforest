@@ -29,6 +29,8 @@
 ## 확인
 - `studio/`: **모델을 고칠 때는 이것으로 본다.** `cast-direct.js` 그대로(카툰, 외곽선, 천) 두 모델만 띄우는 화면이라 한 번에 20초가 안 걸린다(게임 전체는 8분). `build.sh` 한 번, 그다음 `COLS=4 node st.mjs out.jpg e=e55.glb j=j41.glb e:Running:.05:-35:.75:1.28 …`(누구:동작:시각:각도:높이 폭:가운데 높이). `cape-arms.js`를 바꾸면 `build.sh` 뒤 `RELOAD=1`.
 - `studio/film.mjs OUT.mp4 e:Running:5:-35:1.85:.86:2.1 …`(누구:동작:초속:각도:화면 높이:가운데 높이:초): 움직이는 모습을 영상으로. `st.mjs`의 여덟째 칸도 초속이다(그 속도로 2.5초 달린 뒤의 천).
+- `studio/touch.mjs e:Running:5 "팔 뼈" "옷 뼈"`: 동작 한 주기에서 손과 소매가 치마·가방을 얼마나 파고드는지 순간마다 cm로. **매달린 것을 더하면 반드시 잰다**(가방이 흔들리게 하면서 손이 13cm 뚫는 것을 놓쳤다). 막는 것은 `src/v03/arm-room.js`.
+- `graft_head.py`: 다른 곳에서 고친 엘레나의 머리를 지금 몸에 얹어 견주어 본다.
 - `torn_e.py`: 팔을 든 자세에서 늘어나 찢어지는 케이프 면을 찾는다.
 - `see3.py e|j x0 x1 y0 y1 out.jpg 각도… s0|s1|s2`: 가장 먼저 쓴다. 칠한 모델을 1초 안에 원화(s0 정면, s1 45도, s2 옆)와 나란히 그린다. 메모리도 거의 쓰지 않는다(`orast.c`를 `gcc -O3 -march=native -shared -fPIC`로). `parts3.py`는 같은 각도의 부위별 색.
 - `ortho.py e|j head|body 각도 x0 x1 y0 y1 out.png [부위]`: 칠한 결과를 그 각도에서 펴 보는 그림. 게임을 켜지 않고 얼룩과 뚫림을 본다.
