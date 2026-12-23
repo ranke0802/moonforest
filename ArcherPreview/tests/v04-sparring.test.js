@@ -100,3 +100,9 @@ test('the tip of a bout without the guards names the switch as Settings does',as
   assert.ok(ui['spar.toast.plainStart'].includes(ui['settings.swordsmanship']),id);
  }
 });
+
+// The wheel says 즈버크; nine of the banners said 즈바크, as if it were another guard.
+test('a guard has one name in Korean, on the wheel and in every banner',async()=>{
+ const {ui}=await pack('ko'),hub=GUARDS.find(guard=>guard.id==='zwerch_right').short.split(' ').at(-1);
+ for(const [key,text] of Object.entries(ui))for(const word of text.match(/즈.크/g)??[])assert.equal(word,hub,key+': '+text);
+});
