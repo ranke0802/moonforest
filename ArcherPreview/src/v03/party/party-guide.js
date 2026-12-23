@@ -51,7 +51,7 @@ export function wayPoint(way,s,out={x:0,z:0}){
 
 // other(): where the one beside the player stands ({x,z}), or null.
 export function createPartyGuide({api,story,chat=null,lines=()=>null,other=()=>null,random=Math.random}){
- const ground=(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0,ahead={x:0,z:0};
+ const ground=(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0,ahead={x:0,z:0},spare={x:0,z:0};
  let member=null,step=null,mapId=null,way=null,mode='idle',me=0,you=0,clock=0,retry=0,hidden=0,lastX=0,lastZ=0,speed=0;
  // told: what has been said here ('start', 'end', 'hand'). cut: he has taken the short cut. sent: he goes home; away: he has gone.
  let told='',callIn=0,called=0,turned=0,calm=0,riding=0,cut=false,sent=false,away=false,duck=null,low=0;
@@ -102,15 +102,27 @@ export function createPartyGuide({api,story,chat=null,lines=()=>null,other=()=>n
    root.position.y-=pose.feetAbove()-rest;if(mine.over&&low<=0)body.overlay(null);});
  }
  function stand(){if(duck||low>0)member.visual.overlay?.(null);duck=null;low=0;}
- function flight(from){
-  const at=self(),turn=Math.atan2(at.x-from.x,at.z-from.z),nav=api.world?.navigation;
-  for(const by of [0,.6,-.6,1.2,-1.2])for(const far of [6,3.5]){const p={x:at.x+Math.sin(turn+by)*far,z:at.z+Math.cos(turn+by)*far};try{if(nav?.free?.(p,GUIDE.room)===false||nav?.segmentClear?.(at,p,GUIDE.room)===false)continue;}catch{continue;}return p;}
-  return null;
+ // How far the nearest beast is from a place, and how far a place lies off his way.
+ const clearance=p=>{const near=foeNear(p,16);return near?flat(near,p):16;},offWay=p=>flat(wayPoint(way,alongWay(way,p.x,p.z),spare),p);
+ const straight=(a,b)=>{const nav=api.world?.navigation;try{return nav?.free?.(b,GUIDE.room)!==false&&nav?.segmentClear?.(a,b,GUIDE.room)!==false;}catch{return false;}};
+ // Out of a beast's reach: back the way they came if he can, else anywhere that is farther from every beast there is, not only
+ // from this one (he ran off the road to the bear that sleeps beside it, 2026-12-23). null: he is as well off where he is.
+ function flight(){
+  const at=self();let best=null,most=clearance(at)+.8;const weigh=(p,off)=>{const worth=clearance(p)-off*.6;if(worth>most&&straight(at,p)){most=worth;best=p;}};
+  for(const back of [5,8,11])if(me>1)weigh(wayPoint(way,Math.max(0,me-back)),0);
+  for(let i=0;i<8;i++)for(const far of [6,3.5]){const p={x:at.x+Math.sin(i*Math.PI/4)*far,z:at.z+Math.cos(i*Math.PI/4)*far};weigh(p,offWay(p));}
+  return best;
+ }
+ // The fight is over, or was never his, and he stands off the road: back to it, where no beast is near.
+ function toRoad(){
+  let best=wayPoint(way,me),most=clearance(best);for(let s=me-3;most<GUIDE.danger&&s>me-16&&s>0;s-=3){const p=wayPoint(way,s),room=clearance(p);if(room>most){most=room;best=p;}}
+  const at=self();stand();walk(best.x,best.z,GUIDE.home,Math.atan2(best.x-at.x,best.z-at.z),roadWay(api,at,best,GUIDE.room)??null);
  }
  function hide(dt,threat,h,lead,busy){
   calm=0;if(mode!=='hide'){mode='hide';retry=0;if(!busy&&lead>0)shout(step.lead.ahead);face(threat??h);}
   if((retry-=dt)>0||clock-turned<.7)return;retry=.8;
-  const at=self(),near=foeNear(at,GUIDE.flee),out=near&&flight(near);
+  const at=self();if(!busy&&offWay(at)>2.5){if(!member.visual.walking)toRoad();return;}
+  const near=foeNear(at,GUIDE.flee),out=near&&flight();
   if(out){stand();walk(out.x,out.z,GUIDE.home,Math.atan2(near.x-out.x,near.z-out.z));retry=1.6;}else if(!member.visual.walking)crouch(true);
  }
  // ---- them ----
