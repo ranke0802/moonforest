@@ -77,7 +77,7 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
     if(mode==='clip'){
      clipTime+=dt*clipRate;const end=length(clip);
      if(clipLoop)clipTime%=Math.max(end,1e-3);else clipTime=Math.min(clipTime,end);
-     one[0].clipId=clip;one[0].time=clipTime;record.sampler.sample(one,0);
+     one[0].clipId=clip;one[0].time=clipTime;record.sampler.sample(one,0,false);
     }else if(mode==='stroke'){clipTime+=dt*clipRate;clip(rig,clipTime);}
    }
    if(fade>0){memory.blend(fade/FADE);fade=Math.max(0,fade-dt);}

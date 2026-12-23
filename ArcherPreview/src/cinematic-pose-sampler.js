@@ -58,7 +58,9 @@ export function createCinematicPoseSampler(encounter){
  const active=[],idle=defaultClip?[{clipId:defaultClip,time:0,weight:1}]:[],inverse=new Matrix(),rootPoint=new Vector3();
  return {
   defaultClip,bindings:bindings.length,
-  sample(input,time=0){
+  // palette: false for a caller that runs once a frame before the drawing (cast-models.js, party/party-body.js): the frame makes
+  // the bones' palette itself however fresh it is, so the one made here was thrown away (two of three in the village).
+  sample(input,time=0,palette=true){
    const inPlaceNpc=encounter.config.npc?.rootMotion==='in-place'&&encounter.npcCarrier&&encounter.npcMotionRoot&&encounter.npcMotionAnchor;if(inPlaceNpc)encounter.npcCarrier.position.copyFrom(encounter.npcCarrierOrigin);
    let count=0;if(input)for(let i=0;i<input.length;i++){const item=input[i];if(item.weight>0)active[count++]=item;}if(count)active.length=count;
    const animations=count?active:idle,poseTime=count?time:0;
@@ -98,7 +100,7 @@ export function createCinematicPoseSampler(encounter){
    // A second explicit seek can change the pose within the same render ID.
    // The public force flag refreshes that palette; the subsequent scene draw
    // then reuses it instead of skinning with a previous seek's cached matrices.
-   const skeletons=asset.skeletons;if(skeletons)for(let i=0;i<skeletons.length;i++)skeletons[i].prepare(true);
+   const skeletons=asset.skeletons;if(palette&&skeletons)for(let i=0;i<skeletons.length;i++)skeletons[i].prepare(true);
   },
  };
 }
