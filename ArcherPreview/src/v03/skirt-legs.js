@@ -28,7 +28,7 @@ export const TASSET=Object.freeze({
 // her skirt): [upper, lower] angle of each, nothing for those that hang before her. In the saddle, and behind it on the bare back. Worked out
 // from the measured back of the horse in tests/v04-skirt-legs.test.js, which holds them to it: change them there.
 export const BED=Object.freeze({
- saddle:Object.freeze([null,null,[.48,.22],[.94,1.29],[1.03,1.31],[.94,1.29],[.48,.22],null]),
+ saddle:Object.freeze([null,null,[.48,.22],[.98,1.36],[1.09,1.36],[.98,1.36],[.48,.22],null]),
  behind:Object.freeze([null,null,[.46,.10],[.84,1.07],[.84,1.07],[.84,1.07],[.46,.10],null]),
 });
 const N=8,clamp=(v,a,b)=>v<a?a:v>b?b:v,smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);};
